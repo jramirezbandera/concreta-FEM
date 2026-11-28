@@ -72,8 +72,17 @@ export interface EscenaPreparada {
   notas: string[];
   extremos: Escena["extremos"];
   caja: Escena["caja"];
+  /**
+   * La caja de lo que se encuadra (en coordenadas del modelo): las piezas, las cargas y los
+   * resultados, sin los ejes de replanteo, las cotas ni las líneas de nivel, que pasan de largo de lo
+   * dibujado. Sin nada de eso (una planta sólo con ejes), la caja de la escena.
+   */
+  cajaEncuadre: Escena["caja"];
   mapa?: Escena["mapa"];
 }
+
+/** Lo que no cuenta en el encuadre: los ejes, sus cotas y las líneas de nivel de un alzado. */
+const FUERA_ENCUADRE: ReadonlySet<Estilo> = new Set(["eje", "eje-burbuja", "cota", "nivel"]);
 
 /** El origen de las capas de una escena: el centro de su caja. */
 export const origenDe = (e: Pick<Escena, "caja">): Vec2 => [(e.caja[0] + e.caja[2]) / 2, (e.caja[1] + e.caja[3]) / 2];
@@ -162,7 +171,19 @@ export function prepararEscena(e: Escena): EscenaPreparada {
     poner();
     if (objeto !== undefined) capas[capas.length - 1]!.t.push({ objeto, a0, a1: a.abanicos.length, s0, s1: a.segmentos.length });
   };
+  const ce: Caja = [Infinity, Infinity, -Infinity, -Infinity];
+  const enCaja = (q: Vec2) => {
+    if (q[0] < ce[0]) ce[0] = q[0];
+    if (q[1] < ce[1]) ce[1] = q[1];
+    if (q[0] > ce[2]) ce[2] = q[0];
+    if (q[1] > ce[3]) ce[3] = q[1];
+  };
   for (const p of e.primitivas) {
+    if (p.tipo !== "texto" && !FUERA_ENCUADRE.has(p.estilo)) {
+      if (p.tipo === "poligono" || p.tipo === "region") for (const r of p.anillos) r.forEach(enCaja);
+      else if (p.tipo === "linea") p.puntos.forEach(enCaja);
+      else enCaja(p.p);
+    }
     switch (p.tipo) {
       case "poligono": {
         const a = capa(p.estilo, "area", p.relleno);
@@ -202,6 +223,7 @@ export function prepararEscena(e: Escena): EscenaPreparada {
     notas: e.notas,
     extremos: e.extremos,
     caja: e.caja,
+    cajaEncuadre: ce[0] <= ce[2] ? ce : e.caja,
     ...(e.mapa ? { mapa: e.mapa } : {}),
   };
 }

@@ -5,7 +5,8 @@
  *
  * El encuadre es el centro (m) y la escala (px/m). Al cambiar de escena se conserva si lo que se veía
  * sigue cayendo en la nueva (cambiar de planta no mueve el dibujo, como en CYPECAD); si no, se
- * encuadra la escena entera. Una escena vacía encuadra `CAJA_VACIA` (el origen abajo a la izquierda),
+ * encuadra lo dibujado (sin los ejes, las cotas ni los niveles, que pasan de largo; con
+ * `ENCUADRE_MINIMO` de lado, para que un pilar solo no llene la vista). Una escena vacía encuadra `CAJA_VACIA` (el origen abajo a la izquierda),
  * y lo primero que se dibuje en ella no mueve la vista si se ve.
  *
  * Detrás, la rejilla y los ejes del origen (`fondo.ts`). En las plantas de Modelo y Cargas, la
@@ -317,7 +318,9 @@ export class Vista2D extends Vista {
       this.encuadrada = false;
       return;
     }
-    let [x0, y0, x1, y1] = caja ?? (escenaVacia(e) ? CAJA_VACIA : e.caja);
+    // Lo dibujado, sin los ejes ni las cotas ni los niveles: un pórtico que no llega al final de su eje
+    // se encuadra a él (`cajaEncuadre`)
+    let [x0, y0, x1, y1] = caja ?? (escenaVacia(e) ? CAJA_VACIA : e.cajaEncuadre);
     if (!caja) {
       // Un pilar solo no llena la vista
       const [dx, dy] = [Math.max(0, ENCUADRE_MINIMO - (x1 - x0)) / 2, Math.max(0, ENCUADRE_MINIMO - (y1 - y0)) / 2];
