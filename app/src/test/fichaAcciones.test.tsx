@@ -91,6 +91,28 @@ describe("VS4: el emplazamiento común en la ficha «Viento y sismo»", () => {
     expect(escrito()).toEqual({ emplazamiento: { ine: "29008", municipio: "Alhaurín el Grande" }, sismo: { terreno: "II", mu: 2 } });
   });
 
+  it("UI2-38: el buscador con el teclado: ↓ y ↑ recorren la lista e Intro elige", () => {
+    montar(undefined, "sismo");
+    fireEvent.change(screen.getByLabelText("Provincia"), { target: { value: "29" } });
+    const caja = screen.getByRole("combobox", { name: "Buscar municipio" });
+    fireEvent.change(caja, { target: { value: "alhaur" } });
+    const opciones = within(screen.getByRole("listbox", { name: "Municipios del Anejo 1" })).getAllByRole("option");
+    expect(opciones.length).toBeGreaterThan(1);
+    expect(opciones[0]!.getAttribute("aria-selected")).toBe("true");
+    expect(caja.getAttribute("aria-activedescendant")).toBe(opciones[0]!.id);
+    fireEvent.keyDown(caja, { key: "ArrowDown" });
+    expect(opciones[1]!.getAttribute("aria-selected")).toBe("true");
+    expect(opciones[0]!.getAttribute("aria-selected")).toBe("false");
+    fireEvent.keyDown(caja, { key: "ArrowUp" });
+    fireEvent.keyDown(caja, { key: "ArrowUp" });
+    expect(opciones.at(-1)!.getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(caja, { key: "ArrowDown" });
+    const nombre = opciones[0]!.textContent!.split(" (")[0]!;
+    fireEvent.keyDown(caja, { key: "Enter" });
+    expect(screen.queryByRole("listbox", { name: "Municipios del Anejo 1" })).toBeNull();
+    expect(screen.getByText(nombre)).toBeTruthy();
+  });
+
   it("un municipio que no figura, sólo con su nombre: el sismo pide ab y K", () => {
     const { escrito } = montar(undefined, "sismo");
     fireEvent.change(screen.getByLabelText("Provincia"), { target: { value: "29" } });

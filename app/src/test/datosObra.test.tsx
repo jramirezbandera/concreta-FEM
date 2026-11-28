@@ -74,7 +74,7 @@ async function obraNueva(nombre: string): Promise<HTMLElement> {
 
 /** Elige un municipio en el buscador del emplazamiento. */
 function elegirMunicipio(dlg: HTMLElement, busqueda: string, nombre: RegExp) {
-  fireEvent.change(within(dlg).getByRole("textbox", { name: "Buscar municipio" }), { target: { value: busqueda } });
+  fireEvent.change(within(dlg).getByRole("combobox", { name: "Buscar municipio" }), { target: { value: busqueda } });
   fireEvent.click(within(within(dlg).getByRole("listbox", { name: "Municipios del Anejo 1" })).getAllByRole("option", { name: nombre })[0]!);
 }
 

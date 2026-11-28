@@ -1011,7 +1011,7 @@ function ListaElegidos() {
                   setAbiertos(n);
                 }}
               >
-                <ChevronRight size={14} style={{ transform: abiertos.has(t) ? "rotate(90deg)" : undefined }} aria-hidden="true" />
+                <ChevronRight size={14} className="giro" aria-hidden="true" />
                 Datos de los {porTipo.get(t)!.length}
               </button>
             </div>

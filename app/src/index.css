@@ -214,6 +214,25 @@ body {
   line-height: 1.35;
 }
 
+/* UI2-38: todas las casillas y radios con el color de acento (no sólo los de .chk, .opcion y .ficha) */
+input[type="checkbox"], input[type="radio"] { accent-color: var(--color-accent); }
+
+/* UI2-38: un solo plegable. Sin el marcador del navegador y con el mismo chevrón, que gira al abrir;
+   «Más…» (.mas) es un enlace y no lo lleva */
+details > summary { cursor: pointer; list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+details:not(.mas) > summary::before {
+  content: ""; display: inline-block; flex-shrink: 0; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px;
+  background: currentColor; opacity: .65; transition: transform .15s;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center / 12px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center / 12px no-repeat;
+}
+details[open]:not(.mas) > summary::before { transform: rotate(90deg); }
+details > summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 2px; }
+/* El mismo chevrón en un botón que despliega (Propiedades con varios tipos elegidos) */
+.btn > .giro { transition: transform .15s; }
+.btn[aria-expanded="true"] > .giro { transform: rotate(90deg); }
+
 /* ── Paneles (prototipos v3; refinados el 2026-10-15) ─────────────────────────── */
 
 .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
@@ -354,7 +373,7 @@ input.sel:focus, textarea.sel:focus, .campo input:focus:not(:read-only), .campo 
 .campos-lado > label, .acc-form > label { font-size: 12px; color: var(--color-text-secondary); }
 
 .chk { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 0 14px; color: var(--color-text-secondary); cursor: pointer; }
-.chk input { accent-color: var(--color-accent); margin: 0; }
+.chk input { margin: 0; }
 
 .pill {
   display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: 4px;
@@ -641,7 +660,7 @@ input.sel.en-sitio:not(:focus) { text-overflow: ellipsis; }
 .opcion:hover { border-color: var(--color-border-strong); }
 .opcion:has(input:checked) { border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border-main)); background: var(--color-tint-accent); }
 .opcion:has(input:disabled) { opacity: .5; cursor: default; }
-.opcion input { margin: 3px 0 0; accent-color: var(--color-accent); flex-shrink: 0; }
+.opcion input { margin: 3px 0 0; flex-shrink: 0; }
 .opcion small { display: block; margin-top: 1px; font-size: 12px; color: var(--color-text-secondary); }
 /* Casillas como fichas que se encienden (las plantas de destino; D-31: no es la .fichas de Propiedades) */
 .fichas-plantas { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -653,7 +672,7 @@ input.sel.en-sitio:not(:focus) { text-overflow: ellipsis; }
 }
 .ficha:hover { border-color: var(--color-border-strong); color: var(--color-text-primary); }
 .ficha:has(input:checked) { border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border-main)); background: var(--color-tint-accent); color: var(--color-accent); }
-.ficha input { margin: 0; accent-color: var(--color-accent); }
+.ficha input { margin: 0; }
 .ficha small { font: 11px var(--font-sans); color: var(--color-text-tertiary); }
 
 .banda { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 4px 12px; border-bottom: 1px solid var(--color-border-main); font-size: 12px; }
@@ -1275,15 +1294,12 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .campo-grupo::after { content: ""; flex: 1; height: 1px; background: var(--color-border-sub); }
 .form-datos > .campo-grupo:first-child, .form-datos > .nota:first-child + .campo-grupo { margin-top: 6px; }
 /* El grupo plegado (opciones avanzadas): el título es el botón, con un triángulo que gira */
-.campo-plegado > summary { cursor: pointer; list-style: none; color: var(--color-text-secondary); }
-.campo-plegado > summary::-webkit-details-marker { display: none; }
-.campo-plegado > summary::before { content: "▸"; font-size: 11px; transition: transform .12s; }
-.campo-plegado[open] > summary::before { transform: rotate(90deg); }
+.campo-plegado > summary { color: var(--color-text-secondary); }
+.campo-plegado > summary::before { margin-right: -2px; }
 /* R-34: el equilibrio, una línea plegable */
-.equilibrio > summary.sec { cursor: pointer; list-style: none; }
-.equilibrio > summary.sec::-webkit-details-marker { display: none; }
-.equilibrio > summary.sec > span:first-child::before { content: "▸ "; font-size: 11px; color: var(--color-text-tertiary); }
-.equilibrio[open] > summary.sec > span:first-child::before { content: "▾ "; }
+.equilibrio > summary.sec { justify-content: flex-start; }
+.equilibrio > summary.sec::before { align-self: center; margin-right: -2px; }
+.equilibrio > summary.sec > span:first-child { margin-right: auto; }
 .campo-plegado > summary:hover, .campo-plegado[open] > summary { color: var(--color-text-primary); }
 .campo-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* UI2-11: las etiquetas, con mayúscula inicial («Giro», «Punto fijo»), como en los diálogos; un símbolo («x», «ν», «γ») se queda */
@@ -1299,10 +1315,8 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .campo-ayuda:hover, .campo-ayuda[data-abierta] { text-decoration-color: var(--color-accent); color: var(--color-text-primary); }
 /* UI2-21: «Más…», lo que explica más de una línea, plegado (componentes/Mas.tsx) */
 .mas { margin-top: 4px; }
-.mas > summary { display: inline-flex; cursor: pointer; list-style: none; font-size: 12px; color: var(--color-accent-text); }
-.mas > summary::-webkit-details-marker { display: none; }
+.mas > summary { display: inline-flex; font-size: 12px; color: var(--color-accent-text); }
 .mas > summary:hover { text-decoration: underline; }
-.mas > summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 2px; }
 .mas[open] > summary { color: var(--color-text-tertiary); }
 .mas-cuerpo { margin-top: 4px; }
 .campo-q:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-ring); border-color: var(--color-accent); }

@@ -399,6 +399,17 @@ El punto 6 de §6 (UI2-19), salvo el gestor de plantas: lo estaba rehaciendo otr
 - **Pruebas:** las de `app/` (190, con una puesta al día: las ayudas de la ficha de acciones se cuentan en el nombre de cada campo), `estilos.test.ts` y `textos.test.ts`, en verde; `tsc` de la app sin errores. Comprobado en la app con la vivienda a 1000 × 720 en tema oscuro: Secciones, Materiales, Plantas, Casos, Datos de la obra y Viento y sismo.
 - **Sin comprobar:** el tema claro y los bancos de Chrome.
 
+### 7.10 Teclado (2026-11-28)
+
+UI2-38 entero.
+
+- **Los menús** (`MenuFlotante`: «⋯», «Calculado ▾», «Vistas ▾» y los grupos plegados de la barra), como un botón de menú de WAI-ARIA: al abrirse el foco va dentro, a la opción marcada (la disposición de las vistas) o a la primera; ↓ y ↑ las recorren en ciclo sin las deshabilitadas, Inicio y Fin van a los extremos y una letra, a la siguiente que empieza por ella; Tab cierra; ↓ o ↑ en el botón lo abren; usar una opción o Esc devuelven el foco al botón (un diálogo que se abra lo coge después). Las opciones sin papel (las herramientas de un grupo plegado) reciben `menuitem`.
+- **El buscador de municipios** (`Emplazamiento.tsx`, en Datos de la obra y en Viento y sismo), como la paleta: un `combobox` con `aria-activedescendant`; ↓ y ↑ recorren la lista (saltando el rótulo «En otras provincias»), Intro elige sin aplicar el diálogo y el foco pasa a «Cambiar». La opción marcada lleva `aria-selected` (antes, `false` fijo) y el ratón la mueve.
+- **Las casillas y los radios,** con el color de acento en toda la app (una regla para `input[type=checkbox|radio]`); las de `.chk`, `.opcion` y `.ficha` ya no lo repiten.
+- **Un solo plegable:** todo `<details>` va sin el marcador del navegador y con el mismo chevrón, que gira al abrir (una máscara SVG del `ChevronRight` de la barra), y con el anillo de foco; «Más…» (`.mas`) es un enlace y no lo lleva. Antes había tres: el marcador nativo (Inicio y el glosario de los gestores), «▸» que giraba (grupos plegados del formulario) y «▸ »/«▾ » por `content` (equilibrio y supuestos del cálculo). El chevrón del botón «Datos de los N» de Propiedades, con la clase `giro` en vez del giro en línea.
+- **Pruebas:** `app/src/test/menuTeclado.test.tsx` (nueva) y una más en `fichaAcciones.test.tsx`; las 195 de `app/`, `estilos.test.ts` y `textos.test.ts`, en verde. Comprobado en la app con la vivienda (1024 × 768, tema oscuro): el menú «⋯» con ↓ y Fin, el buscador con ↓ ↑ e Intro, el acento de las casillas de Datos de la obra y los plegables de Propiedades y de Inicio.
+- **Sin comprobar:** el tema claro y los bancos de Chrome.
+
 ### 7.11 El 3D (2026-11-28)
 
 El punto 7 de §6: UI2-34 (con la decisión UI2-e) y UI2-36.

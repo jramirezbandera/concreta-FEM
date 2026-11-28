@@ -3,7 +3,7 @@
  * herramientas, navegador, vista, propiedades y panel inferior. Cada espacio da el contenido de cada
  * hueco; la disposición sólo los coloca, los pliega y recuerda cómo se dejaron (`paneles.ts`).
  */
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Maximize2, Minimize2 } from "lucide-react";
 import type { EstadoSesion } from "../../../src/visor/sesion.ts";
 import { useDesplegado } from "../componentes/desplegado.ts";
@@ -58,6 +58,49 @@ export function MenuFlotante({ boton, etiqueta, children, clase = "" }: { boton:
     window.addEventListener("resize", cerrar);
     return () => window.removeEventListener("resize", cerrar);
   }, [abierto]);
+  // Desde el botón, ↓ o ↑ abren el menú (WAI-ARIA, botón de menú)
+  useEffect(() => {
+    const b = ref.current;
+    if (!b) return;
+    const abrir = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      setAbierto(true);
+    };
+    b.addEventListener("keydown", abrir);
+    return () => b.removeEventListener("keydown", abrir);
+  }, []);
+  const colocado = pos !== null;
+  // UI2-38: abierto, el foco va dentro (a la opción marcada o a la primera) y las opciones son menuitem
+  useEffect(() => {
+    if (!abierto || !colocado || !menu.current) return;
+    for (const b of menu.current.querySelectorAll("button:not([role])")) b.setAttribute("role", "menuitem");
+    const its = opcionesMenu(menu.current);
+    (its.find((b) => b.getAttribute("aria-checked") === "true" || b.dataset.on === "true") ?? its[0])?.focus({ preventScroll: true });
+  }, [abierto, colocado]);
+  const teclas = (e: KeyboardEvent<HTMLDivElement>) => {
+    const its = opcionesMenu(e.currentTarget);
+    if (!its.length) return;
+    const i = its.indexOf(document.activeElement as HTMLButtonElement);
+    const ir = (k: number) => {
+      e.preventDefault();
+      its[(k + its.length) % its.length]!.focus();
+    };
+    if (e.key === "ArrowDown") ir(i + 1);
+    else if (e.key === "ArrowUp") ir(i < 0 ? its.length - 1 : i - 1);
+    else if (e.key === "Home") ir(0);
+    else if (e.key === "End") ir(its.length - 1);
+    else if (e.key === "Tab") setAbierto(false);
+    else if (e.key.length === 1 && /\S/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // Una letra, a la siguiente opción que empieza por ella
+      const l = e.key.toLocaleLowerCase("es");
+      const k = [...its.slice(i + 1), ...its.slice(0, i + 1)].find((b) => b.textContent?.trim().toLocaleLowerCase("es").startsWith(l));
+      if (k) {
+        e.preventDefault();
+        k.focus();
+      }
+    }
+  };
   return (
     <>
       {boton({ abierto, alternar: () => setAbierto((x) => !x), ref })}
@@ -68,8 +111,12 @@ export function MenuFlotante({ boton, etiqueta, children, clase = "" }: { boton:
           role="menu"
           aria-label={etiqueta}
           style={pos ? { left: pos.x, top: pos.y } : { visibility: "hidden" }}
+          onKeyDown={teclas}
           onClick={(e) => {
-            if ((e.target as HTMLElement).closest("button")) setAbierto(false);
+            if (!(e.target as HTMLElement).closest("button")) return;
+            // Con el foco dentro, vuelve al botón del menú (un diálogo que se abra lo coge después)
+            if (menu.current?.contains(document.activeElement)) ref.current?.focus({ preventScroll: true });
+            setAbierto(false);
           }}
         >
           {children}
@@ -77,6 +124,11 @@ export function MenuFlotante({ boton, etiqueta, children, clase = "" }: { boton:
       )}
     </>
   );
+}
+
+/** Las opciones de un menú que se pueden usar, en su orden. */
+function opcionesMenu(menu: HTMLElement): HTMLButtonElement[] {
+  return [...menu.querySelectorAll<HTMLButtonElement>("button")].filter((b) => !b.disabled && !b.closest("[hidden]"));
 }
 
 /**

@@ -9,7 +9,7 @@
  * lo pinta. Los ficheros de antes llevan el `ine` en el sismo y la altitud en el viento: se toman de
  * ahí y, al aplicar, pasan al emplazamiento.
  */
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { AccionesEdificio, EmplazamientoEdificio } from "../../../src/compilador/fisico.ts";
 import { leerNumero } from "../../../src/editor/celdas.ts";
 import { ZONAS_EOLICAS } from "../../../src/normas/cteViento.ts";
@@ -124,6 +124,14 @@ export function CampoEmplazamiento({ e, leyenda = "Emplazamiento · común al vi
     const aqui = todos.filter((m) => m.ine.startsWith(provincia)).slice(0, 12);
     return { candidatos: aqui, deOtras: todos.filter((m) => !m.ine.startsWith(provincia)).slice(0, Math.max(4, 12 - aqui.length)) };
   }, [busqueda, provincia]);
+  // UI2-38: el buscador, como la paleta: ↑ y ↓ recorren la lista e Intro elige
+  const lista = useMemo(() => [...candidatos, ...deOtras], [candidatos, deOtras]);
+  const [sel, setSel] = useState(0);
+  const listaRef = useRef<HTMLUListElement | null>(null);
+  useEffect(() => setSel(0), [lista]);
+  useEffect(() => {
+    listaRef.current?.querySelector(`[data-i="${sel}"]`)?.scrollIntoView?.({ block: "nearest" });
+  }, [sel]);
   return (
     <fieldset className="acc-grupo">
       <legend>{leyenda}</legend>
@@ -162,13 +170,42 @@ export function CampoEmplazamiento({ e, leyenda = "Emplazamiento · común al vi
             </p>
           ) : (
             <>
-              <input id="e-mun" className="sel w-full" value={busqueda} autoComplete="off" placeholder={prov ? `Escriba el nombre de un municipio de ${prov.nombre}` : "Escriba el nombre y elija uno de la lista"} onChange={(ev) => e.setBusqueda(ev.target.value)} aria-label="Buscar municipio" />
-              {candidatos.length + deOtras.length > 0 && (
-                <ul className="lista-candidatos" role="listbox" aria-label="Municipios del Anejo 1">
-                  {[...candidatos, ...deOtras].map((m, i) => (
-                    <li key={m.ine}>
+              <input
+                id="e-mun"
+                className="sel w-full"
+                value={busqueda}
+                autoComplete="off"
+                placeholder={prov ? `Escriba el nombre de un municipio de ${prov.nombre}` : "Escriba el nombre y elija uno de la lista"}
+                onChange={(ev) => e.setBusqueda(ev.target.value)}
+                aria-label="Buscar municipio"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded={lista.length > 0}
+                aria-controls="e-mun-lista"
+                aria-activedescendant={lista[sel] ? `e-mun-${sel}` : undefined}
+                onKeyDown={(ev) => {
+                  if (!lista.length) return;
+                  if (ev.key === "ArrowDown") {
+                    ev.preventDefault();
+                    setSel((sel + 1) % lista.length);
+                  } else if (ev.key === "ArrowUp") {
+                    ev.preventDefault();
+                    setSel((sel - 1 + lista.length) % lista.length);
+                  } else if (ev.key === "Enter" && lista[sel]) {
+                    ev.preventDefault();
+                    // La caja desaparece: el foco pasa a «Cambiar», no se pierde
+                    const bloque = ev.currentTarget.parentElement;
+                    e.elegirMunicipio(lista[sel]);
+                    requestAnimationFrame(() => bloque?.querySelector<HTMLButtonElement>(".acc-elegido button")?.focus());
+                  }
+                }}
+              />
+              {lista.length > 0 && (
+                <ul id="e-mun-lista" ref={listaRef} className="lista-candidatos" role="listbox" aria-label="Municipios del Anejo 1">
+                  {lista.map((m, i) => (
+                    <li key={m.ine} role="none">
                       {provincia && i === candidatos.length && <p className="acc-separador">En otras provincias</p>}
-                      <button type="button" role="option" aria-selected={false} className="w-full text-left" onClick={() => e.elegirMunicipio(m)}>
+                      <button type="button" id={`e-mun-${i}`} data-i={i} role="option" tabIndex={-1} aria-selected={i === sel} className="w-full text-left" onMouseEnter={() => setSel(i)} onClick={() => e.elegirMunicipio(m)}>
                         {m.nombre} <span className="text-text-secondary">({m.provincia}, INE {m.ine})</span> · ab = {fmt(m.ab, 2)} g, K = {fmt(m.K, 1)}
                       </button>
                     </li>
