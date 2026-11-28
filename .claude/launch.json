@@ -1,0 +1,96 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "app",
+      "runtimeExecutable": "bunx",
+      "runtimeArgs": [
+        "--bun",
+        "vite",
+        "app",
+        "--port",
+        "5179",
+        "--strictPort"
+      ],
+      "port": 5179
+    },
+    {
+      "name": "app-comprobacion",
+      "runtimeExecutable": "bunx",
+      "runtimeArgs": [
+        "--bun",
+        "vite",
+        "app",
+        "--port",
+        "5187",
+        "--strictPort"
+      ],
+      "port": 5187
+    },
+    {
+      "name": "app-plantas",
+      "runtimeExecutable": "bunx",
+      "runtimeArgs": [
+        "--bun",
+        "vite",
+        "app",
+        "--port",
+        "5191",
+        "--strictPort"
+      ],
+      "port": 5191
+    },
+    {
+      "name": "app-alzado",
+      "runtimeExecutable": "bunx",
+      "runtimeArgs": [
+        "--bun",
+        "vite",
+        "app",
+        "--port",
+        "5193",
+        "--strictPort"
+      ],
+      "port": 5193
+    },
+    {
+      "name": "app-teclado",
+      "runtimeExecutable": "bunx",
+      "runtimeArgs": [
+        "--bun",
+        "vite",
+        "app",
+        "--port",
+        "5197",
+        "--strictPort"
+      ],
+      "port": 5197
+    },
+    {
+      "name": "app-sueltos",
+      "runtimeExecutable": "bunx",
+      "runtimeArgs": [
+        "--bun",
+        "vite",
+        "app",
+        "--port",
+        "5201",
+        "--strictPort"
+      ],
+      "port": 5201
+    },
+    {
+      "name": "app-cargas",
+      "runtimeExecutable": "bunx",
+      "runtimeArgs": [
+        "--bun",
+        "vite",
+        "app",
+        "--port",
+        "5205",
+        "--strictPort"
+      ],
+      "port": 5205
+    }
+  ]
+}
