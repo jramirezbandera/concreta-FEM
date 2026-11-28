@@ -21,6 +21,7 @@ import { DEF_TABLAS, conActual, contexto, filaConValor, objetosTabla, tablaDeCol
 import type { Fila } from "../../../src/editor/celdas.ts";
 import type { Contexto } from "../../../src/editor/tablas.ts";
 import { Ayuda } from "../componentes/Ayuda.tsx";
+import { Elegido, TextoOpcion } from "../componentes/Desplegable.tsx";
 import { Seccion } from "../componentes/comunes.tsx";
 import { useVisor } from "../contexto.ts";
 import { PlantaForjado, SeccionForjado } from "./CroquisForjado.tsx";
@@ -421,10 +422,11 @@ export function FormularioObjeto({
                         escribir(c.clave, e.target.value);
                       }}
                     >
+                      <Elegido />
                       {/* Un valor que no está entre las opciones (escrito en la tabla) se conserva */}
                       {conActual(opciones, valor).map((o) => (
                         <option key={o.valor} value={o.valor}>
-                          {o.texto ?? o.valor}
+                          <TextoOpcion valor={o.valor} texto={o.texto} />
                         </option>
                       ))}
                       {/* Dentro de un gestor no se abre otro */}
@@ -559,10 +561,11 @@ export function FormularioVarios({ ids, tabla }: { ids: readonly string[]; tabla
                         escribir(c, e.target.value);
                       }}
                     >
+                      <Elegido />
                       {c.valor === null && <option value={VARIOS}>(varios)</option>}
                       {(c.valor === null ? opciones : conActual(opciones, valor)).map((o) => (
                         <option key={o.valor} value={o.valor}>
-                          {o.texto ?? o.valor}
+                          <TextoOpcion valor={o.valor} texto={o.texto} />
                         </option>
                       ))}
                       {c.columna.referencia && <OpcionesGestor coleccion={c.columna.referencia} valor={c.valor ?? ""} />}

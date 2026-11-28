@@ -31,7 +31,7 @@ export function PasarACargasMuertas({ alHacer, compacto = false }: { alHacer?: (
   const texto = `Pasar ${n === 1 ? "la carga" : `las ${n} cargas`} a ${destino}${s.ok && s.nuevo ? " (nuevo)" : ""}`;
   return (
     <div className={compacto ? "mt-1" : "px-3.5 pt-1"}>
-      <button type="button" className={compacto ? "btn" : "btn btn-p"} style={compacto ? { height: 22, padding: "0 8px", fontSize: 11 } : undefined} onClick={pasar} title={`A un caso de cargas muertas con la misma acción: las combinaciones dan lo mismo. Un paso de deshacer.`}>
+      <button type="button" className={compacto ? "btn" : "btn btn-p"} style={compacto ? { height: 24, padding: "0 8px", fontSize: 11 } : undefined} onClick={pasar} title={`A un caso de cargas muertas con la misma acción: las combinaciones dan lo mismo. Un paso de deshacer.`}>
         {texto}
       </button>
       {error && <p className="msj fail">{error}</p>}

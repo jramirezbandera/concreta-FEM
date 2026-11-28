@@ -366,9 +366,9 @@ function FormArmado({
           })}
         </Grupo>
         {lista === "refuerzos" && (
-          <span role="group" aria-label="Refuerzos que se ven en la lista" className="filtro-lista">
+          <span role="group" aria-label="Refuerzos que se ven en la lista" className="seg">
             {(["todas", "inferior", "superior"] as const).map((c) => (
-              <button key={c} type="button" data-on={verCara === c || undefined} onClick={() => setVerCara(c)}>
+              <button key={c} type="button" data-on={verCara === c || undefined} aria-pressed={verCara === c} onClick={() => setVerCara(c)}>
                 {c === "todas" ? "Todos" : c === "inferior" ? "Inferiores" : "Superiores"}
               </button>
             ))}
@@ -734,13 +734,13 @@ function BancoArmado({
         {editable && (
           <span className="banco-botones">
             {cambiado && <small className="text-state-warn">Cambios sin aplicar</small>}
-            <button type="button" className="btn btn-p" style={{ height: 26 }} disabled={!cambiado || !ed} onClick={aplicar} title="Guarda en el proyecto lo escrito y vuelve a comprobar la pieza">
+            <button type="button" className="btn btn-p" disabled={!cambiado || !ed} onClick={aplicar} title="Guarda en el proyecto lo escrito y vuelve a comprobar la pieza">
               Aplicar
             </button>
-            <button type="button" className="btn" style={{ height: 26 }} disabled={ocupado || !ed} onClick={proponer} title="El primer armado de las tablas con el que todo cumple">
+            <button type="button" className="btn" disabled={ocupado || !ed} onClick={proponer} title="El primer armado de las tablas con el que todo cumple">
               Proponer
             </button>
-            <button type="button" className="btn" style={{ height: 26 }} disabled={!ficha.armado.armado || !ed} onClick={() => escribir(null, `Quitar el armado de ${ficha.clave}`)}>
+            <button type="button" className="btn" disabled={!ficha.armado.armado || !ed} onClick={() => escribir(null, `Quitar el armado de ${ficha.clave}`)}>
               Quitar
             </button>
           </span>
@@ -872,7 +872,7 @@ function Ficha({ tipo, ficha, cargando, editar }: { tipo: TipoComprobacion; fich
           </p>
         )}
         <div className="px-3.5 pb-2 pt-1">
-          <button type="button" className="btn" style={{ height: 26 }} onClick={editar} title="Abajo, en «Armado»: el dibujo de la pieza a escala y su armado para cambiarlo">
+          <button type="button" className="btn" onClick={editar} title="Abajo, en «Armado»: el dibujo de la pieza a escala y su armado para cambiarlo">
             Editar el armado
           </button>
         </div>
@@ -1383,7 +1383,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
         style={{ height: 24 }}
         disabled={!ed || ocupado || !activo}
         onClick={() => void proponer(["pilares", "vigas", "losas", "punzonamiento"], { soloSinArmado: true }, "Armado propuesto: lo que falta en la obra")}
-        title="Pilares, vigas, losas y punzonamiento: el armado de las tablas en lo que no lo tiene; lo que ya tiene armado, también la armadura de punzonamiento escrita, se queda"
+        title="Lo que falta: propone el armado de lo que no lo tiene; lo ya armado se queda"
       >
         Toda la obra
       </button>

@@ -143,9 +143,25 @@ function Desplegable({ valor, etiqueta, d }: { valor: string; etiqueta: string; 
   );
 }
 
+/**
+ * El campo en el que se escribe una celda. El foco, en el fotograma siguiente: con `autoFocus` (o en un
+ * efecto, que tras una tecla React vacía en la misma tarea), `focus()` forzaba dentro de la tarea el
+ * layout de toda la página recién cambiada (unos 20 ms al escribir una celda en el reticular de 7
+ * plantas, banco de V2b). Una tecla que llegue antes la recoge la hoja (`teclas`).
+ */
+function CampoCelda({ valor, onValor, etiqueta }: { valor: string; onValor: (v: string) => void; etiqueta: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (typeof requestAnimationFrame !== "function") return void ref.current?.focus();
+    const id = requestAnimationFrame(() => ref.current?.focus());
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return <input ref={ref} value={valor} onChange={(e) => onValor(e.target.value)} aria-label={etiqueta} />;
+}
+
 /** Lo que va dentro de una celda: su texto (con la flecha del desplegable), el campo en el que se escribe, o el desplegable. */
 function contenidoCelda(o: { texto: string; editando: string | null; etiqueta: string; desplegable: DesplegableCelda | null; flecha: boolean; onValor: (v: string) => void; onDesplegar: () => void }) {
-  if (o.editando !== null) return o.desplegable ? <Desplegable valor={o.editando} etiqueta={o.etiqueta} d={o.desplegable} /> : <input autoFocus value={o.editando} onChange={(e) => o.onValor(e.target.value)} aria-label={o.etiqueta} />;
+  if (o.editando !== null) return o.desplegable ? <Desplegable valor={o.editando} etiqueta={o.etiqueta} d={o.desplegable} /> : <CampoCelda valor={o.editando} onValor={o.onValor} etiqueta={o.etiqueta} />;
   if (!o.flecha) return o.texto;
   return (
     <>
@@ -564,6 +580,13 @@ export function PanelTablas({ tabla, setTabla, nueva = 0, plantilla }: { tabla: 
 
   const teclas = (e: KeyboardEvent<HTMLDivElement>) => {
     if (editando !== null) {
+      // Una letra antes de que el campo tenga el foco (`CampoCelda` lo coge en el fotograma siguiente):
+      // va a lo que se escribe, como si ya lo tuviera
+      if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1) {
+        e.preventDefault();
+        setEditando(editando + e.key);
+        return;
+      }
       // Ctrl+Intro, como en Excel: lo tecleado, en todas las filas elegidas (que siguen elegidas)
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && varias && f0 < nBorrador) {
         e.preventDefault();

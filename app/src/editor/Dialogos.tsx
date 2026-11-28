@@ -388,7 +388,7 @@ export function DialogoRenumerar({ onCerrar }: { onCerrar: (hecho?: string) => v
       </p>
       {hayPlantas && (
         <label className="mt-2 flex items-start gap-2">
-          <input type="checkbox" className="mt-[3px]" checked={plantas} onChange={(e) => setPlantas(e.target.checked)} />
+          <input type="checkbox" className="mt-0.5" checked={plantas} onChange={(e) => setPlantas(e.target.checked)} />
           <span>También las plantas numeradas, de abajo arriba con los mismos números (una añadida entre N2 y N3 se llama N4: quedaría N3, y la de encima, N4). Cim, PB y las demás no cambian.</span>
         </label>
       )}

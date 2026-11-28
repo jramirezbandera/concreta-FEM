@@ -350,7 +350,7 @@ function CeldaVista({ i, v, motor, fuentes, activa, varias }: { i: number; v: Es
               const otra = fuentes.plantillaEnOtras?.(planta);
               return otra ? (
                 <span className="chip seg-chip" data-plantilla-otras="">
-                  <button type="button" title={`La plantilla DXF «${otra.nombre}» está en ${otra.plantas.join(", ")}: verla también en ${planta} (se cambia en Plantillas DXF, en el navegador)`} onClick={() => fuentes.verPlantillaAqui!(planta, otra.nombre)}>
+                  <button type="button" title={`Ver aquí: la plantilla DXF «${otra.nombre}», también en ${planta}`} onClick={() => fuentes.verPlantillaAqui!(planta, otra.nombre)}>
                     DXF en {otra.plantas.length > 2 ? `${otra.plantas.length} plantas` : otra.plantas.join(", ")} · Ver aquí
                   </button>
                 </span>
@@ -483,10 +483,10 @@ function CeldaVista({ i, v, motor, fuentes, activa, varias }: { i: number; v: Es
           <>
             <span className="vista-barra-sep" aria-hidden="true" />
             <div className="vista-barra-grupo" role="group" aria-label="Medir">
-              <button type="button" className="ib" data-on={herramienta === "medir" && modoMedir === "distancia"} aria-pressed={herramienta === "medir" && modoMedir === "distancia"} title="Medir distancias: un clic en cada punto (engancha como al dibujar; Mayús, ortogonal). Doble clic, clic derecho o Intro termina; Retroceso quita el último punto; Esc borra" aria-label="Medir distancias" onClick={() => alternarMedir("distancia")}>
+              <button type="button" className="ib" data-on={herramienta === "medir" && modoMedir === "distancia"} aria-pressed={herramienta === "medir" && modoMedir === "distancia"} title="Medir distancias: un clic en cada punto; Intro o doble clic termina. Esc borra" aria-label="Medir distancias" onClick={() => alternarMedir("distancia")}>
                 <RulerDimensionLine size={15} />
               </button>
-              <button type="button" className="ib" data-on={herramienta === "medir" && modoMedir === "area"} aria-pressed={herramienta === "medir" && modoMedir === "area"} title="Medir áreas: un clic en cada vértice del contorno (engancha como al dibujar). Clic en el primero, doble clic, clic derecho o Intro lo cierra; Retroceso quita el último; Esc borra" aria-label="Medir áreas" onClick={() => alternarMedir("area")}>
+              <button type="button" className="ib" data-on={herramienta === "medir" && modoMedir === "area"} aria-pressed={herramienta === "medir" && modoMedir === "area"} title="Medir áreas: un clic en cada vértice; Intro o un clic en el primero lo cierra. Esc borra" aria-label="Medir áreas" onClick={() => alternarMedir("area")}>
                 <Pentagon size={15} />
               </button>
             </div>

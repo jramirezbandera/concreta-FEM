@@ -11,6 +11,10 @@
  *   sale en ≤ 1,5 s. Como en V2a, desde el 2026-10-24 el worker dibuja sin compilar y el tiempo de
  *   los diagnósticos (tras compilar) se da como información.
  *
+ * Las tareas largas que salgan se dan con los scripts de su fotograma (Long Animation Frames); con
+ * `SIN_MINIFICAR=1`, la app se compila sin minificar y los scripts llevan su nombre; con
+ * `PERFIL=<fichero>`, además, el perfil de CPU del hilo principal al escribir la celda.
+ *
  * Desde la fase F (`docs/fem3d/franjas.md`), «Proponer bandas» y Resultados · Bandas ya no están en
  * la app: su parte del banco la sustituye Resultados · Armado, en `validacion/f/chrome.ts`.
  */
@@ -42,7 +46,7 @@ const comprobar = (ok: boolean, que: string) => {
 
 // ─── 1. La app compilada y los proyectos ────────────────────────────────────────────────────────
 
-execFileSync("bunx", ["vite", "build", "--logLevel", "warn"], { cwd: APP, stdio: "inherit", shell: true });
+execFileSync("bunx", ["vite", "build", "--logLevel", "warn", ...(process.env.SIN_MINIFICAR ? ["--minify", "false"] : [])], { cwd: APP, stdio: "inherit", shell: true });
 const DIST = join(APP, "dist");
 const datos = mkdtempSync(join(tmpdir(), "v2b-proyectos-"));
 const escribirProyecto = (nombre: string, p: Proyecto) => {
@@ -110,7 +114,10 @@ async function pagina<T>(expr: string): Promise<T> {
 
 const AYUDAS = `
 window.__largas = [];
-new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__largas.push({ t: e.startTime, ms: e.duration }); }).observe({ type: "longtask", buffered: true });
+new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__largas.push({ t: e.startTime, ms: e.duration, de: (e.attribution ?? []).map((x) => [x.name, x.containerType, x.containerName, x.containerSrc].filter(Boolean).join(" ")).join("; ") }); }).observe({ type: "longtask", buffered: true });
+window.__loaf = [];
+new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__loaf.push({ t: e.startTime, ms: e.duration, render: e.renderStart ? e.startTime + e.duration - e.renderStart : 0, estilos: e.styleAndLayoutStart ? e.startTime + e.duration - e.styleAndLayoutStart : 0,
+  scripts: e.scripts.map((x) => ({ t: x.startTime, ms: x.duration, forzado: x.forcedStyleAndLayoutDuration, quien: x.invoker, tipo: x.invokerType, fn: x.sourceFunctionName, url: x.sourceURL, car: x.sourceCharPosition })) }); }).observe({ type: "long-animation-frame", buffered: true });
 window.__v2 = {
   esperar: async (f, ms = 180000) => { const t0 = performance.now(); for (;;) { const v = f(); if (v) return v; if (performance.now() - t0 > ms) throw new Error("tiempo agotado: " + f); await new Promise((r) => setTimeout(r, 10)); } },
   estado: () => document.querySelector("[data-estado]")?.dataset.estado ?? null,
@@ -165,6 +172,18 @@ async function captura(nombre: string): Promise<void> {
 const largasDesde = (t: number) => pagina<{ t: number; ms: number }[]>(`return __largas.filter((x) => x.t >= ${t});`);
 const ahora = () => pagina<number>(`return performance.now();`);
 const largas = (l: { ms: number }[]) => `${l.filter((x) => x.ms > 50).length} (máx. ${Math.max(0, ...l.map((x) => x.ms)).toFixed(0)} ms)`;
+type Loaf = { t: number; ms: number; render: number; estilos: number; scripts: { t: number; ms: number; forzado: number; quien: string; tipo: string; fn: string; url: string; car: number }[] };
+/** Los fotogramas de más de 50 ms desde `t`, con lo que los ocupa (información, para buscar la causa). */
+async function fotogramasLargos(t: number): Promise<void> {
+  const ls = (await pagina<{ t: number; ms: number; de: string }[]>(`return __largas;`)).filter((x) => x.t >= t && x.ms > 50);
+  for (const x of ls) log(`    tarea larga t=${(x.t - t).toFixed(0)} ms: ${x.ms.toFixed(0)} ms (${x.de || "sin atribución"})`);
+  // Los fotogramas que se solapan con una tarea larga (o pasan de 50 ms)
+  const fs = (await pagina<Loaf[]>(`return window.__loaf;`)).filter((f) => f.t + f.ms >= t && (f.ms > 50 || ls.some((x) => x.t < f.t + f.ms && f.t < x.t + x.ms)));
+  for (const f of fs) {
+    log(`    fotograma t=${(f.t - t).toFixed(0)} ms: ${f.ms.toFixed(0)} ms (estilos y layout ${f.estilos.toFixed(0)}, render ${f.render.toFixed(0)})`);
+    for (const x of f.scripts) log(`      script ${x.ms.toFixed(0)} ms (estilos forzados ${x.forzado.toFixed(0)}) ${x.tipo} ${x.quien} ${x.fn}@${x.url.split("/").pop()}:${x.car}`);
+  }
+}
 
 try {
   // ─── 3. Criterio 5: el edificio reticular de V2 ──────────────────────────────────────────────
@@ -177,6 +196,8 @@ try {
   // Escribir en una celda: el intereje del reticular de la primera losa de la planta activa
   await pagina(`await __v2.tabla("Forjados"); await __v2.esperar(() => __v2.hoja()?.getAttribute("aria-label") === "Tabla de forjados");`);
   const col = await pagina<number>(`return [...__v2.hoja().querySelectorAll("thead th")].findIndex((th) => th.textContent.trim().startsWith("intereje")) - 1;`);
+  // PERFIL=<fichero>: el perfil de CPU del hilo principal mientras se escribe la celda
+  if (process.env.PERFIL) { await cdp("Profiler.enable"); await cdp("Profiler.setSamplingInterval", { interval: 100 }); await cdp("Profiler.start"); }
   const t1 = await ahora();
   const [ms1, md1] = await pagina<[number, number]>(`
     const t0 = performance.now();
@@ -187,9 +208,11 @@ try {
     await __v2.esperar(() => !["desactualizado", "compilando"].includes(__v2.estado()));
     return [dibujo, performance.now() - t0];`);
   const l1 = await largasDesde(t1);
+  if (process.env.PERFIL) { const { profile } = (await cdp("Profiler.stop")) as { profile: unknown }; writeFileSync(process.env.PERFIL, JSON.stringify(profile)); }
   comprobar(ms1 <= 1500, `escribir el intereje de una losa: el dibujo de la versión nueva sale en ${(ms1 / 1000).toFixed(2)} s (≤ 1,5 s)`);
   log(`  escribir el intereje de una losa: los diagnósticos, tras compilar, en ${(md1 / 1000).toFixed(2)} s (información)`);
   comprobar(l1.every((x) => x.ms <= 50), `escribir una celda: tareas largas > 50 ms en el hilo principal: ${largas(l1)}`);
+  await fotogramasLargos(t1);
 
   // Pegar 80 filas: el giro de los 80 pilares, por su id
   await pagina(`await __v2.tabla("Pilares"); await __v2.esperar(() => __v2.hoja()?.getAttribute("aria-label") === "Tabla de pilares");`);
@@ -210,6 +233,7 @@ try {
   comprobar(ms2 <= 1500, `pegar ${ids.length} filas: el dibujo sale en ${(ms2 / 1000).toFixed(2)} s (≤ 1,5 s)`);
   log(`  pegar ${ids.length} filas: los diagnósticos, tras compilar, en ${(md2 / 1000).toFixed(2)} s (información)`);
   comprobar(l2.every((x) => x.ms <= 50), `pegar ${ids.length} filas: tareas largas > 50 ms: ${largas(l2)}`);
+  await fotogramasLargos(t2);
   await captura("reticular-pegar");
 
 } catch (e) {

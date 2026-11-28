@@ -115,24 +115,28 @@ describe("la hoja con varias filas elegidas", () => {
 
     // Ctrl+D: la primera hacia abajo (sin tocar la primera)
     fireEvent.mouseDown(celda("pilares", 1, "giro"));
+    // La segunda tecla llega a la hoja antes de que el campo tenga el foco (lo coge en el fotograma
+    // siguiente, banco de V2b): va a lo que se escribe
     fireEvent.keyDown(hoja("pilares"), { key: "4" });
+    fireEvent.keyDown(hoja("pilares"), { key: "5" });
+    expect((within(celda("pilares", 1, "giro")).getByRole("textbox") as HTMLInputElement).value).toBe("45");
     fireEvent.keyDown(within(celda("pilares", 1, "giro")).getByRole("textbox"), { key: "Enter" });
-    expect(columna("pilares", "giro")).toEqual(["", "4", "", ""]);
+    expect(columna("pilares", "giro")).toEqual(["", "45", "", ""]);
     elegirFilas("pilares", 1, 3, "giro");
     fireEvent.keyDown(hoja("pilares"), { key: "d", ctrlKey: true });
-    expect(columna("pilares", "giro")).toEqual(["", "4", "4", "4"]);
+    expect(columna("pilares", "giro")).toEqual(["", "45", "45", "45"]);
 
     // Ctrl+Intro: lo tecleado, en todas; Intro sin Ctrl, sólo en la activa
     elegirFilas("pilares", 0, 2, "giro");
     fireEvent.keyDown(hoja("pilares"), { key: "7" });
     fireEvent.keyDown(within(celda("pilares", 2, "giro")).getByRole("textbox"), { key: "Enter", ctrlKey: true });
-    expect(columna("pilares", "giro")).toEqual(["7", "7", "7", "4"]);
+    expect(columna("pilares", "giro")).toEqual(["7", "7", "7", "45"]);
 
     // Cambiar de columna con las flechas deja las filas elegidas; el desplegable va a todas
     fireEvent.keyDown(hoja("pilares"), { key: "ArrowLeft" });
     fireEvent.keyDown(hoja("pilares"), { key: "ArrowRight" });
     fireEvent.keyDown(hoja("pilares"), { key: "Delete" });
-    expect(columna("pilares", "giro")).toEqual(["", "", "", "4"]);
+    expect(columna("pilares", "giro")).toEqual(["", "", "", "45"]);
     elegirFilas("pilares", 0, 3, "base");
     fireEvent.keyDown(hoja("pilares"), { key: "Enter" });
     fireEvent.change(within(celda("pilares", 3, "base")).getByRole("combobox"), { target: { value: "articulado" } });

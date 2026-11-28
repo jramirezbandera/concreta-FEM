@@ -6,6 +6,7 @@
  * Lo que falta se dice en el sitio de su cota.
  */
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { flushSync } from "react-dom";
 import type { Seccion, Vec2 } from "../../../src/compilador/fisico.ts";
 import type { CroquisForjado } from "../../../src/editor/ficha.ts";
 import { describirSeccion } from "../../../src/editor/gestores.ts";
@@ -40,13 +41,15 @@ export function useLetra(ancho: number): [React.RefObject<SVGSVGElement | null>,
   useLayoutEffect(() => {
     const svg = ref.current;
     if (!svg || typeof ResizeObserver === "undefined") return;
-    const medir = () => {
-      const w = svg.getBoundingClientRect().width;
-      if (w > 0) setK(ancho / w);
-    };
-    const ro = new ResizeObserver(medir);
+    // El ancho, del observador, que avisa tras el layout y antes de pintar (también al empezar a
+    // observar): medirlo aquí con getBoundingClientRect forzaba el layout de toda la página dentro
+    // de la tarea (19 ms de una tarea larga al escribir una celda en el reticular de 7 plantas, banco
+    // de V2b). flushSync, para que la letra salga ya en ese fotograma.
+    const ro = new ResizeObserver((es) => {
+      const w = es[es.length - 1]?.contentRect.width ?? 0;
+      if (w > 0) flushSync(() => setK(ancho / w));
+    });
     ro.observe(svg);
-    medir();
     return () => ro.disconnect();
   }, [ancho]);
   return [ref, { "--cq-letra": `${(11 * k).toFixed(2)}px` } as CSSProperties];

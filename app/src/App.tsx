@@ -150,7 +150,7 @@ function TextoEstado({ p }: { p: ProyectoAbierto }) {
     );
   if (p.fase === "error") return <span className="pill fail" title={p.errores.map((d) => d.mensaje).join(" ") || undefined}>{!e ? "No se puede abrir" : e.compila ? "El cálculo falló" : "No se pudo compilar"}</span>;
   if (!e) return null;
-  if (e.compilando) return <span className="pill warn" title={`Lo que sólo necesita el modelo ya se dibuja; los diagnósticos, la malla y el cálculo esperan a la compilación. ${huella}`}>Compilando</span>;
+  if (e.compilando) return <span className="pill warn" title={`Compilando: el modelo ya se dibuja; la malla y el cálculo, al acabar. ${huella}`}>Compilando</span>;
   if (!e.compila) return <span className="pill fail" title={`Los errores, en Diagnósticos. ${huella}`}>No compila</span>;
   if (e.calculado) return <span className="pill ok" title={huella}>Calculado</span>;
   return <span className="pill neu" title={huella}>Sin calcular</span>;

@@ -17,7 +17,7 @@ import type { MultiplicadoresLamina } from "../elementos/lamina.ts";
 import { Lector, leerNumero, textoClaves, type Fila } from "./celdas.ts";
 import type { Objeto } from "./referencias.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
-import { resolverAbacos } from "../compilador/abacos.ts";
+import { abacosDe } from "../compilador/abacos.ts";
 import { momentosInterseccion, momentosRegion } from "../compilador/poligonos.ts";
 import type { ModeloFisico } from "../compilador/fisico.ts";
 import { leerTramos, TIPOS_FORJADO, type Contexto, type DefTabla, type TipoForjado } from "./tablas.ts";
@@ -249,8 +249,16 @@ export function textoMultiplicadores(m: MultiplicadoresLamina): string {
  * null si no es un reticular del modelo o no tiene ábacos.
  */
 export function fraccionAbacos(m: ModeloFisico, id: string): number | null {
-  const l = resolverAbacos(m).modelo.losas?.find((x) => x.id === id);
-  const ab = l?.reticular?.abacos ?? [];
+  // Sólo los de esta losa (antes, `resolverAbacos` de todo el edificio: 10 ms en cada render de la ficha
+  // en el reticular de 7 plantas)
+  const l = m.losas?.find((x) => x.id === id);
+  let ab: readonly (readonly Vec2[])[] = [];
+  try {
+    ab = l?.reticular ? abacosDe(m, l) : [];
+  } catch {
+    // Un modelo mal formado (lo dice el validador), como en `resolverAbacos`
+    return null;
+  }
   if (!l || !ab.length) return null;
   const region = { contorno: l.contorno, huecos: l.huecos ?? [] };
   const A = Math.abs(momentosRegion(region).A);

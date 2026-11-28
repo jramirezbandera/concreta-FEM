@@ -132,7 +132,7 @@ export function TramosPilarPanel({ id, fila, ctx, escribir, errores }: Props) {
                     {i === t.tramos.length - 1 && <line x1={0} x2={ANCHO} y1={ALTO - 0.5} y2={ALTO - 0.5} stroke="currentColor" strokeOpacity={0.35} />}
                   </svg>
                 </td>
-                <td className="pl-2" style={{ width: "100%", paddingTop: 3, paddingBottom: 5 }}>
+                <td className="pl-2" style={{ width: "100%", paddingTop: 2, paddingBottom: 4 }}>
                   <div className="flex items-center gap-1" title={`El tramo de ${x.base} a ${x.cabeza} (en la tabla, por la planta de su cabeza)`}>
                     <span className={x.propia ? "font-semibold" : undefined}>
                       {x.base}–{x.cabeza}
@@ -142,7 +142,7 @@ export function TramosPilarPanel({ id, fila, ctx, escribir, errores }: Props) {
                       <button
                         type="button"
                         className="ib-chip ib-texto ml-auto"
-                        style={{ display: "inline-flex", gap: 3, whiteSpace: "nowrap" }}
+                        style={{ display: "inline-flex", gap: 2, whiteSpace: "nowrap" }}
                         aria-label={`${x.seccion} también en los tramos de encima de ${x.base}–${x.cabeza}`}
                         title={`${x.seccion} también en los tramos de encima`}
                         onClick={() => poner(Object.fromEntries([x, ...encima].map((y) => [y.cabeza, x.seccion])))}

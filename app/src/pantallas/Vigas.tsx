@@ -130,20 +130,16 @@ function Estacion({ d, unidad }: { d: DatosEstacion; unidad: string }) {
           <td className="et">{t} máx.</td>
           <td data-estacion={x.max.v}>
             {fmt(x.max.v, 2)}
-            <small>
-              {x.max.comb}
-              {x.max.etiqueta !== x.max.comb ? ` · ${coma(x.max.etiqueta)}` : ""}
-            </small>
+            {/* La expresión entera, en su pista: en Propiedades eran párrafos de seis líneas */}
+            <small title={x.max.etiqueta !== x.max.comb ? `${x.max.comb}: ${coma(x.max.etiqueta)}` : undefined}>{x.max.comb}</small>
           </td>
         </tr>
         <tr>
           <td className="et">{t} mín.</td>
           <td>
             {fmt(x.min.v, 2)}
-            <small>
-              {x.min.comb}
-              {x.min.etiqueta !== x.min.comb ? ` · ${coma(x.min.etiqueta)}` : ""}
-            </small>
+            {/* La expresión entera, en su pista: en Propiedades eran párrafos de seis líneas */}
+            <small title={x.min.etiqueta !== x.min.comb ? `${x.min.comb}: ${coma(x.min.etiqueta)}` : undefined}>{x.min.comb}</small>
           </td>
         </tr>
       </>

@@ -483,7 +483,7 @@ function Dock({ pestanas, p }: { pestanas: Pestana[]; p: Paneles }) {
             role="separator"
             aria-orientation="horizontal"
             aria-label="Cambiar la altura del panel inferior"
-            title="Arrastre para cambiar la altura; más arriba de lo que dejan las vistas, se maximiza · doble clic: maximizar o restaurar"
+            title="Altura del panel: arrastre; doble clic, maximizar o restaurar"
             // C-20: con el foco, ↑ y ↓ la cambian de 20 en 20 px (Inicio y Fin, al mínimo y al máximo)
             tabIndex={0}
             aria-valuenow={p.alto}
@@ -532,7 +532,7 @@ function Dock({ pestanas, p }: { pestanas: Pestana[]; p: Paneles }) {
           />
         )}
         <Grupo rol="tablist" etiqueta="Pestañas del panel inferior" className="dock-tabs">
-          <button type="button" className="ib" style={{ width: 26, height: 26 }} onClick={() => p.poner({ dock: !abierto })} aria-label={abierto ? "Plegar el panel inferior" : "Abrir el panel inferior"} title={abierto ? "Plegar el panel inferior" : "Abrir el panel inferior"}>
+          <button type="button" className="ib" style={{ width: 24, height: 24 }} onClick={() => p.poner({ dock: !abierto })} aria-label={abierto ? "Plegar el panel inferior" : "Abrir el panel inferior"} title={abierto ? "Plegar el panel inferior" : "Abrir el panel inferior"}>
             {abierto ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
           </button>
           {pestanas.map((x) => (
@@ -551,7 +551,7 @@ function Dock({ pestanas, p }: { pestanas: Pestana[]; p: Paneles }) {
             </button>
           ))}
           <span className="min-w-2 flex-1" />
-          <button type="button" className="ib dock-max" style={{ width: 26, height: 26 }} aria-pressed={maximizado} onClick={alternarMax} aria-label={maximizado ? "Restaurar el panel inferior" : "Maximizar el panel inferior"} title={maximizado ? "Restaurar el panel inferior a su altura" : "Maximizar el panel inferior: tapa las vistas"}>
+          <button type="button" className="ib dock-max" style={{ width: 24, height: 24 }} aria-pressed={maximizado} onClick={alternarMax} aria-label={maximizado ? "Restaurar el panel inferior" : "Maximizar el panel inferior"} title={maximizado ? "Restaurar el panel inferior a su altura" : "Maximizar el panel inferior: tapa las vistas"}>
             {maximizado ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
           </button>
         </Grupo>

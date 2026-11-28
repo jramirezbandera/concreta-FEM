@@ -1,5 +1,5 @@
 /**
- * Banco de Resultados · Comprobación en Chrome de verdad (CO6, criterio 15 de
+ * Banco del espacio Comprobación en Chrome de verdad (CO6, criterio 15 de
  * `docs/fem3d/comprobaciones.md`: en la app, lo de Node):
  *
  *   node validacion/co6/chrome.ts          escribe validacion/co6/out_chrome.txt
@@ -8,13 +8,13 @@
  *
  * Con la vivienda de `ejemplos/vivienda` (dos cubiertas reticulares, vigas planas, 23 pilares):
  *
- * - sin armado, ningún tramo cumple;
- * - «Toda la obra» propone y escribe el armado: guardado, el proyecto es el de `datosArmar` en Node
- *   con la operación `armado`, byte a byte;
+ * - al entrar en Comprobación sin armado, se propone el de toda la obra (§8.14): guardado, el
+ *   proyecto es el de `datosArmar` en Node («lo que falta») con la operación `armado`, byte a byte;
  * - las tablas de pilares, vigas, losas y punzonamiento son las de `datosComprobaciones` en Node:
  *   pieza, armado y estado idénticos, y el aprovechamiento a la centésima que se enseña;
- * - la ficha de una parte tiene las filas del módulo; cambiarle los cercos y aplicar la deja sin
- *   cumplir sin recalcular (la huella no cambia), y deshacer la devuelve;
+ * - con «En planta: Aprovechamiento», la leyenda tiene las clases de lo que hay en la planta;
+ * - el banco de armado de una parte (doble clic) tiene las filas del módulo; cambiarle los cercos y
+ *   aplicar la deja sin cumplir sin recalcular (la huella no cambia), y deshacer la devuelve;
  * - sin tareas largas en el hilo principal.
  */
 import { spawn, execFileSync } from "node:child_process";
@@ -133,6 +133,9 @@ window.__c = {
   filas: () => [...document.querySelectorAll("[data-tabla-comprobacion] tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => td.firstChild?.textContent ?? "")),
   resumen: () => document.querySelector("[data-resumen-comprobacion]")?.textContent ?? "",
   fotograma: () => new Promise((r) => requestAnimationFrame(() => r())),
+  // Pulsar la pestaña activa pliega el panel: sólo se pulsa si no lo está
+  abrir: (nombre) => { const b = [...document.querySelectorAll(".dock-tab")].find((x) => x.textContent.trim().startsWith(nombre)); if (b && b.getAttribute("aria-selected") !== "true") b.click(); },
+  modulo: () => document.querySelector("[data-filas-modulo]:not([data-resumen])"),
   poner: (el, valor) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, valor); el.dispatchEvent(new Event("input", { bubbles: true })); },
 };`;
 await cdp("Page.enable");
@@ -153,7 +156,7 @@ const largasDesde = (t: number) => pagina<{ t: number; ms: number }[]>(`return _
 const ahora = () => pagina<number>(`return performance.now();`);
 
 /** El estado de una parte, como lo dice la tabla. */
-const estadoDe = (p: ParteComprobada) => (p.origen === "sin-armado" ? "Sin armado" : p.cumple ? "Cumple" : !p.fallan && p.pendientes.length ? "Sin comprobar" : "No cumple");
+const estadoDe = (p: ParteComprobada) => (p.origen === "no-aplica" ? "No se comprueba" : p.origen === "sin-armado" ? "Sin armado" : p.cumple ? "Cumple" : !p.fallan && p.pendientes.length ? "Sin comprobar" : "No cumple");
 const NOMBRE: Record<TipoComprobacion, string> = { pilares: "Pilares", vigas: "Vigas", losas: "Losas", punzonamiento: "Punzonamiento" };
 const armadoDe = (tipo: TipoComprobacion, a: ArmadoProyecto | undefined): ArmadoProyecto | undefined =>
   tipo === "pilares" ? (a?.pilares ? { pilares: a.pilares } : undefined) : tipo === "vigas" ? (a?.vigas ? { vigas: a.vigas } : undefined) : tipo === "losas" ? (a?.forjados ? { forjados: a.forjados } : undefined) : { ...(a?.forjados ? { forjados: a.forjados } : {}), ...(a?.punzonamiento ? { punzonamiento: a.punzonamiento } : {}) };
@@ -174,25 +177,15 @@ try {
   const huella = await pagina<string>(`return __c.huella();`);
   comprobar(huella === s.huella, `la vivienda, calculada en Chrome con la huella de Node (${huella.slice(0, 12)})`);
 
-  // ─── Sin armado ──────────────────────────────────────────────────────────────────────────────
-  log("\n## Resultados · Comprobación, sin armado");
-  // PENDIENTE (§8.14): Comprobación es ya un espacio propio y propone solo lo que falta al entrar; este
-  // banco se escribió para el modo de Resultados sin propuesta automática y no se ha vuelto a pasar
-  await pagina(`__c.boton("Comprobación").click(); await __c.esperar(() => __c.filas().length);`);
-  const sin = datosComprobaciones(s, "pilares", undefined);
-  if (!sin.valido) throw new Error("no comprueba en Node");
-  const filasSin = await pagina<string[][]>(`return __c.filas();`);
-  comprobar(filasSin.length === sin.valor.partes.length && filasSin.every((f) => f.at(-1) === "Sin armado"), `${filasSin.length} tramos de pilar, todos «Sin armado» (${await pagina<string>(`return __c.resumen();`)})`);
-  await captura("1-sin-armado");
-
-  // ─── «Toda la obra» ──────────────────────────────────────────────────────────────────────────
-  log("\n## «Toda la obra»: el armado de las tablas en lo que falta");
+  // ─── Al entrar, el armado de lo que falta ───────────────────────────────────────────────────
+  log("\n## Comprobación: al entrar, el armado de las tablas en lo que falta");
+  if (proyecto.armado) throw new Error("la vivienda de partida no debería tener armado");
   const t0 = await ahora();
-  const ms = await pagina<number>(`const t0 = performance.now(); __c.boton("Toda la obra").click(); await __c.esperar(() => document.querySelector("[data-propuesta]")); return performance.now() - t0;`);
+  const ms = await pagina<number>(`const t0 = performance.now(); __c.boton("Comprobación").click(); await __c.esperar(() => document.querySelector("[data-propuesta]") && !/Proponiendo/.test(document.body.textContent)); return performance.now() - t0;`);
   const propuesta = await pagina<string>(`return document.querySelector("[data-propuesta]").textContent;`);
   log(`  ${propuesta.trim()}`);
-  log(`  (información: ${(ms / 1000).toFixed(1)} s en el worker)`);
-  const an = datosArmar(s, { tipos: TIPOS_COMPROBACION, ...(proyecto.armado ? { armado: proyecto.armado } : {}), soloSinArmado: true });
+  log(`  (información: ${(ms / 1000).toFixed(1)} s hasta tener la propuesta)`);
+  const an = datosArmar(s, { tipos: TIPOS_COMPROBACION, soloSinArmado: true });
   if (!an.valido) throw new Error("no propone en Node");
   const esperado = aplicar(proyecto, { op: "armado", armado: an.valor.armado });
   if (!esperado.ok) throw new Error("lo propuesto en Node no vale");
@@ -200,6 +193,7 @@ try {
   const guardado = readFileSync(FICHERO, "utf8");
   comprobar(guardado === serializar(esperado.proyecto), `guardado, el proyecto es el de \`datosArmar\` en Node con la operación \`armado\`, byte a byte (${Object.keys(an.valor.armado.pilares ?? {}).length} pilares, ${Object.keys(an.valor.armado.vigas ?? {}).length} vigas, ${Object.keys(an.valor.armado.forjados ?? {}).length} losas, ${Object.keys(an.valor.armado.punzonamiento ?? {}).length} pilares con armadura de punzonamiento)`);
   comprobar((await pagina<string>(`return __c.huella();`)) === huella && (await pagina<string>(`return __c.estado();`)) === "calculado", "el armado no cambia la huella: sigue calculado, sin recalcular");
+  await captura("1-propuesto");
   const armado = esperado.proyecto.armado;
 
   // ─── Las cuatro tablas ───────────────────────────────────────────────────────────────────────
@@ -208,7 +202,7 @@ try {
     const n = datosComprobaciones(s, tipo, armadoDe(tipo, armado));
     if (!n.valido) throw new Error(`no comprueba ${tipo} en Node`);
     const partes = n.valor.partes;
-    const ms2 = await pagina<number>(`const t0 = performance.now(); __c.tipo(${JSON.stringify(NOMBRE[tipo])}).click(); await __c.esperar(() => { const f = __c.filas(); return ${partes.length} === 0 ? !document.querySelector("[data-tabla-comprobacion]") && /No hay|Ninguna/.test(document.body.textContent) : f.length === ${partes.length} && f[0][0] === ${JSON.stringify(partes[0]?.pieza ?? "")} && !/comprobando/.test(__c.resumen()); }); return performance.now() - t0;`);
+    const ms2 = await pagina<number>(`const t0 = performance.now(); __c.abrir("Comprobaciones"); __c.tipo(${JSON.stringify(NOMBRE[tipo])}).click(); await __c.esperar(() => { const f = __c.filas(); return ${partes.length} === 0 ? !document.querySelector("[data-tabla-comprobacion]") && /No hay|Ninguna/.test(document.body.textContent) : f.length === ${partes.length} && f[0][0] === ${JSON.stringify(partes[0]?.pieza ?? "")} && !/comprobando/.test(__c.resumen()); }); return performance.now() - t0;`);
     const filas = await pagina<string[][]>(`return __c.filas();`);
     const col = tipo === "punzonamiento" ? 2 : 3;
     const difieren: string[] = [];
@@ -223,19 +217,20 @@ try {
       if (f[0] !== p.pieza || f[col] !== texto || f.at(-1) !== estadoDe(p) || du > 0.0051) difieren.push(`${p.clave}: «${f[col]}» ${f[col + 1]} ${f.at(-1)} / «${texto}» ${p.aprovechamiento} ${estadoDe(p)}`);
     });
     comprobar(filas.length === partes.length && !difieren.length, `${NOMBRE[tipo]}: ${filas.length} filas, las de Node (pieza, armado y estado idénticos; el aprovechamiento, a ${mayor.toExponential(1)} de lo que se enseña); ${n.valor.resumen.cumplen} cumplen y ${n.valor.resumen.noCumplen} no${difieren.length ? `\n    ${difieren.slice(0, 5).join("\n    ")}` : ""} · ${(ms2 / 1000).toFixed(2)} s`);
-    // CO6-d: la planta, con la leyenda del aprovechamiento
-    const leyenda = await pagina<string>(`await __c.esperar(() => /Aprovechamiento/.test(document.querySelector(".celda")?.textContent ?? "") && [...document.querySelectorAll(".lienzo[data-cargando]")].every((x) => x.dataset.cargando === "false")); return document.querySelector(".celda").textContent;`);
+    // CO6-d: la planta, con la leyenda del aprovechamiento (abre con el armado, CO6-e)
+    const leyenda = await pagina<string>(`[...document.querySelectorAll(".herramientas button")].find((b) => b.textContent.trim() === "Aprovechamiento")?.click(); await __c.esperar(() => /Aprovechamiento/.test(document.querySelector(".celda")?.textContent ?? "") && [...document.querySelectorAll(".lienzo[data-cargando]")].every((x) => x.dataset.cargando === "false")); return document.querySelector(".celda").textContent;`);
     // Las clases de lo que hay en la planta de la vista (la leyenda sólo lista las que se ven)
     const enPlanta = await pagina<string>(`return document.querySelector('.celda[data-vista="0"] select[aria-label="Planta"]')?.value ?? "";`);
     const suyas = partes.filter((p) => (tipo === "vigas" ? proyecto.modelo.vigas?.find((v) => v.id === p.pieza)?.planta : p.planta) === enPlanta);
-    const clases = [...new Set(suyas.map((p) => TEXTO_CLASE[claseAprovechamiento(p)]))];
+    // La leyenda corta el texto en «:» (lo de detrás, en «Detalles»)
+    const clases = [...new Set(suyas.map((p) => TEXTO_CLASE[claseAprovechamiento(p)].split(":")[0]!))];
     comprobar(/Aprovechamiento/.test(leyenda) && clases.every((c) => leyenda.includes(c)), `${NOMBRE[tipo]}: la planta ${enPlanta}, por colores, con «${clases.join("», «")}» en la leyenda (${suyas.length} partes en ella)`);
     await captura(`2-${tipo}`);
   }
 
   // ─── La ficha ────────────────────────────────────────────────────────────────────────────────
-  log("\n## La ficha de un tramo de pilar");
-  await pagina(`__c.tipo("Pilares").click(); await __c.esperar(() => __c.filas().length && !/comprobando/.test(__c.resumen()));`);
+  log("\n## El banco de armado de un tramo de pilar");
+  await pagina(`__c.abrir("Comprobaciones"); __c.tipo("Pilares").click(); await __c.esperar(() => __c.filas().length && !/comprobando/.test(__c.resumen()));`);
   const np = datosComprobaciones(s, "pilares", armadoDe("pilares", armado));
   if (!np.valido) throw new Error("no comprueba en Node");
   const parte = np.valor.partes.find((p) => p.cumple) ?? np.valor.partes[0]!;
@@ -243,23 +238,30 @@ try {
   const fn = datosComprobacion(s, "pilares", parte.clave, armadoDe("pilares", armado));
   if (!fn.valido) throw new Error("no hay ficha en Node");
   const tF = await ahora();
-  const nFilas = await pagina<number>(`document.querySelectorAll("[data-tabla-comprobacion] tbody tr")[${k}].click(); await __c.esperar(() => document.querySelector("[data-filas-modulo]")); return document.querySelectorAll("[data-filas-modulo] tbody tr").length;`);
-  comprobar(nFilas === fn.valor.filas.length && (await pagina<string>(`return document.querySelector("[data-estado-ficha]").textContent;`)) === estadoDe(parte), `${parte.clave}: ${nFilas} filas del módulo, las de Node; «${estadoDe(parte)}»`);
+  const nFilas = await pagina<number>(`document.querySelectorAll("[data-tabla-comprobacion] tbody tr")[${k}].dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); await __c.esperar(() => __c.modulo()); return __c.modulo().querySelectorAll("tbody tr").length;`);
+  comprobar(nFilas === fn.valor.filas.length && (await pagina<string>(`return document.querySelector("[data-estado-ficha]").textContent;`)) === estadoDe(parte), `${parte.clave}: el banco de armado, con las ${nFilas} filas del módulo de Node; «${estadoDe(parte)}»`);
   await captura("3-ficha");
-  // Los cercos, a 400 mm
-  await pagina(`__c.poner(document.querySelector('[aria-label="Cercos: cada (mm)"]'), "400"); await __c.fotograma(); __c.boton("Aplicar").click(); await __c.esperar(() => document.querySelector("[data-estado-ficha]").textContent === "No cumple");`);
-  const trasCambio = await pagina<{ fila: string; huella: string; estado: string }>(`await __c.esperar(() => __c.filas()[${k}].at(-1) === "No cumple"); return { fila: __c.filas()[${k}].at(-1), huella: __c.huella(), estado: __c.estado() };`);
-  comprobar(trasCambio.huella === huella && trasCambio.estado === "calculado", `con los cercos cada 400 mm deja de cumplir, en la ficha y en la tabla, sin recalcular`);
+  // Los de las tres zonas (CO1-f): un tramo que tracciona en el centro sólo comprueba la separación de los cercos en sus secciones comprimidas
+  await pagina(`for (const z of ["Cercos", "Cercos junto al pie", "Cercos junto a la cabeza"]) { const x = document.querySelector('[aria-label="' + z + ': cada (mm)"]'); if (x) __c.poner(x, "400"); } await __c.fotograma(); __c.boton("Aplicar").click(); await __c.esperar(() => document.querySelector("[data-estado-ficha]").textContent === "No cumple");`);
+  const trasCambio = await pagina<{ fila: string; huella: string; estado: string }>(`__c.abrir("Comprobaciones"); await __c.esperar(() => __c.filas()[${k}]?.at(-1) === "No cumple"); return { fila: __c.filas()[${k}]?.at(-1), huella: __c.huella(), estado: __c.estado() };`);
+  comprobar(trasCambio.huella === huella && trasCambio.estado === "calculado", `con los cercos cada 400 mm en sus tres zonas deja de cumplir, en la ficha y en la tabla, sin recalcular`);
   await captura("4-no-cumple");
-  await pagina(`[...document.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Deshacer" || b.textContent.trim() === "Deshacer").click(); await __c.esperar(() => __c.filas()[${k}].at(-1) === ${JSON.stringify(estadoDe(parte))});`);
+  await pagina(`[...document.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Deshacer" || b.textContent.trim() === "Deshacer").click(); await __c.esperar(() => __c.filas()[${k}]?.at(-1) === ${JSON.stringify(estadoDe(parte))});`);
   // Deshecho, el proyecto vuelve a ser el guardado: la app ya no lo da por cambiado
   const sinCambios = await pagina<boolean>(`await __c.fotograma(); return !!document.querySelector("button[data-sin-guardar=false]");`);
   comprobar(sinCambios && readFileSync(FICHERO, "utf8") === guardado, "deshecho, el proyecto es otra vez el guardado (sin cambios que guardar)");
   const largas = (await largasDesde(t0)).filter((x) => x.ms > 50);
   const enFicha = largas.filter((x) => x.t >= tF);
-  comprobar(!largas.length, `sin tareas largas en el hilo principal desde «Toda la obra» (${largas.map((x) => `${x.ms.toFixed(0)} ms`).join(", ") || "ninguna"}${enFicha.length ? `; ${enFicha.length} en la ficha` : ""})`);
+  comprobar(!largas.length, `sin tareas largas en el hilo principal desde la propuesta (${largas.map((x) => `${x.ms.toFixed(0)} ms`).join(", ") || "ninguna"}${enFicha.length ? `; ${enFicha.length} en la ficha` : ""})`);
 } catch (e) {
   comprobar(false, `excepción: ${e instanceof Error ? e.message : String(e)}`);
+  // Lo que había en la pantalla, para ver por qué
+  try {
+    log(`  pantalla: ${await pagina<string>(`return JSON.stringify({ filas: __c.filas().length, primera: __c.filas()[0], resumen: __c.resumen(), pestanas: [...document.querySelectorAll(".dock-tab")].map((b) => b.textContent.trim() + (b.getAttribute("aria-selected") === "true" ? "*" : "")), tipo: [...document.querySelectorAll('[aria-label="Qué se comprueba"] button')].map((b) => b.textContent.trim() + (b.getAttribute("aria-pressed") === "true" || b.dataset.on === "true" ? "*" : "")) });`)}`);
+    await captura("fallo");
+  } catch {
+    // la página ya no contesta
+  }
 } finally {
   ws.close();
   chrome.kill();

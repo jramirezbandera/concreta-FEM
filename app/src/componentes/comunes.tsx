@@ -220,7 +220,7 @@ export function ListaDiagnosticos({ ds, onObjeto, max = 200, acciones }: { ds: r
         return (
           <li key={k} className="border-b border-border-sub px-3.5 py-1.5 text-[12px]" data-severidad={sev} data-codigo={g.d.codigo}>
             <div className="flex items-center gap-2">
-              <span className={`pill ${sev === "error" ? "fail" : sev === "aviso" ? "warn" : "neu"}`} style={{ height: 18, fontSize: 11 }}>
+              <span className={`pill ${sev === "error" ? "fail" : sev === "aviso" ? "warn" : "neu"}`} style={{ height: 20, fontSize: 11 }}>
                 {sev === "error" ? "Error" : sev === "aviso" ? "Aviso" : "Nota"}
               </span>
               {g.causa && <span className="text-[11px] font-medium text-state-warn">Posible causa de un error</span>}
@@ -244,7 +244,7 @@ export function ListaDiagnosticos({ ds, onObjeto, max = 200, acciones }: { ds: r
             {g.ids.length > 0 && onObjeto && (
               <div className="mt-1 flex flex-wrap gap-1">
                 {g.ids.slice(0, 12).map((id) => (
-                  <button key={id} type="button" className="btn" style={{ height: 22, padding: "0 6px", fontSize: 11 }} onClick={() => onObjeto(id)}>
+                  <button key={id} type="button" className="btn" style={{ height: 24, padding: "0 6px", fontSize: 11 }} onClick={() => onObjeto(id)}>
                     {id}
                   </button>
                 ))}

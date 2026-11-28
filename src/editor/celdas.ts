@@ -58,6 +58,21 @@ export const textoClaves = (o: Readonly<Record<string, number | undefined>>, cla
     .join(" ");
 export const textoBooleano = (v: boolean | undefined): string => (v === undefined ? "" : v ? "sí" : "no");
 
+/**
+ * Lo ya leído de los puntos y los polígonos, por su texto (sólo lo que se lee bien: un error se vuelve
+ * a leer para dar su mensaje con su columna). Propiedades lee la fila una vez por campo para saber cuál
+ * es obligatorio (`estadoCampos`), y un contorno de cientos de números se analizaba cada vez: en el
+ * reticular de 7 plantas, 31 ms de una tarea larga al escribir una celda (banco de V2b). Se devuelve
+ * siempre una copia, así que nadie comparte arrays.
+ */
+const LEIDOS = new Map<string, readonly (readonly Vec2[])[]>();
+const MAX_LEIDOS = 256;
+const copia = (p: readonly (readonly Vec2[])[]): Vec2[][] => p.map((q) => q.map(([x, y]) => [x, y] as Vec2));
+function guardarLeido(k: string, p: readonly (readonly Vec2[])[]): void {
+  if (LEIDOS.size >= MAX_LEIDOS) LEIDOS.clear();
+  LEIDOS.set(k, copia(p));
+}
+
 /** Lee las celdas de una fila y acumula los errores, columna a columna. */
 export class Lector {
   readonly errores: ErrorCelda[] = [];
@@ -159,18 +174,28 @@ export class Lector {
 
   puntos(c: string, o: { obligatorio?: boolean; min: number }): Vec2[] | undefined {
     const t = this.texto(c, o);
-    return t === undefined ? undefined : this.puntosDe(c, t, o.min);
+    if (t === undefined) return undefined;
+    const k = `p${o.min}|${t}`;
+    const ya = LEIDOS.get(k);
+    if (ya) return copia(ya)[0]!;
+    const r = this.puntosDe(c, t, o.min);
+    if (r) guardarLeido(k, [r]);
+    return r;
   }
 
   poligonos(c: string): Vec2[][] | undefined {
     const t = this.texto(c);
     if (t === undefined) return undefined;
+    const k = `P|${t}`;
+    const ya = LEIDOS.get(k);
+    if (ya) return copia(ya);
     const r: Vec2[][] = [];
     for (const p of t.split("|")) {
       const v = this.puntosDe(c, p, 3);
       if (!v) return undefined;
       r.push(v);
     }
+    guardarLeido(k, r);
     return r;
   }
 

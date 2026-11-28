@@ -643,7 +643,7 @@ export function ModoArmado() {
   );
 
   const chip = (
-    <Chip acento title="Momento de dimensionado de Wood–Armer por metro de franja. X es la dirección 1 de cada losa (su eje 1) e Y, la perpendicular">
+    <Chip acento title="Armado: momento de Wood–Armer por metro; X, el eje 1 de cada losa, e Y, su perpendicular">
       Armado · {NOMBRE_CORTO[armadura]} · {U}
       {conBase && base !== null && ` · base ${base}`}
       {filtro && ` · ${textoFiltro(filtro)}`}

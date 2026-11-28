@@ -296,7 +296,7 @@ export function DespiecePortico({ datos, armados, estados, elegida, activo, onVa
                 <input type="checkbox" checked={verEsfuerzo[e.id]} onChange={(x) => setVerEsfuerzo((v) => ({ ...v, [e.id]: x.target.checked }))} /> {e.nombre}
               </label>
             ))}
-            <label title="El área capaz: lo que resiste cada sección con el armado que se dibuja (MRd, VRd y TRd), para ver que la envolvente no pasa nunca de ella. Sigue a lo que se escribe, sin aplicarlo." className="despiece-capaz">
+            <label title="Área capaz: lo que resiste cada sección (MRd, VRd y TRd) con el armado dibujado" className="despiece-capaz">
               <input type="checkbox" checked={verCapaz} onChange={(x) => setVerCapaz(x.target.checked)} /> Área capaz
             </label>
           </span>

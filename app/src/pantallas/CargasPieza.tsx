@@ -113,7 +113,7 @@ export function PropiedadesCargas({ id, caso, plantillas: t, setPlantillas, edit
                   {c.cargas.map((x) => (
                     <tr key={x.carga.id}>
                       <td className="txt">
-                        <button type="button" className="btn mono" style={{ height: 22, padding: "0 6px", fontSize: 11 }} onClick={() => setSeleccion(x.carga.id)} title={`Elegir ${x.carga.id}`}>
+                        <button type="button" className="btn mono" style={{ height: 24, padding: "0 6px", fontSize: 11 }} onClick={() => setSeleccion(x.carga.id)} title={`Elegir ${x.carga.id}`}>
                           {x.carga.id}
                         </button>
                       </td>
@@ -342,7 +342,7 @@ export function SobrePieza({ id }: { id: string }) {
   return (
     <p className="nota">
       Sobre{" "}
-      <button type="button" className="btn mono" style={{ height: 22, padding: "0 6px", fontSize: 11 }} onClick={() => setSeleccion(pieza)} title={`Elegir ${pieza}: todas sus cargas`}>
+      <button type="button" className="btn mono" style={{ height: 24, padding: "0 6px", fontSize: 11 }} onClick={() => setSeleccion(pieza)} title={`Elegir ${pieza}: todas sus cargas`}>
         {pieza}
       </button>{" "}
       : un clic da todas sus cargas.

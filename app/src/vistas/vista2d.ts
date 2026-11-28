@@ -736,7 +736,9 @@ export class Vista2D extends Vista {
     const base = this.formatoCursor(c?.p ?? this.aModelo(x, y)) + (c?.texto ? ` · ${c.texto}` : "");
     const modo = this.medirModo!;
     const ps = this.puntosMedida();
-    if (ps.length < 2) return `${base} · ${modo === "area" ? "Medir área: clic en cada vértice" : "Medir distancia: clic en cada punto"}`;
+    // Lo que no cabe en la pista del botón (UI2-13): las teclas, aquí
+    if (ps.length < 2)
+      return `${base} · ${modo === "area" ? "Medir área: clic en cada vértice; un clic en el primero, doble clic o Intro lo cierra" : "Medir distancia: clic en cada punto; Mayús, ortogonal; doble clic o Intro termina"} · Retroceso, quitar el último · Esc, borrar`;
     const r = medir(modo, ps);
     const [nx, ny] = this.nombresEjes.map((n) => n.toLowerCase());
     if (modo === "area") return `${base} · área ${r.area === null ? "—" : `${fmt(r.area, 3)} m²`} · perímetro ${fmt(r.total, 3)} m${r.seCruza ? " · el contorno se cruza" : ""}`;

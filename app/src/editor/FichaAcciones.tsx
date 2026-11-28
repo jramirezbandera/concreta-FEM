@@ -321,7 +321,7 @@ export function FichaAcciones({ onCerrar, pestana: inicial = "viento", activar =
       {pestana === "segundoOrden" ? (
         <div className="grid gap-3">
           <label className="flex items-start gap-2">
-            <input type="checkbox" className="mt-[3px]" checked={amplificar} onChange={(e) => setAmplificar(e.target.checked)} />
+            <input type="checkbox" className="mt-0.5" checked={amplificar} onChange={(e) => setAmplificar(e.target.checked)} />
             <span>
               <Ayuda texto={AYUDA.amplificar}>Segundo orden global (P-Δ)</Ayuda>: amplificar las hipótesis horizontales por su coeficiente de estabilidad global
               <span className="block text-[12px] text-text-secondary">En cada combinación, el factor del viento o del sismo va multiplicado por γz = 1 / (1 − Q). Con ello, los pilares se comprueban con β = 1 (intraslacionales).</span>
@@ -338,7 +338,7 @@ export function FichaAcciones({ onCerrar, pestana: inicial = "viento", activar =
           </div>
           <ResumenSegundoOrden d={segundoOrden.datos ?? null} aplicado={!cambiado} />
           <label className="mt-2 flex items-start gap-2 border-t border-border-main pt-3">
-            <input type="checkbox" className="mt-[3px]" checked={conImperfeccion} onChange={(e) => setConImperfeccion(e.target.checked)} />
+            <input type="checkbox" className="mt-0.5" checked={conImperfeccion} onChange={(e) => setConImperfeccion(e.target.checked)} />
             <span>
               <Ayuda texto={AYUDA.imperfeccion}>Imperfección geométrica global</Ayuda>: una inclinación de toda la estructura, como fuerzas horizontales
               <span className="block text-[12px] text-text-secondary">De cada caso vertical salen dos casos del programa (según X y según Y) que entran en las combinaciones de ELU. La pide el Código Estructural (Anejo 19 §5.2).</span>
@@ -359,7 +359,7 @@ export function FichaAcciones({ onCerrar, pestana: inicial = "viento", activar =
       ) : pestana === "viento" ? (
         <div className="grid gap-3">
           <label className="flex items-start gap-2">
-            <input type="checkbox" className="mt-[3px]" checked={conViento} onChange={(e) => setConViento(e.target.checked)} />
+            <input type="checkbox" className="mt-0.5" checked={conViento} onChange={(e) => setConViento(e.target.checked)} />
             <span>
               Viento del programa (DB SE-AE 3.3 y Anejo D)
               <span className="block text-[12px] text-text-secondary">8 casos: según X y según Y en los dos sentidos, cada uno con la excentricidad del 5 % a un lado y al otro. Una fuerza por planta, en su diafragma.</span>
@@ -519,7 +519,7 @@ export function FichaAcciones({ onCerrar, pestana: inicial = "viento", activar =
       ) : (
         <div className="grid gap-3">
           <label className="flex items-start gap-2">
-            <input type="checkbox" className="mt-[3px]" checked={conSismo} onChange={(e) => setConSismo(e.target.checked)} />
+            <input type="checkbox" className="mt-0.5" checked={conSismo} onChange={(e) => setConSismo(e.target.checked)} />
             <span>
               Sismo (NCSE-02)
               <span className="block text-[12px] text-text-secondary">Las masas salen de las cargas y se calculan los modos de vibración. Con el emplazamiento, el análisis por espectros de respuesta (art. 3.6.2): 4 casos, EX±e y EY±e.</span>
