@@ -168,9 +168,20 @@ export function ModoPilares() {
   const pilar = usePedido(proyecto.cliente, id ? { tipo: "pilar", id, combinaciones: eleccion } : null);
   const pasan = filas.filter((f) => (f.nu?.nu ?? 0) > LIMITE_NU).length;
   // VC5: el tramo bajo el cursor en la planta y el alzado, con las líneas de la sonda del 3D (sus valores, los del 3D)
-  const p3 = usePedido(proyecto.cliente, proyecto.desactualizado ? null : { tipo: "pilares3d", magnitud, combinaciones: eleccion, planta: null });
-  const tramos3D = proyecto.desactualizado ? null : p3.datos;
-  const sondaPilar: SondaObjetivo | undefined = tramos3D ? (o) => (o.tipo === "pilar" ? lineasTramo(tramos3D, tramos3D.tramos.findIndex((t) => t.pilar === o.pilar && t.planta === o.planta)) : null) : undefined;
+  // Los tramos del 3D se piden la primera vez que se para el cursor y se guardan mientras no cambie lo que se ve
+  // (pedidos al entrar, eran un cálculo en el worker y un render más de la pantalla, sin hacer falta)
+  const tramos3D = useRef<{ clave: string; d: Promise<Pilares3D | null> } | null>(null);
+  const cliente = proyecto.cliente;
+  const sondaPilar: SondaObjetivo | undefined =
+    cliente && !proyecto.desactualizado
+      ? async (o) => {
+          if (o.tipo !== "pilar") return null;
+          const clave = JSON.stringify([proyecto.estado?.huella, magnitud, eleccion]);
+          if (tramos3D.current?.clave !== clave) tramos3D.current = { clave, d: sinObsoleto(cliente.pedir({ tipo: "pilares3d", magnitud, combinaciones: eleccion, planta: null })).then((r) => (r?.ok ? (r.valor as Pilares3D) : null)) };
+          const d = await tramos3D.current.d;
+          return d ? lineasTramo(d, d.tramos.findIndex((t) => t.pilar === o.pilar && t.planta === o.planta)) : null;
+        }
+      : undefined;
 
   const herramientas = (
     <>

@@ -233,10 +233,11 @@ try {
   await medir("planta N1 (pilares)", planta("N1"));
   await medir("elegir un pilar", `document.querySelectorAll("tr.clic")[5].click()`);
   const girar = `const c = document.querySelector('.celda[data-tipo="3d"] .celda-superficie'); const r = c.getBoundingClientRect(); const ev = (t, x, y) => c.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 1, pointerType: "mouse", button: 1, buttons: t === "pointerup" ? 0 : 4, shiftKey: true, clientX: r.left + x, clientY: r.top + y })); ev("pointerdown", 300, 300); for (let i = 0; i < 40; i++) { ev("pointermove", 300 + i * 6, 300 + i * 2); await new Promise((x) => requestAnimationFrame(() => x())); } ev("pointerup", 540, 380);`;
-  await medir("pantalla desplomes (3D y deformada)", pantalla("Desplomes"), `document.querySelector('.celda[data-tipo="3d"]')`);
+  // VC2: Deformada ya no pasa la vista a 3D (también se dibuja en planta y alzado): el banco la pone
+  await medir("pantalla desplomes (3D y deformada)", `${pantalla("Desplomes")}; await new Promise((r) => setTimeout(r, 50)); { const s = document.querySelector('.celda[data-activa="true"] select[aria-label="Tipo de vista"]') ?? document.querySelector('select[aria-label="Tipo de vista"]'); if (s && s.value !== "3d") { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(s, "3d"); s.dispatchEvent(new Event("change", { bubbles: true })); } }`, `document.querySelector('.celda[data-tipo="3d"]')`);
   pasos.push(["girar el 3D", await pagina<number>(`return performance.now();`)]);
   cambios.push(["girar el 3D (40 pasos)", await pagina<number>(`const t0 = performance.now(); ${girar} return performance.now() - t0;`)]);
-  await medir("pantalla revisión", `__v1.boton("Calculado", document.querySelector("header")).click(); __v1.boton("Informe de revisión").click()`, `document.querySelector("article")`);
+  await medir("pantalla revisión", `__v1.boton("Calculado", document.querySelector("header")).click(); await new Promise((r) => setTimeout(r, 80)); __v1.boton("Informe de revisión").click()`, `document.querySelector("article")`);
   await medir("pantalla modelo", pantalla("Modelo"));
   await medir("3D del modelo", `__v1.boton("3D").click()`, `document.querySelector('.celda[data-tipo="3d"]')`);
   cambios.push(["girar el 3D del modelo (40 pasos)", await pagina<number>(`const t0 = performance.now(); ${girar} return performance.now() - t0;`)]);
