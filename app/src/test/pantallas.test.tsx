@@ -134,7 +134,10 @@ describe("V1 · DOM", () => {
     const pp = d.comprobaciones.find((c) => c.codigo === "sensatez/peso-propio")!;
     expect(pp.estado).not.toBe("pendiente");
     await waitFor(() => expect(screen.queryByText("Calculando…")).toBeNull());
-    expect(screen.getByText(pp.titulo, { selector: "a span span" })).toBeTruthy();
+    // UI2-28: en el índice, colgadas de «Comprobaciones de sensatez», sólo las que avisan, con su estado
+    const conAvisos = d.comprobaciones.filter((c) => c.estado === "avisos");
+    expect([...document.querySelectorAll("nav a .pill")].map((x) => x.textContent)).toEqual(conAvisos.map(() => "Avisos"));
+    for (const c of conAvisos) expect(screen.getByText(c.titulo, { selector: "nav a span" })).toBeTruthy();
   }, 60_000);
 
   it("losas: los extremos y las flechas dicen los valores de la consulta", async () => {

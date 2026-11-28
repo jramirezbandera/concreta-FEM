@@ -348,13 +348,13 @@ export function App() {
     const vivo: Partial<EstadoPaneles> = paneles.vivos.get(clave) ?? {};
     r.push(
       { id: "calcular", grupo: "Proyecto", nombre: e?.calculado ? "Recalcular" : "Calcular", hacer: () => (e?.calculado || !proyecto.calcular ? proyecto.recalcular() : proyecto.calcular()), deshabilitada: !e?.compila || proyecto.fase === "calculando" || (!!ed && proyecto.desactualizado) },
-      ...(ed?.modo === "escribir" ? [{ id: "guardar", grupo: "Proyecto", nombre: "Guardar", atajo: "Ctrl S", hacer: () => void ed.guardar(), deshabilitada: !ed.sinGuardar }] : []),
-      ...(ed?.modo === "descargar" && hayAlmacen() ? [{ id: "al-navegador", grupo: "Proyecto", nombre: "Guardar en mis proyectos (en este navegador)", atajo: "Ctrl S", hacer: () => void ed.alNavegador() }] : []),
+      ...(ed?.modo === "escribir" ? [{ id: "guardar", grupo: "Proyecto", nombre: "Guardar", atajo: "Ctrl+S", hacer: () => void ed.guardar(), deshabilitada: !ed.sinGuardar }] : []),
+      ...(ed?.modo === "descargar" && hayAlmacen() ? [{ id: "al-navegador", grupo: "Proyecto", nombre: "Guardar en mis proyectos (en este navegador)", atajo: "Ctrl+S", hacer: () => void ed.alNavegador() }] : []),
       { id: "exportar", grupo: "Proyecto", nombre: "Exportar el proyecto (.json)", hacer: () => ed?.exportar(), deshabilitada: !ed },
       ...(ed?.aCarpeta ? [{ id: "a-carpeta", grupo: "Proyecto", nombre: "Pasar a una carpeta… (para trabajar con el agente)", claves: "disco agente fem", hacer: pasarACarpeta }] : []),
       ...(ed?.modo === "auto" ? [{ id: "versiones", grupo: "Proyecto", nombre: "Versiones anteriores…", hacer: abrirVersiones }] : []),
-      { id: "deshacer", grupo: "Proyecto", nombre: ed?.deshacerEtiqueta ? `Deshacer: ${ed.deshacerEtiqueta}` : "Deshacer", atajo: "Ctrl Z", hacer: () => ed?.deshacer(), deshabilitada: !ed?.deshacerEtiqueta },
-      { id: "rehacer", grupo: "Proyecto", nombre: ed?.rehacerEtiqueta ? `Rehacer: ${ed.rehacerEtiqueta}` : "Rehacer", atajo: "Ctrl Y", hacer: () => ed?.rehacer(), deshabilitada: !ed?.rehacerEtiqueta },
+      { id: "deshacer", grupo: "Proyecto", nombre: ed?.deshacerEtiqueta ? `Deshacer: ${ed.deshacerEtiqueta}` : "Deshacer", atajo: "Ctrl+Z", hacer: () => ed?.deshacer(), deshabilitada: !ed?.deshacerEtiqueta },
+      { id: "rehacer", grupo: "Proyecto", nombre: ed?.rehacerEtiqueta ? `Rehacer: ${ed.rehacerEtiqueta}` : "Rehacer", atajo: "Ctrl+Y", hacer: () => ed?.rehacer(), deshabilitada: !ed?.rehacerEtiqueta },
       { id: "abrir", grupo: "Proyecto", nombre: "Mis proyectos (abrir otro)", hacer: () => location.assign(location.pathname) },
       { id: "nav", grupo: "Paneles", nombre: vivo.nav === false ? "Abrir el navegador" : "Plegar el navegador", hacer: () => cambiar(clave, { nav: vivo.nav === false }) },
       { id: "props", grupo: "Paneles", nombre: vivo.props === false ? "Abrir las propiedades" : "Plegar las propiedades", hacer: () => cambiar(clave, { props: vivo.props === false }) },
@@ -454,7 +454,7 @@ export function App() {
                 <span className="btn-buscar-largo">Buscar u ordenar…</span>
                 <span className="btn-buscar-corto">Buscar…</span>
               </span>
-              <span className="kbd btn-buscar-atajo" aria-hidden="true">Ctrl K</span>
+              <span className="kbd btn-buscar-atajo" aria-hidden="true">Ctrl+K</span>
             </button>
             <span className="flex-1" />
             {ed ? (
@@ -483,7 +483,7 @@ export function App() {
                     )}
                   </span>
                 ) : ed.modo === "descargar" && hayAlmacen() ? (
-                  <button type="button" className="btn btn-p" onClick={() => void ed.alNavegador()} title="Guardarlo en este navegador, con los demás proyectos (Ctrl+S); desde ahí se guarda solo">
+                  <button type="button" className="btn" onClick={() => void ed.alNavegador()} title="Guardarlo en este navegador, con los demás proyectos (Ctrl+S); desde ahí se guarda solo">
                     <Save size={15} /> <span className="et">Guardar en mis proyectos</span>
                   </button>
                 ) : (

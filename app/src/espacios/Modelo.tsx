@@ -450,9 +450,9 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
       {ed && (
         <>
           <Herramienta icono={IcCasos} nombre="Casos" onClick={() => abrirGestor({ coleccion: "casos" })} title="El gestor de casos: los típicos del CTE con un clic, los casos típicos de una vez, y la tabla desde él" />
-          <Herramienta icono={IcViento} nombre="Viento" activa={e.casos.some((c) => c.programa === "viento")} onClick={() => setDialogo("viento")} title="El viento del programa (DB SE-AE): zona, aspereza y rasante; da 8 casos con una fuerza por planta" />
-          <Herramienta icono={IcNieve} nombre="Nieve" activa={(modeloEd?.casos ?? []).some((c) => c.accion?.tipo === "S")} onClick={() => setDialogo("nieve")} title="La nieve de la obra (DB SE-AE 3.5): sk del emplazamiento y el caso de nieve; las cargas, en las cubiertas, las pone usted" />
-          <Herramienta icono={IcSismo} nombre="Sismo" activa={e.casos.some((c) => c.programa === "sismo")} onClick={() => setDialogo("sismo")} title="El sismo del programa (NCSE-02): el municipio, el terreno y la ductilidad; masas, modos y el análisis por espectros de respuesta" />
+          <Herramienta icono={IcViento} nombre="Viento" puesto={e.casos.some((c) => c.programa === "viento")} onClick={() => setDialogo("viento")} title="El viento del programa (DB SE-AE): zona, aspereza y rasante; da 8 casos con una fuerza por planta" />
+          <Herramienta icono={IcNieve} nombre="Nieve" puesto={(modeloEd?.casos ?? []).some((c) => c.accion?.tipo === "S")} onClick={() => setDialogo("nieve")} title="La nieve de la obra (DB SE-AE 3.5): sk del emplazamiento y el caso de nieve; las cargas, en las cubiertas, las pone usted" />
+          <Herramienta icono={IcSismo} nombre="Sismo" puesto={e.casos.some((c) => c.programa === "sismo")} onClick={() => setDialogo("sismo")} title="El sismo del programa (NCSE-02): el municipio, el terreno y la ductilidad; masas, modos y el análisis por espectros de respuesta" />
           <Separador />
           <Herramienta icono={IcPuntual} nombre="Puntual" activa={foto.herramienta === "puntual"} onClick={() => elegirHerramienta("puntual")} title="Dibujar cargas puntuales en el caso activo: un clic donde va (F y M en Propiedades). Esc vuelve a Elegir" />
           <Herramienta icono={IcLineal} nombre="Lineal" activa={foto.herramienta === "lineal"} onClick={() => elegirHerramienta("lineal")} title="Dibujar cargas lineales en el caso activo: clic a clic, doble clic o Intro termina. Esc vuelve a Elegir" />

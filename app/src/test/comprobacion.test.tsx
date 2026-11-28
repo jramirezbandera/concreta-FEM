@@ -306,7 +306,11 @@ describe("CO6 · DOM: Comprobación", () => {
     const pestana = (nombre: RegExp) => fireEvent.click(screen.getByRole("tab", { name: nombre }));
     const tabla = await pedir<DatosComprobaciones>({ tipo: "comprobaciones", de: "pilares", armado: armado() });
     const ficha = await pedir<FichaComprobacion>({ tipo: "comprobacion", de: "pilares", clave: tabla.partes[0]!.clave, armado: armado() });
-    await waitFor(() => expect(within(document.querySelector("[data-filas-modulo]")!).getAllByRole("row").length).toBe(ficha.filas.length + 1));
+    await waitFor(() => expect(within(document.querySelector("[data-filas-modulo][data-ancha]")!).getAllByRole("row").length).toBe(ficha.filas.length + 1));
+    // UI2-29: en Propiedades, sólo la que manda y las que no cumplen (todas, en el banco)
+    const resumen = document.querySelector("[data-filas-modulo][data-resumen]");
+    const enResumen = ficha.filas.filter((f) => ficha.manda?.id === f.id || (!f.informativa && f.estado !== "ok")).length;
+    expect(resumen ? within(resumen as HTMLElement).getAllByRole("row").length - 1 : 0).toBe(Math.min(6, enResumen));
     expect(document.querySelector("[data-estado-ficha]")!.textContent).toBe("Cumple");
     // En el banco, las comprobaciones a lo ancho (dónde y con qué combinación) y los esfuerzos del tramo con la combinación de cada pésimo
     const ancha = document.querySelector("[data-banco-armado] [data-filas-modulo][data-ancha]")!;

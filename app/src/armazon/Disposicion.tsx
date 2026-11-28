@@ -14,10 +14,19 @@ import { Grupo } from "../componentes/Grupo.tsx";
 
 // ─── Barra de herramientas ──────────────────────────────────────────────────────────────────────
 
-export function Herramienta({ icono: I, nombre, onClick, activa, disabled, title }: { icono: Icono; nombre: string; onClick: () => void; activa?: boolean; disabled?: boolean; title?: string }) {
+/**
+ * Un botón de la barra de herramientas. `activa` es la herramienta en uso (resaltada y pulsada);
+ * `puesto` (UI2-32), que lo que abre ya está en la obra (el viento, la nieve, el sismo): una marca
+ * junto al icono, no el resaltado de la herramienta en uso, que con los tres puestos parecían
+ * activos a la vez.
+ */
+export function Herramienta({ icono: I, nombre, onClick, activa, puesto, disabled, title }: { icono: Icono; nombre: string; onClick: () => void; activa?: boolean; puesto?: boolean; disabled?: boolean; title?: string }) {
   return (
-    <button type="button" className="herr" data-on={!!activa} aria-pressed={activa === undefined ? undefined : activa} disabled={disabled} title={title} onClick={onClick}>
-      <I size={20} />
+    <button type="button" className="herr" data-on={!!activa} aria-pressed={activa === undefined ? undefined : activa} disabled={disabled} title={puesto && title ? `${title}. Ya está en la obra` : title} onClick={onClick}>
+      <span className="herr-ic">
+        <I size={20} />
+        {puesto && <span className="herr-puesto" aria-label="ya en la obra" />}
+      </span>
       <span>{nombre}</span>
     </button>
   );
@@ -403,11 +412,12 @@ const PASO_DOCK = 20;
 const MARGEN_MAX = 24;
 
 /**
- * Una altura a medio camino: la mitad del espacio bajo la barra de herramientas, sin pasar del umbral.
- * Para abrir el panel de forma que se vea que está y que se puede subir o plegar.
+ * Una altura a medio camino: el 40 % del espacio bajo la barra de herramientas, sin pasar del umbral.
+ * Para abrir el panel de forma que se vea que está y que se puede subir o plegar. UI2-29: antes, la
+ * mitad (el 45 % del alto a 1080 px y la mitad a 768), y el dibujo quedaba corto.
  */
 export function altoMedioDock(altoVentana: number): number {
-  return Math.round(Math.min(umbralDock(altoVentana), Math.max(ALTO_DOCK_MIN + 80, (altoVentana - 122) / 2)));
+  return Math.round(Math.min(umbralDock(altoVentana), Math.max(ALTO_DOCK_MIN + 80, (altoVentana - 122) * 0.4)));
 }
 
 /** Lo que se tiene por «minimizado»: tan bajo que casi no se ve lo que hay dentro, px. */
@@ -575,7 +585,7 @@ export function useEstrecha(px: number): boolean {
 /** Por debajo de este ancho, el navegador y las propiedades no van abiertos a la vez (UI-50). */
 const ANCHO_DOS_PANELES = 1440;
 
-export function Disposicion({ paneles, herramientas, nav, vista, props, dock, etiquetaHerramientas }: { paneles: Paneles; herramientas: ReactNode; etiquetaHerramientas: string; nav?: Lateral | null; vista: ReactNode; props?: Lateral | null; dock?: Pestana[] }) {
+export function Disposicion({ paneles, herramientas, nav, vista, props, dock, etiquetaHerramientas }: { paneles: Paneles; /** null: sin barra de herramientas. */ herramientas: ReactNode; etiquetaHerramientas: string; nav?: Lateral | null; vista: ReactNode; props?: Lateral | null; dock?: Pestana[] }) {
   // En un portátil, con las propiedades abiertas (algo elegido) el navegador se ve plegado; abrirlo
   // pliega las propiedades. Lo recordado no cambia: al plegar las propiedades vuelve el navegador
   const estrecha = useEstrecha(ANCHO_DOS_PANELES);
@@ -583,9 +593,12 @@ export function Disposicion({ paneles, herramientas, nav, vista, props, dock, et
   const navAbierto = paneles.nav && !(uno && paneles.props);
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="herramientas" role="toolbar" aria-label={etiquetaHerramientas}>
-        {herramientas}
-      </div>
+      {/* UI2-28: sin herramientas (Revisión), sin barra: 54 px para una sola píldora */}
+      {herramientas !== null && (
+        <div className="herramientas" role="toolbar" aria-label={etiquetaHerramientas}>
+          {herramientas}
+        </div>
+      )}
       {/* (el bloque de las vistas y el panel inferior: la caja del panel, al subir más de la cuenta, se coloca respecto a él) */}
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1">

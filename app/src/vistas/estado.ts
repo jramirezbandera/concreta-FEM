@@ -15,10 +15,10 @@ export type Disposicion = "1" | "1|1" | "1/1" | "2x2";
 export type DibujoPlanta = "modelo" | "diagnosticos" | "malla";
 
 export const DISPOSICIONES: { id: Disposicion; nombre: string; vistas: number; atajo: string }[] = [
-  { id: "1", nombre: "Una vista", vistas: 1, atajo: "Ctrl 1" },
-  { id: "1|1", nombre: "Dos, lado a lado", vistas: 2, atajo: "Ctrl 2" },
-  { id: "1/1", nombre: "Dos, una encima de otra", vistas: 2, atajo: "Ctrl 3" },
-  { id: "2x2", nombre: "Cuatro", vistas: 4, atajo: "Ctrl 4" },
+  { id: "1", nombre: "Una vista", vistas: 1, atajo: "Ctrl+1" },
+  { id: "1|1", nombre: "Dos, lado a lado", vistas: 2, atajo: "Ctrl+2" },
+  { id: "1/1", nombre: "Dos, una encima de otra", vistas: 2, atajo: "Ctrl+3" },
+  { id: "2x2", nombre: "Cuatro", vistas: 4, atajo: "Ctrl+4" },
 ];
 
 export const vistasDe = (d: Disposicion): number => DISPOSICIONES.find((x) => x.id === d)!.vistas;

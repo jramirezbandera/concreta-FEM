@@ -1,17 +1,19 @@
 /**
  * Espacio Revisión (la pantalla 7 de V1): el informe de A3 (`revisar`, el mismo de `fem revisar`)
- * con su índice en el navegador y sus comprobaciones de sensatez en Propiedades.
+ * con su índice y sus comprobaciones de sensatez en el navegador. UI2-28: sin barra de herramientas
+ * (era de 54 px para una sola píldora: la cabecera va sobre el informe) ni Propiedades (repetía las
+ * comprobaciones y la identidad, que ya están en el informe).
  *
  * Sin firma (decisión del usuario, 2026-11-05): no tiene sentido firmar los resultados de un
  * programa. El informe es la revisión de sensatez del modelo y de sus resultados.
  */
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import type { Bloque } from "../../../src/agente/informe.ts";
 import { Disposicion } from "../armazon/Disposicion.tsx";
 import { IcInforme } from "../armazon/iconos.tsx";
 import { usePaneles } from "../armazon/paneles.ts";
-import { Aviso, Cabecera, Seccion, AvisoDesactualizado } from "../componentes/comunes.tsx";
+import { Aviso, Seccion, AvisoDesactualizado } from "../componentes/comunes.tsx";
 import { Dialogo } from "../editor/Dialogos.tsx";
 import { useVisor } from "../contexto.ts";
 import { usePedido } from "../sesion/usePedido.ts";
@@ -134,7 +136,7 @@ const TEXTO = { bien: "Bien", avisos: "Avisos", "no-aplica": "No aplica", pendie
 
 export function EspacioRevision() {
   const { proyecto, irA } = useVisor();
-  const pan = usePaneles("revision", { nav: true, props: true });
+  const pan = usePaneles("revision", { nav: true, props: false });
   const e = proyecto.estado!;
   // Primero sin el peso propio calculado (una compilación más, ~2 s en un edificio grande) y luego
   // la final, que reutiliza lo demás; si la final ya está hecha, la primera ya es ésa
@@ -144,48 +146,64 @@ export function EspacioRevision() {
   const x = r.datos;
 
   const resumen = !x ? null : x.avisos ? { tono: "warn", texto: `${x.avisos} aviso${x.avisos === 1 ? "" : "s"} de sensatez` } : { tono: "ok", texto: "Sin avisos de sensatez" };
-  const herramientas = (
-    <span className="flex items-center gap-2 px-2 text-[13px] text-text-secondary">
+  const cabecera = (
+    <div className="revision-cab">
       {/* Sin pestaña propia en la barra superior: se entra desde «Calculado» y se vuelve desde aquí */}
       <button type="button" className="btn" onClick={() => irA("resultados")} title="Cerrar el informe y volver a Resultados">
         <ArrowLeft size={15} /> Resultados
       </button>
-      <IcInforme size={20} />
+      <IcInforme size={18} />
       <span className="font-medium text-text-primary">Informe de revisión</span>
-      {resumen ? <span className={`pill ${resumen.tono}`}>{resumen.texto}</span> : "Revisando…"}
+      {resumen ? <span className={`pill ${resumen.tono}`}>{resumen.texto}</span> : <span className="text-text-secondary">Revisando…</span>}
       {x?.pendiente && <span className="text-[12px] text-text-muted">Calculando el peso propio…</span>}
-    </span>
+      <span className="flex-1" />
+      <span className="text-[12px] text-text-muted" title="El informe vale para esta versión del proyecto: si el modelo cambia, se rehace">
+        Versión del modelo <span className="mono">{e.huella.slice(0, 8)}</span>
+      </span>
+    </div>
   );
 
   return (
     <Disposicion
       paneles={pan}
       etiquetaHerramientas="Herramientas de Revisión"
-      herramientas={herramientas}
+      herramientas={null}
       nav={{
-        titulo: "Índice",
-        contenido: (
+        titulo: "Informe",
+        contenido: x ? (
           <>
-        <Seccion titulo="Índice">
-          {x ? (
-            <nav className="py-1">
-              {x.documento.map((b, i) =>
-                b.tipo === "titulo" && b.nivel <= 2 ? (
-                  <a key={i} href={`#${ancla(i)}`} className="block px-3.5 py-1 text-[12px] text-text-secondary hover:bg-bg-elevated hover:text-text-primary" style={{ paddingLeft: b.nivel === 1 ? 14 : 24 }}>
-                    {b.texto}
-                  </a>
-                ) : null,
-              )}
-            </nav>
-          ) : (
-            <p className="nota">…</p>
-          )}
-        </Seccion>
+            <Seccion titulo="Índice">
+              <nav className="py-1">
+                {x.documento.map((b, i) =>
+                  b.tipo === "titulo" && b.nivel <= 2 ? (
+                    <Fragment key={i}>
+                      <a href={`#${ancla(i)}`} className="block px-3.5 py-1 text-[12px] text-text-secondary hover:bg-bg-elevated hover:text-text-primary" style={{ paddingLeft: b.nivel === 1 ? 14 : 24 }}>
+                        {b.texto}
+                      </a>
+                      {/* UI2-28: de las comprobaciones de sensatez, sólo las que no salen bien, colgadas de su
+                          entrada (la tabla entera ya está en el informe; R-29: las del compilador, al final) */}
+                      {b.texto === "Comprobaciones de sensatez" &&
+                        x.comprobaciones
+                          .filter((c) => c.estado === "avisos" || c.estado === "pendiente")
+                          .map((c) => (
+                            <a key={c.codigo} href={`#${ancla(x.documento.findIndex((d) => d.tipo === "titulo" && d.texto.includes(c.titulo)))}`} className="flex items-center justify-between gap-2 py-1 pl-9 pr-3.5 text-[12px] text-text-secondary hover:bg-bg-elevated" title={c.peor ? `Peor: ${c.peor}` : undefined}>
+                              <span className="min-w-0 truncate text-text-primary">{c.titulo}</span>
+                              <span className={`pill ${TONO[c.estado]}`}>{TEXTO[c.estado]}</span>
+                            </a>
+                          ))}
+                    </Fragment>
+                  ) : null,
+                )}
+              </nav>
+            </Seccion>
           </>
+        ) : (
+          <p className="nota">Revisando…</p>
         ),
       }}
       vista={
       <section className="scroll-hide min-h-0 flex-1 overflow-y-auto bg-bg-primary" aria-label="Informe de revisión">
+        {cabecera}
         {proyecto.desactualizado ? (
           <div className="mt-10 grid place-items-center">
             <AvisoDesactualizado que="este informe" />
@@ -203,41 +221,6 @@ export function EspacioRevision() {
         )}
       </section>
       }
-      props={{
-        titulo: "Informe",
-        contenido: (
-          <>
-        <Cabecera icono={IcInforme} tipo="Informe de revisión" titulo={!x ? "—" : x.avisos ? "Con avisos" : "Sin avisos"} detalle="Comprobaciones de orden de magnitud del modelo y de sus resultados; no son comprobaciones de norma." />
-        {x && (
-          <>
-            <Seccion titulo="Identidad">
-              <div className="fila">
-                <span>Versión del modelo</span>
-                <span className="v" title="Cambia con cualquier dato que cambie el cálculo">{e.huella.slice(0, 8)}</span>
-              </div>
-              <div className="fila">
-                <span>Versión del motor</span>
-                <span className="v">{proyecto.cliente?.motor?.slice(0, 8)}</span>
-              </div>
-              <p className="nota">El informe vale para esta versión del proyecto: si el modelo cambia, se rehace.</p>
-            </Seccion>
-            {/* R-29: de sensatez (los del compilador y el cálculo, al final del informe y en Diagnósticos) */}
-            <Seccion titulo="Comprobaciones de sensatez" valor={`${x.avisos} aviso${x.avisos === 1 ? "" : "s"}`}>
-              {x.comprobaciones.map((c) => (
-                <a key={c.codigo} href={`#${ancla(x.documento.findIndex((b) => b.tipo === "titulo" && b.texto.includes(c.titulo)))}`} className="flex items-center justify-between gap-2 border-b border-border-sub px-3.5 py-1.5 text-[12px] text-text-secondary hover:bg-bg-elevated">
-                  <span className="min-w-0">
-                    <span className="block text-text-primary">{c.titulo}</span>
-                    {c.peor && <span className="block truncate text-[11px] text-text-muted">Peor: {c.peor}</span>}
-                  </span>
-                  <span className={`pill ${TONO[c.estado]}`}>{TEXTO[c.estado]}</span>
-                </a>
-              ))}
-            </Seccion>
-          </>
-        )}
-          </>
-        ),
-      }}
     />
   );
 }

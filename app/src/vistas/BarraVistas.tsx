@@ -2,7 +2,7 @@
  * Las vistas en la barra de herramientas (I2): el tipo de la vista activa (planta, alzado o 3D) y la
  * disposición (1, 1|1, 1/1 o 2×2; también Ctrl+1…4). UI-7: el tipo, sólo con sus iconos (también
  * está en el chip de cada vista), y las cuatro disposiciones en un botón con su menú, para que la
- * barra quepa en un portátil.
+ * barra quepa en un portátil. UI2-32: «Vista activa» y «Disposición», que no se llamen casi igual.
  */
 import { ChevronDown } from "lucide-react";
 import { MenuFlotante, Separador } from "../armazon/Disposicion.tsx";
@@ -27,7 +27,7 @@ export function BarraVistas() {
   return (
     <>
       <div className="herr-seg herr-tipos" role="group" aria-label="Tipo de la vista activa">
-        <span className="herr-seg-et">Vista</span>
+        <span className="herr-seg-et">Vista activa</span>
         <div>
           {tipos.map((t) => (
             <button key={t.id} type="button" data-on={tipo === t.id} aria-pressed={tipo === t.id} aria-label={t.nombre} title={t.title} onClick={() => v.irATipo(t.id)}>
@@ -43,7 +43,7 @@ export function BarraVistas() {
           <button ref={ref} type="button" className="herr" data-on={abierto} aria-haspopup="menu" aria-expanded={abierto} aria-label={`Disposición: ${actual.nombre}`} title={`Cuántas vistas y cómo (Ctrl+1…4): ahora, ${actual.nombre.toLowerCase()}`} onClick={alternar}>
             <IcActual size={20} />
             <span>
-              Vistas <ChevronDown size={11} className="inline" aria-hidden="true" />
+              Disposición <ChevronDown size={11} className="inline" aria-hidden="true" />
             </span>
           </button>
         )}

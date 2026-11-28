@@ -464,10 +464,12 @@ input.sel:focus, textarea.sel:focus, .campo input:focus:not(:read-only), .campo 
   border: 1px solid var(--color-border-main); border-radius: 8px;
   background: color-mix(in srgb, var(--color-bg-primary) 94%, transparent); box-shadow: var(--shadow-sm);
 }
-.vista-barra > .ib { width: 28px; height: 28px; }
-.vista-barra > .ib[data-on="true"] { background: var(--color-tint-accent); color: var(--color-accent); }
+.vista-barra .ib { width: 28px; height: 28px; }
+.vista-barra .ib[data-on="true"] { background: var(--color-tint-accent); color: var(--color-accent); }
 /* V2c: el ortogonal y los enganches en la barra de la planta, como la barra de estado de AutoCAD */
 .vista-barra-sep { width: 1px; margin: 4px 3px; background: var(--color-border-main); }
+/* UI2-33: los grupos de la barra de la vista, separados por su raya */
+.vista-barra-grupo { display: flex; gap: 2px; }
 .eng-barra { position: relative; display: flex; gap: 2px; }
 .eng-barra .ib { width: 28px; height: 28px; }
 .eng-barra .ib[data-on="true"] { background: var(--color-tint-accent); color: var(--color-accent); }
@@ -771,6 +773,9 @@ input.sel.en-sitio:not(:focus) { text-overflow: ellipsis; }
 .herr:hover:not(:disabled) { background: var(--color-bg-elevated); color: var(--color-text-primary); }
 .herr[data-on="true"] { background: var(--color-tint-accent); color: var(--color-accent-text); }
 .herr:disabled { opacity: .4; cursor: default; }
+/* UI2-32: lo que ya está en la obra (viento, nieve, sismo), con una marca junto al icono */
+.herr-ic { position: relative; display: grid; place-items: center; }
+.herr-puesto { position: absolute; top: -1px; right: -4px; width: 8px; height: 8px; border-radius: 999px; background: var(--color-state-ok); box-shadow: 0 0 0 2px var(--color-bg-surface); }
 .herr-sep { width: 1px; margin: 12px 6px; flex-shrink: 0; background: var(--color-border-main); }
 .herr-campo { display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 0 6px; flex-shrink: 0; }
 .herr-campo > span, .herr-seg-et { font: 600 11px var(--font-sans); letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-tertiary); }
@@ -1771,3 +1776,11 @@ select.sel { font-family: var(--font-sans); }
 .espectro-leyenda i.tr-modo { width: 9px; height: 9px; border: 1.6px solid var(--color-accent); border-radius: 50%; }
 .espectro-lienzo { width: 100%; min-width: 0; }
 .espectro-lienzo svg { display: block; }
+
+/* UI2-28: la cabecera del informe de revisión, sobre el informe y fija al desplazarlo (sin barra de herramientas) */
+.revision-cab {
+  position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 16px;
+  border-bottom: 1px solid var(--color-border-main); background: color-mix(in srgb, var(--color-bg-primary) 94%, transparent);
+  backdrop-filter: blur(6px); font-size: 13px; color: var(--color-text-secondary);
+}
+.revision-cab ~ article [id] { scroll-margin-top: 56px; }

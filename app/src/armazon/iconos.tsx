@@ -16,7 +16,9 @@ const icono =
 
 export const IcPilar = icono(
   <>
-    <rect x="8.5" y="3" width="7" height="16" rx="1" />
+    {/* UI2-32: un prisma estrecho y alto, que no se confunda con el muro (ancho y bajo) */}
+    <path d="M9 7l2.5-3H16l-2.5 3z" fill="currentColor" fillOpacity={0.35} />
+    <path d="M9 7h4.5v14H9zM13.5 21L16 18V4" />
     <path d="M5 21h14" />
   </>,
 );
@@ -45,16 +47,13 @@ export const IcApoyo = icono(
     <path d="M4 18h16M6 18l-2 3M10 18l-2 3M14 18l-2 3M18 18l-2 3" />
   </>,
 );
-/** Muro de hormigón: un paño vertical con su espesor y el rayado del hormigón (árido), no de fábrica. */
+/** Muro de hormigón: un paño vertical con su espesor. */
 export const IcMuro = icono(
   <>
-    <path d="M3 8h14v12H3z" />
-    <path d="M3 8l1.5-1.5h14L17 8M17 20l1.5-1.5v-12" />
-    <path d="M6.5 11.5l1 1.7h-2zM12 15l1 1.7h-2z" />
-    <circle cx="11" cy="11.5" r="0.45" fill="currentColor" stroke="none" />
-    <circle cx="7.5" cy="16.5" r="0.45" fill="currentColor" stroke="none" />
-    <circle cx="14.5" cy="12" r="0.45" fill="currentColor" stroke="none" />
-    <path d="M1.5 21.5h19" />
+    {/* UI2-32: un paño ancho y bajo con su espesor, que no se confunda con el pilar */}
+    <path d="M2 10l2-2.5h18L20 10z" fill="currentColor" fillOpacity={0.35} />
+    <path d="M2 10h18v9H2zM20 19l2-2.5v-9" />
+    <path d="M1 21.5h22" />
   </>,
 );
 export const IcForjado = icono(
@@ -152,11 +151,13 @@ export const IcCarga = icono(
     <rect x="3" y="15" width="18" height="5" rx="1" />
   </>,
 );
-/** Hueco: la planta de un forjado con un rectángulo vacío y su aspa. */
+/** Hueco: un forjado en perspectiva con un hueco y su aspa. */
 export const IcHueco = icono(
   <>
-    <rect x="3" y="4" width="18" height="16" rx="1" />
-    <path d="M9 9h6v6H9zM9 9l6 6M15 9l-6 6" />
+    {/* UI2-32: un forjado con el hueco y su aspa, que no se confunda con el ábaco (en planta) */}
+    <path d="M2 15l5-7h15l-5 7z" />
+    <path d="M2 15v3h15l5-7V8M17 15v3" />
+    <path d="M8.5 13.5l2-3h5l-2 3zM8.5 13.5l7-3M10.5 10.5l3 3" />
   </>,
 );
 /** Cargas por tipo: una flecha; una línea de flechas; un rectángulo con ellas; una viga con ellas. */

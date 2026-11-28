@@ -414,6 +414,8 @@ function CeldaVista({ i, v, motor, fuentes, activa, varias }: { i: number; v: Es
           </Chip>
         )}
       </div>
+      {/* UI2-33: la barra de la vista, por grupos: los enganches (planta); cómo se mueve el ratón y
+          encuadrar; lo que se ve; medir; y las vistas guardadas */}
       <div className="vista-barra" role="toolbar" aria-label="Barra de la vista">
         {tipo === "planta" && fuentes.enganches && (
           <>
@@ -421,68 +423,79 @@ function CeldaVista({ i, v, motor, fuentes, activa, varias }: { i: number; v: Es
             <span className="vista-barra-sep" aria-hidden="true" />
           </>
         )}
-        <button type="button" className="ib" title="Encuadrar (F)" aria-label="Encuadrar" onClick={() => vista?.encuadrar()}>
-          <Maximize size={15} />
-        </button>
-        <button type="button" className="ib" data-on={herramienta === "elegir"} aria-pressed={herramienta === "elegir"} title="Elegir: clic y ventana (Esc suelta)" aria-label="Elegir" onClick={() => setHerramienta("elegir")}>
-          <MousePointer2 size={15} />
-        </button>
-        <button type="button" className="ib" data-on={herramienta === "desplazar"} aria-pressed={herramienta === "desplazar"} title="Desplazar con el botón izquierdo (siempre: botón central o derecho)" aria-label="Desplazar" onClick={() => setHerramienta("desplazar")}>
-          <Hand size={15} />
-        </button>
-        <button type="button" className="ib" data-on={rejilla} aria-pressed={rejilla} title="Rejilla y ejes del origen (F7)" aria-label="Rejilla" onClick={() => poner(i, { rejilla: !rejilla })}>
-          <Grid3x3 size={15} />
-        </button>
-        {tipo !== "3d" && (
-          <button type="button" className="ib" data-on={v.ejes !== false} aria-pressed={v.ejes !== false} title="Ejes de replanteo y sus cotas" aria-label="Ver los ejes" onClick={() => poner(i, { ejes: v.ejes === false })}>
-            <IcEjes size={15} />
+        <div className="vista-barra-grupo" role="group" aria-label="Ratón y encuadre">
+          <button type="button" className="ib" data-on={herramienta === "elegir"} aria-pressed={herramienta === "elegir"} title="Elegir: clic y ventana (Esc suelta)" aria-label="Elegir" onClick={() => setHerramienta("elegir")}>
+            <MousePointer2 size={15} />
           </button>
-        )}
-        {tipo !== "3d" && (
-          <>
-            <button type="button" className="ib" data-on={herramienta === "medir" && modoMedir === "distancia"} aria-pressed={herramienta === "medir" && modoMedir === "distancia"} title="Medir distancias: un clic en cada punto (engancha como al dibujar; Mayús, ortogonal). Doble clic, clic derecho o Intro termina; Retroceso quita el último punto; Esc borra" aria-label="Medir distancias" onClick={() => alternarMedir("distancia")}>
-              <RulerDimensionLine size={15} />
-            </button>
-            <button type="button" className="ib" data-on={herramienta === "medir" && modoMedir === "area"} aria-pressed={herramienta === "medir" && modoMedir === "area"} title="Medir áreas: un clic en cada vértice del contorno (engancha como al dibujar). Clic en el primero, doble clic, clic derecho o Intro lo cierra; Retroceso quita el último; Esc borra" aria-label="Medir áreas" onClick={() => alternarMedir("area")}>
-              <Pentagon size={15} />
-            </button>
-          </>
-        )}
-        {tipo === "planta" && planta && fuentes.plantilla?.(planta) && (
-          <button type="button" className="ib" data-on={v.plantilla !== false} aria-pressed={v.plantilla !== false} title="Plantilla DXF: verla y enganchar a ella" aria-label="Ver la plantilla DXF" onClick={() => poner(i, { plantilla: v.plantilla === false })}>
-            <FileImage size={15} />
+          <button type="button" className="ib" data-on={herramienta === "desplazar"} aria-pressed={herramienta === "desplazar"} title="Desplazar con el botón izquierdo (siempre: botón central o derecho)" aria-label="Desplazar" onClick={() => setHerramienta("desplazar")}>
+            <Hand size={15} />
           </button>
-        )}
-        <button ref={botonGuardar} type="button" className="ib" data-on={guardar} aria-expanded={guardar} disabled={!proyecto.edicion && !proyecto.estado?.vistas?.length} title="Vistas guardadas: abrir una aquí o guardar esta con un nombre" aria-label="Guardar la vista" onClick={() => setGuardar((x) => !x)}>
-          <BookmarkPlus size={15} />
-        </button>
-        {tipo === "3d" && (
-          <>
+          {tipo === "3d" && (
             <button type="button" className="ib" data-on={herramienta === "orbitar"} aria-pressed={herramienta === "orbitar"} title="Orbitar con el botón izquierdo (siempre: Mayús y botón central o derecho)" aria-label="Orbitar" onClick={() => setHerramienta("orbitar")}>
               <Rotate3d size={15} />
             </button>
-            <button type="button" className="ib" data-on={v.proyeccion === "ortografica"} aria-pressed={v.proyeccion === "ortografica"} title={v.proyeccion === "perspectiva" ? "Pasar a ortográfica" : "Pasar a perspectiva"} aria-label="Ortográfica" onClick={() => poner(i, { proyeccion: v.proyeccion === "perspectiva" ? "ortografica" : "perspectiva" })}>
-              {v.proyeccion === "perspectiva" ? <Move3d size={15} /> : <Box size={15} />}
+          )}
+          <button type="button" className="ib" title="Encuadrar (F)" aria-label="Encuadrar" onClick={() => vista?.encuadrar()}>
+            <Maximize size={15} />
+          </button>
+        </div>
+        <span className="vista-barra-sep" aria-hidden="true" />
+        <div className="vista-barra-grupo" role="group" aria-label="Lo que se ve">
+          <button type="button" className="ib" data-on={rejilla} aria-pressed={rejilla} title="Rejilla y ejes del origen (F7)" aria-label="Rejilla" onClick={() => poner(i, { rejilla: !rejilla })}>
+            <Grid3x3 size={15} />
+          </button>
+          {tipo !== "3d" && (
+            <button type="button" className="ib" data-on={v.ejes !== false} aria-pressed={v.ejes !== false} title="Ejes de replanteo y sus cotas" aria-label="Ver los ejes" onClick={() => poner(i, { ejes: v.ejes === false })}>
+              <IcEjes size={15} />
             </button>
-            <button
-              type="button"
-              className="ib"
-              data-on={!!v.filtro?.caja}
-              aria-pressed={!!v.filtro?.caja}
-              title={v.filtro?.caja ? "Quitar la caja de sección" : "Caja de sección: empieza en lo elegido (o en todo) y se mueve arrastrando las asas de sus caras"}
-              aria-label="Caja de sección"
-              onClick={() => {
-                const caja = v.filtro?.caja ? null : vista instanceof Vista3D ? vista.cajaPropuesta(new Set(elegidos)) : null;
-                poner(i, { filtro: { ...v.filtro, caja } });
-              }}
-            >
-              <BoxSelect size={15} />
+          )}
+          {tipo === "planta" && planta && fuentes.plantilla?.(planta) && (
+            <button type="button" className="ib" data-on={v.plantilla !== false} aria-pressed={v.plantilla !== false} title="Plantilla DXF: verla y enganchar a ella" aria-label="Ver la plantilla DXF" onClick={() => poner(i, { plantilla: v.plantilla === false })}>
+              <FileImage size={15} />
             </button>
-            <button ref={botonOpciones} type="button" className="ib" data-on={opciones} aria-expanded={opciones} title="Opciones de la vista: color, lo que se ve y las plantas" aria-label="Opciones de la vista" onClick={() => setOpciones((x) => !x)}>
-              <SlidersHorizontal size={15} />
-            </button>
+          )}
+          {tipo === "3d" && (
+            <>
+              <button type="button" className="ib" data-on={v.proyeccion === "ortografica"} aria-pressed={v.proyeccion === "ortografica"} title={v.proyeccion === "perspectiva" ? "Pasar a ortográfica" : "Pasar a perspectiva"} aria-label="Ortográfica" onClick={() => poner(i, { proyeccion: v.proyeccion === "perspectiva" ? "ortografica" : "perspectiva" })}>
+                {v.proyeccion === "perspectiva" ? <Move3d size={15} /> : <Box size={15} />}
+              </button>
+              <button
+                type="button"
+                className="ib"
+                data-on={!!v.filtro?.caja}
+                aria-pressed={!!v.filtro?.caja}
+                title={v.filtro?.caja ? "Quitar la caja de sección" : "Caja de sección: empieza en lo elegido (o en todo) y se mueve arrastrando las asas de sus caras"}
+                aria-label="Caja de sección"
+                onClick={() => {
+                  const caja = v.filtro?.caja ? null : vista instanceof Vista3D ? vista.cajaPropuesta(new Set(elegidos)) : null;
+                  poner(i, { filtro: { ...v.filtro, caja } });
+                }}
+              >
+                <BoxSelect size={15} />
+              </button>
+              <button ref={botonOpciones} type="button" className="ib" data-on={opciones} aria-expanded={opciones} title="Opciones de la vista: color, lo que se ve y las plantas" aria-label="Opciones de la vista" onClick={() => setOpciones((x) => !x)}>
+                <SlidersHorizontal size={15} />
+              </button>
+            </>
+          )}
+        </div>
+        {tipo !== "3d" && (
+          <>
+            <span className="vista-barra-sep" aria-hidden="true" />
+            <div className="vista-barra-grupo" role="group" aria-label="Medir">
+              <button type="button" className="ib" data-on={herramienta === "medir" && modoMedir === "distancia"} aria-pressed={herramienta === "medir" && modoMedir === "distancia"} title="Medir distancias: un clic en cada punto (engancha como al dibujar; Mayús, ortogonal). Doble clic, clic derecho o Intro termina; Retroceso quita el último punto; Esc borra" aria-label="Medir distancias" onClick={() => alternarMedir("distancia")}>
+                <RulerDimensionLine size={15} />
+              </button>
+              <button type="button" className="ib" data-on={herramienta === "medir" && modoMedir === "area"} aria-pressed={herramienta === "medir" && modoMedir === "area"} title="Medir áreas: un clic en cada vértice del contorno (engancha como al dibujar). Clic en el primero, doble clic, clic derecho o Intro lo cierra; Retroceso quita el último; Esc borra" aria-label="Medir áreas" onClick={() => alternarMedir("area")}>
+                <Pentagon size={15} />
+              </button>
+            </div>
           </>
         )}
+        <span className="vista-barra-sep" aria-hidden="true" />
+        <button ref={botonGuardar} type="button" className="ib" data-on={guardar} aria-expanded={guardar} disabled={!proyecto.edicion && !proyecto.estado?.vistas?.length} title="Vistas guardadas: abrir una aquí o guardar esta con un nombre" aria-label="Guardar la vista" onClick={() => setGuardar((x) => !x)}>
+          <BookmarkPlus size={15} />
+        </button>
       </div>
       {tipo === "3d" && opciones && <OpcionesVista3D v={v} estado={e} onCambio={(c) => poner(i, c)} onCerrar={() => setOpciones(false)} boton={botonOpciones} />}
       {guardar && (

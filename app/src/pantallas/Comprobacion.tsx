@@ -456,18 +456,22 @@ function FormArmado({
   );
 }
 
+/** UI2-29: las filas de la ficha en Propiedades, como mucho. */
+const MAX_RESUMEN = 6;
+
 /**
  * Las filas del módulo de una parte, las que no cumplen primero: la tabla de la ficha y del banco. En
  * el banco (`ancha`), con dónde y con qué combinación en sus columnas y el aprovechamiento dibujado.
  */
-function TablaFilas({ ficha, ancha }: { ficha: FichaComprobacion; ancha?: boolean }) {
+function TablaFilas({ ficha, ancha, resumen }: { ficha: FichaComprobacion; ancha?: boolean; /** UI2-29: en Propiedades, sólo la que manda y las que no cumplen o avisan (todas, en el banco). */ resumen?: boolean }) {
   // Las que no cumplen, primero; después, por aprovechamiento; al final, los datos
   const peso = (x: FilaModulo) => (x.informativa ? -1 : x.estado === "fail" ? 1e9 : 0) + (x.aprovechamiento ?? 0);
-  const filas = [...ficha.filas].sort((a, b) => peso(b) - peso(a));
+  const todas = [...ficha.filas].sort((a, b) => peso(b) - peso(a));
+  const filas = resumen ? todas.filter((f) => ficha.manda?.id === f.id || (!f.informativa && f.estado !== "ok")).slice(0, MAX_RESUMEN) : todas;
   if (!filas.length) return null;
   const valor = (f: FilaModulo) => (f.informativa ? "dato" : f.aprovechamiento === null ? (f.estado === "fail" ? "no" : "sí") : aprov(f.aprovechamiento));
   const tabla = (
-    <table className="tb" data-filas-modulo data-ancha={ancha || undefined}>
+    <table className="tb" data-filas-modulo data-ancha={ancha || undefined} data-resumen={resumen || undefined}>
       <thead>
         <tr>
           <th>Comprobación</th>
@@ -882,8 +886,14 @@ function Ficha({ tipo, ficha, cargando, editar }: { tipo: TipoComprobacion; fich
           ))}
         </Seccion>
       )}
+      {/* UI2-29: aquí sólo la que manda y las que no cumplen; todas, con dónde y con qué combinación, en el banco de abajo */}
       <Seccion titulo="Comprobaciones" valor={cargando ? "…" : ficha.fallan ? `${ficha.fallan} no cumplen` : `${ficha.filas.length}`}>
-        <TablaFilas ficha={ficha} />
+        <TablaFilas ficha={ficha} resumen />
+        <div className="px-3.5 pb-2 pt-1">
+          <button type="button" className="enlace" onClick={editar} title="Abajo, en «Armado»: todas las comprobaciones con dónde y con qué combinación, junto al dibujo de la pieza">
+            Ver las {ficha.filas.length} en «Armado»
+          </button>
+        </div>
       </Seccion>
       {ficha.hipotesis?.length ? (
         <Seccion titulo="Hipótesis de partida">
@@ -915,7 +925,8 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
     props: true,
     dock: true,
     pestana: "tabla",
-    alto: 440,
+    // UI2-29: el 40 % del alto bajo la barra (antes, 440 px: el 45 % a 1080 px)
+    alto: altoMedioDock(window.innerHeight),
   });
   const panVivo = useRef(pan);
   panVivo.current = pan;

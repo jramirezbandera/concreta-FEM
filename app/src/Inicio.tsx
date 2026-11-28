@@ -16,6 +16,7 @@ import { borrar, crear, duplicar, ficha, hayAlmacen, leer, listar, origenNavegad
 import { descargar, elegirCarpeta, hayCarpetas, origenCarpeta, origenUrl, proyectosEn, type Directorio } from "./sesion/origen.ts";
 import { nombreFichero, type ProyectoAbierto } from "./sesion/useProyecto.ts";
 import { DialogoVersiones } from "./armazon/Versiones.tsx";
+import { Mas } from "./componentes/Mas.tsx";
 import { abrirGestor, cerrarGestor } from "./editor/referencia.tsx";
 import { fechaCorta, tamano } from "./fmt.ts";
 
@@ -213,7 +214,8 @@ export function Inicio({ proyecto }: { proyecto: ProyectoAbierto }) {
         </button>
       </header>
 
-      <main className="mx-auto grid w-full max-w-[1120px] gap-x-10 gap-y-8 px-6 pb-12 pt-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+      {/* UI2-30: centrado también en alto (con pocos proyectos quedaba media pantalla vacía debajo); si no cabe, se desplaza */}
+      <main className="mx-auto my-auto grid w-full max-w-[1120px] gap-x-10 gap-y-8 px-6 py-8 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-6">
           <div>
             <h1 className="text-[18px] font-semibold text-text-primary">Proyectos</h1>
@@ -293,7 +295,7 @@ export function Inicio({ proyecto }: { proyecto: ProyectoAbierto }) {
             <section className="flex flex-col gap-2" aria-label="Mis proyectos">
               <div className="flex min-h-7 items-center gap-2">
                 <h2 className={titulo}>Mis proyectos</h2>
-                {!!mios?.length && <span className="rounded-full bg-bg-elevated px-1.5 text-[11px] tabular-nums text-text-secondary">{mios.length}</span>}
+                {!!mios?.length && <span className="pill neu tabular-nums">{mios.length}</span>}
                 <span className="flex-1" />
                 {(mios?.length ?? 0) > 5 && (
                   <span className="relative">
@@ -395,14 +397,15 @@ export function Inicio({ proyecto }: { proyecto: ProyectoAbierto }) {
               <h2 className={titulo}>Ejemplos</h2>
               <span className="text-[12px] text-text-muted">se abren sin guardar</span>
             </div>
-            {/* D-29: tarjetas en el color del texto; el azul, sólo al pasar */}
-            <ul className="flex list-none flex-col gap-2 p-0">
+            {/* D-29: en el color del texto; el azul, sólo al pasar. UI2-30: una lista en una caja, como
+                «Mis proyectos» (eran tarjetas sueltas), y la etiqueta con la píldora de la app */}
+            <ul className="list-none overflow-hidden rounded-lg border border-border-main bg-bg-primary p-0 shadow-xs">
               {ORDEN_EJEMPLOS.map((k) => [k, EJEMPLOS[k]!] as const).map(([k, e]) => (
-                <li key={k}>
-                  <button type="button" className={`group w-full rounded-lg border border-border-sub bg-bg-primary px-3 py-2.5 text-left transition-colors hover:border-accent ${anillo} disabled:opacity-50`} disabled={ocupado} onClick={() => abrirEjemplo(k, e)}>
+                <li key={k} className="border-t border-border-sub first:border-t-0">
+                  <button type="button" className={`group w-full px-3 py-2.5 text-left transition-colors hover:bg-bg-surface ${anillo} disabled:opacity-50`} disabled={ocupado} onClick={() => abrirEjemplo(k, e)}>
                     <span className="flex items-center gap-2">
                       <span className="min-w-0 flex-1 text-[13px] font-medium text-text-primary group-hover:text-accent-text">{e.titulo}</span>
-                      {e.etiqueta && <span className="shrink-0 rounded-full bg-bg-elevated px-1.5 text-[11px] text-text-secondary">{e.etiqueta}</span>}
+                      {e.etiqueta && <span className="pill neu shrink-0">{e.etiqueta}</span>}
                       <ChevronRight size={14} className="shrink-0 text-text-muted group-hover:text-accent-text" aria-hidden="true" />
                     </span>
                     <span className="mt-0.5 block pr-5 text-[12px] leading-snug text-text-secondary">{e.detalle}</span>
@@ -422,20 +425,19 @@ export function Inicio({ proyecto }: { proyecto: ProyectoAbierto }) {
             <a className="btn mt-2" href={URL_EXTENSION} download>
               <Download size={15} /> Extensión para Claude Desktop
             </a>
-            <details className="mt-1 text-[12px] text-text-secondary">
-              <summary className="cursor-pointer text-text-muted hover:text-text-primary">¿Cómo se instala?</summary>
-              <ol className="mt-1 list-decimal space-y-0.5 pl-4 leading-snug">
+            {/* UI2-30: «Más…» de la app, no el `details` del navegador */}
+            <Mas etiqueta="¿Cómo se instala?">
+              <ol className="list-decimal space-y-0.5 pl-4 text-[12px] leading-snug text-text-secondary">
                 <li>Abra el fichero descargado con Claude Desktop (doble clic, o arrástrelo a Configuración → Extensiones) y pulse «Instalar». No hace falta nada más.</li>
                 <li>Pase el proyecto a una carpeta («Pasar a una carpeta», en la barra de la app) y dé a Claude la ruta de su proyecto.json.</li>
                 <li>Cuando haya una versión nueva de la app, descargue e instale otra vez la extensión.</li>
               </ol>
-            </details>
+            </Mas>
             <p className="mt-2 text-[12px] leading-snug text-text-secondary">El agente lee el proyecto.json del disco. Ábralo aquí desde su carpeta y la app se recargará sola cuando el agente lo cambie.</p>
             {/* P-28: lo exportado lleva el nombre del proyecto (varios en Descargas no se pisan) */}
-            <details className="mt-1 text-[12px] text-text-secondary">
-              <summary className="cursor-pointer text-text-muted hover:text-text-primary">¿Y un proyecto exportado?</summary>
-              <p className="mt-1 leading-snug">Exportar descarga el proyecto con su nombre («Nave.json»): la CLI y el visor lo leen igual con ese nombre, o renómbrelo a proyecto.json.</p>
-            </details>
+            <Mas etiqueta="¿Y un proyecto exportado?">
+              <p className="text-[12px] leading-snug text-text-secondary">Exportar descarga el proyecto con su nombre («Nave.json»): la CLI y el visor lo leen igual con ese nombre, o renómbrelo a proyecto.json.</p>
+            </Mas>
             <button type="button" className="btn mt-2" onClick={() => void carpeta()} disabled={!hayCarpetas() || ocupado} title={hayCarpetas() ? undefined : "Hace falta Chrome o Edge"}>
               <FolderOpen size={15} /> Abrir una carpeta…
             </button>

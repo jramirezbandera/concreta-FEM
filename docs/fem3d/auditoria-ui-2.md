@@ -420,3 +420,30 @@ El punto 7 de §6: UI2-34 (con la decisión UI2-e) y UI2-36.
 - **UI2-36, el tema oscuro:** los rótulos del 3D ya llevaban el halo del color del fondo y los mapas de las losas la rampa aclarada (R-28); faltaban los pilares por N o ν y las clases de Comprobación en el sólido, que salían con la paleta clara. Ahora pasan por `rellenoTema`, como la planta, y se rehacen al cambiar de tema.
 - **Pruebas:** las 195 de `app/`, `solido.test.ts`, `esquema.test.ts`, `estilos.test.ts` y `textos.test.ts`, en verde; `tsc` sin errores. Comprobado en la app con la vivienda en los dos temas: Modelo en sólido, el cubo con el cursor encima y Resultados · Pilares en 3D.
 - **Sin comprobar:** los bancos de Chrome (i3 mide el sólido).
+
+### 7.12 Barras, Inicio y Revisión (2026-11-28)
+
+El punto 8 de §6 (UI2-28 a UI2-33; UI2-27 estaba hecho en §7.6).
+
+- **UI2-32, la barra de herramientas:**
+  - el rótulo del segmentado es «Vista activa» y el menú de al lado, «Disposición ▾» (antes, «Vista» y «Vistas ▾»);
+  - Viento, Nieve y Sismo, ya puestos en la obra, ya no llevan el resaltado de la herramienta en uso: llevan un punto verde junto al icono (`Herramienta` con `puesto`, `.herr-puesto`), y su pista acaba en «Ya está en la obra»;
+  - iconos nuevos para Pilar (un prisma estrecho y alto), Muro (un paño ancho y bajo) y Hueco (un forjado en perspectiva con el hueco y su aspa). El Ábaco sigue en planta, con su cuadrícula. Antes, los cuatro eran un rectángulo con algo dentro;
+  - los atajos se escriben «Ctrl+K», como en las pistas (en la paleta, el menú de disposición y el buscador ponían «Ctrl K»).
+- **UI2-33, la barrita de cada vista:** cuatro grupos separados por su raya, con `role="group"`: ratón y encuadre (Elegir, Desplazar, Orbitar y Encuadrar), lo que se ve (rejilla, ejes, plantilla DXF; en el 3D, proyección, caja y opciones), medir, y las vistas guardadas. Los enganches de la planta siguen delante.
+- **UI2-29, Comprobación:**
+  - el panel de abajo se abre con el 40 % del alto bajo la barra (antes, 440 px o la mitad: 383 px a 1080);
+  - en Propiedades, de las comprobaciones de la pieza sólo salen la que manda y las que no cumplen o avisan, hasta 6, con «Ver las N en «Armado»». Todas, con dónde y con qué combinación, en el banco (`TablaFilas` con `resumen`).
+- **UI2-28, Revisión:**
+  - sin barra de herramientas (`Disposicion` con `herramientas={null}`): la vuelta a Resultados, el título, la píldora y la versión del modelo van en una cabecera fija sobre el informe (`.revision-cab`);
+  - sin Propiedades: repetían la identidad y la tabla de sensatez, que ya están en el informe;
+  - el navegador se llama «Informe» y lleva el índice una vez. Bajo «Comprobaciones de sensatez» cuelgan sólo las que no salen bien, con su píldora.
+- **UI2-30, Inicio:**
+  - centrado también en alto (`my-auto`): con pocos proyectos quedaba media pantalla vacía debajo;
+  - los ejemplos, en una lista dentro de una caja, como «Mis proyectos» (eran tarjetas sueltas);
+  - las etiquetas y el recuento, con la píldora de la app;
+  - «¿Cómo se instala?» y «¿Y un proyecto exportado?», con «Más…» de la app, no con el `details` del navegador.
+- **UI2-31, la barra superior** (la había limpiado la otra sesión): «Guardar en mis proyectos» deja de ser primario (competía con Calcular) y «Ctrl+K» lleva el «+».
+- **Pruebas:** las 195 de `app/` (una puesta al día en `pantallas.test.tsx`: el índice de Revisión sólo cuelga las comprobaciones con avisos; y otra comprobación en `comprobacion.test.tsx` para el resumen de Propiedades), en verde. `tsc` de la app sin errores.
+- **Comprobado** en la app con la vivienda: la barra de Modelo y de Cargas, la barrita de la planta, Revisión, Inicio a 1920 × 1080 y Comprobación.
+- **Sin comprobar:** el tema claro y los bancos de Chrome. i2 y perfil buscan `aria-label^="Disposición"`, que no cambia.
