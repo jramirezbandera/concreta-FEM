@@ -238,7 +238,7 @@ try {
   const fn = datosComprobacion(s, "pilares", parte.clave, armadoDe("pilares", armado));
   if (!fn.valido) throw new Error("no hay ficha en Node");
   const tF = await ahora();
-  const nFilas = await pagina<number>(`document.querySelectorAll("[data-tabla-comprobacion] tbody tr")[${k}].dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); await __c.esperar(() => __c.modulo()); return __c.modulo().querySelectorAll("tbody tr").length;`);
+  const nFilas = await pagina<number>(`(await __c.esperar(() => document.querySelectorAll("[data-tabla-comprobacion] tbody tr")[${k}])).dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); await __c.esperar(() => __c.modulo()); return __c.modulo().querySelectorAll("tbody tr").length;`);
   comprobar(nFilas === fn.valor.filas.length && (await pagina<string>(`return document.querySelector("[data-estado-ficha]").textContent;`)) === estadoDe(parte), `${parte.clave}: el banco de armado, con las ${nFilas} filas del módulo de Node; «${estadoDe(parte)}»`);
   await captura("3-ficha");
   // Los de las tres zonas (CO1-f): un tramo que tracciona en el centro sólo comprueba la separación de los cercos en sus secciones comprimidas

@@ -90,6 +90,33 @@ describe("CO1: comprobar un pilar con un armado dado", () => {
     for (const f of cortantes) expect(f.extremo).toBe("centro");
   });
 
+  it("CO1-g: una sección que sólo tracciona comprueba los cercos de su zona (P1 de la vivienda en la cubierta, con los del centro a 400 mm, daba «Cumple»)", () => {
+    const t = demandas(edificio(), "P1").tramos[0]!;
+    // El centro, todo en tracción (el módulo no se llama); los extremos, comprimidos como estaban
+    const traccion = (e: typeof t.centro) => ({ ...e!, demandas: e!.demandas.map((d) => ({ ...d, esfuerzos: [20, 0, 0, 0, 0, 0] })) });
+    const conCentro = { ...t, centro: traccion(t.centro) };
+    expect(conCentro.base.demandas.every((d) => d.esfuerzos[0]! < 0)).toBe(true);
+    // smax = mín(15·Ø12, 400, 300) = 180 mm
+    const zonas = { ...ARMADO, cercos: { diametro: 8, separacion: 400 }, cercosPie: { diametro: 8, separacion: 100 }, cercosCabeza: { diametro: 8, separacion: 100 } };
+    const c = comprobarTramo(conCentro, zonas);
+    const sep = c.filas.find((f) => f.id === "stirrup-spacing")!;
+    expect(sep.extremo).toBe("centro");
+    expect(sep.estado).toBe("fail");
+    expect(sep.aprovechamiento).toBeCloseTo(400 / 180, 12);
+    expect(c.cumple).toBe(false);
+    // Con los del centro dentro del límite, cumple, y la zona densificada sigue siendo de los extremos
+    const bien = comprobarTramo(conCentro, { ...zonas, cercos: { diametro: 8, separacion: 150 } });
+    expect(bien.cumple).toBe(true);
+    expect(bien.filas.find((f) => f.id === "stirrup-densification")!.extremo).not.toBe("centro");
+    // Todo el tramo en tracción: los cercos de cada zona, también los de la cabeza en la zona densificada (0,6·180 = 108)
+    const todo = { ...t, base: traccion(t.base), centro: traccion(t.centro), cabeza: traccion(t.cabeza) };
+    const r = comprobarTramo(todo, { ...zonas, cercos: { diametro: 8, separacion: 150 }, cercosCabeza: { diametro: 8, separacion: 150 } });
+    expect(r.llamadas).toBe(0);
+    const densa = r.filas.find((f) => f.id === "stirrup-densification")!;
+    expect(densa.extremo).toBe("cabeza");
+    expect(densa.aprovechamiento).toBeCloseTo(150 / 108, 12);
+  });
+
   it("cada fila es el máximo de llamar al módulo a mano, demanda a demanda", () => {
     const d = demandas(edificio(), "P1");
     const c = comprobarPilar(d, () => ARMADO);

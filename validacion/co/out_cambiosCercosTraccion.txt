@@ -1,0 +1,16 @@
+== edificio-viento: 27 tramos
+  resumen antes {"pilares":9,"tramos":27,"cumplen":27,"noCumplen":0,"sinArmado":0}
+  resumen ahora {"pilares":9,"tramos":27,"cumplen":27,"noCumplen":0,"sinArmado":0}
+  27 tramos sin cambios
+
+== edificio-cargado-sismo: 27 tramos
+  resumen antes {"pilares":9,"tramos":27,"cumplen":13,"noCumplen":14,"sinArmado":14}
+  resumen ahora {"pilares":9,"tramos":27,"cumplen":13,"noCumplen":14,"sinArmado":14}
+  27 tramos sin cambios
+
+== vivienda: 36 tramos
+  resumen antes {"pilares":23,"tramos":36,"cumplen":36,"noCumplen":0,"sinArmado":0}
+  resumen ahora {"pilares":23,"tramos":36,"cumplen":36,"noCumplen":0,"sinArmado":0}
+  P1/CUB: stirrup-spacing 0.556 ok → 1.000 ok
+  35 tramos sin cambios
+

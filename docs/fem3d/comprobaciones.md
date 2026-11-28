@@ -1201,6 +1201,15 @@ Decidido por el usuario. Una viga dibujada sobre una losa de cimentación (una v
 - **Validación:** `src/comprobaciones/vigasCimentacion.test.ts` (el vano sobre la losa, el vuelo fuera de ella y la misma viga en una losa normal).
 - **Fuera:** las vigas de cimentación y las riostras sin losa sobre balasto, y las centradoras; van con las zapatas como apoyo elástico (CO5, `cimentacion-y-arriostramientos.md` §2.6).
 
+### 8.31 CO1-g: los cercos de una sección de pilar que sólo tracciona (2026-11-28)
+
+A petición del usuario, de lo que salió al adaptar el banco de CO6 (`auditoria-ui-2.md` §7.13): P1 de la vivienda en la cubierta tracciona en el centro y en la cabeza (N = +2,0 y +6,7 kN en ELU-PT-1; en la base, −2,7), y con los cercos del centro a 400 mm (el límite de §9.5.3(3) es 180) el tramo salía «Cumple», del lado inseguro.
+
+- **La causa:** con tracción no se llama al módulo de pilares (la demanda va a la flexotracción contra la envolvente N–M), y las reglas de los cercos (`stirrup-diam`, `stirrup-spacing`, `stirrup-densification`) sólo salían de las secciones comprimidas. La regla de «un pilar que sólo tracciona» (las reglas de la llamada con la compresión mínima) sólo añadía las filas que faltaban, así que una que ya venía de la base comprimida se quedaba con los cercos del pie.
+- **El arreglo** (`comprobar/pilares.ts`, `comprobarTramo`): cada sección (base, centro y cabeza) en la que no se llamó al módulo con ninguna de sus demandas comprueba las reglas de sus cercos con los de su zona (CO1-f), con la llamada de la compresión mínima (`ND_MINIMO`, la de la envolvente); la de la zona densificada, sólo en los extremos, como en las comprimidas. Cuenta con la primera demanda de la sección; no cuenta en `llamadas`, como la de la envolvente.
+- **Lo que cambia** (`validacion/co/out_cambiosCercosTraccion.txt`, de `cambiosCercosTraccion.ts`): en las tres referencias congeladas de CO1, una fila. En P1 de la vivienda en la cubierta, la separación de los cercos la manda ahora el centro (cØ6/180: 1,00, cumple justo) y no el pie (/100: 0,56). Ningún armado propuesto cambia y nada deja de cumplir. Referencia regenerada a sabiendas.
+- **Validación:** la prueba «CO1-g» de `comprobar/pilares.test.ts` (el centro en tracción con los cercos a 400 mm no cumple y lo manda el centro; a 150, cumple; todo el tramo en tracción, la zona densificada de la cabeza, sin llamadas de demanda), que falla con el código de antes; las 889 pruebas de `src/comprobaciones` y de `src/visor/comprobaciones.test.ts`, la de la CLI y la de la app, y el banco de CO6.
+
 ## 9. Fuera de esta fase
 
 - Lo de CO-b: acero, muros, viguetas, encepados y zapatas combinadas.

@@ -20,6 +20,12 @@
  * extremos (cargas a lo largo del pilar): sin ellas el diagrama es lineal y la flexión del centro queda
  * cubierta por la de los extremos. La fila de la zona densificada (§9.5.3(4)) es sólo de los extremos.
  *
+ * **Los cercos de una sección que sólo tracciona:** el módulo no se llama con tracción, y las reglas
+ * de los cercos (Ø, separación y zona densificada) salían sólo de las secciones comprimidas. Un tramo
+ * que tracciona en el centro (P1 de la vivienda en la cubierta) daba «Cumple» con los cercos del
+ * centro a 400 mm. Ahora esa sección las comprueba con sus cercos, con la llamada de la compresión
+ * mínima (`ND_MINIMO`, la de la envolvente N–M).
+ *
  * Unidades del armado: mm y MPa, las del módulo.
  */
 import { buildColumnInteraction, calcRCColumn, type CheckRow, type CheckStatus, type InteractionPoint } from "../concreta/lib/calculations/rcColumns.ts";
@@ -352,6 +358,8 @@ export function comprobarTramo(t: DemandasTramo, a: ArmadoPilar, betaUno = true,
     return !m || Math.abs(d.esfuerzos[4]!) > m[0] * (1 + 1e-9) + 1e-9 || Math.abs(d.esfuerzos[5]!) > m[1] * (1 + 1e-9) + 1e-9;
   };
   let reglasCentro = false;
+  /** Las secciones con las reglas de sus cercos: el módulo se llamó con alguna de sus demandas. */
+  const conReglas = new Set<Extremo>();
   const total = a;
   recorrido: for (const [extremo, ext] of [["base", t.base], ...(t.centro ? [["centro", t.centro] as const] : []), ["cabeza", t.cabeza]] as const) {
     // La sección, con los cercos de su zona
@@ -366,6 +374,7 @@ export function comprobarTramo(t: DemandasTramo, a: ArmadoPilar, betaUno = true,
         if (esPeor(filas.get(f.id), f.estado, f.aprovechamiento)) filas.set(f.id, f);
       }
       llamadas += previo.llamadas;
+      conReglas.add(extremo);
       continue;
     }
     propias = guardable ? new Map() : null;
@@ -406,6 +415,7 @@ export function comprobarTramo(t: DemandasTramo, a: ArmadoPilar, betaUno = true,
         continue;
       }
       if (extremo === "centro") reglasCentro = true;
+      conReglas.add(extremo);
       // La zona densificada (§9.5.3(4)) es la de los extremos: en el centro esa fila no cuenta
       anotar(extremo === "centro" ? r.checks.filter((f) => f.id !== "stirrup-densification") : r.checks, d, extremo);
     }
@@ -417,6 +427,17 @@ export function comprobarTramo(t: DemandasTramo, a: ArmadoPilar, betaUno = true,
     }
     propias = null;
   }
+  // Una sección sin la llamada al módulo (sólo tracciona): las reglas de sus cercos, con los de su zona
+  if (!(hastaFallo && falla) && !("motivo" in geo))
+    for (const [extremo, ext] of [["base", t.base], ...(t.centro ? [["centro", t.centro] as const] : []), ["cabeza", t.cabeza]] as const) {
+      if (conReglas.has(extremo) || !ext.demandas.length) continue;
+      const aSec: ArmadoPilar = { ...total, cercos: cercosEnPilar(total, extremo) };
+      // Como la de la envolvente N–M, no cuenta en `llamadas` (las de las demandas)
+      const r = calcRCColumn(entradaModulo({ ...geo, L: t.longitudLibre, beta: 1, Nd: ND_MINIMO, MEdy: 0, MEdz: 0 }, aSec));
+      if (!r.valid) continue;
+      const cercos = r.checks.filter((f) => f.id === "stirrup-diam" || f.id === "stirrup-spacing" || (extremo !== "centro" && f.id === "stirrup-densification"));
+      anotar(cercos, ext.demandas[0]!, extremo);
+    }
   // Un pilar que sólo tracciona: las reglas de armado, de la llamada con la compresión mínima
   if (traccionada && env && !("error" in env))
     anotar(
