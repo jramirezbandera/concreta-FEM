@@ -208,7 +208,7 @@ function Anadir({ d, caso, t, setPlantillas, editar }: { d: Datos; caso: string;
               valor={c.barra?.q}
               onCambio={(q) => poner({ barra: { ...c.barra, q } })}
               ayuda="Por metro de la pieza; al principio, si varía."
-              final={{ etiqueta: "qb", valor: c.barra?.qb, onCambio: (qb) => poner({ barra: { ...c.barra, qb } }), ayuda: "Al final, si varía (vacío: uniforme)." }}
+              final={{ etiqueta: "qb", valor: c.barra?.qb, onCambio: (qb) => poner({ barra: { ...c.barra, qb } }), ambos: (q, qb) => poner({ barra: { ...c.barra, q, qb } }), ayuda: "Al final, si varía (vacío: uniforme)." }}
             />
           </>
         )}

@@ -778,7 +778,12 @@ export function CampoCarga({
   valor: Vec3 | undefined;
   onCambio: (v: Vec3 | undefined) => void;
   ayuda?: string;
-  final?: { etiqueta: string; valor: Vec3 | undefined; onCambio: (v: Vec3 | undefined) => void; ayuda: string };
+  /**
+   * `ambos`: q y qb a la vez, al cambiar de dirección. Hace falta cuando `onCambio` y `final.onCambio`
+   * mezclan su valor con un estado leído al pintar: dos llamadas seguidas, la segunda pisaría la primera
+   * con el q de antes y la dirección no cambiaría.
+   */
+  final?: { etiqueta: string; valor: Vec3 | undefined; onCambio: (v: Vec3 | undefined) => void; ayuda: string; ambos?: (q: Vec3 | undefined, qb: Vec3 | undefined) => void };
   componentes?: "globales" | "locales";
 }) {
   const [elegida, setElegida] = useState<DirCarga>(() => direccionDe(valor) ?? "abajo");
@@ -789,6 +794,7 @@ export function CampoCarga({
     if (d === "xyz") return;
     // Lo escrito pasa a la dirección nueva: el mismo número (desde las tres, la componente de esa dirección)
     const pasar = (v: Vec3 | undefined) => vectorSegun(dir === "xyz" ? valorSegun(v, d) : valorSegun(v, dir), d);
+    if (final?.ambos) return final.ambos(pasar(valor), pasar(final.valor));
     onCambio(pasar(valor));
     if (final) final.onCambio(pasar(final.valor));
   };
@@ -1074,7 +1080,7 @@ function PlantillaCargaPanel({ h, t, modelo: m, poner }: { h: NombreCargaH; t: P
               valor={t.barra?.q}
               onCambio={(q) => poner({ barra: { ...t.barra, q } })}
               ayuda="Por metro de la pieza; al principio, si varía."
-              final={{ etiqueta: "qb", valor: t.barra?.qb, onCambio: (qb) => poner({ barra: { ...t.barra, qb } }), ayuda: "Al final de la pieza o del tramo, si varía (vacío: uniforme)." }}
+              final={{ etiqueta: "qb", valor: t.barra?.qb, onCambio: (qb) => poner({ barra: { ...t.barra, qb } }), ambos: (q, qb) => poner({ barra: { ...t.barra, q, qb } }), ayuda: "Al final de la pieza o del tramo, si varía (vacío: uniforme)." }}
             />
           </>
         )}
