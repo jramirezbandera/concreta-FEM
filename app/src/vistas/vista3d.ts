@@ -32,7 +32,8 @@
  * quien la alimenta pide su consulta y le devuelve la sonda que dibuja (`ponerSonda`).
  *
  * Sólido (I3, `src/visor/solido.ts`): las secciones extruidas con sus aristas, opaco o translúcido
- * (al 35 %, con el alámbrico encima), por material, sección o planta. En sólido se elige la pieza
+ * (al 35 %, con el alámbrico encima), por tipo de pieza (por defecto, UI2-34), material, sección o
+ * planta. En sólido se elige la pieza
  * que se ve bajo el cursor (un rayo contra sus triángulos). Los filtros (rango de plantas, tipos,
  * aislar y ocultar) rehacen los índices de lo que se pinta, no la geometría; la caja de sección son
  * seis planos de recorte, los mismos en todos los materiales del 3D (siempre seis: lejos si no hay
@@ -85,7 +86,7 @@ import { MATERIALES_3D } from "./renderer.ts";
 export type Modo3D = "alambrico" | "solido" | "translucido" | "analitico";
 export type Proyeccion = "perspectiva" | "ortografica";
 /** Color del sólido (I3). */
-export type Color3D = "material" | "seccion" | "planta";
+export type Color3D = "tipo" | "material" | "seccion" | "planta";
 
 /** Los tipos de objeto que se pueden ocultar en un 3D (I3). */
 export const TIPOS_FILTRO = ["pilar", "viga", "barra", "losa", "pano", "muro", "apoyo"] as const;
@@ -146,6 +147,8 @@ interface Paleta3D {
   general: string;
   /** La cara inferior de los casetones perdidos de un reticular. */
   caseton: string;
+  /** El sólido por tipo de pieza (UI2-34, por defecto): tonos sobrios que se distinguen en gris. */
+  solido: Record<"pilar" | "viga" | "losa" | "pano" | "muro" | "barra", string>;
   apoyo: string;
   arista: string;
   pilar: string;
@@ -162,8 +165,8 @@ interface Paleta3D {
 }
 
 const PALETAS: Record<"light" | "dark", Paleta3D> = {
-  light: { hormigon: "#c4c9d0", acero: "#8ea7c2", general: "#cdbf9c", caseton: "#e6dcc6", apoyo: "#0f766e", arista: "#1f2937", pilar: "#1e293b", viga: "#475569", barra: "#0369a1", losa: "#8794a3", pano: "#97835c", muro: "#64748b", activa: "#0369a1", laminaLosa: "#c9d6e3", laminaMuro: "#9aa5b1", vigueta: "#a08a5e", original: "#94a3b8" },
-  dark: { hormigon: "#8b939e", acero: "#6d88a6", general: "#9b8c6a", caseton: "#a99d84", apoyo: "#2dd4bf", arista: "#0b0f14", pilar: "#d4d6db", viga: "#9aa3ae", barra: "#38bdf8", losa: "#6b7686", pano: "#b49a68", muro: "#8a94a1", activa: "#38bdf8", laminaLosa: "#33414f", laminaMuro: "#5b6573", vigueta: "#b49a68", original: "#5b6575" },
+  light: { hormigon: "#c4c9d0", acero: "#8ea7c2", general: "#cdbf9c", caseton: "#e6dcc6", solido: { pilar: "#8d9fb5", viga: "#bba98b", losa: "#d4d8dd", pano: "#cbbd97", muro: "#a7b3a0", barra: "#7b9cc4" }, apoyo: "#0f766e", arista: "#1f2937", pilar: "#1e293b", viga: "#475569", barra: "#0369a1", losa: "#8794a3", pano: "#97835c", muro: "#64748b", activa: "#0369a1", laminaLosa: "#c9d6e3", laminaMuro: "#9aa5b1", vigueta: "#a08a5e", original: "#94a3b8" },
+  dark: { hormigon: "#8b939e", acero: "#6d88a6", general: "#9b8c6a", caseton: "#a99d84", solido: { pilar: "#6a7d94", viga: "#93805f", losa: "#858c96", pano: "#a08f63", muro: "#77846f", barra: "#5c7fa8" }, apoyo: "#2dd4bf", arista: "#0b0f14", pilar: "#d4d6db", viga: "#9aa3ae", barra: "#38bdf8", losa: "#6b7686", pano: "#b49a68", muro: "#8a94a1", activa: "#38bdf8", laminaLosa: "#33414f", laminaMuro: "#5b6573", vigueta: "#b49a68", original: "#5b6575" },
 };
 
 /** Las vistas estándar: la dirección de T a C. */
@@ -352,7 +355,9 @@ export class Vista3D extends Vista {
   private malla: Mesh<BufferGeometry, MeshLambertMaterial> | null = null;
   private bordes: LineSegments<BufferGeometry, LineBasicMaterial> | null = null;
   private filtro: FiltroVista = {};
-  private color: Color3D = "material";
+  private color: Color3D = "tipo";
+  /** La cara o la esquina del cubo de vistas bajo el cursor. */
+  private cuboSobre: VistaEstandar | null = null;
   /** Los segmentos del alámbrico que se ven (con los filtros), en orden. */
   private segVis: Uint32Array = new Uint32Array(0);
   /** Los triángulos del sólido que se ven. */
@@ -801,7 +806,8 @@ export class Vista3D extends Vista {
     if (p && p.segmentos.length) {
       const g = new LineSegmentsGeometry();
       g.setPositions(p.segmentos);
-      const cs = p.colores.map((x) => new Color(x));
+      // UI2-36: en el tema oscuro, la rampa aclarada, como los mapas y la planta
+      const cs = p.colores.map((x) => new Color(rellenoTema(x, this.entorno.tema())));
       const gris = new Color("#9ca3af");
       const col = new Float32Array(p.segmentos.length);
       for (let i = 0; i < p.banda.length; i++) {
@@ -1251,7 +1257,8 @@ export class Vista3D extends Vista {
       const mat: Record<string, [number, number, number]> = { hormigon: rgb(c.hormigon), acero: rgb(c.acero), general: rgb(c.general) };
       const cats = CATEGORIAS.map(rgb);
       const secciones = [...new Set(x.objetos.map((o) => o.seccion).filter((y): y is string => !!y))].sort();
-      const base = x.objetos.map((o) => (o.tipo === "apoyo" ? rgb(c.apoyo) : this.color === "seccion" && o.seccion ? cats[secciones.indexOf(o.seccion) % cats.length]! : mat[o.material ?? "hormigon"]!));
+      const porTipo = Object.fromEntries(Object.entries(c.solido).map(([k, v]) => [k, rgb(v)])) as Record<string, [number, number, number]>;
+      const base = x.objetos.map((o) => (o.tipo === "apoyo" ? rgb(c.apoyo) : this.color === "tipo" ? (porTipo[o.tipo] ?? mat[o.material ?? "hormigon"]!) : this.color === "seccion" && o.seccion ? cats[secciones.indexOf(o.seccion) % cats.length]! : mat[o.material ?? "hormigon"]!));
       const baseT = base.map(tenue);
       const porPlanta = x.plantas.map((_, k) => cats[k % cats.length]!);
       const porPlantaT = porPlanta.map(tenue);
@@ -1264,8 +1271,8 @@ export class Vista3D extends Vista {
       const planta = this.color === "planta";
       // VC3: con las clases de la comprobación, cada triángulo de una parte del color de su clase y lo demás, tenue
       const cl = this.clasesSol && this.clasesSol.clase.length === x.objeto.length ? this.clasesSol : null;
-      const clB = cl ? cl.colores.map((s) => bytes(rgb(s))) : [];
-      const clTB = cl ? cl.colores.map((s) => bytes(tenue(rgb(s)))) : [];
+      const clB = cl ? cl.colores.map((s) => bytes(rgb(rellenoTema(s, this.entorno.tema())))) : [];
+      const clTB = cl ? cl.colores.map((s) => bytes(tenue(rgb(rellenoTema(s, this.entorno.tema()))))) : [];
       for (let t = 0; t < x.objeto.length; t++) {
         const o = x.objeto[t]!;
         const p = x.planta[t]!;
@@ -1715,6 +1722,12 @@ export class Vista3D extends Vista {
   // ─── Bajo el cursor ─────────────────────────────────────────────────────────────────────────
 
   protected override pasar(x: number, y: number): void {
+    // La cara o la esquina del cubo bajo el cursor se resalta (UI2-34)
+    const cubo = this.cuboEn(x, y);
+    if (cubo !== this.cuboSobre) {
+      this.cuboSobre = cubo;
+      this.entorno.pintar();
+    }
     if (!this.eventos.pasar) return;
     clearTimeout(this.pausaSonda);
     this.pausaSonda = window.setTimeout(() => this.avisarObjetivo(this.objetivoEn(x, y)), PAUSA_SONDA);
@@ -1722,6 +1735,10 @@ export class Vista3D extends Vista {
 
   override salir(): void {
     clearTimeout(this.pausaSonda);
+    if (this.cuboSobre) {
+      this.cuboSobre = null;
+      this.entorno.pintar();
+    }
     this.avisarObjetivo(null);
   }
 
@@ -1933,17 +1950,25 @@ export class Vista3D extends Vista {
   private dibujarCubo(ctx: CanvasRenderingContext2D): void {
     const col = this.entorno.colores();
     const { px } = this.cubo();
+    // UI2-34: un cubo con las caras opacas y sombreadas según su orientación (la de arriba, la más
+    // clara), como un sólido iluminado desde arriba; la cara o la esquina bajo el cursor, con el acento.
+    // Antes, todas las caras del color del panel y las esquinas con un punto azul: parecía alámbrico
+    const mezcla = (a: string, b: string, f: number) => `#${new Color(a).lerp(new Color(b), f).getHexString()}`;
+    const SOMBRA: Record<string, number> = { superior: 0.03, inferior: 0.24, frente: 0.1, atras: 0.1, izquierda: 0.17, derecha: 0.17 };
+    const oscuro = this.entorno.tema() === "dark";
+    const arista = mezcla(col.panel, col.textoSuave, oscuro ? 0.7 : 0.55);
     ctx.save();
     ctx.lineJoin = "round";
     for (const { cara, poligono } of this.carasVisibles()) {
       ctx.beginPath();
       poligono.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
       ctx.closePath();
-      ctx.fillStyle = col.panel;
-      ctx.globalAlpha = 0.92;
+      const sobre = this.cuboSobre === cara.vista;
+      // En el tema oscuro la luz aclara: la cara de arriba es la que más se acerca al color del texto
+      const f = SOMBRA[cara.vista] ?? 0.1;
+      ctx.fillStyle = sobre ? mezcla(col.panel, col.acento, 0.35) : mezcla(col.panel, col.textoSuave, oscuro ? 0.42 - f : f);
       ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = col.borde;
+      ctx.strokeStyle = arista;
       ctx.lineWidth = 1;
       ctx.stroke();
       const [cx, cy] = [poligono.reduce((s, p) => s + p[0], 0) / 4, poligono.reduce((s, p) => s + p[1], 0) / 4];
@@ -1952,15 +1977,17 @@ export class Vista3D extends Vista {
         ctx.font = fuente(10.5, true);
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillStyle = col.textoSuave;
+        ctx.fillStyle = sobre ? col.texto : col.textoSuave;
         ctx.fillText(cara.nombre, cx, cy);
       }
     }
+    // Las esquinas de arriba llevan a las vistas isométricas: sólo se marca la que está bajo el cursor
     for (const e of ESQUINAS) {
+      if (e.vista !== this.cuboSobre) continue;
       const q = px(e.p);
       if (q[2] <= px([0, 0, 0])[2]) continue;
       ctx.beginPath();
-      ctx.arc(q[0], q[1], 3, 0, 2 * Math.PI);
+      ctx.arc(q[0], q[1], 4, 0, 2 * Math.PI);
       ctx.fillStyle = col.acento;
       ctx.fill();
     }
@@ -1997,6 +2024,7 @@ export class Vista3D extends Vista {
       this.construirElegidos();
       if (this.carg) this.construirCargas(false);
       if (this.iso) this.construirIsovalores();
+      if (this.pil) this.construirPilares();
     }
     this.degradado.pintar(r, this.entorno.colores().fondo, this.entorno.tema());
     if (!this.alamb && !this.geo && !this.diag && !this.iso && !this.pil && !this.reac && !this.carg && !this.sol) return;

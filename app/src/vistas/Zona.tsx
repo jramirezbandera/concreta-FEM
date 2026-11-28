@@ -673,7 +673,7 @@ function OpcionesVista3D({ v, estado, onCambio, onCerrar, boton }: { v: EstadoVi
   const f = v.filtro ?? {};
   const set = (c: Partial<FiltroVista>) => onCambio({ filtro: { ...f, ...c } });
   const sin = new Set(f.sinTipos ?? []);
-  const color = v.color3d ?? "material";
+  const color = v.color3d ?? "tipo";
   const plantas = estado.plantas;
   return (
     <div ref={caja} className="opciones-vista" role="group" aria-label="Opciones de la vista">
@@ -687,6 +687,7 @@ function OpcionesVista3D({ v, estado, onCambio, onCerrar, boton }: { v: EstadoVi
         <legend>Color del sólido</legend>
         {(
           [
+            ["tipo", "Por tipo de pieza"],
             ["material", "Por material"],
             ["seccion", "Por sección"],
             ["planta", "Por planta"],
@@ -985,7 +986,7 @@ export function Fuente3D({ alambrico, solido = null, analitico = null, deformada
   useEffect(() => x?.ponerSolido(solido), [x, solido]);
   useEffect(() => x?.ponerClasesSolido(clases?.clase ?? null, clases?.colores ?? null), [x, clases]);
   useEffect(() => x?.ponerFiltro(v.filtro), [x, v.filtro]);
-  useEffect(() => x?.ponerColor(v.color3d ?? "material"), [x, v.color3d]);
+  useEffect(() => x?.ponerColor(v.color3d ?? "tipo"), [x, v.color3d]);
   const filtro = useRef(v.filtro);
   filtro.current = v.filtro;
   useEffect(() => x?.ponerDiagramas(diagramas), [x, diagramas]);

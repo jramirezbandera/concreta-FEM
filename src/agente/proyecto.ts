@@ -95,8 +95,8 @@ export interface VistaGuardada {
   dibujo?: "modelo" | "diagnosticos" | "malla";
   modo3d?: "alambrico" | "solido" | "translucido" | "analitico";
   proyeccion?: "perspectiva" | "ortografica";
-  /** El color del sólido. */
-  color3d?: "material" | "seccion" | "planta";
+  /** El color del sólido: por tipo de pieza (por defecto), material, sección o planta. */
+  color3d?: "tipo" | "material" | "seccion" | "planta";
   /** ±d de un alzado, m. */
   profundidad?: number;
   /** Cómo se dibuja un alzado: con el canto de las piezas (por defecto), por sus ejes o el modelo analítico. */

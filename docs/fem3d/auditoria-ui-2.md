@@ -398,3 +398,14 @@ El punto 6 de §6 (UI2-19), salvo el gestor de plantas: lo estaba rehaciendo otr
 - **Queda:** el encabezado «Datos · casos» del formulario dentro del gestor de casos (la otra sesión añade a `FormularioObjeto` la opción `sinTitulo`), el gestor de plantas y el patrón de filas en los demás gestores, y los diálogos pequeños de `Dialogos.tsx` (borrar, copiar, renumerar, ábacos, alinear), con su `.dlg-et` de título.
 - **Pruebas:** las de `app/` (190, con una puesta al día: las ayudas de la ficha de acciones se cuentan en el nombre de cada campo), `estilos.test.ts` y `textos.test.ts`, en verde; `tsc` de la app sin errores. Comprobado en la app con la vivienda a 1000 × 720 en tema oscuro: Secciones, Materiales, Plantas, Casos, Datos de la obra y Viento y sismo.
 - **Sin comprobar:** el tema claro y los bancos de Chrome.
+
+### 7.11 El 3D (2026-11-28)
+
+El punto 7 de §6: UI2-34 (con la decisión UI2-e) y UI2-36.
+
+- **Color por tipo de pieza, por defecto** (`Color3D` `"tipo"`, `Paleta3D.solido`): pilares en gris azulado, vigas en arena, losas en gris claro, paños en ocre, muros en verde gris y barras en azul acero, con su versión para el tema oscuro; los casetones y los apoyos, como antes. «Por material», «Por sección» y «Por planta» siguen en «Opciones de la vista». En las vistas guardadas, `color3d` admite `"tipo"` y se omite cuando es el de por defecto (esquema regenerado); una vista guardada sin `color3d` sale ahora por tipo, no por material.
+- **La cara de arriba del reticular, lisa** (`src/visor/solido.ts`): ya no lleva los ejes de los nervios, que se veían como una retícula de casetones; sólo queda el contorno de los ábacos. Los nervios se ven por debajo y en planta. Prueba en `solido.test.ts` (falla con el código de antes).
+- **El cubo de vistas, relleno:** caras opacas sombreadas según su orientación (en claro, la de arriba la más clara; en oscuro, la que más se acerca al color del texto), la cara o la esquina bajo el cursor con el acento, y sin los puntos azules fijos en las esquinas: la esquina se marca al pasar por ella.
+- **UI2-36, el tema oscuro:** los rótulos del 3D ya llevaban el halo del color del fondo y los mapas de las losas la rampa aclarada (R-28); faltaban los pilares por N o ν y las clases de Comprobación en el sólido, que salían con la paleta clara. Ahora pasan por `rellenoTema`, como la planta, y se rehacen al cambiar de tema.
+- **Pruebas:** las 195 de `app/`, `solido.test.ts`, `esquema.test.ts`, `estilos.test.ts` y `textos.test.ts`, en verde; `tsc` sin errores. Comprobado en la app con la vivienda en los dos temas: Modelo en sólido, el cubo con el cursor encima y Resultados · Pilares en 3D.
+- **Sin comprobar:** los bancos de Chrome (i3 mide el sólido).

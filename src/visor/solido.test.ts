@@ -587,6 +587,11 @@ describe("I3: viga plana en un reticular (la viga entera y el ábaco hasta su ca
     const extremos = l.marcas!.flatMap(([a, b]) => [local(a), local(b)]);
     expect(extremos.some((q) => Math.abs(q[0] - 1.5) < 1e-9 && Math.abs(q[1] - 0.2) < 1e-9)).toBe(true);
     expect(extremos.some((q) => Math.abs(q[1] - 1.5) < 1e-9 && Math.abs(q[0] - 0.2) < 1e-9)).toBe(true);
+    // UI2-34: la cara de arriba, lisa: ninguna marca de los nervios, sólo el contorno del ábaco
+    for (const [a, b] of l.marcas!) {
+      const m = local([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+      expect(Math.min(Math.abs(m[0] - 1.5), Math.abs(m[1] - 1.5), Math.abs(m[0]), Math.abs(m[1])), `marca fuera del ábaco (${m})`).toBeLessThan(1e-9);
+    }
   });
 });
 

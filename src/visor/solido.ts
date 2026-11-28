@@ -1000,21 +1000,12 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
             if (fr.a1 - fr.a0 > EPS) plano.push(g(col.xa, fr.a1));
             if (plano.length >= 3) casetones.push({ p: plano.map((q): Vec3 => [q[0], q[1], zc - e]).reverse() });
           }
-      // Marcas en la cara superior: los ejes de los nervios en la zona aligerada y el contorno de los ábacos
+      // Marcas en la cara superior: sólo el contorno de los ábacos. La cara de arriba es lisa, como se
+      // hormigona: los ejes de los nervios se veían como una retícula de casetones, como si la capa
+      // fuera translúcida (UI2-34); los nervios se ven por debajo y en planta
       const marca = (a: Vec2, b: Vec2) => marcas.push([[a[0], a[1], zc], [b[0], b[1], zc]]);
       const R = { contorno: l.contorno as Vec2[], huecos: (l.huecos ?? []) as Vec2[][] };
       const enLosa = (q: Vec2) => puntoEnRegion(q, R);
-      // Sin pasar por encima de las vigas, que tapan la losa
-      const aligerada = (q: Vec2) => enLosa(q) && !macizos.some((m) => dentroAnillos(q, [m])) && !enViga(q);
-      const todos = [...region, ...macizos, ...vs.map((v) => v.huella)];
-      for (let i = i0; i <= i1 + 1; i++) {
-        const x = ax + i * s - bw / 2;
-        if (x > X0 && x < X1) for (const [a, b] of trozosSegmento(g(x, Y0), g(x, Y1), todos, aligerada)) marca(a, b);
-      }
-      for (let j = j0; j <= j1 + 1; j++) {
-        const y = ay + j * s - bw / 2;
-        if (y > Y0 && y < Y1) for (const [a, b] of trozosSegmento(g(X0, y), g(X1, y), todos, aligerada)) marca(a, b);
-      }
       const bordes = [...region, ...vs.map((v) => v.huella)];
       for (const ab of abacos) for (let i = 0; i < ab.length; i++) for (const [a, b] of trozosSegmento(ab[i]!, ab[(i + 1) % ab.length]!, bordes, (q) => enLosa(q) && !enViga(q))) marca(a, b);
     }

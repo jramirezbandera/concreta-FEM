@@ -3294,9 +3294,10 @@
           "enum": [
             "material",
             "planta",
-            "seccion"
+            "seccion",
+            "tipo"
           ],
-          "description": "El color del sólido."
+          "description": "El color del sólido: por tipo de pieza (por defecto), material, sección o planta."
         },
         "profundidad": {
           "type": "number",
