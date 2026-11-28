@@ -186,7 +186,8 @@ try {
   await abrir("edificio", 1440, 900);
   await pagina(`window.__largas = [];`);
   const pasos: [string, number, number][] = [];
-  const perfilar = new Set(["modo Diagramas", "modo Deformada"]);
+  // PERFIL_PASOS=<paso,paso>: los pasos que se perfilan (por defecto, Diagramas y Deformada)
+  const perfilar = new Set(process.env.PERFIL_PASOS ? process.env.PERFIL_PASOS.split(",") : ["modo Diagramas", "modo Deformada"]);
   const medir = async (que: string, js: string, cond = "true", cap?: string) => {
     const perfil = process.env.PERFIL && perfilar.has(que);
     if (perfil) {
