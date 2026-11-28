@@ -58,7 +58,8 @@ export function TablaTernas({ filas, titulo, cabecera, activa, onFila, compacta 
   const n = EXTREMOS_TRAMO.length * TERNAS.length;
   const izquierda = { textAlign: "left" } as const;
   return (
-    <TablaEnColumnas filasMinimas={3}>
+    // El cuadro de una planta, con todos sus pilares, sólo con lo que se ve (en la compacta, los tramos de un pilar: pocos)
+    <TablaEnColumnas filasMinimas={3} virtual={!compacta}>
       <table className="tb">
         <thead>
           <tr>
