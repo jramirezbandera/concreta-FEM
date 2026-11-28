@@ -124,8 +124,13 @@ export class Vista2D extends Vista {
   private readonly escena3 = new Scene();
   private readonly cam = new OrthographicCamera(-1, 1, 1, -1, -10, 10);
   private readonly rejilla = new Rejilla2D();
-  /** Los nombres de los ejes del icono del origen (planta: X, Y; alzado: u, z). */
+  /** Los nombres de los ejes del icono del origen (planta: X, Y; alzado: X, Y o −X, −Y y Z si va según una de ellas, si no u, z). */
   nombresEjes: readonly [string, string] = ["X", "Y"];
+  /**
+   * En un alzado según X o Y: la coordenada global en u = 0 y su sentido a lo largo de u (±1). El
+   * cursor y lo medido la dan a ella, y el icono va donde vale 0. Sin él, u desde el principio del eje.
+   */
+  coordU: { base: number; signo: 1 | -1 } | null = null;
   private escena: EscenaPreparada | null = null;
   private capas: Capas2D | null = null;
   private resaltado: Eleccion | null = null;
@@ -150,7 +155,18 @@ export class Vista2D extends Vista {
   private medirCursor: PuntoMedido | null = null;
   /** Texto del cursor para la barra de estado (planta: x, y; alzado: u, z). */
   // R-24: decimales fijos, al mm (lo enganchado puede no ser de cm redondos; con cifras significativas salían mezclados)
-  formatoCursor: (q: Vec2) => string = (q) => `x ${fmt(q[0], 3)} · y ${fmt(q[1], 3)} m`;
+  formatoCursor: (q: Vec2) => string = (q) => {
+    const [nx, ny] = this.nombresEjesCortos();
+    return `${nx} ${fmt(this.globalU(q[0]), 3)} · ${ny} ${fmt(q[1], 3)} m`;
+  };
+  /** La coordenada horizontal del modelo en la global (en un alzado según X o Y) o tal cual. */
+  private globalU(u: number): number {
+    return this.coordU ? this.coordU.base + this.coordU.signo * u : u;
+  }
+  /** Los nombres de los ejes en minúscula y sin el signo, para el cursor y lo medido. */
+  private nombresEjesCortos(): [string, string] {
+    return this.nombresEjes.map((n) => n.replace("−", "").toLowerCase()) as [string, string];
+  }
   /** Rótulos que no cupieron en el último fotograma. */
   omitidos = 0;
   private temaCapas: string | null = null;
@@ -740,9 +756,10 @@ export class Vista2D extends Vista {
     if (ps.length < 2)
       return `${base} · ${modo === "area" ? "Medir área: clic en cada vértice; un clic en el primero, doble clic o Intro lo cierra" : "Medir distancia: clic en cada punto; Mayús, ortogonal; doble clic o Intro termina"} · Retroceso, quitar el último · Esc, borrar`;
     const r = medir(modo, ps);
-    const [nx, ny] = this.nombresEjes.map((n) => n.toLowerCase());
+    const [nx, ny] = this.nombresEjesCortos();
+    const dx = r.dx * (this.coordU?.signo ?? 1);
     if (modo === "area") return `${base} · área ${r.area === null ? "—" : `${fmt(r.area, 3)} m²`} · perímetro ${fmt(r.total, 3)} m${r.seCruza ? " · el contorno se cruza" : ""}`;
-    return `${base} · ${r.tramos.length > 1 ? `total ${fmt(r.total, 3)} m · último tramo ${fmt(r.tramos[r.tramos.length - 1]!, 3)} m` : `${fmt(r.total, 3)} m · Δ${nx} ${fmt(r.dx, 3)} · Δ${ny} ${fmt(r.dy, 3)}`}`;
+    return `${base} · ${r.tramos.length > 1 ? `total ${fmt(r.total, 3)} m · último tramo ${fmt(r.tramos[r.tramos.length - 1]!, 3)} m` : `${fmt(r.total, 3)} m · Δ${nx} ${fmt(dx, 3)} · Δ${ny} ${fmt(r.dy, 3)}`}`;
   }
 
   /** Lo medido: la polilínea o el polígono, sus tramos y el resumen, y el marcador del enganche. */
@@ -782,14 +799,15 @@ export class Vista2D extends Vista {
           etiqueta(ctx, texto, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, col, false);
         }
       // El resumen: en un área, en su centroide; en una distancia, junto al último punto
-      const [nx, ny] = this.nombresEjes.map((x) => x.toLowerCase());
+      const [nx, ny] = this.nombresEjesCortos();
+      const dx = r.dx * (this.coordU?.signo ?? 1);
       if (modo === "area" && r.area !== null && r.centroide) {
         const [x, y] = this.aPx(r.centroide);
         etiqueta(ctx, `${fmt(r.area, 2)} m²`, x, y - 9, col, true);
         etiqueta(ctx, `P ${fmt(r.total, 2)} m${r.seCruza ? " · se cruza" : ""}`, x, y + 10, col, false);
       } else if (modo === "distancia") {
         const [x, y] = px[px.length - 1]!;
-        const lineas = n > 1 ? [`Total ${fmt(r.total, 3)} m`] : [`${fmt(r.total, 3)} m`, `Δ${nx} ${fmt(r.dx, 3)} · Δ${ny} ${fmt(r.dy, 3)}`];
+        const lineas = n > 1 ? [`Total ${fmt(r.total, 3)} m`] : [`${fmt(r.total, 3)} m`, `Δ${nx} ${fmt(dx, 3)} · Δ${ny} ${fmt(r.dy, 3)}`];
         lineas.forEach((t, i) => etiqueta(ctx, t, x + 14, y - 22 + i * 19, col, i === 0, "inicio"));
       }
     }
@@ -815,7 +833,7 @@ export class Vista2D extends Vista {
 
   /** El icono de los ejes en el origen o, si no se ve, en la esquina de abajo a la izquierda. */
   private dibujarOrigen(ctx: CanvasRenderingContext2D): void {
-    const [x, y] = this.aPx([0, 0]);
+    const [x, y] = this.aPx([this.coordU ? -this.coordU.base * this.coordU.signo : 0, 0]);
     const { w, h } = this.rect;
     const dentro = x >= 12 && x <= w - 50 && y >= 50 && y <= h - 12;
     const [ix, iy] = dentro ? [x, y] : [this.margenes.izq + 14, h - this.margenes.abajo - 6];

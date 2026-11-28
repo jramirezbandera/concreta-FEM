@@ -41,7 +41,7 @@ import { Motor, type Herramienta, type Vista } from "./motor.ts";
 import { Vista2D, type Dibujo2D, type Eventos2D, type Marca, type Margenes } from "./vista2d.ts";
 import type { GeometriaPlantilla } from "../plantilla/plantillas.ts";
 import { TIPOS_FILTRO, Vista3D, type Color3D, type Eventos3D, type FiltroVista, type Modo3D, type Objetivo3D, type Sonda, type TipoFiltro } from "./vista3d.ts";
-import { fmt, textoApp } from "../fmt.ts";
+import { textoApp } from "../fmt.ts";
 
 // ─── La celda y su contexto ─────────────────────────────────────────────────────────────────────
 
@@ -190,6 +190,22 @@ export function ejePorDefecto(ejes: readonly { id: string; desde: Vec2; hasta: V
   return (otra ?? ejes[Math.min(k, ejes.length - 1)]!).id;
 }
 
+/**
+ * Los ejes del alzado de un eje de replanteo: si va según X o Y (a 1e-9), sus nombres («X» o «−X» si va
+ * al revés, y «Z») y la coordenada global en su principio (u = 0, el de `vistaAlzado`) con su sentido;
+ * si es oblicuo, null (u, z).
+ */
+export function ejesAlzado(eje: { desde: Vec2; hasta: Vec2 }): { nombres: [string, string]; coord: { base: number; signo: 1 | -1 } } | null {
+  const [dx, dy] = [eje.hasta[0] - eje.desde[0], eje.hasta[1] - eje.desde[1]];
+  const l = Math.hypot(dx, dy);
+  if (!(l > 0)) return null;
+  const tol = 1e-9 * l;
+  const [n, d, base] = Math.abs(dy) <= tol ? ["X", dx, eje.desde[0]] : Math.abs(dx) <= tol ? ["Y", dy, eje.desde[1]] : [null, 0, 0];
+  if (!n) return null;
+  const signo = d > 0 ? 1 : -1;
+  return { nombres: [`${signo < 0 ? "−" : ""}${n}`, "Z"], coord: { base, signo } };
+}
+
 // UI2-9: lo dibujado no queda debajo de lo que flota: los chips de la vista arriba (hasta 46 px) y,
 // abajo, la barrita de herramientas y la pista de la herramienta activa (hasta 52 px).
 const MARGENES_PLANTA: Margenes = { izq: 24, arriba: 60, der: 24, abajo: 62 };
@@ -255,7 +271,6 @@ function CeldaVista({ i, v, motor, fuentes, activa, varias }: { i: number; v: Es
     const x = tipo === "3d" ? new Vista3D(motor.entorno, cam as never) : new Vista2D(motor.entorno, cam as never);
     if (x instanceof Vista2D) {
       x.margenes = tipo === "planta" ? MARGENES_PLANTA : MARGENES_ALZADO;
-      if (tipo === "alzado") x.nombresEjes = ["u", "z"];
     }
     x.alActivar = () => activar(i);
     x.alCambiarCamara = (c) => poner(i, { camaras: { ...camaras.current, [tipo]: c } });
@@ -323,6 +338,17 @@ function CeldaVista({ i, v, motor, fuentes, activa, varias }: { i: number; v: Es
   // R-30 (M-28): sin eje, el primer alzado va por el primer eje y el segundo por el primero de la otra
   // dirección (en 2×2 salían dos alzados iguales del eje A)
   const eje = e.ejes.some((x) => x.id === v.eje) ? v.eje! : ejePorDefecto(e.ejes, vistas.vistas.slice(0, i).filter((x) => x.tipo === "alzado").length);
+  // El icono de los ejes y el cursor del alzado: X o Y si su eje va según una de ellas
+  const geoEje = tipo === "alzado" ? e.ejes.find((x) => x.id === eje) : undefined;
+  const claveEje = geoEje ? `${geoEje.desde.join(",")};${geoEje.hasta.join(",")}` : "";
+  useEffect(() => {
+    if (!(vista instanceof Vista2D) || tipo !== "alzado") return;
+    const c = geoEje ? ejesAlzado(geoEje) : null;
+    vista.nombresEjes = c ? c.nombres : ["u", "z"];
+    vista.coordU = c ? c.coord : null;
+    vista.repintar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vista, tipo, claveEje]);
   const modoAlzado = modoAlzadoVisto(v.modoAlzado, !!fuentes.cabecera3D, e.compila);
   const vv = useMemo(() => ({ ...v, planta, eje, modoAlzado }), [v, planta, eje, modoAlzado]);
   const clavesElegibles = fuentes.elegibles?.join(",") ?? "";
@@ -919,9 +945,8 @@ export function FuenteEscena({ fuente, dibujo = null, dibujando = false, plantil
   ) : !escena.datos && escena.cargando ? (
     <Aviso>{fu?.tipo === "alzado" && fu.diagramas ? "Preparando los diagramas…" : "Preparando la vista…"}</Aviso>
   ) : null;
-  const cursor = useMemo(() => (fu?.tipo === "alzado" ? (q: Vec2) => `u ${fmt(q[0], 3)} · z ${fmt(q[1], 3)} m` : undefined), [fu?.tipo]);
   const textoSonda = useSondaObjetivo(fu, sonda, escena.datos);
-  return <Fuente2D escena={resultados && proyecto.desactualizado ? null : escena.datos} resaltado={resaltado} eventos={eventos} aviso={aviso} cargando={escena.cargando} formatoCursor={cursor} dibujo={dibujo} plantilla={plantilla} sonda={textoSonda} claveSonda={clave} />;
+  return <Fuente2D escena={resultados && proyecto.desactualizado ? null : escena.datos} resaltado={resaltado} eventos={eventos} aviso={aviso} cargando={escena.cargando} dibujo={dibujo} plantilla={plantilla} sonda={textoSonda} claveSonda={clave} />;
 }
 
 /** VC5: las líneas de la sonda de lo que hay bajo el cursor de una escena plana (con su escena, para leer su mapa). */
