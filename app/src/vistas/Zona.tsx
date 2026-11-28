@@ -40,7 +40,7 @@ import { aGuardada, useVistas, vistasDe, type EstadoVista, type TipoVista } from
 import { Motor, type Herramienta, type Vista } from "./motor.ts";
 import { Vista2D, type Dibujo2D, type Eventos2D, type Marca, type Margenes } from "./vista2d.ts";
 import type { GeometriaPlantilla } from "../plantilla/plantillas.ts";
-import { TIPOS_FILTRO, Vista3D, type Color3D, type Eventos3D, type FiltroVista, type Modo3D, type Objetivo3D, type Sonda, type TipoFiltro } from "./vista3d.ts";
+import { TIPOS_FILTRO, Vista3D, type Color3D, type Dibujo3D, type Eventos3D, type FiltroVista, type Modo3D, type Objetivo3D, type Sonda, type TipoFiltro } from "./vista3d.ts";
 import { textoApp } from "../fmt.ts";
 
 // ─── La celda y su contexto ─────────────────────────────────────────────────────────────────────
@@ -1000,6 +1000,8 @@ export interface Deformada3D {
 
 interface PropsFuente3D extends Resultados3D {
   alambrico: Alambrico | null;
+  /** Lo que dibuja en la vista (las cargas, en Cargas). */
+  dibujo?: Dibujo3D | null;
   /** Las cargas de un caso (Cargas): no son resultados, así que el sólido sigue. */
   cargas?: Cargas3D | null;
   /** I3: el sólido, en sólido y translúcido. */
@@ -1016,7 +1018,7 @@ interface PropsFuente3D extends Resultados3D {
 }
 
 /** Un 3D en la vista de la celda. */
-export function Fuente3D({ alambrico, solido = null, analitico = null, deformada = null, modo, eventos, cargando = false, aviso, diagramas = null, isovalores = null, pilares = null, reacciones = null, cargas = null, leyenda = null, alPasar, sonda = null, elegibles, clases = null }: PropsFuente3D) {
+export function Fuente3D({ dibujo = null, alambrico, solido = null, analitico = null, deformada = null, modo, eventos, cargando = false, aviso, diagramas = null, isovalores = null, pilares = null, reacciones = null, cargas = null, leyenda = null, alPasar, sonda = null, elegibles, clases = null }: PropsFuente3D) {
   const { vista, v, varias, i } = useCelda();
   const { poner } = useVistas();
   const x = vista instanceof Vista3D ? vista : null;
@@ -1039,6 +1041,13 @@ export function Fuente3D({ alambrico, solido = null, analitico = null, deformada
   useEffect(() => x?.ponerProyeccion(v.proyeccion), [x, v.proyeccion]);
   useEffect(() => x?.ponerPlantaActiva(v.planta), [x, v.planta]);
   useEffect(() => x?.ponerSonda(sonda), [x, sonda]);
+  useEffect(() => {
+    if (!x) return;
+    x.dibujo = dibujo;
+    return () => {
+      x.dibujo = null;
+    };
+  }, [x, dibujo]);
   const celda = useCelda();
   const clavesElegibles = (elegibles ?? celda.elegibles)?.join(",") ?? "";
   useEffect(() => {
@@ -1060,7 +1069,7 @@ export function Fuente3D({ alambrico, solido = null, analitico = null, deformada
 }
 
 /** El 3D del modelo: el alámbrico (y el analítico si se pide), con elegir; con resultados (I4) o con las cargas de un caso, encima. */
-export function Fuente3DModelo({ deformada, modo, resultados, cargas, casetones, elegibles, clases }: { deformada?: Deformada3D | null; modo?: Modo3D; resultados?: Resultados3D; cargas?: { datos: Cargas3D | null; aviso?: ReactNode; cargando?: boolean }; /** false: el sólido de los reticulares, sin sus casetones. */ casetones?: boolean; /** Sólo se eligen las piezas de estos tipos (Comprobación: las de su pestaña); lo de los diagramas, siempre. */ elegibles?: readonly string[]; /** VC3: el sólido, con cada parte del color de su clase (la comprobación), y su leyenda; no lo pasa a alámbrico. */ clases?: { clase: Uint8Array; colores: readonly string[]; leyenda: ContenidoLeyenda; cargando?: boolean } | null }) {
+export function Fuente3DModelo({ deformada, modo, resultados, cargas, casetones, elegibles, clases, dibujo = null }: { /** Lo que dibuja en la vista (las cargas, en Cargas). */ dibujo?: Dibujo3D | null; deformada?: Deformada3D | null; modo?: Modo3D; resultados?: Resultados3D; cargas?: { datos: Cargas3D | null; aviso?: ReactNode; cargando?: boolean }; /** false: el sólido de los reticulares, sin sus casetones. */ casetones?: boolean; /** Sólo se eligen las piezas de estos tipos (Comprobación: las de su pestaña); lo de los diagramas, siempre. */ elegibles?: readonly string[]; /** VC3: el sólido, con cada parte del color de su clase (la comprobación), y su leyenda; no lo pasa a alámbrico. */ clases?: { clase: Uint8Array; colores: readonly string[]; leyenda: ContenidoLeyenda; cargando?: boolean } | null }) {
   const { proyecto, elegidos, setElegidos } = useVisor();
   const { v } = useCelda();
   const e = proyecto.estado!;
@@ -1086,6 +1095,7 @@ export function Fuente3DModelo({ deformada, modo, resultados, cargas, casetones,
   );
   return (
     <Fuente3D
+      dibujo={dibujo}
       alambrico={alamb.datos}
       solido={quiereSolido ? sol.datos : null}
       analitico={quiereAnalitico ? geo.datos : null}

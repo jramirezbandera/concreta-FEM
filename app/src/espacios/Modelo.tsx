@@ -9,7 +9,8 @@
  *   Mover, Copiar, Girar y Simetría, sobre lo elegido), A plantas (copiar a otras plantas) y Borrar
  *   (lo elegido o, sin nada que les sirva, lo que se elija después), las tablas de datos y Planta o
  *   3D; en Cargas, el caso activo, Casos, las herramientas de las cargas (Puntual, Lineal, Superficie,
- *   En barra y Empuje, en el caso activo), las de editar y A plantas (que en Cargas, como Supr y los
+ *   Por elemento y Empuje, en el caso activo; Puntual, Lineal y Por elemento también en un alzado y
+ *   en el 3D), las de editar y A plantas (que en Cargas, como Supr y los
  *   pinzamientos, sólo cogen las cargas: el modelo se edita en Modelo) y Combinaciones. Sin proyecto
  *   editable, sólo lo que mira.
  * - Navegador: el proyecto, las plantillas DXF (V2c-4, `docs/fem3d/dibujo.md` §10: «Plantilla DXF» en
@@ -52,6 +53,7 @@ import { Situacion } from "../armazon/Situacion.tsx";
 import { BarraVistas } from "../vistas/BarraVistas.tsx";
 import { useVistas, type DibujoPlanta, type EstadoVista, type TipoVista } from "../vistas/estado.ts";
 import { Fuente3DModelo, FuenteEscena, planoAlzado, plantaVista, repintarVistas, ZonaVistas } from "../vistas/Zona.tsx";
+import type { Dibujo3D } from "../vistas/vista3d.ts";
 import { usePedido } from "../sesion/usePedido.ts";
 import type { NombreHerramienta, Plantillas } from "../../../src/editor/dibujo/herramientas.ts";
 import { ControladorDibujo } from "../dibujo/controlador.ts";
@@ -454,10 +456,10 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
           <Herramienta icono={IcNieve} nombre="Nieve" puesto={(modeloEd?.casos ?? []).some((c) => c.accion?.tipo === "S")} onClick={() => setDialogo("nieve")} title="Nieve (DB SE-AE 3.5): sk del emplazamiento y el caso de nieve; las cargas, en las cubiertas" />
           <Herramienta icono={IcSismo} nombre="Sismo" puesto={e.casos.some((c) => c.programa === "sismo")} onClick={() => setDialogo("sismo")} title="Sismo (NCSE-02): municipio, terreno y ductilidad; masas, modos y espectro de respuesta" />
           <Separador />
-          <Herramienta icono={IcPuntual} nombre="Puntual" activa={foto.herramienta === "puntual"} onClick={() => elegirHerramienta("puntual")} title="Dibujar cargas puntuales en el caso activo: un clic donde va (F y M en Propiedades). Esc vuelve a Elegir" />
-          <Herramienta icono={IcLineal} nombre="Lineal" activa={foto.herramienta === "lineal"} onClick={() => elegirHerramienta("lineal")} title="Dibujar cargas lineales en el caso activo: clic a clic, doble clic o Intro termina. Esc vuelve a Elegir" />
+          <Herramienta icono={IcPuntual} nombre="Puntual" activa={foto.herramienta === "puntual"} onClick={() => elegirHerramienta("puntual")} title="Puntual: un clic donde va (en un alzado o en el 3D, en el nivel de una planta); F y M en Propiedades" />
+          <Herramienta icono={IcLineal} nombre="Lineal" activa={foto.herramienta === "lineal"} onClick={() => elegirHerramienta("lineal")} title="Lineal: clic a clic (en un alzado o en el 3D, en una planta); doble clic o Intro termina" />
           <Herramienta icono={IcSuperficie} nombre="Superficie" activa={foto.herramienta === "superficie"} onClick={() => elegirHerramienta("superficie")} title="Superficie: un clic en un forjado, o una zona, en el caso activo. Esc vuelve a Elegir" />
-          <Herramienta icono={IcEnBarra} nombre="En barra" activa={foto.herramienta === "barra"} onClick={() => elegirHerramienta("barra")} title="En barra: un clic en una viga o un pilar, o dos en un tramo, en el caso activo. Esc vuelve a Elegir" />
+          <Herramienta icono={IcEnBarra} nombre="Por elemento" activa={foto.herramienta === "barra"} onClick={() => elegirHerramienta("barra")} title="Por elemento: un clic en una viga, un pilar o una barra (la pieza entera), o dos en un tramo" />
           <Herramienta icono={IcEmpuje} nombre="Empuje" activa={foto.herramienta === "empuje"} onClick={() => elegirHerramienta("empuje")} title="Dibujar empujes en el caso activo: un clic en un muro, del lado del terreno. Esc vuelve a Elegir" />
           <Separador />
           <GrupoPlegable icono={IcMover} nombre="Editar" activa={editando}>
@@ -559,19 +561,22 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
         ...(ed && !cargas ? { alzado: (v: EstadoVista) => <FuenteEscena fuente={v.eje ? { tipo: "alzado", plano: planoAlzado(v.eje, v) } : null} dibujo={v.eje ? ctrl.adaptadorAlzado(v.eje, planoAlzado(v.eje, v).profundidad) : null} dibujando={dibujando} /> } : {}),
         ...(cargas && casoValido
           ? {
-              alzado: (v: EstadoVista) => <FuenteEscena fuente={v.eje ? { tipo: "alzado", plano: planoAlzado(v.eje, v), cargas: { caso: casoValido, escala: Number(escala) } } : null} />,
-              tresD: () => <TresDCargas caso={casoValido} escala={Number(escala)} />,
+              // Puntual, Lineal y Por elemento también dibujan en el alzado
+              alzado: (v: EstadoVista) => <FuenteEscena fuente={v.eje ? { tipo: "alzado", plano: planoAlzado(v.eje, v), cargas: { caso: casoValido, escala: Number(escala) } } : null} dibujo={ed && v.eje ? ctrl.adaptadorAlzado(v.eje, planoAlzado(v.eje, v).profundidad, true) : null} dibujando={dibujando} />,
+              tresD: () => <TresDCargas caso={casoValido} escala={Number(escala)} dibujo={ed ? ctrl.adaptador3D() : null} />,
               cabeceraAlzado: cabeceraEscala,
               cabecera3DModelo: cabeceraEscala,
             }
           : {}),
-        // VC1: una herramienta de dibujo que no va en esta vista lo dice (en el alzado sólo dibuja Barra y editan Mover y Copiar; en el 3D, ninguna)
+        // VC1: una herramienta de dibujo que no va en esta vista lo dice (en el alzado dibujan Barra y, en
+        // Cargas, Puntual, Lineal y Por elemento, y editan Mover y Copiar; en el 3D, esas tres cargas)
         ...(ed && dibujando
           ? {
               herramientaFuera: (t: TipoVista) => {
                 const h = foto.herramienta;
+                const carga3D = cargas && (h === "puntual" || h === "lineal" || h === "barra");
                 const enAlzado = h === "barraNiveles" || h === "mover" || h === "copiar";
-                if (t === "planta" || (t === "alzado" && !cargas && enAlzado)) return null;
+                if (t === "planta" || carga3D || (t === "alzado" && !cargas && enAlzado)) return null;
                 if (enAlzado && !cargas) return `${h === "barraNiveles" ? "Barra dibuja" : h === "mover" ? "Mover va" : "Copiar va"} en planta y en alzado; aquí, un clic elige`;
                 return h === "girar" || h === "simetria" ? "Esta herramienta va en planta; aquí, un clic elige" : "Esta herramienta dibuja en planta; aquí, un clic elige";
               },
@@ -854,7 +859,7 @@ function NavModelo({ plantillas }: { plantillas: ReactNode }) {
 }
 
 /** Las cargas del caso en un 3D, sobre el modelo (también en sólido): sólo necesitan el modelo físico. */
-function TresDCargas({ caso, escala }: { caso: string; escala: number }) {
+function TresDCargas({ caso, escala, dibujo }: { caso: string; escala: number; dibujo: Dibujo3D | null }) {
   const { proyecto } = useVisor();
   const r = usePedido(proyecto.cliente, { tipo: "cargas3d", caso, escala });
   const aviso = proyecto.desactualizado ? (
@@ -862,7 +867,7 @@ function TresDCargas({ caso, escala }: { caso: string; escala: number }) {
   ) : r.diagnosticos ? (
     <Aviso tono="fail">{r.diagnosticos.map((d) => d.mensaje).join(" ")}</Aviso>
   ) : null;
-  return <Fuente3DModelo cargas={{ datos: r.datos, aviso, cargando: r.cargando }} />;
+  return <Fuente3DModelo cargas={{ datos: r.datos, aviso, cargando: r.cargando }} dibujo={dibujo} />;
 }
 
 const NOMBRE_PROGRAMA = { viento: "Viento", imperfeccion: "Imperfección", sismo: "Sismo" } as const;

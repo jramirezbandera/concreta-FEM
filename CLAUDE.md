@@ -1245,6 +1245,10 @@
   - **«Editar N1»** (antes «Datos de N1»): el formulario de la tabla sin su título (`FormularioObjeto` con `sinTitulo`) y debajo la ±0,00 y quién usa la planta.
   - **La tabla Plantas** (también en Propiedades y la hoja): «Altura de la planta», ayudas de tipo, cota y diafragma en una o dos frases, y el diafragma por defecto dice lo que vale en esa fila («automático: rígido» o «automático: ninguno, es la más baja»).
   - Pruebas de `gestores.test.tsx` y `datosObra.test.tsx` adaptadas; los bancos de Chrome no se han pasado.
+- **2026-11-28: cargas en el alzado y en el 3D, y «En barra» pasa a «Por elemento»** (a petición del usuario). El modelo no cambia: las puntuales y las lineales siguen en el plano de una planta.
+  - **En un alzado de Cargas:** Puntual y Lineal, en el nivel de una planta (el punto del modelo del enganche, un nudo, una viga o un eje, o el de la línea de nivel; fuera de ellas, error) y una lineal entera en la misma planta; Por elemento, en la viga, el pilar o la barra del plano bajo el cursor (`piezaEnAlzado`, `src/editor/dibujo/alzado.ts`), entera o, con «Tramo», de un clic a otro: también un tramo de pilar (de cota a cota, desde su base) o de una barra, que en planta no se podían. La barra de estado dice dónde caería («→ P1 (0; 5)», «→ A, 1,20 m»).
+  - **En el 3D de Cargas** (`Dibujo3D` en `vista3d.ts`, `adaptador3D` en `dibujo/controlador.ts`): Puntual y Lineal enganchan al punto más cercano en pantalla de los de cada planta en su cota (nudos de pilares, vértices y centros de vigas, extremos de barras, cruces); Por elemento, la pieza entera bajo el cursor.
+  - Mover y Copiar siguen sólo en planta en Cargas. Prueba: `src/editor/dibujo/cargasAlzado.test.ts`; comprobado a mano en la app con el pórtico (puntual en un nudo del alzado y del 3D, y Por elemento en un pilar del 3D).
 - **Siguiente paso:**
   - **decidido el 2026-10-14:** se acepta el coste de F3 (la esquina fina se queda) y se aparca la rigidez de F2-9 hasta volver a tocar el mallador (`fase-f2.md` §4);
   - **hecha el 2026-10-19:** la fase HR (C2-d a todos los pilares, F2-9), con su oráculo externo y la regresión de precisión local (`fase-hr.md`);

@@ -277,7 +277,7 @@ Cómo se comporta cada herramienta:
 
 - **Forjado con ventana:** un forjado en cada recuadro de dentro, como el pilar en cada cruce.
 - **Hueco de muro en el alzado** (§5 lo dejaba allí). Aquí se dibuja en la planta, con las alturas en la plantilla.
-- **Carga en un tramo de pilar.** Sigue en la tabla: En barra pone la carga en todo el pilar.
+- **Carga en un tramo de pilar.** Hecho el 2026-11-28: con Por elemento (antes «En barra») y «Tramo», dos clics en el pilar en un alzado. Puntual, Lineal y Por elemento van también en el alzado (en el nivel de una planta) y en el 3D (en un nudo o un punto de una viga, o en la pieza entera).
 - **Al pasar el ratón** siguen sin resaltarse los apoyos puntuales y las cargas (§7.4).
 - La puerta de uso, al final de V2c (V2c-a).
 

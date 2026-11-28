@@ -4,7 +4,7 @@
  * - **Una pieza** (forjado, viga, pilar o muro): sus cargas por caso, cada una con su resultante y un
  *   clic que la elige; el peso propio en el caso que lo lleva (el `pp` del forjado, que se edita en
  *   Modelo); y, en el caso activo, añadir una carga en toda la pieza con los valores de la plantilla
- *   de su herramienta (Superficie, En barra o Empuje), lo mismo que un clic con ella
+ *   de su herramienta (Superficie, Por elemento o Empuje), lo mismo que un clic con ella
  *   (`src/editor/cargasPieza.ts`).
  * - **Nada elegido:** las cargas del caso activo en la planta, por tipo, y lo que recibe cada planta.
  */
@@ -240,7 +240,7 @@ function Anadir({ d, caso, t, setPlantillas, editar }: { d: Datos; caso: string;
           </button>
         </div>
         {error && <p className="msj fail">{error}</p>}
-        <p className="nota">Los mismos valores que la herramienta {forjado ? "Superficie" : barra ? "En barra" : "Empuje"}: para un trozo, dibújela.</p>
+        <p className="nota">Los mismos valores que la herramienta {forjado ? "Superficie" : barra ? "Por elemento" : "Empuje"}: para un trozo, dibújela.</p>
       </div>
     </Seccion>
   );

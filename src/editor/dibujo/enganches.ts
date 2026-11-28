@@ -105,6 +105,8 @@ export interface DatosAlzado {
   dir: Vec2;
   /** Los niveles de las plantas, de arriba abajo. */
   niveles: readonly { planta: string; z: number }[];
+  /** Lo que se ve a cada lado del plano, m (la del alzado; por defecto, `PROFUNDIDAD_ALZADO`). */
+  profundidad?: number;
 }
 
 /** Lo que se resalta de un objeto al pasar el ratón: sus contornos (cerrados) y sus líneas (abiertas). */

@@ -80,7 +80,7 @@ import { CLASES_CARGA, COLOR_CARGA, type Cargas3D } from "../../../src/visor/car
 import type { ExtremoDeformada } from "../../../src/visor/datos.ts";
 import { pintura, rellenoTema } from "../lienzo/pintura.ts";
 import { CAJA_VACIA, Degradado, Suelo3D } from "./fondo.ts";
-import { fuente, textoConHalo, Vista, type Entorno } from "./motor.ts";
+import { fuente, textoConHalo, Vista, type Colores, type Entorno } from "./motor.ts";
 import { MATERIALES_3D } from "./renderer.ts";
 
 export type Modo3D = "alambrico" | "solido" | "translucido" | "analitico";
@@ -129,6 +129,21 @@ export type Objetivo3D =
 export interface Sonda {
   p: readonly [number, number, number];
   lineas: string[];
+}
+
+/**
+ * Lo que dibuja en el 3D (las cargas puntuales, lineales y por elemento, `dibujo/controlador.ts`):
+ * con `activa`, el clic, el cursor y el clic derecho van a él, y pinta encima de la escena.
+ */
+export interface Dibujo3D {
+  activa(): boolean;
+  /** El cursor sobre la vista (px); devuelve si hay que repintar. */
+  pasar(x: number, y: number, v: Vista3D): boolean;
+  salir(): void;
+  /** Un clic; devuelve si lo ha usado (si no, elige). */
+  clic(x: number, y: number, doble: boolean, v: Vista3D): boolean;
+  derecho(): boolean;
+  pintar(ctx: CanvasRenderingContext2D, v: Vista3D, c: Colores): void;
 }
 
 export interface Eventos3D {
@@ -1650,9 +1665,13 @@ export class Vista3D extends Vista {
     return mejor < 0 ? null : a.objetos[a.objeto[mejor]!]!.id;
   }
 
+  /** Lo que dibuja en esta vista (las cargas, en Cargas), o nada. */
+  dibujo: Dibujo3D | null = null;
+
   protected clic(x: number, y: number, ctrl: boolean, doble: boolean): void {
     const v = this.cuboEn(x, y);
     if (v) return this.vistaEstandar(v);
+    if (this.dibujo?.activa() && this.dibujo.clic(x, y, doble, this)) return this.entorno.pintar();
     // Las cargas y el armado dibujado, antes que las piezas que los llevan
     const o = this.cargaEn(x, y) ?? this.diagramaEn(x, y) ?? this.objetoEn(x, y);
     this.eventos.elegir?.(o ? [o] : [], ctrl, doble);
@@ -1721,7 +1740,12 @@ export class Vista3D extends Vista {
 
   // ─── Bajo el cursor ─────────────────────────────────────────────────────────────────────────
 
+  protected override clicDerecho(): void {
+    if (this.dibujo?.activa() && this.dibujo.derecho()) this.entorno.pintar();
+  }
+
   protected override pasar(x: number, y: number): void {
+    if (this.dibujo?.activa() && this.dibujo.pasar(x, y, this)) this.entorno.pintar();
     // La cara o la esquina del cubo bajo el cursor se resalta (UI2-34)
     const cubo = this.cuboEn(x, y);
     if (cubo !== this.cuboSobre) {
@@ -1734,6 +1758,7 @@ export class Vista3D extends Vista {
   }
 
   override salir(): void {
+    this.dibujo?.salir();
     clearTimeout(this.pausaSonda);
     if (this.cuboSobre) {
       this.cuboSobre = null;
@@ -2056,6 +2081,7 @@ export class Vista3D extends Vista {
     this.dibujarRotulos(ctx);
     this.dibujarAsas(ctx);
     this.dibujarSonda(ctx);
+    if (this.dibujo?.activa()) this.dibujo.pintar(ctx, this, this.entorno.colores());
     if (this.alamb || this.geo) this.dibujarCubo(ctx);
     this.dibujarVentana(ctx);
   }

@@ -37,6 +37,12 @@
  * no se anula al pasar a otra vista, se ve en todas y el segundo clic puede ir en cualquiera. Mover y
  * Copiar también van en un alzado (a lo largo del plano y de planta en planta, `editar.ts`). Con las
  * demás herramientas, un alzado sigue como siempre (elegir).
+ *
+ * En Cargas, Puntual, Lineal y Por elemento también van en un alzado (`src/editor/dibujo/cargas.ts`):
+ * las puntuales y las lineales, en el nivel de una planta; Por elemento, en una viga, un pilar o una
+ * barra del plano, entera o un tramo. Y en el 3D (`adaptador3D`): un clic en un punto del modelo en el
+ * nivel de una planta (un nudo de pilar, un vértice o el centro de una viga, el extremo de una barra)
+ * o en una pieza, entera.
  */
 import { nombreAbaco } from "../../../src/editor/abacos.ts";
 import type { ModeloFisico, Vec2 } from "../../../src/compilador/fisico.ts";
@@ -49,14 +55,28 @@ import { ejesDe } from "../../../src/compilador/ejes.ts";
 import { afectados, corte, estirar, moverPilar, type Estiramiento } from "../../../src/editor/estirar.ts";
 import { ayuda, borrador, ESTADO_INICIAL, paso, ultimoPunto, type EstadoHerramienta, type Evento, type Hecho, type NombreHerramienta, type Plantillas } from "../../../src/editor/dibujo/herramientas.ts";
 import { indiceAlzado, puntoEnVista } from "../../../src/editor/dibujo/alzado.ts";
-import { cursorBarra } from "../../../src/editor/dibujo/barra.ts";
+import { cursorBarra, textoPunto } from "../../../src/editor/dibujo/barra.ts";
+import { piezaEnAlzado, puntoModeloAlzado } from "../../../src/editor/dibujo/alzado.ts";
+import type { DatosAlzado, Enganche, PuntoModelo } from "../../../src/editor/dibujo/enganches.ts";
 import { planoDeEje } from "../../../src/agente/render/alzado.ts";
 import { esEditar, medidaEditar } from "../../../src/editor/dibujo/editar.ts";
 import { asas, moverAsa, type Asa } from "../../../src/editor/transformar.ts";
 import { leerEntrada, resolverEntrada } from "../../../src/editor/dibujo/teclado.ts";
-import type { Colores } from "../vistas/motor.ts";
+import { fuente, textoConHalo, type Colores } from "../vistas/motor.ts";
 import type { Dibujo2D } from "../vistas/vista2d.ts";
+import type { Dibujo3D, Vista3D } from "../vistas/vista3d.ts";
+import { cotasPlantas } from "../../../src/compilador/cotas.ts";
 import { marcador } from "./marcador.ts";
+
+/** En un alzado, dónde quedaría la carga del cursor: «→ N1 (5; 0)», o la pieza («→ P1, 1,20 m»). */
+function textoCargaAlzado(h: NombreHerramienta, m: ModeloFisico, a: DatosAlzado, p: Vec2, enganche: Enganche | null | undefined, crudo: Vec2, radio: number, objeto: string | undefined): string | null {
+  if (h === "barra") {
+    const x = piezaEnAlzado(m, a, crudo, objeto ? Infinity : radio, objeto);
+    return x ? `→ ${x.id}${x.s !== null ? `, ${rotuloCota(x.s)} m` : ""}` : null;
+  }
+  const q = puntoModeloAlzado(a, p, enganche);
+  return q ? `→ ${textoPunto(q)}` : null;
+}
 
 /** Lo que React enseña de la herramienta. */
 export interface Instantanea {
@@ -99,6 +119,23 @@ const MAX_ASAS = 60;
 /** BN3: el principio de la clave de un alzado como «lugar» del cursor (una planta no lo lleva). */
 const ALZADO = "\u0001alzado\u0000";
 const esAlzado = (lugar: string | null) => !!lugar?.startsWith(ALZADO);
+/** El «lugar» del cursor en el 3D (las cargas). */
+const TRESD = "\u0000tresd";
+/** Lo que se engancha en el 3D, px. */
+const RADIO_3D = 10;
+/** Los tipos de enganche de una planta que valen en el 3D: los puntos de las piezas. */
+const TIPOS_3D: ReadonlySet<TipoEnganche> = new Set(["centro", "extremo", "vertice", "medio", "cruce", "fijo", "esquina"]);
+/** Un punto del modelo que engancha en el 3D, con su cota. */
+interface Punto3D {
+  modelo: PuntoModelo;
+  z: number;
+  tipo: TipoEnganche;
+  objeto: string;
+}
+/** Las herramientas de las cargas que van también en un alzado y en el 3D. */
+const CARGAS_ALZADO: ReadonlySet<NombreHerramienta> = new Set(["puntual", "lineal", "barra"]);
+/** ¿Va la herramienta en un alzado? Barra, las de editar y esas cargas. */
+const vaEnAlzado = (h: NombreHerramienta) => h === "barraNiveles" || esEditar(h) || CARGAS_ALZADO.has(h);
 
 /** Una cota de la cadena elegida para estirar y el extremo que se mueve (0, el de t menor; 1, el otro; null, sin elegir). */
 interface Estirado {
@@ -125,6 +162,11 @@ export class ControladorDibujo {
   private plantillasDxf: ((planta: string) => IndicePlantilla | null) | null = null;
   private conPlantilla = false;
   private readonly adaptadores = new Map<string, Dibujo2D>();
+  /** El 3D: su adaptador, los puntos que enganchan (por modelo) y el punto o la pieza bajo el cursor. */
+  private a3d: Dibujo3D | null = null;
+  private puntos3D: { modelo: ModeloFisico; lista: Punto3D[] } | null = null;
+  private bajo3D: { punto?: Punto3D; pieza?: string } | null = null;
+  private cursor3D: [number, number] | null = null;
   private cursorQ: Vec2 | null = null;
   private radio = 0;
   private mayus = false;
@@ -178,7 +220,7 @@ export class ControladorDibujo {
 
   private cambiar(c: Partial<Instantanea>): void {
     const alzado = esAlzado(this.planta);
-    this.foto = { ...this.foto, ayuda: ayuda(this.herramienta, this.estado, this.plantillas, alzado), transformando: this.estado.elegidos ?? null, alzado, ...c };
+    this.foto = { ...this.foto, ayuda: ayuda(this.herramienta, this.estado, this.plantillas, alzado || this.planta === TRESD), transformando: this.estado.elegidos ?? null, alzado, ...c };
     for (const f of this.oyentes) f();
   }
 
@@ -229,7 +271,7 @@ export class ControladorDibujo {
     this.herramienta = h;
     this.estado = ESTADO_INICIAL;
     // Sólo Barra, Mover y Copiar (y las demás de editar, que lo dicen) van en un alzado: las demás empiezan sin lugar hasta que el cursor entre en una planta
-    if (h !== "barraNiveles" && !esEditar(h) && esAlzado(this.planta)) [this.planta, this.cursorQ] = [null, null];
+    if ((!vaEnAlzado(h) && esAlzado(this.planta)) || (this.planta === TRESD && !CARGAS_ALZADO.has(h))) [this.planta, this.cursorQ] = [null, null];
     this.apunte = null;
     this.estirado = null;
     this.ladoPilar = null;
@@ -420,6 +462,8 @@ export class ControladorDibujo {
 
   private indice(planta: string): IndiceEnganches | null {
     if (esAlzado(planta)) return this.indiceAlzado(planta);
+    // En el 3D los clics dan el punto del modelo o la pieza: no hay nada que enganchar en un plano
+    if (planta === TRESD) return { planta, puntos: [], rectas: [], caras: [], circulos: [], crucesEjes: [], direccion: 0, siluetas: [] };
     if (!this.modelo || !this.modelo.plantas.some((p) => p.id === planta)) return null;
     const pl = this.conPlantilla ? (this.plantillasDxf?.(planta) ?? null) : null;
     const clave = pl ? `${planta}\u0000dxf` : planta;
@@ -455,15 +499,17 @@ export class ControladorDibujo {
   /**
    * BN3: lo que se da a una vista de alzado del eje `eje` (con su profundidad). Dibuja con Barra y
    * edita con Mover y Copiar (V2c-3 en el alzado: Girar y Simetría dicen que van en planta); con las
-   * demás herramientas, sus clics y ventanas van a elegir, como siempre.
+   * demás herramientas, sus clics y ventanas van a elegir, como siempre. Con `cargas` (el alzado de
+   * Cargas), dibuja sólo con Puntual, Lineal y Por elemento.
    */
-  adaptadorAlzado(eje: string, profundidad?: number): Dibujo2D {
-    const clave = `${ALZADO}${eje}\u0000${profundidad ?? ""}`;
+  adaptadorAlzado(eje: string, profundidad?: number, cargas = false): Dibujo2D {
+    const clave = `${ALZADO}${eje}\u0000${profundidad ?? ""}${cargas ? "\u0000cargas" : ""}`;
     let a = this.adaptadores.get(clave);
     if (a) return a;
     this.alzados.set(clave, { eje, ...(profundidad !== undefined ? { profundidad } : {}) });
-    const barra = () => this.herramienta === "barraNiveles";
-    const activa = () => barra() || esEditar(this.herramienta);
+    // En Cargas, las cargas que van en un alzado; en Modelo, Barra y las de editar
+    const barra = () => (cargas ? CARGAS_ALZADO.has(this.herramienta) : this.herramienta === "barraNiveles");
+    const activa = () => barra() || (!cargas && esEditar(this.herramienta));
     a = {
       pasar: (p, radio, mayus, cliente) => {
         if (!activa()) return this.salir(clave);
@@ -487,6 +533,154 @@ export class ControladorDibujo {
     };
     this.adaptadores.set(clave, a);
     return a;
+  }
+
+  /**
+   * Lo que se da a la vista 3D de Cargas: con Puntual y Lineal, un clic en un punto del modelo en el
+   * nivel de una planta (el más cercano en pantalla a menos de `RADIO_3D`: un nudo de pilar, un
+   * vértice, el centro o un extremo de una viga, el extremo de una barra, un cruce con un eje); con Por
+   * elemento, en la viga, el pilar o la barra bajo el cursor (la pieza entera).
+   */
+  adaptador3D(): Dibujo3D {
+    if (this.a3d) return this.a3d;
+    const activa = () => CARGAS_ALZADO.has(this.herramienta);
+    const entrar = () => {
+      if (this.planta === TRESD) return;
+      if (this.estado.puntos.length) this.estado = ESTADO_INICIAL;
+      [this.planta, this.cursorQ, this.apunte, this.silueta] = [TRESD, null, null, null];
+      this.cambiar({});
+    };
+    this.a3d = {
+      activa,
+      pasar: (x, y, v) => {
+        entrar();
+        this.cursor3D = [x, y];
+        const antes = this.bajo3D;
+        this.bajo3D = this.buscar3D(x, y, v);
+        const cambia = antes?.punto !== this.bajo3D?.punto || antes?.pieza !== this.bajo3D?.pieza;
+        return cambia || !!this.estado.puntos.length || this.herramienta === "barra";
+      },
+      salir: () => {
+        [this.bajo3D, this.cursor3D] = [null, null];
+      },
+      clic: (x, y, doble, v) => {
+        entrar();
+        if (doble) {
+          if (this.estado.puntos.length) this.intro();
+          return true;
+        }
+        this.bajo3D = this.buscar3D(x, y, v);
+        const b = this.bajo3D;
+        if (this.herramienta === "barra") {
+          if (!b?.pieza) {
+            this.cambiar({ error: "Haga clic en una viga, un pilar o una barra." });
+            return true;
+          }
+          this.evento({ tipo: "punto", p: [0, 0], pieza: b.pieza });
+        } else {
+          if (!b?.punto) {
+            this.cambiar({ error: "En el 3D, las cargas puntuales y lineales van en el nivel de una planta: haga clic en un nudo de un pilar, un punto de una viga o el extremo de una barra." });
+            return true;
+          }
+          this.evento({ tipo: "punto", p: b.punto.modelo.p, modelo: b.punto.modelo });
+        }
+        return true;
+      },
+      derecho: () => this.derecho(),
+      pintar: (ctx, v, c) => this.pintar3D(ctx, v, c),
+    };
+    return this.a3d;
+  }
+
+  /** Los puntos de cada planta que enganchan en el 3D, en su cota. */
+  private lista3D(): Punto3D[] {
+    const m = this.modelo;
+    if (!m) return [];
+    if (this.puntos3D?.modelo === m) return this.puntos3D.lista;
+    const cotas = cotasPlantas(m.plantas);
+    const lista: Punto3D[] = [];
+    const conPlantilla = this.conPlantilla;
+    this.conPlantilla = false;
+    m.plantas.forEach((pl, i) => {
+      const z = cotas[i];
+      const ix = z === null || z === undefined ? null : this.indice(pl.id);
+      if (!ix) return;
+      const vistos = new Set<string>();
+      for (const x of ix.puntos) {
+        if (!TIPOS_3D.has(x.tipo)) continue;
+        const k = `${x.p[0]};${x.p[1]}`;
+        if (vistos.has(k)) continue;
+        vistos.add(k);
+        lista.push({ modelo: x.modelo ?? { planta: pl.id, p: x.p }, z: z!, tipo: x.tipo, objeto: x.objeto });
+      }
+    });
+    this.conPlantilla = conPlantilla;
+    this.puntos3D = { modelo: m, lista };
+    return lista;
+  }
+
+  /** Lo que hay bajo (x, y) en el 3D: con Por elemento, la pieza; si no, el punto más cercano en pantalla (los de la planta del primer punto de una lineal). */
+  private buscar3D(x: number, y: number, v: Vista3D): { punto?: Punto3D; pieza?: string } | null {
+    const m = this.modelo;
+    if (!m) return null;
+    if (this.herramienta === "barra") {
+      const id = v.objetoEn(x, y);
+      const es = !!id && (m.vigas?.some((p) => p.id === id) || m.pilares?.some((p) => p.id === id) || m.barras?.some((p) => p.id === id));
+      return es ? { pieza: id! } : null;
+    }
+    const planta = this.estado.puntos[0]?.modelo?.planta;
+    let mejor: Punto3D | undefined;
+    let dm = RADIO_3D;
+    for (const q of this.lista3D()) {
+      if (planta && q.modelo.planta !== planta) continue;
+      const s = v.aPantalla(q.modelo.p[0], q.modelo.p[1], q.z);
+      if (!s) continue;
+      const d = Math.hypot(s[0] - x, s[1] - y);
+      if (d < dm) [mejor, dm] = [q, d];
+    }
+    return mejor ? { punto: mejor } : null;
+  }
+
+  /** El marcador del punto bajo el cursor (con dónde caería), la lineal en curso y la pieza de Por elemento. */
+  private pintar3D(ctx: CanvasRenderingContext2D, v: Vista3D, c: Colores): void {
+    const m = this.modelo;
+    if (!m) return;
+    const cotas = cotasPlantas(m.plantas);
+    const zDe = (planta: string) => cotas[m.plantas.findIndex((p) => p.id === planta)] ?? null;
+    const enPantalla = (q: PuntoModelo) => {
+      const z = zDe(q.planta);
+      return z === null ? null : v.aPantalla(q.p[0], q.p[1], z);
+    };
+    ctx.save();
+    ctx.strokeStyle = c.acento;
+    ctx.fillStyle = c.acento;
+    ctx.lineWidth = 2;
+    const b = this.bajo3D;
+    // La lineal en curso, hasta el punto bajo el cursor
+    const ps = this.estado.puntos.map((x) => (x.modelo ? enPantalla(x.modelo) : null)).filter((x): x is [number, number] => !!x);
+    if (b?.punto && ps.length) {
+      const s = enPantalla(b.punto.modelo);
+      if (s) ps.push(s);
+    }
+    if (ps.length > 1) {
+      ctx.beginPath();
+      ps.forEach((s, i) => (i ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1])));
+      ctx.stroke();
+    }
+    for (const s of ps) ctx.fillRect(s[0] - 3, s[1] - 3, 6, 6);
+    const texto = (s: [number, number], t: string) => {
+      ctx.font = fuente(12, false);
+      textoConHalo(ctx, t, s[0] + 10, s[1] - 10, c.texto, c.fondo);
+    };
+    if (b?.punto) {
+      const s = enPantalla(b.punto.modelo);
+      if (s) {
+        ctx.lineWidth = 1.5;
+        marcador(ctx, b.punto.tipo, s, c);
+        texto(s, textoPunto(b.punto.modelo));
+      }
+    } else if (b?.pieza && this.cursor3D) texto(this.cursor3D, b.pieza);
+    ctx.restore();
   }
 
   /**
@@ -1122,6 +1316,10 @@ export class ControladorDibujo {
     const ix = this.herramienta === "barraNiveles" && this.modelo ? this.indice(planta) : null;
     const donde = ix ? cursorBarra(a?.p ?? this.cursorQ, a?.enganche, { modelo: this.modelo!, planta, indice: ix, plantillas: this.plantillas }, !this.estado.extremo) : null;
     if (donde) partes.push(donde);
+    // En un alzado, dónde quedaría la carga: su planta y su (x, y), o la pieza y su estación
+    const ixc = CARGAS_ALZADO.has(this.herramienta) && this.modelo ? this.indice(planta) : null;
+    const dondeCarga = ixc?.alzado ? textoCargaAlzado(this.herramienta, this.modelo!, ixc.alzado, a?.p ?? this.cursorQ, a?.enganche, this.cursorQ, this.radio, this.estado.objeto) : null;
+    if (dondeCarga) partes.push(dondeCarga);
     if (this.herramienta === "elegir" && this.asaActiva) {
       const q = a?.p ?? this.cursorQ;
       partes.push(`Δ ${rotuloCota(q[0] - this.asaActiva.p[0])}; ${rotuloCota(q[1] - this.asaActiva.p[1])} m`);

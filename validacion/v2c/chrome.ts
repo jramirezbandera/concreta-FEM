@@ -453,7 +453,7 @@ try {
   const [su, ...vs] = n0.cargas! as [Extract<CargaFisica, { tipo: "superficie" }>, ...Extract<CargaFisica, { tipo: "pilar" }>[]];
   await herramientaCarga("Superficie", su.caso, su.q);
   await pagina(`__c.clic([3, 3]);`);
-  await herramientaCarga("En barra", vs[0]!.caso, vs[0]!.q);
+  await herramientaCarga("Por elemento", vs[0]!.caso, vs[0]!.q);
   for (const c of vs) {
     const p = n0.pilares!.find((x) => x.id === c.pilar)!;
     await pagina(`__c.clic([${p.x + 0.04}, ${p.y + 0.03}]);`);

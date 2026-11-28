@@ -142,7 +142,18 @@ export type Evento =
    * se elige con un clic dentro o a un lado de algo: un recuadro, un forjado, el lado de un muro) y
    * `radio`, el de enganche en m (lo que se elige con un clic encima: una viga, un muro).
    */
-  | { tipo: "punto"; p: Vec2; enganche?: Enganche | null; cursor?: Vec2; radio?: number; ctrl?: boolean }
+  | {
+      tipo: "punto";
+      p: Vec2;
+      enganche?: Enganche | null;
+      cursor?: Vec2;
+      radio?: number;
+      ctrl?: boolean;
+      /** En el 3D: el punto del modelo bajo el cursor (un nudo, un vértice de una viga, en el nivel de su planta). */
+      modelo?: PuntoModelo;
+      /** En el 3D: la pieza bajo el cursor (una viga, un pilar o una barra). */
+      pieza?: string;
+    }
   /** Doble clic o Intro; con el punto del cursor (ya enganchado), si lo hay. */
   | { tipo: "terminar"; p?: Vec2 | null; enganche?: Enganche | null }
   /** Tab (Mayús+Tab, `atras`): la cota siguiente del cursor. */
@@ -570,7 +581,7 @@ export function borrador(h: NombreHerramienta, e: EstadoHerramienta, cursor: Vec
 export function ayuda(h: NombreHerramienta, e: EstadoHerramienta, t: Plantillas = { pilar: {}, viga: {} }, alzado = false): string {
   if (h === "barraNiveles") return ayudaBarra(e, t, alzado);
   if (esPieza(h)) return ayudaPieza(h, e, t);
-  if (esCarga(h)) return ayudaCarga(h, e, t);
+  if (esCarga(h)) return ayudaCarga(h, e, t, alzado);
   if (esEditar(h)) return ayudaEditar(h, e, t, alzado);
   if (esPlantillaDxf(h)) return ayudaPlantillaDxf(h, e, t);
   if (h === "ejes") return e.puntos.length ? "Eje: el segundo punto. Esc anula." : "Eje: el primer punto (clic, o «x; y» e Intro). Esc vuelve a Elegir.";

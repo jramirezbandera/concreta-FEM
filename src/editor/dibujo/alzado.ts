@@ -22,11 +22,12 @@
  *
  * Puro: sin IO, sin React ni DOM.
  */
-import { PROFUNDIDAD_ALZADO, SENO_PARALELO, type PlanoAlzado } from "../../agente/render/alzado.ts";
+import { cantoSeccion, PROFUNDIDAD_ALZADO, SENO_PARALELO, type PlanoAlzado } from "../../agente/render/alzado.ts";
 import { anchoViga, ejeSeccion, huellaSeccion, porId } from "../../agente/render/modelo.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import { ejesDe } from "../../compilador/ejes.ts";
 import type { ModeloFisico, Vec2 } from "../../compilador/fisico.ts";
+import { estacion } from "./piezas.ts";
 import { cruce, modeloEnRecta, redondeo9, type DatosAlzado, type Enganche, type IndiceEnganches, type PuntoModelo, type PuntoRasgo, type Recta, type TipoEnganche } from "./enganches.ts";
 
 /** Lo que un punto que no engancha puede separarse de una línea de nivel, m. */
@@ -157,7 +158,7 @@ export function indiceAlzado(m: ModeloFisico, plano: PlanoAlzado, clave: string)
   const enPlano = (t: number): Vec2 => [plano.desde[0] + t * dir[0], plano.desde[1] + t * dir[1]];
   for (const n of niveles) rectas.push({ a: [u0, n.z], b: [u1, n.z], objeto: n.planta, modelo: { planta: n.planta, a: enPlano(u0), b: enPlano(u1) } });
 
-  return { planta: clave, puntos, rectas, caras: [], circulos: [], crucesEjes: [], direccion: 0, siluetas: [], alzado: { desde: plano.desde, dir, niveles } };
+  return { planta: clave, puntos, rectas, caras: [], circulos: [], crucesEjes: [], direccion: 0, siluetas: [], alzado: { desde: plano.desde, dir, niveles, profundidad: prof } };
 }
 
 /**
@@ -179,3 +180,120 @@ export function puntoEnVista(q: PuntoModelo, ix: IndiceEnganches): Vec2 | null {
   const z = a.niveles.find((n) => n.planta === q.planta)?.z;
   return z === undefined ? null : [(q.p[0] - a.desde[0]) * a.dir[0] + (q.p[1] - a.desde[1]) * a.dir[1], z];
 }
+
+/** Una pieza bajo el cursor de un alzado (`piezaEnAlzado`). */
+export interface PiezaAlzado {
+  tipo: "viga" | "pilar" | "barra";
+  id: string;
+  /** La estación del punto de la pieza más cercano al cursor, m (la de su tabla de cargas: un pilar, desde su base; una viga, por su polilínea; una barra, desde su inicio); null si la pieza cruza el plano. */
+  s: number | null;
+  /** Ese punto, en la vista (u, z). */
+  p: Vec2;
+  /** Su distancia al cursor, m (0 dentro de lo dibujado). */
+  d: number;
+}
+
+/**
+ * La viga, el pilar o la barra de lo que se ve en el alzado bajo q (u, z), a menos de `radio` de lo
+ * dibujado: un pilar como su tramo de alto a lo ancho de lo que se ve de su sección, una viga paralela
+ * al plano como su canto bajo el nivel de su planta (la que lo cruza, como su ancho) y una barra como
+ * su eje. Un pilar a menos del radio gana, como en planta; si no, la más cercana. Con `solo`, sólo esa
+ * pieza (el segundo clic de un tramo). La estación se redondea a 1e-9 m, como las de un hueco de muro.
+ */
+export function piezaEnAlzado(m: ModeloFisico, a: DatosAlzado, q: Vec2, radio: number, solo?: string): PiezaAlzado | null {
+  const prof = a.profundidad ?? PROFUNDIDAD_ALZADO;
+  const nor: Vec2 = [-a.dir[1], a.dir[0]];
+  const u = (p: Vec2) => (p[0] - a.desde[0]) * a.dir[0] + (p[1] - a.desde[1]) * a.dir[1];
+  const w = (p: Vec2) => (p[0] - a.desde[0]) * nor[0] + (p[1] - a.desde[1]) * nor[1];
+  const zDe = new Map(a.niveles.map((n) => [n.planta, n.z]));
+  const plantas = m.plantas ?? [];
+  const indice = new Map(plantas.map((p, i) => [p.id, i]));
+  const seccion = (id: string | undefined) => m.secciones?.find((s) => s.id === id);
+  const r9 = (x: number) => redondeo9(x) + 0;
+  const clamp = (x: number, a0: number, a1: number) => Math.max(a0, Math.min(a1, x));
+  const lista: PiezaAlzado[] = [];
+  const quiere = (id: string) => solo === undefined || solo === id;
+
+  // Pilares: cada tramo, del nivel de su planta de abajo al de la de arriba
+  for (const p of m.pilares ?? []) {
+    if (!quiere(p.id)) continue;
+    const [kb, kh] = [indice.get(p.desde), indice.get(p.hasta)];
+    const zb = zDe.get(p.desde);
+    if (kb === undefined || kh === undefined || zb === undefined || kh >= kb) continue;
+    let mejor: PiezaAlzado | null = null;
+    for (let k = kb; k > kh; k--) {
+      const cabeza = plantas[k - 1]!.id;
+      const [z0, z1] = [zDe.get(plantas[k]!.id), zDe.get(cabeza)];
+      if (z0 === undefined || z1 === undefined) continue;
+      const s = seccion(p.tramos?.find((t) => t.planta === cabeza)?.seccion ?? p.seccion);
+      const eje = ejeSeccion(p, s);
+      if (Math.abs(w(eje)) > prof) continue;
+      const ue = u(eje);
+      const h = huellaSeccion(p, s);
+      const [d0, d1] = !h ? [0, 0] : "anillo" in h ? [Math.min(...h.anillo.map((c) => u(c))) - ue, Math.max(...h.anillo.map((c) => u(c))) - ue] : [u(h.centro) - ue - h.radio, u(h.centro) - ue + h.radio];
+      const du = Math.max(0, ue + d0 - q[0], q[0] - ue - d1);
+      const dz = Math.max(0, z0 - q[1], q[1] - z1);
+      const d = Math.hypot(du, dz);
+      if (d > radio || (mejor && d >= mejor.d)) continue;
+      const z = clamp(q[1], z0, z1);
+      mejor = { tipo: "pilar", id: p.id, s: r9(z - zb), p: [ue, z], d };
+    }
+    if (mejor) lista.push(mejor);
+  }
+
+  // Vigas, en su planta
+  for (const v of m.vigas ?? []) {
+    const zv = zDe.get(v.planta);
+    if (zv === undefined || !quiere(v.id)) continue;
+    const s = seccion(v.seccion);
+    const [ancho, canto] = [anchoViga(s), cantoSeccion(s)];
+    const dz = Math.max(0, zv - canto - q[1], q[1] - zv);
+    let mejor: PiezaAlzado | null = null;
+    for (let i = 1; i < v.puntos.length; i++) {
+      const [A, B] = [v.puntos[i - 1]!, v.puntos[i]!];
+      const l = Math.hypot(B[0] - A[0], B[1] - A[1]);
+      if (l === 0) continue;
+      const seno = Math.abs(((B[0] - A[0]) / l) * nor[0] + ((B[1] - A[1]) / l) * nor[1]);
+      let cand: PiezaAlzado | null = null;
+      if (seno < SENO_PARALELO) {
+        if (Math.abs(w(A)) > prof + ancho / 2 || Math.abs(w(B)) > prof + ancho / 2) continue;
+        const [ua, ub] = [u(A), u(B)];
+        const t = ua === ub ? 0 : clamp((q[0] - ua) / (ub - ua), 0, 1);
+        const du = Math.max(0, Math.min(ua, ub) - q[0], q[0] - Math.max(ua, ub));
+        const enPlanta: Vec2 = [A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1])];
+        cand = { tipo: "viga", id: v.id, s: r9(estacion(v.puntos, enPlanta).s), p: [ua + t * (ub - ua), zv], d: Math.hypot(du, dz) };
+      } else {
+        const [wa, wb] = [w(A), w(B)];
+        if (!(wa > 0 !== wb > 0 || wa === 0 || wb === 0)) continue;
+        const c = cruce([a.desde[0] - 1e4 * a.dir[0], a.desde[1] - 1e4 * a.dir[1]], [a.desde[0] + 1e4 * a.dir[0], a.desde[1] + 1e4 * a.dir[1]], A, B);
+        if (!c) continue;
+        const du = Math.max(0, Math.abs(q[0] - u(c)) - ancho / (2 * seno));
+        cand = { tipo: "viga", id: v.id, s: null, p: [u(c), zv], d: Math.hypot(du, dz) };
+      }
+      if (cand.d <= radio && (!mejor || cand.d < mejor.d)) mejor = cand;
+    }
+    if (mejor) lista.push(mejor);
+  }
+
+  // Barras del plano, por su eje
+  for (const b of m.barras ?? []) {
+    if (!quiere(b.id)) continue;
+    const [A, B]: [Vec2, Vec2] = [[b.inicio.x, b.inicio.y], [b.fin.x, b.fin.y]];
+    const [za, zb] = [zDe.get(b.inicio.planta), zDe.get(b.fin.planta)];
+    if (za === undefined || zb === undefined || Math.abs(w(A)) > prof || Math.abs(w(B)) > prof) continue;
+    const [P, Q]: [Vec2, Vec2] = [[u(A), za], [u(B), zb]];
+    const [dx, dy] = [Q[0] - P[0], Q[1] - P[1]];
+    const l2 = dx * dx + dy * dy;
+    const t = l2 > 0 ? clamp(((q[0] - P[0]) * dx + (q[1] - P[1]) * dy) / l2, 0, 1) : 0;
+    const p: Vec2 = [P[0] + t * dx, P[1] + t * dy];
+    const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (d > radio) continue;
+    const L = Math.hypot(B[0] - A[0], B[1] - A[1], zb - za);
+    lista.push({ tipo: "barra", id: b.id, s: r9(t * L), p, d });
+  }
+
+  let mejor: PiezaAlzado | null = null;
+  for (const x of lista) if (!mejor || (x.tipo === "pilar" && mejor.tipo !== "pilar") || ((x.tipo === "pilar") === (mejor.tipo === "pilar") && x.d < mejor.d)) mejor = x;
+  return mejor;
+}
+

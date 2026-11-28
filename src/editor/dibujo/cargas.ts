@@ -8,10 +8,18 @@
  * - **Superficie:** con «forjado» (por defecto), un clic dentro de una losa o un paño la pone en todo
  *   él; con «zona», un polígono, que lleva su forjado si cae entero en uno (la parte de ese forjado
  *   en la zona, como en la tabla).
- * - **En barra:** un clic en una viga o un pilar (la pieza entera); con «tramo», dos clics en la
- *   misma viga dan sus estaciones (redondeadas a 1e-9 m, como las de un hueco de muro).
+ * - **Por elemento** (`barra`, la carga de una pieza: tipos `viga`, `pilar` y `barra`): un clic en una
+ *   viga o un pilar (la pieza entera); con «tramo», dos clics en la misma viga dan sus estaciones
+ *   (redondeadas a 1e-9 m, como las de un hueco de muro).
  * - **Empuje:** un clic en un muro, del lado del terreno (el del clic, mirando de su primer punto al
  *   último).
+ *
+ * En un alzado (con el índice de `alzado.ts`), Puntual y Lineal van en el plano de una planta, como
+ * en el modelo: cada punto, el del modelo del enganche o el de la línea de nivel en que cae
+ * (`puntoModeloAlzado`), y una lineal entera en la misma planta. Por elemento coge también las barras
+ * (`piezaEnAlzado`), y con «tramo» un tramo de una viga paralela al plano, de un pilar (de cota a
+ * cota) o de una barra. En el 3D, la vista da con el clic el punto del modelo (`modelo`) o la pieza
+ * (`pieza`), entera.
  *
  * Puro: sin IO, sin React ni DOM.
  */
@@ -22,6 +30,8 @@ import type { Objeto } from "../referencias.ts";
 import { idCarga } from "../tablas.ts";
 import { ESTADO_INICIAL, igual, type Borrador, type ContextoHerramienta, type EstadoHerramienta, type Evento, type Paso, type Plantillas } from "./herramientas.ts";
 import { borradorPolilinea, desplazar, distBorde, estacion, forjadoEn, muroEn, pasoPolilinea } from "./piezas.ts";
+import { piezaEnAlzado, puntoModeloAlzado } from "./alzado.ts";
+import type { PuntoModelo } from "./enganches.ts";
 import { puntoEnPoligono } from "./recuadros.ts";
 
 export const CARGAS = ["puntual", "lineal", "superficie", "barra", "empuje"] as const;
@@ -71,14 +81,26 @@ function barraEn(ctx: ContextoHerramienta, ev: Extract<Evento, { tipo: "punto" }
   return mejor && { tipo: mejor.tipo, id: mejor.id };
 }
 
+const SIN_NIVEL = "En un alzado, las cargas puntuales y lineales van en el plano de una planta: lleve el punto a su línea de nivel (o a un nudo, una viga o un eje en ella). A lo largo de un pilar, con «Por elemento» y «Tramo».";
+
+/** El punto del modelo de un clic: el del 3D; en un alzado, el del enganche o la línea de nivel (null fuera de ellas); en planta, el de la planta de la vista. */
+function puntoDe(ev: Extract<Evento, { tipo: "punto" }>, ctx: ContextoHerramienta): PuntoModelo | null {
+  if (ev.modelo) return ev.modelo;
+  const a = ctx.indice.alzado;
+  return a ? puntoModeloAlzado(a, ev.p, ev.enganche) : { planta: ctx.planta, p: ev.p };
+}
+
 function pasoPuntual(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta): Paso {
   if (ev.tipo !== "punto") return { estado: e };
   const t = ctx.plantillas.cargas?.puntual ?? {};
   if (!noNulo(t.F) && !noNulo(t.M)) return { estado: e, error: "Escriba en Propiedades la fuerza o el momento de la carga." };
-  return comoPaso(e, carga(ctx, { tipo: "puntual", planta: ctx.planta, x: ev.p[0], y: ev.p[1], ...(noNulo(t.F) ? { F: t.F } : {}), ...(noNulo(t.M) ? { M: t.M } : {}) }, "puntual"));
+  const q = puntoDe(ev, ctx);
+  if (!q) return { estado: e, error: SIN_NIVEL };
+  return comoPaso(e, carga(ctx, { tipo: "puntual", planta: q.planta, x: q.p[0], y: q.p[1], ...(noNulo(t.F) ? { F: t.F } : {}), ...(noNulo(t.M) ? { M: t.M } : {}) }, ctx.planta === q.planta ? "puntual" : `puntual en ${q.planta}`));
 }
 
 function pasoLineal(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta): Paso {
+  if (ctx.indice.alzado || (ev.tipo === "punto" && ev.modelo) || e.puntos.some((x) => x.modelo)) return pasoLinealNiveles(e, ev, ctx);
   return pasoPolilinea(e, ev, {
     min: 2,
     cerrable: true,
@@ -89,6 +111,33 @@ function pasoLineal(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta):
       return comoPaso(e, carga(ctx, { tipo: "lineal", planta: ctx.planta, puntos: cerrada ? [...ps, ps[0]!] : ps, q }, "lineal"));
     },
   });
+}
+
+/** Lineal en un alzado o en el 3D: cada punto con el suyo del modelo, todos en la planta del primero. */
+function pasoLinealNiveles(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta): Paso {
+  const ps = e.puntos;
+  switch (ev.tipo) {
+    case "punto": {
+      const q = puntoDe(ev, ctx);
+      if (!q) return { estado: e, error: SIN_NIVEL };
+      const a = ps[0]?.modelo;
+      if (a && a.planta !== q.planta) return { estado: e, error: `Una carga lineal va en una sola planta: siga en el nivel de ${a.planta}.` };
+      const u = ps[ps.length - 1]?.modelo;
+      if (u && igual(u.p, q.p)) return { estado: e };
+      return { estado: { ...e, puntos: [...ps, { p: ev.p, modelo: q }] } };
+    }
+    case "retroceso":
+      return { estado: { ...e, puntos: ps.slice(0, -1) } };
+    case "terminar": {
+      if (ps.length < 2) return { estado: e, ...(ps.length ? { error: "Una carga lineal necesita al menos 2 puntos." } : {}) };
+      const q = ctx.plantillas.cargas?.lineal?.q;
+      if (!noNulo(q)) return { estado: e, error: "Escriba en Propiedades el valor de la carga lineal (kN/m)." };
+      const planta = ps[0]!.modelo!.planta;
+      return comoPaso(e, carga(ctx, { tipo: "lineal", planta, puntos: ps.map((x) => x.modelo!.p), q }, `lineal en ${planta}`));
+    }
+    default:
+      return { estado: e };
+  }
 }
 
 function pasoSuperficie(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta): Paso {
@@ -123,7 +172,42 @@ function pasoBarra(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta): 
   if (ev.tipo === "retroceso" || (ev.tipo === "terminar" && e.objeto)) return { estado: ESTADO_INICIAL };
   if (ev.tipo !== "punto") return { estado: e };
   const valores = () => (noNulo(t.q) ? null : "Escriba en Propiedades el valor de la carga (kN/m).");
-  const base = (tipo: "viga" | "pilar", id: string) => ({ tipo, [tipo]: id, ejes: t.ejes ?? "global", q: t.q!, ...(noNulo(t.qb) ? { qb: t.qb } : {}) });
+  const base = (tipo: "viga" | "pilar" | "barra", id: string) => ({ tipo, [tipo]: id, ejes: t.ejes ?? "global", q: t.q!, ...(noNulo(t.qb) ? { qb: t.qb } : {}) });
+  // En el 3D: la pieza entera
+  if (ev.pieza) {
+    const id = ev.pieza;
+    const tipo = m.vigas?.some((x) => x.id === id) ? "viga" : m.pilares?.some((x) => x.id === id) ? "pilar" : m.barras?.some((x) => x.id === id) ? "barra" : null;
+    if (!tipo) return { estado: e, error: "Haga clic en una viga, un pilar o una barra." };
+    if ((t.modo ?? "entera") === "tramo") return { estado: e, error: "En el 3D, la carga va en la pieza entera: para un tramo, elija «Pieza entera» o dibújelo en planta o en un alzado." };
+    const falta = valores();
+    if (falta) return { estado: e, error: falta };
+    return comoPaso(e, carga(ctx, base(tipo, id), `en ${id}`));
+  }
+  const a = ctx.indice.alzado;
+  if (a) {
+    const radio = ev.radio ?? 0;
+    const q = ev.cursor ?? ev.p;
+    // El segundo clic de un tramo: en la misma pieza
+    if (e.objeto) {
+      const x = piezaEnAlzado(m, a, q, Infinity, e.objeto);
+      const s0 = e.puntos[0] ? piezaEnAlzado(m, a, e.puntos[0].p, Infinity, e.objeto)?.s : null;
+      if (!x || x.s === null || s0 === null || s0 === undefined) return { estado: ESTADO_INICIAL };
+      if (x.s === s0) return { estado: e };
+      const falta = valores();
+      if (falta) return { estado: e, error: falta };
+      const [desde, hasta] = [s0, x.s].sort((u, v) => u - v) as [number, number];
+      return comoPaso(e, carga(ctx, { ...base(x.tipo, x.id), desde, hasta }, `en un tramo de ${x.id}`));
+    }
+    const x = piezaEnAlzado(m, a, q, radio);
+    if (!x) return { estado: e, error: "Haga clic en una viga, un pilar o una barra del alzado." };
+    const falta = valores();
+    if (falta) return { estado: e, error: falta };
+    if ((t.modo ?? "entera") === "tramo") {
+      if (x.s === null) return { estado: e, error: `${x.id} cruza el plano del alzado: para un tramo, haga clic en una pieza a lo largo de él (o en planta).` };
+      return { estado: { puntos: [{ p: x.p }], objeto: x.id } };
+    }
+    return comoPaso(e, carga(ctx, base(x.tipo, x.id), `en ${x.id}`));
+  }
   // El segundo clic de un tramo: en la misma viga
   if (e.objeto) {
     const v = m.vigas?.find((x) => x.id === e.objeto);
@@ -192,6 +276,9 @@ export function borradorCarga(h: NombreCarga, e: EstadoHerramienta, cursor: Vec2
   else if (h === "superficie" && crudo) {
     const f = forjadoEn(m, ctx.planta, crudo);
     if (f) r.anillos.push(...[f.f.contorno, ...(f.f.huecos ?? [])].map((x) => [...x]));
+  } else if (h === "barra" && e.objeto && cursor && ctx.indice.alzado) {
+    const x = piezaEnAlzado(m, ctx.indice.alzado, crudo ?? cursor, Infinity, e.objeto);
+    if (x) r.lineas.push([e.puntos[0]!.p, x.p]);
   } else if (h === "barra" && e.objeto && cursor) {
     const v = m.vigas?.find((x) => x.id === e.objeto);
     if (v) r.lineas.push([e.puntos[0]!.p, estacion(v.puntos, cursor).p]);
@@ -203,21 +290,23 @@ export function borradorCarga(h: NombreCarga, e: EstadoHerramienta, cursor: Vec2
   }
 }
 
-export function ayudaCarga(h: NombreCarga, e: EstadoHerramienta, t: Plantillas): string {
+export function ayudaCarga(h: NombreCarga, e: EstadoHerramienta, t: Plantillas, alzado = false): string {
   const caso = t.cargas?.caso ? ` (caso ${t.cargas.caso})` : "";
   const n = e.puntos.length;
   const mas = `${n} puesto${n > 1 ? "s" : ""}`;
   switch (h) {
     case "puntual":
-      return `Carga puntual${caso}: un clic donde va. Esc vuelve a Elegir.`;
+      return alzado ? `Carga puntual${caso}: un clic en el nivel de una planta (un nudo, una viga o la línea de nivel). Esc vuelve a Elegir.` : `Carga puntual${caso}: un clic donde va. Esc vuelve a Elegir.`;
     case "lineal":
+      if (alzado) return n ? `Carga lineal${caso}: el punto siguiente, en el nivel de ${e.puntos[0]?.modelo?.planta ?? "la misma planta"} (${mas}). Doble clic o Intro termina; Retroceso quita el último; Esc anula.` : `Carga lineal${caso}: el primer punto, en el nivel de una planta. Esc vuelve a Elegir.`;
       return n ? `Carga lineal${caso}: el punto siguiente (${mas}). Doble clic o Intro termina; Retroceso quita el último; Esc anula.` : `Carga lineal${caso}: el primer punto. Esc vuelve a Elegir.`;
     case "superficie":
       if ((t.cargas?.superficie?.modo ?? "forjado") === "forjado") return `Carga de superficie${caso}: un clic dentro de la losa o del paño (o una zona, en Propiedades). Esc vuelve a Elegir.`;
       return n ? `Carga de superficie${caso}: el vértice siguiente de la zona (${mas}); Intro o un clic en el primero la cierra. Esc anula.` : `Carga de superficie${caso}: el primer vértice de la zona. Esc vuelve a Elegir.`;
     case "barra":
-      if (e.objeto) return `Carga en un tramo de ${e.objeto}${caso}: un clic en su otro extremo, en la misma viga. Esc anula.`;
-      return (t.cargas?.barra?.modo ?? "entera") === "tramo" ? `Carga en barra${caso}: un clic en una viga donde empieza el tramo (en un pilar, todo él). Esc vuelve a Elegir.` : `Carga en barra${caso}: un clic en una viga o en un pilar (toda la pieza). Esc vuelve a Elegir.`;
+      if (e.objeto) return `Carga en un tramo de ${e.objeto}${caso}: un clic en su otro extremo, en la misma pieza. Esc anula.`;
+      if (alzado) return (t.cargas?.barra?.modo ?? "entera") === "tramo" ? `Carga por elemento${caso}: un clic en una viga, un pilar o una barra donde empieza el tramo. Esc vuelve a Elegir.` : `Carga por elemento${caso}: un clic en una viga, un pilar o una barra (toda la pieza). Esc vuelve a Elegir.`;
+      return (t.cargas?.barra?.modo ?? "entera") === "tramo" ? `Carga por elemento${caso}: un clic en una viga donde empieza el tramo (en un pilar, todo él; un tramo de pilar, en un alzado). Esc vuelve a Elegir.` : `Carga por elemento${caso}: un clic en una viga o en un pilar (toda la pieza). Esc vuelve a Elegir.`;
     case "empuje":
       return `Empuje${caso}: un clic en un muro, del lado del terreno. Esc vuelve a Elegir.`;
   }

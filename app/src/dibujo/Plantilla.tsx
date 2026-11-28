@@ -61,7 +61,7 @@ const TITULO: Record<Herramienta, string> = {
   puntual: "Carga puntual",
   lineal: "Carga lineal",
   superficie: "Carga de superficie",
-  barra: "Carga en barra",
+  barra: "Carga por elemento",
   empuje: "Empuje",
 };
 const ICONO = { ejes: IcEjes, pilar: IcPilar, viga: IcViga, barraNiveles: IcBarra, forjado: IcLosa, hueco: IcHueco, abaco: IcAbacos, muro: IcMuro, apoyo: IcApoyo, apoyoLineal: IcApoyoLineal, puntual: IcPuntual, lineal: IcLineal, superficie: IcSuperficie, barra: IcEnBarra, empuje: IcEmpuje } as const;
@@ -1054,7 +1054,7 @@ function PlantillaCargaPanel({ h, t, modelo: m, poner }: { h: NombreCargaH; t: P
                 ["tramo", "Tramo"],
               ]}
               onCambio={(modo) => poner({ barra: { ...t.barra, modo } })}
-              ayuda={(t.barra?.modo ?? "entera") === "entera" ? "Un clic en una viga o en un pilar." : "Dos clics en una viga: los extremos del tramo (en un pilar, todo él)."}
+              ayuda={(t.barra?.modo ?? "entera") === "entera" ? "Un clic en una viga o un pilar (en un alzado o en el 3D, también una barra)." : "Dos clics en la misma pieza: los extremos del tramo (en planta, de una viga; en un alzado, también de un pilar o una barra)."}
             />
             <Segmentado
               etiqueta="ejes"

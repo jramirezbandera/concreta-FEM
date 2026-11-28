@@ -84,7 +84,7 @@ Medido sobre la captura de la pantalla Modelo (1920×1080, 1-022):
 | Espacio | Barra de herramientas | Corresponde a |
 |---|---|---|
 | **Modelo** | Elegir · Ejes, Pilar, Viga, Losa, Muro, Hueco, Forjado, Apoyo, Banda · Copiar a plantas, Mover, Girar, Simetría, Borrar · Plantas, Materiales, Secciones · disposición de vistas | Entrada de pilares y de vigas de CYPECAD; pantalla Modelo de V1/V2a |
-| **Cargas** | Caso activo ▾ · Puntual, En barra, Superficie, Lineal, Empuje · Ver: valores, todas o sólo el caso activo · Casos, Combinaciones (sólo lectura) | Cargas de CYPECAD; Define › Load Patterns de SAP2000 |
+| **Cargas** | Caso activo ▾ · Puntual, Por elemento, Superficie, Lineal, Empuje · Ver: valores, todas o sólo el caso activo · Casos, Combinaciones (sólo lectura) | Cargas de CYPECAD; Define › Load Patterns de SAP2000 |
 | **Resultados** | Combinación ▾ (caso, combinación, envolvente, situación) · Deformada, Diagramas (N, Vy, Vz, T, My, Mz), Losas (uz, M11, M22, M12, V13, V23), Pilares (N, ν), Reacciones, Desplomes, Bandas · Escala, Valores, Isolíneas, Animar | Resultados, Isovalores y Deformada de CYPECAD; Display de SAP2000; pantallas Losas, Vigas, Pilares y Desplomes de V1 |
 | **Revisión** | Informe · Sensatez · Equilibrio · Firmas · Exportar | Pantalla Revisión de V1; `fem revisar` |
 
