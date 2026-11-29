@@ -48,8 +48,9 @@ import { contornoDesde, puntoEnPoligono, recuadroEn, recuadrosPlanta } from "./r
 import { operacionVigasBorde, proponerVigasBorde } from "../vigasBorde.ts";
 import { proponerAbacosLuces, unirComoCompilador } from "../abacos.ts";
 import { ayudaAbaco, borradorAbaco, pasoAbaco } from "./abaco.ts";
+import { ayudaZapata, borradorZapata, pasoZapata } from "./zapata.ts";
 
-export const PIEZAS = ["forjado", "hueco", "abaco", "muro", "apoyo", "apoyoLineal"] as const;
+export const PIEZAS = ["forjado", "hueco", "abaco", "muro", "apoyo", "apoyoLineal", "zapata"] as const;
 export type NombrePieza = (typeof PIEZAS)[number];
 export const esPieza = (h: string): h is NombrePieza => (PIEZAS as readonly string[]).includes(h);
 
@@ -602,6 +603,8 @@ export function pasoPieza(h: NombrePieza, e: EstadoHerramienta, ev: Evento, ctx:
       return pasoHueco(e, ev, ctx);
     case "abaco":
       return pasoAbaco(e, ev, ctx);
+    case "zapata":
+      return pasoZapata(e, ev, ctx);
     case "muro":
       return pasoPolilinea(e, ev, { min: 2, cerrable: true, que: "Un muro", terminar: (ps, cerrada) => comoPaso(e, muroCon(ctx, ps, cerrada)) });
     case "apoyo":
@@ -654,6 +657,7 @@ export function borradorPieza(h: NombrePieza, e: EstadoHerramienta, cursor: Vec2
       if (cursor && !igual(cursor, e.puntos[0]!.p)) r.anillos.push(rectangulo(e.puntos[0]!.p, cursor, ctx.indice.direccion));
     } else borradorPolilinea(e, cursor, r, true);
   } else if (h === "abaco") borradorAbaco(e, cursor, ctx, r, crudo);
+  else if (h === "zapata") borradorZapata(e, cursor, ctx, r, crudo, ctx.radio ?? 0);
   else if (h === "muro") {
     const ps = borradorPolilinea(e, cursor, r, false);
     const t = ctx.plantillas.muro ?? {};
@@ -680,6 +684,8 @@ export function ayudaPieza(h: NombrePieza, e: EstadoHerramienta, t: Plantillas):
       return (t.hueco?.modo ?? "rectangulo") === "rectangulo" ? `Hueco en ${e.objeto}: la otra esquina. Esc anula.` : `Hueco en ${e.objeto}: el vértice siguiente (${nPuntos(e)}); Intro o un clic en el primero lo cierra. Esc anula.`;
     case "abaco":
       return ayudaAbaco(e, t.abaco?.modo);
+    case "zapata":
+      return ayudaZapata(t.zapata);
     case "muro":
       return n ? `Muro: el punto siguiente (${nPuntos(e)}). Doble clic o Intro termina; un clic en el primero lo cierra; Retroceso quita el último; Esc anula.` : "Muro: el primer punto. Esc vuelve a Elegir.";
     case "apoyo":

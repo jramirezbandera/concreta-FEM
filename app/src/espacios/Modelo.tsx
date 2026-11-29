@@ -35,7 +35,7 @@ import { indiceIds } from "../../../src/editor/referencias.ts";
 import { Chip, Desplegable, Disposicion, GrupoPlegable, Herramienta, Hueco, Campo, Separador, type Pestana } from "../armazon/Disposicion.tsx";
 import { FichaAcciones } from "../editor/FichaAcciones.tsx";
 import { IcNieve, IcSismo, IcViento } from "../armazon/iconos.tsx";
-import { IcAPlantas, IcApoyo, IcApoyoLineal, IcBarra, IcCarga, IcCasos, IcCombinaciones, IcEjes, IcEmpuje, IcEnBarra, IcAbacos, IcHueco, IcLineal, IcLosa, IcMateriales, IcMuro, IcObra, IcPilar, IcPlanta, IcPlantas, IcPuntual, IcSecciones, IcSuperficie, IcViga, type Icono } from "../armazon/iconos.tsx";
+import { IcAPlantas, IcApoyo, IcApoyoLineal, IcBarra, IcCarga, IcCasos, IcCombinaciones, IcEjes, IcEmpuje, IcEnBarra, IcAbacos, IcHueco, IcLineal, IcLosa, IcMateriales, IcMuro, IcObra, IcPilar, IcPlanta, IcPlantas, IcPuntual, IcSecciones, IcSuperficie, IcViga, IcZapata, type Icono } from "../armazon/iconos.tsx";
 import { usePaneles } from "../armazon/paneles.ts";
 import { eleccionLista } from "../armazon/eleccionLista.ts";
 import { Aviso, Cabecera, Equilibrio, Fila, ListaDiagnosticos, Seccion, AvisoDesactualizado } from "../componentes/comunes.tsx";
@@ -67,6 +67,8 @@ import { NavPlantillas } from "../plantilla/NavPlantillas.tsx";
 import { abrirGestor } from "../editor/referencia.tsx";
 import { provinciaPorIne } from "../../../src/normas/provincias.ts";
 import { FichaAbacos } from "../editor/FichaAbaco.tsx";
+import { FichaZapatas } from "../editor/FichaZapata.tsx";
+import { geometriaZapata, leerIdZapata, operacionZapatas } from "../../../src/editor/zapatas.ts";
 import { borrarAbacos, esIdAbaco, leerIdAbaco, nombreAbaco, toleranciaAbacos } from "../../../src/editor/abacos.ts";
 
 /** Lo que se puede copiar a otras plantas (los pilares ya van de una planta a otra). */
@@ -142,11 +144,13 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
     const a = ed.editar(h.operacion, h.etiqueta);
     if (!a.ok) return a.errores.map((x) => x.mensaje).join(" ");
     ctrl.ponerModelo(a.proyecto.modelo);
+    ctrl.armado = a.proyecto.armado;
     // AC: un ábaco unido con otro cambia de id de selección
     if (h.elegir) setElegidos(h.elegir);
     return null;
   };
   ctrl.toleranciaAbacos = toleranciaAbacos(ed?.proyecto.opciones);
+  ctrl.armado = ed?.proyecto.armado;
   ctrl.alSalir = () => ctrl.ponerHerramienta("elegir");
   ctrl.repintar = repintarVistas;
   {
@@ -245,6 +249,9 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
       // AC: un ábaco, con la planta de su losa
       const ab = leerIdAbaco(m, id);
       if (ab) return ab.losa.planta === planta;
+      // CO5: una zapata, con la planta de la base de su pilar
+      const zp = leerIdZapata(m, ed.proyecto.armado, id);
+      if (zp) return geometriaZapata(m, zp)?.planta === planta;
       const t = tablaDe(m, id);
       const o = t ? objetosTabla(m, t).find((x) => x.id === id) : undefined;
       const ps = t && o ? DEF_TABLAS[t].plantas(o, ctx) : null;
@@ -317,6 +324,8 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
   const enTablas = ed ? elegidosHerr.filter((id) => tablaDe(ed.proyecto.modelo, id)) : [];
   // AC: los ábacos elegidos (por su id de selección, que no está en ninguna tabla)
   const abacosElegidos = ed && !cargas ? elegidosHerr.filter((id) => esIdAbaco(ed.proyecto.modelo, id)) : [];
+  // CO5: las zapatas elegidas (`<pilar>/Z`, en `armado.zapatas`: tampoco están en ninguna tabla)
+  const zapatasElegidas = ed && !cargas ? elegidosHerr.filter((id) => leerIdZapata(ed.proyecto.modelo, ed.proyecto.armado, id)) : [];
   const copiables = ed ? enTablas.filter((id) => COPIABLES.has(tablaDe(ed.proyecto.modelo, id)!)) : [];
 
   // Copiar y Borrar sin nada que les sirva elegido esperan a que se elija: un clic (o una ventana)
@@ -360,9 +369,9 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
   };
   // C-40: los oyentes de la ventana se ponen al cambiar lo que los activa, no en cada render; lo que
   // leen y cambia en cada uno (lo elegido, la selección), de esta ref
-  const ultimo = useRef({ paraAccion, enTablas, seleccion, abacosElegidos });
+  const ultimo = useRef({ paraAccion, enTablas, seleccion, abacosElegidos, zapatasElegidas });
   useLayoutEffect(() => {
-    ultimo.current = { paraAccion, enTablas, seleccion, abacosElegidos };
+    ultimo.current = { paraAccion, enTablas, seleccion, abacosElegidos, zapatasElegidas };
   });
   useEffect(() => {
     if (!eligiendo) return;
@@ -386,14 +395,22 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
   // de Borrar dice qué lo usa. La hoja tiene su Supr (vaciar celdas) y un diálogo abierto, el suyo.
   // También con una herramienta activa (ninguna usa Supr): lo elegido en el navegador se borra igual,
   // salvo con un punto en curso de Mover, Copiar, Girar o Simetría, que trabajan sobre lo elegido.
-  const hayEnTablas = enTablas.length > 0 || abacosElegidos.length > 0;
+  const hayEnTablas = enTablas.length > 0 || abacosElegidos.length > 0 || zapatasElegidas.length > 0;
   useEffect(() => {
     if (estirando || conAsa || dialogo || !ed || !hayEnTablas) return;
     const tecla = (x: KeyboardEvent) => {
       if (x.key !== "Delete" || x.ctrlKey || x.metaKey || x.altKey || x.shiftKey || enCampo(x.target)) return;
       if (ctrl.editando) return;
-      const { enTablas, seleccion, abacosElegidos } = ultimo.current;
+      const { enTablas, seleccion, abacosElegidos, zapatasElegidas } = ultimo.current;
       x.preventDefault();
+      // CO5: las zapatas elegidas (no las de un pilar que también se borra: se van con él), solas
+      const zapatas = zapatasElegidas.map((id) => leerIdZapata(ed.proyecto.modelo, ed.proyecto.armado, id)!).filter((p) => !enTablas.includes(p));
+      if (zapatas.length && !enTablas.length && !abacosElegidos.length) {
+        const n = zapatas.length > 1 ? `${zapatas.length} zapatas` : `la zapata de ${zapatas[0]}`;
+        if (!ed.editar(operacionZapatas(ed.proyecto.armado, Object.fromEntries(zapatas.map((p) => [p, null]))), `Quitar ${n}`).ok) return;
+        setElegidos([]);
+        return setHecho(`Quitada${zapatas.length > 1 ? "s" : ""} ${n}.`);
+      }
       // AC: los ábacos elegidos (no los de una losa que también se borra), en el mismo paso
       const abacos = abacosElegidos.filter((id) => !enTablas.includes(leerIdAbaco(ed.proyecto.modelo, id)?.losa.id ?? ""));
       if (abacos.length && !enTablas.length) {
@@ -505,6 +522,7 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
           <Separador />
           <Herramienta icono={IcApoyo} nombre="Apoyo" activa={foto.herramienta === "apoyo"} onClick={() => elegirHerramienta("apoyo")} title="Dibujar apoyos: un clic donde va. Esc vuelve a Elegir" />
           <Herramienta icono={IcApoyoLineal} nombre="Apoyo lineal" activa={foto.herramienta === "apoyoLineal"} onClick={() => elegirHerramienta("apoyoLineal")} title="Dibujar apoyos lineales: clic a clic, doble clic o Intro termina. Esc vuelve a Elegir" />
+          <Herramienta icono={IcZapata} nombre="Zapata" activa={foto.herramienta === "zapata"} onClick={() => elegirHerramienta("zapata")} title="Zapata: un clic en un pilar, en la planta donde arranca (o una ventana para varios); las medidas, en Comprobación. Esc vuelve a Elegir" />
           <Separador />
           <GrupoPlegable icono={IcMover} nombre="Editar" activa={editando}>
           <Herramienta icono={IcMover} nombre="Mover" activa={foto.herramienta === "mover"} onClick={() => elegirHerramienta("mover")} title="Mover lo elegido: punto base y destino (con las vigas que acaban en sus pilares). Esc vuelve a Elegir" />
@@ -536,13 +554,16 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
       <Desplegable etiqueta="Escala de las cargas" prefijo={<span className="text-text-secondary">Escala</span>} valor={escala} onCambio={setEscala} opciones={ESCALAS.map((x) => ({ id: x, nombre: `×${x.replace(".", ",")}` }))} />
     </>
   );
+  // CO5: la planta del modelo, con las zapatas del proyecto (van en el pedido, como el armado: no reabren la sesión)
+  const zapatasProyecto = ed?.proyecto.armado?.zapatas;
+  const conZapatas = (v: ReturnType<typeof plantaVista>) => (v.vista === "modelo" && zapatasProyecto ? { ...v, zapatas: zapatasProyecto } : v);
   const vista = (
     <ZonaVistas
       fuentes={{
         planta: (v) => {
           if (!v.planta) return null;
           const geo = v.plantilla !== false ? dxf.porPlanta(v.planta).geometria : null;
-          return <FuenteEscena fuente={{ tipo: "planta", planta: v.planta, vista: cargas ? { vista: "cargas", caso: casoValido } : plantaVista(v, e.calculado) }} dibujo={ed ? ctrl.adaptador(v.planta, { cotas: !cargas && v.ejes !== false && plantaVista(v, e.calculado).vista === "modelo", plantilla: !!geo }) : null} dibujando={dibujando} plantilla={geo} />;
+          return <FuenteEscena fuente={{ tipo: "planta", planta: v.planta, vista: cargas ? { vista: "cargas", caso: casoValido } : conZapatas(plantaVista(v, e.calculado)) }} dibujo={ed ? ctrl.adaptador(v.planta, { cotas: !cargas && v.ejes !== false && plantaVista(v, e.calculado).vista === "modelo", plantilla: !!geo }) : null} dibujando={dibujando} plantilla={geo} />;
         },
         plantilla: (pl) => !!listaDxf?.some((t) => t.plantas.includes(pl)),
         ...(ed
@@ -558,7 +579,7 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
             }
           : {}),
         // BN3: en Modelo, el alzado también dibuja (con Barra)
-        ...(ed && !cargas ? { alzado: (v: EstadoVista) => <FuenteEscena fuente={v.eje ? { tipo: "alzado", plano: planoAlzado(v.eje, v) } : null} dibujo={v.eje ? ctrl.adaptadorAlzado(v.eje, planoAlzado(v.eje, v).profundidad) : null} dibujando={dibujando} /> } : {}),
+        ...(ed && !cargas ? { alzado: (v: EstadoVista) => <FuenteEscena fuente={v.eje ? { tipo: "alzado", plano: planoAlzado(v.eje, v), ...(zapatasProyecto ? { zapatas: zapatasProyecto } : {}) } : null} dibujo={v.eje ? ctrl.adaptadorAlzado(v.eje, planoAlzado(v.eje, v).profundidad) : null} dibujando={dibujando} /> } : {}),
         ...(cargas && casoValido
           ? {
               // Puntual, Lineal y Por elemento también dibujan en el alzado
@@ -699,6 +720,8 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
               <PlantillaDibujo foto={foto} ctrl={ctrl} modelo={modeloEd} planta={planta} plantillas={plantillas} setPlantillas={setPlantillasDibujo} editar={editarDibujo} abrirTabla={(t) => abrirTabla(t)} abacosEnPilares={() => setDialogo("abacos")} />
             ) : !cargas && modeloEd && abacosElegidos.length && abacosElegidos.length === elegidos.length ? (
               <FichaAbacos ids={abacosElegidos} />
+            ) : !cargas && modeloEd && zapatasElegidas.length && zapatasElegidas.length === elegidos.length ? (
+              <FichaZapatas ids={zapatasElegidas} />
             ) : elegidos.length > 1 ? (
               <ListaElegidos />
             ) : seleccion && cargas && modeloEd && tipoPieza(modeloEd, seleccion) ? (

@@ -1424,6 +1424,9 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .ca-linea[data-grupo="piel"] { stroke: var(--ca-piel); stroke-width: 1.1; stroke-dasharray: 5 3; }
 .ca-linea[data-grueso] { stroke-width: 3; }
 .ca-linea[data-activo] { stroke-width: 4; }
+/* CO5: el pilar sobre su zapata y el lindero (el borde enrasado con su cara) */
+.croquis .ca-pilar { fill: color-mix(in srgb, var(--color-text-secondary) 55%, transparent); }
+.ca-lindero { stroke: var(--color-text-primary); stroke-width: 3; stroke-linecap: square; }
 .ca-critico { fill: none; stroke: var(--color-text-tertiary); stroke-width: 1; stroke-dasharray: 5 3; }
 .croquis text.ca-titulo { fill: var(--color-text-primary); font-family: var(--font-sans, inherit); }
 .croquis text.ca-falta { fill: var(--color-text-tertiary); font-style: italic; }

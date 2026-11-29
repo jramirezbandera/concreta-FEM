@@ -529,6 +529,25 @@ export function textoZapata(z: Zapata): string {
   return partes.join(" · ");
 }
 
+/** La planta de la zapata, en planta: su rectángulo con sus linderos, girado con el pilar. */
+export function contornoZapata(D: { punto: readonly number[]; giro: number; cx: number; cy: number; circular: boolean }, z: Zapata & { B: number; L: number }): [number, number][] {
+  const [cx, cy] = D.circular ? [D.cx, D.cx] : [D.cx, D.cy];
+  let [ox, oy] = [0, 0];
+  for (const l of z.linderos ?? []) {
+    const s = l[0] === "+" ? 1 : -1;
+    // La cara «+x» del pilar, en el borde +B/2: el centro de la zapata, hacia −x
+    if (l[1] === "x") ox = s * (cx / 2 - z.B / 2);
+    else oy = s * (cy / 2 - z.L / 2);
+  }
+  const t = (D.giro * Math.PI) / 180;
+  const [c, s] = [Math.cos(t), Math.sin(t)];
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => {
+    const x = ox + (a! * z.B) / 2;
+    const y = oy + (b! * z.L) / 2;
+    return [D.punto[0] + c * x - s * y, D.punto[1] + s * x + c * y] as [number, number];
+  });
+}
+
 /** El tipo de una zapata por sus linderos. */
 export function tipoZapata(z: Zapata): "centrada" | "medianera" | "esquina" {
   const n = z.linderos?.length ?? 0;

@@ -24,6 +24,7 @@
  *
  * Puro: sin IO.
  */
+import { contornoDibujo, geometriaZapata, idZapata, type Zapata } from "../../editor/zapatas.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import { desnivelesVigasFisico } from "../../compilador/desniveles.ts";
 import { ejesDe } from "../../compilador/ejes.ts";
@@ -120,6 +121,8 @@ export interface OpcionesAlzado {
   /** Por defecto, «solido». «analitico» sin `analitico` dibuja sólo las plantas y los ejes. */
   modo?: ModoAlzado;
   analitico?: ModeloAnaliticoAlzado | null;
+  /** CO5: las zapatas de los pilares (`armado.zapatas`, fuera del modelo), bajo la base de los del plano. */
+  zapatas?: Readonly<Record<string, Zapata>>;
 }
 
 /**
@@ -191,7 +194,15 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
       arriba = Math.max(arriba, z1);
     }
     const zb = cotas[a];
-    if (zb !== null && zb !== undefined) {
+    // CO5: con su zapata, la zapata (de su canto; sin medidas, 0,5 m y de trazo fino) en vez del símbolo del arranque
+    const zap = o.zapatas?.[p.id];
+    const gz = zap ? geometriaZapata(f, p.id) : null;
+    if (zap && gz && zb !== null && zb !== undefined) {
+      const c = contornoDibujo(gz, zap);
+      const us = c.contorno.map((x) => u(x));
+      const h = zap.h ?? 0.5;
+      poner({ tipo: "poligono", anillos: [rect(Math.min(...us), Math.max(...us), zb - h, zb)], estilo: c.provisional ? "zapata-provisional" : "zapata", objeto: idZapata(p.id) });
+    } else if (zb !== null && zb !== undefined) {
       // El arranque: empotrado, una base rayada; articulado, un triángulo; apeado, nada. En el eje del
       // primer tramo (PF)
       const up = u(ejeSeccion(p, seccion(p.tramos?.find((t) => t.planta === plantas[a - 1]?.id)?.seccion ?? p.seccion)));
@@ -496,6 +507,8 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
     if (usados.has(e)) leyenda.push({ estilo: e, texto: t });
   };
   entrada("pilar-alzado", "Pilar, con el ancho que se ve desde el plano");
+  entrada("zapata", "Zapata del pilar, con su canto (no entra en el cálculo: el pilar va empotrado en su base)");
+  entrada("zapata-provisional", "Zapata sin medidas (las propone Comprobación)");
   entrada("muro-alzado", "Muro paralelo al plano, con sus huecos");
   entrada("viga-alzado", "Viga paralela al plano, con su canto y la cara superior en la planta");
   entrada("seccion-cortada", "Viga o muro que cruza el plano, cortado");

@@ -19,7 +19,7 @@
  * Puro: sin IO (el núcleo WASM lo inicia quien crea la sesión).
  */
 import { vistaArmadoBarras, type CaraDibujada } from "./armadoPlanta.ts";
-import { vistaComprobacion, type TipoComprobacion } from "./comprobaciones.ts";
+import { vistaComprobacion, type ObraZapatas, type TipoComprobacion } from "./comprobaciones.ts";
 import { vistaAlzadoComprobacion } from "./comprobacionVistas.ts";
 import { laminaMuroEn, vistaAlzadoMuros, vistaAlzadoPilares } from "./alzadoResultados.ts";
 import { canonico3D, tramosEspacio } from "../agente/render/diagramas.ts";
@@ -28,7 +28,7 @@ import { resumen, type Resumen } from "../agente/consultas.ts";
 import { leerProyecto, type Proyecto, type VistaGuardada } from "../agente/proyecto.ts";
 import { conjuntoPorDefecto, planoDeEje, ResultadosRender, vistaAlzado, vistaAlzadoCargas, vistaAlzadoDiagramas, vistaAxiles, vistaCampo, vistaCargas, vistaDiagnosticos, vistaDiagramas, vistaMalla, capaMalla, vistaModelo, vistaAlzadoReacciones, vistaReacciones, type Campo, type EscalaMapa, type Escena, type EsfuerzoPlano, type ModoAlzado, type PlanoAlzado, type Vec2 } from "../agente/render/index.ts";
 import { vistaArmado, type Armadura, type FiltroArmado } from "../agente/render/armado.ts";
-import type { DatosArmado as DatosArmadoObra } from "../comprobaciones/armado.ts";
+import type { DatosArmado as DatosArmadoObra, Zapata } from "../comprobaciones/armado.ts";
 import type { DatosVista } from "../agente/render/modelo.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import { armado3D, puntoArmado, tramosPlanta, type Armado3D, type FueraArmado, type ValorArmado } from "./armado.ts";
@@ -45,7 +45,7 @@ import { calcular } from "../motor/calcular.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { ResultadoCaso, ResultadoModal } from "../motor/modelo.ts";
 import { alambrico } from "./alambrico.ts";
-import { solido, type Solido } from "./solido.ts";
+import { piezasSolido, piezasZapatas, solido, solidoDePiezas, type Solido } from "./solido.ts";
 import { diagramas3D, type Diagramas3D, type Esfuerzo3D, type PiezasDiagrama } from "./diagramas3d.ts";
 import { visibleConFiltro, type FiltroObjetos, elegir, elegirVentana, prepararEscena, resaltar, type Eleccion, type EscenaPreparada } from "./escena.ts";
 import type { TipoElegible } from "./protocolo.ts";
@@ -78,7 +78,8 @@ export type EleccionCombinaciones =
   | { tipo: "una"; de: EleccionCombinaciones; nombre: string };
 
 export type VistaPlanta =
-  | { vista: "modelo" }
+  /** CO5: con las zapatas del proyecto (`armado.zapatas`), que van en el pedido como el armado. */
+  | { vista: "modelo"; zapatas?: Record<string, Zapata> }
   | { vista: "cargas"; caso: string }
   | { vista: "diagnosticos" }
   | { vista: "malla" }
@@ -100,7 +101,7 @@ export type VistaResultadosPlanta = (
   | { vista: "deformada"; deformada: DeformadaPedido }
   /** CO6-d: las partes de un tipo de comprobación, del color de su aprovechamiento; el armado va en el pedido, como el de AB. */
   /** `dibujo: "armado"` (§8.11): con el armado en barras dibujado; `cara`, los refuerzos de las losas que se ven. */
-  | { vista: "comprobacion"; de: TipoComprobacion; armado?: ArmadoProyecto; dibujo?: "armado"; cara?: CaraDibujada; /** En un reticular, sus casetones de fondo (por defecto, sí). */ reticula?: boolean; /** También la armadura base de las losas, barra a barra (por defecto, no). */ base?: boolean; /** Los datos de armado de la obra, si han cambiado desde que se abrió (`Sesion.datosArmado`). */ datos?: DatosArmadoObra }
+  | { vista: "comprobacion"; de: TipoComprobacion; armado?: ArmadoProyecto; dibujo?: "armado"; cara?: CaraDibujada; /** En un reticular, sus casetones de fondo (por defecto, sí). */ reticula?: boolean; /** También la armadura base de las losas, barra a barra (por defecto, no). */ base?: boolean; /** Los datos de armado de la obra, si han cambiado desde que se abrió (`Sesion.datosArmado`). */ datos?: DatosArmadoObra; /** CO5: el terreno y el hormigón de las zapatas de la obra, como `datos`. */ obraZapatas?: ObraZapatas }
 ) & { malla?: boolean };
 
 /** El plano de un alzado que pide la interfaz: el de un eje (los del modelo o los propuestos) o el que pasa por dos puntos. */
@@ -128,6 +129,8 @@ export interface ComprobacionAlzado {
   armado?: ArmadoProyecto;
   /** Los datos de armado de la obra, si han cambiado desde que se abrió (`Sesion.datosArmado`). */
   datos?: DatosArmadoObra;
+  /** CO5: el terreno y el hormigón de las zapatas de la obra, como `datos`. */
+  obraZapatas?: ObraZapatas;
 }
 
 /** VC4: los pilares del plano de un alzado por su N o su ν (los del 3D de Pilares). */
@@ -148,6 +151,8 @@ export interface MurosAlzado {
 export interface ExtrasAlzado {
   pilares?: PilaresAlzado;
   muros?: MurosAlzado;
+  /** CO5: las zapatas del proyecto, en el alzado del modelo (van en el pedido, como el armado). */
+  zapatas?: Record<string, Zapata>;
 }
 
 /**
@@ -714,7 +719,7 @@ export class Sesion {
     let e: Escena;
     switch (v.vista) {
       case "modelo":
-        e = vistaModelo(f, planta, d);
+        e = vistaModelo(f, planta, d, v.zapatas ? { zapatas: v.zapatas } : {});
         break;
       case "cargas": {
         // VS4: con los casos y las cargas del programa (el viento y, con resultados, el sismo)
@@ -775,7 +780,7 @@ export class Sesion {
   /** El alzado de un plano (I2), o por qué no se puede dibujar. Sólo necesita el modelo físico (también con las cargas); con diagramas o reacciones (I4), el cálculo. */
   alzadoA4(p: PlanoPedido, diagramas?: DiagramasAlzado, reacciones?: ReaccionesAlzado, cargas?: CargasAlzado, deformada?: DeformadaPedido, comprobacion?: ComprobacionAlzado, extras: ExtrasAlzado = {}): { valido: true; valor: Escena } | { valido: false; diagnosticos: Diagnostico[] } {
     const f = this.proyecto.modelo;
-    const clave = JSON.stringify(["alzado", p, diagramas ?? null, ...(reacciones ? [reacciones] : []), ...(cargas ? [{ cargas }] : []), ...(deformada ? [{ deformada }] : []), ...(comprobacion ? [{ comprobacion }] : []), ...(extras.pilares ? [{ pilares: extras.pilares }] : []), ...(extras.muros ? [{ muros: extras.muros }] : [])]);
+    const clave = JSON.stringify(["alzado", p, diagramas ?? null, ...(reacciones ? [reacciones] : []), ...(cargas ? [{ cargas }] : []), ...(deformada ? [{ deformada }] : []), ...(comprobacion ? [{ comprobacion }] : []), ...(extras.pilares ? [{ pilares: extras.pilares }] : []), ...(extras.muros ? [{ muros: extras.muros }] : []), ...(extras.zapatas ? [{ zapatas: extras.zapatas }] : [])]);
     const hecha = this.escenas.get(clave);
     if (hecha) return { valido: true, valor: hecha };
     let plano: PlanoAlzado | null;
@@ -829,7 +834,7 @@ export class Sesion {
       const fp = this.fisicoCargas;
       if (!fp.casos.some((c) => c.id === cargas.caso)) return { valido: false, diagnosticos: [{ codigo: "visor/caso", severidad: "error", mensaje: `El caso ${cargas.caso} no existe.` }] };
       e = vistaAlzadoCargas(fp, plano, cargas.caso, d, cargas.escala, base);
-    } else e = vistaAlzado(f, plano, d, base);
+    } else e = vistaAlzado(f, plano, d, { ...base, ...(extras.zapatas ? { zapatas: extras.zapatas } : {}) });
     this.escenas.set(clave, e);
     return { valido: true, valor: e };
   }
@@ -850,17 +855,26 @@ export class Sesion {
 
   private solidoC: Solido | null = null;
   private solidoLisoC: Solido | null = null;
+  private piezasC: ReturnType<typeof piezasSolido> | null = null;
+  private piezasLisoC: ReturnType<typeof piezasSolido> | null = null;
 
   /**
    * El 3D sólido (I3), en el origen del 3D y con las viguetas de la compilación si compila. Se hace
    * una vez (en el reticular grande, ~1,5 s) y se da una copia: la respuesta se va por Transferable.
    * Sin paños no usa la compilación, así que no la espera.
    */
-  solido(casetones = true): Solido {
+  solido(casetones = true, zapatas?: Readonly<Record<string, Zapata>>): Solido {
     const f = this.proyecto.modelo;
-    const hacer = (c: boolean) => solido(f, this.origen3D, f.panos?.length ? this.compilado : null, c ? {} : { casetones: false });
+    const comp = f.panos?.length ? this.compilado : null;
+    const hacer = (c: boolean) => solido(f, this.origen3D, comp, c ? {} : { casetones: false });
+    const liso = !casetones && !!f.losas?.some((l) => l.reticular);
+    // CO5: con las zapatas del proyecto (van en el pedido), detrás de las piezas del modelo, que se guardan
+    if (zapatas && Object.keys(zapatas).length) {
+      const base = liso ? (this.piezasLisoC ??= piezasSolido(f, comp, { casetones: false })) : (this.piezasC ??= piezasSolido(f, comp, {}));
+      return solidoDePiezas(f, this.origen3D, [...base.piezas, ...piezasZapatas(f, zapatas)], base.notas);
+    }
     // §8.20: sin los casetones de los reticulares (si no hay ninguno, es el mismo)
-    const x = casetones || !f.losas?.some((l) => l.reticular) ? (this.solidoC ??= hacer(true)) : (this.solidoLisoC ??= hacer(false));
+    const x = !liso ? (this.solidoC ??= hacer(true)) : (this.solidoLisoC ??= hacer(false));
     return { ...x, triangulos: x.triangulos.slice(), objeto: x.objeto.slice(), planta: x.planta.slice(), caseton: x.caseton.slice(), aristas: x.aristas.slice(), objetoArista: x.objetoArista.slice(), plantaArista: x.plantaArista.slice() };
   }
 

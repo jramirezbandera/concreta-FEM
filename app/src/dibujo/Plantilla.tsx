@@ -29,7 +29,7 @@ import { esPlantillaDxf, type NombrePlantillaDxf } from "../../../src/editor/dib
 import { seccionBarra, type PlantillaBarra } from "../../../src/editor/dibujo/barra.ts";
 import { LADO_ABACO } from "../../../src/editor/dibujo/abaco.ts";
 import { leerLuces, operacionReticula } from "../../../src/editor/dibujo/reticula.ts";
-import { IcAbacos, IcApoyo, IcApoyoLineal, IcBarra, IcEjes, IcEmpuje, IcEnBarra, IcHueco, IcLineal, IcLosa, IcMuro, IcPilar, IcPuntual, IcSuperficie, IcViga, type Icono } from "../armazon/iconos.tsx";
+import { IcAbacos, IcZapata, IcApoyo, IcApoyoLineal, IcBarra, IcEjes, IcEmpuje, IcEnBarra, IcHueco, IcLineal, IcLosa, IcMuro, IcPilar, IcPuntual, IcSuperficie, IcViga, type Icono } from "../armazon/iconos.tsx";
 import { Ayuda } from "../componentes/Ayuda.tsx";
 import { Cabecera, Seccion } from "../componentes/comunes.tsx";
 import { abrirGestor, EDITAR, esDelGestor, NUEVA, OpcionesGestor } from "../editor/referencia.tsx";
@@ -55,6 +55,7 @@ const TITULO: Record<Herramienta, string> = {
   forjado: "Forjado",
   hueco: "Hueco",
   abaco: "Ábaco",
+  zapata: "Zapata",
   muro: "Muro",
   apoyo: "Apoyo",
   apoyoLineal: "Apoyo lineal",
@@ -64,7 +65,7 @@ const TITULO: Record<Herramienta, string> = {
   barra: "Carga por elemento",
   empuje: "Empuje",
 };
-const ICONO = { ejes: IcEjes, pilar: IcPilar, viga: IcViga, barraNiveles: IcBarra, forjado: IcLosa, hueco: IcHueco, abaco: IcAbacos, muro: IcMuro, apoyo: IcApoyo, apoyoLineal: IcApoyoLineal, puntual: IcPuntual, lineal: IcLineal, superficie: IcSuperficie, barra: IcEnBarra, empuje: IcEmpuje } as const;
+const ICONO = { ejes: IcEjes, pilar: IcPilar, viga: IcViga, barraNiveles: IcBarra, forjado: IcLosa, hueco: IcHueco, abaco: IcAbacos, zapata: IcZapata, muro: IcMuro, apoyo: IcApoyo, apoyoLineal: IcApoyoLineal, puntual: IcPuntual, lineal: IcLineal, superficie: IcSuperficie, barra: IcEnBarra, empuje: IcEmpuje } as const;
 const TABLA: Record<Herramienta, NombreTabla> = {
   ejes: "ejes",
   pilar: "pilares",
@@ -73,6 +74,7 @@ const TABLA: Record<Herramienta, NombreTabla> = {
   forjado: "forjados",
   hueco: "forjados",
   abaco: "forjados",
+  zapata: "pilares",
   muro: "muros",
   apoyo: "apoyos",
   apoyoLineal: "apoyosLineales",
@@ -383,6 +385,8 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
           )}
         </>
       )}
+
+      {h === "zapata" && <PlantillaZapataForm t={t} setPlantillas={setPlantillas} />}
 
       {h === "muro" && (
         <Seccion titulo="Plantilla" valor="para los siguientes">
@@ -1283,5 +1287,49 @@ function PanelReticula({ modelo: m, editar }: { modelo: ModeloFisico; editar: (o
         </button>
       </div>
     </Seccion>
+  );
+}
+
+/** CO5: la plantilla de la herramienta Zapata: el tipo y, si se quieren dar, las medidas. */
+function PlantillaZapataForm({ t, setPlantillas }: { t: Plantillas; setPlantillas: (p: Plantillas) => void }) {
+  const z = t.zapata ?? {};
+  const medidas = z.medidas;
+  const poner = (x: Partial<NonNullable<Plantillas["zapata"]>>) => setPlantillas({ ...t, zapata: { ...z, ...x } });
+  const medida = (k: "B" | "L" | "h", v: number | undefined) => {
+    if (!medidas || v === undefined) return;
+    poner({ medidas: { ...medidas, [k]: v } });
+  };
+  return (
+    <>
+      <p className="nota">La zapata aislada de un pilar, en la planta donde arranca. No cambia el cálculo (el pilar sigue empotrado en su base): sólo su comprobación, en Comprobación.</p>
+      <Seccion titulo="Plantilla" valor="para las siguientes">
+        <div className="py-1">
+          <Segmentado
+            etiqueta="tipo"
+            valor={z.tipo ?? "centrada"}
+            opciones={[
+              ["centrada", "Centrada"],
+              ["medianera", "Medianera"],
+              ["esquina", "Esquina"],
+            ]}
+            onCambio={(tipo) => poner({ tipo })}
+            ayuda={(z.tipo ?? "centrada") === "centrada" ? "Centrada en el pilar. Con una ventana, una en cada pilar." : (z.tipo ?? "centrada") === "medianera" ? "Con una cara del pilar en el borde de la zapata (el lindero): haga clic junto a esa cara." : "Con dos caras del pilar en el borde: haga clic junto a esa esquina."}
+          />
+          <label className="chk">
+            <input type="checkbox" checked={!!medidas} onChange={(x) => poner({ medidas: x.target.checked ? (medidas ?? { B: 1.5, L: 1.5, h: 0.5 }) : undefined })} />
+            <Ayuda texto={medidas ? "Las de abajo, en todas las que se pongan." : "Sin medidas, las propone Comprobación con sus parrillas."}>
+              <span>Con medidas</span>
+            </Ayuda>
+          </label>
+          {medidas && (
+            <>
+              <NumeroCampo etiqueta="B" unidad="m" valor={medidas.B} onCambio={(v) => medida("B", v)} ayuda="El lado según el canto h del pilar (con giro 0, según X)." />
+              <NumeroCampo etiqueta="L" unidad="m" valor={medidas.L} onCambio={(v) => medida("L", v)} ayuda="El lado a 90° (con giro 0, según Y)." />
+              <NumeroCampo etiqueta="h" unidad="m" valor={medidas.h} onCambio={(v) => medida("h", v)} ayuda="El canto de la zapata." />
+            </>
+          )}
+        </div>
+      </Seccion>
+    </>
   );
 }

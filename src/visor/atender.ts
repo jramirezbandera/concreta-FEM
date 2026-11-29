@@ -8,7 +8,7 @@ import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { DatosArmado as DatosArmadoObra } from "../comprobaciones/armado.ts";
 import { agotar } from "../comprobaciones/pasos.ts";
 import type { Consultas } from "../compilador/consultas.ts";
-import { claveAlDia, datosComprobacion, datosComprobaciones, datosPortico, esfuerzosPortico, esfuerzosTramoPilar, faltanAlDia, pasosAlDia, pasosArmar, type ProgresoTarea, type TipoComprobacion } from "./comprobaciones.ts";
+import { claveAlDia, datosComprobacion, datosComprobaciones, datosPortico, esfuerzosPortico, esfuerzosTramoPilar, faltanAlDia, pasosAlDia, pasosArmar, ponerObraZapatas, type ObraZapatas, type ProgresoTarea, type TipoComprobacion } from "./comprobaciones.ts";
 import type { OpcionesCompilacion, ModeloFisico } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { datosDesplomes, datosLosas, datosObjeto, datosPilar, datosPilares, datosRevision, datosViga, desplazamientos, estacionViga, geometria3D, piezasPlanta, reaccionesPorCaso, type Resultado, valorEnPunto } from "./datos.ts";
@@ -80,21 +80,21 @@ export class Atendedor {
     if (!s) return null;
     switch (p.tipo) {
       case "comprobaciones":
-        return this.conAlDia(s, p.datos, p.de, p.armado, (comprobadas) => {
+        return this.conAlDia(s, p.datos, p.de, p.armado, p.obraZapatas, (comprobadas) => {
           // (las partes que se han comprobado para este pedido: las de la puesta al día)
           const r = datosComprobaciones(s, p.de, p.armado);
           return de(r.valido ? { ...r, valor: { ...r.valor, comprobadas: r.valor.comprobadas + comprobadas } } : r);
         });
       case "comprobacion":
-        return this.conAlDia(s, p.datos, p.de, p.armado, () => de(datosComprobacion(s, p.de, p.clave, p.armado)));
+        return this.conAlDia(s, p.datos, p.de, p.armado, p.obraZapatas, () => de(datosComprobacion(s, p.de, p.clave, p.armado)));
       case "punzonamiento-3d":
-        return this.conAlDia(s, p.datos, "punzonamiento", p.armado, () => de(punzonamiento3D(s, p.armado)));
+        return this.conAlDia(s, p.datos, "punzonamiento", p.armado, undefined, () => de(punzonamiento3D(s, p.armado)));
       case "comprobacion-solido":
-        return this.conAlDia(s, p.datos, p.de, p.armado, () => de(clasesSolido(s, p.de, p.armado, s.solido(p.casetones !== false))));
+        return this.conAlDia(s, p.datos, p.de, p.armado, undefined, () => de(clasesSolido(s, p.de, p.armado, s.solido(p.casetones !== false))));
       case "alzado": {
         const c = p.comprobacion;
         if (!c) return null;
-        return this.conAlDia(s, c.datos, c.de, c.armado, () => {
+        return this.conAlDia(s, c.datos, c.de, c.armado, c.obraZapatas, () => {
           const r = s.alzado(p.plano, p.diagramas, p.reacciones, p.cargas, p.deformada, c);
           return r.valido ? bien("alzado", r.valor) : { ok: false, diagnosticos: r.diagnosticos };
         });
@@ -102,7 +102,7 @@ export class Atendedor {
       case "escena": {
         const v = p.vista;
         if (v.vista !== "comprobacion") return null;
-        return this.conAlDia(s, v.datos, v.de, v.armado, () => {
+        return this.conAlDia(s, v.datos, v.de, v.armado, v.obraZapatas, () => {
           const r = s.escena(p.planta, v);
           return r.valido ? bien("escena", r.valor) : { ok: false, diagnosticos: r.diagnosticos };
         });
@@ -120,8 +120,9 @@ export class Atendedor {
   }
 
   /** Una tarea que necesita lo comprobado de un tipo con un armado: lo pone al día por pasos y contesta con `fin`. */
-  private *conAlDia(s: Sesion, datos: DatosArmadoObra | undefined, tipo: TipoComprobacion, armado: ArmadoProyecto | undefined, fin: (comprobadas: number) => Contestacion): Generator<ProgresoTarea, Contestacion> {
+  private *conAlDia(s: Sesion, datos: DatosArmadoObra | undefined, tipo: TipoComprobacion, armado: ArmadoProyecto | undefined, oz: ObraZapatas | undefined, fin: (comprobadas: number) => Contestacion): Generator<ProgresoTarea, Contestacion> {
     if (datos !== undefined) s.datosArmado = datos;
+    ponerObraZapatas(s, oz);
     const q = s.q;
     let comprobadas = 0;
     if (q && faltanAlDia(s, tipo, armado) > 0) {
@@ -147,6 +148,7 @@ export class Atendedor {
       comprobadas = x.comprobadas;
       // Otro pedido pudo traer otros datos de la obra entre dos turnos: se contesta con los de éste
       if (datos !== undefined) s.datosArmado = datos;
+      ponerObraZapatas(s, oz);
     }
     return fin(comprobadas);
   }
@@ -154,6 +156,7 @@ export class Atendedor {
   /** La propuesta de armado, por pasos. */
   private *armar(s: Sesion, p: Extract<Pedido, { tipo: "armar" }>): Generator<ProgresoTarea, Contestacion> {
     if (p.datos !== undefined) s.datosArmado = p.datos;
+    ponerObraZapatas(s, p.obraZapatas);
     const q = s.q;
     const g = pasosArmar(s, p);
     for (;;) {
@@ -162,6 +165,7 @@ export class Atendedor {
       yield r.value;
       if (this.obsoleta(s, q)) return OBSOLETA;
       if (p.datos !== undefined) s.datosArmado = p.datos;
+      ponerObraZapatas(s, p.obraZapatas);
     }
   }
 
@@ -208,7 +212,7 @@ export class Atendedor {
         return r.valido ? bien("escena", r.valor) : { ok: false, diagnosticos: r.diagnosticos };
       }
       case "alzado": {
-        const r = s.alzado(p.plano, p.diagramas, p.reacciones, p.cargas, p.deformada, p.comprobacion, { ...(p.pilares ? { pilares: p.pilares } : {}), ...(p.muros ? { muros: p.muros } : {}) });
+        const r = s.alzado(p.plano, p.diagramas, p.reacciones, p.cargas, p.deformada, p.comprobacion, { ...(p.pilares ? { pilares: p.pilares } : {}), ...(p.muros ? { muros: p.muros } : {}), ...(p.zapatas ? { zapatas: p.zapatas } : {}) });
         return r.valido ? bien("alzado", r.valor) : { ok: false, diagnosticos: r.diagnosticos };
       }
       case "objetivo":
@@ -220,7 +224,7 @@ export class Atendedor {
       case "alambrico":
         return bien("alambrico", alambrico(s.proyecto.modelo));
       case "solido":
-        return bien("solido", s.solido(p.casetones !== false));
+        return bien("solido", s.solido(p.casetones !== false, p.zapatas));
       case "objeto":
         return de(datosObjeto(s, p.id));
       case "losas":

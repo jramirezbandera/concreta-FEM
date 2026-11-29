@@ -1,6 +1,6 @@
 /**
  * Fase CO6 (`docs/fem3d/comprobaciones.md` §8.10): el armado en barras de una pieza (un tramo de
- * pilar, un vano de viga, una losa o la armadura de punzonamiento de una unión) como un formulario:
+ * pilar, un vano de viga, una losa, la armadura de punzonamiento de una unión o una zapata) como un formulario:
  * sus campos por grupos, el borrador en texto y el dato del proyecto que sale de él. Puro: lo usa la
  * ficha de Resultados · Comprobación; que el dato valga lo decide la operación `armado`.
  *
@@ -15,8 +15,8 @@ export interface CampoArmado {
   /** La ruta del valor en el armado de la pieza («caraB.n», «base.x-inf.diametro»). */
   ruta: string;
   etiqueta: string;
-  /** Un número de barras, un diámetro (mm, de la serie) o una medida en mm. */
-  clase: "n" | "diametro" | "mm";
+  /** Un número de barras, un diámetro (mm, de la serie), una medida en mm o, en una zapata, en m. */
+  clase: "n" | "diametro" | "mm" | "m";
   /** Puede quedar vacío aunque su grupo esté. */
   opcional?: boolean;
   /** Lo que vale vacío (las ramas de un cerco: 2): se enseña en gris en el campo. */
@@ -110,6 +110,32 @@ export function gruposArmado(p: ArmadoParte): GrupoArmado[] {
         ],
       },
     ];
+  if (p.tipo === "zapatas") {
+    // CO5: las dimensiones y las parrillas (la posición —linderos, vigas centradoras—, el hormigón y las tierras se conservan: se editan en Modelo)
+    const parrilla = (cara: "inferior" | "superior", que: string, opcional: boolean): GrupoArmado[] =>
+      (["x", "y"] as const).map((k) => ({
+        titulo: `${que} según ${k} (paralelas a ${k === "x" ? "B" : "L"})`,
+        ruta: `${cara}.${k}`,
+        ...(opcional ? { opcional } : {}),
+        campos: [
+          { ruta: `${cara}.${k}.diametro`, etiqueta: "Ø", clase: "diametro" as const },
+          { ruta: `${cara}.${k}.separacion`, etiqueta: "cada (mm)", clase: "mm" as const },
+        ],
+      }));
+    return [
+      {
+        titulo: "Dimensiones",
+        ruta: "",
+        campos: [
+          { ruta: "B", etiqueta: "B (m)", clase: "m" },
+          { ruta: "L", etiqueta: "L (m)", clase: "m" },
+          { ruta: "h", etiqueta: "canto (m)", clase: "m" },
+        ],
+      },
+      ...parrilla("inferior", "Parrilla inferior,", false),
+      ...parrilla("superior", "Parrilla superior,", true),
+    ];
+  }
   // Una losa: la base de cada armadura (parrilla de una maciza: Ø y separación; montaje de los nervios de un reticular: n por nervio) y, en un reticular, la parrilla de los ábacos
   const base = (raiz: string, que: string, porNervio: boolean, opcional: boolean): GrupoArmado[] =>
     ARMADURAS.map(([k, nombre]) => ({
@@ -248,6 +274,16 @@ export function ponerArmado(previo: ArmadoProyecto | undefined, tipo: TipoCompro
     const b = (a.forjados ??= {}) as Record<string, unknown>;
     if (valor) b[p.pieza] = valor;
     else delete b[p.pieza];
+  } else if (tipo === "zapatas") {
+    // CO5: quitar una zapata deja su posición (linderos, vigas centradoras, hormigón y tierras), que es de Modelo
+    const b = (a.zapatas ??= {}) as Record<string, unknown>;
+    const previa = b[p.pieza] as Record<string, unknown> | undefined;
+    const posicion = previa ? Object.fromEntries(Object.entries(previa).filter(([k]) => POSICION_ZAPATA.includes(k))) : {};
+    // Una parrilla sin ninguna de sus dos direcciones (la superior vaciada en el formulario), fuera
+    const limpia = valor ? Object.fromEntries(Object.entries(valor).filter(([k, v]) => !((k === "inferior" || k === "superior") && v && typeof v === "object" && !Object.keys(v).length))) : null;
+    if (limpia) b[p.pieza] = limpia;
+    else if (Object.keys(posicion).length) b[p.pieza] = posicion;
+    else delete b[p.pieza];
   } else {
     const vano = Number(p.clave.slice(p.pieza.length + 1));
     const b = (a.vigas ??= {}) as Record<string, (object | null)[]>;
@@ -257,6 +293,9 @@ export function ponerArmado(previo: ArmadoProyecto | undefined, tipo: TipoCompro
     while (lista.length && lista[lista.length - 1] === null) lista.pop();
     if (!lista.length) delete b[p.pieza];
   }
-  for (const k of ["pilares", "vigas", "forjados", "punzonamiento"] as const) if (a[k] && !Object.keys(a[k]!).length) delete a[k];
+  for (const k of ["pilares", "vigas", "forjados", "punzonamiento", "zapatas"] as const) if (a[k] && !Object.keys(a[k]!).length) delete a[k];
   return a;
 }
+
+/** CO5: lo de una zapata que no es su armado: su posición, su hormigón y sus tierras (se editan en Modelo; quitar el armado los deja). */
+export const POSICION_ZAPATA: readonly string[] = ["linderos", "centradoras", "material", "tierras"];

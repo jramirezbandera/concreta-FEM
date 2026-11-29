@@ -14,6 +14,7 @@ import { idAbaco, nerviosLosa, resolverAbacos } from "../../compilador/abacos.ts
 import { tramosBorde } from "../../compilador/bordes.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import { ejePilar, ejeSeccion, medidasSeccion } from "../../compilador/puntoFijo.ts";
+import { conMedidas, contornoDibujo, geometriaZapata, idZapata, type Zapata } from "../../editor/zapatas.ts";
 import { puntoEnPoligono, puntoEnRegion, recorteRegionConvexo, trozosSegmento, type Region } from "../../compilador/poligonos.ts";
 import type { CargaFisica, Losa, ModeloFisico, Muro, PanoUnidireccional, Pilar, Seccion, Vec2 } from "../../compilador/fisico.ts";
 import type { Diagnostico } from "../../motor/diagnosticos.ts";
@@ -637,18 +638,65 @@ export interface DatosVista {
 
 // ─── Vista «modelo» ─────────────────────────────────────────────────────────────────────────────
 
-export function vistaModelo(f: ModeloFisico, planta: string, d: DatosVista): Escena {
+/** CO5: lo que se dibuja además en la vista «modelo»: las zapatas de los pilares (`armado.zapatas`, fuera del modelo). */
+export interface ExtraModelo {
+  zapatas?: Readonly<Record<string, Zapata>>;
+}
+
+export function vistaModelo(f: ModeloFisico, planta: string, d: DatosVista, o: ExtraModelo = {}): Escena {
   const pl = new PlantaFisica(f, planta);
   const fondo = fondoModelo(pl, { atenuado: false, cotas: true });
+  const z = o.zapatas ? capaZapatas(f, planta, o.zapatas) : null;
+  // Debajo de todo lo demás: el pilar y los ejes se ven encima de su zapata
+  const primitivas = z ? [...z.primitivas, ...fondo.primitivas] : fondo.primitivas;
   return {
     titulo: titulo(d.nombre),
     cabecera: [cabeceraPlanta(pl), "Vista: modelo", `Huella ${d.huella.slice(0, 12)}`],
-    primitivas: fondo.primitivas,
-    leyenda: fondo.leyenda,
-    notas: ["Ejes globales; m. Las vigas, muros y pilares, con su ancho y su sección; las vigas, por su eje.", ...fondo.notas],
+    primitivas,
+    leyenda: [...(z?.leyenda ?? []), ...fondo.leyenda],
+    notas: ["Ejes globales; m. Las vigas, muros y pilares, con su ancho y su sección; las vigas, por su eje.", ...(z?.notas ?? []), ...fondo.notas],
     extremos: [],
-    caja: cajaPlanta(fondo.primitivas),
+    caja: cajaPlanta(primitivas),
   };
+}
+
+/**
+ * CO5: las zapatas de los pilares que arrancan en la planta, con su id de selección (`<pilar>/Z`):
+ * su contorno (con sus linderos, girado con el pilar; sin medidas, uno provisional de trazo fino), un
+ * rótulo con sus medidas y, si las lleva, sus vigas centradoras hasta el eje del pilar interior.
+ */
+export function capaZapatas(f: ModeloFisico, planta: string, zapatas: Readonly<Record<string, Zapata>>): { primitivas: Primitiva[]; leyenda: EntradaLeyenda[]; notas: string[] } {
+  const P: Primitiva[] = [];
+  const usados = new Set<Estilo>();
+  let provisionales = 0;
+  for (const id of Object.keys(zapatas).sort()) {
+    const z = zapatas[id]!;
+    const g = geometriaZapata(f, id);
+    if (!g || g.planta !== planta) continue;
+    const c = contornoDibujo(g, z);
+    const objeto = idZapata(id);
+    const e: Estilo = c.provisional ? "zapata-provisional" : "zapata";
+    usados.add(e);
+    if (c.provisional) provisionales++;
+    P.push({ tipo: "poligono", anillos: [c.contorno], estilo: e, objeto });
+    for (const otro of z.centradoras ?? []) {
+      const h = geometriaZapata(f, otro);
+      if (!h) continue;
+      usados.add("centradora");
+      P.push({ tipo: "linea", puntos: [g.punto, h.punto], estilo: "centradora", objeto });
+    }
+    // El rótulo, bajo el borde inferior del contorno
+    const ys = c.contorno.map((q) => q[1]);
+    const xs = c.contorno.map((q) => q[0]);
+    const abajo: Vec2 = [(Math.min(...xs) + Math.max(...xs)) / 2, Math.min(...ys)];
+    const t = conMedidas(z) ? `${rotulo(z.B)} × ${rotulo(z.L)} × ${rotulo(z.h)}` : "sin medidas";
+    P.push({ tipo: "texto", p: abajo, texto: t, tamano: 11, prioridad: 30, dy: 12, ancla: "medio", clase: "id", objeto });
+  }
+  const leyenda: EntradaLeyenda[] = [];
+  if (usados.has("zapata")) leyenda.push({ estilo: "zapata", texto: "Zapata del pilar (B × L × h, m); no entra en el cálculo: el pilar va empotrado en su base" });
+  if (usados.has("zapata-provisional")) leyenda.push({ estilo: "zapata-provisional", texto: "Zapata sin medidas (las propone Comprobación); el contorno es provisional" });
+  if (usados.has("centradora")) leyenda.push({ estilo: "centradora", texto: "Viga centradora de la zapata, al pilar interior" });
+  return { primitivas: P, leyenda, notas: provisionales ? [`${provisionales} zapata${provisionales > 1 ? "s" : ""} sin medidas: su contorno es provisional.`] : [] };
 }
 
 // ─── Vista «cargas» ─────────────────────────────────────────────────────────────────────────────

@@ -157,9 +157,9 @@ const ahora = () => pagina<number>(`return performance.now();`);
 
 /** El estado de una parte, como lo dice la tabla. */
 const estadoDe = (p: ParteComprobada) => (p.origen === "no-aplica" ? "No se comprueba" : p.origen === "sin-armado" ? "Sin armado" : p.cumple ? "Cumple" : !p.fallan && p.pendientes.length ? "Sin comprobar" : "No cumple");
-const NOMBRE: Record<TipoComprobacion, string> = { pilares: "Pilares", vigas: "Vigas", losas: "Losas", punzonamiento: "Punzonamiento" };
+const NOMBRE: Record<TipoComprobacion, string> = { pilares: "Pilares", vigas: "Vigas", losas: "Losas", punzonamiento: "Punzonamiento", zapatas: "Zapatas" };
 const armadoDe = (tipo: TipoComprobacion, a: ArmadoProyecto | undefined): ArmadoProyecto | undefined =>
-  tipo === "pilares" ? (a?.pilares ? { pilares: a.pilares } : undefined) : tipo === "vigas" ? (a?.vigas ? { vigas: a.vigas } : undefined) : tipo === "losas" ? (a?.forjados ? { forjados: a.forjados } : undefined) : { ...(a?.forjados ? { forjados: a.forjados } : {}), ...(a?.punzonamiento ? { punzonamiento: a.punzonamiento } : {}) };
+  tipo === "pilares" ? (a?.pilares ? { pilares: a.pilares } : undefined) : tipo === "vigas" ? (a?.vigas ? { vigas: a.vigas } : undefined) : tipo === "losas" ? (a?.forjados ? { forjados: a.forjados } : undefined) : tipo === "zapatas" ? (a?.zapatas ? { zapatas: a.zapatas } : undefined) : { ...(a?.forjados ? { forjados: a.forjados } : {}), ...(a?.punzonamiento ? { punzonamiento: a.punzonamiento } : {}) };
 
 try {
   // ─── En Node, la misma sesión ────────────────────────────────────────────────────────────────

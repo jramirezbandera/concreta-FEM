@@ -612,7 +612,7 @@ export function planoAlzado(eje: string, v: EstadoVista): { eje: string; profund
   return { eje, ...(v.profundidad !== undefined && v.profundidad !== PROFUNDIDAD_POR_DEFECTO ? { profundidad: v.profundidad } : {}), ...(v.modoAlzado && v.modoAlzado !== "solido" ? { modo: v.modoAlzado } : {}) };
 }
 
-const NOMBRE_FILTRO: Record<TipoFiltro, string> = { pilar: "Pilares", viga: "Vigas", barra: "Barras", losa: "Losas", pano: "Unidireccionales", muro: "Muros", apoyo: "Apoyos" };
+const NOMBRE_FILTRO: Record<TipoFiltro, string> = { pilar: "Pilares", viga: "Vigas", barra: "Barras", losa: "Losas", pano: "Unidireccionales", muro: "Muros", apoyo: "Apoyos", zapata: "Zapatas" };
 
 /** VC6: lo que una planta o un alzado toman del filtro de la vista: lo aislado y lo oculto (lo demás es del 3D). */
 export function filtroObjetos(v: EstadoVista | undefined): FiltroVista | undefined {
@@ -926,7 +926,7 @@ export function FuenteEscena({ fuente, dibujo = null, dibujando = false, plantil
   // La clave estable: el objeto cambia en cada render
   const clave = JSON.stringify(fuente);
   const fu = useMemo(() => (clave === "null" ? null : (JSON.parse(clave) as FuenteEscena)), [clave]);
-  const escena = usePedido(proyecto.cliente, fu ? (fu.tipo === "planta" ? { tipo: "escena", planta: fu.planta, vista: fu.vista } : { tipo: "alzado", plano: fu.plano, ...(fu.diagramas ? { diagramas: fu.diagramas } : {}), ...(fu.cargas ? { cargas: fu.cargas } : {}), ...(fu.reacciones ? { reacciones: fu.reacciones } : {}), ...(fu.deformada ? { deformada: fu.deformada } : {}), ...(fu.comprobacion ? { comprobacion: fu.comprobacion } : {}), ...(fu.pilares ? { pilares: fu.pilares } : {}), ...(fu.muros ? { muros: fu.muros } : {}) }) : null);
+  const escena = usePedido(proyecto.cliente, fu ? (fu.tipo === "planta" ? { tipo: "escena", planta: fu.planta, vista: fu.vista } : { tipo: "alzado", plano: fu.plano, ...(fu.diagramas ? { diagramas: fu.diagramas } : {}), ...(fu.cargas ? { cargas: fu.cargas } : {}), ...(fu.reacciones ? { reacciones: fu.reacciones } : {}), ...(fu.deformada ? { deformada: fu.deformada } : {}), ...(fu.comprobacion ? { comprobacion: fu.comprobacion } : {}), ...(fu.pilares ? { pilares: fu.pilares } : {}), ...(fu.muros ? { muros: fu.muros } : {}), ...(fu.zapatas ? { zapatas: fu.zapatas } : {}) }) : null);
   const { eventos, resaltado } = useEleccionEscena(fu, elegibles);
   // Con resultados (los diagramas de un alzado), lo de una versión anterior no se enseña
   const resultados = fu?.tipo === "alzado" && (!!fu.diagramas || !!fu.deformada || !!fu.comprobacion || !!fu.pilares || !!fu.muros);
@@ -1077,7 +1077,10 @@ export function Fuente3DModelo({ deformada, modo, resultados, cargas, casetones,
   // Con resultados, el sólido taparía lo pintado: pasa a alámbrico (`modo3dVisto`)
   const modoEf: Modo3D = modo ?? modo3dVisto(v.modo3d, !!resultados);
   const quiereSolido = modoEf === "solido" || modoEf === "translucido";
-  const sol = usePedido(proyecto.cliente, quiereSolido ? { tipo: "solido", ...(casetones === false ? { casetones: false as const } : {}) } : null);
+  // CO5: con las zapatas del proyecto (fuera del modelo, en el pedido como el armado); no con las clases de
+  // Comprobación, que van triángulo a triángulo con el sólido del modelo
+  const zapatas = clases ? undefined : proyecto.edicion?.proyecto.armado?.zapatas;
+  const sol = usePedido(proyecto.cliente, quiereSolido ? { tipo: "solido", ...(casetones === false ? { casetones: false as const } : {}), ...(zapatas ? { zapatas } : {}) } : null);
   const quiereAnalitico = modoEf === "analitico" && e.compila;
   const geo = usePedido(proyecto.cliente, quiereAnalitico ? { tipo: "geometria" } : null);
   const ultimo = useRef(elegidos);

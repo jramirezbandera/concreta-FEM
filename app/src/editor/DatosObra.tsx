@@ -8,15 +8,19 @@
  * 2. Emplazamiento: el mismo componente que la ficha de acciones (DO-d), con la zona eólica, ab, K y
  *    la sk de la nieve al momento.
  * 3. Materiales de la obra, por tipo de elemento (DO-h), con «Cambiar también las N existentes» (DO-c).
- * 4. Acciones, plantas y casos: resúmenes con su acceso (las fichas y gestores que ya existen).
- * 5. Normas: una línea, sin elegir.
+ * 4. CO5: el terreno de la cimentación (`obra.terreno`, del estudio geotécnico) y el recubrimiento
+ *    de las zapatas (`obra.armado.recubrimientoZapatas`). No entran en el cálculo: sólo en la
+ *    comprobación y la propuesta de las zapatas.
+ * 5. Acciones, plantas y casos: resúmenes con su acceso (las fichas y gestores que ya existen).
+ * 6. Normas: una línea, sin elegir.
  *
  * «Aplicar» escribe todo en un paso de deshacer. Los accesos a otras fichas aplican antes lo escrito
  * aquí (si vale), porque sólo hay un diálogo abierto a la vez. Los textos no nombran programas
  * comerciales.
  */
 import { useMemo, useState } from "react";
-import { FAMILIA_OBRA, NOMBRE_TIPO_OBRA, TIPOS_OBRA, type ObraProyecto, type TipoObra } from "../../../src/agente/obra.ts";
+import { DATOS_TERRENO, FAMILIA_OBRA, NOMBRE_TIPO_OBRA, TIPOS_OBRA, type DatosTerreno, type ObraProyecto, type TipoObra } from "../../../src/agente/obra.ts";
+import { DATOS_ARMADO } from "../../../src/comprobaciones/armado.ts";
 import type { CategoriaUso } from "../../../src/combinaciones/psi.ts";
 import { cotasPlantas } from "../../../src/compilador/cotas.ts";
 import type { AccionesEdificio } from "../../../src/compilador/fisico.ts";
@@ -37,7 +41,24 @@ const AYUDA = {
   uso: "La categoría de uso del edificio (DB SE-AE, tabla 3.1). Es la que se propone para la sobrecarga de uso en los casos típicos, con sus coeficientes ψ (DB SE, tabla 4.2). No cambia el cálculo: lo que cuenta es el ψ de cada caso.",
   materiales:
     "El material con el que se crean las piezas nuevas de cada tipo. Cada sección, forjado y muro lleva el suyo, así que puede haber piezas de otro material. Al cambiarlo, puede pasar también las que ya hay de ese tipo.",
+  terreno: "Del estudio geotécnico. Sin la tensión admisible no se comprueba ni se propone ninguna zapata. No cambia el cálculo: el pilar sigue empotrado en su base.",
+  tensionAdmisible: "La presión total bruta admisible bajo la zapata (DB SE-C 4.3.1.3), en las combinaciones que no son sísmicas.",
+  tensionAdmisibleSismo: "La de las combinaciones sísmicas; sin ella, la de arriba.",
+  tierras: "El espesor de tierras sobre la cara superior de las zapatas. Cada zapata puede llevar otro en Modelo.",
 } as const;
+
+/** Los datos del terreno y el recubrimiento de las zapatas, como se escriben (textos). */
+const CAMPOS_TERRENO = [
+  { k: "tensionAdmisible", nombre: "Tensión admisible", unidad: "kPa", ayuda: AYUDA.tensionAdmisible },
+  { k: "tensionAdmisibleSismo", nombre: "Tensión admisible con sismo", unidad: "kPa", ayuda: AYUDA.tensionAdmisibleSismo },
+  { k: "pesoEspecifico", nombre: "Peso específico de las tierras", unidad: "kN/m³", defecto: DATOS_TERRENO.pesoEspecifico },
+  { k: "rozamiento", nombre: "Rozamiento zapata–terreno", unidad: "", defecto: DATOS_TERRENO.rozamiento },
+  { k: "tierras", nombre: "Tierras sobre las zapatas", unidad: "m", defecto: DATOS_TERRENO.tierras, ayuda: AYUDA.tierras },
+] as const satisfies readonly { k: keyof DatosTerreno; nombre: string; unidad: string; defecto?: number; ayuda?: string }[];
+
+const textoNumero = (v: number | undefined) => (v === undefined ? "" : String(v).replace(".", ","));
+/** Un número escrito: undefined si está vacío; NaN si no es un número. */
+const leerNumero = (t: string): number | undefined => (t.trim() === "" ? undefined : Number(t.trim().replace(",", ".")));
 
 const NORMAS = "CTE DB SE, DB SE-AE y Código Estructural; sismo, NCSE-02";
 
@@ -57,6 +78,11 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
   const [existentes, setExistentes] = useState<Partial<Record<TipoObra, boolean>>>({});
   const [conViento, setConViento] = useState(a.viento !== undefined);
   const [conSismo, setConSismo] = useState(a.sismo !== undefined);
+  const [terreno, setTerreno] = useState<Record<keyof DatosTerreno, string>>(() => {
+    const t = p.obra?.terreno ?? {};
+    return Object.fromEntries(CAMPOS_TERRENO.map((c) => [c.k, textoNumero(t[c.k])])) as Record<keyof DatosTerreno, string>;
+  });
+  const [recZapatas, setRecZapatas] = useState(textoNumero(p.obra?.armado?.recubrimientoZapatas));
   const [error, setError] = useState<string | null>(null);
 
   const elegibles = useMemo(() => materialesElegibles(m), [m]);
@@ -97,6 +123,22 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
     // Obra
     const obra: ObraProyecto = { ...p.obra, ...(uso ? { uso } : {}) };
     if (!uso) delete obra.uso;
+    // CO5: el terreno y el recubrimiento de las zapatas (lo que no es un número lo dice el pie)
+    const t: DatosTerreno = {};
+    for (const c of CAMPOS_TERRENO) {
+      const v = leerNumero(terreno[c.k]);
+      if (v !== undefined && !Number.isFinite(v)) return { error: `${c.nombre}: «${terreno[c.k]}» no es un número.` };
+      if (v !== undefined) t[c.k] = v;
+    }
+    if (Object.keys(t).length) obra.terreno = t;
+    else delete obra.terreno;
+    const rz = leerNumero(recZapatas);
+    if (rz !== undefined && !Number.isFinite(rz)) return { error: `Recubrimiento de las zapatas: «${recZapatas}» no es un número.` };
+    const arm = { ...p.obra?.armado };
+    if (rz !== undefined) arm.recubrimientoZapatas = rz;
+    else delete arm.recubrimientoZapatas;
+    if (Object.keys(arm).length) obra.armado = arm;
+    else delete obra.armado;
     const mats = Object.fromEntries(TIPOS_OBRA.filter((t) => materiales[t]).map((t) => [t, materiales[t]!]));
     if (Object.keys(mats).length) obra.materiales = mats;
     else delete obra.materiales;
@@ -107,7 +149,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
       ops.push(...r.operaciones);
     }
     return { operaciones: ops, vacio: ops.length === 0 };
-  }, [emp.valor, nombre, descripcion, uso, materiales, existentes, aCambiar, conViento, conSismo, a, p, m]);
+  }, [emp.valor, nombre, descripcion, uso, materiales, existentes, aCambiar, conViento, conSismo, terreno, recZapatas, a, p, m]);
 
   /** Aplica lo escrito; true si se pudo (o no había nada). */
   const escribir = (): boolean => {
@@ -267,6 +309,29 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
             Materiales…
           </button>
         </p>
+      </fieldset>
+
+      <fieldset className="acc-grupo mt-3">
+        <legend>Terreno de la cimentación · para las zapatas</legend>
+        <div className="acc-form">
+          {CAMPOS_TERRENO.map((c, i) => (
+            <div key={c.k} className="contents">
+              <Etiqueta htmlFor={`o-ter-${c.k}`} ayuda={i === 0 ? `${AYUDA.terreno} ${AYUDA.tensionAdmisible}` : (c as { ayuda?: string }).ayuda}>
+                {c.nombre}
+              </Etiqueta>
+              <span className="flex items-center gap-2">
+                <input id={`o-ter-${c.k}`} className="sel w-28 text-right tabular-nums" inputMode="decimal" value={terreno[c.k]} placeholder={"defecto" in c ? textoNumero(c.defecto) : c.k === "tensionAdmisibleSismo" ? "la de arriba" : "sin dar"} onChange={(x) => setTerreno((v) => ({ ...v, [c.k]: x.target.value }))} />
+                <span className="text-text-secondary">{c.unidad}</span>
+              </span>
+            </div>
+          ))}
+          <Etiqueta htmlFor="o-rec-zap">Recubrimiento de las zapatas</Etiqueta>
+          <span className="flex items-center gap-2">
+            <input id="o-rec-zap" className="sel w-28 text-right tabular-nums" inputMode="decimal" value={recZapatas} placeholder={textoNumero(DATOS_ARMADO.recubrimientoZapatas)} onChange={(x) => setRecZapatas(x.target.value)} />
+            <span className="text-text-secondary">mm</span>
+          </span>
+        </div>
+        {!leerNumero(terreno.tensionAdmisible) && <p className="msj warn mt-2">Sin la tensión admisible, las zapatas no se comprueban ni se proponen.</p>}
       </fieldset>
 
       <fieldset className="acc-grupo mt-3">

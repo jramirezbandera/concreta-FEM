@@ -45,6 +45,7 @@
  * o en una pieza, entera.
  */
 import { nombreAbaco } from "../../../src/editor/abacos.ts";
+import type { ArmadoProyecto } from "../../../src/agente/armaduraBase.ts";
 import type { ModeloFisico, Vec2 } from "../../../src/compilador/fisico.ts";
 import { apuntar, bajoCursor, FUENTES_ENGANCHE, indiceEnganches, RADIO_ENGANCHE, rotuloEnganche, TIPOS_ENGANCHE, type Apunte, type FuenteEnganche, type IndiceEnganches, type Silueta, type TipoEnganche } from "../../../src/editor/dibujo/enganches.ts";
 import type { IndicePlantilla } from "../../../src/editor/dibujo/plantilla.ts";
@@ -178,6 +179,8 @@ export class ControladorDibujo {
   plantaVista: string | null = null;
   /** AC: la distancia por debajo de la cual dos ábacos se unen (la mitad del tamaño de malla del proyecto). */
   toleranciaAbacos: number | undefined = undefined;
+  /** CO5: el armado del proyecto (las zapatas, en `armado.zapatas`). */
+  armado: ArmadoProyecto | undefined = undefined;
   private apunte: Apunte | null = null;
   private silueta: Silueta | null = null;
   private foto: Instantanea;
@@ -367,7 +370,7 @@ export class ControladorDibujo {
   private cotas(): CotaTemporal[] {
     const ix = this.indiceActual();
     if (!this.modelo || !this.planta || !ix || !this.cursorQ) return [];
-    return borrador(this.herramienta, this.estado, this.apunte?.p ?? this.cursorQ, { modelo: this.modelo, planta: this.planta, indice: ix, plantillas: this.plantillas, toleranciaAbacos: this.toleranciaAbacos }, this.cursorQ).cotas;
+    return borrador(this.herramienta, this.estado, this.apunte?.p ?? this.cursorQ, { modelo: this.modelo, planta: this.planta, indice: ix, plantillas: this.plantillas, toleranciaAbacos: this.toleranciaAbacos, armado: this.armado }, this.cursorQ).cotas;
   }
 
   anular(): void {
@@ -1287,7 +1290,7 @@ export class ControladorDibujo {
     if (!this.modelo || !planta) return;
     const ix = this.indice(planta);
     if (!ix) return;
-    const r = paso(this.herramienta, this.estado, ev, { modelo: this.modelo, planta, indice: ix, plantillas: this.plantillas, elegidos: this.elegidos, toleranciaAbacos: this.toleranciaAbacos });
+    const r = paso(this.herramienta, this.estado, ev, { modelo: this.modelo, planta, indice: ix, plantillas: this.plantillas, elegidos: this.elegidos, toleranciaAbacos: this.toleranciaAbacos, armado: this.armado });
     this.estado = r.estado;
     let error = r.error ?? null;
     let hecho: string | null = this.foto.hecho;
@@ -1443,7 +1446,7 @@ export class ControladorDibujo {
     }
     if (this.herramienta === "elegir" || !ix) return;
     // El borrador
-    const b = borrador(this.herramienta, this.estado, this.cursorQ ? (this.apunte?.p ?? this.cursorQ) : null, { modelo: this.modelo, planta, indice: ix, plantillas: this.plantillas, toleranciaAbacos: this.toleranciaAbacos, radio: this.radio }, this.cursorQ);
+    const b = borrador(this.herramienta, this.estado, this.cursorQ ? (this.apunte?.p ?? this.cursorQ) : null, { modelo: this.modelo, planta, indice: ix, plantillas: this.plantillas, toleranciaAbacos: this.toleranciaAbacos, armado: this.armado, radio: this.radio }, this.cursorQ);
     ctx.strokeStyle = c.acento;
     ctx.lineWidth = 1.5;
     ctx.setLineDash([6, 4]);

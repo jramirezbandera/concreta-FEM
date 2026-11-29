@@ -28,6 +28,8 @@
  * Puro: sin IO, sin React ni DOM.
  */
 import type { PlantillaAbaco } from "./abaco.ts";
+import type { PlantillaZapata } from "./zapata.ts";
+import type { ArmadoProyecto } from "../../agente/armaduraBase.ts";
 import { rotuloCota } from "../../agente/render/ejes.ts";
 import { anchoViga, huellaSeccion, PlantaFisica } from "../../agente/render/modelo.ts";
 import { direccionEjes, ejesDe, letraEje, proponerEjes } from "../../compilador/ejes.ts";
@@ -92,6 +94,8 @@ export interface Plantillas {
   barraNiveles?: PlantillaBarra;
   /** AC (`abaco.ts`): el Ábaco de un reticular. */
   abaco?: PlantillaAbaco;
+  /** CO5 (`zapata.ts`): la Zapata de un pilar. */
+  zapata?: PlantillaZapata;
 }
 
 /** Un punto de lo que se dibuja; `pilar`, si se enganchó a uno. */
@@ -132,6 +136,8 @@ export interface ContextoHerramienta {
   elegidos?: readonly string[];
   /** AC: la distancia por debajo de la cual dos ábacos se unen (la mitad del tamaño de malla del proyecto). */
   toleranciaAbacos?: number;
+  /** CO5: el armado del proyecto (las zapatas van en `armado.zapatas`, fuera del modelo). */
+  armado?: ArmadoProyecto;
   /** El radio de enganche, m, para el borrador (lo que se cogería con un clic encima: la viga que da la dirección de un forjado). */
   radio?: number;
 }

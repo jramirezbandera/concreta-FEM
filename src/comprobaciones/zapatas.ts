@@ -11,10 +11,11 @@ import { momentosInterseccion } from "../compilador/poligonos.ts";
 import type { Vec2 } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { ObraProyecto } from "../agente/obra.ts";
-import { DATOS_ARMADO, textoZapata, tipoZapata, type Zapata } from "./armado.ts";
+import { contornoZapata, DATOS_ARMADO, textoZapata, tipoZapata, type Zapata } from "./armado.ts";
 import { proponerZapata } from "./armar/zapatas.ts";
 import { completa, comprobarZapata, datosZapata, type CentradoraZapata, type ComprobacionZapata, type FilaZapata, type OtroPilar } from "./comprobar/zapatas.ts";
-import { demandasZapata, pilaresConZapata, type DemandasZapata } from "./demandas/zapatas.ts";
+import { demandasZapata, pilaresConZapata } from "./demandas/zapatas.ts";
+import { agotar, type Paso } from "./pasos.ts";
 
 /** El hormigón de una zapata sin el suyo ni el de la obra: el menor del armado (CE). */
 export const FCK_ZAPATA = 25;
@@ -97,26 +98,15 @@ function manda(c: ComprobacionZapata): FilaZapata | undefined {
   return m;
 }
 
-/** La planta de la zapata, en planta: su rectángulo con sus linderos, girado con el pilar. */
-export function contornoZapata(D: Pick<DemandasZapata, "punto" | "giro" | "cx" | "cy" | "circular">, z: Zapata & { B: number; L: number }): Vec2[] {
-  const [cx, cy] = D.circular ? [D.cx, D.cx] : [D.cx, D.cy];
-  let [ox, oy] = [0, 0];
-  for (const l of z.linderos ?? []) {
-    const s = l[0] === "+" ? 1 : -1;
-    // La cara «+x» del pilar, en el borde +B/2: el centro de la zapata, hacia −x
-    if (l[1] === "x") ox = s * (cx / 2 - z.B / 2);
-    else oy = s * (cy / 2 - z.L / 2);
-  }
-  const t = (D.giro * Math.PI) / 180;
-  const [c, s] = [Math.cos(t), Math.sin(t)];
-  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => {
-    const x = ox + (a! * z.B) / 2;
-    const y = oy + (b! * z.L) / 2;
-    return [D.punto[0] + c * x - s * y, D.punto[1] + s * x + c * y] as Vec2;
-  });
-}
+/** La planta de la zapata (`armado.ts`, para que la use también el dibujo sin las comprobaciones). */
+export { contornoZapata };
 
 export function comprobarZapatas(q: Consultas, zapatas: Record<string, Zapata> | undefined, obra: ObraProyecto | undefined, op: OpcionesZapatas = {}): Respuesta<ComprobacionZapatas> {
+  return agotar(pasosZapatas(q, zapatas, obra, op));
+}
+
+/** `comprobarZapatas`, por pasos (`pasos.ts`): avisa tras cada zapata. */
+export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | undefined, obra: ObraProyecto | undefined, op: OpcionesZapatas = {}): Generator<Paso, Respuesta<ComprobacionZapatas>> {
   const todos = pilaresConZapata(q);
   const ids = op.ids ? todos.filter((id) => op.ids!.includes(id)) : todos;
   const diagnosticos: Diagnostico[] = [];
@@ -174,6 +164,7 @@ export function comprobarZapatas(q: Consultas, zapatas: Record<string, Zapata> |
       else if (p.motivo) c = { ...c, cumple: false };
     } else if (!completa(previa)) {
       lista.push({ ...base, origen: "sin-zapata", ...(previa ? { zapata: previa } : {}), cumple: false, aprovechamiento: null, fallan: 0, centradoras: [], pendientes: [{ motivo: previa ? "la zapata del proyecto no tiene sus dimensiones (B, L, h) o su parrilla inferior" : "el pilar no tiene zapata en el proyecto (armado.zapatas)" }] });
+      yield { fase: "comprobación", hecho: ids.indexOf(id) + 1, total: ids.length, pieza: id };
       continue;
     } else c = comprobarZapata(D, previa, d, otros);
     resumen.llamadas += c.llamadas;
@@ -194,6 +185,7 @@ export function comprobarZapatas(q: Consultas, zapatas: Record<string, Zapata> |
       ...(op.filas ? { filas: c.filas.map(fila) } : {}),
       ...extra,
     });
+    yield { fase: op.proponer ? "propuesta de la tabla" : "comprobación", hecho: ids.indexOf(id) + 1, total: ids.length, pieza: id };
   }
   for (const z of lista) {
     resumen.zapatas++;

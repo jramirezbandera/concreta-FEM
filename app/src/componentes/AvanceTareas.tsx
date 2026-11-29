@@ -25,8 +25,8 @@ export function useTareas(cliente: ClienteSesion | null): readonly TareaEnMarcha
   );
 }
 
-const NOMBRE: Record<TipoComprobacion, string> = { pilares: "pilares", vigas: "vigas", losas: "losas", punzonamiento: "punzonamiento" };
-const PIEZAS: Record<TipoComprobacion, string> = { pilares: "pilares", vigas: "vigas", losas: "losas", punzonamiento: "pilares" };
+const NOMBRE: Record<TipoComprobacion, string> = { pilares: "pilares", vigas: "vigas", losas: "losas", punzonamiento: "punzonamiento", zapatas: "zapatas" };
+const PIEZAS: Record<TipoComprobacion, string> = { pilares: "pilares", vigas: "vigas", losas: "losas", punzonamiento: "pilares", zapatas: "zapatas" };
 
 /** Lo que queda de la fase, en palabras: de lo que han tardado las piezas ya hechas de esta fase. */
 export function quedan(t: TareaEnMarcha, ahora: number): string | null {

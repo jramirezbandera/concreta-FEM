@@ -15,6 +15,9 @@ import { armadoPropuestoLosas, comprobarLosas } from "../comprobaciones/losas.ts
 import { armadoPropuesto, comprobarPilares } from "../comprobaciones/pilares.ts";
 import { armadoPropuestoPunzonamiento, comprobarPunzonamientos } from "../comprobaciones/punzonamiento.ts";
 import { armadoPropuestoVigas, comprobarVigas } from "../comprobaciones/vigas.ts";
+import { armadoPropuestoZapatas, comprobarZapatas } from "../comprobaciones/zapatas.ts";
+import type { ObraProyecto } from "../agente/obra.ts";
+import { ponerArmado } from "../editor/armadoBarras.ts";
 import { compilar } from "../compilador/compilar.ts";
 import { Consultas } from "../compilador/consultas.ts";
 import type { AccionCaso, ModeloFisico } from "../compilador/fisico.ts";
@@ -40,6 +43,9 @@ const ACCIONES: Record<string, AccionCaso> = {
   Vy: { tipo: "W", psi: "viento", direccion: "Y", signo: 1, familia: "viento" },
 };
 
+/** CO5: el terreno de la obra (sin la tensión admisible no se comprueba ni se propone ninguna zapata). */
+const OBRA: ObraProyecto = { terreno: { tensionAdmisible: 250 } };
+
 let at: Atendedor;
 let q: Consultas;
 let modelo: ModeloFisico;
@@ -60,7 +66,7 @@ beforeAll(async () => {
   const f = edificioObjetivoLosas(2, 2, 2);
   modelo = { ...f, casos: f.casos.map((c) => ({ ...c, accion: ACCIONES[c.id]! })) };
   at = new Atendedor(sha256(new Uint8Array(wasm)));
-  await pedir({ tipo: "abrir", texto: JSON.stringify({ esquema: VERSION_ESQUEMA, modelo }) });
+  await pedir({ tipo: "abrir", texto: JSON.stringify({ esquema: VERSION_ESQUEMA, modelo, obra: OBRA }) });
   await pedir({ tipo: "calcular" });
   // Las consultas, aparte, como las monta la CLI
   const c = compilar(modelo);
@@ -225,6 +231,12 @@ describe("CO6: las comprobaciones en el worker", () => {
     const esperado: ArmadoProyecto = { pilares: armadoPropuesto(rp.valor, undefined), vigas: armadoPropuestoVigas(rv.valor, undefined), forjados };
     const punz = armadoPropuestoPunzonamiento(rz.valor, undefined);
     if (Object.keys(punz).length) esperado.punzonamiento = punz;
+    // CO5: las zapatas, con el terreno de la obra
+    const rf = comprobarZapatas(q, undefined, OBRA, { proponer: true });
+    if (!rf.valido) throw new Error("no propone zapatas");
+    const zap = armadoPropuestoZapatas(rf.valor, undefined);
+    expect(Object.keys(zap).length).toBeGreaterThan(0);
+    esperado.zapatas = zap;
     expect(propuesto.armado).toEqual(esperado);
     expect(propuesto.resumen.pilares!.partes).toBe(rp.valor.resumen.tramos);
     expect(propuesto.resumen.vigas!.partes).toBe(rv.valor.resumen.vanos);
@@ -239,12 +251,14 @@ describe("CO6: las comprobaciones en el worker", () => {
     const rv = comprobarVigas(q, a.vigas, undefined, { filas: true });
     const rl = comprobarLosas(q, a.forjados, undefined, { filas: true });
     const rz = comprobarPunzonamientos(q, a.forjados, a.punzonamiento, undefined, { filas: true });
-    if (!rp.valido || !rv.valido || !rl.valido || !rz.valido) throw new Error("no comprueba");
+    const rf = comprobarZapatas(q, a.zapatas, OBRA, { filas: true });
+    if (!rp.valido || !rv.valido || !rl.valido || !rz.valido || !rf.valido) throw new Error("no comprueba");
     const esperado: Record<TipoComprobacion, { clave: string; cumple: boolean; aprovechamiento: number | null; texto?: string; manda?: string; filas: number }[]> = {
       pilares: rp.valor.pilares.flatMap((p) => p.tramos.map((t) => ({ clave: `${p.pilar}/${t.planta}`, cumple: t.cumple, aprovechamiento: t.aprovechamiento, texto: t.texto, manda: t.manda?.id, filas: t.filas!.length }))),
       vigas: rv.valor.vigas.flatMap((g) => g.vanos.map((v) => ({ clave: `${g.viga}/${v.vano}`, cumple: v.cumple, aprovechamiento: v.aprovechamiento, texto: v.texto, manda: v.manda?.id, filas: v.filas!.length }))),
       losas: rl.valor.losas.map((l) => ({ clave: l.losa, cumple: l.cumple, aprovechamiento: l.aprovechamiento, texto: l.texto, manda: l.manda?.id, filas: l.filas!.length })),
       punzonamiento: rz.valor.pilares.map((p) => ({ clave: `${p.pilar}/${p.planta}`, cumple: p.cumple, aprovechamiento: p.aprovechamiento, texto: p.texto, manda: p.manda?.id, filas: p.filas!.length })),
+      zapatas: rf.valor.zapatas.map((z) => ({ clave: z.pilar, cumple: z.cumple, aprovechamiento: z.aprovechamiento, texto: z.texto, manda: z.manda?.id, filas: z.filas!.length })),
     };
     for (const de of TIPOS_COMPROBACION) {
       const t = await tabla(de, a);
@@ -324,6 +338,57 @@ describe("CO6: las comprobaciones en el worker", () => {
     const todo = await pedir<DatosArmar>({ tipo: "armar", tipos: ["punzonamiento"], armado: conEscrita });
     expect(todo.armado.punzonamiento?.[pilar]?.[planta]).toEqual(a.punzonamiento?.[pilar]?.[planta]);
     expect(todo.resumen.punzonamiento!.conservadas).toBeUndefined();
+  });
+
+  it("CO5: las zapatas, con el terreno en el pedido; su ficha, su contorno y su planta; «sólo lo que falta» conserva las escritas y quitar deja su posición", async () => {
+    const a = propuesto.armado;
+    const t = await tabla("zapatas", a);
+    expect(t.partes.length).toBeGreaterThan(0);
+    expect(t.resumen.sinArmado).toBe(0);
+    // La ficha: sus filas, su armado y su contorno (el rectángulo B × L en planta)
+    const p0 = t.partes[0]!;
+    const f = await pedir<FichaComprobacion>({ tipo: "comprobacion", de: "zapatas", clave: p0.clave, armado: a });
+    if (f.geometria.tipo !== "zapatas" || f.armado.tipo !== "zapatas") throw new Error("no es una zapata");
+    const z = f.armado.armado!;
+    expect(f.geometria.contorno).toHaveLength(4);
+    const [c0, c1, , c3] = f.geometria.contorno! as [number, number][];
+    expect(Math.hypot(c1[0] - c0[0], c1[1] - c0[1])).toBeCloseTo(z.B!, 9);
+    expect(Math.hypot(c3[0] - c0[0], c3[1] - c0[1])).toBeCloseTo(z.L!, 9);
+    expect(f.recubrimiento).toBe(50);
+    expect(f.filas.length).toBeGreaterThan(0);
+    // El terreno llega en el pedido: con otra tensión, se vuelve a comprobar todo sin reabrir; sin ella, no se comprueba nada frente al terreno
+    const menos = await pedir<DatosComprobaciones>({ tipo: "comprobaciones", de: "zapatas", armado: a, obraZapatas: { terreno: { tensionAdmisible: 60 } } });
+    expect(menos.comprobadas).toBe(t.partes.length);
+    const rf = comprobarZapatas(q, a.zapatas, { terreno: { tensionAdmisible: 60 } }, {});
+    if (!rf.valido) throw new Error("no comprueba");
+    expect(menos.partes.map((p) => [p.clave, p.cumple, p.aprovechamiento])).toEqual(rf.valor.zapatas.map((x) => [x.pilar, x.cumple, x.aprovechamiento]));
+    expect(menos.partes.some((p) => !p.cumple)).toBe(true);
+    const sin = await pedir<DatosComprobaciones>({ tipo: "comprobaciones", de: "zapatas", armado: a, obraZapatas: {} });
+    expect(sin.diagnosticos.some((d) => d.codigo === "comprobacion/sin-tension-admisible")).toBe(true);
+    const vuelta = await pedir<DatosComprobaciones>({ tipo: "comprobaciones", de: "zapatas", armado: a, obraZapatas: { terreno: OBRA.terreno! } });
+    expect(vuelta.partes).toEqual(t.partes);
+    // «Sólo lo que falta»: una zapata escrita a mano se queda; las que faltan, de la tabla
+    const [p1, p2] = Object.keys(a.zapatas!) as [string, string];
+    const escrita = { ...a.zapatas![p1]!, B: 3, L: 3, h: 0.8 };
+    const { [p2]: _q, ...resto } = a.zapatas!;
+    const r = await pedir<DatosArmar>({ tipo: "armar", tipos: ["zapatas"], armado: { ...a, zapatas: { ...resto, [p1]: escrita } }, soloSinArmado: true });
+    expect(r.armado.zapatas![p1]).toEqual(escrita);
+    expect(r.armado.zapatas![p2]).toEqual(a.zapatas![p2]);
+    expect(r.resumen.zapatas!.conservadas).toBe(Object.keys(a.zapatas!).length - 1);
+    // Quitar el armado de una zapata deja su posición (de Modelo)
+    const conLindero: ArmadoProyecto = { ...a, zapatas: { ...a.zapatas, [p1]: { ...a.zapatas![p1]!, linderos: ["-x"] } } };
+    expect(ponerArmado(conLindero, "zapatas", { pieza: p1, clave: p1 }, null).zapatas![p1]).toEqual({ linderos: ["-x"] });
+    expect(ponerArmado(a, "zapatas", { pieza: p1, clave: p1 }, null).zapatas?.[p1]).toBeUndefined();
+    // La planta de la base de los pilares: cada zapata, con su contorno y sus parrillas; en las demás plantas, ninguna
+    const sesion = (at as unknown as { sesion: { escenaA4: (p: string, v: unknown) => { valido: true; valor: Escena } } }).sesion;
+    const base = p0.planta!;
+    const e = sesion.escenaA4(base, { vista: "comprobacion", de: "zapatas", armado: a, dibujo: "armado" }).valor;
+    expect(e.primitivas.some((x) => x.tipo === "poligono" && x.objeto === p0.pieza && x.estilo === "contorno" && x.anillos[0]!.length === 4)).toBe(true);
+    expect(e.primitivas.some((x) => x.tipo === "linea" && x.estilo === "armado-inferior" && x.objeto === p0.pieza)).toBe(true);
+    for (const pl of modelo.plantas.map((x) => x.id).filter((x) => x !== base)) {
+      const o = sesion.escenaA4(pl, { vista: "comprobacion", de: "zapatas", armado: a }).valor;
+      expect(o.primitivas.some((x) => x.tipo === "poligono" && !!x.relleno), pl).toBe(false);
+    }
   });
 
   it("CO6-d: la planta con cada parte del color de su aprovechamiento; un clic en una elige su pieza", async () => {

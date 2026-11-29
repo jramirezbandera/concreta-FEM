@@ -42,6 +42,8 @@
  *
  * Puro: sin IO.
  */
+import { contornoDibujo, geometriaZapata, idZapata } from "../editor/zapatas.ts";
+import type { Zapata } from "../comprobaciones/armado.ts";
 import { resolverAbacos, reticulaCasetones } from "../compilador/abacos.ts";
 import { ejesBarra, puntosBarra } from "../compilador/barras.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
@@ -60,7 +62,7 @@ export interface Cara {
   p: Vec3[];
 }
 
-export const TIPOS_SOLIDO = ["pilar", "viga", "barra", "losa", "pano", "muro", "apoyo"] as const;
+export const TIPOS_SOLIDO = ["pilar", "viga", "barra", "losa", "pano", "muro", "apoyo", "zapata"] as const;
 export type TipoSolido = (typeof TIPOS_SOLIDO)[number];
 export type MaterialSolido = Material["tipo"];
 
@@ -1331,6 +1333,41 @@ export function aristasDe(caras: readonly Cara[]): [Vec3, Vec3][] {
  */
 export function solido(f: ModeloFisico, origen: [number, number, number], compilado?: CompiladoSolido | null, o: OpcionesSolido = {}): Solido {
   const { piezas, notas } = piezasSolido(f, compilado, o);
+  return solidoDePiezas(f, origen, piezas, notas);
+}
+
+/**
+ * CO5: las zapatas de los pilares (`armado.zapatas`, fuera del modelo), como prismas bajo la base de
+ * su pilar: la cara superior en la cota de la planta (la base del pilar) y el canto h hacia abajo; sin
+ * medidas, el contorno provisional del dibujo y 0,5 m. Su id es el de selección (`<pilar>/Z`).
+ */
+export function piezasZapatas(f: ModeloFisico, zapatas: Readonly<Record<string, Zapata>>): PiezaSolida[] {
+  const indice = new Map((f.plantas ?? []).map((p, i) => [p.id, i]));
+  const cotas = cotasPlantas(f.plantas ?? []);
+  const r: PiezaSolida[] = [];
+  for (const id of Object.keys(zapatas).sort()) {
+    const z = zapatas[id]!;
+    const g = geometriaZapata(f, id);
+    const k = g ? indice.get(g.planta) : undefined;
+    const z1 = k === undefined ? null : (cotas[k] ?? null);
+    if (!g || k === undefined || z1 === null) continue;
+    const c = contornoDibujo(g, z).contorno;
+    const z0 = z1 - (z.h ?? 0.5);
+    const abajo = c.map(([x, y]) => [x, y, z0] as Vec3);
+    const arriba = c.map(([x, y]) => [x, y, z1] as Vec3);
+    // El contorno va antihorario visto desde arriba (contornoZapata): la tapa de abajo, al revés
+    const caras: Cara[] = [{ p: [...arriba] }, { p: [...abajo].reverse() }];
+    for (let i = 0; i < c.length; i++) {
+      const j = (i + 1) % c.length;
+      caras.push({ p: [abajo[i]!, abajo[j]!, arriba[j]!, arriba[i]!] });
+    }
+    r.push({ id: idZapata(id), tipo: "zapata", planta: k, material: "hormigon", seccion: null, caras });
+  }
+  return r;
+}
+
+/** El sólido de unas piezas (`piezasSolido`, y las zapatas detrás): los búferes de la GPU. */
+export function solidoDePiezas(f: ModeloFisico, origen: [number, number, number], piezas: readonly PiezaSolida[], notas: readonly string[]): Solido {
   const objetos: Solido["objetos"] = [];
   const indice = new Map<string, number>();
   let nt = 0;
@@ -1384,6 +1421,6 @@ export function solido(f: ModeloFisico, origen: [number, number, number], compil
     objetos,
     plantas: (f.plantas ?? []).map((x) => x.id),
     caja: vacio ? [0, 0, 0, 1, 1, 1] : caja,
-    notas,
+    notas: [...notas],
   };
 }

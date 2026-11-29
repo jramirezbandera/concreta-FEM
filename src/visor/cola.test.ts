@@ -103,7 +103,7 @@ describe("La cola del worker: las tareas de Comprobación, por turnos", () => {
     // Avisa de todos los tipos, con su cuenta, y da un parcial por tipo: el último, el armado entero
     const av = m.avances(armar.id);
     expect(new Set(av.map((a) => a.tipo))).toEqual(new Set(TIPOS_COMPROBACION));
-    expect(av.every((a) => a.partes === 4 && a.hecho <= a.total)).toBe(true);
+    expect(av.every((a) => a.partes === TIPOS_COMPROBACION.length && a.hecho <= a.total)).toBe(true);
     const parciales = av.filter((a) => a.parcial);
     expect(parciales.map((a) => a.tipo)).toEqual([...TIPOS_COMPROBACION]);
     expect(parciales[parciales.length - 1]!.parcial).toEqual(propuesto.armado);

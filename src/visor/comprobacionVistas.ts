@@ -40,7 +40,7 @@ const rect = (u0: number, u1: number, z0: number, z1: number): Vec2[] => [
 
 const valor = (p: FichaComprobacion) => (p.aprovechamiento === null ? "—" : numeroFijo(p.aprovechamiento, 2));
 
-const NOMBRE: Record<TipoComprobacion, string> = { pilares: "los tramos de pilar", vigas: "los vanos de las vigas", losas: "las losas", punzonamiento: "el punzonamiento junto a cada pilar" };
+const NOMBRE: Record<TipoComprobacion, string> = { pilares: "los tramos de pilar", vigas: "los vanos de las vigas", losas: "las losas", punzonamiento: "el punzonamiento junto a cada pilar", zapatas: "las zapatas" };
 
 /** Lo que una ficha dice de sí misma en un extremo rotulado. */
 const extremo = (p: FichaComprobacion, punto: Vec2): ExtremoRotulado => ({
@@ -165,6 +165,19 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
       const mayor = cs.reduce<(typeof cs)[number] | null>((m, c) => (!m || c.b - c.a > m.b - m.a ? c : m), null);
       if (mayor) anotar(p, cs.map((c) => rect(c.a, c.b, c.z - c.e, c.z)), [(mayor.a + mayor.b) / 2, mayor.z - mayor.e / 2], `${p.pieza} ${valor(p)}`);
     }
+  } else if (tipo === "zapatas") {
+    // CO5: la zapata debajo de la base de su pilar (la cota de su planta es su cara superior), cortada por el plano
+    for (const p of fichas) {
+      const g = p.geometria.tipo === "zapatas" ? p.geometria : undefined;
+      const h = p.armado.tipo === "zapatas" ? p.armado.armado?.h : undefined;
+      const z = cotaDe(p.planta);
+      if (!g?.contorno || h === undefined || z === null) continue;
+      const ws = g.contorno.map(ww);
+      if (Math.min(...ws) > prof || Math.max(...ws) < -prof) continue;
+      const us = g.contorno.map(uu);
+      const [a, b] = [Math.min(...us), Math.max(...us)];
+      anotar(p, [rect(a, b, z - h, z)], [(a + b) / 2, z - h / 2], `${p.pieza} ${valor(p)}`);
+    }
   } else {
     // La unión: la losa de la planta cortada, de 2·d antes de la cara del pilar a 2·d después
     for (const p of fichas) {
@@ -193,7 +206,7 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
       tituloLeyenda: "Aprovechamiento (la comprobación que manda)",
       notas: [
         "Rótulo: el aprovechamiento de la comprobación que manda (la que no cumple, si la hay; si no, la de agotamiento más alta). Todas, en la ficha de cada pieza.",
-        ...(tipo === "vigas" ? ["Cada vano, entre las caras de sus apoyos."] : tipo === "punzonamiento" ? ["De cada unión, la losa cortada a 2·d de las caras del pilar (el perímetro crítico, visto en el plano)."] : []),
+        ...(tipo === "vigas" ? ["Cada vano, entre las caras de sus apoyos."] : tipo === "zapatas" ? ["Cada zapata, bajo la base de su pilar, con su canto."] : tipo === "punzonamiento" ? ["De cada unión, la losa cortada a 2·d de las caras del pilar (el perímetro crítico, visto en el plano)."] : []),
         ...(!usadas.size ? [`El plano no ve ninguna parte de ${NOMBRE[tipo]}.`] : []),
         ...base.notas,
       ],
@@ -216,7 +229,7 @@ export interface ClasesSolido {
   notas: string[];
 }
 
-export function clasesSolido(s: Sesion, tipo: Exclude<TipoComprobacion, "punzonamiento">, armado: ArmadoProyecto | undefined, sol: Solido): Resultado<ClasesSolido> {
+export function clasesSolido(s: Sesion, tipo: Exclude<TipoComprobacion, "punzonamiento" | "zapatas">, armado: ArmadoProyecto | undefined, sol: Solido): Resultado<ClasesSolido> {
   const r = alDia(s, tipo, armado);
   if (!r.valido) return r;
   const f = s.proyecto.modelo;

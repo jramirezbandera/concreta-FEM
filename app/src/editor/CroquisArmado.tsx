@@ -9,7 +9,7 @@
  * comprobaciones; aquí sólo se pinta.
  */
 import type { CSSProperties, ReactNode } from "react";
-import { areaDe, barrasDe, ramasDe, textoBarrasForjado, textoCercosPilar, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraForjado, type ArmaduraPunzonamiento, type BarrasCara, type BarrasForjado, type CercosViga } from "../../../src/comprobaciones/armado.ts";
+import { areaDe, barrasDe, ramasDe, textoBarrasForjado, textoCercosPilar, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraForjado, type ArmaduraPunzonamiento, type BarrasCara, type BarrasForjado, type BarrasZapata, type CercosViga, type Zapata } from "../../../src/comprobaciones/armado.ts";
 import { alzadoPilar, alzadoVano, seccionPilarArmada, seccionVigaArmada, ZONAS_VANO, type AlzadoPilar, type GrupoBarras, type SeccionArmada, type ZonaVano } from "../../../src/comprobaciones/dibujoArmado.ts";
 import type { DatosEsfuerzosArmado, GeometriaParte, PuntoEsfuerzo } from "../../../src/visor/comprobaciones.ts";
 import { fmt } from "../fmt.ts";
@@ -567,6 +567,134 @@ export function CroquisPunzonamiento({ g, armado, activo }: { g: Extract<Geometr
           <span className="ca-dato">Sin armadura de punzonamiento.</span>
         )}
         {!interior && <span className="ca-dato">Pilar de {g.posicion}: los perímetros se cortan en el borde de la losa (aquí, enteros).</span>}
+      </figcaption>
+    </figure>
+  );
+}
+
+/** Las barras de una dirección de una parrilla de zapata, si valen (Ø y separación). */
+const barrasZapata = (b: Partial<BarrasZapata> | undefined): b is BarrasZapata => !!b && typeof b.diametro === "number" && b.diametro > 0 && typeof b.separacion === "number" && b.separacion > 0;
+
+/** Dónde va cada barra de una dirección a lo largo de un ancho (mm): de recubrimiento a recubrimiento, cada separación como mucho. */
+function posicionesBarras(ancho: number, rec: number, sep: number): number[] {
+  const libre = ancho - 2 * rec;
+  if (!(libre > 0)) return [];
+  const n = Math.min(60, Math.floor(libre / sep + 1e-9) + 1);
+  return n > 1 ? Array.from({ length: n }, (_, i) => rec + (i * libre) / (n - 1)) : [ancho / 2];
+}
+
+/**
+ * CO5: la zapata de un pilar, a escala: su planta (B × L, con el pilar donde lo ponen sus linderos y
+ * las barras de sus parrillas) y su sección según x (el canto, con las barras). Sigue a lo que se escribe.
+ */
+export function CroquisZapata({ g, armado, recubrimiento, activo }: { g: Extract<GeometriaParte, { tipo: "zapatas" }>; armado: Partial<Zapata> | undefined; recubrimiento: number; activo: string | null }) {
+  const [W, H] = [520, 250];
+  const [svg, letra] = useLetra(W);
+  const B = (armado?.B ?? 0) * 1000;
+  const L = (armado?.L ?? 0) * 1000;
+  const hz = (armado?.h ?? 0) * 1000;
+  const p = g.pilar;
+  if (!(B > 0 && L > 0) || !p) return <div className="croquis croquis-vacio">{p ? "Sin dimensiones: escriba B, L y el canto, o «Proponer»." : "La sección del pilar no es rectangular ni circular: la zapata no se dibuja."}</div>;
+  // El pilar respecto a la esquina de la zapata (lo de `contornoZapata`, al revés), mm
+  let [px, py] = [B / 2, L / 2];
+  for (const l of g.linderos) {
+    const s = l[0] === "+" ? 1 : -1;
+    if (l[1] === "x") px = B / 2 + s * (B / 2 - p.cx / 2);
+    else py = L / 2 + s * (L / 2 - p.cy / 2);
+  }
+  const rec = recubrimiento;
+  const inf = armado?.inferior;
+  const sup = armado?.superior;
+  // La planta, a la izquierda; la sección según x, a la derecha
+  const [wp, hp] = [250, 214];
+  const k = Math.min((wp - 50) / B, (hp - 44) / L);
+  const [ox, oy] = [30 + (wp - 50 - B * k) / 2, 18 + (hp - 44 - L * k) / 2];
+  const X = (x: number) => ox + x * k;
+  const Y = (y: number) => oy + (L - y) * k;
+  const discontinua = (cara: "inferior" | "superior") => (cara === "superior" ? { strokeWidth: 1, strokeDasharray: "4 3" } : { strokeWidth: 1 });
+  const lineasPlanta = (cara: "inferior" | "superior") => {
+    const pz = cara === "inferior" ? inf : sup;
+    const r: ReactNode[] = [];
+    if (!pz) return r;
+    if (barrasZapata(pz.x)) for (const y of posicionesBarras(L, rec, pz.x.separacion)) r.push(<line key={`${cara}x${y}`} x1={X(rec)} x2={X(B - rec)} y1={Y(y)} y2={Y(y)} className="ca-linea" data-grupo={cara} data-activo={es(activo, [`${cara}.x`])} style={discontinua(cara)} />);
+    if (barrasZapata(pz.y)) for (const x of posicionesBarras(B, rec, pz.y.separacion)) r.push(<line key={`${cara}y${x}`} x1={X(x)} x2={X(x)} y1={Y(rec)} y2={Y(L - rec)} className="ca-linea" data-grupo={cara} data-activo={es(activo, [`${cara}.y`])} style={discontinua(cara)} />);
+    return r;
+  };
+  // La sección según x: B de ancho y el canto, con el arranque del pilar encima
+  const [x0s, ws, hs] = [wp + 20, W - wp - 30, 210];
+  const alto = hz > 0 ? hz : Math.min(B, L) / 4;
+  const ks = Math.min((ws - 50) / B, (hs - 70) / (alto * 1.4));
+  const [sx, sy] = [x0s + (ws - 20 - B * ks) / 2, 30 + alto * 0.4 * ks];
+  const SX = (x: number) => sx + x * ks;
+  const SY = (z: number) => sy + (alto - z) * ks;
+  const puntos = (cara: "inferior" | "superior") => {
+    const pz = cara === "inferior" ? inf : sup;
+    if (!pz || !barrasZapata(pz.x) || !barrasZapata(pz.y)) return null;
+    const [dx, dy] = [pz.x.diametro, pz.y.diametro];
+    // Las de x, más afuera (enteras en la sección); las de y, cortadas, por dentro
+    const zx = cara === "inferior" ? rec + dx / 2 : alto - rec - dx / 2;
+    const zy = cara === "inferior" ? rec + dx + dy / 2 : alto - rec - dx - dy / 2;
+    return (
+      <g key={cara}>
+        <line x1={SX(rec)} x2={SX(B - rec)} y1={SY(zx)} y2={SY(zx)} className="ca-linea" data-grupo={cara} data-activo={es(activo, [`${cara}.x`])} />
+        {posicionesBarras(B, rec, pz.y.separacion).map((x) => (
+          <circle key={x} cx={SX(x)} cy={SY(zy)} r={Math.max((dy * ks) / 2, 1.6)} className="ca-barra" data-grupo={cara} data-activo={es(activo, [`${cara}.y`])} />
+        ))}
+      </g>
+    );
+  };
+  const t = (b: Partial<BarrasZapata> | undefined) => (barrasZapata(b) ? `Ø${b.diametro}/${b.separacion}` : "—");
+  return (
+    <figure className="croquis" data-croquis-armado="zapatas">
+      <svg ref={svg} style={letra} viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label="Planta y sección de la zapata con sus parrillas">
+        <text x={wp / 2 + 5} y={11} textAnchor="middle" className="ca-titulo">
+          Planta
+        </text>
+        <rect x={X(0)} y={Y(L)} width={B * k} height={L * k} className="cq-hormigon" data-activo={es(activo, ["B", "L"])} />
+        {lineasPlanta("inferior")}
+        {lineasPlanta("superior")}
+        {p.circular ? <circle cx={X(px)} cy={Y(py)} r={(p.cx * k) / 2} className="cq-hormigon ca-pilar" /> : <rect x={X(px - p.cx / 2)} y={Y(py + p.cy / 2)} width={p.cx * k} height={p.cy * k} className="cq-hormigon ca-pilar" />}
+        {/* Los linderos: el borde de la zapata enrasado con la cara del pilar */}
+        {g.linderos.map((l) => {
+          const s = l[0] === "+";
+          const [a, b] = l[1] === "x" ? [[X(s ? B : 0), Y(0)], [X(s ? B : 0), Y(L)]] : [[X(0), Y(s ? L : 0)], [X(B), Y(s ? L : 0)]];
+          return <line key={l} x1={a![0]} y1={a![1]} x2={b![0]} y2={b![1]} className="ca-lindero" />;
+        })}
+        <g className="cq-cota">
+          <path d={`M${X(0)} ${Y(0) + 6}v8M${X(B)} ${Y(0) + 6}v8M${X(0)} ${Y(0) + 10}H${X(B)}`} />
+          <text x={X(B / 2)} y={Y(0) + 23} textAnchor="middle">
+            B = {cm(B)}
+          </text>
+          <path d={`M${X(0) - 6} ${Y(0)}h-8M${X(0) - 6} ${Y(L)}h-8M${X(0) - 10} ${Y(0)}V${Y(L)}`} />
+          <text x={X(0) - 15} y={Y(L / 2)} textAnchor="middle" transform={`rotate(-90 ${X(0) - 15} ${Y(L / 2)})`}>
+            L = {cm(L)}
+          </text>
+        </g>
+        <text x={x0s + ws / 2} y={11} textAnchor="middle" className="ca-titulo">
+          Sección según x
+        </text>
+        <rect x={SX(px - p.cx / 2)} y={SY(alto) - alto * 0.35 * ks} width={p.cx * ks} height={alto * 0.35 * ks} className="cq-hormigon ca-pilar" />
+        <rect x={SX(0)} y={SY(alto)} width={B * ks} height={alto * ks} className="cq-hormigon" data-activo={es(activo, ["h"])} />
+        {puntos("inferior")}
+        {puntos("superior")}
+        <g className="cq-cota">
+          <path d={`M${SX(B) + 6} ${SY(0)}h8M${SX(B) + 6} ${SY(alto)}h8M${SX(B) + 10} ${SY(0)}V${SY(alto)}`} />
+          <text x={SX(B) + 23} y={SY(alto / 2)} textAnchor="middle" transform={`rotate(-90 ${SX(B) + 23} ${SY(alto / 2)})`}>
+            {hz > 0 ? `h = ${cm(hz)}` : "h = ?"}
+          </text>
+        </g>
+      </svg>
+      <figcaption>
+        <Entrada grupo="inferior" activo={es(activo, ["inferior.x", "inferior.y"])}>
+          Inferior: x {t(inf?.x)}, y {t(inf?.y)}
+        </Entrada>
+        {sup && (
+          <Entrada grupo="superior" activo={es(activo, ["superior.x", "superior.y"])}>
+            Superior: x {t(sup.x)}, y {t(sup.y)}
+          </Entrada>
+        )}
+        <span className="ca-dato">Recubrimiento {rec} mm; las de x, paralelas a B, van debajo.</span>
+        {g.linderos.length > 0 && <span className="ca-dato">En trazo grueso, {g.linderos.length === 1 ? "el lindero" : "los linderos"}: el borde enrasado con la cara del pilar.</span>}
       </figcaption>
     </figure>
   );

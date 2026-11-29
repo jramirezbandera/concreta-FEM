@@ -149,8 +149,8 @@ function Montada({ reg }: { reg: Registro }) {
 }
 
 /** `pestana`: la que se pulsa al entrar (por defecto, Pilares; null, ninguna: se elige cualquier pieza). */
-function montar(automatico = false, pestana: string | null = "Pilares", entrada?: string[]): Registro & { desmontar: () => void } {
-  const reg: Registro & { desmontar: () => void } = { automatico, pedidos: [], ediciones: [], elegidos: [], proyecto: inicial, desmontar() {}, ...(entrada ? { entrada } : {}) };
+function montar(automatico = false, pestana: string | null = "Pilares", entrada?: string[], proyecto: Proyecto = inicial): Registro & { desmontar: () => void } {
+  const reg: Registro & { desmontar: () => void } = { automatico, pedidos: [], ediciones: [], elegidos: [], proyecto, desmontar() {}, ...(entrada ? { entrada } : {}) };
   // El panel de abajo recuerda su pestaña: cada prueba empieza en la tabla
   localStorage.clear();
   const { unmount } = render(
@@ -490,5 +490,68 @@ describe("CO6 · DOM: Comprobación", () => {
       // El borrador era del otro vano: aquí vuelve a dibujarse lo del proyecto
       await waitFor(() => expect([...document.querySelectorAll("[data-despiece-portico] [data-barra] .dp-rotulo")].map((x) => x.textContent)).toEqual(d.barras.map((b) => `${b.n}Ø${b.diametro} L=${fmt(b.largo, 2)}`)), { timeout: 60_000 });
     }
+  }, 240_000);
+});
+
+describe("CO5 · DOM: las zapatas en Comprobación", () => {
+  const conTerreno = (): Proyecto => ({ ...inicial, obra: { terreno: { tensionAdmisible: 250 } } });
+
+  it("sin la tensión admisible, la pestaña lo dice con el acceso a Datos de la obra, y «toda la obra» no las propone", async () => {
+    const reg = montar(false, "Zapatas");
+    await waitFor(() => expect(filasTabla().length).toBeGreaterThan(0), { timeout: 60_000 });
+    expect(document.querySelector("[data-tabla-comprobacion] [data-sin-tension], [data-sin-tension]")).toBeTruthy();
+    expect(filasTabla().every((tr) => celdas(tr).at(-1) === "Sin armado")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Toda la obra" }));
+    await waitFor(() => expect(reg.pedidos.some((p) => p.tipo === "armar")).toBe(true));
+    const armar = reg.pedidos.find((p) => p.tipo === "armar")!;
+    expect(armar.tipo === "armar" && armar.tipos.includes("zapatas")).toBe(false);
+    await waitFor(() => expect(reg.ediciones.length).toBe(1), { timeout: 120_000 });
+    reg.desmontar();
+  }, 240_000);
+
+  it("con el terreno de la obra: «Todo» las propone, la tabla es la del worker, y el banco dibuja la zapata y la cambia", async () => {
+    const reg = montar(false, "Zapatas", undefined, conTerreno());
+    await waitFor(() => expect(filasTabla().length).toBeGreaterThan(0), { timeout: 60_000 });
+    expect(document.querySelector("[data-sin-tension]")).toBeNull();
+    // El terreno va en el pedido
+    expect(reg.pedidos.some((p) => p.tipo === "comprobaciones" && p.de === "zapatas" && p.obraZapatas?.terreno?.tensionAdmisible === 250)).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Todo" }));
+    await waitFor(() => expect(reg.ediciones.length).toBe(1), { timeout: 120_000 });
+    const zapatas = reg.proyecto.armado!.zapatas!;
+    expect(Object.keys(zapatas).length).toBe(filasTabla().length);
+    const con = await pedir<DatosComprobaciones>({ tipo: "comprobaciones", de: "zapatas", armado: { zapatas }, obraZapatas: { terreno: { tensionAdmisible: 250 } } });
+    await waitFor(() => expect(celdas(filasTabla()[0]!)[3]).toBe(con.partes[0]!.texto), { timeout: 60_000 });
+    filasTabla().forEach((tr, i) => {
+      const c = celdas(tr);
+      const p = con.partes[i]!;
+      expect(c[0]).toBe(p.pieza);
+      expect(c[1]).toBe(p.parte);
+      expect(c[2]).toBe(p.planta);
+      expect(c[4]).toBe(p.aprovechamiento === null ? "—" : fmt(p.aprovechamiento, 2));
+    });
+    // El banco: el croquis de la zapata, su posición (de Modelo) y su formulario
+    const p0 = con.partes[0]!;
+    fireEvent.doubleClick(filasTabla()[0]!);
+    await waitFor(() => expect(document.querySelector('[data-banco-armado] [data-croquis-armado="zapatas"]')).toBeTruthy(), { timeout: 60_000 });
+    expect(document.querySelector("[data-posicion-zapata]")!.textContent).toContain("Su posición, en Modelo");
+    const B = screen.getByLabelText("Dimensiones: B (m)") as HTMLInputElement;
+    expect(B.value).toBe(String(zapatas[p0.pieza]!.B).replace(".", ","));
+    const lineas = () => document.querySelectorAll('[data-croquis-armado="zapatas"] line.ca-linea').length;
+    const antes = lineas();
+    expect(antes).toBeGreaterThan(0);
+    // Más grande: el dibujo lo sigue sin aplicarlo, y «Aplicar» lo guarda
+    fireEvent.change(B, { target: { value: "4" } });
+    await waitFor(() => expect(lineas()).toBeGreaterThan(antes));
+    expect(reg.ediciones.length).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+    expect(reg.ediciones.length).toBe(2);
+    expect(document.querySelector("[data-banco-armado] .msj.fail")?.textContent ?? "").toBe("");
+    expect(reg.proyecto.armado!.zapatas![p0.pieza]!.B).toBe(4);
+    // «Quitar» deja la zapata sin medidas (y su posición, si la tuviera)
+    fireEvent.click(screen.getByRole("button", { name: "Quitar" }));
+    expect(reg.ediciones.length).toBe(3);
+    expect(reg.proyecto.armado!.zapatas?.[p0.pieza]).toBeUndefined();
+    await waitFor(() => expect(document.querySelector("[data-estado-ficha]")!.textContent).toBe("Sin armado"), { timeout: 60_000 });
+    reg.desmontar();
   }, 240_000);
 });

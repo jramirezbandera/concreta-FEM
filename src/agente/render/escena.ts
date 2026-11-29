@@ -20,6 +20,11 @@ export type Estilo =
   | "abaco"
   | "abaco-relleno"
   | "abaco-borde"
+  /** CO5: la zapata de un pilar, en la planta donde arranca; sin medidas, con un contorno provisional. */
+  | "zapata"
+  | "zapata-provisional"
+  /** CO5: la viga centradora de una zapata de medianera o de esquina, al pilar interior. */
+  | "centradora"
   | "pano"
   | "pano-viguetas"
   /** Los ejes de los nervios de un reticular, en su zona aligerada (por su punto de paso). */

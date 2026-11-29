@@ -20,11 +20,11 @@ import type { Pilares3D } from "./pilares3d.ts";
 import type { Reacciones3D } from "./reacciones3d.ts";
 import type { Cargas3D } from "./cargas3d.ts";
 import type { DatosArmado, DatosFranja } from "./franjas.ts";
-import type { DatosArmado as DatosArmadoObra } from "../comprobaciones/armado.ts";
+import type { DatosArmado as DatosArmadoObra, Zapata } from "../comprobaciones/armado.ts";
 import type { Armadura, FiltroArmado } from "../agente/render/armado.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { CaraDibujada } from "./armadoPlanta.ts";
-import type { DatosArmar, DatosComprobaciones, DatosEsfuerzosArmado, DatosPortico, FichaComprobacion, PedidoArmar, ProgresoTarea, TipoComprobacion } from "./comprobaciones.ts";
+import type { DatosArmar, DatosComprobaciones, DatosEsfuerzosArmado, DatosPortico, FichaComprobacion, ObraZapatas, PedidoArmar, ProgresoTarea, TipoComprobacion } from "./comprobaciones.ts";
 import type { DatosModal, DatosSegundoOrden, DatosSismo, DatosViento } from "./programa.ts";
 import type { ClasesSolido } from "./comprobacionVistas.ts";
 import type { CargasAlzado, ComprobacionAlzado, ExtrasAlzado, Objetivo2D, DeformadaPedido, DiagramasAlzado, EleccionCombinaciones, EstadoSesion, FuenteEscena, PedidoDiagramas3D, PedidoArmado3D, PedidoIsovalores3D, PedidoPilares3D, PedidoValorArmado, PedidoValorLamina, PlanoPedido, ReaccionesAlzado, ValorLamina, VistaPlanta } from "./sesion.ts";
@@ -59,7 +59,8 @@ export type Pedido =
   | { tipo: "alambrico" }
   /** El 3D sólido: las secciones extruidas, con sus aristas (I3). */
   /** `casetones: false`: los reticulares, sin sus casetones (como una maciza de su canto). */
-  | { tipo: "solido"; casetones?: false }
+  /** CO5: `zapatas`, las del proyecto (`armado.zapatas`, en el pedido como el armado). */
+  | { tipo: "solido"; casetones?: false; zapatas?: Record<string, Zapata> }
   | { tipo: "objeto"; id: string }
   | { tipo: "losas"; planta: string; campo: Campo; combinaciones: EleccionCombinaciones; escala?: EscalaMapa; malla?: boolean; envolvente?: Envolvente }
   | { tipo: "valor-punto"; planta: string; campo: Campo; combinaciones: EleccionCombinaciones; x: number; y: number; escala?: EscalaMapa; envolvente?: Envolvente }
@@ -93,7 +94,7 @@ export type Pedido =
   /** CO6 (§8.21): el punzonamiento en el 3D: el perímetro crítico y los de cercos de cada unión, en todas las plantas. */
   | { tipo: "punzonamiento-3d"; armado?: ArmadoProyecto; datos?: DatosArmadoObra }
   /** VC3: la clase de aprovechamiento de cada triángulo del sólido (el del pedido `solido` con los mismos `casetones`). */
-  | { tipo: "comprobacion-solido"; de: Exclude<TipoComprobacion, "punzonamiento">; armado?: ArmadoProyecto; datos?: DatosArmadoObra; casetones?: false }
+  | { tipo: "comprobacion-solido"; de: Exclude<TipoComprobacion, "punzonamiento" | "zapatas">; armado?: ArmadoProyecto; datos?: DatosArmadoObra; casetones?: false }
   /** `provisional`: sin el peso propio calculado, para enseñarla antes (luego se pide sin él). */
   | { tipo: "revision"; provisional?: boolean }
   /** Adelanta la recuperación SPR de una planta (la primera vez cuesta ~0,3 s en el edificio objetivo). */
@@ -107,8 +108,9 @@ export type Pedido =
   | { tipo: "segundo-orden" }
   /** CO6: la tabla de comprobaciones de un tipo de pieza con el armado dado, la ficha de una parte y el armado que proponen las tablas. */
   /** `datos`: los de armado de la obra (`obra.armado`) con los que se comprueba desde ese pedido (`Sesion.datosArmado`); sin ellos, los de la sesión. */
-  | { tipo: "comprobaciones"; de: TipoComprobacion; armado?: ArmadoProyecto; datos?: DatosArmadoObra }
-  | { tipo: "comprobacion"; de: TipoComprobacion; clave: string; armado?: ArmadoProyecto; datos?: DatosArmadoObra }
+  /** `obraZapatas` (CO5): el terreno y el hormigón de las zapatas de la obra, igual que `datos`. */
+  | { tipo: "comprobaciones"; de: TipoComprobacion; armado?: ArmadoProyecto; datos?: DatosArmadoObra; obraZapatas?: ObraZapatas }
+  | { tipo: "comprobacion"; de: TipoComprobacion; clave: string; armado?: ArmadoProyecto; datos?: DatosArmadoObra; obraZapatas?: ObraZapatas }
   /** CO6 (§8.13): el pórtico de una viga (las vigas alineadas con ella), para su despiece. No depende del armado. */
   | { tipo: "portico"; viga: string; datos?: DatosArmadoObra }
   /** §8.14: las envolventes de ELU para dibujarlas con el armado: las de un pórtico (My, Vz) o las de un tramo de pilar. */

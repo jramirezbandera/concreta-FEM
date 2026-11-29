@@ -71,6 +71,14 @@ export const IcAbacos = icono(
     <rect x="10.5" y="10.5" width="3" height="3" fill="currentColor" />
   </>,
 );
+/** CO5: la zapata, en alzado: el pilar sobre un bloque ancho y bajo. */
+export const IcZapata = icono(
+  <>
+    <path d="M10 3h4v10h-4z" fill="currentColor" fillOpacity={0.35} />
+    <path d="M4 13h16v5H4z" />
+    <path d="M2 21h20" strokeWidth={1} />
+  </>,
+);
 /** Vigas de borde: la planta de un forjado con su contorno grueso (el zuncho) y la losa dentro. */
 export const IcVigaBorde = icono(
   <>
