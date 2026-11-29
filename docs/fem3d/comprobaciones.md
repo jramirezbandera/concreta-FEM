@@ -1210,6 +1210,24 @@ A petición del usuario, de lo que salió al adaptar el banco de CO6 (`auditoria
 - **Lo que cambia** (`validacion/co/out_cambiosCercosTraccion.txt`, de `cambiosCercosTraccion.ts`): en las tres referencias congeladas de CO1, una fila. En P1 de la vivienda en la cubierta, la separación de los cercos la manda ahora el centro (cØ6/180: 1,00, cumple justo) y no el pie (/100: 0,56). Ningún armado propuesto cambia y nada deja de cumplir. Referencia regenerada a sabiendas.
 - **Validación:** la prueba «CO1-g» de `comprobar/pilares.test.ts` (el centro en tracción con los cercos a 400 mm no cumple y lo manda el centro; a 150, cumple; todo el tramo en tracción, la zona densificada de la cabeza, sin llamadas de demanda), que falla con el código de antes; las 889 pruebas de `src/comprobaciones` y de `src/visor/comprobaciones.test.ts`, la de la CLI y la de la app, y el banco de CO6.
 
+### 8.32 CO6-k: los refuerzos de las losas no cruzan un hueco ni salen de la losa (2026-11-29)
+
+De la prueba de uso con la retícula con núcleo de la app (un hueco de 6 × 5 m rodeado de muros): la propuesta ponía un refuerzo superior según X de 8,20 m de cara a cara del hueco, por encima de él, otro según Y de 6,40 m, y los de las caras del hueco entraban en él 0,95 m; en planta, el rótulo y la marca del refuerzo caían en medio del hueco.
+
+- **La causa, en tres sitios:**
+  - las zonas de AB (`zonasRefuerzo`) unen dos estaciones seguidas de una franja aunque sus tramos no se toquen (la regla de las dos caras de un pilar), y las dos caras de un hueco que tapa la franja son estaciones seguidas;
+  - el despiece alargaba cada zona hasta el borde de la losa a lo largo de la franja (`Franja.s0`, `s1`), sin mirar los huecos;
+  - una zona con franjas de largos distintos (un contorno en L, o las franjas que el hueco tapa sólo en parte) tomaba el mayor, así que el rectángulo salía de la losa en la más corta.
+- **El arreglo:**
+  - `tramosFranja` (`compilador/franjas.ts`): los trozos de losa a lo largo de una franja, sin los huecos que tapan su banda entera (uno que la tapa en parte no la parte). Cada estación de las demandas lleva el suyo (`EstacionLosa.enLosa`) y su [a, b] no sale de él; también los tramos de los mapas de AB (`TramoArmado.enLosa`);
+  - `zonasRefuerzo` no une dos estaciones seguidas de trozos distintos;
+  - al proponer, cada zona se parte por el trozo de sus estaciones y, dentro de un trozo, por franjas seguidas (una zona que rodea el hueco por las franjas que pasan a su lado da un refuerzo a cada lado, no uno que lo tape);
+  - el despiece alarga cada pieza sólo hasta donde llega la losa en todas sus franjas (lo común de sus trozos) y no une por la holgura dos piezas si lo que cubren entre las dos sale de la losa de alguna;
+  - en planta (`visor/armadoPlanta.ts`), si el medio de un refuerzo cae fuera de la losa, la marca, la línea de reparto y el rótulo van al medio del trozo más largo de su barra que queda en ella. Las líneas ya se recortaban con la losa.
+- **Lo que queda:** el refuerzo de una franja que el hueco tapa en parte sigue siendo un rectángulo de esa franja (la granularidad de la comprobación), y se dibuja recortado con la losa.
+- **Lo que cambia** (`validacion/co/out_cambiosHuecos.txt`, de `cambiosHuecos.ts`): en las referencias congeladas de CO3, sólo L-CUB de la vivienda (contorno en L): dos refuerzos que salían de la losa por la franja más corta se parten en cuatro que quedan dentro; lo que cubren los refuerzos, de 215,5 a 176,2 m²; cumple igual y la base no cambia. CO4, igual. Referencia de CO3 regenerada a sabiendas. En la retícula con núcleo, 19 refuerzos en vez de 16, ninguno sobre el hueco, y cumple.
+- **Validación:** `armar/huecos.test.ts` (los trozos de una franja con un hueco a mano; en la retícula con núcleo, ningún refuerzo entra en el hueco por una franja que el hueco tapa entera, y lo propuesto cumple; falla con el código de antes), las 908 pruebas de `src/comprobaciones`, `src/agente/refuerzos`, `src/agente/render/armado` y `src/visor`, y a mano en la app con la retícula con núcleo.
+
 ### 8.33 CO5, las zapatas aisladas, y su entrada en la app (2026-11-29)
 
 CO5 estaba hecha en el código desde el 2026-11-22 (commit `fc7719b`, «en curso») y el 2026-11-24 (`dde78b7`), sin su sección: aquí está lo que hace, y lo que le faltaba, que era la app (decisión del usuario: «Modelo y Comprobación»).

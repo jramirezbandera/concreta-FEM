@@ -187,6 +187,38 @@ export function tramosRecta(region: Region, d: Vec2, n: Vec2, s: number, eps = 1
 }
 
 /**
+ * Los trozos de la losa a lo largo de una franja: los intervalos de s (= p·d) en los que su banda
+ * [t0, t1] toca la región (el contorno sin sus huecos), fundidos y por s creciente. Un hueco que
+ * tapa la banda entera la parte; uno que tapa sólo una parte, no (las barras siguen por su lado).
+ * Se mira en los bordes de la banda, en la t de cada vértice que cae dentro y entre ellas.
+ */
+export function tramosFranja(region: Region, f: Pick<Franja, "d" | "n" | "t0" | "t1">): [number, number][] {
+  const eps = 1e-6 * Math.max(1, f.t1 - f.t0);
+  const ts = [f.t0 + eps, f.t1 - eps];
+  for (const p of [region.contorno, ...region.huecos])
+    for (const v of p) {
+      const t = v[0] * f.n[0] + v[1] * f.n[1];
+      if (t > f.t0 + eps && t < f.t1 - eps) ts.push(t - eps, t + eps);
+    }
+  ts.sort((a, b) => a - b);
+  const lineas = ts.flatMap((t, i) => (i + 1 < ts.length ? [t, (t + ts[i + 1]!) / 2] : [t]));
+  const iv = lineas.flatMap((t) => tramosRecta(region, f.n, f.d, t)).sort((x, y) => x[0] - y[0]);
+  const r: [number, number][] = [];
+  for (const [a, b] of iv) {
+    const u = r[r.length - 1];
+    if (u && a <= u[1] + 1e-9) u[1] = Math.max(u[1], b);
+    else r.push([a, b]);
+  }
+  return r;
+}
+
+/** El trozo de `tramosFranja` en el que cae s (a 1e-6), o null. */
+export function trozoEn(trozos: readonly [number, number][], s: number): [number, number] | null {
+  for (const t of trozos) if (s >= t[0] - 1e-6 && s <= t[1] + 1e-6) return t;
+  return null;
+}
+
+/**
  * Como `tramosRecta`, sin lo que cae dentro del ancho de las vigas (fase LV: no es losa). Los anchos
  * son polígonos convexos: la recta corta cada uno en un intervalo.
  */

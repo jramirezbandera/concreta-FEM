@@ -32,7 +32,7 @@ import { conjuntoCombinaciones } from "../../agente/combinaciones.ts";
 import { abacosDe } from "../../compilador/abacos.ts";
 import type { Consultas, Respuesta } from "../../compilador/consultas.ts";
 import type { Material, Vec2 } from "../../compilador/fisico.ts";
-import { PASO_ESTACIONES, type Franja } from "../../compilador/franjas.ts";
+import { PASO_ESTACIONES, tramosFranja, trozoEn, type Franja } from "../../compilador/franjas.ts";
 import type { Diagnostico } from "../../motor/diagnosticos.ts";
 import type { ArmaduraForjado } from "../armado.ts";
 import { agotar, type Paso } from "../pasos.ts";
@@ -63,6 +63,11 @@ export interface EstacionLosa {
   b: number;
   t0: number;
   t1: number;
+  /**
+   * El trozo de losa a lo largo de su franja en el que está (`tramosFranja`: sin los huecos que tapan
+   * su banda), m. [a, b] no sale de él, y un refuerzo que la cubre tampoco: no cruza un hueco.
+   */
+  enLosa: [number, number];
   /** La sección que trabaja: la losa maciza, el nervio de un reticular o su ábaco (macizo). */
   seccion: SeccionLosa;
   /** Ancho que lleva un nervio, m: el de la franja o, en el metro de un pilar, el de su ventana. 1 en una maciza y en un ábaco. */
@@ -218,10 +223,12 @@ function* calcularDemandasLosa(q: Consultas, id: string): Generator<Paso, Respue
       const cerca = pilaresPlanta
         .map((x) => ({ s: x.p[0] * f.d[0] + x.p[1] * f.d[1], t: x.p[0] * f.n[0] + x.p[1] * f.n[1], r: x.r + radio }))
         .filter((x) => x.t > f.t0 - x.r && x.t < f.t1 + x.r);
+      const trozos = tramosFranja({ contorno: losa.contorno, huecos: losa.huecos ?? [] }, f);
       es.forEach((e, i) => {
         if (!e.valido) return void sinValor++;
-        const a = Math.max(i > 0 ? (es[i - 1]!.s + e.s) / 2 : f.s0, e.s - PASO_ESTACIONES);
-        const b = Math.min(i + 1 < es.length ? (e.s + es[i + 1]!.s) / 2 : f.s1, e.s + PASO_ESTACIONES);
+        const enLosa = trozoEn(trozos, e.s) ?? [f.s0, f.s1];
+        const a = Math.max(i > 0 ? (es[i - 1]!.s + e.s) / 2 : f.s0, e.s - PASO_ESTACIONES, Math.min(enLosa[0], e.s));
+        const b = Math.min(i + 1 < es.length ? (e.s + es[i + 1]!.s) / 2 : f.s1, e.s + PASO_ESTACIONES, Math.max(enLosa[1], e.s));
         const x = w.valor[i]!;
         const xc = wcp?.valor[i];
         const seccion: SeccionLosa = losa.reticular ? ((e.fraccionAbaco ?? 0) >= FRACCION_ABACO ? "abaco" : "nervio") : "maciza";
@@ -238,6 +245,7 @@ function* calcularDemandasLosa(q: Consultas, id: string): Generator<Paso, Respue
           b,
           t0: f.t0,
           t1: f.t1,
+          enLosa: [enLosa[0], enLosa[1]],
           seccion,
           ancho: seccion === "nervio" ? (e.ventana ? e.ventana[1] - e.ventana[0] : f.ancho) : 1,
           inferior: x.inferior,

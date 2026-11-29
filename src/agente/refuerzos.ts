@@ -19,7 +19,7 @@
 import type { ConjuntoCombinaciones } from "./combinaciones.ts";
 import type { Consultas } from "../compilador/consultas.ts";
 import type { Vec2 } from "../compilador/fisico.ts";
-import { PASO_ESTACIONES, type Franja } from "../compilador/franjas.ts";
+import { PASO_ESTACIONES, tramosFranja, trozoEn, type Franja } from "../compilador/franjas.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { ARMADURAS, baseDe, type ArmadoProyecto, type Armadura } from "./armaduraBase.ts";
 
@@ -41,6 +41,11 @@ export interface TramoArmado {
   v: number;
   comb: string;
   rectangulo: Vec2[];
+  /**
+   * El trozo de losa a lo largo de la franja en el que está (`tramosFranja`). Dos estaciones seguidas
+   * en trozos distintos (un hueco entre ellas) no se unen en una zona.
+   */
+  enLosa?: [number, number];
 }
 
 /** Las franjas de una losa en la dirección de la armadura, con sus tramos (en orden de t y de s). */
@@ -77,16 +82,19 @@ export function franjasTramos(q: Consultas, losas: readonly string[], armadura: 
       const es = g.valor.estaciones;
       const P = (s: number, t: number): Vec2 => [s * f.d[0] + t * f.n[0], s * f.d[1] + t * f.n[1]];
       const tramos: TramoArmado[] = [];
+      const fl = q.fisico.losas?.find((l) => l.id === losa);
+      const trozos = fl ? tramosFranja({ contorno: fl.contorno, huecos: fl.huecos ?? [] }, f) : [[f.s0, f.s1] as [number, number]];
       es.forEach((e, i) => {
         if (!e.valido) return;
-        // Hasta la mitad de sus vecinas, y no más de un paso (junto a un hueco, la vecina no vale)
-        const a = Math.max(i > 0 ? (es[i - 1]!.s + e.s) / 2 : f.s0, e.s - PASO_ESTACIONES);
-        const b = Math.min(i + 1 < es.length ? (e.s + es[i + 1]!.s) / 2 : f.s1, e.s + PASO_ESTACIONES);
+        // Hasta la mitad de sus vecinas, y no más de un paso ni más allá de la losa (junto a un hueco, la vecina no vale)
+        const enLosa = trozoEn(trozos, e.s) ?? [f.s0, f.s1];
+        const a = Math.max(i > 0 ? (es[i - 1]!.s + e.s) / 2 : f.s0, e.s - PASO_ESTACIONES, Math.min(enLosa[0], e.s));
+        const b = Math.min(i + 1 < es.length ? (e.s + es[i + 1]!.s) / 2 : f.s1, e.s + PASO_ESTACIONES, Math.max(enLosa[1], e.s));
         if (!(b > a)) return;
         const x = w.valor[i]!;
         const v = cara === "inferior" ? x.inferior : x.superior;
         const c = cara === "inferior" ? x.combInferior : x.combSuperior;
-        tramos.push({ franja: f.id, losa, estacion: i, s: e.s, a, b, t0: f.t0, t1: f.t1, v, comb: c >= 0 ? conjunto.nombres[c]! : "", rectangulo: [P(a, f.t0), P(b, f.t0), P(b, f.t1), P(a, f.t1)] });
+        tramos.push({ franja: f.id, losa, estacion: i, s: e.s, a, b, t0: f.t0, t1: f.t1, v, comb: c >= 0 ? conjunto.nombres[c]! : "", rectangulo: [P(a, f.t0), P(b, f.t0), P(b, f.t1), P(a, f.t1)], enLosa: [enLosa[0], enLosa[1]] });
       });
       r.push({ franja: f, tramos });
     }
@@ -170,7 +178,12 @@ export function zonasRefuerzo(losa: string, armadura: Armadura, base: number, fs
   };
   sobre.forEach((ts, k) => {
     // Seguidos en la franja: tramos que se tocan, o de estaciones seguidas (entre las caras de un pilar)
-    for (let i = 1; i < ts.length; i++) if (Math.abs(ts[i]!.a - ts[i - 1]!.b) <= JUNTO || ts[i]!.estacion === ts[i - 1]!.estacion + 1) unir(id.get(ts[i - 1]!)!, id.get(ts[i]!)!);
+    // en el mismo trozo de losa (entre las dos caras de un hueco no hay losa)
+    for (let i = 1; i < ts.length; i++) {
+      const [x, y] = [ts[i - 1]!, ts[i]!];
+      if (x.enLosa && y.enLosa && x.enLosa[0] !== y.enLosa[0]) continue;
+      if (Math.abs(y.a - x.b) <= JUNTO || y.estacion === x.estacion + 1) unir(id.get(x)!, id.get(y)!);
+    }
     // Con la franja vecina (la de t mayor), si se tocan y se solapan en s
     const sig = sobre[k + 1];
     if (!sig || Math.abs(franjas[k + 1]!.franja.t0 - franjas[k]!.franja.t1) > JUNTO) return;

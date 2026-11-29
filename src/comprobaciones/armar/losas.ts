@@ -154,7 +154,7 @@ export interface Rectangulo {
   t: [number, number];
 }
 
-/** Una zona que pide refuerzo o cercos: el rectángulo de sus estaciones y hasta dónde llega la losa a lo largo. */
+/** Una zona que pide refuerzo o cercos: el rectángulo de sus estaciones y hasta dónde llega la losa a lo largo (en todas sus franjas, sin cruzar un hueco). */
 export interface PiezaDespiece<E = unknown> {
   nucleo: Rectangulo;
   limite: [number, number];
@@ -196,7 +196,10 @@ export function despiece<E>(piezas: readonly PiezaDespiece<E>[], alarga: (p: Pie
         if (os <= EPS || ot < -EPS) continue;
         const cubren = areaDe(cs[i]!) + areaDe(cs[j]!) - (ot > EPS ? os * ot : 0);
         const deOrigen = ot > EPS && solape(ps[i]!.nucleo.s, ps[j]!.nucleo.s) > EPS;
-        if (deOrigen || areaDe(envuelve(cs[i]!, cs[j]!)) <= holgura * cubren) {
+        // Por la holgura, no si lo que cubren las dos sale de la losa de alguna (un hueco al lado de una)
+        const ns = envuelve(ps[i]!.nucleo, ps[j]!.nucleo).s;
+        const cabe = ns[0] >= Math.max(ps[i]!.limite[0], ps[j]!.limite[0]) - EPS && ns[1] <= Math.min(ps[i]!.limite[1], ps[j]!.limite[1]) + EPS;
+        if (deOrigen || (cabe && areaDe(envuelve(cs[i]!, cs[j]!)) <= holgura * cubren)) {
           par = [i, j];
           break busca;
         }
@@ -204,7 +207,9 @@ export function despiece<E>(piezas: readonly PiezaDespiece<E>[], alarga: (p: Pie
     if (!par) break;
     const [pi, pj] = par;
     const [x, y] = [ps[pi]!, ps[pj]!];
-    const unida: PiezaDespiece<E> = { nucleo: envuelve(x.nucleo, y.nucleo), limite: [Math.min(x.limite[0], y.limite[0]), Math.max(x.limite[1], y.limite[1])], estaciones: [...x.estaciones, ...y.estaciones] };
+    // Hasta donde llegan las dos (no más allá de la losa de ninguna), y al menos lo que cubren
+    const nucleo = envuelve(x.nucleo, y.nucleo);
+    const unida: PiezaDespiece<E> = { nucleo, limite: [Math.min(nucleo.s[0], Math.max(x.limite[0], y.limite[0])), Math.max(nucleo.s[1], Math.min(x.limite[1], y.limite[1]))], estaciones: [...x.estaciones, ...y.estaciones] };
     ps = ps.flatMap((q, i) => (i === pi ? [unida] : i === pj ? [] : [q]));
   }
   const cs = ps.map(extendida);
@@ -276,10 +281,36 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
     const P = (s: number, t: number): Vec2 => [s * dir.d[0] + t * dir.n[0], s * dir.d[1] + t * dir.n[1]];
     const fs: FranjaTramos[] = dir.franjas.map((f) => ({
       franja: f,
-      tramos: (porFranja.get(f.id) ?? []).filter((e) => e.b > e.a).map((e) => ({ franja: f.id, losa: d.losa, estacion: e.indice, s: e.s, a: e.a, b: e.b, t0: e.t0, t1: e.t1, v: fallan.has(e) ? 1 : 0, comb: "", rectangulo: [P(e.a, e.t0), P(e.b, e.t0), P(e.b, e.t1), P(e.a, e.t1)] })),
+      tramos: (porFranja.get(f.id) ?? []).filter((e) => e.b > e.a).map((e) => ({ franja: f.id, losa: d.losa, estacion: e.indice, s: e.s, a: e.a, b: e.b, t0: e.t0, t1: e.t1, v: fallan.has(e) ? 1 : 0, comb: "", rectangulo: [P(e.a, e.t0), P(e.b, e.t0), P(e.b, e.t1), P(e.a, e.t1)], enLosa: e.enLosa })),
     }));
     const enZona = new Set<EstacionLosa>();
-    const zonas = zonasRefuerzo(d.losa, arm, 0.5, fs).map((z) => ({ id: z.id, estaciones: z.tramos.map((t) => de.get(`${t.franja}#${t.estacion}`)!) }));
+    // Cada zona, partida por el trozo de losa de sus estaciones: una que rodea un hueco por una franja que
+    // pasa a su lado (o la franja que el hueco tapa en parte) no hace un refuerzo que lo cruce
+    const zonas = zonasRefuerzo(d.losa, arm, 0.5, fs).flatMap((z) => {
+      const porTrozo = new Map<string, EstacionLosa[]>();
+      for (const t of z.tramos) {
+        const e = de.get(`${t.franja}#${t.estacion}`)!;
+        const k = `${e.enLosa[0]}|${e.enLosa[1]}`;
+        (porTrozo.get(k) ?? porTrozo.set(k, []).get(k)!).push(e);
+      }
+      if (porTrozo.size === 1) return [{ id: z.id, estaciones: [...porTrozo.values()][0]! }];
+      // Y cada trozo, por franjas seguidas (las dos franjas que el hueco tapa en parte, a sus dos lados, no van juntas)
+      const r: { id: string; estaciones: EstacionLosa[] }[] = [];
+      for (const es of porTrozo.values()) {
+        const fr = [...new Set(es.map((e) => e.franja))].map((id) => dir.franjas.find((f) => f.id === id)!).sort((x, y) => x.t0 - y.t0);
+        let grupo = new Set<string>();
+        const cerrar = () => grupo.size && r.push({ id: `${z.id}.${r.length + 1}`, estaciones: es.filter((e) => grupo.has(e.franja)) });
+        fr.forEach((f, i) => {
+          if (i > 0 && Math.abs(f.t0 - fr[i - 1]!.t1) > 1e-9) {
+            cerrar();
+            grupo = new Set();
+          }
+          grupo.add(f.id);
+        });
+        cerrar();
+      }
+      return r;
+    });
     for (const z of zonas) for (const e of z.estaciones) enZona.add(e);
     // Una estación que falla sin tramo que colorear (b ≤ a): su zona, ella sola
     for (const e of dir.estaciones) if (fallan.has(e) && !enZona.has(e)) zonas.push({ id: `${d.losa}:${arm}:${e.franja}@${e.s.toFixed(3)}`, estaciones: [e] });
@@ -290,12 +321,13 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
     const s: [number, number] = [Math.min(...es.map((e) => Math.min(e.a, e.s))), Math.max(...es.map((e) => Math.max(e.b, e.s)))];
     return { s: s[1] > s[0] + EPS ? s : [s[0] - 0.05, s[1] + 0.05], t: [Math.min(...es.map((e) => e.t0)), Math.max(...es.map((e) => e.t1))] };
   };
-  /** La pieza del despiece de unas estaciones de una dirección: su caja y hasta dónde llegan sus franjas. */
-  const piezaDe = (k: 1 | 2, es: EstacionLosa[]): PiezaDespiece<EstacionLosa> => {
-    const suyas = new Set(es.map((e) => e.franja));
-    const fs = d.direcciones[k - 1]!.franjas.filter((f) => suyas.has(f.id));
+  /**
+   * La pieza del despiece de unas estaciones de una dirección: su caja y hasta dónde llega la losa a lo
+   * largo en todas sus franjas (el trozo de cada estación: un refuerzo no entra en un hueco de ninguna).
+   */
+  const piezaDe = (_k: 1 | 2, es: EstacionLosa[]): PiezaDespiece<EstacionLosa> => {
     const nucleo = caja(es);
-    return { nucleo, limite: [Math.min(nucleo.s[0], ...fs.map((f) => f.s0)), Math.max(nucleo.s[1], ...fs.map((f) => f.s1))], estaciones: es };
+    return { nucleo, limite: [Math.min(nucleo.s[0], Math.max(...es.map((e) => e.enLosa[0]))), Math.max(nucleo.s[1], Math.min(...es.map((e) => e.enLosa[1])))], estaciones: es };
   };
 
   // ─── 2. Los cercos de los nervios, zona a zona ────────────────────────────────────────────────

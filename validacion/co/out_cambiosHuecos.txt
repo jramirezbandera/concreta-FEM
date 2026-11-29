@@ -1,0 +1,34 @@
+== CO3, las losas
+losa-dos-apoyos: {"losas":1,"cumplen":1,"noCumplen":0,"sinArmado":0} → {"losas":1,"cumplen":1,"noCumplen":0,"sinArmado":0}
+  L: cumple true → true; el peor aprovechamiento 1.000 → 1.000; base igual
+    refuerzos 1 → 1; el más corto 4.50 → 4.50 m; lo que cubren 13.5 → 13.5 m²; parejas de la misma armadura que se pisan 0 → 0
+    zonas de cercos 0 → 0; la más corta — → — m; lo que cubren 0.0 → 0.0 m²
+losa-plana-sismo: {"losas":1,"cumplen":1,"noCumplen":0,"sinArmado":0} → {"losas":1,"cumplen":1,"noCumplen":0,"sinArmado":0}
+  L: cumple true → true; el peor aprovechamiento 0.988 → 0.988; base igual
+    refuerzos 6 → 6; el más corto 1.75 → 1.75 m; lo que cubren 24.9 → 24.9 m²; parejas de la misma armadura que se pisan 0 → 0
+    zonas de cercos 0 → 0; la más corta — → — m; lo que cubren 0.0 → 0.0 m²
+losa-reticular: {"losas":1,"cumplen":1,"noCumplen":0,"sinArmado":0} → {"losas":1,"cumplen":1,"noCumplen":0,"sinArmado":0}
+  L: cumple true → true; el peor aprovechamiento 1.045 → 1.045; base igual
+    refuerzos 14 → 14; el más corto 2.05 → 2.05 m; lo que cubren 398.6 → 398.6 m²; parejas de la misma armadura que se pisan 0 → 0
+    zonas de cercos 24 → 24; la más corta 0.50 → 0.50 m; lo que cubren 58.9 → 58.9 m²
+vivienda: {"losas":2,"cumplen":2,"noCumplen":0,"sinArmado":0} → {"losas":2,"cumplen":2,"noCumplen":0,"sinArmado":0}
+  L-CUB: cumple true → true; el peor aprovechamiento 1.000 → 1.000; base igual
+    refuerzos 12 → 14; el más corto 1.00 → 1.00 m; lo que cubren 215.5 → 176.2 m²; parejas de la misma armadura que se pisan 0 → 0
+    zonas de cercos 9 → 9; la más corta 0.50 → 0.50 m; lo que cubren 9.9 → 9.9 m²
+  L-CUB-S: cumple true → true; el peor aprovechamiento 1.000 → 1.000; base igual
+    refuerzos 14 → 14; el más corto 1.70 → 1.70 m; lo que cubren 174.7 → 174.7 m²; parejas de la misma armadura que se pisan 0 → 0
+    zonas de cercos 12 → 12; la más corta 0.55 → 0.55 m; lo que cubren 14.3 → 14.3 m²
+
+== CO4, el punzonamiento (la cuantía de la losa sobre el pilar cuenta los refuerzos que lo cubren)
+losa-bordes: {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0} → {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0}
+  sin cambio: 9 de 9
+losa-bordes-7m: {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":9,"sinArmadoLosa":0,"pendientes":0} → {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":9,"sinArmadoLosa":0,"pendientes":0}
+  sin cambio: 9 de 9
+losa-bordes-hueco: {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0} → {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0}
+  sin cambio: 9 de 9
+losa-plana-sismo: {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0} → {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0}
+  sin cambio: 9 de 9
+reticular-bordes: {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0} → {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0}
+  sin cambio: 9 de 9
+vivienda: {"uniones":12,"cumplen":12,"noCumplen":0,"conArmadura":0,"sinArmadoLosa":0,"pendientes":0} → {"uniones":12,"cumplen":12,"noCumplen":0,"conArmadura":0,"sinArmadoLosa":0,"pendientes":0}
+  sin cambio: 12 de 12

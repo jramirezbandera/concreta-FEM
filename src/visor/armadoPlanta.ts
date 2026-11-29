@@ -341,8 +341,17 @@ export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobac
         const [grueso, fino, zona]: [Estilo, Estilo, Estilo] = x.cara === "inferior" ? ["armado-inferior", "armado-inferior-fino", "armado-inferior-zona"] : ["armado-superior", "armado-superior-fino", "armado-superior-zona"];
         const objeto = `${p.pieza}/R${x.indice + 1}`;
         const dir: Vec2 = [(x.barra[1][0] - x.barra[0][0]) / x.largo, (x.barra[1][1] - x.barra[0][1]) / x.largo];
-        const sm = (x.s[0] + x.s[1]) / 2;
         const punto = (s: number, t: number): Vec2 => [s * x.d[0] + t * x.n[0], s * x.d[1] + t * x.n[1]];
+        // Su medio a lo largo; si cae fuera de la losa (en un hueco), el del trozo más largo de la barra que queda en ella
+        let sm = (x.s[0] + x.s[1]) / 2;
+        if (region && !puntoEnRegion(x.centro, region)) {
+          const sDe = (q: Vec2) => q[0] * x.d[0] + q[1] * x.d[1];
+          let mejor = 0;
+          for (const tr of trozosEnLosa(region, x.barra[0], x.barra[1])) {
+            const [a, b] = [sDe(tr[0]!), sDe(tr[tr.length - 1]!)];
+            if (Math.abs(b - a) > mejor) [mejor, sm] = [Math.abs(b - a), (a + b) / 2];
+          }
+        }
         // Por nervio: una barra sobre el eje de cada nervio que arma (los de su ancho), unidas por la línea de reparto
         const ns = ret ? nerviosDeRefuerzo(x, x.armadura[0] === "x" ? ret.y : ret.x) : [];
         /** La t por la que van el rótulo y las cotas: el nervio más cercano al medio o, sin nervios, el medio de la zona. */
@@ -359,10 +368,11 @@ export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobac
           porZona = true;
           for (let i = 0; i < 4; i++) for (const t of trozosEnLosa(region, x.zona[i]!, x.zona[(i + 1) % 4]!)) P.push({ tipo: "linea", puntos: t, estilo: zona, objeto });
           for (const t of trozosEnLosa(region, x.barra[0], x.barra[1])) P.push({ tipo: "linea", puntos: t, estilo: grueso, objeto });
-          for (const t of trozosEnLosa(region, x.reparto[0], x.reparto[1])) P.push({ tipo: "linea", puntos: t, estilo: fino, objeto });
+          const reparto: [Vec2, Vec2] = [punto(sm, x.t[0]), punto(sm, x.t[1])];
+          for (const t of trozosEnLosa(region, reparto[0], reparto[1])) P.push({ tipo: "linea", puntos: t, estilo: fino, objeto });
           // Los topes de la línea de reparto: una raya corta según la barra en cada punta
-          for (const q of x.reparto) if (!region || puntoEnRegion(q, region)) P.push({ tipo: "linea", puntos: [[q[0] - dir[0] * 0.08, q[1] - dir[1] * 0.08], [q[0] + dir[0] * 0.08, q[1] + dir[1] * 0.08]], estilo: fino, objeto });
-          P.push({ tipo: "marca", p: x.centro, forma: "circulo", radio: 2.4, estilo: grueso, objeto });
+          for (const q of reparto) if (!region || puntoEnRegion(q, region)) P.push({ tipo: "linea", puntos: [[q[0] - dir[0] * 0.08, q[1] - dir[1] * 0.08], [q[0] + dir[0] * 0.08, q[1] + dir[1] * 0.08]], estilo: fino, objeto });
+          P.push({ tipo: "marca", p: punto(sm, (x.t[0] + x.t[1]) / 2), forma: "circulo", radio: 2.4, estilo: grueso, objeto });
         }
         const rotulo = ns.length > 1 ? `${ns.length} nervios · ${x.texto} · ${metros(x.largo)} m` : `${x.texto} · ${metros(x.largo)} m`;
         textos.push({ tipo: "texto", p: punto(sm, tm), texto: rotulo, tamano: 11, ancla: "medio", dy: -5, giro: giroTexto(dir), color: COLOR_CARA[x.cara], fondo: true, prioridad: 40 + Math.min(9, x.largo), objeto });
