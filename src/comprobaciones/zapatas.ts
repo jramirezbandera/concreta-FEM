@@ -11,11 +11,12 @@ import { momentosInterseccion } from "../compilador/poligonos.ts";
 import type { Vec2 } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { ObraProyecto } from "../agente/obra.ts";
-import { contornoZapata, DATOS_ARMADO, textoZapata, tipoZapata, type Zapata } from "./armado.ts";
+import { contornoZapata, DATOS_ARMADO, textoVigaCimentacion, textoZapata, tipoZapata, vigaEntre, type VigaCimentacion, type Zapata } from "./armado.ts";
 import { proponerZapata } from "./armar/zapatas.ts";
-import { completa, comprobarZapata, datosZapata, type CentradoraZapata, type ComprobacionZapata, type FilaZapata, type OtroPilar } from "./comprobar/zapatas.ts";
-import { demandasZapata, pilaresConZapata } from "./demandas/zapatas.ts";
+import { completa, comprobarZapata, datosZapata, limiteDe, valorDe, type CentradoraZapata, type ComprobacionZapata, type FilaZapata, type OtroPilar } from "./comprobar/zapatas.ts";
+import { demandasZapata, pilaresConZapata, type CargaZapata, type CargasZapata, type DemandasZapata } from "./demandas/zapatas.ts";
 import { agotar, type Paso } from "./pasos.ts";
+import { comprobarVigaCimentacion, proponerVigaCimentacion, vigaCompleta, type AxilAtado, type ComprobacionVigaCimentacion, type DemandasVigaCimentacion, type FilaAtado } from "./vigasAtado.ts";
 
 /** El hormigón de una zapata sin el suyo ni el de la obra: el menor del armado (CE). */
 export const FCK_ZAPATA = 25;
@@ -57,11 +58,48 @@ export interface ZapataComprobada {
   filas?: FilaResumenZapata[];
   /** Con una propuesta: las zapatas probadas. */
   probados?: number;
+  /**
+   * CO5-j: lo que descargan en su pilar las vigas centradoras que le llegan, kN con acciones
+   * características (positivo lo levanta): la zapata se comprueba con su carga entera y, además, con ella.
+   */
+  descargas?: { de: string; minima: number; maxima: number }[];
+}
+
+/** CO5-j: una viga de cimentación (centradora o de atado) comprobada. */
+export interface VigaCimentacionComprobada {
+  /** El del proyecto o, si se propone una centradora que no lo tenía, el nuevo («VC1»…). */
+  id: string;
+  de: string;
+  a: string;
+  tipo: "centradora" | "atado";
+  planta: string;
+  origen: "proyecto" | "propuesto" | "sin-viga";
+  viga?: VigaCimentacion;
+  /** «0,40 × 0,60 · inf 3Ø16 · sup 3Ø16 · cØ8/200». */
+  texto?: string;
+  hormigon: string;
+  /** Entre ejes de pilares y entre caras de zapatas, m. */
+  luz: number;
+  libre: number;
+  cumple: boolean;
+  aprovechamiento: number | null;
+  manda?: FilaResumenZapata;
+  fallan: number;
+  pendientes: { motivo: string }[];
+  /** El axil de atado (NCSE-02 §4.3.2); en una centradora, su cortante y su mayor momento en la cara de la zapata, de cálculo. */
+  axil?: AxilAtado;
+  cortante?: number;
+  momento?: number;
+  filas?: FilaResumenZapata[];
+  probados?: number;
 }
 
 export interface ComprobacionZapatas {
   zapatas: ZapataComprobada[];
   resumen: { zapatas: number; cumplen: number; noCumplen: number; sinZapata: number; pendientes: number; llamadas: number };
+  /** CO5-j: las vigas de cimentación (sólo si hay alguna). */
+  vigas?: VigaCimentacionComprobada[];
+  resumenVigas?: { vigas: number; centradoras: number; cumplen: number; noCumplen: number; sinViga: number };
 }
 
 export interface OpcionesZapatas {
@@ -71,6 +109,59 @@ export interface OpcionesZapatas {
   proponer?: boolean;
   /** Dar todas las filas. */
   filas?: boolean;
+  /** CO5-j: las vigas de cimentación del proyecto (`armado.vigasCimentacion`): la sección y el armado de las centradoras, y las de atado. */
+  vigas?: Record<string, VigaCimentacion>;
+}
+
+/**
+ * CO5-j: las demandas de una zapata con lo que descargan en su pilar las vigas centradoras que le
+ * llegan («con y sin», decisión del usuario): a cada carga se le añade la misma con su axil menos la
+ * descarga de su combinación (la mínima y la máxima: con el sismo hay varias). Así la presión y el
+ * armado se comprueban también con la carga entera, y el vuelco, el deslizamiento y el despegue, con
+ * la descargada; si la viga carga el pilar (descarga negativa), con eso de más.
+ */
+export function conDescargas(D: DemandasZapata, ds: readonly NonNullable<CentradoraZapata["descarga"]>[]): DemandasZapata {
+  if (!ds.length) return D;
+  const cache = new Map<number, CargasZapata>();
+  return {
+    ...D,
+    cargas: (h) => {
+      const hit = cache.get(h);
+      if (hit) return hit;
+      const c = D.cargas(h);
+      const mas = (l: CargaZapata[], g: "geo" | "elu"): CargaZapata[] => {
+        const r = [...l];
+        for (const x of l) {
+          let [mn, mx] = [0, 0];
+          for (const d of ds) {
+            const v = d[g][x.comb];
+            if (v) [mn, mx] = [mn + v[0], mx + v[1]];
+          }
+          for (const dN of new Set([mn, mx])) if (dN !== 0) r.push({ ...x, N: x.N - dN });
+        }
+        return r;
+      };
+      const y: CargasZapata = { geo: mas(c.geo, "geo"), elu: mas(c.elu, "elu"), ...(c.cp ? { cp: c.cp } : {}) };
+      cache.set(h, y);
+      return y;
+    },
+  };
+}
+
+/** Desde un punto de dentro de un polígono, la distancia a su borde en una dirección (unitaria); 0 si no lo corta. */
+function salida(c: readonly Vec2[], p: readonly number[], d: readonly [number, number]): number {
+  let t = Infinity;
+  for (let i = 0; i < c.length; i++) {
+    const [a, b] = [c[i]!, c[(i + 1) % c.length]!];
+    const [ex, ey] = [b[0] - a[0], b[1] - a[1]];
+    const den = d[0] * ey - d[1] * ex;
+    if (Math.abs(den) < 1e-12) continue;
+    const [wx, wy] = [a[0] - p[0]!, a[1] - p[1]!];
+    const s = (wx * ey - wy * ex) / den;
+    const u = (wx * d[1] - wy * d[0]) / den;
+    if (s > 1e-9 && u >= -1e-9 && u <= 1 + 1e-9) t = Math.min(t, s);
+  }
+  return Number.isFinite(t) ? t : 0;
 }
 
 const finito = (x: number) => (Number.isFinite(x) ? x : null);
@@ -135,14 +226,51 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
   };
   let porDefecto = 0;
   const contornos: { pilar: string; c: Vec2[] }[] = [];
-  for (const id of ids) {
+  // CO5-j: las centradoras que llegan a cada pilar (I ← E), y el orden: la zapata excéntrica, antes que la del
+  // pilar interior, que se comprueba también con su descarga. Las que hacen falta y no se piden se comprueban
+  // con la del proyecto, sin listarlas.
+  const conZapata = new Set(todos);
+  const pedidos = new Set(ids);
+  const llegan = new Map<string, string[]>();
+  for (const [e, z] of Object.entries(zapatas ?? {})) for (const i of z?.centradoras ?? []) if (conZapata.has(e)) llegan.set(i, [...(llegan.get(i) ?? []), e]);
+  const orden: string[] = [];
+  const estado = new Map<string, 1 | 2>();
+  const enCiclo = new Set<string>();
+  const visitar = (id: string): void => {
+    if (estado.get(id) === 2) return;
+    if (estado.get(id) === 1) return void enCiclo.add(id);
+    estado.set(id, 1);
+    for (const e of llegan.get(id) ?? []) visitar(e);
+    estado.set(id, 2);
+    orden.push(id);
+  };
+  for (const id of ids) visitar(id);
+  /** Lo hecho de cada pilar: sus demandas, su zapata final y su comprobación (con sus centradoras). */
+  const hechos = new Map<string, { D: DemandasZapata; zapata?: Zapata; c?: ComprobacionZapata }>();
+  for (const id of orden) {
     const dz = demandasZapata(q, id);
     if (!dz.valido) return dz;
     for (const x of dz.diagnosticos) if (!diagnosticos.some((y) => y.codigo === x.codigo && y.mensaje === x.mensaje)) diagnosticos.push(x);
-    const D = dz.valor;
+    const pedido = pedidos.has(id);
+    const proponer = !!op.proponer && pedido;
+    // Lo que descargan en él las centradoras que le llegan
+    const descargas: NonNullable<CentradoraZapata["descarga"]>[] = [];
+    const info: NonNullable<ZapataComprobada["descargas"]> = [];
+    const sinDescarga: string[] = [];
+    for (const e of llegan.get(id) ?? []) {
+      const d = enCiclo.has(id) || enCiclo.has(e) || !completa(hechos.get(e)?.zapata) ? undefined : hechos.get(e)?.c?.centradoras.find((x) => x.pilar === id)?.descarga;
+      if (!d) {
+        sinDescarga.push(e);
+        continue;
+      }
+      descargas.push(d);
+      const vs = Object.values(d.geo).flat();
+      if (vs.length) info.push({ de: e, minima: Math.min(...vs), maxima: Math.max(...vs) });
+    }
+    const D = conDescargas(dz.valor, descargas);
     const previa = zapatas?.[id];
     const h = hormigon(previa);
-    if (h.defecto) porDefecto++;
+    if (h.defecto && pedido) porDefecto++;
     const d = datosZapata(h.fck, armado, terreno, previa?.tierras);
     otros.length = 0;
     for (const c of previa?.centradoras ?? []) {
@@ -154,7 +282,7 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
     let zapata: Zapata | undefined = previa;
     let origen: ZapataComprobada["origen"] = "proyecto";
     let extra: Partial<ZapataComprobada> = {};
-    if (op.proponer) {
+    if (proponer) {
       const p = proponerZapata(D, previa, d, otros);
       c = p.comprobacion;
       zapata = p.zapata ?? previa;
@@ -163,14 +291,21 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
       if (p.motivo && !c.pendientes.some((x) => !x.arranque && p.motivo!.includes(x.motivo))) c = { ...c, pendientes: [...c.pendientes, { motivo: `sin propuesta: ${p.motivo}` }], cumple: false };
       else if (p.motivo) c = { ...c, cumple: false };
     } else if (!completa(previa)) {
+      hechos.set(id, { D: dz.valor, ...(previa ? { zapata: previa } : {}) });
+      if (!pedido) continue;
       lista.push({ ...base, origen: "sin-zapata", ...(previa ? { zapata: previa } : {}), cumple: false, aprovechamiento: null, fallan: 0, centradoras: [], pendientes: [{ motivo: previa ? "la zapata del proyecto no tiene sus dimensiones (B, L, h) o su parrilla inferior" : "el pilar no tiene zapata en el proyecto (armado.zapatas)" }] });
-      yield { fase: "comprobación", hecho: ids.indexOf(id) + 1, total: ids.length, pieza: id };
+      yield { fase: "comprobación", hecho: lista.length, total: ids.length, pieza: id };
       continue;
     } else c = comprobarZapata(D, previa, d, otros);
+    if (sinDescarga.length)
+      c = { ...c, cumple: false, pendientes: [...c.pendientes, { motivo: `no se conoce lo que descarga en su pilar la viga centradora de ${sinDescarga.join(", ")} (${enCiclo.has(id) ? "las centradoras forman un ciclo" : "su zapata no tiene dimensiones o no se comprueba"})` }] };
+    hechos.set(id, { D: dz.valor, ...(zapata ? { zapata } : {}), c });
+    if (!pedido) continue;
     resumen.llamadas += c.llamadas;
     const m = manda(c);
     if (zapata && completa(zapata)) contornos.push({ pilar: id, c: contornoZapata(D, zapata) });
     lista.push({
+      ...(info.length ? { descargas: info } : {}),
       ...base,
       origen,
       ...(zapata ? { zapata, texto: textoZapata(zapata) } : {}),
@@ -185,7 +320,134 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
       ...(op.filas ? { filas: c.filas.map(fila) } : {}),
       ...extra,
     });
-    yield { fase: op.proponer ? "propuesta de la tabla" : "comprobación", hecho: ids.indexOf(id) + 1, total: ids.length, pieza: id };
+    yield { fase: op.proponer ? "propuesta de la tabla" : "comprobación", hecho: lista.length, total: ids.length, pieza: id };
+  }
+  // En el orden de los pilares, no en el de las centradoras
+  const puesto = new Map(ids.map((id, i) => [id, i]));
+  lista.sort((x, y) => puesto.get(x.pilar)! - puesto.get(y.pilar)!);
+
+  // ─── CO5-j: las vigas de cimentación ───────────────────────────────────────────────────────────
+  const vigas: VigaCimentacionComprobada[] = [];
+  /** Las demandas de la zapata de un pilar (las ya hechas, o las suyas si lleva zapata). */
+  const demandasDe = (id: string): DemandasZapata | undefined => {
+    const h = hechos.get(id);
+    if (h) return h.D;
+    if (!conZapata.has(id)) return undefined;
+    const r = demandasZapata(q, id);
+    return r.valido ? r.valor : undefined;
+  };
+  const zapataDe = (id: string): Zapata | undefined => hechos.get(id)?.zapata ?? zapatas?.[id];
+  /** NCSE-02 §4.3.2: la mayor fuerza horizontal de la base de un pilar en las combinaciones sísmicas de ELU. */
+  const axiles = new Map<string, AxilAtado | null>();
+  const axilDe = (id: string): AxilAtado | null => {
+    if (axiles.has(id)) return axiles.get(id)!;
+    let m: AxilAtado | null = null;
+    for (const c of demandasDe(id)?.cargas(0).elu ?? []) {
+      if (c.situacion !== "ELU-SIS") continue;
+      const H = Math.hypot(c.Hx, c.Hy);
+      if (H > (m?.valor ?? 0)) m = { valor: H, comb: c.comb, pilar: id };
+    }
+    axiles.set(id, m);
+    return m;
+  };
+  const libres = new Set(Object.keys(op.vigas ?? {}));
+  const idNuevo = (): string => {
+    for (let n = 1; ; n++) if (!libres.has(`VC${n}`)) return libres.add(`VC${n}`), `VC${n}`;
+  };
+  const pares: { id?: string; de: string; a: string; tipo: "centradora" | "atado"; previa?: VigaCimentacion }[] = [];
+  const centradoras = new Set<string>();
+  for (const e of Object.keys(zapatas ?? {}).sort())
+    for (const i of zapatas![e]?.centradoras ?? []) {
+      const v = vigaEntre(op.vigas, e, i);
+      if (v) centradoras.add(v[0]);
+      pares.push({ ...(v ? { id: v[0], previa: v[1] } : {}), de: e, a: i, tipo: "centradora" });
+    }
+  for (const id of Object.keys(op.vigas ?? {}).sort()) if (!centradoras.has(id)) pares.push({ id, de: op.vigas![id]!.de, a: op.vigas![id]!.a, tipo: "atado", previa: op.vigas![id]! });
+  for (const par of pares) {
+    if (op.ids && !pedidos.has(par.de) && !pedidos.has(par.a)) continue;
+    const [Dde, Da] = [demandasDe(par.de), demandasDe(par.a)];
+    const pendientes: string[] = [];
+    for (const [p, D] of [[par.de, Dde], [par.a, Da]] as const) if (!D) pendientes.push(`el pilar ${p} no tiene reacción en su base (no lleva zapata)`);
+    const [pde, pa] = [Dde?.punto ?? otro(par.de)?.punto, Da?.punto ?? otro(par.a)?.punto];
+    if (!pde || !pa) continue;
+    const dist = Math.hypot(pa[0]! - pde[0]!, pa[1]! - pde[1]!);
+    const dir: [number, number] = dist > 0 ? [(pa[0]! - pde[0]!) / dist, (pa[1]! - pde[1]!) / dist] : [1, 0];
+    const cara = (D: DemandasZapata | undefined, id: string, d: [number, number]): number => {
+      const z = zapataDe(id);
+      return D && z && z.B !== undefined && z.L !== undefined ? salida(contornoZapata(D, z as Zapata & { B: number; L: number }), D.punto, d) : 0;
+    };
+    let centradora: CentradoraZapata | undefined;
+    if (par.tipo === "centradora") {
+      centradora = completa(hechos.get(par.de)?.zapata) ? hechos.get(par.de)?.c?.centradoras.find((x) => x.pilar === par.a) : undefined;
+      if (!centradora || centradora.dCara === undefined) pendientes.push(`la zapata de ${par.de} no tiene dimensiones o no se comprueba: no se conocen los esfuerzos de su viga centradora`);
+    }
+    const axil = [axilDe(par.de), axilDe(par.a)].reduce<AxilAtado | null>((m, x) => (x && x.valor > (m?.valor ?? 0) ? x : m), null);
+    const dem: DemandasVigaCimentacion = {
+      id: par.id ?? "",
+      de: par.de,
+      a: par.a,
+      tipo: par.tipo,
+      luz: centradora?.luz ?? dist,
+      caraDe: centradora?.dCara ?? cara(Dde, par.de, dir),
+      caraA: cara(Da, par.a, [-dir[0], -dir[1]]),
+      ...(centradora ? { centradora } : {}),
+      conCp: (Dde?.cargas(0).cp?.length ?? 0) > 0,
+      axil,
+      pendientes,
+    };
+    const hv = hormigon(par.previa?.material !== undefined ? { material: par.previa.material } : undefined);
+    let cv: ComprobacionVigaCimentacion | null = null;
+    let viga: VigaCimentacion | undefined = par.previa;
+    let origen: VigaCimentacionComprobada["origen"] = vigaCompleta(par.previa) ? "proyecto" : "sin-viga";
+    let probados: number | undefined;
+    const motivos: { motivo: string }[] = [];
+    if (op.proponer) {
+      const p = proponerVigaCimentacion(dem, { de: par.de, a: par.a, ...(par.previa?.b !== undefined && par.previa.h !== undefined ? { b: par.previa.b, h: par.previa.h } : {}), ...(par.previa?.material !== undefined ? { material: par.previa.material } : {}) }, hv.fck, armado);
+      probados = p.probados;
+      cv = p.comprobacion;
+      if (p.viga) [viga, origen] = [p.viga, "propuesto"];
+      else motivos.push({ motivo: `sin propuesta: ${p.motivo}` });
+    } else if (vigaCompleta(par.previa)) cv = comprobarVigaCimentacion(dem, par.previa.b, par.previa.h, hv.fck, par.previa.armado, armado);
+    else motivos.push({ motivo: par.previa ? "la viga del proyecto no tiene su sección (b, h) o su armado" : "la viga centradora no tiene sección ni armado en el proyecto (armado.vigasCimentacion)" });
+    const filasV = cv?.filas ?? [];
+    // La que manda: la que falla; si no, la de mayor aprovechamiento de las que tienen demanda (no una regla de armado)
+    const pesoV = (f: FilaAtado) => (f.estado === "fail" ? 2 : f.informativa || !f.comb ? 0 : 1);
+    const mv = filasV.reduce<FilaAtado | undefined>((m, f) => (!m || pesoV(f) > pesoV(m) || (pesoV(f) === pesoV(m) && f.aprovechamiento > m.aprovechamiento) ? f : m), undefined);
+    const filaV = (f: FilaAtado): FilaResumenZapata => ({
+      id: f.id,
+      descripcion: f.descripcion,
+      articulo: f.articulo,
+      aprovechamiento: finito(f.aprovechamiento),
+      estado: f.estado,
+      ...(f.comb ? { comb: f.comb } : {}),
+      ...(valorDe(f.fila) ? { valor: valorDe(f.fila) } : {}),
+      ...(limiteDe(f.fila) ? { limite: limiteDe(f.fila) } : {}),
+      ...(f.informativa ? { informativa: true as const } : {}),
+    });
+    const todosPendientes = [...(cv?.pendientes ?? pendientes.map((motivo) => ({ motivo }))), ...motivos.filter((x) => !(cv?.pendientes ?? []).some((y) => x.motivo.includes(y.motivo)))];
+    const momento = Math.max(centradora?.superior?.Md ?? 0, centradora?.inferior?.Md ?? 0);
+    vigas.push({
+      id: par.id ?? (origen === "propuesto" ? idNuevo() : `${par.de}–${par.a}`),
+      de: par.de,
+      a: par.a,
+      tipo: par.tipo,
+      planta: Dde?.planta ?? Da?.planta ?? "",
+      origen,
+      ...(viga ? { viga, texto: textoVigaCimentacion(viga) } : {}),
+      hormigon: hv.nombre,
+      luz: dem.luz,
+      libre: Math.max(0, dem.luz - dem.caraDe - dem.caraA),
+      cumple: !!cv?.cumple && !motivos.length,
+      aprovechamiento: mv ? finito(mv.aprovechamiento) : null,
+      ...(mv ? { manda: filaV(mv) } : {}),
+      fallan: filasV.filter((f) => f.estado === "fail").length,
+      pendientes: todosPendientes,
+      ...(axil ? { axil } : {}),
+      ...(centradora?.Vd !== undefined ? { cortante: centradora.Vd } : {}),
+      ...(momento > 0 ? { momento } : {}),
+      ...(op.filas ? { filas: filasV.map(filaV) } : {}),
+      ...(probados !== undefined ? { probados } : {}),
+    });
   }
   for (const z of lista) {
     resumen.zapatas++;
@@ -206,9 +468,26 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
   if (faltan.length) diagnosticos.push({ codigo: "comprobacion/zapatas-por-defecto", severidad: "aviso", mensaje: `Las zapatas se comprueban con valores por defecto de lo que no está en la obra: ${faltan.join(", ")} (obra.terreno, obra.armado).`, detalles: { faltan } });
   if (porDefecto) diagnosticos.push({ codigo: "comprobacion/zapatas-hormigon-por-defecto", severidad: "aviso", mensaje: `${porDefecto} zapata${porDefecto > 1 ? "s van" : " va"} con HA-${FCK_ZAPATA}: no tienen hormigón propio ni de la obra (obra.materiales.zapatas).` });
   if (!op.proponer && resumen.sinZapata) diagnosticos.push({ codigo: "comprobacion/sin-zapata", severidad: "aviso", mensaje: `${resumen.sinZapata} de los ${resumen.zapatas} pilares con zapata no la tienen en el proyecto, o le faltan sus dimensiones o su parrilla (armado.zapatas): no se comprueban. «fem armar» las propone.` });
-  const conCentradora = lista.filter((z) => z.centradoras.length).map((z) => z.pilar);
-  if (conCentradora.length)
-    diagnosticos.push({ codigo: "comprobacion/centradoras-sin-comprobar", severidad: "info", mensaje: `Las vigas centradoras de ${conCentradora.join(", ")} se resuelven con el módulo de zapatas (se llevan la excentricidad en su dirección), pero no se comprueban: su cortante y su momento van como información. La descarga que dan al pilar interior no se descuenta de su zapata.`, ids: conCentradora });
+  // CO5-j: las vigas de cimentación
+  const sinViga = vigas.filter((v) => v.origen === "sin-viga");
+  if (!op.proponer && sinViga.length)
+    diagnosticos.push({ codigo: "comprobacion/sin-viga-cimentacion", severidad: "aviso", mensaje: `${sinViga.length === 1 ? "Una viga de cimentación no tiene" : `${sinViga.length} vigas de cimentación no tienen`} sección o armado en el proyecto (armado.vigasCimentacion; ${sinViga.map((v) => `${v.de}–${v.a}`).join(", ")}): no se comprueban. «fem armar» las propone.`, ids: sinViga.flatMap((v) => [v.de, v.a]) });
+  if (vigas.length)
+    diagnosticos.push({ codigo: "comprobacion/vigas-cimentacion-hipotesis", severidad: "info", mensaje: "Las vigas de cimentación no están en el modelo de cálculo: las centradoras llevan el cortante y el momento con los que el módulo de zapatas equilibra la zapata excéntrica, y todas, el axil de atado de la NCSE-02 §4.3.2 (la mayor fuerza horizontal de la base de sus pilares en las combinaciones sísmicas). La zapata del pilar interior se comprueba con su carga entera y, además, con lo que la centradora le descarga. No se comprueban su peso, las cargas sobre ellas ni el pandeo (van contra el terreno)." });
+  // NCSE-02 §4.3.2: con sismo, cada zapata, atada en dos direcciones
+  if (!op.ids && lista.some((z) => axilDe(z.pilar))) {
+    const direcciones = new Map<string, number[]>();
+    for (const v of vigas) {
+      const [a, b] = [demandasDe(v.de)?.punto, demandasDe(v.a)?.punto];
+      if (!a || !b) continue;
+      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      for (const p of [v.de, v.a]) direcciones.set(p, [...(direcciones.get(p) ?? []), ang]);
+    }
+    const dos = (l: readonly number[]) => l.some((x) => l.some((y) => Math.abs(Math.sin(x - y)) > 0.5));
+    const sueltas = lista.filter((z) => !dos(direcciones.get(z.pilar) ?? [])).map((z) => z.pilar);
+    if (sueltas.length)
+      diagnosticos.push({ codigo: "comprobacion/zapatas-sin-atar", severidad: "aviso", mensaje: `Con sismo, cada zapata se ata a las contiguas en dos direcciones (NCSE-02 §4.3.2): no lo están ${sueltas.length === lista.length ? "ninguna" : sueltas.join(", ")}. Con ac ≥ 0,16 g hacen falta vigas de atado (armado.vigasCimentacion); con menos puede valer una solera de 15 cm a nivel de las zapatas, que aquí no se comprueba.`, ids: sueltas });
+  }
   // Dos zapatas que se pisan: no son aisladas
   const caja = (c: Vec2[]) => [Math.min(...c.map((p) => p[0])), Math.min(...c.map((p) => p[1])), Math.max(...c.map((p) => p[0])), Math.max(...c.map((p) => p[1]))] as const;
   const solapadas: string[][] = [];
@@ -222,7 +501,15 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
     diagnosticos.push({ codigo: "comprobacion/zapatas-solapadas", severidad: "aviso", mensaje: `Se pisan las zapatas de ${solapadas.map((p) => p.join(" y ")).join("; ")}: no son aisladas (hace falta una zapata combinada o una losa, que no se comprueban).`, ids: [...new Set(solapadas.flat())] });
   const muros = q.objetosReaccion().filter((o) => o.tipo === "muro").map((o) => o.id);
   if (muros.length && !op.ids) diagnosticos.push({ codigo: "comprobacion/muros-sin-cimentacion", severidad: "info", mensaje: `La cimentación de los muros (${muros.join(", ")}) no se comprueba: una zapata corrida no es de esta fase.`, ids: muros });
-  return { valido: true, valor: { zapatas: lista, resumen }, diagnosticos };
+  const resumenVigas = { vigas: vigas.length, centradoras: vigas.filter((v) => v.tipo === "centradora").length, cumplen: vigas.filter((v) => v.cumple).length, noCumplen: vigas.filter((v) => !v.cumple).length, sinViga: sinViga.length };
+  return { valido: true, valor: { zapatas: lista, resumen, ...(vigas.length ? { vigas, resumenVigas } : {}) }, diagnosticos };
+}
+
+/** CO5-j: el bloque `armado.vigasCimentacion` con lo propuesto (las centradoras que no estaban, con su id nuevo). */
+export function armadoPropuestoVigasCimentacion(c: ComprobacionZapatas, previo: Record<string, VigaCimentacion> | undefined): Record<string, VigaCimentacion> {
+  const r: Record<string, VigaCimentacion> = { ...(previo ?? {}) };
+  for (const v of c.vigas ?? []) if (v.origen === "propuesto" && v.viga) r[v.id] = v.viga;
+  return r;
 }
 
 /** El bloque `armado.zapatas` con lo propuesto: donde se propone, lo de antes se sustituye (su posición, hormigón y tierras se quedan). */

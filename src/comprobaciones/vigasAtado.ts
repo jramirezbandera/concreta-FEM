@@ -1,0 +1,303 @@
+/**
+ * CO5-j (`docs/fem3d/comprobaciones.md` §8.35): las vigas de cimentación entre zapatas, centradoras y
+ * de atado (riostras). Están fuera del modelo, como las zapatas (CO-j): el cálculo no las ve.
+ *
+ * **Qué llevan:**
+ *  - **Una centradora** (la que la zapata de un pilar de medianera o de esquina tiene en sus
+ *    `centradoras`), el cortante y el momento con los que el módulo de zapatas equilibra la
+ *    excentricidad de esa zapata (`calcIsolatedFooting`: ΔN = (R·e − M)/ℓ, constante entre zapatas, y
+ *    M = ΔN·(ℓ − s) a la distancia s del pilar excéntrico: máximo en la cara interior de su zapata y nulo
+ *    en el eje del pilar interior), en todas las combinaciones de ELU y en la ELS cuasipermanente.
+ *  - **Todas** (las centradoras también atan), el axil de la NCSE-02 §4.3.2: tracción y compresión
+ *    iguales a la carga sísmica horizontal transmitida en cada apoyo; aquí, la mayor fuerza horizontal
+ *    de la base de sus dos pilares en las combinaciones sísmicas de ELU. Sin situación sísmica no hay
+ *    axil: una viga de atado sólo tiene sus mínimos.
+ *
+ * **Cómo se comprueban:** como un vano de viga, con el módulo de vigas de Concreta (`comprobarVano`: la
+ * flexión, el cortante, la fisuración, las cuantías y las separaciones), en tres zonas entre las caras
+ * de las dos zapatas; y además, aquí:
+ *  - el axil de atado: la tracción con todo el acero longitudinal y la compresión con la sección (sin
+ *    pandeo: la viga va hormigonada contra el terreno);
+ *  - en una centradora, la flexión de las combinaciones sísmicas con esa tracción (el M–N del módulo);
+ *  - la armadura mínima de las dos caras, aunque no traccionen.
+ * La flecha no se comprueba (la viga va sobre el terreno). El armado es corrido de zapata a zapata.
+ *
+ * **Proponer:** la sección del proyecto o, sin ella, la primera de `SECCIONES_ATADO` que tiene armado;
+ * y el armado, de las tablas de las vigas (`tablaBarras`, `tablaCercos`), subiendo lo que arregla la
+ * fila que falla y bajando después cada cosa un puesto mientras cumpla.
+ *
+ * Lo que no se comprueba no sale nunca como «cumple»: va a `pendientes`.
+ */
+import { DATOS_ARMADO, armadoViga, type ArmadoVanoViga, type BarrasCara, type DatosArmado, type VigaCimentacion } from "./armado.ts";
+import { tablaBarras, tablaCercos } from "./armar/vigas.ts";
+import { comprobarVano, entradaModuloViga, type FilaViga, type GeometriaViga } from "./comprobar/vigas.ts";
+import type { CentradoraZapata, EsfuerzoCentradora } from "./comprobar/zapatas.ts";
+import type { DemandasVano, DemandasViga, DemandasZona, ExtremoViga, ZonaViga } from "./demandas/vigas.ts";
+import { calcRCBeam } from "./concreta/lib/calculations/rcBeams.ts";
+import { beamMNCapacity } from "./concreta/lib/calculations/rcBeamMN.ts";
+import { toStatus, type CheckRow, type CheckStatus } from "./concreta/lib/calculations/types.ts";
+import { getBarArea } from "./concreta/data/rebar.ts";
+import { dec } from "./concreta/lib/units/format.ts";
+import type { Material, Seccion } from "../compilador/fisico.ts";
+
+/** Las secciones que se proponen (b × h, m), de menos a más: sin sección en el proyecto, la primera que tiene armado. */
+export const SECCIONES_ATADO: readonly (readonly [number, number])[] = [
+  [0.4, 0.4],
+  [0.4, 0.5],
+  [0.4, 0.6],
+  [0.4, 0.7],
+  [0.5, 0.7],
+  [0.5, 0.8],
+  [0.5, 0.9],
+  [0.6, 0.9],
+  [0.6, 1.0],
+  [0.6, 1.2],
+  [0.8, 1.2],
+  [0.8, 1.5],
+];
+
+/** Al proponer la sección, se prefiere la primera que se arma con barras de hasta este diámetro (mm): antes más canto que Ø25. */
+export const DIAMETRO_PREFERIDO = 20;
+
+/** El axil de atado de la NCSE-02 §4.3.2, kN: la mayor fuerza horizontal de la base de un pilar en las combinaciones sísmicas. */
+export interface AxilAtado {
+  valor: number;
+  comb: string;
+  pilar: string;
+}
+
+/** Lo que lleva una viga de cimentación. */
+export interface DemandasVigaCimentacion {
+  id: string;
+  de: string;
+  a: string;
+  tipo: "centradora" | "atado";
+  /** m, entre los ejes de los dos pilares (en una centradora, la proyectada del módulo de zapatas). */
+  luz: number;
+  /** m, del eje de cada pilar a la cara de su zapata hacia la viga (0 sin zapata con dimensiones). */
+  caraDe: number;
+  caraA: number;
+  /** Los esfuerzos de la centradora, del módulo de zapatas (con la zapata de `de`). */
+  centradora?: CentradoraZapata;
+  /** Hay combinaciones de la ELS cuasipermanente (sin ellas, la fisuración no se comprueba). */
+  conCp: boolean;
+  /** null sin situación sísmica (o sin fuerza horizontal en ella). */
+  axil: AxilAtado | null;
+  /** Lo que impide comprobarla (la zapata de `de` no tiene dimensiones…). */
+  pendientes: string[];
+}
+
+/** Los grupos de armado de una viga de cimentación: el suyo es corrido. */
+export type GrupoAtado = "inferior" | "superior" | "cercos" | "seccion";
+
+export interface FilaAtado extends Omit<FilaViga, "grupo"> {
+  grupo: GrupoAtado;
+}
+
+export interface ComprobacionVigaCimentacion {
+  cumple: boolean;
+  filas: FilaAtado[];
+  aprovechamiento: number;
+  pendientes: { motivo: string }[];
+  llamadas: number;
+}
+
+/** Una viga con sección y armado: la que se puede comprobar. */
+export type VigaCompleta = VigaCimentacion & { b: number; h: number; armado: ArmadoVanoViga };
+export const vigaCompleta = (v: VigaCimentacion | undefined): v is VigaCompleta => !!v && v.b !== undefined && v.h !== undefined && !!v.armado;
+
+/** Los datos de armado de una viga de cimentación: los de la obra, con el recubrimiento de las zapatas (va contra el terreno). */
+export function datosAtado(d: DatosArmado | undefined): DatosArmado {
+  return { ...d, recubrimiento: d?.recubrimientoZapatas ?? DATOS_ARMADO.recubrimientoZapatas };
+}
+
+const FRACCIONES = [0, 0.25, 0.75, 1] as const;
+const ZONAS: readonly ZonaViga[] = ["inicio", "centro", "fin"];
+
+/** El vano de viga que se le da al módulo: tres zonas entre las caras de las zapatas, con el momento mayor de cada una. */
+export function vanoDe(d: DemandasVigaCimentacion): DemandasVano | { motivo: string } {
+  const [desde, hasta] = [d.caraDe, d.luz - d.caraA];
+  if (!(hasta - desde > 0.05)) return { motivo: "entre las dos zapatas no queda viga (se tocan o se pisan)" };
+  const c = d.centradora;
+  // El momento a la distancia s del pilar excéntrico, con el de la cara de su zapata: M·(ℓ − s)/(ℓ − dCara)
+  const brazo = d.luz - (c?.dCara ?? desde);
+  const en = (e: EsfuerzoCentradora | undefined, s: number) => (e && brazo > 0 ? (e.Md * Math.max(0, d.luz - s)) / brazo : 0);
+  const nulo = (s: number): ExtremoViga => ({ valor: 0, s, comb: "", esfuerzos: [0, 0, 0, 0, 0, 0] });
+  const zonas: DemandasZona[] = ZONAS.map((zona, k) => {
+    const [s0, s1] = [desde + FRACCIONES[k]! * (hasta - desde), desde + FRACCIONES[k + 1]! * (hasta - desde)];
+    if (!c) return { zona, desde: s0, hasta: s1, positivo: nulo(s0), negativo: nulo(s0), cortante: nulo(s0), torsion: nulo(s0), cpPositivo: d.conCp ? nulo(s0) : null, cpNegativo: d.conCp ? nulo(s0) : null };
+    const momento = (e: EsfuerzoCentradora | undefined, signo: 1 | -1): ExtremoViga => {
+      const M = signo * en(e, s0);
+      return e ? { valor: M, s: s0, comb: e.comb, esfuerzos: [0, 0, e.Vd, 0, M, 0] } : nulo(s0);
+    };
+    // El cortante es el mismo en toda la viga; su cara traccionada, la de su combinación
+    const V = c.Vd ?? 0;
+    const arriba = (c.superior?.Vd ?? -1) >= (c.inferior?.Vd ?? -1);
+    const cortante: ExtremoViga = { valor: V, s: s0, comb: c.comb ?? "", esfuerzos: [0, 0, V, 0, arriba ? -en(c.superior, s0) : en(c.inferior, s0), 0] };
+    return {
+      zona,
+      desde: s0,
+      hasta: s1,
+      positivo: momento(c.inferior, 1),
+      negativo: momento(c.superior, -1),
+      cortante,
+      torsion: nulo(s0),
+      cpPositivo: d.conCp ? momento(c.cpInferior, 1) : null,
+      cpNegativo: d.conCp ? momento(c.cpSuperior, -1) : null,
+    };
+  });
+  return { indice: 0, desde, hasta, apoyos: [d.de, d.a], torsionEquilibrio: false, zonas, empotramiento: [null, null], flecha: null };
+}
+
+/** La viga como la ve el módulo de vigas: su sección rectangular y su hormigón. */
+function comoViga(d: DemandasVigaCimentacion, b: number, h: number, fck: number): DemandasViga {
+  const seccion = { id: `${dec(b, 2)} × ${dec(h, 2)}`, forma: "rectangular", b, h, material: "hormigon" } as unknown as Seccion;
+  const material = { id: `HA-${fck}`, tipo: "hormigon", fck } as Material;
+  return { viga: d.id, seccion, material, axilSinValor: true, situaciones: [], combinaciones: 0, vanos: [] };
+}
+
+const GRUPO: Record<FilaViga["grupo"], GrupoAtado> = { inferior: "inferior", superior: "superior", superiorInicio: "superior", superiorFin: "superior", cercos: "cercos", cercosInicio: "cercos", cercosFin: "cercos", piel: "seccion", seccion: "seccion" };
+const gravedad = (e: CheckStatus) => (e === "fail" ? 2 : e === "warn" ? 1 : 0);
+const A = (b: BarrasCara) => b.n * getBarArea(b.diametro);
+
+/** Comprueba una viga de cimentación con su sección (m), su hormigón y su armado. */
+export function comprobarVigaCimentacion(d: DemandasVigaCimentacion, b: number, h: number, fck: number, armado: ArmadoVanoViga, datos?: DatosArmado): ComprobacionVigaCimentacion {
+  const pendientes: { motivo: string }[] = d.pendientes.map((motivo) => ({ motivo }));
+  const vacia = (): ComprobacionVigaCimentacion => ({ cumple: false, filas: [], aprovechamiento: 0, pendientes, llamadas: 0 });
+  const v = vanoDe(d);
+  if ("motivo" in v) {
+    pendientes.push({ motivo: v.motivo });
+    return vacia();
+  }
+  // Corrido: sin refuerzos de apoyo
+  const a = armadoViga({ inferior: armado.inferior, superior: armado.superior, cercos: armado.cercos, ...(armado.piel ? { piel: armado.piel } : {}) }, datosAtado(datos));
+  const c = comprobarVano(comoViga(d, b, h, fck), v, a);
+  for (const p of c.pendientes) if (!pendientes.some((x) => x.motivo === p.motivo)) pendientes.push({ motivo: p.motivo });
+  const filas = new Map<string, FilaAtado>(c.filas.map((f) => [f.id, { ...f, grupo: GRUPO[f.grupo] }]));
+  let llamadas = c.llamadas;
+  const anotar = (fila: CheckRow, grupo: GrupoAtado, comb?: string, informativa = false) => {
+    const u = fila.status === "neutral" ? 0 : Number.isFinite(fila.utilization) ? fila.utilization : fila.status === "fail" ? Infinity : 0;
+    const previa = filas.get(fila.id);
+    if (previa && !(gravedad(fila.status) > gravedad(previa.estado) || (gravedad(fila.status) === gravedad(previa.estado) && u > previa.aprovechamiento))) return;
+    filas.set(fila.id, { id: fila.id, descripcion: fila.description, articulo: fila.article, aprovechamiento: u, estado: fila.status, ...(informativa ? { informativa: true as const } : {}), ...(comb ? { comb } : {}), grupo, fila });
+  };
+  const g: GeometriaViga = { b: 1000 * b, h: 1000 * h, fck };
+  const mn = (traccion: BarrasCara, compresion: BarrasCara, N: number) =>
+    beamMNCapacity({ b: g.b, h: g.h, fck, fyk: a.fyk, cover: a.recubrimiento, stirrupDiam: a.cercos.diametro, tensNBars: traccion.n, tensBarDiam: traccion.diametro, compNBars: compresion.n, compBarDiam: compresion.diametro }, N);
+
+  // ─── La armadura mínima de las dos caras, aunque no traccionen (una riostra no tiene momento) ────
+  const r = calcRCBeam(entradaModuloViga(g, a, "centro", { positivo: 0, negativo: 0, cortante: 0, cpPositivo: 0, cpNegativo: 0 }));
+  llamadas++;
+  if (r.valid && r.vano.valid && r.apoyo.valid) {
+    for (const [cara, texto, sec, grupo] of [["inf", "cara inferior", r.vano, "inferior"], ["sup", "cara superior", r.apoyo, "superior"]] as const) {
+      const minima = sec.checks.find((f) => f.id === "as-min");
+      if (minima && ![...filas.keys()].some((id) => id.endsWith(`/${cara}-as-min`))) anotar({ ...minima, id: `minimos/${cara}-as-min`, description: `Armadura mínima, ${texto}: ${minima.description}` }, grupo);
+    }
+  }
+
+  // ─── El axil de atado (NCSE-02 §4.3.2) ─────────────────────────────────────────────────────────
+  if (d.axil && d.axil.valor > 0) {
+    const N = d.axil.valor;
+    const puro = mn(a.inferior, a.superior, 0);
+    const dato = `N = ${dec(N, 1)} kN (base de ${d.axil.pilar})`;
+    const ut = puro.NtRd > 0 ? N / puro.NtRd : Infinity;
+    anotar({ id: "atado-traccion", description: "Axil de atado, tracción: NEd ≤ As·fyd (todo el acero longitudinal)", value: dato, limit: `${dec(puro.NtRd, 1)} kN`, utilization: ut, status: toStatus(ut), article: "NCSE-02 §4.3.2 · CE Anejo 19 §6.1" }, A(a.inferior) <= A(a.superior) ? "inferior" : "superior", d.axil.comb);
+    const uc = puro.NRdMax > 0 ? N / puro.NRdMax : Infinity;
+    anotar({ id: "atado-compresion", description: "Axil de atado, compresión: NEd ≤ fcd·Ac + As·fyd (sin pandeo: contra el terreno)", value: dato, limit: `${dec(puro.NRdMax, 1)} kN`, utilization: uc, status: toStatus(uc), article: "NCSE-02 §4.3.2 · CE Anejo 19 §6.1" }, "seccion", d.axil.comb);
+    // En una centradora, su flexión de las combinaciones sísmicas con esa tracción
+    for (const [cara, texto, e, traccion, compresion, grupo] of [
+      ["sup", "cara superior", d.centradora?.superiorSismo, a.superior, a.inferior, "superior"],
+      ["inf", "cara inferior", d.centradora?.inferiorSismo, a.inferior, a.superior, "inferior"],
+    ] as const) {
+      if (!e || !(e.Md > 0)) continue;
+      const x = mn(traccion, compresion, -N);
+      const u = x.mode === "ok" && x.MRd > 0 ? e.Md / x.MRd : Infinity;
+      anotar({ id: `inicio/${cara}-flexotraccion-sismo`, description: `Cara de la zapata de ${d.de}, ${texto}: flexión sísmica con la tracción de atado, MEd ≤ MRd(N)`, value: `${dec(e.Md, 1)} kN·m (N = ${dec(N, 1)} kN)`, limit: `${dec(Math.max(0, x.MRd), 1)} kN·m`, utilization: u, status: toStatus(u), article: "NCSE-02 §4.3.2 · CE Anejo 19 §6.1" }, grupo, e.comb);
+    }
+  } else
+    anotar({ id: "atado-axil", description: "Axil de atado: no hay situación sísmica (sólo sus mínimos y, si es centradora, su flexión)", value: "—", limit: "—", utilization: 0, status: "neutral", neutral: true, article: "NCSE-02 §4.3.2" }, "seccion", undefined, true);
+
+  const lista = [...filas.values()];
+  return { cumple: pendientes.length === 0 && lista.length > 0 && lista.every((f) => f.estado !== "fail"), filas: lista, aprovechamiento: lista.reduce((m, f) => Math.max(m, f.aprovechamiento), 0), pendientes, llamadas };
+}
+
+export interface PropuestaVigaCimentacion {
+  /** null: no hay propuesta (`motivo`). */
+  viga: VigaCompleta | null;
+  comprobacion: ComprobacionVigaCimentacion | null;
+  probados: number;
+  motivo?: string;
+}
+
+/**
+ * Propone una viga de cimentación: su sección (la de `previa` si la tiene; si no, la primera de
+ * `SECCIONES_ATADO` con armado) y su armado corrido de las tablas de las vigas.
+ */
+export function proponerVigaCimentacion(d: DemandasVigaCimentacion, previa: Pick<VigaCimentacion, "de" | "a" | "b" | "h" | "material">, fck: number, datos?: DatosArmado): PropuestaVigaCimentacion {
+  if (d.pendientes.length) return { viga: null, comprobacion: null, probados: 0, motivo: d.pendientes.join("; ") };
+  const secciones: (readonly [number, number])[] = previa.b !== undefined && previa.h !== undefined ? [[previa.b, previa.h]] : [...SECCIONES_ATADO];
+  const rec = datosAtado(datos).recubrimiento!;
+  let probados = 0;
+  let ultima: ComprobacionVigaCimentacion | null = null;
+  let motivo = "ninguna sección de la tabla basta";
+  let primera: PropuestaVigaCimentacion | undefined;
+  for (const [b, h] of secciones) {
+    const barras = tablaBarras(1000 * b, rec);
+    const cercos = tablaCercos(1000 * b, rec);
+    if (!barras.length) {
+      motivo = `en el ancho de ${Math.round(1000 * b)} mm no caben dos barras con ese recubrimiento`;
+      continue;
+    }
+    const p = { inferior: 0, superior: 0, cercos: 0 };
+    const limite = { inferior: barras.length, superior: barras.length, cercos: cercos.length };
+    const armado = (x: typeof p): ArmadoVanoViga => ({ inferior: barras[x.inferior]!, superior: barras[x.superior]!, cercos: cercos[x.cercos]! });
+    const probar = (x: typeof p) => {
+      probados++;
+      return comprobarVigaCimentacion(d, b, h, fck, armado(x), datos);
+    };
+    const falla = (c: ComprobacionVigaCimentacion) => c.filas.find((f) => f.estado === "fail");
+    let c = probar(p);
+    let vale = true;
+    for (;;) {
+      if (c.pendientes.length) {
+        motivo = c.pendientes.map((x) => x.motivo).join("; ");
+        vale = false;
+        break;
+      }
+      const f = falla(c);
+      if (!f) break;
+      if (f.grupo === "seccion" || p[f.grupo] + 1 >= limite[f.grupo]) {
+        motivo = `ningún armado de las tablas cumple «${f.descripcion}»${f.comb ? ` (${f.comb})` : ""}: la sección no basta`;
+        vale = false;
+        break;
+      }
+      p[f.grupo]++;
+      c = probar(p);
+    }
+    ultima = c;
+    if (!vale) {
+      // Lo que no es de la sección (la zapata sin dimensiones, las zapatas que se tocan) no lo arregla otra mayor
+      if (c.pendientes.length && !c.filas.length) break;
+      continue;
+    }
+    // Bajar: cada armadura, un puesto, mientras siga sin fallar nada
+    for (let cambia = true; cambia; ) {
+      cambia = false;
+      for (const grupo of ["cercos", "superior", "inferior"] as const) {
+        if (p[grupo] === 0) continue;
+        const x = { ...p, [grupo]: p[grupo] - 1 };
+        const cx = probar(x);
+        if (falla(cx) || cx.pendientes.length) continue;
+        Object.assign(p, x);
+        c = cx;
+        cambia = true;
+      }
+    }
+    const propuesta: PropuestaVigaCimentacion = { viga: { de: previa.de, a: previa.a, b, h, ...(previa.material !== undefined ? { material: previa.material } : {}), armado: armado(p) }, comprobacion: c, probados };
+    // Con barras de hasta `DIAMETRO_PREFERIDO`, ésta; si no, se guarda y se prueba una sección mayor
+    if (Math.max(barras[p.inferior]!.diametro, barras[p.superior]!.diametro) <= DIAMETRO_PREFERIDO) return propuesta;
+    primera ??= propuesta;
+  }
+  if (primera) return { ...primera, probados };
+  return { viga: null, comprobacion: ultima, probados, motivo };
+}

@@ -256,7 +256,11 @@ function armadoDe(tipo: TipoComprobacion, id: string, a: ArmadoProyecto | undefi
   if (tipo === "pilares") return texto(a?.pilares?.[id]);
   if (tipo === "vigas") return texto(a?.vigas?.[id]);
   if (tipo === "losas") return texto(a?.forjados?.[id]);
-  if (tipo === "zapatas") return texto(a?.zapatas?.[id]);
+  if (tipo === "zapatas") {
+    // CO5-j: con las zapatas cuyas centradoras llegan a su pilar (su descarga entra en su comprobación)
+    const con = Object.entries(a?.zapatas ?? {}).filter(([, z]) => z?.centradoras?.length);
+    return con.some(([, z]) => z.centradoras!.includes(id)) ? `${texto(a?.zapatas?.[id])}|${texto(con)}` : texto(a?.zapatas?.[id]);
+  }
   // El punzonamiento, con la armadura de flexión de las losas (cualquiera: no se sabe aquí cuál es la suya)
   return `${texto(a?.punzonamiento?.[id])}|${texto(a?.forjados)}`;
 }
@@ -787,7 +791,7 @@ function diagnosticosZapatas(s: Sesion, fichas: readonly FichaComprobacion[], ar
   const sin = fichas.filter((f) => f.origen === "sin-armado").length;
   if (sin) r.push({ codigo: "comprobacion/sin-zapata", severidad: "aviso", mensaje: `${sin} de los ${fichas.length} pilares con zapata no la tienen en el proyecto, o le faltan sus dimensiones o su parrilla (armado.zapatas): no se comprueban. «fem armar» las propone.` });
   const conCentradora = fichas.filter((f) => f.geometria.tipo === "zapatas" && f.geometria.centradoras.length).map((f) => f.pieza);
-  if (conCentradora.length) r.push({ codigo: "comprobacion/centradoras-sin-comprobar", severidad: "info", mensaje: `Las vigas centradoras de ${conCentradora.join(", ")} se resuelven con el módulo de zapatas (se llevan la excentricidad en su dirección), pero no se comprueban: su cortante y su momento van como información. La descarga que dan al pilar interior no se descuenta de su zapata.`, ids: conCentradora });
+  if (conCentradora.length) r.push({ codigo: "comprobacion/centradoras-sin-comprobar", severidad: "info", mensaje: `Las vigas centradoras de ${conCentradora.join(", ")} se llevan la excentricidad de su zapata, y la del pilar interior se comprueba también con lo que le descargan. Su sección y su armado (y las vigas de atado) se comprueban y se proponen por ahora sólo desde el agente, no en esta pantalla.`, ids: conCentradora });
   // Dos zapatas que se pisan: no son aisladas
   const contornos = fichas.flatMap((f) => (f.geometria.tipo === "zapatas" && f.geometria.contorno ? [{ pilar: f.pieza, c: f.geometria.contorno }] : []));
   const caja = (c: readonly Vec2[]) => [Math.min(...c.map((p) => p[0])), Math.min(...c.map((p) => p[1])), Math.max(...c.map((p) => p[0])), Math.max(...c.map((p) => p[1]))] as const;

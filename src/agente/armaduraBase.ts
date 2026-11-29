@@ -8,7 +8,7 @@
  *
  * Puro: sin IO.
  */
-import { erroresArmado, erroresArmadoForjado, erroresArmadoViga, erroresPunzonamiento, erroresZapata, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraPunzonamiento, type Zapata } from "../comprobaciones/armado.ts";
+import { erroresArmado, erroresArmadoForjado, erroresArmadoViga, erroresPunzonamiento, erroresVigaCimentacion, erroresZapata, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraPunzonamiento, type VigaCimentacion, type Zapata } from "../comprobaciones/armado.ts";
 import type { ModeloFisico } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 
@@ -58,6 +58,11 @@ export interface ArmadoProyecto {
    * centradoras), sus dimensiones y sus parrillas. El terreno, en `obra.terreno`.
    */
   zapatas?: Record<string, Zapata>;
+  /**
+   * CO5-j: las vigas de cimentación (su id, «VC1»…): las centradoras (las que alguna zapata tiene en
+   * sus `centradoras`) y las de atado entre zapatas, con su sección y su armado.
+   */
+  vigasCimentacion?: Record<string, VigaCimentacion>;
 }
 
 /** La base de una losa en una armadura (kN·m/m), o null si no hay. */
@@ -146,6 +151,23 @@ export function comprobarArmado(a: ArmadoProyecto | undefined, m: ModeloFisico):
       }
     }
   }
+  const pares = new Set<string>();
+  for (const [id, v] of Object.entries(a.vigasCimentacion ?? {})) {
+    for (const e of erroresVigaCimentacion(v)) r.push({ codigo: "armado/viga-cimentacion", severidad: "error", mensaje: `La viga de cimentación ${id} no vale: ${e}.`, ids: [id] });
+    if (!v || typeof v !== "object" || typeof v.de !== "string" || typeof v.a !== "string") continue;
+    for (const p of [v.de, v.a]) {
+      const pilar = pilarDe.get(p);
+      if (!pilar) r.push({ codigo: "armado/viga-cimentacion", severidad: "error", mensaje: `La viga de cimentación ${id} va a «${p}», que no es un pilar del modelo.`, ids: [id] });
+      else if (pilar.base === "ninguno") r.push({ codigo: "armado/viga-cimentacion", severidad: "error", mensaje: `La viga de cimentación ${id} va al pilar ${p}, que nace sobre otra pieza: no llega a la cimentación.`, ids: [id, p] });
+    }
+    const par = [v.de, v.a].sort().join(" ↔ ");
+    if (pares.has(par)) r.push({ codigo: "armado/viga-cimentacion", severidad: "error", mensaje: `Hay dos vigas de cimentación entre ${v.de} y ${v.a} (${id} sobra).`, ids: [id] });
+    pares.add(par);
+    if (v.material !== undefined) {
+      const mat = materiales.get(v.material);
+      if (!mat || mat.tipo !== "hormigon") r.push({ codigo: "armado/viga-cimentacion", severidad: "error", mensaje: `La viga de cimentación ${id} es de «${v.material}», que no es un hormigón del modelo.`, ids: [id, v.material] });
+    }
+  }
   const deLosa = new Map((m.losas ?? []).map((l) => [l.id, l]));
   for (const [id, f] of Object.entries(a.forjados ?? {})) {
     const l = deLosa.get(id);
@@ -188,6 +210,8 @@ export function limpiarArmado(a: ArmadoProyecto | undefined): ArmadoProyecto | u
   for (const id of Object.keys(a.punzonamiento ?? {}).sort()) if (Object.keys(a.punzonamiento![id] ?? {}).length) punzonamiento[id] = a.punzonamiento![id]!;
   const zapatas: Record<string, Zapata> = {};
   for (const id of Object.keys(a.zapatas ?? {}).sort()) zapatas[id] = a.zapatas![id]!;
+  const vigasCimentacion: Record<string, VigaCimentacion> = {};
+  for (const id of Object.keys(a.vigasCimentacion ?? {}).sort()) vigasCimentacion[id] = a.vigasCimentacion![id]!;
   const r: ArmadoProyecto = {
     ...(base ? { base } : {}),
     ...(Object.keys(losas).length ? { losas } : {}),
@@ -196,6 +220,7 @@ export function limpiarArmado(a: ArmadoProyecto | undefined): ArmadoProyecto | u
     ...(Object.keys(forjados).length ? { forjados } : {}),
     ...(Object.keys(punzonamiento).length ? { punzonamiento } : {}),
     ...(Object.keys(zapatas).length ? { zapatas } : {}),
+    ...(Object.keys(vigasCimentacion).length ? { vigasCimentacion } : {}),
   };
   return Object.keys(r).length ? r : undefined;
 }
@@ -288,7 +313,7 @@ export function seguirVigas(a: ArmadoProyecto | undefined, renombres: ReadonlyMa
  * y el hormigón, al nuevo id de su material (sin él, si se borró: va el de la obra).
  */
 export function seguirZapatas(a: ArmadoProyecto | undefined, renombres: ReadonlyMap<string, string>, antes: ModeloFisico, despues: ModeloFisico): ArmadoProyecto | undefined {
-  if (!a?.zapatas) return a;
+  if (!a?.zapatas && !a?.vigasCimentacion) return a;
   const eran = new Set((antes.pilares ?? []).map((p) => p.id));
   const son = new Set((despues.pilares ?? []).map((p) => p.id));
   const eranMat = new Set(antes.materiales.map((x) => x.id));
@@ -298,8 +323,38 @@ export function seguirZapatas(a: ArmadoProyecto | undefined, renombres: Readonly
     return eran.has(id) && !son.has(n) ? null : n;
   };
   let cambia = false;
+  // CO5-j: las vigas de cimentación, a los nuevos ids de sus pilares (sin las de un pilar borrado) y de su material
+  const vigasCimentacion: Record<string, VigaCimentacion> = {};
+  for (const [id, v] of Object.entries(a.vigasCimentacion ?? {})) {
+    if (!v || typeof v !== "object" || typeof v.de !== "string" || typeof v.a !== "string") {
+      vigasCimentacion[id] = v;
+      continue;
+    }
+    const [de, hasta] = [pilar(v.de), pilar(v.a)];
+    if (de === null || hasta === null) {
+      cambia = true;
+      continue;
+    }
+    let w = v;
+    if (de !== v.de || hasta !== v.a) {
+      cambia = true;
+      w = { ...w, de, a: hasta };
+    }
+    if (w.material !== undefined && eranMat.has(w.material)) {
+      const nm = renombres.get(w.material) ?? w.material;
+      if (!sonMat.has(nm)) {
+        cambia = true;
+        const { material: _m, ...resto } = w;
+        w = resto;
+      } else if (nm !== w.material) {
+        cambia = true;
+        w = { ...w, material: nm };
+      }
+    }
+    vigasCimentacion[id] = w;
+  }
   const zapatas: Record<string, Zapata> = {};
-  for (const [id, z] of Object.entries(a.zapatas)) {
+  for (const [id, z] of Object.entries(a.zapatas ?? {})) {
     const n = pilar(id);
     if (n !== id) cambia = true;
     if (n === null) continue;
@@ -325,5 +380,5 @@ export function seguirZapatas(a: ArmadoProyecto | undefined, renombres: Readonly
     }
     zapatas[n] = w;
   }
-  return cambia ? limpiarArmado({ ...a, zapatas }) : a;
+  return cambia ? limpiarArmado({ ...a, zapatas, vigasCimentacion }) : a;
 }

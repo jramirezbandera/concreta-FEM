@@ -1,0 +1,32 @@
+# Edificio de 3 × 3 pilares con viento: zapatas de borde con centradoras (2.1 s)
+
+zapata  tipo        propuesta                                                        aprov.  descargas que le llegan (kN, característica)
+P1      esquina     1,90 × 1,90 × 0,80 · inf. x Ø12/100, y Ø12/100                     0.99  
+P2      medianera   1,70 × 1,70 × 0,45 · inf. x Ø12/175, y Ø12/175                     0.99  P1: 47.5…76.5; P3: 47.5…76.5
+P3      esquina     1,90 × 1,90 × 0,80 · inf. x Ø12/100, y Ø12/100                     0.99  
+P4      medianera   1,80 × 1,55 × 0,45 · inf. x Ø12/175, y Ø12/175                     0.99  P1: 43.7…78.8; P7: 43.7…78.8
+P5      centrada    1,60 × 1,60 × 0,40 · inf. x Ø12/175, y Ø12/175                     0.97  P2: 19.9…57.7; P4: 21.2…47.7; P6: 21.2…47.7; P8: 19.9…57.7
+P6      medianera   1,80 × 1,55 × 0,45 · inf. x Ø12/175, y Ø12/175                     0.99  P3: 43.7…78.8; P9: 43.7…78.8
+P7      esquina     1,90 × 1,90 × 0,80 · inf. x Ø12/100, y Ø12/100                     0.99  
+P8      medianera   1,70 × 1,70 × 0,45 · inf. x Ø12/175, y Ø12/175                     0.99  P7: 47.5…76.5; P9: 47.5…76.5
+P9      esquina     1,90 × 1,90 × 0,80 · inf. x Ø12/100, y Ø12/100                     0.99  
+
+viga  de→a     tipo        luz   libre  V (kN)  M (kN·m)  N atado  propuesta                                   aprov.  manda
+VC1   P1→P4    centradora  6.00  3.40   111.7     480.3        —  0,50 × 0,70 · inf 4Ø12 · sup 10Ø16 · cØ8/250   0.94  inicio/sup-bending
+VC2   P1→P2    centradora  6.00  3.45   107.6     462.8        —  0,40 × 0,70 · inf 2Ø16 · sup 6Ø20 · cØ8/300   0.98  inicio/sup-bending
+VC3   P2→P5    centradora  6.00  3.70    81.9     368.6        —  0,40 × 0,60 · inf 3Ø12 · sup 6Ø20 · cØ8/300   0.94  inicio/sup-bending
+VC4   P3→P6    centradora  6.00  3.40   111.7     480.3        —  0,50 × 0,70 · inf 4Ø12 · sup 10Ø16 · cØ8/250   0.94  inicio/sup-bending
+VC5   P3→P2    centradora  6.00  3.45   107.6     462.8        —  0,40 × 0,70 · inf 2Ø16 · sup 6Ø20 · cØ8/300   0.98  inicio/sup-bending
+VC6   P4→P5    centradora  6.00  3.85    67.5     314.0        —  0,40 × 0,60 · inf 3Ø12 · sup 5Ø20 · cØ8/300   0.97  inicio/sup-cracking
+VC7   P6→P5    centradora  6.00  3.85    67.5     314.0        —  0,40 × 0,60 · inf 3Ø12 · sup 5Ø20 · cØ8/300   0.97  inicio/sup-cracking
+VC8   P7→P4    centradora  6.00  3.40   111.7     480.3        —  0,50 × 0,70 · inf 4Ø12 · sup 10Ø16 · cØ8/250   0.94  inicio/sup-bending
+VC9   P7→P8    centradora  6.00  3.45   107.6     462.8        —  0,40 × 0,70 · inf 2Ø16 · sup 6Ø20 · cØ8/300   0.98  inicio/sup-bending
+VC10  P8→P5    centradora  6.00  3.70    81.9     368.6        —  0,40 × 0,60 · inf 3Ø12 · sup 6Ø20 · cØ8/300   0.94  inicio/sup-bending
+VC11  P9→P6    centradora  6.00  3.40   111.7     480.3        —  0,50 × 0,70 · inf 4Ø12 · sup 10Ø16 · cØ8/250   0.94  inicio/sup-bending
+VC12  P9→P8    centradora  6.00  3.45   107.6     462.8        —  0,40 × 0,70 · inf 2Ø16 · sup 6Ø20 · cØ8/300   0.98  inicio/sup-bending
+
+resumen: {"zapatas":9,"cumplen":9,"noCumplen":0,"sinZapata":0,"pendientes":0,"llamadas":628} {"vigas":12,"centradoras":12,"cumplen":12,"noCumplen":0,"sinViga":0}
+avisos: comprobacion/vigas-cimentacion-hipotesis
+
+comprobado como del proyecto: {"zapatas":9,"cumplen":9,"noCumplen":0,"sinZapata":0,"pendientes":0,"llamadas":676} {"vigas":12,"centradoras":12,"cumplen":12,"noCumplen":0,"sinViga":0}
+avisos: comprobacion/vigas-cimentacion-hipotesis

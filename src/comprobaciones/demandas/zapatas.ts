@@ -51,6 +51,8 @@ export interface CargaZapata {
 export interface CargasZapata {
   geo: CargaZapata[];
   elu: CargaZapata[];
+  /** CO5-j: las de la ELS cuasipermanente (la fisuración de las vigas centradoras); vacía sin ellas. */
+  cp?: CargaZapata[];
 }
 
 export interface DemandasZapata {
@@ -115,6 +117,9 @@ export function demandasZapata(q: Consultas, id: string): Respuesta<DemandasZapa
   if (!cg.valido) return cg;
   const ce = combs(SITUACIONES_ELU);
   if (!ce.valido) return ce;
+  // CO5-j: la ELS cuasipermanente, para la fisuración de las vigas centradoras (sin ella, no se comprueba)
+  const rcp = q.combinaciones({ situaciones: ["ELS-CP"] });
+  const cp = rcp.valido ? rcp.valor : [];
   const giro = p.giro ?? 0;
   const t = (giro * Math.PI) / 180;
   const [c, s] = [Math.cos(t), Math.sin(t)];
@@ -162,7 +167,7 @@ export function demandasZapata(q: Consultas, id: string): Respuesta<DemandasZapa
       }
       return r;
     };
-    const x = { geo: de(cg.valor), elu: de(ce.valor) };
+    const x = { geo: de(cg.valor), elu: de(ce.valor), cp: de(cp) };
     cache.set(h, x);
     return x;
   };

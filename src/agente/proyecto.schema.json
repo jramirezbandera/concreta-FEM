@@ -439,6 +439,13 @@
             "$ref": "#/$defs/Zapata"
           },
           "description": "CO5: la zapata aislada de cada pilar (su id) que la lleva: su posición (linderos, vigas\ncentradoras), sus dimensiones y sus parrillas. El terreno, en `obra.terreno`."
+        },
+        "vigasCimentacion": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/VigaCimentacion"
+          },
+          "description": "CO5-j: las vigas de cimentación (su id, «VC1»…): las centradoras (las que alguna zapata tiene en\nsus `centradoras`) y las de atado entre zapatas, con su sección y su armado."
         }
       },
       "additionalProperties": false,
@@ -3246,6 +3253,37 @@
         "seccion"
       ],
       "additionalProperties": false
+    },
+    "VigaCimentacion": {
+      "type": "object",
+      "properties": {
+        "de": {
+          "type": "string",
+          "description": "Los pilares de las dos zapatas que une. En una centradora, `de` es el de la zapata excéntrica."
+        },
+        "a": {
+          "type": "string"
+        },
+        "b": {
+          "type": "number"
+        },
+        "h": {
+          "type": "number"
+        },
+        "material": {
+          "type": "string",
+          "description": "Su hormigón (un material del modelo); sin él, el de `obra.materiales.zapatas` o HA-25."
+        },
+        "armado": {
+          "$ref": "#/$defs/ArmadoVanoViga"
+        }
+      },
+      "required": [
+        "de",
+        "a"
+      ],
+      "additionalProperties": false,
+      "description": "Una viga de cimentación entre las zapatas de dos pilares, fuera del modelo como ellas (CO-j): el\ncálculo no la ve. Es **centradora** si la zapata de uno de sus pilares la tiene en sus\n`centradoras` (va del pilar de medianera o de esquina al interior, y se lleva la excentricidad de\nesa zapata); si no, es **de atado** (riostra): sólo lleva el axil de la NCSE-02 §4.3.2.\n\n`b` y `h`, m (las dos o ninguna); el armado, el de un vano de viga, corrido de zapata a zapata (sin\nrefuerzos de apoyo). Sin sección o sin armado no se da por comprobada; `fem armar` los propone."
     },
     "VistaGuardada": {
       "type": "object",

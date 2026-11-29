@@ -1265,7 +1265,7 @@ CO5 estaba hecha en el código desde el 2026-11-22 (commit `fc7719b`, «en curso
 - **Por confirmar por el usuario:** CO5-i (la relación 2 y el 1 % de ahorro).
 - Pruebas: `armar/zapatas.test.ts` (lo propuesto cumple y, un puesto menos en cada lado, no; la rectangular nunca gasta más que la cuadrada y ahorra al menos el 1 %; la medianera, alargada a lo largo del lindero).
 
-**Queda:** las vigas centradoras y de atado como piezas que se comprueban. El color de las zapatas en el 3D de Comprobación, las comprobaciones en el informe de `fem revisar` y las zapatas en el navegador de Modelo, hechos en §8.34.
+Las vigas centradoras y de atado como piezas que se comprueban, hechas en §8.35. El color de las zapatas en el 3D de Comprobación, las comprobaciones en el informe de `fem revisar` y las zapatas en el navegador de Modelo, hechos en §8.34.
 
 ### 8.34 CO6, lo que quedaba: las comprobaciones en el informe, las zapatas en el 3D y en el navegador (2026-11-29)
 
@@ -1284,6 +1284,56 @@ A petición del usuario («ciérralo»). El cálculo, las comprobaciones y lo qu
 - **Validación:** `src/visor/revisionArmado.test.ts` (el pórtico de la app con todo el armado propuesto: los números del informe son los de `fem comprobar --todos`; la provisional espera y la final tiene el sha256 de `fem revisar`; con otro armado cambia y sin armado no lleva la sección) y `comprobacionVistas.test.ts` (cada triángulo de una zapata, con la clase de la suya en la tabla).
 - **Medido:** en el pórtico de la app, 22 partes y la sección en el informe; `fem revisar` tarda lo que tarda `fem comprobar` de más (aquí, unos segundos; en el edificio de 7 plantas con el sismo, los minutos de comprobarlo todo).
 - **No hecho:** el informe no dibuja el armado (las figuras siguen siendo el modelo y la uz); en el 3D, una zapata no se elige (se elige su pilar).
+
+### 8.35 CO5-j, las vigas centradoras y de atado (2026-11-29)
+
+A petición del usuario. Hasta aquí, el módulo de zapatas resolvía la viga centradora (se lleva la excentricidad de la zapata de medianera o de esquina) y daba su cortante y su momento como información, pero la viga no tenía sección ni armado, la zapata del pilar interior no veía lo que la viga le descarga, y las vigas de atado no existían.
+
+**Decidido por el usuario al empezar:**
+
+- **CO5-j1, fuera del modelo:** una lista propia en el armado (`armado.vigasCimentacion`), como las zapatas (CO-j). El cálculo sigue con las bases empotradas y no cambia ni un bit. La alternativa (vigas del modelo sobre zapatas elásticas) es la fase de cimentación elástica que quedó fuera en CO2-l.
+- **CO5-j2, el axil de las de atado, el de la NCSE-02 §4.3.2** (leída del texto de la norma: «capaces de resistir un esfuerzo axial, tanto de tracción como de compresión, igual a la carga sísmica horizontal transmitida en cada apoyo»; con ac ≥ 0,16 g tienen que ser vigas de hormigón armado, y con menos puede valer la solera). Aquí: la mayor fuerza horizontal de la base de sus dos pilares en las combinaciones sísmicas de ELU. Sin situación sísmica no hay axil.
+- **CO5-j3, la descarga en la zapata interior, «con y sin»:** se comprueba con su carga entera y, además, con lo que sus centradoras le descargan.
+
+**El dato** (`VigaCimentacion`, `src/comprobaciones/armado.ts`): `armado.vigasCimentacion.<id>` = `{ de, a, b?, h?, material?, armado? }`, con los dos pilares que une, la sección en m y el armado de un vano de viga, corrido de zapata a zapata. **Es centradora la que alguna zapata tiene en sus `centradoras`** (que sigue siendo donde se declara: es de la posición de la zapata); las demás son de atado. Fuera de la huella. Se valida (`armado/viga-cimentacion`: pilares que no existen o que nacen sobre otra pieza, dos vigas entre los mismos pilares, un material que no es hormigón) y sigue a sus pilares y a su material en el editor (`seguirZapatas`).
+
+**Los esfuerzos de la centradora** (`comprobar/zapatas.ts`): de cada llamada al módulo de zapatas se guardan, por centradora, el mayor momento en la cara interior de la zapata que tracciona la cara superior de la viga y el que tracciona la inferior, con su cortante; los de las combinaciones sísmicas aparte; los de la ELS cuasipermanente (las demandas de la zapata dan también sus cargas `cp`); y **la descarga al pilar interior por combinación** (mínima y máxima: con el sismo hay varias ternas), característica y de cálculo.
+
+**Comprobar** (`src/comprobaciones/vigasAtado.ts`): como un vano de viga, con el módulo de vigas de Concreta (`comprobarVano`, sin tocar), en tres zonas entre las caras de las dos zapatas: el momento de la centradora es lineal, M·(ℓ − s)/(ℓ − dCara), hasta cero en el eje del pilar interior, y su cortante, constante. Además, aquí:
+
+- **el axil de atado:** la tracción con todo el acero longitudinal (`atado-traccion`) y la compresión con la sección (`atado-compresion`, sin pandeo: la viga va contra el terreno), con la capacidad M–N del módulo;
+- **en una centradora, la flexión de las combinaciones sísmicas con esa tracción** (`inicio/…-flexotraccion-sismo`);
+- **la armadura mínima de las dos caras** aunque no traccionen (`minimos/…-as-min`): una riostra no tiene momento;
+- sin situación sísmica, la fila informativa `atado-axil`.
+
+El recubrimiento es el de las zapatas (`recubrimientoZapatas`). La flecha no se comprueba. Lo que no se puede comprobar (la zapata excéntrica sin dimensiones, dos zapatas que se tocan, un pilar sin reacción en su base, sin combinaciones de ELS) va a `pendientes`.
+
+**Proponer** (`proponerVigaCimentacion`): la sección del proyecto si la tiene; si no, la primera de `SECCIONES_ATADO` (de 0,40 × 0,40 a 0,80 × 1,50) que se arma con barras de hasta Ø20 (`DIAMETRO_PREFERIDO`: antes más canto que Ø25), o la primera que se arma. El armado, de las tablas de las vigas, subiendo lo que arregla la fila que falla y bajando después cada cosa un puesto: lo propuesto cumple y con un puesto menos en cualquier armadura, no. Una centradora que no estaba en la lista se crea con un id nuevo (`VC1`…).
+
+**La zapata del pilar interior** (`conDescargas`, `src/comprobaciones/zapatas.ts`): a cada una de sus cargas se añade la misma con su axil menos la descarga de su combinación (la suma de las de todas las centradoras que le llegan; la mínima y la máxima). Así la presión y el armado se comprueban también con la carga entera, y el vuelco, el deslizamiento y el despegue, con la descargada; si la viga carga el pilar (descarga negativa), con eso de más. Las zapatas se hacen en orden (la excéntrica antes que la interior, también en cadena: esquina → medianera → centro); las que hacen falta y no se piden se comprueban con la del proyecto sin listarlas; un ciclo, o una excéntrica sin dimensiones, deja la interior pendiente. En la app, lo comprobado de una zapata se guarda también por las zapatas con centradoras.
+
+**Avisos:** `comprobacion/sin-viga-cimentacion` (una centradora o una viga sin sección o sin armado: no se da por comprobada), `comprobacion/vigas-cimentacion-hipotesis` (lo que se supone) y, con situación sísmica, `comprobacion/zapatas-sin-atar` (las zapatas sin vigas en dos direcciones, NCSE-02 §4.3.2). En `fem`, sustituyen a `comprobacion/centradoras-sin-comprobar`.
+
+**CLI, MCP y skill:** `fem comprobar` y `fem armar` dan `vigasCimentacion` y `resumen.vigasCimentacion` con las zapatas (`--tipo zapatas`, o con un pilar: sus vigas); `--escribir` guarda `armado.vigasCimentacion`. Las zapatas llevan `descargas`.
+
+**Medido** (`validacion/co/medirCentradoras.ts`, `out_medirCentradoras.txt` y `out_medirCentradorasSismo.txt`; el edificio de 3 × 3 pilares con los de borde de medianera y los de esquina de esquina, todos con centradora al interior):
+
+- **con viento:** las 9 zapatas y las 12 centradoras se proponen y cumplen en 2 s. Las centradoras llevan de 68 a 112 kN de cortante y de 314 a 480 kN·m en la cara de la zapata, y salen de 0,40 × 0,60 a 0,50 × 0,70 con 5–6Ø20 o 10Ø16 arriba. La zapata central recibe hasta 58 + 48 + 48 + 58 kN de descarga;
+- **con el sismo del programa** (ab = 0,16 g): el axil de atado es de 94 kN, y manda la flexión sísmica con esa tracción en las centradoras de las esquinas. **Las dos medianeras a las que llegan las centradoras de dos esquinas no tienen propuesta:** con las dos descargas a la vez (122 kN cada una, con los signos pésimos) el módulo no equilibra la zapata. Tarda 68 s (los signos pésimos por las cargas con y sin descarga);
+- **en el ejemplo de la app** (una copia, con dos medianeras con centradora y dos riostras): `fem armar --escribir` y `fem comprobar` dan lo mismo; la medianera con centradora sale de 1,10 × 1,65 × 0,40.
+
+**Validación:** `src/comprobaciones/vigasAtado.test.ts`: la estática de la centradora a mano (R = N/(1 − e/ℓ), ΔN = R·e/ℓ, M = ΔN·(ℓ − dCara)) a 1e-9; las zonas que se le dan al módulo; la tracción y la compresión de atado con su fórmula a 1e-9; lo propuesto cumple y un puesto menos no; la zapata con descargas nunca sale mejor que sin ellas; el edificio con viento y con sismo; el dato y su seguimiento. Pasan las 1 725 pruebas de comprobaciones, agente, editor y generales y las 359 del worker. Sin centradoras ni vigas en el proyecto, lo de las zapatas sale igual (sus pruebas y referencias, sin tocar).
+
+**Decisiones de Claude, por confirmar por el usuario:**
+
+- **CO5-j4:** el axil de atado es la fuerza horizontal total de la base en la combinación sísmica (no sólo la parte del sismo), del mayor de los dos pilares.
+- **CO5-j5:** la compresión de atado, sin pandeo.
+- **CO5-j6:** las descargas de todas las centradoras que llegan a un pilar se suman con sus extremos (con el sismo, los signos pésimos de cada una a la vez): del lado seguro, y es lo que deja sin propuesta a las medianeras del edificio con sismo.
+- **CO5-j7:** la tabla de secciones y la preferencia por barras de hasta Ø20.
+- **CO5-j8:** el recubrimiento, el de las zapatas, y el armado corrido (sin refuerzo junto a la zapata excéntrica).
+- **CO5-j9:** la centradora se comprueba desde la cara de la zapata excéntrica; dentro de ella no (la arma la zapata).
+
+**No hecho:** la app (dibujar las vigas de atado, su ficha, su pestaña en Comprobación y su despiece: hoy las centradoras se declaran en la ficha de la zapata y lo demás, desde el agente); el informe de `fem revisar`; la carga de compactación sobre las vigas de atado del Anejo 19 §9.8.3(2), por contrastar con su texto; el peso de la viga y las cargas sobre ella (un cerramiento); los anclajes en las zapatas; la solera como atado; el coste con el sismo.
 
 ## 9. Fuera de esta fase
 

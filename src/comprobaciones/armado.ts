@@ -595,3 +595,56 @@ export function erroresZapata(z: Zapata): string[] {
   parrilla(z.superior, "superior");
   return r;
 }
+
+// ─── Vigas de cimentación: centradoras y de atado (CO5-j) ───────────────────────────────────────
+
+/**
+ * Una viga de cimentación entre las zapatas de dos pilares, fuera del modelo como ellas (CO-j): el
+ * cálculo no la ve. Es **centradora** si la zapata de uno de sus pilares la tiene en sus
+ * `centradoras` (va del pilar de medianera o de esquina al interior, y se lleva la excentricidad de
+ * esa zapata); si no, es **de atado** (riostra): sólo lleva el axil de la NCSE-02 §4.3.2.
+ *
+ * `b` y `h`, m (las dos o ninguna); el armado, el de un vano de viga, corrido de zapata a zapata (sin
+ * refuerzos de apoyo). Sin sección o sin armado no se da por comprobada; `fem armar` los propone.
+ */
+export interface VigaCimentacion {
+  /** Los pilares de las dos zapatas que une. En una centradora, `de` es el de la zapata excéntrica. */
+  de: string;
+  a: string;
+  b?: number;
+  h?: number;
+  /** Su hormigón (un material del modelo); sin él, el de `obra.materiales.zapatas` o HA-25. */
+  material?: string;
+  armado?: ArmadoVanoViga;
+}
+
+/** «0,40 × 0,60 · inf 3Ø16 · sup 3Ø16 · cØ8/200». */
+export function textoVigaCimentacion(v: VigaCimentacion): string {
+  const partes: string[] = [];
+  if (v.b !== undefined && v.h !== undefined) partes.push(`${metros(v.b)} × ${metros(v.h)}`);
+  if (v.armado) partes.push(textoArmadoViga(v.armado));
+  return partes.join(" · ");
+}
+
+/** Lo que no vale de una viga de cimentación, en palabras (sin mirar el modelo). */
+export function erroresVigaCimentacion(v: VigaCimentacion): string[] {
+  if (!v || typeof v !== "object") return ["no es una viga de cimentación"];
+  const r: string[] = [];
+  if (typeof v.de !== "string" || !v.de || typeof v.a !== "string" || !v.a) r.push("faltan los pilares que une (de, a)");
+  else if (v.de === v.a) r.push("une un pilar consigo mismo");
+  if ((v.b === undefined) !== (v.h === undefined)) r.push("el ancho y el canto van juntos: b y h");
+  for (const [k, x, max] of [["b", v.b, 3], ["h", v.h, 4]] as const) if (x !== undefined && !(Number.isFinite(x) && x > 0 && x <= max)) r.push(`${k} = ${String(x)} no vale (m, entre 0 y ${max})`);
+  if (v.armado !== undefined) {
+    if (!v.armado || typeof v.armado !== "object") r.push("el armado no vale");
+    else {
+      r.push(...erroresArmadoViga(v.armado));
+      if (v.b === undefined) r.push("tiene armado y no tiene sección (b, h)");
+    }
+  }
+  return r;
+}
+
+/** La viga de cimentación del proyecto entre dos pilares (en cualquier sentido), con su id. */
+export function vigaEntre(vigas: Record<string, VigaCimentacion> | undefined, p: string, q: string): [string, VigaCimentacion] | undefined {
+  return Object.entries(vigas ?? {}).find(([, v]) => (v.de === p && v.a === q) || (v.de === q && v.a === p));
+}
