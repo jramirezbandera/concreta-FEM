@@ -18,6 +18,7 @@ import { consultar, CONSULTAS, resumen, TOP_POR_DEFECTO, type OpcionesConsulta }
 import { leerProyecto, VERSION_ESQUEMA, type Proyecto } from "../src/agente/proyecto.ts";
 import { desempaquetarResultados, empaquetarResultados, type CabeceraResultados } from "../src/agente/resultados.ts";
 import { revisar, type Revision } from "../src/agente/revision.ts";
+import { comprobacionesInforme, obraZapatasDeObra } from "../src/visor/comprobaciones.ts";
 import { CAMPOS, conjuntoPorDefecto, escalaDeTexto, escenaASvg, esfuerzoDeVista, necesitaCalculo, nombreFigura, propositoDe, ResultadosRender, VISTAS, vistaArmado, vistaAxiles, vistaBandas, vistaCampo, vistaReacciones, vistaCargas, vistaDiagnosticos, vistaDiagramas, vistaMalla, vistaModelo, type Armadura, type Campo, type Envolvente, type Escena, type Vista } from "../src/agente/render/index.ts";
 import { sensatezPrevia } from "../src/agente/sensatez.ts";
 import { importarDxf, type OpcionesImportar } from "../src/agente/importarDxf.ts";
@@ -276,10 +277,13 @@ function guardar(carpeta: string, cabecera: object, bytes: Uint8Array): void {
 
 function revision(l: { ruta: string; proyecto: Proyecto }, r: Calculado): Revision {
   const q = new Consultas(l.proyecto.modelo, r.compilacion, r.casos, l.proyecto.opciones, r.modal);
+  // CO6: con las comprobaciones del armado del proyecto, si lo tiene (las de «fem comprobar»)
+  const comprobaciones = comprobacionesInforme(q, l.proyecto.armado, l.proyecto.obra?.armado, obraZapatasDeObra(l.proyecto.obra));
   return revisar(l.proyecto, r.compilacion, q, {
     motor: huellaMotor(),
     diagnosticos: [...r.compilacion.diagnosticos, ...r.cabecera.diagnosticos],
     equilibrio: r.cabecera.casos.map((c) => ({ id: c.id, ...c.equilibrio })),
+    ...(comprobaciones ? { comprobaciones } : {}),
   });
 }
 

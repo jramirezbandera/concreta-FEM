@@ -125,6 +125,8 @@ fem armar proyecto.json [--escribir]         # propone el armado de todo eso y l
 
 Son avisos de orden de magnitud, no comprobaciones de norma. Escribe el informe en `.fem/<huella>/informe.md` e `informe.html`. Un aviso legítimo (una transición, un voladizo) se explica; uno que delata un error del modelo, se corrige en el fichero.
 
+Si el proyecto tiene armado (`armado.pilares`, `vigas`, `forjados`, `punzonamiento` o `zapatas`), el informe lleva además la sección «Comprobaciones del armado»: las de `fem comprobar` (abajo), por tipo, con lo que no cumple o no tiene armado. Al acabar, di también al ingeniero qué no cumple y qué queda sin armado; nunca lo des por comprobado.
+
 ### Comprobación y armado de los pilares
 
 Los **pilares de hormigón** rectangulares y circulares, las **vigas de hormigón** rectangulares, las **losas** macizas y reticulares, su **punzonamiento** y las **zapatas aisladas** de los pilares (abajo). Las dos órdenes dan una lista por tipo (`pilares`, `vigas`, `losas`, `punzonamiento` y `zapatas`, con su `resumen` cada una); con ids detrás, sólo esas piezas (un pilar trae también su punzonamiento y su zapata), y con `--tipo`, sólo ese tipo.

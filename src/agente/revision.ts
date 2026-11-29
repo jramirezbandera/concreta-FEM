@@ -13,7 +13,7 @@ import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { modos as consultaModos, resumen, segundoOrden as consultaSegundoOrden, sismo as consultaSismo, type ModosAgente, type Resumen, type SegundoOrdenAgente, type SismoAgente } from "./consultas.ts";
 import { calcularViento, type VientoCalculado } from "../compilador/viento.ts";
 import type { ImperfeccionCalculada } from "../compilador/imperfeccion.ts";
-import { documentoInforme, html, markdown, type Bloque, type ReaccionBase } from "./informe.ts";
+import { documentoInforme, html, markdown, type Bloque, type ComprobacionesInforme, type ReaccionBase } from "./informe.ts";
 import type { Proyecto } from "./proyecto.ts";
 import { sensatezModelo, type Comprobacion, type DesglosePesoPropio, type PesoCalculado } from "./sensatez.ts";
 import { conjuntosSensatez, sensatezResultados, type SensatezResultados, type TramoComparado } from "./sensatezResultados.ts";
@@ -32,7 +32,11 @@ export interface Revision {
   html: string;
 }
 
-type DatosRevisar = { motor: string; diagnosticos: readonly Diagnostico[]; equilibrio: readonly { id: string; fuerzas: number; momentos: number }[]; resumen?: Resumen };
+/**
+ * `comprobaciones` (CO6): las del armado del proyecto, hechas fuera (`comprobacionesInforme` del visor:
+ * la CLI y la app, con la misma caché que la pestaña Comprobación). Sin ellas, el informe no las lleva.
+ */
+type DatosRevisar = { motor: string; diagnosticos: readonly Diagnostico[]; equilibrio: readonly { id: string; fuerzas: number; momentos: number }[]; resumen?: Resumen; comprobaciones?: ComprobacionesInforme };
 
 /** Lo que una revisión necesita de los resultados (lo que más cuesta), para componerla una o más veces. */
 export interface RevisionPreparada {
@@ -42,7 +46,7 @@ export interface RevisionPreparada {
   cimentacion: ReaccionBase[];
   /** VS4: las acciones del programa (null sin ellas). */
   programa: { viento: VientoCalculado | null; modos: ModosAgente | null; sismo: SismoAgente | null; /** IG: la imperfección geométrica global del cálculo, si la lleva. */ imperfeccion?: ImperfeccionCalculada | null; /** SO: con hipótesis horizontales (del programa o escritas). */ segundoOrden: SegundoOrdenAgente | null } | null;
-  otros: Omit<DatosRevisar, "resumen">;
+  otros: Omit<DatosRevisar, "resumen" | "comprobaciones">;
 }
 
 /**
@@ -51,12 +55,12 @@ export interface RevisionPreparada {
  * (el visor lo hace al compilar; en el edificio objetivo, ~0,5 s).
  */
 export function revisar(p: Proyecto, c: Extract<ResultadoCompilacion, { valido: true }>, q: Consultas, datos: DatosRevisar): Revision {
-  return componerRevision(p, c, prepararRevision(p, c, q, datos));
+  return componerRevision(p, c, prepararRevision(p, c, q, datos), undefined, datos.comprobaciones);
 }
 
 /** La parte de `revisar` que sale de los resultados: la sensatez de los resultados, las figuras y la cimentación. */
 export function prepararRevision(p: Proyecto, c: Extract<ResultadoCompilacion, { valido: true }>, q: Consultas, datos: DatosRevisar): RevisionPreparada {
-  const { resumen: dado, ...otros } = datos;
+  const { resumen: dado, comprobaciones: _c, ...otros } = datos;
   const res = dado ? { valido: true as const, valor: dado } : resumen(p, c);
   if (!res.valido) throw new Error("revisar: el resumen de un modelo compilado no puede fallar");
   return { res: res.valor, resultados: sensatezResultados(q, res.valor, p.opciones), figuras: figurasInforme(p, c, q, res.valor), cimentacion: cimentacion(q), programa: programa(p, q), otros };
@@ -66,12 +70,12 @@ export function prepararRevision(p: Proyecto, c: Extract<ResultadoCompilacion, {
  * El informe de una revisión preparada, con la sensatez del modelo. `pesoCalculado`: sin darlo, el
  * peso propio calculado se compila (como `revisar`, el mismo informe byte a byte); `"pendiente"`, la
  * revisión sale antes, con esa comprobación pendiente (la Revisión de la app la enseña así y luego
- * pide la final).
+ * pide la final). `armado` (CO6): las comprobaciones del armado; `"pendiente"`, mientras la app las comprueba.
  */
-export function componerRevision(p: Proyecto, c: Extract<ResultadoCompilacion, { valido: true }>, prep: RevisionPreparada, pesoCalculado?: PesoCalculado): Revision {
+export function componerRevision(p: Proyecto, c: Extract<ResultadoCompilacion, { valido: true }>, prep: RevisionPreparada, pesoCalculado?: PesoCalculado, armado?: ComprobacionesInforme | "pendiente"): Revision {
   const { res, resultados, figuras } = prep;
   const modelo = sensatezModelo(p.modelo, p.opciones, res, pesoCalculado);
-  const documento = documentoInforme({ proyecto: p, huella: c.huella, resumen: res, hipotesis: c.hipotesis, modelo, resultados, cimentacion: prep.cimentacion, figuras, ...(prep.programa ? { programa: prep.programa } : {}), ...prep.otros });
+  const documento = documentoInforme({ proyecto: p, huella: c.huella, resumen: res, hipotesis: c.hipotesis, modelo, resultados, cimentacion: prep.cimentacion, figuras, ...(prep.programa ? { programa: prep.programa } : {}), ...(armado ? { comprobaciones: armado } : {}), ...prep.otros });
   const comprobaciones = [...modelo.comprobaciones, ...resultados.comprobaciones];
   return {
     comprobaciones,

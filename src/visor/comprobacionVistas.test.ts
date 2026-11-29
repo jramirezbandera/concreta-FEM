@@ -4,7 +4,7 @@
  * - Alzado: cada parte que el plano ve sale con el color de su clase y su aprovechamiento (el de la
  *   tabla), y las que no ve no salen; los tramos de pilar, de su base a su cabeza.
  * - 3D: cada triángulo de un tramo de pilar, de un vano de viga o de una losa lleva la clase de su
- *   parte (la de la tabla); los demás, 0.
+ *   parte (la de la tabla); los demás, 0. Las zapatas (CO5), sobre el sólido con sus prismas.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -48,7 +48,8 @@ beforeAll(async () => {
   const f = edificioObjetivoLosas(2, 2, 2);
   modelo = { ...f, casos: f.casos.map((c) => ({ ...c, accion: ACCIONES[c.id]! })) };
   at = new Atendedor(sha256(new Uint8Array(wasm)));
-  await pedir({ tipo: "abrir", texto: JSON.stringify({ esquema: VERSION_ESQUEMA, modelo }) });
+  // Con el terreno, para que se propongan también las zapatas
+  await pedir({ tipo: "abrir", texto: JSON.stringify({ esquema: VERSION_ESQUEMA, modelo, obra: { terreno: { tensionAdmisible: 250 } } }) });
   await pedir({ tipo: "calcular" });
   propuesto = await pedir<DatosArmar>({ tipo: "armar", tipos: TIPOS_COMPROBACION });
 }, 600_000);
@@ -102,7 +103,8 @@ describe("VC3: la comprobación en el alzado y en el 3D", () => {
 
   it("3D: cada triángulo de una parte, con la clase de la tabla; lo demás, 0", async () => {
     const armado = propuesto.armado;
-    const sol = await pedir<Solido>({ tipo: "solido" });
+    // El sólido con las zapatas del armado, como el de la app (el pedido de clases las lleva)
+    const sol = await pedir<Solido>({ tipo: "solido", ...(armado.zapatas ? { zapatas: armado.zapatas } : {}) });
     for (const de of ["pilares", "vigas", "losas"] as const satisfies readonly TipoComprobacion[]) {
       const tabla = await pedir<DatosComprobaciones>({ tipo: "comprobaciones", de, armado });
       const c = await pedir<ClasesSolido>({ tipo: "comprobacion-solido", de, armado });
@@ -131,5 +133,28 @@ describe("VC3: la comprobación en el alzado y en el 3D", () => {
           if (ks.size) expect([...ks], p.clave).toEqual([claseDe(p)]);
         }
     }
+  }, 600_000);
+
+  it("3D (CO5): cada zapata, del color de la suya en la tabla, sobre el sólido con las zapatas", async () => {
+    const armado = propuesto.armado;
+    const zapatas = armado.zapatas ?? {};
+    expect(Object.keys(zapatas).length).toBeGreaterThan(0);
+    const sol = await pedir<Solido>({ tipo: "solido", zapatas });
+    const tabla = await pedir<DatosComprobaciones>({ tipo: "comprobaciones", de: "zapatas", armado });
+    const c = await pedir<ClasesSolido>({ tipo: "comprobacion-solido", de: "zapatas", armado });
+    expect(c.n).toBe(sol.objeto.length);
+    const claseDe = new Map(tabla.partes.map((p) => [`${p.pieza}/Z`, 1 + CLASES.indexOf(claseAprovechamiento(p))]));
+    const vistas = new Set<string>();
+    for (let t = 0; t < sol.objeto.length; t++) {
+      const o = sol.objetos[sol.objeto[t]!]!;
+      if (o.tipo !== "zapata") {
+        expect(c.clase[t], o.id).toBe(0);
+        continue;
+      }
+      expect(c.clase[t], o.id).toBe(claseDe.get(o.id));
+      vistas.add(o.id);
+    }
+    expect(vistas.size).toBe(Object.keys(zapatas).length);
+    expect(c.leyenda.length).toBeGreaterThan(0);
   }, 600_000);
 });

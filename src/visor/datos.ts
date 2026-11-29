@@ -28,6 +28,9 @@ import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { Superposicion } from "../motor/espectral.ts";
 import type { EleccionCombinaciones, Sesion } from "./sesion.ts";
 import type { EscenaPreparada } from "./escena.ts";
+import { comprobacionesInforme, conArmadoComprobable, faltanInforme, obraZapatasDeObra, type ObraZapatas } from "./comprobaciones.ts";
+import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
+import type { DatosArmado } from "../comprobaciones/armado.ts";
 
 export type Resultado<T> = { valido: true; valor: T } | { valido: false; diagnosticos: Diagnostico[] };
 
@@ -734,8 +737,17 @@ export interface DatosRevision {
   avisos: number;
   /** sha256 del informe en Markdown: el mismo de `fem revisar` (salvo con `pendiente`). */
   sha256: string;
-  /** Sin el peso propio calculado todavía (`provisional`): falta pedir la revisión final. */
+  /** Sin el peso propio calculado o sin las comprobaciones del armado todavía (`provisional`): falta pedir la revisión final. */
   pendiente?: true;
+  /** CO6: las comprobaciones del armado están sin hacer (la final las espera: antes, el pedido `revision-armado`, que las lleva por turnos). */
+  armadoPendiente?: true;
+}
+
+/** CO6: el armado con el que se revisa (el del editor, como en Comprobación); sin él, el del proyecto abierto. */
+export interface ArmadoRevision {
+  armado?: ArmadoProyecto;
+  datos?: DatosArmado;
+  obraZapatas?: ObraZapatas;
 }
 
 /**
@@ -750,16 +762,23 @@ export interface DatosRevision {
  * `pesoCalculado`: el peso propio calculado ya hecho fuera (`pesoPropioCalculado` en el worker
  * anidado de la app, con el mismo modelo y las mismas opciones: los mismos bits), para la final.
  */
-const REVISIONES = new WeakMap<object, DatosRevision>();
+const REVISIONES = new WeakMap<object, { clave: string; valor: DatosRevision }>();
 const PREPARADAS = new WeakMap<object, RevisionPreparada>();
 
-export function datosRevision(s: Sesion, o: { provisional?: boolean; pesoCalculado?: Exclude<PesoCalculado, "pendiente"> } = {}): Resultado<DatosRevision> {
+/** Lo que identifica el armado de una revisión (cambia sin recalcular). */
+export function armadoRevisionDe(s: Sesion, a: ArmadoRevision): Required<Pick<ArmadoRevision, "obraZapatas">> & ArmadoRevision {
+  return { armado: a.armado ?? s.proyecto.armado, datos: a.datos ?? s.proyecto.obra?.armado, obraZapatas: a.obraZapatas ?? obraZapatasDeObra(s.proyecto.obra) };
+}
+
+export function datosRevision(s: Sesion, o: { provisional?: boolean; pesoCalculado?: Exclude<PesoCalculado, "pendiente"> } & ArmadoRevision = {}): Resultado<DatosRevision> {
   const q = s.q;
   const c = s.compilado;
   const cab = s.cabeceraResultados;
   if (!q || !c || !cab) return no("visor/sin-resultados", "No hay resultados de esta huella.");
+  const ar = armadoRevisionDe(s, o);
+  const clave = JSON.stringify([ar.armado ?? null, ar.datos ?? null, ar.obraZapatas]);
   const hecha = REVISIONES.get(q);
-  if (hecha) return { valido: true, valor: hecha };
+  if (hecha && hecha.clave === clave) return { valido: true, valor: hecha.valor };
   let prep = PREPARADAS.get(q);
   if (!prep) {
     prep = prepararRevision(s.proyecto, c, q, {
@@ -770,16 +789,21 @@ export function datosRevision(s: Sesion, o: { provisional?: boolean; pesoCalcula
     });
     PREPARADAS.set(q, prep);
   }
-  const rev = componerRevision(s.proyecto, c, prep, o.provisional ? "pendiente" : o.pesoCalculado);
+  // CO6: las comprobaciones del armado, de la caché de Comprobación; en la provisional, sólo si ya están
+  const conArmado = conArmadoComprobable(ar.armado);
+  const sinHacer = conArmado && faltanInforme(q, ar.armado, ar.datos, ar.obraZapatas) > 0;
+  const armado = !conArmado ? undefined : o.provisional && sinHacer ? ("pendiente" as const) : (comprobacionesInforme(q, ar.armado, ar.datos, ar.obraZapatas) ?? undefined);
+  const rev = componerRevision(s.proyecto, c, prep, o.provisional ? "pendiente" : o.pesoCalculado, armado);
   const valor: DatosRevision = {
     documento: rev.documento,
     comprobaciones: rev.comprobaciones.map((x) => ({ codigo: x.codigo, titulo: x.titulo, estado: x.estado, ...(x.peor ? { peor: x.peor } : {}) })),
     avisos: rev.avisos.length,
     sha256: sha256(rev.markdown),
-    ...(o.provisional && rev.pesoPropio ? { pendiente: true as const } : {}),
+    ...((o.provisional && rev.pesoPropio) || armado === "pendiente" ? { pendiente: true as const } : {}),
+    ...(armado === "pendiente" ? { armadoPendiente: true as const } : {}),
   };
   if (valor.pendiente) return { valido: true, valor };
-  REVISIONES.set(q, valor);
-  PREPARADAS.delete(q);
+  // (lo preparado se queda: con otro armado se compone otra vez, sin rehacer lo de los resultados)
+  REVISIONES.set(q, { clave, valor });
   return { valido: true, valor };
 }

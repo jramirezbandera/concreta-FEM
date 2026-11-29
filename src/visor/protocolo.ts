@@ -9,7 +9,7 @@
 import type { EscalaMapa } from "../agente/render/isovalores.ts";
 import type { Campo, Envolvente } from "../agente/render/resultados.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
-import type { DatosDeformada, DatosDesplomes, DatosEstacion, DatosLosas, DatosObjeto, DatosPilares, DatosRevision, DatosViga, Esfuerzo, FilaPilar, Combinaciones, Geometria3D, PiezaListada, ReaccionesCasos, ValorPunto } from "./datos.ts";
+import type { DatosDeformada, DatosDesplomes, DatosEstacion, DatosLosas, DatosObjeto, DatosPilares, ArmadoRevision, DatosRevision, DatosViga, Esfuerzo, FilaPilar, Combinaciones, Geometria3D, PiezaListada, ReaccionesCasos, ValorPunto } from "./datos.ts";
 import type { Eleccion, EscenaPreparada, FiltroObjetos } from "./escena.ts";
 import type { Alambrico } from "./alambrico.ts";
 import type { Solido } from "./solido.ts";
@@ -94,9 +94,15 @@ export type Pedido =
   /** CO6 (§8.21): el punzonamiento en el 3D: el perímetro crítico y los de cercos de cada unión, en todas las plantas. */
   | { tipo: "punzonamiento-3d"; armado?: ArmadoProyecto; datos?: DatosArmadoObra }
   /** VC3: la clase de aprovechamiento de cada triángulo del sólido (el del pedido `solido` con los mismos `casetones`). */
-  | { tipo: "comprobacion-solido"; de: Exclude<TipoComprobacion, "punzonamiento" | "zapatas">; armado?: ArmadoProyecto; datos?: DatosArmadoObra; casetones?: false }
+  /** El sólido lleva las zapatas de `armado.zapatas` (las del pedido `solido` con las mismas, triángulo a triángulo). */
+  | { tipo: "comprobacion-solido"; de: Exclude<TipoComprobacion, "punzonamiento">; armado?: ArmadoProyecto; datos?: DatosArmadoObra; obraZapatas?: ObraZapatas; casetones?: false }
   /** `provisional`: sin el peso propio calculado, para enseñarla antes (luego se pide sin él). */
-  | { tipo: "revision"; provisional?: boolean }
+  | ({ tipo: "revision"; provisional?: boolean } & ArmadoRevision)
+  /**
+   * CO6: pone al día, por turnos (es una tarea), las comprobaciones del armado que lleva el informe:
+   * la Revisión la pide entre la provisional y la final, que después sale al momento.
+   */
+  | ({ tipo: "revision-armado" } & ArmadoRevision)
   /** Adelanta la recuperación SPR de una planta (la primera vez cuesta ~0,3 s en el edificio objetivo). */
   | { tipo: "precalentar"; planta: string }
   /** VS4: las acciones del programa. El viento y el espectro no necesitan el cálculo; los modos y la forma de uno (1, el de mayor periodo), sí. */
@@ -159,6 +165,7 @@ export interface Respuestas {
   "comprobacion-solido": ClasesSolido;
   "valor-armado": ValorArmado | FueraArmado;
   revision: DatosRevision;
+  "revision-armado": null;
   precalentar: null;
   viento: DatosViento;
   sismo: DatosSismo;

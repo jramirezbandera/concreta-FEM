@@ -17,6 +17,7 @@
  *   (`obraZapatas`), como los datos de armado: cambian sin reabrir el proyecto.
  */
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
+import type { ComprobacionesInforme } from "../agente/informe.ts";
 import { DATOS_ARMADO, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraPunzonamiento, type DatosArmado } from "../comprobaciones/armado.ts";
 import { armadoPropuestoLosas, pasosLosas } from "../comprobaciones/losas.ts";
 import { agotar, type Paso } from "../comprobaciones/pasos.ts";
@@ -61,8 +62,7 @@ const OBRA_ZAPATAS = new WeakMap<Sesion, ObraZapatas>();
 export function obraZapatasDe(s: Sesion): ObraZapatas {
   const o = OBRA_ZAPATAS.get(s);
   if (o) return o;
-  const ob = s.proyecto.obra;
-  return { ...(ob?.terreno ? { terreno: ob.terreno } : {}), ...(ob?.materiales?.zapatas ? { hormigon: ob.materiales.zapatas } : {}) };
+  return obraZapatasDeObra(s.proyecto.obra);
 }
 
 /** Lo que llega en un pedido (sin él, se queda lo de antes). */
@@ -70,14 +70,19 @@ export function ponerObraZapatas(s: Sesion, o: ObraZapatas | undefined): void {
   if (o !== undefined) OBRA_ZAPATAS.set(s, o);
 }
 
-/** La obra que se da a `comprobarZapatas`: los datos de armado de la sesión, el terreno y el hormigón. */
-function obraDe(s: Sesion): ObraProyecto {
-  const o = obraZapatasDe(s);
-  return { ...(s.datosArmado ? { armado: s.datosArmado } : {}), ...(o.terreno ? { terreno: o.terreno } : {}), ...(o.hormigon ? { materiales: { zapatas: o.hormigon } } : {}) };
+/** La obra que se da a `comprobarZapatas`: los datos de armado, el terreno y el hormigón. */
+function obraDeDatos(datos: DatosArmado | undefined, o: ObraZapatas): ObraProyecto {
+  return { ...(datos ? { armado: datos } : {}), ...(o.terreno ? { terreno: o.terreno } : {}), ...(o.hormigon ? { materiales: { zapatas: o.hormigon } } : {}) };
 }
 
 /** Los datos de la obra de los que depende lo comprobado de un tipo, en texto (la clave de la caché). */
-const obraClave = (s: Sesion, tipo: TipoComprobacion) => (tipo === "zapatas" ? JSON.stringify([s.datosArmado ?? null, obraZapatasDe(s)]) : JSON.stringify(s.datosArmado ?? null));
+const obraClaveDe = (datos: DatosArmado | undefined, o: ObraZapatas, tipo: TipoComprobacion) => (tipo === "zapatas" ? JSON.stringify([datos ?? null, o]) : JSON.stringify(datos ?? null));
+const obraClave = (s: Sesion, tipo: TipoComprobacion) => obraClaveDe(s.datosArmado, obraZapatasDe(s), tipo);
+
+/** Lo de la obra con lo que se comprueban las zapatas, de un proyecto (`obra.terreno` y `obra.materiales.zapatas`). */
+export function obraZapatasDeObra(ob: ObraProyecto | undefined): ObraZapatas {
+  return { ...(ob?.terreno ? { terreno: ob.terreno } : {}), ...(ob?.materiales?.zapatas ? { hormigon: ob.materiales.zapatas } : {}) };
+}
 
 type Resultado<T> = { valido: true; valor: T } | { valido: false; diagnosticos: Diagnostico[] };
 const no = <T>(codigo: string, mensaje: string): Resultado<T> => ({ valido: false, diagnosticos: [{ codigo, severidad: "error", mensaje }] });
@@ -529,9 +534,12 @@ export function claveAlDia(s: Sesion, tipo: TipoComprobacion, armado: ArmadoProy
 /** Las piezas de un tipo que habría que comprobar con ese armado (las demás están en la caché). */
 export function faltanAlDia(s: Sesion, tipo: TipoComprobacion, armado: ArmadoProyecto | undefined): number {
   const q = s.q;
-  if (!q) return 0;
+  return q ? faltanQ(q, tipo, armado, s.datosArmado, obraZapatasDe(s)) : 0;
+}
+
+function faltanQ(q: Consultas, tipo: TipoComprobacion, armado: ArmadoProyecto | undefined, datos: DatosArmado | undefined, oz: ObraZapatas): number {
   const cache = cacheDe(q)[tipo];
-  const obra = obraClave(s, tipo);
+  const obra = obraClaveDe(datos, oz, tipo);
   return piezasDe(q, tipo).filter((id) => cache.piezas.get(id)?.con !== `${armadoDe(tipo, id, armado)}|${obra}`).length;
 }
 
@@ -543,16 +551,20 @@ export function faltanAlDia(s: Sesion, tipo: TipoComprobacion, armado: ArmadoPro
 export function* pasosAlDia(s: Sesion, tipo: TipoComprobacion, armado: ArmadoProyecto | undefined): Generator<Paso, AlDia> {
   const q = s.q;
   if (!q) return no("visor/sin-resultados", "No hay resultados de esta huella.");
+  return yield* pasosAlDiaQ(q, tipo, armado, s.datosArmado, obraZapatasDe(s));
+}
+
+/** `pasosAlDia` con las consultas y los datos de la obra dados (la CLI, sin sesión; la misma caché). */
+function* pasosAlDiaQ(q: Consultas, tipo: TipoComprobacion, armado: ArmadoProyecto | undefined, datos: DatosArmado | undefined, oz: ObraZapatas): Generator<Paso, AlDia> {
   const cache = cacheDe(q)[tipo];
   const ids = piezasDe(q, tipo);
   // Lo comprobado vale para su armado y para los datos de armado de la obra (cambian sin recalcular)
-  const datos = s.datosArmado;
-  const obra = obraClave(s, tipo);
+  const obra = obraClaveDe(datos, oz, tipo);
   const con = (id: string) => `${armadoDe(tipo, id, armado)}|${obra}`;
   const faltan = ids.filter((id) => cache.piezas.get(id)?.con !== con(id));
   let comprobadas = 0;
   if (faltan.length) {
-    const r = yield* pasosComprobar(q, tipo, faltan, armado, datos, tipo === "zapatas" ? obraDe(s) : undefined);
+    const r = yield* pasosComprobar(q, tipo, faltan, armado, datos, tipo === "zapatas" ? obraDeDatos(datos, oz) : undefined);
     if (!r.valido) return r;
     for (const id of faltan) {
       const fichas = r.valor.fichas.get(id) ?? [];
@@ -569,6 +581,62 @@ export function* pasosAlDia(s: Sesion, tipo: TipoComprobacion, armado: ArmadoPro
     }
   }
   return { valido: true, valor: { fichas: ids.flatMap((id) => cache.piezas.get(id)?.fichas ?? []), diagnosticos: cache.diagnosticos, comprobadas } };
+}
+
+// ─── Para el informe de revisión (CO6) ──────────────────────────────────────────────────────────
+
+/** Si el proyecto da algún armado en barras o alguna zapata: sin ello, el informe no lleva las comprobaciones. */
+export function conArmadoComprobable(a: ArmadoProyecto | undefined): boolean {
+  const algo = (x: object | undefined) => !!x && Object.keys(x).length > 0;
+  return !!a && (algo(a.pilares) || algo(a.vigas) || algo(a.forjados) || algo(a.punzonamiento) || algo(a.zapatas));
+}
+
+/**
+ * Lo que la revisión necesita comprobar aún (0: está todo en la caché de la pestaña Comprobación con
+ * ese armado y esos datos).
+ */
+export function faltanInforme(q: Consultas, armado: ArmadoProyecto | undefined, datos: DatosArmado | undefined, oz: ObraZapatas): number {
+  return TIPOS_COMPROBACION.reduce((n, t) => n + faltanQ(q, t, armado, datos, oz), 0);
+}
+
+/**
+ * Las comprobaciones del armado para el informe de `fem revisar` y de la Revisión de la app: las de la
+ * tabla de Comprobación (la misma caché, por `Consultas`), de los cinco tipos, en el orden del modelo.
+ * null si el proyecto no da armado (`conArmadoComprobable`). Por pasos: la app las lleva por turnos.
+ */
+export function* pasosInforme(q: Consultas, armado: ArmadoProyecto | undefined, datos: DatosArmado | undefined, oz: ObraZapatas): Generator<ProgresoTarea, ComprobacionesInforme | null> {
+  if (!conArmadoComprobable(armado)) return null;
+  const tipos: ComprobacionesInforme["tipos"] = [];
+  const avisos: string[] = [];
+  for (const [k, tipo] of TIPOS_COMPROBACION.entries()) {
+    const r = yield* deTipo(pasosAlDiaQ(q, tipo, armado, datos, oz), tipo, k + 1, TIPOS_COMPROBACION.length);
+    // Lo que no se ha podido comprobar, como aviso (el resto del informe sale igual)
+    if (!r.valido) {
+      avisos.push(...r.diagnosticos.map((d) => d.mensaje));
+      continue;
+    }
+    const partes = r.valor.fichas.map((f) => ({
+      parte: f.parte,
+      pieza: f.pieza,
+      origen: f.origen,
+      ...(f.texto ? { texto: f.texto } : {}),
+      cumple: f.cumple,
+      aprovechamiento: f.aprovechamiento,
+      ...(f.manda ? { manda: { descripcion: f.manda.descripcion, articulo: f.manda.articulo, ...(f.manda.comb ? { comb: f.manda.comb } : {}), ...(f.manda.lugar ? { lugar: f.manda.lugar } : {}) } } : {}),
+      pendientes: f.pendientes,
+    }));
+    if (partes.length) tipos.push({ tipo, partes });
+    for (const d of r.valor.diagnosticos) if (d.severidad !== "info") avisos.push(d.mensaje);
+  }
+  return { tipos, avisos };
+}
+
+/** `pasosInforme`, de una vez (la CLI). */
+export function comprobacionesInforme(q: Consultas, armado: ArmadoProyecto | undefined, datos: DatosArmado | undefined, oz: ObraZapatas): ComprobacionesInforme | null {
+  for (const g = pasosInforme(q, armado, datos, oz); ; ) {
+    const r = g.next();
+    if (r.done) return r.value;
+  }
 }
 
 /** El pórtico de una viga (pedido `portico`): sus apoyos y sus vanos a lo largo de él, y lo que su despiece necesita además del armado. */
@@ -877,7 +945,7 @@ export function* pasosArmar(s: Sesion, p: PedidoArmar): Generator<ProgresoTarea,
       let propuestas = 0;
       const sin: { clave: string; motivo: string }[] = [];
       if (nuevas.length) {
-        const r = yield* deTipo(pasosZapatas(q, previo?.zapatas, obraDe(s), { ids: nuevas, proponer: true }), tipo, k + 1, partes);
+        const r = yield* deTipo(pasosZapatas(q, previo?.zapatas, obraDeDatos(s.datosArmado, obraZapatasDe(s)), { ids: nuevas, proponer: true }), tipo, k + 1, partes);
         if (!r.valido) return r;
         armado.zapatas = armadoPropuestoZapatas(r.valor, previo?.zapatas);
         diagnosticos.push(...r.diagnosticos);

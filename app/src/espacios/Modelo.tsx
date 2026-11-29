@@ -68,7 +68,7 @@ import { abrirGestor } from "../editor/referencia.tsx";
 import { provinciaPorIne } from "../../../src/normas/provincias.ts";
 import { FichaAbacos } from "../editor/FichaAbaco.tsx";
 import { FichaZapatas } from "../editor/FichaZapata.tsx";
-import { geometriaZapata, leerIdZapata, operacionZapatas } from "../../../src/editor/zapatas.ts";
+import { conMedidas, geometriaZapata, idZapata, leerIdZapata, operacionZapatas, textoZapata } from "../../../src/editor/zapatas.ts";
 import { borrarAbacos, esIdAbaco, leerIdAbaco, nombreAbaco, toleranciaAbacos } from "../../../src/editor/abacos.ts";
 
 /** Lo que se puede copiar a otras plantas (los pilares ya van de una planta a otra). */
@@ -772,15 +772,31 @@ function Proyecto() {
   );
 }
 
-/** Los objetos por tipo; desplegando un tipo, los de la planta activa (o todos, si no van por plantas). */
-function Objetos({ tablas }: { tablas: NombreTabla[] }) {
+/** B × L × h de una zapata con medidas (lo primero de `textoZapata`, sin las parrillas). */
+const medidasZapata = (z: Parameters<typeof textoZapata>[0]): string => textoZapata({ B: z.B, L: z.L, h: z.h } as Parameters<typeof textoZapata>[0]);
+
+/**
+ * Los objetos por tipo; desplegando un tipo, los de la planta activa (o todos, si no van por plantas).
+ * `zapatas` (CO5): también las zapatas, que no son de ninguna tabla (`armado.zapatas`), en la planta
+ * donde arranca su pilar; elegir una es elegir `<pilar>/Z`, como un clic en ella.
+ */
+function Objetos({ tablas, zapatas: conZapatas = false }: { tablas: NombreTabla[]; zapatas?: boolean }) {
   const { proyecto, planta, elegidos, setElegidos } = useVisor();
   const e = proyecto.estado!;
   const ed = proyecto.edicion;
   // El último elegido con un clic sin Mayús: el otro extremo del rango de Mayús+clic
   const ancla = useRef<string | null>(null);
   const [abiertos, setAbiertos] = useState<Set<NombreTabla>>(() => new Set());
+  const [zapAbierto, setZapAbierto] = useState(false);
   const m = ed?.proyecto.modelo;
+  const armadoZap = conZapatas ? ed?.proyecto.armado?.zapatas : undefined;
+  const zapatas = useMemo(() => {
+    if (!m || !armadoZap) return null;
+    const todas = Object.keys(armadoZap)
+      .sort()
+      .map((pilar) => ({ pilar, id: idZapata(pilar), z: armadoZap[pilar]!, planta: geometriaZapata(m, pilar)?.planta ?? null }));
+    return { total: todas.length, aqui: todas.filter((x) => planta === null || x.planta === planta) };
+  }, [m, armadoZap, planta]);
   const porTabla = useMemo(() => {
     if (!m) return null;
     const ctx = contexto(m);
@@ -863,6 +879,44 @@ function Objetos({ tablas }: { tablas: NombreTabla[] }) {
           </div>
         );
       })}
+      {zapatas && zapatas.total > 0 && (
+        <div className="arbol-grupo" data-abierto={zapAbierto}>
+          <button type="button" className="arbol-fila" aria-expanded={zapAbierto} onClick={() => setZapAbierto((a) => !a)}>
+            <ChevronRight size={14} className="giro" aria-hidden="true" />
+            <span className="ico">
+              <IcZapata size={15} />
+            </span>
+            Zapatas
+            <span className="n">{zapatas.aqui.length === zapatas.total ? zapatas.total : `${zapatas.aqui.length} de ${zapatas.total}`}</span>
+          </button>
+          {zapAbierto &&
+            zapatas.aqui.map((x, _, vistos) => (
+              <button
+                key={x.id}
+                type="button"
+                className="arbol-fila sub"
+                data-on={elegidos.includes(x.id)}
+                title={`Zapata de ${x.pilar}: ${conMedidas(x.z) ? medidasZapata(x.z) : "sin medidas (las propone Comprobación)"}`}
+                onMouseDown={(ev) => ev.shiftKey && ev.preventDefault()}
+                onClick={(ev) => {
+                  const r = eleccionLista(
+                    vistos.map((v) => v.id),
+                    elegidos,
+                    ancla.current,
+                    x.id,
+                    { ctrl: ev.ctrlKey || ev.metaKey, mayus: ev.shiftKey },
+                  );
+                  ancla.current = r.ancla;
+                  setElegidos(r.elegidos);
+                }}
+              >
+                <span className="truncate">{x.pilar}</span>
+                <span className="n">{conMedidas(x.z) ? medidasZapata(x.z) : "sin medidas"}</span>
+              </button>
+            ))}
+          {zapAbierto && !zapatas.aqui.length && <p className="nota">Ninguna en {planta}: están en la planta donde arranca su pilar.</p>}
+        </div>
+      )}
     </Seccion>
   );
 }
@@ -874,7 +928,7 @@ function NavModelo({ plantillas }: { plantillas: ReactNode }) {
     <>
       <Proyecto />
       <Situacion />
-      <Objetos tablas={["pilares", "vigas", "barras", "forjados", "muros", "apoyos", "apoyosLineales", "ejes"]} />
+      <Objetos tablas={["pilares", "vigas", "barras", "forjados", "muros", "apoyos", "apoyosLineales", "ejes"]} zapatas />
       {plantillas}
       <NavVistas />
     </>

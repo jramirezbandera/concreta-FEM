@@ -1265,7 +1265,25 @@ CO5 estaba hecha en el código desde el 2026-11-22 (commit `fc7719b`, «en curso
 - **Por confirmar por el usuario:** CO5-i (la relación 2 y el 1 % de ahorro).
 - Pruebas: `armar/zapatas.test.ts` (lo propuesto cumple y, un puesto menos en cada lado, no; la rectangular nunca gasta más que la cuadrada y ahorra al menos el 1 %; la medianera, alargada a lo largo del lindero).
 
-**Queda:** el color por aprovechamiento de las zapatas en el 3D de Comprobación (el pedido de clases no las incluye), las zapatas en el informe de `fem revisar`, la lista de zapatas en el navegador de Modelo y las vigas centradoras y de atado como piezas que se comprueban.
+**Queda:** las vigas centradoras y de atado como piezas que se comprueban. El color de las zapatas en el 3D de Comprobación, las comprobaciones en el informe de `fem revisar` y las zapatas en el navegador de Modelo, hechos en §8.34.
+
+### 8.34 CO6, lo que quedaba: las comprobaciones en el informe, las zapatas en el 3D y en el navegador (2026-11-29)
+
+A petición del usuario («ciérralo»). El cálculo, las comprobaciones y lo que se propone no cambian.
+
+- **El informe de `fem revisar`** (`src/agente/informe.ts`, `seccionComprobaciones`): un proyecto con armado en barras o con zapatas (`conArmadoComprobable`) lleva la sección «Comprobaciones del armado»:
+  - por tipo (pilares por tramos, vigas por vanos, losas, uniones de punzonamiento, zapatas), cuántas partes cumplen, no cumplen, no tienen armado, cumplen con algo sin comprobar o no se comprueban, y la peor con la comprobación que manda;
+  - la tabla de lo que no cumple, no tiene armado o tiene algo sin comprobar (las 40 primeras, lo que no cumple primero), con su armado, su aprovechamiento, la comprobación que manda con su artículo, su combinación y lo que queda sin comprobar;
+  - los avisos de las comprobaciones (los de `fem comprobar`);
+  - una línea más en el Veredicto («Comprobaciones del armado: cumplen las 22 partes», o cuántas no cumplen o no tienen armado de cada tipo).
+
+  Son las fichas de la pestaña Comprobación (`pasosInforme` en `src/visor/comprobaciones.ts`, la misma caché por `Consultas`, que ahora se pone al día también sin sesión: `pasosAlDiaQ`), así que los números son los de `fem comprobar` y los de la app. **Sin armado, el informe no cambia ni un byte** (no lleva la sección). Lo que no se puede comprobar va a los avisos de la sección y el resto del informe sale igual.
+- **La Revisión de la app**, con el armado del editor y los datos de la obra en el pedido (como Comprobación: cambiarlos no recalcula). La provisional sale con la sección «Comprobando el armado…» si falta algo en la caché. El pedido nuevo `revision-armado` (una tarea, por turnos y con su avance) la pone al día, y la final es la de `fem revisar` byte a byte. Si ya se ha pasado por Comprobación con ese armado, sale al momento. Con otro armado, la revisión se compone otra vez sin rehacer lo de los resultados (lo preparado se guarda por `Consultas`).
+- **Las zapatas en el 3D de Comprobación** (`clasesSolido` con `zapatas`): cada prisma, del color del aprovechamiento de su zapata. El pedido `comprobacion-solido` usa el sólido con las zapatas de `armado.zapatas` (el del pedido `solido` con las mismas, triángulo a triángulo). Por eso en las pestañas de pilares, vigas y losas las zapatas también se ven, en gris.
+- **Las zapatas en el navegador de Modelo:** el grupo «Zapatas» en «Objetos», con las de la planta activa (la de arranque de su pilar) y sus medidas; un clic elige `<pilar>/Z`, como en la planta.
+- **Validación:** `src/visor/revisionArmado.test.ts` (el pórtico de la app con todo el armado propuesto: los números del informe son los de `fem comprobar --todos`; la provisional espera y la final tiene el sha256 de `fem revisar`; con otro armado cambia y sin armado no lleva la sección) y `comprobacionVistas.test.ts` (cada triángulo de una zapata, con la clase de la suya en la tabla).
+- **Medido:** en el pórtico de la app, 22 partes y la sección en el informe; `fem revisar` tarda lo que tarda `fem comprobar` de más (aquí, unos segundos; en el edificio de 7 plantas con el sismo, los minutos de comprobarlo todo).
+- **No hecho:** el informe no dibuja el armado (las figuras siguen siendo el modelo y la uz); en el 3D, una zapata no se elige (se elige su pilar).
 
 ## 9. Fuera de esta fase
 

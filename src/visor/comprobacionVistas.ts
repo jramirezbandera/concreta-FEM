@@ -20,6 +20,7 @@ import { anchoViga, porId, type DatosVista } from "../agente/render/modelo.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import { desnivelesVigasFisico } from "../compilador/desniveles.ts";
 import type { Vec2 } from "../compilador/fisico.ts";
+import { idZapata } from "../editor/zapatas.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { anchoPilarEnPlano } from "./alzadoResultados.ts";
 import { alDia, claseAprovechamiento, COLOR_APROVECHAMIENTO, TEXTO_CLASE, type ClaseAprovechamiento, type FichaComprobacion, type TipoComprobacion } from "./comprobaciones.ts";
@@ -229,7 +230,7 @@ export interface ClasesSolido {
   notas: string[];
 }
 
-export function clasesSolido(s: Sesion, tipo: Exclude<TipoComprobacion, "punzonamiento" | "zapatas">, armado: ArmadoProyecto | undefined, sol: Solido): Resultado<ClasesSolido> {
+export function clasesSolido(s: Sesion, tipo: Exclude<TipoComprobacion, "punzonamiento">, armado: ArmadoProyecto | undefined, sol: Solido): Resultado<ClasesSolido> {
   const r = alDia(s, tipo, armado);
   if (!r.valido) return r;
   const f = s.proyecto.modelo;
@@ -241,8 +242,15 @@ export function clasesSolido(s: Sesion, tipo: Exclude<TipoComprobacion, "punzona
     usadas.add(c);
     return 1 + CLASES.indexOf(c);
   };
-  const tipoSolido = tipo === "pilares" ? "pilar" : tipo === "vigas" ? "viga" : "losa";
-  if (tipo === "pilares") {
+  const tipoSolido = tipo === "pilares" ? "pilar" : tipo === "vigas" ? "viga" : tipo === "zapatas" ? "zapata" : "losa";
+  if (tipo === "zapatas") {
+    // CO5: el prisma de cada zapata (`<pilar>/Z`, el de `piezasZapatas`), por su pilar
+    const por = new Map(r.valor.fichas.map((p) => [idZapata(p.pieza), de(p)]));
+    for (let t = 0; t < n; t++) {
+      const o = sol.objetos[sol.objeto[t]!]!;
+      if (o.tipo === tipoSolido) clase[t] = por.get(o.id) ?? 0;
+    }
+  } else if (tipo === "pilares") {
     // Por el pilar y la planta de la cabeza de su tramo (la del triángulo)
     const por = new Map(r.valor.fichas.map((p) => [`${p.pieza}@${p.planta}`, de(p)]));
     for (let t = 0; t < n; t++) {
@@ -287,8 +295,8 @@ export function clasesSolido(s: Sesion, tipo: Exclude<TipoComprobacion, "punzona
       leyenda: leyendaClases(usadas),
       tituloLeyenda: "Aprovechamiento (la comprobación que manda)",
       notas: [
-        `Cada ${tipo === "pilares" ? "tramo de pilar" : tipo === "vigas" ? "vano de viga" : "losa"}, del color del aprovechamiento de la comprobación que manda; lo demás, en gris. Los valores, en la planta y en la tabla.`,
-        ...(tipo === "vigas" ? ["Lo de sobre un apoyo, con el vano más cercano."] : []),
+        `Cada ${tipo === "pilares" ? "tramo de pilar" : tipo === "vigas" ? "vano de viga" : tipo === "zapatas" ? "zapata" : "losa"}, del color del aprovechamiento de la comprobación que manda; lo demás, en gris. Los valores, en la planta y en la tabla.`,
+        ...(tipo === "vigas" ? ["Lo de sobre un apoyo, con el vano más cercano."] : tipo === "zapatas" ? ["Una zapata sin medidas, con su contorno provisional y 0,5 m de canto."] : []),
       ],
     },
   };

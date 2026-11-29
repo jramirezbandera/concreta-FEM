@@ -42,6 +42,33 @@ export interface ReaccionBase {
   R: ArrayLike<number>;
 }
 
+/** Partes de comprobación que se listan en el informe (las que no cumplen o no tienen armado primero); del resto se dice cuántas hay. */
+export const PARTES_COMPROBACION = 40;
+
+/** Una parte comprobada (un tramo de pilar, un vano, una losa, una unión de pilar y losa, una zapata), la de la tabla de Comprobación. */
+export interface ParteInforme {
+  /** «N1 → N2», «vano 1 · P1 – P2», «maciza», «N2 · L1», «centrada». */
+  parte: string;
+  pieza: string;
+  origen: "proyecto" | "propuesto" | "sin-armado" | "sin-armadura" | "no-aplica";
+  texto?: string;
+  cumple: boolean;
+  aprovechamiento: number | null;
+  /** La comprobación que manda, con su artículo, su combinación y dónde. */
+  manda?: { descripcion: string; articulo: string; comb?: string; lugar?: string };
+  /** Lo que queda sin comprobar, en palabras. */
+  pendientes: readonly string[];
+}
+
+/**
+ * CO6: las comprobaciones del armado del proyecto (`fem comprobar`, la pestaña Comprobación), por tipo
+ * y en el orden del modelo, y los avisos de las comprobaciones.
+ */
+export interface ComprobacionesInforme {
+  tipos: { tipo: "pilares" | "vigas" | "losas" | "punzonamiento" | "zapatas"; partes: readonly ParteInforme[] }[];
+  avisos: readonly string[];
+}
+
 export interface DatosInforme {
   proyecto: Proyecto;
   /** Cargas en cimentación: las reacciones de cada pilar, muro y apoyo con base, en el orden del modelo. */
@@ -61,6 +88,20 @@ export interface DatosInforme {
   figuras?: readonly { titulo: string; svg: string }[];
   /** VS4: las acciones del programa, si las hay: el viento por plantas, las masas y los modos, y el sismo por espectros. */
   programa?: { viento: VientoCalculado | null; modos: ModosAgente | null; sismo: SismoAgente | null; imperfeccion?: ImperfeccionCalculada | null; segundoOrden?: SegundoOrdenAgente | null };
+  /** CO6: las comprobaciones del armado del proyecto (sólo si tiene armado). `"pendiente"`: sólo en la Revisión de la app, mientras se comprueban. */
+  comprobaciones?: ComprobacionesInforme | "pendiente";
+}
+
+const NOMBRE_TIPO: Record<ComprobacionesInforme["tipos"][number]["tipo"], string> = { pilares: "Pilares (tramos)", vigas: "Vigas (vanos)", losas: "Losas", punzonamiento: "Punzonamiento (uniones)", zapatas: "Zapatas" };
+
+type EstadoParte = "no se comprueba" | "sin armado" | "no cumple" | "cumple, con algo sin comprobar" | "cumple";
+
+/** El estado de una parte en palabras (el de la tabla de Comprobación). */
+export function estadoParte(x: ParteInforme): EstadoParte {
+  if (x.origen === "no-aplica") return "no se comprueba";
+  if (x.origen === "sin-armado") return "sin armado";
+  if (!x.cumple) return "no cumple";
+  return x.pendientes.length ? "cumple, con algo sin comprobar" : "cumple";
 }
 
 const ESTADO: Record<Comprobacion["estado"], string> = { bien: "bien", avisos: "AVISOS", "no-aplica": "no aplica", pendiente: "pendiente" };
@@ -90,6 +131,7 @@ export function documentoInforme(d: DatosInforme): Bloque[] {
       conAvisos.length ? `${nAvisos} ${nAvisos === 1 ? "aviso" : "avisos"} de sensatez en ${conAvisos.length} de ${comprobaciones.length} comprobaciones: ${conAvisos.map((c) => c.titulo.toLowerCase()).join("; ")}.${yPendientes}` : `Ningún aviso de sensatez en las ${comprobaciones.length} comprobaciones (${comprobaciones.filter((c) => c.estado === "no-aplica").length} no aplican a este modelo).${yPendientes}`,
       otros.length ? `${otros.length} ${otros.length === 1 ? "aviso" : "avisos"} del compilador y del cálculo (al final).` : "Ningún aviso del compilador ni del cálculo.",
       `Equilibrio de cargas y reacciones: ${num(eq, 2)} relativo como máximo (tiene que ser ≤ 1e-9).`,
+      ...(d.comprobaciones === "pendiente" ? ["Comprobaciones del armado: en curso."] : d.comprobaciones ? [veredictoArmado(d.comprobaciones)] : []),
     ],
   });
 
@@ -305,6 +347,12 @@ export function documentoInforme(d: DatosInforme): Bloque[] {
     });
   }
 
+  // ─── Comprobaciones del armado (CO6) ───────────────────────────────────────────────────────
+  if (d.comprobaciones === "pendiente") {
+    titulo(2, "Comprobaciones del armado");
+    parrafo("Comprobando el armado del proyecto…");
+  } else if (d.comprobaciones) seccionComprobaciones(d.comprobaciones, b);
+
   // ─── Peso propio ───────────────────────────────────────────────────────────────────────────
   const pp = d.modelo.pesoPropio;
   if (pp) {
@@ -386,6 +434,78 @@ export function documentoInforme(d: DatosInforme): Bloque[] {
 // ─── Markdown y HTML ────────────────────────────────────────────────────────────────────────────
 
 const celdaMd = (s: string) => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
+
+/** La línea del veredicto: cuántas partes no cumplen o no tienen armado, por tipo. */
+function veredictoArmado(c: ComprobacionesInforme): string {
+  const comprobadas = c.tipos.flatMap((t) => t.partes).filter((x) => x.origen !== "no-aplica").length;
+  const mal = c.tipos
+    .map((t) => {
+      const no = t.partes.filter((x) => estadoParte(x) === "no cumple").length;
+      const sin = t.partes.filter((x) => estadoParte(x) === "sin armado").length;
+      const que = [no ? `${no} no ${no === 1 ? "cumple" : "cumplen"}` : "", sin ? `${sin} sin armado` : ""].filter(Boolean);
+      return que.length ? `${NOMBRE_TIPO[t.tipo].toLowerCase()}, ${que.join(" y ")}` : "";
+    })
+    .filter(Boolean);
+  return mal.length ? `Comprobaciones del armado (${comprobadas} partes): ${mal.join("; ")}.` : `Comprobaciones del armado: cumplen las ${comprobadas} partes.`;
+}
+
+/** La sección de las comprobaciones del armado: el resumen por tipo, lo que no cumple y los avisos. */
+function seccionComprobaciones(c: ComprobacionesInforme, b: Bloque[]): void {
+  b.push({ tipo: "titulo", nivel: 2, texto: "Comprobaciones del armado" });
+  b.push({
+    tipo: "parrafo",
+    texto:
+      "Las del armado del proyecto, con los módulos de comprobación de Concreta (Código Estructural; las zapatas, también el DB SE-C): los mismos números que «fem comprobar» y que la pestaña Comprobación de la app. El aprovechamiento de cada parte es el de la comprobación que manda. Una parte «sin armado» es una a la que el proyecto no le da armado, y no se da por comprobada.",
+  });
+  const fila = (t: ComprobacionesInforme["tipos"][number]) => {
+    const n = (e: EstadoParte) => t.partes.filter((x) => estadoParte(x) === e).length;
+    let peor: ParteInforme | null = null;
+    for (const x of t.partes) if (x.aprovechamiento !== null && x.origen !== "no-aplica" && (!peor || x.aprovechamiento > (peor.aprovechamiento ?? -Infinity))) peor = x;
+    return [
+      NOMBRE_TIPO[t.tipo],
+      String(t.partes.length),
+      String(n("cumple") + n("cumple, con algo sin comprobar")),
+      String(n("no cumple")),
+      String(n("sin armado")),
+      String(n("cumple, con algo sin comprobar")),
+      String(n("no se comprueba")),
+      peor ? `${num(peor.aprovechamiento!, 3)} (${peor.pieza}, ${peor.parte}${peor.manda ? `: ${peor.manda.descripcion}` : ""})` : "—",
+    ];
+  };
+  b.push({ tipo: "tabla", cabecera: ["Tipo", "Partes", "Cumplen", "No cumplen", "Sin armado", "Con algo sin comprobar", "No se comprueban", "Peor aprovechamiento"], numericas: [1, 2, 3, 4, 5, 6], filas: c.tipos.map(fila) });
+  // Lo que no cumple, primero; luego lo que no tiene armado y lo que tiene algo sin comprobar
+  const orden: Record<EstadoParte, number> = { "no cumple": 0, "sin armado": 1, "cumple, con algo sin comprobar": 2, "no se comprueba": 3, cumple: 4 };
+  const malas = c.tipos
+    .flatMap((t, i) => t.partes.map((x, j) => ({ t: t.tipo, x, i, j, e: estadoParte(x) })))
+    .filter((y) => y.e !== "cumple" && y.e !== "no se comprueba")
+    .sort((a, z) => orden[a.e] - orden[z.e] || (z.x.aprovechamiento ?? 0) - (a.x.aprovechamiento ?? 0) || a.i - z.i || a.j - z.j);
+  if (malas.length) {
+    b.push({ tipo: "titulo", nivel: 3, texto: "Lo que no cumple, sin armado o con algo sin comprobar" });
+    b.push({
+      tipo: "tabla",
+      cabecera: ["Tipo", "Pieza", "Parte", "Armado", "Estado", "Aprovechamiento", "Manda", "Combinación", "Sin comprobar"],
+      numericas: [5],
+      filas: malas.slice(0, PARTES_COMPROBACION).map(({ t, x, e }) => [
+        NOMBRE_TIPO[t],
+        x.pieza,
+        x.parte,
+        x.texto ?? "—",
+        e,
+        x.aprovechamiento === null ? "—" : num(x.aprovechamiento, 3),
+        x.manda ? `${x.manda.descripcion} (${x.manda.articulo})${x.manda.lugar ? `, ${x.manda.lugar}` : ""}` : "—",
+        x.manda?.comb ?? "—",
+        x.pendientes.length ? x.pendientes.join("; ") : "—",
+      ]),
+    });
+    if (malas.length > PARTES_COMPROBACION) b.push({ tipo: "parrafo", texto: `… y ${malas.length - PARTES_COMPROBACION} más (todas, con «fem comprobar --todos»).` });
+  }
+  if (c.avisos.length) {
+    b.push({ tipo: "titulo", nivel: 3, texto: "Avisos de las comprobaciones" });
+    const items = c.avisos.slice(0, AVISOS_POR_COMPROBACION);
+    if (c.avisos.length > AVISOS_POR_COMPROBACION) items.push(`… y ${c.avisos.length - AVISOS_POR_COMPROBACION} más.`);
+    b.push({ tipo: "lista", items: [...items] });
+  }
+}
 
 export function markdown(doc: readonly Bloque[]): string {
   const r: string[] = [];

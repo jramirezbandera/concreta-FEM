@@ -8,10 +8,10 @@ import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { DatosArmado as DatosArmadoObra } from "../comprobaciones/armado.ts";
 import { agotar } from "../comprobaciones/pasos.ts";
 import type { Consultas } from "../compilador/consultas.ts";
-import { claveAlDia, datosComprobacion, datosComprobaciones, datosPortico, esfuerzosPortico, esfuerzosTramoPilar, faltanAlDia, pasosAlDia, pasosArmar, ponerObraZapatas, type ObraZapatas, type ProgresoTarea, type TipoComprobacion } from "./comprobaciones.ts";
+import { claveAlDia, datosComprobacion, datosComprobaciones, datosPortico, esfuerzosPortico, esfuerzosTramoPilar, faltanAlDia, pasosAlDia, pasosArmar, pasosInforme, ponerObraZapatas, type ObraZapatas, type ProgresoTarea, type TipoComprobacion } from "./comprobaciones.ts";
 import type { OpcionesCompilacion, ModeloFisico } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
-import { datosDesplomes, datosLosas, datosObjeto, datosPilar, datosPilares, datosRevision, datosViga, desplazamientos, estacionViga, geometria3D, piezasPlanta, reaccionesPorCaso, type Resultado, valorEnPunto } from "./datos.ts";
+import { datosDesplomes, datosLosas, datosObjeto, datosPilar, datosPilares, armadoRevisionDe, datosRevision, datosViga, desplazamientos, estacionViga, geometria3D, piezasPlanta, reaccionesPorCaso, type Resultado, valorEnPunto } from "./datos.ts";
 import { alambrico } from "./alambrico.ts";
 import { punzonamiento3D } from "./armadoPlanta.ts";
 import { clasesSolido } from "./comprobacionVistas.ts";
@@ -33,6 +33,8 @@ const sin = (mensaje: string): Contestacion => ({ ok: false, diagnosticos: [{ co
 /** Lo que contesta una tarea cuando el proyecto o sus resultados cambiaron mientras trabajaba. */
 const OBSOLETA: Contestacion = { ok: false, diagnosticos: [{ codigo: "visor/obsoleto", severidad: "error", mensaje: "El proyecto o sus resultados han cambiado mientras se comprobaba: vuelva a pedirlo." }] };
 const de = <T>(r: Resultado<T>): Contestacion => (r.valido ? { ok: true, valor: r.valor } : { ok: false, diagnosticos: r.diagnosticos });
+/** CO6: el armado de un pedido de revisión (lo que no lleva, del proyecto abierto). */
+const armadoPedido = (p: { armado?: ArmadoProyecto; datos?: DatosArmadoObra; obraZapatas?: ObraZapatas }) => ({ ...(p.armado ? { armado: p.armado } : {}), ...(p.datos ? { datos: p.datos } : {}), ...(p.obraZapatas ? { obraZapatas: p.obraZapatas } : {}) });
 const bien = <K extends keyof Respuestas>(_k: K, valor: Respuestas[K]): Contestacion => ({ ok: true, valor });
 
 export class Atendedor {
@@ -90,7 +92,7 @@ export class Atendedor {
       case "punzonamiento-3d":
         return this.conAlDia(s, p.datos, "punzonamiento", p.armado, undefined, () => de(punzonamiento3D(s, p.armado)));
       case "comprobacion-solido":
-        return this.conAlDia(s, p.datos, p.de, p.armado, undefined, () => de(clasesSolido(s, p.de, p.armado, s.solido(p.casetones !== false))));
+        return this.conAlDia(s, p.datos, p.de, p.armado, p.obraZapatas, () => de(clasesSolido(s, p.de, p.armado, s.solido(p.casetones !== false, p.armado?.zapatas))));
       case "alzado": {
         const c = p.comprobacion;
         if (!c) return null;
@@ -109,6 +111,8 @@ export class Atendedor {
       }
       case "armar":
         return this.armar(s, p);
+      case "revision-armado":
+        return this.revisionArmado(s, p);
       default:
         return null;
     }
@@ -151,6 +155,20 @@ export class Atendedor {
       ponerObraZapatas(s, oz);
     }
     return fin(comprobadas);
+  }
+
+  /** CO6: las comprobaciones del armado del informe de revisión, por pasos (en la caché de Comprobación). */
+  private *revisionArmado(s: Sesion, p: Extract<Pedido, { tipo: "revision-armado" }>): Generator<ProgresoTarea, Contestacion> {
+    const q = s.q;
+    if (!q) return sin("No hay resultados de esta huella.");
+    const a = armadoRevisionDe(s, p);
+    const g = pasosInforme(q, a.armado, a.datos, a.obraZapatas);
+    for (;;) {
+      const r = g.next();
+      if (r.done) return bien("revision-armado", null);
+      yield r.value;
+      if (this.obsoleta(s, q)) return OBSOLETA;
+    }
   }
 
   /** La propuesta de armado, por pasos. */
@@ -283,9 +301,9 @@ export class Atendedor {
         if (aparte) {
           const pesoCalculado = await aparte;
           if (q) this.pesos.delete(q);
-          if (pesoCalculado !== undefined) return de(datosRevision(s, { pesoCalculado }));
+          if (pesoCalculado !== undefined) return de(datosRevision(s, { ...armadoPedido(p), pesoCalculado }));
         }
-        return de(datosRevision(s, { provisional: !!p.provisional }));
+        return de(datosRevision(s, { ...armadoPedido(p), provisional: !!p.provisional }));
       }
       case "precalentar":
         if (s.proyecto.modelo.plantas.some((x) => x.id === p.planta)) s.rr?.valores(p.planta, "losas", "flexion");
@@ -315,6 +333,7 @@ export class Atendedor {
       case "punzonamiento-3d":
       case "comprobacion-solido":
       case "armar":
+      case "revision-armado":
         // (son tareas: no llegan aquí)
         return sin("No hay resultados de esta huella.");
     }

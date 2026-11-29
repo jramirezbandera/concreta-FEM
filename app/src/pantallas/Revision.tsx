@@ -17,6 +17,7 @@ import { Aviso, Seccion, AvisoDesactualizado } from "../componentes/comunes.tsx"
 import { Dialogo } from "../editor/Dialogos.tsx";
 import { useVisor } from "../contexto.ts";
 import { usePedido } from "../sesion/usePedido.ts";
+import type { Pedido } from "../../../src/visor/protocolo.ts";
 
 const ancla = (i: number) => `informe-${i}`;
 
@@ -138,10 +139,22 @@ export function EspacioRevision() {
   const { proyecto, irA } = useVisor();
   const pan = usePaneles("revision", { nav: true, props: false });
   const e = proyecto.estado!;
-  // Primero sin el peso propio calculado (una compilación más, ~2 s en un edificio grande) y luego
-  // la final, que reutiliza lo demás; si la final ya está hecha, la primera ya es ésa
-  const r0 = usePedido(proyecto.cliente, { tipo: "revision", provisional: true });
-  const r1 = usePedido(proyecto.cliente, r0.datos?.pendiente ? { tipo: "revision" } : null);
+  // CO6: con el armado del editor y los datos de la obra, como Comprobación (no entran en la huella)
+  const ed = proyecto.edicion;
+  const obra = ed?.proyecto.obra;
+  const claveArmado = JSON.stringify({
+    ...(ed?.proyecto.armado ? { armado: ed.proyecto.armado } : {}),
+    ...(obra?.armado ? { datos: obra.armado } : {}),
+    obraZapatas: { ...(obra?.terreno ? { terreno: obra.terreno } : {}), ...(obra?.materiales?.zapatas ? { hormigon: obra.materiales.zapatas } : {}) },
+  });
+  const conArmado = useMemo(() => (ed ? (JSON.parse(claveArmado) as Omit<Extract<Pedido, { tipo: "revision-armado" }>, "tipo">) : {}), [ed, claveArmado]);
+  // Primero sin el peso propio calculado (una compilación más, ~2 s en un edificio grande) ni las
+  // comprobaciones del armado que falten; luego éstas, por turnos (con su avance), y la final, que
+  // reutiliza lo demás. Si la final ya está hecha, la primera ya es ésa
+  const r0 = usePedido(proyecto.cliente, { tipo: "revision", provisional: true, ...conArmado });
+  const ra = usePedido(proyecto.cliente, r0.datos?.armadoPendiente ? { tipo: "revision-armado", ...conArmado } : null);
+  const armadoListo = !r0.datos?.armadoPendiente || (!ra.cargando && ra.ms !== null);
+  const r1 = usePedido(proyecto.cliente, r0.datos?.pendiente && armadoListo ? { tipo: "revision", ...conArmado } : null);
   const r = r1.datos || r1.diagnosticos ? r1 : r0;
   const x = r.datos;
 
@@ -155,7 +168,7 @@ export function EspacioRevision() {
       <IcInforme size={18} />
       <span className="font-medium text-text-primary">Informe de revisión</span>
       {resumen ? <span className={`pill ${resumen.tono}`}>{resumen.texto}</span> : <span className="text-text-secondary">Revisando…</span>}
-      {x?.pendiente && <span className="text-[12px] text-text-muted">Calculando el peso propio…</span>}
+      {x?.pendiente && <span className="text-[12px] text-text-muted">{x.armadoPendiente ? "Comprobando el armado…" : "Calculando el peso propio…"}</span>}
       <span className="flex-1" />
       <span className="text-[12px] text-text-muted" title="El informe vale para esta versión del proyecto: si el modelo cambia, se rehace">
         Versión del modelo <span className="mono">{e.huella.slice(0, 8)}</span>

@@ -10,6 +10,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BookmarkPlus, Box, BoxSelect, ChevronDown, FileImage, Grid3x3, Hand, Maximize, Move3d, MousePointer2, Pentagon, Rotate3d, RulerDimensionLine, SlidersHorizontal, X } from "lucide-react";
+import type { ArmadoProyecto } from "../../../src/agente/armaduraBase.ts";
 import type { ModoMedir } from "../../../src/visor/medir.ts";
 import type { EntradaLeyenda, Estilo, Vec2 } from "../../../src/agente/render/escena.ts";
 import type { ModoAlzado } from "../../../src/agente/render/alzado.ts";
@@ -1069,7 +1070,7 @@ export function Fuente3D({ dibujo = null, alambrico, solido = null, analitico = 
 }
 
 /** El 3D del modelo: el alámbrico (y el analítico si se pide), con elegir; con resultados (I4) o con las cargas de un caso, encima. */
-export function Fuente3DModelo({ deformada, modo, resultados, cargas, casetones, elegibles, clases, dibujo = null }: { /** Lo que dibuja en la vista (las cargas, en Cargas). */ dibujo?: Dibujo3D | null; deformada?: Deformada3D | null; modo?: Modo3D; resultados?: Resultados3D; cargas?: { datos: Cargas3D | null; aviso?: ReactNode; cargando?: boolean }; /** false: el sólido de los reticulares, sin sus casetones. */ casetones?: boolean; /** Sólo se eligen las piezas de estos tipos (Comprobación: las de su pestaña); lo de los diagramas, siempre. */ elegibles?: readonly string[]; /** VC3: el sólido, con cada parte del color de su clase (la comprobación), y su leyenda; no lo pasa a alámbrico. */ clases?: { clase: Uint8Array; colores: readonly string[]; leyenda: ContenidoLeyenda; cargando?: boolean } | null }) {
+export function Fuente3DModelo({ deformada, modo, resultados, cargas, casetones, elegibles, clases, zapatas: zapatasDadas, dibujo = null }: { /** Lo que dibuja en la vista (las cargas, en Cargas). */ dibujo?: Dibujo3D | null; deformada?: Deformada3D | null; modo?: Modo3D; resultados?: Resultados3D; cargas?: { datos: Cargas3D | null; aviso?: ReactNode; cargando?: boolean }; /** false: el sólido de los reticulares, sin sus casetones. */ casetones?: boolean; /** Sólo se eligen las piezas de estos tipos (Comprobación: las de su pestaña); lo de los diagramas, siempre. */ elegibles?: readonly string[]; /** VC3: el sólido, con cada parte del color de su clase (la comprobación), y su leyenda; no lo pasa a alámbrico. */ clases?: { clase: Uint8Array; colores: readonly string[]; leyenda: ContenidoLeyenda; cargando?: boolean } | null; /** Las zapatas del sólido, si no son las del proyecto (Comprobación: las de su pedido de clases, que tienen que ser las mismas). */ zapatas?: ArmadoProyecto["zapatas"] }) {
   const { proyecto, elegidos, setElegidos } = useVisor();
   const { v } = useCelda();
   const e = proyecto.estado!;
@@ -1077,9 +1078,9 @@ export function Fuente3DModelo({ deformada, modo, resultados, cargas, casetones,
   // Con resultados, el sólido taparía lo pintado: pasa a alámbrico (`modo3dVisto`)
   const modoEf: Modo3D = modo ?? modo3dVisto(v.modo3d, !!resultados);
   const quiereSolido = modoEf === "solido" || modoEf === "translucido";
-  // CO5: con las zapatas del proyecto (fuera del modelo, en el pedido como el armado); no con las clases de
-  // Comprobación, que van triángulo a triángulo con el sólido del modelo
-  const zapatas = clases ? undefined : proyecto.edicion?.proyecto.armado?.zapatas;
+  // CO5: con las zapatas del proyecto (fuera del modelo, en el pedido como el armado). Con las clases de
+  // Comprobación, las mismas que su pedido: van triángulo a triángulo con este sólido
+  const zapatas = zapatasDadas ?? proyecto.edicion?.proyecto.armado?.zapatas;
   const sol = usePedido(proyecto.cliente, quiereSolido ? { tipo: "solido", ...(casetones === false ? { casetones: false as const } : {}), ...(zapatas ? { zapatas } : {}) } : null);
   const quiereAnalitico = modoEf === "analitico" && e.compila;
   const geo = usePedido(proyecto.cliente, quiereAnalitico ? { tipo: "geometria" } : null);
