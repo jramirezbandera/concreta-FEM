@@ -16,13 +16,26 @@
  *  3. Al final, se intenta bajar cada cosa un puesto, mientras siga cumpliendo: lo propuesto cumple, y
  *     con cualquiera de sus puestos uno menos, no.
  *
- * Las tablas (CO5-h): zapatas cuadradas, de 0,80 a 8,00 m cada 5 cm; cantos de 0,40 a 2,00 m cada
+ * Una medianera o una de esquina puede ser rectangular (CO5-i, 2026-11-29). Se buscan dos: la cuadrada
+ * de siempre y una rectangular, con B y L como puestos distintos de la tabla de lados (cuando falla el
+ * terreno se prueban las dos, subir B o subir L, y se queda la que lo deja cumplir con menos área o la
+ * que más baja su aprovechamiento; a igualdad, la que crece a lo largo del lindero, que no aumenta la
+ * excentricidad; ninguna pasa de `RELACION_LADOS`, y al bajar va cada lado por separado). Se propone la
+ * rectangular sólo si lleva al menos un `AHORRO_RECTANGULAR` menos de hormigón (B·L·h) que la cuadrada:
+ * nunca más que ella, y no un rectángulo por centésimas. Una centrada sigue cuadrada, como antes.
+ *
+ * Las tablas (CO5-h): lados de 0,80 a 8,00 m cada 5 cm; cantos de 0,40 a 2,00 m cada
  * 5 cm; parrillas de Ø12 a Ø25 cada 300 a 100 mm (múltiplos de 25), de menos a más acero por metro (a
  * igual acero, la de menor diámetro, que ancla mejor).
  */
 import { areaBarra, type BarrasZapata, type ParrillaZapata, type Zapata } from "../armado.ts";
 import { comprobarZapata, type ComprobacionZapata, type DatosZapata, type GrupoZapata, type OtroPilar, type ZapataCompleta } from "../comprobar/zapatas.ts";
 import type { DemandasZapata } from "../demandas/zapatas.ts";
+
+/** CO5-i: lo más alargada que se propone una medianera o una de esquina (el lado mayor frente al menor). */
+export const RELACION_LADOS = 2;
+/** CO5-i: lo que tiene que ahorrar de hormigón la rectangular frente a la cuadrada para proponerla. */
+export const AHORRO_RECTANGULAR = 0.01;
 
 /** El vuelo más pequeño que se propone a cada lado del pilar, m. */
 export const VUELO_MINIMO = 0.15;
@@ -50,7 +63,9 @@ export interface PropuestaZapata {
 }
 
 interface Estado {
-  lado: number;
+  /** Los puestos de B y L en `LADOS` (en una centrada, siempre el mismo). */
+  bx: number;
+  by: number;
   canto: number;
   ix: number;
   iy: number;
@@ -59,24 +74,47 @@ interface Estado {
   sy: number;
 }
 
-const CLAVES: Record<GrupoZapata, keyof Estado> = { planta: "lado", canto: "canto", "inferior-x": "ix", "inferior-y": "iy", "superior-x": "sx", "superior-y": "sy" };
+const CLAVES: Record<Exclude<GrupoZapata, "planta">, keyof Estado> = { canto: "canto", "inferior-x": "ix", "inferior-y": "iy", "superior-x": "sx", "superior-y": "sy" };
 /** El orden en que se arregla lo que falla: el terreno, el canto y las parrillas. */
 const PRIORIDAD: readonly GrupoZapata[] = ["planta", "canto", "inferior-x", "inferior-y", "superior-x", "superior-y"];
 
 /** Propone la zapata de un pilar: la posición de `previa` (linderos, centradoras, hormigón, tierras), y lado, canto y parrillas de las tablas. */
 export function proponerZapata(D: DemandasZapata, previa: Zapata | undefined, d: DatosZapata, otros: readonly OtroPilar[] = []): PropuestaZapata {
+  const cuadrada = buscarZapata(D, previa, d, otros, false);
+  if (!(previa?.linderos?.length ?? 0)) return cuadrada;
+  // CO5-i: con linderos, también una rectangular, si ahorra hormigón
+  const rect = buscarZapata(D, previa, d, otros, true);
+  const probados = cuadrada.probados + rect.probados;
+  const z = (p: PropuestaZapata) => p.zapata;
+  if (!z(rect)) return { ...cuadrada, probados };
+  if (!z(cuadrada)) return { ...rect, probados };
+  const [a, b] = [z(cuadrada)!, z(rect)!];
+  return { ...(b.B * b.L * b.h <= (1 - AHORRO_RECTANGULAR) * a.B * a.L * a.h ? rect : cuadrada), probados };
+}
+
+/** La búsqueda de `proponerZapata`: cuadrada (`rect` false) o con B y L por separado (exportada para las pruebas). */
+export function buscarZapata(D: DemandasZapata, previa: Zapata | undefined, d: DatosZapata, otros: readonly OtroPilar[], rect: boolean): PropuestaZapata {
   const barras = tablaBarrasZapata();
   const fijo: Zapata = {};
   for (const k of ["linderos", "centradoras", "material", "tierras"] as const) if (previa?.[k] !== undefined) (fijo as Record<string, unknown>)[k] = previa[k];
-  const lado0 = Math.max(D.circular ? D.cx : Math.max(D.cx, D.cy), 0) + 2 * VUELO_MINIMO;
-  const i0 = LADOS.findIndex((l) => l >= lado0 - 1e-9);
-  if (i0 < 0) return { zapata: null, comprobacion: vacia(D), probados: 0, motivo: "el pilar es demasiado grande para la tabla de zapatas" };
-  const minimo: Estado = { lado: i0, canto: 0, ix: 0, iy: 0, sx: -1, sy: -1 };
-  const largo: Record<keyof Estado, number> = { lado: LADOS.length, canto: CANTOS.length, ix: barras.length, iy: barras.length, sx: barras.length, sy: barras.length };
+  const primeroDe = (c: number) => LADOS.findIndex((l) => l >= Math.max(c, 0) + 2 * VUELO_MINIMO - 1e-9);
+  const ladoMayor = D.circular ? D.cx : Math.max(D.cx, D.cy);
+  const [bx0, by0] = rect ? [primeroDe(D.cx), primeroDe(D.circular ? D.cx : D.cy)] : [primeroDe(ladoMayor), primeroDe(ladoMayor)];
+  if (bx0 < 0 || by0 < 0) return { zapata: null, comprobacion: vacia(D), probados: 0, motivo: "el pilar es demasiado grande para la tabla de zapatas" };
+  const minimo: Estado = { bx: bx0, by: by0, canto: 0, ix: 0, iy: 0, sx: -1, sy: -1 };
+  const largo: Record<keyof Estado, number> = { bx: LADOS.length, by: LADOS.length, canto: CANTOS.length, ix: barras.length, iy: barras.length, sx: barras.length, sy: barras.length };
   const zapata = (e: Estado): ZapataCompleta => {
     const parrilla = (a: number, b: number): ParrillaZapata => ({ x: barras[a]!, y: barras[b]! });
-    return { ...fijo, B: LADOS[e.lado]!, L: LADOS[e.lado]!, h: CANTOS[e.canto]!, inferior: parrilla(e.ix, e.iy), ...(e.sx >= 0 || e.sy >= 0 ? { superior: parrilla(Math.max(e.sx, 0), Math.max(e.sy, 0)) } : {}) };
+    return { ...fijo, B: LADOS[e.bx]!, L: LADOS[e.by]!, h: CANTOS[e.canto]!, inferior: parrilla(e.ix, e.iy), ...(e.sx >= 0 || e.sy >= 0 ? { superior: parrilla(Math.max(e.sx, 0), Math.max(e.sy, 0)) } : {}) };
   };
+  /** Una planta admisible: en la tabla y, si es rectangular, no más alargada que `RELACION_LADOS` (salvo si lo es el pilar). */
+  const admisible = (e: Estado) => {
+    if (e.bx < minimo.bx || e.by < minimo.by || e.bx >= LADOS.length || e.by >= LADOS.length) return false;
+    const [b, l] = [LADOS[e.bx]!, LADOS[e.by]!];
+    return Math.max(b, l) <= RELACION_LADOS * Math.min(b, l) + 1e-9 || (e.bx === minimo.bx && e.by === minimo.by);
+  };
+  /** El lado que crece a lo largo del lindero (no mueve la excentricidad): L con un lindero según x, B según y. */
+  const aLoLargo: "bx" | "by" = fijo.linderos?.length === 1 && fijo.linderos[0]![1] === "y" ? "bx" : "by";
   let probados = 0;
   let primero: ComprobacionZapata["primera"];
   const probar = (e: Estado, parar: boolean) => {
@@ -98,17 +136,40 @@ export function proponerZapata(D: DemandasZapata, previa: Zapata | undefined, d:
       return { zapata: null, comprobacion: c, probados, motivo: "no hay combinaciones con las que comprobarla" };
     }
     const g = PRIORIDAD.find((x) => c.filas.some((f) => f.estado === "fail" && f.grupo === x))!;
+    if (vuelta > 2000) return { zapata: null, comprobacion: c, probados, motivo: sinPropuesta(g) };
+    if (g === "planta") {
+      // Centrada: los dos lados a la vez. Rectangular: el mejor de subir B o subir L
+      const opciones: Estado[] = (rect ? [{ ...e, [aLoLargo]: e[aLoLargo] + 1 }, { ...e, [aLoLargo === "bx" ? "by" : "bx"]: e[aLoLargo === "bx" ? "by" : "bx"] + 1 }] : [{ ...e, bx: e.bx + 1, by: e.by + 1 }]).filter(admisible);
+      if (!opciones.length) return { zapata: null, comprobacion: c, probados, motivo: sinPropuesta(g) };
+      let mejor: { e: Estado; c: ComprobacionZapata; puntos: [number, number] } | null = null;
+      for (const o of opciones) {
+        const x = probar(o, true);
+        const planta = x.filas.filter((f) => f.grupo === "planta");
+        const falla = planta.some((f) => f.estado === "fail");
+        // Sin fallo en el terreno, la de menos área; si no, la que más baja su peor aprovechamiento
+        const puntos: [number, number] = falla ? [1, Math.max(...planta.map((f) => (Number.isFinite(f.aprovechamiento) ? f.aprovechamiento : 1e9)))] : [0, LADOS[o.bx]! * LADOS[o.by]!];
+        if (!mejor || puntos[0] < mejor.puntos[0] || (puntos[0] === mejor.puntos[0] && puntos[1] < mejor.puntos[1] - 1e-12)) mejor = { e: o, c: x, puntos };
+      }
+      Object.assign(e, mejor!.e);
+      c = mejor!.c;
+      continue;
+    }
     const k = CLAVES[g];
-    if (e[k] + 1 >= largo[k] || vuelta > 2000) return { zapata: null, comprobacion: c, probados, motivo: sinPropuesta(g) };
+    if (e[k] + 1 >= largo[k]) return { zapata: null, comprobacion: c, probados, motivo: sinPropuesta(g) };
     e[k]++;
     c = probar(e, true);
   }
   // Bajar lo que sobre, mientras siga cumpliendo
   for (let cambia = true; cambia; ) {
     cambia = false;
-    for (const k of ["lado", "canto", "ix", "iy", "sx", "sy"] as const) {
-      if (e[k] <= minimo[k]) continue;
-      const f = { ...e, [k]: e[k] - 1 };
+    const bajadas: [Partial<Record<keyof Estado, number>>, boolean][] = [
+      ...(rect ? ([[{ bx: e.bx - 1 }, e.bx > minimo.bx], [{ by: e.by - 1 }, e.by > minimo.by]] as [Partial<Record<keyof Estado, number>>, boolean][]) : [[{ bx: e.bx - 1, by: e.by - 1 }, e.bx > minimo.bx && e.by > minimo.by] as [Partial<Record<keyof Estado, number>>, boolean]]),
+      ...(["canto", "ix", "iy", "sx", "sy"] as const).map((k) => [{ [k]: e[k] - 1 }, e[k] > minimo[k]] as [Partial<Record<keyof Estado, number>>, boolean]),
+    ];
+    for (const [cambio, puede] of bajadas) {
+      if (!puede) continue;
+      const f: Estado = { ...e, ...cambio };
+      if (!admisible(f)) continue;
       // Sin ninguna fila que falle, la que corta es la entera (arriba)
       const x = probar(f, true);
       if (!impide(x).length && !x.filas.some((r) => r.estado === "fail")) {

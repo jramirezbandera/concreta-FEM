@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import type { CargaZapata } from "../demandas/zapatas.ts";
 import { sintetica } from "../../../validacion/co/modelosZapatas.ts";
 import { comprobarZapata, datosZapata, type ZapataCompleta } from "../comprobar/zapatas.ts";
-import { CANTOS, LADOS, proponerZapata, tablaBarrasZapata } from "./zapatas.ts";
+import { AHORRO_RECTANGULAR, buscarZapata, CANTOS, LADOS, proponerZapata, RELACION_LADOS, tablaBarrasZapata } from "./zapatas.ts";
 
 const carga = (comb: string, situacion: CargaZapata["situacion"], N: number, Mx: number, My: number, Hx = 0, Hy = 0): CargaZapata => ({ comb, situacion, N, Mx, My, Hx, Hy });
 const GEO = [carga("GEO-1", "GEO", 600, 30, -45, 12, 5), carga("GEO-2", "GEO", 420, -60, 20, -18, 9), carga("GEO-3", "GEO", 800, 5, 80, 25, 0)];
@@ -36,12 +36,19 @@ describe("CO5: proponer una zapata", () => {
       const z = p.zapata!;
       expect(z.linderos ?? []).toEqual(linderos);
       expect(z.material).toBe("H");
-      expect(z.B).toBe(z.L);
+      // CO5-i: una centrada, cuadrada; con linderos, puede ser rectangular, sin pasar de RELACION_LADOS
+      if (!linderos.length) expect(z.B).toBe(z.L);
+      expect(Math.max(z.B, z.L)).toBeLessThanOrEqual(RELACION_LADOS * Math.min(z.B, z.L) + 1e-9);
       expect(comprobarZapata(D, z, DATOS).cumple).toBe(true);
-      // Un puesto menos: el lado, el canto, cada dirección de la parrilla inferior
+      // Un puesto menos: el lado (los dos a la vez si es cuadrada; cada uno si no), el canto, cada dirección de la parrilla inferior
       const menos: ZapataCompleta[] = [];
-      const il = LADOS.indexOf(z.B);
-      if (il > 0 && LADOS[il - 1]! >= 0.5 + 0.3) menos.push({ ...z, B: LADOS[il - 1]!, L: LADOS[il - 1]! });
+      const [ib, il] = [LADOS.indexOf(z.B), LADOS.indexOf(z.L)];
+      if (z.B === z.L) {
+        if (ib > 0 && LADOS[ib - 1]! >= 0.5 + 0.3) menos.push({ ...z, B: LADOS[ib - 1]!, L: LADOS[ib - 1]! });
+      } else {
+        if (ib > 0 && LADOS[ib - 1]! >= 0.5 + 0.3 && Math.max(LADOS[ib - 1]!, z.L) <= RELACION_LADOS * Math.min(LADOS[ib - 1]!, z.L)) menos.push({ ...z, B: LADOS[ib - 1]! });
+        if (il > 0 && LADOS[il - 1]! >= 0.3 + 0.3 && Math.max(z.B, LADOS[il - 1]!) <= RELACION_LADOS * Math.min(z.B, LADOS[il - 1]!)) menos.push({ ...z, L: LADOS[il - 1]! });
+      }
       const ih = CANTOS.indexOf(z.h);
       if (ih > 0) menos.push({ ...z, h: CANTOS[ih - 1]! });
       for (const k of ["x", "y"] as const) {
@@ -54,6 +61,23 @@ describe("CO5: proponer una zapata", () => {
       expect(proponerZapata(D, previa, DATOS).zapata).toEqual(z);
     });
   }
+
+  it("CO5-i: con linderos, la rectangular sólo si ahorra hormigón frente a la cuadrada; nunca más que ella", () => {
+    for (const linderos of [["-x"], ["+y"], ["+x", "-y"]] as const) {
+      const D = sintetica(GEO, ELU, { cx: 0.4, cy: 0.4 });
+      const previa = { linderos: [...linderos] };
+      const z = proponerZapata(D, previa, DATOS).zapata!;
+      const q = buscarZapata(D, previa, DATOS, [], false).zapata!;
+      expect(q.B).toBe(q.L);
+      const [v, vq] = [z.B * z.L * z.h, q.B * q.L * q.h];
+      expect(v).toBeLessThanOrEqual(vq);
+      if (z.B !== z.L) expect(v).toBeLessThanOrEqual((1 - AHORRO_RECTANGULAR) * vq + 1e-12);
+      else expect(z).toEqual(q);
+    }
+    // Con estas cargas, la medianera sale rectangular y alargada a lo largo del lindero
+    const m = proponerZapata(sintetica(GEO, ELU, { cx: 0.4, cy: 0.4 }), { linderos: ["-x"] }, DATOS).zapata!;
+    expect(m.L).toBeGreaterThan(m.B);
+  });
 
   it("sin la tensión admisible, no hay propuesta", () => {
     const p = proponerZapata(sintetica(GEO, ELU), undefined, datosZapata(25, undefined, undefined));
