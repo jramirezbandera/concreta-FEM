@@ -378,8 +378,8 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
     const t = window.setTimeout(() => setHecho(null), 6000);
     return () => window.clearTimeout(t);
   }, [hecho]);
-  // Las uniones de los extremos, para las vistas: siempre los articulados; con la herramienta, todos
-  const marcasU = useMemo(() => (modeloEd && !cargas ? marcasUniones(modeloEd) : null), [modeloEd, cargas]);
+  // Las uniones de los extremos, para las vistas: sólo con la herramienta «Uniones» (sin ella, nada)
+  const marcasU = useMemo(() => (modeloEd && conUniones ? marcasUniones(modeloEd) : null), [modeloEd, conUniones]);
   const clicUnion = useRef<(m: MarcaUnion) => void>(() => {});
   clicUnion.current = (m) => {
     if (!ed) return;

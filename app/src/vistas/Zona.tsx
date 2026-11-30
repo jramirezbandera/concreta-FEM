@@ -144,8 +144,8 @@ export interface FuentesVistas {
   /** VC1: si la herramienta activa no va en este tipo de vista, lo que hay que decir (si no, null). */
   herramientaFuera?: (tipo: TipoVista) => string | null;
   /**
-   * Las uniones de los extremos de vigas y barras (Modelo): se marcan en los tres tipos de vista. Con
-   * la herramienta «Uniones» (`activa`), todos los extremos, y un clic en una marca va a `alClic`.
+   * Las uniones de los extremos de vigas y barras (Modelo), sólo con la herramienta «Uniones»
+   * (`activa`): se marcan todos los extremos en los tres tipos de vista y un clic en una marca va a `alClic`.
    */
   uniones?: { marcas: readonly MarcaUnion[]; activa: boolean; alClic?: (m: MarcaUnion) => void };
 }

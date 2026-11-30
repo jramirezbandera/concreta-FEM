@@ -5,7 +5,8 @@
  * unos píxeles hacia dentro de la pieza, para que en un nudo se vea de cuál es.
  *
  * Con la herramienta «Uniones» (`activa`) se ven todos los extremos, más grandes, y un clic en una
- * marca es de la herramienta (`alClic`); sin ella, sólo los que no están empotrados, pequeños.
+ * marca es de la herramienta (`alClic`). Modelo sólo da las marcas con la herramienta: sin ella no
+ * se dibuja ninguna.
  */
 import type { EstadoUnion, MarcaUnion } from "../../../src/editor/uniones.ts";
 import type { Colores } from "./motor.ts";
