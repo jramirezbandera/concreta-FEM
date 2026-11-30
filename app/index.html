@@ -27,24 +27,117 @@
   </head>
   <body>
     <!-- Lo que se ve hasta que React monta (lo sustituye): la primera carga, y más con el servidor
-         local de `fem visor`, tarda unos segundos y la página se quedaba en blanco. -->
+         local de `fem visor`, tarda unos segundos y la página se quedaba en blanco. Todo va aquí
+         dentro (sin la hoja de estilos ni las fuentes de la app, que aún no han llegado): un pórtico
+         de tres plantas que se dibuja planta a planta, en bucle. Los colores, los de index.css. -->
     <style>
-      .arranque { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font: 13px/1.4 system-ui, sans-serif; color: #52525b; background: #ffffff; }
-      [data-theme="dark"] .arranque { color: #a1a1aa; background: #18181b; }
-      .arranque b { font-size: 15px; font-weight: 600; color: #18181b; }
-      [data-theme="dark"] .arranque b { color: #fafafa; }
-      .arranque i { width: 160px; height: 2px; border-radius: 2px; background: rgba(127, 127, 127, 0.25); overflow: hidden; }
-      .arranque i::after { content: ""; display: block; width: 40%; height: 100%; background: #2563eb; animation: arranque-barra 1.1s ease-in-out infinite; }
-      .arranque small { font-size: 12px; opacity: 0; animation: arranque-nota 0.3s 4s forwards; }
-      @keyframes arranque-barra { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-      @keyframes arranque-nota { to { opacity: 1; } }
+      .arranque { --a-fondo: #ffffff; --a-punto: #e1e5ea; --a-texto: #0f172a; --a-tenue: #586880; --a-linea: #334155; --a-acento: #2563eb; --a-borde: #d3d9e1;
+        position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--a-tenue);
+        background: radial-gradient(circle at 50% 46%, var(--a-fondo) 0, var(--a-fondo) 180px, transparent 520px), radial-gradient(var(--a-punto) 1px, transparent 1.5px) 0 0 / 20px 20px, var(--a-fondo); }
+      [data-theme="dark"] .arranque { --a-fondo: #0c0c0e; --a-punto: #22252b; --a-texto: #fafafa; --a-tenue: #8a8e99; --a-linea: #c5cad3; --a-acento: #5b9bff; --a-borde: #2e2f37; }
+      .arranque svg.arr-dibujo { width: 184px; height: auto; overflow: visible; margin-bottom: 20px; }
+      .arr-suelo { fill: none; stroke: var(--a-borde); stroke-width: 1; stroke-dasharray: 3 3; }
+      .arr-base { fill: var(--a-linea); }
+      .arr-col line, .arr-viga line { fill: none; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: 6s linear infinite; }
+      .arr-col line { stroke: var(--a-linea); stroke-width: 2; }
+      .arr-viga line { stroke: var(--a-acento); stroke-width: 1.5; }
+      .arr-losa { fill: var(--a-acento); fill-opacity: 0.1; stroke: none; opacity: 0; animation: 6s linear infinite; }
+      .arr-nudo circle { fill: var(--a-fondo); stroke: var(--a-acento); stroke-width: 1.2; opacity: 0; animation: 6s linear infinite; }
+      /* Cada planta, con sus tiempos dentro del mismo ciclo de 6 s: se levantan una tras otra y se van todas a la vez */
+      .arr-p0 .arr-col line { animation-name: arr-col0; } .arr-p0 .arr-viga line { animation-name: arr-viga0; } .arr-p0 .arr-losa, .arr-p0 .arr-nudo circle { animation-name: arr-losa0; }
+      .arr-p1 .arr-col line { animation-name: arr-col1; } .arr-p1 .arr-viga line { animation-name: arr-viga1; } .arr-p1 .arr-losa, .arr-p1 .arr-nudo circle { animation-name: arr-losa1; }
+      .arr-p2 .arr-col line { animation-name: arr-col2; } .arr-p2 .arr-viga line { animation-name: arr-viga2; } .arr-p2 .arr-losa, .arr-p2 .arr-nudo circle { animation-name: arr-losa2; }
+      .arr-marca { display: flex; align-items: center; gap: 8px; color: var(--a-texto); font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+      .arr-marca svg { width: 22px; height: 22px; }
+      .arr-marca span { font-weight: 400; color: var(--a-tenue); }
+      .arr-estado { margin-top: 12px; }
+      .arr-barra { width: 184px; height: 2px; margin-top: 12px; border-radius: 2px; background: var(--a-borde); overflow: hidden; }
+      .arr-barra::after { content: ""; display: block; width: 40%; height: 100%; border-radius: 2px; background: var(--a-acento); animation: arr-barra 1.3s ease-in-out infinite; }
+      .arr-nota { height: 16px; margin-top: 12px; font-size: 12px; opacity: 0; animation: arr-nota 0.4s 5s forwards; }
+      @keyframes arr-col0 { 0%, 0.0% { stroke-dashoffset: 1; opacity: 1; } 8.3%, 73% { stroke-dashoffset: 0; opacity: 1; } 83% { stroke-dashoffset: 0; opacity: 0; } 100% { stroke-dashoffset: 1; opacity: 0; } }
+      @keyframes arr-viga0 { 0%, 5.8% { stroke-dashoffset: 1; opacity: 1; } 14.2%, 73% { stroke-dashoffset: 0; opacity: 1; } 83% { stroke-dashoffset: 0; opacity: 0; } 100% { stroke-dashoffset: 1; opacity: 0; } }
+      @keyframes arr-losa0 { 0%, 10.8% { opacity: 0; } 15.8%, 73% { opacity: 1; } 83%, 100% { opacity: 0; } }
+      @keyframes arr-col1 { 0%, 11.7% { stroke-dashoffset: 1; opacity: 1; } 20.0%, 73% { stroke-dashoffset: 0; opacity: 1; } 83% { stroke-dashoffset: 0; opacity: 0; } 100% { stroke-dashoffset: 1; opacity: 0; } }
+      @keyframes arr-viga1 { 0%, 17.5% { stroke-dashoffset: 1; opacity: 1; } 25.8%, 73% { stroke-dashoffset: 0; opacity: 1; } 83% { stroke-dashoffset: 0; opacity: 0; } 100% { stroke-dashoffset: 1; opacity: 0; } }
+      @keyframes arr-losa1 { 0%, 22.5% { opacity: 0; } 27.5%, 73% { opacity: 1; } 83%, 100% { opacity: 0; } }
+      @keyframes arr-col2 { 0%, 23.3% { stroke-dashoffset: 1; opacity: 1; } 31.7%, 73% { stroke-dashoffset: 0; opacity: 1; } 83% { stroke-dashoffset: 0; opacity: 0; } 100% { stroke-dashoffset: 1; opacity: 0; } }
+      @keyframes arr-viga2 { 0%, 29.2% { stroke-dashoffset: 1; opacity: 1; } 37.5%, 73% { stroke-dashoffset: 0; opacity: 1; } 83% { stroke-dashoffset: 0; opacity: 0; } 100% { stroke-dashoffset: 1; opacity: 0; } }
+      @keyframes arr-losa2 { 0%, 34.2% { opacity: 0; } 39.2%, 73% { opacity: 1; } 83%, 100% { opacity: 0; } }
+      @keyframes arr-barra { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+      @keyframes arr-nota { to { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) {
+        .arr-col line, .arr-viga line { animation: none; stroke-dashoffset: 0; }
+        .arr-losa, .arr-nudo circle { animation: none; opacity: 1; }
+        .arr-barra::after { animation: none; width: 100%; opacity: 0.5; }
+      }
     </style>
     <div id="root">
       <div class="arranque" role="status" aria-live="polite">
-        <b>Concreta</b>
-        <span>Cargando la aplicación…</span>
-        <i></i>
-        <small>La primera vez tarda un poco más.</small>
+        <svg class="arr-dibujo" viewBox="-54 -112 134 190" aria-hidden="true">
+          <polygon class="arr-suelo" points="0,-9 84.9,40 26,74 -58.9,25" />
+          <g class="arr-base">
+            <circle cx="-43.3" cy="25" r="2" /><circle cx="0" cy="0" r="2" /><circle cx="34.6" cy="20" r="2" />
+            <circle cx="69.3" cy="40" r="2" /><circle cx="-8.7" cy="45" r="2" /><circle cx="26" cy="65" r="2" />
+          </g>
+          <g class="arr-p0" transform="translate(0 0)">
+            <polygon class="arr-losa" points="0,-34 69.3,6 26,31 -43.3,-9" />
+          <g class="arr-col">
+              <line pathLength="1" x1="-43.3" y1="25" x2="-43.3" y2="-9" /><line pathLength="1" x1="0" y1="0" x2="0" y2="-34" />
+              <line pathLength="1" x1="34.6" y1="20" x2="34.6" y2="-14" /><line pathLength="1" x1="69.3" y1="40" x2="69.3" y2="6" />
+              <line pathLength="1" x1="-8.7" y1="45" x2="-8.7" y2="11" /><line pathLength="1" x1="26" y1="65" x2="26" y2="31" />
+            </g>
+          <g class="arr-viga">
+              <line pathLength="1" x1="0" y1="-34" x2="69.3" y2="6" /><line pathLength="1" x1="0" y1="-34" x2="-43.3" y2="-9" />
+              <line pathLength="1" x1="34.6" y1="-14" x2="-8.7" y2="11" /><line pathLength="1" x1="69.3" y1="6" x2="26" y2="31" />
+              <line pathLength="1" x1="-43.3" y1="-9" x2="26" y2="31" />
+            </g>
+          <g class="arr-nudo">
+              <circle cx="0" cy="-34" r="1.7" /><circle cx="34.6" cy="-14" r="1.7" /><circle cx="69.3" cy="6" r="1.7" />
+              <circle cx="-43.3" cy="-9" r="1.7" /><circle cx="-8.7" cy="11" r="1.7" /><circle cx="26" cy="31" r="1.7" />
+            </g>
+          </g>
+          <g class="arr-p1" transform="translate(0 -34)">
+            <polygon class="arr-losa" points="0,-34 69.3,6 26,31 -43.3,-9" />
+          <g class="arr-col">
+              <line pathLength="1" x1="-43.3" y1="25" x2="-43.3" y2="-9" /><line pathLength="1" x1="0" y1="0" x2="0" y2="-34" />
+              <line pathLength="1" x1="34.6" y1="20" x2="34.6" y2="-14" /><line pathLength="1" x1="69.3" y1="40" x2="69.3" y2="6" />
+              <line pathLength="1" x1="-8.7" y1="45" x2="-8.7" y2="11" /><line pathLength="1" x1="26" y1="65" x2="26" y2="31" />
+            </g>
+          <g class="arr-viga">
+              <line pathLength="1" x1="0" y1="-34" x2="69.3" y2="6" /><line pathLength="1" x1="0" y1="-34" x2="-43.3" y2="-9" />
+              <line pathLength="1" x1="34.6" y1="-14" x2="-8.7" y2="11" /><line pathLength="1" x1="69.3" y1="6" x2="26" y2="31" />
+              <line pathLength="1" x1="-43.3" y1="-9" x2="26" y2="31" />
+            </g>
+          <g class="arr-nudo">
+              <circle cx="0" cy="-34" r="1.7" /><circle cx="34.6" cy="-14" r="1.7" /><circle cx="69.3" cy="6" r="1.7" />
+              <circle cx="-43.3" cy="-9" r="1.7" /><circle cx="-8.7" cy="11" r="1.7" /><circle cx="26" cy="31" r="1.7" />
+            </g>
+          </g>
+          <g class="arr-p2" transform="translate(0 -68)">
+            <polygon class="arr-losa" points="0,-34 69.3,6 26,31 -43.3,-9" />
+          <g class="arr-col">
+              <line pathLength="1" x1="-43.3" y1="25" x2="-43.3" y2="-9" /><line pathLength="1" x1="0" y1="0" x2="0" y2="-34" />
+              <line pathLength="1" x1="34.6" y1="20" x2="34.6" y2="-14" /><line pathLength="1" x1="69.3" y1="40" x2="69.3" y2="6" />
+              <line pathLength="1" x1="-8.7" y1="45" x2="-8.7" y2="11" /><line pathLength="1" x1="26" y1="65" x2="26" y2="31" />
+            </g>
+          <g class="arr-viga">
+              <line pathLength="1" x1="0" y1="-34" x2="69.3" y2="6" /><line pathLength="1" x1="0" y1="-34" x2="-43.3" y2="-9" />
+              <line pathLength="1" x1="34.6" y1="-14" x2="-8.7" y2="11" /><line pathLength="1" x1="69.3" y1="6" x2="26" y2="31" />
+              <line pathLength="1" x1="-43.3" y1="-9" x2="26" y2="31" />
+            </g>
+          <g class="arr-nudo">
+              <circle cx="0" cy="-34" r="1.7" /><circle cx="34.6" cy="-14" r="1.7" /><circle cx="69.3" cy="6" r="1.7" />
+              <circle cx="-43.3" cy="-9" r="1.7" /><circle cx="-8.7" cy="11" r="1.7" /><circle cx="26" cy="31" r="1.7" />
+            </g>
+          </g>
+        </svg>
+        <div class="arr-marca">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="5" fill="#0f172a" /><rect x="5" y="6.5" width="22" height="4" rx="0.5" fill="#38bdf8" /><rect x="14" y="10.5" width="4" height="11" fill="#38bdf8" /><rect x="5" y="21.5" width="22" height="4" rx="0.5" fill="#38bdf8" /></svg>
+          Concreta <span>FEM 3D</span>
+        </div>
+        <div class="arr-estado">Cargando la aplicación…</div>
+        <div class="arr-barra"></div>
+        <div class="arr-nota">La primera vez tarda un poco más.</div>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
