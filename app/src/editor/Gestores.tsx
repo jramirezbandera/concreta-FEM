@@ -231,6 +231,18 @@ const TIPOS: { forma: FormaSeccion; nombre: string; grupo: string }[] = [
   { forma: "general", nombre: "General", grupo: "Propiedades dadas" },
 ];
 
+/** Si dos fichas tienen lo mismo escrito (un campo vacío y uno que no está son lo mismo). */
+function mismaFicha(a: { campos: Record<string, string> }, b: { campos: Record<string, string> }): boolean {
+  const plana = (f: { campos: Record<string, string> }) => {
+    const campos = Object.entries(f.campos)
+      .filter(([, v]) => (v ?? "").trim() !== "")
+      .map(([k, v]) => [k, v.trim()])
+      .sort(([x], [y]) => (x! < y! ? -1 : 1));
+    return JSON.stringify({ ...f, campos });
+  };
+  return plana(a) === plana(b);
+}
+
 const sinId = (s: Seccion): DatosSeccion => {
   const { id: _id, ...d } = s;
   return d as DatosSeccion;
@@ -265,7 +277,10 @@ function GestorSecciones({ pedido }: { pedido: PedidoGestor }) {
   const errores = lectura.ok ? {} : lectura.errores;
   const datos = lectura.ok ? lectura.datos : null;
   const props = datos ? propiedadesSeccion(m, datos) : null;
-  const cambiada = !!actual && (!datos || JSON.stringify(sinId(actual)) !== JSON.stringify(datos) || form.id.trim() !== actual.id);
+  // Sólo cuenta lo que el usuario ha tocado: la ficha recién abierta no es igual a lo guardado al releerla
+  // (las cifras se enseñan redondeadas), y sin esto pedía confirmar al ir a otra sin haber cambiado nada
+  const tocada = !!actual && !mismaFicha(form, formDe(sinId(actual), actual.id));
+  const cambiada = tocada && (!datos || JSON.stringify(sinId(actual!)) !== JSON.stringify(datos) || form.id.trim() !== actual!.id);
   const usos = actual ? usosDe(m, actual.id) : [];
   const igual = !actual && datos && !form.id.trim() ? seccionIgual(m, datos) : undefined;
   const propuesto = !actual && datos ? (igual?.id ?? idSeccion(m, datos, uso)) : "";
@@ -804,7 +819,8 @@ function GestorMateriales({ pedido }: { pedido: PedidoGestor }) {
   const lectura = materialDe(form, form.id.trim() || propuesto);
   const errores = lectura.ok ? {} : lectura.errores;
   const material = lectura.ok ? lectura.material : null;
-  const cambiado = !!actual && (!material || JSON.stringify(actual) !== JSON.stringify(material));
+  const tocado = !!actual && !mismaFicha(form, formMaterial(actual));
+  const cambiado = tocado && (!material || JSON.stringify(actual) !== JSON.stringify(material));
   const usos = actual ? usosDe(m, actual.id) : [];
   const props = material ? propiedadesMaterial(material) : null;
   const pendiente = actual && cambiado ? `${actual.id} tiene cambios sin aplicar.` : null;
