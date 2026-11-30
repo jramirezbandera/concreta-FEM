@@ -70,7 +70,6 @@ import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeome
 import { rotulo } from "../../../src/agente/render/escena.ts";
 import { fmt } from "../fmt.ts";
 import type { Alambrico } from "../../../src/visor/alambrico.ts";
-import { pintarUnion, sitiosUniones, unionEn, type Uniones } from "./uniones.ts";
 import type { Solido } from "../../../src/visor/solido.ts";
 import type { Geometria3D } from "../../../src/visor/datos.ts";
 import { CLASE_BASE, CLASE_CERCOS, SIN_OBJETO, type Diagramas3D } from "../../../src/visor/diagramas3d.ts";
@@ -340,8 +339,6 @@ export class Vista3D extends Vista {
   private originales: LineSegments<BufferGeometry, LineBasicMaterial> | null = null;
   private activa: string | null = null;
   private elegidos: ReadonlySet<string> = new Set();
-  /** Las uniones de los extremos de vigas y barras, en m globales (`uniones.ts`). */
-  private uniones: Uniones<readonly [number, number, number]> | null = null;
   private diag: Diagramas3D | null = null;
   private iso: MallaIsovalores | null = null;
   private objsDiag: (Mesh | LineSegments2)[] = [];
@@ -635,15 +632,6 @@ export class Vista3D extends Vista {
     if (this.carg) this.construirCargas(false);
     if (this.malla) this.colores();
     this.entorno.pintar();
-  }
-
-  ponerUniones(u: Uniones<readonly [number, number, number]> | null): void {
-    this.uniones = u;
-    this.entorno.pintar();
-  }
-
-  private sitiosUniones() {
-    return this.uniones ? sitiosUniones(this.uniones, (q) => this.aPantalla(q[0], q[1], q[2]), this.rect.w, this.rect.h) : [];
   }
 
   /** El modo que se pinta: sin sólido todavía, el alámbrico. */
@@ -1702,11 +1690,6 @@ export class Vista3D extends Vista {
     const v = this.cuboEn(x, y);
     if (v) return this.vistaEstandar(v);
     if (this.dibujo?.activa() && this.dibujo.clic(x, y, doble, this)) return this.entorno.pintar();
-    // La herramienta «Uniones»: un clic en la marca de un extremo es suyo
-    if (this.uniones?.activa && this.uniones.alClic) {
-      const m = unionEn(this.sitiosUniones(), x, y);
-      if (m) return this.uniones.alClic(m);
-    }
     // Las cargas y el armado dibujado, antes que las piezas que los llevan
     const o = this.cargaEn(x, y) ?? this.diagramaEn(x, y) ?? this.objetoEn(x, y);
     this.eventos.elegir?.(o ? [o] : [], ctrl, doble);
@@ -2114,7 +2097,6 @@ export class Vista3D extends Vista {
   superponer(ctx: CanvasRenderingContext2D): void {
     if (this.fondo.rejilla && this.suelo.objeto.visible) this.suelo.rotular(ctx, (x, y, z) => this.aPantalla(x, y, z), this.entorno.tema(), this.entorno.colores().fondo, this.fondo.tenue);
     this.dibujarRotulos(ctx);
-    if (this.uniones) for (const m of this.sitiosUniones()) pintarUnion(ctx, m.x, m.y, m.marca.estado, { activa: this.uniones.activa, elegida: this.elegidos.has(m.marca.id), tema: this.entorno.tema(), col: this.entorno.colores() });
     this.dibujarAsas(ctx);
     this.dibujarSonda(ctx);
     if (this.dibujo?.activa()) this.dibujo.pintar(ctx, this, this.entorno.colores());
