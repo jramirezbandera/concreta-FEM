@@ -148,6 +148,13 @@ function limpio<T extends Record<string, unknown>>(o: T): T {
 const resultado = (L: Lector, o: Record<string, unknown>): Lectura => (L.errores.length ? { ok: false, errores: L.errores } : { ok: true, objeto: limpio(o) as Objeto });
 
 const GDL = "seis cifras 1 o 0, en el orden N Vy Vz T My Mz («000011»)";
+/** La unión del extremo de una viga o de una barra: lo que libera (herramienta «Uniones»). */
+const UNION = `empotrada (vacío) o lo que el extremo deja libre: ${GDL}; articulada, los dos giros de flexión`;
+const UNIONES = (): readonly Opcion[] => [
+  { valor: "", texto: "Empotrada" },
+  { valor: "000011", texto: "Articulada (My y Mz libres)" },
+  { valor: "000111", texto: "Articulada y sin torsión (T, My y Mz libres)" },
+];
 const COARTADOS = "seis cifras 1 o 0, en el orden ux uy uz rx ry rz («111111»)";
 
 /** Plantas entre dos (las de un pilar), en el orden del modelo. */
@@ -548,8 +555,8 @@ const vigas: DefTabla = {
     { clave: "puntos", titulo: "puntos", unidad: "m", ayuda: "eje en planta: «x y; x y; …» (al menos 2)" },
     { clave: "seccion", titulo: "sección", opciones: secciones_(), referencia: "secciones" },
     { clave: "insercion", titulo: "inserción", ayuda: "plano (por defecto: el eje en el plano del forjado, C1-c) o superior", opciones: fijas(["plano", "superior"], "plano") },
-    { clave: "libInicio", titulo: "lib. inicio", nombre: "Libre en el inicio", ayuda: GDL },
-    { clave: "libFin", titulo: "lib. fin", nombre: "Libre en el fin", ayuda: GDL },
+    { clave: "libInicio", titulo: "lib. inicio", nombre: "Unión en el inicio", ayuda: UNION, opciones: UNIONES },
+    { clave: "libFin", titulo: "lib. fin", nombre: "Unión en el fin", ayuda: UNION, opciones: UNIONES },
   ],
   fila(o) {
     const v = o as unknown as Viga;
@@ -601,8 +608,8 @@ const barras: DefTabla = {
     { clave: "seccion", titulo: "sección", opciones: secciones_(), referencia: "secciones" },
     { clave: "giro", titulo: "giro", unidad: "°", ayuda: "de la sección alrededor de su eje; con 0, el canto h en el plano vertical de la barra (en una vertical, según +X)", defecto: () => "0" },
     { clave: "soloTraccion", titulo: "sólo tracción", ayuda: "sí: una diagonal esbelta que sólo trabaja a tracción. Se calcula lineal y se avisa si queda comprimida en alguna combinación", opciones: fijas(["sí", "no"], "no") },
-    { clave: "libInicio", titulo: "lib. inicio", nombre: "Libre en el inicio", ayuda: GDL },
-    { clave: "libFin", titulo: "lib. fin", nombre: "Libre en el fin", ayuda: GDL },
+    { clave: "libInicio", titulo: "lib. inicio", nombre: "Unión en el inicio", ayuda: UNION, opciones: UNIONES },
+    { clave: "libFin", titulo: "lib. fin", nombre: "Unión en el fin", ayuda: UNION, opciones: UNIONES },
   ],
   fila(o) {
     const b = o as unknown as Barra;

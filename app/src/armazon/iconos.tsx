@@ -35,6 +35,14 @@ export const IcBarra = icono(
     <path d="M6 20L18 4" strokeWidth={2.4} />
   </>,
 );
+/** Uniones de los extremos de vigas y barras: una pieza con un extremo articulado (círculo hueco) y el otro empotrado (cuadrado lleno). */
+export const IcUniones = icono(
+  <>
+    <path d="M8 12h9" strokeWidth={2.2} />
+    <circle cx="5" cy="12" r="2.6" />
+    <rect x="17" y="9" width="5" height="6" fill="currentColor" stroke="none" />
+  </>,
+);
 export const IcLosa = icono(
   <>
     <path d="M3 13l5-6h13l-5 6z" />

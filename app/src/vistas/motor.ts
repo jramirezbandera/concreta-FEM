@@ -45,6 +45,8 @@ export interface Entorno {
   tema(): Theme;
   /** Ancho de un texto en px, con la fuente de la interfaz. */
   medir(texto: string, tam: number, negrita: boolean): number;
+  /** Rehace el texto del cursor de la barra de estado sin que se mueva el ratón (lo que dice cambió después del movimiento). */
+  refrescarCursor?(): void;
   /**
    * Pinta la escena sin dibujar nada (viewport de 0 × 0): la primera pasada de sus materiales nuevos
    * (`getProgram`, que `compile` no ahorra: Three.js la repite al pintar si el material no se ha
@@ -247,6 +249,7 @@ export class Motor {
       colores: () => this.coloresV,
       tema: () => this.temaV,
       medir: (t, tam, negrita) => this.anchoTexto(t, tam, negrita),
+      refrescarCursor: () => this.refrescarCursor(),
       preparar: (escena, camara) => {
         const r = this.renderer;
         // Sólo antes del fotograma que la pinta. Si ese fotograma ya pasó, ya hizo este trabajo, y la

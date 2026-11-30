@@ -70,6 +70,7 @@ import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeome
 import { rotulo } from "../../../src/agente/render/escena.ts";
 import { fmt } from "../fmt.ts";
 import type { Alambrico } from "../../../src/visor/alambrico.ts";
+import { pintarUnion, sitiosUniones, unionEn, type Uniones } from "./uniones.ts";
 import type { Solido } from "../../../src/visor/solido.ts";
 import type { Geometria3D } from "../../../src/visor/datos.ts";
 import { CLASE_BASE, CLASE_CERCOS, SIN_OBJETO, type Diagramas3D } from "../../../src/visor/diagramas3d.ts";
@@ -82,6 +83,10 @@ import { pintura, rellenoTema } from "../lienzo/pintura.ts";
 import { CAJA_VACIA, Degradado, Suelo3D } from "./fondo.ts";
 import { fuente, textoConHalo, Vista, type Colores, type Entorno } from "./motor.ts";
 import { MATERIALES_3D } from "./renderer.ts";
+import type { ModoMedir } from "../../../src/visor/medir.ts";
+import { engancharSegmentos3D, limpio3D, medir3D, sobreEjes, type Enganche3D, type Proyector, type TipoEnganche3D } from "../../../src/visor/medir3d.ts";
+import { marcador } from "../dibujo/marcador.ts";
+import { etiqueta } from "./vista2d.ts";
 
 export type Modo3D = "alambrico" | "solido" | "translucido" | "analitico";
 export type Proyeccion = "perspectiva" | "ortografica";
@@ -217,6 +222,17 @@ const FOV = 35;
 const RADIO_CLIC = 6;
 /** Distancia (px) a la que el cursor está sobre una barra, un pilar o una flecha. */
 const RADIO_SONDA = 8;
+/** Medir: el radio de los enganches, px (el de la planta), y lo que una arista puede quedar detrás de una cara sin darse por tapada, m. */
+const RADIO_MEDIR = 10;
+const HOLGURA_TAPADO = 0.02;
+const NOMBRE_ENGANCHE_3D: Record<TipoEnganche3D, string> = { vertice: "vértice", medio: "punto medio", cercano: "sobre la arista" };
+
+/** Un punto para medir en 3D (m, del modelo): el enganche (su marcador) y lo que dice la barra de estado. */
+interface PuntoMedido3D {
+  p: [number, number, number];
+  tipo: TipoEnganche3D | null;
+  texto: string | null;
+}
 /** Lo que el cursor tiene que estar quieto para buscar lo que hay debajo (ms). */
 const PAUSA_SONDA = 90;
 /** Un ciclo de la animación de la deformada (ms). */
@@ -339,6 +355,8 @@ export class Vista3D extends Vista {
   private originales: LineSegments<BufferGeometry, LineBasicMaterial> | null = null;
   private activa: string | null = null;
   private elegidos: ReadonlySet<string> = new Set();
+  /** Las uniones de los extremos de vigas y barras, en m globales (`uniones.ts`). */
+  private uniones: Uniones<readonly [number, number, number]> | null = null;
   private diag: Diagramas3D | null = null;
   private iso: MallaIsovalores | null = null;
   private objsDiag: (Mesh | LineSegments2)[] = [];
@@ -382,6 +400,16 @@ export class Vista3D extends Vista {
   private lineasCaja: LineSegments<BufferGeometry, LineBasicMaterial> | null = null;
   private arrastreCaja: { cara: number; v0: number; s0: number } | null = null;
   private readonly suelo = new Suelo3D();
+  /** Medir: el modo (null, sin medir), los puntos puestos (m, del modelo), si está terminada, y el punto del cursor. */
+  private medirModo: ModoMedir | null = null;
+  private medida: { puntos: [number, number, number][]; terminada: boolean } = { puntos: [], terminada: false };
+  private medirCursor: PuntoMedido3D | null = null;
+  /** El último movimiento del cursor con Medir, por atender (uno por fotograma: busca entre todas las aristas). */
+  private medirPendiente: { x: number; y: number; mayus: boolean } | null = null;
+  private medirReloj = 0;
+  private medirMayus = false;
+  /** Las aristas del sólido que se ven (null, todas), de los índices de `bordes`. */
+  private aristasVis: { de: unknown; cuales: Uint32Array | null } | null = null;
   private readonly degradado = new Degradado();
 
   constructor(entorno: Entorno, camara?: Camara3D | null) {
@@ -632,6 +660,15 @@ export class Vista3D extends Vista {
     if (this.carg) this.construirCargas(false);
     if (this.malla) this.colores();
     this.entorno.pintar();
+  }
+
+  ponerUniones(u: Uniones<readonly [number, number, number]> | null): void {
+    this.uniones = u;
+    this.entorno.pintar();
+  }
+
+  private sitiosUniones() {
+    return this.uniones ? sitiosUniones(this.uniones, (q) => this.aPantalla(q[0], q[1], q[2]), this.rect.w, this.rect.h) : [];
   }
 
   /** El modo que se pinta: sin sólido todavía, el alámbrico. */
@@ -1689,7 +1726,13 @@ export class Vista3D extends Vista {
   protected clic(x: number, y: number, ctrl: boolean, doble: boolean): void {
     const v = this.cuboEn(x, y);
     if (v) return this.vistaEstandar(v);
+    if (this.medirModo) return this.clicMedir(x, y, doble);
     if (this.dibujo?.activa() && this.dibujo.clic(x, y, doble, this)) return this.entorno.pintar();
+    // La herramienta «Uniones»: un clic en la marca de un extremo es suyo
+    if (this.uniones?.activa && this.uniones.alClic) {
+      const m = unionEn(this.sitiosUniones(), x, y);
+      if (m) return this.uniones.alClic(m);
+    }
     // Las cargas y el armado dibujado, antes que las piezas que los llevan
     const o = this.cargaEn(x, y) ?? this.diagramaEn(x, y) ?? this.objetoEn(x, y);
     this.eventos.elegir?.(o ? [o] : [], ctrl, doble);
@@ -1759,10 +1802,40 @@ export class Vista3D extends Vista {
   // ─── Bajo el cursor ─────────────────────────────────────────────────────────────────────────
 
   protected override clicDerecho(): void {
+    if (this.medirModo) {
+      if (this.terminarMedida()) this.entorno.pintar();
+      return;
+    }
     if (this.dibujo?.activa() && this.dibujo.derecho()) this.entorno.pintar();
   }
 
-  protected override pasar(x: number, y: number): void {
+  protected override pasar(x: number, y: number, e?: PointerEvent): void {
+    if (this.medirModo) {
+      // Sobre el cubo de vistas no se mide
+      const cubo = this.cuboEn(x, y);
+      if (cubo !== this.cuboSobre) {
+        this.cuboSobre = cubo;
+        this.entorno.pintar();
+      }
+      this.medirMayus = !!e?.shiftKey;
+      this.medirPendiente = cubo ? null : { x, y, mayus: this.medirMayus };
+      if (cubo && this.medirCursor) {
+        this.medirCursor = null;
+        this.entorno.pintar();
+      }
+      if (!this.medirReloj)
+        this.medirReloj = requestAnimationFrame(() => {
+          this.medirReloj = 0;
+          const p = this.medirPendiente;
+          this.medirPendiente = null;
+          if (!p || !this.medirModo) return;
+          this.medirCursor = this.puntoMedir(p.x, p.y, p.mayus);
+          this.entorno.pintar();
+          // La barra de estado se escribió con el movimiento, antes de este punto
+          this.entorno.refrescarCursor?.();
+        });
+      return;
+    }
     if (this.dibujo?.activa() && this.dibujo.pasar(x, y, this)) this.entorno.pintar();
     // La cara o la esquina del cubo bajo el cursor se resalta (UI2-34)
     const cubo = this.cuboEn(x, y);
@@ -1776,6 +1849,11 @@ export class Vista3D extends Vista {
   }
 
   override salir(): void {
+    this.medirPendiente = null;
+    if (this.medirCursor) {
+      this.medirCursor = null;
+      this.entorno.pintar();
+    }
     this.dibujo?.salir();
     clearTimeout(this.pausaSonda);
     if (this.cuboSobre) {
@@ -1929,8 +2007,249 @@ export class Vista3D extends Vista {
     const T = this.T;
     const o = this.origen;
     if (!o) return null;
+    if (this.medirModo) return this.cursorMedir();
     // R-24: con decimales fijos (con cifras significativas salía «x 2,73 · y 7,835»)
     return `3D · mirando a x ${fmt(T.x + o[0], 2)} · y ${fmt(T.y + o[1], 2)} · z ${fmt(T.z + o[2], 2)} m`;
+  }
+
+  // ─── Medir ──────────────────────────────────────────────────────────────────────────────────
+
+  /** Empieza a medir distancias o áreas (null: deja de medir). Cambiar de modo borra lo medido. */
+  ponerMedir(modo: ModoMedir | null): void {
+    if (modo === this.medirModo) return;
+    this.medirModo = modo;
+    this.medida = { puntos: [], terminada: false };
+    this.medirCursor = null;
+    this.medirPendiente = null;
+    if (modo) {
+      // Lo que había bajo el cursor (la sonda, el borrador de una herramienta de dibujo) se quita
+      this.dibujo?.salir();
+      clearTimeout(this.pausaSonda);
+      this.avisarObjetivo(null);
+    }
+    this.entorno.pintar();
+  }
+
+  /** Los puntos puestos, si la medida está terminada y el punto del cursor (para las pruebas). */
+  get medicion(): { modo: ModoMedir | null; puntos: readonly (readonly [number, number, number])[]; terminada: boolean; cursor: { p: readonly [number, number, number]; tipo: string | null; texto: string | null } | null } {
+    return { modo: this.medirModo, puntos: this.medida.puntos, terminada: this.medida.terminada, cursor: this.medirCursor };
+  }
+
+  /** Esc, Intro y Retroceso con Medir: true si la tecla fue suya (Esc sin nada medido, no: sale de Medir). */
+  teclaMedir(tecla: string): boolean {
+    if (!this.medirModo) return false;
+    const m = this.medida;
+    if (tecla === "Escape") {
+      if (!m.puntos.length) return false;
+      this.medida = { puntos: [], terminada: false };
+    } else if (tecla === "Enter") {
+      if (!this.terminarMedida()) return false;
+    } else if (tecla === "Backspace") {
+      if (m.terminada || !m.puntos.length) return false;
+      m.puntos.pop();
+    } else return false;
+    this.entorno.pintar();
+    return true;
+  }
+
+  /** Los índices de las aristas del sólido que se pintan (null, todas). */
+  private aristasVisibles(): Uint32Array | null {
+    const idx = this.bordes?.geometry.index ?? null;
+    if (!this.aristasVis || this.aristasVis.de !== idx) {
+      let cuales: Uint32Array | null = null;
+      if (idx) {
+        const a = idx.array;
+        cuales = new Uint32Array(a.length / 2);
+        for (let k = 0; k < cuales.length; k++) cuales[k] = a[2 * k]! / 2;
+      }
+      this.aristasVis = { de: idx, cuales };
+    }
+    return this.aristasVis.cuales;
+  }
+
+  /**
+   * El punto del espacio bajo un píxel, para medir: un vértice, el punto medio o el punto más cercano
+   * de una arista del sólido (en sólido y translúcido) o de un eje del alámbrico (en los demás modos y
+   * en translúcido), de lo que se ve (los filtros y la caja de sección; en sólido, lo que no tapa una
+   * cara); si no, el punto de la cara del sólido que corta el rayo. Con Mayús y un punto puesto, en la
+   * recta según X, Y o Z desde él (hasta la cota del enganche, si lo hay). Sin nada debajo, null: en
+   * 3D un píxel sin nada detrás no es ningún punto.
+   */
+  private puntoMedir(x: number, y: number, mayus: boolean): PuntoMedido3D | null {
+    const o = this.origen;
+    const r = this.rayo(x, y, [0, 0, 0]);
+    if (!o || !r) return null;
+    const [O, D] = r as [[number, number, number], [number, number, number]];
+    const m = this.modoPintado;
+    const pr = this.proyector();
+    const conSolido = (m === "solido" || m === "translucido") && !!this.sol && !!this.malla;
+    const candidatos: { e: Enganche3D; p: [number, number, number] }[] = [];
+    const buscar = (seg: Float32Array, cuales: ArrayLike<number> | null, origen: readonly number[]) => {
+      const d = [origen[0]! - o[0], origen[1]! - o[1], origen[2]! - o[2]];
+      for (const e of engancharSegmentos3D(seg, cuales, (X, Y, Z) => pr(X + d[0]!, Y + d[1]!, Z + d[2]!), x, y, RADIO_MEDIR)) candidatos.push({ e, p: limpio3D([e.p[0] + origen[0]!, e.p[1] + origen[1]!, e.p[2] + origen[2]!]) });
+    };
+    if (conSolido) buscar(this.sol!.aristas, this.aristasVisibles(), this.sol!.origen);
+    if (m !== "solido" && this.alamb) buscar(this.alamb.segmentos, this.segVis, this.alamb.origen);
+    const orden = { vertice: 0, medio: 1, cercano: 2 } as const;
+    candidatos.sort((a, b) => orden[a.e.tipo] - orden[b.e.tipo] || a.e.d - b.e.d || a.e.z - b.e.z);
+    // En sólido, lo que tapa una cara no engancha: el rayo por su píxel corta antes una pieza
+    const tapado = (p: readonly number[]): boolean => {
+      if (m !== "solido") return false;
+      const q = this.aPantalla(p[0]!, p[1]!, p[2]!);
+      const rq = q && this.rayo(q[0], q[1], [0, 0, 0]);
+      const corte = q && this.solidoEn(q[0], q[1]);
+      if (!rq || !corte) return false;
+      const t = (p[0]! - rq[0][0]!) * rq[1][0]! + (p[1]! - rq[0][1]!) * rq[1][1]! + (p[2]! - rq[0][2]!) * rq[1][2]!;
+      return corte.t < t - HOLGURA_TAPADO;
+    };
+    let enganche: PuntoMedido3D | null = null;
+    let probados = 0;
+    for (const c of candidatos) {
+      if (!this.enCaja(c.p[0], c.p[1], c.p[2])) continue;
+      // Como mucho seis rayos contra el sólido por movimiento
+      if (probados++ >= 6) break;
+      if (tapado(c.p)) continue;
+      enganche = { p: c.p, tipo: c.e.tipo, texto: NOMBRE_ENGANCHE_3D[c.e.tipo] };
+      break;
+    }
+    const m0 = this.medida;
+    const ultimo = !m0.terminada && m0.puntos.length ? m0.puntos[m0.puntos.length - 1]! : null;
+    if (ultimo && mayus) {
+      const prModelo: Proyector = (X, Y, Z) => pr(X - o[0], Y - o[1], Z - o[2]);
+      const s = sobreEjes(ultimo, O, D, prModelo, x, y, enganche?.p ?? null);
+      if (s) return { p: enganche ? s.p : limpio3D(s.p), tipo: enganche?.tipo ?? null, texto: `ortogonal según ${"XYZ"[s.eje]}${enganche ? ` hasta el ${enganche.tipo === "cercano" ? "punto de la arista" : enganche.texto}` : ""}` };
+    }
+    if (enganche) return enganche;
+    if (conSolido) {
+      const corte = this.solidoEn(x, y);
+      if (corte) return { p: limpio3D([O[0] + corte.t * D[0], O[1] + corte.t * D[1], O[2] + corte.t * D[2]]), tipo: null, texto: `en una cara de ${corte.id}` };
+    }
+    return null;
+  }
+
+  private clicMedir(x: number, y: number, doble: boolean): void {
+    if (this.medida.terminada) {
+      // El doble clic que terminó llega tras sus dos clics: no empieza otra
+      if (doble) return;
+      this.medida = { puntos: [], terminada: false };
+    }
+    const ps = this.medida.puntos;
+    // El punto, el de este píxel (el movimiento se atiende una vez por fotograma: el del cursor puede ser de antes)
+    this.medirPendiente = null;
+    const c = (this.medirCursor = this.puntoMedir(x, y, this.medirMayus));
+    if (doble) this.terminarMedida();
+    else if (c) {
+      const q = c.p;
+      const qp = this.aPantalla(q[0], q[1], q[2]);
+      const igual = (a: readonly number[] | undefined) => {
+        if (!a) return false;
+        if (Math.hypot(a[0]! - q[0], a[1]! - q[1], a[2]! - q[2]) < 1e-3) return true;
+        const ap = this.aPantalla(a[0]!, a[1]!, a[2]!);
+        return !!ap && !!qp && Math.hypot(ap[0] - qp[0], ap[1] - qp[1]) < 3;
+      };
+      if (this.medirModo === "area" && ps.length >= 3 && igual(ps[0])) this.terminarMedida();
+      else if (!igual(ps[ps.length - 1])) ps.push(q);
+    }
+    this.entorno.pintar();
+  }
+
+  /** Termina la medida si tiene puntos bastantes (2 una distancia, 3 un área); true si la terminó. */
+  private terminarMedida(): boolean {
+    const m = this.medida;
+    if (m.terminada || m.puntos.length < (this.medirModo === "area" ? 3 : 2)) return false;
+    m.terminada = true;
+    return true;
+  }
+
+  /** Los puntos que se miden ahora: los puestos y, si sigue abierta, el del cursor. */
+  private puntosMedida(): [number, number, number][] {
+    const m = this.medida;
+    const c = this.medirCursor;
+    if (m.terminada || !c || !m.puntos.length) return m.puntos;
+    const u = m.puntos[m.puntos.length - 1]!;
+    return u[0] === c.p[0] && u[1] === c.p[1] && u[2] === c.p[2] ? m.puntos : [...m.puntos, c.p];
+  }
+
+  /** Lo que dice la barra de estado con Medir. */
+  private cursorMedir(): string {
+    const c = this.medirCursor;
+    const modo = this.medirModo!;
+    const base = c ? `x ${fmt(c.p[0], 3)} · y ${fmt(c.p[1], 3)} · z ${fmt(c.p[2], 3)} m${c.texto ? ` · ${c.texto}` : ""}` : "Sin punto: acerque el cursor a una arista, un eje o una cara";
+    const ps = this.puntosMedida();
+    if (ps.length < 2)
+      return `${base} · ${modo === "area" ? "Medir área: clic en cada vértice; un clic en el primero, doble clic o Intro lo cierra" : "Medir distancia: clic en cada punto; Mayús, según X, Y o Z; doble clic o Intro termina"} · Retroceso, quitar el último · Esc, borrar`;
+    const r = medir3D(modo, ps);
+    if (modo === "area") return `${base} · área ${r.area === null ? "—" : `${fmt(r.area, 3)} m²`} · perímetro ${fmt(r.total, 3)} m${r.noPlano ? ` · no es plano (${fmt(r.alabeo * 1000, 0)} mm): el área es la de su plano medio` : ""}${r.seCruza ? " · el contorno se cruza" : ""}`;
+    return `${base} · ${r.tramos.length > 1 ? `total ${fmt(r.total, 3)} m · último tramo ${fmt(r.tramos[r.tramos.length - 1]!, 3)} m` : `${fmt(r.total, 3)} m · Δx ${fmt(r.dx, 3)} · Δy ${fmt(r.dy, 3)} · Δz ${fmt(r.dz, 3)} · en planta ${fmt(Math.hypot(r.dx, r.dy), 3)}`}`;
+  }
+
+  /** Lo medido: la polilínea o el polígono, sus tramos y el resumen, y el marcador del enganche. */
+  private pintarMedida(ctx: CanvasRenderingContext2D, col: Colores): void {
+    const modo = this.medirModo!;
+    const m = this.medida;
+    const ps = this.puntosMedida();
+    const px = ps.map((q) => this.aPantalla(q[0], q[1], q[2]));
+    const acento = col.acento;
+    // Con algún punto detrás de la cámara no hay polilínea que pintar (quedan los que se ven)
+    const todos = px.every((q) => q) ? (px as [number, number][]) : null;
+    if (ps.length >= 2 && todos) {
+      const r = medir3D(modo, ps);
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      todos.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      if (modo === "area" && ps.length >= 3) {
+        ctx.closePath();
+        ctx.globalAlpha = 0.14;
+        ctx.fillStyle = acento;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = col.fondo;
+      ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = acento;
+      if (!m.terminada) ctx.setLineDash([6, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Cada tramo con su longitud, si cabe (en una distancia de un tramo, ya lo dice el resumen)
+      const n = r.tramos.length;
+      if (n > 1 || modo === "area")
+        for (let i = 0; i < n; i++) {
+          const [a, b] = [todos[i]!, todos[(i + 1) % todos.length]!];
+          const texto = fmt(r.tramos[i]!, 2);
+          if (Math.hypot(b[0] - a[0], b[1] - a[1]) < this.entorno.medir(texto, 11, false) + 16) continue;
+          etiqueta(ctx, texto, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, col, false);
+        }
+      // El resumen: en un área, en su centroide; en una distancia, junto al último punto
+      const cp = modo === "area" && r.centroide ? this.aPantalla(r.centroide[0], r.centroide[1], r.centroide[2]) : null;
+      if (modo === "area" && r.area !== null && cp) {
+        etiqueta(ctx, `${fmt(r.area, 2)} m²`, cp[0], cp[1] - 9, col, true);
+        etiqueta(ctx, `P ${fmt(r.total, 2)} m${r.noPlano ? " · no es plano" : ""}${r.seCruza ? " · se cruza" : ""}`, cp[0], cp[1] + 10, col, false);
+      } else if (modo === "distancia") {
+        const [x, y] = todos[todos.length - 1]!;
+        const lineas = n > 1 ? [`Total ${fmt(r.total, 3)} m`] : [`${fmt(r.total, 3)} m`, `Δx ${fmt(r.dx, 3)} · Δy ${fmt(r.dy, 3)} · Δz ${fmt(r.dz, 3)}`];
+        lineas.forEach((t, i) => etiqueta(ctx, t, x + 14, y - 22 + i * 19, col, i === 0, "inicio"));
+      }
+    }
+    // Los puntos puestos
+    ctx.fillStyle = acento;
+    for (const q of px.slice(0, m.puntos.length)) if (q) ctx.fillRect(q[0] - 3, q[1] - 3, 6, 6);
+    // El marcador del enganche, o una cruz pequeña en el punto de la cara
+    const c = this.medirCursor;
+    const q = c && this.aPantalla(c.p[0], c.p[1], c.p[2]);
+    if (!c || !q) return;
+    if (c.tipo) marcador(ctx, c.tipo, q, col);
+    else {
+      ctx.strokeStyle = acento;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(q[0] - 6, q[1]);
+      ctx.lineTo(q[0] + 6, q[1]);
+      ctx.moveTo(q[0], q[1] - 6);
+      ctx.lineTo(q[0], q[1] + 6);
+      ctx.stroke();
+    }
   }
 
   // ─── ViewCube ───────────────────────────────────────────────────────────────────────────────
@@ -2097,9 +2416,15 @@ export class Vista3D extends Vista {
   superponer(ctx: CanvasRenderingContext2D): void {
     if (this.fondo.rejilla && this.suelo.objeto.visible) this.suelo.rotular(ctx, (x, y, z) => this.aPantalla(x, y, z), this.entorno.tema(), this.entorno.colores().fondo, this.fondo.tenue);
     this.dibujarRotulos(ctx);
+    if (this.uniones) for (const m of this.sitiosUniones()) pintarUnion(ctx, m.x, m.y, m.marca.estado, { activa: this.uniones.activa, elegida: this.elegidos.has(m.marca.id), tema: this.entorno.tema(), col: this.entorno.colores() });
     this.dibujarAsas(ctx);
     this.dibujarSonda(ctx);
-    if (this.dibujo?.activa()) this.dibujo.pintar(ctx, this, this.entorno.colores());
+    if (this.dibujo?.activa() && !this.medirModo) this.dibujo.pintar(ctx, this, this.entorno.colores());
+    if (this.medirModo) {
+      ctx.save();
+      this.pintarMedida(ctx, this.entorno.colores());
+      ctx.restore();
+    }
     if (this.alamb || this.geo) this.dibujarCubo(ctx);
     this.dibujarVentana(ctx);
   }
@@ -2361,6 +2686,7 @@ export class Vista3D extends Vista {
   }
 
   liberar(): void {
+    cancelAnimationFrame(this.medirReloj);
     for (const t of this.tareas.values()) clearTimeout(t);
     this.tareas.clear();
     this.animar = false;

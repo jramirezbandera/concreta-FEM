@@ -67,6 +67,9 @@ import { NavPlantillas } from "../plantilla/NavPlantillas.tsx";
 import { abrirGestor } from "../editor/referencia.tsx";
 import { provinciaPorIne } from "../../../src/normas/provincias.ts";
 import { FichaAbacos } from "../editor/FichaAbaco.tsx";
+import { FichaUniones } from "../editor/FichaUniones.tsx";
+import { IcUniones } from "../armazon/iconos.tsx";
+import { alternarUnion, marcasUniones, NOMBRE_UNION, ponerUniones, type MarcaUnion } from "../../../src/editor/uniones.ts";
 import { FichaZapatas } from "../editor/FichaZapata.tsx";
 import { FichaVigasCimentacion } from "../editor/FichaVigaCimentacion.tsx";
 import { geometriaVigaCimentacion, idVigaCimentacion, leerIdVigaCimentacion, quitarVigasCimentacion, resumenVigaCimentacion } from "../../../src/editor/vigasCimentacion.ts";
@@ -186,11 +189,16 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
     if (!pan.props) pan.poner({ props: true });
   };
   const dibujando = foto.herramienta !== "elegir";
+  // «Uniones»: no dibuja; con ella se ven todos los extremos de vigas y barras, un clic en su marca
+  // los cambia y Propiedades es su ficha. Elegir sigue igual (clic, ventana, en cualquier vista)
+  const [uniones, setUniones] = useState(false);
+  const conUniones = uniones && !cargas && !dibujando && !!ed;
   const elegirHerramienta = (h: NombreHerramienta) => {
     const n = foto.herramienta === h ? "elegir" : h;
     ctrl.ponerHerramienta(n);
     if (n !== "elegir") {
       setEligiendo(null);
+      setUniones(false);
       if (!pan.props) pan.poner({ props: true });
     }
   };
@@ -345,6 +353,7 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
   const paraAccion = (a: "copiar" | "borrar") => (a === "copiar" ? copiables : enTablas);
   const usar = (a: "copiar" | "borrar") => {
     ctrl.ponerHerramienta("elegir");
+    setUniones(false);
     if (paraAccion(a).length) return setDialogo(a);
     if (eligiendo === a) return setEligiendo(null);
     alEmpezar.current = elegidos;
@@ -369,6 +378,26 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
     const t = window.setTimeout(() => setHecho(null), 6000);
     return () => window.clearTimeout(t);
   }, [hecho]);
+  // Las uniones de los extremos, para las vistas: siempre los articulados; con la herramienta, todos
+  const marcasU = useMemo(() => (modeloEd && !cargas ? marcasUniones(modeloEd) : null), [modeloEd, cargas]);
+  const clicUnion = useRef<(m: MarcaUnion) => void>(() => {});
+  clicUnion.current = (m) => {
+    if (!ed) return;
+    const o = ponerUniones(ed.proyecto.modelo, [alternarUnion(m)]);
+    if (!o) return;
+    const a = alternarUnion(m)[m.extremo]!;
+    const r = ed.editar(o, `Unión de ${m.id}: ${m.extremo} ${a}`);
+    setHecho(r.ok ? `${m.id}: ${m.extremo} ${NOMBRE_UNION[a].toLowerCase()}.` : r.errores.map((x) => x.mensaje).join(" "));
+  };
+  const fuenteUniones = useMemo(() => (marcasU ? { marcas: marcasU, activa: conUniones, ...(conUniones ? { alClic: (m: MarcaUnion) => clicUnion.current(m) } : {}) } : undefined), [marcasU, conUniones]);
+  useEffect(() => {
+    if (!conUniones) return;
+    const tecla = (x: KeyboardEvent) => {
+      if (x.key === "Escape" && !enCampo(x.target) && !document.querySelector("[role=dialog]")) setUniones(false);
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [conUniones]);
   const cerrarDialogo = (h?: string) => {
     setDialogo(null);
     setEligiendo(null);
@@ -530,6 +559,18 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
           <Herramienta icono={IcMuro} nombre="Muro" activa={foto.herramienta === "muro"} onClick={() => elegirHerramienta("muro")} title="Dibujar muros: clic a clic; doble clic o Intro termina, un clic en el primero lo cierra. Esc vuelve a Elegir" />
           <Herramienta icono={IcViga} nombre="Viga" activa={foto.herramienta === "viga"} onClick={() => elegirHerramienta("viga")} title="Dibujar vigas: clic a clic, doble clic o Intro termina. Esc vuelve a Elegir" />
           <Herramienta icono={IcBarra} nombre="Barra" activa={foto.herramienta === "barraNiveles"} onClick={() => elegirHerramienta("barraNiveles")} title="Barra entre dos plantas (diagonal, tornapunta): dos clics, mejor en un alzado. Esc vuelve a Elegir" />
+          <Herramienta
+            icono={IcUniones}
+            nombre="Uniones"
+            activa={conUniones}
+            onClick={() => {
+              ctrl.ponerHerramienta("elegir");
+              setEligiendo(null);
+              setUniones(!conUniones);
+              if (!conUniones && !pan.props) pan.poner({ props: true });
+            }}
+            title="Uniones: extremos de vigas y barras, empotrados o articulados; un clic en su marca los cambia (Esc sale)"
+          />
           <Separador />
           <Herramienta icono={IcLosa} nombre="Forjado" activa={foto.herramienta === "forjado"} onClick={() => elegirHerramienta("forjado")} title="Forjado: un clic dentro de un recuadro cerrado, o un polígono. Esc vuelve a Elegir" />
           <Herramienta icono={IcHueco} nombre="Hueco" activa={foto.herramienta === "hueco"} onClick={() => elegirHerramienta("hueco")} title="Hueco: un rectángulo o un polígono; en un muro, dos clics por su eje. Esc vuelve a Elegir" />
@@ -621,6 +662,7 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
             }
           : {}),
         ...(cargas && casoValido ? { dibuja: "Las cargas" } : {}),
+        ...(fuenteUniones ? { uniones: fuenteUniones } : {}),
         ...(ed && !cargas ? { dibujarEjes: () => foto.herramienta !== "ejes" && elegirHerramienta("ejes") } : {}),
         cabeceraPlanta: (v, i) =>
           cargas ? (
@@ -721,6 +763,11 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
                   {hecho} <span className="dib-tecla">{/^Deshecho/.test(hecho) ? "Ctrl+Y" : "Ctrl+Z"}</span>
                 </span>
               )}
+              {conUniones && !eligiendo && !hecho && (
+                <span className="chip aviso-herr" data-acento="true" role="status">
+                  Uniones: un clic en la marca de un extremo lo articula o lo empotra. Esc sale.
+                </span>
+              )}
               {eligiendo && (
                 <span className="chip aviso-herr" data-acento="true" role="status">
                   {eligiendo === "copiar" ? "Copiar a otras plantas: elija las vigas, forjados, apoyos o cargas" : "Borrar: elija lo que quiere borrar"} (clic o ventana; con Ctrl+clic, varios e Intro). Esc cancela.
@@ -735,6 +782,8 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
           contenido:
             dibujando && modeloEd ? (
               <PlantillaDibujo foto={foto} ctrl={ctrl} modelo={modeloEd} planta={planta} plantillas={plantillas} setPlantillas={setPlantillasDibujo} editar={editarDibujo} abrirTabla={(t) => abrirTabla(t)} abacosEnPilares={() => setDialogo("abacos")} />
+            ) : conUniones ? (
+              <FichaUniones ids={elegidos} />
             ) : !cargas && modeloEd && abacosElegidos.length && abacosElegidos.length === elegidos.length ? (
               <FichaAbacos ids={abacosElegidos} />
             ) : !cargas && modeloEd && zapatasElegidas.length && zapatasElegidas.length === elegidos.length ? (

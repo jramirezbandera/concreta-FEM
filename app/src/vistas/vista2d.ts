@@ -38,6 +38,7 @@ import { CAJA_VACIA, ENCUADRE_MINIMO, iconoEjes, MATERIAL_LINEAS, Rejilla2D } fr
 import type { GeometriaPlantilla } from "../plantilla/plantillas.ts";
 import { fuente, textoConHalo, Vista, type Colores, type Entorno } from "./motor.ts";
 import { colocarRotulos, ralearBurbujas } from "./rotulos.ts";
+import { pintarUnion, sitiosUniones, unionEn, type Uniones } from "./uniones.ts";
 
 export interface Marca {
   p: Vec2;
@@ -141,6 +142,8 @@ export class Vista2D extends Vista {
   private sonda: { p: Vec2; lineas: string[] } | null = null;
   private pausaSonda = 0;
   private elegidos: ReadonlySet<string> = new Set();
+  /** Las uniones de los extremos de vigas y barras, en las coordenadas de la vista (`uniones.ts`). */
+  private uniones: Uniones<Vec2> | null = null;
   private cx = 0;
   private cy = 0;
   private s = 0;
@@ -291,6 +294,15 @@ export class Vista2D extends Vista {
     this.entorno.pintar();
   }
 
+  ponerUniones(u: Uniones<Vec2> | null): void {
+    this.uniones = u;
+    this.entorno.pintar();
+  }
+
+  private sitiosUniones() {
+    return this.uniones ? sitiosUniones(this.uniones, (q) => this.aPx(q), this.rect.w, this.rect.h) : [];
+  }
+
   /** Las capas dependen del tema (la pintura de los estilos neutros). */
   private reconstruir(): void {
     if (this.capas) {
@@ -384,6 +396,11 @@ export class Vista2D extends Vista {
     if (this.s <= 0) return;
     if (this.medirModo) return this.clicMedir(x, y, doble);
     const p = this.aModelo(x, y);
+    // La herramienta «Uniones»: un clic en la marca de un extremo es suyo
+    if (this.uniones?.activa && this.uniones.alClic) {
+      const m = unionEn(this.sitiosUniones(), x, y);
+      if (m) return this.uniones.alClic(m);
+    }
     if (this.dibujo?.clic(p, RADIO_ENGANCHE / this.s, ctrl, doble)) return;
     this.eventos.clic?.(p, RADIO_CLIC / this.s, ctrl, doble);
   }
@@ -618,6 +635,7 @@ export class Vista2D extends Vista {
       textoConHalo(ctx, p.t.texto, 0, 0, elegido ? col.seleccion : p.t.color ? legible(p.t.color, col.fondo) : col.texto, col.fondo);
       ctx.restore();
     }
+    if (this.uniones) for (const m of this.sitiosUniones()) pintarUnion(ctx, m.x, m.y, m.marca.estado, { activa: this.uniones.activa, elegida: this.elegidos.has(m.marca.id), tema, col });
     this.dibujarSonda(ctx);
     // Las marcas de la pantalla (el punto pulsado en Losas…)
     for (const m of this.marcas) {
@@ -940,7 +958,7 @@ export class Vista2D extends Vista {
 }
 
 /** Un número de medir en una etiqueta del fondo con el borde del acento (llena, la del resumen). */
-function etiqueta(ctx: CanvasRenderingContext2D, texto: string, x: number, y: number, col: Colores, lleno: boolean, ancla: "medio" | "inicio" = "medio"): void {
+export function etiqueta(ctx: CanvasRenderingContext2D, texto: string, x: number, y: number, col: Colores, lleno: boolean, ancla: "medio" | "inicio" = "medio"): void {
   ctx.font = `${lleno ? 600 : 500} 11px "Geist Mono", ui-monospace, monospace`;
   const w = ctx.measureText(texto).width + 10;
   const h = 17;
