@@ -20,7 +20,7 @@ import type { Pilares3D } from "./pilares3d.ts";
 import type { Reacciones3D } from "./reacciones3d.ts";
 import type { Cargas3D } from "./cargas3d.ts";
 import type { DatosArmado, DatosFranja } from "./franjas.ts";
-import type { DatosArmado as DatosArmadoObra, Zapata } from "../comprobaciones/armado.ts";
+import type { DatosArmado as DatosArmadoObra, VigaCimentacion, Zapata } from "../comprobaciones/armado.ts";
 import type { Armadura, FiltroArmado } from "../agente/render/armado.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { CaraDibujada } from "./armadoPlanta.ts";
@@ -34,7 +34,8 @@ import type { CargasAlzado, ComprobacionAlzado, ExtrasAlzado, Objetivo2D, Deform
  * querer la viga o la losa al pinchar un pilar). «losa» admite también sus refuerzos y sus zonas de
  * cercos («L1/R3», «L1/C2»).
  */
-export type TipoElegible = "pilar" | "viga" | "losa" | "muro";
+/** `vigaCimentacion` (CO5-j): las vigas de cimentación, por su id de selección (`<id>/VC`). */
+export type TipoElegible = "pilar" | "viga" | "losa" | "muro" | "vigaCimentacion";
 
 export type Pedido =
   /** Con `diferir`, no compila: contesta con el estado `compilando` y compila con `compilar` o con lo primero que lo necesite. */
@@ -60,7 +61,7 @@ export type Pedido =
   /** El 3D sólido: las secciones extruidas, con sus aristas (I3). */
   /** `casetones: false`: los reticulares, sin sus casetones (como una maciza de su canto). */
   /** CO5: `zapatas`, las del proyecto (`armado.zapatas`, en el pedido como el armado). */
-  | { tipo: "solido"; casetones?: false; zapatas?: Record<string, Zapata> }
+  | { tipo: "solido"; casetones?: false; zapatas?: Record<string, Zapata>; /** CO5-j: y sus vigas de cimentación. */ vigasCimentacion?: Record<string, VigaCimentacion> }
   | { tipo: "objeto"; id: string }
   | { tipo: "losas"; planta: string; campo: Campo; combinaciones: EleccionCombinaciones; escala?: EscalaMapa; malla?: boolean; envolvente?: Envolvente }
   | { tipo: "valor-punto"; planta: string; campo: Campo; combinaciones: EleccionCombinaciones; x: number; y: number; escala?: EscalaMapa; envolvente?: Envolvente }

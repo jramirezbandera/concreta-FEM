@@ -92,7 +92,7 @@ export class Atendedor {
       case "punzonamiento-3d":
         return this.conAlDia(s, p.datos, "punzonamiento", p.armado, undefined, () => de(punzonamiento3D(s, p.armado)));
       case "comprobacion-solido":
-        return this.conAlDia(s, p.datos, p.de, p.armado, p.obraZapatas, () => de(clasesSolido(s, p.de, p.armado, s.solido(p.casetones !== false, p.armado?.zapatas))));
+        return this.conAlDia(s, p.datos, p.de, p.armado, p.obraZapatas, () => de(clasesSolido(s, p.de, p.armado, s.solido(p.casetones !== false, p.armado?.zapatas, p.armado?.vigasCimentacion))));
       case "alzado": {
         const c = p.comprobacion;
         if (!c) return null;
@@ -230,7 +230,7 @@ export class Atendedor {
         return r.valido ? bien("escena", r.valor) : { ok: false, diagnosticos: r.diagnosticos };
       }
       case "alzado": {
-        const r = s.alzado(p.plano, p.diagramas, p.reacciones, p.cargas, p.deformada, p.comprobacion, { ...(p.pilares ? { pilares: p.pilares } : {}), ...(p.muros ? { muros: p.muros } : {}), ...(p.zapatas ? { zapatas: p.zapatas } : {}) });
+        const r = s.alzado(p.plano, p.diagramas, p.reacciones, p.cargas, p.deformada, p.comprobacion, { ...(p.pilares ? { pilares: p.pilares } : {}), ...(p.muros ? { muros: p.muros } : {}), ...(p.zapatas ? { zapatas: p.zapatas } : {}), ...(p.vigasCimentacion ? { vigasCimentacion: p.vigasCimentacion } : {}) });
         return r.valido ? bien("alzado", r.valor) : { ok: false, diagnosticos: r.diagnosticos };
       }
       case "objetivo":
@@ -242,7 +242,7 @@ export class Atendedor {
       case "alambrico":
         return bien("alambrico", alambrico(s.proyecto.modelo));
       case "solido":
-        return bien("solido", s.solido(p.casetones !== false, p.zapatas));
+        return bien("solido", s.solido(p.casetones !== false, p.zapatas, p.vigasCimentacion));
       case "objeto":
         return de(datosObjeto(s, p.id));
       case "losas":

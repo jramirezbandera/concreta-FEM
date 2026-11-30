@@ -927,7 +927,7 @@ export function FuenteEscena({ fuente, dibujo = null, dibujando = false, plantil
   // La clave estable: el objeto cambia en cada render
   const clave = JSON.stringify(fuente);
   const fu = useMemo(() => (clave === "null" ? null : (JSON.parse(clave) as FuenteEscena)), [clave]);
-  const escena = usePedido(proyecto.cliente, fu ? (fu.tipo === "planta" ? { tipo: "escena", planta: fu.planta, vista: fu.vista } : { tipo: "alzado", plano: fu.plano, ...(fu.diagramas ? { diagramas: fu.diagramas } : {}), ...(fu.cargas ? { cargas: fu.cargas } : {}), ...(fu.reacciones ? { reacciones: fu.reacciones } : {}), ...(fu.deformada ? { deformada: fu.deformada } : {}), ...(fu.comprobacion ? { comprobacion: fu.comprobacion } : {}), ...(fu.pilares ? { pilares: fu.pilares } : {}), ...(fu.muros ? { muros: fu.muros } : {}), ...(fu.zapatas ? { zapatas: fu.zapatas } : {}) }) : null);
+  const escena = usePedido(proyecto.cliente, fu ? (fu.tipo === "planta" ? { tipo: "escena", planta: fu.planta, vista: fu.vista } : { tipo: "alzado", plano: fu.plano, ...(fu.diagramas ? { diagramas: fu.diagramas } : {}), ...(fu.cargas ? { cargas: fu.cargas } : {}), ...(fu.reacciones ? { reacciones: fu.reacciones } : {}), ...(fu.deformada ? { deformada: fu.deformada } : {}), ...(fu.comprobacion ? { comprobacion: fu.comprobacion } : {}), ...(fu.pilares ? { pilares: fu.pilares } : {}), ...(fu.muros ? { muros: fu.muros } : {}), ...(fu.zapatas ? { zapatas: fu.zapatas } : {}), ...(fu.vigasCimentacion ? { vigasCimentacion: fu.vigasCimentacion } : {}) }) : null);
   const { eventos, resaltado } = useEleccionEscena(fu, elegibles);
   // Con resultados (los diagramas de un alzado), lo de una versión anterior no se enseña
   const resultados = fu?.tipo === "alzado" && (!!fu.diagramas || !!fu.deformada || !!fu.comprobacion || !!fu.pilares || !!fu.muros);
@@ -1070,7 +1070,7 @@ export function Fuente3D({ dibujo = null, alambrico, solido = null, analitico = 
 }
 
 /** El 3D del modelo: el alámbrico (y el analítico si se pide), con elegir; con resultados (I4) o con las cargas de un caso, encima. */
-export function Fuente3DModelo({ deformada, modo, resultados, cargas, casetones, elegibles, clases, zapatas: zapatasDadas, dibujo = null }: { /** Lo que dibuja en la vista (las cargas, en Cargas). */ dibujo?: Dibujo3D | null; deformada?: Deformada3D | null; modo?: Modo3D; resultados?: Resultados3D; cargas?: { datos: Cargas3D | null; aviso?: ReactNode; cargando?: boolean }; /** false: el sólido de los reticulares, sin sus casetones. */ casetones?: boolean; /** Sólo se eligen las piezas de estos tipos (Comprobación: las de su pestaña); lo de los diagramas, siempre. */ elegibles?: readonly string[]; /** VC3: el sólido, con cada parte del color de su clase (la comprobación), y su leyenda; no lo pasa a alámbrico. */ clases?: { clase: Uint8Array; colores: readonly string[]; leyenda: ContenidoLeyenda; cargando?: boolean } | null; /** Las zapatas del sólido, si no son las del proyecto (Comprobación: las de su pedido de clases, que tienen que ser las mismas). */ zapatas?: ArmadoProyecto["zapatas"] }) {
+export function Fuente3DModelo({ deformada, modo, resultados, cargas, casetones, elegibles, clases, zapatas: zapatasDadas, vigasCimentacion: vigasDadas, dibujo = null }: { /** CO5-j: y sus vigas de cimentación, igual. */ vigasCimentacion?: Readonly<Record<string, unknown>>; /** Lo que dibuja en la vista (las cargas, en Cargas). */ dibujo?: Dibujo3D | null; deformada?: Deformada3D | null; modo?: Modo3D; resultados?: Resultados3D; cargas?: { datos: Cargas3D | null; aviso?: ReactNode; cargando?: boolean }; /** false: el sólido de los reticulares, sin sus casetones. */ casetones?: boolean; /** Sólo se eligen las piezas de estos tipos (Comprobación: las de su pestaña); lo de los diagramas, siempre. */ elegibles?: readonly string[]; /** VC3: el sólido, con cada parte del color de su clase (la comprobación), y su leyenda; no lo pasa a alámbrico. */ clases?: { clase: Uint8Array; colores: readonly string[]; leyenda: ContenidoLeyenda; cargando?: boolean } | null; /** Las zapatas del sólido, si no son las del proyecto (Comprobación: las de su pedido de clases, que tienen que ser las mismas). */ zapatas?: ArmadoProyecto["zapatas"] }) {
   const { proyecto, elegidos, setElegidos } = useVisor();
   const { v } = useCelda();
   const e = proyecto.estado!;
@@ -1081,7 +1081,8 @@ export function Fuente3DModelo({ deformada, modo, resultados, cargas, casetones,
   // CO5: con las zapatas del proyecto (fuera del modelo, en el pedido como el armado). Con las clases de
   // Comprobación, las mismas que su pedido: van triángulo a triángulo con este sólido
   const zapatas = zapatasDadas ?? proyecto.edicion?.proyecto.armado?.zapatas;
-  const sol = usePedido(proyecto.cliente, quiereSolido ? { tipo: "solido", ...(casetones === false ? { casetones: false as const } : {}), ...(zapatas ? { zapatas } : {}) } : null);
+  const vigasCim = (vigasDadas ?? proyecto.edicion?.proyecto.armado?.vigasCimentacion) as NonNullable<NonNullable<typeof proyecto.edicion>["proyecto"]["armado"]>["vigasCimentacion"];
+  const sol = usePedido(proyecto.cliente, quiereSolido ? { tipo: "solido", ...(casetones === false ? { casetones: false as const } : {}), ...(zapatas ? { zapatas } : {}), ...(vigasCim && Object.keys(vigasCim).length ? { vigasCimentacion: vigasCim } : {}) } : null);
   const quiereAnalitico = modoEf === "analitico" && e.compila;
   const geo = usePedido(proyecto.cliente, quiereAnalitico ? { tipo: "geometria" } : null);
   const ultimo = useRef(elegidos);

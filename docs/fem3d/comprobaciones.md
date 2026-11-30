@@ -1335,6 +1335,39 @@ El recubrimiento es el de las zapatas (`recubrimientoZapatas`). La flecha no se 
 
 **No hecho:** la app (dibujar las vigas de atado, su ficha, su pestaña en Comprobación y su despiece: hoy las centradoras se declaran en la ficha de la zapata y lo demás, desde el agente); el informe de `fem revisar`; la carga de compactación sobre las vigas de atado del Anejo 19 §9.8.3(2), por contrastar con su texto; el peso de la viga y las cargas sobre ella (un cerramiento); los anclajes en las zapatas; la solera como atado; el coste con el sismo.
 
+### 8.36 CO5-j, las vigas de cimentación en la app (2026-11-30)
+
+A petición del usuario, tras §8.35: las vigas centradoras y de atado se ponen en Modelo y se comprueban, se proponen y se cambian en Comprobación · Zapatas. El cálculo no cambia, ni lo que da `fem comprobar` o `fem armar`.
+
+**Modelo** (`src/editor/vigasCimentacion.ts`, `src/editor/dibujo/vigaCimentacion.ts`, `app/src/editor/FichaVigaCimentacion.tsx`):
+
+- **La herramienta «Viga de cimentación»,** tras Zapata: un clic en cada uno de los dos pilares, en la planta donde arrancan; mientras, la banda que quedaría. Si une una zapata de medianera o de esquina a la que aún le falta una centradora con otro pilar, es su **centradora** (se apunta en `centradoras` de esa zapata en el mismo paso, y esa zapata pasa a ser su `de`, se pinche en el orden que se pinche); si no, o con la casilla de la plantilla quitada, de **atado**. La sección, si la plantilla la da; si no, la propone Comprobación.
+- **El dibujo en planta** (`capaZapatas`, estilos `viga-cimentacion` y `viga-cimentacion-provisional`): la banda de cara a cara de las zapatas con su ancho (sin sección, 0,40 m provisional y de trazo fino), el eje hasta los pilares (el de una centradora, con el trazo de siempre) y el rótulo «VC1 · 0,40 × 0,60». Las caras son las del contorno de las zapatas del proyecto (`salida`, ahora en `armado.ts`; sin medidas, su contorno provisional). Una centradora que una zapata declara y no tiene viga se sigue dibujando por su eje y elige su zapata.
+- **Se elige** con su id de selección, `<id>/VC`; Supr la quita (si era centradora, deja de serlo en su zapata). **Propiedades:** el tipo (de atado, o centradora de la zapata de uno de sus dos pilares, si es de medianera o de esquina y le falta una), la sección, el hormigón y «Quitar».
+- **El alzado y el 3D** (`vistaAlzado` con `vigasCimentacion`, `piezasZapatas(f, zapatas, vigas)`): con la cara de arriba en la cota de la base de sus pilares (la de las zapatas) y su canto hacia abajo; sin sección, 0,40 × 0,50 provisional. En el alzado, la viga que va por el plano se ve a lo largo, entre las caras de las zapatas, y la que lo cruza, en sección (`cortePlano`); la que el plano corta dentro de una zapata no se ve. En el 3D sólido, un prisma de tipo `zapata` (el filtro «Zapatas» las coge) con su id de selección.
+- **El navegador:** el grupo «Vigas de cimentación», las de la planta activa con los pilares que unen; un clic elige la viga.
+- **No hecho:** Mover y Copiar no las cogen (siguen a sus pilares, porque son un par de pilares).
+
+**El worker** (`src/visor/comprobaciones.ts`): las vigas son filas de la pestaña de las zapatas, no un tipo nuevo.
+
+- Cada viga va con la zapata de su `de` (lo comprobado se guarda por pilar). Un pilar al que toca alguna viga o alguna centradora depende de todas las zapatas y todas las vigas: cambiar una vuelve a comprobar las que tienen vigas, y las demás salen de la caché.
+- Su ficha: `armado.tipo` y `geometria.tipo`, `vigasCimentacion` (la viga del proyecto con su id, si está; su sección, su luz entre caras, los ejes de sus pilares y lo que tapa cada zapata). `clave`, `VC:<de>><a>` (no cambia al proponerla); `pieza`, su id («VC1»; sin viga en el proyecto, «P1–P5»); `objeto`, `<id>/VC`, con lo que se elige en las vistas (`ParteComprobada.objeto`, `TipoElegible` `vigaCimentacion`).
+- **Proponer** (`pasosArmar`): con las zapatas, sus vigas (`armado.vigasCimentacion`; las centradoras que no estaban, con su id). Tres opciones nuevas de `pasosZapatas`: `conservar` («sólo lo que falta»: lo que el proyecto da entero se comprueba y no se propone, zapatas y vigas), `conservarVigas` (al proponer una zapata sola, sus vigas completas se quedan) y `soloViga` (el «Proponer» de una viga: las zapatas no se tocan).
+- Los avisos que cuentan todas se rehacen con todas las fichas: `comprobacion/sin-viga-cimentacion` y, con sismo, `comprobacion/zapatas-sin-atar` (`diagnosticoAtado`, sacado de `pasosZapatas`). Fuera `comprobacion/centradoras-sin-comprobar`.
+- **La planta, el alzado y el 3D de Comprobación:** cada viga, de cara a cara de las zapatas, del color de su aprovechamiento (en la planta y en el alzado, con su rótulo), y se elige por su id.
+
+**La pantalla** (`app/src/pantallas/Comprobacion.tsx`, `src/editor/armadoBarras.ts`): en la lista y en la tabla, cada viga detrás de la zapata de su `de`; en el banco, el croquis de un vano de viga entre las caras de las zapatas y el formulario de la viga entera: su sección (b, h, en m) y su armado corrido (inferior, superior, cercos y piel). «Aplicar» escribe `armado.vigasCimentacion` (una centradora que no estaba, con el primer id libre); «Quitar» deja los pilares que une y su hormigón, que son de Modelo.
+
+**El despiece** (`porticoVigaCimentacion` en `vigasAtado.ts`): la viga es un pórtico de un vano entre las caras de las dos zapatas, que hacen de apoyos (de su cara de fuera a la que da a la viga), y se despieza con lo de las vigas (`despiecePortico`, §8.13, CO6-h) y el recubrimiento de la cimentación: la inferior y la superior, corridas, entran en cada zapata su anclaje básico, rectas si caben hasta su cara de fuera y, si no, con patilla; los cercos, contados; y la medición con el acero. La ficha lo trae (`geometria.portico`) y el banco lo dibuja en lugar del croquis, siguiendo a lo que se escribe. Sin envolventes ni área capaz: la viga no está en el cálculo. El anclaje es el de la sección del proyecto: al cambiar b o h en el formulario, hasta «Aplicar» no cambia.
+
+**El informe** (`pasosInforme`): las vigas de cimentación, en su fila («Vigas de cimentación»), aparte de las zapatas; lo que no cumple, con su tipo.
+
+**Validación:** `src/editor/vigasCimentacion.test.ts` (la viga nueva y su tipo, quitarla y cambiarla; la banda a mano; la herramienta da la operación de `vigaCimentacionNueva`; el formulario; y en el worker, con el edificio de 3 × 3: la tabla con los números de `comprobarZapatas`, la ficha y la planta, «Proponer» una viga sólo cambia ésa, «sólo lo que falta» y la zapata sola conservan lo escrito; el alzado a lo largo y en sección y el volumen del prisma, a mano; en Comprobación, la clase de cada triángulo y el largo de la viga en el alzado; el despiece, con las barras dentro de las dos zapatas y la medición que suma sus filas; y el informe, con las vigas aparte). A mano en la app con el pórtico (también el 3D y el alzado de Modelo): dos zapatas, la viga con dos clics, la propuesta de toda la obra (VC1, 0,40 × 0,40 con 3Ø12 y cØ6/250, 0,12 por el axil de atado de 36,5 kN) y «Proponer» de la viga sola. Los bancos de Chrome no se han pasado.
+
+**Visto:** «Proponer» de una viga sola tarda lo que tardan en comprobarse sus dos zapatas (~10 s con el sismo en el pórtico): `pasosZapatas` las rehace para tener su cara y su descarga.
+
+**No hecho:** el despiece no está en `fem` (como el de las demás vigas); las esperas de los pilares en la viga y el cruce de sus barras con la parrilla de la zapata no se miran.
+
 ## 9. Fuera de esta fase
 
 - Lo de CO-b: acero, muros, viguetas, encepados y zapatas combinadas.

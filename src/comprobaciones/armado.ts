@@ -648,3 +648,19 @@ export function erroresVigaCimentacion(v: VigaCimentacion): string[] {
 export function vigaEntre(vigas: Record<string, VigaCimentacion> | undefined, p: string, q: string): [string, VigaCimentacion] | undefined {
   return Object.entries(vigas ?? {}).find(([, v]) => (v.de === p && v.a === q) || (v.de === q && v.a === p));
 }
+
+/** Desde un punto de dentro de un polígono, la distancia a su borde en una dirección (unitaria); 0 si no lo corta. */
+export function salida(c: readonly (readonly [number, number])[], p: readonly number[], d: readonly [number, number]): number {
+  let t = Infinity;
+  for (let i = 0; i < c.length; i++) {
+    const [a, b] = [c[i]!, c[(i + 1) % c.length]!];
+    const [ex, ey] = [b[0] - a[0], b[1] - a[1]];
+    const den = d[0] * ey - d[1] * ex;
+    if (Math.abs(den) < 1e-12) continue;
+    const [wx, wy] = [a[0] - p[0]!, a[1] - p[1]!];
+    const s = (wx * ey - wy * ex) / den;
+    const u = (wx * d[1] - wy * d[0]) / den;
+    if (s > 1e-9 && u >= -1e-9 && u <= 1 + 1e-9) t = Math.min(t, s);
+  }
+  return Number.isFinite(t) ? t : 0;
+}

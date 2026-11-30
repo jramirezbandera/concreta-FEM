@@ -136,6 +136,22 @@ export function gruposArmado(p: ArmadoParte): GrupoArmado[] {
       ...parrilla("superior", "Parrilla superior,", true),
     ];
   }
+  if (p.tipo === "vigasCimentacion")
+    // CO5-j: la sección y el armado corrido de la viga (los pilares que une y si es centradora, en Modelo)
+    return [
+      {
+        titulo: "Sección",
+        ruta: "",
+        campos: [
+          { ruta: "b", etiqueta: "ancho b (m)", clase: "m" },
+          { ruta: "h", etiqueta: "canto h (m)", clase: "m" },
+        ],
+      },
+      barras("armado.inferior", "Inferior, corrida"),
+      barras("armado.superior", "Superior, corrida"),
+      cercos("armado.cercos", "Cercos"),
+      barras("armado.piel", "Piel, en cada cara lateral", true, "por cara"),
+    ];
   // Una losa: la base de cada armadura (parrilla de una maciza: Ø y separación; montaje de los nervios de un reticular: n por nervio) y, en un reticular, la parrilla de los ábacos
   const base = (raiz: string, que: string, porNervio: boolean, opcional: boolean): GrupoArmado[] =>
     ARMADURAS.map(([k, nombre]) => ({
@@ -256,6 +272,8 @@ export interface ParteArmada {
   pieza: string;
   planta?: string;
   clave: string;
+  /** CO5-j: una viga de cimentación (en la pestaña de las zapatas): su id en el proyecto, si está, y los pilares que une. */
+  armado?: { tipo: string; id?: string; de?: string; a?: string };
 }
 
 /** El armado del proyecto con el de una parte puesto (o quitado, con null): lo que se le da a la operación `armado`. */
@@ -274,6 +292,16 @@ export function ponerArmado(previo: ArmadoProyecto | undefined, tipo: TipoCompro
     const b = (a.forjados ??= {}) as Record<string, unknown>;
     if (valor) b[p.pieza] = valor;
     else delete b[p.pieza];
+  } else if (tipo === "zapatas" && p.armado?.tipo === "vigasCimentacion") {
+    // CO5-j: la viga entera (su sección y su armado); quitarla deja los pilares que une y su hormigón, que son de Modelo.
+    // Una centradora que aún no estaba en el proyecto entra con el primer id libre
+    const b = (a.vigasCimentacion ??= {}) as unknown as Record<string, Record<string, unknown>>;
+    let id = p.armado.id;
+    if (id === undefined) for (let n = 1; b[(id = `VC${n}`)]; n++);
+    const previa = b[id];
+    const posicion = { de: previa?.de ?? p.armado.de, a: previa?.a ?? p.armado.a, ...(previa?.material !== undefined ? { material: previa.material } : {}) };
+    if (valor) b[id] = { ...valor, ...posicion };
+    else if (previa) b[id] = posicion;
   } else if (tipo === "zapatas") {
     // CO5: quitar una zapata deja su posición (linderos, vigas centradoras, hormigón y tierras), que es de Modelo
     const b = (a.zapatas ??= {}) as Record<string, unknown>;
@@ -293,7 +321,7 @@ export function ponerArmado(previo: ArmadoProyecto | undefined, tipo: TipoCompro
     while (lista.length && lista[lista.length - 1] === null) lista.pop();
     if (!lista.length) delete b[p.pieza];
   }
-  for (const k of ["pilares", "vigas", "forjados", "punzonamiento", "zapatas"] as const) if (a[k] && !Object.keys(a[k]!).length) delete a[k];
+  for (const k of ["pilares", "vigas", "forjados", "punzonamiento", "zapatas", "vigasCimentacion"] as const) if (a[k] && !Object.keys(a[k]!).length) delete a[k];
   return a;
 }
 

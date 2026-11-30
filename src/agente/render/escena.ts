@@ -25,6 +25,9 @@ export type Estilo =
   | "zapata-provisional"
   /** CO5: la viga centradora de una zapata de medianera o de esquina, al pilar interior. */
   | "centradora"
+  /** CO5-j: una viga de cimentación (centradora o de atado), de cara a cara de las zapatas; sin sección, con un ancho provisional. */
+  | "viga-cimentacion"
+  | "viga-cimentacion-provisional"
   | "pano"
   | "pano-viguetas"
   /** Los ejes de los nervios de un reticular, en su zona aligerada (por su punto de paso). */

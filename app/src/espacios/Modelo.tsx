@@ -35,7 +35,7 @@ import { indiceIds } from "../../../src/editor/referencias.ts";
 import { Chip, Desplegable, Disposicion, GrupoPlegable, Herramienta, Hueco, Campo, Separador, type Pestana } from "../armazon/Disposicion.tsx";
 import { FichaAcciones } from "../editor/FichaAcciones.tsx";
 import { IcNieve, IcSismo, IcViento } from "../armazon/iconos.tsx";
-import { IcAPlantas, IcApoyo, IcApoyoLineal, IcBarra, IcCarga, IcCasos, IcCombinaciones, IcEjes, IcEmpuje, IcEnBarra, IcAbacos, IcHueco, IcLineal, IcLosa, IcMateriales, IcMuro, IcObra, IcPilar, IcPlanta, IcPlantas, IcPuntual, IcSecciones, IcSuperficie, IcViga, IcZapata, type Icono } from "../armazon/iconos.tsx";
+import { IcAPlantas, IcApoyo, IcApoyoLineal, IcBarra, IcCarga, IcCasos, IcCombinaciones, IcEjes, IcEmpuje, IcEnBarra, IcAbacos, IcHueco, IcLineal, IcLosa, IcMateriales, IcMuro, IcObra, IcPilar, IcPlanta, IcPlantas, IcPuntual, IcSecciones, IcSuperficie, IcViga, IcZapata, IcVigaCimentacion, type Icono } from "../armazon/iconos.tsx";
 import { usePaneles } from "../armazon/paneles.ts";
 import { eleccionLista } from "../armazon/eleccionLista.ts";
 import { Aviso, Cabecera, Equilibrio, Fila, ListaDiagnosticos, Seccion, AvisoDesactualizado } from "../componentes/comunes.tsx";
@@ -68,6 +68,8 @@ import { abrirGestor } from "../editor/referencia.tsx";
 import { provinciaPorIne } from "../../../src/normas/provincias.ts";
 import { FichaAbacos } from "../editor/FichaAbaco.tsx";
 import { FichaZapatas } from "../editor/FichaZapata.tsx";
+import { FichaVigasCimentacion } from "../editor/FichaVigaCimentacion.tsx";
+import { geometriaVigaCimentacion, idVigaCimentacion, leerIdVigaCimentacion, quitarVigasCimentacion, resumenVigaCimentacion } from "../../../src/editor/vigasCimentacion.ts";
 import { conMedidas, geometriaZapata, idZapata, leerIdZapata, operacionZapatas, textoZapata } from "../../../src/editor/zapatas.ts";
 import { borrarAbacos, esIdAbaco, leerIdAbaco, nombreAbaco, toleranciaAbacos } from "../../../src/editor/abacos.ts";
 
@@ -252,6 +254,9 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
       // CO5: una zapata, con la planta de la base de su pilar
       const zp = leerIdZapata(m, ed.proyecto.armado, id);
       if (zp) return geometriaZapata(m, zp)?.planta === planta;
+      // CO5-j: una viga de cimentación, con la planta de la base de sus pilares
+      const vc = leerIdVigaCimentacion(ed.proyecto.armado, id);
+      if (vc) return geometriaVigaCimentacion(m, ed.proyecto.armado, vc)?.planta === planta;
       const t = tablaDe(m, id);
       const o = t ? objetosTabla(m, t).find((x) => x.id === id) : undefined;
       const ps = t && o ? DEF_TABLAS[t].plantas(o, ctx) : null;
@@ -326,6 +331,8 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
   const abacosElegidos = ed && !cargas ? elegidosHerr.filter((id) => esIdAbaco(ed.proyecto.modelo, id)) : [];
   // CO5: las zapatas elegidas (`<pilar>/Z`, en `armado.zapatas`: tampoco están en ninguna tabla)
   const zapatasElegidas = ed && !cargas ? elegidosHerr.filter((id) => leerIdZapata(ed.proyecto.modelo, ed.proyecto.armado, id)) : [];
+  // CO5-j: y las vigas de cimentación (`<id>/VC`, en `armado.vigasCimentacion`)
+  const vigasCimElegidas = ed && !cargas ? elegidosHerr.filter((id) => leerIdVigaCimentacion(ed.proyecto.armado, id)) : [];
   const copiables = ed ? enTablas.filter((id) => COPIABLES.has(tablaDe(ed.proyecto.modelo, id)!)) : [];
 
   // Copiar y Borrar sin nada que les sirva elegido esperan a que se elija: un clic (o una ventana)
@@ -369,9 +376,9 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
   };
   // C-40: los oyentes de la ventana se ponen al cambiar lo que los activa, no en cada render; lo que
   // leen y cambia en cada uno (lo elegido, la selección), de esta ref
-  const ultimo = useRef({ paraAccion, enTablas, seleccion, abacosElegidos, zapatasElegidas });
+  const ultimo = useRef({ paraAccion, enTablas, seleccion, abacosElegidos, zapatasElegidas, vigasCimElegidas });
   useLayoutEffect(() => {
-    ultimo.current = { paraAccion, enTablas, seleccion, abacosElegidos, zapatasElegidas };
+    ultimo.current = { paraAccion, enTablas, seleccion, abacosElegidos, zapatasElegidas, vigasCimElegidas };
   });
   useEffect(() => {
     if (!eligiendo) return;
@@ -395,14 +402,22 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
   // de Borrar dice qué lo usa. La hoja tiene su Supr (vaciar celdas) y un diálogo abierto, el suyo.
   // También con una herramienta activa (ninguna usa Supr): lo elegido en el navegador se borra igual,
   // salvo con un punto en curso de Mover, Copiar, Girar o Simetría, que trabajan sobre lo elegido.
-  const hayEnTablas = enTablas.length > 0 || abacosElegidos.length > 0 || zapatasElegidas.length > 0;
+  const hayEnTablas = enTablas.length > 0 || abacosElegidos.length > 0 || zapatasElegidas.length > 0 || vigasCimElegidas.length > 0;
   useEffect(() => {
     if (estirando || conAsa || dialogo || !ed || !hayEnTablas) return;
     const tecla = (x: KeyboardEvent) => {
       if (x.key !== "Delete" || x.ctrlKey || x.metaKey || x.altKey || x.shiftKey || enCampo(x.target)) return;
       if (ctrl.editando) return;
-      const { enTablas, seleccion, abacosElegidos, zapatasElegidas } = ultimo.current;
+      const { enTablas, seleccion, abacosElegidos, zapatasElegidas, vigasCimElegidas } = ultimo.current;
       x.preventDefault();
+      // CO5-j: las vigas de cimentación elegidas, solas
+      const vigasCim = vigasCimElegidas.map((id) => leerIdVigaCimentacion(ed.proyecto.armado, id)!);
+      if (vigasCim.length && !enTablas.length && !abacosElegidos.length && !zapatasElegidas.length) {
+        const n = vigasCim.length > 1 ? `${vigasCim.length} vigas de cimentación` : `la viga de cimentación ${vigasCim[0]}`;
+        if (!ed.editar(quitarVigasCimentacion(ed.proyecto.armado, vigasCim), `Quitar ${n}`).ok) return;
+        setElegidos([]);
+        return setHecho(`Quitada${vigasCim.length > 1 ? "s" : ""} ${n}.`);
+      }
       // CO5: las zapatas elegidas (no las de un pilar que también se borra: se van con él), solas
       const zapatas = zapatasElegidas.map((id) => leerIdZapata(ed.proyecto.modelo, ed.proyecto.armado, id)!).filter((p) => !enTablas.includes(p));
       if (zapatas.length && !enTablas.length && !abacosElegidos.length) {
@@ -523,6 +538,7 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
           <Herramienta icono={IcApoyo} nombre="Apoyo" activa={foto.herramienta === "apoyo"} onClick={() => elegirHerramienta("apoyo")} title="Dibujar apoyos: un clic donde va. Esc vuelve a Elegir" />
           <Herramienta icono={IcApoyoLineal} nombre="Apoyo lineal" activa={foto.herramienta === "apoyoLineal"} onClick={() => elegirHerramienta("apoyoLineal")} title="Dibujar apoyos lineales: clic a clic, doble clic o Intro termina. Esc vuelve a Elegir" />
           <Herramienta icono={IcZapata} nombre="Zapata" activa={foto.herramienta === "zapata"} onClick={() => elegirHerramienta("zapata")} title="Zapata: un clic en un pilar, en la planta donde arranca (o una ventana para varios); las medidas, en Comprobación. Esc vuelve a Elegir" />
+          <Herramienta icono={IcVigaCimentacion} nombre="Viga de cimentación" activa={foto.herramienta === "vigaCimentacion"} onClick={() => elegirHerramienta("vigaCimentacion")} title="Viga de cimentación: un clic en cada uno de los dos pilares, en la planta donde arrancan; centradora si une una zapata de medianera o de esquina, o de atado. Esc vuelve a Elegir" />
           <Separador />
           <GrupoPlegable icono={IcMover} nombre="Editar" activa={editando}>
           <Herramienta icono={IcMover} nombre="Mover" activa={foto.herramienta === "mover"} onClick={() => elegirHerramienta("mover")} title="Mover lo elegido: punto base y destino (con las vigas que acaban en sus pilares). Esc vuelve a Elegir" />
@@ -556,7 +572,8 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
   );
   // CO5: la planta del modelo, con las zapatas del proyecto (van en el pedido, como el armado: no reabren la sesión)
   const zapatasProyecto = ed?.proyecto.armado?.zapatas;
-  const conZapatas = (v: ReturnType<typeof plantaVista>) => (v.vista === "modelo" && zapatasProyecto ? { ...v, zapatas: zapatasProyecto } : v);
+  const vigasCimProyecto = ed?.proyecto.armado?.vigasCimentacion;
+  const conZapatas = (v: ReturnType<typeof plantaVista>) => (v.vista === "modelo" && (zapatasProyecto || vigasCimProyecto) ? { ...v, ...(zapatasProyecto ? { zapatas: zapatasProyecto } : {}), ...(vigasCimProyecto ? { vigasCimentacion: vigasCimProyecto } : {}) } : v);
   const vista = (
     <ZonaVistas
       fuentes={{
@@ -579,7 +596,7 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
             }
           : {}),
         // BN3: en Modelo, el alzado también dibuja (con Barra)
-        ...(ed && !cargas ? { alzado: (v: EstadoVista) => <FuenteEscena fuente={v.eje ? { tipo: "alzado", plano: planoAlzado(v.eje, v), ...(zapatasProyecto ? { zapatas: zapatasProyecto } : {}) } : null} dibujo={v.eje ? ctrl.adaptadorAlzado(v.eje, planoAlzado(v.eje, v).profundidad) : null} dibujando={dibujando} /> } : {}),
+        ...(ed && !cargas ? { alzado: (v: EstadoVista) => <FuenteEscena fuente={v.eje ? { tipo: "alzado", plano: planoAlzado(v.eje, v), ...(zapatasProyecto ? { zapatas: zapatasProyecto } : {}), ...(vigasCimProyecto ? { vigasCimentacion: vigasCimProyecto } : {}) } : null} dibujo={v.eje ? ctrl.adaptadorAlzado(v.eje, planoAlzado(v.eje, v).profundidad) : null} dibujando={dibujando} /> } : {}),
         ...(cargas && casoValido
           ? {
               // Puntual, Lineal y Por elemento también dibujan en el alzado
@@ -722,6 +739,8 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
               <FichaAbacos ids={abacosElegidos} />
             ) : !cargas && modeloEd && zapatasElegidas.length && zapatasElegidas.length === elegidos.length ? (
               <FichaZapatas ids={zapatasElegidas} />
+            ) : !cargas && modeloEd && vigasCimElegidas.length && vigasCimElegidas.length === elegidos.length ? (
+              <FichaVigasCimentacion ids={vigasCimElegidas} />
             ) : elegidos.length > 1 ? (
               <ListaElegidos />
             ) : seleccion && cargas && modeloEd && tipoPieza(modeloEd, seleccion) ? (
@@ -788,6 +807,7 @@ function Objetos({ tablas, zapatas: conZapatas = false }: { tablas: NombreTabla[
   const ancla = useRef<string | null>(null);
   const [abiertos, setAbiertos] = useState<Set<NombreTabla>>(() => new Set());
   const [zapAbierto, setZapAbierto] = useState(false);
+  const [vcAbierto, setVcAbierto] = useState(false);
   const m = ed?.proyecto.modelo;
   const armadoZap = conZapatas ? ed?.proyecto.armado?.zapatas : undefined;
   const zapatas = useMemo(() => {
@@ -797,6 +817,16 @@ function Objetos({ tablas, zapatas: conZapatas = false }: { tablas: NombreTabla[
       .map((pilar) => ({ pilar, id: idZapata(pilar), z: armadoZap[pilar]!, planta: geometriaZapata(m, pilar)?.planta ?? null }));
     return { total: todas.length, aqui: todas.filter((x) => planta === null || x.planta === planta) };
   }, [m, armadoZap, planta]);
+  // CO5-j: y las vigas de cimentación (`armado.vigasCimentacion`), en la planta de la base de sus pilares
+  const armadoEntero = conZapatas ? ed?.proyecto.armado : undefined;
+  const vigasCim = useMemo(() => {
+    const vs = armadoEntero?.vigasCimentacion;
+    if (!m || !vs) return null;
+    const todas = Object.keys(vs)
+      .sort()
+      .map((id) => ({ id, objeto: idVigaCimentacion(id), v: vs[id]!, planta: geometriaVigaCimentacion(m, armadoEntero, id)?.planta ?? null, resumen: resumenVigaCimentacion(armadoEntero, vs[id]!) }));
+    return { total: todas.length, aqui: todas.filter((x) => planta === null || x.planta === planta) };
+  }, [m, armadoEntero, planta]);
   const porTabla = useMemo(() => {
     if (!m) return null;
     const ctx = contexto(m);
@@ -915,6 +945,46 @@ function Objetos({ tablas, zapatas: conZapatas = false }: { tablas: NombreTabla[
               </button>
             ))}
           {zapAbierto && !zapatas.aqui.length && <p className="nota">Ninguna en {planta}: están en la planta donde arranca su pilar.</p>}
+        </div>
+      )}
+      {vigasCim && vigasCim.total > 0 && (
+        <div className="arbol-grupo" data-abierto={vcAbierto} data-vigas-cimentacion>
+          <button type="button" className="arbol-fila" aria-expanded={vcAbierto} onClick={() => setVcAbierto((a) => !a)}>
+            <ChevronRight size={14} className="giro" aria-hidden="true" />
+            <span className="ico">
+              <IcVigaCimentacion size={15} />
+            </span>
+            Vigas de cimentación
+            <span className="n">{vigasCim.aqui.length === vigasCim.total ? vigasCim.total : `${vigasCim.aqui.length} de ${vigasCim.total}`}</span>
+          </button>
+          {vcAbierto &&
+            vigasCim.aqui.map((x, _, vistos) => (
+              <button
+                key={x.id}
+                type="button"
+                className="arbol-fila sub"
+                data-on={elegidos.includes(x.objeto)}
+                title={`${x.id}, de ${x.v.de} a ${x.v.a}: ${x.resumen}`}
+                onMouseDown={(ev) => ev.shiftKey && ev.preventDefault()}
+                onClick={(ev) => {
+                  const r = eleccionLista(
+                    vistos.map((v) => v.objeto),
+                    elegidos,
+                    ancla.current,
+                    x.objeto,
+                    { ctrl: ev.ctrlKey || ev.metaKey, mayus: ev.shiftKey },
+                  );
+                  ancla.current = r.ancla;
+                  setElegidos(r.elegidos);
+                }}
+              >
+                <span className="truncate">{x.id}</span>
+                <span className="n">
+                  {x.v.de}–{x.v.a}
+                </span>
+              </button>
+            ))}
+          {vcAbierto && !vigasCim.aqui.length && <p className="nota">Ninguna en {planta}: están en la planta donde arrancan sus pilares.</p>}
         </div>
       )}
     </Seccion>

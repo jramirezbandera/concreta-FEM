@@ -21,6 +21,7 @@ import { cotasPlantas } from "../compilador/cotas.ts";
 import { desnivelesVigasFisico } from "../compilador/desniveles.ts";
 import type { Vec2 } from "../compilador/fisico.ts";
 import { idZapata } from "../editor/zapatas.ts";
+import { ANCHO_PROVISIONAL, CANTO_PROVISIONAL, cortePlano } from "../editor/vigasCimentacion.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { anchoPilarEnPlano } from "./alzadoResultados.ts";
 import { alDia, claseAprovechamiento, COLOR_APROVECHAMIENTO, TEXTO_CLASE, type ClaseAprovechamiento, type FichaComprobacion, type TipoComprobacion } from "./comprobaciones.ts";
@@ -90,7 +91,7 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
     const clase = claseAprovechamiento(p);
     usadas.add(clase);
     for (const a of anillos) {
-      P.push({ tipo: "poligono", anillos: [a], estilo: "contorno", relleno: COLOR_APROVECHAMIENTO[clase], objeto: p.pieza });
+      P.push({ tipo: "poligono", anillos: [a], estilo: "contorno", relleno: COLOR_APROVECHAMIENTO[clase], objeto: p.objeto ?? p.pieza });
       nuevos.push(...a);
     }
     textos.push({ tipo: "texto", p: donde, texto: rotulo, tamano: 11, ancla: "medio", dy: 4, fondo: true, prioridad: clase === "no-cumple" ? 60 : 50, objeto: p.pieza });
@@ -179,6 +180,21 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
       const [a, b] = [Math.min(...us), Math.max(...us)];
       anotar(p, [rect(a, b, z - h, z)], [(a + b) / 2, z - h / 2], `${p.pieza} ${valor(p)}`);
     }
+    // CO5-j: las vigas de cimentación, entre las caras de las zapatas: las del plano, a lo largo; las que lo cruzan, en sección
+    for (const p of fichas) {
+      const g = p.geometria.tipo === "vigasCimentacion" ? p.geometria : undefined;
+      const z = cotaDe(p.planta);
+      if (!g || z === null) continue;
+      const [p0, p1] = g.eje;
+      const L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+      const [s0, s1] = [g.caras[0], L - g.caras[1]];
+      if (!(L > 1e-6) || !(s1 > s0)) continue;
+      const en = (s: number): Vec2 => [p0[0] + ((p1[0] - p0[0]) * s) / L, p0[1] + ((p1[1] - p0[1]) * s) / L];
+      const c = cortePlano(en(s0), en(s1), g.seccion ? g.seccion.b / 1000 : ANCHO_PROVISIONAL, uu, ww, prof);
+      if (!c) continue;
+      const h = g.seccion ? g.seccion.h / 1000 : CANTO_PROVISIONAL;
+      anotar(p, [rect(c[0], c[1], z - h, z)], [(c[0] + c[1]) / 2, z - h / 2], `${p.pieza} ${valor(p)}`);
+    }
   } else {
     // La unión: la losa de la planta cortada, de 2·d antes de la cara del pilar a 2·d después
     for (const p of fichas) {
@@ -207,7 +223,7 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
       tituloLeyenda: "Aprovechamiento (la comprobación que manda)",
       notas: [
         "Rótulo: el aprovechamiento de la comprobación que manda (la que no cumple, si la hay; si no, la de agotamiento más alta). Todas, en la ficha de cada pieza.",
-        ...(tipo === "vigas" ? ["Cada vano, entre las caras de sus apoyos."] : tipo === "zapatas" ? ["Cada zapata, bajo la base de su pilar, con su canto."] : tipo === "punzonamiento" ? ["De cada unión, la losa cortada a 2·d de las caras del pilar (el perímetro crítico, visto en el plano)."] : []),
+        ...(tipo === "vigas" ? ["Cada vano, entre las caras de sus apoyos."] : tipo === "zapatas" ? ["Cada zapata, bajo la base de su pilar, con su canto; las vigas de cimentación, entre ellas."] : tipo === "punzonamiento" ? ["De cada unión, la losa cortada a 2·d de las caras del pilar (el perímetro crítico, visto en el plano)."] : []),
         ...(!usadas.size ? [`El plano no ve ninguna parte de ${NOMBRE[tipo]}.`] : []),
         ...base.notas,
       ],
@@ -245,7 +261,8 @@ export function clasesSolido(s: Sesion, tipo: Exclude<TipoComprobacion, "punzona
   const tipoSolido = tipo === "pilares" ? "pilar" : tipo === "vigas" ? "viga" : tipo === "zapatas" ? "zapata" : "losa";
   if (tipo === "zapatas") {
     // CO5: el prisma de cada zapata (`<pilar>/Z`, el de `piezasZapatas`), por su pilar
-    const por = new Map(r.valor.fichas.map((p) => [idZapata(p.pieza), de(p)]));
+    // CO5-j: y el de cada viga de cimentación, por su id de selección
+    const por = new Map(r.valor.fichas.map((p) => [p.objeto ?? idZapata(p.pieza), de(p)]));
     for (let t = 0; t < n; t++) {
       const o = sol.objetos[sol.objeto[t]!]!;
       if (o.tipo === tipoSolido) clase[t] = por.get(o.id) ?? 0;

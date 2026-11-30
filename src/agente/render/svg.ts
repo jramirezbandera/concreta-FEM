@@ -39,6 +39,8 @@ export const ESTILOS: Record<Estilo, Pintura> = {
   zapata: { fill: "#ece6da", stroke: "#7c6a4c", sw: 1.2, dash: "6 3" },
   "zapata-provisional": { fill: "#f4f1ea", stroke: "#a8987a", sw: 1, dash: "2 3" },
   centradora: { stroke: "#7c6a4c", sw: 2.4, dash: "10 3 2 3" },
+  "viga-cimentacion": { fill: "#e3dccb", stroke: "#7c6a4c", sw: 1.2, dash: "6 3" },
+  "viga-cimentacion-provisional": { fill: "#f4f1ea", stroke: "#a8987a", sw: 1, dash: "2 3" },
   pano: { fill: "#f3ead9", stroke: "#97835c", sw: 1 },
   "pano-viguetas": { stroke: "#b49a68", sw: 1 },
   nervio: { stroke: "#94aa72", sw: 0.8 },

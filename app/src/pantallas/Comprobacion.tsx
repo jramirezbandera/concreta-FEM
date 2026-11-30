@@ -89,7 +89,7 @@ const TIPOS: { id: TipoComprobacion; nombre: string; title: string; icono: Icono
     id: "zapatas",
     nombre: "Zapatas",
     icono: IcZapata,
-    title: "La zapata aislada de cada pilar: presión sobre el terreno, vuelco, deslizamiento, flexión, cortante y punzonamiento",
+    title: "La zapata aislada de cada pilar (presión sobre el terreno, vuelco, deslizamiento, flexión, cortante y punzonamiento) y las vigas centradoras y de atado entre ellas",
   },
 ];
 const PARTE: Record<TipoComprobacion, [string, string]> = {
@@ -106,6 +106,9 @@ const NOMBRE_TIPO: Record<TipoComprobacion, string> = {
   punzonamiento: "Punzonamiento",
   zapatas: "Zapata",
 };
+
+/** CO5-j: una viga de cimentación va en la pestaña de las zapatas, con su nombre. */
+const nombreTipo = (tipo: TipoComprobacion, f: FichaComprobacion): string => (f.armado.tipo === "vigasCimentacion" ? "Viga de cimentación" : NOMBRE_TIPO[tipo]);
 
 /** Del armado del proyecto, lo que cuenta en las comprobaciones de un tipo (la clave del pedido no cambia con lo demás). */
 function armadoDe(tipo: TipoComprobacion, a: ArmadoProyecto | undefined): ArmadoProyecto | undefined {
@@ -124,9 +127,7 @@ function armadoDe(tipo: TipoComprobacion, a: ArmadoProyecto | undefined): Armado
             ? { forjados: a.forjados }
             : {}
           : tipo === "zapatas"
-            ? a.zapatas
-              ? { zapatas: a.zapatas }
-              : {}
+            ? { ...(a.zapatas ? { zapatas: a.zapatas } : {}), ...(a.vigasCimentacion ? { vigasCimentacion: a.vigasCimentacion } : {}) }
           : {
               ...(a.forjados ? { forjados: a.forjados } : {}),
               ...(a.punzonamiento ? { punzonamiento: a.punzonamiento } : {}),
@@ -173,7 +174,7 @@ const enFoco = () => {
  * Lo que se elige en las vistas en cada pestaña: sólo lo que comprueba (pinchando un pilar se cogía la
  * viga o la losa). En el 3D, también lo que tapa otra pieza; en el punzonamiento, el pilar de la unión.
  */
-const ELEGIBLES: Record<TipoComprobacion, TipoElegible[]> = { pilares: ["pilar"], vigas: ["viga"], losas: ["losa"], punzonamiento: ["pilar"], zapatas: ["pilar"] };
+const ELEGIBLES: Record<TipoComprobacion, TipoElegible[]> = { pilares: ["pilar"], vigas: ["viga"], losas: ["losa"], punzonamiento: ["pilar"], zapatas: ["pilar", "vigaCimentacion"] };
 /** Sin tipo elegido: cualquier pieza que se comprueba; al elegirla, su tipo. */
 const ELEGIBLES_TODO: TipoElegible[] = ["pilar", "viga", "losa"];
 
@@ -235,7 +236,7 @@ function Comprobacion3D({ tipo, armado, datos, obraZapatas }: { tipo: Exclude<Ti
     () => (r.datos ? { clase: r.datos.clase, colores: COLORES_CLASES, leyenda: { leyenda: r.datos.leyenda, tituloLeyenda: r.datos.tituloLeyenda, notas: [...r.datos.notas, "El color va en el sólido: en alámbrico no se ve."] } } : { clase: SIN_CLASES, colores: COLORES_CLASES, leyenda: { leyenda: [], notas: [] }, cargando: r.cargando }),
     [r.datos, r.cargando],
   );
-  return <Fuente3DModelo elegibles={ELEGIBLES[tipo]} clases={clases} zapatas={armado?.zapatas ?? {}} />;
+  return <Fuente3DModelo elegibles={ELEGIBLES[tipo]} clases={clases} zapatas={armado?.zapatas ?? {}} vigasCimentacion={armado?.vigasCimentacion ?? {}} />;
 }
 
 function estadoDe(p: ParteComprobada): {
@@ -262,6 +263,12 @@ function Croquis({ ficha, armado, activo, grande, esfuerzos }: { ficha: FichaCom
   if (g.tipo === "vigas") return <CroquisViga g={g} armado={armado} recubrimiento={rec} activo={activo} {...(grande ? { grande } : {})} />;
   if (g.tipo === "losas") return <CroquisLosa g={g} armado={armado} recubrimiento={rec} activo={activo} />;
   if (g.tipo === "zapatas") return <CroquisZapata g={g} armado={armado} recubrimiento={rec} activo={activo} />;
+  if (g.tipo === "vigasCimentacion") {
+    // CO5-j: como un vano de viga, entre las caras de las zapatas, con la sección y el armado que se están escribiendo
+    const [b, h] = [armado?.b, armado?.h];
+    const seccion = typeof b === "number" && typeof h === "number" && b > 0 && h > 0 ? { b: b * 1000, h: h * 1000 } : g.seccion;
+    return <CroquisViga g={{ tipo: "vigas", ...(seccion ? { seccion } : {}), luz: g.luz, apoyos: g.apoyos }} armado={armado?.armado as Partial<ArmadoVanoViga> | undefined} recubrimiento={rec} activo={activo?.startsWith("armado.") ? activo.slice(7) : activo} {...(grande ? { grande } : {})} />;
+  }
   return <CroquisPunzonamiento g={g} armado={armado} activo={activo} />;
 }
 
@@ -834,6 +841,11 @@ function BancoArmado({
               </div>
             )}
             {ficha.geometria.tipo === "zapatas" && <PosicionZapata ficha={ficha} />}
+            {ficha.geometria.tipo === "vigasCimentacion" && (
+              <p className="nota" data-posicion-viga-cimentacion style={{ color: "var(--color-text-primary)" }}>
+                <strong className="font-medium">{ficha.geometria.clase === "centradora" ? `Viga centradora de la zapata de ${ficha.geometria.apoyos[0]}` : "Viga de atado"}</strong> · {fmt(ficha.geometria.luz, 2)} m entre las caras de las zapatas de {ficha.geometria.apoyos.join(" y ")}. Los pilares que une y si es centradora, en Modelo; aquí, su sección y su armado, corrido en toda la viga.
+              </p>
+            )}
             <FormArmado grupos={grupos} borrador={borrador} onCambio={cambiar} onActivo={setActivo} elegido={elegido} onElemento={onElemento} onQuitar={quitarElemento} />
             <p className="nota">
               El dibujo sigue a lo que se escribe; «Aplicar» lo guarda y vuelve a comprobar.
@@ -887,7 +899,7 @@ function Ficha({ tipo, ficha, cargando, editar }: { tipo: TipoComprobacion; fich
   if (ficha.origen === "no-aplica")
     return (
       <>
-        <Cabecera icono={IcComprobacion} tipo={NOMBRE_TIPO[tipo]} titulo={`${ficha.pieza} · ${ficha.parte}`} mono>
+        <Cabecera icono={IcComprobacion} tipo={nombreTipo(tipo, ficha)} titulo={`${ficha.pieza} · ${ficha.parte}`} mono>
           <span className="pill neu" data-estado-ficha>
             {e.texto}
           </span>
@@ -909,7 +921,7 @@ function Ficha({ tipo, ficha, cargando, editar }: { tipo: TipoComprobacion; fich
     );
   return (
     <>
-      <Cabecera icono={IcComprobacion} tipo={NOMBRE_TIPO[tipo]} titulo={`${ficha.pieza} · ${ficha.parte}`} mono detalle={ficha.seccion ? `Sección ${ficha.seccion}` : undefined}>
+      <Cabecera icono={IcComprobacion} tipo={nombreTipo(tipo, ficha)} titulo={`${ficha.pieza} · ${ficha.parte}`} mono detalle={ficha.seccion ? `Sección ${ficha.seccion}` : undefined}>
         <span className={`pill ${e.tono}`} data-estado-ficha>
           {e.texto}
         </span>
@@ -1033,7 +1045,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
   const entero = ed?.proyecto.armado;
   // El armado con el que se comprueba y se dibuja: con una propuesta en marcha, lo propuesto hasta ahora
   const vigente = enCurso?.armado ?? entero;
-  const armado = useMemo(() => armadoDe(tipo, vigente), [tipo, vigente?.pilares, vigente?.vigas, vigente?.forjados, vigente?.punzonamiento, vigente?.zapatas]); // eslint-disable-line react-hooks/exhaustive-deps -- sólo los bloques del tipo
+  const armado = useMemo(() => armadoDe(tipo, vigente), [tipo, vigente?.pilares, vigente?.vigas, vigente?.forjados, vigente?.punzonamiento, vigente?.zapatas, vigente?.vigasCimentacion]); // eslint-disable-line react-hooks/exhaustive-deps -- sólo los bloques del tipo
   const activo = !proyecto.desactualizado;
   /** El tipo que se mira se está proponiendo y aún no ha acabado: su tabla y su planta esperan (no se comprueba con el armado de antes). */
   const proponiendose = !!enCurso && enCurso.tipos.includes(tipo) && !enCurso.hechos.includes(tipo);
@@ -1109,8 +1121,8 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
       }
       return;
     }
-    if (elegida?.pieza === ultimo) return;
-    const suyas = d.partes.filter((p) => p.pieza === ultimo);
+    if ((elegida?.objeto ?? elegida?.pieza) === ultimo) return;
+    const suyas = d.partes.filter((p) => (p.objeto ?? p.pieza) === ultimo);
     if (suyas.length) {
       setClave((suyas.find((p) => !p.cumple) ?? suyas[0]!).clave);
       // Elegida en una vista: su armado, abajo
@@ -1207,7 +1219,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
 
   const elegir = (p: ParteComprobada) => {
     setClave(p.clave);
-    setElegidos([p.pieza]);
+    setElegidos([p.objeto ?? p.pieza]);
     // La planta de las vistas, la de la parte (la cabeza del tramo, la losa)
     if (p.planta) setPlanta(p.planta);
   };
@@ -1320,7 +1332,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
     setAvisoPieza(null);
     const decir = (texto: string) => setAvisoPieza({ clave: fc.clave, texto });
     try {
-      const x = await proyecto.cliente.pedir({ tipo: "armar", tipos: [tipo], ...(entero ? { armado: entero } : {}), datos: datosObra, obraZapatas, ids: [fc.pieza] });
+      const x = await proyecto.cliente.pedir({ tipo: "armar", tipos: [tipo], ...(entero ? { armado: entero } : {}), datos: datosObra, obraZapatas, ...(fc.armado.tipo === "vigasCimentacion" ? { viga: [fc.armado.de, fc.armado.a] as const } : { ids: [fc.pieza] }) });
       if (!x.ok) return decir(x.diagnosticos.map((y) => textoApp(y.mensaje)).join(" "));
       const datos = x.valor as DatosArmar;
       const sin = datos.sinPropuesta.find((y) => y.clave === fc.clave) ?? datos.sinPropuesta.find((y) => y.clave.startsWith(`${fc.pieza}/`) || y.clave === fc.pieza);
@@ -1639,6 +1651,20 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
     />
   );
 
+  // CO5-j: el despiece de una viga de cimentación (un vano entre sus dos zapatas), con lo que se está escribiendo
+  const gCim = ficha && ficha.geometria.tipo === "vigasCimentacion" ? ficha.geometria : null;
+  const armadoCim = !ficha || !gCim ? undefined : escrito && escrito.clave === ficha.clave ? (escrito.armado?.armado as Partial<ArmadoVanoViga> | undefined) : ficha.armado.tipo === "vigasCimentacion" ? ficha.armado.armado?.armado : undefined;
+  const panelCim =
+    ficha && gCim ? (
+      <DespiecePortico
+        datos={gCim.portico}
+        armados={{ [ficha.clave]: armadoCim }}
+        estados={{ [ficha.clave]: { ...estadoDe(ficha), aprovechamiento: ficha.aprovechamiento } }}
+        elegida={ficha.clave}
+        activo={activoFicha?.startsWith("armado.") ? activoFicha.slice(7) : activoFicha}
+      />
+    ) : null;
+
   const avisos = !modo ? <Vacio titulo="Sin pestaña">Los avisos son los de lo que se comprueba: elija una pieza o una pestaña.</Vacio> : d && d.diagnosticos.length > 0 ? <ListaDiagnosticos ds={d.diagnosticos} onObjeto={(id) => setElegidos([id])} /> : <Vacio titulo="Sin avisos" />;
 
   const banco = !activo ? (
@@ -1663,7 +1689,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
       onElemento={(x) => setElegidos([idElemento(ficha.pieza, x)])}
       alQuitar={() => setElegidos([ficha.pieza])}
       {...(esfuerzos ? { esfuerzos } : {})}
-      {...(tipo === "vigas" ? { alDibujar: (c: string, a: Record<string, unknown> | undefined) => setEscrito({ clave: c, armado: a }), alActivar: setActivoFicha, portico: panelPortico } : {})}
+      {...(tipo === "vigas" || gCim ? { alDibujar: (c: string, a: Record<string, unknown> | undefined) => setEscrito({ clave: c, armado: a }), alActivar: setActivoFicha, portico: gCim ? panelCim : panelPortico } : {})}
       aviso={avisoPieza?.clave === ficha.clave ? avisoPieza.texto : null}
       proponer={() => void proponerPieza(ficha)}
     />

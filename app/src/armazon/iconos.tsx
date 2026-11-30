@@ -79,6 +79,14 @@ export const IcZapata = icono(
     <path d="M2 21h20" strokeWidth={1} />
   </>,
 );
+/** CO5-j: la viga de cimentación, en alzado: dos zapatas con sus pilares y la viga entre ellas. */
+export const IcVigaCimentacion = icono(
+  <>
+    <path d="M2 14h6v5H2zM16 14h6v5h-6z" />
+    <path d="M8 15h8v3H8z" fill="currentColor" fillOpacity={0.35} />
+    <path d="M4 5h2v9H4zM18 5h2v9h-2z" fill="currentColor" fillOpacity={0.35} />
+  </>,
+);
 /** Vigas de borde: la planta de un forjado con su contorno grueso (el zuncho) y la losa dentro. */
 export const IcVigaBorde = icono(
   <>

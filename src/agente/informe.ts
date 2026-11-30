@@ -65,7 +65,8 @@ export interface ParteInforme {
  * y en el orden del modelo, y los avisos de las comprobaciones.
  */
 export interface ComprobacionesInforme {
-  tipos: { tipo: "pilares" | "vigas" | "losas" | "punzonamiento" | "zapatas"; partes: readonly ParteInforme[] }[];
+  /** `vigasCimentacion` (CO5-j): las centradoras y las de atado, que se comprueban con las zapatas. */
+  tipos: { tipo: "pilares" | "vigas" | "losas" | "punzonamiento" | "zapatas" | "vigasCimentacion"; partes: readonly ParteInforme[] }[];
   avisos: readonly string[];
 }
 
@@ -92,7 +93,7 @@ export interface DatosInforme {
   comprobaciones?: ComprobacionesInforme | "pendiente";
 }
 
-const NOMBRE_TIPO: Record<ComprobacionesInforme["tipos"][number]["tipo"], string> = { pilares: "Pilares (tramos)", vigas: "Vigas (vanos)", losas: "Losas", punzonamiento: "Punzonamiento (uniones)", zapatas: "Zapatas" };
+const NOMBRE_TIPO: Record<ComprobacionesInforme["tipos"][number]["tipo"], string> = { pilares: "Pilares (tramos)", vigas: "Vigas (vanos)", losas: "Losas", punzonamiento: "Punzonamiento (uniones)", zapatas: "Zapatas", vigasCimentacion: "Vigas de cimentación" };
 
 type EstadoParte = "no se comprueba" | "sin armado" | "no cumple" | "cumple, con algo sin comprobar" | "cumple";
 

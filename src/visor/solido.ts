@@ -43,7 +43,8 @@
  * Puro: sin IO.
  */
 import { contornoDibujo, geometriaZapata, idZapata } from "../editor/zapatas.ts";
-import type { Zapata } from "../comprobaciones/armado.ts";
+import type { VigaCimentacion, Zapata } from "../comprobaciones/armado.ts";
+import { CANTO_PROVISIONAL, idVigaCimentacion, vigasCimentacionDibujo } from "../editor/vigasCimentacion.ts";
 import { resolverAbacos, reticulaCasetones } from "../compilador/abacos.ts";
 import { ejesBarra, puntosBarra } from "../compilador/barras.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
@@ -1341,7 +1342,7 @@ export function solido(f: ModeloFisico, origen: [number, number, number], compil
  * su pilar: la cara superior en la cota de la planta (la base del pilar) y el canto h hacia abajo; sin
  * medidas, el contorno provisional del dibujo y 0,5 m. Su id es el de selección (`<pilar>/Z`).
  */
-export function piezasZapatas(f: ModeloFisico, zapatas: Readonly<Record<string, Zapata>>): PiezaSolida[] {
+export function piezasZapatas(f: ModeloFisico, zapatas: Readonly<Record<string, Zapata>>, vigas?: Readonly<Record<string, VigaCimentacion>>): PiezaSolida[] {
   const indice = new Map((f.plantas ?? []).map((p, i) => [p.id, i]));
   const cotas = cotasPlantas(f.plantas ?? []);
   const r: PiezaSolida[] = [];
@@ -1362,6 +1363,23 @@ export function piezasZapatas(f: ModeloFisico, zapatas: Readonly<Record<string, 
       caras.push({ p: [abajo[i]!, abajo[j]!, arriba[j]!, arriba[i]!] });
     }
     r.push({ id: idZapata(id), tipo: "zapata", planta: k, material: "hormigon", seccion: null, caras });
+  }
+  // CO5-j: las vigas de cimentación, de cara a cara de las zapatas, con la cara de arriba en la misma cota
+  // (sin sección, 0,40 × 0,50 provisional). Su id, el de selección (`<id>/VC`; una centradora sin viga en el
+  // proyecto, `<de>–<a>/VC`, el de su fila en Comprobación)
+  for (const v of vigasCimentacionDibujo(f, { zapatas: zapatas as Record<string, Zapata>, ...(vigas ? { vigasCimentacion: vigas as Record<string, VigaCimentacion> } : {}) })) {
+    const k = indice.get(v.planta);
+    const z1 = k === undefined ? null : (cotas[k] ?? null);
+    if (k === undefined || z1 === null || v.banda.length !== 4) continue;
+    const z0 = z1 - ((v.id !== undefined ? vigas?.[v.id]?.h : undefined) ?? CANTO_PROVISIONAL);
+    const abajo = v.banda.map(([x, y]) => [x, y, z0] as Vec3);
+    const arriba = v.banda.map(([x, y]) => [x, y, z1] as Vec3);
+    const caras: Cara[] = [{ p: [...arriba] }, { p: [...abajo].reverse() }];
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      caras.push({ p: [abajo[i]!, abajo[j]!, arriba[j]!, arriba[i]!] });
+    }
+    r.push({ id: idVigaCimentacion(v.id ?? `${v.de}–${v.a}`), tipo: "zapata", planta: k, material: "hormigon", seccion: null, caras });
   }
   return r;
 }

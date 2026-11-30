@@ -41,6 +41,7 @@ import { dec } from "./concreta/lib/units/format.ts";
 import type { Material, Seccion } from "../compilador/fisico.ts";
 
 /** Las secciones que se proponen (b × h, m), de menos a más: sin sección en el proyecto, la primera que tiene armado. */
+import type { Portico } from "./porticos.ts";
 export const SECCIONES_ATADO: readonly (readonly [number, number])[] = [
   [0.4, 0.4],
   [0.4, 0.5],
@@ -103,6 +104,30 @@ export interface ComprobacionVigaCimentacion {
 }
 
 /** Una viga con sección y armado: la que se puede comprobar. */
+/**
+ * El pórtico de una viga de cimentación, para su despiece (`despieceVigas.ts`): un vano entre las caras
+ * de las dos zapatas, que hacen de apoyos (de su cara de fuera a la que da a la viga). La x, desde el
+ * eje del pilar `de`. Sin sección, no se arma (`geometria` no está).
+ */
+export function porticoVigaCimentacion(v: { clave: string; id: string; de: string; a: string; planta: string; luz: number; caras: readonly [number, number]; fuera: readonly [number, number]; seccion?: { b: number; h: number }; fck: number }): Portico {
+  const [desde, hasta] = [v.caras[0], v.luz - v.caras[1]];
+  // Una zapata sin dimensiones: el apoyo, 15 cm a cada lado del eje del pilar
+  const fuera = (x: number) => Math.max(x, 0.15);
+  return {
+    id: v.id,
+    planta: v.planta,
+    nombre: `${v.de} – ${v.a}`,
+    vigas: [{ id: v.id, invertida: false, x: [desde, hasta] }],
+    apoyos: [
+      { objeto: v.de, tipo: "pilar", eje: 0, caras: [-fuera(v.fuera[0]), Math.max(desde, 0.15)] },
+      { objeto: v.a, tipo: "pilar", eje: v.luz, caras: [Math.min(hasta, v.luz - 0.15), v.luz + fuera(v.fuera[1])] },
+    ],
+    vanos: [{ clave: v.clave, viga: v.id, vano: 0, invertida: false, desde, hasta, apoyos: [0, 1], seccion: v.seccion ? `${v.seccion.b / 1000} × ${v.seccion.h / 1000}` : "sin sección", ...(v.seccion ? { geometria: { b: v.seccion.b, h: v.seccion.h, fck: v.fck } } : {}) }],
+    x: [-fuera(v.fuera[0]), v.luz + fuera(v.fuera[1])],
+    quiebros: [],
+  };
+}
+
 export type VigaCompleta = VigaCimentacion & { b: number; h: number; armado: ArmadoVanoViga };
 export const vigaCompleta = (v: VigaCimentacion | undefined): v is VigaCompleta => !!v && v.b !== undefined && v.h !== undefined && !!v.armado;
 

@@ -11,7 +11,7 @@ import { momentosInterseccion } from "../compilador/poligonos.ts";
 import type { Vec2 } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { ObraProyecto } from "../agente/obra.ts";
-import { contornoZapata, DATOS_ARMADO, textoVigaCimentacion, textoZapata, tipoZapata, vigaEntre, type VigaCimentacion, type Zapata } from "./armado.ts";
+import { contornoZapata, DATOS_ARMADO, salida, textoVigaCimentacion, textoZapata, tipoZapata, vigaEntre, type VigaCimentacion, type Zapata } from "./armado.ts";
 import { proponerZapata } from "./armar/zapatas.ts";
 import { completa, comprobarZapata, datosZapata, limiteDe, valorDe, type CentradoraZapata, type ComprobacionZapata, type FilaZapata, type OtroPilar } from "./comprobar/zapatas.ts";
 import { demandasZapata, pilaresConZapata, type CargaZapata, type CargasZapata, type DemandasZapata } from "./demandas/zapatas.ts";
@@ -92,6 +92,13 @@ export interface VigaCimentacionComprobada {
   momento?: number;
   filas?: FilaResumenZapata[];
   probados?: number;
+  /** Los ejes de sus dos pilares en planta y lo que cada zapata tapa de ella desde su eje, m. */
+  eje: [[number, number], [number, number]];
+  caras: [number, number];
+  /** Lo que cada zapata sigue más allá del eje de su pilar, del lado contrario a la viga, m (0, sin dimensiones): hasta ahí se ancla. */
+  fuera: [number, number];
+  /** El fck de su hormigón, MPa. */
+  fck: number;
 }
 
 export interface ComprobacionZapatas {
@@ -111,6 +118,12 @@ export interface OpcionesZapatas {
   filas?: boolean;
   /** CO5-j: las vigas de cimentación del proyecto (`armado.vigasCimentacion`): la sección y el armado de las centradoras, y las de atado. */
   vigas?: Record<string, VigaCimentacion>;
+  /** Al proponer: lo que el proyecto ya da entero (una zapata con medidas y parrilla, una viga con sección y armado) se comprueba y no se propone. */
+  conservar?: boolean;
+  /** Al proponer: las vigas del proyecto con sección y armado se comprueban y no se proponen (las zapatas, sí). */
+  conservarVigas?: boolean;
+  /** Al proponer: sólo la viga entre estos dos pilares (las zapatas y las demás vigas, las del proyecto). */
+  soloViga?: readonly [string, string];
 }
 
 /**
@@ -146,22 +159,6 @@ export function conDescargas(D: DemandasZapata, ds: readonly NonNullable<Centrad
       return y;
     },
   };
-}
-
-/** Desde un punto de dentro de un polígono, la distancia a su borde en una dirección (unitaria); 0 si no lo corta. */
-function salida(c: readonly Vec2[], p: readonly number[], d: readonly [number, number]): number {
-  let t = Infinity;
-  for (let i = 0; i < c.length; i++) {
-    const [a, b] = [c[i]!, c[(i + 1) % c.length]!];
-    const [ex, ey] = [b[0] - a[0], b[1] - a[1]];
-    const den = d[0] * ey - d[1] * ex;
-    if (Math.abs(den) < 1e-12) continue;
-    const [wx, wy] = [a[0] - p[0]!, a[1] - p[1]!];
-    const s = (wx * ey - wy * ex) / den;
-    const u = (wx * d[1] - wy * d[0]) / den;
-    if (s > 1e-9 && u >= -1e-9 && u <= 1 + 1e-9) t = Math.min(t, s);
-  }
-  return Number.isFinite(t) ? t : 0;
 }
 
 const finito = (x: number) => (Number.isFinite(x) ? x : null);
@@ -252,7 +249,7 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
     if (!dz.valido) return dz;
     for (const x of dz.diagnosticos) if (!diagnosticos.some((y) => y.codigo === x.codigo && y.mensaje === x.mensaje)) diagnosticos.push(x);
     const pedido = pedidos.has(id);
-    const proponer = !!op.proponer && pedido;
+    const proponer = !!op.proponer && pedido && !op.soloViga && !(op.conservar && completa(zapatas?.[id]));
     // Lo que descargan en él las centradoras que le llegan
     const descargas: NonNullable<CentradoraZapata["descarga"]>[] = [];
     const info: NonNullable<ZapataComprobada["descargas"]> = [];
@@ -320,7 +317,7 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
       ...(op.filas ? { filas: c.filas.map(fila) } : {}),
       ...extra,
     });
-    yield { fase: op.proponer ? "propuesta de la tabla" : "comprobación", hecho: lista.length, total: ids.length, pieza: id };
+    yield { fase: proponer ? "propuesta de la tabla" : "comprobación", hecho: lista.length, total: ids.length, pieza: id };
   }
   // En el orden de los pilares, no en el de las centradoras
   const puesto = new Map(ids.map((id, i) => [id, i]));
@@ -401,7 +398,8 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
     let origen: VigaCimentacionComprobada["origen"] = vigaCompleta(par.previa) ? "proyecto" : "sin-viga";
     let probados: number | undefined;
     const motivos: { motivo: string }[] = [];
-    if (op.proponer) {
+    const esta = !op.soloViga || (op.soloViga.includes(par.de) && op.soloViga.includes(par.a));
+    if (op.proponer && esta && !((op.conservar || op.conservarVigas) && vigaCompleta(par.previa))) {
       const p = proponerVigaCimentacion(dem, { de: par.de, a: par.a, ...(par.previa?.b !== undefined && par.previa.h !== undefined ? { b: par.previa.b, h: par.previa.h } : {}), ...(par.previa?.material !== undefined ? { material: par.previa.material } : {}) }, hv.fck, armado);
       probados = p.probados;
       cv = p.comprobacion;
@@ -447,6 +445,10 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
       ...(momento > 0 ? { momento } : {}),
       ...(op.filas ? { filas: filasV.map(filaV) } : {}),
       ...(probados !== undefined ? { probados } : {}),
+      eje: [[pde[0]!, pde[1]!], [pa[0]!, pa[1]!]],
+      caras: [dem.caraDe, dem.caraA],
+      fuera: [cara(Dde, par.de, [-dir[0], -dir[1]]), cara(Da, par.a, dir)],
+      fck: hv.fck,
     });
   }
   for (const z of lista) {
@@ -475,18 +477,9 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
   if (vigas.length)
     diagnosticos.push({ codigo: "comprobacion/vigas-cimentacion-hipotesis", severidad: "info", mensaje: "Las vigas de cimentación no están en el modelo de cálculo: las centradoras llevan el cortante y el momento con los que el módulo de zapatas equilibra la zapata excéntrica, y todas, el axil de atado de la NCSE-02 §4.3.2 (la mayor fuerza horizontal de la base de sus pilares en las combinaciones sísmicas). La zapata del pilar interior se comprueba con su carga entera y, además, con lo que la centradora le descarga. No se comprueban su peso, las cargas sobre ellas ni el pandeo (van contra el terreno)." });
   // NCSE-02 §4.3.2: con sismo, cada zapata, atada en dos direcciones
-  if (!op.ids && lista.some((z) => axilDe(z.pilar))) {
-    const direcciones = new Map<string, number[]>();
-    for (const v of vigas) {
-      const [a, b] = [demandasDe(v.de)?.punto, demandasDe(v.a)?.punto];
-      if (!a || !b) continue;
-      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
-      for (const p of [v.de, v.a]) direcciones.set(p, [...(direcciones.get(p) ?? []), ang]);
-    }
-    const dos = (l: readonly number[]) => l.some((x) => l.some((y) => Math.abs(Math.sin(x - y)) > 0.5));
-    const sueltas = lista.filter((z) => !dos(direcciones.get(z.pilar) ?? [])).map((z) => z.pilar);
-    if (sueltas.length)
-      diagnosticos.push({ codigo: "comprobacion/zapatas-sin-atar", severidad: "aviso", mensaje: `Con sismo, cada zapata se ata a las contiguas en dos direcciones (NCSE-02 §4.3.2): no lo están ${sueltas.length === lista.length ? "ninguna" : sueltas.join(", ")}. Con ac ≥ 0,16 g hacen falta vigas de atado (armado.vigasCimentacion); con menos puede valer una solera de 15 cm a nivel de las zapatas, que aquí no se comprueba.`, ids: sueltas });
+  if (!op.ids) {
+    const d = diagnosticoAtado(q, zapatas, op.vigas);
+    if (d) diagnosticos.push(d);
   }
   // Dos zapatas que se pisan: no son aisladas
   const caja = (c: Vec2[]) => [Math.min(...c.map((p) => p[0])), Math.min(...c.map((p) => p[1])), Math.max(...c.map((p) => p[0])), Math.max(...c.map((p) => p[1]))] as const;
@@ -503,6 +496,42 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
   if (muros.length && !op.ids) diagnosticos.push({ codigo: "comprobacion/muros-sin-cimentacion", severidad: "info", mensaje: `La cimentación de los muros (${muros.join(", ")}) no se comprueba: una zapata corrida no es de esta fase.`, ids: muros });
   const resumenVigas = { vigas: vigas.length, centradoras: vigas.filter((v) => v.tipo === "centradora").length, cumplen: vigas.filter((v) => v.cumple).length, noCumplen: vigas.filter((v) => !v.cumple).length, sinViga: sinViga.length };
   return { valido: true, valor: { zapatas: lista, resumen, ...(vigas.length ? { vigas, resumenVigas } : {}) }, diagnosticos };
+}
+
+/**
+ * NCSE-02 §4.3.2: con sismo (alguna zapata con fuerza horizontal en su base en las combinaciones
+ * sísmicas), cada zapata se ata a las contiguas en dos direcciones. El aviso con las que no lo están
+ * (por las vigas del proyecto y las centradoras de las zapatas), o null.
+ */
+export function diagnosticoAtado(q: Consultas, zapatas: Record<string, Zapata> | undefined, vigas: Record<string, VigaCimentacion> | undefined): Diagnostico | null {
+  const todos = pilaresConZapata(q);
+  const puntos = new Map<string, readonly number[]>();
+  let conSismo = false;
+  for (const id of todos) {
+    const D = demandasZapata(q, id);
+    if (!D.valido) continue;
+    puntos.set(id, D.valor.punto);
+    conSismo ||= D.valor.cargas(0).elu.some((c) => c.situacion === "ELU-SIS" && Math.hypot(c.Hx, c.Hy) > 0);
+  }
+  if (!conSismo) return null;
+  const pares: [string, string][] = Object.values(vigas ?? {}).map((v) => [v.de, v.a]);
+  for (const [e, z] of Object.entries(zapatas ?? {})) for (const i of z?.centradoras ?? []) pares.push([e, i]);
+  const direcciones = new Map<string, number[]>();
+  for (const [de, a] of pares) {
+    const [x, y] = [puntos.get(de), puntos.get(a)];
+    if (!x || !y) continue;
+    const ang = Math.atan2(y[1]! - x[1]!, y[0]! - x[0]!);
+    for (const p of [de, a]) direcciones.set(p, [...(direcciones.get(p) ?? []), ang]);
+  }
+  const dos = (l: readonly number[]) => l.some((x) => l.some((y) => Math.abs(Math.sin(x - y)) > 0.5));
+  const sueltas = todos.filter((p) => puntos.has(p) && !dos(direcciones.get(p) ?? []));
+  if (!sueltas.length) return null;
+  return {
+    codigo: "comprobacion/zapatas-sin-atar",
+    severidad: "aviso",
+    mensaje: `Con sismo, cada zapata se ata a las contiguas en dos direcciones (NCSE-02 §4.3.2): no lo están ${sueltas.length === puntos.size ? "ninguna" : sueltas.join(", ")}. Con ac ≥ 0,16 g hacen falta vigas de atado (armado.vigasCimentacion); con menos puede valer una solera de 15 cm a nivel de las zapatas, que aquí no se comprueba.`,
+    ids: sueltas,
+  };
 }
 
 /** CO5-j: el bloque `armado.vigasCimentacion` con lo propuesto (las centradoras que no estaban, con su id nuevo). */

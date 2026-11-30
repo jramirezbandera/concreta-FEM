@@ -29,6 +29,7 @@
  */
 import type { PlantillaAbaco } from "./abaco.ts";
 import type { PlantillaZapata } from "./zapata.ts";
+import type { PlantillaVigaCimentacion } from "../vigasCimentacion.ts";
 import type { ArmadoProyecto } from "../../agente/armaduraBase.ts";
 import { rotuloCota } from "../../agente/render/ejes.ts";
 import { anchoViga, huellaSeccion, PlantaFisica } from "../../agente/render/modelo.ts";
@@ -96,6 +97,8 @@ export interface Plantillas {
   abaco?: PlantillaAbaco;
   /** CO5 (`zapata.ts`): la Zapata de un pilar. */
   zapata?: PlantillaZapata;
+  /** CO5-j (`vigaCimentacion.ts`): la Viga de cimentación entre dos pilares. */
+  vigaCimentacion?: PlantillaVigaCimentacion;
 }
 
 /** Un punto de lo que se dibuja; `pilar`, si se enganchó a uno. */

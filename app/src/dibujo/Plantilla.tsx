@@ -29,7 +29,7 @@ import { esPlantillaDxf, type NombrePlantillaDxf } from "../../../src/editor/dib
 import { seccionBarra, type PlantillaBarra } from "../../../src/editor/dibujo/barra.ts";
 import { LADO_ABACO } from "../../../src/editor/dibujo/abaco.ts";
 import { leerLuces, operacionReticula } from "../../../src/editor/dibujo/reticula.ts";
-import { IcAbacos, IcZapata, IcApoyo, IcApoyoLineal, IcBarra, IcEjes, IcEmpuje, IcEnBarra, IcHueco, IcLineal, IcLosa, IcMuro, IcPilar, IcPuntual, IcSuperficie, IcViga, type Icono } from "../armazon/iconos.tsx";
+import { IcAbacos, IcZapata, IcVigaCimentacion, IcApoyo, IcApoyoLineal, IcBarra, IcEjes, IcEmpuje, IcEnBarra, IcHueco, IcLineal, IcLosa, IcMuro, IcPilar, IcPuntual, IcSuperficie, IcViga, type Icono } from "../armazon/iconos.tsx";
 import { Ayuda } from "../componentes/Ayuda.tsx";
 import { Cabecera, Seccion } from "../componentes/comunes.tsx";
 import { abrirGestor, EDITAR, esDelGestor, NUEVA, OpcionesGestor } from "../editor/referencia.tsx";
@@ -56,6 +56,7 @@ const TITULO: Record<Herramienta, string> = {
   hueco: "Hueco",
   abaco: "Ábaco",
   zapata: "Zapata",
+  vigaCimentacion: "Viga de cimentación",
   muro: "Muro",
   apoyo: "Apoyo",
   apoyoLineal: "Apoyo lineal",
@@ -65,7 +66,7 @@ const TITULO: Record<Herramienta, string> = {
   barra: "Carga por elemento",
   empuje: "Empuje",
 };
-const ICONO = { ejes: IcEjes, pilar: IcPilar, viga: IcViga, barraNiveles: IcBarra, forjado: IcLosa, hueco: IcHueco, abaco: IcAbacos, zapata: IcZapata, muro: IcMuro, apoyo: IcApoyo, apoyoLineal: IcApoyoLineal, puntual: IcPuntual, lineal: IcLineal, superficie: IcSuperficie, barra: IcEnBarra, empuje: IcEmpuje } as const;
+const ICONO = { ejes: IcEjes, pilar: IcPilar, viga: IcViga, barraNiveles: IcBarra, forjado: IcLosa, hueco: IcHueco, abaco: IcAbacos, zapata: IcZapata, vigaCimentacion: IcVigaCimentacion, muro: IcMuro, apoyo: IcApoyo, apoyoLineal: IcApoyoLineal, puntual: IcPuntual, lineal: IcLineal, superficie: IcSuperficie, barra: IcEnBarra, empuje: IcEmpuje } as const;
 const TABLA: Record<Herramienta, NombreTabla> = {
   ejes: "ejes",
   pilar: "pilares",
@@ -75,6 +76,7 @@ const TABLA: Record<Herramienta, NombreTabla> = {
   hueco: "forjados",
   abaco: "forjados",
   zapata: "pilares",
+  vigaCimentacion: "pilares",
   muro: "muros",
   apoyo: "apoyos",
   apoyoLineal: "apoyosLineales",
@@ -387,6 +389,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
       )}
 
       {h === "zapata" && <PlantillaZapataForm t={t} setPlantillas={setPlantillas} />}
+      {h === "vigaCimentacion" && <PlantillaVigaCimentacionForm t={t} setPlantillas={setPlantillas} />}
 
       {h === "muro" && (
         <Seccion titulo="Plantilla" valor="para los siguientes">
@@ -1287,6 +1290,44 @@ function PanelReticula({ modelo: m, editar }: { modelo: ModeloFisico; editar: (o
         </button>
       </div>
     </Seccion>
+  );
+}
+
+/** CO5-j: la plantilla de la herramienta Viga de cimentación: si puede ser centradora y, si se quiere dar, su sección. */
+function PlantillaVigaCimentacionForm({ t, setPlantillas }: { t: Plantillas; setPlantillas: (p: Plantillas) => void }) {
+  const v = t.vigaCimentacion ?? {};
+  const seccion = v.seccion;
+  const poner = (x: Partial<NonNullable<Plantillas["vigaCimentacion"]>>) => setPlantillas({ ...t, vigaCimentacion: { ...v, ...x } });
+  const medida = (k: "b" | "h", x: number | undefined) => {
+    if (!seccion || x === undefined) return;
+    poner({ seccion: { ...seccion, [k]: x } });
+  };
+  return (
+    <>
+      <p className="nota">Una viga entre las zapatas de dos pilares, en la planta donde arrancan: un clic en cada pilar. No cambia el cálculo: sólo su comprobación y la de las zapatas, en Comprobación.</p>
+      <Seccion titulo="Plantilla" valor="para las siguientes">
+        <div className="py-1">
+          <label className="chk">
+            <input type="checkbox" checked={v.centradora !== false} onChange={(x) => poner({ centradora: x.target.checked ? undefined : false })} />
+            <Ayuda texto="Si une una zapata de medianera o de esquina (a la que aún le falta una) con otro pilar, es su viga centradora: se lleva la excentricidad de esa zapata. Si no, o sin la casilla, es de atado.">
+              <span>Centradora si une una zapata excéntrica</span>
+            </Ayuda>
+          </label>
+          <label className="chk">
+            <input type="checkbox" checked={!!seccion} onChange={(x) => poner({ seccion: x.target.checked ? (seccion ?? { b: 0.4, h: 0.6 }) : undefined })} />
+            <Ayuda texto={seccion ? "La de abajo, en todas las que se pongan." : "Sin sección, la propone Comprobación con su armado."}>
+              <span>Con sección</span>
+            </Ayuda>
+          </label>
+          {seccion && (
+            <>
+              <NumeroCampo etiqueta="b" unidad="m" valor={seccion.b} onCambio={(x) => medida("b", x)} ayuda="El ancho de la viga." />
+              <NumeroCampo etiqueta="h" unidad="m" valor={seccion.h} onCambio={(x) => medida("h", x)} ayuda="El canto de la viga." />
+            </>
+          )}
+        </div>
+      </Seccion>
+    </>
   );
 }
 

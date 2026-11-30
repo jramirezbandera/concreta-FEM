@@ -25,6 +25,7 @@
  * Puro: sin IO.
  */
 import { contornoDibujo, geometriaZapata, idZapata, type Zapata } from "../../editor/zapatas.ts";
+import { CANTO_PROVISIONAL, cortePlano, extremosBanda, idVigaCimentacion, vigasCimentacionDibujo, type VigaCimentacion } from "../../editor/vigasCimentacion.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import { desnivelesVigasFisico } from "../../compilador/desniveles.ts";
 import { ejesDe } from "../../compilador/ejes.ts";
@@ -123,6 +124,8 @@ export interface OpcionesAlzado {
   analitico?: ModeloAnaliticoAlzado | null;
   /** CO5: las zapatas de los pilares (`armado.zapatas`, fuera del modelo), bajo la base de los del plano. */
   zapatas?: Readonly<Record<string, Zapata>>;
+  /** CO5-j: y las vigas de cimentación (`armado.vigasCimentacion`), entre las zapatas: las del plano, a lo largo; las que lo cruzan, en sección. */
+  vigasCimentacion?: Readonly<Record<string, VigaCimentacion>>;
 }
 
 /**
@@ -171,6 +174,17 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
     const us = h.anillo.map((q) => (q[0] - p.x) * dir[0] + (q[1] - p.y) * dir[1]);
     return [Math.min(...us), Math.max(...us)];
   };
+  // CO5-j: las vigas de cimentación, con la cara de arriba en la cota de la base de sus pilares (la de las zapatas)
+  if (fisico && (o.vigasCimentacion || o.zapatas))
+    for (const v of vigasCimentacionDibujo(f, { ...(o.zapatas ? { zapatas: o.zapatas as Record<string, Zapata> } : {}), ...(o.vigasCimentacion ? { vigasCimentacion: o.vigasCimentacion as Record<string, VigaCimentacion> } : {}) })) {
+      const ex = extremosBanda(v);
+      const zb = cotaDe(v.planta);
+      if (!ex || zb === null) continue;
+      const c = cortePlano(ex[0], ex[1], v.b, (q) => u(q as Vec2), (q) => w(q as Vec2), prof);
+      if (!c) continue;
+      const h = (v.id !== undefined ? o.vigasCimentacion?.[v.id]?.h : undefined) ?? CANTO_PROVISIONAL;
+      poner({ tipo: "poligono", anillos: [rect(c[0], c[1], zb - h, zb)], estilo: v.provisional ? "viga-cimentacion-provisional" : "viga-cimentacion", objeto: v.id !== undefined ? idVigaCimentacion(v.id) : idZapata(v.de) });
+    }
   for (const p of fisico ? porId(f.pilares ?? []) : []) {
     const q: Vec2 = [p.x, p.y];
     if (Math.abs(w(q)) > prof) continue;
@@ -509,6 +523,8 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
   entrada("pilar-alzado", "Pilar, con el ancho que se ve desde el plano");
   entrada("zapata", "Zapata del pilar, con su canto (no entra en el cálculo: el pilar va empotrado en su base)");
   entrada("zapata-provisional", "Zapata sin medidas (las propone Comprobación)");
+  entrada("viga-cimentacion", "Viga de cimentación (centradora o de atado), con su canto; no entra en el cálculo");
+  entrada("viga-cimentacion-provisional", "Viga de cimentación sin sección (la propone Comprobación)");
   entrada("muro-alzado", "Muro paralelo al plano, con sus huecos");
   entrada("viga-alzado", "Viga paralela al plano, con su canto y la cara superior en la planta");
   entrada("seccion-cortada", "Viga o muro que cruza el plano, cortado");
