@@ -37,6 +37,7 @@ import { atributos, pintura, rellenoTema } from "../lienzo/pintura.ts";
 import { sinObsoleto, usePedido } from "../sesion/usePedido.ts";
 import { useTheme } from "../tema/useTheme.ts";
 import type { VistaGuardada } from "../../../src/agente/proyecto.ts";
+import type { MarcaUnion } from "../../../src/editor/uniones.ts";
 import { aGuardada, useVistas, vistasDe, type EstadoVista, type TipoVista } from "./estado.ts";
 import { Motor, type Herramienta, type Vista } from "./motor.ts";
 import { Vista2D, type Dibujo2D, type Eventos2D, type Marca, type Margenes } from "./vista2d.ts";
@@ -142,7 +143,15 @@ export interface FuentesVistas {
   elegibles?: readonly TipoElegible[];
   /** VC1: si la herramienta activa no va en este tipo de vista, lo que hay que decir (si no, null). */
   herramientaFuera?: (tipo: TipoVista) => string | null;
+  /**
+   * Las uniones de los extremos de vigas y barras (Modelo): se marcan en los tres tipos de vista. Con
+   * la herramienta «Uniones» (`activa`), todos los extremos, y un clic en una marca va a `alClic`.
+   */
+  uniones?: { marcas: readonly MarcaUnion[]; activa: boolean; alClic?: (m: MarcaUnion) => void };
 }
+
+/** Lo que el plano de un alzado ve a cada lado de más para las marcas de las uniones (medio ancho de viga), m. */
+const HOLGURA_UNIONES = 0.25;
 
 const NOMBRE_EN: Record<TipoVista, string> = { planta: "planta", alzado: "alzado", "3d": "3D" };
 
@@ -350,6 +359,24 @@ function CeldaVista({ i, v, motor, fuentes, activa, varias }: { i: number; v: Es
     vista.repintar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vista, tipo, claveEje]);
+  // Las uniones de los extremos, en las coordenadas de esta vista: las de su planta, las de su plano o todas
+  const uni = fuentes.uniones;
+  const profUniones = (v.profundidad ?? 0.5) + HOLGURA_UNIONES;
+  useEffect(() => {
+    if (!(vista instanceof Vista2D || vista instanceof Vista3D)) return;
+    if (!uni) return vista.ponerUniones(null);
+    const base = { activa: uni.activa, ...(uni.alClic ? { alClic: uni.alClic } : {}) };
+    if (vista instanceof Vista3D) return vista.ponerUniones({ ...base, marcas: uni.marcas.map((m) => ({ p: m.p, hacia: m.hacia, marca: m })) });
+    if (tipo === "planta") return vista.ponerUniones({ ...base, marcas: uni.marcas.filter((m) => planta !== null && m.plantas.includes(planta)).map((m) => ({ p: [m.p[0], m.p[1]] as Vec2, hacia: [m.hacia[0], m.hacia[1]] as Vec2, marca: m })) });
+    if (!geoEje) return vista.ponerUniones(null);
+    const [a, b] = [geoEje.desde, geoEje.hasta];
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L] as const;
+    const u = (q: readonly number[]) => (q[0]! - a[0]) * d[0] + (q[1]! - a[1]) * d[1];
+    const w = (q: readonly number[]) => Math.abs(-(q[0]! - a[0]) * d[1] + (q[1]! - a[1]) * d[0]);
+    vista.ponerUniones({ ...base, marcas: uni.marcas.filter((m) => w(m.p) <= profUniones && w(m.hacia) <= profUniones).map((m) => ({ p: [u(m.p), m.p[2]] as Vec2, hacia: [u(m.hacia), m.hacia[2]] as Vec2, marca: m })) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- el eje, por su clave
+  }, [vista, uni, tipo, planta, claveEje, profUniones]);
   const modoAlzado = modoAlzadoVisto(v.modoAlzado, !!fuentes.cabecera3D, e.compila);
   const vv = useMemo(() => ({ ...v, planta, eje, modoAlzado }), [v, planta, eje, modoAlzado]);
   const clavesElegibles = fuentes.elegibles?.join(",") ?? "";
@@ -997,6 +1024,8 @@ export interface Deformada3D {
   escala: number;
   extremos?: ExtremoDeformada[];
   animada?: boolean;
+  /** La estructura sin deformar debajo (por defecto, sí). */
+  original?: boolean;
 }
 
 interface PropsFuente3D extends Resultados3D {
@@ -1038,6 +1067,7 @@ export function Fuente3D({ dibujo = null, alambrico, solido = null, analitico = 
   useEffect(() => x?.ponerAnalitico(analitico), [x, analitico]);
   useEffect(() => x?.ponerDeformada(deformada?.u ?? null, deformada?.escala ?? 1, deformada?.extremos), [x, deformada]);
   useEffect(() => x?.ponerAnimacion(!!deformada?.animada), [x, deformada?.animada]);
+  useEffect(() => x?.ponerOriginal(deformada?.original !== false), [x, deformada?.original]);
   useEffect(() => x?.ponerModo(modo ?? v.modo3d), [x, modo, v.modo3d]);
   useEffect(() => x?.ponerProyeccion(v.proyeccion), [x, v.proyeccion]);
   useEffect(() => x?.ponerPlantaActiva(v.planta), [x, v.planta]);

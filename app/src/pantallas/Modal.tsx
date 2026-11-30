@@ -35,6 +35,7 @@ export function ModoModal() {
   const [modo, setModo] = useState(1);
   const [escalaDada, setEscalaDada] = useState<number | null>(null);
   const [animada, setAnimada] = useState(true);
+  const [original, setOriginal] = useState(true);
   const modal = usePedido(proyecto.cliente, { tipo: "modal" });
   const sismo = usePedido(proyecto.cliente, { tipo: "sismo" });
   // SO: el segundo orden global de las hipótesis horizontales
@@ -84,6 +85,9 @@ export function ModoModal() {
           <button type="button" className="btn" style={{ height: 28 }} aria-pressed={animada} data-on={animada} onClick={() => setAnimada((x) => !x)} title="La forma del modo, de 0 a la amplitud y vuelta, en bucle">
             {animada ? "Parar" : "Animar"}
           </button>
+          <button type="button" className="btn" style={{ height: 28 }} aria-pressed={original} data-on={original} onClick={() => setOriginal((x) => !x)} title="Original: la estructura sin deformar, en gris, bajo la forma del modo en el 3D">
+            Original
+          </button>
         </span>
       </Campo>
       <Separador />
@@ -91,7 +95,7 @@ export function ModoModal() {
     </>
   );
 
-  const def3D = useMemo(() => (forma.datos && !proyecto.desactualizado ? { u: forma.datos.u, escala, extremos: forma.datos.extremos, animada } : null), [forma.datos, escala, proyecto.desactualizado, animada]);
+  const def3D = useMemo(() => (forma.datos && !proyecto.desactualizado ? { u: forma.datos.u, escala, extremos: forma.datos.extremos, animada, original } : null), [forma.datos, escala, proyecto.desactualizado, animada, original]);
   const vista = (
     <ZonaVistas
       fuentes={{

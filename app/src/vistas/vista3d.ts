@@ -70,6 +70,7 @@ import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeome
 import { rotulo } from "../../../src/agente/render/escena.ts";
 import { fmt } from "../fmt.ts";
 import type { Alambrico } from "../../../src/visor/alambrico.ts";
+import { pintarUnion, sitiosUniones, unionEn, type Uniones } from "./uniones.ts";
 import type { Solido } from "../../../src/visor/solido.ts";
 import type { Geometria3D } from "../../../src/visor/datos.ts";
 import { CLASE_BASE, CLASE_CERCOS, SIN_OBJETO, type Diagramas3D } from "../../../src/visor/diagramas3d.ts";
@@ -263,7 +264,7 @@ const MAT = {
   // se pelean con el mapa de la planta elegida y lo emborronan
   laminas: new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, transparent: true, opacity: 0.82, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 }),
   barras: new LineBasicMaterial({ vertexColors: true }),
-  originales: new LineBasicMaterial({ transparent: true, opacity: 0.45 }),
+  originales: new LineBasicMaterial({ transparent: true, opacity: 0.35 }),
   // I4: diagramas e isovalores
   positivo: new MeshBasicMaterial({ side: DoubleSide, transparent: true, opacity: 0.5, depthWrite: false }),
   negativo: new MeshBasicMaterial({ side: DoubleSide, transparent: true, opacity: 0.5, depthWrite: false }),
@@ -278,7 +279,7 @@ const MAT = {
   cargas: new LineMaterial({ vertexColors: true, linewidth: 1.5, worldUnits: false }),
   bloques: new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, transparent: true, opacity: 0.2, depthWrite: false }),
   /** El alámbrico sin deformar, bajo la deformada. */
-  original: new LineMaterial({ linewidth: 1, worldUnits: false, transparent: true, opacity: 0.55 }),
+  original: new LineMaterial({ linewidth: 1, worldUnits: false, transparent: true, opacity: 0.35 }),
   // I3: el sólido, opaco y translúcido, y sus aristas
   // Sombreado plano: la normal de cada cara sale en el shader, sin un búfer de normales
   solido: new MeshLambertMaterial({ vertexColors: true, flatShading: true }),
@@ -331,12 +332,16 @@ export class Vista3D extends Vista {
   private lineasElegidas: LineSegments2 | null = null;
   private geo: Geometria3D | null = null;
   private u: Float32Array | null = null;
+  /** Si se dibuja la estructura sin deformar bajo la deformada. */
+  private verOriginal = true;
   private escalaU = 1;
   private laminas: Mesh<BufferGeometry, MeshLambertMaterial> | null = null;
   private barras: LineSegments<BufferGeometry, LineBasicMaterial> | null = null;
   private originales: LineSegments<BufferGeometry, LineBasicMaterial> | null = null;
   private activa: string | null = null;
   private elegidos: ReadonlySet<string> = new Set();
+  /** Las uniones de los extremos de vigas y barras, en m globales (`uniones.ts`). */
+  private uniones: Uniones<readonly [number, number, number]> | null = null;
   private diag: Diagramas3D | null = null;
   private iso: MallaIsovalores | null = null;
   private objsDiag: (Mesh | LineSegments2)[] = [];
@@ -516,6 +521,7 @@ export class Vista3D extends Vista {
   ponerDeformada(u: Float32Array | null, escala: number, extremos: ExtremoDeformada[] = []): void {
     this.extremosDef = extremos;
     if (u === this.u && escala === this.escalaU) return this.entorno.pintar();
+    const cambiaColor = !u !== !this.u;
     this.u = u;
     this.escalaU = escala;
     // Sólo las posiciones y las barras sin deformar: la malla es la misma
@@ -523,7 +529,17 @@ export class Vista3D extends Vista {
       this.originalesAnalitico();
       this.construirOriginal();
       this.posicionesAnalitico();
+      // Con deformada, el analítico va en el color de acento (y sin ella, en los suyos)
+      if (cambiaColor) this.colores();
     });
+  }
+
+  /** La estructura sin deformar bajo la deformada: se ve (por defecto) o no. */
+  ponerOriginal(si: boolean): void {
+    if (si === this.verOriginal) return;
+    this.verOriginal = si;
+    this.visibilidad();
+    this.entorno.pintar();
   }
 
   /** La deformada animada (la escala va de 0 a la dada y vuelve) o quieta. */
@@ -621,6 +637,15 @@ export class Vista3D extends Vista {
     this.entorno.pintar();
   }
 
+  ponerUniones(u: Uniones<readonly [number, number, number]> | null): void {
+    this.uniones = u;
+    this.entorno.pintar();
+  }
+
+  private sitiosUniones() {
+    return this.uniones ? sitiosUniones(this.uniones, (q) => this.aPantalla(q[0], q[1], q[2]), this.rect.w, this.rect.h) : [];
+  }
+
   /** El modo que se pinta: sin sólido todavía, el alámbrico. */
   private get modoPintado(): Modo3D {
     return (this.modo === "solido" || this.modo === "translucido") && !this.malla ? "alambrico" : this.modo;
@@ -629,8 +654,9 @@ export class Vista3D extends Vista {
   private visibilidad(): void {
     const m = this.modoPintado;
     if (this.lineas) this.lineas.visible = m === "alambrico" || m === "translucido";
-    for (const o of [this.laminas, this.barras, this.originales]) if (o) o.visible = m === "analitico";
-    if (this.lineasOriginal) this.lineasOriginal.visible = m === "analitico" && !!this.u;
+    for (const o of [this.laminas, this.barras]) if (o) o.visible = m === "analitico";
+    if (this.originales) this.originales.visible = m === "analitico" && this.verOriginal;
+    if (this.lineasOriginal) this.lineasOriginal.visible = m === "analitico" && !!this.u && this.verOriginal;
     if (this.malla) {
       this.malla.visible = m === "solido" || m === "translucido";
       this.malla.material = m === "translucido" ? MAT.translucido : MAT.solido;
@@ -1171,7 +1197,7 @@ export class Vista3D extends Vista {
     MAT.originales.color.set(this.paleta.original);
     this.originales = new LineSegments(go, MAT.originales);
     this.originales.frustumCulled = false;
-    this.originales.visible = this.modoPintado === "analitico";
+    this.originales.visible = this.modoPintado === "analitico" && this.verOriginal;
     if (this.barras?.geometry.index) this.originales.geometry.setIndex(this.barras.geometry.index.clone());
     this.escena3.add(this.originales);
   }
@@ -1307,11 +1333,15 @@ export class Vista3D extends Vista {
     const g = this.geo;
     if (g && this.laminas && this.barras) {
       const ia = this.activa === null ? -1 : g.plantas.indexOf(this.activa);
-      const [losa, muro] = [rgb(c.laminaLosa), rgb(c.laminaMuro)];
-      const tipos = [rgb(c.pilar), rgb(c.viga), rgb(c.vigueta), rgb(c.viga)];
+      // Con deformada, lo deformado va en el color de acento (las barras, entero; las láminas, aclarado
+      // hacia el fondo) y lo original, en gris: con los colores por tipo no se distinguían
+      const def = !!this.u;
+      const hacia = (x: [number, number, number], f: number): [number, number, number] => [x[0] * f + fondo[0] * (1 - f), x[1] * f + fondo[1] * (1 - f), x[2] * f + fondo[2] * (1 - f)];
+      const [losa, muro] = def ? [hacia(activa, 0.3), hacia(activa, 0.45)] : [rgb(c.laminaLosa), rgb(c.laminaMuro)];
+      const tipos = def ? [activa, activa, activa, activa] : [rgb(c.pilar), rgb(c.viga), rgb(c.vigueta), rgb(c.viga)];
       const C = (this.laminas.geometry.getAttribute("color") as BufferAttribute).array as Float32Array;
       const nl = g.laminas.length / 4;
-      for (let i = 0; i < nl; i++) pon3(C, 18 * i, g.esMuro[i] ? muro : g.plantaLamina[i] === ia ? activa : losa, 6);
+      for (let i = 0; i < nl; i++) pon3(C, 18 * i, g.esMuro[i] ? muro : !def && g.plantaLamina[i] === ia ? activa : losa, 6);
       (this.laminas.geometry.getAttribute("color") as BufferAttribute).needsUpdate = true;
       const CB = (this.barras.geometry.getAttribute("color") as BufferAttribute).array as Float32Array;
       const nb = g.barras.length / 2;
@@ -1672,6 +1702,11 @@ export class Vista3D extends Vista {
     const v = this.cuboEn(x, y);
     if (v) return this.vistaEstandar(v);
     if (this.dibujo?.activa() && this.dibujo.clic(x, y, doble, this)) return this.entorno.pintar();
+    // La herramienta «Uniones»: un clic en la marca de un extremo es suyo
+    if (this.uniones?.activa && this.uniones.alClic) {
+      const m = unionEn(this.sitiosUniones(), x, y);
+      if (m) return this.uniones.alClic(m);
+    }
     // Las cargas y el armado dibujado, antes que las piezas que los llevan
     const o = this.cargaEn(x, y) ?? this.diagramaEn(x, y) ?? this.objetoEn(x, y);
     this.eventos.elegir?.(o ? [o] : [], ctrl, doble);
@@ -2079,6 +2114,7 @@ export class Vista3D extends Vista {
   superponer(ctx: CanvasRenderingContext2D): void {
     if (this.fondo.rejilla && this.suelo.objeto.visible) this.suelo.rotular(ctx, (x, y, z) => this.aPantalla(x, y, z), this.entorno.tema(), this.entorno.colores().fondo, this.fondo.tenue);
     this.dibujarRotulos(ctx);
+    if (this.uniones) for (const m of this.sitiosUniones()) pintarUnion(ctx, m.x, m.y, m.marca.estado, { activa: this.uniones.activa, elegida: this.elegidos.has(m.marca.id), tema: this.entorno.tema(), col: this.entorno.colores() });
     this.dibujarAsas(ctx);
     this.dibujarSonda(ctx);
     if (this.dibujo?.activa()) this.dibujo.pintar(ctx, this, this.entorno.colores());
