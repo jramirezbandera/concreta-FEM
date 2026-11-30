@@ -46,6 +46,11 @@ if (!existsSync(ruta) || !statSync(ruta).isFile()) {
   process.exit(2);
 }
 const carpeta = dirname(ruta);
+// Vite, en la carpeta de la app: arrancado desde otra unidad que la del repo (la obra en C: y el repo
+// en D:, lo corriente con `fem visor` y con el MCP), `/@fs/` devuelve el index.html en lugar de los
+// ficheros estáticos, y el núcleo WASM se pide por ahí: «expected magic word 00 61 73 6d, found
+// 3c 21 64 6f». `ruta` ya es absoluta.
+process.chdir(APP);
 
 /** La carpeta del proyecto en /proyecto/ (`servidor.ts`). */
 const servirCarpeta: Plugin = {
