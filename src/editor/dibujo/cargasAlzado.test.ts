@@ -97,7 +97,7 @@ describe("cargas en un alzado", () => {
     const { proyecto: p } = dibujar("puntual", PUNTUAL, [[2, 3]]);
     const modelo = { ...p.modelo, cargas: [...p.modelo.cargas!, ...r.proyecto.modelo.cargas!.map((c) => ({ ...c, id: "Q-9" }))] };
     const c = compilar(modelo);
-    expect(c.diagnosticos.filter((d) => d.nivel === "error")).toEqual([]);
+    expect(c.diagnosticos.filter((d) => d.severidad === "error")).toEqual([]);
   });
 
   it("piezaEnAlzado: un pilar a menos del radio gana a la viga que llega a él", () => {
