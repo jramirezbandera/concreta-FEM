@@ -59,7 +59,7 @@ export function pasoZapata(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerram
     const nuevas: Record<string, ReturnType<typeof zapataNueva>> = {};
     for (const { p } of arrancan(ctx)) {
       const g = geometriaZapata(m, p.id);
-      if (!g || !pilarCimentado(m, p) || armado?.zapatas?.[p.id]) continue;
+      if (!g || !pilarCimentado(m, p) || armado?.zapatas?.[p.id] || enCombinada(armado, p.id)) continue;
       if (g.punto[0] < Math.min(x0, x1) || g.punto[0] > Math.max(x0, x1) || g.punto[1] < Math.min(y0, y1) || g.punto[1] > Math.max(y0, y1)) continue;
       nuevas[p.id] = zapataNueva(g, t, null);
     }
@@ -77,6 +77,8 @@ export function pasoZapata(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerram
   if (motivo) return { estado: e, error: motivo };
   if (!x.g) return { estado: e, error: `La sección de la base de ${x.id} no es rectangular ni circular: su zapata no se comprueba.` };
   if (armado?.zapatas?.[x.id]) return { estado: e, error: `${x.id} ya tiene zapata: elíjala (con Elegir) para cambiarla.` };
+  const zc = enCombinada(armado, x.id);
+  if (zc) return { estado: e, error: `${x.id} está en la zapata combinada ${zc}: sepárela (con Elegir) para darle una aislada.` };
   const z = zapataNueva(x.g, t, q);
   return { estado: ESTADO_INICIAL, hecho: { operacion: operacionZapatas(armado, { [x.id]: z }), etiqueta: `Zapata de ${x.id}`, elegir: [] } };
 }
@@ -85,7 +87,7 @@ export function borradorZapata(_e: EstadoHerramienta, cursor: Vec2 | null, ctx: 
   const q = crudo ?? cursor;
   if (!q) return;
   const x = pilarEn(ctx, q, radio);
-  if (!x?.g || ctx.armado?.zapatas?.[x.id]) return;
+  if (!x?.g || ctx.armado?.zapatas?.[x.id] || enCombinada(ctx.armado, x.id)) return;
   const p = (ctx.modelo.pilares ?? []).find((y) => y.id === x.id);
   if (!p || !pilarCimentado(ctx.modelo, p)) return;
   r.anillos.push(contornoDibujo(x.g, zapataNueva(x.g, plantilla(ctx), q)).contorno);
@@ -98,3 +100,8 @@ export function ayudaZapata(t: PlantillaZapata | undefined): string {
 }
 
 export { nombreZapata };
+
+/** ZC-e: la zapata combinada en la que está un pilar (un pilar con combinada no lleva aislada), o null. */
+function enCombinada(armado: { zapatasCombinadas?: Readonly<Record<string, { pilares: readonly string[] }>> } | undefined, pilar: string): string | null {
+  return Object.entries(armado?.zapatasCombinadas ?? {}).find(([, z]) => z.pilares.includes(pilar))?.[0] ?? null;
+}

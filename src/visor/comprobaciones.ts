@@ -29,10 +29,12 @@ import { datosViga, filasPilarQ, type Esfuerzo } from "./datos.ts";
 import type { Extremo, TramoEnvolvente } from "../agente/consultas.ts";
 import { armadoPropuestoPunzonamiento, pasosPunzonamientos } from "../comprobaciones/punzonamiento.ts";
 import { armadoPropuestoVigas, pasosVigas } from "../comprobaciones/vigas.ts";
-import { armadoPropuestoVigasCimentacion, armadoPropuestoZapatas, contornoZapata, diagnosticoAtado, pasosZapatas } from "../comprobaciones/zapatas.ts";
+import { armadoPropuestoCombinadas, armadoPropuestoVigasCimentacion, armadoPropuestoZapatas, contornoZapata, diagnosticoAtado, pasosZapatas } from "../comprobaciones/zapatas.ts";
 import { completa } from "../comprobaciones/comprobar/zapatas.ts";
 import { demandasZapata } from "../comprobaciones/demandas/zapatas.ts";
-import type { Lindero, VigaCimentacion, Zapata } from "../comprobaciones/armado.ts";
+import type { Lindero, VigaCimentacion, Zapata, ZapataCombinada } from "../comprobaciones/armado.ts";
+import { idCombinada } from "../editor/combinadas.ts";
+import { ejeCombinada } from "../comprobaciones/combinadas.ts";
 import { ANCHO_PROVISIONAL, CANTO_PROVISIONAL, idVigaCimentacion } from "../editor/vigasCimentacion.ts";
 import { datosAtado, porticoVigaCimentacion } from "../comprobaciones/vigasAtado.ts";
 import type { DatosTerreno, ObraProyecto } from "../agente/obra.ts";
@@ -159,7 +161,9 @@ export type ArmadoParte =
    * CO5-j: una viga de cimentación (en la pestaña de las zapatas): la del proyecto, si está (`id`), y
    * los pilares que une. El armado que se edita es la viga entera: su sección (b, h) y su `armado`.
    */
-  | { tipo: "vigasCimentacion"; armado?: VigaCimentacion; id?: string; de: string; a: string };
+  | { tipo: "vigasCimentacion"; armado?: VigaCimentacion; id?: string; de: string; a: string }
+  /** ZC: una zapata combinada (en la pestaña de las zapatas), por su id del proyecto (o el nuevo, si se acaba de proponer al unir). */
+  | { tipo: "zapataCombinada"; armado?: ZapataCombinada; id: string };
 
 /**
  * Lo que mide una parte, para dibujar su armado (`comprobaciones/dibujoArmado.ts`), en mm: la sección
@@ -187,7 +191,13 @@ export type GeometriaParte =
    * CO5-j: una viga de cimentación: su sección (mm), su luz entre las caras de las zapatas (m), los
    * pilares que une, y en planta los ejes de sus pilares y lo que cada zapata tapa de ella (m).
    */
-  | { tipo: "vigasCimentacion"; seccion?: { b: number; h: number }; luz: number; apoyos: [string, string]; clase: "centradora" | "atado"; eje: [Vec2, Vec2]; caras: [number, number]; /** Su pórtico (un vano entre las dos zapatas) y los anclajes de su despiece; sin sección, con una provisional. */ portico: DatosPortico };
+  | { tipo: "vigasCimentacion"; seccion?: { b: number; h: number }; luz: number; apoyos: [string, string]; clase: "centradora" | "atado"; eje: [Vec2, Vec2]; caras: [number, number]; /** Su pórtico (un vano entre las dos zapatas) y los anclajes de su despiece; sin sección, con una provisional. */ portico: DatosPortico }
+  /**
+   * ZC: una zapata combinada: sus pilares en sus ejes (s a lo largo desde el primero, t a lo ancho, y sus
+   * lados ax y ay, m), el ángulo de su eje (grados desde +X) y, con dimensiones, su centro a lo largo y su
+   * contorno en planta (m, globales).
+   */
+  | { tipo: "zapataCombinada"; pilares: { pilar: string; s: number; t: number; ax: number; ay: number }[]; angulo: number; centro?: number; contorno?: Vec2[]; tierras?: number };
 
 /** La ficha de una parte: todas las filas del módulo y su armado, como dato. */
 export interface FichaComprobacion extends ParteComprobada {
@@ -277,7 +287,10 @@ function armadoDe(tipo: TipoComprobacion, id: string, a: ArmadoProyecto | undefi
     // CO5-j: un pilar con una viga de cimentación (centradora o de atado) depende de todas las zapatas y
     // las vigas: la descarga de la centradora entra en la zapata del pilar interior, y la viga va de cara a cara
     const tocado = Object.entries(a?.zapatas ?? {}).some(([p, z]) => !!z?.centradoras?.length && (p === id || z.centradoras.includes(id))) || Object.values(a?.vigasCimentacion ?? {}).some((v) => v.de === id || v.a === id);
-    return tocado ? `${texto(a?.zapatas)}|${texto(a?.vigasCimentacion)}` : texto(a?.zapatas?.[id]);
+    // ZC: un pilar de una zapata combinada depende de ella entera
+    const zc = Object.entries(a?.zapatasCombinadas ?? {}).find(([, z]) => z.pilares.includes(id));
+    const suya = zc ? `|ZC:${zc[0]}:${texto(zc[1])}` : "";
+    return tocado ? `${texto(a?.zapatas)}|${texto(a?.vigasCimentacion)}${suya}` : `${texto(a?.zapatas?.[id])}${suya}`;
   }
   // El punzonamiento, con la armadura de flexión de las losas (cualquiera: no se sabe aquí cuál es la suya)
   return `${texto(a?.punzonamiento?.[id])}|${texto(a?.forjados)}`;
@@ -330,6 +343,12 @@ function fckDe(q: Consultas, seccion: string): number | undefined {
   return m?.tipo === "hormigon" ? m.fck : undefined;
 }
 
+/** ZC: los ejes de una combinada de unos pilares (null si no valen). */
+function ejeDe(ps: readonly { pilar: string; punto: readonly number[]; giro: number; cx: number; cy: number; circular: boolean }[]): { angulo: number; pilares: { pilar: string; s: number; t: number; ax: number; ay: number }[] } | null {
+  const e = ejeCombinada(ps);
+  return e.valido ? { angulo: e.eje.angulo, pilares: e.eje.pilares.map((p) => ({ ...p })) } : null;
+}
+
 /** Dónde, en una fila de una zapata: lo que vale frente a su límite («312 kPa ≤ 250 kPa»). */
 const lugarZapata = (f: { valor?: string; limite?: string }) => (f.valor && f.limite ? `${f.valor} / ${f.limite}` : f.valor);
 
@@ -341,8 +360,60 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
   const recubrimiento = tipo === "zapatas" ? (datos?.recubrimientoZapatas ?? DATOS_ARMADO.recubrimientoZapatas) : (datos?.recubrimiento ?? DATOS_ARMADO.recubrimiento);
   const a_ = (id: string, f: Omit<FichaComprobacion, "recubrimiento">) => (fichas.get(id) ?? fichas.set(id, []).get(id)!).push({ ...f, recubrimiento });
   if (tipo === "zapatas") {
-    const r = yield* pasosZapatas(q, a?.zapatas, obra, { ids, filas: true, ...(a?.vigasCimentacion ? { vigas: a.vigasCimentacion } : {}) });
+    const r = yield* pasosZapatas(q, a?.zapatas, obra, { ids, filas: true, ...(a?.vigasCimentacion ? { vigas: a.vigasCimentacion } : {}), ...(a?.zapatasCombinadas ? { combinadas: a.zapatasCombinadas } : {}) });
     if (!r.valido) return r;
+    // ZC: cada combinada, con su primer pilar pedido (los demás pilares de la combinada no tienen ficha)
+    for (const c of r.valor.combinadas ?? []) {
+      const duena = c.pilares.find((p) => ids.includes(p)) ?? c.pilares[0]!;
+      const filas = (c.filas ?? []).map((f) => filaComun(f, lugarZapata(f)));
+      const d: DatoFicha[] = [{ nombre: "Tipo", valor: `combinada de ${c.pilares.join(", ")}` }, { nombre: "Hormigón", valor: c.hormigon }];
+      if (c.presion) {
+        d.push({ nombre: "Presión sobre el área equivalente", valor: c.presion.qb, unidad: "kPa" });
+        d.push({ nombre: "Presión máxima", valor: c.presion.sigmaMax, unidad: "kPa" });
+        d.push({ nombre: "Tensión admisible", valor: c.presion.tensionAdmisible, unidad: "kPa" });
+        d.push({ nombre: "Combinación de la presión", valor: c.presion.comb });
+      }
+      if (c.rigida !== undefined) d.push({ nombre: "Comportamiento", valor: c.rigida ? "rígida (vuelos ≤ 2h)" : "flexible (algún vuelo > 2h)" });
+      const pil: { pilar: string; s: number; t: number; ax: number; ay: number }[] = [];
+      let angulo = 0;
+      {
+        const D = demandasZapata(q, c.pilares[0]!);
+        const ps = c.pilares.map((p) => demandasZapata(q, p)).flatMap((x) => (x.valido ? [x.valor] : []));
+        if (D.valido && ps.length === c.pilares.length) {
+          const e = ejeDe(ps);
+          if (e) {
+            angulo = e.angulo;
+            pil.push(...e.pilares);
+          }
+        }
+      }
+      const zz = c.zapata;
+      a_(duena, {
+        clave: `ZC:${c.id}`,
+        pieza: c.id,
+        objeto: idCombinada(c.id),
+        parte: `combinada ${c.pilares.join("–")}`,
+        planta: c.planta,
+        origen: c.origen === "sin-zapata" ? "sin-armado" : c.origen,
+        ...(c.texto ? { texto: c.texto } : {}),
+        cumple: c.cumple,
+        aprovechamiento: c.aprovechamiento,
+        ...(c.manda ? { manda: filaComun(c.manda, lugarZapata(c.manda)) } : {}),
+        fallan: fallan(filas),
+        pendientes: c.pendientes.map((x) => (x.comb ? `${x.motivo} (${x.comb})` : x.motivo)),
+        filas,
+        armado: { tipo: "zapataCombinada", ...(zz ? { armado: zz } : {}), id: c.id },
+        datos: d,
+        geometria: {
+          tipo: "zapataCombinada",
+          pilares: pil,
+          angulo,
+          ...(c.centro !== undefined ? { centro: c.centro } : {}),
+          ...(c.contorno ? { contorno: c.contorno } : {}),
+          ...(zz?.tierras !== undefined ? { tierras: zz.tierras } : obra?.terreno?.tierras !== undefined ? { tierras: obra.terreno.tierras } : {}),
+        },
+      });
+    }
     // CO5-j: cada viga de cimentación, con la zapata de su `de` (o de su `a`, si aquél no lleva zapata)
     const todas = new Set(piezasDe(q, tipo));
     const pedidas = new Set(ids);
@@ -628,7 +699,7 @@ export function alDia(s: Sesion, tipo: TipoComprobacion, armado: ArmadoProyecto 
  * (`Atendedor`).
  */
 export function claveAlDia(s: Sesion, tipo: TipoComprobacion, armado: ArmadoProyecto | undefined): string {
-  const suyo = tipo === "pilares" ? [armado?.pilares, armado?.acero] : tipo === "vigas" ? [armado?.vigas, armado?.acero] : tipo === "losas" ? armado?.forjados : tipo === "zapatas" ? [armado?.zapatas, armado?.vigasCimentacion] : [armado?.punzonamiento, armado?.forjados];
+  const suyo = tipo === "pilares" ? [armado?.pilares, armado?.acero] : tipo === "vigas" ? [armado?.vigas, armado?.acero] : tipo === "losas" ? armado?.forjados : tipo === "zapatas" ? [armado?.zapatas, armado?.vigasCimentacion, armado?.zapatasCombinadas] : [armado?.punzonamiento, armado?.forjados];
   return `${tipo}|${texto(suyo)}|${obraClave(s, tipo)}`;
 }
 
@@ -689,7 +760,7 @@ function* pasosAlDiaQ(q: Consultas, tipo: TipoComprobacion, armado: ArmadoProyec
 /** Si el proyecto da algún armado en barras o alguna zapata: sin ello, el informe no lleva las comprobaciones. */
 export function conArmadoComprobable(a: ArmadoProyecto | undefined): boolean {
   const algo = (x: object | undefined) => !!x && Object.keys(x).length > 0;
-  return !!a && (algo(a.pilares) || algo(a.vigas) || algo(a.forjados) || algo(a.punzonamiento) || algo(a.zapatas) || algo(a.vigasCimentacion));
+  return !!a && (algo(a.pilares) || algo(a.vigas) || algo(a.forjados) || algo(a.punzonamiento) || algo(a.zapatas) || algo(a.vigasCimentacion) || algo(a.zapatasCombinadas));
 }
 
 /**
@@ -901,7 +972,7 @@ function diagnosticosZapatas(s: Sesion, fichas: readonly FichaComprobacion[], ar
   const atado = s.q ? diagnosticoAtado(s.q, armado?.zapatas, armado?.vigasCimentacion) : null;
   if (atado) r.push(atado);
   // Dos zapatas que se pisan: no son aisladas
-  const contornos = fichas.flatMap((f) => (f.geometria.tipo === "zapatas" && f.geometria.contorno ? [{ pilar: f.pieza, c: f.geometria.contorno }] : []));
+  const contornos = todas.flatMap((f) => ((f.geometria.tipo === "zapatas" || f.geometria.tipo === "zapataCombinada") && f.geometria.contorno ? [{ pilar: f.pieza, c: f.geometria.contorno }] : []));
   const caja = (c: readonly Vec2[]) => [Math.min(...c.map((p) => p[0])), Math.min(...c.map((p) => p[1])), Math.max(...c.map((p) => p[0])), Math.max(...c.map((p) => p[1]))] as const;
   const solapadas: string[][] = [];
   for (let i = 0; i < contornos.length; i++)
@@ -910,7 +981,7 @@ function diagnosticosZapatas(s: Sesion, fichas: readonly FichaComprobacion[], ar
       if (a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1]) continue;
       if (momentosInterseccion({ contorno: contornos[i]!.c, huecos: [] }, contornos[j]!.c).A > 1e-6) solapadas.push([contornos[i]!.pilar, contornos[j]!.pilar]);
     }
-  if (solapadas.length) r.push({ codigo: "comprobacion/zapatas-solapadas", severidad: "aviso", mensaje: `Se pisan las zapatas de ${solapadas.map((p) => p.join(" y ")).join("; ")}: no son aisladas (hace falta una zapata combinada o una losa, que no se comprueban).`, ids: [...new Set(solapadas.flat())] });
+  if (solapadas.length) r.push({ codigo: "comprobacion/zapatas-solapadas", severidad: "aviso", mensaje: `Se pisan las zapatas de ${solapadas.map((p) => p.join(" y ")).join("; ")}: no son aisladas. Si sus pilares están alineados, únelas en una zapata combinada («Unir» en Modelo, o «Proponer armado», que las une); si no, hace falta una losa.`, ids: [...new Set(solapadas.flat())] });
   return r;
 }
 
@@ -998,6 +1069,8 @@ export function* pasosArmar(s: Sesion, p: PedidoArmar): Generator<ProgresoTarea,
   const con = new Set(p.tipos);
   const de = (tipo: TipoComprobacion) => {
     const todas = new Set(piezasDe(q, tipo));
+    // ZC: una combinada del proyecto, por su id, con las zapatas
+    if (tipo === "zapatas") for (const id of Object.keys(previo?.zapatasCombinadas ?? {})) todas.add(id);
     return p.ids?.length ? p.ids.filter((id) => todas.has(id)) : [...todas];
   };
   const solo = p.soloSinArmado ? { soloSinArmado: true } : {};
@@ -1014,7 +1087,7 @@ export function* pasosArmar(s: Sesion, p: PedidoArmar): Generator<ProgresoTarea,
   /** Los bloques vacíos no se escriben. */
   const limpio = (a: ArmadoProyecto): ArmadoProyecto => {
     const r = { ...a };
-    for (const k of ["pilares", "vigas", "forjados", "punzonamiento", "zapatas", "vigasCimentacion"] as const) if (r[k] && !Object.keys(r[k]!).length) delete r[k];
+    for (const k of ["pilares", "vigas", "forjados", "punzonamiento", "zapatas", "vigasCimentacion", "zapatasCombinadas"] as const) if (r[k] && !Object.keys(r[k]!).length) delete r[k];
     return r;
   };
   /**
@@ -1078,6 +1151,7 @@ export function* pasosArmar(s: Sesion, p: PedidoArmar): Generator<ProgresoTarea,
             ...(p.soloSinArmado ? { conservar: true } : {}),
             ...(p.ids?.length && !p.viga ? { conservarVigas: true } : {}),
             ...(p.viga ? { soloViga: p.viga } : {}),
+            ...(previo?.zapatasCombinadas ? { combinadas: previo.zapatasCombinadas } : {}),
           }),
           tipo,
           k + 1,
@@ -1086,6 +1160,13 @@ export function* pasosArmar(s: Sesion, p: PedidoArmar): Generator<ProgresoTarea,
         if (!r.valido) return r;
         armado.zapatas = armadoPropuestoZapatas(r.valor, previo?.zapatas);
         armado.vigasCimentacion = armadoPropuestoVigasCimentacion(r.valor, previo?.vigasCimentacion);
+        armado.zapatasCombinadas = armadoPropuestoCombinadas(r.valor, previo?.zapatasCombinadas);
+        // ZC: las combinadas (las del proyecto y las que unen aisladas que se pisaban)
+        if (!p.viga)
+          for (const z of r.valor.combinadas ?? [])
+            if (z.origen === "propuesto") propuestas++;
+            else if (z.origen === "proyecto") conservadas++;
+            else sin.push({ clave: `ZC:${z.id}`, motivo: z.pendientes[z.pendientes.length - 1]?.motivo ?? "sin propuesta" });
         diagnosticos.push(...r.diagnosticos);
         if (!p.viga)
           for (const z of r.valor.zapatas)
@@ -1295,6 +1376,38 @@ export function vistaComprobacion(s: Sesion, planta: string, tipo: TipoComprobac
         const c: Vec2 = "anillo" in h ? [h.anillo.reduce((a, q) => a + q[0], 0) / h.anillo.length, h.anillo.reduce((a, q) => a + q[1], 0) / h.anillo.length] : h.centro;
         textos.push({ tipo: "texto", p: c, texto: `${f.pieza} sin zapata`, tamano: 11, ancla: "medio", dy: -12, fondo: true, prioridad: 40, objeto: f.pieza });
       }
+    }
+    // ZC: las combinadas, como las aisladas (por su id de selección)
+    for (const f of r.valor.fichas) {
+      if (f.planta !== planta || f.geometria.tipo !== "zapataCombinada") continue;
+      const g = f.geometria;
+      const clase = claseAprovechamiento(f);
+      const objeto = f.objeto ?? f.pieza;
+      if (!g.contorno) {
+        sinDimensiones++;
+        continue;
+      }
+      usadas.add(clase);
+      debajo.push({ tipo: "poligono", anillos: [g.contorno], estilo: "contorno", relleno: COLOR_APROVECHAMIENTO[clase], objeto });
+      const z = f.armado.tipo === "zapataCombinada" ? f.armado.armado : undefined;
+      if (op.barras && z && z.L !== undefined && z.B !== undefined) {
+        const comoAislada = { B: z.L, L: z.B, ...(z.inferior ? { inferior: z.inferior } : {}) };
+        for (const l of barrasZapata(g.contorno, comoAislada, "inferior", f.recubrimiento)) {
+          conBarras = true;
+          debajo.push({ tipo: "linea", puntos: l, estilo: "armado-inferior", objeto });
+        }
+        // La superior, sólo a lo largo (las de x)
+        if (z.superior)
+          for (const l of barrasZapata(g.contorno, { B: z.L, L: z.B, superior: { x: z.superior, y: z.superior } }, "superior", f.recubrimiento).filter((l) => Math.abs((l[1]![0] - l[0]![0]) * (g.contorno![1]![1] - g.contorno![0]![1]) - (l[1]![1] - l[0]![1]) * (g.contorno![1]![0] - g.contorno![0]![0])) < 1e-6)) {
+            conBarras = true;
+            debajo.push({ tipo: "linea", puntos: l, estilo: "armado-superior", objeto });
+          }
+      }
+      const arriba = g.contorno.reduce((m, q) => (q[1] > m[1] ? q : m), g.contorno[0]!);
+      const c: Vec2 = [g.contorno.reduce((a, q) => a + q[0], 0) / 4, arriba[1]];
+      textos.push({ tipo: "texto", p: c, texto: `${f.pieza} ${valor(f)}`, tamano: 11, ancla: "medio", dy: -4, fondo: true, prioridad: clase === "no-cumple" ? 60 : 50, objeto });
+      if (f.texto) textos.push({ tipo: "texto", p: c, texto: f.texto.split(" · ")[0]!, tamano: 11, ancla: "medio", dy: 10, fondo: true, prioridad: 30, clase: "dato", objeto });
+      if (f.aprovechamiento !== null) extremos.push({ que: `aprovechamiento de la zapata combinada ${f.pieza}${f.manda ? ` (${f.manda.descripcion})` : ""}`, valor: f.aprovechamiento, unidad: "", objeto, punto: c, ...(f.manda?.comb ? { comb: f.manda.comb } : {}) });
     }
     // CO5-j: las vigas de cimentación, de cara a cara de las zapatas (debajo de ellas), del color de su aprovechamiento
     const bandas: Primitiva[] = [];

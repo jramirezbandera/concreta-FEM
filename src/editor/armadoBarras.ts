@@ -136,6 +136,23 @@ export function gruposArmado(p: ArmadoParte): GrupoArmado[] {
       ...parrilla("superior", "Parrilla superior,", true),
     ];
   }
+  if (p.tipo === "zapataCombinada")
+    // ZC: las dimensiones, el centro a lo largo y las armaduras (los pilares, el lindero, el hormigón y las tierras, en Modelo)
+    return [
+      {
+        titulo: "Dimensiones",
+        ruta: "",
+        campos: [
+          { ruta: "L", etiqueta: "L, a lo largo (m)", clase: "m" },
+          { ruta: "B", etiqueta: "B, a lo ancho (m)", clase: "m" },
+          { ruta: "h", etiqueta: "canto (m)", clase: "m" },
+        ],
+      },
+      ...(p.armado?.lindero ? [] : [{ titulo: "Posición", ruta: "", campos: [{ ruta: "centro", etiqueta: "centro desde el primer pilar (m)", clase: "m" as const, opcional: true }] }]),
+      { titulo: "Inferior a lo largo (x)", ruta: "inferior.x", campos: [{ ruta: "inferior.x.diametro", etiqueta: "Ø", clase: "diametro" as const }, { ruta: "inferior.x.separacion", etiqueta: "cada (mm)", clase: "mm" as const }] },
+      { titulo: "Inferior a lo ancho (y)", ruta: "inferior.y", campos: [{ ruta: "inferior.y.diametro", etiqueta: "Ø", clase: "diametro" as const }, { ruta: "inferior.y.separacion", etiqueta: "cada (mm)", clase: "mm" as const }] },
+      { titulo: "Superior a lo largo", ruta: "superior", opcional: true, campos: [{ ruta: "superior.diametro", etiqueta: "Ø", clase: "diametro" as const }, { ruta: "superior.separacion", etiqueta: "cada (mm)", clase: "mm" as const }] },
+    ];
   if (p.tipo === "vigasCimentacion")
     // CO5-j: la sección y el armado corrido de la viga (los pilares que une y si es centradora, en Modelo)
     return [
@@ -302,6 +319,14 @@ export function ponerArmado(previo: ArmadoProyecto | undefined, tipo: TipoCompro
     const posicion = { de: previa?.de ?? p.armado.de, a: previa?.a ?? p.armado.a, ...(previa?.material !== undefined ? { material: previa.material } : {}) };
     if (valor) b[id] = { ...valor, ...posicion };
     else if (previa) b[id] = posicion;
+  } else if (tipo === "zapatas" && p.armado?.tipo === "zapataCombinada" && p.armado.id) {
+    // ZC: la combinada; quitar su armado deja sus pilares, su lindero, su hormigón y sus tierras (son de Modelo)
+    const b = (a.zapatasCombinadas ??= {}) as unknown as Record<string, Record<string, unknown>>;
+    const previa = b[p.armado.id];
+    const posicion = previa ? Object.fromEntries(Object.entries(previa).filter(([k]) => POSICION_COMBINADA.includes(k))) : {};
+    const limpia = valor ? Object.fromEntries(Object.entries(valor).filter(([, v]) => !(v && typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length))) : null;
+    if (limpia) b[p.armado.id] = { ...limpia, ...posicion };
+    else if (Object.keys(posicion).length) b[p.armado.id] = posicion;
   } else if (tipo === "zapatas") {
     // CO5: quitar una zapata deja su posición (linderos, vigas centradoras, hormigón y tierras), que es de Modelo
     const b = (a.zapatas ??= {}) as Record<string, unknown>;
@@ -321,9 +346,12 @@ export function ponerArmado(previo: ArmadoProyecto | undefined, tipo: TipoCompro
     while (lista.length && lista[lista.length - 1] === null) lista.pop();
     if (!lista.length) delete b[p.pieza];
   }
-  for (const k of ["pilares", "vigas", "forjados", "punzonamiento", "zapatas", "vigasCimentacion"] as const) if (a[k] && !Object.keys(a[k]!).length) delete a[k];
+  for (const k of ["pilares", "vigas", "forjados", "punzonamiento", "zapatas", "vigasCimentacion", "zapatasCombinadas"] as const) if (a[k] && !Object.keys(a[k]!).length) delete a[k];
   return a;
 }
+
+/** ZC: lo de una combinada que no es su armado: sus pilares, su lindero, su hormigón y sus tierras (se editan en Modelo). */
+export const POSICION_COMBINADA: readonly string[] = ["pilares", "lindero", "material", "tierras"];
 
 /** CO5: lo de una zapata que no es su armado: su posición, su hormigón y sus tierras (se editan en Modelo; quitar el armado los deja). */
 export const POSICION_ZAPATA: readonly string[] = ["linderos", "centradoras", "material", "tierras"];

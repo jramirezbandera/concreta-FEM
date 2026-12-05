@@ -47,7 +47,7 @@ import { AvisoDesactualizado, Cabecera, Fila, filaElegible, ListaDiagnosticos, S
 import { useVisor } from "../contexto.ts";
 import { fmt, plural, textoApp } from "../fmt.ts";
 import { usePedido } from "../sesion/usePedido.ts";
-import { CroquisLosa, CroquisPilar, CroquisPunzonamiento, CroquisViga, CroquisZapata } from "../editor/CroquisArmado.tsx";
+import { CroquisLosa, CroquisPilar, CroquisPunzonamiento, CroquisViga, CroquisZapata, CroquisCombinada } from "../editor/CroquisArmado.tsx";
 import { abrirGestor } from "../editor/referencia.tsx";
 import { DespiecePortico, type EstadoVano } from "../editor/DespiecePortico.tsx";
 import { FormAcero } from "../editor/FormAcero.tsx";
@@ -109,7 +109,7 @@ const NOMBRE_TIPO: Record<TipoComprobacion, string> = {
 };
 
 /** CO5-j: una viga de cimentación va en la pestaña de las zapatas, con su nombre. */
-const nombreTipo = (tipo: TipoComprobacion, f: FichaComprobacion): string => (f.armado.tipo === "vigasCimentacion" ? "Viga de cimentación" : esBarra(f) ? "Barra" : NOMBRE_TIPO[tipo]);
+const nombreTipo = (tipo: TipoComprobacion, f: FichaComprobacion): string => (f.armado.tipo === "vigasCimentacion" ? "Viga de cimentación" : f.armado.tipo === "zapataCombinada" ? "Zapata combinada" : esBarra(f) ? "Barra" : NOMBRE_TIPO[tipo]);
 /** Fase AE: una barra entre dos niveles, que va en la pestaña de las vigas sin pórtico ni vanos. */
 const esBarra = (p: { parte: string }): boolean => p.parte.startsWith("barra ");
 
@@ -130,7 +130,7 @@ function armadoDe(tipo: TipoComprobacion, a: ArmadoProyecto | undefined): Armado
             ? { forjados: a.forjados }
             : {}
           : tipo === "zapatas"
-            ? { ...(a.zapatas ? { zapatas: a.zapatas } : {}), ...(a.vigasCimentacion ? { vigasCimentacion: a.vigasCimentacion } : {}) }
+            ? { ...(a.zapatas ? { zapatas: a.zapatas } : {}), ...(a.vigasCimentacion ? { vigasCimentacion: a.vigasCimentacion } : {}), ...(a.zapatasCombinadas ? { zapatasCombinadas: a.zapatasCombinadas } : {}) }
           : {
               ...(a.forjados ? { forjados: a.forjados } : {}),
               ...(a.punzonamiento ? { punzonamiento: a.punzonamiento } : {}),
@@ -239,7 +239,7 @@ function Comprobacion3D({ tipo, armado, datos, obraZapatas }: { tipo: Exclude<Ti
     () => (r.datos ? { clase: r.datos.clase, colores: COLORES_CLASES, leyenda: { leyenda: r.datos.leyenda, tituloLeyenda: r.datos.tituloLeyenda, notas: [...r.datos.notas, "El color va en el sólido: en alámbrico no se ve."] } } : { clase: SIN_CLASES, colores: COLORES_CLASES, leyenda: { leyenda: [], notas: [] }, cargando: r.cargando }),
     [r.datos, r.cargando],
   );
-  return <Fuente3DModelo elegibles={ELEGIBLES[tipo]} clases={clases} zapatas={armado?.zapatas ?? {}} vigasCimentacion={armado?.vigasCimentacion ?? {}} />;
+  return <Fuente3DModelo elegibles={ELEGIBLES[tipo]} clases={clases} zapatas={armado?.zapatas ?? {}} vigasCimentacion={armado?.vigasCimentacion ?? {}} zapatasCombinadas={armado?.zapatasCombinadas ?? {}} />;
 }
 
 function estadoDe(p: ParteComprobada): {
@@ -266,6 +266,7 @@ function Croquis({ ficha, armado, activo, grande, esfuerzos }: { ficha: FichaCom
   if (g.tipo === "vigas") return <CroquisViga g={g} armado={armado} recubrimiento={rec} activo={activo} {...(grande ? { grande } : {})} />;
   if (g.tipo === "losas") return <CroquisLosa g={g} armado={armado} recubrimiento={rec} activo={activo} />;
   if (g.tipo === "zapatas") return <CroquisZapata g={g} armado={armado} recubrimiento={rec} activo={activo} />;
+  if (g.tipo === "zapataCombinada") return <CroquisCombinada g={g} armado={armado} recubrimiento={rec} activo={activo} />;
   if (g.tipo === "vigasCimentacion") {
     // CO5-j: como un vano de viga, entre las caras de las zapatas, con la sección y el armado que se están escribiendo
     const [b, h] = [armado?.b, armado?.h];
@@ -1059,7 +1060,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
   const entero = ed?.proyecto.armado;
   // El armado con el que se comprueba y se dibuja: con una propuesta en marcha, lo propuesto hasta ahora
   const vigente = enCurso?.armado ?? entero;
-  const armado = useMemo(() => armadoDe(tipo, vigente), [tipo, vigente?.pilares, vigente?.vigas, vigente?.forjados, vigente?.punzonamiento, vigente?.zapatas, vigente?.vigasCimentacion]); // eslint-disable-line react-hooks/exhaustive-deps -- sólo los bloques del tipo
+  const armado = useMemo(() => armadoDe(tipo, vigente), [tipo, vigente?.pilares, vigente?.vigas, vigente?.forjados, vigente?.punzonamiento, vigente?.zapatas, vigente?.vigasCimentacion, vigente?.zapatasCombinadas]); // eslint-disable-line react-hooks/exhaustive-deps -- sólo los bloques del tipo
   const activo = !proyecto.desactualizado;
   /** El tipo que se mira se está proponiendo y aún no ha acabado: su tabla y su planta esperan (no se comprueba con el armado de antes). */
   const proponiendose = !!enCurso && enCurso.tipos.includes(tipo) && !enCurso.hechos.includes(tipo);

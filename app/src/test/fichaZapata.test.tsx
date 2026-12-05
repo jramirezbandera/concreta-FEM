@@ -7,11 +7,11 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { edificioZapatas } from "../../../validacion/co/modelosZapatas.ts";
 import { VERSION_ESQUEMA, type Proyecto } from "../../../src/agente/proyecto.ts";
-import type { Zapata } from "../../../src/comprobaciones/armado.ts";
+import type { Zapata, ZapataCombinada } from "../../../src/comprobaciones/armado.ts";
 import type { Operacion } from "../../../src/editor/operaciones.ts";
 import { idZapata } from "../../../src/editor/zapatas.ts";
 import { ContextoVisor } from "../contexto.ts";
-import { FichaZapatas } from "../editor/FichaZapata.tsx";
+import { FichaCombinada, FichaZapatas } from "../editor/FichaZapata.tsx";
 
 const modelo = edificioZapatas({ sinImperfeccion: true });
 const [P1, P2, P3] = modelo.pilares!.map((p) => p.id);
@@ -66,5 +66,45 @@ describe("varias zapatas en Propiedades", () => {
     expect(editar).toHaveBeenCalledTimes(1);
     const z = zapatasDe(editar.mock.calls[0]![0]);
     for (const p of [P1!, P2!, P3!]) expect(z[p]).toEqual({ B: 1.8, L: 1.8, h: 0.6 });
+  });
+});
+
+describe("ZC: unir y la ficha de una combinada", () => {
+  it("«Unir en una combinada» con dos zapatas alineadas: un paso, y elige la combinada", () => {
+    const editar = montar({ [P1!]: {}, [P2!]: {} }, [P1!, P2!]);
+    fireEvent.click(screen.getByRole("button", { name: /Unir en una combinada/ }));
+    expect(editar).toHaveBeenCalledTimes(1);
+    const a = (editar.mock.calls[0]![0] as { op: "armado"; armado: { zapatasCombinadas: Record<string, ZapataCombinada>; zapatas?: object } }).armado;
+    expect(a.zapatasCombinadas).toEqual({ ZC1: { pilares: [P1, P2] } });
+    expect(a.zapatas).toBeUndefined();
+  });
+
+  it("la ficha: medidas juntas, lindero, separar", () => {
+    const proyecto: Proyecto = { esquema: VERSION_ESQUEMA, modelo, armado: { zapatasCombinadas: { ZC1: { pilares: [P1!, P2!], centro: 3 } } } };
+    const editar = vi.fn((_o: Operacion, _e: string) => ({ ok: true as const }));
+    const setElegidos = vi.fn();
+    const visor = { proyecto: { edicion: { proyecto, editar } }, planta: "CIM", setPlanta() {}, seleccion: "ZC1/ZC", setSeleccion() {}, elegidos: ["ZC1/ZC"], setElegidos, espacio: "modelo", modo: null, irA() {}, tablaPedida: null, pedirTabla() {} };
+    render(
+      <ContextoVisor.Provider value={visor as never}>
+        <FichaCombinada id="ZC1/ZC" />
+      </ContextoVisor.Provider>,
+    );
+    expect(screen.getByRole("region", { name: "Zapata combinada ZC1" })).toBeTruthy();
+    const campo = (n: string) => screen.getByLabelText(n) as HTMLInputElement;
+    for (const [n, v] of [["L", "8"], ["B", "2"]] as const) {
+      fireEvent.change(campo(n), { target: { value: v } });
+      fireEvent.blur(campo(n));
+    }
+    expect(editar).not.toHaveBeenCalled();
+    fireEvent.change(campo("h"), { target: { value: "0,8" } });
+    fireEvent.blur(campo("h"));
+    const comb = (i: number) => (editar.mock.calls[i]![0] as { op: "armado"; armado: { zapatasCombinadas?: Record<string, ZapataCombinada>; zapatas?: Record<string, Zapata> } }).armado;
+    expect(comb(0).zapatasCombinadas!.ZC1).toEqual({ pilares: [P1, P2], centro: 3, L: 8, B: 2, h: 0.8 });
+    // Con lindero, sin centro
+    fireEvent.click(screen.getByRole("radio", { name: `En ${P1}` }));
+    expect(comb(1).zapatasCombinadas!.ZC1).toEqual({ pilares: [P1, P2], lindero: "inicio" });
+    fireEvent.click(screen.getByRole("button", { name: /Separar/ }));
+    expect(comb(2)).toEqual({ zapatas: { [P1!]: {}, [P2!]: {} } });
+    expect(setElegidos).toHaveBeenCalledWith([`${P1}/Z`, `${P2}/Z`]);
   });
 });

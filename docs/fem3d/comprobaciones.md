@@ -1379,7 +1379,7 @@ De la prueba de uso del usuario con la vivienda: «las da de 40 cm de espesor, l
 
 **Varias a la vez en Modelo** (`comunZapatas`, `zapatasCambiadas` y `linderosDeTipo` en `src/editor/zapatas.ts`; `FichaVarias` en `app/src/editor/FichaZapata.tsx`): con varias zapatas elegidas, Propiedades da lo que tienen en común —el tipo y el lindero (o la esquina), B, L y h, el hormigón y las tierras— con «varios» donde no lo es, y lo que se escribe va a todas en un paso de deshacer. Cambiar el tipo conserva el lindero que cada una tenía. Las medidas de cada zapata siguen yendo juntas: un canto escrito a zapatas sin medidas espera a B y L. Las vigas centradoras son de cada pilar: se eligen con una sola.
 
-**Solapadas:** sigue el aviso `comprobacion/zapatas-solapadas`; cada una se comprueba como aislada. Que formen una sola es la zapata combinada, que no hay en Concreta (ni `isolatedFooting` ni `pileCap` la cubren): es código propio con su oráculo, como las vigas centradoras (§8.35). **Plan, por decidir por el usuario:**
+**Solapadas:** sigue el aviso `comprobacion/zapatas-solapadas`; cada una se comprueba como aislada. Que formen una sola es la zapata combinada, que no hay en Concreta (ni `isolatedFooting` ni `pileCap` la cubren): es código propio con su oráculo, como las vigas centradoras (§8.35). **Plan, decidido por el usuario el mismo día como se recomendaba y hecho en §8.38:**
 
 - **ZC-a, cuándo se forma:** (recomendada) «Proponer» une en una combinada las aisladas propuestas que se pisan o quedan a menos de 10 cm, y en Modelo, con varias zapatas elegidas, «Unir» las une a mano; o sólo a mano.
 - **ZC-b, qué pilares:** (recomendada) primero dos pilares; tres o más, sólo si están alineados (a menos de 15° de la recta del primero al último); en L o en grupo, una losa.
@@ -1388,6 +1388,31 @@ De la prueba de uso del usuario con la vivienda: «las da de 40 cm de espesor, l
 - **ZC-e, el dato:** `armado.zapatasCombinadas.<id> = { pilares, B?, L?, h?, desplazamiento?, linderos?, material?, tierras?, inferior?, superior?, transversal? }`, fuera del modelo como las aisladas; un pilar con combinada no lleva aislada.
 
 **Validación:** `armar/zapatas.test.ts` (lo propuesto es rígido salvo con aviso; con un canto menos, no cumple o es flexible; con `zapatasRigidas: false`, el menor que cumple, flexible en ese caso; la de esquina, flexible con su aviso), `src/editor/zapatas.test.ts` (lo común, el cambio a todas y su operación, que valida) y `app/src/test/fichaZapata.test.tsx` (la ficha de varias). Pasan las pruebas de comprobaciones, editor, agente y las del worker de comprobaciones (1 749). Sin pasar los bancos de Chrome.
+
+### 8.38 ZC, la zapata combinada (2026-12-05)
+
+**Decididas por el usuario** ZC-a…ZC-e como se recomendaban (§8.37). Es código propio (`src/comprobaciones/combinadas.ts`): el módulo de zapatas de Concreta sólo se usa para lo del terreno, que no depende de la forma.
+
+- **Dónde va (ZC-e):** `armado.zapatasCombinadas.<id>` = `{ pilares, L?, B?, h?, centro?, lindero?, material?, tierras?, inferior?: { x, y }, superior? }` (m y mm), fuera del modelo y de la huella como las aisladas. Un pilar con combinada no lleva aislada (es un error del proyecto). El cálculo sigue con las bases empotradas.
+- **Qué pilares (ZC-b):** dos o más, en la misma planta, alineados a menos de 15° de la recta del primero al último (`ejeCombinada`); si no, una losa.
+- **Ejes y forma (ZC-c):** x a lo largo, del primer pilar al último; y a lo ancho. L va según x y B, a lo ancho. El centro a lo largo es la resultante de G + Q característica (`centro` lo fija, en m desde el eje del primer pilar). `lindero: "inicio" | "fin"` la enrasa con la cara de fuera del pilar de ese extremo. Los lados del pilar se proyectan sobre los ejes de la zapata, también girado.
+- **El cálculo (ZC-d), rígida:**
+  - la presión lineal bajo la resultante de cada combinación: GEO para el terreno (con el módulo de zapatas: presión, excentricidad, vuelco y deslizamiento) y ELU para el hormigón;
+  - rígida frente al terreno (ACI 336.2R, Hetényi: luces ≤ 1,75/λ y vuelos ≤ 0,88/λ, con k el balasto de `obra.terreno.balasto` o, sin él, 120·σadm), fila `rigidez-terreno`;
+  - a lo largo, una viga con las cargas de los pilares y la presión hacia arriba: flexión inferior y superior (sin superior, el Mfis del hormigón en masa), cortante a un canto útil de las caras (no en vuelos rígidos) y el despegue en ELU;
+  - a lo ancho, bajo cada pilar, una banda de c + h: biela y tirante si vuela ≤ 2h, flexión y cortante si no;
+  - el punzonamiento de cada pilar, con su perímetro recortado por los bordes (abierto en un lindero), y la biela en su cara;
+  - las cuantías mínimas, las separaciones y los anclajes (a lo largo con el vuelo mayor y σ del momento en el vuelo; si recta no cabe y con patilla sí, fila informativa).
+- **Proponer (ZC-a):** «Proponer» (y `fem armar`) une en una combinada las aisladas propuestas que se pisan o quedan a menos de 10 cm (`UNIR_A_MENOS_DE`), si sus pilares están alineados y no llevan centradoras; si no, avisa (`comprobacion/zapatas-sin-unir`) y se quedan aisladas solapadas. La combinada propuesta es la de menos hormigón de la tabla de largos y cantos que cumple y es rígida; si ninguna rígida vale, la flexible con aviso. Una combinada escrita sin medidas, igual.
+- **En Modelo:** con varias zapatas elegidas, «Unir en una combinada» (`unirZapatas`: quita sus aisladas y las centradoras que iban a esos pilares; pasa el hormigón y las tierras si son comunes, y el lindero de un extremo); la combinada se elige (`<id>/ZC`), Supr la quita y Propiedades (`FichaCombinada`) da sus pilares, el lindero o el centro, las medidas (juntas, vacías las propone Comprobación), el hormigón, las tierras, «Separar» (cada pilar vuelve a una aislada sin medidas) y «Quitar». La herramienta Zapata no pone aislada a un pilar de una combinada. Se dibuja en planta («ZC1 · L × B × h»; sin medidas, un contorno provisional), en el alzado y en el 3D sólido.
+- **En Comprobación · Zapatas:** su fila (`ZC:<id>`), la planta, el alzado y el 3D por aprovechamiento, el banco con su croquis (planta con los pilares y las barras, y la sección a lo ancho) y el formulario (L, B, h, centro e inferior y superior), y «Proponer».
+- **CLI:** `fem comprobar` y `fem armar` dan `zapatasCombinadas` (con su resumen); con ids detrás, también el de una combinada; `--escribir` guarda las propuestas y quita las aisladas que sustituyen.
+
+**Medido** (edificio de 3 × 3 pilares de CO5, 250 kPa): P1–P2 (6 m), 6,80 × 1,55 × 0,85 con inferior Ø16/175 a lo largo y Ø12/100 a lo ancho y superior Ø16/125 (manda la flexión superior entre pilares, 0,995); P1–P2–P3 (12 m), 12,80 × 1,70 × 0,75 (manda el cortante a lo largo, 0,996). Unos 2,5–3 s por combinada propuesta (16 llamadas al módulo de terreno).
+
+**Validación:** `src/comprobaciones/combinadas.test.ts`, frente al oráculo independiente `validacion/co/oraculo_combinada.py` (`oraculo-combinada.json`: resultante y presión a 1e-7, M y V a lo largo a 1e-9, la banda transversal a 1e-6, MRd a ≤ 1,5 %, VRd,c a 1e-9 y el punzonamiento a ≤ 0,2 %); en el edificio, lo propuesto cumple y es rígido y con un canto menos no; girado 90°, los mismos aprovechamientos; con el sismo, nunca menos; unir al proponer y no unir en L. `src/editor/combinadas.test.ts` (unir, separar, cambiar, la geometría del editor es la de las comprobaciones y la herramienta Zapata), `src/visor/comprobaciones.test.ts` (la fila y la ficha del worker son las de `fem comprobar`) y `app/src/test/fichaZapata.test.tsx` (Unir y la ficha). Sin pasar los bancos de Chrome.
+
+**Por confirmar por el usuario:** el balasto por defecto de la rigidez (120·σadm, sólo para esa fila), la banda transversal de c + h y los 10 cm para unir.
 
 ### 8.39 Los diámetros de obra y la base de las losas escrita en el forjado (2026-12-05)
 
@@ -1438,7 +1463,7 @@ De la prueba de uso del usuario con la vivienda: «las da de 40 cm de espesor, l
 
 ## 9. Fuera de esta fase
 
-- Lo de CO-b: acero, muros, viguetas, encepados y zapatas combinadas.
+- Lo de CO-b: acero, muros, viguetas y encepados (las zapatas combinadas, hechas en §8.38).
 - Las reglas de armado sismorresistente del capítulo 4 de la NCSE-02 (ductilidad).
 - M01/M02 en los pilares (el momento equivalente y C = 1,7 − rm), las esperas y los anclajes entre piezas (agrupar pilares, hecho en §8.4).
 - El escalón de un desnivel como comprobación de armado (DN-g).

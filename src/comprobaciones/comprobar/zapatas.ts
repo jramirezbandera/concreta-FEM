@@ -79,6 +79,8 @@ export interface DatosZapata {
   tierras: number;
   /** Al proponer: sólo zapatas rígidas (vuelo ≤ 2h). Sin él, sí (`DATOS_ARMADO.zapatasRigidas`). */
   rigidas?: boolean;
+  /** Fase ZC: el módulo de balasto del terreno, kN/m³ (la rigidez de una combinada frente a él); sin él, 120·σadm. */
+  balasto?: number;
 }
 
 /** Una viga centradora: el pilar al que va y su luz (m) proyectada; y, como información, lo más que lleva en ELU. */
@@ -160,7 +162,7 @@ export const completa = (z: Zapata | undefined): z is ZapataCompleta => !!z && z
  * Los datos de la zapata: el hormigón (el suyo, el de la obra o HA-25), el acero y el recubrimiento
  * de la obra, y el terreno.
  */
-export function datosZapata(fck: number, armado: DatosArmado | undefined, terreno: { tensionAdmisible?: number; tensionAdmisibleSismo?: number; pesoEspecifico?: number; rozamiento?: number; tierras?: number } | undefined, tierras?: number): DatosZapata {
+export function datosZapata(fck: number, armado: DatosArmado | undefined, terreno: { tensionAdmisible?: number; tensionAdmisibleSismo?: number; pesoEspecifico?: number; rozamiento?: number; tierras?: number; balasto?: number } | undefined, tierras?: number): DatosZapata {
   return {
     fck,
     fyk: armado?.fyk ?? DATOS_ARMADO.fyk,
@@ -171,6 +173,7 @@ export function datosZapata(fck: number, armado: DatosArmado | undefined, terren
     rozamiento: terreno?.rozamiento ?? 0.5,
     tierras: tierras ?? terreno?.tierras ?? 0,
     rigidas: armado?.zapatasRigidas ?? DATOS_ARMADO.zapatasRigidas,
+    ...(terreno?.balasto !== undefined ? { balasto: terreno.balasto } : {}),
   };
 }
 

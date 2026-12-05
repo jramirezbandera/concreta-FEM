@@ -11,7 +11,8 @@ import { momentosInterseccion } from "../compilador/poligonos.ts";
 import type { Vec2 } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { ObraProyecto } from "../agente/obra.ts";
-import { contornoZapata, DATOS_ARMADO, salida, textoVigaCimentacion, textoZapata, tipoZapata, vigaEntre, type VigaCimentacion, type Zapata } from "./armado.ts";
+import { contornoZapata, DATOS_ARMADO, salida, textoVigaCimentacion, textoZapata, textoZapataCombinada, tipoZapata, vigaEntre, type VigaCimentacion, type Zapata, type ZapataCombinada } from "./armado.ts";
+import { combinadaCompleta, comprobarCombinada, contornoCombinada, demandasCombinada, ejeCombinada, gruposSolapados, ordenarAlineados, proponerCombinada, type ComprobacionCombinada, type PilarCombinada } from "./combinadas.ts";
 import { proponerZapata } from "./armar/zapatas.ts";
 import { completa, comprobarZapata, datosZapata, descargasPorCaso, limiteDe, valorDe, type CentradoraZapata, type ComprobacionZapata, type FilaZapata, type OtroPilar } from "./comprobar/zapatas.ts";
 import { demandasZapata, pilaresConZapata, type CargaZapata, type CargasZapata, type DemandasZapata } from "./demandas/zapatas.ts";
@@ -101,12 +102,42 @@ export interface VigaCimentacionComprobada {
   fck: number;
 }
 
+/** ZC: una zapata combinada comprobada. */
+export interface CombinadaComprobada {
+  /** El del proyecto o, si se propone al unir aisladas que se pisan (ZC-a), el nuevo («ZC1»…). */
+  id: string;
+  pilares: string[];
+  planta: string;
+  origen: "proyecto" | "propuesto" | "sin-zapata";
+  zapata?: ZapataCombinada;
+  /** «6,80 × 1,70 × 0,75 · inf. x Ø16/200, y Ø16/200 · sup. Ø25/275». */
+  texto?: string;
+  hormigon: string;
+  cumple: boolean;
+  aprovechamiento: number | null;
+  manda?: FilaResumenZapata;
+  fallan: number;
+  pendientes: { motivo: string; comb?: string }[];
+  presion?: ComprobacionCombinada["presion"];
+  rigida?: boolean;
+  filas?: FilaResumenZapata[];
+  probados?: number;
+  /** Con dimensiones: el rectángulo en planta y su centro a lo largo (m desde el primer pilar). */
+  contorno?: [number, number][];
+  centro?: number;
+  /** ZC-a: une las aisladas propuestas de sus pilares, que se pisaban (y se quitan de `zapatas`). */
+  une?: true;
+}
+
 export interface ComprobacionZapatas {
   zapatas: ZapataComprobada[];
   resumen: { zapatas: number; cumplen: number; noCumplen: number; sinZapata: number; pendientes: number; llamadas: number };
   /** CO5-j: las vigas de cimentación (sólo si hay alguna). */
   vigas?: VigaCimentacionComprobada[];
   resumenVigas?: { vigas: number; centradoras: number; cumplen: number; noCumplen: number; sinViga: number };
+  /** ZC: las zapatas combinadas (sólo si hay alguna). */
+  combinadas?: CombinadaComprobada[];
+  resumenCombinadas?: { combinadas: number; cumplen: number; noCumplen: number; sinZapata: number };
 }
 
 export interface OpcionesZapatas {
@@ -124,6 +155,10 @@ export interface OpcionesZapatas {
   conservarVigas?: boolean;
   /** Al proponer: sólo la viga entre estos dos pilares (las zapatas y las demás vigas, las del proyecto). */
   soloViga?: readonly [string, string];
+  /** ZC: las zapatas combinadas del proyecto (`armado.zapatasCombinadas`); sus pilares no llevan aislada. */
+  combinadas?: Record<string, ZapataCombinada>;
+  /** ZC-a: al proponer, unir en una combinada las aisladas propuestas que se pisan o quedan a menos de 10 cm, si están alineadas (por defecto, sí). */
+  unir?: boolean;
 }
 
 /** CO5-j: lo que descarga una viga centradora en su pilar interior; con `casos`, por caso base (CO5-j6). */
@@ -211,10 +246,10 @@ const fila = (f: FilaZapata): FilaResumenZapata => ({
 });
 
 /** Las filas de agotamiento (las demás son reglas de armado: se cumplen o no). */
-const AGOTAMIENTO = /^(bearing|overturn-|sliding|biela-tirante-|flexion-|cortante-|punzonamiento|armado-sup-|traccion-sup-)/;
+const AGOTAMIENTO = /^(bearing|overturn-|sliding|biela-tirante-|flexion-|cortante-|punzonamiento|armado-sup-|traccion-sup-|transversal-|rigidez-|despegue-)/;
 
 /** La fila que manda: la que falla, si falla alguna; si no, la de agotamiento de mayor aprovechamiento. */
-function manda(c: ComprobacionZapata): FilaZapata | undefined {
+function manda(c: { filas: readonly FilaZapata[] }): FilaZapata | undefined {
   let m: FilaZapata | undefined;
   const peso = (f: FilaZapata) => (f.estado === "fail" ? 2 : !f.informativa && AGOTAMIENTO.test(f.id) ? 1 : 0);
   for (const f of c.filas) if (!m || peso(f) > peso(m) || (peso(f) === peso(m) && f.aprovechamiento > m.aprovechamiento)) m = f;
@@ -231,11 +266,14 @@ export function comprobarZapatas(q: Consultas, zapatas: Record<string, Zapata> |
 /** `comprobarZapatas`, por pasos (`pasos.ts`): avisa tras cada zapata. */
 export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | undefined, obra: ObraProyecto | undefined, op: OpcionesZapatas = {}): Generator<Paso, Respuesta<ComprobacionZapatas>> {
   const todos = pilaresConZapata(q);
-  const ids = op.ids ? todos.filter((id) => op.ids!.includes(id)) : todos;
+  // ZC-e: un pilar con combinada no lleva aislada
+  const enCombinada = new Set(Object.values(op.combinadas ?? {}).flatMap((z) => z?.pilares ?? []));
+  const ids = (op.ids ? todos.filter((id) => op.ids!.includes(id)) : todos).filter((id) => !enCombinada.has(id));
+  const combinadasPedidas = Object.entries(op.combinadas ?? {}).filter(([id, z]) => !op.ids || op.ids.includes(id) || (z?.pilares ?? []).some((p) => op.ids!.includes(p)));
   const diagnosticos: Diagnostico[] = [];
   const resumen = { zapatas: 0, cumplen: 0, noCumplen: 0, sinZapata: 0, pendientes: 0, llamadas: 0 };
   const lista: ZapataComprobada[] = [];
-  if (!ids.length) return { valido: true, valor: { zapatas: lista, resumen }, diagnosticos };
+  if (!ids.length && !combinadasPedidas.length) return { valido: true, valor: { zapatas: lista, resumen }, diagnosticos };
   const terreno = obra?.terreno;
   const armado = obra?.armado;
   const materiales = new Map(q.fisico.materiales.map((m) => [m.id, m]));
@@ -362,6 +400,98 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
   // En el orden de los pilares, no en el de las centradoras
   const puesto = new Map(ids.map((id, i) => [id, i]));
   lista.sort((x, y) => puesto.get(x.pilar)! - puesto.get(y.pilar)!);
+
+  // ─── ZC: las zapatas combinadas ────────────────────────────────────────────────────────────────
+  const combinadas: CombinadaComprobada[] = [];
+  const usadas = new Set(Object.keys(op.combinadas ?? {}));
+  const idZC = (): string => {
+    for (let n = 1; ; n++) if (!usadas.has(`ZC${n}`)) return usadas.add(`ZC${n}`), `ZC${n}`;
+  };
+  const porUnir: [string, ZapataCombinada][] = [];
+  /** Las aisladas que se pisan y no se han unido (no alineadas, con centradoras, con un lindero que no es de un extremo): para el aviso. */
+  const sinUnir: string[][] = [];
+  if (op.proponer && (op.unir ?? true) && !op.soloViga) {
+    const candidatos = contornos.filter((c) => {
+      const z = lista.find((x) => x.pilar === c.pilar);
+      return z?.origen === "propuesto" && !z.zapata?.centradoras?.length && !llegan.has(c.pilar);
+    });
+    for (const g of gruposSolapados(candidatos, separacionPoligonos)) {
+      const ps = ordenarAlineados(g.map((p) => pilarCombinada(hechos.get(p)!.D)));
+      const lindero = ejeCombinada(ps).valido ? linderoDeGrupo(ps, (p) => hechos.get(p)?.zapata) : null;
+      if (lindero === null) sinUnir.push(ps.map((p) => p.pilar));
+      else porUnir.push([idZC(), { pilares: ps.map((p) => p.pilar), ...(lindero ? { lindero } : {}) }]);
+    }
+  }
+  const quitar = (pilares: readonly string[]) => {
+    for (const p of pilares) {
+      const i = lista.findIndex((z) => z.pilar === p);
+      if (i >= 0) lista.splice(i, 1);
+      const j = contornos.findIndex((c) => c.pilar === p);
+      if (j >= 0) contornos.splice(j, 1);
+    }
+  };
+  const totalZC = combinadasPedidas.length + porUnir.length;
+  for (const [id, previa, nueva] of [...combinadasPedidas.map(([i, z]) => [i, z, false] as const), ...porUnir.map(([i, z]) => [i, z, true] as const)]) {
+    const h = hormigon(previa.material !== undefined ? { material: previa.material } : undefined);
+    if (h.defecto) porDefecto++;
+    const base = { id, pilares: [...previa.pilares], hormigon: h.nombre };
+    const D = demandasCombinada(q, id, previa);
+    if (!D.valido) {
+      if (nueva) continue;
+      combinadas.push({ ...base, planta: "", origen: "sin-zapata", zapata: previa, cumple: false, aprovechamiento: null, fallan: 0, pendientes: D.diagnosticos.filter((x) => x.severidad === "error").map((x) => ({ motivo: x.mensaje })) });
+      continue;
+    }
+    for (const x of D.diagnosticos) if (!diagnosticos.some((y) => y.codigo === x.codigo && y.mensaje === x.mensaje)) diagnosticos.push(x);
+    const d = datosZapata(h.fck, armado, terreno, previa.tierras);
+    const proponer = nueva || (!!op.proponer && !op.soloViga && !(op.conservar && combinadaCompleta(previa)));
+    let c: ComprobacionCombinada;
+    let zapata: ZapataCombinada = previa;
+    let origen: CombinadaComprobada["origen"] = "proyecto";
+    let probados: number | undefined;
+    if (proponer) {
+      const pr = proponerCombinada(D.valor, previa, d);
+      probados = pr.probados;
+      c = pr.comprobacion;
+      if (pr.zapata) [zapata, origen] = [pr.zapata, "propuesto"];
+      else if (nueva) {
+        // No se ha podido: se quedan las aisladas, con el aviso de que se pisan
+        sinUnir.push([...previa.pilares]);
+        continue;
+      } else {
+        origen = combinadaCompleta(previa) ? "proyecto" : "sin-zapata";
+        c = { ...c, cumple: false, pendientes: [...c.pendientes, { motivo: `sin propuesta: ${pr.motivo}` }] };
+      }
+      if (pr.aviso) flexibles.push(id);
+    } else if (!combinadaCompleta(previa)) {
+      combinadas.push({ ...base, planta: D.valor.planta, origen: "sin-zapata", zapata: previa, cumple: false, aprovechamiento: null, fallan: 0, pendientes: [{ motivo: "la zapata combinada del proyecto no tiene sus dimensiones (L, B, h) o su parrilla inferior" }] });
+      yield { fase: "comprobación", hecho: combinadas.length, total: totalZC, pieza: id };
+      continue;
+    } else c = comprobarCombinada(D.valor, previa, d);
+    if (nueva) quitar(previa.pilares);
+    resumen.llamadas += c.llamadas;
+    const m = manda(c);
+    const contorno = combinadaCompleta(zapata) ? contornoCombinada(D.valor.eje, c.centro, zapata.L, zapata.B) : undefined;
+    if (contorno) contornos.push({ pilar: id, c: contorno });
+    combinadas.push({
+      ...base,
+      planta: D.valor.planta,
+      origen,
+      zapata,
+      texto: textoZapataCombinada(zapata),
+      cumple: c.cumple,
+      aprovechamiento: m ? finito(m.aprovechamiento) : null,
+      ...(m ? { manda: fila(m) } : {}),
+      fallan: c.filas.filter((f) => f.estado === "fail").length,
+      pendientes: c.pendientes,
+      ...(c.presion ? { presion: c.presion } : {}),
+      rigida: c.rigida,
+      ...(op.filas ? { filas: c.filas.map(fila) } : {}),
+      ...(probados !== undefined ? { probados } : {}),
+      ...(contorno ? { contorno, centro: c.centro } : {}),
+      ...(nueva ? { une: true as const } : {}),
+    });
+    yield { fase: proponer ? "propuesta de la tabla" : "comprobación", hecho: combinadas.length, total: totalZC, pieza: id };
+  }
 
   // ─── CO5-j: las vigas de cimentación ───────────────────────────────────────────────────────────
   const vigas: VigaCimentacionComprobada[] = [];
@@ -533,11 +663,16 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
   if (flexibles.length)
     diagnosticos.push({ codigo: "comprobacion/zapata-flexible", severidad: "aviso", mensaje: `${flexibles.length > 1 ? `Las zapatas de ${flexibles.join(", ")} se proponen flexibles` : `La zapata de ${flexibles[0]} se propone flexible`}: ningún canto de la tabla (hasta 2,00 m) ${flexibles.length > 1 ? "las deja" : "la deja"} rígida (vuelo ≤ 2h). Con vigas centradoras o una zapata combinada vuela menos.`, ids: flexibles });
   if (solapadas.length)
-    diagnosticos.push({ codigo: "comprobacion/zapatas-solapadas", severidad: "aviso", mensaje: `Se pisan las zapatas de ${solapadas.map((p) => p.join(" y ")).join("; ")}: no son aisladas (hace falta una zapata combinada o una losa, que no se comprueban).`, ids: [...new Set(solapadas.flat())] });
+    diagnosticos.push({ codigo: "comprobacion/zapatas-solapadas", severidad: "aviso", mensaje: `Se pisan las zapatas de ${solapadas.map((p) => p.join(" y ")).join("; ")}: no son aisladas. Si sus pilares están alineados, únelas en una zapata combinada («Unir» en Modelo; «fem armar» las une al proponerlas); si no, hace falta una losa.`, ids: [...new Set(solapadas.flat())] });
+  if (sinUnir.length)
+    diagnosticos.push({ codigo: "comprobacion/zapatas-sin-unir", severidad: "aviso", mensaje: `Las zapatas de ${sinUnir.map((g) => g.join(", ")).join("; ")} se pisan y no se unen en una combinada: sus pilares no están alineados (como mucho ${15}°), llevan vigas centradoras, tienen un lindero que no es el de un extremo o la combinada no tiene propuesta. Hace falta una losa o colocarlas a mano.`, ids: [...new Set(sinUnir.flat())] });
+  if (combinadas.length)
+    diagnosticos.push({ codigo: "comprobacion/combinadas-hipotesis", severidad: "info", mensaje: "Las zapatas combinadas se comprueban rígidas, con la presión lineal del terreno bajo ellas (hace falta que no despeguen en ELU y que su rigidez frente al terreno lo permita, ACI 336.2R): a lo largo como una viga sobre sus pilares, a lo ancho como una banda de ancho c + h bajo cada pilar que vuela desde sus caras, y el punzonamiento de cada pilar. Están fuera del modelo de cálculo, como las aisladas." });
   const muros = q.objetosReaccion().filter((o) => o.tipo === "muro").map((o) => o.id);
   if (muros.length && !op.ids) diagnosticos.push({ codigo: "comprobacion/muros-sin-cimentacion", severidad: "info", mensaje: `La cimentación de los muros (${muros.join(", ")}) no se comprueba: una zapata corrida no es de esta fase.`, ids: muros });
   const resumenVigas = { vigas: vigas.length, centradoras: vigas.filter((v) => v.tipo === "centradora").length, cumplen: vigas.filter((v) => v.cumple).length, noCumplen: vigas.filter((v) => !v.cumple).length, sinViga: sinViga.length };
-  return { valido: true, valor: { zapatas: lista, resumen, ...(vigas.length ? { vigas, resumenVigas } : {}) }, diagnosticos };
+  const resumenCombinadas = { combinadas: combinadas.length, cumplen: combinadas.filter((z) => z.cumple).length, noCumplen: combinadas.filter((z) => !z.cumple).length, sinZapata: combinadas.filter((z) => z.origen === "sin-zapata").length };
+  return { valido: true, valor: { zapatas: lista, resumen, ...(vigas.length ? { vigas, resumenVigas } : {}), ...(combinadas.length ? { combinadas, resumenCombinadas } : {}) }, diagnosticos };
 }
 
 /**
@@ -583,9 +718,62 @@ export function armadoPropuestoVigasCimentacion(c: ComprobacionZapatas, previo: 
   return r;
 }
 
-/** El bloque `armado.zapatas` con lo propuesto: donde se propone, lo de antes se sustituye (su posición, hormigón y tierras se quedan). */
+/**
+ * El bloque `armado.zapatas` con lo propuesto: donde se propone, lo de antes se sustituye (su posición,
+ * hormigón y tierras se quedan). ZC-e: los pilares de una combinada propuesta, sin aislada.
+ */
 export function armadoPropuestoZapatas(c: ComprobacionZapatas, previo: Record<string, Zapata> | undefined): Record<string, Zapata> {
   const r: Record<string, Zapata> = { ...(previo ?? {}) };
   for (const z of c.zapatas) if (z.origen === "propuesto" && z.zapata) r[z.pilar] = z.zapata;
+  for (const z of c.combinadas ?? []) if (z.origen === "propuesto") for (const p of z.pilares) delete r[p];
   return r;
+}
+
+/** ZC: el bloque `armado.zapatasCombinadas` con lo propuesto (las nuevas de unir aisladas, con su id). */
+export function armadoPropuestoCombinadas(c: ComprobacionZapatas, previo: Record<string, ZapataCombinada> | undefined): Record<string, ZapataCombinada> {
+  const r: Record<string, ZapataCombinada> = { ...(previo ?? {}) };
+  for (const z of c.combinadas ?? []) if (z.origen === "propuesto" && z.zapata) r[z.id] = z.zapata;
+  return r;
+}
+
+/** Lo que una combinada necesita de un pilar (lo da `DemandasZapata`). */
+const pilarCombinada = (D: DemandasZapata): PilarCombinada => ({ pilar: D.pilar, punto: D.punto, giro: D.giro, cx: D.cx, cy: D.cy, circular: D.circular });
+
+/**
+ * ZC-a: el lindero de la combinada que une unas aisladas con los suyos: ninguno; «inicio» o «fin» si
+ * sólo el pilar de un extremo lo tiene, mirando hacia fuera a lo largo; o null si un lindero no es así
+ * (no se unen).
+ */
+export function linderoDeGrupo(ps: readonly PilarCombinada[], zapata: (p: string) => Zapata | undefined): "inicio" | "fin" | undefined | null {
+  const ej = ejeCombinada(ps);
+  if (!ej.valido) return null;
+  const u = ej.eje.u;
+  let r: "inicio" | "fin" | undefined;
+  for (const [k, p] of ps.entries()) {
+    const ls = zapata(p.pilar)?.linderos ?? [];
+    if (!ls.length) continue;
+    if (ls.length > 1 || r) return null;
+    const t = (p.giro * Math.PI) / 180;
+    const s = ls[0]![0] === "+" ? 1 : -1;
+    const v = ls[0]![1] === "x" ? [s * Math.cos(t), s * Math.sin(t)] : [-s * Math.sin(t), s * Math.cos(t)];
+    const dot = v[0]! * u[0] + v[1]! * u[1];
+    if (k === 0 && dot < -0.999) r = "inicio";
+    else if (k === ps.length - 1 && dot > 0.999) r = "fin";
+    else return null;
+  }
+  return r;
+}
+
+/** La distancia entre dos polígonos convexos en planta: 0 si se pisan. */
+function separacionPoligonos(a: readonly (readonly [number, number])[], b: readonly (readonly [number, number])[]): number {
+  if (momentosInterseccion({ contorno: a as Vec2[], huecos: [] }, b as Vec2[]).A > 1e-9) return 0;
+  const aSeg = (p: readonly [number, number], q: readonly [number, number], r: readonly [number, number]) => {
+    const [dx, dy] = [r[0] - q[0], r[1] - q[1]];
+    const l2 = dx * dx + dy * dy;
+    const t = l2 > 0 ? Math.min(1, Math.max(0, ((p[0] - q[0]) * dx + (p[1] - q[1]) * dy) / l2)) : 0;
+    return Math.hypot(p[0] - q[0] - t * dx, p[1] - q[1] - t * dy);
+  };
+  let m = Infinity;
+  for (const [P, Q] of [[a, b], [b, a]] as const) for (const p of P) for (let i = 0; i < Q.length; i++) m = Math.min(m, aSeg(p, Q[i]!, Q[(i + 1) % Q.length]!));
+  return m;
 }

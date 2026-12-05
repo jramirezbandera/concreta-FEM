@@ -180,6 +180,18 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
       const [a, b] = [Math.min(...us), Math.max(...us)];
       anotar(p, [rect(a, b, z - h, z)], [(a + b) / 2, z - h / 2], `${p.pieza} ${valor(p)}`);
     }
+    // ZC: las combinadas, igual (con su canto)
+    for (const p of fichas) {
+      const g = p.geometria.tipo === "zapataCombinada" ? p.geometria : undefined;
+      const h = p.armado.tipo === "zapataCombinada" ? p.armado.armado?.h : undefined;
+      const z = cotaDe(p.planta);
+      if (!g?.contorno || h === undefined || z === null) continue;
+      const ws = g.contorno.map(ww);
+      if (Math.min(...ws) > prof || Math.max(...ws) < -prof) continue;
+      const us = g.contorno.map(uu);
+      const [a, b] = [Math.min(...us), Math.max(...us)];
+      anotar(p, [rect(a, b, z - h, z)], [(a + b) / 2, z - h / 2], `${p.pieza} ${valor(p)}`);
+    }
     // CO5-j: las vigas de cimentación, entre las caras de las zapatas: las del plano, a lo largo; las que lo cruzan, en sección
     for (const p of fichas) {
       const g = p.geometria.tipo === "vigasCimentacion" ? p.geometria : undefined;

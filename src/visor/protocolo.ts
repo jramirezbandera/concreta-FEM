@@ -22,7 +22,7 @@ import type { MagnitudMuro } from "../agente/render/muro.ts";
 import type { Reacciones3D } from "./reacciones3d.ts";
 import type { Cargas3D } from "./cargas3d.ts";
 import type { DatosArmado, DatosFranja } from "./franjas.ts";
-import type { DatosArmado as DatosArmadoObra, VigaCimentacion, Zapata } from "../comprobaciones/armado.ts";
+import type { DatosArmado as DatosArmadoObra, VigaCimentacion, Zapata, ZapataCombinada } from "../comprobaciones/armado.ts";
 import type { Armadura, FiltroArmado } from "../agente/render/armado.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { CaraDibujada } from "./armadoPlanta.ts";
@@ -63,7 +63,7 @@ export type Pedido =
   /** El 3D sólido: las secciones extruidas, con sus aristas (I3). */
   /** `casetones: false`: los reticulares, sin sus casetones (como una maciza de su canto). */
   /** CO5: `zapatas`, las del proyecto (`armado.zapatas`, en el pedido como el armado). */
-  | { tipo: "solido"; casetones?: false; zapatas?: Record<string, Zapata>; /** CO5-j: y sus vigas de cimentación. */ vigasCimentacion?: Record<string, VigaCimentacion> }
+  | { tipo: "solido"; casetones?: false; zapatas?: Record<string, Zapata>; /** CO5-j: y sus vigas de cimentación. */ vigasCimentacion?: Record<string, VigaCimentacion>; /** ZC: y sus zapatas combinadas. */ zapatasCombinadas?: Record<string, ZapataCombinada> }
   | { tipo: "objeto"; id: string }
   | { tipo: "losas"; planta: string; campo: Campo; combinaciones: EleccionCombinaciones; escala?: EscalaMapa; malla?: boolean; envolvente?: Envolvente }
   | { tipo: "valor-punto"; planta: string; campo: Campo; combinaciones: EleccionCombinaciones; x: number; y: number; escala?: EscalaMapa; envolvente?: Envolvente }

@@ -16,6 +16,7 @@ import { tramosBorde } from "../../compilador/bordes.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import { ejePilar, ejeSeccion, medidasSeccion } from "../../compilador/puntoFijo.ts";
 import { conMedidas, contornoDibujo, geometriaZapata, idZapata, type Zapata } from "../../editor/zapatas.ts";
+import { conMedidasCombinada, geometriaCombinada, idCombinada, type ZapataCombinada } from "../../editor/combinadas.ts";
 import { idVigaCimentacion, vigasCimentacionDibujo, type VigaCimentacion } from "../../editor/vigasCimentacion.ts";
 import { puntoEnPoligono, puntoEnRegion, recorteRegionConvexo, trozosSegmento, type Region } from "../../compilador/poligonos.ts";
 import type { CargaFisica, Losa, ModeloFisico, Muro, PanoUnidireccional, Pilar, Seccion, Vec2 } from "../../compilador/fisico.ts";
@@ -647,12 +648,14 @@ export interface ExtraModelo {
   zapatas?: Readonly<Record<string, Zapata>>;
   /** CO5-j: y las vigas de cimentación (`armado.vigasCimentacion`). */
   vigasCimentacion?: Readonly<Record<string, VigaCimentacion>>;
+  /** ZC: y las zapatas combinadas (`armado.zapatasCombinadas`). */
+  zapatasCombinadas?: Readonly<Record<string, ZapataCombinada>>;
 }
 
 export function vistaModelo(f: ModeloFisico, planta: string, d: DatosVista, o: ExtraModelo = {}): Escena {
   const pl = new PlantaFisica(f, planta);
   const fondo = fondoModelo(pl, { atenuado: false, cotas: true });
-  const z = o.zapatas || o.vigasCimentacion ? capaZapatas(f, planta, o.zapatas ?? {}, o.vigasCimentacion) : null;
+  const z = o.zapatas || o.vigasCimentacion || o.zapatasCombinadas ? capaZapatas(f, planta, o.zapatas ?? {}, o.vigasCimentacion, o.zapatasCombinadas) : null;
   // Debajo de todo lo demás: el pilar y los ejes se ven encima de su zapata
   const primitivas = z ? [...z.primitivas, ...fondo.primitivas] : fondo.primitivas;
   return {
@@ -671,7 +674,7 @@ export function vistaModelo(f: ModeloFisico, planta: string, d: DatosVista, o: E
  * su contorno (con sus linderos, girado con el pilar; sin medidas, uno provisional de trazo fino), un
  * rótulo con sus medidas y, si las lleva, sus vigas centradoras hasta el eje del pilar interior.
  */
-export function capaZapatas(f: ModeloFisico, planta: string, zapatas: Readonly<Record<string, Zapata>>, vigas?: Readonly<Record<string, VigaCimentacion>>): { primitivas: Primitiva[]; leyenda: EntradaLeyenda[]; notas: string[] } {
+export function capaZapatas(f: ModeloFisico, planta: string, zapatas: Readonly<Record<string, Zapata>>, vigas?: Readonly<Record<string, VigaCimentacion>>, combinadas?: Readonly<Record<string, ZapataCombinada>>): { primitivas: Primitiva[]; leyenda: EntradaLeyenda[]; notas: string[] } {
   const P: Primitiva[] = [];
   const usados = new Set<Estilo>();
   let provisionales = 0;
@@ -690,6 +693,22 @@ export function capaZapatas(f: ModeloFisico, planta: string, zapatas: Readonly<R
     const xs = c.contorno.map((q) => q[0]);
     const abajo: Vec2 = [(Math.min(...xs) + Math.max(...xs)) / 2, Math.min(...ys)];
     const t = conMedidas(z) ? `${rotulo(z.B)} × ${rotulo(z.L)} × ${rotulo(z.h)}` : "sin medidas";
+    P.push({ tipo: "texto", p: abajo, texto: t, tamano: 11, prioridad: 30, dy: 12, ancla: "medio", clase: "id", objeto });
+  }
+  // ZC: las combinadas, con su id de selección (`<id>/ZC`) y su rótulo
+  for (const id of Object.keys(combinadas ?? {}).sort()) {
+    const z = combinadas![id]!;
+    const g = geometriaCombinada(f, id, z);
+    if (!g || g.planta !== planta) continue;
+    const objeto = idCombinada(id);
+    const e: Estilo = g.provisional ? "zapata-provisional" : "zapata";
+    usados.add(e);
+    if (g.provisional) provisionales++;
+    P.push({ tipo: "poligono", anillos: [g.contorno], estilo: e, objeto });
+    const ys = g.contorno.map((q) => q[1]);
+    const xs = g.contorno.map((q) => q[0]);
+    const abajo: Vec2 = [(Math.min(...xs) + Math.max(...xs)) / 2, Math.min(...ys)];
+    const t = conMedidasCombinada(z) ? `${id} · ${rotulo(z.L)} × ${rotulo(z.B)} × ${rotulo(z.h)}` : `${id} · sin medidas`;
     P.push({ tipo: "texto", p: abajo, texto: t, tamano: 11, prioridad: 30, dy: 12, ancla: "medio", clase: "id", objeto });
   }
   // CO5-j: las vigas de cimentación, de cara a cara de las zapatas y con su eje hasta los pilares (la
@@ -717,7 +736,7 @@ export function capaZapatas(f: ModeloFisico, planta: string, zapatas: Readonly<R
   // Debajo de las zapatas: la viga llega a su cara
   P.unshift(...vigasP);
   const leyenda: EntradaLeyenda[] = [];
-  if (usados.has("zapata")) leyenda.push({ estilo: "zapata", texto: "Zapata del pilar (B × L × h, m); no entra en el cálculo: el pilar va empotrado en su base" });
+  if (usados.has("zapata")) leyenda.push({ estilo: "zapata", texto: combinadas && Object.keys(combinadas).length ? "Zapata del pilar (B × L × h, m) o combinada (L × B × h); no entra en el cálculo: el pilar va empotrado en su base" : "Zapata del pilar (B × L × h, m); no entra en el cálculo: el pilar va empotrado en su base" });
   if (usados.has("zapata-provisional")) leyenda.push({ estilo: "zapata-provisional", texto: "Zapata sin medidas (las propone Comprobación); el contorno es provisional" });
   if (usados.has("centradora")) leyenda.push({ estilo: "centradora", texto: "Viga centradora de la zapata, al pilar interior" });
   if (usados.has("viga-cimentacion")) leyenda.push({ estilo: "viga-cimentacion", texto: "Viga de cimentación (centradora o de atado), con su ancho; no entra en el cálculo" });

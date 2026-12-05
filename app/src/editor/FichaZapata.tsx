@@ -8,13 +8,18 @@
  *   Comprobación.
  * - Varias (2026-12-05): lo que tienen en común (el tipo y el lindero, las medidas, el hormigón y las
  *   tierras), con «varios» donde no lo es; lo que se escribe va a todas, en un paso de deshacer. Las
- *   vigas centradoras son de cada pilar: se eligen con una sola.
+ *   vigas centradoras son de cada pilar: se eligen con una sola. «Unir en una combinada» (ZC-a) las
+ *   cambia por una zapata combinada, si sus pilares están alineados.
+ * - Una combinada (ZC): sus pilares, el lindero de un extremo o el centro, sus medidas, su hormigón y
+ *   sus tierras; «Separar» la deshace en aisladas sin medidas.
  *
  * Cada cambio es un paso de deshacer.
  */
-import { Trash2 } from "lucide-react";
+import { Combine, Split, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { LINDEROS, textoBarrasZapata, type Lindero } from "../../../src/comprobaciones/armado.ts";
+import { combinadaCambiada, conMedidasCombinada, geometriaCombinada, idCombinada, leerIdCombinada, operacionCombinadas, separarCombinada, unirZapatas, type ZapataCombinada } from "../../../src/editor/combinadas.ts";
+import { idZapata } from "../../../src/editor/zapatas.ts";
 import { candidatosCentradora, comunZapatas, conMedidas, geometriaZapata, leerIdZapata, linderosDeTipo, nombreLindero, operacionZapatas, tipoZapata, VARIOS, zapataCambiada, zapatasCambiadas, type GeometriaZapata, type TipoZapata, type Zapata } from "../../../src/editor/zapatas.ts";
 import { IcZapata } from "../armazon/iconos.tsx";
 import { Cabecera, Seccion } from "../componentes/comunes.tsx";
@@ -61,11 +66,28 @@ export function FichaZapatas({ ids }: { ids: string[] }) {
   );
   if (pilares.length > 1) {
     const zs = Object.fromEntries(pilares.map((p) => [p, armado!.zapatas![p]!]));
+    const unir = (
+      <button
+        type="button"
+        className="btn"
+        onClick={() => {
+          const r = unirZapatas(m, armado, pilares);
+          if (!r.ok) return setError(r.mensaje);
+          const a = ed.editar(r.operacion, `Unir ${pilares.join(", ")} en la zapata combinada ${r.id}`);
+          if (!a.ok) return setError(a.errores.map((e) => textoApp(e.mensaje)).join(" "));
+          setError(null);
+          setElegidos([idCombinada(r.id)]);
+        }}
+        title="Unir en una combinada: una sola zapata rectangular bajo todos estos pilares, si están alineados (como mucho 15°). Sus medidas y su armado los propone Comprobación"
+      >
+        <Combine size={14} aria-hidden="true" /> Unir en una combinada
+      </button>
+    );
     return (
       <FichaVarias
         pilares={pilares}
         zs={zs}
-        quitar={quitar}
+        quitar={<>{unir}{quitar}</>}
         error={error}
         cambiar={(c, etiqueta) => {
           const r = zapatasCambiadas(zs, c);
@@ -325,6 +347,136 @@ function FichaVarias({ pilares, zs, quitar, error, cambiar }: { pilares: string[
         </div>
       </Seccion>
       <div className="flex gap-2 px-3.5 py-2">{quitar}</div>
+      {error && <p className="msj fail">{error}</p>}
+    </div>
+  );
+}
+
+/** ZC: una zapata combinada elegida en Modelo (`<id>/ZC`). */
+export function FichaCombinada({ id: idSel }: { id: string }) {
+  const { proyecto, setElegidos } = useVisor();
+  const ed = proyecto.edicion;
+  const [error, setError] = useState<string | null>(null);
+  const [dims, setDims] = useState<{ L?: number; B?: number; h?: number }>({});
+  if (!ed) return null;
+  const m = ed.proyecto.modelo;
+  const armado = ed.proyecto.armado;
+  const obra = ed.proyecto.obra;
+  const id = leerIdCombinada(armado, idSel);
+  if (!id) return null;
+  const z = armado!.zapatasCombinadas![id]!;
+  const g = geometriaCombinada(m, id, z);
+  const editar = (op: Parameters<typeof ed.editar>[0], etiqueta: string) => {
+    const a = ed.editar(op, etiqueta);
+    if (!a.ok) return setError(a.errores.map((e) => textoApp(e.mensaje)).join(" ")), false;
+    setError(null);
+    return true;
+  };
+  const cambiar = (c: Partial<ZapataCombinada>, etiqueta: string) => {
+    const r = combinadaCambiada(z, c);
+    if (!r.ok) return setError(r.mensaje);
+    editar(operacionCombinadas(armado, { [id]: r.zapata }), etiqueta);
+  };
+  const medidas = { L: dims.L ?? z.L, B: dims.B ?? z.B, h: dims.h ?? z.h };
+  const medida = (k: "L" | "B" | "h", v: number | undefined) => {
+    const n = { ...medidas, [k]: v };
+    const todas = n.L !== undefined && n.B !== undefined && n.h !== undefined;
+    const ninguna = n.L === undefined && n.B === undefined && n.h === undefined;
+    if (todas || ninguna) {
+      setDims({});
+      cambiar({ L: n.L, B: n.B, h: n.h }, `Medidas de la zapata combinada ${id}`);
+    } else setDims(n);
+  };
+  const incompletas = dims.L !== undefined || dims.B !== undefined || dims.h !== undefined;
+  const primero = z.pilares[0]!;
+  const ultimo = z.pilares[z.pilares.length - 1]!;
+  const posicion = z.lindero ?? "libre";
+  const hormigones = m.materiales.filter((x) => x.tipo === "hormigon");
+  const dePorObra = obra?.materiales?.zapatas;
+  return (
+    <div role="region" aria-label={`Zapata combinada ${id}`}>
+      <Cabecera icono={IcZapata} tipo="Zapata combinada" titulo={id} detalle={g ? `En ${g.planta}, bajo ${z.pilares.join(", ")}. No entra en el cálculo: los pilares van empotrados en su base.` : `Sus pilares (${z.pilares.join(", ")}) ya no están alineados o no arrancan en la misma planta: no se comprueba.`} />
+      <Seccion titulo="Pilares" valor={z.pilares.join(" – ")}>
+        <p className="nota">A lo largo, de {primero} a {ultimo}: L va según esa recta y B, a 90°. Para cambiar los pilares, «Separar» y volver a unir.</p>
+      </Seccion>
+      <Seccion titulo="Posición" valor={posicion === "libre" ? (z.centro !== undefined ? "centro dado" : "en la resultante") : "con lindero"}>
+        <div className="py-1">
+          <Segmentado
+            etiqueta="lindero"
+            valor={posicion}
+            opciones={[
+              ["libre", "Sin lindero"],
+              ["inicio", `En ${primero}`],
+              ["fin", `En ${ultimo}`],
+            ]}
+            onCambio={(v) => cambiar({ lindero: v === "libre" ? undefined : v }, `Lindero de la zapata combinada ${id}`)}
+            ayuda="Con lindero, la zapata acaba enrasada con la cara de fuera del pilar de ese extremo. Sin él, centrada en la resultante de las cargas de sus pilares, o donde se diga."
+          />
+          {posicion === "libre" && (
+            <NumeroCampo
+              etiqueta="Centro"
+              unidad="m"
+              valor={z.centro}
+              cero
+              vacio={g && !g.provisional ? `en la resultante (${fmt(g.centro, 2)})` : "en la resultante"}
+              onCambio={(v) => cambiar({ centro: v }, `Centro de la zapata combinada ${id}`)}
+              ayuda={`El centro a lo largo, en metros desde el eje de ${primero} hacia ${ultimo}. Vacío, el de la resultante de las cargas permanentes y variables.`}
+            />
+          )}
+        </div>
+      </Seccion>
+      <Seccion titulo="Medidas" valor={conMedidasCombinada(z) ? `${fmt(z.L, 2)} × ${fmt(z.B, 2)} × ${fmt(z.h, 2)} m` : "las propone Comprobación"}>
+        <div className="py-1">
+          <NumeroCampo etiqueta="L" unidad="m" valor={medidas.L} vacio="la propuesta" onCambio={(v) => medida("L", v)} ayuda="El largo, según la recta de los pilares." />
+          <NumeroCampo etiqueta="B" unidad="m" valor={medidas.B} vacio="la propuesta" onCambio={(v) => medida("B", v)} ayuda="El ancho, a 90°." />
+          <NumeroCampo etiqueta="h" unidad="m" valor={medidas.h} vacio="la propuesta" onCambio={(v) => medida("h", v)} ayuda="El canto. Las tres medidas van juntas; vacías, las propone Comprobación." />
+          {incompletas && <p className="msj warn">Faltan medidas: las tres van juntas.</p>}
+        </div>
+      </Seccion>
+      <Seccion titulo="Hormigón y tierras">
+        <div className="py-1">
+          <label className="campo">
+            <span>Hormigón</span>
+            <select className="sel w-full" value={z.material ?? ""} onChange={(x) => cambiar({ material: x.target.value || undefined }, `Hormigón de la zapata combinada ${id}`)}>
+              <option value="">{dePorObra ? `El de la obra (${dePorObra})` : "El de la obra (HA-25 si no hay)"}</option>
+              {hormigones.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.id}
+                </option>
+              ))}
+            </select>
+          </label>
+          <NumeroCampo etiqueta="Tierras encima" unidad="m" valor={z.tierras} cero vacio={obra?.terreno?.tierras !== undefined ? `las de la obra (${fmt(obra.terreno.tierras, 2)} m)` : "las de la obra"} onCambio={(v) => cambiar({ tierras: v }, `Tierras sobre la zapata combinada ${id}`)} ayuda="El espesor de tierras sobre su cara superior; vacío, el de Datos de la obra." />
+        </div>
+      </Seccion>
+      <Seccion titulo="Armado" valor={z.inferior ? "en Comprobación" : "sin armar"}>
+        <p className="nota">
+          {z.inferior ? `Inferior: a lo largo ${textoBarrasZapata(z.inferior.x)}, a lo ancho ${textoBarrasZapata(z.inferior.y)}.` : "Sin armar."}
+          {z.superior ? ` Superior a lo largo: ${textoBarrasZapata(z.superior)}.` : ""} Se propone y se cambia en Comprobación · Zapatas.
+        </p>
+      </Seccion>
+      <div className="flex gap-2 px-3.5 py-2">
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            if (editar(separarCombinada(armado, id), `Separar la zapata combinada ${id}`)) setElegidos(z.pilares.map(idZapata));
+          }}
+          title="Separar: cada pilar vuelve a su zapata aislada, sin medidas (las propone Comprobación)"
+        >
+          <Split size={14} aria-hidden="true" /> Separar
+        </button>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            if (editar(operacionCombinadas(armado, { [id]: null }), `Quitar la zapata combinada ${id}`)) setElegidos([]);
+          }}
+          title="Quita la zapata combinada: los pilares siguen empotrados en el cálculo, pero sin zapata no se comprueba su cimentación"
+        >
+          <Trash2 size={14} aria-hidden="true" /> Quitar
+        </button>
+      </div>
       {error && <p className="msj fail">{error}</p>}
     </div>
   );

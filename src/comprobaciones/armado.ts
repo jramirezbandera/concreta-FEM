@@ -609,6 +609,84 @@ export function erroresZapata(z: Zapata): string[] {
   return r;
 }
 
+// ─── Zapatas combinadas (ZC, 2026-12-05) ──────────────────────────────────────────────────────────
+
+/** El lado de una zapata combinada enrasado con la cara de fuera de su primer o de su último pilar. */
+export type LinderoCombinada = "inicio" | "fin";
+
+/** La parrilla de una zapata combinada: x a lo largo de los pilares, y a lo ancho. */
+export interface ParrillaCombinada {
+  x: BarrasZapata;
+  y: BarrasZapata;
+}
+
+/**
+ * La zapata combinada de dos o más pilares alineados (ZC, `docs/fem3d/comprobaciones.md` §8.38), fuera
+ * del modelo como las aisladas: el cálculo sigue con las bases empotradas. Sus ejes: x a lo largo, del
+ * primer pilar de `pilares` al último; y a 90°. L es el largo (según x), B el ancho, h el canto, m.
+ *
+ * `centro`, la posición de su centro a lo largo del eje, en m desde el primer pilar; sin él, al
+ * proponerla, en la resultante de las cargas características permanentes y variables (sin propuesta,
+ * a mitad de las caras de fuera de los pilares extremos). Con un `lindero`, el borde de ese lado va
+ * en la cara de fuera de su pilar extremo y no lleva `centro`. Un pilar con combinada no lleva aislada.
+ */
+export interface ZapataCombinada {
+  pilares: string[];
+  L?: number;
+  B?: number;
+  h?: number;
+  centro?: number;
+  lindero?: LinderoCombinada;
+  material?: string;
+  tierras?: number;
+  /** Inferior: x, la longitudinal (la capa de abajo); y, la transversal. */
+  inferior?: ParrillaCombinada;
+  /** La longitudinal superior, si la lleva (la piden los momentos entre pilares). */
+  superior?: BarrasZapata;
+}
+
+/** «4,20 × 1,80 × 0,60 · inf. x Ø16/200, y Ø12/200 · sup. Ø12/200». */
+export function textoZapataCombinada(z: ZapataCombinada): string {
+  const partes: string[] = [];
+  if (z.L !== undefined && z.B !== undefined && z.h !== undefined) partes.push(`${metros(z.L)} × ${metros(z.B)} × ${metros(z.h)}`);
+  if (z.inferior) partes.push(`inf. x ${textoBarrasZapata(z.inferior.x)}, y ${textoBarrasZapata(z.inferior.y)}`);
+  if (z.superior) partes.push(`sup. ${textoBarrasZapata(z.superior)}`);
+  return partes.join(" · ");
+}
+
+/** Lo que no vale de una zapata combinada, en palabras (sin mirar el modelo); vacío si es un dato admisible. */
+export function erroresZapataCombinada(z: ZapataCombinada): string[] {
+  if (!z || typeof z !== "object") return ["no es una zapata combinada"];
+  const r: string[] = [];
+  if (!Array.isArray(z.pilares) || z.pilares.some((p) => typeof p !== "string" || !p)) r.push("los pilares van en una lista con su id");
+  else {
+    if (z.pilares.length < 2) r.push("una zapata combinada lleva al menos dos pilares");
+    if (new Set(z.pilares).size !== z.pilares.length) r.push("hay un pilar repetido");
+  }
+  const dims = [z.L, z.B, z.h];
+  if (dims.some((v) => v !== undefined) && dims.some((v) => v === undefined)) r.push("las dimensiones van juntas: L, B y h");
+  for (const [k, v, max] of [["L", z.L, 40], ["B", z.B, 20], ["h", z.h, 4]] as const)
+    if (v !== undefined && !(Number.isFinite(v) && v > 0 && v <= max)) r.push(`${k} = ${String(v)} no vale (m, entre 0 y ${max})`);
+  if (z.centro !== undefined && !Number.isFinite(z.centro)) r.push(`el centro ${String(z.centro)} no vale (m desde el primer pilar)`);
+  if (z.lindero !== undefined && z.lindero !== "inicio" && z.lindero !== "fin") r.push(`«${String(z.lindero)}» no es un lindero de una combinada (inicio o fin)`);
+  if (z.lindero !== undefined && z.centro !== undefined) r.push("con un lindero, el centro sale del largo: no se da");
+  if (z.tierras !== undefined && !(Number.isFinite(z.tierras) && z.tierras >= 0 && z.tierras <= 10)) r.push(`las tierras sobre la zapata, ${String(z.tierras)}, no valen (m, entre 0 y 10)`);
+  const barras = (b: BarrasZapata | undefined, que: string) => {
+    if (!b || typeof b !== "object") return void r.push(`falta ${que}`);
+    if (!DIAMETROS.includes(b.diametro)) r.push(`${que}: Ø${String(b.diametro)} no es un diámetro de barra (${DIAMETROS.join(", ")})`);
+    if (!(Number.isFinite(b.separacion) && b.separacion > 0)) r.push(`${que}: la separación ${String(b.separacion)} no vale (mm, > 0)`);
+  };
+  if (z.inferior !== undefined) {
+    if (!z.inferior || typeof z.inferior !== "object") r.push("la parrilla inferior no vale");
+    else {
+      barras(z.inferior.x, "la parrilla inferior según x");
+      barras(z.inferior.y, "la parrilla inferior según y");
+    }
+  }
+  if (z.superior !== undefined) barras(z.superior, "la armadura superior");
+  return r;
+}
+
 // ─── Vigas de cimentación: centradoras y de atado (CO5-j) ───────────────────────────────────────
 
 /**

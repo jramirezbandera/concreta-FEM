@@ -33,7 +33,7 @@ import { comprobarBarras } from "../src/comprobaciones/barras.ts";
 import { armadoPropuestoVigas, comprobarVigas } from "../src/comprobaciones/vigas.ts";
 import { armadoPropuestoLosas, comprobarLosas } from "../src/comprobaciones/losas.ts";
 import { armadoPropuestoPunzonamiento, comprobarPunzonamientos } from "../src/comprobaciones/punzonamiento.ts";
-import { armadoPropuestoVigasCimentacion, armadoPropuestoZapatas, comprobarZapatas } from "../src/comprobaciones/zapatas.ts";
+import { armadoPropuestoCombinadas, armadoPropuestoVigasCimentacion, armadoPropuestoZapatas, comprobarZapatas } from "../src/comprobaciones/zapatas.ts";
 import { DATOS_ARMADO } from "../src/comprobaciones/armado.ts";
 import { proponerAlinear, textoGrupo, TOLERANCIA_ALINEAR } from "../src/editor/alinear.ts";
 import { operacionVigasBorde, proponerVigasBorde } from "../src/editor/vigasBorde.ts";
@@ -128,13 +128,14 @@ const AYUDA = `fem — Concreta FEM 3D desde la línea de órdenes (docs/fem3d/a
   fem comprobar <proyecto.json> [pieza…] [--tipo pilares|vigas|barras|losas|punzonamiento|zapatas] [--top N] [--todos] [--recalcular]
       los pilares, las vigas, las losas, su punzonamiento y las zapatas de los pilares con el armado del proyecto (armado.pilares,
       armado.vigas, armado.forjados, armado.punzonamiento, armado.zapatas con sus vigas centradoras y de atado en
-      armado.vigasCimentacion, y el terreno en obra.terreno): por tramo de pilar, por
+      armado.vigasCimentacion, las combinadas en armado.zapatasCombinadas, y el terreno en obra.terreno): por tramo de pilar, por
       vano de viga, por losa, por unión de pilar y losa y por zapata, si cumple, su aprovechamiento y la fila y la combinación que
       mandan; con una o más piezas, todas sus filas. Una pieza sin armado no cumple (por defecto lista los --top peores tramos y los
       --top peores vanos, 10; con --todos, todos)
   fem armar <proyecto.json> [pieza…] [--tipo pilares|vigas|losas|punzonamiento|zapatas] [--top N] [--todos] [--escribir] [--recalcular]
       propone el armado de cada tramo de pilar, de cada vano de viga, de cada losa y su punzonamiento, y la zapata de cada pilar (lado,
-      canto y parrillas, con su posición del proyecto): lo primero de las tablas con lo que no falla ninguna comprobación; sólo propone:
+      canto y parrillas, con su posición del proyecto; las aisladas que se pisan con sus pilares alineados, unidas en una combinada):
+      lo primero de las tablas con lo que no falla ninguna comprobación; sólo propone:
       con --escribir, lo guarda en armado.* y reescribe el proyecto (deja el de antes en <proyecto>.json.bak)
   fem perfil <perfil | serie> [--material S275] [--top N]
       un perfil de acero del catálogo («HEB 200», «SHS 100x5», «CHS 139.7x5», «2UPN 200», «L 80x8») como sección del modelo, lista para
@@ -744,19 +745,23 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
   const sonVigas = new Set((modelo.vigas ?? []).map((x) => x.id));
   const sonLosas = new Set((modelo.losas ?? []).map((x) => x.id));
   const sonBarras = new Set((modelo.barras ?? []).map((x) => x.id));
-  const ajenas = ids.filter((id) => !sonPilares.has(id) && !sonVigas.has(id) && !sonLosas.has(id) && !sonBarras.has(id));
+  // ZC: una zapata combinada del proyecto, por su id
+  const sonCombinadas = new Set(Object.keys(l.proyecto.armado?.zapatasCombinadas ?? {}));
+  const ajenas = ids.filter((id) => !sonPilares.has(id) && !sonVigas.has(id) && !sonLosas.has(id) && !sonBarras.has(id) && !sonCombinadas.has(id));
   if (ajenas.length)
     return { codigo: CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos([{ codigo: "consulta/no-existe", severidad: "error", mensaje: `No hay ningún pilar, ninguna viga, ninguna barra ni ninguna losa ${ajenas.map((x) => `«${x}»`).join(", ")} en el modelo.`, ids: ajenas }]) } };
   const idsPilares = ids.filter((id) => sonPilares.has(id));
   const idsVigas = ids.filter((id) => sonVigas.has(id));
   const idsLosas = ids.filter((id) => sonLosas.has(id));
   const idsBarras = ids.filter((id) => sonBarras.has(id));
+  const idsCombinadas = ids.filter((id) => sonCombinadas.has(id));
   const conBarras = (tipo === undefined || tipo === "barras") && sonBarras.size > 0 && (!ids.length || idsBarras.length > 0);
   const conPilares = (tipo === undefined || tipo === "pilares") && (!ids.length || idsPilares.length > 0);
+  const idsZapatas = [...idsPilares, ...idsCombinadas];
   const conVigas = (tipo === undefined || tipo === "vigas") && (!ids.length || idsVigas.length > 0);
   const conLosas = (tipo === undefined || tipo === "losas") && (!ids.length || idsLosas.length > 0);
   const conPunzonamiento = (tipo === undefined || tipo === "punzonamiento") && (!ids.length || idsPilares.length > 0);
-  const conZapatas = (tipo === undefined || tipo === "zapatas") && (!ids.length || idsPilares.length > 0);
+  const conZapatas = (tipo === undefined || tipo === "zapatas") && (!ids.length || idsZapatas.length > 0);
   const r = await calculado(orden, l.ruta, l.proyecto, a.banderas.has("recalcular"));
   if ("codigo" in r) return r;
   const q = new Consultas(modelo, r.compilacion, r.casos, l.proyecto.opciones, r.modal);
@@ -783,7 +788,7 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
   }
   const rz = conPunzonamiento ? comprobarPunzonamientos(q, forjados, l.proyecto.armado?.punzonamiento, datos, { ...(idsPilares.length ? { ids: idsPilares } : {}), proponer: armar, filas }) : null;
   if (rz && !rz.valido) return mala(rz.diagnosticos);
-  const rf = conZapatas ? comprobarZapatas(q, l.proyecto.armado?.zapatas, l.proyecto.obra, { ...(idsPilares.length ? { ids: idsPilares } : {}), proponer: armar, filas, ...(l.proyecto.armado?.vigasCimentacion ? { vigas: l.proyecto.armado.vigasCimentacion } : {}) }) : null;
+  const rf = conZapatas ? comprobarZapatas(q, l.proyecto.armado?.zapatas, l.proyecto.obra, { ...(idsZapatas.length ? { ids: idsZapatas } : {}), proponer: armar, filas, ...(l.proyecto.armado?.vigasCimentacion ? { vigas: l.proyecto.armado.vigasCimentacion } : {}), ...(l.proyecto.armado?.zapatasCombinadas ? { combinadas: l.proyecto.armado.zapatasCombinadas } : {}) }) : null;
   if (rf && !rf.valido) return mala(rf.diagnosticos);
   // Sin piezas dadas y sin --todos: los peores tramos y los peores vanos (los que no cumplen, primero)
   const limite = ids.length || a.banderas.has("todos") ? Infinity : Number(top ?? TOP_POR_DEFECTO);
@@ -804,7 +809,7 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
     ok: true,
     huella: r.compilacion.huella,
     datos: { ...DATOS_ARMADO, ...datos },
-    resumen: { ...(rp?.valido ? { pilares: rp.valor.resumen } : {}), ...(rv?.valido ? { vigas: rv.valor.resumen } : {}), ...(rb?.valido ? { barras: rb.valor.resumen } : {}), ...(rl?.valido ? { losas: rl.valor.resumen } : {}), ...(rz?.valido ? { punzonamiento: rz.valor.resumen } : {}), ...(rf?.valido ? { zapatas: rf.valor.resumen } : {}), ...(rf?.valido && rf.valor.resumenVigas ? { vigasCimentacion: rf.valor.resumenVigas } : {}), segundos: (performance.now() - t0) / 1000 },
+    resumen: { ...(rp?.valido ? { pilares: rp.valor.resumen } : {}), ...(rv?.valido ? { vigas: rv.valor.resumen } : {}), ...(rb?.valido ? { barras: rb.valor.resumen } : {}), ...(rl?.valido ? { losas: rl.valor.resumen } : {}), ...(rz?.valido ? { punzonamiento: rz.valor.resumen } : {}), ...(rf?.valido ? { zapatas: rf.valor.resumen } : {}), ...(rf?.valido && rf.valor.resumenVigas ? { vigasCimentacion: rf.valor.resumenVigas } : {}), ...(rf?.valido && rf.valor.resumenCombinadas ? { zapatasCombinadas: rf.valor.resumenCombinadas } : {}), segundos: (performance.now() - t0) / 1000 },
     ...(Object.keys(sinListar).length ? { sinListar } : {}),
     ...(pilares ? { pilares: pilares.lista } : {}),
     ...(vigas ? { vigas: vigas.lista } : {}),
@@ -820,7 +825,9 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
     ...(rf?.valido ? { zapatas: rf.valor.zapatas } : {}),
     // CO5-j: las vigas de cimentación (centradoras y de atado), con las zapatas
     ...(rf?.valido && rf.valor.vigas ? { vigasCimentacion: rf.valor.vigas } : {}),
-    ...listaDiagnosticos([...(rp?.diagnosticos ?? []), ...(rv?.diagnosticos ?? []), ...(rl?.diagnosticos ?? []), ...(rz?.diagnosticos ?? []), ...(rf?.diagnosticos ?? [])]),
+    // ZC: las zapatas combinadas (las del proyecto y, al armar, las que unen aisladas que se pisan)
+    ...(rf?.valido && rf.valor.combinadas ? { zapatasCombinadas: rf.valor.combinadas } : {}),
+    ...listaDiagnosticos([...(rp?.diagnosticos ?? []), ...(rv?.diagnosticos ?? []), ...(rb?.diagnosticos ?? []), ...(rl?.diagnosticos ?? []), ...(rz?.diagnosticos ?? []), ...(rf?.diagnosticos ?? [])]),
   };
   if (!armar) return { codigo: CODIGO.bien, json };
   if (!a.banderas.has("escribir")) return { codigo: CODIGO.bien, json: { ...json, escrito: false } };
@@ -832,6 +839,7 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
     ...(rz?.valido ? { punzonamiento: armadoPropuestoPunzonamiento(rz.valor, l.proyecto.armado?.punzonamiento) } : {}),
     ...(rf?.valido ? { zapatas: armadoPropuestoZapatas(rf.valor, l.proyecto.armado?.zapatas) } : {}),
     ...(rf?.valido && rf.valor.vigas ? { vigasCimentacion: armadoPropuestoVigasCimentacion(rf.valor, l.proyecto.armado?.vigasCimentacion) } : {}),
+    ...(rf?.valido && rf.valor.combinadas ? { zapatasCombinadas: armadoPropuestoCombinadas(rf.valor, l.proyecto.armado?.zapatasCombinadas) } : {}),
   };
   const ap = aplicar(l.proyecto, { op: "armado", armado });
   if (!ap.ok) return { codigo: CODIGO.errores, json: { ...json, ok: false, escrito: false, ...listaDiagnosticos(ap.errores) } };

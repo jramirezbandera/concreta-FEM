@@ -444,6 +444,13 @@
           },
           "description": "CO5: la zapata aislada de cada pilar (su id) que la lleva: su posición (linderos, vigas\ncentradoras), sus dimensiones y sus parrillas. El terreno, en `obra.terreno`."
         },
+        "zapatasCombinadas": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ZapataCombinada"
+          },
+          "description": "ZC: las zapatas combinadas (su id, «ZC1»…), cada una con sus pilares alineados, sus dimensiones\ny sus parrillas. Un pilar con combinada no lleva aislada."
+        },
         "vigasCimentacion": {
           "type": "object",
           "additionalProperties": {
@@ -1359,6 +1366,10 @@
         "tierras": {
           "type": "number",
           "description": "Tierras sobre la cara superior de las zapatas, m (la de cada zapata puede ser otra)."
+        },
+        "balasto": {
+          "type": "number",
+          "description": "Fase ZC: módulo de balasto, kN/m³ (si una zapata combinada es rígida frente al terreno); sin él, 120·tensionAdmisible."
         }
       },
       "additionalProperties": false,
@@ -1616,6 +1627,13 @@
       "minItems": 6,
       "maxItems": 6,
       "description": "GDL liberados de un extremo, en ejes locales: [N, Vy, Vz, T, My, Mz]."
+    },
+    "LinderoCombinada": {
+      "enum": [
+        "fin",
+        "inicio"
+      ],
+      "description": "El lado de una zapata combinada enrasado con la cara de fuera de su primer o de su último pilar."
     },
     "Losa": {
       "type": "object",
@@ -2308,6 +2326,23 @@
       ],
       "additionalProperties": false,
       "description": "Paño de forjado unidireccional (C4, D2): viguetas como barras según `direccion`, cada\n`intereje`, dentro de su contorno (sin sus huecos). Vale también para placas alveolares y chapa\ncolaborante (barras unidireccionales con su intereje, H46). Su contorno va a ejes (C2-c): sobre\nlos ejes de las vigas y los muros en los que se apoya."
+    },
+    "ParrillaCombinada": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "$ref": "#/$defs/BarrasZapata"
+        },
+        "y": {
+          "$ref": "#/$defs/BarrasZapata"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "additionalProperties": false,
+      "description": "La parrilla de una zapata combinada: x a lo largo de los pilares, y a lo ancho."
     },
     "ParrillaZapata": {
       "type": "object",
@@ -3553,6 +3588,51 @@
       },
       "additionalProperties": false,
       "description": "La zapata aislada de un pilar (CO5), fuera del modelo: el cálculo sigue con la base del pilar\nempotrada (CO-j). Sus ejes son los del tramo más bajo del pilar: x según su canto h (con giro 0, +X)\ne y a 90°. B es el lado según x y L según y, en m; h, el canto.\n\nLo de la posición (`linderos`, `centradoras`) es del ingeniero y `fem armar` lo respeta; las\ndimensiones y las parrillas, las propone. Sin dimensiones o sin parrilla inferior, la zapata no se da\npor comprobada."
+    },
+    "ZapataCombinada": {
+      "type": "object",
+      "properties": {
+        "pilares": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "L": {
+          "type": "number"
+        },
+        "B": {
+          "type": "number"
+        },
+        "h": {
+          "type": "number"
+        },
+        "centro": {
+          "type": "number"
+        },
+        "lindero": {
+          "$ref": "#/$defs/LinderoCombinada"
+        },
+        "material": {
+          "type": "string"
+        },
+        "tierras": {
+          "type": "number"
+        },
+        "inferior": {
+          "$ref": "#/$defs/ParrillaCombinada",
+          "description": "Inferior: x, la longitudinal (la capa de abajo); y, la transversal."
+        },
+        "superior": {
+          "$ref": "#/$defs/BarrasZapata",
+          "description": "La longitudinal superior, si la lleva (la piden los momentos entre pilares)."
+        }
+      },
+      "required": [
+        "pilares"
+      ],
+      "additionalProperties": false,
+      "description": "La zapata combinada de dos o más pilares alineados (ZC, `docs/fem3d/comprobaciones.md` §8.38), fuera\ndel modelo como las aisladas: el cálculo sigue con las bases empotradas. Sus ejes: x a lo largo, del\nprimer pilar de `pilares` al último; y a 90°. L es el largo (según x), B el ancho, h el canto, m.\n\n`centro`, la posición de su centro a lo largo del eje, en m desde el primer pilar; sin él, al\nproponerla, en la resultante de las cargas características permanentes y variables (sin propuesta,\na mitad de las caras de fuera de los pilares extremos). Con un `lindero`, el borde de ese lado va\nen la cara de fuera de su pilar extremo y no lleva `centro`. Un pilar con combinada no lleva aislada."
     }
   }
 }

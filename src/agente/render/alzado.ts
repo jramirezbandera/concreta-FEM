@@ -25,6 +25,7 @@
  * Puro: sin IO.
  */
 import { contornoDibujo, geometriaZapata, idZapata, type Zapata } from "../../editor/zapatas.ts";
+import { geometriaCombinada, idCombinada, type ZapataCombinada } from "../../editor/combinadas.ts";
 import { CANTO_PROVISIONAL, cortePlano, extremosBanda, idVigaCimentacion, vigasCimentacionDibujo, type VigaCimentacion } from "../../editor/vigasCimentacion.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import { idHueco } from "../../editor/muros.ts";
@@ -128,6 +129,8 @@ export interface OpcionesAlzado {
   zapatas?: Readonly<Record<string, Zapata>>;
   /** CO5-j: y las vigas de cimentación (`armado.vigasCimentacion`), entre las zapatas: las del plano, a lo largo; las que lo cruzan, en sección. */
   vigasCimentacion?: Readonly<Record<string, VigaCimentacion>>;
+  /** ZC: y las zapatas combinadas (`armado.zapatasCombinadas`): las del plano, a lo largo; las que lo cruzan, en sección. */
+  zapatasCombinadas?: Readonly<Record<string, ZapataCombinada>>;
 }
 
 /**
@@ -187,6 +190,22 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
       const h = (v.id !== undefined ? o.vigasCimentacion?.[v.id]?.h : undefined) ?? CANTO_PROVISIONAL;
       poner({ tipo: "poligono", anillos: [rect(c[0], c[1], zb - h, zb)], estilo: v.provisional ? "viga-cimentacion-provisional" : "viga-cimentacion", objeto: v.id !== undefined ? idVigaCimentacion(v.id) : idZapata(v.de) });
     }
+  // ZC: las zapatas combinadas, bajo la base de sus pilares, cortadas por el plano
+  const enCombinada = new Set<string>();
+  if (fisico)
+    for (const id of Object.keys(o.zapatasCombinadas ?? {}).sort()) {
+      const z = o.zapatasCombinadas![id]!;
+      const g = geometriaCombinada(f, id, z);
+      if (!g) continue;
+      for (const p of z.pilares) enCombinada.add(p);
+      const zb = cotaDe(g.planta);
+      if (zb === null) continue;
+      const [ux, uy] = g.eje.u;
+      const pt = (s_: number): Vec2 => [g.eje.origen[0] + ux * s_, g.eje.origen[1] + uy * s_];
+      const c = cortePlano(pt(g.centro - g.L / 2), pt(g.centro + g.L / 2), g.B, (q) => u(q as Vec2), (q) => w(q as Vec2), prof);
+      if (!c) continue;
+      poner({ tipo: "poligono", anillos: [rect(c[0], c[1], zb - (z.h ?? 0.5), zb)], estilo: g.provisional ? "zapata-provisional" : "zapata", objeto: idCombinada(id) });
+    }
   for (const p of fisico ? porId(f.pilares ?? []) : []) {
     const q: Vec2 = [p.x, p.y];
     if (Math.abs(w(q)) > prof) continue;
@@ -218,7 +237,7 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
       const us = c.contorno.map((x) => u(x));
       const h = zap.h ?? 0.5;
       poner({ tipo: "poligono", anillos: [rect(Math.min(...us), Math.max(...us), zb - h, zb)], estilo: c.provisional ? "zapata-provisional" : "zapata", objeto: idZapata(p.id) });
-    } else if (zb !== null && zb !== undefined) {
+    } else if (zb !== null && zb !== undefined && !enCombinada.has(p.id)) {
       // El arranque: empotrado, una base rayada; articulado, un triángulo; apeado, nada. En el eje del
       // primer tramo (PF)
       const up = u(ejeSeccion(p, seccion(p.tramos?.find((t) => t.planta === plantas[a - 1]?.id)?.seccion ?? p.seccion)));

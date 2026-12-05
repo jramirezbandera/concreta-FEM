@@ -391,6 +391,38 @@ describe("CO6: las comprobaciones en el worker", () => {
     }
   });
 
+  it("ZC: una zapata combinada del proyecto: se propone por su id, su fila y su ficha son las de la CLI, sus pilares no tienen aislada y se dibuja en la planta", async () => {
+    const a = propuesto.armado;
+    // Dos pilares vecinos de la misma alineación (la base de todos es la misma planta)
+    const [p1, p2] = (modelo.pilares ?? []).map((p) => p.id);
+    const { [p1!]: _a, [p2!]: _b, ...resto } = a.zapatas!;
+    const sin: ArmadoProyecto = { ...a, zapatas: resto, zapatasCombinadas: { ZC1: { pilares: [p1!, p2!] } } };
+    const r = await pedir<DatosArmar>({ tipo: "armar", tipos: ["zapatas"], armado: sin, ids: ["ZC1"] });
+    const zc = r.armado.zapatasCombinadas?.ZC1;
+    expect(zc?.pilares).toEqual([p1, p2]);
+    expect(zc?.L && zc.B && zc.h && zc.inferior).toBeTruthy();
+    // Las aisladas de los demás pilares no cambian, y ninguna para los de la combinada
+    expect(r.armado.zapatas).toEqual(resto);
+    const con: ArmadoProyecto = { ...sin, zapatasCombinadas: { ZC1: zc! } };
+    const t = await tabla("zapatas", con);
+    const fila = t.partes.find((p) => p.clave === "ZC:ZC1")!;
+    expect(fila.objeto).toBe("ZC1/ZC");
+    expect(t.partes.some((p) => p.clave === p1 || p.clave === p2)).toBe(false);
+    const rf = comprobarZapatas(q, con.zapatas, OBRA, { combinadas: con.zapatasCombinadas! });
+    if (!rf.valido) throw new Error("no comprueba");
+    const c = rf.valor.combinadas!.find((x) => x.id === "ZC1")!;
+    expect([fila.cumple, fila.aprovechamiento]).toEqual([c.cumple, c.aprovechamiento]);
+    const f = await pedir<FichaComprobacion>({ tipo: "comprobacion", de: "zapatas", clave: "ZC:ZC1", armado: con });
+    if (f.geometria.tipo !== "zapataCombinada" || f.armado.tipo !== "zapataCombinada") throw new Error("no es una combinada");
+    expect(f.geometria.pilares.map((x) => x.pilar)).toEqual([p1, p2]);
+    expect(f.geometria.contorno).toEqual(c.contorno);
+    expect(f.armado.armado).toEqual(zc);
+    // En la planta de la base, su contorno con sus barras
+    const sesion = (at as unknown as { sesion: { escenaA4: (p: string, v: unknown) => { valido: true; valor: Escena } } }).sesion;
+    const e = sesion.escenaA4(fila.planta!, { vista: "comprobacion", de: "zapatas", armado: con, dibujo: "armado" }).valor;
+    expect(e.primitivas.some((x) => x.tipo === "poligono" && x.objeto === "ZC1/ZC")).toBe(true);
+  });
+
   it("CO6-d: la planta con cada parte del color de su aprovechamiento; un clic en una elige su pieza", async () => {
     const a = propuesto.armado;
     // Un pilar sin cumplir (cercos a 400) y otro sin armado

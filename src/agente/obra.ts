@@ -47,6 +47,8 @@ export interface DatosTerreno {
   rozamiento?: number;
   /** Tierras sobre la cara superior de las zapatas, m (la de cada zapata puede ser otra). */
   tierras?: number;
+  /** Fase ZC: módulo de balasto, kN/m³ (si una zapata combinada es rígida frente al terreno); sin él, 120·tensionAdmisible. */
+  balasto?: number;
 }
 
 /** Lo del terreno que tiene valor por defecto. */
@@ -107,6 +109,7 @@ export function comprobarObra(o: ObraProyecto | undefined, m: ModeloFisico): Dia
   terreno(t?.pesoEspecifico, "El peso específico de las tierras (pesoEspecifico)", 10, 25, " kN/m³");
   terreno(t?.rozamiento, "El coeficiente de rozamiento (rozamiento)", 0.1, 1.5, "");
   terreno(t?.tierras, "El espesor de las tierras sobre las zapatas (tierras)", 0, 10, " m");
+  terreno(t?.balasto, "El módulo de balasto (balasto)", 500, 1000000, " kN/m³");
   return r;
 }
 

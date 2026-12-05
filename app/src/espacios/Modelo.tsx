@@ -70,7 +70,8 @@ import { FichaAbacos } from "../editor/FichaAbaco.tsx";
 import { FichaUniones } from "../editor/FichaUniones.tsx";
 import { IcUniones } from "../armazon/iconos.tsx";
 import { alternarUnion, marcasUniones, NOMBRE_UNION, ponerUniones, type MarcaUnion } from "../../../src/editor/uniones.ts";
-import { FichaZapatas } from "../editor/FichaZapata.tsx";
+import { FichaCombinada, FichaZapatas } from "../editor/FichaZapata.tsx";
+import { geometriaCombinada, leerIdCombinada, operacionCombinadas } from "../../../src/editor/combinadas.ts";
 import { FichaVigasCimentacion } from "../editor/FichaVigaCimentacion.tsx";
 import { FichaHuecos } from "../editor/FichaMuro.tsx";
 import { borrarHuecos, esIdHueco, leerIdHueco } from "../../../src/editor/muros.ts";
@@ -267,6 +268,9 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
       // CO5-j: una viga de cimentación, con la planta de la base de sus pilares
       const vc = leerIdVigaCimentacion(ed.proyecto.armado, id);
       if (vc) return geometriaVigaCimentacion(m, ed.proyecto.armado, vc)?.planta === planta;
+      // ZC: una zapata combinada, igual
+      const zc = leerIdCombinada(ed.proyecto.armado, id);
+      if (zc) return geometriaCombinada(m, zc, ed.proyecto.armado!.zapatasCombinadas![zc]!)?.planta === planta;
       const t = tablaDe(m, id);
       const o = t ? objetosTabla(m, t).find((x) => x.id === id) : undefined;
       const ps = t && o ? DEF_TABLAS[t].plantas(o, ctx) : null;
@@ -343,6 +347,7 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
   const zapatasElegidas = ed && !cargas ? elegidosHerr.filter((id) => leerIdZapata(ed.proyecto.modelo, ed.proyecto.armado, id)) : [];
   // CO5-j: y las vigas de cimentación (`<id>/VC`, en `armado.vigasCimentacion`)
   const vigasCimElegidas = ed && !cargas ? elegidosHerr.filter((id) => leerIdVigaCimentacion(ed.proyecto.armado, id)) : [];
+  const combinadasElegidas = ed && !cargas ? elegidosHerr.filter((id) => leerIdCombinada(ed.proyecto.armado, id)) : [];
   // MU1: los huecos de los muros (`<muro>/H<n>`, dentro de su muro: tampoco están en ninguna tabla)
   const huecosElegidos = ed && !cargas ? elegidosHerr.filter((id) => esIdHueco(ed.proyecto.modelo, id)) : [];
   const copiables = ed ? enTablas.filter((id) => COPIABLES.has(tablaDe(ed.proyecto.modelo, id)!)) : [];
@@ -409,9 +414,9 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
   };
   // C-40: los oyentes de la ventana se ponen al cambiar lo que los activa, no en cada render; lo que
   // leen y cambia en cada uno (lo elegido, la selección), de esta ref
-  const ultimo = useRef({ paraAccion, enTablas, seleccion, abacosElegidos, zapatasElegidas, vigasCimElegidas, huecosElegidos });
+  const ultimo = useRef({ paraAccion, enTablas, seleccion, abacosElegidos, zapatasElegidas, vigasCimElegidas, combinadasElegidas, huecosElegidos });
   useLayoutEffect(() => {
-    ultimo.current = { paraAccion, enTablas, seleccion, abacosElegidos, zapatasElegidas, vigasCimElegidas, huecosElegidos };
+    ultimo.current = { paraAccion, enTablas, seleccion, abacosElegidos, zapatasElegidas, vigasCimElegidas, combinadasElegidas, huecosElegidos };
   });
   useEffect(() => {
     if (!eligiendo) return;
@@ -435,14 +440,22 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
   // de Borrar dice qué lo usa. La hoja tiene su Supr (vaciar celdas) y un diálogo abierto, el suyo.
   // También con una herramienta activa (ninguna usa Supr): lo elegido en el navegador se borra igual,
   // salvo con un punto en curso de Mover, Copiar, Girar o Simetría, que trabajan sobre lo elegido.
-  const hayEnTablas = enTablas.length > 0 || abacosElegidos.length > 0 || zapatasElegidas.length > 0 || vigasCimElegidas.length > 0 || huecosElegidos.length > 0;
+  const hayEnTablas = enTablas.length > 0 || abacosElegidos.length > 0 || zapatasElegidas.length > 0 || vigasCimElegidas.length > 0 || combinadasElegidas.length > 0 || huecosElegidos.length > 0;
   useEffect(() => {
     if (estirando || conAsa || dialogo || !ed || !hayEnTablas) return;
     const tecla = (x: KeyboardEvent) => {
       if (x.key !== "Delete" || x.ctrlKey || x.metaKey || x.altKey || x.shiftKey || enCampo(x.target)) return;
       if (ctrl.editando) return;
-      const { enTablas, seleccion, abacosElegidos, zapatasElegidas, vigasCimElegidas, huecosElegidos } = ultimo.current;
+      const { enTablas, seleccion, abacosElegidos, zapatasElegidas, vigasCimElegidas, combinadasElegidas, huecosElegidos } = ultimo.current;
       x.preventDefault();
+      // ZC: las zapatas combinadas elegidas, solas (sus pilares se quedan sin zapata)
+      const combinadas = combinadasElegidas.map((id) => leerIdCombinada(ed.proyecto.armado, id)!);
+      if (combinadas.length && !enTablas.length && !abacosElegidos.length && !zapatasElegidas.length && !vigasCimElegidas.length) {
+        const n = combinadas.length > 1 ? `${combinadas.length} zapatas combinadas` : `la zapata combinada ${combinadas[0]}`;
+        if (!ed.editar(operacionCombinadas(ed.proyecto.armado, Object.fromEntries(combinadas.map((c) => [c, null]))), `Quitar ${n}`).ok) return;
+        setElegidos([]);
+        return setHecho(`Quitada${combinadas.length > 1 ? "s" : ""} ${n}.`);
+      }
       // MU1: los huecos elegidos (no los de un muro que también se borra), en el mismo paso
       const huecos = huecosElegidos.filter((id) => !enTablas.includes(leerIdHueco(ed.proyecto.modelo, id)?.muro.id ?? ""));
       if (huecos.length && !enTablas.length && !abacosElegidos.length && !zapatasElegidas.length && !vigasCimElegidas.length) {
@@ -626,7 +639,8 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
   // CO5: la planta del modelo, con las zapatas del proyecto (van en el pedido, como el armado: no reabren la sesión)
   const zapatasProyecto = ed?.proyecto.armado?.zapatas;
   const vigasCimProyecto = ed?.proyecto.armado?.vigasCimentacion;
-  const conZapatas = (v: ReturnType<typeof plantaVista>) => (v.vista === "modelo" && (zapatasProyecto || vigasCimProyecto) ? { ...v, ...(zapatasProyecto ? { zapatas: zapatasProyecto } : {}), ...(vigasCimProyecto ? { vigasCimentacion: vigasCimProyecto } : {}) } : v);
+  const combinadasProyecto = ed?.proyecto.armado?.zapatasCombinadas;
+  const conZapatas = (v: ReturnType<typeof plantaVista>) => (v.vista === "modelo" && (zapatasProyecto || vigasCimProyecto || combinadasProyecto) ? { ...v, ...(zapatasProyecto ? { zapatas: zapatasProyecto } : {}), ...(vigasCimProyecto ? { vigasCimentacion: vigasCimProyecto } : {}), ...(combinadasProyecto ? { zapatasCombinadas: combinadasProyecto } : {}) } : v);
   const vista = (
     <ZonaVistas
       fuentes={{
@@ -649,7 +663,7 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
             }
           : {}),
         // BN3: en Modelo, el alzado también dibuja (con Barra)
-        ...(ed && !cargas ? { alzado: (v: EstadoVista) => <FuenteEscena fuente={v.eje ? { tipo: "alzado", plano: planoAlzado(v.eje, v), ...(zapatasProyecto ? { zapatas: zapatasProyecto } : {}), ...(vigasCimProyecto ? { vigasCimentacion: vigasCimProyecto } : {}) } : null} dibujo={v.eje ? ctrl.adaptadorAlzado(v.eje, planoAlzado(v.eje, v).profundidad) : null} dibujando={dibujando} /> } : {}),
+        ...(ed && !cargas ? { alzado: (v: EstadoVista) => <FuenteEscena fuente={v.eje ? { tipo: "alzado", plano: planoAlzado(v.eje, v), ...(zapatasProyecto ? { zapatas: zapatasProyecto } : {}), ...(vigasCimProyecto ? { vigasCimentacion: vigasCimProyecto } : {}), ...(combinadasProyecto ? { zapatasCombinadas: combinadasProyecto } : {}) } : null} dibujo={v.eje ? ctrl.adaptadorAlzado(v.eje, planoAlzado(v.eje, v).profundidad) : null} dibujando={dibujando} /> } : {}),
         ...(cargas && casoValido
           ? {
               // Puntual, Lineal y Por elemento también dibujan en el alzado
@@ -800,6 +814,8 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
               <FichaAbacos ids={abacosElegidos} />
             ) : !cargas && modeloEd && zapatasElegidas.length && zapatasElegidas.length === elegidos.length ? (
               <FichaZapatas ids={zapatasElegidas} />
+            ) : !cargas && modeloEd && combinadasElegidas.length === 1 && elegidos.length === 1 ? (
+              <FichaCombinada id={combinadasElegidas[0]!} />
             ) : !cargas && modeloEd && vigasCimElegidas.length && vigasCimElegidas.length === elegidos.length ? (
               <FichaVigasCimentacion ids={vigasCimElegidas} />
             ) : !cargas && modeloEd && huecosElegidos.length && huecosElegidos.length === elegidos.length ? (

@@ -9,7 +9,7 @@
  * comprobaciones; aquí sólo se pinta.
  */
 import type { CSSProperties, ReactNode } from "react";
-import { areaDe, barrasDe, ramasDe, textoBarrasForjado, textoCercosPilar, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraForjado, type ArmaduraPunzonamiento, type BarrasCara, type BarrasForjado, type BarrasZapata, type CercosViga, type Zapata } from "../../../src/comprobaciones/armado.ts";
+import { areaDe, barrasDe, ramasDe, textoBarrasForjado, textoCercosPilar, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraForjado, type ArmaduraPunzonamiento, type BarrasCara, type BarrasForjado, type BarrasZapata, type CercosViga, type Zapata, type ZapataCombinada } from "../../../src/comprobaciones/armado.ts";
 import { alzadoPilar, alzadoVano, seccionPilarArmada, seccionVigaArmada, ZONAS_VANO, type AlzadoPilar, type GrupoBarras, type SeccionArmada, type ZonaVano } from "../../../src/comprobaciones/dibujoArmado.ts";
 import type { DatosEsfuerzosArmado, GeometriaParte, PuntoEsfuerzo } from "../../../src/visor/comprobaciones.ts";
 import { fmt } from "../fmt.ts";
@@ -695,6 +695,96 @@ export function CroquisZapata({ g, armado, recubrimiento, activo }: { g: Extract
         )}
         <span className="ca-dato">Recubrimiento {rec} mm; las de x, paralelas a B, van debajo.</span>
         {g.linderos.length > 0 && <span className="ca-dato">En trazo grueso, {g.linderos.length === 1 ? "el lindero" : "los linderos"}: el borde enrasado con la cara del pilar.</span>}
+      </figcaption>
+    </figure>
+  );
+}
+
+/**
+ * ZC: la zapata combinada: en planta, el rectángulo L × B con sus pilares (en sus ejes: x a lo largo,
+ * del primer pilar al último) y sus armaduras; y su sección a lo ancho bajo el pilar más cargado no se
+ * sabe aquí: la de en medio.
+ */
+export function CroquisCombinada({ g, armado, recubrimiento, activo }: { g: Extract<GeometriaParte, { tipo: "zapataCombinada" }>; armado: Partial<ZapataCombinada> | undefined; recubrimiento: number; activo: string | null }) {
+  const [W, H] = [520, 250];
+  const [svg, letra] = useLetra(W);
+  const L = (armado?.L ?? 0) * 1000;
+  const B = (armado?.B ?? 0) * 1000;
+  const hz = (armado?.h ?? 0) * 1000;
+  if (!(L > 0 && B > 0) || !g.pilares.length) return <div className="croquis croquis-vacio">{g.pilares.length ? "Sin dimensiones: escriba L, B y el canto, o «Proponer»." : "Los pilares no están alineados: la combinada no se dibuja."}</div>;
+  // El centro a lo largo: el de la comprobación o, sin él, el del borrador o a mitad de las caras extremas
+  const caras = [Math.min(...g.pilares.map((p) => p.s - p.ax / 2)), Math.max(...g.pilares.map((p) => p.s + p.ax / 2))];
+  const centro = (armado?.lindero === "inicio" ? caras[0]! + L / 2000 : armado?.lindero === "fin" ? caras[1]! - L / 2000 : (armado?.centro ?? g.centro ?? (caras[0]! + caras[1]!) / 2)) * 1000;
+  const rec = recubrimiento;
+  const inf = armado?.inferior;
+  const sup = armado?.superior;
+  const [wp, hp] = [W - 20, 150];
+  const k = Math.min((wp - 60) / L, (hp - 40) / B);
+  const [ox, oy] = [40 + (wp - 60 - L * k) / 2, 16 + (hp - 40 - B * k) / 2];
+  // x desde el borde de inicio; y desde el borde de abajo (y = B/2 en el eje)
+  const X = (x: number) => ox + x * k;
+  const Y = (y: number) => oy + (B - y) * k;
+  const x0 = centro - L / 2;
+  const lineas: ReactNode[] = [];
+  if (inf && barrasZapata(inf.x)) for (const y of posicionesBarras(B, rec, inf.x.separacion)) lineas.push(<line key={`ix${y}`} x1={X(rec)} x2={X(L - rec)} y1={Y(y)} y2={Y(y)} className="ca-linea" data-grupo="inferior" data-activo={es(activo, ["inferior.x"])} style={{ strokeWidth: 1 }} />);
+  if (inf && barrasZapata(inf.y)) for (const x of posicionesBarras(L, rec, inf.y.separacion)) lineas.push(<line key={`iy${x}`} x1={X(x)} x2={X(x)} y1={Y(rec)} y2={Y(B - rec)} className="ca-linea" data-grupo="inferior" data-activo={es(activo, ["inferior.y"])} style={{ strokeWidth: 1 }} />);
+  if (barrasZapata(sup)) for (const y of posicionesBarras(B, rec, sup.separacion)) lineas.push(<line key={`s${y}`} x1={X(rec)} x2={X(L - rec)} y1={Y(y)} y2={Y(y)} className="ca-linea" data-grupo="superior" data-activo={es(activo, ["superior"])} style={{ strokeWidth: 1, strokeDasharray: "4 3" }} />);
+  // La sección a lo ancho: B y el canto, con las barras de x cortadas
+  const [sx0, sw, sh] = [40, W - 80, H - hp - 18];
+  const alto = hz > 0 ? hz : B / 4;
+  const ks = Math.min((sw - 40) / B, (sh - 26) / (alto * 1.35));
+  const [sx, sy] = [sx0 + (sw - B * ks) / 2, hp + 12 + alto * 0.35 * ks];
+  const SX = (y: number) => sx + y * ks;
+  const SY = (z: number) => sy + (alto - z) * ks;
+  const t = (b: Partial<BarrasZapata> | undefined) => (barrasZapata(b) ? `Ø${b.diametro}/${b.separacion}` : "—");
+  return (
+    <figure className="croquis" data-croquis-armado="combinada">
+      <svg ref={svg} style={letra} viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label="Planta y sección de la zapata combinada con sus armaduras">
+        <text x={W / 2} y={11} textAnchor="middle" className="ca-titulo">
+          Planta (x a lo largo, del primer pilar al último)
+        </text>
+        <rect x={X(0)} y={Y(B)} width={L * k} height={B * k} className="cq-hormigon" data-activo={es(activo, ["L", "B", "centro"])} />
+        {lineas}
+        {g.pilares.map((p) => (
+          <g key={p.pilar}>
+            <rect x={X(p.s * 1000 - x0 - (p.ax * 1000) / 2)} y={Y(B / 2 + p.t * 1000 + (p.ay * 1000) / 2)} width={p.ax * 1000 * k} height={p.ay * 1000 * k} className="cq-hormigon ca-pilar" />
+            <text x={X(p.s * 1000 - x0)} y={Y(B / 2 + p.t * 1000) - (p.ay * 1000 * k) / 2 - 3} textAnchor="middle" className="ca-dato">
+              {p.pilar}
+            </text>
+          </g>
+        ))}
+        {armado?.lindero && <line x1={X(armado.lindero === "inicio" ? 0 : L)} x2={X(armado.lindero === "inicio" ? 0 : L)} y1={Y(0)} y2={Y(B)} className="ca-lindero" />}
+        <g className="cq-cota">
+          <path d={`M${X(0)} ${Y(0) + 6}v8M${X(L)} ${Y(0) + 6}v8M${X(0)} ${Y(0) + 10}H${X(L)}`} />
+          <text x={X(L / 2)} y={Y(0) + 22} textAnchor="middle">
+            L = {cm(L)}
+          </text>
+          <path d={`M${X(0) - 6} ${Y(0)}h-8M${X(0) - 6} ${Y(B)}h-8M${X(0) - 10} ${Y(0)}V${Y(B)}`} />
+          <text x={X(0) - 15} y={Y(B / 2)} textAnchor="middle" transform={`rotate(-90 ${X(0) - 15} ${Y(B / 2)})`}>
+            B = {cm(B)}
+          </text>
+        </g>
+        <rect x={SX(0)} y={SY(alto)} width={B * ks} height={alto * ks} className="cq-hormigon" data-activo={es(activo, ["h"])} />
+        {inf && barrasZapata(inf.x) && posicionesBarras(B, rec, inf.x.separacion).map((y) => <circle key={`cx${y}`} cx={SX(y)} cy={SY(rec + inf.x.diametro / 2)} r={Math.max((inf.x.diametro * ks) / 2, 1.4)} className="ca-barra" data-grupo="inferior" data-activo={es(activo, ["inferior.x"])} />)}
+        {inf && barrasZapata(inf.y) && <line x1={SX(rec)} x2={SX(B - rec)} y1={SY(rec + (inf.x?.diametro ?? 0) + inf.y.diametro / 2)} y2={SY(rec + (inf.x?.diametro ?? 0) + inf.y.diametro / 2)} className="ca-linea" data-grupo="inferior" data-activo={es(activo, ["inferior.y"])} />}
+        {barrasZapata(sup) && posicionesBarras(B, rec, sup.separacion).map((y) => <circle key={`cs${y}`} cx={SX(y)} cy={SY(alto - rec - sup.diametro / 2)} r={Math.max((sup.diametro * ks) / 2, 1.4)} className="ca-barra" data-grupo="superior" data-activo={es(activo, ["superior"])} />)}
+        <g className="cq-cota">
+          <path d={`M${SX(B) + 6} ${SY(0)}h8M${SX(B) + 6} ${SY(alto)}h8M${SX(B) + 10} ${SY(0)}V${SY(alto)}`} />
+          <text x={SX(B) + 23} y={SY(alto / 2)} textAnchor="middle" transform={`rotate(-90 ${SX(B) + 23} ${SY(alto / 2)})`}>
+            {hz > 0 ? `h = ${cm(hz)}` : "h = ?"}
+          </text>
+        </g>
+      </svg>
+      <figcaption>
+        <Entrada grupo="inferior" activo={es(activo, ["inferior.x", "inferior.y"])}>
+          Inferior: a lo largo {t(inf?.x)}, a lo ancho {t(inf?.y)}
+        </Entrada>
+        {sup && (
+          <Entrada grupo="superior" activo={es(activo, ["superior"])}>
+            Superior a lo largo: {t(sup)}
+          </Entrada>
+        )}
+        <span className="ca-dato">Recubrimiento {rec} mm; las de a lo largo van debajo.{armado?.lindero ? " En trazo grueso, el lindero." : ""}</span>
       </figcaption>
     </figure>
   );
