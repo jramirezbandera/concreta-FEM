@@ -50,7 +50,7 @@ export interface ParteInforme {
   /** «N1 → N2», «vano 1 · P1 – P2», «maciza», «N2 · L1», «centrada». */
   parte: string;
   pieza: string;
-  origen: "proyecto" | "propuesto" | "sin-armado" | "sin-armadura" | "no-aplica";
+  origen: "proyecto" | "propuesto" | "sin-armado" | "sin-armadura" | "no-aplica" | "acero";
   texto?: string;
   cumple: boolean;
   aprovechamiento: number | null;

@@ -21,6 +21,7 @@ import type { ComprobacionesInforme } from "../agente/informe.ts";
 import { DATOS_ARMADO, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraPunzonamiento, type DatosArmado } from "../comprobaciones/armado.ts";
 import { armadoPropuestoLosas, pasosLosas } from "../comprobaciones/losas.ts";
 import { agotar, type Paso } from "../comprobaciones/pasos.ts";
+import { pasosBarras } from "../comprobaciones/barras.ts";
 import { armadoPropuesto, pasosPilares } from "../comprobaciones/pilares.ts";
 import { solapesPilar } from "../comprobaciones/armar/pilares.ts";
 import { SITUACIONES_ELU } from "../comprobaciones/demandas/pilares.ts";
@@ -124,7 +125,7 @@ export interface ParteComprobada {
    * llevar). `no-aplica`: un pilar que atraviesa la losa sin unión por su huella (dentro del ancho de
    * sus vigas): no tiene punzonamiento que comprobar, y `pendientes` dice por qué.
    */
-  origen: "proyecto" | "propuesto" | "sin-armado" | "sin-armadura" | "no-aplica";
+  origen: "proyecto" | "propuesto" | "sin-armado" | "sin-armadura" | "no-aplica" | "acero";
   /** «4Ø16 + 4Ø12 (caras b) · cØ6/140». */
   texto?: string;
   cumple: boolean;
@@ -258,7 +259,8 @@ const texto = (x: unknown): string =>
 /** Los objetos del modelo que tienen comprobaciones de un tipo, en su orden. */
 function piezasDe(q: Consultas, tipo: TipoComprobacion): string[] {
   const f = q.fisico;
-  if (tipo === "vigas") return (f.vigas ?? []).map((x) => x.id);
+  // AE: las barras entre dos niveles (diagonales, tornapuntas) van con las vigas, detrás de ellas
+  if (tipo === "vigas") return [...(f.vigas ?? []).map((x) => x.id), ...(f.barras ?? []).map((x) => x.id)];
   if (tipo === "losas") return (f.losas ?? []).map((x) => x.id);
   // CO5: los que tienen reacción en su base (no los apeados ni los que nacen en una losa de cimentación)
   if (tipo === "zapatas") return q.objetosReaccion().filter((o) => o.tipo === "pilar").map((o) => o.id);
@@ -267,8 +269,9 @@ function piezasDe(q: Consultas, tipo: TipoComprobacion): string[] {
 
 /** El armado del que depende lo comprobado de una pieza, en texto. */
 function armadoDe(tipo: TipoComprobacion, id: string, a: ArmadoProyecto | undefined): string {
-  if (tipo === "pilares") return texto(a?.pilares?.[id]);
-  if (tipo === "vigas") return texto(a?.vigas?.[id]);
+  // AE: con los datos de pandeo y de arriostramiento de la pieza, si es de acero
+  if (tipo === "pilares") return `${texto(a?.pilares?.[id])}|${texto(a?.acero?.[id])}`;
+  if (tipo === "vigas") return `${texto(a?.vigas?.[id])}|${texto(a?.acero?.[id])}`;
   if (tipo === "losas") return texto(a?.forjados?.[id]);
   if (tipo === "zapatas") {
     // CO5-j: un pilar con una viga de cimentación (centradora o de atado) depende de todas las zapatas y
@@ -429,7 +432,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
     return { valido: true, valor: { fichas, diagnosticos: r.diagnosticos } };
   }
   if (tipo === "pilares") {
-    const r = yield* pasosPilares(q, a?.pilares, datos, { ids, filas: true });
+    const r = yield* pasosPilares(q, a?.pilares, datos, { ids, filas: true, ...(a?.acero ? { acero: a.acero } : {}) });
     if (!r.valido) return r;
     const circulares = new Set(q.fisico.secciones.filter((x) => "forma" in x && x.forma === "circular").map((x) => x.id));
     for (const p of r.valor.pilares)
@@ -457,8 +460,43 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
     return { valido: true, valor: { fichas, diagnosticos: r.diagnosticos } };
   }
   if (tipo === "vigas") {
-    const r = yield* pasosVigas(q, a?.vigas, datos, { ids, filas: true });
+    const sonBarras = new Set((q.fisico.barras ?? []).map((x) => x.id));
+    const [deVigas, deBarras] = [ids.filter((id) => !sonBarras.has(id)), ids.filter((id) => sonBarras.has(id))];
+    const diagnosticos: Diagnostico[] = [];
+    // AE: las barras, cada una entera (de nudo a nudo), con la forma de un vano
+    if (deBarras.length) {
+      const rb = yield* pasosBarras(q, { ids: deBarras, filas: true, ...(a?.acero ? { acero: a.acero } : {}) });
+      if (!rb.valido) return rb;
+      diagnosticos.push(...rb.diagnosticos);
+      const LUGAR: Record<string, string> = { base: "inicio", centro: "centro", cabeza: "fin" };
+      for (const b of rb.valor.barras) {
+        const filas = (b.filas ?? []).map((f) => filaComun(f, f.extremo ? LUGAR[f.extremo] : undefined));
+        a_(b.barra, {
+          clave: `${b.barra}/0`,
+          pieza: b.barra,
+          parte: b.plantas[0] === b.plantas[1] ? `barra en ${b.plantas[0]}` : `barra ${b.plantas[0]} → ${b.plantas[1]}`,
+          seccion: b.seccion,
+          origen: b.origen === "acero" ? "acero" : "no-aplica",
+          ...(b.texto ? { texto: b.texto } : {}),
+          cumple: b.cumple,
+          aprovechamiento: b.aprovechamiento,
+          ...(b.manda ? { manda: filaComun(b.manda, b.manda.extremo ? LUGAR[b.manda.extremo] : undefined) } : {}),
+          fallan: fallan(filas),
+          pendientes: b.pendientes.map((x) => (x.demandas > 1 ? `${x.motivo} (${x.demandas} demandas)` : x.motivo)),
+          filas,
+          armado: { tipo },
+          datos: [
+            { nombre: "Longitud", valor: b.longitud, unidad: "m" },
+            { nombre: "Combinaciones de ELU", valor: b.combinaciones },
+          ],
+          geometria: { tipo, luz: b.longitud, apoyos: [null, null] },
+        });
+      }
+    }
+    if (!deVigas.length) return { valido: true, valor: { fichas, diagnosticos } };
+    const r = yield* pasosVigas(q, a?.vigas, datos, { ids: deVigas, filas: true, ...(a?.acero ? { acero: a.acero } : {}) });
     if (!r.valido) return r;
+    r.diagnosticos.unshift(...diagnosticos);
     for (const g of r.valor.vigas)
       for (const v of g.vanos) {
         const filas = (v.filas ?? []).map((f) => filaComun(f, f.zona));
@@ -590,7 +628,7 @@ export function alDia(s: Sesion, tipo: TipoComprobacion, armado: ArmadoProyecto 
  * (`Atendedor`).
  */
 export function claveAlDia(s: Sesion, tipo: TipoComprobacion, armado: ArmadoProyecto | undefined): string {
-  const suyo = tipo === "pilares" ? armado?.pilares : tipo === "vigas" ? armado?.vigas : tipo === "losas" ? armado?.forjados : tipo === "zapatas" ? [armado?.zapatas, armado?.vigasCimentacion] : [armado?.punzonamiento, armado?.forjados];
+  const suyo = tipo === "pilares" ? [armado?.pilares, armado?.acero] : tipo === "vigas" ? [armado?.vigas, armado?.acero] : tipo === "losas" ? armado?.forjados : tipo === "zapatas" ? [armado?.zapatas, armado?.vigasCimentacion] : [armado?.punzonamiento, armado?.forjados];
   return `${tipo}|${texto(suyo)}|${obraClave(s, tipo)}`;
 }
 
@@ -994,13 +1032,20 @@ export function* pasosArmar(s: Sesion, p: PedidoArmar): Generator<ProgresoTarea,
     const tipo = orden[k]!;
     const ids = de(tipo);
     if (tipo === "pilares") {
-      const r = yield* deTipo(pasosPilares(q, previo?.pilares, datos, { ids, proponer: true, ...solo }), tipo, k + 1, partes);
+      const r = yield* deTipo(pasosPilares(q, previo?.pilares, datos, { ids, proponer: true, ...solo, ...(previo?.acero ? { acero: previo.acero } : {}) }), tipo, k + 1, partes);
       if (!r.valido) return r;
       armado.pilares = armadoPropuesto(r.valor, previo?.pilares);
       diagnosticos.push(...r.diagnosticos);
       anotar("pilares", r.valor.pilares.flatMap((x) => x.tramos.map((t) => ({ clave: `${x.pilar}/${t.planta}`, origen: t.origen, pendientes: t.pendientes.map((y) => y.motivo) }))));
     } else if (tipo === "vigas") {
-      const r = yield* deTipo(pasosVigas(q, previo?.vigas, datos, { ids, proponer: true, ...solo }), tipo, k + 1, partes);
+      // AE: las barras van con las vigas en la tabla, pero no llevan armado: no se les propone nada
+      const sonBarras = new Set((q.fisico.barras ?? []).map((x) => x.id));
+      const deVigas = ids.filter((id) => !sonBarras.has(id));
+      if (!deVigas.length) {
+        yield* hecho(tipo, k + 1);
+        continue;
+      }
+      const r = yield* deTipo(pasosVigas(q, previo?.vigas, datos, { ids: deVigas, proponer: true, ...solo, ...(previo?.acero ? { acero: previo.acero } : {}) }), tipo, k + 1, partes);
       if (!r.valido) return r;
       armado.vigas = armadoPropuestoVigas(r.valor, previo?.vigas);
       diagnosticos.push(...r.diagnosticos);

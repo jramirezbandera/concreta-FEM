@@ -70,6 +70,7 @@ export function cantoSeccion(s: Seccion | undefined): number {
     case "circular":
       return s.D;
     case "I":
+    case "perfil":
       return s.perfil.h * 1e-3;
     case "general":
       return s.h ?? 0;

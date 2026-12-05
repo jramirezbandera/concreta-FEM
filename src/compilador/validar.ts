@@ -594,6 +594,14 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
         if (!esObjeto(p) || !["A", "Iy", "Iz", "It", "h", "b", "tf", "tw"].every((k) => pos(p[k]))) mal(s.id, "el perfil necesita A, Iy, Iz, It, h, b, tf y tw > 0 (cm², cm⁴ y mm)");
         break;
       }
+      case "perfil": {
+        const p = r.perfil as Record<string, unknown> | undefined;
+        if (!["UPN", "2UPN", "SHS", "RHS", "CHS", "L"].includes(r.serie as string)) mal(s.id, "la serie del perfil tiene que ser UPN, 2UPN, SHS, RHS, CHS o L");
+        if (!esObjeto(p) || !["A", "Iy", "Iz", "It", "h", "b", "tf", "tw"].every((k) => pos(p[k]))) mal(s.id, "el perfil necesita A, Iy, Iz, It, h, b, tf y tw > 0 (cm², cm⁴ y mm)");
+        else if (!(2 * (p.tf as number) < (p.h as number) && 2 * (p.tw as number) < (p.b as number)) && r.serie !== "L") mal(s.id, "los espesores del perfil no caben en su canto y su ancho");
+        else if (r.serie === "L" && !((p.tf as number) < (p.h as number) && (p.tw as number) < (p.b as number))) mal(s.id, "el espesor del angular no cabe en su lado");
+        break;
+      }
       case "T":
         if (![r.bf, r.hf, r.bw, r.h].every(pos)) mal(s.id, "bf, hf, bw y h tienen que ser números > 0 (m)");
         else if (!((r.hf as number) < (r.h as number) && (r.bw as number) <= (r.bf as number))) mal(s.id, "la T necesita hf < h y bw ≤ bf");
@@ -603,7 +611,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
         for (const k of ["Avy", "Avz", "b", "h"]) if (r[k] !== undefined && !pos(r[k])) mal(s.id, `${k} tiene que ser un número > 0`);
         break;
       default:
-        mal((s as { id: string }).id, "la forma tiene que ser rectangular, circular, I, T o general");
+        mal((s as { id: string }).id, "la forma tiene que ser rectangular, circular, I, perfil, T o general");
     }
   }
   const usaSeccion = (id: string, s: unknown) => {

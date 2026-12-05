@@ -10,7 +10,7 @@
  * - Copia las `ENTRADAS` y todo lo que importan con rutas relativas, con la misma estructura de
  *   carpetas que en `src/` de Concreta, para que sus importaciones valgan sin cambiarlas.
  * - El código, tal cual, con un solo cambio mecánico: las importaciones relativas llevan su
- *   extensión (`'./types'` → `'./types.ts'`), porque Node la exige y Concreta, con su empaquetador,
+ *   extensión (`'./types'` → `'./types.ts'`; una carpeta, `'../sections'` → `'../sections/index.ts'`), porque Node la exige y Concreta, con su empaquetador,
  *   no la escribe. El manifiesto guarda el sha256 del original, y `verificar` comprueba que
  *   quitando esas extensiones sale ese mismo original. Lo que a un módulo le falte va en el adaptador (`../comprobar/`) o, si no se
  *   puede, en `PARCHES`, que se listan en el manifiesto y se piensan para subirlos a Concreta.
@@ -57,6 +57,17 @@ const ENTRADAS: readonly string[] = [
   "src/lib/calculations/isolatedFooting.ts",
   "src/test/calc/isolatedFooting.test.ts",
   "src/test/calc/isolatedFootingMedianera.test.ts",
+  // AE, acero (`docs/fem3d/acero.md`): vigas y pilares, con las secciones (I y H, cajón de 2 UPN y
+  // tubos) y el catálogo de angulares
+  "src/lib/calculations/steelBeams.ts",
+  "src/lib/calculations/steelColumns.ts",
+  "src/lib/calculations/steelColumnBC.ts",
+  "src/data/angleProfiles.ts",
+  "src/test/calc/steelBeams.test.ts",
+  "src/test/calc/steelBeamsDetalle.test.ts",
+  "src/test/calc/steelColumns.test.ts",
+  "src/test/calc/steelCatalogPhysics.test.ts",
+  "src/test/calc/angleProfiles.test.ts",
 ];
 
 /**
@@ -67,7 +78,7 @@ const SUSTITUCIONES: readonly { fichero: string; motivo: string; contenido: stri
   {
     fichero: "src/lib/frame-core/sections.ts",
     motivo:
-      "rcElasticModulusMPa es en Concreta el E de la EHE-08 (8500·∛(fck + 8)), el de su solver; aquí, el Ecm del Código Estructural con el que calcula este motor (CY-a), para que la flecha fisurada parta del mismo E",
+      "rcElasticModulusMPa es en Concreta el E de la EHE-08 (8500·∛(fck + 8)), el de su solver; aquí, el Ecm del Código Estructural con el que calcula este motor (CY-a), para que la flecha fisurada parta del mismo E. GAMMA_STEEL (78,5 kN/m³, el peso propio de las vigas de acero) es el mismo número que en Concreta",
     contenido: [
       "// Fichero propio de Concreta FEM, no de Concreta: lo escribe `scripts/copiar-concreta.ts` en el",
       "// sitio de `src/lib/frame-core/sections.ts` (véase `manifiesto.json`, `sustituciones`).",
@@ -80,6 +91,9 @@ const SUSTITUCIONES: readonly { fichero: string; motivo: string; contenido: stri
       "export function rcElasticModulusMPa(fck: number): number {",
       "  return hormigon(fck).E / 1e3;",
       "}",
+      "",
+      "/** Peso específico del acero, kN/m³: el de Concreta y el de este motor por defecto (`materialElastico`). */",
+      "export const GAMMA_STEEL = 78.5;",
       "",
     ].join("\n"),
   },
@@ -94,7 +108,13 @@ const PARCHES: readonly { fichero: string; motivo: string; de: string; a: string
 /** Una importación relativa: `from '…'`, `import('…')` o `import '…'`. */
 const IMPORTACION = /((?:from\s+|import\s*\(\s*|^\s*import\s+)['"])(\.[^'"]*)(['"])/gm;
 /** El texto de una copia sin las extensiones que se le añadieron: el de Concreta. */
-export const sinExtensiones = (texto: string) => texto.replace(IMPORTACION, (_, a: string, esp: string, c: string) => `${a}${esp.replace(/\.tsx?$/, "")}${c}`);
+/** Una ruta importada sin lo que se le añadió: `.ts`, o `/index.ts` si era una carpeta (`./index` y `../index` son ficheros). */
+const sinExtension = (esp: string): string => {
+  const sin = esp.replace(/\.tsx?$/, "");
+  const m = /^(.*)\/index$/.exec(sin);
+  return m && !/^\.{1,2}$/.test(m[1]!.split("/").pop()!) ? m[1]! : sin;
+};
+export const sinExtensiones = (texto: string) => texto.replace(IMPORTACION, (_, a: string, esp: string, c: string) => `${a}${sinExtension(esp)}${c}`);
 
 export interface Manifiesto {
   repositorio: string;
@@ -174,7 +194,6 @@ function copiar(clon: string): void {
       }
       const base = posix.normalize(posix.join(posix.dirname(ruta), esp));
       const hallado = [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`].find((c) => arbol.has(c));
-      if (hallado && !hallado.startsWith(base + ".")) throw new Error(`${ruta} importa «${esp}» sin fichero propio (${hallado}): no se le puede poner la extensión`);
       if (hallado) extension.set(esp, hallado.slice(base.length));
       if (hallado && sustituidos.has(hallado)) continue;
       if (!hallado) throw new Error(`${ruta} importa «${esp}», que no se encuentra`);
@@ -188,7 +207,7 @@ function copiar(clon: string): void {
     repositorio: REPOSITORIO,
     commit: COMMIT,
     licencia: "PolyForm Noncommercial 1.0.0 — Required Notice: Copyright Javier Ramírez Bandera",
-    transformacion: "las importaciones relativas, con la extensión de su fichero (.ts), que Node exige; sha256Origen es el del fichero de Concreta",
+    transformacion: "las importaciones relativas, con la extensión de su fichero (.ts, o /index.ts si importan una carpeta), que Node exige; sha256Origen es el del fichero de Concreta",
     ficheros: [],
     parches: PARCHES.map(({ fichero, motivo }) => ({ fichero, motivo })),
     sustituciones: [],

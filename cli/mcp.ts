@@ -136,7 +136,7 @@ export const HERRAMIENTAS: Herramienta[] = [
     description:
       "Comprueba los pilares, las vigas y las losas (macizas y reticulares) de hormigón con el armado del proyecto (armado.pilares, armado.vigas, armado.forjados): por tramo de pilar, por vano de viga y por losa, si cumple, su aprovechamiento y la fila y la combinación que mandan. Con «piezas» (ids de pilares, de vigas o de losas), todas las filas de ésas; «tipo», sólo pilares, vigas, losas, punzonamiento o zapatas. Una pieza sin armado no cumple. El punzonamiento de cada losa junto a cada pilar (lo que la losa le pasa por su huella, con β de la fórmula general) sale en «punzonamiento», con la armadura de armado.punzonamiento si la lleva; con un pilar en «piezas», también el suyo. Las zapatas aisladas de los pilares (armado.zapatas, con el terreno en obra.terreno: la tensión admisible es obligatoria) salen en «zapatas»: presión, vuelco y deslizamiento con las combinaciones GEO, y flexión, cortante, punzonamiento y anclajes con las de ELU. Con ellas, en «vigasCimentacion», las vigas centradoras (las de zapata.centradoras) y las de atado de armado.vigasCimentacion: flexión, cortante, fisuración y el axil de atado de la NCSE-02 §4.3.2.",
     inputSchema: obj(
-      { proyecto: PROYECTO, piezas: { type: "array", items: { type: "string" } }, pilares: { type: "array", items: { type: "string" } }, tipo: { enum: ["pilares", "vigas", "losas", "punzonamiento", "zapatas"] }, top: { type: "integer" }, todos: { type: "boolean" }, recalcular: { type: "boolean" } },
+      { proyecto: PROYECTO, piezas: { type: "array", items: { type: "string" } }, pilares: { type: "array", items: { type: "string" } }, tipo: { enum: ["pilares", "vigas", "barras", "losas", "punzonamiento", "zapatas"] }, top: { type: "integer" }, todos: { type: "boolean" }, recalcular: { type: "boolean" } },
       ["proyecto"],
     ),
   },
@@ -159,6 +159,12 @@ export const HERRAMIENTAS: Herramienta[] = [
     ),
   },
   { name: "seleccion", description: "Lo que el ingeniero tiene elegido en la app (planta, espacio y objetos, tal como están en el fichero): para «esta viga» o «lo que tengo elegido».", inputSchema: obj({ proyecto: PROYECTO }, ["proyecto"]) },
+  {
+    name: "perfil",
+    description:
+      "Un perfil de acero del catálogo del programa (IPE, HEA, HEB, IPN, UPN, 2UPN, SHS, RHS, CHS, L) como sección del modelo, lista para «secciones»: «HEB 200», «SHS 100x5», «CHS 139.7x5». Con una serie o el principio de un nombre, los que hay. Los valores de un perfil salen de aquí, nunca de memoria.",
+    inputSchema: obj({ perfil: { type: "string", description: "El perfil («HEB 200») o la serie («RHS»)." }, material: { type: "string", description: "El id del acero de la sección (por defecto, S275)." }, top: { type: "integer", minimum: 1 } }, ["perfil"]),
+  },
   {
     name: "emplazamiento",
     description:
@@ -393,6 +399,12 @@ export async function llamar(nombre: string, a: Record<string, unknown> = {}): P
         }
       }
       return { content, ...(r.codigo !== 0 ? { isError: true } : {}) };
+    }
+    case "perfil": {
+      if (typeof a.perfil !== "string" || !a.perfil.trim()) return fallo("Falta «perfil».");
+      if (a.perfil.trim().startsWith("--")) return fallo(`«${a.perfil}» no es un perfil.`);
+      const r = await ejecutar(["perfil", a.perfil, ...(typeof a.material === "string" && a.material && !a.material.startsWith("--") ? ["--material", a.material] : []), ...(a.top !== undefined ? ["--top", String(a.top)] : [])]);
+      return { content: [texto(r.json)], ...(r.codigo !== 0 ? { isError: true } : {}) };
     }
     case "emplazamiento": {
       if (typeof a.municipio !== "string" || !a.municipio.trim()) return fallo("Falta «municipio».");

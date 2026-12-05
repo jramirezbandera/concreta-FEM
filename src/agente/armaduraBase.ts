@@ -9,6 +9,7 @@
  * Puro: sin IO.
  */
 import { erroresArmado, erroresArmadoForjado, erroresArmadoViga, erroresPunzonamiento, erroresVigaCimentacion, erroresZapata, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraPunzonamiento, type VigaCimentacion, type Zapata } from "../comprobaciones/armado.ts";
+import { erroresDatosAcero, type DatosAcero } from "../comprobaciones/acero/datos.ts";
 import type { ModeloFisico } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 
@@ -63,6 +64,13 @@ export interface ArmadoProyecto {
    * sus `centradoras`) y las de atado entre zapatas, con su sección y su armado.
    */
   vigasCimentacion?: Record<string, VigaCimentacion>;
+  /**
+   * AE: lo que la comprobación de una pieza de acero (un pilar, una viga o una barra, por su id)
+   * necesita y no está en el modelo: los coeficientes β de sus longitudes de pandeo y la distancia
+   * entre arriostramientos de cada ala frente al vuelco. Lo que falta sale solo (β = 1; el ala
+   * superior arriostrada si la viga tiene un forjado encima).
+   */
+  acero?: Record<string, DatosAcero>;
 }
 
 /** La base de una losa en una armadura (kN·m/m), o null si no hay. */
@@ -168,6 +176,11 @@ export function comprobarArmado(a: ArmadoProyecto | undefined, m: ModeloFisico):
       if (!mat || mat.tipo !== "hormigon") r.push({ codigo: "armado/viga-cimentacion", severidad: "error", mensaje: `La viga de cimentación ${id} es de «${v.material}», que no es un hormigón del modelo.`, ids: [id, v.material] });
     }
   }
+  const lineales = new Set([...(m.pilares ?? []), ...(m.vigas ?? []), ...(m.barras ?? [])].map((x) => x.id));
+  for (const [id, d] of Object.entries(a.acero ?? {})) {
+    if (!lineales.has(id)) r.push({ codigo: "armado/acero", severidad: "error", mensaje: `Hay datos de acero de «${id}», que no es un pilar, una viga ni una barra del modelo.`, ids: [id] });
+    for (const e of erroresDatosAcero(d)) r.push({ codigo: "armado/acero", severidad: "error", mensaje: `Los datos de acero de ${id} no valen: ${e}.`, ids: [id] });
+  }
   const deLosa = new Map((m.losas ?? []).map((l) => [l.id, l]));
   for (const [id, f] of Object.entries(a.forjados ?? {})) {
     const l = deLosa.get(id);
@@ -212,6 +225,8 @@ export function limpiarArmado(a: ArmadoProyecto | undefined): ArmadoProyecto | u
   for (const id of Object.keys(a.zapatas ?? {}).sort()) zapatas[id] = a.zapatas![id]!;
   const vigasCimentacion: Record<string, VigaCimentacion> = {};
   for (const id of Object.keys(a.vigasCimentacion ?? {}).sort()) vigasCimentacion[id] = a.vigasCimentacion![id]!;
+  const acero: Record<string, DatosAcero> = {};
+  for (const id of Object.keys(a.acero ?? {}).sort()) if (a.acero![id] && Object.keys(a.acero![id]!).length) acero[id] = a.acero![id]!;
   const r: ArmadoProyecto = {
     ...(base ? { base } : {}),
     ...(Object.keys(losas).length ? { losas } : {}),
@@ -221,6 +236,7 @@ export function limpiarArmado(a: ArmadoProyecto | undefined): ArmadoProyecto | u
     ...(Object.keys(punzonamiento).length ? { punzonamiento } : {}),
     ...(Object.keys(zapatas).length ? { zapatas } : {}),
     ...(Object.keys(vigasCimentacion).length ? { vigasCimentacion } : {}),
+    ...(Object.keys(acero).length ? { acero } : {}),
   };
   return Object.keys(r).length ? r : undefined;
 }
@@ -286,6 +302,25 @@ export function seguirPilares(a: ArmadoProyecto | undefined, renombres: Readonly
   };
   const [pilares, punzonamiento] = [seguir(a.pilares), seguir(a.punzonamiento)];
   return cambia ? limpiarArmado({ ...a, ...(pilares ? { pilares } : {}), ...(punzonamiento ? { punzonamiento } : {}) }) : a;
+}
+
+/** Lo mismo con los datos de las piezas de acero (pilares, vigas y barras): la renombrada, con su nuevo id; la borrada, fuera. */
+export function seguirAcero(a: ArmadoProyecto | undefined, renombres: ReadonlyMap<string, string>, antes: ModeloFisico, despues: ModeloFisico): ArmadoProyecto | undefined {
+  if (!a?.acero) return a;
+  const ids = (m: ModeloFisico) => new Set([...(m.pilares ?? []), ...(m.vigas ?? []), ...(m.barras ?? [])].map((x) => x.id));
+  const [eran, son] = [ids(antes), ids(despues)];
+  const acero: Record<string, DatosAcero> = {};
+  let cambia = false;
+  for (const [id, d] of Object.entries(a.acero)) {
+    const n = eran.has(id) ? (renombres.get(id) ?? id) : id;
+    if (n !== id) cambia = true;
+    if (eran.has(id) && !son.has(n)) {
+      cambia = true;
+      continue;
+    }
+    acero[n] = d;
+  }
+  return cambia ? limpiarArmado({ ...a, acero }) : a;
 }
 
 /** Lo mismo con el armado de las vigas: la renombrada, con su nuevo id; la borrada, fuera. */

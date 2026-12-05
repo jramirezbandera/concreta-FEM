@@ -79,7 +79,7 @@ export function medidasSeccion(s: Seccion | undefined): MedidasHuella {
   if (!s) return null;
   if (s.forma === "circular") return s.D > 0 ? { h: s.D, b: s.D } : null;
   const [b, h] =
-    s.forma === "rectangular" ? [s.b, s.h] : s.forma === "T" ? [s.bf, s.h] : s.forma === "I" ? [s.perfil.b * 1e-3, s.perfil.h * 1e-3] : s.b !== undefined && s.h !== undefined ? [s.b, s.h] : [0, 0];
+    s.forma === "rectangular" ? [s.b, s.h] : s.forma === "T" ? [s.bf, s.h] : s.forma === "I" || s.forma === "perfil" ? [s.perfil.b * 1e-3, s.perfil.h * 1e-3] : s.b !== undefined && s.h !== undefined ? [s.b, s.h] : [0, 0];
   return b > 0 && h > 0 ? { h, b } : null;
 }
 

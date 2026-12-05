@@ -10,7 +10,10 @@ import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { armadoViga, DATOS_ARMADO, textoArmadoViga, type ArmadoVanoViga, type DatosArmado } from "./armado.ts";
 import { proponerVano, unificarApoyo, type LadoApoyo, type ZonasFijas } from "./armar/vigas.ts";
 import { comprobarVano, type ComprobacionVano, type FilaViga, type PendienteViga } from "./comprobar/vigas.ts";
+import { comprobarVanoAcero } from "./comprobar/vigasAcero.ts";
 import { demandasViga, type DemandasVano, type DemandasViga, type ZonaViga } from "./demandas/vigas.ts";
+import { vuelcoVano } from "./demandas/vigasAcero.ts";
+import { esAcero, perfilAcero, type DatosAceroProyecto } from "./acero/perfil.ts";
 import { agotar, type Paso } from "./pasos.ts";
 import { porticosDe, type VanoPortico } from "./porticos.ts";
 
@@ -38,10 +41,10 @@ export interface VanoComprobado {
   desde: number;
   hasta: number;
   apoyos: [string | null, string | null];
-  /** De dónde sale el armado: del proyecto, de las tablas, o no hay. */
-  origen: "proyecto" | "propuesto" | "sin-armado";
+  /** De dónde sale el armado: del proyecto, de las tablas, o no hay. «acero»: un perfil, que no lleva armado (fase AE). */
+  origen: "proyecto" | "propuesto" | "sin-armado" | "acero";
   armado?: ArmadoVanoViga;
-  /** «inf 3Ø16 · sup 2Ø12 (inicio 4Ø16) · cØ8/200». */
+  /** «inf 3Ø16 · sup 2Ø12 (inicio 4Ø16) · cØ8/200»; en un perfil de acero, «IPE 300 · S275». */
   texto?: string;
   cumple: boolean;
   /** El de la fila que manda; null si falla sin cociente o no hay armado. */
@@ -66,7 +69,7 @@ export interface VigaComprobada {
 
 export interface ComprobacionVigas {
   vigas: VigaComprobada[];
-  resumen: { vigas: number; vanos: number; cumplen: number; noCumplen: number; sinArmado: number; llamadas: number };
+  resumen: { vigas: number; vanos: number; cumplen: number; noCumplen: number; sinArmado: number; llamadas: number; acero?: number };
 }
 
 export interface OpcionesVigas {
@@ -78,6 +81,8 @@ export interface OpcionesVigas {
   soloSinArmado?: boolean;
   /** Dar todas las filas de cada vano. */
   filas?: boolean;
+  /** Fase AE: los datos de pandeo y de vuelco de las piezas de acero (`armado.acero`), por el id de la viga. */
+  acero?: DatosAceroProyecto;
 }
 
 const finito = (x: number) => (Number.isFinite(x) ? x : null);
@@ -95,7 +100,7 @@ const fila = (f: FilaViga): FilaResumenViga => ({
 });
 
 /** Las filas de agotamiento (dependen de la demanda); las demás son reglas de armado: cumplen o no. */
-const AGOTAMIENTO = /(bending|shear|shear-max|cracking|flexotraccion|torsion-biela|torsion-cercos|torsion-longitudinal)$|^flecha-/;
+const AGOTAMIENTO = /(bending|shear|shear-max|cracking|flexotraccion|torsion-biela|torsion-cercos|torsion-longitudinal|interaction|torsion|traccion|NRd|MzRd|Nby|Nbz|int1|int2|cortante-y)$|^flecha-|^vuelco-/;
 
 /** La fila que manda: la que falla, si falla alguna; si no, la de agotamiento de mayor aprovechamiento. */
 function manda(c: ComprobacionVano): FilaViga | undefined {
@@ -116,7 +121,7 @@ export function* pasosVigas(q: Consultas, armado: ArmadoVigas | undefined, datos
   const diagnosticos: Diagnostico[] = [];
   const vistos = new Set<string>();
   const vigas: VigaComprobada[] = [];
-  const resumen = { vigas: 0, vanos: 0, cumplen: 0, noCumplen: 0, sinArmado: 0, llamadas: 0 };
+  const resumen: ComprobacionVigas["resumen"] = { vigas: 0, vanos: 0, cumplen: 0, noCumplen: 0, sinArmado: 0, llamadas: 0 };
   /** Lo de cada vano con armado, antes de resumirlo: el propuesto puede subir al igualar los apoyos (CO2-k). */
   interface Hecho {
     base: Pick<VanoComprobado, "vano" | "desde" | "hasta" | "apoyos">;
@@ -143,6 +148,24 @@ export function* pasosVigas(q: Consultas, armado: ArmadoVigas | undefined, datos
       diagnosticos.push({ codigo: "armado/vano", severidad: "aviso", mensaje: `El armado de la viga ${id} tiene ${suyos.length} vanos y la viga, ${d.valor.vanos.length}: los que sobran no se usan (los vanos van en su orden a lo largo de la viga, entre las caras de sus apoyos).`, ids: [id] });
     const vanos: (VanoComprobado | Hecho)[] = d.valor.vanos.map((v) => {
       const base = { vano: v.indice, desde: v.desde, hasta: v.hasta, apoyos: v.apoyos };
+      // Un perfil de acero no lleva armado: se comprueba tal cual (AE), también al proponer
+      if (esAcero(d.valor.material)) {
+        const vu = vuelcoVano(q, id, v, op.acero?.[id]);
+        const c = comprobarVanoAcero(d.valor, v, vu.valido ? vu.valor : null, op.acero?.[id], { flechaActiva: datos?.flechaActiva ?? DATOS_ARMADO.flechaActiva });
+        resumen.llamadas += c.llamadas;
+        const p = perfilAcero(d.valor.seccion, d.valor.material);
+        const m = manda(c);
+        return {
+          ...base,
+          origen: "acero" as const,
+          ...("motivo" in p ? {} : { texto: p.texto }),
+          cumple: c.cumple,
+          aprovechamiento: m ? finito(m.aprovechamiento) : null,
+          ...(m ? { manda: fila(m) } : {}),
+          pendientes: c.pendientes,
+          ...(op.filas ? { filas: c.filas.map(fila) } : {}),
+        };
+      }
       const suyo = suyos[v.indice] ?? undefined;
       let a: ArmadoVanoViga | undefined = suyo;
       let c: ComprobacionVano | null;
@@ -224,6 +247,7 @@ export function* pasosVigas(q: Consultas, armado: ArmadoVigas | undefined, datos
     for (const v of vanos) {
       resumen.vanos++;
       if (v.origen === "sin-armado") resumen.sinArmado++;
+      if (v.origen === "acero") resumen.acero = (resumen.acero ?? 0) + 1;
       if (v.cumple) resumen.cumplen++;
       else resumen.noCumplen++;
     }
@@ -235,7 +259,7 @@ export function* pasosVigas(q: Consultas, armado: ArmadoVigas | undefined, datos
     ...(datos?.exposicion === undefined ? [`la clase de exposición ${DATOS_ARMADO.exposicion} (fisura admisible de 0,3 mm)`] : []),
     ...(datos?.flechaActiva === undefined ? [`la flecha activa de L/${DATOS_ARMADO.flechaActiva}`] : []),
   ];
-  if (resumen.vanos && porDefecto.length)
+  if (resumen.vanos > (resumen.acero ?? 0) && porDefecto.length)
     diagnosticos.push({
       codigo: "comprobacion/vigas-por-defecto",
       severidad: "aviso",

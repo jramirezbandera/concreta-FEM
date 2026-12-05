@@ -38,7 +38,8 @@ import {
 import { leerNumero } from "../../../src/editor/celdas.ts";
 import type { Operacion } from "../../../src/editor/operaciones.ts";
 import type { Objeto } from "../../../src/editor/referencias.ts";
-import { enCatalogo, perfilDeCatalogo, PERFILES, SERIES_PERFILES, type SeriePerfil } from "../../../src/secciones/perfiles.ts";
+import { entradaAcero, entradaDeSeccion, entradasDeSerie, esSerieI, NOMBRE_SERIE, parecidoEnSerie, SERIES_ACERO, type SerieAcero, type SerieOtra } from "../../../src/secciones/catalogoAcero.ts";
+import { formaSeccion } from "../../../src/visor/solido.ts";
 import type { ModeloFisico } from "../../../src/compilador/fisico.ts";
 import { Ayuda } from "../componentes/Ayuda.tsx";
 import { useVisor } from "../contexto.ts";
@@ -102,8 +103,9 @@ interface FormSeccion {
   material: string;
   /** En una nueva, vacío: el propuesto. */
   id: string;
-  /** El perfil de fuera del catálogo que se conserva (escrito en el JSON). */
+  /** El perfil de fuera del catálogo que se conserva (escrito en el JSON), y su serie si no es en I. */
   perfilBase?: Extract<Seccion, { forma: "I" }>["perfil"];
+  serieBase?: SerieOtra;
 }
 
 const CM: Partial<Record<FormaSeccion, readonly [string, string][]>> = {
@@ -144,10 +146,12 @@ function formDe(d: DatosSeccion, id: string): FormSeccion {
     case "T":
       Object.assign(c, { bf: escrito(d.bf, 100), hf: escrito(d.hf, 100), bw: escrito(d.bw, 100), h: escrito(d.h, 100) });
       break;
-    case "I": {
-      const cat = enCatalogo(d.perfil);
-      Object.assign(c, { serie: cat?.serie ?? "", tamano: cat ? String(cat.tamano) : "" });
-      return { forma: d.forma, campos: c, material: d.material, id, ...(cat ? {} : { perfilBase: d.perfil }) };
+    case "I":
+    case "perfil": {
+      // Los perfiles de todas las series van en la misma ficha («Perfil de catálogo»)
+      const cat = entradaDeSeccion(d);
+      Object.assign(c, { serie: cat?.serie ?? "", tamano: cat?.tamano ?? "" });
+      return { forma: "I", campos: c, material: d.material, id, ...(cat ? {} : { perfilBase: d.perfil, ...(d.forma === "perfil" ? { serieBase: d.serie } : {}) }) };
     }
     case "general":
       Object.assign(c, { A: escrito(d.A, POR_CM2), Iy: escrito(d.Iy, POR_CM4), Iz: escrito(d.Iz, POR_CM4), J: escrito(d.J, POR_CM4), Avy: escrito(d.Avy, POR_CM2), Avz: escrito(d.Avz, POR_CM2), b: escrito(d.b, 100), h: escrito(d.h, 100) });
@@ -199,10 +203,13 @@ function datosDe(f: FormSeccion): { ok: true; datos: DatosSeccion } | { ok: fals
       datos = { material, forma: f.forma, bf: bf!, hf: hf!, bw: bw!, h: h! };
       break;
     }
-    case "I": {
-      const p = f.campos.serie ? perfilDeCatalogo(f.campos.serie as SeriePerfil, Number(f.campos.tamano))?.perfil : f.perfilBase;
+    case "I":
+    case "perfil": {
+      const e = f.campos.serie ? entradaAcero(f.campos.serie as SerieAcero, f.campos.tamano ?? "") : undefined;
+      const p = f.campos.serie ? e?.perfil : f.perfilBase;
       if (!p) errores.tamano = "elija un perfil";
-      datos = { material, forma: f.forma, perfil: p! };
+      const serie = e ? e.serie : f.serieBase;
+      datos = serie && !esSerieI(serie) ? { material, forma: "perfil", serie, perfil: p! } : { material, forma: "I", perfil: p! };
       break;
     }
     case "general": {
@@ -499,17 +506,21 @@ function CamposSeccion({ form, errores, setForm }: { form: FormSeccion; errores:
     </label>
   );
   if (form.forma === "I") {
-    const serie = form.campos.serie as SeriePerfil | "";
-    const tamanos = serie ? PERFILES.filter((p) => p.serie === serie) : [];
-    const p = serie ? perfilDeCatalogo(serie, Number(form.campos.tamano))?.perfil : form.perfilBase;
+    const serie = form.campos.serie as SerieAcero | "";
+    const tamanos = serie ? entradasDeSerie(serie) : [];
+    const p = serie ? entradaAcero(serie, form.campos.tamano ?? "")?.perfil : form.perfilBase;
+    // Al cambiar de serie, el perfil más parecido al que había (por su inercia)
+    const alCambiar = (s: SerieAcero) => (p ? parecidoEnSerie(s, p.Iy) : entradasDeSerie(s)[0])?.tamano ?? "";
     return (
       <>
         <label className="campo">
           <span>Serie</span>
-          <select className="sel" value={serie} aria-label="Serie del perfil" onChange={(e) => setForm({ ...form, campos: { serie: e.target.value, tamano: String(PERFILES.find((x) => x.serie === e.target.value && x.tamano >= Number(form.campos.tamano || 0))?.tamano ?? PERFILES.find((x) => x.serie === e.target.value)?.tamano ?? "") } })}>
+          <select className="sel" value={serie} aria-label="Serie del perfil" onChange={(e) => setForm({ ...form, campos: { serie: e.target.value, tamano: alCambiar(e.target.value as SerieAcero) } })}>
             {!serie && <option value="">{form.perfilBase ? "(fuera del catálogo)" : "(elija)"}</option>}
-            {SERIES_PERFILES.map((s) => (
-              <option key={s}>{s}</option>
+            {SERIES_ACERO.map((s) => (
+              <option key={s} value={s}>
+                {NOMBRE_SERIE[s]}
+              </option>
             ))}
           </select>
         </label>
@@ -519,7 +530,7 @@ function CamposSeccion({ form, errores, setForm }: { form: FormSeccion; errores:
             <select className="sel" value={form.campos.tamano ?? ""} aria-label="Tamaño del perfil" data-error={!!errores.tamano} onChange={(e) => poner("tamano", e.target.value)}>
               {tamanos.map((t) => (
                 <option key={t.tamano} value={t.tamano}>
-                  {`${t.serie} ${t.tamano}`}
+                  {t.nombre}
                 </option>
               ))}
             </select>
@@ -531,7 +542,7 @@ function CamposSeccion({ form, errores, setForm }: { form: FormSeccion; errores:
             <br />A {fmt(p.A, 2)} cm²
             <br />Iy {fmt(p.Iy, 0)} · Iz {fmt(p.Iz, 1)} · It {fmt(p.It, 2)} cm⁴
             <br />
-            <span className="text-text-tertiary">ArcelorMittal, del catálogo de Concreta.</span>
+            <span className="text-text-tertiary">{serie && !esSerieI(serie) ? (serie === "L" ? "Angular de lados iguales: Iy = Iz, los de los ejes paralelos a sus lados." : serie === "UPN" ? "Del catálogo de Concreta." : serie === "2UPN" ? "Dos UPN soldados por las alas, en cajón." : "EN 10219, conformado en frío.") : "ArcelorMittal, del catálogo de Concreta."}</span>
           </p>
         )}
       </>
@@ -587,6 +598,14 @@ function DibujoSeccion({ datos, mini = false }: { datos: DatosSeccion | null; mi
         const x = (b - tw) / 2;
         return { w: b, h, d: `M0 0h${b}v${tf}h${-x}v${h - 2 * tf}h${x}v${tf}h${-b}v${-tf}h${x}v${-(h - 2 * tf)}h${-x}z`, cotas: [`b ${fmt(b, 0)}`, `h ${fmt(h, 0)} mm`] };
       }
+      case "perfil": {
+        // El contorno del sólido (con su hueco, en un tubo), en mm y con la z hacia arriba
+        const fs = formaSeccion({ ...datos, id: "" });
+        if (!fs) return null;
+        const [w, h] = [fs.b * 1000, fs.h * 1000];
+        const ruta = (p: readonly (readonly [number, number])[]) => `M${p.map(([v, u]) => `${(v * 1000 + w / 2).toFixed(2)} ${(h / 2 - u * 1000).toFixed(2)}`).join("L")}z`;
+        return { w, h, d: ruta(fs.poligono) + (fs.hueco ? ruta(fs.hueco) : ""), cotas: datos.serie === "CHS" ? [`Ø ${fmt(datos.perfil.h, 1)} mm`, ""] : [`b ${fmt(datos.perfil.b, 0)}`, `h ${fmt(datos.perfil.h, 0)} mm`] };
+      }
       case "general":
         return datos.b && datos.h ? { w: datos.b * 100, h: datos.h * 100, d: `M0 0h${datos.b * 100}v${datos.h * 100}h${-datos.b * 100}z`, cotas: [`b ${escrito(datos.b, 100)}`, `h ${escrito(datos.h, 100)}`], hueca: true } : null;
     }
@@ -601,7 +620,7 @@ function DibujoSeccion({ datos, mini = false }: { datos: DatosSeccion | null; mi
   return (
     <div className={mini ? "ges-mini" : "ges-dibujo"}>
       <svg viewBox={vb} role="img" aria-label={mini ? undefined : `Dibujo de la sección: ${forma.cotas.filter(Boolean).join(", ")}`} aria-hidden={mini || undefined}>
-        <path d={forma.d} className="ges-forma" data-hueca={"hueca" in forma || undefined} />
+        <path d={forma.d} className="ges-forma" fillRule="evenodd" data-hueca={"hueca" in forma || undefined} />
         {!mini && (
           <>
             <line x1={-pad * 0.15} y1={forma.h / 2} x2={forma.w + pad * 0.6} y2={forma.h / 2} className="ges-eje" />

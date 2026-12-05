@@ -22,6 +22,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { aplicar } from "../src/editor/operaciones.ts";
+import { CATALOGO_ACERO, esSerieI } from "../src/secciones/catalogoAcero.ts";
 import { serializar } from "../src/editor/serializar.ts";
 import { operacionVigasBorde, proponerVigasBorde } from "../src/editor/vigasBorde.ts";
 
@@ -139,11 +140,25 @@ const EJEMPLOS: Record<string, { de: string; poner: (p: J) => void }> = {
       const m = p.modelo;
       p.nombre = "Estructura de acero de siete plantas";
       delete p.opciones;
-      // Acero de verdad (E por defecto y su peso), con las mismas secciones
+      // Acero de verdad (E por defecto y su peso), con perfiles del catálogo en lugar de los W del caso
+      // de validación (así se comprueban, fase AE): pilares HEB, vigas IPE y diagonales de tubo circular
       m.materiales = [{ id: "S275", tipo: "acero" }, { id: "HA-25", tipo: "hormigon", fck: 25 }];
-      for (const s of m.secciones) s.material = "S275";
-      // La diagonal: un tubo de 139,7 × 8 mm
-      m.secciones.push({ id: "CHS139x8", material: "S275", forma: "general", A: 0.003310, Iy: 7.20e-6, Iz: 7.20e-6, J: 1.44e-5 });
+      const PERFIL: Record<string, string> = { W14X176: "HEB400", W14X211: "HEB450", W14X246: "HEB500", W14X287: "HEB550", W24X110: "IPE500", W24X130: "IPE550", W24X160: "IPE600" };
+      const deCatalogo = (id: string): J => {
+        const e = CATALOGO_ACERO.find((x) => x.id === id);
+        if (!e) throw new Error(`${id} no está en el catálogo`);
+        return esSerieI(e.serie) ? { id, material: "S275", forma: "I", perfil: e.perfil } : { id, material: "S275", forma: "perfil", serie: e.serie, perfil: e.perfil };
+      };
+      const nueva = (id: string): string => {
+        if (!PERFIL[id]) throw new Error(`sin perfil para ${id}`);
+        return PERFIL[id]!;
+      };
+      m.secciones = [...new Set(m.secciones.map((s: J) => nueva(s.id))), "CHS244.5x8"].map((id) => deCatalogo(id as string));
+      for (const x of m.pilares) {
+        x.seccion = nueva(x.seccion);
+        for (const tr of x.tramos ?? []) tr.seccion = nueva(tr.seccion);
+      }
+      for (const v of m.vigas) v.seccion = nueva(v.seccion);
       const B = 6;
       m.pilares = m.pilares.flatMap((x: J) => [{ ...x, id: `${x.id}-A` }, { ...x, id: `${x.id}-B`, y: B }]);
       const xs: number[] = [...new Set<number>(m.pilares.map((x: J) => x.x))].sort((a, b) => a - b);
@@ -159,7 +174,7 @@ const EJEMPLOS: Record<string, { de: string; poner: (p: J) => void }> = {
       for (let i = plantas.length - 1; i > 0; i--)
         for (const x of [xs[0]!, xs[xs.length - 1]!]) {
           const sube = (plantas.length - 1 - i) % 2 === 0;
-          m.barras.push({ id: `D-${plantas[i - 1]}-${x === xs[0] ? "I" : "D"}`, inicio: { planta: plantas[i], x, y: sube ? 0 : B }, fin: { planta: plantas[i - 1], x, y: sube ? B : 0 }, seccion: "CHS139x8", liberaciones: { inicio: [false, false, false, false, true, true], fin: [false, false, false, false, true, true] } });
+          m.barras.push({ id: `D-${plantas[i - 1]}-${x === xs[0] ? "I" : "D"}`, inicio: { planta: plantas[i], x, y: sube ? 0 : B }, fin: { planta: plantas[i - 1], x, y: sube ? B : 0 }, seccion: "CHS244.5x8", liberaciones: { inicio: [false, false, false, false, true, true], fin: [false, false, false, false, true, true] } });
         }
       sinCasos(m, ["LAT"]);
       m.casos = [

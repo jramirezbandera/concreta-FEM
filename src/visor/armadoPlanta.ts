@@ -136,6 +136,8 @@ export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobac
   const notas: string[] = [];
   const usadas = new Set<ClaseAprovechamiento>();
   const valor = (p: FichaComprobacion) => (p.aprovechamiento === null ? "—" : numeroFijo(p.aprovechamiento, 2));
+  /** Fase AE: una pieza de acero se rotula con su perfil («HEB 200»), sin el acero. */
+  const perfilDe = (p: FichaComprobacion) => (p.texto ?? "acero").split(" · ")[0]!;
   const anotar = (p: FichaComprobacion, punto: Vec2) => {
     usadas.add(claseAprovechamiento(p));
     if (p.aprovechamiento !== null) extremos.push({ que: `aprovechamiento de ${p.clave}${p.manda ? ` (${p.manda.descripcion})` : ""}`, valor: p.aprovechamiento, unidad: "", objeto: p.pieza, punto, ...(p.manda?.comb ? { comb: p.manda.comb } : {}) });
@@ -186,7 +188,7 @@ export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobac
         // UI2-35: el pilar y sus barras («P1 8Ø16»); los cercos, en el banco. Si no cabe, en el mismo
         // sitio y con menos prioridad, sólo el pilar: ninguno se queda sin nombre
         const pr = claseAprovechamiento(p) === "no-cumple" ? 60 : 50;
-        textos.push({ tipo: "texto", p: [c[0], c[1] + lado], texto: `${p.pieza} ${a ? textoBarrasPilar(a as ArmadoTramoPilar) : "sin armado"}`, tamano: 11, ancla: "medio", dy: -4, fondo: true, prioridad: pr, objeto: p.pieza });
+        textos.push({ tipo: "texto", p: [c[0], c[1] + lado], texto: `${p.pieza} ${a ? textoBarrasPilar(a as ArmadoTramoPilar) : p.origen === "acero" ? perfilDe(p) : "sin armado"}`, tamano: 11, ancla: "medio", dy: -4, fondo: true, prioridad: pr, objeto: p.pieza });
         textos.push({ tipo: "texto", p: [c[0], c[1] + lado], texto: p.pieza, tamano: 11, ancla: "medio", dy: -4, fondo: true, prioridad: pr - 25, objeto: p.pieza });
         textos.push({ tipo: "texto", p: [c[0], c[1] - lado], texto: valor(p), tamano: 11, ancla: "medio", dy: 13, prioridad: 40, clase: "id", objeto: p.pieza });
       } else {
@@ -256,7 +258,8 @@ export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobac
         const q = en(f);
         textos.push({ tipo: "texto", p: q.p, texto, tamano: 11, ancla: "medio", dy: arriba ? -7 : 16, giro: q.giro, color, prioridad, fondo: true, largo, objeto: p.pieza });
       };
-      if (!a) rot(0.5, `sin armado`, true, "#6b7280", 45);
+      if (p.origen === "acero") rot(0.5, perfilDe(p), true, "#6b7280", 45);
+      else if (!a) rot(0.5, `sin armado`, true, "#6b7280", 45);
       else {
         const [ini, cen, fin] = al.zonas;
         if (cen.superior) rot(0.5, `sup ${barras(cen.superior)}`, true, COLOR_CARA.superior, 55);

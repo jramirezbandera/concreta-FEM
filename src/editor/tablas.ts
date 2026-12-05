@@ -421,7 +421,7 @@ const secciones: DefTabla = {
   },
   objeto(f, _ctx, base) {
     const L = new Lector(f);
-    const forma = L.opcion("forma", ["rectangular", "circular", "T", "general", "I"] as const, { obligatorio: true });
+    const forma = L.opcion("forma", ["rectangular", "circular", "T", "general", "I", "perfil"] as const, { obligatorio: true });
     const comun = { id: L.texto("id") ?? "", material: L.texto("material", { obligatorio: true }), forma };
     const usa = (cs: readonly (typeof DIM)[number][]) => L.vacias(DIM.filter((k) => !cs.includes(k)), `a la forma ${forma}`);
     const pos = (c: string, obligatorio = true) => L.numero(c, { obligatorio, mayorQue: 0 });
@@ -444,6 +444,10 @@ const secciones: DefTabla = {
         usa([]);
         if (!base || base.forma !== "I") L.errores.push({ columna: "forma", mensaje: "los perfiles I se crean con «Nueva sección…» (del catálogo)" });
         return resultado(L, { ...comun, perfil: base?.perfil });
+      case "perfil":
+        usa([]);
+        if (!base || base.forma !== "perfil") L.errores.push({ columna: "forma", mensaje: "los perfiles de acero se crean con «Nueva sección…» (del catálogo)" });
+        return resultado(L, { ...comun, serie: base?.forma === "perfil" ? base.serie : undefined, perfil: base?.forma === "perfil" ? base.perfil : undefined });
     }
     return { ok: false, errores: L.errores };
   },

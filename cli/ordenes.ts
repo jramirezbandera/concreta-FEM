@@ -29,6 +29,7 @@ import { ErrorDxf, leerDxf } from "../src/dxf/lector.ts";
 import { esDwg, leerDwg } from "../src/dwg/lector.ts";
 import { serializar } from "../src/editor/serializar.ts";
 import { armadoPropuesto, comprobarPilares } from "../src/comprobaciones/pilares.ts";
+import { comprobarBarras } from "../src/comprobaciones/barras.ts";
 import { armadoPropuestoVigas, comprobarVigas } from "../src/comprobaciones/vigas.ts";
 import { armadoPropuestoLosas, comprobarLosas } from "../src/comprobaciones/losas.ts";
 import { armadoPropuestoPunzonamiento, comprobarPunzonamientos } from "../src/comprobaciones/punzonamiento.ts";
@@ -44,6 +45,7 @@ import { traducirDiagnosticos } from "../src/compilador/mapeo.ts";
 import { tieneEspectro } from "../src/compilador/sismo.ts";
 import { fraccionInclinacion } from "../src/compilador/imperfeccion.ts";
 import { emplazamiento, LIMITE_EMPLAZAMIENTO } from "../src/agente/emplazamiento.ts";
+import { buscarPerfiles, seccionDeEntrada, SERIES_ACERO } from "../src/secciones/catalogoAcero.ts";
 import { calcular } from "../src/motor/calcular.ts";
 import type { Diagnostico } from "../src/motor/diagnosticos.ts";
 import type { ResultadoCaso, ResultadoModal } from "../src/motor/modelo.ts";
@@ -123,7 +125,7 @@ const AYUDA = `fem — Concreta FEM 3D desde la línea de órdenes (docs/fem3d/a
   fem vigas-borde <proyecto.json> [--losa L]… [--ancho 0.30] [--canto <el de la losa>] [--escribir]
       los zunchos de los bordes libres de cada losa, como «Vigas de borde» del editor (por el eje de los pilares del lado o enrasados por fuera);
       sólo propone: con --escribir, los pone y reescribe el proyecto (deja el de antes en <proyecto>.json.bak)
-  fem comprobar <proyecto.json> [pieza…] [--tipo pilares|vigas|losas|punzonamiento|zapatas] [--top N] [--todos] [--recalcular]
+  fem comprobar <proyecto.json> [pieza…] [--tipo pilares|vigas|barras|losas|punzonamiento|zapatas] [--top N] [--todos] [--recalcular]
       los pilares, las vigas, las losas, su punzonamiento y las zapatas de los pilares con el armado del proyecto (armado.pilares,
       armado.vigas, armado.forjados, armado.punzonamiento, armado.zapatas con sus vigas centradoras y de atado en
       armado.vigasCimentacion, y el terreno en obra.terreno): por tramo de pilar, por
@@ -134,6 +136,9 @@ const AYUDA = `fem — Concreta FEM 3D desde la línea de órdenes (docs/fem3d/a
       propone el armado de cada tramo de pilar, de cada vano de viga, de cada losa y su punzonamiento, y la zapata de cada pilar (lado,
       canto y parrillas, con su posición del proyecto): lo primero de las tablas con lo que no falla ninguna comprobación; sólo propone:
       con --escribir, lo guarda en armado.* y reescribe el proyecto (deja el de antes en <proyecto>.json.bak)
+  fem perfil <perfil | serie> [--material S275] [--top N]
+      un perfil de acero del catálogo («HEB 200», «SHS 100x5», «CHS 139.7x5», «2UPN 200», «L 80x8») como sección del modelo, lista para
+      copiarla en «secciones»; con una serie o el principio de un nombre («IPE», «RHS 200»), los que hay; no lleva proyecto
   fem emplazamiento <municipio | código INE> [--top N]
       el municipio de la obra para el sismo y el viento: su código INE («ine» de acciones.emplazamiento), ab y K del Anejo 1 de la NCSE-02
       y la zona eólica de la capital de su provincia, con el aviso si la provincia tiene más de una; no lleva proyecto
@@ -533,6 +538,29 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
     }
     case "importar-dxf":
       return importarDxfOrden(a, mal);
+    case "perfil": {
+      // AE: un perfil de acero del catálogo, como sección del modelo. No lleva proyecto.
+      const consulta = a.posicionales.join(" ").trim();
+      if (!consulta) return mal("fem perfil necesita un perfil («HEB 200», «SHS 100x5») o una serie (IPE, HEA, HEB, IPN, UPN, 2UPN, SHS, RHS, CHS, L).");
+      const top = a.banderas.get("top")?.[0];
+      const limite = top === undefined ? 30 : Number(top);
+      if (!(Number.isInteger(limite) && limite >= 1)) return mal(`--top: «${top}» no es un número entero mayor que cero.`);
+      const material = a.banderas.get("material")?.[0] ?? "S275";
+      const hallados = buscarPerfiles(consulta);
+      const diagnosticos = hallados.length ? [] : [{ codigo: "perfil/no-encontrado", severidad: "error", mensaje: `«${consulta}» no es un perfil ni una serie del catálogo (${SERIES_ACERO.join(", ")}). No se dan sus valores de memoria: con otro perfil, una sección «general» con las propiedades que dé el ingeniero.` }];
+      return {
+        codigo: hallados.length ? CODIGO.bien : CODIGO.errores,
+        json: {
+          orden,
+          ok: hallados.length > 0,
+          total: hallados.length,
+          // h, b, tf y tw en mm; A en cm²; Iy, Iz e It en cm⁴
+          perfiles: hallados.slice(0, limite).map((e) => ({ nombre: e.nombre, serie: e.serie, seccion: seccionDeEntrada(e, material) })),
+          ...(hallados.length > limite ? { sinListar: hallados.length - limite } : {}),
+          diagnosticos,
+        },
+      };
+    }
     case "emplazamiento": {
       // VS4: el municipio de la obra, para el sismo (ine, ab y K) y el viento (zona eólica). No lleva proyecto.
       const consulta = a.posicionales.join(" ").trim();
@@ -700,7 +728,7 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
   const top = a.banderas.get("top")?.[0];
   if (top !== undefined && !(Number.isInteger(Number(top)) && Number(top) > 0)) return mal("--top tiene que ser un entero positivo");
   const tipo = a.banderas.get("tipo")?.[0];
-  if (tipo !== undefined && tipo !== "pilares" && tipo !== "vigas" && tipo !== "losas" && tipo !== "punzonamiento" && tipo !== "zapatas") return mal("--tipo tiene que ser pilares, vigas, losas, punzonamiento o zapatas");
+  if (tipo !== undefined && tipo !== "pilares" && tipo !== "vigas" && tipo !== "barras" && tipo !== "losas" && tipo !== "punzonamiento" && tipo !== "zapatas") return mal("--tipo tiene que ser pilares, vigas, barras, losas, punzonamiento o zapatas");
   const errores = [...comprobarArmado(l.proyecto.armado, l.proyecto.modelo), ...comprobarObra(l.proyecto.obra, l.proyecto.modelo)].filter((d) => d.severidad === "error");
   if (errores.length) return { codigo: CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos(errores) } };
   // Cada pieza dada, un pilar, una viga o una losa
@@ -708,12 +736,15 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
   const sonPilares = new Set((modelo.pilares ?? []).map((x) => x.id));
   const sonVigas = new Set((modelo.vigas ?? []).map((x) => x.id));
   const sonLosas = new Set((modelo.losas ?? []).map((x) => x.id));
-  const ajenas = ids.filter((id) => !sonPilares.has(id) && !sonVigas.has(id) && !sonLosas.has(id));
+  const sonBarras = new Set((modelo.barras ?? []).map((x) => x.id));
+  const ajenas = ids.filter((id) => !sonPilares.has(id) && !sonVigas.has(id) && !sonLosas.has(id) && !sonBarras.has(id));
   if (ajenas.length)
-    return { codigo: CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos([{ codigo: "consulta/no-existe", severidad: "error", mensaje: `No hay ningún pilar, ninguna viga ni ninguna losa ${ajenas.map((x) => `«${x}»`).join(", ")} en el modelo.`, ids: ajenas }]) } };
+    return { codigo: CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos([{ codigo: "consulta/no-existe", severidad: "error", mensaje: `No hay ningún pilar, ninguna viga, ninguna barra ni ninguna losa ${ajenas.map((x) => `«${x}»`).join(", ")} en el modelo.`, ids: ajenas }]) } };
   const idsPilares = ids.filter((id) => sonPilares.has(id));
   const idsVigas = ids.filter((id) => sonVigas.has(id));
   const idsLosas = ids.filter((id) => sonLosas.has(id));
+  const idsBarras = ids.filter((id) => sonBarras.has(id));
+  const conBarras = (tipo === undefined || tipo === "barras") && sonBarras.size > 0 && (!ids.length || idsBarras.length > 0);
   const conPilares = (tipo === undefined || tipo === "pilares") && (!ids.length || idsPilares.length > 0);
   const conVigas = (tipo === undefined || tipo === "vigas") && (!ids.length || idsVigas.length > 0);
   const conLosas = (tipo === undefined || tipo === "losas") && (!ids.length || idsLosas.length > 0);
@@ -726,10 +757,14 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
   const datos = l.proyecto.obra?.armado;
   const filas = ids.length > 0 && !armar;
   const mala = (d: Diagnostico[]): Salida => ({ codigo: CODIGO.errores, json: { orden, ok: false, huella: r.compilacion.huella, ...listaDiagnosticos(d) } });
-  const rp = conPilares ? comprobarPilares(q, l.proyecto.armado?.pilares, datos, { ...(idsPilares.length ? { ids: idsPilares } : {}), proponer: armar, filas }) : null;
+  // AE: los datos de las piezas de acero (β y arriostramientos); las barras entre niveles, sólo se comprueban
+  const acero = l.proyecto.armado?.acero ? { acero: l.proyecto.armado.acero } : {};
+  const rp = conPilares ? comprobarPilares(q, l.proyecto.armado?.pilares, datos, { ...(idsPilares.length ? { ids: idsPilares } : {}), proponer: armar, filas, ...acero }) : null;
   if (rp && !rp.valido) return mala(rp.diagnosticos);
-  const rv = conVigas ? comprobarVigas(q, l.proyecto.armado?.vigas, datos, { ...(idsVigas.length ? { ids: idsVigas } : {}), proponer: armar, filas }) : null;
+  const rv = conVigas ? comprobarVigas(q, l.proyecto.armado?.vigas, datos, { ...(idsVigas.length ? { ids: idsVigas } : {}), proponer: armar, filas, ...acero }) : null;
   if (rv && !rv.valido) return mala(rv.diagnosticos);
+  const rb = conBarras ? comprobarBarras(q, { ...(idsBarras.length ? { ids: idsBarras } : {}), filas, ...acero }) : null;
+  if (rb && !rb.valido) return mala(rb.diagnosticos);
   const rl = conLosas ? comprobarLosas(q, l.proyecto.armado?.forjados, datos, { ...(idsLosas.length ? { ids: idsLosas } : {}), proponer: armar, filas, ...(l.proyecto.armado ? { bases: l.proyecto.armado } : {}) }) : null;
   if (rl && !rl.valido) return mala(rl.diagnosticos);
   // El punzonamiento, con el armado de las losas: al armar, el que se propone (el de todas: hace falta el de las losas de los pilares dados)
@@ -762,10 +797,12 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
     ok: true,
     huella: r.compilacion.huella,
     datos: { ...DATOS_ARMADO, ...datos },
-    resumen: { ...(rp?.valido ? { pilares: rp.valor.resumen } : {}), ...(rv?.valido ? { vigas: rv.valor.resumen } : {}), ...(rl?.valido ? { losas: rl.valor.resumen } : {}), ...(rz?.valido ? { punzonamiento: rz.valor.resumen } : {}), ...(rf?.valido ? { zapatas: rf.valor.resumen } : {}), ...(rf?.valido && rf.valor.resumenVigas ? { vigasCimentacion: rf.valor.resumenVigas } : {}), segundos: (performance.now() - t0) / 1000 },
+    resumen: { ...(rp?.valido ? { pilares: rp.valor.resumen } : {}), ...(rv?.valido ? { vigas: rv.valor.resumen } : {}), ...(rb?.valido ? { barras: rb.valor.resumen } : {}), ...(rl?.valido ? { losas: rl.valor.resumen } : {}), ...(rz?.valido ? { punzonamiento: rz.valor.resumen } : {}), ...(rf?.valido ? { zapatas: rf.valor.resumen } : {}), ...(rf?.valido && rf.valor.resumenVigas ? { vigasCimentacion: rf.valor.resumenVigas } : {}), segundos: (performance.now() - t0) / 1000 },
     ...(Object.keys(sinListar).length ? { sinListar } : {}),
     ...(pilares ? { pilares: pilares.lista } : {}),
     ...(vigas ? { vigas: vigas.lista } : {}),
+    // AE: las barras entre niveles (diagonales, tornapuntas), todas: cada una, con la fila que manda
+    ...(rb?.valido ? { barras: rb.valor.barras } : {}),
     // Las losas, todas: son pocas, y cada una con la fila que manda (todas sus filas, si se pide la losa)
     ...(rl?.valido ? { losas: rl.valor.losas } : {}),
     // El punzonamiento, todas las uniones de pilar y losa (son pocas): cada una, con la fila que manda

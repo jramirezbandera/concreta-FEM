@@ -49,76 +49,125 @@
     ],
     "secciones": [
       {
-        "id": "W14X176",
+        "id": "HEB400",
         "material": "S275",
-        "forma": "general",
-        "A": 0.033354772,
-        "Iy": 0.0008948975650399998,
-        "Iz": 0.0002982991883466666,
-        "J": 0.000004162314255999999
+        "forma": "I",
+        "perfil": {
+          "A": 197,
+          "Iy": 57680,
+          "Iz": 10820,
+          "It": 355.7,
+          "h": 400,
+          "b": 300,
+          "tf": 24,
+          "tw": 13.5
+        }
       },
       {
-        "id": "W14X211",
+        "id": "HEB450",
         "material": "S275",
-        "forma": "general",
-        "A": 0.040064436,
-        "Iy": 0.0011113379063519997,
-        "Iz": 0.0003704459687839999,
-        "J": 0.000004162314255999999
+        "forma": "I",
+        "perfil": {
+          "A": 218,
+          "Iy": 79890,
+          "Iz": 11720,
+          "It": 440.5,
+          "h": 450,
+          "b": 300,
+          "tf": 26,
+          "tw": 14
+        }
       },
       {
-        "id": "W14X246",
+        "id": "HEB500",
         "material": "S275",
-        "forma": "general",
-        "A": 0.046645068,
-        "Iy": 0.0013444275046879998,
-        "Iz": 0.0004481425015626666,
-        "J": 0.000004162314255999999
+        "forma": "I",
+        "perfil": {
+          "A": 238.6,
+          "Iy": 107200,
+          "Iz": 12620,
+          "It": 538.4,
+          "h": 500,
+          "b": 300,
+          "tf": 28,
+          "tw": 14.5
+        }
       },
       {
-        "id": "W14X287",
+        "id": "HEB550",
         "material": "S275",
-        "forma": "general",
-        "A": 0.054451504000000005,
-        "Iy": 0.0016274648740959997,
-        "Iz": 0.0005424882913653332,
-        "J": 0.000004162314255999999
+        "forma": "I",
+        "perfil": {
+          "A": 254.1,
+          "Iy": 136700,
+          "Iz": 13080,
+          "It": 600.3,
+          "h": 550,
+          "b": 300,
+          "tf": 29,
+          "tw": 15
+        }
       },
       {
-        "id": "W24X110",
+        "id": "IPE500",
         "material": "S275",
-        "forma": "general",
-        "A": 0.0016129,
-        "Iy": 0.0013860506472479998,
-        "Iz": 0.0004620168824159999,
-        "J": 0.000004162314255999999
+        "forma": "I",
+        "perfil": {
+          "A": 116,
+          "Iy": 48200,
+          "Iz": 2142,
+          "It": 89.3,
+          "h": 500,
+          "b": 200,
+          "tf": 16,
+          "tw": 10.2
+        }
       },
       {
-        "id": "W24X130",
+        "id": "IPE550",
         "material": "S275",
-        "forma": "general",
-        "A": 0.024709627999999997,
-        "Iy": 0.0016732503309119997,
-        "Iz": 0.0005577501103039999,
-        "J": 0.000004162314255999999
+        "forma": "I",
+        "perfil": {
+          "A": 134,
+          "Iy": 67120,
+          "Iz": 2668,
+          "It": 123,
+          "h": 550,
+          "b": 210,
+          "tf": 17.2,
+          "tw": 11.1
+        }
       },
       {
-        "id": "W24X160",
+        "id": "IPE600",
         "material": "S275",
-        "forma": "general",
-        "A": 0.030387036,
-        "Iy": 0.0021311048990719996,
-        "Iz": 0.0007103682996906666,
-        "J": 0.000004162314255999999
+        "forma": "I",
+        "perfil": {
+          "A": 156,
+          "Iy": 92080,
+          "Iz": 3387,
+          "It": 165,
+          "h": 600,
+          "b": 220,
+          "tf": 19,
+          "tw": 12
+        }
       },
       {
-        "id": "CHS139x8",
+        "id": "CHS244.5x8",
         "material": "S275",
-        "forma": "general",
-        "A": 0.00331,
-        "Iy": 0.0000072,
-        "Iz": 0.0000072,
-        "J": 0.0000144
+        "forma": "perfil",
+        "serie": "CHS",
+        "perfil": {
+          "A": 59.439,
+          "Iy": 4160.4,
+          "Iz": 4160.4,
+          "It": 8320.9,
+          "h": 244.5,
+          "b": 244.5,
+          "tf": 8,
+          "tw": 8
+        }
       }
     ],
     "pilares": [
@@ -128,23 +177,23 @@
         "y": 0,
         "desde": "B",
         "hasta": "N7",
-        "seccion": "W14X246",
+        "seccion": "HEB500",
         "tramos": [
           {
             "planta": "N4",
-            "seccion": "W14X211"
+            "seccion": "HEB450"
           },
           {
             "planta": "N5",
-            "seccion": "W14X211"
+            "seccion": "HEB450"
           },
           {
             "planta": "N6",
-            "seccion": "W14X176"
+            "seccion": "HEB400"
           },
           {
             "planta": "N7",
-            "seccion": "W14X176"
+            "seccion": "HEB400"
           }
         ]
       },
@@ -154,23 +203,23 @@
         "y": 6,
         "desde": "B",
         "hasta": "N7",
-        "seccion": "W14X246",
+        "seccion": "HEB500",
         "tramos": [
           {
             "planta": "N4",
-            "seccion": "W14X211"
+            "seccion": "HEB450"
           },
           {
             "planta": "N5",
-            "seccion": "W14X211"
+            "seccion": "HEB450"
           },
           {
             "planta": "N6",
-            "seccion": "W14X176"
+            "seccion": "HEB400"
           },
           {
             "planta": "N7",
-            "seccion": "W14X176"
+            "seccion": "HEB400"
           }
         ]
       },
@@ -180,23 +229,23 @@
         "y": 0,
         "desde": "B",
         "hasta": "N7",
-        "seccion": "W14X287",
+        "seccion": "HEB550",
         "tramos": [
           {
             "planta": "N4",
-            "seccion": "W14X246"
+            "seccion": "HEB500"
           },
           {
             "planta": "N5",
-            "seccion": "W14X246"
+            "seccion": "HEB500"
           },
           {
             "planta": "N6",
-            "seccion": "W14X211"
+            "seccion": "HEB450"
           },
           {
             "planta": "N7",
-            "seccion": "W14X211"
+            "seccion": "HEB450"
           }
         ]
       },
@@ -206,23 +255,23 @@
         "y": 6,
         "desde": "B",
         "hasta": "N7",
-        "seccion": "W14X287",
+        "seccion": "HEB550",
         "tramos": [
           {
             "planta": "N4",
-            "seccion": "W14X246"
+            "seccion": "HEB500"
           },
           {
             "planta": "N5",
-            "seccion": "W14X246"
+            "seccion": "HEB500"
           },
           {
             "planta": "N6",
-            "seccion": "W14X211"
+            "seccion": "HEB450"
           },
           {
             "planta": "N7",
-            "seccion": "W14X211"
+            "seccion": "HEB450"
           }
         ]
       },
@@ -232,23 +281,23 @@
         "y": 0,
         "desde": "B",
         "hasta": "N7",
-        "seccion": "W14X246",
+        "seccion": "HEB500",
         "tramos": [
           {
             "planta": "N4",
-            "seccion": "W14X211"
+            "seccion": "HEB450"
           },
           {
             "planta": "N5",
-            "seccion": "W14X211"
+            "seccion": "HEB450"
           },
           {
             "planta": "N6",
-            "seccion": "W14X176"
+            "seccion": "HEB400"
           },
           {
             "planta": "N7",
-            "seccion": "W14X176"
+            "seccion": "HEB400"
           }
         ]
       },
@@ -258,23 +307,23 @@
         "y": 6,
         "desde": "B",
         "hasta": "N7",
-        "seccion": "W14X246",
+        "seccion": "HEB500",
         "tramos": [
           {
             "planta": "N4",
-            "seccion": "W14X211"
+            "seccion": "HEB450"
           },
           {
             "planta": "N5",
-            "seccion": "W14X211"
+            "seccion": "HEB450"
           },
           {
             "planta": "N6",
-            "seccion": "W14X176"
+            "seccion": "HEB400"
           },
           {
             "planta": "N7",
-            "seccion": "W14X176"
+            "seccion": "HEB400"
           }
         ]
       }
@@ -284,211 +333,211 @@
         "id": "V-N1-A",
         "planta": "N1",
         "puntos": [[0, 0], [18.288, 0]],
-        "seccion": "W24X160"
+        "seccion": "IPE600"
       },
       {
         "id": "V-N1-B",
         "planta": "N1",
         "puntos": [[0, 6], [18.288, 6]],
-        "seccion": "W24X160"
+        "seccion": "IPE600"
       },
       {
         "id": "V-N1-Y1",
         "planta": "N1",
         "puntos": [[0, 0], [0, 6]],
-        "seccion": "W24X160"
+        "seccion": "IPE600"
       },
       {
         "id": "V-N1-Y2",
         "planta": "N1",
         "puntos": [[9.144, 0], [9.144, 6]],
-        "seccion": "W24X160"
+        "seccion": "IPE600"
       },
       {
         "id": "V-N1-Y3",
         "planta": "N1",
         "puntos": [[18.288, 0], [18.288, 6]],
-        "seccion": "W24X160"
+        "seccion": "IPE600"
       },
       {
         "id": "V-N2-A",
         "planta": "N2",
         "puntos": [[0, 0], [18.288, 0]],
-        "seccion": "W24X160"
+        "seccion": "IPE600"
       },
       {
         "id": "V-N2-B",
         "planta": "N2",
         "puntos": [[0, 6], [18.288, 6]],
-        "seccion": "W24X160"
+        "seccion": "IPE600"
       },
       {
         "id": "V-N2-Y1",
         "planta": "N2",
         "puntos": [[0, 0], [0, 6]],
-        "seccion": "W24X160"
+        "seccion": "IPE600"
       },
       {
         "id": "V-N2-Y2",
         "planta": "N2",
         "puntos": [[9.144, 0], [9.144, 6]],
-        "seccion": "W24X160"
+        "seccion": "IPE600"
       },
       {
         "id": "V-N2-Y3",
         "planta": "N2",
         "puntos": [[18.288, 0], [18.288, 6]],
-        "seccion": "W24X160"
+        "seccion": "IPE600"
       },
       {
         "id": "V-N3-A",
         "planta": "N3",
         "puntos": [[0, 0], [18.288, 0]],
-        "seccion": "W24X130"
+        "seccion": "IPE550"
       },
       {
         "id": "V-N3-B",
         "planta": "N3",
         "puntos": [[0, 6], [18.288, 6]],
-        "seccion": "W24X130"
+        "seccion": "IPE550"
       },
       {
         "id": "V-N3-Y1",
         "planta": "N3",
         "puntos": [[0, 0], [0, 6]],
-        "seccion": "W24X130"
+        "seccion": "IPE550"
       },
       {
         "id": "V-N3-Y2",
         "planta": "N3",
         "puntos": [[9.144, 0], [9.144, 6]],
-        "seccion": "W24X130"
+        "seccion": "IPE550"
       },
       {
         "id": "V-N3-Y3",
         "planta": "N3",
         "puntos": [[18.288, 0], [18.288, 6]],
-        "seccion": "W24X130"
+        "seccion": "IPE550"
       },
       {
         "id": "V-N4-A",
         "planta": "N4",
         "puntos": [[0, 0], [18.288, 0]],
-        "seccion": "W24X130"
+        "seccion": "IPE550"
       },
       {
         "id": "V-N4-B",
         "planta": "N4",
         "puntos": [[0, 6], [18.288, 6]],
-        "seccion": "W24X130"
+        "seccion": "IPE550"
       },
       {
         "id": "V-N4-Y1",
         "planta": "N4",
         "puntos": [[0, 0], [0, 6]],
-        "seccion": "W24X130"
+        "seccion": "IPE550"
       },
       {
         "id": "V-N4-Y2",
         "planta": "N4",
         "puntos": [[9.144, 0], [9.144, 6]],
-        "seccion": "W24X130"
+        "seccion": "IPE550"
       },
       {
         "id": "V-N4-Y3",
         "planta": "N4",
         "puntos": [[18.288, 0], [18.288, 6]],
-        "seccion": "W24X130"
+        "seccion": "IPE550"
       },
       {
         "id": "V-N5-A",
         "planta": "N5",
         "puntos": [[0, 0], [18.288, 0]],
-        "seccion": "W24X110"
+        "seccion": "IPE500"
       },
       {
         "id": "V-N5-B",
         "planta": "N5",
         "puntos": [[0, 6], [18.288, 6]],
-        "seccion": "W24X110"
+        "seccion": "IPE500"
       },
       {
         "id": "V-N5-Y1",
         "planta": "N5",
         "puntos": [[0, 0], [0, 6]],
-        "seccion": "W24X110"
+        "seccion": "IPE500"
       },
       {
         "id": "V-N5-Y2",
         "planta": "N5",
         "puntos": [[9.144, 0], [9.144, 6]],
-        "seccion": "W24X110"
+        "seccion": "IPE500"
       },
       {
         "id": "V-N5-Y3",
         "planta": "N5",
         "puntos": [[18.288, 0], [18.288, 6]],
-        "seccion": "W24X110"
+        "seccion": "IPE500"
       },
       {
         "id": "V-N6-A",
         "planta": "N6",
         "puntos": [[0, 0], [18.288, 0]],
-        "seccion": "W24X110"
+        "seccion": "IPE500"
       },
       {
         "id": "V-N6-B",
         "planta": "N6",
         "puntos": [[0, 6], [18.288, 6]],
-        "seccion": "W24X110"
+        "seccion": "IPE500"
       },
       {
         "id": "V-N6-Y1",
         "planta": "N6",
         "puntos": [[0, 0], [0, 6]],
-        "seccion": "W24X110"
+        "seccion": "IPE500"
       },
       {
         "id": "V-N6-Y2",
         "planta": "N6",
         "puntos": [[9.144, 0], [9.144, 6]],
-        "seccion": "W24X110"
+        "seccion": "IPE500"
       },
       {
         "id": "V-N6-Y3",
         "planta": "N6",
         "puntos": [[18.288, 0], [18.288, 6]],
-        "seccion": "W24X110"
+        "seccion": "IPE500"
       },
       {
         "id": "V-N7-A",
         "planta": "N7",
         "puntos": [[0, 0], [18.288, 0]],
-        "seccion": "W24X110"
+        "seccion": "IPE500"
       },
       {
         "id": "V-N7-B",
         "planta": "N7",
         "puntos": [[0, 6], [18.288, 6]],
-        "seccion": "W24X110"
+        "seccion": "IPE500"
       },
       {
         "id": "V-N7-Y1",
         "planta": "N7",
         "puntos": [[0, 0], [0, 6]],
-        "seccion": "W24X110"
+        "seccion": "IPE500"
       },
       {
         "id": "V-N7-Y2",
         "planta": "N7",
         "puntos": [[9.144, 0], [9.144, 6]],
-        "seccion": "W24X110"
+        "seccion": "IPE500"
       },
       {
         "id": "V-N7-Y3",
         "planta": "N7",
         "puntos": [[18.288, 0], [18.288, 6]],
-        "seccion": "W24X110"
+        "seccion": "IPE500"
       }
     ],
     "barras": [
@@ -504,7 +553,7 @@
           "x": 0,
           "y": 6
         },
-        "seccion": "CHS139x8",
+        "seccion": "CHS244.5x8",
         "liberaciones": {
           "inicio": [false, false, false, false, true, true],
           "fin": [false, false, false, false, true, true]
@@ -522,7 +571,7 @@
           "x": 18.288,
           "y": 6
         },
-        "seccion": "CHS139x8",
+        "seccion": "CHS244.5x8",
         "liberaciones": {
           "inicio": [false, false, false, false, true, true],
           "fin": [false, false, false, false, true, true]
@@ -540,7 +589,7 @@
           "x": 0,
           "y": 0
         },
-        "seccion": "CHS139x8",
+        "seccion": "CHS244.5x8",
         "liberaciones": {
           "inicio": [false, false, false, false, true, true],
           "fin": [false, false, false, false, true, true]
@@ -558,7 +607,7 @@
           "x": 18.288,
           "y": 0
         },
-        "seccion": "CHS139x8",
+        "seccion": "CHS244.5x8",
         "liberaciones": {
           "inicio": [false, false, false, false, true, true],
           "fin": [false, false, false, false, true, true]
@@ -576,7 +625,7 @@
           "x": 0,
           "y": 6
         },
-        "seccion": "CHS139x8",
+        "seccion": "CHS244.5x8",
         "liberaciones": {
           "inicio": [false, false, false, false, true, true],
           "fin": [false, false, false, false, true, true]
@@ -594,7 +643,7 @@
           "x": 18.288,
           "y": 6
         },
-        "seccion": "CHS139x8",
+        "seccion": "CHS244.5x8",
         "liberaciones": {
           "inicio": [false, false, false, false, true, true],
           "fin": [false, false, false, false, true, true]
@@ -612,7 +661,7 @@
           "x": 0,
           "y": 0
         },
-        "seccion": "CHS139x8",
+        "seccion": "CHS244.5x8",
         "liberaciones": {
           "inicio": [false, false, false, false, true, true],
           "fin": [false, false, false, false, true, true]
@@ -630,7 +679,7 @@
           "x": 18.288,
           "y": 0
         },
-        "seccion": "CHS139x8",
+        "seccion": "CHS244.5x8",
         "liberaciones": {
           "inicio": [false, false, false, false, true, true],
           "fin": [false, false, false, false, true, true]
@@ -648,7 +697,7 @@
           "x": 0,
           "y": 6
         },
-        "seccion": "CHS139x8",
+        "seccion": "CHS244.5x8",
         "liberaciones": {
           "inicio": [false, false, false, false, true, true],
           "fin": [false, false, false, false, true, true]
@@ -666,7 +715,7 @@
           "x": 18.288,
           "y": 6
         },
-        "seccion": "CHS139x8",
+        "seccion": "CHS244.5x8",
         "liberaciones": {
           "inicio": [false, false, false, false, true, true],
           "fin": [false, false, false, false, true, true]
@@ -684,7 +733,7 @@
           "x": 0,
           "y": 0
         },
-        "seccion": "CHS139x8",
+        "seccion": "CHS244.5x8",
         "liberaciones": {
           "inicio": [false, false, false, false, true, true],
           "fin": [false, false, false, false, true, true]
@@ -702,7 +751,7 @@
           "x": 18.288,
           "y": 0
         },
-        "seccion": "CHS139x8",
+        "seccion": "CHS244.5x8",
         "liberaciones": {
           "inicio": [false, false, false, false, true, true],
           "fin": [false, false, false, false, true, true]
@@ -720,7 +769,7 @@
           "x": 0,
           "y": 6
         },
-        "seccion": "CHS139x8",
+        "seccion": "CHS244.5x8",
         "liberaciones": {
           "inicio": [false, false, false, false, true, true],
           "fin": [false, false, false, false, true, true]
@@ -738,7 +787,7 @@
           "x": 18.288,
           "y": 6
         },
-        "seccion": "CHS139x8",
+        "seccion": "CHS244.5x8",
         "liberaciones": {
           "inicio": [false, false, false, false, true, true],
           "fin": [false, false, false, false, true, true]

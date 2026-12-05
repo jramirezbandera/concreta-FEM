@@ -205,6 +205,7 @@ export function areaSeccion(s: Seccion): number {
     case "circular":
       return (Math.PI * s.D * s.D) / 4;
     case "I":
+    case "perfil":
       return s.perfil.A * 1e-4;
     case "T":
       return s.bf * s.hf + s.bw * (s.h - s.hf);
@@ -222,6 +223,7 @@ export function cantoSeccion(s: Seccion): number | null {
     case "circular":
       return s.D;
     case "I":
+    case "perfil":
       return s.perfil.h / 1000;
     case "general":
       return s.h ?? null;

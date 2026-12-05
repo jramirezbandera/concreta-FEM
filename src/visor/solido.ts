@@ -346,8 +346,9 @@ export function prismas(cols: readonly Columna[], d: Vec2, iv: (f: Franja, col: 
 /**
  * Polígono de una sección (antihorario) en (v, u): v según el ancho b, u según el canto h, con su
  * caja centrada en el origen. Con el área de la sección (cabecera); null si no se puede dibujar.
+ * Una sección hueca (un tubo, el cajón de dos UPN) lleva además su `hueco`, en sentido horario.
  */
-export function formaSeccion(s: Seccion): { poligono: Vec2[]; h: number; b: number; sinForma: boolean } | null {
+export function formaSeccion(s: Seccion): { poligono: Vec2[]; hueco?: Vec2[]; h: number; b: number; sinForma: boolean } | null {
   const rect = (b: number, h: number): Vec2[] => [
     [-b / 2, -h / 2],
     [b / 2, -h / 2],
@@ -389,6 +390,75 @@ export function formaSeccion(s: Seccion): { poligono: Vec2[]; h: number; b: numb
         b,
         sinForma: false,
       };
+    }
+    case "perfil": {
+      // Las medidas del catálogo, con el espesor que da su área (sin acuerdos ni radios de esquina)
+      const [h, b, tf, tw, A] = [s.perfil.h * 1e-3, s.perfil.b * 1e-3, s.perfil.tf * 1e-3, s.perfil.tw * 1e-3, s.perfil.A * 1e-4];
+      if (!(h > 0 && b > 0 && tf > 0 && tw > 0 && A > 0)) return null;
+      const [B, H] = [b / 2, h / 2];
+      const horario = (p: Vec2[]) => [...p].reverse();
+      switch (s.serie) {
+        case "CHS": {
+          const n = LADOS_CIRCULO;
+          const k = Math.sqrt(Math.PI / ((n / 2) * Math.sin((2 * Math.PI) / n)));
+          // El radio interior que da el área (el del catálogo, si no sale)
+          const ri2 = H * H - A / Math.PI;
+          const ri = ri2 > 0 && ri2 < H * H ? Math.sqrt(ri2) : H - tw;
+          const aro = (r: number) => Array.from({ length: n }, (_, i) => [k * r * Math.cos((2 * Math.PI * i) / n), k * r * Math.sin((2 * Math.PI * i) / n)] as Vec2);
+          return { poligono: aro(H), ...(ri > 0 ? { hueco: horario(aro(ri)) } : {}), h, b, sinForma: false };
+        }
+        case "SHS":
+        case "RHS":
+        case "2UPN": {
+          // Paredes k·tw y k·tf con el área de la tabla: 4·tw·tf·k² − 2·(b·tf + h·tw)·k + A = 0
+          const m = b * tf + h * tw;
+          const disc = m * m - 4 * tw * tf * A;
+          const k = disc >= 0 ? (m - Math.sqrt(disc)) / (4 * tw * tf) : 1;
+          const [ew, ef] = k > 0 && 2 * k * tw < b && 2 * k * tf < h ? [k * tw, k * tf] : [tw, tf];
+          return { poligono: rect(b, h), ...(2 * ew < b && 2 * ef < h ? { hueco: horario(rect(b - 2 * ew, h - 2 * ef)) } : {}), h, b, sinForma: false };
+        }
+        case "UPN": {
+          // El alma, a la izquierda, con el espesor que da el área
+          const twA = (A - 2 * b * tf) / (h - 2 * tf);
+          const w = twA > 0 && twA <= b ? twA : tw;
+          if (!(h > 2 * tf)) return null;
+          return {
+            poligono: [
+              [-B, -H],
+              [B, -H],
+              [B, -H + tf],
+              [-B + w, -H + tf],
+              [-B + w, H - tf],
+              [B, H - tf],
+              [B, H],
+              [-B, H],
+            ],
+            h,
+            b,
+            sinForma: false,
+          };
+        }
+        case "L": {
+          // Lados b y h con el espesor que da el área: t·(b + h − t) = A
+          const disc = (b + h) ** 2 - 4 * A;
+          const tA = disc >= 0 ? (b + h - Math.sqrt(disc)) / 2 : tw;
+          const t = tA > 0 && tA < Math.min(b, h) ? tA : tw;
+          return {
+            poligono: [
+              [-B, -H],
+              [B, -H],
+              [B, -H + t],
+              [-B + t, -H + t],
+              [-B + t, H],
+              [-B, H],
+            ],
+            h,
+            b,
+            sinForma: false,
+          };
+        }
+      }
+      return null;
     }
     case "T": {
       const { bf, hf, bw, h } = s;
@@ -446,12 +516,12 @@ const areaConSigno = (p: readonly Vec2[]) => p.reduce((s, a, i) => s + a[0] * p[
  * superior en u = 0) a lo largo de A + s·d, s ∈ [0, L], a la cota zc: por tramos de s, cada uno con
  * la sección recortada a u ≤ techo (0 entero); tapas en los extremos y donde cambia el techo.
  */
-function barrido(S: readonly Vec2[], A: Vec2, d: Vec2, zc: number, tramos: readonly { s0: number; s1: number; techo: number }[], caras: Cara[]): void {
+function barrido(S: readonly Vec2[], A: Vec2, d: Vec2, zc: number, tramos: readonly { s0: number; s1: number; techo: number }[], caras: Cara[], hueco?: readonly Vec2[]): void {
   const n: Vec2 = [-d[1], d[0]];
   const g = (s: number, v: number, u: number): Vec3 => [A[0] + s * d[0] + v * n[0], A[1] + s * d[1] + v * n[1], zc + u];
-  const tapa = (s: number, Q: Vec2[], fuera: boolean) => {
+  const tapa = (s: number, Q: Vec2[], fuera: boolean, Qh: Vec2[] = []) => {
     if (Q.length < 3 || Math.abs(areaConSigno(Q)) <= EPS * EPS) return;
-    for (const col of descomponer([Q], [], [1, 0]))
+    for (const col of descomponer(Qh.length >= 3 ? [Q, Qh] : [Q], [], [1, 0]))
       for (const f of col.franjas) {
         if (!f.enP) continue;
         const pl: Vec2[] = [[col.xa, f.a0], [col.xb, f.b0]];
@@ -464,18 +534,22 @@ function barrido(S: readonly Vec2[], A: Vec2, d: Vec2, zc: number, tramos: reado
   };
   const vivos = tramos.filter((t) => t.s1 - t.s0 > EPS);
   vivos.forEach((t, i) => {
-    const Q = t.techo >= 0 ? [...S] : recortarBanda(S, -Infinity, t.techo);
-    if (Q.length >= 3)
-      for (let k = 0; k < Q.length; k++) {
-        const [p, q] = [Q[k]!, Q[(k + 1) % Q.length]!];
-        if (Math.abs(p[0] - q[0]) <= EPS && Math.abs(p[1] - q[1]) <= EPS) continue;
-        caras.push({ p: [g(t.s0, p[0], p[1]), g(t.s0, q[0], q[1]), g(t.s1, q[0], q[1]), g(t.s1, p[0], p[1])] });
-      }
+    // El contorno y, en una sección hueca, el de su hueco (horario: sus caras miran hacia dentro)
+    for (const R of hueco ? [S, hueco] : [S]) {
+      const Q = t.techo >= 0 ? [...R] : recortarBanda(R, -Infinity, t.techo);
+      if (Q.length >= 3)
+        for (let k = 0; k < Q.length; k++) {
+          const [p, q] = [Q[k]!, Q[(k + 1) % Q.length]!];
+          if (Math.abs(p[0] - q[0]) <= EPS && Math.abs(p[1] - q[1]) <= EPS) continue;
+          caras.push({ p: [g(t.s0, p[0], p[1]), g(t.s0, q[0], q[1]), g(t.s1, q[0], q[1]), g(t.s1, p[0], p[1])] });
+        }
+    }
     // Tapas: lo de este tramo que no tiene el de al lado (las secciones son S hasta su techo)
     const tA = i > 0 ? vivos[i - 1]!.techo : -Infinity;
     const tB = i < vivos.length - 1 ? vivos[i + 1]!.techo : -Infinity;
-    if (t.techo > tA) tapa(t.s0, recortarBanda(S, tA, Math.min(0, t.techo)), false);
-    if (t.techo > tB) tapa(t.s1, recortarBanda(S, tB, Math.min(0, t.techo)), true);
+    const [uA, uB, u1] = [tA, tB, Math.min(0, t.techo)];
+    if (t.techo > tA) tapa(t.s0, recortarBanda(S, uA, u1), false, hueco ? recortarBanda(hueco, uA, u1) : []);
+    if (t.techo > tB) tapa(t.s1, recortarBanda(S, uB, u1), true, hueco ? recortarBanda(hueco, uB, u1) : []);
   });
 }
 
@@ -483,14 +557,15 @@ function barrido(S: readonly Vec2[], A: Vec2, d: Vec2, zc: number, tramos: reado
  * Las caras de una barra en el espacio (fase BN) de sección S (antihoraria en (v, u), centrada) de A a
  * B: v según su y local, u según su z local (`ejesBarra`). Las tapas, descompuestas en caras convexas.
  */
-export function barridoEspacio(S: readonly Vec2[], A: readonly number[], B: readonly number[], ey: readonly number[], ez: readonly number[], caras: Cara[]): void {
+export function barridoEspacio(S: readonly Vec2[], A: readonly number[], B: readonly number[], ey: readonly number[], ez: readonly number[], caras: Cara[], hueco?: readonly Vec2[]): void {
   const g = (P: readonly number[], v: number, u: number): Vec3 => [P[0]! + v * ey[0]! + u * ez[0]!, P[1]! + v * ey[1]! + u * ez[1]!, P[2]! + v * ey[2]! + u * ez[2]!];
-  for (let k = 0; k < S.length; k++) {
-    const [p, q] = [S[k]!, S[(k + 1) % S.length]!];
-    if (Math.abs(p[0] - q[0]) <= EPS && Math.abs(p[1] - q[1]) <= EPS) continue;
-    caras.push({ p: [g(A, p[0], p[1]), g(A, q[0], q[1]), g(B, q[0], q[1]), g(B, p[0], p[1])] });
-  }
-  for (const col of descomponer([S], [], [1, 0]))
+  for (const R of hueco ? [S, hueco] : [S])
+    for (let k = 0; k < R.length; k++) {
+      const [p, q] = [R[k]!, R[(k + 1) % R.length]!];
+      if (Math.abs(p[0] - q[0]) <= EPS && Math.abs(p[1] - q[1]) <= EPS) continue;
+      caras.push({ p: [g(A, p[0], p[1]), g(A, q[0], q[1]), g(B, q[0], q[1]), g(B, p[0], p[1])] });
+    }
+  for (const col of descomponer(hueco ? [S, hueco] : [S], [], [1, 0]))
     for (const f of col.franjas) {
       if (!f.enP) continue;
       const pl: Vec2[] = [[col.xa, f.a0], [col.xb, f.b0]];
@@ -838,7 +913,7 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
       const tb = conDesnivel ? tapasCerca(k + 1, [huella]).filter((t) => t.dz !== 0) : [];
       const caras: Cara[] = [];
       prismas(
-        descomponer([huella], [...ts, ...tb].map((t) => t.anillos), ez),
+        descomponer(fs.hueco ? [huella, huellaPilarSolido(p, fs.hueco, sec)] : [huella], [...ts, ...tb].map((t) => t.anillos), ez),
         ez,
         (fr) => {
           const t = tapaDe(ts, fr);
@@ -866,6 +941,7 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
     const tr = tramosDe(v.puntos);
     const caras: Cara[] = [];
     const S = fs.poligono.map(([x, u]) => [x, u - fs.h / 2] as Vec2);
+    const Sh = fs.hueco?.map(([x, u]) => [x, u - fs.h / 2] as Vec2);
     if (esRectangular(sec)) {
       const hs = huellasV.get(v.id)!;
       const soloPanos = hormigonRect(sec);
@@ -911,7 +987,7 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
           if (u && u.techo === techo) u.s1 = s1;
           else tramos.push({ s0, s1, techo });
         }
-        barrido(S, t.A, t.d, zv, tramos, caras);
+        barrido(S, t.A, t.d, zv, tramos, caras, Sh);
       }
     piezas.push({ id: v.id, tipo: "viga", planta: k, material: matSec(v.seccion), seccion: v.seccion, caras, ...(fs.sinForma ? { sinForma: true as const } : {}) });
   }
@@ -1129,7 +1205,7 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
     if (fs.sinForma) sinForma.add(b.id);
     const { ey, ez } = ejesBarra(A, B, b.giro ?? 0);
     const caras: Cara[] = [];
-    barridoEspacio(fs.poligono, A, B, ey, ez, caras);
+    barridoEspacio(fs.poligono, A, B, ey, ez, caras, fs.hueco);
     piezas.push({ id: b.id, tipo: "barra", planta: Math.min(ki, kf), material: matSec(b.seccion), seccion: b.seccion, caras, ...(fs.sinForma ? { sinForma: true as const } : {}) });
   }
 

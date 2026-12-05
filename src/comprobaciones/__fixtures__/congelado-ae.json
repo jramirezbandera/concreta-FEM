@@ -1,0 +1,7968 @@
+{
+ "edificio-acero": {
+  "resumen": {
+   "pilares": {
+    "pilares": 6,
+    "tramos": 12,
+    "cumplen": 12,
+    "noCumplen": 0,
+    "sinArmado": 0,
+    "acero": 12
+   },
+   "vigas": {
+    "vigas": 10,
+    "vanos": 14,
+    "cumplen": 14,
+    "noCumplen": 0,
+    "sinArmado": 0,
+    "acero": 14
+   },
+   "barras": {
+    "barras": 5,
+    "cumplen": 5,
+    "noCumplen": 0
+   }
+  },
+  "tramos": [
+   {
+    "id": "S1/P1",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.050417284223451285,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.10359721722927862,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.22045085954899998,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.05819968865243416,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.08490438611344901,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.12714451867844512,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.2738082556812166,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.3584665839912934,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.26975987340912866,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4549062092809945,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.019636170435165252,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.008584230538630971,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0021739713350689294,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S1/CUB",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.014735010123073317,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.10509712862323035,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.1416032912715456,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.016438379310300847,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.02217080142837903,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.12465950101850569,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.2255308129884095,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.28706209450493164,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.23603988923298758,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.3980429331208702,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.020369277752680263,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.0049306426319476295,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.00034371214588754416,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S2/P1",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.05337967549670568,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.09526194227966295,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.34504447454116,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.061619354198201456,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.08989315169964673,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.11691466357359324,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.3529706878441345,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.5218672045455235,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.26975987340912866,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4549062092809945,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.017918973805768006,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.015223050453480795,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0021739713350689294,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S2/CUB",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.01645375460190384,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.11425835128764236,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.22902528601733588,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.018355810886154334,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.024756883299242822,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.1355259581808053,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.28731522559170475,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.38582044110511793,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.23603988923298758,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.3980429331208702,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.02288751568781944,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.008580741990997214,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0031825975831513155,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S3/P1",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.12093083869550403,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.023321365712626364,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.23068153644319087,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.1395977048141424,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.20365156076475863,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.028622234242966258,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.3058982376991689,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.47942836103726116,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.26975987340912866,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4549062092809945,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.004688903016886525,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.008148260065514652,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0021739713350689294,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S3/CUB",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.031573322226912254,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.06551180414461656,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.23430533105009152,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.03522320259825409,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.04750630312977998,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.07770591758759847,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.23505070594446564,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.3362932814226225,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.23603988923298758,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.3980429331208702,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.013504290000912762,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.008343554108002327,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0006833870685113811,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S4/P1",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.12189441427175506,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.11534087297501096,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.33840886890474786,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.1407100177717851,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.20527425413342387,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.14155746814997305,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.50440873290833,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.72055971741639,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.26975987340912866,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4549062092809945,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.02625929903959719,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.013584211508022468,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0021739713350689294,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S4/CUB",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.035117193974097974,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.06477480501845245,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.32623438284813605,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.039176746404516974,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.05283853406401361,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.07683173629908717,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.24569957581051768,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.39381953789215385,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.23603988923298758,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.3980429331208702,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.014755446540502265,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.011793043108186812,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0014705594359389566,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S5/P1",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.0515761969729453,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.10408346209196362,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.136801853781207,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.059537491000076576,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.08685603378885216,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.12774128537430265,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.278581482506096,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.36164208804778736,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.26975987340912866,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4549062092809945,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.020382619546418023,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.004824625477017173,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0021739713350689294,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S5/CUB",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.014629718615781528,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.14328609119165192,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.1333061638495049,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.016320916090353313,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.022012376216535737,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.16995680914250283,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.2567894297364409,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.31551691486541555,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.23603988923298758,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.3980429331208702,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.027837095617634536,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.004657452160968141,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.00024895467262308225,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S6/P1",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.06762328414936339,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.180638608403667,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.13705302915244644,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.07806160414561542,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.11387986314832875,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.22169716073934645,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.38948893942303264,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.47291553810561365,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.26975987340912866,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4549062092809945,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.040938224815866876,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.005006560346419475,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0021739713350689294,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S6/CUB",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.014701282062357577,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.1332183344032221,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.25070850936281047,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.016400752281149508,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.02212005303184267,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.15801507910608464,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.2626738632735431,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.36897144856386227,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.23603988923298758,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.3980429331208702,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.02602905324064795,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.009050907564861028,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0007752257324026571,
+      "estado": "ok"
+     }
+    ]
+   }
+  ],
+  "vanos": [
+   {
+    "id": "P1-X0/0",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.24140988130115354,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.07480139997332869,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.24140988130115354,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.003051224608795472,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.3069838124072894,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.10253614153026441,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.08241885170405283,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-X0/1",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.2322173650249075,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.07446143889236245,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.2322173650249075,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.003220249717195591,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.2952943418815252,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.10433791924442554,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.07967236304465115,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-X1/0",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.24160907573546037,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.073300490851197,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.24160907573546037,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.8137111928037902,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.3072371138319214,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.08945508672669301,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.08793502070350355,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-X1/1",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.22214890101424914,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.07207108869137448,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.22214890101424914,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.004675625081964896,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.2824909907907647,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.10673592224800349,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.07744669013571596,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-Y0/0",
+    "texto": "IPE 240 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.1892997984373764,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.05725410773464133,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.1892997984373764,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.003368321079762535,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.2357135297966097,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.14843011830982084,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.11501265299046994,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-Y1/0",
+    "texto": "IPE 240 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.22823591728288892,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.06291973296263939,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.22823591728288892,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0010541817856537657,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.13497034056347004,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.22596422521881518,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.17439640426009725,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-Y2/0",
+    "texto": "IPE 240 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.16170842089964796,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.04330189273590073,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.16170842089964796,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.00505997624962462,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.1137992636172302,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.14988510601241306,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.11284215472716166,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-X0/0",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.1464351847388061,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.05613463908814804,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.1464351847388061,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0009984342227981455,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.16291784934847595,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.19339077173417782,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.04171541254265774,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.09528465818992085,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-X0/1",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.13588843112291296,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.054176739781999786,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.13588843112291296,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0009918666316511742,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.15266186006387678,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.17979247638743037,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.04153668583322056,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.08967145406680646,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-X1/0",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.17238484638111948,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.06749408683833609,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.17238484638111948,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.009574313138749164,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.25635014641914766,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.25252571217370995,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.08515558366027391,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.08649718634817577,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-X1/1",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.1528337810678863,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.05555018928910187,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.1528337810678863,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0010254899714063537,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.13892999041848403,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.19434787227417671,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.02955669760317031,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.09165182998597421,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-Y0/0",
+    "texto": "IPE 240 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.09680119036490088,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.037375626466329366,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.09680119036490088,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0006211584980314405,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.15559094645722893,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.1386099030062908,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.04835974131843994,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.11929712897627157,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-Y1/0",
+    "texto": "IPE 240 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.14967003409234544,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.06587691841988165,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.12060354716719851,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/NRd",
+      "aprovechamiento": 0.01142068206355201,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/MzRd",
+      "aprovechamiento": 0.01992007656645732,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/Nby",
+      "aprovechamiento": 0.012597874420384894,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/Nbz",
+      "aprovechamiento": 0.05712773425774068,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/int1",
+      "aprovechamiento": 0.3108634290833841,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/int2",
+      "aprovechamiento": 0.3605670889696262,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/cortante-y",
+      "aprovechamiento": 0.0003028327397055544,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.00039051040357427827,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.29526789785170876,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.20626526082937527,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.09040116623001392,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.24112132689426194,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-Y2/0",
+    "texto": "IPE 240 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.09495948782289186,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.03734199474518032,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.09495948782289186,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.00020019121499207184,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.15506304312008265,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.1364711125496768,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.04815440226864735,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.11907990790459574,
+      "estado": "ok"
+     }
+    ]
+   }
+  ],
+  "barras": [
+   {
+    "id": "X1",
+    "texto": "L 80×8 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "traccion",
+      "aprovechamiento": 0.09108375860347635,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "X2",
+    "texto": "L 80×8 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "traccion",
+      "aprovechamiento": 0.042813192431876666,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "D1",
+    "texto": "SHS 100×5 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.029627866462409173,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.14074483386541758,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.14074483386541758,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.18795929946964676,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.16753579238812882,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.9596075418205623,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.9596075418205623,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.0035041772088935893,
+      "estado": "ok"
+     },
+     {
+      "id": "traccion",
+      "aprovechamiento": 0.1167412502975234,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.04601877219592758,
+      "estado": "ok"
+     },
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.16195076743151382,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "H1",
+    "texto": "CHS Ø139,7×5 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.00082096057703246,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.0037921879615504697,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.0037921879615504697,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.07593713983957354,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.07593713983957354,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.9438873247756642,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.9438873247756642,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.004299155190510765,
+      "estado": "ok"
+     },
+     {
+      "id": "traccion",
+      "aprovechamiento": 0.000028461513859168243,
+      "estado": "ok"
+     },
+     {
+      "id": "MRes",
+      "aprovechamiento": 0.07192674409157698,
+      "estado": "ok"
+     },
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.07195520560543615,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "M1",
+    "texto": "2UPN 120 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.0875467730194367,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.13280489678540291,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.1304307510917723,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.15822667196107787,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.4356308669214284,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.47844421171600177,
+      "estado": "ok"
+     },
+     {
+      "id": "traccion",
+      "aprovechamiento": 0.0102805285168277,
+      "estado": "ok"
+     },
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.18314809709068008,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.0086133612501135,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.004467009416733731,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0016681185280194616,
+      "estado": "ok"
+     }
+    ]
+   }
+  ]
+ },
+ "edificio-acero-s355": {
+  "resumen": {
+   "pilares": {
+    "pilares": 6,
+    "tramos": 12,
+    "cumplen": 12,
+    "noCumplen": 0,
+    "sinArmado": 0,
+    "acero": 12
+   },
+   "vigas": {
+    "vigas": 10,
+    "vanos": 14,
+    "cumplen": 14,
+    "noCumplen": 0,
+    "sinArmado": 0,
+    "acero": 14
+   },
+   "barras": {
+    "barras": 5,
+    "cumplen": 3,
+    "noCumplen": 2
+   }
+  },
+  "tramos": [
+   {
+    "id": "S1/P1",
+    "texto": "HEB 200 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.03905564270830734,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.08025136545930034,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.17077179260838024,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.0470274436159462,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.07501641343036083,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.10476002003812068,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.2201539047785423,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.2927237640025021,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.30649625951807297,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.5168561573452025,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.015211117942733644,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.006649756051052161,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0016840623018139595,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S1/CUB",
+    "texto": "HEB 200 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.011414444461535668,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.08141326865179817,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.10969269042161982,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.013154169014832346,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.0191174727008702,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.10157925674208931,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.18018491301194842,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.2293963047727106,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.2681842270783139,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4522491376770522,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.015779017977428374,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.0038195118979876008,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0002662558876593652,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S2/P1",
+    "texto": "HEB 200 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.04135045284956074,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.07379446232931637,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.2672879732361098,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.04979065648465008,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.07942418691359768,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.09633118773838399,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.279412651666884,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.4175724544092948,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.30649625951807297,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.5168561573452025,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.013880895201651273,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.0117925038724147,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0016840623018139595,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S2/CUB",
+    "texto": "HEB 200 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.012745866240911428,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.08850999043408915,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.17741395395709114,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.014688518511643626,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.021347403347633857,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.11043382966230571,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.2283452466102993,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.3062361157233251,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.2681842270783139,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4522491376770522,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.017729765673662946,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.006647053654997843,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.002465392493990456,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S3/P1",
+    "texto": "HEB 200 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.09367881870778483,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.018065846678795072,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.17869696485035907,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.11279997099757698,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.17993428110597273,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.023583130944183288,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.24250081151444586,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.3931009876541425,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.30649625951807297,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.5168561573452025,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.003632248815898012,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.0063120324451169845,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0016840623018139595,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S3/CUB",
+    "texto": "HEB 200 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.024458207358875692,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.0507485806754072,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.18150412968669058,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.02818598789302644,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.0409638080128362,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.06331895514196337,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.1861554641402052,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.2668958015943996,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.2681842270783139,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4522491376770522,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.010461069719016928,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.0064633165625370146,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0005293843488468446,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S4/P1",
+    "texto": "HEB 200 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.09442525049220463,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.08934856357219158,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.2621477153487483,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.11369875991054207,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.181367995454391,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.11663548970948183,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.40174315394949894,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.5851987657822546,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.30649625951807297,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.5168561573452025,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.020341710523631623,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.010522980745651209,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0016840623018139595,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S4/CUB",
+    "texto": "HEB 200 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.027203460120780124,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.05017766585936458,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.2527167754457392,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.03134965643074762,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.04556169229091483,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.06260662527685636,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.19183461830625365,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.3099425258709302,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.2681842270783139,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4522491376770522,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.011430275489121473,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.009135455928877108,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.001139165760234403,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S5/P1",
+    "texto": "HEB 200 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.03995339202129566,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.08062803401490139,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.10597326701361102,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.04810843607363356,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.07674077203643824,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.1052517226428883,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.22421110481617915,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.29574743427615063,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.30649625951807297,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.5168561573452025,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.015789353169760437,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.0037373859329006276,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0016840623018139595,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S5/CUB",
+    "texto": "HEB 200 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.01133288061785893,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.1109962678245191,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.10326533819327843,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.013060173675082028,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.018980865565926174,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.1384899362655857,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.20618908064335686,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.2527878700022231,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.2681842270783139,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4522491376770522,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.021563947309435203,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.0036078854768063066,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0001928522111868947,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S6/P1",
+    "texto": "HEB 200 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.052384234200211086,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.1399313163690378,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.10616783948428947,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.06307658636202519,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.10061740372179355,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.18266614434386735,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.3155094114765069,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.3895096517698513,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.30649625951807297,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.5168561573452025,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.031712709364403915,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.0038783213951136784,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0016840623018139595,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S6/CUB",
+    "texto": "HEB 200 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.011388317090558688,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.10319730129827064,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.19421081711203625,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.01312405945891812,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.01907371329557622,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.12875917325592173,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.20782487156687718,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.291500803521466,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.2681842270783139,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4522491376770522,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.020163351101910382,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.007011266423483896,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0006005269758048753,
+      "estado": "ok"
+     }
+    ]
+   }
+  ],
+  "vanos": [
+   {
+    "id": "P1-X0/0",
+    "texto": "IPE 300 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.1870076545290626,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.05794474645821237,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.1870076545290626,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0023636246969542386,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.26071018549398495,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.10253614153026441,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.08241885170405283,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-X0/1",
+    "texto": "IPE 300 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.17988669121647766,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.057681396325069516,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.17988669121647766,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0024945596400810914,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.25078274337513107,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.10433791924442554,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.07967236304465115,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-X1/0",
+    "texto": "IPE 300 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.18716196007676508,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.05678207037768783,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.18716196007676508,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.6303396563973023,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.2609253051802115,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.08945508672669301,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.08793502070350355,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-X1/1",
+    "texto": "IPE 300 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.17208717684202396,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.05582971659190981,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.17208717684202396,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0036219630916629474,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.2399093230092775,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.10673592224800349,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.07744669013571596,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-Y0/0",
+    "texto": "IPE 240 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.146640688930362,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.04435177359725737,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.146640688930362,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.002609262808266753,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.19883084500807324,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.14843011830982084,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.11501265299046994,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-Y1/0",
+    "texto": "IPE 240 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.17680247113463227,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.04874063821049531,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.17680247113463227,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0008166196931120721,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.11385119423742203,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.22596422521881518,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.17439640426009725,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-Y2/0",
+    "texto": "IPE 240 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.12526708661240335,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.03354371972499352,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.12526708661240335,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0039196999116810445,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.09599280858351394,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.14988510601241306,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.11284215472716166,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-X0/0",
+    "texto": "IPE 300 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.11343570648780756,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.04348457957532595,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.11343570648780756,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0007734349613225071,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.15217220281687602,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.1661888966029111,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.04171541254265774,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.09528465818992085,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-X0/1",
+    "texto": "IPE 300 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.10526568608112975,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.041967897014225194,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.10526568608112975,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0007683473907156984,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.14248084573946337,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.15458946142702276,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.04153668583322056,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.08967145406680646,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-X1/0",
+    "texto": "IPE 300 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.13353755705579679,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.052284151776175854,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.13353755705579679,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.007416721445509916,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.23929186275959385,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.2232986734644874,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.08515558366027391,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.08649718634817577,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-X1/1",
+    "texto": "IPE 300 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.11839236561596828,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.043031836773247935,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.11839236561596828,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0007943936398218232,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.12956836201046035,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.16505257861524547,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.02955669760317031,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.09165182998597421,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-Y0/0",
+    "texto": "IPE 240 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.07498683760661336,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.02895295007955092,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.07498683760661336,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.00048117911819336946,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.14476490920206628,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.12186305278029033,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.04835974131843994,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.11929712897627157,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-Y1/0",
+    "texto": "IPE 240 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.11594157570533802,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.051031415677373106,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.09342528301684391,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0003025080591068353,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.2750698270200256,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.19145548253171962,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.09040116623001392,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.24112132689426194,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-Y2/0",
+    "texto": "IPE 240 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.07356016662336694,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.028926897337815737,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.07356016662336694,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.00015507770175442184,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.14426940998480303,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.12083653629234323,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.04815440226864735,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.11907990790459574,
+      "estado": "ok"
+     }
+    ]
+   }
+  ],
+  "barras": [
+   {
+    "id": "X1",
+    "texto": "L 80×8 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "traccion",
+      "aprovechamiento": 0.07055784117170703,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "X2",
+    "texto": "L 80×8 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "traccion",
+      "aprovechamiento": 0.03316514906694671,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "D1",
+    "texto": "SHS 100×5 · S355",
+    "cumple": false,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.02295116416102119,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.13592942728938248,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.13592942728938248,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.17163564164164585,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.15586804623562553,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 1.09028862764651,
+      "estado": "fail"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 1.09028862764651,
+      "estado": "fail"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.0027145034716781332,
+      "estado": "ok"
+     },
+     {
+      "id": "traccion",
+      "aprovechamiento": 0.09043336290653221,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.03564834465881714,
+      "estado": "ok"
+     },
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.12545481984131351,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "H1",
+    "texto": "CHS Ø139,7×5 · S355",
+    "cumple": false,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.0006359553765744408,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.0036591903748476938,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.0036591903748476938,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.05954019665121941,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.05954019665121941,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 1.0724276030909192,
+      "estado": "fail"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 1.0724276030909192,
+      "estado": "fail"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.0033303314856069316,
+      "estado": "ok"
+     },
+     {
+      "id": "traccion",
+      "aprovechamiento": 0.00002204765158104582,
+      "estado": "ok"
+     },
+     {
+      "id": "MRes",
+      "aprovechamiento": 0.05571790035263006,
+      "estado": "ok"
+     },
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.0557399480042111,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "M1",
+    "texto": "2UPN 120 · S355",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.06781792276153546,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.10287703272108677,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.10103790577531657,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.12256995715294766,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.49495586409744713,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.5435996074057514,
+      "estado": "ok"
+     },
+     {
+      "id": "traccion",
+      "aprovechamiento": 0.007963789696134134,
+      "estado": "ok"
+     },
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.14187528647869585,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.006672322095158344,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.003460359407328946,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0012922044935362027,
+      "estado": "ok"
+     }
+    ]
+   }
+  ]
+ },
+ "edificio-acero-cubierta-x3": {
+  "resumen": {
+   "pilares": {
+    "pilares": 6,
+    "tramos": 12,
+    "cumplen": 12,
+    "noCumplen": 0,
+    "sinArmado": 0,
+    "acero": 12
+   },
+   "vigas": {
+    "vigas": 10,
+    "vanos": 14,
+    "cumplen": 12,
+    "noCumplen": 2,
+    "sinArmado": 0,
+    "acero": 14
+   },
+   "barras": {
+    "barras": 5,
+    "cumplen": 5,
+    "noCumplen": 0
+   }
+  },
+  "tramos": [
+   {
+    "id": "S1/P1",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.0729306460540594,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.09393107721532086,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.22466500260555594,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.08418820963769427,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.1228176373926328,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.11528129732537408,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.28613441894152924,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.40302871389055833,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.26975987340912866,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4549062092809945,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.017807955323444105,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.008780778999606045,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0022721784818121125,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S1/CUB",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.037276650401618115,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.1396460997852126,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.18362856220600937,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.041585836290655404,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.05608772624290572,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.16563928383631593,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.32019345685389394,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.408128172299422,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.23603988923298758,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.3980429331208702,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.0333609451131238,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.007693772917386926,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0003990974397553784,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S2/P1",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.07665841104772134,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.11547174476472313,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.34753191655185933,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.08849139187652762,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.12909531781983147,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.14171808666035943,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.3846368494578033,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.5713935818460382,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.26975987340912866,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4549062092809945,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.02172121047089472,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.015455704596757732,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0022721784818121125,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S2/CUB",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.03491487520518108,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.15479618459339659,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.26370660322868933,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.0389510395582189,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.05253411830770091,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.18360934674209553,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.37293525858167376,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.4866646577189876,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.23603988923298758,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.3980429331208702,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.0327956844817023,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.010848025912438589,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0030921651358276504,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S3/P1",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.1769207845023748,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.025329936116896833,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.2175480796454593,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.20423025025598562,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.29794049461904276,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.031087345991262946,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.37846095393401036,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.5860603843780336,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.26975987340912866,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4549062092809945,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.0052233650326802515,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.007707921985506458,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0022721784818121125,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S3/CUB",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.08832188922729883,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.06917827634030504,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.31336956398774746,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.09853191171190678,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.13289214269160693,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.08205485271456371,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.35736427509199,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.5312561713560294,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.23603988923298758,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.3980429331208702,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.014194252075167028,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.013630911064943628,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0006501643138042353,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S4/P1",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.17801147693130803,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.1314411787857371,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.33403489456677343,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.20548930180462013,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.2997772570020925,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.16131731969453758,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.6060191209874213,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.8503121331483051,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.26975987340912866,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4549062092809945,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.030985373455639682,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.013512625858157901,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0022721784818121125,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S4/CUB",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.08613267890536984,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.06755677836486514,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.39808442905263214,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.09608962837709296,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.12959818178306007,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.0801315353873558,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.36253765223718754,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.5708398462133092,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.23603988923298758,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.3980429331208702,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.013910654563255137,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.01645540104097255,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0014616559583308535,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S5/P1",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.07440286282255278,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.09323351120274273,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.12472620748952919,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.085887677565706,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.1252968994726937,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.11442517688809052,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.2876424091486798,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.3784770129731553,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.26975987340912866,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4549062092809945,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.018458151147173158,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.004387703364610716,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0022721784818121125,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S5/CUB",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.037124535413680264,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.16849484114930968,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.17143197044490108,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.04141613678928969,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.05585884881671587,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.1998578181632886,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.3440375749391038,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.426745020752595,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.23603988923298758,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.3980429331208702,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.03873050826318381,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.007281690197380353,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.00026179443866663045,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S6/P1",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.0880107509033814,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.17238201547274648,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.12588930670454743,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.10159607720919599,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.14821303630153662,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.2115638718132318,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.39956696144802545,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.4888903307676551,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.26975987340912866,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4549062092809945,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.039794196091695516,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.004625982770629667,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0022721784818121125,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S6/CUB",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.03794626855397155,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.15747342551548296,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.28526019193376206,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.0423328623930815,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.05709525667313046,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.18678491891828763,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.34907959546208406,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.4677176933028687,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.23603988923298758,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.3980429331208702,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.03810143770109434,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.011310339006661872,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.000762695194559225,
+      "estado": "ok"
+     }
+    ]
+   }
+  ],
+  "vanos": [
+   {
+    "id": "P1-X0/0",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.23576248489138946,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.07345101818119447,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.23576248489138946,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0038865402028840563,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.29980241920705863,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.10137408800164234,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.07970112840948604,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-X0/1",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.22536586988764307,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.07223328685128663,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.22536586988764307,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.00363496403697894,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.28658178178832994,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.10113129784139352,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.07211052701668294,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-X1/0",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.2701644649415343,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.08400486077907325,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.2701644649415343,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.7817872907203239,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.3435489756165643,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.11010997684963332,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.13727753149066904,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-X1/1",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.23407955971112898,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.07213871785279487,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.23407955971112898,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.005211039430719704,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.2976623626979877,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.09993684364656336,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.06133035567304302,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-Y0/0",
+    "texto": "IPE 240 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.19993470732456034,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.05801281909109479,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.19993470732456034,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.004106905642032462,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.2489559734418561,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.14419772524956784,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.10512293698163733,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-Y1/0",
+    "texto": "IPE 240 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.22418762785733531,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.06533168709026665,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.22418762785733531,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0009662738263384937,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.1516355199483118,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.22148231381732233,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.16377261427137346,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-Y2/0",
+    "texto": "IPE 240 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.1558550680084568,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.04320152549592865,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.1558550680084568,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.005551618872328359,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.12272406315075113,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.1447353390150992,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.10063529962241771,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-X0/0",
+    "texto": "IPE 300 · S275",
+    "cumple": false,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.4095392640732612,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.1580953261461166,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.4095392640732612,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/NRd",
+      "aprovechamiento": 0.012213387231029662,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/MzRd",
+      "aprovechamiento": 0.0014640528106704535,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/Nby",
+      "aprovechamiento": 0.013381823987819886,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/Nbz",
+      "aprovechamiento": 0.05801069497597673,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/int1",
+      "aprovechamiento": 1.0350596843682265,
+      "estado": "fail"
+     },
+     {
+      "id": "axil/int2",
+      "aprovechamiento": 1.0676981645879668,
+      "estado": "fail"
+     },
+     {
+      "id": "axil/cortante-y",
+      "aprovechamiento": 0.000006382647000599095,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.003669050481654552,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.46331845245282516,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.5436966520321672,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.12046786281654022,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.2820057115626767,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-X0/1",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.3989958549237337,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.15620026466988285,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.3989958549237337,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.003653321713929435,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.4540331363970414,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.5304582092536452,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.12066822626045827,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.2772443938114905,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-X1/0",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.37058467782072657,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.1426140867287232,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.37058467782072657,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/NRd",
+      "aprovechamiento": 0.012312871885073864,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/MzRd",
+      "aprovechamiento": 0.012640537244465976,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/Nby",
+      "aprovechamiento": 0.013490826192099986,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/Nbz",
+      "aprovechamiento": 0.05848322350646387,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/int1",
+      "aprovechamiento": 0.9438598146213114,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/int2",
+      "aprovechamiento": 0.9800590173224262,
+      "estado": "warn"
+     },
+     {
+      "id": "axil/cortante-y",
+      "aprovechamiento": 0.0007115206317410667,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.019377744144294582,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.3384519233028973,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.4712462331863551,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.10935796607295119,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.14738107237537046,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-X1/1",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.3696829470674091,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.15374542888955933,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.3696829470674091,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.003669144528525147,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.47756737711250447,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.5134154884338233,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.12371540911033628,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.3150155592929098,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-Y0/0",
+    "texto": "IPE 240 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.24590896426859304,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.09537787803965403,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.24590896426859304,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0008887361767243624,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.49159901745214934,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.2539082097160784,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.16239655735377614,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.3888718284448034,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-Y1/0",
+    "texto": "IPE 240 · S275",
+    "cumple": false,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.4839457612119368,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.18168467233727034,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.3451370377842365,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/NRd",
+      "aprovechamiento": 0.015272318842573176,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/MzRd",
+      "aprovechamiento": 0.013274322479116281,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/Nby",
+      "aprovechamiento": 0.016846520533203235,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/Nbz",
+      "aprovechamiento": 0.07639412142663687,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/int1",
+      "aprovechamiento": 1.165939824470318,
+      "estado": "fail"
+     },
+     {
+      "id": "axil/int2",
+      "aprovechamiento": 1.2086231452487661,
+      "estado": "fail"
+     },
+     {
+      "id": "axil/cortante-y",
+      "aprovechamiento": 0.00020718590828528802,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0005772514903346981,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.9706627117727654,
+      "estado": "warn"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.37135369796266676,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.3177263720843386,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.7799692508549092,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-Y2/0",
+    "texto": "IPE 240 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.24594655260531081,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.09532808190621739,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.18403989498274922,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.00022874934562802418,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.491687506417227,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.2496941580299694,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.1624291325345063,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.38926802567176083,
+      "estado": "ok"
+     }
+    ]
+   }
+  ],
+  "barras": [
+   {
+    "id": "X1",
+    "texto": "L 80×8 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "traccion",
+      "aprovechamiento": 0.09069211044007121,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "X2",
+    "texto": "L 80×8 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "traccion",
+      "aprovechamiento": 0.042223692243954974,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "D1",
+    "texto": "SHS 100×5 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.03233510322163609,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.15360534774667126,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.15360534774667126,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.2012932733977996,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.18068038229752198,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.9596075418205623,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.9596075418205623,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.0035041772088935893,
+      "estado": "ok"
+     },
+     {
+      "id": "traccion",
+      "aprovechamiento": 0.12093704335615253,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.04601877219592758,
+      "estado": "ok"
+     },
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.16614656049014295,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "H1",
+    "texto": "CHS Ø139,7×5 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.0014312021805051036,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.006611021078593939,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.006611021078593939,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.07891817254721416,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.07891817254721416,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.9438873247756642,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.9438873247756642,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.004299155190510765,
+      "estado": "ok"
+     },
+     {
+      "id": "MRes",
+      "aprovechamiento": 0.07192674409157698,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "M1",
+    "texto": "2UPN 120 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.0964512080931273,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.1275909261408852,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.021759293366339312,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.023676668590880065,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.14602112294078726,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.17119404484936984,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.4356308669214284,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.47844421171600177,
+      "estado": "ok"
+     },
+     {
+      "id": "traccion",
+      "aprovechamiento": 0.0028987436413383406,
+      "estado": "ok"
+     },
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.15584729244985002,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.009553243811000228,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.004329441794358547,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0016114386956554811,
+      "estado": "ok"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.01478777246344194,
+      "estado": "ok"
+     }
+    ]
+   }
+  ]
+ },
+ "edificio-acero-escrito": {
+  "resumen": {
+   "pilares": {
+    "pilares": 6,
+    "tramos": 12,
+    "cumplen": 12,
+    "noCumplen": 0,
+    "sinArmado": 0,
+    "acero": 12
+   },
+   "vigas": {
+    "vigas": 10,
+    "vanos": 14,
+    "cumplen": 14,
+    "noCumplen": 0,
+    "sinArmado": 0,
+    "acero": 14
+   },
+   "barras": {
+    "barras": 5,
+    "cumplen": 5,
+    "noCumplen": 0
+   }
+  },
+  "tramos": [
+   {
+    "id": "S1/P1",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.050417284223451285,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.10359721722927862,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.22045085954899998,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.05819968865243416,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.08490438611344901,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.12714451867844512,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.2738082556812166,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.3584665839912934,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.26975987340912866,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4549062092809945,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.019636170435165252,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.008584230538630971,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0021739713350689294,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S1/CUB",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.014735010123073317,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.10509712862323035,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.1416032912715456,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.016438379310300847,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.02217080142837903,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.12465950101850569,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.2255308129884095,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.28706209450493164,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.23603988923298758,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.3980429331208702,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.020369277752680263,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.0049306426319476295,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.00034371214588754416,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S2/P1",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.05337967549670568,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.09526194227966295,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.34504447454116,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.061619354198201456,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.08989315169964673,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.11691466357359324,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.3529706878441345,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.5218672045455235,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.26975987340912866,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4549062092809945,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.017918973805768006,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.015223050453480795,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0021739713350689294,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S2/CUB",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.01645375460190384,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.11425835128764236,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.22902528601733588,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.018355810886154334,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.024756883299242822,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.1355259581808053,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.28731522559170475,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.38582044110511793,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.23603988923298758,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.3980429331208702,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.02288751568781944,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.008580741990997214,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0031825975831513155,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S3/P1",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.12093083869550403,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.023321365712626364,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.23068153644319087,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.1395977048141424,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.20365156076475863,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.028622234242966258,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.3058982376991689,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.47942836103726116,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.26975987340912866,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4549062092809945,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.004688903016886525,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.008148260065514652,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0021739713350689294,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S3/CUB",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.031573322226912254,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.06551180414461656,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.23430533105009152,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.03522320259825409,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.04750630312977998,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.07770591758759847,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.23505070594446564,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.3362932814226225,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.23603988923298758,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.3980429331208702,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.013504290000912762,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.008343554108002327,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0006833870685113811,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S4/P1",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.12189441427175506,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.11534087297501096,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.33840886890474786,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.22249716079155635,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.33616485620286396,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.14155746814997305,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.6330787573348291,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.9037740783835132,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.5395197468182573,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.6823593139214917,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.02625929903959719,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.013584211508022468,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0021739713350689294,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S4/CUB",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.035117193974097974,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.06477480501845245,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.32623438284813605,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.05549885921194449,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.0804368894802071,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.07683173629908717,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.2701868224421569,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.43462572457721377,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.47207977846597515,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.5970643996813053,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.014755446540502265,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.011793043108186812,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0014705594359389566,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S5/P1",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.0515761969729453,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.10408346209196362,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.136801853781207,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.059537491000076576,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.08685603378885216,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.12774128537430265,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.278581482506096,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.36164208804778736,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.26975987340912866,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4549062092809945,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.020382619546418023,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.004824625477017173,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0021739713350689294,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S5/CUB",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.014629718615781528,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.14328609119165192,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.1333061638495049,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.016320916090353313,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.022012376216535737,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.16995680914250283,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.2567894297364409,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.31551691486541555,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.23603988923298758,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.3980429331208702,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.027837095617634536,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.004657452160968141,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.00024895467262308225,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S6/P1",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.06762328414936339,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.180638608403667,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.13705302915244644,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.07806160414561542,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.11387986314832875,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.22169716073934645,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.38948893942303264,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.47291553810561365,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.26975987340912866,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.4549062092809945,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.040938224815866876,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.005006560346419475,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0021739713350689294,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S6/CUB",
+    "texto": "HEB 200 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.014701282062357577,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.1332183344032221,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.25070850936281047,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.016400752281149508,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.02212005303184267,
+      "estado": "ok"
+     },
+     {
+      "id": "LTB",
+      "aprovechamiento": 0.15801507910608464,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.2626738632735431,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.36897144856386227,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.23603988923298758,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.3980429331208702,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.02602905324064795,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.009050907564861028,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0007752257324026571,
+      "estado": "ok"
+     }
+    ]
+   }
+  ],
+  "vanos": [
+   {
+    "id": "P1-X0/0",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.24140988130115354,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.07480139997332869,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.24140988130115354,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.003051224608795472,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.3069838124072894,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.10253614153026441,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.08241885170405283,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-X0/1",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.2322173650249075,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.07446143889236245,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.2322173650249075,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.003220249717195591,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.2952943418815252,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.10433791924442554,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.07967236304465115,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-X1/0",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.24160907573546037,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.073300490851197,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.24160907573546037,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.8137111928037902,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.3072371138319214,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.08945508672669301,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.08793502070350355,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-X1/1",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.22214890101424914,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.07207108869137448,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.22214890101424914,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.004675625081964896,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.2824909907907647,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.10673592224800349,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.07744669013571596,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-Y0/0",
+    "texto": "IPE 240 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.1892997984373764,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.05725410773464133,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.1892997984373764,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.003368321079762535,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.2357135297966097,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.14843011830982084,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.11501265299046994,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-Y1/0",
+    "texto": "IPE 240 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.22823591728288892,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.06291973296263939,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.22823591728288892,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0010541817856537657,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.13497034056347004,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.22596422521881518,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.17439640426009725,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-Y2/0",
+    "texto": "IPE 240 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.16170842089964796,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.04330189273590073,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.16170842089964796,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.00505997624962462,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.1137992636172302,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.14988510601241306,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.11284215472716166,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-X0/0",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.1464351847388061,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.05613463908814804,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.1464351847388061,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0009984342227981455,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.09185884938460386,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.19339077173417782,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.04171541254265774,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.09528465818992085,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-X0/1",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.13588843112291296,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.054176739781999786,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.13588843112291296,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0009918666316511742,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.08720108384278695,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.17979247638743037,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.04153668583322056,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.08967145406680646,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-X1/0",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.17238484638111948,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.06749408683833609,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.17238484638111948,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.009574313138749164,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.25635014641914766,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.25252571217370995,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.08515558366027391,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.08649718634817577,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-X1/1",
+    "texto": "IPE 300 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.1528337810678863,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.05555018928910187,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.1528337810678863,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0010254899714063537,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.13892999041848403,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.19434787227417671,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.02955669760317031,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.09165182998597421,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-Y0/0",
+    "texto": "IPE 240 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.09680119036490088,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.037375626466329366,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.09680119036490088,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0006211584980314405,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.15559094645722893,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.1386099030062908,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.04835974131843994,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.11929712897627157,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-Y1/0",
+    "texto": "IPE 240 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.14967003409234544,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.06587691841988165,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.12060354716719851,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/NRd",
+      "aprovechamiento": 0.01142068206355201,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/MzRd",
+      "aprovechamiento": 0.01992007656645732,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/Nby",
+      "aprovechamiento": 0.012597874420384894,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/Nbz",
+      "aprovechamiento": 0.020622157128161317,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/int1",
+      "aprovechamiento": 0.19672015802265141,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/int2",
+      "aprovechamiento": 0.21170889965640471,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/cortante-y",
+      "aprovechamiento": 0.0003028327397055544,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.00039051040357427827,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.12520657483569064,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.09040116623001392,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.24112132689426194,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-Y2/0",
+    "texto": "IPE 240 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "classification",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "bending",
+      "aprovechamiento": 0.09495948782289186,
+      "estado": "ok"
+     },
+     {
+      "id": "shear",
+      "aprovechamiento": 0.03734199474518032,
+      "estado": "ok"
+     },
+     {
+      "id": "interaction",
+      "aprovechamiento": 0.09495948782289186,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.00020019121499207184,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-sup",
+      "aprovechamiento": 0.15506304312008265,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco-inf",
+      "aprovechamiento": 0.1364711125496768,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.04815440226864735,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 0.11907990790459574,
+      "estado": "ok"
+     }
+    ]
+   }
+  ],
+  "barras": [
+   {
+    "id": "X1",
+    "texto": "L 80×8 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "traccion",
+      "aprovechamiento": 0.09108375860347635,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "X2",
+    "texto": "L 80×8 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "traccion",
+      "aprovechamiento": 0.042813192431876666,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "D1",
+    "texto": "SHS 100×5 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.029627866462409173,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.07986458515112307,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.07986458515112307,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.12656184447442367,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.10701037275395148,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.6717252792743936,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.6717252792743936,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.0035041772088935893,
+      "estado": "ok"
+     },
+     {
+      "id": "traccion",
+      "aprovechamiento": 0.1167412502975234,
+      "estado": "ok"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.04601877219592758,
+      "estado": "ok"
+     },
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.16195076743151382,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "H1",
+    "texto": "CHS Ø139,7×5 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "NRd",
+      "aprovechamiento": 0.00082096057703246,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0.0037921879615504697,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0.0037921879615504697,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.07593713983957354,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.07593713983957354,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.9438873247756642,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.9438873247756642,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.004299155190510765,
+      "estado": "ok"
+     },
+     {
+      "id": "traccion",
+      "aprovechamiento": 0.000028461513859168243,
+      "estado": "ok"
+     },
+     {
+      "id": "MRes",
+      "aprovechamiento": 0.07192674409157698,
+      "estado": "ok"
+     },
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.07195520560543615,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "M1",
+    "texto": "2UPN 120 · S275",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "class",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     },
+     {
+      "id": "MyRd",
+      "aprovechamiento": 0.0875467730194367,
+      "estado": "ok"
+     },
+     {
+      "id": "MzRd",
+      "aprovechamiento": 0.13280489678540291,
+      "estado": "ok"
+     },
+     {
+      "id": "Nby",
+      "aprovechamiento": 0,
+      "estado": "ok"
+     },
+     {
+      "id": "Nbz",
+      "aprovechamiento": 0,
+      "estado": "ok"
+     },
+     {
+      "id": "int1",
+      "aprovechamiento": 0.1304307510917723,
+      "estado": "ok"
+     },
+     {
+      "id": "int2",
+      "aprovechamiento": 0.15822667196107787,
+      "estado": "ok"
+     },
+     {
+      "id": "sy",
+      "aprovechamiento": 0.4356308669214284,
+      "estado": "ok"
+     },
+     {
+      "id": "sz",
+      "aprovechamiento": 0.47844421171600177,
+      "estado": "ok"
+     },
+     {
+      "id": "traccion",
+      "aprovechamiento": 0.0102805285168277,
+      "estado": "ok"
+     },
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.18314809709068008,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.0086133612501135,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.004467009416733731,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.0016681185280194616,
+      "estado": "ok"
+     }
+    ]
+   }
+  ]
+ }
+}

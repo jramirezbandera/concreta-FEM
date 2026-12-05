@@ -118,3 +118,24 @@ export function perfilI(p: PerfilCatalogo, mat: Material = acero()): SeccionBarr
     Avz: p.h * mm * p.tw * mm,
   };
 }
+
+/** Las series de perfiles de acero que no son en I ni en H (`perfilesOtros.ts`, fase AE). */
+export type SerieSeccionOtra = "UPN" | "2UPN" | "SHS" | "RHS" | "CHS" | "L";
+
+/**
+ * Perfil de acero del catálogo que no es en I: UPN, cajón de dos UPN, tubo cuadrado, rectangular o
+ * circular y angular de lados iguales, en las unidades del catálogo. A, Iy, Iz e It, los de la
+ * tabla; las áreas de cortante, las de CSI: el alma por el canto total y 5/3 del ala en el UPN, las
+ * dos paredes de cada dirección en los tubos y el cajón, la mitad del área en el circular y cada
+ * lado en el angular.
+ *
+ * El angular va con las inercias de los ejes paralelos a sus lados (Iy = Iz), sin el producto de
+ * inercia: como barra a flexión es una aproximación; lo suyo es trabajar a axil.
+ */
+export function perfilSerie(serie: SerieSeccionOtra, p: PerfilCatalogo, mat: Material = acero()): SeccionBarra {
+  const mm = 1e-3;
+  const [h, b, tf, tw] = [p.h * mm, p.b * mm, p.tf * mm, p.tw * mm];
+  const A = p.A * 1e-4;
+  const [Avy, Avz] = serie === "UPN" ? [(5 / 3) * b * tf, h * tw] : serie === "CHS" ? [A / 2, A / 2] : serie === "L" ? [b * tf, h * tw] : [2 * b * tf, 2 * h * tw];
+  return { E: mat.E, G: mat.G, A, Iy: p.Iy * 1e-8, Iz: p.Iz * 1e-8, J: p.It * 1e-8, Avy, Avz };
+}

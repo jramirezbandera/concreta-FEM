@@ -1,0 +1,202 @@
+/**
+ * Fase AE (`docs/fem3d/acero.md`): las barras entre dos niveles (`barras`, fase BN: diagonales,
+ * tornapuntas, vigas inclinadas) de un proyecto, comprobadas. Las de acero, con la comprobación de
+ * las piezas de acero (`comprobar/pilaresAcero.ts`): en sus dos extremos y a media longitud, con
+ * todas las combinaciones de ELU, su longitud entre nudos y β = 1 (o los escritos en `armado.acero`).
+ * Una barra de otro material no tiene comprobación: queda pendiente. Un angular o un UPN solo se
+ * comprueban sólo a tracción, con su sección bruta; si se comprimen o tienen más flexión que la de su
+ * peso propio, quedan pendientes.
+ *
+ * Una barra «sólo a tracción» se comprueba a tracción; su esbeltez y su pandeo no son comprobaciones
+ * suyas, y la compresión que el cálculo lineal le da la avisa ya la revisión (`barra/compresion`).
+ */
+import { conjuntoCombinaciones } from "../agente/combinaciones.ts";
+import { ternasPesimas } from "../agente/consultas.ts";
+import type { Consultas, Respuesta } from "../compilador/consultas.ts";
+import type { Diagnostico } from "../motor/diagnosticos.ts";
+import { esAcero, GAMMA_M0, perfilAcero, traccionSimple, type DatosAceroProyecto } from "./acero/perfil.ts";
+import { betas, cerrarAcero, comprobarDemandaAcero, FilasAcero } from "./comprobar/pilaresAcero.ts";
+import type { ComprobacionTramo, Pendiente } from "./comprobar/pilares.ts";
+import { SITUACIONES_ELU, type Demanda } from "./demandas/pilares.ts";
+import { makeCheckQty } from "./concreta/lib/calculations/types.ts";
+import { agotar, type Paso } from "./pasos.ts";
+import type { FilaResumen } from "./pilares.ts";
+
+export interface BarraComprobada {
+  barra: string;
+  seccion: string;
+  /** Las plantas de su inicio y de su fin. */
+  plantas: [string, string];
+  /** Entre sus nudos, m. */
+  longitud: number;
+  /** «acero»: un perfil; «sin-comprobacion»: de otro material. */
+  origen: "acero" | "sin-comprobacion";
+  /** «CHS Ø139,7×8 · S275». */
+  texto?: string;
+  cumple: boolean;
+  aprovechamiento: number | null;
+  manda?: FilaResumen;
+  pendientes: Pendiente[];
+  filas?: FilaResumen[];
+  /** Combinaciones de ELU con las que se ha comprobado. */
+  combinaciones: number;
+}
+
+export interface ComprobacionBarras {
+  barras: BarraComprobada[];
+  resumen: { barras: number; cumplen: number; noCumplen: number; llamadas: number };
+}
+
+export interface OpcionesBarras {
+  ids?: readonly string[];
+  filas?: boolean;
+  /** Los datos de pandeo de las piezas de acero (`armado.acero`), por el id de la barra. */
+  acero?: DatosAceroProyecto;
+}
+
+const finito = (x: number) => (Number.isFinite(x) ? x : null);
+
+/** Compresión, en fracción de Nt,Rd, desde la que un angular o un UPN solo queda pendiente (su pandeo no se comprueba). */
+const RELEVANTE_SIMPLE = 0.01;
+/**
+ * La flexión de un angular o un UPN solo no se comprueba. La de su peso propio (hasta `MOMENTO_SIMPLE`
+ * veces la de la barra biapoyada con su peso mayorado, γ·A·L²/8) se deja pasar, como se hace en un
+ * arriostramiento; una mayor (extremos empotrados en un pórtico, una carga encima) queda pendiente.
+ */
+const MOMENTO_SIMPLE = 1.5;
+const PESO_ACERO = 78.5;
+
+/** Las demandas de una barra en sus dos extremos y su centro, en todas las combinaciones de ELU. */
+export function demandasBarra(q: Consultas, id: string): Respuesta<{ inicio: Demanda[]; centro: Demanda[]; fin: Demanda[]; combinaciones: number; betaUno: boolean }> {
+  const b = q.barra(id);
+  if (!b.valido) return b;
+  const cj = conjuntoCombinaciones(q, { tipo: "situaciones", situaciones: [...SITUACIONES_ELU] });
+  if (!cj.valido) return cj;
+  const so = q.segundoOrden({ situaciones: [...SITUACIONES_ELU] });
+  if (!so.valido) return so;
+  const { nombres, factores } = cj.valor;
+  const demandas = (porCaso: Float64Array): Demanda[] => {
+    const r: Demanda[] = [];
+    factores.forEach((f, k) => {
+      if (q.sup.esLineal(f)) r.push({ comb: nombres[k]!, esfuerzos: Array.from(q.combinar(porCaso, 6, f)) });
+      else for (const e of ternasPesimas(q.sup.partir(porCaso, 6, f))) r.push({ comb: nombres[k]!, esfuerzos: e, pesimos: true });
+    });
+    return r;
+  };
+  return {
+    valido: true,
+    valor: {
+      inicio: demandas(b.valor.inicio.esfuerzos),
+      centro: demandas(b.valor.centro.esfuerzos),
+      fin: demandas(b.valor.fin.esfuerzos),
+      combinaciones: factores.length,
+      betaUno: !so.diagnosticos.some((d) => d.codigo === "segundo-orden/sin-amplificar"),
+    },
+    diagnosticos: [...b.diagnosticos, ...cj.diagnosticos],
+  };
+}
+
+export function comprobarBarras(q: Consultas, op: OpcionesBarras = {}): Respuesta<ComprobacionBarras> {
+  return agotar(pasosBarras(q, op));
+}
+
+/** `comprobarBarras`, avisando tras cada barra (`pasos.ts`). */
+export function* pasosBarras(q: Consultas, op: OpcionesBarras = {}): Generator<Paso, Respuesta<ComprobacionBarras>> {
+  const todas = (q.fisico.barras ?? []).map((b) => b.id);
+  const ids = op.ids?.length ? op.ids : todas;
+  const diagnosticos: Diagnostico[] = [];
+  const vistos = new Set<string>();
+  const barras: BarraComprobada[] = [];
+  const resumen = { barras: 0, cumplen: 0, noCumplen: 0, llamadas: 0 };
+  for (const id of ids) {
+    const b = q.barra(id);
+    if (!b.valido) return b;
+    const seccion = q.fisico.secciones.find((x) => x.id === b.valor.seccion);
+    const material = seccion && q.fisico.materiales.find((m) => m.id === seccion.material);
+    if (!seccion || !material) return { valido: false, diagnosticos: [{ codigo: "comprobacion/sin-seccion", severidad: "error", mensaje: `La barra ${id} no tiene la sección ${b.valor.seccion} o su material.`, ids: [id] }] };
+    const base = { barra: id, seccion: seccion.id, plantas: b.valor.plantas, longitud: b.valor.longitud };
+    let c: ComprobacionTramo;
+    let combinaciones = 0;
+    const r = new FilasAcero();
+    const cierre = { planta: b.valor.plantas[1], plantaBase: b.valor.plantas[0], seccion: seccion.id };
+    if (!esAcero(material)) {
+      barras.push({ ...base, origen: "sin-comprobacion", cumple: false, aprovechamiento: null, pendientes: [{ motivo: `la barra es de ${material.id}, que no es acero: no tiene comprobación`, demandas: 0 }], combinaciones });
+    } else {
+      const p = perfilAcero(seccion, material);
+      const simple = "motivo" in p ? traccionSimple(seccion, material) : null;
+      if (simple) {
+        // Un angular o un UPN solo: a tracción con su sección bruta; lo demás no tiene comprobación
+        const d = demandasBarra(q, id);
+        if (!d.valido) return d;
+        combinaciones = d.valor.combinaciones;
+        const NtRd = (simple.A * simple.fy) / GAMMA_M0 / 1000;
+        const cuenta = RELEVANTE_SIMPLE * NtRd;
+        const flexionPropia = (MOMENTO_SIMPLE * 1.35 * PESO_ACERO * simple.A * 1e-6 * b.valor.longitud ** 2) / 8;
+        for (const [extremo, demandas] of [["base", d.valor.inicio], ["centro", d.valor.centro], ["cabeza", d.valor.fin]] as const)
+          for (const x of demandas) {
+            const [N, , , , My, Mz] = x.esfuerzos as [number, number, number, number, number, number];
+            if (N > 0) r.poner(makeCheckQty("traccion", "Tracción (sección bruta, sin la flexión de su peso)  NEd / Nt,Rd", N, NtRd, "force", "CE Anejo 22 §6.2.3"), x, extremo);
+            else if (!b.valor.soloTraccion && -N > cuenta) r.pendiente(`${simple.texto} se comprime: su pandeo no tiene comprobación (un angular o un UPN solo, sólo a tracción)`, x, extremo);
+            if (Math.hypot(My, Mz) > flexionPropia) r.pendiente(`${simple.texto} tiene más flexión que la de su peso propio: no tiene comprobación (articule sus extremos o use un tubo)`, x, extremo);
+          }
+        if (!r.filas.size && !r.pendientes.size) r.pendiente(`${simple.texto} no trabaja a tracción en ninguna combinación`);
+        c = cerrarAcero(r, cierre);
+      } else if ("motivo" in p) {
+        r.pendiente(p.motivo);
+        c = cerrarAcero(r, cierre);
+      } else {
+        const d = demandasBarra(q, id);
+        if (!d.valido) return d;
+        for (const x of d.diagnosticos) {
+          const clave = `${x.codigo}|${x.mensaje}`;
+          if (!vistos.has(clave)) {
+            vistos.add(clave);
+            diagnosticos.push(x);
+          }
+        }
+        combinaciones = d.valor.combinaciones;
+        const be = betas(r, op.acero?.[id], d.valor.betaUno);
+        if (be)
+          for (const [extremo, demandas] of [["base", d.valor.inicio], ["centro", d.valor.centro], ["cabeza", d.valor.fin]] as const)
+            for (const x of demandas) {
+              // Un tirante sólo trabaja a tracción: la compresión del cálculo lineal no es suya (la avisa la revisión)
+              if (b.valor.soloTraccion && !(x.esfuerzos[0]! > 0)) continue;
+              comprobarDemandaAcero(r, p, b.valor.longitud, b.valor.longitud, be[0], be[1], x, extremo, { soloTraccion: b.valor.soloTraccion });
+            }
+        c = cerrarAcero(r, cierre);
+      }
+      resumen.llamadas += c.llamadas;
+      let m: (typeof c.filas)[number] | undefined;
+      const peso = (f: (typeof c.filas)[number]) => (f.estado === "fail" ? 1 : 0);
+      for (const f of c.filas) if (!f.informativa && (!m || peso(f) > peso(m) || (peso(f) === peso(m) && f.aprovechamiento > m.aprovechamiento))) m = f;
+      const fila = (f: (typeof c.filas)[number]): FilaResumen => ({
+        id: f.id,
+        descripcion: f.descripcion,
+        articulo: f.articulo,
+        aprovechamiento: finito(f.aprovechamiento),
+        estado: f.estado,
+        comb: f.comb,
+        extremo: f.extremo,
+        ...(f.pesimos ? { pesimos: true as const } : {}),
+        ...(f.informativa ? { informativa: true as const } : {}),
+      });
+      barras.push({
+        ...base,
+        origen: "acero",
+        ...("motivo" in p ? (simple ? { texto: simple.texto } : {}) : { texto: p.texto }),
+        cumple: c.cumple,
+        aprovechamiento: m ? finito(m.aprovechamiento) : null,
+        ...(m ? { manda: fila(m) } : {}),
+        pendientes: c.pendientes,
+        ...(op.filas ? { filas: c.filas.map(fila) } : {}),
+        combinaciones,
+      });
+    }
+    const x = barras[barras.length - 1]!;
+    resumen.barras++;
+    if (x.cumple) resumen.cumplen++;
+    else resumen.noCumplen++;
+    yield { fase: "comprobación", hecho: barras.length, total: ids.length, pieza: id };
+  }
+  return { valido: true, valor: { barras, resumen }, diagnosticos };
+}

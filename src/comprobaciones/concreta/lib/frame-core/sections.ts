@@ -9,3 +9,6 @@ import { hormigon } from "../../../../secciones/seccion3D.ts";
 export function rcElasticModulusMPa(fck: number): number {
   return hormigon(fck).E / 1e3;
 }
+
+/** Peso específico del acero, kN/m³: el de Concreta y el de este motor por defecto (`materialElastico`). */
+export const GAMMA_STEEL = 78.5;

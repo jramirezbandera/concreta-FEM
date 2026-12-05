@@ -162,6 +162,7 @@ export function anchoViga(s: Seccion | undefined): number {
     case "circular":
       return s.D;
     case "I":
+    case "perfil":
       return s.perfil.b * 1e-3;
     case "general":
       return s.b ?? 0;

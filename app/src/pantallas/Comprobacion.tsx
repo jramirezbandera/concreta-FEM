@@ -50,6 +50,7 @@ import { usePedido } from "../sesion/usePedido.ts";
 import { CroquisLosa, CroquisPilar, CroquisPunzonamiento, CroquisViga, CroquisZapata } from "../editor/CroquisArmado.tsx";
 import { abrirGestor } from "../editor/referencia.tsx";
 import { DespiecePortico, type EstadoVano } from "../editor/DespiecePortico.tsx";
+import { FormAcero } from "../editor/FormAcero.tsx";
 import { COLUMNAS_VANO, FILAS_VANO, TablaExtremos } from "./Extremos.tsx";
 import { EXTREMOS_TRAMO, TERNAS, TITULO_PESIMOS } from "./Ternas.tsx";
 import { Dialogo } from "../editor/Dialogos.tsx";
@@ -108,7 +109,9 @@ const NOMBRE_TIPO: Record<TipoComprobacion, string> = {
 };
 
 /** CO5-j: una viga de cimentación va en la pestaña de las zapatas, con su nombre. */
-const nombreTipo = (tipo: TipoComprobacion, f: FichaComprobacion): string => (f.armado.tipo === "vigasCimentacion" ? "Viga de cimentación" : NOMBRE_TIPO[tipo]);
+const nombreTipo = (tipo: TipoComprobacion, f: FichaComprobacion): string => (f.armado.tipo === "vigasCimentacion" ? "Viga de cimentación" : esBarra(f) ? "Barra" : NOMBRE_TIPO[tipo]);
+/** Fase AE: una barra entre dos niveles, que va en la pestaña de las vigas sin pórtico ni vanos. */
+const esBarra = (p: { parte: string }): boolean => p.parte.startsWith("barra ");
 
 /** Del armado del proyecto, lo que cuenta en las comprobaciones de un tipo (la clave del pedido no cambia con lo demás). */
 function armadoDe(tipo: TipoComprobacion, a: ArmadoProyecto | undefined): ArmadoProyecto | undefined {
@@ -761,7 +764,9 @@ function BancoArmado({
   const e = estadoDe(ficha);
   const sinLosa = tipo === "punzonamiento" && ficha.origen === "sin-armado";
   const noAplica = ficha.origen === "no-aplica";
-  const editable = !noAplica && !sinLosa;
+  // AE: un perfil de acero no lleva armado: en su lugar, sus datos de pandeo y de arriostramiento
+  const deAcero = ficha.origen === "acero";
+  const editable = !noAplica && !sinLosa && !deAcero;
   // CO3-k: en una losa de cimentación, la armadura mínima reducida de la obra (un dato de la obra, no de la losa)
   const deCimentacion = ficha.geometria.tipo === "losas" && !!ficha.geometria.cimentacion;
   const reducida = !!ed?.proyecto.obra?.armado?.minimaReducidaCimentacion;
@@ -812,7 +817,14 @@ function BancoArmado({
         </div>
       )}
       <div className="banco-dibujo">
-        {portico ?? (sinLosa ? null : <Croquis ficha={ficha} armado={dibujado} activo={activo} grande {...(esfuerzos && tipo === "pilares" ? { esfuerzos } : {})} />)}
+        {portico ??
+          (sinLosa ? null : deAcero ? (
+            <div className="croquis croquis-vacio" data-croquis-acero>
+              {ficha.texto}: un perfil de acero no lleva armado. A la derecha, sus coeficientes de pandeo.
+            </div>
+          ) : (
+            <Croquis ficha={ficha} armado={dibujado} activo={activo} grande {...(esfuerzos && tipo === "pilares" ? { esfuerzos } : {})} />
+          ))}
         {tipo === "pilares" && esfuerzos?.ternas && <TernasTramo t={esfuerzos.ternas} combinaciones={esfuerzos.combinaciones} />}
       </div>
       {/* En una losa, el armado y sus comprobaciones van uno encima de otro a la derecha del dibujo, a todo su ancho (en las demás, `display: contents`: tres columnas) */}
@@ -824,6 +836,8 @@ function BancoArmado({
           </p>
         ) : sinLosa ? (
           <p className="nota">La losa no tiene armado: el punzonamiento depende de su armadura de flexión. Ármela en Losas.</p>
+        ) : deAcero ? (
+          <FormAcero pieza={ficha.pieza} />
         ) : (
           <>
             <h4>Armado</h4>
@@ -926,15 +940,15 @@ function Ficha({ tipo, ficha, cargando, editar }: { tipo: TipoComprobacion; fich
           {e.texto}
         </span>
       </Cabecera>
-      <Seccion titulo="Armado" valor={ficha.origen === "sin-armado" && tipo !== "punzonamiento" ? "sin armado" : ficha.origen === "sin-armadura" ? "sin armadura de punzonamiento" : undefined}>
+      <Seccion titulo={ficha.origen === "acero" ? "Perfil" : "Armado"} valor={ficha.origen === "sin-armado" && tipo !== "punzonamiento" ? "sin armado" : ficha.origen === "sin-armadura" ? "sin armadura de punzonamiento" : undefined}>
         {ficha.texto && (
           <p className="nota mono" style={{ color: "var(--color-text-primary)" }}>
             {ficha.texto}
           </p>
         )}
         <div className="px-3.5 pb-2 pt-1">
-          <button type="button" className="btn" onClick={editar} title="Abajo, en «Armado»: el dibujo de la pieza a escala y su armado para cambiarlo">
-            Editar el armado
+          <button type="button" className="btn" onClick={editar} title={ficha.origen === "acero" ? "Abajo, en «Armado»: las longitudes entre arriostramientos y los coeficientes de pandeo de la pieza" : "Abajo, en «Armado»: el dibujo de la pieza a escala y su armado para cambiarlo"}>
+            {ficha.origen === "acero" ? "Pandeo y arriostramientos" : "Editar el armado"}
           </button>
         </div>
       </Seccion>
@@ -1076,13 +1090,13 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
   const ficha = f.datos && elegida && f.datos.clave === elegida.clave ? f.datos : null;
 
   // §8.13: el pórtico de la viga elegida, para su despiece. No depende del armado: se pide una vez por viga
-  const pp = usePedido(proyecto.cliente, activo && tipo === "vigas" && elegida ? { tipo: "portico", viga: elegida.pieza, datos: datosObra } : null);
+  const pp = usePedido(proyecto.cliente, activo && tipo === "vigas" && elegida && !esBarra(elegida) ? { tipo: "portico", viga: elegida.pieza, datos: datosObra } : null);
   const portico = tipo === "vigas" && elegida && pp.datos?.portico.vigas.some((v) => v.id === elegida.pieza) ? pp.datos : null;
   // §8.14: las envolventes de ELU de lo que se edita en el banco (el pórtico de la viga, el tramo del pilar), con él abierto
   const enBanco = pan.dock && pan.pestana === "armado";
   const pe = usePedido(
     proyecto.cliente,
-    !activo || !elegida || !enBanco ? null : tipo === "vigas" ? { tipo: "esfuerzos-portico", viga: elegida.pieza } : tipo === "pilares" && elegida.planta ? { tipo: "esfuerzos-pilar", pilar: elegida.pieza, planta: elegida.planta } : null,
+    !activo || !elegida || !enBanco ? null : tipo === "vigas" ? (esBarra(elegida) ? null : { tipo: "esfuerzos-portico", viga: elegida.pieza }) : tipo === "pilares" && elegida.planta ? { tipo: "esfuerzos-pilar", pilar: elegida.pieza, planta: elegida.planta } : null,
   );
   const esfuerzos = (tipo === "vigas" || tipo === "pilares") && elegida ? (pe.datos ?? null) : null;
   const [escrito, setEscrito] = useState<{ clave: string; armado: Record<string, unknown> | undefined } | null>(null);
@@ -1632,7 +1646,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
     if (tipo === "vigas") for (const x of d?.partes ?? []) r[x.clave] = { ...estadoDe(x), aprovechamiento: x.aprovechamiento };
     return r;
   }, [d, tipo]);
-  const panelPortico = tipo !== "vigas" || !elegida ? null : pp.diagnosticos ? (
+  const panelPortico = tipo !== "vigas" || !elegida || esBarra(elegida) ? null : pp.diagnosticos ? (
     <p className="msj fail">{pp.diagnosticos.map((x) => textoApp(x.mensaje)).join(" ")}</p>
   ) : !portico ? (
     <p className="nota">Preparando el pórtico…</p>

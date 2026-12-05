@@ -1846,6 +1846,34 @@
               "type": "string"
             },
             "forma": {
+              "const": "perfil"
+            },
+            "serie": {
+              "$ref": "#/$defs/SerieSeccionOtra"
+            },
+            "perfil": {
+              "$ref": "#/$defs/PerfilCatalogo"
+            }
+          },
+          "required": [
+            "id",
+            "material",
+            "forma",
+            "serie",
+            "perfil"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "material": {
+              "type": "string"
+            },
+            "forma": {
               "const": "T"
             },
             "bf": {
@@ -1933,6 +1961,16 @@
         }
       },
       "additionalProperties": false
+    },
+    "SerieSeccionOtra": {
+      "enum": [
+        "2UPN",
+        "CHS",
+        "L",
+        "RHS",
+        "SHS",
+        "UPN"
+      ]
     },
     "SismoEdificio": {
       "type": "object",

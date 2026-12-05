@@ -50,7 +50,7 @@ import type { Psi, PsiNombrado } from "../combinaciones/psi.ts";
 import type { ModificadoresBarra } from "../elementos/barra.ts";
 import type { MultiplicadoresLamina } from "../elementos/lamina.ts";
 import type { Seis, Vec3 } from "../motor/modelo.ts";
-import type { PerfilCatalogo } from "../secciones/seccion3D.ts";
+import type { PerfilCatalogo, SerieSeccionOtra } from "../secciones/seccion3D.ts";
 
 export type Vec2 = readonly [number, number];
 
@@ -116,6 +116,13 @@ export type Seccion =
   | { id: string; material: string; forma: "circular"; D: number }
   /** Perfil en I o H del catálogo de Concreta, en sus unidades (cm², cm⁴ y mm). */
   | { id: string; material: string; forma: "I"; perfil: PerfilCatalogo }
+  /**
+   * Perfil de acero del catálogo que no es en I (fase AE, `src/secciones/catalogoAcero.ts`): UPN,
+   * cajón de dos UPN (`2UPN`), tubo cuadrado (`SHS`), rectangular (`RHS`) o circular (`CHS`) y
+   * angular de lados iguales (`L`), en las unidades del catálogo (cm², cm⁴ y mm; en un tubo,
+   * tf = tw = t; en el circular, h = b = D; en el cajón, b es el ancho de los dos UPN).
+   */
+  | { id: string; material: string; forma: "perfil"; serie: SerieSeccionOtra; perfil: PerfilCatalogo }
   /** T con el ala arriba: ala bf×hf y alma bw de canto total h. El eje pasa por su centro de gravedad. */
   | { id: string; material: string; forma: "T"; bf: number; hf: number; bw: number; h: number }
   /**

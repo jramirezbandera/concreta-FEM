@@ -20,7 +20,7 @@
  *
  * Puro: sin IO, sin React ni DOM.
  */
-import { comprobarArmado, limpiarArmado, seguirLosas, seguirPilares, seguirVigas, seguirZapatas, type ArmadoProyecto } from "../agente/armaduraBase.ts";
+import { comprobarArmado, limpiarArmado, seguirAcero, seguirLosas, seguirPilares, seguirVigas, seguirZapatas, type ArmadoProyecto } from "../agente/armaduraBase.ts";
 import { comprobarObra, limpiarObra, seguirMateriales, type ObraProyecto } from "../agente/obra.ts";
 import { comprobarProyecto, type PlantillaDxf, type Proyecto, type VistaGuardada } from "../agente/proyecto.ts";
 import type { AccionesEdificio, ModeloFisico, OpcionesCompilacion } from "../compilador/fisico.ts";
@@ -296,7 +296,7 @@ function conArmado(s: Paso, antes: ModeloFisico, datos: DatosProyecto, renombres
   if (!s.ok) return s;
   let d = s.proyecto ?? datos;
   if (d.armado?.losas || d.armado?.pilares || d.armado?.vigas || d.armado?.forjados || d.armado?.punzonamiento || d.armado?.zapatas || d.armado?.vigasCimentacion) {
-    const armado = seguirZapatas(seguirVigas(seguirPilares(seguirLosas(d.armado, renombres, antes, s.modelo), renombres, antes, s.modelo), renombres, antes, s.modelo), renombres, antes, s.modelo);
+    const armado = seguirAcero(seguirZapatas(seguirVigas(seguirPilares(seguirLosas(d.armado, renombres, antes, s.modelo), renombres, antes, s.modelo), renombres, antes, s.modelo), renombres, antes, s.modelo), renombres, antes, s.modelo);
     if (armado !== d.armado) {
       const { armado: _a, ...resto } = d;
       d = armado ? { ...resto, armado } : resto;

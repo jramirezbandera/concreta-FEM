@@ -10,7 +10,9 @@ import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { areaDe, armadoPilar, barrasDe, DATOS_ARMADO, textoArmado, type ArmadoTramoPilar, type DatosArmado } from "./armado.ts";
 import { aflojarCentro, diametroDe, domina, proponerTramo, subirTramo } from "./armar/pilares.ts";
 import { comprobarTramo, type ComprobacionTramo, type FilaPilar, type Pendiente } from "./comprobar/pilares.ts";
+import { comprobarTramoAcero } from "./comprobar/pilaresAcero.ts";
 import { demandasPilar, type DemandasTramo } from "./demandas/pilares.ts";
+import { esAcero, perfilAcero, type DatosAceroProyecto } from "./acero/perfil.ts";
 import { agotar, type Paso } from "./pasos.ts";
 
 /** El armado de los pilares del proyecto: por pilar y por la planta de la cabeza de cada tramo. */
@@ -36,10 +38,10 @@ export interface TramoComprobado {
   seccion: string;
   /** El tramo flexible, entre las caras de sus nudos, m (para sus zonas de cercos, CO1-f). */
   libre?: number;
-  /** De dónde sale el armado: del proyecto, de la tabla, o no hay. */
-  origen: "proyecto" | "propuesto" | "sin-armado";
+  /** De dónde sale el armado: del proyecto, de la tabla, o no hay. «acero»: un perfil, que no lleva armado (fase AE). */
+  origen: "proyecto" | "propuesto" | "sin-armado" | "acero";
   armado?: ArmadoTramoPilar;
-  /** «4Ø16 + 4Ø12 (caras b) · cØ6/140». */
+  /** «4Ø16 + 4Ø12 (caras b) · cØ6/140»; en un perfil de acero, «HEB 200 · S275». */
   texto?: string;
   cumple: boolean;
   /** El de la fila que manda; null si falla sin cociente o no hay armado. */
@@ -66,7 +68,7 @@ export interface PilarComprobado {
 
 export interface ComprobacionPilares {
   pilares: PilarComprobado[];
-  resumen: { pilares: number; tramos: number; cumplen: number; noCumplen: number; sinArmado: number; llamadas: number };
+  resumen: { pilares: number; tramos: number; cumplen: number; noCumplen: number; sinArmado: number; llamadas: number; acero?: number };
 }
 
 export interface OpcionesPilares {
@@ -82,6 +84,8 @@ export interface OpcionesPilares {
   reglasObra?: boolean;
   /** Con `proponer`: CO1-f, los cercos del centro del tramo más abiertos que los de sus extremos (por defecto, sí). */
   zonasCercos?: boolean;
+  /** Fase AE: los datos de pandeo de las piezas de acero (`armado.acero`), por el id del pilar. */
+  acero?: DatosAceroProyecto;
 }
 
 const finito = (x: number) => (Number.isFinite(x) ? x : null);
@@ -97,8 +101,8 @@ const fila = (f: FilaPilar): FilaResumen => ({
   ...(f.informativa ? { informativa: true as const } : {}),
 });
 
-/** Las filas de agotamiento (dependen de la demanda); las demás son reglas de armado: cumplen o no. */
-const AGOTAMIENTO = /^(nm-|nd-max|biaxial-check|flexion-check|flexotraccion|traccion|cortante|biela)/;
+/** Las filas de agotamiento (dependen de la demanda); las demás son reglas de armado: cumplen o no. Las últimas, las del acero (AE). */
+const AGOTAMIENTO = /^(nm-|nd-max|biaxial-check|flexion-check|flexotraccion|traccion|cortante|biela|NRd|MyRd|MzRd|MRes|Nby|Nbz|LTB|int1|int2|torsion)/;
 
 /** La fila que manda: la que falla, si falla alguna; si no, la de agotamiento de mayor aprovechamiento. */
 function manda(c: ComprobacionTramo): FilaPilar | undefined {
@@ -220,7 +224,7 @@ export function* pasosPilares(q: Consultas, armado: ArmadoPilares | undefined, d
   const vistos = new Set<string>();
   const pilares: PilarComprobado[] = [];
   const contexto: Contexto[] = [];
-  const resumen = { pilares: 0, tramos: 0, cumplen: 0, noCumplen: 0, sinArmado: 0, llamadas: 0 };
+  const resumen: ComprobacionPilares["resumen"] = { pilares: 0, tramos: 0, cumplen: 0, noCumplen: 0, sinArmado: 0, llamadas: 0 };
   for (const id of ids) {
     const d = demandasPilar(q, id);
     if (!d.valido) return d;
@@ -233,6 +237,13 @@ export function* pasosPilares(q: Consultas, armado: ArmadoPilares | undefined, d
     const tramos: TramoComprobado[] = d.valor.tramos.map((t, k) => {
       contexto.push({ pilar: id, t, betaUno: d.valor.betaUno, k });
       const base = { planta: t.planta, plantaBase: t.plantaBase, seccion: t.seccion.id, libre: t.longitudLibre };
+      // Un perfil de acero no lleva armado: se comprueba tal cual (AE), también al proponer
+      if (esAcero(t.material)) {
+        const c = comprobarTramoAcero(t, op.acero?.[id], d.valor.betaUno);
+        resumen.llamadas += c.llamadas;
+        const p = perfilAcero(t.seccion, t.material);
+        return componer(base, "acero", undefined, c, "motivo" in p ? {} : { texto: p.texto }, op.filas);
+      }
       const suyo = armado?.[id]?.[t.planta];
       let a: ArmadoTramoPilar | undefined = suyo;
       let c: ComprobacionTramo | null;
@@ -277,11 +288,12 @@ export function* pasosPilares(q: Consultas, armado: ArmadoPilares | undefined, d
     for (const t of p.tramos) {
       resumen.tramos++;
       if (t.origen === "sin-armado") resumen.sinArmado++;
+      if (t.origen === "acero") resumen.acero = (resumen.acero ?? 0) + 1;
       if (t.cumple) resumen.cumplen++;
       else resumen.noCumplen++;
     }
   }
-  if (datos?.recubrimiento === undefined)
+  if (datos?.recubrimiento === undefined && resumen.tramos > (resumen.acero ?? 0))
     diagnosticos.push({
       codigo: "comprobacion/recubrimiento-por-defecto",
       severidad: "aviso",

@@ -450,6 +450,13 @@
             "$ref": "#/$defs/VigaCimentacion"
           },
           "description": "CO5-j: las vigas de cimentación (su id, «VC1»…): las centradoras (las que alguna zapata tiene en\nsus `centradoras`) y las de atado entre zapatas, con su sección y su armado."
+        },
+        "acero": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/DatosAcero"
+          },
+          "description": "AE: lo que la comprobación de una pieza de acero (un pilar, una viga o una barra, por su id)\nnecesita y no está en el modelo: los coeficientes β de sus longitudes de pandeo y la distancia\nentre arriostramientos de cada ala frente al vuelco. Lo que falta sale solo (β = 1; el ala\nsuperior arriostrada si la viga tiene un forjado encima)."
         }
       },
       "additionalProperties": false,
@@ -1264,6 +1271,27 @@
       ],
       "additionalProperties": false,
       "description": "Losa de cimentación (fase LC)."
+    },
+    "DatosAcero": {
+      "type": "object",
+      "properties": {
+        "betaY": {
+          "type": "number",
+          "description": "Coeficientes de la longitud de pandeo por flexión en el plano del canto (el eje fuerte, y) y en el\nperpendicular (el débil, z): Lk = β·L, con L la del tramo de pilar entre plantas, la de la barra o\nla del vano de la viga. Por defecto, 1: los esfuerzos ya llevan el segundo orden global (SO)."
+        },
+        "betaZ": {
+          "type": "number"
+        },
+        "lcrSup": {
+          "type": "number",
+          "description": "Vigas: distancia entre arriostramientos del ala superior y del ala inferior frente al vuelco, m\n(0: arriostrada en continuo). Por defecto, la superior es 0 si el vano tiene un forjado encima y,\nsi no, su luz; la inferior, la luz del vano."
+        },
+        "lcrInf": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Lo que la comprobación necesita saber de una pieza de acero y no está en el modelo (`armado.acero`,\npor el id de la pieza; fuera de la huella: cambiarlo no recalcula). Lo que falta sale solo\n(`docs/fem3d/acero.md`, AE-a y AE-b)."
     },
     "DatosArmado": {
       "type": "object",
@@ -2854,6 +2882,35 @@
               "type": "string"
             },
             "forma": {
+              "const": "perfil"
+            },
+            "serie": {
+              "$ref": "#/$defs/SerieSeccionOtra"
+            },
+            "perfil": {
+              "$ref": "#/$defs/PerfilCatalogo"
+            }
+          },
+          "required": [
+            "id",
+            "material",
+            "forma",
+            "serie",
+            "perfil"
+          ],
+          "additionalProperties": false,
+          "description": "Perfil de acero del catálogo que no es en I (fase AE, `src/secciones/catalogoAcero.ts`): UPN,\ncajón de dos UPN (`2UPN`), tubo cuadrado (`SHS`), rectangular (`RHS`) o circular (`CHS`) y\nangular de lados iguales (`L`), en las unidades del catálogo (cm², cm⁴ y mm; en un tubo,\ntf = tw = t; en el circular, h = b = D; en el cajón, b es el ancho de los dos UPN)."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "material": {
+              "type": "string"
+            },
+            "forma": {
               "const": "T"
             },
             "bf": {
@@ -2947,6 +3004,17 @@
       },
       "additionalProperties": false,
       "description": "El segundo orden global (SO). Q = Σ_k γ_k·M_Pδ,k / M_H por hipótesis horizontal y combinación, con\nM_H = Σ H·z su momento volcador, M_Pδ,k = Σ P·δ el de las cargas verticales del caso gravitatorio k\nen los desplazamientos de la hipótesis (los del sismo, por μ) y γ_k el factor del caso k en la\ncombinación. Es el método de la memoria de CYPECAD y el del CE Anejo 19 H.2. Con él, los pilares\nse comprueban como intraslacionales (β = 1)."
+    },
+    "SerieSeccionOtra": {
+      "enum": [
+        "2UPN",
+        "CHS",
+        "L",
+        "RHS",
+        "SHS",
+        "UPN"
+      ],
+      "description": "Las series de perfiles de acero que no son en I ni en H (`perfilesOtros.ts`, fase AE)."
     },
     "SismoEdificio": {
       "type": "object",

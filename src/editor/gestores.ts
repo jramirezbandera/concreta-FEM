@@ -12,6 +12,7 @@
  */
 import type { Material, ModeloFisico, Seccion } from "../compilador/fisico.ts";
 import { compilarSeccion, materialElastico, type SeccionCompilada } from "../compilador/secciones.ts";
+import { entradaAcero, entradaDeSeccion } from "../secciones/catalogoAcero.ts";
 import { enCatalogo } from "../secciones/perfiles.ts";
 import type { Operacion } from "./operaciones.ts";
 import { indiceIds, usos, type Coleccion, type Objeto } from "./referencias.ts";
@@ -26,7 +27,7 @@ export type UsoSeccion = "pilar" | "viga" | "vigueta";
 
 /** La familia de material que pide cada forma por defecto. */
 export type FamiliaMaterial = "hormigon" | "acero";
-export const FAMILIA_FORMA: Record<FormaSeccion, FamiliaMaterial | null> = { rectangular: "hormigon", circular: "hormigon", T: "hormigon", I: "acero", general: null };
+export const FAMILIA_FORMA: Record<FormaSeccion, FamiliaMaterial | null> = { rectangular: "hormigon", circular: "hormigon", T: "hormigon", I: "acero", perfil: "acero", general: null };
 
 /**
  * Los materiales típicos (GE-e): hormigones del Código Estructural y aceros S. Del acero, el grado
@@ -51,6 +52,9 @@ export function seccionPropuesta(forma: FormaSeccion, uso: UsoSeccion | null, ma
     case "I":
       // IPE 300 (catálogo)
       return { material, forma, perfil: { A: 53.8, Iy: 8356, Iz: 603.8, It: 20.1, h: 300, b: 150, tf: 10.7, tw: 7.1 } };
+    case "perfil":
+      // SHS 100×5 (catálogo)
+      return { material, forma, serie: "SHS", perfil: entradaAcero("SHS", "100x5")!.perfil };
     case "general":
       return { material, forma, A: 0.09, Iy: 0.000675, Iz: 0.000675, J: 0.00114 };
   }
@@ -83,6 +87,8 @@ export function describirSeccion(s: DatosSeccion): string {
         const c = enCatalogo(s.perfil);
         return c ? `${c.serie} ${c.tamano}` : `perfil I ${coma(s.perfil.h)} × ${coma(s.perfil.b)} mm`;
       }
+      case "perfil":
+        return entradaDeSeccion(s)?.nombre ?? `${s.serie} ${coma(s.perfil.h)} × ${coma(s.perfil.b)} mm`;
       case "general":
         return `general, A ${coma(Number(s.A.toPrecision(4)))} m²`;
     }
@@ -114,6 +120,8 @@ function raizId(d: DatosSeccion, uso: UsoSeccion | null): string | null {
       return `T${cm(d.bf)}x${cm(d.h)}`;
     case "I":
       return enCatalogo(d.perfil)?.id ?? `I${punto(d.perfil.h)}x${punto(d.perfil.b)}`;
+    case "perfil":
+      return entradaDeSeccion(d)?.id ?? `${d.serie}${punto(d.perfil.h)}x${punto(d.perfil.b)}`;
     case "general":
       return null;
   }

@@ -210,6 +210,7 @@ function areaDibujada(s: Seccion): number {
     case "circular":
       return (Math.PI * s.D * s.D) / 4;
     case "I":
+    case "perfil":
       return s.perfil.A * 1e-4;
     case "T":
       return s.bf * s.hf + s.bw * (s.h - s.hf);

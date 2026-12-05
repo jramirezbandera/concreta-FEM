@@ -106,6 +106,20 @@ export interface TramoPilar {
   centro: SeccionPieza;
 }
 
+/** Una barra entre dos niveles (fase BN), para sus comprobaciones (fase AE). */
+export interface BarraConsulta {
+  seccion: string;
+  /** Entre sus dos nudos, m (la longitud del sistema). */
+  longitud: number;
+  soloTraccion: boolean;
+  /** Las plantas de su inicio y de su fin. */
+  plantas: [string, string];
+  /** En los extremos de su tramo flexible y a media longitud, por caso base. */
+  inicio: SeccionPieza;
+  centro: SeccionPieza;
+  fin: SeccionPieza;
+}
+
 export interface ApoyoPieza {
   /** Objeto físico que apoya la pieza en ese nudo. */
   objeto: string;
@@ -502,6 +516,57 @@ export class Consultas {
     return { valido: true, valor: r, diagnosticos: [] };
   }
 
+  // ─── Barras entre dos niveles ───────────────────────────────────────────────────────────────
+
+  /**
+   * Fase AE: una barra del modelo físico (`barras`, fase BN), con sus esfuerzos por caso base en los
+   * extremos de su tramo flexible y a media longitud, como los tramos de un pilar. `longitud`, la del
+   * sistema: entre sus dos nudos.
+   */
+  barra(id: string): Respuesta<BarraConsulta> {
+    const f = this.fisico.barras?.find((b) => b.id === id);
+    const indices = this.mapeo.piezas[id];
+    if (!f || !indices?.length || this.mapeo.barras[indices[0]!]!.tipo !== "barra") return this.noExiste("La barra", id);
+    const ep = this.piezas();
+    const ts = ep.tramos(id);
+    if (!ts.length) return this.no("consulta/sin-tramo", `La barra «${id}» no tiene tramo flexible.`, [id]);
+    const nc = this.nb;
+    const [a, b] = [ts[0]!, ts[ts.length - 1]!];
+    const inicio = new Float64Array(6 * nc);
+    const fin = new Float64Array(6 * nc);
+    const centro = new Float64Array(6 * nc);
+    const sm = (a.s0 + b.s1) / 2;
+    const m = ts.find((t) => sm >= t.s0 - 1e-12 && sm <= t.s1 + 1e-12) ?? a;
+    const xm = Math.min(Math.max(sm - m.s0, 0), m.s1 - m.s0);
+    const fm = m.s1 > m.s0 ? xm / (m.s1 - m.s0) : 0;
+    for (let c = 0; c < nc; c++) {
+      if (c >= ep.ligeros) {
+        inicio.set(ep.extremos(a.barra, c).subarray(0, 6), 6 * c);
+        fin.set(ep.extremos(b.barra, c).subarray(6, 12), 6 * c);
+        const e = ep.extremos(m.barra, c);
+        for (let k = 0; k < 6; k++) centro[6 * c + k] = e[k]! + fm * (e[6 + k]! - e[k]!);
+        continue;
+      }
+      inicio.set(ep.diagrama(a.barra, c).esfuerzosEn(0, 1), 6 * c);
+      fin.set(ep.diagrama(b.barra, c).esfuerzosEn(b.s1 - b.s0, -1), 6 * c);
+      centro.set(ep.diagrama(m.barra, c).esfuerzosEn(xm, 1), 6 * c);
+    }
+    const [A, B] = [this.modelo.nudos[this.modelo.barras![indices[0]!]!.nudos[0]]!, this.modelo.nudos[this.modelo.barras![indices[indices.length - 1]!]!.nudos[1]]!];
+    return {
+      valido: true,
+      valor: {
+        seccion: f.seccion,
+        longitud: Math.hypot(B.x - A.x, B.y - A.y, B.z - A.z),
+        soloTraccion: f.soloTraccion === true,
+        plantas: [f.inicio.planta, f.fin.planta],
+        inicio: { s: a.s0, esfuerzos: inicio },
+        centro: { s: sm, esfuerzos: centro },
+        fin: { s: b.s1, esfuerzos: fin },
+      },
+      diagnosticos: [],
+    };
+  }
+
   // ─── Vigas y viguetas ───────────────────────────────────────────────────────────────────────
 
   /** Dirección en planta de la barra b (de su nudo i a su nudo j). */
@@ -703,6 +768,22 @@ export class Consultas {
     const t = lado < 0 ? ts[0]! : ts[ts.length - 1]!;
     const x = Math.min(t.s1 - t.s0, Math.max(0, s - t.s0));
     return { s, esfuerzos: Float64Array.from(diagrama(t.barra).esfuerzosEn(x, lado)) };
+  }
+
+  /**
+   * Fase AE: la componente `c` de [N, Vy, Vz, T, My, Mz] de una pieza en unas estaciones (m a lo largo
+   * de ella) con una combinación: la ley en esos puntos, para quien necesita su forma (el C1 del
+   * vuelco). NaN donde la estación cae fuera de sus tramos flexibles. En un salto, el lado de la derecha.
+   */
+  esfuerzoEn(id: string, factores: ArrayLike<number>, estaciones: readonly number[], c: number): number[] {
+    if (this.sup.defecto(factores) !== null) return estaciones.map(() => NaN);
+    const tramos = this.piezas().tramos(id);
+    return estaciones.map((s) => {
+      const ts = tramos.filter((t) => s >= t.s0 - 1e-9 && s <= t.s1 + 1e-9);
+      if (!ts.length) return NaN;
+      const t = ts[ts.length - 1]!;
+      return this.diagramaCombinado(t.barra, factores).esfuerzoEn(c, Math.min(t.s1 - t.s0, Math.max(0, s - t.s0)), 1);
+    });
   }
 
   /** Esfuerzos del vano i de la viga en una combinación (sus factores por caso, o `factoresCaso`). */

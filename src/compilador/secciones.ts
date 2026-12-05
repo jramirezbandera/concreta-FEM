@@ -3,7 +3,7 @@
  * `seccion3D()`), el peso por metro, el canto y la huella en planta de un pilar.
  */
 import type { SeccionBarra } from "../elementos/barra.ts";
-import { acero, circular, hormigon, perfilI, rectangular, seccionT, type Material as MaterialElastico } from "../secciones/seccion3D.ts";
+import { acero, circular, hormigon, perfilI, perfilSerie, rectangular, seccionT, type Material as MaterialElastico } from "../secciones/seccion3D.ts";
 import type { Material, Seccion } from "./fisico.ts";
 
 /** Huella del pilar en sus ejes locales (b según y, h según z) o círculo de diámetro D. */
@@ -58,6 +58,11 @@ export function compilarSeccion(s: Seccion, m: Material, cortante: boolean): Sec
       canto = s.perfil.h * 1e-3;
       huella = { tipo: "rectangulo", b: s.perfil.b * 1e-3, h: canto };
       break;
+    case "perfil":
+      barra = perfilSerie(s.serie, s.perfil, elastico);
+      canto = s.perfil.h * 1e-3;
+      huella = s.serie === "CHS" ? { tipo: "circulo", D: canto } : { tipo: "rectangulo", b: s.perfil.b * 1e-3, h: canto };
+      break;
     case "T":
       barra = seccionT(s.bf, s.hf, s.bw, s.h, elastico).seccion;
       canto = s.h;
@@ -75,6 +80,6 @@ export function compilarSeccion(s: Seccion, m: Material, cortante: boolean): Sec
     delete barra.Avy;
     delete barra.Avz;
   }
-  const alma = s.forma === "T" ? s.bw : s.forma === "I" ? s.perfil.tw * 1e-3 : s.forma === "circular" ? s.D : (s.b ?? 0);
+  const alma = s.forma === "T" ? s.bw : s.forma === "I" || s.forma === "perfil" ? s.perfil.tw * 1e-3 : s.forma === "circular" ? s.D : (s.b ?? 0);
   return { barra, peso: peso * barra.A, canto, huella, alma, material: m.tipo, forma: s.forma };
 }
