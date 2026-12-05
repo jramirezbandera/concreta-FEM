@@ -1412,7 +1412,7 @@ De la prueba de uso del usuario con la vivienda: «las da de 40 cm de espesor, l
 
 **Validación:** `src/comprobaciones/combinadas.test.ts`, frente al oráculo independiente `validacion/co/oraculo_combinada.py` (`oraculo-combinada.json`: resultante y presión a 1e-7, M y V a lo largo a 1e-9, la banda transversal a 1e-6, MRd a ≤ 1,5 %, VRd,c a 1e-9 y el punzonamiento a ≤ 0,2 %); en el edificio, lo propuesto cumple y es rígido y con un canto menos no; girado 90°, los mismos aprovechamientos; con el sismo, nunca menos; unir al proponer y no unir en L. `src/editor/combinadas.test.ts` (unir, separar, cambiar, la geometría del editor es la de las comprobaciones y la herramienta Zapata), `src/visor/comprobaciones.test.ts` (la fila y la ficha del worker son las de `fem comprobar`) y `app/src/test/fichaZapata.test.tsx` (Unir y la ficha). Sin pasar los bancos de Chrome.
 
-**Por confirmar por el usuario:** el balasto por defecto de la rigidez (120·σadm, sólo para esa fila), la banda transversal de c + h y los 10 cm para unir.
+**Confirmados por el usuario el 2026-12-05:** el balasto por defecto de la rigidez (120·σadm, sólo para esa fila), la banda transversal de c + h y los 10 cm para unir.
 
 ### 8.39 Los diámetros de obra y la base de las losas escrita en el forjado (2026-12-05)
 
