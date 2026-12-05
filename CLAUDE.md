@@ -1260,6 +1260,11 @@
   - **Validación:** `src/editor/vigasCimentacion.test.ts` (editor, herramienta, dibujo, formulario y el worker con los números de `comprobarZapatas`) y, a mano en la app, el pórtico. Los bancos de Chrome no se han pasado.
   - **Informe:** las vigas de cimentación, en su fila, aparte de las zapatas.
   - **No hecho:** el despiece en `fem` y Mover o Copiar una viga de cimentación.
+- **2026-12-05: los diámetros de obra y la base de las losas escrita en el forjado** (decisión del usuario al repasar CO2, CO3, CO5 y CO6; `comprobaciones.md` §8.39).
+  - **Diámetros:** la base y la parrilla de los ábacos de las losas, desde Ø10 (el Ø8 longitudinal, sólo en refuerzos; Ø6 y Ø8, para cercos); las longitudinales de las vigas ya iban desde Ø12; cercos de Ø12 en las tablas de vigas y de ábacos y macizas, sólo si con hasta Ø10 no basta (decisión de Claude, por confirmar: a igual acero salía un cØ12/300 junto al apoyo).
+  - **La base en el forjado:** en Modelo, Propiedades del forjado tiene el grupo «Armado base» (`src/editor/baseLosa.ts`). Lo escrito queda en `armado.forjados.<losa>` con `baseFija`, y «Proponer» y `fem armar` lo conservan y sólo proponen refuerzos y cercos. Si no llega a la cuantía mínima, se conserva igual y se dice.
+  - **Referencias de CO3 y CO4 regeneradas a sabiendas** (`validacion/co/out_cambiosDiametros.txt`): todo sigue cumpliendo; la de CO2, idéntica.
+  - **Por decidir por el usuario:** CO6-g (cortar sin solape), CO5-j6 (descargas sumadas por combinación) y el θ del decalaje de CO6-h.
 - **2026-11-28: la barra superior, más limpia** (a petición del usuario: estaba muy densa y Revisión no merece pestaña). Sólo la app (`app/src/App.tsx`).
   - **Pestañas:** Modelo, Cargas, Resultados y Comprobación. El informe de revisión sigue siendo el espacio `revision` (`?espacio=revision`, la paleta), sin pestaña: se abre desde el menú de la píldora «Calculado ▾», que lleva también «Recalcular» (el botón suelto desaparece), y su barra tiene «← Resultados».
   - **Menú «⋯» (Más), siempre:** Datos de la obra, Versiones anteriores, Exportar, Pasar a una carpeta, Mis proyectos y el tema; fuera sus iconos sueltos y el botón «Proyectos».

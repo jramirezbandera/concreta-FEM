@@ -63,12 +63,15 @@ describe("CO2: las tablas de armado de las vigas", () => {
     expect(t[0]).toEqual({ diametro: 6, separacion: 300 });
     for (let i = 1; i < t.length; i++) {
       expect(ramasDe(t[i]!)).toBeGreaterThanOrEqual(ramasDe(t[i - 1]!));
-      if (ramasDe(t[i]!) === ramasDe(t[i - 1]!)) expect(acero(t[i]!)).toBeGreaterThanOrEqual(acero(t[i - 1]!) - 1e-12);
+      // Con las mismas ramas, de menos a más acero; los de Ø12, detrás de los de hasta Ø10
+      if (ramasDe(t[i]!) === ramasDe(t[i - 1]!) && (t[i]!.diametro > 10) === (t[i - 1]!.diametro > 10)) expect(acero(t[i]!)).toBeGreaterThanOrEqual(acero(t[i - 1]!) - 1e-12);
+      if (ramasDe(t[i]!) === ramasDe(t[i - 1]!)) expect(t[i]!.diametro > 10 || t[i - 1]!.diametro <= 10).toBe(true);
     }
     // En 30 cm caben 2, 3 y 4 ramas a 60 mm o más; 6, desde 54 cm
     expect([...new Set(t.map(ramasDe))].sort()).toEqual([2, 3, 4]);
     expect([...new Set(tablaCercos(600, 30).map(ramasDe))].sort()).toEqual([2, 3, 4, 6]);
-    expect(t.length).toBe(3 * 3 * 8);
+    expect(t.length).toBe(3 * 4 * 8);
+    expect(t.some((c) => c.diametro === 12)).toBe(true);
     expect(new Set(t.map((c) => `${c.diametro}/${c.separacion}/${ramasDe(c)}`)).size).toBe(t.length);
   });
 });

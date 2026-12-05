@@ -31,7 +31,9 @@ import type { DemandasVano, DemandasViga } from "../demandas/vigas.ts";
 
 export const DIAMETROS_VIGA = [12, 16, 20, 25] as const;
 export const BARRAS_MAXIMO = 12;
-export const DIAMETROS_CERCO = [6, 8, 10] as const;
+export const DIAMETROS_CERCO = [6, 8, 10, 12] as const;
+/** Los cercos de Ø12 (decisión del usuario, 2026-12-05), sólo si con hasta este diámetro no basta: a igual acero, un cØ12/300 junto a un apoyo no es lo que se hace en obra. */
+export const CERCO_HABITUAL = 10;
 export const SEPARACIONES_CERCO = [300, 250, 200, 150, 125, 100, 75, 60] as const;
 export const PIEL_MAXIMO = 5;
 export const DIAMETRO_PIEL = 12;
@@ -57,14 +59,14 @@ export const RAMAS_CERCO = [2, 3, 4, 6] as const;
 /** Separación mínima entre los ejes de dos ramas de un cerco, mm. */
 export const SEPARACION_RAMAS = 60;
 
-/** Los cercos de una viga de ancho b (mm): de menos a más ramas y, con las mismas, de menos a más acero por metro (a igual acero, más separados). */
+/** Los cercos de una viga de ancho b (mm): de menos a más ramas y, con las mismas, de menos a más acero por metro (a igual acero, más separados), con los de Ø12 detrás de los de hasta Ø10 (`CERCO_HABITUAL`). */
 export function tablaCercos(b: number, recubrimiento: number): CercosViga[] {
   const ramas = RAMAS_CERCO.filter((r) => r === 2 || (b - 2 * recubrimiento - DIAMETROS_CERCO[0]) / (r - 1) >= SEPARACION_RAMAS);
   const tabla: CercosViga[] = [];
   for (const r of ramas) for (const diametro of DIAMETROS_CERCO) for (const separacion of SEPARACIONES_CERCO) tabla.push({ diametro, separacion, ...(r !== 2 ? { ramas: r } : {}) });
   return tabla
     .map((t, i) => ({ t, i, a: (ramasDe(t) * area(t.diametro)) / t.separacion }))
-    .sort((p, q) => ramasDe(p.t) - ramasDe(q.t) || p.a - q.a || q.t.separacion - p.t.separacion || p.i - q.i)
+    .sort((p, q) => ramasDe(p.t) - ramasDe(q.t) || +(p.t.diametro > CERCO_HABITUAL) - +(q.t.diametro > CERCO_HABITUAL) || p.a - q.a || q.t.separacion - p.t.separacion || p.i - q.i)
     .map((x) => x.t);
 }
 

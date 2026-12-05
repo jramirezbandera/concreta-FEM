@@ -373,6 +373,11 @@ export interface ArmadoForjado {
   refuerzos?: RefuerzoForjado[];
   /** Los cercos, por zonas: de los nervios o de los ábacos de un reticular, o de una losa maciza (CO3-l). */
   cercos?: CercosForjado[];
+  /**
+   * La base (y la parrilla de los ábacos) es del usuario, escrita en Propiedades del forjado
+   * (2026-12-05): «Proponer» la conserva y sólo propone los refuerzos y los cercos.
+   */
+  baseFija?: boolean;
 }
 
 export const areaBarra = area;
@@ -390,7 +395,7 @@ export function textoArmadoForjado(a: ArmadoForjado): string {
   const cuatro = (r: Record<ArmaduraForjado, BarrasForjado>) => ARMADURAS_FORJADO.map((k) => `${k} ${r[k] ? textoBarrasForjado(r[k]) : "—"}`).join(" · ");
   const n = a.refuerzos?.length ?? 0;
   const c = a.cercos?.length ?? 0;
-  return [cuatro(a.base), ...(a.abacos ? [`ábacos: ${cuatro(a.abacos)}`] : []), ...(n ? [`${n} refuerzo${n > 1 ? "s" : ""}`] : []), ...(c ? [`${c} zona${c > 1 ? "s" : ""} de cercos`] : [])].join(" · ");
+  return [cuatro(a.base), ...(a.baseFija ? ["base fija"] : []), ...(a.abacos ? [`ábacos: ${cuatro(a.abacos)}`] : []), ...(n ? [`${n} refuerzo${n > 1 ? "s" : ""}`] : []), ...(c ? [`${c} zona${c > 1 ? "s" : ""} de cercos`] : [])].join(" · ");
 }
 
 /** Lo que no vale del armado de una losa, en palabras; vacío si es un dato admisible. */
@@ -407,6 +412,7 @@ export function erroresArmadoForjado(a: ArmadoForjado, reticular: boolean): stri
       if (b.n !== undefined) r.push(`${que}: lleva una separación, no n barras por nervio`);
     }
   };
+  if (a.baseFija !== undefined && typeof a.baseFija !== "boolean") r.push("baseFija es sí o no (true o false)");
   if (!a.base || typeof a.base !== "object") r.push("falta la armadura base");
   else for (const k of ARMADURAS_FORJADO) barras(a.base[k], `la base ${k}`, reticular);
   if (a.abacos !== undefined) {

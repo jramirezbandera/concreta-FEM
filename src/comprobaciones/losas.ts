@@ -152,13 +152,15 @@ export function* pasosLosas(q: Consultas, armado: ArmadoLosas | undefined, datos
     let c: ComprobacionLosa | null = null;
     let origen: LosaComprobada["origen"] = suyo ? "proyecto" : "sin-armado";
     let extra: Partial<LosaComprobada> = {};
-    if (op.proponer && !(op.soloSinArmado && suyo)) {
+    // Una losa con sólo la base del usuario (sin refuerzos ni cercos) también es «lo que falta»: se le proponen
+    const soloBase = !!suyo?.baseFija && !suyo.refuerzos?.length && !suyo.cercos?.length;
+    if (op.proponer && !(op.soloSinArmado && suyo && !soloBase)) {
       const momentoBase: Partial<Record<ArmaduraForjado, number>> = {};
       for (const k of ARMADURAS_FORJADO) {
         const m = baseDe(op.bases, id, k);
         if (m !== null) momentoBase[k] = m;
       }
-      const p = proponerLosa(dem, datos, { momentoBase });
+      const p = proponerLosa(dem, datos, { momentoBase, ...(suyo?.baseFija ? { fija: { base: suyo.base, ...(suyo.abacos ? { abacos: suyo.abacos } : {}) } } : {}) });
       a = p.armado ?? undefined;
       c = p.comprobacion;
       origen = p.armado ? "propuesto" : "sin-armado";

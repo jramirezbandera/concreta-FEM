@@ -27,6 +27,8 @@ import { desglosePesoFila, leerBalasto, leerProcedencia, ppObligatorio, type Con
 import { leerNumero, type Fila } from "../../../src/editor/celdas.ts";
 import type { MultiplicadoresLamina } from "../../../src/elementos/lamina.ts";
 import { Grupo } from "../componentes/Grupo.tsx";
+import { baseDeLosa, barrasDeBorrador, borradorDe, DIAMETROS_BASE, NOMBRE_ARMADURA, ponerBaseLosa, SEPARACIONES_BASE, soltarBaseLosa, type BorradorBase } from "../../../src/editor/baseLosa.ts";
+import { ARMADURAS_FORJADO } from "../../../src/comprobaciones/armado.ts";
 
 /** Un número a la española con `d` decimales como mucho («0,126», «25»). */
 const n = (v: number, d = 3) => String(Number(v.toFixed(d))).replace(".", ",");
@@ -344,5 +346,128 @@ function CeldaMultiplicador({ clave, r, escribir }: { clave: keyof Multiplicador
         if (e.key === "Escape") setTexto(null);
       }}
     />
+  );
+}
+
+// ─── Armado base ────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * La armadura base de la losa (2026-12-05, a petición del usuario: «es importante que en el forjado se
+ * pueda definir el armado base, para que luego se respete en el armado»). Escrita aquí, es del
+ * usuario (`baseFija`): «Proponer» en Comprobación la conserva y sólo añade refuerzos y cercos. En un
+ * reticular con ábacos, también la parrilla de los ábacos (opcional: sin ella, la propone el programa).
+ */
+export function ArmadoBaseForjado({ losa, fila }: { losa: string; fila: Fila }) {
+  const { proyecto } = useVisor();
+  const ed = proyecto.edicion;
+  const tipo = (fila.tipo ?? "").trim().toLowerCase() || "maciza";
+  const reticular = tipo === "reticular";
+  const conAbacos = reticular && !!((fila.abacos ?? "").trim() || (fila.abacosPilares ?? "").trim());
+  const actual = baseDeLosa(ed?.proyecto.armado, losa);
+  const clave = JSON.stringify([actual.base, actual.abacos, reticular]);
+  const [base, setBase] = useState<BorradorBase>(() => borradorDe(actual.base, reticular));
+  const [abacos, setAbacos] = useState<BorradorBase>(() => borradorDe(actual.abacos, false));
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    setBase(borradorDe(actual.base, reticular));
+    setAbacos(borradorDe(actual.abacos, false));
+    setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clave]);
+  if (!ed || tipo === "unidireccional") return null;
+  const aplicar = () => {
+    const b = barrasDeBorrador(base, reticular, reticular ? "los nervios," : "la base");
+    if (!b.ok) return setError(b.error);
+    if ("vacio" in b) return setError("Escribe la base de las cuatro armaduras (o «Que la proponga el programa»).");
+    const ab = conAbacos ? barrasDeBorrador(abacos, false, "la parrilla de los ábacos,") : null;
+    if (ab && !ab.ok) return setError(ab.error);
+    const r = ed.editar({ op: "armado", armado: ponerBaseLosa(ed.proyecto.armado, losa, b.barras, ab && "barras" in ab ? ab.barras : undefined) }, `Armado base de ${losa}`);
+    setError(r.ok ? null : r.errores.map((e) => e.mensaje).join(" "));
+  };
+  const soltar = () => {
+    const r = ed.editar({ op: "armado", armado: soltarBaseLosa(ed.proyecto.armado, losa) ?? null }, `Armado base de ${losa}: la propone el programa`);
+    setError(r.ok ? null : r.errores.map((e) => e.mensaje).join(" "));
+  };
+  const igualar = (b: BorradorBase, set: (x: BorradorBase) => void) => set(Object.fromEntries(ARMADURAS_FORJADO.map((k) => [k, { ...b["x-inf"] }])) as BorradorBase);
+  const tabla = (b: BorradorBase, set: (x: BorradorBase) => void, porNervio: boolean, titulo: string) => (
+    <table className="tb tabla-base-losa" data-testid={porNervio || titulo === "Base" ? "base-losa" : "abacos-losa"}>
+      <thead>
+        <tr>
+          <th>{titulo}</th>
+          {porNervio && <th title="Barras por nervio">n</th>}
+          <th>Ø</th>
+          {!porNervio && <th title="Separación entre barras, mm">cada (mm)</th>}
+        </tr>
+      </thead>
+      <tbody>
+        {ARMADURAS_FORJADO.map((k) => {
+          const cuanto = (
+            <td key="c">
+              <input className="sel denso" style={{ width: "4.5em" }} inputMode="numeric" value={b[k].cuanto} aria-label={`${titulo} ${NOMBRE_ARMADURA[k]}: ${porNervio ? "barras por nervio" : "separación"}`} list={porNervio ? undefined : "separaciones-base"} onChange={(e) => set({ ...b, [k]: { ...b[k], cuanto: e.target.value } })} onKeyDown={(e) => e.key === "Enter" && aplicar()} />
+            </td>
+          );
+          const opciones = [...new Set([...DIAMETROS_BASE.map(String), ...(b[k].diametro && !DIAMETROS_BASE.map(String).includes(b[k].diametro) ? [b[k].diametro] : [])])];
+          return (
+            <tr key={k}>
+              <td className="txt">{NOMBRE_ARMADURA[k]}</td>
+              {porNervio && cuanto}
+              <td>
+                <select className="sel denso" style={{ width: "5.5em" }} value={b[k].diametro} aria-label={`${titulo} ${NOMBRE_ARMADURA[k]}: diámetro`} onChange={(e) => set({ ...b, [k]: { ...b[k], diametro: e.target.value } })}>
+                  <option value="">—</option>
+                  {opciones.map((d) => (
+                    <option key={d} value={d}>
+                      Ø{d}
+                    </option>
+                  ))}
+                </select>
+              </td>
+              {!porNervio && cuanto}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+  const resto = actual.refuerzos + actual.cercos;
+  return (
+    <>
+      <h3 className="campo-grupo">Armado base</h3>
+      <div className="nota" data-testid="armado-base-forjado">
+        <p>
+          {actual.fija
+            ? "Tuya: «Proponer» en Comprobación la conserva y sólo añade refuerzos y cercos."
+            : actual.base
+              ? "Propuesta por el programa. Si la cambias, pasa a ser tuya y «Proponer» la respetará."
+              : "Sin escribir: la propone el programa. Escrita aquí, «Proponer» la respeta y sólo añade refuerzos y cercos."}
+          {resto > 0 && ` La losa tiene ${actual.refuerzos ? `${actual.refuerzos} refuerzo${actual.refuerzos > 1 ? "s" : ""}` : ""}${actual.refuerzos && actual.cercos ? " y " : ""}${actual.cercos ? `${actual.cercos} zona${actual.cercos > 1 ? "s" : ""} de cercos` : ""}, que se conservan.`}
+        </p>
+        <datalist id="separaciones-base">
+          {SEPARACIONES_BASE.map((s) => (
+            <option key={s} value={s} />
+          ))}
+        </datalist>
+        {tabla(base, setBase, reticular, reticular ? "Nervios" : "Base")}
+        <button type="button" className="btn" onClick={() => igualar(base, setBase)} title="Copia la X inferior en las otras tres">
+          Igual en las cuatro
+        </button>
+        {conAbacos && (
+          <>
+            {tabla(abacos, setAbacos, false, "Ábacos")}
+            <p>La parrilla de los ábacos es opcional: vacía, la propone el programa.</p>
+          </>
+        )}
+        <div className="flex gap-2">
+          <button type="button" className="btn btn-p" onClick={aplicar}>
+            Aplicar
+          </button>
+          {actual.fija && (
+            <button type="button" className="btn" onClick={soltar} title="La base vuelve a ser del programa: «Proponer» la elige otra vez">
+              Que la proponga el programa
+            </button>
+          )}
+        </div>
+        {error && <p className="msj fail">{error}</p>}
+      </div>
+    </>
   );
 }

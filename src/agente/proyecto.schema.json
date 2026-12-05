@@ -367,6 +367,10 @@
             "$ref": "#/$defs/CercosForjado"
           },
           "description": "Los cercos, por zonas: de los nervios o de los ábacos de un reticular, o de una losa maciza (CO3-l)."
+        },
+        "baseFija": {
+          "type": "boolean",
+          "description": "La base (y la parrilla de los ábacos) es del usuario, escrita en Propiedades del forjado\n(2026-12-05): «Proponer» la conserva y sólo propone los refuerzos y los cercos."
         }
       },
       "required": [

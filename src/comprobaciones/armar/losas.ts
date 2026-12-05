@@ -39,10 +39,17 @@
  *  - **Los cercos,** igual, sin anclaje, con `LARGO_MINIMO_CERCOS` y uniéndose hasta `HOLGURA_UNION_CERCOS`.
  *
  * Las tablas:
- *  - parrillas (maciza y ábacos): Ø8 a Ø25 a 300, 250, 200, 150, 125 o 100 mm, de menos a más acero;
- *  - nervios: de 1 a 4 barras de Ø8 a Ø25, de menos a más acero (las que no caben las rechaza el
- *    módulo);
+ *  - parrillas (maciza y ábacos): Ø10 a Ø25 en la base y la parrilla de los ábacos, y desde Ø8 en
+ *    los refuerzos (decisión del usuario, 2026-12-05: el Ø8 longitudinal sólo como refuerzo; el Ø6 y
+ *    el Ø8, para cercos), a 300, 250, 200, 150, 125 o 100 mm, de menos a más acero;
+ *  - nervios: de 1 a 4 barras de Ø10 a Ø25 en la base y desde Ø8 en los refuerzos, de menos a más
+ *    acero (las que no caben las rechaza el módulo);
  *  - cercos de los nervios: de dos ramas, Ø6, Ø8 o Ø10 a 200, 150, 100 o 75 mm, de menos a más acero.
+ *
+ * **La base del usuario (2026-12-05):** con `fija` (la base que el usuario ha escrito en Propiedades del
+ * forjado, `baseFija` en su armado), la base y, si la da, la parrilla de los ábacos son ésas y no se
+ * buscan en las tablas: se proponen sólo los refuerzos y los cercos. Si no cumple alguna regla de la
+ * base (la cuantía mínima, la separación), lo dice la comprobación del armado propuesto.
  *
  * **Con la armadura mínima reducida de las losas de cimentación (CO3-k):** la base es la primera que
  * cumple el suelo geométrico (y no la mínima del módulo), y donde no llega a 1,2 veces lo que pide el
@@ -68,11 +75,14 @@ import { computeAnchorage, fctmAdherencia } from "../concreta/lib/calculations/r
 import { armadoLosa, comprobarLosa, cubre, cubreCercos, estacionesQueFallan, estacionesSinCortante, type ComprobacionLosa } from "../comprobar/losas.ts";
 import { direccionArmadura, type DemandasLosa, type EstacionLosa, type SeccionLosa } from "../demandas/losas.ts";
 
+/** Los diámetros de los refuerzos de una losa (también Ø8). */
 export const DIAMETROS_LOSA = [8, 10, 12, 16, 20, 25] as const;
+/** Los de la base y la parrilla de los ábacos: desde Ø10 (decisión del usuario, 2026-12-05). */
+export const DIAMETROS_BASE_LOSA = [10, 12, 16, 20, 25] as const;
 /** CO3-l: el mayor diámetro de un refuerzo de un ábaco o una maciza que se sube sólo por el cortante; más allá, cercos. */
 export const DIAMETRO_MAXIMO_CORTANTE = 16;
 /** CO3-l: los cercos de un ábaco o una maciza: diámetros, separaciones (mm) y ramas por metro de ancho. */
-export const DIAMETROS_CERCOS_LOSA = [6, 8, 10] as const;
+export const DIAMETROS_CERCOS_LOSA = [6, 8, 10, 12] as const;
 export const SEPARACIONES_CERCOS_LOSA = [200, 150, 100, 75] as const;
 export const RAMAS_CERCOS_LOSA = [3, 4, 5, 6, 8, 10] as const;
 export const SEPARACIONES_LOSA = [300, 250, 200, 150, 125, 100] as const;
@@ -84,25 +94,30 @@ const ordenada = (t: BarrasForjado[]): BarrasForjado[] =>
     .sort((p, q) => p.a - q.a || p.b.diametro - q.b.diametro || p.i - q.i)
     .map((x) => x.b);
 
-/** Las parrillas (Ø y separación), de menos a más acero por metro (a igual acero, la del diámetro menor). */
-export function tablaParrillas(): BarrasForjado[] {
-  return ordenada(DIAMETROS_LOSA.flatMap((diametro) => SEPARACIONES_LOSA.map((separacion) => ({ diametro, separacion }))));
+/** Las parrillas (Ø y separación), de menos a más acero por metro (a igual acero, la del diámetro menor). Por defecto, las de los refuerzos; la base, con `DIAMETROS_BASE_LOSA`. */
+export function tablaParrillas(diametros: readonly number[] = DIAMETROS_LOSA): BarrasForjado[] {
+  return ordenada(diametros.flatMap((diametro) => SEPARACIONES_LOSA.map((separacion) => ({ diametro, separacion }))));
 }
 
-/** Las barras de un nervio, de menos a más acero (a igual acero, las del diámetro menor). */
-export function tablaNervios(): BarrasForjado[] {
-  return ordenada(DIAMETROS_LOSA.flatMap((diametro) => BARRAS_NERVIO.map((n) => ({ diametro, n }))));
+/** Las barras de un nervio, de menos a más acero (a igual acero, las del diámetro menor). Por defecto, las de los refuerzos; la base, con `DIAMETROS_BASE_LOSA`. */
+export function tablaNervios(diametros: readonly number[] = DIAMETROS_LOSA): BarrasForjado[] {
+  return ordenada(diametros.flatMap((diametro) => BARRAS_NERVIO.map((n) => ({ diametro, n }))));
 }
 
 export const DIAMETROS_CERCO_NERVIO = [6, 8, 10] as const;
 export const SEPARACIONES_CERCO_NERVIO = [200, 150, 100, 75] as const;
 
-/** CO3-l: los cercos de un ábaco o una maciza, con sus ramas por metro, de menos a más acero por m² (a igual acero, los más separados y con menos ramas). */
+/**
+ * CO3-l: los cercos de un ábaco o una maciza, con sus ramas por metro, de menos a más acero por m² (a
+ * igual acero, los más separados y con menos ramas). Los de Ø12 (2026-12-05), detrás de todos los de
+ * hasta Ø10: sólo si con ellos no basta.
+ */
 export function tablaCercosLosa(): CercosViga[] {
   const t: CercosViga[] = [];
   for (const diametro of DIAMETROS_CERCOS_LOSA) for (const separacion of SEPARACIONES_CERCOS_LOSA) for (const ramas of RAMAS_CERCOS_LOSA) t.push({ diametro, separacion, ramas });
   const acero = (c: CercosViga) => (c.ramas! * areaBarra(c.diametro)) / c.separacion;
-  return t.sort((p, q) => acero(p) - acero(q) || q.separacion - p.separacion || p.ramas! - q.ramas! || p.diametro - q.diametro);
+  const grueso = (c: CercosViga) => +(c.diametro > 10);
+  return t.sort((p, q) => grueso(p) - grueso(q) || acero(p) - acero(q) || q.separacion - p.separacion || p.ramas! - q.ramas! || p.diametro - q.diametro);
 }
 
 /** Los cercos de un nervio (dos ramas), de menos a más acero por metro (a igual acero, los más separados). */
@@ -129,6 +144,8 @@ export interface PropuestaLosa {
 export interface OpcionesProponerLosa {
   /** El momento que tiene que cubrir la base de cada armadura, kN·m/m (la armadura base de AB). */
   momentoBase?: Partial<Record<ArmaduraForjado, number>>;
+  /** La base del usuario (y, en un reticular, la parrilla de los ábacos si la da): se conserva y sólo se proponen refuerzos y cercos. */
+  fija?: Pick<ArmadoForjado, "base" | "abacos">;
 }
 
 /** Las filas que dependen de la demanda: las arregla un refuerzo, no la base (la mínima reducida de CO3-k, también). */
@@ -233,10 +250,17 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
   const parrillas = tablaParrillas();
   const nervios = tablaNervios();
   const reticular = d.reticular !== null;
-  const tablaBase = reticular ? nervios : parrillas;
+  const parrillasBase = tablaParrillas(DIAMETROS_BASE_LOSA);
+  const tablaBase = reticular ? tablaNervios(DIAMETROS_BASE_LOSA) : parrillasBase;
   const cuatro = (b: BarrasForjado): Record<ArmaduraForjado, BarrasForjado> => ({ "x-inf": b, "x-sup": b, "y-inf": b, "y-sup": b });
   const conAbacos = reticular && d.direcciones.some((x) => x.estaciones.some((e) => e.seccion === "abaco"));
-  const a: ArmadoForjado = { base: cuatro(tablaBase[0]!), ...(conAbacos ? { abacos: cuatro(parrillas[0]!) } : {}) };
+  const fija = op.fija;
+  const abacosFijos = conAbacos && fija?.abacos ? fija.abacos : undefined;
+  const a: ArmadoForjado = {
+    base: fija ? { ...fija.base } : cuatro(tablaBase[0]!),
+    ...(conAbacos ? { abacos: abacosFijos ? { ...abacosFijos } : cuatro(parrillasBase[0]!) } : {}),
+    ...(fija ? { baseFija: true } : {}),
+  };
   let probados = 0;
   const probar = (solo?: { direccion: 1 | 2; estaciones: readonly EstacionLosa[] }) => {
     probados++;
@@ -244,7 +268,8 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
   };
 
   // ─── 1. La base ───────────────────────────────────────────────────────────────────────────────
-  for (const [donde, tabla] of [["base", tablaBase], ...(conAbacos ? [["abacos", parrillas] as const] : [])] as const) {
+  const aBuscar = [...(fija ? [] : [["base", tablaBase] as const]), ...(conAbacos && !abacosFijos ? [["abacos", parrillasBase] as const] : [])];
+  for (const [donde, tabla] of aBuscar) {
     for (const arm of ARMADURAS_FORJADO) {
       const k = direccionArmadura(arm);
       const estaciones = d.direcciones[k - 1]!.estaciones;
@@ -269,6 +294,16 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
   }
 
   const sinRefuerzo: PropuestaLosa["sinRefuerzo"] = [];
+  // La base del usuario que no cumple una regla suya (la cuantía mínima, la separación): un refuerzo no
+  // lo arregla, así que se dice, y lo demás se propone igual
+  if (fija) {
+    const c = probar();
+    for (const arm of ARMADURAS_FORJADO)
+      for (const donde of ["base", ...(abacosFijos ? ["abacos"] : [])] as const) {
+        const f = c.filas.find((x) => x.armadura === arm && x.estado === "fail" && !DEMANDA.test(x.id) && x.grupo !== "seccion" && (donde === "abacos") === (x.seccion === "abaco"));
+        if (f) sinRefuerzo.push({ armadura: arm, zona: `${d.losa}:${arm}:${donde}`, motivo: `${donde === "abacos" ? "la parrilla de los ábacos" : "la base"} ${arm} escrita en el forjado no cumple «${f.descripcion}», y un refuerzo no lo arregla: hay que subirla` });
+      }
+  }
   /** Las zonas de AB (`zonasRefuerzo`) de unas estaciones de una dirección, con «falla» en lugar de la demanda sobre la base. */
   const zonasDe = (k: 1 | 2, arm: ArmaduraForjado, fallan: ReadonlySet<EstacionLosa>): { id: string; estaciones: EstacionLosa[] }[] => {
     const dir = d.direcciones[k - 1]!;

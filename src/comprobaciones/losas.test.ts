@@ -24,7 +24,7 @@ import type { ModeloFisico, OpcionesCompilacion } from "../compilador/fisico.ts"
 import { calcular } from "../motor/calcular.ts";
 import { iniciarNucleo } from "../nucleo/index.ts";
 import { ARMADURAS_FORJADO, areaBarra, areaBarrasForjado, erroresArmadoForjado, type ArmadoForjado, type BarrasForjado } from "./armado.ts";
-import { DIAMETRO_MAXIMO_CORTANTE, LARGO_MINIMO, LARGO_MINIMO_CERCOS, MODULO_LARGO, proponerLosa, tablaCercosLosa, tablaCercosNervio, tablaNervios, tablaParrillas } from "./armar/losas.ts";
+import { DIAMETRO_MAXIMO_CORTANTE, DIAMETROS_BASE_LOSA, DIAMETROS_CERCOS_LOSA, LARGO_MINIMO, LARGO_MINIMO_CERCOS, MODULO_LARGO, proponerLosa, tablaCercosLosa, tablaCercosNervio, tablaNervios, tablaParrillas } from "./armar/losas.ts";
 import { armadoLosa, caraTraccionada, comprobarLosa, cubre, entradasLosa, estacionesQueFallan, type ComprobacionLosa } from "./comprobar/losas.ts";
 import { forjadosDefaults } from "./concreta/data/defaults.ts";
 import { calcForjados } from "./concreta/lib/calculations/rcSlabs.ts";
@@ -419,7 +419,11 @@ describe("CO3: proponer el armado de una losa", () => {
     for (let i = 1; i < c.length; i++) expect(areaBarra(c[i]!.diametro) / c[i]!.separacion).toBeGreaterThanOrEqual(areaBarra(c[i - 1]!.diametro) / c[i - 1]!.separacion);
     const l = tablaCercosLosa();
     const acero = (x: (typeof l)[number]) => (x.ramas! * areaBarra(x.diametro)) / x.separacion;
-    for (let i = 1; i < l.length; i++) expect(acero(l[i]!)).toBeGreaterThanOrEqual(acero(l[i - 1]!));
+    // De menos a más acero; los de Ø12, detrás de todos los de hasta Ø10
+    for (let i = 1; i < l.length; i++) {
+      if ((l[i]!.diametro > 10) === (l[i - 1]!.diametro > 10)) expect(acero(l[i]!)).toBeGreaterThanOrEqual(acero(l[i - 1]!));
+      else expect(l[i]!.diametro).toBe(12);
+    }
   });
 
   it("en una maciza: lo propuesto cumple, es determinista, y con la base o con un refuerzo un puesto más abajo, no (criterios 12 y 13)", () => {
@@ -434,15 +438,16 @@ describe("CO3: proponer el armado de una losa", () => {
     expect(a.refuerzos!.length).toBeGreaterThan(0);
     expect(a.cercos).toBeUndefined();
     const tabla = tablaParrillas();
-    const puesto = (b: BarrasForjado) => tabla.findIndex((x) => x.diametro === b.diametro && x.separacion === b.separacion);
-    // La base: con un puesto menos falla una regla de armado de esa armadura
+    const tablaBase = tablaParrillas(DIAMETROS_BASE_LOSA);
+    const puesto = (b: BarrasForjado, t = tabla) => t.findIndex((x) => x.diametro === b.diametro && x.separacion === b.separacion);
+    // La base (desde Ø10): con un puesto menos falla una regla de armado de esa armadura
     let bajadas = 0;
     for (const arm of ARMADURAS_FORJADO) {
-      const i = puesto(a.base[arm]);
+      const i = puesto(a.base[arm], tablaBase);
       expect(i).toBeGreaterThanOrEqual(0);
       if (i === 0) continue;
       bajadas++;
-      const c = comprobarLosa(d, armadoLosa({ base: { ...a.base, [arm]: tabla[i - 1]! } }));
+      const c = comprobarLosa(d, armadoLosa({ base: { ...a.base, [arm]: tablaBase[i - 1]! } }));
       expect(c.filas.some((f) => f.armadura === arm && f.estado === "fail" && !/\/(bending|cracking)$/.test(f.id))).toBe(true);
     }
     expect(bajadas).toBeGreaterThan(0);
@@ -533,6 +538,73 @@ describe("CO3: proponer el armado de una losa", () => {
         for (const o of a.cercos!.slice(i + 1)) if (o.direccion === c.direccion) expect(Math.min(c.s[1], o.s[1]) - Math.max(c.s[0], o.s[0]) > 1e-6 && Math.min(c.t[1], o.t[1]) - Math.max(c.t[0], o.t[0]) > 1e-6).toBe(false);
       }
     }
+  });
+});
+
+describe("La base desde Ø10 y la base del usuario (decisión del usuario, 2026-12-05)", () => {
+  it("la base y la parrilla de los ábacos propuestas van desde Ø10; los refuerzos pueden ser de Ø8; los cercos de las losas, hasta Ø12", () => {
+    expect(Math.min(...DIAMETROS_BASE_LOSA)).toBe(10);
+    expect(tablaParrillas().some((b) => b.diametro === 8)).toBe(true);
+    expect(DIAMETROS_CERCOS_LOSA).toContain(12);
+    expect(tablaCercosLosa().some((c) => c.diametro === 12)).toBe(true);
+    for (const v of [{}, { reticular: true }] as VarianteLosaPlana[]) {
+      const a = proponerLosa(plana(v).d).armado!;
+      for (const k of ARMADURAS_FORJADO) {
+        expect(a.base[k].diametro, `${JSON.stringify(v)} base ${k}`).toBeGreaterThanOrEqual(10);
+        if (a.abacos) expect(a.abacos[k].diametro, `ábacos ${k}`).toBeGreaterThanOrEqual(10);
+      }
+      expect(a.baseFija).toBeUndefined();
+    }
+  });
+
+  it("con la base del usuario, se conserva tal cual (y la parrilla de los ábacos, si la da) y sólo se proponen refuerzos y cercos, que cumplen", () => {
+    const { d } = plana();
+    const libre = proponerLosa(d).armado!;
+    const base = cuatro({ diametro: 16, separacion: 150 });
+    const p = proponerLosa(d, undefined, { fija: { base } });
+    expect(p.armado!.base).toEqual(base);
+    expect(p.armado!.baseFija).toBe(true);
+    expect(p.comprobacion!.cumple).toBe(true);
+    expect(erroresArmadoForjado(p.armado!, false)).toEqual([]);
+    expect(p.armado!.refuerzos?.length ?? 0).toBeLessThan(libre.refuerzos!.length);
+    // En un reticular, la parrilla de los ábacos dada también se conserva; sin ella, se propone
+    const r = plana({ reticular: true }).d;
+    const nervios = cuatro({ diametro: 12, n: 2 });
+    const abacos = cuatro({ diametro: 12, separacion: 150 });
+    const conAbacos = proponerLosa(r, undefined, { fija: { base: nervios, abacos } }).armado!;
+    expect([conAbacos.base, conAbacos.abacos]).toEqual([nervios, abacos]);
+    const sinAbacos = proponerLosa(r, undefined, { fija: { base: nervios } }).armado!;
+    expect(sinAbacos.base).toEqual(nervios);
+    expect(sinAbacos.abacos).toEqual(proponerLosa(r).armado!.abacos);
+  });
+
+  it("en el proyecto: «Proponer» respeta la base fija; con «sólo lo que falta», una losa con sólo su base recibe refuerzos y una ya armada se conserva", () => {
+    const { q } = plana();
+    const base = cuatro(D12A200);
+    const suya = { L: { base, baseFija: true } as ArmadoForjado };
+    expect(comprobarArmado({ forjados: suya }, q.fisico)).toEqual([]);
+    for (const soloSinArmado of [false, true]) {
+      const r = comprobarLosas(q, suya, undefined, { proponer: true, soloSinArmado });
+      if (!r.valido) throw new Error("no vale");
+      const l = r.valor.losas[0]!;
+      expect([l.origen, l.cumple, l.armado!.base, l.armado!.baseFija]).toEqual(["propuesto", true, base, true]);
+      expect(l.armado!.refuerzos!.length).toBeGreaterThan(0);
+      const guardado = armadoPropuestoLosas(r.valor, suya);
+      expect(guardado.L!.baseFija).toBe(true);
+      // Ya con sus refuerzos, «sólo lo que falta» la deja como está
+      const otra = comprobarLosas(q, guardado, undefined, { proponer: true, soloSinArmado: true });
+      if (!otra.valido) throw new Error("no vale");
+      expect(otra.valor.losas[0]!.origen).toBe("proyecto");
+    }
+  });
+
+  it("una base del usuario que no llega a la cuantía mínima se conserva, la losa no cumple y se dice por qué", () => {
+    const { d } = plana();
+    const p = proponerLosa(d, undefined, { fija: { base: cuatro({ diametro: 10, separacion: 200 }) } });
+    expect(p.armado!.base["x-inf"]).toEqual({ diametro: 10, separacion: 200 });
+    expect(p.comprobacion!.cumple).toBe(false);
+    expect(p.sinRefuerzo.filter((x) => x.zona.endsWith(":base")).map((x) => x.armadura).sort()).toEqual([...ARMADURAS_FORJADO].sort());
+    expect(p.sinRefuerzo[0]!.motivo).toMatch(/escrita en el forjado no cumple «Armadura mínima tracción».*subirla/);
   });
 });
 

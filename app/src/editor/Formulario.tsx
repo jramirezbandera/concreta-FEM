@@ -26,7 +26,7 @@ import { Seccion } from "../componentes/comunes.tsx";
 import { useVisor } from "../contexto.ts";
 import { PlantaForjado, SeccionForjado } from "./CroquisForjado.tsx";
 import { ValorCarga } from "./FichaCarga.tsx";
-import { CotaForjado, FijarAbacos, PesoForjado, RigidezAligeradoPanel, TerrenoForjado } from "./FichaForjado.tsx";
+import { ArmadoBaseForjado, CotaForjado, FijarAbacos, PesoForjado, RigidezAligeradoPanel, TerrenoForjado } from "./FichaForjado.tsx";
 import { TramosPilarPanel } from "./FichaPilar.tsx";
 import { AlzadoMuroPanel } from "./FichaMuro.tsx";
 import { abrirGestor, ARTICULO, esDelGestor, OpcionesGestor, pedidoCampo } from "./referencia.tsx";
@@ -474,6 +474,7 @@ export function FormularioObjeto({
               );
           }}
         />
+        {tabla === "forjados" && !diferido && objeto && <ArmadoBaseForjado losa={id} fila={actual} />}
         <p className="nota form-leyenda">
           <b className="campo-oblig">*</b> obligatorio. Un campo vacío dice en gris lo que vale.
         </p>

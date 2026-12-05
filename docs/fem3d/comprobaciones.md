@@ -1389,6 +1389,32 @@ De la prueba de uso del usuario con la vivienda: «las da de 40 cm de espesor, l
 
 **Validación:** `armar/zapatas.test.ts` (lo propuesto es rígido salvo con aviso; con un canto menos, no cumple o es flexible; con `zapatasRigidas: false`, el menor que cumple, flexible en ese caso; la de esquina, flexible con su aviso), `src/editor/zapatas.test.ts` (lo común, el cambio a todas y su operación, que valida) y `app/src/test/fichaZapata.test.tsx` (la ficha de varias). Pasan las pruebas de comprobaciones, editor, agente y las del worker de comprobaciones (1 749). Sin pasar los bancos de Chrome.
 
+### 8.39 Los diámetros de obra y la base de las losas escrita en el forjado (2026-12-05)
+
+**Decidido por el usuario,** al repasar las decisiones de CO2, CO3, CO5 y CO6:
+
+- **El Ø8 y el Ø6, para cercos;** el Ø8 vale también para algún refuerzo longitudinal de vigas o losas. La armadura base de las losas, **desde Ø10**: «armar con barras del 8 en longitudinal no es práctico».
+- **Las longitudinales de las vigas, desde Ø12:** «no haría una viga con 4 redondos del 10 en las esquinas aunque cumpliera». Ya era así (`DIAMETROS_VIGA` = 12…25 y la piel de Ø12); con una cara un diámetro (CO2-b), un refuerzo de Ø8 sobre una corrida de Ø12 no cabe en el dato, así que en las vigas todo lo longitudinal sigue desde Ø12.
+- **Cercos de Ø12** en las tablas.
+- **La base de una losa se define en el forjado,** en Modelo, y «Proponer» la respeta.
+
+**Hecho:**
+
+- `armar/losas.ts`: la base y la parrilla de los ábacos salen de `DIAMETROS_BASE_LOSA` (Ø10 a Ø25); los refuerzos, de `DIAMETROS_LOSA` (desde Ø8). Los cercos de ábacos y macizas, con Ø12 (`DIAMETROS_CERCOS_LOSA`); los de los nervios, sin él (un nervio de 12 cm).
+- `armar/vigas.ts`: `DIAMETROS_CERCO` con Ø12. **Los de Ø12, detrás de los de hasta Ø10** (`CERCO_HABITUAL`; en las losas, igual): con el orden por acero, un cØ12/300 empata con un cØ6/75 y, a igual acero, la tabla prefiere el más separado. En el pórtico con sismo salían cØ12/300 junto a los apoyos, que no es lo que se hace en obra. Ahora el Ø12 sólo entra si con Ø6–Ø10 a 60 mm no basta. **Decisión de Claude, por confirmar.**
+- **`ArmadoForjado.baseFija`:** la base (y la parrilla de los ábacos, si se da) es del usuario. `proponerLosa(…, { fija })` no la busca en las tablas y propone sólo refuerzos y cercos; la parrilla de los ábacos que no se da se propone. Con «sólo lo que falta», una losa con la base fija y sin refuerzos ni cercos también se propone (`pasosLosas`). Una base fija que no cumple una regla suya (la cuantía mínima, la separación) se conserva, y sale en `sinRefuerzo` con su motivo: un refuerzo no lo arregla.
+- **En Modelo, Propiedades del forjado** (maciza, reticular o de cimentación), el grupo «Armado base» (`ArmadoBaseForjado`, con `src/editor/baseLosa.ts`): las cuatro armaduras (Ø desde 10 y separación; en un reticular, barras por nervio y Ø), «Igual en las cuatro», la parrilla de los ábacos (opcional) y «Aplicar», un paso de deshacer con la operación `armado`. Dice si la base es del programa o del usuario, y los refuerzos y cercos que se conservan; «Que la proponga el programa» quita `baseFija` (y el armado entero si sólo había la base). `fem armar --escribir` conserva `baseFija`; la skill lo explica.
+
+**Lo que cambia** (`validacion/co/cambiosDiametros.ts`, `out_cambiosDiametros.txt`; referencias de CO3 y CO4 regeneradas a sabiendas, la de CO2 idéntica):
+
+- vigas: ningún vano cambia;
+- losas: la base de Ø8 pasa a Ø10 o a 1Ø12 por nervio, y la parrilla de los ábacos del reticular de Ø8/100 a Ø10/150; los refuerzos se reajustan (más de 1Ø8 por nervio donde antes iba la base de Ø8). Todas siguen cumpliendo;
+- punzonamiento: en `losa-bordes-7m` y `reticular-bordes`, vEd/vRd,c +0,4…+1,0 % por la cuantía de la base nueva; todas cumplen igual.
+
+**Validación:** `src/editor/baseLosa.test.ts`, `losas.test.ts` (la base desde Ø10, la base fija conservada y que cumple, «sólo lo que falta», la base bajo la mínima), `armar/vigas.test.ts` (la tabla de cercos) y `app/src/test/formulario.test.tsx` (la ficha: los diámetros, lo que falta, la operación y «Que la proponga el programa»). Pasan las pruebas de comprobaciones, editor y agente (1 752). En la app, con la vivienda: la base 1Ø12 por nervio escrita en L-CUB-S se conserva al entrar en Comprobación, que propone sus refuerzos, cercos y ábacos. No llega a la mínima superior (1,78) y la losa no cumple, que es lo esperado. Sin pasar los bancos de Chrome.
+
+**Quedan, de las decisiones repasadas el mismo día:** CO6-g (cortar sin solape dos refuerzos que se pisan), CO5-j6 (las descargas de las centradoras, sumadas por combinación) y el θ del decalaje de CO6-h, propuestos por Claude y sin decidir.
+
 ## 9. Fuera de esta fase
 
 - Lo de CO-b: acero, muros, viguetas, encepados y zapatas combinadas.

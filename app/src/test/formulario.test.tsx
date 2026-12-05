@@ -33,9 +33,43 @@ function montar(id: string, tabla: "forjados" | "pilares" = "forjados") {
 const nombre = (el: HTMLElement) => el.closest("label")!.querySelector(".campo-nombre")!.textContent;
 
 describe("Propiedades de un forjado", () => {
+  it("Armado base (2026-12-05): la base escrita en el forjado se guarda como fija, desde Ø10, y vuelve a ser del programa", () => {
+    const { editar, unmount } = montar("L1");
+    const caja = screen.getByTestId("armado-base-forjado");
+    expect(caja.textContent).toContain("la propone el programa");
+    const diam = screen.getByLabelText("Base X inferior: diámetro") as HTMLSelectElement;
+    expect([...diam.options].map((o) => o.value)).toEqual(["", "10", "12", "16", "20", "25"]);
+    fireEvent.change(diam, { target: { value: "12" } });
+    fireEvent.change(screen.getByLabelText("Base X inferior: separación"), { target: { value: "200" } });
+    // Falta lo demás: se dice y no se escribe
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+    expect(editar).not.toHaveBeenCalled();
+    expect(caja.textContent).toContain("Falta el diámetro de la base x superior.");
+    fireEvent.click(screen.getByRole("button", { name: "Igual en las cuatro" }));
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+    expect(editar).toHaveBeenCalledTimes(1);
+    const [op] = editar.mock.calls[0]!;
+    const b = { diametro: 12, separacion: 200 };
+    expect(op).toEqual({ op: "armado", armado: { ...proyecto.armado, forjados: { ...proyecto.armado?.forjados, L1: { base: { "x-inf": b, "x-sup": b, "y-inf": b, "y-sup": b }, baseFija: true } } } });
+    unmount();
+    // Con la base fija en el proyecto: lo dice, y «Que la proponga el programa» la suelta
+    const antes = proyecto.armado;
+    proyecto.armado = (op as { armado: typeof proyecto.armado }).armado;
+    try {
+      const m = montar("L1");
+      expect(screen.getByTestId("armado-base-forjado").textContent).toContain("Tuya:");
+      expect((screen.getByLabelText("Base Y superior: separación") as HTMLInputElement).value).toBe("200");
+      fireEvent.click(screen.getByRole("button", { name: "Que la proponga el programa" }));
+      expect(m.editar.mock.calls[0]![0]).toEqual({ op: "armado", armado: antes ?? {} });
+      m.unmount();
+    } finally {
+      proyecto.armado = antes;
+    }
+  });
+
   it("por grupos, con lo obligatorio marcado y el pp que toma una maciza", () => {
     const { container } = montar("L1");
-    expect([...container.querySelectorAll(".campo-grupo")].map((h) => h.textContent)).toEqual(["General", "Geometría en planta", "Sección", "Cota", "Material y peso"]);
+    expect([...container.querySelectorAll(".campo-grupo")].map((h) => h.textContent)).toEqual(["General", "Geometría en planta", "Sección", "Cota", "Material y peso", "Armado base"]);
     expect(nombre(screen.getByLabelText("canto"))).toBe("canto*");
     expect(nombre(screen.getByLabelText("Peso propio"))).toBe("Peso propio");
     expect((screen.getByLabelText("Peso propio") as HTMLInputElement).placeholder).toBe("6,25 = γ·canto");

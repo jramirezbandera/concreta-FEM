@@ -1,0 +1,91 @@
+== CO2, las vigas (cercos de Ø12 en la tabla)
+portico-viento: {"vigas":10,"vanos":18,"cumplen":18,"noCumplen":0,"sinArmado":0} → {"vigas":10,"vanos":18,"cumplen":18,"noCumplen":0,"sinArmado":0}; vanos que cambian: 0 de 18
+portico-cargado-sismo: {"vigas":10,"vanos":18,"cumplen":18,"noCumplen":0,"sinArmado":0} → {"vigas":10,"vanos":18,"cumplen":18,"noCumplen":0,"sinArmado":0}; vanos que cambian: 0 de 18
+vivienda: {"vigas":18,"vanos":30,"cumplen":30,"noCumplen":0,"sinArmado":0} → {"vigas":18,"vanos":30,"cumplen":30,"noCumplen":0,"sinArmado":0}; vanos que cambian: 0 de 30
+
+== CO3, las losas (base y ábacos desde Ø10; cercos de Ø12 en ábacos y macizas)
+losa-dos-apoyos: {"losas":1,"cumplen":1,"noCumplen":0,"sinArmado":0} → {"losas":1,"cumplen":1,"noCumplen":0,"sinArmado":0}
+  L: cumple true → true; la peor fila 1.000 → 1.000
+    base: {"x-inf":{"diametro":12,"separacion":300},"x-sup":{"diametro":8,"separacion":300},"y-inf":{"diametro":12,"separacion":300},"y-sup":{"diametro":12,"separacion":300}}
+       → {"x-inf":{"diametro":12,"separacion":300},"x-sup":{"diametro":10,"separacion":300},"y-inf":{"diametro":12,"separacion":300},"y-sup":{"diametro":12,"separacion":300}}
+losa-plana-sismo: {"losas":1,"cumplen":1,"noCumplen":0,"sinArmado":0} → {"losas":1,"cumplen":1,"noCumplen":0,"sinArmado":0}
+  L: cumple true → true; la peor fila 0.988 → 0.988
+losa-reticular: {"losas":1,"cumplen":1,"noCumplen":0,"sinArmado":0} → {"losas":1,"cumplen":1,"noCumplen":0,"sinArmado":0}
+  L: cumple true → true; la peor fila 1.045 → 1.045
+    base: {"x-inf":{"diametro":8,"n":2},"x-sup":{"diametro":16,"n":1},"y-inf":{"diametro":8,"n":2},"y-sup":{"diametro":16,"n":1}}
+       → {"x-inf":{"diametro":12,"n":1},"x-sup":{"diametro":16,"n":1},"y-inf":{"diametro":12,"n":1},"y-sup":{"diametro":16,"n":1}}
+    ábacos: {"x-inf":{"diametro":8,"separacion":100},"x-sup":{"diametro":8,"separacion":100},"y-inf":{"diametro":8,"separacion":100},"y-sup":{"diametro":8,"separacion":100}}
+         → {"x-inf":{"diametro":10,"separacion":150},"x-sup":{"diametro":10,"separacion":150},"y-inf":{"diametro":10,"separacion":150},"y-sup":{"diametro":10,"separacion":150}}
+    refuerzos: 14 → 14
+      − {"armadura":"x-inf","s":[-0.45,5.2],"t":[-0.5,12.5],"barras":{"diametro":12,"n":2},"en":"nervios"}
+      − {"armadura":"x-inf","s":[6.8,12.45],"t":[-0.5,12.5],"barras":{"diametro":12,"n":2},"en":"nervios"}
+      − {"armadura":"x-sup","s":[4.6,7.4],"t":[4.6,7.4],"barras":{"diametro":12,"separacion":125},"en":"abacos"}
+      − {"armadura":"y-inf","s":[-0.5,5.5],"t":[-0.5,12.5],"barras":{"diametro":20,"n":1},"en":"nervios"}
+      − {"armadura":"y-inf","s":[6.5,12.5],"t":[-0.5,12.5],"barras":{"diametro":20,"n":1},"en":"nervios"}
+      + {"armadura":"x-inf","s":[-0.35,5.35],"t":[-0.5,12.5],"barras":{"diametro":16,"n":1},"en":"nervios"}
+      + {"armadura":"x-inf","s":[6.65,12.35],"t":[-0.5,12.5],"barras":{"diametro":16,"n":1},"en":"nervios"}
+      + {"armadura":"x-sup","s":[4.6,7.4],"t":[4.6,7.4],"barras":{"diametro":10,"separacion":100},"en":"abacos"}
+      + {"armadura":"y-inf","s":[-0.5,5.35],"t":[-0.5,12.5],"barras":{"diametro":16,"n":1},"en":"nervios"}
+      + {"armadura":"y-inf","s":[6.65,12.5],"t":[-0.5,12.5],"barras":{"diametro":16,"n":1},"en":"nervios"}
+vivienda: {"losas":2,"cumplen":2,"noCumplen":0,"sinArmado":0} → {"losas":2,"cumplen":2,"noCumplen":0,"sinArmado":0}
+  L-CUB: cumple true → true; la peor fila 1.000 → 1.000
+    base: {"x-inf":{"diametro":8,"n":2},"x-sup":{"diametro":16,"n":1},"y-inf":{"diametro":8,"n":2},"y-sup":{"diametro":16,"n":1}}
+       → {"x-inf":{"diametro":12,"n":1},"x-sup":{"diametro":16,"n":1},"y-inf":{"diametro":12,"n":1},"y-sup":{"diametro":16,"n":1}}
+    refuerzos: 14 → 16
+      − {"armadura":"x-inf","s":[-8.55,-0.8],"t":[12.875,15.035],"barras":{"diametro":16,"n":1},"en":"nervios"}
+      − {"armadura":"x-inf","s":[-5.75,-0.65],"t":[8.555,12.875],"barras":{"diametro":12,"n":2},"en":"nervios"}
+      − {"armadura":"x-inf","s":[0.15,4],"t":[0,9.995],"barras":{"diametro":10,"n":1},"en":"nervios"}
+      − {"armadura":"x-inf","s":[1.2,3.95],"t":[13.595,15.67],"barras":{"diametro":8,"n":1},"en":"nervios"}
+      − {"armadura":"y-inf","s":[2.25,5.5],"t":[-0.47,0.97],"barras":{"diametro":8,"n":1},"en":"nervios"}
+      − {"armadura":"y-inf","s":[12.99,15.05],"t":[-7.67,-6.23],"barras":{"diametro":12,"n":1},"en":"nervios"}
+      − {"armadura":"y-inf","s":[8.79,15.05],"t":[-6.23,3.85],"barras":{"diametro":25,"n":1},"en":"nervios"}
+      + {"armadura":"x-inf","s":[-8.55,-0.8],"t":[12.875,15.035],"barras":{"diametro":10,"n":2},"en":"nervios"}
+      + {"armadura":"x-inf","s":[-5.75,-0.55],"t":[8.555,12.875],"barras":{"diametro":16,"n":1},"en":"nervios"}
+      + {"armadura":"x-inf","s":[0.45,3.95],"t":[0,3.515],"barras":{"diametro":8,"n":1},"en":"nervios"}
+      + {"armadura":"x-inf","s":[0.7,3.45],"t":[4.955,7.115],"barras":{"diametro":8,"n":1},"en":"nervios"}
+      + {"armadura":"x-inf","s":[1.45,3.45],"t":[7.835,9.275],"barras":{"diametro":8,"n":1},"en":"nervios"}
+      + {"armadura":"x-inf","s":[1.45,3.95],"t":[14.315,15.67],"barras":{"diametro":8,"n":1},"en":"nervios"}
+      + {"armadura":"y-inf","s":[2.5,5.25],"t":[-0.47,0.25],"barras":{"diametro":8,"n":1},"en":"nervios"}
+      + {"armadura":"y-inf","s":[12.99,15.05],"t":[-7.67,-6.23],"barras":{"diametro":10,"n":1},"en":"nervios"}
+      + {"armadura":"y-inf","s":[8.79,15.05],"t":[-6.23,3.85],"barras":{"diametro":20,"n":1},"en":"nervios"}
+    cercos: 9 → 8
+      − {"direccion":"x","s":[-2.2,-0.9],"t":[13.595,15.035],"cercos":{"diametro":6,"separacion":150}}
+      − {"direccion":"x","s":[2.95,3.45],"t":[8.555,9.275],"cercos":{"diametro":6,"separacion":150}}
+      + {"direccion":"x","s":[-1.95,-0.9],"t":[13.595,15.035],"cercos":{"diametro":6,"separacion":150}}
+  L-CUB-S: cumple true → true; la peor fila 1.000 → 1.000
+    base: {"x-inf":{"diametro":8,"n":2},"x-sup":{"diametro":10,"n":1},"y-inf":{"diametro":10,"n":1},"y-sup":{"diametro":12,"n":1}}
+       → {"x-inf":{"diametro":12,"n":1},"x-sup":{"diametro":10,"n":1},"y-inf":{"diametro":10,"n":1},"y-sup":{"diametro":12,"n":1}}
+    refuerzos: 14 → 14
+      − {"armadura":"x-inf","s":[4.26,7.3],"t":[12.89,15.05],"barras":{"diametro":10,"n":1},"en":"nervios"}
+      − {"armadura":"x-inf","s":[9.15,14.26],"t":[5.79,15.67],"barras":{"diametro":12,"n":2},"en":"nervios"}
+      + {"armadura":"x-inf","s":[4.75,7],"t":[12.89,15.05],"barras":{"diametro":8,"n":1},"en":"nervios"}
+      + {"armadura":"x-inf","s":[9,14.26],"t":[5.79,15.67],"barras":{"diametro":16,"n":1},"en":"nervios"}
+    cercos: 12 → 12
+      − {"direccion":"x","s":[12.85,13.4],"t":[10.73,12.17],"cercos":{"diametro":6,"separacion":150}}
+      + {"direccion":"x","s":[13,13.55],"t":[10.73,11.45],"cercos":{"diametro":6,"separacion":150}}
+
+== CO4, el punzonamiento (con la base nueva de las losas)
+losa-bordes: {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0} → {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0}; uniones que cambian: 0
+losa-bordes-7m: {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":9,"sinArmadoLosa":0,"pendientes":0} → {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":9,"sinArmadoLosa":0,"pendientes":0}; uniones que cambian: 9
+  P00@P1: vEd/vRd,c 1.166 → 1.178; ρl,min/ρl 0.952 → 0.914; cumple true → true
+  P01@P1: vEd/vRd,c 1.478 → 1.493; ρl,min/ρl 0.639 → 0.584; cumple true → true
+  P02@P1: vEd/vRd,c 1.166 → 1.178; ρl,min/ρl 0.952 → 0.914; cumple true → true
+  P10@P1: vEd/vRd,c 1.478 → 1.493; ρl,min/ρl 0.657 → 0.637; cumple true → true
+  P11@P1: vEd/vRd,c 1.402 → 1.411; ρl,min/ρl 0.162 → 0.161; cumple true → true
+  P12@P1: vEd/vRd,c 1.478 → 1.493; ρl,min/ρl 0.657 → 0.637; cumple true → true
+  P20@P1: vEd/vRd,c 1.166 → 1.178; ρl,min/ρl 0.952 → 0.914; cumple true → true
+  P21@P1: vEd/vRd,c 1.478 → 1.493; ρl,min/ρl 0.639 → 0.584; cumple true → true
+  P22@P1: vEd/vRd,c 1.166 → 1.178; ρl,min/ρl 0.952 → 0.914; cumple true → true
+losa-bordes-hueco: {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0} → {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0}; uniones que cambian: 0
+losa-plana-sismo: {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0} → {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0}; uniones que cambian: 0
+reticular-bordes: {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0} → {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0}; uniones que cambian: 9
+  P00@P1: vEd/vRd,c 0.744 → 0.751; ρl,min/ρl 0.952 → 0.914; cumple true → true
+  P01@P1: vEd/vRd,c 0.903 → 0.912; ρl,min/ρl 0.790 → 0.763; cumple true → true
+  P02@P1: vEd/vRd,c 0.744 → 0.751; ρl,min/ρl 0.952 → 0.914; cumple true → true
+  P10@P1: vEd/vRd,c 0.903 → 0.912; ρl,min/ρl 0.790 → 0.776; cumple true → true
+  P11@P1: vEd/vRd,c 1.021 → 1.025; ρl,min/ρl 0.340 → 0.335; cumple true → true
+  P12@P1: vEd/vRd,c 0.903 → 0.912; ρl,min/ρl 0.790 → 0.776; cumple true → true
+  P20@P1: vEd/vRd,c 0.744 → 0.751; ρl,min/ρl 0.952 → 0.914; cumple true → true
+  P21@P1: vEd/vRd,c 0.903 → 0.912; ρl,min/ρl 0.790 → 0.763; cumple true → true
+  P22@P1: vEd/vRd,c 0.744 → 0.751; ρl,min/ρl 0.952 → 0.914; cumple true → true
+vivienda: {"uniones":12,"cumplen":12,"noCumplen":0,"conArmadura":0,"sinArmadoLosa":0,"pendientes":0} → {"uniones":12,"cumplen":12,"noCumplen":0,"conArmadura":0,"sinArmadoLosa":0,"pendientes":0}; uniones que cambian: 0
