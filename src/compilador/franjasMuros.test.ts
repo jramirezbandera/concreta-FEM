@@ -8,10 +8,13 @@
  * - La suma de las franjas de una estación de fuerzas nodales es el corte del tramo, a 1e-9.
  * - El perfil de la base suma el corte de la base y las reacciones del muro, a 1e-9, y no depende de h.
  * - Metamórficas: trasladar y girar la planta, y dar el muro al revés.
+ * - En dos direcciones: el muro de un depósito cuadrado (apoyado abajo y arriba, empotrado en las
+ *   esquinas por simetría) frente a la serie de Lévy (`validacion/mu/levy.ts`), ≤ 3 % del mayor |M|.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
+import { compararDeposito } from "../../validacion/mu/levy.ts";
 import { LOSA_MUROS, losaMurosFisico, porticoEquivalente, SOTANO, sotanoExacto, sotanoFisico } from "../../validacion/c3/oraculos.ts";
 import { calcular } from "../motor/calcular.ts";
 import { Cortes } from "../motor/cortes.ts";
@@ -157,5 +160,23 @@ describe("perfil de la base (MU2, criterio 3)", () => {
       totales.push(suma[2]!);
     }
     expect(Math.abs(totales[0]! / totales[1]! - 1)).toBeLessThan(1e-3);
+  });
+});
+
+describe("en dos direcciones frente a Lévy (MU2, criterio 2)", () => {
+  it("el muro de un depósito cuadrado: todas las estaciones a ≤ 3 % del mayor |M| de su dirección, y mejor al afinar", () => {
+    const peor = (h: number) => {
+      const { filas, escala } = compararDeposito(h);
+      const e = (d: string) => Math.max(...filas.filter((x) => x.franja.includes(d)).map((x) => Math.abs(x.fem - x.levy) / (d === ":V" ? escala.vertical : escala.horizontal)));
+      return { v: e(":V"), h: e(":H"), n: filas.length };
+    };
+    const grueso = peor(0.25);
+    const fino = peor(0.125);
+    expect(fino.n).toBeGreaterThan(100);
+    expect(fino.v).toBeLessThan(0.025);
+    expect(fino.h).toBeLessThan(0.025);
+    expect(grueso.v).toBeLessThan(0.035);
+    expect(grueso.h).toBeLessThan(0.035);
+    expect(fino.h).toBeLessThan(grueso.h);
   });
 });

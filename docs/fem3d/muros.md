@@ -257,8 +257,24 @@ El modelo no cambia (criterio 1): ni la malla ni los casos; lo nuevo son lectura
   - a mano en la app con el muestrario: M2 desarrollado, una franja elegida y la pestaña Base.
 - **Medido** (`validacion/mu/franjas.ts`, `out_franjas.txt`): en el muestrario, M1 (74 franjas) en 1,5 s y M2 en 1,2 s con las 328 combinaciones de ELU; la mayor demanda vertical de la cara derecha de M1, 45,5 kN·m/m en la cota de PB (tramo 1) y 36,5 en la base (tramo 2). M2:T2:V2 no tiene estación de base (la puerta).
 - **No hecho de §4.2:**
-  - el muro en dos direcciones frente a Navier (criterio 2, segunda viñeta): no hay todavía un oráculo de placa empotrada y apoyada;
   - la deformada fuera del plano en el desarrollado, y los muros coloreados en el 3D;
   - la sonda de la planta (sólo la del desarrollado).
 
   Los bancos de Chrome no se han pasado.
+
+### 9.1 En dos direcciones, frente a Lévy (criterio 2, 2026-12-05)
+
+Navier sólo da la placa apoyada en sus cuatro bordes, y un muro no está así: el oráculo es la serie de Lévy (`src/pruebas/levy.ts`: dos bordes opuestos apoyados y los otros dos empotrados, con una carga que varía en una dirección), contrastada con la tabla 29 de Timoshenko (cuadrada y uniforme: 0,00192, 0,0244, 0,0332 y −0,0698 frente a −0,0697).
+
+- **El modelo** (`validacion/mu/levy.ts`, `out_levy.txt`): un depósito cuadrado de cuatro muros iguales (4 × 4 m, 3 m de alto, 0,10 m de espesor), con la base articulada, la cabeza sujeta por un apoyo lineal (ux, uy) y el empuje triangular del terreno (30 kN/m² abajo) por fuera de los cuatro. Por simetría las esquinas no giran: cada muro es una placa apoyada abajo y arriba y empotrada en los lados. Se compara el mx de cada estación de las franjas del primer tramo con la media de Lévy en su franja.
+- **Resultado** (error respecto al mayor |M| de las franjas de esa dirección):
+
+  | h | verticales | horizontales |
+  |---|---|---|
+  | 0,75 y 0,5 (8 elementos en el tramo) | 3,3 % | 6,9 % |
+  | 0,25 | 2,2 % | 3,1 % |
+  | 0,125 | 2,0 % | 1,4 % |
+
+  La prueba (`franjasMuros.test.ts`) exige ≤ 2,5 % con 0,125, ≤ 3,5 % con 0,25 y que el error horizontal baje al afinar.
+- **MU2-1, el espesor del oráculo:** con 0,20 m las franjas verticales junto a las esquinas salían un 6,5 % altas con cualquier malla. No eran las franjas: la esquina se mueve hacia dentro lo que acorta en su plano el muro vecino (el 3 % de la flecha del centro con 0,20 m y el 0,8 % con 0,10 m), y la base y la cabeza, que no se mueven, doblan la placa en vertical junto a los lados. Lévy da los bordes rígidos; con 0,10 m el modelo se le parece.
+- **MU2-2, el momento horizontal en la esquina con la malla por defecto (del lado inseguro):** con h = 0,75 (los muros, con 8 elementos por tramo: aquí 0,5 m), el momento horizontal de la franja de abajo en la esquina empotrada sale un 10 % bajo de su valor (7,67 frente a 8,53 kN·m/m) y el de la del medio, un 4 %; con h = 0,25, a ≤ 3,1 % del mayor. Es la malla del muro a lo largo, no las franjas (que convergen). **Para el usuario:** refinar los muros junto a sus encuentros y esquinas (como LV2 en las losas), o tomar el momento horizontal de esquina con un factor, antes de MU3, que lo comprueba.
