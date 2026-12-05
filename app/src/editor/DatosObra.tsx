@@ -9,7 +9,8 @@
  *    la sk de la nieve al momento.
  * 3. Materiales de la obra, por tipo de elemento (DO-h), con «Cambiar también las N existentes» (DO-c).
  * 4. CO5: el terreno de la cimentación (`obra.terreno`, del estudio geotécnico) y el recubrimiento
- *    de las zapatas (`obra.armado.recubrimientoZapatas`). No entran en el cálculo: sólo en la
+ *    de las zapatas (`obra.armado.recubrimientoZapatas`), y si las propuestas son rígidas
+ *    (`obra.armado.zapatasRigidas`, por defecto sí). No entran en el cálculo: sólo en la
  *    comprobación y la propuesta de las zapatas.
  * 5. Acciones, plantas y casos: resúmenes con su acceso (las fichas y gestores que ya existen).
  * 6. Normas: una línea, sin elegir.
@@ -83,6 +84,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
     return Object.fromEntries(CAMPOS_TERRENO.map((c) => [c.k, textoNumero(t[c.k])])) as Record<keyof DatosTerreno, string>;
   });
   const [recZapatas, setRecZapatas] = useState(textoNumero(p.obra?.armado?.recubrimientoZapatas));
+  const [rigidas, setRigidas] = useState(p.obra?.armado?.zapatasRigidas ?? DATOS_ARMADO.zapatasRigidas);
   const [error, setError] = useState<string | null>(null);
 
   const elegibles = useMemo(() => materialesElegibles(m), [m]);
@@ -137,6 +139,9 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
     const arm = { ...p.obra?.armado };
     if (rz !== undefined) arm.recubrimientoZapatas = rz;
     else delete arm.recubrimientoZapatas;
+    // Por defecto, rígidas: sólo se escribe el «no»
+    if (!rigidas) arm.zapatasRigidas = false;
+    else delete arm.zapatasRigidas;
     if (Object.keys(arm).length) obra.armado = arm;
     else delete obra.armado;
     const mats = Object.fromEntries(TIPOS_OBRA.filter((t) => materiales[t]).map((t) => [t, materiales[t]!]));
@@ -149,7 +154,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
       ops.push(...r.operaciones);
     }
     return { operaciones: ops, vacio: ops.length === 0 };
-  }, [emp.valor, nombre, descripcion, uso, materiales, existentes, aCambiar, conViento, conSismo, terreno, recZapatas, a, p, m]);
+  }, [emp.valor, nombre, descripcion, uso, materiales, existentes, aCambiar, conViento, conSismo, terreno, recZapatas, rigidas, a, p, m]);
 
   /** Aplica lo escrito; true si se pudo (o no había nada). */
   const escribir = (): boolean => {
@@ -330,6 +335,13 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
             <input id="o-rec-zap" className="sel w-28 text-right tabular-nums" inputMode="decimal" value={recZapatas} placeholder={textoNumero(DATOS_ARMADO.recubrimientoZapatas)} onChange={(x) => setRecZapatas(x.target.value)} />
             <span className="text-text-secondary">mm</span>
           </span>
+          <Etiqueta htmlFor="o-zap-rig" ayuda="Al proponer una zapata, el canto llega como poco a la mitad de su mayor vuelo (vuelo ≤ 2h): trabaja como sólido rígido y se arma por bielas y tirantes. Sin marcar, el canto más pequeño que cumple, aunque sea flexible. Las medidas que se escriben a mano no se tocan.">
+            Zapatas rígidas
+          </Etiqueta>
+          <label className="flex items-center gap-2">
+            <input id="o-zap-rig" type="checkbox" checked={rigidas} onChange={(x) => setRigidas(x.target.checked)} />
+            <span className="text-text-secondary">al proponerlas, vuelo ≤ 2h</span>
+          </label>
         </div>
         {!leerNumero(terreno.tensionAdmisible) && <p className="msj warn mt-2">Sin la tensión admisible, las zapatas no se comprueban ni se proponen.</p>}
       </fieldset>

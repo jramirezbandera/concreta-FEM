@@ -1296,6 +1296,10 @@
         "minimaReducidaCimentacion": {
           "type": "boolean",
           "description": "CO3-k: en las losas de cimentación, la armadura mínima de tracción reducida (CE A19 §9.2.1.1(1),\nla alternativa: 1,2 veces la necesaria en ELU), con el suelo geométrico de `CUANTIA_GEOMETRICA`.\nEs una decisión del proyectista sobre el elemento; por defecto, no."
+        },
+        "zapatasRigidas": {
+          "type": "boolean",
+          "description": "Zapatas rígidas (2026-12-05): al proponer una zapata, su canto es como poco la mitad de su mayor\nvuelo (vuelo ≤ 2h, CE A19 §9.8.2 y EHE-08 58.2.1.1: la regla con la que el módulo de zapatas elige\nbiela y tirante). Por defecto, sí; con false, el canto más pequeño que cumple, aunque sea flexible.\nLo que el ingeniero escribe no se toca."
         }
       },
       "additionalProperties": false,

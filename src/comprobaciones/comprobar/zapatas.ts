@@ -77,6 +77,8 @@ export interface DatosZapata {
   rozamiento: number;
   /** m sobre la zapata. */
   tierras: number;
+  /** Al proponer: sólo zapatas rígidas (vuelo ≤ 2h). Sin él, sí (`DATOS_ARMADO.zapatasRigidas`). */
+  rigidas?: boolean;
 }
 
 /** Una viga centradora: el pilar al que va y su luz (m) proyectada; y, como información, lo más que lleva en ELU. */
@@ -168,6 +170,7 @@ export function datosZapata(fck: number, armado: DatosArmado | undefined, terren
     pesoEspecifico: terreno?.pesoEspecifico ?? 18,
     rozamiento: terreno?.rozamiento ?? 0.5,
     tierras: tierras ?? terreno?.tierras ?? 0,
+    rigidas: armado?.zapatasRigidas ?? DATOS_ARMADO.zapatasRigidas,
   };
 }
 

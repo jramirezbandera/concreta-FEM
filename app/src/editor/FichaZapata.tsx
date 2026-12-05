@@ -6,14 +6,16 @@
  *   en la planta), sus vigas centradoras al pilar interior, sus medidas (vacías, las propone
  *   Comprobación), su hormigón y las tierras que lleva encima. Sus parrillas se ven y se editan en
  *   Comprobación.
- * - Varias: cuántas y «Quitar».
+ * - Varias (2026-12-05): lo que tienen en común (el tipo y el lindero, las medidas, el hormigón y las
+ *   tierras), con «varios» donde no lo es; lo que se escribe va a todas, en un paso de deshacer. Las
+ *   vigas centradoras son de cada pilar: se eligen con una sola.
  *
  * Cada cambio es un paso de deshacer.
  */
 import { Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { LINDEROS, textoBarrasZapata, type Lindero } from "../../../src/comprobaciones/armado.ts";
-import { candidatosCentradora, conMedidas, geometriaZapata, leerIdZapata, nombreLindero, operacionZapatas, tipoZapata, zapataCambiada, type GeometriaZapata, type TipoZapata, type Zapata } from "../../../src/editor/zapatas.ts";
+import { candidatosCentradora, comunZapatas, conMedidas, geometriaZapata, leerIdZapata, linderosDeTipo, nombreLindero, operacionZapatas, tipoZapata, VARIOS, zapataCambiada, zapatasCambiadas, type GeometriaZapata, type TipoZapata, type Zapata } from "../../../src/editor/zapatas.ts";
 import { IcZapata } from "../armazon/iconos.tsx";
 import { Cabecera, Seccion } from "../componentes/comunes.tsx";
 import { useVisor } from "../contexto.ts";
@@ -57,14 +59,22 @@ export function FichaZapatas({ ids }: { ids: string[] }) {
       <Trash2 size={14} aria-hidden="true" /> {pilares.length > 1 ? `Quitar las ${pilares.length}` : "Quitar la zapata"}
     </button>
   );
-  if (pilares.length > 1)
+  if (pilares.length > 1) {
+    const zs = Object.fromEntries(pilares.map((p) => [p, armado!.zapatas![p]!]));
     return (
-      <div role="region" aria-label="Zapatas elegidas">
-        <Cabecera icono={IcZapata} tipo="Zapatas" titulo={`${pilares.length} zapatas`} detalle={pilares.join(", ")} />
-        <div className="flex gap-2 px-3.5 py-2">{quitar}</div>
-        {error && <p className="msj fail">{error}</p>}
-      </div>
+      <FichaVarias
+        pilares={pilares}
+        zs={zs}
+        quitar={quitar}
+        error={error}
+        cambiar={(c, etiqueta) => {
+          const r = zapatasCambiadas(zs, c);
+          if (!r.ok) return setError(r.mensaje);
+          editar(r.zapatas, `${etiqueta} (${pilares.length} zapatas)`);
+        }}
+      />
     );
+  }
   const p = pilares[0]!;
   const z = armado!.zapatas![p]!;
   const g = geometriaZapata(m, p);
@@ -197,6 +207,122 @@ function FichaUna({ pilar, z, g, quitar, error, cambiar }: { pilar: string; z: Z
           {z.inferior ? `Inferior: x ${textoBarrasZapata(z.inferior.x)}, y ${textoBarrasZapata(z.inferior.y)}.` : "Sin parrillas."}
           {z.superior ? ` Superior: x ${textoBarrasZapata(z.superior.x)}, y ${textoBarrasZapata(z.superior.y)}.` : ""} Se proponen y se cambian en Comprobación · Zapatas.
         </p>
+      </Seccion>
+      <div className="flex gap-2 px-3.5 py-2">{quitar}</div>
+      {error && <p className="msj fail">{error}</p>}
+    </div>
+  );
+}
+
+/** Varias zapatas: lo común, y lo que se escribe, a todas. */
+function FichaVarias({ pilares, zs, quitar, error, cambiar }: { pilares: string[]; zs: Record<string, Zapata>; quitar: ReactNode; error: string | null; cambiar: (c: Partial<Zapata> | ((z: Zapata) => Partial<Zapata>), etiqueta: string) => void }) {
+  const { proyecto } = useVisor();
+  const ed = proyecto.edicion!;
+  const m = ed.proyecto.modelo;
+  const obra = ed.proyecto.obra;
+  const lista = pilares.map((p) => zs[p]!);
+  const c = comunZapatas(lista);
+  // Los linderos se nombran como se ven en la planta si todos los pilares tienen el mismo giro
+  const geos = pilares.map((p) => geometriaZapata(m, p));
+  const g0 = geos[0];
+  const mismoGiro = g0 && geos.every((g) => g && Math.abs(g.giro - g0.giro) < 1e-9);
+  const nombre = (l: Lindero) => (mismoGiro ? `${nombreLindero(g0, l)} (${l})` : l);
+  const ponerTipo = (t: TipoZapata) => cambiar((z) => ({ linderos: linderosDeTipo(z, t) }), `Zapatas: ${t}`);
+  const hormigones = m.materiales.filter((x) => x.tipo === "hormigon");
+  const dePorObra = obra?.materiales?.zapatas;
+  // Las medidas van juntas: lo escrito espera hasta que cada zapata tenga las tres (o ninguna)
+  const [dims, setDims] = useState<Partial<Record<"B" | "L" | "h", number | undefined>>>({});
+  const mostrada = (k: "B" | "L" | "h") => (k in dims ? dims[k] : c[k] === VARIOS ? undefined : c[k]);
+  const vacio = (k: "B" | "L" | "h") => (!(k in dims) && c[k] === VARIOS ? "varios" : "la propuesta");
+  const medida = (k: "B" | "L" | "h", v: number | undefined) => {
+    const n = { ...dims, [k]: v };
+    const de = (z: Zapata) => ({ B: "B" in n ? n.B : z.B, L: "L" in n ? n.L : z.L, h: "h" in n ? n.h : z.h });
+    const valen = lista.every((z) => {
+      const t = de(z);
+      const todas = t.B !== undefined && t.L !== undefined && t.h !== undefined;
+      return todas || (t.B === undefined && t.L === undefined && t.h === undefined);
+    });
+    if (valen) {
+      setDims({});
+      cambiar(de, "Medidas de las zapatas");
+    } else setDims(n);
+  };
+  const ls = c.linderos === VARIOS ? null : c.linderos;
+  const conCentradoras = lista.filter((z) => z.centradoras?.length).length;
+  const textoMedida = (k: "B" | "L" | "h") => (c[k] === VARIOS ? "varios" : c[k] === undefined ? "—" : fmt(c[k] as number, 2));
+  return (
+    <div role="region" aria-label="Zapatas elegidas">
+      <Cabecera icono={IcZapata} tipo="Zapatas" titulo={`${pilares.length} zapatas`} detalle={pilares.join(", ")} />
+      <Seccion titulo="Posición" valor={c.tipo === VARIOS ? "varios" : c.tipo}>
+        <div className="py-1">
+          <Segmentado
+            etiqueta="tipo"
+            valor={(c.tipo === VARIOS ? "" : c.tipo) as TipoZapata}
+            opciones={[
+              ["centrada", "Centrada"],
+              ["medianera", "Medianera"],
+              ["esquina", "Esquina"],
+            ]}
+            onCambio={ponerTipo}
+            ayuda={c.tipo === VARIOS ? "Son de varios tipos: elegir uno lo pone en todas (cada una conserva su lindero si lo tenía)." : undefined}
+          />
+          {c.tipo === "medianera" && (
+            <label className="campo">
+              <span>Lindero</span>
+              <select className="sel w-full" value={ls?.[0] ?? ""} onChange={(x) => cambiar({ linderos: [x.target.value as Lindero] }, "Lindero de las zapatas")}>
+                {!ls && <option value="">Varios</option>}
+                {LINDEROS.map((l) => (
+                  <option key={l} value={l}>
+                    {nombre(l)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {c.tipo === "esquina" && (
+            <label className="campo">
+              <span>Esquina</span>
+              <select className="sel w-full" value={ls ? claveEsquina(ls) : ""} onChange={(x) => cambiar({ linderos: [...ESQUINAS[Number(x.target.value)]!] }, "Esquina de las zapatas")}>
+                {!ls && <option value="">Varias</option>}
+                {ESQUINAS.map((e, i) => (
+                  <option key={i} value={i}>
+                    {e.map(nombre).join(" y ")}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {conCentradoras > 0 && <p className="nota">{conCentradoras === 1 ? "Una lleva" : `${conCentradoras} llevan`} viga centradora: las centradoras se eligen zapata a zapata.</p>}
+        </div>
+      </Seccion>
+      <Seccion titulo="Medidas" valor={c.B === undefined && c.L === undefined && c.h === undefined ? "las propone Comprobación" : `${(["B", "L", "h"] as const).map(textoMedida).join(" × ")} m`}>
+        <div className="py-1">
+          <NumeroCampo etiqueta="B" unidad="m" valor={mostrada("B")} vacio={vacio("B")} onCambio={(v) => medida("B", v)} ayuda="El lado según el canto h del pilar (con giro 0, según X). Lo escrito va a todas." />
+          <NumeroCampo etiqueta="L" unidad="m" valor={mostrada("L")} vacio={vacio("L")} onCambio={(v) => medida("L", v)} ayuda="El lado a 90°. Lo escrito va a todas." />
+          <NumeroCampo etiqueta="h" unidad="m" valor={mostrada("h")} vacio={vacio("h")} onCambio={(v) => medida("h", v)} ayuda="El canto. Las tres medidas de cada zapata van juntas; vacías, las propone Comprobación." />
+          {Object.keys(dims).length > 0 && <p className="msj warn">Faltan medidas: alguna zapata se quedaría sin las tres.</p>}
+        </div>
+      </Seccion>
+      <Seccion titulo="Hormigón y tierras">
+        <div className="py-1">
+          <label className="campo">
+            <span>Hormigón</span>
+            <select className="sel w-full" value={c.material === VARIOS ? "__varios__" : (c.material ?? "")} onChange={(x) => cambiar({ material: x.target.value || undefined }, "Hormigón de las zapatas")}>
+              {c.material === VARIOS && (
+                <option value={"__varios__"} disabled>
+                  Varios
+                </option>
+              )}
+              <option value="">{dePorObra ? `El de la obra (${dePorObra})` : "El de la obra (HA-25 si no hay)"}</option>
+              {hormigones.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.id}
+                </option>
+              ))}
+            </select>
+          </label>
+          <NumeroCampo etiqueta="Tierras encima" unidad="m" valor={c.tierras === VARIOS ? undefined : c.tierras} cero vacio={c.tierras === VARIOS ? "varias" : obra?.terreno?.tierras !== undefined ? `las de la obra (${fmt(obra.terreno.tierras, 2)} m)` : "las de la obra"} onCambio={(v) => cambiar({ tierras: v }, "Tierras sobre las zapatas")} ayuda="El espesor de tierras sobre su cara superior; vacío, el de Datos de la obra. Lo escrito va a todas." />
+        </div>
       </Seccion>
       <div className="flex gap-2 px-3.5 py-2">{quitar}</div>
       {error && <p className="msj fail">{error}</p>}

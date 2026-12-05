@@ -79,6 +79,13 @@ export interface DatosArmado {
    * Es una decisión del proyectista sobre el elemento; por defecto, no.
    */
   minimaReducidaCimentacion?: boolean;
+  /**
+   * Zapatas rígidas (2026-12-05): al proponer una zapata, su canto es como poco la mitad de su mayor
+   * vuelo (vuelo ≤ 2h, CE A19 §9.8.2 y EHE-08 58.2.1.1: la regla con la que el módulo de zapatas elige
+   * biela y tirante). Por defecto, sí; con false, el canto más pequeño que cumple, aunque sea flexible.
+   * Lo que el ingeniero escribe no se toca.
+   */
+  zapatasRigidas?: boolean;
 }
 
 /** CO3-k: la armadura mínima reducida es este factor por la necesaria en ELU (CE A19 §9.2.1.1(1)). */
@@ -86,7 +93,7 @@ export const FACTOR_MINIMA_REDUCIDA = 1.2;
 /** CO3-k: el suelo de la mínima reducida, por cara y dirección, sobre la sección bruta: 0,9 ‰ con B500 y 1,0 ‰ con menos (la mitad de la geométrica de las losas de la EHE-08, tabla 42.3.5). */
 export const cuantiaGeometrica = (fyk: number): number => (fyk >= 500 ? 0.0009 : 0.001);
 
-export const DATOS_ARMADO: Required<DatosArmado> = { fyk: 500, recubrimiento: 30, phiEf: 2, exposicion: "XC2", flechaActiva: 400, recubrimientoZapatas: 50, minimaReducidaCimentacion: false };
+export const DATOS_ARMADO: Required<DatosArmado> = { fyk: 500, recubrimiento: 30, phiEf: 2, exposicion: "XC2", flechaActiva: 400, recubrimientoZapatas: 50, minimaReducidaCimentacion: false, zapatasRigidas: true };
 
 /** El armado de un tramo con los datos de la obra: lo que se le da a la comprobación. */
 export interface ArmadoPilar extends ArmadoTramoPilar {

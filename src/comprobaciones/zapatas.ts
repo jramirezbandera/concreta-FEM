@@ -223,6 +223,8 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
   };
   let porDefecto = 0;
   const contornos: { pilar: string; c: Vec2[] }[] = [];
+  /** Las propuestas flexibles porque ningún canto de la tabla las deja rígidas. */
+  const flexibles: string[] = [];
   // CO5-j: las centradoras que llegan a cada pilar (I ← E), y el orden: la zapata excéntrica, antes que la del
   // pilar interior, que se comprueba también con su descarga. Las que hacen falta y no se piden se comprueban
   // con la del proyecto, sin listarlas.
@@ -285,6 +287,7 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
       zapata = p.zapata ?? previa;
       origen = p.zapata ? "propuesto" : completa(previa) ? "proyecto" : "sin-zapata";
       extra = { probados: p.probados };
+      if (p.aviso) flexibles.push(id);
       if (p.motivo && !c.pendientes.some((x) => !x.arranque && p.motivo!.includes(x.motivo))) c = { ...c, pendientes: [...c.pendientes, { motivo: `sin propuesta: ${p.motivo}` }], cumple: false };
       else if (p.motivo) c = { ...c, cumple: false };
     } else if (!completa(previa)) {
@@ -490,6 +493,8 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
       if (a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1]) continue;
       if (momentosInterseccion({ contorno: contornos[i]!.c, huecos: [] }, contornos[j]!.c).A > 1e-6) solapadas.push([contornos[i]!.pilar, contornos[j]!.pilar]);
     }
+  if (flexibles.length)
+    diagnosticos.push({ codigo: "comprobacion/zapata-flexible", severidad: "aviso", mensaje: `${flexibles.length > 1 ? `Las zapatas de ${flexibles.join(", ")} se proponen flexibles` : `La zapata de ${flexibles[0]} se propone flexible`}: ningún canto de la tabla (hasta 2,00 m) ${flexibles.length > 1 ? "las deja" : "la deja"} rígida (vuelo ≤ 2h). Con vigas centradoras o una zapata combinada vuela menos.`, ids: flexibles });
   if (solapadas.length)
     diagnosticos.push({ codigo: "comprobacion/zapatas-solapadas", severidad: "aviso", mensaje: `Se pisan las zapatas de ${solapadas.map((p) => p.join(" y ")).join("; ")}: no son aisladas (hace falta una zapata combinada o una losa, que no se comprueban).`, ids: [...new Set(solapadas.flat())] });
   const muros = q.objetosReaccion().filter((o) => o.tipo === "muro").map((o) => o.id);

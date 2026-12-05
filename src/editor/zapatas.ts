@@ -206,3 +206,60 @@ export function resumenZapata(z: Zapata): string {
   const t = textoZapata(z);
   return `${tipoZapata(z)}${conMedidas(z) ? ` · ${t}` : " · sin medidas (las propone Comprobación)"}`;
 }
+
+/** Un valor común a varias zapatas, o `VARIOS` si no lo es. */
+export const VARIOS = Symbol("varios");
+export type Comun<T> = T | typeof VARIOS;
+
+/** Lo que tienen en común varias zapatas (2026-12-05: elegir varias en Modelo y cambiar lo común). */
+export interface ComunZapatas {
+  tipo: Comun<TipoZapata>;
+  /** Los linderos, si todas los tienen iguales (vacío en las centradas). */
+  linderos: Comun<readonly Lindero[]>;
+  B: Comun<number | undefined>;
+  L: Comun<number | undefined>;
+  h: Comun<number | undefined>;
+  material: Comun<string | undefined>;
+  tierras: Comun<number | undefined>;
+}
+
+export function comunZapatas(zs: readonly Zapata[]): ComunZapatas {
+  const comun = <T>(f: (z: Zapata) => T, igual: (a: T, b: T) => boolean = (a, b) => a === b): Comun<T> => {
+    const v = f(zs[0]!);
+    return zs.every((z) => igual(f(z), v)) ? v : VARIOS;
+  };
+  return {
+    tipo: comun(tipoZapata),
+    linderos: comun((z) => [...(z.linderos ?? [])].sort(), (a, b) => a.length === b.length && a.every((x, i) => x === b[i])),
+    B: comun((z) => z.B),
+    L: comun((z) => z.L),
+    h: comun((z) => z.h),
+    material: comun((z) => z.material),
+    tierras: comun((z) => z.tierras),
+  };
+}
+
+/**
+ * El mismo cambio en varias zapatas: cada una con `zapataCambiada`, o el primer error con su pilar.
+ * `cambio` puede ser una función de cada zapata (cambiar el tipo conserva el lindero que ya tenía).
+ */
+export function zapatasCambiadas(zs: Readonly<Record<string, Zapata>>, cambio: Partial<Zapata> | ((z: Zapata) => Partial<Zapata>)): { ok: true; zapatas: Record<string, Zapata> } | { ok: false; mensaje: string } {
+  const r: Record<string, Zapata> = {};
+  for (const [p, z] of Object.entries(zs)) {
+    const n = zapataCambiada(z, typeof cambio === "function" ? cambio(z) : cambio);
+    if (!n.ok) return { ok: false, mensaje: Object.keys(zs).length > 1 ? `${p}: ${n.mensaje}` : n.mensaje };
+    r[p] = n.zapata;
+  }
+  return { ok: true, zapatas: r };
+}
+
+/** Los linderos de una zapata al pasarla a `t`, conservando lo que ya tenía. */
+export function linderosDeTipo(z: Zapata, t: TipoZapata): Lindero[] {
+  const ls = z.linderos ?? [];
+  if (t === "centrada") return [];
+  if (t === "medianera") return [ls[0] ?? "+x"];
+  if (ls.length === 2) return [...ls];
+  const x: Lindero = ls.find((l) => l[1] === "x") ?? "+x";
+  const y: Lindero = ls.find((l) => l[1] === "y") ?? "+y";
+  return [x, y];
+}

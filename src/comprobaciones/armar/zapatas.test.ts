@@ -39,7 +39,10 @@ describe("CO5: proponer una zapata", () => {
       // CO5-i: una centrada, cuadrada; con linderos, puede ser rectangular, sin pasar de RELACION_LADOS
       if (!linderos.length) expect(z.B).toBe(z.L);
       expect(Math.max(z.B, z.L)).toBeLessThanOrEqual(RELACION_LADOS * Math.min(z.B, z.L) + 1e-9);
-      expect(comprobarZapata(D, z, DATOS).cumple).toBe(true);
+      const cz = comprobarZapata(D, z, DATOS);
+      expect(cz.cumple).toBe(true);
+      // Rígida por defecto (vuelo ≤ 2h), salvo que ningún canto de la tabla lo consiga (aviso)
+      if (!p.aviso) expect(cz.rigida).toBe(true);
       // Un puesto menos: el lado (los dos a la vez si es cuadrada; cada uno si no), el canto, cada dirección de la parrilla inferior
       const menos: ZapataCompleta[] = [];
       const [ib, il] = [LADOS.indexOf(z.B), LADOS.indexOf(z.L)];
@@ -50,7 +53,11 @@ describe("CO5: proponer una zapata", () => {
         if (il > 0 && LADOS[il - 1]! >= 0.3 + 0.3 && Math.max(z.B, LADOS[il - 1]!) <= RELACION_LADOS * Math.min(z.B, LADOS[il - 1]!)) menos.push({ ...z, L: LADOS[il - 1]! });
       }
       const ih = CANTOS.indexOf(z.h);
-      if (ih > 0) menos.push({ ...z, h: CANTOS[ih - 1]! });
+      // Un canto menos: no cumple o deja de ser rígida
+      if (ih > 0) {
+        const c = comprobarZapata(D, { ...z, h: CANTOS[ih - 1]! }, DATOS);
+        expect(!c.cumple || (!p.aviso && c.rigida === false)).toBe(true);
+      }
       for (const k of ["x", "y"] as const) {
         const ib = barras.findIndex((b) => b.diametro === z.inferior[k].diametro && b.separacion === z.inferior[k].separacion);
         if (ib > 0) menos.push({ ...z, inferior: { ...z.inferior, [k]: barras[ib - 1]! } });
@@ -61,6 +68,27 @@ describe("CO5: proponer una zapata", () => {
       expect(proponerZapata(D, previa, DATOS).zapata).toEqual(z);
     });
   }
+
+  it("rígidas por defecto: el canto sube hasta vuelo ≤ 2h; con zapatasRigidas false, el menor que cumple", () => {
+    const D = sintetica(GEO, ELU, { cx: 0.5, cy: 0.3 });
+    const flex = datosZapata(25, { recubrimientoZapatas: 50, zapatasRigidas: false }, { tensionAdmisible: 200, tierras: 0.5 });
+    expect(DATOS.rigidas).toBe(true);
+    const r = proponerZapata(D, {}, DATOS);
+    const f = proponerZapata(D, {}, flex);
+    expect(r.comprobacion.rigida).toBe(true);
+    expect(r.zapata!.h).toBeGreaterThanOrEqual((r.zapata!.B - 0.5) / 4 - 1e-9);
+    expect(f.zapata!.h).toBeLessThanOrEqual(r.zapata!.h);
+    // Con estas cargas, la menor que cumple es flexible: la rígida lleva más canto
+    expect(f.comprobacion.rigida).toBe(false);
+    expect(r.zapata!.h).toBeGreaterThan(f.zapata!.h);
+    // La de esquina sin centradoras vuela más de 2·2,00 m: se propone flexible, con su aviso
+    const e = proponerZapata(D, { linderos: ["+x", "-y"] }, DATOS);
+    expect(e.zapata).not.toBeNull();
+    expect(e.aviso).toMatch(/rígida/);
+    expect(e.comprobacion.rigida).toBe(false);
+    // …y es la misma que sin pedir rígidas
+    expect(e.zapata).toEqual(proponerZapata(D, { linderos: ["+x", "-y"] }, flex).zapata);
+  });
 
   it("CO5-i: con linderos, la rectangular sólo si ahorra hormigón frente a la cuadrada; nunca más que ella", () => {
     for (const linderos of [["-x"], ["+y"], ["+x", "-y"]] as const) {

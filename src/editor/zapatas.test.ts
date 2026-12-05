@@ -31,7 +31,7 @@ import { ESTADO_INICIAL, type ContextoHerramienta } from "./dibujo/herramientas.
 import { pasoZapata } from "./dibujo/zapata.ts";
 import { aplicar } from "./operaciones.ts";
 import { VERSION_ESQUEMA, type Proyecto } from "../agente/proyecto.ts";
-import { candidatosCentradora, contornoDibujo, geometriaZapata, idZapata, leerIdZapata, linderosDeClic, nombreLindero, operacionZapatas, pilarCimentado, zapataCambiada } from "./zapatas.ts";
+import { candidatosCentradora, comunZapatas, contornoDibujo, geometriaZapata, idZapata, leerIdZapata, linderosDeClic, linderosDeTipo, nombreLindero, operacionZapatas, pilarCimentado, VARIOS, zapataCambiada, zapatasCambiadas } from "./zapatas.ts";
 
 beforeAll(async () => {
   await iniciarNucleo(readFileSync(join(import.meta.dirname, "..", "nucleo", "pkg", "nucleo_bg.wasm")));
@@ -157,6 +157,35 @@ describe("cambiar y quitar", () => {
     const r = zapataCambiada({ linderos: ["+x"], centradoras: ["P5"] }, { linderos: [] });
     expect(r).toEqual({ ok: true, zapata: {} });
     expect(zapataCambiada({}, { B: 2 }).ok).toBe(false);
+  });
+  it("varias a la vez: lo común, «varios» donde no lo es, y el mismo cambio en todas", () => {
+    const zs = { P1: { B: 2, L: 2, h: 0.6, material: "HA-30" }, P2: { linderos: ["-x" as const], B: 1.8, L: 2, h: 0.6, centradoras: ["P1"] }, P3: { linderos: ["-x" as const] } };
+    const c = comunZapatas(Object.values(zs));
+    expect(c.tipo).toBe(VARIOS);
+    expect(c.B).toBe(VARIOS);
+    expect(c.h).toBe(VARIOS);
+    expect(comunZapatas([zs.P1, zs.P2]).h).toBe(0.6);
+    expect(comunZapatas([zs.P2, zs.P3]).linderos).toEqual(["-x"]);
+    expect(comunZapatas([zs.P2, zs.P3]).tipo).toBe("medianera");
+    // El canto a todas: P3, sin medidas, no puede llevar sólo el canto (las tres van juntas)
+    expect(zapatasCambiadas(zs, { h: 0.8 }).ok).toBe(false);
+    const r = zapatasCambiadas({ P1: zs.P1, P2: zs.P2 }, { h: 0.8, tierras: 0.5 });
+    expect(r.ok && r.zapatas).toEqual({ P1: { ...zs.P1, h: 0.8, tierras: 0.5 }, P2: { ...zs.P2, h: 0.8, tierras: 0.5 } });
+    // Pasar a centradas: fuera linderos y centradoras; a esquina, conserva el lindero que tenía
+    const cen = zapatasCambiadas(zs, (z) => ({ linderos: linderosDeTipo(z, "centrada") }));
+    expect(cen.ok && Object.values(cen.zapatas).every((z) => !z.linderos && !z.centradoras)).toBe(true);
+    expect(linderosDeTipo(zs.P2, "esquina")).toEqual(["-x", "+y"]);
+    expect(linderosDeTipo({ linderos: ["+y"] }, "esquina")).toEqual(["+x", "+y"]);
+    expect(linderosDeTipo(zs.P1, "medianera")).toEqual(["+x"]);
+    // En un lote, la operación de todas valida como una
+    const p: Proyecto = { esquema: VERSION_ESQUEMA, modelo: edificioZapatas({ sinImperfeccion: true }) };
+    const ids = p.modelo.pilares!.slice(0, 2).map((x) => x.id);
+    const base = Object.fromEntries(ids.map((id) => [id, { B: 2, L: 2, h: 0.5 }]));
+    const a = aplicar(p, operacionZapatas(undefined, base));
+    expect(a.ok).toBe(true);
+    const n = zapatasCambiadas(base, { h: 0.7 });
+    const b = aplicar(a.ok ? a.proyecto : p, operacionZapatas(a.ok ? a.proyecto.armado : undefined, n.ok ? n.zapatas : {}));
+    expect(b.ok && ids.every((id) => b.proyecto.armado!.zapatas![id]!.h === 0.7)).toBe(true);
   });
   it("quitar la última zapata deja el armado sin el bloque", () => {
     expect(operacionZapatas({ zapatas: { P1: {} } }, { P1: null })).toEqual({ op: "armado", armado: null });

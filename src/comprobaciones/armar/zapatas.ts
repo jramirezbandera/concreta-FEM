@@ -16,6 +16,13 @@
  *  3. Al final, se intenta bajar cada cosa un puesto, mientras siga cumpliendo: lo propuesto cumple, y
  *     con cualquiera de sus puestos uno menos, no.
  *
+ * **Rígidas por defecto** (2026-12-05, `obra.armado.zapatasRigidas`): lo propuesto es rígido según el
+ * módulo (su mayor vuelo, sin los de las direcciones con viga centradora, no pasa de 2h). Una zapata que
+ * cumple todo pero sale flexible sube el canto, como si fallara una fila del canto, y al final no se baja
+ * un canto que la deje flexible. Si ningún canto de la tabla la deja rígida (una de esquina sin vigas
+ * centradoras, con vuelos de metros), se propone la flexible que cumple, con `aviso`. Con
+ * `zapatasRigidas: false`, el canto más pequeño que cumple.
+ *
  * Una medianera o una de esquina puede ser rectangular (CO5-i, 2026-11-29). Se buscan dos: la cuadrada
  * de siempre y una rectangular, con B y L como puestos distintos de la tabla de lados (cuando falla el
  * terreno se prueban las dos, subir B o subir L, y se queda la que lo deja cumplir con menos área o la
@@ -60,6 +67,8 @@ export interface PropuestaZapata {
   /** Zapatas probadas. */
   probados: number;
   motivo?: string;
+  /** Se pedía rígida y ningún canto de la tabla lo consigue: lo propuesto es flexible. */
+  aviso?: string;
 }
 
 interface Estado {
@@ -127,13 +136,26 @@ export function buscarZapata(D: DemandasZapata, previa: Zapata | undefined, d: D
   let c = probar(e, true);
   /** Lo que impide proponer: no el arranque (la zapata se propone con las demás combinaciones, y el arranque queda pendiente). */
   const impide = (x: ComprobacionZapata) => x.pendientes.filter((p) => !p.arranque);
+  /** Rígida, si se piden rígidas (lo da el módulo con la combinación de ELU que manda). */
+  const rigidas = d.rigidas ?? true;
+  const flexible = (x: ComprobacionZapata) => rigidas && x.rigida === false;
   for (let vuelta = 0; ; vuelta++) {
     if (impide(c).length) return { zapata: null, comprobacion: c, probados, motivo: impide(c).map((p) => p.motivo).join("; ") };
     // Si no falla nada, la comprobación que corta en la primera fila que falla ya es la entera: no
     // ha cortado (con `parar` sólo cambia lo que pasa a partir de una fila que falla)
     if (!c.filas.some((f) => f.estado === "fail")) {
-      if (c.filas.length) break;
-      return { zapata: null, comprobacion: c, probados, motivo: "no hay combinaciones con las que comprobarla" };
+      if (!c.filas.length) return { zapata: null, comprobacion: c, probados, motivo: "no hay combinaciones con las que comprobarla" };
+      if (!flexible(c)) break;
+      // Cumple pero es flexible: el canto, como si fallara
+      if (vuelta > 2000 || e.canto + 1 >= largo.canto) {
+        // Ningún canto la deja rígida: la flexible que cumple (buscada desde el principio), con su aviso
+        const f = buscarZapata(D, previa, { ...d, rigidas: false }, otros, rect);
+        const aviso = `ningún canto de la tabla (hasta ${CANTOS.at(-1)!.toFixed(2).replace(".", ",")} m) la deja rígida (vuelo ≤ 2h): se propone flexible; con vigas centradoras o una zapata combinada vuela menos`;
+        return { ...f, probados: probados + f.probados, ...(f.zapata ? { aviso } : {}) };
+      }
+      e.canto++;
+      c = probar(e, true);
+      continue;
     }
     const g = PRIORIDAD.find((x) => c.filas.some((f) => f.estado === "fail" && f.grupo === x))!;
     if (vuelta > 2000) return { zapata: null, comprobacion: c, probados, motivo: sinPropuesta(g) };
@@ -172,7 +194,7 @@ export function buscarZapata(D: DemandasZapata, previa: Zapata | undefined, d: D
       if (!admisible(f)) continue;
       // Sin ninguna fila que falle, la que corta es la entera (arriba)
       const x = probar(f, true);
-      if (!impide(x).length && !x.filas.some((r) => r.estado === "fail")) {
+      if (!impide(x).length && !x.filas.some((r) => r.estado === "fail") && !flexible(x)) {
         Object.assign(e, f);
         c = x;
         cambia = true;
