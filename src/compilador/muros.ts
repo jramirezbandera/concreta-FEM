@@ -399,6 +399,9 @@ export function unificarEstaciones(ctx: Contexto, plantas: ReadonlyMap<number, P
         }
       }
   });
+  // MU2-2: junto a las esquinas y los encuentros de los muros, intervalos del paso de su fila (sus
+  // columnas, en las estaciones y los puntos medios, de la mitad) y de ahí la siembra graduada
+  const esquina = ctx.op.refinoMuros ? esquinasMuros(ctx, puntos, epsGeom) : new Map<string, number>();
   const tocadas = new Set<number>();
   for (const kk of [...intervalos.keys()].sort()) {
     const it = intervalos.get(kk)!;
@@ -406,8 +409,8 @@ export function unificarEstaciones(ctx: Contexto, plantas: ReadonlyMap<number, P
     const [ka, kb] = kk.split("|") as [string, string];
     // El tamaño de un rasgo, nunca por debajo de ε_snap: dos estaciones más juntas (dos nudos de C1 de
     // plantas distintas que no pueden unirse) no deben llenar el intervalo de puntos
-    const ta = Math.min(it.paso, Math.max(epsSnap, tam.get(ka)!));
-    const tb = Math.min(it.paso, Math.max(epsSnap, tam.get(kb)!));
+    const ta = Math.min(it.paso, Math.max(epsSnap, tam.get(ka)!), esquina.get(ka) ?? Infinity);
+    const tb = Math.min(it.paso, Math.max(epsSnap, tam.get(kb)!), esquina.get(kb) ?? Infinity);
     const { t } = siembraGraduada(L, ta, tb, it.paso);
     if (!t.length) continue;
     const qs = t.map((x) => [it.A[0] + (it.B[0] - it.A[0]) * x, it.A[1] + (it.B[1] - it.A[1]) * x] as Vec2);
@@ -671,6 +674,62 @@ export interface MallaMuros {
  * cilíndrica queda a +1,3 %; con 12, a +0,6 % (`validacion/c3/out_oraculos.txt`).
  */
 export const FILAS_POR_PLANTA = 12;
+
+/**
+ * MU2-2: las esquinas y los encuentros de los muros (por la clave cuantizada de su punto), con el
+ * tamaño de intervalo que piden: el paso de las filas de las plantas de los muros que se encuentran
+ * allí, así que las columnas (en las estaciones y en los puntos medios) salen de la mitad de ancho que
+ * de alto, como pide H17 (≤ 2; con un cuarto, el aviso de aspecto). Son los
+ * vértices interiores de un muro que cambian de dirección (y el de cierre de uno cerrado) y los puntos
+ * donde el extremo de un muro toca otro muro (en L o en T, también en el que sigue). Ahí el momento
+ * horizontal es el de un empotramiento: con 8 elementos por tramo salía hasta un 10 % bajo frente a la
+ * serie de Lévy (`validacion/mu/levy.ts`); así, un 5,5 % en la franja de abajo, junto a una base
+ * articulada (lo que queda pide filas más finas en todo el muro), y ≤ 2 % en las demás.
+ */
+export function esquinasMuros(ctx: Contexto, puntos: readonly Vec2[][], epsGeom: number): Map<string, number> {
+  const h = ctx.op.tamanoMalla;
+  const fila = (m: MuroCompilado): number => {
+    let f = Infinity;
+    for (let k = m.kh; k < m.kb; k++) f = Math.min(f, Math.min(h, Math.max((ctx.cotas[k]! - ctx.cotas[k + 1]!) / FILAS_POR_PLANTA, h / 4)));
+    return f;
+  };
+  const clave = (Q: Vec2) => `${Math.round(Q[0] / CUANTO_ORDEN)},${Math.round(Q[1] / CUANTO_ORDEN)}`;
+  const r = new Map<string, number>();
+  const poner = (Q: Vec2, t: number) => r.set(clave(Q), Math.min(r.get(clave(Q)) ?? Infinity, t));
+  const sobre = (Q: Vec2, A: Vec2, B: Vec2) => {
+    const L = dist(A, B);
+    const s = ((Q[0] - A[0]) * (B[0] - A[0]) + (Q[1] - A[1]) * (B[1] - A[1])) / L;
+    const d = Math.abs((Q[0] - A[0]) * (B[1] - A[1]) - (Q[1] - A[1]) * (B[0] - A[0])) / L;
+    return d <= epsGeom && s >= -epsGeom && s <= L + epsGeom;
+  };
+  const giro = (a: Vec2, b: Vec2, c: Vec2) => {
+    const [u, v] = [[b[0] - a[0], b[1] - a[1]], [c[0] - b[0], c[1] - b[1]]];
+    return Math.abs(Math.atan2(u[0]! * v[1]! - u[1]! * v[0]!, u[0]! * v[0]! + u[1]! * v[1]!));
+  };
+  const GIRO_MINIMO = (10 * Math.PI) / 180;
+  ctx.muros.forEach((m, w) => {
+    const pts = puntos[w]!;
+    const n = pts.length;
+    const cerrado = n > 2 && dist(pts[0]!, pts[n - 1]!) <= epsGeom;
+    for (let i = 1; i + 1 < n; i++) if (giro(pts[i - 1]!, pts[i]!, pts[i + 1]!) > GIRO_MINIMO) poner(pts[i]!, fila(m));
+    if (cerrado && giro(pts[n - 2]!, pts[0]!, pts[1]!) > GIRO_MINIMO) poner(pts[0]!, fila(m));
+    if (cerrado) return;
+    // Sus extremos sobre otro muro de alguna de sus plantas, que llega en ángulo: el encuentro, en los
+    // dos (no uno apilado encima ni otro que sigue en línea)
+    for (const [Q, R] of [[pts[0]!, pts[1]!], [pts[n - 1]!, pts[n - 2]!]] as const)
+      ctx.muros.forEach((o, w2) => {
+        if (w2 === w || !compartenPlanta(m, o)) return;
+        const po = puntos[w2]!;
+        for (let i = 0; i + 1 < po.length; i++) {
+          if (!sobre(Q, po[i]!, po[i + 1]!)) continue;
+          const [u, v] = [[R[0] - Q[0], R[1] - Q[1]], [po[i + 1]![0] - po[i]![0], po[i + 1]![1] - po[i]![1]]];
+          const seno = Math.abs(u[0]! * v[1]! - u[1]! * v[0]!) / (Math.hypot(u[0]!, u[1]!) * Math.hypot(v[0]!, v[1]!));
+          if (seno > Math.sin(GIRO_MINIMO)) poner(Q, Math.min(fila(m), fila(o)));
+        }
+      });
+  });
+  return r;
+}
 
 /** Relación de aspecto por encima de la cual se avisa (C3: H17 pide ≤ 2 en el cuerpo del muro). */
 export const ASPECTO_ALTO = 4;

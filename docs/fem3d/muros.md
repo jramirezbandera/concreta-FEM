@@ -277,4 +277,20 @@ Navier sólo da la placa apoyada en sus cuatro bordes, y un muro no está así: 
 
   La prueba (`franjasMuros.test.ts`) exige ≤ 2,5 % con 0,125, ≤ 3,5 % con 0,25 y que el error horizontal baje al afinar.
 - **MU2-1, el espesor del oráculo:** con 0,20 m las franjas verticales junto a las esquinas salían un 6,5 % altas con cualquier malla. No eran las franjas: la esquina se mueve hacia dentro lo que acorta en su plano el muro vecino (el 3 % de la flecha del centro con 0,20 m y el 0,8 % con 0,10 m), y la base y la cabeza, que no se mueven, doblan la placa en vertical junto a los lados. Lévy da los bordes rígidos; con 0,10 m el modelo se le parece.
-- **MU2-2, el momento horizontal en la esquina con la malla por defecto (del lado inseguro):** con h = 0,75 (los muros, con 8 elementos por tramo: aquí 0,5 m), el momento horizontal de la franja de abajo en la esquina empotrada sale un 10 % bajo de su valor (7,67 frente a 8,53 kN·m/m) y el de la del medio, un 4 %; con h = 0,25, a ≤ 3,1 % del mayor. Es la malla del muro a lo largo, no las franjas (que convergen). **Para el usuario:** refinar los muros junto a sus encuentros y esquinas (como LV2 en las losas), o tomar el momento horizontal de esquina con un factor, antes de MU3, que lo comprueba.
+- **MU2-2, el momento horizontal en la esquina con la malla por defecto (del lado inseguro):** con h = 0,75 (los muros, con 8 elementos por tramo: aquí 0,5 m), el momento horizontal de la franja de abajo en la esquina empotrada sale un 10 % bajo de su valor (7,67 frente a 8,53 kN·m/m) y el de la del medio, un 4 %; con h = 0,25, a ≤ 3,1 % del mayor. Es la malla del muro a lo largo, no las franjas (que convergen). Decidido por el usuario: refinar los muros junto a sus esquinas (§9.2).
+
+### 9.2 MU2-2 hecho: la malla de los muros junto a sus esquinas y encuentros (compilador MU1, 2026-12-05)
+
+- **Qué hace** (`muros.ts`, `esquinasMuros`; opción `refinoMuros`, por defecto sí): en los vértices de un muro que cambian de dirección (más de 10°; también el de cierre de uno cerrado) y en los puntos donde el extremo de un muro toca otro que llega en ángulo (en L o en T, en los dos muros; no uno apilado ni otro que sigue en línea), los intervalos entre estaciones empiezan del paso de las filas de la planta (min(h, máx(H/12, h/4)): 0,25 m en una planta de 3 m) y de ahí crecen con la siembra graduada de siempre. Las columnas junto a la esquina salen de la mitad de ancho que de alto (H17 pide ≤ 2; con un cuarto, el aviso de aspecto). Con `false`, la malla de antes bit a bit.
+- **Resultado en el depósito de Lévy** (`out_levy.txt`), el momento horizontal de la esquina respecto a su propio valor:
+
+  | h | franja de abajo | del medio | de arriba |
+  |---|---|---|---|
+  | 0,75, antes | −10,1 % | −4,1 % | −3,2 % |
+  | 0,75, con `refinoMuros` | −5,5 % | −1,9 % | −1,6 % |
+  | 0,25, con `refinoMuros` | −3,8 % | −1,1 % | −0,9 % |
+  | 0,125 | −1,9 % | −0,3 % | −0,3 % |
+
+  Lo que queda en la franja de abajo es la esquina con la base articulada, donde el momento cae a cero: pide filas más finas en toda la altura del muro, no columnas. Las estaciones de paso junto a la zona graduada salen hasta un 4 % del mayor por encima de Lévy (del lado seguro: el SPR en una malla graduada).
+- **Coste: ninguno en los edificios de prueba** (`validacion/mu/coste.ts`, `out_coste.txt`): el edificio objetivo con muros, la retícula con núcleo y el muestrario tienen las mismas ecuaciones, porque los pilares y las losas en las esquinas ya ponen allí estaciones a 0,10–0,17 m. Sólo cambia una esquina del núcleo del muestrario (de 0,163 a 0,166 m). Entra en las esquinas sin nada más: un depósito, un núcleo sin pilares, muros que se encuentran entre pilares.
+- **Pruebas:** el depósito con la malla por defecto (`franjasMuros.test.ts`: la esquina a ≤ 6 % de su valor y a menos del 60 % del error de antes). Referencias congeladas de C3: las 11 de antes llevan `refinoMuros: false` y salen idénticas; tres nuevas `-mu` (`etabs-15f-1-mu`, `aleatorio-3-muros-mu`, `deposito-mu`). El oráculo de ETABS «con la misma malla que el modelo a mano» va sin el refinamiento.

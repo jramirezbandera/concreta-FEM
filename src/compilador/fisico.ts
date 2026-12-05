@@ -1156,6 +1156,13 @@ export interface OpcionesCompilacion {
    */
   tirasBorde?: boolean;
   /**
+   * La malla de los muros junto a sus esquinas y sus encuentros (MU2-2, `muros.ts`, `esquinasMuros`):
+   * columnas cuadradas (del paso de sus filas) en el vértice y de ahí la siembra graduada. Con 8
+   * elementos por tramo, el momento horizontal en una esquina salía hasta un 10 % bajo. Por defecto, sí
+   * (compilador MU1, 2026-12-05); sin él, la malla de antes bit a bit.
+   */
+  refinoMuros?: boolean;
+  /**
    * Malla de las losas de cimentación (fase LC, LC-e): h = min(`tamanoMalla`, l/n), con
    * l = (D/k)^¼ la longitud característica de la losa sobre su balasto. Es n. Por defecto,
    * `MALLA_CIMENTACION`.
@@ -1188,6 +1195,7 @@ export interface OpcionesResueltas {
   jacobianoRefino?: number;
   zonaRigidaBase: boolean;
   tirasBorde: boolean;
+  refinoMuros: boolean;
   /** Sólo si se da, como `plantillaEsquina`: con el de por defecto, la huella no cambia. */
   mallaCimentacion?: number;
 }
@@ -1218,6 +1226,7 @@ export function resolverOpciones(o: OpcionesCompilacion = {}): OpcionesResueltas
     ...(o.jacobianoRefino !== undefined ? { jacobianoRefino: o.jacobianoRefino } : {}),
     zonaRigidaBase: o.zonaRigidaBase ?? true,
     tirasBorde: o.tirasBorde ?? true,
+    refinoMuros: o.refinoMuros ?? true,
     ...(o.mallaCimentacion !== undefined ? { mallaCimentacion: o.mallaCimentacion } : {}),
   };
 }

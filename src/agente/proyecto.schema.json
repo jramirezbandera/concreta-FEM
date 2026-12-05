@@ -2243,6 +2243,10 @@
           "type": "boolean",
           "description": "Tiras de borde (fase TB, `anchosVigas.ts`): con la unión por las caras, la franja de losa entre\nla cara de fuera de una viga y el borde dibujado del forjado, de hasta el ancho de la viga (el\nzuncho por el eje de los pilares y el forjado hasta la fachada), no se malla: va con la viga como\nsu ancho, y lo que cae en ella pasa a la viga con su momento de transporte. El borde dibujado no\nse mueve. Por defecto, sí (compilador TB1, 2026-10-28); sin ellas, esa franja se malla como losa."
         },
+        "refinoMuros": {
+          "type": "boolean",
+          "description": "La malla de los muros junto a sus esquinas y sus encuentros (MU2-2, `muros.ts`, `esquinasMuros`):\ncolumnas cuadradas (del paso de sus filas) en el vértice y de ahí la siembra graduada. Con 8\nelementos por tramo, el momento horizontal en una esquina salía hasta un 10 % bajo. Por defecto, sí\n(compilador MU1, 2026-12-05); sin él, la malla de antes bit a bit."
+        },
         "mallaCimentacion": {
           "type": "number",
           "description": "Malla de las losas de cimentación (fase LC, LC-e): h = min(`tamanoMalla`, l/n), con\nl = (D/k)^¼ la longitud característica de la losa sobre su balasto. Es n. Por defecto,\n`MALLA_CIMENTACION`."

@@ -1,0 +1,7 @@
+# validacion/mu/coste.ts: ecuaciones con y sin el refinamiento de los muros (MU2-2)
+
+| modelo | ecuaciones sin | con | + | láminas de muros sin | con |
+|---|---|---|---|---|---|
+| edificio objetivo con muros (7 plantas) | 221349 | 221349 | 0.0 % | 10580 | 10580 |
+| retícula con núcleo | 6951 | 6951 | 0.0 % | 544 | 544 |
+| muestrario | 26216 | 26216 | 0.0 % | 3192 | 3192 |

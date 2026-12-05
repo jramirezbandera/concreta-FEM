@@ -12,7 +12,11 @@
  * mueven, doblan la placa en vertical junto a los lados: las franjas verticales junto a la esquina salían
  * un 6,5 % altas con cualquier malla. Es el modelo (Lévy da los bordes rígidos), no las franjas.
  *
- * Uso: bun validacion/mu/levy.ts [h]   (escribe out_levy.txt con h = 0,5, 0,25 y 0,125)
+ * MU2-2: con la malla por defecto, el momento horizontal en la esquina salía hasta un 10 % bajo; con el
+ * refinamiento de los muros junto a sus esquinas (`refinoMuros`, por defecto), un 5,5 %. El informe
+ * lleva las dos mallas.
+ *
+ * Uso: bun validacion/mu/levy.ts [h]   (escribe out_levy.txt con h = 0,75, 0,25 y 0,125, con y sin `refinoMuros`)
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -82,13 +86,14 @@ export function compararDeposito(h: number, op: Record<string, unknown> = {}): {
 
 if (import.meta.main) {
   await iniciarNucleo(readFileSync(join(import.meta.dirname, "..", "..", "src", "nucleo", "pkg", "nucleo_bg.wasm")));
-  const hs = process.argv[2] ? [Number(process.argv[2])] : [0.5, 0.25, 0.125];
+  const hs = process.argv[2] ? [Number(process.argv[2])] : [0.75, 0.25, 0.125];
   const out: string[] = ["# validacion/mu/levy.ts: las franjas del muro de un depósito cuadrado frente a la serie de Lévy (MU2, criterio 2)", "", `a = ${DEPOSITO.a} m, H = ${DEPOSITO.H} m, t = ${DEPOSITO.t} m, empuje triangular p0 = ${DEPOSITO.p0} kN/m², ν = ${DEPOSITO.nu}; base articulada, cabeza apoyada, esquinas sin giro por simetría.`, "Error relativo al mayor |M| de Lévy de las franjas de esa dirección.", ""];
-  for (const h of hs) {
+  for (const h of hs) for (const refinoMuros of [true, false]) {
     const t0 = performance.now();
-    const { filas, escala } = compararDeposito(h);
+    const { filas, escala } = compararDeposito(h, { refinoMuros });
     const err = (x: FilaLevy) => (x.fem - x.levy) / (x.franja.includes(":V") ? escala.vertical : escala.horizontal);
-    out.push(`## h = ${h} (${((performance.now() - t0) / 1000).toFixed(1)} s)`, "", `Mayor |M| de Lévy: vertical ${escala.vertical.toFixed(3)}, horizontal ${escala.horizontal.toFixed(3)} kN·m/m.`, "");
+    out.push(`## h = ${h}, ${refinoMuros ? "con" : "sin"} refinoMuros (${((performance.now() - t0) / 1000).toFixed(1)} s)`, "", `Mayor |M| de Lévy: vertical ${escala.vertical.toFixed(3)}, horizontal ${escala.horizontal.toFixed(3)} kN·m/m.`, "");
+    out.push(`Esquina (x = 0), respecto a su propio valor: ${filas.filter((x) => x.tipo === "extremo" && x.l === 0).map((x) => `${x.franja.slice(-2)} ${((x.fem / x.levy - 1) * 100).toFixed(1)} %`).join(", ")}.`, "");
     out.push("| franja | l | tipo | FEM | Lévy | error |", "|---|---|---|---|---|---|");
     for (const x of filas) if (x.tipo !== "paso" || Math.abs((x.l * 4) % 1) < 1e-9) out.push(`| ${x.franja} | ${x.l.toFixed(2)} | ${x.tipo} | ${x.fem.toFixed(3)} | ${x.levy.toFixed(3)} | ${(100 * err(x)).toFixed(2)} % |`);
     for (const d of [":V", ":H"]) {

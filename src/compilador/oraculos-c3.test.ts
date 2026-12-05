@@ -30,7 +30,8 @@ describe("criterio 1 de C3: ETABS 15 como modelo físico", () => {
   it("con la misma malla que el modelo a mano de E6 (15a, 15b, 15c, 15e, 15f): los mismos desplazamientos a ≤ 1e-9", () => {
     for (const m of muros.filter((x) => !x.id.startsWith("15d"))) {
       const h = m.h(1);
-      const f = resultadosFisico(m, h);
+      // La malla del modelo a mano, sin el refinamiento de las esquinas (MU2-2)
+      const f = resultadosFisico(m, h, { refinoMuros: false });
       const a = resultadosMuro(m, h);
       expect(f.laminas, m.id).toBe(a.laminas);
       for (const k of Object.keys(m.sap)) expect(Math.abs(f[k]! / a[k]! - 1), `${m.id} ${k}`).toBeLessThan(1e-9);

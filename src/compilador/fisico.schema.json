@@ -1382,6 +1382,9 @@
         "tirasBorde": {
           "type": "boolean"
         },
+        "refinoMuros": {
+          "type": "boolean"
+        },
         "mallaCimentacion": {
           "type": "number"
         }

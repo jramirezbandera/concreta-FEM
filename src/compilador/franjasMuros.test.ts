@@ -9,7 +9,8 @@
  * - El perfil de la base suma el corte de la base y las reacciones del muro, a 1e-9, y no depende de h.
  * - Metamórficas: trasladar y girar la planta, y dar el muro al revés.
  * - En dos direcciones: el muro de un depósito cuadrado (apoyado abajo y arriba, empotrado en las
- *   esquinas por simetría) frente a la serie de Lévy (`validacion/mu/levy.ts`), ≤ 3 % del mayor |M|.
+ *   esquinas por simetría) frente a la serie de Lévy (`validacion/mu/levy.ts`), ≤ 3 % del mayor |M|;
+ *   y, con la malla por defecto, el momento de la esquina con el refinamiento de los muros (MU2-2).
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -178,5 +179,15 @@ describe("en dos direcciones frente a Lévy (MU2, criterio 2)", () => {
     expect(grueso.v).toBeLessThan(0.035);
     expect(grueso.h).toBeLessThan(0.035);
     expect(fino.h).toBeLessThan(grueso.h);
+  });
+
+  it("MU2-2: con la malla por defecto y el refinamiento de las esquinas, el momento horizontal de la esquina a menos de la mitad del error de antes (≤ 6 % de su valor)", () => {
+    const esquina = (refinoMuros: boolean) => compararDeposito(0.75, { refinoMuros }).filas.filter((x) => x.tipo === "extremo" && x.l === 0).map((x) => Math.abs(x.fem / x.levy - 1));
+    const [con, sin] = [esquina(true), esquina(false)];
+    expect(con).toHaveLength(3);
+    con.forEach((e, i) => {
+      expect(e).toBeLessThan(0.06);
+      expect(e).toBeLessThan(0.6 * sin[i]!);
+    });
   });
 });
