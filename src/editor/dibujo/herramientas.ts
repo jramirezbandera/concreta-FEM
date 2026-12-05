@@ -589,7 +589,7 @@ export function borrador(h: NombreHerramienta, e: EstadoHerramienta, cursor: Vec
 /** Lo que dice la herramienta que hay que hacer ahora; `t`, con lo que cambia según la plantilla (el modo); `alzado`, si el cursor está en un alzado (BN3). */
 export function ayuda(h: NombreHerramienta, e: EstadoHerramienta, t: Plantillas = { pilar: {}, viga: {} }, alzado = false): string {
   if (h === "barraNiveles") return ayudaBarra(e, t, alzado);
-  if (esPieza(h)) return ayudaPieza(h, e, t);
+  if (esPieza(h)) return ayudaPieza(h, e, t, alzado);
   if (esCarga(h)) return ayudaCarga(h, e, t, alzado);
   if (esEditar(h)) return ayudaEditar(h, e, t, alzado);
   if (esPlantillaDxf(h)) return ayudaPlantillaDxf(h, e, t);

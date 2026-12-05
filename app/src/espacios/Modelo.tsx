@@ -72,6 +72,8 @@ import { IcUniones } from "../armazon/iconos.tsx";
 import { alternarUnion, marcasUniones, NOMBRE_UNION, ponerUniones, type MarcaUnion } from "../../../src/editor/uniones.ts";
 import { FichaZapatas } from "../editor/FichaZapata.tsx";
 import { FichaVigasCimentacion } from "../editor/FichaVigaCimentacion.tsx";
+import { FichaHuecos } from "../editor/FichaMuro.tsx";
+import { borrarHuecos, esIdHueco, leerIdHueco } from "../../../src/editor/muros.ts";
 import { geometriaVigaCimentacion, idVigaCimentacion, leerIdVigaCimentacion, quitarVigasCimentacion, resumenVigaCimentacion } from "../../../src/editor/vigasCimentacion.ts";
 import { conMedidas, geometriaZapata, idZapata, leerIdZapata, operacionZapatas, textoZapata } from "../../../src/editor/zapatas.ts";
 import { borrarAbacos, esIdAbaco, leerIdAbaco, nombreAbaco, toleranciaAbacos } from "../../../src/editor/abacos.ts";
@@ -341,6 +343,8 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
   const zapatasElegidas = ed && !cargas ? elegidosHerr.filter((id) => leerIdZapata(ed.proyecto.modelo, ed.proyecto.armado, id)) : [];
   // CO5-j: y las vigas de cimentación (`<id>/VC`, en `armado.vigasCimentacion`)
   const vigasCimElegidas = ed && !cargas ? elegidosHerr.filter((id) => leerIdVigaCimentacion(ed.proyecto.armado, id)) : [];
+  // MU1: los huecos de los muros (`<muro>/H<n>`, dentro de su muro: tampoco están en ninguna tabla)
+  const huecosElegidos = ed && !cargas ? elegidosHerr.filter((id) => esIdHueco(ed.proyecto.modelo, id)) : [];
   const copiables = ed ? enTablas.filter((id) => COPIABLES.has(tablaDe(ed.proyecto.modelo, id)!)) : [];
 
   // Copiar y Borrar sin nada que les sirva elegido esperan a que se elija: un clic (o una ventana)
@@ -405,9 +409,9 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
   };
   // C-40: los oyentes de la ventana se ponen al cambiar lo que los activa, no en cada render; lo que
   // leen y cambia en cada uno (lo elegido, la selección), de esta ref
-  const ultimo = useRef({ paraAccion, enTablas, seleccion, abacosElegidos, zapatasElegidas, vigasCimElegidas });
+  const ultimo = useRef({ paraAccion, enTablas, seleccion, abacosElegidos, zapatasElegidas, vigasCimElegidas, huecosElegidos });
   useLayoutEffect(() => {
-    ultimo.current = { paraAccion, enTablas, seleccion, abacosElegidos, zapatasElegidas, vigasCimElegidas };
+    ultimo.current = { paraAccion, enTablas, seleccion, abacosElegidos, zapatasElegidas, vigasCimElegidas, huecosElegidos };
   });
   useEffect(() => {
     if (!eligiendo) return;
@@ -431,14 +435,22 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
   // de Borrar dice qué lo usa. La hoja tiene su Supr (vaciar celdas) y un diálogo abierto, el suyo.
   // También con una herramienta activa (ninguna usa Supr): lo elegido en el navegador se borra igual,
   // salvo con un punto en curso de Mover, Copiar, Girar o Simetría, que trabajan sobre lo elegido.
-  const hayEnTablas = enTablas.length > 0 || abacosElegidos.length > 0 || zapatasElegidas.length > 0 || vigasCimElegidas.length > 0;
+  const hayEnTablas = enTablas.length > 0 || abacosElegidos.length > 0 || zapatasElegidas.length > 0 || vigasCimElegidas.length > 0 || huecosElegidos.length > 0;
   useEffect(() => {
     if (estirando || conAsa || dialogo || !ed || !hayEnTablas) return;
     const tecla = (x: KeyboardEvent) => {
       if (x.key !== "Delete" || x.ctrlKey || x.metaKey || x.altKey || x.shiftKey || enCampo(x.target)) return;
       if (ctrl.editando) return;
-      const { enTablas, seleccion, abacosElegidos, zapatasElegidas, vigasCimElegidas } = ultimo.current;
+      const { enTablas, seleccion, abacosElegidos, zapatasElegidas, vigasCimElegidas, huecosElegidos } = ultimo.current;
       x.preventDefault();
+      // MU1: los huecos elegidos (no los de un muro que también se borra), en el mismo paso
+      const huecos = huecosElegidos.filter((id) => !enTablas.includes(leerIdHueco(ed.proyecto.modelo, id)?.muro.id ?? ""));
+      if (huecos.length && !enTablas.length && !abacosElegidos.length && !zapatasElegidas.length && !vigasCimElegidas.length) {
+        const r = borrarHuecos(ed.proyecto.modelo, huecos);
+        if (!r.ok || !ed.editar(r.operacion, r.etiqueta).ok) return;
+        setElegidos(r.elegidos);
+        return setHecho(huecos.length > 1 ? `Borrados ${huecos.length} huecos.` : `Borrado el hueco.`);
+      }
       // CO5-j: las vigas de cimentación elegidas, solas
       const vigasCim = vigasCimElegidas.map((id) => leerIdVigaCimentacion(ed.proyecto.armado, id)!);
       if (vigasCim.length && !enTablas.length && !abacosElegidos.length && !zapatasElegidas.length) {
@@ -647,16 +659,16 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
               cabecera3DModelo: cabeceraEscala,
             }
           : {}),
-        // VC1: una herramienta de dibujo que no va en esta vista lo dice (en el alzado dibujan Barra y, en
+        // VC1: una herramienta de dibujo que no va en esta vista lo dice (en el alzado dibujan Barra, Hueco y, en
         // Cargas, Puntual, Lineal y Por elemento, y editan Mover y Copiar; en el 3D, esas tres cargas)
         ...(ed && dibujando
           ? {
               herramientaFuera: (t: TipoVista) => {
                 const h = foto.herramienta;
                 const carga3D = cargas && (h === "puntual" || h === "lineal" || h === "barra");
-                const enAlzado = h === "barraNiveles" || h === "mover" || h === "copiar";
+                const enAlzado = h === "barraNiveles" || h === "hueco" || h === "mover" || h === "copiar";
                 if (t === "planta" || carga3D || (t === "alzado" && !cargas && enAlzado)) return null;
-                if (enAlzado && !cargas) return `${h === "barraNiveles" ? "Barra dibuja" : h === "mover" ? "Mover va" : "Copiar va"} en planta y en alzado; aquí, un clic elige`;
+                if (enAlzado && !cargas) return `${h === "barraNiveles" ? "Barra dibuja" : h === "hueco" ? "Hueco dibuja" : h === "mover" ? "Mover va" : "Copiar va"} en planta y en alzado; aquí, un clic elige`;
                 return h === "girar" || h === "simetria" ? "Esta herramienta va en planta; aquí, un clic elige" : "Esta herramienta dibuja en planta; aquí, un clic elige";
               },
             }
@@ -790,6 +802,8 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
               <FichaZapatas ids={zapatasElegidas} />
             ) : !cargas && modeloEd && vigasCimElegidas.length && vigasCimElegidas.length === elegidos.length ? (
               <FichaVigasCimentacion ids={vigasCimElegidas} />
+            ) : !cargas && modeloEd && huecosElegidos.length && huecosElegidos.length === elegidos.length ? (
+              <FichaHuecos ids={huecosElegidos} />
             ) : elegidos.length > 1 ? (
               <ListaElegidos />
             ) : seleccion && cargas && modeloEd && tipoPieza(modeloEd, seleccion) ? (

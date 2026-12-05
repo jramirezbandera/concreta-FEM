@@ -111,7 +111,8 @@ describe("A4, criterio 1: lo dibujado es lo del modelo y de las consultas", () =
         // Y los ejes de replanteo (I2): los propuestos, que estos modelos no tienen, en todas las plantas
         const ejes = ejesDe(f).ejes;
         const esperados = new Set([...enPlanta(f.losas), ...enPlanta(f.panos), ...enPlanta(f.vigas), ...enPlanta(f.apoyos), ...enPlanta(f.apoyosLineales), ...enPlanta(f.bandas), ...pilares, ...muros, ...ejes.map((x) => x.id)]);
-        expect(objetos(e), `${nombre}, ${pl.id}`).toEqual(esperados);
+        // MU1: los huecos de los muros son objetos propios (`<muro>/H<n>`), de su muro
+        expect(new Set([...objetos(e)].map((id) => id.replace(/\/H\d+$/, ""))), `${nombre}, ${pl.id}`).toEqual(esperados);
         // Dibujados, alargados (`ejesVistos`)
         for (const x of ejesVistos(f, ejes, ejesDe(f).propuestos)) {
           const p = e.primitivas.find((q) => q.tipo === "linea" && q.objeto === x.id && q.estilo === "eje");

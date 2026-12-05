@@ -50,6 +50,8 @@ import { proponerAbacosLuces, unirComoCompilador } from "../abacos.ts";
 import { ayudaAbaco, borradorAbaco, pasoAbaco } from "./abaco.ts";
 import { ayudaZapata, borradorZapata, pasoZapata } from "./zapata.ts";
 import { ayudaVigaCimentacion, borradorVigaCimentacion, pasoVigaCimentacion } from "./vigaCimentacion.ts";
+import { huecoDesdeAlzado, muroEnAlzado } from "../muros.ts";
+import type { DatosAlzado } from "./enganches.ts";
 
 export const PIEZAS = ["forjado", "hueco", "abaco", "muro", "apoyo", "apoyoLineal", "zapata", "vigaCimentacion"] as const;
 export type NombrePieza = (typeof PIEZAS)[number];
@@ -519,7 +521,28 @@ function huecoForjado(ctx: ContextoHerramienta, id: string, anillo: Vec2[]): Pas
   return conZunchos(ctx, op, `Hueco en el forjado ${id}`, nuevo as Losa, t.anchoZuncho, new Set([nuevo.huecos.length]));
 }
 
+/** Lo que el alzado ve a cada lado de su plano, m, si no dice otra (`PROFUNDIDAD_ALZADO` del render). */
+const PROFUNDIDAD = 0.5;
+
+/** MU1: en un alzado, el hueco de un muro paralelo a él, por dos esquinas (u, z). */
+function pasoHuecoAlzado(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta, a: DatosAlzado): Paso {
+  const prof = a.profundidad ?? PROFUNDIDAD;
+  if (ev.tipo === "retroceso") return { estado: ESTADO_INICIAL };
+  if (ev.tipo !== "punto") return { estado: e };
+  if (!e.puntos.length) {
+    const w = muroEnAlzado(ctx.modelo, a, ev.cursor ?? ev.p, prof) ?? muroEnAlzado(ctx.modelo, a, ev.p, prof);
+    if (!w) return { estado: e, error: "En un alzado, el hueco va en un muro paralelo a él: haga clic en el muro." };
+    return { estado: { puntos: [{ p: ev.p }], objeto: w.muro.id, enMuro: true } };
+  }
+  const p0 = e.puntos[0]!.p;
+  if (ev.p[0] === p0[0] || ev.p[1] === p0[1]) return { estado: e };
+  const r = huecoDesdeAlzado(ctx.modelo, a, p0, ev.p, prof);
+  if (!r.ok) return { estado: e, error: r.mensaje };
+  return { estado: ESTADO_INICIAL, hecho: { operacion: r.operacion, etiqueta: r.etiqueta, elegir: r.elegidos } };
+}
+
 function pasoHueco(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta): Paso {
+  if (ctx.indice.alzado) return pasoHuecoAlzado(e, ev, ctx, ctx.indice.alzado);
   const m = ctx.modelo;
   const t = ctx.plantillas.hueco ?? {};
   const muro = e.objeto ? m.muros?.find((w) => w.id === e.objeto) : undefined;
@@ -655,7 +678,11 @@ export function borradorPieza(h: NombrePieza, e: EstadoHerramienta, cursor: Vec2
     } else borradorPolilinea(e, cursor, r, true);
   } else if (h === "hueco") {
     const muro = e.objeto ? m.muros?.find((w) => w.id === e.objeto) : undefined;
-    if (muro && cursor) r.lineas.push([e.puntos[0]!.p, estacion(muro.puntos, cursor).p]);
+    // MU1: en un alzado, el rectángulo de las dos esquinas
+    if (ctx.indice.alzado) {
+      const p = e.puntos[0]?.p;
+      if (p && cursor && cursor[0] !== p[0] && cursor[1] !== p[1]) r.anillos.push([p, [cursor[0], p[1]], cursor, [p[0], cursor[1]]]);
+    } else if (muro && cursor) r.lineas.push([e.puntos[0]!.p, estacion(muro.puntos, cursor).p]);
     else if (e.objeto && (ctx.plantillas.hueco?.modo ?? "rectangulo") === "rectangulo") {
       if (cursor && !igual(cursor, e.puntos[0]!.p)) r.anillos.push(rectangulo(e.puntos[0]!.p, cursor, ctx.indice.direccion));
     } else borradorPolilinea(e, cursor, r, true);
@@ -674,7 +701,7 @@ export function borradorPieza(h: NombrePieza, e: EstadoHerramienta, cursor: Vec2
 
 const nPuntos = (e: EstadoHerramienta) => `${e.puntos.length} puesto${e.puntos.length > 1 ? "s" : ""}`;
 
-export function ayudaPieza(h: NombrePieza, e: EstadoHerramienta, t: Plantillas): string {
+export function ayudaPieza(h: NombrePieza, e: EstadoHerramienta, t: Plantillas, alzado = false): string {
   const n = e.puntos.length;
   switch (h) {
     case "forjado":
@@ -683,7 +710,8 @@ export function ayudaPieza(h: NombrePieza, e: EstadoHerramienta, t: Plantillas):
       if ((t.forjado?.modo ?? "recuadro") === "recuadro") return "Forjado: un clic dentro de un recuadro cerrado por vigas, muros o bordes (o polígono, en Propiedades). Esc vuelve a Elegir.";
       return n ? `Forjado: el vértice siguiente (${nPuntos(e)}). Intro, doble clic o un clic en el primero lo cierra; Retroceso quita el último; Esc anula.` : "Forjado: el primer vértice. Esc vuelve a Elegir.";
     case "hueco":
-      if (!n) return "Hueco: un clic en el forjado o en el muro donde va. Esc vuelve a Elegir.";
+      if (alzado) return n ? `Hueco en el muro ${e.objeto}: la otra esquina. Esc anula.` : "Hueco: en un alzado, la primera esquina en un muro paralelo a él. Esc vuelve a Elegir.";
+      if (!n) return "Hueco: un clic en el forjado o en el muro donde va (en un alzado, sus dos esquinas). Esc vuelve a Elegir.";
       if (e.enMuro) return `Hueco en el muro ${e.objeto}: el otro borde, por su eje y en el mismo tramo. Esc anula.`;
       return (t.hueco?.modo ?? "rectangulo") === "rectangulo" ? `Hueco en ${e.objeto}: la otra esquina. Esc anula.` : `Hueco en ${e.objeto}: el vértice siguiente (${nPuntos(e)}); Intro o un clic en el primero lo cierra. Esc anula.`;
     case "abaco":

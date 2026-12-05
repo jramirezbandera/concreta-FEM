@@ -28,6 +28,7 @@ import { PlantaForjado, SeccionForjado } from "./CroquisForjado.tsx";
 import { ValorCarga } from "./FichaCarga.tsx";
 import { CotaForjado, FijarAbacos, PesoForjado, RigidezAligeradoPanel, TerrenoForjado } from "./FichaForjado.tsx";
 import { TramosPilarPanel } from "./FichaPilar.tsx";
+import { AlzadoMuroPanel } from "./FichaMuro.tsx";
 import { abrirGestor, ARTICULO, esDelGestor, OpcionesGestor, pedidoCampo } from "./referencia.tsx";
 import { esSimbolo } from "../fmt.ts";
 
@@ -51,6 +52,13 @@ const GRUPOS: Partial<Record<NombreTabla, readonly (readonly [string, readonly s
     ["Plantas y sección", ["desde", "hasta", "seccion"]],
     ["Tramos", ["tramos"]],
     ["Base y liberaciones", ["base", "libBase", "libCabeza"]],
+  ],
+  muros: [
+    ["General", ["id", "nombre"]],
+    ["Geometría en planta", ["puntos"]],
+    ["Plantas y sección", ["desde", "hasta", "espesor", "material"]],
+    ["Base", ["base"]],
+    ["Alzado", ["huecos"]],
   ],
   casos: [
     ["El caso", ["id", "nombre", "pesoPropio"]],
@@ -120,11 +128,13 @@ const CROQUIS: Partial<Record<NombreTabla, Record<string, ComponentType<PropsCro
     "Rigidez del aligerado": ({ rigidezReticular, ...p }) => <RigidezAligeradoPanel {...p} rigidez={rigidezReticular} />,
   },
   pilares: { Tramos: TramosPilarPanel },
+  // MU1: el alzado desarrollado del muro, con sus huecos uno a uno y sus empujes
+  muros: { Alzado: ({ id }) => <AlzadoMuroPanel id={id} /> },
   cargas: { Valor: ValorCarga },
 };
 
 /** Los campos que no se enseñan como campo: los lleva el croquis de su grupo (los multiplicadores; el valor de una carga). */
-const EN_CROQUIS: Partial<Record<NombreTabla, ReadonlySet<string>>> = { forjados: new Set(["multiplicadores"]), pilares: new Set(["tramos"]), cargas: new Set(["q", "qb", "F", "M"]) };
+const EN_CROQUIS: Partial<Record<NombreTabla, ReadonlySet<string>>> = { forjados: new Set(["multiplicadores"]), pilares: new Set(["tramos"]), muros: new Set(["huecos"]), cargas: new Set(["q", "qb", "F", "M"]) };
 
 /** UI2-11: el nombre de obra del campo, si la columna lo tiene («Libre en la base» por «lib. base»). */
 const nombreCampo = (c: Columna) => c.nombre ?? c.titulo;

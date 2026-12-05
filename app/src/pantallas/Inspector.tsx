@@ -115,7 +115,7 @@ export function Inspector({ id }: { id: string }) {
             </table>
           </Seccion>
           )}
-          {e.calculado && (o.tipo === "pilar" || o.tipo === "viga" || o.tipo === "vigueta" || o.tipo === "losa") && (
+          {e.calculado && (o.tipo === "pilar" || o.tipo === "viga" || o.tipo === "vigueta" || o.tipo === "losa" || o.tipo === "muro") && (
             <Seccion titulo="Resultados">
               <div className="flex flex-wrap gap-2 px-3.5 py-2">
                 {o.tipo === "pilar" && (
@@ -128,7 +128,8 @@ export function Inspector({ id }: { id: string }) {
                     Ver en Resultados
                   </button>
                 )}
-                {o.tipo === "losa" && (
+                {/* MU1: los mapas de los muros están en Losas (en el alzado y en el 3D) hasta el modo Muros de MU2 */}
+                {(o.tipo === "losa" || o.tipo === "muro") && (
                   <button type="button" className="btn" onClick={() => irA("resultados", "losas")}>
                     Ver en Resultados
                   </button>

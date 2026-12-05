@@ -11,6 +11,7 @@
  * Puro: sin IO.
  */
 import { idAbaco, nerviosLosa, resolverAbacos } from "../../compilador/abacos.ts";
+import { idHueco } from "../../editor/muros.ts";
 import { tramosBorde } from "../../compilador/bordes.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import { ejePilar, ejeSeccion, medidasSeccion } from "../../compilador/puntoFijo.ts";
@@ -342,7 +343,8 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
   // Muros: los que llegan, rellenos; los que arrancan, en contorno; los huecos del piso de debajo
   for (const { m, llega } of pl.muros()) {
     for (const q of huellaMuro(m.puntos, m.espesor)) P.push({ tipo: "poligono", anillos: [q], estilo: est(llega ? "muro-llega" : "muro-arranca"), objeto: m.id });
-    if (llega) for (const h of huecosEnPiso(pl, m)) for (const q of huellaMuro(h, m.espesor)) P.push({ tipo: "poligono", anillos: [q], estilo: est("muro-hueco"), objeto: m.id });
+    // MU1: cada hueco, su objeto (`<muro>/H<n>`), para elegirlo
+    if (llega) for (const { i, eje } of huecosEnPiso(pl, m)) for (const q of huellaMuro(eje, m.espesor)) P.push({ tipo: "poligono", anillos: [q], estilo: est("muro-hueco"), objeto: idHueco(m.id, i) });
     // El rótulo, en el centro del tramo más largo (el centro de la polilínea de un núcleo cerrado cae en una esquina)
     let largo = 0;
     let sm = 0;
@@ -606,17 +608,17 @@ function simboloDireccion(c: Vec2, grados: number, contorno: readonly Vec2[], ho
   return [...flecha(grados), ...flecha(grados + 90)];
 }
 
-/** Tramos del eje de un muro (en planta) que ocupan sus huecos en el piso de debajo de la planta. */
-function huecosEnPiso(pl: PlantaFisica, m: Muro): Vec2[][] {
+/** Tramos del eje de un muro (en planta) que ocupan sus huecos en el piso de debajo de la planta, con el índice de cada hueco. */
+function huecosEnPiso(pl: PlantaFisica, m: Muro): { i: number; eje: Vec2[] }[] {
   const zb = pl.cotaDe(m.desde);
   const [z0, z1] = [pl.cotaDebajo, pl.cota];
   if (zb === null || z0 === null || z1 === null) return [];
-  const r: Vec2[][] = [];
-  for (const h of m.huecos ?? []) {
-    if (!(zb + h.z1 > z0 + 1e-9 && zb + h.z0 < z1 - 1e-9)) continue;
+  const r: { i: number; eje: Vec2[] }[] = [];
+  (m.huecos ?? []).forEach((h, k) => {
+    if (!(zb + h.z1 > z0 + 1e-9 && zb + h.z0 < z1 - 1e-9)) return;
     const n = 8;
-    r.push(Array.from({ length: n + 1 }, (_, i) => puntoEnPolilinea(m.puntos, h.desde + ((h.hasta - h.desde) * i) / n).p));
-  }
+    r.push({ i: k, eje: Array.from({ length: n + 1 }, (_, i) => puntoEnPolilinea(m.puntos, h.desde + ((h.hasta - h.desde) * i) / n).p) });
+  });
   return r;
 }
 

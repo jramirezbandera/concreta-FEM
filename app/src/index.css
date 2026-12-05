@@ -1404,6 +1404,14 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .croquis .cq-cota[data-activo] text { fill: var(--color-accent); font-weight: 600; }
 .cq-cota:hover line { stroke: var(--color-text-primary); }
 .cq-guia { fill: none; stroke: var(--color-text-tertiary); stroke-width: .7; }
+/* MU1: el alzado de un muro en su ficha: sus huecos se eligen, se arrastran y se estiran por sus esquinas; la ley de sus empujes, a la izquierda */
+.cq-hueco-muro > rect:first-of-type { fill: var(--color-bg-surface); stroke: var(--color-text-secondary); stroke-width: 1; cursor: move; }
+.cq-hueco-muro:hover > rect:first-of-type, .cq-hueco-muro[data-arrastrando] > rect:first-of-type { stroke: var(--color-accent); stroke-width: 1.6; }
+.cq-hueco-muro[data-mal] > rect:first-of-type { stroke: var(--color-state-fail); stroke-dasharray: 3 2; }
+.cq-asa { fill: var(--color-bg-surface); stroke: var(--color-accent); stroke-width: 1; opacity: 0; cursor: nwse-resize; }
+.cq-hueco-muro:hover .cq-asa, .cq-hueco-muro[data-arrastrando] .cq-asa { opacity: 1; }
+.cq-empuje path { fill: color-mix(in srgb, var(--color-state-warn) 22%, transparent); stroke: var(--color-state-warn); stroke-width: 1; }
+.croquis .cq-guia-texto { fill: var(--color-text-tertiary); }
 
 /* El armado dibujado (CO6): barras por su grupo, cercos, y la leyenda con el punto de cada grupo */
 .croquis, .despiece { --ca-inferior: #2563eb; --ca-superior: #dc2626; --ca-caraB: #2563eb; --ca-caraH: #0d9488; --ca-piel: #8b5cf6; }

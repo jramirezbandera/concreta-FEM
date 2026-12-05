@@ -27,6 +27,7 @@
 import { contornoDibujo, geometriaZapata, idZapata, type Zapata } from "../../editor/zapatas.ts";
 import { CANTO_PROVISIONAL, cortePlano, extremosBanda, idVigaCimentacion, vigasCimentacionDibujo, type VigaCimentacion } from "../../editor/vigasCimentacion.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
+import { idHueco } from "../../editor/muros.ts";
 import { desnivelesVigasFisico } from "../../compilador/desniveles.ts";
 import { ejesDe } from "../../compilador/ejes.ts";
 import type { ModeloFisico, Pilar, Seccion, Vec2 } from "../../compilador/fisico.ts";
@@ -248,17 +249,24 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
       if (seno < SENO_PARALELO) {
         if (Math.abs(wa) <= prof + m.espesor / 2 && Math.abs(wb) <= prof + m.espesor / 2) {
           // Paralelo: el paño entero con sus huecos en este tramo
-          const huecos: Vec2[][] = [];
-          for (const h of m.huecos ?? []) {
+          const huecos: { i: number; r: Vec2[] }[] = [];
+          (m.huecos ?? []).forEach((h, k) => {
             const [d0, d1] = [Math.max(h.desde, s0), Math.min(h.hasta, s0 + l)];
-            if (d1 <= d0) continue;
+            if (d1 <= d0) return;
             const [h0, h1] = [ua + ((ub - ua) * (d0 - s0)) / l, ua + ((ub - ua) * (d1 - s0)) / l];
-            huecos.push(rect(Math.min(h0, h1), Math.max(h0, h1), zb + h.z0, zb + h.z1));
-          }
-          const anillos = [rect(Math.min(ua, ub), Math.max(ua, ub), zb, zc), ...huecos];
+            huecos.push({ i: k, r: rect(Math.min(h0, h1), Math.max(h0, h1), zb + h.z0, zb + h.z1) });
+          });
+          const anillos = [rect(Math.min(ua, ub), Math.max(ua, ub), zb, zc), ...huecos.map((h) => h.r)];
           // Alámbrico: su contorno y el de sus huecos
-          if (modo === "alambrico") for (const r of anillos) poner({ tipo: "linea", puntos: [...r, r[0]!], estilo: "muro-alambrico", objeto: m.id });
-          else poner({ tipo: "poligono", anillos, estilo: "muro-alzado", objeto: m.id });
+          if (modo === "alambrico") {
+            const r = anillos[0]!;
+            poner({ tipo: "linea", puntos: [...r, r[0]!], estilo: "muro-alambrico", objeto: m.id });
+          } else poner({ tipo: "poligono", anillos, estilo: "muro-alzado", objeto: m.id });
+          // MU1: cada hueco, su objeto (`<muro>/H<n>`), para elegirlo
+          for (const h of huecos) {
+            if (modo === "alambrico") poner({ tipo: "linea", puntos: [...h.r, h.r[0]!], estilo: "muro-alambrico", objeto: idHueco(m.id, h.i) });
+            else poner({ tipo: "poligono", anillos: [h.r], estilo: "muro-hueco", objeto: idHueco(m.id, h.i) });
+          }
         }
       } else if (wa > 0 !== wb > 0 || wa === 0 || wb === 0) {
         // Lo cruza: cortado (alámbrico, su eje)
@@ -526,6 +534,7 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
   entrada("viga-cimentacion", "Viga de cimentación (centradora o de atado), con su canto; no entra en el cálculo");
   entrada("viga-cimentacion-provisional", "Viga de cimentación sin sección (la propone Comprobación)");
   entrada("muro-alzado", "Muro paralelo al plano, con sus huecos");
+  entrada("muro-hueco", "Hueco del muro");
   entrada("viga-alzado", "Viga paralela al plano, con su canto y la cara superior en la planta");
   entrada("seccion-cortada", "Viga o muro que cruza el plano, cortado");
   entrada("barra-alzado", "Barra entre dos niveles, por su eje; si cruza el plano, un círculo");

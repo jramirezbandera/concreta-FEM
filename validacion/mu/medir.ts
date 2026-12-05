@@ -83,7 +83,7 @@ function perfilBase(h: number, muro: string, tramo: number): Perfil & { L: numbe
     }
   }
   const ys = [...porY.keys()].sort((a, b) => a - b);
-  const trib = ys.map((y, i) => ((i < ys.length - 1 ? ys[i + 1]! : L / 2) - (i > 0 ? ys[i - 1]! : -L / 2)) / 2);
+  const trib = ys.map((_y, i) => ((i < ys.length - 1 ? ys[i + 1]! : L / 2) - (i > 0 ? ys[i - 1]! : -L / 2)) / 2);
   const per = (comp: number) => indices.map((ci) => ys.map((y, i) => (porY.get(y)![6 * ci + comp]! / trib[i]!)));
   return {
     L,

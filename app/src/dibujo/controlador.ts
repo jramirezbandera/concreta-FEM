@@ -135,8 +135,8 @@ interface Punto3D {
 }
 /** Las herramientas de las cargas que van también en un alzado y en el 3D. */
 const CARGAS_ALZADO: ReadonlySet<NombreHerramienta> = new Set(["puntual", "lineal", "barra"]);
-/** ¿Va la herramienta en un alzado? Barra, las de editar y esas cargas. */
-const vaEnAlzado = (h: NombreHerramienta) => h === "barraNiveles" || esEditar(h) || CARGAS_ALZADO.has(h);
+/** ¿Va la herramienta en un alzado? Barra, Hueco (MU1: el de un muro paralelo), las de editar y esas cargas. */
+const vaEnAlzado = (h: NombreHerramienta) => h === "barraNiveles" || h === "hueco" || esEditar(h) || CARGAS_ALZADO.has(h);
 
 /** Una cota de la cadena elegida para estirar y el extremo que se mueve (0, el de t menor; 1, el otro; null, sin elegir). */
 interface Estirado {
@@ -511,7 +511,7 @@ export class ControladorDibujo {
     if (a) return a;
     this.alzados.set(clave, { eje, ...(profundidad !== undefined ? { profundidad } : {}) });
     // En Cargas, las cargas que van en un alzado; en Modelo, Barra y las de editar
-    const barra = () => (cargas ? CARGAS_ALZADO.has(this.herramienta) : this.herramienta === "barraNiveles");
+    const barra = () => (cargas ? CARGAS_ALZADO.has(this.herramienta) : this.herramienta === "barraNiveles" || this.herramienta === "hueco");
     const activa = () => barra() || (!cargas && esEditar(this.herramienta));
     a = {
       pasar: (p, radio, mayus, cliente) => {

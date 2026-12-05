@@ -1,6 +1,6 @@
 # Fase MU: los muros, de los menús a su cimentación
 
-Plan del 2026-12-05, a petición del usuario: «a los muros en general hay que darle una vuelta a sus menús, a su lectura de resultados y su cimentación». Va antes que el acero, los micropilotes y la madera (decisión del usuario, el mismo día). Estado: **plan, con lo medido (§3); decisiones MU-a…MU-k por tomar (§5).**
+Plan del 2026-12-05, a petición del usuario: «a los muros en general hay que darle una vuelta a sus menús, a su lectura de resultados y su cimentación». Va antes que el acero, los micropilotes y la madera (decisión del usuario, el mismo día). Estado: **plan, con lo medido (§3); MU-a…MU-k decididas por el usuario el 2026-12-05 como se recomendaban (§5); MU1 hecho el mismo día (§8).**
 
 ## 1. Qué se pide
 
@@ -155,6 +155,8 @@ Como las zapatas aisladas de CO5 (`comprobaciones.md` §8.33): **fuera del model
 
 ## 5. Decisiones del usuario
 
+**Decididas el 2026-12-05:** todas como se recomendaban.
+
 - **MU-a, el alcance.** Recomendado: **muros de hormigón armado** (sótano, núcleo, de carga), con su zapata corrida. La fábrica, en una fase propia (MU-g).
 - **MU-b, el orden de los tramos.** Recomendado: **MU1 → MU2 → MU3 → MU4 → MU5**. MU1 y MU2 no dependen de las comprobaciones y son lo que el usuario ve antes; MU4 necesita el perfil de la base de MU2.
 - **MU-c, el empuje desde el terreno.** Recomendado: **una ayuda en la ficha que escribe la carga `empuje`** (K₀ por defecto en un muro de sótano y Ka a elegir), con el terreno de la obra. El modelo sigue llevando p0 y p1 (lo que se calcula es lo que se ve). Sin sismo del terreno (Mononobe–Okabe) por ahora.
@@ -193,3 +195,36 @@ Como las zapatas aisladas de CO5 (`comprobaciones.md` §8.33): **fuera del model
 - **MU4:** la zapata corrida (demandas, comprobación y propuesta).
 - **MU5:** la app de MU3 y MU4, y el informe.
 - **MU6:** la sombra con CYPECAD.
+
+## 8. MU1 hecho (2026-12-05)
+
+El modelo no cambia (criterio 1): el compilador no se toca y las referencias congeladas salen idénticas.
+
+- **`src/editor/muros.ts`** (puro):
+  - los ids de selección de los huecos, `<muro>/H<n>` (`idHueco`, `leerIdHueco`, `nombreHueco`: «H2 de M1»);
+  - el alzado desarrollado (`alzadoMuro`): tramos con su largo, plantas con su cota sobre la base, huecos con su tramo y empujes;
+  - crear, cambiar y borrar huecos con sus reglas (`problemaHueco`): dentro de un tramo, sin doblar una esquina, entre la base y la cabeza, de más de 1 cm y sin solaparse con otro;
+  - la herramienta Hueco en el alzado: `muroEnAlzado` (el muro paralelo al plano bajo el cursor, a menos de 0,5 m) y `huecoDesdeAlzado` (el rectángulo de dos clics, recortado a la base y la cabeza).
+- **El empuje desde el terreno (MU-c):**
+  - `leyEmpuje`: K₀ = 1 − sin φ (reposo) o Ka de Coulomb (activo, trasdós vertical y terreno horizontal) por cos δ;
+  - con sobrecarga q y nivel freático (γ' = γsat − γw por debajo, más el agua con γw = 10 kN/m³), en dos tramos si hay agua;
+  - `empujesDesdeTerreno` escribe las cargas `empuje` del caso que se elija, sustituyendo o no las de ese caso en el muro.
+
+  **MU1-1:** el Ka es una fórmula propia de cuatro líneas, no el `kaCoulomb` de Concreta: así no se copia `rockfillWall.ts` por una función. Contrastado a mano: φ = 30°, δ = 20° da 0,2973·cos δ.
+- **En la app:**
+  - **La ficha del muro** (Propiedades, grupos General, Geometría en planta, Plantas y sección, Base y Alzado; `app/src/editor/FichaMuro.tsx`):
+    - el alzado desarrollado a escala, con las plantas, los tramos acotados y la ley de cada empuje;
+    - los huecos se eligen con un clic, se mueven y se estiran por sus esquinas (a 5 cm), y «Añadir hueco» pone una ventana de 1 × 1,2 m en el primer sitio libre;
+    - la lista de empujes (un clic elige la carga) y «Empuje desde el terreno»: coeficiente, γ (de los datos de la obra), φ, δ, altura, sobrecarga, freático, γsat, lado y caso (o uno nuevo «Empuje del terreno»), con K y la ley antes de escribirla;
+    - «Ver en Resultados».
+  - **Los huecos, uno a uno:** en la planta y en el alzado son objetos propios (`muro-hueco`). Tienen su ficha (ancho, alto, desde el inicio, sobre la base, y si es puerta o tiene alféizar respecto a la planta), Supr los borra, y la herramienta Hueco dibuja también en un alzado de Modelo.
+- **Validación:**
+  - `src/editor/muros.test.ts` (17 pruebas: ids, alzado del muestrario, huecos con su compilación, reglas, la herramienta en el alzado, coeficientes y leyes a mano, y el empuje ET-1 del muestrario regenerado igual);
+  - `render.test.ts` con los huecos como objetos;
+  - a mano en la app con el muestrario: el croquis de M2 (mover H2, deshacer, la ficha de H1) y un hueco dibujado en M1 desde el alzado del eje A.
+- **No hecho de §4.1:**
+  - las cotas del croquis no llevan al campo con un clic;
+  - las asas enganchan a 5 cm, no a las cotas de las plantas;
+  - el terreno no se recuerda en el proyecto, sólo mientras dura la sesión de la app.
+
+  Los bancos de Chrome no se han pasado.
