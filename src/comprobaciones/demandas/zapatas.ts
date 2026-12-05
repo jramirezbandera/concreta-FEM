@@ -100,12 +100,23 @@ function seccionBase(q: Consultas, p: Pilar): Seccion | undefined {
   return q.fisico.secciones.find((s) => s.id === id);
 }
 
-/** Los lados de una sección según el canto h (x) y el ancho b (y), m; null si no es rectangular ni circular. */
-function lados(s: Seccion): { cx: number; cy: number; circular: boolean } | null {
+/**
+ * Los lados del pilar sobre su zapata según el canto h (x) y el ancho b (y), m; null si no es
+ * rectangular, circular ni un perfil de acero. Un perfil de acero, por su caja h × b (un tubo circular,
+ * por su diámetro): sin la placa de anclaje, que no está en el modelo, es lo del lado seguro (la placa,
+ * mayor, acorta el vuelo de la zapata y alarga el perímetro de punzonamiento).
+ */
+export function ladosPilarZapata(s: Seccion): { cx: number; cy: number; circular: boolean } | null {
   if (s.forma === "rectangular") return { cx: s.h, cy: s.b, circular: false };
   if (s.forma === "circular") return { cx: s.D, cy: s.D, circular: true };
+  if (s.forma === "I" || s.forma === "perfil") {
+    const [h, b] = [s.perfil.h * 1e-3, s.perfil.b * 1e-3];
+    if (!(h > 0 && b > 0)) return null;
+    return s.forma === "perfil" && s.serie === "CHS" ? { cx: h, cy: h, circular: true } : { cx: h, cy: b, circular: false };
+  }
   return null;
 }
+const lados = ladosPilarZapata;
 
 /** Las demandas de la zapata de un pilar (un pilar con reacción en su base). */
 export function demandasZapata(q: Consultas, id: string): Respuesta<DemandasZapata> {

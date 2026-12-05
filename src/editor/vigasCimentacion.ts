@@ -198,7 +198,7 @@ export function vigaCimentacionNueva(m: ModeloFisico, armado: ArmadoProyecto | u
     const motivo = motivoSinZapata(m, x);
     if (motivo || !pilarCimentado(m, x)) return { ok: false, mensaje: motivo ?? `${id} no llega a la cimentación.` };
   }
-  if (!geometriaEntre(m, armado, { de: p, a: q })) return { ok: false, mensaje: `${p} y ${q} no arrancan en la misma planta (o la sección de su base no es rectangular ni circular).` };
+  if (!geometriaEntre(m, armado, { de: p, a: q })) return { ok: false, mensaje: `${p} y ${q} no arrancan en la misma planta (o la sección de su base no es rectangular, circular ni un perfil de acero).` };
   const hay = vigaEntre(armado?.vigasCimentacion, p, q);
   if (hay) return { ok: false, mensaje: `Ya hay una viga de cimentación entre ${p} y ${q} (${hay[0]}): elíjala (con Elegir) para cambiarla.` };
   const zs = armado?.zapatas ?? {};

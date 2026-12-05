@@ -43,7 +43,7 @@ import { datosDespiece, porticoDe, type Portico } from "../comprobaciones/portic
 import type { Consultas } from "../compilador/consultas.ts";
 import type { Vec2 } from "../compilador/fisico.ts";
 import { bandaPolilinea, numeroFijo, type EntradaLeyenda, type Escena, type ExtremoRotulado, type Primitiva } from "../agente/render/escena.ts";
-import { anchoViga, fondoModelo, giroTexto, huellaSeccion, PlantaFisica, type DatosVista } from "../agente/render/modelo.ts";
+import { anchoViga, anillosPilar, esPerfil, fondoModelo, giroTexto, huellaSeccion, PlantaFisica, type DatosVista } from "../agente/render/modelo.ts";
 import { cabecera, caja, circuloPilar } from "../agente/render/resultados.ts";
 import { momentosInterseccion, puntoEnPoligono } from "../compilador/poligonos.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
@@ -1449,7 +1449,9 @@ export function vistaComprobacion(s: Sesion, planta: string, tipo: TipoComprobac
       const anillo = "anillo" in h ? h.anillo : circuloPilar(h.centro, h.radio);
       const c: Vec2 = "anillo" in h ? [h.anillo.reduce((a, q) => a + q[0], 0) / h.anillo.length, h.anillo.reduce((a, q) => a + q[1], 0) / h.anillo.length] : h.centro;
       const lado = Math.max(...anillo.map((q) => Math.hypot(q[0] - c[0], q[1] - c[1])));
-      anotar(p, [anillo], [c[0], c[1] + lado], p.origen === "no-aplica" ? `${p.pieza} · no se comprueba` : `${p.pieza} ${valor(p)}`);
+      // Un perfil de acero, con su forma (no con su caja)
+      const forma = esPerfil(x!.seccion) ? anillosPilar(x!.p, x!.seccion) : null;
+      anotar(p, forma ?? [anillo], [c[0], c[1] + lado], p.origen === "no-aplica" ? `${p.pieza} · no se comprueba` : `${p.pieza} ${valor(p)}`);
       centros.push({ id: p.pieza, c });
     }
     if (tipo === "punzonamiento") abacosDePilares(P, centros);

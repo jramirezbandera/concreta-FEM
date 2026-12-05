@@ -40,6 +40,21 @@ function consultas(f: ModeloFisico): Consultas {
 const OBRA = { terreno: { tensionAdmisible: 200, pesoEspecifico: 18, rozamiento: 0.5, tierras: 0.5 }, armado: { recubrimientoZapatas: 50 }, materiales: { zapatas: "H" } };
 
 describe("CO5: las zapatas de un proyecto", () => {
+  it("con los pilares de acero (HEB): se proponen y se comprueban por la caja del perfil, con la fila que lo dice", () => {
+    const e = edificioZapatas();
+    const f: ModeloFisico = {
+      ...e,
+      materiales: [...e.materiales, { id: "S275", tipo: "acero" }],
+      secciones: [...e.secciones, { id: "HEB300", material: "S275", forma: "I", perfil: { A: 149, Iy: 25170, Iz: 8563, It: 185, h: 300, b: 300, tf: 19, tw: 11 } }],
+      pilares: (e.pilares ?? []).map(({ tramos: _t, ...p }) => ({ ...p, seccion: "HEB300" })),
+    };
+    const q = consultas(f);
+    const r = comprobarZapatas(q, undefined, OBRA, { proponer: true, filas: true });
+    if (!r.valido) throw new Error("zapatas");
+    expect(r.valor.resumen).toMatchObject({ zapatas: 9, cumplen: 9, noCumplen: 0, sinZapata: 0, pendientes: 0 });
+    for (const z of r.valor.zapatas) expect(z.filas?.some((x) => x.id === "pilar-acero" && x.descripcion.includes("0,30 × 0,30"))).toBe(true);
+  }, 120_000);
+
   it("en el edificio con viento, todas se proponen y cumplen; sin los datos del terreno, se dice", () => {
     const q = consultas(edificioZapatas());
     const r = comprobarZapatas(q, undefined, OBRA, { proponer: true });

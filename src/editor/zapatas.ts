@@ -21,6 +21,7 @@ import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import { losaCimentacionPilar } from "../compilador/cimentacion.ts";
 import type { ModeloFisico, Pilar, Seccion, Vec2 } from "../compilador/fisico.ts";
 import { ejeSeccion } from "../compilador/puntoFijo.ts";
+import { ladosPilarZapata } from "../comprobaciones/demandas/zapatas.ts";
 import { contornoZapata, erroresZapata, textoZapata, tipoZapata, type Lindero, type Zapata } from "../comprobaciones/armado.ts";
 import type { Operacion } from "./operaciones.ts";
 
@@ -89,7 +90,7 @@ export function geometriaZapata(m: ModeloFisico, pilar: string): GeometriaZapata
   if (!p || typeof p.desde !== "string") return null;
   const s = seccionBase(m, p);
   if (!s) return null;
-  const lados = s.forma === "rectangular" ? { cx: s.h, cy: s.b, circular: false } : s.forma === "circular" ? { cx: s.D, cy: s.D, circular: true } : null;
+  const lados = ladosPilarZapata(s);
   if (!lados) return null;
   return { pilar, planta: p.desde, punto: ejeSeccion(p, s), giro: p.giro ?? 0, ...lados };
 }

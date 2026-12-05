@@ -22,6 +22,7 @@ import { puntoEnPoligono, puntoEnRegion, recorteRegionConvexo, trozosSegmento, t
 import type { CargaFisica, Losa, ModeloFisico, Muro, PanoUnidireccional, Pilar, Seccion, Vec2 } from "../../compilador/fisico.ts";
 import type { Diagnostico } from "../../motor/diagnosticos.ts";
 import { espesorLosaEn, huellasInglete, huellasVigas, tramosDe } from "../../visor/solido.ts";
+import { formaSeccion } from "../../secciones/forma.ts";
 import { areaSeccion, gammaMaterial, ppDePano, ppLosa } from "../sensatez.ts";
 
 export { espesorLosaEn };
@@ -131,6 +132,32 @@ export function huellaSeccion(p: Pilar, s: Seccion | undefined): { anillo: Vec2[
   const ey: Vec2 = [sn, -c];
   const esquina = (u: number, v: number): Vec2 => [cx + (u * h * ez[0]) / 2 + (v * b * ey[0]) / 2, cy + (u * h * ez[1]) / 2 + (v * b * ey[1]) / 2];
   return { anillo: [esquina(-1, -1), esquina(1, -1), esquina(1, 1), esquina(-1, 1)] };
+}
+
+/** Un perfil de acero (I del catálogo o de otra serie): en planta se dibuja con su forma, no con su caja. */
+export const esPerfil = (s: Seccion | undefined): boolean => s?.forma === "I" || s?.forma === "perfil";
+
+/**
+ * Lo que se dibuja en planta de un pilar: la forma de su sección (un perfil de acero con su forma de
+ * I, U, L o tubo, con el hueco como segundo anillo; antes, todos como el rectángulo de su caja) o su
+ * huella (rectángulo o círculo). null si no se conoce. `huellaSeccion` sigue siendo su huella para
+ * los enganches, las cotas y la geometría.
+ */
+export function anillosPilar(p: Pilar, s: Seccion | undefined): Vec2[][] | null {
+  if (s && esPerfil(s)) {
+    const fs = formaSeccion(s);
+    if (fs) {
+      const g = (((p.giro ?? 0) % 360) + 360) % 360;
+      const q = g / 90;
+      const [c, sn] = Number.isInteger(q) ? ([[1, 0], [0, 1], [-1, 0], [0, -1]][q] as [number, number]) : [Math.cos((g * Math.PI) / 180), Math.sin((g * Math.PI) / 180)];
+      const [x, y] = ejeSeccion(p, s);
+      // (v, u) de la sección: v según el ancho b (ey = (s, −c)), u según el canto h (ez, el giro)
+      const a = (P: readonly Vec2[]) => P.map(([v, u]) => [x + v * sn + u * c, y - v * c + u * sn] as Vec2);
+      return [a(fs.poligono), ...(fs.hueco ? [a(fs.hueco)] : [])];
+    }
+  }
+  const h = huellaSeccion(p, s);
+  return !h ? null : "anillo" in h ? [h.anillo] : [circulo(h.centro, h.radio)];
 }
 
 /** Ancho en planta de la sección de una viga (0 si no se conoce). */
@@ -366,9 +393,9 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
     const h = huellaSeccion(p, seccion);
     const [cx, cy] = ejeSeccion(p, seccion);
     const e = est(llega ? "pilar-llega" : "pilar-arranca");
-    if (!h) P.push({ tipo: "marca", p: [cx, cy], forma: "cuadrado", radio: 4, estilo: e, objeto: p.id });
-    else if ("anillo" in h) P.push({ tipo: "poligono", anillos: [h.anillo], estilo: e, objeto: p.id });
-    else P.push({ tipo: "poligono", anillos: [circulo(h.centro, h.radio)], estilo: e, objeto: p.id });
+    const an = anillosPilar(p, seccion);
+    if (!an) P.push({ tipo: "marca", p: [cx, cy], forma: "cuadrado", radio: 4, estilo: e, objeto: p.id });
+    else P.push({ tipo: "poligono", anillos: an, estilo: e, objeto: p.id });
     // El rótulo, junto a una esquina de la huella; si no cabe, en otra
     const r = h ? ("anillo" in h ? Math.max(...h.anillo.map((q) => Math.max(Math.abs(q[0] - cx), Math.abs(q[1] - cy)))) : h.radio) : 0;
     texto([cx + r, cy + r], `${p.id}${orientacion(p, seccion)}`, 50, {

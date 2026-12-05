@@ -75,7 +75,7 @@ export function pasoZapata(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerram
   const p = (m.pilares ?? []).find((y) => y.id === x.id)!;
   const motivo = motivoSinZapata(m, p);
   if (motivo) return { estado: e, error: motivo };
-  if (!x.g) return { estado: e, error: `La sección de la base de ${x.id} no es rectangular ni circular: su zapata no se comprueba.` };
+  if (!x.g) return { estado: e, error: `La sección de la base de ${x.id} no es rectangular, circular ni un perfil de acero: su zapata no se comprueba.` };
   if (armado?.zapatas?.[x.id]) return { estado: e, error: `${x.id} ya tiene zapata: elíjala (con Elegir) para cambiarla.` };
   const zc = enCombinada(armado, x.id);
   if (zc) return { estado: e, error: `${x.id} está en la zapata combinada ${zc}: sepárela (con Elegir) para darle una aislada.` };

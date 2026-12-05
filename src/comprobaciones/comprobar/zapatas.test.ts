@@ -18,7 +18,7 @@ import { isolatedFootingDefaults, type IsolatedFootingInputs } from "../concreta
 import { calcIsolatedFooting } from "../concreta/lib/calculations/isolatedFooting.ts";
 import type { Lindero } from "../armado.ts";
 import { sintetica } from "../../../validacion/co/modelosZapatas.ts";
-import type { CargaZapata } from "../demandas/zapatas.ts";
+import { ladosPilarZapata, type CargaZapata } from "../demandas/zapatas.ts";
 import { comprobarZapata, datosZapata, ternasDe, orientacion, type ZapataCompleta } from "./zapatas.ts";
 
 const carga = (comb: string, situacion: CargaZapata["situacion"], N: number, Mx: number, My: number, Hx = 0, Hy = 0, pesimos = false): CargaZapata => ({ comb, situacion, N, Mx, My, Hx, Hy, ...(pesimos ? { pesimos: true as const } : {}) });
@@ -231,7 +231,26 @@ describe("CO5: comprobar una zapata con el módulo de zapatas", () => {
     const D = { ...sintetica(GEO, ELU), cx: 0, cy: 0, seccion: { id: "I", material: "S", forma: "general" as const, A: 0.01, Iy: 1e-4, Iz: 1e-5, J: 1e-6 } };
     const c = comprobarZapata(D, ZAPATA, DATOS);
     expect(c.cumple).toBe(false);
-    expect(c.pendientes[0]!.motivo).toContain("no es rectangular ni circular");
+    expect(c.pendientes[0]!.motivo).toContain("no es rectangular, circular ni un perfil de acero");
+  });
+
+  it("un pilar de acero, por la caja de su perfil: lo mismo que el rectangular de su caja, más la fila que lo dice", () => {
+    const perfil = { A: 91, Iy: 8091, Iz: 2843, It: 76.6, h: 220, b: 220, tf: 16, tw: 9.5 };
+    const s = { id: "HEB220", material: "S275", forma: "I" as const, perfil };
+    const l = ladosPilarZapata(s)!;
+    expect(l).toEqual({ cx: 0.22, cy: 0.22, circular: false });
+    const D = { ...sintetica(GEO, ELU, { cx: 0.22, cy: 0.22 }), seccion: s };
+    const c = comprobarZapata(D, ZAPATA, DATOS);
+    const r = comprobarZapata(sintetica(GEO, ELU, { cx: 0.22, cy: 0.22 }), ZAPATA, DATOS);
+    expect(c.pendientes).toEqual(r.pendientes);
+    expect(c.filas.filter((f) => f.id !== "pilar-acero")).toEqual(r.filas);
+    const f = c.filas.find((x) => x.id === "pilar-acero")!;
+    expect(f).toMatchObject({ informativa: true, estado: "ok", aprovechamiento: 0 });
+    expect(f.descripcion).toContain("0,22 × 0,22");
+    expect(c.cumple).toBe(r.cumple);
+    // Un tubo circular, por su diámetro; uno rectangular, por su caja
+    expect(ladosPilarZapata({ id: "CHS", material: "S275", forma: "perfil", serie: "CHS", perfil })).toEqual({ cx: 0.22, cy: 0.22, circular: true });
+    expect(ladosPilarZapata({ id: "RHS", material: "S275", forma: "perfil", serie: "RHS", perfil: { ...perfil, h: 300, b: 150 } })).toEqual({ cx: 0.3, cy: 0.15, circular: false });
   });
 
   it("las vigas centradoras: la luz proyectada, su dirección y el ángulo con el lindero", () => {

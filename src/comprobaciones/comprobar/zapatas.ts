@@ -451,7 +451,7 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
   for (const m of cen.pendientes) pendiente(m);
   const base: ComprobacionZapata = { pilar: D.pilar, tipo: o.tipo, cumple: false, filas: [], pendientes, centradoras: cen.lista, llamadas: 0 };
   if (D.cx <= 0 || D.cy <= 0) {
-    pendiente(`la sección ${D.seccion.id} del pilar no es rectangular ni circular`);
+    pendiente(`la sección ${D.seccion.id} del pilar no es rectangular, circular ni un perfil de acero`);
     return base;
   }
   if (cen.pendientes.length) return base;
@@ -583,6 +583,11 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
   }
   if (!parado && cen.lista.length) cuasipermanente();
   if (tira) pendientes.push({ motivo: `el pilar tira de la zapata (N = ${tira.N.toFixed(1).replace(".", ",")} kN): el arranque (su peso frente a la tracción y el anclaje del pilar) no se comprueba`, comb: tira.comb, arranque: true });
+  // Un pilar de acero va por la caja de su perfil, sin la placa de anclaje (no está en el modelo): se dice
+  if ((D.seccion.forma === "I" || D.seccion.forma === "perfil") && filas.size) {
+    const m = (x: number) => x.toFixed(2).replace(".", ",");
+    filas.set("pilar-acero", { id: "pilar-acero", descripcion: `Pilar de acero ${D.seccion.id}: la zapata se calcula con su caja de ${D.circular ? `Ø${m(D.cx)}` : `${m(D.cx)} × ${m(D.cy)}`} m, sin la placa de anclaje (del lado seguro: la placa acorta el vuelo y alarga el perímetro de punzonamiento)`, articulo: "", aprovechamiento: 0, estado: "ok", grupo: "canto", informativa: true });
+  }
   const lista = [...filas.values()];
   const cumple = !parado && !pendientes.length && lista.length > 0 && !lista.some((f) => f.estado === "fail");
   return { ...base, cumple, filas: lista, llamadas, ...(presion ? { presion } : {}), ...(rigida !== undefined ? { rigida } : {}), ...(primera ? { primera } : {}) };
