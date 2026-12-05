@@ -91,6 +91,32 @@
         "--strictPort"
       ],
       "port": 5205
+    },
+    {
+      "name": "app-acero",
+      "runtimeExecutable": "bunx",
+      "runtimeArgs": [
+        "--bun",
+        "vite",
+        "app",
+        "--port",
+        "5203",
+        "--strictPort"
+      ],
+      "port": 5203
+    },
+    {
+      "name": "app-muros",
+      "runtimeExecutable": "bunx",
+      "runtimeArgs": [
+        "--bun",
+        "vite",
+        "app",
+        "--port",
+        "5209",
+        "--strictPort"
+      ],
+      "port": 5209
     }
   ]
 }

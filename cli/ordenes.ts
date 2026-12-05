@@ -487,9 +487,9 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
           else if (vista === "pilares-n") escenas.push([vistaAxiles(rr!, planta, conjuntos.get("esfuerzos")!, d), undefined]);
           else if (vista === "reacciones") escenas.push([vistaReacciones(rr!, planta, conjuntos.get("reacciones")!, d), undefined]);
           else if (vista === "bandas") escenas.push([vistaBandas(rr!, planta, conjuntos.get("esfuerzos")!, d), undefined]);
-          else if (vista.startsWith("armado-")) escenas.push([vistaArmado(rr!, planta, vista.slice("armado-".length) as Armadura, conjuntos.get("esfuerzos")!, d, { ...(escala ? { escala } : {}), ...(l.proyecto.armado ? { armado: l.proyecto.armado } : {}) }), undefined]);
           else if (vista.startsWith("muros-")) escenas.push([vistaMurosPlanta(rr!.q, planta, vista.slice("muros-".length) as MagnitudMuro, conjuntos.get("esfuerzos")!, d, escala ? { escala } : {}), undefined]);
           else if (vista.startsWith("muro-")) escenas.push([vistaMuro(rr!.q, planta, vista.slice("muro-".length) as MagnitudMuro, conjuntos.get("esfuerzos")!, d, escala ? { escala } : {}), undefined]);
+          else if (vista.startsWith("armado-")) escenas.push([vistaArmado(rr!, planta, vista.slice("armado-".length) as Armadura, conjuntos.get("esfuerzos")!, d, { ...(escala ? { escala } : {}), ...(l.proyecto.armado ? { armado: l.proyecto.armado } : {}) }), undefined]);
           else escenas.push([vistaCampo(rr!, planta, vista as Campo, conjuntos.get(propositoDe(vista))!, d, escala, envolvente), undefined]);
           for (const [e, caso] of escenas) {
             const s = escenaASvg(e);
