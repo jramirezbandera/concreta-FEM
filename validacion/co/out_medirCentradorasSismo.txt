@@ -1,32 +1,32 @@
-# Edificio de 3 × 3 pilares con el sismo del programa: zapatas de borde con centradoras (68.0 s)
+# Edificio de 3 × 3 pilares con el sismo del programa: zapatas de borde con centradoras (69.6 s)
 
 zapata  tipo        propuesta                                                        aprov.  descargas que le llegan (kN, característica)
-P1      esquina     1,95 × 2,05 × 0,80 · inf. x Ø12/100, y Ø16/200                     0.99  
-P2      medianera                                                                      1.12  P1: -0.9…122.0; P3: -0.9…122.0  ! el módulo de zapatas no la admite: Las vigas centradoras no equilibran la zapata: la reacción del terreno saldría nula o negativa
-P3      esquina     1,95 × 2,05 × 0,80 · inf. x Ø12/100, y Ø16/200                     0.99  
-P4      medianera   3,05 × 3,05 × 0,60 · inf. x Ø12/150, y Ø12/150                     0.99  P1: -2.5…116.3; P7: -2.5…116.3
-P5      centrada    3,05 × 3,05 × 0,70 · inf. x Ø16/225, y Ø16/225                     1.00  P4: -21.3…153.3; P6: -21.2…156.4  ! no se conoce lo que descarga en su pilar la viga centradora de P2, P8 (su zapata no tiene dimensiones o no se comprueba)
-P6      medianera   2,95 × 3,10 × 0,60 · inf. x Ø12/150, y Ø12/150                     1.00  P3: -2.5…116.3; P9: -2.5…116.3
-P7      esquina     1,95 × 2,05 × 0,80 · inf. x Ø12/100, y Ø16/200                     0.99  
-P8      medianera                                                                      1.09  P7: -0.9…122.0; P9: -0.9…122.0  ! el módulo de zapatas no la admite: Las vigas centradoras no equilibran la zapata: la reacción del terreno saldría nula o negativa
-P9      esquina     1,95 × 2,05 × 0,80 · inf. x Ø12/100, y Ø16/200                     0.99  
+P1      esquina     2,05 × 2,05 × 0,85 · inf. x Ø12/100, y Ø12/100                     0.99  
+P2      medianera   1,80 × 2,65 × 0,60 · inf. x Ø12/150, y Ø12/150                     1.00  P1: -1.2…123.7; P3: -1.2…123.7
+P3      esquina     2,05 × 2,05 × 0,85 · inf. x Ø12/100, y Ø12/100                     0.99  
+P4      medianera   2,65 × 1,80 × 0,60 · inf. x Ø12/150, y Ø12/150                     1.00  P1: -1.2…123.7; P7: -1.2…123.7
+P5      centrada    2,25 × 2,25 × 0,50 · inf. x Ø16/275, y Ø16/275                     0.98  P2: -8.0…84.0; P4: -8.0…84.0; P6: -8.0…84.0; P8: -8.0…84.0
+P6      medianera   2,65 × 1,80 × 0,60 · inf. x Ø12/150, y Ø12/150                     1.00  P3: -1.2…123.7; P9: -1.2…123.7
+P7      esquina     2,05 × 2,05 × 0,85 · inf. x Ø12/100, y Ø12/100                     0.99  
+P8      medianera   1,80 × 2,65 × 0,60 · inf. x Ø12/150, y Ø12/150                     1.00  P7: -1.2…123.7; P9: -1.2…123.7
+P9      esquina     2,05 × 2,05 × 0,85 · inf. x Ø12/100, y Ø12/100                     0.99  
 
 viga  de→a     tipo        luz   libre  V (kN)  M (kN·m)  N atado  propuesta                                   aprov.  manda
-VC1   P1→P4    centradora  6.00  2.72   117.8     500.7     94.3  0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ8/250   0.93  inicio/sup-flexotraccion-sismo
-VC2   P1→P2    centradora  6.00  4.15   122.0     506.3     94.3  0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ8/250   0.96  inicio/sup-flexotraccion-sismo
-P2–P5 P2→P5    centradora  6.00  4.47       —         —     94.3  sin propuesta                                    —    ! la zapata de P2 no tiene dimensiones o no se comprueba: no se conocen los esfuerzos de su viga centradora; sin propuesta: la zapata de P2 no tiene dimensiones o no se comprueba: no se conocen los esfuerzos de su viga centradora
-VC3   P3→P6    centradora  6.00  2.78   117.8     500.7     94.3  0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ8/250   0.93  inicio/sup-flexotraccion-sismo
-VC4   P3→P2    centradora  6.00  4.15   122.0     506.3     94.3  0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ8/250   0.96  inicio/sup-flexotraccion-sismo
-VC5   P4→P5    centradora  6.00  1.63   179.8     566.2     94.3  0,50 × 0,70 · inf 4Ø12 · sup 8Ø20 · cØ8/250   0.90  inicio/sup-bending
-VC6   P6→P5    centradora  6.00  1.57   184.1     570.8     94.3  0,50 × 0,70 · inf 4Ø12 · sup 8Ø20 · cØ8/250   0.93  inicio/shear
-VC7   P7→P4    centradora  6.00  2.72   117.8     500.7     94.3  0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ8/250   0.93  inicio/sup-flexotraccion-sismo
-VC8   P7→P8    centradora  6.00  4.15   122.0     506.3     94.3  0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ8/250   0.96  inicio/sup-flexotraccion-sismo
-P8–P5 P8→P5    centradora  6.00  4.47       —         —     94.3  sin propuesta                                    —    ! la zapata de P8 no tiene dimensiones o no se comprueba: no se conocen los esfuerzos de su viga centradora; sin propuesta: la zapata de P8 no tiene dimensiones o no se comprueba: no se conocen los esfuerzos de su viga centradora
-VC9   P9→P6    centradora  6.00  2.78   117.8     500.7     94.3  0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ8/250   0.93  inicio/sup-flexotraccion-sismo
-VC10  P9→P8    centradora  6.00  4.15   122.0     506.3     94.3  0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ8/250   0.96  inicio/sup-flexotraccion-sismo
+VC1   P1→P4    centradora  6.00  2.83   126.6     525.5     94.3  0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ8/250   0.97  inicio/sup-flexotraccion-sismo
+VC2   P1→P2    centradora  6.00  2.83   123.7     513.6     94.3  0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ8/250   0.97  inicio/sup-flexotraccion-sismo
+VC3   P2→P5    centradora  6.00  3.28    89.0     391.6     94.3  0,40 × 0,70 · inf 2Ø16 · sup 5Ø20 · cØ8/300   0.99  inicio/sup-flexotraccion-sismo
+VC4   P3→P6    centradora  6.00  2.83   126.6     525.5     94.3  0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ8/250   0.97  inicio/sup-flexotraccion-sismo
+VC5   P3→P2    centradora  6.00  2.83   123.7     513.6     94.3  0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ8/250   0.97  inicio/sup-flexotraccion-sismo
+VC6   P4→P5    centradora  6.00  3.28    84.1     369.9     94.3  0,40 × 0,60 · inf 3Ø12 · sup 6Ø20 · cØ8/300   1.00  inicio/sup-flexotraccion-sismo
+VC7   P6→P5    centradora  6.00  3.28    84.1     369.9     94.3  0,40 × 0,60 · inf 3Ø12 · sup 6Ø20 · cØ8/300   1.00  inicio/sup-flexotraccion-sismo
+VC8   P7→P4    centradora  6.00  2.83   126.6     525.5     94.3  0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ8/250   0.97  inicio/sup-flexotraccion-sismo
+VC9   P7→P8    centradora  6.00  2.83   123.7     513.6     94.3  0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ8/250   0.97  inicio/sup-flexotraccion-sismo
+VC10  P8→P5    centradora  6.00  3.28    89.0     391.6     94.3  0,40 × 0,70 · inf 2Ø16 · sup 5Ø20 · cØ8/300   0.99  inicio/sup-flexotraccion-sismo
+VC11  P9→P6    centradora  6.00  2.83   126.6     525.5     94.3  0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ8/250   0.97  inicio/sup-flexotraccion-sismo
+VC12  P9→P8    centradora  6.00  2.83   123.7     513.6     94.3  0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ8/250   0.97  inicio/sup-flexotraccion-sismo
 
-resumen: {"zapatas":9,"cumplen":6,"noCumplen":3,"sinZapata":2,"pendientes":3,"llamadas":5595} {"vigas":12,"centradoras":12,"cumplen":10,"noCumplen":2,"sinViga":2}
+resumen: {"zapatas":9,"cumplen":9,"noCumplen":0,"sinZapata":0,"pendientes":0,"llamadas":5840} {"vigas":12,"centradoras":12,"cumplen":12,"noCumplen":0,"sinViga":0}
 avisos: comprobacion/vigas-cimentacion-hipotesis
 
-comprobado como del proyecto: {"zapatas":9,"cumplen":6,"noCumplen":3,"sinZapata":2,"pendientes":3,"llamadas":6124} {"vigas":12,"centradoras":12,"cumplen":10,"noCumplen":2,"sinViga":2}
-avisos: comprobacion/sin-zapata, comprobacion/sin-viga-cimentacion, comprobacion/vigas-cimentacion-hipotesis
+comprobado como del proyecto: {"zapatas":9,"cumplen":9,"noCumplen":0,"sinZapata":0,"pendientes":0,"llamadas":6928} {"vigas":12,"centradoras":12,"cumplen":12,"noCumplen":0,"sinViga":0}
+avisos: comprobacion/vigas-cimentacion-hipotesis

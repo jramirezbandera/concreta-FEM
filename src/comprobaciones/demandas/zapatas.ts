@@ -73,6 +73,17 @@ export interface DemandasZapata {
   combinaciones: { geo: number; elu: number };
   /** Las cargas en la cara inferior de una zapata de canto h (m). */
   cargas(h: number): CargasZapata;
+  /**
+   * CO5-j6: por caso base, [Hx, Hy, N, Mx, My, 0] en la cara inferior de una zapata de canto h (lo que
+   * `cargas` combina). Sin él (unas demandas hechas a mano), no hay casos base.
+   */
+  porCaso?(h: number): Float64Array;
+  /**
+   * CO5-j6: `cargas` con el axil de cada caso base menos `dN[k]` (lo que le descargan las vigas
+   * centradoras, por caso base, kN): la descarga se combina con las cargas del pilar, con una sola
+   * amplitud del sismo para todo (VS-o), no sumando las pésimas de cada viga.
+   */
+  cargasCon?(h: number, dN: Float64Array): CargasZapata;
 }
 
 /** Los pilares que llevan zapata: los que tienen reacción en su base (no los apeados ni los que nacen en una losa de cimentación). */
@@ -126,10 +137,11 @@ export function demandasZapata(q: Consultas, id: string): Respuesta<DemandasZapa
   const R = rr.valor.resultante;
   const nb = R.length / 6;
   const cache = new Map<number, CargasZapata>();
-  const cargas = (h: number): CargasZapata => {
-    const hit = cache.get(h);
+  const casos = new Map<number, Float64Array>();
+  /** Por caso base: [Hx, Hy, N, Mx, My, 0] sobre la zapata, en sus ejes y en su cara inferior. */
+  const porCaso = (h: number): Float64Array => {
+    const hit = casos.get(h);
     if (hit) return hit;
-    // Por caso base: [Hx, Hy, N, Mx, My, 0] sobre la zapata, en sus ejes y en su cara inferior
     const v = new Float64Array(6 * nb);
     for (let k = 0; k < nb; k++) {
       const [Fx, Fy, Fz, Mx, My] = [R[6 * k]!, R[6 * k + 1]!, R[6 * k + 2]!, R[6 * k + 3]!, R[6 * k + 4]!];
@@ -144,6 +156,11 @@ export function demandasZapata(q: Consultas, id: string): Respuesta<DemandasZapa
       v[6 * k + 3] = mx - h * Hy;
       v[6 * k + 4] = my + h * Hx;
     }
+    casos.set(h, v);
+    return v;
+  };
+  /** Las cargas de unas por caso base, combinación a combinación. */
+  const combinadas = (v: Float64Array): CargasZapata => {
     const de = (lista: readonly { id: string; situacion: Situacion; factores: Float64Array }[]): CargaZapata[] => {
       const r: CargaZapata[] = [];
       for (const cb of lista) {
@@ -167,9 +184,19 @@ export function demandasZapata(q: Consultas, id: string): Respuesta<DemandasZapa
       }
       return r;
     };
-    const x = { geo: de(cg.valor), elu: de(ce.valor), cp: de(cp) };
+    return { geo: de(cg.valor), elu: de(ce.valor), cp: de(cp) };
+  };
+  const cargas = (h: number): CargasZapata => {
+    const hit = cache.get(h);
+    if (hit) return hit;
+    const x = combinadas(porCaso(h));
     cache.set(h, x);
     return x;
+  };
+  const cargasCon = (h: number, dN: Float64Array): CargasZapata => {
+    const v = porCaso(h).slice();
+    for (let k = 0; k < nb; k++) v[6 * k + 2]! -= dN[k] ?? 0;
+    return combinadas(v);
   };
   return {
     valido: true,
@@ -185,6 +212,8 @@ export function demandasZapata(q: Consultas, id: string): Respuesta<DemandasZapa
       circular: l?.circular ?? false,
       combinaciones: { geo: cg.valor.length, elu: ce.valor.length },
       cargas,
+      porCaso,
+      cargasCon,
     },
     diagnosticos,
   };

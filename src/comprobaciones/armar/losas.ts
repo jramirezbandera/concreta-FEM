@@ -31,12 +31,16 @@
  *    El anclaje depende del diámetro, que sale de dimensionar: se repite con el diámetro elegido.
  *  - **Se unen** dos rectángulos de la misma armadura que se tocan o se pisan si el que los envuelve a
  *    los dos no pasa de `HOLGURA_UNION` veces lo que cubren (trozos seguidos de un mismo nervio, nervios
- *    vecinos con casi la misma longitud); también si sus zonas se pisan de origen. Los que aun así se
- *    pisan (dos vanos seguidos) se cortan a mitad del hueco entre sus zonas: ningún refuerzo pisa a
- *    otro de su armadura y de su clase, y el solape entre los dos no se dibuja.
+ *    vecinos con casi la misma longitud); también si sus zonas se pisan de origen. **Y siempre si, ya
+ *    alargados, se pisan** (dos vanos seguidos con un hueco entre sus zonas menor que el decalaje más el
+ *    anclaje de las dos): un solo refuerzo continuo, porque cortarlos a mitad del hueco dejaba cada
+ *    barra sin su anclaje más allá de su zona (CO6-g, decisión del usuario del 2026-12-05). Ningún
+ *    refuerzo pisa a otro de su armadura y de su clase. Sólo si unirlos cruzaría un hueco de la losa
+ *    se cortan, como antes, a mitad del hueco entre sus zonas.
  *  - **Las puntas, a `MODULO_LARGO`** (5 cm), hacia fuera, salvo las que llegan al borde de la losa o
  *    a un corte.
- *  - **Los cercos,** igual, sin anclaje, con `LARGO_MINIMO_CERCOS` y uniéndose hasta `HOLGURA_UNION_CERCOS`.
+ *  - **Los cercos,** igual, sin anclaje, con `LARGO_MINIMO_CERCOS` y uniéndose hasta `HOLGURA_UNION_CERCOS`;
+ *    los que aun así se pisan se cortan a mitad del hueco (`cortar`: un cerco no se ancla).
  *
  * Las tablas:
  *  - parrillas (maciza y ábacos): Ø10 a Ø25 en la base y la parrilla de los ábacos, y desde Ø8 en
@@ -186,11 +190,13 @@ const limpio = (v: number) => Math.round(v * 1e6) / 1e6;
 const alModulo = (v: number, arriba: boolean) => limpio((arriba ? Math.ceil(v / MODULO_LARGO - 1e-6) : Math.floor(v / MODULO_LARGO + 1e-6)) * MODULO_LARGO);
 
 /**
- * El despiece de unas zonas de una armadura (cabecera): alargadas, unidas, cortadas donde se pisan y
- * con las puntas al módulo. `alarga` da lo que se alarga cada punta de una pieza (m), `minimo`, su
- * largo mínimo, y `holgura`, hasta cuánto se unen. Determinista: las piezas, en su orden.
+ * El despiece de unas zonas de una armadura (cabecera): alargadas, unidas y con las puntas al módulo.
+ * `alarga` da lo que se alarga cada punta de una pieza (m), `minimo`, su largo mínimo, y `holgura`,
+ * hasta cuánto se unen las que se tocan. Las que alargadas se pisan se unen siempre (un refuerzo
+ * continuo); con `cortar` (las zonas de cercos, que no se anclan), se cortan a mitad del hueco entre
+ * sus zonas. Determinista: las piezas, en su orden.
  */
-export function despiece<E>(piezas: readonly PiezaDespiece<E>[], alarga: (p: PiezaDespiece<E>) => number, minimo: number, holgura = HOLGURA_UNION): { caja: Rectangulo; pieza: PiezaDespiece<E> }[] {
+export function despiece<E>(piezas: readonly PiezaDespiece<E>[], alarga: (p: PiezaDespiece<E>) => number, minimo: number, holgura = HOLGURA_UNION, cortar = false): { caja: Rectangulo; pieza: PiezaDespiece<E> }[] {
   const extendida = (p: PiezaDespiece<E>): Rectangulo => {
     const la = alarga(p);
     const [l0, l1] = p.limite;
@@ -216,7 +222,9 @@ export function despiece<E>(piezas: readonly PiezaDespiece<E>[], alarga: (p: Pie
         // Por la holgura, no si lo que cubren las dos sale de la losa de alguna (un hueco al lado de una)
         const ns = envuelve(ps[i]!.nucleo, ps[j]!.nucleo).s;
         const cabe = ns[0] >= Math.max(ps[i]!.limite[0], ps[j]!.limite[0]) - EPS && ns[1] <= Math.min(ps[i]!.limite[1], ps[j]!.limite[1]) + EPS;
-        if (deOrigen || (cabe && areaDe(envuelve(cs[i]!, cs[j]!)) <= holgura * cubren)) {
+        // CO6-g: alargadas se pisan (no sólo se tocan): un refuerzo continuo, salvo con `cortar`
+        const sePisan = ot > EPS && !cortar;
+        if (deOrigen || (cabe && (sePisan || areaDe(envuelve(cs[i]!, cs[j]!)) <= holgura * cubren))) {
           par = [i, j];
           break busca;
         }
@@ -233,7 +241,8 @@ export function despiece<E>(piezas: readonly PiezaDespiece<E>[], alarga: (p: Pie
   for (let i = 0; i < ps.length; i++)
     for (let j = i + 1; j < ps.length; j++) {
       if (solape(cs[i]!.s, cs[j]!.s) <= EPS || solape(cs[i]!.t, cs[j]!.t) <= EPS) continue;
-      // Sus zonas no se pisan a lo largo (se habrían unido): el corte, a mitad del hueco entre ellas
+      // Sus zonas no se pisan a lo largo (se habrían unido): el corte, a mitad del hueco entre ellas (las
+      // zonas de cercos; o dos refuerzos cuya unión cruzaría un hueco de la losa)
       const [lo, hi] = ps[i]!.nucleo.s[0] <= ps[j]!.nucleo.s[0] ? [i, j] : [j, i];
       const [g0, g1] = [ps[lo]!.nucleo.s[1], ps[hi]!.nucleo.s[0]];
       let corte = alModulo((g0 + g1) / 2, false);
@@ -384,7 +393,7 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
       for (const e of fallan) pidenCercos[k - 1].add(e);
       for (let i = cercos.length - 1; i >= 0; i--) if (cercos[i]!.direccion === eje && cercos[i]!.en === undefined) cercos.splice(i, 1);
       const piezas = zonasDe(k, `${eje}-inf`, pidenCercos[k - 1]).map((z) => piezaDe(k, z.estaciones));
-      for (const { caja: rect } of despiece(piezas, () => 0, LARGO_MINIMO_CERCOS, HOLGURA_UNION_CERCOS)) {
+      for (const { caja: rect } of despiece(piezas, () => 0, LARGO_MINIMO_CERCOS, HOLGURA_UNION_CERCOS, true)) {
         const c: CercosForjado = { direccion: eje, ...rect, cercos: tabla[0]! };
         const cubiertas = d.direcciones[k - 1]!.estaciones.filter((e) => cubreCercos(c, e));
         cercos.push(c);
@@ -542,7 +551,7 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
       const es = z.estaciones.filter((e) => e.seccion !== "nervio");
       return es.length ? [piezaDe(k, es)] : [];
     });
-    for (const { caja: rect } of despiece(piezas, () => 0, LARGO_MINIMO_CERCOS, HOLGURA_UNION_CERCOS)) {
+    for (const { caja: rect } of despiece(piezas, () => 0, LARGO_MINIMO_CERCOS, HOLGURA_UNION_CERCOS, true)) {
       const c: CercosForjado = { direccion: eje, s: rect.s, t: rect.t, cercos: tablaLosa[0]!, ...(reticular ? { en: "abacos" as const } : {}) };
       const cubiertas = d.direcciones[k - 1]!.estaciones.filter((e) => cubreCercos(c, e));
       // Lo que ya fallaba sin ellos (y no es el cortante) no lo tienen que arreglar los cercos

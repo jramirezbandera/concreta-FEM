@@ -13,7 +13,7 @@ import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { ObraProyecto } from "../agente/obra.ts";
 import { contornoZapata, DATOS_ARMADO, salida, textoVigaCimentacion, textoZapata, tipoZapata, vigaEntre, type VigaCimentacion, type Zapata } from "./armado.ts";
 import { proponerZapata } from "./armar/zapatas.ts";
-import { completa, comprobarZapata, datosZapata, limiteDe, valorDe, type CentradoraZapata, type ComprobacionZapata, type FilaZapata, type OtroPilar } from "./comprobar/zapatas.ts";
+import { completa, comprobarZapata, datosZapata, descargasPorCaso, limiteDe, valorDe, type CentradoraZapata, type ComprobacionZapata, type FilaZapata, type OtroPilar } from "./comprobar/zapatas.ts";
 import { demandasZapata, pilaresConZapata, type CargaZapata, type CargasZapata, type DemandasZapata } from "./demandas/zapatas.ts";
 import { agotar, type Paso } from "./pasos.ts";
 import { comprobarVigaCimentacion, proponerVigaCimentacion, vigaCompleta, type AxilAtado, type ComprobacionVigaCimentacion, type DemandasVigaCimentacion, type FilaAtado } from "./vigasAtado.ts";
@@ -126,18 +126,53 @@ export interface OpcionesZapatas {
   soloViga?: readonly [string, string];
 }
 
+/** CO5-j: lo que descarga una viga centradora en su pilar interior; con `casos`, por caso base (CO5-j6). */
+export type DescargaCentradora = NonNullable<CentradoraZapata["descarga"]> & { casos?: Float64Array };
+
 /**
  * CO5-j: las demandas de una zapata con lo que descargan en su pilar las vigas centradoras que le
- * llegan («con y sin», decisión del usuario): a cada carga se le añade la misma con su axil menos la
- * descarga de su combinación (la mínima y la máxima: con el sismo hay varias). Así la presión y el
- * armado se comprueban también con la carga entera, y el vuelco, el deslizamiento y el despegue, con
- * la descargada; si la viga carga el pilar (descarga negativa), con eso de más.
+ * llegan («con y sin», decisión del usuario): a sus cargas se añaden las del pilar descargado. Así la
+ * presión y el armado se comprueban también con la carga entera, y el vuelco, el deslizamiento y el
+ * despegue, con la descargada; si la viga carga el pilar (descarga negativa), con eso de más.
+ *
+ * **CO5-j6 (decisión del usuario, 2026-12-05):** la descarga es lineal en las cargas del pilar de la
+ * zapata excéntrica (`descargasPorCaso`), así que, con las de todas las vigas por caso base, el axil del
+ * pilar descargado es, caso a caso, el suyo menos la suma de las descargas, y se combina entero: con el
+ * sismo, su parte estática y una sola amplitud, combinada modo a modo (VS-o). Antes se sumaban las
+ * pésimas de cada viga, que no son simultáneas: con dos centradoras de esquina en una medianera con
+ * sismo, la zapata no tenía propuesta. Las demandas hechas a mano, sin casos base, siguen así: a cada
+ * carga, la misma con su axil menos la mínima y la máxima de su combinación sumadas.
  */
-export function conDescargas(D: DemandasZapata, ds: readonly NonNullable<CentradoraZapata["descarga"]>[]): DemandasZapata {
+export function conDescargas(D: DemandasZapata, ds: readonly DescargaCentradora[]): DemandasZapata {
   if (!ds.length) return D;
+  if (D.porCaso && D.cargasCon && ds.every((d) => d.casos)) {
+    const { porCaso, cargasCon } = { porCaso: D.porCaso, cargasCon: D.cargasCon };
+    const suma = new Float64Array(ds[0]!.casos!.length);
+    for (const d of ds) for (let k = 0; k < suma.length; k++) suma[k]! += d.casos![k]!;
+    const cache = new Map<number, CargasZapata>();
+    return {
+      ...D,
+      cargas: (h) => {
+        const hit = cache.get(h);
+        if (hit) return hit;
+        const [c, x] = [D.cargas(h), cargasCon(h, suma)];
+        const y: CargasZapata = { geo: [...c.geo, ...x.geo], elu: [...c.elu, ...x.elu], ...(c.cp ? { cp: c.cp } : {}) };
+        cache.set(h, y);
+        return y;
+      },
+      // Lo que esta zapata, si es a su vez excéntrica, descarga en otro pilar: con su axil ya descargado
+      porCaso: (h) => {
+        const v = porCaso(h).slice();
+        for (let k = 0; k < suma.length; k++) v[6 * k + 2]! -= suma[k]!;
+        return v;
+      },
+      cargasCon: (h, dN) => cargasCon(h, suma.map((x, k) => x + (dN[k] ?? 0))),
+    };
+  }
   const cache = new Map<number, CargasZapata>();
+  const { porCaso: _p, cargasCon: _c, ...sinCasos } = D;
   return {
-    ...D,
+    ...sinCasos,
     cargas: (h) => {
       const hit = cache.get(h);
       if (hit) return hit;
@@ -245,7 +280,7 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
   };
   for (const id of ids) visitar(id);
   /** Lo hecho de cada pilar: sus demandas, su zapata final y su comprobación (con sus centradoras). */
-  const hechos = new Map<string, { D: DemandasZapata; zapata?: Zapata; c?: ComprobacionZapata }>();
+  const hechos = new Map<string, { D: DemandasZapata; zapata?: Zapata; c?: ComprobacionZapata; casos?: Map<string, Float64Array> | null }>();
   for (const id of orden) {
     const dz = demandasZapata(q, id);
     if (!dz.valido) return dz;
@@ -253,7 +288,7 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
     const pedido = pedidos.has(id);
     const proponer = !!op.proponer && pedido && !op.soloViga && !(op.conservar && completa(zapatas?.[id]));
     // Lo que descargan en él las centradoras que le llegan
-    const descargas: NonNullable<CentradoraZapata["descarga"]>[] = [];
+    const descargas: DescargaCentradora[] = [];
     const info: NonNullable<ZapataComprobada["descargas"]> = [];
     const sinDescarga: string[] = [];
     for (const e of llegan.get(id) ?? []) {
@@ -262,7 +297,8 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
         sinDescarga.push(e);
         continue;
       }
-      descargas.push(d);
+      const casos = hechos.get(e)?.casos?.get(id);
+      descargas.push(casos ? { ...d, casos } : d);
       const vs = Object.values(d.geo).flat();
       if (vs.length) info.push({ de: e, minima: Math.min(...vs), maxima: Math.max(...vs) });
     }
@@ -299,7 +335,8 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
     } else c = comprobarZapata(D, previa, d, otros);
     if (sinDescarga.length)
       c = { ...c, cumple: false, pendientes: [...c.pendientes, { motivo: `no se conoce lo que descarga en su pilar la viga centradora de ${sinDescarga.join(", ")} (${enCiclo.has(id) ? "las centradoras forman un ciclo" : "su zapata no tiene dimensiones o no se comprueba"})` }] };
-    hechos.set(id, { D: dz.valor, ...(zapata ? { zapata } : {}), c });
+    // CO5-j6: lo que su zapata, si es excéntrica, descarga en cada pilar interior, por caso base
+    hechos.set(id, { D: dz.valor, ...(zapata ? { zapata } : {}), c, casos: completa(zapata) && zapata.centradoras?.length ? descargasPorCaso(D, zapata, d, otros) : null });
     if (!pedido) continue;
     resumen.llamadas += c.llamadas;
     const m = manda(c);

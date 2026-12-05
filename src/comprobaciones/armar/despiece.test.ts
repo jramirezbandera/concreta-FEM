@@ -1,10 +1,10 @@
 /**
  * CO6-g (`docs/fem3d/comprobaciones.md` §8.12): el despiece de los refuerzos y de las zonas de cercos
  * de una losa. Las zonas que piden refuerzo se alargan con su anclaje, se unen si casi forman un
- * rectángulo, se cortan donde se pisan y llevan sus puntas a 5 cm.
+ * rectángulo o si alargadas se pisan (las de cercos, ésas se cortan) y llevan sus puntas a 5 cm.
  */
 import { describe, expect, it } from "vitest";
-import { despiece, HOLGURA_UNION_CERCOS, LARGO_MINIMO, LARGO_MINIMO_CERCOS, MODULO_LARGO, type PiezaDespiece, type Rectangulo } from "./losas.ts";
+import { despiece, HOLGURA_UNION, HOLGURA_UNION_CERCOS, LARGO_MINIMO, LARGO_MINIMO_CERCOS, MODULO_LARGO, type PiezaDespiece, type Rectangulo } from "./losas.ts";
 
 const pieza = (s: [number, number], t: [number, number], limite: [number, number] = [-100, 100], id = ""): PiezaDespiece<string> => ({ nucleo: { s, t }, limite, estaciones: [id] });
 const enModulo = (v: number) => Math.abs(v / MODULO_LARGO - Math.round(v / MODULO_LARGO)) < 1e-6;
@@ -48,21 +48,33 @@ describe("CO6-g: el despiece de los refuerzos de una losa", () => {
     expect(distintos.map((x) => x.caja.s)).toEqual([[1.5, 8.5], [1.5, 3.5]]);
   });
 
-  it("dos vanos seguidos que al alargarse se pisan se cortan a mitad del hueco entre sus zonas, y ninguno pisa a otro", () => {
-    // Un vano ancho y otro estrecho, a 0,43 m: el rectángulo común cubriría mucho más que los dos
-    const r = despiece([pieza([-7.68, -6.18], [12.88, 15.04]), pieza([-5.75, -1.43], [4, 15.04])], () => 0.7, LARGO_MINIMO);
+  it("dos vanos seguidos que al alargarse se pisan son un solo refuerzo continuo: cortarlos los dejaba sin anclaje (CO6-g)", () => {
+    // Un vano ancho y otro estrecho, a 0,43 m: con 0,70 de decalaje y anclaje por punta se pisan. Antes se
+    // cortaban a mitad del hueco y cada barra se quedaba con 0,2 m más allá de su zona en vez de 0,70.
+    const r = despiece([pieza([-7.68, -6.18], [12.88, 15.04], undefined, "a"), pieza([-5.75, -1.43], [4, 15.04], undefined, "b")], () => 0.7, LARGO_MINIMO);
+    expect(r).toHaveLength(1);
+    expect(r[0]!.caja).toEqual({ s: [-8.4, -0.7], t: [4, 15.04] });
+    expect(r[0]!.pieza.estaciones).toEqual(["a", "b"]);
+    // Con el hueco mayor que el decalaje y el anclaje de las dos, no se pisan: cada uno el suyo
+    const lejos = despiece([pieza([-7.68, -6.18], [12.88, 15.04]), pieza([-4.7, -1.43], [4, 15.04])], () => 0.7, LARGO_MINIMO);
+    expect(lejos).toHaveLength(2);
+    expect(pisan(lejos[0]!.caja, lejos[1]!.caja)).toBe(false);
+  });
+
+  it("si unirlos cruzaría un hueco de la losa, se siguen cortando a mitad del hueco entre sus zonas, y las zonas de cercos también", () => {
+    // Cada uno, en su trozo de losa (límites distintos): la unión saldría de la losa de los dos
+    const r = despiece([pieza([1, 2.5], [0, 1], [0, 3]), pieza([3.2, 5], [0, 1], [2.9, 8])], () => 0.7, LARGO_MINIMO);
     expect(r).toHaveLength(2);
     expect(pisan(r[0]!.caja, r[1]!.caja)).toBe(false);
-    // El corte, entre las dos zonas y en el módulo
-    expect(r[0]!.caja.s[1]).toBe(r[1]!.caja.s[0]);
-    expect(r[0]!.caja.s[1]).toBeGreaterThanOrEqual(-6.18);
-    expect(r[0]!.caja.s[1]).toBeLessThanOrEqual(-5.75);
-    expect(enModulo(r[0]!.caja.s[1])).toBe(true);
-    // Las otras puntas, con su anclaje
-    expect(r[0]!.caja.s[0]).toBeCloseTo(-8.4, 9);
-    expect(r[1]!.caja.s[1]).toBeCloseTo(-0.7, 9);
-    // Cada zona sigue cubierta por su rectángulo
-    for (const { caja, pieza: p } of r) {
+    // Las zonas de cercos (`cortar`), a mitad del hueco y en el módulo
+    const c = despiece([pieza([-7.68, -6.18], [12.88, 15.04]), pieza([-5.75, -1.43], [4, 15.04])], () => 0.7, LARGO_MINIMO, HOLGURA_UNION, true);
+    expect(c).toHaveLength(2);
+    expect(pisan(c[0]!.caja, c[1]!.caja)).toBe(false);
+    expect(c[0]!.caja.s[1]).toBe(c[1]!.caja.s[0]);
+    expect(c[0]!.caja.s[1]).toBeGreaterThanOrEqual(-6.18);
+    expect(c[0]!.caja.s[1]).toBeLessThanOrEqual(-5.75);
+    expect(enModulo(c[0]!.caja.s[1])).toBe(true);
+    for (const { caja, pieza: p } of c) {
       expect(caja.s[0]).toBeLessThanOrEqual(p.nucleo.s[0] + 1e-9);
       expect(caja.s[1]).toBeGreaterThanOrEqual(p.nucleo.s[1] - 1e-9);
     }
@@ -76,8 +88,8 @@ describe("CO6-g: el despiece de los refuerzos de una losa", () => {
 
   it("las zonas de cercos: sin anclaje, con su largo mínimo, y se unen con más holgura", () => {
     const zonas = [pieza([7.62, 7.88], [11.45, 13.61]), pieza([7.88, 8.13], [12.89, 13.61])];
-    expect(despiece(zonas, () => 0, LARGO_MINIMO_CERCOS)).toHaveLength(2);
-    const r = despiece(zonas, () => 0, LARGO_MINIMO_CERCOS, HOLGURA_UNION_CERCOS);
+    expect(despiece(zonas, () => 0, LARGO_MINIMO_CERCOS, HOLGURA_UNION, true)).toHaveLength(2);
+    const r = despiece(zonas, () => 0, LARGO_MINIMO_CERCOS, HOLGURA_UNION_CERCOS, true);
     expect(r).toHaveLength(1);
     expect(r[0]!.caja).toEqual({ s: [7.6, 8.15], t: [11.45, 13.61] });
     const [sola] = despiece([pieza([3.07, 3.32], [8.55, 9.28])], () => 0, LARGO_MINIMO_CERCOS, HOLGURA_UNION_CERCOS);

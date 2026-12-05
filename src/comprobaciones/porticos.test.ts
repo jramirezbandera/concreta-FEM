@@ -13,6 +13,7 @@ import { Consultas } from "../compilador/consultas.ts";
 import type { CargaFisica, ModeloFisico, Viga } from "../compilador/fisico.ts";
 import { calcular } from "../motor/calcular.ts";
 import { iniciarNucleo } from "../nucleo/index.ts";
+import { COT_THETA_CORTANTE } from "./concreta/data/factors.ts";
 import { datosDespiece, porticoDe, porticosDe } from "./porticos.ts";
 
 function consultas(f: ModeloFisico): Consultas {
@@ -119,6 +120,8 @@ describe("CO6: los pórticos de las vigas", () => {
     const p = porticoDe(q, "F1-X0")!;
     const d = datosDespiece(p);
     expect(d).toMatchObject({ recubrimiento: 30, cotTheta: 2 });
+    // CO6-h (decisión del usuario, 2026-12-05): el decalaje, con el mismo θ con el que el módulo de vigas comprueba el cortante
+    expect(d.cotTheta).toBe(COT_THETA_CORTANTE);
     expect(Object.keys(d.anclajes)).toEqual(p.vanos.map((v) => v.clave));
     // HA-25 y B500: fbd = 2,25·(0,7·fctm/1,5) con fctm = 0,3·25^(2/3); lb = Ø/4·fyd/fbd (≈ 40 Ø), y arriba, entre 0,7
     const fbd = 2.25 * ((0.7 * 0.3 * 25 ** (2 / 3)) / 1.5);

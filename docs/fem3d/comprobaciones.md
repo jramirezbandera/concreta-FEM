@@ -723,7 +723,7 @@ Lo primero de la lista de mejoras visuales que eligió el usuario tras §8.11: q
 - **CO6-9:** las filas de la ficha de una losa repetían clave (varias filas con el mismo id, una por grupo de sección) y React lo avisaba miles de veces. Corregido.
 - **CO6-10:** el refuerzo de una zona es el mismo en toda ella, el que pide su peor estación. Con zonas mayores (unidas, con anclaje) eso cuesta más acero: en L-CUB, una zona de vano de 8,1 × 11,5 m lleva un Ø25 por nervio entera. Escalonar el refuerzo dentro de una zona es lo siguiente que ahorraría acero.
 
-**Decisiones, de Claude, por confirmar por el usuario (CO6-g):** el decalaje igual al canto de la losa; el mínimo de 1 m (0,5 m en los cercos); unir hasta 1,2 veces lo que cubren (2 en los cercos); en los ábacos, el ábaco entero; cortar sin solape los que se pisan; 5 cm.
+**Decisiones, de Claude, por confirmar por el usuario (CO6-g):** el decalaje igual al canto de la losa; el mínimo de 1 m (0,5 m en los cercos); unir hasta 1,2 veces lo que cubren (2 en los cercos); en los ábacos, el ábaco entero; cortar sin solape los que se pisan; 5 cm. **Cortar sin solape, cambiado por el usuario el 2026-12-05:** los refuerzos que alargados se pisan se unen en uno continuo (§8.40).
 
 **No hecho:** partir un refuerzo en dos con el ratón; enganchar las asas a los nervios, a los ábacos o a las caras de las vigas (van a 5 cm); los solapes y las patillas.
 
@@ -780,7 +780,7 @@ En la vivienda sólo se encadenan VPG-2 y Z-CUB-S-2 (14,10 m, cuatro vanos); enc
 - **CO6-12:** en una viga plana de 30, la patilla de un Ø16 en un apoyo de 30 pide 35 cm y caben 24: se avisa (en la vivienda, una vez).
 - **CO6-13:** cuando una viga apoya en otra, su apoyo se llama como esa viga, y la barra se ancla en su ancho como en un pilar.
 
-**Decisiones, de Claude, por confirmar por el usuario (CO6-h):** el anclaje básico entero (sin reducirlo por el acero que sobra) y a 5 cm; el decalaje con cot θ = 2; la inferior anclada entera también en los apoyos interiores (la norma pide allí 10 Ø, pero con el sismo esa cara puede traccionar); la patilla; la corrida pasante hasta 12 m; lo común que pasa sobre el apoyo; y, para encadenar, 10°, 5 cm y 0,6 m.
+**Decisiones, de Claude, por confirmar por el usuario (CO6-h):** el anclaje básico entero (sin reducirlo por el acero que sobra) y a 5 cm; el decalaje con cot θ = 2 (el del cortante: decidido por el usuario el 2026-12-05, §8.40); la inferior anclada entera también en los apoyos interiores (la norma pide allí 10 Ø, pero con el sismo esa cara puede traccionar); la patilla; la corrida pasante hasta 12 m; lo común que pasa sobre el apoyo; y, para encadenar, 10°, 5 cm y 0,6 m.
 
 **No hecho:** cortar las barras por la envolvente de momentos (CO6-11); los solapes de una barra de más de 12 m (se avisa); dos capas; mover una barra con el ratón; el despiece en `fem` (hoy sólo está en la app); y los planos.
 
@@ -1328,7 +1328,7 @@ El recubrimiento es el de las zapatas (`recubrimientoZapatas`). La flecha no se 
 
 - **CO5-j4:** el axil de atado es la fuerza horizontal total de la base en la combinación sísmica (no sólo la parte del sismo), del mayor de los dos pilares.
 - **CO5-j5:** la compresión de atado, sin pandeo.
-- **CO5-j6:** las descargas de todas las centradoras que llegan a un pilar se suman con sus extremos (con el sismo, los signos pésimos de cada una a la vez): del lado seguro, y es lo que deja sin propuesta a las medianeras del edificio con sismo.
+- **CO5-j6:** las descargas de todas las centradoras que llegan a un pilar se suman con sus extremos (con el sismo, los signos pésimos de cada una a la vez): del lado seguro, y es lo que deja sin propuesta a las medianeras del edificio con sismo. **Cambiada por el usuario el 2026-12-05:** se suman caso a caso y se combinan con la carga del pilar (§8.40).
 - **CO5-j7:** la tabla de secciones y la preferencia por barras de hasta Ø20.
 - **CO5-j8:** el recubrimiento, el de las zapatas, y el armado corrido (sin refuerzo junto a la zapata excéntrica).
 - **CO5-j9:** la centradora se comprueba desde la cara de la zapata excéntrica; dentro de ella no (la arma la zapata).
@@ -1413,7 +1413,28 @@ De la prueba de uso del usuario con la vivienda: «las da de 40 cm de espesor, l
 
 **Validación:** `src/editor/baseLosa.test.ts`, `losas.test.ts` (la base desde Ø10, la base fija conservada y que cumple, «sólo lo que falta», la base bajo la mínima), `armar/vigas.test.ts` (la tabla de cercos) y `app/src/test/formulario.test.tsx` (la ficha: los diámetros, lo que falta, la operación y «Que la proponga el programa»). Pasan las pruebas de comprobaciones, editor y agente (1 752). En la app, con la vivienda: la base 1Ø12 por nervio escrita en L-CUB-S se conserva al entrar en Comprobación, que propone sus refuerzos, cercos y ábacos. No llega a la mínima superior (1,78) y la losa no cumple, que es lo esperado. Sin pasar los bancos de Chrome.
 
-**Quedan, de las decisiones repasadas el mismo día:** CO6-g (cortar sin solape dos refuerzos que se pisan), CO5-j6 (las descargas de las centradoras, sumadas por combinación) y el θ del decalaje de CO6-h, propuestos por Claude y sin decidir.
+**Quedan, de las decisiones repasadas el mismo día:** CO6-g (cortar sin solape dos refuerzos que se pisan), CO5-j6 (las descargas de las centradoras, sumadas por combinación) y el θ del decalaje de CO6-h, propuestos por Claude. Decididos por el usuario y hechos en §8.40.
+
+### 8.40 CO6-g, CO5-j6 y CO6-h: unir los refuerzos que se pisan, las descargas por caso base y el θ del decalaje (2026-12-05)
+
+**Decidido por el usuario** («haz los tres cambios pendientes que me propusiste»), al repasar las decisiones de CO2, CO3, CO5 y CO6 (§8.39).
+
+**CO6-g, los refuerzos de las losas que se pisan se unen** (`despiece` en `armar/losas.ts`). Dos refuerzos de la misma armadura que, alargados con su decalaje y su anclaje, se pisan (sus zonas, a menos de la suma de lo que se alargan las dos: unas dos veces el decalaje más el anclaje) eran los que se cortaban a mitad del hueco entre sus zonas: cada barra se quedaba con la mitad del hueco más allá de su zona, menos que su anclaje. Ahora son un solo refuerzo continuo, el rectángulo que envuelve los dos, con el diámetro que pida su peor estación. Siguen cortándose sólo dos que, unidos, cruzarían un hueco de la losa (cada uno en un trozo, CO6-k), y las zonas de cercos (`cortar`), que no se anclan.
+
+- **Lo que cambia:** nada en las referencias de CO3 y CO4, que salen idénticas byte a byte. En ellas hay un solo corte, en la vivienda, entre dos refuerzos de trozos de losa distintos (unidos cruzarían el borde de la losa), que se sigue cortando; y la unión nueva no entra tampoco en las losas del muestrario, el núcleo y la vivienda de los ejemplos de la app. Es un caso poco frecuente: dos vanos seguidos cuyas zonas no se unen por la holgura de 1,2 (muy distintas en ancho) y quedan cerca.
+- **Lo que cuesta donde entra:** el rectángulo común cubre más que los dos (en la prueba, un vano ancho y otro estrecho a 0,43 m: 1,29 veces). El juez sigue siendo la comprobación del armado entero.
+
+**CO5-j6, la descarga de las centradoras, por caso base** (`descargasPorCaso` en `comprobar/zapatas.ts`; `conDescargas` en `zapatas.ts`; `porCaso` y `cargasCon` en `demandas/zapatas.ts`). La descarga que una centradora da a su pilar interior es la del equilibrio del módulo de zapatas, ΔN = (R·e₀ − M)/ℓ con R = (N − M/ℓ)/(1 − e₀/ℓ) (en una esquina, con las dos vigas): lineal en (N, Mx, My) del pilar de la zapata excéntrica y sin término constante. Así que se calcula caso base a caso base (las mismas cuentas que el módulo, que no exporta su `equilibrio`, contrastadas con su `dN` combinación a combinación a 1e-9), y la zapata del pilar interior se comprueba, además de con su carga entera, con su axil menos la suma de las descargas de todas sus centradoras, **caso a caso, antes de combinar**: con el sismo, la parte estática y una sola amplitud combinada modo a modo (VS-o), como cualquier esfuerzo. Antes se sumaban, por combinación, la mínima y la máxima de cada centradora, que con el sismo son pésimas no simultáneas: la suma de amplitudes nunca es menor que la amplitud de la suma, así que lo de antes quitaba más axil del que puede quitar.
+
+- **Una zapata excéntrica que recibe a su vez descargas** (una medianera con las centradoras de sus dos esquinas, que tiene la suya al pilar interior) pasa la suya con su axil ya descargado, el estado de verdad. Antes, con la mínima y la máxima de sus cargas con y sin las descargas que recibía.
+- **Las demandas hechas a mano, sin casos base** (las de las pruebas), siguen sumando por combinación.
+- **Medido** (`validacion/co/medirCentradoras.ts`, el edificio de 3 × 3 de CO5, A/B con un árbol de trabajo en el commit anterior):
+  - con viento, las mismas propuestas y los mismos aprovechamientos (de 628 a 600 llamadas al módulo: la medianera pasa una sola descarga, no la de con y la de sin);
+  - con el sismo del programa, antes 4 de 9 zapatas sin propuesta (las cuatro medianeras: «las vigas centradoras no equilibran la zapata», con las dos descargas pésimas de sus esquinas, 124 kN cada una) y la central sin comprobar (no se conocía lo que le descargaban); ahora las 9 zapatas y las 12 centradoras se proponen y cumplen (medianeras de 1,80 × 2,65 × 0,60; la central, de 2,25 × 2,25 × 0,50 con 84 kN de cada una de sus cuatro centradoras; `out_medirCentradorasSismo.txt`).
+
+**CO6-h, el θ del decalaje, el mismo que el del cortante.** Ya lo era: el despiece de las vigas toma `COT_THETA_CORTANTE` (cot θ = 2) de los datos del módulo de vigas, el mismo con el que `calcRcShear` comprueba el cortante, y las vigas de cimentación, también. No cambia nada; la prueba de los pórticos lo exige.
+
+**Validación:** `armar/despiece.test.ts` (dos vanos que se pisan, uno continuo; con el hueco mayor, cada uno el suyo; si unirlos cruzaría un hueco de la losa, cortados; y las zonas de cercos, cortadas), `vigasAtado.test.ts` (la descarga por caso base, combinada, es la del módulo en cada combinación; la carga del pilar interior con ella, a mano; con el sismo, nunca quita más axil que la suma de las pésimas, y sin él, lo mismo que antes) y `porticos.test.ts` (el θ). Pasan las pruebas de comprobaciones, del worker de comprobaciones, del editor y del agente, salvo la de los factores por dos ficheros nuevos de los muros (MU2), de otra sesión. Sin pasar los bancos de Chrome.
 
 ## 9. Fuera de esta fase
 

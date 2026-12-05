@@ -32,7 +32,7 @@
  * zapata (N ≤ 0 en una combinación) también: el módulo sólo conoce la compresión.
  */
 import { isolatedFootingDefaults, type IsolatedFootingInputs, type TipoZapata } from "../concreta/data/defaults.ts";
-import { calcIsolatedFooting, type IsolatedFootingResult } from "../concreta/lib/calculations/isolatedFooting.ts";
+import { calcIsolatedFooting, posicionPilar, vigasActivas, type IsolatedFootingResult } from "../concreta/lib/calculations/isolatedFooting.ts";
 import type { CheckRow, CheckStatus } from "../concreta/lib/calculations/types.ts";
 import { DATOS_ARMADO, tipoZapata, type DatosArmado, type ParrillaZapata, type Zapata } from "../armado.ts";
 import type { CargaZapata, DemandasZapata } from "../demandas/zapatas.ts";
@@ -320,6 +320,45 @@ export function centradorasDe(D: DemandasZapata, z: Zapata, o: Orientacion, otro
     lista.push({ pilar: id, direccion, luz: porU ? du : dv, angulo: ang });
   }
   return { vigas, lista, pendientes };
+}
+
+/**
+ * CO5-j6: lo que descarga cada viga centradora de una zapata en su pilar interior, por caso base (kN;
+ * positivo lo levanta), por el pilar al que va. Son las cuentas del equilibrio del módulo
+ * (`equilibrio` de `isolatedFooting.ts`, que no se exporta): R = (N − My/ℓx − Mx/ℓy)/(1 − ex0/ℓx −
+ * ey0/ℓy), ΔNx = (R·ex0 − My)/ℓx y ΔNy = (R·ey0 − Mx)/ℓy, con la carga del pilar en los ejes del módulo
+ * (`cargaModulo`). Es lineal en (N, Mx, My) y sin término constante (no lleva el peso de la zapata):
+ * la descarga de una combinación es la combinación de las de sus casos base, y la de varias vigas en
+ * un pilar, su suma caso a caso, que se combina con las cargas de ese pilar (`conDescargas`). Contrastada
+ * con el `dN` del módulo en `vigasAtado.test.ts`. Null si las demandas no tienen casos base o si la
+ * zapata no se le puede dar al módulo (sus pendientes lo dicen).
+ */
+export function descargasPorCaso(D: DemandasZapata, z: ZapataCompleta, d: DatosZapata, otros: readonly OtroPilar[]): Map<string, Float64Array> | null {
+  if (!D.porCaso || D.cx <= 0 || D.cy <= 0) return null;
+  const o = orientacion(z);
+  const cen = centradorasDe(D, z, o, otros);
+  if (cen.pendientes.length || !cen.lista.length) return null;
+  const e0 = entradaBase(D, z, d, o, cen.vigas);
+  const { cx, cy } = posicionPilar(e0);
+  const vigas = vigasActivas(e0);
+  const [luzX, luzY] = [e0.luzX ?? 0, e0.luzY ?? 0];
+  const [ex0, ey0] = [-cx, -cy];
+  const den = 1 - (vigas.x ? ex0 / luzX : 0) - (vigas.y ? ey0 / luzY : 0);
+  const v = D.porCaso(z.h);
+  const nb = v.length / 6;
+  const r = new Map<string, Float64Array>();
+  const de = (k: "x" | "y") => cen.lista.find((y) => (o.cambia ? (k === "x" ? "y" : "x") : k) === y.direccion);
+  const [px, py] = [vigas.x ? de("x") : undefined, vigas.y ? de("y") : undefined];
+  const [dx, dy] = [px ? new Float64Array(nb) : null, py ? new Float64Array(nb) : null];
+  for (let k = 0; k < nb; k++) {
+    const m = cargaModulo({ comb: "", situacion: "GEO", Hx: v[6 * k]!, Hy: v[6 * k + 1]!, N: v[6 * k + 2]!, Mx: v[6 * k + 3]!, My: v[6 * k + 4]! }, o);
+    const R = (m.N - (vigas.x ? m.My / luzX : 0) - (vigas.y ? m.Mx / luzY : 0)) / den;
+    if (dx) dx[k] = (R * ex0 - m.My) / luzX;
+    if (dy) dy[k] = (R * ey0 - m.Mx) / luzY;
+  }
+  if (px && dx) r.set(px.pilar, dx);
+  if (py && dy) r.set(py.pilar, dy);
+  return r;
 }
 
 const reducidas = new WeakMap<object, Map<string, { geo: CargaZapata[]; elu: CargaZapata[] }>>();

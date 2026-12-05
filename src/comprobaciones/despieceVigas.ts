@@ -54,7 +54,7 @@ export const UNION_BARRAS = 0.1;
 export interface DatosDespiece {
   /** Hasta el cerco, mm. */
   recubrimiento: number;
-  /** cot θ de las bielas del cortante, para el decalaje. */
+  /** cot θ de las bielas del cortante, para el decalaje: el del módulo de vigas (`COT_THETA_CORTANTE`), con el que se comprueba el cortante (CO6-h). */
   cotTheta: number;
   /** El acero de las barras, MPa (para el área capaz, `capacidadVigas.ts`; sin él, B500). */
   fyk?: number;

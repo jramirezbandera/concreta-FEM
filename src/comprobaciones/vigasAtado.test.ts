@@ -10,6 +10,8 @@
  * - Lo propuesto cumple y, con un puesto menos en cualquier armadura, no.
  * - La zapata del pilar interior, «con y sin» la descarga: nunca sale mejor que sin centradoras, y sus
  *   cargas son las suyas más las descargadas.
+ * - CO5-j6: la descarga por caso base, combinada, es la del módulo; con el sismo, el pilar interior y
+ *   sus descargas van con una sola amplitud, y nunca le quitan más axil que la suma de las pésimas.
  * - En el edificio: todas las centradoras se proponen y cumplen; lo propuesto, comprobado como del
  *   proyecto, da lo mismo; sin su viga en el proyecto, se dice; las de atado y el aviso de las dos
  *   direcciones, con el sismo.
@@ -28,8 +30,8 @@ import { calcular } from "../motor/calcular.ts";
 import { iniciarNucleo } from "../nucleo/index.ts";
 import { erroresVigaCimentacion, type ArmadoVanoViga, type VigaCimentacion } from "./armado.ts";
 import { tablaBarras, tablaCercos } from "./armar/vigas.ts";
-import { comprobarZapata, datosZapata, type ZapataCompleta } from "./comprobar/zapatas.ts";
-import type { CargaZapata } from "./demandas/zapatas.ts";
+import { comprobarZapata, datosZapata, descargasPorCaso, type ZapataCompleta } from "./comprobar/zapatas.ts";
+import { demandasZapata, type CargaZapata } from "./demandas/zapatas.ts";
 import { getBarArea } from "./concreta/data/rebar.ts";
 import { getConcrete, getFyd } from "./concreta/data/materials.ts";
 import { comprobarVigaCimentacion, datosAtado, proponerVigaCimentacion, vanoDe, type DemandasVigaCimentacion } from "./vigasAtado.ts";
@@ -171,6 +173,70 @@ describe("CO5-j: la zapata del pilar interior, con y sin la descarga", () => {
     // El vuelco y el deslizamiento, peores con el pilar descargado
     for (const id of ["overturn-x", "sliding"]) expect(con.filas.find((x) => x.id === id)!.aprovechamiento).toBeGreaterThan(sin.filas.find((x) => x.id === id)!.aprovechamiento);
   });
+});
+
+describe("CO5-j6: la descarga, por caso base y combinada con la carga del pilar interior", () => {
+  it("es la del módulo: combinada con los factores de cada combinación da su descarga (con el pilar y la zapata girados)", () => {
+    const q = consultas(edificioZapatas());
+    const D2 = demandasZapata(q, "P2");
+    const D5 = demandasZapata(q, "P5");
+    if (!D2.valido || !D5.valido) throw new Error("demandas");
+    const otros = [{ id: "P5", punto: [D5.valor.punto[0], D5.valor.punto[1]] as [number, number] }];
+    const z: ZapataCompleta = { ...ZAPATAS_BORDE.P2!, B: 2.2, L: 3.1, h: 0.8, inferior: { x: { diametro: 16, separacion: 150 }, y: { diametro: 16, separacion: 150 } } };
+    const c = comprobarZapata(D2.valor, z, DATOS, otros);
+    const casos = descargasPorCaso(D2.valor, z, DATOS, otros)!.get("P5")!;
+    const d = c.centradoras.find((x) => x.pilar === "P5")!.descarga!;
+    const combs = q.combinaciones({ situaciones: ["GEO", "ELU-PT"] });
+    if (!combs.valido) throw new Error("combinaciones");
+    let vistas = 0;
+    for (const cb of combs.valor) {
+      const v = d[cb.situacion === "GEO" ? "geo" : "elu"][cb.id];
+      if (!v) continue;
+      vistas++;
+      const x = q.combinar(casos, 1, cb.factores)[0]!;
+      expect(v[0], cb.id).toBeCloseTo(x, 9);
+      expect(v[1], cb.id).toBeCloseTo(x, 9);
+    }
+    expect(vistas).toBeGreaterThan(10);
+    // Las cargas del pilar interior con la descarga: su axil, caso a caso, menos el de la viga
+    const con = conDescargas(D5.valor, [{ ...d, casos }]).cargas(0.7);
+    const sin = D5.valor.cargas(0.7);
+    expect(con.geo.slice(0, sin.geo.length)).toEqual(sin.geo);
+    sin.geo.forEach((x, i) => {
+      const y = con.geo[sin.geo.length + i]!;
+      expect(y.comb).toBe(x.comb);
+      expect(y.N).toBeCloseTo(x.N - d.geo[x.comb]![0], 9);
+      expect([y.Mx, y.My, y.Hx, y.Hy]).toEqual([x.Mx, x.My, x.Hx, x.Hy]);
+    });
+  }, 120_000);
+
+  it("con el sismo, una sola amplitud para el pilar y sus descargas: nunca más descarga que sumando las pésimas de cada viga", () => {
+    const q = consultas(edificioZapatas({ sismo: true }));
+    const D2 = demandasZapata(q, "P2");
+    if (!D2.valido) throw new Error("demandas");
+    const ida = (e: "P1" | "P3") => {
+      const De = demandasZapata(q, e);
+      if (!De.valido) throw new Error("demandas");
+      const otros = [{ id: "P2", punto: [D2.valor.punto[0], D2.valor.punto[1]] as [number, number] }, { id: e === "P1" ? "P4" : "P6", punto: [6, e === "P1" ? 0 : 12] as [number, number] }];
+      const z: ZapataCompleta = { ...ZAPATAS_BORDE[e]!, B: 1.95, L: 2.05, h: 0.8, inferior: { x: { diametro: 12, separacion: 100 }, y: { diametro: 16, separacion: 200 } } };
+      const c = comprobarZapata(De.valor, z, DATOS, otros);
+      return { ...c.centradoras.find((x) => x.pilar === "P2")!.descarga!, casos: descargasPorCaso(De.valor, z, DATOS, otros)!.get("P2")! };
+    };
+    const ds = [ida("P1"), ida("P3")];
+    const nueva = conDescargas(D2.valor, ds).cargas(0.8);
+    const vieja = conDescargas(D2.valor, ds.map(({ casos: _c, ...d }) => d)).cargas(0.8);
+    const sin = D2.valor.cargas(0.8);
+    // Las descargadas: en cada combinación sísmica, la menor compresión no baja de la de antes
+    const menor = (l: readonly { comb: string; N: number }[], comb: string) => Math.min(...l.filter((x) => x.comb === comb).map((x) => x.N));
+    let sismicas = 0;
+    for (const comb of new Set(sin.geo.filter((x) => x.pesimos).map((x) => x.comb))) {
+      sismicas++;
+      expect(menor(nueva.geo, comb), comb).toBeGreaterThanOrEqual(menor(vieja.geo, comb) - 1e-9);
+    }
+    expect(sismicas).toBeGreaterThan(0);
+    // Y sin sismo, lo mismo que antes (la mínima y la máxima de una combinación lineal son la misma)
+    for (const comb of new Set(sin.geo.filter((x) => !x.pesimos).map((x) => x.comb))) expect(menor(nueva.geo, comb), comb).toBeCloseTo(menor(vieja.geo, comb), 9);
+  }, 120_000);
 });
 
 describe("CO5-j: las vigas de cimentación de un proyecto", () => {
