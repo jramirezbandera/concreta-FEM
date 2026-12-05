@@ -7,6 +7,8 @@
  */
 import { Fragment, type ReactNode } from "react";
 import type { Extremo } from "../../../src/agente/consultas.ts";
+import type { FilaViga } from "../../../src/visor/datos.ts";
+import { TablaEnColumnas } from "../componentes/TablaEnColumnas.tsx";
 import { filaElegible } from "../componentes/comunes.tsx";
 import { fmt } from "../fmt.ts";
 import { TITULO_PESIMOS } from "./Ternas.tsx";
@@ -121,5 +123,75 @@ export function TablaExtremos({
         ))}
       </tbody>
     </table>
+  );
+}
+
+/**
+ * El cuadro de las vigas de una planta (Resultados · Vigas), como el de pilares: un grupo por vano (todos
+ * de la misma altura, para que la tabla se pinte sólo con lo que se ve), con su viga y sus apoyos, y una
+ * fila por extremo con los demás esfuerzos de su combinación.
+ */
+export function TablaVigas({ filas, activa, onFila }: { filas: readonly FilaViga[]; activa?: (viga: string) => boolean; onFila?: (viga: string) => void }) {
+  const izquierda = { textAlign: "left" } as const;
+  return (
+    <TablaEnColumnas filasMinimas={2} virtual>
+      <table className="tb">
+        <thead>
+          <tr>
+            <th style={izquierda}>Viga</th>
+            <th style={izquierda} title="El extremo de la fila, dónde está y su combinación">
+              Extremo
+            </th>
+            {COLUMNAS_VANO.map((c) => (
+              <th key={c.c}>{c.nombre}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {filas.flatMap((f) =>
+            f.vanos.map((va, i) => {
+              const on = !!activa?.(f.viga);
+              return (
+                <Fragment key={`${f.viga}#${i}`}>
+                  {FILAS_VANO.map((fe, j) => {
+                    const x = va.extremos[fe.k];
+                    return (
+                      <tr key={fe.k} data-extremo={fe.k} className={onFila ? "clic" : undefined} data-on={on || undefined} {...(onFila ? (j === 0 ? filaElegible(() => onFila(f.viga), on) : { onClick: () => onFila(f.viga) }) : {})}>
+                        {j === 0 && (
+                          <td className="et" rowSpan={FILAS_VANO.length}>
+                            {f.viga}
+                            {f.vanos.length > 1 ? ` · vano ${i + 1}` : ""}
+                            <small>{f.seccion}</small>
+                            <small style={{ whiteSpace: "nowrap" }}>
+                              {fmt(va.hasta - va.desde, 2)} m · {va.apoyos.map((a) => a ?? "libre").join(" – ")}
+                            </small>
+                            {va.torsionEquilibrio && <small>torsión de equilibrio</small>}
+                          </td>
+                        )}
+                        <td className="et" title={fe.title}>
+                          {fe.nombre}
+                          <small style={{ whiteSpace: "nowrap" }}>
+                            {x?.comb ?? ""}
+                            {x?.pesimos && (
+                              <span title={TITULO_PESIMOS} aria-label={`, ${TITULO_PESIMOS.toLowerCase()}`}>
+                                {" "}±
+                              </span>
+                            )}
+                          </small>
+                        </td>
+                        {COLUMNAS_VANO.map((c) => {
+                          const v = !x ? null : c.c === fe.c ? x.v : (x.esfuerzos?.[c.c] ?? null);
+                          return <td key={c.c}>{v === null ? "—" : c.c === fe.c ? <b>{fmt(v, 1)}</b> : fmt(v, 1)}</td>;
+                        })}
+                      </tr>
+                    );
+                  })}
+                </Fragment>
+              );
+            }),
+          )}
+        </tbody>
+      </table>
+    </TablaEnColumnas>
   );
 }

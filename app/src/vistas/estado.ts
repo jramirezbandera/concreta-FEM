@@ -25,8 +25,14 @@ export const vistasDe = (d: Disposicion): number => DISPOSICIONES.find((x) => x.
 
 export interface EstadoVista {
   tipo: TipoVista;
-  /** La planta que se ve (planta) o la que se resalta (3D). */
+  /** La planta que se ve en planta (y la del modo: el cuadro de la planta, etc.). */
   planta: string | null;
+  /**
+   * La planta que aísla o resalta el 3D; por defecto, ninguna (todas). Es aparte de la de la planta:
+   * al pasar a 3D no se aísla la que se miraba en planta, y al volver a la planta se vuelve a ella.
+   * Se quita al entrar en otro espacio o modo (`sinPlantas3D`).
+   */
+  planta3d?: string | null;
   /** El eje del alzado. */
   eje: string | null;
   /** Qué dibuja una planta en Modelo. */
@@ -97,6 +103,8 @@ export interface Vistas extends EstadoVistas {
   abrirAlzado: (eje: string) => void;
   /** I3: deja la vista activa como una vista guardada (con su cámara). */
   abrirGuardada: (g: VistaGuardada) => void;
+  /** Quita la planta aislada de los 3D (al entrar en otro espacio o modo). */
+  sinPlantas3D: () => void;
 }
 
 /** Los filtros de una vista, sin lo vacío, para guardarlos (I3). */
@@ -120,7 +128,8 @@ export function aGuardada(v: EstadoVista, nombre: string, camara: unknown): Vist
   return {
     nombre,
     tipo: v.tipo,
-    ...(v.planta && v.tipo !== "alzado" ? { planta: v.planta } : {}),
+    ...(v.tipo === "planta" && v.planta ? { planta: v.planta } : {}),
+    ...(v.tipo === "3d" && v.planta3d ? { planta: v.planta3d } : {}),
     ...(v.eje && v.tipo === "alzado" ? { eje: v.eje } : {}),
     ...(v.tipo === "planta" ? { dibujo: v.dibujo } : {}),
     ...(v.tipo === "3d" ? { modo3d: v.modo3d, proyeccion: v.proyeccion, ...(v.color3d && v.color3d !== "tipo" ? { color3d: v.color3d } : {}) } : {}),
@@ -140,7 +149,8 @@ function desdeGuardada(v: EstadoVista, g: VistaGuardada): EstadoVista {
   return {
     ...v,
     tipo: g.tipo,
-    planta: g.planta ?? (g.tipo === "3d" ? null : v.planta),
+    planta: g.tipo === "3d" ? v.planta : (g.planta ?? v.planta),
+    planta3d: g.tipo === "3d" ? (g.planta ?? null) : (v.planta3d ?? null),
     eje: g.eje ?? v.eje,
     dibujo: g.dibujo ?? b.dibujo,
     modo3d: g.modo3d ?? b.modo3d,
@@ -213,7 +223,8 @@ export function useEstadoVistas(clave: string): Vistas {
     [],
   );
   const abrirGuardada = useCallback((g: VistaGuardada) => setE((x) => ({ ...x, vistas: x.vistas.map((v, k) => (k === x.activa ? desdeGuardada(v, g) : v)) })), []);
-  return useMemo(() => ({ ...e, poner, setDisposicion, activar, irATipo, abrirAlzado, abrirGuardada }), [e, poner, setDisposicion, activar, irATipo, abrirAlzado, abrirGuardada]);
+  const sinPlantas3D = useCallback(() => setE((x) => (x.vistas.some((v) => v.planta3d) ? { ...x, vistas: x.vistas.map((v) => (v.planta3d ? { ...v, planta3d: null } : v)) } : x)), []);
+  return useMemo(() => ({ ...e, poner, setDisposicion, activar, irATipo, abrirAlzado, abrirGuardada, sinPlantas3D }), [e, poner, setDisposicion, activar, irATipo, abrirAlzado, abrirGuardada, sinPlantas3D]);
 }
 
 export const ContextoVistas = createContext<Vistas | null>(null);

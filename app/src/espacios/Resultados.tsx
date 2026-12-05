@@ -4,6 +4,7 @@ import { ModoArmado } from "../pantallas/Armado.tsx";
 import { ModoDeformada } from "../pantallas/Desplomes.tsx";
 import { ModoLosas } from "../pantallas/Losas.tsx";
 import { ModoPilares } from "../pantallas/Pilares.tsx";
+import { ModoVigas } from "../pantallas/CuadroVigas.tsx";
 import { ModoReacciones } from "../pantallas/Reacciones.tsx";
 import { ModoDiagramas } from "../pantallas/Vigas.tsx";
 import { ModoModal } from "../pantallas/Modal.tsx";
@@ -13,6 +14,7 @@ export function EspacioResultados() {
   const { modo } = useVisor();
   if (modo === "losas") return <ModoLosas />;
   if (modo === "diagramas") return <ModoDiagramas />;
+  if (modo === "vigas") return <ModoVigas />;
   if (modo === "pilares") return <ModoPilares />;
   if (modo === "armado") return <ModoArmado />;
   if (modo === "reacciones") return <ModoReacciones />;

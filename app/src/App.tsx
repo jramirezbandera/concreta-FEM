@@ -56,6 +56,7 @@ const ESPACIOS: { id: Espacio; nombre: string; calculo: boolean; pestana?: false
 const MODOS: { id: ModoResultados; nombre: string; claves: string }[] = [
   { id: "losas", nombre: "Losas", claves: "flecha uz momentos M11 M22 cortantes mapa isovalores" },
   { id: "diagramas", nombre: "Diagramas de vigas", claves: "momento flector cortante My Vz vanos barras viguetas" },
+  { id: "vigas", nombre: "Vigas", claves: "cuadro vanos momento cortante torsor My Vz T extremos" },
   { id: "pilares", nombre: "Pilares", claves: "axil N ternas cabeza pie cuadro" },
   { id: "muros", nombre: "Muros", claves: "franjas machones dinteles base muro sotano empuje desarrollado" },
   { id: "armado", nombre: "Armado de losas", claves: "franjas Wood-Armer refuerzo armadura base" },
@@ -187,13 +188,17 @@ export function App() {
   const ed = proyecto.edicion;
   // Las vistas, recordadas por proyecto (I2); la planta es la de la vista activa
   const vistas = useEstadoVistas(e?.nombre ?? (proyecto.fuente?.tipo === "origen" ? proyecto.fuente.origen.fichero : (proyecto.fuente?.nombre ?? "")));
-  const planta = vistas.vistas[vistas.activa]!.planta;
+  // En un 3D, la planta que aísla, si se ha elegido una; si no, la de la planta (al volver a ella, la misma)
+  const vAct = vistas.vistas[vistas.activa]!;
+  const planta = (vAct.tipo === "3d" ? vAct.planta3d : null) ?? vAct.planta;
   const { poner: ponerVista, activa: vistaActiva, setDisposicion } = vistas;
   const vistasRef = useRef(vistas);
   vistasRef.current = vistas;
   const elegidosRef = useRef(elegidos);
   elegidosRef.current = elegidos;
-  const setPlanta = useCallback((p: string) => ponerVista(vistaActiva, { planta: p }), [ponerVista, vistaActiva]);
+  // En un 3D que aísla una planta, cambiar de planta cambia la aislada; sin ninguna, el 3D sigue con todas
+  const aislaPlanta = vAct.tipo === "3d" && !!vAct.planta3d;
+  const setPlanta = useCallback((p: string) => ponerVista(vistaActiva, aislaPlanta ? { planta: p, planta3d: p } : { planta: p }), [ponerVista, vistaActiva, aislaPlanta]);
   // Resultados y Revisión sólo con un cálculo de esta huella (criterio 3 de I1). UI-9: tras editar o
   // deshacer no se sale de ellos; se ve que lo de antes ya no vale, con su «Calcular», y al volver el
   // cálculo siguen el modo, la planta y la cámara
@@ -202,6 +207,10 @@ export function App() {
   const clave = espacioValido === "resultados" ? `resultados:${modo}` : espacioValido;
 
   const irA = useCallback((x: Espacio, m?: ModoResultados) => setDonde((d) => ({ espacio: x, modo: m ?? d.modo })), []);
+  // Al entrar en un espacio o un modo, los 3D no aíslan ninguna planta (la prueba de uso: aislar la de
+  // la planta que se miraba era lioso); sólo la que se elija en la cabecera del 3D
+  const { sinPlantas3D } = vistas;
+  useEffect(() => sinPlantas3D(), [clave, sinPlantas3D]);
   // P-27: al acabar un cálculo fuera de Resultados, un aviso con el camino (antes, sólo cambiaba la píldora)
   const [recienCalculado, setRecienCalculado] = useState(false);
   const faseAntes = useRef(proyecto.fase);

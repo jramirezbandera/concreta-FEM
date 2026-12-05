@@ -41,7 +41,7 @@ import { useEleccion } from "./useEleccion.ts";
 import { Vacio } from "../componentes/Vacio.tsx";
 
 /** Los diagramas de las vigas de una planta, en una vista: un clic elige la viga o la vigueta. */
-function PlantaDiagramas({ planta, vista, id, cargando }: { planta: string; vista: VistaPlanta; id: string | null; cargando: boolean }) {
+export function PlantaDiagramas({ planta, vista, id, cargando, soloVigas }: { planta: string; vista: VistaPlanta; id: string | null; cargando: boolean; /** Resultados · Vigas: sólo se eligen las vigas. */ soloVigas?: boolean }) {
   const { proyecto, setSeleccion } = useVisor();
   const fuente = { tipo: "planta" as const, planta, vista };
   const escena = usePedido(proyecto.cliente, { tipo: "escena", planta, vista });
@@ -54,7 +54,9 @@ function PlantaDiagramas({ planta, vista, id, cargando }: { planta: string; vist
     const o = r.ok ? (r.valor as Eleccion | null)?.objeto : null;
     // Sólo las piezas con diagrama: vigas, viguetas y barras
     const m = proyecto.edicion?.proyecto.modelo;
-    if (o && ((m?.vigas ?? []).some((v) => v.id === o) || (m?.barras ?? []).some((b) => b.id === o) || o.includes(":v") || !proyecto.edicion)) setSeleccion(o);
+    const esViga = !!o && (m?.vigas ?? []).some((v) => v.id === o);
+    if (soloVigas) setSeleccion(esViga ? o : null);
+    else if (o && (esViga || (m?.barras ?? []).some((b) => b.id === o) || o.includes(":v") || !proyecto.edicion)) setSeleccion(o);
   };
   const aviso = proyecto.desactualizado ? <AvisoDesactualizado /> : escena.diagnosticos ? <Aviso tono="fail">{escena.diagnosticos.map((x) => x.mensaje).join(" ")}</Aviso> : !escena.datos && escena.cargando ? <Aviso>Preparando los diagramas…</Aviso> : null;
   // VC5: la estación bajo el cursor, con las líneas de la sonda del 3D
@@ -63,7 +65,7 @@ function PlantaDiagramas({ planta, vista, id, cargando }: { planta: string; vist
 }
 
 /** VC5: las líneas de la estación de una barra bajo el cursor (la consulta de la sonda del 3D). */
-function sondaBarra(cliente: ReturnType<typeof useVisor>["proyecto"]["cliente"], esfuerzo: Esfuerzo, eleccion: EleccionCombinaciones): SondaObjetivo | undefined {
+export function sondaBarra(cliente: ReturnType<typeof useVisor>["proyecto"]["cliente"], esfuerzo: Esfuerzo, eleccion: EleccionCombinaciones): SondaObjetivo | undefined {
   if (!cliente) return undefined;
   const unidad = ESFUERZOS.find((x) => x.id === esfuerzo)!.unidad;
   return async (o) => {
@@ -73,7 +75,7 @@ function sondaBarra(cliente: ReturnType<typeof useVisor>["proyecto"]["cliente"],
   };
 }
 
-const ESFUERZOS: { id: Esfuerzo; unidad: string; abajo: boolean; plano: EsfuerzoPlano; title: string }[] = [
+export const ESFUERZOS: { id: Esfuerzo; unidad: string; abajo: boolean; plano: EsfuerzoPlano; title: string }[] = [
   { id: "My", unidad: "kN·m", abajo: true, plano: "M", title: "My: flexión en el plano x-z de la barra (la vertical de las vigas)" },
   { id: "Mz", unidad: "kN·m", abajo: true, plano: "M", title: "Mz: flexión en el plano x-y de la barra (la otra de los pilares)" },
   { id: "Vz", unidad: "kN", abajo: false, plano: "V", title: "Vz: cortante según z (el vertical de las vigas)" },
@@ -91,7 +93,7 @@ const ESCALAS = ["0.25", "0.5", "1", "2", "4"] as const;
 type Escala = (typeof ESCALAS)[number];
 
 /** Los diagramas en un 3D (I4): los de la planta de su cabecera, o los de todas. */
-function TresDDiagramas({ planta, esfuerzo, eleccion, piezas, escala }: { planta: string | null; esfuerzo: Esfuerzo; eleccion: EleccionCombinaciones; piezas: PiezasDiagrama; escala: number }) {
+export function TresDDiagramas({ planta, esfuerzo, eleccion, piezas, escala }: { planta: string | null; esfuerzo: Esfuerzo; eleccion: EleccionCombinaciones; piezas: PiezasDiagrama; escala: number }) {
   const { proyecto } = useVisor();
   const d = usePedido(proyecto.cliente, proyecto.desactualizado ? null : { tipo: "diagramas3d", esfuerzo, combinaciones: eleccion, planta, piezas, escala });
   const aviso = proyecto.desactualizado ? <AvisoDesactualizado /> : d.diagnosticos ? <Aviso tono="fail">{d.diagnosticos.map((x) => x.mensaje).join(" ")}</Aviso> : !d.datos && d.cargando ? <Aviso>Preparando los diagramas…</Aviso> : null;

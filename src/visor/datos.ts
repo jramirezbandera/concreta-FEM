@@ -446,6 +446,40 @@ export function estacionViga(s: Sesion, id: string, esfuerzo: Esfuerzo, e: Elecc
   return { valido: true, valor: { s: st, rigida: false, izquierda: lado(-1), derecha: lado(1) } };
 }
 
+/** Una viga de la planta en el cuadro de vigas (Resultados · Vigas): sus vanos de cara a cara con sus extremos (`fem consultar pieza`). */
+export interface FilaViga {
+  viga: string;
+  seccion: string;
+  /** Longitud de la pieza, m. */
+  longitud: number;
+  vanos: VanoEnvolvente[];
+}
+
+export interface DatosVigas {
+  combinaciones: Combinaciones;
+  /** Las vigas de la planta, por su id (las viguetas, no: son de Diagramas). */
+  filas: FilaViga[];
+}
+
+/** El cuadro de las vigas de una planta: como el de pilares, con los extremos de cada vano y sus concomitantes. */
+export function datosVigas(s: Sesion, planta: string, e: EleccionCombinaciones): Resultado<DatosVigas> {
+  const q = s.q;
+  if (!q) return no("visor/sin-resultados", "No hay resultados de esta huella.");
+  const conj = s.conjunto(e, "esfuerzos");
+  if (!conj.valido) return conj;
+  const c = s.compilado!;
+  const filas: FilaViga[] = [];
+  for (const v of s.proyecto.modelo.vigas ?? []) {
+    if (v.planta !== planta) continue;
+    const p = pieza(q, conj.valor, v.id);
+    if (!p.valido) continue;
+    const bs = c.mapeo.piezas[v.id] ?? [];
+    filas.push({ viga: v.id, seccion: v.seccion, longitud: bs.length ? c.mapeo.barras[bs[bs.length - 1]!]!.s[3] : 0, vanos: (p.valor as { vanos: VanoEnvolvente[] }).vanos });
+  }
+  filas.sort((a, b) => a.viga.localeCompare(b.viga, "es", { numeric: true }));
+  return { valido: true, valor: { combinaciones: resumenConjunto(conj.valor), filas } };
+}
+
 // ─── Pilares ────────────────────────────────────────────────────────────────────────────────────
 
 export interface AxilReducido {

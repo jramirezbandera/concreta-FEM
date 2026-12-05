@@ -24,7 +24,7 @@ type Eje = { id: string; nombre?: string; desde: Vec2; hasta: Vec2 };
 function vistasResueltas(vistas: readonly EstadoVista[], n: number, plantas: readonly { id: string }[], ejes: readonly Eje[]) {
   return vistas.slice(0, n).map((v, i) => ({
     tipo: v.tipo,
-    planta: plantas.some((p) => p.id === v.planta) ? v.planta! : v.tipo === "3d" ? null : (plantas[0]?.id ?? null),
+    planta: v.tipo === "3d" ? (plantas.some((p) => p.id === v.planta3d) ? v.planta3d! : null) : plantas.some((p) => p.id === v.planta) ? v.planta! : (plantas[0]?.id ?? null),
     eje: ejes.some((x) => x.id === v.eje) ? v.eje! : ejePorDefecto(ejes, vistas.slice(0, i).filter((x) => x.tipo === "alzado").length),
   }));
 }

@@ -9,7 +9,7 @@
 import type { EscalaMapa } from "../agente/render/isovalores.ts";
 import type { Campo, Envolvente } from "../agente/render/resultados.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
-import type { DatosDeformada, DatosDesplomes, DatosEstacion, DatosLosas, DatosObjeto, DatosPilares, ArmadoRevision, DatosRevision, DatosViga, Esfuerzo, FilaPilar, Combinaciones, Geometria3D, PiezaListada, ReaccionesCasos, ValorPunto } from "./datos.ts";
+import type { DatosDeformada, DatosDesplomes, DatosEstacion, DatosLosas, DatosObjeto, DatosPilares, DatosVigas, ArmadoRevision, DatosRevision, DatosViga, Esfuerzo, FilaPilar, Combinaciones, Geometria3D, PiezaListada, ReaccionesCasos, ValorPunto } from "./datos.ts";
 import type { Eleccion, EscenaPreparada, FiltroObjetos } from "./escena.ts";
 import type { Alambrico } from "./alambrico.ts";
 import type { Solido } from "./solido.ts";
@@ -71,6 +71,7 @@ export type Pedido =
   | { tipo: "viga"; id: string; esfuerzo: Esfuerzo; combinaciones: EleccionCombinaciones }
   | { tipo: "estacion"; id: string; esfuerzo: Esfuerzo; combinaciones: EleccionCombinaciones; s: number }
   | { tipo: "pilares"; planta: string; combinaciones: EleccionCombinaciones; malla?: boolean }
+  | { tipo: "vigas"; planta: string; combinaciones: EleccionCombinaciones }
   | { tipo: "pilar"; id: string; combinaciones: EleccionCombinaciones }
   /** Fase F: el mapa de una armadura de las franjas de una planta, con su tabla, y el detalle de una franja. */
   | { tipo: "armado"; planta: string; combinaciones: EleccionCombinaciones; armadura: Armadura; escala?: EscalaMapa; armado?: ArmadoProyecto; soloExceso?: boolean; filtro?: FiltroArmado }
@@ -153,6 +154,7 @@ export interface Respuestas {
   estacion: DatosEstacion;
   objetivo: Objetivo2D | null;
   pilares: DatosPilares;
+  vigas: DatosVigas;
   pilar: { combinaciones: Combinaciones; filas: FilaPilar[] };
   armado: DatosArmado;
   franja: DatosFranja;

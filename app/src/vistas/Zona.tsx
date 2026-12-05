@@ -340,8 +340,9 @@ function CeldaVista({ i, v, motor, fuentes, activa, varias }: { i: number; v: Es
     if (vista instanceof Vista2D || vista instanceof Vista3D) vista.ponerElegidos(ids);
   }, [vista, ids]);
 
-  // En 3D, la planta resaltada puede no ser ninguna (es lo de por defecto)
-  const planta = e.plantas.some((p) => p.id === v.planta) ? v.planta! : tipo === "3d" ? null : (e.plantas[0]?.id ?? null);
+  // En 3D, la planta aislada es la suya (`planta3d`), y puede no ser ninguna (es lo de por defecto)
+  const pv = tipo === "3d" ? (v.planta3d ?? null) : v.planta;
+  const planta = e.plantas.some((p) => p.id === pv) ? pv! : tipo === "3d" ? null : (e.plantas[0]?.id ?? null);
   // R-30 (M-28): sin eje, el primer alzado va por el primer eje y el segundo por el primero de la otra
   // dirección (en 2×2 salían dos alzados iguales del eje A)
   const eje = e.ejes.some((x) => x.id === v.eje) ? v.eje! : ejePorDefecto(e.ejes, vistas.vistas.slice(0, i).filter((x) => x.tipo === "alzado").length);
@@ -454,7 +455,7 @@ function CeldaVista({ i, v, motor, fuentes, activa, varias }: { i: number; v: Es
                 title: m.id === "analitico" && !e.compila ? (e.compilando ? "Compilando…" : "El modelo no compila") : m.id === "solido" && fuentes.cabecera3D ? "En Resultados, el sólido taparía los resultados: el translúcido lo deja ver detrás" : m.title,
               }))}
             />
-            <SelectorPlanta estado={e} planta={planta} onPlanta={(p) => poner(i, { planta: p })} ninguna={fuentes.cabecera3D ? "Todas las plantas" : "Sin resaltar"} />
+            <SelectorPlanta estado={e} planta={planta} onPlanta={(p) => poner(i, { planta3d: p })} ninguna={fuentes.cabecera3D ? "Todas las plantas" : "Sin resaltar"} />
             {fuentes.tresD || !fuentes.dibuja ? (fuentes.cabecera3D?.(vv, i) ?? fuentes.cabecera3DModelo?.(vv, i)) : noSeDibuja}
             <ChipsFiltro filtro={v.filtro} onCambio={(f) => poner(i, { filtro: f })} />
           </>
