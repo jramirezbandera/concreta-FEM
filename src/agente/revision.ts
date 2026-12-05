@@ -11,6 +11,7 @@ import type { ResultadoCompilacion } from "../compilador/compilar.ts";
 import type { Consultas } from "../compilador/consultas.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { modos as consultaModos, resumen, segundoOrden as consultaSegundoOrden, sismo as consultaSismo, type ModosAgente, type Resumen, type SegundoOrdenAgente, type SismoAgente } from "./consultas.ts";
+import { basePorMetro } from "./muros.ts";
 import { calcularViento, type VientoCalculado } from "../compilador/viento.ts";
 import type { ImperfeccionCalculada } from "../compilador/imperfeccion.ts";
 import { documentoInforme, html, markdown, type Bloque, type ComprobacionesInforme, type ReaccionBase } from "./informe.ts";
@@ -126,7 +127,16 @@ export function cimentacion(q: Consultas): ReaccionBase[] {
   const r: ReaccionBase[] = [];
   for (const [id, tipo] of objetos) {
     const x = q.reacciones(id);
-    if (x.valido && x.valor.nudos) r.push({ id, tipo, punto: x.valor.punto, R: x.valor.resultante });
+    if (!x.valido || !x.valor.nudos) continue;
+    // MU2: la base de un muro, también por metro
+    const pm = tipo === "muro" ? basePorMetro(q, id) : null;
+    r.push({
+      id,
+      tipo,
+      punto: x.valor.punto,
+      R: x.valor.resultante,
+      ...(pm?.length ? { porMetro: pm.map((t) => ({ tramo: t.tramo, largo: t.largo, media: Array.from(t.media), maximo: Array.from(t.media, (_, k) => Math.max(...t.ventanas.map((w) => w.fz[k]!))) })) } : {}),
+    });
   }
   return r;
 }

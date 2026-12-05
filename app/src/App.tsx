@@ -57,6 +57,7 @@ const MODOS: { id: ModoResultados; nombre: string; claves: string }[] = [
   { id: "losas", nombre: "Losas", claves: "flecha uz momentos M11 M22 cortantes mapa isovalores" },
   { id: "diagramas", nombre: "Diagramas de vigas", claves: "momento flector cortante My Vz vanos barras viguetas" },
   { id: "pilares", nombre: "Pilares", claves: "axil N ternas cabeza pie cuadro" },
+  { id: "muros", nombre: "Muros", claves: "franjas machones dinteles base muro sotano empuje desarrollado" },
   { id: "armado", nombre: "Armado de losas", claves: "franjas Wood-Armer refuerzo armadura base" },
   { id: "deformada", nombre: "Deformada y desplomes", claves: "deriva desplome viento sismo" },
   { id: "modal", nombre: "Modal: masas, modos y sismo", claves: "modos vibracion periodo masa sismo espectro cortante" },

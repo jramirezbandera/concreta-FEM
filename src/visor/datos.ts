@@ -10,6 +10,7 @@
  * Puro: sin IO.
  */
 import type { ConjuntoCombinaciones } from "../agente/combinaciones.ts";
+import type { BasePorMetroComb } from "../agente/muros.ts";
 import { deriva, flechas, pieza, reacciones, type DerivaPlanta, type Extremo, type FlechasLosa, type TramoEnvolvente, type VanoEnvolvente } from "../agente/consultas.ts";
 import { conjuntoCombinaciones } from "../agente/combinaciones.ts";
 import type { Vec2 } from "../agente/render/escena.ts";
@@ -540,7 +541,7 @@ export function datosPilar(s: Sesion, id: string, e: EleccionCombinaciones): Res
 export interface ReaccionesCasos {
   casos: { id: string; nombre?: string }[];
   /** Los objetos con reacciones (los de `fem consultar reacciones`), en su orden; `R[k]`, [Fx, Fy, Fz, Mx, My, Mz] del caso k. */
-  objetos: { id: string; tipo: "pilar" | "muro" | "apoyo" | "apoyo lineal"; planta: string; R: number[][] }[];
+  objetos: { id: string; tipo: "pilar" | "muro" | "apoyo" | "apoyo lineal"; planta: string; R: number[][]; /** MU2: en un muro, la reacción vertical por metro de la base de cada tramo, por caso (la media y la ventana de 1 m de más compresión). */ porMetro?: { tramo: number; largo: number; R: BasePorMetroComb[] }[] }[];
   /** Por caso, la suma de todas las reacciones (`totales` de la consulta): [Fx, Fy, Fz]. */
   totales: number[][];
 }
@@ -554,7 +555,7 @@ export function reaccionesPorCaso(s: Sesion): Resultado<ReaccionesCasos> {
   if (!q) return no("visor/sin-resultados", "No hay resultados de esta huella.");
   const conj = conjuntoCombinaciones(q, { tipo: "casos" });
   if (!conj.valido) return conj;
-  const r = reacciones(q, conj.valor, { todos: true });
+  const r = reacciones(q, conj.valor, { todos: true, porMetro: true });
   if (!r.valido) return r;
   const f = q.fisico;
   const datos = new Map<string, { tipo: ReaccionesCasos["objetos"][number]["tipo"]; planta: string }>();
@@ -566,7 +567,7 @@ export function reaccionesPorCaso(s: Sesion): Resultado<ReaccionesCasos> {
     valido: true,
     valor: {
       casos: f.casos.map((c) => ({ id: c.id, ...(c.nombre ? { nombre: c.nombre } : {}) })),
-      objetos: r.valor.objetos.map((o) => ({ id: o.id, ...(datos.get(o.id) ?? { tipo: "apoyo" as const, planta: "" }), R: o.R.map((x) => [...x]) })),
+      objetos: r.valor.objetos.map((o) => ({ id: o.id, ...(datos.get(o.id) ?? { tipo: "apoyo" as const, planta: "" }), R: o.R.map((x) => [...x]), ...(o.porMetro ? { porMetro: o.porMetro } : {}) })),
       totales: r.valor.totales.map((t) => [...t.F]),
     },
   };

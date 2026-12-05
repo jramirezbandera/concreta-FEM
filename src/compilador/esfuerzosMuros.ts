@@ -94,13 +94,34 @@ export interface Dintel {
   fin: EsfuerzosCorte;
 }
 
-interface Tramo {
+/** Un tramo de un muro con los nudos de su malla. */
+export interface TramoMalla {
   A: Vec2;
   u: Vec2;
   s0: number;
   largo: number;
   /** Nudos del muro en el tramo: su índice, s (a lo largo del muro), z y su punto en planta. */
   nudos: { n: number; s: number; z: number; p: Vec2 }[];
+}
+type Tramo = TramoMalla;
+
+/** Los tramos de un muro con los nudos reales de su malla (los que caen a ≤ eps de la recta del tramo). */
+export function tramosMalla(m: MuroCompilado, modelo: ModeloAnalitico, mapeo: Mapeo, eps: number): TramoMalla[] {
+  const nudos = new Set((mapeo.muros?.[m.muro.id] ?? []).flatMap((l) => [...modelo.laminas![l]!.nudos]));
+  return m.largo.map((largo, i) => {
+    const A = m.muro.puntos[i]!;
+    const B = m.muro.puntos[i + 1]!;
+    const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+    const u: Vec2 = [(B[0] - A[0]) / L, (B[1] - A[1]) / L];
+    const ns: TramoMalla["nudos"] = [];
+    for (const v of nudos) {
+      const n = modelo.nudos[v]!;
+      const [dx, dy] = [n.x - A[0], n.y - A[1]];
+      const s = dx * u[0] + dy * u[1];
+      if (Math.abs(-dx * u[1] + dy * u[0]) <= eps && s >= -eps && s <= L + eps) ns.push({ n: v, s: m.s0[i]! + s, z: n.z, p: [n.x, n.y] });
+    }
+    return { A, u, s0: m.s0[i]!, largo, nudos: ns };
+  });
 }
 
 export class EsfuerzosMuros {
@@ -126,22 +147,7 @@ export class EsfuerzosMuros {
 
   /** Tramos del muro con sus nudos reales. */
   private tramos(m: MuroCompilado): Tramo[] {
-    const eps = this.ctx!.op.epsSnap;
-    const nudos = new Set((this.mapeo.muros?.[m.muro.id] ?? []).flatMap((l) => [...this.modelo.laminas![l]!.nudos]));
-    return m.largo.map((largo, i) => {
-      const A = m.muro.puntos[i]!;
-      const B = m.muro.puntos[i + 1]!;
-      const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
-      const u: Vec2 = [(B[0] - A[0]) / L, (B[1] - A[1]) / L];
-      const ns: Tramo["nudos"] = [];
-      for (const v of nudos) {
-        const n = this.modelo.nudos[v]!;
-        const [dx, dy] = [n.x - A[0], n.y - A[1]];
-        const s = dx * u[0] + dy * u[1];
-        if (Math.abs(-dx * u[1] + dy * u[0]) <= eps && s >= -eps && s <= L + eps) ns.push({ n: v, s: m.s0[i]! + s, z: n.z, p: [n.x, n.y] });
-      }
-      return { A, u, s0: m.s0[i]!, largo, nudos: ns };
-    });
+    return tramosMalla(m, this.modelo, this.mapeo, this.ctx!.op.epsSnap);
   }
 
   /** La estación de la malla más cercana a s (a ≤ ε_snap), con su punto en planta. */

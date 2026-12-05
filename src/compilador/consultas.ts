@@ -48,6 +48,7 @@ import { alineacionesLosa, semiextension } from "./bandas.ts";
 import { EsfuerzosBandas, type EstacionResultado, type LineaReparto } from "./esfuerzosBandas.ts";
 import { EsfuerzosFranjas, type EnvolventeEstacionFranja, type ResultadoFranja } from "./esfuerzosFranjas.ts";
 import { EsfuerzosMuros, type Dintel, type Machon } from "./esfuerzosMuros.ts";
+import { EsfuerzosFranjasMuros, type EnvolventeEstacionMuro, type FranjaMuro, type PerfilBaseTramo, type ResultadoFranjaMuro } from "./franjasMuros.ts";
 import type { Franja } from "./franjas.ts";
 import { resolverOpciones, type ModeloFisico, type OpcionesCompilacion, type Pilar, type Seccion, type Vec2 } from "./fisico.ts";
 import { huellaPilar } from "./geometria2d.ts";
@@ -358,6 +359,7 @@ export class Consultas {
   private cortesC?: Cortes;
   private efimerosC?: CasosEfimeros;
   private murosC?: EsfuerzosMuros;
+  private franjasMurosC?: EsfuerzosFranjasMuros;
   private punzC?: IndicePunzonamiento;
   private readonly transmitidos = new Map<string, TransmitidoPilar | null>();
   /** SO: el segundo orden global de este cálculo, una vez (`segundoOrdenCalculado`). */
@@ -1066,6 +1068,40 @@ export class Consultas {
   dinteles(muro: string): Respuesta<Dintel[]> {
     const r = this.muros().dinteles(muro);
     return r ? { valido: true, valor: r, diagnosticos: cortesNoValidos(muro, r.flatMap((d) => [[`${d.id} (inicio)`, d.inicio], [`${d.id} (centro)`, d.centro], [`${d.id} (fin)`, d.fin]] as const)) } : this.noExiste("El muro", muro);
+  }
+
+  // ─── Franjas de los muros (fase MU) ─────────────────────────────────────────────────────────
+
+  private esfuerzosFranjasMuros(): EsfuerzosFranjasMuros {
+    return (this.franjasMurosC ??= new EsfuerzosFranjasMuros(this.ctx, { modelo: this.modelo, mapeo: this.mapeo }, this.casos, { campos: this.campos, cortes: this.cortes, combinar: this.combinarBase, logicos: this.sup, efimeros: this.efimeros ?? undefined }));
+  }
+
+  /** Las franjas de armado de un muro, verticales y horizontales de cada tramo (MU2). */
+  franjasMuro(muro: string): Respuesta<FranjaMuro[]> {
+    if (!this.ctx.muroDe.has(muro)) return this.noExiste("El muro", muro);
+    return { valido: true, valor: this.esfuerzosFranjasMuros().franjas(muro), diagnosticos: [] };
+  }
+
+  /** Estaciones de una franja de un muro con sus medios por caso (MU2). */
+  franjaMuro(id: string): Respuesta<ResultadoFranjaMuro> {
+    const r = this.esfuerzosFranjasMuros().estaciones(id);
+    return r ? { valido: true, valor: r, diagnosticos: r.estaciones.flatMap((e) => e.diagnosticos) } : this.noExiste("La franja del muro", id);
+  }
+
+  /** Wood–Armer de cada cara y los extremos de mx, n y v de una franja de un muro en las combinaciones dadas (MU2). */
+  armadoFranjaMuro(id: string, combinaciones: readonly ArrayLike<number>[]): Respuesta<EnvolventeEstacionMuro[]> {
+    for (const f of combinaciones) {
+      const mal = this.factoresMal<EnvolventeEstacionMuro[]>(f, id);
+      if (mal) return mal;
+    }
+    const r = this.esfuerzosFranjasMuros().envolvente(id, combinaciones);
+    return r ? { valido: true, valor: r, diagnosticos: [] } : this.noExiste("La franja del muro", id);
+  }
+
+  /** El perfil de la base de cada tramo de un muro: lo que da a lo que tiene debajo, nudo a nudo y por metro (MU2). */
+  perfilBaseMuro(muro: string): Respuesta<PerfilBaseTramo[]> {
+    const r = this.esfuerzosFranjasMuros().perfilBase(muro);
+    return r ? { valido: true, valor: r, diagnosticos: r.flatMap((t) => t.diagnosticos) } : this.noExiste("El muro", muro);
   }
 
   // ─── Reacciones ─────────────────────────────────────────────────────────────────────────────

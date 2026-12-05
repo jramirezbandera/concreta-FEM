@@ -63,7 +63,10 @@ const REGLAS: readonly Regla[] = [
       // la toman por defecto (sin `Consultas`, en los modelos de validación sin sismo) y reciben la de `Consultas`
       "src/compilador/esfuerzosBandas.ts",
       "src/compilador/esfuerzosFranjas.ts",
+      "src/compilador/franjasMuros.ts",
       "src/compilador/index.ts",
+      // MU2: la envolvente de los cortes de los machones y los dinteles, con `q.combinar` como combinación
+      "src/agente/muros.ts",
     ],
   },
   {

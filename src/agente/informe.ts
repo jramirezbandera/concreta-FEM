@@ -40,6 +40,8 @@ export interface ReaccionBase {
   tipo: "pilar" | "muro" | "apoyo" | "apoyo lineal" | "losa de cimentación";
   punto: readonly number[];
   R: ArrayLike<number>;
+  /** MU2: en un muro, la reacción vertical por metro de la base de cada tramo, por caso (kN/m, > 0 comprime): la media y la ventana de 1 m de más compresión. */
+  porMetro?: { tramo: number; largo: number; media: ArrayLike<number>; maximo: ArrayLike<number> }[];
 }
 
 /** Partes de comprobación que se listan en el informe (las que no cumplen o no tienen armado primero); del resto se dice cuántas hay. */
@@ -310,6 +312,18 @@ export function documentoInforme(d: DatosInforme): Bloque[] {
         ["Total", "", "", ...sumas.map(kN)],
       ],
     });
+    // MU2: la base de los muros por metro (la zapata corrida no se dimensiona con la media: MU-i)
+    const muros = d.cimentacion.flatMap((x) => (x.porMetro ?? []).map((t) => ({ id: x.id, ...t })));
+    if (muros.length) {
+      titulo(3, "Muros: reacción vertical por metro de la base");
+      parrafo("Por tramo de muro y caso, en kN/m (> 0, el muro comprime su cimentación): la media del tramo (Fz entre su largo) y la ventana de 1 m con más compresión. Junto a las esquinas y los huecos la base no reparte uniforme, así que la zapata corrida se comprueba con la ventana, no con la media.");
+      b.push({
+        tipo: "tabla",
+        cabecera: ["Muro · tramo", "Largo (m)", ...casos.map((c) => `${c}: media / 1 m`)],
+        numericas: [1, ...casos.map((_, i) => i + 2)],
+        filas: muros.map((t) => [`${t.id} · T${t.tramo}`, num(t.largo, 3), ...casos.map((_, k) => `${kN(t.media[k]!)} / ${kN(t.maximo[k]!)}`)]),
+      });
+    }
     casos.forEach((c, k) => {
       if (!d.cimentacion.some((x) => [0, 1, 2, 3, 4, 5].some((i) => x.R[6 * k + i] !== 0))) return;
       titulo(3, `Caso ${c}`);

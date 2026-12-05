@@ -11,6 +11,7 @@ import { casosGravedad, FACTOR_GRAVEDAD_ELU, gravedad } from "../sensatezResulta
 import { VISTAS_MODELO } from "./modelo.ts";
 import { VISTAS_ARMADO } from "./armado.ts";
 import { VISTAS_RESULTADOS } from "./resultados.ts";
+import { MAGNITUDES_MURO } from "./muro.ts";
 
 export * from "./escena.ts";
 export { escenaASvg, LADO_MAXIMO } from "./svg.ts";
@@ -23,8 +24,14 @@ export { ARMADURAS, escalaArmado, mapaArmado, NOMBRE_CORTO, tituloArmado, tramos
 export { direccionBanda, envolventesBandas, gobierna, vistaBandas, type BandaEnvolvente, type DireccionBanda } from "./bandas.ts";
 export { CLASE_CARGA, geometriaCargas, presionEn, textoCarga, vistaAlzadoCargas, type ClaseCarga, type GeometriaCarga } from "./cargas.ts";
 export { COLOR_REACCION, reaccionesObjetos, vistaAlzadoReacciones, vistaReacciones, type ReaccionObjeto } from "./reacciones.ts";
+export { celdasMuro, direccionMagnitud, MAGNITUDES_MURO, NOMBRES_MAGNITUD_MURO, UNIDAD_MAGNITUD_MURO, valorMagnitud, vistaMuro, vistaMurosPlanta, type CeldaMuro, type MagnitudMuro } from "./muro.ts";
 
-export const VISTAS = [...VISTAS_MODELO, ...VISTAS_RESULTADOS, ...VISTAS_ARMADO] as const;
+/** MU2: los muros de cada planta coloreados por una magnitud de sus franjas. */
+export const VISTAS_MUROS_PLANTA = MAGNITUDES_MURO.map((m) => `muros-${m}` as const);
+/** MU2: cada muro desarrollado, con sus franjas coloreadas (una figura por muro, no por planta). */
+export const VISTAS_MURO = MAGNITUDES_MURO.map((m) => `muro-${m}` as const);
+
+export const VISTAS = [...VISTAS_MODELO, ...VISTAS_RESULTADOS, ...VISTAS_ARMADO, ...VISTAS_MUROS_PLANTA, ...VISTAS_MURO] as const;
 export type Vista = (typeof VISTAS)[number];
 
 /** Las vistas del modelo se dibujan sin calcular, también si no compila; las demás necesitan el cálculo. */

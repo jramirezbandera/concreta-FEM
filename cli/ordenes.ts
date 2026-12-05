@@ -19,7 +19,7 @@ import { leerProyecto, VERSION_ESQUEMA, type Proyecto } from "../src/agente/proy
 import { desempaquetarResultados, empaquetarResultados, type CabeceraResultados } from "../src/agente/resultados.ts";
 import { revisar, type Revision } from "../src/agente/revision.ts";
 import { comprobacionesInforme, obraZapatasDeObra } from "../src/visor/comprobaciones.ts";
-import { CAMPOS, conjuntoPorDefecto, escalaDeTexto, escenaASvg, esfuerzoDeVista, necesitaCalculo, nombreFigura, propositoDe, ResultadosRender, VISTAS, vistaArmado, vistaAxiles, vistaBandas, vistaCampo, vistaReacciones, vistaCargas, vistaDiagnosticos, vistaDiagramas, vistaMalla, vistaModelo, type Armadura, type Campo, type Envolvente, type Escena, type Vista } from "../src/agente/render/index.ts";
+import { CAMPOS, conjuntoPorDefecto, escalaDeTexto, escenaASvg, esfuerzoDeVista, necesitaCalculo, nombreFigura, propositoDe, ResultadosRender, VISTAS, vistaArmado, vistaAxiles, vistaBandas, vistaCampo, vistaReacciones, vistaCargas, vistaDiagnosticos, vistaDiagramas, vistaMalla, vistaModelo, vistaMuro, vistaMurosPlanta, type MagnitudMuro, type Armadura, type Campo, type Envolvente, type Escena, type Vista } from "../src/agente/render/index.ts";
 import { sensatezPrevia } from "../src/agente/sensatez.ts";
 import { importarDxf, type OpcionesImportar } from "../src/agente/importarDxf.ts";
 import { FICHERO_APP, leerEstadoApp, seleccionApp } from "../src/agente/estadoApp.ts";
@@ -78,7 +78,7 @@ export interface Argumentos {
   banderas: Map<string, string[]>;
 }
 
-const BANDERAS_CON_VALOR = new Set(["modelo", "situacion", "combinacion", "caso", "planta", "tipo", "top", "objeto", "losa", "cifras", "vista", "escala", "armadura", "envolvente", "salida", "capa-pilares", "capa-losas", "capa-ejes", "unidades", "planta-losas", "material", "espesor", "lado-maximo", "nombre", "tolerancia", "ancho", "canto"]);
+const BANDERAS_CON_VALOR = new Set(["modelo", "situacion", "combinacion", "caso", "planta", "tipo", "top", "objeto", "losa", "muro", "cifras", "vista", "escala", "armadura", "envolvente", "salida", "capa-pilares", "capa-losas", "capa-ejes", "unidades", "planta-losas", "material", "espesor", "lado-maximo", "nombre", "tolerancia", "ancho", "canto"]);
 const BANDERAS_SIN_VALOR = new Set(["exacto", "casos", "recalcular", "todos", "estaciones", "ayuda", "escribir"]);
 
 export function analizarArgumentos(argv: readonly string[]): Argumentos | { error: string } {
@@ -146,7 +146,7 @@ const AYUDA = `fem — Concreta FEM 3D desde la línea de órdenes (docs/fem3d/a
   fem visor <proyecto.json> [--nuevo]      abre la app sobre el proyecto (no escribe JSON; Ctrl+C la cierra)
 
 Combinaciones de las consultas: --casos | --situacion ELU-PT[,ELS-C…] | --combinacion "1.35*G+1.5*Q" (repetible) | --caso G
-Otras: --planta P --tipo pilar|viga|vigueta --objeto id --losa id --armadura x-inf|x-sup|y-inf|y-sup (refuerzos, con la base del proyecto) --top N --todos --estaciones --exacto --cifras N
+Otras: --planta P --muro M (render de muro-…) --tipo pilar|viga|vigueta --objeto id --losa id --armadura x-inf|x-sup|y-inf|y-sup (refuerzos, con la base del proyecto) --top N --todos --estaciones --exacto --cifras N
 terreno: por losa de cimentación, en la ELS característica: σ máxima y mínima (kN/m²), asiento máximo, despegue (el cálculo es lineal) y distorsión angular entre pilares; --losa para una
 modos: masas por planta y modos de vibración (periodos, masa efectiva y forma); necesita "acciones": { "sismo": {} } en el modelo y no depende de las combinaciones
 sismo: el sismo del programa por espectros de respuesta (NCSE-02): emplazamiento y espectro y, según X y según Y, cortante en la base, cortantes y fuerzas de planta, desplazamientos, θ de segundo orden y el contraste con el método simplificado; necesita "ine" (el municipio, de fem emplazamiento) o "ab" y "K", y "terreno" y "mu", en "acciones": { "sismo": {…} }; sus casos EX+e, EX-e, EY+e y EY-e entran en las combinaciones sísmicas (--situacion ELU-SIS) y en --caso
@@ -470,8 +470,13 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
       const carpeta = join(carpetaResultados(l.ruta, c.huella), "render");
       mkdirSync(carpeta, { recursive: true });
       const figuras: Record<string, unknown>[] = [];
-      for (const planta of plantas)
-        for (const vista of vistas) {
+      // MU2: cada muro desarrollado es una figura por muro, no por planta (todos, o los de --muro)
+      const muros = (a.banderas.get("muro") ?? (f.muros ?? []).map((w) => w.id)).flatMap((x) => x.split(","));
+      const sinMuro = muros.filter((m) => !(f.muros ?? []).some((w) => w.id === m));
+      if (sinMuro.length) return mal(`muro desconocido: ${sinMuro.join(", ")} (${(f.muros ?? []).map((w) => w.id).join(", ") || "el modelo no tiene muros"})`);
+      const porMuro = vistas.filter((v) => v.startsWith("muro-"));
+      const pares: [string, Vista][] = [...plantas.flatMap((p) => vistas.filter((v) => !v.startsWith("muro-")).map((v): [string, Vista] => [p, v])), ...muros.flatMap((m) => porMuro.map((v): [string, Vista] => [m, v]))];
+      for (const [planta, vista] of pares) {
           const escenas: [Escena, string | undefined][] = [];
           if (vista === "modelo") escenas.push([vistaModelo(f, planta, d), undefined]);
           else if (vista === "cargas") for (const caso of casos) escenas.push([vistaCargas(f, planta, caso, d), caso]);
@@ -482,6 +487,8 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
           else if (vista === "reacciones") escenas.push([vistaReacciones(rr!, planta, conjuntos.get("reacciones")!, d), undefined]);
           else if (vista === "bandas") escenas.push([vistaBandas(rr!, planta, conjuntos.get("esfuerzos")!, d), undefined]);
           else if (vista.startsWith("armado-")) escenas.push([vistaArmado(rr!, planta, vista.slice("armado-".length) as Armadura, conjuntos.get("esfuerzos")!, d, { ...(escala ? { escala } : {}), ...(l.proyecto.armado ? { armado: l.proyecto.armado } : {}) }), undefined]);
+          else if (vista.startsWith("muros-")) escenas.push([vistaMurosPlanta(rr!.q, planta, vista.slice("muros-".length) as MagnitudMuro, conjuntos.get("esfuerzos")!, d, escala ? { escala } : {}), undefined]);
+          else if (vista.startsWith("muro-")) escenas.push([vistaMuro(rr!.q, planta, vista.slice("muro-".length) as MagnitudMuro, conjuntos.get("esfuerzos")!, d, escala ? { escala } : {}), undefined]);
           else escenas.push([vistaCampo(rr!, planta, vista as Campo, conjuntos.get(propositoDe(vista))!, d, escala, envolvente), undefined]);
           for (const [e, caso] of escenas) {
             const s = escenaASvg(e);
@@ -490,7 +497,7 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
             writeFileSync(`${base}.png`, await svgAPng(s.svg));
             const comb = e.extremos.find((x) => x.comb)?.comb;
             figuras.push({
-              planta,
+              ...(vista.startsWith("muro-") ? { muro: planta } : { planta }),
               vista,
               ...(caso ? { caso } : {}),
               png: `${basename(base)}.png`,

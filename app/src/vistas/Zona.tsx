@@ -115,6 +115,8 @@ export interface FuentesVistas {
   /** La cabecera de un 3D del modelo, sin resultados (Cargas): con ella, el sólido se puede seguir eligiendo. */
   cabecera3DModelo?: (v: EstadoVista, i: number) => ReactNode;
   cabeceraAlzado?: (v: EstadoVista, i: number) => ReactNode;
+  /** MU2: el alzado no es el de un eje (el muro desarrollado de Resultados · Muros): sin el eje, la profundidad ni el modo. */
+  alzadoPropio?: boolean;
   /** Un alzado sin ejes lo dice; con esto (Modelo, editable), ofrece dibujarlos en la planta. */
   dibujarEjes?: () => void;
   /** Las plantas de resultados ofrecen ver la malla encima (`EstadoVista.malla`); la fuente la pide con `conMalla`. */
@@ -414,10 +416,10 @@ function CeldaVista({ i, v, motor, fuentes, activa, varias }: { i: number; v: Es
             )}
           </>
         )}
-        {tipo === "alzado" && eje && (
+        {tipo === "alzado" && eje && !fuentes.alzadoPropio && (
           <SelectorEje ejes={e.ejes} eje={eje} onEje={(x) => poner(i, { eje: x })} />
         )}
-        {tipo === "alzado" && eje && (
+        {tipo === "alzado" && eje && !fuentes.alzadoPropio && (
           <Desplegable
             etiqueta="Profundidad del alzado"
             prefijo={<span className="text-text-secondary">±</span>}
@@ -426,7 +428,7 @@ function CeldaVista({ i, v, motor, fuentes, activa, varias }: { i: number; v: Es
             opciones={PROFUNDIDADES.map((d) => ({ id: String(d), nombre: `${String(d).replace(".", ",")} m`, title: "Lo que se ve a cada lado del plano del alzado" }))}
           />
         )}
-        {tipo === "alzado" && eje && (
+        {tipo === "alzado" && eje && !fuentes.alzadoPropio && (
           <Desplegable
             etiqueta="Modo del alzado"
             valor={modoAlzado}
@@ -434,7 +436,7 @@ function CeldaVista({ i, v, motor, fuentes, activa, varias }: { i: number; v: Es
             opciones={MODOS_ALZADO.map((m) => ({ id: m.id, nombre: m.nombre, disabled: m.id === "analitico" && !e.compila, title: m.id === "analitico" && !e.compila ? (e.compilando ? "Compilando…" : "El modelo no compila") : m.title }))}
           />
         )}
-        {tipo === "alzado" && eje && fuentes.cabeceraAlzado?.(vv, i)}
+        {tipo === "alzado" && (eje || fuentes.alzadoPropio) && fuentes.cabeceraAlzado?.(vv, i)}
         {/* R-30 y VC1: en un modo que no se dibuja en alzado, decirlo (se veía el modelo solo, sin explicación) */}
         {tipo === "alzado" && eje && noSeDibuja}
         {/* VC6: lo aislado y lo oculto también en planta y alzado (H, Ctrl+H, Mayús+H) */}

@@ -38,10 +38,11 @@ import type { Proyecto } from "./proyecto.ts";
 import type { ArmadoProyecto } from "./armaduraBase.ts";
 import { ARMADURAS, losasDe, refuerzosDe, type Armadura, type ZonaRefuerzo } from "./refuerzos.ts";
 import { terreno } from "./terreno.ts";
+import { basePorMetro, basePorMetroCombinada, esFranjaMuro, franjaDeMuro, muro, type BasePorMetroComb } from "./muros.ts";
 
 export type Respuesta<T> = { valido: true; valor: T; diagnosticos: Diagnostico[] } | { valido: false; diagnosticos: Diagnostico[] };
 
-export const CONSULTAS = ["envolventes", "flechas", "deriva", "reacciones", "terreno", "pieza", "banda", "franjas", "franja", "refuerzos", "modos", "sismo", "segundo-orden", "combinaciones"] as const;
+export const CONSULTAS = ["envolventes", "flechas", "deriva", "reacciones", "terreno", "pieza", "banda", "franjas", "franja", "muro", "refuerzos", "modos", "sismo", "segundo-orden", "combinaciones"] as const;
 export type NombreConsulta = (typeof CONSULTAS)[number];
 
 /** Elementos de una lista que se dan por defecto (los mayores); `todos` los da todos. */
@@ -56,7 +57,7 @@ export interface OpcionesConsulta {
   objeto?: string;
   /** Sólo esta losa o paño (flechas). */
   losa?: string;
-  /** Id de la pieza, de la banda o de la franja (pieza, banda, franja). */
+  /** Id de la pieza, de la banda, de la franja (también la de un muro) o del muro (pieza, banda, franja, muro). */
   id?: string;
   top?: number;
   todos?: boolean;
@@ -520,12 +521,12 @@ export interface Reacciones {
   /** Suma de todas las reacciones por combinación: [Fx, Fy, Fz] (kN) y [Mx, My, Mz] (kN·m) respecto al origen. */
   totales: { comb: string; F: number[]; M: number[] }[];
   /** Resultante de cada objeto con reacciones, respecto al centro de sus nudos: [Fx…Mz] por combinación. */
-  objetos: { id: string; punto: readonly number[]; R: number[][] }[];
+  objetos: { id: string; punto: readonly number[]; R: number[][]; /** MU2: en un muro, con `porMetro`, la reacción vertical por metro de la base de cada tramo (fz > 0, comprime), por combinación: la media y la ventana de 1 m de más compresión. */ porMetro?: { tramo: number; largo: number; R: BasePorMetroComb[] }[] }[];
   /** Objetos con reacciones que no se listan (los de menor |Fz|). */
   omitidos: number;
 }
 
-export function reacciones(q: Consultas, conjunto: ConjuntoCombinaciones, o: { objeto?: string; top?: number; todos?: boolean } = {}): Respuesta<Reacciones> {
+export function reacciones(q: Consultas, conjunto: ConjuntoCombinaciones, o: { objeto?: string; top?: number; todos?: boolean; porMetro?: boolean } = {}): Respuesta<Reacciones> {
   const nc = q.nb;
   const comb = (porCaso: ArrayLike<number>, n: number, f: ArrayLike<number>): number[] => Array.from(q.combinar(porCaso, n, f));
   // Totales: por caso base, la suma sobre todos los nudos respecto al origen
@@ -562,7 +563,8 @@ export function reacciones(q: Consultas, conjunto: ConjuntoCombinaciones, o: { o
     if (!r.valor.nudos && !o.objeto) continue;
     // Los nudos que comparte con otro objeto (A2-47): lo dice, y entran con su parte
     diags.push(...r.diagnosticos);
-    objetos.push({ id, punto: r.valor.punto, R: conjunto.factores.map((fa) => comb(r.valor.resultante, 6, fa)) });
+    const pm = o.porMetro && (q.fisico.muros ?? []).some((w) => w.id === id) ? basePorMetro(q, id) : null;
+    objetos.push({ id, punto: r.valor.punto, R: conjunto.factores.map((fa) => comb(r.valor.resultante, 6, fa)), ...(pm?.length ? { porMetro: pm.map((t) => ({ tramo: t.tramo, largo: t.largo, R: basePorMetroCombinada(q, t, conjunto.factores) })) } : {}) });
   }
   const fz = (x: Reacciones["objetos"][number]) => Math.max(...x.R.map((v) => Math.abs(v[2]!)));
   objetos.sort((a, b) => fz(b) - fz(a));
@@ -1154,6 +1156,7 @@ const PROPOSITO: Record<NombreConsulta, Proposito> = {
   banda: "esfuerzos",
   franjas: "esfuerzos",
   franja: "esfuerzos",
+  muro: "esfuerzos",
   refuerzos: "esfuerzos",
   // los modos y el sismo no dependen de las combinaciones; el segundo orden, de todas las del generador
   modos: "lineal",
@@ -1179,7 +1182,7 @@ export function consultar(q: Consultas, consulta: NombreConsulta, o: OpcionesCon
     case "deriva":
       return deriva(q, conjunto, o);
     case "reacciones":
-      return reacciones(q, conjunto, o);
+      return reacciones(q, conjunto, { ...o, porMetro: true });
     case "terreno":
       return terreno(q, conjunto, { losa: o.losa });
     case "pieza":
@@ -1189,7 +1192,10 @@ export function consultar(q: Consultas, consulta: NombreConsulta, o: OpcionesCon
     case "franjas":
       return franjas(q, conjunto, o);
     case "franja":
-      return franja(q, conjunto, o.id);
+      // MU2: una franja de un muro (`<muro>:T<i>:V<j>` o `:H<j>`)
+      return esFranjaMuro(q, o.id) ? franjaDeMuro(q, conjunto, o.id!) : franja(q, conjunto, o.id);
+    case "muro":
+      return muro(q, conjunto, o.id, o);
     case "refuerzos":
       return refuerzos(q, conjunto, o);
   }

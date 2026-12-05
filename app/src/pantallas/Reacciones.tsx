@@ -110,6 +110,47 @@ function TablaPorCaso({ d, seleccion, onObjeto }: { d: ReaccionesCasos; seleccio
   );
 }
 
+/** MU2: la base de los muros por metro, por caso: la media de cada tramo y la ventana de 1 m de más compresión. */
+function TablaMurosPorMetro({ d, seleccion, onObjeto }: { d: ReaccionesCasos; seleccion: string | null; onObjeto: (id: string) => void }) {
+  const filas = d.objetos.flatMap((o) => (o.porMetro ?? []).map((t) => ({ id: o.id, planta: o.planta, ...t })));
+  if (!filas.length) return null;
+  return (
+    <Seccion titulo="Muros: reacción vertical por metro de la base" valor={plural(filas.length, "tramo")}>
+      <table className="tb" aria-label="Reacción por metro de la base de los muros">
+        <thead>
+          <tr>
+            <th>Muro · tramo</th>
+            {d.casos.map((c) => (
+              <th key={c.id} title={c.nombre}>
+                {c.id} kN/m
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {filas.map((t) => (
+            <tr key={`${t.id}-${t.tramo}`} className="clic" data-on={t.id === seleccion} {...filaElegible(() => onObjeto(t.id), t.id === seleccion)}>
+              <td>
+                {t.id} · T{t.tramo}
+                <small>
+                  {fmt(t.largo, 2)} m · {t.planta}
+                </small>
+              </td>
+              {t.R.map((r, k) => (
+                <td key={k} title={`Media ${fmt(r.media, 1)} kN/m; la ventana de 1 m de más compresión, de s = ${fmt(r.desde, 2)} a ${fmt(r.hasta, 2)} m`}>
+                  {fmt(r.maximo, 1)}
+                  <small>media {fmt(r.media, 1)}</small>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="nota">En cada caso, la ventana de 1 m de la base con más compresión y, debajo, la media del tramo (Fz entre su largo); &gt; 0, el muro comprime su cimentación. Junto a las esquinas y los huecos la base no reparte uniforme: la zapata corrida va con la ventana.</p>
+    </Seccion>
+  );
+}
+
 /** Las líneas de la sonda de una flecha: sus valores, de la consulta. */
 export function lineasReaccion(o: ReaccionObjeto): string[] {
   return [`${o.id} · ${o.tipo} · ${o.comb}`, `Fz ${fmt(o.R[2], 1)} kN · Fx ${fmt(o.R[0], 1)} · Fy ${fmt(o.R[1], 1)}`, `Mx ${fmt(o.R[3], 1)} · My ${fmt(o.R[4], 1)} · Mz ${fmt(o.R[5], 1)} kN·m`];
@@ -221,7 +262,14 @@ export function ModoReacciones() {
     />
   );
 
-  const tablaCasos = porCaso ? <TablaPorCaso d={porCaso} seleccion={seleccion} onObjeto={setSeleccion} /> : <p className="nota">…</p>;
+  const tablaCasos = porCaso ? (
+    <>
+      <TablaPorCaso d={porCaso} seleccion={seleccion} onObjeto={setSeleccion} />
+      <TablaMurosPorMetro d={porCaso} seleccion={seleccion} onObjeto={setSeleccion} />
+    </>
+  ) : (
+    <p className="nota">…</p>
+  );
 
   const tabla = d ? (
     <Seccion titulo="Reacciones de lo dibujado" valor={`${d.objetos.length} · ${queSeDibuja(d.conjunto)}`}>

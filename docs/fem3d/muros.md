@@ -228,3 +228,37 @@ El modelo no cambia (criterio 1): el compilador no se toca y las referencias con
   - el terreno no se recuerda en el proyecto, sólo mientras dura la sesión de la app.
 
   Los bancos de Chrome no se han pasado.
+
+## 9. MU2 hecho (2026-12-05)
+
+El modelo no cambia (criterio 1): ni la malla ni los casos; lo nuevo son lecturas de los resultados.
+
+- **Las franjas de los muros** (`src/compilador/franjasMuros.ts`, `EsfuerzosFranjasMuros`; en `Consultas`: `franjasMuro`, `franjaMuro`, `armadoFranjaMuro` y `perfilBaseMuro`):
+  - **verticales** de cada tramo, ⌈L/1 m⌉ partes iguales (`<muro>:T<i>:V<j>`), con estaciones en la base, en las cotas de las plantas (a los dos lados), en la cabeza y en los bordes de los huecos (por fuerzas nodales), y cada 0,25 m por campos;
+  - **horizontales** de cada tramo y planta, ⌈H/1 m⌉ partes (`<muro>:T<i>:H<j>`, numeradas de abajo arriba en todo el muro), con estaciones en los extremos del tramo, en los encuentros con otros muros y en las jambas de los huecos (por fuerzas nodales), y cada 0,25 m;
+  - **en cada estación:** mx, my y mxy medios, n y nxy de membrana y el cortante fuera del plano, por caso; el eje z de la franja es la normal derecha del tramo (el eje 3 de sus láminas), así que mx > 0 tracciona la **cara izquierda** (yendo del primer punto del muro al último), como el M22 o el M11 de los mapas;
+  - **Wood–Armer por cara** (izquierda = la inferior de las losas, derecha = la superior), por combinación y, con el sismo del programa, con el peor de los signos (`woodArmerPesimo`, VS-o);
+  - un hueco corta las franjas: una estación sin muro en su ancho no está, y la que queda con menos lleva su `anchoEnMuro`.
+- **El perfil de la base** (`perfilBase`): por tramo, el corte de la base nudo a nudo, [N, Vy, Vz, T, My, Mz] por metro con la longitud tributaria de cada nudo. `ventanasBase` lo da en ventanas de 1 m cada 0,25 m (las de la zapata corrida, MU-i).
+- **`fem consultar muro <id>`** (también en el MCP; `src/agente/muros.ts`): machones (base y cabeza: N máximo y mínimo, |Vy|, |Mz|, |My| y |Vz| con su combinación), dinteles (inicio, centro y fin: |Vz| y My), la base de cada tramo (la ventana de 1 m con más compresión, la media del tramo en esa combinación y la de más tracción; con `--todos`, todas las ventanas) y una fila por franja con lo que pide (la mayor demanda de cada cara, el n mínimo y el mayor |v|, dónde y con qué combinación). **`fem consultar franja <muro>:T<i>:V<j>`** da sus estaciones. Los tramos van desde 1, como en los ids.
+- **`fem render --muro M --vista muro-<magnitud>`** (el muro desarrollado) y **`--vista muros-<magnitud>`** (los muros de una planta coloreados), con las magnitudes `vertical-izquierda`, `vertical-derecha`, `horizontal-izquierda`, `horizontal-derecha`, `compresion` y `cortante` (`src/agente/render/muro.ts`).
+- **Las reacciones por metro** (`basePorMetro`): en `fem consultar reacciones`, cada muro lleva `porMetro`, por tramo y combinación la media (Fz entre el largo) y la ventana de 1 m de más compresión (fz > 0, comprime); en el informe de `fem revisar`, la tabla «Muros: reacción vertical por metro de la base» por caso; en Resultados · Reacciones, la tabla de los muros bajo la de los casos.
+- **Resultados · Muros** (`app/src/pantallas/Muros.tsx`; pedidos `muros`, `muro` y `franja-muro`, `src/visor/muros.ts`):
+  - en planta, los muros que llegan a la planta del color de la magnitud (un clic elige el muro); en el alzado, el muro elegido desarrollado con sus franjas (elegir un muro abre el alzado), un clic en una franja da sus estaciones en Propiedades y el cursor quieto, su demanda;
+  - en Propiedades, los muros de la planta con su máximo; abajo, las pestañas Franjas, Machones, Dinteles, Base (con el perfil de la compresión por metro en la combinación de la peor ventana) y Combinaciones;
+  - el alzado de este modo no es el de un eje: sin el selector del eje, la profundidad ni el modo (`FuentesVistas.alzadoPropio`). El 3D no lo dibuja y lo dice (VC1).
+- **Validación** (`src/compilador/franjasMuros.test.ts`, `src/visor/muros.test.ts`):
+  - el muro de sótano en flexión cilíndrica de C3: el mx de la franja del centro en la base y en las estaciones de paso, a ≤ 1 % de p₀(H − z)³/(6H); la cara derecha (la del terreno) tracciona en la base y la izquierda no; el cortante de la base, p₀H/2 a ≤ 2 %;
+  - la losa sobre dos muros de C3: el momento de la cabeza del muro, a ≤ 2 % del pórtico equivalente;
+  - la suma de las franjas de la estación de la base es el corte del tramo a 1e-9 (My, Vz y N);
+  - metamórficas: trasladar y girar la planta (las mismas franjas a 1e-6 del momento) y dar el muro al revés (las franjas en el orden contrario, mx cambiado de signo y las caras cambiadas);
+  - el perfil de la base suma las reacciones de sus nudos a 1e-9, y su momento total cambia < 1e-3 de h = 0,75 a 0,375 (criterio 3);
+  - en el visor, la consulta del muro y la de una franja son las de `fem consultar` bit a bit; Σ media·largo de la base es el Fz del muro en cada caso;
+  - a mano en la app con el muestrario: M2 desarrollado, una franja elegida y la pestaña Base.
+- **Medido** (`validacion/mu/franjas.ts`, `out_franjas.txt`): en el muestrario, M1 (74 franjas) en 1,5 s y M2 en 1,2 s con las 328 combinaciones de ELU; la mayor demanda vertical de la cara derecha de M1, 45,5 kN·m/m en la cota de PB (tramo 1) y 36,5 en la base (tramo 2). M2:T2:V2 no tiene estación de base (la puerta).
+- **No hecho de §4.2:**
+  - el muro en dos direcciones frente a Navier (criterio 2, segunda viñeta): no hay todavía un oráculo de placa empotrada y apoyada;
+  - la deformada fuera del plano en el desarrollado, y los muros coloreados en el 3D;
+  - la sonda de la planta (sólo la del desarrollado).
+
+  Los bancos de Chrome no se han pasado.

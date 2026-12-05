@@ -9,7 +9,7 @@ import type { ProyectoAbierto } from "./sesion/useProyecto.ts";
 export type Espacio = "modelo" | "cargas" | "resultados" | "comprobacion" | "revision";
 
 /** Los modos de Resultados: lo que eran las pantallas Losas, Vigas, Pilares y Desplomes de V1. */
-export type ModoResultados = "losas" | "diagramas" | "pilares" | "armado" | "deformada" | "reacciones" | "modal";
+export type ModoResultados = "losas" | "diagramas" | "pilares" | "armado" | "deformada" | "reacciones" | "modal" | "muros";
 
 export interface Visor {
   proyecto: ProyectoAbierto;
