@@ -427,7 +427,7 @@ describe("CO1 y CO2: comprobar y armar", () => {
     expect(soloLosas.codigo).toBe(0);
     expect((soloLosas.json.resumen as { losas?: Record<string, number> }).losas).toMatchObject({ losas: 0 });
     expect(soloLosas.json.pilares).toBeUndefined();
-    expect(fem(["comprobar", ruta, "--tipo", "muros"]).codigo).not.toBe(0);
+    expect(fem(["comprobar", ruta, "--tipo", "tabiques"]).codigo).not.toBe(0);
     expect(fem(["comprobar", ruta, "P99"]).codigo).toBe(1);
     // Un armado que no vale es un error del proyecto
     escrito.armado.pilares.P1!.F1 = { esquinas: 14, cercos: { diametro: 6, separacion: 100 } };

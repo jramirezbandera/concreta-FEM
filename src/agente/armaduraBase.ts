@@ -10,6 +10,7 @@
  */
 import { erroresArmado, erroresArmadoForjado, erroresArmadoViga, erroresPunzonamiento, erroresVigaCimentacion, erroresZapata, erroresZapataCombinada, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraPunzonamiento, type VigaCimentacion, type Zapata, type ZapataCombinada } from "../comprobaciones/armado.ts";
 import { erroresDatosAcero, type DatosAcero } from "../comprobaciones/acero/datos.ts";
+import { erroresArmadoMuro, type ArmadoMuro } from "../comprobaciones/armadoMuros.ts";
 import type { ModeloFisico } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 
@@ -76,6 +77,11 @@ export interface ArmadoProyecto {
    * superior arriostrada si la viga tiene un forjado encima).
    */
   acero?: Record<string, DatosAcero>;
+  /**
+   * MU3: el armado de cada muro de hormigón (su id): la parrilla vertical y horizontal de cada cara,
+   * los refuerzos en rectángulos del muro desarrollado y el β de su pandeo.
+   */
+  muros?: Record<string, ArmadoMuro>;
 }
 
 /** La base de una losa en una armadura (kN·m/m), o null si no hay. */
@@ -207,6 +213,16 @@ export function comprobarArmado(a: ArmadoProyecto | undefined, m: ModeloFisico):
     if (!lineales.has(id)) r.push({ codigo: "armado/acero", severidad: "error", mensaje: `Hay datos de acero de «${id}», que no es un pilar, una viga ni una barra del modelo.`, ids: [id] });
     for (const e of erroresDatosAcero(d)) r.push({ codigo: "armado/acero", severidad: "error", mensaje: `Los datos de acero de ${id} no valen: ${e}.`, ids: [id] });
   }
+  const deMuro = new Map((m.muros ?? []).map((w) => [w.id, w]));
+  for (const [id, w] of Object.entries(a.muros ?? {})) {
+    const muro = deMuro.get(id);
+    if (!muro) {
+      r.push({ codigo: "armado/muro", severidad: "error", mensaje: `Hay un armado de «${id}», que no es un muro del modelo.`, ids: [id] });
+      continue;
+    }
+    if (materiales.get(muro.material)?.tipo !== "hormigon") r.push({ codigo: "armado/muro", severidad: "error", mensaje: `El muro ${id} lleva armado y no es de hormigón (${muro.material}).`, ids: [id] });
+    for (const e of erroresArmadoMuro(w)) r.push({ codigo: "armado/barras", severidad: "error", mensaje: `El armado del muro ${id} no vale: ${e}.`, ids: [id] });
+  }
   const deLosa = new Map((m.losas ?? []).map((l) => [l.id, l]));
   for (const [id, f] of Object.entries(a.forjados ?? {})) {
     const l = deLosa.get(id);
@@ -255,6 +271,8 @@ export function limpiarArmado(a: ArmadoProyecto | undefined): ArmadoProyecto | u
   for (const id of Object.keys(a.zapatasCombinadas ?? {}).sort()) zapatasCombinadas[id] = a.zapatasCombinadas![id]!;
   const acero: Record<string, DatosAcero> = {};
   for (const id of Object.keys(a.acero ?? {}).sort()) if (a.acero![id] && Object.keys(a.acero![id]!).length) acero[id] = a.acero![id]!;
+  const muros: Record<string, ArmadoMuro> = {};
+  for (const id of Object.keys(a.muros ?? {}).sort()) muros[id] = a.muros![id]!;
   const r: ArmadoProyecto = {
     ...(base ? { base } : {}),
     ...(Object.keys(losas).length ? { losas } : {}),
@@ -266,6 +284,7 @@ export function limpiarArmado(a: ArmadoProyecto | undefined): ArmadoProyecto | u
     ...(Object.keys(vigasCimentacion).length ? { vigasCimentacion } : {}),
     ...(Object.keys(zapatasCombinadas).length ? { zapatasCombinadas } : {}),
     ...(Object.keys(acero).length ? { acero } : {}),
+    ...(Object.keys(muros).length ? { muros } : {}),
   };
   return Object.keys(r).length ? r : undefined;
 }
@@ -350,6 +369,25 @@ export function seguirAcero(a: ArmadoProyecto | undefined, renombres: ReadonlyMa
     acero[n] = d;
   }
   return cambia ? limpiarArmado({ ...a, acero }) : a;
+}
+
+/** MU3: lo mismo con el armado de los muros: el renombrado, con su nuevo id; el borrado, fuera. */
+export function seguirMuros(a: ArmadoProyecto | undefined, renombres: ReadonlyMap<string, string>, antes: ModeloFisico, despues: ModeloFisico): ArmadoProyecto | undefined {
+  if (!a?.muros) return a;
+  const eran = new Set((antes.muros ?? []).map((w) => w.id));
+  const son = new Set((despues.muros ?? []).map((w) => w.id));
+  const muros: Record<string, ArmadoMuro> = {};
+  let cambia = false;
+  for (const [id, w] of Object.entries(a.muros)) {
+    const n = eran.has(id) ? (renombres.get(id) ?? id) : id;
+    if (n !== id) cambia = true;
+    if (eran.has(id) && !son.has(n)) {
+      cambia = true;
+      continue;
+    }
+    muros[n] = w;
+  }
+  return cambia ? limpiarArmado({ ...a, muros }) : a;
 }
 
 /** Lo mismo con el armado de las vigas: la renombrada, con su nuevo id; la borrada, fuera. */

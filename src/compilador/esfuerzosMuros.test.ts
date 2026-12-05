@@ -196,6 +196,9 @@ describe("A2-60: los cortes de machones y dinteles que no valen, avisados", () =
     expect(cortesNoValidos("M", [["M:1 (base)", { valido: true }]])).toEqual([]);
     const d = cortesNoValidos("M", [["M:1 (base)", { valido: false }], ["M:1 (cabeza)", { valido: true }]]);
     expect(d.map((x) => [x.codigo, x.severidad, x.ids])).toEqual([["muro/corte-no-valido", "aviso", ["M"]]]);
+    // MU3-1: un corte que vale con alguna componente sin valor (lo parte el diafragma), también
+    expect(cortesNoValidos("M", [["M:1 (cabeza)", { valido: true, esfuerzos: [1, NaN, 2, 3, 4, 5] }]]).map((x) => x.codigo)).toEqual(["muro/corte-no-valido"]);
+    expect(cortesNoValidos("M", [["M:1 (cabeza)", { valido: true, esfuerzos: [1, 2, 3, 4, 5, 6] }]])).toEqual([]);
     expect(d[0]!.mensaje).toContain("M:1 (base)");
   });
 });

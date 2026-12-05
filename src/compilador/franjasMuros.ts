@@ -134,6 +134,19 @@ export interface EnvolventeEstacionMuro {
   combV: number;
 }
 
+/** Lo de una estación combinación a combinación (`porCombinacion`), con un valor por combinación en cada array. */
+export interface DemandasEstacionMuro {
+  /** Wood–Armer de la armadura de la dirección de la franja, cara izquierda y derecha, ≥ 0, kN·m/m. */
+  izquierda: Float64Array;
+  derecha: Float64Array;
+  /** n de la combinación (> 0 tracción), kN/m; con el sismo del programa, el menor y el mayor de sus signos. */
+  nMenos: Float64Array;
+  nMas: Float64Array;
+  /** |v|, kN/m (con el sismo, la parte estática más la amplitud). */
+  v: Float64Array;
+  valido: boolean;
+}
+
 export interface PerfilBaseTramo {
   tramo: number;
   /** Cota de la base, m. */
@@ -541,6 +554,57 @@ export class EsfuerzosFranjasMuros {
         if (![w.inferiorX, w.superiorX, mx!, n!, vv].every(Number.isFinite)) roto = true;
       });
       return roto ? malo() : v;
+    });
+  }
+
+  /**
+   * Lo de cada estación de la franja combinación a combinación (MU3: la flexocompresión necesita los
+   * pares M–N, no la envolvente): Wood–Armer de cada cara, n y |v|, con las mismas cuentas que
+   * `envolvente`. Con el sismo del programa (VS-o), Wood–Armer y |v| con sus signos pésimos y n con
+   * los dos (la parte estática menos y más la amplitud del sismo: `nMenos` y `nMas`); sin él, `nMenos`
+   * y `nMas` son el n de la combinación. Una estación que no vale, con NaN. null si la franja no existe.
+   */
+  porCombinacion(id: string, combinaciones: readonly ArrayLike<number>[]): DemandasEstacionMuro[] | null {
+    const r = this.estaciones(id);
+    if (!r) return null;
+    const nf = combinaciones.length;
+    const conSismo = combinaciones.map((f) => !!this.logicos && !this.logicos.esLineal(f));
+    return r.estaciones.map((e) => {
+      const d: DemandasEstacionMuro = { izquierda: new Float64Array(nf), derecha: new Float64Array(nf), nMenos: new Float64Array(nf), nMas: new Float64Array(nf), v: new Float64Array(nf), valido: e.valido };
+      if (!e.valido) {
+        for (const a of [d.izquierda, d.derecha, d.nMenos, d.nMas, d.v]) a.fill(NaN);
+        return d;
+      }
+      const pm = this.logicos?.porLogico(e.medios, 3);
+      const pn = this.logicos?.porLogico(e.membrana, 2);
+      const pv = this.logicos?.porLogico(e.cortantes, 1);
+      combinaciones.forEach((f, c) => {
+        if (pm && conSismo[c]) {
+          const p = this.logicos!.partirLogico(pm, 3, f);
+          const w = woodArmerPesimo(p.estatica[0]!, p.estatica[1]!, p.estatica[2]!, p.sismo[0]!, p.sismo[1]!, p.sismo[2]!);
+          const q = this.logicos!.partirLogico(pv!, 1, f);
+          const s = this.logicos!.partirLogico(pn!, 2, f);
+          d.izquierda[c] = w.inferiorX;
+          d.derecha[c] = w.superiorX;
+          d.nMenos[c] = s.estatica[0]! - Math.abs(s.sismo[0]!);
+          d.nMas[c] = s.estatica[0]! + Math.abs(s.sismo[0]!);
+          d.v[c] = Math.abs(q.estatica[0]!) + Math.abs(q.sismo[0]!);
+        } else {
+          const [mx, my, mxy] = pm ? this.logicos!.combinarLogico(pm, 3, f) : this.combinar(e.medios, 3, f);
+          const [n] = pn ? this.logicos!.combinarLogico(pn, 2, f) : this.combinar(e.membrana, 2, f);
+          const w = woodArmer(mx!, my!, mxy!);
+          d.izquierda[c] = w.inferiorX;
+          d.derecha[c] = w.superiorX;
+          d.nMenos[c] = d.nMas[c] = n!;
+          d.v[c] = Math.abs((pv ? this.logicos!.combinarLogico(pv, 1, f) : this.combinar(e.cortantes, 1, f))[0]!);
+        }
+      });
+      // Regla de oro 2: un NaN no se presenta como una demanda
+      if (![d.izquierda, d.derecha, d.nMenos, d.nMas, d.v].every((a) => a.every(Number.isFinite))) {
+        d.valido = false;
+        for (const a of [d.izquierda, d.derecha, d.nMenos, d.nMas, d.v]) a.fill(NaN);
+      }
+      return d;
     });
   }
 

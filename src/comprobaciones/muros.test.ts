@@ -1,0 +1,217 @@
+/**
+ * Fase MU3 (`docs/fem3d/muros.md` §6, criterio 4, y §10): comprobar y proponer el armado de los muros.
+ *
+ * - Frente al oráculo independiente `validacion/mu/oraculo_muro.py` (Python sin dependencias; el JSON
+ *   congelado lo escribe ese script): el momento resistente de la franja con su axil, el pandeo por la
+ *   curvatura nominal, VRd,c sin cercos con σcp y el cortante en el plano de un machón. Cada uno, con
+ *   una demanda igual a la capacidad del oráculo, da un aprovechamiento de 1.
+ * - La frontera de los pares (M, N): comprobar sólo los suyos da lo mismo que comprobarlos todos.
+ * - En el muestrario: lo propuesto cumple, un puesto menos en cualquier armadura no, y comprobar lo
+ *   propuesto como armado del proyecto da las mismas filas.
+ * - El armado como dato: sus errores, y que sigue al muro renombrado y se va con el borrado.
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { beforeAll, describe, expect, it } from "vitest";
+import { comprobarArmado, seguirMuros } from "../agente/armaduraBase.ts";
+import { leerProyecto } from "../agente/proyecto.ts";
+import type { ModeloFisico } from "../compilador/fisico.ts";
+import type { FranjaMuro } from "../compilador/franjasMuros.ts";
+import { iniciarNucleo } from "../nucleo/index.ts";
+import { consultasMU3, MODELOS_CONGELADOS_MU3 } from "../../validacion/mu/congelarMuros.ts";
+import { areaBarrasMuro, erroresArmadoMuro, type ArmadoMuro, type BarrasMuro, type CaraMuro, type DireccionMuro } from "./armadoMuros.ts";
+import { DIAMETROS_REFUERZO, proponerMuro, TABLA_BASE } from "./armar/muros.ts";
+import { armadoMuroObra, capacidadFranja, comprobarMuro } from "./comprobar/muros.ts";
+import { getBarArea } from "./concreta/data/rebar.ts";
+import { beamMNCapacity } from "./concreta/lib/calculations/rcBeamMN.ts";
+import { demandasMuro, frontera, type DemandasMuro, type EstacionMuro, type PuntoMN } from "./demandas/muros.ts";
+import { comprobarMuros } from "./muros.ts";
+
+const RAIZ = join(import.meta.dirname, "..", "..");
+
+beforeAll(async () => {
+  await iniciarNucleo(readFileSync(join(RAIZ, "src", "nucleo", "pkg", "nucleo_bg.wasm")));
+});
+
+interface CasoOraculo {
+  id: string;
+  t: number;
+  fck: number;
+  fyk: number;
+  r: number;
+  vertical: Record<CaraMuro, [number, number]>;
+  horizontal: Record<CaraMuro, [number, number]>;
+  flexion: { direccion: DireccionMuro; traccion: CaraMuro; N: number; MRd: number }[];
+  pandeo: { traccion: CaraMuro; Lk: number; N: number; M: number; Md: number; MRd: number }[];
+  cortante: { direccion: DireccionMuro; traccion: CaraMuro; nTraccion: number; VRdc: number }[];
+  machon: { L: number; N: number; VRd: number }[];
+}
+
+const { casos } = JSON.parse(readFileSync(join(RAIZ, "validacion", "mu", "oraculo-muro.json"), "utf8")) as { casos: CasoOraculo[] };
+
+const barras = ([diametro, separacion]: [number, number]): BarrasMuro => ({ diametro, separacion });
+const armadoDe = (c: CasoOraculo): ArmadoMuro => ({
+  vertical: { izquierda: barras(c.vertical.izquierda), derecha: barras(c.vertical.derecha) },
+  horizontal: { izquierda: barras(c.horizontal.izquierda), derecha: barras(c.horizontal.derecha) },
+});
+
+/** Una franja de un muro de mentira con una estación, sus pares y lo demás vacío. */
+function una(c: CasoOraculo, direccion: DireccionMuro, e: Partial<EstacionMuro>, plantas: DemandasMuro["plantas"] = [], machones: DemandasMuro["machones"] = []): DemandasMuro {
+  const franja: FranjaMuro = { id: `W:T1:${direccion === "vertical" ? "V" : "H"}1`, muro: "W", tramo: 0, direccion, t0: 0, t1: 1, ancho: 1, l0: 0, l1: 3 };
+  const estacion: EstacionMuro = { franja: franja.id, indice: 0, l: 1, tipo: "paso", lado: 0, s: 0.5, z: 1, izquierda: [], derecha: [], mIzquierda: 0, mDerecha: 0, combIzquierda: "", combDerecha: "", v: 0, combV: "", nTraccion: -Infinity, cpIzquierda: 0, cpDerecha: 0, nCp: 0, ...e };
+  return { muro: "W", espesor: c.t / 1000, material: { id: "HA", tipo: "hormigon", fck: c.fck }, plantas, franjas: [{ franja, estaciones: [estacion], sinValor: 0 }], machones, combinaciones: 1, sinELS: true, betaUno: true };
+}
+
+const obra = (c: CasoOraculo) => armadoMuroObra(armadoDe(c), { fyk: c.fyk, recubrimiento: c.r });
+
+describe("MU3: frente al oráculo independiente", () => {
+  it("el momento resistente de la franja con su axil (vertical y horizontal, las dos caras)", () => {
+    let n = 0;
+    for (const c of casos)
+      for (const f of c.flexion) {
+        if (!(f.MRd > 1)) continue;
+        const d = una(c, f.direccion, { [f.traccion]: [{ m: f.MRd, n: -f.N, comb: "o" }] });
+        const fila = comprobarMuro(d, obra(c)).filas.find((x) => x.id === `${f.direccion}-${f.traccion}/flexion`);
+        expect(fila, `${c.id} ${f.direccion} ${f.traccion} N = ${f.N}`).toBeDefined();
+        // Áreas de barra tabuladas y fcd redondeado en el módulo
+        expect(Math.abs(fila!.aprovechamiento - 1), `${c.id} ${f.direccion} ${f.traccion} N = ${f.N}`).toBeLessThan(0.012);
+        n++;
+      }
+    expect(n).toBeGreaterThan(60);
+  });
+
+  it("el pandeo entre forjados por la curvatura nominal", () => {
+    for (const c of casos)
+      for (const p of c.pandeo) {
+        const d = una(c, "vertical", { planta: "P1", [p.traccion]: [{ m: p.M, n: -p.N, comb: "o" }] }, [{ planta: "P1", z0: 0, z1: p.Lk / 1000 }]);
+        const fila = comprobarMuro(d, obra(c)).filas.find((x) => x.id === `vertical-${p.traccion}/pandeo`);
+        expect(fila, `${c.id} Lk = ${p.Lk}`).toBeDefined();
+        expect(Math.abs(fila!.aprovechamiento / (p.Md / p.MRd) - 1), `${c.id} Lk = ${p.Lk} N = ${p.N}`).toBeLessThan(0.012);
+      }
+  });
+
+  it("el cortante fuera del plano sin cercos, con la cara que tracciona y σcp de la tracción", () => {
+    for (const c of casos)
+      for (const v of c.cortante) {
+        const mayor = v.traccion === "izquierda" ? { mIzquierda: 10, mDerecha: 1 } : { mIzquierda: 1, mDerecha: 10 };
+        const d = una(c, v.direccion, { v: v.VRdc, nTraccion: v.nTraccion, ...mayor });
+        const fila = comprobarMuro(d, obra(c)).filas.find((x) => x.id === `${v.direccion}-${v.traccion}/cortante`);
+        expect(Math.abs(fila!.aprovechamiento - 1), `${c.id} ${v.direccion} ${v.traccion}`).toBeLessThan(0.005);
+      }
+  });
+
+  it("el cortante en el plano de un machón (bw = t, d = 0,8·L, la horizontal como cercos)", () => {
+    for (const c of casos)
+      for (const m of c.machon) {
+        const d = una(c, "vertical", {}, [], [{ id: "M", tramo: 1, planta: "P1", largo: m.L / 1000, demandas: [{ comb: "o", v: m.VRd, n: m.N }], sinValor: 0 }]);
+        const fila = comprobarMuro(d, obra(c)).filas.find((x) => x.id === "machon/M/cortante");
+        expect(Math.abs(fila!.aprovechamiento - 1), `${c.id} L = ${m.L} N = ${m.N}`).toBeLessThan(0.005);
+      }
+  });
+});
+
+describe("MU3: la sección de la franja", () => {
+  it("con las dos capas a la misma distancia de sus caras, la de beamMNCapacity de Concreta bit a bit", () => {
+    for (const [h, fck, fyk, d1, n1, d2, n2, cerco] of [
+      [300, 25, 500, 16, 6.67, 12, 5, 12],
+      [250, 30, 500, 10, 4, 10, 4, 10],
+      [200, 25, 400, 12, 3.33, 10, 3.33, 8],
+    ] as const)
+      for (const N of [-150, -20, 0.5, 200, 900, 2400, 5000]) {
+        const m = beamMNCapacity({ b: 1000, h, fck, fyk, cover: 30, stirrupDiam: cerco, tensNBars: n1, tensBarDiam: d1, compNBars: n2, compBarDiam: d2 }, N);
+        const f = capacidadFranja({ b: 1000, h, fck, fyk, yComp: 30 + cerco + d2 / 2, AsComp: n2 * getBarArea(d2), yTens: h - 30 - cerco - d1 / 2, AsTens: n1 * getBarArea(d1) }, N);
+        expect({ MRd: f.MRd, NtRd: f.NtRd, NRdMax: f.NRdMax, mode: f.mode }).toEqual({ MRd: m.MRd, NtRd: m.NtRd, NRdMax: m.NRdMax, mode: m.mode });
+      }
+  });
+});
+
+describe("MU3: la frontera de los pares (M, N)", () => {
+  it("comprobar sólo la frontera da el mismo aprovechamiento que todos los pares", () => {
+    let semilla = 7;
+    const azar = () => ((semilla = (semilla * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+    const sec = { b: 1000, h: 250, fck: 25, fyk: 500, cover: 30, stirrupDiam: 10, tensNBars: 5, tensBarDiam: 12, compNBars: 5, compBarDiam: 12 };
+    for (let k = 0; k < 40; k++) {
+      const puntos: PuntoMN[] = [];
+      for (let i = 0; i < 200; i++) puntos.push({ m: azar() < 0.3 ? 0 : 60 * azar(), n: -2500 * azar() + 300, comb: `c${i}` });
+      const eta = (p: PuntoMN) => {
+        const c = beamMNCapacity(sec, -p.n);
+        return c.mode !== "ok" || !(c.MRd > 0) ? Infinity : p.m / c.MRd;
+      };
+      const f = frontera(puntos);
+      expect(f.length).toBeLessThan(puntos.length / 4);
+      expect(Math.max(...f.map(eta))).toBe(Math.max(...puntos.map(eta)));
+    }
+  });
+});
+
+describe("MU3: proponer en el muestrario", () => {
+  const m = MODELOS_CONGELADOS_MU3.muestrario!();
+  let q: ReturnType<typeof consultasMU3>;
+  beforeAll(() => {
+    q = consultasMU3(m);
+  }, 120_000);
+
+  it("lo propuesto cumple; un puesto menos en una armadura base o en un refuerzo, no", () => {
+    for (const id of ["M1", "M2"]) {
+      const d = demandasMuro(q, id);
+      if (!d.valido) throw new Error(JSON.stringify(d.diagnosticos));
+      const p = proponerMuro(d.valor, m.datos);
+      expect(p.comprobacion.cumple, id).toBe(true);
+      expect(p.sinRefuerzo).toEqual([]);
+      const cumple = (a: ArmadoMuro) => comprobarMuro(d.valor, armadoMuroObra(a, m.datos)).cumple;
+      // La base: la anterior de la tabla en cada cara y dirección (la vertical, en las dos caras a la vez si van iguales)
+      for (const dir of ["vertical", "horizontal"] as const)
+        for (const c of ["izquierda", "derecha"] as const) {
+          const i = TABLA_BASE.findIndex((b) => b.diametro === p.armado[dir][c].diametro && b.separacion === p.armado[dir][c].separacion);
+          if (i <= 0) continue;
+          const menos: ArmadoMuro = { ...p.armado, [dir]: { ...p.armado[dir], [c]: TABLA_BASE[i - 1]! } };
+          expect(cumple(menos), `${id}: ${dir} ${c} con ${JSON.stringify(TABLA_BASE[i - 1])}`).toBe(false);
+        }
+      // Cada refuerzo con la barra anterior (o sin él)
+      (p.armado.refuerzos ?? []).forEach((r, k) => {
+        const candidatos = [p.armado[r.direccion][r.cara].separacion, p.armado[r.direccion][r.cara].separacion / 2].flatMap((separacion) => DIAMETROS_REFUERZO.map((diametro) => ({ diametro, separacion })));
+        const j = candidatos.findIndex((b) => b.diametro === r.barras.diametro && b.separacion === r.barras.separacion);
+        const otros = p.armado.refuerzos!.filter((_, i) => i !== k);
+        const menos: ArmadoMuro = j > 0 ? { ...p.armado, refuerzos: [...otros, { ...r, barras: candidatos[j - 1]! }] } : { ...p.armado, refuerzos: otros };
+        expect(cumple(menos), `${id}: el refuerzo ${k + 1} con menos`).toBe(false);
+      });
+    }
+  }, 240_000);
+
+  it("lo propuesto, escrito en el proyecto, se comprueba igual", () => {
+    const p = comprobarMuros(q, undefined, m.datos, { proponer: true, filas: true });
+    if (!p.valido) throw new Error("proponer");
+    const armado = Object.fromEntries(p.valor.muros.map((w) => [w.muro, w.armado!]));
+    const c = comprobarMuros(q, armado, m.datos, { filas: true });
+    if (!c.valido) throw new Error("comprobar");
+    expect(c.valor.muros.map((w) => ({ ...w, origen: "propuesto", probados: undefined, sinRefuerzo: undefined }))).toEqual(p.valor.muros.map((w) => ({ ...w, probados: undefined, sinRefuerzo: undefined })));
+    // Un muro sin armado no cumple y no se inventa uno
+    const sin = comprobarMuros(q, undefined, m.datos);
+    if (!sin.valido) throw new Error("sin");
+    expect(sin.valor.muros.every((w) => w.origen === "sin-armado" && !w.cumple)).toBe(true);
+  }, 240_000);
+});
+
+describe("MU3: el armado de los muros como dato", () => {
+  const proyecto = leerProyecto(readFileSync(join(RAIZ, "ejemplos", "muestrario", "proyecto.json"), "utf8"));
+  if (!proyecto.valido) throw new Error("muestrario");
+  const modelo = proyecto.proyecto.modelo;
+  const b = { diametro: 12, separacion: 200 };
+  const bueno: ArmadoMuro = { vertical: { izquierda: b, derecha: b }, horizontal: { izquierda: b, derecha: b }, refuerzos: [{ direccion: "vertical", cara: "derecha", s: [0, 2], z: [-3.5, -2.5], barras: { diametro: 16, separacion: 200 } }] };
+
+  it("sus errores", () => {
+    expect(erroresArmadoMuro(bueno)).toEqual([]);
+    expect(erroresArmadoMuro({ ...bueno, vertical: { izquierda: { diametro: 11, separacion: 200 }, derecha: b } }).length).toBe(1);
+    expect(erroresArmadoMuro({ ...bueno, refuerzos: [{ ...bueno.refuerzos![0]!, z: [1, 0] }] }).length).toBe(1);
+    expect(erroresArmadoMuro({ ...bueno, beta: 0 }).length).toBe(1);
+    expect(comprobarArmado({ muros: { M1: bueno } }, modelo)).toEqual([]);
+    expect(comprobarArmado({ muros: { NO: bueno } }, modelo).map((d) => d.codigo)).toEqual(["armado/muro"]);
+    expect(areaBarrasMuro(b)).toBeCloseTo((Math.PI * 36 * 1000) / 200, 9);
+  });
+
+  it("sigue al muro renombrado y se va con el borrado", () => {
+    const despues: ModeloFisico = { ...modelo, muros: (modelo.muros ?? []).filter((w) => w.id !== "M2").map((w) => (w.id === "M1" ? { ...w, id: "S1" } : w)) };
+    const r = seguirMuros({ muros: { M1: bueno, M2: bueno } }, new Map([["M1", "S1"]]), modelo, despues);
+    expect(r).toEqual({ muros: { S1: bueno } });
+  });
+});

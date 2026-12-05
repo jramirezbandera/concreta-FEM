@@ -379,6 +379,32 @@
       "additionalProperties": false,
       "description": "El armado de una losa maciza o reticular (CO3)."
     },
+    "ArmadoMuro": {
+      "type": "object",
+      "properties": {
+        "vertical": {
+          "$ref": "#/$defs/ParrillaMuro"
+        },
+        "horizontal": {
+          "$ref": "#/$defs/ParrillaMuro"
+        },
+        "refuerzos": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RefuerzoMuro"
+          }
+        },
+        "beta": {
+          "type": "number",
+          "description": "β de la longitud de pandeo de las franjas verticales entre plantas (MU-f). Por defecto, 1."
+        }
+      },
+      "required": [
+        "vertical",
+        "horizontal"
+      ],
+      "additionalProperties": false
+    },
     "ArmadoProyecto": {
       "type": "object",
       "properties": {
@@ -464,6 +490,13 @@
             "$ref": "#/$defs/DatosAcero"
           },
           "description": "AE: lo que la comprobación de una pieza de acero (un pilar, una viga o una barra, por su id)\nnecesita y no está en el modelo: los coeficientes β de sus longitudes de pandeo y la distancia\nentre arriostramientos de cada ala frente al vuelco. Lo que falta sale solo (β = 1; el ala\nsuperior arriostrada si la viga tiene un forjado encima)."
+        },
+        "muros": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ArmadoMuro"
+          },
+          "description": "MU3: el armado de cada muro de hormigón (su id): la parrilla vertical y horizontal de cada cara,\nlos refuerzos en rectángulos del muro desarrollado y el β de su pandeo."
         }
       },
       "additionalProperties": false,
@@ -730,6 +763,23 @@
       ],
       "additionalProperties": false,
       "description": "Barras de una armadura de un forjado: en una losa maciza y en los ábacos de un reticular, un\ndiámetro a una separación (mm); en los nervios de un reticular, `n` barras por nervio."
+    },
+    "BarrasMuro": {
+      "type": "object",
+      "properties": {
+        "diametro": {
+          "type": "number"
+        },
+        "separacion": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "diametro",
+        "separacion"
+      ],
+      "additionalProperties": false,
+      "description": "Un diámetro a una separación, mm."
     },
     "BarrasZapata": {
       "type": "object",
@@ -2348,6 +2398,23 @@
       "additionalProperties": false,
       "description": "La parrilla de una zapata combinada: x a lo largo de los pilares, y a lo ancho."
     },
+    "ParrillaMuro": {
+      "type": "object",
+      "properties": {
+        "izquierda": {
+          "$ref": "#/$defs/BarrasMuro"
+        },
+        "derecha": {
+          "$ref": "#/$defs/BarrasMuro"
+        }
+      },
+      "required": [
+        "izquierda",
+        "derecha"
+      ],
+      "additionalProperties": false,
+      "description": "Las barras de una dirección en las dos caras."
+    },
     "ParrillaZapata": {
       "type": "object",
       "properties": {
@@ -2749,6 +2816,65 @@
       ],
       "additionalProperties": false,
       "description": "Un refuerzo: barras que se suman a la base en un rectángulo de la losa, en los ejes de su armadura\n(s a lo largo de las barras y t en transversal: s = p·d y t = p·n, con d según el eje 1 de la losa\nen las armaduras X y según el 2 en las Y; m). Cubre las estaciones de las franjas de esa dirección\ncon s en [s0, s1] y el centro de la franja en [t0, t1]."
+    },
+    "RefuerzoMuro": {
+      "type": "object",
+      "properties": {
+        "direccion": {
+          "enum": [
+            "horizontal",
+            "vertical"
+          ]
+        },
+        "cara": {
+          "enum": [
+            "derecha",
+            "izquierda"
+          ]
+        },
+        "s": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Estaciones a lo largo del eje del muro, desde su primer punto, m."
+        },
+        "z": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Cotas, m."
+        },
+        "barras": {
+          "$ref": "#/$defs/BarrasMuro"
+        }
+      },
+      "required": [
+        "direccion",
+        "cara",
+        "s",
+        "z",
+        "barras"
+      ],
+      "additionalProperties": false,
+      "description": "Barras que se suman a la base en un rectángulo del muro desarrollado."
     },
     "Relleno": {
       "type": "object",

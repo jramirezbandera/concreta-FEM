@@ -1,6 +1,6 @@
 # Fase MU: los muros, de los menús a su cimentación
 
-Plan del 2026-12-05, a petición del usuario: «a los muros en general hay que darle una vuelta a sus menús, a su lectura de resultados y su cimentación». Va antes que el acero, los micropilotes y la madera (decisión del usuario, el mismo día). Estado: **plan, con lo medido (§3); MU-a…MU-k decididas por el usuario el 2026-12-05 como se recomendaban (§5); MU1 hecho el mismo día (§8).**
+Plan del 2026-12-05, a petición del usuario: «a los muros en general hay que darle una vuelta a sus menús, a su lectura de resultados y su cimentación». Va antes que el acero, los micropilotes y la madera (decisión del usuario, el mismo día). Estado: **plan, con lo medido (§3); MU-a…MU-k decididas por el usuario el 2026-12-05 como se recomendaban (§5); MU1 y MU2 hechos el mismo día (§8, §9); MU3, también (§10).**
 
 ## 1. Qué se pide
 
@@ -294,3 +294,45 @@ Navier sólo da la placa apoyada en sus cuatro bordes, y un muro no está así: 
   Lo que queda en la franja de abajo es la esquina con la base articulada, donde el momento cae a cero: pide filas más finas en toda la altura del muro, no columnas. Las estaciones de paso junto a la zona graduada salen hasta un 4 % del mayor por encima de Lévy (del lado seguro: el SPR en una malla graduada).
 - **Coste: ninguno en los edificios de prueba** (`validacion/mu/coste.ts`, `out_coste.txt`): el edificio objetivo con muros, la retícula con núcleo y el muestrario tienen las mismas ecuaciones, porque los pilares y las losas en las esquinas ya ponen allí estaciones a 0,10–0,17 m. Sólo cambia una esquina del núcleo del muestrario (de 0,163 a 0,166 m). Entra en las esquinas sin nada más: un depósito, un núcleo sin pilares, muros que se encuentran entre pilares.
 - **Pruebas:** el depósito con la malla por defecto (`franjasMuros.test.ts`: la esquina a ≤ 6 % de su valor y a menos del 60 % del error de antes). Referencias congeladas de C3: las 11 de antes llevan `refinoMuros: false` y salen idénticas; tres nuevas `-mu` (`etabs-15f-1-mu`, `aleatorio-3-muros-mu`, `deposito-mu`). El oráculo de ETABS «con la misma malla que el modelo a mano» va sin el refinamiento.
+
+## 10. MU3 hecho: comprobar y armar los muros de hormigón (2026-12-05)
+
+El modelo no cambia (criterio 1): lo nuevo lee los resultados y el armado, que va fuera de la huella.
+
+- **El armado como dato** (`src/comprobaciones/armadoMuros.ts`; `armado.muros.<id>` del proyecto, validado en `comprobarArmado` y siguiendo al muro renombrado o borrado, `seguirMuros`): `{ vertical: { izquierda, derecha }, horizontal: { izquierda, derecha }, refuerzos?, beta? }`, cada armadura `{ diametro, separacion }` (mm). Las caras son las de las franjas (la izquierda y la derecha yendo del primer punto del muro al último). Un refuerzo es un rectángulo del muro desarrollado (s a lo largo del eje desde su primer punto, z la cota; m) de una dirección y una cara, que se suma a la base.
+- **Las demandas** (`demandas/muros.ts`): en cada estación de cada franja de MU2, combinación a combinación (`Consultas.demandasFranjaMuro`, nuevo: lo de `envolvente` sin envolver; con el sismo del programa, Wood–Armer pésimo y n con los dos signos, VS-o), el momento de Wood–Armer de cada cara con su n; el mayor |v| y el n de más tracción; y en la ELS cuasipermanente, el momento de cada cara y su n. De los machones (C5), |Vy| con el N de su combinación, en la base y en la cabeza.
+  - **La frontera de los pares (M, N):** MRd(N) crece con la compresión hasta el punto de equilibrio y luego baja, así que un par no manda si otro tiene más M y un N más lejos del equilibrio por el mismo lado. De cada cara y estación se guardan los que nadie tiene así por los dos lados: comprobar sólo ésos da el mismo aprovechamiento que todos (la prueba, con 40 nubes de 200 pares al azar, bit a bit), sin saber dónde está el equilibrio. De 184 combinaciones quedan de 16 a 39 pares por estación.
+- **La comprobación** (`comprobar/muros.ts`), por grupos de estaciones con la misma sección (dirección, cara que tracciona y refuerzos de las dos caras):
+  - **flexocompresión** de las verticales y flexión con el axil de las horizontales (en un sótano, el tirante entre esquinas): la sección de 1 m × t con las dos capas (`capacidadFranja`, MU3-2);
+  - **pandeo** de las verticales entre forjados: la curvatura nominal del módulo de pilares (excentricidad mínima, Lk/400 y e2 si λ > λlím), con Lk = β·(la altura entre las cotas) y β = 1 sobre los esfuerzos con el segundo orden global; con el segundo orden desactivado y traslacional, pendiente salvo β escrito;
+  - **cortante fuera del plano** sin armadura (`calcRcShear`), con ρl de la cara de mayor momento;
+  - **fisuración** (`fisuracionRC`) con la exposición de la obra;
+  - **mínimos, máximo y separaciones** (§9.6.2 y §9.6.3) y el **atado** de §9.6.4 (pendiente si la vertical pasa del 2 %);
+  - **cortante en el plano** de cada machón.
+  Lo que no se comprueba nunca sale como «cumple»: va a `pendientes`.
+- **Proponer** (`armar/muros.ts`): la parrilla base mínima de cada cara por las reglas (la horizontal sube si un machón no cumple), y en cada estación donde la base no basta el refuerzo más pequeño que la hace cumplir; las estaciones seguidas de una franja, en un refuerzo de su ancho alargado t + lb,rqd por punta (sin salir de la franja; las puntas a 5 cm) y los de franjas vecinas con la misma barra que se tocan, uno.
+- **CLI, MCP y skill:** `fem comprobar` y `fem armar` dan `muros` (con `--tipo muros` o el muro detrás; `resumen.muros`); `--escribir` guarda `armado.muros`. La skill tiene su sección.
+- **Validación** (`src/comprobaciones/muros.test.ts`, `congelado-mu3.test.ts`):
+  - frente al oráculo independiente `validacion/mu/oraculo_muro.py` (Python sin dependencias, con el integrador de la sección de CO; tres muros, 72 pares M–N, 24 pandeos, 24 cortantes y 9 machones): con la demanda igual a la capacidad del oráculo, el aprovechamiento a ≤ 1,2 % de 1 en la flexión y el pandeo (las áreas tabuladas y el fcd redondeado del módulo) y a ≤ 0,5 % en los cortantes;
+  - `capacidadFranja` con las dos capas a la misma distancia de sus caras es `beamMNCapacity` bit a bit;
+  - en el muestrario, lo propuesto cumple y un puesto menos en cualquier armadura base o en cualquier refuerzo, no; escrito en el proyecto, se comprueba igual; sin armado, no cumple;
+  - la referencia congelada del muestrario (sin viento ni sismo) y del núcleo de la app (con viento y el sismo del programa) (`validacion/mu/congelarMuros.ts`).
+- **Medido** (`validacion/mu/tiempos-mu3.ts`), en Bun:
+
+  | Muro | Estaciones | Demandas | Proponer | Comprobar | Propuesto |
+  |---|---|---|---|---|---|
+  | M1 del muestrario (sótano de 30) | 1 814 | 1,7 s | 2,7 s | 0,9 s | v Ø10/250 · Ø10/250, h Ø10/150 · Ø10/150, 12 refuerzos verticales Ø10/250 por el lado del terreno en la base y bajo PB (manda la fisuración, 0,99) |
+  | M2 del muestrario (núcleo de 25) | 829 | 0,6 s | 1,1 s | 0,3 s | v Ø10/300, h Ø12/250, sin refuerzos (mandan los mínimos) |
+  | Núcleo de la app, con sismo | 580 | 0,7 s | 1,0 s | 0,3 s | v Ø10/300, h Ø12/250, 12 refuerzos verticales bajo el forjado (manda el pandeo, 0,96) |
+- **Hallazgos:**
+  - **MU3-1 (previo, de C5):** la cabeza de un machón en la cota de un forjado con diafragma rígido sale del corte con `valido` y sus esfuerzos NaN (el diafragma parte el corte: `corte/restriccion-partida`), y el aviso de A2-60 sólo miraba `valido`: `fem consultar muro` no lo decía. Ahora lo avisa (`muro/corte-no-valido`, los valores no cambian), y la comprobación del machón va con su base (`comprobacion/machon-sin-cabeza`).
+  - **MU3-2:** `beamMNCapacity` pone un solo «cerco» para las dos caras; con la horizontal por fuera y de distinto diámetro en cada cara, la capa comprimida salía mal situada (hasta un 2,3 % de MRd en tracción). `capacidadFranja` es la misma función con los primitivos del módulo de pilares y cada capa a su profundidad.
+- **Decisiones de Claude, por confirmar por el usuario:**
+  - **MU3-a:** la horizontal por fuera, la vertical por dentro (el recubrimiento de la obra es el de la horizontal);
+  - **MU3-c:** la vertical mínima, 0,002·Ac entre las dos caras con al menos el 40 % de eso en cada una (el 60/40 de `retainingWall.ts` es de un muro de contención con una cara traccionada); la horizontal, en cada cara, la mitad de 0,0032·Ac (B500) y el 25 % de la vertical de esa cara; separaciones ≤ mín(3t, 400) y ≤ 400 mm;
+  - **MU3-d:** el cortante fuera del plano sin contar la compresión (σcp sólo si tracciona), con ρl de la cara de mayor momento;
+  - **MU3-e:** la fisuración, con una n de tracción sumada como n·(d − t/2) al momento cuasipermanente; la compresión no se cuenta;
+  - **MU3-f:** el pandeo con Lk = β·(la altura entre cotas), no la libre (del lado seguro), y β = 1;
+  - **MU3-g:** el machón con bw = t, d = 0,8·L, ρl de la vertical de las dos caras y la horizontal de las dos caras como cercos; la regla de los pilares (VRd = máx(VRd,c, mín(VRd,s, VRd,max))); su flexión en el plano no se comprueba aparte (la llevan las franjas verticales con su n);
+  - **MU3-h:** las tablas (base Ø10 a Ø20 a 100–300 mm; refuerzos Ø10 a Ø25 a la separación de la base o a la mitad) y el alargamiento de los refuerzos (el canto más lb,rqd).
+- **Queda:** el recubrimiento de los muros en contacto con el terreno (hoy, el de la obra: 30 mm por defecto); la app y el informe (MU5); la zapata corrida (MU4); la sombra (MU6). Los bancos de Chrome no se han pasado.

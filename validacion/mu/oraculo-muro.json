@@ -1,0 +1,998 @@
+{
+ "descripcion": "Oráculo independiente de las comprobaciones del muro (validacion/mu/oraculo_muro.py)",
+ "casos": [
+  {
+   "id": "sotano-30",
+   "t": 300,
+   "fck": 25,
+   "fyk": 500,
+   "r": 30,
+   "vertical": {
+    "izquierda": [
+     12,
+     200
+    ],
+    "derecha": [
+     16,
+     150
+    ]
+   },
+   "horizontal": {
+    "izquierda": [
+     10,
+     200
+    ],
+    "derecha": [
+     12,
+     200
+    ]
+   },
+   "flexion": [
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "N": -200,
+     "MRd": 46.7605698323393
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "N": -50,
+     "MRd": 62.57608703151129
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "N": 0.5,
+     "MRd": 67.89825448096009
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "N": 300,
+     "MRd": 99.34258165417457
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "N": 1200,
+     "MRd": 187.81565513712414
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "N": 2500,
+     "MRd": 260.22607730616636
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "N": -200,
+     "MRd": 113.2132845889709
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "N": -50,
+     "MRd": 129.87929242149937
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "N": 0.5,
+     "MRd": 135.42516759458124
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "N": 300,
+     "MRd": 167.15734656782698
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "N": 1200,
+     "MRd": 240.6989150148253
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "N": 2500,
+     "MRd": 236.279221106496
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "N": -200,
+     "MRd": 22.65039832244851
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "N": -50,
+     "MRd": 41.79452127110882
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "N": 0.5,
+     "MRd": 47.837163922306004
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "N": 300,
+     "MRd": 83.45980583267948
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "N": 1200,
+     "MRd": 176.47980985564934
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "N": 2500,
+     "MRd": 224.87992877895653
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "N": -200,
+     "MRd": 39.4374303714131
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "N": -50,
+     "MRd": 58.64034926882126
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "N": 0.5,
+     "MRd": 64.78363067028889
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "N": 300,
+     "MRd": 100.67132087958673
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "N": 1200,
+     "MRd": 188.51675151024185
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "N": 2500,
+     "MRd": 220.26334119394883
+    }
+   ],
+   "pandeo": [
+    {
+     "traccion": "izquierda",
+     "Lk": 3000,
+     "N": 400,
+     "M": 10,
+     "Md": 23.18911184285039,
+     "lambda": 34.64101615137755,
+     "e2": 25.472779607125975,
+     "MRd": 109.75142478576153
+    },
+    {
+     "traccion": "derecha",
+     "Lk": 3000,
+     "N": 400,
+     "M": 10,
+     "Md": 23.352137632335996,
+     "lambda": 34.64101615137755,
+     "e2": 25.88034408083999,
+     "MRd": 177.13504294259485
+    },
+    {
+     "traccion": "izquierda",
+     "Lk": 3500,
+     "N": 900,
+     "M": 5,
+     "Md": 55.46497247905731,
+     "lambda": 40.4145188432738,
+     "e2": 32.87774719895257,
+     "MRd": 160.0935572827099
+    },
+    {
+     "traccion": "derecha",
+     "Lk": 3500,
+     "N": 900,
+     "M": 5,
+     "Md": 55.93841203872223,
+     "lambda": 40.4145188432738,
+     "e2": 33.40379115413581,
+     "MRd": 220.6190457551195
+    },
+    {
+     "traccion": "izquierda",
+     "Lk": 6000,
+     "N": 300,
+     "M": 2,
+     "Md": 31.579895295376904,
+     "lambda": 69.2820323027551,
+     "e2": 70.26631765125634,
+     "MRd": 99.34258165417457
+    },
+    {
+     "traccion": "derecha",
+     "Lk": 6000,
+     "N": 300,
+     "M": 2,
+     "Md": 31.91717362010293,
+     "lambda": 69.2820323027551,
+     "e2": 71.39057873367643,
+     "MRd": 167.15734656782698
+    },
+    {
+     "traccion": "izquierda",
+     "Lk": 2800,
+     "N": 150,
+     "M": 25,
+     "Md": 29.447314990357135,
+     "lambda": 32.33161507461904,
+     "e2": 22.648766602380892,
+     "MRd": 83.62958279469098
+    },
+    {
+     "traccion": "derecha",
+     "Lk": 2800,
+     "N": 150,
+     "M": 25,
+     "Md": 29.501672030202844,
+     "lambda": 32.33161507461904,
+     "e2": 23.011146868018987,
+     "MRd": 151.56397148541794
+    }
+   ],
+   "cortante": [
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "nTraccion": 0.0,
+     "VRdc": 111.96017097023906
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "nTraccion": 40.0,
+     "VRdc": 106.88017097023906
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "nTraccion": 0.0,
+     "VRdc": 135.00360610801155
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "nTraccion": 40.0,
+     "VRdc": 130.00360610801155
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "nTraccion": 0.0,
+     "VRdc": 115.0852542430607
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "nTraccion": 40.0,
+     "VRdc": 109.7852542430607
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "nTraccion": 0.0,
+     "VRdc": 114.80227830510498
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "nTraccion": 40.0,
+     "VRdc": 109.52227830510498
+    }
+   ],
+   "machon": [
+    {
+     "L": 3000,
+     "N": -300,
+     "VRd": 1799.7228175521354,
+     "VRdc": 315.87457334621234,
+     "VRds": 1799.7228175521354,
+     "VRdmax": 2379.456
+    },
+    {
+     "L": 1000,
+     "N": -50,
+     "VRd": 599.9076058507118,
+     "VRdc": 114.59004175408836,
+     "VRds": 599.9076058507118,
+     "VRdmax": 785.376
+    },
+    {
+     "L": 2000,
+     "N": 100,
+     "VRd": 1199.8152117014236,
+     "VRdc": 183.97655893454862,
+     "VRds": 1199.8152117014236,
+     "VRdmax": 1555.2000000000003
+    }
+   ]
+  },
+  {
+   "id": "nucleo-25",
+   "t": 250,
+   "fck": 30,
+   "fyk": 500,
+   "r": 30,
+   "vertical": {
+    "izquierda": [
+     10,
+     250
+    ],
+    "derecha": [
+     10,
+     250
+    ]
+   },
+   "horizontal": {
+    "izquierda": [
+     10,
+     200
+    ],
+    "derecha": [
+     10,
+     200
+    ]
+   },
+   "flexion": [
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "N": -200,
+     "MRd": 9.010149918720707
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "N": -50,
+     "MRd": 26.618020721829797
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "N": 0.5,
+     "MRd": 32.285865548784564
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "N": 300,
+     "MRd": 62.362380185178864
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "N": 1200,
+     "MRd": 133.94881384272105
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "N": 2500,
+     "MRd": 168.7202908774755
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "N": -200,
+     "MRd": 9.010149918720707
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "N": -50,
+     "MRd": 26.618020721829797
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "N": 0.5,
+     "MRd": 32.285865548784564
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "N": 300,
+     "MRd": 62.362380185178864
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "N": 1200,
+     "MRd": 133.94881384272105
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "N": 2500,
+     "MRd": 168.7202908774755
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "N": -200,
+     "MRd": 17.170434169762046
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "N": -50,
+     "MRd": 34.25190978437523
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "N": 0.5,
+     "MRd": 39.74253489786969
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "N": 300,
+     "MRd": 68.85195610648493
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "N": 1200,
+     "MRd": 142.9052594266701
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "N": 2500,
+     "MRd": 177.06692075621476
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "N": -200,
+     "MRd": 17.170434169762046
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "N": -50,
+     "MRd": 34.25190978437523
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "N": 0.5,
+     "MRd": 39.74253489786969
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "N": 300,
+     "MRd": 68.85195610648493
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "N": 1200,
+     "MRd": 142.9052594266701
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "N": 2500,
+     "MRd": 177.06692075621476
+    }
+   ],
+   "pandeo": [
+    {
+     "traccion": "izquierda",
+     "Lk": 3000,
+     "N": 400,
+     "M": 10,
+     "Md": 25.26505825304737,
+     "lambda": 41.569219381653056,
+     "e2": 30.66264563261844,
+     "MRd": 71.44344391296826
+    },
+    {
+     "traccion": "derecha",
+     "Lk": 3000,
+     "N": 400,
+     "M": 10,
+     "Md": 25.26505825304737,
+     "lambda": 41.569219381653056,
+     "e2": 30.66264563261844,
+     "MRd": 71.44344391296826
+    },
+    {
+     "traccion": "izquierda",
+     "Lk": 3500,
+     "N": 900,
+     "M": 5,
+     "Md": 61.03672705560622,
+     "lambda": 48.497422611928556,
+     "e2": 39.06858561734025,
+     "MRd": 113.25847917710662
+    },
+    {
+     "traccion": "derecha",
+     "Lk": 3500,
+     "N": 900,
+     "M": 5,
+     "Md": 61.03672705560622,
+     "lambda": 48.497422611928556,
+     "e2": 39.06858561734025,
+     "MRd": 113.25847917710662
+    },
+    {
+     "traccion": "izquierda",
+     "Lk": 6000,
+     "N": 300,
+     "M": 2,
+     "Md": 35.95068928950159,
+     "lambda": 83.13843876330611,
+     "e2": 84.83563096500531,
+     "MRd": 62.362380185178864
+    },
+    {
+     "traccion": "derecha",
+     "Lk": 6000,
+     "N": 300,
+     "M": 2,
+     "Md": 35.95068928950159,
+     "lambda": 83.13843876330611,
+     "e2": 84.83563096500531,
+     "MRd": 62.362380185178864
+    },
+    {
+     "traccion": "izquierda",
+     "Lk": 2800,
+     "N": 150,
+     "M": 25,
+     "Md": 30.1589862866878,
+     "lambda": 38.797938089542846,
+     "e2": 27.393241911252005,
+     "MRd": 48.296738886069384
+    },
+    {
+     "traccion": "derecha",
+     "Lk": 2800,
+     "N": 150,
+     "M": 25,
+     "Md": 30.1589862866878,
+     "lambda": 38.797938089542846,
+     "e2": 27.393241911252005,
+     "MRd": 48.296738886069384
+    }
+   ],
+   "cortante": [
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "nTraccion": 0.0,
+     "VRdc": 106.98659405482904
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "nTraccion": 40.0,
+     "VRdc": 102.06659405482904
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "nTraccion": 0.0,
+     "VRdc": 106.98659405482904
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "nTraccion": 40.0,
+     "VRdc": 102.06659405482904
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "nTraccion": 0.0,
+     "VRdc": 110.24306868382823
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "nTraccion": 40.0,
+     "VRdc": 105.08306868382823
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "nTraccion": 0.0,
+     "VRdc": 110.24306868382823
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "nTraccion": 40.0,
+     "VRdc": 105.08306868382823
+    }
+   ],
+   "machon": [
+    {
+     "L": 3000,
+     "N": -300,
+     "VRd": 1475.1826373378162,
+     "VRdc": 217.94061147654037,
+     "VRds": 1475.1826373378162,
+     "VRdmax": 2326.5792
+    },
+    {
+     "L": 1000,
+     "N": -50,
+     "VRd": 491.7275457792721,
+     "VRdc": 76.59211689288409,
+     "VRds": 491.7275457792721,
+     "VRdmax": 767.9232
+    },
+    {
+     "L": 2000,
+     "N": 100,
+     "VRd": 983.4550915585442,
+     "VRdc": 115.40026555935997,
+     "VRds": 983.4550915585442,
+     "VRdmax": 1520.64
+    }
+   ]
+  },
+  {
+   "id": "carga-20-b400",
+   "t": 200,
+   "fck": 25,
+   "fyk": 400,
+   "r": 25,
+   "vertical": {
+    "izquierda": [
+     10,
+     300
+    ],
+    "derecha": [
+     12,
+     300
+    ]
+   },
+   "horizontal": {
+    "izquierda": [
+     8,
+     250
+    ],
+    "derecha": [
+     8,
+     250
+    ]
+   },
+   "flexion": [
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "N": -200,
+     "MRd": -0.1493852103506988
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "N": -50,
+     "MRd": 13.95170984227245
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "N": 0.5,
+     "MRd": 18.386912497878495
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "N": 300,
+     "MRd": 40.7106710669091
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "N": 1200,
+     "MRd": 87.95193848976704
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "N": 2500,
+     "MRd": 71.00372690878291
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "N": -200,
+     "MRd": 4.556629524070186
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "N": -50,
+     "MRd": 18.657724576693333
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "N": 0.5,
+     "MRd": 23.092927232299377
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "N": 300,
+     "MRd": 45.63165149510537
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "N": 1200,
+     "MRd": 90.0727826826122
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "N": 2500,
+     "MRd": 66.86085032246588
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "N": -200,
+     "MRd": 0.00013492057879827918
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "N": -50,
+     "MRd": 8.737915732893528
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "N": 0.5,
+     "MRd": 13.429448982048527
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "N": 300,
+     "MRd": 37.77456024836602
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "N": 1200,
+     "MRd": 85.38374375336488
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "N": 2500,
+     "MRd": 65.37077878116844
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "N": -200,
+     "MRd": 0.00013492057879827918
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "N": -50,
+     "MRd": 8.737915732893528
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "N": 0.5,
+     "MRd": 13.429448982048527
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "N": 300,
+     "MRd": 37.77456024836602
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "N": 1200,
+     "MRd": 85.38374375336488
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "N": 2500,
+     "MRd": 65.37077878116844
+    }
+   ],
+   "pandeo": [
+    {
+     "traccion": "izquierda",
+     "Lk": 3000,
+     "N": 400,
+     "M": 10,
+     "Md": 23.797034262780024,
+     "lambda": 51.96152422706632,
+     "e2": 26.992585656950062,
+     "MRd": 47.41825073491539
+    },
+    {
+     "traccion": "derecha",
+     "Lk": 3000,
+     "N": 400,
+     "M": 10,
+     "Md": 23.864096587393565,
+     "lambda": 51.96152422706632,
+     "e2": 27.16024146848391,
+     "MRd": 52.390297917430786
+    },
+    {
+     "traccion": "izquierda",
+     "Lk": 3500,
+     "N": 900,
+     "M": 5,
+     "Md": 55.90386287364019,
+     "lambda": 60.6217782649107,
+     "e2": 33.36540319293355,
+     "MRd": 76.40371304967924
+    },
+    {
+     "traccion": "derecha",
+     "Lk": 3500,
+     "N": 900,
+     "M": 5,
+     "Md": 56.090377549873985,
+     "lambda": 60.6217782649107,
+     "e2": 33.5726417220822,
+     "MRd": 80.18608632931098
+    },
+    {
+     "traccion": "izquierda",
+     "Lk": 6000,
+     "N": 300,
+     "M": 2,
+     "Md": 36.26489533011273,
+     "lambda": 103.92304845413264,
+     "e2": 85.88298443370908,
+     "MRd": 40.7106710669091
+    },
+    {
+     "traccion": "derecha",
+     "Lk": 6000,
+     "N": 300,
+     "M": 2,
+     "Md": 36.424925735889815,
+     "lambda": 103.92304845413264,
+     "e2": 86.41641911963274,
+     "MRd": 45.63165149510537
+    },
+    {
+     "traccion": "izquierda",
+     "Lk": 2800,
+     "N": 150,
+     "M": 25,
+     "Md": 29.70661218690275,
+     "lambda": 48.497422611928556,
+     "e2": 24.377414579351665,
+     "MRd": 30.418219455588048
+    },
+    {
+     "traccion": "derecha",
+     "Lk": 2800,
+     "N": 150,
+     "M": 25,
+     "Md": 29.729324063840032,
+     "lambda": 48.497422611928556,
+     "e2": 24.528827092266894,
+     "MRd": 35.10258066781172
+    }
+   ],
+   "cortante": [
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "nTraccion": 0.0,
+     "VRdc": 77.89488301551008
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "izquierda",
+     "nTraccion": 40.0,
+     "VRdc": 73.03488301551008
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "nTraccion": 0.0,
+     "VRdc": 77.41405040430321
+    },
+    {
+     "direccion": "vertical",
+     "traccion": "derecha",
+     "nTraccion": 40.0,
+     "VRdc": 72.58405040430321
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "nTraccion": 0.0,
+     "VRdc": 82.22237651637174
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "izquierda",
+     "nTraccion": 40.0,
+     "VRdc": 77.09237651637173
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "nTraccion": 0.0,
+     "VRdc": 82.22237651637174
+    },
+    {
+     "direccion": "horizontal",
+     "traccion": "derecha",
+     "nTraccion": 40.0,
+     "VRdc": 77.09237651637173
+    }
+   ],
+   "machon": [
+    {
+     "L": 3000,
+     "N": -300,
+     "VRd": 604.2348082535696,
+     "VRdc": 184.3617978589864,
+     "VRds": 604.2348082535696,
+     "VRdmax": 1601.8560000000002
+    },
+    {
+     "L": 1000,
+     "N": -50,
+     "VRd": 201.4116027511898,
+     "VRdc": 63.56369230544459,
+     "VRds": 201.4116027511898,
+     "VRdmax": 526.176
+    },
+    {
+     "L": 2000,
+     "N": 100,
+     "VRd": 402.8232055023796,
+     "VRdc": 91.88737452680328,
+     "VRds": 402.8232055023796,
+     "VRdmax": 1036.8000000000002
+    }
+   ]
+  }
+ ]
+}

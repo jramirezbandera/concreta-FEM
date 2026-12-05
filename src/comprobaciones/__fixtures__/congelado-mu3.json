@@ -1,0 +1,1840 @@
+{
+ "muestrario": {
+  "resumen": {
+   "muros": 2,
+   "cumplen": 2,
+   "noCumplen": 0,
+   "sinArmado": 0
+  },
+  "muros": [
+   {
+    "muro": "M1",
+    "armado": {
+     "vertical": {
+      "izquierda": {
+       "diametro": 10,
+       "separacion": 250
+      },
+      "derecha": {
+       "diametro": 10,
+       "separacion": 250
+      }
+     },
+     "horizontal": {
+      "izquierda": {
+       "diametro": 10,
+       "separacion": 150
+      },
+      "derecha": {
+       "diametro": 10,
+       "separacion": 150
+      }
+     },
+     "refuerzos": [
+      {
+       "direccion": "vertical",
+       "cara": "derecha",
+       "s": [
+        2,
+        8
+       ],
+       "z": [
+        -3.5,
+        -2.8
+       ],
+       "barras": {
+        "diametro": 10,
+        "separacion": 250
+       }
+      },
+      {
+       "direccion": "vertical",
+       "cara": "derecha",
+       "s": [
+        3,
+        5
+       ],
+       "z": [
+        -0.7,
+        0
+       ],
+       "barras": {
+        "diametro": 10,
+        "separacion": 250
+       }
+      },
+      {
+       "direccion": "vertical",
+       "cara": "derecha",
+       "s": [
+        7,
+        12
+       ],
+       "z": [
+        -0.7,
+        0
+       ],
+       "barras": {
+        "diametro": 10,
+        "separacion": 250
+       }
+      },
+      {
+       "direccion": "vertical",
+       "cara": "derecha",
+       "s": [
+        10,
+        16
+       ],
+       "z": [
+        -3.5,
+        -2.8
+       ],
+       "barras": {
+        "diametro": 10,
+        "separacion": 250
+       }
+      },
+      {
+       "direccion": "vertical",
+       "cara": "derecha",
+       "s": [
+        13,
+        15
+       ],
+       "z": [
+        -0.7,
+        0
+       ],
+       "barras": {
+        "diametro": 10,
+        "separacion": 250
+       }
+      },
+      {
+       "direccion": "vertical",
+       "cara": "derecha",
+       "s": [
+        20,
+        27
+       ],
+       "z": [
+        -3.5,
+        -2.8
+       ],
+       "barras": {
+        "diametro": 10,
+        "separacion": 250
+       }
+      },
+      {
+       "direccion": "vertical",
+       "cara": "derecha",
+       "s": [
+        31,
+        45
+       ],
+       "z": [
+        -3.5,
+        -2.8
+       ],
+       "barras": {
+        "diametro": 10,
+        "separacion": 250
+       }
+      },
+      {
+       "direccion": "vertical",
+       "cara": "derecha",
+       "s": [
+        36,
+        40
+       ],
+       "z": [
+        -0.7,
+        0
+       ],
+       "barras": {
+        "diametro": 10,
+        "separacion": 250
+       }
+      },
+      {
+       "direccion": "vertical",
+       "cara": "derecha",
+       "s": [
+        42,
+        44
+       ],
+       "z": [
+        -0.7,
+        0
+       ],
+       "barras": {
+        "diametro": 10,
+        "separacion": 250
+       }
+      },
+      {
+       "direccion": "vertical",
+       "cara": "derecha",
+       "s": [
+        49,
+        56
+       ],
+       "z": [
+        -3.5,
+        -2.8
+       ],
+       "barras": {
+        "diametro": 10,
+        "separacion": 250
+       }
+      },
+      {
+       "direccion": "vertical",
+       "cara": "derecha",
+       "s": [
+        50,
+        52
+       ],
+       "z": [
+        -0.7,
+        0
+       ],
+       "barras": {
+        "diametro": 10,
+        "separacion": 250
+       }
+      },
+      {
+       "direccion": "vertical",
+       "cara": "derecha",
+       "s": [
+        53,
+        55
+       ],
+       "z": [
+        -0.7,
+        0
+       ],
+       "barras": {
+        "diametro": 10,
+        "separacion": 250
+       }
+      }
+     ]
+    },
+    "cumple": true,
+    "pendientes": [],
+    "sinRefuerzo": 0,
+    "filas": [
+     {
+      "id": "vertical-izquierda/flexion",
+      "aprovechamiento": 0.3388322084871433,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/flexion",
+      "aprovechamiento": 0.7653514723028726,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/flexion",
+      "aprovechamiento": 0.0028177432808788134,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/flexion",
+      "aprovechamiento": 0.3678442162008374,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/flexion",
+      "aprovechamiento": 0.4990326387476276,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/flexion",
+      "aprovechamiento": 0.5781312138296621,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/flexion",
+      "aprovechamiento": 0.004379014209145748,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/flexion",
+      "aprovechamiento": 0.36916107931973224,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/flexion",
+      "aprovechamiento": 0.48879639795064384,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-izquierda/flexion",
+      "aprovechamiento": 0.09464400827981871,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-derecha/flexion",
+      "aprovechamiento": 0.28423685269838633,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/flexion",
+      "aprovechamiento": 0.43185530481792006,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/flexion",
+      "aprovechamiento": 0.44482413610362076,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/flexion",
+      "aprovechamiento": 0.5476886883664523,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/flexion",
+      "aprovechamiento": 0.4880886274774076,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/flexion",
+      "aprovechamiento": 0.3576525212005874,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/flexion",
+      "aprovechamiento": 0.5052377435358447,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/flexion",
+      "aprovechamiento": 0.5073770742333876,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.28564036768901374,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5624878294565313,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.7913678936459919,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5278925787760484,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5109891967115077,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.6056283789437635,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.6330715972571829,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5774590577628121,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.6174931161717079,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.6154775655792526,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5869048298554785,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.45354276551978145,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.6073186571654237,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5078967773132573,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5170378703905438,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.7728960476756078,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5351929583919702,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.28584710402086994,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.29716817763087583,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5489495631093938,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.6024121429347588,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.6472873870949171,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.6108977535149371,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.499850727832568,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.47943699644538146,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.48590016461800994,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.4616587382463314,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5906654027921837,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.29479064769218233,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.2962741897308072,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5934896693746832,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.45612557301771695,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.4890685153576071,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.48584571942588045,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5027558538203547,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5923133663723062,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5143769104725652,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5616137988507239,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5744387912984871,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5517309408327796,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.6309986586529863,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.6148962879666034,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5038448457048637,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5110489911719757,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.8024653119021946,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5622793113473202,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.2886946262532514,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.28517115604932275,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5748924931209582,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.8086166778842665,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5378202321762169,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5340231919153757,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5303195990164705,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5245753769849515,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5402210841253593,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.8027750762077218,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5722747822662773,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.28360597333519844,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/cortante",
+      "aprovechamiento": 0.49300879355346394,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/cortante",
+      "aprovechamiento": 0.27599318136884315,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/cortante",
+      "aprovechamiento": 0.5158576685703891,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/cortante",
+      "aprovechamiento": 0.35771536003719545,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/cortante",
+      "aprovechamiento": 0.36633282077750384,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/cortante",
+      "aprovechamiento": 0.5170897733790427,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/cortante",
+      "aprovechamiento": 0.35038234984988437,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-derecha/cortante",
+      "aprovechamiento": 0.34427476546475355,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-izquierda/cortante",
+      "aprovechamiento": 0.12148418748720691,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/cortante",
+      "aprovechamiento": 0.5560209596026058,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/cortante",
+      "aprovechamiento": 0.5535520779047037,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/cortante",
+      "aprovechamiento": 0.3686560231398348,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/cortante",
+      "aprovechamiento": 0.34320172578825814,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/cortante",
+      "aprovechamiento": 0.5141756667005213,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/cortante",
+      "aprovechamiento": 0.3627009320377857,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/cortante",
+      "aprovechamiento": 0.35767020195049753,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/fisuracion",
+      "aprovechamiento": 0.5497039669546437,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/fisuracion",
+      "aprovechamiento": 0.9869077629074458,
+      "estado": "warn"
+     },
+     {
+      "id": "vertical-derecha/fisuracion",
+      "aprovechamiento": 0.5680200989702815,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/fisuracion",
+      "aprovechamiento": 0.576934378816852,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/fisuracion",
+      "aprovechamiento": 0.6754709368902805,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/fisuracion",
+      "aprovechamiento": 0.5693021520009969,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/fisuracion",
+      "aprovechamiento": 0.5662430603312045,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-izquierda/fisuracion",
+      "aprovechamiento": 0.1352162248156006,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-derecha/fisuracion",
+      "aprovechamiento": 0.41141330080637506,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/fisuracion",
+      "aprovechamiento": 0.6566324346362843,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/fisuracion",
+      "aprovechamiento": 0.6473128474159981,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/fisuracion",
+      "aprovechamiento": 0.6337342180916493,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/fisuracion",
+      "aprovechamiento": 0.5548823382729812,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/fisuracion",
+      "aprovechamiento": 0.562172445857926,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/fisuracion",
+      "aprovechamiento": 0.5913462432327113,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/fisuracion",
+      "aprovechamiento": 0.5932165115575311,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical/as-min",
+      "aprovechamiento": 0.954929658551372,
+      "estado": "warn"
+     },
+     {
+      "id": "vertical-izquierda/as-min",
+      "aprovechamiento": 0.7639437268410976,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/separacion",
+      "aprovechamiento": 0.625,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-izquierda/as-min",
+      "aprovechamiento": 0.9167324722093172,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-izquierda/separacion",
+      "aprovechamiento": 0.375,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/as-min",
+      "aprovechamiento": 0.7639437268410976,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/separacion",
+      "aprovechamiento": 0.625,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-derecha/as-min",
+      "aprovechamiento": 0.9167324722093172,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-derecha/separacion",
+      "aprovechamiento": 0.375,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical/as-max",
+      "aprovechamiento": 0.07853981633974483,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M1:PB:T1:M1/cortante",
+      "aprovechamiento": 0.006612509115103546,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M1:PB:T2:M1/cortante",
+      "aprovechamiento": 0.014679040421538132,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M1:PB:T3:M1/cortante",
+      "aprovechamiento": 0.00762831197289643,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M1:PB:T4:M1/cortante",
+      "aprovechamiento": 0.014681293874067948,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "muro": "M2",
+    "armado": {
+     "vertical": {
+      "izquierda": {
+       "diametro": 10,
+       "separacion": 300
+      },
+      "derecha": {
+       "diametro": 10,
+       "separacion": 300
+      }
+     },
+     "horizontal": {
+      "izquierda": {
+       "diametro": 12,
+       "separacion": 250
+      },
+      "derecha": {
+       "diametro": 12,
+       "separacion": 250
+      }
+     }
+    },
+    "cumple": true,
+    "pendientes": [],
+    "sinRefuerzo": 0,
+    "filas": [
+     {
+      "id": "vertical-izquierda/flexion",
+      "aprovechamiento": 0.4478127736668297,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/flexion",
+      "aprovechamiento": 0.5542638075016595,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-izquierda/flexion",
+      "aprovechamiento": 0.08669796875760152,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-derecha/flexion",
+      "aprovechamiento": 0.09701594643215863,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.4664862728140578,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.610574823435295,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.25161827979503243,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.3989209309386387,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5238324830076321,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.41846819594029283,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.37340015517163094,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.5200959071247182,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.4774723252414075,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.23985646286369972,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.2883519145386044,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.2579434803604259,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.15675514518555442,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.22076638906629636,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.30781981827897936,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.22875297246257398,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.30671624196125225,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.43271343462985673,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.23391629416967027,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.3129947438771805,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.24243151752160583,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.23079976705963515,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.22633363757701425,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.15753122373040646,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.2644625010443274,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.35428637944560815,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/pandeo",
+      "aprovechamiento": 0.1993835341132627,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/cortante",
+      "aprovechamiento": 0.29958971956342073,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/cortante",
+      "aprovechamiento": 0.34078589815894,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-izquierda/cortante",
+      "aprovechamiento": 0.15789311826526628,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-derecha/cortante",
+      "aprovechamiento": 0.13217303733055313,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/fisuracion",
+      "aprovechamiento": 0.45391450937940014,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/fisuracion",
+      "aprovechamiento": 0.6078808902602219,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-izquierda/fisuracion",
+      "aprovechamiento": 0.07759643886867826,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-derecha/fisuracion",
+      "aprovechamiento": 0.1124396716837071,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical/as-min",
+      "aprovechamiento": 0.954929658551372,
+      "estado": "warn"
+     },
+     {
+      "id": "vertical-izquierda/as-min",
+      "aprovechamiento": 0.7639437268410977,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/separacion",
+      "aprovechamiento": 0.75,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-izquierda/as-min",
+      "aprovechamiento": 0.8841941282883075,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-izquierda/separacion",
+      "aprovechamiento": 0.625,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/as-min",
+      "aprovechamiento": 0.7639437268410977,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/separacion",
+      "aprovechamiento": 0.75,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-derecha/as-min",
+      "aprovechamiento": 0.8841941282883075,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-derecha/separacion",
+      "aprovechamiento": 0.625,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical/as-max",
+      "aprovechamiento": 0.05235987755982988,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:CUB:T1:M1/cortante",
+      "aprovechamiento": 0.024539018600832966,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:PL1:T1:M1/cortante",
+      "aprovechamiento": 0.04685097837101131,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:PB:T1:M1/cortante",
+      "aprovechamiento": 0.03740979116263576,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:CUB:T2:M1/cortante",
+      "aprovechamiento": 0.02384159627980839,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:PL1:T2:M1/cortante",
+      "aprovechamiento": 0.045940661212643556,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:PB:T2:M1/cortante",
+      "aprovechamiento": 0.0191150077474093,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:PB:T2:M2/cortante",
+      "aprovechamiento": 0.018787521642566675,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:CUB:T3:M1/cortante",
+      "aprovechamiento": 0.013439339592108928,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:CUB:T3:M2/cortante",
+      "aprovechamiento": 0.01817431245081089,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:PL1:T3:M1/cortante",
+      "aprovechamiento": 0.015645683828207507,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:PL1:T3:M2/cortante",
+      "aprovechamiento": 0.021123513601523754,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:PB:T3:M1/cortante",
+      "aprovechamiento": 0.02290164119990182,
+      "estado": "ok"
+     }
+    ]
+   }
+  ]
+ },
+ "nucleo-sismo": {
+  "resumen": {
+   "muros": 1,
+   "cumplen": 1,
+   "noCumplen": 0,
+   "sinArmado": 0
+  },
+  "muros": [
+   {
+    "muro": "NUCLEO",
+    "armado": {
+     "vertical": {
+      "izquierda": {
+       "diametro": 10,
+       "separacion": 300
+      },
+      "derecha": {
+       "diametro": 10,
+       "separacion": 300
+      }
+     },
+     "horizontal": {
+      "izquierda": {
+       "diametro": 12,
+       "separacion": 250
+      },
+      "derecha": {
+       "diametro": 12,
+       "separacion": 250
+      }
+     },
+     "refuerzos": [
+      {
+       "direccion": "vertical",
+       "cara": "izquierda",
+       "s": [
+        0,
+        1
+       ],
+       "z": [
+        2.3,
+        3
+       ],
+       "barras": {
+        "diametro": 10,
+        "separacion": 300
+       }
+      },
+      {
+       "direccion": "vertical",
+       "cara": "izquierda",
+       "s": [
+        5,
+        6
+       ],
+       "z": [
+        2.3,
+        3
+       ],
+       "barras": {
+        "diametro": 10,
+        "separacion": 300
+       }
+      },
+      {
+       "direccion": "vertical",
+       "cara": "izquierda",
+       "s": [
+        6,
+        7
+       ],
+       "z": [
+        2.25,
+        3
+       ],
+       "barras": {
+        "diametro": 12,
+        "separacion": 300
+       }
+      },
+      {
+       "direccion": "vertical",
+       "cara": "izquierda",
+       "s": [
+        7,
+        8
+       ],
+       "z": [
+        2.3,
+        3
+       ],
+       "barras": {
+        "diametro": 10,
+        "separacion": 300
+       }
+      },
+      {
+       "direccion": "vertical",
+       "cara": "izquierda",
+       "s": [
+        9,
+        10
+       ],
+       "z": [
+        2.3,
+        3
+       ],
+       "barras": {
+        "diametro": 10,
+        "separacion": 300
+       }
+      },
+      {
+       "direccion": "vertical",
+       "cara": "izquierda",
+       "s": [
+        10,
+        11
+       ],
+       "z": [
+        2.25,
+        3
+       ],
+       "barras": {
+        "diametro": 12,
+        "separacion": 300
+       }
+      },
+      {
+       "direccion": "vertical",
+       "cara": "izquierda",
+       "s": [
+        11,
+        12
+       ],
+       "z": [
+        2.3,
+        3
+       ],
+       "barras": {
+        "diametro": 10,
+        "separacion": 300
+       }
+      },
+      {
+       "direccion": "vertical",
+       "cara": "izquierda",
+       "s": [
+        16,
+        17
+       ],
+       "z": [
+        2.3,
+        3
+       ],
+       "barras": {
+        "diametro": 10,
+        "separacion": 300
+       }
+      },
+      {
+       "direccion": "vertical",
+       "cara": "izquierda",
+       "s": [
+        17,
+        18
+       ],
+       "z": [
+        2.25,
+        3
+       ],
+       "barras": {
+        "diametro": 12,
+        "separacion": 300
+       }
+      },
+      {
+       "direccion": "vertical",
+       "cara": "izquierda",
+       "s": [
+        18,
+        19
+       ],
+       "z": [
+        2.3,
+        3
+       ],
+       "barras": {
+        "diametro": 10,
+        "separacion": 300
+       }
+      },
+      {
+       "direccion": "vertical",
+       "cara": "izquierda",
+       "s": [
+        20,
+        21
+       ],
+       "z": [
+        2.3,
+        3
+       ],
+       "barras": {
+        "diametro": 10,
+        "separacion": 300
+       }
+      },
+      {
+       "direccion": "vertical",
+       "cara": "izquierda",
+       "s": [
+        21,
+        22
+       ],
+       "z": [
+        2.25,
+        3
+       ],
+       "barras": {
+        "diametro": 12,
+        "separacion": 300
+       }
+      }
+     ]
+    },
+    "cumple": true,
+    "pendientes": [],
+    "sinRefuerzo": 0,
+    "filas": [
+     {
+      "id": "vertical-izquierda/flexion",
+      "aprovechamiento": 0.9255209962919433,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/flexion",
+      "aprovechamiento": 0.2937163437162207,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/flexion",
+      "aprovechamiento": 0.586770683736479,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/flexion",
+      "aprovechamiento": 0.5879327999709099,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-izquierda/flexion",
+      "aprovechamiento": 0.1491515954110832,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-derecha/flexion",
+      "aprovechamiento": 0.21694195838888805,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/flexion",
+      "aprovechamiento": 0.6470974106245266,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/flexion",
+      "aprovechamiento": 0.6275887557720546,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/flexion",
+      "aprovechamiento": 0.6273747599848515,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/flexion",
+      "aprovechamiento": 0.6483660663433859,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/flexion",
+      "aprovechamiento": 0.5896793473183998,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/flexion",
+      "aprovechamiento": 0.5897257375078717,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/flexion",
+      "aprovechamiento": 0.6484043082093207,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/flexion",
+      "aprovechamiento": 0.6274613332007022,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/flexion",
+      "aprovechamiento": 0.6277066440935856,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/flexion",
+      "aprovechamiento": 0.6463101093415277,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.6702038247336234,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.4108134133165128,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.7637687901737088,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.7699523665157728,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.5188024482486879,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.6732114899141219,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.7465382556263213,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.6298831231831624,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.961552727459491,
+      "estado": "warn"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.6296283484593782,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.7474318698449756,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.6748724575910705,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.5461213143826308,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.7724331996590835,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.7724745772720621,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.5461751059000566,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.674916722017998,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.7474700199554685,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.6297067866674704,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.9617748711420162,
+      "estado": "warn"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.6299911586168088,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/pandeo",
+      "aprovechamiento": 0.746092403332393,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/cortante",
+      "aprovechamiento": 0.1716535348498272,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/cortante",
+      "aprovechamiento": 0.23609653716565843,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/cortante",
+      "aprovechamiento": 0.7351297025934467,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/cortante",
+      "aprovechamiento": 0.7370360494273198,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-derecha/cortante",
+      "aprovechamiento": 0.6371946121539228,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-izquierda/cortante",
+      "aprovechamiento": 0.2736394151481235,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/cortante",
+      "aprovechamiento": 0.8994380402697412,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/cortante",
+      "aprovechamiento": 0.2625655717521065,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/cortante",
+      "aprovechamiento": 0.2622486188022427,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/cortante",
+      "aprovechamiento": 0.8974661488081666,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/cortante",
+      "aprovechamiento": 0.7438382343337485,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/cortante",
+      "aprovechamiento": 0.7438994383062737,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/cortante",
+      "aprovechamiento": 0.8975186155116402,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/cortante",
+      "aprovechamiento": 0.26228170137301265,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/cortante",
+      "aprovechamiento": 0.2626685350741859,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/cortante",
+      "aprovechamiento": 0.9017035707939514,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/fisuracion",
+      "aprovechamiento": 0.8943145758019255,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/fisuracion",
+      "aprovechamiento": 0.349978111666887,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/fisuracion",
+      "aprovechamiento": 0.7531392427622424,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/fisuracion",
+      "aprovechamiento": 0.7588567792112271,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-izquierda/fisuracion",
+      "aprovechamiento": 0.13377595316974736,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-derecha/fisuracion",
+      "aprovechamiento": 0.19546477564344691,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/fisuracion",
+      "aprovechamiento": 0.8272197637318188,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/fisuracion",
+      "aprovechamiento": 0.6364376799567527,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/fisuracion",
+      "aprovechamiento": 0.6361426232904881,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/fisuracion",
+      "aprovechamiento": 0.8278462809529015,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/fisuracion",
+      "aprovechamiento": 0.7609379027225485,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/fisuracion",
+      "aprovechamiento": 0.7609927953833072,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/fisuracion",
+      "aprovechamiento": 0.8278934832766799,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/fisuracion",
+      "aprovechamiento": 0.6362144161752165,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/fisuracion",
+      "aprovechamiento": 0.6365426135847374,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/fisuracion",
+      "aprovechamiento": 0.8270924473928353,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical/as-min",
+      "aprovechamiento": 0.954929658551372,
+      "estado": "warn"
+     },
+     {
+      "id": "vertical-izquierda/as-min",
+      "aprovechamiento": 0.7639437268410977,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/separacion",
+      "aprovechamiento": 0.75,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-izquierda/as-min",
+      "aprovechamiento": 0.8841941282883075,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-izquierda/separacion",
+      "aprovechamiento": 0.625,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/as-min",
+      "aprovechamiento": 0.7639437268410977,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/separacion",
+      "aprovechamiento": 0.75,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-derecha/as-min",
+      "aprovechamiento": 0.8841941282883075,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-derecha/separacion",
+      "aprovechamiento": 0.625,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical/as-max",
+      "aprovechamiento": 0.0900589894029074,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/NUCLEO:N1:T1:M1/cortante",
+      "aprovechamiento": 0.1078101429600437,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/NUCLEO:N1:T1:M2/cortante",
+      "aprovechamiento": 0.10597798965899974,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/NUCLEO:N1:T2:M1/cortante",
+      "aprovechamiento": 0.08877137370717901,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/NUCLEO:N1:T3:M1/cortante",
+      "aprovechamiento": 0.07874314993908403,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/NUCLEO:N1:T4:M1/cortante",
+      "aprovechamiento": 0.08870690985618065,
+      "estado": "ok"
+     }
+    ]
+   }
+  ]
+ }
+}

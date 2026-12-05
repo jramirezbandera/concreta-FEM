@@ -48,7 +48,7 @@ import { alineacionesLosa, semiextension } from "./bandas.ts";
 import { EsfuerzosBandas, type EstacionResultado, type LineaReparto } from "./esfuerzosBandas.ts";
 import { EsfuerzosFranjas, type EnvolventeEstacionFranja, type ResultadoFranja } from "./esfuerzosFranjas.ts";
 import { EsfuerzosMuros, type Dintel, type Machon } from "./esfuerzosMuros.ts";
-import { EsfuerzosFranjasMuros, type EnvolventeEstacionMuro, type FranjaMuro, type PerfilBaseTramo, type ResultadoFranjaMuro } from "./franjasMuros.ts";
+import { EsfuerzosFranjasMuros, type DemandasEstacionMuro, type EnvolventeEstacionMuro, type FranjaMuro, type PerfilBaseTramo, type ResultadoFranjaMuro } from "./franjasMuros.ts";
 import type { Franja } from "./franjas.ts";
 import { resolverOpciones, type ModeloFisico, type OpcionesCompilacion, type Pilar, type Seccion, type Vec2 } from "./fisico.ts";
 import { huellaPilar } from "./geometria2d.ts";
@@ -64,9 +64,13 @@ import { calcularImperfeccion, resolverImperfeccion, type ImperfeccionCalculada 
 import { Recientes } from "../motor/recientes.ts";
 import { DESPLAZAMIENTO_SIN_SEGUNDO_ORDEN, LIMITE_SEGUNDO_ORDEN, periodoFundamental, simplificado } from "../normas/ncse02.ts";
 
-/** A2-60: los cortes de machones o dinteles que no valen (sus esfuerzos son NaN), en un aviso. */
-export function cortesNoValidos(muro: string, cortes: readonly (readonly [string, { valido: boolean }])[]): Diagnostico[] {
-  const malos = cortes.filter(([, c]) => !c.valido).map(([n]) => n);
+/**
+ * A2-60: los cortes de machones o dinteles que no valen (sus esfuerzos son NaN), en un aviso. También
+ * los que valen con alguna componente sin valor (MU3-1: la cabeza de un machón en la cota de un forjado
+ * con diafragma rígido, que parte el corte: `corte/restriccion-partida` del motor, que no llegaba aquí).
+ */
+export function cortesNoValidos(muro: string, cortes: readonly (readonly [string, { valido: boolean; esfuerzos?: ArrayLike<number> }])[]): Diagnostico[] {
+  const malos = cortes.filter(([, c]) => !c.valido || (c.esfuerzos !== undefined && !Array.prototype.every.call(c.esfuerzos, Number.isFinite))).map(([n]) => n);
   return malos.length ? [{ codigo: "muro/corte-no-valido", severidad: "aviso", mensaje: `En el muro ${muro}, ${malos.length === 1 ? "el corte" : "los cortes"} ${malos.join(", ")} no ${malos.length === 1 ? "vale" : "valen"}: sus esfuerzos van sin valor (NaN).`, ids: [muro] }] : [];
 }
 
@@ -1095,6 +1099,16 @@ export class Consultas {
       if (mal) return mal;
     }
     const r = this.esfuerzosFranjasMuros().envolvente(id, combinaciones);
+    return r ? { valido: true, valor: r, diagnosticos: [] } : this.noExiste("La franja del muro", id);
+  }
+
+  /** Wood–Armer de cada cara, n y |v| de cada estación de una franja de un muro, combinación a combinación (MU3). */
+  demandasFranjaMuro(id: string, combinaciones: readonly ArrayLike<number>[]): Respuesta<DemandasEstacionMuro[]> {
+    for (const f of combinaciones) {
+      const mal = this.factoresMal<DemandasEstacionMuro[]>(f, id);
+      if (mal) return mal;
+    }
+    const r = this.esfuerzosFranjasMuros().porCombinacion(id, combinaciones);
     return r ? { valido: true, valor: r, diagnosticos: [] } : this.noExiste("La franja del muro", id);
   }
 
