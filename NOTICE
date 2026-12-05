@@ -133,7 +133,9 @@ el sitio del original (manifiesto, «sustituciones»).
 Copiados de https://github.com/wh0am1-dev/concreta en el commit
 6fdc7e782113ddc00c67cb29b7978383ca0269f2 por scripts/copiar-concreta.ts, con el origen y el sha256
 de cada fichero en src/comprobaciones/concreta/manifiesto.json. Publicados aquí con el permiso de
-Carlos Aguilar (2026-11-21, decisión CO-a de docs/fem3d/comprobaciones.md).
+Carlos Aguilar (2026-11-21, decisión CO-a de docs/fem3d/comprobaciones.md). Desde la fase AE
+(docs/fem3d/acero.md), también los módulos de acero (steelBeams.ts, steelColumns.ts,
+steelColumnBC.ts, lib/sections/ y data/angleProfiles.ts).
 
 Esa carpeta, y sólo ella, se distribuye con la licencia de Concreta, PolyForm Noncommercial 1.0.0:
 https://polyformproject.org/licenses/noncommercial/1.0.0
@@ -154,6 +156,10 @@ Código de Concreta (concreta-v2), del mismo autor; copiado por decisión V-a
     src/components/pwa/PwaUpdatePrompt.tsx y pwaUpdate.ts (AL2)
   src/secciones/perfiles.ts (catálogo IPE, HEA, HEB e IPN de ArcelorMittal, fase GE)  ←
     src/data/steelProfiles.ts (commit 3e24851; sólo las columnas de PerfilCatalogo)
+  src/secciones/perfilesOtros.ts (catálogo UPN, cajón de dos UPN, tubos SHS, RHS y CHS y angulares
+    de lados iguales, fase AE; lo escribe scripts/generar-perfiles.ts)  ←  src/data/steelProfiles.ts,
+    src/data/angleProfiles.ts y src/lib/sections/ (commit 6fdc7e7; sólo las columnas de
+    PerfilCatalogo, con el It de los angulares calculado aquí)
   src/normas/cteViento.ts (tablas del DB SE-AE, ce de la fórmula D.2, tabla 3.5 y alturas
     tributarias del viento, fase VS1)  ←  src/lib/acciones/tablasAE.ts, interp.ts y viento.ts
     (commit aebd12d; sin el rozamiento, la cubierta a dos aguas ni los paramentos)
