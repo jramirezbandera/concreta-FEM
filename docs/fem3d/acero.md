@@ -5,8 +5,9 @@ IPE, HEA, HEB e IPN, la sección `I` barrida en el 3D y las barras entre niveles
 acero salían «sin armado» en Comprobación. Esta fase trae el resto del catálogo de Concreta con su
 sólido y comprueba pilares, vigas y barras de acero con los módulos de Concreta.
 
-**Las decisiones AE-a…AE-l son de Claude y están por confirmar por el usuario** (§2). Las dos que el
-usuario pidió decidir son AE-a (las longitudes de pandeo) y AE-b/AE-c (el vuelco).
+**Las decisiones AE-a…AE-l, de Claude, las confirmó el usuario el 2026-12-05** (§2), con un apunte:
+queda por desarrollar la traslacionalidad (§5). Las dos que el usuario pidió decidir eran AE-a (las
+longitudes de pandeo) y AE-b/AE-c (el vuelco).
 
 ## 1. Lo que hay
 
@@ -66,7 +67,7 @@ pruebas, que pasan aquí. El script acepta ya importaciones de carpeta (`'../sec
   lugar del armado, «Arriostramientos y pandeo» (`FormAcero.tsx`); las vigas, con las envolventes de su
   pórtico. No se propone ningún perfil.
 
-## 2. Decisiones (de Claude, por confirmar)
+## 2. Decisiones (de Claude, confirmadas por el usuario el 2026-12-05)
 
 - **AE-a, las longitudes de pandeo: β = 1 automático, y lo escrito manda.** Lk = β·L, con L la
   longitud del sistema (el tramo de pilar de cota a cota, la barra entre nudos, el vano de la viga). El
@@ -75,7 +76,7 @@ pruebas, que pasan aquí. El script acepta ya importaciones de carpeta (`'../sec
   longitud entre nudos. `betaY` y `betaZ` escritos lo cambian (una ménsula, 2; un pilar arriostrado a
   media altura en un plano, 0,5). **No se calcula ningún β según el γz:** si el segundo orden está
   desactivado y la estructura es traslacional, un β que no esté escrito queda pendiente, como en los
-  pilares de hormigón.
+  pilares de hormigón. **Por desarrollar: la traslacionalidad (§5).**
 - **AE-b, los arriostramientos frente al vuelco.** `lcrSup` (ala superior) vale 0 (arriostrada en
   continuo) si el vano tiene un forjado encima (una losa o un paño a 10 cm de su eje a un lado o a
   otro, mirado a ¼, ½ y ¾ del vano) y, si no, la luz; `lcrInf` (ala inferior), la luz. Escritos,
@@ -149,7 +150,12 @@ pruebas, que pasan aquí. El script acepta ya importaciones de carpeta (`'../sec
 
 ## 5. Pendiente
 
-- Confirmar AE-a…AE-l.
+- **La traslacionalidad (apunte del usuario al confirmar las decisiones, 2026-12-05): por
+  desarrollar.** Hoy β = 1 entre nudos vale porque los esfuerzos llevan el segundo orden global y la
+  imperfección (AE-a); sin el segundo orden y con la estructura traslacional, la pieza queda
+  pendiente hasta que se escriba su β. Falta que el programa dé el β de cada pieza según la
+  estructura sea traslacional o no en cada dirección (lo que el usuario planteó como «automático
+  según el γz»). El alcance y el método se deciden al empezar.
 - El informe de `fem revisar` sólo lleva las comprobaciones si el proyecto tiene armado escrito
   (`conArmadoComprobable`): una obra sólo de acero no las lleva todavía.
 - En la planta y el alzado de Comprobación, las barras no se colorean por su aprovechamiento.
