@@ -613,6 +613,60 @@ function proponerBarras(As: number): string {
   return 'Ø25 c/100';
 }
 
+/**
+ * La integral de las esquinas redondeadas del perímetro de punzonamiento (`areaComun`): de cada punto
+ * medio θ de [th0, th1], la media altura g del contorno en x = cara + s·a·sen θ (la de `alto`) y cos θ,
+ * con las mismas cuentas en el mismo orden. Sólo dependen de la geometría del pilar y de a, no de las
+ * cargas, así que se repiten de una llamada a otra: se guardan (parche de Concreta FEM, por velocidad).
+ */
+interface PuntosTramo {
+  cara: number; s: number; th0: number; th1: number; n: number;
+  /** g y cos θ de cada punto. */
+  t: Float64Array;
+  /** El mayor g. */
+  gmax: number;
+  /** La suma de `tramo` cuando el bloque abarca entero el contorno en y (no depende de él), con las caras en y para las que se hizo. */
+  libre?: { yn: number; yp: number; suma: number };
+}
+/** Por las caras del pilar según x, y dentro por a. La última geometría, a mano: casi todas las llamadas la repiten. */
+const puntosGuardados = new Map<string, Map<number, PuntosTramo[]>>();
+let puntosCuenta = 0;
+let ultimaXneg = NaN, ultimaXpos = NaN;
+let ultimaGeometria: Map<number, PuntosTramo[]> | null = null;
+function puntosTramo(caraXneg: number, caraXpos: number, cara: number, s: 1 | -1, a: number, th0: number, th1: number, n: number): PuntosTramo {
+  if (!(ultimaGeometria && caraXneg === ultimaXneg && caraXpos === ultimaXpos)) {
+    const clave = `${caraXneg}|${caraXpos}`;
+    let g = puntosGuardados.get(clave);
+    if (!g) {
+      if (puntosCuenta >= 4096) {
+        puntosGuardados.clear();
+        puntosCuenta = 0;
+      }
+      puntosGuardados.set(clave, (g = new Map()));
+    }
+    [ultimaXneg, ultimaXpos, ultimaGeometria] = [caraXneg, caraXpos, g];
+  }
+  let lista = ultimaGeometria.get(a);
+  if (lista) {
+    for (const p of lista) if (p.th1 === th1 && p.th0 === th0 && p.cara === cara && p.s === s && p.n === n) return p;
+  } else ultimaGeometria.set(a, (lista = []));
+  const t = new Float64Array(2 * n);
+  let gmax = 0;
+  for (let i = 0; i < n; i++) {
+    const th = th0 + ((i + 0.5) * (th1 - th0)) / n;
+    const x = cara + s * a * Math.sin(th);
+    const fuera = Math.max(caraXneg - x, x - caraXpos, 0);
+    const g = fuera >= a ? 0 : Math.sqrt(a * a - fuera * fuera);
+    t[2 * i] = g;
+    t[2 * i + 1] = Math.cos(th);
+    if (g > gmax) gmax = g;
+  }
+  const p: PuntosTramo = { cara, s, th0, th1, n, t, gmax };
+  lista.push(p);
+  puntosCuenta++;
+  return p;
+}
+
 export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFootingResult {
   // ── Validation ────────────────────────────────────────────────────────────
   const B  = inp.B, L = inp.L, h = inp.h, bc = inp.bc, hc = inp.hc, Df = inp.Df;
@@ -929,10 +983,20 @@ export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFooting
       const th0 = Math.asin(Math.min(1, t0 / a)), th1 = Math.asin(Math.min(1, t1 / a));
       if (!(th1 > th0)) return 0;
       const n = 256;
+      // g y cos θ de cada punto no dependen del bloque de presiones (ry): se guardan (`puntosTramo`)
+      const p = puntosTramo(caraXneg, caraXpos, cara, s, a, th0, th1, n);
+      const t = p.t;
+      // Si el bloque abarca entero el contorno en y, cada término es (caraYpos + g) − (caraYneg − g) y la suma
+      // (en el mismo orden) no depende de él: la guardada, si es de estas caras
+      const libre = ry[0] <= caraYneg - p.gmax && ry[1] >= caraYpos + p.gmax;
       let suma = 0;
-      for (let i = 0; i < n; i++) {
-        const th = th0 + ((i + 0.5) * (th1 - th0)) / n;
-        suma += alto(cara + s * a * Math.sin(th)) * a * Math.cos(th);
+      if (libre && p.libre && p.libre.yn === caraYneg && p.libre.yp === caraYpos) suma = p.libre.suma;
+      else {
+        for (let i = 0; i < n; i++) {
+          const g = t[2 * i]!;
+          suma += Math.max(0, Math.min(ry[1], caraYpos + g) - Math.max(ry[0], caraYneg - g)) * a * t[2 * i + 1]!;
+        }
+        if (libre) p.libre = { yn: caraYneg, yp: caraYpos, suma };
       }
       return (suma * (th1 - th0)) / n;
     };

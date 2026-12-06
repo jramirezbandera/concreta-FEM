@@ -1,0 +1,16 @@
+      const n = 256;
+      // g y cos θ de cada punto no dependen del bloque de presiones (ry): se guardan (`puntosTramo`)
+      const p = puntosTramo(caraXneg, caraXpos, cara, s, a, th0, th1, n);
+      const t = p.t;
+      // Si el bloque abarca entero el contorno en y, cada término es (caraYpos + g) − (caraYneg − g) y la suma
+      // (en el mismo orden) no depende de él: la guardada, si es de estas caras
+      const libre = ry[0] <= caraYneg - p.gmax && ry[1] >= caraYpos + p.gmax;
+      let suma = 0;
+      if (libre && p.libre && p.libre.yn === caraYneg && p.libre.yp === caraYpos) suma = p.libre.suma;
+      else {
+        for (let i = 0; i < n; i++) {
+          const g = t[2 * i]!;
+          suma += Math.max(0, Math.min(ry[1], caraYpos + g) - Math.max(ry[0], caraYneg - g)) * a * t[2 * i + 1]!;
+        }
+        if (libre) p.libre = { yn: caraYneg, yp: caraYpos, suma };
+      }

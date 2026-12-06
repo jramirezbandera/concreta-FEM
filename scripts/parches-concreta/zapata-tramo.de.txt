@@ -1,0 +1,6 @@
+      const n = 256;
+      let suma = 0;
+      for (let i = 0; i < n; i++) {
+        const th = th0 + ((i + 0.5) * (th1 - th0)) / n;
+        suma += alto(cara + s * a * Math.sin(th)) * a * Math.cos(th);
+      }

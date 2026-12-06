@@ -89,10 +89,12 @@ const PRIORIDAD: readonly GrupoZapata[] = ["planta", "canto", "inferior-x", "inf
 
 /** Propone la zapata de un pilar: la posición de `previa` (linderos, centradoras, hormigón, tierras), y lado, canto y parrillas de las tablas. */
 export function proponerZapata(D: DemandasZapata, previa: Zapata | undefined, d: DatosZapata, otros: readonly OtroPilar[] = []): PropuestaZapata {
-  const cuadrada = buscarZapata(D, previa, d, otros, false);
+  // Lo comprobado, compartido por las búsquedas (la rectangular rehace al principio el camino de la cuadrada)
+  const vistas: Vistas = new Map();
+  const cuadrada = buscarZapata(D, previa, d, otros, false, vistas);
   if (!(previa?.linderos?.length ?? 0)) return cuadrada;
   // CO5-i: con linderos, también una rectangular, si ahorra hormigón
-  const rect = buscarZapata(D, previa, d, otros, true);
+  const rect = buscarZapata(D, previa, d, otros, true, vistas);
   const probados = cuadrada.probados + rect.probados;
   const z = (p: PropuestaZapata) => p.zapata;
   if (!z(rect)) return { ...cuadrada, probados };
@@ -101,8 +103,14 @@ export function proponerZapata(D: DemandasZapata, previa: Zapata | undefined, d:
   return { ...(b.B * b.L * b.h <= (1 - AHORRO_RECTANGULAR) * a.B * a.L * a.h ? rect : cuadrada), probados };
 }
 
+/**
+ * Lo ya comprobado en una propuesta, por la zapata (sus puestos en las tablas), `parar` y la terna por la que
+ * empieza: la comprobación es una función de eso (no depende de `rigidas`), así que repetirla da lo mismo.
+ */
+type Vistas = Map<string, ComprobacionZapata>;
+
 /** La búsqueda de `proponerZapata`: cuadrada (`rect` false) o con B y L por separado (exportada para las pruebas). */
-export function buscarZapata(D: DemandasZapata, previa: Zapata | undefined, d: DatosZapata, otros: readonly OtroPilar[], rect: boolean): PropuestaZapata {
+export function buscarZapata(D: DemandasZapata, previa: Zapata | undefined, d: DatosZapata, otros: readonly OtroPilar[], rect: boolean, vistas: Vistas = new Map()): PropuestaZapata {
   const barras = tablaBarrasZapata();
   const fijo: Zapata = {};
   for (const k of ["linderos", "centradoras", "material", "tierras"] as const) if (previa?.[k] !== undefined) (fijo as Record<string, unknown>)[k] = previa[k];
@@ -128,7 +136,9 @@ export function buscarZapata(D: DemandasZapata, previa: Zapata | undefined, d: D
   let primero: ComprobacionZapata["primera"];
   const probar = (e: Estado, parar: boolean) => {
     probados++;
-    const c = comprobarZapata(D, zapata(e), d, otros, { parar, ...(primero ? { primero } : {}) });
+    const k = `${e.bx},${e.by},${e.canto},${e.ix},${e.iy},${e.sx},${e.sy}|${parar}|${primero ? `${primero.grupo}${primero.i}` : ""}`;
+    let c = vistas.get(k);
+    if (!c) vistas.set(k, (c = comprobarZapata(D, zapata(e), d, otros, { parar, ...(primero ? { primero } : {}) })));
     if (c.primera) primero = c.primera;
     return c;
   };
@@ -149,7 +159,7 @@ export function buscarZapata(D: DemandasZapata, previa: Zapata | undefined, d: D
       // Cumple pero es flexible: el canto, como si fallara
       if (vuelta > 2000 || e.canto + 1 >= largo.canto) {
         // Ningún canto la deja rígida: la flexible que cumple (buscada desde el principio), con su aviso
-        const f = buscarZapata(D, previa, { ...d, rigidas: false }, otros, rect);
+        const f = buscarZapata(D, previa, { ...d, rigidas: false }, otros, rect, vistas);
         const aviso = `ningún canto de la tabla (hasta ${CANTOS.at(-1)!.toFixed(2).replace(".", ",")} m) la deja rígida (vuelo ≤ 2h): se propone flexible; con vigas centradoras o una zapata combinada vuela menos`;
         return { ...f, probados: probados + f.probados, ...(f.zapata ? { aviso } : {}) };
       }

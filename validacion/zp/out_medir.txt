@@ -1,0 +1,17 @@
+# Proponer las zapatas con el sismo del programa, antes y después de los parches de velocidad (2026-12-06)
+# node --experimental-strip-types validacion/zp/medir.ts <caso> ; «antes», en un árbol de trabajo en 1978a7e
+# (la huella es la de lo propuesto y comprobado, con y sin los contadores de llamadas: igual antes y después)
+
+                         antes     después   huella
+centradoras (3 × 3, 9)   61,70 s    8,87 s   cdb1f8d2c5652178 / 1e72059828a0d7d5
+edificio (7 plantas, 6)  53,39 s    6,08 s   cd7b44ca2b0f0e9b / f3dc9d42e371b2ea
+
+# En Bun (sólo información; JavaScriptCore va más lento en el bucle que queda):
+centradoras              45,82 s   11,49 s   60f06ddb512eec47 / 1172f1a7b4380946
+
+# Por pasos, en Bun, centradoras: los senos y cosenos guardados 22,3 s; también la raíz (g) 14,5 s; la búsqueda
+# numérica de lo guardado en vez de una clave de texto 12,3 s; la suma entera si el bloque abarca el contorno 12,1 s
+# (en el edificio de 7 plantas, en Node, 8,8 → 6,1 s); lo comprobado de cada zapata compartido entre las búsquedas
+# de una propuesta 11,5 s.
+#
+# Visto de paso: en el edificio de 3 × 3, Bun y Node proponen distinto (otra huella), antes y después; sin investigar.

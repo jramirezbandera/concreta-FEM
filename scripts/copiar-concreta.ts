@@ -102,8 +102,22 @@ const SUSTITUCIONES: readonly { fichero: string; motivo: string; contenido: stri
 /** Importaciones que no son de Concreta y que este repositorio ya tiene. */
 const EXTERNAS = new Set(["vitest"]);
 
-/** Parches mínimos: sustituir `de` (una sola vez) por `a` en `fichero`. Ninguno todavía. */
-const PARCHES: readonly { fichero: string; motivo: string; de: string; a: string }[] = [];
+/** El texto de un parche, de `scripts/parches-concreta/` (código de varias líneas, mejor fuera de este fichero). */
+const parche = (nombre: string) => readFileSync(join(RAIZ, "scripts", "parches-concreta", nombre), "utf8");
+
+/**
+ * Parches mínimos: sustituir `de` (una sola vez) por `a` en `fichero`.
+ *
+ * - **Zapatas, por velocidad (2026-12-06):** el punzonamiento de `calcIsolatedFooting` integra las esquinas
+ *   redondeadas de 80 perímetros con 256 puntos cada una (`areaComun`, `tramo`): con el sismo, el 93 % del
+ *   tiempo de proponer las zapatas. La media altura del contorno y el coseno de cada punto sólo dependen de la
+ *   geometría del pilar y de a, no de las cargas, y se repiten de una llamada a otra: se guardan
+ *   (`puntosTramo`), con las mismas cuentas en el mismo orden, así que el módulo da los mismos bits.
+ */
+export const PARCHES: readonly { fichero: string; motivo: string; de: string; a: string }[] = [
+  { fichero: "src/lib/calculations/isolatedFooting.ts", motivo: "velocidad: los puntos de las esquinas del perímetro de punzonamiento, guardados (`puntosTramo`); mismos bits", de: parche("zapata-puntos.de.txt"), a: parche("zapata-puntos.a.txt") },
+  { fichero: "src/lib/calculations/isolatedFooting.ts", motivo: "velocidad: `tramo` toma los puntos guardados y, si el bloque de presiones abarca el contorno en y, su suma; mismos bits", de: parche("zapata-tramo.de.txt"), a: parche("zapata-tramo.a.txt") },
+];
 
 /** Una importación relativa: `from '…'`, `import('…')` o `import '…'`. */
 const IMPORTACION = /((?:from\s+|import\s*\(\s*|^\s*import\s+)['"])(\.[^'"]*)(['"])/gm;
@@ -249,6 +263,9 @@ function copiar(clon: string): void {
       "",
       "- **Un solo cambio, mecánico:** las importaciones relativas llevan la extensión `.ts`, que Node",
       "  exige. El manifiesto guarda el sha256 del original de cada fichero.",
+      "- **Los parches** del manifiesto (`parches`), con su motivo: cambios mínimos que no cambian lo que",
+      "  calcula el módulo (los de velocidad, con los mismos bits), pensados para subirlos a Concreta. Su",
+      "  texto está en `scripts/parches-concreta/`.",
       "- **No se editan a mano.** `manifiesto.json` lleva el origen y el sha256 de cada fichero, y",
       "  `src/comprobaciones/copias.test.ts` los comprueba. Para cambiar algo, se cambia el script.",
       "- **Lo único que no es de Concreta** son los ficheros de `sustituciones` del manifiesto, propios",

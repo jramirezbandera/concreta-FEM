@@ -1,0 +1,1 @@
+export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFootingResult {

@@ -1461,6 +1461,20 @@ De la prueba de uso del usuario con la vivienda: «las da de 40 cm de espesor, l
 
 **Validación:** `armar/despiece.test.ts` (dos vanos que se pisan, uno continuo; con el hueco mayor, cada uno el suyo; si unirlos cruzaría un hueco de la losa, cortados; y las zonas de cercos, cortadas), `vigasAtado.test.ts` (la descarga por caso base, combinada, es la del módulo en cada combinación; la carga del pilar interior con ella, a mano; con el sismo, nunca quita más axil que la suma de las pésimas, y sin él, lo mismo que antes) y `porticos.test.ts` (el θ). Pasan las pruebas de comprobaciones, del worker de comprobaciones, del editor y del agente, salvo la de los factores por dos ficheros nuevos de los muros (MU2), de otra sesión. Sin pasar los bancos de Chrome.
 
+### 8.41 Proponer las zapatas, de siete a nueve veces más rápido (2026-12-06)
+
+A petición del usuario: en Comprobación, las zapatas eran la parte más lenta. Lo propuesto y lo comprobado no cambian ni un bit (`validacion/zp/medir.ts`, con la huella antes y después; `out_medir.txt`).
+
+**Dónde se iba el tiempo** (perfil de CPU, el edificio de 3 × 3 de CO5-j con el sismo): el 93 % en el punzonamiento del módulo de zapatas de Concreta. En cada llamada, `calcIsolatedFooting` busca el perímetro pésimo entre 80 (§6.4.4(2): los de dentro de 2d), y el área de cada uno (`areaComun`) integra sus esquinas redondeadas con 256 puntos por lado: unos 41 000 senos, cosenos y raíces por llamada. Al proponer, con el sismo, son ~60 000 llamadas por cada 9 zapatas. (`llamadas` del resumen cuenta sólo las de la comprobación final, no las de la búsqueda.)
+
+**Los parches** (`scripts/copiar-concreta.ts`, `PARCHES`, con su texto en `scripts/parches-concreta/`; los primeros de la copia de Concreta, pensados para subirlos): la media altura g del contorno en cada punto y su cos θ sólo dependen de la geometría del pilar (sus caras según x) y de a, no de las cargas, y se repiten de una llamada a otra: se guardan (`puntosTramo`, hasta 4 096 tablas de 256 puntos, ~16 MB). Y cuando el bloque de presiones abarca entero el contorno en y (lo normal en una centrada), cada término de la suma deja de depender del bloque y la suma entera, hecha en el mismo orden, se guarda con la tabla. Las cuentas son las mismas en el mismo orden, así que el módulo da los mismos bits: `parcheZapata.test.ts` lo compara con el de Concreta (rehecho deshaciendo los parches) bit a bit en 450 entradas al azar, también con lo guardado ya en uso, y falla si se cambia el orden de una multiplicación. `copias.test.ts` comprueba que deshaciendo los parches y las extensiones sale el original de Concreta.
+
+**En la propuesta** (`armar/zapatas.ts`): lo comprobado de cada zapata se comparte entre las búsquedas de una misma propuesta (la cuadrada, la rectangular de una medianera, que rehace al principio el camino de la cuadrada, y la «flexible» desde el principio), por sus puestos en las tablas, `parar` y la terna por la que empieza; la comprobación no depende de `rigidas`. Exacto y barato, pero gana poco (un 4 %).
+
+**Resultado, en Node** (el motor de Chrome): el edificio de 3 × 3, de 61,7 a 8,9 s; las 6 primeras zapatas del edificio de 7 plantas de la app, de 53,4 a 6,1 s. En Bun, de 45,8 a 11,5 s. Lo que queda es el bucle de 256 puntos cuando el bloque de presiones recorta el contorno (con momentos grandes): su suma depende del bloque y no se puede guardar sin cambiar el orden de las sumas.
+
+**Visto de paso, sin investigar:** en el edificio de 3 × 3, Bun y Node proponen zapatas distintas (otra huella), antes y después del cambio.
+
 ## 9. Fuera de esta fase
 
 - Lo de CO-b: acero, muros, viguetas y encepados (las zapatas combinadas, hechas en §8.38).
