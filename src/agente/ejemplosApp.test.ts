@@ -14,7 +14,7 @@ import { iniciarNucleo } from "../nucleo/index.ts";
 import { leerProyecto } from "./proyecto.ts";
 
 const RAIZ = join(import.meta.dirname, "..", "..");
-const EJEMPLOS = ["ejemplo", "vivienda", "muestrario", "nucleo", "1022", "edificio"];
+const EJEMPLOS = ["ejemplo", "vivienda", "muestrario", "viviendas", "nucleo", "1022", "edificio"];
 const leer = (k: string) => leerProyecto(readFileSync(join(RAIZ, "ejemplos", "app", `${k}.json`), "utf8"));
 
 beforeAll(async () => {
@@ -44,7 +44,7 @@ describe("los ejemplos de la app, al día", () => {
       expect(obra?.armado?.recubrimiento).toBeGreaterThan(0);
     });
 
-  for (const k of ["ejemplo", "nucleo", "1022"])
+  for (const k of ["ejemplo", "viviendas", "nucleo", "1022"])
     it(`${k}: compila y calcula con los casos del viento, del sismo y de la imperfección`, () => {
       const l = leer(k);
       if (!l.valido) throw new Error(k);

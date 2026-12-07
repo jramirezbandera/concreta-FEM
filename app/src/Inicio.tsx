@@ -30,13 +30,14 @@ export const EJEMPLOS: Record<string, { titulo: string; detalle: string; etiquet
   ejemplo: { titulo: "Pórtico de dos plantas con losa", detalle: "El ejemplo sencillo: 4 pilares, vigas, losas macizas y nieve en la cubierta. Viento y sismo de Málaga.", etiqueta: "Para empezar", cargar: () => import("../../ejemplos/app/ejemplo.json?raw").then((m) => m.default) },
   vivienda: { titulo: "Vivienda unifamiliar", detalle: "Una planta, dos cubiertas reticulares y pérgola; 23 pilares. Modelada por el agente desde los planos. Viento y sismo de Alhaurín el Grande.", etiqueta: "Proyecto real", cargar: () => import("../../ejemplos/app/vivienda.json?raw").then((m) => m.default) },
   muestrario: { titulo: "Muestrario", detalle: "Sótano con empuje, núcleo, porche con apoyo lineal, reticular y unidireccional. Viento y sismo de Granada.", cargar: () => import("../../ejemplos/app/muestrario.json?raw").then((m) => m.default) },
+  viviendas: { titulo: "Viviendas pareadas con sótano", detalle: "Muro de sótano con el empuje del terreno, losa maciza, reticular y cubierta a dos aguas de losas inclinadas al 35 %. Viento, nieve y sismo de Ronda.", cargar: () => import("../../ejemplos/app/viviendas.json?raw").then((m) => m.default) },
   nucleo: { titulo: "Retícula con núcleo de muros", detalle: "12 pilares, vigas y losa maciza alrededor de un núcleo. Viento y sismo de Murcia.", cargar: () => import("../../ejemplos/app/nucleo.json?raw").then((m) => m.default) },
   // Sin el nombre del programa del caso de validación: los textos de la app no nombran software comercial
   "1022": { titulo: "Estructura de acero de 7 plantas", detalle: "Dos pórticos de acero con vigas entre ellos y diagonales, sin losas. Viento y sismo de Almería.", cargar: () => import("../../ejemplos/app/1022.json?raw").then((m) => m.default) },
   edificio: { titulo: "Edificio de 7 plantas", detalle: "80 pilares por planta, vigas y losas macizas. Viento y sismo de Sevilla. Tarda más en calcular.", etiqueta: "Grande", cargar: () => import("../../ejemplos/app/edificio.json?raw").then((m) => m.default) },
 };
 /** El orden de la lista: `Object.entries` pondría «1022» delante (las claves numéricas van primero). */
-const ORDEN_EJEMPLOS = ["ejemplo", "vivienda", "muestrario", "nucleo", "1022", "edificio"] as const;
+const ORDEN_EJEMPLOS = ["ejemplo", "vivienda", "muestrario", "viviendas", "nucleo", "1022", "edificio"] as const;
 
 /** La extensión de Claude Desktop (`scripts/paquete-mcpb.ts`), publicada junto a la app en GitHub Pages. */
 export const URL_EXTENSION = "https://jramirezbandera.github.io/concreta-FEM/concreta-fem.mcpb";

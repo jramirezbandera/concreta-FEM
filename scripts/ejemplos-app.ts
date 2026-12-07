@@ -97,6 +97,13 @@ const EJEMPLOS: Record<string, { de: string; poner: (p: J) => void }> = {
     },
   },
 
+  // Las dos viviendas pareadas con sótano y cubierta inclinada: ya se escribieron al día (obra,
+  // emplazamiento de Ronda, nieve del emplazamiento, zunchos), así que se copian tal cual
+  viviendas: {
+    de: "ejemplos/viviendas/proyecto.json",
+    poner: () => {},
+  },
+
   // La retícula con núcleo de A2
   nucleo: {
     de: "validacion/a2/agente/nucleo/proyecto.json",
