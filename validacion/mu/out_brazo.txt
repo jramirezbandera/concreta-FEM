@@ -1,0 +1,37 @@
+Tirante de los dinteles de gran canto: la tracción del modelo (T FE, por franjas) frente a |M|/z con el brazo
+de brazoGranCanto (z = 0,2·(l + 1,5h), o 0,5·l si l < h, ≤ 0,9·d con d = h − 50 mm), sin el decalaje ni el axil.
+Muro de 0,25 m, malla de 0,1 m. regla/FE ≥ 1: del lado seguro.
+
+   l      h    l/h | caso        sección |  M (kN·m)   N (kN) | T FE (kN)  z regla (m)  |M|/z (kN)  regla/FE
+1.00  1.40  0.71 | GRAVEDAD    inicio |    -6.75    -26.4 |       0.0        0.500        13.5     sin T
+1.00  1.40  0.71 | HORIZONTAL  inicio |   -34.88   -103.9 |      10.6        0.500        69.8      6.60
+1.00  1.40  0.71 | GRAVEDAD    centro |   -15.12    -25.5 |       9.3        0.500        30.2      3.26
+1.00  1.40  0.71 | HORIZONTAL  centro |    -8.63   -104.3 |       0.0        0.500        17.3     sin T
+1.00  1.40  0.71 | GRAVEDAD    fin    |    -6.75    -26.4 |       0.0        0.500        13.5     sin T
+1.00  1.40  0.71 | HORIZONTAL  fin    |    17.56   -104.7 |       0.0        0.500        35.1     sin T
+1.00  0.90  1.11 | GRAVEDAD    inicio |    -4.44    -25.7 |       0.0        0.470         9.5     sin T
+1.00  0.90  1.11 | HORIZONTAL  inicio |   -17.39    -93.1 |       4.3        0.470        37.0      8.60
+1.00  0.90  1.11 | GRAVEDAD    centro |   -12.66    -24.7 |      11.6        0.470        26.9      2.31
+1.00  0.90  1.11 | HORIZONTAL  centro |     0.10    -93.6 |       0.0        0.470         0.2     sin T
+1.00  0.90  1.11 | GRAVEDAD    fin    |    -4.44    -25.7 |       0.0        0.470         9.5     sin T
+1.00  0.90  1.11 | HORIZONTAL  fin    |    17.29    -93.9 |       0.0        0.470        36.8     sin T
+1.50  0.90  1.67 | GRAVEDAD    inicio |    -4.81    -36.4 |       0.0        0.570         8.4     sin T
+1.50  0.90  1.67 | HORIZONTAL  inicio |   -25.05    -96.7 |      10.5        0.570        43.9      4.17
+1.50  0.90  1.67 | GRAVEDAD    centro |   -22.96    -35.8 |      22.7        0.570        40.3      1.77
+1.50  0.90  1.67 | HORIZONTAL  centro |    -1.24    -96.9 |       0.0        0.570         2.2     sin T
+1.50  0.90  1.67 | GRAVEDAD    fin    |    -4.81    -36.4 |       0.0        0.570         8.4     sin T
+1.50  0.90  1.67 | HORIZONTAL  fin    |    22.38    -96.8 |       2.7        0.570        39.3     14.70
+2.00  0.90  2.22 | GRAVEDAD    inicio |    -3.41    -48.0 |       0.0        0.670         5.1     sin T
+2.00  0.90  2.22 | HORIZONTAL  inicio |   -32.98   -100.8 |      18.8        0.670        49.2      2.62
+2.00  0.90  2.22 | GRAVEDAD    centro |   -35.33    -47.7 |      37.2        0.670        52.7      1.42
+2.00  0.90  2.22 | HORIZONTAL  centro |    -2.45   -100.7 |       0.0        0.670         3.7     sin T
+2.00  0.90  2.22 | GRAVEDAD    fin    |    -3.41    -48.0 |       0.0        0.670         5.1     sin T
+2.00  0.90  2.22 | HORIZONTAL  fin    |    27.99   -100.4 |       7.9        0.670        41.8      5.29
+2.50  0.90  2.78 | GRAVEDAD    inicio |    -0.43    -60.6 |       0.0        0.765         0.6     sin T
+2.50  0.90  2.78 | HORIZONTAL  inicio |   -42.48   -104.6 |      30.1        0.765        55.5      1.85
+2.50  0.90  2.78 | GRAVEDAD    centro |   -50.20    -60.4 |      56.1        0.765        65.6      1.17
+2.50  0.90  2.78 | HORIZONTAL  centro |    -3.72   -104.9 |       0.0        0.765         4.9     sin T
+2.50  0.90  2.78 | GRAVEDAD    fin    |    -0.43    -60.6 |       0.0        0.765         0.6     sin T
+2.50  0.90  2.78 | HORIZONTAL  fin    |    35.06   -105.1 |      16.0        0.765        45.8      2.87
+
+El menor regla/FE con tracción en el modelo: 1.17 (≥ 1: la regla nunca da menos tirante que el modelo).

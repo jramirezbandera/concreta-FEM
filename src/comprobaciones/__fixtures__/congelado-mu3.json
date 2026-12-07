@@ -2,8 +2,8 @@
  "muestrario": {
   "resumen": {
    "muros": 2,
-   "cumplen": 1,
-   "noCumplen": 1,
+   "cumplen": 2,
+   "noCumplen": 0,
    "sinArmado": 0
   },
   "muros": [
@@ -885,12 +885,8 @@
       }
      }
     },
-    "cumple": false,
-    "pendientes": [
-     "El dintel M2:H1 (luz 1.00 m, canto 1.40 m) es de gran canto (luz < 3·canto, CE A19 §5.3.1(3)): no trabaja como una viga y pide bielas y tirantes, que no se comprueban.",
-     "El dintel M2:H2 (luz 1.00 m, canto 1.10 m) es de gran canto (luz < 3·canto, CE A19 §5.3.1(3)): no trabaja como una viga y pide bielas y tirantes, que no se comprueban.",
-     "El dintel M2:H3 (luz 1.00 m, canto 0.90 m) es de gran canto (luz < 3·canto, CE A19 §5.3.1(3)): no trabaja como una viga y pide bielas y tirantes, que no se comprueban."
-    ],
+    "cumple": true,
+    "pendientes": [],
     "sinRefuerzo": 0,
     "filas": [
      {
@@ -1267,6 +1263,186 @@
       "id": "machon/M2:PB:T3:M1/cortante",
       "aprovechamiento": 0.02290164119990182,
       "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H1/inicio/tirante-inf",
+      "aprovechamiento": 0.3032828759180683,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H1/inicio/tirante-sup",
+      "aprovechamiento": 0.2583429861364966,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H1/centro/tirante-inf",
+      "aprovechamiento": 0.2802256110874407,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H1/centro/tirante-sup",
+      "aprovechamiento": 0.07190871737177028,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H1/fin/tirante-inf",
+      "aprovechamiento": 0.2817327547387949,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H1/fin/tirante-sup",
+      "aprovechamiento": 0.23562610788574082,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H1/biela",
+      "aprovechamiento": 0.05609564215174823,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H1/cercos",
+      "aprovechamiento": 0.32542618389689354,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H1/malla-horizontal-izquierda",
+      "aprovechamiento": 0.5526213301801921,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H1/malla-horizontal-derecha",
+      "aprovechamiento": 0.5526213301801921,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H1/malla-vertical-izquierda",
+      "aprovechamiento": 0.954929658551372,
+      "estado": "warn"
+     },
+     {
+      "id": "dintel/M2:H1/malla-vertical-derecha",
+      "aprovechamiento": 0.954929658551372,
+      "estado": "warn"
+     },
+     {
+      "id": "dintel/M2:H2/inicio/tirante-inf",
+      "aprovechamiento": 0.14016418263552535,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H2/inicio/tirante-sup",
+      "aprovechamiento": 0.17765476152666965,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H2/centro/tirante-inf",
+      "aprovechamiento": 0.10968756906455766,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H2/centro/tirante-sup",
+      "aprovechamiento": 0.04211462871428999,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H2/fin/tirante-inf",
+      "aprovechamiento": 0.18542474601956474,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H2/fin/tirante-sup",
+      "aprovechamiento": 0.21145395647875875,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H2/biela",
+      "aprovechamiento": 0.0428661516867895,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H2/cercos",
+      "aprovechamiento": 0.24867828634603742,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H2/malla-horizontal-izquierda",
+      "aprovechamiento": 0.5526213301801921,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H2/malla-horizontal-derecha",
+      "aprovechamiento": 0.5526213301801921,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H2/malla-vertical-izquierda",
+      "aprovechamiento": 0.954929658551372,
+      "estado": "warn"
+     },
+     {
+      "id": "dintel/M2:H2/malla-vertical-derecha",
+      "aprovechamiento": 0.954929658551372,
+      "estado": "warn"
+     },
+     {
+      "id": "dintel/M2:H3/inicio/tirante-inf",
+      "aprovechamiento": 0.055527849071301545,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H3/inicio/tirante-sup",
+      "aprovechamiento": 0.11535304238992099,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H3/centro/tirante-inf",
+      "aprovechamiento": 0.03207135566646513,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H3/centro/tirante-sup",
+      "aprovechamiento": 0.05111998815915873,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H3/fin/tirante-inf",
+      "aprovechamiento": 0.06231579321575204,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H3/fin/tirante-sup",
+      "aprovechamiento": 0.08556102289536029,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H3/biela",
+      "aprovechamiento": 0.01624700441466856,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H3/cercos",
+      "aprovechamiento": 0.09425332242598804,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H3/malla-horizontal-izquierda",
+      "aprovechamiento": 0.5526213301801921,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H3/malla-horizontal-derecha",
+      "aprovechamiento": 0.5526213301801921,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H3/malla-vertical-izquierda",
+      "aprovechamiento": 0.954929658551372,
+      "estado": "warn"
+     },
+     {
+      "id": "dintel/M2:H3/malla-vertical-derecha",
+      "aprovechamiento": 0.954929658551372,
+      "estado": "warn"
      }
     ]
    }
@@ -1275,8 +1451,8 @@
  "nucleo-sismo": {
   "resumen": {
    "muros": 1,
-   "cumplen": 0,
-   "noCumplen": 1,
+   "cumplen": 1,
+   "noCumplen": 0,
    "sinArmado": 0
   },
   "muros": [
@@ -1496,12 +1672,27 @@
         "separacion": 300
        }
       }
-     ]
+     ],
+     "dinteles": {
+      "NUCLEO:H1": {
+       "inferior": {
+        "n": 2,
+        "diametro": 12
+       },
+       "superior": {
+        "n": 3,
+        "diametro": 12
+       },
+       "cercos": {
+        "diametro": 8,
+        "separacion": 200,
+        "ramas": 2
+       }
+      }
+     }
     },
-    "cumple": false,
-    "pendientes": [
-     "El dintel NUCLEO:H1 (luz 1.00 m, canto 1.80 m) es de gran canto (luz < 3·canto, CE A19 §5.3.1(3)): no trabaja como una viga y pide bielas y tirantes, que no se comprueban."
-    ],
+    "cumple": true,
+    "pendientes": [],
     "sinRefuerzo": 0,
     "filas": [
      {
@@ -1973,6 +2164,66 @@
       "id": "machon/NUCLEO:N1:T4:M1/cortante",
       "aprovechamiento": 0.08870690985618065,
       "estado": "ok"
+     },
+     {
+      "id": "dintel/NUCLEO:H1/inicio/tirante-inf",
+      "aprovechamiento": 0.9450973581184373,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/NUCLEO:H1/inicio/tirante-sup",
+      "aprovechamiento": 0.9402729695048758,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/NUCLEO:H1/centro/tirante-inf",
+      "aprovechamiento": 0.5347977083794724,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/NUCLEO:H1/centro/tirante-sup",
+      "aprovechamiento": 0.5685153963366499,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/NUCLEO:H1/fin/tirante-inf",
+      "aprovechamiento": 0.9487359271524087,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/NUCLEO:H1/fin/tirante-sup",
+      "aprovechamiento": 0.9429579868724376,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/NUCLEO:H1/biela",
+      "aprovechamiento": 0.17836098493929298,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/NUCLEO:H1/cercos",
+      "aprovechamiento": 0.9193480449850524,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/NUCLEO:H1/malla-horizontal-izquierda",
+      "aprovechamiento": 0.5526213301801921,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/NUCLEO:H1/malla-horizontal-derecha",
+      "aprovechamiento": 0.5526213301801921,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/NUCLEO:H1/malla-vertical-izquierda",
+      "aprovechamiento": 0.954929658551372,
+      "estado": "warn"
+     },
+     {
+      "id": "dintel/NUCLEO:H1/malla-vertical-derecha",
+      "aprovechamiento": 0.954929658551372,
+      "estado": "warn"
      }
     ]
    }

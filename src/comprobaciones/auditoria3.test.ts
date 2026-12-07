@@ -91,10 +91,8 @@ describe("A3-3: la longitud de pandeo de un muro", () => {
   it("A3-16: una franja sin estaciones, o con estaciones sin valor, deja el muro pendiente", () => {
     const { q, datos } = nucleo((texto) => JSON.parse(texto));
     const p = comprobarMuros(q, undefined, datos as never, { proponer: true, ids: ["NUCLEO"] });
-    const d0 = demandasMuro(q, "NUCLEO");
-    if (!p.valido || !d0.valido) throw new Error("núcleo");
-    // Sin el dintel, que es de gran canto (A3-15: pendiente aparte)
-    const d = { ...d0, valor: { ...d0.valor, dinteles: [] } };
+    const d = demandasMuro(q, "NUCLEO");
+    if (!p.valido || !d.valido) throw new Error("núcleo");
     const armado = p.valor.muros[0]!.armado!;
     expect(comprobarMuro(d.valor, { ...(datos as object), ...armado } as never).pendientes).toEqual([]);
     const vacia = { ...d.valor, franjas: d.valor.franjas.map((f, i) => (i === 0 ? { ...f, estaciones: [] } : f)) };

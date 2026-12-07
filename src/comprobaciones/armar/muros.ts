@@ -18,9 +18,10 @@
  *     refuerzo vertical en las dos caras en todo su largo, alargado por arriba y por abajo como los de
  *     las franjas: la primera barra de `DIAMETROS_REFUERZO` a la separación de la base (y si no, a la
  *     mitad) que lo hace cumplir.
- *  5. **Los dinteles** (A3-15): si la parrilla no basta a un dintel que es una viga (luz ≥ 3·canto), su
- *     armado propio: lo más pequeño de las tablas y, mientras falle una fila, sube un puesto la armadura
- *     de esa fila (la inferior, la superior o los cercos).
+ *  5. **Los dinteles** (A3-15): si la parrilla no basta a un dintel (como viga o, de gran canto, por
+ *     bielas y tirantes), su armado propio: lo más pequeño de las tablas y, mientras falle una fila, sube
+ *     un puesto la armadura de esa fila (la inferior, la superior o los cercos). La malla mínima del alma
+ *     de los de gran canto va con las reglas de la parrilla base (1).
  *  6. Se comprueba el muro entero con lo propuesto. Lo que no cumple, sin propuesta y con el motivo.
  */
 import { computeAnchorage, fctmAdherencia } from "../concreta/lib/calculations/rcSlabs.ts";
@@ -52,7 +53,7 @@ export interface PropuestaMuro {
 }
 
 const FILA_ESTACION = /\/(flexion|pandeo|cortante|fisuracion)$/;
-const REGLA = /\/(as-min|separacion)$/;
+const REGLA = /\/(as-min|separacion|malla-(vertical|horizontal)-(izquierda|derecha))$/;
 
 export function proponerMuro(d: DemandasMuro, datos?: DatosArmado, previo?: Pick<ArmadoMuro, "beta">): PropuestaMuro {
   let probados = 0;
@@ -61,7 +62,8 @@ export function proponerMuro(d: DemandasMuro, datos?: DatosArmado, previo?: Pick
   const beta = previo?.beta !== undefined ? { beta: previo.beta } : {};
 
   // 1. La base: la primera de la tabla que cumple las reglas en cada cara (la vertical, luego la horizontal)
-  const sinFranjas: DemandasMuro = { ...d, franjas: [], machones: [], dinteles: [] };
+  // Con los dinteles de gran canto: su malla mínima del alma (§9.7(1)) es una regla de la base
+  const sinFranjas: DemandasMuro = { ...d, franjas: [], machones: [], dinteles: (d.dinteles ?? []).filter((x) => x.luz < GRAN_CANTO * x.canto) };
   const reglas = (a: ArmadoMuro) => comprobarMuro(sinFranjas, obra(a)).filas.filter((f) => REGLA.test(f.id));
   const minima = TABLA_BASE[0]!;
   let a: ArmadoMuro = { vertical: { izquierda: minima, derecha: minima }, horizontal: { izquierda: minima, derecha: minima }, ...beta };
@@ -168,11 +170,12 @@ export function proponerMuro(d: DemandasMuro, datos?: DatosArmado, previo?: Pick
   // 5. Los dinteles a los que no basta la parrilla: su armado propio
   const dinteles: Record<string, ArmadoDintel> = {};
   for (const x of d.dinteles ?? []) {
-    if (!x.secciones.length || x.luz < GRAN_CANTO * x.canto) continue;
+    if (!x.secciones.length) continue;
     const solo: DemandasMuro = { ...d, franjas: [], machones: [], dinteles: [x] };
     const fallan = (ad?: ArmadoDintel) => {
       probados++;
-      return comprobarMuro(solo, obra({ ...a, ...(ad ? { dinteles: { [x.id]: ad } } : {}) })).filas.filter((f) => f.estado === "fail");
+      // Sólo lo que arregla su armado (o nada: la sección); la malla del alma es de la base
+      return comprobarMuro(solo, obra({ ...a, ...(ad ? { dinteles: { [x.id]: ad } } : {}) })).filas.filter((f) => f.estado === "fail" && (f.grupo.startsWith("dintel:") || f.grupo === "seccion"));
     };
     if (!fallan().length) continue;
     const i = { inferior: 0, superior: 0, cercos: 0 };

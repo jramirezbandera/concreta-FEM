@@ -143,6 +143,25 @@ def pilar_machon(c, L, N, Mz, My, Lk):
     return ((Mz / mrdz) ** a + (medy / mrdy) ** a) ** (1 / a), medy, mrdz, mrdy, a
 
 
+def bielas_tirantes(c, luz, canto, M, V, inf, sup, cercos):
+    """El dintel de gran canto por bielas y tirantes (CE A19 §6.5): celosía de cordones paralelos a z.
+
+    z = 0,2·(l + 1,5h) (o 0,5·l si l < h), ≤ 0,9·d; T = M/z + 0,5·V; biela a 45° con 0,6·ν'·fcd; cercos
+    Asw/s·z·fyd. inf y sup: (n, Ø); cercos: (Ø, s, ramas). Devuelve z (mm), T (kN), TRd inferior (kN),
+    VRd de la biela (kN) y VRd de los cercos (kN).
+    """
+    fck, fyd, t, r = c["fck"], c["fyk"] / 1.15, c["t"], c["r"]
+    fcd = fck / 1.5
+    d = canto - r - cercos[0] - max(inf[1], sup[1]) / 2
+    z = min(0.5 * luz if luz < canto else 0.2 * (luz + 1.5 * canto), 0.9 * d)
+    T = M * 1e3 / z + 0.5 * V
+    trd = inf[0] * math.pi * inf[1] ** 2 / 4 * fyd / 1e3
+    nu = 1 - fck / 250
+    vbiela = t * z * 0.6 * nu * fcd / 2 / 1e3
+    vcercos = cercos[2] * math.pi * cercos[0] ** 2 / 4 / cercos[1] * z * fyd / 1e3
+    return z, T, trd, vbiela, vcercos
+
+
 CASOS = [
     {"id": "sotano-30", "t": 300, "fck": 25, "fyk": 500, "r": 30, "vertical": {"izquierda": [12, 200], "derecha": [16, 150]}, "horizontal": {"izquierda": [10, 200], "derecha": [12, 200]}},
     {"id": "nucleo-25", "t": 250, "fck": 30, "fyk": 500, "r": 30, "vertical": {"izquierda": [10, 250], "derecha": [10, 250]}, "horizontal": {"izquierda": [10, 200], "derecha": [10, 200]}},
@@ -177,6 +196,11 @@ if __name__ == "__main__":
         for L, N, Mz, My, Lk in [(800, 600, 60, 5, 3000), (1000, 900, 120, 15, 2800)]:
             u, medy, mrdz, mrdy, a = pilar_machon(c, L, N, Mz, My, Lk)
             r["machonPilar"].append({"L": L, "N": N, "Mz": Mz, "My": My, "Lk": Lk, "util": u, "MEdy": medy, "MRdz": mrdz, "MRdy": mrdy, "a": a})
+        r["granCanto"] = []
+        for luz, canto, M, V in [(1000, 1400, 10, 40), (1000, 900, 5, 20), (2000, 1000, 50, 120), (2500, 900, 40, 90)]:
+            inf, sup, cercos = (2, 16), (2, 16), (8, 150, 2)
+            z, T, trd, vb, vc = bielas_tirantes(c, luz, canto, M, V, inf, sup, cercos)
+            r["granCanto"].append({"luz": luz, "canto": canto, "M": M, "V": V, "z": z, "T": T, "TRd": trd, "VRdBiela": vb, "VRdCercos": vc})
         salida.append(r)
         print(c["id"], [round(x["MRd"], 2) for x in r["flexion"][:6]], [round(x["Md"], 2) for x in r["pandeo"][:4]])
     ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "oraculo-muro.json")

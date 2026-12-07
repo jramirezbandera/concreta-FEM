@@ -22,7 +22,7 @@ import { consultasMU3, MODELOS_CONGELADOS_MU3 } from "../../validacion/mu/congel
 import { areaBarrasMuro, armadoDintelParrilla, erroresArmadoMuro, type ArmadoMuro, type BarrasMuro, type CaraMuro, type DireccionMuro } from "./armadoMuros.ts";
 import { calcRCBeam } from "./concreta/lib/calculations/rcBeams.ts";
 import { DIAMETROS_REFUERZO, proponerMuro, TABLA_BASE } from "./armar/muros.ts";
-import { armadoMuroObra, capacidadFranja, comprobarMuro } from "./comprobar/muros.ts";
+import { armadoMuroObra, bielasTirantesDintel, capacidadFranja, comprobarMuro } from "./comprobar/muros.ts";
 import { getBarArea } from "./concreta/data/rebar.ts";
 import { beamMNCapacity } from "./concreta/lib/calculations/rcBeamMN.ts";
 import { demandasMuro, frontera, type DemandasMuro, type EstacionMuro, type PuntoMN } from "./demandas/muros.ts";
@@ -48,6 +48,7 @@ interface CasoOraculo {
   machon: { L: number; N: number; VRd: number }[];
   machonFlexion: { L: number; N: number; Mz: number; MRd: number }[];
   machonPilar: { L: number; N: number; Mz: number; My: number; Lk: number; util: number; MEdy: number }[];
+  granCanto: { luz: number; canto: number; M: number; V: number; z: number; T: number; TRd: number; VRdBiela: number; VRdCercos: number }[];
 }
 
 const { casos } = JSON.parse(readFileSync(join(RAIZ, "validacion", "mu", "oraculo-muro.json"), "utf8")) as { casos: CasoOraculo[] };
@@ -155,11 +156,34 @@ describe("A3-15: los dinteles", () => {
     expect(r.pendientes.some((p) => p.motivo.includes("W:H1"))).toBe(false);
   });
 
-  it("uno de gran canto (luz < 3·canto) queda pendiente, sin filas", () => {
+  it("uno de gran canto (luz < 3·canto), por bielas y tirantes, frente al oráculo", () => {
+    const ad = { inferior: { n: 2, diametro: 16 }, superior: { n: 2, diametro: 16 }, cercos: { diametro: 8, separacion: 150, ramas: 2 } };
+    let n = 0;
+    for (const k of casos)
+      for (const o of k.granCanto) {
+        const x = dintel(o.luz / 1000, o.canto / 1000, o.M, o.V);
+        const bt = bielasTirantesDintel(x, ad, { t: k.t, r: k.r, fck: k.fck, fyd: k.fyk / 1.15 });
+        expect(bt.z).toBeCloseTo(o.z, 9);
+        const tirante = bt.filas.find((f) => f.id === "centro/tirante-inf")!;
+        expect(Math.abs(tirante.util / (o.T / o.TRd) - 1), `${k.id} ${o.luz}×${o.canto}`).toBeLessThan(0.01);
+        // El fcd de la tabla de Concreta va redondeado (CO4-1): un 0,2 %
+        expect(Math.abs(bt.filas.find((f) => f.id === "biela")!.util / (o.V / o.VRdBiela) - 1)).toBeLessThan(0.005);
+        expect(Math.abs(bt.filas.find((f) => f.id === "cercos")!.util / (o.V / o.VRdCercos) - 1)).toBeLessThan(0.01);
+        n++;
+      }
+    expect(n).toBe(12);
+    // En el muro: filas de tirantes, biela, cercos y malla del alma, sin pendiente
     const r = comprobarMuro(conDintel(dintel(1, 0.9, 5, 20)), obra(c));
-    expect(r.filas.some((f) => f.id.startsWith("dintel/"))).toBe(false);
-    expect(r.pendientes.some((p) => p.motivo.includes("gran canto"))).toBe(true);
-    expect(r.cumple).toBe(false);
+    for (const id of ["centro/tirante-inf", "inicio/tirante-sup", "biela", "cercos", "malla-vertical-izquierda", "malla-horizontal-derecha"]) expect(r.filas.some((f) => f.id === `dintel/W:H1/${id}`), id).toBe(true);
+    expect(r.pendientes.some((p) => p.motivo.includes("W:H1"))).toBe(false);
+  });
+
+  it("proponer: el de gran canto al que no basta la parrilla lleva su armado propio y cumple", () => {
+    const d = conDintel(dintel(1, 1.2, 60, 300));
+    expect(comprobarMuro(d, obra(c)).filas.some((f) => f.id.startsWith("dintel/") && f.estado === "fail")).toBe(true);
+    const p = proponerMuro(d, { fyk: c.fyk, recubrimiento: c.r });
+    expect(p.armado.dinteles?.["W:H1"]).toBeDefined();
+    expect(p.comprobacion.filas.filter((f) => f.id.startsWith("dintel/")).every((f) => f.estado !== "fail")).toBe(true);
   });
 
   it("proponer: el dintel al que no basta la parrilla lleva su armado propio y cumple", () => {
@@ -218,11 +242,9 @@ describe("MU3: proponer en el muestrario", () => {
       const d = demandasMuro(q, id);
       if (!d.valido) throw new Error(JSON.stringify(d.diagnosticos));
       const p = proponerMuro(d.valor, m.datos);
-      // Los dinteles de gran canto quedan pendientes (A3-15: piden bielas y tirantes); lo demás, cumple
-      const salvoGranCanto = (c: ReturnType<typeof comprobarMuro>) => !c.filas.some((f) => f.estado === "fail") && c.pendientes.every((x) => x.motivo.includes("de gran canto"));
-      expect(salvoGranCanto(p.comprobacion), id).toBe(true);
+      expect(p.comprobacion.cumple, id).toBe(true);
       expect(p.sinRefuerzo).toEqual([]);
-      const cumple = (a: ArmadoMuro) => salvoGranCanto(comprobarMuro(d.valor, armadoMuroObra(a, m.datos)));
+      const cumple = (a: ArmadoMuro) => comprobarMuro(d.valor, armadoMuroObra(a, m.datos)).cumple;
       // La base: la anterior de la tabla en cada cara y dirección (la vertical, en las dos caras a la vez si van iguales)
       for (const dir of ["vertical", "horizontal"] as const)
         for (const c of ["izquierda", "derecha"] as const) {

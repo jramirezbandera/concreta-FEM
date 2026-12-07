@@ -232,8 +232,35 @@ Cada una, con su prueba (`src/compilador/auditoria3Muros.test.ts` y `src/comprob
 
 **Lo que cambia con ellas:**
 
-- **Los muros con huecos de los ejemplos ya no salen «cumple»:** sus dinteles son de gran canto (huecos de 1 m con 0,9 a 1,8 m de dintel), así que quedan pendientes. En la referencia congelada de MU3, M2 del muestrario y el núcleo pasan a «no cumple» por ese pendiente, con los mismos armados y las filas nuevas de los machones (todas cumplen; la mayor, 0,29 del machón corto de M2 en PL1). Hasta hacer bielas y tirantes, todo muro con una puerta o una ventana normal quedará así.
+- **Los machones:** filas nuevas en la referencia congelada de MU3; todas cumplen (la mayor, 0,29 del machón corto de M2 en PL1) y el armado no cambia.
 - **Las combinadas** sin superior escrita ya no cumplen, y la propuesta siempre la pone.
 - **Las zapatas con una centradora oblicua** (más de 1e-6 m de desvío) ven el momento de lado; con la viga en perpendicular, nada cambia.
+
+### 10.1 Los dinteles de gran canto, por bielas y tirantes (2026-12-07)
+
+A petición del usuario, tras A3-15 (que los dejaba pendientes: en los ejemplos, todos). `bielasTirantesDintel` (`comprobar/muros.ts`), CE A19 §6.5, con los límites que ya usa el módulo de encepados de Concreta:
+
+- **El modelo:** una celosía de cordones paralelos a z, con bielas a 45°. **El brazo** es el de las vigas de gran canto continuas, porque el dintel está empotrado en sus machones (CEB-FIP 1978, Leonhardt): z = 0,2·(l + 1,5h) si l ≥ h y 0,5·l si l < h, sin pasar de 0,9·d. En l = 3h da 0,9h y enlaza con la viga normal.
+- **Tirantes** (§6.5.3): en cada cara y en sus tres secciones (inicio, centro y fin), T = M/z + 0,5·V (el decalaje de §6.2.3(7) con cot θ = 1) frente a las barras de esa cara del dintel.
+- **Bielas** (§6.5.2): V ≤ b·z·0,6·ν'·fcd/2. Los nudos CCT (0,85·ν'·fcd) quedan del lado seguro.
+- **Cercos** (los tirantes verticales): V ≤ Asw/s·z·fywd.
+- **Malla mínima del alma** (§9.7(1)): en cada cara y dirección, el 0,1 % de la sección y al menos 150 mm²/m, con la parrilla (y sus refuerzos) en el centro del dintel. Al proponer, va con las reglas de la parrilla base.
+- **Proponer:** si la parrilla no basta, el armado propio del dintel, como en los esbeltos.
+
+**Validación:**
+- oráculo independiente en `validacion/mu/oraculo_muro.py` (`bielas_tirantes`): z exacto, tirantes y cercos a ≤ 1 %, la biela a ≤ 0,5 % (el fcd de la tabla de Concreta va redondeado, CO4-1);
+- el brazo frente al propio modelo de elementos finitos (`validacion/mu/brazoGranCanto.ts`, `out_brazo.txt`): en un muro con un hueco de l/h de 0,7 a 2,8, con gravedad y con una carga horizontal en su plano, la tracción del modelo cortada en franjas nunca pasa del tirante de la regla con el mismo momento (el peor, 1,17 veces sin el decalaje). Los dinteles del modelo trabajan además con mucha compresión (efecto arco), que la regla no cuenta;
+- la propuesta cumple y uno menos no (`muros.test.ts`).
+
+**Lo que cambia:** M2 del muestrario y el núcleo vuelven a cumplir. Los dinteles de M2, con lo de la parrilla (el mayor, 0,96, es la malla vertical del alma); el del núcleo con sismo, con su armado propio, 2Ø12 abajo, 3Ø12 arriba y cØ8/200 (el mayor, 0,95). Los armados de la parrilla no cambian.
+
+**Decisiones de Claude, por confirmar por el usuario:**
+- **BT-a, el brazo:** el de las vigas de gran canto continuas (CEB-FIP, Leonhardt), sin pasar de 0,9·d.
+- **BT-b, el modelo:** cordones paralelos con bielas a 45°, el decalaje 0,5·V en los tirantes y la biela fisurada (0,6·ν'·fcd) en lugar de comprobar cada nudo.
+- **BT-c, los tirantes:** sólo con las barras del dintel (su armado propio o las dos de la parrilla). No se cuenta la malla horizontal de la banda del tirante, que también ayuda.
+- **BT-d, el axil del dintel:** no se cuenta. En el modelo es de compresión, por el efecto arco, y con diafragma rígido lo ata el forjado. Un dintel traccionado quedaría del lado inseguro.
+- **BT-e:** la malla mínima del alma, la de §9.7(1) con sus valores recomendados.
+
+**Sin comprobar:** el anclaje de los tirantes en los machones, y la armadura diagonal de las vigas de acoplamiento con sismo (es de la norma sísmica europea de ductilidad; no está en la NCSE-02).
 
 **Sin hacer, técnico:** A3-5 por la cuenta lineal (la viga hoy queda pendiente, sin propuesta), A3-11 (la descarga de una centradora sobre una combinada), A3-18 (la propuesta de la combinada con cargas desiguales) y los leves de §5.

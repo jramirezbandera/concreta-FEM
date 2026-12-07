@@ -36,8 +36,14 @@
  *    franjas (excentricidad mínima, Lk/400 y e2), con su propio N y su tramo de pandeo;
  *  - **los dinteles** (A3-15) como vigas de b = t y h su canto, con el módulo de vigas de Concreta en su
  *    inicio, su centro y su fin (flexión de cada cara, cuantías, fisuración y cortante), con su armado
- *    propio o, sin él, el de la parrilla (`armadoDintelParrilla`). Uno de gran canto (luz < 3·canto, CE
- *    A19 §5.3.1(3)) no es una viga: queda pendiente (pide bielas y tirantes).
+ *    propio o, sin él, el de la parrilla (`armadoDintelParrilla`);
+ *  - **los dinteles de gran canto** (luz < 3·canto, CE A19 §5.3.1(3)) por bielas y tirantes (§6.5,
+ *    `bielasTirantesDintel`): una celosía de cordones paralelos con el brazo de las vigas de gran canto
+ *    continuas (empotradas en sus machones), z = 0,2·(l + 1,5h), o 0,5·l si l < h, sin pasar de 0,9·d; los
+ *    tirantes de cada cara en sus tres secciones, con M/z más el decalaje 0,5·V (§6.2.3(7) con cot θ = 1);
+ *    las bielas a 45° con la tensión de la biela fisurada, 0,6·ν'·fcd (§6.5.2, del lado seguro frente a los
+ *    nudos CCT, 0,85·ν'·fcd); los cercos, V ≤ Asw/s·z·fywd; y la malla mínima de §9.7(1) en cada cara y
+ *    dirección (el 0,1 % de la sección y ≥ 150 mm²/m). Los tirantes, sólo con las barras del dintel.
  *
  * Qué se le da a la sección: la horizontal va por fuera (MU3-a, `armadoMuros.ts`), así que el canto
  * útil de la vertical es t − r − Øh − Øv/2 (el Øh de la cara que tracciona, como el cerco del módulo)
@@ -136,6 +142,72 @@ export type GrupoMuro = `base:${DireccionMuro}:${CaraMuro}` | `refuerzo:${number
 
 /** A3-15: un dintel con la luz menor que esto por su canto es de gran canto (CE A19 §5.3.1(3)). */
 export const GRAN_CANTO = 3;
+/** CE A19 §9.7(1): la malla mínima del alma de una viga de gran canto, en cada cara y dirección. */
+export const MALLA_GRAN_CANTO = 0.001;
+export const MALLA_GRAN_CANTO_MINIMA = 150;
+const DIRECCIONES_DINTEL = ["horizontal", "vertical"] as const;
+
+/** Una comprobación del dintel de gran canto. */
+export interface FilaBielasTirantes {
+  /** `<sección>/tirante-inf`, `<sección>/tirante-sup`, `biela` o `cercos`. */
+  id: string;
+  descripcion: string;
+  articulo: string;
+  util: number;
+  valor: string;
+  limite: string;
+  comb?: string;
+  grupo: "inferior" | "superior" | "cercos" | "seccion";
+}
+
+/**
+ * El brazo de palanca de un dintel de gran canto (mm): el de las vigas de gran canto continuas, porque el
+ * dintel está empotrado en sus machones (CEB-FIP 1978, Leonhardt): z = 0,2·(l + 1,5h) para 1 ≤ l/h, y
+ * 0,5·l para l/h < 1. Sin pasar de 0,9·d (en l = 3h da 0,9h: enlaza con la viga normal).
+ */
+export function brazoGranCanto(l: number, h: number, d: number): number {
+  return Math.min(l < h ? 0.5 * l : 0.2 * (l + 1.5 * h), 0.9 * d);
+}
+
+/**
+ * Bielas y tirantes de un dintel de gran canto (CE A19 §6.5): una celosía de cordones paralelos separados
+ * z (`brazoGranCanto`) con bielas a 45°.
+ *  - **Tirantes** (§6.5.3): en cada sección (inicio, centro y fin) y cada cara, T = M/z + 0,5·V (el
+ *    decalaje de §6.2.3(7) con cot θ = 1) frente a las barras de esa cara del dintel, As·fyd.
+ *  - **Bielas** (§6.5.2): V ≤ b·z·σRd,max·sen θ·cos θ con θ = 45° y σRd,max = 0,6·ν'·fcd (la biela
+ *    fisurada; los nudos CCT, 0,85·ν'·fcd, quedan del lado seguro).
+ *  - **Cercos** (los tirantes verticales): V ≤ Asw/s·z·fywd·cot θ.
+ * Unidades: mm y MPa en `seccion`; las demandas del dintel en kN·m y kN.
+ */
+export function bielasTirantesDintel(x: { luz: number; canto: number; secciones: readonly { donde: string; positivo: number; combPositivo: string; negativo: number; combNegativo: string; cortante: number; combCortante: string }[] }, ad: { inferior: { n: number; diametro: number }; superior: { n: number; diametro: number }; cercos: { diametro: number; separacion: number; ramas?: number } }, seccion: { t: number; r: number; fck: number; fyd: number }): { z: number; filas: FilaBielasTirantes[] } {
+  const { t, r, fck, fyd } = seccion;
+  const [l, h] = [x.luz * 1000, x.canto * 1000];
+  const dInf = h - r - ad.cercos.diametro - ad.inferior.diametro / 2;
+  const dSup = h - r - ad.cercos.diametro - ad.superior.diametro / 2;
+  const z = brazoGranCanto(l, h, Math.min(dInf, dSup));
+  const fcd = getConcrete(fck).fcd;
+  const nu = 1 - fck / 250;
+  const filas: FilaBielasTirantes[] = [];
+  const TRd = { inf: (ad.inferior.n * getBarArea(ad.inferior.diametro) * fyd) / 1000, sup: (ad.superior.n * getBarArea(ad.superior.diametro) * fyd) / 1000 };
+  let vMax = { v: 0, comb: "" };
+  for (const s of x.secciones) {
+    if (s.cortante > vMax.v) vMax = { v: s.cortante, comb: s.combCortante };
+    for (const [cara, M, comb] of [["inf", s.positivo, s.combPositivo], ["sup", s.negativo, s.combNegativo]] as const) {
+      const T = (M * 1000) / z + 0.5 * s.cortante;
+      if (!(T > 1e-6)) continue;
+      const u = TRd[cara] > 0 ? T / TRd[cara] : Infinity;
+      filas.push({ id: `${s.donde}/tirante-${cara}`, descripcion: `Tirante de la cara ${cara === "inf" ? "inferior" : "superior"} (${s.donde}), T = M/z + 0,5·V`, articulo: "CE A19 §6.5.3", util: u, valor: `T = ${f1(T)} kN (M = ${f1(M)} kN·m, V = ${f1(s.cortante)} kN)`, limite: `As·fyd = ${f1(TRd[cara])} kN`, ...(comb || s.combCortante ? { comb: M > 1e-6 ? comb : s.combCortante } : {}), grupo: cara === "inf" ? "inferior" : "superior" });
+    }
+  }
+  if (vMax.v > 1e-6) {
+    const VRd = (t * z * 0.6 * nu * fcd) / 2 / 1000;
+    filas.push({ id: "biela", descripcion: "Bielas a 45°, con la tensión de la biela fisurada 0,6·ν'·fcd", articulo: "CE A19 §6.5.2", util: vMax.v / VRd, valor: `V = ${f1(vMax.v)} kN`, limite: `b·z·0,6·ν'·fcd/2 = ${f1(VRd)} kN`, comb: vMax.comb, grupo: "seccion" });
+    const ramas = ad.cercos.ramas ?? 2;
+    const VRds = ((ramas * getBarArea(ad.cercos.diametro)) / ad.cercos.separacion) * z * fyd / 1000;
+    filas.push({ id: "cercos", descripcion: "Cercos (tirantes verticales), V ≤ Asw/s·z·fywd", articulo: "CE A19 §6.5.3", util: VRds > 0 ? vMax.v / VRds : Infinity, valor: `V = ${f1(vMax.v)} kN`, limite: `Asw/s·z·fywd = ${f1(VRds)} kN`, comb: vMax.comb, grupo: "cercos" });
+  }
+  return { z, filas };
+}
 
 export interface FilaMuro {
   /** `<dirección>-<cara>/<comprobación>`, `<dirección>/<comprobación>`, `machon/<id>/<cortante|flexion|pilar>` o `dintel/<id>/<sección>/<comprobación>`. */
@@ -576,15 +648,30 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
       if (x.sinValor) pendientes.push({ motivo: `Los cortes del dintel ${x.id} no tienen valor: no se comprueba.` });
       continue;
     }
-    if (x.luz < GRAN_CANTO * x.canto) {
-      pendientes.push({ motivo: `El dintel ${x.id} (luz ${f2(x.luz)} m, canto ${f2(x.canto)} m) es de gran canto (luz < 3·canto, CE A19 §5.3.1(3)): no trabaja como una viga y pide bielas y tirantes, que no se comprueban.` });
-      continue;
-    }
     if (x.sinValor) pendientes.push({ motivo: `Alguno de los cortes del dintel ${x.id} no tiene valor: se comprueba con los demás.` });
     const ad = a.dinteles?.[x.id] ?? armadoDintelParrilla(a);
     const propio = a.dinteles?.[x.id] !== undefined;
     const h = x.canto * 1000;
     const g = (que: "inferior" | "superior" | "cercos"): GrupoMuro => `dintel:${x.id}:${que}`;
+    if (x.luz < GRAN_CANTO * x.canto) {
+      const bt = bielasTirantesDintel(x, ad, { t, r, fck, fyd });
+      const nombre = `Dintel de gran canto ${x.id} (${x.planta}, ${f2(x.luz)} × ${f2(x.canto)} m, ${propio ? textoArmadoDintel(ad) : `de la parrilla: ${textoArmadoDintel(ad)}`}; bielas y tirantes, z = ${f2(bt.z / 1000)} m)`;
+      for (const f of bt.filas) {
+        const id = `dintel/${x.id}/${f.id}`;
+        const grupo: GrupoMuro = f.grupo === "seccion" ? "seccion" : g(f.grupo);
+        filas.push({ id, descripcion: `${nombre}: ${f.descripcion}`, articulo: f.articulo, aprovechamiento: f.util, estado: toStatus(f.util), ...(f.comb ? { comb: f.comb } : {}), refuerzos: [], grupo, fila: fila(id, f.descripcion, f.articulo, f.util, f.valor, f.limite) });
+      }
+      // La malla mínima del alma (§9.7(1)), en cada cara y dirección, con lo que cubre el centro del dintel
+      const minimo = Math.max(MALLA_GRAN_CANTO * 1000 * t, MALLA_GRAN_CANTO_MINIMA);
+      for (const dir of DIRECCIONES_DINTEL)
+        for (const c of CARAS_MURO) {
+          const As = caraEn(a, dir, c, { s: (x.desde + x.hasta) / 2, z: (x.z0 + x.z1) / 2 }).As;
+          const u = minimo / Math.max(As, 1e-9);
+          const id = `dintel/${x.id}/malla-${dir}-${c}`;
+          filas.push({ id, direccion: dir, cara: c, descripcion: `${nombre}: Malla mínima del alma, ${dir} de la cara ${c}`, articulo: "CE A19 §9.7(1)", aprovechamiento: u, estado: toStatus(u), refuerzos: [], grupo: `base:${dir}:${c}`, fila: fila(id, `Malla mínima del alma del dintel ${x.id}, ${dir} ${c}`, "CE A19 §9.7(1)", u, `${As.toFixed(0)} mm²/m`, `${minimo.toFixed(0)} mm²/m`) });
+        }
+      continue;
+    }
     for (const s of x.secciones) {
       const ramas = ad.cercos.ramas ?? 2;
       const entrada: RCBeamInputs = {
