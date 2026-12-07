@@ -20,7 +20,7 @@
  * Cada celda se lee y se escribe con las funciones puras de `src/editor/` (`tablas.ts`,
  * `edicion.ts`): lo que se ve es lo que se guarda, y un dato que no vale no entra (se dice por qué).
  */
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { memo, startTransition, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ClipboardCopy, CopyPlus, Layers, Plus, Trash2 } from "lucide-react";
 import type { Fila as FilaTexto } from "../../../src/editor/celdas.ts";
 import { escribirTsv } from "../../../src/editor/celdas.ts";
@@ -575,7 +575,11 @@ export function PanelTablas({ tabla, setTabla, nueva = 0, plantilla }: { tabla: 
     // Tras crear el objeto, a la fila nueva, que vuelve a ser la última
     if (r === "creado") setCursor({ f: nBorrador + 1, c: 0 });
     else mover(f0 + df, c0 + dc);
-    hoja.current?.focus();
+    // El foco, a la hoja en el fotograma siguiente (como `CampoCelda`): aquí forzaba el estilo de la
+    // página recién cambiada dentro de la tarea de la tecla (~30 ms en el reticular de 7 plantas, banco
+    // de V2b). Hasta entonces, el campo que se va lo tiene y la hoja recoge lo que llegue (`teclas`).
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => hoja.current?.focus());
+    else hoja.current?.focus();
   };
 
   const teclas = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -686,8 +690,12 @@ export function PanelTablas({ tabla, setTabla, nueva = 0, plantilla }: { tabla: 
       return;
     }
     const n = t.operacion.op === "lote" ? t.operacion.operaciones.length : 1;
-    const r = ed.editar(t.operacion, `Pegar ${plural(n, "fila")} en ${def.titulo.toLowerCase()}`);
-    setMensaje(r.ok ? { tono: "ok", texto: `${n === 1 ? "Pegada" : "Pegadas"} ${plural(n, "fila")}.` } : { tono: "fail", texto: `No se pegó nada: ${r.errores.map((x) => x.mensaje).join(" ")}` });
+    // El modelo nuevo se pinta como una transición: React lo reparte en trozos y no hace una tarea larga
+    // con toda la app (~35 ms al pegar 80 filas en el reticular de 7 plantas, banco de V2b)
+    startTransition(() => {
+      const r = ed.editar(t.operacion, `Pegar ${plural(n, "fila")} en ${def.titulo.toLowerCase()}`);
+      setMensaje(r.ok ? { tono: "ok", texto: `${n === 1 ? "Pegada" : "Pegadas"} ${plural(n, "fila")}.` } : { tono: "fail", texto: `No se pegó nada: ${r.errores.map((x) => x.mensaje).join(" ")}` });
+    });
   };
 
   const alCopiar = (e: ClipboardEvent<HTMLDivElement>) => {

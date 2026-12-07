@@ -170,12 +170,13 @@ describe("Propiedades de un pilar: sus tramos (2026-11-05)", () => {
 });
 
 describe("Propiedades de un forjado: el peso propio (revisión del 2026-11-05)", () => {
-  it("dice qué manda, el peso medio con los ábacos sólo como dato, y el relleno y su procedencia se escriben", () => {
+  it("dice qué manda, el peso medio con los ábacos sólo como dato, y el relleno y su procedencia se escriben", async () => {
     // L2 del muestrario: reticular con casetón «perdido», pp escrito de 4,6 y 12 ábacos
     const { editar } = montar("L2");
     const peso = screen.getByTestId("peso-forjado");
     expect(peso.textContent).toMatch(/Manda el escrito, 4,6 kN\/m², en la zona aligerada/);
-    expect(screen.getByTestId("peso-medio").textContent).toMatch(/sólo como dato/);
+    // El peso medio sale tras pintar (es sólo un dato y cuesta en un edificio grande)
+    expect((await screen.findByTestId("peso-medio")).textContent).toMatch(/sólo como dato/);
     const relleno = screen.getByLabelText("relleno") as HTMLInputElement;
     expect(nombre(relleno)).toBe("relleno");
     fireEvent.change(relleno, { target: { value: "12 kg × 6,25" } });

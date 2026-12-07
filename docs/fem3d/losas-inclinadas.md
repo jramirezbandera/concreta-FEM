@@ -447,7 +447,7 @@ La tracción manda en la cara superior junto al pilar de cumbrera: el acero de l
 
 ### 12.5 Hallazgos y lo que no está
 
-- **LI5-1 (para los muros, sin tocar):** en la fisuración de las franjas de los muros (MU3-e) el momento equivalente toma n·(d − t/2); la cuenta exacta respecto a las barras es algo mayor. Por mirar: puede quedar poco del lado inseguro.
+- **LI5-1, sin fallo:** el comentario de cabecera de `comprobar/muros.ts` decía que la fisuración de las franjas de los muros toma n·(d − t/2), del lado inseguro; el código ya toma n·t/2 desde A3-17, como las losas. Corregido el comentario.
 - **LI5-2 (previo, de LI1):** el peso propio esperado de la revisión (A3) no cuenta lo que crecen los pilares de la cumbrera ni las vigas que suben: del 1 al 2 % por debajo del calculado en la cubierta de §3 (su umbral es el 10 %).
 - El punzonamiento de una losa inclinada sigue como el de una horizontal (sin la componente del axil del pilar en el plano de la losa).
 - La flecha de las losas, la rampa de más de una planta y el viento con los coeficientes de cubierta, como en §10.6.

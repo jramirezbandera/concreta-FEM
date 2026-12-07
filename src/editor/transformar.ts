@@ -701,7 +701,8 @@ export interface Asa {
 /** Los vértices de lo elegido que están en la planta `planta`, para arrastrarlos. */
 export function asas(m: ModeloFisico, ids: readonly string[], planta: string): Asa[] {
   const idx = indiceIds(m);
-  const pf = new PlantaFisica(m, planta);
+  // Sólo sus pilares y muros: sin resolver los ábacos (17 ms en el reticular de 7 plantas, en cada fotograma tras editar)
+  const pf = new PlantaFisica(m, planta, { sinAbacos: true });
   const pilares = new Set(pf.pilares().map((r) => r.p.id));
   const muros = new Set(pf.muros().map((r) => r.m.id));
   const r: Asa[] = [];

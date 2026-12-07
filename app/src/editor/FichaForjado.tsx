@@ -128,6 +128,17 @@ export function CotaForjado({ id, fila, ctx, escribir }: Props) {
 
 // ─── Peso propio ────────────────────────────────────────────────────────────────────────────────
 
+/** Lo que da `calcular`, calculado tras pintar (null hasta entonces y mientras cambian las dependencias). */
+function useDespues<T>(calcular: () => T | null, deps: readonly unknown[]): T | null {
+  const [v, setV] = useState<{ deps: readonly unknown[]; valor: T | null } | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => setV({ deps, valor: calcular() }), 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- las dependencias las da quien llama
+  }, deps);
+  return v && v.deps.length === deps.length && v.deps.every((x, i) => x === deps[i]) ? v.valor : null;
+}
+
 export function PesoForjado({ id, fila, ctx, escribir }: Props) {
   const tipo = (fila.tipo ?? "").trim().toLowerCase() || "maciza";
   const d = desglosePesoFila(fila, ctx);
@@ -137,7 +148,9 @@ export function PesoForjado({ id, fila, ctx, escribir }: Props) {
   const pr = (fila.procedencia ?? "").trim() ? leerProcedencia(fila.procedencia!) : undefined;
   const procedencia = pr && typeof pr !== "string" ? `${pr.origen === "fabricante" ? "de fabricante" : pr.origen === "usuario" ? "del usuario" : "estimado"}${pr.fuente ? `: ${pr.fuente}` : ""}` : null;
   // El peso medio con los ábacos, sólo como dato (con los del modelo, también los de los pilares)
-  const f = useMemo(() => (tipo === "reticular" && id ? fraccionAbacos(ctx.modelo, id) : null), [tipo, id, ctx.modelo]);
+  // Es sólo un dato y cuesta ~13 ms en el reticular de 7 plantas (los ábacos de los pilares): después de
+  // pintar, fuera de la tarea que escribe la celda (banco de V2b)
+  const f = useDespues(() => (tipo === "reticular" && id ? fraccionAbacos(ctx.modelo, id) : null), [tipo, id, ctx.modelo]);
   const mat = ctx.modelo.materiales.find((x) => x.id === (fila.material ?? "").trim());
   const canto = Number((fila.espesor ?? "").replace(",", "."));
   const conEscrito = escrito !== undefined && Number.isFinite(escrito);

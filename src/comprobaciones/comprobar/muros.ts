@@ -17,7 +17,8 @@
  *  - **cortante fuera del plano:** VRd,c sin cercos (`calcRcShear`), con ρl de la cara que tracciona
  *    en la estación (la de mayor momento) y σcp sólo si tracciona (MU3-d: la compresión no se cuenta);
  *  - **fisuración** con la ELS cuasipermanente (`fisuracionRC`), con la exposición de la obra; una n de
- *    tracción se suma como n·(d − t/2) al momento (MU3-e); la compresión no se cuenta.
+ *    tracción se suma como n·t/2 al momento (MU3-e, cambiado por A3-17: antes n·(d − t/2), del lado
+ *    inseguro); la compresión no se cuenta.
  * Por muro:
  *  - **mínimos y separaciones** (CE A19 §9.6.2 y §9.6.3, los de `retainingWall.ts` de Concreta): la
  *    vertical, 0,002·Ac entre las dos caras con al menos el 40 % de eso en cada una (MU3-c) y como mucho

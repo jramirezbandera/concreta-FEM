@@ -46,9 +46,10 @@ export class PlantaFisica {
   /** AC: el objeto de cada ábaco resuelto, por losa: su id de selección (el primero de los dados que lo forman) o la losa (los de sus pilares). */
   readonly objetosAbacos = new Map<string, string[]>();
 
-  constructor(f: ModeloFisico, planta: string) {
+  /** `sinAbacos`: sin resolver los ábacos (lo que sólo mira pilares y muros, que no cambian con ellos). */
+  constructor(f: ModeloFisico, planta: string, o: { sinAbacos?: boolean } = {}) {
     // MA2: los ábacos que usa el compilador (los de los pilares y los unidos)
-    const r = resolverAbacos(f);
+    const r: Pick<ReturnType<typeof resolverAbacos>, "porLosa" | "modelo"> = o.sinAbacos ? { porLosa: new Map(), modelo: f } : resolverAbacos(f);
     for (const [id, a] of r.porLosa) {
       const dados = (f.losas ?? []).find((l) => l.id === id)?.reticular?.abacos ?? [];
       this.objetosAbacos.set(

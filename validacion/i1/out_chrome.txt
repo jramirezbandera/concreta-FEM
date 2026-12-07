@@ -3,30 +3,30 @@ BIEN  1920×1080: la vista ocupa el 72.7 % de la ventana (≥ 70 %)
 BIEN  1366×768: la vista ocupa el 65.6 % de la ventana (≥ 60 %)
 
 ## Criterio 4: espacios, modos, paneles y paleta en el edificio objetivo (1440×900)
-  planta N3: 486 ms
-  3D: 135 ms
-  planta: 42 ms
-  elegir un pilar (navegador): 111 ms
-  Esc: 66 ms · tareas largas: 58 ms
-  tablas: 111 ms · tareas largas: 58 ms
-  plegar el panel inferior: 43 ms
-  espacio Cargas: 46 ms
-  espacio Resultados (losas): 279 ms
-  M11: 409 ms
-  modo Diagramas: 786 ms · tareas largas: 57 ms
-  modo Pilares: 211 ms
-  elegir un pilar (cuadro): 54 ms
-  modo Deformada: 90 ms
-  plegar las propiedades: 55 ms
-  abrir las propiedades: 44 ms
-  espacio Revisión: 6188 ms
-  Revisión con el peso propio calculado: 70 ms
+  planta N3: 312 ms
+  3D: 125 ms
+  planta: 38 ms
+  elegir un pilar (navegador): 103 ms
+  Esc: 111 ms
+  tablas: 45 ms
+  plegar el panel inferior: 40 ms
+  espacio Cargas: 48 ms
+  espacio Resultados (losas): 226 ms
+  M11: 316 ms
+  modo Diagramas: 528 ms
+  modo Pilares: 112 ms
+  elegir un pilar (cuadro): 40 ms
+  modo Deformada: 60 ms
+  plegar las propiedades: 45 ms
+  abrir las propiedades: 46 ms
+  espacio Revisión: 4518 ms
+  Revisión con el peso propio calculado: 671 ms
   paleta: 50 ms
-  buscar en la paleta: 45 ms
-  elegir desde la paleta: 54 ms
-  espacio Modelo: 65 ms
-  tema oscuro: 132 ms
-  tema claro: 128 ms
-FALLA ninguna tarea larga de más de 50 ms en el recorrido (la peor, 58 ms; 2 en total)
+  buscar en la paleta: 53 ms
+  elegir desde la paleta: 45 ms
+  espacio Modelo: 56 ms
+  tema oscuro: 124 ms
+  tema claro: 124 ms
+BIEN  ninguna tarea larga de más de 50 ms en el recorrido (la peor, 0 ms; 0 en total)
 
-1 FALLOS
+TODO BIEN
