@@ -246,3 +246,52 @@ El 0,5 % del plan no se cumple bajo las puntuales verticales (hasta 1,23 %), per
 | desplazamiento con la horizontal | −0,9 % | −0,9 % | −0,9 % | 0,0 % | 0,1 % | 0,1 % |
 
 La malla proyectada no empeora con la pendiente: lo de §3.1, ahora con el compilador. La regresión (`precision-li.test.ts`, con la referencia fina en `__fixtures__/precision-li.json`) exige los umbrales medidos (flecha 4 %, axiles 1,5 %, momentos de pilar 4,5 %, vigas 3 %, desplazamiento 1,5 %) y que cada cubierta inclinada quede a lo sumo un punto peor que la horizontal.
+
+## 9. LI2, hecho (2026-12-07): la rampa entre dos plantas
+
+Una losa con `plano` cuyo contorno baja hasta la cota de la planta de debajo es una **rampa**. No hay campo nuevo en el modelo físico: se escribe como un faldón de LI1, en la planta de arriba, con el punto bajo de su plano en la planta de debajo (`{ x, y, planta: "<la de debajo>" }`). Sin rampas, la salida de antes bit a bit (las cinco referencias congeladas de LI1, byte a byte; sin cambio de versión del compilador).
+
+### 9.1 Lo que cambia del plan (§4.3): la rampa se malla en su propia capa
+
+El plan dejaba la rampa en la malla de su planta y añadía una costura con la de abajo. No vale: en planta, la rampa coincide con cosas de su planta con las que no se toca (el borde del hueco de la losa de arriba por sus dos lados, una viga o un pilar que pasan por debajo), y el arreglo plano las uniría en falso. Ahora:
+
+- **La capa.** Cada rampa se malla aparte, la última, con su arreglo, sus huellas y sus cargas (`montar(…, rampa)` en `losas.ts`). En ella no entra nada de la planta.
+- **Las costuras.** Cada lado del contorno de la rampa que está entero en la cota de una de sus dos plantas (a 1e-6 m, `TOL_COSTURA`) es una costura (`Costura`). Es un trazo exacto en el arreglo de esa planta y en el de la capa, con las mismas estaciones en los dos (las de lo que ya había en la planta más una siembra graduada), y la capa reutiliza los nudos de la planta. Así la rampa comparte nudos con la losa de arriba y con la de abajo, como un muro con una losa (C3).
+- **Con una viga en la costura.** Los nudos de la costura que caen en el ancho de una viga de la planta no son de su losa (LV): van al eje de la viga con un enlace rígido, o a la huella del pilar en su zona rígida.
+- **Sin nada en la costura** (la rampa arranca de un muro o de un apoyo): un apoyo lineal o una carga dibujados en la planta de debajo sobre la costura de arranque van a la rampa.
+- **Los pilares.** Un pilar cuya huella toca la rampa: si el plano, en su eje, queda a menos de un espesor de la cota de una de las dos plantas, la huella va a su nudo de esa planta; si no, el tramo se parte en un **nudo intermedio** a la cota del plano (`topo.partidos`), con la huella de la rampa en él (`<pilar>@<rampa>:huella`). El tramo sale en dos barras (`P:planta` y `P:planta/2`), con las estaciones seguidas y el pilar rígido en el espesor de la rampa bajo el nudo (RV-b).
+- **Fuera de los diafragmas** (LI-a): los nudos propios de la rampa. Los de las costuras son de su planta.
+- **Las cargas.** Una carga de superficie llega a la rampa si nombra su `losa` o es de toda la planta (sin zona); con una zona y sin `losa`, no. Las lineales, las puntuales y los apoyos de la planta de la rampa van a ella si caen enteros en su región y no en un forjado o una viga de la planta. El peso, por su superficie real.
+- **Error `losa/rampa-fuera-de-plantas`:** el contorno baja más allá de la planta de debajo o sube sobre la suya. **`losa/costura`:** las estaciones de una costura no casan (fallo del compilador).
+
+En el modelo «en planta» con que se reparten las cargas y se comprueba que no se pierde ninguna, los nudos que la rampa comparte con la planta de abajo van como clones en la cota de su planta (si no, sus láminas tendrían un área falsa); se deshacen tras subir cada nudo a su plano.
+
+### 9.2 Validación
+
+- **`src/compilador/rampa.test.ts`** (modelos de `src/pruebas/rampas.ts`: dos plantas de 12 × 8 m sobre seis pilares y una rampa de 6 × 4 m al 50 %):
+  - cada nudo en su plano; los de los dos extremos, los de las losas de las plantas; ninguno compartido con el borde del hueco; ninguno repetido;
+  - el peso por superficie real y la sobrecarga en proyección, exactos (1e-9); el equilibrio;
+  - **oráculo analítico:** la rampa sola entre dos apoyos lineales, uno en cada planta, frente a la viga inclinada: reacciones a 1e-9, M a ≤ 1,5 % y N a ≤ 2 % lejos de los apoyos (1 % de media), con h = 0,25;
+  - con vigas en las costuras, los nudos de la rampa van a su eje;
+  - los pilares partidos: barras, estaciones, zona rígida, huella en el nudo intermedio, el salto de axil; `Consultas.pilar` da el tramo entero y dice que está partido, y su comprobación queda pendiente;
+  - el apoyo lineal de arranque; girada 30° y trasladada, la misma malla y resultados a 1e-8; lo que baja de más, error.
+- **Oráculo externo** (`validacion/li/oraculo.ts`, `oraculo-li.test.ts`): la rampa sola, con pilares partidos y con vigas, sin diafragmas, frente a OpenSeesPy (ASDShellQ4): bajo las puntuales verticales, desplazamientos a ≤ 1,02 %, fuerzas de reacción a ≤ 0,38 % y momentos a ≤ 1,09 %; con las horizontales, desplazamientos a ≤ 0,52 % y reacciones a ≤ 0,83 %. Lo que separa a los dos elementos en LI1.
+- **Referencia congelada** (`congelado-li.test.ts`): tres modelos nuevos (`rampa`, `rampa-pilares-vigas-girada`, `rampa-sobre-apoyo`).
+- **Catálogo de no válidos:** una entrada.
+- **La malla:** la flecha de la rampa con pilares a los lados, a −3,7 % con h = 0,75 y −0,6 % con 0,375, frente a 0,1875 (como los faldones de LI1).
+- **De extremo a extremo:** `fem validar`, `calcular` y `revisar` de la rampa con vigas y pilares; el peso esperado de A3, a 0,54 % del calculado.
+
+### 9.3 Hallazgos
+
+- **LI2-1:** la capa de una rampa, con sus dos costuras ya sembradas, va casi entera por la triangulación y no por la rejilla. Por eso el valor en el centroide de sus láminas es algo peor que en un faldón (1,1 % frente a < 1 % en el oráculo analítico), y junto a un apoyo que sólo da reacción vertical el axil de una lámina tiene picos locales (hasta el 14 % en una; la media, 0,6 %).
+- **LI2-2 (previo, no es de las rampas):** con un pilar en el borde de un hueco, la malla de la losa no es la misma tras un giro de 30° (13 nudos cambian junto a los dos pilares; las reacciones, a 3,5e-5). Pasa igual sin la rampa. Sin investigar.
+- **LI2-3:** la viga de una costura pesa sin descontar su solape con la rampa (el compilador no cuenta la rampa entre las losas que tapan una viga, porque en general pasa a otra altura): 3,8 kN de más en el modelo de prueba, del lado seguro.
+- **LI2-4:** la bajada por áreas tributarias de A3 no sabe de rampas: da su carga a los pilares de la planta de arriba (un pilar partido sale con axil/bajada 0,51, al borde del aviso).
+
+### 9.4 Lo que no está
+
+- **Los lados de la rampa:** sólo se cose por los lados que están en la cota de una planta. Un muro lateral (LI-g), una viga inclinada bajo su borde o una viga zanca no se unen a ella; un pilar, sí.
+- **Una rampa de más de una planta,** o en varios tramos con meseta a media altura: la meseta tiene que ser una planta.
+- **Los pilares partidos, en las comprobaciones:** el tramo queda pendiente (sólo se miran su base, su centro y su cabeza). El `dz` de las barras de BN no se ha tocado.
+- **Los muros que la rampa cruza** no se cortan ni se unen a ella.
+- Como en LI1: las franjas y la comprobación de la losa (LI3), y el dibujo, el editor y la skill (LI4). Las pruebas de `app/` y los bancos de Chrome no se han pasado.

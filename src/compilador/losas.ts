@@ -43,15 +43,16 @@
 import { tamanoMallaPlanta } from "./cimentacion.ts";
 import { Diagnosticos } from "../motor/diagnosticos.ts";
 import { Arreglo, type Trazo, type TipoTrazo } from "./arreglo.ts";
-import { CUANTO_ORDEN, cortarTramos, poligonoDeHuella, tramo } from "./geometria2d.ts";
+import { CUANTO_ORDEN, cortarTramos, huellaPilar, poligonoDeHuella, tramo } from "./geometria2d.ts";
 import type { CargaFisica, Vec2 } from "./fisico.ts";
-import { mallarPlanta, type AnchoMallar, type LosaMallar, type ResultadoMalla, type RefinoCaras } from "./mallado.ts";
+import { mallarPlanta, siembraGraduada, type AnchoMallar, type LosaMallar, type ResultadoMalla, type RefinoCaras } from "./mallado.ts";
 import { anchoMasCercano, anchosPlanta, anchoUnion, sigmaEnAncho, tirasBorde, type AnchoViga } from "./anchosVigas.ts";
 import { estacionesBanda, ladoEstacion } from "./estaciones.ts";
 import { carasFranjas, ejesArmado, segmentosCara, type CaraFranja } from "./franjas.ts";
 import { estacionesComunes, huellasVigas, mallarMuros, planMuros, unificarEstaciones, type HuellaViga, type LaminaMuro, type MallaMuros, type PlanMuros, type PlantaMuros, type TrazoMuro } from "./muros.ts";
 import { areaConSigno, distanciaABorde, momentosRegion, nudoEnHuella, puntoEnPoligono, type Region } from "./poligonos.ts";
-import { cuerdaEnTramo, distanciaARegion, ordenarCadena, type NudoT, type Topologia, type TramoViga } from "./topologia.ts";
+import { cuerdaEnTramo, distanciaARegion, ejeTramo, ordenarCadena, seccionTramo, type NudoT, type Topologia, type TramoViga } from "./topologia.ts";
+import { cotaPlano, TOL_COSTURA } from "./inclinacion.ts";
 import type { PanosU } from "./unidireccional.ts";
 import { diafragmaDe } from "./piezas.ts";
 import type { Contexto } from "./validar.ts";
@@ -66,7 +67,7 @@ import type { Contexto } from "./validar.ts";
 export function alDiafragma(ctx: Contexto, k: number, c: CargaFisica): boolean {
   if (c.tipo !== "puntual" || (c.F?.[2] ?? 0) !== 0 || (c.M?.[0] ?? 0) !== 0 || (c.M?.[1] ?? 0) !== 0) return false;
   if (diafragmaDe(ctx, k) !== "rigido") return false;
-  return ctx.losas.some((l) => l.losa.planta === c.planta && distanciaARegion([c.x, c.y], l.region) <= 1e-9);
+  return ctx.losas.some((l) => l.losa.planta === c.planta && !l.rampa && distanciaARegion([c.x, c.y], l.region) <= 1e-9);
 }
 
 export interface LaminaL {
@@ -93,6 +94,17 @@ export interface HuellaL {
    */
   bajo: number;
   encima: number;
+  /** Fase LI2: la huella de un pilar en una rampa que lo parte (el id de la losa); su maestro, el nudo intermedio. */
+  rampa?: string;
+}
+
+/** Fase LI2: un lado del contorno de una rampa en la cota de la planta p, por el que se cose con ella. */
+export interface Costura {
+  /** Índice de la rampa en `ctx.losas`. */
+  li: number;
+  p: number;
+  A: Vec2;
+  B: Vec2;
 }
 
 export interface Losas {
@@ -183,7 +195,7 @@ export function pilaresSolapadosSinLosa(ctx: Contexto, topo: Topologia, diag: Di
   const conLosa = new Set(ctx.losas.map((l) => l.losa.planta));
   const porPlanta = new Map<number, [number, Vec2[]][]>();
   topo.nudos.forEach((nd, n) => {
-    if (conLosa.has(ctx.plantas[nd.k]!.id)) return;
+    if (conLosa.has(ctx.plantas[nd.k]!.id) || nd.rampa !== undefined) return;
     const poli = poligonoHuella(nd);
     if (!poli) return;
     let l = porPlanta.get(nd.k);
@@ -465,6 +477,10 @@ interface PlantaL extends PlantaMuros {
   puntoAncho: Map<string, number>;
   /** Apoyos puntuales en el ancho de una viga, fuera de su eje (índice local en `anchos`). */
   apoyoAncho: Map<string, number>;
+  /** Fase LI2: la rampa de la que es la capa (su índice en `ctx.losas`), o null en la de una planta. */
+  rampa: number | null;
+  /** Fase LI2: las costuras de la capa, con su trazo. */
+  costuras: { c: Costura; t: Trazo }[];
 }
 
 /**
@@ -519,12 +535,84 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
   const ks = new Set(ctx.losas.map((l) => ctx.planta.get(l.losa.planta)!));
   for (const m of ctx.muros) for (let k = m.kh; k <= m.kb; k++) ks.add(k);
   const plantas = [...ks].sort((a, b) => b - a);
+  // Fase LI2: las rampas, cada una en su capa; sus costuras con las dos plantas y los pilares que tocan
+  const rampas = ctx.losas.flatMap((l, i) => (l.rampa ? [i] : []));
+  const costuras: Costura[] = [];
+  /** Por rampa, los nudos de pilar que hacen de maestro de su huella en ella, con su polígono. */
+  const pilaresRampa = new Map<number, { nudo: number; poli: Vec2[] }[]>();
+  for (const li of rampas) {
+    const lc = ctx.losas[li]!;
+    const k = ctx.planta.get(lc.losa.planta)!;
+    const c = lc.region.contorno;
+    const z = c.map((q) => cotaPlano(lc.plano!, q[0], q[1]));
+    for (const p of [k, k + 1])
+      for (let i = 0; i < c.length; i++) {
+        const j = (i + 1) % c.length;
+        if (Math.abs(z[i]! - ctx.cotas[p]!) <= TOL_COSTURA && Math.abs(z[j]! - ctx.cotas[p]!) <= TOL_COSTURA) costuras.push({ li, p, A: c[i]!, B: c[j]! });
+      }
+    const lista: { nudo: number; poli: Vec2[] }[] = [];
+    const t = lc.material.t;
+    for (const pil of ctx.pilares) {
+      const [kb, kh] = [ctx.planta.get(pil.desde)!, ctx.planta.get(pil.hasta)!];
+      // El tramo que cruza la rampa (cabeza en k); si no lo tiene, el que acaba en la planta de abajo o arranca en la de arriba
+      const cruza = kh <= k && kb >= k + 1;
+      const kt = cruza ? k : kh === k + 1 ? k + 1 : kb === k ? k - 1 : -1;
+      if (kt < 0) continue;
+      const [x, y] = ejeTramo(ctx, pil, kt);
+      const forma = ctx.secciones.get(seccionTramo(ctx, pil, kt))!.huella;
+      const huella = huellaPilar(x, y, pil.giro ?? 0, forma);
+      const poli = poligonoDeHuella(huella);
+      if (!poli || ![[x, y] as Vec2, ...poli].some((q) => distanciaARegion(q, lc.region) <= epsGeom)) continue;
+      const zr = cotaPlano(lc.plano!, x, y);
+      const [zk, zd] = [ctx.cotas[k]!, ctx.cotas[k + 1]!];
+      const en = (kk: number) => topo.nudoPilar.get(`${pil.id}@${kk}`);
+      let nudo: number | undefined;
+      if (zr >= zk - t) nudo = en(k);
+      else if (zr <= zd + t) nudo = en(k + 1);
+      else if (cruza && en(k) !== undefined && en(k + 1) !== undefined) {
+        topo.nudos.push({ k, x, y, z: zr, fisicos: new Set([pil.id]), pilar: { nudo: topo.nudos.length, huella, pilares: [pil.id] }, rampa: li });
+        nudo = topo.nudos.length - 1;
+        const clave = `${pil.id}@${k}`;
+        const v = topo.partidos.get(clave) ?? [];
+        v.push({ nudo, z: zr, t });
+        v.sort((a, b) => a.z - b.z);
+        topo.partidos.set(clave, v);
+      }
+      if (nudo !== undefined && !lista.some((h) => h.nudo === nudo)) lista.push({ nudo, poli });
+    }
+    pilaresRampa.set(li, lista);
+  }
+  /**
+   * LI2: la rampa de la planta k a la que va un objeto dibujado en ella (una carga lineal o puntual, un
+   * apoyo): la que contiene todos sus puntos, si no caen todos en un forjado horizontal o una viga de la
+   * planta (lo que coincide en planta con el borde del hueco es de la planta). Si no, null.
+   */
+  const rampaDe = (k: number, pts: readonly Vec2[], conCosturas = false): number | null => {
+    const idPlanta = ctx.plantas[k]!.id;
+    const dePlanta = (q: Vec2) =>
+      topo.localizar(k, q) !== null ||
+      ctx.losas.some((l) => !l.rampa && l.losa.planta === idPlanta && distanciaARegion(q, l.region) <= epsGeom) ||
+      ctx.panos.some((p) => p.pano.planta === idPlanta && puntoEnPoligono(q, p.pano.contorno));
+    const li = rampas.find((i) => ctx.losas[i]!.losa.planta === idPlanta && pts.every((q) => distanciaARegion(q, ctx.losas[i]!.region) <= epsGeom));
+    if (li !== undefined) return pts.every(dePlanta) ? null : li;
+    if (!conCosturas) return null;
+    // Lo que se dibuja en la planta de debajo sobre el lado por el que una rampa llega a ella (el apoyo
+    // de su arranque) es de la rampa, si no cae en un forjado o una viga de esa planta
+    const enLado = (q: Vec2, c: Costura) => {
+      const [ux, uy] = [c.B[0] - c.A[0], c.B[1] - c.A[1]];
+      const t = Math.min(1, Math.max(0, ((q[0] - c.A[0]) * ux + (q[1] - c.A[1]) * uy) / (ux * ux + uy * uy)));
+      return Math.hypot(q[0] - c.A[0] - t * ux, q[1] - c.A[1] - t * uy) <= epsGeom;
+    };
+    const lj = rampas.find((i) => ctx.planta.get(ctx.losas[i]!.losa.planta) === k - 1 && pts.every((q) => costuras.some((c) => c.li === i && c.p === k && enLado(q, c))));
+    return lj === undefined || pts.every(dePlanta) ? null : lj;
+  };
+  const esRampa = (id: string | undefined) => id !== undefined && ctx.losas[indiceLosa.get(id) ?? -1]?.rampa === true;
   const laminasSinOrden: (LaminaL & { c: Vec2 })[] = [];
 
   // 1. C2-c y C3-b, y el arreglo plano de cada planta
   for (const k of plantas) {
     const idPlanta = ctx.plantas[k]!.id;
-    const losasK = ctx.losas.map((l, i) => ({ l, i })).filter(({ l }) => l.losa.planta === idPlanta);
+    const losasK = ctx.losas.map((l, i) => ({ l, i })).filter(({ l }) => l.losa.planta === idPlanta && !l.rampa);
     const tramosK = topo.tramos.filter((tv) => tv.k === k);
     const murosK = ctx.muros.map((m, w) => ({ m, w })).filter(({ m }) => k >= m.kh && k <= m.kb);
 
@@ -576,7 +664,7 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
   const anchosDe = new Map<number, number[]>();
   for (const k of plantas) {
     // El eje 1 de la primera losa de la planta, el que orienta su rejilla y los empates de su CDT
-    const primera = ctx.losas.find((l) => l.losa.planta === ctx.plantas[k]!.id);
+    const primera = ctx.losas.find((l) => l.losa.planta === ctx.plantas[k]!.id && !l.rampa);
     if (!primera) continue;
     const lista: number[] = [];
     const e1 = direccionEje1(primera.losa.eje1 ?? 0);
@@ -584,28 +672,39 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     for (const x of principales) lista.push(r.anchos.push(x) - 1);
     // Fase TB: las tiras de borde, detrás (sin ellas, los mismos índices de antes)
     if (ctx.op.tirasBorde && principales.length) {
-      const regiones = ctx.losas.filter((l) => l.losa.planta === ctx.plantas[k]!.id).map((l) => l.region);
+      const regiones = ctx.losas.filter((l) => l.losa.planta === ctx.plantas[k]!.id && !l.rampa).map((l) => l.region);
       for (const x of tirasBorde(ctx, k, principales, regiones, e1)) lista.push(r.anchos.push(x) - 1);
     }
     if (lista.length) anchosDe.set(k, lista);
   }
 
   /** Arreglo plano de la planta k, con los puntos `fijos` (las estaciones comunes de los muros). */
-  const montar = (k: number, fijos: readonly Vec2[], diag: Diagnosticos): PlantaL | null => {
+  const montar = (k: number, fijos: readonly Vec2[], diag: Diagnosticos, rampa: number | null = null): PlantaL | null => {
     const idPlanta = ctx.plantas[k]!.id;
-    const losasK = ctx.losas.map((l, i) => ({ l, i })).filter(({ l }) => l.losa.planta === idPlanta);
-    const tramosK = topo.tramos.filter((tv) => tv.k === k);
-    const murosK = ctx.muros.map((m, w) => ({ m, w })).filter(({ m }) => k >= m.kh && k <= m.kb);
+    // LI2: la capa de una rampa lleva sólo su losa, los pilares que la tocan y lo que se dibuja en ella
+    const losasK = ctx.losas.map((l, i) => ({ l, i })).filter(({ l, i }) => l.losa.planta === idPlanta && (rampa === null ? !l.rampa : i === rampa));
+    const tramosK = rampa !== null ? [] : topo.tramos.filter((tv) => tv.k === k);
+    const murosK = rampa !== null ? [] : ctx.muros.map((m, w) => ({ m, w })).filter(({ m }) => k >= m.kh && k <= m.kb);
+    const anchosK = rampa !== null ? [] : (anchosDe.get(k) ?? []);
+    const enCapa = (pts: readonly Vec2[]) => (rampas.length ? rampaDe(k, pts) === rampa : true);
+    /** ¿Es de esta capa un objeto lineal de la planta `pl`? En la de una rampa, también lo de la planta de debajo sobre su arranque. */
+    const deCapa = (pl: string, pts: readonly Vec2[]) => {
+      if (!rampas.length) return pl === idPlanta;
+      const kp = ctx.planta.get(pl)!;
+      return rampa === null ? kp === k && rampaDe(k, pts, true) === null : rampaDe(kp, pts, true) === rampa;
+    };
     // Dentro de una huella todo es rígido: ni el nudo del pilar (el maestro de su
     // enlace) ni los ejes de las vigas que le llegan hacen falta en la malla, y la partirían en
     // triángulos diminutos.
     const a = new Arreglo(epsGeom, epsSnap);
-    const nudosK = topo.nudos.map((_, n) => n).filter((n) => topo.nudos[n]!.k === k);
+    const nudosK = rampa !== null ? pilaresRampa.get(rampa)!.map((x) => x.nudo) : topo.nudos.map((_, n) => n).filter((n) => topo.nudos[n]!.k === k && topo.nudos[n]!.rampa === undefined);
     const huellasK = new Map<number, Vec2[]>();
-    for (const n of nudosK) {
-      const poli = poligonoHuella(topo.nudos[n]!);
-      if (poli) huellasK.set(n, poli);
-    }
+    if (rampa !== null) for (const x of pilaresRampa.get(rampa)!) huellasK.set(x.nudo, x.poli);
+    else
+      for (const n of nudosK) {
+        const poli = poligonoHuella(topo.nudos[n]!);
+        if (poli) huellasK.set(n, poli);
+      }
     // Dos huellas que se solapan o quedan a ≤ ε_snap (fase HR: por geometría; antes se veía porque
     // un nudo era esclavo de las dos, y con sólo la huella rígida puede no haber ninguno entre ellas)
     {
@@ -634,7 +733,7 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     // 40 bajo una viga de 30 que acaba en su centro, las dos esquinas de cada lado van a la cara.
     // Lo rígido sigue siendo la huella de verdad (C2-d, `unirCaras`); la sembrada sólo da la malla,
     // y los ejes de las vigas se cortan en ella, para que acaben en su lado
-    const carasAnchoK = (anchosDe.get(k) ?? []).filter((g) => !r.anchos[g]!.tira).map((g) => {
+    const carasAnchoK = anchosK.filter((g) => !r.anchos[g]!.tira).map((g) => {
       const [d0, d1, i1, i0] = r.anchos[g]!.poligono as [Vec2, Vec2, Vec2, Vec2];
       return { poli: r.anchos[g]!.poligono, caras: [[d0, d1] as const, [i0, i1] as const] };
     });
@@ -691,7 +790,7 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     // asoma (un pilar de 40 con vigas de 30) va con el pilar por C2-d igual, y sus esquinas, sueltas a
     // unos centímetros de las caras, dejaban irregulares todas las celdas de la rejilla junto al pilar
     // (lo que cae fuera de las losas, el lado de fuera de un pilar de borde, tampoco cuenta)
-    const polisAnchoK = (anchosDe.get(k) ?? []).map((g) => r.anchos[g]!.poligono);
+    const polisAnchoK = anchosK.map((g) => r.anchos[g]!.poligono);
     const regionesK = losasK.map(({ l }) => l.region);
     const tapada = (poli: readonly Vec2[]) =>
       polisAnchoK.length > 0 &&
@@ -724,7 +823,7 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
         const pn = tapadas.get(p.id);
         if (pn === undefined) continue;
         const q: Vec2 = [topo.nudos[pn]!.x, topo.nudos[pn]!.y];
-        for (const g of anchosDe.get(k) ?? []) {
+        for (const g of anchosK) {
           const x = r.anchos[g]!;
           const { u } = x.tramo.t;
           // Sólo un ancho a lo largo de d, que cruza la recta de la cara (según n) en perpendicular
@@ -757,10 +856,17 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     // la cara quedaba inclinada hasta 5 cm a lo largo de toda la viga, ni era una línea de la
     // rejilla ni acababan en ella las caras de las franjas. Lo que las huellas tienen a ≤ ε_snap de
     // una cara ya está sobre ella (`aLasCaras`)
-    for (const g of anchosDe.get(k) ?? []) {
+    for (const g of anchosK) {
       const x = r.anchos[g]!;
       const t = a.trazo(x.viga, "ancho", x.tramo.id, x.poligono, true, ctx.op.refinoEsquinas);
       if (t) anchos.push({ a: x, t, g });
+    }
+    // Fase LI2: las costuras, trazos exactos, antes que los contornos (que se unen a sus puntos)
+    const costurasK: PlantaL["costuras"] = [];
+    for (const c of costuras) {
+      if (rampa === null ? c.p !== k : c.li !== rampa) continue;
+      const t = a.trazo(ctx.losas[c.li]!.losa.id, "costura", c.p, [c.A, c.B], false, true);
+      if (t) costurasK.push({ c, t });
     }
     const mallar: LosaMallar[] = [];
     const losaDeMallar: number[] = [];
@@ -791,7 +897,7 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     const caras: { id: string; seg: [Vec2, Vec2] }[] = [];
     // Y las caras que se refinan (F2): por pilar, la normal de su recta y su lado
     const refino = new Map<string, { d: Vec2; lado: -1 | 1 }[]>();
-    if (ctx.op.franjas)
+    if (ctx.op.franjas && rampa === null)
       for (const { l } of losasK) {
         const ejes = ejesArmado(l.losa);
         for (const c of carasFranjas(ctx, l)) {
@@ -823,7 +929,7 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
         }
       }
     for (const b of ctx.bandas) {
-      if (b.planta !== idPlanta) continue;
+      if (b.planta !== idPlanta || rampa !== null) continue;
       a.trazo(b.id, "banda", -1, rectanguloBanda(b.desde, b.hasta, b.ancho), true);
       // Las caras de sus apoyos, a lo ancho (C5.2): sus cortes por fuerzas nodales son exactos. Son
       // trazos exactos (C5-g): ni se doblan hacia la esquina de un pilar cercano ni la mueven. Con las
@@ -835,11 +941,12 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     for (const { id, seg } of caras) a.trazo(id, "cara", -1, seg, false, true);
     const trazoCarga = new Map<string, Trazo>();
     for (const c of cargas) {
-      if (c.tipo === "superficie" && c.planta === idPlanta && c.zona) {
+      // LI2: una zona llega a una rampa sólo si la carga nombra su losa
+      if (c.tipo === "superficie" && c.planta === idPlanta && c.zona && (rampa === null ? !esRampa(c.losa) : c.losa === ctx.losas[rampa]!.losa.id)) {
         const t = a.trazo(c.id, "zona", -1, c.zona, true);
         if (t) trazoCarga.set(c.id, t);
         else diag.error("carga/degenerada", `La zona de la carga ${c.id} se queda sin área al unir sus vértices a lo cercano.`, [c.id]);
-      } else if (c.tipo === "lineal" && c.planta === idPlanta) {
+      } else if (c.tipo === "lineal" && deCapa(c.planta, c.puntos)) {
         const t = a.trazo(c.id, "linea", -1, c.puntos, false);
         if (t) trazoCarga.set(c.id, t);
         else diag.error("carga/degenerada", `La carga lineal ${c.id} se queda sin longitud al unir sus vértices a lo cercano.`, [c.id]);
@@ -847,7 +954,7 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     }
     const trazoApoyo = new Map<string, Trazo>();
     for (const ap of ctx.apoyosLineales) {
-      if (ap.planta !== idPlanta) continue;
+      if (!deCapa(ap.planta, ap.puntos)) continue;
       const t = a.trazo(ap.id, "apoyo-lineal", -1, ap.puntos, false);
       if (t) trazoApoyo.set(ap.id, t);
       else diag.error("apoyo/degenerado", `El apoyo lineal ${ap.id} se queda sin longitud al unir sus vértices a lo cercano.`, [ap.id]);
@@ -857,7 +964,7 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     const anchosPunto = (Q: Vec2) => anchos.flatMap((x, j) => (puntoEnPoligono(Q, x.a.poligono) && distanciaABorde(Q, x.a.poligono) > epsGeom ? [j] : []));
     const puntoAncho = new Map<string, number>();
     for (const c of cargas) {
-      if (c.tipo !== "puntual" || c.planta !== idPlanta || topo.localizar(k, [c.x, c.y]) || enPano(k, [c.x, c.y]) || alDiafragma(ctx, k, c)) continue;
+      if (c.tipo !== "puntual" || c.planta !== idPlanta || topo.localizar(k, [c.x, c.y]) || enPano(k, [c.x, c.y]) || alDiafragma(ctx, k, c) || !enCapa([[c.x, c.y]])) continue;
       const en = anchos.length ? anchosPunto([c.x, c.y]) : [];
       if (en.length) {
         puntoAncho.set(c.id, anchoMasCercano([c.x, c.y], en, anchos.map((x) => x.a), 10 * ctx.op.epsGeom));
@@ -868,7 +975,7 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     // Y un apoyo o el extremo de una barra (fase BN), al eje de la viga (en la malla de la planta)
     const apoyoAncho = new Map<string, number>();
     for (const ap of [...ctx.apoyos, ...ctx.extremos]) {
-      if (ap.planta !== idPlanta || topo.apoyoEn.has(ap.id) || topo.extremoEn.has(ap.id)) continue;
+      if (ap.planta !== idPlanta || topo.apoyoEn.has(ap.id) || topo.extremoEn.has(ap.id) || !enCapa([[ap.x, ap.y]])) continue;
       const en = anchos.length ? anchosPunto([ap.x, ap.y]) : [];
       if (en.length) {
         apoyoAncho.set(ap.id, anchoMasCercano([ap.x, ap.y], en, anchos.map((y) => y.a), 10 * ctx.op.epsGeom));
@@ -881,7 +988,7 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
       diag.error("malla/arreglo", `No se ha podido ordenar la geometría de la planta ${idPlanta} para mallarla: hay rasgos más pequeños que ${cm(epsSnap)} que se cruzan entre sí.`, [idPlanta, ...losasK.map(({ l }) => l.losa.id)]);
       return null;
     }
-    return { k, a, muros, idPlanta, nudosK, tramosK, huellasK, mallar, losaDeMallar, trazoCarga, trazoApoyo, puntoDe, trazoAbaco, refino: { caras: refino, separacion: 2 * epsSnap, esquinas: ctx.op.unionLosaViga === "cara" && ctx.op.refinoEsquinas, huellas: [...huellasK.values()], idsHuellas: [...huellasK.keys()].map((n) => topo.nudos[n]!.pilar!.pilares[0]!), tapadas: [...huellasK.keys()].flatMap((n, i) => (tapadas.get(topo.nudos[n]!.pilar!.pilares[0]!) === n ? [i] : [])), ...(ctx.op.plantillaEsquina ? { plantilla: ctx.op.plantillaEsquina } : {}), ...(ctx.op.jacobianoRefino !== undefined ? { jacobiano: ctx.op.jacobianoRefino } : {}) }, anchos, puntoAncho, apoyoAncho };
+    return { k, a, muros, idPlanta, nudosK, tramosK, huellasK, mallar, losaDeMallar, trazoCarga, trazoApoyo, puntoDe, trazoAbaco, refino: { caras: refino, separacion: 2 * epsSnap, esquinas: ctx.op.unionLosaViga === "cara" && ctx.op.refinoEsquinas, huellas: [...huellasK.values()], idsHuellas: [...huellasK.keys()].map((n) => topo.nudos[n]!.pilar!.pilares[0]!), tapadas: [...huellasK.keys()].flatMap((n, i) => (tapadas.get(topo.nudos[n]!.pilar!.pilares[0]!) === n ? [i] : [])), ...(ctx.op.plantillaEsquina ? { plantilla: ctx.op.plantillaEsquina } : {}), ...(ctx.op.jacobianoRefino !== undefined ? { jacobiano: ctx.op.jacobianoRefino } : {}) }, anchos, puntoAncho, apoyoAncho, rampa, costuras: costurasK };
   };
   const montarTodas = (fijos: ReadonlyMap<number, Vec2[]>, d: Diagnosticos): Map<number, PlantaL> => {
     const e = new Map<number, PlantaL>();
@@ -906,6 +1013,99 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
   if (ctx.muros.length && !est) return r;
   if (est) r.planMuros = planMuros(ctx, estado, puntosMuros, est, diag);
   const plan = r.planMuros;
+
+  // Fase LI2: la capa de cada rampa, y sus costuras con las plantas: las mismas estaciones en los dos
+  // arreglos, ya sembradas (como los ejes de los muros entre sus plantas, C3)
+  const capasRampa = new Map<number, PlantaL>();
+  for (const li of rampas) {
+    const e = montar(ctx.planta.get(ctx.losas[li]!.losa.planta)!, [], diag, li);
+    if (e) capasRampa.set(li, e);
+  }
+  if (diag.hayErrores) return r;
+  /** Lados ya sembrados de cada capa, además de los de los muros. */
+  const cosidos = new Map<PlantaL, Set<string>>();
+  for (const li of rampas) {
+    const er = capasRampa.get(li)!;
+    for (const cr of er.costuras) {
+      const ep = estado.get(cr.c.p);
+      const cp = ep?.costuras.find((x) => x.c === cr.c);
+      if (!ep || !cp) continue;
+      const { A, B } = cr.c;
+      const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+      const u: Vec2 = [(B[0] - A[0]) / L, (B[1] - A[1]) / L];
+      const sg = (Q: Vec2) => (Q[0] - A[0]) * u[0] + (Q[1] - A[1]) * u[1];
+      const lados = [
+        { e: er, t: cr.t },
+        { e: ep, t: cp.t },
+      ];
+      const P = (x: (typeof lados)[number], q: number): Vec2 => [x.e.a.puntos[q]!.x, x.e.a.puntos[q]!.y];
+      const cerca = (X: Vec2, Q: Vec2) => Math.hypot(X[0] - Q[0], X[1] - Q[1]) <= epsGeom;
+      const insertar = (x: (typeof lados)[number], Qs: readonly Vec2[]): boolean => {
+        let hecho = false;
+        for (const Q of Qs) {
+          const c = x.t.puntos;
+          if (c.some((q) => cerca(P(x, q), Q))) continue;
+          const sq = sg(Q);
+          for (let j = 0; j + 1 < c.length; j++) {
+            const [s0, s1] = [sg(P(x, c[j]!)), sg(P(x, c[j + 1]!))];
+            if (sq > Math.min(s0, s1) && sq < Math.max(s0, s1)) {
+              x.e.a.partirLado(c[j]!, c[j + 1]!, [Q]);
+              hecho = true;
+              break;
+            }
+          }
+        }
+        if (hecho) x.e.a.resolver();
+        return hecho;
+      };
+      const emparejar = (): boolean => {
+        for (let vuelta = 0; vuelta < 50; vuelta++) {
+          const [c0, c1] = [lados[0]!.t.puntos.map((q) => P(lados[0]!, q)), lados[1]!.t.puntos.map((q) => P(lados[1]!, q))];
+          const [f1, f0] = [c0.filter((Q) => !c1.some((X) => cerca(X, Q))), c1.filter((Q) => !c0.some((X) => cerca(X, Q)))];
+          if (!f0.length && !f1.length) return true;
+          const [h0, h1] = [insertar(lados[0]!, f0), insertar(lados[1]!, f1)];
+          if (!h0 && !h1) return false;
+        }
+        return false;
+      };
+      const fallo = () => diag.error("losa/costura", `No se han podido igualar las estaciones de la rampa ${ctx.losas[li]!.losa.id} con las de la planta ${ctx.plantas[cr.c.p]!.id} en el lado en que se unen. Es un fallo del compilador.`, [ctx.losas[li]!.losa.id]);
+      if (!emparejar()) {
+        fallo();
+        continue;
+      }
+      // La siembra de cada intervalo, graduada desde el tamaño de lo que hay en sus extremos en las dos capas
+      const paso = 2 * Math.min(tamanoMallaPlanta(ctx, er.k), tamanoMallaPlanta(ctx, cr.c.p));
+      const est0 = lados[0]!.t.puntos.map((q) => P(lados[0]!, q)).sort((a, b) => sg(a) - sg(b));
+      const tam = (Q: Vec2) => {
+        let d = paso;
+        for (const x of lados) {
+          const q = x.t.puntos.find((i) => cerca(P(x, i), Q));
+          if (q !== undefined) d = Math.min(d, x.e.a.rasgo(q, paso));
+        }
+        return Math.max(epsSnap, d);
+      };
+      const nuevos: Vec2[] = [];
+      for (let j = 0; j + 1 < est0.length; j++) {
+        const [Q0, Q1] = [est0[j]!, est0[j + 1]!];
+        const { t } = siembraGraduada(Math.hypot(Q1[0] - Q0[0], Q1[1] - Q0[1]), tam(Q0), tam(Q1), paso);
+        for (const f of t) nuevos.push([Q0[0] + (Q1[0] - Q0[0]) * f, Q0[1] + (Q1[1] - Q0[1]) * f]);
+      }
+      for (const x of lados) insertar(x, nuevos);
+      if (!emparejar() || lados[0]!.t.puntos.length !== lados[1]!.t.puntos.length) {
+        fallo();
+        continue;
+      }
+      for (const x of lados) {
+        let v = cosidos.get(x.e);
+        if (!v) cosidos.set(x.e, (v = new Set()));
+        const c = x.t.puntos;
+        for (let j = 0; j + 1 < c.length; j++) v.add(c[j]! < c[j + 1]! ? `${c[j]},${c[j + 1]}` : `${c[j + 1]},${c[j]}`);
+      }
+    }
+  }
+  if (diag.hayErrores) return r;
+  /** Los nudos de cada planta a lo largo de las costuras de cada rampa, para que su capa los comparta. */
+  const nudosCostura = new Map<number, number[]>();
 
   /** Fase LV: el nudo de pilar del tramo en cuya zona rígida (C1-a) cae σ, si lo hay. */
   const pilarEnZona = (tv: TramoViga, sg: number) => {
@@ -1103,8 +1303,9 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
   // 3. Malla y uniones de cada planta
   const nudosCadena = new Map<string, number[]>();
   const esclavosTodos = new Set<number>();
-  for (const k of plantas) {
-    const e = estado.get(k)!;
+  for (const e of [...plantas.map((k) => estado.get(k)!), ...rampas.map((li) => capasRampa.get(li)!)]) {
+    const k = e.k;
+    const nudos0 = topo.nudos.length;
     const { a, idPlanta, mallar, losaDeMallar, huellasK, nudosK, refino } = e;
     const defecto = a.defecto();
     if (defecto) {
@@ -1141,7 +1342,11 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
         const { A, u } = x.tramo.t;
         return { trazo: t, A: [A[0] + x.desde * u[0], A[1] + x.desde * u[1]], B: [A[0] + x.hasta * u[0], A[1] + x.hasta * u[1]], b: x.b };
       });
-      const res = mallarPlanta(a, mallar, tamanoMallaPlanta(ctx, k), epsGeom, est?.presembrados.get(k), rejilla, refino, anchosM, [...huellasK.values()]);
+      // Lados ya sembrados: los de los muros y, con rampas, los de sus costuras
+      const deMuros = e.rampa === null ? est?.presembrados.get(k) : undefined;
+      const deCosturas = cosidos.get(e);
+      const sembrados = deCosturas ? new Set([...(deMuros ?? []), ...deCosturas]) : deMuros;
+      const res = mallarPlanta(a, mallar, tamanoMallaPlanta(ctx, k), epsGeom, sembrados, rejilla, refino, anchosM, [...huellasK.values()]);
       if (!res.ok) {
         diag.error("malla/triangulacion", `La triangulación de la planta ${idPlanta} ha fallado (${res.mensaje}). Es un fallo del compilador.`, [idPlanta, ...mallar.map((x) => x.id)]);
         continue;
@@ -1162,9 +1367,22 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     }
 
     // Nudos de la malla → nudos de la topología
-    const nudoT = (m?.nudos ?? []).map((nm) => {
+    // LI2: en la capa de una rampa, los nudos de sus costuras son los de la planta con la que se cose
+    const compartidos = e.rampa !== null ? (nudosCostura.get(e.rampa) ?? []) : [];
+    const enCostura = new Set<number>();
+    if (e.rampa !== null && m) {
+      const deCostura = new Set(e.costuras.map((x) => a.trazos.indexOf(x.t)));
+      m.lados.forEach((l, i) => {
+        if (l.trazos.some((t) => deCostura.has(t))) for (const nm of m!.nudosLado[i]!) enCostura.add(nm);
+      });
+    }
+    const nudoT = (m?.nudos ?? []).map((nm, i) => {
       const p = nm.punto >= 0 ? a.puntos[nm.punto]! : null;
       if (p && p.nudo >= 0) return p.nudo;
+      if (enCostura.has(i)) {
+        const n = compartidos.find((x) => Math.hypot(topo.nudos[x]!.x - nm.x, topo.nudos[x]!.y - nm.y) <= epsGeom);
+        if (n !== undefined) return n;
+      }
       topo.nudos.push({ k, x: nm.x, y: nm.y, fisicos: new Set(), pilar: null });
       return topo.nudos.length - 1;
     });
@@ -1246,7 +1464,7 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     }
 
     // Huellas (C2-d): nudos de la malla y de los muros (salvo los de una base con vínculo)
-    const candidatos = [...new Set([...nudosMalla, ...nudosMuros])].filter((n) => !apoyados.has(n)).sort((x, y) => x - y);
+    const candidatos = [...new Set([...nudosMalla, ...nudosMuros])].filter((n) => !apoyados.has(n) && (e.rampa === null || n >= nudos0)).sort((x, y) => x - y);
     const esclavoDe = new Map<number, string>();
     const huellasPlanta: HuellaL[] = [];
     // El mayor espesor de las láminas que tocan cada nudo de la malla, para el espesor de cada
@@ -1314,7 +1532,30 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
       if (nd.pilar && !huellasK.has(n) && nudosMalla.includes(n))
         diag.aviso("losa/union-puntual", `El pilar ${nd.pilar.pilares[0]} no tiene dimensiones y se une a la losa en un punto: el momento de la losa en su nudo no converge al refinar (H09). Dé su sección con b y h.`, [nd.pilar.pilares[0]!]);
     }
-    r.huellas.push(...huellasPlanta);
+    if (e.rampa === null) r.huellas.push(...huellasPlanta);
+    else
+      for (const h of huellasPlanta) {
+        // LI2: la huella de un pilar en la rampa. Con el nudo intermedio que lo parte, una huella propia;
+        // con el nudo del pilar en una de las dos plantas (la rampa llega a él), se suma a la que tenga allí
+        const nd = topo.nudos[h.maestro]!;
+        if (nd.rampa !== undefined) {
+          r.huellas.push({ ...h, rampa: ctx.losas[e.rampa]!.losa.id });
+          continue;
+        }
+        const ya = r.huellas.find((x) => x.maestro === h.maestro);
+        if (ya) ya.esclavos = [...new Set([...ya.esclavos, ...h.esclavos])].sort((x, y) => x - y);
+        else r.huellas.push({ ...h, k: nd.k });
+      }
+    // LI2: los nudos de esta planta en las costuras de las rampas
+    if (e.rampa === null)
+      for (const { c, t } of e.costuras) {
+        let v = nudosCostura.get(c.li);
+        if (!v) nudosCostura.set(c.li, (v = []));
+        for (let j = 0; j + 1 < t.puntos.length; j++) {
+          const [pa, pb] = [t.puntos[j]!, t.puntos[j + 1]!];
+          for (const n of ladoNodos.get(pa < pb ? `${pa},${pb}` : `${pb},${pa}`) ?? []) if (!v.includes(n)) v.push(n);
+        }
+      }
 
     // Vigas embebidas (C2-e, C3-e): se parten en los nudos de la malla o de los muros sobre su eje
     const ladosDe = (pred: (t: Trazo) => boolean) => lados.filter((l) => l.trazos.some((t) => pred(a.trazos[t]!)));
@@ -1469,6 +1710,8 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     if (m) {
       for (const c of cargas) {
         if (c.tipo !== "superficie" || c.planta !== idPlanta || c.pano !== undefined) continue;
+        // LI2: a una rampa, las que nombran su losa y las de toda la planta (sin zona ni losa)
+        if (e.rampa !== null && !(c.losa === ctx.losas[e.rampa]!.losa.id || (c.losa === undefined && !c.zona))) continue;
         const zona = r.zonasUnidas.get(c.id);
         const li = c.losa !== undefined ? indiceLosa.get(c.losa) : undefined;
         const piezas = new Set<number>();
@@ -1478,10 +1721,8 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
           piezas.add(ti);
         });
         const base = r.laminas.length + laminasSinOrden.length - m.quads.length;
-        r.superficies.set(
-          c.id,
-          m.quads.flatMap((q, qi) => (piezas.has(q.pieza) ? [base + qi] : [])),
-        );
+        const laminasC = m.quads.flatMap((q, qi) => (piezas.has(q.pieza) ? [base + qi] : []));
+        r.superficies.set(c.id, e.rampa === null ? laminasC : [...(r.superficies.get(c.id) ?? []), ...laminasC]);
         // Fase LV: las piezas del ancho de las vigas en la zona (y en su losa)
         if (m.piezasAncho.length) {
           const baseA = r.piezasAncho.length - m.piezasAncho.length;
@@ -1564,8 +1805,62 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     // Diafragma (C2-f): con losas, los nudos de la malla que no son esclavos de una huella y los
     // maestros; sin ellas, todos los de la cota de la planta salvo los esclavos (C1-e)
     const maestros = huellasPlanta.map((x) => x.maestro);
-    const enDiafragma = m ? nudosMalla : topo.nudos.flatMap((nd, n) => (nd.k === k && nd.z === undefined ? [n] : []));
-    r.diafragma.set(k, [...new Set([...enDiafragma.filter((n) => !esclavoDe.has(n)), ...maestros, ...caras.ejes, ...ejesApoyo])].sort((x, y) => x - y));
+    const enDiafragma = m ? nudosMalla : topo.nudos.flatMap((nd, n) => (nd.k === k && nd.z === undefined && nd.rampa === undefined ? [n] : []));
+    if (e.rampa === null) r.diafragma.set(k, [...new Set([...enDiafragma.filter((n) => !esclavoDe.has(n)), ...maestros, ...caras.ejes, ...ejesApoyo])].sort((x, y) => x - y));
+    else {
+      // LI2: los nudos propios de la rampa (fuera de todo diafragma, LI-a) y su unión a las vigas de las
+      // dos plantas: un nudo de una costura que no es de la losa de la planta y cae en el ancho de una
+      // de sus vigas va a su eje con un enlace rígido, como los de las caras (fase LV)
+      const li = e.rampa;
+      for (let n = nudos0; n < topo.nudos.length; n++) if (topo.nudos[n]!.k === k && topo.nudos[n]!.rampa === undefined) topo.nudos[n]!.rampa = li;
+      const porMaestro = new Map<number, { viga: string; p: number; esclavos: number[] }>();
+      const sueltos = new Map<number, number>();
+      for (const { c, t } of e.costuras)
+        for (let j = 0; j + 1 < t.puntos.length; j++) {
+          const [pa, pb] = [t.puntos[j]!, t.puntos[j + 1]!];
+          for (const n of ladoNodos.get(pa < pb ? `${pa},${pb}` : `${pb},${pa}`) ?? []) if (n >= nudos0 && topo.nudos[n]!.rampa === li && !esclavoDe.has(n)) sueltos.set(n, c.p);
+        }
+      for (const [n, p] of [...sueltos].sort((x, y) => x[0] - y[0])) {
+        const q: Vec2 = [topo.nudos[n]!.x, topo.nudos[n]!.y];
+        let mejor: { tv: TramoViga; sg: number; d: number } | null = null;
+        for (const tv of topo.tramos) {
+          if (tv.k !== p) continue;
+          const f = ctx.secciones.get(tv.viga.seccion)!.huella;
+          const b2 = Math.max(epsSnap, (!f ? 0 : f.tipo === "rectangulo" ? f.b : f.D) / 2);
+          const { A, u, len } = tv.t;
+          const sg = Math.min(len, Math.max(0, (q[0] - A[0]) * u[0] + (q[1] - A[1]) * u[1]));
+          const d = Math.hypot(q[0] - A[0] - sg * u[0], q[1] - A[1] - sg * u[1]);
+          if (d <= b2 + epsGeom && (!mejor || d < mejor.d - epsGeom)) mejor = { tv, sg, d };
+        }
+        if (!mejor) continue;
+        const pz = pilarEnZona(mejor.tv, mejor.sg);
+        const maestro = pz ? pz.nudo : nudoEnEje(mejor.tv, p, mejor.sg);
+        if (pz) {
+          const pilar = topo.nudos[maestro]!.pilar!.pilares[0]!;
+          let h = r.huellas.find((x) => x.maestro === maestro);
+          if (!h) r.huellas.push((h = { pilar, k: p, maestro, esclavos: [], espesor: 0, bajo: -Infinity, encima: -Infinity }));
+          h.esclavos = [...h.esclavos, n].sort((x, y) => x - y);
+          esclavoDe.set(n, pilar);
+          esclavosTodos.add(n);
+          continue;
+        }
+        const pm = porMaestro.get(maestro);
+        if (pm) pm.esclavos.push(n);
+        else porMaestro.set(maestro, { viga: mejor.tv.viga.id, p, esclavos: [n] });
+        esclavoDe.set(n, mejor.tv.viga.id);
+        esclavosTodos.add(n);
+      }
+      for (const [maestro, x] of [...porMaestro].sort((x, y) => x[0] - y[0])) {
+        r.enlacesVigas.push({ viga: x.viga, k: x.p, maestro, esclavos: x.esclavos.sort((p, q) => p - q) });
+        // El nudo nuevo del eje, al diafragma de su planta si cae en una de sus losas (como en `unirCaras`)
+        const dp = r.diafragma.get(x.p);
+        const nd = topo.nudos[maestro]!;
+        if (dp && !dp.includes(maestro) && !esclavosTodos.has(maestro) && ctx.losas.some((l) => !l.rampa && ctx.planta.get(l.losa.planta) === x.p && distanciaARegion([nd.x, nd.y], l.region) <= epsSnap)) {
+          dp.push(maestro);
+          dp.sort((p, q) => p - q);
+        }
+      }
+    }
   }
   if (diag.hayErrores) return r;
 

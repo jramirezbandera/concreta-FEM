@@ -133,6 +133,7 @@ export const CATALOGO: Caso[] = [
   ["plano con una cota que no es un número", (f) => (f.losas![0]!.plano = [{ x: 0, y: 0 }, { x: 1, y: 0, dz: m("0,3") }]), "fisico/valor-no-valido", "L"],
   ["plano con un punto en una planta que no existe", (f) => (f.losas![0]!.plano = [{ x: 0, y: 0 }, { x: 1, y: 0, planta: "NO" }]), "fisico/referencia", "L"],
   ["plano y desnivel a la vez", (f) => ((f.losas![0]!.plano = [{ x: 0, y: 0 }, { x: 1, y: 0, dz: 0.1 }]), (f.losas![0]!.desnivel = -0.1)), "fisico/valor-no-valido", "L"],
+  ["rampa que baja más allá de la planta de debajo", (f) => (f.losas![0]!.plano = [{ x: 6, y: 0 }, { x: 0, y: 0, planta: "C", dz: -0.3 }]), "losa/rampa-fuera-de-plantas", "L"],
   ["superficie con una medida que no existe", (f) => ((carga(f, "z") as unknown as Record<string, unknown>).medida = "plana"), "fisico/valor-no-valido", "z"],
   // Losas de cimentación (fase LC)
   ["cimentación con balasto nulo", (f) => (f.losas = [...f.losas!, cimentacion({ balasto: 0 })]), "fisico/valor-no-valido", "LC"],

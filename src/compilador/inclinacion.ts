@@ -18,6 +18,8 @@ import { distanciaABorde, puntoEnRegion } from "./poligonos.ts";
 export const PENDIENTE_MAXIMA = 1;
 /** Lo que pueden diferir, en m, las cotas de dos planos en un nudo que comparten (el motor exige láminas planas a 1e-9). */
 export const TOL_PLANOS = 1e-10;
+/** LI2: lo que puede separarse de la cota de una planta el lado de una rampa que se cose con ella, m. */
+export const TOL_COSTURA = 1e-6;
 /** Una fila de un muro bajo una losa inclinada no puede quedar con menos de esta parte de su altura. */
 export const FILA_MINIMA = 1 / 3;
 
@@ -104,6 +106,8 @@ export interface Subida {
 export class Inclinacion {
   private readonly plantas = new Map<number, { faldones: Faldon[]; horizontales: (readonly Vec2[])[]; alcance: number }>();
   private readonly cache = new Map<string, Subida | null>();
+  /** LI2: las rampas (por su índice en `ctx.losas`): van en su capa, no en la malla de su planta. */
+  private readonly rampas = new Map<number, PlanoLosa>();
 
   private readonly cotas: readonly number[];
   /** Un nudo es de una losa si está en ella o en su contorno (a ε_geom: la geometría dibujada no se mueve). */
@@ -127,6 +131,11 @@ export class Inclinacion {
     this.de(k).faldones.push({ losa, id, contorno, plano });
   }
 
+  /** LI2: una rampa. No cuenta en lo que sube cada punto de su planta: sus nudos son sólo suyos. */
+  rampa(losa: number, plano: PlanoLosa): void {
+    this.rampas.set(losa, plano);
+  }
+
   /** Un forjado horizontal de la planta (una losa sin plano o un paño): sus nudos van en la cota. */
   horizontal(k: number, contorno: readonly Vec2[]): void {
     this.de(k).horizontales.push(contorno);
@@ -139,7 +148,7 @@ export class Inclinacion {
   }
 
   get hay(): boolean {
-    return [...this.plantas.values()].some((p) => p.faldones.length > 0);
+    return this.rampas.size > 0 || [...this.plantas.values()].some((p) => p.faldones.length > 0);
   }
 
   /** ¿Tiene la planta alguna losa inclinada? */
@@ -185,6 +194,8 @@ export class Inclinacion {
 
   /** 1/cos θ de una losa (por su índice en `ctx.losas`): lo que crece su superficie; 1 si es horizontal. */
   crece(losa: number): number {
+    const r = this.rampas.get(losa);
+    if (r) return 1 / r.cos;
     for (const p of this.plantas.values()) for (const f of p.faldones) if (f.losa === losa) return 1 / f.plano.cos;
     return 1;
   }

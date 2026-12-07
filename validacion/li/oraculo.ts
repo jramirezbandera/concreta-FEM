@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { compilar } from "../../src/compilador/compilar.ts";
 import type { ModeloFisico, OpcionesCompilacion } from "../../src/compilador/fisico.ts";
 import { cubierta, L } from "../../src/pruebas/cubiertas.ts";
+import { rampa, type OpcionesRampa } from "../../src/pruebas/rampas.ts";
 
 /** La cubierta a dos aguas al 30 %, sin peso: cargas verticales en el centro de cada recuadro y en otro punto del faldón A, y una horizontal en cada dirección sobre el pilar central. */
 export function modeloOraculo(vigas: boolean, p = 0.3): ModeloFisico {
@@ -33,7 +34,33 @@ export function modeloOraculo(vigas: boolean, p = 0.3): ModeloFisico {
   };
 }
 
+/**
+ * LI2: la rampa de `src/pruebas/rampas.ts` entre sus dos losas, sin peso ni diafragmas: cargas verticales
+ * en la rampa (centro y un cuarto) y en la losa de arriba, y una horizontal en cada dirección en la
+ * esquina de la losa de arriba.
+ */
+export function modeloOraculoRampa(o: OpcionesRampa): ModeloFisico {
+  const f = rampa({ ...o, diafragma: "ninguno" });
+  const puntual = (id: string, caso: string, x: number, y: number, F: [number, number, number]) => ({ tipo: "puntual" as const, id, caso, planta: "P1", x, y, F });
+  return {
+    ...f,
+    materiales: [{ id: "H", tipo: "hormigon", fck: 25, peso: 0 }],
+    casos: [{ id: "V" }, { id: "HX" }, { id: "HY" }],
+    cargas: [
+      puntual("v1", "V", 6, 4, [0, 0, -100]),
+      puntual("v2", "V", 4.5, 3, [0, 0, -60]),
+      puntual("v3", "V", 7.5, 5, [0, 0, -40]),
+      puntual("v4", "V", 10.5, 4, [0, 0, -50]),
+      puntual("hx", "HX", 12, 8, [100, 0, 0]),
+      puntual("hy", "HY", 12, 8, [0, 100, 0]),
+    ],
+  };
+}
+
 export const MODELOS_ORACULO: Record<string, () => ModeloFisico> = {
+  rampa: () => modeloOraculoRampa({}),
+  "rampa-pilares": () => modeloOraculoRampa({ pilaresLado: true }),
+  "rampa-vigas": () => modeloOraculoRampa({ vigas: true }),
   "sin-vigas": () => modeloOraculo(false),
   "con-vigas": () => modeloOraculo(true),
   // El control: la misma cubierta, horizontal y sin diafragma (lo que separa a los dos elementos sin la pendiente)

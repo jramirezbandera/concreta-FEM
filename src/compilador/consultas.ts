@@ -109,6 +109,8 @@ export interface TramoPilar {
   cabeza: SeccionPieza;
   /** A media altura de su tramo flexible (CO1-f: la sección de los cercos del centro). */
   centro: SeccionPieza;
+  /** Fase LI (LI2): una rampa lo cruza a media altura y lo parte en varias barras; base y cabeza son las del tramo entero. */
+  partido?: true;
 }
 
 /** Una barra entre dos niveles (fase BN), para sus comprobaciones (fase AE). */
@@ -517,6 +519,7 @@ export class Consultas {
         base: { s: a.s0, esfuerzos: base },
         cabeza: { s: b.s1, esfuerzos: cabeza },
         centro: { s: sm, esfuerzos: centro },
+        ...(ts.length > 1 ? { partido: true as const } : {}),
       });
     }
     return { valido: true, valor: r, diagnosticos: [] };

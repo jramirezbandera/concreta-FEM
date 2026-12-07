@@ -592,7 +592,7 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
   /** Losas y paños (C4) de la planta de una viga, con su región unida y su espesor (C2-g). */
   const regionesBajo = (v: Viga): RegionPeso[] => [
     ...ctx.losas.flatMap((l, i) =>
-      l.losa.planta === v.planta
+      l.losa.planta === v.planta && !l.rampa
         ? [
             ...(l.reticular?.abacos ?? []).map((ab) => ({ region: { contorno: ab, huecos: [] }, t: l.material.t, pp: l.reticular!.ppAbaco, en: losas.regiones[i]!, dz: l.losa.desnivel ?? 0 })),
             { region: losas.regiones[i]!, t: l.material.t, pp: l.pp, dz: l.losa.desnivel ?? 0 },
@@ -861,7 +861,7 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
       let e = 0;
       for (const s of [1, -1]) {
         const q: Vec2 = [M[0] - (s * u[1] * m.material.t) / 4, M[1] + (s * u[0] * m.material.t) / 4];
-        const i = ctx.losas.findIndex((l, li) => l.losa.planta === idPlanta && puntoEnRegion(q, losas.regiones[li]!));
+        const i = ctx.losas.findIndex((l, li) => l.losa.planta === idPlanta && !l.rampa && puntoEnRegion(q, losas.regiones[li]!));
         if (i >= 0) e += ctx.losas[i]!.material.t;
       }
       const qz = m.gamma * (m.material.t / 2) * e * ((ld.debajo ? fDebajo : 0) + (ld.encima ? fEncima : 0));
@@ -935,6 +935,8 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
       let A = 0;
       ctx.losas.forEach((l, i) => {
         if (l.losa.planta !== carga.planta || carga.pano !== undefined || (carga.losa !== undefined && l.losa.id !== carga.losa)) return;
+        // LI2: a una rampa, las que nombran su losa y las de toda la planta
+        if (l.rampa && carga.losa === undefined && carga.zona) return;
         const m = zona ? interseccionEnCentro(losas.regiones[i]!, zona) : momentosEnCentro(losas.regiones[i]!);
         A += m.A;
         sumarSuperficie(fisicas[c]!, m, cota(carga.planta), qEn(i));

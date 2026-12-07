@@ -68,3 +68,17 @@ describe("LI1: la cubierta a dos aguas frente a OpenSeesPy", () => {
     });
   }
 });
+
+describe("LI2: la rampa entre dos plantas frente a OpenSeesPy", () => {
+  for (const nombre of ["rampa", "rampa-pilares", "rampa-vigas"]) {
+    it(`${nombre}: desplazamientos y reacciones`, () => {
+      for (const [caso, e] of Object.entries(errores(nombre))) {
+        // Bajo las puntuales verticales, como en la cubierta: las fuerzas de reacción a ≤ 0,5 %, y la flecha
+        // bajo la carga y los momentos, a ≤ 1,5 % (medido: ≤ 1,02 y 1,09 %). Con las horizontales, todo a ≤ 1 %
+        // (medido: ≤ 0,52 % en desplazamientos y ≤ 0,83 % en reacciones, con los pilares partidos)
+        const tope = caso === "V" ? [15e-3, 5e-3, 15e-3] : [1e-2, 1e-2, 1e-2];
+        e.forEach((x, i) => expect.soft(x, `${caso} ${i}`).toBeLessThan(tope[i]!));
+      }
+    });
+  }
+});

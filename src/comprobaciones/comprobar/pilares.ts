@@ -340,6 +340,8 @@ export function comprobarTramo(t: DemandasTramo, a: ArmadoPilar, betaUno = true,
     }
   };
   if (!betaUno) pendiente("β = 1 no vale: el segundo orden global está desactivado y la estructura es traslacional");
+  // LI2: el pilar que una rampa cruza a media altura recibe carga allí; sólo se comprueban su base, su centro y su cabeza
+  if (t.partido) pendiente("una rampa lo cruza a media altura: las secciones junto a ella todavía no se comprueban");
   const geo = geometriaPilar(t);
   let env: Envolventes | { error: string } | undefined;
   let traccionada: { d: Demanda; extremo: Extremo } | undefined;

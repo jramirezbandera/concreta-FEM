@@ -62,6 +62,12 @@ export interface NudoT {
   z?: number;
   fisicos: Set<string>;
   pilar: PuntoPilar | null;
+  /**
+   * Fase LI2: nudo de la capa de una rampa (su índice en `ctx.losas`). Los de su malla están en planta
+   * en la cota de k, la planta de la rampa, y `inclinarModelo` los baja a su plano; el nudo en que la
+   * rampa parte un pilar lleva además su cota (`z`).
+   */
+  rampa?: number;
 }
 
 /** Cota de un nudo de la topología. */
@@ -103,6 +109,11 @@ export interface Topologia {
   extremoEn: Map<string, number>;
   /** Vigas que llegan a cada nudo. */
   vigasEn: Map<number, Set<string>>;
+  /**
+   * Fase LI2: los nudos en que las rampas parten el tramo de un pilar, por `${pilar}@${k}` (k, la
+   * planta de la cabeza del tramo), de abajo arriba; `t`, el espesor de la rampa.
+   */
+  partidos: Map<string, { nudo: number; z: number; t: number }[]>;
   localizar(k: number, P: Vec2): Destino | null;
 }
 
@@ -511,7 +522,7 @@ export function construirTopologia(ctx: Contexto, diag: Diagnosticos): Topologia
     return n >= 0 ? { tipo: "nudo", nudo: n } : null;
   };
 
-  return { nudos, nudoPilar, tramosDe, tramos, apoyoEn, extremoEn, vigasEn, localizar };
+  return { nudos, nudoPilar, tramosDe, tramos, apoyoEn, extremoEn, vigasEn, partidos: new Map(), localizar };
 }
 
 /**

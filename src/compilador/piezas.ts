@@ -216,6 +216,55 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
       const emp: { i?: number; j?: number } = {};
       if (k === kb && empBase !== 1) emp.i = empBase;
       if (k - 1 === kh && empCabeza !== 1) emp.j = empCabeza;
+      const o = recta.s0;
+      // LI2: una rampa que cruza el tramo lo parte en su nudo. Bajo él, el pilar es rígido en lo que
+      // ocupa la rampa (su espesor con el plano en la cara superior; la mitad a cada lado con el medio)
+      const partes = topo.partidos.get(`${p.id}@${k - 1}`) ?? [];
+      if (partes.length) {
+        const cortes = [
+          { n: ni, z: zi, bajo: 0, encima: rzBase },
+          ...partes.map((x) => ({ n: x.nudo, z: x.z, bajo: fp * (superior ? x.t : x.t / 2), encima: superior ? 0 : (fp * x.t) / 2 })),
+          { n: nj, z: zj, bajo: rz, encima: 0 },
+        ];
+        let nulo = false;
+        for (let c = 0; c + 1 < cortes.length; c++) {
+          const [a, b] = [cortes[c]!, cortes[c + 1]!];
+          const [za, zb2] = [a.z + a.encima, b.z - b.bajo];
+          if (!(zb2 - za > epsGeom)) {
+            nulo = true;
+            continue;
+          }
+          const l: { i?: Seis<boolean>; j?: Seis<boolean> } = { ...(c === 0 && lib.i ? { i: lib.i } : {}), ...(c + 2 === cortes.length && lib.j ? { j: lib.j } : {}) };
+          const m: { i?: number; j?: number } = { ...(c === 0 && emp.i !== undefined ? { i: emp.i } : {}), ...(c + 2 === cortes.length && emp.j !== undefined ? { j: emp.j } : {}) };
+          barras.push({
+            id: `${p.id}:${ctx.plantas[k - 1]!.id}${c === 0 ? "" : `/${c + 1}`}`,
+            pieza: p.id,
+            tipo: "pilar",
+            tramo: k - 1,
+            i: a.n,
+            j: b.n,
+            ip: [x, y, za],
+            jp: [x, y, zb2],
+            seccion: ctx.secciones.get(seccionTramo(ctx, p, k - 1))!.barra,
+            material: ctx.secciones.get(seccionTramo(ctx, p, k - 1))!.material,
+            vz: ez,
+            liberaciones: l.i || l.j ? l : undefined,
+            empotramiento: m.i !== undefined || m.j !== undefined ? m : undefined,
+            s: [a.z - zb, za - zb, zb2 - zb, b.z - zb],
+          });
+          recta.trozos.push({ desde: sigmaAnt, hasta: za - zb - o, nudo: a.n });
+          recta.trozos.push({ desde: za - zb - o, hasta: zb2 - zb - o, barra: barras.length - 1, ip: za - zb - o });
+          sigmaAnt = zb2 - zb - o;
+        }
+        if (nulo)
+          diag.error(
+            "pilar/tramo-flexible-nulo",
+            `El pilar ${p.id}, bajo la planta ${ctx.plantas[k - 1]!.id}, queda sin tramo flexible entre una rampa que lo cruza y el nudo de una de sus plantas.`,
+            [p.id],
+          );
+        if (k - 1 === kh) recta.trozos.push({ desde: sigmaAnt, hasta: Infinity, nudo: nj });
+        continue;
+      }
       const sI = zi - zb;
       const sIp = ip[2] - zb;
       const sJp = jp[2] - zb;
@@ -236,7 +285,6 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
         empotramiento: emp.i !== undefined || emp.j !== undefined ? emp : undefined,
         s: [sI, sIp, sJp, sJ],
       });
-      const o = recta.s0;
       recta.trozos.push({ desde: sigmaAnt, hasta: sIp - o, nudo: ni });
       recta.trozos.push({ desde: sIp - o, hasta: sJp - o, barra: barras.length - 1, ip: sIp - o });
       sigmaAnt = sJp - o;
@@ -550,7 +598,7 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
   const conLaminas = new Set(ctx.losas.map((l) => ctx.planta.get(l.losa.planta)!));
   for (const m of ctx.muros) for (let k = m.kh; k <= m.kb; k++) conLaminas.add(k);
   for (const a of ctx.apoyosLineales) {
-    if (!conLaminas.has(ctx.planta.get(a.planta)!))
+    if (!conLaminas.has(ctx.planta.get(a.planta)!) && !losas.apoyosLineales.has(a.id))
       diag.error("apoyo/sin-destino", `El apoyo lineal ${a.id} está en la planta ${a.planta}, que no tiene losas ni muros: no apoya ningún nudo. Apoye los pilares o las vigas con apoyos puntuales.`, [a.id]);
     for (const n of losas.apoyosLineales.get(a.id) ?? []) apoyar(n, a.coartados, a.id);
   }
@@ -585,7 +633,7 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
   const diafragmas: { k: number; nudos: number[] }[] = [];
   const porK = new Map<number, number[]>();
   topo.nudos.forEach((nd, n) => {
-    if (nd.z !== undefined) return; // nudo intermedio de un muro (C3): no está en la cota de la planta
+    if (nd.z !== undefined || nd.rampa !== undefined) return; // nudo intermedio de un muro (C3) o de una rampa (LI2): no está en la cota de la planta
     let l = porK.get(nd.k);
     if (!l) porK.set(nd.k, (l = []));
     l.push(n);
@@ -600,7 +648,7 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
       const conLosa = ctx.losas.some((l) => ctx.planta.get(l.losa.planta) === k);
       const lista = new Set<number>(conLosa ? (losas.diafragma.get(k) ?? []) : []);
       topo.nudos.forEach((nd, n) => {
-        if (nd.k !== k || nd.z !== undefined || esclavosH.has(n)) return;
+        if (nd.k !== k || nd.z !== undefined || nd.rampa !== undefined || esclavosH.has(n)) return;
         const Q: [number, number] = [nd.x, nd.y];
         if (regiones.some((reg) => distanciaARegion(Q, reg) <= ctx.op.epsSnap)) lista.add(n);
       });

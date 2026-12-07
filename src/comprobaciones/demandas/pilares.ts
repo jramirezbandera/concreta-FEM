@@ -56,6 +56,8 @@ export interface DemandasTramo {
   cabeza: ExtremoDemandas;
   /** A media altura del tramo flexible (CO1-f). Sin ella, el tramo se comprueba sólo en sus extremos. */
   centro?: ExtremoDemandas;
+  /** Fase LI (LI2): una rampa cruza el tramo a media altura; las secciones junto a ella no se comprueban todavía. */
+  partido?: true;
 }
 
 export interface DemandasPilar {
@@ -128,6 +130,7 @@ function calcularDemandasPilar(q: Consultas, id: string, situaciones: readonly S
       base: extremo(t.base.esfuerzos, t.base.s),
       cabeza: extremo(t.cabeza.esfuerzos, t.cabeza.s),
       centro: extremo(t.centro.esfuerzos, t.centro.s),
+      ...(t.partido ? { partido: true as const } : {}),
     });
   }
   return { valido: true, valor: { pilar: id, situaciones: [...situaciones], combinaciones: factores.length, betaUno: !sinAmplificar, tramos }, diagnosticos };

@@ -313,7 +313,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
   // Huellas de los pilares en las losas (C2-d): enlace rígido con maestro en el nudo del pilar
   for (const h of [...losas.huellas].sort((a, b) => ctx.cotas[a.k]! - ctx.cotas[b.k]! || (a.pilar < b.pilar ? -1 : a.pilar > b.pilar ? 1 : 0))) {
     const planta = ctx.plantas[h.k]!.id;
-    restricciones.push({ tipo: "enlace-rigido", id: `${h.pilar}@${planta}:huella`, maestro: nuevo[h.maestro]!, esclavos: h.esclavos.map((n) => nuevo[n]!).sort((a, b) => a - b) });
+    restricciones.push({ tipo: "enlace-rigido", id: `${h.pilar}@${h.rampa ?? planta}:huella`, maestro: nuevo[h.maestro]!, esclavos: h.esclavos.map((n) => nuevo[n]!).sort((a, b) => a - b) });
     mapRestr.push({ planta, pilar: h.pilar });
   }
   // Caras de las vigas (fase LV): los nudos de la losa en ellas, con maestro en su eje
@@ -334,12 +334,33 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
   }
   // Láminas (C2), ya en orden canónico; su id, la losa y el orden dentro de ella
   const cuenta = new Map<string, number>();
+  // LI2: los nudos que una rampa comparte con la planta de debajo están en otra cota. Mientras el
+  // modelo está «en planta» (las cargas y su control), sus láminas llevan en su lugar un clon en la
+  // cota de la planta de la rampa, al final de los nudos; `inclinarModelo` lo baja hasta el nudo de
+  // verdad y después se deshace
+  const clones = new Map<number, number>();
+  const dzClones: number[] = [];
+  const nudosSinClones = nudos.length;
+  const nudoLamina = (lc: Contexto["losas"][number], n: number): number => {
+    const nd = topo.nudos[n]!;
+    const kr = ctx.planta.get(lc.losa.planta)!;
+    if (!lc.rampa || nd.rampa !== undefined || nd.k === kr) return nuevo[n]!;
+    let c = clones.get(nuevo[n]!);
+    if (c === undefined) {
+      const real = nudos[nuevo[n]!]!;
+      nudos.push({ id: `${real.id}:clon`, x: real.x, y: real.y, z: ctx.cotas[kr]! });
+      mapNudos.push({ fisicos: [], planta: ctx.plantas[kr]!.id });
+      dzClones.push(real.z - ctx.cotas[kr]!);
+      clones.set(nuevo[n]!, (c = nudos.length - 1));
+    }
+    return c;
+  };
   const laminas: LaminaAnalitica[] = losas.laminas.map((l) => {
     const lc = ctx.losas[l.losa]!;
     const k = (cuenta.get(lc.losa.id) ?? 0) + 1;
     cuenta.set(lc.losa.id, k);
     const [ex, ey] = direccionEje1(lc.losa.eje1 ?? 0);
-    const r: LaminaAnalitica = { id: `${lc.losa.id}:${k}`, nudos: l.nudos.map((n) => nuevo[n]!) as unknown as LaminaAnalitica["nudos"], material: lc.material, eje1: [ex, ey, 0] };
+    const r: LaminaAnalitica = { id: `${lc.losa.id}:${k}`, nudos: l.nudos.map((n) => nudoLamina(lc, n)) as unknown as LaminaAnalitica["nudos"], material: lc.material, eje1: [ex, ey, 0] };
     // Zona aligerada de un reticular (C4-h): sus multiplicadores y su ν
     const ret = lc.reticular;
     if (ret && !l.abaco) return { ...r, material: { ...lc.material, nu: ret.nu }, multiplicadores: ret.multiplicadores };
@@ -459,6 +480,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
   if (subidas?.some((v) => v !== 0)) {
     const dz = new Float64Array(nudos.length);
     subidas.forEach((v, n) => (dz[nuevo[n]!] = v));
+    dzClones.forEach((v, i) => (dz[nudosSinClones + i] = v));
     const esPilar = piezas.barras.map((b) => b.tipo === "pilar");
     const inclinado = inclinarModelo(plano, dz, esPilar, losas.laminas.length);
     modelo = inclinado.modelo;
@@ -478,6 +500,16 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
     });
     if (diag.hayErrores) return fallo();
     avisarEmpujeEnDiafragma(ctx, topo, piezas, subidas, diag);
+    // LI2: los clones, ya sobre sus nudos de verdad, se deshacen
+    if (clones.size) {
+      const real = new Map([...clones].map(([n, c]) => [c, n] as const));
+      modelo = {
+        ...modelo,
+        nudos: modelo.nudos.slice(0, nudosSinClones),
+        laminas: modelo.laminas!.map((l) => (l.nudos.some((n) => real.has(n)) ? { ...l, nudos: l.nudos.map((n) => real.get(n) ?? n) as unknown as LaminaAnalitica["nudos"] } : l)),
+      };
+      mapNudos.length = nudosSinClones;
+    }
   }
 
   const piezasMap: Record<string, number[]> = {};
@@ -595,6 +627,11 @@ function subidasNudos(ctx: Contexto, topo: Topologia, losas: Losas, diag: Diagno
   };
   const aplastados = new Set<string>();
   topo.nudos.forEach((nd, n) => {
+    // LI2: los nudos de la capa de una rampa bajan a su plano; el que parte un pilar ya está en su cota
+    if (nd.rampa !== undefined) {
+      if (nd.z === undefined) r[n] = cotaPlano(ctx.losas[nd.rampa]!.plano!, nd.x, nd.y) - ctx.cotas[nd.k]!;
+      return;
+    }
     if (nd.z === undefined) {
       r[n] = sube(nd.k, nd.x, nd.y);
       return;
@@ -614,7 +651,8 @@ function subidasNudos(ctx: Contexto, topo: Topologia, losas: Losas, diag: Diagno
     const k = ctx.planta.get(lc.losa.planta)!;
     for (const n of l.nudos) {
       const nd = topo.nudos[n]!;
-      const d = Math.abs(r[n]! - (lc.plano ? cotaPlano(lc.plano, nd.x, nd.y) - ctx.cotas[k]! : 0));
+      // (un nudo de una rampa que es de la planta de debajo, por su cota)
+      const d = nd.k === k ? Math.abs(r[n]! - (lc.plano ? cotaPlano(lc.plano, nd.x, nd.y) - ctx.cotas[k]! : 0)) : Math.abs(ctx.cotas[nd.k]! + r[n]! - (lc.plano ? cotaPlano(lc.plano, nd.x, nd.y) : ctx.cotas[k]!));
       if (d <= 2 * TOL_PLANOS) continue;
       if ([...conflictos.values()].some((x) => x.ids.includes(lc.losa.id))) break;
       const clave = `${k}|${lc.losa.id}|nudo`;
@@ -689,10 +727,17 @@ function estacionesReales(barras: readonly BarraP[], piezas: Record<string, numb
 
 /** Fase LI: la hipótesis de las losas inclinadas. */
 function hipotesisInclinacion(ctx: Contexto): string | null {
-  const ls = ctx.losas.filter((l) => l.plano);
-  if (!ls.length) return null;
+  const todas = ctx.losas.filter((l) => l.plano);
+  if (!todas.length) return null;
+  const rampas = todas.filter((l) => l.rampa);
+  const textoRampas = rampas.length
+    ? `Rampas (LI2): ${rampas.map((l) => `${l.losa.id} (${coma(Number((100 * l.plano!.pendiente).toFixed(1)))} %)`).join(", ")}. Cada una baja de su planta a la de debajo y se malla aparte: se une a las dos plantas por los lados de su contorno que están en sus cotas (con los mismos nudos que la losa de la planta, o al eje de la viga en cuyo ancho caen) y a los pilares cuya huella toca, que parte con un nudo a su altura; con lo demás que coincide con ella en planta (el borde del hueco, las vigas y los muros de sus lados) no se une. Sus nudos quedan fuera de los diafragmas, salvo los que comparte con las plantas. Las cargas de superficie le llegan si nombran su losa o son de toda la planta; el espesor, el peso y la medida de las cargas, como en las demás losas inclinadas.`
+    : null;
+  const ls = todas.filter((l) => !l.rampa);
+  if (!ls.length) return textoRampas;
   const lista = ls.map((l) => `${l.losa.id} (${coma(Number((100 * l.plano!.pendiente).toFixed(1)))} %)`).join(", ");
-  return `Losas inclinadas (LI): ${lista}. La malla se hace en planta y cada nudo va a la cota del plano de su losa (LI-b); sus nudos quedan fuera del diafragma rígido de la planta, salvo los que comparten con un forjado horizontal (LI-a); los pilares, las vigas y la cabeza de los muros llegan hasta el plano; el espesor se mide perpendicular a la losa y el peso propio va por superficie real (LI-e); las cargas de superficie de los casos Q y S van en proyección horizontal y las demás por superficie real, salvo que la carga diga su medida (LI-c); las lineales, por metro en planta. Las estaciones de las piezas inclinadas se miden por su longitud real.`;
+  const texto = `Losas inclinadas (LI): ${lista}. La malla se hace en planta y cada nudo va a la cota del plano de su losa (LI-b); sus nudos quedan fuera del diafragma rígido de la planta, salvo los que comparten con un forjado horizontal (LI-a); los pilares, las vigas y la cabeza de los muros llegan hasta el plano; el espesor se mide perpendicular a la losa y el peso propio va por superficie real (LI-e); las cargas de superficie de los casos Q y S van en proyección horizontal y las demás por superficie real, salvo que la carga diga su medida (LI-c); las lineales, por metro en planta. Las estaciones de las piezas inclinadas se miden por su longitud real.`;
+  return textoRampas ? `${texto} ${textoRampas}` : texto;
 }
 
 const coma = (x: number) => String(x).replace(".", ",");

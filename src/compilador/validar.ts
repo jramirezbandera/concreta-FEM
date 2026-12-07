@@ -8,7 +8,7 @@ import type { MultiplicadoresLamina } from "../elementos/lamina.ts";
 import { Diagnosticos } from "../motor/diagnosticos.ts";
 import { cotasPlantas } from "./cotas.ts";
 import { desnivelesVigas, forjadosDN, soportesVigas } from "./desniveles.ts";
-import { Inclinacion, planoDeLosa, type PlanoLosa } from "./inclinacion.ts";
+import { cotaPlano, Inclinacion, planoDeLosa, TOL_COSTURA, type PlanoLosa } from "./inclinacion.ts";
 import { cimentacionNoValida, erroresCimentacion, resolverCimentacion } from "./cimentacion.ts";
 import { ladosAbacos, resolverAbacos } from "./abacos.ts";
 import { problemaBorde, resolverBordes } from "./bordes.ts";
@@ -39,6 +39,11 @@ export interface LosaCompilada {
   reticular?: ReticularCompilado;
   /** Fase LI: el plano de una losa inclinada. */
   plano?: PlanoLosa;
+  /**
+   * Fase LI2: una rampa, la losa inclinada que baja de su planta a la de debajo. Se malla en una capa
+   * propia y se cose con las dos plantas por los lados de su contorno que están en sus cotas.
+   */
+  rampa?: true;
 }
 
 /** Un reticular ya comprobado (C4-h, C4-i). */
@@ -1223,7 +1228,20 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     else if ("error" in pl) diag.error(pl.codigo ?? "fisico/valor-no-valido", `${lc.losa.id}: ${pl.error}.`, [lc.losa.id]);
     else {
       lc.plano = pl;
-      inclinacion.faldon(k, i, lc.losa.id, lc.losa.contorno, pl);
+      // LI2: ¿baja hasta la planta de debajo? Entonces es una rampa, con su capa propia
+      const zs = lc.losa.contorno.map((q) => cotaPlano(pl, q[0], q[1]));
+      const [lo, hi] = [Math.min(...zs), Math.max(...zs)];
+      const [zk, zd] = [cotas[k]!, k + 1 < cotas.length ? cotas[k + 1]! : Number.NaN];
+      if (Number.isFinite(zd) && lo <= zd + TOL_COSTURA) {
+        if (lo < zd - TOL_COSTURA)
+          diag.error("losa/rampa-fuera-de-plantas", `${lc.losa.id}: la losa baja ${(zd - lo).toFixed(3)} m por debajo de la planta ${plantas[k + 1]!.id}. Una rampa va de su planta a la de debajo: recorte su contorno donde llega a esa cota.`, [lc.losa.id]);
+        else if (hi > zk + TOL_COSTURA)
+          diag.error("losa/rampa-fuera-de-plantas", `${lc.losa.id}: la losa llega a la planta ${plantas[k + 1]!.id} y sube ${(hi - zk).toFixed(3)} m por encima de la suya (${lc.losa.planta}). Una rampa es de la planta de arriba y va de su cota a la de debajo.`, [lc.losa.id]);
+        else {
+          lc.rampa = true;
+          inclinacion.rampa(i, pl);
+        }
+      } else inclinacion.faldon(k, i, lc.losa.id, lc.losa.contorno, pl);
     }
   }
   if (diag.hayErrores) return null;
