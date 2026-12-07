@@ -74,7 +74,7 @@
     "sigmaMax": 268.62891674980517,
     "sigmaMin": 0.0,
     "FSvuelcoX": 2.4225384615384615,
-    "FSvuelcoY": Infinity,
+    "FSvuelcoY": null,
     "FSdeslizamiento": 7.157500000000001
    },
    "armado": {

@@ -292,6 +292,17 @@ CASOS = [
 ]
 
 
+def sin_infinitos(x):
+    """JSON válido: un infinito (un FS sin momento volcador) va como null."""
+    if isinstance(x, float) and math.isinf(x):
+        return None
+    if isinstance(x, dict):
+        return {k: sin_infinitos(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [sin_infinitos(v) for v in x]
+    return x
+
+
 def main():
     casos = []
     for c0 in CASOS:
@@ -299,7 +310,7 @@ def main():
         casos.append({**c, "terreno": terreno(c), "armado": armado(c)})
     ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "oraculo-zapata.json")
     with io.open(ruta, "w", encoding="utf8", newline="") as f:
-        json.dump({"casos": casos}, f, ensure_ascii=False, indent=1)
+        json.dump(sin_infinitos({"casos": casos}), f, ensure_ascii=False, indent=1, allow_nan=False)
         f.write("\n")
     for c in casos:
         t, a = c["terreno"], c["armado"]

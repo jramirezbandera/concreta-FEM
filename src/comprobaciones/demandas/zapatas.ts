@@ -84,6 +84,30 @@ export interface DemandasZapata {
    * amplitud del sismo para todo (VS-o), no sumando las pésimas de cada viga.
    */
   cargasCon?(h: number, dN: Float64Array): CargasZapata;
+  /**
+   * A3-5: con las descargas de las centradoras que le llegan (`conDescargas`), `porCaso` es el del pilar
+   * descargado y éste, el de sin descargar: la zapata se comprueba «con y sin», y sus propias
+   * centradoras, también con los dos.
+   */
+  porCasoSinDescarga?(h: number): Float64Array;
+  /**
+   * A3-5: una magnitud escalar por caso base (`v[k]`, lineal en las cargas: la descarga de una viga
+   * centradora, la reacción del terreno), en cada combinación de cada grupo: su valor; con el sismo del
+   * programa, los dos signos de su propia amplitud (VS-o), S + A y S − A.
+   */
+  combinarEscalar?(v: Float64Array): EscalarCombinado;
+}
+
+/** A3-5: los valores de una magnitud escalar en cada combinación. */
+export interface ValoresCombinacion {
+  comb: string;
+  situacion: Situacion;
+  valores: number[];
+}
+export interface EscalarCombinado {
+  geo: ValoresCombinacion[];
+  elu: ValoresCombinacion[];
+  cp: ValoresCombinacion[];
 }
 
 /** Los pilares que llevan zapata: los que tienen reacción en su base (no los apeados ni los que nacen en una losa de cimentación). */
@@ -209,6 +233,15 @@ export function demandasZapata(q: Consultas, id: string): Respuesta<DemandasZapa
     for (let k = 0; k < nb; k++) v[6 * k + 2]! -= dN[k] ?? 0;
     return combinadas(v);
   };
+  const combinarEscalar = (v: Float64Array): EscalarCombinado => {
+    const de = (lista: readonly { id: string; situacion: Situacion; factores: Float64Array }[]): ValoresCombinacion[] =>
+      lista.map((cb) => {
+        if (q.sup.esLineal(cb.factores)) return { comb: cb.id, situacion: cb.situacion, valores: [q.combinar(v, 1, cb.factores)[0]!] };
+        const { estatica: S, sismo: A } = q.sup.partir(v, 1, cb.factores);
+        return { comb: cb.id, situacion: cb.situacion, valores: A[0] ? [S[0]! + A[0]!, S[0]! - A[0]!] : [S[0]!] };
+      });
+    return { geo: de(cg.valor), elu: de(ce.valor), cp: de(cp) };
+  };
   return {
     valido: true,
     valor: {
@@ -225,6 +258,7 @@ export function demandasZapata(q: Consultas, id: string): Respuesta<DemandasZapa
       cargas,
       porCaso,
       cargasCon,
+      combinarEscalar,
     },
     diagnosticos,
   };

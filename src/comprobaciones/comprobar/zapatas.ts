@@ -35,12 +35,14 @@ import { isolatedFootingDefaults, type IsolatedFootingInputs, type TipoZapata } 
 import { calcIsolatedFooting, posicionPilar, vigasActivas, type IsolatedFootingResult } from "../concreta/lib/calculations/isolatedFooting.ts";
 import type { CheckRow, CheckStatus } from "../concreta/lib/calculations/types.ts";
 import { DATOS_ARMADO, tipoZapata, type DatosArmado, type ParrillaZapata, type Zapata } from "../armado.ts";
-import type { CargaZapata, DemandasZapata } from "../demandas/zapatas.ts";
+import type { CargaZapata, DemandasZapata, EscalarCombinado } from "../demandas/zapatas.ts";
 
 /** Una viga centradora que se separa más que esto (grados) de la perpendicular al lindero no se le da al módulo. */
 export const ANGULO_CENTRADORA = 15;
 /** Sin compresión (N ≤ 0), el pilar tira de la zapata: el módulo no lo comprueba. */
 export const N_MINIMO = 0;
+/** kN/m³: el peso del hormigón de la zapata (A3-5: si se levanta). */
+const PESO_HORMIGON = 25;
 
 /** Lo que hay que cambiar si una fila falla: el tamaño en planta, el canto o una parrilla. */
 export type GrupoZapata = "planta" | "canto" | "inferior-x" | "inferior-y" | "superior-x" | "superior-y";
@@ -640,6 +642,77 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
       }
     }
   };
+  /**
+   * A3-5: la descarga de cada viga centradora es lineal en las cargas del pilar y no lleva el peso de
+   * la zapata (que actúa en su centro, `descargasPorCaso`), así que sus esfuerzos salen de combinar la
+   * de cada caso base: Vd = |ΔN| y Md = |ΔN|·(ℓ − dCara) en la cara interior de la zapata, como en el
+   * módulo, en todas las combinaciones de ELU y de la ELS cuasipermanente, también en las que el pilar
+   * tira de la zapata; con el sismo, con su propia amplitud (VS-o). La viga sólo queda incompleta si la
+   * zapata se levanta: la reacción del terreno R = N + ΣΔN, con 0,9 de su peso y el de sus tierras, no
+   * llega a 0 (entonces la zapata no equilibra la viga). False si no hay casos base (unas demandas
+   * hechas a mano): los esfuerzos se quedan con los del módulo.
+   */
+  function linealCentradoras(): boolean {
+    if (!D.porCaso || !D.combinarEscalar) return false;
+    const combinar = D.combinarEscalar;
+    // «Con y sin» lo que le descargan otras centradoras (`conDescargas`): las dos variantes del pilar
+    const variantes = [D.porCaso, ...(D.porCasoSinDescarga ? [D.porCasoSinDescarga] : [])].map((pc) => {
+      const casos = descargasPorCaso({ ...D, porCaso: pc }, z, d, otros);
+      if (!casos) return null;
+      const v = pc(z.h);
+      const nb = v.length / 6;
+      const R = new Float64Array(nb);
+      for (let k = 0; k < nb; k++) R[k] = v[6 * k + 2]!;
+      for (const dn of casos.values()) for (let k = 0; k < nb; k++) R[k]! += dn[k]!;
+      return { casos, R };
+    });
+    if (variantes.some((x) => !x)) return false;
+    const vs = variantes as { casos: Map<string, Float64Array>; R: Float64Array }[];
+    /** De cada combinación, los valores de una magnitud por caso de cada variante, juntos. */
+    const juntos = (por: (x: (typeof vs)[number]) => Float64Array | undefined): EscalarCombinado | null => {
+      const r = vs.map((x) => {
+        const v = por(x);
+        return v ? combinar(v) : null;
+      });
+      if (r.some((x) => !x)) return null;
+      const g = r as EscalarCombinado[];
+      const une = (k: keyof EscalarCombinado) => g[0]![k].map((c, i) => ({ ...c, valores: g.flatMap((y) => y[k][i]!.valores) }));
+      return { geo: une("geo"), elu: une("elu"), cp: une("cp") };
+    };
+    const peso = 0.9 * z.B * z.L * (PESO_HORMIGON * z.h + d.pesoEspecifico * d.tierras);
+    const levanta = juntos((x) => x.R)!.elu.find((c) => c.valores.some((r) => !(r + peso > 0)));
+    const pos = posicionPilar(e0);
+    for (const x of cen.lista) {
+      const g = juntos((y) => y.casos.get(x.pilar));
+      if (!g) return false;
+      const k = (o.cambia ? x.direccion === "y" : x.direccion === "x") ? "x" : "y";
+      const dCara = k === "x" ? e0.B / 2 - pos.cx : e0.L / 2 - pos.cy;
+      const luz = k === "x" ? e0.luzX! : e0.luzY!;
+      if (!(luz > dCara)) return false;
+      for (const c of ["Vd", "Md", "comb", "superior", "inferior", "superiorSismo", "inferiorSismo", "cpSuperior", "cpInferior", "incompleta"] as const) delete x[c];
+      x.dCara = dCara;
+      x.descarga = { geo: {}, elu: {} };
+      for (const c of g.geo) x.descarga.geo[c.comb] = [Math.min(...c.valores), Math.max(...c.valores)];
+      for (const c of g.elu) {
+        x.descarga.elu[c.comb] = [Math.min(...c.valores), Math.max(...c.valores)];
+        const sismo = c.situacion === "ELU-SIS";
+        for (const dN of c.valores) {
+          const e: EsfuerzoCentradora = { Vd: Math.abs(dN), Md: Math.abs(dN) * (luz - dCara), comb: c.comb };
+          if (!(e.Vd <= (x.Vd ?? -1))) Object.assign(x, { Vd: e.Vd, Md: e.Md, comb: c.comb });
+          for (const campo of dN >= 0 ? (["superior", ...(sismo ? ["superiorSismo" as const] : [])] as const) : (["inferior", ...(sismo ? ["inferiorSismo" as const] : [])] as const))
+            if (!(e.Md <= (x[campo]?.Md ?? -1))) x[campo] = e;
+        }
+      }
+      for (const c of g.cp)
+        for (const dN of c.valores) {
+          const campo = dN >= 0 ? "cpSuperior" : "cpInferior";
+          const Md = Math.abs(dN) * (luz - dCara);
+          if (!(Md <= (x[campo]?.Md ?? -1))) x[campo] = { Vd: Math.abs(dN), Md, comb: c.comb };
+        }
+      if (levanta) x.incompleta = `en ${levanta.comb} la zapata se levanta (la reacción del terreno, con 0,9 de su peso y el de sus tierras, no llega a 0) y no equilibra la viga`;
+    }
+    return true;
+  }
   // El orden: la terna que tumbó la anterior, el terreno y el armado
   const orden: { grupo: "geo" | "elu"; i: number }[] = [...geo.map((_, i) => ({ grupo: "geo" as const, i })), ...elu.map((_, i) => ({ grupo: "elu" as const, i }))];
   if (op.primero) {
@@ -651,7 +724,11 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
     else armado(elu[t.i]!, t.i);
     if (parado) break;
   }
-  if (!parado && cen.lista.length) cuasipermanente();
+  // A3-5: los esfuerzos de las centradoras, de la cuenta lineal por caso base (no dependen de que el
+  // pilar comprima ni de que el módulo admita la terna); si no se puede, los de las llamadas al módulo
+  if (cen.lista.length && !linealCentradoras()) {
+    if (!parado) cuasipermanente();
+  }
   if (tira) pendientes.push({ motivo: `el pilar tira de la zapata (N = ${tira.N.toFixed(1).replace(".", ",")} kN): el arranque (su peso frente a la tracción y el anclaje del pilar) no se comprueba`, comb: tira.comb, arranque: true });
   // Un pilar de acero va por la caja de su perfil, sin la placa de anclaje (no está en el modelo): se dice
   if ((D.seccion.forma === "I" || D.seccion.forma === "perfil") && filas.size) {

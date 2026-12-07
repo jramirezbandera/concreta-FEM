@@ -12,7 +12,7 @@ import type { Vec2 } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { ObraProyecto } from "../agente/obra.ts";
 import { contornoZapata, DATOS_ARMADO, salida, textoVigaCimentacion, textoZapata, textoZapataCombinada, tipoZapata, vigaEntre, type VigaCimentacion, type Zapata, type ZapataCombinada } from "./armado.ts";
-import { combinadaCompleta, comprobarCombinada, contornoCombinada, demandasCombinada, ejeCombinada, gruposSolapados, ordenarAlineados, proponerCombinada, type ComprobacionCombinada, type PilarCombinada } from "./combinadas.ts";
+import { combinadaCompleta, comprobarCombinada, conDescargasCombinada, contornoCombinada, demandasCombinada, ejeCombinada, gruposSolapados, ordenarAlineados, proponerCombinada, type ComprobacionCombinada, type PilarCombinada } from "./combinadas.ts";
 import { proponerZapata } from "./armar/zapatas.ts";
 import { completa, comprobarZapata, datosZapata, descargasPorCaso, limiteDe, valorDe, type CentradoraZapata, type ComprobacionZapata, type FilaZapata, type OtroPilar } from "./comprobar/zapatas.ts";
 import { demandasZapata, pilaresConZapata, type CargaZapata, type CargasZapata, type DemandasZapata } from "./demandas/zapatas.ts";
@@ -195,6 +195,7 @@ export function conDescargas(D: DemandasZapata, ds: readonly DescargaCentradora[
         cache.set(h, y);
         return y;
       },
+      porCasoSinDescarga: D.porCasoSinDescarga ?? porCaso,
       // Lo que esta zapata, si es a su vez excéntrica, descarga en otro pilar: con su axil ya descargado
       porCaso: (h) => {
         const v = porCaso(h).slice();
@@ -317,6 +318,8 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
     orden.push(id);
   };
   for (const id of ids) visitar(id);
+  // A3-11: las zapatas excéntricas cuyas centradoras llegan a un pilar de una combinada, antes que ella
+  for (const [, zc] of combinadasPedidas) for (const p of zc?.pilares ?? []) for (const e of llegan.get(p) ?? []) if (!enCombinada.has(e)) visitar(e);
   /** Lo hecho de cada pilar: sus demandas, su zapata final y su comprobación (con sus centradoras). */
   const hechos = new Map<string, { D: DemandasZapata; zapata?: Zapata; c?: ComprobacionZapata; casos?: Map<string, Float64Array> | null }>();
   for (const id of orden) {
@@ -435,7 +438,22 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
     const h = hormigon(previa.material !== undefined ? { material: previa.material } : undefined);
     if (h.defecto) porDefecto++;
     const base = { id, pilares: [...previa.pilares], hormigon: h.nombre };
-    const D = demandasCombinada(q, id, previa);
+    const D0 = demandasCombinada(q, id, previa);
+    // A3-11: lo que descargan en sus pilares las centradoras de otras zapatas («con y sin», como la aislada)
+    const porPilar = new Map<string, Float64Array>();
+    const sinDescargaZC: string[] = [];
+    if (D0.valido && !nueva)
+      for (const p of previa.pilares)
+        for (const e of llegan.get(p) ?? []) {
+          const casos = !enCombinada.has(e) && completa(hechos.get(e)?.zapata) ? hechos.get(e)?.casos?.get(p) : undefined;
+          if (!casos) {
+            sinDescargaZC.push(`${e} → ${p}`);
+            continue;
+          }
+          const suma = porPilar.get(p);
+          porPilar.set(p, suma ? suma.map((x, k) => x + casos[k]!) : casos);
+        }
+    const D = D0.valido ? { ...D0, valor: conDescargasCombinada(D0.valor, porPilar) } : D0;
     if (!D.valido) {
       if (nueva) continue;
       combinadas.push({ ...base, planta: "", origen: "sin-zapata", zapata: previa, cumple: false, aprovechamiento: null, fallan: 0, pendientes: D.diagnosticos.filter((x) => x.severidad === "error").map((x) => ({ motivo: x.mensaje })) });
@@ -467,6 +485,7 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
       yield { fase: "comprobación", hecho: combinadas.length, total: totalZC, pieza: id };
       continue;
     } else c = comprobarCombinada(D.valor, previa, d);
+    if (sinDescargaZC.length) c = { ...c, cumple: false, pendientes: [...c.pendientes, { motivo: `no se conoce lo que descarga en su pilar la viga centradora ${sinDescargaZC.join(", ")} (la zapata excéntrica no tiene dimensiones, no se comprueba o es de otra combinada)` }] };
     if (nueva) quitar(previa.pilares);
     resumen.llamadas += c.llamadas;
     const m = manda(c);

@@ -59,6 +59,8 @@ export const BALASTO_POR_TENSION = 120;
 /** ACI 336.2R: zapata rígida si sus luces entre pilares no pasan de 1,75/λ y sus vuelos de 0,88/λ. */
 export const LUZ_RIGIDA = 1.75;
 export const VUELO_RIGIDO = 0.88;
+/** m: un extremo que vuela menos que esto (el de un lindero) no ancla recto: patilla (Z3-6). */
+const VUELO_ANCLAJE = 0.05;
 /** Separación máxima de las barras, mm (como en el módulo de zapatas). */
 const S_MAX = 300;
 /** Secciones de la flexión a lo largo. */
@@ -110,7 +112,9 @@ export function ejeCombinada(ps: readonly PilarCombinada[]): { valido: true; eje
     const t = -dx * u[1] + dy * u[0];
     if (p !== ps[0] && p !== ps[ps.length - 1]) {
       if (!(s > 0 && s < luz)) return { valido: false, motivo: `${p.pilar} no está entre ${ps[0]!.pilar} y ${ps[ps.length - 1]!.pilar}` };
-      const ang = (Math.atan2(Math.abs(t), s) * 180) / Math.PI;
+      // Z3-5: el desvío, desde los dos extremos (antes sólo desde el primero: el mismo dibujo en el
+      // orden contrario se rechazaba, y un pilar junto al último podía quedar muy fuera del eje)
+      const ang = (Math.atan2(Math.abs(t), Math.min(s, luz - s)) * 180) / Math.PI;
       if (!(ang <= ANGULO_ALINEADOS)) return { valido: false, motivo: `${p.pilar} no está alineado con ${ps[0]!.pilar} y ${ps[ps.length - 1]!.pilar} (se separa ${ang.toFixed(0)}°; como mucho ${ANGULO_ALINEADOS}°)` };
     }
     // Un pilar circular de diámetro D, como uno cuadrado de lado π·D/4 (el perímetro del círculo, como en la aislada)
@@ -181,6 +185,30 @@ export interface DemandasCombinada {
   /** ZC-c: el centro de la resultante de G + Q característica, a lo largo (m desde el primer pilar); null sin compresión. */
   resultante: number | null;
   q: Consultas;
+  /**
+   * A3-11: las mismas demandas con el axil de los pilares a los que llega una viga centradora de otra
+   * zapata menos lo que les descarga, caso a caso (`conDescargasCombinada`): la combinada se comprueba
+   * con las dos («con y sin», como la aislada, CO5-j).
+   */
+  descargada?: DemandasCombinada;
+}
+
+/**
+ * A3-11: las demandas de una combinada con lo que descargan en sus pilares las vigas centradoras de
+ * otras zapatas (kN por caso base, positivo lo levanta; `descargasPorCaso` de la zapata excéntrica):
+ * el axil de cada caso base, menos la suma de las de ese pilar; se combina entero (con el sismo, con una
+ * sola amplitud, como en `conDescargas`).
+ */
+export function conDescargasCombinada(D: DemandasCombinada, porPilar: ReadonlyMap<string, Float64Array>): DemandasCombinada {
+  if (!porPilar.size) return D;
+  const np = D.eje.pilares.length;
+  const cargas = D.cargas.slice();
+  D.eje.pilares.forEach((p, i) => {
+    const dN = porPilar.get(p.pilar);
+    if (dN) for (let k = 0; k < D.nb; k++) cargas[5 * (k * np + i) + 2]! -= dN[k] ?? 0;
+  });
+  const { descargada: _, ...sin } = D;
+  return { ...D, descargada: { ...sin, cargas } };
 }
 
 /** Las demandas de una combinada: las reacciones de sus pilares, caso a caso, en sus ejes. */
@@ -594,8 +622,28 @@ export interface OpcionesComprobarCombinada {
   parar?: boolean;
 }
 
-/** Comprueba una zapata combinada en todas sus combinaciones: de cada fila, la peor, con su combinación. */
+/**
+ * Comprueba una zapata combinada en todas sus combinaciones: de cada fila, la peor, con su combinación.
+ * A3-11: con `D.descargada`, también con las cargas descargadas por las centradoras que le llegan.
+ */
 export function comprobarCombinada(D: DemandasCombinada, z: CombinadaCompleta, d: DatosZapata, op: OpcionesComprobarCombinada = {}): ComprobacionCombinada {
+  const r = comprobarUna(D, z, d, op);
+  if (!D.descargada || (op.parar && !r.cumple && r.filas.some((f) => f.estado === "fail"))) return r;
+  const x = comprobarUna(D.descargada, z, d, op);
+  const filas = new Map(r.filas.map((f) => [f.id, f]));
+  const peso = (y: FilaZapata) => (y.estado === "fail" ? 1 : 0);
+  for (const f of x.filas) {
+    const prev = filas.get(f.id);
+    if (!prev || peso(f) > peso(prev) || (peso(f) === peso(prev) && f.aprovechamiento > prev.aprovechamiento)) filas.set(f.id, f);
+  }
+  const pendientes = [...r.pendientes];
+  for (const p of x.pendientes) if (!pendientes.some((y) => y.motivo === p.motivo)) pendientes.push(p);
+  const lista = [...filas.values()];
+  const presion = !r.presion ? x.presion : !x.presion || r.presion.qb >= x.presion.qb ? r.presion : x.presion;
+  return { ...r, cumple: r.cumple && x.cumple && !lista.some((f) => f.estado === "fail"), filas: lista, pendientes, ...(presion ? { presion } : {}), llamadas: r.llamadas + x.llamadas };
+}
+
+function comprobarUna(D: DemandasCombinada, z: CombinadaCompleta, d: DatosZapata, op: OpcionesComprobarCombinada): ComprobacionCombinada {
   const { L, B, h } = z;
   const ps = D.eje.pilares;
   const centro = centroCombinada(D.eje, z, L);
@@ -744,8 +792,8 @@ export function comprobarCombinada(D: DemandasCombinada, z: CombinadaCompleta, d
   const nu = 0.6 * (1 - d.fck / 250);
   const vRdMax = 0.4 * nu * fcd;
   let maxSup = 0;
-  /** El mayor momento positivo en los vuelos (en la cara de los pilares extremos): lo que anclan las barras inferiores a lo largo. */
-  let maxInfVuelo = 0;
+  /** El mayor momento positivo en cada vuelo, [inicio, fin] (en la cara de los pilares extremos): lo que anclan las barras inferiores a lo largo. */
+  const maxInfVuelo = [0, 0];
   for (const cb of D.elu) {
     if (parado) break;
     const { lo, hi } = extremos(D, V, cb.factores);
@@ -757,7 +805,10 @@ export function comprobarCombinada(D: DemandasCombinada, z: CombinadaCompleta, d
     for (const s of V.secciones) {
       const Mp = hi[s.iM]!;
       const Mn = -lo[s.iM]!;
-      if (s.vuelo && Mp > maxInfVuelo) maxInfVuelo = Mp;
+      if (s.vuelo) {
+        const lado = s.x <= primero + 1e-9 ? 0 : 1;
+        if (Mp > maxInfVuelo[lado]!) maxInfVuelo[lado] = Mp;
+      }
       if (Mn > maxSup) maxSup = Mn;
       if (Mp > 0) fila({ id: "flexion-x-inf", descripcion: "Flexión a lo largo, armadura inferior", articulo: "CE Anejo 19 §6.1", aprovechamiento: mrdInf.sobrearmada ? Infinity : Mp / Math.max(mrdInf.MRd, 1e-9), comb: cb.id, grupo: mrdInf.sobrearmada ? "canto" : "inferior-x", valor: `MEd = ${Mp.toFixed(1).replace(".", ",")} kN·m`, limite: `MRd = ${mrdInf.MRd.toFixed(1).replace(".", ",")} kN·m` });
       if (Mn > 0) {
@@ -842,7 +893,7 @@ export function comprobarCombinada(D: DemandasCombinada, z: CombinadaCompleta, d
     else minima("cuantia-min-sup", "a lo largo (superior)", areaPorMetro(z.superior), "superior-x");
     for (const [id, que, b, grupo] of [["separacion-x", "a lo largo (inferior)", z.inferior.x, "inferior-x"], ["separacion-y", "a lo ancho (inferior)", z.inferior.y, "inferior-y"], ...(z.superior ? [["separacion-sup", "a lo largo (superior)", z.superior, "superior-x"] as const] : [])] as const)
       fila({ id, descripcion: `Separación de las barras ${que}`, articulo: "CE Anejo 19 §9.3.1.1", aprovechamiento: b.separacion / S_MAX, grupo, valor: `${b.separacion} mm`, limite: `${S_MAX} mm` });
-    // Anclaje (CE A19 §8.4 y §9.8.2.1), como el módulo de zapatas: con el vuelo mayor de cada dirección (en el otro extremo, si no vuela, patilla); si la recta no cabe y la patilla sí, aviso
+    // Anclaje (CE A19 §8.4 y §9.8.2.1), como el módulo de zapatas; si la recta no cabe y la patilla sí, aviso
     const fbd = 2.25 * ((0.7 * conc.fctm) / 1.5);
     const anclaje = (id: string, que: string, phi: number, ratio: number, vuelo: number) => {
       const sigma = fyd * Math.min(1, Math.max(ratio, 0));
@@ -854,8 +905,12 @@ export function comprobarCombinada(D: DemandasCombinada, z: CombinadaCompleta, d
       // Lo arregla un vuelo mayor, no otra barra (como en las aisladas, que crecen con el terreno)
       fila({ id, descripcion: `Anclaje de la armadura ${que}${u > 1 && patilla ? " — recta no cabe: detallar con patilla" : ""}`, articulo: "CE Anejo 19 §8.4 y §9.8.2.1", aprovechamiento: u, estado: u <= 1 ? "ok" : patilla ? "warn" : "fail", grupo: "planta", valor: `lbd = ${lbd.toFixed(0)} mm`, limite: `disp. = ${disponible.toFixed(0)} mm`, ...(u > 1 && patilla ? { informativa: true as const } : {}) });
     };
-    // A lo largo, la tensión de la barra en la cara del vuelo (lejos de los vuelos la barra sigue: no se ancla ahí)
-    anclaje("anclaje-x", "a lo largo (en los vuelos)", z.inferior.x.diametro, mrdInf.MRd > 0 ? maxInfVuelo / mrdInf.MRd : 1, Math.max(...vuelosX, 0));
+    // A lo largo, en cada vuelo con la tensión de la barra en su cara (lejos de los vuelos la barra sigue:
+    // no se ancla ahí); la fila, la peor de los dos (Z3-6: antes, sólo el vuelo mayor). Un extremo que no
+    // vuela (el de un lindero) se ancla con patilla
+    vuelosX.forEach((v, lado) => {
+      if (v >= VUELO_ANCLAJE) anclaje("anclaje-x", "a lo largo (en los vuelos)", z.inferior.x.diametro, mrdInf.MRd > 0 ? maxInfVuelo[lado]! / mrdInf.MRd : 1, v);
+    });
     const uY = Math.max(...[...filas.values()].filter((f) => f.id.startsWith("transversal-") && Number.isFinite(f.aprovechamiento)).map((f) => f.aprovechamiento), asMin / areaPorMetro(z.inferior.y));
     anclaje("anclaje-y", "a lo ancho", z.inferior.y.diametro, uY, Math.max(...vuelosY, 0));
   }
@@ -869,6 +924,8 @@ const FILAS_TERRENO_ZC = new Set(["bearing", "excentricidad-x", "excentricidad-y
 
 // ─── Proponer ───────────────────────────────────────────────────────────────────────────────────
 
+/** A3-18: los largos desde los que se vuelve a buscar, cada tantos puestos de la tabla (20 cm). */
+const PASO_LARGO = 4;
 /** Largos de la tabla, m: de 0,80 a 40 cada 5 cm. */
 export const LARGOS: readonly number[] = Array.from({ length: Math.round((40 - 0.8) / 0.05) + 1 }, (_, k) => Math.round((0.8 + k * 0.05) * 100) / 100);
 
@@ -924,77 +981,95 @@ export function proponerCombinada(D: DemandasCombinada, previa: ZapataCombinada,
   const flexible = (c: ComprobacionCombinada) => rigidas && !c.rigida;
   const impide = (c: ComprobacionCombinada) => c.pendientes.filter((p) => !p.arranque);
   const falla = (c: ComprobacionCombinada) => c.filas.some((f) => f.estado === "fail");
-  const e: EstadoZC = { ...minimo };
-  let c = probar(e);
-  for (let vuelta = 0; ; vuelta++) {
-    if (impide(c).length) return { zapata: null, comprobacion: c, probados, motivo: impide(c).map((p) => p.motivo).join("; ") };
-    if (!falla(c)) {
-      if (!c.filas.length) return { zapata: null, comprobacion: c, probados, motivo: "no hay combinaciones con las que comprobarla" };
-      if (!flexible(c)) break;
-      if (vuelta > 3000 || e.ih + 1 >= largo.ih) {
-        const f = proponerCombinada(D, previa, { ...d, rigidas: false });
-        return { ...f, probados: probados + f.probados, ...(f.zapata ? { aviso: `ningún canto de la tabla la deja rígida (vuelo ≤ 2h): se propone flexible` } : {}) };
+  /** La búsqueda desde unos mínimos: la zapata que cumple (y es rígida, si se piden) o lo que la impide. */
+  const buscar = (desde: EstadoZC, recurre = true): { e: EstadoZC; c: ComprobacionCombinada } | PropuestaCombinada => {
+    const e: EstadoZC = { ...desde };
+    let c = probar(e);
+    for (let vuelta = 0; ; vuelta++) {
+      if (impide(c).length) return { zapata: null, comprobacion: c, probados, motivo: impide(c).map((p) => p.motivo).join("; ") };
+      if (!falla(c)) {
+        if (!c.filas.length) return { zapata: null, comprobacion: c, probados, motivo: "no hay combinaciones con las que comprobarla" };
+        if (!flexible(c)) break;
+        if (vuelta > 3000 || e.ih + 1 >= largo.ih) {
+          if (!recurre) return { zapata: null, comprobacion: c, probados, motivo: "no queda rígida" };
+          const f = proponerCombinada(D, previa, { ...d, rigidas: false });
+          return { ...f, probados: probados + f.probados, ...(f.zapata ? { aviso: `ningún canto de la tabla la deja rígida (vuelo ≤ 2h): se propone flexible` } : {}) };
+        }
+        e.ih++;
+        c = probar(e);
+        continue;
       }
-      e.ih++;
+      const g = PRIORIDAD_ZC.find((x) => c.filas.some((f) => f.estado === "fail" && f.grupo === x))!;
+      if (vuelta > 3000) return { zapata: null, comprobacion: c, probados, motivo: sinPropuesta(g) };
+      if (g === "planta") {
+        // El largo o el ancho: el que deja cumplir el terreno con menos área o, si no, el que más baja su aprovechamiento
+        const opciones = [{ ...e, iL: e.iL + 1 }, { ...e, iB: e.iB + 1 }].filter((o) => o.iL < largo.iL && o.iB < largo.iB);
+        if (!opciones.length) return { zapata: null, comprobacion: c, probados, motivo: sinPropuesta(g) };
+        let mejor: { e: EstadoZC; c: ComprobacionCombinada; p: [number, number] } | null = null;
+        for (const o of opciones) {
+          const x = probar(o);
+          const pl = x.filas.filter((f) => f.grupo === "planta");
+          const fp = pl.some((f) => f.estado === "fail");
+          const p: [number, number] = fp ? [1, Math.max(...pl.map((f) => (Number.isFinite(f.aprovechamiento) ? f.aprovechamiento : 1e9)))] : [0, LARGOS[o.iL]! * LADOS[o.iB]!];
+          if (!mejor || p[0] < mejor.p[0] || (p[0] === mejor.p[0] && p[1] < mejor.p[1] - 1e-12)) mejor = { e: o, c: x, p };
+        }
+        Object.assign(e, mejor!.e);
+        c = mejor!.c;
+        continue;
+      }
+      if (g === "canto") {
+        // El canto o el ancho (la flexión y el cortante a lo largo crecen con los dos): el que lo arregla con
+        // menos hormigón o, si ninguno, el que más baja lo que falla por cada m³ de más
+        const opciones = [{ ...e, ih: e.ih + 1 }, { ...e, iB: e.iB + 1 }].filter((o) => o.ih < largo.ih && o.iB < largo.iB);
+        if (!opciones.length) return { zapata: null, comprobacion: c, probados, motivo: sinPropuesta(g) };
+        const peor = (x: ComprobacionCombinada) => Math.max(0, ...x.filas.filter((f) => f.grupo === "canto" && f.estado === "fail").map((f) => (Number.isFinite(f.aprovechamiento) ? f.aprovechamiento : 1e9)));
+        const v0 = volumen(e);
+        const p0 = peor(c);
+        let mejor: { e: EstadoZC; c: ComprobacionCombinada; p: [number, number] } | null = null;
+        for (const o of opciones) {
+          const x = probar(o);
+          const px = peor(x);
+          const p: [number, number] = px === 0 ? [0, volumen(o)] : [1, -(p0 - px) / Math.max(volumen(o) - v0, 1e-9)];
+          if (!mejor || p[0] < mejor.p[0] || (p[0] === mejor.p[0] && p[1] < mejor.p[1] - 1e-12)) mejor = { e: o, c: x, p };
+        }
+        Object.assign(e, mejor!.e);
+        c = mejor!.c;
+        continue;
+      }
+      const k = CLAVES_ZC[g];
+      if (e[k] + 1 >= largo[k]) return { zapata: null, comprobacion: c, probados, motivo: sinPropuesta(g) };
+      e[k]++;
       c = probar(e);
-      continue;
     }
-    const g = PRIORIDAD_ZC.find((x) => c.filas.some((f) => f.estado === "fail" && f.grupo === x))!;
-    if (vuelta > 3000) return { zapata: null, comprobacion: c, probados, motivo: sinPropuesta(g) };
-    if (g === "planta") {
-      // El largo o el ancho: el que deja cumplir el terreno con menos área o, si no, el que más baja su aprovechamiento
-      const opciones = [{ ...e, iL: e.iL + 1 }, { ...e, iB: e.iB + 1 }].filter((o) => o.iL < largo.iL && o.iB < largo.iB);
-      if (!opciones.length) return { zapata: null, comprobacion: c, probados, motivo: sinPropuesta(g) };
-      let mejor: { e: EstadoZC; c: ComprobacionCombinada; p: [number, number] } | null = null;
-      for (const o of opciones) {
-        const x = probar(o);
-        const pl = x.filas.filter((f) => f.grupo === "planta");
-        const fp = pl.some((f) => f.estado === "fail");
-        const p: [number, number] = fp ? [1, Math.max(...pl.map((f) => (Number.isFinite(f.aprovechamiento) ? f.aprovechamiento : 1e9)))] : [0, LARGOS[o.iL]! * LADOS[o.iB]!];
-        if (!mejor || p[0] < mejor.p[0] || (p[0] === mejor.p[0] && p[1] < mejor.p[1] - 1e-12)) mejor = { e: o, c: x, p };
+    // Bajar lo que sobre, mientras siga cumpliendo (y rígida, si se piden rígidas)
+    for (let cambia = true; cambia; ) {
+      cambia = false;
+      for (const k of ["iL", "iB", "ih", "ix", "iy", "is"] as const) {
+        if (!(e[k] > desde[k])) continue;
+        const f: EstadoZC = { ...e, [k]: e[k] - 1 };
+        const x = probar(f);
+        if (!impide(x).length && !falla(x) && x.filas.length && !flexible(x)) {
+          Object.assign(e, f);
+          c = x;
+          cambia = true;
+        }
       }
-      Object.assign(e, mejor!.e);
-      c = mejor!.c;
-      continue;
     }
-    if (g === "canto") {
-      // El canto o el ancho (la flexión y el cortante a lo largo crecen con los dos): el que lo arregla con
-      // menos hormigón o, si ninguno, el que más baja lo que falla por cada m³ de más
-      const opciones = [{ ...e, ih: e.ih + 1 }, { ...e, iB: e.iB + 1 }].filter((o) => o.ih < largo.ih && o.iB < largo.iB);
-      if (!opciones.length) return { zapata: null, comprobacion: c, probados, motivo: sinPropuesta(g) };
-      const peor = (x: ComprobacionCombinada) => Math.max(0, ...x.filas.filter((f) => f.grupo === "canto" && f.estado === "fail").map((f) => (Number.isFinite(f.aprovechamiento) ? f.aprovechamiento : 1e9)));
-      const v0 = volumen(e);
-      const p0 = peor(c);
-      let mejor: { e: EstadoZC; c: ComprobacionCombinada; p: [number, number] } | null = null;
-      for (const o of opciones) {
-        const x = probar(o);
-        const px = peor(x);
-        const p: [number, number] = px === 0 ? [0, volumen(o)] : [1, -(p0 - px) / Math.max(volumen(o) - v0, 1e-9)];
-        if (!mejor || p[0] < mejor.p[0] || (p[0] === mejor.p[0] && p[1] < mejor.p[1] - 1e-12)) mejor = { e: o, c: x, p };
-      }
-      Object.assign(e, mejor!.e);
-      c = mejor!.c;
-      continue;
-    }
-    const k = CLAVES_ZC[g];
-    if (e[k] + 1 >= largo[k]) return { zapata: null, comprobacion: c, probados, motivo: sinPropuesta(g) };
-    e[k]++;
-    c = probar(e);
+    return { e, c };
+  };
+  const primera = buscar(minimo);
+  if (!("e" in primera)) return primera;
+  // A3-18: con cargas desiguales, la zapata más larga que la mínima puede pedir mucho menos ancho y
+  // canto. Se busca también desde largos mayores (cada 20 cm, hasta 2,4 m más), mientras su volumen
+  // mínimo posible (largo × el ancho y el canto mínimos) no pase del mejor, y se queda la de menos
+  // hormigón (a igualdad, la más corta)
+  let mejor = primera;
+  for (let iL = minimo.iL + PASO_LARGO; iL < LARGOS.length && iL <= minimo.iL + 12 * PASO_LARGO; iL += PASO_LARGO) {
+    if (!(LARGOS[iL]! * LADOS[minimo.iB]! * CANTOS[minimo.ih]! < volumen(mejor.e) - 1e-9)) break;
+    const x = buscar({ ...minimo, iL }, false);
+    if ("e" in x && volumen(x.e) < volumen(mejor.e) - 1e-9) mejor = x;
   }
-  // Bajar lo que sobre, mientras siga cumpliendo (y rígida, si se piden rígidas)
-  for (let cambia = true; cambia; ) {
-    cambia = false;
-    for (const k of ["iL", "iB", "ih", "ix", "iy", "is"] as const) {
-      if (!(e[k] > minimo[k])) continue;
-      const f: EstadoZC = { ...e, [k]: e[k] - 1 };
-      const x = probar(f);
-      if (!impide(x).length && !falla(x) && x.filas.length && !flexible(x)) {
-        Object.assign(e, f);
-        c = x;
-        cambia = true;
-      }
-    }
-  }
+  const e = mejor.e;
   return { zapata: zapata(e), comprobacion: comprobarCombinada(D, zapata(e), d), probados };
 }
 
