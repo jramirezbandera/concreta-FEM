@@ -605,6 +605,8 @@ export function CroquisZapata({ g, armado, recubrimiento, activo }: { g: Extract
   const rec = recubrimiento;
   const inf = armado?.inferior;
   const sup = armado?.superior;
+  /** Una medianera con el lindero según y: la comprobación lleva las barras de y por fuera. */
+  const yFuera = g.linderos.length === 1 && g.linderos[0]![1] === "y";
   // La planta, a la izquierda; la sección según x, a la derecha
   const [wp, hp] = [250, 214];
   const k = Math.min((wp - 50) / B, (hp - 44) / L);
@@ -631,9 +633,11 @@ export function CroquisZapata({ g, armado, recubrimiento, activo }: { g: Extract
     const pz = cara === "inferior" ? inf : sup;
     if (!pz || !barrasZapata(pz.x) || !barrasZapata(pz.y)) return null;
     const [dx, dy] = [pz.x.diametro, pz.y.diametro];
-    // Las de x, más afuera (enteras en la sección); las de y, cortadas, por dentro
-    const zx = cara === "inferior" ? rec + dx / 2 : alto - rec - dx / 2;
-    const zy = cara === "inferior" ? rec + dx + dy / 2 : alto - rec - dx - dy / 2;
+    // Las de x, más afuera (enteras en la sección); las de y, cortadas, por dentro. Con el lindero según
+    // y, al revés, como las calcula la comprobación (Z1-H4: lleva el lindero al −x del módulo)
+    const [fuera, dentro] = yFuera ? [dy, dx] : [dx, dy];
+    const zx = cara === "inferior" ? rec + (yFuera ? fuera + dx / 2 : dx / 2) : alto - rec - (yFuera ? fuera + dx / 2 : dx / 2);
+    const zy = cara === "inferior" ? rec + (yFuera ? dy / 2 : fuera + dentro / 2) : alto - rec - (yFuera ? dy / 2 : fuera + dentro / 2);
     return (
       <g key={cara}>
         <line x1={SX(rec)} x2={SX(B - rec)} y1={SY(zx)} y2={SY(zx)} className="ca-linea" data-grupo={cara} data-activo={es(activo, [`${cara}.x`])} />
@@ -693,7 +697,7 @@ export function CroquisZapata({ g, armado, recubrimiento, activo }: { g: Extract
             Superior: x {t(sup.x)}, y {t(sup.y)}
           </Entrada>
         )}
-        <span className="ca-dato">Recubrimiento {rec} mm; las de x, paralelas a B, van debajo.</span>
+        <span className="ca-dato">Recubrimiento {rec} mm; {yFuera ? "las de y, paralelas a L, van debajo (con el lindero según y, así las calcula)." : "las de x, paralelas a B, van debajo."}</span>
         {g.linderos.length > 0 && <span className="ca-dato">En trazo grueso, {g.linderos.length === 1 ? "el lindero" : "los linderos"}: el borde enrasado con la cara del pilar.</span>}
       </figcaption>
     </figure>

@@ -43,7 +43,7 @@ import { indiceEnganches } from "./dibujo/enganches.ts";
 import { ESTADO_INICIAL, type ContextoHerramienta } from "./dibujo/herramientas.ts";
 import { pasoVigaCimentacion } from "./dibujo/vigaCimentacion.ts";
 import { aplicar } from "./operaciones.ts";
-import { esCentradora, geometriaVigaCimentacion, idVigaCimentacion, leerIdVigaCimentacion, ponerCentradora, quitarVigasCimentacion, vigaCimentacionNueva, vigasCimentacionDibujo } from "./vigasCimentacion.ts";
+import { esCentradora, geometriaVigaCimentacion, nombreVigaCimentacion, idVigaCimentacion, leerIdVigaCimentacion, ponerCentradora, quitarVigasCimentacion, vigaCimentacionNueva, vigasCimentacionDibujo } from "./vigasCimentacion.ts";
 
 /** P1…P9 en (0|6|12, 0|6|12): P(3i+j+1) en x = 6i, y = 6j. La esquina P1, las medianeras P2 y P4 y el interior P5. */
 const ZAPATAS: Record<string, Zapata> = {
@@ -62,25 +62,32 @@ const lado = (() => {
 
 describe("la viga nueva: centradora o de atado", () => {
   const armado: ArmadoProyecto = { zapatas: ZAPATAS };
-  it("de una zapata de esquina salen dos centradoras y la tercera es de atado; el orden de los clics no importa", () => {
-    const r1 = vigaCimentacionNueva(f, armado, "P4", "P1"); // se pincha primero el interior
+  it("centradora sólo hacia el interior de un lindero y si la zapata admite otra; si no, de atado; el orden de los clics no importa", () => {
+    // P4 (lindero −y) no mira a P1 (a lo largo de su lindero): la centradora es de P1 (lindero −x) a P4
+    const r1 = vigaCimentacionNueva(f, armado, "P4", "P1");
     if (!r1.ok) throw new Error(r1.mensaje);
-    // P4 es medianera y también admite una: la primera de las dos es la del primer clic
-    expect(r1.viga).toEqual({ de: "P4", a: "P1" });
-    const r = vigaCimentacionNueva(f, armado, "P5", "P1");
+    expect([r1.viga, r1.centradora]).toEqual([{ de: "P1", a: "P4" }, true]);
+    // De P1 a P5, en diagonal (45° de los dos linderos): de atado (antes, centradora, y la comprobación la dejaba pendiente)
+    const d = vigaCimentacionNueva(f, armado, "P1", "P5");
+    if (!d.ok) throw new Error(d.mensaje);
+    expect(d.centradora).toBe(false);
+    const r = vigaCimentacionNueva(f, armado, "P5", "P2");
     if (!r.ok) throw new Error(r.mensaje);
-    expect([r.id, r.viga, r.centradora]).toEqual(["VC1", { de: "P1", a: "P5" }, true]);
+    expect([r.id, r.viga, r.centradora]).toEqual(["VC1", { de: "P2", a: "P5" }, true]);
     const a1 = aplicar({ esquema: VERSION_ESQUEMA, modelo: f, armado }, r.operacion);
     if (!a1.ok) throw new Error(a1.errores.map((e) => e.mensaje).join(" "));
     const arm1 = a1.proyecto.armado!;
-    expect(arm1.zapatas!.P1!.centradoras).toEqual(["P5"]);
+    expect(arm1.zapatas!.P2!.centradoras).toEqual(["P5"]);
     expect(esCentradora(arm1, arm1.vigasCimentacion!.VC1!)).toBe(true);
-    // La segunda, a P2: P1 aún admite otra
+    // Escrita al revés (de P5 a P2), la zapata que la declara es la de P2: sigue siendo centradora
+    expect(esCentradora(arm1, { de: "P5", a: "P2" })).toBe(true);
+    expect(nombreVigaCimentacion(arm1, { de: "P5", a: "P2" })).toBe("viga centradora de P2 a P5");
+    // La segunda, de P1 a P2 (hacia el interior de su lindero −y)
     const r2 = vigaCimentacionNueva(f, arm1, "P1", "P2");
     if (!r2.ok) throw new Error(r2.mensaje);
     const arm2 = (aplicar({ esquema: VERSION_ESQUEMA, modelo: f, armado: arm1 }, r2.operacion) as { ok: true; proyecto: { armado: ArmadoProyecto } }).proyecto.armado;
-    expect(arm2.zapatas!.P1!.centradoras).toEqual(["P5", "P2"]);
-    // La tercera desde P1, a un pilar sin zapata excéntrica: de atado
+    expect(arm2.zapatas!.P1!.centradoras).toEqual(["P2"]);
+    // Desde P1, a un pilar sin zapata excéntrica y en diagonal: de atado
     const r3 = vigaCimentacionNueva(f, arm2, "P1", "P9");
     if (!r3.ok) throw new Error(r3.mensaje);
     expect([r3.id, r3.centradora, r3.viga.de]).toEqual(["VC3", false, "P1"]);
@@ -90,21 +97,21 @@ describe("la viga nueva: centradora o de atado", () => {
     if (!r4.ok) throw new Error(r4.mensaje);
     expect([r4.centradora, r4.viga]).toEqual([false, { de: "P1", a: "P5", b: 0.4, h: 0.6 }]);
     // Lo que no vale
-    expect(vigaCimentacionNueva(f, arm1, "P5", "P1")).toMatchObject({ ok: false, mensaje: expect.stringMatching(/Ya hay una viga/) });
+    expect(vigaCimentacionNueva(f, arm1, "P5", "P2")).toMatchObject({ ok: false, mensaje: expect.stringMatching(/Ya hay una viga/) });
     expect(vigaCimentacionNueva(f, armado, "P1", "P1")).toMatchObject({ ok: false });
     expect(vigaCimentacionNueva(f, armado, "P1", "X")).toMatchObject({ ok: false });
     // Quitarla: deja de ser la centradora de su zapata
     const q = aplicar({ esquema: VERSION_ESQUEMA, modelo: f, armado: arm2 }, quitarVigasCimentacion(arm2, ["VC1"]));
     if (!q.ok) throw new Error("no quita");
-    expect(q.proyecto.armado!.zapatas!.P1!.centradoras).toEqual(["P2"]);
+    expect(q.proyecto.armado!.zapatas!.P2!.centradoras).toBeUndefined();
     expect(Object.keys(q.proyecto.armado!.vigasCimentacion!)).toEqual(["VC2"]);
-    // Y cambiar de tipo: de atado, y de vuelta a centradora de P1
+    // Y cambiar de tipo: de atado, y de vuelta a centradora de P2
     const at = ponerCentradora(arm2, "VC1", null);
     if (!at.ok) throw new Error(at.mensaje);
     const arm3 = (aplicar({ esquema: VERSION_ESQUEMA, modelo: f, armado: arm2 }, at.operacion) as { ok: true; proyecto: { armado: ArmadoProyecto } }).proyecto.armado;
     expect(esCentradora(arm3, arm3.vigasCimentacion!.VC1!)).toBe(false);
     expect(ponerCentradora(arm3, "VC1", "P5")).toMatchObject({ ok: false, mensaje: expect.stringMatching(/no es de medianera/) });
-    expect(ponerCentradora(arm3, "VC1", "P1")).toMatchObject({ ok: true });
+    expect(ponerCentradora(arm3, "VC1", "P2")).toMatchObject({ ok: true });
   });
 
   it("la banda va de cara a cara de las zapatas, con su ancho o uno provisional", () => {

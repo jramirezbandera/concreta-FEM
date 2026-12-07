@@ -18,6 +18,7 @@
  */
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { ModeloFisico, Vec2 } from "../compilador/fisico.ts";
+import { ANGULO_CENTRADORA } from "../comprobaciones/comprobar/zapatas.ts";
 import { erroresVigaCimentacion, salida, textoVigaCimentacion, vigaEntre, type VigaCimentacion, type Zapata } from "../comprobaciones/armado.ts";
 import type { Operacion } from "./operaciones.ts";
 import { contornoDibujo, geometriaZapata, motivoSinZapata, pilarCimentado } from "./zapatas.ts";
@@ -68,10 +69,23 @@ export function leerIdVigaCimentacion(armado: ArmadoProyecto | undefined, id: st
 }
 
 /** ¿Es la viga la centradora de la zapata de su `de`? */
-export const esCentradora = (armado: ArmadoProyecto | undefined, v: Pick<VigaCimentacion, "de" | "a">): boolean => !!armado?.zapatas?.[v.de]?.centradoras?.includes(v.a);
+/**
+ * La zapata excéntrica de una viga centradora y el pilar al que va: la que la declara en sus
+ * `centradoras`, en cualquiera de los dos sentidos (la comprobación las empareja así); null si es de atado.
+ */
+export function sentidoCentradora(armado: ArmadoProyecto | undefined, v: Pick<VigaCimentacion, "de" | "a">): [string, string] | null {
+  if (armado?.zapatas?.[v.de]?.centradoras?.includes(v.a)) return [v.de, v.a];
+  if (armado?.zapatas?.[v.a]?.centradoras?.includes(v.de)) return [v.a, v.de];
+  return null;
+}
+
+export const esCentradora = (armado: ArmadoProyecto | undefined, v: Pick<VigaCimentacion, "de" | "a">): boolean => sentidoCentradora(armado, v) !== null;
 
 /** «Viga centradora de P1 a P5», «viga de atado entre P4 y P5». */
-export const nombreVigaCimentacion = (armado: ArmadoProyecto | undefined, v: Pick<VigaCimentacion, "de" | "a">): string => (esCentradora(armado, v) ? `viga centradora de ${v.de} a ${v.a}` : `viga de atado entre ${v.de} y ${v.a}`);
+export const nombreVigaCimentacion = (armado: ArmadoProyecto | undefined, v: Pick<VigaCimentacion, "de" | "a">): string => {
+  const s = sentidoCentradora(armado, v);
+  return s ? `viga centradora de ${s[0]} a ${s[1]}` : `viga de atado entre ${v.de} y ${v.a}`;
+};
 
 export interface GeometriaVigaCimentacion {
   /** El id del proyecto; sin él, una centradora que una zapata declara y no tiene viga. */
@@ -180,8 +194,27 @@ export interface PlantillaVigaCimentacion {
   centradora?: boolean;
 }
 
-/** ¿Le falta a la zapata alguna centradora? (una por lindero) */
-const admiteCentradora = (z: Zapata | undefined): boolean => !!z?.linderos?.length && (z.centradoras?.length ?? 0) < z.linderos.length;
+/**
+ * ¿Le falta a la zapata del pilar `de` alguna centradora (una por lindero), y la viga hacia el pilar `a`
+ * va hacia el interior en perpendicular a alguno de sus linderos (a ≤ `ANGULO_CENTRADORA`, lo que la
+ * comprobación le da al módulo)? Si no, la viga es de atado: antes se marcaba centradora sin mirar la
+ * dirección, y la comprobación la dejaba pendiente.
+ */
+function admiteCentradora(m: ModeloFisico, z: Zapata | undefined, de: string, a: string): boolean {
+  if (!z?.linderos?.length || (z.centradoras?.length ?? 0) >= z.linderos.length) return false;
+  const [g, h] = [geometriaZapata(m, de), geometriaZapata(m, a)];
+  if (!g || !h) return false;
+  const t = (g.giro * Math.PI) / 180;
+  const [gx, gy] = [h.punto[0] - g.punto[0], h.punto[1] - g.punto[1]];
+  // En los ejes de la zapata
+  const [dx, dy] = [Math.cos(t) * gx + Math.sin(t) * gy, -Math.sin(t) * gx + Math.cos(t) * gy];
+  return z.linderos.some((l) => {
+    // La normal hacia el interior de un lindero «−x» es +x
+    const s = l[0] === "-" ? 1 : -1;
+    const [n, o] = l[1] === "x" ? [s * dx, dy] : [s * dy, dx];
+    return n > 0 && (Math.atan2(Math.abs(o), n) * 180) / Math.PI <= ANGULO_CENTRADORA;
+  });
+}
 
 export type VigaNueva = { ok: true; operacion: Operacion; id: string; viga: VigaCimentacion; centradora: boolean } | { ok: false; mensaje: string };
 
@@ -204,7 +237,7 @@ export function vigaCimentacionNueva(m: ModeloFisico, armado: ArmadoProyecto | u
   const zs = armado?.zapatas ?? {};
   // La que ya la declara; si no, la primera excéntrica que admite otra
   const declarada = zs[p]?.centradoras?.includes(q) ? p : zs[q]?.centradoras?.includes(p) ? q : null;
-  const nueva = declarada || t.centradora === false ? null : admiteCentradora(zs[p]) ? p : admiteCentradora(zs[q]) ? q : null;
+  const nueva = declarada || t.centradora === false ? null : admiteCentradora(m, zs[p], p, q) ? p : admiteCentradora(m, zs[q], q, p) ? q : null;
   const de = declarada ?? nueva ?? p;
   const a = de === p ? q : p;
   const viga: VigaCimentacion = { de, a, ...(t.seccion ? { b: t.seccion.b, h: t.seccion.h } : {}) };

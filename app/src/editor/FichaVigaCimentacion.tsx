@@ -12,7 +12,7 @@
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { textoArmadoViga } from "../../../src/comprobaciones/armado.ts";
-import { esCentradora, geometriaVigaCimentacion, leerIdVigaCimentacion, operacionVigasCimentacion, ponerCentradora, quitarVigasCimentacion, vigaCimentacionCambiada, type VigaCimentacion } from "../../../src/editor/vigasCimentacion.ts";
+import { geometriaVigaCimentacion, sentidoCentradora, leerIdVigaCimentacion, operacionVigasCimentacion, ponerCentradora, quitarVigasCimentacion, vigaCimentacionCambiada, type VigaCimentacion } from "../../../src/editor/vigasCimentacion.ts";
 import { IcVigaCimentacion } from "../armazon/iconos.tsx";
 import { Cabecera, Seccion } from "../componentes/comunes.tsx";
 import { useVisor } from "../contexto.ts";
@@ -57,7 +57,8 @@ export function FichaVigasCimentacion({ ids }: { ids: string[] }) {
   const id = vigas[0]!;
   const v = armado!.vigasCimentacion![id]!;
   const g = geometriaVigaCimentacion(m, armado, id);
-  const centradora = esCentradora(armado, v);
+  const sentido = sentidoCentradora(armado, v);
+  const centradora = sentido !== null;
   const cambiar = (c: Partial<VigaCimentacion>, etiqueta: string) => {
     const r = vigaCimentacionCambiada(v, c);
     if (!r.ok) return setError(r.mensaje);
@@ -92,7 +93,7 @@ export function FichaVigasCimentacion({ ids }: { ids: string[] }) {
         <div className="py-1">
           <label className="campo">
             <span title="La centradora se lleva la excentricidad de una zapata de medianera o de esquina hasta el pilar interior; la de atado sólo une las dos zapatas.">Tipo</span>
-            <select className="sel w-full" value={centradora ? v.de : ""} onChange={(x) => ponerTipo(x.target.value || null)}>
+            <select className="sel w-full" value={sentido?.[0] ?? ""} onChange={(x) => ponerTipo(x.target.value || null)}>
               <option value="">De atado</option>
               {[v.de, v.a].map((p) => (
                 <option key={p} value={p} disabled={!excentrica(p)}>
@@ -102,7 +103,7 @@ export function FichaVigasCimentacion({ ids }: { ids: string[] }) {
               ))}
             </select>
           </label>
-          <p className="nota">{centradora ? `Lleva al pilar ${v.a} la excentricidad de la zapata de ${v.de}; la zapata de ${v.a} se comprueba también con lo que la viga le descarga.` : "Une las dos zapatas. Con sismo, lleva el axil de atado: la mayor fuerza horizontal de la base de sus pilares."}</p>
+          <p className="nota">{sentido ? `Lleva al pilar ${sentido[1]} la excentricidad de la zapata de ${sentido[0]}; la zapata de ${sentido[1]} se comprueba también con lo que la viga le descarga.` : "Une las dos zapatas. Con sismo, lleva el axil de atado: la mayor fuerza horizontal de la base de sus pilares."}</p>
         </div>
       </Seccion>
       <Seccion titulo="Sección" valor={v.b !== undefined && v.h !== undefined ? `${fmt(v.b, 2)} × ${fmt(v.h, 2)} m` : "la propone Comprobación"}>
