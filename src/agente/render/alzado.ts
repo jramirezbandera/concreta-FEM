@@ -326,14 +326,14 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
     const zp = cotaDe(c.planta);
     if (zp === null) continue;
     const z = zp + c.desnivel;
-    // LI: una losa inclinada, cortada por su plano (su canto, en perpendicular: e/cos θ en vertical)
-    const pl = c.estilo === "losa-cortada" ? inc.plano(c.id) : undefined;
+    // LI: una losa o un paño inclinados, cortados por su plano (su canto, en perpendicular: e/cos θ en vertical)
+    const pl = inc.plano(c.id);
     if (pl) {
       for (const [a, b] of intervalosRecta(c.anillos, plano.desde, dir)) {
         const zen = (s: number) => inc.cotaLosa(c.id, plano.desde[0] + s * dir[0], plano.desde[1] + s * dir[1]) ?? z;
         const [za, zb] = [zen(a), zen(b)];
         const ev = c.espesor / pl.cos;
-        if (modo === "alambrico") poner({ tipo: "linea", puntos: [[a, za], [b, zb]], estilo: "losa-alambrico", objeto: c.id });
+        if (modo === "alambrico") poner({ tipo: "linea", puntos: [[a, za], [b, zb]], estilo: c.estilo === "losa-cortada" ? "losa-alambrico" : "pano-alambrico", objeto: c.id });
         else poner({ tipo: "poligono", anillos: [[[a, za - ev], [b, zb - ev], [b, zb], [a, za]]], estilo: c.estilo, objeto: c.id });
         const pend = Math.abs(zb - za) / (b - a || 1);
         if (pend > 1e-9)

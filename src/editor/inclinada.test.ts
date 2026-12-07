@@ -43,8 +43,9 @@ describe("las losas inclinadas en el editor (LI4)", () => {
     const mal = tabla.objeto({ ...fA, plano: "0 0" }, ctx);
     expect(mal.ok).toBe(false);
     expect(!mal.ok && mal.errores[0]!.columna).toBe("plano");
-    // no aplica a un unidireccional ni a una losa de cimentación
-    expect(tabla.aplica!("plano", { ...fA, tipo: "unidireccional" })).toBe(false);
+    // aplica también a un unidireccional (LI5); no a una losa de cimentación
+    expect(tabla.aplica!("plano", { ...fA, tipo: "unidireccional" })).toBe(true);
+    expect(tabla.aplica!("plano", { ...fA, tipo: "cimentación" })).toBe(false);
     expect(tabla.aplica!("plano", fA)).toBe(true);
     expect(tabla.objeto({ ...fA, tipo: "cimentación", balasto: "30000" }, ctx).ok).toBe(false);
   });

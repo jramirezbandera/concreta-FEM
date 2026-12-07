@@ -96,7 +96,7 @@ function subirPlantas(m: ModeloFisico, c: Coleccion, o: Objeto, k: number): Obje
     if (Array.isArray(n.tramos)) n.tramos = (n.tramos as { planta: string }[]).map((t) => ({ ...t, planta: subir(t.planta) }));
   }
   // LI: los puntos del plano de una losa inclinada que nombran su planta, con ella
-  if (c === "losas" && Array.isArray(n.plano)) n.plano = (n.plano as { planta?: string }[]).map((q) => (q.planta === undefined ? q : { ...q, planta: subir(q.planta) }));
+  if ((c === "losas" || c === "panos") && Array.isArray(n.plano)) n.plano = (n.plano as { planta?: string }[]).map((q) => (q.planta === undefined ? q : { ...q, planta: subir(q.planta) }));
   if (c === "barras") {
     const b = o as unknown as Barra;
     n.inicio = { ...b.inicio, planta: subir(b.inicio.planta) };
@@ -422,7 +422,14 @@ function transformado(m: ModeloFisico, tr: Transformador, c: Coleccion, o: Objet
     }
     case "panos": {
       const huecos = anillos(o.huecos as Vec2[][] | undefined);
-      return { ...o, contorno: linea(o.contorno as Vec2[]), ...(huecos ? { huecos } : {}), ...(gira ? { direccion: direccion(o.direccion as number) } : {}) };
+      // LI5: el plano de un paño inclinado va con él
+      const plano = Array.isArray(o.plano)
+        ? (o.plano as { x: number; y: number }[]).map((q) => {
+            const p = tr.punto([q.x, q.y]);
+            return { ...q, x: p[0], y: p[1] };
+          })
+        : undefined;
+      return { ...o, contorno: linea(o.contorno as Vec2[]), ...(huecos ? { huecos } : {}), ...(plano ? { plano } : {}), ...(gira ? { direccion: direccion(o.direccion as number) } : {}) };
     }
     case "bandas":
     case "ejes":

@@ -2428,6 +2428,42 @@
           "type": "number",
           "description": "Desnivel de la cara superior del paño respecto a la cota de su planta, m (negativo, más bajo;\npor defecto, 0): una terraza más baja o una losa enrasada por abajo con otra más gruesa (fase DN,\n`docs/fem3d/desniveles.md`). Los nudos siguen en el plano de la planta (DN-a): cambian lo que\nocupa el nudo de cada pilar (ZR1), la cota de las vigas que toca y el dibujo. Dos forjados con\ndesniveles distintos que comparten un lado sin solapar en canto necesitan una viga, un muro o un\napoyo lineal en él (DN-b)."
         },
+        "plano": {
+          "anyOf": [
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/PuntoPlano"
+                },
+                {
+                  "$ref": "#/$defs/PuntoPlano"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/PuntoPlano"
+                },
+                {
+                  "$ref": "#/$defs/PuntoPlano"
+                },
+                {
+                  "$ref": "#/$defs/PuntoPlano"
+                }
+              ],
+              "items": false,
+              "minItems": 3,
+              "maxItems": 3
+            }
+          ],
+          "description": "Paño inclinado (fase LI5, LI-h; `docs/fem3d/losas-inclinadas.md` §13): el plano de su cara superior,\ncomo en una losa (`Losa.plano`: dos puntos, la línea de máxima pendiente, o tres). Sus viguetas son\nbarras inclinadas, con sus nudos en la cota del plano y fuera del diafragma rígido (LI-a); su peso y\nsus cargas, por superficie real o en proyección, como en una losa inclinada. Sin `desnivel`. No puede\nbajar hasta la planta de debajo (no hay rampas de viguetas)."
+        },
         "bovedilla": {
           "enum": [
             "ceramica",

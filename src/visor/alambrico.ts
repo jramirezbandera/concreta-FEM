@@ -127,7 +127,7 @@ export function alambrico(f: ModeloFisico): Alambrico {
       const zp = i === undefined ? null : cotas[i];
       if (i === undefined || zp === null || zp === undefined) continue;
       const z0 = zp + (l.desnivel ?? 0);
-      const pl = tipo === "losa" ? inc.plano(l.id) : undefined;
+      const pl = inc.plano(l.id);
       const z = pl ? (q: Vec2) => inc.cotaLosa(l.id, q[0], q[1]) ?? z0 : z0;
       nuevo(l.id, tipo);
       anillo(l.contorno, z, i);

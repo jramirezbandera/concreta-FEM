@@ -394,3 +394,90 @@ Un solo ayudante, `inclinacionFisico(f)` (`src/compilador/inclinacion.ts`), da d
 - Copiar una losa inclinada a otra planta deja los puntos que nombran una planta en la que nombraban.
 - La bajada tributaria de A3 con rampas (LI2-4) y `fem render` de mapas en planta, sin cambios.
 - La comprobación con axil (LI5).
+
+## 12. LI5, hecho (2026-12-07): la comprobación con la tracción de membrana (LI-i)
+
+Una losa inclinada ya no queda «sin comprobar»: `fem comprobar`, `fem armar` y Comprobación la comprueban y la arman con su tracción de membrana. Sin losas inclinadas, los mismos bits (las referencias congeladas de CO3, CO4 y LI3, idénticas).
+
+### 12.1 Lo que hay
+
+- **El rasante de las franjas** (`esfuerzosFranjas.ts`): cada estación de una losa inclinada da, además de su axil, el rasante de membrana de su corte (`rasantes`, kN/m por caso), de los mismos cortes que el momento y el axil (fuerzas nodales en las caras y los apoyos, campos en las de paso).
+- **Las demandas por combinación** (`EsfuerzosFranjas.porCombinacion`, `Consultas.demandasFranjaLosa`): de cada estación y cada combinación, el momento de Wood–Armer de cada cara, el axil n y la **tracción de dimensionado n + |nxy|** (la de una malla ortogonal en tensión plana, CE Anejo 19, anejo F); con el sismo del programa, los signos pésimos (VS-o).
+- **`demandas/losas.ts`:** cada estación lleva `axil`: la frontera de los pares (M de la cara, tracción) que pueden mandar, como en los muros (MU3), la mayor tracción y la mayor compresión de ELU con su combinación, y la tracción de la ELS cuasipermanente.
+- **`comprobar/losas.ts`:**
+  - **macizas y ábacos:** la fila de flexión de cada cara es «Flexión con la tracción de membrana: MEd ≤ MRd(N)», con la sección exacta de los muros (`capacidadFranja`: cada capa a su profundidad) y todos los pares de la frontera; además N ≤ As·fyd;
+  - **nervios de un reticular (sección en T):** el momento equivalente MEd + N·h/2 contra el MRd del módulo de forjados. Es una cota: con la tracción T en las barras y el brazo z, T·z = M + N·(h/2 − a) ≤ M + N·h/2;
+  - **cortante sin cercos:** VRd,c − 0,15·σt·b·d, con σt = N/Ac de la combinación del cortante (§6.2.2), estación a estación;
+  - **fisuración:** con Mcp + Ncp·h/2;
+  - **la compresión no se cuenta a favor** (entra como 0). Si pasa del 10 % de fcd·Ac (`COMPRESION_RELEVANTE`), la losa queda **pendiente**: «trabaja como un muro, y su pandeo no se comprueba».
+- **Proponer** (`armar/losas.ts`): sin cambios; las zonas que no cumplen con la tracción piden refuerzo como las de flexión.
+- **App y skill:** la nota de la ficha de la franja y los convenios de la skill dicen lo que se comprueba.
+
+### 12.2 Validación
+
+- `src/comprobaciones/losasInclinadas.test.ts` (9 pruebas): la sección con tracción frente a un bloque rectangular escrito aparte (≤ 1,5 %); la regla de los nervios, cota de la exacta; las demandas son la frontera de todos los pares de todas las combinaciones; las filas de flexión, por fuerza bruta combinación a combinación; la rebaja del cortante; la fisuración; la guarda de la compresión; lo propuesto cumple y el armado de la misma cubierta horizontal no; el reticular.
+- `src/compilador/franjas-li.test.ts`: el rasante de un faldón con carga según la horizontal frente al de la viga (V = p·sen θ·(b/2 − y), ≤ 3 %), `porCombinacion` frente a la cuenta a mano, y nada en una losa horizontal.
+- Referencia congelada (`validacion/li/congelar-li5.ts`, `src/comprobaciones/congelado-li5.test.ts`): la cubierta a dos aguas al 30 % maciza, con vigas y reticular.
+
+### 12.3 Lo medido (`validacion/li/comprobacion.ts`, `out_comprobacion.txt`)
+
+La losa A de la cubierta de §3 con peso propio, 1,5 kN/m² de cargas muertas y 1 de uso, propuesta y comprobada:
+
+| Cubierta | Tracción máx. (kN/m) | Compresión máx. | Refuerzos (kg) | Cumple |
+|---|---|---|---|---|
+| dos aguas, horizontal | 0 | 0 | 12 (195) | sí |
+| dos aguas, 10 % | 442 | 242 | 11 (356) | sí |
+| dos aguas, 30 % | 429 | 176 | 10 (358) | sí |
+| dos aguas, 60 % | 287 | 124 | 9 (264) | sí |
+| con vigas, horizontal | 0 | 0 | 5 (36) | sí |
+| con vigas, 30 % | 232 | 143 | 3 (93) | sí |
+| cuatro aguas, 30 % | 1 526 | 181 | 13 (272) | sí |
+| reticular, horizontal | 0 | 0 | 8 (153) y 12 zonas de cercos | sí |
+| reticular, 30 % | 481 | 115 | 15 (187) y 8 zonas de cercos | sí |
+
+La tracción manda en la cara superior junto al pilar de cumbrera: el acero de los refuerzos casi se dobla (195 → 358 kg) aunque el momento de esa cara baja con la pendiente (§3.2). En la de cuatro aguas, los 1 526 kN/m son del metro del pilar central.
+
+### 12.4 Decisiones de Claude, por confirmar por el usuario
+
+- **LI5-a:** la tracción de dimensionado es n + |nxy| en cada dirección de armado (las franjas van según la pendiente y según la horizontal).
+- **LI5-b:** la compresión no se cuenta a favor, y por encima del 10 % de fcd·Ac la losa queda pendiente (no se comprueba el pandeo de una losa que trabaja como lámina comprimida).
+- **LI5-c:** en los nervios de un reticular, el momento equivalente MEd + N·h/2 (del lado seguro), no la sección exacta.
+- **LI5-d:** el cortante con cercos (nervios, ábacos y macizas con cercos) sigue con las filas del módulo, sin la tracción.
+- **LI5-e:** el momento y la tracción de cada par son los de la misma combinación (con el sismo, sus pésimos), no el mayor momento con la mayor tracción.
+
+### 12.5 Hallazgos y lo que no está
+
+- **LI5-1 (para los muros, sin tocar):** en la fisuración de las franjas de los muros (MU3-e) el momento equivalente toma n·(d − t/2); la cuenta exacta respecto a las barras es algo mayor. Por mirar: puede quedar poco del lado inseguro.
+- **LI5-2 (previo, de LI1):** el peso propio esperado de la revisión (A3) no cuenta lo que crecen los pilares de la cumbrera ni las vigas que suben: del 1 al 2 % por debajo del calculado en la cubierta de §3 (su umbral es el 10 %).
+- El punzonamiento de una losa inclinada sigue como el de una horizontal (sin la componente del axil del pilar en el plano de la losa).
+- La flecha de las losas, la rampa de más de una planta y el viento con los coeficientes de cubierta, como en §10.6.
+
+## 13. LI5, hecho (2026-12-07): los paños de viguetas inclinados (LI-h)
+
+Sin `plano` en los paños, la salida de antes bit a bit (sin cambio de versión del compilador).
+
+### 13.1 Lo que hay
+
+- **Modelo:** `PanoUnidireccional.plano`, como el de una losa (dos o tres puntos). Un paño no puede ser una rampa (si baja hasta la planta de debajo, `losa/rampa-fuera-de-plantas`) ni llevar `desnivel` con el plano.
+- **Compilador:** el paño se compila en planta, como siempre (rectas comunes, viguetas de apoyo a apoyo, reparto por la palanca), y se registra como un faldón más de `Inclinacion` (`Inclinacion.pano(i)`): la pasada final de LI1 sube sus nudos, y con ellos las vigas, los pilares y los muros que toca. Sus nudos quedan fuera del diafragma rígido (LI-a). El peso propio va por superficie real (pp/cos θ) y las cargas de superficie, con `medida` (LI-c). Los planos de dos forjados (losa o paño) que comparten un lado tienen que casar. El viento del programa trata los paños inclinados como faldones; el sismo, como en §10.4.
+- **Fuera del compilador:** `inclinacionFisico` da el plano de los paños; el sólido (las viguetas, con la cara de arriba en el plano), el alámbrico, el alzado («A 30 %») y las cargas dibujadas van en su cota; la columna «plano» vale en un unidireccional, y «medida» se enseña con un paño inclinado; Mover, Girar, Simetría, Estirar y las referencias llevan el plano; `fem resumen` da `pendiente` y `m2Reales`; el peso esperado de A3 va por superficie real; la skill.
+
+### 13.2 Validación
+
+- `src/compilador/viguetasInclinadas.test.ts` (14 pruebas):
+  - **oráculo analítico:** un paño de 6 × 3 m al 40 % con las viguetas empotradas en sus dos extremos. La del centro es una biempotrada inclinada: cortante W·cos θ/2, axil ±W·sen θ/2 y momento W·cos θ·Lr/12, a 1e-8, con el peso propio y la carga muerta (superficie real) y la nieve (proyección);
+  - la cubierta a dos aguas de viguetas al 30 %, según la pendiente y según la horizontal: nudos en su plano, sin diafragma, la resultante de cada caso con la superficie real y la carga de una vigueta interior;
+  - el peso esperado de A3 frente al calculado; el plano horizontal da el modelo de siempre, byte a byte; girada 90° y trasladada, las mismas reacciones; un paño y una losa que comparten la cumbrera; los errores; el viento y el sismo del programa.
+- `src/visor/viguetasInclinadas.test.ts`: el dibujo, el editor y el resumen. Cuatro entradas en el catálogo de no válidos de C4.
+- Referencia congelada: los dos paños de `congelado-li5.json`.
+
+### 13.3 Simplificaciones, por confirmar por el usuario
+
+- **LI5-f:** el intereje se mide en planta. Con las viguetas según la horizontal, la separación real es intereje/cos θ; la carga de cada una es la de su banda en planta, exacta.
+- **LI5-g:** la sección de la vigueta va con su eje fuerte en el plano vertical (no girada con el faldón) cuando corre según la horizontal.
+- **LI5-h:** lo que el paño ya pesa en la mitad del ancho de la viga (AU-4) se descuenta sin el 1/cos θ: la viga pesa algo de más, del lado seguro.
+- La bajada tributaria de A3 no cuenta el 1/cos θ.
+
+## 14. La sombra (LI-j), sin hacer
+
+Hacen falta los modelos de CYPECAD del usuario: una cubierta inclinada (mejor a dos aguas, de losa y de viguetas) y una rampa, con sus listados de esfuerzos y de armado.

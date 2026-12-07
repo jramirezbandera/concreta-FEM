@@ -340,7 +340,7 @@ function DetalleFranja({ d, varias, base }: { d: DatosFranja; varias: boolean; b
         )}
         {inclinada && (
           <p className="nota">
-            Losa inclinada: los momentos van por metro real de ancho y N es el axil de la franja en kN/m (tracción positiva), que no es concomitante con los momentos. La losa todavía no se comprueba con su axil.
+            Losa inclinada: los momentos van por metro real de ancho y N es el axil de la franja en kN/m (tracción positiva), que no es concomitante con los momentos. En Comprobación, la losa se comprueba con su tracción de membrana; su compresión no se cuenta a favor.
           </p>
         )}
         {reticular && (

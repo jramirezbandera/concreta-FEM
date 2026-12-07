@@ -203,6 +203,45 @@ describe("LI3: franjas a través de la pendiente, el faldón que salva la luz en
       });
     });
   });
+
+  it("LI5: el rasante de membrana, el cortante de la flexión en su plano (≤ 3 %), y los pares M–N por combinación", () => {
+    const { casos, ef } = resolver(f, { tamanoMalla: 0.25 });
+    const fr = ef.franjas("F").filter((x) => x.direccion === 2);
+    const es = fr.map((x) => ef.estaciones(x.id)!.estaciones.filter((e) => e.valido && e.s > 1 && e.s < b - 1));
+    casos.forEach((_, k) => {
+      // La componente de la carga en el plano de la losa, p·sen θ por m² real, baja a los apoyos como un
+      // cortante en su plano: V = p·sen θ·ar·(b/2 − y). Por metro de ancho, V/ar (el mismo en las dos
+      // mitades: la ley parabólica es simétrica)
+      const max = (pr[k]! * sen * b) / 2;
+      for (const ee of es)
+        for (const e of ee) {
+          const v = pr[k]! * sen * (b / 2 - e.s);
+          expect(Math.abs(Math.abs(e.rasantes![k]!) - Math.abs(v))).toBeLessThan(0.03 * max);
+        }
+    });
+    // Combinación a combinación: Wood–Armer con los medios y n + |nxy|, a mano
+    const combos = [[1, 0, 0], [1.35, 1.5, 1.35], [1, 0, -0.2]];
+    const d = ef.porCombinacion(fr[0]!.id, combos)!;
+    const todas = ef.estaciones(fr[0]!.id)!.estaciones;
+    expect(d.length).toBe(todas.length);
+    todas.forEach((e, i) => {
+      if (!e.valido) return expect(d[i]!.valido).toBe(false);
+      combos.forEach((c, j) => {
+        const suma = (v: Float64Array, n: number, a: number) => c.reduce((x, fk, k) => x + fk * v[n * k + a]!, 0);
+        const [mx, my, mxy] = [suma(e.medios, 3, 0), suma(e.medios, 3, 1), suma(e.medios, 3, 2)];
+        const n = suma(e.axiles!, 1, 0);
+        expect(d[i]!.n[j]).toBeCloseTo(n, 9);
+        expect(d[i]!.nMin[j]).toBeCloseTo(n, 9);
+        expect(d[i]!.traccion[j]).toBeCloseTo(n + Math.abs(suma(e.rasantes!, 1, 0)), 9);
+        // Wood–Armer de la armadura de la franja (m*x): con |mxy| ≤ |my| del signo contrario, mx ± |mxy|
+        expect(d[i]!.inferior[j]!).toBeGreaterThanOrEqual(Math.max(0, mx) - 1e-9);
+        expect(d[i]!.superior[j]!).toBeGreaterThanOrEqual(Math.max(0, -mx) - 1e-9);
+        expect(d[i]!.inferior[j]! + d[i]!.superior[j]!).toBeLessThanOrEqual(Math.abs(mx) + 2 * Math.abs(mxy) + (mxy * mxy) / Math.max(Math.abs(my), 1e-12) + 1e-9);
+      });
+    });
+    // La horizontal no tiene pares
+    expect(resolver(cubierta({}), { tamanoMalla: 0.75 }).ef.porCombinacion("A:X7", combos)).toBeNull();
+  });
 });
 
 describe("LI3: una cubierta a dos aguas sobre pilares", () => {

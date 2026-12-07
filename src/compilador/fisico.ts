@@ -545,6 +545,14 @@ export interface PanoUnidireccional {
    * apoyo lineal en él (DN-b).
    */
   desnivel?: number;
+  /**
+   * Paño inclinado (fase LI5, LI-h; `docs/fem3d/losas-inclinadas.md` §13): el plano de su cara superior,
+   * como en una losa (`Losa.plano`: dos puntos, la línea de máxima pendiente, o tres). Sus viguetas son
+   * barras inclinadas, con sus nudos en la cota del plano y fuera del diafragma rígido (LI-a); su peso y
+   * sus cargas, por superficie real o en proyección, como en una losa inclinada. Sin `desnivel`. No puede
+   * bajar hasta la planta de debajo (no hay rampas de viguetas).
+   */
+  plano?: Losa["plano"];
   /** Bovedilla, para el peso sin `pp`. Por defecto, "hormigon". */
   bovedilla?: "hormigon" | "ceramica" | "poliestireno";
   /** El relleno entre viguetas dado por el usuario: sustituye al estimado de la `bovedilla`. Un `pp` escrito manda. */

@@ -1,17 +1,19 @@
 Criterio 5 · edificio reticular de V2 (C4: 7 plantas, 80 pilares, reticular con ábacos)
-  abierto y calculado en 13.2 s
-BIEN  escribir el intereje de una losa: el dibujo de la versión nueva sale en 0.34 s (≤ 1,5 s)
-  escribir el intereje de una losa: los diagnósticos, tras compilar, en 6.68 s (información)
-BIEN  escribir una celda: tareas largas > 50 ms en el hilo principal: 0 (máx. 0 ms)
-    fotograma t=-10 ms: 95 ms (estilos y layout 4, render 21)
-      script 7 ms (estilos forzados 0) user-callback TimerHandler:setTimeout @:-1
-      script 24 ms (estilos forzados 0) user-callback VoidFunction @index-CtYWEf_e.js:160621
-      script 38 ms (estilos forzados 20) user-callback TimerHandler:setTimeout @:-1
-      script 14 ms (estilos forzados 0) user-callback FrameRequestCallback @index-CtYWEf_e.js:1837840
-    fotograma t=117 ms: 71 ms (estilos y layout 0, render 0)
+  abierto y calculado en 14.8 s
+BIEN  escribir el intereje de una losa: el dibujo de la versión nueva sale en 0.49 s (≤ 1,5 s)
+  escribir el intereje de una losa: los diagnósticos, tras compilar, en 8.08 s (información)
+FALLA escribir una celda: tareas largas > 50 ms en el hilo principal: 1 (máx. 53 ms)
+    tarea larga t=31 ms: 53 ms (unknown window)
+    fotograma t=-4 ms: 80 ms (estilos y layout 5, render 44)
+      script 30 ms (estilos forzados 0) user-callback VoidFunction @index-DmfbZ-dC.js:160646
+      script 22 ms (estilos forzados 22) user-callback FrameRequestCallback @index-DmfbZ-dC.js:1325679
+      script 16 ms (estilos forzados 0) user-callback FrameRequestCallback @index-DmfbZ-dC.js:1966383
+    fotograma t=85 ms: 84 ms (estilos y layout 1, render 16)
+      script 21 ms (estilos forzados 0) user-callback TimerHandler:setTimeout @:-1
+      script 14 ms (estilos forzados 0) user-callback FrameRequestCallback @index-DmfbZ-dC.js:1966383
 BIEN  pegar 80 filas: entran todas
-BIEN  pegar 80 filas: el dibujo sale en 0.30 s (≤ 1,5 s)
-  pegar 80 filas: los diagnósticos, tras compilar, en 6.52 s (información)
+BIEN  pegar 80 filas: el dibujo sale en 0.37 s (≤ 1,5 s)
+  pegar 80 filas: los diagnósticos, tras compilar, en 7.91 s (información)
 BIEN  pegar 80 filas: tareas largas > 50 ms: 0 (máx. 0 ms)
 
-Todo bien
+1 comprobaciones fallan

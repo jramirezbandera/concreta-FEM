@@ -730,7 +730,7 @@ const PROPIAS: Readonly<Record<TipoForjado, readonly string[]>> = {
   maciza: ["espesor", "material", "plano"],
   cimentacion: ["espesor", "material", "balasto", "horizontal", "tension"],
   reticular: ["espesor", "material", "plano", "intereje", ...DEL_RETICULAR, "relleno"],
-  unidireccional: ["intereje", "seccion", "bovedilla", "relleno"],
+  unidireccional: ["plano", "intereje", "seccion", "bovedilla", "relleno"],
 };
 
 /**
@@ -930,8 +930,8 @@ const forjados: DefTabla = {
       nombre: "Plano inclinado",
       unidad: "m",
       ayuda:
-        "una cubierta inclinada o una rampa: dos puntos de la línea de máxima pendiente, o tres puntos cualesquiera, cada uno «x y dz» (dz, lo que sube su cara superior sobre la cota de la planta; sin él, en la cota), separados por «;». Un punto en otra planta, con «@»: «0 0 @N1». Ejemplo, un faldón que sube 1,80 m en 6 m: «0 0; 6 0 1,8». Una rampa baja hasta la cota de la planta de debajo. El contorno sigue siendo su proyección en planta, y la dirección (eje 1) va según la pendiente o según la horizontal",
-      defecto: (f) => (tipoFila(f) === "maciza" || tipoFila(f) === "reticular" || tipoFila(f) === "" ? "horizontal" : undefined),
+        "una cubierta inclinada o una rampa: dos puntos de la línea de máxima pendiente, o tres puntos cualesquiera, cada uno «x y dz» (dz, lo que sube su cara superior sobre la cota de la planta; sin él, en la cota), separados por «;». Un punto en otra planta, con «@»: «0 0 @N1». Ejemplo, un faldón que sube 1,80 m en 6 m: «0 0; 6 0 1,8». Una rampa (sólo una losa, no un unidireccional) baja hasta la cota de la planta de debajo. El contorno sigue siendo su proyección en planta, y la dirección (eje 1) va según la pendiente o según la horizontal",
+      defecto: (f) => (tipoFila(f) !== "cimentacion" ? "horizontal" : undefined),
     },
     { clave: "material", titulo: "material", ayuda: "maciza y reticular; vacío en un unidireccional", opciones: materiales_("ninguno: unidireccional"), referencia: "materiales" },
     {
@@ -1000,7 +1000,7 @@ const forjados: DefTabla = {
         huecos: p.huecos?.length ? textoPoligonos(p.huecos) : "",
         espesor: "",
         desnivel: n(p.desnivel),
-        plano: "",
+        plano: p.plano ? textoPlano(p.plano) : "",
         material: "",
         pp: n(p.pp),
         direccion: n(p.direccion),
@@ -1070,9 +1070,14 @@ const forjados: DefTabla = {
     const relleno = rl && typeof rl === "object" ? (!conPp && typeof pr === "object" ? { ...rl, procedencia: pr } : rl) : undefined;
     if (tipo !== "cimentacion") L.vacias(DE_CIMENTACION, tipo === "unidireccional" ? "a un unidireccional" : `a una losa ${tipo}`);
     if (tipo === "unidireccional") {
-      L.vacias(["espesor", "material", "plano", ...DEL_RETICULAR], "a un unidireccional");
+      L.vacias(["espesor", "material", ...DEL_RETICULAR], "a un unidireccional");
+      // LI5: el plano de un paño de viguetas inclinado
+      const tplU = L.texto("plano");
+      const planoU = tplU === undefined ? undefined : leerPlano(tplU);
+      if (typeof planoU === "string") L.errores.push({ columna: "plano", mensaje: planoU });
       const r = resultado(L, {
         ...comun,
+        plano: typeof planoU === "object" ? planoU : undefined,
         direccion: L.numero("direccion", { obligatorio: true }),
         intereje: L.longitud("intereje", { obligatorio: true, max: LONGITUD_MAXIMA.intereje }),
         seccion: L.texto("seccion", { obligatorio: true }),
@@ -1450,7 +1455,7 @@ const cargas: DefTabla = {
     { clave: "p0", titulo: "p0", unidad: "kN/m²", ayuda: "presión del terreno en z0" },
     { clave: "p1", titulo: "p1", unidad: "kN/m²", ayuda: "presión del terreno en z1" },
   ],
-  sobra: (clave, ctx) => clave === "medida" && !(ctx.modelo.losas ?? []).some((l) => l.plano !== undefined),
+  sobra: (clave, ctx) => clave === "medida" && ![...(ctx.modelo.losas ?? []), ...(ctx.modelo.panos ?? [])].some((l) => l.plano !== undefined),
   aplica(clave, f) {
     const propias = PROPIAS_CARGA[tipoCarga(f)];
     return !propias || !(CARGA as readonly string[]).includes(clave) || (propias as readonly string[]).includes(clave);

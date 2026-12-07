@@ -1125,7 +1125,7 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
 
 /**
  * Fase LI: lleva cada pieza a donde la dejan las losas inclinadas, como `inclinarModelo` con los nudos.
- * - Una losa con plano: su cara superior, en el plano, y su canto e medido en perpendicular (e/cos θ
+ * - Una losa o un paño de viguetas con plano: su cara superior, en el plano, y su canto e medido en perpendicular (e/cos θ
  *   en vertical): el volumen es el de su superficie real por su canto.
  * - Las vigas y los apoyos de la planta, cada vértice lo que sube su punto.
  * - La cabeza de pilares y muros, lo que sube su eje (el muro, cada punto) en la planta de la cabeza;
@@ -1133,14 +1133,14 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
  * - Los extremos de una barra entre niveles, lo que sube cada uno.
  */
 function inclinarPiezas(f: ModeloFisico, inc: InclinacionFisico, piezas: PiezaSolida[], cotas: readonly (number | null)[]): void {
-  const losa = new Map((f.losas ?? []).map((l) => [l.id, l]));
+  const losa = new Map<string, { desnivel?: number }>([...(f.losas ?? []), ...(f.panos ?? [])].map((l) => [l.id, l]));
   const barra = new Map((f.barras ?? []).map((b) => [b.id, b]));
   const indice = new Map((f.plantas ?? []).map((p, i) => [p.id, i]));
   for (const pz of piezas) {
     let mover: ((q: Vec3) => number) | null = null;
     const k = pz.planta;
     const zk = cotas[k] ?? null;
-    if (pz.tipo === "losa") {
+    if (pz.tipo === "losa" || pz.tipo === "pano") {
       const pl = inc.plano(pz.id);
       const l = losa.get(pz.id);
       if (!pl || !l || zk === null) continue;

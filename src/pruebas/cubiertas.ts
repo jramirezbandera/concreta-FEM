@@ -134,6 +134,35 @@ export function piramide(p = 0.3, vigas = false): ModeloFisico {
   };
 }
 
+/** Intereje y peso propio de los paños de `cubiertaViguetas`. */
+export const [INTEREJE, PP_PANO] = [0.75, 3.5];
+
+/**
+ * LI5 (LI-h): la cubierta a dos aguas con vigas, de viguetas: dos paños unidireccionales (25+5 a 75) en
+ * lugar de las losas, de eje a eje de las vigas, con las viguetas según la pendiente (`direccion` 0) o
+ * según la horizontal (90).
+ */
+export function cubiertaViguetas(o: OpcionesCubierta & { direccion?: number } = {}): ModeloFisico {
+  const f = cubierta({ ...o, vigas: true });
+  const { losas, ...resto } = f;
+  const cuadro = (l: Losa, x0: number, x1: number): Vec2[] => {
+    // El contorno de la losa, de eje a eje de las vigas (con el mismo giro y traslación)
+    const [a, b, c, d] = l.contorno as [Vec2, Vec2, Vec2, Vec2];
+    const en = (u: number, v: number): Vec2 => {
+      const [fu, fv] = [(u - (x0 === 0 ? -e : L)) / (x1 === L ? L + e : L + e), (v + e) / (2 * L + 2 * e)];
+      return [a[0] + fu * (b[0] - a[0]) + fv * (d[0] - a[0]), a[1] + fu * (b[1] - a[1]) + fv * (d[1] - a[1])];
+    };
+    void c;
+    return [en(x0, 0), en(x1, 0), en(x1, 2 * L), en(x0, 2 * L)];
+  };
+  return {
+    ...resto,
+    secciones: [...f.secciones, { id: "T", material: "H", forma: "T", bf: INTEREJE, hf: 0.05, bw: 0.12, h: 0.3 }],
+    panos: losas!.map((l, i) => ({ id: l.id, planta: "N1", contorno: cuadro(l, i * L, (i + 1) * L), direccion: (o.direccion ?? 0) + (o.giro ?? 0), intereje: INTEREJE, seccion: "T", pp: PP_PANO, ...(l.plano ? { plano: l.plano } : {}) })),
+    cargas: f.cargas!.map((c) => (c.tipo === "superficie" ? (({ losa, ...x }) => ({ ...x, pano: losa }))(c as typeof c & { losa: string }) : c)),
+  } as ModeloFisico;
+}
+
 /**
  * Lo que se mide de una cubierta de `cubierta()` para comparar mallas (criterio 8 de LI1): con G + CM, la
  * flecha máxima, el axil y el momento en la cabeza de los pilares de esquina (P1), de borde (P4) y central

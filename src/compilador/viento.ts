@@ -281,7 +281,7 @@ export function calcularViento(m: ModeloFisico): CalculoViento | null {
   // LI3 (LI-f): las losas inclinadas de cada planta (no las rampas, que bajan), para la altura real de
   // su cubierta: lo que sube sobre la cota de la planta es fachada de su banda
   const faldones = new Map<number, { contorno: readonly Vec2[]; plano: PlanoLosa }[]>();
-  for (const l of m.losas ?? []) {
+  for (const l of [...(m.losas ?? []), ...(m.panos ?? [])]) {
     const k = indice.get(l.planta);
     if (l.plano === undefined || k === undefined || !Array.isArray(l.contorno)) continue;
     const pl = planoDeLosa(l, (id) => (indice.has(id) ? (cotas[indice.get(id)!] ?? Number.NaN) : undefined));

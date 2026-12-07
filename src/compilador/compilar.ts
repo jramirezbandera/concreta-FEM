@@ -574,7 +574,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
   marca("mapeo");
   // LI3 (LI-f): el viento y el sismo del programa con una cubierta inclinada, que no tiene diafragma (LI-a)
   {
-    const conFaldones = ctx.plantas.filter((p) => ctx.losas.some((l) => l.plano && !l.rampa && l.losa.planta === p.id)).map((p) => p.id);
+    const conFaldones = ctx.plantas.filter((p) => ctx.losas.some((l) => l.plano && !l.rampa && l.losa.planta === p.id) || ctx.panos.some((x) => x.plano && x.pano.planta === p.id)).map((p) => p.id);
     const plantasViento = [...new Set(ctx.cargas.flatMap((c) => (cargas.enFaldones.includes(c.id) && "planta" in c ? [c.planta] : [])))];
     if (plantasViento.length)
       diag.info(
@@ -718,12 +718,15 @@ function avisarEmpujeEnDiafragma(ctx: Contexto, topo: Topologia, piezas: Piezas,
     const ids = new Set<string>();
     for (const n of d.nudos) {
       const nd = topo.nudos[n]!;
-      if (subidas[n] === 0 && inc.subida(d.k, nd.x, nd.y)) for (const l of ctx.losas) if (l.plano && l.losa.planta === ctx.plantas[d.k]!.id) ids.add(l.losa.id);
+      if (subidas[n] === 0 && inc.subida(d.k, nd.x, nd.y)) {
+        for (const l of ctx.losas) if (l.plano && l.losa.planta === ctx.plantas[d.k]!.id) ids.add(l.losa.id);
+        for (const p of ctx.panos) if (p.plano && p.k === d.k) ids.add(p.pano.id);
+      }
     }
     if (ids.size)
       diag.aviso(
         "losa/empuje-en-diafragma",
-        `En la planta ${ctx.plantas[d.k]!.id} hay losas inclinadas (${[...ids].sort().join(", ")}) unidas a un forjado horizontal con diafragma rígido: su empuje horizontal lo recoge el diafragma, y la tracción que le deja al forjado no se calcula.`,
+        `En la planta ${ctx.plantas[d.k]!.id} hay forjados inclinados (${[...ids].sort().join(", ")}) unidas a un forjado horizontal con diafragma rígido: su empuje horizontal lo recoge el diafragma, y la tracción que le deja al forjado no se calcula.`,
         [ctx.plantas[d.k]!.id, ...[...ids].sort()],
       );
   }
@@ -754,16 +757,21 @@ function estacionesReales(barras: readonly BarraP[], piezas: Record<string, numb
 /** Fase LI: la hipótesis de las losas inclinadas. */
 function hipotesisInclinacion(ctx: Contexto): string | null {
   const todas = ctx.losas.filter((l) => l.plano);
-  if (!todas.length) return null;
+  // LI5 (LI-h): los paños de viguetas inclinados
+  const panos = ctx.panos.filter((p) => p.plano);
+  const textoPanos = panos.length
+    ? `Paños inclinados (LI5): ${panos.map((p) => `${p.pano.id} (${coma(Number((100 * p.plano!.pendiente).toFixed(1)))} %)`).join(", ")}. Sus viguetas son barras inclinadas, con los nudos en la cota del plano y fuera del diafragma rígido de la planta (LI-a: sin capa de compresión en el modelo, la cubierta sólo tiene en su plano la rigidez de sus vigas y viguetas); el peso propio va por superficie real, y las cargas de superficie, por superficie real o en proyección horizontal como en las losas inclinadas (LI-c). La sección de la vigueta se calcula con su eje fuerte en el plano vertical que la contiene.`
+    : null;
+  if (!todas.length) return textoPanos;
   const rampas = todas.filter((l) => l.rampa);
   const textoRampas = rampas.length
     ? `Rampas (LI2): ${rampas.map((l) => `${l.losa.id} (${coma(Number((100 * l.plano!.pendiente).toFixed(1)))} %)`).join(", ")}. Cada una baja de su planta a la de debajo y se malla aparte: se une a las dos plantas por los lados de su contorno que están en sus cotas (con los mismos nudos que la losa de la planta, o al eje de la viga en cuyo ancho caen) y a los pilares cuya huella toca, que parte con un nudo a su altura; con lo demás que coincide con ella en planta (el borde del hueco, las vigas y los muros de sus lados) no se une. Sus nudos quedan fuera de los diafragmas, salvo los que comparte con las plantas. Las cargas de superficie le llegan si nombran su losa o son de toda la planta; el espesor, el peso y la medida de las cargas, como en las demás losas inclinadas.`
     : null;
   const ls = todas.filter((l) => !l.rampa);
-  if (!ls.length) return textoRampas;
+  if (!ls.length) return [textoRampas, textoPanos].filter(Boolean).join(" ");
   const lista = ls.map((l) => `${l.losa.id} (${coma(Number((100 * l.plano!.pendiente).toFixed(1)))} %)`).join(", ");
   const texto = `Losas inclinadas (LI): ${lista}. La malla se hace en planta y cada nudo va a la cota del plano de su losa (LI-b); sus nudos quedan fuera del diafragma rígido de la planta, salvo los que comparten con un forjado horizontal (LI-a); los pilares, las vigas y la cabeza de los muros llegan hasta el plano; el espesor se mide perpendicular a la losa y el peso propio va por superficie real (LI-e); las cargas de superficie de los casos Q y S van en proyección horizontal y las demás por superficie real, salvo que la carga diga su medida (LI-c); las lineales, por metro en planta. Las estaciones de las piezas inclinadas se miden por su longitud real.`;
-  return textoRampas ? `${texto} ${textoRampas}` : texto;
+  return [texto, textoRampas, textoPanos].filter(Boolean).join(" ");
 }
 
 const coma = (x: number) => String(x).replace(".", ",");

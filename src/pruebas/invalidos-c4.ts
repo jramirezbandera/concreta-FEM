@@ -100,6 +100,11 @@ export const CATALOGO: Caso[] = [
     "pano/contiguo-sin-apoyo",
     "F1",
   ],
+  // LI5: el plano de un paño inclinado
+  ["paño con un plano de un solo punto", (f) => (pano(f).plano = [{ x: 0, y: 0 }]), "fisico/valor-no-valido", "F1"],
+  ["paño con un plano que no es una lista", (f) => (pano(f).plano = m("inclinado")), "fisico/valor-no-valido", "F1"],
+  ["paño inclinado con desnivel", (f) => Object.assign(pano(f), { plano: [{ x: 0, y: 0 }, { x: 1, y: 0, dz: 0.1 }], desnivel: -0.1 }), "fisico/valor-no-valido", "F1"],
+  ["paño con más de 45°", (f) => (pano(f).plano = [{ x: 0, y: 0 }, { x: 1, y: 0, dz: 1.2 }]), "losa/pendiente-excesiva", "F1"],
   ["paño sin ningún apoyo", (f) => anadir(f, "panos", { id: "F3", planta: "P1", contorno: rect(20, 0, 25, 6), direccion: 0, intereje: 0.75, seccion: "T", pp: 3 }), "pano/vigueta-sin-apoyo", "F3"],
   [
     "paño sin viguetas (su única recta va por el eje de una viga)",

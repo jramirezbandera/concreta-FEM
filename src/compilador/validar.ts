@@ -77,6 +77,8 @@ export interface PanoCompilado {
   /** Dirección de las viguetas (unitaria, exacta en los múltiplos de 90°) y su normal (d girada 90°). */
   d: Vec2;
   n: Vec2;
+  /** Fase LI5: el plano de un paño inclinado. */
+  plano?: PlanoLosa;
 }
 
 /** Dirección de un ángulo en planta (grados desde +X): exacta en los múltiplos de 90°. */
@@ -981,6 +983,11 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     usaSeccion(p.id, p.seccion);
     const okDir = num(p.direccion);
     if (p.desnivel !== undefined && !num(p.desnivel)) mal(p.id, "el desnivel tiene que ser un número (m; negativo, más bajo que la cota de la planta)");
+    if (p.plano !== undefined) {
+      // Fase LI5: el plano se calcula con las cotas, más abajo; aquí, lo que no puede llevar
+      if (p.desnivel !== undefined && p.desnivel !== 0) mal(p.id, "un paño con plano no lleva desnivel: la cota va en los puntos del plano");
+      if (Array.isArray(p.plano)) for (const q of p.plano) if (typeof q?.planta === "string") usaPlanta(p.id, q.planta);
+    }
     const okS = num(p.intereje) && p.intereje > 2 * op.epsSnap;
     const okBov = p.bovedilla === undefined || (BOVEDILLAS as readonly unknown[]).includes(p.bovedilla);
     if (!okBov) mal(p.id, `la bovedilla tiene que ser ${BOVEDILLAS.map((x) => `«${x}»`).join(", ")}`);
@@ -1260,10 +1267,28 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
       } else inclinacion.faldon(k, i, lc.losa.id, lc.losa.contorno, pl);
     }
   }
+  // Fase LI5 (LI-h): los paños inclinados, faldones como las losas (sin rampas)
+  for (const [i, p] of panosC.entries()) {
+    if (p.pano.plano === undefined) continue;
+    const pl = planoDeLosa(p.pano, (id) => (planta.has(id) ? (cotas[planta.get(id)!] ?? Number.NaN) : undefined));
+    if (pl === null) continue;
+    if ("error" in pl) {
+      diag.error(pl.codigo ?? "fisico/valor-no-valido", `${p.pano.id}: ${pl.error}.`, [p.pano.id]);
+      continue;
+    }
+    const zd = p.k + 1 < cotas.length ? cotas[p.k + 1]! : Number.NaN;
+    const lo = Math.min(...p.pano.contorno.map((q) => cotaPlano(pl, q[0], q[1])));
+    if (Number.isFinite(zd) && lo <= zd + TOL_COSTURA) {
+      diag.error("losa/rampa-fuera-de-plantas", `${p.pano.id}: el paño baja hasta la planta ${plantas[p.k + 1]!.id}. Una rampa tiene que ser una losa: los paños de viguetas inclinados son de cubierta.`, [p.pano.id]);
+      continue;
+    }
+    p.plano = pl;
+    inclinacion.faldon(p.k, Inclinacion.pano(i), p.pano.id, p.pano.contorno, pl);
+  }
   if (diag.hayErrores) return null;
   if (!inclinacion.hay) inclinacion = null;
   else {
-    for (const p of panosC) inclinacion.horizontal(planta.get(p.pano.planta)!, p.pano.contorno);
+    for (const p of panosC) if (!p.plano) inclinacion.horizontal(planta.get(p.pano.planta)!, p.pano.contorno);
     for (const v of vigas) {
       const h = compiladas.get(v.seccion)!.huella;
       inclinacion.alcance(planta.get(v.planta)!, h?.tipo === "rectangulo" ? h.b : 0.3);

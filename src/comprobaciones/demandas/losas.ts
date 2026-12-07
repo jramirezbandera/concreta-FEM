@@ -25,6 +25,14 @@
  * siempre, también junto a un pilar: lo que pasa por ella va a la viga o al apoyo, no a la huella del
  * pilar, y el punzonamiento no lo ve (CO4-4). Es exacto (por fuerzas nodales).
  *
+ * **Las losas inclinadas (fase LI5, LI-i; `docs/fem3d/losas-inclinadas.md` §12).** Sus franjas llevan
+ * axil, y la armadura de cada dirección se dimensiona con el momento de Wood–Armer de su cara y la
+ * tracción de membrana n + |nxy| de la misma combinación (`Consultas.demandasFranjaLosa`; n, el axil de
+ * la franja, y nxy, el rasante de membrana de su corte: la regla de la malla ortogonal en tensión plana).
+ * De cada cara se guarda la **frontera** de sus pares (M, tracción), como en los muros
+ * (`demandas/muros.ts`), con la compresión como 0: **la compresión no se cuenta a favor** (LI5-b), y si
+ * pasa de `COMPRESION_RELEVANTE`·fcd·Ac la losa trabaja como un muro y queda pendiente.
+ *
  * El contrato, como en los pilares y las vigas: sólo se lee por `Consultas`, sin ver vectores por caso
  * ni factores. Cada fila del módulo depende de un solo esfuerzo, así que bastan sus envolventes.
  */
@@ -36,6 +44,7 @@ import { PASO_ESTACIONES, tramosFranja, trozoEn, type Franja } from "../../compi
 import type { Diagnostico } from "../../motor/diagnosticos.ts";
 import type { ArmaduraForjado } from "../armado.ts";
 import { agotar, type Paso } from "../pasos.ts";
+import { frontera, type PuntoMN } from "./muros.ts";
 import { SITUACIONES_ELU } from "./pilares.ts";
 
 /** Distancia a la cara de un pilar, en cantos de la losa, hasta la que el cortante es del punzonamiento (el perímetro crítico, a 2·d). */
@@ -46,6 +55,8 @@ export const CANTOS_PUNZONAMIENTO = 2;
  * del último nervio de un ábaco sale medio casetón de él.
  */
 export const FRACCION_ABACO = 0.5;
+/** LI5-b: compresión de una losa inclinada, en partes de fcd·Ac, desde la que trabaja como un muro (la de las vigas, CO2). */
+export const COMPRESION_RELEVANTE = 0.1;
 /** Distancia mínima entre dos apoyos de una franja para contarla como una luz, m. */
 const LUZ_MINIMA = 1;
 
@@ -87,6 +98,26 @@ export interface EstacionLosa {
   cpSuperior: number;
   /** La menor luz de su franja entre apoyos, m (para el ancho eficaz del nervio). */
   luz: number;
+  /** Fase LI5: sólo en una losa inclinada, lo del axil de su franja. */
+  axil?: AxilEstacion;
+}
+
+/** Fase LI5: el axil de una estación de una losa inclinada, por metro (kN/m; kN·m/m). */
+export interface AxilEstacion {
+  /**
+   * ELU: la frontera de pares (M de la cara, tracción de dimensionado n + |nxy| ≥ 0) de cada cara: los
+   * que pueden mandar en la flexión con tracción. La compresión entra como 0 (no se cuenta a favor).
+   */
+  inferior: PuntoMN[];
+  superior: PuntoMN[];
+  /** ELU: la mayor tracción de dimensionado (≥ 0), con su combinación ("" si no hay). */
+  traccion: number;
+  combTraccion: string;
+  /** ELU: la mayor compresión del axil (≥ 0), con su combinación. */
+  compresion: number;
+  combCompresion: string;
+  /** ELS cuasipermanente: la mayor tracción de dimensionado (≥ 0; 0 sin combinaciones de ELS). */
+  cp: number;
 }
 
 export interface DemandasDireccion {
@@ -112,7 +143,7 @@ export interface DemandasLosa {
   /** Los ábacos de un reticular, como los usa el cálculo (polígonos en planta); sin ellos, ninguno. */
   abacos: Vec2[][];
   cimentacion: boolean;
-  /** Fase LI: la losa es inclinada (lleva axil) y todavía no se comprueba. */
+  /** Fase LI: la losa es inclinada: sus estaciones llevan `axil` y la flexión se comprueba con él (LI5). */
   inclinada?: true;
   direcciones: [DemandasDireccion, DemandasDireccion];
   /** Combinaciones de ELU. */
@@ -215,6 +246,12 @@ function* calcularDemandasLosa(q: Consultas, id: string): Generator<Paso, Respue
       if (!v.valido) return v;
       const wcp = cp ? q.armadoFranja(f.id, cp.factores) : null;
       if (wcp && !wcp.valido) return wcp;
+      // Fase LI5: en una losa inclinada, los pares M–N combinación a combinación
+      const inclinada = losa.plano !== undefined && f.escala !== undefined;
+      const mn = inclinada ? q.demandasFranjaLosa(f.id, elu.valor.factores) : null;
+      if (mn && !mn.valido) return mn;
+      const mncp = inclinada && cp ? q.demandasFranjaLosa(f.id, cp.factores) : null;
+      if (mncp && !mncp.valido) return mncp;
       const es = g.valor.estaciones;
       // La menor luz entre apoyos (caras de pilares y líneas de apoyo); sin dos apoyos, el largo de la franja
       const apoyos = es.filter((e) => e.tipo !== "paso").map((e) => e.s);
@@ -228,6 +265,25 @@ function* calcularDemandasLosa(q: Consultas, id: string): Generator<Paso, Respue
       const trozos = tramosFranja({ contorno: losa.contorno, huecos: losa.huecos ?? [] }, f);
       es.forEach((e, i) => {
         if (!e.valido) return void sinValor++;
+        let axil: AxilEstacion | undefined;
+        if (mn) {
+          const dm = mn.valor[i]!;
+          const dc = mncp?.valor[i];
+          if (!dm.valido || (dc && !dc.valido)) return void sinValor++;
+          const nombres = elu.valor.nombres;
+          const puntos: { inferior: PuntoMN[]; superior: PuntoMN[] } = { inferior: [], superior: [] };
+          axil = { inferior: [], superior: [], traccion: 0, combTraccion: "", compresion: 0, combCompresion: "", cp: 0 };
+          for (let c = 0; c < nombres.length; c++) {
+            const t = Math.max(0, dm.traccion[c]!);
+            puntos.inferior.push({ m: dm.inferior[c]!, n: t, comb: nombres[c]! });
+            puntos.superior.push({ m: dm.superior[c]!, n: t, comb: nombres[c]! });
+            if (t > axil.traccion) [axil.traccion, axil.combTraccion] = [t, nombres[c]!];
+            if (-dm.nMin[c]! > axil.compresion) [axil.compresion, axil.combCompresion] = [-dm.nMin[c]!, nombres[c]!];
+          }
+          axil.inferior = frontera(puntos.inferior);
+          axil.superior = frontera(puntos.superior);
+          if (dc) for (let c = 0; c < dc.traccion.length; c++) axil.cp = Math.max(axil.cp, dc.traccion[c]!);
+        }
         const enLosa = trozoEn(trozos, e.s) ?? [f.s0, f.s1];
         const a = Math.max(i > 0 ? (es[i - 1]!.s + e.s) / 2 : f.s0, e.s - PASO_ESTACIONES, Math.min(enLosa[0], e.s));
         const b = Math.min(i + 1 < es.length ? (e.s + es[i + 1]!.s) / 2 : f.s1, e.s + PASO_ESTACIONES, Math.max(enLosa[1], e.s));
@@ -260,6 +316,7 @@ function* calcularDemandasLosa(q: Consultas, id: string): Generator<Paso, Respue
           cpInferior: xc?.inferior ?? 0,
           cpSuperior: xc?.superior ?? 0,
           luz,
+          ...(axil ? { axil } : {}),
         });
       });
     }

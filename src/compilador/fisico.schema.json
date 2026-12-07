@@ -1477,6 +1477,41 @@
         "desnivel": {
           "type": "number"
         },
+        "plano": {
+          "anyOf": [
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/PuntoPlano"
+                },
+                {
+                  "$ref": "#/$defs/PuntoPlano"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/PuntoPlano"
+                },
+                {
+                  "$ref": "#/$defs/PuntoPlano"
+                },
+                {
+                  "$ref": "#/$defs/PuntoPlano"
+                }
+              ],
+              "items": false,
+              "minItems": 3,
+              "maxItems": 3
+            }
+          ]
+        },
         "bovedilla": {
           "enum": [
             "ceramica",

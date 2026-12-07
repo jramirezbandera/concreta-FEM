@@ -49,6 +49,11 @@ export function referenciasDe(coleccion: Coleccion, o: Objeto): Referencia[] {
     case "vigas":
     case "panos":
       r.push(...ref("plantas", o.planta, "planta"), ...ref("secciones", o.seccion, "seccion"));
+      // LI5: la planta de cada punto del plano de un paño inclinado
+      if (Array.isArray(o.plano))
+        (o.plano as Record<string, unknown>[]).forEach((q, i) => {
+          for (const x of ref("plantas", q?.planta, "plano", i, "planta")) r.push(x);
+        });
       break;
     case "barras": {
       const [i, f] = [o.inicio, o.fin] as ({ planta?: unknown } | undefined)[];

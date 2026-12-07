@@ -1,0 +1,108 @@
+
+== dos aguas, horizontal (losa A): 660 estaciones; tracción máx. 0.0 kN/m, compresión máx. 0.0 kN/m
+  base: x-inf Ø12/250, x-sup Ø12/250, y-inf Ø12/250, y-sup Ø12/250
+  refuerzos: 12 (195 kg); cercos: 0; cumple: true; aprovechamiento 0.997; pendientes: —
+  x-inf/bending   0.805  A:X1 s=2.10 ELU-PT-2  Momento vano MRd ≥ Md
+  x-sup/bending   0.986  A:X7 s=5.85 ELU-PT-2  Momento apoyo MRd ≥ |M-|
+  y-inf/bending   0.690  A:Y3 s=2.10 ELU-PT-2  Momento vano MRd ≥ Md
+  y-sup/bending   0.924  A:Y1 s=5.85 ELU-PT-2  Momento apoyo MRd ≥ |M-|
+  x/shear         0.465  A:X7 s=4.35 ELU-PT-2  Cortante VEd ≤ VRd,c (sin cercos; ρl de la cara inferior)
+  y/shear         0.597  A:Y7 s=6.85 ELU-PT-2  Cortante VEd ≤ VRd,c (sin cercos; ρl de la cara superior)
+  x-sup/cracking  0.936  A:X7 s=5.85 ELS-CP  Ancho de fisura wk ≤ wmax (XC2)
+  y-sup/cracking  0.844  A:Y1 s=5.85 ELS-CP  Ancho de fisura wk ≤ wmax (XC2)
+
+== dos aguas, 10 % (losa A): 660 estaciones; tracción máx. 442.0 kN/m, compresión máx. 241.6 kN/m
+  base: x-inf Ø12/250, x-sup Ø12/250, y-inf Ø12/250, y-sup Ø12/250
+  refuerzos: 11 (356 kg); cercos: 0; cumple: true; aprovechamiento 0.998; pendientes: —
+  x-inf/bending   0.664  A:X8 s=2.10 ELU-PT-2  Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 40.0 kN/m
+  x-sup/bending   0.976  A:X7 s=5.85 ELU-PT-2  Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 442.0 kN/m
+  y-inf/bending   0.611  A:Y1 s=2.85 ELU-PT-2  Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 27.2 kN/m
+  y-sup/bending   0.987  A:Y1 s=6.15 ELU-PT-2  Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 6.8 kN/m
+  x/shear         0.523  A:X7 s=4.35 ELU-PT-2  Cortante VEd ≤ VRd,c (sin cercos; ρl de la cara inferior; con la tracción de membrana, 192.1 kN/m)
+  y/shear         0.539  A:Y7 s=6.85 ELU-PT-2  Cortante VEd ≤ VRd,c (sin cercos; ρl de la cara superior; con la tracción de membrana, 169.8 kN/m)
+  x-sup/cracking  0.998  A:X1 s=5.60 ELS-CP  Ancho de fisura wk ≤ wmax (XC2)
+  y-sup/cracking  0.970  A:Y7 s=5.85 ELS-CP  Ancho de fisura wk ≤ wmax (XC2)
+
+== dos aguas, 30 % (losa A): 660 estaciones; tracción máx. 429.1 kN/m, compresión máx. 175.9 kN/m
+  base: x-inf Ø12/250, x-sup Ø12/250, y-inf Ø12/250, y-sup Ø12/250
+  refuerzos: 10 (358 kg); cercos: 0; cumple: true; aprovechamiento 0.992; pendientes: —
+  x-inf/bending   0.688  A:X13 s=2.35 ELU-PT-2  Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 56.3 kN/m
+  x-sup/bending   0.945  A:X7 s=5.85 ELU-PT-2  Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 429.1 kN/m
+  y-inf/bending   0.578  A:Y1 s=2.85 ELU-PT-2  Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 44.1 kN/m
+  y-sup/bending   0.963  A:Y1 s=5.85 ELU-PT-2  Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 49.4 kN/m
+  x/shear         0.348  A:X7 s=4.35 ELU-PT-2  Cortante VEd ≤ VRd,c (sin cercos; ρl de la cara inferior; con la tracción de membrana, 142.3 kN/m)
+  y/shear         0.405  A:Y1 s=6.85 ELU-PT-2  Cortante VEd ≤ VRd,c (sin cercos; ρl de la cara superior; con la tracción de membrana, 40.2 kN/m)
+  x-sup/cracking  0.934  A:X7 s=5.85 ELS-CP  Ancho de fisura wk ≤ wmax (XC2)
+  y-sup/cracking  0.992  A:Y7 s=6.15 ELS-CP  Ancho de fisura wk ≤ wmax (XC2)
+
+== dos aguas, 60 % (losa A): 660 estaciones; tracción máx. 287.2 kN/m, compresión máx. 124.4 kN/m
+  base: x-inf Ø12/250, x-sup Ø12/250, y-inf Ø12/250, y-sup Ø12/250
+  refuerzos: 9 (264 kg); cercos: 0; cumple: true; aprovechamiento 0.988; pendientes: —
+  x-inf/bending   0.735  A:X4 s=2.35 ELU-PT-2  Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 0.0 kN/m
+  x-sup/bending   0.960  A:X7 s=5.85 ELU-PT-2  Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 287.2 kN/m
+  y-inf/bending   0.554  A:Y1 s=2.85 ELU-PT-2  Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 47.1 kN/m
+  y-sup/bending   0.901  A:Y1 s=5.85 ELU-PT-2  Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 72.5 kN/m
+  x/shear         0.317  A:X7 s=0.85 ELU-PT-2  Cortante VEd ≤ VRd,c (sin cercos; ρl de la cara inferior)
+  y/shear         0.383  A:Y1 s=6.85 ELU-PT-2  Cortante VEd ≤ VRd,c (sin cercos; ρl de la cara superior; con la tracción de membrana, 51.3 kN/m)
+  x-sup/cracking  0.862  A:X7 s=5.85 ELS-CP  Ancho de fisura wk ≤ wmax (XC2)
+  y-sup/cracking  0.919  A:Y1 s=5.85 ELS-CP  Ancho de fisura wk ≤ wmax (XC2)
+
+== dos aguas con vigas, horizontal (losa A): 648 estaciones; tracción máx. 0.0 kN/m, compresión máx. 0.0 kN/m
+  base: x-inf Ø12/250, x-sup Ø12/250, y-inf Ø12/250, y-sup Ø12/250
+  refuerzos: 5 (36 kg); cercos: 0; cumple: true; aprovechamiento 0.986; pendientes: —
+  x-inf/bending   0.569  A:X7 s=2.35 ELU-PT-2  Momento vano MRd ≥ Md
+  x-sup/bending   0.983  A:X7 s=5.85 ELU-PT-2  Momento apoyo MRd ≥ |M-|
+  y-inf/bending   0.603  A:Y7 s=2.35 ELU-PT-2  Momento vano MRd ≥ Md
+  y-sup/bending   0.979  A:Y7 s=5.85 ELU-PT-2  Momento apoyo MRd ≥ |M-|
+  x/shear         0.844  A:X7 s=5.85 ELU-PT-2  Cortante VEd ≤ VRd,c (sin cercos; ρl de la cara superior)
+  y/shear         0.578  A:Y1 s=5.85 ELU-PT-2  Cortante VEd ≤ VRd,c (sin cercos; ρl de la cara superior)
+  x-sup/cracking  0.862  A:X9 s=5.85 ELS-CP  Ancho de fisura wk ≤ wmax (XC2)
+  y-sup/cracking  0.986  A:Y7 s=5.85 ELS-CP  Ancho de fisura wk ≤ wmax (XC2)
+
+== dos aguas con vigas, 30 % (losa A): 648 estaciones; tracción máx. 232.3 kN/m, compresión máx. 142.5 kN/m
+  base: x-inf Ø12/250, x-sup Ø12/250, y-inf Ø12/250, y-sup Ø12/250
+  refuerzos: 3 (93 kg); cercos: 0; cumple: true; aprovechamiento 0.991; pendientes: —
+  x-inf/bending   0.573  A:X8 s=2.35 ELU-PT-2  Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 14.3 kN/m
+  x-sup/bending   0.921  A:X7 s=5.85 ELU-PT-2  Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 232.3 kN/m
+  y-inf/bending   0.459  A:Y1 s=2.85 ELU-PT-2  Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 39.8 kN/m
+  y-sup/bending   0.707  A:Y1 s=6.15 ELU-PT-2  Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 51.9 kN/m
+  x/shear         0.741  A:X7 s=5.85 ELU-PT-2  Cortante VEd ≤ VRd,c (sin cercos; ρl de la cara superior; con la tracción de membrana, 232.3 kN/m)
+  y/shear         0.578  A:Y1 s=5.85 ELU-PT-2  Cortante VEd ≤ VRd,c (sin cercos; ρl de la cara superior; con la tracción de membrana, 51.9 kN/m)
+  x-sup/cracking  0.919  A:X7 s=5.85 ELS-CP  Ancho de fisura wk ≤ wmax (XC2)
+  y-sup/cracking  0.963  A:Y7 s=5.60 ELS-CP  Ancho de fisura wk ≤ wmax (XC2)
+
+== cuatro aguas, 30 % (losa F1): 377 estaciones; tracción máx. 1526.5 kN/m, compresión máx. 180.6 kN/m
+  base: x-inf Ø12/250, x-sup Ø12/250, y-inf Ø12/250, y-sup Ø12/250
+  refuerzos: 13 (272 kg); cercos: 0; cumple: true; aprovechamiento 0.978; pendientes: —
+  x-inf/bending   0.692  F1:X7 s=5.60 ELU-PT-2  Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 499.0 kN/m
+  x-sup/bending   0.873  F1:X1 s=5.85 ELU-PT-2  Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 0.0 kN/m
+  y-inf/bending   0.653  F1:Y6 s=5.35 ELU-PT-2  Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 619.2 kN/m
+  y-sup/bending   0.838  F1:Y7 s=5.85 ELU-PT-2  Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 1526.5 kN/m
+  x/shear         0.276  F1:X1 s=6.85 ELU-PT-2  Cortante VEd ≤ VRd,c (sin cercos; ρl de la cara superior)
+  y/shear         0.382  F1:Y8 s=5.10 ELU-PT-2  Cortante VEd ≤ VRd,c (sin cercos; ρl de la cara superior; con la tracción de membrana, 464.1 kN/m)
+  x-sup/cracking  0.954  F1:X1 s=11.85 ELS-CP  Ancho de fisura wk ≤ wmax (XC2)
+  y-sup/cracking  0.978  F1:Y7 s=5.85 ELS-CP  Ancho de fisura wk ≤ wmax (XC2)
+
+== dos aguas reticular, horizontal (losa A): 782 estaciones; tracción máx. 0.0 kN/m, compresión máx. 0.0 kN/m
+  base: x-inf 1Ø12, x-sup 1Ø16, y-inf 1Ø12, y-sup 1Ø16
+  refuerzos: 8 (153 kg); cercos: 12; cumple: true; aprovechamiento 1.000; pendientes: —
+  x-inf/bending   0.999  A:X9 s=2.35 ELU-PT-2  Momento vano MRd ≥ Md (sección T)
+  x-sup/bending   0.991  A:X8 s=5.85 ELU-PT-2  Momento apoyo MRd ≥ |M-|
+  y-inf/bending   0.971  A:Y7 s=10.35 ELU-PT-2  Momento vano MRd ≥ Md (sección T)
+  y-sup/bending   0.989  A:Y1 s=6.15 ELU-PT-2  Momento apoyo MRd ≥ |M-|
+  x/shear         0.804  A:X7 s=5.60 ELU-PT-2  Cortante VEd ≤ VRd,c (sin cercos; ρl de la cara superior)
+  y/shear         0.990  A:Y2 s=7.10 ELU-PT-2  Cortante VEd ≤ VRd,c (sin cercos; ρl de la cara superior)
+  x-sup/cracking  0.958  A:X1 s=5.85 ELS-CP  Ancho de fisura wk ≤ wmax (XC2)
+  y-sup/cracking  0.907  A:Y8 s=5.85 ELS-CP  Ancho de fisura wk ≤ wmax (XC2)
+
+== dos aguas reticular, 30 % (losa A): 782 estaciones; tracción máx. 481.2 kN/m, compresión máx. 114.6 kN/m
+  base: x-inf 1Ø12, x-sup 1Ø16, y-inf 1Ø12, y-sup 1Ø16
+  refuerzos: 15 (187 kg); cercos: 8; cumple: true; aprovechamiento 0.992; pendientes: —
+  x-inf/bending   0.928  A:X9 s=2.35 ELU-PT-2  Momento vano MRd ≥ Md (sección T) (con la tracción de membrana: MEd + N·h/2)
+  x-sup/bending   0.992  A:X10 s=5.60 ELU-PT-2  Momento apoyo MRd ≥ |M-| (b_w) (con la tracción de membrana: MEd + N·h/2)
+  y-inf/bending   0.925  A:Y1 s=3.10 ELU-PT-2  Momento vano MRd ≥ Md (sección T) (con la tracción de membrana: MEd + N·h/2)
+  y-sup/bending   0.948  A:Y1 s=5.85 ELU-PT-2  Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 2.4 kN/m
+  x/shear         0.810  A:X3 s=5.60 ELU-PT-2  Cortante VEd ≤ VRd,c (sin cercos; ρl de la cara superior)
+  y/shear         0.943  A:Y2 s=7.10 ELU-PT-2  Cortante VEd ≤ VRd,c (sin cercos; ρl de la cara superior; con la tracción de membrana, 18.4 kN/m)
+  x-sup/cracking  0.940  A:X16 s=5.60 ELS-CP  Ancho de fisura wk ≤ wmax (XC2)
+  y-sup/cracking  0.927  A:Y1 s=5.85 ELS-CP  Ancho de fisura wk ≤ wmax (XC2)

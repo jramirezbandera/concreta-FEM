@@ -714,7 +714,11 @@ export function pesoPropioEsperado(f: ModeloFisico, P: Plantas, eps = 0.05, tole
     const pl = l.plano === undefined ? null : planoDeLosa(l, (id) => (P.indice.has(id) ? P.cotas[P.indice.get(id)!] : undefined));
     r.get(l.planta)!.losas += pesoLosa(l, m) / (pl && !("error" in pl) ? pl.cos : 1);
   }
-  for (const pn of f.panos ?? []) r.get(pn.planta)!.panos += (ppDePano(f, pn) ?? 0) * areaRegion(pn);
+  for (const pn of f.panos ?? []) {
+    // LI5: un paño inclinado pesa por su superficie real
+    const pl = pn.plano === undefined ? null : planoDeLosa(pn, (id) => (P.indice.has(id) ? P.cotas[P.indice.get(id)!] : undefined));
+    r.get(pn.planta)!.panos += ((ppDePano(f, pn) ?? 0) * areaRegion(pn)) / (pl && !("error" in pl) ? pl.cos : 1);
+  }
   for (const m of f.muros ?? []) {
     const mat = material.get(m.material);
     if (!mat) continue;

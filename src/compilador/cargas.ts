@@ -45,6 +45,7 @@ import type { Topologia } from "./topologia.ts";
 import { cotaNudo, seccionTramo } from "./topologia.ts";
 import { RepartoPano, trozosEnPanos, type BordePano, type EmisorPano, type NudosBorde, type PanosU, type Receptor } from "./unidireccional.ts";
 import { distanciaARegion } from "./topologia.ts";
+import { Inclinacion } from "./inclinacion.ts";
 import type { Contexto, MuroCompilado } from "./validar.ts";
 
 /**
@@ -831,8 +832,10 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
     for (const i of ctx.panos.flatMap((_, i) => (panos?.porPano[i]!.length ? [i] : []))) {
       const p = ctx.panos[i]!;
       if (!(p.pano.pp > 0)) continue;
-      reparto(i).superficie([0, 0, -p.pano.pp], null, emisor(cPeso, i));
-      sumarSuperficie(fisicas[cPeso]!, momentosEnCentro(panos!.regiones[i]!), cota(p.pano.planta), [0, 0, -p.pano.pp]);
+      // LI5: en un paño inclinado, por su superficie real
+      const pp = p.pano.pp * crece(Inclinacion.pano(i));
+      reparto(i).superficie([0, 0, -pp], null, emisor(cPeso, i));
+      sumarSuperficie(fisicas[cPeso]!, momentosEnCentro(panos!.regiones[i]!), cota(p.pano.planta), [0, 0, -pp]);
     }
     // Muros (C3-g): γ·t por lámina; la física, por franjas sin los huecos
     losas.muros.forEach((lm, j) => {
@@ -985,8 +988,9 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
         const m = zona ? interseccionEnCentro(panos!.regiones[i]!, zona) : momentosEnCentro(panos!.regiones[i]!);
         if (!(m.A > umbral)) continue;
         A += m.A;
-        reparto(i).superficie(carga.q, zona ?? null, emisor(c, i));
-        sumarSuperficie(fisicas[c]!, m, cota(carga.planta), carga.q);
+        const qp = qEn(Inclinacion.pano(i));
+        reparto(i).superficie(qp, zona ?? null, emisor(c, i));
+        sumarSuperficie(fisicas[c]!, m, cota(carga.planta), qp);
       }
       const Az = zona ? Math.abs(areaConSigno(zona)) : A;
       const conPanos = ctx.panos.some((p) => p.pano.planta === carga.planta);

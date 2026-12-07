@@ -43,7 +43,7 @@ export const cotaPlano = (p: PlanoLosa, x: number, y: number): number => p.z0 + 
  * El plano de una losa con `plano`, o por qué no vale. `null` si es el horizontal de su planta (el mismo
  * modelo que sin él).
  */
-export function planoDeLosa(l: Losa, cota: (planta: string) => number | undefined): PlanoLosa | null | { error: string; codigo?: string } {
+export function planoDeLosa(l: Pick<Losa, "plano" | "planta">, cota: (planta: string) => number | undefined): PlanoLosa | null | { error: string; codigo?: string } {
   const pts = l.plano as unknown;
   if (!Array.isArray(pts) || (pts.length !== 2 && pts.length !== 3)) return { error: "el plano se da con dos puntos (la línea de máxima pendiente) o con tres, cada uno con su x, su y y, si no es la de la losa, su planta y su dz" };
   const P: [number, number, number][] = [];
@@ -193,7 +193,12 @@ export class Inclinacion {
     return r;
   }
 
-  /** 1/cos θ de una losa (por su índice en `ctx.losas`): lo que crece su superficie; 1 si es horizontal. */
+  /** LI5: el índice con que se registra el faldón de un paño (por su índice en `ctx.panos`), aparte de los de las losas. */
+  static pano(i: number): number {
+    return -1 - i;
+  }
+
+  /** 1/cos θ de una losa (por su índice en `ctx.losas`; un paño, `Inclinacion.pano(i)`): lo que crece su superficie; 1 si es horizontal. */
   crece(losa: number): number {
     const r = this.rampas.get(losa);
     if (r) return 1 / r.cos;
@@ -372,8 +377,9 @@ export function inclinacionFisico(f: ModeloFisico, eps = 1e-6, epsSnap = 0.05): 
   const planos = new Map<string, PlanoLosa>();
   const rampas = new Set<string>();
   const porIdLosa = new Map(losas.map((l) => [l.id, l]));
+  const panos = f.panos ?? [];
   const cotaLosa = (id: string, x: number, y: number): number | null => {
-    const l = porIdLosa.get(id);
+    const l = porIdLosa.get(id) ?? panos.find((p) => p.id === id);
     const pl = planos.get(id);
     if (pl) return cotaPlano(pl, x, y);
     const k = l ? indice.get(l.planta) : undefined;
@@ -381,7 +387,7 @@ export function inclinacionFisico(f: ModeloFisico, eps = 1e-6, epsSnap = 0.05): 
     return z === null ? null : z + (l!.desnivel ?? 0);
   };
   const nulo: InclinacionFisico = { hay: false, plano: () => undefined, esRampa: () => false, subida: () => 0, cotaLosa, partir: (_k, a, b) => [{ p: a, dz: 0 }, { p: b, dz: 0 }] };
-  if (!losas.some((l) => l.plano !== undefined)) return nulo;
+  if (!losas.some((l) => l.plano !== undefined) && !panos.some((p) => p.plano !== undefined)) return nulo;
   const inc = new Inclinacion(cotas.map((c) => c ?? Number.NaN), eps, epsSnap);
   const bordes = new Map<number, (readonly Vec2[])[]>();
   losas.forEach((l, i) => {
@@ -403,12 +409,21 @@ export function inclinacionFisico(f: ModeloFisico, eps = 1e-6, epsSnap = 0.05): 
       bordes.set(k, [...(bordes.get(k) ?? []), l.contorno]);
     }
   });
+  // Los paños de viguetas inclinados (LI5): faldones, como en `validar` (nunca rampas)
+  panos.forEach((p, i) => {
+    const k = indice.get(p.planta);
+    if (k === undefined || !Array.isArray(p.contorno) || p.contorno.length < 3) return;
+    const pl = p.plano === undefined ? null : planoDeLosa(p, (id) => (indice.has(id) ? (cotas[indice.get(id)!] ?? Number.NaN) : undefined));
+    if (pl === null || "error" in pl) {
+      inc.horizontal(k, p.contorno);
+      return;
+    }
+    planos.set(p.id, pl);
+    inc.faldon(k, Inclinacion.pano(i), p.id, p.contorno, pl);
+    bordes.set(k, [...(bordes.get(k) ?? []), p.contorno]);
+  });
   if (!planos.size) return nulo;
   const subida = (k: number, x: number, y: number) => (Number.isFinite(x) && Number.isFinite(y) ? (inc.subida(k, x, y)?.dz ?? 0) : 0);
-  for (const p of f.panos ?? []) {
-    const k = indice.get(p.planta);
-    if (k !== undefined && Array.isArray(p.contorno)) inc.horizontal(k, p.contorno);
-  }
   const seccion = new Map((f.secciones ?? []).map((s) => [s.id, s]));
   for (const v of f.vigas ?? []) {
     const k = indice.get(v.planta);

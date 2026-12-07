@@ -46,7 +46,7 @@ import { combinarModos, modeloConModos, Superposicion, type CasoEspectral, type 
 import type { ModeloAnalitico, ModoVibracion, ResultadoCaso, ResultadoModal, Vec3 } from "../motor/modelo.ts";
 import { alineacionesLosa, semiextension } from "./bandas.ts";
 import { EsfuerzosBandas, type EstacionResultado, type LineaReparto } from "./esfuerzosBandas.ts";
-import { EsfuerzosFranjas, type EnvolventeEstacionFranja, type ResultadoFranja } from "./esfuerzosFranjas.ts";
+import { EsfuerzosFranjas, type DemandasEstacionFranja, type EnvolventeEstacionFranja, type ResultadoFranja } from "./esfuerzosFranjas.ts";
 import { EsfuerzosMuros, tramosMalla, type Dintel, type Machon } from "./esfuerzosMuros.ts";
 import { EsfuerzosFranjasMuros, type DemandasEstacionMuro, type EnvolventeEstacionMuro, type FranjaMuro, type PerfilBaseTramo, type ResultadoFranjaMuro } from "./franjasMuros.ts";
 import type { Franja } from "./franjas.ts";
@@ -1102,6 +1102,19 @@ export class Consultas {
       if (mal) return mal;
     }
     const r = this.esfuerzosFranjas().envolventeAxil(id, combinaciones);
+    return r ? { valido: true, valor: r, diagnosticos: [] } : this.noExiste("La franja de una losa inclinada", id);
+  }
+
+  /**
+   * Fase LI5: Wood–Armer de cada cara y la tracción de dimensionado (n + |nxy|) de cada estación de una
+   * franja de una losa inclinada, combinación a combinación (la flexión con axil, LI-i).
+   */
+  demandasFranjaLosa(id: string, combinaciones: readonly ArrayLike<number>[]): Respuesta<DemandasEstacionFranja[]> {
+    for (const f of combinaciones) {
+      const mal = this.factoresMal<DemandasEstacionFranja[]>(f, id);
+      if (mal) return mal;
+    }
+    const r = this.esfuerzosFranjas().porCombinacion(id, combinaciones);
     return r ? { valido: true, valor: r, diagnosticos: [] } : this.noExiste("La franja de una losa inclinada", id);
   }
 

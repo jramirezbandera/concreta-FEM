@@ -321,7 +321,12 @@ export function estirar(m: ModeloFisico, e: Estiramiento, valor: number): Result
   for (const l of m.panos ?? []) {
     const contorno = linea(l.contorno);
     const huecos = anillos(l.huecos);
-    if (contorno !== l.contorno || huecos !== l.huecos) cambiar("panos", l, { ...l, contorno, ...(huecos ? { huecos } : {}) });
+    const plano = l.plano?.map((q) => {
+      const p = tr.punto([q.x, q.y]);
+      return p[0] === q.x && p[1] === q.y ? q : { ...q, x: p[0], y: p[1] };
+    }) as typeof l.plano;
+    const mismoPlano = !plano || plano.every((q, i) => q === l.plano![i]);
+    if (contorno !== l.contorno || huecos !== l.huecos || !mismoPlano) cambiar("panos", l, { ...l, contorno, ...(huecos ? { huecos } : {}), ...(plano && !mismoPlano ? { plano } : {}) });
   }
   for (const b of m.bandas ?? []) {
     const ps = linea([b.desde, b.hasta] as const);

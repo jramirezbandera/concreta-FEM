@@ -163,7 +163,7 @@ export function geometriaCargas(f: ModeloFisico, caso: string): { cargas: Geomet
         const sobre = g.losa ? losas.get(g.losa) : g.pano ? panos.get(g.pano) : undefined;
         if (g.losa || g.pano) {
           if (!sobre) notas.push(`${g.id}: no existe ${g.losa ?? g.pano}.`);
-          else x.regiones.push({ P: anillos(sobre), capas: g.zona ? [[g.zona as Vec2[]]] : null, z: z + (sobre.desnivel ?? 0), q, ...conPlano(g.losa) });
+          else x.regiones.push({ P: anillos(sobre), capas: g.zona ? [[g.zona as Vec2[]]] : null, z: z + (sobre.desnivel ?? 0), q, ...conPlano(g.losa ?? g.pano) });
         } else if (g.zona) {
           // Lo que cae fuera de las losas y los paños no es carga (C2-h)
           const deLaPlanta = forjados.filter((l) => l.planta === g.planta);
