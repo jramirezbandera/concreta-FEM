@@ -47,7 +47,7 @@ import type { ModeloAnalitico, ModoVibracion, ResultadoCaso, ResultadoModal, Vec
 import { alineacionesLosa, semiextension } from "./bandas.ts";
 import { EsfuerzosBandas, type EstacionResultado, type LineaReparto } from "./esfuerzosBandas.ts";
 import { EsfuerzosFranjas, type EnvolventeEstacionFranja, type ResultadoFranja } from "./esfuerzosFranjas.ts";
-import { EsfuerzosMuros, type Dintel, type Machon } from "./esfuerzosMuros.ts";
+import { EsfuerzosMuros, tramosMalla, type Dintel, type Machon } from "./esfuerzosMuros.ts";
 import { EsfuerzosFranjasMuros, type DemandasEstacionMuro, type EnvolventeEstacionMuro, type FranjaMuro, type PerfilBaseTramo, type ResultadoFranjaMuro } from "./franjasMuros.ts";
 import type { Franja } from "./franjas.ts";
 import { resolverOpciones, type ModeloFisico, type OpcionesCompilacion, type Pilar, type Seccion, type Vec2 } from "./fisico.ts";
@@ -1078,6 +1078,36 @@ export class Consultas {
 
   private esfuerzosFranjasMuros(): EsfuerzosFranjasMuros {
     return (this.franjasMurosC ??= new EsfuerzosFranjasMuros(this.ctx, { modelo: this.modelo, mapeo: this.mapeo }, this.casos, { campos: this.campos, cortes: this.cortes, combinar: this.combinarBase, logicos: this.sup, efimeros: this.efimeros ?? undefined }));
+  }
+
+  /**
+   * A3-3: los nudos de un muro sujetos fuera de su plano por un forjado: los que comparte con una
+   * lámina que no es de un muro (una losa), y los de un diafragma con alguna barra horizontal en él
+   * (vigas o viguetas: un forjado que en el modelo no es una losa). El diafragma de una planta sin
+   * nada en ella (una doble altura) no sujeta a nadie. Con su tramo (desde 0), su s a lo largo del
+   * muro y su cota. Es lo que parte la longitud de pandeo de sus franjas verticales.
+   */
+  nudosSujetosMuro(muro: string): Respuesta<{ tramo: number; s: number; z: number }[]> {
+    const m = this.ctx.muroDe.get(muro);
+    if (!m) return this.noExiste("El muro", muro);
+    const M = this.compilado;
+    const deMuros = new Set(Object.values(this.mapeo.muros ?? {}).flat());
+    const sujetos = new Set<number>();
+    (M.laminas ?? []).forEach((l, i) => {
+      if (!deMuros.has(i)) for (const n of l.nudos) sujetos.add(n);
+    });
+    const conBarra = new Set<number>();
+    for (const b of M.barras ?? []) {
+      const [P, Q] = [M.nudos[b.nudos[0]]!, M.nudos[b.nudos[1]]!];
+      if (Math.abs(P.z - Q.z) <= 0.1 * Math.hypot(P.x - Q.x, P.y - Q.y)) for (const n of b.nudos) conBarra.add(n);
+    }
+    for (const r of M.restricciones ?? []) {
+      if (r.tipo !== "diafragma") continue;
+      const ns = [r.maestro, ...r.esclavos];
+      if (ns.some((n) => conBarra.has(n))) for (const n of ns) sujetos.add(n);
+    }
+    const valor = tramosMalla(m, M, this.mapeo, this.ctx.op.epsSnap).flatMap((t, i) => t.nudos.filter((x) => sujetos.has(x.n)).map((x) => ({ tramo: i, s: x.s, z: x.z })));
+    return { valido: true, valor, diagnosticos: [] };
   }
 
   /** Las franjas de armado de un muro, verticales y horizontales de cada tramo (MU2). */

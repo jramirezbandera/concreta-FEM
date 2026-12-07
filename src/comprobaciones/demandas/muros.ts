@@ -77,6 +77,11 @@ export interface FranjaDemandasMuro {
   estaciones: EstacionMuro[];
   /** Estaciones sin valor (un corte que no vale): no se comprueban. */
   sinValor: number;
+  /**
+   * A3-3, las verticales: sus tramos de pandeo, entre las cotas en las que un forjado o un diafragma
+   * sujeta al muro en el ancho de la franja (una planta sin forjado no parte el tramo: una doble altura).
+   */
+  pandeo?: PlantaMuro[];
 }
 
 export interface DemandaMachon {
@@ -104,6 +109,8 @@ export interface PlantaMuro {
   planta: string;
   z0: number;
   z1: number;
+  /** A3-3: la cabeza del tramo no tiene forjado ni diafragma que la sujete: pandea como un voladizo (β = 2). */
+  libre?: boolean;
 }
 
 export interface DemandasMuro {
@@ -181,13 +188,30 @@ function calcular(q: Consultas, id: string): Respuesta<DemandasMuro> {
   const [kh, kb] = [ids.indexOf(muro.hasta), ids.indexOf(muro.desde)];
   const plantas: PlantaMuro[] = [];
   for (let k = kb - 1; k >= kh; k--) plantas.push({ planta: ids[k]!, z0: cotas[k + 1] ?? NaN, z1: cotas[k] ?? NaN });
-  const plantaDe = (l: number, lado: -1 | 0 | 1): string | undefined => {
-    for (const p of plantas) if (lado > 0 ? l >= p.z0 - EPS && l < p.z1 - EPS : l > p.z0 + EPS && l <= p.z1 + EPS) return p.planta;
-    return plantas.find((p) => l >= p.z0 - EPS && l <= p.z1 + EPS)?.planta;
-  };
 
   const fr = q.franjasMuro(id);
   if (!fr.valido) return fr;
+  // A3-3: los tramos de pandeo de cada franja vertical, entre las cotas en las que algo la sujeta
+  const sujetos = q.nudosSujetosMuro(id);
+  if (!sujetos.valido) return sujetos;
+  const HOLGURA = 0.05;
+  const pandeoDe = (f: FranjaMuro): PlantaMuro[] => {
+    const sujeta = (z: number) => sujetos.valor.some((n) => n.tramo === f.tramo && Math.abs(n.z - z) <= HOLGURA && n.s >= f.t0 - HOLGURA && n.s <= f.t1 + HOLGURA);
+    const r: PlantaMuro[] = [];
+    let z0 = plantas[0]?.z0 ?? NaN;
+    plantas.forEach((p, i) => {
+      const ultima = i === plantas.length - 1;
+      const s = sujeta(p.z1);
+      if (!s && !ultima) return;
+      r.push({ planta: p.planta, z0, z1: p.z1, ...(s ? {} : { libre: true }) });
+      z0 = p.z1;
+    });
+    return r;
+  };
+  const enPandeo = (ps: PlantaMuro[], l: number, lado: -1 | 0 | 1): string | undefined => {
+    for (const p of ps) if (lado > 0 ? l >= p.z0 - EPS && l < p.z1 - EPS : l > p.z0 + EPS && l <= p.z1 + EPS) return p.planta;
+    return ps.find((p) => l >= p.z0 - EPS && l <= p.z1 + EPS)?.planta;
+  };
   const nombres = elu.valor.nombres;
   const franjas: FranjaDemandasMuro[] = [];
   for (const f of fr.valor) {
@@ -198,6 +222,7 @@ function calcular(q: Consultas, id: string): Respuesta<DemandasMuro> {
     const dcp = cp ? q.demandasFranjaMuro(f.id, cp.factores) : null;
     if (dcp && !dcp.valido) return dcp;
     const estaciones: EstacionMuro[] = [];
+    const pandeo = f.direccion === "vertical" ? pandeoDe(f) : undefined;
     let sinValor = 0;
     est.valor.estaciones.forEach((e, i) => {
       const d = de.valor[i]!;
@@ -231,7 +256,7 @@ function calcular(q: Consultas, id: string): Respuesta<DemandasMuro> {
         lado: e.lado,
         s,
         z,
-        ...(f.direccion === "vertical" ? { planta: plantaDe(e.l, e.lado) } : {}),
+        ...(pandeo ? { planta: enPandeo(pandeo, e.l, e.lado) } : {}),
         izquierda: frontera(puntos.izquierda),
         derecha: frontera(puntos.derecha),
         mIzquierda: mayor.izquierda[0],
@@ -247,7 +272,7 @@ function calcular(q: Consultas, id: string): Respuesta<DemandasMuro> {
       });
     });
     if (sinValor) diagnosticos.push({ codigo: "comprobacion/estacion-sin-valor", severidad: "aviso", mensaje: `${sinValor} estación${sinValor > 1 ? "es" : ""} de la franja ${f.id} no tiene${sinValor > 1 ? "n" : ""} valor (un corte que no vale): no se comprueba${sinValor > 1 ? "n" : ""}.`, ids: [id] });
-    franjas.push({ franja: f, estaciones, sinValor });
+    franjas.push({ franja: f, estaciones, sinValor, ...(pandeo ? { pandeo } : {}) });
   }
 
   // Los machones: el cortante en el plano con su N

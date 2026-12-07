@@ -120,8 +120,38 @@ export function tramosMalla(m: MuroCompilado, modelo: ModeloAnalitico, mapeo: Ma
       const s = dx * u[0] + dy * u[1];
       if (Math.abs(-dx * u[1] + dy * u[0]) <= eps && s >= -eps && s <= L + eps) ns.push({ n: v, s: m.s0[i]! + s, z: n.z, p: [n.x, n.y] });
     }
-    return { A, u, s0: m.s0[i]!, largo, nudos: ns };
+    return rectaAjustada(ns, A, u, L, m.s0[i]!, eps) ?? { A, u, s0: m.s0[i]!, largo, nudos: ns };
   });
+}
+
+/**
+ * A3-1: la recta de la malla de un tramo cuyo vértice movió `ajustarMuros` (C3-b: hasta ε_snap, de
+ * lado o a lo largo). Los cortes de franjas, machones, dinteles y base tienen que ir por ella y no
+ * por la dibujada: su rectángulo tiene 1e-6 m de holgura y, por la dibujada, se quedaban sin láminas
+ * sin decir nada. La dirección sale de los nudos interiores del tramo (los de un tramo recto están en
+ * su recta; los de los extremos pueden ser del tramo vecino); los extremos, de los nudos de esa recta
+ * más cercanos a los dibujados. null si los nudos ya están en la recta dibujada (lo de antes, con los
+ * mismos bits) o si el tramo es demasiado corto para decidir.
+ */
+function rectaAjustada(ns: TramoMalla["nudos"], A: Vec2, u: Vec2, L: number, s0: number, eps: number): TramoMalla | null {
+  const FINO = 1e-9;
+  const lado = (p: Vec2, O: Vec2, d: Vec2) => -(p[0] - O[0]) * d[1] + (p[1] - O[1]) * d[0];
+  if (ns.every((x) => Math.abs(lado(x.p, A, u)) <= FINO && x.s - s0 >= -FINO && x.s - s0 <= L + FINO)) return null;
+  const dentro = ns.filter((x) => x.s - s0 >= 2 * eps && x.s - s0 <= L - 2 * eps);
+  if (dentro.length < 2) return null;
+  const P = dentro.reduce((a, b) => (b.s < a.s ? b : a));
+  const Q = dentro.reduce((a, b) => (b.s > a.s ? b : a));
+  const D = Math.hypot(Q.p[0] - P.p[0], Q.p[1] - P.p[1]);
+  if (!(D > eps)) return null;
+  const d: Vec2 = [(Q.p[0] - P.p[0]) / D, (Q.p[1] - P.p[1]) / D];
+  const a = (p: Vec2) => (p[0] - P.p[0]) * d[0] + (p[1] - P.p[1]) * d[1];
+  const enRecta = ns.filter((x) => Math.abs(lado(x.p, P.p, d)) <= 1e-6);
+  const cerca = (obj: number) => enRecta.reduce((m, x) => (Math.abs(a(x.p) - obj) < Math.abs(a(m.p) - obj) ? x : m));
+  const B: Vec2 = [A[0] + L * u[0], A[1] + L * u[1]];
+  const [I, F] = [cerca(a(A)), cerca(a(B))];
+  const [aI, aF] = [a(I.p), a(F.p)];
+  if (!(aF - aI > eps)) return null;
+  return { A: I.p, u: d, s0, largo: aF - aI, nudos: enRecta.filter((x) => a(x.p) >= aI - 1e-6 && a(x.p) <= aF + 1e-6).map((x) => ({ ...x, s: s0 + a(x.p) - aI })) };
 }
 
 export class EsfuerzosMuros {

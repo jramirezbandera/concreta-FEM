@@ -1020,7 +1020,9 @@ export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFooting
   };
   const beta_punch = betaEn(2 * dm);
   const k_p = Math.min(1 + Math.sqrt(200 / d_avg), 2.0);
-  const rhoL_avg = Math.min((As_prov_x + As_prov_y) / 2 / (1000 * d_avg), 0.02);
+  // A3-8 (parche de Concreta FEM): ρl = √(ρx·ρy) (CE A19 §6.4.4(1)); la media aritmética de antes daba más
+  // vRd,c con parrillas distintas en x y en y. Con las dos iguales, los mismos bits
+  const rhoL_avg = Math.min(Math.sqrt(As_prov_x * As_prov_y) / (1000 * d_avg), 0.02);
   const vRdc_punch = Math.max(
     (0.18 / 1.5) * k_p * Math.pow(100 * rhoL_avg * inp.fck, 1 / 3),
     0.035 * Math.pow(k_p, 1.5) * Math.sqrt(inp.fck),

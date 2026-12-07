@@ -154,6 +154,8 @@ export interface PerfilBaseTramo {
   /** Estación de cada nudo a lo largo del muro, m, y su longitud tributaria en el tramo. */
   s: number[];
   tributaria: number[];
+  /** A3-12: el intervalo de cada nudo (su tributaria): sólo donde hay muro, sin entrar en un hueco que llega a la base. */
+  intervalo: [number, number][];
   /**
    * Por nudo, por caso [N, Vy, Vz, T, My, Mz] (6·nc) entre su longitud tributaria (kN/m, kN·m/m), con
    * los ejes de una franja vertical: lo que el muro da a lo que tiene debajo (N < 0, compresión).
@@ -313,6 +315,17 @@ export class EsfuerzosFranjasMuros {
           const [dx, dy] = [P[0] - t.A[0], P[1] - t.A[1]];
           const s = dx * t.u[0] + dy * t.u[1];
           if (Math.abs(-dx * t.u[1] + dy * t.u[0]) <= op.epsSnap && s > op.epsSnap && s < t.largo - op.epsSnap) encuentros.push({ s: this.ajustar(ss, t.s0 + s), muro: w.muro.id });
+        }
+        // A3-2: y el que lo cruza de lado a lado sin un vértice en el cruce (una cruz): sin estación en
+        // el apoyo, el momento horizontal de encima se leía por campos, hasta un 33 % bajo
+        for (let j = 0; j + 1 < w.muro.puntos.length; j++) {
+          const [P, Q] = [w.muro.puntos[j]!, w.muro.puntos[j + 1]!];
+          const lado = (X: readonly number[]) => -(X[0]! - t.A[0]) * t.u[1] + (X[1]! - t.A[1]) * t.u[0];
+          const alo = (X: readonly number[]) => (X[0]! - t.A[0]) * t.u[0] + (X[1]! - t.A[1]) * t.u[1];
+          const [lp, lq] = [lado(P), lado(Q)];
+          if (!(Math.abs(lp) > op.epsSnap && Math.abs(lq) > op.epsSnap && lp * lq < 0)) continue;
+          const s = alo(P) + ((alo(Q) - alo(P)) * lp) / (lp - lq);
+          if (s > op.epsSnap && s < t.largo - op.epsSnap) encuentros.push({ s: this.ajustar(ss, t.s0 + s), muro: w.muro.id });
         }
       }
       for (let k = m.kb - 1; k >= m.kh; k--) {
@@ -628,8 +641,10 @@ export class EsfuerzosFranjasMuros {
       const sigma = Math.sign(y[0] * t.u[0] + y[1] * t.u[1]);
       const res = this.cortes.cortar({ id: `${muro}:T${i + 1}:base`, origen: [t.A[0], t.A[1], zb], x, vz: nl, y: sigma > 0 ? [0, t.largo] : [-t.largo, 0], z: [0, 0], soloLaminas: true, metodo: "fuerzas-nodales", porLamina: true }, this.casos);
       const porS = new Map<number, Float64Array>();
+      const trozos: [number, number][] = [];
       for (const p of res.porLamina ?? []) {
         if (!delMuro.has(p.lamina)) continue;
+        trozos.push([t.s0 + sigma * p.y[0], t.s0 + sigma * p.y[1]].sort((x, y) => x - y) as [number, number]);
         for (const n of p.nudos) {
           const s = t.s0 + sigma * n.y;
           const k = Math.round(s * 1e9) / 1e9;
@@ -640,10 +655,14 @@ export class EsfuerzosFranjasMuros {
       }
       const s = [...porS.keys()].sort((a, b) => a - b);
       const [a, b] = [t.s0, t.s0 + t.largo];
-      // Hasta la mitad de lo que hay hasta el nudo de al lado; el primero y el último, hasta el extremo del tramo
-      const tributaria = s.map((x, j) => (j < s.length - 1 ? (x + s[j + 1]!) / 2 : b) - (j > 0 ? (s[j - 1]! + x) / 2 : a));
+      // Hasta la mitad de lo que hay hasta el nudo de al lado; el primero y el último, hasta el extremo del
+      // tramo. A3-12: y sólo si entre los dos hay muro (una lámina de la fila de la base): la fuerza de la
+      // jamba de una puerta no se reparte dentro de la puerta
+      const unidos = (x: number, y: number) => trozos.some((q) => q[0] <= x + 1e-6 && q[1] >= y - 1e-6);
+      const intervalo = s.map((x, j): [number, number] => [j > 0 ? (unidos(s[j - 1]!, x) ? (s[j - 1]! + x) / 2 : x) : a, j < s.length - 1 ? (unidos(x, s[j + 1]!) ? (x + s[j + 1]!) / 2 : x) : b]);
+      const tributaria = intervalo.map((q) => q[1] - q[0]);
       const porMetro = s.map((k, j) => porS.get(k)!.map((v) => v / tributaria[j]!));
-      return { tramo: i, z: zb, s, tributaria, porMetro, valido: res.valido && s.length > 0, diagnosticos: res.diagnosticos.filter((x) => x.codigo !== "corte/borde-no-sigue-malla" && x.codigo !== "corte/vacio") };
+      return { tramo: i, z: zb, s, tributaria, intervalo, porMetro, valido: res.valido && s.length > 0, diagnosticos: res.diagnosticos.filter((x) => x.codigo !== "corte/borde-no-sigue-malla" && x.codigo !== "corte/vacio") };
     });
     this.perfiles.set(muro, r);
     return r;

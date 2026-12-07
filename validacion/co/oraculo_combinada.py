@@ -183,27 +183,41 @@ def caso(c):
         ey = abs(cargas[i][3]) / Nmax
         xi, ti = xs[i], pp["t"]
         libres = [xi - pp["ax"] / 2 + L / 2, L / 2 - xi - pp["ax"] / 2, B / 2 + ti - pp["ay"] / 2, B / 2 - ti - pp["ay"] / 2]
-        borde = [l < 0.01 for l in libres]
-        lim = [l for l, b in zip(libres, borde) if not b]
-        for j, qq in enumerate(ps):
-            if j != i:
-                lim.append((abs(qq["s"] - pp["s"]) - (qq["ax"] + pp["ax"]) / 2) / 2)
         dmm = dm / 1000
-        amax = min(2 * dmm, *lim)
-        abiertos = sum(borde)
-        minimo = 1.0 if abiertos == 0 else 1.4 if abiertos == 1 else 1.5
+        vecinos = [(abs(qq["s"] - pp["s"]) - (qq["ax"] + pp["ax"]) / 2) / 2 for j, qq in enumerate(ps) if j != i]
         sigma = max(p(xi) / B, 0)
-        peor = 0.0
-        for k in range(1, 401):
-            a = amax * k / 400
-            per, ar = contorno(xi, ti, pp["ax"], pp["ay"], a, L, B)
-            beta = max(minimo, 1 + 1.8 * math.hypot(ex / (pp["ay"] + 2 * a), ey / (pp["ax"] + 2 * a)))
-            red = max(0, Nmax - sigma * ar)
-            vef = red + (beta - 1) * Nmax if abiertos == 0 else beta * red
-            ved = vef / (per * dmm) / 1000
-            vrd = vrd_c * 2 * dmm / a
-            peor = max(peor, ved / vrd)
-        punz.append({"pilar": pp["pilar"], "u": peor, "abiertos": abiertos})
+        peor, abierto = 0.0, False
+        # El perímetro cerrado y, con una cara a menos de 2d de un extremo de la zapata, el abierto hacia
+        # él (CE A19 §6.4.2(4), fig. 6.15: recto hasta el borde). El abierto se construye alargando el
+        # pilar hasta ese extremo y recortando su contorno con la zapata, no con una fórmula
+        for hacia in (None, 0, 1):
+            borde = [l < 0.01 for l in libres]
+            xc, axx = xi, pp["ax"]
+            if hacia is not None:
+                if borde[hacia] or not libres[hacia] < 2 * dmm:
+                    continue
+                borde[hacia] = True
+                axx = pp["ax"] + libres[hacia]
+                xc = xi + (libres[hacia] / 2) * (-1 if hacia == 0 else 1)
+            if borde[0] and borde[1]:
+                continue
+            lim = [l for l, bb in zip(libres, borde) if not bb] + vecinos
+            amax = min(2 * dmm, *lim)
+            if not amax > 0.05 * dmm:
+                continue
+            abiertos = sum(borde)
+            minimo = 1.0 if abiertos == 0 else 1.4 if abiertos == 1 else 1.5
+            for k in range(1, 401):
+                a = amax * k / 400
+                per, ar = contorno(xc, ti, axx, pp["ay"], a, L, B)
+                beta = max(minimo, 1 + 1.8 * math.hypot(ex / (pp["ay"] + 2 * a), ey / (pp["ax"] + 2 * a)))
+                red = max(0, Nmax - sigma * ar)
+                vef = red + (beta - 1) * Nmax if abiertos == 0 else beta * red
+                ved = vef / (per * dmm) / 1000
+                vrd = vrd_c * 2 * dmm / a
+                if ved / vrd > peor:
+                    peor, abierto = ved / vrd, abiertos > 0
+        punz.append({"pilar": pp["pilar"], "u": peor, "abiertos": 1 if abierto else 0})
     # Rigidez frente al terreno
     E = ecm(fck) * 1e3  # kN/m²
     I = B * h ** 3 / 12

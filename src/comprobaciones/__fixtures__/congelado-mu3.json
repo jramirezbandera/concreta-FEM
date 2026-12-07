@@ -1056,12 +1056,12 @@
      },
      {
       "id": "horizontal-izquierda/fisuracion",
-      "aprovechamiento": 0.07759643886867826,
+      "aprovechamiento": 0.09939680054229726,
       "estado": "ok"
      },
      {
       "id": "horizontal-derecha/fisuracion",
-      "aprovechamiento": 0.1124396716837071,
+      "aprovechamiento": 0.12891633610017256,
       "estado": "ok"
      },
      {
@@ -1719,8 +1719,18 @@
       "estado": "ok"
      },
      {
+      "id": "vertical-derecha/fisuracion",
+      "aprovechamiento": 0.013266006172279743,
+      "estado": "ok"
+     },
+     {
       "id": "vertical-izquierda/fisuracion",
       "aprovechamiento": 0.6361426232904881,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/fisuracion",
+      "aprovechamiento": 0.01390213237569983,
       "estado": "ok"
      },
      {
@@ -1749,8 +1759,18 @@
       "estado": "ok"
      },
      {
+      "id": "vertical-derecha/fisuracion",
+      "aprovechamiento": 0.01396150354373884,
+      "estado": "ok"
+     },
+     {
       "id": "vertical-izquierda/fisuracion",
       "aprovechamiento": 0.6365426135847374,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/fisuracion",
+      "aprovechamiento": 0.013197139413283479,
       "estado": "ok"
      },
      {

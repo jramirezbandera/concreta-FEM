@@ -98,6 +98,12 @@ export interface CentradoraZapata {
   /** m: del eje del pilar a la cara interior de la zapata (donde se da el momento). */
   dCara?: number;
   /**
+   * A3-5: por qué sus esfuerzos no son la envolvente de todas las combinaciones de ELU (una en la que
+   * el pilar tira de la zapata, o que el módulo rechaza, no llega a dar los suyos): la viga no se da
+   * por comprobada.
+   */
+  incompleta?: string;
+  /**
    * CO5-j, para comprobar la viga: de las combinaciones de ELU, el mayor momento en la cara interior
    * de la zapata que tracciona la cara superior de la viga (la viga levanta el pilar interior) y el que
    * tracciona la inferior, con su cortante; los de las combinaciones sísmicas aparte (van con el axil
@@ -521,9 +527,15 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
   };
   const armado = (c: CargaZapata, i: number) => {
     const m = cargaModulo(c, o);
-    if (!(m.N > N_MINIMO)) return void (tira = !tira || m.N < tira.N ? { N: m.N, comb: c.comb } : tira);
+    if (!(m.N > N_MINIMO)) {
+      for (const y of cen.lista) y.incompleta ??= `en ${c.comb} el pilar tira de la zapata (N = ${m.N.toFixed(1).replace(".", ",")} kN) y los esfuerzos de la viga en esa combinación no se conocen`;
+      return void (tira = !tira || m.N < tira.N ? { N: m.N, comb: c.comb } : tira);
+    }
     const r = llamar({ ...e0, loadsAreFactored: true, N: m.N, Mx: m.Mx, My: m.My, H: 0 }, c.comb);
-    if (!r) return;
+    if (!r) {
+      for (const y of cen.lista) y.incompleta ??= `el módulo de zapatas no admite la combinación ${c.comb} y los esfuerzos de la viga en ella no se conocen`;
+      return;
+    }
     tomar(r.checks, (id) => !FILAS_TERRENO.has(id) && id !== FILA_DESLIZAMIENTO, c.comb, { grupo: "elu", i });
     const u = Math.max(...r.checks.filter((x) => x.status !== "neutral" && !FILAS_TERRENO.has(x.id) && x.id !== FILA_DESLIZAMIENTO && Number.isFinite(x.utilization)).map((x) => x.utilization));
     if (u > peorElu) {

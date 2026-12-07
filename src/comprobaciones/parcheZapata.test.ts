@@ -21,7 +21,8 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 /** El módulo sin los parches, con sus importaciones relativas a la carpeta de la copia. */
 async function sinParches(): Promise<typeof calcIsolatedFooting> {
   let texto = readFileSync(FICHERO, "utf8");
-  const parches = PARCHES.filter((p) => p.fichero === "src/lib/calculations/isolatedFooting.ts");
+  // Sólo los de velocidad: el que corrige (A3-8, `corrige`) se queda en los dos
+  const parches = PARCHES.filter((p) => p.fichero === "src/lib/calculations/isolatedFooting.ts" && !p.corrige);
   expect(parches.length).toBeGreaterThan(0);
   for (const p of [...parches].reverse()) {
     expect(texto.split(p.a).length, p.motivo).toBe(2);

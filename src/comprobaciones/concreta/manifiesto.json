@@ -91,7 +91,7 @@
     {
       "origen": "src/lib/calculations/isolatedFooting.ts",
       "destino": "src/comprobaciones/concreta/lib/calculations/isolatedFooting.ts",
-      "sha256": "1039131f03e1b77dafa4ec8bc38163c2618b51d5201dba6109ed40bcce2c6270",
+      "sha256": "aabf62754ba4b9911db416a4b97e97fe3a99d3f6b74babc667a6fbcacbde8ce5",
       "sha256Origen": "0f697c56e1ef0f996b6a8ae2f388fdbea02bab5599c9140ebb0c0ffc4836b3d3"
     },
     {
@@ -367,6 +367,10 @@
     {
       "fichero": "src/lib/calculations/isolatedFooting.ts",
       "motivo": "velocidad: `tramo` toma los puntos guardados y, si el bloque de presiones abarca el contorno en y, su suma; mismos bits"
+    },
+    {
+      "fichero": "src/lib/calculations/isolatedFooting.ts",
+      "motivo": "corrección: la cuantía del punzonamiento, √(ρx·ρy) y no la media de las dos (CE A19 §6.4.4(1)); con las dos parrillas iguales, mismos bits"
     }
   ],
   "sustituciones": [

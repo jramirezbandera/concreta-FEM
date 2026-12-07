@@ -187,7 +187,16 @@ export function buscarZapata(D: DemandasZapata, previa: Zapata | undefined, d: D
       continue;
     }
     const k = CLAVES[g];
-    if (e[k] + 1 >= largo[k]) return { zapata: null, comprobacion: c, probados, motivo: sinPropuesta(g) };
+    if (e[k] + 1 >= largo[k]) {
+      // A3-19: agotada una parrilla, antes de rendirse, más canto (con él baja el acero que hace falta)
+      // y la parrilla, otra vez desde la menor: una esquina grande sin centradoras quedaba «sin propuesta»
+      // con una rígida que cumplía
+      if (k === "canto" || e.canto + 1 >= largo.canto) return { zapata: null, comprobacion: c, probados, motivo: sinPropuesta(g) };
+      e.canto++;
+      e[k] = minimo[k];
+      c = probar(e, true);
+      continue;
+    }
     e[k]++;
     c = probar(e, true);
   }

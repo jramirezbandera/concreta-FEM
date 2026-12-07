@@ -187,6 +187,14 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
     pendientes.push({ motivo: `El muro ${d.muro} no es de hormigón (${mat.id}): sólo se comprueban los muros de hormigón armado.` });
     return { muro: d.muro, filas, aprovechamiento: 0, pendientes, cumple: false, llamadas, sinEstaciones: [] };
   }
+  // A3-16: una franja sin estaciones, o con estaciones sin valor, no está comprobada (regla de oro 2)
+  {
+    const vacias = d.franjas.filter((f) => !f.estaciones.length).map((f) => f.franja.id);
+    const sinValor = d.franjas.filter((f) => f.estaciones.length && f.sinValor).map((f) => f.franja.id);
+    const lista = (ids: string[]) => (ids.length > 6 ? `${ids.slice(0, 6).join(", ")} y ${ids.length - 6} más` : ids.join(", "));
+    if (vacias.length) pendientes.push({ motivo: `${vacias.length === 1 ? "La franja" : "Las franjas"} ${lista(vacias)} de ${d.muro} no ${vacias.length === 1 ? "tiene" : "tienen"} ninguna estación con valor (los cortes no encuentran la malla del muro): no se ${vacias.length === 1 ? "comprueba" : "comprueban"}.` });
+    if (sinValor.length) pendientes.push({ motivo: `${sinValor.length === 1 ? "La franja" : "Las franjas"} ${lista(sinValor)} de ${d.muro} ${sinValor.length === 1 ? "tiene" : "tienen"} estaciones sin valor (un corte que no vale): no se ${sinValor.length === 1 ? "comprueba" : "comprueban"} ${sinValor.length === 1 ? "entera" : "enteras"}.` });
+  }
   const fck = mat.fck;
   const hormigon = getConcrete(fck);
   const fyd = getFyd(a.fyk);
@@ -270,13 +278,13 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
   }
 
   // ─── Pandeo de las franjas verticales entre forjados ───────────────────────────────────────
-  const beta = a.beta ?? 1;
   if (!d.betaUno && a.beta === undefined) pendientes.push({ motivo: `El pandeo de ${d.muro} va con β = 1 sobre los esfuerzos del segundo orden global, que está desactivado con la estructura traslacional: escriba su β o active el segundo orden.` });
   else
     for (const fr of d.franjas) {
       if (fr.franja.direccion !== "vertical") continue;
-      for (const pl of d.plantas) {
-        const Lk = beta * (pl.z1 - pl.z0) * 1000;
+      for (const pl of fr.pandeo ?? d.plantas) {
+        // A3-3: sin forjado que sujete la cabeza, el voladizo (β = 2), salvo que se escriba el β
+        const Lk = (a.beta ?? (pl.libre ? 2 : 1)) * (pl.z1 - pl.z0) * 1000;
         const lambda = (Lk * Math.sqrt(12)) / t;
         let peor: { util: number; MRd: number; Md: number; N: number; p: PuntoMN; e: EstacionMuro; g: Grupo; e2: number; lim: number } | null = null;
         for (const e of fr.estaciones) {
@@ -369,8 +377,12 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
       const dd = canto(g.direccion, g.cara, g.tension.diametro);
       for (const { franja, e } of g.estaciones) {
         const m = g.cara === "izquierda" ? e.cpIzquierda : e.cpDerecha;
-        if (!(m > 1e-6)) continue;
-        const Ms = m + (e.nCp > 0 ? (e.nCp * (dd - t / 2)) / 1000 : 0);
+        // A3-17: con una tracción N en el centro de la sección, la fuerza del acero es
+        // (M + N·(z − (d − t/2)))/z; como el módulo sólo recibe un momento, se le da M + N·t/2, que con
+        // z < d la acota por arriba (antes, M + N·(d − t/2): del 6 al 25 % baja). Y con sólo tracción
+        // (M ≈ 0) también hay fila
+        const Ms = m + (e.nCp > 0 ? (e.nCp * (t / 2)) / 1000 : 0);
+        if (!(Ms > 1e-6)) continue;
         const inp: SectionInputs = { b: 1000, h: t, cover: r, stirrupDiam: cerco(g.direccion, g.cara), stirrupLegs: 0, fck, fyk: a.fyk, exposureClass: a.exposicion, Md: 0, VEd: 0, Ms, nBars: g.tension.As / AREA(g.tension.diametro), barDiam: g.tension.diametro, nBarsComp: 0, barDiamComp: 0, stirrupSpacing: 0, bondClass: "good" };
         const wk = fisuracionRC(inp, g.tension.As, dd).wk;
         if (!peor || wk > peor.wk) peor = { wk, Ms, franja, e };

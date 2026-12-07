@@ -148,8 +148,8 @@ export function ventanasBase(p: PerfilBaseTramo, largo: number, s0: number, nc: 
   for (let a = s0; a + L <= s0 + largo + 1e-9; a += PASO_VENTANA) inicios.push(a);
   if (!inicios.length || inicios.at(-1)! + L < s0 + largo - 1e-9) inicios.push(s0 + largo - L);
   // El intervalo de cada nudo: de la mitad hasta el de antes a la mitad hasta el de después
-  const lo = p.s.map((x, j) => (j > 0 ? (p.s[j - 1]! + x) / 2 : s0));
-  const hi = p.s.map((x, j) => (j < p.s.length - 1 ? (x + p.s[j + 1]!) / 2 : s0 + largo));
+  const lo = p.intervalo.map((q) => q[0]);
+  const hi = p.intervalo.map((q) => q[1]);
   return inicios.map((a) => {
     const b = a + L;
     const porCaso = new Float64Array(3 * nc);
@@ -214,6 +214,8 @@ export function franjasDeMuro(q: Consultas, cj: ConjuntoCombinaciones, muro: str
     if (!r.valido) return r;
     if (!a.valido) return a;
     diagnosticos.push(...r.diagnosticos);
+    // A3-16: una franja sin estaciones no es una franja que no pide armado
+    if (!r.valor.estaciones.length) diagnosticos.push({ codigo: "muro/franja-sin-estaciones", severidad: "aviso", mensaje: `La franja ${f.id} no tiene ninguna estación con valor (los cortes no encuentran la malla del muro): sus demandas no se conocen.`, ids: [muro] });
     let izquierda: DemandaMuro | null = null;
     let derecha: DemandaMuro | null = null;
     let nMin: DemandaMuro | null = null;
@@ -254,7 +256,13 @@ export function muro(q: Consultas, cj: ConjuntoCombinaciones, id: string | undef
       base: pb.valor.map((p) => base(q, cj, p, tramos[p.tramo]!.largo, s0[p.tramo]!, !!o.todos)),
       franjas: fr.valor,
     },
-    [...ms.diagnosticos, ...ds.diagnosticos, ...pb.diagnosticos, ...fr.diagnosticos],
+    [
+      ...ms.diagnosticos,
+      ...ds.diagnosticos,
+      ...pb.diagnosticos,
+      ...pb.valor.filter((p) => !p.valido).map((p) => ({ codigo: "muro/base-sin-valor", severidad: "aviso" as const, mensaje: `La base del tramo ${p.tramo + 1} de ${id} no tiene valor (el corte no encuentra la malla del muro): su reacción por metro no se conoce.`, ids: [id] })),
+      ...fr.diagnosticos,
+    ],
   );
 }
 

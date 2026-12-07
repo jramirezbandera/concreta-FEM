@@ -114,9 +114,11 @@ const parche = (nombre: string) => readFileSync(join(RAIZ, "scripts", "parches-c
  *   geometría del pilar y de a, no de las cargas, y se repiten de una llamada a otra: se guardan
  *   (`puntosTramo`), con las mismas cuentas en el mismo orden, así que el módulo da los mismos bits.
  */
-export const PARCHES: readonly { fichero: string; motivo: string; de: string; a: string }[] = [
+export const PARCHES: readonly { fichero: string; motivo: string; de: string; a: string; corrige?: true }[] = [
   { fichero: "src/lib/calculations/isolatedFooting.ts", motivo: "velocidad: los puntos de las esquinas del perímetro de punzonamiento, guardados (`puntosTramo`); mismos bits", de: parche("zapata-puntos.de.txt"), a: parche("zapata-puntos.a.txt") },
   { fichero: "src/lib/calculations/isolatedFooting.ts", motivo: "velocidad: `tramo` toma los puntos guardados y, si el bloque de presiones abarca el contorno en y, su suma; mismos bits", de: parche("zapata-tramo.de.txt"), a: parche("zapata-tramo.a.txt") },
+  // A3-8 (auditoría 3): el único parche que cambia un resultado (`corrige`); por subir a Concreta
+  { fichero: "src/lib/calculations/isolatedFooting.ts", motivo: "corrección: la cuantía del punzonamiento, √(ρx·ρy) y no la media de las dos (CE A19 §6.4.4(1)); con las dos parrillas iguales, mismos bits", de: parche("zapata-rho.de.txt"), a: parche("zapata-rho.a.txt"), corrige: true },
 ];
 
 /** Una importación relativa: `from '…'`, `import('…')` o `import '…'`. */

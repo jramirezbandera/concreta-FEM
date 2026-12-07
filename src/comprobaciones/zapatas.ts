@@ -521,13 +521,16 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
   const idNuevo = (): string => {
     for (let n = 1; ; n++) if (!libres.has(`VC${n}`)) return libres.add(`VC${n}`), `VC${n}`;
   };
-  const pares: { id?: string; de: string; a: string; tipo: "centradora" | "atado"; previa?: VigaCimentacion }[] = [];
+  const pares: { id?: string; de: string; a: string; tipo: "centradora" | "atado"; previa?: VigaCimentacion; mutua?: boolean }[] = [];
   const centradoras = new Set<string>();
   for (const e of Object.keys(zapatas ?? {}).sort())
     for (const i of zapatas![e]?.centradoras ?? []) {
       const v = vigaEntre(op.vigas, e, i);
       if (v) centradoras.add(v[0]);
-      pares.push({ ...(v ? { id: v[0], previa: v[1] } : {}), de: e, a: i, tipo: "centradora" });
+      // A3-9: dos zapatas que se declaran centradora la una de la otra son una sola viga, no dos
+      const mutua = pares.find((x) => x.tipo === "centradora" && x.de === i && x.a === e);
+      if (mutua) mutua.mutua = true;
+      else pares.push({ ...(v ? { id: v[0], previa: v[1] } : {}), de: e, a: i, tipo: "centradora" });
     }
   for (const id of Object.keys(op.vigas ?? {}).sort()) if (!centradoras.has(id)) pares.push({ id, de: op.vigas![id]!.de, a: op.vigas![id]!.a, tipo: "atado", previa: op.vigas![id]! });
   for (const par of pares) {
@@ -547,6 +550,19 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
     if (par.tipo === "centradora") {
       centradora = completa(hechos.get(par.de)?.zapata) ? hechos.get(par.de)?.c?.centradoras.find((x) => x.pilar === par.a) : undefined;
       if (!centradora || centradora.dCara === undefined) pendientes.push(`la zapata de ${par.de} no tiene dimensiones o no se comprueba: no se conocen los esfuerzos de su viga centradora`);
+      else if (centradora.incompleta) pendientes.push(`${centradora.incompleta}: la viga no se da por comprobada`);
+      // A3-9: el otro extremo es una articulación sólo si su zapata no es excéntrica a lo largo de la viga
+      const za = zapataDe(par.a);
+      if (!par.mutua && Da && za?.linderos?.length) {
+        const g = (Da.giro * Math.PI) / 180;
+        const enLaViga = za.linderos.some((l) => {
+          const sg = l[0] === "+" ? 1 : -1;
+          const n: [number, number] = l[1] === "x" ? [sg * Math.cos(g), sg * Math.sin(g)] : [-sg * Math.sin(g), sg * Math.cos(g)];
+          return Math.abs(n[0] * dir[0] + n[1] * dir[1]) > Math.SQRT1_2;
+        });
+        if (enLaViga) pendientes.push(`la zapata de ${par.a} tiene un lindero en la dirección de la viga (es excéntrica a lo largo de ella): la viga no acaba en una articulación y no se comprueba así`);
+      }
+      if (par.mutua) pendientes.push(`las zapatas de ${par.de} y ${par.a} se declaran centradora la una de la otra: una viga que centra las dos a la vez no se comprueba (cada una se calcula con el otro extremo articulado)`);
     }
     const axil = [axilDe(par.de), axilDe(par.a)].reduce<AxilAtado | null>((m, x) => (x && x.valor > (m?.valor ?? 0) ? x : m), null);
     const dem: DemandasVigaCimentacion = {

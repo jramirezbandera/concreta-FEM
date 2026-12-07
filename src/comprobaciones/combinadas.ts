@@ -119,7 +119,12 @@ export function ejeCombinada(ps: readonly PilarCombinada[]): { valido: true; eje
     const [cx, cy] = p.circular ? [(Math.PI * p.cx) / 4, (Math.PI * p.cx) / 4] : [p.cx, p.cy];
     const d = ((p.giro - angulo) * Math.PI) / 180;
     const [c, sn] = [Math.abs(Math.cos(d)), Math.abs(Math.sin(d))];
-    pilares.push({ pilar: p.pilar, s, t, ax: cx * c + cy * sn, ay: cx * sn + cy * c });
+    // A3-6: un pilar girado respecto a la zapata (a más de 1° de sus ejes) no entra por su caja
+    // envolvente, que es mayor que él (más perímetro de punzonamiento y caras más lejos del eje: del
+    // lado inseguro), sino como el cuadrado de su mismo perímetro, como el circular
+    const girado = Math.min(c, sn) > Math.sin(Math.PI / 180);
+    const medio = (cx + cy) / 2;
+    pilares.push({ pilar: p.pilar, s, t, ax: girado ? medio : cx * c + cy * sn, ay: girado ? medio : cx * sn + cy * c });
   }
   return { valido: true, eje: { origen: [o[0]!, o[1]!], u, angulo, pilares } };
 }
@@ -498,6 +503,57 @@ export function punzonamientoPilar(ps: readonly PilarEnEje[], i: number, centro:
   };
 }
 
+/**
+ * A3-7: los perímetros abiertos hacia un borde cercano. Con un lado del pilar a menos de 2d del borde
+ * de la zapata (sin estar en él), el perímetro crítico puede ser el que llega recto hasta ese borde
+ * (CE A19 §6.4.2(4), fig. 6.15), más corto que el cerrado; antes sólo se abría con el lado a menos de
+ * 1 cm, y con un vuelo de centímetros la fila salía muy baja o no salía. Hacia los extremos de la
+ * zapata (a lo ancho lo cubre la banda transversal de cada pilar). Una variante por cada
+ * combinación de lados cercanos (sin dos opuestos a la vez), con el β mínimo de borde o de esquina.
+ */
+export function punzonamientosAbiertos(ps: readonly PilarEnEje[], i: number, centro: number, L: number, B: number, d: number): PunzonamientoPilar[] {
+  const p = ps[i]!;
+  const x = p.s - centro;
+  const libres = [x - p.ax / 2 + L / 2, L / 2 - x - p.ax / 2, B / 2 + p.t - p.ay / 2, B / 2 - p.t - p.ay / 2];
+  const enBorde = libres.map((l) => l < EN_BORDE);
+  const cerca = libres.map((l, k) => !enBorde[k] && l < 2 * d);
+  const vecinos = ps.filter((q) => q !== p).map((q) => (Math.abs(q.s - p.s) - (q.ax + p.ax) / 2) / 2);
+  const r: PunzonamientoPilar[] = [];
+  for (const ox of [-1, 0, 1])
+    // Sólo hacia los extremos (±x): a lo ancho, un pilar centrado con poco vuelo lo cubren las filas de la banda transversal
+    for (const oy of [-1]) {
+      const abre = [ox === 0 && cerca[0]!, ox === 1 && cerca[1]!, oy === 0 && cerca[2]!, oy === 1 && cerca[3]!];
+      if ((ox >= 0 && !abre[ox]) || (oy >= 0 && !abre[2 + oy]) || !abre.some(Boolean)) continue;
+      const borde = enBorde.map((b, k) => b || abre[k]!) as PunzonamientoPilar["borde"];
+      if ((borde[0] && borde[1]) || (borde[2] && borde[3])) continue;
+      const abiertos = borde.filter(Boolean).length;
+      const aMax = Math.min(2 * d, ...libres.filter((_, k) => !borde[k]), ...vecinos);
+      const largos = [p.ay, p.ay, p.ax, p.ax];
+      const esquinas = [[0, 2], [0, 3], [1, 2], [1, 3]].filter(([m, n]) => !borde[m!] && !borde[n!]).length;
+      // Cada lado abierto alarga hasta el borde los lados perpendiculares que no lo están
+      const hasta = (k: number) => (abre[k] ? libres[k]! : 0);
+      const lados = largos.reduce((t, l, k) => t + (borde[k] ? 0 : l), 0) + (hasta(0) + hasta(1)) * [2, 3].filter((k) => !borde[k]).length + (hasta(2) + hasta(3)) * [0, 1].filter((k) => !borde[k]).length;
+      const ancho = (a: number, m: number, n: number, c: number) => c + (borde[m] ? hasta(m) : a) + (borde[n] ? hasta(n) : a);
+      let u0 = 2 * (p.ax + p.ay);
+      if (abiertos === 1) {
+        const k = borde.indexOf(true);
+        const [par, perp] = k < 2 ? [p.ay, p.ax] : [p.ax, p.ay];
+        u0 = Math.min(par + 3 * d, par + 2 * perp);
+      } else if (abiertos >= 2) u0 = Math.min(3 * d, p.ax + p.ay);
+      const minimo = abiertos === 1 ? 1.4 : 1.5;
+      r.push({
+        borde,
+        abiertos,
+        aMax,
+        u: (a) => lados + (esquinas * Math.PI * a) / 2,
+        area: (a) => ancho(a, 0, 1, p.ax) * ancho(a, 2, 3, p.ay) - esquinas * (1 - Math.PI / 4) * a * a,
+        u0,
+        beta: (_N, ex, ey, a) => Math.max(minimo, 1 + 1.8 * Math.hypot(ex / (p.ay + 2 * a), ey / (p.ax + 2 * a))),
+      });
+    }
+  return r;
+}
+
 /** El peor perímetro de punzonamiento entre a = aMax/80 … aMax; null si no cabe ninguno. */
 function peorPunzonamiento(pz: PunzonamientoPilar, p: PilarEnEje, N: number, ex: number, ey: number, sigma: number, d: number, vRdc: number): { u: number; vEd: number; vRd: number; a: number } | null {
   void p;
@@ -728,7 +784,16 @@ export function comprobarCombinada(D: DemandasCombinada, z: CombinadaCompleta, d
       const Nmax = hi[P.iN]!;
       if (!(lo[P.iN]! > 0)) pendiente(`${p.pilar} tira de la zapata (N = ${lo[P.iN]!.toFixed(1).replace(".", ",")} kN): el arranque (su anclaje) no se comprueba`, cb.id, true);
       if (!(Nmax > 0)) return;
-      const w = Math.min(p.ax + h, L);
+      // A3-4: la banda c + h, sólo donde hay zapata (en un pilar de lindero o de vuelo corto, parte de
+      // ella caía fuera) y sin pasar de la mitad de lo que hay hasta el eje del pilar de al lado (dos
+      // bandas que se pisan contaban dos veces el mismo acero)
+      const xp = p.s - centro;
+      const hacia = (sg: 1 | -1) => {
+        let lim = Math.min((p.ax + h) / 2, L / 2 - sg * xp);
+        for (const q of ps) if (q !== p && sg * (q.s - p.s) > 0) lim = Math.min(lim, Math.abs(q.s - p.s) / 2);
+        return Math.max(lim, 0);
+      };
+      const w = Math.min(hacia(-1) + hacia(1), L);
       for (const l of P.lados) {
         const qm = (hi[l.iQ]! + lo[l.iQ]!) / 2;
         const N0 = (hi[P.iN]! + lo[P.iN]!) / 2 / B;
@@ -757,8 +822,15 @@ export function comprobarCombinada(D: DemandasCombinada, z: CombinadaCompleta, d
       const ex = Math.max(Math.abs(lo[P.iMy]!), Math.abs(hi[P.iMy]!)) / Nmax;
       const ey = Math.max(Math.abs(lo[P.iMx]!), Math.abs(hi[P.iMx]!)) / Nmax;
       const sigma = Math.max(lo[P.iSigma]!, 0);
-      const peor = peorPunzonamiento(pz, p, Nmax, ex, ey, sigma, dm / 1000, vRdcP);
-      if (peor) fila({ id: `punzonamiento-${p.pilar}`, descripcion: `Punzonamiento de ${p.pilar} (perímetro a ${(peor.a / (dm / 1000)).toFixed(2).replace(".", ",")}·d${pz.abiertos ? ", abierto en el borde" : ""})`, articulo: "CE Anejo 19 §6.4.4(2)", aprovechamiento: peor.u, comb: cb.id, grupo: "canto", valor: `vEd = ${peor.vEd.toFixed(3).replace(".", ",")} MPa`, limite: `vRd = ${peor.vRd.toFixed(3).replace(".", ",")} MPa` });
+      let peor = peorPunzonamiento(pz, p, Nmax, ex, ey, sigma, dm / 1000, vRdcP);
+      let abierto = pz.abiertos > 0;
+      // A3-7: y los abiertos hacia los bordes a menos de 2d
+      for (const v of punzonamientosAbiertos(D.eje.pilares, i, centro, L, B, dm / 1000)) {
+        const o = peorPunzonamiento(v, p, Nmax, ex, ey, sigma, dm / 1000, vRdcP);
+        if (o && (!peor || o.u > peor.u)) [peor, abierto] = [o, true];
+      }
+      if (!peor) pendiente(`No cabe ningún perímetro de punzonamiento alrededor de ${p.pilar}: su punzonamiento no se comprueba`, cb.id);
+      if (peor) fila({ id: `punzonamiento-${p.pilar}`, descripcion: `Punzonamiento de ${p.pilar} (perímetro a ${(peor.a / (dm / 1000)).toFixed(2).replace(".", ",")}·d${abierto ? ", abierto en el borde" : ""})`, articulo: "CE Anejo 19 §6.4.4(2)", aprovechamiento: peor.u, comb: cb.id, grupo: "canto", valor: `vEd = ${peor.vEd.toFixed(3).replace(".", ",")} MPa`, limite: `vRd = ${peor.vRd.toFixed(3).replace(".", ",")} MPa` });
       const vEd0 = (pz.beta(Nmax, ex, ey, 2 * (dm / 1000)) * Nmax * 1000) / (pz.u0 * 1000 * dm);
       fila({ id: `punzonamiento-max-${p.pilar}`, descripcion: `Punzonamiento de ${p.pilar}, vRd,max en el perímetro del pilar`, articulo: "CE Anejo 19 §6.4.5(3)", aprovechamiento: vEd0 / vRdMax, comb: cb.id, grupo: "canto", valor: `vEd = ${vEd0.toFixed(3).replace(".", ",")} MPa`, limite: `vRd,max = ${vRdMax.toFixed(3).replace(".", ",")} MPa` });
     });
