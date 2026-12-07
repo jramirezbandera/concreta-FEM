@@ -113,16 +113,16 @@ Se corta la base de cada tramo por fuerzas nodales (`porLamina`), y la fuerza de
 ### 4.3 MU3, comprobar y armar el muro de hormigón
 
 - **El armado como dato** (fuera de la huella, como el de las losas):
-  - `armado.muros.<id>` = `{ vertical: { int, ext }, horizontal: { int, ext }, refuerzos?, atado? }`;
+  - `armado.muros.<id>` = `{ vertical: { izquierda, derecha }, horizontal: { izquierda, derecha }, refuerzos?, beta?, dinteles? }` (así quedó en MU3, §10; la propuesta decía `{ int, ext }` y `atado?`: el atado transversal de §9.6.4 no se arma, se comprueba con la cuantía de la vertical);
   - Ø y separación por cara;
-  - refuerzos en rectángulos del alzado (el arranque, junto a los huecos).
+  - refuerzos en rectángulos del alzado (el arranque, junto a los huecos); en cada franja cuentan por la parte de su ancho que cae en ella (auditoría 3, M2-8).
 - **Comprobaciones por franja** (MU-e):
   - **vertical:** flexocompresión de la sección de 1 m × t con las dos capas (`beamMNCapacity` de Concreta, copiado) con N y M de cada estación;
   - **horizontal:** flexotracción, con el N horizontal (en un muro de sótano, el tirante entre esquinas);
   - **cortante fuera del plano:** VRd,c sin cercos;
   - **fisuración:** con la ELS cuasipermanente, en la cara del terreno de los muros con empuje (la exposición de la obra);
   - **mínimos y separaciones** del CE A19 §9.6.2 y §9.6.3 (los de `retainingWall.ts:557`), y §9.6.4 (atado transversal si la armadura vertical comprimida pasa del 2 %).
-- **Pandeo (MU-f):** cada franja vertical, como un pilar de 1 m entre forjados (β = 1 si están en un diafragma; si no, el de un voladizo), con la excentricidad de segundo orden del método de CO1 (curvatura nominal, CE A19 §5.8.8). Sin pandeo si λ ≤ λ_lím.
+- **Pandeo (MU-f):** cada franja vertical, como un pilar de 1 m entre los forjados que sujetan de verdad al muro en su ancho (una losa que comparte nudo con él, o un diafragma con alguna barra; auditoría 3, A3-3): β = 1 entre ellos y β = 2 con la cabeza sin sujetar (confirmado por el usuario el 2026-12-07), salvo que se escriba el β; con la excentricidad de segundo orden del método de CO1 (curvatura nominal, CE A19 §5.8.8), con todos los pares (M, N) con compresión (M2-6). Sin pandeo si λ ≤ λ_lím.
 - **Cortante en el plano** (los núcleos frente al viento y al sismo): en cada machón, con su Vy y su N, como un pilar de canto el largo del machón (CE A19 §6.2 con bw = t y d = 0,8·L), con la armadura horizontal como cercos.
 - **Proponer:**
   - la base mínima por cara que cumple las reglas (tabla de Ø/s);

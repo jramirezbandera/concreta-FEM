@@ -81,8 +81,9 @@ export interface Machon {
 export interface Dintel {
   id: string;
   muro: string;
-  /** Hueco (0, 1, …) bajo el dintel y planta de la cota de encima. */
+  /** Hueco (0, 1, …) bajo el dintel, su tramo (0, 1, …) y planta de la cota de encima. */
   hueco: number;
+  tramo: number;
   planta: string;
   desde: number;
   hasta: number;
@@ -327,6 +328,7 @@ export class EsfuerzosMuros {
         id: `${id}:H${nh + 1}`,
         muro: id,
         hueco: nh,
+        tramo: h.tramo,
         planta: plantas[k]!.id,
         desde: A.s,
         hasta: B.s,

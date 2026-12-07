@@ -73,7 +73,7 @@ export function proponerMuro(d: DemandasMuro, datos?: DatosArmado, previo?: Pick
         probados++;
         const x: ArmadoMuro = { ...a, [dir]: { ...a[dir], [c]: b } };
         // La vertical de las dos caras va junta: el mínimo es de las dos (con la otra cara igual)
-        if (dir === "vertical") x.vertical = { izquierda: b, derecha: c === "izquierda" ? b : a.vertical.derecha };
+        if (dir === "vertical") x.vertical = c === "izquierda" ? { izquierda: b, derecha: b } : { izquierda: a.vertical.izquierda, derecha: b };
         const fallan = reglas(x).filter((f) => f.estado === "fail" && f.direccion === dir && (f.cara === undefined || f.cara === c));
         if (!fallan.length) {
           a = x;
@@ -117,7 +117,9 @@ export function proponerMuro(d: DemandasMuro, datos?: DatosArmado, previo?: Pick
       const pide = fr.estaciones.map((e): BarrasMuro | null | undefined => {
         if (cumpleEstacion(fr, e, c, a)) return null;
         for (const b of candidatos) {
-          const prueba: RefuerzoMuro = { direccion: dir, cara: c, s: [e.s - 1e-3, e.s + 1e-3], z: [e.z - 1e-3, e.z + 1e-3], barras: b };
+          // A lo ancho, el de la franja (como el refuerzo que se pone); a lo largo, la estación
+          const [tt0, tt1] = [fr.franja.t0, fr.franja.t1];
+          const prueba: RefuerzoMuro = dir === "vertical" ? { direccion: dir, cara: c, s: [tt0, tt1], z: [e.z - 1e-3, e.z + 1e-3], barras: b } : { direccion: dir, cara: c, s: [e.s - 1e-3, e.s + 1e-3], z: [tt0, tt1], barras: b };
           if (cumpleEstacion(fr, e, c, { ...a, refuerzos: [prueba] })) return b;
         }
         return undefined;

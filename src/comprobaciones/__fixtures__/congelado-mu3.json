@@ -1305,6 +1305,26 @@
       "estado": "ok"
      },
      {
+      "id": "dintel/M2:H1/inicio/anclaje-inf",
+      "aprovechamiento": 0.1339313594681606,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H1/inicio/anclaje-sup",
+      "aprovechamiento": 0.18925946242111427,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H1/fin/anclaje-inf",
+      "aprovechamiento": 0.13248162369478,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H1/fin/anclaje-sup",
+      "aprovechamiento": 0.18925946242111427,
+      "estado": "ok"
+     },
+     {
       "id": "dintel/M2:H1/malla-horizontal-izquierda",
       "aprovechamiento": 0.5526213301801921,
       "estado": "ok"
@@ -1365,6 +1385,26 @@
       "estado": "ok"
      },
      {
+      "id": "dintel/M2:H2/inicio/anclaje-inf",
+      "aprovechamiento": 0.13248162369477975,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H2/inicio/anclaje-sup",
+      "aprovechamiento": 0.18925946242111394,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H2/fin/anclaje-inf",
+      "aprovechamiento": 0.13248162369478025,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H2/fin/anclaje-sup",
+      "aprovechamiento": 0.18925946242111463,
+      "estado": "ok"
+     },
+     {
       "id": "dintel/M2:H2/malla-horizontal-izquierda",
       "aprovechamiento": 0.5526213301801921,
       "estado": "ok"
@@ -1422,6 +1462,26 @@
      {
       "id": "dintel/M2:H3/cercos",
       "aprovechamiento": 0.09425332242598804,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H3/inicio/anclaje-inf",
+      "aprovechamiento": 0.13248162369477975,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H3/inicio/anclaje-sup",
+      "aprovechamiento": 0.18925946242111394,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H3/fin/anclaje-inf",
+      "aprovechamiento": 0.13248162369478025,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/M2:H3/fin/anclaje-sup",
+      "aprovechamiento": 0.18925946242111463,
       "estado": "ok"
      },
      {
@@ -2203,6 +2263,26 @@
      {
       "id": "dintel/NUCLEO:H1/cercos",
       "aprovechamiento": 0.9193480449850524,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/NUCLEO:H1/inicio/anclaje-inf",
+      "aprovechamiento": 0.19350507404408868,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/NUCLEO:H1/inicio/anclaje-sup",
+      "aprovechamiento": 0.27502471271913564,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/NUCLEO:H1/fin/anclaje-inf",
+      "aprovechamiento": 0.17913332118998948,
+      "estado": "ok"
+     },
+     {
+      "id": "dintel/NUCLEO:H1/fin/anclaje-sup",
+      "aprovechamiento": 0.2543462473092684,
       "estado": "ok"
      },
      {

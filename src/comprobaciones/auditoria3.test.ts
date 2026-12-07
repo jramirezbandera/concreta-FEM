@@ -9,9 +9,15 @@
  * - A3-6: un pilar girado respecto a la combinada, como el cuadrado de su mismo perímetro.
  * - A3-7: el punzonamiento de un pilar a centímetros del extremo de la combinada, con el perímetro
  *   abierto hacia él (frente a la cuenta a mano).
- * - A3-5 y A3-9: una centradora cuyo pilar tira en alguna combinación, o entre dos zapatas excéntricas
- *   a lo largo de ella, queda pendiente; dos centradoras mutuas son una sola viga.
+ * - A3-5: la centradora cuyo pilar tira en alguna combinación lleva sus esfuerzos en ella (la cuenta
+ *   lineal por caso base, frente a la combinación a mano).
+ * - A3-9: una centradora entre dos zapatas excéntricas a lo largo de ella queda pendiente; dos
+ *   centradoras mutuas son una sola viga.
  * - A3-8: la cuantía del punzonamiento de la zapata aislada es √(ρx·ρy).
+ * - A3-11: la combinada a cuyo pilar llega una centradora, con y sin su descarga.
+ * - A3-18: la propuesta de la combinada con cargas desiguales, cerca de la de menos hormigón.
+ * - Leves (§5): Z3-5 (alineados en cualquier orden), Z3-6 (anclaje en los dos vuelos), M2-7 (cortante
+ *   sin momento, con la cara más débil) y M2-8 (un refuerzo estrecho, por su parte de franja).
  * - A3-10: una centradora oblicua da a la zapata el momento de lado de su fuerza (la estática a mano).
  */
 import { readFileSync } from "node:fs";
@@ -26,10 +32,10 @@ import type { ModeloFisico } from "../compilador/fisico.ts";
 import { calcular } from "../motor/calcular.ts";
 import { iniciarNucleo } from "../nucleo/index.ts";
 import type { Zapata } from "./armado.ts";
-import { areaPorMetro, cantosUtiles, comprobarCombinada, ejeCombinada, type CombinadaCompleta, type DemandasCombinada, type PilarCombinada } from "./combinadas.ts";
+import { areaPorMetro, cantosUtiles, comprobarCombinada, conDescargasCombinada, demandasCombinada, ejeCombinada, proponerCombinada, type CombinadaCompleta, type DemandasCombinada, type PilarCombinada } from "./combinadas.ts";
 import { comprobarMuro } from "./comprobar/muros.ts";
-import { comprobarZapata, datosZapata, type ZapataCompleta } from "./comprobar/zapatas.ts";
-import type { CargaZapata } from "./demandas/zapatas.ts";
+import { comprobarZapata, datosZapata, descargasPorCaso, type ZapataCompleta } from "./comprobar/zapatas.ts";
+import { demandasZapata, type CargaZapata } from "./demandas/zapatas.ts";
 import { sintetica } from "../../validacion/co/modelosZapatas.ts";
 import { isolatedFootingDefaults } from "./concreta/data/defaults.ts";
 import { calcIsolatedFooting } from "./concreta/lib/calculations/isolatedFooting.ts";
@@ -102,6 +108,45 @@ describe("A3-3: la longitud de pandeo de un muro", () => {
       expect(r.pendientes.length).toBe(1);
       expect(r.cumple).toBe(false);
     }
+  });
+});
+
+describe("Leves de muros (§5)", () => {
+  const nucleo = () => {
+    const l = leerProyecto(readFileSync(join(RAIZ, "ejemplos", "app", "nucleo.json"), "utf8"));
+    if (!l.valido) throw new Error(JSON.stringify(l));
+    const m = { modelo: l.proyecto.modelo, ...(l.proyecto.opciones ? { opciones: l.proyecto.opciones } : {}), ...(l.proyecto.obra?.armado ? { datos: l.proyecto.obra.armado } : {}) };
+    return { q: consultasMU3(m as never), datos: m.datos };
+  };
+  const BASE = { vertical: { izquierda: { diametro: 12, separacion: 200 }, derecha: { diametro: 12, separacion: 200 } }, horizontal: { izquierda: { diametro: 10, separacion: 200 }, derecha: { diametro: 10, separacion: 200 } } };
+
+  it("M2-8: un refuerzo estrecho cuenta por la parte de su ancho en la franja (10 cm de Ø16/100 = 1 m de Ø16/1000)", () => {
+    const { q, datos } = nucleo();
+    const d = demandasMuro(q, "NUCLEO");
+    if (!d.valido) throw new Error("demandas");
+    const fr = d.valor.franjas.find((f) => f.franja.direccion === "vertical")!;
+    const solo = { ...d.valor, franjas: [fr], machones: [], dinteles: [] };
+    const c = (fr.franja.t0 + fr.franja.t1) / 2;
+    const largo: [number, number] = [fr.franja.l0, fr.franja.l1];
+    const flexion = (r: object) => comprobarMuro(solo, { ...(datos as object), ...BASE, refuerzos: [r] } as never).filas.filter((f) => /\/(flexion|pandeo|fisuracion)$/.test(f.id)).map((f) => `${f.id}:${f.aprovechamiento.toFixed(12)}`);
+    const estrecho = flexion({ direccion: "vertical", cara: "derecha", s: [c - 0.05, c + 0.05], z: largo, barras: { diametro: 16, separacion: 100 } });
+    const ancho = flexion({ direccion: "vertical", cara: "derecha", s: [fr.franja.t0, fr.franja.t1], z: largo, barras: { diametro: 16, separacion: 1000 } });
+    expect(estrecho.length).toBeGreaterThan(0);
+    expect(estrecho).toEqual(ancho);
+  });
+
+  it("M2-7: el cortante fuera del plano sin momento en ninguna cara va con la más débil", () => {
+    const { q, datos } = nucleo();
+    const d = demandasMuro(q, "NUCLEO");
+    if (!d.valido) throw new Error("demandas");
+    const fr = d.valor.franjas.find((f) => f.franja.direccion === "vertical")!;
+    const e = { ...fr.estaciones[0]!, mIzquierda: 0, mDerecha: 0, v: 150, nTraccion: -Infinity };
+    const solo = { ...d.valor, franjas: [{ ...fr, estaciones: [e] }], machones: [], dinteles: [] };
+    const a = { ...BASE, vertical: { izquierda: { diametro: 20, separacion: 100 }, derecha: { diametro: 10, separacion: 300 } } };
+    const filas = comprobarMuro(solo, { ...(datos as object), ...a } as never).filas.filter((f) => f.id.endsWith("/cortante"));
+    expect(filas.map((f) => f.id).sort()).toEqual(["vertical-derecha/cortante", "vertical-izquierda/cortante"]);
+    const [iz, de] = ["izquierda", "derecha"].map((c) => filas.find((f) => f.id === `vertical-${c}/cortante`)!.aprovechamiento);
+    expect(de!).toBeGreaterThan(iz!);
   });
 });
 
@@ -212,15 +257,108 @@ function consultas(f: ModeloFisico): Consultas {
 }
 const OBRA = { terreno: { tensionAdmisible: 200, pesoEspecifico: 18, rozamiento: 0.5, tierras: 0.5 }, armado: { recubrimientoZapatas: 50 }, materiales: { zapatas: "H" } };
 
+describe("Leves de la combinada (§5)", () => {
+  it("Z3-5: que tres pilares estén alineados no depende del orden (el desvío, desde los dos extremos)", () => {
+    const P = (pilar: string, x: number, y: number): PilarCombinada => ({ pilar, punto: [x, y, 0], giro: 0, cx: 0.4, cy: 0.4, circular: false });
+    const [A, B, C] = [P("A", 0, 0), P("B", 5.5, 1.2), P("C", 6, 0)];
+    expect(ejeCombinada([A, B, C]).valido).toBe(false);
+    expect(ejeCombinada([C, B, A]).valido).toBe(false);
+    // Bien alineado, en los dos órdenes
+    const B2 = P("B", 3, 0.3);
+    expect(ejeCombinada([A, B2, C]).valido).toBe(true);
+    expect(ejeCombinada([C, B2, A]).valido).toBe(true);
+  });
+
+  it("Z3-6: el anclaje a lo largo, también en el vuelo corto (0,16 m con Ø25: patilla)", () => {
+    const D = sint([{ pilar: "A", x: 0, y: 0 }, { pilar: "B", x: 4, y: 0 }], [[0, 0, 900, 0, 0], [0, 0, 900, 0, 0]]);
+    const z: CombinadaCompleta = { pilares: ["A", "B"], L: 5.3, B: 2.2, h: 0.8, centro: 2.29, inferior: { x: { diametro: 25, separacion: 200 }, y: INF.y }, superior: SUP };
+    const f = comprobarCombinada(D, z, D0).filas.find((x) => x.id === "anclaje-x")!;
+    // 0,16 m de vuelo: 110 mm para una barra que pide al menos 10Ø = 250 mm
+    expect(f.limite).toBe("disp. = 110 mm");
+    expect(f.aprovechamiento).toBeGreaterThan(1);
+  });
+});
+
+describe("A3-18: la propuesta de la combinada con cargas desiguales", () => {
+  it("N y 1,3·N a 4,5 m: no pasa de 1,25 veces el hormigón de la mejor por fuerza bruta (18,3 m³, con más del doble de acero)", () => {
+    const D = sint([{ pilar: "A", x: 0, y: 0 }, { pilar: "B", x: 4.5, y: 0 }], [[0, 0, 2500, 0, 0], [0, 0, 3250, 0, 0]]);
+    D.geo = [{ id: "GEO-1", situacion: "GEO" as never, factores: new Float64Array([1 / 1.4]) }];
+    D.resultante = (1.3 * 4.5) / 2.3;
+    const p = proponerCombinada(D, { pilares: ["A", "B"] }, D0);
+    expect(p.comprobacion.cumple).toBe(true);
+    expect(p.comprobacion.rigida).toBe(true);
+    const z = p.zapata!;
+    // Antes, 5,8 × 3,65 × 1,1 = 23,3 m³ (en la auditoría, 5,8 × 6,8 × 1,7 = 67 m³)
+    expect(z.L * z.B * z.h).toBeLessThan(1.25 * 18.3);
+  });
+});
+
 describe("A3-5 y A3-9: las centradoras que no se pueden dar por comprobadas", () => {
-  it("si el pilar excéntrico tira en alguna combinación, la viga queda pendiente", () => {
+  it("si el pilar excéntrico tira en alguna combinación, la viga lleva también esa combinación (de la cuenta lineal por caso base)", () => {
     const q = consultas({ ...edificioSO({ G: 20, Q: 10, W: 100 }), acciones: { imperfeccion: { aplicar: false }, segundoOrden: { amplificar: false } } } as ModeloFisico);
     const Z: Record<string, Zapata> = { P1: { linderos: ["-x"], centradoras: ["P4"] } };
     const p = comprobarZapatas(q, Z, OBRA as never, { proponer: true });
     if (!p.valido) throw new Error(p.diagnosticos.map((d) => d.mensaje).join("\n"));
+    const z =p.valor.zapatas.find((x) => x.pilar === "P1")!;
+    // El pilar tira en alguna combinación: la zapata queda pendiente por el arranque
+    expect(z.pendientes.some((x) => x.motivo.includes("tira de la zapata"))).toBe(true);
+    const cen = z.centradoras[0]!;
+    expect(cen.incompleta).toBeUndefined();
+    // A mano: la descarga de cada caso base, combinada con los factores de cada combinación de ELU
+    const D = demandasZapata(q, "P1");
+    if (!D.valido) throw new Error("demandas");
+    const casos = descargasPorCaso(D.valor, z.zapata as ZapataCompleta, datosZapata(25, { recubrimientoZapatas: 50 }, OBRA.terreno), [{ id: "P4", punto: [...(q.reacciones("P4") as { valor: { punto: readonly number[] } }).valor.punto] as [number, number] }])!.get("P4")!;
+    const combs = q.combinaciones({ situaciones: ["ELU-PT", "ELU-ACC", "ELU-SIS"] });
+    if (!combs.valido) throw new Error("combinaciones");
+    let [sup, inf, tira] = [0, 0, false];
+    for (const cb of combs.valor) {
+      const dN = q.combinar(casos, 1, cb.factores)[0]!;
+      if (dN >= 0) sup = Math.max(sup, dN);
+      else inf = Math.max(inf, -dN);
+      const N = q.combinar(D.valor.porCaso!(z.zapata!.h!), 6, cb.factores)[2]!;
+      if (N <= 0) tira = true;
+    }
+    expect(tira).toBe(true);
+    const brazo = cen.luz - cen.dCara!;
+    expect(cen.inferior!.Md).toBeCloseTo(inf * brazo, 9);
+    if (sup > 0) expect(cen.superior!.Md).toBeCloseTo(sup * brazo, 9);
+    // La viga no queda pendiente por el pilar que tira: se comprueba (y se propone) con la envolvente entera
     const v = (p.valor.vigas ?? []).find((x) => x.de === "P1")!;
-    expect(v.cumple).toBe(false);
-    expect(v.pendientes.some((x) => x.motivo.includes("tira de la zapata"))).toBe(true);
+    expect(v.pendientes.some((x) => x.motivo.includes("tira de la zapata"))).toBe(false);
+    expect(v.cumple).toBe(true);
+  });
+
+  it("A3-11: la centradora que llega a un pilar de una combinada: la combinada, con y sin su descarga", () => {
+    const q = consultas({ ...edificioSO({ G: 20, Q: 10, W: 20 }), acciones: { imperfeccion: { aplicar: false }, segundoOrden: { amplificar: false } } } as ModeloFisico);
+    const ZC = { ZC1: { pilares: ["P4", "P7"] } };
+    // Sin las medidas de la excéntrica, no se sabe lo que descarga: pendiente
+    const sin = comprobarZapatas(q, { P1: { linderos: ["-x"], centradoras: ["P4"] } }, OBRA as never, { combinadas: ZC, proponer: true, ids: ["P4"] });
+    if (!sin.valido) throw new Error("sin");
+    expect(sin.valor.combinadas![0]!.pendientes.some((x) => x.motivo.includes("viga centradora P1 → P4"))).toBe(true);
+    // Con ellas, la combinada se comprueba también con la descarga: cada fila, la peor de las dos
+    const pr = comprobarZapatas(q, { P1: { linderos: ["-x"], centradoras: ["P4"] } }, OBRA as never, { proponer: true, ids: ["P1"] });
+    if (!pr.valido) throw new Error("pr");
+    const z1 = pr.valor.zapatas.find((x) => x.pilar === "P1")!.zapata as ZapataCompleta;
+    const con = comprobarZapatas(q, { P1: z1 }, OBRA as never, { combinadas: ZC, proponer: true, ids: ["P4"] });
+    if (!con.valido) throw new Error("con");
+    const zc = con.valor.combinadas![0]!;
+    expect(zc.pendientes.some((x) => x.motivo.includes("viga centradora"))).toBe(false);
+    const D = demandasCombinada(q, "ZC1", zc.zapata!);
+    if (!D.valido) throw new Error("D");
+    const De = demandasZapata(q, "P1");
+    if (!De.valido) throw new Error("De");
+    const dN = descargasPorCaso(De.valor, z1, datosZapata(25, { recubrimientoZapatas: 50 }, OBRA.terreno), [{ id: "P4", punto: [...(q.reacciones("P4") as { valor: { punto: readonly number[] } }).valor.punto] as [number, number] }])!.get("P4")!;
+    const Dd = conDescargasCombinada(D.valor, new Map([["P4", dN]]));
+    const zz = zc.zapata as CombinadaCompleta;
+    const datos = datosZapata(25, { recubrimientoZapatas: 50 }, OBRA.terreno);
+    const [a, b, ab] = [comprobarCombinada(D.valor, zz, datos), comprobarCombinada(Dd.descargada!, zz, datos), comprobarCombinada(Dd, zz, datos)];
+    for (const f of ab.filas) {
+      const peor = Math.max(a.filas.find((x) => x.id === f.id)?.aprovechamiento ?? -Infinity, b.filas.find((x) => x.id === f.id)?.aprovechamiento ?? -Infinity);
+      expect(f.aprovechamiento).toBe(peor);
+    }
+    // La descarga cambia algo (la presión o el armado), y la combinada de la propuesta es la de con y sin
+    expect(b.filas.some((f) => f.aprovechamiento !== a.filas.find((x) => x.id === f.id)?.aprovechamiento)).toBe(true);
+    expect(zc.aprovechamiento).toBeCloseTo(Math.max(...ab.filas.filter((f) => !f.informativa).map((f) => f.aprovechamiento)), 12);
   });
 
   it("dos medianeras enfrentadas, centradora la una de la otra: una sola viga, pendiente", () => {

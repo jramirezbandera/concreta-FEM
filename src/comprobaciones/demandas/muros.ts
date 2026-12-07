@@ -57,6 +57,12 @@ export interface EstacionMuro {
   /** ELU: la frontera de pares (M de la cara, n) de cada cara (los que pueden mandar en la flexocompresión). */
   izquierda: PuntoMN[];
   derecha: PuntoMN[];
+  /**
+   * Las franjas verticales: todos los pares con compresión de cada cara, para el pandeo (M2-6: la
+   * frontera vale para la flexocompresión, no para el pandeo, cuyo momento crece con N por la
+   * excentricidad mínima, la imperfección y la de segundo orden: un par con menos M y más N puede mandar).
+   */
+  compresiones?: Record<CaraMuro, PuntoMN[]>;
   /** ELU: el mayor momento de cada cara con su combinación (0 y "" si no tracciona nunca). */
   mIzquierda: number;
   mDerecha: number;
@@ -139,6 +145,8 @@ export interface SeccionDintel {
 /** A3-15: un dintel con sus secciones. */
 export interface DintelDemandas {
   id: string;
+  /** El tramo, desde 1 (el de los machones). */
+  tramo?: number;
   planta: string;
   /** Su luz (el ancho del hueco) y su canto (de lo alto del hueco a la cota de encima), m. */
   luz: number;
@@ -308,6 +316,7 @@ function calcular(q: Consultas, id: string): Respuesta<DemandasMuro> {
         ...(pandeo ? { planta: enPandeo(pandeo, e.l, e.lado) } : {}),
         izquierda: frontera(puntos.izquierda),
         derecha: frontera(puntos.derecha),
+        ...(f.direccion === "vertical" ? { compresiones: { izquierda: puntos.izquierda.filter((x) => x.n < -EPS), derecha: puntos.derecha.filter((x) => x.n < -EPS) } } : {}),
         mIzquierda: mayor.izquierda[0],
         mDerecha: mayor.derecha[0],
         combIzquierda: mayor.izquierda[1],
@@ -391,7 +400,7 @@ function calcular(q: Consultas, id: string): Respuesta<DemandasMuro> {
         }
         secciones.push(s);
       }
-      dinteles.push({ id: x.id, planta: x.planta, luz: x.hasta - x.desde, canto: x.z1 - x.z0, desde: x.desde, hasta: x.hasta, z0: x.z0, z1: x.z1, secciones, sinValor });
+      dinteles.push({ id: x.id, tramo: x.tramo + 1, planta: x.planta, luz: x.hasta - x.desde, canto: x.z1 - x.z0, desde: x.desde, hasta: x.hasta, z0: x.z0, z1: x.z1, secciones, sinValor });
     }
   }
   return { valido: true, valor: { muro: id, espesor: muro.espesor, material, plantas, franjas, machones, dinteles, combinaciones: nombres.length, sinELS: cp === null, betaUno }, diagnosticos };

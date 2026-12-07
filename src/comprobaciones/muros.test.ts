@@ -141,7 +141,9 @@ describe("A3-14: los machones frente al oráculo", () => {
 describe("A3-15: los dinteles", () => {
   const c = casos[0]!;
   const dintel = (luz: number, canto: number, M: number, V: number) => ({ id: "W:H1", planta: "P1", luz, canto, desde: 1, hasta: 1 + luz, z0: 3 - canto, z1: 3, sinValor: 0, secciones: (["inicio", "centro", "fin"] as const).map((donde) => ({ donde, positivo: donde === "centro" ? M : 0, combPositivo: "o", negativo: donde === "centro" ? 0 : M, combNegativo: "o", cortante: V, combCortante: "o", cpPositivo: 0, cpNegativo: 0 })) });
-  const conDintel = (x: ReturnType<typeof dintel>) => ({ ...una(c, "vertical", {}), dinteles: [x] });
+  // Con un machón de 1 m a cada lado del hueco (sin demandas: sólo cuenta su largo, para el anclaje de los tirantes)
+  const machon = (id: string, desde: number, hasta: number) => ({ id, tramo: 1, planta: "P1", largo: hasta - desde, desde, hasta, z0: 0, z1: 3, demandas: [], sinValor: 0 });
+  const conDintel = (x: ReturnType<typeof dintel>, lados: readonly ("inicio" | "fin")[] = ["inicio", "fin"]) => ({ ...una(c, "vertical", {}), dinteles: [x], machones: [...(lados.includes("inicio") ? [machon("M1", x.desde - 1, x.desde)] : []), ...(lados.includes("fin") ? [machon("M2", x.hasta, x.hasta + 1)] : [])] });
 
   it("uno esbelto, como viga con el módulo de vigas: sin armado propio, con lo de la parrilla", () => {
     const x = dintel(3, 0.6, 40, 60);
@@ -174,8 +176,57 @@ describe("A3-15: los dinteles", () => {
     expect(n).toBe(12);
     // En el muro: filas de tirantes, biela, cercos y malla del alma, sin pendiente
     const r = comprobarMuro(conDintel(dintel(1, 0.9, 5, 20)), obra(c));
-    for (const id of ["centro/tirante-inf", "inicio/tirante-sup", "biela", "cercos", "malla-vertical-izquierda", "malla-horizontal-derecha"]) expect(r.filas.some((f) => f.id === `dintel/W:H1/${id}`), id).toBe(true);
+    for (const id of ["centro/tirante-inf", "inicio/tirante-sup", "biela", "cercos", "inicio/anclaje-sup", "fin/anclaje-sup", "malla-vertical-izquierda", "malla-horizontal-derecha"]) expect(r.filas.some((f) => f.id === `dintel/W:H1/${id}`), id).toBe(true);
     expect(r.pendientes.some((p) => p.motivo.includes("W:H1"))).toBe(false);
+  });
+
+  it("el anclaje de los tirantes en los machones (CE A19 §9.7(3)), frente a la fórmula a mano", () => {
+    const ad = { inferior: { n: 2, diametro: 16 }, superior: { n: 2, diametro: 12 }, cercos: { diametro: 8, separacion: 150, ramas: 2 } };
+    const sec = { t: c.t, r: c.r, fck: c.fck, fyd: c.fyk / 1.15 };
+    // En el inicio, un momento que tracciona la cara inferior; en el fin, la superior
+    const x = { ...dintel(1.2, 0.9, 0, 120), secciones: [
+      { donde: "inicio" as const, positivo: 60, combPositivo: "a", negativo: 0, combNegativo: "", cortante: 120, combCortante: "v", cpPositivo: 0, cpNegativo: 0 },
+      { donde: "fin" as const, positivo: 0, combPositivo: "", negativo: 40, combNegativo: "b", cortante: 120, combCortante: "v", cpPositivo: 0, cpNegativo: 0 },
+    ] };
+    const z = bielasTirantesDintel(x, ad, sec).z;
+    // A mano: fbd = 2,25·η1·0,7·fctm/1,5 (η1 = 0,7 arriba en un canto > 250 mm); σsd = T/As ≤ fyd; lb,rqd = Ø/4·σsd/fbd y lb,min = máx(0,3·Ø/4·fyd/fbd; 10Ø; 100)
+    const fctm = 0.3 * c.fck ** (2 / 3);
+    const esperado = (M: number, b: { n: number; diametro: number }, eta1: number) => {
+      const fbd = 2.25 * eta1 * ((0.7 * fctm) / 1.5);
+      const T = (M * 1000) / z + 0.5 * 120;
+      const sigma = Math.min((T * 1000) / (b.n * Math.PI * b.diametro ** 2 / 4), sec.fyd);
+      const rqd = (b.diametro / 4) * (sigma / fbd);
+      const min = Math.max(0.3 * (b.diametro / 4) * (sec.fyd / fbd), 10 * b.diametro, 100);
+      return { recta: Math.max(rqd, min), patilla: Math.max(0.7 * rqd, min) };
+    };
+    const ei = esperado(60, ad.inferior, 1);
+    const ef = esperado(40, ad.superior, 0.7);
+    const fila = (disp: { inicio?: number; fin?: number }, id: string) => bielasTirantesDintel(x, ad, sec, { disponible: disp }).filas.find((f) => f.id === id)!;
+    // El fctm de la tabla de Concreta va redondeado (2,56 frente a 2,565 con HA-25): un 0,2 %
+    const cerca = (a: number, b: number) => expect(Math.abs(a / b - 1), `${a} frente a ${b}`).toBeLessThan(5e-3);
+    // Con sitio: la recta
+    const ok = fila({ inicio: 2000, fin: 2000 }, "inicio/anclaje-inf");
+    cerca(ok.util, ei.recta / (2000 - c.r));
+    expect(ok.estado).toBeUndefined();
+    cerca(fila({ inicio: 2000, fin: 2000 }, "fin/anclaje-sup").util, ef.recta / (2000 - c.r));
+    // La recta no cabe y con patilla sí: aviso, con el cociente de la patilla
+    expect(ei.patilla).toBeLessThan(ei.recta);
+    const mitad = c.r + (ei.recta + ei.patilla) / 2;
+    const conPatilla = fila({ inicio: mitad }, "inicio/anclaje-inf");
+    expect(conPatilla.estado).toBe("warn");
+    cerca(conPatilla.util, ei.patilla / (mitad - c.r));
+    expect(conPatilla.descripcion).toContain("patilla");
+    // Ni con patilla: falla
+    const corto = fila({ inicio: c.r + 0.5 * ei.patilla }, "inicio/anclaje-inf");
+    expect(corto.estado).toBeUndefined();
+    expect(corto.util).toBeGreaterThan(1);
+    // Sin lo disponible de un lado, ninguna fila de ese lado
+    expect(bielasTirantesDintel(x, ad, sec, { disponible: { inicio: 2000 } }).filas.some((f) => f.id.startsWith("fin/anclaje"))).toBe(false);
+    // En el muro: sin machón junto al fin (el hueco llega al final del tramo), pendiente
+    const sinFin = comprobarMuro(conDintel(dintel(1, 0.9, 5, 20), ["inicio"]), obra(c));
+    expect(sinFin.filas.some((f) => f.id === "dintel/W:H1/inicio/anclaje-sup")).toBe(true);
+    expect(sinFin.pendientes.some((p) => p.motivo.includes("machón junto a su fin"))).toBe(true);
+    expect(sinFin.cumple).toBe(false);
   });
 
   it("proponer: el de gran canto al que no basta la parrilla lleva su armado propio y cumple", () => {

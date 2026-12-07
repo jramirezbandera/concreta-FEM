@@ -1,0 +1,19 @@
+Referencia congelada de MU3 tras el anclaje de los tirantes de los dinteles de gran canto (2026-12-07).
+Sólo se añaden filas; ninguna otra cambia, ni lo propuesto ni si cumple.
+
+muestrario     dintel/M2:H1/inicio/anclaje-inf          0.134 ok
+muestrario     dintel/M2:H1/inicio/anclaje-sup          0.189 ok
+muestrario     dintel/M2:H1/fin/anclaje-inf             0.132 ok
+muestrario     dintel/M2:H1/fin/anclaje-sup             0.189 ok
+muestrario     dintel/M2:H2/inicio/anclaje-inf          0.132 ok
+muestrario     dintel/M2:H2/inicio/anclaje-sup          0.189 ok
+muestrario     dintel/M2:H2/fin/anclaje-inf             0.132 ok
+muestrario     dintel/M2:H2/fin/anclaje-sup             0.189 ok
+muestrario     dintel/M2:H3/inicio/anclaje-inf          0.132 ok
+muestrario     dintel/M2:H3/inicio/anclaje-sup          0.189 ok
+muestrario     dintel/M2:H3/fin/anclaje-inf             0.132 ok
+muestrario     dintel/M2:H3/fin/anclaje-sup             0.189 ok
+nucleo-sismo   dintel/NUCLEO:H1/inicio/anclaje-inf      0.194 ok
+nucleo-sismo   dintel/NUCLEO:H1/inicio/anclaje-sup      0.275 ok
+nucleo-sismo   dintel/NUCLEO:H1/fin/anclaje-inf         0.179 ok
+nucleo-sismo   dintel/NUCLEO:H1/fin/anclaje-sup         0.254 ok

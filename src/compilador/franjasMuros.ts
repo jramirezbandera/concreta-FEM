@@ -117,7 +117,7 @@ export interface EnvolventeEstacionMuro {
   derecha: number;
   combIzquierda: number;
   combDerecha: number;
-  /** n de la combinación de cada cara (kN/m), para la flexocompresión. */
+  /** n de la combinación de cada cara (kN/m), para la flexocompresión; con el sismo, el de más tracción (M1-6). */
   nIzquierda: number;
   nDerecha: number;
   mxMax: number;
@@ -525,8 +525,9 @@ export class EsfuerzosFranjasMuros {
   /**
    * Wood–Armer de cada cara, mx, n y v extremos en cada estación de la franja, por combinación (con
    * los medios), con la combinación que los da. Con el sismo del programa, Wood–Armer y v con los
-   * signos pésimos de su parte (VS-o); mx y n, la variable sola (el signo del modo dominante). null si
-   * la franja no existe.
+   * signos pésimos de su parte (VS-o); mx y n, la variable sola (el signo del modo dominante), salvo el
+   * n que acompaña al Wood–Armer de cada cara, que es el de más tracción (M1-6). null si la franja no
+   * existe.
    */
   envolvente(id: string, combinaciones: readonly ArrayLike<number>[]): EnvolventeEstacionMuro[] | null {
     const r = this.estaciones(id);
@@ -546,6 +547,13 @@ export class EsfuerzosFranjasMuros {
         const [n] = pn ? this.logicos!.combinarLogico(pn, 2, f) : this.combinar(e.membrana, 2, f);
         let vv: number;
         let w;
+        // El n que acompaña al Wood–Armer de cada cara (M1-6): con el sismo, el de más tracción (el de la
+        // flexión con menos compresión, la pésima en un muro), no el del signo del modo dominante
+        let nCara = n!;
+        if (pn && conSismo[c]) {
+          const q = this.logicos!.partirLogico(pn, 2, f);
+          nCara = q.estatica[0]! + Math.abs(q.sismo[0]!);
+        }
         if (pm && conSismo[c]) {
           const p = this.logicos!.partirLogico(pm, 3, f);
           w = woodArmerPesimo(p.estatica[0]!, p.estatica[1]!, p.estatica[2]!, p.sismo[0]!, p.sismo[1]!, p.sismo[2]!);
@@ -556,8 +564,8 @@ export class EsfuerzosFranjasMuros {
           vv = Math.abs((pv ? this.logicos!.combinarLogico(pv, 1, f) : this.combinar(e.cortantes, 1, f))[0]!);
         }
         // La «inferior» de Wood–Armer (tracción en −z) es la cara izquierda; la «superior», la derecha
-        if (w.inferiorX > v.izquierda) [v.izquierda, v.combIzquierda, v.nIzquierda] = [w.inferiorX, c, n!];
-        if (w.superiorX > v.derecha) [v.derecha, v.combDerecha, v.nDerecha] = [w.superiorX, c, n!];
+        if (w.inferiorX > v.izquierda) [v.izquierda, v.combIzquierda, v.nIzquierda] = [w.inferiorX, c, nCara];
+        if (w.superiorX > v.derecha) [v.derecha, v.combDerecha, v.nDerecha] = [w.superiorX, c, nCara];
         if (mx! > v.mxMax) [v.mxMax, v.combMax] = [mx!, c];
         if (mx! < v.mxMin) [v.mxMin, v.combMin] = [mx!, c];
         if (n! > v.nMax) [v.nMax, v.combNMax] = [n!, c];

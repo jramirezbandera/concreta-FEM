@@ -60,6 +60,7 @@ import { computeAxis, type BarGroup, type PRDiagram } from "../concreta/lib/calc
 import { getBarArea } from "../concreta/data/rebar.ts";
 import { calcRCBeam, calcRcShear, fisuracionRC, type SectionInputs } from "../concreta/lib/calculations/rcBeams.ts";
 import type { RCBeamInputs } from "../concreta/data/defaults.ts";
+import { computeAnchorage, fctmAdherencia } from "../concreta/lib/calculations/rcSlabs.ts";
 import { FILAS_CORTANTE, FILAS_FLEXION } from "./vigas.ts";
 import { toStatus, type CheckRow, type CheckStatus } from "../concreta/lib/calculations/types.ts";
 import { getConcrete, getFyd } from "../concreta/data/materials.ts";
@@ -149,11 +150,13 @@ const DIRECCIONES_DINTEL = ["horizontal", "vertical"] as const;
 
 /** Una comprobación del dintel de gran canto. */
 export interface FilaBielasTirantes {
-  /** `<sección>/tirante-inf`, `<sección>/tirante-sup`, `biela` o `cercos`. */
+  /** `<sección>/tirante-inf`, `<sección>/tirante-sup`, `biela`, `cercos` o `<inicio|fin>/anclaje-<inf|sup>`. */
   id: string;
   descripcion: string;
   articulo: string;
   util: number;
+  /** El estado, si no es el del cociente (el anclaje que sólo cabe con patilla: aviso). */
+  estado?: CheckStatus;
   valor: string;
   limite: string;
   comb?: string;
@@ -177,9 +180,11 @@ export function brazoGranCanto(l: number, h: number, d: number): number {
  *  - **Bielas** (§6.5.2): V ≤ b·z·σRd,max·sen θ·cos θ con θ = 45° y σRd,max = 0,6·ν'·fcd (la biela
  *    fisurada; los nudos CCT, 0,85·ν'·fcd, quedan del lado seguro).
  *  - **Cercos** (los tirantes verticales): V ≤ Asw/s·z·fywd·cot θ.
+ *  - **Anclaje** de los tirantes en los machones de cada extremo, con `anclaje` (lo disponible en cada
+ *    uno, mm): `anclajeTirantes`.
  * Unidades: mm y MPa en `seccion`; las demandas del dintel en kN·m y kN.
  */
-export function bielasTirantesDintel(x: { luz: number; canto: number; secciones: readonly { donde: string; positivo: number; combPositivo: string; negativo: number; combNegativo: string; cortante: number; combCortante: string }[] }, ad: { inferior: { n: number; diametro: number }; superior: { n: number; diametro: number }; cercos: { diametro: number; separacion: number; ramas?: number } }, seccion: { t: number; r: number; fck: number; fyd: number }): { z: number; filas: FilaBielasTirantes[] } {
+export function bielasTirantesDintel(x: { luz: number; canto: number; secciones: readonly { donde: string; positivo: number; combPositivo: string; negativo: number; combNegativo: string; cortante: number; combCortante: string }[] }, ad: { inferior: { n: number; diametro: number }; superior: { n: number; diametro: number }; cercos: { diametro: number; separacion: number; ramas?: number } }, seccion: { t: number; r: number; fck: number; fyd: number }, anclaje?: { disponible: { inicio?: number; fin?: number } }): { z: number; filas: FilaBielasTirantes[] } {
   const { t, r, fck, fyd } = seccion;
   const [l, h] = [x.luz * 1000, x.canto * 1000];
   const dInf = h - r - ad.cercos.diametro - ad.inferior.diametro / 2;
@@ -206,7 +211,55 @@ export function bielasTirantesDintel(x: { luz: number; canto: number; secciones:
     const VRds = ((ramas * getBarArea(ad.cercos.diametro)) / ad.cercos.separacion) * z * fyd / 1000;
     filas.push({ id: "cercos", descripcion: "Cercos (tirantes verticales), V ≤ Asw/s·z·fywd", articulo: "CE A19 §6.5.3", util: VRds > 0 ? vMax.v / VRds : Infinity, valor: `V = ${f1(vMax.v)} kN`, limite: `Asw/s·z·fywd = ${f1(VRds)} kN`, comb: vMax.comb, grupo: "cercos" });
   }
+  if (anclaje) filas.push(...anclajeTirantes(x, ad, { ...seccion, h }, z, anclaje));
   return { z, filas };
+}
+
+/**
+ * El anclaje de los tirantes de un dintel de gran canto en los machones de sus extremos (CE A19 §9.7(3)
+ * y §6.5.4(7)): la barra se ancla desde la cara del hueco (el borde del nudo de apoyo) con la tensión de
+ * su tirante en esa sección, σsd = T/As ≤ fyd, y la longitud de `computeAnchorage` (la del módulo de
+ * forjados: la posición de adherencia de la barra por su cara y el canto del dintel, y el mínimo con
+ * fyd). Lo disponible es el largo del machón menos el recubrimiento del otro lado (un machón más corto
+ * que su muro a esa altura, porque lo corta un hueco más bajo, queda del lado seguro). Si la recta no
+ * cabe y con patilla (α1 = 0,7) sí, la fila es un aviso que dice cómo detallarla; si tampoco, falla. Sin
+ * machón junto a un extremo (el hueco llega al final del tramo), no hay fila: va a `pendientes`.
+ */
+function anclajeTirantes(x: Parameters<typeof bielasTirantesDintel>[0], ad: Parameters<typeof bielasTirantesDintel>[1], seccion: { r: number; fck: number; fyd: number; h: number }, z: number, anclaje: { disponible: { inicio?: number; fin?: number } }): FilaBielasTirantes[] {
+  const { r, fck, fyd, h } = seccion;
+  const fctm = fctmAdherencia(fck);
+  const filas: FilaBielasTirantes[] = [];
+  for (const s of x.secciones) {
+    if (s.donde !== "inicio" && s.donde !== "fin") continue;
+    const largo = anclaje.disponible[s.donde];
+    if (largo === undefined) continue;
+    const disponible = Math.max(largo - r, 1);
+    for (const [cara, M, comb, b] of [["inf", s.positivo, s.combPositivo, ad.inferior], ["sup", s.negativo, s.combNegativo, ad.superior]] as const) {
+      const T = (M * 1000) / z + 0.5 * s.cortante;
+      if (!(T > 1e-6)) continue;
+      const As = b.n * getBarArea(b.diametro);
+      if (!(As > 0)) continue;
+      const sigma = Math.min((T * 1000) / As, fyd);
+      const a = computeAnchorage(b.diametro, fctm, fyd, cara, h, sigma);
+      const recta = Math.max(a.lb_rqd, a.lb_min);
+      const patilla = Math.max(0.7 * a.lb_rqd, a.lb_min);
+      const conPatilla = recta > disponible && patilla <= disponible;
+      const util = (conPatilla ? patilla : recta) / disponible;
+      const nombre = cara === "inf" ? "inferior" : "superior";
+      filas.push({
+        id: `${s.donde}/anclaje-${cara}`,
+        descripcion: `Anclaje del tirante ${nombre} en el machón del ${s.donde}${conPatilla ? ": la recta no cabe; con patilla o en U (α1 = 0,7)" : ""}`,
+        articulo: "CE A19 §9.7(3) y §8.4",
+        util,
+        ...(conPatilla ? { estado: "warn" as const } : {}),
+        valor: `lbd = ${(conPatilla ? patilla : recta).toFixed(0)} mm (σsd = ${sigma.toFixed(0)} MPa, posición ${a.position}${conPatilla ? `; recta ${recta.toFixed(0)} mm` : ""})`,
+        limite: `disp. = ${disponible.toFixed(0)} mm`,
+        ...(comb || s.combCortante ? { comb: M > 1e-6 ? comb : s.combCortante } : {}),
+        grupo: nombre,
+      });
+    }
+  }
+  return filas;
 }
 
 export interface FilaMuro {
@@ -248,19 +301,40 @@ interface Cara {
   refuerzos: number[];
 }
 
-function caraEn(a: ArmadoMuro, d: DireccionMuro, c: CaraMuro, e: Pick<EstacionMuro, "s" | "z">): Cara {
+/**
+ * Con `banda`, la extensión transversal de la franja (estaciones [s0, s1] en una vertical, cotas [z0, z1]
+ * en una horizontal), un refuerzo que la cubre en la estación cuenta sólo por la parte de su ancho que
+ * cae en ella (antes, entero si cubría el centro de la franja: uno de 10 cm contaba como un metro). Sin
+ * ella, el de un punto: entero si lo cubre.
+ */
+function caraEn(a: ArmadoMuro, d: DireccionMuro, c: CaraMuro, e: Pick<EstacionMuro, "s" | "z">, banda?: readonly [number, number]): Cara {
   const base = a[d][c];
   let As = areaBarrasMuro(base);
   let diametro = base.diametro;
   const refuerzos: number[] = [];
   (a.refuerzos ?? []).forEach((r, i) => {
-    if (r.direccion !== d || r.cara !== c || !cubre(r, e.s, e.z)) return;
-    As += areaBarrasMuro(r.barras);
+    if (r.direccion !== d || r.cara !== c) return;
+    let parte = 1;
+    if (banda && banda[1] - banda[0] > 1e-9) {
+      // A lo largo de la franja, que cubra la estación; a través, lo que cae en la franja
+      const [largo, ancho] = d === "vertical" ? [r.z, r.s] : [r.s, r.z];
+      const enLaEstacion = d === "vertical" ? e.z : e.s;
+      if (!(enLaEstacion >= largo[0] - 1e-3 && enLaEstacion <= largo[1] + 1e-3)) return;
+      const solape = Math.min(ancho[1], banda[1]) - Math.max(ancho[0], banda[0]);
+      if (!(solape > 1e-3)) return;
+      parte = Math.min(1, solape / (banda[1] - banda[0]));
+    } else if (!cubre(r, e.s, e.z)) return;
+    As += areaBarrasMuro(r.barras) * parte;
     diametro = Math.max(diametro, r.barras.diametro);
     refuerzos.push(i);
   });
   return { As, diametro, refuerzos };
 }
+
+/** La extensión transversal de una franja. */
+const banda = (fr: { franja: { t0: number; t1: number } }): [number, number] => [fr.franja.t0, fr.franja.t1];
+/** kN·m/m: un momento menor no decide qué cara tracciona en el cortante. */
+const M_NULO = 1e-6;
 
 const otra = (c: CaraMuro): CaraMuro => (c === "izquierda" ? "derecha" : "izquierda");
 const AREA = (d: number) => (Math.PI * d * d) / 4;
@@ -313,8 +387,8 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
     const dir = fr.franja.direccion;
     for (const e of fr.estaciones) {
       for (const c of CARAS_MURO) {
-        const tension = caraEn(a, dir, c, e);
-        const comp = caraEn(a, dir, otra(c), e);
+        const tension = caraEn(a, dir, c, e, banda(fr));
+        const comp = caraEn(a, dir, otra(c), e, banda(fr));
         for (const i of [...tension.refuerzos, ...comp.refuerzos]) usados.add(i);
         const clave = `${dir}|${c}|${tension.refuerzos.join(",")}|${comp.refuerzos.join(",")}`;
         let g = grupos.get(clave);
@@ -393,11 +467,12 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
         for (const e of fr.estaciones) {
           if (e.planta !== pl.planta) continue;
           for (const c of CARAS_MURO) {
-            const tension = caraEn(a, "vertical", c, e);
-            const comp = caraEn(a, "vertical", otra(c), e);
+            const tension = caraEn(a, "vertical", c, e, banda(fr));
+            const comp = caraEn(a, "vertical", otra(c), e, banda(fr));
             const g = grupos.get(`vertical|${c}|${tension.refuerzos.join(",")}|${comp.refuerzos.join(",")}`)!;
             const dUtil = canto("vertical", c, tension.diametro);
-            for (const p of e[c]) {
+            // M2-6: todos los pares con compresión, no sólo la frontera de la flexocompresión
+            for (const p of e.compresiones?.[c] ?? e[c]) {
               const N = -p.n;
               if (!(N > 1e-6)) continue;
               const nAx = (N * 1000) / (1000 * t * hormigon.fcd);
@@ -440,15 +515,18 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
       const dir = fr.franja.direccion;
       for (const e of fr.estaciones) {
         if (!(e.v > 1e-9)) continue;
-        const c: CaraMuro = e.mDerecha > e.mIzquierda ? "derecha" : "izquierda";
-        const cara = caraEn(a, dir, c, e);
-        const dd = canto(dir, c, cara.diametro);
-        const sigmaCp = e.nTraccion > 0 ? -e.nTraccion / t : 0;
-        const s = calcRcShear({ b: 1000, d: dd, fck, fcd: hormigon.fcd, fyd, As: cara.As, Asw: 0, hasStirrups: false, sigmaCp });
-        const util = s.VRdc > 0 ? e.v / s.VRdc : Infinity;
-        const clave = `${dir}|${c}|${cara.refuerzos.join(",")}`;
-        const x = porSeccion.get(clave);
-        if (!x || util > x.util) porSeccion.set(clave, { util, v: e.v, VRdc: s.VRdc, franja: fr.franja.id, e, dir, c, cara });
+        // La cara que tracciona; sin momento en ninguna, las dos (antes, la izquierda)
+        const caras: CaraMuro[] = Math.max(e.mDerecha, e.mIzquierda) > M_NULO ? [e.mDerecha > e.mIzquierda ? "derecha" : "izquierda"] : [...CARAS_MURO];
+        for (const c of caras) {
+          const cara = caraEn(a, dir, c, e, banda(fr));
+          const dd = canto(dir, c, cara.diametro);
+          const sigmaCp = e.nTraccion > 0 ? -e.nTraccion / t : 0;
+          const s = calcRcShear({ b: 1000, d: dd, fck, fcd: hormigon.fcd, fyd, As: cara.As, Asw: 0, hasStirrups: false, sigmaCp });
+          const util = s.VRdc > 0 ? e.v / s.VRdc : Infinity;
+          const clave = `${dir}|${c}|${cara.refuerzos.join(",")}`;
+          const x = porSeccion.get(clave);
+          if (!x || util > x.util) porSeccion.set(clave, { util, v: e.v, VRdc: s.VRdc, franja: fr.franja.id, e, dir, c, cara });
+        }
       }
     }
     for (const x of porSeccion.values()) {
@@ -531,7 +609,7 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
     }
     // La máxima y el atado, con la mayor vertical de las estaciones (base y refuerzos)
     let vMax = vi + vd;
-    for (const fr of d.franjas) if (fr.franja.direccion === "vertical") for (const e of fr.estaciones) vMax = Math.max(vMax, caraEn(a, "vertical", "izquierda", e).As + caraEn(a, "vertical", "derecha", e).As);
+    for (const fr of d.franjas) if (fr.franja.direccion === "vertical") for (const e of fr.estaciones) vMax = Math.max(vMax, caraEn(a, "vertical", "izquierda", e, banda(fr)).As + caraEn(a, "vertical", "derecha", e, banda(fr)).As);
     const filaMax = (CUANTIA_VERTICAL_MAXIMA * Ac) / vMax;
     filas.push({ id: "vertical/as-max", direccion: "vertical", descripcion: "Armadura vertical máxima", articulo: "CE A19 §9.6.2(1)", aprovechamiento: vMax / (CUANTIA_VERTICAL_MAXIMA * Ac), estado: toStatus(vMax / (CUANTIA_VERTICAL_MAXIMA * Ac)), refuerzos: [], grupo: "seccion", fila: fila("vertical/as-max", "Armadura vertical máxima", "CE A19 §9.6.2(1)", 1 / filaMax, `As = ${vMax.toFixed(0)} mm²/m`, `4 % · Ac = ${(CUANTIA_VERTICAL_MAXIMA * Ac).toFixed(0)} mm²/m`) });
     if (vMax > CUANTIA_ATADO * Ac) pendientes.push({ motivo: `La vertical de ${d.muro} llega al ${((100 * vMax) / Ac).toFixed(1)} % de Ac (> 2 %): pide atado transversal (CE A19 §9.6.4), que no se comprueba.` });
@@ -654,12 +732,18 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
     const h = x.canto * 1000;
     const g = (que: "inferior" | "superior" | "cercos"): GrupoMuro => `dintel:${x.id}:${que}`;
     if (x.luz < GRAN_CANTO * x.canto) {
-      const bt = bielasTirantesDintel(x, ad, { t, r, fck, fyd });
+      // El anclaje de sus tirantes, en los machones de sus extremos (los del mismo tramo y planta que
+      // empiezan o acaban en el hueco)
+      const junto = (s: number, lado: "hasta" | "desde") => d.machones.find((m) => m.planta === x.planta && (x.tramo === undefined || m.tramo === x.tramo) && Math.abs(m[lado] - s) <= 1e-6);
+      const [mi, mf] = [junto(x.desde, "hasta"), junto(x.hasta, "desde")];
+      for (const [m, lado] of [[mi, "inicio"], [mf, "fin"]] as const)
+        if (!m) pendientes.push({ motivo: `El dintel de gran canto ${x.id} no tiene machón junto a su ${lado} (el hueco llega al final del tramo): el anclaje de sus tirantes ahí no se comprueba.` });
+      const bt = bielasTirantesDintel(x, ad, { t, r, fck, fyd }, { disponible: { ...(mi ? { inicio: mi.largo * 1000 } : {}), ...(mf ? { fin: mf.largo * 1000 } : {}) } });
       const nombre = `Dintel de gran canto ${x.id} (${x.planta}, ${f2(x.luz)} × ${f2(x.canto)} m, ${propio ? textoArmadoDintel(ad) : `de la parrilla: ${textoArmadoDintel(ad)}`}; bielas y tirantes, z = ${f2(bt.z / 1000)} m)`;
       for (const f of bt.filas) {
         const id = `dintel/${x.id}/${f.id}`;
         const grupo: GrupoMuro = f.grupo === "seccion" ? "seccion" : g(f.grupo);
-        filas.push({ id, descripcion: `${nombre}: ${f.descripcion}`, articulo: f.articulo, aprovechamiento: f.util, estado: toStatus(f.util), ...(f.comb ? { comb: f.comb } : {}), refuerzos: [], grupo, fila: fila(id, f.descripcion, f.articulo, f.util, f.valor, f.limite) });
+        filas.push({ id, descripcion: `${nombre}: ${f.descripcion}`, articulo: f.articulo, aprovechamiento: f.util, estado: f.estado ?? toStatus(f.util), ...(f.comb ? { comb: f.comb } : {}), refuerzos: [], grupo, fila: fila(id, f.descripcion, f.articulo, f.util, f.valor, f.limite) });
       }
       // La malla mínima del alma (§9.7(1)), en cada cara y dirección, con lo que cubre el centro del dintel
       const minimo = Math.max(MALLA_GRAN_CANTO * 1000 * t, MALLA_GRAN_CANTO_MINIMA);
