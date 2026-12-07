@@ -254,7 +254,7 @@ A petición del usuario, tras A3-15 (que los dejaba pendientes: en los ejemplos,
 
 **Lo que cambia:** M2 del muestrario y el núcleo vuelven a cumplir. Los dinteles de M2, con lo de la parrilla (el mayor, 0,96, es la malla vertical del alma); el del núcleo con sismo, con su armado propio, 2Ø12 abajo, 3Ø12 arriba y cØ8/200 (el mayor, 0,95). Los armados de la parrilla no cambian.
 
-**Decisiones de Claude, por confirmar por el usuario:**
+**Decisiones de Claude, confirmadas por el usuario el 2026-12-07:**
 - **BT-a, el brazo:** el de las vigas de gran canto continuas (CEB-FIP, Leonhardt), sin pasar de 0,9·d.
 - **BT-b, el modelo:** cordones paralelos con bielas a 45°, el decalaje 0,5·V en los tirantes y la biela fisurada (0,6·ν'·fcd) en lugar de comprobar cada nudo.
 - **BT-c, los tirantes:** sólo con las barras del dintel (su armado propio o las dos de la parrilla). No se cuenta la malla horizontal de la banda del tirante, que también ayuda.
