@@ -89,6 +89,11 @@ export interface DemandaMachon {
   /** |Vy| en el plano, kN, y el N de la misma combinación (> 0 tracción), kN. */
   v: number;
   n: number;
+  /** A3-14: |Mz|, el momento en su plano, y |My|, el de fuera de su plano, kN·m (los de la misma combinación). */
+  mz: number;
+  my: number;
+  /** La cota del corte (la base o la cabeza del machón), m. */
+  z: number;
 }
 
 export interface MachonDemandas {
@@ -98,13 +103,55 @@ export interface MachonDemandas {
   planta: string;
   /** Largo del machón a lo largo del muro, m. */
   largo: number;
-  /** En la base y en la cabeza, una demanda por combinación (o por signo pésimo con el sismo). */
+  /** Sus bordes a lo largo del eje del muro (desde su primer punto) y sus cotas, m. */
+  desde: number;
+  hasta: number;
+  z0: number;
+  z1: number;
+  /** A3-14: su tramo de pandeo fuera del plano (el de las franjas verticales: entre lo que sujeta al muro). */
+  pandeo?: PlantaMuro;
+  /**
+   * En la base y en la cabeza, una demanda por combinación; con el sismo, dos: la de más tracción y la
+   * de más compresión, cada una con los momentos y el cortante aumentados por el sismo (VS-o).
+   */
   demandas: DemandaMachon[];
   /** Cortes (la base o la cabeza) que no valen: sus esfuerzos no son números (A2-60). */
   sinValor: number;
 }
 
 /** Un tramo de muro entre dos forjados, el del pandeo de las franjas verticales: su planta de cabeza y sus cotas. */
+/** A3-15: una sección de un dintel (su inicio, su centro o su fin) con la envolvente de ELU y la cuasipermanente. */
+export interface SeccionDintel {
+  donde: "inicio" | "centro" | "fin";
+  /** El mayor momento que tracciona su cara inferior y el que tracciona la superior (≥ 0), kN·m, y su combinación. */
+  positivo: number;
+  combPositivo: string;
+  negativo: number;
+  combNegativo: string;
+  /** El mayor |Vz| (su cortante en el plano), kN. */
+  cortante: number;
+  combCortante: string;
+  /** Lo mismo en la ELS cuasipermanente (0 sin ella), kN·m. */
+  cpPositivo: number;
+  cpNegativo: number;
+}
+
+/** A3-15: un dintel con sus secciones. */
+export interface DintelDemandas {
+  id: string;
+  planta: string;
+  /** Su luz (el ancho del hueco) y su canto (de lo alto del hueco a la cota de encima), m. */
+  luz: number;
+  canto: number;
+  desde: number;
+  hasta: number;
+  z0: number;
+  z1: number;
+  secciones: SeccionDintel[];
+  /** Cortes que no valen (sus esfuerzos no son números). */
+  sinValor: number;
+}
+
 export interface PlantaMuro {
   planta: string;
   z0: number;
@@ -122,6 +169,8 @@ export interface DemandasMuro {
   plantas: PlantaMuro[];
   franjas: FranjaDemandasMuro[];
   machones: MachonDemandas[];
+  /** A3-15: los dinteles. */
+  dinteles?: DintelDemandas[];
   combinaciones: number;
   sinELS: boolean;
   /** Como en los pilares: el pandeo va con β = 1 sobre los esfuerzos amplificados por el segundo orden global. */
@@ -287,22 +336,63 @@ function calcular(q: Consultas, id: string): Respuesta<DemandasMuro> {
           sinValor++;
           continue;
         }
+        const z = corte === m.base ? m.z0 : m.z1;
         elu.valor.factores.forEach((f, k) => {
           if (q.sup.esLineal(f)) {
             const e = q.combinar(corte.esfuerzos, 6, f);
-            demandas.push({ comb: nombres[k]!, v: Math.abs(e[1]!), n: e[0]! });
+            demandas.push({ comb: nombres[k]!, v: Math.abs(e[1]!), n: e[0]!, mz: Math.abs(e[5]!), my: Math.abs(e[4]!), z });
           } else {
             const p = q.sup.partir(corte.esfuerzos, 6, f);
-            demandas.push({ comb: nombres[k]!, v: Math.abs(p.estatica[1]!) + Math.abs(p.sismo[1]!), n: p.estatica[0]! + Math.abs(p.sismo[0]!) });
+            const mas = (j: number) => Math.abs(p.estatica[j]!) + Math.abs(p.sismo[j]!);
+            for (const sg of [1, -1]) demandas.push({ comb: nombres[k]!, v: mas(1), n: p.estatica[0]! + sg * Math.abs(p.sismo[0]!), mz: mas(5), my: mas(4), z });
           }
         });
       }
-      machones.push({ id: m.id, tramo: m.tramo + 1, planta: m.planta, largo: m.hasta - m.desde, demandas, sinValor });
+      const zm = (m.z0 + m.z1) / 2;
+      const pandeo = pandeoDe({ tramo: m.tramo, t0: m.desde, t1: m.hasta } as FranjaMuro).find((x) => zm >= x.z0 - EPS && zm <= x.z1 + EPS);
+      machones.push({ id: m.id, tramo: m.tramo + 1, planta: m.planta, largo: m.hasta - m.desde, desde: m.desde, hasta: m.hasta, z0: m.z0, z1: m.z1, ...(pandeo ? { pandeo } : {}), demandas, sinValor });
     }
     // MU3-1: la cabeza de un machón en la cota de un forjado con diafragma rígido no tiene valor (el
     // diafragma parte el corte: `corte/restriccion-partida`); se comprueba con su base
     const sinCabeza = machones.filter((x) => x.sinValor && x.demandas.length).map((x) => x.id);
     if (sinCabeza.length) diagnosticos.push({ codigo: "comprobacion/machon-sin-cabeza", severidad: "info", mensaje: `${sinCabeza.length === 1 ? "El machón" : "Los machones"} ${sinCabeza.join(", ")} de ${id} no ${sinCabeza.length === 1 ? "tiene" : "tienen"} valor en la cabeza (la corta el diafragma del forjado): su cortante en el plano va con la base.`, ids: [id] });
   }
-  return { valido: true, valor: { muro: id, espesor: muro.espesor, material, plantas, franjas, machones, combinaciones: nombres.length, sinELS: cp === null, betaUno }, diagnosticos };
+
+  // A3-15: los dinteles, con su My (el momento de su plano: > 0 tracciona la cara de abajo) y su Vz
+  const dinteles: DintelDemandas[] = [];
+  const dr = q.dinteles(id);
+  if (dr.valido) {
+    for (const x of dr.valor) {
+      const secciones: SeccionDintel[] = [];
+      let sinValor = 0;
+      for (const [donde, corte] of [["inicio", x.inicio], ["centro", x.centro], ["fin", x.fin]] as const) {
+        if (!corte.valido || !corte.esfuerzos.every(Number.isFinite)) {
+          sinValor++;
+          continue;
+        }
+        const s: SeccionDintel = { donde, positivo: 0, combPositivo: "", negativo: 0, combNegativo: "", cortante: 0, combCortante: "", cpPositivo: 0, cpNegativo: 0 };
+        elu.valor.factores.forEach((f, k) => {
+          let [mMax, mMin, v] = [0, 0, 0];
+          if (q.sup.esLineal(f)) {
+            const e = q.combinar(corte.esfuerzos, 6, f);
+            [mMax, mMin, v] = [e[4]!, e[4]!, Math.abs(e[2]!)];
+          } else {
+            const p = q.sup.partir(corte.esfuerzos, 6, f);
+            [mMax, mMin, v] = [p.estatica[4]! + Math.abs(p.sismo[4]!), p.estatica[4]! - Math.abs(p.sismo[4]!), Math.abs(p.estatica[2]!) + Math.abs(p.sismo[2]!)];
+          }
+          if (mMax > s.positivo) [s.positivo, s.combPositivo] = [mMax, nombres[k]!];
+          if (-mMin > s.negativo) [s.negativo, s.combNegativo] = [-mMin, nombres[k]!];
+          if (v > s.cortante) [s.cortante, s.combCortante] = [v, nombres[k]!];
+        });
+        for (const f of cp?.factores ?? []) {
+          const e = q.combinar(corte.esfuerzos, 6, f);
+          s.cpPositivo = Math.max(s.cpPositivo, e[4]!);
+          s.cpNegativo = Math.max(s.cpNegativo, -e[4]!);
+        }
+        secciones.push(s);
+      }
+      dinteles.push({ id: x.id, planta: x.planta, luz: x.hasta - x.desde, canto: x.z1 - x.z0, desde: x.desde, hasta: x.hasta, z0: x.z0, z1: x.z1, secciones, sinValor });
+    }
+  }
+  return { valido: true, valor: { muro: id, espesor: muro.espesor, material, plantas, franjas, machones, dinteles, combinaciones: nombres.length, sinELS: cp === null, betaUno }, diagnosticos };
 }

@@ -115,8 +115,8 @@ export const FRACCION_EMPOTRAMIENTO = 0.65;
 /** La flecha total admisible: L/300 (DB SE 4.3.3.1(3), apariencia, combinación casi permanente). */
 export const FLECHA_TOTAL = 300;
 
-const FILAS_FLEXION = new Set(["bending", "bending-over", "as-min", "bar-spacing", "cracking"]);
-const FILAS_CORTANTE = new Set(["shear", "shear-max", "rho-w-min", "stirrup-spacing-max", "stirrup-legs-spacing"]);
+export const FILAS_FLEXION = new Set(["bending", "bending-over", "as-min", "bar-spacing", "cracking"]);
+export const FILAS_CORTANTE = new Set(["shear", "shear-max", "rho-w-min", "stirrup-spacing-max", "stirrup-legs-spacing"]);
 const NOMBRE_ZONA: Record<ZonaViga, string> = { inicio: "Apoyo de inicio", centro: "Centro del vano", fin: "Apoyo del fin" };
 
 /** La armadura superior y los cercos de una zona. */

@@ -19,7 +19,8 @@ import type { ModeloFisico } from "../compilador/fisico.ts";
 import type { FranjaMuro } from "../compilador/franjasMuros.ts";
 import { iniciarNucleo } from "../nucleo/index.ts";
 import { consultasMU3, MODELOS_CONGELADOS_MU3 } from "../../validacion/mu/congelarMuros.ts";
-import { areaBarrasMuro, erroresArmadoMuro, type ArmadoMuro, type BarrasMuro, type CaraMuro, type DireccionMuro } from "./armadoMuros.ts";
+import { areaBarrasMuro, armadoDintelParrilla, erroresArmadoMuro, type ArmadoMuro, type BarrasMuro, type CaraMuro, type DireccionMuro } from "./armadoMuros.ts";
+import { calcRCBeam } from "./concreta/lib/calculations/rcBeams.ts";
 import { DIAMETROS_REFUERZO, proponerMuro, TABLA_BASE } from "./armar/muros.ts";
 import { armadoMuroObra, capacidadFranja, comprobarMuro } from "./comprobar/muros.ts";
 import { getBarArea } from "./concreta/data/rebar.ts";
@@ -45,6 +46,8 @@ interface CasoOraculo {
   pandeo: { traccion: CaraMuro; Lk: number; N: number; M: number; Md: number; MRd: number }[];
   cortante: { direccion: DireccionMuro; traccion: CaraMuro; nTraccion: number; VRdc: number }[];
   machon: { L: number; N: number; VRd: number }[];
+  machonFlexion: { L: number; N: number; Mz: number; MRd: number }[];
+  machonPilar: { L: number; N: number; Mz: number; My: number; Lk: number; util: number; MEdy: number }[];
 }
 
 const { casos } = JSON.parse(readFileSync(join(RAIZ, "validacion", "mu", "oraculo-muro.json"), "utf8")) as { casos: CasoOraculo[] };
@@ -103,10 +106,69 @@ describe("MU3: frente al oráculo independiente", () => {
   it("el cortante en el plano de un machón (bw = t, d = 0,8·L, la horizontal como cercos)", () => {
     for (const c of casos)
       for (const m of c.machon) {
-        const d = una(c, "vertical", {}, [], [{ id: "M", tramo: 1, planta: "P1", largo: m.L / 1000, demandas: [{ comb: "o", v: m.VRd, n: m.N }], sinValor: 0 }]);
+        const d = una(c, "vertical", {}, [], [{ id: "M", tramo: 1, planta: "P1", largo: m.L / 1000, desde: 0, hasta: m.L / 1000, z0: 0, z1: 3, demandas: [{ comb: "o", v: m.VRd, n: m.N, mz: 0, my: 0, z: 0 }], sinValor: 0 }]);
         const fila = comprobarMuro(d, obra(c)).filas.find((x) => x.id === "machon/M/cortante");
         expect(Math.abs(fila!.aprovechamiento - 1), `${c.id} L = ${m.L} N = ${m.N}`).toBeLessThan(0.005);
       }
+  });
+});
+
+describe("A3-14: los machones frente al oráculo", () => {
+  const machon = (L: number, N: number, mz: number, my: number) => ({ id: "M", tramo: 1, planta: "P1", largo: L / 1000, desde: 0, hasta: L / 1000, z0: 0, z1: 3, demandas: [{ comb: "o", v: 0, n: -N, mz, my, z: 1 }], sinValor: 0 });
+  it("la flexocompresión en su plano, con las barras de las dos caras repartidas a lo largo", () => {
+    for (const c of casos)
+      for (const m of c.machonFlexion) {
+        const f = comprobarMuro(una(c, "vertical", {}, [], [machon(m.L, m.N, m.Mz, 0)]), obra(c)).filas.find((x) => x.id === "machon/M/flexion")!;
+        expect(Math.abs(f.aprovechamiento / (m.Mz / m.MRd) - 1), `${c.id} L = ${m.L} N = ${m.N}`).toBeLessThan(0.015);
+      }
+  });
+  it("el machón corto (L < 4t) como pilar: flexión esviada con el pandeo fuera de su plano", () => {
+    for (const c of casos)
+      for (const m of c.machonPilar) {
+        const plantas = [{ planta: "P1", z0: 0, z1: m.Lk / 1000 }];
+        const filas = comprobarMuro(una(c, "vertical", {}, plantas, [{ ...machon(m.L, m.N, m.Mz, m.My), z1: m.Lk / 1000 }]), obra(c)).filas;
+        const f = filas.find((x) => x.id === "machon/M/pilar");
+        if (m.L >= 4 * c.t) {
+          expect(f).toBeUndefined();
+          continue;
+        }
+        expect(Math.abs(f!.aprovechamiento / m.util - 1), `${c.id} L = ${m.L}`).toBeLessThan(0.015);
+      }
+  });
+});
+
+describe("A3-15: los dinteles", () => {
+  const c = casos[0]!;
+  const dintel = (luz: number, canto: number, M: number, V: number) => ({ id: "W:H1", planta: "P1", luz, canto, desde: 1, hasta: 1 + luz, z0: 3 - canto, z1: 3, sinValor: 0, secciones: (["inicio", "centro", "fin"] as const).map((donde) => ({ donde, positivo: donde === "centro" ? M : 0, combPositivo: "o", negativo: donde === "centro" ? 0 : M, combNegativo: "o", cortante: V, combCortante: "o", cpPositivo: 0, cpNegativo: 0 })) });
+  const conDintel = (x: ReturnType<typeof dintel>) => ({ ...una(c, "vertical", {}), dinteles: [x] });
+
+  it("uno esbelto, como viga con el módulo de vigas: sin armado propio, con lo de la parrilla", () => {
+    const x = dintel(3, 0.6, 40, 60);
+    const r = comprobarMuro(conDintel(x), obra(c));
+    const flexion = r.filas.find((f) => f.id === "dintel/W:H1/centro/inf-bending")!;
+    const ad = armadoDintelParrilla(armadoDe(c));
+    const t = calcRCBeam({ mode: "portico", title: "", b: c.t, h: 600, cover: c.r, fck: c.fck, fyk: c.fyk, exposureClass: "XC2", loadType: "custom", psi2Custom: 0, L: 0, structSystem: "ss", vano_Md: 40, vano_VEd: 60, vano_M_G: 0, vano_M_Q: 0, vano_bot_nBars: ad.inferior.n, vano_bot_barDiam: ad.inferior.diametro, vano_top_nBars: ad.superior.n, vano_top_barDiam: ad.superior.diametro, vano_stirrupDiam: ad.cercos.diametro, vano_stirrupSpacing: ad.cercos.separacion, vano_stirrupLegs: 2, apoyo_Md: 0, apoyo_VEd: 60, apoyo_M_G: 0, apoyo_M_Q: 0, apoyo_top_nBars: ad.superior.n, apoyo_top_barDiam: ad.superior.diametro, apoyo_bot_nBars: ad.inferior.n, apoyo_bot_barDiam: ad.inferior.diametro, apoyo_stirrupDiam: ad.cercos.diametro, apoyo_stirrupSpacing: ad.cercos.separacion, apoyo_stirrupLegs: 2 });
+    expect(flexion.aprovechamiento).toBe(t.vano.checks.find((f) => f.id === "bending")!.utilization);
+    expect(flexion.descripcion).toContain("de la parrilla");
+    expect(r.filas.some((f) => f.id === "dintel/W:H1/inicio/sup-bending")).toBe(true);
+    expect(r.filas.some((f) => f.id === "dintel/W:H1/centro/shear")).toBe(true);
+    expect(r.pendientes.some((p) => p.motivo.includes("W:H1"))).toBe(false);
+  });
+
+  it("uno de gran canto (luz < 3·canto) queda pendiente, sin filas", () => {
+    const r = comprobarMuro(conDintel(dintel(1, 0.9, 5, 20)), obra(c));
+    expect(r.filas.some((f) => f.id.startsWith("dintel/"))).toBe(false);
+    expect(r.pendientes.some((p) => p.motivo.includes("gran canto"))).toBe(true);
+    expect(r.cumple).toBe(false);
+  });
+
+  it("proponer: el dintel al que no basta la parrilla lleva su armado propio y cumple", () => {
+    const d = conDintel(dintel(3, 0.6, 120, 150));
+    expect(comprobarMuro(d, obra(c)).filas.some((f) => f.id.startsWith("dintel/") && f.estado === "fail")).toBe(true);
+    const p = proponerMuro(d, { fyk: c.fyk, recubrimiento: c.r });
+    expect(p.armado.dinteles?.["W:H1"]).toBeDefined();
+    expect(p.comprobacion.filas.filter((f) => f.id.startsWith("dintel/")).every((f) => f.estado !== "fail")).toBe(true);
+    expect(erroresArmadoMuro(p.armado)).toEqual([]);
   });
 });
 
@@ -156,9 +218,11 @@ describe("MU3: proponer en el muestrario", () => {
       const d = demandasMuro(q, id);
       if (!d.valido) throw new Error(JSON.stringify(d.diagnosticos));
       const p = proponerMuro(d.valor, m.datos);
-      expect(p.comprobacion.cumple, id).toBe(true);
+      // Los dinteles de gran canto quedan pendientes (A3-15: piden bielas y tirantes); lo demás, cumple
+      const salvoGranCanto = (c: ReturnType<typeof comprobarMuro>) => !c.filas.some((f) => f.estado === "fail") && c.pendientes.every((x) => x.motivo.includes("de gran canto"));
+      expect(salvoGranCanto(p.comprobacion), id).toBe(true);
       expect(p.sinRefuerzo).toEqual([]);
-      const cumple = (a: ArmadoMuro) => comprobarMuro(d.valor, armadoMuroObra(a, m.datos)).cumple;
+      const cumple = (a: ArmadoMuro) => salvoGranCanto(comprobarMuro(d.valor, armadoMuroObra(a, m.datos)));
       // La base: la anterior de la tabla en cada cara y dirección (la vertical, en las dos caras a la vez si van iguales)
       for (const dir of ["vertical", "horizontal"] as const)
         for (const c of ["izquierda", "derecha"] as const) {

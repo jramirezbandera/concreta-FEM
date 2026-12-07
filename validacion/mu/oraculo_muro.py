@@ -96,6 +96,53 @@ def vrd_machon(c, L, N):
     return max(vc, min(vs, vmax)), vc, vs, vmax
 
 
+def barras_machon(c, L):
+    """A3-14: las barras verticales de las dos caras a lo largo del machón de largo L (mm): (posición, área, cara)."""
+    r = c["r"]
+    out = []
+    for cara in ("izquierda", "derecha"):
+        d, s = c["vertical"][cara]
+        cv = r + c["horizontal"][cara][0] + d / 2
+        n = max(2, math.ceil((L - 2 * cv) / s - 1e-9) + 1)
+        paso = (L - 2 * cv) / (n - 1)
+        for i in range(n):
+            w = paso / 2 + cv if i in (0, n - 1) else paso
+            out.append((cv + i * paso, area_m(d, s) * w / 1000, cara))
+    return out
+
+
+def mrd_machon(c, L, N):
+    """MRd (kN·m) en el plano del machón: el menor de los dos sentidos."""
+    bs = barras_machon(c, L)
+    uno = momento(N, L, lambda _: float(c["t"]), [(y, a) for y, a, _ in bs], c["fck"], c["fyk"])
+    otro = momento(N, L, lambda _: float(c["t"]), [(L - y, a) for y, a, _ in bs], c["fck"], c["fyk"])
+    return min(uno, otro)
+
+
+def pilar_machon(c, L, N, Mz, My, Lk):
+    """El machón corto como pilar (§5.8.9(4)): (aprovechamiento, MEdy, MRdz, MRdy, a)."""
+    t, r = c["t"], c["r"]
+    fcd = c["fck"] / 1.5
+    fyd = c["fyk"] / 1.15
+    bs = barras_machon(c, L)
+    capa = {x: (r + c["horizontal"][x][0] + c["vertical"][x][0] / 2, sum(a for _, a, k in bs if k == x)) for x in ("izquierda", "derecha")}
+    fuera = [(capa["izquierda"][0], capa["izquierda"][1]), (t - capa["derecha"][0], capa["derecha"][1])]
+    mrdy = min(momento(N, t, lambda _: float(L), fuera, c["fck"], c["fyk"]), momento(N, t, lambda _: float(L), [(t - y, a) for y, a in fuera], c["fck"], c["fyk"]))
+    mrdz = mrd_machon(c, L, N)
+    d = t - max(capa["izquierda"][0], capa["derecha"][0])
+    lam = Lk * math.sqrt(12) / t
+    n = N * 1e3 / (L * t * fcd)
+    lim = min(20 * 0.7 * 1.1 * 0.7 / math.sqrt(n), 25)
+    kphi = max(1.0, 1 + (0.35 + c["fck"] / 200 - lam / 150) * c.get("phiEf", 2.0))
+    e2 = kphi * fyd / (ES * 0.45 * d) * Lk * Lk / 10 if lam > lim else 0.0
+    e1 = max(My * 1e3 / N, max(t / 30, 20))
+    medy = N * (e1 + Lk / 400 + e2) / 1e3
+    As = sum(a for _, a, _ in bs)
+    ratio = N / ((L * t * fcd + As * fyd) / 1e3)
+    a = 1.0 if ratio <= 0.1 else 2.0 if ratio >= 1 else 1 + (ratio - 0.1) / 0.6 * 0.5 if ratio <= 0.7 else 1.5 + (ratio - 0.7) / 0.3 * 0.5
+    return ((Mz / mrdz) ** a + (medy / mrdy) ** a) ** (1 / a), medy, mrdz, mrdy, a
+
+
 CASOS = [
     {"id": "sotano-30", "t": 300, "fck": 25, "fyk": 500, "r": 30, "vertical": {"izquierda": [12, 200], "derecha": [16, 150]}, "horizontal": {"izquierda": [10, 200], "derecha": [12, 200]}},
     {"id": "nucleo-25", "t": 250, "fck": 30, "fyk": 500, "r": 30, "vertical": {"izquierda": [10, 250], "derecha": [10, 250]}, "horizontal": {"izquierda": [10, 200], "derecha": [10, 200]}},
@@ -123,6 +170,13 @@ if __name__ == "__main__":
         for L, N in [(3000, -300), (1000, -50), (2000, 100)]:
             v, vc, vs, vmax = vrd_machon(c, L, N)
             r["machon"].append({"L": L, "N": N, "VRd": v, "VRdc": vc, "VRds": vs, "VRdmax": vmax})
+        r["machonFlexion"] = []
+        for L, N, Mz in [(3000, 600, 900), (1500, 300, 150), (1000, -50, 20)]:
+            r["machonFlexion"].append({"L": L, "N": N, "Mz": Mz, "MRd": mrd_machon(c, L, N)})
+        r["machonPilar"] = []
+        for L, N, Mz, My, Lk in [(800, 600, 60, 5, 3000), (1000, 900, 120, 15, 2800)]:
+            u, medy, mrdz, mrdy, a = pilar_machon(c, L, N, Mz, My, Lk)
+            r["machonPilar"].append({"L": L, "N": N, "Mz": Mz, "My": My, "Lk": Lk, "util": u, "MEdy": medy, "MRdz": mrdz, "MRdy": mrdy, "a": a})
         salida.append(r)
         print(c["id"], [round(x["MRd"], 2) for x in r["flexion"][:6]], [round(x["Md"], 2) for x in r["pandeo"][:4]])
     ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "oraculo-muro.json")

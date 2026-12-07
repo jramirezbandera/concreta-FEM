@@ -220,11 +220,20 @@ Cada una, con su prueba (`src/compilador/auditoria3Muros.test.ts` y `src/comprob
 - **Las propuestas de combinadas** con un pilar de lindero o de vuelo corto llevan más armadura a lo ancho (lo que antes faltaba).
 - Lo demás (franjas de muros sin ajuste ni cruces, zapatas aisladas con parrillas iguales, centradoras sin tracción), los mismos resultados.
 
-**Sin hacer, a la espera de una decisión del usuario:**
+**Decididas por el usuario y hechas (2026-12-07),** como las recomendaba Claude:
 
-- A3-14 (machones cortos) y A3-15 (dinteles): comprobarlos o dejarlos pendientes. Dejarlos pendientes haría que ningún muro con un hueco saliera «cumple».
-- A3-10 (centradora oblicua): bajar el ángulo, sumar el momento transversal o avisar.
-- La cara superior de la combinada sin armar hasta el momento de fisuración (§6).
-- A3-3: el β = 2 de la cabeza libre es lo que decía el plan; por confirmar.
+| # | Qué se hizo | Dónde |
+|---|---|---|
+| A3-3 | El β = 2 con la cabeza libre, confirmado | — |
+| §6 | La cara superior de la combinada, siempre armada: sin superior, la fila `cuantia-min-sup` no cumple (antes, se daba por buena hasta el momento de fisuración del hormigón en masa); la propuesta empieza con la menor de la tabla | `combinadas.ts` |
+| A3-10 | El momento de lado de una centradora oblicua: su fuerza actúa a su desvío de la perpendicular (`desvio`), y la carga que se da al módulo lleva a·dv en Mx y b·du en My, de resolver el equilibrio con los dos brazos (`fuerzasOblicuas`; en una de esquina las dos descargas se acoplan). Con el módulo, la misma descarga y la presión de la estática de verdad (Z2-3 a 14,9°: qb 221,9 kPa, a mano). Sin desvío, los mismos bits | `comprobar/zapatas.ts` |
+| A3-14 | Cada machón, a flexocompresión en su plano en su base y su cabeza (la sección L × t con las verticales de las dos caras repartidas a lo largo, cada barra con su tributaria y los refuerzos que la cubren; `momentoSeccion`, los primitivos de `capacidadFranja`). Los de L < 4t (CE A19 §9.5), además como pilar: flexión esviada de §5.8.9(4) con el momento de fuera de su plano aumentado como en el pandeo de las franjas, con su N y su tramo de pandeo. Con el sismo, la demanda de más tracción y la de más compresión. Al proponer, un refuerzo vertical en las dos caras en todo su largo. Oráculo independiente en `validacion/mu/oraculo_muro.py` (a ≤ 1,5 %) | `demandas/muros.ts`, `comprobar/muros.ts`, `armar/muros.ts` |
+| A3-15 | Los dinteles con luz ≥ 3·canto, como vigas de b = t con el módulo de vigas en su inicio, su centro y su fin (flexión de cada cara, cuantías, fisuración y cortante), con su armado propio (`armado.muros.<id>.dinteles.<dintel>`: inferior, superior y cercos) o, sin él, con lo que da la parrilla (una horizontal de cada cara abajo y arriba, y la vertical como cercos de dos ramas). Al proponer, el armado propio si la parrilla no basta. **Los de gran canto (luz < 3·canto, CE A19 §5.3.1(3)) quedan pendientes:** piden bielas y tirantes. El límite es el del CE, no el doble del canto que se dijo al proponerlo | `armadoMuros.ts`, `demandas/muros.ts`, `comprobar/muros.ts`, `armar/muros.ts` |
+
+**Lo que cambia con ellas:**
+
+- **Los muros con huecos de los ejemplos ya no salen «cumple»:** sus dinteles son de gran canto (huecos de 1 m con 0,9 a 1,8 m de dintel), así que quedan pendientes. En la referencia congelada de MU3, M2 del muestrario y el núcleo pasan a «no cumple» por ese pendiente, con los mismos armados y las filas nuevas de los machones (todas cumplen; la mayor, 0,29 del machón corto de M2 en PL1). Hasta hacer bielas y tirantes, todo muro con una puerta o una ventana normal quedará así.
+- **Las combinadas** sin superior escrita ya no cumplen, y la propuesta siempre la pone.
+- **Las zapatas con una centradora oblicua** (más de 1e-6 m de desvío) ven el momento de lado; con la viga en perpendicular, nada cambia.
 
 **Sin hacer, técnico:** A3-5 por la cuenta lineal (la viga hoy queda pendiente, sin propuesta), A3-11 (la descarga de una centradora sobre una combinada), A3-18 (la propuesta de la combinada con cargas desiguales) y los leves de §5.

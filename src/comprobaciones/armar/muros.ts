@@ -14,13 +14,21 @@
  *     necesita para anclarse (`computeAnchorage` de Concreta) más el canto del muro (el decalaje), sin
  *     salir de la franja; los de franjas vecinas con la misma barra que se tocan y se pisan a lo largo,
  *     uno solo (su rectángulo envolvente).
- *  4. Se comprueba el muro entero con lo propuesto. Lo que no cumple, sin propuesta y con el motivo.
+ *  4. **Los machones** (A3-14): si uno no cumple a flexión en su plano (o, corto, como pilar), un
+ *     refuerzo vertical en las dos caras en todo su largo, alargado por arriba y por abajo como los de
+ *     las franjas: la primera barra de `DIAMETROS_REFUERZO` a la separación de la base (y si no, a la
+ *     mitad) que lo hace cumplir.
+ *  5. **Los dinteles** (A3-15): si la parrilla no basta a un dintel que es una viga (luz ≥ 3·canto), su
+ *     armado propio: lo más pequeño de las tablas y, mientras falle una fila, sube un puesto la armadura
+ *     de esa fila (la inferior, la superior o los cercos).
+ *  6. Se comprueba el muro entero con lo propuesto. Lo que no cumple, sin propuesta y con el motivo.
  */
 import { computeAnchorage, fctmAdherencia } from "../concreta/lib/calculations/rcSlabs.ts";
 import { getFyd } from "../concreta/data/materials.ts";
 import type { DatosArmado } from "../armado.ts";
-import { areaBarrasMuro, CARAS_MURO, type ArmadoMuro, type BarrasMuro, type CaraMuro, type DireccionMuro, type RefuerzoMuro } from "../armadoMuros.ts";
-import { armadoMuroObra, comprobarMuro, type ComprobacionMuro } from "../comprobar/muros.ts";
+import type { BarrasCara, CercosViga } from "../armado.ts";
+import { areaBarrasMuro, CARAS_MURO, type ArmadoDintel, type ArmadoMuro, type BarrasMuro, type CaraMuro, type DireccionMuro, type RefuerzoMuro } from "../armadoMuros.ts";
+import { armadoMuroObra, comprobarMuro, GRAN_CANTO, type ComprobacionMuro } from "../comprobar/muros.ts";
 import type { DemandasMuro, EstacionMuro, FranjaDemandasMuro } from "../demandas/muros.ts";
 
 /** Las parrillas base, de menos a más acero por metro (desempate: la de más separación). */
@@ -30,6 +38,9 @@ export const TABLA_BASE: readonly BarrasMuro[] = (() => {
   return r.sort((a, b) => areaBarrasMuro(a) - areaBarrasMuro(b) || b.separacion - a.separacion);
 })();
 export const DIAMETROS_REFUERZO = [10, 12, 16, 20, 25];
+/** A3-15: las barras de una cara de un dintel y sus cercos, de menos a más acero. */
+export const TABLA_DINTEL_BARRAS: readonly BarrasCara[] = [2, 3, 4].flatMap((n) => [12, 16, 20, 25].map((diametro) => ({ n, diametro }))).sort((a, b) => a.n * a.diametro ** 2 - b.n * b.diametro ** 2 || a.n - b.n);
+export const TABLA_DINTEL_CERCOS: readonly CercosViga[] = [8, 10, 12].flatMap((diametro) => [200, 150, 100, 75].map((separacion) => ({ diametro, separacion, ramas: 2 }))).sort((a, b) => a.diametro ** 2 / a.separacion - b.diametro ** 2 / b.separacion || b.separacion - a.separacion);
 
 export interface PropuestaMuro {
   armado: ArmadoMuro;
@@ -50,7 +61,7 @@ export function proponerMuro(d: DemandasMuro, datos?: DatosArmado, previo?: Pick
   const beta = previo?.beta !== undefined ? { beta: previo.beta } : {};
 
   // 1. La base: la primera de la tabla que cumple las reglas en cada cara (la vertical, luego la horizontal)
-  const sinFranjas: DemandasMuro = { ...d, franjas: [], machones: [] };
+  const sinFranjas: DemandasMuro = { ...d, franjas: [], machones: [], dinteles: [] };
   const reglas = (a: ArmadoMuro) => comprobarMuro(sinFranjas, obra(a)).filas.filter((f) => REGLA.test(f.id));
   const minima = TABLA_BASE[0]!;
   let a: ArmadoMuro = { vertical: { izquierda: minima, derecha: minima }, horizontal: { izquierda: minima, derecha: minima }, ...beta };
@@ -70,13 +81,13 @@ export function proponerMuro(d: DemandasMuro, datos?: DatosArmado, previo?: Pick
     }
   // Los machones: la horizontal de las dos caras sube hasta que cumplen a cortante en el plano
   if (d.machones.length) {
-    const soloMachones: DemandasMuro = { ...d, franjas: [] };
+    const soloMachones: DemandasMuro = { ...d, franjas: [], dinteles: [] };
     const i0 = TABLA_BASE.findIndex((b) => areaBarrasMuro(b) >= Math.max(areaBarrasMuro(a.horizontal.izquierda), areaBarrasMuro(a.horizontal.derecha)) - 1e-9);
     for (let i = Math.max(0, i0); i < TABLA_BASE.length; i++) {
       const b = TABLA_BASE[i]!;
       const x: ArmadoMuro = { ...a, horizontal: { izquierda: areaBarrasMuro(b) >= areaBarrasMuro(a.horizontal.izquierda) ? b : a.horizontal.izquierda, derecha: areaBarrasMuro(b) >= areaBarrasMuro(a.horizontal.derecha) ? b : a.horizontal.derecha } };
       probados++;
-      if (!comprobarMuro(soloMachones, obra(x)).filas.some((f) => f.id.startsWith("machon/") && f.estado === "fail")) {
+      if (!comprobarMuro(soloMachones, obra(x)).filas.some((f) => f.id.startsWith("machon/") && f.id.endsWith("/cortante") && f.estado === "fail")) {
         a = x;
         break;
       }
@@ -91,7 +102,7 @@ export function proponerMuro(d: DemandasMuro, datos?: DatosArmado, previo?: Pick
   /** ¿Cumple la estación en las filas de su dirección y esa cara con este armado? */
   const cumpleEstacion = (fr: FranjaDemandasMuro, e: EstacionMuro, c: CaraMuro, x: ArmadoMuro): boolean => {
     probados++;
-    const solo: DemandasMuro = { ...d, franjas: [{ ...fr, estaciones: [e] }], machones: [] };
+    const solo: DemandasMuro = { ...d, franjas: [{ ...fr, estaciones: [e] }], machones: [], dinteles: [] };
     return !comprobarMuro(solo, obra(x)).filas.some((f) => f.estado === "fail" && f.cara === c && FILA_ESTACION.test(f.id));
   };
   const refuerzos: RefuerzoMuro[] = [];
@@ -132,9 +143,57 @@ export function proponerMuro(d: DemandasMuro, datos?: DatosArmado, previo?: Pick
     }
   }
 
+  // 4. Los machones que no cumplen a flexión en su plano (o como pilar): un refuerzo vertical en las dos caras
+  const zMin = Math.min(...d.plantas.map((p) => p.z0));
+  const zMax = Math.max(...d.plantas.map((p) => p.z1));
+  for (const m of d.machones) {
+    const solo: DemandasMuro = { ...d, franjas: [], dinteles: [], machones: [m] };
+    const falla = (rs: RefuerzoMuro[]) => {
+      probados++;
+      return comprobarMuro(solo, obra({ ...a, refuerzos: [...refuerzos, ...rs] })).filas.some((f) => f.estado === "fail" && f.id.startsWith(`machon/${m.id}/`) && !f.id.endsWith("/cortante"));
+    };
+    if (!falla([])) continue;
+    const base = a.vertical.izquierda.separacion <= a.vertical.derecha.separacion ? a.vertical.izquierda : a.vertical.derecha;
+    for (const b of [base.separacion, base.separacion / 2].flatMap((separacion) => DIAMETROS_REFUERZO.map((diametro) => ({ diametro, separacion })))) {
+      const largo = alarga(b.diametro, "vertical");
+      const z: [number, number] = [Math.max(zMin, m.z0 - largo), Math.min(zMax, m.z1 + largo)];
+      const rs = CARAS_MURO.map((c): RefuerzoMuro => ({ direccion: "vertical", cara: c, s: [m.desde, m.hasta], z, barras: b }));
+      if (!falla(rs)) {
+        refuerzos.push(...rs);
+        break;
+      }
+    }
+  }
+
+  // 5. Los dinteles a los que no basta la parrilla: su armado propio
+  const dinteles: Record<string, ArmadoDintel> = {};
+  for (const x of d.dinteles ?? []) {
+    if (!x.secciones.length || x.luz < GRAN_CANTO * x.canto) continue;
+    const solo: DemandasMuro = { ...d, franjas: [], machones: [], dinteles: [x] };
+    const fallan = (ad?: ArmadoDintel) => {
+      probados++;
+      return comprobarMuro(solo, obra({ ...a, ...(ad ? { dinteles: { [x.id]: ad } } : {}) })).filas.filter((f) => f.estado === "fail");
+    };
+    if (!fallan().length) continue;
+    const i = { inferior: 0, superior: 0, cercos: 0 };
+    const armado = (): ArmadoDintel => ({ inferior: TABLA_DINTEL_BARRAS[i.inferior]!, superior: TABLA_DINTEL_BARRAS[i.superior]!, cercos: TABLA_DINTEL_CERCOS[i.cercos]! });
+    for (let vuelta = 0; vuelta < 200; vuelta++) {
+      const fs = fallan(armado());
+      if (!fs.length) {
+        dinteles[x.id] = armado();
+        break;
+      }
+      const que = fs[0]!.grupo.split(":").at(-1) as keyof typeof i | "seccion";
+      if (!(que in i)) break;
+      const k = que as keyof typeof i;
+      if (i[k] + 1 >= (k === "cercos" ? TABLA_DINTEL_CERCOS.length : TABLA_DINTEL_BARRAS.length)) break;
+      i[k]++;
+    }
+  }
+
   // 3. Unir los de franjas vecinas con la misma barra que se tocan y se pisan a lo largo
   const unidos = unir(refuerzos);
-  const propuesto: ArmadoMuro = { ...a, ...(unidos.length ? { refuerzos: unidos } : {}) };
+  const propuesto: ArmadoMuro = { ...a, ...(unidos.length ? { refuerzos: unidos } : {}), ...(Object.keys(dinteles).length ? { dinteles } : {}) };
   return { armado: propuesto, comprobacion: comprobarMuro(d, obra(propuesto)), probados, sinRefuerzo };
 }
 

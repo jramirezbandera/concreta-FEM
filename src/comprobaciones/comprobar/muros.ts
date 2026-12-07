@@ -26,7 +26,18 @@
  *  - **atado transversal** (§9.6.4): si la vertical pasa del 2 % de Ac, queda pendiente;
  *  - **cortante en el plano** de cada machón (MU3-g), como un pilar de canto el largo del machón:
  *    bw = t, d = 0,8·L, la horizontal de las dos caras como cercos, ρl de la vertical de las dos caras y
- *    σcp de su N; VRd = máx(VRd,c, mín(VRd,s, VRd,max)), la regla de los pilares (§6.2.1(4)).
+ *    σcp de su N; VRd = máx(VRd,c, mín(VRd,s, VRd,max)), la regla de los pilares (§6.2.1(4));
+ *  - **flexión en el plano** de cada machón (A3-14), en su base y su cabeza: la sección L × t con las
+ *    barras verticales de las dos caras repartidas a lo largo (cada una con el área de su tributaria, la
+ *    base y los refuerzos que la cubren), con su N y su Mz (`momentoSeccion`). La franja de 1 m lleva el
+ *    n medio del muro y no ve lo que el momento en su plano concentra en los bordes de un machón;
+ *  - **los machones cortos como pilar** (L < 4t, CE A19 §9.5: por debajo no es un muro): además, la
+ *    flexión esviada de §5.8.9(4) con el momento de fuera de su plano aumentado como en el pandeo de las
+ *    franjas (excentricidad mínima, Lk/400 y e2), con su propio N y su tramo de pandeo;
+ *  - **los dinteles** (A3-15) como vigas de b = t y h su canto, con el módulo de vigas de Concreta en su
+ *    inicio, su centro y su fin (flexión de cada cara, cuantías, fisuración y cortante), con su armado
+ *    propio o, sin él, el de la parrilla (`armadoDintelParrilla`). Uno de gran canto (luz < 3·canto, CE
+ *    A19 §5.3.1(3)) no es una viga: queda pendiente (pide bielas y tirantes).
  *
  * Qué se le da a la sección: la horizontal va por fuera (MU3-a, `armadoMuros.ts`), así que el canto
  * útil de la vertical es t − r − Øh − Øv/2 (el Øh de la cara que tracciona, como el cerco del módulo)
@@ -41,12 +52,14 @@
  */
 import { computeAxis, type BarGroup, type PRDiagram } from "../concreta/lib/calculations/rcColumns.ts";
 import { getBarArea } from "../concreta/data/rebar.ts";
-import { calcRcShear, fisuracionRC, type SectionInputs } from "../concreta/lib/calculations/rcBeams.ts";
+import { calcRCBeam, calcRcShear, fisuracionRC, type SectionInputs } from "../concreta/lib/calculations/rcBeams.ts";
+import type { RCBeamInputs } from "../concreta/data/defaults.ts";
+import { FILAS_CORTANTE, FILAS_FLEXION } from "./vigas.ts";
 import { toStatus, type CheckRow, type CheckStatus } from "../concreta/lib/calculations/types.ts";
 import { getConcrete, getFyd } from "../concreta/data/materials.ts";
 import { wkMax } from "../concreta/data/factors.ts";
 import { DATOS_ARMADO, type DatosArmado, type Exposicion } from "../armado.ts";
-import { areaBarrasMuro, CARAS_MURO, cubre, textoBarrasMuro, type ArmadoMuro, type CaraMuro, type DireccionMuro } from "../armadoMuros.ts";
+import { areaBarrasMuro, armadoDintelParrilla, CARAS_MURO, cubre, textoArmadoDintel, textoBarrasMuro, type ArmadoMuro, type CaraMuro, type DireccionMuro } from "../armadoMuros.ts";
 import type { DemandasMuro, EstacionMuro, PuntoMN } from "../demandas/muros.ts";
 
 /** El armado de un muro con los datos de la obra. */
@@ -103,11 +116,29 @@ export function capacidadFranja(s: { b: number; h: number; fck: number; fyk: num
   return { MRd: MRd_Nmm / 1e6, NtRd, NRdMax, mode: "ok" };
 }
 
+/**
+ * A3-14: MRd (kN·m) de una sección b × h con N (kN, > 0 compresión) y barras sueltas a su profundidad
+ * desde una cara (mm, mm²), por los mismos primitivos que `capacidadFranja` (`computeAxis`). Con las
+ * barras asimétricas, el menor de los dos sentidos del momento. 0 si el axil agota la sección.
+ */
+export function momentoSeccion(N: number, h: number, b: number, barras: readonly BarGroup[], fcd: number, fyd: number, pr: PRDiagram): number {
+  const As = barras.reduce((x, y) => x + y.area, 0);
+  const NRdMax = (fcd * (b * h - As) + Math.min(fyd, 400) * As) / 1000;
+  const NtRd = (As * fyd) / 1000;
+  if (N >= NRdMax || N <= -NtRd) return 0;
+  const uno = computeAxis(N * 1000, h, b, [...barras], fcd, fyd, pr, NRdMax * 1000).MRd_Nmm;
+  const otro = computeAxis(N * 1000, h, b, barras.map((x) => ({ y: h - x.y, area: x.area })), fcd, fyd, pr, NRdMax * 1000).MRd_Nmm;
+  return Math.min(uno, otro) / 1e6;
+}
+
 /** Lo que hay que aumentar si una fila falla: una armadura base, un refuerzo, o nada (la sección). */
-export type GrupoMuro = `base:${DireccionMuro}:${CaraMuro}` | `refuerzo:${number}` | "seccion";
+export type GrupoMuro = `base:${DireccionMuro}:${CaraMuro}` | `refuerzo:${number}` | `dintel:${string}` | "seccion";
+
+/** A3-15: un dintel con la luz menor que esto por su canto es de gran canto (CE A19 §5.3.1(3)). */
+export const GRAN_CANTO = 3;
 
 export interface FilaMuro {
-  /** `<dirección>-<cara>/<comprobación>`, `<dirección>/<comprobación>` o `machon/<id>/cortante`. */
+  /** `<dirección>-<cara>/<comprobación>`, `<dirección>/<comprobación>`, `machon/<id>/<cortante|flexion|pilar>` o `dintel/<id>/<sección>/<comprobación>`. */
   id: string;
   direccion?: DireccionMuro;
   cara?: CaraMuro;
@@ -434,6 +465,87 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
     if (vMax > CUANTIA_ATADO * Ac) pendientes.push({ motivo: `La vertical de ${d.muro} llega al ${((100 * vMax) / Ac).toFixed(1)} % de Ac (> 2 %): pide atado transversal (CE A19 §9.6.4), que no se comprueba.` });
   }
 
+  // ─── Flexión de los machones en su plano, y los cortos como pilar (A3-14) ───────────────────
+  {
+    const pr: PRDiagram = { epsC2: hormigon.eps_c2, epsCu: hormigon.eps_cu, nExp: hormigon.n };
+    const grupoMachon: GrupoMuro = `base:vertical:${areaBarrasMuro(a.vertical.izquierda) <= areaBarrasMuro(a.vertical.derecha) ? "izquierda" : "derecha"}`;
+    for (const m of d.machones) {
+      if (!m.demandas.length || !(m.largo > 0)) continue;
+      const L = m.largo * 1000;
+      /** Las barras verticales de cada cara a la cota z: posición a lo largo del machón (mm) y área (mm²). */
+      const barras = (z: number): { cara: CaraMuro; y: number; area: number }[] | null => {
+        const r0: { cara: CaraMuro; y: number; area: number }[] = [];
+        for (const c of CARAS_MURO) {
+          const b = a.vertical[c];
+          const cv = r + a.horizontal[c].diametro + b.diametro / 2;
+          if (!(L - 2 * cv > 0)) return null;
+          const n = Math.max(2, Math.ceil((L - 2 * cv) / b.separacion - 1e-9) + 1);
+          const paso = (L - 2 * cv) / (n - 1);
+          for (let i = 0; i < n; i++) {
+            const y = cv + i * paso;
+            const w = i === 0 || i === n - 1 ? paso / 2 + cv : paso;
+            r0.push({ cara: c, y, area: (caraEn(a, "vertical", c, { s: m.desde + y / 1000, z }).As * w) / 1000 });
+          }
+        }
+        return r0;
+      };
+      const peor = { flexion: null as null | { util: number; dem: (typeof m.demandas)[number]; MRd: number }, pilar: null as null | { util: number; dem: (typeof m.demandas)[number]; MEdz: number; MEdy: number; MRdz: number; MRdy: number; a: number; lambda: number } };
+      const corto = L < 4 * t;
+      const pl = m.pandeo ?? d.plantas.find((x) => x.planta === m.planta);
+      const Lk = pl ? (a.beta ?? (pl.libre ? 2 : 1)) * (pl.z1 - pl.z0) * 1000 : NaN;
+      const lambda = (Lk * Math.sqrt(12)) / t;
+      let sinBarras = false;
+      for (const dem of m.demandas) {
+        const bs = barras(dem.z);
+        if (!bs) {
+          sinBarras = true;
+          continue;
+        }
+        const N = -dem.n;
+        const enPlano = momentoSeccion(N, L, t, bs.map((x) => ({ y: x.y, area: x.area })), hormigon.fcd, fyd, pr);
+        llamadas++;
+        const uF = enPlano > 0 ? dem.mz / enPlano : Infinity;
+        if ((dem.mz > 1e-6 || !Number.isFinite(uF)) && (!peor.flexion || uF > peor.flexion.util)) peor.flexion = { util: uF, dem, MRd: enPlano };
+        if (!corto || !pl) continue;
+        // Fuera de su plano: las dos caras como dos capas con todo su área
+        const capa = (c: CaraMuro) => ({ y: r + a.horizontal[c].diametro + a.vertical[c].diametro / 2, area: bs.filter((x) => x.cara === c).reduce((x, y) => x + y.area, 0) });
+        const [ci, cd] = [capa("izquierda"), capa("derecha")];
+        const fuera = momentoSeccion(N, t, L, [ci, { y: t - cd.y, area: cd.area }], hormigon.fcd, fyd, pr);
+        llamadas++;
+        const dUtil = t - Math.max(ci.y, cd.y);
+        let MEdy = dem.my;
+        if (N > 1e-6) {
+          const nAx = (N * 1000) / (L * t * hormigon.fcd);
+          const lim = Math.min((20 * 0.7 * 1.1 * 0.7) / Math.sqrt(Math.max(nAx, 1e-9)), 25);
+          const Kphi = Math.max(1, 1 + (0.35 + fck / 200 - lambda / 150) * a.phiEf);
+          const e2 = lambda > lim ? ((Kphi * fyd) / (ES * 0.45 * dUtil)) * (Lk * Lk) / 10 : 0;
+          const e1 = Math.max((dem.my * 1000) / N, Math.max(t / 30, 20));
+          MEdy = (N * (e1 + Lk / 400 + e2)) / 1000;
+        }
+        const As = bs.reduce((x, y) => x + y.area, 0);
+        const NRd = (L * t * hormigon.fcd + As * fyd) / 1000;
+        const ratio = N / NRd;
+        const ex = ratio <= 0.1 ? 1 : ratio >= 1 ? 2 : ratio <= 0.7 ? 1 + ((ratio - 0.1) / 0.6) * 0.5 : 1.5 + ((ratio - 0.7) / 0.3) * 0.5;
+        const uP = enPlano > 0 && fuera > 0 ? ((dem.mz / enPlano) ** ex + (MEdy / fuera) ** ex) ** (1 / ex) : Infinity;
+        if (!peor.pilar || uP > peor.pilar.util) peor.pilar = { util: uP, dem, MEdz: dem.mz, MEdy, MRdz: enPlano, MRdy: fuera, a: ex, lambda };
+      }
+      if (sinBarras) pendientes.push({ motivo: `El machón ${m.id} (${f2(m.largo)} m) es más corto que los recubrimientos de sus barras: su flexión no se comprueba.` });
+      const f = peor.flexion;
+      if (f) {
+        const id = `machon/${m.id}/flexion`;
+        const valor = Number.isFinite(f.util) ? `Mz = ${f1(f.dem.mz)} kN·m con N = ${f1(-f.dem.n)} kN` : `N = ${f1(-f.dem.n)} kN (agota la sección)`;
+        filas.push({ id, direccion: "vertical", descripcion: `Flexocompresión en el plano del machón ${m.id} (${m.planta}, ${f2(m.largo)} m)`, articulo: "CE A19 §6.1", aprovechamiento: f.util, estado: toStatus(f.util), comb: f.dem.comb, refuerzos: [], grupo: grupoMachon, fila: fila(id, `Flexocompresión en el plano del machón ${m.id}`, "CE A19 §6.1", f.util, valor, Number.isFinite(f.util) ? `MRd = ${f1(f.MRd)} kN·m` : "—") });
+      }
+      const pp = peor.pilar;
+      if (pp) {
+        const id = `machon/${m.id}/pilar`;
+        const valor = `Mz = ${f1(pp.MEdz)} / ${f1(pp.MRdz)}, My = ${f1(pp.MEdy)} / ${f1(pp.MRdy)} kN·m con N = ${f1(-pp.dem.n)} kN (a = ${pp.a.toFixed(2)}, λ = ${f1(pp.lambda)})`;
+        filas.push({ id, direccion: "vertical", descripcion: `Machón corto ${m.id} como pilar (${f2(m.largo)} m < 4t): flexión esviada con el pandeo fuera del plano (Lk = ${f2(Lk / 1000)} m)`, articulo: "CE A19 §5.8.9(4)", aprovechamiento: pp.util, estado: toStatus(pp.util), comb: pp.dem.comb, refuerzos: [], grupo: grupoMachon, fila: fila(id, `Machón corto ${m.id} como pilar`, "CE A19 §5.8.9(4)", pp.util, valor, "≤ 1") });
+        if (lambda > 100) pendientes.push({ motivo: `La esbeltez del machón ${m.id} fuera de su plano es ${f1(lambda)} (> 100): el método de la curvatura nominal no vale.` });
+      }
+    }
+  }
+
   // ─── Cortante en el plano de los machones ──────────────────────────────────────────────────
   {
     const Av = areaBarrasMuro(a.vertical.izquierda) + areaBarrasMuro(a.vertical.derecha);
@@ -455,6 +567,56 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
       if (!peor) continue;
       const id = `machon/${m.id}/cortante`;
       filas.push({ id, direccion: "horizontal", descripcion: `Cortante en el plano del machón ${m.id} (${m.planta}, ${f2(m.largo)} m)`, articulo: "CE A19 §6.2", aprovechamiento: peor.util, estado: toStatus(peor.util), comb: peor.comb, refuerzos: [], grupo: `base:horizontal:${areaBarrasMuro(a.horizontal.izquierda) <= areaBarrasMuro(a.horizontal.derecha) ? "izquierda" : "derecha"}`, fila: fila(id, `Cortante en el plano del machón ${m.id}`, "CE A19 §6.2", peor.util, `VEd = ${f1(peor.v)} kN`, `VRd = ${f1(peor.VRd)} kN`) });
+    }
+  }
+
+  // ─── Los dinteles, como vigas (A3-15) ──────────────────────────────────────────────────────
+  for (const x of d.dinteles ?? []) {
+    if (!x.secciones.length) {
+      if (x.sinValor) pendientes.push({ motivo: `Los cortes del dintel ${x.id} no tienen valor: no se comprueba.` });
+      continue;
+    }
+    if (x.luz < GRAN_CANTO * x.canto) {
+      pendientes.push({ motivo: `El dintel ${x.id} (luz ${f2(x.luz)} m, canto ${f2(x.canto)} m) es de gran canto (luz < 3·canto, CE A19 §5.3.1(3)): no trabaja como una viga y pide bielas y tirantes, que no se comprueban.` });
+      continue;
+    }
+    if (x.sinValor) pendientes.push({ motivo: `Alguno de los cortes del dintel ${x.id} no tiene valor: se comprueba con los demás.` });
+    const ad = a.dinteles?.[x.id] ?? armadoDintelParrilla(a);
+    const propio = a.dinteles?.[x.id] !== undefined;
+    const h = x.canto * 1000;
+    const g = (que: "inferior" | "superior" | "cercos"): GrupoMuro => `dintel:${x.id}:${que}`;
+    for (const s of x.secciones) {
+      const ramas = ad.cercos.ramas ?? 2;
+      const entrada: RCBeamInputs = {
+        mode: "portico", title: "", b: t, h, cover: r, fck, fyk: a.fyk, exposureClass: a.exposicion, loadType: "custom", psi2Custom: 0, L: 0, structSystem: "ss",
+        vano_Md: s.positivo, vano_VEd: s.cortante, vano_M_G: s.cpPositivo, vano_M_Q: 0, vano_bot_nBars: ad.inferior.n, vano_bot_barDiam: ad.inferior.diametro, vano_top_nBars: ad.superior.n, vano_top_barDiam: ad.superior.diametro, vano_stirrupDiam: ad.cercos.diametro, vano_stirrupSpacing: ad.cercos.separacion, vano_stirrupLegs: ramas,
+        apoyo_Md: s.negativo, apoyo_VEd: s.cortante, apoyo_M_G: s.cpNegativo, apoyo_M_Q: 0, apoyo_top_nBars: ad.superior.n, apoyo_top_barDiam: ad.superior.diametro, apoyo_bot_nBars: ad.inferior.n, apoyo_bot_barDiam: ad.inferior.diametro, apoyo_stirrupDiam: ad.cercos.diametro, apoyo_stirrupSpacing: ad.cercos.separacion, apoyo_stirrupLegs: ramas,
+      };
+      const res = calcRCBeam(entrada);
+      llamadas++;
+      if (!res.valid || !res.vano.valid || !res.apoyo.valid) {
+        pendientes.push({ motivo: `El módulo de vigas no admite el dintel ${x.id} (${s.donde}): ${res.error ?? res.vano.error ?? res.apoyo.error ?? "sin motivo"}.` });
+        continue;
+      }
+      const nombre = `Dintel ${x.id} (${x.planta}, ${f2(x.luz)} × ${f2(x.canto)} m, ${propio ? textoArmadoDintel(ad) : `de la parrilla: ${textoArmadoDintel(ad)}`}), ${s.donde}`;
+      const poner = (id: string, f: CheckRow, grupo: GrupoMuro, que: string, comb?: string) => {
+        const u = f.status === "neutral" ? 0 : Number.isFinite(f.utilization) ? f.utilization : f.status === "fail" ? Infinity : 0;
+        filas.push({ id, descripcion: `${nombre}: ${que}`, articulo: f.article ?? "", aprovechamiento: u, estado: f.status === "neutral" ? "ok" : f.status, ...(comb ? { comb } : {}), refuerzos: [], grupo, fila: { ...f, id } });
+      };
+      for (const [sec, cara, M, Ms, grupo, comb] of [
+        [res.vano, "inf", s.positivo, s.cpPositivo, g("inferior"), s.combPositivo],
+        [res.apoyo, "sup", s.negativo, s.cpNegativo, g("superior"), s.combNegativo],
+      ] as const) {
+        if (!(M > 1e-6 || Ms > 1e-6)) continue;
+        for (const f of sec.checks) {
+          if (!FILAS_FLEXION.has(f.id) || (f.id === "cracking" && d.sinELS)) continue;
+          poner(`dintel/${x.id}/${s.donde}/${cara}-${f.id}`, f, grupo, `${cara === "inf" ? "cara inferior" : "cara superior"}, ${f.description}`, f.id === "cracking" ? undefined : comb);
+        }
+      }
+      for (const f of res.vano.checks) {
+        if (!FILAS_CORTANTE.has(f.id)) continue;
+        poner(`dintel/${x.id}/${s.donde}/${f.id}`, f, f.id === "shear-max" ? "seccion" : g("cercos"), f.description, f.id === "shear" || f.id === "shear-max" ? s.combCortante : undefined);
+      }
     }
   }
 

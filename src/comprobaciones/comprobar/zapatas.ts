@@ -91,6 +91,11 @@ export interface CentradoraZapata {
   luz: number;
   /** El ángulo con la perpendicular al lindero, grados. */
   angulo: number;
+  /**
+   * A3-10: m, lo que el pilar interior se aparta de la perpendicular al lindero (en los ejes del
+   * módulo, con su signo). La fuerza de la viga, a ese brazo, da a la zapata un momento de lado.
+   */
+  desvio?: number;
   /** De cálculo: cortante y momento en la cara interior de la zapata, kN y kN·m, y su combinación. */
   Vd?: number;
   Md?: number;
@@ -292,8 +297,9 @@ export function cargaModulo(c: CargaZapata, o: Orientacion): { N: number; Mx: nu
 }
 
 /** Las vigas centradoras de una zapata, en los ejes del módulo; o por qué no se le pueden dar. */
-export function centradorasDe(D: DemandasZapata, z: Zapata, o: Orientacion, otros: readonly OtroPilar[]): { vigas: { x?: number; y?: number }; lista: CentradoraZapata[]; pendientes: string[] } {
+export function centradorasDe(D: DemandasZapata, z: Zapata, o: Orientacion, otros: readonly OtroPilar[]): { vigas: { x?: number; y?: number }; desvios: { x?: number; y?: number }; lista: CentradoraZapata[]; pendientes: string[] } {
   const vigas: { x?: number; y?: number } = {};
+  const desvios: { x?: number; y?: number } = {};
   const lista: CentradoraZapata[] = [];
   const pendientes: string[] = [];
   const t = (D.giro * Math.PI) / 180;
@@ -324,11 +330,46 @@ export function centradorasDe(D: DemandasZapata, z: Zapata, o: Orientacion, otro
       continue;
     }
     vigas[k] = porU ? du : dv;
+    const desvio = porU ? dv : du;
+    if (Math.abs(desvio) > DESVIO_NULO) desvios[k] = desvio;
     // Su dirección en los ejes de la zapata: la que va a u (o a v) en el módulo
     const direccion: "x" | "y" = (porU ? !o.cambia : o.cambia) ? "x" : "y";
-    lista.push({ pilar: id, direccion, luz: porU ? du : dv, angulo: ang });
+    lista.push({ pilar: id, direccion, luz: porU ? du : dv, angulo: ang, ...(desvios[k] !== undefined ? { desvio } : {}) });
   }
-  return { vigas, lista, pendientes };
+  return { vigas, desvios, lista, pendientes };
+}
+
+/** m: un desvío menor no cambia nada (la viga en perpendicular, con el redondeo de las coordenadas). */
+const DESVIO_NULO = 1e-6;
+
+/**
+ * A3-10: el equilibrio del módulo (`descargasPorCaso`) con las vigas oblicuas. La fuerza de la viga
+ * según u (a, la descarga del módulo) actúa en (ℓx, dvx) desde el pilar, y la de la viga según v (b), en
+ * (duy, ℓy): además de su momento en su plano tiene uno de lado, a·dvx en Mx y b·duy en My, que el
+ * módulo no ve (sólo recibe ℓx y ℓy). Con R la reacción del terreno en el centro de la zapata:
+ *   R − a − b = N,  −ex0·R + ℓx·a + duy·b = −My,  −ey0·R + dvx·a + ℓy·b = −Mx
+ * (sin viga en un eje, su incógnita es 0). La carga que se le da al módulo lleva esos momentos de lado
+ * sumados: con ella, el módulo da la misma descarga y la presión de la estática de verdad. Sin desvíos,
+ * la carga tal cual (los mismos bits).
+ */
+export function fuerzasOblicuas(m: { N: number; Mx: number; My: number }, ex0: number, ey0: number, luz: { x?: number; y?: number }, desvios: { x?: number; y?: number }): { a: number; b: number; Mx: number; My: number } | null {
+  if (desvios.x === undefined && desvios.y === undefined) return null;
+  const [lx, ly, dvx, duy] = [luz.x, luz.y, desvios.x ?? 0, desvios.y ?? 0];
+  // Filas: [R, a, b | rhs]
+  const A = [
+    [1, -1, -1, m.N],
+    lx !== undefined ? [-ex0, lx, duy, -m.My] : [0, 1, 0, 0],
+    ly !== undefined ? [-ey0, dvx, ly, -m.Mx] : [0, 0, 1, 0],
+  ];
+  const det = (M: number[][], c?: number) => {
+    const g = (i: number, j: number) => (j === c ? M[i]![3]! : M[i]![j]!);
+    return g(0, 0) * (g(1, 1) * g(2, 2) - g(1, 2) * g(2, 1)) - g(0, 1) * (g(1, 0) * g(2, 2) - g(1, 2) * g(2, 0)) + g(0, 2) * (g(1, 0) * g(2, 1) - g(1, 1) * g(2, 0));
+  };
+  const D0 = det(A);
+  if (!(Math.abs(D0) > 1e-12)) return null;
+  const a = det(A, 1) / D0;
+  const b = det(A, 2) / D0;
+  return { a, b, Mx: m.Mx + a * dvx, My: m.My + b * duy };
 }
 
 /**
@@ -361,6 +402,12 @@ export function descargasPorCaso(D: DemandasZapata, z: ZapataCompleta, d: DatosZ
   const [dx, dy] = [px ? new Float64Array(nb) : null, py ? new Float64Array(nb) : null];
   for (let k = 0; k < nb; k++) {
     const m = cargaModulo({ comb: "", situacion: "GEO", Hx: v[6 * k]!, Hy: v[6 * k + 1]!, N: v[6 * k + 2]!, Mx: v[6 * k + 3]!, My: v[6 * k + 4]! }, o);
+    const ob = fuerzasOblicuas(m, ex0, ey0, { ...(vigas.x ? { x: luzX } : {}), ...(vigas.y ? { y: luzY } : {}) }, cen.desvios);
+    if (ob) {
+      if (dx) dx[k] = ob.a;
+      if (dy) dy[k] = ob.b;
+      continue;
+    }
     const R = (m.N - (vigas.x ? m.My / luzX : 0) - (vigas.y ? m.Mx / luzY : 0)) / den;
     if (dx) dx[k] = (R * ex0 - m.My) / luzX;
     if (dy) dy[k] = (R * ey0 - m.Mx) / luzY;
@@ -462,7 +509,18 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
   }
   if (cen.pendientes.length) return base;
   const e0 = entradaBase(D, z, d, o, cen.vigas);
-  const { geo, elu } = ternasDe(D.cargas(z.h), o);
+  // A3-10: con una viga oblicua, los momentos de lado que da su fuerza (y entonces las ternas que son
+  // la imagen especular de otra ya no dan lo mismo: van todas)
+  const oblicua = cen.desvios.x !== undefined || cen.desvios.y !== undefined;
+  const { geo, elu } = oblicua ? D.cargas(z.h) : ternasDe(D.cargas(z.h), o);
+  const posPilar = oblicua ? posicionPilar(e0) : null;
+  const activas = oblicua ? vigasActivas(e0) : null;
+  const delModulo = (c: CargaZapata) => {
+    const m = cargaModulo(c, o);
+    if (!oblicua) return m;
+    const ob = fuerzasOblicuas(m, -posPilar!.cx, -posPilar!.cy, { ...(activas!.x ? { x: e0.luzX } : {}), ...(activas!.y ? { y: e0.luzY } : {}) }, cen.desvios);
+    return ob ? { ...m, Mx: ob.Mx, My: ob.My } : m;
+  };
   let llamadas = 0;
   let presion: ComprobacionZapata["presion"];
   let rigida: boolean | undefined;
@@ -511,7 +569,7 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
     return x;
   };
   const terreno = (c: CargaZapata, i: number) => {
-    const m = cargaModulo(c, o);
+    const m = delModulo(c);
     if (!(m.N > N_MINIMO)) return void (tira = !tira || m.N < tira.N ? { N: m.N, comb: c.comb } : tira);
     if (d.tensionAdmisible === undefined) return void pendiente("sin la tensión admisible del terreno (obra.terreno.tensionAdmisible), la presión, el vuelco y el deslizamiento no se comprueban");
     const sigma = c.situacion === "GEO-SIS" ? (d.tensionAdmisibleSismo ?? d.tensionAdmisible) : d.tensionAdmisible;
@@ -526,7 +584,7 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
     if (rd) tomar(rd.checks, (id) => id === FILA_DESLIZAMIENTO, c.comb, { grupo: "geo", i });
   };
   const armado = (c: CargaZapata, i: number) => {
-    const m = cargaModulo(c, o);
+    const m = delModulo(c);
     if (!(m.N > N_MINIMO)) {
       for (const y of cen.lista) y.incompleta ??= `en ${c.comb} el pilar tira de la zapata (N = ${m.N.toFixed(1).replace(".", ",")} kN) y los esfuerzos de la viga en esa combinación no se conocen`;
       return void (tira = !tira || m.N < tira.N ? { N: m.N, comb: c.comb } : tira);
@@ -570,7 +628,7 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
   // CO5-j: los momentos de las centradoras en la ELS cuasipermanente (su fisuración)
   const cuasipermanente = () => {
     for (const c of D.cargas(z.h).cp ?? []) {
-      const m = cargaModulo(c, o);
+      const m = delModulo(c);
       if (!(m.N > N_MINIMO)) continue;
       const r = llamar({ ...e0, N: m.N, Mx: m.Mx, My: m.My, H: 0 }, c.comb);
       if (!r) continue;

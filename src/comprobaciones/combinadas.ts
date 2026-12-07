@@ -59,8 +59,6 @@ export const BALASTO_POR_TENSION = 120;
 /** ACI 336.2R: zapata rígida si sus luces entre pilares no pasan de 1,75/λ y sus vuelos de 0,88/λ. */
 export const LUZ_RIGIDA = 1.75;
 export const VUELO_RIGIDO = 0.88;
-/** CE A19 §12.3.1: αct,pl (lo que aguanta el hormigón en masa, como en el módulo de zapatas). */
-const ALPHA_CT_PL = 0.8;
 /** Separación máxima de las barras, mm (como en el módulo de zapatas). */
 const S_MAX = 300;
 /** Secciones de la flexión a lo largo. */
@@ -737,9 +735,6 @@ export function comprobarCombinada(D: DemandasCombinada, z: CombinadaCompleta, d
   const Bmm = B * 1000;
   const mrdInf = momentoResistente(AsX, Bmm, dx, fcd, fyd);
   const mrdSup = z.superior ? momentoResistente(AsS, Bmm, dsup, fcd, fyd) : null;
-  // Sin superior, lo que aguanta el hormigón en masa (CE A19 §12.9.3, como el módulo de zapatas)
-  const fctdPl = (ALPHA_CT_PL * 0.7 * conc.fctm) / 1.5;
-  const Mfis = (fctdPl * Bmm * (0.85 * h * 1000) ** 2) / 6 / 1e6;
   const rhoInf = AsX / (Bmm * dx);
   const rhoSup = AsS / (Bmm * dsup);
   const rhoY = AsY / (1000 * dy);
@@ -766,8 +761,8 @@ export function comprobarCombinada(D: DemandasCombinada, z: CombinadaCompleta, d
       if (Mn > maxSup) maxSup = Mn;
       if (Mp > 0) fila({ id: "flexion-x-inf", descripcion: "Flexión a lo largo, armadura inferior", articulo: "CE Anejo 19 §6.1", aprovechamiento: mrdInf.sobrearmada ? Infinity : Mp / Math.max(mrdInf.MRd, 1e-9), comb: cb.id, grupo: mrdInf.sobrearmada ? "canto" : "inferior-x", valor: `MEd = ${Mp.toFixed(1).replace(".", ",")} kN·m`, limite: `MRd = ${mrdInf.MRd.toFixed(1).replace(".", ",")} kN·m` });
       if (Mn > 0) {
+        // Sin superior no hay fila de flexión: la de la cuantía (abajo) ya no cumple
         if (mrdSup) fila({ id: "flexion-x-sup", descripcion: "Flexión a lo largo, armadura superior", articulo: "CE Anejo 19 §6.1", aprovechamiento: mrdSup.sobrearmada ? Infinity : Mn / Math.max(mrdSup.MRd, 1e-9), comb: cb.id, grupo: mrdSup.sobrearmada ? "canto" : "superior-x", valor: `MEd = ${Mn.toFixed(1).replace(".", ",")} kN·m`, limite: `MRd = ${mrdSup.MRd.toFixed(1).replace(".", ",")} kN·m` });
-        else fila({ id: "flexion-x-sup", descripcion: "Flexión a lo largo, cara superior sin armar (hormigón en masa)", articulo: "CE Anejo 19 §12.9.3", aprovechamiento: Mn / Mfis, comb: cb.id, grupo: "superior-x", valor: `MEd = ${Mn.toFixed(1).replace(".", ",")} kN·m`, limite: `Mfis = ${Mfis.toFixed(1).replace(".", ",")} kN·m` });
       }
     }
     // Cortante a lo largo, a d de las caras (con la cuantía de la cara traccionada)
@@ -841,10 +836,10 @@ export function comprobarCombinada(D: DemandasCombinada, z: CombinadaCompleta, d
     const minima = (id: string, que: string, As: number, grupo: GrupoZapata) => fila({ id, descripcion: `Cuantía mínima ${que}`, articulo: "CE Anejo 19 §9.2.1.1 (9.1)", aprovechamiento: asMin / Math.max(As, 1e-9), grupo, valor: `${asMin.toFixed(0)} mm²/m`, limite: `${As.toFixed(0)} mm²/m` });
     minima("cuantia-min-x", "a lo largo (inferior)", areaPorMetro(z.inferior.x), "inferior-x");
     minima("cuantia-min-y", "a lo ancho (inferior)", areaPorMetro(z.inferior.y), "inferior-y");
-    if (maxSup > Mfis || z.superior) {
-      if (!z.superior) fila({ id: "cuantia-min-sup", descripcion: "Armadura superior a lo largo (la piden los momentos entre pilares)", articulo: "CE Anejo 19 §9.2.1.1 (9.1)", aprovechamiento: Infinity, grupo: "superior-x", valor: `MEd = ${maxSup.toFixed(1).replace(".", ",")} kN·m`, limite: "sin armadura superior" });
-      else minima("cuantia-min-sup", "a lo largo (superior)", areaPorMetro(z.superior), "superior-x");
-    }
+    // La cara superior, siempre armada (decisión del usuario, auditoría 3): el momento entre pilares es
+    // el principal de la combinada, y fiarlo a la tracción del hormigón en masa es frágil
+    if (!z.superior) fila({ id: "cuantia-min-sup", descripcion: "Armadura superior a lo largo: una zapata combinada la lleva siempre", articulo: "CE Anejo 19 §9.2.1.1 (9.1)", aprovechamiento: Infinity, grupo: "superior-x", valor: `MEd = ${maxSup.toFixed(1).replace(".", ",")} kN·m (entre pilares)`, limite: "sin armadura superior" });
+    else minima("cuantia-min-sup", "a lo largo (superior)", areaPorMetro(z.superior), "superior-x");
     for (const [id, que, b, grupo] of [["separacion-x", "a lo largo (inferior)", z.inferior.x, "inferior-x"], ["separacion-y", "a lo ancho (inferior)", z.inferior.y, "inferior-y"], ...(z.superior ? [["separacion-sup", "a lo largo (superior)", z.superior, "superior-x"] as const] : [])] as const)
       fila({ id, descripcion: `Separación de las barras ${que}`, articulo: "CE Anejo 19 §9.3.1.1", aprovechamiento: b.separacion / S_MAX, grupo, valor: `${b.separacion} mm`, limite: `${S_MAX} mm` });
     // Anclaje (CE A19 §8.4 y §9.8.2.1), como el módulo de zapatas: con el vuelo mayor de cada dirección (en el otro extremo, si no vuela, patilla); si la recta no cabe y la patilla sí, aviso
@@ -891,7 +886,7 @@ interface EstadoZC {
   ih: number;
   ix: number;
   iy: number;
-  /** -1: sin superior. */
+  /** La superior: siempre (desde la auditoría 3). */
   is: number;
 }
 
@@ -916,7 +911,7 @@ export function proponerCombinada(D: DemandasCombinada, previa: ZapataCombinada,
   const iL0 = primeroDe(LARGOS, largoMinimo(D.eje, fijo, fijo.centro ?? 0));
   const iB0 = primeroDe(LADOS, anchoMinimo(D.eje));
   if (iL0 < 0 || iB0 < 0) return { zapata: null, comprobacion: vacia(D.id), probados: 0, motivo: "los pilares no caben en la tabla de zapatas" };
-  const minimo: EstadoZC = { iL: iL0, iB: iB0, ih: 0, ix: 0, iy: 0, is: -1 };
+  const minimo: EstadoZC = { iL: iL0, iB: iB0, ih: 0, ix: 0, iy: 0, is: 0 };
   const largo: Record<keyof EstadoZC, number> = { iL: LARGOS.length, iB: LADOS.length, ih: CANTOS.length, ix: barras.length, iy: barras.length, is: barras.length };
   const zapata = (e: EstadoZC): CombinadaCompleta => ({ ...fijo, L: LARGOS[e.iL]!, B: LADOS[e.iB]!, h: CANTOS[e.ih]!, inferior: { x: barras[e.ix]!, y: barras[e.iy]! }, ...(e.is >= 0 ? { superior: barras[e.is]! } : {}) });
   let probados = 0;

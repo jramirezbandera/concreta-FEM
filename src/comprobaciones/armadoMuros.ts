@@ -13,10 +13,14 @@
  *   refuerzo cubre las estaciones de las franjas de su dirección con el punto (s, z) del centro de la
  *   franja en la estación dentro del rectángulo.
  * - **β** de la longitud de pandeo de las franjas verticales entre plantas (MU-f); por defecto, 1.
+ * - **Dinteles** (A3-15): el armado propio de un dintel, por su id (`fem consultar muro`), como el de
+ *   una viga: barras inferiores y superiores (número y Ø) y cercos. Sin él, el dintel se comprueba
+ *   con lo que le da la parrilla (`armadoDintelParrilla`): una barra horizontal de cada cara abajo y
+ *   otra arriba, y la vertical de las dos caras como cercos de dos ramas.
  *
  * Puro: sin IO.
  */
-import { DIAMETROS } from "./armado.ts";
+import { DIAMETROS, type BarrasCara, type CercosViga } from "./armado.ts";
 
 export const CARAS_MURO = ["izquierda", "derecha"] as const;
 export type CaraMuro = (typeof CARAS_MURO)[number];
@@ -43,13 +47,35 @@ export interface RefuerzoMuro {
   barras: BarrasMuro;
 }
 
+/** El armado propio de un dintel (A3-15), como el de una viga. */
+export interface ArmadoDintel {
+  inferior: BarrasCara;
+  superior: BarrasCara;
+  cercos: CercosViga;
+}
+
 export interface ArmadoMuro {
   vertical: ParrillaMuro;
   horizontal: ParrillaMuro;
   refuerzos?: RefuerzoMuro[];
   /** β de la longitud de pandeo de las franjas verticales entre plantas (MU-f). Por defecto, 1. */
   beta?: number;
+  /** A3-15: el armado propio de cada dintel, por su id; sin él, el de la parrilla. */
+  dinteles?: Record<string, ArmadoDintel>;
 }
+
+/** A3-15: lo que la parrilla da a un dintel sin armado propio: una horizontal de cada cara abajo y arriba, y la vertical de las dos caras como cercos de dos ramas. */
+export function armadoDintelParrilla(a: Pick<ArmadoMuro, "vertical" | "horizontal">): ArmadoDintel {
+  const h = Math.min(a.horizontal.izquierda.diametro, a.horizontal.derecha.diametro);
+  return {
+    inferior: { n: 2, diametro: h },
+    superior: { n: 2, diametro: h },
+    cercos: { diametro: Math.min(a.vertical.izquierda.diametro, a.vertical.derecha.diametro), separacion: Math.max(a.vertical.izquierda.separacion, a.vertical.derecha.separacion), ramas: 2 },
+  };
+}
+
+/** «2Ø12 · 2Ø12 · cØ8/200». */
+export const textoArmadoDintel = (d: ArmadoDintel): string => `${d.inferior.n}Ø${d.inferior.diametro} · ${d.superior.n}Ø${d.superior.diametro} · cØ${d.cercos.diametro}/${d.cercos.separacion}${(d.cercos.ramas ?? 2) !== 2 ? ` (${d.cercos.ramas} ramas)` : ""}`;
 
 const AREA = (d: number) => (Math.PI * d * d) / 4;
 
@@ -63,7 +89,8 @@ export const textoBarrasMuro = (b: BarrasMuro): string => `Ø${b.diametro}/${b.s
 export function textoArmadoMuro(a: ArmadoMuro): string {
   const par = (p: ParrillaMuro) => `${textoBarrasMuro(p.izquierda)} · ${textoBarrasMuro(p.derecha)}`;
   const n = a.refuerzos?.length ?? 0;
-  return [`v ${par(a.vertical)}`, `h ${par(a.horizontal)}`, ...(n ? [`${n} refuerzo${n > 1 ? "s" : ""}`] : []), ...(a.beta !== undefined ? [`β ${a.beta}`] : [])].join(" | ");
+  const nd = Object.keys(a.dinteles ?? {}).length;
+  return [`v ${par(a.vertical)}`, `h ${par(a.horizontal)}`, ...(n ? [`${n} refuerzo${n > 1 ? "s" : ""}`] : []), ...(nd ? [`${nd} dintel${nd > 1 ? "es" : ""}`] : []), ...(a.beta !== undefined ? [`β ${a.beta}`] : [])].join(" | ");
 }
 
 /** El refuerzo cubre el punto (s, z) del muro desarrollado (con una holgura de 1 mm). */
@@ -95,5 +122,23 @@ export function erroresArmadoMuro(a: ArmadoMuro): string[] {
     barras(x.barras, que);
   });
   if (a.beta !== undefined && !(Number.isFinite(a.beta) && a.beta > 0 && a.beta <= 3)) r.push(`β = ${String(a.beta)} no vale (entre 0 y 3)`);
+  if (a.dinteles !== undefined) {
+    if (!a.dinteles || typeof a.dinteles !== "object" || Array.isArray(a.dinteles)) r.push("dinteles tiene que ser un objeto por id de dintel");
+    else
+      for (const [id, x] of Object.entries(a.dinteles)) {
+        const que = `el dintel ${id}`;
+        if (!x || typeof x !== "object") {
+          r.push(`${que} no vale`);
+          continue;
+        }
+        for (const k of ["inferior", "superior"] as const) {
+          const b = x[k];
+          if (!b || !(Number.isInteger(b.n) && b.n >= 2)) r.push(`${que}: ${k} tiene que llevar n ≥ 2 barras`);
+          if (!b || !DIAMETROS.includes(b.diametro)) r.push(`${que}: el Ø de ${k} no es un diámetro de barra (${DIAMETROS.join(", ")})`);
+        }
+        const c = x.cercos;
+        if (!c || !DIAMETROS.includes(c.diametro) || !(Number.isFinite(c.separacion) && c.separacion > 0) || (c.ramas !== undefined && !(Number.isInteger(c.ramas) && c.ramas >= 2))) r.push(`${que}: los cercos tienen que ser { diametro, separacion (mm), ramas? ≥ 2 }`);
+      }
+  }
   return r;
 }

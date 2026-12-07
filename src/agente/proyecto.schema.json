@@ -302,6 +302,27 @@
       "additionalProperties": false,
       "description": "Apoyo lineal (C2): todos los nudos de la malla sobre una polilínea de una losa o del eje de un muro (C3)."
     },
+    "ArmadoDintel": {
+      "type": "object",
+      "properties": {
+        "inferior": {
+          "$ref": "#/$defs/BarrasCara"
+        },
+        "superior": {
+          "$ref": "#/$defs/BarrasCara"
+        },
+        "cercos": {
+          "$ref": "#/$defs/CercosViga"
+        }
+      },
+      "required": [
+        "inferior",
+        "superior",
+        "cercos"
+      ],
+      "additionalProperties": false,
+      "description": "El armado propio de un dintel (A3-15), como el de una viga."
+    },
     "ArmadoForjado": {
       "type": "object",
       "properties": {
@@ -397,6 +418,13 @@
         "beta": {
           "type": "number",
           "description": "β de la longitud de pandeo de las franjas verticales entre plantas (MU-f). Por defecto, 1."
+        },
+        "dinteles": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ArmadoDintel"
+          },
+          "description": "A3-15: el armado propio de cada dintel, por su id; sin él, el de la parrilla."
         }
       },
       "required": [

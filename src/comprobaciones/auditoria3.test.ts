@@ -12,6 +12,7 @@
  * - A3-5 y A3-9: una centradora cuyo pilar tira en alguna combinación, o entre dos zapatas excéntricas
  *   a lo largo de ella, queda pendiente; dos centradoras mutuas son una sola viga.
  * - A3-8: la cuantía del punzonamiento de la zapata aislada es √(ρx·ρy).
+ * - A3-10: una centradora oblicua da a la zapata el momento de lado de su fuerza (la estática a mano).
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -27,6 +28,9 @@ import { iniciarNucleo } from "../nucleo/index.ts";
 import type { Zapata } from "./armado.ts";
 import { areaPorMetro, cantosUtiles, comprobarCombinada, ejeCombinada, type CombinadaCompleta, type DemandasCombinada, type PilarCombinada } from "./combinadas.ts";
 import { comprobarMuro } from "./comprobar/muros.ts";
+import { comprobarZapata, datosZapata, type ZapataCompleta } from "./comprobar/zapatas.ts";
+import type { CargaZapata } from "./demandas/zapatas.ts";
+import { sintetica } from "../../validacion/co/modelosZapatas.ts";
 import { isolatedFootingDefaults } from "./concreta/data/defaults.ts";
 import { calcIsolatedFooting } from "./concreta/lib/calculations/isolatedFooting.ts";
 import { demandasMuro } from "./demandas/muros.ts";
@@ -87,8 +91,10 @@ describe("A3-3: la longitud de pandeo de un muro", () => {
   it("A3-16: una franja sin estaciones, o con estaciones sin valor, deja el muro pendiente", () => {
     const { q, datos } = nucleo((texto) => JSON.parse(texto));
     const p = comprobarMuros(q, undefined, datos as never, { proponer: true, ids: ["NUCLEO"] });
-    const d = demandasMuro(q, "NUCLEO");
-    if (!p.valido || !d.valido) throw new Error("núcleo");
+    const d0 = demandasMuro(q, "NUCLEO");
+    if (!p.valido || !d0.valido) throw new Error("núcleo");
+    // Sin el dintel, que es de gran canto (A3-15: pendiente aparte)
+    const d = { ...d0, valor: { ...d0.valor, dinteles: [] } };
     const armado = p.valor.muros[0]!.armado!;
     expect(comprobarMuro(d.valor, { ...(datos as object), ...armado } as never).pendientes).toEqual([]);
     const vacia = { ...d.valor, franjas: d.valor.franjas.map((f, i) => (i === 0 ? { ...f, estaciones: [] } : f)) };
@@ -251,5 +257,53 @@ describe("A3-8: la cuantía del punzonamiento de la zapata aislada", () => {
       const v = Math.max(0.12 * k * (100 * rho * 25) ** (1 / 3), 0.035 * k ** 1.5 * Math.sqrt(25));
       expect(r.vRdc_punch).toBeCloseTo(v, 3);
     }
+  });
+});
+
+describe("A3-10: la centradora oblicua", () => {
+  const carga = (comb: string, situacion: CargaZapata["situacion"], N: number): CargaZapata => ({ comb, situacion, N, Hx: 0, Hy: 0, Mx: 0, My: 0 });
+  const DATOS = datosZapata(25, { recubrimientoZapatas: 50 }, { tensionAdmisible: 200, pesoEspecifico: 18, rozamiento: 0.5, tierras: 0 });
+  const D = sintetica([carga("G1", "GEO", 600)], [carga("E1", "ELU-PT", 850)], { cx: 0.4, cy: 0.4 });
+
+  it("medianera: la presión es la de la estática con el momento ΔN·dv (Z2-3 a 14,9°: qb 221,9 kPa)", () => {
+    const Z: ZapataCompleta = { B: 1.6, L: 2.4, h: 0.7, linderos: ["-x"], centradoras: ["P2"], inferior: { x: { diametro: 16, separacion: 150 }, y: { diametro: 16, separacion: 150 } } };
+    for (const ang of [0, 10, 14.9]) {
+      const dv = 5 * Math.tan((ang * Math.PI) / 180);
+      const c = comprobarZapata(D, Z, DATOS, [{ id: "P2", punto: [5, dv] }]);
+      // A mano: R arriba en el centro, ΔN abajo en (5, dv) desde el pilar
+      const e = Z.B / 2 - 0.2;
+      const R = 600 / (1 - e / 5);
+      const dN = (R * e) / 5;
+      const W = 25 * Z.B * Z.L * Z.h;
+      const ey = (dN * dv) / (R + W);
+      const qb = (R + W) / (Z.B * (ey < Z.L / 20 ? Z.L : Z.L - 2 * ey));
+      const smax = ((R + W) / (Z.B * Z.L)) * (1 + (6 * ey) / Z.L);
+      expect(c.centradoras[0]!.descarga!.geo.G1![0]).toBeCloseTo(dN, 9);
+      expect(c.presion!.qb).toBeCloseTo(qb, 6);
+      expect(c.presion!.sigmaMax).toBeCloseTo(smax, 6);
+    }
+  });
+
+  it("esquina: las dos descargas salen del equilibrio con los dos brazos de lado", () => {
+    const Z: ZapataCompleta = { B: 2, L: 2, h: 0.7, linderos: ["-x", "-y"], centradoras: ["P2", "P3"], inferior: { x: { diametro: 16, separacion: 150 }, y: { diametro: 16, separacion: 150 } } };
+    const descargas = (dv: number) => {
+      const c = comprobarZapata(D, Z, DATOS, [{ id: "P2", punto: [5, dv] }, { id: "P3", punto: [0, 4] }]);
+      return Object.fromEntries(c.centradoras.map((x) => [x.pilar, x.descarga!.geo.G1![0]]));
+    };
+    // A mano (e0 = 0,8 en las dos direcciones; R = N + a + b):
+    //   (5 − 0,8)·a + (0 − 0,8)·b = 0,8·600,  (dv − 0,8)·a + (4 − 0,8)·b = 0,8·600
+    const mano = (dv: number) => {
+      const [a11, a12, a21, a22, r] = [4.2, -0.8, dv - 0.8, 3.2, 480];
+      const det = a11 * a22 - a12 * a21;
+      return { P2: (r * a22 - a12 * r) / det, P3: (a11 * r - r * a21) / det };
+    };
+    for (const dv of [0, 0.5]) {
+      const d = descargas(dv);
+      const m = mano(dv);
+      expect(d.P2!).toBeCloseTo(m.P2, 9);
+      expect(d.P3!).toBeCloseTo(m.P3, 9);
+    }
+    // Con 0,5 de desvío no es lo de la viga en perpendicular
+    expect(Math.abs(descargas(0.5).P3! - descargas(0).P3!)).toBeGreaterThan(10);
   });
 });

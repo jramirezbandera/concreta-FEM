@@ -2,8 +2,8 @@
  "muestrario": {
   "resumen": {
    "muros": 2,
-   "cumplen": 2,
-   "noCumplen": 0,
+   "cumplen": 1,
+   "noCumplen": 1,
    "sinArmado": 0
   },
   "muros": [
@@ -820,6 +820,26 @@
       "estado": "ok"
      },
      {
+      "id": "machon/M1:PB:T1:M1/flexion",
+      "aprovechamiento": 0.005768368024840067,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M1:PB:T2:M1/flexion",
+      "aprovechamiento": 0.023999566585105866,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M1:PB:T3:M1/flexion",
+      "aprovechamiento": 0.024433548247829815,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M1:PB:T4:M1/flexion",
+      "aprovechamiento": 0.008339449582056286,
+      "estado": "ok"
+     },
+     {
       "id": "machon/M1:PB:T1:M1/cortante",
       "aprovechamiento": 0.006612509115103546,
       "estado": "ok"
@@ -865,8 +885,12 @@
       }
      }
     },
-    "cumple": true,
-    "pendientes": [],
+    "cumple": false,
+    "pendientes": [
+     "El dintel M2:H1 (luz 1.00 m, canto 1.40 m) es de gran canto (luz < 3·canto, CE A19 §5.3.1(3)): no trabaja como una viga y pide bielas y tirantes, que no se comprueban.",
+     "El dintel M2:H2 (luz 1.00 m, canto 1.10 m) es de gran canto (luz < 3·canto, CE A19 §5.3.1(3)): no trabaja como una viga y pide bielas y tirantes, que no se comprueban.",
+     "El dintel M2:H3 (luz 1.00 m, canto 0.90 m) es de gran canto (luz < 3·canto, CE A19 §5.3.1(3)): no trabaja como una viga y pide bielas y tirantes, que no se comprueban."
+    ],
     "sinRefuerzo": 0,
     "filas": [
      {
@@ -1115,6 +1139,76 @@
       "estado": "ok"
      },
      {
+      "id": "machon/M2:CUB:T1:M1/flexion",
+      "aprovechamiento": 0.03869618365112971,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:PL1:T1:M1/flexion",
+      "aprovechamiento": 0.12293973689121206,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:PB:T1:M1/flexion",
+      "aprovechamiento": 0.03121331371477419,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:CUB:T2:M1/flexion",
+      "aprovechamiento": 0.023774675599336513,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:PL1:T2:M1/flexion",
+      "aprovechamiento": 0.0905090793936946,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:PB:T2:M1/flexion",
+      "aprovechamiento": 0.07293150993095086,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:PB:T2:M2/flexion",
+      "aprovechamiento": 0.08457920177487856,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:CUB:T3:M1/flexion",
+      "aprovechamiento": 0.036477028109385766,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:CUB:T3:M2/flexion",
+      "aprovechamiento": 0.06374919338903112,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:CUB:T3:M2/pilar",
+      "aprovechamiento": 0.15673752728474433,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:PL1:T3:M1/flexion",
+      "aprovechamiento": 0.07340533813497088,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:PL1:T3:M2/flexion",
+      "aprovechamiento": 0.08995633669517775,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:PL1:T3:M2/pilar",
+      "aprovechamiento": 0.28668363217207166,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/M2:PB:T3:M1/flexion",
+      "aprovechamiento": 0.023121543041036446,
+      "estado": "ok"
+     },
+     {
       "id": "machon/M2:CUB:T1:M1/cortante",
       "aprovechamiento": 0.024539018600832966,
       "estado": "ok"
@@ -1181,8 +1275,8 @@
  "nucleo-sismo": {
   "resumen": {
    "muros": 1,
-   "cumplen": 1,
-   "noCumplen": 0,
+   "cumplen": 0,
+   "noCumplen": 1,
    "sinArmado": 0
   },
   "muros": [
@@ -1404,8 +1498,10 @@
       }
      ]
     },
-    "cumple": true,
-    "pendientes": [],
+    "cumple": false,
+    "pendientes": [
+     "El dintel NUCLEO:H1 (luz 1.00 m, canto 1.80 m) es de gran canto (luz < 3·canto, CE A19 §5.3.1(3)): no trabaja como una viga y pide bielas y tirantes, que no se comprueban."
+    ],
     "sinRefuerzo": 0,
     "filas": [
      {
@@ -1826,6 +1922,31 @@
      {
       "id": "vertical/as-max",
       "aprovechamiento": 0.0900589894029074,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/NUCLEO:N1:T1:M1/flexion",
+      "aprovechamiento": 0.1248027088389523,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/NUCLEO:N1:T1:M2/flexion",
+      "aprovechamiento": 0.11680050216669773,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/NUCLEO:N1:T2:M1/flexion",
+      "aprovechamiento": 0.0806243284947084,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/NUCLEO:N1:T3:M1/flexion",
+      "aprovechamiento": 0.06410113058656965,
+      "estado": "ok"
+     },
+     {
+      "id": "machon/NUCLEO:N1:T4:M1/flexion",
+      "aprovechamiento": 0.08087374615084894,
       "estado": "ok"
      },
      {
