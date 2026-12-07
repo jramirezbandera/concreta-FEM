@@ -18,6 +18,7 @@
  *
  * Las coordenadas, en Float32 respecto a `origen` (el del alámbrico), Z hacia arriba. Puro: sin IO.
  */
+import { cotaPlano, inclinacionFisico } from "../compilador/inclinacion.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import { regionesLosas, trozosEnLosa } from "../agente/render/armado.ts";
 import { nerviosLosa } from "../compilador/abacos.ts";
@@ -40,6 +41,7 @@ export function armadoLosas3D(f: ModeloFisico, origen: [number, number, number],
   const cotas = cotasPlantas(f.plantas ?? []);
   const indice = new Map((f.plantas ?? []).map((p, i) => [p.id, i]));
   const regiones = regionesLosas(f.losas);
+  const inc = inclinacionFisico(f);
   const lineas: number[] = [];
   const signo: number[] = [];
   const objeto: number[] = [];
@@ -60,8 +62,11 @@ export function armadoLosas3D(f: ModeloFisico, origen: [number, number, number],
     const nervios = l.reticular ? nerviosLosa(l) : [];
     const zDe = (superior: boolean) => (superior ? arriba - rec : arriba - l.espesor + rec);
     /** Un tramo en una cota, con su color (1 superior, 0 inferior), su objeto y su clase. */
+    // LI: en una losa inclinada, cada punto sube con su plano
+    const pl = inc.plano(l.id);
+    const sube = (p: Vec2) => (pl ? cotaPlano(pl, p[0], p[1]) - arriba : 0);
     const tramo = (p: Vec2, q: Vec2, zz: number, superior: boolean, k: number, c = 0) => {
-      lineas.push(p[0] - origen[0], p[1] - origen[1], zz - origen[2], q[0] - origen[0], q[1] - origen[1], zz - origen[2]);
+      lineas.push(p[0] - origen[0], p[1] - origen[1], zz + sube(p) - origen[2], q[0] - origen[0], q[1] - origen[1], zz + sube(q) - origen[2]);
       signo.push(superior ? 1 : 0);
       objeto.push(k);
       clase.push(c);

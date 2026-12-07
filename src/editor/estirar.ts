@@ -309,8 +309,14 @@ export function estirar(m: ModeloFisico, e: Estiramiento, valor: number): Result
     const abacos = anillos(l.reticular?.abacos);
     const P = l.reticular?.paso;
     const paso = P && tr.punto(P);
-    if (contorno === l.contorno && huecos === l.huecos && abacos === l.reticular?.abacos && paso === P) continue;
-    cambiar("losas", l, { ...l, contorno, ...(huecos ? { huecos } : {}), ...(l.reticular ? { reticular: { ...l.reticular, ...(abacos ? { abacos } : {}), ...(paso ? { paso } : {}) } } : {}) });
+    // LI: los puntos del plano de una losa inclinada, con lo que se mueve (las cotas de cada punto no cambian)
+    const plano = l.plano?.map((q) => {
+      const p = tr.punto([q.x, q.y]);
+      return p[0] === q.x && p[1] === q.y ? q : { ...q, x: p[0], y: p[1] };
+    }) as typeof l.plano;
+    const mismoPlano = !plano || plano.every((q, i) => q === l.plano![i]);
+    if (contorno === l.contorno && huecos === l.huecos && abacos === l.reticular?.abacos && paso === P && mismoPlano) continue;
+    cambiar("losas", l, { ...l, contorno, ...(huecos ? { huecos } : {}), ...(plano && !mismoPlano ? { plano } : {}), ...(l.reticular ? { reticular: { ...l.reticular, ...(abacos ? { abacos } : {}), ...(paso ? { paso } : {}) } } : {}) });
   }
   for (const l of m.panos ?? []) {
     const contorno = linea(l.contorno);

@@ -62,6 +62,11 @@ export function referenciasDe(coleccion: Coleccion, o: Objeto): Referencia[] {
       break;
     case "losas":
       r.push(...ref("plantas", o.planta, "planta"), ...ref("materiales", o.material, "material"));
+      // LI: la planta de cada punto del plano de una losa inclinada
+      if (Array.isArray(o.plano))
+        (o.plano as Record<string, unknown>[]).forEach((q, i) => {
+          for (const x of ref("plantas", q?.planta, "plano", i, "planta")) r.push(x);
+        });
       break;
     case "muros":
       r.push(...ref("plantas", o.desde, "desde"), ...ref("plantas", o.hasta, "hasta"), ...ref("materiales", o.material, "material"));

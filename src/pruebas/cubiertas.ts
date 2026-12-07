@@ -76,6 +76,32 @@ export function cubierta(o: OpcionesCubierta = {}): ModeloFisico {
 }
 
 /**
+ * LI3 (LI-f): la cubierta con el viento y el sismo del programa (Almería), de una planta o con un forjado
+ * horizontal debajo (la cubierta pasa a ser N2 y el forjado, N1).
+ */
+export function cubiertaConAcciones(p: number, vigas = false, plantas = 1): ModeloFisico {
+  let f = cubierta({ p, vigas, accionCM: "G" });
+  if (plantas === 2) {
+    // Un forjado horizontal debajo de la cubierta: N1 pasa a ser N2
+    const r = (id: string) => (id === "N1" ? "N2" : id);
+    f = {
+      ...f,
+      plantas: [{ id: "N2", altura: null }, { id: "N1", altura: 3 }, { id: "N0", altura: 3 }],
+      pilares: f.pilares!.map((q) => ({ ...q, hasta: "N2" })),
+      vigas: f.vigas?.flatMap((v) => [{ ...v, planta: "N2" }, { ...v, id: `${v.id}b` }]),
+      losas: [...f.losas!.map((l) => ({ ...l, planta: "N2" })), { id: "F1", planta: "N1", material: "H", espesor: 0.25, contorno: [[-0.15, -0.15], [2 * L + 0.15, -0.15], [2 * L + 0.15, 2 * L + 0.15], [-0.15, 2 * L + 0.15]] }],
+      cargas: [...f.cargas!.map((c) => ({ ...c, planta: r((c as { planta: string }).planta) })), { tipo: "superficie", id: "cm-F1", caso: "CM", planta: "N1", losa: "F1", q: [0, 0, -1.5] }],
+    } as ModeloFisico;
+  }
+  return {
+    ...f,
+    casos: [{ id: "G", pesoPropio: true, accion: { tipo: "G" } }, { id: "CM", accion: { tipo: "G" } }],
+    cargas: f.cargas!.filter((c) => c.caso === "CM"),
+    acciones: { emplazamiento: { ine: "04013", altitud: 20 }, viento: { aspereza: "IV" }, sismo: { terreno: "II", mu: 2 } },
+  } as ModeloFisico;
+}
+
+/**
  * Cubierta a cuatro aguas (una pirámide) de 12 × 12 m sobre los mismos nueve pilares: cuatro losas
  * triangulares que se cortan en las limatesas (las diagonales) y en la cima, sobre el pilar central.
  */

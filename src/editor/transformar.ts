@@ -95,6 +95,8 @@ function subirPlantas(m: ModeloFisico, c: Coleccion, o: Objeto, k: number): Obje
     n.hasta = subir(n.hasta as string);
     if (Array.isArray(n.tramos)) n.tramos = (n.tramos as { planta: string }[]).map((t) => ({ ...t, planta: subir(t.planta) }));
   }
+  // LI: los puntos del plano de una losa inclinada que nombran su planta, con ella
+  if (c === "losas" && Array.isArray(n.plano)) n.plano = (n.plano as { planta?: string }[]).map((q) => (q.planta === undefined ? q : { ...q, planta: subir(q.planta) }));
   if (c === "barras") {
     const b = o as unknown as Barra;
     n.inicio = { ...b.inicio, planta: subir(b.inicio.planta) };
@@ -405,6 +407,12 @@ function transformado(m: ModeloFisico, tr: Transformador, c: Coleccion, o: Objet
       if (huecos) r.huecos = huecos;
       const ret = o.reticular as { abacos?: Vec2[][]; paso?: Vec2 } | undefined;
       if (ret?.abacos || ret?.paso) r.reticular = { ...ret, ...(ret.abacos ? { abacos: anillos(ret.abacos) } : {}), ...(ret.paso ? { paso: tr.punto(ret.paso) } : {}) };
+      // LI: los puntos del plano de una losa inclinada van con ella (el plano gira con la losa)
+      if (Array.isArray(o.plano))
+        r.plano = (o.plano as { x: number; y: number }[]).map((q) => {
+          const p = tr.punto([q.x, q.y]);
+          return { ...q, x: p[0], y: p[1] };
+        });
       if (gira) {
         const e = direccion(o.eje1 as number | undefined);
         delete r.eje1;

@@ -572,6 +572,32 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
     }
   }
   marca("mapeo");
+  // LI3 (LI-f): el viento y el sismo del programa con una cubierta inclinada, que no tiene diafragma (LI-a)
+  {
+    const conFaldones = ctx.plantas.filter((p) => ctx.losas.some((l) => l.plano && !l.rampa && l.losa.planta === p.id)).map((p) => p.id);
+    const plantasViento = [...new Set(ctx.cargas.flatMap((c) => (cargas.enFaldones.includes(c.id) && "planta" in c ? [c.planta] : [])))];
+    if (plantasViento.length)
+      diag.info(
+        "viento/cubierta-inclinada",
+        `El viento del programa de ${plantasViento.length === 1 ? `la planta ${plantasViento[0]}` : `las plantas ${plantasViento.join(", ")}`}, de cubierta inclinada y sin diafragma rígido (LI-a), no va en un punto: se reparte entre los nudos de sus losas inclinadas, con la misma resultante y el mismo momento respecto a la vertical. Su banda de fachada cuenta lo que sube la cubierta sobre la cota de la planta.`,
+        plantasViento,
+      );
+    if (sismo && conFaldones.length) {
+      if (!(modelo.restricciones ?? []).some((r) => r.tipo === "diafragma")) {
+        diag.error(
+          "sismo/sin-diafragma",
+          `El sismo del programa calcula los modos con tres grados de libertad por diafragma rígido, y este modelo no tiene ninguno: los nudos de una cubierta inclinada (${conFaldones.join(", ")}) quedan fuera del diafragma de su planta (LI-a), para no esconder sus empujes. Hasta que haya plantas semirrígidas, el sismo de un edificio cuya única planta es una cubierta inclinada va con casos escritos a mano; quite el sismo de las acciones.`,
+          conFaldones,
+        );
+        return fallo();
+      }
+      diag.aviso(
+        "sismo/cubierta-inclinada",
+        `${conFaldones.length === 1 ? `La planta ${conFaldones[0]} tiene` : `Las plantas ${conFaldones.join(", ")} tienen`} la cubierta inclinada, fuera del diafragma rígido (LI-a): en el sismo del programa, su masa vibra con el diafragma más cercano por cota (se reparte entre los dos entre los que queda) y las fuerzas del sismo van a ese diafragma, no a la cubierta. Es una aproximación: los esfuerzos del sismo en la cubierta y en los pilares que la sujetan quedan del lado inseguro si la cubierta pesa mucho frente al forjado de debajo.`,
+        conFaldones,
+      );
+    }
+  }
   return {
     valido: true,
     modelo,

@@ -127,6 +127,7 @@ export const CATALOGO: Caso[] = [
   ],
   // Losas inclinadas (fase LI)
   ["plano con más de 45°", (f) => (f.losas![0]!.plano = [{ x: 0, y: 0 }, { x: 1, y: 0, dz: 1.2 }]), "losa/pendiente-excesiva", "L"],
+  ["plano en diagonal respecto al eje 1 de la losa (LI-d)", (f) => (f.losas![0]!.plano = [{ x: 0, y: 0 }, { x: 1, y: 1, dz: 0.3 }]), "losa/eje1-inclinada", "L"],
   ["plano con sus dos puntos en el mismo sitio", (f) => (f.losas![0]!.plano = [{ x: 0, y: 0 }, { x: 0, y: 0, dz: 1 }]), "fisico/valor-no-valido", "L"],
   ["plano con tres puntos alineados", (f) => (f.losas![0]!.plano = [{ x: 0, y: 0 }, { x: 1, y: 0, dz: 0.1 }, { x: 2, y: 0, dz: 0.2 }]), "fisico/valor-no-valido", "L"],
   ["plano con un solo punto", (f) => (f.losas![0]!.plano = [{ x: 0, y: 0 }] as unknown as Losa["plano"]), "fisico/valor-no-valido", "L"],

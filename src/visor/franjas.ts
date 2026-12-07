@@ -80,7 +80,7 @@ export function datosArmado(s: Sesion, planta: string, e: EleccionCombinaciones,
 }
 
 export interface DatosFranja {
-  franja: { id: string; losa: string; planta: string; direccion: 1 | 2; ancho: number; intereje: number | null; t: [number, number]; s: [number, number]; d: Vec2; n: Vec2 };
+  franja: { id: string; losa: string; planta: string; direccion: 1 | 2; ancho: number; intereje: number | null; t: [number, number]; s: [number, number]; d: Vec2; n: Vec2; /** LI: en una losa inclinada, los metros reales por metro en planta a lo largo (d) y a lo ancho (n). */ escala?: { d: number; n: number } };
   combinaciones: CombinacionesArmado;
   estaciones: EstacionFranjaEnvolvente[];
   diagnosticos: Diagnostico[];
@@ -100,7 +100,7 @@ export function datosFranja(s: Sesion, id: string, e: EleccionCombinaciones): Re
   return {
     valido: true,
     valor: {
-      franja: { id: f.id, losa: f.losa, planta: f.planta, direccion: f.direccion, ancho: f.ancho, intereje: f.intereje, t: [f.t0, f.t1], s: [f.s0, f.s1], d: f.d, n: f.n },
+      franja: { id: f.id, losa: f.losa, planta: f.planta, direccion: f.direccion, ancho: f.ancho, intereje: f.intereje, t: [f.t0, f.t1], s: [f.s0, f.s1], d: f.d, n: f.n, ...(f.escala ? { escala: f.escala } : {}) },
       combinaciones: resumen(conj.valor),
       estaciones: c.valor.estaciones,
       diagnosticos: c.diagnosticos,

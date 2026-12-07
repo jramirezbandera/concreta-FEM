@@ -88,7 +88,9 @@ describe("Cargas en el inspector (2026-10-28)", () => {
   const aplican = (f: Record<string, string>) => cargas.columnas.map((c) => c.clave).filter((k) => cargas.aplica!(k, f));
 
   it("cada tipo enseña sólo sus campos", () => {
-    expect(aplican(filaCarga("CM-PB"))).toEqual(["id", "tipo", "caso", "planta", "sobre", "q", "puntos"]);
+    expect(aplican(filaCarga("CM-PB"))).toEqual(["id", "tipo", "caso", "planta", "sobre", "q", "puntos", "medida"]);
+    // LI: la medida sólo se enseña con alguna losa inclinada
+    expect(cargas.sobra!("medida", ctx)).toBe(true);
     expect(aplican(filaCarga("PETO-1"))).toEqual(["id", "tipo", "caso", "sobre", "ejes", "q", "qb", "desde", "hasta"]);
     expect(aplican(filaCarga("WX+P1"))).toEqual(["id", "tipo", "caso", "planta", "x", "y", "F", "M"]);
     expect(aplican(filaCarga("EMP-M1"))).toEqual(["id", "tipo", "caso", "sobre", "lado", "z0", "z1", "p0", "p1"]);

@@ -27,6 +27,7 @@ import { resultanteAnalitica } from "../compilador/cargas.ts";
 import type { ResultadoCompilacion } from "../compilador/compilar.ts";
 import type { Consultas, ExtremoDiagrama, SegundoOrdenConsulta } from "../compilador/consultas.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
+import { inclinacionFisico } from "../compilador/inclinacion.ts";
 import { DELTA_MUESTRAS } from "../compilador/esfuerzosFranjas.ts";
 import type { EmplazamientoEdificio, ModeloFisico, Vec2 } from "../compilador/fisico.ts";
 import type { ObraProyecto } from "./obra.ts";
@@ -113,7 +114,8 @@ export interface ResumenPlanta {
   pilares?: Record<string, number>;
   vigas?: { n: number; m: number };
   /** `desnivel` (m), sólo si el forjado lo tiene (fase DN). */
-  losas?: { id: string; m2: number; espesor: number; tipo: "maciza" | "reticular"; desnivel?: number }[];
+  /** Fase LI: de una losa inclinada, `pendiente` (0,3 es el 30 %), `rampa` si baja a la planta de debajo y `m2Reales` (su superficie; `m2` es en planta). */
+  losas?: { id: string; m2: number; espesor: number; tipo: "maciza" | "reticular"; desnivel?: number; pendiente?: number; rampa?: true; m2Reales?: number }[];
   panos?: { id: string; m2: number; direccion: number; intereje: number; desnivel?: number }[];
   /** Tramos de muro que llegan a la planta: número y longitud en planta. */
   muros?: { n: number; m: number };
@@ -187,6 +189,12 @@ export function resumen(p: Proyecto, c: Extract<ResultadoCompilacion, { valido: 
   const porPlanta = cargasPorPlanta(c, ids);
   const secc = (pl: string, pi: { seccion: string; tramos?: readonly { planta: string; seccion: string }[] }) => pi.tramos?.find((t) => t.planta === pl)?.seccion ?? pi.seccion;
   const conDiafragma = new Set(c.modelo.restricciones?.filter((x) => x.tipo === "diafragma").map((x) => x.id.slice(0, -":diafragma".length)));
+  // Fase LI: lo de cada losa inclinada
+  const inc = inclinacionFisico(f);
+  const inclinada = (id: string, m2: number) => {
+    const p = inc.plano(id);
+    return p ? { pendiente: p.pendiente, ...(inc.esRampa(id) ? { rampa: true as const } : {}), m2Reales: m2 / p.cos } : {};
+  };
   const plantas: ResumenPlanta[] = f.plantas.map((pl, i) => {
     const r: ResumenPlanta = { id: pl.id, cota: cotas[i]!, altura: pl.altura, diafragma: conDiafragma.has(pl.id) ? "rigido" : "ninguno", cargas: {} };
     const pil: Record<string, number> = {};
@@ -198,7 +206,7 @@ export function resumen(p: Proyecto, c: Extract<ResultadoCompilacion, { valido: 
     const vigas = (f.vigas ?? []).filter((v) => v.planta === pl.id);
     if (vigas.length) r.vigas = { n: vigas.length, m: vigas.reduce((s, v) => s + longitud(v.puntos), 0) };
     const losas = (f.losas ?? []).filter((l) => l.planta === pl.id);
-    if (losas.length) r.losas = losas.map((l) => ({ id: l.id, m2: area(l.contorno) - (l.huecos ?? []).reduce((s, h) => s + area(h), 0), espesor: l.espesor, tipo: l.reticular ? "reticular" : "maciza", ...(l.desnivel ? { desnivel: l.desnivel } : {}) }));
+    if (losas.length) r.losas = losas.map((l) => ({ id: l.id, m2: area(l.contorno) - (l.huecos ?? []).reduce((s, h) => s + area(h), 0), espesor: l.espesor, tipo: l.reticular ? "reticular" : "maciza", ...(l.desnivel ? { desnivel: l.desnivel } : {}), ...inclinada(l.id, area(l.contorno) - (l.huecos ?? []).reduce((s, h) => s + area(h), 0)) }));
     const panos = (f.panos ?? []).filter((x) => x.planta === pl.id);
     if (panos.length) r.panos = panos.map((x) => ({ id: x.id, m2: area(x.contorno) - (x.huecos ?? []).reduce((s, h) => s + area(h), 0), direccion: x.direccion, intereje: x.intereje, ...(x.desnivel ? { desnivel: x.desnivel } : {}) }));
     const muros = (f.muros ?? []).filter((m) => i >= k.get(m.hasta)! && i < k.get(m.desde)!);
@@ -841,6 +849,14 @@ export interface FilaFranja {
   /** La mayor demanda de Wood–Armer de su armadura inferior y de la superior (null si no pide). */
   inferior: DemandaFranja | null;
   superior: DemandaFranja | null;
+  /**
+   * Fase LI: sólo en una losa inclinada, el mayor axil de tracción y el de compresión (el más negativo)
+   * de sus estaciones, kN/m (null si no llega a traccionar o a comprimir): la franja trabaja a flexión
+   * con axil. Y lo que mide de verdad un metro en planta a lo largo y a lo ancho de la franja.
+   */
+  traccion?: DemandaFranja | null;
+  compresion?: DemandaFranja | null;
+  escala?: { d: number; n: number };
 }
 
 /**
@@ -856,9 +872,6 @@ export function franjas(q: Consultas, conjunto: ConjuntoCombinaciones, o: Pick<O
   for (const l of losas) {
     const fs = q.franjas(l.id);
     if (!fs.valido) return fs;
-    // Fase LI: las franjas de una losa inclinada, en su plano y con su axil, todavía no se dan (LI3)
-    if (l.plano !== undefined && !fs.valor.length)
-      diagnosticos.push({ codigo: "franja/losa-inclinada", severidad: "aviso", mensaje: `La losa ${l.id} es inclinada: sus franjas de armado todavía no se dan (trabaja a flexión con axil). Sus esfuerzos están en los mapas de la losa.`, ids: [l.id] });
     for (const f of fs.valor) {
       if (o.direccion !== undefined && f.direccion !== o.direccion) continue;
       const r = q.franja(f.id);
@@ -873,7 +886,20 @@ export function franjas(q: Consultas, conjunto: ConjuntoCombinaciones, o: Pick<O
         if (e.inferior > (inferior?.v ?? 0)) inferior = { v: e.inferior, s, comb: conjunto.nombres[e.combInferior]! };
         if (e.superior > (superior?.v ?? 0)) superior = { v: e.superior, s, comb: conjunto.nombres[e.combSuperior]! };
       });
-      filas.push({ id: f.id, losa: f.losa, direccion: f.direccion, t: [f.t0, f.t1], inferior, superior });
+      let axil: Pick<FilaFranja, "traccion" | "compresion" | "escala"> = {};
+      if (f.escala) {
+        const ax = q.axilFranja(f.id, conjunto.factores);
+        if (!ax.valido) return ax;
+        let traccion: DemandaFranja | null = null;
+        let compresion: DemandaFranja | null = null;
+        ax.valor.forEach((e, i) => {
+          const s = r.valor.estaciones[i]!.s;
+          if (e.max > (traccion?.v ?? 0)) traccion = { v: e.max, s, comb: conjunto.nombres[e.combMax]! };
+          if (e.min < (compresion?.v ?? 0)) compresion = { v: e.min, s, comb: conjunto.nombres[e.combMin]! };
+        });
+        axil = { traccion, compresion, escala: f.escala };
+      }
+      filas.push({ id: f.id, losa: f.losa, direccion: f.direccion, t: [f.t0, f.t1], inferior, superior, ...axil });
     }
   }
   return si({ combinaciones: conjunto.descripcion, franjas: filas }, diagnosticos);
@@ -903,11 +929,17 @@ export interface EstacionFranjaEnvolvente {
   superior: [number, string];
   /** En un reticular, la parte del ancho en ábacos (fuera de ellos, el momento del nervio de la franja es el medio por el ancho de la franja). */
   fraccionAbaco?: number;
+  /**
+   * Fase LI: sólo en una losa inclinada, el axil medio de la franja (kN/m, tracción positiva):
+   * [máximo, su combinación] y [mínimo, la suya]. No es concomitante con los momentos de la estación.
+   */
+  axilMax?: [number, string];
+  axilMin?: [number, string];
   /** Sólo si la estación no vale. */
   valido?: false;
 }
 
-export function franja(q: Consultas, conjunto: ConjuntoCombinaciones, id: string | undefined): Respuesta<{ franja: string; losa: string; direccion: 1 | 2; ancho: number; intereje: number | null; combinaciones: string; estaciones: EstacionFranjaEnvolvente[] }> {
+export function franja(q: Consultas, conjunto: ConjuntoCombinaciones, id: string | undefined): Respuesta<{ franja: string; losa: string; direccion: 1 | 2; ancho: number; intereje: number | null; escala?: { d: number; n: number }; combinaciones: string; estaciones: EstacionFranjaEnvolvente[] }> {
   if (!id) return no("consulta/sin-id", "La consulta «franja» necesita el id de la franja (fem consultar <proyecto> franja <losa>:X<i> o <losa>:Y<i>).");
   const r = q.franja(id);
   if (!r.valido) return r;
@@ -915,24 +947,30 @@ export function franja(q: Consultas, conjunto: ConjuntoCombinaciones, id: string
   if (!a.valido) return a;
   const f = r.valor.franja;
   const nombre = (c: number) => (c >= 0 ? conjunto.nombres[c]! : "");
+  // Fase LI: en una losa inclinada, el ancho real de la franja y el axil de cada estación
+  const ax = f.escala ? q.axilFranja(id, conjunto.factores) : null;
+  if (ax && !ax.valido) return ax;
+  const anchoReal = f.ancho * (f.escala?.n ?? 1);
   const estaciones = r.valor.estaciones.map((e, i): EstacionFranjaEnvolvente => {
     const w = a.valor[i]!;
+    const n = ax?.valor[i];
     return {
       s: e.s,
       tipo: e.tipo,
       ...(e.lado ? { lado: e.lado } : {}),
       ...(e.piezas.length ? { piezas: e.piezas } : {}),
-      ...(Math.abs(e.anchoEnLosa - f.ancho) > 1e-9 ? { anchoEnLosa: e.anchoEnLosa } : {}),
+      ...(Math.abs(e.anchoEnLosa - anchoReal) > 1e-9 ? { anchoEnLosa: e.anchoEnLosa } : {}),
       ...(e.tipo !== "paso" && e.distanciaMuestras > DELTA_MUESTRAS + 1e-9 ? { distanciaMuestras: e.distanciaMuestras } : {}),
       max: [w.mxMax, nombre(w.combMax)],
       min: [w.mxMin, nombre(w.combMin)],
       inferior: [w.inferior, nombre(w.combInferior)],
       superior: [w.superior, nombre(w.combSuperior)],
       ...(e.fraccionAbaco !== null ? { fraccionAbaco: e.fraccionAbaco } : {}),
+      ...(n ? { axilMax: [n.max, nombre(n.combMax)] as [number, string], axilMin: [n.min, nombre(n.combMin)] as [number, string] } : {}),
       ...(e.valido ? {} : { valido: false as const }),
     };
   });
-  return si({ franja: id, losa: f.losa, direccion: f.direccion, ancho: f.ancho, intereje: f.intereje, combinaciones: conjunto.descripcion, estaciones }, r.diagnosticos);
+  return si({ franja: id, losa: f.losa, direccion: f.direccion, ancho: f.ancho, intereje: f.intereje, ...(f.escala ? { escala: f.escala } : {}), combinaciones: conjunto.descripcion, estaciones }, r.diagnosticos);
 }
 
 // ─── Zonas de refuerzo (fase AB) ────────────────────────────────────────────────────────────────

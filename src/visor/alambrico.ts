@@ -15,6 +15,7 @@
  */
 import { cotasPlantas } from "../compilador/cotas.ts";
 import { desnivelesVigasFisico } from "../compilador/desniveles.ts";
+import { inclinacionFisico } from "../compilador/inclinacion.ts";
 import type { ModeloFisico, Vec2 } from "../compilador/fisico.ts";
 import { ejeSeccion } from "../compilador/puntoFijo.ts";
 import { espesorLosaEn, LADO_APOYO_3D } from "./solido.ts";
@@ -63,11 +64,19 @@ export function alambrico(f: ModeloFisico): Alambrico {
     obj.push(k);
     pl.push(planta);
   };
-  const anillo = (r: readonly Vec2[], z: number, planta: number) => {
+  // Fase LI: cada pieza, donde la dejan las losas inclinadas (como el sólido y el cálculo)
+  const inc = inclinacionFisico(f);
+  const anillo = (r: readonly Vec2[], z: number | ((q: Vec2) => number), planta: number) => {
+    const zz = typeof z === "number" ? () => z : z;
     for (let i = 0; i < r.length; i++) {
       const [a, b] = [r[i]!, r[(i + 1) % r.length]!];
-      poner([a[0], a[1], z], [b[0], b[1], z], planta);
+      poner([a[0], a[1], zz(a)], [b[0], b[1], zz(b)], planta);
     }
+  };
+  /** Un tramo de la planta i en la cota z, quebrado donde cruza el borde de un faldón. */
+  const tramo = (a: Vec2, b: Vec2, z: number, i: number) => {
+    const ps = inc.partir(i, a, b);
+    for (let j = 1; j < ps.length; j++) poner([ps[j - 1]!.p[0], ps[j - 1]!.p[1], z + ps[j - 1]!.dz], [ps[j]!.p[0], ps[j]!.p[1], z + ps[j]!.dz], i);
   };
   /** Tramos de un vertical (de la planta `desde` a la `hasta`): [z0, z1, planta de la cabeza]. */
   const tramos = (desde: string, hasta: string): [number, number, number][] => {
@@ -89,7 +98,7 @@ export function alambrico(f: ModeloFisico): Alambrico {
     for (const [z0, z1, i] of tramos(p.desde, p.hasta)) {
       const sid = p.tramos?.find((t) => t.planta === plantas[i])?.seccion ?? p.seccion;
       const [x, y] = ejeSeccion(p, f.secciones?.find((s) => s.id === sid));
-      poner([x, y, z0], [x, y, z1], i);
+      poner([x, y, z0 + inc.subida(i + 1, x, y)], [x, y, z1 + inc.subida(i, x, y)], i);
     }
   }
   // Fase DN: las vigas y los forjados en la cota de su cara superior
@@ -100,14 +109,14 @@ export function alambrico(f: ModeloFisico): Alambrico {
     if (i === undefined || zp === null || zp === undefined) continue;
     const z = zp + (desnivelViga.get(v.id) ?? 0);
     nuevo(v.id, "viga");
-    for (let j = 1; j < v.puntos.length; j++) poner([v.puntos[j - 1]![0], v.puntos[j - 1]![1], z], [v.puntos[j]![0], v.puntos[j]![1], z], i);
+    for (let j = 1; j < v.puntos.length; j++) tramo(v.puntos[j - 1]!, v.puntos[j]!, z, i);
   }
   for (const b of porId(f.barras)) {
     const [ki, kf] = [indice.get(b.inicio.planta), indice.get(b.fin.planta)];
     const [zi, zf] = [ki === undefined ? null : cotas[ki], kf === undefined ? null : cotas[kf]];
     if (ki === undefined || kf === undefined || zi === null || zi === undefined || zf === null || zf === undefined) continue;
     nuevo(b.id, "barra");
-    poner([b.inicio.x, b.inicio.y, zi], [b.fin.x, b.fin.y, zf], Math.min(ki, kf));
+    poner([b.inicio.x, b.inicio.y, zi + inc.subida(ki, b.inicio.x, b.inicio.y)], [b.fin.x, b.fin.y, zf + inc.subida(kf, b.fin.x, b.fin.y)], Math.min(ki, kf));
   }
   for (const [lista, tipo] of [
     [f.losas, "losa"],
@@ -117,7 +126,9 @@ export function alambrico(f: ModeloFisico): Alambrico {
       const i = indice.get(l.planta);
       const zp = i === undefined ? null : cotas[i];
       if (i === undefined || zp === null || zp === undefined) continue;
-      const z = zp + (l.desnivel ?? 0);
+      const z0 = zp + (l.desnivel ?? 0);
+      const pl = tipo === "losa" ? inc.plano(l.id) : undefined;
+      const z = pl ? (q: Vec2) => inc.cotaLosa(l.id, q[0], q[1]) ?? z0 : z0;
       nuevo(l.id, tipo);
       anillo(l.contorno, z, i);
       for (const h of l.huecos ?? []) anillo(h, z, i);
@@ -132,7 +143,7 @@ export function alambrico(f: ModeloFisico): Alambrico {
     for (let j = 1; j < m.puntos.length; j++) {
       const [a, b] = [m.puntos[j - 1]!, m.puntos[j]!];
       poner([a[0], a[1], zb], [b[0], b[1], zb], t[0]![2]);
-      for (const [, z1, i] of t) poner([a[0], a[1], z1], [b[0], b[1], z1], i);
+      for (const [, z1, i] of t) tramo(a, b, z1, i);
     }
     for (const q of m.puntos) for (const [z0, z1, i] of t) poner([q[0], q[1], z0], [q[0], q[1], z1], i);
   }

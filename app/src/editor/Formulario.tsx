@@ -41,7 +41,7 @@ const GRUPOS: Partial<Record<NombreTabla, readonly (readonly [string, readonly s
     ["General", ["id", "nombre", "planta", "tipo"]],
     ["Geometría en planta", ["contorno", "huecos", "abacos", "abacosPilares", "direccion", "paso"]],
     ["Sección", ["espesor", "intereje", "nervio", "capa", "caseton", "seccion", "bovedilla"]],
-    ["Cota", ["desnivel"]],
+    ["Cota", ["desnivel", "plano"]],
     ["Material y peso", ["material", "pp", "relleno", "procedencia"]],
     ["Terreno", ["balasto", "horizontal", "tension"]],
     ["Rigidez del aligerado", ["multiplicadores"]],
@@ -378,7 +378,7 @@ export function FormularioObjeto({
         <Grupos
           tabla={tabla}
           // Lo que no aplica al tipo (Forjados) no se enseña si está vacío
-          cosas={def.columnas.filter((c) => !(def.aplica && !(borrador[c.clave] ?? fila[c.clave]) && !def.aplica(c.clave, actual)))}
+          cosas={def.columnas.filter((c) => !(def.aplica && !(borrador[c.clave] ?? fila[c.clave]) && !def.aplica(c.clave, actual)) && !(def.sobra?.(c.clave, ctx) && !(borrador[c.clave] ?? fila[c.clave])))}
           clave={(c) => c.clave}
           abrir={!!ABRIR_AVANZADAS[tabla]?.(actual)}
           croquis={(g) => {

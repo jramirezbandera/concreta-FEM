@@ -26,7 +26,7 @@
  */
 import { cotasPlantas } from "../compilador/cotas.ts";
 import type { CargaFisica, ModeloFisico } from "../compilador/fisico.ts";
-import { geometriaCargas, presionEn, textoCarga, type ClaseCarga, type V3 } from "../agente/render/cargas.ts";
+import { cotaRegion, geometriaCargas, presionEn, textoCarga, type ClaseCarga, type V3 } from "../agente/render/cargas.ts";
 import { NOTA_VALOR_CARGA } from "../agente/render/modelo.ts";
 import { ORDENADA_DIAGRAMA } from "../agente/render/diagramas.ts";
 import { rotulo, type EntradaLeyenda } from "../agente/render/escena.ts";
@@ -225,11 +225,13 @@ export function cargas3D(f: ModeloFisico, origen: [number, number, number], caso
           area += ((col.xb - col.xa) * (fr.a1 - fr.a0 + fr.b1 - fr.b0)) / 2;
         }
       if (!(area > 0)) continue;
-      const z = r.z;
-      pl = plantaEn(z);
+      // LI: sobre una losa inclinada, cada punto en la cota de su plano
+      const z = (px: number, py: number) => cotaRegion(r, px, py);
+      const en = (px: number, py: number): V3 => [px, py, z(px, py)];
+      pl = plantaEn(r.z);
       for (const t of trap) {
-        cuad(desde([t.xa, t.a0, z], o), desde([t.xb, t.b0, z], o), desde([t.xb, t.b1, z], o), desde([t.xa, t.a1, z], o));
-        anclar(desde([(t.xa + t.xb) / 2, (t.a0 + t.a1 + t.b0 + t.b1) / 4, z], o), (t.xb - t.xa) * (t.a1 - t.a0 + t.b1 - t.b0));
+        cuad(desde(en(t.xa, t.a0), o), desde(en(t.xb, t.b0), o), desde(en(t.xb, t.b1), o), desde(en(t.xa, t.a1), o));
+        anclar(desde(en((t.xa + t.xb) / 2, (t.a0 + t.a1 + t.b0 + t.b1) / 4), o), (t.xb - t.xa) * (t.a1 - t.a0 + t.b1 - t.b0));
       }
       // Las flechas, en una retícula global de paso ≥ 1 m (en cuartos de metro)
       const paso = Math.ceil(Math.max(1, Math.sqrt(area / 100)) * 4) / 4;
@@ -241,7 +243,7 @@ export function cargas3D(f: ModeloFisico, origen: [number, number, number], caso
           const [lo, hi] = [t.a0 + s * (t.b0 - t.a0), t.a1 + s * (t.b1 - t.a1)];
           for (let j = Math.ceil(lo / paso - 0.5); (j + 0.5) * paso < hi; j++) {
             const Y = (j + 0.5) * paso;
-            if (Y >= lo) flecha([X, Y, z], [-o[0], -o[1], -o[2]]);
+            if (Y >= lo) flecha(en(X, Y), [-o[0], -o[1], -o[2]]);
           }
         }
       }

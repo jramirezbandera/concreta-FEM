@@ -30,6 +30,7 @@ import { CANTO_PROVISIONAL, cortePlano, extremosBanda, idVigaCimentacion, vigasC
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import { idHueco } from "../../editor/muros.ts";
 import { desnivelesVigasFisico } from "../../compilador/desniveles.ts";
+import { inclinacionFisico } from "../../compilador/inclinacion.ts";
 import { ejesDe } from "../../compilador/ejes.ts";
 import type { ModeloFisico, Pilar, Seccion, Vec2 } from "../../compilador/fisico.ts";
 import type { Mapeo } from "../../compilador/mapeo.ts";
@@ -166,6 +167,13 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
   const seccion = (id: string | undefined) => f.secciones?.find((s) => s.id === id);
   const zs = cotas.filter((z): z is number => z !== null);
   const [zmin, zmax] = zs.length ? [Math.min(...zs), Math.max(...zs)] : [0, 3];
+  // Fase LI: cada pieza, donde la dejan las losas inclinadas (como el sólido y el cálculo)
+  const inc = inclinacionFisico(f);
+  /** Una banda de canto h bajo la línea a–b de la planta k con la cara de arriba en z: quebrada donde cruza el borde de un faldón. */
+  const banda = (k: number, a: Vec2, b: Vec2, z: number, h: number): { arriba: Vec2[]; anillo: Vec2[] } => {
+    const arriba = inc.partir(k, a, b).map((x): Vec2 => [u(x.p), z + x.dz]);
+    return { arriba, anillo: [...arriba, ...[...arriba].reverse().map((q): Vec2 => [q[0], q[1] - h])] };
+  };
 
   // ─── Pilares ──────────────────────────────────────────────────────────────────────────────────
   const anchoVisto = (p: Pilar, s: Seccion | undefined): [number, number] | null => {
@@ -215,14 +223,16 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
     const up = u(q);
     let arriba = -Infinity;
     for (let k = a - 1; k >= b; k--) {
-      const z0 = cotas[k + 1];
-      const z1 = cotas[k];
-      if (z0 === null || z1 === null || z0 === undefined || z1 === undefined) continue;
+      const z0p = cotas[k + 1];
+      const z1p = cotas[k];
+      if (z0p === null || z1p === null || z0p === undefined || z1p === undefined) continue;
       const cabeza = plantas[k]!.id;
       const s = seccion(p.tramos?.find((t) => t.planta === cabeza)?.seccion ?? p.seccion);
       const ancho = anchoVisto(p, s);
+      const eje = ejeSeccion(p, s);
+      const [z0, z1] = [z0p + inc.subida(k + 1, eje[0], eje[1]), z1p + inc.subida(k, eje[0], eje[1])];
       if (modo === "alambrico") {
-        const ue = u(ejeSeccion(p, s));
+        const ue = u(eje);
         poner({ tipo: "linea", puntos: [[ue, z0], [ue, z1]], estilo: "eje-pilar", objeto: p.id });
       } else if (ancho) poner({ tipo: "poligono", anillos: [rect(up + ancho[0], up + ancho[1], z0, z1)], estilo: "pilar-alzado", objeto: p.id });
       else poner({ tipo: "linea", puntos: [[up, z0], [up, z1]], estilo: "vigueta", objeto: p.id });
@@ -276,7 +286,10 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
             const [h0, h1] = [ua + ((ub - ua) * (d0 - s0)) / l, ua + ((ub - ua) * (d1 - s0)) / l];
             huecos.push({ i: k, r: rect(Math.min(h0, h1), Math.max(h0, h1), zb + h.z0, zb + h.z1) });
           });
-          const anillos = [rect(Math.min(ua, ub), Math.max(ua, ub), zb, zc), ...huecos.map((h) => h.r)];
+          // LI: la cabeza sigue a la losa inclinada de su planta
+          const cab = inc.hay ? banda(indice.get(m.hasta)!, a, b, zc, 0).arriba : null;
+          const fuera = cab && cab.some((q) => q[1] !== zc) ? [[ua, zb] as Vec2, ...cab, [ub, zb] as Vec2] : rect(Math.min(ua, ub), Math.max(ua, ub), zb, zc);
+          const anillos = [fuera, ...huecos.map((h) => h.r)];
           // Alámbrico: su contorno y el de sus huecos
           if (modo === "alambrico") {
             const r = anillos[0]!;
@@ -293,8 +306,9 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
         const t = wa / (wa - wb || 1);
         const uc = ua + t * (ub - ua);
         const e = m.espesor / 2 / seno;
-        if (modo === "alambrico") poner({ tipo: "linea", puntos: [[uc, zb], [uc, zc]], estilo: "muro-alambrico", objeto: m.id });
-        else poner({ tipo: "poligono", anillos: [rect(uc - e, uc + e, zb, zc)], estilo: "seccion-cortada", objeto: m.id });
+        const zt = zc + inc.subida(indice.get(m.hasta)!, a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]));
+        if (modo === "alambrico") poner({ tipo: "linea", puntos: [[uc, zb], [uc, zt]], estilo: "muro-alambrico", objeto: m.id });
+        else poner({ tipo: "poligono", anillos: [rect(uc - e, uc + e, zb, zt)], estilo: "seccion-cortada", objeto: m.id });
       }
       s0 += l;
     }
@@ -312,6 +326,21 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
     const zp = cotaDe(c.planta);
     if (zp === null) continue;
     const z = zp + c.desnivel;
+    // LI: una losa inclinada, cortada por su plano (su canto, en perpendicular: e/cos θ en vertical)
+    const pl = c.estilo === "losa-cortada" ? inc.plano(c.id) : undefined;
+    if (pl) {
+      for (const [a, b] of intervalosRecta(c.anillos, plano.desde, dir)) {
+        const zen = (s: number) => inc.cotaLosa(c.id, plano.desde[0] + s * dir[0], plano.desde[1] + s * dir[1]) ?? z;
+        const [za, zb] = [zen(a), zen(b)];
+        const ev = c.espesor / pl.cos;
+        if (modo === "alambrico") poner({ tipo: "linea", puntos: [[a, za], [b, zb]], estilo: "losa-alambrico", objeto: c.id });
+        else poner({ tipo: "poligono", anillos: [[[a, za - ev], [b, zb - ev], [b, zb], [a, za]]], estilo: c.estilo, objeto: c.id });
+        const pend = Math.abs(zb - za) / (b - a || 1);
+        if (pend > 1e-9)
+          poner({ tipo: "texto", p: [(a + b) / 2, (za + zb) / 2], texto: `${c.id} ${rotulo(100 * pend, 3).replace(".", ",")} %`, tamano: 10, ancla: "medio", dy: -4, fondo: true, prioridad: 20, clase: "id", objeto: c.id });
+      }
+      continue;
+    }
     for (const [a, b] of intervalosRecta(c.anillos, plano.desde, dir)) {
       if (modo === "alambrico") poner({ tipo: "linea", puntos: [[a, z], [b, z]], estilo: c.estilo === "losa-cortada" ? "losa-alambrico" : "pano-alambrico", objeto: c.id });
       else poner({ tipo: "poligono", anillos: [rect(a, b, z - c.espesor, z)], estilo: c.estilo, objeto: c.id });
@@ -339,27 +368,33 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
       const [ua, ub, wa, wb] = [u(pa), u(pb), w(pa), w(pb)];
       if (seno < SENO_PARALELO) {
         if (Math.abs(wa) > prof + b / 2 || Math.abs(wb) > prof + b / 2) continue;
-        if (modo === "alambrico") poner({ tipo: "linea", puntos: [[ua, z], [ub, z]], estilo: "eje-viga", objeto: v.id });
-        else poner({ tipo: "poligono", anillos: [rect(Math.min(ua, ub), Math.max(ua, ub), z - h, z)], estilo: "viga-alzado", objeto: v.id });
+        const bd = inc.hay ? banda(indice.get(v.planta)!, pa, pb, z, h) : null;
+        const inclinada = !!bd && bd.arriba.some((q) => q[1] !== z);
+        if (modo === "alambrico") poner({ tipo: "linea", puntos: inclinada ? bd!.arriba : [[ua, z], [ub, z]], estilo: "eje-viga", objeto: v.id });
+        else poner({ tipo: "poligono", anillos: [inclinada ? bd!.anillo : rect(Math.min(ua, ub), Math.max(ua, ub), z - h, z)], estilo: "viga-alzado", objeto: v.id });
         if (!rotulada) {
-          poner({ tipo: "texto", p: [(ua + ub) / 2, modo === "alambrico" ? z : z - h / 2], texto: `${v.id}`, tamano: 11, ancla: "medio", dy: modo === "alambrico" ? 14 : 4, fondo: true, prioridad: 30, clase: "id", objeto: v.id });
+          const zr = inclinada ? (bd!.arriba[0]![1] + bd!.arriba[1]![1]) / 2 : z;
+          const ur = inclinada ? (bd!.arriba[0]![0] + bd!.arriba[1]![0]) / 2 : (ua + ub) / 2;
+          poner({ tipo: "texto", p: [ur, modo === "alambrico" ? zr : zr - h / 2], texto: `${v.id}`, tamano: 11, ancla: "medio", dy: modo === "alambrico" ? 14 : 4, fondo: true, prioridad: 30, clase: "id", objeto: v.id });
           rotulada = true;
         }
       } else if (wa > 0 !== wb > 0 || wa === 0 || wb === 0) {
         const t = wa / (wa - wb || 1);
         const uc = ua + t * (ub - ua);
         const e = (b || 0.05) / 2 / seno;
-        if (modo === "alambrico") poner({ tipo: "marca", p: [uc, z], forma: "cuadrado", radio: 3.5, estilo: "eje-viga", objeto: v.id });
-        else poner({ tipo: "poligono", anillos: [rect(uc - e, uc + e, z - h, z)], estilo: "seccion-cortada", objeto: v.id });
+        const zt = z + inc.subida(indice.get(v.planta)!, pa[0] + t * (pb[0] - pa[0]), pa[1] + t * (pb[1] - pa[1]));
+        if (modo === "alambrico") poner({ tipo: "marca", p: [uc, zt], forma: "cuadrado", radio: 3.5, estilo: "eje-viga", objeto: v.id });
+        else poner({ tipo: "poligono", anillos: [rect(uc - e, uc + e, zt - h, zt)], estilo: "seccion-cortada", objeto: v.id });
       }
     }
   }
 
   // ─── Barras entre dos niveles (fase BN) ──────────────────────────────────────────────────────
   for (const b of fisico ? porId(f.barras ?? []) : []) {
-    const [zi, zf] = [cotaDe(b.inicio.planta), cotaDe(b.fin.planta)];
-    if (zi === null || zf === null) continue;
+    const [zi0, zf0] = [cotaDe(b.inicio.planta), cotaDe(b.fin.planta)];
+    if (zi0 === null || zf0 === null) continue;
     const [A, B]: [Vec2, Vec2] = [[b.inicio.x, b.inicio.y], [b.fin.x, b.fin.y]];
+    const [zi, zf] = [zi0 + inc.subida(indice.get(b.inicio.planta)!, A[0], A[1]), zf0 + inc.subida(indice.get(b.fin.planta)!, B[0], B[1])];
     const [wa, wb] = [w(A), w(B)];
     if (Math.abs(wa) <= prof && Math.abs(wb) <= prof) {
       const [pa, pb]: [Vec2, Vec2] = [[u(A), zi], [u(B), zf]];

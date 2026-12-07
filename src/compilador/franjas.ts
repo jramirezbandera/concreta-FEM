@@ -58,6 +58,11 @@ export interface Franja {
   s1: number;
   /** Intereje, si la losa es reticular: cada franja lleva un nervio, y su momento (el medio por el ancho) es el de ese nervio. */
   intereje: number | null;
+  /**
+   * Fase LI: sólo en una losa inclinada, los metros reales (medidos en la losa) de un metro en planta a
+   * lo largo (d) y a lo ancho (n) de la franja. s, t, `ancho`, `s0` y `s1` van siempre en planta.
+   */
+  escala?: { d: number; n: number };
 }
 
 /**

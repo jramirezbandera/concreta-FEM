@@ -50,6 +50,7 @@ import { resolverAbacos, reticulaCasetones } from "../compilador/abacos.ts";
 import { ejesBarra, puntosBarra } from "../compilador/barras.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import { desnivelesVigasFisico } from "../compilador/desniveles.ts";
+import { cotaPlano, inclinacionFisico, type InclinacionFisico } from "../compilador/inclinacion.ts";
 import type { Mapeo } from "../compilador/mapeo.ts";
 import { puntoEnRegion, trozosSegmento } from "../compilador/poligonos.ts";
 import { distanciaARegion } from "../compilador/topologia.ts";
@@ -690,9 +691,28 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
 
   // Lo que tapa cada planta
   const tapas = new Map<number, Tapa[]>();
+  // Fase LI: las losas inclinadas. Todo se construye con la losa horizontal en su planta, como en el
+  // compilador, y al final cada vértice sube a donde le toca (`inclinarPiezas`). Una rampa no tapa
+  // nada de su planta: va de ella a la de debajo
+  const inc = inclinacionFisico(f);
+  if (inc.hay) {
+    // Las vigas y los muros, con un vértice donde cruzan el borde de un faldón (una cumbrera): si no,
+    // irían rectos de extremo a extremo, por dentro de la cubierta
+    const partida = (k: number | undefined, ps: readonly Vec2[]): Vec2[] => {
+      if (k === undefined || ps.length < 2) return ps as Vec2[];
+      const r: Vec2[] = [ps[0]!];
+      for (let i = 1; i < ps.length; i++) r.push(...inc.partir(k, ps[i - 1]!, ps[i]!).slice(1).map((x) => x.p));
+      return r;
+    };
+    f = {
+      ...f,
+      ...(f.vigas ? { vigas: f.vigas.map((v) => ({ ...v, puntos: partida(indice.get(v.planta), v.puntos) })) } : {}),
+      ...(f.muros ? { muros: f.muros.map((m) => ({ ...m, puntos: partida(indice.get(m.hasta), m.puntos) })) } : {}),
+    };
+  }
   for (const l of porId(f.losas)) {
     const k = indice.get(l.planta);
-    if (k === undefined || !(l.espesor > 0)) continue;
+    if (k === undefined || !(l.espesor > 0) || inc.esRampa(l.id)) continue;
     tapas.set(k, [...(tapas.get(k) ?? []), { id: l.id, anillos: [l.contorno as Vec2[], ...((l.huecos ?? []) as Vec2[][])], e: l.espesor, dz: l.desnivel ?? 0 }]);
   }
   for (const p of porId(f.panos)) {
@@ -1099,7 +1119,72 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
   }
 
   if (sinForma.size) notas.push(`Sin forma (sección general sin b ni h), dibujadas como barras de ${LADO_SIN_FORMA * 100} cm: ${[...sinForma].sort().join(", ")}.`);
+  if (inc.hay) inclinarPiezas(f, inc, piezas, cotas);
   return { piezas, notas };
+}
+
+/**
+ * Fase LI: lleva cada pieza a donde la dejan las losas inclinadas, como `inclinarModelo` con los nudos.
+ * - Una losa con plano: su cara superior, en el plano, y su canto e medido en perpendicular (e/cos θ
+ *   en vertical): el volumen es el de su superficie real por su canto.
+ * - Las vigas y los apoyos de la planta, cada vértice lo que sube su punto.
+ * - La cabeza de pilares y muros, lo que sube su eje (el muro, cada punto) en la planta de la cabeza;
+ *   su base, lo que sube en la de debajo.
+ * - Los extremos de una barra entre niveles, lo que sube cada uno.
+ */
+function inclinarPiezas(f: ModeloFisico, inc: InclinacionFisico, piezas: PiezaSolida[], cotas: readonly (number | null)[]): void {
+  const losa = new Map((f.losas ?? []).map((l) => [l.id, l]));
+  const barra = new Map((f.barras ?? []).map((b) => [b.id, b]));
+  const indice = new Map((f.plantas ?? []).map((p, i) => [p.id, i]));
+  for (const pz of piezas) {
+    let mover: ((q: Vec3) => number) | null = null;
+    const k = pz.planta;
+    const zk = cotas[k] ?? null;
+    if (pz.tipo === "losa") {
+      const pl = inc.plano(pz.id);
+      const l = losa.get(pz.id);
+      if (!pl || !l || zk === null) continue;
+      const zc = zk + (l.desnivel ?? 0);
+      mover = (q) => cotaPlano(pl, q[0], q[1]) - (zc - q[2]) / pl.cos;
+    } else if (pz.tipo === "viga" || pz.tipo === "apoyo") {
+      mover = (q) => q[2] + inc.subida(k, q[0], q[1]);
+    } else if (pz.tipo === "pilar" || pz.tipo === "muro") {
+      const zb = cotas[k + 1] ?? null;
+      if (zk === null || zb === null) continue;
+      const cabeza = zk - Math.min(1.5, (zk - zb) / 2);
+      const base = zb + Math.min(0.6, (zk - zb) / 4);
+      let eje: Vec2 | null = null;
+      if (pz.tipo === "pilar") {
+        let [sx, sy, n] = [0, 0, 0];
+        for (const c of pz.caras) for (const q of c.p) [sx, sy, n] = [sx + q[0], sy + q[1], n + 1];
+        if (!n) continue;
+        eje = [sx / n, sy / n];
+      }
+      const [da, db] = eje ? [inc.subida(k, eje[0], eje[1]), inc.subida(k + 1, eje[0], eje[1])] : [0, 0];
+      if (eje && da === 0 && db === 0) continue;
+      mover = (q) => (q[2] >= cabeza ? q[2] + (eje ? da : inc.subida(k, q[0], q[1])) : q[2] <= base ? q[2] + (eje ? db : inc.subida(k + 1, q[0], q[1])) : q[2]);
+    } else if (pz.tipo === "barra") {
+      const b = barra.get(pz.id);
+      const AB = b && puntosBarra(f.plantas ?? [], b);
+      const [ki, kf] = b ? [indice.get(b.inicio.planta), indice.get(b.fin.planta)] : [undefined, undefined];
+      if (!AB || ki === undefined || kf === undefined) continue;
+      const [A, B] = AB;
+      const [dA, dB] = [inc.subida(ki, A[0], A[1]), inc.subida(kf, B[0], B[1])];
+      if (dA === 0 && dB === 0) continue;
+      const u: Vec3 = [B[0] - A[0], B[1] - A[1], B[2] - A[2]];
+      const L2 = u[0] * u[0] + u[1] * u[1] + u[2] * u[2];
+      mover = (q) => {
+        const t = Math.min(1, Math.max(0, ((q[0] - A[0]) * u[0] + (q[1] - A[1]) * u[1] + (q[2] - A[2]) * u[2]) / L2));
+        return q[2] + dA + (dB - dA) * t;
+      };
+    }
+    if (!mover) continue;
+    const m = mover;
+    const P = (q: Vec3): Vec3 => [q[0], q[1], m(q)];
+    pz.caras = pz.caras.map((c) => ({ ...c, p: c.p.map(P) }));
+    if (pz.marcas) pz.marcas = pz.marcas.map(([a, b]) => [P(a), P(b)]);
+    if (pz.casetones) pz.casetones = pz.casetones.map((c) => ({ ...c, p: c.p.map(P) }));
+  }
 }
 
 // ─── Volumen, aristas y búferes ─────────────────────────────────────────────────────────────────

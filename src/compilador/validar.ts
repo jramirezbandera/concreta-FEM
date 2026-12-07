@@ -22,6 +22,7 @@ import { PUNTOS_FIJOS } from "./puntoFijo.ts";
 import { FRACCION_MINIMA_BANDA, type ApoyoFisico, type ApoyoLineal, type Banda, type Barra, type CargaFisica, type CasoFisico, type Losa, type Material, type ModeloFisico, type Muro, type OpcionesResueltas, type PanoUnidireccional, type Pilar, type Planta, type Seccion, type Vec2, type Viga } from "./fisico.ts";
 import { BOVEDILLAS, CASETONES, desglosePano, pesoReticular, textoOrigenPp } from "./pesoForjado.ts";
 import { areaConSigno, areaInterseccionRegiones, defectoPoligono, distanciaEntreSegmentos, puntoEnPoligono, type Region } from "./poligonos.ts";
+import { direccionEje1 } from "./losas.ts";
 import { flexionUniforme, multiplicadoresAbacoUniforme, multiplicadoresReticular, volumenReticular } from "./reticular.ts";
 import { compilarSeccion, materialElastico, type SeccionCompilada } from "./secciones.ts";
 
@@ -1228,6 +1229,21 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     else if ("error" in pl) diag.error(pl.codigo ?? "fisico/valor-no-valido", `${lc.losa.id}: ${pl.error}.`, [lc.losa.id]);
     else {
       lc.plano = pl;
+      // LI-d: el eje 1 de una losa inclinada, según su línea de máxima pendiente o según la horizontal:
+      // así sus franjas de armado, que se trazan en planta, son rectángulos también en el plano de la losa
+      {
+        const e1 = direccionEje1(lc.losa.eje1 ?? 0);
+        const [g1, g2] = [pl.gx * e1[0] + pl.gy * e1[1], -pl.gx * e1[1] + pl.gy * e1[0]];
+        if (Math.min(Math.abs(g1), Math.abs(g2)) > 1e-6 * pl.pendiente) {
+          const a = (Math.atan2(pl.gy, pl.gx) * 180) / Math.PI;
+          const fmt = (x: number) => String(Math.round((((x % 180) + 180) % 180) * 1e4) / 1e4);
+          diag.error(
+            "losa/eje1-inclinada",
+            `${lc.losa.id}: el eje 1 de una losa inclinada (eje1, ${lc.losa.eje1 ?? 0}°) tiene que ir según su línea de máxima pendiente (${fmt(a)}°) o según la horizontal (${fmt(a + 90)}°): sus armaduras van en esas dos direcciones.`,
+            [lc.losa.id],
+          );
+        }
+      }
       // LI2: ¿baja hasta la planta de debajo? Entonces es una rampa, con su capa propia
       const zs = lc.losa.contorno.map((q) => cotaPlano(pl, q[0], q[1]));
       const [lo, hi] = [Math.min(...zs), Math.max(...zs)];

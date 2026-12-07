@@ -599,6 +599,32 @@ export class Consultas {
     return [(B.x - A.x) / Ln, (B.y - A.y) / Ln];
   }
 
+  /**
+   * Fase LI (LI3): lo que mide de verdad cada metro en planta del tramo flexible de la barra b (1 en una
+   * horizontal). Las estaciones de una pieza van en longitud real, y la media anchura de un apoyo (la de
+   * un pilar, vertical, en planta) se mide a lo largo de una viga inclinada con este factor.
+   */
+  private creceBarra(b: number): number {
+    const barra = this.modelo.barras![b]!;
+    const [i, j] = barra.nudos;
+    const [A, B] = [this.modelo.nudos[i]!, this.modelo.nudos[j]!];
+    const [di, dj] = [barra.offsets?.i, barra.offsets?.j];
+    const dz = B.z + (dj?.[2] ?? 0) - A.z - (di?.[2] ?? 0);
+    if (dz === 0) return 1;
+    const L = Math.hypot(B.x + (dj?.[0] ?? 0) - A.x - (di?.[0] ?? 0), B.y + (dj?.[1] ?? 0) - A.y - (di?.[1] ?? 0));
+    return L > 1e-12 ? Math.hypot(L, dz) / L : 1;
+  }
+
+  /** Los nudos que son esclavos (o maestro) de un diafragma rígido. */
+  private enDiafragma(): Set<number> {
+    if (!this.nudosDiafragma) {
+      this.nudosDiafragma = new Set();
+      for (const r of this.modelo.restricciones ?? []) if (r.tipo === "diafragma") for (const n of [r.maestro, ...r.esclavos]) this.nudosDiafragma.add(n);
+    }
+    return this.nudosDiafragma;
+  }
+  private nudosDiafragma: Set<number> | null = null;
+
   /** Tramo de una polilínea en planta que pasa por P (a ≤ ε_snap), con su dirección. */
   private tramoPor(puntos: readonly Vec2[], P: Vec2): Vec2 | null {
     for (let i = 1; i < puntos.length; i++) {
@@ -618,12 +644,13 @@ export class Consultas {
    * ella; la que la cruza, no: lo decide su rigidez, y el vano sigue). En una vigueta, todo nudo
    * interior es un apoyo (va de apoyo a apoyo, C4) y una losa también lo es (su borde).
    */
-  private apoyoEn(pieza: string, n: number, s: number, u: Vec2, extremo: boolean, vigueta: boolean): ApoyoPieza | null {
+  private apoyoEn(pieza: string, n: number, s: number, u: Vec2, extremo: boolean, vigueta: boolean, crece = 1): ApoyoPieza | null {
     const nd = this.modelo.nudos[n]!;
     const P: Vec2 = [nd.x, nd.y];
     const fis = this.mapeo.nudos[n]!.fisicos;
     const planta = this.mapeo.nudos[n]!.planta;
-    const conCaras = (objeto: string, tipo: ApoyoPieza["tipo"], media: number): ApoyoPieza => ({ objeto, tipo, s, caras: [s - media, s + media] });
+    // (LI3: en una viga inclinada, la media anchura medida a lo largo de ella)
+    const conCaras = (objeto: string, tipo: ApoyoPieza["tipo"], media: number): ApoyoPieza => ({ objeto, tipo, s, caras: [s - media * crece, s + media * crece] });
     const pilar = fis.map((f) => this.ctx.pilarDe.get(f)).find((p) => p !== undefined);
     if (pilar) {
       const forma = this.ctx.secciones.get(seccionPilarEn(pilar, planta))?.huella ?? null;
@@ -662,17 +689,18 @@ export class Consultas {
     if (!barras || (tipo !== "viga" && tipo !== "vigueta")) return this.noExiste("La viga", id);
     const vigueta = tipo === "vigueta";
     // Nudos a lo largo de la pieza, con la dirección de la barra de cada lado
-    const nudos: { n: number; s: number; u: Vec2 }[] = [];
+    const nudos: { n: number; s: number; u: Vec2; crece: number }[] = [];
     barras.forEach((b, i) => {
       const [ni, nj] = this.modelo.barras![b]!.nudos;
       const s = this.mapeo.barras[b]!.s;
       const u = this.direccionBarra(b);
-      if (i === 0) nudos.push({ n: ni, s: s[0], u });
-      nudos.push({ n: nj, s: s[3], u });
+      const crece = this.creceBarra(b);
+      if (i === 0) nudos.push({ n: ni, s: s[0], u, crece });
+      nudos.push({ n: nj, s: s[3], u, crece });
     });
     const apoyos: ApoyoPieza[] = [];
     nudos.forEach((q, i) => {
-      const a = this.apoyoEn(id, q.n, q.s, q.u, i === 0 || i === nudos.length - 1, vigueta);
+      const a = this.apoyoEn(id, q.n, q.s, q.u, i === 0 || i === nudos.length - 1, vigueta, q.crece);
       if (a) apoyos.push(a);
     });
     const [s0, s1] = [nudos[0]!.s, nudos[nudos.length - 1]!.s];
@@ -691,7 +719,9 @@ export class Consultas {
     // C1-d: una viga (o una vigueta) en el plano de un diafragma rígido no tiene axil
     const enPlano = vigueta || this.ctx.vigaDe.get(id)?.insercion !== "superior";
     const planta = this.ctx.planta.get(this.mapeo.nudos[nudos[0]!.n]!.planta)!;
-    const axilSinValor = enPlano && diafragmaDe(this.ctx, planta) === "rigido";
+    // (LI3: una viga bajo una losa inclinada tiene sus nudos fuera del diafragma, LI-a: su axil vale)
+    const fuera = nudos.some((q) => !this.enDiafragma().has(q.n));
+    const axilSinValor = enPlano && diafragmaDe(this.ctx, planta) === "rigido" && !(fuera && this.ctx.losas.some((l) => l.plano && l.losa.planta === this.ctx.plantas[planta]!.id));
     return { valido: true, valor: { tipo, apoyos, vanos, axilSinValor }, diagnosticos: [] };
   }
 
@@ -1059,6 +1089,20 @@ export class Consultas {
     }
     const r = this.esfuerzosFranjas().envolventeCortante(id, combinaciones);
     return r ? { valido: true, valor: r, diagnosticos: [] } : this.noExiste("La franja", id);
+  }
+
+  /**
+   * Fase LI: el mayor y el menor axil medio (kN/m, tracción positiva) de cada estación de una franja de
+   * una losa inclinada en las combinaciones dadas, con la combinación (su índice) que lo da. Con el sismo
+   * del programa, los pésimos (VS-o).
+   */
+  axilFranja(id: string, combinaciones: readonly ArrayLike<number>[]): Respuesta<{ max: number; combMax: number; min: number; combMin: number }[]> {
+    for (const f of combinaciones) {
+      const mal = this.factoresMal<{ max: number; combMax: number; min: number; combMin: number }[]>(f, id);
+      if (mal) return mal;
+    }
+    const r = this.esfuerzosFranjas().envolventeAxil(id, combinaciones);
+    return r ? { valido: true, valor: r, diagnosticos: [] } : this.noExiste("La franja de una losa inclinada", id);
   }
 
   private muros(): EsfuerzosMuros {

@@ -32,6 +32,7 @@
  */
 import { vientoEfectivo } from "./emplazamiento.ts";
 import { cotasPlantas } from "./cotas.ts";
+import { cotaPlano, planoDeLosa, type PlanoLosa } from "./inclinacion.ts";
 import type { AccionCaso, CargaFisica, CasoFisico, ModeloFisico, Seccion, Vec2, VientoEdificio } from "./fisico.ts";
 import { momentosRegion, puntoEnRegion, trozosSegmento, type Region } from "./poligonos.ts";
 import { distanciaARegion } from "./topologia.ts";
@@ -277,7 +278,33 @@ export function calcularViento(m: ModeloFisico): CalculoViento | null {
     for (const p of conGeometria) for (const [x, y] of p.huella[eje]) [a, b] = [Math.min(a, x), Math.max(b, y)];
     return conGeometria.length ? [a, b] : [0, 0];
   };
-  const altura = Math.max(...sobre.filter((p) => p.huella[0].length > 0 || dadas.has(m.plantas[p.k]!.id)).map((p) => p.z), 0);
+  // LI3 (LI-f): las losas inclinadas de cada planta (no las rampas, que bajan), para la altura real de
+  // su cubierta: lo que sube sobre la cota de la planta es fachada de su banda
+  const faldones = new Map<number, { contorno: readonly Vec2[]; plano: PlanoLosa }[]>();
+  for (const l of m.losas ?? []) {
+    const k = indice.get(l.planta);
+    if (l.plano === undefined || k === undefined || !Array.isArray(l.contorno)) continue;
+    const pl = planoDeLosa(l, (id) => (indice.has(id) ? (cotas[indice.get(id)!] ?? Number.NaN) : undefined));
+    if (!pl || "error" in pl) continue;
+    if (!faldones.has(k)) faldones.set(k, []);
+    faldones.get(k)!.push({ contorno: l.contorno, plano: pl });
+  }
+  /** Lo que sube la cubierta de la planta k sobre su cota en la coordenada w del ancho (eje t), m: el punto más alto de sus faldones en esa recta. */
+  const subida = (k: number, t: 0 | 1, w: number): number => {
+    let r = 0;
+    for (const f of faldones.get(k) ?? []) {
+      const c = f.contorno;
+      for (let i = 0; i < c.length; i++) {
+        const [A, B] = [c[i]!, c[(i + 1) % c.length]!];
+        const [a, b] = [A[t] - w, B[t] - w];
+        if ((a > EPS && b > EPS) || (a < -EPS && b < -EPS)) continue;
+        for (const u of Math.abs(a - b) <= EPS ? [0, 1] : [Math.min(1, Math.max(0, a / (a - b)))]) r = Math.max(r, cotaPlano(f.plano, A[0] + u * (B[0] - A[0]), A[1] + u * (B[1] - A[1])) - cotas[k]!);
+      }
+    }
+    return r;
+  };
+  const subidaMaxima = (k: number): number => Math.max(0, ...(faldones.get(k) ?? []).flatMap((f) => f.contorno.map((q) => cotaPlano(f.plano, q[0], q[1]) - cotas[k]!)));
+  const altura = Math.max(...sobre.filter((p) => p.huella[0].length > 0 || dadas.has(m.plantas[p.k]!.id)).map((p) => (faldones.has(p.k) ? p.z + subidaMaxima(p.k) : p.z)), 0);
   if (altura > Z_MAX_ANEJO_D) avisos.push({ codigo: "viento/altura", mensaje: `La fórmula del Anejo D.2 está dada para alturas de hasta ${Z_MAX_ANEJO_D} m; el edificio tiene ${coma(altura)} m sobre la rasante.` });
 
   const direccion = (a: 0 | 1): DireccionViento => {
@@ -291,7 +318,8 @@ export function calcularViento(m: ModeloFisico): CalculoViento | null {
     // La banda de cada planta, segmento a segmento del ancho
     const area = new Map<number, number>();
     const momento = new Map<number, number>();
-    const cortes = [...new Set(sobre.flatMap((p) => p.huella[t].flat()))].sort((x, y) => x - y);
+    // (LI3: con los vértices de los faldones, entre los que lo que sube la cubierta es lineal)
+    const cortes = [...new Set([...sobre.flatMap((p) => p.huella[t].flat()), ...sobre.flatMap((p) => (faldones.get(p.k) ?? []).flatMap((f) => f.contorno.map((q) => q[t])))])].sort((x, y) => x - y);
     for (let i = 0; i + 1 < cortes.length; i++) {
       const [x0, x1] = [cortes[i]!, cortes[i + 1]!];
       if (x1 - x0 <= EPS) continue;
@@ -304,7 +332,9 @@ export function calcularViento(m: ModeloFisico): CalculoViento | null {
       }
       const h = alturasTributarias(pila.map((p) => p.z));
       pila.forEach((p, j) => {
-        const dA = h[j]! * (x1 - x0);
+        // LI3: sobre la última planta de la pila, lo que sube su cubierta inclinada
+        const sube = j === pila.length - 1 && faldones.has(p.k) ? subida(p.k, t, xm) : 0;
+        const dA = (sube > 0 ? h[j]! + sube : h[j]!) * (x1 - x0);
         area.set(p.k, (area.get(p.k) ?? 0) + dA);
         momento.set(p.k, (momento.get(p.k) ?? 0) + dA * xm);
       });

@@ -10,6 +10,7 @@
  *
  * Puro: sin IO.
  */
+import { inclinacionFisico } from "../compilador/inclinacion.ts";
 import { baseDe, type ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { ConjuntoCombinaciones } from "../agente/combinaciones.ts";
 import { franja as consultaFranja, type EstacionFranjaEnvolvente } from "../agente/consultas.ts";
@@ -288,6 +289,9 @@ export function armado3D(r: ResultadosRender, origen: [number, number, number], 
   (c.mapeo.laminas ?? []).forEach((ml, i) => {
     if (ml.losa && !z.has(ml.losa)) z.set(ml.losa, c.modelo.nudos[c.modelo.laminas![i]!.nudos[0]!]!.z + r.desnivelLamina(i));
   });
+  // LI: en una losa inclinada, cada punto en la cota de su plano
+  const inc = inclinacionFisico(r.q.fisico);
+  const zEn = (losa: string, p: readonly number[]): number => (inc.plano(losa) ? (inc.cotaLosa(losa, p[0]!, p[1]!) ?? 0) : (z.get(losa) ?? 0));
   const todas = r.q.fisico.plantas.map((p) => p.id);
   const plantaDe = new Map((r.q.fisico.losas ?? []).map((l) => [l.id, l.planta]));
   const plantas = todas.filter((p) => fs.valor.some((f) => f.franja.planta === p));
@@ -300,20 +304,21 @@ export function armado3D(r: ResultadosRender, origen: [number, number, number], 
   // Lo de cada tramo que cae en su losa (con un borde oblicuo, su rectángulo se sale)
   const regiones = regionesLosas(r.q.fisico.losas);
   for (const { t, banda: b } of m.coloreados) {
-    const zz = z.get(t.losa) ?? 0;
     const T = triangulosRecorte(regiones.get(t.losa), t.rectangulo);
-    for (const p of T) rel(p, zz, tri);
+    for (const p of T) rel(p, zEn(t.losa, p), tri);
     const i = idx.get(plantaDe.get(t.losa)!)!;
     for (let k = 0; k < T.length; k += 3) banda.push(b), lamina.push(i);
   }
-  for (const t of m.cubiertos) for (const p of triangulosRecorte(regiones.get(t.losa), t.rectangulo)) rel(p, z.get(t.losa) ?? 0, sin);
+  for (const t of m.cubiertos) for (const p of triangulosRecorte(regiones.get(t.losa), t.rectangulo)) rel(p, zEn(t.losa, p), sin);
   const iso: number[] = [];
   for (const zn of m.zonas) {
-    const zz = z.get(zn.losa) ?? 0;
-    for (const [a0, b0] of zn.contorno) for (const [a, b] of trozosEnLosa(regiones.get(zn.losa), a0, b0)) rel(a, zz, iso), rel(b, zz, iso);
+    for (const [a0, b0] of zn.contorno) for (const [a, b] of trozosEnLosa(regiones.get(zn.losa), a0, b0)) rel(a, zEn(zn.losa, a), iso), rel(b, zEn(zn.losa, b), iso);
   }
   const extremos: ExtremoIsovalores[] = [];
-  const centro = (t: TramoArmado): [number, number, number] => [...centroTramo(regiones.get(t.losa), t), z.get(t.losa) ?? 0];
+  const centro = (t: TramoArmado): [number, number, number] => {
+    const p = centroTramo(regiones.get(t.losa), t);
+    return [...p, zEn(t.losa, p)];
+  };
   // El mayor de cada planta (con base, de lo que no cubre: el máximo de su mayor zona); rotular todas
   // las zonas de todas las plantas taparía el dibujo
   for (const p of plantas) {

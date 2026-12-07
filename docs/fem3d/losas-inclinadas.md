@@ -162,8 +162,8 @@ Lo que una rampa añade a un faldón:
 
 - **LI1, la cubierta en el compilador:** el campo, la cota de los nudos, la continuidad, pilares, vigas y muros, el diafragma, las cargas, la hipótesis y los diagnósticos, con los criterios 1 a 10. Al acabar, una cubierta inclinada se calcula con `fem`.
 - **LI2, la rampa:** la costura entre plantas y los pilares partidos (con ello, el `dz` de las barras).
-- **LI3, los resultados:** las franjas en el plano con su axil, los mapas de membrana, y el viento y el sismo de LI-f.
-- **LI4, la app y el agente:** el dibujo, el editor, la skill y la sensatez.
+- **LI3, los resultados:** las franjas en el plano con su axil, los mapas de membrana, y el viento y el sismo de LI-f. **Hecho el 2026-12-07 (§10).**
+- **LI4, la app y el agente:** el dibujo, el editor, la skill y la sensatez. **Hecho (§11).**
 - **LI5:** los forjados de viguetas inclinados (LI-h), la comprobación con axil (LI-i) y la sombra.
 
 ## 8. LI1, hecho (2026-12-06)
@@ -295,3 +295,102 @@ En el modelo «en planta» con que se reparten las cargas y se comprueba que no 
 - **Los pilares partidos, en las comprobaciones:** el tramo queda pendiente (sólo se miran su base, su centro y su cabeza). El `dz` de las barras de BN no se ha tocado.
 - **Los muros que la rampa cruza** no se cortan ni se unen a ella.
 - Como en LI1: las franjas y la comprobación de la losa (LI3), y el dibujo, el editor y la skill (LI4). Las pruebas de `app/` y los bancos de Chrome no se han pasado.
+
+## 10. LI3, hecho (2026-12-07): los resultados de una losa inclinada
+
+Las franjas de armado de una losa inclinada, en su plano y con su axil; los vanos de una viga inclinada; y el viento y el sismo del programa con una cubierta inclinada (LI-f). Sin losas inclinadas, todo sale con los mismos bits (las referencias congeladas de F y de C2–C5, idénticas; sin cambio de versión del compilador).
+
+### 10.1 Las franjas (LI-d)
+
+- **El eje 1, según la pendiente o según la horizontal.** `validar` lo exige (error `losa/eje1-inclinada`, con los dos ángulos que valen). Así las franjas, que se trazan en planta como todas, son rectángulos también en el plano de la losa.
+- **s y t siguen en planta** (p·d y p·n): son las coordenadas con que se dibujan, se cruzan con los pilares y las vigas y se buscan las rectas de la malla. `Franja.escala` da los metros reales de cada metro en planta a lo largo (`d`) y a lo ancho (`n`): uno de los dos es 1 y el otro, 1/cos θ.
+- **Lo que cambia es el corte** (`esfuerzosFranjas.ts`, en un solo sitio): su plano es perpendicular a la losa (x, la dirección de la franja subida al plano; z, la normal de la losa), su origen está en el plano y su ancho es el real. El motor de cortes ya era 3D. Las rectas de la malla lo son también en el plano de la losa, así que los cortes por fuerzas nodales siguen la malla igual que en una horizontal, y las caras de los pilares, las líneas de apoyo y el escalón no cambian.
+- **Los momentos medios, por metro real de ancho** (`anchoEnLosa` es el real). El canto de las muestras de my y mxy (LV2-h) y el traslado del escalón (F3), medidos en la losa.
+- **El axil.** Cada estación de una losa inclinada da `axiles` (kN/m por caso, tracción positiva): el N del mismo corte entre su ancho. `EsfuerzosFranjas.envolventeAxil` y `Consultas.axilFranja` dan el mayor y el menor de unas combinaciones, con los pésimos del sismo (VS-o). No es concomitante con los momentos de la estación: la comprobación con axil (LI-i) es de LI5.
+- **Las rampas (LI2),** en su capa: sin caras de franja (no se siembran en ella) ni las vigas de su planta, con los pilares que la parten por la recta de su cara o el escalón (si no, el aviso `franja/pilar-sin-cara`, como en un pilar de borde), y con **una estación en cada costura**, del lado de la rampa (`piezas`: la planta con la que se cose): es donde la rampa se empotra en la losa de la planta o apoya en su viga.
+- **`fem consultar`:** `franjas` da de cada franja de una losa inclinada su `escala` y su mayor `traccion` y `compresion` (kN/m, con su estación y su combinación); `franja`, la `escala` y, por estación, `axilMax` y `axilMin`. El aviso `franja/losa-inclinada` de LI1 desaparece.
+
+### 10.2 Las vigas inclinadas
+
+`Consultas.viga` medía la media anchura de cada apoyo en planta, con las estaciones de la pieza en longitud real: en una viga inclinada, la cara del pilar quedaba dentro de él (0,15 m en vez de 0,157 al 30 %). Ahora se mide a lo largo de la viga. Y el axil de una viga con nudos fuera del diafragma en una planta con losas inclinadas tiene valor (`axilSinValor: false`): antes se daba por nulo, como en un diafragma rígido. En una horizontal, los mismos bits.
+
+### 10.3 Los mapas de membrana
+
+F11, F22 y F12 ya estaban en los mapas (I4) con la regla del campo nulo: en una cubierta inclinada salen con sus valores (cientos de kN/m junto a los pilares de cumbrera) y en la horizontal con diafragma, nulos. No ha hecho falta cambiar nada; queda atado con una prueba.
+
+### 10.4 El viento y el sismo del programa (LI-f)
+
+Hasta hoy, una cubierta inclinada con el viento del programa no compilaba (`carga/sin-destino`: la puntual del viento iba al diafragma de la planta, que no tiene nudos) y con el sismo el cálculo salía «no válido» sin decir por qué.
+
+- **La banda de fachada** (`viento.ts`): sobre la última planta de cada punto del ancho, lo que sube su cubierta inclinada (el punto más alto de sus faldones en esa recta). Vista de frente, el rectángulo hasta la cumbrera; por el hastial, los triángulos. La altura del edificio (la de la esbeltez) es la de la cumbrera. ce sigue siendo el de la cota de la planta.
+- **Dónde va** (`cargas.ts`): la puntual del viento que cae en una losa inclinada se reparte entre los nudos de las losas inclinadas de la planta, por su área tributaria en planta y con una variación lineal a través del viento: la misma resultante y el mismo momento respecto a la vertical que la puntual en su punto, exactos. Aviso `viento/cubierta-inclinada` (info).
+- **Una puntual horizontal del usuario en un faldón** lleva ahora su punto a la malla, como cualquier puntual. Antes no se sembraba (SP-5) y acababa en `carga/sin-destino` o, en una planta con una losa horizontal al lado, en el diafragma de ésta.
+- **El sismo:** con algún diafragma en el modelo, la masa de la cubierta vibra con el más cercano por cota (lo que ya hacía VS2 con lo que no es de un diafragma), con el aviso `sismo/cubierta-inclinada`, que dice que es una aproximación y de qué lado queda. Sin ninguno (un edificio de una planta con toda la cubierta inclinada), el error `sismo/sin-diafragma` al compilar: hasta las plantas semirrígidas (VS6), su sismo va con casos a mano.
+
+### 10.5 Validación
+
+- **`src/compilador/franjas-li.test.ts`:**
+  - **a lo largo de la pendiente:** el faldón de 6 × 2 m al 40 % sobre tres apoyos lineales. En el apoyo intermedio, por los dos lados, la suma de las franjas da el momento, el cortante y el axil del cuerpo libre **a 1e-8** (con las reacciones del cálculo); las estaciones de paso, el momento a ≤ 1,5 % y el axil a ≤ 3 % de los de la viga inclinada;
+  - **a través de la pendiente:** un faldón de 2 × 8 m al 50 % que salva la luz en horizontal entre sus dos lados inclinados. Es una viga de sección inclinada: la componente normal de la carga la flecta (mx = p·cos θ·y·(b − y)/2 **por metro real** de ancho, a ≤ 2 %) y la de su plano da un axil lineal en el ancho (medio nulo; el de cada mitad, a ≤ 8 % del de la viga). Con el ancho en planta, el momento saldría 1/cos θ mayor;
+  - una cubierta a dos aguas sobre pilares: las mismas estaciones que la horizontal (1 321, 32 de cara), y girada 90° y trasladada, las mismas a 1e-6;
+  - la rampa: las estaciones de sus dos costuras, y entre las dos sujetan el peso y la sobrecarga de la rampa **a 1e-8**;
+  - el eje 1 a 30° de la pendiente, error.
+- **`src/compilador/congelado-li3.test.ts`** (`validacion/li/congelar-franjas.ts`): las franjas de la cubierta sin vigas y con ellas y de la rampa con pilares y vigas, girada: 90 franjas y 2 820 estaciones.
+- **`src/compilador/vientoSismoLI.test.ts`** (`validacion/li/viento-sismo.ts`): las áreas de la banda (rectángulo y triángulos, exactas), la resultante y el momento de las cargas repartidas (1e-9), las reacciones, la puntual del usuario en la malla, el error y el aviso del sismo.
+- **`src/agente/franjasLI.test.ts`:** las consultas (el axil de cada estación, el de `EsfuerzosFranjas` combinado), los vanos de una viga inclinada y los mapas de membrana.
+- Una entrada más en el catálogo de no válidos (`losa/eje1-inclinada`).
+
+Lo medido en la cubierta a dos aguas al 30 % frente a la misma horizontal, con el peso propio (franja por el pilar central de la cumbrera, h = 0,75): la cara del pilar, −40,9 kN·m/m frente a −64,0, con 225 kN/m de tracción en su metro; el vano, 14,7 frente a 16,6, con 20 kN/m. Es lo de §3.2: como losa plana, los momentos salían del 60 al 94 % altos y el axil no existía.
+
+### 10.6 Lo que no está
+
+- **La comprobación de la losa** sigue pendiente («lleva axil y todavía no se comprueba»): flexión con axil por franja, LI5 (LI-i). Las demandas ya se calculan.
+- El axil de una estación es el de su franja (o el de la ventana del pilar); no hay Nxy ni el axil transversal.
+- La franja de una rampa sólo tiene estaciones exactas en sus costuras y en los pilares cuya cara sigue la malla.
+- **El 3D del armado y el diagrama de la franja** de la app dibujan la losa inclinada en la cota de su planta, y el axil no se ve en la app (LI4).
+- **El sismo de un edificio de una planta con cubierta inclinada,** y el exacto de cualquier cubierta inclinada: VS6.
+- El viento sobre la cubierta va con el coeficiente eólico global del edificio (cp − cs), no con los de cubierta del Anejo D.
+- Las pruebas de `app/` y los bancos de Chrome no se han pasado.
+
+## 11. LI4, hecho (2026-12-07): la app, el editor y la skill
+
+El cálculo no cambia: sin losas inclinadas, todo lo dibujado y lo escrito sale como antes (las pruebas del sólido, del alzado, de las cargas y de los desniveles, idénticas).
+
+### 11.1 Lo que se dibuja
+
+Un solo ayudante, `inclinacionFisico(f)` (`src/compilador/inclinacion.ts`), da desde el modelo físico el plano de cada losa inclinada, si es una rampa y lo que sube cada punto de cada planta, con las reglas de `validar` (la misma clase `Inclinacion`): lo dibujado va donde se calcula. La prueba compara lo que sube cada nudo del modelo analítico con lo que dice el ayudante (1e-8).
+
+- **Sólido 3D** (`src/visor/solido.ts`, `inclinarPiezas`): todo se construye con la losa horizontal y al final cada vértice sube a su sitio, como `inclinarModelo` con los nudos. La losa, con la cara superior en su plano y el canto en perpendicular (e/cos θ en vertical): su volumen es el de su superficie real por su canto. Las vigas y los apoyos, lo que sube cada punto; la cabeza de los pilares, lo que sube su eje; la de los muros, cada punto; los extremos de las barras, cada uno. Las vigas y los muros llevan un vértice donde cruzan una cumbrera. Una rampa no tapa nada de su planta.
+- **Alámbrico físico y alzado** (`alambrico.ts`, `agente/render/alzado.ts`): las mismas cotas. En el alzado, la losa cortada por su plano con su pendiente rotulada («A 30 %»), las vigas quebradas en la cumbrera, los pilares hasta la losa y la cabeza de los muros siguiéndola. El alzado analítico ya iba con los nudos reales.
+- **Planta:** el rótulo del forjado lleva su pendiente («A · maciza 25 · 30 %»; una rampa, « · inclinada»).
+- **Cargas dibujadas** (`render/cargas.ts`, `cargas3d.ts`): las de superficie, sobre el plano (`RegionCarga.plano`, `cotaRegion`); las lineales, quebradas en la cumbrera; las puntuales y las de viga, en su cota.
+- **Armado:** el mapa de franjas en 3D y los refuerzos barra a barra, sobre el plano.
+
+### 11.2 El editor
+
+- **Forjados, columna «plano»** (grupo «Cota» de Propiedades): «x y [dz] [@planta]; …», dos o tres puntos. «0 0; 6 0 1,8» es un faldón que sube 1,80 m en 6 m. Vacía, horizontal. No vale en un unidireccional ni en una losa de cimentación.
+- **Cargas, columna «medida»** (real o proyección), que la ficha sólo enseña si el proyecto tiene alguna losa inclinada (`DefTabla.sobra`).
+- Mover, Copiar, Girar, Simetría y Estirar llevan los puntos del plano con la losa; subir o bajar de planta y renombrar una planta, la de los puntos que la nombran (es una referencia más).
+
+### 11.3 Resultados, agente y skill
+
+- **Resultados · Armado:** la ficha de la franja de una losa inclinada da su ancho real y, por estación, el axil mayor y menor (kN/m), con la nota de que no es concomitante y de que la losa aún no se comprueba con él.
+- **`fem resumen`:** de cada losa inclinada, su `pendiente`, `rampa` y `m2Reales`.
+- **Skill:** la pregunta de la cubierta inclinada o la rampa en la lista de datos del encargo, y los convenios de `plano`, `medida`, la rampa, sus errores y lo que da `fem consultar franjas`.
+
+### 11.4 Validación
+
+- `src/visor/inclinada.test.ts`: los planos frente a los nudos del compilador; el volumen de la losa (el de la horizontal entre cos θ, a 1e-8); cabezas de pilares, vigas (cumbrera, alero y la que sube y baja) y muro; alámbrico, alzado y cargas; la rampa; sin plano, las piezas de antes.
+- `src/editor/inclinada.test.ts`: el texto del plano de ida y vuelta y sus errores; las dos columnas; el modelo movido y girado 90° compila con la misma pendiente y la misma cumbrera; la referencia a la planta.
+- A mano en la app, con la cubierta a dos aguas de dos plantas: el 3D sólido y el alzado por el pórtico.
+- Pasan las pruebas de `src/visor`, `src/editor`, `src/agente`, `src/pruebas` y `app/` (207). Los bancos de Chrome no se han pasado.
+
+### 11.5 Lo que no está
+
+- **Una herramienta para dibujar la pendiente** (dos clics con sus cotas): el plano se escribe en Propiedades o en la tabla.
+- La viga de cumbrera se dibuja con la cara de arriba a dos aguas (sus bordes, a b/2 del eje, quedan p·b/2 por debajo de la cumbrera), y el canto de las vigas inclinadas, en vertical.
+- La cabeza de un pilar se recorta plana, a la cota de su eje menos el canto.
+- El alzado de Comprobación (`comprobacionVistas.ts`) y los apoyos del alámbrico siguen en la cota de la planta.
+- Copiar una losa inclinada a otra planta deja los puntos que nombran una planta en la que nombraban.
+- La bajada tributaria de A3 con rampas (LI2-4) y `fem render` de mapas en planta, sin cambios.
+- La comprobación con axil (LI5).

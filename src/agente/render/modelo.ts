@@ -10,6 +10,7 @@
  *
  * Puro: sin IO.
  */
+import { planoDeLosa } from "../../compilador/inclinacion.ts";
 import { idAbaco, nerviosLosa, resolverAbacos } from "../../compilador/abacos.ts";
 import { idHueco } from "../../editor/muros.ts";
 import { tramosBorde } from "../../compilador/bordes.ts";
@@ -569,7 +570,19 @@ function rotuloForjado(anillos: readonly (readonly Vec2[])[], vigas: readonly (r
 export function etiquetaLosa(l: Losa): string {
   const cm = (x: number) => rotulo(x * 100);
   const base = l.nombre ? l.nombre : l.reticular ? `${l.id} · ${cm(l.espesor - l.reticular.capa)}+${cm(l.reticular.capa)}/${cm(l.reticular.intereje)}` : `${l.id} · maciza ${cm(l.espesor)}`;
-  return base + textoDesnivel(l.desnivel);
+  return base + textoDesnivel(l.desnivel) + textoPendiente(l);
+}
+
+/**
+ * Fase LI: la pendiente de una losa inclinada en su rótulo (« · 30 %»). Con un punto de su plano en
+ * otra planta (una rampa), « · inclinada»: la pendiente depende de las cotas de las plantas.
+ */
+export function textoPendiente(l: Losa): string {
+  if (!l.plano) return "";
+  if (l.plano.some((q) => q.planta !== undefined && q.planta !== l.planta)) return " · inclinada";
+  const pl = planoDeLosa(l, () => 0);
+  if (!pl || "error" in pl) return "";
+  return ` · ${rotulo(100 * pl.pendiente, 3).replace(".", ",")} %`;
 }
 
 export function etiquetaPano(p: PanoUnidireccional, s: Seccion | undefined): string {

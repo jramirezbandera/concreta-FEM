@@ -108,19 +108,33 @@
  *
  * Todo es lineal en los casos salvo Wood–Armer: los medios de una combinación son la combinación de
  * los de sus casos.
+ *
+ * **Losas inclinadas (fase LI, LI3; `docs/fem3d/losas-inclinadas.md` §10).** Las franjas se trazan en
+ * planta, como todas: con el eje 1 según la línea de máxima pendiente o según la horizontal (LI-d, lo
+ * exige `validar`), son rectángulos también en el plano de la losa. s y t siguen siendo coordenadas en
+ * planta (p·d y p·n); `Franja.escala` da los metros reales de cada metro en planta a lo largo y a lo
+ * ancho. Lo que cambia es el corte: su plano es perpendicular a la losa (x, la dirección de la franja
+ * en el plano de la losa; z, la normal de la losa), su origen está en el plano y su ancho es el real.
+ * Las rectas de la malla lo son también en el plano, así que los cortes por fuerzas nodales siguen la
+ * malla igual. Los momentos medios son por metro real de ancho, y cada estación da además el axil medio
+ * de la franja (`axiles`, kN/m, tracción positiva): en una losa inclinada no es ruido (un faldón lleva
+ * el empuje; una rampa, la componente del peso según la pendiente). Una rampa (LI2) va en su capa: sin
+ * caras de franja ni las vigas de su planta, y con una estación en cada lado por el que se cose con
+ * una planta, del lado de la rampa.
  */
 import { woodArmer, woodArmerPesimo } from "../dimensionado/woodArmer.ts";
 import { CamposLaminas } from "../motor/campos.ts";
 import type { CasosEfimeros } from "../motor/casosEfimeros.ts";
 import { Cortes, type Corte, type ResultadoCorte } from "../motor/cortes.ts";
 import { Diagnosticos, type Diagnostico } from "../motor/diagnosticos.ts";
-import type { ModeloAnalitico, Restriccion, ResultadoCaso } from "../motor/modelo.ts";
+import type { ModeloAnalitico, Restriccion, ResultadoCaso, Vec3 } from "../motor/modelo.ts";
 import { combinar, type Combinar, type CombinarEnDosPasos } from "./envolventes.ts";
 import { ANCHO_FRANJA, type Vec2 } from "./fisico.ts";
 import { pilaresEnLosa, semiextension } from "./bandas.ts";
 import { alineada, anchoNominal, carasFranjas, COSENO_APOYO_PILAR, ejesArmado, esquinasEntrantes, franjasLosa, PASO_ESTACIONES, tramosRectaLosa, type Franja } from "./franjas.ts";
 import type { Mapeo } from "./mapeo.ts";
 import { distanciaAHuella } from "./geometria2d.ts";
+import { cotaPlano, TOL_COSTURA } from "./inclinacion.ts";
 import { nudoEnHuella } from "./poligonos.ts";
 import type { Contexto, LosaCompilada } from "./validar.ts";
 
@@ -145,7 +159,7 @@ export interface EstacionFranja {
   lado: -1 | 0 | 1;
   /** Centro de la franja en la estación, en planta. */
   punto: Vec2;
-  /** Ancho de la franja que cae en losa en la estación, m (el de los medios). */
+  /** Ancho de la franja que cae en losa en la estación, m (el de los medios); en una losa inclinada, el real. */
   anchoEnLosa: number;
   /** [mx, my, mxy] medios por caso (3·nc), kN·m/m, en los ejes de la franja. */
   medios: Float64Array;
@@ -155,6 +169,11 @@ export interface EstacionFranja {
    * un pilar es el de la losa que entra en su ventana (punzonamiento, CO4), no un cortante de viga.
    */
   cortantes: Float64Array;
+  /**
+   * Fase LI: sólo en una losa inclinada, el axil medio por caso (nc), kN/m, tracción positiva: el N del
+   * corte de la estación (perpendicular a la losa) entre su ancho en losa.
+   */
+  axiles?: Float64Array;
   metodo: "fuerzas-nodales" | "campos";
   /** Distancia a la cara o al apoyo de la recta de campos de my y mxy, m (LV2-h: un canto con un borde rígido detrás, si no δ); 0 en una de paso. */
   distanciaMuestras: number;
@@ -209,6 +228,9 @@ interface PorFranja {
   m: Float64Array;
   /** CO3: Σ peso·Qx por caso (el Vz del corte en el ancho), kN. */
   v: Float64Array;
+  /** Fase LI: Σ peso·Nx por caso (el N del corte en el ancho), kN. */
+  n: Float64Array;
+  /** El ancho, en planta (en una losa inclinada, el real es w·kn). */
   w: number;
   wAbaco: number;
   /** En las muestras de una cara o un apoyo, la distancia a la que se tomaron (LV2-h). */
@@ -227,6 +249,8 @@ interface LineaApoyo {
   borde?: boolean;
   /** Es la cara del ancho de una viga (LV2 §14): sus estaciones de apoyo van sin las ventanas de los pilares que la cruzan. */
   cara?: boolean;
+  /** LI2: el lado por el que una rampa se cose con una planta: su estación va en el extremo de la franja. */
+  extremo?: boolean;
 }
 
 export class EsfuerzosFranjas {
@@ -294,8 +318,11 @@ export class EsfuerzosFranjas {
     let r = this.franjasDe.get(losa);
     if (!r) {
       const l = this.ctx.losaDe.get(losa);
-      // Fase LI: una losa inclinada no tiene franjas todavía (irán en su plano, con su axil: LI3)
-      this.franjasDe.set(losa, (r = l && !l.plano ? franjasLosa(l.losa, this.ancho, this.desfase) : []));
+      r = l ? franjasLosa(l.losa, this.ancho, this.desfase) : [];
+      // Fase LI: en una losa inclinada, lo que mide de verdad cada metro en planta a lo largo y a lo ancho
+      const pl = l?.plano;
+      if (pl) r = r.map((f) => ({ ...f, escala: { d: Math.hypot(1, pl.gx * f.d[0] + pl.gy * f.d[1]), n: Math.hypot(1, pl.gx * f.n[0] + pl.gy * f.n[1]) } }));
+      this.franjasDe.set(losa, r);
     }
     return r;
   }
@@ -372,6 +399,36 @@ export class EsfuerzosFranjas {
     });
   }
 
+  /**
+   * Fase LI: el mayor y el menor axil medio (kN/m, tracción positiva) de cada estación de la franja de
+   * una losa inclinada en unas combinaciones, con la que lo da (−1 si no hay combinaciones; NaN en una
+   * estación que no vale). Con el sismo del programa, la parte estática más y menos la amplitud del
+   * sismo (VS-o). null si la franja no existe o su losa no es inclinada.
+   */
+  envolventeAxil(id: string, combinaciones: readonly ArrayLike<number>[]): { max: number; combMax: number; min: number; combMin: number }[] | null {
+    const r = this.estaciones(id);
+    if (!r || !r.franja.escala) return null;
+    const conSismo = combinaciones.map((f) => !!this.logicos && !this.logicos.esLineal(f));
+    return r.estaciones.map((e) => {
+      const nulo = { max: NaN, combMax: -1, min: NaN, combMin: -1 };
+      if (!e.valido || !e.axiles) return nulo;
+      const porLogico = this.logicos?.porLogico(e.axiles, 1);
+      const m = { max: -Infinity, combMax: -1, min: Infinity, combMin: -1 };
+      let mal = false;
+      combinaciones.forEach((f, c) => {
+        let [hi, lo] = [0, 0];
+        if (porLogico && conSismo[c]) {
+          const p = this.logicos!.partirLogico(porLogico, 1, f);
+          [hi, lo] = [p.estatica[0]! + Math.abs(p.sismo[0]!), p.estatica[0]! - Math.abs(p.sismo[0]!)];
+        } else hi = lo = (porLogico ? this.logicos!.combinarLogico(porLogico, 1, f) : this.combinar(e.axiles!, 1, f))[0]!;
+        if (!Number.isFinite(hi) || !Number.isFinite(lo)) mal = true;
+        if (hi > m.max) [m.max, m.combMax] = [hi, c];
+        if (lo < m.min) [m.min, m.combMin] = [lo, c];
+      });
+      return mal || m.combMax < 0 ? nulo : m;
+    });
+  }
+
   /** Las estaciones de todas las franjas de una losa en una dirección. */
   private calcularGrupo(l: LosaCompilada, k: 1 | 2): void {
     this.efimeros?.trabajarEn(l.losa.planta);
@@ -379,10 +436,17 @@ export class EsfuerzosFranjas {
     const { d, n } = ejesArmado(l.losa)[k];
     const nc = this.casos.length;
     const z = this.ctx.cotas[this.ctx.planta.get(l.losa.planta)!]!;
+    // Fase LI: el plano de una losa inclinada. kd y kn, los metros reales de un metro en planta según d
+    // y según n (uno de los dos es 1: LI-d); la normal de la losa, hacia arriba
+    const pl = l.plano;
+    const [gd, gn] = pl ? [pl.gx * d[0] + pl.gy * d[1], pl.gx * n[0] + pl.gy * n[1]] : [0, 0];
+    const [kd, kn] = pl ? [Math.hypot(1, gd), Math.hypot(1, gn)] : [1, 1];
+    const normal: Vec3 = pl ? [-pl.gx * pl.cos, -pl.gy * pl.cos, pl.cos] : [0, 0, 1];
     const T0 = fr[0]!.t0;
     const T1 = fr[fr.length - 1]!.t1;
     // Fase LV: el ancho de las vigas que se unen a la losa por sus caras no es losa
-    const anchosL = (this.mapeo.anchos ?? []).filter((a) => a.planta === l.losa.planta);
+    // (LI2: una rampa va en su capa, sin las vigas de su planta)
+    const anchosL = l.rampa ? [] : (this.mapeo.anchos ?? []).filter((a) => a.planta === l.losa.planta);
     const polisAncho = anchosL.map((a) => a.poligono as readonly Vec2[]);
     /** Trozos de la recta s en la losa, sin el ancho de las vigas. */
     const tramosLosa = (sr: number) => tramosRectaLosa(l.region, polisAncho, d, n, sr);
@@ -410,11 +474,20 @@ export class EsfuerzosFranjas {
       const y: Vec2 = [-sx * d[1], sx * d[0]];
       const sigma = Math.sign(n[0] * y[0] + n[1] * y[1]);
       const O = punto(s, ta);
+      if (pl) {
+        // El plano del corte, perpendicular a la losa: x, la franja en el plano de la losa; y = z × x,
+        // la transversal en el plano (± n subido al plano). El ancho, el real
+        const X: Vec3 = [(sx * d[0]) / kd, (sx * d[1]) / kd, (sx * gd) / kd];
+        const Y: Vec3 = [normal[1] * X[2] - normal[2] * X[1], normal[2] * X[0] - normal[0] * X[2], normal[0] * X[1] - normal[1] * X[0]];
+        const sg = Math.sign(n[0] * Y[0] + n[1] * Y[1] + gn * Y[2]);
+        const yr = sg * (tb - ta) * kn;
+        return { corte: { id: `${l.losa.id}:${k}@${s.toFixed(3)}`, origen: [O[0], O[1], cotaPlano(pl, O[0], O[1])], x: X, vz: normal, y: [Math.min(0, yr), Math.max(0, yr)], z: [0, 0], soloLaminas: true, ...extra }, sigma: sg };
+      }
       const yb = sigma * (tb - ta);
       return { corte: { id: `${l.losa.id}:${k}@${s.toFixed(3)}`, origen: [O[0], O[1], z], x: [sx * d[0], sx * d[1], 0], vz: [0, 0, 1], y: [Math.min(0, yb), Math.max(0, yb)], z: [0, 0], soloLaminas: true, ...extra }, sigma };
     };
 
-    const vacio = (): PorFranja => ({ m: new Float64Array(3 * nc), v: new Float64Array(nc), w: 0, wAbaco: 0 });
+    const vacio = (): PorFranja => ({ m: new Float64Array(3 * nc), v: new Float64Array(nc), n: new Float64Array(nc), w: 0, wAbaco: 0 });
 
     /**
      * Campos por la recta s, repartidos entre las franjas (`r`) y, si se dan, entre otras ventanas
@@ -424,24 +497,26 @@ export class EsfuerzosFranjas {
     const porCampos = (s: number, ventanas: readonly (readonly [number, number])[] = [], rango: readonly [number, number] = [T0, T1]): { r: PorFranja[]; rv: PorFranja[]; diag: Diagnostico[]; valido: boolean } => {
       const [ta, tb] = rango;
       const { corte: c, sigma } = corte(s, 1, ta, tb, { metodo: "campos", cuadratura: 2 });
-      c.quiebres = [...bordes.slice(1, -1), ...ventanas.flat()].filter((t) => t > ta && t < tb).map((t) => sigma * (t - ta));
+      c.quiebres = [...bordes.slice(1, -1), ...ventanas.flat()].filter((t) => t > ta && t < tb).map((t) => sigma * (t - ta) * kn);
       const res = this.cortes.cortar(c, this.casos, this.campos);
       const r = fr.map(vacio);
       const rv = ventanas.map(vacio);
       const sumar = (q: PorFranja, j: number, w: number) => {
-        q.w += w;
-        if (lam[ms!.laminas[j]!]!.abaco) q.wAbaco += w;
+        // El peso es el largo real del tramo; el ancho se lleva en planta
+        q.w += w / kn;
+        if (lam[ms!.laminas[j]!]!.abaco) q.wAbaco += w / kn;
         for (let kc = 0; kc < nc; kc++) {
           const v = ms!.valores[kc]!;
           for (let a = 0; a < 3; a++) q.m[3 * kc + a]! += w * v[8 * j + 3 + a]!;
           q.v[kc]! += w * v[8 * j + 6]!;
+          q.n[kc]! += w * v[8 * j]!;
         }
       };
       const ms = res.muestras;
       if (res.valido && ms)
         for (let j = 0; j < ms.pesos.length; j++) {
           if (!enLosa(ms.laminas[j]!)) continue;
-          const t = ta + sigma * ms.yz[2 * j]!;
+          const t = ta + (sigma * ms.yz[2 * j]!) / kn;
           const i = franjaDe(t);
           if (i >= 0) sumar(r[i]!, j, ms.pesos[j]!);
           ventanas.forEach(([a, b], v) => {
@@ -465,7 +540,7 @@ export class EsfuerzosFranjas {
      * tira entre las dos rectas da a los enlaces de la cara de una viga (`esclavos`, PB-11), y los
      * momentos se trasladan a la recta s + dx·x.
      */
-    const porNodales = (s: number, lado: -1 | 1, ta: number, tb: number, ventanas: readonly (readonly [number, number])[] = [], escalon?: { restricciones: string[]; esclavos?: number[]; dx: number }, excluir: readonly (readonly [number, number])[] = []): { r: PorFranja[]; rv: PorFranja[]; resto: Float64Array; restoV: Float64Array; diag: Diagnostico[] } | null => {
+    const porNodales = (s: number, lado: -1 | 1, ta: number, tb: number, ventanas: readonly (readonly [number, number])[] = [], escalon?: { restricciones: string[]; esclavos?: number[]; dx: number }, excluir: readonly (readonly [number, number])[] = []): { r: PorFranja[]; rv: PorFranja[]; resto: Float64Array; restoV: Float64Array; restoN: Float64Array; diag: Diagnostico[] } | null => {
       const sx = lado === -1 ? 1 : -1;
       const { corte: c, sigma } = corte(s, sx, ta, tb, { metodo: "fuerzas-nodales", porLamina: true, ...(escalon ? { restricciones: escalon.restricciones, soloEsclavos: true, ...(escalon.esclavos ? { esclavos: escalon.esclavos } : {}) } : {}) });
       const res: ResultadoCorte = this.cortes.cortar(c, this.casos);
@@ -477,7 +552,11 @@ export class EsfuerzosFranjas {
       const resto = new Float64Array(nc);
       /** CO3: lo mismo con el cortante. */
       const restoV = new Float64Array(nc);
+      /** Fase LI: y con el axil. */
+      const restoN = new Float64Array(nc);
       if (escalon && res.restricciones.length) {
+        for (let kc = 0; kc < nc; kc++) restoN[kc] = res.esfuerzos[6 * kc]!;
+        for (const p of res.porLamina) for (let kc = 0; kc < nc; kc++) restoN[kc]! -= p.esfuerzos[6 * kc]!;
         for (let kc = 0; kc < nc; kc++) resto[kc] = res.esfuerzos[6 * kc + 4]! - dx * res.esfuerzos[6 * kc + 2]!;
         for (const p of res.porLamina) for (let kc = 0; kc < nc; kc++) resto[kc]! -= p.esfuerzos[6 * kc + 4]! - dx * p.esfuerzos[6 * kc + 2]!;
         for (let kc = 0; kc < nc; kc++) restoV[kc] = res.esfuerzos[6 * kc + 2]!;
@@ -487,7 +566,7 @@ export class EsfuerzosFranjas {
       const rv = ventanas.map(vacio);
       for (const p of res.porLamina) {
         if (!enLosa(p.lamina)) continue;
-        const [ya, yb] = [ta + sigma * p.y[0], ta + sigma * p.y[1]];
+        const [ya, yb] = [ta + (sigma * p.y[0]) / kn, ta + (sigma * p.y[1]) / kn];
         const [a, b] = [Math.min(ya, yb), Math.max(ya, yb)];
         const largo = b - a;
         const abaco = lam[p.lamina]!.abaco === true;
@@ -496,7 +575,7 @@ export class EsfuerzosFranjas {
         // suelto, entero a la que lo tiene): el total es exacto y el pico junto a un pilar se queda
         // cerca de su nudo (F-6)
         const trozos = p.nudos.map((x) => {
-          const t = ta + sigma * x.y;
+          const t = ta + (sigma * x.y) / kn;
           return { lo: largo > EPS ? (t < m ? a : m) : t, hi: largo > EPS ? (t < m ? m : b) : t, e: x.esfuerzos };
         });
         const sumar = (q: PorFranja, lo: number, hi: number, suyo: boolean) => {
@@ -510,6 +589,7 @@ export class EsfuerzosFranjas {
             if (escalon) for (let kc = 0; kc < nc; kc++) q.m[3 * kc]! += f * (z.e[6 * kc + 4]! - dx * z.e[6 * kc + 2]!);
             else for (let kc = 0; kc < nc; kc++) q.m[3 * kc]! += f * z.e[6 * kc + 4]!;
             for (let kc = 0; kc < nc; kc++) q.v[kc]! += f * z.e[6 * kc + 2]!;
+            for (let kc = 0; kc < nc; kc++) q.n[kc]! += f * z.e[6 * kc]!;
           }
         };
         if (!(largo > EPS)) {
@@ -524,6 +604,7 @@ export class EsfuerzosFranjas {
                 for (let kc = 0; kc < nc; kc++) {
                   r[i]!.m[3 * kc]! += w * (escalon ? z.e[6 * kc + 4]! - dx * z.e[6 * kc + 2]! : z.e[6 * kc + 4]!);
                   r[i]!.v[kc]! += w * z.e[6 * kc + 2]!;
+                  r[i]!.n[kc]! += w * z.e[6 * kc]!;
                 }
           }
           ventanas.forEach(([lo, hi], v) => sumar(rv[v]!, lo, hi, m > lo && m < hi));
@@ -533,35 +614,41 @@ export class EsfuerzosFranjas {
         for (let i = Math.max(0, franjaDe(a)); i < fr.length && bordes[i]! < b + EPS; i++) for (const [lo, hi] of menos(bordes[i]!, bordes[i + 1]!, excluir)) sumar(r[i]!, lo, hi, false);
         ventanas.forEach(([lo, hi], v) => sumar(rv[v]!, lo, hi, m > lo && m < hi));
       }
-      return { r, rv, resto, restoV, diag: res.diagnosticos.filter((x) => x.codigo !== "corte/borde-no-sigue-malla" && x.codigo !== "corte/vacio") };
+      return { r, rv, resto, restoV, restoN, diag: res.diagnosticos.filter((x) => x.codigo !== "corte/borde-no-sigue-malla" && x.codigo !== "corte/vacio") };
     };
 
     /** Estación a partir de lo que dan las rectas: mx de `principal` (nodales o campos), my y mxy de `muestras` (campos). */
     const estacion = (i: number, s: number, tipo: TipoEstacionFranja, lado: -1 | 0 | 1, principal: PorFranja, muestras: PorFranja, metodo: EstacionFranja["metodo"], piezas: string[], diag: Diagnostico[], ventana?: [number, number]): EstacionFranja => {
       const f = fr[i]!;
-      const b = principal.w;
+      // El ancho, real (en una losa inclinada, el de planta por kn)
+      const b = principal.w * kn;
+      const bm = muestras.w * kn;
       const medios = new Float64Array(3 * nc);
       const cortantes = new Float64Array(nc);
+      const axiles = pl ? new Float64Array(nc) : undefined;
       let valido = b > EPS && muestras.w > EPS;
       for (let kc = 0; kc < nc; kc++) {
         cortantes[kc] = valido ? principal.v[kc]! / b : NaN;
         medios[3 * kc] = valido ? principal.m[3 * kc]! / b : NaN;
-        medios[3 * kc + 1] = valido ? muestras.m[3 * kc + 1]! / muestras.w : NaN;
-        medios[3 * kc + 2] = valido ? muestras.m[3 * kc + 2]! / muestras.w : NaN;
+        medios[3 * kc + 1] = valido ? muestras.m[3 * kc + 1]! / bm : NaN;
+        medios[3 * kc + 2] = valido ? muestras.m[3 * kc + 2]! / bm : NaN;
+        if (axiles) axiles[kc] = valido ? principal.n[kc]! / b : NaN;
       }
       // Regla de oro 2: una estación con un momento que no es un número no se presenta como válida (A2-1)
-      if (valido && !(medios.every(Number.isFinite) && cortantes.every(Number.isFinite))) {
+      if (valido && !(medios.every(Number.isFinite) && cortantes.every(Number.isFinite) && (!axiles || axiles.every(Number.isFinite)))) {
         valido = false;
         medios.fill(NaN);
         cortantes.fill(NaN);
+        axiles?.fill(NaN);
         diag = [...diag, { codigo: "franja/no-finito", severidad: "error", mensaje: `La estación s = ${s.toFixed(3)} m de la franja ${f.id} da un momento que no es un número: no es válida. Es un fallo del programa.`, ids: [f.id] }];
       }
-      return { s, tipo, lado, punto: punto(s, (f.t0 + f.t1) / 2), anchoEnLosa: b, medios, cortantes, metodo, distanciaMuestras: muestras.d ?? 0, piezas, ...(ventana ? { ventana } : {}), fraccionAbaco: reticular ? (b > EPS ? Math.min(1, principal.wAbaco / b) : NaN) : null, valido, diagnosticos: diag };
+      return { s, tipo, lado, punto: punto(s, (f.t0 + f.t1) / 2), anchoEnLosa: b, medios, cortantes, ...(axiles ? { axiles } : {}), metodo, distanciaMuestras: muestras.d ?? 0, piezas, ...(ventana ? { ventana } : {}), fraccionAbaco: reticular ? (b > EPS ? Math.min(1, principal.wAbaco / principal.w) : NaN) : null, valido, diagnosticos: diag };
     };
 
     // Caras: una recta por cara, del lado de su vano; my y mxy a δ de ese lado
     const zonas: [number, number][][] = fr.map(() => []);
-    const caras = carasFranjas(this.ctx, l).filter((c) => c.direccion === k);
+    // (LI2: en la capa de una rampa no se siembran caras de franja)
+    const caras = l.rampa ? [] : carasFranjas(this.ctx, l).filter((c) => c.direccion === k);
     // La cara propia de cada pilar en la recta de una cara (F3): la de su huella. Si la común cae
     // dentro de ella (un pilar mayor que el menor de su línea, C5-g), su metro se mide en la propia
     const huellas = new Map(pilaresEnLosa(this.ctx, l).map((p) => [p.id, p]));
@@ -574,7 +661,10 @@ export class EsfuerzosFranjas {
     const enlace = new Map<string, Restriccion>();
     (this.mapeo.restricciones ?? []).forEach((r, i) => {
       const rs = this.modelo.restricciones?.[i];
-      if (r.pilar !== undefined && r.planta === l.losa.planta && rs?.tipo === "enlace-rigido") enlace.set(r.pilar, rs);
+      // LI2: la huella de un pilar en una rampa que lo parte es otro enlace (`<pilar>@<rampa>:huella`)
+      const deRampa = /@(.+):huella$/.exec(rs?.id ?? "")?.[1];
+      const suya = deRampa !== undefined && this.ctx.losaDe.get(deRampa)?.rampa ? deRampa === l.losa.id : !l.rampa;
+      if (r.pilar !== undefined && r.planta === l.losa.planta && rs?.tipo === "enlace-rigido" && suya) enlace.set(r.pilar, rs);
     });
     // Los enlaces de las caras de las vigas con la losa (LV): para el escalón de PB-11
     const nudosM = this.modelo.nudos;
@@ -606,9 +696,28 @@ export class EsfuerzosFranjas {
       }
     };
     const conAncho = new Set(anchosL.map((a) => a.viga));
-    for (const v of this.ctx.vigas) if (v.planta === l.losa.planta && !conAncho.has(v.id)) tramosDe(v.id, v.puntos);
-    for (const m of this.ctx.muros) if (kp >= m.kh && kp <= m.kb) tramosDe(m.muro.id, m.muro.puntos);
-    for (const a of this.ctx.apoyosLineales) if (a.planta === l.losa.planta) tramosDe(a.id, a.puntos, a.coartados.slice(3).some(Boolean));
+    if (!l.rampa) {
+      for (const v of this.ctx.vigas) if (v.planta === l.losa.planta && !conAncho.has(v.id)) tramosDe(v.id, v.puntos);
+      for (const m of this.ctx.muros) if (kp >= m.kh && kp <= m.kb) tramosDe(m.muro.id, m.muro.puntos);
+      for (const a of this.ctx.apoyosLineales) if (a.planta === l.losa.planta) tramosDe(a.id, a.puntos, a.coartados.slice(3).some(Boolean));
+    } else if (pl) {
+      // LI2: los lados por los que la rampa se cose con una planta (en su cota), perpendiculares a d:
+      // una estación en cada uno, del lado de la rampa. Es donde la rampa se empotra en la losa de la
+      // planta o apoya en su viga; sin ella, la franja sólo tendría allí estaciones de paso
+      const c = l.losa.contorno;
+      const sm = c.reduce((a, q) => a + q[0] * d[0] + q[1] * d[1], 0) / c.length;
+      for (let j = 0; j < c.length; j++) {
+        const [A, B] = [c[j]!, c[(j + 1) % c.length]!];
+        const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+        if (!(L > EPS) || Math.abs((B[0] - A[0]) * d[0] + (B[1] - A[1]) * d[1]) > 1e-9 * L) continue;
+        const [za, zb] = [cotaPlano(pl, A[0], A[1]), cotaPlano(pl, B[0], B[1])];
+        const kc = [kp, kp + 1].find((q) => q < this.ctx.cotas.length && Math.abs(za - this.ctx.cotas[q]!) <= TOL_COSTURA && Math.abs(zb - this.ctx.cotas[q]!) <= TOL_COSTURA);
+        if (kc === undefined) continue;
+        const sl = (A[0] * d[0] + A[1] * d[1] + B[0] * d[0] + B[1] * d[1]) / 2;
+        const [ta, tb] = [A[0] * n[0] + A[1] * n[1], B[0] * n[0] + B[1] * n[1]];
+        lineas.push({ id: this.ctx.plantas[kc]!.id, s: sl, ta: Math.min(ta, tb), tb: Math.max(ta, tb), lado: sl < sm ? 1 : -1, borde: true, extremo: true });
+      }
+    }
     // Fase LV: de una viga que se une por sus caras, cada cara con la losa de su lado (la de menor s,
     // la de s menores); entre las caras no hay estaciones
     for (const a of anchosL) {
@@ -673,7 +782,8 @@ export class EsfuerzosFranjas {
       }
       return r;
     };
-    const canto = this.cantosMuestras * l.losa.espesor;
+    // (en una losa inclinada, el canto medido en la losa: en planta, entre kd)
+    const canto = (this.cantosMuestras * l.losa.espesor) / kd;
     /** Distancia a la cara de la recta de campos de my y mxy de una estación en s hacia `lado`, en el rango [t0, t1]: δ, salvo con un borde rígido detrás. */
     const distanciaMuestras = (s: number, lado: -1 | 1, t0: number, t1: number): number => (this.muestrasEnCara || !bordeDetras(s, lado, t0, t1) ? DELTA_MUESTRAS : Math.max(DELTA_MUESTRAS, Math.min(canto, libre(s, lado, t0, t1) / 2)));
     /**
@@ -781,7 +891,7 @@ export class EsfuerzosFranjas {
             if (enTira.length > antes) conTira.push(rs.id);
           }
         const esclavos = conTira.length ? [...enlace.get(p.id)!.esclavos, ...enTira] : undefined;
-        nod = porNodales(c.s, c.lado, rango[0], rango[1], [ventana], { restricciones: [restriccion, ...conTira], ...(esclavos ? { esclavos } : {}), dx: sp === c.s ? 0 : (sp - c.s) * sx });
+        nod = porNodales(c.s, c.lado, rango[0], rango[1], [ventana], { restricciones: [restriccion, ...conTira], ...(esclavos ? { esclavos } : {}), dx: sp === c.s ? 0 : (sp - c.s) * sx * kd });
         // Por la recta de la cara, las láminas tienen que cubrir la ventana salvo la huella y sus nudos
         // rígidos (a ≤ ε_snap): el corte no ve una lámina que cruza la recta con el centroide fuera de
         // su rectángulo, y el medio salía de medio ancho
@@ -792,6 +902,7 @@ export class EsfuerzosFranjas {
       const principal = nod.rv[0]!;
       for (let kc = 0; kc < nc; kc++) principal.m[3 * kc]! += nod.resto[kc]!;
       for (let kc = 0; kc < nc; kc++) principal.v[kc]! += nod.restoV[kc]!;
+      for (let kc = 0; kc < nc; kc++) principal.n[kc]! += nod.restoN[kc]!;
       principal.w = ancho;
       if (this.lateralEscalon && sp !== c.s) {
         // PB-12: los bordes de la ventana en la tira, con la losa a los dos lados. x_l va de fuera hacia
@@ -856,6 +967,7 @@ export class EsfuerzosFranjas {
         q.wAbaco += o.wAbaco;
         for (let j = 0; j < q.m.length; j++) q.m[j]! += o.m[j]!;
         for (let j = 0; j < q.v.length; j++) q.v[j]! += o.v[j]!;
+        for (let j = 0; j < q.n.length; j++) q.n[j]! += o.n[j]!;
       };
       for (const x of partes) {
         if (!x.nod) continue;
@@ -1023,7 +1135,7 @@ export class EsfuerzosFranjas {
     // pasa por el pilar donde se unen dos vigas salía con una astilla de su ancho
     const grupos: LineaApoyo[][] = [];
     for (const ln of lineas) {
-      const g = grupos.find((x) => Math.abs(x[0]!.s - ln.s) <= EPS && x[0]!.lado === ln.lado && !!x[0]!.cara === !!ln.cara);
+      const g = grupos.find((x) => Math.abs(x[0]!.s - ln.s) <= EPS && x[0]!.lado === ln.lado && !!x[0]!.cara === !!ln.cara && !!x[0]!.extremo === !!ln.extremo);
       if (g) g.push(ln);
       else grupos.push([ln]);
     }
@@ -1041,7 +1153,7 @@ export class EsfuerzosFranjas {
         const cam = muestrasCara(s, lado);
         for (let i = 0; i < fr.length; i++) {
           const f = fr[i]!;
-          if (!(s > f.s0 + EPS && s < f.s1 - EPS) || enApoyo(i, s) || cercaDeExacta(i, s)) continue;
+          if (!(g[0]!.extremo ? s > f.s0 - EPS && s < f.s1 + EPS : s > f.s0 + EPS && s < f.s1 - EPS) || enApoyo(i, s) || cercaDeExacta(i, s)) continue;
           // Lo de todas las líneas del grupo en la franja (con una sola, la suya tal cual)
           const usadas = nods.filter((x) => x.nod.r[i]!.w > EPS);
           if (!usadas.length) continue;
@@ -1054,6 +1166,7 @@ export class EsfuerzosFranjas {
               suma.wAbaco += q.wAbaco;
               for (let a = 0; a < suma.m.length; a++) suma.m[a]! += q.m[a]!;
               for (let a = 0; a < suma.v.length; a++) suma.v[a]! += q.v[a]!;
+              for (let a = 0; a < suma.n.length; a++) suma.n[a]! += q.n[a]!;
             }
           }
           const enLosaF = tramos.reduce((a, [p, q]) => a + Math.max(0, Math.min(q, f.t1) - Math.max(p, f.t0)), 0);

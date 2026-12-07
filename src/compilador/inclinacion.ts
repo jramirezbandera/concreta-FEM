@@ -11,7 +11,8 @@
  * que el motor reparte por superficie o por longitud real se divide por lo que ha crecido.
  */
 import type { CargaBarra, CargaLamina, CasoCarga, ModeloAnalitico, Vec3 } from "../motor/modelo.ts";
-import type { Losa, Vec2 } from "./fisico.ts";
+import { cotasPlantas } from "./cotas.ts";
+import type { Losa, ModeloFisico, Vec2 } from "./fisico.ts";
 import { distanciaABorde, puntoEnRegion } from "./poligonos.ts";
 
 /** Pendiente máxima de una losa (45°): de ahí en adelante es un muro. */
@@ -336,5 +337,113 @@ export function inclinarModelo(m: ModeloAnalitico, dz: Float64Array, vertical: r
   return {
     modelo: { ...m, nudos: m.nudos.map((n, i) => (dz[i] === 0 ? n : { ...n, z: n.z + dz[i]! })), barras, casos },
     barras: info,
+  };
+}
+
+/** Lo que hace falta saber de las losas inclinadas para dibujar el modelo físico (LI4). */
+export interface InclinacionFisico {
+  /** ¿Hay alguna losa inclinada? Sin ninguna, todo lo demás es nulo. */
+  hay: boolean;
+  /** El plano de la cara superior de una losa inclinada (faldón o rampa), por su id. */
+  plano(losa: string): PlanoLosa | undefined;
+  /** ¿Es una rampa (LI2)? Va de su planta a la de debajo y no sube nada de su planta. */
+  esRampa(losa: string): boolean;
+  /** Lo que sube sobre la cota de la planta k un punto suyo (0 si no le toca ningún faldón). */
+  subida(k: number, x: number, y: number): number;
+  /** La cota de la cara superior de la losa en (x, y): la de su plano o la de su planta más su desnivel. */
+  cotaLosa(losa: string, x: number, y: number): number | null;
+  /**
+   * El segmento a–b de la planta k, partido donde cruza el borde de un faldón (una cumbrera, un alero):
+   * sus puntos de a a b, con lo que sube cada uno. Entre dos seguidos, la subida es lineal.
+   */
+  partir(k: number, a: Vec2, b: Vec2): { p: Vec2; dz: number }[];
+}
+
+/**
+ * Los planos de las losas inclinadas del modelo físico y lo que sube cada punto, con las reglas del
+ * compilador (`validar`): lo dibujado va donde se calcula. Tolera un modelo a medias (lo que no vale
+ * se queda horizontal).
+ */
+export function inclinacionFisico(f: ModeloFisico, eps = 1e-6, epsSnap = 0.05): InclinacionFisico {
+  const plantas = f.plantas ?? [];
+  const indice = new Map(plantas.map((p, i) => [p.id, i]));
+  const cotas = cotasPlantas(plantas);
+  const losas = f.losas ?? [];
+  const planos = new Map<string, PlanoLosa>();
+  const rampas = new Set<string>();
+  const porIdLosa = new Map(losas.map((l) => [l.id, l]));
+  const cotaLosa = (id: string, x: number, y: number): number | null => {
+    const l = porIdLosa.get(id);
+    const pl = planos.get(id);
+    if (pl) return cotaPlano(pl, x, y);
+    const k = l ? indice.get(l.planta) : undefined;
+    const z = k === undefined ? null : (cotas[k] ?? null);
+    return z === null ? null : z + (l!.desnivel ?? 0);
+  };
+  const nulo: InclinacionFisico = { hay: false, plano: () => undefined, esRampa: () => false, subida: () => 0, cotaLosa, partir: (_k, a, b) => [{ p: a, dz: 0 }, { p: b, dz: 0 }] };
+  if (!losas.some((l) => l.plano !== undefined)) return nulo;
+  const inc = new Inclinacion(cotas.map((c) => c ?? Number.NaN), eps, epsSnap);
+  const bordes = new Map<number, (readonly Vec2[])[]>();
+  losas.forEach((l, i) => {
+    const k = indice.get(l.planta);
+    if (k === undefined || !Array.isArray(l.contorno) || l.contorno.length < 3) return;
+    const pl = l.plano === undefined ? null : planoDeLosa(l, (id) => (indice.has(id) ? (cotas[indice.get(id)!] ?? Number.NaN) : undefined));
+    if (pl === null || "error" in pl) {
+      inc.horizontal(k, l.contorno);
+      return;
+    }
+    planos.set(l.id, pl);
+    const zs = l.contorno.map((q) => cotaPlano(pl, q[0], q[1]));
+    const zd = k + 1 < cotas.length ? (cotas[k + 1] ?? Number.NaN) : Number.NaN;
+    if (Number.isFinite(zd) && Math.min(...zs) <= zd + TOL_COSTURA) {
+      rampas.add(l.id);
+      inc.rampa(i, pl);
+    } else {
+      inc.faldon(k, i, l.id, l.contorno, pl);
+      bordes.set(k, [...(bordes.get(k) ?? []), l.contorno]);
+    }
+  });
+  if (!planos.size) return nulo;
+  const subida = (k: number, x: number, y: number) => (Number.isFinite(x) && Number.isFinite(y) ? (inc.subida(k, x, y)?.dz ?? 0) : 0);
+  for (const p of f.panos ?? []) {
+    const k = indice.get(p.planta);
+    if (k !== undefined && Array.isArray(p.contorno)) inc.horizontal(k, p.contorno);
+  }
+  const seccion = new Map((f.secciones ?? []).map((s) => [s.id, s]));
+  for (const v of f.vigas ?? []) {
+    const k = indice.get(v.planta);
+    const s = seccion.get(v.seccion);
+    if (k !== undefined) inc.alcance(k, s && s.forma === "rectangular" ? s.b : 0.3);
+  }
+  return {
+    hay: true,
+    plano: (id) => planos.get(id),
+    esRampa: (id) => rampas.has(id),
+    subida,
+    cotaLosa,
+    partir: (k, a, b) => {
+      const ts = [0, 1];
+      const [ex, ey] = [b[0] - a[0], b[1] - a[1]];
+      for (const c of bordes.get(k) ?? [])
+        for (let i = 0; i < c.length; i++) {
+          const [A, B] = [c[i]!, c[(i + 1) % c.length]!];
+          const [ux, uy] = [B[0] - A[0], B[1] - A[1]];
+          const det = ex * uy - ey * ux;
+          if (Math.abs(det) < 1e-12) continue;
+          const [wx, wy] = [A[0] - a[0], A[1] - a[1]];
+          const s = (wx * uy - wy * ux) / det;
+          const t = (wx * ey - wy * ex) / det;
+          if (t >= -1e-9 && t <= 1 + 1e-9 && s > 1e-9 && s < 1 - 1e-9) ts.push(s);
+        }
+      ts.sort((x, y) => x - y);
+      const r: { p: Vec2; dz: number }[] = [];
+      for (const t of ts) {
+        const p: Vec2 = t === 0 ? a : t === 1 ? b : [a[0] + t * ex, a[1] + t * ey];
+        const u = r[r.length - 1];
+        if (u && Math.hypot(p[0] - u.p[0], p[1] - u.p[1]) <= 1e-9) continue;
+        r.push({ p, dz: subida(k, p[0], p[1]) });
+      }
+      return r;
+    },
   };
 }

@@ -242,11 +242,13 @@ function DetalleFranja({ d, varias, base }: { d: DatosFranja; varias: boolean; b
   const [todas, setTodas] = useState(false);
   const exactas = d.estaciones.filter((x) => x.tipo !== "paso");
   const reticular = f.intereje !== null;
+  // LI: en una losa inclinada, cada estación lleva su axil (kN/m, tracción positiva)
+  const inclinada = f.escala !== undefined;
   return (
     <>
       <Seccion titulo={f.id} valor={`dirección ${f.direccion === 1 ? "X (1)" : "Y (2)"}`}>
         <div className="px-3.5 py-1.5 text-[12px] text-text-secondary">
-          {f.losa} · ancho {fmt(f.ancho, 3)} m{reticular ? ` (el intereje)` : ""} · t de {fmt(f.t[0], 2)} a {fmt(f.t[1], 2)} m · s de {fmt(f.s[0], 2)} a {fmt(f.s[1], 2)} m
+          {f.losa} · ancho {fmt(f.ancho * (f.escala?.n ?? 1), 3)} m{reticular ? ` (el intereje)` : ""}{inclinada ? ` (real${f.escala!.n > 1 + 1e-12 ? `; ${fmt(f.ancho, 3)} en planta` : ""})` : ""} · t de {fmt(f.t[0], 2)} a {fmt(f.t[1], 2)} m · s de {fmt(f.s[0], 2)} a {fmt(f.s[1], 2)} m
         </div>
         <div className="px-3.5">
           <DiagramaFranja d={d} base={base} />
@@ -261,6 +263,7 @@ function DetalleFranja({ d, varias, base }: { d: DatosFranja; varias: boolean; b
               <th>mx mín</th>
               <th>inf.</th>
               <th>sup.</th>
+              {inclinada && <th title="Axil: el mayor (tracción, positivo) y el menor (compresión), en kN/m">N máx / mín</th>}
             </tr>
           </thead>
           <tbody>
@@ -282,6 +285,17 @@ function DetalleFranja({ d, varias, base }: { d: DatosFranja; varias: boolean; b
                 <td data-superior={x.superior[0]}>
                   <Valor v={x.superior} varias={varias} />
                 </td>
+                {inclinada && (
+                  <td data-axil-max={x.axilMax?.[0]} data-axil-min={x.axilMin?.[0]}>
+                    {x.axilMax && x.axilMin ? (
+                      <>
+                        <Valor v={x.axilMax} varias={varias} /> / <Valor v={x.axilMin} varias={varias} />
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -302,6 +316,8 @@ function DetalleFranja({ d, varias, base }: { d: DatosFranja; varias: boolean; b
                 <th>mx mín</th>
                 <th>inf.</th>
                 <th>sup.</th>
+                {inclinada && <th>N máx</th>}
+                {inclinada && <th>N mín</th>}
               </tr>
             </thead>
             <tbody>
@@ -315,10 +331,17 @@ function DetalleFranja({ d, varias, base }: { d: DatosFranja; varias: boolean; b
                   <td>{fmt(x.min[0], 1)}</td>
                   <td>{fmt(x.inferior[0], 1)}</td>
                   <td>{fmt(x.superior[0], 1)}</td>
+                  {inclinada && <td>{x.axilMax ? fmt(x.axilMax[0], 1) : "—"}</td>}
+                  {inclinada && <td>{x.axilMin ? fmt(x.axilMin[0], 1) : "—"}</td>}
                 </tr>
               ))}
             </tbody>
           </table>
+        )}
+        {inclinada && (
+          <p className="nota">
+            Losa inclinada: los momentos van por metro real de ancho y N es el axil de la franja en kN/m (tracción positiva), que no es concomitante con los momentos. La losa todavía no se comprueba con su axil.
+          </p>
         )}
         {reticular && (
           <p className="nota">

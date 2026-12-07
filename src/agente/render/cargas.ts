@@ -38,6 +38,7 @@ import { ejesBarra, puntosBarra } from "../../compilador/barras.ts";
 import { tramosBorde } from "../../compilador/bordes.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import { desnivelesVigasFisico } from "../../compilador/desniveles.ts";
+import { cotaPlano, inclinacionFisico, type PlanoLosa } from "../../compilador/inclinacion.ts";
 import { puntoEnRegion } from "../../compilador/poligonos.ts";
 import { conPuntoFijo } from "../../compilador/puntoFijo.ts";
 import type { CargaFisica, ModeloFisico, Vec2 } from "../../compilador/fisico.ts";
@@ -59,7 +60,12 @@ export interface RegionCarga {
   capas: Vec2[][][] | null;
   z: number;
   q: V3;
+  /** Fase LI: sobre una losa inclinada, el plano de su cara superior (`z` es entonces la cota de su planta). */
+  plano?: PlanoLosa;
 }
+
+/** La cota de una región de carga en un punto: la de su plano, si está sobre una losa inclinada. */
+export const cotaRegion = (r: Pick<RegionCarga, "z" | "plano">, x: number, y: number): number => (r.plano ? cotaPlano(r.plano, x, y) : r.z);
 
 /** Un tramo recto con una carga por metro (kN/m, globales) que va de qa en a a qb en b. */
 export interface LineaCarga {
@@ -133,10 +139,18 @@ export function geometriaCargas(f: ModeloFisico, caso: string): { cargas: Geomet
   const conDesnivel = forjados.some((x) => (x.desnivel ?? 0) !== 0);
   const desnivelViga = desnivelesVigasFisico(f);
   /** El desnivel del forjado de la planta en el que cae q (0 fuera de todos). */
+  // Fase LI: y lo que sube su punto con una losa inclinada
+  const inc = inclinacionFisico(f);
+  const sube = (planta: string, q: Vec2): number => (inc.hay ? inc.subida(indice.get(planta) ?? -1, q[0], q[1]) : 0);
+  const conPlano = (id: string | undefined) => {
+    const pl = id === undefined ? undefined : inc.plano(id);
+    return pl ? { plano: pl } : {};
+  };
   const dzEn = (planta: string, q: Vec2): number => {
-    if (!conDesnivel) return 0;
+    const s = sube(planta, q);
+    if (!conDesnivel) return s;
     const x = forjados.find((l) => l.planta === planta && puntoEnRegion(q, { contorno: l.contorno, huecos: l.huecos ?? [] }));
-    return x?.desnivel ?? 0;
+    return (x?.desnivel ?? 0) + s;
   };
 
   for (const g of porId((f.cargas ?? []).filter((x) => x.caso === caso))) {
@@ -149,14 +163,14 @@ export function geometriaCargas(f: ModeloFisico, caso: string): { cargas: Geomet
         const sobre = g.losa ? losas.get(g.losa) : g.pano ? panos.get(g.pano) : undefined;
         if (g.losa || g.pano) {
           if (!sobre) notas.push(`${g.id}: no existe ${g.losa ?? g.pano}.`);
-          else x.regiones.push({ P: anillos(sobre), capas: g.zona ? [[g.zona as Vec2[]]] : null, z: z + (sobre.desnivel ?? 0), q });
+          else x.regiones.push({ P: anillos(sobre), capas: g.zona ? [[g.zona as Vec2[]]] : null, z: z + (sobre.desnivel ?? 0), q, ...conPlano(g.losa) });
         } else if (g.zona) {
           // Lo que cae fuera de las losas y los paños no es carga (C2-h)
           const deLaPlanta = forjados.filter((l) => l.planta === g.planta);
           const capas = deLaPlanta.map(anillos);
           // DN: con desniveles, la zona por forjados, cada parte en su cota
-          if (capas.length && deLaPlanta.some((l) => (l.desnivel ?? 0) !== 0))
-            for (const l of deLaPlanta) x.regiones.push({ P: [g.zona as Vec2[]], capas: [anillos(l)], z: z + (l.desnivel ?? 0), q });
+          if (capas.length && deLaPlanta.some((l) => (l.desnivel ?? 0) !== 0 || inc.plano(l.id)))
+            for (const l of deLaPlanta) x.regiones.push({ P: [g.zona as Vec2[]], capas: [anillos(l)], z: z + (l.desnivel ?? 0), q, ...conPlano(l.id) });
           else if (capas.length) x.regiones.push({ P: [g.zona as Vec2[]], capas, z, q });
           else notas.push(`${g.id}: en ${g.planta} no hay losas ni paños donde caiga.`);
         } else notas.push(`${g.id}: carga de superficie sin zona, losa ni paño.`);
@@ -172,8 +186,19 @@ export function geometriaCargas(f: ModeloFisico, caso: string): { cargas: Geomet
         for (const puntos of g.tipo === "lineal" ? [g.puntos] : (tramosBorde(f, g) ?? []))
           for (let i = 1; i < puntos.length; i++) {
             const [a, b] = [puntos[i - 1]!, puntos[i]!];
-            const zt = z + dzEn(planta!, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
-            if (a[0] !== b[0] || a[1] !== b[1]) x.lineas.push({ a: [a[0], a[1], zt], b: [b[0], b[1], zt], qa: q, qb: q });
+            if (a[0] === b[0] && a[1] === b[1]) continue;
+            if (!inc.hay) {
+              const zt = z + dzEn(planta!, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+              x.lineas.push({ a: [a[0], a[1], zt], b: [b[0], b[1], zt], qa: q, qb: q });
+              continue;
+            }
+            // LI: quebrada donde cruza el borde de un faldón, cada punto en su cota
+            const ps = inc.partir(indice.get(planta!) ?? -1, a as Vec2, b as Vec2);
+            for (let j = 1; j < ps.length; j++) {
+              const [u, v] = [ps[j - 1]!, ps[j]!];
+              const d0 = conDesnivel ? dzEn(planta!, [(u.p[0] + v.p[0]) / 2, (u.p[1] + v.p[1]) / 2]) - sube(planta!, [(u.p[0] + v.p[0]) / 2, (u.p[1] + v.p[1]) / 2]) : 0;
+              x.lineas.push({ a: [u.p[0], u.p[1], z + d0 + u.dz], b: [v.p[0], v.p[1], z + d0 + v.dz], qa: q, qb: q });
+            }
           }
         break;
       }
@@ -209,7 +234,10 @@ export function geometriaCargas(f: ModeloFisico, caso: string): { cargas: Geomet
           const glob = (q: V3): V3 => (g.ejes === "global" ? q : mas(mas(por(ex, q[0]), por(ey, q[1])), por([0, 0, 1], q[2])));
           const [lo, hi] = [Math.max(a, s0), Math.min(b, s0 + l)];
           if (hi > lo) {
-            const P = (s: number): V3 => [A[0] + ex[0] * (s - s0), A[1] + ex[1] * (s - s0), z];
+            const P = (s: number): V3 => {
+              const [px, py] = [A[0] + ex[0] * (s - s0), A[1] + ex[1] * (s - s0)];
+              return [px, py, inc.hay ? z + sube(v.planta, [px, py]) : z];
+            };
             x.lineas.push({ a: P(lo), b: P(hi), qa: glob(qEn(lo)), qb: glob(qEn(hi)) });
           }
           s0 += l;
@@ -388,7 +416,8 @@ export function vistaAlzadoCargas(f: ModeloFisico, plano: PlanoAlzado, caso: str
       if (!iv.length) continue;
       if (r.q[0] || r.q[1]) horizontales = true;
       if (!r.q[2]) continue;
-      for (const [a, b] of iv) bloques.push({ g, porArea: true, base: [[a, r.z], [b, r.z]], ord: [[0, -r.q[2]], [0, -r.q[2]]] });
+      const zen = (s: number) => cotaRegion(r, plano.desde[0] + s * dir[0], plano.desde[1] + s * dir[1]);
+      for (const [a, b] of iv) bloques.push({ g, porArea: true, base: [[a, zen(a)], [b, zen(b)]], ord: [[0, -r.q[2]], [0, -r.q[2]]] });
     }
     for (const l of x.lineas) {
       const [dx, dy] = [l.b[0] - l.a[0], l.b[1] - l.a[1]];

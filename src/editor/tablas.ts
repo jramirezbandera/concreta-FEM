@@ -23,7 +23,7 @@ import { BOVEDILLA_POR_DEFECTO, BOVEDILLAS, CASETON_POR_DEFECTO, CASETONES, peso
 import { describirCaso } from "./casos.ts";
 import { conCambiosCota, moverCota, type CambioCota } from "./plantas.ts";
 import { describirMaterial, describirSeccion } from "./gestores.ts";
-import { Lector, LONGITUD_MAXIMA, leerNumero, textoBooleano, textoClaves, textoGdl, textoGrupos, textoNumero, textoPoligonos, textoPuntos, textoVector, type ErrorCelda, type Fila } from "./celdas.ts";
+import { Lector, LONGITUD_MAXIMA, leerNumero, leerPlano, textoPlano, textoBooleano, textoClaves, textoGdl, textoGrupos, textoNumero, textoPoligonos, textoPuntos, textoVector, type ErrorCelda, type Fila } from "./celdas.ts";
 import { indiceIds, lista, type Coleccion, type Objeto } from "./referencias.ts";
 
 export const TABLAS = ["plantas", "ejes", "materiales", "secciones", "pilares", "vigas", "barras", "forjados", "muros", "apoyos", "apoyosLineales", "casos", "cargas"] as const;
@@ -108,6 +108,8 @@ export interface DefTabla {
   plantas(o: Objeto, ctx: Contexto): string[] | null;
   /** ¿La columna aplica a la fila? Lo que no aplica va vacío y la hoja lo apaga (Forjados: según su tipo). Sin ella, todas. */
   aplica?(clave: string, f: Fila): boolean;
+  /** ¿Sobra la columna en la ficha con este modelo si está vacía? (La «medida» de una carga, sin losas inclinadas.) */
+  sobra?(clave: string, ctx: Contexto): boolean;
   /**
    * ¿La columna es obligatoria en la fila aunque la tabla la deje vacía? Lo que la tabla exige ya se
    * sabe leyéndola (`ficha.ts`); esto es lo que exige después el compilador (el pp de un reticular
@@ -725,9 +727,9 @@ function cimentacionFila(L: Lector): Losa["cimentacion"] {
 
 /** Las columnas propias de cada tipo; las demás (id, planta, contorno, pp, dirección…) son de todos. */
 const PROPIAS: Readonly<Record<TipoForjado, readonly string[]>> = {
-  maciza: ["espesor", "material"],
+  maciza: ["espesor", "material", "plano"],
   cimentacion: ["espesor", "material", "balasto", "horizontal", "tension"],
-  reticular: ["espesor", "material", "intereje", ...DEL_RETICULAR, "relleno"],
+  reticular: ["espesor", "material", "plano", "intereje", ...DEL_RETICULAR, "relleno"],
   unidireccional: ["intereje", "seccion", "bovedilla", "relleno"],
 };
 
@@ -922,6 +924,15 @@ const forjados: DefTabla = {
         "de la cara superior respecto a la cota de la planta: negativo, más bajo (una terraza, −0,10). Vacío, en la cota. Para que quede a ras de otro forjado, «Enrasar con…» en sus propiedades, por arriba o por abajo. Dos forjados con desniveles distintos que no se solapan en canto necesitan una viga, un muro o un apoyo en su borde común",
       defecto: () => "0 (en la cota)",
     },
+    {
+      clave: "plano",
+      titulo: "plano",
+      nombre: "Plano inclinado",
+      unidad: "m",
+      ayuda:
+        "una cubierta inclinada o una rampa: dos puntos de la línea de máxima pendiente, o tres puntos cualesquiera, cada uno «x y dz» (dz, lo que sube su cara superior sobre la cota de la planta; sin él, en la cota), separados por «;». Un punto en otra planta, con «@»: «0 0 @N1». Ejemplo, un faldón que sube 1,80 m en 6 m: «0 0; 6 0 1,8». Una rampa baja hasta la cota de la planta de debajo. El contorno sigue siendo su proyección en planta, y la dirección (eje 1) va según la pendiente o según la horizontal",
+      defecto: (f) => (tipoFila(f) === "maciza" || tipoFila(f) === "reticular" || tipoFila(f) === "" ? "horizontal" : undefined),
+    },
     { clave: "material", titulo: "material", ayuda: "maciza y reticular; vacío en un unidireccional", opciones: materiales_("ninguno: unidireccional"), referencia: "materiales" },
     {
       clave: "pp",
@@ -989,6 +1000,7 @@ const forjados: DefTabla = {
         huecos: p.huecos?.length ? textoPoligonos(p.huecos) : "",
         espesor: "",
         desnivel: n(p.desnivel),
+        plano: "",
         material: "",
         pp: n(p.pp),
         direccion: n(p.direccion),
@@ -1020,6 +1032,7 @@ const forjados: DefTabla = {
       huecos: l.huecos?.length ? textoPoligonos(l.huecos) : "",
       espesor: n(l.espesor),
       desnivel: n(l.desnivel),
+      plano: l.plano ? textoPlano(l.plano) : "",
       material: l.material,
       pp: n(l.pp),
       direccion: n(l.eje1),
@@ -1057,7 +1070,7 @@ const forjados: DefTabla = {
     const relleno = rl && typeof rl === "object" ? (!conPp && typeof pr === "object" ? { ...rl, procedencia: pr } : rl) : undefined;
     if (tipo !== "cimentacion") L.vacias(DE_CIMENTACION, tipo === "unidireccional" ? "a un unidireccional" : `a una losa ${tipo}`);
     if (tipo === "unidireccional") {
-      L.vacias(["espesor", "material", ...DEL_RETICULAR], "a un unidireccional");
+      L.vacias(["espesor", "material", "plano", ...DEL_RETICULAR], "a un unidireccional");
       const r = resultado(L, {
         ...comun,
         direccion: L.numero("direccion", { obligatorio: true }),
@@ -1078,6 +1091,11 @@ const forjados: DefTabla = {
     let reticular: Losa["reticular"];
     let cimentacion: Losa["cimentacion"];
     if (tipo === "maciza" || tipo === "cimentacion") L.vacias(["intereje", ...DEL_RETICULAR, "relleno"], tipo === "maciza" ? "a una losa maciza" : "a una losa de cimentación");
+    if (tipo === "cimentacion") L.vacias(["plano"], "a una losa de cimentación");
+    // LI: el plano de una losa inclinada
+    const tpl = tipo === "cimentacion" ? undefined : L.texto("plano");
+    const plano = tpl === undefined ? undefined : leerPlano(tpl);
+    if (typeof plano === "string") L.errores.push({ columna: "plano", mensaje: plano });
     if (tipo === "cimentacion") cimentacion = cimentacionFila(L);
     else if (tipo === "reticular")
       reticular = limpio({
@@ -1098,6 +1116,7 @@ const forjados: DefTabla = {
       pp: L.numero("pp", { min: 0 }),
       ppProcedencia,
       eje1: L.numero("direccion"),
+      plano: typeof plano === "object" ? plano : undefined,
       reticular,
       cimentacion,
     });
@@ -1347,7 +1366,7 @@ const casos: DefTabla = {
 
 // ─── Cargas ─────────────────────────────────────────────────────────────────────────────────────
 
-const CARGA = ["planta", "sobre", "ejes", "x", "y", "F", "M", "q", "qb", "desde", "hasta", "puntos", "huecos", "excepto", "lado", "z0", "z1", "p0", "p1"] as const;
+const CARGA = ["planta", "sobre", "ejes", "x", "y", "F", "M", "q", "qb", "desde", "hasta", "puntos", "medida", "huecos", "excepto", "lado", "z0", "z1", "p0", "p1"] as const;
 const TIPOS_CARGA = ["puntual", "viga", "pilar", "barra", "superficie", "lineal", "borde", "empuje"] as const;
 /** Las columnas de cada tipo de carga (además de id, tipo y caso); las demás van vacías. */
 const PROPIAS_CARGA: Readonly<Record<(typeof TIPOS_CARGA)[number], readonly (typeof CARGA)[number][]>> = {
@@ -1355,7 +1374,7 @@ const PROPIAS_CARGA: Readonly<Record<(typeof TIPOS_CARGA)[number], readonly (typ
   viga: ["sobre", "ejes", "q", "qb", "desde", "hasta"],
   pilar: ["sobre", "ejes", "q", "qb", "desde", "hasta"],
   barra: ["sobre", "ejes", "q", "qb", "desde", "hasta"],
-  superficie: ["planta", "sobre", "q", "puntos"],
+  superficie: ["planta", "sobre", "q", "puntos", "medida"],
   lineal: ["planta", "puntos", "q"],
   borde: ["sobre", "q", "huecos", "excepto"],
   empuje: ["sobre", "lado", "z0", "z1", "p0", "p1"],
@@ -1416,6 +1435,13 @@ const cargas: DefTabla = {
       ayuda: "lineal: la línea por la que va, «x y; x y; …»; superficie: la zona, si no es el forjado entero",
       defecto: (f) => (tipoCarga(f) === "superficie" && (f.sobre ?? "").trim() ? "todo el forjado" : undefined),
     },
+    {
+      clave: "medida",
+      titulo: "medida",
+      nombre: "Medida en una losa inclinada",
+      ayuda: "superficie, sobre una losa inclinada: «real» (por m² de faldón: el peso de un pavimento o una teja) o «proyeccion» (por m² en planta: la nieve, la sobrecarga de uso). Vacía, según la acción del caso: uso y nieve, en proyección; lo demás, real. En una losa horizontal no cambia nada",
+      opciones: fijas(["real", "proyeccion"], "según el caso"),
+    },
     { clave: "huecos", titulo: "huecos", ayuda: "borde: también por el borde de los huecos de la losa", opciones: fijas(["sí", "no"], "no") },
     { clave: "excepto", titulo: "excepto", unidad: "m", ayuda: "borde: los tramos que no la llevan, separados por «|»: un segmento «x y; x y» o «junto L2» (lo que toca la losa L2 en planta, como el encuentro de dos cubiertas)", defecto: (f) => (tipoCarga(f) === "borde" ? "todo el borde" : undefined) },
     { clave: "lado", titulo: "lado", ayuda: "la cara del muro donde está el terreno, mirando de su primer punto al último; empuja hacia la otra", opciones: fijas(["izquierdo", "derecho"], "sólo empuje") },
@@ -1424,6 +1450,7 @@ const cargas: DefTabla = {
     { clave: "p0", titulo: "p0", unidad: "kN/m²", ayuda: "presión del terreno en z0" },
     { clave: "p1", titulo: "p1", unidad: "kN/m²", ayuda: "presión del terreno en z1" },
   ],
+  sobra: (clave, ctx) => clave === "medida" && !(ctx.modelo.losas ?? []).some((l) => l.plano !== undefined),
   aplica(clave, f) {
     const propias = PROPIAS_CARGA[tipoCarga(f)];
     return !propias || !(CARGA as readonly string[]).includes(clave) || (propias as readonly string[]).includes(clave);
@@ -1449,7 +1476,7 @@ const cargas: DefTabla = {
         Object.assign(r, { sobre: c.tipo === "viga" ? c.viga : c.tipo === "pilar" ? c.pilar : c.barra, ejes: c.ejes, q: textoVector(c.q), qb: c.qb ? textoVector(c.qb) : "", desde: n(c.desde), hasta: n(c.hasta) });
         break;
       case "superficie":
-        Object.assign(r, { planta: c.planta, sobre: c.losa ?? c.pano ?? "", q: textoVector(c.q), puntos: c.zona ? textoPuntos(c.zona) : "" });
+        Object.assign(r, { planta: c.planta, sobre: c.losa ?? c.pano ?? "", q: textoVector(c.q), puntos: c.zona ? textoPuntos(c.zona) : "", medida: s(c.medida) });
         break;
       case "lineal":
         Object.assign(r, { planta: c.planta, q: textoVector(c.q), puntos: textoPuntos(c.puntos) });
@@ -1486,10 +1513,10 @@ const cargas: DefTabla = {
           hasta: L.numero("hasta", { min: 0 }),
         });
       case "superficie": {
-        usa(["planta", "sobre", "q", "puntos"]);
+        usa(["planta", "sobre", "q", "puntos", "medida"]);
         const sobre = L.texto("sobre");
         const pano = sobre !== undefined && ctx.coleccionDe(sobre) === "panos";
-        return resultado(L, { ...comun, planta: L.texto("planta", { obligatorio: true }), q: L.vector("q", { obligatorio: true }), losa: pano ? undefined : sobre, pano: pano ? sobre : undefined, zona: L.puntos("puntos", { min: 3 }) });
+        return resultado(L, { ...comun, planta: L.texto("planta", { obligatorio: true }), q: L.vector("q", { obligatorio: true }), losa: pano ? undefined : sobre, pano: pano ? sobre : undefined, zona: L.puntos("puntos", { min: 3 }), medida: L.opcion("medida", ["real", "proyeccion"] as const) });
       }
       case "lineal":
         usa(["planta", "puntos", "q"]);

@@ -37,7 +37,7 @@
 import type { CargaBarra, ModeloAnalitico, Vec3 } from "../motor/modelo.ts";
 import { Diagnosticos } from "../motor/diagnosticos.ts";
 import type { CargaFisica, Vec2, Viga } from "./fisico.ts";
-import { alDiafragma, type Losas } from "./losas.ts";
+import { alDiafragma, soloEnFaldon, type Losas } from "./losas.ts";
 import { franjas, franjasLibres } from "./muros.ts";
 import type { Piezas, Recta } from "./piezas.ts";
 import { areaConSigno, momentosInterseccion, momentosRegion, puntoEnRegion, recorteRegionConvexo, type Momentos, type Region } from "./poligonos.ts";
@@ -155,6 +155,8 @@ export interface CargasCompiladas {
   fisicas: Resultante[];
   /** Puntuales que van al diafragma sin nudo propio (SP-5). */
   alDiafragma: string[];
+  /** LI3 (LI-f): las del viento del programa repartidas entre los nudos de una cubierta inclinada. */
+  enFaldones: string[];
 }
 
 /** Suma una carga de superficie uniforme q sobre una figura de momentos m, a la cota z (relativa al centro). */
@@ -288,6 +290,7 @@ function quitarMuros(tramos: readonly { desde: number; hasta: number; w: number 
 export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, losas: Losas, centro: Vec3, diag: Diagnosticos, panos: PanosU | null = null): CargasCompiladas {
   const casos = ctx.casos.map(() => ({ nodales: new Map<number, number[]>(), barras: [] as CargaBarra[], laminas: new Map<number, number[]>(), laminasNodos: new Map<number, number[][]>() }));
   const deDiafragma: string[] = [];
+  const enFaldones: string[] = [];
   const lamina = (c: number, l: number, q: readonly number[]) => {
     const m = casos[c]!.laminas;
     let v = m.get(l);
@@ -891,7 +894,42 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
       // en el eje de una viga del diafragma (A2-11: la del viento en la viga central le dejaba un
       // cortante lateral que no existe); en un nudo, a ese nudo, como siempre
       const libre = destino ? destino.tipo !== "nudo" : enLosa === undefined && enPano === undefined && enAncho === undefined;
-      const diafragma = libre && alDiafragma(ctx, k, carga) ? piezas.diafragmas.find((d) => d.k === k) : undefined;
+      const sinPunto = libre && alDiafragma(ctx, k, carga);
+      // LI3 (LI-f): la del viento del programa en una cubierta inclinada, que no tiene diafragma (LI-a):
+      // repartida entre los nudos de las losas inclinadas de la planta, por su área tributaria en planta
+      // y con una variación lineal a través del viento, para que den su resultante y su momento respecto
+      // a la vertical (los de la puntual en su punto, exactos). Lo exacto son las plantas semirrígidas (VS6)
+      const fN = Math.hypot(F[0], F[1]);
+      if (sinPunto && fN > 0 && soloEnFaldon(ctx, carga)) {
+        const areas = new Map<number, number>();
+        for (const l of losas.laminas) {
+          const lc = ctx.losas[l.losa]!;
+          if (l.k !== k || !lc.plano || lc.rampa) continue;
+          const X = l.nudos.map(Xn);
+          const A = 0.5 * Math.abs((X[2]![0] - X[0]![0]) * (X[3]![1] - X[1]![1]) - (X[2]![1] - X[0]![1]) * (X[3]![0] - X[1]![0]));
+          for (const n of l.nudos) areas.set(n, (areas.get(n) ?? 0) + A / 4);
+        }
+        const ns = [...areas.keys()].sort((a, b) => a - b);
+        // p, perpendicular a la fuerza: el momento respecto a la vertical de una fuerza en r es −|F|·(r·p)
+        const pp: Vec2 = [-F[1] / fN, F[0] / fN];
+        let [At, St] = [0, 0];
+        for (const n of ns) {
+          At += areas.get(n)!;
+          St += areas.get(n)! * (Xn(n)[0] * pp[0] + Xn(n)[1] * pp[1]);
+        }
+        const tc = St / At;
+        let It = 0;
+        for (const n of ns) It += areas.get(n)! * (Xn(n)[0] * pp[0] + Xn(n)[1] * pp[1] - tc) ** 2;
+        const beta = It > 0 ? (At / It) * (Q[0] * pp[0] + Q[1] * pp[1] - tc - M[2] / fN) : 0;
+        sumarPuntual(fisicas[c]!, menos(Q, centro), F, M);
+        for (const n of ns) {
+          const w = (areas.get(n)! * (1 + beta * (Xn(n)[0] * pp[0] + Xn(n)[1] * pp[1] - tc))) / At;
+          nodal(c, n, [F[0] * w, F[1] * w, 0], [0, 0, 0]);
+        }
+        enFaldones.push(carga.id);
+        continue;
+      }
+      const diafragma = sinPunto ? piezas.diafragmas.find((d) => d.k === k) : undefined;
       if (diafragma) {
         let n = diafragma.nudos[0]!;
         let dmin = Infinity;
@@ -1028,7 +1066,7 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
     }
     // Las de borde (MA4) llegan resueltas en lineales (`bordes.ts`)
   }
-  return { casos, fisicas, alDiafragma: deDiafragma };
+  return { casos, fisicas, alDiafragma: deDiafragma, enFaldones };
 }
 
 /**

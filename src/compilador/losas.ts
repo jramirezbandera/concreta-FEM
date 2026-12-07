@@ -67,7 +67,19 @@ import type { Contexto } from "./validar.ts";
 export function alDiafragma(ctx: Contexto, k: number, c: CargaFisica): boolean {
   if (c.tipo !== "puntual" || (c.F?.[2] ?? 0) !== 0 || (c.M?.[0] ?? 0) !== 0 || (c.M?.[1] ?? 0) !== 0) return false;
   if (diafragmaDe(ctx, k) !== "rigido") return false;
-  return ctx.losas.some((l) => l.losa.planta === c.planta && !l.rampa && distanciaARegion([c.x, c.y], l.region) <= 1e-9);
+  const en = ctx.losas.filter((l) => l.losa.planta === c.planta && !l.rampa && distanciaARegion([c.x, c.y], l.region) <= 1e-9);
+  if (!en.length) return false;
+  // LI3 (LI-f): los nudos de una losa inclinada no son del diafragma. Una carga en ella lleva su punto
+  // a la malla, como cualquier puntual; la del viento del programa no: se reparte entre los nudos de
+  // los faldones de la planta (`cargas.ts`)
+  if (en.every((l) => l.plano)) return ctx.casos[ctx.caso.get(c.caso)!]?.accion?.familia === "viento";
+  return true;
+}
+
+/** LI3 (LI-f): ¿cae la carga sólo en losas inclinadas de su planta (fuera del diafragma)? */
+export function soloEnFaldon(ctx: Contexto, c: { planta: string; x: number; y: number }): boolean {
+  const en = ctx.losas.filter((l) => l.losa.planta === c.planta && !l.rampa && distanciaARegion([c.x, c.y], l.region) <= 1e-9);
+  return en.length > 0 && en.every((l) => l.plano);
 }
 
 export interface LaminaL {

@@ -46,6 +46,35 @@ export function leerNumero(t: string): number | string {
 export const textoNumero = (v: number): string => (Object.is(v, -0) ? "0" : String(v).replace(".", ","));
 
 export const textoPuntos = (p: readonly Vec2[]): string => p.map(([x, y]) => `${textoNumero(x)} ${textoNumero(y)}`).join("; ");
+/** Un punto del plano de una losa inclinada (fase LI). */
+export interface PuntoPlanoCelda {
+  x: number;
+  y: number;
+  planta?: string;
+  dz?: number;
+}
+
+/** El plano de una losa inclinada: «x y [dz] [@planta]; …» (dz, lo que sube sobre la cota de la planta). */
+export const textoPlano = (p: readonly PuntoPlanoCelda[]): string =>
+  p.map((q) => `${textoNumero(q.x)} ${textoNumero(q.y)}${q.dz ? ` ${textoNumero(q.dz)}` : ""}${q.planta !== undefined ? ` @${q.planta}` : ""}`).join("; ");
+
+/** Lee el plano de una losa inclinada, o dice por qué no vale. */
+export function leerPlano(t: string): PuntoPlanoCelda[] | string {
+  const r: PuntoPlanoCelda[] = [];
+  for (const trozo of t.split(";").map((x) => x.trim()).filter(Boolean)) {
+    const [nums, planta, ...mas] = trozo.split("@").map((x) => x.trim());
+    if (mas.length || (planta !== undefined && !planta)) return `«${trozo}»: la planta de un punto va detrás de una sola «@» (0 0 @N1)`;
+    const vs = nums!.split(/\s+/).filter(Boolean).map(leerNumero);
+    const mal = vs.find((v) => typeof v === "string");
+    if (mal !== undefined) return mal as string;
+    if (vs.length !== 2 && vs.length !== 3) return `«${trozo}»: cada punto es «x y» o «x y dz» (dz, m sobre la cota de su planta)`;
+    const [x, y, dz] = vs as number[];
+    r.push({ x: x!, y: y!, ...(dz ? { dz } : {}), ...(planta !== undefined ? { planta } : {}) });
+  }
+  if (r.length !== 2 && r.length !== 3) return "dos puntos (la línea de máxima pendiente, del bajo al alto o al revés) o tres, separados por «;»";
+  return r;
+}
+
 export const textoPoligonos = (p: readonly (readonly Vec2[])[]): string => p.map(textoPuntos).join(" | ");
 export const textoVector = (v: readonly number[]): string => v.map(textoNumero).join(" ");
 export const textoGdl = (v: readonly boolean[]): string => v.map((x) => (x ? "1" : "0")).join("");
