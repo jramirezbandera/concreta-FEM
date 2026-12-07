@@ -535,6 +535,12 @@
               "items": {
                 "$ref": "#/$defs/Vec2"
               }
+            },
+            "medida": {
+              "enum": [
+                "proyeccion",
+                "real"
+              ]
             }
           },
           "required": [
@@ -931,6 +937,41 @@
         },
         "desnivel": {
           "type": "number"
+        },
+        "plano": {
+          "anyOf": [
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/PuntoPlano"
+                },
+                {
+                  "$ref": "#/$defs/PuntoPlano"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/PuntoPlano"
+                },
+                {
+                  "$ref": "#/$defs/PuntoPlano"
+                },
+                {
+                  "$ref": "#/$defs/PuntoPlano"
+                }
+              ],
+              "items": false,
+              "minItems": 3,
+              "maxItems": 3
+            }
+          ]
         },
         "reticular": {
           "$ref": "#/$defs/Reticular"
@@ -1692,6 +1733,28 @@
         "mitad-izquierda",
         "mitad-superior"
       ]
+    },
+    "PuntoPlano": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "planta": {
+          "type": "string"
+        },
+        "dz": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "additionalProperties": false
     },
     "Relleno": {
       "type": "object",

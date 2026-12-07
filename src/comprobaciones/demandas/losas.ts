@@ -112,6 +112,8 @@ export interface DemandasLosa {
   /** Los ábacos de un reticular, como los usa el cálculo (polígonos en planta); sin ellos, ninguno. */
   abacos: Vec2[][];
   cimentacion: boolean;
+  /** Fase LI: la losa es inclinada (lleva axil) y todavía no se comprueba. */
+  inclinada?: true;
   direcciones: [DemandasDireccion, DemandasDireccion];
   /** Combinaciones de ELU. */
   combinaciones: number;
@@ -280,6 +282,7 @@ function* calcularDemandasLosa(q: Consultas, id: string): Generator<Paso, Respue
       reticular: losa.reticular ? { intereje: losa.reticular.intereje, nervio: losa.reticular.nervio, capa: losa.reticular.capa } : null,
       abacos: losa.reticular ? abacosDe(q.fisico, losa).map((p) => p.map((v): Vec2 => [v[0], v[1]])) : [],
       cimentacion: losa.cimentacion !== undefined,
+      ...(losa.plano !== undefined ? { inclinada: true as const } : {}),
       direcciones: [direcciones[0]!, direcciones[1]!],
       combinaciones: elu.valor.factores.length,
       sinELS: cp === null,

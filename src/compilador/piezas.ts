@@ -614,7 +614,10 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
         );
     }
   }
-  for (const [k, lista] of [...porK].sort((a, b) => b[0] - a[0])) {
+  for (const [k, todos] of [...porK].sort((a, b) => b[0] - a[0])) {
+    // LI-a: los nudos de una losa inclinada, fuera del diafragma (los que comparte con una horizontal, dentro)
+    const inc = ctx.inclinacion?.enPlanta(k) ? ctx.inclinacion : null;
+    const lista = inc ? todos.filter((n) => !inc.subida(k, topo.nudos[n]!.x, topo.nudos[n]!.y)?.fuera) : todos;
     if (diafragmaDe(ctx, k) !== "rigido" || lista.length < 2) continue;
     const malos = lista.filter((n) => {
       const c = apoyos.get(n);

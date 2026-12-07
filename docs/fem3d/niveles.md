@@ -116,6 +116,8 @@ Recomendación: **a**, medida contra un modelo con láminas en su cota real unid
 
 ## 4. Losas inclinadas
 
+**Plan de la fase LI, con lo medido: `losas-inclinadas.md` (2026-12-06).** Cambia lo de abajo en una cosa: la malla se hace en planta y cada nudo toma su cota (medido: no empeora hasta 45°).
+
 Es lo más grande, porque el compilador entero piensa por planta en 2D: el arreglo plano, la rejilla, el diafragma, las cargas de superficie, las franjas y la vista en planta. La lámina del motor ya es 3D (los muros lo demuestran). Lo que se propone:
 
 - **Geometría:** un plano, dado por el contorno en planta y la cota de dos bordes (cada uno con su planta y un `dz`) o de tres puntos.

@@ -380,6 +380,11 @@ export function comprobarLosa(d: DemandasLosa, a: ArmadoLosa, op: OpcionesCompro
     pendiente(`el material ${d.material.id} no es hormigón`);
     return fin();
   }
+  // LI-i: una losa inclinada trabaja a flexión con axil; hasta que se compruebe así, queda sin comprobar
+  if (d.inclinada) {
+    pendiente("la losa es inclinada: lleva axil y todavía no se comprueba");
+    return fin();
+  }
   if (!op.solo && d.sinELS) pendiente("sin combinaciones de ELS cuasipermanente (casos sin acción), la fisuración no se comprueba");
   const cubiertas = new Set<number>();
   const cercosUsados = new Set<number>();

@@ -36,7 +36,7 @@
  */
 import type { CargaBarra, ModeloAnalitico, Vec3 } from "../motor/modelo.ts";
 import { Diagnosticos } from "../motor/diagnosticos.ts";
-import type { Vec2, Viga } from "./fisico.ts";
+import type { CargaFisica, Vec2, Viga } from "./fisico.ts";
 import { alDiafragma, type Losas } from "./losas.ts";
 import { franjas, franjasLibres } from "./muros.ts";
 import type { Piezas, Recta } from "./piezas.ts";
@@ -744,6 +744,23 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
     return fuera;
   };
 
+  // Fase LI: lo que crece la superficie de cada losa inclinada (1/cos θ). Las cargas se calculan en
+  // planta con su total verdadero; `inclinarModelo` las reparte después sin cambiar su resultante
+  const inc = ctx.inclinacion;
+  const crece = (losa: number) => (inc ? inc.crece(losa) : 1);
+  /** LI-c: una carga de superficie va por superficie real o en proyección horizontal. */
+  const medidaReal = (carga: Extract<CargaFisica, { tipo: "superficie" }>) => {
+    if (carga.medida) return carga.medida === "real";
+    const t = ctx.casos[ctx.caso.get(carga.caso)!]!.accion?.tipo;
+    return t !== "Q" && t !== "S";
+  };
+  const conMedida = (q: readonly number[], k: number): readonly number[] => (k === 1 ? q : por(q, k));
+  /** El peso de una viga (w por metro real) de la estación a a la b de su recta, con lo que crece bajo una losa inclinada. */
+  const pesoViga = (r: Recta, k: number, a: number, b: number, w: number) => {
+    if (!inc?.enPlanta(k)) return repartir(cPeso, r, a, b, [0, 0, -w], [0, 0, -w]);
+    for (const [s0, s1, f] of inc.trozosPeso(k, r.O, r.e, a, b)) repartir(cPeso, r, s0, s1, [0, 0, -w * f], [0, 0, -w * f]);
+  };
+
   // Peso propio (C1-h): vigas en toda su longitud (bajo losa, sólo su descuelgue, C2-g); pilares, tramo a tramo con su sección
   const cPeso = ctx.casos.findIndex((c) => c.pesoPropio === true);
   if (cPeso >= 0) {
@@ -768,17 +785,17 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
       const k = ctx.planta.get(v.planta)!;
       for (const r of piezas.rectasDe.get(v.id) ?? []) {
         if (sc.material !== "hormigon" || sc.forma !== "rectangular" || sc.huella?.tipo !== "rectangulo") {
-          repartir(cPeso, r, 0, r.len, [0, 0, -w], [0, 0, -w]);
+          pesoViga(r, k, 0, r.len, w);
           continue;
         }
         const enMuros = tramosSobreMuros(r, k, ctx.muros, ctx.op.epsSnap);
         if (!regiones.length && !enMuros.length) {
-          repartir(cPeso, r, 0, r.len, [0, 0, -w], [0, 0, -w]);
+          pesoViga(r, k, 0, r.len, w);
           continue;
         }
         // C2-g bajo las losas y los paños; A-9 sobre los muros
         const bajo = regiones.length ? pesoBajoLosa(r, w, sc.huella.b, sc.canto, regiones, ctx.op.epsGeom, ctx.desnivelViga.get(v.id) ?? 0) : [{ desde: 0, hasta: r.len, w }];
-        for (const t of quitarMuros(bajo, enMuros, sc.huella.b)) if (t.w > 0) repartir(cPeso, r, t.desde, t.hasta, [0, 0, -t.w], [0, 0, -t.w]);
+        for (const t of quitarMuros(bajo, enMuros, sc.huella.b)) if (t.w > 0) pesoViga(r, k, t.desde, t.hasta, t.w);
       }
     }
     // Barras (fase BN): γ·A por metro de su longitud real
@@ -790,22 +807,22 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
     losas.laminas.forEach((l, i) => {
       const lc = ctx.losas[l.losa]!;
       const pp = l.abaco ? lc.reticular!.ppAbaco : lc.pp;
-      if (pp > 0) lamina(cPeso, i, [0, 0, -pp]);
+      if (pp > 0) lamina(cPeso, i, [0, 0, -pp * crece(l.losa)]);
     });
     // Fase LV: el de las piezas en el ancho de las vigas, a la viga
     for (const pa of losas.piezasAncho) {
       const lc = ctx.losas[pa.losa]!;
       const pp = pa.abaco ? lc.reticular!.ppAbaco : lc.pp;
-      if (pp > 0) piezaAViga(cPeso, pa.ancho, pa.v, [0, 0, -pp]);
+      if (pp > 0) piezaAViga(cPeso, pa.ancho, pa.v, [0, 0, -pp * crece(pa.losa)]);
     }
     ctx.losas.forEach((l, i) => {
       // Con las láminas o las piezas del ancho (A2-16: una losa de 0,5 m sobre una viga de 30 queda
       // entera en el ancho y sus tiras, sin láminas, y su peso, que va a la viga, no se contaba aquí)
       if (!losas.laminas.some((x) => x.losa === i) && !losas.piezasAncho.some((x) => x.losa === i)) return;
-      if (l.pp > 0) sumarSuperficie(fisicas[cPeso]!, momentosEnCentro(losas.regiones[i]!), cota(l.losa.planta), [0, 0, -l.pp]);
+      if (l.pp > 0) sumarSuperficie(fisicas[cPeso]!, momentosEnCentro(losas.regiones[i]!), cota(l.losa.planta), [0, 0, -l.pp * crece(i)]);
       // Ábacos: la diferencia con la zona aligerada sobre su parte dentro de la losa unida
       const dif = l.reticular ? l.reticular.ppAbaco - l.reticular.ppAligerada : 0;
-      if (dif !== 0) for (const ab of losas.abacosUnidos.get(i) ?? []) sumarSuperficie(fisicas[cPeso]!, interseccionEnCentro(losas.regiones[i]!, ab), cota(l.losa.planta), [0, 0, -dif]);
+      if (dif !== 0) for (const ab of losas.abacosUnidos.get(i) ?? []) sumarSuperficie(fisicas[cPeso]!, interseccionEnCentro(losas.regiones[i]!, ab), cota(l.losa.planta), [0, 0, -dif * crece(i)]);
     });
     // Paños (C4-f): su pp, repartido a las viguetas; la física, sobre el paño unido
     for (const i of ctx.panos.flatMap((_, i) => (panos?.porPano[i]!.length ? [i] : []))) {
@@ -906,8 +923,10 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
       }
     } else if (carga.tipo === "superficie") {
       // C2-h: por lámina entera; la resultante física, sobre la losa (o la zona ∩ las losas) unida
-      for (const l of losas.superficies.get(carga.id) ?? []) lamina(c, l, carga.q);
-      for (const j of losas.superficiesAncho.get(carga.id) ?? []) piezaAViga(c, losas.piezasAncho[j]!.ancho, losas.piezasAncho[j]!.v, carga.q);
+      const real = inc !== null && medidaReal(carga);
+      const qEn = (losa: number) => (real ? conMedida(carga.q, crece(losa)) : carga.q);
+      for (const l of losas.superficies.get(carga.id) ?? []) lamina(c, l, qEn(losas.laminas[l]!.losa));
+      for (const j of losas.superficiesAncho.get(carga.id) ?? []) piezaAViga(c, losas.piezasAncho[j]!.ancho, losas.piezasAncho[j]!.v, qEn(losas.piezasAncho[j]!.losa));
       const zona = losas.zonasUnidas.get(carga.id) ?? (carga.zona && panosDe(carga.planta).length ? carga.zona.map((x) => [x[0], x[1]] as Vec2) : undefined);
       // La intersección de dos polígonos sin área común no da 0 exacto sino un resto de redondeo
       // (hasta 1e-12 m²): con «> 0», una zona entera fuera de las losas perdía su carga con sólo un
@@ -918,7 +937,7 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
         if (l.losa.planta !== carga.planta || carga.pano !== undefined || (carga.losa !== undefined && l.losa.id !== carga.losa)) return;
         const m = zona ? interseccionEnCentro(losas.regiones[i]!, zona) : momentosEnCentro(losas.regiones[i]!);
         A += m.A;
-        sumarSuperficie(fisicas[c]!, m, cota(carga.planta), carga.q);
+        sumarSuperficie(fisicas[c]!, m, cota(carga.planta), qEn(i));
       });
       // Paños (C4-e): la parte que cae en ellos, a sus viguetas; la física, sobre el paño unido
       for (const i of panosDe(carga.planta)) {

@@ -8,6 +8,7 @@ import type { MultiplicadoresLamina } from "../elementos/lamina.ts";
 import { Diagnosticos } from "../motor/diagnosticos.ts";
 import { cotasPlantas } from "./cotas.ts";
 import { desnivelesVigas, forjadosDN, soportesVigas } from "./desniveles.ts";
+import { Inclinacion, planoDeLosa, type PlanoLosa } from "./inclinacion.ts";
 import { cimentacionNoValida, erroresCimentacion, resolverCimentacion } from "./cimentacion.ts";
 import { ladosAbacos, resolverAbacos } from "./abacos.ts";
 import { problemaBorde, resolverBordes } from "./bordes.ts";
@@ -36,6 +37,8 @@ export interface LosaCompilada {
   gamma: number;
   /** Forjado reticular (C4): la zona aligerada y sus ábacos. */
   reticular?: ReticularCompilado;
+  /** Fase LI: el plano de una losa inclinada. */
+  plano?: PlanoLosa;
 }
 
 /** Un reticular ya comprobado (C4-h, C4-i). */
@@ -163,6 +166,8 @@ export interface Contexto {
   panoDe: ReadonlyMap<string, PanoCompilado>;
   /** Fase DN: el desnivel de las vigas que tocan un forjado con desnivel (DN-e); las demás, 0. */
   desnivelViga: ReadonlyMap<string, number>;
+  /** Fase LI: las losas inclinadas y lo que sube cada punto; null si no hay ninguna. */
+  inclinacion: Inclinacion | null;
 }
 
 const esObjeto = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -779,6 +784,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     } else if (c.tipo === "superficie") {
       usaPlanta(c.id, c.planta);
       if (!vec3(c.q)) mal(c.id, "q tiene que ser un vector de 3 números (kN/m²)");
+      if (c.medida !== undefined && c.medida !== "real" && c.medida !== "proyeccion") mal(c.id, "la medida tiene que ser real o proyeccion");
       if (c.losa === undefined && c.pano === undefined && c.zona === undefined) mal(c.id, "la carga de superficie necesita una losa, un paño o una zona (o la losa o el paño con una zona)");
       if (c.losa !== undefined && c.pano !== undefined) mal(c.id, "la carga de superficie va sobre una losa o sobre un paño, no sobre los dos");
       if (c.losa !== undefined) {
@@ -819,6 +825,12 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     usaPlanta(l.id, l.planta);
     if (!pos(l.espesor)) mal(l.id, "el espesor tiene que ser un número > 0 (m)");
     if (l.desnivel !== undefined && !num(l.desnivel)) mal(l.id, "el desnivel tiene que ser un número (m; negativo, más bajo que la cota de la planta)");
+    if (l.plano !== undefined) {
+      // Fase LI: el plano se calcula con las cotas, más abajo; aquí, lo que no puede llevar
+      if (l.desnivel !== undefined && l.desnivel !== 0) mal(l.id, "una losa con plano no lleva desnivel: la cota va en los puntos del plano");
+      if (l.cimentacion !== undefined) mal(l.id, "una losa de cimentación no puede ser inclinada");
+      if (Array.isArray(l.plano)) for (const q of l.plano) if (typeof q?.planta === "string") usaPlanta(l.id, q.planta);
+    }
     if (l.pp !== undefined && !(num(l.pp) && l.pp >= 0)) mal(l.id, "el peso propio pp tiene que ser un número ≥ 0 (kN/m²)");
     // A2-33: un pp de 0 escrito deja la losa sin peso propio
     else if (l.pp === 0) diag.aviso("forjado/pp-nulo", `${l.id}: tiene escrito pp = 0, así que no pesa. Si su peso va en otra carga, está bien; si no, quite pp y el programa lo calcula.`, [l.id]);
@@ -1198,12 +1210,38 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
 
   const compiladas = new Map<string, SeccionCompilada>();
   for (const s of secciones) compiladas.set(s.id, compilarSeccion(s, material.get(s.material)!, op.cortante));
+  // Fase LI: el plano de las losas inclinadas y lo que sube cada punto de su planta
+  let inclinacion: Inclinacion | null = new Inclinacion(cotas.map((c) => c ?? Number.NaN), op.epsGeom, op.epsSnap);
+  for (const [i, lc] of losasC.entries()) {
+    const k = planta.get(lc.losa.planta)!;
+    if (lc.losa.plano === undefined) {
+      inclinacion.horizontal(k, lc.losa.contorno);
+      continue;
+    }
+    const pl = planoDeLosa(lc.losa, (id) => (planta.has(id) ? (cotas[planta.get(id)!] ?? Number.NaN) : undefined));
+    if (pl === null) inclinacion.horizontal(k, lc.losa.contorno);
+    else if ("error" in pl) diag.error(pl.codigo ?? "fisico/valor-no-valido", `${lc.losa.id}: ${pl.error}.`, [lc.losa.id]);
+    else {
+      lc.plano = pl;
+      inclinacion.faldon(k, i, lc.losa.id, lc.losa.contorno, pl);
+    }
+  }
+  if (diag.hayErrores) return null;
+  if (!inclinacion.hay) inclinacion = null;
+  else {
+    for (const p of panosC) inclinacion.horizontal(planta.get(p.pano.planta)!, p.pano.contorno);
+    for (const v of vigas) {
+      const h = compiladas.get(v.seccion)!.huella;
+      inclinacion.alcance(planta.get(v.planta)!, h?.tipo === "rectangulo" ? h.b : 0.3);
+    }
+  }
   for (const p of panosC) p.seccion = compiladas.get(p.pano.seccion)!;
   // Fase DN: el desnivel de cada viga (DN-e); los escalones, en `compilar` (con las huellas de los pilares)
   const desnivelViga = desnivelesVigas(forjadosDN(losasC, panosC), soportesVigas(vigas, compiladas), op.epsSnap);
   const ctx: Contexto = {
     op,
     desnivelViga,
+    inclinacion,
     plantas,
     cotas: cotas.map((c) => c ?? Number.NaN),
     planta,

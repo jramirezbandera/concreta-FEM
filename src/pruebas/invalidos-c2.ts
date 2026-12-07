@@ -125,6 +125,15 @@ export const CATALOGO: Caso[] = [
     "losa/escalon-sin-apoyo",
     "L2",
   ],
+  // Losas inclinadas (fase LI)
+  ["plano con más de 45°", (f) => (f.losas![0]!.plano = [{ x: 0, y: 0 }, { x: 1, y: 0, dz: 1.2 }]), "losa/pendiente-excesiva", "L"],
+  ["plano con sus dos puntos en el mismo sitio", (f) => (f.losas![0]!.plano = [{ x: 0, y: 0 }, { x: 0, y: 0, dz: 1 }]), "fisico/valor-no-valido", "L"],
+  ["plano con tres puntos alineados", (f) => (f.losas![0]!.plano = [{ x: 0, y: 0 }, { x: 1, y: 0, dz: 0.1 }, { x: 2, y: 0, dz: 0.2 }]), "fisico/valor-no-valido", "L"],
+  ["plano con un solo punto", (f) => (f.losas![0]!.plano = [{ x: 0, y: 0 }] as unknown as Losa["plano"]), "fisico/valor-no-valido", "L"],
+  ["plano con una cota que no es un número", (f) => (f.losas![0]!.plano = [{ x: 0, y: 0 }, { x: 1, y: 0, dz: m("0,3") }]), "fisico/valor-no-valido", "L"],
+  ["plano con un punto en una planta que no existe", (f) => (f.losas![0]!.plano = [{ x: 0, y: 0 }, { x: 1, y: 0, planta: "NO" }]), "fisico/referencia", "L"],
+  ["plano y desnivel a la vez", (f) => ((f.losas![0]!.plano = [{ x: 0, y: 0 }, { x: 1, y: 0, dz: 0.1 }]), (f.losas![0]!.desnivel = -0.1)), "fisico/valor-no-valido", "L"],
+  ["superficie con una medida que no existe", (f) => ((carga(f, "z") as unknown as Record<string, unknown>).medida = "plana"), "fisico/valor-no-valido", "z"],
   // Losas de cimentación (fase LC)
   ["cimentación con balasto nulo", (f) => (f.losas = [...f.losas!, cimentacion({ balasto: 0 })]), "fisico/valor-no-valido", "LC"],
   ["cimentación con lo horizontal desconocido", (f) => (f.losas = [...f.losas!, cimentacion({ balasto: 30000, horizontal: "libre" })]), "fisico/valor-no-valido", "LC"],

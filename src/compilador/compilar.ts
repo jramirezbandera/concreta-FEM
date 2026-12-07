@@ -41,7 +41,8 @@ import type { Mapeo, NudoMapeado } from "./mapeo.ts";
 import { ajustarMuros } from "./muros.ts";
 import { barrasTorsionEquilibrio, construirPiezas, diafragmaDe, type BarraP, type Piezas } from "./piezas.ts";
 import { conPuntoFijo } from "./puntoFijo.ts";
-import { construirTopologia, cotaNudo, ejeTramo } from "./topologia.ts";
+import { construirTopologia, cotaNudo, ejeTramo, type Topologia } from "./topologia.ts";
+import { cotaPlano, FILA_MINIMA, inclinarModelo, TOL_PLANOS, type ModeloInclinado } from "./inclinacion.ts";
 import { construirPanos, type PanosU } from "./unidireccional.ts";
 import { formaValida, ordenarPoligonos, validar, type Contexto } from "./validar.ts";
 import { pesoReticular, textoOrigenPp } from "./pesoForjado.ts";
@@ -261,6 +262,9 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
   if (!diag.hayErrores) pilaresSolapadosSinLosa(ctx, topo, diag);
   if (diag.hayErrores) return fallo();
   avisarDintelesEnDiafragma(ctx, diag);
+  // Fase LI: lo que sube cada nudo hasta el plano de su losa inclinada
+  const subidas = ctx.inclinacion ? subidasNudos(ctx, topo, losas, diag) : null;
+  if (diag.hayErrores) return fallo();
 
   // Numeración canónica: por cota, x e y (no depende del orden de la entrada)
   const zDe = (n: number) => cotaNudo(ctx, topo.nudos[n]!);
@@ -417,7 +421,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
       .map(([, cl]) => cl);
     return { id: c.id, ...(nodales.length ? { nodales } : {}), ...(cc.barras.length ? { barras: cc.barras } : {}), ...(enLaminas.length ? { laminas: enLaminas } : {}) };
   });
-  const modelo: ModeloAnalitico = {
+  const plano: ModeloAnalitico = {
     nudos,
     barras,
     ...(laminas.length ? { laminas } : {}),
@@ -432,7 +436,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
   // Sin pérdidas: resultante física = analítica, por caso
   const sinPerdidas = { fuerzas: 0, momentos: 0 };
   ctx.casos.forEach((c, k) => {
-    const err = diferenciaResultantes(cargas.fisicas[k]!, resultanteAnalitica(modelo, k, centro));
+    const err = diferenciaResultantes(cargas.fisicas[k]!, resultanteAnalitica(plano, k, centro));
     sinPerdidas.fuerzas = Math.max(sinPerdidas.fuerzas, err.fuerzas);
     sinPerdidas.momentos = Math.max(sinPerdidas.momentos, err.momentos);
     if (err.fuerzas > TOL_SIN_PERDIDAS || err.momentos > TOL_SIN_PERDIDAS) {
@@ -447,6 +451,35 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
   marca("sinPerdidas");
   if (diag.hayErrores) return fallo();
 
+  // Fase LI: cada nudo, a su cota. Lo de arriba (la malla, las uniones, las cargas y su control) se ha
+  // hecho con las losas en el plano de su planta; aquí el modelo se inclina sin cambiar la resultante
+  // de las cargas (las de los pilares y los muros, que crecen con ellos, aparte)
+  let modelo = plano;
+  let creceBarra: ModeloInclinado["barras"] | null = null;
+  if (subidas?.some((v) => v !== 0)) {
+    const dz = new Float64Array(nudos.length);
+    subidas.forEach((v, n) => (dz[nuevo[n]!] = v));
+    const esPilar = piezas.barras.map((b) => b.tipo === "pilar");
+    const inclinado = inclinarModelo(plano, dz, esPilar, losas.laminas.length);
+    modelo = inclinado.modelo;
+    creceBarra = inclinado.barras;
+    const sinLoQueCrece = (m: ModeloAnalitico): ModeloAnalitico => ({
+      ...m,
+      casos: m.casos.map((c) => ({ ...c, barras: c.barras?.filter((cb) => !esPilar[cb.barra]), laminas: c.laminas?.filter((cl) => cl.lamina < losas.laminas.length) })),
+    });
+    const [a, b] = [sinLoQueCrece(plano), sinLoQueCrece(modelo)];
+    // Las fuerzas y el momento de eje vertical no dependen de la cota; los otros dos momentos, sí
+    const sinCota = (r: ReturnType<typeof resultanteAnalitica>) => ({ ...r, M: [0, 0, r.M[2]!] as typeof r.M });
+    ctx.casos.forEach((c, k) => {
+      if (esCasoImperfeccion(c)) return;
+      const err = diferenciaResultantes(sinCota(resultanteAnalitica(a, k, centro)), sinCota(resultanteAnalitica(b, k, centro)));
+      if (err.fuerzas > TOL_SIN_PERDIDAS || err.momentos > TOL_SIN_PERDIDAS)
+        diag.error("cargas/perdidas", `En el caso ${c.id}, inclinar las losas ha cambiado la resultante de las cargas: error relativo ${err.fuerzas.toExponential(2)} en fuerzas y ${err.momentos.toExponential(2)} en el momento de eje vertical. Es un fallo del compilador.`, [c.id], err);
+    });
+    if (diag.hayErrores) return fallo();
+    avisarEmpujeEnDiafragma(ctx, topo, piezas, subidas, diag);
+  }
+
   const piezasMap: Record<string, number[]> = {};
   piezas.barras.forEach((b, i) => !b.auxiliar && (piezasMap[b.pieza] ??= []).push(i));
   const panoDeVigueta = new Map(panos.viguetas.map((v) => [v.id, ctx.panos[v.pano]!.pano.id] as const));
@@ -458,13 +491,15 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
   const apoyosMap: Record<string, number> = {};
   for (const [id, n] of topo.apoyoEn) apoyosMap[id] = nuevo[n]!;
   for (const [id, n] of losas.apoyosPuntuales) apoyosMap[id] = nuevo[n]!;
+  // Fase LI: las estaciones de una pieza inclinada, por su longitud real (como las de las barras de BN)
+  const estaciones = creceBarra ? estacionesReales(piezas.barras, piezasMap, creceBarra) : null;
   const mapeo: Mapeo = {
     nudos: mapNudos,
-    barras: piezas.barras.map((b) => ({
+    barras: piezas.barras.map((b, i) => ({
       pieza: b.pieza,
       tipo: b.tipo,
       tramo: b.tramo,
-      s: b.s,
+      s: estaciones?.get(i) ?? b.s,
       ...(b.auxiliar ? { auxiliar: true as const } : {}),
       ...(b.tipo === "vigueta" ? { pano: panoDeVigueta.get(b.pieza)! } : {}),
       ...(equilibrio.has(b) ? { torsionEquilibrio: true as const } : {}),
@@ -514,6 +549,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
     hipotesis: [
       ...hipotesis(ctx, op, piezas, losas, panos, modificadoresDe, equilibrio, barras.some((b) => b.offsets), cargas.alDiafragma.filter((id) => !delViento.has(id)), planas),
       ...[hipotesisCimentacion(ctx, cimentacion.porLosa)].filter((h): h is string => h !== null),
+      ...[hipotesisInclinacion(ctx)].filter((h): h is string => h !== null),
       ...(viento.calculo?.viento ? [hipotesisViento(viento.calculo.viento)] : []),
       ...(sismo ? [hipotesisSismo(sismo)] : []),
       ...(espectro ? [hipotesisEspectro(espectro)] : []),
@@ -538,6 +574,125 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
       tiempos,
     },
   };
+}
+
+/**
+ * Fase LI: lo que sube cada nudo de la topología hasta el plano de su losa inclinada (0 en los demás).
+ * Los nudos intermedios de un muro se reparten entre su base y su cabeza, las dos ya en su cota.
+ */
+function subidasNudos(ctx: Contexto, topo: Topologia, losas: Losas, diag: Diagnosticos): Float64Array {
+  const inc = ctx.inclinacion!;
+  const r = new Float64Array(topo.nudos.length);
+  const conflictos = new Map<string, { ids: string[]; diferencia: number; k: number; x: number; y: number }>();
+  const sube = (k: number, x: number, y: number): number => {
+    const s = inc.subida(k, x, y);
+    if (s?.conflicto) {
+      const clave = `${k}|${[...s.conflicto.ids].sort().join("|")}`;
+      const c = conflictos.get(clave);
+      if (!c || s.conflicto.diferencia > c.diferencia) conflictos.set(clave, { ...s.conflicto, k, x, y });
+    }
+    return s?.dz ?? 0;
+  };
+  const aplastados = new Set<string>();
+  topo.nudos.forEach((nd, n) => {
+    if (nd.z === undefined) {
+      r[n] = sube(nd.k, nd.x, nd.y);
+      return;
+    }
+    // Nudo intermedio de un muro, entre la planta de su cabeza (k) y la de debajo
+    const [zh, zb] = [ctx.cotas[nd.k]!, ctx.cotas[nd.k + 1]!];
+    const [dh, db] = [sube(nd.k, nd.x, nd.y), sube(nd.k + 1, nd.x, nd.y)];
+    if (dh === 0 && db === 0) return;
+    const f = (zh + dh - zb - db) / (zh - zb);
+    if (f < FILA_MINIMA) for (const id of nd.fisicos) if (ctx.muroDe.has(id)) aplastados.add(id);
+    r[n] = zb + db + (nd.z - zb) * f - nd.z;
+  });
+  // Cada lámina, en el plano de su losa: lo que el arreglo haya unido (dos contornos a menos de ε_snap)
+  // puede dejar un nudo de una losa en el plano de otra, y la lámina saldría alabeada
+  for (const l of losas.laminas) {
+    const lc = ctx.losas[l.losa]!;
+    const k = ctx.planta.get(lc.losa.planta)!;
+    for (const n of l.nudos) {
+      const nd = topo.nudos[n]!;
+      const d = Math.abs(r[n]! - (lc.plano ? cotaPlano(lc.plano, nd.x, nd.y) - ctx.cotas[k]! : 0));
+      if (d <= 2 * TOL_PLANOS) continue;
+      if ([...conflictos.values()].some((x) => x.ids.includes(lc.losa.id))) break;
+      const clave = `${k}|${lc.losa.id}|nudo`;
+      const c = conflictos.get(clave);
+      if (!c || d > c.diferencia) conflictos.set(clave, { ids: [lc.losa.id], diferencia: d, k, x: nd.x, y: nd.y });
+    }
+  }
+  for (const c of [...conflictos.values()].sort((a, b) => (a.ids.join() < b.ids.join() ? -1 : 1))) {
+    const donde = `(${c.x.toFixed(2)}; ${c.y.toFixed(2)}) de la planta ${ctx.plantas[c.k]!.id}`;
+    diag.error(
+      "losa/planos-no-casan",
+      c.ids.length > 1
+        ? `Las losas ${c.ids.join(" y ")} comparten el punto ${donde} y sus planos no dan allí la misma cota: difieren ${c.diferencia.toPrecision(3)} m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la cumbrera, una limatesa).`
+        : `La losa ${c.ids[0]} comparte el punto ${donde} con otro forjado y no están allí a la misma cota: difieren ${c.diferencia.toPrecision(3)} m. Una losa inclinada tiene que cortarse con las que toca en el lado que comparten (con una horizontal, en la cota de la planta).`,
+      c.ids,
+      { diferencia: c.diferencia },
+    );
+  }
+  for (const id of [...aplastados].sort())
+    diag.error("muro/cabeza-inclinada", `El muro ${id} llega a una losa inclinada que le deja menos de un tercio de la altura de su última planta. Acabe el muro en una planta más baja.`, [id]);
+  // Un empuje sobre un muro con la cabeza inclinada llevaría la ley de presiones de la cota de antes
+  const conEmpuje = new Set(ctx.cargas.flatMap((c) => (c.tipo === "empuje" ? [c.muro] : [])));
+  const movidos = new Set<string>();
+  topo.nudos.forEach((nd, n) => {
+    if (r[n] !== 0) for (const id of nd.fisicos) if (conEmpuje.has(id)) movidos.add(id);
+  });
+  for (const id of [...movidos].sort())
+    diag.error("muro/empuje-bajo-inclinada", `El muro ${id} tiene un empuje y llega a una losa inclinada: todavía no se admite (fase LI).`, [id]);
+  return r;
+}
+
+/** LI-a: una losa inclinada que comparte nudos con el diafragma rígido de su planta le pasa su empuje. */
+function avisarEmpujeEnDiafragma(ctx: Contexto, topo: Topologia, piezas: Piezas, subidas: Float64Array, diag: Diagnosticos): void {
+  const inc = ctx.inclinacion!;
+  for (const d of piezas.diafragmas) {
+    if (!inc.enPlanta(d.k)) continue;
+    const ids = new Set<string>();
+    for (const n of d.nudos) {
+      const nd = topo.nudos[n]!;
+      if (subidas[n] === 0 && inc.subida(d.k, nd.x, nd.y)) for (const l of ctx.losas) if (l.plano && l.losa.planta === ctx.plantas[d.k]!.id) ids.add(l.losa.id);
+    }
+    if (ids.size)
+      diag.aviso(
+        "losa/empuje-en-diafragma",
+        `En la planta ${ctx.plantas[d.k]!.id} hay losas inclinadas (${[...ids].sort().join(", ")}) unidas a un forjado horizontal con diafragma rígido: su empuje horizontal lo recoge el diafragma, y la tracción que le deja al forjado no se calcula.`,
+        [ctx.plantas[d.k]!.id, ...[...ids].sort()],
+      );
+  }
+}
+
+/** Fase LI: las estaciones [i, i', j', j] de las barras de las piezas inclinadas, por su longitud real. */
+function estacionesReales(barras: readonly BarraP[], piezas: Record<string, number[]>, crece: ModeloInclinado["barras"]): Map<number, [number, number, number, number]> {
+  const r = new Map<number, [number, number, number, number]>();
+  for (const lista of Object.values(piezas)) {
+    if (!lista.some((i) => crece[i]!.crece !== 1)) continue;
+    const orden = [...lista].sort((a, b) => barras[a]!.s[0] - barras[b]!.s[0]);
+    let S = barras[orden[0]!]!.s[0];
+    let fin = S;
+    for (const i of orden) {
+      const s = barras[i]!.s;
+      const { crece: f, fijas } = crece[i]!;
+      S += s[0] - fin;
+      const L = (s[3] - s[0]) * f;
+      const fz = fijas ? 1 : f;
+      r.set(i, [S, S + (s[1] - s[0]) * fz, S + L - (s[3] - s[2]) * fz, S + L]);
+      S += L;
+      fin = s[3];
+    }
+  }
+  return r;
+}
+
+/** Fase LI: la hipótesis de las losas inclinadas. */
+function hipotesisInclinacion(ctx: Contexto): string | null {
+  const ls = ctx.losas.filter((l) => l.plano);
+  if (!ls.length) return null;
+  const lista = ls.map((l) => `${l.losa.id} (${coma(Number((100 * l.plano!.pendiente).toFixed(1)))} %)`).join(", ");
+  return `Losas inclinadas (LI): ${lista}. La malla se hace en planta y cada nudo va a la cota del plano de su losa (LI-b); sus nudos quedan fuera del diafragma rígido de la planta, salvo los que comparten con un forjado horizontal (LI-a); los pilares, las vigas y la cabeza de los muros llegan hasta el plano; el espesor se mide perpendicular a la losa y el peso propio va por superficie real (LI-e); las cargas de superficie de los casos Q y S van en proyección horizontal y las demás por superficie real, salvo que la carga diga su medida (LI-c); las lineales, por metro en planta. Las estaciones de las piezas inclinadas se miden por su longitud real.`;
 }
 
 const coma = (x: number) => String(x).replace(".", ",");

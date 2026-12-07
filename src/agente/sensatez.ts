@@ -22,6 +22,7 @@ import { direccionEjes } from "../compilador/ejes.ts";
 import { resultanteAnalitica, SOLAPE_MURO_LOSA } from "../compilador/cargas.ts";
 import { puntosBarra } from "../compilador/barras.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
+import { planoDeLosa } from "../compilador/inclinacion.ts";
 import { cuerdaHuella, distanciaAHuella, huellaPilar } from "../compilador/geometria2d.ts";
 import { MARGEN_SNAP } from "../compilador/topologia.ts";
 import { compilarSeccion } from "../compilador/secciones.ts";
@@ -708,7 +709,10 @@ export function pesoPropioEsperado(f: ModeloFisico, P: Plantas, eps = 0.05, tole
   }
   for (const l of f.losas ?? []) {
     const m = material.get(l.material);
-    if (m) r.get(l.planta)!.losas += pesoLosa(l, m);
+    if (!m) continue;
+    // Fase LI: una losa inclinada pesa por su superficie real (el espesor, perpendicular a ella)
+    const pl = l.plano === undefined ? null : planoDeLosa(l, (id) => (P.indice.has(id) ? P.cotas[P.indice.get(id)!] : undefined));
+    r.get(l.planta)!.losas += pesoLosa(l, m) / (pl && !("error" in pl) ? pl.cos : 1);
   }
   for (const pn of f.panos ?? []) r.get(pn.planta)!.panos += (ppDePano(f, pn) ?? 0) * areaRegion(pn);
   for (const m of f.muros ?? []) {

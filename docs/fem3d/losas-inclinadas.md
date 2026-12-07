@@ -1,0 +1,248 @@
+# Fase LI: las losas inclinadas
+
+Plan del 2026-12-06, desde la propuesta de `niveles.md` §4, que pidió el usuario el 2026-10-29. Estado: **plan con lo medido; LI-a…LI-j por decidir por el usuario** (§5). No hay código todavía, salvo el banco de medida (`validacion/li/medir.ts`).
+
+## 1. Qué se pide
+
+Una losa que no está en el plano horizontal de su planta. Decidido por el usuario al empezar (2026-12-06):
+
+- **Los casos, por este orden:** la **cubierta inclinada** (faldones a una o varias aguas sobre la última planta) y la **rampa de garaje** (una losa que une dos plantas). Las **escaleras** (zancas y mesetas a media altura) quedan fuera de esta fase.
+- **Cómo se da la inclinación, de las dos maneras:** entre dos plantas (dos puntos, cada uno en la cota de una planta) y por tres puntos con su cota.
+
+## 2. Cómo está hoy
+
+- **El compilador piensa por planta en 2D.** Cada planta tiene un arreglo plano con todas sus losas, las huellas de los pilares, los anchos de las vigas y los ejes de los muros (`construirLosas`, `losas.ts`); `mallarPlanta` no ve ninguna z. Los nudos nacen como `NudoT { k, x, y }` y su cota la da una sola función, `cotaNudo` (`topologia.ts:68`: `nd.z ?? cotas[nd.k]`).
+- **Ya hay nudos con cota propia dentro de una planta:** `NudoT.z`, que hoy sólo usan las filas intermedias de los muros. El diafragma ya los deja fuera (`piezas.ts:588`).
+- **El motor ya es 3D.** La lámina, con `eje1` proyectado sobre su plano (E3: una losa inclinada con `eje1` a 1e-12 de PyNite; E3-2: sin `eje1`, la regla de CSI hace saltar el eje 1 90° en una rampa, así que el compilador lo pasa siempre); las cargas de superficie, por superficie **real**, en ejes globales o locales; los cortes, por un plano cualquiera; el SPR, por regiones coplanarias; el enlace rígido, de 6 GDL con su brazo real. Los muros ya usan todo eso.
+- **La excepción es el diafragma rígido:** exige todos sus nudos a la misma cota (`restriccion/diafragma-no-plano`). No es un capricho: sus fuerzas internas son horizontales, y a cotas distintas dejan de estar en equilibrio de momentos (regla de oro 2).
+- **Lo que da por hecho el plano horizontal,** fuera de la malla: el control «sin pérdidas» de las cargas (área en planta, `cargas.ts:161`), las franjas y sus cortes (`vz = [0, 0, 1]`, `esfuerzosFranjas.ts`), el viento (bandas por planta, puntual al diafragma), las masas del sismo (por diafragma; lo que no es de ninguno, por cota), el punzonamiento, la sensatez de A3 y la tributaria (área en planta), y todo el dibujo (planta, alzado, sólido).
+- **No existe** partir un pilar o un muro en un nudo a media altura (un tramo por planta), ni `dz` en las barras (`barra/dz-no-admitido`).
+
+## 3. Lo medido (`validacion/li/medir.ts`, `out_medir.txt`)
+
+**El modelo:** una cubierta de 2 × 2 vanos de 6 m sobre nueve pilares de 30 × 30 empotrados, con el alero a 3 m; losa maciza de 25, sin vigas o con vigas de 30 × 50 en todos los ejes; a dos aguas (cumbrera en el eje central) o a un agua; pendientes del 10, 30, 58 (30°) y 100 % (45°). Cargas: G (peso propio) + CM (1,5 kN/m² de superficie real), y Vx (100 kN en la cabeza del pilar central). Todo se construye sobre el modelo analítico de la planta compilada plana y sin diafragma, subiendo cada nudo del forjado a su faldón.
+
+### 3.1 La malla proyectada no empeora con la pendiente
+
+Mallar en planta y dar a cada nudo su cota estira los elementos 1/cos θ según la pendiente (×1,41 a 45°). Error de h = 0,75 frente a h = 0,125, a dos aguas:
+
+| | 0 % | 10 % | 30 % | 58 % | 100 % |
+|---|---|---|---|---|---|
+| flecha, sin vigas | −2,7 % | −2,7 % | −2,0 % | −1,7 % | −1,9 % |
+| \|M\| en la cabeza del pilar de borde, sin vigas | −2,9 % | −3,0 % | −2,9 % | −2,6 % | −2,1 % |
+| N del pilar central, sin vigas | −0,5 % | −0,5 % | −0,9 % | −1,2 % | −1,0 % |
+| flecha, con vigas | −1,0 % | −1,7 % | −0,7 % | −0,9 % | −1,4 % |
+| viga de cumbrera, \|My\| | +0,7 % | +0,3 % | −0,7 % | −1,3 % | −0,6 % |
+| par (viga según la pendiente), \|My\| | +2,3 % | +2,0 % | +1,5 % | +1,7 % | 0,0 % |
+
+El error es el de la losa horizontal en todas las pendientes. **No hace falta mallar en el plano de la losa** (lo que proponía `niveles.md` §4): el arreglo plano de la planta, la rejilla, las huellas y la unión con las vigas (LV, LV2, HR) se quedan como están.
+
+### 3.2 Modelar la cubierta como una losa plana no vale
+
+Lo que se puede hacer hoy es la losa horizontal en la cota del alero, con las cargas escaladas a la superficie real (F). Frente a la real (R), con h = 0,25:
+
+| F/R − 1 | dos aguas, 30 % | dos aguas, 58 % | un agua, 30 % | un agua, 58 % |
+|---|---|---|---|---|
+| máx \|M\| de la losa, sin vigas | +61…+67 % | +87…+94 % | +1…+5 % | +9…+21 % |
+| N del pilar bajo la cumbrera | +12 % | +37 % | −1 % | −1 % |
+| N del pilar de esquina | −2,6 % | −6,7 % | +1 % | +2 % |
+| cortante en la base del pilar de borde | +3 % | −3 % (−19 % a 45°) | +98 % | +213 % |
+| viga de cumbrera, \|My\| (con vigas) | +140 % | +363 % | +6 % | +22 % |
+| deriva con Vx | **−28 %** | **−33 %** | **−57 %** | **−64 %** |
+
+- **A dos aguas, la losa trabaja como lámina plegada:** la cumbrera es una línea rígida aunque no tenga viga, la membrana lleva hasta 560 kN/m junto a los pilares y los momentos de la losa bajan más de un tercio. El modelo plano no lo ve: sobra armadura de flexión, falta la de membrana y los pilares de esquina y de borde quedan del lado inseguro con pendientes fuertes.
+- **La deriva sale siempre del lado inseguro** (del 15 al 69 % menor): los pilares bajo la parte alta son más largos y el modelo plano los deja a la altura del alero.
+- **Salvedad de la medida:** con vigas, la carga total de F sale un 0,5 % (30 %) y un 1,5 % (58 %) mayor que la de R, por cómo el banco escala lo que cae en el ancho de las vigas. No cambia ninguna conclusión.
+- **Los empujes existen y son pequeños aquí** (el alero se abre de 0,1 a 2,4 mm): los absorbe la propia losa como tirante entre hastiales. Con una cubierta sin hastiales o con juntas serían mayores.
+- **Para lo que viene:** la losa inclinada lleva axil. Comprobarla sólo a flexión, como las horizontales (CO3), no basta (LI-i).
+
+## 4. Propuesta
+
+### 4.1 En el modelo físico
+
+```ts
+/** Un punto del plano de una losa: en planta, con su cota. */
+interface PuntoPlano {
+  x: number;
+  y: number;
+  /** La planta que da la cota. Por defecto, la de la losa. */
+  planta?: string;
+  /** m sobre la cota de esa planta. Por defecto, 0. */
+  dz?: number;
+}
+
+interface Losa {
+  // …
+  /**
+   * El plano de la cara superior. Con dos puntos, la recta que los une es la línea de máxima pendiente
+   * (las horizontales del plano son perpendiculares a ella): una rampa entre dos plantas. Con tres, el
+   * plano que pasa por ellos. Sin él, el horizontal de la planta (con su `desnivel`).
+   */
+  plano?: [PuntoPlano, PuntoPlano] | [PuntoPlano, PuntoPlano, PuntoPlano];
+}
+```
+
+- **Las dos maneras que pidió el usuario son el mismo campo:** dos puntos, cada uno con su planta, es «entre dos plantas»; tres puntos con su `dz`, el plano general. Un faldón es dos puntos en la misma planta: uno en el alero (`dz` 0) y otro en la cumbrera (`dz` 1,80).
+- **La losa sigue siendo de una planta** (`planta`): se dibuja en ella, su contorno es su proyección en planta y sus nudos son de la malla de esa planta. Una rampa es de la planta de arriba.
+- **Siempre plana.** Una cubierta a cuatro aguas son cuatro losas, cada una con su plano, que comparten las limatesas.
+- **Con `plano` no hay `desnivel`** (error): la cota va en los puntos.
+- **Límites:** tres puntos alineados o dos coincidentes en planta, error; una pendiente de más de 45°, error (`losa/pendiente-excesiva`): de ahí en adelante es un muro.
+
+### 4.2 En el compilador
+
+Sin ninguna losa con `plano`, la misma salida bit a bit, sin cambio de versión.
+
+1. **La malla, en planta, como hoy.** Los nudos de la malla que caen en una losa inclinada (dentro o en su contorno) llevan `z` = la cota del plano en su (x, y). Es `NudoT.z`, que ya existe.
+2. **La continuidad.** Un nudo que comparten dos losas tiene que salir a la misma cota por las dos (a ε_geom): dos faldones en su cumbrera, un faldón y la losa horizontal en la recta en que se cortan. Si no, es un escalón: con una viga, un muro o un apoyo lineal en ese lado, las dos losas se unen a él (la más baja, con el brazo vertical de un enlace rígido); sin nada, error `losa/planos-no-casan`, con el lado y las dos cotas.
+3. **Los pilares.** El nudo de un pilar en una planta va a la cota del plano de la losa de su huella, en el eje del pilar: el tramo de debajo es más largo o más corto. Su huella rígida (C2-d) y la zona rígida de su cabeza (ZR1) van con el brazo real; lo que ocupa la losa en vertical es t/cos θ.
+4. **Las vigas.** Cada nudo de una viga toma la cota de la losa inclinada que la toca (la de su ancho o la de sus caras, LV), como en DN-e; sin losa inclinada, la de la planta. Una viga bajo un faldón sale inclinada, con z local en el plano vertical (la regla de las barras de BN) y su peso por longitud real.
+5. **Los muros.** La cabeza de un muro bajo una losa inclinada sigue al plano: las filas de su último tramo se reparten entre la base y la cabeza de cada estación (trapecios en el plano vertical del muro). Si alguna fila queda con menos de un tercio de su altura, error (`muro/cabeza-inclinada`): se acaba el muro en una planta más baja.
+6. **El diafragma (LI-a).** Los nudos de una losa inclinada no entran en el diafragma rígido de su planta, tampoco los que quedan en su cota (el alero): si entraran, el diafragma haría de tirante infinito y los empujes desaparecerían sin que nadie los comprobara. Los que comparte con una losa horizontal sí entran, porque esa losa es el tirante de verdad; el aviso `losa/empuje-en-diafragma` dice que su tracción no se calcula.
+7. **Las cargas (LI-c).**
+   - El peso propio, por superficie real, con el espesor medido perpendicular a la losa (LI-e).
+   - Una carga de superficie lleva `medida: "real" | "proyeccion"`. Por defecto, por la acción de su caso: G, real (solado, impermeabilización); Q y S, en proyección horizontal (uso y nieve, como el CTE). En proyección, q·cos θ sobre la superficie real, exacto.
+   - Las lineales y las puntuales, en la cota del plano en su (x, y).
+   - El control «sin pérdidas», con la superficie real de cada pieza de la malla.
+8. **El eje 1** de una losa inclinada es su `eje1` en planta, proyectado sobre el plano (E3-2).
+9. **La hipótesis** nombra las losas inclinadas, su pendiente, que están fuera del diafragma y cómo se mide cada carga.
+
+### 4.3 La rampa entre dos plantas (LI2)
+
+Lo que una rampa añade a un faldón:
+
+- **La costura con la planta de abajo.** La recta en que el plano llega a la cota de la planta inferior se siembra en el arreglo de esa planta, con las mismas estaciones que en la de arriba, y las dos mallas comparten sus nudos: lo que ya se hace entre un muro y una losa (C3, `nudosCadena`). Lo que queda de la rampa por debajo de esa cota, error.
+- **Los pilares y los muros que la sujetan a media altura.** Un pilar cuya huella cae en la rampa se parte donde la cruza: un nudo intermedio, que es el `dz` que quedó previsto en BN (`barras.md` §7). Un muro lateral necesita la recta inclinada sembrada en su malla; es lo más caro de la fase y se decide al llegar (LI-g).
+- **El hueco en la planta de arriba** lo dibuja el usuario, como hoy.
+
+### 4.4 Los resultados
+
+- **Mapas:** los de siempre, en los ejes de la losa, más N11, N22 y N12, que en una inclinada no son ruido.
+- **Franjas de armado (LI-d):** el eje 1 de una losa inclinada tiene que ser su línea de máxima pendiente o su horizontal (si no, error). Así las franjas, que se trazan en planta, son rectángulos también en el plano de la losa; las estaciones van a su distancia real, los cortes son perpendiculares a la losa y cada estación da además el axil de su franja.
+- **Reacciones, esfuerzos de pilares y vigas, flechas:** sin cambios; la flecha, vertical.
+- **Viento y sismo del programa (LI-f).** La planta de una cubierta toda inclinada no tiene diafragma. El viento de su banda, con la altura real de la cubierta, se reparte entre los nudos de sus losas; su masa va, como ya hace VS2 con lo que no es de un diafragma, al diafragma más cercano por cota, con un aviso. Lo exacto son las plantas semirrígidas (VS6).
+
+### 4.5 Fuera del compilador
+
+- **El dibujo:** la planta (una flecha de pendiente con su tanto por ciento y las cotas de alero y cumbrera), el alzado, el 3D sólido con su volumen exacto, las cargas y los mapas en su cota real.
+- **El editor:** en Propiedades del forjado, «Plano: horizontal | por 2 puntos | por 3 puntos», con los puntos pinchados en planta (enganchados) y su planta o su cota; la tabla; Mover, Copiar, Girar, Simetría y Estirar llevan los puntos con la losa.
+- **El agente:** el esquema, la skill (la pregunta de las cubiertas inclinadas en la lista del encargo), `fem resumen`; el peso esperado de A3 y la tributaria, con la superficie real.
+- **Las comprobaciones (LI-i):** flexión con axil en las franjas de una losa inclinada.
+
+## 5. Decisiones
+
+**Decididas por el usuario el 2026-12-06:** LI-a…LI-j, todas como se recomendaban.
+
+- **LI-a, el diafragma: los nudos de una losa inclinada, fuera** (recomendado, §4.2.6). La alternativa, un diafragma «en planta» que ate ux, uy y rz de nudos a distinta cota, no conserva el equilibrio de momentos y esconde los empujes. Por contrastar en la sombra qué hace CYPECAD.
+- **LI-b, la malla: en planta, con la cota de cada nudo** (recomendado, medido en §3.1). La alternativa, mallar en el plano de cada losa, obligaría a rehacer el arreglo por planta y no gana precisión hasta 45°.
+- **LI-c, cómo se mide una carga de superficie:** por la acción de su caso (G real; Q y S en proyección), con `medida` para forzarlo (recomendado). La alternativa: siempre real, y que el usuario escale la nieve.
+- **LI-d, las franjas:** en los ejes del plano, con el eje 1 según la pendiente o la horizontal (recomendado). La alternativa, admitir cualquier `eje1`, da franjas en paralelogramo.
+- **LI-e, el espesor: perpendicular a la losa** (recomendado: es lo que se encofra). La alternativa, en vertical, como lo acota CYPECAD en sus planos inclinados; por contrastar.
+- **LI-f, viento y sismo con cubierta inclinada:** lo de §4.4 por ahora, con aviso, y lo exacto con VS6 (recomendado). La alternativa: adelantar VS6.
+- **LI-g, la rampa junto a un muro:** en LI2, la rampa se sujeta en sus dos extremos, en vigas y en pilares partidos; el muro lateral, después y con su medida (recomendado).
+- **LI-h, los forjados de viguetas inclinados** (los paños unidireccionales de una cubierta): un tramo propio después de LI1, porque las viguetas son barras y sólo necesitan la cota de sus nudos (recomendado). Los reticulares inclinados entran en LI1 con las macizas.
+- **LI-i, la comprobación con axil:** flexocompresión y flexotracción por franja con `beamMNCapacity`, como en los muros (MU3), en un tramo propio (recomendado). Hasta entonces, una losa inclinada queda «sin comprobar» en CO3, no «cumple».
+- **LI-j, la sombra:** una cubierta a dos aguas y una rampa de CYPECAD del usuario.
+
+## 6. Criterios
+
+1. Sin `plano`, la salida del compilador bit a bit en todas las referencias congeladas. Con un `plano` horizontal en la cota de la planta, el mismo modelo analítico que sin él.
+2. El mismo plano dado por dos puntos, por tres o por otros tres da el mismo modelo analítico (cotas a 1e-12).
+3. **Oráculo analítico:** un faldón a un agua en flexión cilíndrica, apoyado en dos líneas, frente a la viga inclinada (momentos a ≤ 1 % con h = 0,25; reacciones y axil a 1e-9 con la estática); el pórtico a dos aguas de láminas frente al de barras resuelto a mano.
+4. **Oráculo externo:** la cubierta de §3 a dos aguas en OpenSeesPy (ASDShellQ4 con los mismos nudos): desplazamientos y reacciones a ≤ 0,5 %.
+5. **Sin pérdidas:** la resultante de cada caso es la de las cargas físicas con la superficie real (o proyectada, según `medida`) a 1e-9; el peso propio es γ·t·A real; equilibrio del motor en todos los casos.
+6. **Metamórficas:** girar y trasladar el modelo en planta, cambiar el orden de las listas y subir todas las cotas da el mismo resultado transformado.
+7. **Diagnósticos:** `losa/planos-no-casan`, `losa/pendiente-excesiva`, `muro/cabeza-inclinada` y `losa/empuje-en-diafragma` salen donde deben y en ningún otro sitio; entradas nuevas en el catálogo de no válidos.
+8. **Precisión de la malla:** la tabla de §3.1 como regresión (h = 0,75 frente a una referencia fina congelada, con los umbrales medidos).
+9. **Coste:** una cubierta inclinada tiene las ecuaciones de la misma planta horizontal sin diafragma; los edificios objetivo no cambian.
+10. Una referencia congelada (cubierta a dos y a cuatro aguas, con vigas y con muro hastial; después, la rampa).
+11. El volumen del sólido y lo dibujado, en su cota real; el editor da byte a byte lo que se escribiría a mano.
+12. La sombra con CYPECAD (LI-j).
+
+## 7. Tramos
+
+- **LI1, la cubierta en el compilador:** el campo, la cota de los nudos, la continuidad, pilares, vigas y muros, el diafragma, las cargas, la hipótesis y los diagnósticos, con los criterios 1 a 10. Al acabar, una cubierta inclinada se calcula con `fem`.
+- **LI2, la rampa:** la costura entre plantas y los pilares partidos (con ello, el `dz` de las barras).
+- **LI3, los resultados:** las franjas en el plano con su axil, los mapas de membrana, y el viento y el sismo de LI-f.
+- **LI4, la app y el agente:** el dibujo, el editor, la skill y la sensatez.
+- **LI5:** los forjados de viguetas inclinados (LI-h), la comprobación con axil (LI-i) y la sombra.
+
+## 8. LI1, hecho (2026-12-06)
+
+La cubierta inclinada se compila y se calcula con `fem`. El compilador no cambia de versión: sin `plano`, la salida es la de antes bit a bit (las 1 205 pruebas de `src/compilador` y todas las referencias congeladas, idénticas).
+
+### 8.1 Lo que hay
+
+- **Modelo físico** (`fisico.ts`, esquemas regenerados): `Losa.plano`, con 2 puntos (la línea de máxima pendiente: «entre dos plantas») o 3, cada uno `{ x, y, planta?, dz? }`; y `medida: "real" | "proyeccion"` en la carga de superficie (por defecto, según la acción del caso: Q y S en proyección, lo demás por superficie real, LI-c).
+- **`src/compilador/inclinacion.ts`:** el plano de cada losa (`planoDeLosa`), la clase `Inclinacion` (a qué plano pertenece cada punto de una planta, lo que crece cada losa y el peso de una viga por trozos) e `inclinarModelo`.
+- **Cómo se hace (LI-b):** todo se compila en planta, como siempre, y al final una pasada sobre el modelo analítico sube cada nudo a su plano. Las barras conservan sus zonas rígidas (los pilares, su largo; las demás, su fracción), y cada carga, su resultante (la de lámina, por el cociente de áreas; la de barra no vertical, por lo que crece la barra). Por eso sin `plano` no cambia nada, y por eso no se ha usado `NudoT.z`, que ya significa «nudo intermedio de un muro».
+- **Cargas** (`cargas.ts`): el peso propio de la losa y de sus vigas, por superficie y longitud reales (espesor perpendicular, LI-e); las de superficie, según su `medida`. Tras inclinar se comprueba que la resultante de cada caso no ha cambiado (`cargas/perdidas`).
+- **Diafragma (LI-a):** los nudos de una losa inclinada quedan fuera del diafragma rígido; los que comparte con una losa horizontal siguen en él, con el aviso `losa/empuje-en-diafragma`.
+- **Muros:** la cabeza sigue al plano y sus nudos intermedios se reparten entre la base y la cabeza; si la losa le deja menos de un tercio de la planta, `muro/cabeza-inclinada`.
+- **Diagnósticos:** `losa/pendiente-excesiva` (más de 45°), `losa/planos-no-casan`, `muro/cabeza-inclinada`, `muro/empuje-bajo-inclinada`, `losa/empuje-en-diafragma`; plano con desnivel, en una losa de cimentación, con puntos repetidos o alineados, `fisico/valor-no-valido`.
+- **Lo que espera a LI3 y lo dice:** las franjas de armado de una losa inclinada no se dan (aviso `franja/losa-inclinada`) y su comprobación queda pendiente («lleva axil y todavía no se comprueba», LI-i). Las estaciones del mapeo de las barras van ya en longitud real.
+- **Sensatez:** el peso esperado de la losa, con su superficie real (en la cubierta de prueba, 1,3 % del calculado).
+
+### 8.2 Criterios
+
+| | Criterio | Estado |
+|---|---|---|
+| 1 | Sin `plano`, bit a bit; plano horizontal, el mismo modelo | pasa |
+| 2 | 2 puntos, 3 u otros 3: el mismo modelo | pasa |
+| 3 | Oráculo analítico | pasa: el faldón a un agua (40 %, ν = 0: reacciones a 1e-9, M11 a ≤ 1 % del máximo, F11 = −V·sen θ a ≤ 1 %) y el pórtico a dos aguas biarticulado frente al de barras resuelto a mano (el empuje por ∂U/∂H = 0 con flexión, axil y cortante: empuje, momento y axil de cada sección a ≤ 1 %) |
+| 4 | Oráculo externo (OpenSeesPy) | pasa, con el umbral medido y no el 0,5 % del plan (§8.5) |
+| 5 | Sin pérdidas y equilibrio | pasa (peso propio γ·t·A real, Q en proyección, CM real, equilibrio del motor) |
+| 6 | Metamórficas | pasa el giro de 90° con traslación (1e-8) y el orden de las listas (1e-9). Subir todas las cotas no se puede probar: las cotas salen de las alturas, con la planta más baja como origen |
+| 7 | Diagnósticos y catálogo de no válidos | pasa (ocho entradas nuevas en `invalidos-c2.ts`) |
+| 8 | Regresión de precisión de la malla | pasa (§8.6) |
+| 9 | Coste | pasa: las ecuaciones de la planta horizontal sin diafragma (`validacion/li/out_coste.txt`: 2 334 y 2 526 con cualquier pendiente) |
+| 10 | Referencia congelada | pasa: `congelado-li` (dos aguas sin vigas, con vigas, con muro, girada 30° al 60 % y cuatro aguas), con los dos solvers |
+
+Pruebas: `src/compilador/inclinacion.test.ts` (22), `congelado-li.test.ts` (10), `oraculo-li.test.ts` (2) y `precision-li.test.ts` (7). Pasan también `src/motor`, `agente`, `visor`, `comprobaciones`, `editor` y `pruebas`. Las de `app/` y los bancos de Chrome no se han pasado.
+
+### 8.3 Hallazgos
+
+- **LI1-1:** pertenecer a un faldón se decide con ε_geom, no con ε_snap. Con ε_snap (5 cm), los nudos junto a la cumbrera eran de los dos planos y salía `losa/planos-no-casan` en una cubierta bien dibujada.
+- **LI1-2:** una barra horizontal (la viga de un alero) crece 1 ulp o ninguno según el motor de JavaScript, y sólo uno reescalaba su carga: Bun y Node daban cargas con otra forma. Ahora, lo que no crece a 1e-12 se deja tal cual, y el final del tramo, a 1e-9 m. Lo destapó la referencia congelada (se escribe con Bun y se prueba con Node).
+- **LI1-3:** la malla de una losa no es simétrica (C2-3): en la cubierta a cuatro aguas, los cuatro pilares de esquina difieren 5e-4.
+
+### 8.4 Simplificaciones y lo que no está
+
+- **Un escalón entre dos planos que no casan, con viga, no se admite:** siempre es `losa/planos-no-casan`. Dos faldones tienen que cortarse en su lado común.
+- La zona rígida de la cabeza de un pilar bajo un faldón toma el espesor t, no t/cos θ.
+- Las cargas lineales son por metro en planta, y el momento de transporte de una puntual horizontal usa las coordenadas en planta.
+- Una barra entre dos niveles (BN) que acaba en un nudo subido pesa con su largo en planta.
+- El empuje en un muro bajo una losa inclinada es un error (`muro/empuje-bajo-inclinada`).
+- `Consultas.viga` da los vanos con la geometría en planta (las estaciones del mapeo, en longitud real): es de LI3.
+- El peso esperado de la sensatez sólo corrige las losas; lo que crecen pilares, vigas y muros, no.
+- El viento y el sismo del programa con una cubierta sin diafragma no se han probado (LI-f, LI3).
+- La planta, el alzado y el sólido siguen dibujando la losa plana (LI4), y el editor y la skill no conocen el campo.
+
+### 8.5 El oráculo externo (criterio 4)
+
+`validacion/li/oraculo.ts` escribe el modelo analítico de la cubierta a dos aguas al 30 %, sin vigas y con ellas (h = 0,375, sin peso, con cinco puntuales verticales en los faldones y una horizontal en cada dirección sobre el pilar central), y `oraculo_cubierta.py` lo monta en OpenSeesPy 3.8 con los mismos nudos, ya en su plano: ASDShellQ4, `elasticBeamColumn` con sus offsets y `rigidLink` en las huellas y las caras de las vigas. La prueba (`oraculo-li.test.ts`) compara los desplazamientos de todos los nudos y las reacciones, en fuerza y en momento, frente al mayor de cada caso. Como control va la misma cubierta horizontal y sin diafragma.
+
+| | desplazamientos | fuerzas de reacción | momentos de reacción |
+|---|---|---|---|
+| inclinada sin vigas, verticales | 0,86 % | 0,03 % | 0,33 % |
+| horizontal sin vigas, verticales | 1,04 % | 0,18 % | 0,30 % |
+| inclinada con vigas, verticales | 1,23 % | 0,06 % | 0,94 % |
+| horizontal con vigas, verticales | 1,19 % | 0,19 % | 0,82 % |
+| inclinada, horizontales (las cuatro) | ≤ 0,33 % | ≤ 0,24 % | ≤ 0,17 % |
+| horizontal, horizontales (las cuatro) | ≤ 0,30 % | ≤ 0,21 % | ≤ 0,18 % |
+
+El 0,5 % del plan no se cumple bajo las puntuales verticales (hasta 1,23 %), pero tampoco en la cubierta horizontal (1,19 %): es lo que se separan los dos elementos bajo una carga concentrada, no la pendiente. La prueba exige ≤ 0,5 % con las horizontales y en las fuerzas de reacción, ≤ 1,5 % en la flecha y los momentos con las verticales, y que la inclinada no pase de la horizontal en más de 0,2 puntos.
+
+### 8.6 La precisión de la malla (criterio 8)
+
+`validacion/li/congelar-fina.ts` (`out_precision.txt`): la cubierta a dos aguas, ahora compilada con `plano`, horizontal, al 30 % y al 60 %, sin vigas y con ellas; h = 0,75 frente a h = 0,125 (h = 0,25 queda a ≤ 0,6 % en todo).
+
+| h = 0,75 frente a 0,125 | horizontal | 30 % | 60 % | con vigas: horizontal | 30 % | 60 % |
+|---|---|---|---|---|---|---|
+| flecha | −2,7 % | −2,0 % | −1,7 % | −1,0 % | −0,8 % | −1,0 % |
+| axil de los pilares (el peor) | 0,7 % | −0,9 % | −1,2 % | 0,6 % | 0,4 % | 0,3 % |
+| momento en cabeza de pilar (el peor) | −3,6 % | −3,3 % | −2,6 % | −0,8 % | −0,7 % | −0,7 % |
+| viga del faldón, My | | | | 2,3 % | 1,5 % | 1,5 % |
+| viga de cumbrera, My | | | | 0,7 % | −0,8 % | −1,5 % |
+| desplazamiento con la horizontal | −0,9 % | −0,9 % | −0,9 % | 0,0 % | 0,1 % | 0,1 % |
+
+La malla proyectada no empeora con la pendiente: lo de §3.1, ahora con el compilador. La regresión (`precision-li.test.ts`, con la referencia fina en `__fixtures__/precision-li.json`) exige los umbrales medidos (flecha 4 %, axiles 1,5 %, momentos de pilar 4,5 %, vigas 3 %, desplazamiento 1,5 %) y que cada cubierta inclinada quede a lo sumo un punto peor que la horizontal.

@@ -1,0 +1,9 @@
+modelo                         nudos  barras  láminas  ecuaciones
+horizontal, con diafragma        441       9      380        1170
+horizontal, sin diafragma        440       9      380        2334
+a dos aguas, 30 %                440       9      380        2334
+a dos aguas, 100 %               440       9      380        2334
+horizontal, con diafragma, vigas   699     189      376        1266
+horizontal, sin diafragma, vigas   698     189      376        2526
+a dos aguas, 30 %, vigas         698     189      376        2526
+a dos aguas, 100 %, vigas        698     189      376        2526

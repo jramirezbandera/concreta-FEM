@@ -856,6 +856,9 @@ export function franjas(q: Consultas, conjunto: ConjuntoCombinaciones, o: Pick<O
   for (const l of losas) {
     const fs = q.franjas(l.id);
     if (!fs.valido) return fs;
+    // Fase LI: las franjas de una losa inclinada, en su plano y con su axil, todavía no se dan (LI3)
+    if (l.plano !== undefined && !fs.valor.length)
+      diagnosticos.push({ codigo: "franja/losa-inclinada", severidad: "aviso", mensaje: `La losa ${l.id} es inclinada: sus franjas de armado todavía no se dan (trabaja a flexión con axil). Sus esfuerzos están en los mapas de la losa.`, ids: [l.id] });
     for (const f of fs.valor) {
       if (o.direccion !== undefined && f.direccion !== o.direccion) continue;
       const r = q.franja(f.id);

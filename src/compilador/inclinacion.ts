@@ -1,0 +1,329 @@
+/**
+ * Fase LI (`docs/fem3d/losas-inclinadas.md`): las losas inclinadas.
+ *
+ * El compilador sigue trabajando por planta en 2D: la malla, las huellas, las uniones y las cargas se
+ * hacen con la losa en el plano horizontal de su planta, como siempre. Al final, `inclinarModelo` sube
+ * cada nudo del forjado a la cota del plano de su losa (LI-b, medido: la malla hecha en planta no
+ * empeora con la pendiente). Así, sin ninguna losa con `plano`, la salida es la de antes bit a bit.
+ *
+ * Las cargas se calculan en planta con su total verdadero (las que van por superficie real, ya
+ * multiplicadas por 1/cos θ en `cargas.ts`), y el paso final conserva la resultante de cada una: lo
+ * que el motor reparte por superficie o por longitud real se divide por lo que ha crecido.
+ */
+import type { CargaBarra, CargaLamina, CasoCarga, ModeloAnalitico, Vec3 } from "../motor/modelo.ts";
+import type { Losa, Vec2 } from "./fisico.ts";
+import { distanciaABorde, puntoEnRegion } from "./poligonos.ts";
+
+/** Pendiente máxima de una losa (45°): de ahí en adelante es un muro. */
+export const PENDIENTE_MAXIMA = 1;
+/** Lo que pueden diferir, en m, las cotas de dos planos en un nudo que comparten (el motor exige láminas planas a 1e-9). */
+export const TOL_PLANOS = 1e-10;
+/** Una fila de un muro bajo una losa inclinada no puede quedar con menos de esta parte de su altura. */
+export const FILA_MINIMA = 1 / 3;
+
+/** El plano de la cara superior de una losa: z = z0 + gx·(x − x0) + gy·(y − y0), en cotas absolutas. */
+export interface PlanoLosa {
+  x0: number;
+  y0: number;
+  z0: number;
+  gx: number;
+  gy: number;
+  /** |∇z|: 0,3 es el 30 %. */
+  pendiente: number;
+  /** cos θ = 1/√(1 + pendiente²): superficie en planta entre superficie real. */
+  cos: number;
+}
+
+export const cotaPlano = (p: PlanoLosa, x: number, y: number): number => p.z0 + p.gx * (x - p.x0) + p.gy * (y - p.y0);
+
+/**
+ * El plano de una losa con `plano`, o por qué no vale. `null` si es el horizontal de su planta (el mismo
+ * modelo que sin él).
+ */
+export function planoDeLosa(l: Losa, cota: (planta: string) => number | undefined): PlanoLosa | null | { error: string; codigo?: string } {
+  const pts = l.plano as unknown;
+  if (!Array.isArray(pts) || (pts.length !== 2 && pts.length !== 3)) return { error: "el plano se da con dos puntos (la línea de máxima pendiente) o con tres, cada uno con su x, su y y, si no es la de la losa, su planta y su dz" };
+  const P: [number, number, number][] = [];
+  for (const q of pts as Record<string, unknown>[]) {
+    if (typeof q !== "object" || q === null || !Number.isFinite(q.x) || !Number.isFinite(q.y)) return { error: "cada punto del plano necesita x e y (m)" };
+    if (q.dz !== undefined && !Number.isFinite(q.dz)) return { error: "el dz de un punto del plano tiene que ser un número (m sobre la cota de su planta)" };
+    if (q.planta !== undefined && typeof q.planta !== "string") return { error: "la planta de un punto del plano tiene que ser el id de una planta" };
+    const c = cota((q.planta as string | undefined) ?? l.planta);
+    if (c === undefined) return { error: `la planta «${String(q.planta)}» de un punto del plano no existe` };
+    if (Number.isNaN(c)) return { error: `no se puede saber la cota de la planta ${String(q.planta ?? l.planta)} de un punto del plano` };
+    P.push([q.x as number, q.y as number, c + ((q.dz as number | undefined) ?? 0)]);
+  }
+  const [A, B, C] = P as [[number, number, number], [number, number, number], [number, number, number] | undefined];
+  let gx: number;
+  let gy: number;
+  const d1: Vec2 = [B[0] - A[0], B[1] - A[1]];
+  const L1 = Math.hypot(d1[0], d1[1]);
+  if (!(L1 > 1e-6)) return { error: "dos puntos del plano coinciden en planta" };
+  if (!C) {
+    // Dos puntos: la recta que los une es la línea de máxima pendiente
+    const k = (B[2] - A[2]) / (L1 * L1);
+    gx = d1[0] * k;
+    gy = d1[1] * k;
+  } else {
+    const d2: Vec2 = [C[0] - A[0], C[1] - A[1]];
+    const L2 = Math.hypot(d2[0], d2[1]);
+    if (!(L2 > 1e-6) || !(Math.hypot(C[0] - B[0], C[1] - B[1]) > 1e-6)) return { error: "dos puntos del plano coinciden en planta" };
+    const det = d1[0] * d2[1] - d1[1] * d2[0];
+    if (!(Math.abs(det) > 1e-6 * L1 * L2)) return { error: "los tres puntos del plano están alineados en planta" };
+    gx = ((B[2] - A[2]) * d2[1] - (C[2] - A[2]) * d1[1]) / det;
+    gy = ((C[2] - A[2]) * d1[0] - (B[2] - A[2]) * d2[0]) / det;
+  }
+  const pendiente = Math.hypot(gx, gy);
+  if (pendiente > PENDIENTE_MAXIMA + 1e-9)
+    return { codigo: "losa/pendiente-excesiva", error: `la pendiente del plano es del ${(100 * pendiente).toFixed(0)} %, más de 45°: de ahí en adelante es un muro` };
+  const cotaLosa = cota(l.planta)!;
+  if (pendiente <= 1e-12) {
+    if (Math.abs(A[2] - cotaLosa) <= 1e-9) return null;
+    return { error: "el plano es horizontal y no está en la cota de su planta: eso es un desnivel (el campo desnivel), no un plano" };
+  }
+  return { x0: A[0], y0: A[1], z0: A[2], gx, gy, pendiente, cos: 1 / Math.sqrt(1 + pendiente * pendiente) };
+}
+
+interface Faldon {
+  losa: number;
+  id: string;
+  contorno: readonly Vec2[];
+  plano: PlanoLosa;
+}
+
+export interface Subida {
+  /** Lo que sube el punto sobre la cota de su planta, m. */
+  dz: number;
+  /** ¿Queda fuera del diafragma rígido de su planta? (LI-a: lo que es sólo de losas inclinadas.) */
+  fuera: boolean;
+  /** Los planos que no casan en el punto: las losas y lo que difieren, m. */
+  conflicto?: { ids: string[]; diferencia: number };
+}
+
+/** Dónde está cada losa inclinada y cuánto sube cada punto de su planta. */
+export class Inclinacion {
+  private readonly plantas = new Map<number, { faldones: Faldon[]; horizontales: (readonly Vec2[])[]; alcance: number }>();
+  private readonly cache = new Map<string, Subida | null>();
+
+  private readonly cotas: readonly number[];
+  /** Un nudo es de una losa si está en ella o en su contorno (a ε_geom: la geometría dibujada no se mueve). */
+  private readonly eps: number;
+  /** Lo que el arreglo puede haber unido (ε_snap): un nudo fuera de todo forjado por menos sigue al más cercano. */
+  private readonly epsSnap: number;
+
+  constructor(cotas: readonly number[], eps: number, epsSnap: number) {
+    this.cotas = cotas;
+    this.eps = eps;
+    this.epsSnap = epsSnap;
+  }
+
+  private de(k: number) {
+    let p = this.plantas.get(k);
+    if (!p) this.plantas.set(k, (p = { faldones: [], horizontales: [], alcance: 0 }));
+    return p;
+  }
+
+  faldon(k: number, losa: number, id: string, contorno: readonly Vec2[], plano: PlanoLosa): void {
+    this.de(k).faldones.push({ losa, id, contorno, plano });
+  }
+
+  /** Un forjado horizontal de la planta (una losa sin plano o un paño): sus nudos van en la cota. */
+  horizontal(k: number, contorno: readonly Vec2[]): void {
+    this.de(k).horizontales.push(contorno);
+  }
+
+  /** Hasta dónde llega el plano de una losa fuera de su contorno: el ancho de la viga más ancha de la planta. */
+  alcance(k: number, b: number): void {
+    const p = this.de(k);
+    p.alcance = Math.max(p.alcance, b);
+  }
+
+  get hay(): boolean {
+    return [...this.plantas.values()].some((p) => p.faldones.length > 0);
+  }
+
+  /** ¿Tiene la planta alguna losa inclinada? */
+  enPlanta(k: number): boolean {
+    return (this.plantas.get(k)?.faldones.length ?? 0) > 0;
+  }
+
+  private static distancia(q: Vec2, c: readonly Vec2[]): number {
+    return puntoEnRegion(q, { contorno: c, huecos: [] }) ? 0 : distanciaABorde(q, c);
+  }
+
+  /** Lo que sube un punto de la planta k, o null si no le toca ninguna losa inclinada. */
+  subida(k: number, x: number, y: number): Subida | null {
+    const p = this.plantas.get(k);
+    if (!p || !p.faldones.length) return null;
+    const clave = `${k}|${x}|${y}`;
+    const ya = this.cache.get(clave);
+    if (ya !== undefined) return ya;
+    const q: Vec2 = [x, y];
+    const d = p.faldones.map((f) => Inclinacion.distancia(q, f.contorno));
+    let dentro = p.faldones.filter((_, i) => d[i]! <= this.eps);
+    const enHorizontal = p.horizontales.some((c) => Inclinacion.distancia(q, c) <= this.eps);
+    if (!dentro.length && !enHorizontal) {
+      // Fuera de todo forjado: el eje de una viga de borde enrasada por fuera sigue al plano de su losa
+      let mejor = -1;
+      for (let i = 0; i < d.length; i++) if (d[i]! <= Math.max(p.alcance, this.epsSnap) + this.eps && (mejor < 0 || d[i]! < d[mejor]!)) mejor = i;
+      if (mejor >= 0) dentro = [p.faldones[mejor]!];
+    }
+    let r: Subida | null = null;
+    if (dentro.length) {
+      const zs = dentro.map((f) => cotaPlano(f.plano, x, y) - this.cotas[k]!);
+      const [lo, hi] = [Math.min(...zs), Math.max(...zs)];
+      r = { dz: zs[0]!, fuera: !enHorizontal };
+      if (hi - lo > TOL_PLANOS) r.conflicto = { ids: dentro.map((f) => f.id), diferencia: hi - lo };
+      else if (enHorizontal) {
+        if (Math.max(Math.abs(lo), Math.abs(hi)) > TOL_PLANOS) r.conflicto = { ids: dentro.map((f) => f.id), diferencia: Math.max(Math.abs(lo), Math.abs(hi)) };
+        r.dz = 0;
+      }
+    }
+    this.cache.set(clave, r);
+    return r;
+  }
+
+  /** 1/cos θ de una losa (por su índice en `ctx.losas`): lo que crece su superficie; 1 si es horizontal. */
+  crece(losa: number): number {
+    for (const p of this.plantas.values()) for (const f of p.faldones) if (f.losa === losa) return 1 / f.plano.cos;
+    return 1;
+  }
+
+  /**
+   * Peso por metro en planta de una pieza recta de la planta k que pesa w por metro real, de la estación
+   * a a la b de la recta O + σ·e: trozos [σ0, σ1, w·(largo real/largo en planta)], partidos donde la
+   * recta cruza el contorno de una losa inclinada.
+   */
+  trozosPeso(k: number, O: readonly number[], e: readonly number[], a: number, b: number): [number, number, number][] {
+    const p = this.plantas.get(k);
+    if (!p || !p.faldones.length || !(b > a)) return [[a, b, 1]];
+    const cortes = [a, b];
+    for (const f of p.faldones) {
+      const c = f.contorno;
+      for (let i = 0; i < c.length; i++) {
+        const [A, B] = [c[i]!, c[(i + 1) % c.length]!];
+        const [ux, uy] = [B[0] - A[0], B[1] - A[1]];
+        const det = e[0]! * uy - e[1]! * ux;
+        if (Math.abs(det) < 1e-12) continue;
+        const [wx, wy] = [A[0] - O[0]!, A[1] - O[1]!];
+        const s = (wx * uy - wy * ux) / det;
+        const t = (wx * e[1]! - wy * e[0]!) / det;
+        if (t >= -1e-9 && t <= 1 + 1e-9 && s > a + 1e-9 && s < b - 1e-9) cortes.push(s);
+      }
+    }
+    cortes.sort((x, y) => x - y);
+    const r: [number, number, number][] = [];
+    for (let i = 0; i + 1 < cortes.length; i++) {
+      const [s0, s1] = [cortes[i]!, cortes[i + 1]!];
+      if (!(s1 - s0 > 1e-9)) continue;
+      // La pendiente del trozo, con dos puntos de su interior (los extremos pueden ser de dos planos)
+      const [u, v] = [s0 + (s1 - s0) / 4, s1 - (s1 - s0) / 4];
+      const dz = (this.subida(k, O[0]! + v * e[0]!, O[1]! + v * e[1]!)?.dz ?? 0) - (this.subida(k, O[0]! + u * e[0]!, O[1]! + u * e[1]!)?.dz ?? 0);
+      r.push([s0, s1, Math.hypot(v - u, dz) / (v - u)]);
+    }
+    return r.length ? r : [[a, b, 1]];
+  }
+}
+
+const resta = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const largo = (a: Vec3) => Math.hypot(a[0], a[1], a[2]);
+const escala = (a: Vec3, k: number): Vec3 => [a[0] * k, a[1] * k, a[2] * k];
+
+function areaLamina(m: ModeloAnalitico, i: number, dz?: Float64Array): number {
+  const P = m.laminas![i]!.nudos.map((n): Vec3 => [m.nudos[n]!.x, m.nudos[n]!.y, m.nudos[n]!.z + (dz ? dz[n]! : 0)]);
+  const [a, b] = [resta(P[2]!, P[0]!), resta(P[3]!, P[1]!)];
+  return 0.5 * Math.hypot(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]);
+}
+
+export interface ModeloInclinado {
+  modelo: ModeloAnalitico;
+  /** Por barra: lo que crece de nudo a nudo y si sus zonas rígidas conservan su largo (un pilar). */
+  barras: { crece: number; fijas: boolean }[];
+}
+
+/**
+ * El modelo con cada nudo en su cota (`dz`, por nudo del modelo, lo que sube).
+ * - Las barras verticales (`vertical[i]`: los pilares) conservan sus offsets: su zona rígida mide lo
+ *   mismo y el tramo flexible se alarga o se acorta. En las demás, los extremos del tramo flexible
+ *   siguen en la recta que une los nudos, a la misma fracción.
+ * - Las cargas de las láminas de las losas (las primeras `nLosas`) y las de las barras no verticales
+ *   conservan su resultante: lo que va por superficie o por longitud real se divide por lo que crece.
+ *   Las de los muros y las de los pilares siguen por superficie y por longitud real.
+ */
+export function inclinarModelo(m: ModeloAnalitico, dz: Float64Array, vertical: readonly boolean[], nLosas: number): ModeloInclinado {
+  const X = (n: number, sube: boolean): Vec3 => [m.nudos[n]!.x, m.nudos[n]!.y, m.nudos[n]!.z + (sube ? dz[n]! : 0)];
+  const info: ModeloInclinado["barras"] = [];
+  /** Largo del tramo flexible en plano y ya inclinado, por barra. */
+  const flex: [number, number][] = [];
+  const barras = (m.barras ?? []).map((b, i) => {
+    const [ni, nj] = b.nudos;
+    const cero: Vec3 = [0, 0, 0];
+    const [di, dj] = [b.offsets?.i ?? cero, b.offsets?.j ?? cero];
+    const [Xi, Xj, Yi, Yj] = [X(ni, false), X(nj, false), X(ni, true), X(nj, true)];
+    const Lf = largo(resta(resta(Xj, Xi), resta(di, dj)));
+    if (dz[ni] === 0 && dz[nj] === 0) {
+      info.push({ crece: 1, fijas: vertical[i]! });
+      flex.push([Lf, Lf]);
+      return b;
+    }
+    const eje = resta(Xj, Xi);
+    const Ln = largo(eje);
+    const eje2 = resta(Yj, Yi);
+    let [ei, ej] = [di, dj];
+    const fijas = vertical[i]! || !(Math.hypot(eje[0], eje[1]) > 1e-9);
+    if (!fijas) {
+      const mover = (d: Vec3): Vec3 => {
+        const t = (d[0] * eje[0] + d[1] * eje[1] + d[2] * eje[2]) / (Ln * Ln);
+        return [d[0] + t * (eje2[0] - eje[0]), d[1] + t * (eje2[1] - eje[1]), d[2] + t * (eje2[2] - eje[2])];
+      };
+      [ei, ej] = [mover(di), mover(dj)];
+    }
+    info.push({ crece: largo(eje2) / Ln, fijas });
+    flex.push([Lf, largo(resta(resta(Yj, Yi), resta(ei, ej)))]);
+    const nulo = (d: Vec3) => d[0] === 0 && d[1] === 0 && d[2] === 0;
+    const { offsets: _, ...resto } = b;
+    return nulo(ei) && nulo(ej) ? resto : { ...resto, offsets: { ...(nulo(ei) ? {} : { i: ei }), ...(nulo(ej) ? {} : { j: ej }) } };
+  });
+  const areas = new Map<number, number>();
+  const razonArea = (l: number) => {
+    let k = areas.get(l);
+    if (k === undefined) areas.set(l, (k = l < nLosas && m.laminas![l]!.nudos.some((n) => dz[n] !== 0) ? areaLamina(m, l) / areaLamina(m, l, dz) : 1));
+    return k;
+  };
+  const cargaBarra = (cb: CargaBarra): CargaBarra => {
+    const [Lf, Lr] = flex[cb.barra]!;
+    // Una barra que no crece (a un ulp, que cambia con el motor de JavaScript): su carga, tal cual
+    if (Math.abs(Lr - Lf) <= 1e-12 * Lf) return cb;
+    const k = Lr / Lf;
+    const pos = (s: number) => Math.min(s * k, Lr);
+    if (cb.tipo === "puntual") return { ...cb, x: pos(cb.x) };
+    const r = { ...cb };
+    if (cb.a !== undefined) r.a = pos(cb.a);
+    if (cb.b !== undefined) {
+      // Hasta el final del tramo flexible: sin `b`, para que el redondeo no lo saque de él
+      if (cb.b >= Lf - 1e-9) delete r.b;
+      else r.b = pos(cb.b);
+    }
+    if (!info[cb.barra]!.fijas) {
+      r.qa = escala(cb.qa, 1 / k);
+      if (cb.qb) r.qb = escala(cb.qb, 1 / k);
+    }
+    return r;
+  };
+  const cargaLamina = (cl: CargaLamina): CargaLamina => {
+    if (cl.tipo !== "superficie") return cl;
+    const k = razonArea(cl.lamina);
+    if (k === 1) return cl;
+    const q = cl.q as Vec3 | readonly Vec3[];
+    return { ...cl, q: (typeof q[0] === "number" ? escala(q as Vec3, k) : (q as readonly Vec3[]).map((v) => escala(v, k))) as typeof cl.q };
+  };
+  const casos: CasoCarga[] = m.casos.map((c) => ({
+    ...c,
+    ...(c.barras ? { barras: c.barras.map(cargaBarra) } : {}),
+    ...(c.laminas ? { laminas: c.laminas.map(cargaLamina) } : {}),
+  }));
+  return {
+    modelo: { ...m, nudos: m.nudos.map((n, i) => (dz[i] === 0 ? n : { ...n, z: n.z + dz[i]! })), barras, casos },
+    barras: info,
+  };
+}

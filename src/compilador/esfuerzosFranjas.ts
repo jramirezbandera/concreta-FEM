@@ -294,7 +294,8 @@ export class EsfuerzosFranjas {
     let r = this.franjasDe.get(losa);
     if (!r) {
       const l = this.ctx.losaDe.get(losa);
-      this.franjasDe.set(losa, (r = l ? franjasLosa(l.losa, this.ancho, this.desfase) : []));
+      // Fase LI: una losa inclinada no tiene franjas todavía (irán en su plano, con su axil: LI3)
+      this.franjasDe.set(losa, (r = l && !l.plano ? franjasLosa(l.losa, this.ancho, this.desfase) : []));
     }
     return r;
   }

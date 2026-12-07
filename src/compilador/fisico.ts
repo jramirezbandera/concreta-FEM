@@ -314,6 +314,12 @@ export type CargaFisica =
       /** Paño unidireccional (C4): la carga va sobre él entero (o sobre su parte en la zona). */
       pano?: string;
       zona?: readonly Vec2[];
+      /**
+       * Sobre una losa inclinada (fase LI, LI-c): por m² de superficie real ("real": un solado) o de
+       * proyección horizontal ("proyeccion": el uso y la nieve). Por defecto, por la acción de su caso:
+       * Q y S, en proyección; las demás y los casos sin acción, real.
+       */
+      medida?: "real" | "proyeccion";
     }
   | {
       /**
@@ -369,7 +375,17 @@ export type CargaFisica =
 /** Un tramo del borde sin la carga de borde (MA4): un segmento del borde o lo que toca otra losa. */
 export type ExceptoBorde = readonly [Vec2, Vec2] | { junto: string };
 
-/** Losa maciza (C2): una lámina plana en el plano de su planta. */
+/** Un punto del plano de una losa inclinada (fase LI): en planta, con su cota. */
+export interface PuntoPlano {
+  x: number;
+  y: number;
+  /** La planta que da la cota. Por defecto, la de la losa. */
+  planta?: string;
+  /** m sobre la cota de esa planta. Por defecto, 0. */
+  dz?: number;
+}
+
+/** Losa maciza (C2): una lámina plana, en el plano de su planta o, con `plano`, inclinada (fase LI). */
 export interface Losa {
   id: string;
   nombre?: string;
@@ -397,6 +413,15 @@ export interface Losa {
    * apoyo lineal en él (DN-b).
    */
   desnivel?: number;
+  /**
+   * Losa inclinada (fase LI, `docs/fem3d/losas-inclinadas.md`): el plano de su cara superior. Con dos
+   * puntos, la recta que los une es la línea de máxima pendiente (las horizontales del plano son
+   * perpendiculares a ella): un faldón del alero a la cumbrera, o una rampa entre dos plantas. Con
+   * tres, el plano que pasa por ellos. El contorno sigue siendo su proyección en planta y la malla se
+   * hace en planta (LI-b); sus nudos van a la cota del plano y quedan fuera del diafragma rígido
+   * (LI-a). El espesor se mide perpendicular a la losa (LI-e). Sin `desnivel` ni `cimentacion`.
+   */
+  plano?: readonly [PuntoPlano, PuntoPlano] | readonly [PuntoPlano, PuntoPlano, PuntoPlano];
   /**
    * Forjado reticular (C4, D3): la losa es su zona aligerada, de canto total `espesor`, con nervios
    * según el `eje1` y la perpendicular.
