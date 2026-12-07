@@ -926,6 +926,8 @@ const FILAS_TERRENO_ZC = new Set(["bearing", "excentricidad-x", "excentricidad-y
 
 /** A3-18: los largos desde los que se vuelve a buscar, cada tantos puestos de la tabla (20 cm). */
 const PASO_LARGO = 4;
+/** A3-18: cuántos largos mayores se prueban. */
+const ARRANQUES_LARGO = 3;
 /** Largos de la tabla, m: de 0,80 a 40 cada 5 cm. */
 export const LARGOS: readonly number[] = Array.from({ length: Math.round((40 - 0.8) / 0.05) + 1 }, (_, k) => Math.round((0.8 + k * 0.05) * 100) / 100);
 
@@ -1059,12 +1061,14 @@ export function proponerCombinada(D: DemandasCombinada, previa: ZapataCombinada,
   };
   const primera = buscar(minimo);
   if (!("e" in primera)) return primera;
-  // A3-18: con cargas desiguales, la zapata más larga que la mínima puede pedir mucho menos ancho y
-  // canto. Se busca también desde largos mayores (cada 20 cm, hasta 2,4 m más), mientras su volumen
-  // mínimo posible (largo × el ancho y el canto mínimos) no pase del mejor, y se queda la de menos
-  // hormigón (a igualdad, la más corta)
+  // A3-18: con cargas desiguales, la zapata más larga que la mínima puede pedir menos ancho y canto. Se
+  // busca también desde tres largos mayores (cada 20 cm, hasta 60 cm más), mientras su volumen mínimo
+  // posible (largo × el ancho y el canto mínimos) no pase del mejor, y se queda la de menos hormigón (a
+  // igualdad, la más corta). Medido con 12 arranques (hasta 2,4 m más) en siete casos: lo que se gana
+  // más allá del tercero no pasa del 0,2 %, a cuatro veces el coste. Las mejoras no siguen el largo:
+  // parar en cuanto uno sale peor las perdía
   let mejor = primera;
-  for (let iL = minimo.iL + PASO_LARGO; iL < LARGOS.length && iL <= minimo.iL + 12 * PASO_LARGO; iL += PASO_LARGO) {
+  for (let iL = minimo.iL + PASO_LARGO; iL < LARGOS.length && iL <= minimo.iL + ARRANQUES_LARGO * PASO_LARGO; iL += PASO_LARGO) {
     if (!(LARGOS[iL]! * LADOS[minimo.iB]! * CANTOS[minimo.ih]! < volumen(mejor.e) - 1e-9)) break;
     const x = buscar({ ...minimo, iL }, false);
     if ("e" in x && volumen(x.e) < volumen(mejor.e) - 1e-9) mejor = x;
