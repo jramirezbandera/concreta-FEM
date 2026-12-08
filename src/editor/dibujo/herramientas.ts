@@ -125,6 +125,10 @@ export interface EstadoHerramienta {
   extremo?: PuntoModelo;
   /** Forjado: el contorno ya está (en `puntos`) y falta su dirección (un clic en una viga, un muro o un eje). */
   orientar?: boolean;
+  /** Forjado inclinado (LI): el contorno ya está y falta el lado bajo, el alero (un clic en uno de sus lados). */
+  alero?: boolean;
+  /** Forjado inclinado: la dirección ya elegida con un clic, para cuando se dé el alero. */
+  direccion?: number;
 }
 
 export const ESTADO_INICIAL: EstadoHerramienta = { puntos: [] };

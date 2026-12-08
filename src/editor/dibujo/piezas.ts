@@ -13,6 +13,10 @@
  *   es ortogonal), y siempre en un unidireccional, un segundo clic en una viga, un muro, un apoyo
  *   lineal, un eje o un lado del forjado la toma de él (el eje 1 o las viguetas, paralelos); Intro o
  *   el clic derecho dejan la de Propiedades, y Esc anula.
+ *   **La pendiente** (fase LI): con una pendiente en Propiedades, un clic más en el lado bajo del
+ *   forjado (el alero) lo inclina: sube desde ese lado, en perpendicular a él, con esa pendiente, desde
+ *   la cota de la planta más el desnivel (`plano`, como su columna en la tabla). Una losa inclinada no
+ *   pide su dirección: toma la del alero si la de Propiedades no va según él o a 90°.
  * - **Con zunchos** (por defecto, en una losa maciza o reticular y en un hueco de una losa): en el
  *   mismo paso, las vigas de borde de «Vigas de borde» (`vigasBorde.ts`) en los lados que no van sobre
  *   una viga, un muro, un apoyo lineal u otro forjado; en un hueco, sólo en los suyos. Un forjado
@@ -65,8 +69,10 @@ export interface PlantillaForjado {
   nombre?: string;
   /** Canto total (maciza y reticular). */
   espesor?: number;
-  /** Fase DN: desnivel de la cara superior respecto a la cota de la planta, m (negativo, más bajo). */
+  /** Fase DN: desnivel de la cara superior respecto a la cota de la planta, m (negativo, más bajo). Inclinado, el del alero. */
   desnivel?: number;
+  /** Fase LI: pendiente, % (vacío o 0, horizontal); el alero, con un clic tras el contorno. No en una losa de cimentación. */
+  pendiente?: number;
   material?: string;
   pp?: number;
   /** Eje 1 de la losa (nervios de un reticular) o dirección de las viguetas, ° desde +X. */
@@ -285,9 +291,11 @@ function conZunchos(ctx: ContextoHerramienta, op: Operacion, etiqueta: string, l
 // ─── Forjado ────────────────────────────────────────────────────────────────────────────────────
 
 /** El forjado de la plantilla con ese contorno (y la dirección `direccion`, si se da), o por qué no. */
-function forjadoCon(ctx: ContextoHerramienta, contorno: Vec2[], direccion?: number): Paso | string {
+function forjadoCon(ctx: ContextoHerramienta, contorno: Vec2[], direccion?: number, plano?: Losa["plano"]): Paso | string {
   const m = ctx.modelo;
-  const t = { ...(ctx.plantillas.forjado ?? {}), ...(direccion !== undefined ? { direccion } : {}) };
+  const t0 = { ...(ctx.plantillas.forjado ?? {}), ...(direccion !== undefined ? { direccion } : {}) };
+  // Inclinado: la cota va en los puntos del plano (con el desnivel del alero), no en `desnivel`
+  const t = plano ? { ...t0, desnivel: undefined } : t0;
   const tipo = t.tipo ?? "maciza";
   // Que no pise otro forjado: ningún vértice de uno dentro del otro
   for (const q of contorno) {
@@ -311,6 +319,7 @@ function forjadoCon(ctx: ContextoHerramienta, contorno: Vec2[], direccion?: numb
       intereje: t.intereje!,
       seccion: t.seccion!,
       ...(t.desnivel ? { desnivel: t.desnivel } : {}),
+      ...(plano ? { plano } : {}),
       ...(t.pp !== undefined ? { pp: t.pp } : {}),
       ...(t.bovedilla && t.bovedilla !== BOVEDILLA_POR_DEFECTO ? { bovedilla: t.bovedilla } : {}),
     };
@@ -334,7 +343,7 @@ function forjadoCon(ctx: ContextoHerramienta, contorno: Vec2[], direccion?: numb
     cimentacion = { balasto: t.balasto!, ...(positivo(t.kh) ? { horizontal: { kh: t.kh! } } : {}), ...(positivo(t.tensionAdmisible) ? { tensionAdmisible: t.tensionAdmisible! } : {}) };
   }
   const id = idNuevo(m, "L");
-  let losa: Losa = { id, ...(nombre ? { nombre } : {}), planta: ctx.planta, contorno, espesor: t.espesor!, ...(t.desnivel ? { desnivel: t.desnivel } : {}), material: t.material!, ...(t.pp !== undefined ? { pp: t.pp } : {}), ...(t.direccion ? { eje1: t.direccion } : {}), ...(reticular ? { reticular } : {}), ...(cimentacion ? { cimentacion } : {}) };
+  let losa: Losa = { id, ...(nombre ? { nombre } : {}), planta: ctx.planta, contorno, espesor: t.espesor!, ...(t.desnivel ? { desnivel: t.desnivel } : {}), ...(plano ? { plano } : {}), material: t.material!, ...(t.pp !== undefined ? { pp: t.pp } : {}), ...(t.direccion ? { eje1: t.direccion } : {}), ...(reticular ? { reticular } : {}), ...(cimentacion ? { cimentacion } : {}) };
   let etiqueta = `Forjado ${id} (${tipo})`;
   // AC-e: los ábacos según las luces, en la misma losa (sin pilares, se avisa: AC-d pedirá uno en cada uno)
   let avisoAbacos: string | null = null;
@@ -420,12 +429,79 @@ export function tramoDireccion(ctx: ContextoHerramienta, contorno: readonly Vec2
   return (mejor as { s: [Vec2, Vec2] } | null)?.s ?? null;
 }
 
-/** El contorno ya está: el forjado, o el paso que pide su dirección. */
+// ─── La pendiente (LI) ──────────────────────────────────────────────────────────────────────────
+
+/** La pendiente de la plantilla (en tanto por uno), si el forjado sale inclinado; 0 si no. */
+function pendienteForjado(ctx: ContextoHerramienta): number {
+  const t = ctx.plantillas.forjado ?? {};
+  return (t.tipo ?? "maciza") !== "cimentacion" && t.pendiente !== undefined && t.pendiente > 0 ? t.pendiente / 100 : 0;
+}
+
+/** El lado del contorno más cercano a q: el alero que se elegiría con un clic ahí. */
+export function ladoAlero(contorno: readonly Vec2[], q: Vec2): [Vec2, Vec2] {
+  let mejor: { s: [Vec2, Vec2]; d: number } | null = null;
+  for (let i = 0, j = contorno.length - 1; i < contorno.length; j = i++) {
+    const d = distTramo(q, contorno[j]!, contorno[i]!).d;
+    if (!mejor || d < mejor.d) mejor = { s: [contorno[j]!, contorno[i]!], d };
+  }
+  return mejor!.s;
+}
+
+/**
+ * El plano de un forjado que sube desde el alero ab, en perpendicular a él, con la pendiente p (en
+ * tanto por uno), desde la cota de la planta más `dz0`; y hasta dónde llega (h, la distancia del
+ * vértice más alejado a la recta del alero). Con el alero según X o según Y, dos puntos de la línea de
+ * máxima pendiente con los números del contorno; si no, el alero y el vértice más alejado (tres puntos).
+ */
+export function planoDesdeAlero(contorno: readonly Vec2[], a: Vec2, b: Vec2, p: number, dz0 = 0): { plano: NonNullable<Losa["plano"]>; h: number; arriba: Vec2 } {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  let n: Vec2 = a[1] === b[1] ? [0, 1] : a[0] === b[0] ? [1, 0] : [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+  let h = 0;
+  let v: Vec2 = a;
+  for (const q of contorno) {
+    const d = (q[0] - a[0]) * n[0] + (q[1] - a[1]) * n[1];
+    if (Math.abs(d) > Math.abs(h)) [h, v] = [d, q];
+  }
+  if (h < 0) [n, h] = [[-n[0], -n[1]], -h];
+  const r = (x: number) => Math.round(x * 1e9) / 1e9 + 0;
+  const z = (x: number) => (r(x) ? { dz: r(x) } : {});
+  if (n[0] === 0 || n[1] === 0) {
+    const arriba: Vec2 = [r(a[0] + n[0] * h), r(a[1] + n[1] * h)];
+    return { plano: [{ x: a[0], y: a[1], ...z(dz0) }, { x: arriba[0], y: arriba[1], ...z(dz0 + p * h) }], h, arriba };
+  }
+  return { plano: [{ x: a[0], y: a[1], ...z(dz0) }, { x: b[0], y: b[1], ...z(dz0) }, { x: v[0], y: v[1], ...z(dz0 + p * h) }], h, arriba: v };
+}
+
+/** ¿Va `direccion` según el tramo ab o a 90° de él? */
+function segunTramo(direccion: number, a: Vec2, b: Vec2): boolean {
+  const d = (((anguloTramo(a, b) - direccion) % 90) + 90) % 90;
+  return Math.min(d, 90 - d) <= 1e-6;
+}
+
+/** El forjado inclinado con el alero ab (y la dirección elegida antes, si la hay), o por qué no. */
+function forjadoConAlero(ctx: ContextoHerramienta, contorno: Vec2[], a: Vec2, b: Vec2, elegida?: number): Paso | string {
+  const t = ctx.plantillas.forjado ?? {};
+  const tipo = t.tipo ?? "maciza";
+  let direccion = elegida ?? t.direccion ?? 0;
+  if (!segunTramo(direccion, a, b)) {
+    // Una losa toma la del alero (su eje 1 tiene que ir según la pendiente o según la horizontal); las viguetas, no
+    if (tipo === "unidireccional") return `Las viguetas (${num(direccion)}°) tienen que ir según la pendiente o según el alero (${num(anguloTramo(a, b))}°): elija otro lado, o Esc y otra dirección.`;
+    direccion = anguloTramo(a, b);
+  }
+  const { plano } = planoDesdeAlero(contorno, a, b, pendienteForjado(ctx), t.desnivel ?? 0);
+  return forjadoCon(ctx, contorno, direccion, plano);
+}
+
+/** El contorno ya está: el forjado, o el paso que pide su dirección o su alero. */
 function conContorno(e: EstadoHerramienta, ctx: ContextoHerramienta, contorno: Vec2[]): Paso {
   // Lo que falte en Propiedades se dice ya, no tras el segundo clic
   const r = forjadoCon(ctx, contorno);
-  if (typeof r === "string" || !pideDireccion(ctx, contorno)) return comoPaso(e, r);
-  return { estado: { puntos: contorno.map((p) => ({ p })), orientar: true } };
+  if (typeof r === "string") return comoPaso(e, r);
+  const inclinado = pendienteForjado(ctx) > 0;
+  // Una losa inclinada no pide la dirección: la toma del alero si hace falta (un unidireccional, sí)
+  if (pideDireccion(ctx, contorno) && (!inclinado || (ctx.plantillas.forjado?.tipo ?? "maciza") === "unidireccional")) return { estado: { puntos: contorno.map((p) => ({ p })), orientar: true } };
+  if (inclinado) return { estado: { puntos: contorno.map((p) => ({ p })), alero: true } };
+  return r;
 }
 
 function pasoForjado(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta): Paso {
@@ -434,11 +510,20 @@ function pasoForjado(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta)
     const contorno = e.puntos.map((x) => x.p);
     if (ev.tipo === "retroceso") return { estado: ESTADO_INICIAL };
     // Intro o el clic derecho: la de Propiedades
-    if (ev.tipo === "terminar") return comoPaso(e, forjadoCon(ctx, contorno));
+    // Inclinado, falta aún el alero
+    const seguir = (direccion: number | undefined): Paso => (pendienteForjado(ctx) > 0 ? { estado: { puntos: e.puntos, alero: true, ...(direccion !== undefined ? { direccion } : {}) } } : comoPaso(e, forjadoCon(ctx, contorno, direccion)));
+    if (ev.tipo === "terminar") return seguir(undefined);
     if (ev.tipo !== "punto") return { estado: e };
     const s = tramoDireccion(ctx, contorno, ev.cursor ?? ev.p, ev.radio ?? 0);
     if (!s) return { estado: e, error: `Ahí no hay ninguna viga, muro, eje ni lado del forjado: haga clic encima de uno (o Intro para dejar ${num(t.direccion ?? 0)}°).` };
-    return comoPaso(e, forjadoCon(ctx, contorno, anguloTramo(s[0], s[1])));
+    return seguir(anguloTramo(s[0], s[1]));
+  }
+  if (e.alero) {
+    const contorno = e.puntos.map((x) => x.p);
+    if (ev.tipo === "retroceso") return { estado: ESTADO_INICIAL };
+    if (ev.tipo !== "punto") return { estado: e };
+    const [a, b] = ladoAlero(contorno, ev.cursor ?? ev.p);
+    return comoPaso(e, forjadoConAlero(ctx, contorno, a, b, e.direccion));
   }
   if ((t.modo ?? "recuadro") === "recuadro") {
     if (ev.tipo !== "punto") return { estado: e };
@@ -671,6 +756,26 @@ export function borradorPieza(h: NombrePieza, e: EstadoHerramienta, cursor: Vec2
           [c[0] + l * d[0], c[1] + l * d[1]],
         ]);
       }
+    } else if (e.alero) {
+      // El contorno, el lado bajo el cursor y una flecha hacia donde sube, por el centro del alero
+      const contorno = e.puntos.map((x) => x.p);
+      r.puntos.length = 0;
+      r.anillos.push(contorno);
+      const q = crudo ?? cursor;
+      if (q) {
+        const [a, b] = ladoAlero(contorno, q);
+        const { arriba } = planoDesdeAlero(contorno, a, b, 1);
+        r.lineas.push([a, b]);
+        const m0: Vec2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const n: Vec2 = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+        const h = (arriba[0] - a[0]) * n[0] + (arriba[1] - a[1]) * n[1];
+        const [u, k]: [Vec2, number] = [h < 0 ? [-n[0], -n[1]] : n, Math.abs(h) * 0.8];
+        const punta: Vec2 = [m0[0] + u[0] * k, m0[1] + u[1] * k];
+        const ala = Math.min(k * 0.15, 0.6);
+        r.lineas.push([m0, punta]);
+        r.lineas.push([[punta[0] - u[0] * ala - u[1] * ala * 0.6, punta[1] - u[1] * ala + u[0] * ala * 0.6], punta, [punta[0] - u[0] * ala + u[1] * ala * 0.6, punta[1] - u[1] * ala - u[0] * ala * 0.6]]);
+      }
     } else if ((ctx.plantillas.forjado?.modo ?? "recuadro") === "recuadro") {
       const q = crudo ?? cursor;
       const c = q ? recuadroPara(ctx, q) : null;
@@ -705,6 +810,7 @@ export function ayudaPieza(h: NombrePieza, e: EstadoHerramienta, t: Plantillas, 
   const n = e.puntos.length;
   switch (h) {
     case "forjado":
+      if (e.alero) return `Forjado: un clic en su lado bajo (el alero): sube desde él, en perpendicular, al ${num(t.forjado?.pendiente ?? 0)} %. Retroceso vuelve a empezar; Esc anula.`;
       if (e.orientar)
         return `Forjado: un clic en una viga, un muro, un eje o un lado del forjado para su dirección (${(t.forjado?.tipo ?? "maciza") === "unidireccional" ? "las viguetas, paralelas a él" : (t.forjado?.tipo ?? "maciza") === "reticular" ? "los nervios, paralelos y perpendiculares a él" : "el eje 1, paralelo a él"}). Intro o clic derecho deja ${num(t.forjado?.direccion ?? 0)}°; Esc anula.`;
       if ((t.forjado?.modo ?? "recuadro") === "recuadro") return "Forjado: un clic dentro de un recuadro cerrado por vigas, muros o bordes (o polígono, en Propiedades). Esc vuelve a Elegir.";
