@@ -1,18 +1,24 @@
 /**
- * Resultados · Muros (fase MU2, `docs/fem3d/muros.md` §4.2). En planta, los muros que llegan a la planta
- * coloreados por una magnitud de sus franjas de 1 m (la armadura vertical u horizontal de cada cara,
- * la compresión o el cortante); en el alzado, el muro elegido desarrollado con sus franjas, y un clic
- * en una da sus estaciones. En el panel inferior, sus franjas, machones, dinteles y la base por
+ * Resultados · Muros (fase MU2, `docs/fem3d/muros.md` §4.2 y §9.3). Lo que se colorea: una magnitud de
+ * las franjas de 1 m (la armadura vertical u horizontal de cada cara, la compresión o el cortante) o
+ * un esfuerzo de los muros (M11…F12, los mapas de Losas). En planta, los muros que llegan a la planta;
+ * en el alzado, por un eje (los muros de ese plano en su sitio) o el muro elegido desarrollado, con sus
+ * esquinas y los ejes que lo cruzan, y un clic en una franja da sus estaciones; en el 3D, todos los
+ * muros o los de una planta. En el panel inferior, sus franjas, machones, dinteles y la base por
  * ventanas de 1 m. Todo de las consultas de `fem consultar muro` y `fem render --vista muro-…`.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Vec2 } from "../../../src/agente/render/escena.ts";
 import { direccionMagnitud, MAGNITUDES_MURO, NOMBRES_MAGNITUD_MURO, UNIDAD_MAGNITUD_MURO, type MagnitudMuro } from "../../../src/agente/render/muro.ts";
 import type { DemandaMuro, EsfuerzosCorteMuro, FranjaMuroConsulta, ValorComb } from "../../../src/agente/muros.ts";
 import type { Eleccion } from "../../../src/visor/escena.ts";
 import type { DatosMuro, FranjaDesarrollada } from "../../../src/visor/muros.ts";
 import type { EleccionCombinaciones } from "../../../src/visor/sesion.ts";
-import { Chip, Desplegable, Disposicion, Separador } from "../armazon/Disposicion.tsx";
+import { DECIMALES_CAMPO, UNIDADES_CAMPO, type Envolvente } from "../../../src/agente/render/resultados.ts";
+import type { MagnitudVistaMuro } from "../../../src/visor/muros.ts";
+import { CAMPOS_MURO, CORTO_CAMPO_MURO, esCampoMuro, QUE_CAMPO_MURO } from "../../../src/visor/murosCampos.ts";
+import type { MurosFranjas3D } from "../../../src/visor/murosFranjas.ts";
+import { Chip, Desplegable, Disposicion, Segmentado, Separador } from "../armazon/Disposicion.tsx";
 import { Situacion } from "../armazon/Situacion.tsx";
 import { usePaneles } from "../armazon/paneles.ts";
 import { IcMuro } from "../armazon/iconos.tsx";
@@ -24,10 +30,25 @@ import { useVisor } from "../contexto.ts";
 import { fmt, plural } from "../fmt.ts";
 import { sinObsoleto, usePedido } from "../sesion/usePedido.ts";
 import { BarraVistas } from "../vistas/BarraVistas.tsx";
-import { useVistas, vistasDe } from "../vistas/estado.ts";
-import { Fuente2D, ZonaVistas } from "../vistas/Zona.tsx";
+import { useVistas, vistasDe, type EstadoVista } from "../vistas/estado.ts";
+import { useSonda } from "../vistas/sonda.ts";
+import { Fuente2D, Fuente3DModelo, FuenteEscena, planoAlzado, ZonaVistas, type SondaObjetivo } from "../vistas/Zona.tsx";
+import { ENVOLVENTES, TresDLosas, textoValor } from "./Losas.tsx";
 
-const MAGNITUDES = MAGNITUDES_MURO.map((id) => ({ id, nombre: NOMBRES_MAGNITUD_MURO[id], title: `${NOMBRES_MAGNITUD_MURO[id]} (${UNIDAD_MAGNITUD_MURO[id]}): el mayor de cada franja de 1 m en las combinaciones` }));
+const MAGNITUDES: { id: MagnitudVistaMuro; nombre: string; title: string; grupo: string }[] = [
+  ...MAGNITUDES_MURO.map((id) => ({ id, nombre: NOMBRES_MAGNITUD_MURO[id], title: `${NOMBRES_MAGNITUD_MURO[id]} (${UNIDAD_MAGNITUD_MURO[id]}): el mayor de cada franja de 1 m en las combinaciones`, grupo: "Armado, por franjas de 1 m" })),
+  ...CAMPOS_MURO.map((id) => ({ id, nombre: `${CORTO_CAMPO_MURO[id]} · ${QUE_CAMPO_MURO[id]}`, title: `${CORTO_CAMPO_MURO[id]} (${UNIDADES_CAMPO[id]}): ${QUE_CAMPO_MURO[id]}, el mapa de los muros en sus ejes (1 a lo largo, 2 hacia arriba, 3 a su derecha)`, grupo: "Esfuerzos" })),
+];
+
+/** El nombre y la unidad de lo que se colorea. */
+const nombreMagnitud = (m: MagnitudVistaMuro) => (esCampoMuro(m) ? `${CORTO_CAMPO_MURO[m]} · ${QUE_CAMPO_MURO[m]}` : NOMBRES_MAGNITUD_MURO[m]);
+const unidadMagnitud = (m: MagnitudVistaMuro) => (esCampoMuro(m) ? UNIDADES_CAMPO[m] : UNIDAD_MAGNITUD_MURO[m]);
+
+type ModoAlzadoMuros = "ejes" | "desarrollado";
+const MODOS_ALZADO: { id: ModoAlzadoMuros; nombre: string; title: string }[] = [
+  { id: "ejes", nombre: "Por ejes", title: "Los muros del plano del eje, cada uno en su sitio (el eje se elige en la cabecera de la vista)" },
+  { id: "desarrollado", nombre: "Desarrollado", title: "El muro elegido con sus tramos uno detrás de otro: cada esquina, una línea continua; los ejes que lo cruzan, con su burbuja" },
+];
 
 const NOTA_CARAS = "La cara izquierda es la de la izquierda yendo del primer punto del muro al último; mx > 0 tracciona la cara izquierda. Wood–Armer por cara, en cada estación.";
 
@@ -60,9 +81,9 @@ function demandaMagnitud(f: FranjaMuroConsulta, m: MagnitudMuro): DemandaMuro | 
 }
 
 /** Los muros de una planta coloreados: un clic elige el muro. */
-function PlantaMuros({ planta, magnitud, eleccion, id }: { planta: string; magnitud: MagnitudMuro; eleccion: EleccionCombinaciones; id: string | null }) {
+function PlantaMuros({ planta, magnitud, eleccion, envolvente, id }: { planta: string; magnitud: MagnitudVistaMuro; eleccion: EleccionCombinaciones; envolvente: Envolvente | undefined; id: string | null }) {
   const { proyecto, setSeleccion } = useVisor();
-  const d = usePedido(proyecto.cliente, proyecto.desactualizado ? null : { tipo: "muros", planta, magnitud, combinaciones: eleccion });
+  const d = usePedido(proyecto.cliente, proyecto.desactualizado ? null : { tipo: "muros", planta, magnitud, combinaciones: eleccion, ...(envolvente ? { envolvente } : {}) });
   const filas = d.datos?.filas;
   const clic = async (p: Vec2, radio: number) => {
     if (!proyecto.cliente || !filas) return;
@@ -73,29 +94,30 @@ function PlantaMuros({ planta, magnitud, eleccion, id }: { planta: string; magni
     setSeleccion(o && filas.some((f) => f.id === o) ? o : null);
   };
   const resaltado = usePedido(proyecto.cliente, id && filas?.some((f) => f.id === id) ? { tipo: "elegir", fuente: { tipo: "planta", planta, vista: { vista: "modelo" } }, punto: null, radio: 0, objetos: [id] } : null);
-  const aviso = proyecto.desactualizado ? <AvisoDesactualizado /> : d.diagnosticos ? <Aviso tono="fail">{d.diagnosticos.map((x) => x.mensaje).join(" ")}</Aviso> : filas && filas.length === 0 ? <Aviso>No llega ningún muro a {planta}.</Aviso> : !d.datos && d.cargando ? <Aviso>Cortando las franjas de los muros…</Aviso> : null;
+  const aviso = proyecto.desactualizado ? <AvisoDesactualizado /> : d.diagnosticos ? <Aviso tono="fail">{d.diagnosticos.map((x) => x.mensaje).join(" ")}</Aviso> : filas && filas.length === 0 ? <Aviso>No llega ningún muro a {planta}.</Aviso> : !d.datos && d.cargando ? <Aviso>{esCampoMuro(magnitud) ? "Suavizando los campos de los muros…" : "Cortando las franjas de los muros…"}</Aviso> : null;
   return <Fuente2D escena={proyecto.desactualizado ? null : (d.datos?.escena ?? null)} resaltado={resaltado.datos?.objeto === id ? resaltado.datos : null} eventos={{ clic: (p, r) => void clic(p, r) }} aviso={aviso} cargando={d.cargando} />;
 }
 
 /** El muro elegido, desarrollado: un clic en una franja la elige. */
-function Desarrollado({ d, cargando, diagnosticos, magnitud, franja, setFranja, id }: { d: DatosMuro | null; cargando: boolean; diagnosticos: { mensaje: string }[] | null; magnitud: MagnitudMuro; franja: string | null; setFranja: (f: string | null) => void; id: string | null }) {
+function Desarrollado({ d, cargando, diagnosticos, magnitud, franja, setFranja, id }: { d: DatosMuro | null; cargando: boolean; diagnosticos: { mensaje: string }[] | null; magnitud: MagnitudVistaMuro; franja: string | null; setFranja: (f: string | null) => void; id: string | null }) {
   const { proyecto } = useVisor();
-  const dir = direccionMagnitud(magnitud);
+  const campo = esCampoMuro(magnitud);
+  const dir = campo ? "vertical" : direccionMagnitud(magnitud);
   const elegida = d?.franjas.find((f) => f.id === franja) ?? null;
   const resaltado = useMemo(() => (elegida ? resaltadoFranja(elegida) : null), [elegida]);
   const valores = useMemo(() => new Map((d?.consulta.franjas ?? []).map((f) => [f.id, f])), [d]);
-  const u = UNIDAD_MAGNITUD_MURO[magnitud];
-  const sonda = d
+  const u = unidadMagnitud(magnitud);
+  const sonda = d && !campo
     ? ({ p }: { p: Vec2 }) => {
         const f = franjaEn(d.franjas, p, dir);
         if (!f) return null;
         const v = valores.get(f.id);
-        const m = v ? demandaMagnitud(v, magnitud) : null;
+        const m = v ? demandaMagnitud(v, magnitud as MagnitudMuro) : null;
         return [f.id, m ? `${fmt(m.v, 1)} ${u} · ${m.comb} (en ${fmt(m.l, 2)} m)` : "sin demanda"];
       }
     : null;
   if (!id) return <Vacio titulo="Elija un muro">En la planta o en la tabla, para verlo desarrollado con sus franjas.</Vacio>;
-  const aviso = proyecto.desactualizado ? <AvisoDesactualizado /> : diagnosticos ? <Aviso tono="fail">{diagnosticos.map((x) => x.mensaje).join(" ")}</Aviso> : !d && cargando ? <Aviso>Cortando las franjas de {id}…</Aviso> : null;
+  const aviso = proyecto.desactualizado ? <AvisoDesactualizado /> : diagnosticos ? <Aviso tono="fail">{diagnosticos.map((x) => x.mensaje).join(" ")}</Aviso> : !d && cargando ? <Aviso>{campo ? `Suavizando los campos de ${id}…` : `Cortando las franjas de ${id}…`}</Aviso> : null;
   return (
     <Fuente2D
       escena={proyecto.desactualizado ? null : (d?.escena ?? null)}
@@ -400,20 +422,46 @@ function DetalleFranja({ id, eleccion }: { id: string; eleccion: EleccionCombina
   );
 }
 
+/** Las franjas de los muros en un 3D (§9.3): las de los muros de la planta de su cabecera, o todas; bajo el cursor, la franja y su valor. */
+function TresDMuros({ planta, magnitud, eleccion }: { planta: string | null; magnitud: MagnitudMuro; eleccion: EleccionCombinaciones }) {
+  const { proyecto } = useVisor();
+  const d = usePedido(proyecto.cliente, proyecto.desactualizado ? null : { tipo: "muros3d", magnitud, combinaciones: eleccion, planta });
+  const datos: MurosFranjas3D | null = proyecto.desactualizado ? null : (d.datos ?? null);
+  const aviso = proyecto.desactualizado ? <AvisoDesactualizado /> : d.diagnosticos ? <Aviso tono="fail">{d.diagnosticos.map((x) => x.mensaje).join(" ")}</Aviso> : !datos && d.cargando ? <Aviso>Cortando las franjas de los muros…</Aviso> : null;
+  const u = UNIDAD_MAGNITUD_MURO[magnitud];
+  const { alPasar, sonda } = useSonda(
+    datos
+      ? async (o) => {
+          if (o.tipo !== "lamina") return null;
+          const c = datos.celdas[o.lamina];
+          return c ? [`${fmt(c.v, 1)} ${u}`, `${c.franja} · ${c.comb || "sin demanda"} (estación en ${fmt(c.l, 2)} m)`] : null;
+        }
+      : null,
+    JSON.stringify([planta, magnitud, eleccion, datos?.celdas.length ?? 0]),
+  );
+  return <Fuente3DModelo resultados={{ isovalores: datos, leyenda: datos, aviso, cargando: d.cargando, alPasar, sonda }} />;
+}
+
 export function ModoMuros() {
   const { proyecto, planta, setPlanta, seleccion, setSeleccion } = useVisor();
   const pan = usePaneles("resultados:muros", { nav: false, props: true, dock: true, pestana: "franjas" });
   const vistas = useVistas();
   const e = proyecto.estado!;
   const [eleccion, setEleccion] = useState<EleccionCombinaciones>({ tipo: "defecto" });
-  const [magnitud, setMagnitud] = useState<MagnitudMuro>("vertical-derecha");
+  const [magnitud, setMagnitud] = useState<MagnitudVistaMuro>("vertical-derecha");
+  const [envolvente, setEnvolvente] = useState<Envolvente>("max");
+  const [modoAlzado, setModoAlzado] = useState<ModoAlzadoMuros>("ejes");
   const [franja, setFranja] = useState<string | null>(null);
+  const campo = esCampoMuro(magnitud) ? magnitud : null;
   const muros = proyecto.edicion?.proyecto.modelo.muros ?? [];
   const id = seleccion && muros.some((w) => w.id === seleccion) ? seleccion : null;
-  const plantaMuros = usePedido(proyecto.cliente, planta && !proyecto.desactualizado ? { tipo: "muros", planta, magnitud, combinaciones: eleccion } : null);
-  const d = usePedido(proyecto.cliente, id && !proyecto.desactualizado ? { tipo: "muro", id, magnitud, combinaciones: eleccion } : null);
+  const env = campo ? envolvente : undefined;
+  const plantaMuros = usePedido(proyecto.cliente, planta && !proyecto.desactualizado ? { tipo: "muros", planta, magnitud, combinaciones: eleccion, ...(env ? { envolvente: env } : {}) } : null);
+  const d = usePedido(proyecto.cliente, id && !proyecto.desactualizado ? { tipo: "muro", id, magnitud, combinaciones: eleccion, ...(env ? { envolvente: env } : {}) } : null);
   const datos = d.datos?.consulta.muro === id ? d.datos : null;
   useEffect(() => setFranja((f) => (f && id && f.startsWith(`${id}:`) ? f : null)), [id]);
+  // La envolvente sólo cuenta con varias combinaciones
+  const varias = plantaMuros.datos ? plantaMuros.datos.combinaciones.nombres.length > 1 : eleccion.tipo === "defecto" || eleccion.tipo === "situaciones";
 
   // Al entrar, una planta a la vista; si no llega ningún muro a la activa, la primera a la que llegan
   useEffect(() => {
@@ -427,8 +475,8 @@ export function ModoMuros() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sólo cuando llegan las plantas
   }, [plantas?.join("|")]);
 
-  /** El desarrollado, en la vista de alzado que haya o en una segunda vista. */
-  const verDesarrollado = () => {
+  /** Un alzado a la vista: en la vista de alzado que haya o en una segunda vista. */
+  const verAlzado = () => {
     const n = vistasDe(vistas.disposicion);
     const i = vistas.vistas.slice(0, n).findIndex((v) => v.tipo === "alzado");
     if (i >= 0) return;
@@ -437,42 +485,89 @@ export function ModoMuros() {
       vistas.poner(1, { tipo: "alzado" });
     } else vistas.poner(n - 1, { tipo: "alzado" });
   };
-  // Elegir un muro lo enseña desarrollado (el dibujo manda)
+  // Elegir un muro lo enseña en el alzado (el dibujo manda): por ejes, el del eje de su tramo más largo
   useEffect(() => {
-    if (id) verDesarrollado();
+    if (id) verAlzado();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- al cambiar de muro
   }, [id]);
+  const ejeAbierto = useRef<string | null>(null);
+  useEffect(() => {
+    if (!datos || modoAlzado !== "ejes" || ejeAbierto.current === datos.consulta.muro) return;
+    ejeAbierto.current = datos.consulta.muro;
+    // En el alzado que ya hay (activo o no; `abrirAlzado` haría de la planta otro alzado)
+    const eje = datos.ejePrincipal;
+    if (!eje) return;
+    const n = vistasDe(vistas.disposicion);
+    const i = vistas.vistas.slice(0, n).findIndex((v) => v.tipo === "alzado");
+    if (i >= 0) vistas.poner(i, { eje });
+    else vistas.abrirAlzado(eje);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- cuando llega el muro elegido
+  }, [datos?.consulta.muro, modoAlzado]);
 
+  const nombre = nombreMagnitud(magnitud);
+  const u = unidadMagnitud(magnitud);
+  const textoEnv = envolvente === "max" ? "envolvente máxima" : "envolvente mínima";
   const herramientas = (
     <>
       <BarraModos />
       <Separador />
       <ComboCombinaciones estado={e} valor={eleccion} onCambio={setEleccion} proposito="esfuerzos" />
+      {campo && varias && <Segmentado etiqueta="Envolvente" opciones={ENVOLVENTES(campo)} valor={envolvente} onCambio={setEnvolvente} />}
       <Desplegable etiqueta="Magnitud de los muros" valor={magnitud} onCambio={setMagnitud} opciones={MAGNITUDES} />
       <Separador />
       <BarraVistas />
     </>
   );
 
+  // En el alzado por ejes con un esfuerzo, el valor de la lámina bajo el cursor (como en Losas)
+  const sondaCampo: SondaObjetivo = async (o, esc) => {
+    const cliente = proyecto.cliente;
+    const m = esc?.mapa;
+    if (!cliente || !campo || o.tipo !== "lamina" || !m) return null;
+    const r = await sinObsoleto(cliente.pedir({ tipo: "valor-lamina", campo, combinaciones: eleccion, ...(m.envolvente ? { envolvente: m.envolvente } : { nombre: m.combinacion ?? "" }), lamina: o.lamina, punto: o.p }));
+    const v = r?.ok ? (r.valor as { valor: number; unidad: string; objeto: string; planta: string; comb: string } | null) : null;
+    return v ? [textoValor(campo, v.valor, DECIMALES_CAMPO[campo], v.unidad), `${v.objeto} · ${v.planta} · ${v.comb}`] : r ? ["sin mapa"] : null;
+  };
+  const chip = (
+    <Chip acento>
+      {nombre} · {u}
+      {campo && varias && ` · ${textoEnv}`}
+    </Chip>
+  );
   const vista = (
     <ZonaVistas
       fuentes={{
         dibuja: "Los muros",
-        planta: (v) => (v.planta ? <PlantaMuros planta={v.planta} magnitud={magnitud} eleccion={eleccion} id={id} /> : null),
-        cabeceraPlanta: () => <Chip acento>{NOMBRES_MAGNITUD_MURO[magnitud]}</Chip>,
-        alzado: () => <Desarrollado d={datos} cargando={d.cargando} diagnosticos={d.diagnosticos ?? null} magnitud={magnitud} franja={franja} setFranja={setFranja} id={id} />,
-        cabeceraAlzado: () => <Chip acento>{id ? `${id} desarrollado · ${NOMBRES_MAGNITUD_MURO[magnitud]}` : "Muro desarrollado"}</Chip>,
-        alzadoPropio: true,
+        planta: (v) => (v.planta ? <PlantaMuros planta={v.planta} magnitud={magnitud} eleccion={eleccion} envolvente={env} id={id} /> : null),
+        cabeceraPlanta: () => chip,
+        alzado: (v: EstadoVista) =>
+          modoAlzado === "desarrollado" ? (
+            <Desarrollado d={datos} cargando={d.cargando} diagnosticos={d.diagnosticos ?? null} magnitud={magnitud} franja={franja} setFranja={setFranja} id={id} />
+          ) : (
+            <FuenteEscena fuente={v.eje ? { tipo: "alzado", plano: planoAlzado(v.eje, v), muros: campo ? { campo, combinaciones: eleccion, ...(env ? { envolvente: env } : {}) } : { magnitud: magnitud as MagnitudMuro, combinaciones: eleccion } } : null} elegibles={["muro"]} {...(campo ? { sonda: sondaCampo } : {})} />
+          ),
+        cabeceraAlzado: () => (
+          <>
+            <Segmentado etiqueta="Alzado de los muros" opciones={MODOS_ALZADO} valor={modoAlzado} onCambio={setModoAlzado} />
+            <Chip acento>
+              {modoAlzado === "desarrollado" ? (id ? `${id} desarrollado · ` : "Muro desarrollado · ") : ""}
+              {nombre} · {u}
+              {campo && varias && ` · ${textoEnv}`}
+            </Chip>
+          </>
+        ),
+        alzadoPropio: modoAlzado === "desarrollado",
+        tresD: (v) => (campo ? <TresDLosas planta={v.planta} campo={campo} eleccion={eleccion} escala={undefined} envolvente={envolvente} superficies="muros" dec={DECIMALES_CAMPO[campo]} /> : <TresDMuros planta={v.planta} magnitud={magnitud as MagnitudMuro} eleccion={eleccion} />),
+        cabecera3D: () => chip,
         elegibles: ["muro"],
       }}
     />
   );
 
   const filas = plantaMuros.datos?.filas ?? [];
-  const u = UNIDAD_MAGNITUD_MURO[magnitud];
   const propiedades = (
     <>
-      <Cabecera icono={IcMuro} tipo={`Muros · ${planta ?? "—"}`} titulo={id ?? plural(filas.length, "muro")} mono={!!id} detalle={id ? "Desarrollado en el alzado; sus franjas, machones y base, abajo." : "Elija un muro para verlo desarrollado."} />
+      <Cabecera icono={IcMuro} tipo={`Muros · ${planta ?? "—"}`} titulo={id ?? plural(filas.length, "muro")} mono={!!id} detalle={id ? (modoAlzado === "ejes" ? "En el alzado de su eje (o desarrollado, en la cabecera del alzado); sus franjas, machones y base, abajo." : "Desarrollado en el alzado; sus franjas, machones y base, abajo.") : "Elija un muro para verlo en el alzado."} />
       <Seccion titulo={`Muros en ${planta ?? "—"}`} valor={filas.length}>
         {filas.map((f) => (
           <div key={f.id} className={`fila clic ${f.id === id ? "font-medium" : ""}`} {...filaElegible(() => setSeleccion(f.id), f.id === id)}>
@@ -486,7 +581,7 @@ export function ModoMuros() {
             <span className="v">{f.maximo ? `${fmt(f.maximo.v, 1)} ${u}` : "—"}</span>
           </div>
         ))}
-        <p className="nota">El mayor de cada muro en «{NOMBRES_MAGNITUD_MURO[magnitud].toLowerCase()}». {NOTA_CARAS}</p>
+        <p className="nota">{campo ? `El extremo de cada muro en ${CORTO_CAMPO_MURO[campo]} (${QUE_CAMPO_MURO[campo]}). Ejes del muro: 1 a lo largo desde su primer punto, 2 hacia arriba y 3 a su derecha; un momento positivo tracciona la cara izquierda.` : `El mayor de cada muro en «${NOMBRES_MAGNITUD_MURO[magnitud as MagnitudMuro].toLowerCase()}». ${NOTA_CARAS}`}</p>
       </Seccion>
       {franja && <DetalleFranja id={franja} eleccion={eleccion} />}
     </>

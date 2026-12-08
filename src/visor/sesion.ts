@@ -22,6 +22,8 @@ import { vistaArmadoBarras, type CaraDibujada } from "./armadoPlanta.ts";
 import { vistaComprobacion, type ObraZapatas, type TipoComprobacion } from "./comprobaciones.ts";
 import { vistaAlzadoComprobacion } from "./comprobacionVistas.ts";
 import { laminaMuroEn, vistaAlzadoMuros, vistaAlzadoPilares } from "./alzadoResultados.ts";
+import { vistaAlzadoMurosFranjas } from "./murosFranjas.ts";
+import type { MagnitudMuro } from "../agente/render/muro.ts";
 import { canonico3D, tramosEspacio } from "../agente/render/diagramas.ts";
 import { conjuntoCombinaciones, seleccionPorDefecto, type ConjuntoCombinaciones, type Proposito } from "../agente/combinaciones.ts";
 import { resumen, type Resumen } from "../agente/consultas.ts";
@@ -139,13 +141,18 @@ export interface PilaresAlzado {
   combinaciones: EleccionCombinaciones;
 }
 
-/** VC4: el mapa de un campo en los muros del plano de un alzado (el del 3D de Losas). */
-export interface MurosAlzado {
-  campo: Campo;
-  combinaciones: EleccionCombinaciones;
-  escala?: EscalaMapa;
-  envolvente?: Envolvente;
-}
+/**
+ * VC4: el mapa de un campo en los muros del plano de un alzado (el del 3D de Losas); o, con
+ * `magnitud` (Muros, §9.3), sus franjas de armado coloreadas.
+ */
+export type MurosAlzado =
+  | {
+      campo: Campo;
+      combinaciones: EleccionCombinaciones;
+      escala?: EscalaMapa;
+      envolvente?: Envolvente;
+    }
+  | { magnitud: MagnitudMuro; combinaciones: EleccionCombinaciones };
 
 /** Lo demás que se dibuja en un alzado con resultados (VC4). */
 export interface ExtrasAlzado {
@@ -826,9 +833,15 @@ export class Sesion {
       const rr = this.rr;
       if (!rr) return { valido: false, diagnosticos: [{ codigo: "visor/sin-resultados", severidad: "error", mensaje: "Los mapas necesitan el cálculo." }] };
       const m = extras.muros;
-      const conj = this.conjunto(m.combinaciones, propositoCampo(m.campo));
-      if (!conj.valido) return conj;
-      e = vistaAlzadoMuros(rr, plano, m.campo, conj.valor, d, { ...base, ...(m.escala ? { escala: m.escala } : {}), ...(m.envolvente ? { envolvente: m.envolvente } : {}) });
+      if ("magnitud" in m) {
+        const conj = this.conjunto(m.combinaciones, "esfuerzos");
+        if (!conj.valido) return conj;
+        e = vistaAlzadoMurosFranjas(rr.q, plano, m.magnitud, conj.valor, d, base);
+      } else {
+        const conj = this.conjunto(m.combinaciones, propositoCampo(m.campo));
+        if (!conj.valido) return conj;
+        e = vistaAlzadoMuros(rr, plano, m.campo, conj.valor, d, { ...base, ...(m.escala ? { escala: m.escala } : {}), ...(m.envolvente ? { envolvente: m.envolvente } : {}) });
+      }
     } else if (comprobacion) {
       if (comprobacion.datos !== undefined) this.datosArmado = comprobacion.datos;
       const c = vistaAlzadoComprobacion(this, plano, comprobacion.de, comprobacion.armado, d, base);
@@ -1006,6 +1019,7 @@ export class Sesion {
     if (!rr) return null;
     const q: Vec2 = [punto[0], punto[1]];
     const plano = fu.tipo === "alzado" ? this.planoDe(fu.plano) : null;
+    if (fu.tipo === "alzado" && fu.muros && "magnitud" in fu.muros) return null;
     if (fu.tipo === "alzado" && fu.muros) return plano ? (s => (s ? { tipo: "lamina", ...s } : null))(laminaMuroEn(rr, plano, q)) : null;
     const diagramas = fu.tipo === "alzado" ? !!fu.diagramas : fu.vista.vista === "vigas";
     const pilares = fu.tipo === "alzado" ? !!fu.pilares : fu.vista.vista === "pilares-n";

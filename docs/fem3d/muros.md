@@ -295,6 +295,19 @@ Navier sólo da la placa apoyada en sus cuatro bordes, y un muro no está así: 
 - **Coste: ninguno en los edificios de prueba** (`validacion/mu/coste.ts`, `out_coste.txt`): el edificio objetivo con muros, la retícula con núcleo y el muestrario tienen las mismas ecuaciones, porque los pilares y las losas en las esquinas ya ponen allí estaciones a 0,10–0,17 m. Sólo cambia una esquina del núcleo del muestrario (de 0,163 a 0,166 m). Entra en las esquinas sin nada más: un depósito, un núcleo sin pilares, muros que se encuentran entre pilares.
 - **Pruebas:** el depósito con la malla por defecto (`franjasMuros.test.ts`: la esquina a ≤ 6 % de su valor y a menos del 60 % del error de antes). Referencias congeladas de C3: las 11 de antes llevan `refinoMuros: false` y salen idénticas; tres nuevas `-mu` (`etabs-15f-1-mu`, `aleatorio-3-muros-mu`, `deposito-mu`). El oráculo de ETABS «con la misma malla que el modelo a mano» va sin el refinamiento.
 
+### 9.3 Los muros en el 3D, por ejes y con sus esfuerzos (2026-12-08)
+
+De la prueba de uso con las viviendas pareadas: los resultados de un muro sólo se veían en el muro desarrollado, que «es lioso»; no se veían en el 3D; y en Muros sólo había las magnitudes de las franjas, no los esfuerzos como en las losas. **Decidido por el usuario:** el alzado por ejes por defecto y el desarrollado como opción, con las esquinas y los ejes marcados.
+
+- **Lo que se colorea** (el desplegable, en dos grupos): las seis magnitudes de las franjas de 1 m de MU2 o un esfuerzo de los muros, M11 (arma en horizontal), M22 (arma en vertical), M12, V13, V23, F11 (axil horizontal), F22 (axil vertical) y F12 (cortante en el plano). Los esfuerzos son los mapas que ya tenían los muros en Losas (`valoresCampo`/`envolventeCampo`, I4 y VC4), con la envolvente máxima o mínima.
+- **Alzado por ejes** (por defecto): los muros del plano del eje, cada uno en su sitio, sobre el alzado del modelo en gris. Con un esfuerzo, el mapa de VC4 (`vistaAlzadoMuros`, con la sonda); con una franja, sus celdas llevadas al plano (`vistaAlzadoMurosFranjas`). Elegir un muro abre el alzado del eje de su tramo más largo (`DatosMuro.ejePrincipal`).
+- **Desarrollado** (en la cabecera del alzado): cada esquina, una línea continua; cada eje que cruza un tramo, una vertical con su burbuja arriba (en una esquina, el eje por el que sigue el muro); y debajo de cada tramo, «T1 · eje A · 16 m» (`desarrollo` y `ejeDeTramo`). Con un esfuerzo, el mapa de las láminas del muro llevadas a (s, z) (`vistaMuroCampo`).
+- **3D:** con un esfuerzo, el mapa de Losas con «muros» (`TresDLosas`); con una franja, sus celdas en el plano medio de su tramo (pedido `muros3d`, `murosFranjas3D`), con la franja y su valor bajo el cursor. Todos los muros, o los que llegan a la planta de la cabecera.
+- **Planta:** con un esfuerzo, cada muro coloreado a lo largo con el valor extremo de cada columna de elementos en la altura de la planta (`vistaMurosPlantaCampo`); la fila de cada muro, su extremo.
+- **Lo que no cambia:** las franjas, sus valores y las consultas (`fem consultar muro|franja`), ni ningún cálculo.
+- **Validación:** `src/visor/murosVistas.test.ts` (esquinas y ejes; el desarrollado de un campo da los valores de `envolventeCampo` del muro y cae dentro de él; las celdas del 3D son las de `celdasMuro` sobre el eje del muro; el alzado por un eje; la planta con un campo) y, a mano en la app, las viviendas pareadas.
+- **No hecho:** la sonda de las franjas en el alzado por ejes (la tienen el desarrollado y el 3D) y el desarrollado de un esfuerzo con un clic que dé el valor.
+
 ## 10. MU3 hecho: comprobar y armar los muros de hormigón (2026-12-05)
 
 El modelo no cambia (criterio 1): lo nuevo lee los resultados y el armado, que va fuera de la huella.

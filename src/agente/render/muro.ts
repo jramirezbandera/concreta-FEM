@@ -24,6 +24,8 @@ import type { ConjuntoCombinaciones } from "../combinaciones.ts";
 import { cajaDe, rayado, rotulo, type EntradaLeyenda, type Escena, type ExtremoRotulado, type Primitiva } from "./escena.ts";
 import { AVISO_PICOS, coloresSecuencia, limitesMapa, RAMPA_INFERIOR, RAMPA_SUPERIOR, rangoSinPicos, type EscalaMapa, type LimitesMapa } from "./isovalores.ts";
 import { fondoModelo, PlantaFisica, type DatosVista } from "./modelo.ts";
+import { capaEjesAlzado, ejeDeTramo } from "./ejes.ts";
+import type { Muro } from "../../compilador/fisico.ts";
 import { cabecera, caja } from "./resultados.ts";
 
 export const MAGNITUDES_MURO = ["vertical-izquierda", "vertical-derecha", "horizontal-izquierda", "horizontal-derecha", "compresion", "cortante"] as const;
@@ -112,7 +114,7 @@ export function celdasMuro(q: Consultas, cj: ConjuntoCombinaciones, muro: string
 }
 
 /** Escala y colores de unas celdas (de 0 al mayor valor; `sin-picos`, sin el 1 % del área de arriba). */
-function escalaCeldas(celdas: readonly CeldaMuro[], magnitud: MagnitudMuro, escala: EscalaMapa = {}): { lm: LimitesMapa; colores: string[]; notas: string[]; picos: boolean; sinPicos: [number, number] | null } | null {
+export function escalaCeldas(celdas: readonly CeldaMuro[], magnitud: MagnitudMuro, escala: EscalaMapa = {}): { lm: LimitesMapa; colores: string[]; notas: string[]; picos: boolean; sinPicos: [number, number] | null } | null {
   if (!celdas.length) return null;
   const notas: string[] = [];
   const hasta = Math.max(...celdas.map((c) => c.v));
@@ -133,12 +135,12 @@ function escalaCeldas(celdas: readonly CeldaMuro[], magnitud: MagnitudMuro, esca
 }
 
 /** La banda de un valor en unos límites. */
-function bandaDe(L: readonly number[], v: number): number {
+export function bandaDe(L: readonly number[], v: number): number {
   for (let b = L.length - 2; b >= 0; b--) if (v >= L[b]! - 1e-12) return b;
   return 0;
 }
 
-function leyendaDe(L: readonly number[], colores: readonly string[], lm: LimitesMapa): EntradaLeyenda[] {
+export function leyendaDe(L: readonly number[], colores: readonly string[], lm: LimitesMapa): EntradaLeyenda[] {
   const nb = L.length - 1;
   const r: EntradaLeyenda[] = [];
   for (let b = nb - 1; b >= 0; b--) {
@@ -146,6 +148,97 @@ function leyendaDe(L: readonly number[], colores: readonly string[], lm: Limites
     r.push({ relleno: colores[b]!, texto });
   }
   return r;
+}
+
+export const NOTA_DESARROLLO = "El muro desarrollado: s a lo largo de su eje desde su primer punto (los tramos, uno detrás de otro) y la cota. Cada esquina, una línea continua; cada eje de replanteo que cruza un tramo, una vertical con su burbuja.";
+
+/** La geometría de un muro desarrollado (s, z), lo que va debajo y encima de los resultados. */
+export interface Desarrollo {
+  zb: number;
+  zc: number;
+  /** El largo total. */
+  S: number;
+  /** El s del principio de cada tramo y su largo. */
+  s0: number[];
+  largos: number[];
+  /** El eje de replanteo por el que va cada tramo (su id y lo que dice su burbuja), o null. */
+  ejes: ({ id: string; nombre: string } | null)[];
+  /** El fondo del muro (gris). */
+  fondo: Primitiva[];
+  /** Huecos, plantas, tramos, esquinas, ejes y contorno. */
+  encima: Primitiva[];
+  /** Lo que tiene que caber (con sitio para los rótulos de las plantas y las burbujas). */
+  puntos: Vec2[];
+  /** El s de unos puntos (x, y) de un mismo trozo de muro: todos en el tramo más cercano a su centro. */
+  sDe: (pts: readonly (readonly number[])[]) => number[];
+}
+
+export function desarrollo(f: Consultas["fisico"], w: Muro): Desarrollo {
+  const cotas = cotasPlantas(f.plantas);
+  const ids = f.plantas.map((p) => p.id);
+  const [kh, kb] = [ids.indexOf(w.hasta), ids.indexOf(w.desde)];
+  const [zb, zc] = [cotas[kb] ?? 0, cotas[kh] ?? 0];
+  const largos = w.puntos.slice(1).map((B, i) => Math.hypot(B[0] - w.puntos[i]![0], B[1] - w.puntos[i]![1]));
+  const s0 = largos.map((_, i) => largos.slice(0, i).reduce((a, b) => a + b, 0));
+  const S = largos.reduce((a, b) => a + b, 0);
+  const H = Math.max(zc - zb, 1e-6);
+  // Las burbujas, por encima del muro: a una fracción del largo, para que se separen de él en pantalla
+  const margen = Math.max(0.6, 0.12 * H, 0.05 * S);
+  const ejes = largos.map((_, i) => ejeDeTramo(f, w.puntos[i]!, w.puntos[i + 1]!, w.espesor));
+  const fondo: Primitiva[] = [{ tipo: "poligono", anillos: [[[0, zb], [S, zb], [S, zc], [0, zc]]], estilo: "muro-alzado", objeto: w.id }];
+  const encima: Primitiva[] = [];
+  (w.huecos ?? []).forEach((h, i) => encima.push({ tipo: "poligono", anillos: [[[h.desde, zb + h.z0], [h.hasta, zb + h.z0], [h.hasta, zb + h.z1], [h.desde, zb + h.z1]]], estilo: "muro-hueco", objeto: `${w.id}/H${i + 1}` }));
+  for (let k = kh; k <= kb; k++) {
+    const z = cotas[k]!;
+    encima.push({ tipo: "linea", puntos: [[0, z], [S, z]], estilo: "nivel" });
+    encima.push({ tipo: "texto", p: [0, z], texto: `${ids[k]} ${z >= 0 ? "+" : ""}${rotulo(z, 4)}`, tamano: 11, dx: -6, dy: 4, ancla: "fin", prioridad: 50 });
+  }
+  // Los ejes que cruzan cada tramo (sin el suyo), una vez cada uno en cada s
+  const vistos = new Set<string>();
+  largos.forEach((L, i) => {
+    const A = w.puntos[i]!;
+    const B = w.puntos[i + 1]!;
+    const [dx, dy] = [(B[0] - A[0]) / L, (B[1] - A[1]) / L];
+    const c = { u: (p: Vec2) => s0[i]! + (p[0] - A[0]) * dx + (p[1] - A[1]) * dy, w: (p: Vec2) => -(p[0] - A[0]) * dy + (p[1] - A[1]) * dx };
+    const capa = capaEjesAlzado(f, ejes[i] ? { eje: ejes[i]!.id } : {}, c, [s0[i]! - 1e-6, s0[i]! + L + 1e-6], [zc + margen, zb]);
+    // De cinco en cinco (la línea y la burbuja y el texto de cada extremo); sólo la burbuja de arriba,
+    // una vez por s. En una esquina, el eje por el que sigue el muro (el que cruza el tramo de antes),
+    // no el del tramo de antes (que cruza a éste en su principio)
+    for (let j = 0; j + 4 < capa.length; j += 5) {
+      const l = capa[j]!;
+      if (l.tipo !== "linea") continue;
+      const id = (l as { objeto?: string }).objeto;
+      const sx = l.puntos[0]![0];
+      if (i > 0 && ejes[i - 1] && id === ejes[i - 1]!.id && Math.abs(sx - s0[i]!) < 1e-6) continue;
+      const k = sx.toFixed(4);
+      if (vistos.has(k)) continue;
+      vistos.add(k);
+      encima.push({ ...l, puntos: [[sx, zb], [sx, zc + margen]] }, capa[j + 1]!, capa[j + 2]!);
+    }
+  });
+  // Los tramos: su número, su eje y su largo arriba; las esquinas, continuas
+  largos.forEach((L, i) => {
+    encima.push({ tipo: "texto", p: [s0[i]! + L / 2, zb], texto: `T${i + 1}${ejes[i] ? ` · eje ${ejes[i]!.nombre}` : ""} · ${rotulo(L, 4)} m`, tamano: 11, dy: 16, ancla: "medio", fondo: true, prioridad: 60 });
+    if (i > 0) encima.push({ tipo: "linea", puntos: [[s0[i]!, zb], [s0[i]!, zc]], estilo: "contorno", objeto: w.id });
+  });
+  encima.push({ tipo: "linea", puntos: [[0, zb], [S, zb], [S, zc], [0, zc], [0, zb]], estilo: "contorno", objeto: w.id });
+  const sDe = (pts: readonly (readonly number[])[]): number[] => {
+    const cx = pts.reduce((a, p) => a + p[0]!, 0) / pts.length;
+    const cy = pts.reduce((a, p) => a + p[1]!, 0) / pts.length;
+    let [mejor, dmin] = [0, Infinity];
+    largos.forEach((L, i) => {
+      const A = w.puntos[i]!;
+      const B = w.puntos[i + 1]!;
+      const t = Math.max(0, Math.min(L, ((cx - A[0]) * (B[0] - A[0]) + (cy - A[1]) * (B[1] - A[1])) / L));
+      const d = Math.hypot(A[0] + (t * (B[0] - A[0])) / L - cx, A[1] + (t * (B[1] - A[1])) / L - cy);
+      if (d < dmin) [mejor, dmin] = [i, d];
+    });
+    const A = w.puntos[mejor]!;
+    const B = w.puntos[mejor + 1]!;
+    const L = largos[mejor]!;
+    return pts.map((p) => s0[mejor]! + ((p[0]! - A[0]) * (B[0] - A[0]) + (p[1]! - A[1]) * (B[1] - A[1])) / L);
+  };
+  return { zb, zc, S, s0, largos, ejes, fondo, encima, puntos: [[-Math.max(1.5, 0.04 * S), zb - 0.04 * S - 0.3], [S, zc + margen + 0.04 * S]], sDe };
 }
 
 export interface OpcionesMuro {
@@ -163,18 +256,10 @@ export function vistaMuro(q: Consultas, muro: string, magnitud: MagnitudMuro, cj
   const extremos: ExtremoRotulado[] = [];
   const puntos: Vec2[] = [];
   if (!w) return { titulo: d.nombre ?? "Proyecto", cabecera: [`Muro ${muro}: no existe`], primitivas: [], leyenda: [], notas: [`El muro ${muro} no está en el modelo.`], extremos: [], caja: [0, 0, 1, 1] };
-  // La geometría desarrollada: los tramos, las plantas y los huecos
-  const cotas = cotasPlantas(f.plantas);
-  const ids = f.plantas.map((p) => p.id);
-  const [kh, kb] = [ids.indexOf(w.hasta), ids.indexOf(w.desde)];
-  const [zb, zc] = [cotas[kb] ?? 0, cotas[kh] ?? 0];
-  const largos = w.puntos.slice(1).map((B, i) => Math.hypot(B[0] - w.puntos[i]![0], B[1] - w.puntos[i]![1]));
-  const s0 = largos.map((_, i) => largos.slice(0, i).reduce((a, b) => a + b, 0));
-  const S = largos.reduce((a, b) => a + b, 0);
-  // Sitio a la izquierda para los rótulos de las plantas
-  puntos.push([-Math.max(1.5, 0.04 * S), zb], [S, zc]);
-  // Fondo del muro (lo que no tiene celda, gris)
-  P.push({ tipo: "poligono", anillos: [[[0, zb], [S, zb], [S, zc], [0, zc]]], estilo: "muro-alzado", objeto: muro });
+  // La geometría desarrollada: los tramos, las plantas, los huecos, las esquinas y los ejes
+  const g = desarrollo(f, w);
+  puntos.push(...g.puntos);
+  P.push(...g.fondo);
   // Las celdas
   const cs = celdasMuro(q, cj, muro, magnitud);
   const celdas = cs?.celdas ?? [];
@@ -211,26 +296,14 @@ export function vistaMuro(q: Consultas, muro: string, magnitud: MagnitudMuro, cj
       extremos.push({ que: `Máximo de ${nombre.toLowerCase()}`, valor: m.v, unidad: u, objeto: m.franja, punto: p, comb: m.comb });
     }
   } else notas.push("Sin franjas con estaciones válidas en este muro.");
-  // Las franjas, su contorno fino; los huecos, encima
+  // Las franjas, su contorno fino; los huecos, las plantas, las esquinas y los ejes, encima
   for (const fr of cs?.franjas ?? []) {
     const r: Vec2[] = fr.direccion === "vertical" ? [[fr.t0, fr.l0], [fr.t1, fr.l0], [fr.t1, fr.l1], [fr.t0, fr.l1]] : [[fr.l0, fr.t0], [fr.l1, fr.t0], [fr.l1, fr.t1], [fr.l0, fr.t1]];
     P.push({ tipo: "linea", puntos: [...r, r[0]!], estilo: "atenuado-linea", objeto: fr.id });
   }
-  (w.huecos ?? []).forEach((h, i) => P.push({ tipo: "poligono", anillos: [[[h.desde, zb + h.z0], [h.hasta, zb + h.z0], [h.hasta, zb + h.z1], [h.desde, zb + h.z1]]], estilo: "muro-hueco", objeto: `${muro}/H${i + 1}` }));
-  // Las plantas que atraviesa, con su nombre y su cota
-  for (let k = kh; k <= kb; k++) {
-    const z = cotas[k]!;
-    P.push({ tipo: "linea", puntos: [[0, z], [S, z]], estilo: "nivel" });
-    P.push({ tipo: "texto", p: [0, z], texto: `${ids[k]} ${z >= 0 ? "+" : ""}${rotulo(z, 4)}`, tamano: 11, dx: -6, dy: 4, ancla: "fin", prioridad: 50 });
-  }
-  // Los tramos: su número y su largo arriba; las esquinas, discontinuas
-  largos.forEach((L, i) => {
-    P.push({ tipo: "texto", p: [s0[i]! + L / 2, zc], texto: `T${i + 1} · ${rotulo(L, 4)} m`, tamano: 11, dy: -8, ancla: "medio", prioridad: 40 });
-    if (i > 0) P.push({ tipo: "linea", puntos: [[s0[i]!, zb], [s0[i]!, zc]], estilo: "eje" });
-  });
-  P.push({ tipo: "linea", puntos: [[0, zb], [S, zb], [S, zc], [0, zc], [0, zb]], estilo: "contorno", objeto: muro });
+  P.push(...g.encima);
   notas.push(
-    "El muro desarrollado: s a lo largo de su eje desde su primer punto (los tramos, uno detrás de otro) y la cota. Cada estación colorea su tramo de franja.",
+    NOTA_DESARROLLO, "Cada estación colorea su tramo de franja.",
     magnitud === "compresion" || magnitud === "cortante" ? "De sus franjas verticales de 1 m." : `Wood–Armer por combinación de sus franjas ${direccionMagnitud(magnitud) === "vertical" ? "verticales" : "horizontales"} de 1 m; la izquierda y la derecha, yendo del primer punto del muro al segundo (las del empuje).`,
     `Envolvente de las ${cj.factores.length} combinaciones de ${cj.descripcion}: en cada estación, la mayor.`,
   );

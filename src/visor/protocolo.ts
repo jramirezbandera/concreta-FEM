@@ -17,7 +17,8 @@ import type { Diagramas3D } from "./diagramas3d.ts";
 import type { Isovalores3D } from "./isovalores3d.ts";
 import type { Armado3D, FueraArmado, ValorArmado } from "./armado.ts";
 import type { Pilares3D } from "./pilares3d.ts";
-import type { DatosFranjaMuro, DatosMuro, DatosMuros } from "./muros.ts";
+import type { DatosFranjaMuro, DatosMuro, DatosMuros, MagnitudVistaMuro } from "./muros.ts";
+import type { MurosFranjas3D } from "./murosFranjas.ts";
 import type { MagnitudMuro } from "../agente/render/muro.ts";
 import type { Reacciones3D } from "./reacciones3d.ts";
 import type { Cargas3D } from "./cargas3d.ts";
@@ -76,9 +77,11 @@ export type Pedido =
   /** Fase F: el mapa de una armadura de las franjas de una planta, con su tabla, y el detalle de una franja. */
   | { tipo: "armado"; planta: string; combinaciones: EleccionCombinaciones; armadura: Armadura; escala?: EscalaMapa; armado?: ArmadoProyecto; soloExceso?: boolean; filtro?: FiltroArmado }
   | { tipo: "franja"; id: string; combinaciones: EleccionCombinaciones }
-  /** MU2: los muros de una planta por una magnitud de sus franjas, un muro desarrollado y una franja de un muro. */
-  | { tipo: "muros"; planta: string; magnitud: MagnitudMuro; combinaciones: EleccionCombinaciones }
-  | { tipo: "muro"; id: string; magnitud: MagnitudMuro; combinaciones: EleccionCombinaciones }
+  /** MU2: los muros de una planta por una magnitud de sus franjas o un campo (§9.3), un muro desarrollado y una franja de un muro. */
+  | { tipo: "muros"; planta: string; magnitud: MagnitudVistaMuro; combinaciones: EleccionCombinaciones; envolvente?: Envolvente }
+  | { tipo: "muro"; id: string; magnitud: MagnitudVistaMuro; combinaciones: EleccionCombinaciones; envolvente?: Envolvente }
+  /** §9.3: las franjas de los muros en el 3D (los que llegan a `planta`, o todos). */
+  | { tipo: "muros3d"; magnitud: MagnitudMuro; combinaciones: EleccionCombinaciones; planta: string | null }
   | { tipo: "franja-muro"; id: string; combinaciones: EleccionCombinaciones }
   | { tipo: "desplomes"; combinaciones: EleccionCombinaciones }
   | { tipo: "geometria" }
@@ -160,6 +163,7 @@ export interface Respuestas {
   franja: DatosFranja;
   muros: DatosMuros;
   muro: DatosMuro;
+  muros3d: MurosFranjas3D;
   "franja-muro": DatosFranjaMuro;
   desplomes: DatosDesplomes;
   geometria: Geometria3D;

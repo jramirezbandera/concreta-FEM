@@ -17,7 +17,7 @@ import { punzonamiento3D } from "./armadoPlanta.ts";
 import { clasesSolido } from "./comprobacionVistas.ts";
 import { armadoLosas3D } from "./armadoLosas3d.ts";
 import { datosArmado, datosFranja } from "./franjas.ts";
-import { datosFranjaMuro, datosMuro, datosMuros } from "./muros.ts";
+import { datosFranjaMuro, datosMuros3D, datosMuro, datosMuros } from "./muros.ts";
 import type { Pedido, Respuestas } from "./protocolo.ts";
 import { Sesion } from "./sesion.ts";
 
@@ -274,9 +274,11 @@ export class Atendedor {
       case "franja":
         return de(datosFranja(s, p.id, p.combinaciones));
       case "muros":
-        return de(datosMuros(s, p.planta, p.magnitud, p.combinaciones));
+        return de(datosMuros(s, p.planta, p.magnitud, p.combinaciones, p.envolvente));
       case "muro":
-        return de(datosMuro(s, p.id, p.magnitud, p.combinaciones));
+        return de(datosMuro(s, p.id, p.magnitud, p.combinaciones, p.envolvente));
+      case "muros3d":
+        return de(datosMuros3D(s, p.magnitud, p.combinaciones, p.planta));
       case "franja-muro":
         return de(datosFranjaMuro(s, p.id, p.combinaciones));
       case "desplomes":

@@ -31,7 +31,7 @@ const rect = (u0: number, u1: number, z0: number, z1: number): Vec2[] => [
 ];
 
 /** Los ejes del plano: u a lo largo, w normal. */
-function ejesPlano(plano: PlanoAlzado) {
+export function ejesPlano(plano: PlanoAlzado) {
   const L = Math.hypot(plano.hasta[0] - plano.desde[0], plano.hasta[1] - plano.desde[1]);
   const dir: Vec2 = L > 0 ? [(plano.hasta[0] - plano.desde[0]) / L, (plano.hasta[1] - plano.desde[1]) / L] : [1, 0];
   const nor: Vec2 = [-dir[1], dir[0]];
@@ -57,7 +57,7 @@ export function anchoPilarEnPlano(f: ModeloFisico, plano: PlanoAlzado, id: strin
 }
 
 /** Lo que el alzado añade a su base (en gris): sus primitivas, encima; su leyenda, delante. */
-function sobreBase(base: Escena, o: { cabecera: string; primitivas: Primitiva[]; leyenda: EntradaLeyenda[]; tituloLeyenda: string; notas: string[]; extremos: ExtremoRotulado[]; puntos: Vec2[]; mapa?: Escena["mapa"] }): Escena {
+export function sobreBase(base: Escena, o: { cabecera: string; primitivas: Primitiva[]; leyenda: EntradaLeyenda[]; tituloLeyenda: string; notas: string[]; extremos: ExtremoRotulado[]; puntos: Vec2[]; mapa?: Escena["mapa"] }): Escena {
   const c = base.caja;
   return {
     ...base,
@@ -179,37 +179,28 @@ function dentroCuadrilatero(p: readonly Vec2[], q: Vec2): boolean {
   return en(p[0]!, p[1]!, p[2]!) || en(p[0]!, p[2]!, p[3]!);
 }
 
-export interface OpcionesMurosAlzado extends Pick<OpcionesAlzado, "modo" | "analitico"> {
-  escala?: EscalaMapa;
-  envolvente?: Envolvente;
+/** Una lámina de muro con los valores de sus nudos (y, en una envolvente, la combinación de cada uno). */
+export interface LaminaValores {
+  l: number;
+  v: number[];
+  comb: number[] | null;
 }
 
-/** El mapa de un campo en los muros del plano. */
-export function vistaAlzadoMuros(r: ResultadosRender, plano: PlanoAlzado, campo: Campo, conjunto: ConjuntoCombinaciones, d: DatosVista, o: OpcionesMurosAlzado = {}): Escena {
+/**
+ * Los valores de un campo en las láminas de muro que pasan `enLamina`: con `env`, la envolvente en
+ * cada nudo; si no, los de la combinación del mayor |valor| en ellas (la regla de una planta).
+ */
+export function valoresMuros(r: ResultadosRender, enLamina: (l: number) => boolean, campo: Campo, conjunto: ConjuntoCombinaciones, env: Envolvente | null): { lams: LaminaValores[]; k0: number; comb: string } {
   const f = r.q.fisico;
-  const c = r.c;
-  const base = vistaAlzado(f, plano, d, { ...(o.modo ? { modo: o.modo } : {}), ...(o.analitico !== undefined ? { analitico: o.analitico } : {}), atenuado: true });
-  const { uu } = ejesPlano(plano);
-  const u = UNIDADES_CAMPO[campo];
-  const notas: string[] = [];
-  const cabeceraVista = `Mapa de ${NOMBRES_CAMPO[campo]} en los muros del plano (${u})`;
-  if (campo === "sigma") {
-    notas.push("σ del terreno sólo la tienen las losas de cimentación: en el alzado no hay mapa (en la planta de cimentación, sí).");
-    return sobreBase(base, { cabecera: cabeceraVista, primitivas: [], leyenda: [], tituloLeyenda: `${NOMBRES_CAMPO[campo]} · ${u}`, notas, extremos: [], puntos: [] });
-  }
-  // Las láminas de muro paralelas al plano y a menos de su profundidad, por planta
-  const enPlano = laminaMuroEnPlano(r, plano);
-  const plantas = f.plantas.map((p) => p.id).filter((p) => r.laminas(p, "muros").laminas.some(enPlano));
-  const env = o.envolvente && conjunto.factores.length > 1 ? o.envolvente : null;
-  const filtra = (x: { laminas: number[]; v: Float64Array; comb?: Int32Array }) => {
+  const plantas = f.plantas.map((p) => p.id).filter((p) => r.laminas(p, "muros").laminas.some(enLamina));
+  const filtra = (x: { laminas: number[]; v: Float64Array; comb?: Int32Array }): LaminaValores[] => {
     const sel: number[] = [];
     x.laminas.forEach((l, i) => {
-      if (enPlano(l)) sel.push(i);
+      if (enLamina(l)) sel.push(i);
     });
     return sel.map((i) => ({ l: x.laminas[i]!, v: [0, 1, 2, 3].map((a) => x.v[4 * i + a]!), comb: x.comb ? [0, 1, 2, 3].map((a) => x.comb![4 * i + a]!) : null }));
   };
-  type Lam = ReturnType<typeof filtra>[number];
-  let lams: Lam[] = [];
+  let lams: LaminaValores[] = [];
   let k0 = 0;
   if (env) lams = plantas.flatMap((p) => filtra(envolventeCampo(r, p, campo, conjunto, env, "muros")));
   else {
@@ -221,7 +212,24 @@ export function vistaAlzadoMuros(r: ResultadosRender, plano: PlanoAlzado, campo:
       if (m > m0) [m0, lams, k0] = [m, x, k];
     });
   }
-  const comb = env ? "" : (conjunto.nombres[k0] ?? "");
+  return { lams, k0, comb: env ? "" : (conjunto.nombres[k0] ?? "") };
+}
+
+/** El mapa de unas láminas de muro en un plano 2D: bandas, isolíneas, leyenda, escala y extremos rotulados. */
+export interface MapaMuros {
+  primitivas: Primitiva[];
+  leyenda: EntradaLeyenda[];
+  extremos: ExtremoRotulado[];
+  puntos: Vec2[];
+  mapa?: Escena["mapa"];
+  notas: string[];
+  sinMapa: number;
+}
+
+export function mapaMuros(r: ResultadosRender, lams: readonly LaminaValores[], proyectar: (l: number) => [Vec2, Vec2, Vec2, Vec2], campo: Campo, conjunto: ConjuntoCombinaciones, env: Envolvente | null, comb: string, escala: EscalaMapa | undefined): MapaMuros {
+  const c = r.c;
+  const u = UNIDADES_CAMPO[campo];
+  const notas: string[] = [];
   const P: Primitiva[] = [];
   const leyenda: EntradaLeyenda[] = [];
   const extremos: ExtremoRotulado[] = [];
@@ -234,7 +242,7 @@ export function vistaAlzadoMuros(r: ResultadosRender, plano: PlanoAlzado, campo:
   let emax: { p: Vec2; o: string; comb: string } | null = null;
   let sinMapa = 0;
   for (const x of lams) {
-    const pts = c.modelo.laminas![x.l]!.nudos.map((n): Vec2 => [uu([c.modelo.nudos[n]!.x, c.modelo.nudos[n]!.y]), c.modelo.nudos[n]!.z]) as [Vec2, Vec2, Vec2, Vec2];
+    const pts = proyectar(x.l);
     puntos.push(...pts);
     if (x.v.some(Number.isNaN)) {
       P.push({ tipo: "poligono", anillos: [pts], estilo: "sin-mapa" });
@@ -259,11 +267,11 @@ export function vistaAlzadoMuros(r: ResultadosRender, plano: PlanoAlzado, campo:
   if (nulo) {
     for (const b of bandas(tris, LIMITES_NULO)) P.push({ tipo: "region", anillos: b.anillos, estilo: "isobanda", relleno: COLOR_NULO, banda: 0 });
     leyenda.push({ relleno: COLOR_NULO, texto: `0: campo nulo (|valor| < ${CAMPO_NULO})` });
-    notas.push(`El campo es nulo en los muros del plano: su mayor |valor| es ${Math.max(Math.abs(vmin), Math.abs(vmax)).toExponential(1)} ${u}, ruido de redondeo.`);
+    notas.push(`El campo es nulo en estos muros: su mayor |valor| es ${Math.max(Math.abs(vmin), Math.abs(vmax)).toExponential(1)} ${u}, ruido de redondeo.`);
     mapa = { limites: [...LIMITES_NULO], paso: 2 * CAMPO_NULO, fueraAbajo: false, fueraArriba: false, picos: false, minimo: vmin, maximo: vmax, nulo: true, ...(env ? { envolvente: env } : { combinacion: comb }) };
   } else if (tris.length) {
     const robusto = rangoSinPicos(valoresNudos, pesos);
-    let lm = limitesMapa(vmin, vmax, o.escala ?? {}, robusto);
+    let lm = limitesMapa(vmin, vmax, escala ?? {}, robusto);
     if ("error" in lm) {
       notas.push(`Escala no válida (${lm.error}): se dibuja la completa.`);
       lm = limitesMapa(vmin, vmax) as LimitesMapa;
@@ -290,7 +298,7 @@ export function vistaAlzadoMuros(r: ResultadosRender, plano: PlanoAlzado, campo:
     leyenda.push({ estilo: "isolinea", texto: "Isolínea en cada límite, con su valor" });
     if (cero) leyenda.push({ estilo: "isolinea-cero", texto: "Isolínea de valor 0" });
     const dentro = L.slice(fueraAbajo ? 1 : 0, fueraArriba ? nb : nb + 1);
-    if (fueraAbajo || fueraArriba) notas.push(`Escala de ${rotulo(dentro[0]!, 4)} a ${rotulo(dentro[dentro.length - 1]!, 4)} ${u}${o.escala?.modo === "sin-picos" ? `, sin picos (sin el ${rotulo(FRACCION_PICOS * 100)} % del área por cada lado)` : ""}: lo de fuera, rayado. Los extremos rotulados son los reales.`);
+    if (fueraAbajo || fueraArriba) notas.push(`Escala de ${rotulo(dentro[0]!, 4)} a ${rotulo(dentro[dentro.length - 1]!, 4)} ${u}${escala?.modo === "sin-picos" ? `, sin picos (sin el ${rotulo(FRACCION_PICOS * 100)} % del área por cada lado)` : ""}: lo de fuera, rayado. Los extremos rotulados son los reales.`);
     const picos = !!robusto && !(fueraAbajo || fueraArriba) && Math.max(Math.abs(vmin), Math.abs(vmax)) > AVISO_PICOS * Math.max(Math.abs(robusto[0]), Math.abs(robusto[1]));
     if (picos) notas.push(`La escala la marcan picos en menos del ${rotulo(2 * FRACCION_PICOS * 100)} % del área; sin ellos, el campo va de ${rotulo(robusto![0])} a ${rotulo(robusto![1])} ${u} (escala «sin picos»).`);
     mapa = { limites: dentro, paso: lm.paso, fueraAbajo, fueraArriba, picos, minimo: vmin, maximo: vmax, ...(robusto ? { sinPicos: robusto } : {}), ...(env ? { envolvente: env } : { combinacion: comb }) };
@@ -303,6 +311,33 @@ export function vistaAlzadoMuros(r: ResultadosRender, plano: PlanoAlzado, campo:
       extremos.push({ que: ex.que, valor: x, unidad: u, objeto: e.o, punto: e.p, comb: e.comb });
     }
   }
+  return { primitivas: P, leyenda, extremos, puntos, ...(mapa ? { mapa } : {}), notas, sinMapa };
+}
+
+export interface OpcionesMurosAlzado extends Pick<OpcionesAlzado, "modo" | "analitico"> {
+  escala?: EscalaMapa;
+  envolvente?: Envolvente;
+}
+
+/** El mapa de un campo en los muros del plano. */
+export function vistaAlzadoMuros(r: ResultadosRender, plano: PlanoAlzado, campo: Campo, conjunto: ConjuntoCombinaciones, d: DatosVista, o: OpcionesMurosAlzado = {}): Escena {
+  const f = r.q.fisico;
+  const c = r.c;
+  const base = vistaAlzado(f, plano, d, { ...(o.modo ? { modo: o.modo } : {}), ...(o.analitico !== undefined ? { analitico: o.analitico } : {}), atenuado: true });
+  const { uu } = ejesPlano(plano);
+  const u = UNIDADES_CAMPO[campo];
+  const notas: string[] = [];
+  const cabeceraVista = `Mapa de ${NOMBRES_CAMPO[campo]} en los muros del plano (${u})`;
+  if (campo === "sigma") {
+    notas.push("σ del terreno sólo la tienen las losas de cimentación: en el alzado no hay mapa (en la planta de cimentación, sí).");
+    return sobreBase(base, { cabecera: cabeceraVista, primitivas: [], leyenda: [], tituloLeyenda: `${NOMBRES_CAMPO[campo]} · ${u}`, notas, extremos: [], puntos: [] });
+  }
+  // Las láminas de muro paralelas al plano y a menos de su profundidad
+  const env = o.envolvente && conjunto.factores.length > 1 ? o.envolvente : null;
+  const { lams, k0, comb } = valoresMuros(r, laminaMuroEnPlano(r, plano), campo, conjunto, env);
+  const m = mapaMuros(r, lams, (l) => c.modelo.laminas![l]!.nudos.map((n): Vec2 => [uu([c.modelo.nudos[n]!.x, c.modelo.nudos[n]!.y]), c.modelo.nudos[n]!.z]) as [Vec2, Vec2, Vec2, Vec2], campo, conjunto, env, comb, o.escala);
+  const { primitivas: P, leyenda, extremos, puntos, mapa, sinMapa } = m;
+  notas.push(...m.notas);
   if (!lams.length) notas.push("El plano no ve ningún muro paralelo a él: en el alzado, el mapa es el de los muros del plano (el de las losas, en la planta o en el 3D).");
   else {
     if (sinMapa) notas.push(`${sinMapa} láminas sin mapa (gris).`);

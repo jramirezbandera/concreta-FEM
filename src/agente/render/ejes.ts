@@ -242,6 +242,29 @@ function cotas(cadenas: readonly CadenaCotas[]): Primitiva[] {
 }
 
 /**
+ * El eje de replanteo por el que va un tramo de muro de A a B (paralelo a él, a menos de 1° y con su
+ * centro a menos de medio espesor más 2 cm de su recta): el de un muro por su eje o con una cara en
+ * él. null si no hay ninguno; si hay varios, el más cercano.
+ */
+export function ejeDeTramo(f: ModeloFisico, A: Vec2, B: Vec2, espesor: number): { id: string; nombre: string } | null {
+  const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+  if (!(L > 0)) return null;
+  const [dx, dy] = [(B[0] - A[0]) / L, (B[1] - A[1]) / L];
+  const M: Vec2 = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+  const { ejes: directrices, propuestos } = ejesDe(f);
+  let mejor: { id: string; nombre: string; d: number } | null = null;
+  for (const e of ejesVistos(f, directrices, propuestos)) {
+    if (degenerado(e)) continue;
+    const Le = Math.hypot(e.hasta[0] - e.desde[0], e.hasta[1] - e.desde[1]);
+    const [ex, ey] = [(e.hasta[0] - e.desde[0]) / Le, (e.hasta[1] - e.desde[1]) / Le];
+    if (Math.abs(dx * ey - dy * ex) > Math.sin(Math.PI / 180)) continue;
+    const d = Math.abs(-(M[0] - e.desde[0]) * ey + (M[1] - e.desde[1]) * ex);
+    if (d <= espesor / 2 + 0.02 && (!mejor || d < mejor.d)) mejor = { id: e.id, nombre: e.nombre ?? e.id, d };
+  }
+  return mejor ? { id: mejor.id, nombre: mejor.nombre } : null;
+}
+
+/**
  * Los ejes que cruzan el plano de un alzado (`alzado.ts`): una vertical en su cruce, de `z[0]` a
  * `z[1]`, con una burbuja en cada extremo. `plano.eje` (el eje del alzado) no se dibuja.
  */

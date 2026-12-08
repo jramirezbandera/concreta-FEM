@@ -50,7 +50,7 @@ export function textoValor(campo: Campo, v: number, dec: number, unidad: string)
 }
 
 /** Las dos envolventes de un mapa, con su nombre: en uz, la flecha (la mínima) y lo que sube (la máxima). */
-const ENVOLVENTES = (campo: Campo): { id: Envolvente; nombre: string; title: string }[] =>
+export const ENVOLVENTES = (campo: Campo): { id: Envolvente; nombre: string; title: string }[] =>
   campo === "uz"
     ? [
         { id: "min", nombre: "↓ Flecha", title: "En cada nudo, lo que más baja de todas las combinaciones (la envolvente mínima de uz)" },
@@ -84,7 +84,7 @@ function PlantaLosas({ planta, campo, eleccion, escala, envolvente, punto, onPun
 }
 
 /** El mapa en un 3D (I4): el de la planta de su cabecera, o los de todas; bajo el cursor, el valor del punto. */
-function TresDLosas({ planta, campo, eleccion, escala, envolvente, superficies, dec }: { planta: string | null; campo: Campo; eleccion: EleccionCombinaciones; escala: EscalaMapa | undefined; envolvente: Envolvente; superficies: SuperficiesMapa; dec: number }) {
+export function TresDLosas({ planta, campo, eleccion, escala, envolvente, superficies, dec }: { planta: string | null; campo: Campo; eleccion: EleccionCombinaciones; escala: EscalaMapa | undefined; envolvente: Envolvente; superficies: SuperficiesMapa; dec: number }) {
   const { proyecto } = useVisor();
   const d = usePedido(proyecto.cliente, proyecto.desactualizado ? null : { tipo: "isovalores3d", campo, combinaciones: eleccion, planta, superficies, envolvente, ...(escala ? { escala } : {}) });
   const aviso = proyecto.desactualizado ? <AvisoDesactualizado /> : d.diagnosticos ? <Aviso tono="fail">{d.diagnosticos.map((x) => x.mensaje).join(" ")}</Aviso> : !d.datos && d.cargando ? <Aviso>{campo === "uz" || campo === "sigma" ? "Preparando el mapa…" : "Suavizando los campos…"}</Aviso> : null;

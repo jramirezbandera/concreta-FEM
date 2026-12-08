@@ -232,6 +232,33 @@ export interface Opcion<T extends string> {
   nombre: string;
   title?: string;
   disabled?: boolean;
+  /** En un `Desplegable`, las opciones seguidas con el mismo grupo van juntas bajo su nombre. */
+  grupo?: string;
+}
+
+/** Las opciones de un `<select>`, en grupos (`<optgroup>`) si las opciones los traen. */
+function opcionesSelect<T extends string>(opciones: readonly Opcion<T>[]) {
+  const op = (o: Opcion<T>) => (
+    <option key={o.id} value={o.id} disabled={o.disabled} title={o.title}>
+      {o.nombre}
+    </option>
+  );
+  if (!opciones.some((o) => o.grupo)) return opciones.map(op);
+  const grupos: { nombre: string | undefined; opciones: Opcion<T>[] }[] = [];
+  for (const o of opciones) {
+    const g = grupos[grupos.length - 1];
+    if (g && g.nombre === o.grupo) g.opciones.push(o);
+    else grupos.push({ nombre: o.grupo, opciones: [o] });
+  }
+  return grupos.map((g, i) =>
+    g.nombre ? (
+      <optgroup key={`${g.nombre}-${i}`} label={g.nombre}>
+        {g.opciones.map(op)}
+      </optgroup>
+    ) : (
+      g.opciones.map(op)
+    ),
+  );
 }
 
 /** Elegir uno de varios valores en la cabecera de una vista: un desplegable en un chip. */
@@ -240,11 +267,7 @@ export function Desplegable<T extends string>({ etiqueta, opciones, valor, onCam
     <label className="chip sel" title={opciones.find((o) => o.id === valor)?.title}>
       {prefijo}
       <select className="sel-chip" value={valor} onChange={(x) => onCambio(x.target.value as T)} aria-label={etiqueta}>
-        {opciones.map((o) => (
-          <option key={o.id} value={o.id} disabled={o.disabled} title={o.title}>
-            {o.nombre}
-          </option>
-        ))}
+        {opcionesSelect(opciones)}
       </select>
       <ChevronDown size={13} className="sel-flecha" aria-hidden="true" />
     </label>
