@@ -41,7 +41,10 @@ function con(vigas: string[], pilares: Vec2[] = []): Proyecto {
 /** Una retícula de 2 × 1 vanos (10 × 6,3 m) con pilares en los cruces y vigas por sus ejes. */
 const reticula = () => con(["0 0; 5 0; 10 0", "0 6,3; 5 6,3; 10 6,3", "0 0; 0 6,3", "5 0; 5 6,3", "10 0; 10 6,3"], [[0, 0], [5, 0], [10, 0], [0, 6.3], [5, 6.3], [10, 6.3]]);
 
-const MACIZA: Plantillas = { forjado: { tipo: "maciza", espesor: 0.25, material: "HA-30", zunchos: false, pendiente: 35 } };
+/** Las plantillas de pilar y de viga, que estas pruebas no usan (las pide el tipo). */
+const BASE = { pilar: { seccion: "P30" }, viga: { seccion: "V30x50" } };
+
+const MACIZA: Plantillas = { ...BASE, forjado: { tipo: "maciza", espesor: 0.25, material: "HA-30", zunchos: false, pendiente: 35 } };
 
 const clic = (p: Proyecto, q: Vec2): Evento => {
   const radio = RADIO_ENGANCHE / 50;
@@ -102,7 +105,7 @@ describe("la pendiente en la herramienta Forjado", () => {
 
   it("con desnivel, el alero va a esa cota; Retroceso y Esc vuelven a empezar", () => {
     const p = reticula();
-    const t: Plantillas = { forjado: { ...MACIZA.forjado, desnivel: -0.1 } };
+    const t: Plantillas = { ...BASE, forjado: { ...MACIZA.forjado, desnivel: -0.1 } };
     const l = dibujar(p, [en([6, 1]), en([7, 0.1])], t).proyecto.modelo.losas![0]!;
     expect(l.plano!.map((q) => q.dz ?? 0)).toEqual([-0.1, 2.105]);
     expect(l.desnivel).toBeUndefined();
@@ -144,7 +147,7 @@ describe("la pendiente en la herramienta Forjado", () => {
 
   it("un unidireccional pide la dirección y después el alero; las viguetas, según la pendiente o según el alero", () => {
     const p = con(["0 0; 10 0; 10 5; 0 5; 0 0"]);
-    const t: Plantillas = { forjado: { tipo: "unidireccional", direccion: 90, intereje: 0.7, seccion: "T70", pp: 3.5, pendiente: 30 } };
+    const t: Plantillas = { ...BASE, forjado: { tipo: "unidireccional", direccion: 90, intereje: 0.7, seccion: "T70", pp: 3.5, pendiente: 30 } };
     const a = dibujar(p, [en([5, 2]), () => ({ tipo: "terminar" })], t);
     expect(a.estado.alero).toBe(true);
     const r = dibujar(p, [en([5, 2]), () => ({ tipo: "terminar" }), en([5, 0.1])], t);
@@ -166,7 +169,7 @@ describe("la pendiente en la herramienta Forjado", () => {
     const flecha = b.lineas[1]!;
     expect(flecha[1]![1]).toBeGreaterThan(flecha[0]![1]);
     // Cimentación: sin paso del alero
-    const c = dibujar(p, [en([6, 1])], { forjado: { tipo: "cimentacion", espesor: 0.6, material: "HA-30", balasto: 50000, pendiente: 35 } });
+    const c = dibujar(p, [en([6, 1])], { ...BASE, forjado: { tipo: "cimentacion", espesor: 0.6, material: "HA-30", balasto: 50000, pendiente: 35 } });
     expect(c.etiquetas.length).toBe(1);
     expect(c.proyecto.modelo.losas![0]!.plano).toBeUndefined();
   });
