@@ -10,6 +10,7 @@
 import type { Proyecto } from "../agente/proyecto.ts";
 import type { ModeloFisico } from "../compilador/fisico.ts";
 import { canonico } from "../compilador/huella.ts";
+import { cotasPlantas } from "../compilador/cotas.ts";
 import { escribirTsv, leerTsv, type ErrorCelda, type Fila } from "./celdas.ts";
 import { aplicar, nombreColeccion, type Aplicacion, type Operacion } from "./operaciones.ts";
 import { indiceIds, lista, type Coleccion, type Objeto } from "./referencias.ts";
@@ -225,6 +226,38 @@ function sitio(c: Coleccion, o: Objeto): string | null {
   return g === undefined ? null : `${c}|${JSON.stringify(g)}`;
 }
 
+type PuntoPlano = { x: number; y: number; dz?: number; planta?: string };
+
+/**
+ * El plano de una losa inclinada copiada de la planta `origen` a la `destino`: los puntos sin planta (o
+ * con la de la losa) siguen a la losa; los que nombran otra, la que está tantas plantas por encima o por
+ * debajo del destino como estaba del origen. Si esa planta no existe, el punto queda a la misma altura
+ * sobre la losa, sin planta, y se avisa (una rampa deja de llegar a la planta de debajo).
+ */
+export function planoCopiado(m: ModeloFisico, plano: readonly PuntoPlano[], origen: string, destino: string): { plano: PuntoPlano[]; aviso?: string } {
+  const ids = m.plantas.map((p) => p.id);
+  const cotas = cotasPlantas(m.plantas);
+  const [io, id] = [ids.indexOf(origen), ids.indexOf(destino)];
+  let aviso: string | undefined;
+  const r = plano.map((q): PuntoPlano => {
+    if (q.planta === undefined) return q;
+    if (q.planta === origen) {
+      const { planta: _p, ...resto } = q;
+      return resto;
+    }
+    const k = ids.indexOf(q.planta);
+    const k2 = k < 0 || io < 0 || id < 0 ? -1 : k + (id - io);
+    if (k2 >= 0 && k2 < ids.length) return { ...q, planta: ids[k2]! };
+    // Sin esa planta: la misma altura sobre la losa (la de su planta de origen)
+    const [zq, zo] = [k < 0 ? null : cotas[k], io < 0 ? null : cotas[io]];
+    const { planta: _p, ...resto } = q;
+    const dz = zq === null || zq === undefined || zo === null || zo === undefined ? (q.dz ?? 0) : Math.round((zq + (q.dz ?? 0) - zo) * 1e9) / 1e9 + 0;
+    aviso = `en ${destino} no hay planta a la altura de ${q.planta} respecto a ${origen}: su plano queda a la misma altura sobre la losa, sin llegar a otra planta.`;
+    return { ...resto, ...(dz ? { dz } : {}) } as PuntoPlano;
+  });
+  return { plano: r, ...(aviso ? { aviso } : {}) };
+}
+
 /**
  * Copia unos objetos a otras plantas. Los ids nuevos llevan la planta de destino. Las cargas que se
  * copian con la viga, la losa o el paño en que van pasan a la copia.
@@ -306,6 +339,13 @@ export function copiarAPlantas(m: ModeloFisico, ids: readonly string[], destinos
       if (origen === destino || saltados.has(o.id)) continue;
       const c: Record<string, unknown> = { ...o, id: mapa.get(o.id)! };
       if ("planta" in c) c.planta = destino;
+      // LI: los puntos del plano de una losa o un paño inclinados que nombran una planta la nombran
+      // desplazada lo mismo que la pieza (una rampa de N2 a N1 copiada a N3 baja a N2)
+      if ((coleccion === "losas" || coleccion === "panos") && Array.isArray(o.plano)) {
+        const r = planoCopiado(m, o.plano as PuntoPlano[], origen, destino);
+        c.plano = r.plano;
+        if (r.aviso) avisos.push(`${c.id as string}: ${r.aviso}`);
+      }
       let falta = false;
       for (const k of ["viga", "losa", "pano"]) {
         if (typeof c[k] !== "string") continue;

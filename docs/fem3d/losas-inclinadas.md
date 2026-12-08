@@ -387,6 +387,8 @@ Un solo ayudante, `inclinacionFisico(f)` (`src/compilador/inclinacion.ts`), da d
 
 ### 11.5 Lo que no está
 
+Hecho el 2026-12-08 (§15).
+
 - **Una herramienta para dibujar la pendiente** (dos clics con sus cotas): el plano se escribe en Propiedades o en la tabla.
 - La viga de cumbrera se dibuja con la cara de arriba a dos aguas (sus bordes, a b/2 del eje, quedan p·b/2 por debajo de la cumbrera), y el canto de las vigas inclinadas, en vertical.
 - La cabeza de un pilar se recorta plana, a la cota de su eje menos el canto.
@@ -476,8 +478,26 @@ Sin `plano` en los paños, la salida de antes bit a bit (sin cambio de versión 
 - **LI5-f:** el intereje se mide en planta. Con las viguetas según la horizontal, la separación real es intereje/cos θ; la carga de cada una es la de su banda en planta, exacta.
 - **LI5-g:** la sección de la vigueta va con su eje fuerte en el plano vertical (no girada con el faldón) cuando corre según la horizontal.
 - **LI5-h:** lo que el paño ya pesa en la mitad del ancho de la viga (AU-4) se descuenta sin el 1/cos θ: la viga pesa algo de más, del lado seguro.
-- La bajada tributaria de A3 no cuenta el 1/cos θ.
+- La bajada tributaria de A3 no cuenta el 1/cos θ (desde §15, sí).
 
 ## 14. La sombra (LI-j), sin hacer
 
 Hacen falta los modelos de CYPECAD del usuario: una cubierta inclinada (mejor a dos aguas, de losa y de viguetas) y una rampa, con sus listados de esfuerzos y de armado.
+
+## 15. Lo que quedaba de LI4 (2026-12-08)
+
+De §11.5. El cálculo no cambia: sin losas inclinadas, todo lo dibujado, lo copiado y la bajada tributaria salen como antes (pasan las pruebas de `src/visor`, `src/agente` y `src/editor`).
+
+- **La herramienta para dibujar la pendiente,** en otra sesión (commit b87c8a8): con una pendiente en la plantilla de Forjado, un clic más en el lado bajo (el alero) inclina el forjado; prueba en `src/editor/dibujo/pendiente.test.ts`.
+- **El alzado de Comprobación** (`comprobacionVistas.ts`), en la cota real, con las reglas del alzado del modelo: cada tramo de pilar hasta lo que sube su eje, los vanos de viga con la cara de arriba quebrada en la cumbrera (cortados, en su cota en el cruce), y las losas y el punzonamiento cortados por su plano con el canto e/cos θ.
+- **Los apoyos del alámbrico** (`alambrico.ts`), bajo la losa inclinada: el puntual, lo que sube su punto; el lineal, cada punto y quebrado en la cumbrera.
+- **Copiar una losa o un paño inclinados a otra planta** (`copiarAPlantas` y la herramienta Copiar a plantas marcadas, `planoCopiado` en `edicion.ts`): los puntos de su plano que nombran una planta nombran la que está tantas plantas por encima o por debajo del destino como estaba del origen (una rampa de P1 a P0 copiada una planta arriba baja a P1); la propia planta deja de nombrarse. Si esa planta no existe, el punto queda a la misma altura sobre la losa, sin planta, y se avisa (una rampa deja de llegar a la planta de debajo).
+- **El sólido** (`inclinarPiezas` en `solido.ts`):
+  - la cabeza de un pilar bajo un solo faldón, en la cara inferior de la losa (cada vértice de arriba, lo que sube su punto menos e/cos θ − e); bajo una cumbrera, plana a la cota de su eje, como antes;
+  - las vigas: la cara de arriba sigue a la losa; el resto de la sección cuelga del eje, con el canto en perpendicular a la pendiente de la viga (h/cos α en vertical; más allá de sus extremos, su recta prolongada). Una viga según la pendiente tiene el volumen de la horizontal entre cos θ; la de cumbrera, la cara de abajo plana.
+  - Sigue igual: la cara de arriba de la viga de cumbrera, plana a la cota de sus bordes (p·b/2 bajo la cumbrera; la losa, recortada por su huella, deja ahí la muesca de siempre).
+- **La bajada tributaria de A3** (`tributaria.ts`):
+  - **LI2-4:** la carga de una rampa (su peso y sus cargas de superficie: las que la nombran y las de toda la planta sin zona, como el compilador) se reparte entre sus dos plantas, lineal con su cota: lo del punto a una altura t del arranque, (1 − t) a los pilares de su planta y t a los de la de debajo. Es exacto por celda (el peso es lineal: se integra en el centroide de cada trozo). En la rampa de prueba con pilares a los lados, el pilar partido pasa de axil/bajada 0,51 a 0,73;
+  - el peso de los faldones y de los paños inclinados, y sus cargas de superficie por superficie real (las de G; las de Q y S, en proyección, como `medida`), con 1/cos θ, como el peso esperado.
+- **Validación:** `src/visor/inclinadaDetalles.test.ts` (la cabeza del pilar del alero en la cara inferior; el volumen de la viga según la pendiente, el de la horizontal entre cos θ a 1e-8; la cara de abajo de la de cumbrera, plana; los apoyos del alámbrico; `planoCopiado` y la rampa copiada; la bajada de un faldón frente al peso esperado; la de la rampa, sin perder nada y mitad arriba y mitad abajo a 1e-6; el alzado de Comprobación de la cubierta con su armado propuesto). `inclinada.test.ts`, con la cabeza nueva del pilar del alero.
+- **No está:** las cargas lineales y puntuales que caen en una rampa siguen en la bajada a los pilares de su planta; `fem render` de mapas en planta, sin cambios.

@@ -52,7 +52,7 @@ import { cotasPlantas } from "../compilador/cotas.ts";
 import { desnivelesVigasFisico } from "../compilador/desniveles.ts";
 import { cotaPlano, inclinacionFisico, type InclinacionFisico } from "../compilador/inclinacion.ts";
 import type { Mapeo } from "../compilador/mapeo.ts";
-import { puntoEnRegion, trozosSegmento } from "../compilador/poligonos.ts";
+import { puntoEnPoligono, puntoEnRegion, trozosSegmento } from "../compilador/poligonos.ts";
 import { distanciaARegion } from "../compilador/topologia.ts";
 import { ejeSeccion, type PilarFijo } from "../compilador/puntoFijo.ts";
 import type { Material, ModeloFisico, Seccion, Vec2 } from "../compilador/fisico.ts";
@@ -1135,6 +1135,7 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
 function inclinarPiezas(f: ModeloFisico, inc: InclinacionFisico, piezas: PiezaSolida[], cotas: readonly (number | null)[]): void {
   const losa = new Map<string, { desnivel?: number }>([...(f.losas ?? []), ...(f.panos ?? [])].map((l) => [l.id, l]));
   const barra = new Map((f.barras ?? []).map((b) => [b.id, b]));
+  const viga = new Map((f.vigas ?? []).map((v) => [v.id, v]));
   const indice = new Map((f.plantas ?? []).map((p, i) => [p.id, i]));
   for (const pz of piezas) {
     let mover: ((q: Vec3) => number) | null = null;
@@ -1146,8 +1147,41 @@ function inclinarPiezas(f: ModeloFisico, inc: InclinacionFisico, piezas: PiezaSo
       if (!pl || !l || zk === null) continue;
       const zc = zk + (l.desnivel ?? 0);
       mover = (q) => cotaPlano(pl, q[0], q[1]) - (zc - q[2]) / pl.cos;
-    } else if (pz.tipo === "viga" || pz.tipo === "apoyo") {
+    } else if (pz.tipo === "apoyo") {
       mover = (q) => q[2] + inc.subida(k, q[0], q[1]);
+    } else if (pz.tipo === "viga") {
+      // La cara de arriba, lo que sube cada punto (sigue a la losa); el resto de la sección cuelga del
+      // eje: lo que sube su proyección sobre el eje, con el canto en perpendicular a la pendiente de la
+      // viga (h/cos α en vertical). Una viga de cumbrera tiene la cara de abajo plana.
+      const v = viga.get(pz.id);
+      let zTop = -Infinity;
+      for (const c of pz.caras) for (const q of c.p) if (q[2] > zTop) zTop = q[2];
+      if (!v || !Number.isFinite(zTop)) mover = (q) => q[2] + inc.subida(k, q[0], q[1]);
+      else {
+        const trozos: { a: Vec2; b: Vec2; da: number; db: number }[] = [];
+        for (let i = 1; i < v.puntos.length; i++) {
+          const ps = inc.partir(k, v.puntos[i - 1]!, v.puntos[i]!);
+          for (let j = 1; j < ps.length; j++) trozos.push({ a: ps[j - 1]!.p, b: ps[j]!.p, da: ps[j - 1]!.dz, db: ps[j]!.dz });
+        }
+        mover = (q) => {
+          if (q[2] >= zTop - 1e-9) return q[2] + inc.subida(k, q[0], q[1]);
+          // El trozo del eje más cercano y lo que sube ahí
+          // (más allá de los extremos de la viga, hasta la cara del pilar, su recta prolongada)
+          let mejor: { d: number; dz: number; tg: number } | null = null;
+          for (const t of trozos) {
+            const [ex, ey] = [t.b[0] - t.a[0], t.b[1] - t.a[1]];
+            const l2 = ex * ex + ey * ey;
+            if (!(l2 > 0)) continue;
+            const s0 = ((q[0] - t.a[0]) * ex + (q[1] - t.a[1]) * ey) / l2;
+            const s = Math.min(1, Math.max(0, s0));
+            const d = Math.hypot(q[0] - t.a[0] - s * ex, q[1] - t.a[1] - s * ey);
+            if (!mejor || d < mejor.d - 1e-12) mejor = { d, dz: t.da + s0 * (t.db - t.da), tg: (t.db - t.da) / Math.sqrt(l2) };
+          }
+          if (!mejor) return q[2] + inc.subida(k, q[0], q[1]);
+          // Bajo la cara de arriba, a la profundidad (zTop − z) medida en perpendicular a la viga
+          return zTop + mejor.dz - (zTop - q[2]) * Math.sqrt(1 + mejor.tg * mejor.tg);
+        };
+      }
     } else if (pz.tipo === "pilar" || pz.tipo === "muro") {
       const zb = cotas[k + 1] ?? null;
       if (zk === null || zb === null) continue;
@@ -1161,8 +1195,26 @@ function inclinarPiezas(f: ModeloFisico, inc: InclinacionFisico, piezas: PiezaSo
         eje = [sx / n, sy / n];
       }
       const [da, db] = eje ? [inc.subida(k, eje[0], eje[1]), inc.subida(k + 1, eje[0], eje[1])] : [0, 0];
-      if (eje && da === 0 && db === 0) continue;
-      mover = (q) => (q[2] >= cabeza ? q[2] + (eje ? da : inc.subida(k, q[0], q[1])) : q[2] <= base ? q[2] + (eje ? db : inc.subida(k + 1, q[0], q[1])) : q[2]);
+      // La losa inclinada (no rampa) de la planta de la cabeza en cuyo contorno cae el eje del pilar
+      const l = eje ? [...(f.losas ?? []), ...(f.panos ?? [])].find((x) => indice.get(x.planta) === k && inc.plano(x.id) && !inc.esRampa(x.id) && Array.isArray(x.contorno) && puntoEnPoligono(eje!, x.contorno as Vec2[])) : undefined;
+      if (eje && da === 0 && db === 0 && !l) continue;
+      // La cabeza de un pilar bajo una sola losa inclinada, en su cara inferior: cada vértice de arriba
+      // lo que sube su punto, menos lo que crece el canto en vertical (e/cos θ − e). Bajo una cumbrera
+      // (la cara de arriba cruza el borde de un faldón), plana a la cota de su eje, como antes.
+      let cabezaPlano: ((q: Vec3) => number) | null = null;
+      if (eje && l) {
+        const pl = inc.plano(l.id);
+        let zTop = -Infinity;
+        for (const c of pz.caras) for (const q of c.p) if (q[2] > zTop) zTop = q[2];
+        const arriba = pz.caras.flatMap((c) => c.p.filter((q) => q[2] >= zTop - 1e-9));
+        const cruza = arriba.some((a) => arriba.some((b) => inc.partir(k, [a[0], a[1]], [b[0], b[1]]).length > 2));
+        if (l && pl && !cruza) {
+          const e = "espesor" in l ? (l.espesor as number) : 0;
+          cabezaPlano = (q) => (q[2] >= zTop - 1e-9 ? q[2] + inc.subida(k, q[0], q[1]) - e * (1 / pl.cos - 1) : q[2] + da);
+        }
+      }
+      const cp = cabezaPlano;
+      mover = (q) => (q[2] >= cabeza ? (cp ? cp(q) : q[2] + (eje ? da : inc.subida(k, q[0], q[1]))) : q[2] <= base ? q[2] + (eje ? db : inc.subida(k + 1, q[0], q[1])) : q[2]);
     } else if (pz.tipo === "barra") {
       const b = barra.get(pz.id);
       const AB = b && puntosBarra(f.plantas ?? [], b);

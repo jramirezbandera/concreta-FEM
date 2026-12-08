@@ -24,7 +24,8 @@
 import { resolverAbacos } from "../compilador/abacos.ts";
 import { resolverBordes } from "../compilador/bordes.ts";
 import type { CargaFisica, Losa, ModeloFisico, PanoUnidireccional, Vec2 } from "../compilador/fisico.ts";
-import { momentosInterseccion, type Region } from "../compilador/poligonos.ts";
+import { momentosInterseccion, type Momentos, type Region } from "../compilador/poligonos.ts";
+import { inclinacionFisico } from "../compilador/inclinacion.ts";
 import { ejesBarra, puntosBarra } from "../compilador/barras.ts";
 import { ejeSeccion } from "../compilador/puntoFijo.ts";
 import { areaRegion, areaSeccion, gammaMaterial, pesoLibre, pesoLosa, Plantas, ppDePano, regionDe, sobreMuros, tramos } from "./sensatez.ts";
@@ -94,18 +95,36 @@ function celdas(gens: readonly Generador[], caja: Vec2[]): Vec2[][] {
 
 /** Área de región ∩ celda (convexa) ∩ zona (cualquiera): la zona en triángulos en abanico, cada uno recortado por la celda. */
 function areaEnCelda(r: Region, celda: readonly Vec2[], zona: readonly Vec2[] | undefined): number {
-  if (!zona) return momentosInterseccion(r, celda).A;
+  return momentosEnCelda(r, celda, zona).A;
+}
+
+/** Área y momentos estáticos de región ∩ celda ∩ zona (como `areaEnCelda`). */
+function momentosEnCelda(r: Region, celda: readonly Vec2[], zona: readonly Vec2[] | undefined): Momentos {
+  if (!zona) return momentosInterseccion(r, celda);
   const sZ = Math.sign(areaCon(zona));
   const O = zona[0]!;
-  let A = 0;
+  const m: Momentos = { A: 0, Sx: 0, Sy: 0 };
   for (let i = 1; i + 1 < zona.length; i++) {
     const t: Vec2[] = [O, zona[i]!, zona[i + 1]!];
     const s = Math.sign(areaCon(t));
     if (!s) continue;
     const tc = recortarConvexo(s > 0 ? t : [t[0]!, t[2]!, t[1]!], celda);
-    if (tc.length >= 3) A += sZ * s * momentosInterseccion(r, tc).A;
+    if (tc.length < 3) continue;
+    const x = momentosInterseccion(r, tc);
+    m.A += sZ * s * x.A;
+    m.Sx += sZ * s * x.Sx;
+    m.Sy += sZ * s * x.Sy;
   }
-  return A;
+  return m;
+}
+
+/** Lo que de una rampa va a las celdas de una de sus dos plantas: su región, la carga y el peso lineal de esa planta. */
+interface ParteRampa {
+  r: Region;
+  q: number;
+  zona?: readonly Vec2[];
+  /** La fracción de la carga en (x, y) que va a esta planta (lineal: se integra en el centroide). */
+  w: (x: number, y: number) => number;
 }
 
 export interface TramoTributario {
@@ -131,8 +150,22 @@ export function bajadaTributaria(f: ModeloFisico, casos: ReadonlySet<string>, ep
   const seccion = new Map(f.secciones.map((s) => [s.id, s]));
   const conPeso = f.casos.some((c) => c.pesoPropio && casos.has(c.id));
   const cargas = (f.cargas ?? []).filter((c) => casos.has(c.caso));
-  const losasEn = (pl: string) => (f.losas ?? []).filter((l) => l.planta === pl);
+  // Fase LI: las losas y los paños inclinados pesan por su superficie real (1/cos θ por m² de planta), y
+  // sus cargas de superficie también salvo las de Q y S, que van en proyección (`medida`). Una rampa
+  // (LI2-4) se reparte entre sus dos plantas, lineal con su cota: lo de su costura de arriba, a la de
+  // arriba; lo de la de abajo, a la de abajo.
+  const inc = inclinacionFisico(f, undefined, epsSnap);
+  const cosDe = (id: string) => inc.plano(id)?.cos ?? 1;
+  const accion = new Map(f.casos.map((c) => [c.id, c.accion?.tipo]));
+  const factor = (c: CargaFisica, x: { id: string }) => {
+    if (c.tipo !== "superficie") return 1;
+    const real = (c.medida ?? (accion.get(c.caso) === "Q" || accion.get(c.caso) === "S" ? "proyeccion" : "real")) === "real";
+    return real ? 1 / cosDe(x.id) : 1;
+  };
+  const losasEn = (pl: string) => (f.losas ?? []).filter((l) => l.planta === pl && !inc.esRampa(l.id));
+  const rampasEn = (pl: string) => (f.losas ?? []).filter((l) => l.planta === pl && inc.esRampa(l.id));
   const panosEn = (pl: string) => (f.panos ?? []).filter((x) => x.planta === pl);
+  const deRampas = new Map<number, ParteRampa[]>();
 
   // Peso y cargas de cada tramo de pilar (van a los tramos de debajo)
   const propio = new Map<string, number>(); // `${pilar}@${k}`
@@ -223,6 +256,25 @@ export function bajadaTributaria(f: ModeloFisico, casos: ReadonlySet<string>, ep
     // Generadores repetidos (las esquinas de un muro): uno basta
     const unicos = [...new Map(gens.map((g) => [`${g.p[0].toFixed(9)},${g.p[1].toFixed(9)}`, g])).values()];
     const recibe = new Map<string, number>(unicos.filter((g) => g.pilar).map((g) => [g.id, 0]));
+    // LI2-4: lo de las rampas de esta planta, partido entre ella y la de debajo
+    const partes: ParteRampa[] = [...(deRampas.get(k) ?? [])];
+    const [zk, zd] = [P.cotas[k], P.cotas[k + 1]];
+    for (const l of rampasEn(pl)) {
+      if (zk === undefined || zk === null || zd === undefined || zd === null || !(zk > zd)) continue;
+      const H = zk - zd;
+      const abajo = (x: number, y: number) => Math.min(1, Math.max(0, (zk - (inc.cotaLosa(l.id, x, y) ?? zk)) / H));
+      const r = regionDe(l);
+      const poner = (q: number, zona?: readonly Vec2[]) => {
+        if (!q) return;
+        partes.push({ r, q, ...(zona ? { zona } : {}), w: (x, y) => 1 - abajo(x, y) });
+        deRampas.set(k + 1, [...(deRampas.get(k + 1) ?? []), { r, q, ...(zona ? { zona } : {}), w: abajo }]);
+      };
+      const m = material.get(l.material);
+      if (conPeso && m) poner(pesoLosa(l, m) / areaRegion(l) / cosDe(l.id));
+      // Las de superficie que nombran la rampa o son de toda la planta (sin zona), como el compilador
+      for (const c of cargas)
+        if (c.tipo === "superficie" && c.planta === pl && c.pano === undefined && (c.losa === l.id || (c.losa === undefined && c.zona === undefined))) poner(-c.q[2] * factor(c, l), c.losa === l.id ? c.zona : undefined);
+    }
     if (unicos.length) {
       const C = celdas(unicos, caja);
       const cercano = (q: Vec2) => {
@@ -260,9 +312,9 @@ export function bajadaTributaria(f: ModeloFisico, casos: ReadonlySet<string>, ep
       if (conPeso) {
         for (const l of losasEn(pl)) {
           const m = material.get(l.material);
-          if (m) enCeldas(regionDe(l), pesoLosa(l, m) / areaRegion(l));
+          if (m) enCeldas(regionDe(l), pesoLosa(l, m) / areaRegion(l) / cosDe(l.id));
         }
-        for (const x of panosEn(pl)) enCeldas(regionDe(x), ppDePano(f, x) ?? 0);
+        for (const x of panosEn(pl)) enCeldas(regionDe(x), (ppDePano(f, x) ?? 0) / cosDe(x.id));
         for (const v of f.vigas ?? []) {
           if (v.planta !== pl) continue;
           const s = seccion.get(v.seccion);
@@ -288,8 +340,15 @@ export function bajadaTributaria(f: ModeloFisico, casos: ReadonlySet<string>, ep
       for (const c of cargas) {
         const enPlanta = "planta" in c ? c.planta === pl : c.tipo === "viga" ? (f.vigas ?? []).find((v) => v.id === c.viga)?.planta === pl : false;
         if (!enPlanta) continue;
-        cargaEnPlanta(c, losasEn(pl), panosEn(pl), enCeldas, muestrear, (q, F) => dar(cercano(q), F), f);
+        cargaEnPlanta(c, losasEn(pl), panosEn(pl), enCeldas, muestrear, (q, F) => dar(cercano(q), F), f, factor);
       }
+      // Las rampas: cada parte, por los momentos de su región en cada celda (su peso es lineal)
+      for (const pr of partes)
+        unicos.forEach((g, i) => {
+          if (!g.pilar || C[i]!.length < 3) return;
+          const mm = momentosEnCelda(pr.r, C[i]!, pr.zona);
+          if (mm.A) dar(g, pr.q * mm.A * pr.w(mm.Sx / mm.A, mm.Sy / mm.A));
+        });
       for (const a of apeados.get(k) ?? []) dar(cercano(a.p), a.F);
       for (const a of extremos.get(pl) ?? []) dar(cercano(a.p), a.F);
     }
@@ -325,12 +384,13 @@ function cargaEnPlanta(
   muestrear: (puntos: readonly Vec2[], q: (s: number) => number, desde?: number, hasta?: number) => void,
   puntual: (q: Vec2, F: number) => void,
   f: ModeloFisico,
+  factor: (c: CargaFisica, x: { id: string }) => number = () => 1,
 ): void {
   switch (c.tipo) {
     case "superficie": {
       const q = -c.q[2];
       const regiones = [...losas.filter((l) => c.pano === undefined && (c.losa === undefined || l.id === c.losa)), ...panos.filter((x) => c.losa === undefined && (c.pano === undefined || x.id === c.pano))];
-      for (const x of regiones) enCeldas(regionDe(x), q, c.zona);
+      for (const x of regiones) enCeldas(regionDe(x), q * factor(c, x), c.zona);
       return;
     }
     case "lineal":

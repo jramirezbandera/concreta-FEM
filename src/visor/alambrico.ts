@@ -154,7 +154,8 @@ export function alambrico(f: ModeloFisico): Alambrico {
     const z0 = i === undefined ? null : cotas[i];
     if (i === undefined || z0 === null || z0 === undefined || !Number.isFinite(a.x) || !Number.isFinite(a.y)) continue;
     nuevo(a.id, "apoyo");
-    const z = z0 - espesorLosaEn(f, a.planta, [a.x, a.y]);
+    // LI: bajo una losa inclinada, lo que sube su punto
+    const z = z0 + inc.subida(i, a.x, a.y) - espesorLosaEn(f, a.planta, [a.x, a.y]);
     const B: [number, number, number][] = [[-w, -w], [w, -w], [w, w], [-w, w]].map(([dx, dy]) => [a.x + dx!, a.y + dy!, z - h]);
     for (let j = 0; j < 4; j++) {
       poner(B[j]!, B[(j + 1) % 4]!, i);
@@ -172,15 +173,22 @@ export function alambrico(f: ModeloFisico): Alambrico {
       if (!(L > 0)) continue;
       const z = z0 - espesorLosaEn(f, a.planta, [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]);
       const [nx, ny] = [(-(B[1] - A[1]) / L) * w, ((B[0] - A[0]) / L) * w];
-      poner([A[0], A[1], z], [B[0], B[1], z], i);
-      poner([A[0] + nx, A[1] + ny, z - h], [B[0] + nx, B[1] + ny, z - h], i);
-      poner([A[0] - nx, A[1] - ny, z - h], [B[0] - nx, B[1] - ny, z - h], i);
+      // LI: bajo una losa inclinada, cada punto lo que sube (las líneas, quebradas en la cumbrera)
+      const ps = inc.partir(i, A, B);
+      for (let j2 = 1; j2 < ps.length; j2++) {
+        const [p0, p1] = [ps[j2 - 1]!, ps[j2]!];
+        const [za, zb] = [z + p0.dz, z + p1.dz];
+        poner([p0.p[0], p0.p[1], za], [p1.p[0], p1.p[1], zb], i);
+        poner([p0.p[0] + nx, p0.p[1] + ny, za - h], [p1.p[0] + nx, p1.p[1] + ny, zb - h], i);
+        poner([p0.p[0] - nx, p0.p[1] - ny, za - h], [p1.p[0] - nx, p1.p[1] - ny, zb - h], i);
+      }
       const n = Math.max(1, Math.ceil(L - 1e-9));
       for (let k = 0; k <= n; k++) {
         const [x, y] = [A[0] + ((B[0] - A[0]) * k) / n, A[1] + ((B[1] - A[1]) * k) / n];
-        poner([x, y, z], [x + nx, y + ny, z - h], i);
-        poner([x + nx, y + ny, z - h], [x - nx, y - ny, z - h], i);
-        poner([x - nx, y - ny, z - h], [x, y, z], i);
+        const zk = z + inc.subida(i, x, y);
+        poner([x, y, zk], [x + nx, y + ny, zk - h], i);
+        poner([x + nx, y + ny, zk - h], [x - nx, y - ny, zk - h], i);
+        poner([x - nx, y - ny, zk - h], [x, y, zk], i);
       }
     }
   }

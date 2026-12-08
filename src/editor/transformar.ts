@@ -44,6 +44,7 @@ import { puntoPasoNervios, TOLERANCIA_ABACOS } from "../compilador/abacos.ts";
 import { asasAbaco, cambiarAbacos, leerIdAbaco, moverAsaAbaco, type ResultadoAbacos } from "./abacos.ts";
 import { conValor, indiceIds, lista, type Coleccion, type Objeto } from "./referencias.ts";
 import { idCarga, idNuevo } from "./tablas.ts";
+import { planoCopiado } from "./edicion.ts";
 
 export type Transformacion =
   /** El punto `de` va a `a`, y todo lo demás con él. */
@@ -638,6 +639,13 @@ function copiar(m: ModeloFisico, tr: Transformador, todas: { c: Coleccion; o: Ob
       ocupados.add(id);
     } else id = nuevoId(c);
     n = { ...n, id, ...(planta !== null && "planta" in n ? { planta } : {}) };
+    // LI: copiada a otra planta, el plano de una losa inclinada que nombra plantas las nombra desplazadas
+    const propia = plantaDe(c, x);
+    if (planta !== null && propia !== null && planta !== propia && (c === "losas" || c === "panos") && Array.isArray(n.plano)) {
+      const r = planoCopiado(m, n.plano as Parameters<typeof planoCopiado>[1], propia, planta);
+      n = { ...n, plano: r.plano };
+      if (r.aviso) avisos.push(`${id}: ${r.aviso}`);
+    }
     ops.push({ op: "crear", coleccion: c, objeto: n });
     nuevos.push(id);
     const k = copias.get(x.id) ?? new Map<string, string>();

@@ -68,10 +68,11 @@ describe("las losas inclinadas en el dibujo (LI4)", () => {
       }
     expect(volumen(A.caras)).toBeCloseTo(volumen(sin.find((x) => x.id === "A")!.caras) / cos, 8);
     expect(volumen(A.caras)).toBeCloseTo(((L + e) * (2 * L + 2 * e) * 0.25) / cos, 8);
-    // el pilar de la cumbrera (P2, en x = 6) sube 1,80 m; el del alero, nada
+    // el pilar de la cumbrera (P2, en x = 6) sube 1,80 m (plano bajo la cumbrera); el del alero, con la
+    // cara de arriba bajo el faldón (§15: su esquina alta, a x = 0,15)
     const cab = (id: string) => zs(con.find((x) => x.id === id)!.caras)[1]!;
     expect(cab("P2")).toBeCloseTo(cota + p * L - 0.25, 9);
-    expect(cab("P1")).toBeCloseTo(cota - 0.25, 9);
+    expect(cab("P1")).toBeCloseTo(cota + p * 0.15 - 0.25 / cos, 9);
     expect(zs(con.find((x) => x.id === "P2")!.caras)[0]).toBeCloseTo(0, 9);
     // sin plano, lo de antes
     expect(JSON.stringify(piezasSolido(cubierta()).piezas)).toBe(JSON.stringify(sin));

@@ -16,9 +16,10 @@
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import { cantoSeccion, intervalosRecta, PROFUNDIDAD_ALZADO, SENO_PARALELO, vistaAlzado, type OpcionesAlzado, type PlanoAlzado } from "../agente/render/alzado.ts";
 import { cajaDe, numeroFijo, type EntradaLeyenda, type Escena, type ExtremoRotulado, type Primitiva } from "../agente/render/escena.ts";
-import { anchoViga, porId, type DatosVista } from "../agente/render/modelo.ts";
+import { anchoViga, ejeSeccion, porId, type DatosVista } from "../agente/render/modelo.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import { desnivelesVigasFisico } from "../compilador/desniveles.ts";
+import { inclinacionFisico } from "../compilador/inclinacion.ts";
 import type { Vec2 } from "../compilador/fisico.ts";
 import { idZapata } from "../editor/zapatas.ts";
 import { ANCHO_PROVISIONAL, CANTO_PROVISIONAL, cortePlano } from "../editor/vigasCimentacion.ts";
@@ -80,6 +81,9 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
   const indice = new Map(plantas.map((p, i) => [p.id, i]));
   const cotaDe = (id: string | undefined) => (id === undefined ? null : (cotas[indice.get(id) ?? -1] ?? null));
   const seccion = (id: string | undefined) => f.secciones?.find((x) => x.id === id);
+  // Fase LI: cada pieza donde la dejan las losas inclinadas, como en el alzado del modelo
+  const inc = inclinacionFisico(f);
+  const pilares = new Map((f.pilares ?? []).map((p) => [p.id, p]));
 
   const P: Primitiva[] = [];
   const textos: Primitiva[] = [];
@@ -100,13 +104,28 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
   // El ancho que el plano ve de la huella de un pilar en un tramo (u), o null
   const anchoPilar = (id: string, cabeza: string) => anchoPilarEnPlano(f, plano, id, cabeza);
   // Las losas de una planta cortadas por el plano: [a, b] en u, cara superior y espesor
+  // LI: una losa inclinada, con la cara de arriba en su plano en cada u (za, zb) y el canto en vertical e/cos θ
   const cortesLosas = (planta: string, id?: string) =>
     porId(f.losas ?? [])
       .filter((l) => l.planta === planta && (id === undefined || l.id === id))
       .flatMap((l) => {
         const z = cotaDe(l.planta);
-        return z === null ? [] : intervalosRecta([l.contorno as Vec2[], ...((l.huecos ?? []) as Vec2[][])], plano.desde, dir).map(([a, b]) => ({ a, b, z: z + (l.desnivel ?? 0), e: l.espesor }));
+        if (z === null) return [];
+        const pl = inc.plano(l.id);
+        const zen = (s: number) => inc.cotaLosa(l.id, plano.desde[0] + s * dir[0], plano.desde[1] + s * dir[1]) ?? z + (l.desnivel ?? 0);
+        return intervalosRecta([l.contorno as Vec2[], ...((l.huecos ?? []) as Vec2[][])], plano.desde, dir).map(([a, b]) => ({ a, b, za: zen(a), zb: zen(b), e: pl ? l.espesor / pl.cos : l.espesor }));
       });
+  /** El corte de una losa de u0 a u1 (dentro de [c.a, c.b]): un trapecio si está inclinada. */
+  const trozoLosa = (c: { a: number; b: number; za: number; zb: number; e: number }, u0 = c.a, u1 = c.b): Vec2[] => {
+    const zu = (s: number) => (c.b > c.a ? c.za + ((c.zb - c.za) * (s - c.a)) / (c.b - c.a) : c.za);
+    const [z0, z1] = [zu(u0), zu(u1)];
+    return [
+      [u0, z0 - c.e],
+      [u1, z1 - c.e],
+      [u1, z1],
+      [u0, z0],
+    ];
+  };
 
   const fichas = r.valor.fichas;
   if (tipo === "pilares") {
@@ -114,8 +133,12 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
       const k = indice.get(p.planta ?? "");
       if (k === undefined) continue;
       const ancho = anchoPilar(p.pieza, p.planta!);
-      const [z1, z0] = [cotas[k], cotas[k + 1]];
-      if (!ancho || z1 === null || z0 === null || z0 === undefined || z1 === undefined) continue;
+      const [z1p, z0p] = [cotas[k], cotas[k + 1]];
+      if (!ancho || z1p === null || z0p === null || z0p === undefined || z1p === undefined) continue;
+      // LI: la cabeza y la base, lo que sube el eje del tramo en su planta
+      const pil = pilares.get(p.pieza);
+      const eje = pil ? ejeSeccion(pil, seccion(pil.tramos?.find((t) => t.planta === p.planta)?.seccion ?? pil.seccion)) : null;
+      const [z0, z1] = eje ? [z0p + inc.subida(k + 1, eje[0], eje[1]), z1p + inc.subida(k, eje[0], eje[1])] : [z0p, z1p];
       anotar(p, [rect(ancho[0], ancho[1], z0, z1)], [(ancho[0] + ancho[1]) / 2, (z0 + z1) / 2], `${p.pieza} ${valor(p)}`);
     }
   } else if (tipo === "vigas") {
@@ -130,6 +153,7 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
       const h = cantoSeccion(sc) || 0.3;
       const b = anchoViga(sc);
       const anillos: Vec2[][] = [];
+      const kv = indice.get(v.planta)!;
       let s = 0;
       for (let i = 1; i < v.puntos.length; i++) {
         const [pa, pb] = [v.puntos[i - 1]!, v.puntos[i]!];
@@ -141,8 +165,14 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
         const [wa, wb] = [ww(pa), ww(pb)];
         if (seno < SENO_PARALELO) {
           if (s1 > s0 && Math.abs(wa) <= prof + b / 2 && Math.abs(wb) <= prof + b / 2) {
-            const [ua, ub] = [uu(en(s0)), uu(en(s1))];
-            anillos.push(rect(Math.min(ua, ub), Math.max(ua, ub), z - h, z));
+            // LI: la cara de arriba sigue a la losa inclinada, quebrada en la cumbrera
+            const arriba = inc.partir(kv, en(s0), en(s1)).map((x): Vec2 => [uu(x.p), z + x.dz]);
+            if (arriba.some((q) => q[1] !== z)) {
+              anillos.push([...arriba, ...[...arriba].reverse().map((q): Vec2 => [q[0], q[1] - h])]);
+            } else {
+              const [ua, ub] = [uu(en(s0)), uu(en(s1))];
+              anillos.push(rect(Math.min(ua, ub), Math.max(ua, ub), z - h, z));
+            }
           }
         } else if (wa > 0 !== wb > 0 || wa === 0 || wb === 0) {
           // Cruza el plano: su sección, si el cruce cae en el vano
@@ -151,13 +181,21 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
           if (sc0 >= p.tramo[0] && sc0 <= p.tramo[1]) {
             const uc = uu(en(sc0));
             const e = (b || 0.05) / 2 / seno;
-            anillos.push(rect(uc - e, uc + e, z - h, z));
+            const pc = en(sc0);
+            const zt = z + inc.subida(kv, pc[0], pc[1]);
+            anillos.push(rect(uc - e, uc + e, zt - h, zt));
           }
         }
         s += l;
       }
-      const mayor = anillos.reduce<Vec2[] | null>((m, a) => (!m || a[1]![0] - a[0]![0] > m[1]![0] - m[0]![0] ? a : m), null);
-      if (mayor) anotar(p, anillos, [(mayor[0]![0] + mayor[1]![0]) / 2, z - h / 2], valor(p));
+      // El rótulo, en el centro del trozo más largo (con LI, a su altura media)
+      const largo = (a: Vec2[]) => Math.max(...a.map((q) => q[0])) - Math.min(...a.map((q) => q[0]));
+      const mayor = anillos.reduce<Vec2[] | null>((m, a) => (!m || largo(a) > largo(m) ? a : m), null);
+      if (mayor) {
+        const us = mayor.map((q) => q[0]);
+        const zs = mayor.map((q) => q[1]);
+        anotar(p, anillos, [(Math.min(...us) + Math.max(...us)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2], valor(p));
+      }
     }
   } else if (tipo === "losas") {
     for (const p of fichas) {
@@ -165,7 +203,7 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
       if (!l) continue;
       const cs = cortesLosas(l.planta, l.id);
       const mayor = cs.reduce<(typeof cs)[number] | null>((m, c) => (!m || c.b - c.a > m.b - m.a ? c : m), null);
-      if (mayor) anotar(p, cs.map((c) => rect(c.a, c.b, c.z - c.e, c.z)), [(mayor.a + mayor.b) / 2, mayor.z - mayor.e / 2], `${p.pieza} ${valor(p)}`);
+      if (mayor) anotar(p, cs.map((c) => trozoLosa(c)), [(mayor.a + mayor.b) / 2, (mayor.za + mayor.zb) / 2 - mayor.e / 2], `${p.pieza} ${valor(p)}`);
     }
   } else if (tipo === "zapatas") {
     // CO5: la zapata debajo de la base de su pilar (la cota de su planta es su cara superior), cortada por el plano
@@ -216,10 +254,9 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
       const dd = gm?.d ? (2 * gm.d) / 1000 : 0;
       const [a0, b0] = [ancho[0] - dd, ancho[1] + dd];
       const anillos = cortesLosas(p.planta)
-        .map((c) => ({ ...c, a: Math.max(c.a, a0), b: Math.min(c.b, b0) }))
-        .filter((c) => c.b > c.a)
-        .map((c) => rect(c.a, c.b, c.z - c.e, c.z));
-      const z = anillos[0]?.[2]?.[1];
+        .filter((c) => Math.min(c.b, b0) > Math.max(c.a, a0))
+        .map((c) => trozoLosa(c, Math.max(c.a, a0), Math.min(c.b, b0)));
+      const z = anillos[0] ? Math.max(anillos[0][2]![1], anillos[0][3]![1]) : undefined;
       if (z !== undefined) anotar(p, anillos, [(ancho[0] + ancho[1]) / 2, z], `${p.pieza} ${valor(p)}`);
     }
   }

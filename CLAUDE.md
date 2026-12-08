@@ -1378,6 +1378,12 @@
   - **Validación:** `losasInclinadas.test.ts` (la sección frente a un bloque aparte, la frontera, las filas por fuerza bruta), `viguetasInclinadas.test.ts` del compilador (la vigueta biempotrada inclinada, exacta a 1e-8; giro; errores) y del visor, `congelado-li5.test.ts` y el catálogo de no válidos. Los bancos de Chrome no se han pasado.
   - **Por confirmar por el usuario:** LI5-a…LI5-h (§12.4 y §13.3): n + |nxy|; la compresión sin contar y la guarda del 10 %; los nervios con el momento equivalente; el cortante con cercos sin la tracción; el intereje en planta y la sección de la vigueta sin girar.
   - **Hallazgos:** LI5-1, sin fallo (el comentario de `comprobar/muros.ts` decía n·(d − t/2); el código toma n·t/2 desde A3-17); LI5-2, el peso esperado de A3 no cuenta lo que crecen pilares y vigas en una cubierta inclinada (1–2 %).
+- **2026-12-08: lo que quedaba de LI4** (`losas-inclinadas.md` §15; el cálculo no cambia, y sin losas inclinadas, lo de antes):
+  - el alzado de Comprobación y los apoyos del alámbrico, en la cota real;
+  - copiar una losa inclinada a otra planta lleva su plano con las plantas que nombra desplazadas (`planoCopiado`; sin esa planta, la misma altura y aviso);
+  - en el sólido, la cabeza de un pilar bajo un faldón en la cara inferior de la losa, y las vigas con la sección colgada de su eje y el canto en perpendicular a su pendiente;
+  - la bajada tributaria de A3 reparte la carga de una rampa entre sus dos plantas, lineal con su cota (LI2-4: el pilar partido, de 0,51 a 0,73), y cuenta el 1/cos θ de faldones y paños.
+  - La herramienta para dibujar la pendiente (un clic en el alero dentro de Forjado), en otra sesión (b87c8a8). Prueba: `src/visor/inclinadaDetalles.test.ts`; los bancos de Chrome no se han pasado.
 - **2026-12-06: tercera auditoría, zapatas y muros** (`docs/fem3d/auditoria-3.md`, a petición del usuario; los informes y scripts de los cinco auditores, en `docs/fem3d/auditoria-3/`). **5 graves, 14 medios y 15 leves;** las zapatas aisladas, sin ningún grave; la estática y la sección cuadran con cuentas independientes. Lo común a varios: una pieza salía «cumple» con parte sin comprobar.
   - **Corregido el mismo día** (§10, con `auditoria3Muros.test.ts` y `auditoria3.test.ts`):
     - **A3-1 (grave):** un vértice de muro ajustado por el compilador (C3-b, un calco a 2 mm) dejaba al muro casi sin franjas, sin base y con machones a cero, y MU3 daba «cumple»: los cortes iban por la recta dibujada. Ahora, por la de la malla (`rectaAjustada` en `tramosMalla`); sin ajuste, los mismos bits;
