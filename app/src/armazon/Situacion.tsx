@@ -8,6 +8,9 @@
  * Es también un navegador: un clic en una planta la enseña en planta y uno en un eje enseña su
  * alzado, en la vista activa si es de ese tipo o, si no, en otra abierta que lo sea (como «Planta» y
  * «Alzado» de la barra), y si no hay ninguna, la vista activa pasa a serlo.
+ *
+ * Lo elegido (pilares y vigas, también por un id derivado como «P3/Z») se remarca en la planta
+ * esquemática, para ver dónde está.
  */
 import type { KeyboardEvent } from "react";
 import type { Vec2 } from "../../../src/compilador/fisico.ts";
@@ -42,7 +45,7 @@ const alPulsar = (f: () => void) => ({
 });
 
 export function Situacion() {
-  const { proyecto } = useVisor();
+  const { proyecto, elegidos } = useVisor();
   const vistas = useVistas();
   const e = proyecto.estado!;
   const m = proyecto.edicion?.proyecto.modelo;
@@ -77,7 +80,7 @@ export function Situacion() {
     <Seccion titulo="Situación" valor={valor}>
       <div className="situacion">
         {enAlzado ? (
-          <PlantaEsquema ejes={e.ejes} modelo={m} activo={ejeActivo} otros={ejesOtros} onEje={(x) => ir("alzado", { eje: x })} />
+          <PlantaEsquema ejes={e.ejes} modelo={m} activo={ejeActivo} otros={ejesOtros} elegidos={idsElegidos(elegidos)} onEje={(x) => ir("alzado", { eje: x })} />
         ) : (
           <AlzadoEsquema plantas={e.plantas} activa={plantaActiva} otras={plantasOtras} onPlanta={(p) => ir("planta", { planta: p })} />
         )}
@@ -139,13 +142,25 @@ const MAX_ALTO_PLANTA = 170;
 const PAD = 13;
 const R_BURBUJA = 5.5;
 
+/** Los ids de las piezas elegidas: el id entero y, en uno derivado («P3/Z», «P3/N1»), la pieza de delante. */
+export function idsElegidos(elegidos: readonly string[]): ReadonlySet<string> {
+  const s = new Set<string>();
+  for (const id of elegidos) {
+    s.add(id);
+    const i = id.indexOf("/");
+    if (i > 0) s.add(id.slice(0, i));
+  }
+  return s;
+}
+
 interface ModeloEsquema {
   pilares?: readonly { id: string; x: number; y: number }[];
+  vigas?: readonly { id: string; puntos: readonly Vec2[] }[];
   losas?: readonly { planta: string; contorno: readonly Vec2[] }[];
   panos?: readonly { planta: string; contorno: readonly Vec2[] }[];
 }
 
-function PlantaEsquema({ ejes, modelo, activo, otros, onEje }: { ejes: readonly Eje[]; modelo: ModeloEsquema | undefined; activo: string | null; otros: ReadonlySet<string>; onEje: (id: string) => void }) {
+export function PlantaEsquema({ ejes, modelo, activo, otros, elegidos = new Set(), onEje }: { ejes: readonly Eje[]; modelo: ModeloEsquema | undefined; activo: string | null; otros: ReadonlySet<string>; elegidos?: ReadonlySet<string>; onEje: (id: string) => void }) {
   const forjados = [...(modelo?.losas ?? []), ...(modelo?.panos ?? [])].filter((f) => f.contorno.length >= 3);
   const pilares = modelo?.pilares ?? [];
   const pts: Vec2[] = [...ejes.flatMap((x) => [x.desde, x.hasta]), ...pilares.map((p) => [p.x, p.y] as Vec2), ...forjados.flatMap((f) => f.contorno)];
@@ -221,6 +236,25 @@ function PlantaEsquema({ ejes, modelo, activo, otros, onEje }: { ejes: readonly 
           </g>
         );
       })}
+      {/* Lo elegido, encima de todo: las vigas por su eje y los pilares con un halo */}
+      <g className="sit-elegidos" pointerEvents="none">
+        {(modelo?.vigas ?? [])
+          .filter((v) => elegidos.has(v.id) && v.puntos.length >= 2)
+          .map((v) => (
+            <polyline key={v.id} className="sit-viga-elegida" points={v.puntos.map((q) => px(q).map((c) => c.toFixed(1)).join(",")).join(" ")} />
+          ))}
+        {pilares
+          .filter((p) => elegidos.has(p.id))
+          .map((p) => {
+            const [x, y] = px([p.x, p.y]);
+            return (
+              <g key={p.id} className="sit-pil-elegido" data-pilar={p.id}>
+                <circle className="sit-pil-halo" cx={x} cy={y} r={6} />
+                <rect className="sit-pil-marca" x={x - 2.75} y={y - 2.75} width={5.5} height={5.5} />
+              </g>
+            );
+          })}
+      </g>
     </svg>
   );
 }

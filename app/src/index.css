@@ -1208,6 +1208,9 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .sit-eje[data-activo] .sit-burbuja { fill: var(--color-accent); stroke: var(--color-accent); }
 .sit-eje[data-activo] .sit-burbuja-txt { fill: var(--color-bg-primary); }
 .sit-corte { fill: var(--color-accent); stroke: var(--color-accent); stroke-width: 1.3; stroke-linejoin: round; }
+.sit-pil-halo { fill: color-mix(in srgb, var(--color-accent) 22%, transparent); stroke: var(--color-accent); stroke-width: 1.2; }
+.sit-pil-marca { fill: var(--color-accent); stroke: var(--color-bg-primary); stroke-width: .8; }
+.sit-viga-elegida { fill: none; stroke: var(--color-accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .sit-nota { margin: 2px 0 8px; padding: 0 14px; font-size: 11px; color: var(--color-text-tertiary); }
 .sit-vacia { flex: 1; margin: 6px 0; font-size: 11px; line-height: 1.4; color: var(--color-text-tertiary); }
 /* La ficha del gestor de plantas: secciones con su título y los campos en fila */

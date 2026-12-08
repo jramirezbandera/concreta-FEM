@@ -13,7 +13,7 @@ import { huellaCompilacion } from "../../../src/compilador/compilar.ts";
 import { resolverOpciones } from "../../../src/compilador/fisico.ts";
 import type { Proyecto } from "../../../src/agente/proyecto.ts";
 import { App } from "../App.tsx";
-import { AlzadoEsquema } from "../armazon/Situacion.tsx";
+import { AlzadoEsquema, PlantaEsquema, idsElegidos } from "../armazon/Situacion.tsx";
 import { ThemeProvider } from "../tema/ThemeProvider.tsx";
 
 vi.mock("../sesion/cliente.ts", async () => {
@@ -52,6 +52,25 @@ beforeAll(async () => {
   await iniciarNucleo(wasm);
   (globalThis as unknown as { __motor: string }).__motor = sha256(new Uint8Array(wasm));
 }, 120_000);
+
+describe("Situación · planta esquemática", () => {
+  it("remarca los pilares y las vigas elegidos, también por un id derivado («P2/Z»)", () => {
+    const ejes = [{ id: "1", desde: [0, -1] as [number, number], hasta: [0, 6] as [number, number] }];
+    const modelo = {
+      pilares: [
+        { id: "P1", x: 0, y: 0 },
+        { id: "P2", x: 5, y: 0 },
+        { id: "P3", x: 5, y: 5 },
+      ],
+      vigas: [{ id: "V1", puntos: [[0, 0], [5, 0]] as [number, number][] }],
+    };
+    const { container, rerender } = render(<PlantaEsquema ejes={ejes} modelo={modelo} activo="1" otros={new Set()} onEje={() => {}} />);
+    expect(container.querySelectorAll(".sit-pil-elegido").length).toBe(0);
+    rerender(<PlantaEsquema ejes={ejes} modelo={modelo} activo="1" otros={new Set()} elegidos={idsElegidos(["P2/Z", "V1"])} onEje={() => {}} />);
+    expect([...container.querySelectorAll(".sit-pil-elegido")].map((g) => g.getAttribute("data-pilar"))).toEqual(["P2"]);
+    expect(container.querySelectorAll(".sit-viga-elegida").length).toBe(1);
+  });
+});
 
 describe("Situación · alzado esquemático", () => {
   it("cada fila mide la altura de la planta de abajo (hasta la de encima), no la de la de arriba", () => {
