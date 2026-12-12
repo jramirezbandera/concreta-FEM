@@ -211,6 +211,22 @@ export const PASO_CURVA = 5;
 const PROFUNDIDAD = 32;
 /** Inserciones de un MINSERT como mucho. */
 const TOPE_MINSERT = 10_000;
+/**
+ * Entidades dibujadas como mucho, contando las de dentro de los bloques. Con la profundidad
+ * acotada, bloques que insertan muchas veces a otros crecen igual en exponencial (100 × 100 × 100…)
+ * y colgaban la pestaña.
+ */
+export const TOPE_ENTIDADES = 2_000_000;
+
+/**
+ * El barrido de a0 a a1 en sentido positivo, en (0, periodo]: lo que daba sumar una vuelta a a1
+ * hasta pasar de a0, sin el bucle. Un ángulo desmesurado (1e300) dejaba aquel bucle sin terminar,
+ * y un barrido enorme pedía millones de cuerdas. Sin barrido (o casi), la vuelta entera.
+ */
+function barrido(a0: number, a1: number, periodo: number): number {
+  const b = (((a1 - a0) % periodo) + periodo) % periodo;
+  return b < 1e-9 * periodo || periodo - b < 1e-9 * periodo ? periodo : b;
+}
 
 /** Lo que no se dibuja ni se cuenta: plantillas de atributos, vistas, el fin de secuencias. */
 const SIN_DIBUJO = new Set(["ATTDEF", "VIEWPORT", "SEQEND", "ENDBLK"]);
@@ -401,7 +417,12 @@ export function aplanarDxf(dxf: Dxf): DibujoDxf {
     ponerTexto(m, x, y, z, (num(e, 50) * Math.PI) / 180, num(e, 40, 1), textoPlano(texto(e, 1)), h, v, g);
   };
 
+  let dibujadas = 0;
   const dibujar = (e: Entidad, m: Mat, capaPadre: string | null, raiz: string, activos: string[]): void => {
+    if (++dibujadas > TOPE_ENTIDADES) {
+      avisar(`El dibujo tiene más de ${TOPE_ENTIDADES.toLocaleString("es-ES")} entidades contando las de los bloques: se dibujan las primeras.`);
+      return;
+    }
     const efectiva = e.capa === "0" && capaPadre !== null ? capaPadre : e.capa;
     const g = out.grupo(efectiva, raiz);
     switch (e.tipo) {
@@ -430,8 +451,7 @@ export function aplanarDxf(dxf: Dxf): DibujoDxf {
           return;
         }
         const a0 = num(e, 50);
-        let a1 = num(e, 51);
-        while (a1 <= a0) a1 += 360;
+        const a1 = a0 + barrido(a0, num(e, 51), 360);
         const ps = puntosArco(ml, cx, cy, z, r, a0, a1);
         out.curva(ps, g);
         out.punto(ps[0]!, "extremo", g);
@@ -447,8 +467,7 @@ export function aplanarDxf(dxf: Dxf): DibujoDxf {
         const k = num(e, 40, 1);
         const menor = cruz(n, mayor).map((x) => x * k) as Vec3;
         const t0 = num(e, 41, 0);
-        let t1 = num(e, 42, 2 * Math.PI);
-        while (t1 <= t0) t1 += 2 * Math.PI;
+        const t1 = t0 + barrido(t0, num(e, 42, 2 * Math.PI), 2 * Math.PI);
         const entera = Math.abs(t1 - t0 - 2 * Math.PI) < 1e-12;
         const pt = (t: number): [number, number] => {
           const [ct, st] = [Math.cos(t), Math.sin(t)];
