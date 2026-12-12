@@ -1,0 +1,36 @@
+
+=== muro bajo la cubierta, pendiente 0 %
+  prefijos de láminas: A, B, M
+  láminas del muro: 192; z de 0.000 a 3.000; área 36.000 m² (rectángulo 12 × 3 = 36; con el hastial, 36.000)
+  franjas: 12 verticales (l de 0.00 a 3.00) y 3 horizontales (cotas hasta 3.00)
+  estaciones: 303 (0 no válidas); por tipo: base 12, paso 273, cabeza 12, extremo 6; la más alta de las verticales, z = 3.000
+  M:T1:V6 (s de 5.00 a 6.00): estación «cabeza» en z = 3.000, lado -1, válida true, n(G) = -0.63 kN/m, mx(G) = 2.520; el muro llega ahí a z = 3.00
+  plantas del muro (tramos entre forjados): [{"planta":"N1","z0":0,"z1":3}]
+  propuesto: cumple=true, aprovechamiento 0.955, pendientes: ninguno
+    vertical-izquierda/pandeo: Pandeo entre forjados (N1, Lk = 3.00 m), cara izquierda → 0.109
+    vertical-derecha/pandeo: Pandeo entre forjados (N1, Lk = 3.00 m), cara derecha → 0.203
+    vertical-derecha/pandeo: Pandeo entre forjados (N1, Lk = 3.00 m), cara derecha → 0.227
+
+=== muro bajo la cubierta, pendiente 30 %
+  prefijos de láminas: A, B, M
+  láminas del muro: 192; z de 0.000 a 4.800; área 46.800 m² (rectángulo 12 × 3 = 36; con el hastial, 46.800)
+  franjas: 12 verticales (l de 0.00 a 3.00) y 3 horizontales (cotas hasta 3.00)
+  estaciones: 303 (0 no válidas); por tipo: base 12, paso 273, cabeza 12, extremo 6; la más alta de las verticales, z = 3.000
+  M:T1:V6 (s de 5.00 a 6.00): estación «cabeza» en z = 3.000, lado -1, válida true, n(G) = -31.53 kN/m, mx(G) = -0.519; el muro llega ahí a z = 4.80
+  plantas del muro (tramos entre forjados): [{"planta":"N1","z0":0,"z1":3}]
+  propuesto: cumple=true, aprovechamiento 0.955, pendientes: ninguno
+    vertical-izquierda/pandeo: Pandeo entre forjados (N1, Lk = 3.00 m), cara izquierda → 0.184
+    vertical-izquierda/pandeo: Pandeo entre forjados (N1, Lk = 6.00 m), cara izquierda → 0.290
+    vertical-derecha/pandeo: Pandeo entre forjados (N1, Lk = 6.00 m), cara derecha → 0.286
+
+=== muro bajo la cubierta, pendiente 60 %
+  prefijos de láminas: A, B, M
+  láminas del muro: 192; z de 0.000 a 6.600; área 57.600 m² (rectángulo 12 × 3 = 36; con el hastial, 57.600)
+  franjas: 12 verticales (l de 0.00 a 3.00) y 3 horizontales (cotas hasta 3.00)
+  estaciones: 303 (0 no válidas); por tipo: base 12, paso 273, cabeza 12, extremo 6; la más alta de las verticales, z = 3.000
+  M:T1:V6 (s de 5.00 a 6.00): estación «cabeza» en z = 3.000, lado -1, válida true, n(G) = -50.63 kN/m, mx(G) = -0.487; el muro llega ahí a z = 6.60
+  plantas del muro (tramos entre forjados): [{"planta":"N1","z0":0,"z1":3}]
+  propuesto: cumple=true, aprovechamiento 0.955, pendientes: ninguno
+    vertical-izquierda/pandeo: Pandeo entre forjados (N1, Lk = 3.00 m), cara izquierda → 0.190
+    vertical-izquierda/pandeo: Pandeo entre forjados (N1, Lk = 6.00 m), cara izquierda → 0.346
+    vertical-izquierda/pandeo: Pandeo entre forjados (N1, Lk = 6.00 m), cara izquierda → 0.336

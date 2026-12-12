@@ -1,0 +1,36 @@
+(1) Cubierta a dos aguas, p = 30 %, h = 0,75: estaciones de cara o de apoyo junto a P5 (6; 6) y P2 (6; 0)
+  sin vigas:
+  franja      tipo      s    lado  piezas  válida  ancho en losa    ventana   mx (G)    n (G)  d muestras           diagnósticos
+    A:X1  (franja)                                                                                         franja/pilar-sin-cara
+    A:X7      cara  5.850  -1.000      P5      sí          1.000  5.50–6.50  -40.853  225.382       0.239                       
+    A:Y7      cara  5.850  -1.000      P5      sí          0.522  5.50–6.50  -26.126   75.424       0.250                       
+    A:Y7      cara  6.150   1.000      P5      sí          0.522  5.50–6.50  -26.126   75.424       0.250                       
+    A:Y7  (franja)                                                                                         franja/pilar-sin-cara
+    B:X1  (franja)                                                                                         franja/pilar-sin-cara
+    B:X7      cara  6.150   1.000      P5      sí          1.000  5.50–6.50  -40.853  225.382       0.239                       
+    B:Y1      cara  5.850  -1.000      P5      sí          0.522  5.50–6.50  -26.126   75.424       0.250                       
+    B:Y1      cara  6.150   1.000      P5      sí          0.522  5.50–6.50  -26.126   75.424       0.250                       
+    B:Y1  (franja)                                                                                         franja/pilar-sin-cara
+  con vigas:
+  franja   tipo      s    lado  piezas  válida  ancho en losa  ventana   mx (G)    n (G)  d muestras  diagnósticos
+    A:X1  apoyo  5.850  -1.000     VY1      sí          0.646           -17.339   47.038       0.239              
+    A:X7  apoyo  5.850  -1.000     VY1      sí          0.646           -28.481  124.401       0.239              
+    A:Y7  apoyo  0.150   1.000     VX0      sí          0.761             0.235  -21.113       0.250              
+    A:Y7  apoyo  5.850  -1.000     VX1      sí          0.761           -12.691  -19.319       0.250              
+    A:Y7  apoyo  6.150   1.000     VX1      sí          0.761           -12.691  -19.319       0.250              
+    B:X1  apoyo  6.150   1.000     VY1      sí          0.646           -17.339   47.038       0.239              
+    B:X7  apoyo  6.150   1.000     VY1      sí          0.646           -28.481  124.401       0.239              
+    B:Y1  apoyo  0.150   1.000     VX0      sí          0.761             0.235  -21.113       0.250              
+    B:Y1  apoyo  5.850  -1.000     VX1      sí          0.761           -12.691  -19.319       0.250              
+    B:Y1  apoyo  6.150   1.000     VX1      sí          0.761           -12.691  -19.319       0.250              
+
+(2) Faldón a un agua sobre nueve pilares: el metro de P5 con la ventana en planta (ancho 1) y real (ancho = cos θ)
+      h      p  dir 2: ventana real (ancho 1)       mx  dir 1: ventana       mx  dir 2: ventana real (ancho cos θ)       mx  dir 1: ventana       mx  dir 2: planta/real − 1
+  0.750    0 %                          1.000  -55.372           1.000  -55.372                              1.000  -55.372           1.000  -55.372                   0.0 %
+  0.750   30 %                          1.044  -54.937           1.000  -57.209                              1.000  -56.016           0.958  -58.340                  -1.9 %
+  0.750   60 %                          1.166  -52.390           1.000  -59.599                              1.000  -56.273           0.857  -64.068                  -6.9 %
+  0.750  100 %                          1.414  -47.682           1.000  -64.230                              1.000  -54.767           0.707  -74.699                 -12.9 %
+  0.375    0 %                          1.000  -56.134           1.000  -56.134                              1.000  -56.134           1.000  -56.134                   0.0 %
+  0.375   30 %                          1.044  -55.697           1.000  -58.061                              1.000  -56.475           0.958  -58.900                  -1.4 %
+  0.375   60 %                          1.166  -53.071           1.000  -60.604                              1.000  -55.877           0.857  -64.081                  -5.0 %
+  0.375  100 %                          1.414  -48.237           1.000  -65.619                              1.000  -54.208           0.707  -75.644                 -11.0 %

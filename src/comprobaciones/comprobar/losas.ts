@@ -520,6 +520,11 @@ export function comprobarLosa(d: DemandasLosa, a: ArmadoLosa, op: OpcionesCompro
     pendiente(`el material ${d.material.id} no es hormigón`);
     return fin();
   }
+  // A4-28: el empuje de un forjado inclinado, recogido por el diafragma rígido de la planta
+  if (d.empujeEnDiafragma && !op.solo)
+    pendiente(
+      `la losa recibe el empuje de un forjado inclinado y su planta (${d.planta}) tiene diafragma rígido: la tracción que le deja no se calcula. Para que se calcule y se compruebe, ponga la planta sin diafragma`,
+    );
   // LI5-b: la compresión de una losa inclinada no se cuenta a favor, y su pandeo no se comprueba: con
   // mucha, trabaja como un muro
   if (d.inclinada && !op.solo) {

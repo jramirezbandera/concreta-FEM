@@ -1,0 +1,97 @@
+
+=== C1. superficie de toda la planta P1 (sin zona ni losa): Q en proyección, CM real
+  [C1. superficie de toda la planta P1 (sin zona ni losa): Q en proyección, CM real] valido=false diag=[undefined:fisico/valor-no-valido «cm: la carga de superficie necesita una losa, un paño o una zona (o la losa o el paño con una zona).»
+      undefined:fisico/valor-no-valido «q: la carga de superficie necesita una losa, un paño o una zona (o la losa o el paño con una zona).»]
+
+=== C2. superficie con zona = toda la planta (0..12 × 0..8), sin losa
+  [C2. superficie con zona = toda la planta (0..12 × 0..8), sin losa] valido=true diag=[undefined:carga/zona-fuera-de-losa «24.000 m² de la zona de la carga cm caen fuera de las losas y no son carga (C2-h).»
+      undefined:carga/zona-fuera-de-losa «24.000 m² de la zona de la carga q caen fuera de las losas y no son carga (C2-h).»]
+  >> caso Q: resultante de las cargas (−ΣR) = [0.0000, -0.0000, -72.0000]; láminas cargadas: L1 ×266 (z 6.00…6.00)
+  >> caso CM: resultante de las cargas (−ΣR) = [0.0000, -0.0000, -72.0000]; láminas cargadas: L1 ×266 (z 6.00…6.00)
+     a mano: Q −Fz = 96.0000; CM −Fz = 98.8328; H = 0.0000
+
+=== C2b. superficie con zona = el contorno de la rampa, sin nombrar la losa
+  [C2b. superficie con zona = el contorno de la rampa, sin nombrar la losa] valido=false diag=[undefined:carga/fuera-de-losa «La carga q no cae sobre ninguna losa de la planta P1.»]
+
+=== C3. superficie con losa R y zona = media rampa (x 3..6)
+  [C3. superficie con losa R y zona = media rampa (x 3..6)] valido=true diag=[]
+  >> caso Q: resultante de las cargas (−ΣR) = [-0.0000, -0.0000, -12.0000]; láminas cargadas: R ×48 (z 3.00…4.50)
+  >> caso CM: resultante de las cargas (−ΣR) = [-0.0000, -0.0000, -13.4164]; láminas cargadas: R ×48 (z 3.00…4.50)
+     a mano: Q −Fz = 12.0000; CM −Fz = 13.4164; H = 0.0000
+
+=== C3b. medida forzada: Q real y CM en proyección sobre R
+  [C3b. medida forzada: Q real y CM en proyección sobre R] valido=true diag=[]
+  >> caso Q: resultante de las cargas (−ΣR) = [0.0000, -0.0000, -26.8328]; láminas cargadas: R ×84 (z 3.00…6.00)
+  >> caso CM: resultante de las cargas (−ΣR) = [0.0000, -0.0000, -24.0000]; láminas cargadas: R ×84 (z 3.00…6.00)
+     a mano: Q −Fz = 26.8328; CM −Fz = 24.0000; H = 0.0000
+
+=== C4. lineal en P1 dentro de la rampa (x = 6, de y = 2 a 6), 1 kN/m
+  [C4. lineal en P1 dentro de la rampa (x = 6, de y = 2 a 6), 1 kN/m] valido=false diag=[undefined:carga/fuera-de-losa «La carga lineal l no va entera sobre las losas o los ejes de los muros de la planta P1: lo que cae fuera se perdería.»]
+
+=== C4b. lineal en P1 a lo largo de la rampa (y = 4, de x = 3 a 9), 1 kN/m (por metro en planta, declarado)
+  [C4b. lineal en P1 a lo largo de la rampa (y = 4, de x = 3 a 9), 1 kN/m (por metro en planta, declarado)] valido=false diag=[undefined:carga/fuera-de-losa «La carga lineal l no va entera sobre las losas o los ejes de los muros de la planta P1: lo que cae fuera se perdería.»]
+
+=== C5. puntual en P1 en (6, 4) [a la rampa] y puntual en P0 en (6, 4) [a L0]
+  [C5. puntual en P1 en (6, 4) [a la rampa] y puntual en P0 en (6, 4) [a L0]] valido=true diag=[]
+  >> caso Q: resultante de las cargas (−ΣR) = [0.0000, -0.0000, -10.0000]; láminas cargadas: —; nodales: nudo z=4.50 f=[0.00,0.00,-10.00,0.00,0.00,0.00]
+  >> caso CM: resultante de las cargas (−ΣR) = [-0.0000, -0.0000, -10.0000]; láminas cargadas: —; nodales: nudo z=3.00 f=[0.00,0.00,-10.00,0.00,0.00,0.00]
+     a mano: Q −Fz = 10.0000; CM −Fz = 10.0000; H = 0.0000
+
+=== C6. lineal en P1 que pasa de la rampa a L1 (y = 4, de x = 8 a 10), 1 kN/m
+  [C6. lineal en P1 que pasa de la rampa a L1 (y = 4, de x = 8 a 10), 1 kN/m] valido=false diag=[undefined:carga/fuera-de-losa «La carga lineal l no va entera sobre las losas o los ejes de los muros de la planta P1: lo que cae fuera se perdería.»]
+
+=== C6b. lineal en P1 de lado a lado (y = 4, de x = 0 a 12): un tabique dibujado de una vez
+  [C6b. lineal en P1 de lado a lado (y = 4, de x = 0 a 12): un tabique dibujado de una vez] valido=false diag=[undefined:carga/fuera-de-losa «La carga lineal l no va entera sobre las losas o los ejes de los muros de la planta P1: lo que cae fuera se perdería.»]
+
+=== C7. lineal en P1 por el borde lateral de la rampa (y = 2, de x = 3 a 9): ¿a la rampa o al borde del hueco de L1?
+  [C7. lineal en P1 por el borde lateral de la rampa (y = 2, de x = 3 a 9): ¿a la rampa o al borde del hueco de L1?] valido=true diag=[]
+  >> caso CM: resultante de las cargas (−ΣR) = [0.0000, 0.0000, -6.0000]; láminas cargadas: —; nodales: nudo z=6.00 f=[0.00,0.00,-0.36,0.00,0.00,0.00] | nudo z=6.00 f=[0.00,0.00,-0.71,0.00,0.00,0.00] | nudo z=6.00 f=[0.00,0.00,-0.71,0.00,0.00,0.00] | nudo z=6.00 f=[0.00,0.00,-0.71,0.00,0.00,0.00]
+     a mano: Q −Fz = 0.0000; CM −Fz = 6.0000; H = 0.0000
+
+=== C8. puntual horizontal en P1 en (6, 4), dentro de la rampa
+  [C8. puntual horizontal en P1 en (6, 4), dentro de la rampa] valido=true diag=[]
+  >> caso HZ: resultante de las cargas (−ΣR) = [10.0000, -0.0000, -0.0000]; láminas cargadas: —; nodales: nudo z=4.50 f=[10.00,0.00,0.00,0.00,0.00,0.00]
+     a mano: Q −Fz = 0.0000; CM −Fz = 0.0000; H = 10.0000
+
+=== C9. apoyo puntual dibujado en P1 en (6, 4) (dentro de la rampa): ¿a qué cota apoya?
+  [C9. apoyo puntual dibujado en P1 en (6, 4) (dentro de la rampa): ¿a qué cota apoya?] valido=true diag=[]
+  >> caso Q: resultante de las cargas (−ΣR) = [0.0000, -0.0000, -24.0000]; láminas cargadas: R ×90 (z 3.00…6.00)
+     a mano: Q −Fz = 24.0000; CM −Fz = 0.0000; H = 0.0000
+
+=== C10. apoyo lineal en P0 sobre el arranque, con L0
+  [C10. apoyo lineal en P0 sobre el arranque, con L0] valido=true diag=[]
+  >> caso Q: resultante de las cargas (−ΣR) = [0.0000, -0.0000, -24.0000]; láminas cargadas: R ×84 (z 3.00…6.00)
+     a mano: Q −Fz = 24.0000; CM −Fz = 0.0000; H = 0.0000
+
+=== C11. sin L0: apoyo lineal en P0 sólo en media costura (y 2..4)
+  [C11. sin L0: apoyo lineal en P0 sólo en media costura (y 2..4)] valido=true diag=[]
+  >> caso Q: resultante de las cargas (−ΣR) = [0.0000, -0.0000, -24.0000]; láminas cargadas: R ×87 (z 3.00…6.00)
+     a mano: Q −Fz = 24.0000; CM −Fz = 0.0000; H = 0.0000
+
+=== C12. sin L0: apoyo lineal en P0 más largo que el arranque (y 0..8)
+  [C12. sin L0: apoyo lineal en P0 más largo que el arranque (y 0..8)] valido=false diag=[undefined:apoyo/sin-destino «El apoyo lineal AL está en la planta P0, que no tiene losas ni muros: no apoya ningún nudo. Apoye los pilares o las vigas con apoyos puntuales.»]
+
+=== C13. sin L0: apoyo lineal y carga lineal en P0 sobre el arranque
+  [C13. sin L0: apoyo lineal y carga lineal en P0 sobre el arranque] valido=true diag=[]
+  >> caso CM: resultante de las cargas (−ΣR) = [0.0000, 0.0000, -4.0000]; láminas cargadas: —; nodales: nudo z=3.00 f=[0.00,0.00,-0.33,0.00,0.00,0.00] | nudo z=3.00 f=[0.00,0.00,-0.67,0.00,0.00,0.00] | nudo z=3.00 f=[0.00,0.00,-0.67,0.00,0.00,0.00] | nudo z=3.00 f=[0.00,0.00,-0.67,0.00,0.00,0.00]
+     a mano: Q −Fz = 0.0000; CM −Fz = 4.0000; H = 0.0000
+
+=== C4c. lineal en P1 dentro de la rampa sin tocar su borde (x = 6, de y = 2,5 a 5,5)
+  [C4c. lineal en P1 dentro de la rampa sin tocar su borde (x = 6, de y = 2,5 a 5,5)] valido=true diag=[]
+  >> caso CM: resultante de las cargas (−ΣR) = [0.0000, -0.0000, -3.0000]; láminas cargadas: —; nodales: nudo z=4.50 f=[0.00,0.00,-0.38,0.00,0.00,0.00] | nudo z=4.50 f=[0.00,0.00,-0.75,0.00,0.00,0.00] | nudo z=4.50 f=[0.00,0.00,-0.75,0.00,0.00,0.00] | nudo z=4.50 f=[0.00,0.00,-0.75,0.00,0.00,0.00]
+     a mano: Q −Fz = 0.0000; CM −Fz = 3.0000; H = 0.0000
+
+=== C4d. lineal en P1 a lo largo de la rampa sin tocar su borde (y = 4, de x = 3,5 a 8,5)
+  [C4d. lineal en P1 a lo largo de la rampa sin tocar su borde (y = 4, de x = 3,5 a 8,5)] valido=true diag=[]
+  >> caso CM: resultante de las cargas (−ΣR) = [-0.0000, -0.0000, -5.0000]; láminas cargadas: —; nodales: nudo z=3.25 f=[0.00,0.00,-0.30,0.00,0.00,0.00] | nudo z=3.55 f=[0.00,0.00,-0.60,0.00,0.00,0.00] | nudo z=3.85 f=[0.00,0.00,-0.63,0.00,0.00,0.00] | nudo z=4.17 f=[0.00,0.00,-0.65,0.00,0.00,0.00]
+     a mano: Q −Fz = 0.0000; CM −Fz = 5.0000; H = 0.0000
+
+=== C4e. lineal en P1 con un extremo en el borde lateral y otro dentro (x = 6, de y = 2 a 5)
+  [C4e. lineal en P1 con un extremo en el borde lateral y otro dentro (x = 6, de y = 2 a 5)] valido=true diag=[]
+  >> caso CM: resultante de las cargas (−ΣR) = [-0.0000, -0.0000, -3.0000]; láminas cargadas: —; nodales: nudo z=4.50 f=[0.00,0.00,-0.38,0.00,0.00,0.00] | nudo z=4.50 f=[0.00,0.00,-0.75,0.00,0.00,0.00] | nudo z=4.50 f=[0.00,0.00,-0.75,0.00,0.00,0.00] | nudo z=4.50 f=[0.00,0.00,-0.75,0.00,0.00,0.00]
+     a mano: Q −Fz = 0.0000; CM −Fz = 3.0000; H = 0.0000
+
+=== C5b. puntual en P1 en (6, 2), en el borde lateral de la rampa = borde del hueco de L1
+  [C5b. puntual en P1 en (6, 2), en el borde lateral de la rampa = borde del hueco de L1] valido=true diag=[]
+  >> caso Q: resultante de las cargas (−ΣR) = [0.0000, 0.0000, -10.0000]; láminas cargadas: —; nodales: nudo z=6.00 f=[0.00,0.00,-10.00,0.00,0.00,0.00]
+     a mano: Q −Fz = 10.0000; CM −Fz = 0.0000; H = 0.0000

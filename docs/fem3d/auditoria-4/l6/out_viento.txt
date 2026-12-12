@@ -1,0 +1,58 @@
+══ 1. La banda de la cubierta: lo que añade la pendiente, frente a la fuerza bruta (m²)
+modelo | dir | área horiz. | área incl. | añadido | fuerza bruta | dif.
+dos aguas 30 %, 2 plantas | x | 18.450 | 40.590 | 22.140 | 22.140 | 0.0 %
+dos aguas 30 %, 2 plantas | y | 18.450 | 29.243 | 10.793 | 10.800 | -0.1 %
+   altura del edificio: horizontal 9.000, inclinada 10.800; esbeltez x 0.878 y 0.878
+dos aguas 30 %, girada 30° | x | 25.203 | 49.774 | 24.570 | 24.557 | 0.1 %
+dos aguas 30 %, girada 30° | y | 25.203 | 45.620 | 20.417 | 20.412 | 0.0 %
+   altura del edificio: horizontal 9.000, inclinada 10.800; esbeltez x 0.643 y 0.643
+dos aguas 60 %, girada 17° | x | 23.038 | 71.695 | 48.656 | 48.633 | 0.0 %
+dos aguas 60 %, girada 17° | y | 23.038 | 56.628 | 33.589 | 33.590 | -0.0 %
+   altura del edificio: horizontal 6.000, inclinada 9.600; esbeltez x 0.625 y 0.625
+cuatro aguas 30 % | x | 18.450 | 29.243 | 10.793 | 10.800 | -0.1 %
+cuatro aguas 30 % | y | 18.450 | 29.243 | 10.793 | 10.800 | -0.1 %
+   altura del edificio: horizontal 6.000, inclinada 7.800; esbeltez x 0.634 y 0.634
+dos bloques, cumbreras perpendiculares | x | 18.000 | 28.800 | 10.800 | 13.488 | -19.9 %
+dos bloques, cumbreras perpendiculares | y | 27.000 | 51.300 | 24.300 | 24.295 | 0.0 %
+   altura del edificio: horizontal 3.000, inclinada 4.800; esbeltez x 0.218 y 0.400
+
+══ 2. Los ocho casos con la cubierta a dos aguas al 30 % sobre 2 plantas (h = 0,75)
+caso | ΣF modelo | ΣF viento | Mz reacc. | Mz esperado | z de la resultante de la cubierta | centro de su banda
+W+X+e | 90.539 | 90.539 | -598.918 | -598.918 | 9.878 | 9.150
+W+X-e | 90.539 | 90.539 | -487.554 | -487.554 | 9.878 | 9.150
+W-X+e | -90.539 | -90.539 | 598.918 | 598.918 | 9.878 | 9.150
+W-X-e | -90.539 | -90.539 | 487.554 | 487.554 | 9.878 | 9.150
+W+Y+e | 80.330 | 80.330 | 531.380 | 531.380 | 9.878 | 8.748
+W+Y-e | 80.330 | 80.330 | 432.575 | 432.575 | 9.878 | 8.748
+W-Y+e | -80.330 | -80.330 | -531.380 | -531.380 | 9.878 | 8.748
+W-Y-e | -80.330 | -80.330 | -432.575 | -432.575 | 9.878 | 8.748
+
+══ 3. ce a la cota de la planta de la cubierta, frente al de la cumbrera y al del centro de la banda
+aspereza | z planta | cumbrera | ce(planta) | ce(cumbrera) | dif. | ce(centro banda) | dif.
+IV | 9 | 10.8 | 1.712 | 1.836 | -6.7 % | 1.723 | -0.6 %
+II | 9 | 10.8 | 2.713 | 2.823 | -3.9 % | 2.723 | -0.4 %
+II | 3 | 4.8 | 2.094 | 2.350 | -10.9 % | 2.120 | -1.2 %
+I | 3 | 6 | 2.338 | 2.701 | -13.4 % | 2.452 | -4.7 %
+III | 6 | 9.6 | 2.037 | 2.326 | -12.4 % | 2.135 | -4.6 %
+
+══ 4. Dónde va la fuerza de la planta de la cubierta (W+X+e y W+Y+e)
+losas a dos aguas 30 % | W+X+e | puntual en (6.00, 6.62) F 28.50 Mz 0.00 | nudos cargados 512 | ΣF 28.50 | el mayor: 0.5 % en (9.71, 11.14, 6.69) | Σ|Mz nodal| 0.00 | info:viento/cubierta-inclinada
+      desplazamiento horizontal máximo 1.49 mm; el pilar con más cortante: P8:F1 V = 8.03 kN (T = -0.04 kN·m)
+losas a dos aguas 30 % | W+Y+e | puntual en (6.62, 6.00) F 20.54 Mz 0.00 | nudos cargados 512 | ΣF 20.54 | el mayor: 0.5 % en (11.14, 7.58, 6.26) | Σ|Mz nodal| 0.00 | info:viento/cubierta-inclinada
+      desplazamiento horizontal máximo 1.09 mm; el pilar con más cortante: P5:F1 V = 6.19 kN (T = 0.03 kN·m)
+losas horizontales | W+X+e | puntual en (6.00, 6.62) F 12.30 Mz 0.00 | nudos cargados 1 | ΣF 12.30 | el mayor: 100.0 % en (6.00, 6.51, 6.00) [diafragma] | Σ|Mz nodal| 1.34 | 
+      desplazamiento horizontal máximo 0.66 mm; el pilar con más cortante: P8:F1 V = 4.79 kN (T = -0.03 kN·m)
+losas horizontales | W+Y+e | puntual en (6.62, 6.00) F 12.30 Mz 0.00 | nudos cargados 1 | ΣF 12.30 | el mayor: 100.0 % en (6.51, 6.00, 6.00) [diafragma] | Σ|Mz nodal| 1.34 | 
+      desplazamiento horizontal máximo 0.66 mm; el pilar con más cortante: P6:F1 V = 4.79 kN (T = 0.03 kN·m)
+media inclinada, media horizontal | W+X+e | puntual en (6.00, 6.62) F 28.93 Mz 0.00 | nudos cargados 1 | ΣF 28.93 | el mayor: 100.0 % en (6.00, 6.51, 6.00) [diafragma] | Σ|Mz nodal| 3.15 | info:viento/cubierta-inclinada
+      desplazamiento horizontal máximo 1.40 mm; el pilar con más cortante: P8:F1 V = 7.10 kN (T = -0.04 kN·m)
+media inclinada, media horizontal | W+Y+e | puntual en (5.89, 6.00) F 16.96 Mz 0.00 | nudos cargados 1 | ΣF 16.96 | el mayor: 100.0 % en (6.00, 6.00, 6.00) [diafragma] | Σ|Mz nodal| 1.84 | info:viento/cubierta-inclinada
+      desplazamiento horizontal máximo 1.04 mm; el pilar con más cortante: P5:F1 V = 5.42 kN (T = 0.01 kN·m)
+viguetas a dos aguas 30 % | W+X+e | puntual en (6.00, 6.00) F 27.81 Mz -17.10 | nudos cargados 1 | ΣF 27.81 | el mayor: 100.0 % en (6.00, 6.00, 7.80) | Σ|Mz nodal| 17.10 | 
+      desplazamiento horizontal máximo 1.53 mm; el pilar con más cortante: P8:F1 V = 7.87 kN (T = -0.04 kN·m)
+viguetas a dos aguas 30 % | W+Y+e | puntual en (6.00, 6.00) F 20.22 Mz 12.44 | nudos cargados 1 | ΣF 20.22 | el mayor: 100.0 % en (6.00, 6.00, 7.80) | Σ|Mz nodal| 12.44 | 
+      desplazamiento horizontal máximo 1.22 mm; el pilar con más cortante: P5:F1 V = 6.07 kN (T = 0.03 kN·m)
+viguetas horizontales | W+X+e | puntual en (6.00, 6.00) F 12.00 Mz -7.38 | nudos cargados 1 | ΣF 12.00 | el mayor: 100.0 % en (6.00, 6.00, 6.00) [diafragma] | Σ|Mz nodal| 7.38 | 
+      desplazamiento horizontal máximo 0.65 mm; el pilar con más cortante: P8:F1 V = 4.71 kN (T = -0.03 kN·m)
+viguetas horizontales | W+Y+e | puntual en (6.00, 6.00) F 12.00 Mz 7.38 | nudos cargados 1 | ΣF 12.00 | el mayor: 100.0 % en (6.00, 6.00, 6.00) [diafragma] | Σ|Mz nodal| 7.38 | 
+      desplazamiento horizontal máximo 0.65 mm; el pilar con más cortante: P6:F1 V = 4.71 kN (T = 0.03 kN·m)

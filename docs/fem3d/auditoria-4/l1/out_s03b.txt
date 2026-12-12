@@ -1,0 +1,49 @@
+Dos aguas (12 × 12, p = 30 %), girada, con las coordenadas redondeadas a d
+
+   giro 30°, d = 1e-3 m, eje1 = el giro (30°), 3 puntos (cumbrera compartida) ERROR · error:losa/eje1-inclinada×2
+       losa/eje1-inclinada: A: el eje 1 de una losa inclinada (eje1, 30°) tiene que ir según su línea de máxima pendiente (30.0003°) o según la horizontal (120.0003°): sus armaduras van en esas dos direcciones.
+       losa/eje1-inclinada: B: el eje 1 de una losa inclinada (eje1, 30°) tiene que ir según su línea de máxima pendiente (30.0003°) o según la horizontal (120.0003°): sus armaduras van en esas dos direcciones.
+   giro 30°, d = 1e-3 m, eje1 = el del plano, 3 puntos (cumbrera compartida)  ERROR · aviso:losa/ajuste×2, error:losa/planos-no-casan
+       losa/planos-no-casan: Las losas A y B comparten el punto (5.27; 2.87) de la planta N1 y sus planos no dan allí la misma cota: difieren 2.29e-10 m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la cu
+   giro 30°, d = 1e-3 m, eje1 = el del plano, 3 puntos, sin pilares en la cumbrera compila · aviso:losa/ajuste×2
+   giro 30°, d = 1e-3 m, eje1 = el del plano, plano por 2 puntos              ERROR · aviso:losa/ajuste×2, error:losa/planos-no-casan
+       losa/planos-no-casan: Las losas A y B comparten el punto (5.27; 2.87) de la planta N1 y sus planos no dan allí la misma cota: difieren 0.0000300 m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la c
+   giro 30°, d = 1e-4 m, eje1 = el giro (30°), 3 puntos (cumbrera compartida) ERROR · aviso:losa/ajuste×2, error:malla/lado-perdido, error:malla/punto-perdido, aviso:malla/astillas-junto-a-pilar
+       malla/lado-perdido: Un lado de P4, A entre (-3.205, 5.251) y (-3.205, 5.251) no es arista de la malla.
+       malla/punto-perdido: El punto (-3.205, 5.251) de la losa A no es vértice de la malla.
+   giro 30°, d = 1e-4 m, eje1 = el del plano, 3 puntos (cumbrera compartida)  compila · aviso:losa/ajuste×2
+   giro 30°, d = 1e-4 m, eje1 = el del plano, 3 puntos, sin pilares en la cumbrera compila · aviso:losa/ajuste×2
+   giro 30°, d = 1e-4 m, eje1 = el del plano, plano por 2 puntos              ERROR · aviso:losa/ajuste×2, error:losa/planos-no-casan
+       losa/planos-no-casan: Las losas A y B comparten el punto (5.23; 2.94) de la planta N1 y sus planos no dan allí la misma cota: difieren 0.00000111 m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la 
+   giro 30°, d = 1e-6 m, eje1 = el giro (30°), 3 puntos (cumbrera compartida) ERROR · error:losa/planos-no-casan
+       losa/planos-no-casan: Las losas A y B comparten el punto (2.20; 8.20) de la planta N1 y sus planos no dan allí la misma cota: difieren 1.50e-7 m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la cum
+   giro 30°, d = 1e-6 m, eje1 = el del plano, 3 puntos (cumbrera compartida)  ERROR · error:losa/planos-no-casan
+       losa/planos-no-casan: Las losas A y B comparten el punto (2.20; 8.20) de la planta N1 y sus planos no dan allí la misma cota: difieren 1.50e-7 m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la cum
+   giro 30°, d = 1e-6 m, eje1 = el del plano, 3 puntos, sin pilares en la cumbrera compila · (ninguno)
+   giro 30°, d = 1e-6 m, eje1 = el del plano, plano por 2 puntos              ERROR · error:losa/planos-no-casan
+       losa/planos-no-casan: Las losas A y B comparten el punto (2.20; 8.20) de la planta N1 y sus planos no dan allí la misma cota: difieren 1.50e-7 m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la cum
+   giro 17°, d = 1e-3 m, eje1 = el giro (17°), 3 puntos (cumbrera compartida) ERROR · aviso:losa/ajuste×2, aviso:malla/calidad, aviso:malla/astillas-junto-a-pilar, error:losa/planos-no-casan
+       losa/planos-no-casan: Las losas A y B comparten el punto (2.21; 13.30) de la planta N1 y sus planos no dan allí la misma cota: difieren 1.33e-10 m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la c
+   giro 17°, d = 1e-3 m, eje1 = el del plano, 3 puntos (cumbrera compartida)  ERROR · aviso:losa/ajuste×2, error:losa/planos-no-casan
+       losa/planos-no-casan: Las losas A y B comparten el punto (2.21; 13.30) de la planta N1 y sus planos no dan allí la misma cota: difieren 1.34e-10 m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la c
+   giro 17°, d = 1e-3 m, eje1 = el del plano, 3 puntos, sin pilares en la cumbrera compila · aviso:losa/ajuste×2
+   giro 17°, d = 1e-3 m, eje1 = el del plano, plano por 2 puntos              ERROR · aviso:losa/ajuste×2, error:losa/planos-no-casan
+       losa/planos-no-casan: Las losas A y B comparten el punto (2.21; 13.30) de la planta N1 y sus planos no dan allí la misma cota: difieren 0.000163 m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la c
+   giro 17°, d = 1e-4 m, eje1 = el giro (17°), 3 puntos (cumbrera compartida) ERROR · error:losa/eje1-inclinada×2
+       losa/eje1-inclinada: A: el eje 1 de una losa inclinada (eje1, 17°) tiene que ir según su línea de máxima pendiente (17.0002°) o según la horizontal (107.0002°): sus armaduras van en esas dos direcciones.
+       losa/eje1-inclinada: B: el eje 1 de una losa inclinada (eje1, 17°) tiene que ir según su línea de máxima pendiente (17.0002°) o según la horizontal (107.0002°): sus armaduras van en esas dos direcciones.
+   giro 17°, d = 1e-4 m, eje1 = el del plano, 3 puntos (cumbrera compartida)  compila · aviso:losa/ajuste×2
+   giro 17°, d = 1e-4 m, eje1 = el del plano, 3 puntos, sin pilares en la cumbrera compila · aviso:losa/ajuste×2
+   giro 17°, d = 1e-4 m, eje1 = el del plano, plano por 2 puntos              ERROR · aviso:losa/ajuste×2, error:losa/planos-no-casan
+       losa/planos-no-casan: Las losas A y B comparten el punto (5.76; 1.68) de la planta N1 y sus planos no dan allí la misma cota: difieren 0.0000332 m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la c
+   giro 17°, d = 1e-6 m, eje1 = el giro (17°), 3 puntos (cumbrera compartida) ERROR · error:losa/planos-no-casan
+       losa/planos-no-casan: Las losas A y B comparten el punto (5.74; 1.75) de la planta N1 y sus planos no dan allí la misma cota: difieren 3.10e-7 m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la cum
+   giro 17°, d = 1e-6 m, eje1 = el del plano, 3 puntos (cumbrera compartida)  ERROR · error:losa/planos-no-casan
+       losa/planos-no-casan: Las losas A y B comparten el punto (5.74; 1.75) de la planta N1 y sus planos no dan allí la misma cota: difieren 3.10e-7 m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la cum
+   giro 17°, d = 1e-6 m, eje1 = el del plano, 3 puntos, sin pilares en la cumbrera compila · (ninguno)
+   giro 17°, d = 1e-6 m, eje1 = el del plano, plano por 2 puntos              ERROR · error:losa/planos-no-casan
+       losa/planos-no-casan: Las losas A y B comparten el punto (2.19; 13.37) de la planta N1 y sus planos no dan allí la misma cota: difieren 6.67e-7 m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la cu
+
+Control sin girar: la cumbrera, dibujada 1 mm fuera de escuadra (un vértice en x = 6,001)
+   plano de A por 2 puntos (según x) y de B por 3: los de las pruebas         ERROR · error:losa/planos-no-casan
+       losa/planos-no-casan: Las losas A y B comparten el punto (6.00; 12.15) de la planta N1 y sus planos no dan allí la misma cota: difieren 0.000600 m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la c

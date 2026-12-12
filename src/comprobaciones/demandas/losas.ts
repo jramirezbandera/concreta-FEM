@@ -145,6 +145,11 @@ export interface DemandasLosa {
   cimentacion: boolean;
   /** Fase LI: la losa es inclinada: sus estaciones llevan `axil` y la flexión se comprueba con él (LI5). */
   inclinada?: true;
+  /**
+   * A4-28: una losa horizontal que recibe el empuje de un forjado inclinado en una planta con diafragma
+   * rígido: la tracción que le deja no se calcula, y la losa queda pendiente.
+   */
+  empujeEnDiafragma?: true;
   direcciones: [DemandasDireccion, DemandasDireccion];
   /** Combinaciones de ELU. */
   combinaciones: number;
@@ -226,6 +231,8 @@ function* calcularDemandasLosa(q: Consultas, id: string): Generator<Paso, Respue
     }
   };
   const direcciones: DemandasDireccion[] = [];
+  // A4-28: la horizontal que recibe el empuje de un forjado inclinado
+  const empuje = q.empujeLosa(id);
   const pilaresPlanta = pilaresDePlanta(q, losa.planta);
   const radio = CANTOS_PUNZONAMIENTO * losa.espesor;
   const astillas: string[] = [];
@@ -247,7 +254,7 @@ function* calcularDemandasLosa(q: Consultas, id: string): Generator<Paso, Respue
       const wcp = cp ? q.armadoFranja(f.id, cp.factores) : null;
       if (wcp && !wcp.valido) return wcp;
       // Fase LI5: en una losa inclinada, los pares M–N combinación a combinación
-      const inclinada = losa.plano !== undefined && f.escala !== undefined;
+      const inclinada = f.escala !== undefined;
       const mn = inclinada ? q.demandasFranjaLosa(f.id, elu.valor.factores) : null;
       if (mn && !mn.valido) return mn;
       const mncp = inclinada && cp ? q.demandasFranjaLosa(f.id, cp.factores) : null;
@@ -305,7 +312,9 @@ function* calcularDemandasLosa(q: Consultas, id: string): Generator<Paso, Respue
           t1: f.t1,
           enLosa: [enLosa[0], enLosa[1]],
           seccion,
-          ancho: seccion === "nervio" ? (e.ventana ? e.ventana[1] - e.ventana[0] : f.ancho) : 1,
+          // A4-26: el ancho que carga un nervio es el real: el intereje se mide en planta (LI5-g) y los
+          // momentos van por metro real, así que a través de la pendiente es el de planta por `escala.n`
+          ancho: seccion === "nervio" ? (e.ventana ? e.ventana[1] - e.ventana[0] : f.ancho) * (f.escala?.n ?? 1) : 1,
           inferior: x.inferior,
           superior: x.superior,
           combInferior: x.combInferior >= 0 ? elu.valor.nombres[x.combInferior]! : "",
@@ -339,7 +348,8 @@ function* calcularDemandasLosa(q: Consultas, id: string): Generator<Paso, Respue
       reticular: losa.reticular ? { intereje: losa.reticular.intereje, nervio: losa.reticular.nervio, capa: losa.reticular.capa } : null,
       abacos: losa.reticular ? abacosDe(q.fisico, losa).map((p) => p.map((v): Vec2 => [v[0], v[1]])) : [],
       cimentacion: losa.cimentacion !== undefined,
-      ...(losa.plano !== undefined ? { inclinada: true as const } : {}),
+      ...(losa.plano !== undefined || empuje === "membrana" ? { inclinada: true as const } : {}),
+      ...(empuje === "diafragma" ? { empujeEnDiafragma: true as const } : {}),
       direcciones: [direcciones[0]!, direcciones[1]!],
       combinaciones: elu.valor.factores.length,
       sinELS: cp === null,

@@ -1,0 +1,19 @@
+empotramientoCabeza | h | ux cabeza PL1 sin rampa (mm) | con fantasma (mm) | dif | My cabeza PL1 sin (kN·m) | con fantasma | dif
+  [sin e=0.3 h=0.75] valido=true diag=[]
+  [fantasma e=0.3 h=0.75] valido=true diag=[]
+  >> 0.3 | 0.75 | 6.8619 | 6.6837 | -2.60 % | -16.122 | -22.034 | 36.7 %
+  [sin e=1 h=0.75] valido=true diag=[]
+  [fantasma e=1 h=0.75] valido=true diag=[]
+  >> 1 | 0.75 | 5.1610 | 5.1613 | 0.00 % | -24.475 | -24.482 | 0.0 %
+  [sin e=0 h=0.75] valido=true diag=[]
+  [fantasma e=0 h=0.75] valido=true diag=[]
+  >> 0 | 0.75 | 10.3110 | 10.2878 | -0.23 % | 0.000 | 0.000 | NaN %
+  [sin e=0.3 h=0.375] valido=true diag=[]
+  [fantasma e=0.3 h=0.375] valido=true diag=[]
+  >> 0.3 | 0.375 | 7.2900 | 7.0978 | -2.64 % | -16.808 | -22.898 | 36.2 %
+  [sin e=1 h=0.375] valido=true diag=[]
+  [fantasma e=1 h=0.375] valido=true diag=[]
+  >> 1 | 0.375 | 5.5700 | 5.5688 | -0.02 % | -25.795 | -25.803 | 0.0 %
+  [sin e=0 h=0.375] valido=true diag=[]
+  [fantasma e=0 h=0.375] valido=true diag=[]
+  >> 0 | 0.375 | 10.8858 | 10.8595 | -0.24 % | 0.000 | 0.000 | NaN %

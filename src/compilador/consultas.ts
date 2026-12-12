@@ -111,6 +111,8 @@ export interface TramoPilar {
   centro: SeccionPieza;
   /** Fase LI (LI2): una rampa lo cruza a media altura y lo parte en varias barras; base y cabeza son las del tramo entero. */
   partido?: true;
+  /** A4-5: la cabeza está en una cubierta inclinada sin diafragma y hay sismo del programa: no le llega su acción. */
+  sinSismo?: true;
 }
 
 /** Una barra entre dos niveles (fase BN), para sus comprobaciones (fase AE). */
@@ -476,6 +478,39 @@ export class Consultas {
 
   // ─── Pilares ────────────────────────────────────────────────────────────────────────────────
 
+  /**
+   * A4-3: la longitud de un tramo de pilar, de nudo a nudo. Es la de las cotas de sus plantas salvo
+   * bajo una losa inclinada (LI), que sube la cabeza (o la base del tramo de encima): entonces, la real.
+   */
+  /**
+   * A4-5: con el sismo del programa, la masa de una cubierta inclinada (fuera del diafragma, LI-a) vibra
+   * con el diafragma más cercano y sus fuerzas van a él: un tramo de pilar cuya cabeza está en esa
+   * cubierta se queda sin acción sísmica.
+   */
+  private nudosEnDiafragma: Set<number> | null = null;
+  private sinSismoEnCabeza(ultima: number): boolean {
+    if (!this.sismoCalculado) return false;
+    if (!this.nudosEnDiafragma) {
+      this.nudosEnDiafragma = new Set();
+      for (const r of this.modelo.restricciones ?? []) if (r.tipo === "diafragma") for (const n of [r.maestro, ...r.esclavos]) this.nudosEnDiafragma.add(n);
+      // (el maestro de una huella o de un enlace que es esclavo de un diafragma arrastra a sus esclavos)
+      for (const r of this.modelo.restricciones ?? []) if (r.tipo === "enlace-rigido" && this.nudosEnDiafragma.has(r.maestro)) for (const n of r.esclavos) this.nudosEnDiafragma.add(n);
+    }
+    if (!this.nudosEnDiafragma.size) return false;
+    const n = this.modelo.barras![ultima]!.nudos[1];
+    if (this.nudosEnDiafragma.has(n)) return false;
+    const k = this.mapeo.nudos[n]?.planta;
+    return this.ctx.losas.some((l) => l.plano && !l.rampa && l.losa.planta === k) || this.ctx.panos.some((p) => p.plano && p.pano.planta === k);
+  }
+
+  private longitudTramo(primera: number, ultima: number, entreCotas: number): number {
+    const bs = this.modelo.barras ?? [];
+    const [A, B] = [this.modelo.nudos[bs[primera]!.nudos[0]], this.modelo.nudos[bs[ultima]!.nudos[1]]];
+    if (!A || !B) return entreCotas;
+    const real = B.z - A.z;
+    return Math.abs(real - entreCotas) <= 1e-9 ? entreCotas : real;
+  }
+
   /** Tramos del pilar (de la base a la cabeza), con sus esfuerzos por caso base en base, centro y cabeza. */
   pilar(id: string): Respuesta<TramoPilar[]> {
     const p = this.ctx.pilarDe.get(id);
@@ -513,13 +548,14 @@ export class Consultas {
       r.push({
         planta,
         plantaBase: this.ctx.plantas[k + 1]!.id,
-        longitud: this.ctx.cotas[k]! - this.ctx.cotas[k + 1]!,
+        longitud: this.longitudTramo(a.barra, b.barra, this.ctx.cotas[k]! - this.ctx.cotas[k + 1]!),
         seccion: seccionPilarEn(p, planta),
         giro: p.giro ?? 0,
         base: { s: a.s0, esfuerzos: base },
         cabeza: { s: b.s1, esfuerzos: cabeza },
         centro: { s: sm, esfuerzos: centro },
         ...(ts.length > 1 ? { partido: true as const } : {}),
+        ...(this.sinSismoEnCabeza(b.barra) ? { sinSismo: true as const } : {}),
       });
     }
     return { valido: true, valor: r, diagnosticos: [] };
@@ -721,7 +757,7 @@ export class Consultas {
     const planta = this.ctx.planta.get(this.mapeo.nudos[nudos[0]!.n]!.planta)!;
     // (LI3: una viga bajo una losa inclinada tiene sus nudos fuera del diafragma, LI-a: su axil vale)
     const fuera = nudos.some((q) => !this.enDiafragma().has(q.n));
-    const axilSinValor = enPlano && diafragmaDe(this.ctx, planta) === "rigido" && !(fuera && this.ctx.losas.some((l) => l.plano && l.losa.planta === this.ctx.plantas[planta]!.id));
+    const axilSinValor = enPlano && diafragmaDe(this.ctx, planta) === "rigido" && !(fuera && (this.ctx.losas.some((l) => l.plano && l.losa.planta === this.ctx.plantas[planta]!.id) || this.ctx.panos.some((p) => p.plano && p.pano.planta === this.ctx.plantas[planta]!.id)));
     return { valido: true, valor: { tipo, apoyos, vanos, axilSinValor }, diagnosticos: [] };
   }
 
@@ -1103,6 +1139,11 @@ export class Consultas {
     }
     const r = this.esfuerzosFranjas().envolventeAxil(id, combinaciones);
     return r ? { valido: true, valor: r, diagnosticos: [] } : this.noExiste("La franja de una losa inclinada", id);
+  }
+
+  /** A4-28: lo que hace el empuje de los forjados inclinados en una losa horizontal (`EsfuerzosFranjas.empuje`). */
+  empujeLosa(id: string): "membrana" | "diafragma" | null {
+    return this.esfuerzosFranjas().empuje(id);
   }
 
   /**

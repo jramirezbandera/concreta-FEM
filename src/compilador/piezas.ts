@@ -235,7 +235,12 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
             continue;
           }
           const l: { i?: Seis<boolean>; j?: Seis<boolean> } = { ...(c === 0 && lib.i ? { i: lib.i } : {}), ...(c + 2 === cortes.length && lib.j ? { j: lib.j } : {}) };
-          const m: { i?: number; j?: number } = { ...(c === 0 && emp.i !== undefined ? { i: emp.i } : {}), ...(c + 2 === cortes.length && emp.j !== undefined ? { j: emp.j } : {}) };
+          // A4-13: el coeficiente de empotramiento interpola la matriz de la barra (CY-b), y es el de un
+          // muelle de giro k = α/(1 − α)·4EI/L en el extremo del tramo entero. En la barra corta de un pilar
+          // partido, el mismo muelle es α' = α·l/(α·l + (1 − α)·L), con l su tramo flexible y L el del tramo
+          const Lt = cortes[cortes.length - 1]!.z - cortes[cortes.length - 1]!.bajo - (cortes[0]!.z + cortes[0]!.encima);
+          const alfa = (al: number) => (al <= 0 || al >= 1 || !(Lt > 0) ? al : (al * (zb2 - za)) / (al * (zb2 - za) + (1 - al) * Lt));
+          const m: { i?: number; j?: number } = { ...(c === 0 && emp.i !== undefined ? { i: alfa(emp.i) } : {}), ...(c + 2 === cortes.length && emp.j !== undefined ? { j: alfa(emp.j) } : {}) };
           barras.push({
             id: `${p.id}:${ctx.plantas[k - 1]!.id}${c === 0 ? "" : `/${c + 1}`}`,
             pieza: p.id,

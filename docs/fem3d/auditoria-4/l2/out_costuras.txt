@@ -1,0 +1,117 @@
+
+=== 0. control (rampa de prueba)
+  [0. control (rampa de prueba)] valido=true diag=[]
+  lado bajo (z=3): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  lado alto (z=6): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 0
+  hipótesis de rampas: sí
+  G: ΣRz=1298.71 kN; flecha mínima de la rampa uz=-7.70 mm
+
+=== 1. lado bajo en la cota de P0 sin losa, viga ni apoyo
+  [1. lado bajo en la cota de P0 sin losa, viga ni apoyo] valido=true diag=[]
+  lado bajo (z=3): 7 nudos; compartidos con otra losa 0, en restricción 0, apoyados 0, LIBRES 7
+  lado alto (z=6): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 0
+  hipótesis de rampas: sí
+  G: ΣRz=698.71 kN; flecha mínima de la rampa uz=-71.09 mm
+
+=== 2. la losa de abajo no llega al arranque (L0 de x=6 a 12; la rampa arranca en x=3)
+  [2. la losa de abajo no llega al arranque (L0 de x=6 a 12; la rampa arranca en x=3)] valido=true diag=[]
+  lado bajo (z=3): 7 nudos; compartidos con otra losa 0, en restricción 0, apoyados 0, LIBRES 7
+  lado alto (z=6): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 0
+  hipótesis de rampas: sí
+  G: ΣRz=998.71 kN; flecha mínima de la rampa uz=-70.78 mm
+
+=== 2b. la losa de abajo cubre media costura (L0 de y=0 a 4)
+  [2b. la losa de abajo cubre media costura (L0 de y=0 a 4)] valido=true diag=[]
+  lado bajo (z=3): 9 nudos; compartidos con otra losa 5, en restricción 0, apoyados 0, LIBRES 4
+  lado alto (z=6): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 0
+  hipótesis de rampas: sí
+  G: ΣRz=998.71 kN; flecha mínima de la rampa uz=-28.54 mm
+
+=== 3. plano de 3 puntos sesgado: sólo un vértice en cada cota, ningún lado
+  [3. plano de 3 puntos sesgado: sólo un vértice en cada cota, ningún lado] valido=true diag=[]
+  lado bajo (z=3): 1 nudos; compartidos con otra losa 0, en restricción 0, apoyados 0, LIBRES 1
+  lado alto (z=6): 1 nudos; compartidos con otra losa 0, en restricción 0, apoyados 0, LIBRES 1
+  componentes conexas: 2 (sin apoyo: 1)
+  pares de nudos coincidentes sin unir: 1 (p. ej. 549/550@9.00,6.00,6.00)
+  hipótesis de rampas: sí
+  cálculo NO válido: modelo/nudos-coincidentes «1 pares de nudos coinciden (a menos de 0.000001 m) sin un muelle ni una restricción que los una: P1:9.000,6.000–P1:9.000,6.000#2. Suele ser un nudo duplicado.» | modelo/parte-sin-apoyo «Hay una parte del modelo de 87 nudos sin ningún apoyo ni muelle a tierra (P1:3.000,2.000#2, P1:3.000,2.667#2, P1:3.000,3.333#2, P1:3.000,4.000#2, P1:3.000,4.667#2 y 82 más): se movería como un sólido »
+
+=== 4. rampa con el lado bajo oblicuo (de (3,2) a (4,6)): sólo un vértice llega a P0
+  [4. rampa con el lado bajo oblicuo (de (3,2) a (4,6)): sólo un vértice llega a P0] valido=true diag=[]
+  lado bajo (z=3): 1 nudos; compartidos con otra losa 0, en restricción 0, apoyados 0, LIBRES 1
+  lado alto (z=6): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 0
+  hipótesis de rampas: sí
+  G: ΣRz=1297.23 kN; flecha mínima de la rampa uz=-59.72 mm
+
+=== 5. rampa de P0 a la cimentación C, sin losa ni apoyo en C
+  [5. rampa de P0 a la cimentación C, sin losa ni apoyo en C] valido=true diag=[]
+  lado bajo (z=0): 7 nudos; compartidos con otra losa 0, en restricción 0, apoyados 0, LIBRES 7
+  lado alto (z=3): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 0
+  hipótesis de rampas: sí
+  G: ΣRz=658.21 kN; flecha mínima de la rampa uz=-70.65 mm
+
+=== 5b. igual, con un apoyo lineal en C sobre el arranque
+  [5b. igual, con un apoyo lineal en C sobre el arranque] valido=true diag=[]
+  lado bajo (z=0): 7 nudos; compartidos con otra losa 0, en restricción 0, apoyados 7, LIBRES 0
+  lado alto (z=3): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 0
+  hipótesis de rampas: sí
+  G: ΣRz=658.21 kN; flecha mínima de la rampa uz=-6.78 mm
+
+=== 5c. igual, con una losa de cimentación en C
+  [5c. igual, con una losa de cimentación en C] valido=true diag=[]
+  lado bajo (z=0): 11 nudos; compartidos con otra losa 11, en restricción 0, apoyados 11, LIBRES 0
+  lado alto (z=3): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 0
+  hipótesis de rampas: sí
+  G: ΣRz=1807.32 kN; flecha mínima de la rampa uz=-6.27 mm
+
+=== 6. dos rampas en la planta (la segunda, en sentido contrario)
+  [6. dos rampas en la planta (la segunda, en sentido contrario)] valido=true diag=[]
+  lado bajo (z=3): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  lado alto (z=6): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 0
+  hipótesis de rampas: sí
+  G: ΣRz=1303.13 kN; flecha mínima de la rampa uz=-7.69 mm
+
+=== 6'. (la segunda rampa)
+  [6'. (la segunda rampa)] valido=true diag=[]
+  lado bajo (z=3): 3 nudos; compartidos con otra losa 3, en restricción 0, apoyados 0, LIBRES 0
+  lado alto (z=6): 3 nudos; compartidos con otra losa 3, en restricción 0, apoyados 0, LIBRES 0
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 0
+  hipótesis de rampas: sí
+  G: ΣRz=1303.13 kN; flecha mínima de la rampa uz=-5.24 mm
+
+=== 7. rampa de P1 a C (dos plantas)
+  [7. rampa de P1 a C (dos plantas)] valido=false diag=[undefined:losa/rampa-fuera-de-plantas «R: la losa baja 3.000 m por debajo de la planta P0. Una rampa va de su planta a la de debajo: recorte su contorno donde llega a esa cota.»]
+
+=== 8. punto bajo del plano a dz=5e-7 m de la cota de P0
+  [8. punto bajo del plano a dz=5e-7 m de la cota de P0] valido=false diag=[undefined:losa/planos-no-casan «La losa R comparte el punto (3.00; 2.00) de la planta P1 con otro forjado y no están allí a la misma cota: difieren 5.00e-7 m. Una losa inclinada tiene que cort»]
+
+=== 8. punto bajo del plano a dz=0.000002 m de la cota de P0
+  [8. punto bajo del plano a dz=0.000002 m de la cota de P0] valido=false diag=[undefined:losa/planos-no-casan «La losa R comparte el punto (3.00; 2.00) de la planta P1 con otro forjado y no están allí a la misma cota: difieren 3.00 m. Una losa inclinada tiene que cortars»]
+
+=== 8. punto bajo del plano a dz=0.0005 m de la cota de P0
+  [8. punto bajo del plano a dz=0.0005 m de la cota de P0] valido=false diag=[undefined:losa/planos-no-casan «La losa R comparte el punto (3.00; 2.00) de la planta P1 con otro forjado y no están allí a la misma cota: difieren 3.00 m. Una losa inclinada tiene que cortars»]
+
+=== 8. punto bajo del plano a dz=-0.000002 m de la cota de P0
+  [8. punto bajo del plano a dz=-0.000002 m de la cota de P0] valido=false diag=[undefined:losa/rampa-fuera-de-plantas «R: la losa baja 0.000 m por debajo de la planta P0. Una rampa va de su planta a la de debajo: recorte su contorno donde llega a esa cota.»]
+
+=== 8. punto bajo del plano a dz=-0.0005 m de la cota de P0
+  [8. punto bajo del plano a dz=-0.0005 m de la cota de P0] valido=false diag=[undefined:losa/rampa-fuera-de-plantas «R: la losa baja 0.000 m por debajo de la planta P0. Una rampa va de su planta a la de debajo: recorte su contorno donde llega a esa cota.»]

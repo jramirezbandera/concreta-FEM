@@ -1,0 +1,6 @@
+región 3, lámina 294: nudos (0.0000; 17.1831; 2.95468) (-0.0530; 17.1301; 2.97718) (0.0000; 17.1124; 2.96968) (0.0530; 17.1301; 2.95468)
+  vecina 278 (región rígida, 0 láminas): seno 0.00e+0
+  vecina 301 (región rígida, 0 láminas): seno 0.00e+0
+caso G: lámina 294: |N| 0.04 kN/m (las demás: p50 27.97, máx 249.59) · |M| 0.002 kN·m/m (p50 10.357, máx 37.263)
+caso CM: lámina 294: |N| 0.01 kN/m (las demás: p50 6.35, máx 55.67) · |M| 0.000 kN·m/m (p50 2.362, máx 8.358)
+caso Vx: lámina 294: |N| 0.00 kN/m (las demás: p50 4.95, máx 66.90) · |M| 0.000 kN·m/m (p50 1.182, máx 6.391)

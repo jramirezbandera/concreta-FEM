@@ -1,0 +1,19 @@
+=== E1. La rampa, biela entre dos diafragmas rígidos (pilares de arriba biarticulados)
+  [E1 h=0.75] valido=true diag=[]
+  >> h=0.75: ΣRx = -100.000000 (−100); Σ|V| de los pilares de arriba = 0.00e+0 kN (0); Σ N de los pilares de arriba = -38.7655 kN (a mano −H·tan θ = -50.0000); media de F11 en la rampa = 25.997 kN/m (a mano T/b = 27.951; dif -6.99 %); media de F12 = 0.227 (0); área real de la rampa 26.832816 (a mano 26.832816)
+     momento de las reacciones respecto al eje Y en el origen = -600.000000 (a mano −100·6 = −600)
+     nudos de la rampa en algún diafragma: 14 (cotas: 3.000, 6.000); de 101
+  [E1 h=0.375] valido=true diag=[]
+  >> h=0.375: ΣRx = -100.000000 (−100); Σ|V| de los pilares de arriba = 0.00e+0 kN (0); Σ N de los pilares de arriba = -38.3734 kN (a mano −H·tan θ = -50.0000); media de F11 en la rampa = 26.442 kN/m (a mano T/b = 27.951; dif -5.40 %); media de F12 = 0.074 (0); área real de la rampa 26.832816 (a mano 26.832816)
+     momento de las reacciones respecto al eje Y en el origen = -600.000000 (a mano −100·6 = −600)
+     nudos de la rampa en algún diafragma: 26 (cotas: 3.000, 6.000); de 343
+
+=== E2. La rampa sola, empotrada arriba y con rodillo vertical abajo: la viga inclinada empotrada-apoyada
+  [E2 h=0.25] valido=true diag=[]
+  >> h=0.25 caso G: R abajo = 12.58697 kN/m (viga: 12.58174; 3wL/8 = 12.57788; dif 0.042 %); M de empotramiento (ΣMy de reacción) = 25.10126 kN·m/m (viga: 25.13264 en valor absoluto 25.13264; dif -0.125 %); ΣRx arriba = -1.19e-10 (0); ΣRz = 33.541020 (wL = 33.541020)
+  >> h=0.25 caso S: R abajo = 11.25813 kN/m (viga: 11.25345; 3wL/8 = 11.25000; dif 0.042 %); M de empotramiento (ΣMy de reacción) = 22.45125 kN·m/m (viga: 22.47932 en valor absoluto 22.47932; dif -0.125 %); ΣRx arriba = -1.06e-10 (0); ΣRz = 30.000000 (wL = 30.000000)
+  >> h=0.25 caso CM: R abajo = 12.58697 kN/m (viga: 12.58174; 3wL/8 = 12.57788; dif 0.042 %); M de empotramiento (ΣMy de reacción) = 25.10126 kN·m/m (viga: 25.13264 en valor absoluto 25.13264; dif -0.125 %); ΣRx arriba = -1.19e-10 (0); ΣRz = 33.541020 (wL = 33.541020)
+  [E2 h=0.125] valido=true diag=[]
+  >> h=0.125 caso G: R abajo = 12.58306 kN/m (viga: 12.58174; 3wL/8 = 12.57788; dif 0.011 %); M de empotramiento (ΣMy de reacción) = 25.12471 kN·m/m (viga: 25.13264 en valor absoluto 25.13264; dif -0.032 %); ΣRx arriba = -4.95e-11 (0); ΣRz = 33.541020 (wL = 33.541020)
+  >> h=0.125 caso S: R abajo = 11.25463 kN/m (viga: 11.25345; 3wL/8 = 11.25000; dif 0.011 %); M de empotramiento (ΣMy de reacción) = 22.47222 kN·m/m (viga: 22.47932 en valor absoluto 22.47932; dif -0.032 %); ΣRx arriba = -4.43e-11 (0); ΣRz = 30.000000 (wL = 30.000000)
+  >> h=0.125 caso CM: R abajo = 12.58306 kN/m (viga: 12.58174; 3wL/8 = 12.57788; dif 0.011 %); M de empotramiento (ΣMy de reacción) = 25.12471 kN·m/m (viga: 25.13264 en valor absoluto 25.13264; dif -0.032 %); ΣRx arriba = -4.95e-11 (0); ΣRz = 33.541020 (wL = 33.541020)

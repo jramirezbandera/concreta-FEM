@@ -137,6 +137,7 @@ import { distanciaAHuella } from "./geometria2d.ts";
 import { cotaPlano, TOL_COSTURA } from "./inclinacion.ts";
 import { nudoEnHuella } from "./poligonos.ts";
 import type { Contexto, LosaCompilada } from "./validar.ts";
+import { diafragmaDe } from "./piezas.ts";
 
 /** Distancia mínima a una cara o a un apoyo de la recta de campos de sus my y mxy, m (y la de antes de LV2-h). */
 export const DELTA_MUESTRAS = 1e-3;
@@ -273,6 +274,8 @@ interface LineaApoyo {
   cara?: boolean;
   /** LI2: el lado por el que una rampa se cose con una planta: su estación va en el extremo de la franja. */
   extremo?: boolean;
+  /** A4-6: el lado que la losa comparte con otra de su planta; sin las ventanas de los pilares que están en él (su metro es de sus caras). */
+  compartido?: boolean;
 }
 
 export class EsfuerzosFranjas {
@@ -344,6 +347,8 @@ export class EsfuerzosFranjas {
       // Fase LI: en una losa inclinada, lo que mide de verdad cada metro en planta a lo largo y a lo ancho
       const pl = l?.plano;
       if (pl) r = r.map((f) => ({ ...f, escala: { d: Math.hypot(1, pl.gx * f.d[0] + pl.gy * f.d[1]), n: Math.hypot(1, pl.gx * f.n[0] + pl.gy * f.n[1]) } }));
+      // A4-28: la horizontal que recibe el empuje sin diafragma lleva su axil como una inclinada, con escala 1
+      else if (this.empuje(losa) === "membrana") r = r.map((f) => ({ ...f, escala: { d: 1, n: 1 } }));
       this.franjasDe.set(losa, r);
     }
     return r;
@@ -419,6 +424,27 @@ export class EsfuerzosFranjas {
       });
       return Number.isNaN(m.v) ? { v: NaN, comb: -1 } : m;
     });
+  }
+
+  /**
+   * A4-28: lo que hace el empuje de los forjados inclinados en una losa horizontal. La recibe si en su
+   * planta hay un faldón (losa o paño inclinados) o se cose a ella una rampa. Con diafragma rígido en la
+   * planta, lo recoge el diafragma y la tracción que le deja a la losa no se calcula (`"diafragma"`); sin
+   * él, la losa tiene sus esfuerzos de membrana y sus franjas llevan el axil (`"membrana"`). null si la
+   * losa no existe, es inclinada o no lo recibe.
+   */
+  empuje(losa: string): "membrana" | "diafragma" | null {
+    const l = this.ctx.losaDe.get(losa);
+    if (!l || l.plano) return null;
+    const k = this.ctx.planta.get(l.losa.planta)!;
+    const recibe =
+      !!this.ctx.inclinacion?.enPlanta(k) ||
+      this.ctx.losas.some((o) => {
+        if (!o.rampa) return false;
+        const kr = this.ctx.planta.get(o.losa.planta)!;
+        return k === kr || k === kr + 1;
+      });
+    return !recibe ? null : diafragmaDe(this.ctx, k) === "rigido" ? "diafragma" : "membrana";
   }
 
   /**
@@ -514,6 +540,8 @@ export class EsfuerzosFranjas {
     // Fase LI: el plano de una losa inclinada. kd y kn, los metros reales de un metro en planta según d
     // y según n (uno de los dos es 1: LI-d); la normal de la losa, hacia arriba
     const pl = l.plano;
+    // A4-28: también la horizontal que recibe el empuje de un forjado inclinado sin diafragma que lo recoja
+    const conAxil = !!pl || this.empuje(l.losa.id) === "membrana";
     const [gd, gn] = pl ? [pl.gx * d[0] + pl.gy * d[1], pl.gx * n[0] + pl.gy * n[1]] : [0, 0];
     const [kd, kn] = pl ? [Math.hypot(1, gd), Math.hypot(1, gn)] : [1, 1];
     const normal: Vec3 = pl ? [-pl.gx * pl.cos, -pl.gy * pl.cos, pl.cos] : [0, 0, 1];
@@ -707,8 +735,8 @@ export class EsfuerzosFranjas {
       const bm = muestras.w * kn;
       const medios = new Float64Array(3 * nc);
       const cortantes = new Float64Array(nc);
-      const axiles = pl ? new Float64Array(nc) : undefined;
-      const rasantes = pl ? new Float64Array(nc) : undefined;
+      const axiles = conAxil ? new Float64Array(nc) : undefined;
+      const rasantes = conAxil ? new Float64Array(nc) : undefined;
       let valido = b > EPS && muestras.w > EPS;
       for (let kc = 0; kc < nc; kc++) {
         cortantes[kc] = valido ? principal.v[kc]! / b : NaN;
@@ -785,6 +813,32 @@ export class EsfuerzosFranjas {
       for (const v of this.ctx.vigas) if (v.planta === l.losa.planta && !conAncho.has(v.id)) tramosDe(v.id, v.puntos);
       for (const m of this.ctx.muros) if (kp >= m.kh && kp <= m.kb) tramosDe(m.muro.id, m.muro.puntos);
       for (const a of this.ctx.apoyosLineales) if (a.planta === l.losa.planta) tramosDe(a.id, a.puntos, a.coartados.slice(3).some(Boolean));
+      // A4-6: el lado que la losa comparte con otra de su planta (la cumbrera de una cubierta, siempre),
+      // perpendicular a d: una estación en él, del lado de la losa. La franja acaba ahí y, sin ella, el
+      // momento sobre lo que haya debajo (un muro, un apoyo, pilares) se leía a un paso del lado
+      {
+        const c = l.losa.contorno;
+        const sm = c.reduce((a, q) => a + q[0] * d[0] + q[1] * d[1], 0) / c.length;
+        const tol = this.ctx.op.epsGeom;
+        for (let j = 0; j < c.length; j++) {
+          const [A, B] = [c[j]!, c[(j + 1) % c.length]!];
+          const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+          if (!(L > EPS) || Math.abs((B[0] - A[0]) * d[0] + (B[1] - A[1]) * d[1]) > 1e-9 * L) continue;
+          const sl = (A[0] * d[0] + A[1] * d[1] + B[0] * d[0] + B[1] * d[1]) / 2;
+          const [ta, tb] = [Math.min(A[0] * n[0] + A[1] * n[1], B[0] * n[0] + B[1] * n[1]), Math.max(A[0] * n[0] + A[1] * n[1], B[0] * n[0] + B[1] * n[1])];
+          for (const o of this.ctx.losas) {
+            if (o === l || o.rampa || o.losa.planta !== l.losa.planta) continue;
+            for (const anillo of [o.losa.contorno, ...(o.losa.huecos ?? [])])
+              for (let i = 0; i < anillo.length; i++) {
+                const [C, D] = [anillo[i]!, anillo[(i + 1) % anillo.length]!];
+                if (Math.abs(C[0] * d[0] + C[1] * d[1] - sl) > tol || Math.abs(D[0] * d[0] + D[1] * d[1] - sl) > tol) continue;
+                const [tc, td] = [C[0] * n[0] + C[1] * n[1], D[0] * n[0] + D[1] * n[1]];
+                const [u0, u1] = [Math.max(ta, Math.min(tc, td)), Math.min(tb, Math.max(tc, td))];
+                if (u1 - u0 > 10 * tol) lineas.push({ id: o.losa.id, s: sl, ta: u0, tb: u1, lado: sl < sm ? 1 : -1, extremo: true, compartido: true });
+              }
+          }
+        }
+      }
     } else if (pl) {
       // LI2: los lados por los que la rampa se cose con una planta (en su cota), perpendiculares a d:
       // una estación en cada uno, del lado de la rampa. Es donde la rampa se empotra en la losa de la
@@ -905,6 +959,9 @@ export class EsfuerzosFranjas {
     const exactas: number[][] = fr.map(() => []);
     // Ventana de cada pilar de la cara: el ancho nominal centrado en él (F-h)
     const bNominal = anchoNominal(l.losa, this.ancho);
+    // A4-12: el metro de un pilar (F-h) es un metro real: en una losa maciza inclinada, 1/kn en planta
+    // (en un reticular, el intereje, que se mide en planta)
+    const bVentana = l.losa.reticular ? bNominal : bNominal / kn;
     /** Margen de los cortes de un pilar más allá de su ventana: mayor que el lado de una lámina (≤ 2h), con ε_snap. */
     const margenRecta = 2.5 * this.ctx.op.tamanoMalla + this.ctx.op.epsSnap;
     /**
@@ -989,6 +1046,9 @@ export class EsfuerzosFranjas {
       for (let kc = 0; kc < nc; kc++) principal.v[kc]! += nod.restoV[kc]!;
       for (let kc = 0; kc < nc; kc++) principal.n[kc]! += nod.restoN[kc]!;
       for (let kc = 0; kc < nc; kc++) principal.t[kc]! += nod.restoT[kc]!;
+      // A4-6: el ancho en ábaco, con la huella (lo que la recta base mide es la losa fuera de ella: junto
+      // a un pilar de borde quedaba menos de la mitad del ancho y la estación salía como de nervio)
+      if (principal.w > EPS) principal.wAbaco = Math.min(ancho, (principal.wAbaco * ancho) / principal.w);
       principal.w = ancho;
       if (this.lateralEscalon && sp !== c.s) {
         // PB-12: los bordes de la ventana en la tira, con la losa a los dos lados. x_l va de fuera hacia
@@ -1065,7 +1125,7 @@ export class EsfuerzosFranjas {
       return { r, rv, diag: partes.flatMap((x) => x.nod?.diag ?? []), falla: fr.map((f) => falla(f.t0, f.t1)), fallaV: ventanas.map(([a, b]) => falla(a, b)) };
     };
     for (const c of caras) {
-      const ventanas = c.pilares.map((p): [number, number] => [(p.t0 + p.t1) / 2 - bNominal / 2, (p.t0 + p.t1) / 2 + bNominal / 2]);
+      const ventanas = c.pilares.map((p): [number, number] => [(p.t0 + p.t1) / 2 - bVentana / 2, (p.t0 + p.t1) / 2 + bVentana / 2]);
       const nod = porNodalesCara(c, ventanas);
       const cam = muestrasCara(c.s, c.lado, ventanas);
       // El escalón de cada pilar de la cara, una vez aunque lo toquen varias franjas
@@ -1164,7 +1224,7 @@ export class EsfuerzosFranjas {
         sinEstacion.push({ ...pz, girado: true });
         continue;
       }
-      const ventana: [number, number] = [tc - bNominal / 2, tc + bNominal / 2];
+      const ventana: [number, number] = [tc - bVentana / 2, tc + bVentana / 2];
       // Rectas de la malla que atraviesan su huella: líneas de apoyo y caras comunes de otros pilares
       const bases = [...new Set([...lineas.filter((ln) => ln.ta <= tc + EPS && ln.tb >= tc - EPS).map((ln) => ln.s), ...caras.map((c) => c.s)])].filter((x) => Math.abs(x - sc) < ed - EPS);
       const hechas: { sp: number; lado: -1 | 1; e: NonNullable<ReturnType<typeof escalon>> }[] = [];
@@ -1213,7 +1273,7 @@ export class EsfuerzosFranjas {
         const sc = p.p[0] * d[0] + p.p[1] * d[1];
         const tc = p.p[0] * n[0] + p.p[1] * n[1];
         if (!(Math.abs(sc - ln.s) < ed - EPS) || tc < ln.ta - EPS || tc > ln.tb + EPS) continue;
-        r.push([tc - bNominal / 2, tc + bNominal / 2]);
+        r.push([tc - bVentana / 2, tc + bVentana / 2]);
       }
       return r;
     };
@@ -1230,7 +1290,7 @@ export class EsfuerzosFranjas {
       const s = g[0]!.s;
       for (const lado of g[0]!.lado ? [g[0]!.lado] : ([-1, 1] as const)) {
         const nods = g.flatMap((ln) => {
-          const nod = porNodales(ln.s, lado, ln.ta, ln.tb, [], undefined, ln.cara ? ventanasEnCara(ln) : []);
+          const nod = porNodales(ln.s, lado, ln.ta, ln.tb, [], undefined, ln.cara || ln.compartido ? ventanasEnCara(ln) : []);
           return nod ? [{ ln, nod }] : [];
         });
         if (!nods.length) continue;

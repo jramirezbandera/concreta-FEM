@@ -42,7 +42,7 @@ import { ajustarMuros } from "./muros.ts";
 import { barrasTorsionEquilibrio, construirPiezas, diafragmaDe, type BarraP, type Piezas } from "./piezas.ts";
 import { conPuntoFijo } from "./puntoFijo.ts";
 import { construirTopologia, cotaNudo, ejeTramo, type Topologia } from "./topologia.ts";
-import { cotaPlano, FILA_MINIMA, inclinarModelo, TOL_PLANOS, type ModeloInclinado } from "./inclinacion.ts";
+import { cotaPlano, FILA_MINIMA, inclinarModelo, TOL_PLANOS, TRAMO_MINIMO_PILAR, type ModeloInclinado } from "./inclinacion.ts";
 import { construirPanos, type PanosU } from "./unidireccional.ts";
 import { formaValida, ordenarPoligonos, validar, type Contexto } from "./validar.ts";
 import { pesoReticular, textoOrigenPp } from "./pesoForjado.ts";
@@ -485,6 +485,20 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
     const inclinado = inclinarModelo(plano, dz, esPilar, losas.laminas.length);
     modelo = inclinado.modelo;
     creceBarra = inclinado.barras;
+    // A4-2: un faldón que sube hasta la planta de encima (o una rampa escrita en la planta de abajo,
+    // subiendo) deja al tramo de pilar de encima sin altura o invertido: no es una estructura
+    (modelo.barras ?? []).forEach((b, i) => {
+      if (!esPilar[i] || (dz[b.nudos[0]] === 0 && dz[b.nudos[1]] === 0)) return;
+      const libre = modelo.nudos[b.nudos[1]]!.z + (b.offsets?.j?.[2] ?? 0) - (modelo.nudos[b.nudos[0]]!.z + (b.offsets?.i?.[2] ?? 0));
+      if (libre >= TRAMO_MINIMO_PILAR) return;
+      const pieza = piezas.barras[i]!.pieza;
+      diag.error(
+        "pilar/sin-altura-bajo-inclinada",
+        `El pilar ${pieza} se queda con ${libre > 0 ? `${(100 * libre).toFixed(0)} cm de` : "un"} tramo libre${libre > 0 ? "" : " nulo o invertido"} (${b.id}): una losa inclinada sube su nudo hasta la planta de encima o la pasa. Un faldón no puede llegar a la planta de encima donde hay un pilar que sigue; si es una rampa, se escribe en la planta de arriba, con el punto bajo de su plano en la de debajo.`,
+        [pieza],
+      );
+    });
+    if (diag.hayErrores) return fallo();
     const sinLoQueCrece = (m: ModeloAnalitico): ModeloAnalitico => ({
       ...m,
       casos: m.casos.map((c) => ({ ...c, barras: c.barras?.filter((cb) => !esPilar[cb.barra]), laminas: c.laminas?.filter((cl) => cl.lamina < losas.laminas.length) })),
@@ -510,6 +524,57 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
       };
       mapNudos.length = nudosSinClones;
     }
+  }
+
+  // A4-1: una rampa tiene que quedar cosida a sus dos plantas. Un nudo de una costura está atado si lo
+  // comparte con otra losa o un muro, con una barra, un apoyo, un muelle o un enlace rígido
+  if (ctx.losas.some((l) => l.rampa)) {
+    const atado = new Uint8Array(modelo.nudos.length);
+    for (const b of modelo.barras ?? []) for (const n of b.nudos) atado[n] = 1;
+    for (const a of modelo.apoyos ?? []) atado[a.nudo] = 1;
+    for (const m of modelo.muelles ?? []) for (const n of m.nudos) atado[n] = 1;
+    for (const x of modelo.restricciones ?? []) if (x.tipo === "enlace-rigido") for (const n of [x.maestro, ...x.esclavos]) atado[n] = 1;
+    const deLosa = (i: number) => (i < losas.laminas.length ? losas.laminas[i]!.losa : -1);
+    const laminasDe = new Map<number, Set<number>>();
+    (modelo.laminas ?? []).forEach((l, i) => {
+      for (const n of l.nudos) {
+        let v = laminasDe.get(n);
+        if (!v) laminasDe.set(n, (v = new Set()));
+        v.add(deLosa(i));
+      }
+    });
+    for (const li of ctx.losas.flatMap((l, i) => (l.rampa ? [i] : []))) {
+      const lc = ctx.losas[li]!;
+      const k = ctx.planta.get(lc.losa.planta)!;
+      for (const p of [k, k + 1]) {
+        const cs = losas.costurasRampa.filter((c) => c.li === li && c.p === p);
+        const nombre = ctx.plantas[p]?.id ?? "de debajo";
+        const cual = p === k ? "en su planta" : "en la planta de debajo";
+        if (!cs.length) {
+          diag.error("losa/rampa-sin-coser", `La rampa ${lc.losa.id} no tiene ningún lado entero en la cota de la planta ${nombre}: no se une a ella y quedaría en el aire por ese extremo. El lado ${p === k ? "alto" : "bajo"} de su contorno tiene que ser horizontal y estar justo en esa cota.`, [lc.losa.id]);
+          continue;
+        }
+        let [libres, total] = [0, 0];
+        for (const c of cs) {
+          if (c.nudos === null) {
+            libres = total = -1;
+            break;
+          }
+          for (const n of c.nudos) {
+            const nn = nuevo[n]!;
+            total++;
+            if (!atado[nn] && ![...(laminasDe.get(nn) ?? [])].some((x) => x !== li)) libres++;
+          }
+        }
+        if (libres !== 0)
+          diag.error(
+            "losa/rampa-sin-coser",
+            `La rampa ${lc.losa.id} no queda cosida ${cual} (${nombre}): ${libres < 0 ? "su lado no se ha podido trazar allí" : `${libres} de los ${total} nudos de su lado no encuentran una losa, una viga, un muro, un pilar ni un apoyo`}. Ese lado quedaría libre y la rampa, en voladizo desde el otro extremo. Lleve la losa de esa planta hasta el lado de la rampa (el hueco, justo con su contorno) o ponga en él una viga o un apoyo lineal.`,
+            [lc.losa.id],
+          );
+      }
+    }
+    if (diag.hayErrores) return fallo();
   }
 
   const piezasMap: Record<string, number[]> = {};
@@ -593,7 +658,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
       }
       diag.aviso(
         "sismo/cubierta-inclinada",
-        `${conFaldones.length === 1 ? `La planta ${conFaldones[0]} tiene` : `Las plantas ${conFaldones.join(", ")} tienen`} la cubierta inclinada, fuera del diafragma rígido (LI-a): en el sismo del programa, su masa vibra con el diafragma más cercano por cota (se reparte entre los dos entre los que queda) y las fuerzas del sismo van a ese diafragma, no a la cubierta. Es una aproximación: los esfuerzos del sismo en la cubierta y en los pilares que la sujetan quedan del lado inseguro si la cubierta pesa mucho frente al forjado de debajo.`,
+        `${conFaldones.length === 1 ? `La planta ${conFaldones[0]} tiene` : `Las plantas ${conFaldones.join(", ")} tienen`} la cubierta inclinada, fuera del diafragma rígido (LI-a): en el sismo del programa, su masa vibra con el diafragma más cercano por cota (se reparte entre los dos entre los que queda) y las fuerzas del sismo van a ese diafragma, no a la cubierta. Es una aproximación del lado inseguro para todo lo que queda por encima de ese diafragma: la losa y las vigas de la cubierta y los pilares que la sujetan se quedan casi sin acción sísmica (esos pilares salen como no comprobados frente al sismo), y el momento de vuelco y el desplazamiento de la cubierta salen bajos. El cortante y los momentos de las plantas de debajo quedan del lado seguro.`,
         conFaldones,
       );
     }
@@ -726,7 +791,7 @@ function avisarEmpujeEnDiafragma(ctx: Contexto, topo: Topologia, piezas: Piezas,
     if (ids.size)
       diag.aviso(
         "losa/empuje-en-diafragma",
-        `En la planta ${ctx.plantas[d.k]!.id} hay forjados inclinados (${[...ids].sort().join(", ")}) unidas a un forjado horizontal con diafragma rígido: su empuje horizontal lo recoge el diafragma, y la tracción que le deja al forjado no se calcula.`,
+        `En la planta ${ctx.plantas[d.k]!.id} hay forjados inclinados (${[...ids].sort().join(", ")}) unidas a un forjado horizontal con diafragma rígido: su empuje horizontal lo recoge el diafragma, y la tracción que le deja al forjado horizontal no se calcula: su comprobación queda pendiente. Con la planta sin diafragma, se calcula y se comprueba con ella.`,
         [ctx.plantas[d.k]!.id, ...[...ids].sort()],
       );
   }
@@ -770,7 +835,7 @@ function hipotesisInclinacion(ctx: Contexto): string | null {
   const ls = todas.filter((l) => !l.rampa);
   if (!ls.length) return [textoRampas, textoPanos].filter(Boolean).join(" ");
   const lista = ls.map((l) => `${l.losa.id} (${coma(Number((100 * l.plano!.pendiente).toFixed(1)))} %)`).join(", ");
-  const texto = `Losas inclinadas (LI): ${lista}. La malla se hace en planta y cada nudo va a la cota del plano de su losa (LI-b); sus nudos quedan fuera del diafragma rígido de la planta, salvo los que comparten con un forjado horizontal (LI-a); los pilares, las vigas y la cabeza de los muros llegan hasta el plano; el espesor se mide perpendicular a la losa y el peso propio va por superficie real (LI-e); las cargas de superficie de los casos Q y S van en proyección horizontal y las demás por superficie real, salvo que la carga diga su medida (LI-c); las lineales, por metro en planta. Las estaciones de las piezas inclinadas se miden por su longitud real.`;
+  const texto = `Losas inclinadas (LI): ${lista}. La malla se hace en planta y cada nudo va a la cota del plano de su losa (LI-b); sus nudos quedan fuera del diafragma rígido de la planta, salvo los que comparten con un forjado horizontal (LI-a); los pilares, las vigas y la cabeza de los muros llegan hasta el plano; el espesor se mide perpendicular a la losa y el peso propio va por superficie real (LI-e); las cargas de superficie de los casos Q y S van en proyección horizontal y las demás por superficie real, salvo que la carga diga su medida (LI-c); las lineales, las de borde y las de viga, por metro real de su línea (A4-11). Las estaciones de las piezas inclinadas se miden por su longitud real.`;
   return [texto, textoRampas, textoPanos].filter(Boolean).join(" ");
 }
 

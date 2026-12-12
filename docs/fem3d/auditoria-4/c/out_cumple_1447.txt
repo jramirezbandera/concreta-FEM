@@ -1,0 +1,18 @@
+
+cuatro aguas 10 %, F1: cumple=true, aprovechamiento=1.447, pendientes=0, sinRefuerzo=0
+  filas por estado: ok 197, warn 4
+  1.447 [warn] y-sup/bending-over · maciza ·  · Sección sobrearmada (x > x,lim) ·  s=  · valor null límite null
+  0.985 [warn] y-inf/cracking · maciza ·  · Ancho de fisura wk ≤ wmax (XC2) · F1:Y9 s=4.35 ELS-CP · valor null límite null
+  0.975 [warn] y-sup/cracking · maciza ·  · Ancho de fisura wk ≤ wmax (XC2) · F1:Y6 s=5.35 ELS-CP · valor null límite null
+  0.973 [warn] x-sup/bending · maciza ·  · Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 0.0 kN/m · F1:X1 s=5.85 ELU-PT-2 · valor null límite null
+  0.947 [ok] y-inf/cracking · maciza ·  · Ancho de fisura wk ≤ wmax (XC2) · F1:Y6 s=5.35 ELS-CP · valor null límite null
+  0.946 [ok] x-sup/bending · maciza ·  · Flexión con la tracción de membrana: MEd ≤ MRd(N), N = 523.5 kN/m · F1:X7 s=5.6 ELU-PT-2 · valor null límite null
+
+cuatro aguas 30 %, F1: cumple=true, aprovechamiento=0.978, pendientes=0, sinRefuerzo=0
+  filas por estado: ok 154, warn 4
+  0.978 [warn] y-sup/cracking · maciza ·  · Ancho de fisura wk ≤ wmax (XC2) · F1:Y7 s=5.85 ELS-CP · valor null límite null
+  0.961 [warn] y-sup/cracking · maciza ·  · Ancho de fisura wk ≤ wmax (XC2) · F1:Y6 s=5.35 ELS-CP · valor null límite null
+  0.954 [warn] x-sup/cracking · maciza ·  · Ancho de fisura wk ≤ wmax (XC2) · F1:X1 s=11.85 ELS-CP · valor null límite null
+  0.953 [warn] x-sup/cracking · maciza ·  · Ancho de fisura wk ≤ wmax (XC2) · F1:X1 s=0.15 ELS-CP · valor null límite null
+  0.947 [ok] y-inf/cracking · maciza ·  · Ancho de fisura wk ≤ wmax (XC2) · F1:Y5 s=1.3499999999999996 ELS-CP · valor null límite null
+  0.941 [ok] y-inf/cracking · maciza ·  · Ancho de fisura wk ≤ wmax (XC2) · F1:Y6 s=5.35 ELS-CP · valor null límite null

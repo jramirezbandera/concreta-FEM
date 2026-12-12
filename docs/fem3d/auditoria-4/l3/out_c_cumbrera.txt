@@ -1,0 +1,29 @@
+      h  bajo la cumbrera  pendiente  ¿estación en s = 6?  última estación  mx leído  mx corte directo   −wL²/8  leído/directo − 1  avisos de las franjas
+  0.750             apoyo        0 %                   no     5.750 (paso)   -19.534           -22.261  -22.500            -12.2 %                       
+  0.750             apoyo       30 %                   no     5.750 (paso)   -18.120           -22.269  -22.500            -18.6 %                       
+  0.750             apoyo      100 %                   no     5.750 (paso)   -18.146           -22.301  -22.500            -18.6 %                       
+  0.750              muro        0 %                   no     5.750 (paso)   -19.636           -22.318                     -12.0 %                       
+  0.750              muro       30 %                   no     5.750 (paso)   -17.605           -22.321                     -21.1 %                       
+  0.750              muro      100 %                   no     5.750 (paso)   -17.597           -22.353                     -21.3 %                       
+  0.750             acero        0 %                   no     5.850 (cara)   -19.618           -12.635                      55.3 %                       
+  0.750             acero       30 %                   no     5.850 (cara)   -19.556           -13.959                      40.1 %                       
+  0.750             acero      100 %                   no     5.850 (cara)   -20.062           -14.048                      42.8 %                       
+  0.750          hormigon        0 %                   no    5.850 (apoyo)   -19.415             0.000                  Infinity %                       
+  0.750          hormigon       30 %                   no    5.850 (apoyo)   -20.340             0.000                  Infinity %                       
+  0.750          hormigon      100 %                   no    5.850 (apoyo)   -20.819             0.000                  Infinity %                       
+  0.750              nada       30 %                   no     5.750 (paso)    89.339            90.000                      -0.7 %                       
+  0.750              nada      100 %                   no     5.750 (paso)    89.275            90.000                      -0.8 %                       
+  0.250             apoyo        0 %                   no     5.750 (paso)   -18.042           -22.577  -22.500            -20.1 %                       
+  0.250             apoyo       30 %                   no     5.750 (paso)   -18.047           -22.582  -22.500            -20.1 %                       
+  0.250             apoyo      100 %                   no     5.750 (paso)   -18.073           -22.609  -22.500            -20.1 %                       
+  0.250              muro        0 %                   no     5.750 (paso)   -18.954           -22.520                     -15.8 %                       
+  0.250              muro       30 %                   no     5.750 (paso)   -18.007           -22.522                     -20.0 %                       
+  0.250              muro      100 %                   no     5.750 (paso)   -18.032           -22.549                     -20.0 %                       
+  0.250             acero        0 %                   no     5.850 (cara)   -19.804           -15.427                      28.4 %                       
+  0.250             acero       30 %                   no     5.850 (cara)   -20.208           -16.474                      22.7 %                       
+  0.250             acero      100 %                   no     5.850 (cara)   -20.840           -16.500                      26.3 %                       
+  0.250          hormigon        0 %                   no    5.850 (apoyo)   -19.658             0.000                  Infinity %                       
+  0.250          hormigon       30 %                   no    5.850 (apoyo)   -20.595             0.000                  Infinity %                       
+  0.250          hormigon      100 %                   no    5.850 (apoyo)   -21.095             0.000                  Infinity %                       
+  0.250              nada       30 %                   no     5.750 (paso)    89.844            90.000                      -0.2 %                       
+  0.250              nada      100 %                   no     5.750 (paso)    89.844            90.000                      -0.2 %                       

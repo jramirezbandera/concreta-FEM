@@ -1,0 +1,33 @@
+
+=== 0. control: R en P1, bajando a P0
+  [0. control: R en P1, bajando a P0] valido=true diag=[]
+  nudos de R: 217, z de 3.000 a 6.000
+  láminas de otras losas que comparten nudos con R: L0 (62), L1 (22)
+  G: ΣRz = 1325.71 kN; flecha mínima de R = -1.71 mm
+
+=== 1. R en P0, subiendo a P1 (con hueco en L0 y en L1)
+  [1. R en P0, subiendo a P1 (con hueco en L0 y en L1)] valido=false diag=[undefined:losa/planos-no-casan «La losa R comparte el punto (9.00; 2.00) de la planta P0 con otro forjado y no están allí a la misma cota: difieren 3.00 m. Una losa inclinada tiene que cortars»]
+
+=== 2. R en P0, subiendo a P1, sobre un apoyo lineal en su arranque
+  [2. R en P0, subiendo a P1, sobre un apoyo lineal en su arranque] valido=true diag=[]
+  nudos de R: 94, z de 3.000 a 6.000
+  láminas de otras losas que comparten nudos con R: ninguna
+  G: ΣRz = 725.71 kN; flecha mínima de R = -4.06 mm
+
+=== 3. R en P0, sube 3,6 m (pasa de la planta P1, a 3 m)
+  [3. R en P0, sube 3,6 m (pasa de la planta P1, a 3 m)] valido=true diag=[]
+  nudos de R: 94, z de 3.000 a 6.600
+  láminas de otras losas que comparten nudos con R: ninguna
+  G: ΣRz = 732.93 kN; flecha mínima de R = -4.30 mm
+  nudos de R: 94, z de 3.000 a 6.600
+  láminas de otras losas que comparten nudos con R: ninguna
+  G: ΣRz = 732.93 kN; flecha mínima de R = -4.30 mm
+
+=== 4. R en P0, subiendo a P1, con pilares de C a P1 en su borde alto
+  [4] valido=true diag=[]
+  barra PA1:P0: de z = 0.000 a 6.000, offsets {"j":[0,0,-0.25]}
+  barra PA1:P1: de z = 6.000 a 6.000, offsets {"j":[0,0,-0.25]}
+  cálculo válido: true
+  PA1:P0: N en i = -150.61 kN, en j = -137.67 kN
+  PA1:P1: N en i = 90.82 kN, en j = 90.26 kN
+  G: ΣRz = 727.96 kN

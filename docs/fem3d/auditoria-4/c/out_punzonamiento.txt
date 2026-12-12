@@ -1,0 +1,24 @@
+
+=== dos aguas sin vigas, 0 %: caso CM (1,5 kN/m² de superficie real: 216.000 kN)
+  P2 (6; 0): losa «A», canto 0.25, 7 nudos rígidos, 8 láminas; Fz = -26.725 kN, Mx = -2.587, My = 0.000 kN·m
+  P4 (0; 6): losa «A», canto 0.25, 5 nudos rígidos, 6 láminas; Fz = -26.753 kN, Mx = 0.000, My = 2.646 kN·m
+  P5 (6; 6): losa «A», canto 0.25, 7 nudos rígidos, 12 láminas; Fz = -79.853 kN, Mx = -0.000, My = -0.000 kN·m
+  Σ Fz de los nueve pilares = -226.935 kN; carga = 216.000 kN; diferencia 5.0625 %
+  P4: en la base, N = -26.75 kN, Vy = -0.00, Vz = -1.41 kN (la fuerza horizontal que le pasa la cubierta)
+  P5: en la base, N = -79.85 kN, Vy = 0.00, Vz = 0.00 kN (la fuerza horizontal que le pasa la cubierta)
+
+=== dos aguas sin vigas, 30 %: caso CM (1,5 kN/m² de superficie real: 225.511 kN)
+  P2 (6; 0): losa «A», canto 0.25, 7 nudos rígidos, 8 láminas; Fz = -32.642 kN, Mx = -0.417, My = -0.000 kN·m
+  P4 (0; 6): losa «A», canto 0.25, 5 nudos rígidos, 6 láminas; Fz = -27.145 kN, Mx = -0.000, My = 2.571 kN·m
+  P5 (6; 6): losa «A», canto 0.25, 7 nudos rígidos, 12 láminas; Fz = -74.186 kN, Mx = 0.000, My = -0.000 kN·m
+  Σ Fz de los nueve pilares = -236.927 kN; carga = 225.511 kN; diferencia 5.0625 %
+  P4: en la base, N = -27.14 kN, Vy = -0.00, Vz = -1.42 kN (la fuerza horizontal que le pasa la cubierta)
+  P5: en la base, N = -74.19 kN, Vy = -0.00, Vz = 0.00 kN (la fuerza horizontal que le pasa la cubierta)
+
+=== dos aguas sin vigas, 60 %: caso CM (1,5 kN/m² de superficie real: 251.897 kN)
+  P2 (6; 0): losa «A», canto 0.25, 7 nudos rígidos, 8 láminas; Fz = -42.967 kN, Mx = -0.141, My = 0.000 kN·m
+  P4 (0; 6): losa «A», canto 0.25, 5 nudos rígidos, 6 láminas; Fz = -30.853 kN, Mx = -0.000, My = 3.051 kN·m
+  P5 (6; 6): losa «A», canto 0.25, 7 nudos rígidos, 12 láminas; Fz = -66.417 kN, Mx = -0.000, My = 0.000 kN·m
+  Σ Fz de los nueve pilares = -264.649 kN; carga = 251.897 kN; diferencia 5.0625 %
+  P4: en la base, N = -30.85 kN, Vy = 0.00, Vz = -1.72 kN (la fuerza horizontal que le pasa la cubierta)
+  P5: en la base, N = -66.42 kN, Vy = 0.00, Vz = -0.00 kN (la fuerza horizontal que le pasa la cubierta)

@@ -18,11 +18,17 @@ import { distanciaABorde, puntoEnRegion } from "./poligonos.ts";
 /** Pendiente máxima de una losa (45°): de ahí en adelante es un muro. */
 export const PENDIENTE_MAXIMA = 1;
 /** Lo que pueden diferir, en m, las cotas de dos planos en un nudo que comparten (el motor exige láminas planas a 1e-9). */
-export const TOL_PLANOS = 1e-10;
+export const TOL_PLANOS = 1e-3;
+/** A4-7: por debajo, dos planos dan la misma cota (el redondeo de la cuenta); hasta `TOL_PLANOS`, casan y el punto va a su media. */
+export const TOL_PLANOS_EXACTO = 1e-10;
+/** A4-7: lo que el eje 1 de una losa inclinada puede separarse de su línea de máxima pendiente o de la horizontal, rad (0,1°). */
+export const TOL_EJE1_INCLINADA = 2e-3;
 /** LI2: lo que puede separarse de la cota de una planta el lado de una rampa que se cose con ella, m. */
 export const TOL_COSTURA = 1e-6;
 /** Una fila de un muro bajo una losa inclinada no puede quedar con menos de esta parte de su altura. */
 export const FILA_MINIMA = 1 / 3;
+/** A4-2: el tramo libre mínimo de un pilar cuyo nudo sube una losa inclinada, m. */
+export const TRAMO_MINIMO_PILAR = 0.1;
 
 /** El plano de la cara superior de una losa: z = z0 + gx·(x − x0) + gy·(y − y0), en cotas absolutas. */
 export interface PlanoLosa {
@@ -182,7 +188,8 @@ export class Inclinacion {
     if (dentro.length) {
       const zs = dentro.map((f) => cotaPlano(f.plano, x, y) - this.cotas[k]!);
       const [lo, hi] = [Math.min(...zs), Math.max(...zs)];
-      r = { dz: zs[0]!, fuera: !enHorizontal };
+      // A4-7: planos dados con coordenadas redondeadas (al milímetro) no casan a 1e-10: hasta 1 mm, a su media
+      r = { dz: hi - lo > TOL_PLANOS_EXACTO ? (lo + hi) / 2 : zs[0]!, fuera: !enHorizontal };
       if (hi - lo > TOL_PLANOS) r.conflicto = { ids: dentro.map((f) => f.id), diferencia: hi - lo };
       else if (enHorizontal) {
         if (Math.max(Math.abs(lo), Math.abs(hi)) > TOL_PLANOS) r.conflicto = { ids: dentro.map((f) => f.id), diferencia: Math.max(Math.abs(lo), Math.abs(hi)) };
@@ -312,7 +319,11 @@ export function inclinarModelo(m: ModeloAnalitico, dz: Float64Array, vertical: r
     // Una barra que no crece (a un ulp, que cambia con el motor de JavaScript): su carga, tal cual
     if (Math.abs(Lr - Lf) <= 1e-12 * Lf) return cb;
     const k = Lr / Lf;
-    const pos = (s: number) => Math.min(s * k, Lr);
+    // A4-10: en un pilar o un muro (`fijas`: la carga sigue por metro real) las posiciones son cotas de
+    // verdad y no se estiran con él: si crece (sube la cabeza), se quedan; si mengua (sube la base, en el
+    // tramo de encima de un faldón), bajan lo que sube la base. Una carga hasta el final sigue hasta el final
+    const fijas = info[cb.barra]!.fijas;
+    const pos = (s: number) => (fijas ? Math.min(Math.max(s - Math.max(Lf - Lr, 0), 0), Lr) : Math.min(s * k, Lr));
     if (cb.tipo === "puntual") return { ...cb, x: pos(cb.x) };
     const r = { ...cb };
     if (cb.a !== undefined) r.a = pos(cb.a);

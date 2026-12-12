@@ -1,0 +1,61 @@
+=== 1. Rampa fantasma frente a sin rampa: el pilar partido, como el pilar entero
+variante | barras de PL1 | dif. máx. relativa de la reacción en la base de PL1/PL2 (G; Vx) | desplome en cabeza Vx (fantasma/sin − 1)
+  [sin · base (30×30 centrado)] valido=true diag=[]
+  [fantasma · base (30×30 centrado)] valido=true diag=[]
+  >> base (30×30 centrado) | PL1:P0,PL1:P1,PL1:P1/2 | G 1.01e-2; Vx 1.67e-2 | -2.60e-2
+  [sin · punto fijo mitad-inferior/superior (la cara en el borde)] valido=true diag=[]
+  [fantasma · punto fijo mitad-inferior/superior (la cara en el borde)] valido=true diag=[]
+  >> punto fijo mitad-inferior/superior (la cara en el borde) | PL1:P0,PL1:P1,PL1:P1/2 | G 6.47e-3; Vx 1.70e-2 | -2.68e-2
+  [sin · tramos: 40×40 abajo y 30×30 arriba, centrado] valido=true diag=[]
+  [fantasma · tramos: 40×40 abajo y 30×30 arriba, centrado] valido=true diag=[]
+  >> tramos: 40×40 abajo y 30×30 arriba, centrado | PL1:P0,PL1:P1,PL1:P1/2 | G 1.44e-2; Vx 1.65e-2 | -2.62e-2
+  [sin · tramos: 40×40 abajo y 30×30 arriba, punto fijo en esquina] valido=true diag=[]
+  [fantasma · tramos: 40×40 abajo y 30×30 arriba, punto fijo en esquina] valido=true diag=[]
+  >> tramos: 40×40 abajo y 30×30 arriba, punto fijo en esquina | PL1:P0,PL1:P1,PL1:P1/2 | G 2.84e-2; Vx 1.82e-2 | -2.61e-2
+  [sin · 30×50 (canto según X)] valido=true diag=[]
+  [fantasma · 30×50 (canto según X)] valido=true diag=[]
+  >> 30×50 (canto según X) | PL1:P0,PL1:P1,PL1:P1/2 | G 1.30e-2; Vx 6.46e-3 | -2.17e-2
+  [sin · 30×50 girado 90°] valido=true diag=[]
+  [fantasma · 30×50 girado 90°] valido=true diag=[]
+  >> 30×50 girado 90° | PL1:P0,PL1:P1,PL1:P1/2 | G 1.96e-2; Vx 1.46e-2 | -2.83e-2
+  [sin · 30×50 girado 30°] valido=true diag=[undefined:losa/ajuste, undefined:malla/astillas-junto-a-pilar]
+  [fantasma · 30×50 girado 30°] valido=true diag=[undefined:losa/ajuste, undefined:malla/astillas-junto-a-pilar]
+  >> 30×50 girado 30° | PL1:P0,PL1:P1,PL1:P1/2 | G 1.17e-2; Vx 7.00e-3 | -2.23e-2
+  [sin · circular D40] valido=true diag=[undefined:malla/astillas-junto-a-pilar]
+  [fantasma · circular D40] valido=true diag=[undefined:malla/astillas-junto-a-pilar]
+  >> circular D40 | PL1:P0,PL1:P1,PL1:P1/2 | G 5.99e-2; Vx 4.76e-2 | 2.34e-2
+  [sin · acero HEB300] valido=true diag=[]
+  [fantasma · acero HEB300] valido=true diag=[]
+  >> acero HEB300 | PL1:P0,PL1:P1,PL1:P1/2 | G 1.00e-2; Vx 6.20e-3 | -1.44e-2
+  [sin · acero HEB300 girado 90°] valido=true diag=[]
+  [fantasma · acero HEB300 girado 90°] valido=true diag=[]
+  >> acero HEB300 girado 90° | PL1:P0,PL1:P1,PL1:P1/2 | G 7.60e-3; Vx 1.71e-2 | -2.46e-2
+  [sin · empotramiento de cabeza 0,5 y de base 0,5] valido=true diag=[]
+  [fantasma · empotramiento de cabeza 0,5 y de base 0,5] valido=true diag=[]
+  >> empotramiento de cabeza 0,5 y de base 0,5 | PL1:P0,PL1:P1,PL1:P1/2 | G 9.24e-3; Vx 1.70e-2 | -2.36e-2
+  [sin · cabeza articulada (liberaciones)] valido=true diag=[]
+  [fantasma · cabeza articulada (liberaciones)] valido=true diag=[]
+  >> cabeza articulada (liberaciones) | PL1:P0,PL1:P1,PL1:P1/2 | G 8.45e-3; Vx 2.43e-3 | -1.16e-3
+  [sin · base articulada] valido=true diag=[]
+  [fantasma · base articulada] valido=true diag=[]
+  >> base articulada | PL1:P0,PL1:P1,PL1:P1/2 | G 1.67e-3; Vx 2.45e-2 | -2.60e-2
+
+=== 2. Las barras del pilar partido (rampa de verdad), variante «tramos + punto fijo + giro + empotramientos»
+  [barras] valido=true diag=[]
+  E1:P0: i=(0.000,0.000,0.000) j=(0.000,0.000,3.000) off.i=undefined off.j=[0,0,-0.25] A=0.0900 vz=[1,0,0] mod={"A":2} emp=undefined lib=undefined s=[0,0,2.75,3]
+  E1:P1: i=(0.000,0.000,3.000) j=(0.000,0.000,6.000) off.i=undefined off.j=[0,0,-0.25] A=0.0900 vz=[1,0,0] mod={"A":2} emp={"j":0.3} lib=undefined s=[3,3,5.75,6]
+  PL1:P0: i=(6.200,2.200,0.000) j=(6.200,2.200,3.000) off.i=undefined off.j=[0,0,-0.25] A=0.1600 vz=[1,0,0] mod={"A":2} emp={"i":0.6} lib=undefined s=[0,0,2.75,3]
+  PL1:P1: i=(6.200,2.200,3.000) j=(6.150,2.150,4.575) off.i=[-0.05,-0.05,0] off.j=[0,0,-0.25] A=0.0900 vz=[1,0,0] mod={"A":2} emp=undefined lib=undefined s=[3,3,4.325,4.575]
+  PL1:P1/2: i=(6.150,2.150,4.575) j=(6.150,2.150,6.000) off.i=undefined off.j=[0,0,-0.25] A=0.0900 vz=[1,0,0] mod={"A":2} emp={"j":0.15} lib={"j":[false,false,false,true,false,false]} s=[4.575,4.575,5.75,6]
+
+=== 3. El peso propio con la rampa de verdad, a mano
+  [30×30] valido=true diag=[]
+  >> 30×30: ΣRz(G) = 1325.705098 kN; a mano (losas 1217.7051 + pilares 108.0000) = 1325.705098; dif = 6.39e-11
+  [40×40 abajo y 30×30 arriba] valido=true diag=[]
+  >> 40×40 abajo y 30×30 arriba: ΣRz(G) = 1336.205098 kN; a mano (losas 1217.7051 + pilares 118.5000) = 1336.205098; dif = 1.31e-10
+
+=== 4. Una carga de pilar a lo largo de PL1 (horizontal global, 2 kN/m de 0 a 6 m, y otra de 3,5 a 5,5 m que cruza el nudo de la rampa)
+  [carga de pilar] valido=true diag=[]
+  >> W1: ΣRx = -12.000000000 (a mano −12); cargas de barra del caso: [{"barra":"PL1:P0","a":0,"b":2.75},{"barra":"PL1:P1","a":0,"b":1.25},{"barra":"PL1:P1/2","a":0,"b":1.25}]; nodales: [{"z":3,"f":[0.5,0,0,0,-0.0625,0]},{"z":4.5,"f":[0.5,0,0,0,-0.0625,0]},{"z":6,"f":[0.5,0,0,0,-0.0625,0]}]
+  >> W2: ΣR = [-6.000000000, -0.000000000, -0.000000000] (a mano: 6 kN en horizontal, según el eje z local del pilar = +X: −6, 0, 0); cargas de barra: [{"barra":"PL1:P1","a":0.5,"b":1.25},{"barra":"PL1:P1/2","a":0,"b":1}]; nodales: [{"z":4.5,"f":[0.75,0,0,0,-0.0938,0]}]
+  >> W2: ΣMy de las reacciones respecto al origen = -27.000000 (a mano −6·4,5 = −27)

@@ -1,0 +1,37 @@
+══ 1. Pilares de hormigón bajo la cubierta al 60 % (cumbrera a +3,60): longitudes del tramo de la cubierta
+pilar | longitud (consulta) | libre (cabeza.s − base.s) | entre nudos (real) | canto del nudo
+P4 | 3.000 | 2.500 | 3.000 | 0.500
+P5 | 3.000 | 6.100 | 6.600 | 0.500
+P6 | 3.000 | 2.500 | 3.000 | 0.500
+   desplomes de C: altura que divide = 3.000 m para todos los pilares (P5 mide 6.60 m)
+
+══ 2. Pilares de acero HEB 140 bajo la cubierta al 60 % (cumbrera a +3,60 m: el pilar central mide 6,60 m y la planta, 3,00)
+   (con tramos por planta no compila: Error: NO COMPILA: fisico/valor-no-valido: P1: los tramos tienen que ser una lista de { planta, seccion }.
+fisico/valor-no-valido: P2: los tramos tienen que ser una lista de { planta, seccion }.
+fisic); todo el pilar de acero
+pilar | longitud usada | longitud real | fila | aprovechamiento con la usada | con la real | dif. | cumple (programa) | cumple (real)
+P4 | 3.00 | 3.00 | Nby | 0.255 | 0.255 | 0.0 % | true | true
+P4 | 3.00 | 3.00 | Nbz | 0.385 | 0.385 | 0.0 % | true | true
+P4 | 3.00 | 3.00 | int1 | 0.547 | 0.547 | 0.0 % | true | true
+P4 | 3.00 | 3.00 | int2 | 0.702 | 0.702 | 0.0 % | true | true
+   P4 en comprobarPilares: «HEB 140 · S275» cumple true, aprovechamiento 0.702 (int2); pendientes: ninguno
+P5 | 3.00 | 6.60 | Nby | 0.377 | 0.733 | -48.5 % | true | false
+P5 | 3.00 | 6.60 | Nbz | 0.570 | 1.807 | -68.5 % | true | false
+P5 | 3.00 | 6.60 | int1 | 0.393 | 0.764 | -48.6 % | true | false
+P5 | 3.00 | 6.60 | int2 | 0.595 | 1.858 | -68.0 % | true | false
+   P5 en comprobarPilares: «HEB 140 · S275» cumple true, aprovechamiento 0.595 (int2); pendientes: ninguno
+P2 | 3.00 | 6.60 | Nby | 0.443 | 0.860 | -48.5 % | true | false
+P2 | 3.00 | 6.60 | Nbz | 0.668 | 2.119 | -68.5 % | true | false
+P2 | 3.00 | 6.60 | int1 | 0.493 | 0.966 | -49.0 % | true | false
+P2 | 3.00 | 6.60 | int2 | 0.752 | 2.296 | -67.2 % | true | false
+   P2 en comprobarPilares: «HEB 140 · S275» cumple true, aprovechamiento 0.752 (int2); pendientes: ninguno
+
+══ 3. Un pilar partido por una rampa: de hormigón y de acero
+   PL1 (hormigón) tramo C→P0: origen propuesto, cumple true, aprovechamiento 0.434; pendientes: ninguno
+   PL1 (hormigón) tramo P0→P1: origen propuesto, cumple false, aprovechamiento 0.984; pendientes: una rampa lo cruza a media altura: las secciones junto a ella todavía no se comprueban
+      consulta: tramo C→P0 longitud 3.00 
+      consulta: tramo P0→P1 longitud 3.00 (partido)
+   PL1 (acero) tramo C→P0: origen acero, cumple true, aprovechamiento 0.425; pendientes: ninguno
+   PL1 (acero) tramo P0→P1: origen acero, cumple true, aprovechamiento 0.645; pendientes: ninguno
+      consulta: tramo C→P0 longitud 3.00 
+      consulta: tramo P0→P1 longitud 3.00 (partido)

@@ -1,0 +1,80 @@
+
+## dos aguas, vano de A (x 0→6) a 7
+  avisos de estirar: ninguno
+  antes:   compila true, zmax 4.8000, pendientes A 30.00 %, B 30.00 %
+  después: compila true, zmax 4.8000, pendientes A 25.71 %, B 30.00 %
+    A.plano = [{"x":0,"y":0},{"x":7,"y":0,"dz":1.7999999999999998}]
+    B.plano = [{"x":13,"y":3},{"x":7,"y":3,"dz":1.7999999999999998},{"x":13,"y":9}]
+
+## dos aguas, vano de B (x 6→12) a 7
+  avisos de estirar: ninguno
+  antes:   compila true, zmax 4.8000, pendientes A 30.00 %, B 30.00 %
+  después: compila true, zmax 4.8000, pendientes A 30.00 %, B 25.71 %
+    A.plano = [{"x":0,"y":0},{"x":6,"y":0,"dz":1.7999999999999998}]
+    B.plano = [{"x":13,"y":3},{"x":6,"y":3,"dz":1.7999999999999998},{"x":13,"y":9}]
+
+## dos aguas, vano de A desde la cumbrera (fijo 6, móvil 0) a 7
+  avisos de estirar: ninguno
+  antes:   compila true, zmax 4.8000, pendientes A 30.00 %, B 30.00 %
+  después: compila true, zmax 4.8000, pendientes A 25.71 %, B 30.00 %
+    A.plano = [{"x":-1,"y":0},{"x":6,"y":0,"dz":1.7999999999999998}]
+    B.plano = [{"x":12,"y":3},{"x":6,"y":3,"dz":1.7999999999999998},{"x":12,"y":9}]
+
+## dos aguas, vano en Y (0→6) a 7
+  avisos de estirar: ninguno
+  antes:   compila true, zmax 4.8000, pendientes A 30.00 %, B 30.00 %
+  después: compila true, zmax 4.8000, pendientes A 30.00 %, B 30.00 %
+    A.plano = [{"x":0,"y":0},{"x":6,"y":0,"dz":1.7999999999999998}]
+    B.plano = [{"x":12,"y":3},{"x":6,"y":3,"dz":1.7999999999999998},{"x":12,"y":10}]
+
+## dos aguas con vigas, vano de A a 7
+  avisos de estirar: ninguno
+  antes:   compila true, zmax 4.8000, pendientes A 30.00 %, B 30.00 %
+  después: compila true, zmax 4.8000, pendientes A 25.71 %, B 30.00 %
+    A.plano = [{"x":0,"y":0},{"x":7,"y":0,"dz":1.7999999999999998}]
+    B.plano = [{"x":13,"y":3},{"x":7,"y":3,"dz":1.7999999999999998},{"x":13,"y":9}]
+
+## dos aguas, planos por puntos interiores, vano de A a 7
+  avisos de estirar: ninguno
+  antes:   compila true, zmax 4.8000, pendientes A 30.00 %, B 30.00 %
+  después: compila false, zmax NaN, pendientes A 30.00 %, B 30.00 %
+    A.plano = [{"x":1,"y":3,"dz":0.3},{"x":2,"y":3,"dz":0.6}]
+    B.plano = [{"x":12,"y":3,"dz":0.3},{"x":11,"y":3,"dz":0.6}]
+  errores: losa/planos-no-casan: Las losas A y B comparten el punto (7.00; 0.00) de la planta N1 y sus planos no dan allí la misma cota: difieren 0.300 m. Dos losas inclinadas que se tocan tien
+
+## cuatro aguas, vano x 0→6 a 7
+  avisos de estirar: ninguno
+  antes:   compila true, zmax 4.8000, pendientes F1 30.00 %, F2 30.00 %, F3 30.00 %, F4 30.00 %
+  después: compila false, zmax NaN, pendientes F1 30.00 %, F2 30.00 %, F3 30.00 %, F4 25.71 %
+    F1.plano = [{"x":7,"y":0},{"x":7,"y":6,"dz":1.7999999999999998}]
+    F2.plano = [{"x":13,"y":6},{"x":7,"y":6,"dz":1.7999999999999998}]
+    F3.plano = [{"x":7,"y":12},{"x":7,"y":6,"dz":1.7999999999999998}]
+    F4.plano = [{"x":0,"y":6},{"x":7,"y":6,"dz":1.7999999999999998}]
+  errores: losa/planos-no-casan: Las losas F1 y F4 comparten el punto (-0.15; -0.15) de la planta N1 y sus planos no dan allí la misma cota: difieren 0.00643 m. Dos losas inclinadas que se toca
+           losa/planos-no-casan: Las losas F3 y F4 comparten el punto (-0.15; 12.15) de la planta N1 y sus planos no dan allí la misma cota: difieren 0.00643 m. Dos losas inclinadas que se toca
+
+## viguetas, vano de A a 7
+  avisos de estirar: ninguno
+  antes:   compila true, zmax 4.8000, pendientes A 30.00 %, B 30.00 %
+  después: compila true, zmax 4.8000, pendientes A 25.71 %, B 30.00 %
+    A.plano = [{"x":0,"y":0},{"x":7,"y":0,"dz":1.7999999999999998}]
+    B.plano = [{"x":13,"y":3},{"x":7,"y":3,"dz":1.7999999999999998},{"x":13,"y":9}]
+
+## dos aguas girada 30°, vano de A a 7
+  avisos de estirar: ninguno
+  antes:   compila true, zmax 4.8000, pendientes A 30.00 %, B 30.00 %
+  después: compila true, zmax 4.8000, pendientes A 25.71 %, B 30.00 %
+    A.plano = [{"x":0,"y":0},{"x":6.062177826491948,"y":3.5000000000022795,"dz":1.7999999999999998}]
+    B.plano = [{"x":9.758330249192,"y":9.098076211352},{"x":4.562177826491949,"y":6.09807621135428,"dz":1.7999999999999998},{"x":6.7583302491919985,"y":14.294228634056}]
+
+## rampa, vano x 6→12 (corte en 11,5) a 7
+  avisos de estirar: ninguno
+  antes:   compila true, zmax 6.0000, pendientes R 50.00 %
+  después: compila true, zmax 6.0000, pendientes R 50.00 %
+    R.plano = [{"x":9,"y":4},{"x":3,"y":4,"planta":"P0"}]
+
+## rampa, vano x 0→6 (corte en 5,5: un punto del plano a cada lado) a 7
+  avisos de estirar: ninguno
+  antes:   compila true, zmax 6.0000, pendientes R 50.00 %
+  después: compila true, zmax 6.0000, pendientes R 42.86 %
+    R.plano = [{"x":10,"y":4},{"x":3,"y":4,"planta":"P0"}]

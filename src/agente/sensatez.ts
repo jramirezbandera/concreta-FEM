@@ -22,7 +22,7 @@ import { direccionEjes } from "../compilador/ejes.ts";
 import { resultanteAnalitica, SOLAPE_MURO_LOSA } from "../compilador/cargas.ts";
 import { puntosBarra } from "../compilador/barras.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
-import { planoDeLosa } from "../compilador/inclinacion.ts";
+import { inclinacionFisico, planoDeLosa } from "../compilador/inclinacion.ts";
 import { cuerdaHuella, distanciaAHuella, huellaPilar } from "../compilador/geometria2d.ts";
 import { MARGEN_SNAP } from "../compilador/topologia.ts";
 import { compilarSeccion } from "../compilador/secciones.ts";
@@ -656,11 +656,26 @@ export function pesoPropioEsperado(f: ModeloFisico, P: Plantas, eps = 0.05, tole
     const m = s && material.get(s.material);
     return s && m ? { s, m, w: areaSeccion(s) * gammaMaterial(m) } : null;
   };
-  for (const p of f.pilares ?? [])
-    for (const k of P.tramosVertical(p)) {
+  // A4-27 (LI5-2): bajo un faldón, pilares, vigas y muros llegan hasta su plano, y pesan por lo que miden
+  const inc = inclinacionFisico(f, undefined, eps);
+  for (const p of f.pilares ?? []) {
+    const ks = P.tramosVertical(p);
+    for (const k of ks) {
       const w = pesoSeccion(p.tramos?.find((t) => t.planta === P.ids[k])?.seccion ?? p.seccion);
-      if (w) r.get(P.ids[k]!)!.pilares += w.w * P.altura(k);
+      if (!w) continue;
+      let crece = 0;
+      if (inc.hay) {
+        // El nudo de cada planta, en el eje del tramo que le llega desde abajo (PF)
+        const eje = (kn: number) => {
+          const sn = seccion.get(p.tramos?.find((t) => t.planta === P.ids[Math.min(kn, ks[ks.length - 1]!)])?.seccion ?? p.seccion);
+          return sn ? ejeSeccion(p, sn) : ([p.x, p.y] as const);
+        };
+        const [a, b] = [eje(k), eje(k + 1)];
+        crece = inc.subida(k, a[0], a[1]) - inc.subida(k + 1, b[0], b[1]);
+      }
+      r.get(P.ids[k]!)!.pilares += w.w * (P.altura(k) + crece);
     }
+  }
   const losasEn = (planta: string) => (f.losas ?? []).filter((l) => l.planta === planta);
   const panosEn = (planta: string) => (f.panos ?? []).filter((x) => x.planta === planta);
   // Fase DN: el desnivel de cada viga, el del forjado más alto que la toca (DN-e), como el compilador
@@ -669,7 +684,7 @@ export function pesoPropioEsperado(f: ModeloFisico, P: Plantas, eps = 0.05, tole
     const w = pesoSeccion(v.seccion);
     if (!w) continue;
     const x = r.get(v.planta)!;
-    x.vigas += w.w * longitud(v.puntos);
+    x.vigas += w.w * (inc.hay ? longitudReal(inc, P.indice.get(v.planta)!, v.puntos).L : longitud(v.puntos));
     if (w.s.forma !== "rectangular" || w.m.tipo !== "hormigon") continue;
     // C2-g: bajo una losa o un paño, sólo lo que no pesa ya como forjado (AU-4)
     const gamma = gammaMaterial(w.m);
@@ -679,10 +694,12 @@ export function pesoPropioEsperado(f: ModeloFisico, P: Plantas, eps = 0.05, tole
       const hs = w.s.h;
       const dv = desnivelViga.get(v.id) ?? 0;
       // DN: con un desnivel, sólo lo que se solapan en canto la viga (cara superior en dv) y el forjado
+      // A4-27: bajo un faldón, el solape va con la longitud real del tramo, como su peso
+      const real = inc.hay ? longitudReal(inc, k, [t.A, t.B]).L / (Math.hypot(t.B[0] - t.A[0], t.B[1] - t.A[1]) || 1) : 1;
       const forjado = (t: number, pp: number, dz = 0) => {
-        if (dv === 0 && dz === 0) return Math.min(gamma * Math.min(hs, t), pp);
+        if (dv === 0 && dz === 0) return real * Math.min(gamma * Math.min(hs, t), pp);
         const solape = Math.max(0, Math.min(dv, dz) - Math.max(dv - hs, dz - t));
-        return Math.min(gamma * solape, pp * (solape / t));
+        return real * Math.min(gamma * solape, pp * (solape / t));
       };
       for (const l of losasEn(v.planta)) {
         const ml = material.get(l.material);
@@ -731,6 +748,8 @@ export function pesoPropioEsperado(f: ModeloFisico, P: Plantas, eps = 0.05, tole
       const huecos = (m.huecos ?? []).reduce((s, h) => s + Math.max(0, h.hasta - h.desde) * Math.max(0, Math.min(z1, h.z1) - Math.max(z0, h.z0)), 0);
       r.get(P.ids[k]!)!.muros += w * (L * (z1 - z0) - huecos);
     }
+    // El hastial: lo que la cabeza sube bajo un faldón, en su última planta
+    if (inc.hay) r.get(P.ids[ks[0]!]!)!.muros += w * longitudReal(inc, ks[0]!, m.puntos).A;
     // C3-g: el solape con las losas de cada planta a la que llega, lo que la losa ocupa del muro de
     // debajo y del de encima (A2-58: todo el canto en la cabeza con RV-b; la mitad y la mitad con el plano medio)
     const kh = ks[0]!;
@@ -756,6 +775,24 @@ export function pesoPropioEsperado(f: ModeloFisico, P: Plantas, eps = 0.05, tole
   }
   for (const x of r.values()) x.esperado = x.pilares + x.vigas + x.losas + x.panos + x.muros + (x.barras ?? 0) - x.solapes;
   return [...r.values()];
+}
+
+/**
+ * Una polilínea de la planta k bajo las losas inclinadas: su longitud real L y el área A entre ella y
+ * el plano de la planta (m², con signo), con la subida lineal entre los cruces con los bordes de los faldones.
+ */
+function longitudReal(inc: ReturnType<typeof inclinacionFisico>, k: number, puntos: readonly Vec2[]): { L: number; A: number } {
+  let [L, A] = [0, 0];
+  for (let i = 0; i + 1 < puntos.length; i++) {
+    const q = inc.partir(k, puntos[i]!, puntos[i + 1]!);
+    for (let j = 0; j + 1 < q.length; j++) {
+      const [a, b] = [q[j]!, q[j + 1]!];
+      const d = Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1]);
+      L += Math.hypot(d, b.dz - a.dz);
+      A += (d * (a.dz + b.dz)) / 2;
+    }
+  }
+  return { L, A };
 }
 
 /**

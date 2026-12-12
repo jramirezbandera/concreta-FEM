@@ -1,0 +1,19 @@
+
+## dos aguas
+  losa A | nudos 222, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  losa B | nudos 222, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  pilares (9) | cabeza del alámbrico − nudo, máx | 0 | cabeza del sólido − nudo, de | -0.2500 | a | -0.2160
+119 |   fila(`pilares (${nP})`, "cabeza del alámbrico − nudo, máx", dPA, "cabeza del sólido − nudo, de", dPSmin, "a", dPSmax);
+120 |   for (const x of peor.slice(0, 4)) console.log(`     ${x}`);
+121 |   // Los nudos intermedios de un pilar partido por una rampa: ¿están en el alámbrico?
+122 |   for (const p of f.pilares ?? []) {
+123 |     const bs = c.mapeo.piezas[p.id] ?? [];
+124 |     const zsN = [...new Set(bs.flatMap((b) => [c.modelo.barras![b]!.i, c.modelo.barras![b]!.j]).map((n) => (typeof n === "number" ? N[n]! : N.find((x) => x.id === n)!).z.toFixed(4)))].map(Number).sort((a, b) => a - b);
+                                                                                                                                                                          ^
+TypeError: undefined is not an object (evaluating '(typeof n === "number" ? N[n] : N.find((x) => x.id === n)).z')
+      at <anonymous> (D:\PROGRAMACION\Concreta FEM\docs\fem3d\auditoria-4\l5\dibujo-vs-calculo.ts:124:165)
+      at map (1:11)
+      at medir (D:\PROGRAMACION\Concreta FEM\docs\fem3d\auditoria-4\l5\dibujo-vs-calculo.ts:124:97)
+      at D:\PROGRAMACION\Concreta FEM\docs\fem3d\auditoria-4\l5\dibujo-vs-calculo.ts:267:1
+
+Bun v1.3.14 (Windows x64)

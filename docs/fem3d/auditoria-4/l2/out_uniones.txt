@@ -1,0 +1,131 @@
+
+=== a. vigas en las dos costuras
+  [a. vigas en las dos costuras] valido=true diag=[]
+  lado bajo (z=3): 7 nudos; compartidos con otra losa 0, en restricción 7, apoyados 0, LIBRES 0
+  lado alto (z=6): 11 nudos; compartidos con otra losa 0, en restricción 11, apoyados 0, LIBRES 0
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 0
+  hipótesis de rampas: sí
+  G: ΣRz=1332.46 kN; flecha mínima de la rampa uz=-7.02 mm
+
+=== a2. vigas y pilares a los lados
+  [a2. vigas y pilares a los lados] valido=true diag=[]
+  lado bajo (z=3): 13 nudos; compartidos con otra losa 0, en restricción 13, apoyados 0, LIBRES 0
+  lado alto (z=6): 11 nudos; compartidos con otra losa 0, en restricción 11, apoyados 0, LIBRES 0
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 0
+  hipótesis de rampas: sí
+  G: ΣRz=1359.46 kN; flecha mínima de la rampa uz=-1.82 mm
+
+=== b. pilares en las cuatro esquinas de la rampa
+  [b. pilares en las cuatro esquinas de la rampa] valido=true diag=[undefined:malla/calidad «12 cuadriláteros tienen el jacobiano escalado por debajo de 0.2 (mínimo 0.191, en (3.12, 5.06), junto a L0, Q2, R; sin contar los que caen enteros en la huella »]
+  lado bajo (z=3): 13 nudos; compartidos con otra losa 13, en restricción 0, apoyados 0, LIBRES 0
+  lado alto (z=6): 13 nudos; compartidos con otra losa 13, en restricción 0, apoyados 0, LIBRES 0
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 0
+  hipótesis de rampas: sí
+  G: ΣRz=1352.71 kN; flecha mínima de la rampa uz=-0.99 mm
+
+=== b2. igual, con vigas en las costuras
+  [b2. igual, con vigas en las costuras] valido=true diag=[]
+  lado bajo (z=3): 13 nudos; compartidos con otra losa 0, en restricción 13, apoyados 0, LIBRES 0
+  lado alto (z=6): 13 nudos; compartidos con otra losa 0, en restricción 13, apoyados 0, LIBRES 0
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 2 (p. ej. 103/606@3.00,2.15,3.00; 115/618@3.00,5.85,3.00)
+  hipótesis de rampas: sí
+  G: ΣRz=1386.46 kN; flecha mínima de la rampa uz=-1.03 mm
+
+=== c. pilar con el eje 10 cm fuera de la rampa (la pisa 5 cm), a media altura
+  [c. pilar con el eje 10 cm fuera de la rampa (la pisa 5 cm), a media altura] valido=true diag=[]
+  lado bajo (z=3): 13 nudos; compartidos con otra losa 13, en restricción 0, apoyados 0, LIBRES 0
+  lado alto (z=6): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 0
+  hipótesis de rampas: sí
+  G: ΣRz=1312.21 kN; flecha mínima de la rampa uz=-3.98 mm
+
+=== c2. pilar a 1 mm de la rampa (no la toca)
+  [c2. pilar a 1 mm de la rampa (no la toca)] valido=true diag=[undefined:malla/calidad «27 cuadriláteros tienen el jacobiano escalado por debajo de 0.2 (mínimo 0.027, en (2.98, 2.00), junto a L0, R; sin contar los que caen enteros en la huella de u»
+      undefined:malla/calidad «73 cuadriláteros tienen el jacobiano escalado por debajo de 0.2 (mínimo 0.025, en (5.98, 2.00), junto a L1, PX; sin contar los que caen enteros en la huella de »
+      undefined:malla/astillas-junto-a-pilar «La malla tiene 108 láminas de menos de 5 mm junto al pilar PX: algo de la planta (la cara o el extremo de una viga, un muro, un borde) pasa a milímetros de la e»]
+  lado bajo (z=3): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  lado alto (z=6): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 0
+  hipótesis de rampas: sí
+  G: ΣRz=1312.21 kN; flecha mínima de la rampa uz=-5.39 mm
+
+=== c3. pilar en medio de la rampa (atraviesa L0 y el hueco de L1)
+  [c3. pilar en medio de la rampa (atraviesa L0 y el hueco de L1)] valido=true diag=[]
+  lado bajo (z=3): 11 nudos; compartidos con otra losa 11, en restricción 0, apoyados 0, LIBRES 0
+  lado alto (z=6): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 0
+  hipótesis de rampas: sí
+  G: ΣRz=1312.21 kN; flecha mínima de la rampa uz=-2.95 mm
+
+=== c4. pilar apeado en L0 que sube a P1 por medio de la rampa
+  [c4. pilar apeado en L0 que sube a P1 por medio de la rampa] valido=false diag=[undefined:apoyo/en-diafragma «La planta P0 tiene diafragma rígido y hay apoyos que coartan ux, uy o rz en ella (PX): el motor no admite apoyos en los GDL del diafragma. Quite el diafragma de»]
+
+=== c5. pilar que acaba en P0 a 10 cm del arranque (la rampa, 5 cm sobre su cabeza)
+  [c5. pilar que acaba en P0 a 10 cm del arranque (la rampa, 5 cm sobre su cabeza)] valido=true diag=[undefined:malla/calidad «28 cuadriláteros tienen el jacobiano escalado por debajo de 0.2 (mínimo 0.069, en (2.99, 5.57), junto a L0, PX, R; sin contar los que caen enteros en la huella »]
+  lado bajo (z=3): 17 nudos; compartidos con otra losa 17, en restricción 0, apoyados 0, LIBRES 0
+  lado alto (z=6): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 0
+  hipótesis de rampas: sí
+  G: ΣRz=1305.46 kN; flecha mínima de la rampa uz=-5.46 mm
+
+=== d. muro lateral por el borde y = 2 de la rampa, de C a P1
+  [d. muro lateral por el borde y = 2 de la rampa, de C a P1] valido=true diag=[]
+  lado bajo (z=3): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  lado alto (z=6): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 1 (p. ej. 821/1133@6.00,2.00,4.50)
+  hipótesis de rampas: sí
+  G: ΣRz=1551.83 kN; flecha mínima de la rampa uz=-2.81 mm
+
+=== d2. la rampa arranca de la cabeza de un muro (C a P0), sin losa en P0 ni apoyo lineal
+  [d2. la rampa arranca de la cabeza de un muro (C a P0), sin losa en P0 ni apoyo lineal] valido=true diag=[]
+  lado bajo (z=3): 9 nudos; compartidos con otra losa 9, en restricción 0, apoyados 0, LIBRES 0
+  lado alto (z=6): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 0
+  hipótesis de rampas: sí
+  G: ΣRz=788.71 kN; flecha mínima de la rampa uz=-6.46 mm
+
+=== d3. un muro de C a P1 por el lado alto de la rampa (x = 9)
+  [d3. un muro de C a P1 por el lado alto de la rampa (x = 9)] valido=true diag=[]
+  lado bajo (z=3): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  lado alto (z=6): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 0
+  hipótesis de rampas: sí
+  G: ΣRz=1632.46 kN; flecha mínima de la rampa uz=-3.21 mm
+
+=== e. sin el hueco en L1 (la rampa y la losa, solapadas en planta)
+  [e. sin el hueco en L1 (la rampa y la losa, solapadas en planta)] valido=false diag=[undefined:losa/solapadas «Las losas L1 y R se solapan en 24.0 m² en la planta P1.»]
+
+=== e2. el hueco, 2 cm mayor por cada lado
+  [e2. el hueco, 2 cm mayor por cada lado] valido=false diag=[undefined:losa/casi-juntas «Las losas L1 y R de la planta P1 quedan a 2.0 cm, menos que ε_snap (5.0 cm): el arreglo las uniría y transmitirían esfuerzos. Si van unidas, dibújelas tocándose»]
+
+=== e3. el hueco, 10 cm mayor por cada lado (la rampa no toca L1)
+  [e3. el hueco, 10 cm mayor por cada lado (la rampa no toca L1)] valido=true diag=[]
+  lado bajo (z=3): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  lado alto (z=6): 11 nudos; compartidos con otra losa 0, en restricción 0, apoyados 0, LIBRES 11
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 0
+  hipótesis de rampas: sí
+  G: ΣRz=1285.96 kN; flecha mínima de la rampa uz=-47.57 mm
+
+=== e4. el hueco, 10 cm mayor sólo por el lado alto (x = 9,1)
+  [e4. el hueco, 10 cm mayor sólo por el lado alto (x = 9,1)] valido=true diag=[]
+  lado bajo (z=3): 7 nudos; compartidos con otra losa 7, en restricción 0, apoyados 0, LIBRES 0
+  lado alto (z=6): 11 nudos; compartidos con otra losa 0, en restricción 0, apoyados 0, LIBRES 11
+  componentes conexas: 1 (sin apoyo: 0)
+  pares de nudos coincidentes sin unir: 2 (p. ej. 711/712@9.00,2.00,6.00; 722/723@9.00,6.00,6.00)
+  hipótesis de rampas: sí
+  G: ΣRz=1296.21 kN; flecha mínima de la rampa uz=-47.56 mm
+
+=== e5. el hueco, 50 cm menor por el lado bajo (la rampa pasa bajo L1 de x = 3 a 3,5)
+  [e5. el hueco, 50 cm menor por el lado bajo (la rampa pasa bajo L1 de x = 3 a 3,5)] valido=false diag=[undefined:losa/solapadas «Las losas L1 y R se solapan en 2.00 m² en la planta P1.»]

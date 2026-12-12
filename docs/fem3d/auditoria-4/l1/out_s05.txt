@@ -1,0 +1,50 @@
+
+— 1) losa horizontal (x de 0 a 6) y faldón (x de 6 a 12, sube 30 %) unidos en x = 6
+    compila · aviso:losa/empuje-en-diafragma
+    diafragma N1:diafragma: 109 nudos, z de 3.000000 a 3.000000 (maestro en z = 3.000)
+    alabeo máx. 5.3e-16 m · cálculo válido · ΣFz(G) = 543.575 kN
+
+— 2) losa horizontal (x de 0 a 5) y faldón (x de 7 a 13, sube 30 % desde x = 7), separados 2 m y unidos por vigas VX
+    compila · (ninguno)
+    diafragma N1:diafragma: 125 nudos, z de 3.000000 a 3.000000 (maestro en z = 3.000)
+    alabeo máx. 1.3e-15 m · cálculo válido · ΣFz(G) = 585.913 kN
+    nudos de VX0 entre las dos losas: x=5.00 z=3.000 · x=5.15 z=3.000 · x=6.85 z=2.955 · x=7.00 z=3.000
+
+— 3) losa horizontal de 12 × 12 con un hueco de 4 × 4 y, en el hueco, una pirámide (cuatro faldones al 30 % que arrancan del borde del hueco, en la cota de la planta)
+    NO compila · error:losa/planos-no-casan×9
+    losa/planos-no-casan: La losa F1 comparte el punto (6.00; 5.38) de la planta N1 con otro forjado y no están allí a la misma cota: difieren 0.415 m. Una losa inclinada tiene que cortarse con las que toca en el lado que comparten (con una horizontal, en la cota de la planta).
+    losa/planos-no-casan: Las losas F1 y F2 comparten el punto (6.43; 5.57) de la planta N1 y sus planos no dan allí la misma cota: difieren 0.470 m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la cumbrera, una limatesa).
+    losa/planos-no-casan: Las losas F1 y F2 y F3 y F4 comparten el punto (6.00; 6.00) de la planta N1 y sus planos no dan allí la misma cota: difieren 0.600 m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la cumbrera, una limatesa).
+    losa/planos-no-casan: Las losas F1 y F4 comparten el punto (5.57; 5.57) de la planta N1 y sus planos no dan allí la misma cota: difieren 0.470 m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la cumbrera, una limatesa).
+    losa/planos-no-casan: La losa F2 comparte el punto (6.62; 6.00) de la planta N1 con otro forjado y no están allí a la misma cota: difieren 0.415 m. Una losa inclinada tiene que cortarse con las que toca en el lado que comparten (con una horizontal, en la cota de la planta).
+    losa/planos-no-casan: Las losas F2 y F3 comparten el punto (6.43; 6.43) de la planta N1 y sus planos no dan allí la misma cota: difieren 0.470 m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la cumbrera, una limatesa).
+    losa/planos-no-casan: La losa F3 comparte el punto (6.00; 6.62) de la planta N1 con otro forjado y no están allí a la misma cota: difieren 0.415 m. Una losa inclinada tiene que cortarse con las que toca en el lado que comparten (con una horizontal, en la cota de la planta).
+    losa/planos-no-casan: Las losas F3 y F4 comparten el punto (5.57; 6.43) de la planta N1 y sus planos no dan allí la misma cota: difieren 0.470 m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la cumbrera, una limatesa).
+    losa/planos-no-casan: La losa F4 comparte el punto (5.38; 6.00) de la planta N1 con otro forjado y no están allí a la misma cota: difieren 0.415 m. Una losa inclinada tiene que cortarse con las que toca en el lado que comparten (con una horizontal, en la cota de la planta).
+
+— 4) un faldón de 12 × 8 al 30 % con un hueco de 2 × 2 (un patio) y un pilar dentro del hueco
+    compila · (ninguno)
+    sin diafragma
+    alabeo máx. 1.7e-15 m · cálculo válido · ΣFz(G) = 714.981 kN
+    el pilar del hueco (x = 5): cabeza en z = 4.500 (el plano allí: 4.500; la planta: 3,000)
+
+— 5) dos cubiertas a un agua separadas en la misma planta (x de 0 a 5, sube 30 %; x de 8 a 13, baja 40 %)
+    compila · (ninguno)
+    sin diafragma
+    alabeo máx. 7.7e-16 m · cálculo válido · ΣFz(G) = 512.389 kN
+    P1@N1: z = 3.000
+    P2@N1: z = 4.500
+    P3@N1: z = 5.000
+    P4@N1: z = 3.000
+
+6) faldón en la planta intermedia N1 (cota 3), con los pilares hasta N2 (cota 6): la losa sube dz en x = 6
+   dz = 1.8 (p = 30 %): compila · (ninguno)
+       P2 (x = 6): nudo en N1 a z = 4.800, en N2 a z = 6.000; tramo N1–N2: de z = 4.800 a 6.000, offsets {"j":[0,0,-0.25]}, tramo flexible = 0.950 m · cálculo válido
+   dz = 2.7 (p = 45 %): compila · (ninguno)
+       P2 (x = 6): nudo en N1 a z = 5.700, en N2 a z = 6.000; tramo N1–N2: de z = 5.700 a 6.000, offsets {"j":[0,0,-0.25]}, tramo flexible = 0.050 m · cálculo válido
+   dz = 2.95 (p = 49 %): compila · (ninguno)
+       P2 (x = 6): nudo en N1 a z = 5.950, en N2 a z = 6.000; tramo N1–N2: de z = 5.950 a 6.000, offsets {"j":[0,0,-0.25]}, tramo flexible = -0.200 m · cálculo NO válido: modelo/offset-no-valido: Los offsets de la barra P2:N2 se solapan: el tramo flexible queda invertido respecto a sus nudos. | modelo/offset-no-valido: Los offsets de la barra P4:N2 se solapan: el tramo
+   dz = 3 (p = 50 %): compila · (ninguno)
+       P2 (x = 6): nudo en N1 a z = 6.000, en N2 a z = 6.000; tramo N1–N2: de z = 6.000 a 6.000, offsets {"j":[0,0,-0.25]}, tramo flexible = -0.250 m · cálculo válido
+   dz = 3.3 (p = 55 %): compila · (ninguno)
+       P2 (x = 6): nudo en N1 a z = 6.300, en N2 a z = 6.000; tramo N1–N2: de z = 6.300 a 6.000, offsets {"j":[0,0,-0.25]}, tramo flexible = -0.550 m · cálculo válido

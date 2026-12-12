@@ -58,6 +58,8 @@ export interface DemandasTramo {
   centro?: ExtremoDemandas;
   /** Fase LI (LI2): una rampa cruza el tramo a media altura; las secciones junto a ella no se comprueban todavía. */
   partido?: true;
+  /** A4-5: bajo una cubierta inclinada, el sismo del programa no le llega. */
+  sinSismo?: true;
 }
 
 export interface DemandasPilar {
@@ -131,6 +133,7 @@ function calcularDemandasPilar(q: Consultas, id: string, situaciones: readonly S
       cabeza: extremo(t.cabeza.esfuerzos, t.cabeza.s),
       centro: extremo(t.centro.esfuerzos, t.centro.s),
       ...(t.partido ? { partido: true as const } : {}),
+      ...(t.sinSismo ? { sinSismo: true as const } : {}),
     });
   }
   return { valido: true, valor: { pilar: id, situaciones: [...situaciones], combinaciones: factores.length, betaUno: !sinAmplificar, tramos }, diagnosticos };

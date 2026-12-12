@@ -1,0 +1,48 @@
+
+== viguetas según la pendiente, 30 %
+  CM: ΣRz = 225.511; a mano 1,5·A/cos = 225.511   |  Q: ΣRz = 144.000; a mano 1·A = 144.000
+  G (pp del paño 3.5 + vigas + pilares): inclinada 823.526, horizontal 784.350; pp de los paños a mano: +22.191
+  P1: CM 8.925 (horizontal/cos: 8.782, 1.62 %) · Q 5.699 (horizontal: 5.608, 1.62 %)
+  P2: CM 28.181 (horizontal/cos: 27.669, 1.85 %) · Q 17.995 (horizontal: 17.668, 1.85 %)
+  P4: CM 26.506 (horizontal/cos: 26.391, 0.44 %) · Q 16.925 (horizontal: 16.852, 0.44 %)
+  P5: CM 80.437 (horizontal/cos: 82.262, -2.22 %) · Q 51.363 (horizontal: 52.529, -2.22 %)
+  vigueta A:v8 (1 barras): de (0.00; 6.75; 3.00) a (6.00; 6.75; 4.80), L real 6.264
+    extremo i: N 0.066, Vz -4.216, My -1.649 · extremo j: N 3.103, Vz 5.909, My -6.951
+    a mano (biapoyada, carga vertical 1.1250 kN por metro real): carga total 7.047; Vz de extremo = ±w·L·cos/2 = 3.375; ΔN entre extremos = w·L·sen = 2.025; biempotrada: M = w·cos·L²/12 = 3.524
+    del modelo: |Vz_i| + |Vz_j| = 10.125 (a mano 6.750); N_j − N_i = 3.038
+
+== viguetas según la pendiente, 60 %
+  CM: ΣRz = 251.897; a mano 1,5·A/cos = 251.897   |  Q: ΣRz = 144.000; a mano 1·A = 144.000
+  G (pp del paño 3.5 + vigas + pilares): inclinada 910.658, horizontal 784.350; pp de los paños a mano: +83.760
+  P1: CM 10.215 (horizontal/cos: 9.810, 4.13 %) · Q 5.840 (horizontal: 5.608, 4.13 %)
+  P2: CM 33.012 (horizontal/cos: 30.906, 6.81 %) · Q 18.871 (horizontal: 17.668, 6.81 %)
+  P4: CM 29.939 (horizontal/cos: 29.478, 1.56 %) · Q 17.115 (horizontal: 16.852, 1.56 %)
+  P5: CM 85.135 (horizontal/cos: 91.887, -7.35 %) · Q 48.668 (horizontal: 52.529, -7.35 %)
+  vigueta A:v8 (1 barras): de (0.00; 6.75; 3.00) a (6.00; 6.75; 6.60), L real 6.997
+    extremo i: N -1.365, Vz -4.244, My -1.986 · extremo j: N 4.710, Vz 5.881, My -7.712
+    a mano (biapoyada, carga vertical 1.1250 kN por metro real): carga total 7.872; Vz de extremo = ±w·L·cos/2 = 3.375; ΔN entre extremos = w·L·sen = 4.050; biempotrada: M = w·cos·L²/12 = 3.936
+    del modelo: |Vz_i| + |Vz_j| = 10.125 (a mano 6.750); N_j − N_i = 6.075
+
+== viguetas según la horizontal, 30 %
+  CM: ΣRz = 225.511; a mano 1,5·A/cos = 225.511   |  Q: ΣRz = 144.000; a mano 1·A = 144.000
+  G (pp del paño 3.5 + vigas + pilares): inclinada 823.526, horizontal 784.350; pp de los paños a mano: +22.191
+  P1: CM 9.309 (horizontal/cos: 8.754, 6.34 %) · Q 5.944 (horizontal: 5.590, 6.34 %)
+  P2: CM 27.986 (horizontal/cos: 26.526, 5.50 %) · Q 17.870 (horizontal: 16.938, 5.50 %)
+  P4: CM 28.708 (horizontal/cos: 27.563, 4.15 %) · Q 18.331 (horizontal: 17.600, 4.15 %)
+  P5: CM 74.886 (horizontal/cos: 82.316, -9.03 %) · Q 47.819 (horizontal: 52.563, -9.03 %)
+  vigueta A:v4 (2 barras): de (3.00; 0.00; 3.90) a (3.00; 12.00; 3.90), L real 12.000
+    extremo i: N 0.016, Vz -2.971, My -0.845 · extremo j: N 0.016, Vz 2.971, My -0.845
+    a mano (biapoyada, carga vertical 1.1745 kN por metro real): carga total 14.094; Vz de extremo = ±w·L·cos/2 = 7.047; ΔN entre extremos = w·L·sen = 0.000; biempotrada: M = w·cos·L²/12 = 14.094
+    del modelo: |Vz_i| + |Vz_j| = 5.943 (a mano 14.094); N_j − N_i = -0.000
+
+== viguetas según la horizontal, 60 %
+  CM: ΣRz = 251.897; a mano 1,5·A/cos = 251.897   |  Q: ΣRz = 144.000; a mano 1·A = 144.000
+  G (pp del paño 3.5 + vigas + pilares): inclinada 910.658, horizontal 784.350; pp de los paños a mano: +83.760
+  P1: CM 11.395 (horizontal/cos: 9.778, 16.53 %) · Q 6.514 (horizontal: 5.590, 16.53 %)
+  P2: CM 33.719 (horizontal/cos: 29.630, 13.80 %) · Q 19.276 (horizontal: 16.938, 13.80 %)
+  P4: CM 33.402 (horizontal/cos: 30.788, 8.49 %) · Q 19.095 (horizontal: 17.600, 8.49 %)
+  P5: CM 72.075 (horizontal/cos: 91.947, -21.61 %) · Q 41.202 (horizontal: 52.563, -21.61 %)
+  vigueta A:v4 (2 barras): de (3.00; 0.00; 4.80) a (3.00; 12.00; 4.80), L real 12.000
+    extremo i: N -0.004, Vz -3.618, My -2.118 · extremo j: N -0.004, Vz 3.618, My -2.118
+    a mano (biapoyada, carga vertical 1.3120 kN por metro real): carga total 15.744; Vz de extremo = ±w·L·cos/2 = 7.872; ΔN entre extremos = w·L·sen = 0.000; biempotrada: M = w·cos·L²/12 = 15.744
+    del modelo: |Vz_i| + |Vz_j| = 7.236 (a mano 15.744); N_j − N_i = -0.000

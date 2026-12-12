@@ -1,0 +1,40 @@
+
+══ cubierta al 0 % sobre un forjado, con el viento del programa
+   ΣP de CM por láminas 390.150 kN; reacción del caso 453.870 kN (lo que cae en el ancho de las vigas va a ellas: la cuenta por láminas es una cota inferior)
+hipótesis | z0 | V | M_H programa | M_H a mano | dif. | M_Pδ(CM) programa | a mano (láminas) | dif. | C(G) | C(CM) | C(Q)
+W+X+e | 0.00 | 34.98 | 141.833 | 141.833 | 0.0 % | 0.42525 | 0.36555 | 16.3 % | 0.01486 | 0.00300 | 0.00141
+W+Y+e | 0.00 | 34.98 | 141.833 | 141.833 | 0.0 % | 0.42543 | 0.36570 | 16.3 % | 0.01487 | 0.00300 | 0.00141
+IMP-X(G) | 0.00 | 6.95 | 30.794 | — | — | 0.09286 | 0.07982 | 16.3 % | 0.01494 | 0.00302 | 0.00131
+   lo peor: W+X+e Q 0.0262 γz 1.0269; W+X-e Q 0.0262 γz 1.0269; W-X+e Q 0.0262 γz 1.0269; W-X-e Q 0.0262 γz 1.0269
+   imperfección: θ = 1/328.6, l = 6.00 m (α_h 0.8165), m = 9 (C; α_m 0.7454)
+   IMP-X(G): ΣH = 6.94581 kN; θ·ΣP = 6.94581 kN; altura de la resultante (My/ΣH) = 4.433 m
+   IMP-X(CM): ΣH = 1.38108 kN; θ·ΣP = 1.38108 kN; altura de la resultante (My/ΣH) = 4.500 m
+
+══ cubierta al 30 % sobre un forjado, con el viento del programa
+   ΣP de CM por láminas 398.739 kN; reacción del caso 463.862 kN (lo que cae en el ancho de las vigas va a ellas: la cuenta por láminas es una cota inferior)
+hipótesis | z0 | V | M_H programa | M_H a mano | dif. | M_Pδ(CM) programa | a mano (láminas) | dif. | C(G) | C(CM) | C(Q)
+W+X+e | 0.00 | 52.40 | 268.336 | 268.336 | 0.0 % | 0.89368 | 0.76850 | 16.3 % | 0.01651 | 0.00333 | 0.00119
+W+Y+e | 0.00 | 44.43 | 213.361 | 213.361 | 0.0 % | 0.67567 | 0.58083 | 16.3 % | 0.01571 | 0.00317 | 0.00123
+IMP-X(G) | 0.00 | 7.12 | 34.827 | — | — | 0.11599 | 0.09973 | 16.3 % | 0.01651 | 0.00333 | 0.00122
+   lo peor: W+X+e Q 0.0286 γz 1.0294; W+X-e Q 0.0286 γz 1.0294; W-X+e Q 0.0286 γz 1.0294; W-X-e Q 0.0286 γz 1.0294
+   imperfección: θ = 1/328.6, l = 6.00 m (α_h 0.8165), m = 9 (C; α_m 0.7454)
+   IMP-X(G): ΣH = 7.11851 kN; θ·ΣP = 7.11851 kN; altura de la resultante (My/ΣH) = 4.892 m
+   IMP-X(CM): ΣH = 1.41149 kN; θ·ΣP = 1.41149 kN; altura de la resultante (My/ΣH) = 4.981 m
+
+══ cubierta al 60 % sobre un forjado, con el viento del programa
+   ΣP de CM por láminas 422.570 kN; reacción del caso 491.584 kN (lo que cae en el ancho de las vigas va a ellas: la cuenta por láminas es una cota inferior)
+hipótesis | z0 | V | M_H programa | M_H a mano | dif. | M_Pδ(CM) programa | a mano (láminas) | dif. | C(G) | C(CM) | C(Q)
+W+X+e | 0.00 | 71.39 | 436.293 | 436.293 | 0.0 % | 1.54284 | 1.32799 | 16.2 % | 0.01744 | 0.00354 | 0.00103
+W+Y+e | 0.00 | 54.65 | 305.703 | 305.703 | 0.0 % | 0.98676 | 0.84828 | 16.3 % | 0.01596 | 0.00323 | 0.00107
+IMP-X(G) | 0.00 | 7.53 | 41.033 | — | — | 0.14475 | 0.12456 | 16.2 % | 0.01741 | 0.00353 | 0.00111
+   lo peor: W+X+e Q 0.0299 γz 1.0308; W+X-e Q 0.0299 γz 1.0308; W-X+e Q 0.0299 γz 1.0308; W-X-e Q 0.0299 γz 1.0308
+   imperfección: θ = 1/328.6, l = 6.00 m (α_h 0.8165), m = 9 (C; α_m 0.7454)
+   IMP-X(G): ΣH = 7.53206 kN; θ·ΣP = 7.53206 kN; altura de la resultante (My/ΣH) = 5.448 m
+   IMP-X(CM): ΣH = 1.49584 kN; θ·ΣP = 1.49584 kN; altura de la resultante (My/ΣH) = 5.560 m
+
+══ rampa con dos pilares partidos (8 pilares): imperfección θ = 1/326.6, l = 6.00 m, m = 8 (P1)
+   IMP-X(G): z0 0.00, V 4.162, M_H 17.605, altura 4.229 m
+   IMP-Y(G): z0 0.00, V 4.162, M_H 17.605, altura 4.229 m
+   IMP-X(Q): z0 0.00, V 0.735, M_H 3.968, altura 5.400 m
+   IMP-Y(Q): z0 0.00, V 0.735, M_H 3.968, altura 5.400 m
+   IMP-X(G): ΣH = 4.16246; θ·ΣP = 4.16246

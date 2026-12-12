@@ -1,0 +1,66 @@
+a) pendiente: el plano por tres puntos con 0,75 según x y 0,75 según y (|∇z| = 1,06)
+   → {"codigo":"losa/pendiente-excesiva","error":"la pendiente del plano es del 106 %, más de 45°: de ahí en adelante es un muro"}
+   0,70 y 0,70 → pendiente 0.9899 (se mide |∇z|, la de máxima pendiente)
+
+b) escalón entre los dos faldones en la cumbrera (cubierta de pruebas, p = 0,3)
+   escalón 1.0e-2 m: error · error:losa/planos-no-casan
+   escalón 1.0e-3 m: error · error:losa/planos-no-casan
+   escalón 1.0e-6 m: error · error:losa/planos-no-casan
+   escalón 1.0e-9 m: error · error:losa/planos-no-casan
+   escalón 2.0e-10 m: error · error:losa/planos-no-casan
+   escalón 9.0e-11 m: compila (alabeo máx. 2.7e-10 m) · (ninguno)
+   escalón 1.0e-11 m: compila (alabeo máx. 3.0e-11 m) · (ninguno)
+
+c) la cubierta bien dibujada, con las coordenadas como las escribe un usuario
+   dos aguas, giro 0°, coords a 1e-3 m, plano por 2 puntos        compila · (ninguno)
+   dos aguas, giro 0°, coords a 1e-3 m, 3 puntos cualesquiera     compila · (ninguno)
+   dos aguas, giro 0°, coords a 1e-3 m, 3 puntos (los 2 de la cumbrera) compila · (ninguno)
+   cuatro aguas con cumbrera, giro 0°, coords a 1e-3 m, 3 vértices compila · (ninguno)
+   dos aguas, giro 0°, coords a 1e-6 m, plano por 2 puntos        compila · (ninguno)
+   dos aguas, giro 0°, coords a 1e-6 m, 3 puntos cualesquiera     compila · (ninguno)
+   dos aguas, giro 0°, coords a 1e-6 m, 3 puntos (los 2 de la cumbrera) compila · (ninguno)
+   cuatro aguas con cumbrera, giro 0°, coords a 1e-6 m, 3 vértices compila · (ninguno)
+   dos aguas, giro 0°, coords a 1e-9 m, plano por 2 puntos        compila · (ninguno)
+   dos aguas, giro 0°, coords a 1e-9 m, 3 puntos cualesquiera     compila · (ninguno)
+   dos aguas, giro 0°, coords a 1e-9 m, 3 puntos (los 2 de la cumbrera) compila · (ninguno)
+   cuatro aguas con cumbrera, giro 0°, coords a 1e-9 m, 3 vértices compila · (ninguno)
+   dos aguas, giro 0°, coords a 1e-12 m, plano por 2 puntos       compila · (ninguno)
+   dos aguas, giro 0°, coords a 1e-12 m, 3 puntos cualesquiera    compila · (ninguno)
+   dos aguas, giro 0°, coords a 1e-12 m, 3 puntos (los 2 de la cumbrera) compila · (ninguno)
+   cuatro aguas con cumbrera, giro 0°, coords a 1e-12 m, 3 vértices compila · (ninguno)
+   dos aguas, giro 30°, coords a 1e-3 m, plano por 2 puntos       ERROR · error:losa/eje1-inclinada×2
+   dos aguas, giro 30°, coords a 1e-3 m, 3 puntos cualesquiera    ERROR · error:losa/eje1-inclinada×2
+   dos aguas, giro 30°, coords a 1e-3 m, 3 puntos (los 2 de la cumbrera) ERROR · error:losa/eje1-inclinada×2
+   cuatro aguas con cumbrera, giro 30°, coords a 1e-3 m, 3 vértices ERROR · error:losa/eje1-inclinada×4
+   dos aguas, giro 30°, coords a 1e-6 m, plano por 2 puntos       ERROR · error:losa/planos-no-casan · difieren 1.50e-7 m
+   dos aguas, giro 30°, coords a 1e-6 m, 3 puntos cualesquiera    ERROR · error:losa/planos-no-casan · difieren 1.75e-7 m
+   dos aguas, giro 30°, coords a 1e-6 m, 3 puntos (los 2 de la cumbrera) ERROR · error:losa/planos-no-casan · difieren 1.50e-7 m
+   cuatro aguas con cumbrera, giro 30°, coords a 1e-6 m, 3 vértices ERROR · error:losa/planos-no-casan×7 · difieren 5.92e-9 m
+   dos aguas, giro 30°, coords a 1e-9 m, plano por 2 puntos       ERROR · error:losa/planos-no-casan · difieren 1.50e-10 m
+   dos aguas, giro 30°, coords a 1e-9 m, 3 puntos cualesquiera    ERROR · error:losa/planos-no-casan · difieren 1.25e-10 m
+   dos aguas, giro 30°, coords a 1e-9 m, 3 puntos (los 2 de la cumbrera) ERROR · error:losa/planos-no-casan · difieren 1.50e-10 m
+   cuatro aguas con cumbrera, giro 30°, coords a 1e-9 m, 3 vértices compila · (ninguno)
+   dos aguas, giro 30°, coords a 1e-12 m, plano por 2 puntos      compila · (ninguno)
+   dos aguas, giro 30°, coords a 1e-12 m, 3 puntos cualesquiera   compila · (ninguno)
+   dos aguas, giro 30°, coords a 1e-12 m, 3 puntos (los 2 de la cumbrera) compila · (ninguno)
+   cuatro aguas con cumbrera, giro 30°, coords a 1e-12 m, 3 vértices compila · (ninguno)
+
+d) trasladada lejos del origen (coordenadas exactas, sin redondear: d = 1e-15)
+   dos aguas, giro 0°, a (0; 0) m, 2 puntos                       compila · (ninguno)
+   dos aguas, giro 0°, a (0; 0) m, 3 puntos (cumbrera)            compila · (ninguno)
+   cuatro aguas, giro 0°, a (0; 0) m                              compila · (ninguno)
+   dos aguas, giro 30°, a (0; 0) m, 2 puntos                      compila · (ninguno)
+   dos aguas, giro 30°, a (0; 0) m, 3 puntos (cumbrera)           compila · (ninguno)
+   cuatro aguas, giro 30°, a (0; 0) m                             compila · (ninguno)
+   dos aguas, giro 0°, a (1000; 1000) m, 2 puntos                 compila · (ninguno)
+   dos aguas, giro 0°, a (1000; 1000) m, 3 puntos (cumbrera)      compila · (ninguno)
+   cuatro aguas, giro 0°, a (1000; 1000) m                        compila · (ninguno)
+   dos aguas, giro 30°, a (1000; 1000) m, 2 puntos                compila · (ninguno)
+   dos aguas, giro 30°, a (1000; 1000) m, 3 puntos (cumbrera)     compila · (ninguno)
+   cuatro aguas, giro 30°, a (1000; 1000) m                       compila · (ninguno)
+   dos aguas, giro 0°, a (4000; 4000) m, 2 puntos                 compila · (ninguno)
+   dos aguas, giro 0°, a (4000; 4000) m, 3 puntos (cumbrera)      compila · (ninguno)
+   cuatro aguas, giro 0°, a (4000; 4000) m                        compila · (ninguno)
+   dos aguas, giro 30°, a (4000; 4000) m, 2 puntos                compila · (ninguno)
+   dos aguas, giro 30°, a (4000; 4000) m, 3 puntos (cumbrera)     compila · (ninguno)
+   cuatro aguas, giro 30°, a (4000; 4000) m                       compila · (ninguno)

@@ -1,0 +1,41 @@
+modelo | transformación | aplica | compila | nudos antes→después | zmax antes→después | pendientes | ΣFz casos (dif. rel. máx) | errores
+dos aguas | mover (10,123; -4,7) | sí | sí | 440→440 | 4.8000→4.8000 | máx Δp 1.1e-16 | 4.3e-16 | 
+dos aguas | girar 90° | sí | sí | 440→440 | 4.8000→4.8000 | máx Δp 0.0e+0 | 7.2e-16 | 
+dos aguas | girar 30° | sí | sí | 440→440 | 4.8000→4.8000 | máx Δp 5.6e-17 | 4.8e-16 | 
+dos aguas | girar 37° c(3,3;1,7) | sí | sí | 440→440 | 4.8000→4.8000 | máx Δp 1.1e-16 | 8.6e-16 | 
+dos aguas | girar 17,3° | sí | sí | 440→440 | 4.8000→4.8000 | máx Δp 0.0e+0 | 1.1e-15 | 
+dos aguas | simetría eje X | sí | sí | 440→440 | 4.8000→4.8000 | máx Δp 0.0e+0 | 2.1e-16 | 
+dos aguas | simetría eje 45° | sí | sí | 440→440 | 4.8000→4.8000 | máx Δp 0.0e+0 | 7.2e-16 | 
+dos aguas | simetría eje (2;1) | sí | sí | 440→440 | 4.8000→4.8000 | máx Δp 0.0e+0 | 4.8e-16 | 
+dos aguas con vigas | mover (10,123; -4,7) | sí | sí | 698→698 | 4.8000→4.8000 | máx Δp 1.1e-16 | 2.4e-16 | 
+dos aguas con vigas | girar 90° | sí | sí | 698→698 | 4.8000→4.8000 | máx Δp 0.0e+0 | 4.8e-16 | 
+dos aguas con vigas | girar 30° | sí | sí | 698→698 | 4.8000→4.8000 | máx Δp 5.6e-17 | 3.8e-16 | 
+dos aguas con vigas | girar 37° c(3,3;1,7) | sí | sí | 698→698 | 4.8000→4.8000 | máx Δp 1.1e-16 | 3.6e-16 | 
+dos aguas con vigas | girar 17,3° | sí | sí | 698→698 | 4.8000→4.8000 | máx Δp 0.0e+0 | 3.6e-16 | 
+dos aguas con vigas | simetría eje X | sí | sí | 698→698 | 4.8000→4.8000 | máx Δp 0.0e+0 | 2.4e-16 | 
+dos aguas con vigas | simetría eje 45° | sí | sí | 698→698 | 4.8000→4.8000 | máx Δp 0.0e+0 | 2.4e-16 | 
+dos aguas con vigas | simetría eje (2;1) | sí | sí | 698→698 | 4.8000→4.8000 | máx Δp 0.0e+0 | 6.0e-16 | 
+cuatro aguas | mover (10,123; -4,7) | sí | sí | 887→887 | 4.8000→4.8000 | máx Δp 1.1e-16 | 1.5e-15 | 
+cuatro aguas | girar 90° | sí | sí | 887→887 | 4.8000→4.8000 | máx Δp 0.0e+0 | 1.4e-15 | 
+cuatro aguas | girar 30° | sí | sí | 887→887 | 4.8000→4.8000 | máx Δp 0.0e+0 | 1.3e-15 | 
+cuatro aguas | girar 37° c(3,3;1,7) | sí | sí | 887→887 | 4.8000→4.8000 | máx Δp 1.1e-16 | 1.3e-15 | 
+cuatro aguas | girar 17,3° | sí | sí | 887→887 | 4.8000→4.8000 | máx Δp 1.1e-16 | 1.1e-15 | 
+cuatro aguas | simetría eje X | sí | sí | 887→887 | 4.8000→4.8000 | máx Δp 0.0e+0 | 0.0e+0 | 
+cuatro aguas | simetría eje 45° | sí | sí | 887→887 | 4.8000→4.8000 | máx Δp 0.0e+0 | 8.6e-16 | 
+cuatro aguas | simetría eje (2;1) | sí | sí | 887→887 | 4.8000→4.8000 | máx Δp 5.6e-17 | 2.8e-15 | 
+viguetas | mover (10,123; -4,7) | sí | sí | 60→60 | 4.8000→4.8000 | máx Δp 1.1e-16 | 1.4e-16 | 
+viguetas | girar 90° | sí | sí | 60→60 | 4.8000→4.8000 | máx Δp 0.0e+0 | 0.0e+0 | 
+viguetas | girar 30° | sí | sí | 60→60 | 4.8000→4.8000 | máx Δp 5.6e-17 | 1.4e-16 | 
+viguetas | girar 37° c(3,3;1,7) | sí | sí | 60→60 | 4.8000→4.8000 | máx Δp 1.1e-16 | 2.5e-16 | 
+viguetas | girar 17,3° | sí | sí | 60→60 | 4.8000→4.8000 | máx Δp 0.0e+0 | 1.4e-16 | 
+viguetas | simetría eje X | sí | sí | 60→60 | 4.8000→4.8000 | máx Δp 0.0e+0 | 0.0e+0 | 
+viguetas | simetría eje 45° | sí | sí | 60→60 | 4.8000→4.8000 | máx Δp 0.0e+0 | 0.0e+0 | 
+viguetas | simetría eje (2;1) | sí | sí | 60→60 | 4.8000→4.8000 | máx Δp 0.0e+0 | 1.4e-16 | 
+rampa pilares+vigas | mover (10,123; -4,7) | sí | sí | 1066→1066 | 6.0000→6.0000 | máx Δp 1.1e-16 | 1.4e-15 | 
+rampa pilares+vigas | girar 90° | sí | sí | 1066→1066 | 6.0000→6.0000 | máx Δp 0.0e+0 | 1.3e-15 | 
+rampa pilares+vigas | girar 30° | sí | sí | 1066→1066 | 6.0000→6.0000 | máx Δp 1.1e-16 | 1.2e-15 | 
+rampa pilares+vigas | girar 37° c(3,3;1,7) | sí | sí | 1066→1066 | 6.0000→6.0000 | máx Δp 1.1e-16 | 1.5e-15 | 
+rampa pilares+vigas | girar 17,3° | sí | sí | 1066→1066 | 6.0000→6.0000 | máx Δp 1.1e-16 | 5.9e-16 | 
+rampa pilares+vigas | simetría eje X | sí | sí | 1066→1066 | 6.0000→6.0000 | máx Δp 0.0e+0 | 4.7e-16 | 
+rampa pilares+vigas | simetría eje 45° | sí | sí | 1066→1066 | 6.0000→6.0000 | máx Δp 0.0e+0 | 1.3e-15 | 
+rampa pilares+vigas | simetría eje (2;1) | sí | sí | 1066→1066 | 6.0000→6.0000 | máx Δp 5.6e-17 | 1.5e-15 | 

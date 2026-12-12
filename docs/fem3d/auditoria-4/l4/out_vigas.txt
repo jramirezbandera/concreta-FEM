@@ -1,0 +1,40 @@
+
+== cubierta de LOSAS con vigas, 30 %
+   avisos de compilación: —
+   viga   axilSinValor   N+ máx (kN)   N− máx (kN)   filas flexotracción   peor fila (sin axil)   pendientes
+   VY0    false               25.6          -2.6       8 (máx 0.891)         0.930   cumple=false  la viga tiene flexión lateral (Mz, Vy) que el módulo de viga  || forzando el axil: 8 filas (máx 0.891) cumple=false 
+   VY1    false              115.2        -112.9       2 (máx 0.868)         0.981   cumple=true    || forzando el axil: 2 filas (máx 0.868) cumple=true 
+   VY2    false               25.6          -2.6       8 (máx 0.891)         0.930   cumple=false  la viga tiene flexión lateral (Mz, Vy) que el módulo de viga  || forzando el axil: 8 filas (máx 0.891) cumple=false 
+   VX0    false              241.7         -23.2       7 (máx 0.985)         0.895   cumple=false  la viga tiene flexión lateral (Mz, Vy) que el módulo de viga  || forzando el axil: 7 filas (máx 0.985) cumple=false 
+   VX1    false              216.7         -47.3       4 (máx 0.973)         0.895   cumple=true    || forzando el axil: 4 filas (máx 0.973) cumple=true 
+   VX2    false              241.7         -23.2       6 (máx 0.985)         0.895   cumple=false  la viga tiene flexión lateral (Mz, Vy) que el módulo de viga  || forzando el axil: 6 filas (máx 0.985) cumple=false 
+
+== cubierta de VIGUETAS (paños inclinados), 30 %, viguetas según la pendiente
+   avisos de compilación: —
+   viga   axilSinValor   N+ máx (kN)   N− máx (kN)   filas flexotracción   peor fila (sin axil)   pendientes
+   VY0    true                11.3          -5.2       0 (máx 0.000)         0.935   cumple=false  la viga tiene flexión lateral (Mz, Vy) que el módulo de viga  || forzando el axil: 4 filas (máx 0.912) cumple=false 
+   VY1    true                -6.1         -45.3       0 (máx 0.000)         1.000   cumple=true    || forzando el axil: 0 filas (máx 0.000) cumple=true 
+   VY2    true                11.3          -5.2       0 (máx 0.000)         0.935   cumple=false  la viga tiene flexión lateral (Mz, Vy) que el módulo de viga  || forzando el axil: 4 filas (máx 0.912) cumple=false 
+   VX0    true                42.7          14.2       0 (máx 0.000)         0.895   cumple=false  la viga tiene flexión lateral (Mz, Vy) que el módulo de viga  || forzando el axil: 8 filas (máx 0.536) cumple=false 
+   VX1    true                41.8          17.0       0 (máx 0.000)         0.895   cumple=true    || forzando el axil: 8 filas (máx 0.491) cumple=true 
+   VX2    true                42.7          14.2       0 (máx 0.000)         0.895   cumple=false  la viga tiene flexión lateral (Mz, Vy) que el módulo de viga  || forzando el axil: 8 filas (máx 0.536) cumple=false 
+
+== cubierta de VIGUETAS (paños inclinados), 30 %, viguetas según la horizontal
+   avisos de compilación: —
+   viga   axilSinValor   N+ máx (kN)   N− máx (kN)   filas flexotracción   peor fila (sin axil)   pendientes
+   VY0    true                 7.3           3.6       0 (máx 0.000)         0.895   cumple=false  la viga tiene flexión lateral (Mz, Vy) que el módulo de viga  || forzando el axil: 8 filas (máx 0.468) cumple=false 
+   VY1    true               -21.1         -42.0       0 (máx 0.000)         0.924   cumple=true    || forzando el axil: 0 filas (máx 0.000) cumple=true 
+   VY2    true                 7.3           3.6       0 (máx 0.000)         0.895   cumple=false  la viga tiene flexión lateral (Mz, Vy) que el módulo de viga  || forzando el axil: 8 filas (máx 0.468) cumple=false 
+   VX0    true                33.9         -24.1       0 (máx 0.000)         0.895   cumple=false  la viga tiene flexión lateral (Mz, Vy) que el módulo de viga  || forzando el axil: 4 filas (máx 0.936) cumple=false 
+   VX1    true                -1.8         -64.2       0 (máx 0.000)         1.000   cumple=true    || forzando el axil: 0 filas (máx 0.000) cumple=true 
+   VX2    true                33.9         -24.1       0 (máx 0.000)         0.895   cumple=false  la viga tiene flexión lateral (Mz, Vy) que el módulo de viga  || forzando el axil: 4 filas (máx 0.936) cumple=false 
+
+== cubierta de VIGUETAS horizontal (control)
+   avisos de compilación: —
+   viga   axilSinValor   N+ máx (kN)   N− máx (kN)   filas flexotracción   peor fila (sin axil)   pendientes
+   VY0    true                 0.0           0.0       0 (máx 0.000)         0.895   cumple=true    || forzando el axil: 0 filas (máx 0.000) cumple=true 
+   VY1    true                 0.0           0.0       0 (máx 0.000)         1.000   cumple=true    || forzando el axil: 0 filas (máx 0.000) cumple=true 
+   VY2    true                 0.0           0.0       0 (máx 0.000)         0.895   cumple=true    || forzando el axil: 0 filas (máx 0.000) cumple=true 
+   VX0    true                 0.0           0.0       0 (máx 0.000)         0.895   cumple=true    || forzando el axil: 0 filas (máx 0.000) cumple=true 
+   VX1    true                 0.0           0.0       0 (máx 0.000)         0.895   cumple=true    || forzando el axil: 0 filas (máx 0.000) cumple=true 
+   VX2    true                 0.0           0.0       0 (máx 0.000)         0.895   cumple=true    || forzando el axil: 0 filas (máx 0.000) cumple=true 

@@ -192,6 +192,9 @@ export function comprobarTramoAcero(t: DemandasTramo, datos: DatosAcero | undefi
     r.pendiente(p.motivo);
     return cerrarAcero(r, base);
   }
+  // A4-14, A4-5: lo que no se comprueba, a pendientes (como en los pilares de hormigón)
+  if (t.partido) r.pendiente("una rampa lo cruza a media altura: las secciones junto a ella todavía no se comprueban");
+  if (t.sinSismo) r.pendiente("sujeta una cubierta inclinada sin diafragma rígido: el sismo del programa lleva la masa y las fuerzas de esa cubierta al forjado de debajo, así que a este tramo no le llega su acción sísmica y no está comprobado frente al sismo");
   const b = betas(r, datos, betaUno);
   if (!b) return cerrarAcero(r, base);
   const secciones: [Extremo, Demanda[]][] = [

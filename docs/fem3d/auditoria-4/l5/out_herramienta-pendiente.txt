@@ -1,0 +1,62 @@
+
+## dos aguas ortogonal, con la herramienta
+  A: eje1 0; plano [{"x":-0.15,"y":12.15},{"x":6,"y":12.15,"dz":1.845}]; pendiente 30.000000 %
+  B: eje1 0; plano [{"x":12.15,"y":-0.15},{"x":6,"y":-0.15,"dz":1.845}]; pendiente 30.000000 %
+  compila: true; zmax 4.845000
+
+## dos aguas girada 30°, coordenadas exactas (doubles), con la herramienta
+  A: eje1 30; plano [{"x":-6.2049038105676,"y":10.4472086559756},{"x":-0.05490381056759998,"y":-0.2049038105676},{"x":-0.8788475772960007,"y":13.5222086559756,"dz":1.845}]; pendiente 30.000000 %
+  B: eje1 30; plano [{"x":10.5972086559756,"y":5.9450961894324},{"x":4.4472086559756,"y":16.5972086559756},{"x":5.271152422704,"y":2.8700961894324,"dz":1.845}]; pendiente 30.000000 %
+  compila: true; zmax 4.845000
+
+## dos aguas girada 30°, coordenadas al milímetro, con la herramienta
+  A: eje1 120.000262; plano [{"x":-6.205,"y":10.447},{"x":-0.055,"y":-0.205},{"x":-0.879,"y":13.522,"dz":1.84498539}]; pendiente 30.000000 %
+  B: eje1 120.000262; plano [{"x":10.597,"y":5.945},{"x":4.447,"y":16.597},{"x":5.271,"y":2.87,"dz":1.84498539}]; pendiente 30.000000 %
+  compila: false
+  ERROR losa/planos-no-casan: Las losas A y B comparten el punto (-0.88; 13.52) de la planta N1 y sus planos no dan allí la misma cota: difieren 2.29e-10 m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la cumbrera, una limate
+
+## dos aguas girada 17.3°, coordenadas exactas (doubles), con la herramienta
+  A: eje1 17.3; plano [{"x":-3.75631883997315,"y":11.55573748284975},{"x":-0.09860788881374999,"y":-0.18782035103715},{"x":5.7731710281297,"y":1.64103512454255,"dz":1.845}]; pendiente 30.000000 %
+  B: eje1 17.3; plano [{"x":11.64494994507315,"y":3.46989060012225},{"x":7.987238993913751,"y":15.21344843400915},{"x":2.1154600769702996,"y":13.384592958429451,"dz":1.845}]; pendiente 30.000000 %
+  compila: true; zmax 4.845000
+
+## dos aguas girada 17.3°, coordenadas al milímetro, con la herramienta
+  A: eje1 107.296226; plano [{"x":-3.756,"y":11.556},{"x":-0.099,"y":-0.188},{"x":5.773,"y":1.641,"dz":1.845076212}]; pendiente 30.000000 %
+  B: eje1 107.302058; plano [{"x":11.645,"y":3.47},{"x":7.987,"y":15.213},{"x":5.773,"y":1.641,"dz":1.845076217}]; pendiente 30.000000 %
+  compila: false
+  ERROR losa/planos-no-casan: Las losas A y B comparten el punto (2.12; 13.38) de la planta N1 y sus planos no dan allí la misma cota: difieren 0.000197 m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la cumbrera, una limates
+
+## dos aguas girada 45°, coordenadas exactas (doubles), con la herramienta
+  A: eje1 45; plano [{"x":-8.697413408600099,"y":8.485281374244},{"x":0,"y":-0.21213203435609998},{"x":4.34870670430005,"y":4.13657466994395,"dz":1.845}]; pendiente 30.000000 %
+  B: eje1 45; plano [{"x":8.697413408600099,"y":8.485281374244},{"x":0,"y":17.1826947828441},{"x":4.34870670430005,"y":4.13657466994395,"dz":1.845}]; pendiente 30.000000 %
+  compila: true; zmax 4.845000
+
+## dos aguas girada 45°, coordenadas al milímetro, con la herramienta
+  A: eje1 45; plano [{"x":-8.697,"y":8.485},{"x":0,"y":-0.212},{"x":4.349,"y":4.137,"dz":1.845124435}]; pendiente 30.000000 %
+  B: eje1 134.996706; plano [{"x":8.697,"y":8.485},{"x":0,"y":17.183},{"x":-4.349,"y":12.834,"dz":1.845124432}]; pendiente 30.000000 %
+  compila: false
+  ERROR losa/planos-no-casan: Las losas A y B comparten el punto (4.30; 4.19) de la planta N1 y sus planos no dan allí la misma cota: difieren 0.000420 m. Dos losas inclinadas que se tocan tienen que cortarse en el lado que comparten (la cumbrera, una limatesa
+
+## control: la girada 30° al milímetro, sin inclinar: compila true 
+
+## cuatro aguas ortogonal, con la herramienta
+  F1: eje1 0; plano [{"x":-0.15000000000000036,"y":-0.15000000000000036},{"x":-0.15,"y":6,"dz":1.845}]; pendiente 30.000000 %
+  F2: eje1 0; plano [{"x":12.15,"y":-0.15000000000000036},{"x":6,"y":-0.15,"dz":1.845}]; pendiente 30.000000 %
+  F3: eje1 0; plano [{"x":12.15,"y":12.15},{"x":12.15,"y":6,"dz":1.845}]; pendiente 30.000000 %
+  F4: eje1 0; plano [{"x":-0.15000000000000036,"y":12.15},{"x":6,"y":12.15,"dz":1.845}]; pendiente 30.000000 %
+  compila: true; zmax 4.845000
+
+## dos aguas, el contorno de A en sentido horario
+  A: eje1 0; plano [{"x":-0.15,"y":-0.15},{"x":6,"y":-0.15,"dz":1.845}]; pendiente 30.000000 %
+  B: eje1 0; plano [{"x":12.15,"y":-0.15},{"x":6,"y":-0.15,"dz":1.845}]; pendiente 30.000000 %
+  compila: true; zmax 4.845000
+
+## trapecio con el alero en el lado oblicuo (8;0)–(6;5)
+  A: eje1 111.801409; plano [{"x":8,"y":0},{"x":6,"y":5},{"x":0,"y":0,"dz":2.228344058}]; pendiente 30.000000 %
+  compila: true; zmax 5.228344
+  cota en el alero: 3.000000000 y 3.000000000 (la planta, 3); en los otros dos vértices: 5.228344 y 4.392715
+
+## rampa con la herramienta (desnivel −3 m, 50 %, el alero en x = 3)
+  R: eje1 0; plano [{"x":3,"y":6,"dz":-3},{"x":9,"y":6}]; pendiente 50.000000 %
+  compila: true; zmax 6.000000
+  ¿rampa? true

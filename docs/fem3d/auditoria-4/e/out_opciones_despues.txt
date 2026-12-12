@@ -1,0 +1,73 @@
+modelo | opción | compila | calcula | ΣRz G (kN) | esperado A3 | dif. | notas
+dos aguas 30 % | por defecto | sí | sí | 1060.096 | 1060.096 | -0.00 % | 
+dos aguas 30 % | planoForjado medio | sí | sí | 1060.096 | 1060.096 | -0.00 % | 
+dos aguas 30 % | unionLosaViga eje | sí | sí | 1060.096 | 1060.096 | -0.00 % | 
+dos aguas 30 % | rejilla false | sí | sí | 1060.096 | 1060.096 | -0.00 % | 
+dos aguas 30 % | tirasBorde false | sí | sí | 1060.096 | 1060.096 | -0.00 % | 
+dos aguas 30 % | refinoEsquinas false | sí | sí | 1060.096 | 1060.096 | -0.00 % | 
+dos aguas 30 % | h = 0,5 | sí | sí | 1060.096 | 1060.096 | 0.00 % | 
+dos aguas 30 % | zonaRigida 0 | sí | sí | 1060.096 | 1060.096 | -0.00 % | 
+dos aguas 30 % con vigas | por defecto | sí | sí | 1198.068 | 1198.068 | -0.00 % | 
+dos aguas 30 % con vigas | planoForjado medio | sí | sí | 1198.068 | 1198.068 | -0.00 % | 
+dos aguas 30 % con vigas | unionLosaViga eje | NO | — | — | — | — | losa/borde-en-viga: El borde de la losa A corre 6.00 m dentro del ancho de la viga VX0 sin ir por su eje (C2-c): la losa quedaría  · losa/borde-en-viga: El borde de la losa A corre 12.00 m dentro del ancho de la viga VY0 sin ir por su eje (C2-c): la losa quedaría · losa/borde-en-viga: El borde de la losa B corre 6.00 m dentro del ancho de la viga VX0 sin ir por su eje (C2-c): la losa quedaría 
+dos aguas 30 % con vigas | rejilla false | sí | sí | 1198.068 | 1198.068 | 0.00 % | 
+dos aguas 30 % con vigas | tirasBorde false | sí | sí | 1198.068 | 1198.068 | -0.00 % | 
+dos aguas 30 % con vigas | refinoEsquinas false | sí | sí | 1198.068 | 1198.068 | 0.00 % | 
+dos aguas 30 % con vigas | h = 0,5 | sí | sí | 1198.068 | 1198.068 | 0.00 % | 
+dos aguas 30 % con vigas | zonaRigida 0 | sí | sí | 1198.068 | 1198.068 | -0.00 % | 
+dos aguas 30 % con vigas, girada 30° | por defecto | sí | sí | 1198.068 | 1198.068 | -0.00 % | 
+dos aguas 30 % con vigas, girada 30° | planoForjado medio | sí | sí | 1198.068 | 1198.068 | 0.00 % | 
+dos aguas 30 % con vigas, girada 30° | unionLosaViga eje | NO | — | — | — | — | losa/borde-en-viga: El borde de la losa A corre 6.00 m dentro del ancho de la viga VX0 sin ir por su eje (C2-c): la losa quedaría  · losa/borde-en-viga: El borde de la losa A corre 6.00 m dentro del ancho de la viga VX2 sin ir por su eje (C2-c): la losa quedaría  · losa/borde-en-viga: El borde de la losa A corre 12.00 m dentro del ancho de la viga VY0 sin ir por su eje (C2-c): la losa quedaría · losa/borde-en-viga: El borde de la losa B corre 6.00 m dentro del ancho de la viga VX0 sin ir por su eje (C2-c): la losa quedaría  · losa/borde-en-viga: El borde de la losa B corre 6.00 m dentro del ancho de la viga VX2 sin ir por su eje (C2-c): la losa quedaría  · losa/borde-en-viga: El borde de la losa B corre 12.00 m dentro del ancho de la viga VY2 sin ir por su eje (C2-c): la losa quedaría
+dos aguas 30 % con vigas, girada 30° | rejilla false | sí | sí | 1198.068 | 1198.068 | -0.00 % | 
+dos aguas 30 % con vigas, girada 30° | tirasBorde false | sí | sí | 1198.068 | 1198.068 | -0.00 % | 
+dos aguas 30 % con vigas, girada 30° | refinoEsquinas false | sí | sí | 1198.068 | 1198.068 | -0.00 % | 
+dos aguas 30 % con vigas, girada 30° | h = 0,5 | sí | sí | 1198.068 | 1198.068 | 0.00 % | 
+dos aguas 30 % con vigas, girada 30° | zonaRigida 0 | sí | sí | 1198.068 | 1198.068 | -0.00 % | 
+cuatro aguas 30 % con vigas | por defecto | sí | sí | 1188.978 | 1188.978 | -0.00 % | 
+cuatro aguas 30 % con vigas | planoForjado medio | sí | sí | 1188.978 | 1188.978 | 0.00 % | 
+cuatro aguas 30 % con vigas | unionLosaViga eje | sí | sí | 1188.978 | 1188.978 | -0.00 % | 
+cuatro aguas 30 % con vigas | rejilla false | sí | sí | 1188.978 | 1188.978 | -0.00 % | 
+cuatro aguas 30 % con vigas | tirasBorde false | sí | sí | 1188.978 | 1188.978 | -0.00 % | 
+cuatro aguas 30 % con vigas | refinoEsquinas false | sí | sí | 1188.978 | 1188.978 | -0.00 % | 
+cuatro aguas 30 % con vigas | h = 0,5 | sí | sí | 1188.978 | 1188.978 | -0.00 % | 
+cuatro aguas 30 % con vigas | zonaRigida 0 | sí | sí | 1188.978 | 1188.978 | -0.00 % | 
+reticular 30 % | por defecto | sí | sí | 819.280 | 819.280 | 0.00 % | 
+reticular 30 % | planoForjado medio | sí | sí | 819.280 | 819.280 | 0.00 % | 
+reticular 30 % | unionLosaViga eje | sí | sí | 819.280 | 819.280 | 0.00 % | 
+reticular 30 % | rejilla false | sí | sí | 819.280 | 819.280 | 0.00 % | 
+reticular 30 % | tirasBorde false | sí | sí | 819.280 | 819.280 | 0.00 % | 
+reticular 30 % | refinoEsquinas false | sí | sí | 819.280 | 819.280 | 0.00 % | 
+reticular 30 % | h = 0,5 | sí | sí | 819.280 | 819.280 | 0.00 % | 
+reticular 30 % | zonaRigida 0 | sí | sí | 819.280 | 819.280 | 0.00 % | 
+reticular 30 % con vigas | por defecto | sí | sí | 976.177 | 976.177 | 0.00 % | 
+reticular 30 % con vigas | planoForjado medio | sí | sí | 976.177 | 976.177 | 0.00 % | 
+reticular 30 % con vigas | unionLosaViga eje | NO | — | — | — | — | losa/borde-en-viga: El borde de la losa A corre 6.00 m dentro del ancho de la viga VX0 sin ir por su eje (C2-c): la losa quedaría  · losa/borde-en-viga: El borde de la losa A corre 12.00 m dentro del ancho de la viga VY0 sin ir por su eje (C2-c): la losa quedaría · losa/borde-en-viga: El borde de la losa B corre 6.00 m dentro del ancho de la viga VX0 sin ir por su eje (C2-c): la losa quedaría 
+reticular 30 % con vigas | rejilla false | sí | sí | 976.177 | 976.177 | 0.00 % | 
+reticular 30 % con vigas | tirasBorde false | sí | sí | 976.177 | 976.177 | 0.00 % | 
+reticular 30 % con vigas | refinoEsquinas false | sí | sí | 976.177 | 976.177 | 0.00 % | 
+reticular 30 % con vigas | h = 0,5 | sí | sí | 976.177 | 976.177 | 0.00 % | 
+reticular 30 % con vigas | zonaRigida 0 | sí | sí | 976.177 | 976.177 | 0.00 % | 
+viguetas 30 % | por defecto | sí | sí | 823.526 | 823.526 | 0.00 % | 
+viguetas 30 % | planoForjado medio | sí | sí | 823.526 | 823.526 | 0.00 % | 
+viguetas 30 % | unionLosaViga eje | sí | sí | 823.526 | 823.526 | 0.00 % | 
+viguetas 30 % | rejilla false | sí | sí | 823.526 | 823.526 | 0.00 % | 
+viguetas 30 % | tirasBorde false | sí | sí | 823.526 | 823.526 | 0.00 % | 
+viguetas 30 % | refinoEsquinas false | sí | sí | 823.526 | 823.526 | 0.00 % | 
+viguetas 30 % | h = 0,5 | sí | sí | 823.526 | 823.526 | 0.00 % | 
+viguetas 30 % | zonaRigida 0 | sí | sí | 823.526 | 823.526 | 0.00 % | 
+viguetas 30 %, según la horizontal | por defecto | sí | sí | 823.526 | 823.526 | -0.00 % | 
+viguetas 30 %, según la horizontal | planoForjado medio | sí | sí | 823.526 | 823.526 | -0.00 % | 
+viguetas 30 %, según la horizontal | unionLosaViga eje | sí | sí | 823.526 | 823.526 | -0.00 % | 
+viguetas 30 %, según la horizontal | rejilla false | sí | sí | 823.526 | 823.526 | -0.00 % | 
+viguetas 30 %, según la horizontal | tirasBorde false | sí | sí | 823.526 | 823.526 | -0.00 % | 
+viguetas 30 %, según la horizontal | refinoEsquinas false | sí | sí | 823.526 | 823.526 | -0.00 % | 
+viguetas 30 %, según la horizontal | h = 0,5 | sí | sí | 823.526 | 823.526 | -0.00 % | 
+viguetas 30 %, según la horizontal | zonaRigida 0 | sí | sí | 823.526 | 823.526 | -0.00 % | 
+dos aguas 30 % con muro | por defecto | sí | sí | 1333.846 | 1333.846 | -0.00 % | 
+dos aguas 30 % con muro | planoForjado medio | sí | sí | 1343.221 | 1343.221 | 0.00 % | 
+dos aguas 30 % con muro | unionLosaViga eje | sí | sí | 1333.846 | 1333.846 | -0.00 % | 
+dos aguas 30 % con muro | rejilla false | sí | sí | 1333.846 | 1333.846 | -0.00 % | 
+dos aguas 30 % con muro | tirasBorde false | sí | sí | 1333.846 | 1333.846 | -0.00 % | 
+dos aguas 30 % con muro | refinoEsquinas false | sí | sí | 1333.846 | 1333.846 | -0.00 % | 
+dos aguas 30 % con muro | h = 0,5 | sí | sí | 1333.846 | 1333.846 | 0.00 % | 
+dos aguas 30 % con muro | zonaRigida 0 | sí | sí | 1333.846 | 1333.846 | -0.00 % | 

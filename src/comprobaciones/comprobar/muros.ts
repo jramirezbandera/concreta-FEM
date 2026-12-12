@@ -365,6 +365,11 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
     pendientes.push({ motivo: `El muro ${d.muro} no es de hormigón (${mat.id}): sólo se comprueban los muros de hormigón armado.` });
     return { muro: d.muro, filas, aprovechamiento: 0, pendientes, cumple: false, llamadas, sinEstaciones: [] };
   }
+  // A4-4: lo que el muro sube bajo una losa inclinada no tiene franjas: no está comprobado
+  if (d.sobreCabeza)
+    pendientes.push({
+      motivo: `El muro ${d.muro} sube hasta ${f2(d.sobreCabeza)} m por encima de la cota de su planta, bajo una losa inclinada. Sus franjas de armado sólo llegan a esa cota: lo que queda por encima (el hastial) no se comprueba, y el pandeo de su último tramo va con la altura hasta la cota de la planta, no con la real.`,
+    });
   // A3-16: una franja sin estaciones, o con estaciones sin valor, no está comprobada (regla de oro 2)
   {
     const vacias = d.franjas.filter((f) => !f.estaciones.length).map((f) => f.franja.id);

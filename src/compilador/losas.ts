@@ -184,6 +184,12 @@ export interface Losas {
   /** Enlaces rígidos de las caras de las vigas: los nudos de la losa en ellas, con maestro en el eje. */
   enlacesVigas: { viga: string; k: number; maestro: number; esclavos: number[] }[];
   /**
+   * A4-1: por rampa (índice de su losa), sus costuras con las dos plantas: la planta y los nudos de la
+   * capa de la rampa a lo largo del lado (`null` si el lado no se ha podido trazar). El compilador
+   * comprueba con ellas que la rampa queda cosida.
+   */
+  costurasRampa: { li: number; p: number; nudos: number[] | null }[];
+  /**
    * Por apoyo que llega a una viga por su ancho o su cara (fase LV) o a la huella de un pilar: las
    * vigas a cuyo eje pasa y los pilares en cuya huella acaba.
    */
@@ -539,6 +545,7 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     lineasAncho: new Map(),
     puntosAncho: new Map(),
     enlacesVigas: [],
+    costurasRampa: [],
     apoyosAViga: new Map(),
   };
   const nudosAntes = topo.nudos.length;
@@ -1827,6 +1834,21 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
       for (let n = nudos0; n < topo.nudos.length; n++) if (topo.nudos[n]!.k === k && topo.nudos[n]!.rampa === undefined) topo.nudos[n]!.rampa = li;
       const porMaestro = new Map<number, { viga: string; p: number; esclavos: number[] }>();
       const sueltos = new Map<number, number>();
+      // A4-1: los nudos de la capa en cada costura, para comprobar después que queda cosida
+      for (const c of costuras) {
+        if (c.li !== li) continue;
+        const ct = e.costuras.find((x) => x.c === c);
+        if (!ct) {
+          r.costurasRampa.push({ li, p: c.p, nudos: null });
+          continue;
+        }
+        const ns = new Set<number>();
+        for (let j = 0; j + 1 < ct.t.puntos.length; j++) {
+          const [pa, pb] = [ct.t.puntos[j]!, ct.t.puntos[j + 1]!];
+          for (const n of ladoNodos.get(pa < pb ? `${pa},${pb}` : `${pb},${pa}`) ?? []) ns.add(n);
+        }
+        r.costurasRampa.push({ li, p: c.p, nudos: [...ns].sort((x, y) => x - y) });
+      }
       for (const { c, t } of e.costuras)
         for (let j = 0; j + 1 < t.puntos.length; j++) {
           const [pa, pb] = [t.puntos[j]!, t.puntos[j + 1]!];

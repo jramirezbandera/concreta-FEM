@@ -1,0 +1,10 @@
+
+== diafragma rígido: compila; losa/empuje-en-diafragma
+empuje A: diafragma · B: null
+A: inclinada=false, empujeEnDiafragma=true, mayor tracción 0.0 kN/m (), mayor compresión 0.0 kN/m
+A con lo propuesto: cumple=false; pendientes: {"motivo":"la losa recibe el empuje de un forjado inclinado y su planta (N1) tiene diafragma rígido: la tracción que le deja no se calcula. Para que se calcule y se compruebe, ponga la planta sin diafragma"} | {"motivo":"el módulo no admite la sección de la losa en X: Clase de exposición inválida: undefined"} | {"motivo":"el módulo no admite la sección de la losa en Y: Clase de exposición inválida: undefined"}
+
+== diafragma ninguno: compila; 
+empuje A: membrana · B: null
+A: inclinada=true, empujeEnDiafragma=false, mayor tracción 270.7 kN/m (A:X11 s=6.00), mayor compresión 464.9 kN/m
+A con lo propuesto: cumple=false; pendientes: {"motivo":"la losa lleva en X una compresión de más del 10 % de fcd·Ac (465 kN/m en A:X7, s = 5.85 m, ELU-PT-2): trabaja como un muro, y su pandeo no se comprueba"} | {"motivo":"el módulo no admite la sección de la losa en X: Clase de exposición inválida: undefined"} | {"motivo":"el módulo no admite la sección de la losa en Y: Clase de exposición inválida: undefined"}

@@ -1,0 +1,16 @@
+import { resolverViento } from "../../../../src/compilador/viento.ts";
+import type { ModeloFisico } from "../../../../src/compilador/fisico.ts";
+import { edificio, nucleo, resolver } from "./comun.ts";
+await nucleo();
+const f = edificio({ p: 0.3, plantas: 1, viento: true, vigas: true, imperfeccion: false });
+const g = { ...f, losas: f.losas!.map((l) => (l.id === "B" ? (({ plano, ...r }) => r)(l) : l.id === "A" ? { ...l, plano: [{ x: 6, y: 0 }, { x: 0, y: 0, dz: 1.8 }] } : l)) } as ModeloFisico;
+const rv = resolverViento(g).modelo;
+console.log(rv.cargas!.filter((c) => c.id.includes("@C")));
+const x = resolver(g, { tamanoMalla: 0.75 }, true);
+const kc = x.r.modelo.casos.findIndex((q) => q.id === "W+Y+e");
+const c = x.r.modelo.casos[kc]!;
+console.log("nodales", c.nodales?.map((n) => [n.nudo, x.r.modelo.nudos[n.nudo], n.f]));
+console.log("barras", c.barras?.length, "laminas", c.laminas?.length);
+console.log(x.r.hipotesis.filter((h) => /iento|iafragma/.test(h)).map((h) => h.slice(0, 500)));
+const df = (x.r.modelo.restricciones ?? []).filter((r) => r.tipo === "diafragma");
+console.log("diafragmas", df.map((d) => [x.r.mapeo.restricciones[(x.r.modelo.restricciones ?? []).indexOf(d)], d.esclavos.length]));

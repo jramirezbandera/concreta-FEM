@@ -183,6 +183,8 @@ export interface DemandasMuro {
   sinELS: boolean;
   /** Como en los pilares: el pandeo va con β = 1 sobre los esfuerzos amplificados por el segundo orden global. */
   betaUno: boolean;
+  /** A4-4: lo que la malla del muro sube sobre la cota de su cabeza, bajo una losa inclinada, m (si sube). */
+  sobreCabeza?: number;
 }
 
 const EPS = 1e-6;
@@ -403,5 +405,12 @@ function calcular(q: Consultas, id: string): Respuesta<DemandasMuro> {
       dinteles.push({ id: x.id, tramo: x.tramo + 1, planta: x.planta, luz: x.hasta - x.desde, canto: x.z1 - x.z0, desde: x.desde, hasta: x.hasta, z0: x.z0, z1: x.z1, secciones, sinValor });
     }
   }
-  return { valido: true, valor: { muro: id, espesor: muro.espesor, material, plantas, franjas, machones, dinteles, combinaciones: nombres.length, sinELS: cp === null, betaUno }, diagnosticos };
+  // A4-4: bajo una losa inclinada, la malla del muro sube con el faldón y las franjas se quedan en la cota
+  // de la planta: lo que hay por encima no se lee
+  let sobreCabeza = 0;
+  if (plantas.length) {
+    const cabeza = Math.max(...plantas.map((p) => p.z1));
+    for (const i of q.mapeo.muros?.[id] ?? []) for (const n of q.modelo.laminas![i]!.nudos) sobreCabeza = Math.max(sobreCabeza, q.modelo.nudos[n]!.z - cabeza);
+  }
+  return { valido: true, valor: { muro: id, espesor: muro.espesor, material, plantas, franjas, machones, dinteles, combinaciones: nombres.length, sinELS: cp === null, betaUno, ...(sobreCabeza > 1e-6 ? { sobreCabeza } : {}) }, diagnosticos };
 }

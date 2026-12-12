@@ -1,0 +1,10 @@
+
+== cubierta de losas con vigas, 10 %
+   VX0: comprobación: peor fila 0.954 (flexotracción 0.954), cumple=false | fuerza bruta, capa peor: 1.024 (superior, 5Ø12, zona inicio, s = 6.2 m, N = 188.9 kN, My = -65.5 kN·m, ELU-PT-2)
+   VX1: comprobación: peor fila 0.944 (flexotracción 0.930), cumple=true | fuerza bruta, capa peor: 1.034 (inferior, 3Ø12, zona centro, s = 2.3 m, N = 21.7 kN, My = 58.9 kN·m, ELU-PT-2)
+   VY1: comprobación: peor fila 0.998 (flexotracción 0.998), cumple=true | fuerza bruta, capa peor: 1.027 (superior, 2Ø20, zona fin, s = 5.8 m, N = 111.8 kN, My = -92.3 kN·m, ELU-PT-2)
+
+== cubierta de losas con vigas, 30 %
+   VX0: comprobación: peor fila 0.985 (flexotracción 0.985), cumple=false | fuerza bruta, capa peor: 1.052 (superior, 5Ø12, zona fin, s = 6.1 m, N = 241.5 kN, My = -57.3 kN·m, ELU-PT-2)
+   VX1: comprobación: peor fila 0.973 (flexotracción 0.973), cumple=true | fuerza bruta, capa peor: 1.071 (superior, 6Ø12, zona inicio, s = 6.4 m, N = 216.6 kN, My = -86.4 kN·m, ELU-PT-2)
+   VY1: comprobación: peor fila 0.981 (flexotracción 0.868), cumple=true | fuerza bruta, capa peor: 0.943 (superior, 2Ø16, zona fin, s = 5.8 m, N = 115.2 kN, My = -44.3 kN·m, ELU-PT-2)

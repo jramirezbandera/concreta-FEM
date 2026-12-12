@@ -1,0 +1,6 @@
+giro 30, exactas: 376 láminas, 4 regiones de flexión (88, 88, 88, 88)
+giro 30, al mm: 582 láminas, 4 regiones de flexión (144, 138, 138, 138)
+giro 17.3, exactas: 376 láminas, 4 regiones de flexión (88, 88, 88, 88)
+giro 17.3, al mm: 582 láminas, 5 regiones de flexión (144, 138, 138, 138, 1)
+giro 45, exactas: 376 láminas, 4 regiones de flexión (88, 88, 88, 88)
+giro 45, al mm: 582 láminas, 5 regiones de flexión (144, 138, 138, 138, 1)

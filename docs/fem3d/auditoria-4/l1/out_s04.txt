@@ -1,0 +1,42 @@
+
+=== p = 0.3 (cos θ = 0.9578; 1/cos = 1.0440) · compila · (ninguno)
+caso  |    Fz modelo |   Fz «real» | Fz «planta» | modelo/real | x, y modelo   | x, y ref.  | nota
+CMr   |    -133.8813 |   -133.8813 |   -128.2350 |    1.000000 | 4.0000; 5.0000 | 4; 5 | superficie, caso sin acción: por superficie real
+Qp    |    -128.2350 |   -128.2350 |   -128.2350 |    1.000000 | 4.0000; 5.0000 | 4; 5 | superficie, caso Q: en proyección (LI-c)
+Wv    |    -133.8813 |   -133.8813 |   -128.2350 |    1.000000 | 4.0000; 5.0000 | 4; 5 | superficie, caso W: por superficie real
+Z     |     -14.0944 |    -14.0944 |    -13.5000 |    1.000000 | 3.5000; 2.5000 | 3.5; 2.5 | zona de 3 × 3, sin acción: real
+LIN   |     -12.0000 |    -12.5284 |    -12.0000 |    0.957826 | 4.0000; 2.5000 | 4; 2.5 | lineal según la pendiente (6 m en planta)
+LINH  |     -16.0000 |    -16.0000 |    -16.0000 |    1.000000 | 2.0000; 5.0000 | 2; 5 | lineal según la horizontal
+BOR   |    -111.6000 |   -113.7927 |   -111.6000 |    0.980731 | 4.0000; 5.0000 | 4; 5 | borde: un peto por todo el contorno
+VG    |     -80.0000 |    -83.5225 |    -80.0000 |    0.957826 | 4.0000; 5.0000 | 4; 5 | carga de viga global sobre VX1 (8 m en planta)
+VL    |     -80.0000 |    -80.0000 |    -80.0000 |    1.000000 | 4.0000; 5.0000 | 4; 5 | carga de viga LOCAL z: Fz = −q·L·cos = −80; además Fx = q·L·sen
+VP    |     -30.0000 |    -30.0000 |    -30.0000 |    1.000000 | 3.7500; 5.0000 | 3.75; 5 | trapecial de −5 a −15 entre las estaciones 2 y 5
+PU    |     -50.0000 |    -50.0000 |    -50.0000 |    1.000000 | 2.5000; 7.5000 | 2.5; 7.5 | puntual vertical
+VL: Fx del modelo = -0.0000 kN; con la carga en los ejes locales de la viga inclinada serían 24.0000 kN (q·L_real·sen θ)
+PIL: 1 kN/m según x en P22 (x = 8, de 3 m en planta y 5.40 m reales), «desde 0 hasta 1,5»: Fx = 2.9400 kN (escrito: 1,5); My/Fx = brazo = 1.4700 m (escrito: 0,75)
+G: inclinada 746.120 − horizontal 696.312 = 49.808 kN
+   a mano: losa γ·t·A·(1/cos − 1) = 23.526; pilares γ·A_p·Σdz = 24.300; descuelgue de las 3 VX (0,30 × 0,25 × 8 m)·(1/cos − 1) = 1.981 → suma 49.808
+   lo que queda para las vigas: 1.981 kN = 1.000 del descuelgue entero
+   sin vigas: 47.826127 kN; a mano 47.826127 (-3.4e-13)
+   sinPerdidas (en planta): {"fuerzas":3.150005173218621e-15,"momentos":3.2447523155685843e-16}
+
+=== p = 1 (cos θ = 0.7071; 1/cos = 1.4142) · compila · (ninguno)
+caso  |    Fz modelo |   Fz «real» | Fz «planta» | modelo/real | x, y modelo   | x, y ref.  | nota
+CMr   |    -181.3517 |   -181.3517 |   -128.2350 |    1.000000 | 4.0000; 5.0000 | 4; 5 | superficie, caso sin acción: por superficie real
+Qp    |    -128.2350 |   -128.2350 |   -128.2350 |    1.000000 | 4.0000; 5.0000 | 4; 5 | superficie, caso Q: en proyección (LI-c)
+Wv    |    -181.3517 |   -181.3517 |   -128.2350 |    1.000000 | 4.0000; 5.0000 | 4; 5 | superficie, caso W: por superficie real
+Z     |     -19.0919 |    -19.0919 |    -13.5000 |    1.000000 | 3.5000; 2.5000 | 3.5; 2.5 | zona de 3 × 3, sin acción: real
+LIN   |     -12.0000 |    -16.9706 |    -12.0000 |    0.707107 | 4.0000; 2.5000 | 4; 2.5 | lineal según la pendiente (6 m en planta)
+LINH  |     -16.0000 |    -16.0000 |    -16.0000 |    1.000000 | 2.0000; 5.0000 | 2; 5 | lineal según la horizontal
+BOR   |    -111.6000 |   -132.2278 |   -111.6000 |    0.843998 | 4.0000; 5.0000 | 4; 5 | borde: un peto por todo el contorno
+VG    |     -80.0000 |   -113.1371 |    -80.0000 |    0.707107 | 4.0000; 5.0000 | 4; 5 | carga de viga global sobre VX1 (8 m en planta)
+VL    |     -80.0000 |    -80.0000 |    -80.0000 |    1.000000 | 4.0000; 5.0000 | 4; 5 | carga de viga LOCAL z: Fz = −q·L·cos = −80; además Fx = q·L·sen
+VP    |     -30.0000 |    -30.0000 |    -30.0000 |    1.000000 | 3.7500; 5.0000 | 3.75; 5 | trapecial de −5 a −15 entre las estaciones 2 y 5
+PU    |     -50.0000 |    -50.0000 |    -50.0000 |    1.000000 | 2.5000; 7.5000 | 2.5; 7.5 | puntual vertical
+VL: Fx del modelo = -0.0000 kN; con la carga en los ejes locales de la viga inclinada serían 80.0000 kN (q·L_real·sen θ)
+PIL: 1 kN/m según x en P22 (x = 8, de 3 m en planta y 11.00 m reales), «desde 0 hasta 1,5»: Fx = 6.3000 kN (escrito: 1,5); My/Fx = brazo = 3.1500 m (escrito: 0,75)
+G: inclinada 1017.272 − horizontal 696.312 = 320.959 kN
+   a mano: losa γ·t·A·(1/cos − 1) = 221.319; pilares γ·A_p·Σdz = 81.000; descuelgue de las 3 VX (0,30 × 0,25 × 8 m)·(1/cos − 1) = 18.640 → suma 320.959
+   lo que queda para las vigas: 18.640 kN = 1.000 del descuelgue entero
+   sin vigas: 302.319484 kN; a mano 302.319484 (2.1e-13)
+   sinPerdidas (en planta): {"fuerzas":6.556953424625042e-15,"momentos":6.400031538389074e-16}

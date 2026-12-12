@@ -1,0 +1,38 @@
+
+══ W+X+e: cortante en la dirección del viento de los pilares del tramo bajo la cubierta (kN) y torsor (kN·m)
+   losas 30 %: diagnósticos info:viento/cubierta-inclinada
+   viguetas 30 %: diagnósticos ninguno
+   viguetas horizontales: diagnósticos ninguno
+pilar | losas 30 % | viguetas 30 % | viguetas horizontales
+P1 | 3.76 (T -0.07) | 3.25 (T -0.20) | 1.01 (T -0.02)
+P2 | 1.13 (T -0.03) | 1.03 (T -0.10) | 1.55 (T -0.02)
+P3 | 3.76 (T -0.07) | 3.25 (T -0.20) | 1.01 (T -0.02)
+P4 | 4.45 (T -0.06) | 4.97 (T -0.19) | 1.25 (T -0.02)
+P5 | 1.24 (T -0.03) | 1.48 (T -0.30) | 1.77 (T -0.02)
+P6 | 4.45 (T -0.06) | 4.97 (T -0.19) | 1.25 (T -0.02)
+P7 | 4.25 (T -0.04) | 3.84 (T 0.14) | 1.19 (T -0.02)
+P8 | 1.28 (T -0.03) | 1.21 (T 0.07) | 1.81 (T -0.02)
+P9 | 4.25 (T -0.04) | 3.84 (T 0.14) | 1.19 (T -0.02)
+Σ|V| | 28.57 | 27.85 | 12.03
+vigas por P5: |N| máx | 3.28 | 8.13 | 0.00
+vigas por P5: |Vy| lateral máx | 0.08 | 11.94 | 0.00
+vigas por P5: |Mz| lateral máx | 0.03 | 9.12 | 0.00
+
+══ W+Y+e: cortante en la dirección del viento de los pilares del tramo bajo la cubierta (kN) y torsor (kN·m)
+   losas 30 %: diagnósticos info:viento/cubierta-inclinada
+   viguetas 30 %: diagnósticos ninguno
+   viguetas horizontales: diagnósticos ninguno
+pilar | losas 30 % | viguetas 30 % | viguetas horizontales
+P1 | 2.61 (T -0.00) | 2.45 (T 0.03) | 1.01 (T 0.02)
+P2 | 0.59 (T 0.02) | 0.83 (T 0.01) | 1.24 (T 0.02)
+P3 | 2.99 (T 0.09) | 2.73 (T 0.02) | 1.18 (T 0.02)
+P4 | 3.46 (T 0.03) | 3.37 (T 0.13) | 1.56 (T 0.02)
+P5 | 0.77 (T 0.02) | 1.08 (T 0.22) | 1.78 (T 0.02)
+P6 | 3.96 (T 0.05) | 3.81 (T 0.14) | 1.82 (T 0.02)
+P7 | 2.61 (T -0.00) | 2.45 (T 0.03) | 1.01 (T 0.02)
+P8 | 0.59 (T 0.02) | 0.83 (T 0.01) | 1.24 (T 0.02)
+P9 | 2.99 (T 0.09) | 2.73 (T 0.02) | 1.18 (T 0.02)
+Σ|V| | 20.56 | 20.27 | 12.03
+vigas por P5: |N| máx | 0.59 | 9.17 | 0.00
+vigas por P5: |Vy| lateral máx | 0.54 | 4.53 | 0.00
+vigas por P5: |Mz| lateral máx | 0.17 | 4.29 | 0.00

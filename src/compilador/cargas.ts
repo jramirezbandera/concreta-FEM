@@ -39,7 +39,7 @@ import { Diagnosticos } from "../motor/diagnosticos.ts";
 import type { CargaFisica, Vec2, Viga } from "./fisico.ts";
 import { alDiafragma, soloEnFaldon, type Losas } from "./losas.ts";
 import { franjas, franjasLibres } from "./muros.ts";
-import type { Piezas, Recta } from "./piezas.ts";
+import { diafragmaDe, type Piezas, type Recta } from "./piezas.ts";
 import { areaConSigno, momentosInterseccion, momentosRegion, puntoEnRegion, recorteRegionConvexo, type Momentos, type Region } from "./poligonos.ts";
 import type { Topologia } from "./topologia.ts";
 import { cotaNudo, seccionTramo } from "./topologia.ts";
@@ -579,6 +579,12 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
       const lo = Math.max(a, r.s0);
       const hi = Math.min(b, r.s0 + r.len);
       if (!(hi > lo)) continue;
+      // A4-11: una carga de viga va por metro real: bajo una losa o un paño inclinados, por lo que crece cada trozo
+      const kv = r.tipo === "viga" && ctx.inclinacion ? ctx.planta.get(ctx.vigas.find((v) => v.id === id)?.planta ?? "") : undefined;
+      if (kv !== undefined && ctx.inclinacion!.enPlanta(kv)) {
+        for (const [s0, s1, f] of ctx.inclinacion!.trozosPeso(kv, r.O, r.e, lo - r.s0, hi - r.s0)) repartir(c, r, s0, s1, por(aGlobal(r, ejes, qEn(s0 + r.s0)), f) as V, por(aGlobal(r, ejes, qEn(s1 + r.s0)), f) as V);
+        continue;
+      }
       repartir(c, r, lo - r.s0, hi - r.s0, aGlobal(r, ejes, qEn(lo)), aGlobal(r, ejes, qEn(hi)));
     }
   };
@@ -903,9 +909,21 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
       // y con una variación lineal a través del viento, para que den su resultante y su momento respecto
       // a la vertical (los de la puntual en su punto, exactos). Lo exacto son las plantas semirrígidas (VS6)
       const fN = Math.hypot(F[0], F[1]);
-      if (sinPunto && fN > 0 && soloEnFaldon(ctx, carga)) {
+      // A4-8: lo mismo en una cubierta de paños de viguetas inclinados y sin losas, donde el viento del
+      // programa llega a la cabeza de un pilar: repartida entre los nudos de las viguetas inclinadas
+      const esViento = ctx.casos[c]?.accion?.familia === "viento" && F[2] === 0 && M[0] === 0 && M[1] === 0;
+      const viguetasInclinadas =
+        esViento && fN > 0 && panos && !ctx.losas.some((l) => l.losa.planta === carga.planta && !l.rampa) && diafragmaDe(ctx, k) === "rigido" ? panos.viguetas.filter((v) => v.k === k && ctx.panos[v.pano]!.plano) : [];
+      if (viguetasInclinadas.length || (sinPunto && fN > 0 && soloEnFaldon(ctx, carga))) {
         const areas = new Map<number, number>();
-        for (const l of losas.laminas) {
+        for (const v of viguetasInclinadas) {
+          const s = ctx.panos[v.pano]!.pano.intereje;
+          v.cadena.forEach((e, i) => {
+            const largo = ((i > 0 ? e.sigma - v.cadena[i - 1]!.sigma : 0) + (i + 1 < v.cadena.length ? v.cadena[i + 1]!.sigma - e.sigma : 0)) / 2;
+            areas.set(e.nudo, (areas.get(e.nudo) ?? 0) + s * largo);
+          });
+        }
+        if (!viguetasInclinadas.length) for (const l of losas.laminas) {
           const lc = ctx.losas[l.losa]!;
           if (l.k !== k || !lc.plano || lc.rampa) continue;
           const X = l.nudos.map(Xn);
@@ -1004,21 +1022,40 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
         );
     } else if (carga.tipo === "lineal") {
       // C2-h: a los nudos de sus aristas (exacto con las funciones lineales del borde de la lámina)
+      // A4-11: por metro real: en una losa o un paño inclinados, cada tramo con lo que crece (1/cos de su pendiente)
+      const kl = ctx.planta.get(carga.planta)!;
+      const incL = inc?.enPlanta(kl) ? inc : null;
+      const sube = (x: number, y: number) => incL!.subida(kl, x, y)?.dz ?? 0;
+      const realDe = (A: readonly number[], B: readonly number[]) => {
+        if (!incL) return 1;
+        const L = Math.hypot(B[0]! - A[0]!, B[1]! - A[1]!);
+        return L > 0 ? Math.hypot(L, sube(B[0]!, B[1]!) - sube(A[0]!, A[1]!)) / L : 1;
+      };
+      /** Un lado, partido donde cambia de plano: [A, B, factor]. */
+      const partes = (A: Vec2, B: Vec2): [Vec2, Vec2, number][] => {
+        if (!incL) return [[A, B, 1]];
+        const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+        if (!(L > 0)) return [[A, B, 1]];
+        const e = [(B[0] - A[0]) / L, (B[1] - A[1]) / L];
+        return incL.trozosPeso(kl, A, e, 0, L).map(([s0, s1, f]) => [[A[0] + s0 * e[0]!, A[1] + s0 * e[1]!], [A[0] + s1 * e[0]!, A[1] + s1 * e[1]!], f]);
+      };
       for (const [a, b] of losas.lineas.get(carga.id) ?? []) {
         const [Xa, Xb] = [Xn(a), Xn(b)];
-        const L = norma(menos(Xb, Xa));
+        const L = norma(menos(Xb, Xa)) * realDe(Xa, Xb);
         nodal(c, a, por(carga.q, L / 2), [0, 0, 0]);
         nodal(c, b, por(carga.q, L / 2), [0, 0, 0]);
       }
       // Fase LV: los lados en el ancho de una viga, a la viga
-      for (const x of losas.lineasAncho.get(carga.id) ?? []) ladoAViga(c, x.ancho, x.A, x.B, carga.q);
+      for (const x of losas.lineasAncho.get(carga.id) ?? []) ladoAViga(c, x.ancho, x.A, x.B, incL ? por(carga.q, realDe(x.A, x.B)) : carga.q);
       // C4-e: los lados que no van sobre la malla ni sobre un muro, a los paños; en una planta sin
       // losas ni muros, toda la polilínea. Lo que no cubran se perdería: error
       const unida = losas.lineasUnidas.get(carga.id);
       const p: Vec2[] = unida ?? carga.puntos.map((x) => [x[0], x[1]] as Vec2);
       const sueltos: [Vec2, Vec2][] = unida ? (losas.lineasFuera.get(carga.id) ?? []) : p.slice(1).map((B, i) => [p[i]!, B]);
       if (sueltos.length) {
-        const fuera = linealEnPanos(c, carga.planta, sueltos, [carga.q[0], carga.q[1], carga.q[2]]);
+        let fuera = 0;
+        if (!incL) fuera = linealEnPanos(c, carga.planta, sueltos, [carga.q[0], carga.q[1], carga.q[2]]);
+        else for (const [A, B] of sueltos) for (const [A2, B2, f] of partes(A, B)) fuera += linealEnPanos(c, carga.planta, [[A2, B2]], [carga.q[0] * f, carga.q[1] * f, carga.q[2] * f]);
         if (fuera > ctx.op.epsGeom)
           diag.error(
             "carga/fuera-de-losa",
@@ -1029,10 +1066,13 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
       }
       const z = ctx.cotas[ctx.planta.get(carga.planta)!]!;
       for (let i = 0; i + 1 < p.length; i++) {
-        const X1: V = [p[i]![0], p[i]![1], z];
-        const d = menos([p[i + 1]![0], p[i + 1]![1], z], X1);
-        const L = norma(d);
-        sumarLineal(fisicas[c]!, menos(X1, centro), por(d, 1 / L), L, carga.q, carga.q);
+        for (const [A2, B2, f] of partes(p[i]!, p[i + 1]!)) {
+          const X1: V = [A2[0], A2[1], z];
+          const d = menos([B2[0], B2[1], z], X1);
+          const L = norma(d);
+          const qf = f === 1 ? carga.q : por(carga.q, f);
+          sumarLineal(fisicas[c]!, menos(X1, centro), por(d, 1 / L), L, qf, qf);
+        }
       }
     } else if (carga.tipo === "empuje") {
       // C3-h: por lámina con su valor en cada nudo; la física, por franjas sin los huecos

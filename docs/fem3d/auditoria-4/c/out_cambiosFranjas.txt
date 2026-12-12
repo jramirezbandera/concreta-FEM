@@ -1,0 +1,9 @@
+dos-aguas-30: 1311 iguales, 22 nuevas, 0 quitadas, 2 cambian de tipo o de lado, 8 cambian de valor (la que más, 0.67 % del mayor momento de su franja)
+    nueva A:X2 s = 6.000 (apoyo, B): mx -21.06 / 0.53
+    nueva A:X3 s = 6.000 (apoyo, B): mx -26.68 / -1.43
+    nueva A:X4 s = 6.000 (apoyo, B): mx -27.41 / -2.59
+    nueva A:X5 s = 6.000 (apoyo, B): mx -25.63 / -1.36
+    nueva A:X6 s = 6.000 (apoyo, B): mx -23.35 / -4.71
+    nueva A:X8 s = 6.000 (apoyo, B): mx -23.35 / -4.71
+dos-aguas-30-vigas: 1309 iguales, 0 nuevas, 0 quitadas, 0 cambian de tipo o de lado, 0 cambian de valor (la que más, 0.00 % del mayor momento de su franja)
+rampa-pilares-vigas-girada: 0 iguales, 0 nuevas, 0 quitadas, 0 cambian de tipo o de lado, 190 cambian de valor (la que más, 3.42 % del mayor momento de su franja)

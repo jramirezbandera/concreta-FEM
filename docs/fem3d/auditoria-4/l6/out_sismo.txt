@@ -1,0 +1,94 @@
+
+── cubierta al 30 % sobre 1 forjado(s), CM 1.5
+   [aviso] sismo/cubierta-inclinada: La planta C tiene la cubierta inclinada, fuera del diafragma rígido (LI-a): en el sismo del programa, su masa vibra con el diafragma más cercano por cota (se reparte entre los dos entre los que queda) y las fuerzas del sismo van a ese diafragma, no a la cubierta. Es una aproximación: los esfuerzos del sismo en la cubierta y en l
+   masas: total 301.279 t (·g = 2954.53 kN; peso de G + CM + 0,5·Q = 2954.53 kN), en diafragmas 298.697, al terreno 2.581, repartida 143.128
+   diafragma F1: cota 3.00, masa 298.70 t (de fuera de él 143.13), cm (6.00, 6.00), J 8094.6
+   X: T1 0.3232 s, basal 530.39 kN (18.1 % del peso), niveles F1@3.00: F 530.4 V 530.4, vuelco de las fuerzas 1591.2 kN·m, desplazamiento máx. 9.40 mm
+   Y: T1 0.3229 s, basal 530.39 kN (18.1 % del peso), niveles F1@3.00: F 530.4 V 530.4, vuelco de las fuerzas 1591.2 kN·m, desplazamiento máx. 9.38 mm
+
+── cubierta horizontal en la cota media (+0,9 m), 1 forjado(s), CM 1.5
+   masas: total 296.331 t (·g = 2906.01 kN; peso de G + CM + 0,5·Q = 2906.01 kN), en diafragmas 293.749, al terreno 2.581, repartida 0.000
+   diafragma F1: cota 3.00, masa 155.88 t (de fuera de él 0.00), cm (6.00, 6.00), J 4262.4
+   diafragma C: cota 6.90, masa 137.87 t (de fuera de él 0.00), cm (6.00, 6.00), J 3747.2
+   X: T1 0.5619 s, basal 374.83 kN (13.0 % del peso), niveles C@6.90: F 273.4 V 273.4; F1@3.00: F 212.6 V 374.8, vuelco de las fuerzas 2524.5 kN·m, desplazamiento máx. 31.30 mm
+   Y: T1 0.5620 s, basal 374.79 kN (13.0 % del peso), niveles C@6.90: F 273.4 V 273.4; F1@3.00: F 212.5 V 374.8, vuelco de las fuerzas 2524.2 kN·m, desplazamiento máx. 31.31 mm
+
+══ 1 forjado(s) + cubierta, CM 1.5: inclinada (programa) | horizontal en la cota media (referencia) | inclinada/referencia − 1
+T1 X | 0.323 | 0.562 | -42.5 %
+basal X | 530.387 | 374.828 | 41.5 %
+vuelco X | 1591.161 | 2524.459 | -37.0 %
+T1 Y | 0.323 | 0.562 | -42.5 %
+basal Y | 530.387 | 374.787 | 41.5 %
+vuelco Y | 1591.161 | 2524.158 | -37.0 %
+Σ|V| pilares bajo la cubierta | 7.492 | 274.023 | -97.3 %
+Σ|V| pilares de abajo | 531.483 | 376.639 | 41.1 %
+P4 bajo la cubierta: |M| cabeza | 3.618 | 33.643 | -89.2 %
+P5 bajo la cubierta: |M| base | 1.986 | 79.338 | -97.5 %
+P4 abajo: |N| | 29.291 | 50.877 | -42.4 %
+P4 abajo: |M| base | 77.174 | 56.876 | 35.7 %
+ux cabeza de P5 (mm, por μ) | 11.725 | 31.301 | -62.5 %
+
+── cubierta al 30 % sobre 2 forjado(s), CM 1.5
+   [aviso] sismo/cubierta-inclinada: La planta C tiene la cubierta inclinada, fuera del diafragma rígido (LI-a): en el sismo del programa, su masa vibra con el diafragma más cercano por cota (se reparte entre los dos entre los que queda) y las fuerzas del sismo van a ese diafragma, no a la cubierta. Es una aproximación: los esfuerzos del sismo en la cubierta y en l
+   masas: total 456.228 t (·g = 4474.07 kN; peso de G + CM + 0,5·Q = 4474.07 kN), en diafragmas 453.647, al terreno 2.581, repartida 143.128
+   diafragma F1: cota 3.00, masa 154.95 t (de fuera de él 0.00), cm (6.00, 6.00), J 4217.8
+   diafragma F2: cota 6.00, masa 298.70 t (de fuera de él 143.13), cm (6.00, 6.00), J 8094.6
+   X: T1 0.5306 s, basal 737.69 kN (16.6 % del peso), niveles F2@6.00: F 581.6 V 581.6; F1@3.00: F 194.9 V 737.7, vuelco de las fuerzas 4074.6 kN·m, desplazamiento máx. 27.63 mm
+   Y: T1 0.5306 s, basal 737.77 kN (16.6 % del peso), niveles F2@6.00: F 581.6 V 581.6; F1@3.00: F 194.9 V 737.8, vuelco de las fuerzas 4074.6 kN·m, desplazamiento máx. 27.63 mm
+
+── cubierta horizontal en la cota media (+0,9 m), 2 forjado(s), CM 1.5
+   masas: total 451.280 t (·g = 4425.55 kN; peso de G + CM + 0,5·Q = 4425.55 kN), en diafragmas 448.699, al terreno 2.581, repartida 0.000
+   diafragma F1: cota 3.00, masa 154.95 t (de fuera de él 0.00), cm (6.00, 6.00), J 4217.8
+   diafragma F2: cota 6.00, masa 155.88 t (de fuera de él 0.00), cm (6.00, 6.00), J 4262.4
+   diafragma C: cota 9.90, masa 137.87 t (de fuera de él 0.00), cm (6.00, 6.00), J 3747.2
+   X: T1 0.6684 s, basal 491.66 kN (11.2 % del peso), niveles C@9.90: F 276.3 V 276.3; F2@6.00: F 215.1 V 400.3; F1@3.00: F 155.3 V 491.7, vuelco de las fuerzas 4491.9 kN·m, desplazamiento máx. 42.76 mm
+   Y: T1 0.6685 s, basal 491.57 kN (11.2 % del peso), niveles C@9.90: F 276.3 V 276.3; F2@6.00: F 215.1 V 400.3; F1@3.00: F 155.3 V 491.6, vuelco de las fuerzas 4491.2 kN·m, desplazamiento máx. 42.77 mm
+
+══ 2 forjado(s) + cubierta, CM 1.5: inclinada (programa) | horizontal en la cota media (referencia) | inclinada/referencia − 1
+T1 X | 0.531 | 0.668 | -20.6 %
+basal X | 737.685 | 491.658 | 50.0 %
+vuelco X | 4074.593 | 4491.904 | -9.3 %
+T1 Y | 0.531 | 0.669 | -20.6 %
+basal Y | 737.769 | 491.569 | 50.1 %
+vuelco Y | 4074.599 | 4491.175 | -9.3 %
+Σ|V| pilares bajo la cubierta | 5.903 | 276.882 | -97.9 %
+Σ|V| pilares de abajo | 739.436 | 493.469 | 49.8 %
+P4 bajo la cubierta: |M| cabeza | 3.997 | 34.166 | -88.3 %
+P5 bajo la cubierta: |M| base | 1.194 | 79.970 | -98.5 %
+P4 abajo: |N| | 96.335 | 94.735 | 1.7 %
+P4 abajo: |M| base | 110.447 | 73.891 | 49.5 %
+ux cabeza de P5 (mm, por μ) | 30.300 | 42.765 | -29.1 %
+
+── cubierta al 30 % sobre 1 forjado(s), CM 4
+   [aviso] sismo/cubierta-inclinada: La planta C tiene la cubierta inclinada, fuera del diafragma rígido (LI-a): en el sismo del programa, su masa vibra con el diafragma más cercano por cota (se reparte entre los dos entre los que queda) y las fuerzas del sismo van a ese diafragma, no a la cubierta. Es una aproximación: los esfuerzos del sismo en la cubierta y en l
+   masas: total 380.113 t (·g = 3727.64 kN; peso de G + CM + 0,5·Q = 3727.64 kN), en diafragmas 377.532, al terreno 2.581, repartida 183.395
+   diafragma F1: cota 3.00, masa 377.53 t (de fuera de él 183.39), cm (6.00, 6.00), J 10094.1
+   X: T1 0.3633 s, basal 670.37 kN (18.1 % del peso), niveles F1@3.00: F 670.4 V 670.4, vuelco de las fuerzas 2011.1 kN·m, desplazamiento máx. 11.88 mm
+   Y: T1 0.3630 s, basal 670.37 kN (18.1 % del peso), niveles F1@3.00: F 670.4 V 670.4, vuelco de las fuerzas 2011.1 kN·m, desplazamiento máx. 11.85 mm
+
+── cubierta horizontal en la cota media (+0,9 m), 1 forjado(s), CM 4
+   masas: total 373.467 t (·g = 3662.46 kN; peso de G + CM + 0,5·Q = 3662.46 kN), en diafragmas 370.886, al terreno 2.581, repartida 0.000
+   diafragma F1: cota 3.00, masa 194.45 t (de fuera de él 0.00), cm (6.00, 6.00), J 5240.6
+   diafragma C: cota 6.90, masa 176.44 t (de fuera de él 0.00), cm (6.00, 6.00), J 4725.4
+   X: T1 0.6352 s, basal 428.78 kN (11.8 % del peso), niveles C@6.90: F 309.3 V 309.3; F1@3.00: F 262.3 V 428.8, vuelco de las fuerzas 2920.8 kN·m, desplazamiento máx. 35.24 mm
+   Y: T1 0.6353 s, basal 428.73 kN (11.8 % del peso), niveles C@6.90: F 309.2 V 309.2; F1@3.00: F 262.3 V 428.7, vuelco de las fuerzas 2920.5 kN·m, desplazamiento máx. 35.25 mm
+
+══ 1 forjado(s) + cubierta, CM 4: inclinada (programa) | horizontal en la cota media (referencia) | inclinada/referencia − 1
+T1 X | 0.363 | 0.635 | -42.8 %
+basal X | 670.371 | 428.777 | 56.3 %
+vuelco X | 2011.113 | 2920.827 | -31.1 %
+T1 Y | 0.363 | 0.635 | -42.9 %
+basal Y | 670.371 | 428.729 | 56.4 %
+vuelco Y | 2011.113 | 2920.483 | -31.1 %
+Σ|V| pilares bajo la cubierta | 9.470 | 309.920 | -96.9 %
+Σ|V| pilares de abajo | 671.757 | 431.010 | 55.9 %
+P4 bajo la cubierta: |M| cabeza | 4.573 | 38.012 | -88.0 %
+P5 bajo la cubierta: |M| base | 2.510 | 89.637 | -97.2 %
+P4 abajo: |N| | 37.022 | 57.258 | -35.3 %
+P4 abajo: |M| base | 97.543 | 64.966 | 50.1 %
+ux cabeza de P5 (mm, por μ) | 14.819 | 35.239 | -57.9 %
+
+── rampa entre P0 y P1 con el sismo del programa
+   masas: total·g 1479.455 kN; peso G + 0,5·Q 1479.455 kN; en diafragmas 1454.71, al terreno 24.75, repartida 208.24
+   diafragma P0: cota 3.00, masa·g 776.85 kN (de fuera 103.35), cm (5.80, 4.00)
+   diafragma P1: cota 6.00, masa·g 677.85 kN (de fuera 104.89), cm (6.24, 4.00)

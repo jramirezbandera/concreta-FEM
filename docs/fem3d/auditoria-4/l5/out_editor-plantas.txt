@@ -1,0 +1,84 @@
+
+## rampa: renombrar P0 → «Planta baja»
+  R@P1 plano=[{"x":9,"y":4},{"x":3,"y":4,"planta":"Planta baja"}]
+  antes  : compila true; nudos 1271; z 0.000…6.000; pendientes R 50.00 %; ΣFz -1325.705 / -240.000 / 0.000 / 0.000 / 0.000
+  después: compila true; nudos 1271; z 0.000…6.000; pendientes R 50.00 %; ΣFz -1325.705 / -240.000 / 0.000 / 0.000 / 0.000
+
+## rampa: borrar P0 (la planta que nombra un punto del plano de R, que es de P1)
+  sin decir qué hacer: editor/en-uso; usos: L0[planta], R[plano.1.planta]
+  en cascada: quedan losas L1; pilares E1,E2,E3,E4,E5,E6,PL1,PL2; cargas q-L1,vx
+    compilado: compila true; nudos 283; z 0.000…3.000; pendientes ; ΣFz -504.000 / -144.000 / 0.000 / 0.000 / 0.000
+  reasignando a C: R@P1 plano=[{"x":9,"y":4},{"x":3,"y":4,"planta":"C"}]; plantas P1(null),C(3)
+    compilado: compila true; nudos 867; z 0.000…3.000; pendientes R 50.00 %; ΣFz -1271.705 / -240.000 / 0.000 / 0.000 / 0.000
+
+## rampa (plano por planta): la altura de P0 pasa de 3 a 3,5 m
+  R@P1 plano=[{"x":9,"y":4},{"x":3,"y":4,"planta":"P0"}]
+  antes  : compila true; nudos 1271; z 0.000…6.000; pendientes R 50.00 %; ΣFz -1325.705 / -240.000 / 0.000 / 0.000 / 0.000
+  después: compila true; nudos 1271; z 0.000…6.500; pendientes R 58.33 %; ΣFz -1340.656 / -240.000 / 0.000 / 0.000 / 0.000
+  
+## rampa con el plano por dz (−3 m), sin tocar: compila true; nudos 1271; z 0.000…6.000; pendientes R 50.00 %; ΣFz -1325.705 / -240.000 / 0.000 / 0.000 / 0.000
+
+## rampa (plano por dz −3): la altura de P0 pasa de 3 a 3,5 m
+  R@P1 plano=[{"x":9,"y":4},{"x":3,"y":4,"dz":-3}]
+  antes  : compila true; nudos 1271; z 0.000…6.000; pendientes R 50.00 %; ΣFz -1325.705 / -240.000 / 0.000 / 0.000 / 0.000
+  después: compila false; nudos 0; z NaN…NaN; pendientes R 50.00 %; ΣFz 
+     errores: losa/planos-no-casan: La losa R comparte el punto (3.00; 2.00) de la planta P1 con otro forjado y no están allí a la misma cota: difieren 3.00 m. Una losa inclinada tiene que cortars
+
+## rampa (plano por dz −3): la altura de P0 pasa de 3 a 2,8 m
+  R@P1 plano=[{"x":9,"y":4},{"x":3,"y":4,"dz":-3}]
+  antes  : compila true; nudos 1271; z 0.000…6.000; pendientes R 50.00 %; ΣFz -1325.705 / -240.000 / 0.000 / 0.000 / 0.000
+  después: compila false; nudos 0; z NaN…NaN; pendientes R 50.00 %; ΣFz 
+     errores: losa/rampa-fuera-de-plantas: R: la losa baja 0.200 m por debajo de la planta P0. Una rampa va de su planta a la de debajo: recorte su contorno donde llega a esa cota.
+  
+## rampa por dz, sin la losa de arriba (L1), sin tocar: compila true; nudos 948; z 0.000…6.000; pendientes R 50.00 %; ΣFz -875.705 / -96.000 / 0.000 / 0.000 / 0.000
+
+## rampa por dz sin L1: la altura de P0 pasa de 3 a 3,5 m (deja de llegar a P0 por 0,5 m)
+  R@P1 plano=[{"x":9,"y":4},{"x":3,"y":4,"dz":-3}]
+  antes  : compila true; nudos 948; z 0.000…6.000; pendientes R 50.00 %; ΣFz -875.705 / -96.000 / 0.000 / 0.000 / 0.000
+  después: compila true; nudos 577; z 0.000…6.500; pendientes R 50.00 %; ΣFz -877.955 / -96.000 / 0.000 / 0.000 / 0.000
+  avisos: 
+
+## rampa: moverCota(P0, 2,5)
+  R@P1 plano=[{"x":9,"y":4},{"x":3,"y":4,"planta":"P0"}]
+  antes  : compila true; nudos 1271; z 0.000…6.000; pendientes R 50.00 %; ΣFz -1325.705 / -240.000 / 0.000 / 0.000 / 0.000
+  después: compila true; nudos 1271; z 0.000…6.000; pendientes R 58.33 %; ΣFz -1331.656 / -240.000 / 0.000 / 0.000 / 0.000
+
+## rampa: una planta nueva entre P1 y P0
+  R@P1 plano=[{"x":9,"y":4},{"x":3,"y":4,"planta":"P0"}]
+  antes  : compila true; nudos 1271; z 0.000…6.000; pendientes R 50.00 %; ΣFz -1325.705 / -240.000 / 0.000 / 0.000 / 0.000
+  después: compila false; nudos 0; z NaN…NaN; pendientes R 75.00 %; ΣFz 
+     errores: losa/rampa-fuera-de-plantas: R: la losa baja 3.000 m por debajo de la planta N1. Una rampa va de su planta a la de debajo: recorte su contorno donde llega a esa cota.
+
+## rampa: R baja una planta (niveles −1)
+  R@P0 plano=[{"x":9,"y":4},{"x":3,"y":4,"planta":"C"}]
+  antes  : compila true; nudos 1271; z 0.000…6.000; pendientes R 50.00 %; ΣFz -1325.705 / -240.000 / 0.000 / 0.000 / 0.000
+  después: compila false; nudos 0; z NaN…NaN; pendientes R 50.00 %; ΣFz 
+     errores: losa/solapadas: Las losas L0 y R se solapan en 24.0 m² en la planta P0.
+
+## rampa: R sube una planta (niveles +1): no: R se saldría del edificio: no hay una planta encima de la suya.
+
+## rampa: R copiada a P0; avisos: ninguno
+  R@P1 plano=[{"x":9,"y":4},{"x":3,"y":4,"planta":"P0"}] ; R-P0@P0 plano=[{"x":9,"y":4},{"x":3,"y":4,"planta":"C"}]
+
+## rampa: R copiada a C (sin planta debajo); avisos: R-C: en C no hay planta a la altura de P0 respecto a P1: su plano queda a la misma altura sobre la losa, sin llegar a otra planta.
+  R@P1 plano=[{"x":9,"y":4},{"x":3,"y":4,"planta":"P0"}] ; R-C@C plano=[{"x":9,"y":4},{"x":3,"y":4,"dz":-3}]
+
+## cubierta: la altura de N0 pasa de 3 a 4 m
+  A@N1 plano=[{"x":0,"y":0},{"x":6,"y":0,"dz":1.7999999999999998}] ; B@N1 plano=[{"x":12,"y":3},{"x":6,"y":3,"dz":1.7999999999999998},{"x":12,"y":9}]
+  antes  : compila true; nudos 440; z 0.000…4.800; pendientes A 30.00 %, B 30.00 %; ΣFz -1060.096 / -236.927 / 0.000
+  después: compila true; nudos 440; z 0.000…5.800; pendientes A 30.00 %, B 30.00 %; ΣFz -1080.346 / -236.927 / 0.000
+
+## cubierta: A y B copiadas a N0; avisos: ninguno
+  A@N1 plano=[{"x":0,"y":0},{"x":6,"y":0,"dz":1.7999999999999998}] ; B@N1 plano=[{"x":12,"y":3},{"x":6,"y":3,"dz":1.7999999999999998},{"x":12,"y":9}] ; A-N0@N0 plano=[{"x":0,"y":0},{"x":6,"y":0,"dz":1.7999999999999998}] ; B-N0@N0 plano=[{"x":12,"y":3},{"x":6,"y":3,"dz":1.7999999999999998},{"x":12,"y":9}]
+
+## rampa: Renumerar (con plantas)
+  L3@P1 plano=[{"x":9,"y":4},{"x":3,"y":4,"planta":"P0"}]
+  antes  : compila true; nudos 1271; z 0.000…6.000; pendientes R 50.00 %; ΣFz -1325.705 / -240.000 / 0.000 / 0.000 / 0.000
+  después: compila true; nudos 1271; z 0.000…6.000; pendientes L3 50.00 %; ΣFz -1325.705 / -240.000 / 0.000 / 0.000 / 0.000
+  cargas: q-R→L3, q-L1→L2, vx→
+
+## cubierta con vigas: Renumerar (con plantas)
+  L1@N1 plano=[{"x":0,"y":0},{"x":6,"y":0,"dz":1.7999999999999998}] ; L2@N1 plano=[{"x":12,"y":3},{"x":6,"y":3,"dz":1.7999999999999998},{"x":12,"y":9}]
+  antes  : compila true; nudos 698; z 0.000…4.800; pendientes A 30.00 %, B 30.00 %; ΣFz -1198.068 / -236.927 / 0.000
+  después: compila true; nudos 698; z 0.000…4.800; pendientes L1 30.00 %, L2 30.00 %; ΣFz -1198.068 / -236.927 / 0.000
+  cargas: cm-A→L1, cm-B→L2, vx→

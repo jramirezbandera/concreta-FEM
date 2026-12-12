@@ -8,7 +8,7 @@ import type { MultiplicadoresLamina } from "../elementos/lamina.ts";
 import { Diagnosticos } from "../motor/diagnosticos.ts";
 import { cotasPlantas } from "./cotas.ts";
 import { desnivelesVigas, forjadosDN, soportesVigas } from "./desniveles.ts";
-import { cotaPlano, Inclinacion, planoDeLosa, TOL_COSTURA, type PlanoLosa } from "./inclinacion.ts";
+import { cotaPlano, Inclinacion, planoDeLosa, TOL_COSTURA, TOL_EJE1_INCLINADA, type PlanoLosa } from "./inclinacion.ts";
 import { cimentacionNoValida, erroresCimentacion, resolverCimentacion } from "./cimentacion.ts";
 import { ladosAbacos, resolverAbacos } from "./abacos.ts";
 import { problemaBorde, resolverBordes } from "./bordes.ts";
@@ -1241,7 +1241,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
       {
         const e1 = direccionEje1(lc.losa.eje1 ?? 0);
         const [g1, g2] = [pl.gx * e1[0] + pl.gy * e1[1], -pl.gx * e1[1] + pl.gy * e1[0]];
-        if (Math.min(Math.abs(g1), Math.abs(g2)) > 1e-6 * pl.pendiente) {
+        if (Math.min(Math.abs(g1), Math.abs(g2)) > TOL_EJE1_INCLINADA * pl.pendiente) {
           const a = (Math.atan2(pl.gy, pl.gx) * 180) / Math.PI;
           const fmt = (x: number) => String(Math.round((((x % 180) + 180) % 180) * 1e4) / 1e4);
           diag.error(
@@ -1264,7 +1264,22 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
           lc.rampa = true;
           inclinacion.rampa(i, pl);
         }
-      } else inclinacion.faldon(k, i, lc.losa.id, lc.losa.contorno, pl);
+      } else {
+        inclinacion.faldon(k, i, lc.losa.id, lc.losa.contorno, pl);
+        // A4-1, A4-2: lo que parece una rampa y no lo es para el compilador
+        if (k > 0 && hi >= cotas[k - 1]! - TOL_COSTURA)
+          diag.aviso(
+            "losa/llega-a-planta-de-encima",
+            `${lc.losa.id}: la losa inclinada sube hasta la planta ${plantas[k - 1]!.id} (${(hi - zk).toFixed(2)} m sobre la suya, ${lc.losa.planta}) y no se une a ella: su borde alto queda libre. Si es una rampa entre las dos plantas, escríbala en la de arriba (${plantas[k - 1]!.id}), con el punto bajo de su plano en ${lc.losa.planta}.`,
+            [lc.losa.id],
+          );
+        else if (Number.isFinite(zd) && lo - zd <= lc.losa.espesor)
+          diag.aviso(
+            "losa/casi-rampa",
+            `${lc.losa.id}: el punto más bajo de la losa inclinada queda a ${(100 * (lo - zd)).toFixed(1)} cm de la cota de la planta ${plantas[k + 1]!.id} y no se une a ella. Si es una rampa, su lado bajo tiene que estar justo en esa cota (dé el punto bajo del plano con «planta», no con un desnivel).`,
+            [lc.losa.id],
+          );
+      }
     }
   }
   // Fase LI5 (LI-h): los paños inclinados, faldones como las losas (sin rampas)
