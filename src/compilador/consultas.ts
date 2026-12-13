@@ -58,7 +58,7 @@ import { IndicePunzonamiento, losaEnHuella, N_TRANSMITIDO, transmitidoPilar, typ
 import { EsfuerzosPiezas, type TramoFlexible } from "./resultados.ts";
 import { amplificar, calcularSegundoOrden, coeficientes, diagnosticosSegundoOrden, maximos, opcionesSegundoOrden, type CoeficienteHipotesis, type MaximoHipotesis, type SegundoOrdenCalculado } from "./segundoOrden.ts";
 import { calcularSismo, sismoDelCalculo, tieneEspectro, type EspectroSismo, type SismoCalculado } from "./sismo.ts";
-import { validar, type Contexto, type LosaCompilada } from "./validar.ts";
+import { validar, type Contexto, type LosaCompilada, type MuroCompilado } from "./validar.ts";
 import { dimensionesPlanta, resolverViento } from "./viento.ts";
 import { calcularImperfeccion, resolverImperfeccion, type ImperfeccionCalculada } from "./imperfeccion.ts";
 import { Recientes } from "../motor/recientes.ts";
@@ -1247,6 +1247,74 @@ export class Consultas {
   perfilBaseMuro(muro: string): Respuesta<PerfilBaseTramo[]> {
     const r = this.esfuerzosFranjasMuros().perfilBase(muro);
     return r ? { valido: true, valor: r, diagnosticos: r.flatMap((t) => t.diagnosticos) } : this.noExiste("El muro", muro);
+  }
+
+  /**
+   * MU4: los pilares con base que arrancan en la base de un muro (su nudo, o los nudos de la base del
+   * muro unidos a él por su huella rígida), con lo que su cimentación recibe de más sobre lo que da el
+   * muro (`perfilBaseMuro`): la reacción de su nudo, que se lleva entera (A2-47), menos lo que las
+   * láminas del muro ya entregan en esos nudos. Por caso base, `[N, M, H]` (kN, kN·m, kN) respecto al eje
+   * del tramo: N > 0 comprime; M > 0 lleva la resultante hacia la derecha del muro; H > 0, hacia la
+   * derecha. Un pilar en la esquina de varios tramos (de éste o de otros muros) se reparte entre ellos.
+   */
+  pilaresEnBaseMuro(muro: string): Respuesta<{ pilar: string; tramo: number; s: number; porCaso: Float64Array }[]> {
+    const m = this.ctx.muroDe.get(muro);
+    if (!m) return this.noExiste("El muro", muro);
+    const valor: { pilar: string; tramo: number; s: number; porCaso: Float64Array }[] = [];
+    if ((m.muro.base ?? "empotrado") === "ninguno") return { valido: true, valor, diagnosticos: [] };
+    const M = this.modelo;
+    const zb = this.ctx.cotas[m.kb]!;
+    const maestro = new Map<number, number>();
+    for (const r of M.restricciones ?? []) if (r.tipo === "enlace-rigido") for (const e of r.esclavos) maestro.set(e, r.maestro);
+    const eps = this.ctx.op.epsSnap;
+    const baseDe = (w: MuroCompilado) => (Math.abs(this.ctx.cotas[w.kb]! - zb) <= 1e-9 && (w.muro.base ?? "empotrado") !== "ninguno" ? tramosMalla(w, M, this.mapeo, eps).map((t) => ({ w, t, base: t.nudos.filter((x) => Math.abs(x.z - zb) <= 1e-9) })) : []);
+    const propios = baseDe(m);
+    const otros = this.ctx.muros.filter((w) => w !== m).flatMap(baseDe);
+    const perfil = this.esfuerzosFranjasMuros().perfilBase(muro);
+    const nb = this.nb;
+    for (const p of this.ctx.pilares) {
+      if ((p.base ?? "empotrado") === "ninguno") continue;
+      const nP = this.mapeo.nudosPilar[`${p.id}@${p.desde}`];
+      if (nP === undefined || !this.coartado.has(nP) || Math.abs(M.nudos[nP]!.z - zb) > 1e-9) continue;
+      const suyo = (n: number) => n === nP || maestro.get(n) === nP;
+      const P = M.nudos[nP]!;
+      // Con la base del muro y la del pilar coartadas, el nudo del pilar es otro que el del muro en
+      // ese punto (no hay enlace entre dos nudos fijos): cuenta también el que cae en el espesor del tramo
+      const dentro = (w: MuroCompilado, t: { A: readonly number[]; u: readonly number[]; largo: number }) => {
+        const [dx, dy] = [P.x - t.A[0]!, P.y - t.A[1]!];
+        const s = dx * t.u[0]! + dy * t.u[1]!;
+        return Math.abs(-dx * t.u[1]! + dy * t.u[0]!) <= w.muro.espesor / 2 + eps && s >= -eps && s <= t.largo + eps;
+      };
+      const en = propios.map((x) => x.base.filter((y) => suyo(y.n)));
+      const toca = propios.map((x, i) => en[i]!.length > 0 || dentro(m, x.t));
+      if (!toca.some(Boolean)) continue;
+      const partes = toca.filter(Boolean).length + otros.filter((x) => x.base.some((y) => suyo(y.n)) || dentro(x.w, x.t)).length;
+      propios.forEach(({ t }, i) => {
+        if (!toca[i]) return;
+        const nr = [t.u[1], -t.u[0]];
+        const [dx, dy] = [P.x - t.A[0], P.y - t.A[1]];
+        const fuera = dx * nr[0]! + dy * nr[1]!;
+        const v = new Float64Array(3 * nb);
+        const pf = perfil?.[i];
+        const js = pf?.valido ? pf.s.flatMap((s, j) => (en[i]!.some((y) => Math.abs(y.s - s) <= 1e-7) ? [j] : [])) : [];
+        for (let k = 0; k < nb; k++) {
+          const rk = this.casos[k]!.reacciones;
+          const N = rk[6 * nP + 2]!;
+          v[3 * k] = N / partes;
+          v[3 * k + 1] = (-(rk[6 * nP + 3]! * t.u[0] + rk[6 * nP + 4]! * t.u[1]) + N * fuera) / partes;
+          v[3 * k + 2] = -(rk[6 * nP]! * nr[0]! + rk[6 * nP + 1]! * nr[1]!) / partes;
+          for (const j of js) {
+            const w = pf!.porMetro[j]!;
+            const L = pf!.tributaria[j]!;
+            v[3 * k]! += w[6 * k]! * L;
+            v[3 * k + 1]! -= w[6 * k + 4]! * L;
+            v[3 * k + 2]! -= w[6 * k + 2]! * L;
+          }
+        }
+        valor.push({ pilar: p.id, tramo: i, s: t.s0 + dx * t.u[0] + dy * t.u[1], porCaso: v });
+      });
+    }
+    return { valido: true, valor, diagnosticos: [] };
   }
 
   // ─── Reacciones ─────────────────────────────────────────────────────────────────────────────

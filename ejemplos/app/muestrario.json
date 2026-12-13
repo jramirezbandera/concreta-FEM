@@ -352,7 +352,8 @@
         "desde": "CIM",
         "hasta": "PB",
         "espesor": 0.3,
-        "material": "HA-30"
+        "material": "HA-30",
+        "base": "articulado"
       },
       {
         "id": "M2",

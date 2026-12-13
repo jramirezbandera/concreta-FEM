@@ -11,6 +11,7 @@
 import { erroresArmado, erroresArmadoForjado, erroresArmadoViga, erroresPunzonamiento, erroresVigaCimentacion, erroresZapata, erroresZapataCombinada, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraPunzonamiento, type VigaCimentacion, type Zapata, type ZapataCombinada } from "../comprobaciones/armado.ts";
 import { erroresDatosAcero, type DatosAcero } from "../comprobaciones/acero/datos.ts";
 import { erroresArmadoMuro, type ArmadoMuro } from "../comprobaciones/armadoMuros.ts";
+import { erroresZapataCorrida, type CentradoraCorrida, type ZapataCorrida } from "../comprobaciones/armadoCorridas.ts";
 import type { ModeloFisico } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 
@@ -82,6 +83,11 @@ export interface ArmadoProyecto {
    * los refuerzos en rectángulos del muro desarrollado y el β de su pandeo.
    */
   muros?: Record<string, ArmadoMuro>;
+  /**
+   * MU4: la zapata corrida de cada muro con base (su id): un vuelo a cada lado del muro (o el lindero
+   * de la medianera), su canto, su parrilla, cómo se equilibra (`reparto`) y sus vigas centradoras.
+   */
+  zapatasCorridas?: Record<string, ZapataCorrida>;
 }
 
 /** La base de una losa en una armadura (kN·m/m), o null si no hay. */
@@ -223,6 +229,27 @@ export function comprobarArmado(a: ArmadoProyecto | undefined, m: ModeloFisico):
     if (materiales.get(muro.material)?.tipo !== "hormigon") r.push({ codigo: "armado/muro", severidad: "error", mensaje: `El muro ${id} lleva armado y no es de hormigón (${muro.material}).`, ids: [id] });
     for (const e of erroresArmadoMuro(w)) r.push({ codigo: "armado/barras", severidad: "error", mensaje: `El armado del muro ${id} no vale: ${e}.`, ids: [id] });
   }
+  // MU4: las zapatas corridas, de muros con base; sus centradoras, a pilares del modelo que llegan a la cimentación
+  for (const [id, z] of Object.entries(a.zapatasCorridas ?? {})) {
+    const muro = deMuro.get(id);
+    if (!muro) {
+      r.push({ codigo: "armado/zapata-corrida", severidad: "error", mensaje: `Hay una zapata corrida de «${id}», que no es un muro del modelo.`, ids: [id] });
+      continue;
+    }
+    if (muro.base === "ninguno") r.push({ codigo: "armado/zapata-corrida", severidad: "error", mensaje: `El muro ${id} lleva zapata corrida, pero nace sobre otra pieza (base «ninguno»): no llega a la cimentación.`, ids: [id] });
+    for (const e of erroresZapataCorrida(z)) r.push({ codigo: "armado/zapata-corrida", severidad: "error", mensaje: `La zapata corrida del muro ${id} no vale: ${e}.`, ids: [id] });
+    if (!z || typeof z !== "object") continue;
+    for (const k of Object.keys(z.tramos ?? {})) if (Number(k) > muro.puntos.length - 1) r.push({ codigo: "armado/zapata-corrida", severidad: "error", mensaje: `La zapata corrida del muro ${id} da vuelos al tramo ${k}, y el muro tiene ${muro.puntos.length - 1}.`, ids: [id] });
+    for (const c of Object.keys(z.centradoras && typeof z.centradoras === "object" ? z.centradoras : {})) {
+      const pilar = pilarDe.get(c);
+      if (!pilar) r.push({ codigo: "armado/zapata-corrida", severidad: "error", mensaje: `Una viga centradora de la zapata corrida del muro ${id} va a «${c}», que no es un pilar del modelo.`, ids: [id] });
+      else if (pilar.base === "ninguno") r.push({ codigo: "armado/zapata-corrida", severidad: "error", mensaje: `Una viga centradora de la zapata corrida del muro ${id} va al pilar ${c}, que nace sobre otra pieza: no llega a la cimentación.`, ids: [id, c] });
+    }
+    if (z.material !== undefined) {
+      const mat = materiales.get(z.material);
+      if (!mat || mat.tipo !== "hormigon") r.push({ codigo: "armado/zapata-corrida", severidad: "error", mensaje: `La zapata corrida del muro ${id} es de «${z.material}», que no es un hormigón del modelo.`, ids: [id, z.material] });
+    }
+  }
   const deLosa = new Map((m.losas ?? []).map((l) => [l.id, l]));
   for (const [id, f] of Object.entries(a.forjados ?? {})) {
     const l = deLosa.get(id);
@@ -273,6 +300,8 @@ export function limpiarArmado(a: ArmadoProyecto | undefined): ArmadoProyecto | u
   for (const id of Object.keys(a.acero ?? {}).sort()) if (a.acero![id] && Object.keys(a.acero![id]!).length) acero[id] = a.acero![id]!;
   const muros: Record<string, ArmadoMuro> = {};
   for (const id of Object.keys(a.muros ?? {}).sort()) muros[id] = a.muros![id]!;
+  const zapatasCorridas: Record<string, ZapataCorrida> = {};
+  for (const id of Object.keys(a.zapatasCorridas ?? {}).sort()) zapatasCorridas[id] = a.zapatasCorridas![id]!;
   const r: ArmadoProyecto = {
     ...(base ? { base } : {}),
     ...(Object.keys(losas).length ? { losas } : {}),
@@ -285,6 +314,7 @@ export function limpiarArmado(a: ArmadoProyecto | undefined): ArmadoProyecto | u
     ...(Object.keys(zapatasCombinadas).length ? { zapatasCombinadas } : {}),
     ...(Object.keys(acero).length ? { acero } : {}),
     ...(Object.keys(muros).length ? { muros } : {}),
+    ...(Object.keys(zapatasCorridas).length ? { zapatasCorridas } : {}),
   };
   return Object.keys(r).length ? r : undefined;
 }
@@ -373,21 +403,27 @@ export function seguirAcero(a: ArmadoProyecto | undefined, renombres: ReadonlyMa
 
 /** MU3: lo mismo con el armado de los muros: el renombrado, con su nuevo id; el borrado, fuera. */
 export function seguirMuros(a: ArmadoProyecto | undefined, renombres: ReadonlyMap<string, string>, antes: ModeloFisico, despues: ModeloFisico): ArmadoProyecto | undefined {
-  if (!a?.muros) return a;
+  if (!a?.muros && !a?.zapatasCorridas) return a;
   const eran = new Set((antes.muros ?? []).map((w) => w.id));
   const son = new Set((despues.muros ?? []).map((w) => w.id));
-  const muros: Record<string, ArmadoMuro> = {};
   let cambia = false;
-  for (const [id, w] of Object.entries(a.muros)) {
-    const n = eran.has(id) ? (renombres.get(id) ?? id) : id;
-    if (n !== id) cambia = true;
-    if (eran.has(id) && !son.has(n)) {
-      cambia = true;
-      continue;
+  const seguir = <T>(de: Record<string, T> | undefined): Record<string, T> => {
+    const r: Record<string, T> = {};
+    for (const [id, w] of Object.entries(de ?? {})) {
+      const n = eran.has(id) ? (renombres.get(id) ?? id) : id;
+      if (n !== id) cambia = true;
+      if (eran.has(id) && !son.has(n)) {
+        cambia = true;
+        continue;
+      }
+      r[n] = w;
     }
-    muros[n] = w;
-  }
-  return cambia ? limpiarArmado({ ...a, muros }) : a;
+    return r;
+  };
+  const muros = seguir(a.muros);
+  // MU4: su zapata corrida, con él
+  const zapatasCorridas = seguir(a.zapatasCorridas);
+  return cambia ? limpiarArmado({ ...a, muros, zapatasCorridas }) : a;
 }
 
 /** Lo mismo con el armado de las vigas: la renombrada, con su nuevo id; la borrada, fuera. */
@@ -415,7 +451,7 @@ export function seguirVigas(a: ArmadoProyecto | undefined, renombres: ReadonlyMa
  * y el hormigón, al nuevo id de su material (sin él, si se borró: va el de la obra).
  */
 export function seguirZapatas(a: ArmadoProyecto | undefined, renombres: ReadonlyMap<string, string>, antes: ModeloFisico, despues: ModeloFisico): ArmadoProyecto | undefined {
-  if (!a?.zapatas && !a?.vigasCimentacion && !a?.zapatasCombinadas) return a;
+  if (!a?.zapatas && !a?.vigasCimentacion && !a?.zapatasCombinadas && !a?.zapatasCorridas) return a;
   const eran = new Set((antes.pilares ?? []).map((p) => p.id));
   const son = new Set((despues.pilares ?? []).map((p) => p.id));
   const eranMat = new Set(antes.materiales.map((x) => x.id));
@@ -506,5 +542,21 @@ export function seguirZapatas(a: ArmadoProyecto | undefined, renombres: Readonly
     }
     zapatasCombinadas[id] = w;
   }
-  return cambia ? limpiarArmado({ ...a, zapatas, vigasCimentacion, zapatasCombinadas }) : a;
+  // MU4: las centradoras de las zapatas corridas, al nuevo id de su pilar interior (sin las de uno borrado)
+  const zapatasCorridas: Record<string, ZapataCorrida> = {};
+  for (const [id, z] of Object.entries(a.zapatasCorridas ?? {})) {
+    if (!z || typeof z !== "object" || !z.centradoras || typeof z.centradoras !== "object") {
+      zapatasCorridas[id] = z;
+      continue;
+    }
+    const centradoras: Record<string, CentradoraCorrida> = {};
+    for (const [p, c] of Object.entries(z.centradoras)) {
+      const n = pilar(p);
+      if (n !== p) cambia = true;
+      if (n !== null) centradoras[n] = c;
+    }
+    const { centradoras: _c, ...resto } = z;
+    zapatasCorridas[id] = Object.keys(centradoras).length ? { ...resto, centradoras } : resto;
+  }
+  return cambia ? limpiarArmado({ ...a, zapatas, vigasCimentacion, zapatasCombinadas, ...(a.zapatasCorridas ? { zapatasCorridas } : {}) }) : a;
 }

@@ -17,6 +17,9 @@ import { proponerZapata } from "./armar/zapatas.ts";
 import { completa, comprobarZapata, datosZapata, descargasPorCaso, limiteDe, valorDe, type CentradoraZapata, type ComprobacionZapata, type FilaZapata, type OtroPilar } from "./comprobar/zapatas.ts";
 import { demandasZapata, pilaresConZapata, type CargaZapata, type CargasZapata, type DemandasZapata } from "./demandas/zapatas.ts";
 import { agotar, type Paso } from "./pasos.ts";
+import { armadoPropuestoCorridas, pasosCorridas, type ComprobacionCorridas, type CorridaComprobada } from "./corridas.ts";
+import type { ZapataCorrida } from "./armadoCorridas.ts";
+import type { ArmadoMuro } from "./armadoMuros.ts";
 import { comprobarVigaCimentacion, proponerVigaCimentacion, vigaCompleta, type AxilAtado, type ComprobacionVigaCimentacion, type DemandasVigaCimentacion, type FilaAtado } from "./vigasAtado.ts";
 
 /** El hormigón de una zapata sin el suyo ni el de la obra: el menor del armado (CE). */
@@ -138,6 +141,9 @@ export interface ComprobacionZapatas {
   /** ZC: las zapatas combinadas (sólo si hay alguna). */
   combinadas?: CombinadaComprobada[];
   resumenCombinadas?: { combinadas: number; cumplen: number; noCumplen: number; sinZapata: number };
+  /** MU4: las zapatas corridas de los muros con base (sólo si hay alguno). */
+  corridas?: CorridaComprobada[];
+  resumenCorridas?: ComprobacionCorridas["resumen"];
 }
 
 export interface OpcionesZapatas {
@@ -159,6 +165,10 @@ export interface OpcionesZapatas {
   combinadas?: Record<string, ZapataCombinada>;
   /** ZC-a: al proponer, unir en una combinada las aisladas propuestas que se pisan o quedan a menos de 10 cm, si están alineadas (por defecto, sí). */
   unir?: boolean;
+  /** MU4: las zapatas corridas del proyecto (`armado.zapatasCorridas`), por muro. */
+  corridas?: Record<string, ZapataCorrida>;
+  /** MU4: el armado de los muros (`armado.muros`): el arranque del muro con el par de una corrida excéntrica (MU-j). */
+  armadoMuros?: Record<string, ArmadoMuro>;
 }
 
 /** CO5-j: lo que descarga una viga centradora en su pilar interior; con `casos`, por caso base (CO5-j6). */
@@ -266,15 +276,23 @@ export function comprobarZapatas(q: Consultas, zapatas: Record<string, Zapata> |
 
 /** `comprobarZapatas`, por pasos (`pasos.ts`): avisa tras cada zapata. */
 export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | undefined, obra: ObraProyecto | undefined, op: OpcionesZapatas = {}): Generator<Paso, Respuesta<ComprobacionZapatas>> {
-  const todos = pilaresConZapata(q);
+  // MU4: las zapatas corridas de los muros, antes: los pilares que arrancan en un muro van en la suya, y sus
+  // centradoras descargan en los pilares interiores
+  const rc = yield* pasosCorridas(q, op.corridas, obra, { ...(op.ids ? { ids: op.ids } : {}), proponer: !!op.proponer && !op.soloViga, ...(op.filas ? { filas: true } : {}), ...(op.conservar ? { conservar: true } : {}), ...(op.armadoMuros ? { armadoMuros: op.armadoMuros } : {}) });
+  if (!rc.valido) return rc;
+  const enMuro = rc.valor.pilaresEnMuros;
+  const deCorridas = rc.valor.corridas.length ? { corridas: rc.valor.corridas, resumenCorridas: rc.valor.resumen } : {};
+  const todos = pilaresConZapata(q).filter((id) => !enMuro.has(id));
   // ZC-e: un pilar con combinada no lleva aislada
   const enCombinada = new Set(Object.values(op.combinadas ?? {}).flatMap((z) => z?.pilares ?? []));
   const ids = (op.ids ? todos.filter((id) => op.ids!.includes(id)) : todos).filter((id) => !enCombinada.has(id));
   const combinadasPedidas = Object.entries(op.combinadas ?? {}).filter(([id, z]) => !op.ids || op.ids.includes(id) || (z?.pilares ?? []).some((p) => op.ids!.includes(p)));
-  const diagnosticos: Diagnostico[] = [];
+  const diagnosticos: Diagnostico[] = [...rc.diagnosticos];
+  const conAislada = [...enMuro.keys()].filter((p) => zapatas?.[p]);
+  if (conAislada.length) diagnosticos.push({ codigo: "comprobacion/zapata-de-pilar-en-muro", severidad: "aviso", mensaje: `${conAislada.join(", ")} ${conAislada.length > 1 ? "arrancan" : "arranca"} en la base de un muro y ${conAislada.length > 1 ? "tienen" : "tiene"} zapata aislada en el proyecto (armado.zapatas): no se comprueba; su carga va a la zapata corrida del muro.`, ids: conAislada });
   const resumen = { zapatas: 0, cumplen: 0, noCumplen: 0, sinZapata: 0, pendientes: 0, llamadas: 0 };
   const lista: ZapataComprobada[] = [];
-  if (!ids.length && !combinadasPedidas.length) return { valido: true, valor: { zapatas: lista, resumen }, diagnosticos };
+  if (!ids.length && !combinadasPedidas.length) return { valido: true, valor: { zapatas: lista, resumen, ...deCorridas }, diagnosticos };
   const terreno = obra?.terreno;
   const armado = obra?.armado;
   const materiales = new Map(q.fisico.materiales.map((m) => [m.id, m]));
@@ -342,6 +360,12 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
       descargas.push(casos ? { ...d, casos } : d);
       const vs = Object.values(d.geo).flat();
       if (vs.length) info.push({ de: e, minima: Math.min(...vs), maxima: Math.max(...vs) });
+    }
+    // MU4: y las de las zapatas corridas de los muros
+    for (const x of rc.valor.descargas.get(id) ?? []) {
+      descargas.push({ geo: x.geo, elu: x.elu, casos: x.casos });
+      const vs = Object.values(x.geo).flat();
+      if (vs.length) info.push({ de: x.de, minima: Math.min(...vs), maxima: Math.max(...vs) });
     }
     const D = conDescargas(dz.valor, descargas);
     const previa = zapatas?.[id];
@@ -703,11 +727,9 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
     diagnosticos.push({ codigo: "comprobacion/zapatas-sin-unir", severidad: "aviso", mensaje: `Las zapatas de ${sinUnir.map((g) => g.join(", ")).join("; ")} se pisan y no se unen en una combinada: sus pilares no están alineados (como mucho ${15}°), llevan vigas centradoras, tienen un lindero que no es el de un extremo o la combinada no tiene propuesta. Hace falta una losa o colocarlas a mano.`, ids: [...new Set(sinUnir.flat())] });
   if (combinadas.length)
     diagnosticos.push({ codigo: "comprobacion/combinadas-hipotesis", severidad: "info", mensaje: "Las zapatas combinadas se comprueban rígidas, con la presión lineal del terreno bajo ellas (hace falta que no despeguen en ELU y que su rigidez frente al terreno lo permita, ACI 336.2R): a lo largo como una viga sobre sus pilares, a lo ancho como una banda de ancho c + h bajo cada pilar que vuela desde sus caras, y el punzonamiento de cada pilar. Están fuera del modelo de cálculo, como las aisladas." });
-  const muros = q.objetosReaccion().filter((o) => o.tipo === "muro").map((o) => o.id);
-  if (muros.length && !op.ids) diagnosticos.push({ codigo: "comprobacion/muros-sin-cimentacion", severidad: "info", mensaje: `La cimentación de los muros (${muros.join(", ")}) no se comprueba: una zapata corrida no es de esta fase.`, ids: muros });
   const resumenVigas = { vigas: vigas.length, centradoras: vigas.filter((v) => v.tipo === "centradora").length, cumplen: vigas.filter((v) => v.cumple).length, noCumplen: vigas.filter((v) => !v.cumple).length, sinViga: sinViga.length };
   const resumenCombinadas = { combinadas: combinadas.length, cumplen: combinadas.filter((z) => z.cumple).length, noCumplen: combinadas.filter((z) => !z.cumple).length, sinZapata: combinadas.filter((z) => z.origen === "sin-zapata").length };
-  return { valido: true, valor: { zapatas: lista, resumen, ...(vigas.length ? { vigas, resumenVigas } : {}), ...(combinadas.length ? { combinadas, resumenCombinadas } : {}) }, diagnosticos };
+  return { valido: true, valor: { zapatas: lista, resumen, ...(vigas.length ? { vigas, resumenVigas } : {}), ...(combinadas.length ? { combinadas, resumenCombinadas } : {}), ...deCorridas }, diagnosticos };
 }
 
 /**
@@ -811,4 +833,9 @@ function separacionPoligonos(a: readonly (readonly [number, number])[], b: reado
   let m = Infinity;
   for (const [P, Q] of [[a, b], [b, a]] as const) for (const p of P) for (let i = 0; i < Q.length; i++) m = Math.min(m, aSeg(p, Q[i]!, Q[(i + 1) % Q.length]!));
   return m;
+}
+
+/** MU4: el bloque `armado.zapatasCorridas` con lo propuesto. */
+export function armadoPropuestoZapatasCorridas(c: ComprobacionZapatas, previo: Record<string, ZapataCorrida> | undefined): Record<string, ZapataCorrida> {
+  return armadoPropuestoCorridas({ corridas: c.corridas ?? [], resumen: { corridas: 0, cumplen: 0, noCumplen: 0, sinZapata: 0 }, descargas: new Map(), pilaresEnMuros: new Map() }, previo);
 }

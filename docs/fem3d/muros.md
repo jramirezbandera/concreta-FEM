@@ -1,6 +1,6 @@
 # Fase MU: los muros, de los menús a su cimentación
 
-Plan del 2026-12-05, a petición del usuario: «a los muros en general hay que darle una vuelta a sus menús, a su lectura de resultados y su cimentación». Va antes que el acero, los micropilotes y la madera (decisión del usuario, el mismo día). Estado: **plan, con lo medido (§3); MU-a…MU-k decididas por el usuario el 2026-12-05 como se recomendaban (§5); MU1 y MU2 hechos el mismo día (§8, §9); MU3, también (§10).**
+Plan del 2026-12-05, a petición del usuario: «a los muros en general hay que darle una vuelta a sus menús, a su lectura de resultados y su cimentación». Va antes que el acero, los micropilotes y la madera (decisión del usuario, el mismo día). Estado: **plan, con lo medido (§3); MU-a…MU-k decididas por el usuario el 2026-12-05 como se recomendaban (§5); MU1 y MU2 hechos el mismo día (§8, §9); MU3, también (§10); MU4, el 2026-12-12 (§11).**
 
 ## 1. Qué se pide
 
@@ -350,3 +350,149 @@ El modelo no cambia (criterio 1): lo nuevo lee los resultados y el armado, que v
   - **MU3-g:** el machón con bw = t, d = 0,8·L, ρl de la vertical de las dos caras y la horizontal de las dos caras como cercos; la regla de los pilares (VRd = máx(VRd,c, mín(VRd,s, VRd,max))); su flexión en el plano no se comprueba aparte (la llevan las franjas verticales con su n);
   - **MU3-h:** las tablas (base Ø10 a Ø20 a 100–300 mm; refuerzos Ø10 a Ø25 a la separación de la base o a la mitad) y el alargamiento de los refuerzos (el canto más lb,rqd).
 - **Queda:** el recubrimiento de los muros en contacto con el terreno (hoy, el de la obra: 30 mm por defecto); la app y el informe (MU5); la zapata corrida (MU4); la sombra (MU6). Los bancos de Chrome no se han pasado.
+
+## 11. MU4 hecho: la zapata corrida (2026-12-12)
+
+Pasan los criterios 4 y 5 en lo de la zapata corrida. El modelo no cambia: sin `armado.zapatasCorridas` y sin muros con base, lo de antes. Falta la app y el informe (MU5) y la sombra (MU6). Los bancos de Chrome y las pruebas de `app/` no se han pasado.
+
+### 11.1 El dato
+
+`armado.zapatasCorridas.<muro>` (`src/comprobaciones/armadoCorridas.ts`), fuera del modelo y de la huella, como las aisladas (MU-h):
+
+```
+{ vueloIzquierda?, vueloDerecha?, h?, lindero?, reparto?, centradoras?, tramos?, material?, tierras?,
+  inferior?: { transversal: { diametro, separacion }, longitudinal } }
+```
+
+- **No es centrada por definición** (a petición del usuario al empezar: «pueden tener puntera y talón, o sólo talón en medianería»): **un vuelo a cada lado del muro**, medido desde su cara. Izquierda y derecha, las del muro mirando de su primer punto al segundo, como sus empujes y su armado.
+- `lindero`: el lado de la medianería (`"izquierda"` o `"derecha"`); ese vuelo es 0 y la zapata queda enrasada con la cara del muro.
+- `tramos`: los vuelos de un tramo (desde 1) que no son los generales (MU-k: un ancho por tramo); el canto, uno por muro.
+- `tierras`: m sobre la zapata, o una altura a cada lado.
+- Se valida en `fem validar` (`armado/zapata-corrida`) y sigue a su muro y a los pilares de sus centradoras al renombrar o borrar.
+
+### 11.2 Las demandas (`demandasCorrida`, `src/comprobaciones/corridas.ts`)
+
+- El perfil de la base de MU2 (`Consultas.perfilBaseMuro`), **por ventanas de 1 m cada 0,25 m** (MU-i), en todas las combinaciones GEO (terreno) y ELU (hormigón), por `Consultas` (con el sismo, los signos pésimos de N, M y H). Por metro y en los ejes del tramo: N > 0 comprime; M > 0 lleva la resultante hacia la derecha; H > 0, hacia la derecha. A la cara inferior de la zapata, M + h·H, caso a caso antes de combinar.
+- **Los pilares que arrancan en la base de un muro** (`Consultas.pilaresEnBaseMuro`, nuevo) van en la corrida: su reacción se suma en 0,30 m alrededor de su eje, y **no llevan zapata aislada** (aviso `comprobacion/pilares-en-muro`; si el proyecto les da una, `comprobacion/zapata-de-pilar-en-muro`). Su nudo de base es otro que el del muro en ese punto (los dos están coartados), así que no hay doble conteo.
+- Una ventana entera en un hueco que llega a la base (una puerta) no carga: la zapata pasa por debajo como viga entre las jambas.
+
+### 11.3 Cómo se equilibra, por tramo
+
+| Modo | Cuándo | El terreno | Lo que falta |
+|---|---|---|---|
+| `lineal` | Sin lindero, o con `reparto: "lineal"` | Presión trapecial o triangular; N/(B − 2e) ≤ σadm | Nada: la zapata sola |
+| `uniforme` (MU-j) | Con lindero, por defecto | Presión uniforme, N/B | El par N·yc − H·h va al **arranque del muro** (se comprueba con `armado.muros`: sin él, pendiente) y a un **tirante en el forjado** que lo sujeta (se informa, kN/m; sin forjado, pendiente). El deslizamiento, con esa fuerza de más |
+| `centradoras` | Con `centradoras` | Uniforme, con N + Q | Vigas perpendiculares al muro hasta un pilar interior |
+
+- **Vuelco y deslizamiento:** comprobados si nada sujeta el muro; informativos si lo sujeta un forjado (MU-j), salvo el deslizamiento del modo uniforme.
+- **Las centradoras** (la respuesta a «qué pasa con las vigas centradoras»): cada una equilibra el trozo de muro hasta la mitad de la distancia a la siguiente. Con N, M y H de ese trozo, Q = (N·|yc| − M)/(ℓ − |yc|) (M, el de la cara inferior hacia el pilar interior), por caso base y combinado después (lineal, como CO5-j6; con el sismo, una amplitud). La zapata recibe N + Q/L; la viga lleva Q de cortante y Q·(ℓ − cara) de momento en la cara de la zapata y se comprueba y se propone con `vigasAtado.ts`, como las de las aisladas; **la zapata del pilar interior se comprueba además con lo que le descargan** (`descargas`, de `<muro>`). Van en el dato de la corrida, no en `armado.vigasCimentacion` (esas unen dos pilares).
+
+### 11.4 El hormigón, por metro
+
+- Cada vuelo: rígido (v ≤ 2h), biela y tirante, Td = R·(x − 0,25·t)/(0,85·d); flexible, flexión en la sección a 0,15·t dentro de la cara y cortante a un canto útil.
+- La cara superior del vuelo que despega, con su peso y sus tierras, frente a fctd·h²/6 (no se propone armadura superior).
+- Bajo un hueco que llega a la base: p·L²/12 abajo con la longitudinal y p·L²/24 arriba en masa.
+- Cuantías mínimas, separación ≤ 300 mm y el anclaje de la transversal (informativo: recta o con patilla).
+- **Proponer** (`proponerCorrida`): por canto de la tabla de las aisladas, el menor vuelo de cada tramo con el que el terreno cumple (de 0,15 m, 0,30 con lindero, cada 5 cm; iguales a los dos lados sin lindero), rígida si la obra las pide, y la parrilla de la tabla. **El lindero, el reparto y las centradoras no se proponen:** son del ingeniero.
+
+### 11.5 CLI, MCP y skill
+
+`fem comprobar` y `fem armar` dan `zapatasCorridas` y `resumen.zapatasCorridas` con `--tipo zapatas` (o con el muro entre las piezas); `--escribir` guarda `armado.zapatasCorridas`. El aviso `comprobacion/muros-sin-cimentacion` desaparece. La skill y el MCP lo cuentan.
+
+### 11.6 Validación
+
+- **Oráculo independiente** (`validacion/mu/oraculo_corrida.py`, Python sin dependencias, 10 casos: trapecial, triangular a los dos lados, flexible, puntera y talón con tierras a un lado, medianera lineal y uniforme a los dos lados, centradora a los dos lados): la presión a 1e-6, el vuelco y el deslizamiento a 1e-9, cada vuelo (tirante, flexión, cortante, integrando la presión en rebanadas) a ≤ 1 %, el arranque N·yc − H·h y el tirante del forjado a 1e-9, y Q a 1e-9 (`corridas.test.ts`).
+- **Las demandas:** en el muro suelto, la suma es la carga (1e-9) y el viento da H = w y M = w·H hacia la derecha; con un pilar en el muro, la suma es la reacción total (1e-8).
+- **En un modelo:** lo propuesto cumple y con 5 cm menos de vuelo, no; escrito en el proyecto, las mismas filas; la medianera con sus tres modos; las descargas llegan a la zapata del pilar interior.
+- **Referencia congelada** (`congelado-mu4.test.ts`, `validacion/mu/congelarCorridas.ts`): siete modelos, Bun y Node a 1e-6.
+- Siguen en verde las referencias de CO5, las de la zapata combinada y las centradoras, el visor y la CLI.
+
+### 11.7 Medido (`validacion/mu/out_corrida.txt`, `out_tiempos-mu4.txt`, en Bun)
+
+| Modelo | Propuesto | Proponer |
+|---|---|---|
+| Muro suelto de 8 m (122 kN/m, viento) | 0,35 + 0,35 × 0,40, Ø12/175 | 0,03 s |
+| Medianera, uniforme | 0,00 + 0,30 × 0,40; tirante del forjado, 6 kN/m | 0,1 s |
+| Medianera, lineal | 0,00 + 1,10 × 0,55, Ø16/275 | 0,1 s |
+| Medianera, tres centradoras de 6 m | 0,00 + 0,30 × 0,40; vigas de 40 × 40 con Md 34–66 kN·m; descargan 4–8 kN | 0,05 s |
+| Muestrario, sótano M1 (σadm 200) | B de 1,40 a 1,70 m según el tramo, × 0,40 | 1,6 s los dos muros |
+| Muestrario, núcleo M2 | B de 0,75 a 0,85 m × 0,40; la puerta, 0,32 | |
+
+La medianera dice lo que cuesta cada modo: con el reparto lineal la zapata pide 3,7 veces el vuelo del uniforme.
+
+### 11.8 Hallazgos
+
+- **MU4-1: con el sismo del programa, el muro tira de su zapata en alguna ventana de 1 m.** N y el sismo van con sus signos pésimos ventana a ventana. En el núcleo de la app, hasta 8 kN/m de tracción en 13 de 76 ventanas; en el muestrario de la app (Granada), hasta 67 kN/m en las esquinas del sótano y hasta 313 kN/m en el núcleo de 3 m. Al principio quedaba pendiente y sin propuesta; desde MU4-g (§11.11) vale la tracción que tapa el peso.
+- **MU4-2:** antes de cortar la búsqueda con MU4-1 y de guardar lo combinado por ventana y canto, proponer el núcleo con sismo tardaba 15 min (una partición modo a modo por ventana, combinación y vuelo probado); ahora, 0,3 s.
+- **MU4-3:** en los casos de la imperfección, la fuerza θ·P de los propios nudos de la base va directa al apoyo y no pasa por el corte del muro: el H del perfil queda un 0,6 % por debajo de la reacción. Sin corregir.
+- **MU4-4:** el nudo de base de un pilar que arranca en un muro con base no es el del muro (los dos coartados, sin enlace): su reacción no estaba en el perfil del muro.
+
+### 11.9 Decisiones de Claude, por confirmar por el usuario
+
+- **MU4-a:** el dato, con un vuelo por lado y `lindero` (y no «centrada / medianera» con un ancho);
+- **MU4-b:** con lindero, por defecto el reparto uniforme de MU-j; el lineal y las centradoras, a elegir;
+- **MU4-c:** las centradoras de una corrida, en su dato, cada una con el trozo de muro hasta la mitad de la distancia a la siguiente; **la torsión con la que el par de ese trozo llega a la viga a lo largo del muro y de la zapata no se comprueba** (fila informativa con su valor);
+- **MU4-d:** el forjado que hace de tirante y su unión con el muro no se comprueban (sólo se da la fuerza);
+- **MU4-e:** un pilar que arranca en la base de un muro va en la corrida, repartido en 0,30 m, sin zapata propia y sin comprobar su punzonamiento;
+- **MU4-f:** los vuelos propuestos, iguales a los dos lados sin lindero (no se propone una puntera distinta del talón aunque el momento tenga un sentido dominante), de 0,15 m como mínimo; sin armadura superior;
+- **MU4-g, qué hacer cuando el muro tira en una ventana (MU4-1): decidida por el usuario el 2026-12-12, la (b),** admitir la tracción que tape el peso de la zapata y sus tierras, con el contacto comprobado con N + W (§11.11). Queda la (c) para la sombra: con sismo, el tramo entero como sólido rígido a lo largo (el muro es una viga de gran canto que reparte).
+
+### 11.11 MU4-g hecha: el muro que tira de su zapata (2026-12-12)
+
+- **Terreno** (fila `T<i>:levantamiento`, con GEO): γ·T ≤ 0,9·W, con T la tracción de la ventana, W el peso de la zapata y de sus tierras y γ = 1,8 (1,2 con sismo), los coeficientes de estabilidad del DB SE-C (tabla 2.1). Si N + W > 0, la presión, el vuelco y el deslizamiento se comprueban con N + W, como siempre.
+- **Hormigón** (ELU): con el muro tirando no hay presión neta que arme la cara inferior; del lado seguro, cada vuelo cuelga del muro con su peso y sus tierras (×1,35) frente a fctd·h²/6. Y con poco axil, cuando la resultante de lo que da el muro sale de la zapata pero con su peso no, los vuelos se arman con la presión total, sin descontar el peso.
+- **Lo que no se comprueba:** el anclaje de las esperas del muro en la zapata con esa tracción (fila informativa `T<i>:arranque-traccion`, con su valor).
+- **Proponer:** el vuelo de cada tramo, por bisección en la rejilla de 5 cm (uno a uno si no es monótono: la excéntrica con reparto uniforme); un canto con el que la zapata ya no es rígida se descarta sin comprobarlo entero.
+- **Validado:** dos casos nuevos en el oráculo (uno que el peso tapa y otro que no) y la referencia congelada, regenerada a sabiendas: sólo cambia `nucleo-sismo`.
+- **Resultado:**
+  - el núcleo de la app con sismo: B de 1,05 a 1,35 m × 0,40 (levantamiento 0,46–0,81), en 0,8 s; antes, sin propuesta;
+  - el sótano del muestrario de la app (67 kN/m en las esquinas): cumple con 0,85 + 0,85 × 0,95 y B de hasta 3,80 m en dos tramos, en 15 s: **es lastre, no una zapata razonable**; la solución de verdad es la (c) o una cimentación común;
+  - su núcleo de 3 m (313 kN/m): sin propuesta, y lo dice.
+- **Por confirmar por el usuario:** los coeficientes 1,8 / 1,2 y 0,9, y los vuelos colgando con 1,35.
+
+### 11.12 Decisiones del usuario del 2026-12-12 y lo hecho con ellas
+
+**MU4-a…MU4-e, confirmadas** como estaban (la torsión hasta la centradora, antes de la sombra; el reparto de un pilar en el muro, mejora pendiente). Tres cambios:
+
+- **MU4-f, la puntera distinta del talón.** Sin lindero se buscan las dos: los vuelos iguales y, desde ellos, llevando vuelo de un lado al otro mientras baje el mayor aprovechamiento del terreno y quitando de 5 en 5 cm del lado que lo admita. Se propone la asimétrica sólo si ahorra al menos un 5 % de hormigón (`AHORRO_ASIMETRICA`). El muro suelto con viento hacia un lado: 0,25 + 0,35 en vez de 0,35 + 0,35 (−10 %). **El sótano del muestrario: anchos de 1,00 a 1,20 m en vez de 1,40 a 1,70 (−29 %),** con 0,55–0,75 m hacia el interior y 0,15 hacia el terreno. Con viento o sismo en los dos sentidos sale la de vuelos iguales.
+- **MU4-g, los coeficientes:** 1,8 y 1,2 con 0,9, confirmados; los vuelos que cuelgan, con 1,35 en situación persistente y **1,0 en la sísmica y la accidental**.
+- **MU4-g, el tramo entero como sólido rígido** (sustituye al levantamiento ventana a ventana de §11.11). Una ventana en la que el muro tira no se comprueba sola: el muro reparte a lo largo como viga de gran canto. En los tramos con alguna ventana así, con GEO y con lo del tramo entero (`TramoCorrida.entero`: N, M a través, H y ML, el momento de N a lo largo respecto al centro del tramo; con el sismo, sus signos pésimos):
+  - `T<i>:levantamiento`: γ·T ≤ 0,9·W si el tramo entero tira;
+  - `T<i>:solido-vuelco`: 4·eL/L, con eL = ML/(N + W);
+  - `T<i>:solido-presion`: (N + W)/((L − 2·eL)·(B − 2·eB)) ≤ σadm.
+
+  Las ventanas con compresión se siguen comprobando una a una. Si el tramo entero tira, lo que cumple es lastre y sale el aviso `comprobacion/zapata-corrida-lastre`.
+- **Validado:** cinco sólidos en el oráculo de Python (comprimidos con momento a lo largo, con y sin sismo; el tramo que tira, tapado y no) a 1e-9 y 1e-6; el 1,35/1,0; lo propuesto asimétrico cumple, con 5 cm menos en cualquiera de los dos lados no, y ahorra al menos el 5 % frente a los iguales. Referencia congelada regenerada a sabiendas (cambian el muro suelto, el muestrario y el núcleo con sismo).
+- **Con el sismo del programa, ahora:**
+
+  | Muro | Antes (lastre por ventana) | Ahora |
+  |---|---|---|
+  | Núcleo de la app | B 1,05–1,35 m × 0,40 | vuelos de 0,40 × 0,40 |
+  | Sótano del muestrario de la app | B hasta 3,80 m × 0,95 | B de 1,80 a 2,80 m × 0,65, en 17 s |
+  | Núcleo de 3 m del muestrario de la app | sin propuesta | cumple sólo como lastre (B hasta 7,45 m × 1,85), con el aviso |
+
+- **MU4-5, lo que sigue siendo conservador:** en el sótano con sismo mandan ventanas con poco axil de compresión y el momento a través pésimo (N − A y M + A a la vez, que no son concomitantes): e = M/N grande y B − 2e pequeño. Sin sismo el mismo sótano pide de 1,00 a 1,20 m. Y un núcleo corto trabaja entero (sus tres tramos juntos), no tramo a tramo: le hace falta una cimentación común, que no está hecha.
+
+### 11.13 El sótano con sismo y la zapata común de un núcleo (2026-12-13)
+
+De los dos pendientes de §11.12, a petición del usuario.
+
+**MU4-h, los pares concomitantes con el sismo.** Con el sismo del programa, cada ventana tomaba a la vez el axil mínimo (N − A_N) y el momento pésimo (M + A_M), que no son simultáneos. Ahora las combinaciones con sismo de una ventana (N, M) y de un tramo entero (N, M a lo largo) se prueban en los ocho vértices de un octógono: además de los cuatro del rectángulo recortados, la amplitud de a/A_a ± b/A_b, que sale de `q.sup.partir` como cualquier otra variable (nadie aplica factores a mano). Es exacto para dos variables con la misma regla de combinación de los modos y nunca da menos que la pareja real.
+
+- **De paso, el tramo entero cuenta el cortante en el plano por el canto** (`TramoCorrida.entero`, de [N, M, H, ML] a [N, M, H, ML, HL]; el momento a lo largo en la cara inferior es ML + h·HL). Faltaba, del lado inseguro: en `nucleo-sismo`, el vuelco del tramo entero sube de 0,44–0,68 a 0,57–0,94 (sigue cumpliendo).
+- **Lo medido en el sótano del muestrario de la app (M1, con sismo):** el octógono baja el vuelo que manda sólo 5 cm (de 0,80 a 0,75 m); la propuesta queda en B de 1,70 a 2,80 m × 0,65 (antes, de 1,80 a 2,80). **No era la concomitancia.** La amplitud sísmica del momento es pequeña (T3, GEO-SIS-37: M = −22 ± 3 kN·m/m); lo que manda es que junto a las esquinas el axil casi se anula con el sismo (63 ± 62 y 66 ± 38 kN/m) mientras el momento del empuje de tierras con la base empotrada (M ≈ −25 kN·m/m, H ≈ −46 kN/m) sigue entero: e = (M + h·H)/N se dispara. El tramo como sólido rígido pide lo mismo (1,0–1,2 m de vuelo), y repartir N a lo largo como sólido rígido en las ventanas se probó y no mejoraba (revertido).
+- **Lo que de verdad lo bajaría es una decisión de modelo, por decidir por el usuario (MU4-i):** en un muro de sótano sujeto arriba por un forjado, el momento de la base es de compatibilidad (sale de suponer la base empotrada); con la zapata girando un poco, se va al muro y al forjado. Opciones: (a) dejarlo, del lado seguro; (b) en los muros sujetos por un forjado, comprobar la zapata con la base articulada (sin M; H sigue) y avisar de que el muro se arme con el vano biapoyado, que hoy no se calcula; (c) dar la base articulada en el modelo (`base` del muro), que ya se puede y es lo coherente. Recomendada: (c), con un aviso que lo sugiera cuando el sismo dobla el ancho.
+- **MU4-i, decidida por el usuario el 2026-12-13: (c), la base articulada en el modelo, con un aviso.** El programa no cambia la base de nadie. Aviso `comprobacion/zapata-corrida-base-empotrada` cuando un muro con la base empotrada (lo de por defecto) y sujeto arriba por un forjado tiene una zapata sin lindero ni centradoras con la resultante a B/4 o más del centro en alguna ventana (su fila `T<i>:vuelco`, que con el forjado es informativa, ≥ 1: el momento de la base se come la mitad del ancho o más). **Medido:** el sótano del muestrario de la app con sismo, con `"base": "articulado"` en M1, de B = 1,70–2,80 m × 0,65 a 1,00–1,60 × 0,40, y sin el aviso; el muro se calcula y se arma entonces con su vano entre la zapata y el forjado. Sale también en el núcleo de la app (zapatas de 0,95–1,05 m). Prueba en `corridas.test.ts` (la medianera con empuje: empotrada avisa; articulada, no, y sale más estrecha). **El muestrario de la app, con la base de M1 articulada** (decisión del usuario; `scripts/ejemplos-app.ts`; `ejemplos/muestrario`, el de las pruebas, no se toca): valida, calcula y se revisa; sus zapatas corridas, 1,00–1,60 m × 0,40 sin el aviso; el muro cumple con lo propuesto con la misma parrilla (Ø10/250 vertical, Ø10/150 horizontal) y 11 refuerzos en vez de 17; la común de su núcleo pasa a 6,35 × 6,35 × 1,00 (las reacciones se mueven).
+
+**La zapata común de un muro que encierra un recinto** (`armado.zapatasCorridas.<muro>.comun = { vuelo }`, con `h`, `inferior` y `superior`; `src/comprobaciones/corridaComun.ts`). Un núcleo corto trabaja entero: sus tramos, uno a uno, tiran de su zapata. La común es una losa rectangular bajo todo el muro: la envolvente de sus tramos según el primero, más el vuelo.
+
+- **Terreno, como sólido rígido** con la resultante de todo el muro en el centro de la losa ([N, Qu, Qn, Hu, Hn] por caso base, de los `entero` de sus tramos; los momentos en la cara inferior, con h·H): levantamiento (γ·T ≤ 0,9·W), vuelco en las dos direcciones (4e/L), presión sobre el área equivalente (Lu − 2eu)·(Ln − 2en) y deslizamiento. Con sismo, los pares concomitantes de MU4-h.
+- **Hormigón, con la presión de cálculo uniforme sobre el área equivalente:** el vuelo (rígido, biela y tirante; flexible, flexión y cortante), y entre los muros una franja biapoyada de la luz libre (q·l²/8 con la `superior`, o en masa con fctd si no la lleva; cortante a un canto útil), cuantías y separaciones. Una fila informativa (`comun:predimensionado`) dice que es un predimensionado.
+- **Se propone sola** si el muro tiene 3 tramos o más que encierran un recinto de hasta 4 m de luz libre (`LUZ_COMUN_PROPUESTA`: un núcleo; más allá es una losa de cimentación, que va en el modelo), sin lindero, centradoras, reparto ni tramos escritos, cuando tramo a tramo no hay propuesta o el tramo trabaja como sólido rígido y la común gasta menos hormigón. Aviso `comprobacion/zapata-comun-propuesta`. Escrita a mano se comprueba con cualquier luz.
+- **Resultado:** el núcleo de 3 m del muestrario de la app (M2, con sismo), de lastre de hasta 7,45 m × 1,85 a una losa de 5,95 × 5,95 × 1,10 (vuelo 1,35; inf. Ø20/200, sup. Ø16/300), que cumple, en 7 s. El núcleo en U de 3 × 3 × 9 m con viento (`nucleoU`), 4,65 × 4,65 × 0,95.
+- **Validación:** el oráculo de Python (`oraculo_corrida.py`, cinco casos de común: gravedad, viento, sismo, flexible y que tira; geometría, resultante y filas a 1e-6 y 1 %), el núcleo en U en `corridas.test.ts` (la resultante en el centro es la suma de las reacciones del muro; tramo a tramo con medio metro de vuelo vuelca; la propuesta cumple y, escrita, da las mismas filas) y la referencia congelada (`nucleo-comun`, nuevo; `nucleo-sismo`, regenerado a sabiendas por MU4-h y HL; los otros seis, idénticos).
+- **Decisiones de Claude, por confirmar por el usuario (MU4-j):** la presión uniforme sobre el área equivalente para el hormigón; la franja biapoyada q·l²/8 entre muros (sin placa en dos direcciones); sólo rectangular y según el primer tramo; los 4 m; que se proponga sola. **No se comprueba:** el punzonamiento ni la losa como placa (para eso, la losa de cimentación del modelo), ni el anclaje de las esperas.
+
+### 11.10 Queda
+
+La app (dibujo, ficha y Comprobación · Zapatas) y el informe (MU5); el recubrimiento contra el terreno; la armadura superior; el punzonamiento de un pilar en el muro; la zapata corrida bajo dos muros que se cruzan (hoy cada uno la suya, solapadas en la esquina); la sombra (MU6).

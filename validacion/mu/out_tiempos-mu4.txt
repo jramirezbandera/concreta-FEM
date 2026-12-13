@@ -1,0 +1,8 @@
+muro-suelto: 1 muros, 29 ventanas · demandas 0.03 s · proponer 0.03 s · comprobar 0.00 s · M: izq. 0,25 + der. 0,35 × 0,40 · transv. Ø12/175, long. Ø12/300 (45 probadas)
+muro-con-pilar: 1 muros, 29 ventanas · demandas 0.02 s · proponer 0.02 s · comprobar 0.00 s · M: izq. 0,70 + der. 0,70 × 0,40 · transv. Ø16/275, long. Ø12/300 (44 probadas)
+medianera-uniforme: 1 muros, 29 ventanas · demandas 0.03 s · proponer 0.11 s · comprobar 0.02 s · M: izq. 0,00 + der. 0,30 × 0,40 · transv. Ø12/175, long. Ø12/300 (8 probadas)
+medianera-lineal: 1 muros, 29 ventanas · demandas 0.01 s · proponer 0.01 s · comprobar 0.00 s · M: izq. 0,00 + der. 1,10 × 0,55 · transv. Ø16/275, long. Ø12/225 (44 probadas)
+medianera-centradoras: 1 muros, 29 ventanas · demandas 0.01 s · proponer 0.05 s · comprobar 0.00 s · M: izq. 0,00 + der. 0,30 × 0,40 · transv. Ø12/175, long. Ø12/300 · 3 centradoras (8 probadas)
+nucleo-comun: 1 muros, 27 ventanas · demandas 0.01 s · proponer 0.17 s · comprobar 0.00 s · U: común, vuelo 0,70 × 0,95 · inf. Ø20/250 y Ø20/250 · sup. Ø20/250 (1818 probadas)
+muestrario: 2 muros, 247 ventanas · demandas 0.27 s · proponer 1.25 s · comprobar 0.06 s · M1: izq. 0,60 + der. 0,15 × 0,40 · transv. Ø12/175, long. Ø12/300 · 4 tramos con sus vuelos (248 probadas); M2: izq. 0,30 + der. 0,30 × 0,40 · transv. Ø12/175, long. Ø12/300 · 3 tramos con sus vuelos (85 probadas)
+nucleo-sismo: 1 muros, 76 ventanas · demandas 0.09 s · proponer 2.41 s · comprobar 0.12 s · NUCLEO: izq. 0,40 + der. 0,40 × 0,40 · transv. Ø12/175, long. Ø12/300 · 4 tramos con sus vuelos (130 probadas)

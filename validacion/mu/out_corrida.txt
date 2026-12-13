@@ -1,0 +1,248 @@
+== muro suelto: por metro, N = 122.5; con el viento, H = 5 y M = 15 (hacia la derecha)
+  ventana 0.00–1.00: G [N, M, H] = 136.597, 0.000, 0.000 · W = 0.000, 13.932, 3.261
+  ventana 3.50–4.50: G [N, M, H] = 116.202, 0.000, 0.000 · W = 0.000, 15.298, 5.176
+  ventana 7.00–8.00: G [N, M, H] = 136.597, 0.000, 0.000 · W = 0.000, 13.932, 3.261
+
+== muro suelto, centrada (reparto lineal) (0.0 s)
+  M: propuesto · izq. 0,25 + der. 0,35 × 0,40 · transv. Ø12/175, long. Ø12/300 · cumple=true · manda T1:presion 0.930 · probados 45
+    T1: 8.00 m, B = 0.90 (izq 0.25, der 0.35), lineal
+    ok        0.416  T1:vuelco  e = 0,09 m / B/4 = 0,23 m  [GEO-2]
+    ok        0.930  T1:presion  186,0 kPa / 200,0 kPa  [GEO-2]
+    ok        0.154  T1:deslizamiento  H = 6,8 kN/m / μ·N/1,5 = 44,4 kN/m  [GEO-2]
+    ok        0.166  T1:tirante-izquierda  Td = 46,7 kN/m / As·fyd = 281,0 kN/m  [ELU-PT-3]
+    ok        0.317  T1:tirante-derecha  Td = 89,1 kN/m / As·fyd = 281,0 kN/m  [ELU-PT-8]
+    ok        0.013  T1:traccion-superior  MEd = 0,4 kN·m/m / fctd·h²/6 = 31,9 kN·m/m  [ELU-PT-16]
+    ok        0.911  cuantia-min-transversal  589 mm²/m / 646 mm²/m  []
+    ok        0.955  cuantia-min-longitudinal  360 mm²/m / 377 mm²/m  []
+    ok        0.583  separacion-transversal  175 mm / 300 mm  []
+    ok        1.000  separacion-longitudinal  300 mm / 300 mm  []
+    warn      1.092  anclaje-transversal  lbd = 442 mm / disp. = 405 mm  []
+  [info] comprobacion/corridas-hipotesis: Las zapatas corridas no están en el modelo de cálculo (la base del muro sigue empotrada): se comprueban por metro con lo que el muro da en su base, en ventanas de 1 m. Con la resultante fuera de su ce
+
+== medianera, reparto uniforme (MU-j) (0.3 s)
+  M: propuesto · izq. 0,00 + der. 0,30 × 0,40 · transv. Ø12/175, long. Ø12/300 · cumple=false · manda T1:deslizamiento 0.726 · probados 8
+    T1: 8.00 m, B = 0.60 (izq 0.00, der 0.30), uniforme
+    tirante del forjado: 6.0 kN/m (ELU-PT-6)
+    PENDIENTE: el muro no tiene armado (armado.muros.M): su arranque con el par de la zapata excéntrica no se comprueba
+    ok        0.543  T1:presion  108,5 kPa / 200,0 kPa  [GEO-2]
+    ok        0.726  T1:deslizamiento  H = 15,7 kN/m / μ·N/1,5 = 21,7 kN/m  [GEO-2]
+    ok        0.112  T1:tirante-derecha  Td = 31,6 kN/m / As·fyd = 281,0 kN/m  [ELU-PT-7]
+    ok        0.911  cuantia-min-transversal  589 mm²/m / 646 mm²/m  []
+    ok        0.955  cuantia-min-longitudinal  360 mm²/m / 377 mm²/m  []
+    ok        0.583  separacion-transversal  175 mm / 300 mm  []
+    ok        1.000  separacion-longitudinal  300 mm / 300 mm  []
+    warn      1.245  anclaje-transversal  lbd = 442 mm / disp. = 355 mm  []
+    neutral   0.000  tirante-forjado  T = 6,0 kN/m /   [ELU-PT-6]
+  zapata P1: 1,80 × 1,80 × 0,40 · inf. x Ø12/175, y Ø12/175 cumple=true 
+  zapata P2: 1,40 × 1,40 × 0,40 · inf. x Ø12/175, y Ø12/175 cumple=true 
+  zapata P3: 1,80 × 1,80 × 0,40 · inf. x Ø12/175, y Ø12/175 cumple=true 
+  [info] comprobacion/corridas-hipotesis: Las zapatas corridas no están en el modelo de cálculo (la base del muro sigue empotrada): se comprueban por metro con lo que el muro da en su base, en ventanas de 1 m. Con la resultante fuera de su ce
+  [aviso] comprobacion/zapatas-por-defecto: Las zapatas se comprueban con valores por defecto de lo que no está en la obra: las tierras sobre las zapatas (ninguna), el recubrimiento de sus parrillas (50 mm) (obra.terreno, obra.armado).
+
+== medianera, reparto lineal (0.1 s)
+  M: propuesto · izq. 0,00 + der. 1,10 × 0,55 · transv. Ø16/275, long. Ø12/225 · cumple=true · manda T1:presion 0.997 · probados 44
+    T1: 8.00 m, B = 1.40 (izq 0.00, der 1.10), lineal
+    neutral   1.439  T1:vuelco  e = 0,50 m / B/4 = 0,35 m  [GEO-2]
+    ok        0.997  T1:presion  199,4 kPa / 200,0 kPa  [GEO-2]
+    neutral   0.444  T1:deslizamiento  H = 11,6 kN/m / μ·N/1,5 = 26,1 kN/m  [GEO-2]
+    ok        0.000  T1:tirante-derecha  Td = 0,0 kN/m / As·fyd = 317,9 kN/m  [ELU-PT-1]
+    ok        0.186  T1:traccion-superior  MEd = 11,2 kN·m/m / fctd·h²/6 = 60,2 kN·m/m  [ELU-PT-1]
+    ok        0.969  cuantia-min-transversal  708 mm²/m / 731 mm²/m  []
+    ok        0.985  cuantia-min-longitudinal  495 mm²/m / 503 mm²/m  []
+    ok        0.917  separacion-transversal  275 mm / 300 mm  []
+    ok        0.750  separacion-longitudinal  225 mm / 300 mm  []
+    ok        0.543  anclaje-transversal  lbd = 627 mm / disp. = 1155 mm  []
+  zapata P1: 1,80 × 1,80 × 0,40 · inf. x Ø12/175, y Ø12/175 cumple=true 
+  zapata P2: 1,40 × 1,40 × 0,40 · inf. x Ø12/175, y Ø12/175 cumple=true 
+  zapata P3: 1,80 × 1,80 × 0,40 · inf. x Ø12/175, y Ø12/175 cumple=true 
+  [info] comprobacion/corridas-hipotesis: Las zapatas corridas no están en el modelo de cálculo (la base del muro sigue empotrada): se comprueban por metro con lo que el muro da en su base, en ventanas de 1 m. Con la resultante fuera de su ce
+  [aviso] comprobacion/zapatas-por-defecto: Las zapatas se comprueban con valores por defecto de lo que no está en la obra: las tierras sobre las zapatas (ninguna), el recubrimiento de sus parrillas (50 mm) (obra.terreno, obra.armado).
+
+== medianera, con centradoras a P1, P2 y P3 (0.3 s)
+  M: propuesto · izq. 0,00 + der. 0,30 × 0,40 · transv. Ø12/175, long. Ø12/300 · 3 centradoras · cumple=true · manda centradora-P1/inicio/stirrup-spacing-max 0.986 · probados 8
+    T1: 8.00 m, B = 0.60 (izq 0.00, der 0.30), centradoras
+    centradora a P1: trozo 0.00–2.00, luz 6.00, Vd 6.2, Md 34.5, descarga 0.0…4.3 kN, propuesto, viga 0.4×0.4, cumple=true
+    centradora a P2: trozo 2.00–6.00, luz 6.00, Vd 11.8, Md 65.6, descarga 0.0…8.1 kN, propuesto, viga 0.4×0.4, cumple=true
+    centradora a P3: trozo 6.00–8.00, luz 6.00, Vd 6.1, Md 34.1, descarga 0.0…4.2 kN, propuesto, viga 0.4×0.4, cumple=true
+    ok        0.560  T1:presion  112,1 kPa / 200,0 kPa  [GEO-2]
+    neutral   0.518  T1:deslizamiento  H = 11,6 kN/m / μ·N/1,5 = 22,4 kN/m  [GEO-2]
+    ok        0.117  T1:tirante-derecha  Td = 32,8 kN/m / As·fyd = 281,0 kN/m  [ELU-PT-8]
+    ok        0.705  centradora-P1/inicio/sup-bending  34,5 / 49,0  [ELU-PT-6]
+    ok        0.694  centradora-P1/inicio/sup-as-min  As,min = 236 mm² / As = 339 mm²  []
+    ok        0.420  centradora-P1/inicio/sup-bar-spacing  s = 126 mm / 20-300 mm  []
+    ok        0.884  centradora-P1/inicio/sup-cracking  wk = 0,265 mm / wmax = 0,30 mm  [ELS-CP-2]
+    ok        0.053  centradora-P1/inicio/as-max  As = 339 mm² / As,max = 6400 mm²  []
+    ok        0.069  centradora-P1/inicio/shear  6,22 / 89,8  [ELU-PT-6]
+    ok        0.014  centradora-P1/inicio/shear-max  6,22 / 439  [ELU-PT-6]
+    ok        0.942  centradora-P1/inicio/rho-w-min  ρw = 0,00085 / ρw,min = 0,00080  []
+    ok        0.986  centradora-P1/inicio/stirrup-spacing-max  s = 250 mm / s,max = 254 mm  []
+    ok        0.568  centradora-P1/inicio/stirrup-legs-spacing  s_t = 144 mm / s_t,max = 254 mm  []
+    ok        0.528  centradora-P1/centro/sup-bending  25,9 / 49,0  [ELU-PT-6]
+    ok        0.694  centradora-P1/centro/sup-as-min  As,min = 236 mm² / As = 339 mm²  []
+    ok        0.420  centradora-P1/centro/sup-bar-spacing  s = 126 mm / 20-300 mm  []
+    ok        0.663  centradora-P1/centro/sup-cracking  wk = 0,199 mm / wmax = 0,30 mm  [ELS-CP-2]
+    ok        0.053  centradora-P1/centro/as-max  As = 339 mm² / As,max = 6400 mm²  []
+    ok        0.069  centradora-P1/centro/shear  6,22 / 89,8  [ELU-PT-6]
+    ok        0.014  centradora-P1/centro/shear-max  6,22 / 439  [ELU-PT-6]
+    ok        0.942  centradora-P1/centro/rho-w-min  ρw = 0,00085 / ρw,min = 0,00080  []
+    ok        0.986  centradora-P1/centro/stirrup-spacing-max  s = 250 mm / s,max = 254 mm  []
+    ok        0.568  centradora-P1/centro/stirrup-legs-spacing  s_t = 144 mm / s_t,max = 254 mm  []
+    ok        0.176  centradora-P1/fin/sup-bending  8,62 / 49,0  [ELU-PT-6]
+    ok        0.694  centradora-P1/fin/sup-as-min  As,min = 236 mm² / As = 339 mm²  []
+    ok        0.420  centradora-P1/fin/sup-bar-spacing  s = 126 mm / 20-300 mm  []
+    ok        0.221  centradora-P1/fin/sup-cracking  wk = 0,066 mm / wmax = 0,30 mm  [ELS-CP-2]
+    ok        0.053  centradora-P1/fin/as-max  As = 339 mm² / As,max = 6400 mm²  []
+    ok        0.069  centradora-P1/fin/shear  6,22 / 89,8  [ELU-PT-6]
+    ok        0.014  centradora-P1/fin/shear-max  6,22 / 439  [ELU-PT-6]
+    ok        0.942  centradora-P1/fin/rho-w-min  ρw = 0,00085 / ρw,min = 0,00080  []
+    ok        0.986  centradora-P1/fin/stirrup-spacing-max  s = 250 mm / s,max = 254 mm  []
+    ok        0.568  centradora-P1/fin/stirrup-legs-spacing  s_t = 144 mm / s_t,max = 254 mm  []
+    ok        0.694  centradora-P1/minimos/inf-as-min  As,min = 236 mm² / As = 339 mm²  []
+    neutral   0.000  centradora-P1/atado-axil  — / —  []
+    neutral   0.000  centradora-P1/torsor  T ≈ 18,2 kN·m a cada lado /   [ELU-PT-6]
+    ok        0.838  centradora-P2/inicio/sup-bending  65,6 / 78,3  [ELU-PT-6]
+    ok        0.416  centradora-P2/inicio/sup-as-min  As,min = 236 mm² / As = 566 mm²  []
+    ok        0.190  centradora-P2/inicio/sup-bar-spacing  s = 57 mm / 20-300 mm  []
+    ok        0.775  centradora-P2/inicio/sup-cracking  wk = 0,233 mm / wmax = 0,30 mm  [ELS-CP-2]
+    ok        0.088  centradora-P2/inicio/as-max  As = 566 mm² / As,max = 6400 mm²  []
+    ok        0.132  centradora-P2/inicio/shear  11,8 / 89,8  [ELU-PT-6]
+    ok        0.027  centradora-P2/inicio/shear-max  11,8 / 439  [ELU-PT-6]
+    ok        0.942  centradora-P2/inicio/rho-w-min  ρw = 0,00085 / ρw,min = 0,00080  []
+    ok        0.986  centradora-P2/inicio/stirrup-spacing-max  s = 250 mm / s,max = 254 mm  []
+    ok        0.568  centradora-P2/inicio/stirrup-legs-spacing  s_t = 144 mm / s_t,max = 254 mm  []
+    ok        0.629  centradora-P2/centro/sup-bending  49,2 / 78,3  [ELU-PT-6]
+    ok        0.416  centradora-P2/centro/sup-as-min  As,min = 236 mm² / As = 566 mm²  []
+    ok        0.190  centradora-P2/centro/sup-bar-spacing  s = 57 mm / 20-300 mm  []
+    ok        0.575  centradora-P2/centro/sup-cracking  wk = 0,172 mm / wmax = 0,30 mm  [ELS-CP-2]
+    ok        0.088  centradora-P2/centro/as-max  As = 566 mm² / As,max = 6400 mm²  []
+    ok        0.132  centradora-P2/centro/shear  11,8 / 89,8  [ELU-PT-6]
+    ok        0.027  centradora-P2/centro/shear-max  11,8 / 439  [ELU-PT-6]
+    ok        0.942  centradora-P2/centro/rho-w-min  ρw = 0,00085 / ρw,min = 0,00080  []
+    ok        0.986  centradora-P2/centro/stirrup-spacing-max  s = 250 mm / s,max = 254 mm  []
+    ok        0.568  centradora-P2/centro/stirrup-legs-spacing  s_t = 144 mm / s_t,max = 254 mm  []
+    ok        0.210  centradora-P2/fin/sup-bending  16,4 / 78,3  [ELU-PT-6]
+    ok        0.416  centradora-P2/fin/sup-as-min  As,min = 236 mm² / As = 566 mm²  []
+    ok        0.190  centradora-P2/fin/sup-bar-spacing  s = 57 mm / 20-300 mm  []
+    ok        0.192  centradora-P2/fin/sup-cracking  wk = 0,057 mm / wmax = 0,30 mm  [ELS-CP-2]
+    ok        0.088  centradora-P2/fin/as-max  As = 566 mm² / As,max = 6400 mm²  []
+    ok        0.132  centradora-P2/fin/shear  11,8 / 89,8  [ELU-PT-6]
+    ok        0.027  centradora-P2/fin/shear-max  11,8 / 439  [ELU-PT-6]
+    ok        0.942  centradora-P2/fin/rho-w-min  ρw = 0,00085 / ρw,min = 0,00080  []
+    ok        0.986  centradora-P2/fin/stirrup-spacing-max  s = 250 mm / s,max = 254 mm  []
+    ok        0.568  centradora-P2/fin/stirrup-legs-spacing  s_t = 144 mm / s_t,max = 254 mm  []
+    ok        0.694  centradora-P2/minimos/inf-as-min  As,min = 236 mm² / As = 339 mm²  []
+    neutral   0.000  centradora-P2/atado-axil  — / —  []
+    neutral   0.000  centradora-P2/torsor  T ≈ 34,6 kN·m a cada lado /   [ELU-PT-6]
+    ok        0.696  centradora-P3/inicio/sup-bending  34,1 / 49,0  [ELU-PT-6]
+    ok        0.694  centradora-P3/inicio/sup-as-min  As,min = 236 mm² / As = 339 mm²  []
+    ok        0.420  centradora-P3/inicio/sup-bar-spacing  s = 126 mm / 20-300 mm  []
+    ok        0.873  centradora-P3/inicio/sup-cracking  wk = 0,262 mm / wmax = 0,30 mm  [ELS-CP-2]
+    ok        0.053  centradora-P3/inicio/as-max  As = 339 mm² / As,max = 6400 mm²  []
+    ok        0.068  centradora-P3/inicio/shear  6,14 / 89,8  [ELU-PT-6]
+    ok        0.014  centradora-P3/inicio/shear-max  6,14 / 439  [ELU-PT-6]
+    ok        0.942  centradora-P3/inicio/rho-w-min  ρw = 0,00085 / ρw,min = 0,00080  []
+    ok        0.986  centradora-P3/inicio/stirrup-spacing-max  s = 250 mm / s,max = 254 mm  []
+    ok        0.568  centradora-P3/inicio/stirrup-legs-spacing  s_t = 144 mm / s_t,max = 254 mm  []
+    ok        0.522  centradora-P3/centro/sup-bending  25,6 / 49,0  [ELU-PT-6]
+    ok        0.694  centradora-P3/centro/sup-as-min  As,min = 236 mm² / As = 339 mm²  []
+    ok        0.420  centradora-P3/centro/sup-bar-spacing  s = 126 mm / 20-300 mm  []
+    ok        0.655  centradora-P3/centro/sup-cracking  wk = 0,196 mm / wmax = 0,30 mm  [ELS-CP-2]
+    ok        0.053  centradora-P3/centro/as-max  As = 339 mm² / As,max = 6400 mm²  []
+    ok        0.068  centradora-P3/centro/shear  6,14 / 89,8  [ELU-PT-6]
+    ok        0.014  centradora-P3/centro/shear-max  6,14 / 439  [ELU-PT-6]
+    ok        0.942  centradora-P3/centro/rho-w-min  ρw = 0,00085 / ρw,min = 0,00080  []
+    ok        0.986  centradora-P3/centro/stirrup-spacing-max  s = 250 mm / s,max = 254 mm  []
+    ok        0.568  centradora-P3/centro/stirrup-legs-spacing  s_t = 144 mm / s_t,max = 254 mm  []
+    ok        0.174  centradora-P3/fin/sup-bending  8,52 / 49,0  [ELU-PT-6]
+    ok        0.694  centradora-P3/fin/sup-as-min  As,min = 236 mm² / As = 339 mm²  []
+    ok        0.420  centradora-P3/fin/sup-bar-spacing  s = 126 mm / 20-300 mm  []
+    ok        0.218  centradora-P3/fin/sup-cracking  wk = 0,065 mm / wmax = 0,30 mm  [ELS-CP-2]
+    ok        0.053  centradora-P3/fin/as-max  As = 339 mm² / As,max = 6400 mm²  []
+    ok        0.068  centradora-P3/fin/shear  6,14 / 89,8  [ELU-PT-6]
+    ok        0.014  centradora-P3/fin/shear-max  6,14 / 439  [ELU-PT-6]
+    ok        0.942  centradora-P3/fin/rho-w-min  ρw = 0,00085 / ρw,min = 0,00080  []
+    ok        0.986  centradora-P3/fin/stirrup-spacing-max  s = 250 mm / s,max = 254 mm  []
+    ok        0.568  centradora-P3/fin/stirrup-legs-spacing  s_t = 144 mm / s_t,max = 254 mm  []
+    ok        0.694  centradora-P3/minimos/inf-as-min  As,min = 236 mm² / As = 339 mm²  []
+    neutral   0.000  centradora-P3/atado-axil  — / —  []
+    neutral   0.000  centradora-P3/torsor  T ≈ 18,0 kN·m a cada lado /   [ELU-PT-6]
+    ok        0.911  cuantia-min-transversal  589 mm²/m / 646 mm²/m  []
+    ok        0.955  cuantia-min-longitudinal  360 mm²/m / 377 mm²/m  []
+    ok        0.583  separacion-transversal  175 mm / 300 mm  []
+    ok        1.000  separacion-longitudinal  300 mm / 300 mm  []
+    warn      1.245  anclaje-transversal  lbd = 442 mm / disp. = 355 mm  []
+  zapata P1: 1,85 × 1,85 × 0,40 · inf. x Ø12/175, y Ø12/175 cumple=true descargas [["M",3.4,4.3]]
+  zapata P2: 1,45 × 1,45 × 0,40 · inf. x Ø12/175, y Ø12/175 cumple=true descargas [["M",6.6,8.1]]
+  zapata P3: 1,85 × 1,85 × 0,40 · inf. x Ø12/175, y Ø12/175 cumple=true descargas [["M",3.4,4.2]]
+  [info] comprobacion/corridas-hipotesis: Las zapatas corridas no están en el modelo de cálculo (la base del muro sigue empotrada): se comprueban por metro con lo que el muro da en su base, en ventanas de 1 m. Con la resultante fuera de su ce
+  [aviso] comprobacion/zapatas-por-defecto: Las zapatas se comprueban con valores por defecto de lo que no está en la obra: las tierras sobre las zapatas (ninguna), el recubrimiento de sus parrillas (50 mm) (obra.terreno, obra.armado).
+
+== muestrario (2.4 s)
+  M1: propuesto · izq. 0,60 + der. 0,15 × 0,40 · transv. Ø12/175, long. Ø12/300 · 4 tramos con sus vuelos · cumple=true · manda T2:presion 0.996 · probados 248
+    T1: 18.00 m, B = 1.05 (izq 0.60, der 0.15), lineal
+    T2: 11.00 m, B = 1.10 (izq 0.65, der 0.15), lineal
+    T3: 18.00 m, B = 1.20 (izq 0.75, der 0.15), lineal
+    T4: 11.00 m, B = 1.00 (izq 0.55, der 0.15), lineal
+    neutral   0.965  T1:vuelco  e = 0,25 m / B/4 = 0,26 m  [GEO-SIS-9]
+    ok        0.843  T1:presion  168,7 kPa / 200,0 kPa  [GEO-SIS-9]
+    neutral   1.550  T1:deslizamiento  H = 46,8 kN/m / μ·N/1,5 = 30,2 kN/m  [GEO-SIS-9]
+    ok        0.595  T1:tirante-izquierda  Td = 167,2 kN/m / As·fyd = 281,0 kN/m  [ELU-PT-36]
+    ok        0.052  T1:tirante-derecha  Td = 14,5 kN/m / As·fyd = 281,0 kN/m  [ELU-PT-20]
+    ok        0.005  T1:traccion-superior  MEd = 0,2 kN·m/m / fctd·h²/6 = 31,9 kN·m/m  [ELU-SIS-9]
+    neutral   1.263  T2:vuelco  e = 0,35 m / B/4 = 0,27 m  [GEO-SIS-7]
+    ok        0.996  T2:presion  199,2 kPa / 200,0 kPa  [GEO-SIS-7]
+    neutral   1.870  T2:deslizamiento  H = 49,2 kN/m / μ·N/1,5 = 26,3 kN/m  [GEO-SIS-7]
+    ok        0.677  T2:tirante-izquierda  Td = 190,2 kN/m / As·fyd = 281,0 kN/m  [ELU-PT-73]
+    ok        0.053  T2:tirante-derecha  Td = 15,0 kN/m / As·fyd = 281,0 kN/m  [ELU-PT-20]
+    ok        0.005  T2:traccion-superior  MEd = 0,2 kN·m/m / fctd·h²/6 = 31,9 kN·m/m  [ELU-PT-59]
+    neutral   1.341  T3:vuelco  e = 0,40 m / B/4 = 0,30 m  [GEO-SIS-15]
+    ok        0.899  T3:presion  179,8 kPa / 200,0 kPa  [GEO-SIS-15]
+    neutral   2.137  T3:deslizamiento  H = 50,0 kN/m / μ·N/1,5 = 23,4 kN/m  [GEO-SIS-15]
+    ok        0.694  T3:tirante-izquierda  Td = 195,0 kN/m / As·fyd = 281,0 kN/m  [ELU-PT-81]
+    ok        0.043  T3:tirante-derecha  Td = 12,2 kN/m / As·fyd = 281,0 kN/m  [ELU-PT-19]
+    ok        0.005  T3:traccion-superior  MEd = 0,2 kN·m/m / fctd·h²/6 = 31,9 kN·m/m  [ELU-PT-26]
+    neutral   0.988  T4:vuelco  e = 0,25 m / B/4 = 0,25 m  [GEO-SIS-13]
+    ok        0.943  T4:presion  188,6 kPa / 200,0 kPa  [GEO-SIS-13]
+    neutral   1.478  T4:deslizamiento  H = 46,2 kN/m / μ·N/1,5 = 31,3 kN/m  [GEO-SIS-13]
+    ok        0.581  T4:tirante-izquierda  Td = 163,2 kN/m / As·fyd = 281,0 kN/m  [ELU-PT-35]
+    ok        0.047  T4:tirante-derecha  Td = 13,2 kN/m / As·fyd = 281,0 kN/m  [ELU-PT-20]
+    ok        0.005  T4:traccion-superior  MEd = 0,2 kN·m/m / fctd·h²/6 = 31,9 kN·m/m  [ELU-SIS-13]
+    ok        0.911  cuantia-min-transversal  589 mm²/m / 646 mm²/m  []
+    ok        0.955  cuantia-min-longitudinal  360 mm²/m / 377 mm²/m  []
+    ok        0.583  separacion-transversal  175 mm / 300 mm  []
+    ok        1.000  separacion-longitudinal  300 mm / 300 mm  []
+    ok        0.549  anclaje-transversal  lbd = 442 mm / disp. = 805 mm  []
+  M2: propuesto · izq. 0,30 + der. 0,30 × 0,40 · transv. Ø12/175, long. Ø12/300 · 3 tramos con sus vuelos · cumple=true · manda T1:presion 0.951 · probados 85
+    T1: 3.00 m, B = 0.85 (izq 0.30, der 0.30), lineal
+    T2: 3.00 m, B = 0.75 (izq 0.25, der 0.25), lineal
+    T3: 3.00 m, B = 0.75 (izq 0.25, der 0.25), lineal
+    neutral   0.088  T1:vuelco  e = 0,02 m / B/4 = 0,21 m  [GEO-SIS-10]
+    ok        0.951  T1:presion  190,2 kPa / 200,0 kPa  [GEO-SIS-16]
+    neutral   0.072  T1:deslizamiento  H = 2,1 kN/m / μ·N/1,5 = 29,9 kN/m  [GEO-SIS-1]
+    ok        0.169  T1:tirante-izquierda  Td = 47,4 kN/m / As·fyd = 281,0 kN/m  [ELU-PT-84]
+    ok        0.184  T1:tirante-derecha  Td = 51,7 kN/m / As·fyd = 281,0 kN/m  [ELU-PT-84]
+    neutral   0.211  T2:vuelco  e = 0,04 m / B/4 = 0,19 m  [GEO-SIS-14]
+    ok        0.937  T2:presion  187,3 kPa / 200,0 kPa  [GEO-SIS-6]
+    neutral   0.144  T2:deslizamiento  H = 3,9 kN/m / μ·N/1,5 = 27,1 kN/m  [GEO-SIS-14]
+    ok        0.134  T2:tirante-izquierda  Td = 37,7 kN/m / As·fyd = 281,0 kN/m  [ELU-PT-18]
+    ok        0.104  T2:tirante-derecha  Td = 29,3 kN/m / As·fyd = 281,0 kN/m  [ELU-PT-80]
+    ok        0.321  T2:hueco-1-inferior  MEd = 12,9 kN·m / MRd = 40,2 kN·m  []
+    ok        0.270  T2:hueco-1-superior  MEd = 6,5 kN·m / fctd·B·h²/6 = 23,9 kN·m  []
+    neutral   0.121  T3:vuelco  e = 0,02 m / B/4 = 0,19 m  [GEO-SIS-5]
+    ok        0.870  T3:presion  174,1 kPa / 200,0 kPa  [GEO-SIS-4]
+    neutral   0.077  T3:deslizamiento  H = 2,2 kN/m / μ·N/1,5 = 28,6 kN/m  [GEO-SIS-5]
+    ok        0.129  T3:tirante-izquierda  Td = 36,1 kN/m / As·fyd = 281,0 kN/m  [ELU-PT-20]
+    ok        0.109  T3:tirante-derecha  Td = 30,5 kN/m / As·fyd = 281,0 kN/m  [ELU-PT-17]
+    ok        0.911  cuantia-min-transversal  589 mm²/m / 646 mm²/m  []
+    ok        0.955  cuantia-min-longitudinal  360 mm²/m / 377 mm²/m  []
+    ok        0.583  separacion-transversal  175 mm / 300 mm  []
+    ok        1.000  separacion-longitudinal  300 mm / 300 mm  []
+    warn      1.310  anclaje-transversal  lbd = 442 mm / disp. = 338 mm  []
+  zapata P6: 2,30 × 2,30 × 0,50 · inf. x Ø16/225, y Ø16/225 cumple=true 
+  zapata P7: 2,00 × 2,00 × 0,40 · inf. x Ø16/225, y Ø16/225 cumple=true 
+  [aviso] comprobacion/zapatas-hormigon-por-defecto: 2 zapatas corridas van con HA-25: no tienen hormigón propio ni de la obra (obra.materiales.zapatas).
+  [aviso] comprobacion/zapata-corrida-base-empotrada: La zapata corrida de M1 pierde la mitad de su ancho o más por el momento de la base del muro (la resultante, a más de B/4 del centro). Ese momento sale de suponer la base empotrada; un forjado sujeta 
+  [info] comprobacion/corridas-hipotesis: Las zapatas corridas no están en el modelo de cálculo (la base del muro sigue empotrada): se comprueban por metro con lo que el muro da en su base, en ventanas de 1 m. Con la resultante fuera de su ce
+  [aviso] comprobacion/zapatas-por-defecto: Las zapatas se comprueban con valores por defecto de lo que no está en la obra: el peso específico de las tierras (18 kN/m³), el rozamiento con el terreno (0,5), las tierras sobre las zapatas (ninguna
+  [aviso] comprobacion/zapatas-hormigon-por-defecto: 2 zapatas van con HA-25: no tienen hormigón propio ni de la obra (obra.materiales.zapatas).
+  [aviso] comprobacion/zapatas-sin-atar: Con sismo, cada zapata se ata a las contiguas en dos direcciones (NCSE-02 §4.3.2): no lo están ninguna. Con ac ≥ 0,16 g hacen falta vigas de atado (armado.vigasCimentacion); con menos puede valer una 

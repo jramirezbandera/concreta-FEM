@@ -525,6 +525,13 @@
             "$ref": "#/$defs/ArmadoMuro"
           },
           "description": "MU3: el armado de cada muro de hormigón (su id): la parrilla vertical y horizontal de cada cara,\nlos refuerzos en rectángulos del muro desarrollado y el β de su pandeo."
+        },
+        "zapatasCorridas": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ZapataCorrida"
+          },
+          "description": "MU4: la zapata corrida de cada muro con base (su id): un vuelo a cada lado del muro (o el lindero\nde la medianera), su canto, su parrilla, cómo se equilibra (`reparto`) y sus vigas centradoras."
         }
       },
       "additionalProperties": false,
@@ -1231,6 +1238,22 @@
         "G"
       ],
       "description": "Categorías de uso del DB SE-AE (tabla 3.1). F (cubiertas transitables) toma la del uso desde el que se accede."
+    },
+    "CentradoraCorrida": {
+      "type": "object",
+      "properties": {
+        "b": {
+          "type": "number"
+        },
+        "h": {
+          "type": "number"
+        },
+        "armado": {
+          "$ref": "#/$defs/ArmadoVanoViga"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Una viga centradora de una zapata corrida: del muro al pilar interior de su clave."
     },
     "Cercos": {
       "type": "object",
@@ -2504,6 +2527,23 @@
       ],
       "additionalProperties": false,
       "description": "La parrilla de una zapata combinada: x a lo largo de los pilares, y a lo ancho."
+    },
+    "ParrillaCorrida": {
+      "type": "object",
+      "properties": {
+        "transversal": {
+          "$ref": "#/$defs/BarrasZapata"
+        },
+        "longitudinal": {
+          "$ref": "#/$defs/BarrasZapata"
+        }
+      },
+      "required": [
+        "transversal",
+        "longitudinal"
+      ],
+      "additionalProperties": false,
+      "description": "La parrilla inferior: las barras a través del muro (las que trabajan) y a lo largo (reparto)."
     },
     "ParrillaMuro": {
       "type": "object",
@@ -3800,6 +3840,20 @@
       "additionalProperties": false,
       "description": "Una vista guardada del visor (I3): su tipo, lo que enseña, su cámara y sus filtros. Lo que no se\ndice toma el valor por defecto del visor. Una planta o un eje que ya no existen se cambian por el\nprimero al abrirla."
     },
+    "VuelosCorrida": {
+      "type": "object",
+      "properties": {
+        "vueloIzquierda": {
+          "type": "number",
+          "description": "m desde la cara izquierda del muro."
+        },
+        "vueloDerecha": {
+          "type": "number",
+          "description": "m desde la cara derecha del muro."
+        }
+      },
+      "additionalProperties": false
+    },
     "Zapata": {
       "type": "object",
       "properties": {
@@ -3895,6 +3949,95 @@
       ],
       "additionalProperties": false,
       "description": "La zapata combinada de dos o más pilares alineados (ZC, `docs/fem3d/comprobaciones.md` §8.38), fuera\ndel modelo como las aisladas: el cálculo sigue con las bases empotradas. Sus ejes: x a lo largo, del\nprimer pilar de `pilares` al último; y a 90°. L es el largo (según x), B el ancho, h el canto, m.\n\n`centro`, la posición de su centro a lo largo del eje, en m desde el primer pilar; sin él, al\nproponerla, en la resultante de las cargas características permanentes y variables (sin propuesta,\na mitad de las caras de fuera de los pilares extremos). Con un `lindero`, el borde de ese lado va\nen la cara de fuera de su pilar extremo y no lleva `centro`. Un pilar con combinada no lleva aislada."
+    },
+    "ZapataCorrida": {
+      "type": "object",
+      "properties": {
+        "h": {
+          "type": "number",
+          "description": "Canto, m (uno en todo el muro, MU-k)."
+        },
+        "lindero": {
+          "enum": [
+            "derecha",
+            "izquierda"
+          ],
+          "description": "El lado de la medianera: no vuela."
+        },
+        "reparto": {
+          "enum": [
+            "lineal",
+            "uniforme"
+          ]
+        },
+        "centradoras": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/CentradoraCorrida"
+          },
+          "description": "Las vigas centradoras, por el id del pilar interior al que va cada una."
+        },
+        "tramos": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/VuelosCorrida"
+          },
+          "description": "Los vuelos propios de un tramo («1», «2»…)."
+        },
+        "material": {
+          "type": "string"
+        },
+        "tierras": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "izquierda": {
+                  "type": "number"
+                },
+                "derecha": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "izquierda",
+                "derecha"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "Tierras sobre los vuelos, m: las mismas a los dos lados o las de cada uno (un sótano: dentro, la solera; fuera, el relleno)."
+        },
+        "inferior": {
+          "$ref": "#/$defs/ParrillaCorrida"
+        },
+        "comun": {
+          "type": "object",
+          "properties": {
+            "vuelo": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Una sola zapata para todo el muro: su rectángulo envolvente más este vuelo, m."
+        },
+        "superior": {
+          "$ref": "#/$defs/BarrasZapata",
+          "description": "Con `comun`: la armadura superior, en las dos direcciones."
+        },
+        "vueloIzquierda": {
+          "type": "number",
+          "description": "m desde la cara izquierda del muro."
+        },
+        "vueloDerecha": {
+          "type": "number",
+          "description": "m desde la cara derecha del muro."
+        }
+      },
+      "additionalProperties": false
     }
   }
 }

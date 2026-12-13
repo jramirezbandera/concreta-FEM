@@ -88,6 +88,9 @@ const EJEMPLOS: Record<string, { de: string; poner: (p: J) => void }> = {
       const m = p.modelo;
       sinCasos(m, ["WX+", "WX-", "WY+", "WY-", "EX", "EY"]);
       for (const pn of m.panos ?? []) delete pn.pp;
+      // El muro del sótano, con la base articulada (MU4-i): lo sujeta el forjado de arriba, y con la
+      // base empotrada el momento del empuje le dobla el ancho a su zapata corrida
+      for (const mu of m.muros ?? []) if (mu.id === "M1") mu.base = "articulado";
       m.acciones = {
         emplazamiento: { ine: "18087", municipio: "Granada", altitud: 680 },
         viento: { aspereza: "IV" },
