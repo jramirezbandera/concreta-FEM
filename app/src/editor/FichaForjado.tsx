@@ -13,6 +13,7 @@
  * Lo que escriben va por `escribir`, como un campo más (un paso de deshacer).
  */
 import { Mas } from "../componentes/Mas.tsx";
+import { abacosLosa, ladosAbacos, pilaresEnLosa } from "../../../src/compilador/abacos.ts";
 import { fijarAbacosPilares, toleranciaAbacos } from "../../../src/editor/abacos.ts";
 import { desnivelEnrasado, forjadosParaEnrasar, type Enrase } from "../../../src/editor/desnivel.ts";
 import { useVisor } from "../contexto.ts";
@@ -49,12 +50,27 @@ interface Props {
 /**
  * AC: los ábacos de «ábacos en pilares» siguen a sus pilares y no se eligen uno a uno; «Fijar como
  * polígonos» los deja en la columna «ábacos» tal como los calcula el compilador (`fijarAbacosPilares`).
+ * Dice a cuántos pilares va la medida fija y cuántos llevan uno dibujado, que manda.
  */
 export function FijarAbacos({ losa }: { losa: string }) {
   const { proyecto } = useVisor();
   const ed = proyecto.edicion;
   const [error, setError] = useState<string | null>(null);
+  const modelo = ed?.proyecto.modelo;
+  const tolerancia = toleranciaAbacos(ed?.proyecto.opciones);
+  const reparto = useMemo(() => {
+    const l = modelo?.losas?.find((x) => x.id === losa);
+    const lados = ladosAbacos(l?.reticular?.abacosPilares);
+    if (!modelo || !l || !lados) return null;
+    try {
+      const r = abacosLosa(modelo, l, tolerancia);
+      return r && { lados, iguales: r.enPilares.length, propios: pilaresEnLosa(modelo, l).length - r.enPilares.length, unidos: r.unidos.length };
+    } catch {
+      return null; // un modelo mal formado: lo dice el validador
+    }
+  }, [modelo, losa, tolerancia]);
   if (!ed) return null;
+  const medida = reparto?.lados.map((x) => String(x).replace(".", ",")).join(" × ");
   const fijar = () => {
     const r = fijarAbacosPilares(ed.proyecto.modelo, losa, toleranciaAbacos(ed.proyecto.opciones));
     if (!r.ok) return setError(r.mensaje);
@@ -63,7 +79,16 @@ export function FijarAbacos({ losa }: { losa: string }) {
   };
   return (
     <div className="px-3.5 py-2">
-      <p className="nota">Siguen a los pilares y no se eligen uno a uno; fijados, se editan como ábacos propios del forjado.</p>
+      {reparto && (
+        <ul className="nota mb-2 list-disc pl-4" aria-label="Los ábacos de este forjado">
+          <li>
+            {reparto.iguales === 1 ? "1 pilar" : `${reparto.iguales} pilares`} con un ábaco de {medida} m, centrado. Es una medida fija: no depende de la luz.
+          </li>
+          {reparto.propios > 0 && <li>{reparto.propios === 1 ? "1 pilar lleva" : `${reparto.propios} pilares llevan`} un ábaco dibujado, con su propia medida.</li>}
+          {reparto.unidos > 0 && <li>Los que se tocan o casi se unen en un rectángulo: {reparto.unidos === 1 ? "1 unión" : `${reparto.unidos} uniones`}.</li>}
+        </ul>
+      )}
+      <p className="nota mb-2">Según la luz: herramienta Ábaco, «En todos los pilares…». Para retocarlos uno a uno, fíjelos: dejan de seguir a los pilares.</p>
       <button type="button" className="btn" onClick={fijar}>
         Fijar como polígonos
       </button>

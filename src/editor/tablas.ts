@@ -964,8 +964,8 @@ const forjados: DefTabla = {
     { clave: "capa", titulo: "capa", unidad: "m", ayuda: "reticular: espesor de la capa de compresión (hf)" },
     { clave: "paso", titulo: "punto de paso", unidad: "m", ayuda: "reticular: un punto «x y» por el que pasan los ejes de un nervio de cada dirección. Vacío, la retícula va centrada en el forjado. En la planta, con el forjado elegido, se mueve arrastrando el círculo con cruz de su cruce de nervios. Sólo cambia dónde se dibujan los nervios y los casetones y adónde redondean los ábacos según las luces, no el cálculo", defecto: (f) => (tipoFila(f) === "reticular" ? "centrado" : undefined) },
     { clave: "caseton", titulo: "casetón", ayuda: "reticular: de qué es el casetón, para el peso propio. Perdido de hormigón (por defecto), cerámico o de poliestireno, recuperable o perdido de otro material (entonces se escribe el pp)", opciones: opcionesCaseton },
-    { clave: "abacos", titulo: "ábacos", unidad: "m", ayuda: "reticular: polígonos macizos separados por «|»; pueden salirse del forjado. Los que se tocan o quedan a menos de media malla se unen en su rectángulo", defecto: () => "ninguno" },
-    { clave: "abacosPilares", titulo: "ábacos en pilares", unidad: "m", ayuda: "reticular: un ábaco centrado en cada pilar que llega al forjado, «2» (cuadrado) o «2 x 1,6» (según los nervios por la perpendicular); siguen a los pilares y se unen si se tocan", defecto: () => "ninguno" },
+    { clave: "abacos", titulo: "ábacos", nombre: "Ábacos dibujados", unidad: "m", ayuda: "reticular: los ábacos con su propia medida, uno a uno (polígonos separados por «|»). Mandan sobre la medida igual para todos. Los que se tocan o casi se unen en un rectángulo", defecto: () => "ninguno" },
+    { clave: "abacosPilares", titulo: "ábacos en pilares", nombre: "Ábaco por pilar", unidad: "m", ayuda: "reticular: la misma medida fija para todos los pilares sin un ábaco dibujado. «2» es de 2 × 2 m; «2 x 1,6», 2 según los nervios y 1,6 en perpendicular. No depende de la luz", defecto: () => "ninguno" },
     {
       clave: "multiplicadores",
       titulo: "multiplicadores",

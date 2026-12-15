@@ -93,7 +93,7 @@ export function PlantaForjado({ c, activo, onCampo }: Props) {
   const [fx, fy] = [cx + largo * Math.cos(a), cy + largo * Math.sin(a)];
   const prop = { activo, onCampo };
   const huecos = c.huecos.length ? ` · ${c.huecos.length} hueco${c.huecos.length > 1 ? "s" : ""}` : "";
-  const abacos = c.abacos.length ? ` · ${c.abacos.length} ábaco${c.abacos.length > 1 ? "s" : ""}` : "";
+  const abacos = c.abacos.length ? ` · ${c.abacos.length} ábaco${c.abacos.length > 1 ? "s" : ""} dibujado${c.abacos.length > 1 ? "s" : ""}` : "";
   return (
     <figure className="croquis">
       <svg ref={svg} style={letra} viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`Planta del forjado: ${c.contorno.length} vértices`}>

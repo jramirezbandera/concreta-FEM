@@ -119,11 +119,11 @@ describe("Propiedades de un forjado", () => {
     const { container } = montar("L2");
     expect(container.querySelector("p.ayuda")).toBeNull();
     expect(container.querySelector(".campo-q")).toBeNull();
-    const q = screen.getByLabelText("ábacos").closest("label")!.querySelector(".campo-ayuda")!;
+    const q = screen.getByLabelText("Ábacos dibujados").closest("label")!.querySelector(".campo-ayuda")!;
     fireEvent.mouseEnter(q);
     expect(screen.queryByRole("tooltip")).toBeNull();
     act(() => void vi.advanceTimersByTime(200));
-    expect(screen.getByRole("tooltip").textContent).toMatch(/polígonos macizos/);
+    expect(screen.getByRole("tooltip").textContent).toMatch(/con su propia medida/);
     fireEvent.mouseLeave(q);
     expect(screen.queryByRole("tooltip")).toBeNull();
     vi.useRealTimers();

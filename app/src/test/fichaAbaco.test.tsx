@@ -11,6 +11,7 @@ import { leerProyecto } from "../../../src/agente/proyecto.ts";
 import type { Operacion } from "../../../src/editor/operaciones.ts";
 import { ContextoVisor } from "../contexto.ts";
 import { FichaAbacos } from "../editor/FichaAbaco.tsx";
+import { FijarAbacos } from "../editor/FichaForjado.tsx";
 
 const RAIZ = join(__dirname, "..", "..", "..");
 const leido = leerProyecto(readFileSync(join(RAIZ, "ejemplos", "muestrario", "proyecto.json"), "utf8"));
@@ -57,5 +58,23 @@ describe("AC: Propiedades de un ábaco", () => {
     expect(abacos(editar.mock.calls[0]![0])[5]).toEqual([[4.8, 4.3], [13.2, 4.3], [13.2, 6.7], [4.8, 6.7]]);
     fireEvent.click(screen.getByRole("button", { name: /Borrar/ }));
     expect(abacos(editar.mock.calls[1]![0])).toHaveLength(10);
+  });
+});
+
+describe("La ficha del forjado explica el «Ábaco por pilar»", () => {
+  it("dice a cuántos pilares va la medida fija y cuántos llevan uno dibujado", () => {
+    const l2 = proyecto.modelo.losas!.find((l) => l.id === "L2")!;
+    // Sólo el primer ábaco dibujado; los otros 11 pilares, con la medida fija (sin tocarse)
+    const reticular = { ...l2.reticular!, abacos: [l2.reticular!.abacos![0]!], abacosPilares: { lados: [2, 1.6] as [number, number] } };
+    const p = { ...proyecto, modelo: { ...proyecto.modelo, losas: proyecto.modelo.losas!.map((l) => (l.id === "L2" ? { ...l, reticular } : l)) } };
+    render(
+      <ContextoVisor.Provider value={{ proyecto: { edicion: { proyecto: p, editar: vi.fn() } } } as never}>
+        <FijarAbacos losa="L2" />
+      </ContextoVisor.Provider>,
+    );
+    const lista = screen.getByRole("list", { name: "Los ábacos de este forjado" });
+    expect(lista.textContent).toContain("11 pilares con un ábaco de 2 × 1,6 m");
+    expect(lista.textContent).toContain("no depende de la luz");
+    expect(lista.textContent).toContain("1 pilar lleva un ábaco dibujado");
   });
 });
