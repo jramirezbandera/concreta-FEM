@@ -10,7 +10,8 @@
  *   dentro, con su aviso;
  * - los diagnósticos: planos que no casan, pendiente excesiva, plano con desnivel, puntos alineados;
  * - metamórficas: el modelo girado y trasladado en planta, y con todas las cotas subidas;
- * - un muro bajo la cubierta sigue al plano.
+ * - un muro bajo la cubierta sigue al plano;
+ * - una barra vertical entre una losa inclinada y una planta pesa lo que mide, como un pilar.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -437,4 +438,49 @@ describe("LI1: un muro bajo la cubierta", () => {
     const m: ModeloFisico = { ...f, losas: [f.losas![0]!, { ...f.losas![1]!, plano: [{ x: L, y: 0, dz: 1.8 }, { x: 2 * L, y: 0, dz: -2.4 }] }] };
     expect(codigos(compilar(m, OP))).toContain("muro/cabeza-inclinada");
   });
+});
+
+describe("LI1: una barra vertical en una losa inclinada", () => {
+  // Una losa inclinada de 6 × 4 m al 20 % en N1 y otra horizontal en N2, sobre cuatro pilares de dos
+  // plantas, y una barra de acero vertical (`barras`) con un extremo en el centro de la inclinada, que
+  // sube 0,60 m: mide 2,40 m hasta N2 y 3,60 m hasta N0, no los 3 m de la planta
+  const [w, gammaS] = [53.8e-4 * 78.5, 78.5];
+  const modelo = (inicio: "N0" | "N1", fin: "N1" | "N2"): ModeloFisico => ({
+    plantas: [{ id: "N2", altura: null }, { id: "N1", altura: 3 }, { id: "N0", altura: 3 }],
+    materiales: [{ id: "H", tipo: "hormigon", fck: 25 }, { id: "S", tipo: "acero", peso: gammaS }, { id: "H0", tipo: "hormigon", fck: 25, peso: 0 }],
+    secciones: [
+      { id: "v", material: "H0", forma: "rectangular", b: 0.3, h: 0.5 },
+      { id: "p", material: "H", forma: "rectangular", b: 0.3, h: 0.3 },
+      { id: "IPE300", material: "S", forma: "I", perfil: { A: 53.8, Iy: 8356, Iz: 603.8, It: 20.1, h: 300, b: 150, tf: 10.7, tw: 7.1 } },
+    ],
+    pilares: [[0, 0], [6, 0], [6, 4], [0, 4]].map(([x, y], i) => ({ id: `P${i}`, x: x!, y: y!, desde: "N0", hasta: "N2", seccion: "p" })),
+    losas: [
+      { id: "F", planta: "N1", material: "H", espesor: 0.25, contorno: [[0, 0], [6, 0], [6, 4], [0, 4]], plano: [{ x: 0, y: 0 }, { x: 6, y: 0, dz: 1.2 }] },
+      { id: "T", planta: "N2", material: "H", espesor: 0.25, contorno: [[0, 0], [6, 0], [6, 4], [0, 4]] },
+    ],
+    // Abajo, la barra arranca en el centro de una viga sin peso de pilar a pilar
+    ...(inicio === "N0" ? { vigas: [{ id: "V", planta: "N0", puntos: [[0, 0], [6, 4]], seccion: "v" }] } : {}),
+    barras: [{ id: "B", inicio: { planta: inicio, x: 3, y: 2 }, fin: { planta: fin, x: 3, y: 2 }, seccion: "IPE300" }],
+    casos: [{ id: "G", pesoPropio: true }, { id: "Q" }],
+    cargas: [
+      { tipo: "superficie", id: "q", caso: "Q", planta: "N1", losa: "F", q: [0, 0, -2], medida: "proyeccion" },
+      { tipo: "barra", id: "b", caso: "Q", barra: "B", ejes: "global", q: [0, 0, -5] },
+    ],
+  });
+  const forjados = GAMMA * (4 * 0.09 * 6 + 0.25 * 24 * (1 + Math.hypot(1, 0.2)));
+
+  for (const [que, inicio, fin, largo] of [["de la losa inclinada a la planta de encima", "N1", "N2", 2.4], ["de la planta de debajo a la losa inclinada", "N0", "N1", 3.6]] as const)
+    it(`${que}: sin cargas/perdidas, y las reacciones llevan γ·A y la carga de la barra por su longitud real`, () => {
+      const r = compilar(modelo(inicio, fin), OP);
+      expect(codigos(r)).not.toContain("cargas/perdidas");
+      const v = valido(r);
+      const cs = resuelto(v);
+      const [G, Q] = [forjados + w * largo, 2 * 24 + 5 * largo];
+      expect(Math.abs(reaccion(v.modelo, cs[0]!) - G)).toBeLessThan(1e-9 * G);
+      expect(Math.abs(reaccion(v.modelo, cs[1]!) - Q)).toBeLessThan(1e-9 * Q);
+      for (const c of cs) expect(Math.max(c.equilibrio.fuerzas, c.equilibrio.momentos)).toBeLessThan(1e-9);
+      // El axil de la barra cambia entre sus extremos en su peso
+      const b = v.modelo.barras!.findIndex((x) => x.id === "B");
+      expect(Math.abs(cs[0]!.esfuerzosBarras[12 * b + 6]! - cs[0]!.esfuerzosBarras[12 * b]!)).toBeCloseTo(w * largo, 9);
+    });
 });

@@ -8,6 +8,8 @@
  * - viguetas en voladizo y torsión de equilibrio de la viga que las sujeta (C4-k);
  * - un muro paralelo a las viguetas como receptor de borde (C4-e);
  * - reticular: multiplicadores y ν de la zona aligerada, ábacos macizos, su peso y el casetón (C4-i);
+ * - un reticular y un paño que comparten una viga de acero como borde: el diafragma y las caras de las
+ *   vigas de hormigón que la reciben (fase LV) no se disputan ningún nudo;
  * - regresiones de la malla de C2 que encontró C4.
  */
 import { readFileSync } from "node:fs";
@@ -430,6 +432,78 @@ describe("C4: reticular", () => {
     const l = r.modelo.laminas!.find((_, i) => !r.mapeo.laminas![i]!.abaco)!;
     expect(l.multiplicadores).toEqual({ m11: 0.3, m22: 0.3 });
     expect(l.material.nu).toBeCloseTo(0.2, 12);
+  });
+});
+
+describe("C4-g y LV: un reticular y un paño a los dos lados de una viga de acero", () => {
+  // La IPE de x = 5 no tiene caras (LV es de las de hormigón): el reticular llega a su eje, que es también
+  // el borde del paño. Acaba en las vigas de hormigón H0 y H1 sin pilar, así que los nudos del reticular en
+  // las caras de H0 y H1 sobre x = 5 son esclavos de ellas y, a la vez, están en el borde del paño
+  const mixto = (viga: "IPE300" | "v", diafragma?: "ninguno"): ModeloFisico => ({
+    plantas: [{ id: "P1", altura: null, ...(diafragma ? { diafragma } : {}) }, { id: "P0", altura: 3 }],
+    materiales: [{ id: "H", tipo: "hormigon", fck: 25 }, { id: "S", tipo: "acero" }],
+    secciones: [
+      { id: "p", material: "H", forma: "rectangular", b: 0.3, h: 0.3 },
+      { id: "v", material: "H", forma: "rectangular", b: 0.3, h: 0.3 },
+      { id: "IPE300", material: "S", forma: "I", perfil: { A: 53.8, Iy: 8356, Iz: 603.8, It: 20.1, h: 300, b: 150, tf: 10.7, tw: 7.1 } },
+      { id: "T", material: "H", forma: "T", bf: 0.75, hf: 0.05, bw: 0.12, h: 0.3 },
+    ],
+    pilares: [0, 11].flatMap((x, i) => [0, 6].map((y, j) => ({ id: `C${i}${j}`, x, y, desde: "P0", hasta: "P1", seccion: "p" }))),
+    vigas: [
+      { id: "V0", planta: "P1", puntos: [[0, 0], [0, 6]], seccion: "v" },
+      { id: "V1", planta: "P1", puntos: [[5, 0], [5, 6]], seccion: viga },
+      { id: "V2", planta: "P1", puntos: [[11, 0], [11, 6]], seccion: "v" },
+      { id: "H0", planta: "P1", puntos: [[0, 0], [11, 0]], seccion: "v" },
+      { id: "H1", planta: "P1", puntos: [[0, 6], [11, 6]], seccion: "v" },
+    ],
+    panos: [{ id: "U", planta: "P1", contorno: rect(0, 0, 5, 6), direccion: 0, intereje: 0.75, seccion: "T", pp: 3 }],
+    losas: [{ id: "R", planta: "P1", contorno: rect(5, 0, 11, 6), espesor: 0.3, material: "H", reticular: { intereje: 0.8, nervio: 0.12, capa: 0.05, caseton: "recuperable", abacos: [rect(10, 0, 11, 1), rect(10, 5, 11, 6)] } }],
+    casos: [{ id: "G", pesoPropio: true }, { id: "Q" }, { id: "VH" }],
+    cargas: [
+      { tipo: "superficie", id: "q1", caso: "Q", planta: "P1", pano: "U", q: [0, 0, -2] },
+      { tipo: "superficie", id: "q2", caso: "Q", planta: "P1", losa: "R", q: [0, 0, -2] },
+      { tipo: "puntual", id: "h", caso: "VH", planta: "P1", x: 0, y: 0, F: [10, 20, 0] },
+    ],
+  });
+  const calculado = (f: ModeloFisico) => {
+    const r = valido(compilar(f));
+    const c = calcular(r.modelo);
+    expect(c.diagnosticos.map((d) => d.codigo)).not.toContain("restriccion/esclavo-doble");
+    const casos = casosValidos(c);
+    const R = (k: number, gdl: number) => r.modelo.apoyos!.reduce((s, a) => s + casos[k]!.reacciones[6 * a.nudo + gdl]!, 0);
+    return { r, casos, R };
+  };
+
+  it("ningún nudo es esclavo del diafragma y de una cara a la vez; calcula, en equilibrio y con toda la carga en las reacciones", () => {
+    const { r, casos, R } = calculado(mixto("IPE300"));
+    const restr = r.modelo.restricciones!;
+    const dia = restr.find((x) => x.tipo === "diafragma")!;
+    const caras = restr.filter((x) => x.tipo === "enlace-rigido" && /^H[01]@P1:cara/.test(x.id));
+    const enBorde = caras.filter((x) => x.esclavos.some((n) => Math.abs(r.modelo.nudos[n]!.x - 5) < 1e-9));
+    expect(enBorde.length).toBe(2);
+    for (const x of caras) for (const n of x.esclavos) expect(dia.esclavos).not.toContain(n);
+    // El nudo del eje que los lleva sí va en el diafragma: se mueven con él
+    for (const x of enBorde) expect(dia.esclavos).toContain(x.maestro);
+    const [ux, uy, rz] = [0, 1, 5].map((g) => casos[2]!.u[6 * dia.maestro + g]!);
+    const M = r.modelo.nudos[dia.maestro]!;
+    const esc = Math.hypot(ux!, uy!);
+    for (const n of enBorde.flatMap((x) => [...x.esclavos])) {
+      const X = r.modelo.nudos[n]!;
+      expect(Math.abs(casos[2]!.u[6 * n]! - (ux! - rz! * (X.y - M.y)))).toBeLessThan(1e-9 * esc);
+      expect(Math.abs(casos[2]!.u[6 * n + 1]! - (uy! + rz! * (X.x - M.x)))).toBeLessThan(1e-9 * esc);
+    }
+    for (const c of casos) expect(Math.max(c.equilibrio.fuerzas, c.equilibrio.momentos)).toBeLessThan(1e-9);
+    // Q: 2 kN/m² en los 11 × 6 m. G: el mismo que sin diafragma. VH: los 10 y 20 kN
+    expect(Math.abs(R(1, 2) - 132)).toBeLessThan(1e-9 * 132);
+    const G = calculado(mixto("IPE300", "ninguno")).R(0, 2);
+    expect(Math.abs(R(0, 2) - G)).toBeLessThan(1e-9 * G);
+    expect(Math.abs(R(2, 0) + 10)).toBeLessThan(1e-7);
+    expect(Math.abs(R(2, 1) + 20)).toBeLessThan(1e-7);
+  });
+
+  it("con la viga compartida de hormigón, como siempre", () => {
+    const { R } = calculado(mixto("v"));
+    expect(Math.abs(R(1, 2) - 132)).toBeLessThan(1e-9 * 132);
   });
 });
 

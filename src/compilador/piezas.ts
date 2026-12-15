@@ -647,7 +647,10 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
   // C4-g: en una planta con paños, los nudos sobre ellos (y aquellos a los que llegan sus viguetas)
   // se suman a los de las losas; sin losas, sólo ellos
   if (panos && ctx.panos.length) {
-    const esclavosH = new Set(losas.huellas.flatMap((h) => h.esclavos));
+    // Ni los de las huellas de los pilares ni los de las caras de las vigas (fase LV), que van con su
+    // maestro: una viga de acero no tiene caras, y la losa que llega a su eje deja en el borde del paño
+    // los nudos de las caras de las vigas de hormigón en que acaba
+    const esclavosH = new Set([...losas.huellas, ...losas.enlacesVigas].flatMap((h) => h.esclavos));
     for (const k of [...new Set(ctx.panos.map((p) => p.k))].sort((a, b) => b - a)) {
       const regiones = ctx.panos.flatMap((p, i) => (p.k === k ? [panos.regiones[i]!] : []));
       const conLosa = ctx.losas.some((l) => ctx.planta.get(l.losa.planta) === k);
