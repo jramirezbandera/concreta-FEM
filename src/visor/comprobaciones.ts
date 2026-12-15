@@ -523,6 +523,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
           fallan: fallan(filas),
           pendientes: t.pendientes.map((x) => (x.demandas > 1 ? `${x.motivo} (${x.demandas} demandas)` : x.motivo)),
           filas,
+          ...(t.notas ? { hipotesis: t.notas } : {}),
           armado: { tipo, ...(t.armado ? { armado: t.armado } : {}), ...(circulares.has(t.seccion) ? { circular: true as const } : {}) },
           datos: [{ nombre: "Combinaciones de ELU", valor: p.combinaciones }],
           geometria: { tipo, ...(medidas(q, t.seccion) ? { seccion: medidas(q, t.seccion)! } : {}), ...(t.libre !== undefined ? { libre: t.libre } : {}), ...(fckDe(q, t.seccion) !== undefined ? { solapes: solapesPilar(fckDe(q, t.seccion)!, datos) } : {}) },

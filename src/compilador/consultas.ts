@@ -54,6 +54,7 @@ import { resolverOpciones, type ModeloFisico, type OpcionesCompilacion, type Pil
 import { huellaPilar } from "./geometria2d.ts";
 import type { Mapeo } from "./mapeo.ts";
 import { diafragmaDe } from "./piezas.ts";
+import { inclinadosDe, sismoInclinadas, type SismoInclinadas } from "./sismoInclinadas.ts";
 import { IndicePunzonamiento, losaEnHuella, N_TRANSMITIDO, transmitidoPilar, type TransmitidoPilar } from "./punzonamiento.ts";
 import { EsfuerzosPiezas, type TramoFlexible } from "./resultados.ts";
 import { amplificar, calcularSegundoOrden, coeficientes, diagnosticosSegundoOrden, maximos, opcionesSegundoOrden, type CoeficienteHipotesis, type MaximoHipotesis, type SegundoOrdenCalculado } from "./segundoOrden.ts";
@@ -111,8 +112,10 @@ export interface TramoPilar {
   centro: SeccionPieza;
   /** Fase LI (LI2): una rampa lo cruza a media altura y lo parte en varias barras; base y cabeza son las del tramo entero. */
   partido?: true;
-  /** A4-5: la cabeza está en una cubierta inclinada sin diafragma y hay sismo del programa: no le llega su acción. */
+  /** A4-5: la cabeza sujeta un forjado inclinado que no va unido a un diafragma y hay sismo del programa: no le llega su acción. */
   sinSismo?: true;
+  /** A4-5: la cabeza sujeta uno que sí va unido (un graderío): su sismo es aproximado (`sismoInclinadas.ts`). */
+  sismoAproximado?: true;
 }
 
 /** Una barra entre dos niveles (fase BN), para sus comprobaciones (fase AE). */
@@ -479,30 +482,22 @@ export class Consultas {
   // ─── Pilares ────────────────────────────────────────────────────────────────────────────────
 
   /**
+   * A4-5: con el sismo del programa, la masa de una cubierta inclinada suelta (fuera del diafragma, LI-a)
+   * vibra con el diafragma más cercano y sus fuerzas van a él: un tramo de pilar cuya cabeza la sujeta se
+   * queda sin acción sísmica. Bajo un forjado inclinado unido a su diafragma, no (`sismoInclinadas.ts`).
+   */
+  private deSismo: SismoInclinadas | null = null;
+  private sismoEnCabeza(ultima: number): { sinSismo?: true; sismoAproximado?: true } {
+    if (!this.sismoCalculado) return {};
+    this.deSismo ??= sismoInclinadas(this.modelo, this.mapeo, ...inclinadosDe(this.ctx));
+    const c = this.deSismo.cabeza(this.modelo.barras![ultima]!.nudos[1]);
+    return c === "suelta" ? { sinSismo: true } : c === "unida" ? { sismoAproximado: true } : {};
+  }
+
+  /**
    * A4-3: la longitud de un tramo de pilar, de nudo a nudo. Es la de las cotas de sus plantas salvo
    * bajo una losa inclinada (LI), que sube la cabeza (o la base del tramo de encima): entonces, la real.
    */
-  /**
-   * A4-5: con el sismo del programa, la masa de una cubierta inclinada (fuera del diafragma, LI-a) vibra
-   * con el diafragma más cercano y sus fuerzas van a él: un tramo de pilar cuya cabeza está en esa
-   * cubierta se queda sin acción sísmica.
-   */
-  private nudosEnDiafragma: Set<number> | null = null;
-  private sinSismoEnCabeza(ultima: number): boolean {
-    if (!this.sismoCalculado) return false;
-    if (!this.nudosEnDiafragma) {
-      this.nudosEnDiafragma = new Set();
-      for (const r of this.modelo.restricciones ?? []) if (r.tipo === "diafragma") for (const n of [r.maestro, ...r.esclavos]) this.nudosEnDiafragma.add(n);
-      // (el maestro de una huella o de un enlace que es esclavo de un diafragma arrastra a sus esclavos)
-      for (const r of this.modelo.restricciones ?? []) if (r.tipo === "enlace-rigido" && this.nudosEnDiafragma.has(r.maestro)) for (const n of r.esclavos) this.nudosEnDiafragma.add(n);
-    }
-    if (!this.nudosEnDiafragma.size) return false;
-    const n = this.modelo.barras![ultima]!.nudos[1];
-    if (this.nudosEnDiafragma.has(n)) return false;
-    const k = this.mapeo.nudos[n]?.planta;
-    return this.ctx.losas.some((l) => l.plano && !l.rampa && l.losa.planta === k) || this.ctx.panos.some((p) => p.plano && p.pano.planta === k);
-  }
-
   private longitudTramo(primera: number, ultima: number, entreCotas: number): number {
     const bs = this.modelo.barras ?? [];
     const [A, B] = [this.modelo.nudos[bs[primera]!.nudos[0]], this.modelo.nudos[bs[ultima]!.nudos[1]]];
@@ -555,7 +550,7 @@ export class Consultas {
         cabeza: { s: b.s1, esfuerzos: cabeza },
         centro: { s: sm, esfuerzos: centro },
         ...(ts.length > 1 ? { partido: true as const } : {}),
-        ...(this.sinSismoEnCabeza(b.barra) ? { sinSismo: true as const } : {}),
+        ...this.sismoEnCabeza(b.barra),
       });
     }
     return { valido: true, valor: r, diagnosticos: [] };

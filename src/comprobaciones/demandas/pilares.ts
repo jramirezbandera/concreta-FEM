@@ -60,6 +60,8 @@ export interface DemandasTramo {
   partido?: true;
   /** A4-5: bajo una cubierta inclinada, el sismo del programa no le llega. */
   sinSismo?: true;
+  /** A4-5: bajo un forjado inclinado unido a un diafragma, el sismo le llega aproximado. */
+  sismoAproximado?: true;
 }
 
 export interface DemandasPilar {
@@ -134,6 +136,7 @@ function calcularDemandasPilar(q: Consultas, id: string, situaciones: readonly S
       centro: extremo(t.centro.esfuerzos, t.centro.s),
       ...(t.partido ? { partido: true as const } : {}),
       ...(t.sinSismo ? { sinSismo: true as const } : {}),
+      ...(t.sismoAproximado ? { sismoAproximado: true as const } : {}),
     });
   }
   return { valido: true, valor: { pilar: id, situaciones: [...situaciones], combinaciones: factores.length, betaUno: !sinAmplificar, tramos }, diagnosticos };

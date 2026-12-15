@@ -26,6 +26,7 @@ import { resolverBordes } from "./bordes.ts";
 import { avisarEscalones } from "./desniveles.ts";
 import { esHipotesisHorizontal, hipotesisSegundoOrden } from "./segundoOrden.ts";
 import { calcularSismo, CASOS_SISMO, hipotesisEspectro, hipotesisSismo } from "./sismo.ts";
+import { inclinadosDe, sismoInclinadas } from "./sismoInclinadas.ts";
 import { avisosNieve, hipotesisNieve } from "./nieve.ts";
 import { hipotesisViento, resolverViento } from "./viento.ts";
 import { esCasoImperfeccion, hipotesisImperfeccion, resolverImperfeccion } from "./imperfeccion.ts";
@@ -656,11 +657,23 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
         );
         return fallo();
       }
-      diag.aviso(
-        "sismo/cubierta-inclinada",
-        `${conFaldones.length === 1 ? `La planta ${conFaldones[0]} tiene` : `Las plantas ${conFaldones.join(", ")} tienen`} la cubierta inclinada, fuera del diafragma rígido (LI-a): en el sismo del programa, su masa vibra con el diafragma más cercano por cota (se reparte entre los dos entre los que queda) y las fuerzas del sismo van a ese diafragma, no a la cubierta. Es una aproximación del lado inseguro para todo lo que queda por encima de ese diafragma: la losa y las vigas de la cubierta y los pilares que la sujetan se quedan casi sin acción sísmica (esos pilares salen como no comprobados frente al sismo), y el momento de vuelco y el desplazamiento de la cubierta salen bajos. El cortante y los momentos de las plantas de debajo quedan del lado seguro.`,
-        conFaldones,
-      );
+      const deSismo = sismoInclinadas(modelo, mapeo, ...inclinadosDe(ctx));
+      const unidas = ctx.losas.filter((l) => l.plano && !l.rampa && !deSismo.losaSuelta(l.losa.id));
+      const sueltas = ctx.plantas.filter((p) => ctx.losas.some((l) => l.plano && !l.rampa && l.losa.planta === p.id && !unidas.includes(l)) || ctx.panos.some((x) => x.plano && x.pano.planta === p.id)).map((p) => p.id);
+      if (unidas.length) {
+        const ids = unidas.map((l) => l.losa.id);
+        diag.info(
+          "sismo/forjado-inclinado-unido",
+          `${ids.length === 1 ? `El forjado inclinado ${ids[0]} baja` : `Los forjados inclinados ${ids.join(", ")} bajan`} desde el diafragma rígido al que ${ids.length === 1 ? "se une" : "se unen"} por un lado y se ${ids.length === 1 ? "mueve" : "mueven"} con él: en el sismo del programa, su masa se reparte por cota entre los diafragmas de encima y de debajo, y los pilares que ${ids.length === 1 ? "lo" : "los"} sujetan reciben su acción sísmica por esa unión. Es una aproximación: frente a la masa repartida por el forjado, los momentos de esos pilares pueden salir en torno a un 10 % cortos.`,
+          ids,
+        );
+      }
+      if (sueltas.length)
+        diag.aviso(
+          "sismo/cubierta-inclinada",
+          `${sueltas.length === 1 ? `La planta ${sueltas[0]} tiene` : `Las plantas ${sueltas.join(", ")} tienen`} un forjado inclinado (una cubierta) fuera del diafragma rígido (LI-a) y sin unir a ninguno a su altura: en el sismo del programa, su masa vibra con el diafragma más cercano por cota (se reparte entre los dos entre los que queda) y las fuerzas del sismo van a ese diafragma, no a la cubierta. Es una aproximación del lado inseguro para todo lo que queda por encima de ese diafragma: la losa y las vigas de la cubierta y los pilares que la sujetan se quedan casi sin acción sísmica (esos pilares salen como no comprobados frente al sismo), y el momento de vuelco y el desplazamiento de la cubierta salen bajos. El cortante y los momentos de las plantas de debajo quedan del lado seguro.`,
+          sueltas,
+        );
     }
   }
   return {
