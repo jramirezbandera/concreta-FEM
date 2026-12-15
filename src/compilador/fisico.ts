@@ -203,6 +203,14 @@ export interface Viga {
    * rígido, la viga trabaja como una T de ala infinitamente rígida).
    */
   insercion?: "plano" | "superior";
+  /**
+   * Fase LI7: con qué va una viga dibujada en una rampa (una losa inclinada que baja a la planta de
+   * debajo) o en su borde. Sin él, lo decide el compilador: dentro de la rampa, con ella (sigue su
+   * plano); en su lado alto o bajo, a nivel de la planta; en un lateral, a nivel si al otro lado hay un
+   * forjado de la planta y con la rampa si no. "planta" la deja a nivel de la planta y "rampa" la
+   * lleva con la rampa.
+   */
+  nivel?: "planta" | "rampa";
 }
 
 /** Extremo de una barra (fase BN): un punto en planta de una planta, a su cota. */

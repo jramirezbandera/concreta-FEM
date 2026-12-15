@@ -181,7 +181,8 @@ export function anchosPlanta(ctx: Contexto, topo: Topologia, k: number, e1: Vec2
   const r: AnchoViga[] = [];
   const eps = ctx.op.epsSnap;
   for (const tv of topo.tramos) {
-    if (tv.k !== k) continue;
+    // LI7: una viga que va con una rampa no es de la malla de la planta
+    if (tv.k !== k || tv.rampa !== undefined) continue;
     const b = anchoUnion(ctx, tv.viga);
     if (b === null) continue;
     const { A, u, len } = tv.t;

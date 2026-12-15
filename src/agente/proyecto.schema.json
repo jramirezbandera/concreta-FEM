@@ -3657,6 +3657,13 @@
             "superior"
           ],
           "description": "Punto de inserción (C1-c). \"plano\" (por defecto): el eje analítico en el plano del forjado.\n\"superior\": la cara superior en el plano del forjado y el eje h/2 más abajo (con diafragma\nrígido, la viga trabaja como una T de ala infinitamente rígida)."
+        },
+        "nivel": {
+          "enum": [
+            "planta",
+            "rampa"
+          ],
+          "description": "Fase LI7: con qué va una viga dibujada en una rampa (una losa inclinada que baja a la planta de\ndebajo) o en su borde. Sin él, lo decide el compilador: dentro de la rampa, con ella (sigue su\nplano); en su lado alto o bajo, a nivel de la planta; en un lateral, a nivel si al otro lado hay un\nforjado de la planta y con la rampa si no. \"planta\" la deja a nivel de la planta y \"rampa\" la\nlleva con la rampa."
         }
       },
       "required": [

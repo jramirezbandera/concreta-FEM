@@ -395,10 +395,45 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
     if (planas.has(b)) m.Iy = (m.Iy ?? 1) * op.rigidezVigasPlanas;
     return Object.keys(m).length ? m : undefined;
   };
+  // LI7: una viga que va con una rampa. Sus nudos propios bajan a su plano como los de la malla de la
+  // rampa; los demás (el que parte un pilar, el de un pilar o una viga de una de las dos plantas) ya
+  // están en su cota, que puede no ser la del plano. Mientras el modelo está «en planta», la barra
+  // lleva en su lugar un clon en la cota de la planta de la rampa, que `inclinarModelo` baja al plano;
+  // después se deshace, y lo que separa el plano del nudo de verdad pasa al offset de la barra
+  const clonesBarra = new Map<string, number>();
+  const saltoClon = new Map<number, number>();
+  const nudoBarra = (b: BarraP, n: number): number => {
+    if (b.rampa === undefined) return nuevo[n]!;
+    const nd = topo.nudos[n]!;
+    if (nd.rampa === b.rampa && nd.z === undefined) return nuevo[n]!;
+    const clave = `${b.rampa}|${n}`;
+    let c = clonesBarra.get(clave);
+    if (c === undefined) {
+      const lc = ctx.losas[b.rampa]!;
+      const zk = ctx.cotas[ctx.planta.get(lc.losa.planta)!]!;
+      const real = nudos[nuevo[n]!]!;
+      const zp = cotaPlano(lc.plano!, real.x, real.y);
+      nudos.push({ id: `${real.id}:clon-viga`, x: real.x, y: real.y, z: zk });
+      mapNudos.push({ fisicos: [], planta: lc.losa.planta });
+      dzClones.push(zp - zk);
+      clonesBarra.set(clave, (c = nudos.length - 1));
+      clones.set(-1 - c, c);
+      saltoClon.set(c, zp - real.z);
+      realDeClon.set(c, nuevo[n]!);
+    }
+    return c;
+  };
+  const realDeClon = new Map<number, number>();
+  const offsetDe = (p: Vec3, c: number): Vec3 | undefined => {
+    const X = nudos[c]!;
+    const d: Vec3 = [p[0] - X.x, p[1] - X.y, p[2] - X.z];
+    return d[0] === 0 && d[1] === 0 && d[2] === 0 ? undefined : d;
+  };
   const barras: BarraAnalitica[] = piezas.barras.map((b) => {
-    const r: BarraAnalitica = { id: b.id, nudos: [nuevo[b.i]!, nuevo[b.j]!], seccion: b.seccion, vz: b.vz };
-    const di = offset(b.ip, b.i);
-    const dj = offset(b.jp, b.j);
+    const [ci, cj] = [nudoBarra(b, b.i), nudoBarra(b, b.j)];
+    const r: BarraAnalitica = { id: b.id, nudos: [ci, cj], seccion: b.seccion, vz: b.vz };
+    const di = b.rampa === undefined ? offset(b.ip, b.i) : offsetDe(b.ip, ci);
+    const dj = b.rampa === undefined ? offset(b.jp, b.j) : offsetDe(b.jp, cj);
     if (di || dj) r.offsets = { ...(di ? { i: di } : {}), ...(dj ? { j: dj } : {}) };
     if (b.liberaciones) r.liberaciones = b.liberaciones;
     if (b.empotramiento) r.empotramiento = b.empotramiento;
@@ -545,11 +580,24 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
     avisarEmpujeEnDiafragma(ctx, topo, piezas, subidas, diag);
     // LI2: los clones, ya sobre sus nudos de verdad, se deshacen
     if (clones.size) {
-      const real = new Map([...clones].map(([n, c]) => [c, n] as const));
+      const real = new Map([...clones].flatMap(([n, c]) => (n >= 0 ? [[c, n] as const] : [])));
+      // LI7: los de las vigas de rampa, con lo que separa el plano de su nudo en el offset
+      const alReal = (b: BarraAnalitica): BarraAnalitica => {
+        if (!b.nudos.some((n) => realDeClon.has(n))) return b;
+        const mover = (n: number, d: Vec3 | undefined): Vec3 | undefined => {
+          const dz = saltoClon.get(n);
+          if (dz === undefined || Math.abs(dz) < 1e-9) return d;
+          return [d?.[0] ?? 0, d?.[1] ?? 0, (d?.[2] ?? 0) + dz];
+        };
+        const [oi, oj] = [mover(b.nudos[0], b.offsets?.i), mover(b.nudos[1], b.offsets?.j)];
+        const { offsets: _, ...resto } = b;
+        return { ...resto, nudos: [realDeClon.get(b.nudos[0]) ?? b.nudos[0], realDeClon.get(b.nudos[1]) ?? b.nudos[1]], ...(oi || oj ? { offsets: { ...(oi ? { i: oi } : {}), ...(oj ? { j: oj } : {}) } } : {}) };
+      };
       modelo = {
         ...modelo,
         nudos: modelo.nudos.slice(0, nudosSinClones),
-        laminas: modelo.laminas!.map((l) => (l.nudos.some((n) => real.has(n)) ? { ...l, nudos: l.nudos.map((n) => real.get(n) ?? n) as unknown as LaminaAnalitica["nudos"] } : l)),
+        ...(modelo.laminas ? { laminas: modelo.laminas.map((l) => (l.nudos.some((n) => real.has(n)) ? { ...l, nudos: l.nudos.map((n) => real.get(n) ?? n) as unknown as LaminaAnalitica["nudos"] } : l)) } : {}),
+        ...(realDeClon.size && modelo.barras ? { barras: modelo.barras.map(alReal) } : {}),
       };
       mapNudos.length = nudosSinClones;
     }

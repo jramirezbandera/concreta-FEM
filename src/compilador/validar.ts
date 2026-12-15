@@ -693,6 +693,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     usaSeccion(v.id, v.seccion);
     liberaciones(v.id, v.liberaciones, ["inicio", "fin"]);
     if (v.insercion !== undefined && v.insercion !== "plano" && v.insercion !== "superior") mal(v.id, "la inserción tiene que ser plano o superior");
+    if (v.nivel !== undefined && v.nivel !== "planta" && v.nivel !== "rampa") mal(v.id, "el nivel tiene que ser planta o rampa");
     if (!Array.isArray(v.puntos) || v.puntos.length < 2 || !v.puntos.every(vec2)) {
       mal(v.id, "los puntos tienen que ser una lista de al menos dos pares [x, y] de números");
       continue;

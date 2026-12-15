@@ -595,6 +595,12 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
       const hi = Math.min(b, r.s0 + r.len);
       if (!(hi > lo)) continue;
       // A4-11: una carga de viga va por metro real: bajo una losa o un paño inclinados, por lo que crece cada trozo
+      if (r.tramo?.rampa !== undefined) {
+        // LI7: en una viga que va con una rampa, también por metro real
+        const f = creceEnRampa(ctx, r);
+        repartir(c, r, lo - r.s0, hi - r.s0, por(aGlobal(r, ejes, qEn(lo)), f) as V, por(aGlobal(r, ejes, qEn(hi)), f) as V);
+        continue;
+      }
       const kv = r.tipo === "viga" && ctx.inclinacion ? ctx.planta.get(ctx.vigas.find((v) => v.id === id)?.planta ?? "") : undefined;
       if (kv !== undefined && ctx.inclinacion!.enPlanta(kv)) {
         for (const [s0, s1, f] of ctx.inclinacion!.trozosPeso(kv, r.O, r.e, lo - r.s0, hi - r.s0)) repartir(c, r, s0, s1, por(aGlobal(r, ejes, qEn(s0 + r.s0)), f) as V, por(aGlobal(r, ejes, qEn(s1 + r.s0)), f) as V);
@@ -782,6 +788,11 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
   const conMedida = (q: readonly number[], k: number): readonly number[] => (k === 1 ? q : por(q, k));
   /** El peso de una viga (w por metro real) de la estación a a la b de su recta, con lo que crece bajo una losa inclinada. */
   const pesoViga = (r: Recta, k: number, a: number, b: number, w: number) => {
+    // LI7: una viga que va con una rampa, por lo que crece con su pendiente
+    if (r.tramo?.rampa !== undefined) {
+      const f = creceEnRampa(ctx, r);
+      return repartir(cPeso, r, a, b, [0, 0, -w * f], [0, 0, -w * f]);
+    }
     if (!inc?.enPlanta(k)) return repartir(cPeso, r, a, b, [0, 0, -w], [0, 0, -w]);
     for (const [s0, s1, f] of inc.trozosPeso(k, r.O, r.e, a, b)) repartir(cPeso, r, s0, s1, [0, 0, -w * f], [0, 0, -w * f]);
   };
@@ -1262,4 +1273,10 @@ export function diferenciaResultantes(a: Resultante, b: Resultante): { fuerzas: 
     fuerzas: escF > 0 ? norma(menos(a.F, b.F)) / escF : 0,
     momentos: escM > 0 ? norma(menos(a.M, b.M)) / escM : 0,
   };
+}
+
+/** LI7: lo que mide de verdad cada metro en planta de una viga que va con una rampa. */
+function creceEnRampa(ctx: Contexto, r: Recta): number {
+  const pl = ctx.losas[r.tramo!.rampa!]!.plano!;
+  return Math.hypot(1, pl.gx * r.e[0]! + pl.gy * r.e[1]!);
 }

@@ -26,6 +26,11 @@ export interface OpcionesRampa {
   diafragma?: "ninguno";
   /** Lo que el plano de la rampa baja de más bajo la planta de abajo en su arranque (error). */
   deMas?: number;
+  /**
+   * LI7: un pilar de 30 × 30 en el lado y = Y0 de la rampa, a `d` m de su lado alto, y, con `canto`, una
+   * viga de 30 × canto en P1 por ese lado (el zuncho del hueco, que es de la planta).
+   */
+  pilarAlto?: { d: number; canto?: number };
 }
 
 /**
@@ -49,11 +54,14 @@ export function rampa(o: OpcionesRampa = {}): ModeloFisico {
     secciones: [
       { id: "p", material: "H", forma: "rectangular", b: 0.3, h: 0.3 },
       { id: "v", material: "H", forma: "rectangular", b: 0.3, h: 0.5 },
+      ...(o.pilarAlto?.canto ? [{ id: "va", material: "H", forma: "rectangular" as const, b: 0.3, h: o.pilarAlto.canto }] : []),
     ],
     pilares: [
       ...esquinas.map((q, i) => ({ id: `E${i + 1}`, x: T(q)[0], y: T(q)[1], giro: o.giro ?? 0, desde: "C", hasta: "P1", seccion: "p" })),
       ...(o.pilaresLado ? ([[6, Y0], [6, Y1]] as Vec2[]).map((q, i) => ({ id: `PL${i + 1}`, x: T(q)[0], y: T(q)[1], giro: o.giro ?? 0, desde: "C", hasta: o.sinRampa ? "P0" : "P1", seccion: "p" })) : []),
+      ...(o.pilarAlto ? [{ id: "PA", x: T([X1 - o.pilarAlto.d, Y0])[0], y: T([X1 - o.pilarAlto.d, Y0])[1], giro: o.giro ?? 0, desde: "C", hasta: "P1", seccion: "p" }] : []),
     ],
+    ...(o.pilarAlto?.canto ? { vigas: [{ id: "VA", planta: "P1", puntos: [T([X0, Y0]), T([X1, Y0])], seccion: "va" }] } : {}),
     ...(o.vigas
       ? {
           vigas: [

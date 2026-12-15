@@ -44,6 +44,8 @@ export function distanciaAPolilinea(q: Vec2, p: readonly Vec2[]): number {
   return d;
 }
 import type { Contexto } from "./validar.ts";
+import { cotaPlano, TOL_PLANOS } from "./inclinacion.ts";
+import { pilarEnRampa, rampaDeTramo } from "./vigasRampa.ts";
 
 export interface PuntoPilar {
   nudo: number;
@@ -89,6 +91,8 @@ export interface TramoViga {
   partes: number[];
   /** Nudos del tramo ordenados por σ (proyección sobre la recta del tramo, desde A). */
   cadena: { nudo: number; sigma: number }[];
+  /** Fase LI7: la rampa con la que va el tramo (su índice en `ctx.losas`); sin ella, es de la planta. */
+  rampa?: number;
 }
 
 /**
@@ -114,6 +118,8 @@ export interface Topologia {
    * planta de la cabeza del tramo), de abajo arriba; `t`, el espesor de la rampa.
    */
   partidos: Map<string, { nudo: number; z: number; t: number }[]>;
+  /** Fase LI7: el nudo de cada pilar en cada rampa que cruza (`pilarEnRampa`). */
+  pilaresRampa: Map<string, number>;
   localizar(k: number, P: Vec2): Destino | null;
 }
 
@@ -163,6 +169,9 @@ export function construirTopologia(ctx: Contexto, diag: Diagnosticos): Topologia
   const apoyoEn = new Map<string, number>();
   const extremoEn = new Map<string, number>();
   const porPlanta = new Map<number, { pilares: PuntoPilar[]; gPilares: RejillaHash; gTramos: RejillaHash; gNudos: RejillaHash; tramos: TramoViga[] }>();
+  const hayRampas = ctx.losas.some((l) => l.rampa);
+  const partidos: Topologia["partidos"] = new Map();
+  const pilaresRampa = new Map<string, number>();
 
   const nuevoNudo = (k: number, x: number, y: number, pilar: PuntoPilar | null = null): number => {
     nudos.push({ k, x, y, fisicos: new Set(), pilar });
@@ -297,6 +306,11 @@ export function construirTopologia(ctx: Contexto, diag: Diagnosticos): Topologia
       for (let i = 0; i + 1 < v.puntos.length; i++) {
         const t = tramo(v.puntos[i]!, v.puntos[i + 1]!);
         const tv: TramoViga = { id: tramos.length, viga: v, k, indice: i, t, s0, ini: vertices[base + i]!.nudo, fin: vertices[base + i + 1]!.nudo, partes: [], cadena: [] };
+        // LI7: ¿va con una rampa de la planta?
+        if (hayRampas) {
+          const li = rampaDeTramo(ctx, k, v, t.A, t.B, diag);
+          if (li !== undefined) tv.rampa = li;
+        }
         s0 += t.len;
         tramos.push(tv);
         tramosK.push(tv);
@@ -361,6 +375,8 @@ export function construirTopologia(ctx: Contexto, diag: Diagnosticos): Topologia
       for (const b of candidatos) {
         if (b <= a) continue;
         const q = tramosK[b]!;
+        // LI7: una viga de una rampa y una de la planta (o de otra rampa) no se tocan aunque coincidan en planta
+        if (p.rampa !== q.rampa) continue;
         // Solape (aunque compartan nudos: una viga dibujada encima de otra se une a ella en T)
         const sol = Math.max(solape(p.t, q.t, epsSnap, huellas), solape(q.t, p.t, epsSnap, huellas));
         if (sol > epsSnap) {
@@ -484,15 +500,6 @@ export function construirTopologia(ctx: Contexto, diag: Diagnosticos): Topologia
     }
   }
 
-  const vigasEn = new Map<number, Set<string>>();
-  for (const tv of tramos) {
-    for (const { nudo } of tv.cadena) {
-      let s = vigasEn.get(nudo);
-      if (!s) vigasEn.set(nudo, (s = new Set()));
-      s.add(tv.viga.id);
-    }
-  }
-
   const localizar = (k: number, Q: Vec2): Destino | null => {
     const pk = porPlanta.get(k);
     if (!pk) return null;
@@ -522,7 +529,99 @@ export function construirTopologia(ctx: Contexto, diag: Diagnosticos): Topologia
     return n >= 0 ? { tipo: "nudo", nudo: n } : null;
   };
 
-  return { nudos, nudoPilar, tramosDe, tramos, apoyoEn, extremoEn, vigasEn, partidos: new Map(), localizar };
+  // LI7: las vigas que van con una rampa dejan los nudos de la planta
+  if (tramos.some((tv) => tv.rampa !== undefined)) {
+    for (const li of [...new Set(tramos.flatMap((tv) => (tv.rampa !== undefined ? [tv.rampa] : [])))].sort((a, b) => a - b)) {
+      const lc = ctx.losas[li]!;
+      const k = ctx.planta.get(lc.losa.planta)!;
+      const [zk, zd] = [ctx.cotas[k]!, ctx.cotas[k + 1]!];
+      const suyos = tramos.filter((tv) => tv.rampa === li);
+      const otros = new Set<number>();
+      for (const tv of tramos) if (tv.k === k && tv.rampa !== li) for (const n of [tv.ini, tv.fin, ...tv.partes]) otros.add(n);
+      /** El nudo de la planta de debajo en el punto Q: el de un pilar, uno a ≤ ε_snap, uno nuevo que parte una viga, o uno suelto. */
+      const enPlantaDeDebajo = (Q: Vec2): number => {
+        const kp = k + 1;
+        const pk = porPlanta.get(kp);
+        if (!pk) return nuevoNudo(kp, Q[0], Q[1]);
+        const d = localizar(kp, Q);
+        if (d?.tipo === "nudo") return d.nudo;
+        let n = -1;
+        let dn = Infinity;
+        for (const m of pk.gNudos.buscar(Q[0] - epsSnap, Q[1] - epsSnap, Q[0] + epsSnap, Q[1] + epsSnap)) {
+          const dm = dist(Q, P(m));
+          if (dm <= epsSnap && dm < dn) [n, dn] = [m, dm];
+        }
+        if (n >= 0) return n;
+        if (d?.tipo === "tramo") {
+          const { A, u } = d.tramo.t;
+          n = nuevoNudo(kp, A[0] + d.sigma * u[0], A[1] + d.sigma * u[1]);
+          d.tramo.partes.push(n);
+          ordenarCadena(ctx, nudos, d.tramo, diag);
+        } else n = nuevoNudo(kp, Q[0], Q[1]);
+        pk.gNudos.insertar(n, nudos[n]!.x, nudos[n]!.y, nudos[n]!.x, nudos[n]!.y);
+        return n;
+      };
+      const destino = new Map<number, number>();
+      /** El nudo de la capa de la rampa que hace de n; -1 si n era de una viga de la planta que sólo la toca. */
+      const mover = (n: number, extremo: boolean): number => {
+        const ya = destino.get(n);
+        if (ya !== undefined) return ya;
+        const nd = nudos[n]!;
+        let m = -2;
+        if (nd.pilar) {
+          // El pilar que la rampa cruza bajo el nudo: su nudo en ella (el intermedio, o el de una de las dos plantas)
+          for (const id of nd.pilar.pilares) {
+            const r = pilarEnRampa(ctx, { nudos, nudoPilar, tramos, partidos, pilaresRampa }, li, ctx.pilares.find((p) => p.id === id)!, true);
+            if (r && r.nudo >= 0 && m < 0) m = r.nudo;
+          }
+        }
+        if (m < 0) {
+          const z = cotaPlano(lc.plano!, nd.x, nd.y);
+          if (Math.abs(z - zk) <= TOL_PLANOS) m = n;
+          else if (Math.abs(z - zd) <= TOL_PLANOS) m = enPlantaDeDebajo([nd.x, nd.y]);
+          else if (otros.has(n)) {
+            if (!extremo) m = -1;
+            else {
+              nudos.push({ k, x: nd.x, y: nd.y, fisicos: new Set(), pilar: null, rampa: li });
+              m = nudos.length - 1;
+            }
+          } else {
+            nd.rampa = li;
+            m = n;
+          }
+        }
+        if (m !== -1) destino.set(n, m);
+        return m;
+      };
+      // Primero los extremos (un nudo compartido con la planta se desdobla); después, lo que los parte
+      for (const tv of suyos) {
+        tv.ini = mover(tv.ini, true);
+        tv.fin = mover(tv.fin, true);
+      }
+      for (const tv of suyos) {
+        tv.partes = tv.partes.map((n) => destino.get(n) ?? mover(n, false)).filter((n) => n >= 0);
+        ordenarCadena(ctx, nudos, tv, diag);
+      }
+      // Los nudos que dejan ya no son de sus vigas
+      for (const [n, m] of destino) {
+        if (n === m) continue;
+        for (const id of new Set(suyos.map((tv) => tv.viga.id))) {
+          if (!tramos.some((tv) => tv.viga.id === id && (tv.ini === n || tv.fin === n || tv.partes.includes(n)))) nudos[n]!.fisicos.delete(id);
+        }
+      }
+    }
+  }
+
+  const vigasEn = new Map<number, Set<string>>();
+  for (const tv of tramos) {
+    for (const { nudo } of tv.cadena) {
+      let s = vigasEn.get(nudo);
+      if (!s) vigasEn.set(nudo, (s = new Set()));
+      s.add(tv.viga.id);
+    }
+  }
+
+  return { nudos, nudoPilar, tramosDe, tramos, apoyoEn, extremoEn, vigasEn, partidos, pilaresRampa, localizar };
 }
 
 /**

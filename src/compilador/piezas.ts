@@ -36,7 +36,8 @@ import type { Liberacion, Pilar } from "./fisico.ts";
 import type { Losas } from "./losas.ts";
 import type { SeccionCompilada } from "./secciones.ts";
 import { cuerdaHuella, huellaPilar, proyectar } from "./geometria2d.ts";
-import { MARGEN_SNAP, cuerdaEnTramo, distanciaARegion, ejeTramo, seccionTramo, type Topologia, type TramoViga } from "./topologia.ts";
+import { cotaPlano } from "./inclinacion.ts";
+import { MARGEN_SNAP, cotaNudo, cuerdaEnTramo, distanciaARegion, ejeTramo, seccionTramo, type Topologia, type TramoViga } from "./topologia.ts";
 import type { PanosU } from "./unidireccional.ts";
 import { DESVIO_VERTICAL_BARRA, ejesBarra } from "./barras.ts";
 import { idExtremo, type Contexto } from "./validar.ts";
@@ -87,6 +88,8 @@ export interface BarraP {
   s: [number, number, number, number];
   /** Barra auxiliar de C3-e: prolonga la viga dentro de un muro; no es un tramo de la pieza. */
   auxiliar?: true;
+  /** Fase LI7: la rampa con la que va la viga (su índice en `ctx.losas`): sus extremos bajan a su plano. */
+  rampa?: number;
 }
 
 export interface Piezas {
@@ -155,6 +158,19 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
             }),
           );
 
+  // LI7: lo que ocupan por debajo de la cota de cada nudo las vigas de rampa que le llegan (su cara
+  // superior está en el plano de la rampa, que puede quedar por debajo del nudo de la planta)
+  const bajoRampa = new Map<number, number>();
+  for (const tv of topo.tramos) {
+    if (tv.rampa === undefined) continue;
+    const plano = ctx.losas[tv.rampa]!.plano!;
+    for (const { nudo } of tv.cadena) {
+      const nd = topo.nudos[nudo]!;
+      if (nd.rampa !== undefined && nd.z === undefined) continue;
+      const o = cotaNudo(ctx, nd) - cotaPlano(plano, nd.x, nd.y) + cantoViga(tv.viga.id);
+      if (o > (bajoRampa.get(nudo) ?? -Infinity)) bajoRampa.set(nudo, o);
+    }
+  }
   // Pilares: una recta por pilar, de su base a su cabeza; un tramo por planta
   for (const p of ctx.pilares) {
     const kb = ctx.planta.get(p.desde)!;
@@ -189,7 +205,8 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
       // La cabeza, rígida en lo que el nudo de arriba ocupa por debajo del forjado; y (LV-d) la base,
       // sobre un forjado, en lo que el nudo de abajo ocupa por encima, como la cabeza del de debajo
       const vigas = topo.vigasEn.get(nj) ?? new Set<string>();
-      const rz = fp * junta(nj, vigas, true);
+      const br = bajoRampa.get(nj);
+      const rz = br === undefined ? fp * junta(nj, vigas, true) : fp * Math.max(junta(nj, vigas, true), br);
       const vigasBase = topo.vigasEn.get(ni) ?? new Set<string>();
       // DN: con el plano en la cara superior, la base sólo se mueve por un desnivel (sin él, 0)
       const rzBase = ctx.op.zonaRigidaBase || (conDesnivel && superior) ? fp * junta(ni, vigasBase, false) : 0;
@@ -225,7 +242,12 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
       if (partes.length) {
         const cortes = [
           { n: ni, z: zi, bajo: 0, encima: rzBase },
-          ...partes.map((x) => ({ n: x.nudo, z: x.z, bajo: fp * (superior ? x.t : x.t / 2), encima: superior ? 0 : (fp * x.t) / 2 })),
+          ...partes.map((x) => {
+            // LI7: con vigas de la rampa en el nudo, rígido también en su canto
+            const bv = bajoRampa.get(x.nudo);
+            const bajo = fp * (superior ? x.t : x.t / 2);
+            return { n: x.nudo, z: x.z, bajo: bv === undefined ? bajo : Math.max(bajo, fp * bv), encima: superior ? 0 : (fp * x.t) / 2 };
+          }),
           { n: nj, z: zj, bajo: rz, encima: 0 },
         ];
         let nulo = false;
@@ -366,6 +388,7 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
           material: sc.material,
           vz: [0, 0, 1],
           s: [tv.s0 + na.sigma, tv.s0 + si, tv.s0 + sj, tv.s0 + nb.sigma],
+          ...(tv.rampa !== undefined ? { rampa: tv.rampa } : {}),
         });
         idxBarras.push(barras.length - 1);
         recta.trozos.push({ desde: na.sigma, hasta: si, nudo: na.nudo });
