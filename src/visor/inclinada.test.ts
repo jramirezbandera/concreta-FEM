@@ -6,19 +6,25 @@
  * - el alámbrico y el alzado, en las mismas cotas;
  * - las cargas dibujadas, sobre el plano;
  * - la rampa, de su planta a la de debajo, sin tapar nada de su planta;
+ * - una barra (fase BN) con un extremo en la losa inclinada, por su longitud real: sus cargas dibujadas, lo
+ *   que baja a los pilares y la lista de piezas;
  * - sin `plano`, las piezas de antes, idénticas.
  */
 import { describe, expect, it } from "vitest";
 import { compilar } from "../compilador/compilar.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
-import type { Vec2 } from "../compilador/fisico.ts";
+import type { ModeloFisico, Vec2 } from "../compilador/fisico.ts";
 import { cotaPlano, inclinacionFisico } from "../compilador/inclinacion.ts";
+import { VERSION_ESQUEMA } from "../agente/proyecto.ts";
 import { cotaRegion, geometriaCargas } from "../agente/render/cargas.ts";
+import { bajadaTributaria } from "../agente/tributaria.ts";
 import { vistaAlzado } from "../agente/render/alzado.ts";
 import { etiquetaLosa } from "../agente/render/modelo.ts";
 import { cubierta, L, e } from "../pruebas/cubiertas.ts";
 import { rampa } from "../pruebas/rampas.ts";
 import { alambrico } from "./alambrico.ts";
+import { piezasPlanta } from "./datos.ts";
+import { Sesion } from "./sesion.ts";
 import { piezasSolido, volumen } from "./solido.ts";
 
 const p = 0.3;
@@ -156,4 +162,60 @@ describe("las losas inclinadas en el dibujo (LI4)", () => {
     const e1 = (x: typeof ps) => zs(x.filter((q) => q.id === "E1" && q.planta === 0)[0]!.caras);
     expect(e1(ps)).toEqual(e1(sinRampa));
   });
+});
+
+describe("una barra con un extremo en una losa inclinada, por su longitud real", () => {
+  // La losa de N1 sube 0,20 m por metro en x: la barra vertical en x = 3 arranca a 3,60 m y mide 2,40 m,
+  // y la oblicua va de ahí a (5; 3) en N2
+  const wA = 53.8e-4 * 78.5;
+  const modelo = (fin: [number, number] | null): ModeloFisico => ({
+    plantas: [{ id: "N2", altura: null }, { id: "N1", altura: 3 }, { id: "N0", altura: 3 }],
+    materiales: [{ id: "H", tipo: "hormigon", fck: 25 }, { id: "S", tipo: "acero", peso: 78.5 }],
+    secciones: [
+      { id: "p", material: "H", forma: "rectangular", b: 0.4, h: 0.4 },
+      { id: "IPE300", material: "S", forma: "I", perfil: { A: 53.8, Iy: 8356, Iz: 603.8, It: 20.1, h: 300, b: 150, tf: 10.7, tw: 7.1 } },
+    ],
+    pilares: [[0, 0], [6, 0], [6, 4], [0, 4]].map(([x, y], i) => ({ id: `P${i}`, x: x!, y: y!, desde: "N0", hasta: "N2", seccion: "p" })),
+    losas: [
+      { id: "F", planta: "N1", material: "H", espesor: 0.25, contorno: [[0, 0], [6, 0], [6, 4], [0, 4]], plano: [{ x: 0, y: 0 }, { x: 6, y: 0, dz: 1.2 }] },
+      { id: "T", planta: "N2", material: "H", espesor: 0.25, contorno: [[0, 0], [6, 0], [6, 4], [0, 4]] },
+    ],
+    ...(fin ? { barras: [{ id: "B", inicio: { planta: "N1", x: 3, y: 2 }, fin: { planta: "N2", x: fin[0], y: fin[1] }, seccion: "IPE300" }] } : {}),
+    casos: [{ id: "G", pesoPropio: true }, { id: "Q" }],
+    cargas: fin
+      ? [
+          { tipo: "barra", id: "parcial", caso: "Q", barra: "B", ejes: "global", q: [0, 0, -5], desde: 1, hasta: 2 },
+          { tipo: "barra", id: "entera", caso: "Q", barra: "B", ejes: "local", q: [3, 0, 0] },
+        ]
+      : [],
+  });
+
+  for (const [que, fin] of [["vertical", [3, 2]], ["oblicua", [5, 3]]] as [string, [number, number]][]) {
+    const [A, B] = [[3, 2, 3.6], [fin[0], fin[1], 6]];
+    const Lr = Math.hypot(...A.map((v, i) => B[i]! - v));
+    const u = A.map((v, i) => (B[i]! - v) / Lr);
+
+    it(`las cargas de una barra ${que} se dibujan sobre ella, en sus estaciones y sus ejes`, () => {
+      const g = new Map(geometriaCargas(modelo(fin), "Q").cargas.map((c) => [c.carga.id, c.lineas[0]!]));
+      const cerca = (a: readonly number[], b: readonly number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i]!, 12));
+      cerca(g.get("parcial")!.a, A.map((v, i) => v + u[i]!));
+      cerca(g.get("parcial")!.b, A.map((v, i) => v + 2 * u[i]!));
+      cerca(g.get("entera")!.a, A);
+      cerca(g.get("entera")!.b, B);
+      cerca(g.get("entera")!.qa, u.map((v) => 3 * v));
+    });
+
+    it(`el peso y las cargas de una barra ${que} bajan enteros a los pilares`, () => {
+      const baja = (f: ModeloFisico, caso: string) => bajadaTributaria(f, new Set([caso])).filter((t) => t.planta === "N1").reduce((s, t) => s + t.bajada, 0);
+      expect(baja(modelo(fin), "G") - baja(modelo(null), "G")).toBeCloseTo(wA * Lr, 9);
+      // 5 kN/m en un metro, menos los 3 kN/m a lo largo de la barra hacia arriba
+      expect(baja(modelo(fin), "Q")).toBeCloseTo(5 - 3 * Lr * u[2]!, 9);
+    });
+
+    it(`la lista de piezas da la longitud de una barra ${que}`, () => {
+      const a = Sesion.abrir(JSON.stringify({ esquema: VERSION_ESQUEMA, modelo: modelo(fin) }), "motor", { diferir: true });
+      if (!a.valido) throw new Error(JSON.stringify(a));
+      for (const planta of ["N1", "N2"]) expect(piezasPlanta(a.sesion, planta).find((x) => x.id === "B")!.longitud).toBeCloseTo(Lr, 12);
+    });
+  }
 });

@@ -34,11 +34,11 @@
  *
  * Puro: sin IO.
  */
-import { ejesBarra, puntosBarra } from "../../compilador/barras.ts";
+import { ejesBarra } from "../../compilador/barras.ts";
 import { tramosBorde } from "../../compilador/bordes.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import { desnivelesVigasFisico } from "../../compilador/desniveles.ts";
-import { cotaPlano, inclinacionFisico, type PlanoLosa } from "../../compilador/inclinacion.ts";
+import { cotaPlano, inclinacionFisico, puntosBarraInclinada, type PlanoLosa } from "../../compilador/inclinacion.ts";
 import { puntoEnRegion } from "../../compilador/poligonos.ts";
 import { conPuntoFijo } from "../../compilador/puntoFijo.ts";
 import type { CargaFisica, ModeloFisico, Vec2 } from "../../compilador/fisico.ts";
@@ -247,7 +247,7 @@ export function geometriaCargas(f: ModeloFisico, caso: string): { cargas: Geomet
       case "barra": {
         // Fase BN: un tramo del inicio al fin, en sus ejes (cabecera de `fisico.ts`)
         const br = barras.get(g.barra);
-        const AB = br ? puntosBarra(plantas, br) : null;
+        const AB = br ? puntosBarraInclinada(plantas, br, inc) : null;
         if (!br || !AB) {
           notas.push(`${g.id}: no existe la barra ${g.barra} o sus plantas.`);
           break;

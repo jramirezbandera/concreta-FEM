@@ -20,10 +20,10 @@ import { casosSueltos, envolventePieza, propositoCampo, UNIDADES_CAMPO, valoresC
 import { componerRevision, prepararRevision, type RevisionPreparada } from "../agente/revision.ts";
 import type { Bloque } from "../agente/informe.ts";
 import { areaSeccion, UMBRALES, type Comprobacion, type PesoCalculado } from "../agente/sensatez.ts";
-import { puntosBarra } from "../compilador/barras.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import { proponerEjes } from "../compilador/ejes.ts";
 import { sha256 } from "../compilador/huella.ts";
+import { inclinacionFisico, puntosBarraInclinada } from "../compilador/inclinacion.ts";
 import type { ApoyoPieza, Consultas } from "../compilador/consultas.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { Superposicion } from "../motor/espectral.ts";
@@ -283,9 +283,10 @@ export function piezasPlanta(s: Sesion, planta: string): PiezaListada[] {
         const L = bs.length ? c!.mapeo.barras[bs[bs.length - 1]!]!.s[3] : 0;
         r.push({ id, tipo: "vigueta", pano: p.id, longitud: L });
       }
+  const inc = inclinacionFisico(f);
   for (const b of f.barras ?? []) {
     if (b.inicio.planta !== planta && b.fin.planta !== planta) continue;
-    const AB = puntosBarra(f.plantas, b);
+    const AB = puntosBarraInclinada(f.plantas, b, inc);
     r.push({ id: b.id, tipo: "barra", seccion: b.seccion, longitud: AB ? Math.hypot(AB[1][0] - AB[0][0], AB[1][1] - AB[0][1], AB[1][2] - AB[0][2]) : 0 });
   }
   return r;

@@ -25,8 +25,8 @@ import { resolverAbacos } from "../compilador/abacos.ts";
 import { resolverBordes } from "../compilador/bordes.ts";
 import type { CargaFisica, Losa, ModeloFisico, PanoUnidireccional, Vec2 } from "../compilador/fisico.ts";
 import { momentosInterseccion, type Momentos, type Region } from "../compilador/poligonos.ts";
-import { inclinacionFisico } from "../compilador/inclinacion.ts";
-import { ejesBarra, puntosBarra } from "../compilador/barras.ts";
+import { inclinacionFisico, puntosBarraInclinada } from "../compilador/inclinacion.ts";
+import { ejesBarra } from "../compilador/barras.ts";
 import { ejeSeccion } from "../compilador/puntoFijo.ts";
 import { areaRegion, areaSeccion, gammaMaterial, pesoLibre, pesoLosa, Plantas, ppDePano, regionDe, sobreMuros, tramos } from "./sensatez.ts";
 
@@ -209,10 +209,10 @@ export function bajadaTributaria(f: ModeloFisico, casos: ReadonlySet<string>, ep
     ] as Vec2[];
   })();
 
-  // Fase BN: las barras, a sus extremos como biapoyadas (lo vertical, hacia abajo positivo)
+  // Fase BN: las barras, a sus extremos como biapoyadas, por su longitud real también con un extremo en una losa inclinada (lo vertical, hacia abajo positivo)
   const extremos = new Map<string, { p: Vec2; F: number }[]>();
   for (const b of f.barras ?? []) {
-    const AB = puntosBarra(f.plantas, b);
+    const AB = puntosBarraInclinada(f.plantas, b, inc);
     if (!AB) continue;
     const [A, B] = AB;
     const L = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]);

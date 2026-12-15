@@ -12,8 +12,8 @@
  */
 import type { CargaBarra, CargaLamina, CasoCarga, ModeloAnalitico, Vec3 } from "../motor/modelo.ts";
 import { cotasPlantas } from "./cotas.ts";
-import { ejesBarra } from "./barras.ts";
-import type { Losa, ModeloFisico, Vec2 } from "./fisico.ts";
+import { ejesBarra, puntosBarra } from "./barras.ts";
+import type { Barra, Losa, ModeloFisico, Planta, Vec2 } from "./fisico.ts";
 import type { Recta } from "./piezas.ts";
 import { distanciaABorde, puntoEnRegion } from "./poligonos.ts";
 
@@ -418,6 +418,14 @@ export interface InclinacionFisico {
    * sus puntos de a a b, con lo que sube cada uno. Entre dos seguidos, la subida es lineal.
    */
   partir(k: number, a: Vec2, b: Vec2): { p: Vec2; dz: number }[];
+}
+
+/** `puntosBarra` con cada extremo que cae en una losa inclinada en su plano: la barra de verdad (fase BN). */
+export function puntosBarraInclinada(plantas: readonly Planta[], b: Pick<Barra, "inicio" | "fin">, inc: InclinacionFisico): [Vec3, Vec3] | null {
+  const AB = puntosBarra(plantas, b);
+  if (!AB || !inc.hay) return AB;
+  const sube = ([x, y, z]: Vec3, planta: string): Vec3 => [x, y, z + inc.subida(plantas.findIndex((p) => p.id === planta), x, y)];
+  return [sube(AB[0], b.inicio.planta), sube(AB[1], b.fin.planta)];
 }
 
 /**
