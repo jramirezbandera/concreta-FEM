@@ -10,7 +10,8 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { iniciarNucleo } from "../../../src/nucleo/index.ts";
 import { sha256 } from "../../../src/compilador/huella.ts";
 import { huellaCompilacion } from "../../../src/compilador/compilar.ts";
-import { resolverOpciones } from "../../../src/compilador/fisico.ts";
+import { cotasPlantas } from "../../../src/compilador/cotas.ts";
+import { resolverOpciones, type ModeloFisico } from "../../../src/compilador/fisico.ts";
 import type { Proyecto } from "../../../src/agente/proyecto.ts";
 import { App } from "../App.tsx";
 import { AlzadoEsquema, PlantaEsquema, idsElegidos } from "../armazon/Situacion.tsx";
@@ -91,6 +92,50 @@ describe("Situación · alzado esquemático", () => {
     expect(filas[0]).toBeGreaterThan(15);
     // El tramo de debajo de cada planta, en su rótulo
     expect(container.querySelector("title")!.textContent).toContain("tramo de debajo 3,00 m");
+  });
+
+  const numeros = (d: string) => (d.match(/-?[\d.]+/g) ?? []).map(Number);
+  const ysDe = (d: string) => numeros(d).filter((_, i) => i % 2 === 1);
+
+  it("con el modelo, la silueta: cada forjado con lo que ocupa, la cubierta a dos aguas por su pendiente y el terreno fuera del sótano", () => {
+    const m = (JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", "viviendas.json"), "utf8")) as Proyecto).modelo;
+    const cotas = cotasPlantas(m.plantas);
+    const plantas = m.plantas.map((p, i) => ({ id: p.id, cota: cotas[i]!, altura: p.altura }));
+    const { container } = render(<AlzadoEsquema plantas={plantas} modelo={m} activa="CUB" otras={new Set()} onPlanta={() => {}} />);
+    const fila = (id: string) => screen.getAllByRole("button", { name: `Ver la planta ${id}` }).find((b) => container.contains(b))!;
+    // Los dos faldones suben por encima de la cota de CUB, dentro del dibujo
+    const y = Number(fila("CUB").querySelector(".sit-linea")!.getAttribute("y1"));
+    const ys = ysDe(fila("CUB").querySelector(".sit-faldon")!.getAttribute("d")!);
+    expect(Math.max(...ys)).toBeCloseTo(y, 0);
+    expect(Math.min(...ys)).toBeLessThan(y - 10);
+    expect(Math.min(...ys)).toBeGreaterThan(Number(container.querySelector("svg")!.getAttribute("viewBox")!.split(" ")[1]));
+    expect(fila("CUB").querySelector(".sit-forjado")).toBeNull();
+    expect(fila("N1").querySelectorAll(".sit-forjado")).toHaveLength(1);
+    expect(fila("CUB").querySelector(".sit-cota")!.textContent).toBe("+5,90");
+    // La rasante, en la ±0,00 y partida por el sótano
+    expect(container.querySelector(".sit-rasante")!.getAttribute("d")!.match(/M/g)).toHaveLength(2);
+  });
+
+  it("una rampa llega a la planta de debajo, y sin modelo quedan los niveles con sus cotas", () => {
+    const plantas = [
+      { id: "N1", cota: 3, altura: null },
+      { id: "PB", cota: 0, altura: 3 },
+    ];
+    const m = {
+      plantas: plantas.map(({ id, altura }) => ({ id, altura })),
+      materiales: [],
+      secciones: [],
+      casos: [],
+      losas: [{ id: "R", planta: "N1", espesor: 0.2, material: "H", contorno: [[0, 0], [10, 0], [10, 4], [0, 4]], plano: [{ x: 0, y: 0, planta: "PB" }, { x: 10, y: 0 }] }],
+    } as unknown as ModeloFisico;
+    const { container, rerender } = render(<AlzadoEsquema plantas={plantas} modelo={m} activa={null} otras={new Set()} onPlanta={() => {}} />);
+    const lineas = [...container.querySelectorAll(".sit-linea")].map((l) => Number(l.getAttribute("y1")));
+    const ys = ysDe(container.querySelector(".sit-faldon")!.getAttribute("d")!);
+    expect(Math.min(...ys)).toBeCloseTo(lineas[0]!, 0);
+    expect(Math.max(...ys)).toBeCloseTo(lineas[1]!, 0);
+    rerender(<AlzadoEsquema plantas={plantas} activa={null} otras={new Set()} onPlanta={() => {}} />);
+    expect(container.querySelector(".sit-faldon")).toBeNull();
+    expect([...container.querySelectorAll(".sit-cota")].map((t) => t.textContent)).toEqual(["+3,00", "0,00"]);
   });
 });
 

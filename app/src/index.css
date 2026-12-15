@@ -1176,22 +1176,37 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .gp-total { margin: 0; font-size: 12px; color: var(--color-text-tertiary); }
 .gp-total span { color: var(--color-accent); }
 /* «Situación», en el navegador: el alzado y la planta esquemáticos, con lo que enseña la vista activa */
-.situacion { display: flex; justify-content: center; padding: 4px 10px 2px; }
+.situacion { display: flex; justify-content: center; padding: 4px 4px 10px; }
 .sit-alzado, .sit-planta { max-width: 100%; height: auto; overflow: visible; }
+/* Crece con el panel, hasta que su letra llega a los 12 px */
+.sit-alzado { width: 100%; max-width: 206px; }
 .sit-nivel, .sit-eje { cursor: pointer; outline: none; }
+.sit-toque { fill: transparent; }
 .sit-banda { fill: transparent; transition: fill .12s; }
-.sit-nivel:hover .sit-banda { fill: var(--color-bg-elevated); }
+.sit-nivel:hover .sit-banda { fill: color-mix(in srgb, var(--color-text-tertiary) 12%, transparent); }
 .sit-nivel:focus-visible .sit-banda { stroke: var(--color-accent); stroke-width: 1.2; }
 .sit-nivel[data-activa] .sit-banda { fill: color-mix(in srgb, var(--color-accent) 13%, transparent); }
 .sit-nivel[data-otra] .sit-banda { fill: color-mix(in srgb, var(--color-accent) 5%, transparent); }
-.sit-forjado { fill: var(--color-text-tertiary); }
-.sit-cim { fill: var(--color-text-secondary); }
-.sit-pilar { fill: var(--color-border-strong); }
-.sit-id { font: 10px var(--font-mono); fill: var(--color-text-tertiary); }
-.sit-nivel:hover .sit-id { fill: var(--color-text-primary); }
-.sit-nivel[data-activa] .sit-forjado { fill: var(--color-accent); }
-.sit-nivel[data-activa] .sit-id { font-weight: 600; fill: var(--color-accent); }
-.sit-nivel[data-otra] .sit-forjado:not(.sit-cim) { fill: color-mix(in srgb, var(--color-accent) 45%, var(--color-text-tertiary)); }
+.sit-tierra { fill: color-mix(in srgb, var(--color-text-tertiary) 11%, transparent); }
+.sit-rasante { fill: none; stroke: var(--color-text-tertiary); stroke-width: 1; }
+.sit-linea { stroke: var(--color-border-strong); stroke-width: .75; stroke-dasharray: 1.5 2.5; }
+.sit-muro { fill: color-mix(in srgb, var(--color-text-tertiary) 30%, var(--color-bg-surface)); }
+.sit-muro-canto { fill: color-mix(in srgb, var(--color-text-tertiary) 65%, var(--color-bg-surface)); }
+.sit-pilar { fill: none; stroke: color-mix(in srgb, var(--color-text-tertiary) 65%, var(--color-bg-surface)); stroke-width: 1.75; }
+.sit-barra { fill: none; stroke: color-mix(in srgb, var(--color-text-tertiary) 65%, var(--color-bg-surface)); stroke-width: 1; }
+.sit-zapata { fill: var(--color-text-tertiary); }
+.sit-forjado, .sit-viga { fill: var(--color-text-secondary); }
+.sit-viga-inclinada { fill: none; stroke: var(--color-text-secondary); stroke-width: 2; stroke-linejoin: round; }
+.sit-faldon { fill: color-mix(in srgb, var(--color-text-secondary) 22%, transparent); stroke: var(--color-text-secondary); stroke-width: 2.5; stroke-linejoin: round; }
+.sit-id { font: 500 11px var(--font-mono); fill: var(--color-text-secondary); }
+.sit-cota { font: 11px var(--font-mono); text-anchor: end; fill: var(--color-text-tertiary); }
+.sit-nivel:hover .sit-id, .sit-nivel:hover .sit-cota { fill: var(--color-text-primary); }
+.sit-nivel[data-activa] .sit-linea { stroke: var(--color-accent); }
+.sit-nivel[data-activa] .sit-forjado, .sit-nivel[data-activa] .sit-viga { fill: var(--color-accent); }
+.sit-nivel[data-activa] .sit-viga-inclinada { stroke: var(--color-accent); }
+.sit-nivel[data-activa] .sit-faldon { fill: color-mix(in srgb, var(--color-accent) 22%, transparent); stroke: var(--color-accent); }
+.sit-nivel[data-activa] .sit-id, .sit-nivel[data-activa] .sit-cota { fill: var(--color-accent-text); }
+.sit-nivel[data-otra] .sit-forjado, .sit-nivel[data-otra] .sit-viga { fill: color-mix(in srgb, var(--color-accent) 50%, var(--color-text-secondary)); }
 .sit-losa { fill: color-mix(in srgb, var(--color-text-tertiary) 9%, transparent); stroke: var(--color-border-strong); stroke-width: .8; }
 .sit-pil { fill: var(--color-text-secondary); }
 .sit-eje-toque { stroke: transparent; stroke-width: 9; }
@@ -1209,7 +1224,6 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .sit-pil-halo { fill: color-mix(in srgb, var(--color-accent) 22%, transparent); stroke: var(--color-accent); stroke-width: 1.2; }
 .sit-pil-marca { fill: var(--color-accent); stroke: var(--color-bg-primary); stroke-width: .8; }
 .sit-viga-elegida { fill: none; stroke: var(--color-accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.sit-nota { margin: 2px 0 8px; padding: 0 14px; font-size: 11px; color: var(--color-text-tertiary); }
 .sit-vacia { flex: 1; margin: 6px 0; font-size: 11px; line-height: 1.4; color: var(--color-text-tertiary); }
 /* La ficha del gestor de plantas: secciones con su título y los campos en fila */
 .gp-form { display: flex; flex-direction: column; gap: 4px; }
