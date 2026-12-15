@@ -530,12 +530,14 @@ export function construirTopologia(ctx: Contexto, diag: Diagnosticos): Topologia
   };
 
   // LI7: las vigas que van con una rampa dejan los nudos de la planta
+  const dejados = new Set<number>();
   if (tramos.some((tv) => tv.rampa !== undefined)) {
     for (const li of [...new Set(tramos.flatMap((tv) => (tv.rampa !== undefined ? [tv.rampa] : [])))].sort((a, b) => a - b)) {
       const lc = ctx.losas[li]!;
       const k = ctx.planta.get(lc.losa.planta)!;
       const [zk, zd] = [ctx.cotas[k]!, ctx.cotas[k + 1]!];
       const suyos = tramos.filter((tv) => tv.rampa === li);
+      if (!suyos.length) continue;
       const otros = new Set<number>();
       for (const tv of tramos) if (tv.k === k && tv.rampa !== li) for (const n of [tv.ini, tv.fin, ...tv.partes]) otros.add(n);
       /** El nudo de la planta de debajo en el punto Q: el de un pilar, uno a ≤ ε_snap, uno nuevo que parte una viga, o uno suelto. */
@@ -605,10 +607,37 @@ export function construirTopologia(ctx: Contexto, diag: Diagnosticos): Topologia
       // Los nudos que dejan ya no son de sus vigas
       for (const [n, m] of destino) {
         if (n === m) continue;
+        dejados.add(n);
         for (const id of new Set(suyos.map((tv) => tv.viga.id))) {
           if (!tramos.some((tv) => tv.viga.id === id && (tv.ini === n || tv.fin === n || tv.partes.includes(n)))) nudos[n]!.fisicos.delete(id);
         }
       }
+    }
+  }
+
+  // Los nudos que se han quedado sin nada (el punto de una viga en el lado bajo de la rampa, que ahora
+  // es de la planta de debajo) se quitan, y los demás se renumeran
+  if (dejados.size) {
+    const vivos = new Set<number>([...nudoPilar.values(), ...apoyoEn.values(), ...extremoEn.values(), ...pilaresRampa.values()]);
+    for (const l of partidos.values()) for (const x of l) vivos.add(x.nudo);
+    for (const tv of tramos) for (const n of [tv.ini, tv.fin, ...tv.partes]) vivos.add(n);
+    const fuera = [...dejados].filter((n) => !vivos.has(n) && !nudos[n]!.pilar && nudos[n]!.fisicos.size === 0);
+    if (fuera.length) {
+      const quita = new Set(fuera);
+      const nuevo = new Int32Array(nudos.length).fill(-1);
+      let c = 0;
+      nudos.forEach((_, n) => !quita.has(n) && (nuevo[n] = c++));
+      const f = (n: number) => nuevo[n]!;
+      for (let n = nudos.length - 1; n >= 0; n--) if (quita.has(n)) nudos.splice(n, 1);
+      for (const nd of nudos) if (nd.pilar) nd.pilar.nudo = f(nd.pilar.nudo);
+      for (const m of [nudoPilar, apoyoEn, extremoEn, pilaresRampa]) for (const [id, n] of m) m.set(id, f(n));
+      for (const l of partidos.values()) for (const x of l) x.nudo = f(x.nudo);
+      for (const tv of tramos) {
+        [tv.ini, tv.fin] = [f(tv.ini), f(tv.fin)];
+        tv.partes = tv.partes.map(f);
+        for (const x of tv.cadena) x.nudo = f(x.nudo);
+      }
+      for (const pk of porPlanta.values()) pk.gNudos.renumerar(f);
     }
   }
 

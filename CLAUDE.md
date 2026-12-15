@@ -1384,7 +1384,7 @@
   - **Cálculo** (`vigasRampa.ts`): la viga sigue el plano, comparte los nudos de la losa de la rampa en su eje (unión por el eje, no por las caras) y llega a cada pilar en el nudo en que la rampa lo parte, con el pilar rígido en su canto. Peso y cargas lineales, por longitud real.
   - **El pilar cerca del lado alto:** va al nudo de la planta si el plano queda a menos de max(t, ocupa + 0,10) bajo ella, con `ocupa` el canto de las vigas (o el espesor de la losa) de la planta en esa cabeza; antes, sólo t, y con una viga de más canto daba `pilar/tramo-flexible-nulo`.
   - **Dibujo:** alámbrico, sólido y alzado de Comprobación, con la misma regla (`inclinacionFisico.partirViga`).
-  - **Validación:** `src/compilador/graderio.test.ts` (12 pruebas: plano, nudos compartidos, pilares partidos, peso y equilibrio a 1e-9, giro, contraste con el faldón de LI1 a ≤ 3 %, `nivel`, errores, el pilar con viga de más canto, el dibujo).
+  - **Validación:** `src/compilador/graderio.test.ts` (13 pruebas: plano, nudos compartidos, pilares partidos, peso y equilibrio a 1e-9, giro, contraste con el faldón de LI1 a ≤ 3 %, `nivel`, errores, el pilar con viga de más canto, el dibujo).
   - **Por confirmar por el usuario** (§17.6): la unión por el eje; el margen de 0,10 m; la viga de borde de un lateral sin forjado va con la rampa. LI6 sigue aparcado. Los bancos de Chrome no se han pasado.
 - **2026-12-08: lo que quedaba de LI4** (`losas-inclinadas.md` §15; el cálculo no cambia, y sin losas inclinadas, lo de antes):
   - el alzado de Comprobación y los apoyos del alámbrico, en la cota real;

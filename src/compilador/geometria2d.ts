@@ -231,4 +231,9 @@ export class RejillaHash {
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const id of this.celdas.get(`${i},${j}`) ?? []) vistos.add(id);
     return [...vistos].sort((a, b) => a - b);
   }
+
+  /** Cambia el número de cada elemento por f(id); con f(id) < 0, lo quita. */
+  renumerar(f: (id: number) => number): void {
+    for (const [k, c] of this.celdas) this.celdas.set(k, c.map(f).filter((id) => id >= 0));
+  }
 }

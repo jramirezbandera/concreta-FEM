@@ -169,6 +169,15 @@ describe("LI7: las vigas de un graderío siguen su plano", () => {
     expect(Math.abs(flecha(con, cc[1]!))).toBeLessThan(0.95 * Math.abs(flecha(sin, cs[1]!)));
   });
 
+  it("no deja nudos sueltos: el punto de la viga en el lado bajo es el nudo de la planta de debajo", () => {
+    const r = valido(compilar(graderio(), OP));
+    const m = r.modelo;
+    const usados = new Set<number>([...m.barras!.flatMap((b) => [...b.nudos]), ...m.laminas!.flatMap((l) => [...l.nudos]), ...(m.apoyos ?? []).map((a) => a.nudo)]);
+    for (const x of m.restricciones ?? []) if (x.tipo === "enlace-rigido") [x.maestro, ...x.esclavos].forEach((n) => usados.add(n));
+    expect(m.nudos.map((_, n) => n).filter((n) => !usados.has(n))).toEqual([]);
+    expect(calcular(m).diagnosticos.map((d) => d.codigo)).not.toContain("modelo/nudo-aislado");
+  });
+
   it("girado 30° y trasladado, los mismos resultados", () => {
     const [a, b] = [valido(compilar(graderio(), OP)), valido(compilar(graderio({ giro: 30, mover: [17, -4] }), OP))];
     expect(b.modelo.nudos.length).toBe(a.modelo.nudos.length);
