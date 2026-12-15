@@ -466,7 +466,7 @@ Sin `plano` en los paños, la salida de antes bit a bit (sin cambio de versión 
 
 ### 13.2 Validación
 
-- `src/compilador/viguetasInclinadas.test.ts` (13 pruebas):
+- `src/compilador/viguetasInclinadas.test.ts` (14 pruebas):
   - **oráculo analítico:** un paño de 6 × 3 m al 40 % con las viguetas empotradas en sus dos extremos. La del centro es una biempotrada inclinada: cortante W·cos θ/2, axil ±W·sen θ/2 y momento W·cos θ·Lr/12, a 1e-8, con el peso propio y la carga muerta (superficie real) y la nieve (proyección);
   - la cubierta a dos aguas de viguetas al 30 %, según la pendiente y según la horizontal: nudos en su plano, sin diafragma, la resultante de cada caso con la superficie real y la carga de una vigueta interior;
   - el peso esperado de A3 frente al calculado; el plano horizontal da el modelo de siempre, byte a byte; girada 90° y trasladada, las mismas reacciones; un paño y una losa que comparten la cumbrera; los errores; el viento y el sismo del programa.
