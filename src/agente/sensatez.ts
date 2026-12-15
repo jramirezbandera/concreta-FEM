@@ -32,6 +32,7 @@ import { areaConSigno, momentosInterseccion, puntoEnRegion, recorteRegionConvexo
 import { TIRA_MAXIMA } from "../compilador/anchosVigas.ts";
 import { ejeSeccion } from "../compilador/puntoFijo.ts";
 import { volumenReticular } from "../compilador/reticular.ts";
+import type { Vec3 } from "../motor/modelo.ts";
 import type { TipoAccion } from "../combinaciones/generador.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { cargasPorPlanta, type Resumen } from "./consultas.ts";
@@ -764,9 +765,11 @@ export function pesoPropioEsperado(f: ModeloFisico, P: Plantas, eps = 0.05, tole
   }
   for (const b of f.barras ?? []) {
     const w = pesoSeccion(b.seccion);
-    const AB = puntosBarra(f.plantas, b);
+    const enPlanta = puntosBarra(f.plantas, b);
     const [ki, kf] = [P.indice.get(b.inicio.planta), P.indice.get(b.fin.planta)];
-    if (!w || !AB || ki === undefined || kf === undefined) continue;
+    if (!w || !enPlanta || ki === undefined || kf === undefined) continue;
+    // Un extremo en una losa inclinada, en su plano
+    const AB = inc.hay ? enPlanta.map(([x, y, z], i) => [x, y, z + inc.subida([ki, kf][i]!, x, y)] as const) as [Vec3, Vec3] : enPlanta;
     const L = Math.hypot(AB[1][0] - AB[0][0], AB[1][1] - AB[0][1], AB[1][2] - AB[0][2]);
     // La zona rígida del extremo bajo (si lo hay), a su planta
     const bajo = ki === kf ? 0 : zonaRigidaBarra(f, ki > kf ? AB[0] : AB[1], ki > kf ? AB[1] : AB[0], Math.max(ki, kf), eps);

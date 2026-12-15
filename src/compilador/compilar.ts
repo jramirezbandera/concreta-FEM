@@ -18,7 +18,7 @@
  * excepción acaba en `compilador/error-interno`.
  */
 import { Diagnosticos, type Diagnostico } from "../motor/diagnosticos.ts";
-import type { Apoyo, BarraAnalitica, CargaLamina, CasoCarga, LaminaAnalitica, ModeloAnalitico, Muelle, NudoAnalitico, Restriccion, Vec3 } from "../motor/modelo.ts";
+import type { Apoyo, BarraAnalitica, CargaLamina, CargaNodal, CasoCarga, LaminaAnalitica, ModeloAnalitico, Muelle, NudoAnalitico, Restriccion, Vec3 } from "../motor/modelo.ts";
 import { avisarAbacosUnidos, errorPilaresSinAbaco, resolverAbacos } from "./abacos.ts";
 import { anchoUnion } from "./anchosVigas.ts";
 import { construirCimentacion, hipotesisCimentacion } from "./cimentacion.ts";
@@ -40,10 +40,10 @@ import { construirLosas, direccionEje1, pilaresSolapadosSinLosa, type Losas } fr
 import { VERSIONES_MALLADOR } from "./mallado.ts";
 import type { Mapeo, NudoMapeado } from "./mapeo.ts";
 import { ajustarMuros } from "./muros.ts";
-import { barrasTorsionEquilibrio, construirPiezas, diafragmaDe, type BarraP, type Piezas } from "./piezas.ts";
+import { barrasTorsionEquilibrio, construirPiezas, diafragmaDe, type BarraP, type Piezas, type Recta } from "./piezas.ts";
 import { conPuntoFijo } from "./puntoFijo.ts";
 import { construirTopologia, cotaNudo, ejeTramo, type Topologia } from "./topologia.ts";
-import { cotaPlano, FILA_MINIMA, inclinarModelo, TOL_PLANOS, TRAMO_MINIMO_PILAR, type ModeloInclinado } from "./inclinacion.ts";
+import { cotaPlano, FILA_MINIMA, inclinarModelo, inclinarRecta, TOL_PLANOS, TRAMO_MINIMO_PILAR, type ModeloInclinado } from "./inclinacion.ts";
 import { construirPanos, type PanosU } from "./unidireccional.ts";
 import { formaValida, ordenarPoligonos, validar, type Contexto } from "./validar.ts";
 import { pesoReticular, textoOrigenPp } from "./pesoForjado.ts";
@@ -52,7 +52,7 @@ import type { ModificadoresBarra } from "../elementos/barra.ts";
 import { puntoEnRegion } from "./poligonos.ts";
 
 /** Versión del compilador: entra en la huella, así que cambia cuando cambia su salida. */
-export const VERSION_COMPILADOR = "MU1";
+export const VERSION_COMPILADOR = "LI5.1";
 
 export interface EstadisticasCompilacion {
   nudos: number;
@@ -425,7 +425,11 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
     });
   }
   const centro: Vec3 = nudos.length ? [(min[0]! + max[0]!) / 2, (min[1]! + max[1]!) / 2, (min[2]! + max[2]!) / 2] : [0, 0, 0];
-  const cargas = construirCargas(ctx, topo, piezas, losas, centro, diag, panos);
+  // Fase LI: las barras (fase BN) con un extremo en una losa inclinada, ya en su sitio: sus cargas van por
+  // su longitud, sus estaciones y sus ejes reales, aparte de las demás, que se calculan en plano
+  const rectasInclinadas = subidas ? inclinarBarras(ctx, topo, piezas, subidas, diag) : null;
+  if (diag.hayErrores) return fallo();
+  const cargas = construirCargas(ctx, topo, piezas, losas, centro, diag, panos, rectasInclinadas);
   marca("cargas");
   if (diag.hayErrores) return fallo();
   const casos: CasoCarga[] = ctx.casos.map((c, k) => {
@@ -475,7 +479,8 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
 
   // Fase LI: cada nudo, a su cota. Lo de arriba (la malla, las uniones, las cargas y su control) se ha
   // hecho con las losas en el plano de su planta; aquí el modelo se inclina sin cambiar la resultante
-  // de las cargas (las de los pilares, las barras verticales y los muros, que crecen con ellos, aparte)
+  // de las cargas (las de los pilares y los muros, que crecen con ellos, aparte; las de las barras
+  // inclinadas se añaden después, con su propio control)
   let modelo = plano;
   let creceBarra: ModeloInclinado["barras"] | null = null;
   if (subidas?.some((v) => v !== 0)) {
@@ -500,10 +505,10 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
       );
     });
     if (diag.hayErrores) return fallo();
-    // Fuera, lo que `inclinarModelo` deja por metro real: los pilares y las barras (fase BN) verticales
+    // Fuera, lo que `inclinarModelo` deja por metro real: los pilares
     const sinLoQueCrece = (m: ModeloAnalitico): ModeloAnalitico => ({
       ...m,
-      casos: m.casos.map((c) => ({ ...c, barras: c.barras?.filter((cb) => !inclinado.barras[cb.barra]!.fijas), laminas: c.laminas?.filter((cl) => cl.lamina < losas.laminas.length) })),
+      casos: m.casos.map((c) => ({ ...c, barras: c.barras?.filter((cb) => !esPilar[cb.barra]), laminas: c.laminas?.filter((cl) => cl.lamina < losas.laminas.length) })),
     });
     const [a, b] = [sinLoQueCrece(plano), sinLoQueCrece(modelo)];
     // Las fuerzas y el momento de eje vertical no dependen de la cota; los otros dos momentos, sí
@@ -515,6 +520,28 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
         diag.error("cargas/perdidas", `En el caso ${c.id}, inclinar las losas ha cambiado la resultante de las cargas: error relativo ${err.fuerzas.toExponential(2)} en fuerzas y ${err.momentos.toExponential(2)} en el momento de eje vertical. Es un fallo del compilador.`, [c.id], err);
     });
     if (diag.hayErrores) return fallo();
+    if (cargas.inclinadas) {
+      // Las cargas de las barras inclinadas, sobre el modelo ya inclinado, y su control sin pérdidas, con
+      // los tres momentos: las físicas también son de la barra en su sitio
+      const suyas: CasoCarga[] = cargas.inclinadas.casos.map((c, k) => ({
+        id: ctx.casos[k]!.id,
+        ...(c.nodales.size ? { nodales: [...c.nodales].map(([n, f]) => ({ nudo: nuevo[n]!, f: f as unknown as CargaNodal["f"] })).sort((a, b) => a.nudo - b.nudo) } : {}),
+        ...(c.barras.length ? { barras: c.barras } : {}),
+      }));
+      const solas: ModeloAnalitico = { ...modelo, casos: suyas };
+      ctx.casos.forEach((c, k) => {
+        const err = diferenciaResultantes(cargas.inclinadas!.fisicas[k]!, resultanteAnalitica(solas, k, centro));
+        sinPerdidas.fuerzas = Math.max(sinPerdidas.fuerzas, err.fuerzas);
+        sinPerdidas.momentos = Math.max(sinPerdidas.momentos, err.momentos);
+        if (!(err.fuerzas <= TOL_SIN_PERDIDAS && err.momentos <= TOL_SIN_PERDIDAS))
+          diag.error("cargas/perdidas", `En el caso ${c.id}, las cargas analíticas de las barras que llegan a una losa inclinada no reproducen las físicas: error relativo ${err.fuerzas.toExponential(2)} en fuerzas y ${err.momentos.toExponential(2)} en momentos (tolerancia ${TOL_SIN_PERDIDAS}). Es un fallo del compilador.`, [c.id], err);
+      });
+      if (diag.hayErrores) return fallo();
+      modelo = { ...modelo, casos: modelo.casos.map((c, k) => sumarCaso(c, suyas[k]!)) };
+    }
+    // Los ejes de la sección de una barra girada, los de la barra en su sitio (los mismos que los de sus cargas)
+    if (rectasInclinadas?.size)
+      modelo = { ...modelo, barras: modelo.barras!.map((b, i) => (piezas.barras[i]!.tipo === "barra" && rectasInclinadas.has(piezas.barras[i]!.pieza) ? { ...b, vz: rectasInclinadas.get(piezas.barras[i]!.pieza)!.ez } : b)) };
     avisarEmpujeEnDiafragma(ctx, topo, piezas, subidas, diag);
     // LI2: los clones, ya sobre sus nudos de verdad, se deshacen
     if (clones.size) {
@@ -789,6 +816,37 @@ function subidasNudos(ctx: Contexto, topo: Topologia, losas: Losas, diag: Diagno
   return r;
 }
 
+/**
+ * Fase LI: la recta de cada barra (fase BN) con algún extremo en un nudo que sube, ya inclinada. Una que
+ * la losa inclinada deja sin longitud es un error.
+ */
+function inclinarBarras(ctx: Contexto, topo: Topologia, piezas: Piezas, subidas: Float64Array, diag: Diagnosticos): Map<string, Recta> {
+  const r = new Map<string, Recta>();
+  const X = (n: number): Vec3 => [topo.nudos[n]!.x, topo.nudos[n]!.y, cotaNudo(ctx, topo.nudos[n]!)];
+  for (const b of piezas.barras) {
+    if (b.tipo !== "barra" || (subidas[b.i] === 0 && subidas[b.j] === 0)) continue;
+    const recta = inclinarRecta(piezas.rectasDe.get(b.pieza)![0]!, b, X(b.i), X(b.j), subidas, ctx.barraDe.get(b.pieza)!.giro ?? 0, ctx.op.epsGeom);
+    if (recta) r.set(b.pieza, recta);
+    else diag.error("barra/longitud-nula", `La barra ${b.pieza} se queda sin longitud: una losa inclinada lleva uno de sus extremos hasta el otro.`, [b.pieza]);
+  }
+  return r;
+}
+
+/** Un caso con las cargas de otro añadidas: las nodales, sumadas por nudo y en orden; las de barra, detrás. */
+function sumarCaso(a: CasoCarga, b: CasoCarga): CasoCarga {
+  if (!b.nodales && !b.barras) return a;
+  const nodales = new Map((a.nodales ?? []).map((x) => [x.nudo, x]));
+  for (const x of b.nodales ?? []) {
+    const y = nodales.get(x.nudo);
+    nodales.set(x.nudo, y ? { ...y, f: y.f.map((v, i) => v + x.f[i]!) as unknown as CargaNodal["f"] } : x);
+  }
+  return {
+    ...a,
+    ...(nodales.size ? { nodales: [...nodales.values()].sort((x, y) => x.nudo - y.nudo) } : {}),
+    ...(a.barras || b.barras ? { barras: [...(a.barras ?? []), ...(b.barras ?? [])] } : {}),
+  };
+}
+
 /** LI-a: una losa inclinada que comparte nudos con el diafragma rígido de su planta le pasa su empuje. */
 function avisarEmpujeEnDiafragma(ctx: Contexto, topo: Topologia, piezas: Piezas, subidas: Float64Array, diag: Diagnosticos): void {
   const inc = ctx.inclinacion!;
@@ -849,7 +907,7 @@ function hipotesisInclinacion(ctx: Contexto): string | null {
   const ls = todas.filter((l) => !l.rampa);
   if (!ls.length) return [textoRampas, textoPanos].filter(Boolean).join(" ");
   const lista = ls.map((l) => `${l.losa.id} (${coma(Number((100 * l.plano!.pendiente).toFixed(1)))} %)`).join(", ");
-  const texto = `Losas inclinadas (LI): ${lista}. La malla se hace en planta y cada nudo va a la cota del plano de su losa (LI-b); sus nudos quedan fuera del diafragma rígido de la planta, salvo los que comparten con un forjado horizontal (LI-a); los pilares, las vigas y la cabeza de los muros llegan hasta el plano; el espesor se mide perpendicular a la losa y el peso propio va por superficie real (LI-e); las cargas de superficie de los casos Q y S van en proyección horizontal y las demás por superficie real, salvo que la carga diga su medida (LI-c); las lineales, las de borde y las de viga, por metro real de su línea (A4-11). Las estaciones de las piezas inclinadas se miden por su longitud real.`;
+  const texto = `Losas inclinadas (LI): ${lista}. La malla se hace en planta y cada nudo va a la cota del plano de su losa (LI-b); sus nudos quedan fuera del diafragma rígido de la planta, salvo los que comparten con un forjado horizontal (LI-a); los pilares, las vigas y la cabeza de los muros llegan hasta el plano; el espesor se mide perpendicular a la losa y el peso propio va por superficie real (LI-e); las cargas de superficie de los casos Q y S van en proyección horizontal y las demás por superficie real, salvo que la carga diga su medida (LI-c); las lineales, las de borde, las de viga y las de barra, por metro real de su línea (A4-11). Las estaciones de las piezas inclinadas se miden por su longitud real.`;
   return [texto, textoRampas, textoPanos].filter(Boolean).join(" ");
 }
 

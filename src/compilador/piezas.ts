@@ -61,6 +61,8 @@ export interface Recta {
   trozos: Trozo[];
   /** El tramo de viga del que sale (sólo vigas). */
   tramo?: TramoViga;
+  /** Fase LI: en la recta de una barra ya inclinada (`inclinarRecta`), lo que sube cada nudo de la topología. */
+  sube?: Float64Array;
 }
 
 export interface BarraP {

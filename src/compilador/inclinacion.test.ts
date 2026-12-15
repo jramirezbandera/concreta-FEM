@@ -11,7 +11,9 @@
  * - los diagnósticos: planos que no casan, pendiente excesiva, plano con desnivel, puntos alineados;
  * - metamórficas: el modelo girado y trasladado en planta, y con todas las cotas subidas;
  * - un muro bajo la cubierta sigue al plano;
- * - una barra vertical entre una losa inclinada y una planta pesa lo que mide, como un pilar.
+ * - una barra vertical entre una losa inclinada y una planta pesa lo que mide, como un pilar;
+ * - las cargas de una barra (fase BN) con un extremo en una losa inclinada, por su longitud, sus
+ *   estaciones y sus ejes reales: reacciones (fuerzas y momentos) frente al cálculo a mano.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,6 +24,7 @@ import { iniciarNucleo } from "../nucleo/index.ts";
 import { casosValidos } from "../pruebas/comparar.ts";
 import { valido } from "../pruebas/metamorficasFisicas.ts";
 import { compilar, type ResultadoCompilacion } from "./compilar.ts";
+import { pesoPropioCalculado, pesoPropioEsperado, Plantas } from "../agente/sensatez.ts";
 import { cubierta, GAMMA, L, e, piramide, type OpcionesCubierta as Opciones } from "../pruebas/cubiertas.ts";
 import type { Losa, ModeloFisico, OpcionesCompilacion } from "./fisico.ts";
 
@@ -483,4 +486,154 @@ describe("LI1: una barra vertical en una losa inclinada", () => {
       const b = v.modelo.barras!.findIndex((x) => x.id === "B");
       expect(Math.abs(cs[0]!.esfuerzosBarras[12 * b + 6]! - cs[0]!.esfuerzosBarras[12 * b]!)).toBeCloseTo(w * largo, 9);
     });
+});
+
+describe("LI1: las cargas de una barra con un extremo en una losa inclinada, por su longitud real", () => {
+  type V = [number, number, number];
+  type Extremo = ["N0" | "N1" | "N2", number, number];
+  const gammaA = 53.8e-4 * 78.5;
+  const PLANTAS = { N0: 0, N1: 3, N2: 6 };
+  // La losa de N1 sube 0,20 m por metro en x sobre su planta
+  const punto = ([planta, x, y]: Extremo): V => [x, y, PLANTAS[planta] + (planta === "N1" ? 0.2 * x : 0)];
+  const barra = (inicio: Extremo, fin: Extremo, o: { giro?: number; desvio?: number; cargas?: object[] } = {}): ModeloFisico => ({
+    plantas: [{ id: "N2", altura: null }, { id: "N1", altura: 3 }, { id: "N0", altura: 3 }],
+    materiales: [{ id: "H", tipo: "hormigon", fck: 25 }, { id: "S", tipo: "acero", peso: 78.5 }],
+    secciones: [
+      { id: "p", material: "H", forma: "rectangular", b: 0.4, h: 0.4 },
+      { id: "IPE300", material: "S", forma: "I", perfil: { A: 53.8, Iy: 8356, Iz: 603.8, It: 20.1, h: 300, b: 150, tf: 10.7, tw: 7.1 } },
+    ],
+    pilares: [[0, 0], [6, 0], [6, 4], [0, 4]].map(([x, y], i) => ({ id: `P${i}`, x: x!, y: y!, desde: "N0", hasta: "N2", seccion: "p" })),
+    losas: [
+      { id: "F", planta: "N1", material: "H", espesor: 0.25, contorno: [[0, 0], [6, 0], [6, 4], [0, 4]], plano: [{ x: 0, y: 0 }, { x: 6, y: 0, dz: 1.2 }] },
+      { id: "T", planta: "N2", material: "H", espesor: 0.25, contorno: [[0, 0], [6, 0], [6, 4], [0, 4]] },
+    ],
+    barras: [{ id: "B", inicio: { planta: inicio[0], x: inicio[1], y: inicio[2] }, fin: { planta: fin[0], x: fin[1], y: fin[2] }, seccion: "IPE300", ...(o.giro !== undefined ? { giro: o.giro } : {}) }],
+    casos: [{ id: "G", pesoPropio: true }, { id: "Q" }],
+    cargas: (o.cargas ?? []).map((c, i) => ({ tipo: "barra", id: `c${i}`, caso: "Q", barra: "B", ejes: "global", ...c })) as unknown as ModeloFisico["cargas"],
+  });
+
+  const mas = (a: V, b: V, k = 1): V => [a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2]];
+  const cruz = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norma = (a: V) => Math.hypot(...a);
+  /** Fuerza y momento respecto al origen de todas las reacciones de un caso. */
+  const reacciones = (m: ModeloAnalitico, c: ResultadoCaso): [V, V] => {
+    let [F, M]: [V, V] = [[0, 0, 0], [0, 0, 0]];
+    for (const a of m.apoyos ?? []) {
+      const r = [0, 1, 2, 3, 4, 5].map((i) => c.reacciones[6 * a.nudo + i]!);
+      const [f, mm] = [r.slice(0, 3) as V, r.slice(3) as V];
+      const n = m.nudos[a.nudo]!;
+      F = mas(F, f);
+      M = mas(mas(M, cruz([n.x, n.y, n.z], f)), mm);
+    }
+    return [F, M];
+  };
+  /** A mano: la carga lineal de qa (a `a` m de A, hacia B) a qb (a `b` m), fuerza y momento respecto al origen. */
+  const aMano = (A: V, B: V, a: number, b: number, qa: V, qb: V = qa): [V, V] => {
+    const u = mas([0, 0, 0], mas(B, A, -1), 1 / norma(mas(B, A, -1)));
+    const d = b - a;
+    const F = mas([0, 0, 0], mas(qa, qb), d / 2);
+    // Un rectángulo de qa en su mitad y un triángulo de qb − qa a 2/3
+    const M1 = cruz(mas(A, u, a + d / 2), mas([0, 0, 0], qa, d));
+    const M2 = cruz(mas(A, u, a + (2 * d) / 3), mas([0, 0, 0], mas(qb, qa, -1), d / 2));
+    return [F, mas(M1, M2)];
+  };
+  const cuadra = (f: ModeloFisico, esperado: [V, V]) => {
+    const r = compilar(f, OP);
+    expect(codigos(r)).not.toContain("cargas/perdidas");
+    const v = valido(r);
+    const cs = resuelto(v);
+    const [F, M] = reacciones(v.modelo, cs[1]!);
+    expect(norma(mas(F, esperado[0]))).toBeLessThan(1e-9 * norma(esperado[0]));
+    expect(norma(mas(M, esperado[1]))).toBeLessThan(1e-9 * Math.max(norma(esperado[0]), norma(esperado[1])));
+    for (const c of cs) expect(Math.max(c.equilibrio.fuerzas, c.equilibrio.momentos)).toBeLessThan(1e-9);
+    return { v, cs };
+  };
+
+  const VERTICALES: [string, Extremo, Extremo][] = [
+    ["sube desde la losa inclinada", ["N1", 3, 2], ["N2", 3, 2]],
+    ["baja hasta la losa inclinada", ["N2", 3, 2], ["N1", 3, 2]],
+  ];
+  // Con un extremo en la losa, los dos en ella, y la cara de un pilar de hormigón (CB-f) en la planta
+  // horizontal y en la inclinada
+  const OBLICUAS: [string, Extremo, Extremo][] = [
+    ["de la losa inclinada a la planta de encima", ["N1", 3, 2], ["N2", 5, 3]],
+    ["de la planta de encima a la losa inclinada", ["N2", 2, 1], ["N1", 4, 3]],
+    ["con los dos extremos en la losa inclinada", ["N1", 1, 1], ["N1", 5, 2]],
+    ["de la losa inclinada a la cabeza de un pilar", ["N1", 3, 2], ["N2", 6, 4]],
+    ["de un pilar bajo la losa inclinada a la planta de encima", ["N1", 6, 0], ["N2", 3, 2]],
+    ["de pilar a pilar", ["N0", 0, 0], ["N1", 6, 0]],
+  ];
+
+  for (const [que, i, j] of VERTICALES)
+    it(`una carga parcial en una barra vertical que ${que} va de 1 a 2 m de su inicio`, () => {
+      const [A, B] = [punto(i), punto(j)];
+      expect(norma(mas(B, A, -1))).toBeCloseTo(2.4, 12);
+      cuadra(barra(i, j, { cargas: [{ q: [4, 1, -5], desde: 1, hasta: 2 }] }), aMano(A, B, 1, 2, [4, 1, -5]));
+      cuadra(barra(i, j, { cargas: [{ q: [4, 1, -5], qb: [1, -2, 0], desde: 0.2, hasta: 2.4 }] }), aMano(A, B, 0.2, 2.4, [4, 1, -5], [1, -2, 0]));
+    });
+
+  for (const [que, i, j] of OBLICUAS)
+    it(`el peso y las cargas de una barra oblicua ${que}, por su longitud real`, () => {
+      const [A, B] = [punto(i), punto(j)];
+      const Lr = norma(mas(B, A, -1));
+      // Entera, parcial (dentro y en la zona rígida de los extremos) y variable
+      const { v, cs } = cuadra(barra(i, j, { cargas: [{ q: [3, 1, -5] }] }), aMano(A, B, 0, Lr, [3, 1, -5]));
+      cuadra(barra(i, j, { cargas: [{ q: [3, 1, -5], qb: [0, 2, -1], desde: 0.05, hasta: 1.4 }] }), aMano(A, B, 0.05, 1.4, [3, 1, -5], [0, 2, -1]));
+      cuadra(barra(i, j, { cargas: [{ q: [3, 1, -5], desde: Lr - 1, hasta: Lr }] }), aMano(A, B, Lr - 1, Lr, [3, 1, -5]));
+      // El peso propio: γ·A por su longitud real, más los pilares y las losas
+      const G = GAMMA * (4 * 0.16 * 6 + 0.25 * 24 * (1 + Math.hypot(1, 0.2))) + gammaA * Lr;
+      expect(Math.abs(reaccion(v.modelo, cs[0]!) - G)).toBeLessThan(1e-9 * G);
+      // Las estaciones de los resultados, las mismas que las de las cargas
+      expect(v.mapeo.barras[v.mapeo.piezas.B![0]!]!.s[3]).toBeCloseTo(Lr, 9);
+    });
+
+  it("una carga en ejes locales va en los de la barra inclinada, los mismos que los del motor", () => {
+    const [i, j]: [Extremo, Extremo] = [["N1", 3, 2], ["N2", 5, 3]];
+    const [A, B] = [punto(i), punto(j)];
+    const Lr = norma(mas(B, A, -1));
+    const x = mas([0, 0, 0], mas(B, A, -1), 1 / Lr);
+    const h = Math.hypot(x[0], x[1]);
+    const z0: V = [(-x[2] * x[0]) / h, (-x[2] * x[1]) / h, h];
+    for (const giro of [0, 30]) {
+      const g = (giro * Math.PI) / 180;
+      const z = mas(mas([0, 0, 0], z0, Math.cos(g)), cruz(x, z0), Math.sin(g));
+      const y = cruz(z, x);
+      const q = mas(mas(mas([0, 0, 0], x, 2), y, 3), z, -5);
+      const { v, cs } = cuadra(barra(i, j, { giro, cargas: [{ ejes: "local", q: [2, 3, -5] }] }), aMano(A, B, 0, Lr, q));
+      // En los esfuerzos del motor, cada componente crece con la carga de su eje
+      const b = v.modelo.barras!.findIndex((k) => k.id === "B");
+      const s = cs[1]!.esfuerzosBarras;
+      [2, 3, 5].forEach((qk, k) => expect(Math.abs(Math.abs(s[12 * b + 6 + k]! - s[12 * b + k]!) - qk * Lr)).toBeLessThan(1e-9 * 5 * Lr));
+    }
+  });
+
+  it("una carga que pasa del final real de la barra es un error, y una que no, aunque pase del de la planta, vale", () => {
+    const con = (i: Extremo, j: Extremo, hasta: number) => codigos(compilar(barra(i, j, { cargas: [{ q: [0, 0, -5], desde: 1, hasta }] }), OP));
+    // De N1 a N2 mide 2,40 m, no los 3 de la planta
+    expect(con(["N1", 3, 2], ["N2", 3, 2], 2.8)).toContain("carga/fuera-de-pieza");
+    // De un pilar en N0 al de N1, 7,32 m; sin inclinar, 6,71
+    const [A, B] = [punto(["N0", 0, 0]), punto(["N1", 6, 0])];
+    cuadra(barra(["N0", 0, 0], ["N1", 6, 0], { cargas: [{ q: [0, 0, -5], desde: 1, hasta: 7.2 }] }), aMano(A, B, 1, 7.2, [0, 0, -5]));
+  });
+
+  it("una barra que la losa inclinada deja sin longitud es un error", () => {
+    const f = barra(["N1", 3, 2], ["N2", 3, 2]);
+    // El plano llega a N2 en el centro de la losa, lejos de los pilares
+    const losas = f.losas!.map((l) => (l.id === "F" ? { ...l, contorno: [[1, 1], [5, 1], [5, 3], [1, 3]] as unknown as Losa["contorno"], plano: [{ x: 1, y: 0, dz: 1.5 }, { x: 3, y: 0, dz: 3 }] as Losa["plano"] } : l));
+    const apoyosLineales = [{ id: "a", planta: "N1", puntos: [[1, 1], [1, 3]] as [number, number][], coartados: [true, true, true, true, true, true] as [boolean, boolean, boolean, boolean, boolean, boolean] }];
+    expect(codigos(compilar({ ...f, losas, apoyosLineales }, OP))).toContain("barra/longitud-nula");
+  });
+
+  it("el peso esperado de la revisión (A3) cuenta las barras por su longitud real", () => {
+    for (const [, i, j] of [...VERTICALES, ...OBLICUAS]) {
+      const f = barra(i, j);
+      const Lr = norma(mas(punto(j), punto(i), -1));
+      const esperado = pesoPropioEsperado(f, new Plantas(f), undefined, OP.tamanoMalla! / 2);
+      const suma = esperado.reduce((t, x) => t + x.barras!, 0);
+      expect(Math.abs(suma - gammaA * Lr)).toBeLessThan(1e-9 * gammaA * Lr);
+      // Y por planta, lo mismo que el cálculo (la zona rígida del extremo bajo, a su planta)
+      const calculado = pesoPropioCalculado(f, OP)!;
+      for (const x of esperado) expect(Math.abs(x.esperado - (calculado.get(x.planta) ?? 0))).toBeLessThan(1e-6 * 500);
+    }
+  });
 });

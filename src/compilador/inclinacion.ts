@@ -12,7 +12,9 @@
  */
 import type { CargaBarra, CargaLamina, CasoCarga, ModeloAnalitico, Vec3 } from "../motor/modelo.ts";
 import { cotasPlantas } from "./cotas.ts";
+import { ejesBarra } from "./barras.ts";
 import type { Losa, ModeloFisico, Vec2 } from "./fisico.ts";
+import type { Recta } from "./piezas.ts";
 import { distanciaABorde, puntoEnRegion } from "./poligonos.ts";
 
 /** Pendiente máxima de una losa (45°): de ahí en adelante es un muro. */
@@ -266,10 +268,61 @@ export interface ModeloInclinado {
 }
 
 /**
+ * Los offsets de una barra cuando su eje de nudo a nudo pasa de `eje` a `eje2`: los de una vertical
+ * (`fijas`), los mismos; en las demás, los extremos del tramo flexible siguen en la recta que une los
+ * nudos, a la misma fracción.
+ */
+function offsetsInclinados(eje: Vec3, eje2: Vec3, di: Vec3, dj: Vec3, vertical: boolean): { fijas: boolean; ei: Vec3; ej: Vec3 } {
+  const Ln = largo(eje);
+  const fijas = vertical || !(Math.hypot(eje[0], eje[1]) > 1e-9);
+  if (fijas) return { fijas, ei: di, ej: dj };
+  const mover = (d: Vec3): Vec3 => {
+    const t = (d[0] * eje[0] + d[1] * eje[1] + d[2] * eje[2]) / (Ln * Ln);
+    return [d[0] + t * (eje2[0] - eje[0]), d[1] + t * (eje2[1] - eje[1]), d[2] + t * (eje2[2] - eje[2])];
+  };
+  return { fijas, ei: mover(di), ej: mover(dj) };
+}
+
+/**
+ * La recta de una barra (fase BN) ya inclinada: su eje, sus estaciones y sus ejes locales son los de la
+ * barra de verdad, con los extremos de su tramo flexible donde los deja `inclinarModelo`. `null` si la
+ * barra se queda sin longitud.
+ * - `ip` y `jp`: los extremos del tramo flexible en plano, en las estaciones `s[1]` y `s[2]` de [0, s[3]].
+ * - `Xi` y `Xj`: los nudos, en plano; `sube`, lo que sube cada nudo de la topología.
+ */
+export function inclinarRecta(r: Recta, b: { i: number; j: number; ip: Vec3; jp: Vec3; s: readonly number[] }, Xi: Vec3, Xj: Vec3, sube: Float64Array, giro: number, eps: number): Recta | null {
+  const [Yi, Yj]: [Vec3, Vec3] = [[Xi[0], Xi[1], Xi[2] + sube[b.i]!], [Xj[0], Xj[1], Xj[2] + sube[b.j]!]];
+  const { ei, ej } = offsetsInclinados(resta(Xj, Xi), resta(Yj, Yi), resta(b.ip, Xi), resta(b.jp, Xj), false);
+  const [ip, jp]: [Vec3, Vec3] = [[Yi[0] + ei[0], Yi[1] + ei[1], Yi[2] + ei[2]], [Yj[0] + ej[0], Yj[1] + ej[1], Yj[2] + ej[2]]];
+  const Lr = largo(resta(jp, ip));
+  if (!(Lr > eps)) return null;
+  // Lo que mide de verdad cada metro en plano: las zonas rígidas (CB-f, hasta la cara del pilar) crecen igual
+  const k = Lr / (b.s[2]! - b.s[1]!);
+  const u = escala(resta(jp, ip), 1 / Lr);
+  const en = (s: number): Vec3 => [ip[0] + s * u[0], ip[1] + s * u[1], ip[2] + s * u[2]];
+  const [O, fin] = [en(-b.s[1]! * k), en((b.s[3]! - b.s[1]!) * k)];
+  const { ex, ey, ez } = ejesBarra(O, fin, giro);
+  return {
+    ...r,
+    O,
+    e: ex,
+    len: r.len * k,
+    ex,
+    ey,
+    ez,
+    trozos: r.trozos.map((t) => ("barra" in t ? { ...t, desde: t.desde * k, hasta: t.hasta * k, ip: t.ip * k } : { ...t, desde: t.desde * k, hasta: t.hasta * k })),
+    sube,
+  };
+}
+
+/**
  * El modelo con cada nudo en su cota (`dz`, por nudo del modelo, lo que sube).
  * - Las barras verticales (`vertical[i]`: los pilares) conservan sus offsets: su zona rígida mide lo
  *   mismo y el tramo flexible se alarga o se acorta. En las demás, los extremos del tramo flexible
  *   siguen en la recta que une los nudos, a la misma fracción.
+ * - Las cargas de las barras de la fase BN con un extremo que sube no vienen en `m`: van por su
+ *   longitud, sus estaciones y sus ejes reales, y las pone `compilar` sobre su recta ya inclinada
+ *   (`inclinarRecta`).
  * - Las cargas de las láminas de las losas (las primeras `nLosas`) y las de las barras no verticales
  *   conservan su resultante: lo que va por superficie o por longitud real se divide por lo que crece.
  *   Las de los muros y las de los pilares siguen por superficie y por longitud real.
@@ -293,15 +346,7 @@ export function inclinarModelo(m: ModeloAnalitico, dz: Float64Array, vertical: r
     const eje = resta(Xj, Xi);
     const Ln = largo(eje);
     const eje2 = resta(Yj, Yi);
-    let [ei, ej] = [di, dj];
-    const fijas = vertical[i]! || !(Math.hypot(eje[0], eje[1]) > 1e-9);
-    if (!fijas) {
-      const mover = (d: Vec3): Vec3 => {
-        const t = (d[0] * eje[0] + d[1] * eje[1] + d[2] * eje[2]) / (Ln * Ln);
-        return [d[0] + t * (eje2[0] - eje[0]), d[1] + t * (eje2[1] - eje[1]), d[2] + t * (eje2[2] - eje[2])];
-      };
-      [ei, ej] = [mover(di), mover(dj)];
-    }
+    const { fijas, ei, ej } = offsetsInclinados(eje, eje2, di, dj, vertical[i]!);
     info.push({ crece: largo(eje2) / Ln, fijas });
     flex.push([Lf, largo(resta(resta(Yj, Yi), resta(ei, ej)))]);
     const nulo = (d: Vec3) => d[0] === 0 && d[1] === 0 && d[2] === 0;

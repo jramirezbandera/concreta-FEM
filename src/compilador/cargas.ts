@@ -158,6 +158,11 @@ export interface CargasCompiladas {
   alDiafragma: string[];
   /** LI3 (LI-f): las del viento del programa repartidas entre los nudos de una cubierta inclinada. */
   enFaldones: string[];
+  /**
+   * Fase LI: las de las barras (fase BN) con un extremo en una losa inclinada, aparte: están sobre la
+   * barra ya inclinada, y lo demás, en plano. Por caso, como `casos` y `fisicas`.
+   */
+  inclinadas: { casos: Pick<CargasCompiladas["casos"][number], "nodales" | "barras">[]; fisicas: Resultante[] } | null;
 }
 
 /** Suma una carga de superficie uniforme q sobre una figura de momentos m, a la cota z (relativa al centro). */
@@ -288,8 +293,12 @@ function quitarMuros(tramos: readonly { desde: number; hasta: number; w: number 
   return r;
 }
 
-export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, losas: Losas, centro: Vec3, diag: Diagnosticos, panos: PanosU | null = null): CargasCompiladas {
-  const casos = ctx.casos.map(() => ({ nodales: new Map<number, number[]>(), barras: [] as CargaBarra[], laminas: new Map<number, number[]>(), laminasNodos: new Map<number, number[][]>() }));
+export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, losas: Losas, centro: Vec3, diag: Diagnosticos, panos: PanosU | null = null, inclinadas: ReadonlyMap<string, Recta> | null = null): CargasCompiladas {
+  // Con barras inclinadas (por su id, su recta ya en su sitio), sus cargas van en una segunda tanda de
+  // casos: las del caso c, en la posición c + nCasos
+  const nCasos = ctx.casos.length;
+  const tandas = inclinadas?.size ? [...ctx.casos, ...ctx.casos] : ctx.casos;
+  const casos = tandas.map(() => ({ nodales: new Map<number, number[]>(), barras: [] as CargaBarra[], laminas: new Map<number, number[]>(), laminasNodos: new Map<number, number[][]>() }));
   const deDiafragma: string[] = [];
   const enFaldones: string[] = [];
   const lamina = (c: number, l: number, q: readonly number[]) => {
@@ -306,8 +315,8 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
   };
   // Las láminas de los muros van tras las de las losas en el modelo analítico
   const nLosas = losas.laminas.length;
-  const fisicas = ctx.casos.map(resultanteCero);
-  const Xn = (n: number): V => [topo.nudos[n]!.x, topo.nudos[n]!.y, cotaNudo(ctx, topo.nudos[n]!)];
+  const fisicas = tandas.map(resultanteCero);
+  const Xn = (n: number, r?: Recta): V => [topo.nudos[n]!.x, topo.nudos[n]!.y, r?.sube ? cotaNudo(ctx, topo.nudos[n]!) + r.sube[n]! : cotaNudo(ctx, topo.nudos[n]!)];
   const P = (r: Recta, sigma: number): V => mas(r.O, por(r.e, sigma));
   const aGlobal = (r: Recta, ejes: "global" | "local", q: readonly number[]): V =>
     ejes === "global" ? [q[0]!, q[1]!, q[2]!] : mas(mas(por(r.ex, q[0]!), por(r.ey, q[1]!)), por(r.ez, q[2]!));
@@ -378,7 +387,7 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
       } else {
         const d = hi - lo;
         const F = por(mas(qlo, qhi), d / 2);
-        const M = mas(cruz(menos(P(r, lo), Xn(t.nudo)), F), cruz(r.e, por(mas(por(qlo, 1 / 6), por(qhi, 1 / 3)), d * d)));
+        const M = mas(cruz(menos(P(r, lo), Xn(t.nudo, r)), F), cruz(r.e, por(mas(por(qlo, 1 / 6), por(qhi, 1 / 3)), d * d)));
         nodal(c, t.nudo, F, M);
       }
     }
@@ -561,6 +570,12 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
       aplicarLineal(c, r, Math.min(sa, sb), Math.max(sa, sb), f, f);
       puntualEnRecta(c, r, sm, P(r, sm), [0, 0, 0], cruz(menos(Xm, P(r, sm)), F));
     } else puntualEnRecta(c, r, sm, Xm, F, [0, 0, 0]);
+  };
+
+  /** El caso y las rectas de las cargas de una barra (fase BN): con un extremo en una losa inclinada, los de su segunda tanda. */
+  const deBarra = (c: number, id: string): { c: number; rectas: readonly Recta[] } => {
+    const real = inclinadas?.get(id);
+    return real ? { c: c + nCasos, rectas: [real] } : { c, rectas: piezas.rectasDe.get(id) ?? [] };
   };
 
   /** Carga repartida sobre una pieza entre dos estaciones (en sus ejes), tramo a tramo. */
@@ -811,7 +826,8 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
     // Barras (fase BN): γ·A por metro de su longitud real
     for (const b of ctx.barras) {
       const w = ctx.secciones.get(b.seccion)!.peso;
-      for (const r of piezas.rectasDe.get(b.id) ?? []) if (w > 0) repartir(cPeso, r, 0, r.len, [0, 0, -w], [0, 0, -w]);
+      const { c, rectas } = deBarra(cPeso, b.id);
+      for (const r of rectas) if (w > 0) repartir(c, r, 0, r.len, [0, 0, -w], [0, 0, -w]);
     }
     // Losas: su pp, por lámina (C2-g); en un reticular, el de la zona aligerada o el de los ábacos (C4-i)
     losas.laminas.forEach((l, i) => {
@@ -926,7 +942,7 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
         if (!viguetasInclinadas.length) for (const l of losas.laminas) {
           const lc = ctx.losas[l.losa]!;
           if (l.k !== k || !lc.plano || lc.rampa) continue;
-          const X = l.nudos.map(Xn);
+          const X = l.nudos.map((n) => Xn(n));
           const A = 0.5 * Math.abs((X[2]![0] - X[0]![0]) * (X[3]![1] - X[1]![1]) - (X[2]![1] - X[0]![1]) * (X[3]![0] - X[1]![0]));
           for (const n of l.nudos) areas.set(n, (areas.get(n) ?? 0) + A / 4);
         }
@@ -1104,13 +1120,20 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
     } else if (carga.tipo === "viga") {
       sobrePieza(c, carga.viga, piezas.rectasDe.get(carga.viga) ?? [], carga.ejes, carga.q, carga.qb, carga.desde, carga.hasta, carga.id);
     } else if (carga.tipo === "barra") {
-      sobrePieza(c, carga.barra, piezas.rectasDe.get(carga.barra) ?? [], carga.ejes, carga.q, carga.qb, carga.desde, carga.hasta, carga.id);
+      const b = deBarra(c, carga.barra);
+      sobrePieza(b.c, carga.barra, b.rectas, carga.ejes, carga.q, carga.qb, carga.desde, carga.hasta, carga.id);
     } else if (carga.tipo === "pilar") {
       sobrePieza(c, carga.pilar, piezas.rectasDe.get(carga.pilar) ?? [], carga.ejes, carga.q, carga.qb, carga.desde, carga.hasta, carga.id);
     }
     // Las de borde (MA4) llegan resueltas en lineales (`bordes.ts`)
   }
-  return { casos, fisicas, alDiafragma: deDiafragma, enFaldones };
+  return {
+    casos: casos.slice(0, nCasos),
+    fisicas: fisicas.slice(0, nCasos),
+    alDiafragma: deDiafragma,
+    enFaldones,
+    inclinadas: inclinadas?.size ? { casos: casos.slice(nCasos), fisicas: fisicas.slice(nCasos) } : null,
+  };
 }
 
 /**

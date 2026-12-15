@@ -90,6 +90,7 @@ Además:
 
 - **Peso propio:** γ·A por metro de longitud real, en −Z global, sobre la recta de la barra. Va al control «sin pérdidas» como las demás piezas.
 - **Cargas `barra`:** se reparten en los trozos de su recta (`cargas.ts`), como las de viga y pilar.
+- **Con un extremo en una losa inclinada** (2026-12-15, compilador LI5.1): §3.5.
 - **Diafragma:** si los dos extremos caen en el mismo diafragma rígido, aviso `barra/en-diafragma`. La barra no tiene axil por las acciones horizontales; las gravitatorias sí lo dan.
 
 ### 3.4 Mapeo, consultas y huella
@@ -99,6 +100,20 @@ Además:
 - **Huella:** `barras` se ordena por id en el físico canónico. Sin `barras`, la salida es la misma bit a bit y el compilador no cambia de versión, como en PF.
 - **Esquema:** se regeneran `fisico.schema.json` y el del proyecto.
 - **Hipótesis:** el informe nombra las barras, sus ejes locales y sus zonas rígidas.
+
+### 3.5 Con un extremo en una losa inclinada (2026-12-15, compilador LI5.1)
+
+El compilador calcula las cargas en plano y después inclina el modelo (`inclinarModelo`, fase LI). Para las barras eso daba tres resultados mal, sin aviso:
+
+- **Una carga parcial en una barra vertical** seguía la regla de los pilares (A4-10: las estaciones son cotas). Con la losa 0,60 m por encima de su planta en el inicio, una carga de 1 a 2 m iba de 0,4 a 1,4 m. Las estaciones de una barra van desde su inicio, por su longitud real.
+- **Una barra oblicua** conservaba la resultante de antes de inclinarla: una de 2,83 m pesaba como una de 3,35 m (y, si la losa la alarga, de menos). Las cargas en ejes locales iban además en los ejes de la barra sin inclinar.
+- **El peso esperado de la revisión** (`pesoPropioEsperado`, A3) medía la barra sin inclinar.
+
+**Ahora** la recta de la barra se inclina antes de repartir sus cargas (`inclinarRecta`): longitud, estaciones, zonas rígidas (CB-f, hasta la cara del pilar) y ejes locales son los de la barra en su sitio. Sus cargas van aparte (`CargasCompiladas.inclinadas`), se suman al modelo ya inclinado y tienen su propio control `cargas/perdidas`, con las tres fuerzas y los tres momentos. El `vz` de la sección de una barra con `giro` es también el de la barra inclinada, para que sus ejes sean los de sus cargas. Los pilares no cambian.
+
+- **Errores nuevos:** una carga que pasa del final real de la barra es `carga/fuera-de-pieza` (antes, si cabía en la longitud sin inclinar, se encogía); una barra que la losa deja sin longitud es `barra/longitud-nula`.
+- **Versión del compilador:** de MU1 a LI5.1, porque cambia la salida de modelos que ya calculaban (F-10: sin ella, `.fem/` devolvería los resultados de antes). Sin barras que lleguen a una losa inclinada, el modelo analítico es el mismo bit a bit (85 modelos: los ejemplos, los pórticos, las cubiertas, la rampa y los generadores al azar, también con cargas sobre las barras).
+- **Validación:** `inclinacion.test.ts`, «las cargas de una barra con un extremo en una losa inclinada»: las reacciones (fuerzas y momentos) frente al cálculo a mano a 1e-9, en barras verticales y oblicuas, en los dos sentidos, con los dos extremos en la losa y con zonas rígidas. Fuera del repositorio, 149 geometrías al azar (la losa con pendiente en cualquier dirección, el edificio girado y trasladado): el peor error, 1,3e-10.
 
 ## 4. Criterios de BN1
 
