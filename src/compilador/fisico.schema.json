@@ -1622,6 +1622,12 @@
         "giro": {
           "type": "number"
         },
+        "cambioSeccion": {
+          "enum": [
+            "planta",
+            "rampa"
+          ]
+        },
         "base": {
           "enum": [
             "articulado",

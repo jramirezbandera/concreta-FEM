@@ -2674,6 +2674,13 @@
           "type": "number",
           "description": "Giro en planta de la dirección del canto h, en grados desde +X. Por defecto, 0."
         },
+        "cambioSeccion": {
+          "enum": [
+            "planta",
+            "rampa"
+          ],
+          "description": "Fase LI8: dónde cambia de sección un pilar que una rampa cruza en la planta en que cambia. Por\ndefecto, en la rampa (la rampa es el forjado de esa planta en el pilar: la sección de arriba arranca\nen ella). Con \"planta\", la de abajo sigue hasta la cota de la planta. \"rampa\" lo exige: es un error\nsi ninguna rampa cruza el pilar donde cambia de sección."
+        },
         "base": {
           "enum": [
             "articulado",

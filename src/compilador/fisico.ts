@@ -173,6 +173,13 @@ export interface Pilar {
   /** Giro en planta de la dirección del canto h, en grados desde +X. Por defecto, 0. */
   giro?: number;
   /**
+   * Fase LI8: dónde cambia de sección un pilar que una rampa cruza en la planta en que cambia. Por
+   * defecto, en la rampa (la rampa es el forjado de esa planta en el pilar: la sección de arriba arranca
+   * en ella). Con "planta", la de abajo sigue hasta la cota de la planta. "rampa" lo exige: es un error
+   * si ninguna rampa cruza el pilar donde cambia de sección.
+   */
+  cambioSeccion?: "rampa" | "planta";
+  /**
    * Vínculo de la base. Por defecto, "empotrado". "ninguno" es un pilar que nace sobre otra pieza
    * (apeado), que tiene que llegarle en esa planta: una viga, otro pilar, o una losa o un muro, a los
    * que se une por su huella (C2-d).

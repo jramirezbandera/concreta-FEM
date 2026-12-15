@@ -37,6 +37,8 @@ export interface TramoFlexible {
   s1: number;
   /** Tramo de la polilínea (vigas) o planta de la cabeza (pilares). */
   tramo: number;
+  /** LI8: el trozo de un tramo de pilar sujeto a media altura (`BarraMapeada.trozo`). */
+  trozo?: number;
 }
 
 /**
@@ -106,7 +108,7 @@ export class EsfuerzosPiezas {
   tramos(pieza: string): TramoFlexible[] {
     return (this.mapeo.piezas[pieza] ?? []).map((b) => {
       const m = this.mapeo.barras[b]!;
-      return { barra: b, s0: m.s[1], s1: m.s[2], tramo: m.tramo };
+      return { barra: b, s0: m.s[1], s1: m.s[2], tramo: m.tramo, ...(m.trozo !== undefined ? { trozo: m.trozo } : {}) };
     });
   }
 

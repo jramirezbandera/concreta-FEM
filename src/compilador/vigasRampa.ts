@@ -155,8 +155,11 @@ export function pilarEnRampa(ctx: Contexto, topo: TopoRampa, li: number, pil: Pi
   const nk = en(k);
   // Lo de la planta en el nudo de arriba: si tiene más canto que la rampa, el trozo de pilar entre los dos no existe
   const ocupa = nk === undefined ? 0 : ocupaPlanta(ctx, topo, nk, k);
-  if (zr >= zk - Math.max(t, ocupa > t ? ocupa + TRAMO_MINIMO_PILAR : 0)) nudo = nk;
-  else if (zr <= zd + t) nudo = en(k + 1);
+  // LI8: las vigas de la rampa que llegan al pilar (todavía en su nudo de la planta): bajo el plano, el
+  // pilar es rígido en su canto, y el trozo de debajo tampoco puede quedar sin tramo libre
+  const cantoRampa = nk === undefined ? 0 : Math.max(0, ...topo.tramos.filter((tv) => tv.rampa === li && (tv.ini === nk || tv.fin === nk || tv.partes.includes(nk))).map((tv) => ctx.secciones.get(tv.viga.seccion)!.canto));
+  if (zr >= zk - (ocupa > 0 ? Math.max(t, ocupa + TRAMO_MINIMO_PILAR) : t)) nudo = nk;
+  else if (zr <= zd + Math.max(t, cantoRampa) + TRAMO_MINIMO_PILAR) nudo = en(k + 1);
   else if (cruza && nk !== undefined && en(k + 1) !== undefined) {
     topo.nudos.push({ k, x, y, z: zr, fisicos: new Set([pil.id]), pilar: { nudo: topo.nudos.length, huella, pilares: [pil.id] }, rampa: li });
     nudo = topo.nudos.length - 1;

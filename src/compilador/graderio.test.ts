@@ -160,7 +160,8 @@ describe("LI7: las vigas de un graderío siguen su plano", () => {
   it("el peso de las vigas, por su longitud real; el equilibrio; y la rampa flecta menos", () => {
     const [con, sin] = [valido(compilar(graderio(), OP)), valido(compilar(graderio({ sinVigas: true }), OP))];
     const [cc, cs] = [resuelto(con), resuelto(sin)];
-    const pesoVigas = GAMMA * BV * HV * (2 * A * Math.hypot(1, P) + 2 * 2);
+    // LI8: bajo la losa de la rampa, sólo su descuelgue (C2-g), como las vigas de una planta
+    const pesoVigas = GAMMA * BV * (HV - T) * (2 * A * Math.hypot(1, P) + 2 * 2);
     const dif = reaccion(con.modelo, cc[0]!) - reaccion(sin.modelo, cs[0]!);
     expect(Math.abs(dif - pesoVigas)).toBeLessThan(1e-9 * pesoVigas);
     // La sobrecarga, la misma con y sin vigas (en proyección)
@@ -255,8 +256,8 @@ describe("LI7: el campo nivel y los bordes", () => {
 });
 
 describe("LI7: un pilar cerca del lado alto de la rampa", () => {
-  // El plano queda 0,30 m bajo P1 en el pilar: más que el espesor de la rampa (0,25)
-  const d = 0.6;
+  // El plano queda 0,40 m bajo P1 en el pilar: más que el espesor de la rampa y que el de la losa de P1 (0,25) con su margen
+  const d = 0.8;
   it("con una viga de la planta de más canto que lo que baja la rampa, no se parte: va al nudo de la planta", () => {
     const r = valido(compilar(rampa({ pilarAlto: { d, canto: 0.8 } }), OP));
     const bs = barrasDe(r, "PA");
@@ -274,6 +275,9 @@ describe("LI7: un pilar cerca del lado alto de la rampa", () => {
   it("sin esa viga, se parte como antes, con el trozo corto entre la rampa y la losa de la planta", () => {
     const r = valido(compilar(rampa({ pilarAlto: { d } }), OP));
     expect(barrasDe(r, "PA").map((b) => b.id)).toEqual(["PA:P0", "PA:P1", "PA:P1/2"]);
+    // LI8: a 0,30 m, el trozo entre la rampa y la losa de P1 (0,25) quedaría con 5 cm libres: tampoco se parte
+    const s = valido(compilar(rampa({ pilarAlto: { d: 0.6 } }), OP));
+    expect(barrasDe(s, "PA").map((b) => b.id)).toEqual(["PA:P0", "PA:P1"]);
   });
 });
 

@@ -621,15 +621,15 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
   const interseccionEnCentro = (r: Region, z: readonly Vec2[]): Momentos => momentosInterseccion(regionAlCentro(r), alCentro(z));
   const cota = (planta: string) => ctx.cotas[ctx.planta.get(planta)!]! - centro[2];
   /** Losas y paños (C4) de la planta de una viga, con su región unida y su espesor (C2-g). */
+  const regionesLosa = (i: number): RegionPeso[] => {
+    const l = ctx.losas[i]!;
+    return [
+      ...(l.reticular?.abacos ?? []).map((ab) => ({ region: { contorno: ab, huecos: [] }, t: l.material.t, pp: l.reticular!.ppAbaco, en: losas.regiones[i]!, dz: l.losa.desnivel ?? 0 })),
+      { region: losas.regiones[i]!, t: l.material.t, pp: l.pp, dz: l.losa.desnivel ?? 0 },
+    ];
+  };
   const regionesBajo = (v: Viga): RegionPeso[] => [
-    ...ctx.losas.flatMap((l, i) =>
-      l.losa.planta === v.planta && !l.rampa
-        ? [
-            ...(l.reticular?.abacos ?? []).map((ab) => ({ region: { contorno: ab, huecos: [] }, t: l.material.t, pp: l.reticular!.ppAbaco, en: losas.regiones[i]!, dz: l.losa.desnivel ?? 0 })),
-            { region: losas.regiones[i]!, t: l.material.t, pp: l.pp, dz: l.losa.desnivel ?? 0 },
-          ]
-        : [],
-    ),
+    ...ctx.losas.flatMap((l, i) => (l.losa.planta === v.planta && !l.rampa ? regionesLosa(i) : [])),
     ...ctx.panos.flatMap((p, i) => (p.pano.planta === v.planta && panos ? [{ region: panos.regiones[i]!, t: p.seccion.canto, pp: p.pano.pp, dz: p.pano.desnivel ?? 0 }] : [])),
   ];
 
@@ -808,18 +808,23 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
       const zb = ctx.cotas[kb]!;
       for (let k = kb; k > kh; k--) {
         const w = ctx.secciones.get(seccionTramo(ctx, p, k - 1))!.peso;
+        // LI8: con el cambio de sección en una rampa, cada sección pesa hasta ella
+        const [z0, z1] = [piezas.cambiosPilar.get(`${p.id}@${k}`) ?? ctx.cotas[k]!, piezas.cambiosPilar.get(`${p.id}@${k - 1}`) ?? ctx.cotas[k - 1]!];
         // PF: el tramo, en la recta de su eje (la que empieza en su base o antes)
-        const r = rs.findLast((x) => x.O[2] <= ctx.cotas[k]!) ?? rs[0]!;
-        if (w > 0) repartir(cPeso, r, ctx.cotas[k]! - zb - r.s0, ctx.cotas[k - 1]! - zb - r.s0, [0, 0, -w], [0, 0, -w]);
+        const r = rs.findLast((x) => x.O[2] <= z0) ?? rs[0]!;
+        if (w > 0 && z1 > z0) repartir(cPeso, r, z0 - zb - r.s0, z1 - zb - r.s0, [0, 0, -w], [0, 0, -w]);
       }
     }
     for (const v of ctx.vigas) {
       const sc = ctx.secciones.get(v.seccion)!;
       const w = sc.peso;
       if (!(w > 0)) continue;
-      const regiones = regionesBajo(v);
+      const dePlanta = regionesBajo(v);
       const k = ctx.planta.get(v.planta)!;
       for (const r of piezas.rectasDe.get(v.id) ?? []) {
+        // LI8: el tramo que va con una rampa está bajo ella (y no bajo lo de la planta, que queda a otra cota)
+        const regiones = r.tramo?.rampa !== undefined ? regionesLosa(r.tramo.rampa) : dePlanta;
+        const dv = r.tramo?.rampa !== undefined ? 0 : (ctx.desnivelViga.get(v.id) ?? 0);
         if (sc.material !== "hormigon" || sc.forma !== "rectangular" || sc.huella?.tipo !== "rectangulo") {
           pesoViga(r, k, 0, r.len, w);
           continue;
@@ -830,7 +835,7 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
           continue;
         }
         // C2-g bajo las losas y los paños; A-9 sobre los muros
-        const bajo = regiones.length ? pesoBajoLosa(r, w, sc.huella.b, sc.canto, regiones, ctx.op.epsGeom, ctx.desnivelViga.get(v.id) ?? 0) : [{ desde: 0, hasta: r.len, w }];
+        const bajo = regiones.length ? pesoBajoLosa(r, w, sc.huella.b, sc.canto, regiones, ctx.op.epsGeom, dv) : [{ desde: 0, hasta: r.len, w }];
         for (const t of quitarMuros(bajo, enMuros, sc.huella.b)) if (t.w > 0) pesoViga(r, k, t.desde, t.hasta, t.w);
       }
     }

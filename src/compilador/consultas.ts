@@ -112,10 +112,25 @@ export interface TramoPilar {
   centro: SeccionPieza;
   /** Fase LI (LI2): una rampa lo cruza a media altura y lo parte en varias barras; base y cabeza son las del tramo entero. */
   partido?: true;
+  /**
+   * Fase LI8: los trozos de un tramo sujeto a media altura (por una rampa que lo cruza, o por el forjado
+   * de la planta cuando la sección cambia en la rampa), de abajo arriba: cada uno, de su base a su cabeza,
+   * con su longitud entre nudos. Se comprueban uno a uno. Sin él, el tramo es un solo trozo.
+   */
+  trozos?: TrozoPilar[];
   /** A4-5: la cabeza sujeta un forjado inclinado que no va unido a un diafragma y hay sismo del programa: no le llega su acción. */
   sinSismo?: true;
   /** A4-5: la cabeza sujeta uno que sí va unido (un graderío): su sismo es aproximado (`sismoInclinadas.ts`). */
   sismoAproximado?: true;
+}
+
+/** Un trozo de un tramo de pilar (`TramoPilar.trozos`). */
+export interface TrozoPilar {
+  /** Entre sus dos nudos, m. */
+  longitud: number;
+  base: SeccionPieza;
+  cabeza: SeccionPieza;
+  centro: SeccionPieza;
 }
 
 /** Una barra entre dos niveles (fase BN), para sus comprobaciones (fase AE). */
@@ -515,7 +530,7 @@ export class Consultas {
     const grupos = new Map<number, ReturnType<EsfuerzosPiezas["tramos"]>>();
     for (const t of ep.tramos(id)) grupos.set(t.tramo, [...(grupos.get(t.tramo) ?? []), t]);
     const r: TramoPilar[] = [];
-    for (const [k, ts] of grupos) {
+    const secciones = (ts: ReturnType<EsfuerzosPiezas["tramos"]>) => {
       const [a, b] = [ts[0]!, ts[ts.length - 1]!];
       const base = new Float64Array(6 * nc);
       const cabeza = new Float64Array(6 * nc);
@@ -539,6 +554,19 @@ export class Consultas {
         cabeza.set(ep.diagrama(b.barra, c).esfuerzosEn(b.s1 - b.s0, -1), 6 * c);
         centro.set(ep.diagrama(m.barra, c).esfuerzosEn(xm, 1), 6 * c);
       }
+      return { base: { s: a.s0, esfuerzos: base }, cabeza: { s: b.s1, esfuerzos: cabeza }, centro: { s: sm, esfuerzos: centro } };
+    };
+    const zNudo = (n: number) => this.modelo.nudos[n]!.z;
+    for (const [k, ts] of grupos) {
+      const [a, b] = [ts[0]!, ts[ts.length - 1]!];
+      const { base, cabeza, centro } = secciones(ts);
+      // LI8: los trozos entre los nudos que sujetan el tramo
+      const porTrozo = new Map<number, typeof ts>();
+      for (const t of ts) if (t.trozo !== undefined) porTrozo.set(t.trozo, [...(porTrozo.get(t.trozo) ?? []), t]);
+      const trozos: TrozoPilar[] = [...porTrozo.values()].map((g) => ({
+        longitud: zNudo(this.modelo.barras![g[g.length - 1]!.barra]!.nudos[1]) - zNudo(this.modelo.barras![g[0]!.barra]!.nudos[0]),
+        ...secciones(g),
+      }));
       const planta = this.ctx.plantas[k]!.id;
       r.push({
         planta,
@@ -546,10 +574,11 @@ export class Consultas {
         longitud: this.longitudTramo(a.barra, b.barra, this.ctx.cotas[k]! - this.ctx.cotas[k + 1]!),
         seccion: seccionPilarEn(p, planta),
         giro: p.giro ?? 0,
-        base: { s: a.s0, esfuerzos: base },
-        cabeza: { s: b.s1, esfuerzos: cabeza },
-        centro: { s: sm, esfuerzos: centro },
+        base,
+        cabeza,
+        centro,
         ...(ts.length > 1 ? { partido: true as const } : {}),
+        ...(trozos.length > 1 ? { trozos } : {}),
         ...this.sismoEnCabeza(b.barra),
       });
     }

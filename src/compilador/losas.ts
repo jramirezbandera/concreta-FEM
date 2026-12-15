@@ -51,7 +51,7 @@ import { estacionesBanda, ladoEstacion } from "./estaciones.ts";
 import { carasFranjas, ejesArmado, segmentosCara, type CaraFranja } from "./franjas.ts";
 import { estacionesComunes, huellasVigas, mallarMuros, planMuros, unificarEstaciones, type HuellaViga, type LaminaMuro, type MallaMuros, type PlanMuros, type PlantaMuros, type TrazoMuro } from "./muros.ts";
 import { areaConSigno, distanciaABorde, momentosRegion, nudoEnHuella, puntoEnPoligono, type Region } from "./poligonos.ts";
-import { cuerdaEnTramo, distanciaARegion, ordenarCadena, type NudoT, type Topologia, type TramoViga } from "./topologia.ts";
+import { cuerdaEnTramo, distanciaARegion, ordenarCadena, seccionTramo, type NudoT, type Topologia, type TramoViga } from "./topologia.ts";
 import { cotaPlano, TOL_COSTURA } from "./inclinacion.ts";
 import type { PanosU } from "./unidireccional.ts";
 import { diafragmaDe } from "./piezas.ts";
@@ -1531,8 +1531,13 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     // Pilares unidos a la losa en un punto (sin huella)
     for (const n of nudosK) {
       const nd = topo.nudos[n]!;
-      if (nd.pilar && !huellasK.has(n) && nudosMalla.includes(n))
-        diag.aviso("losa/union-puntual", `El pilar ${nd.pilar.pilares[0]} no tiene dimensiones y se une a la losa en un punto: el momento de la losa en su nudo no converge al refinar (H09). Dé su sección con b y h.`, [nd.pilar.pilares[0]!]);
+      if (nd.pilar && !huellasK.has(n) && nudosMalla.includes(n)) {
+        // LI8: a un perfil no se le pide b y h (los tiene: no se le da huella porque no llena su rectángulo)
+        const p = ctx.pilares.find((q) => q.id === nd.pilar!.pilares[0]);
+        const sc = p ? [k, k - 1].map((kt) => (kt < ctx.planta.get(p.desde)! && kt >= ctx.planta.get(p.hasta)! ? ctx.secciones.get(seccionTramo(ctx, p, kt)) : undefined)).find((s) => s) : undefined;
+        const queHacer = sc?.material === "acero" ? "Es un perfil metálico: la losa se le une en su eje y ese pico de momento es local (no es un error del modelo)." : "Dé su sección con b y h.";
+        diag.aviso("losa/union-puntual", `El pilar ${nd.pilar.pilares[0]} ${sc?.material === "acero" ? "es un perfil" : "no tiene dimensiones"} y se une a la losa en un punto: el momento de la losa en su nudo no converge al refinar (H09). ${queHacer}`, [nd.pilar.pilares[0]!]);
+      }
     }
     if (e.rampa === null) r.huellas.push(...huellasPlanta);
     else

@@ -273,7 +273,7 @@ En el modelo «en planta» con que se reparten las cargas y se comprueba que no 
   - el peso por superficie real y la sobrecarga en proyección, exactos (1e-9); el equilibrio;
   - **oráculo analítico:** la rampa sola entre dos apoyos lineales, uno en cada planta, frente a la viga inclinada: reacciones a 1e-9, M a ≤ 1,5 % y N a ≤ 2 % lejos de los apoyos (1 % de media), con h = 0,25;
   - con vigas en las costuras, los nudos de la rampa van a su eje;
-  - los pilares partidos: barras, estaciones, zona rígida, huella en el nudo intermedio, el salto de axil; `Consultas.pilar` da el tramo entero y dice que está partido, y su comprobación queda pendiente;
+  - los pilares partidos: barras, estaciones, zona rígida, huella en el nudo intermedio, el salto de axil; `Consultas.pilar` da el tramo entero y dice que está partido, y se comprueba por trozos (§18.2);
   - el apoyo lineal de arranque; girada 30° y trasladada, la misma malla y resultados a 1e-8; lo que baja de más, error.
 - **Oráculo externo** (`validacion/li/oraculo.ts`, `oraculo-li.test.ts`): la rampa sola, con pilares partidos y con vigas, sin diafragmas, frente a OpenSeesPy (ASDShellQ4): bajo las puntuales verticales, desplazamientos a ≤ 1,02 %, fuerzas de reacción a ≤ 0,38 % y momentos a ≤ 1,09 %; con las horizontales, desplazamientos a ≤ 0,52 % y reacciones a ≤ 0,83 %. Lo que separa a los dos elementos en LI1.
 - **Referencia congelada** (`congelado-li.test.ts`): tres modelos nuevos (`rampa`, `rampa-pilares-vigas-girada`, `rampa-sobre-apoyo`).
@@ -292,7 +292,7 @@ En el modelo «en planta» con que se reparten las cargas y se comprueba que no 
 
 - **Los lados de la rampa:** sólo se cose por los lados que están en la cota de una planta. Un muro lateral (LI-g), una viga inclinada bajo su borde o una viga zanca no se unen a ella; un pilar, sí.
 - **Una rampa de más de una planta,** o en varios tramos con meseta a media altura: la meseta tiene que ser una planta.
-- **Los pilares partidos, en las comprobaciones:** el tramo queda pendiente (sólo se miran su base, su centro y su cabeza). El `dz` de las barras de BN no se ha tocado.
+- **Los pilares partidos, en las comprobaciones:** por trozos desde LI8 (§18.2). El `dz` de las barras de BN no se ha tocado.
 - **Los muros que la rampa cruza** no se cortan ni se unen a ella.
 - Como en LI1: las franjas y la comprobación de la losa (LI3), y el dibujo, el editor y la skill (LI4). Las pruebas de `app/` y los bancos de Chrome no se han pasado.
 
@@ -526,7 +526,7 @@ La regla está en `rampaDeSegmento` (`vigasRampa.ts`) y la usan el compilador y 
 - Donde un tramo de rampa comparte punto con uno de la planta que no está en su cota (un lateral que sigue en horizontal), cada uno tiene su nudo: no se unen.
 - **Las vigas de la rampa no se cruzan con las de la planta** aunque coincidan en planta (están a otra cota).
 - **Unión con la losa: por el eje,** con los nudos de la malla sobre el eje de la viga. No por sus caras (C5): la capa de la rampa no tiene anchos de viga. La losa llega al eje y la luz libre no se acorta.
-- **Peso propio y cargas lineales de viga,** por la longitud real (× √(1 + p²), con p la pendiente a lo largo de la viga). El peso no descuenta lo que la viga solapa con la rampa (LI2-3, del lado de la seguridad).
+- **Peso propio y cargas lineales de viga,** por la longitud real (× √(1 + p²), con p la pendiente a lo largo de la viga). El peso descuenta lo que la viga solapa con la rampa desde LI8 (§18.4).
 - En el modelo en planta, el extremo que es de la planta de debajo va en un clon a la cota de la planta (como las láminas de la rampa, §9.1), que se deshace al inclinar.
 
 ### 17.3 El pilar cerca del lado alto
@@ -564,5 +564,67 @@ El alámbrico, el sólido y el alzado de Comprobación (`inclinacionFisico.parti
 - La viga de borde de un lateral sin forjado va con la rampa sin preguntar; `nivel: "planta"` la deja a nivel.
 - La cabeza del pilar del sólido bajo una viga de rampa se dibuja como antes (hasta la rampa).
 - En la app, `nivel` es una columna de la tabla de vigas; no hay herramienta de dibujo propia.
-- La comprobación de un pilar partido sigue pendiente junto a la rampa (§9, sin cambios).
+- La comprobación de un pilar partido, por trozos desde LI8 (§18.2).
+- Los bancos de Chrome de la app no se han pasado.
+
+## 18. LI8, hecho (2026-12-16): los pilares que cruza un graderío
+
+Pedido por el usuario tras pasar el graderío de un cine a rampa con vigas (§17): cuatro fallos y dos avisos. Rama `rampa-pilares`. Sin rampas que crucen pilares, la salida de antes; con ellas cambia lo que se dice en 18.6.
+
+### 18.1 El cambio de sección del pilar, en la rampa (decidido con el usuario: automático y un campo)
+
+Un pilar de hormigón que sigue en perfil metálico por encima de la grada cambia de sección **en la grada**, que es su forjado. Antes cambiaba en la cota de la planta de la rampa: el hormigón seguía por encima de la grada y el perfil quedaba con unos centímetros de largo (del lado inseguro: su pandeo no se comprobaba con su longitud).
+
+- **La regla:** si el tramo de un pilar que una rampa parte (§9.2) y el de encima tienen secciones distintas, la sección de encima arranca en el nudo de la rampa. El tramo de debajo acaba ahí.
+- **`cambioSeccion: "planta"`** en el pilar lo deja como antes (el cambio en la cota de la planta). **`"rampa"`** es la regla, y es un error si ninguna rampa cruza el pilar donde cambia de sección (`pilar/cambio-sin-rampa`).
+- **El nudo de la planta** que queda a media altura del tramo de encima (`piezas.ts`): si le llega algo (una viga, la losa de la planta, una barra, un apoyo), sujeta el pilar y el tramo va en dos trozos; si no, el pilar pasa de largo y es una sola pieza de la rampa a la planta siguiente. Las barras: `P:NF` (de la rampa al nudo de la planta) y `P:NF/2` (de ahí a la cabeza).
+- **Si la rampa llega al pilar en el nudo de la planta de debajo** (18.3), no queda tramo de la sección de abajo entre las dos plantas: la de encima arranca en ese nudo, libre desde la cota del plano.
+- **El peso** de cada sección, hasta donde llega (`piezas.cambiosPilar`).
+- **La hipótesis** del modelo los nombra («Pilares que cambian de sección en la rampa (LI8): …»).
+- Con punto fijo (PF), el eje de cada sección es el suyo desde la rampa.
+
+### 18.2 La comprobación de un pilar partido
+
+Antes el tramo quedaba pendiente («una rampa lo cruza a media altura…»). Ahora **se comprueba trozo a trozo**: bajo la rampa y sobre ella, cada uno con sus esfuerzos (el axil salta en la rampa), su longitud libre y su pandeo, en hormigón y en acero.
+
+- `BarraMapeada.trozo` numera los trozos de un tramo (las barras entre dos nudos que lo sujetan); `TramoPilar.trozos` y `DemandasTramo.trozos` los dan con su base, su centro y su cabeza.
+- `comprobarTramo` y `comprobarTramoAcero` comprueban cada trozo como un tramo y dan, de cada fila, la peor (`fundirTrozos`), con el trozo que la da (`trozo`, de abajo arriba desde 1). El tramo cumple si cumplen todos.
+- El armado sigue siendo uno por tramo (por planta): vale para sus dos trozos.
+- La longitud de pandeo de cada trozo es la suya (β·L del trozo): la rampa lo arriostra.
+
+### 18.3 El pilar en el lado bajo
+
+Lo mismo que 17.3, en el otro extremo. El pilar va al nudo de la planta de debajo si el plano queda a menos de max(t, canto de las vigas de la rampa en ese pilar) + 0,10 m sobre ella. Antes, sólo t: con el plano a 0,4023 m y t = 0,40 quedaba un trozo de 2 mm libres. Los trozos cortos que quedan (más de 0,10 m libres) se parten como antes: son rígidos y el cortante que se llevan es real (pilar corto).
+
+### 18.4 El peso de las vigas de la rampa
+
+Una viga de la rampa de hormigón rectangular descuenta lo que solapa con su losa, como las de una planta (C2-g): bajo la losa pesa su descuelgue. Antes pesaba entera (§17.2). El descuento, por la longitud real.
+
+### 18.5 Los avisos
+
+- **`sensatez/borde-sin-viga`:** el borde de una rampa lo ata también lo que hay en la planta a la que baja su plano (el zuncho de la planta de debajo bajo su lado bajo). `fem vigas-borde` y «Vigas de borde» tampoco proponen ya ese zuncho.
+- **`losa/union-puntual`:** a un perfil metálico no se le pide «su sección con b y h»; dice que es un perfil y que el pico es local.
+
+### 18.6 Validación
+
+- **`src/compilador/graderioPilares.test.ts`** (13 pruebas): un graderío sobre cuatro pilares de hormigón que siguen en HEB hasta la planta de encima.
+  - el cambio en la rampa: barras, cotas, secciones, sin trozos; con `"planta"`, lo de antes; con una viga en el nudo de la planta, dos trozos; el error;
+  - el peso exacto (1e-9) de cada sección hasta donde llega, y el equilibrio;
+  - la comprobación por trozos en hormigón y en acero: longitudes, el salto de axil, la peor fila de cada trozo;
+  - el lado bajo, con y sin viga de rampa; el perfil que arranca en el nudo de la planta de debajo;
+  - los dos avisos.
+- `graderio.test.ts`: el peso de las vigas es ahora el del descuelgue; el pilar del lado alto de 17.3 baja de 0,30 a 0,40 m para partirse (ver abajo). `rampa.test.ts`: la comprobación del pilar partido, por trozos.
+- **Referencias congeladas:** los números, sin cambios. A `congelado-li.json` se le añade el campo `trozo` en 8 barras del mapeo (dos modelos con pilares partidos), nada más.
+- **Lo que cambia respecto a antes, y por qué:**
+  - un pilar partido deja de estar pendiente y da su aprovechamiento;
+  - el peso propio baja en las vigas de rampa (el solape) y en los pilares que cambian de sección en la rampa;
+  - en el lado alto, sin vigas en la cabeza, el pilar ya no se parte si el trozo entre la rampa y la losa de la planta quedaría con menos de 0,10 m libres (antes se partía con cualquier margen sobre t);
+  - en el lado bajo, lo de 18.3.
+
+### 18.7 Simplificaciones y lo que no está, por confirmar por el usuario
+
+- El nudo de la planta «sujeta» el pilar si le llega cualquier cosa (también una barra ligera). No se mide cuánto arriostra.
+- El armado, uno por tramo: no se arma distinto bajo la rampa y sobre ella.
+- En el dibujo del sólido, la sección sigue cambiando en la cota de la planta (el cálculo no).
+- En la app, `cambioSeccion` es una columna de la tabla de pilares («cambio en»). Las fichas no dicen todavía qué trozo da cada fila (el dato está: `trozo`).
 - Los bancos de Chrome de la app no se han pasado.

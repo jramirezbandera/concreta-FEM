@@ -56,8 +56,13 @@ export interface DemandasTramo {
   cabeza: ExtremoDemandas;
   /** A media altura del tramo flexible (CO1-f). Sin ella, el tramo se comprueba sólo en sus extremos. */
   centro?: ExtremoDemandas;
-  /** Fase LI (LI2): una rampa cruza el tramo a media altura; las secciones junto a ella no se comprueban todavía. */
+  /** Fase LI (LI2): el tramo va en varias barras (una rampa lo cruza, o arranca en ella). */
   partido?: true;
+  /**
+   * Fase LI8: los trozos de un tramo sujeto a media altura, de abajo arriba, cada uno con su longitud y
+   * sus tres secciones. Con ellos, el tramo se comprueba trozo a trozo (y cumple si cumplen todos).
+   */
+  trozos?: DemandasTramo[];
   /** A4-5: bajo una cubierta inclinada, el sismo del programa no le llega. */
   sinSismo?: true;
   /** A4-5: bajo un forjado inclinado unido a un diafragma, el sismo le llega aproximado. */
@@ -121,6 +126,7 @@ function calcularDemandasPilar(q: Consultas, id: string, situaciones: readonly S
   const tramos: DemandasTramo[] = [];
   for (const t of tr.valor) {
     const seccion = q.fisico.secciones.find((x) => x.id === t.seccion);
+    const marcas = { ...(t.sinSismo ? { sinSismo: true as const } : {}), ...(t.sismoAproximado ? { sismoAproximado: true as const } : {}) };
     const material = seccion && q.fisico.materiales.find((m) => m.id === seccion.material);
     if (!seccion || !material) return { valido: false, diagnosticos: [{ codigo: "comprobacion/sin-seccion", severidad: "error", mensaje: `El tramo de ${id} en ${t.planta} no tiene la sección ${t.seccion} o su material.`, ids: [id] }] };
     tramos.push({
@@ -135,8 +141,24 @@ function calcularDemandasPilar(q: Consultas, id: string, situaciones: readonly S
       cabeza: extremo(t.cabeza.esfuerzos, t.cabeza.s),
       centro: extremo(t.centro.esfuerzos, t.centro.s),
       ...(t.partido ? { partido: true as const } : {}),
-      ...(t.sinSismo ? { sinSismo: true as const } : {}),
-      ...(t.sismoAproximado ? { sismoAproximado: true as const } : {}),
+      ...(t.trozos
+        ? {
+            trozos: t.trozos.map((x) => ({
+              planta: t.planta,
+              plantaBase: t.plantaBase,
+              seccion,
+              material,
+              giro: t.giro,
+              longitud: x.longitud,
+              longitudLibre: x.cabeza.s - x.base.s,
+              base: extremo(x.base.esfuerzos, x.base.s),
+              cabeza: extremo(x.cabeza.esfuerzos, x.cabeza.s),
+              centro: extremo(x.centro.esfuerzos, x.centro.s),
+              ...marcas,
+            })),
+          }
+        : {}),
+      ...marcas,
     });
   }
   return { valido: true, valor: { pilar: id, situaciones: [...situaciones], combinaciones: factores.length, betaUno: !sinAmplificar, tramos }, diagnosticos };

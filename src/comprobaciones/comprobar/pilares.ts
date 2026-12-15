@@ -58,6 +58,8 @@ export interface FilaPilar {
   extremo: Extremo;
   /** Con los signos pésimos del sismo (VS-o). */
   pesimos?: true;
+  /** LI8: en un tramo sujeto a media altura, el trozo (de abajo arriba, desde 1) que da ese aprovechamiento. */
+  trozo?: number;
   /** La fila del módulo, entera. */
   fila: CheckRow;
 }
@@ -307,7 +309,40 @@ const PARCIALES = new WeakMap<DemandasTramo, Partial<Record<Extremo, Parcial>>>(
 const claveSeccion = (a: ArmadoPilar) => JSON.stringify([a.esquinas ?? null, a.caraB ?? null, a.caraH ?? null, a.anillo ?? null, a.cercos, a.recubrimiento, a.fyk, a.phiEf ?? null]);
 
 /** `hastaFallo`: lo deja en la primera fila que falla (para probar armados de una tabla). */
+/**
+ * LI8: la comprobación de un tramo sujeto a media altura, con la de sus trozos: de cada fila, la peor
+ * (con su trozo); los pendientes, sumados. Cumple si cumplen todos.
+ */
+export function fundirTrozos(t: DemandasTramo, cs: readonly ComprobacionTramo[]): ComprobacionTramo {
+  const filas = new Map<string, FilaPilar>();
+  const pendientes = new Map<string, Pendiente>();
+  cs.forEach((c, i) => {
+    for (const f of c.filas) {
+      const previa = filas.get(f.id);
+      if (!previa || gravedad(f.estado) > gravedad(previa.estado) || (gravedad(f.estado) === gravedad(previa.estado) && f.aprovechamiento > previa.aprovechamiento)) filas.set(f.id, { ...f, trozo: i + 1 });
+    }
+    for (const p of c.pendientes) {
+      const previo = pendientes.get(p.motivo);
+      if (previo) previo.demandas += p.demandas;
+      else pendientes.set(p.motivo, { ...p });
+    }
+  });
+  const lista = [...filas.values()];
+  return {
+    planta: t.planta,
+    plantaBase: t.plantaBase,
+    seccion: t.seccion.id,
+    filas: lista,
+    aprovechamiento: cs.reduce((m, c) => Math.max(m, c.aprovechamiento), 0),
+    pendientes: [...pendientes.values()],
+    ...notasTramo(t),
+    cumple: cs.every((c) => c.cumple),
+    llamadas: cs.reduce((m, c) => m + c.llamadas, 0),
+  };
+}
+
 export function comprobarTramo(t: DemandasTramo, a: ArmadoPilar, betaUno = true, hastaFallo = false): ComprobacionTramo {
+  if (t.trozos) return fundirTrozos(t, t.trozos.map((x) => comprobarTramo(x, a, betaUno, hastaFallo)));
   const filas = new Map<string, FilaPilar>();
   const pendientes = new Map<string, Pendiente>();
   let llamadas = 0;
@@ -346,8 +381,6 @@ export function comprobarTramo(t: DemandasTramo, a: ArmadoPilar, betaUno = true,
     }
   };
   if (!betaUno) pendiente("β = 1 no vale: el segundo orden global está desactivado y la estructura es traslacional");
-  // LI2: el pilar que una rampa cruza a media altura recibe carga allí; sólo se comprueban su base, su centro y su cabeza
-  if (t.partido) pendiente("una rampa lo cruza a media altura: las secciones junto a ella todavía no se comprueban");
   if (t.sinSismo) pendiente("sujeta una cubierta inclinada que no va unida a ningún diafragma rígido a su altura: el sismo del programa lleva la masa y las fuerzas de esa cubierta al forjado de debajo, así que a este tramo no le llega su acción sísmica y no está comprobado frente al sismo");
   const geo = geometriaPilar(t);
   let env: Envolventes | { error: string } | undefined;

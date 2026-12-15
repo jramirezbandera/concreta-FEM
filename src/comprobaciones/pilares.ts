@@ -29,6 +29,8 @@ export interface FilaResumen {
   extremo: FilaPilar["extremo"];
   pesimos?: true;
   informativa?: true;
+  /** LI8: en un tramo sujeto a media altura (una rampa lo cruza), el trozo (de abajo arriba, desde 1) que da la fila. */
+  trozo?: number;
 }
 
 export interface TramoComprobado {
@@ -101,6 +103,7 @@ const fila = (f: FilaPilar): FilaResumen => ({
   extremo: f.extremo,
   ...(f.pesimos ? { pesimos: true as const } : {}),
   ...(f.informativa ? { informativa: true as const } : {}),
+  ...(f.trozo ? { trozo: f.trozo } : {}),
 });
 
 /** Las filas de agotamiento (dependen de la demanda); las demás son reglas de armado: cumplen o no. Las últimas, las del acero (AE). */

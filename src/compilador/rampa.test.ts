@@ -20,7 +20,7 @@ import { iniciarNucleo } from "../nucleo/index.ts";
 import { casosValidos } from "../pruebas/comparar.ts";
 import { valido } from "../pruebas/metamorficasFisicas.ts";
 import { GAMMA, H, rampa, T_LOSA, X0, X1, Y0, Y1, type OpcionesRampa } from "../pruebas/rampas.ts";
-import { comprobarPilar } from "../comprobaciones/comprobar/pilares.ts";
+import { comprobarPilar, comprobarTramo } from "../comprobaciones/comprobar/pilares.ts";
 import { demandasPilar } from "../comprobaciones/demandas/pilares.ts";
 import { compilar, type ResultadoCompilacion } from "./compilar.ts";
 import { Consultas } from "./consultas.ts";
@@ -277,7 +277,7 @@ describe("LI2: las consultas de un pilar partido", () => {
     expect(e.valido && e.valor.every((x) => !x.partido)).toBe(true);
   });
 
-  it("y su comprobación queda pendiente: las secciones junto a la rampa no se comprueban todavía", () => {
+  it("LI8: se comprueba trozo a trozo, bajo la rampa y sobre ella, cada uno con su longitud", () => {
     // Con sus acciones (para las combinaciones de ELU) y sin el caso horizontal
     const base = rampa({ pilaresLado: true });
     const f: ModeloFisico = { ...base, casos: [{ id: "G", pesoPropio: true, accion: { tipo: "G" } }, base.casos![1]!], cargas: base.cargas!.filter((c) => c.caso !== "Vx") };
@@ -288,7 +288,19 @@ describe("LI2: las consultas de un pilar partido", () => {
     const c = comprobarPilar(d.valor, () => ({ recubrimiento: 30, fyk: 500, cercos: { diametro: 8, separacion: 150 }, esquinas: 16, caraB: { n: 2, diametro: 12 }, caraH: { n: 2, diametro: 12 } }));
     const [abajo, arriba] = c.tramos;
     expect(abajo!.pendientes).toEqual([]);
-    expect(arriba!.pendientes.map((x) => x.motivo)).toEqual(["una rampa lo cruza a media altura: las secciones junto a ella todavía no se comprueban"]);
-    expect(arriba!.cumple).toBe(false);
+    expect(arriba!.pendientes).toEqual([]);
+    // Los dos trozos: de P0 a la rampa y de la rampa a P1, con sus longitudes libres
+    const t = d.valor.tramos[1]!;
+    expect(t.trozos!.length).toBe(2);
+    expect(t.trozos![0]!.longitud + t.trozos![1]!.longitud).toBeCloseTo(H, 12);
+    expect(t.trozos![0]!.longitud).toBeCloseTo(zRampa(6) - H, 9);
+    for (const x of t.trozos!) expect(x.longitudLibre).toBeLessThanOrEqual(x.longitud);
+    // El tramo da, de cada fila, la peor de sus trozos (con el trozo que la da)
+    const armado = { recubrimiento: 30, fyk: 500, cercos: { diametro: 8, separacion: 150 }, esquinas: 16, caraB: { n: 2, diametro: 12 }, caraH: { n: 2, diametro: 12 } };
+    const sueltos = t.trozos!.map((x) => comprobarTramo(x, armado));
+    expect(arriba!.aprovechamiento).toBe(Math.max(...sueltos.map((x) => x.aprovechamiento)));
+    expect(arriba!.cumple).toBe(sueltos.every((x) => x.cumple));
+    for (const f of arriba!.filas) expect(f.aprovechamiento).toBe(sueltos[f.trozo! - 1]!.filas.find((x) => x.id === f.id)!.aprovechamiento);
+    expect(new Set(arriba!.filas.map((f) => f.trozo)).size).toBeGreaterThanOrEqual(1);
   });
 });

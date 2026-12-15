@@ -646,6 +646,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
   // Pilares
   for (const p of pilares) {
     if (!num(p.x) || !num(p.y)) mal(p.id, "x e y tienen que ser números (m)");
+    if (p.cambioSeccion !== undefined && p.cambioSeccion !== "rampa" && p.cambioSeccion !== "planta") mal(p.id, "cambioSeccion tiene que ser rampa o planta");
     const okD = usaPlanta(p.id, p.desde, "la planta de arranque");
     const okH = usaPlanta(p.id, p.hasta, "la planta de cabeza");
     if (okD && okH && !(planta.get(p.desde)! > planta.get(p.hasta)!)) mal(p.id, "la planta de arranque tiene que estar por debajo de la de cabeza");

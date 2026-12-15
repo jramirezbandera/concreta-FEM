@@ -918,13 +918,17 @@ export function ejesQueAtan(f: ModeloFisico, P: Plantas, x: Forjado): { A: Vec2;
     const sc = (f.secciones ?? []).find((s) => s.id === id);
     return sc?.forma === "rectangular" ? sc.b : sc?.forma === "circular" ? sc.D : 0;
   };
-  for (const v of f.vigas ?? []) if (v.planta === x.planta) ejes.push(...tramos(v.puntos).map((t) => ({ ...t, ancho: ancho(v.seccion) })));
-  for (const a of f.apoyosLineales ?? []) if (a.planta === x.planta) ejes.push(...tramos(a.puntos));
+  // LI8: una rampa (su plano llega a otra planta) se cose a esa planta en su lado bajo: lo de esa planta también la ata
+  const plantas = new Set([x.planta]);
+  for (const q of (x as { plano?: readonly { planta?: string }[] }).plano ?? []) if (q.planta !== undefined && P.indice.has(q.planta)) plantas.add(q.planta);
+  const ks = [...plantas].map((id) => P.indice.get(id)!);
+  for (const v of f.vigas ?? []) if (plantas.has(v.planta)) ejes.push(...tramos(v.puntos).map((t) => ({ ...t, ancho: ancho(v.seccion) })));
+  for (const a of f.apoyosLineales ?? []) if (plantas.has(a.planta)) ejes.push(...tramos(a.puntos));
   for (const m of f.muros ?? []) {
     const [kh, kb] = [P.indice.get(m.hasta), P.indice.get(m.desde)];
-    if (kh !== undefined && kb !== undefined && kh <= k && k <= kb) ejes.push(...tramos(m.puntos));
+    if (kh !== undefined && kb !== undefined && ks.some((kx) => kh <= kx && kx <= kb)) ejes.push(...tramos(m.puntos));
   }
-  for (const o of [...(f.losas ?? []), ...(f.panos ?? [])]) if (o.id !== x.id && o.planta === x.planta) for (const an of anillosForjado(o)) ejes.push(...tramos([...an, an[0]!]));
+  for (const o of [...(f.losas ?? []), ...(f.panos ?? [])]) if (o.id !== x.id && plantas.has(o.planta)) for (const an of anillosForjado(o)) ejes.push(...tramos([...an, an[0]!]));
   return ejes;
 }
 
@@ -985,7 +989,8 @@ export function libresTramo(t: { A: Vec2; L: number; u: Vec2 }, ejes: readonly {
 /**
  * Los tramos del borde (contorno y huecos) de cada losa y cada paño que no van sobre el eje de una
  * viga de su planta, de un muro que llega a ella o sale de ella, de un apoyo lineal de su planta ni
- * del borde de otra losa o paño de la planta (a ≤ eps de su recta). Todo borde de forjado lleva su
+ * del borde de otra losa o paño de la planta (a ≤ eps de su recta); en una rampa, también los de la
+ * planta a la que baja su plano (LI8: su lado bajo se cose a ella). Todo borde de forjado lleva su
  * zuncho (decisión del usuario, 2026-10-15): un borde libre se calcula, pero suele ser un zuncho
  * que falta en el modelo.
  */

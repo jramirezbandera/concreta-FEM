@@ -20,6 +20,12 @@ export interface BarraMapeada {
   tipo: "viga" | "pilar" | "vigueta" | "barra";
   /** Tramo de la polilínea de la viga, o índice de la planta de la cabeza del tramo de pilar. */
   tramo: number;
+  /**
+   * Fase LI8: en un tramo de pilar que una rampa (o un forjado, tras un cambio de sección en la rampa)
+   * sujeta a media altura, el trozo de la barra, de abajo arriba desde 0. Cada trozo se comprueba
+   * aparte, con su longitud. Sin él, el tramo es un solo trozo.
+   */
+  trozo?: number;
   /** Paño de una vigueta (el objeto físico, C4). */
   pano?: string;
   /**
