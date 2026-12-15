@@ -261,7 +261,7 @@ function areaLamina(m: ModeloAnalitico, i: number, dz?: Float64Array): number {
 
 export interface ModeloInclinado {
   modelo: ModeloAnalitico;
-  /** Por barra: lo que crece de nudo a nudo y si sus zonas rígidas conservan su largo (un pilar). */
+  /** Por barra: lo que crece de nudo a nudo y si es vertical (un pilar o una barra): sus zonas rígidas conservan su largo y su carga va por metro real. */
   barras: { crece: number; fijas: boolean }[];
 }
 

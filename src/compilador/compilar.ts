@@ -474,7 +474,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
 
   // Fase LI: cada nudo, a su cota. Lo de arriba (la malla, las uniones, las cargas y su control) se ha
   // hecho con las losas en el plano de su planta; aquí el modelo se inclina sin cambiar la resultante
-  // de las cargas (las de los pilares y los muros, que crecen con ellos, aparte)
+  // de las cargas (las de los pilares, las barras verticales y los muros, que crecen con ellos, aparte)
   let modelo = plano;
   let creceBarra: ModeloInclinado["barras"] | null = null;
   if (subidas?.some((v) => v !== 0)) {
@@ -499,9 +499,10 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
       );
     });
     if (diag.hayErrores) return fallo();
+    // Fuera, lo que `inclinarModelo` deja por metro real: los pilares y las barras (fase BN) verticales
     const sinLoQueCrece = (m: ModeloAnalitico): ModeloAnalitico => ({
       ...m,
-      casos: m.casos.map((c) => ({ ...c, barras: c.barras?.filter((cb) => !esPilar[cb.barra]), laminas: c.laminas?.filter((cl) => cl.lamina < losas.laminas.length) })),
+      casos: m.casos.map((c) => ({ ...c, barras: c.barras?.filter((cb) => !inclinado.barras[cb.barra]!.fijas), laminas: c.laminas?.filter((cl) => cl.lamina < losas.laminas.length) })),
     });
     const [a, b] = [sinLoQueCrece(plano), sinLoQueCrece(modelo)];
     // Las fuerzas y el momento de eje vertical no dependen de la cota; los otros dos momentos, sí
