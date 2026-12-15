@@ -141,8 +141,8 @@ function opcionesMenu(menu: HTMLElement): HTMLButtonElement[] {
 }
 
 /**
- * Herramientas que, en una barra estrecha (por debajo de 1500 px), se pliegan en un botón con su
- * menú (UI-7: Mover…Renumerar en «Editar ▾»). En una ancha se ven como siempre y el botón no.
+ * Herramientas que, en una barra en la que no caben, se pliegan en un botón con su menú (UI-7:
+ * Mover…Renumerar en «Editar ▾»). Si caben, se ven como siempre y el botón no.
  */
 export function GrupoPlegable({ icono: I, nombre, activa, children }: { icono: Icono; nombre: string; activa?: boolean; children: ReactNode }) {
   return (
@@ -163,6 +163,45 @@ export function GrupoPlegable({ icono: I, nombre, activa, children }: { icono: I
         {children}
       </MenuFlotante>
     </>
+  );
+}
+
+/** El último nivel de `.herramientas[data-nivel]` (index.css): sólo los iconos. */
+const NIVEL_MAXIMO = 4;
+
+/**
+ * La barra de herramientas de un espacio. Se aprieta por niveles hasta el primero en que cabe, y se
+ * vuelve a medir si cambia su ancho o lo que lleva. El nivel va directo al DOM: no repinta nada.
+ */
+function BarraHerramientas({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ajustar = () => {
+      for (let n = 0; n <= NIVEL_MAXIMO; n++) {
+        el.dataset.nivel = String(n);
+        if (el.scrollWidth <= el.clientWidth) return;
+      }
+    };
+    ajustar();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(ajustar);
+    ro?.observe(el);
+    const mo = new MutationObserver(ajustar);
+    mo.observe(el, { childList: true, characterData: true, subtree: true });
+    // Los anchos cambian al llegar la letra de la interfaz
+    let vivo = true;
+    void document.fonts?.ready.then(() => vivo && ajustar());
+    return () => {
+      vivo = false;
+      ro?.disconnect();
+      mo.disconnect();
+    };
+  }, []);
+  return (
+    <div ref={ref} className="herramientas" role="toolbar" aria-label={etiqueta}>
+      {children}
+    </div>
   );
 }
 
@@ -618,9 +657,7 @@ export function Disposicion({ paneles, herramientas, nav, vista, props, dock, et
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {/* UI2-28: sin herramientas (Revisión), sin barra: 54 px para una sola píldora */}
       {herramientas !== null && (
-        <div className="herramientas" role="toolbar" aria-label={etiquetaHerramientas}>
-          {herramientas}
-        </div>
+        <BarraHerramientas etiqueta={etiquetaHerramientas}>{herramientas}</BarraHerramientas>
       )}
       {/* (el bloque de las vistas y el panel inferior: la caja del panel, al subir más de la cuenta, se coloca respecto a él) */}
       <div className="relative flex min-h-0 flex-1 flex-col">
