@@ -561,6 +561,7 @@ const vigas: DefTabla = {
     { clave: "puntos", titulo: "puntos", unidad: "m", ayuda: "eje en planta: «x y; x y; …» (al menos 2)" },
     { clave: "seccion", titulo: "sección", opciones: secciones_(), referencia: "secciones" },
     { clave: "insercion", titulo: "inserción", ayuda: "plano (por defecto: el eje en el plano del forjado, C1-c) o superior", opciones: fijas(["plano", "superior"], "plano") },
+    { clave: "nivel", titulo: "nivel", ayuda: "bajo una rampa (LI7): automático (dentro de la rampa, va con ella), planta (a nivel) o rampa", opciones: fijas(["planta", "rampa"], "automático") },
     { clave: "libInicio", titulo: "lib. inicio", nombre: "Unión en el inicio", ayuda: UNION, opciones: UNIONES },
     { clave: "libFin", titulo: "lib. fin", nombre: "Unión en el fin", ayuda: UNION, opciones: UNIONES },
   ],
@@ -573,6 +574,7 @@ const vigas: DefTabla = {
       puntos: textoPuntos(v.puntos),
       seccion: v.seccion,
       insercion: s(v.insercion),
+      nivel: s(v.nivel),
       libInicio: v.liberaciones?.inicio ? textoGdl(v.liberaciones.inicio) : "",
       libFin: v.liberaciones?.fin ? textoGdl(v.liberaciones.fin) : "",
     };
@@ -589,6 +591,7 @@ const vigas: DefTabla = {
       puntos: L.puntos("puntos", { obligatorio: true, min: 2 }),
       seccion: L.texto("seccion", { obligatorio: true }),
       insercion: L.opcion("insercion", ["plano", "superior"] as const),
+      nivel: L.opcion("nivel", ["planta", "rampa"] as const),
       liberaciones: li || lf ? limpio({ inicio: li, fin: lf }) : undefined,
     });
   },

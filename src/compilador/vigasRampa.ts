@@ -8,7 +8,7 @@
 import type { Diagnosticos } from "../motor/diagnosticos.ts";
 import type { Pilar, Vec2, Viga } from "./fisico.ts";
 import { huellaPilar, poligonoDeHuella, type Huella } from "./geometria2d.ts";
-import { cotaPlano, TOL_PLANOS, TRAMO_MINIMO_PILAR } from "./inclinacion.ts";
+import { cotaPlano, TOL_PLANOS, TRAMO_MINIMO_PILAR, type PlanoLosa } from "./inclinacion.ts";
 import { distanciaABorde, puntoEnPoligono, puntoEnRegion, type Region } from "./poligonos.ts";
 import type { Contexto } from "./validar.ts";
 import { ejeTramo, seccionTramo, type NudoT, type TramoViga } from "./topologia.ts";
@@ -19,59 +19,78 @@ const alBorde = (q: Vec2, r: Region): number => Math.min(distanciaABorde(q, r.co
 /** Puntos de muestra de un tramo, de A a B. */
 const MUESTRAS = 8;
 
+/** Una rampa, para decidir qué vigas van con ella. */
+export interface RampaGeo {
+  /** Su índice en la lista de losas. */
+  ref: number;
+  region: Region;
+  plano: PlanoLosa;
+  /** Las cotas de su planta y de la de debajo. */
+  zk: number;
+  zd: number;
+}
+
 /**
- * La rampa (su índice en `ctx.losas`) con la que va el tramo A–B de una viga de la planta k, o
- * `undefined` si es de la planta.
+ * La rampa con la que va el tramo A–B de una viga de la planta de las rampas dadas (`rampa`), o que
+ * cruza por su borde sin un punto en él (`cruza`).
  * - Dentro de la rampa, va con ella.
  * - Sobre el lado alto o el bajo (los que están en la cota de una planta), es de la planta.
- * - Sobre un lado lateral: de la planta si al otro lado hay un forjado suyo (el zuncho del hueco); si
- *   no, de la rampa (su viga de borde).
+ * - Sobre un lado lateral: de la planta si al otro lado hay un forjado suyo (`enForjado`: el zuncho del
+ *   hueco); si no, de la rampa (su viga de borde).
  * - `nivel` lleva la contraria: "planta" la deja a nivel; "rampa" la lleva con la rampa en la que está
  *   o que bordea.
- * Un tramo que cruza el borde de la rampa sin un vértice en él es un error.
+ * La usan el compilador y el dibujo del modelo físico: lo dibujado va donde se calcula.
+ */
+export function rampaDeSegmento(nivel: Viga["nivel"], A: Vec2, B: Vec2, rampas: readonly RampaGeo[], enForjado: (q: Vec2) => boolean, epsGeom: number, epsSnap: number): { rampa?: number; cruza?: number } {
+  if (nivel === "planta") return {};
+  const pts: Vec2[] = [];
+  for (let i = 0; i <= MUESTRAS; i++) pts.push(i === 0 ? A : i === MUESTRAS ? B : [A[0] + ((B[0] - A[0]) * i) / MUESTRAS, A[1] + ((B[1] - A[1]) * i) / MUESTRAS]);
+  for (const r of rampas) {
+    const d = pts.map((q) => aRegion(q, r.region));
+    const interior = pts.some((q, i) => d[i] === 0 && alBorde(q, r.region) > epsSnap);
+    const fuera = d.some((x) => x > epsSnap);
+    if (interior && fuera) return { cruza: r.ref };
+    if (fuera) continue;
+    if (interior) return { rampa: r.ref };
+    // Sobre el borde: en la cota de una de las dos plantas (una costura), de la planta
+    const [za, zb] = [cotaPlano(r.plano, A[0], A[1]), cotaPlano(r.plano, B[0], B[1])];
+    if ([r.zk, r.zd].some((z) => Math.abs(za - z) <= TOL_PLANOS && Math.abs(zb - z) <= TOL_PLANOS)) continue;
+    if (nivel === "rampa") return { rampa: r.ref };
+    // Un lado lateral: ¿hay un forjado de la planta al otro lado?
+    const M: Vec2 = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+    const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+    if (!(L > 0)) continue;
+    const n: Vec2 = [-(B[1] - A[1]) / L, (B[0] - A[0]) / L];
+    const delta = 2 * epsSnap;
+    const alLado = ([1, -1] as const).map((s): Vec2 => [M[0] + s * delta * n[0], M[1] + s * delta * n[1]]).filter((q) => aRegion(q, r.region) > epsGeom);
+    if (!alLado.some(enForjado)) return { rampa: r.ref };
+  }
+  return {};
+}
+
+/**
+ * La rampa (su índice en `ctx.losas`) con la que va el tramo A–B de una viga de la planta k, o
+ * `undefined` si es de la planta (`rampaDeSegmento`). Un tramo que cruza el borde de la rampa sin un
+ * vértice en él, o una viga con nivel: "rampa" fuera de toda rampa, es un error.
  */
 export function rampaDeTramo(ctx: Contexto, k: number, v: Viga, A: Vec2, B: Vec2, diag: Diagnosticos): number | undefined {
   if (v.nivel === "planta") return undefined;
   const idPlanta = ctx.plantas[k]!.id;
   const { epsGeom, epsSnap } = ctx.op;
-  const pts: Vec2[] = [];
-  for (let i = 0; i <= MUESTRAS; i++) pts.push(i === 0 ? A : i === MUESTRAS ? B : [A[0] + ((B[0] - A[0]) * i) / MUESTRAS, A[1] + ((B[1] - A[1]) * i) / MUESTRAS]);
-  for (let li = 0; li < ctx.losas.length; li++) {
-    const lc = ctx.losas[li]!;
-    if (!lc.rampa || lc.losa.planta !== idPlanta) continue;
-    const d = pts.map((q) => aRegion(q, lc.region));
-    const interior = pts.some((q, i) => d[i] === 0 && alBorde(q, lc.region) > epsSnap);
-    const fuera = d.some((x) => x > epsSnap);
-    if (interior && fuera) {
-      diag.error(
-        "viga/cruza-borde-rampa",
-        `La viga ${v.id} cruza el borde de la rampa ${lc.losa.id} entre (${A[0].toFixed(2)}; ${A[1].toFixed(2)}) y (${B[0].toFixed(2)}; ${B[1].toFixed(2)}) sin un punto en él: no se sabe qué parte va con la rampa. Ponga un punto de la viga donde cruza el borde, o deje la viga a nivel de planta con nivel: "planta".`,
-        [v.id, lc.losa.id],
-      );
-      return undefined;
-    }
-    if (fuera) continue;
-    if (interior) return li;
-    // Sobre el borde: en la cota de una de las dos plantas (una costura), de la planta
-    const [za, zb] = [cotaPlano(lc.plano!, A[0], A[1]), cotaPlano(lc.plano!, B[0], B[1])];
-    if ([ctx.cotas[k]!, ctx.cotas[k + 1]!].some((z) => Math.abs(za - z) <= TOL_PLANOS && Math.abs(zb - z) <= TOL_PLANOS)) continue;
-    if (v.nivel === "rampa") return li;
-    // Un lado lateral: ¿hay un forjado de la planta al otro lado?
-    const M: Vec2 = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
-    const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
-    const n: Vec2 = [-(B[1] - A[1]) / L, (B[0] - A[0]) / L];
-    const delta = 2 * epsSnap;
-    const alLado = ([1, -1] as const).map((s): Vec2 => [M[0] + s * delta * n[0], M[1] + s * delta * n[1]]).filter((q) => aRegion(q, lc.region) > epsGeom);
-    const conForjado = alLado.some(
-      (q) =>
-        ctx.losas.some((l) => !l.rampa && l.losa.planta === idPlanta && aRegion(q, l.region) <= epsGeom) ||
-        ctx.panos.some((p) => p.pano.planta === idPlanta && puntoEnPoligono(q, p.pano.contorno)),
+  const rampas: RampaGeo[] = ctx.losas.flatMap((lc, li) => (lc.rampa && lc.losa.planta === idPlanta ? [{ ref: li, region: lc.region, plano: lc.plano!, zk: ctx.cotas[k]!, zd: ctx.cotas[k + 1]! }] : []));
+  const enForjado = (q: Vec2) =>
+    ctx.losas.some((l) => !l.rampa && l.losa.planta === idPlanta && aRegion(q, l.region) <= epsGeom) || ctx.panos.some((p) => p.pano.planta === idPlanta && puntoEnPoligono(q, p.pano.contorno));
+  const r = rampaDeSegmento(v.nivel, A, B, rampas, enForjado, epsGeom, epsSnap);
+  const en = `entre (${A[0].toFixed(2)}; ${A[1].toFixed(2)}) y (${B[0].toFixed(2)}; ${B[1].toFixed(2)})`;
+  if (r.cruza !== undefined)
+    diag.error(
+      "viga/cruza-borde-rampa",
+      `La viga ${v.id} cruza el borde de la rampa ${ctx.losas[r.cruza]!.losa.id} ${en} sin un punto en él: no se sabe qué parte va con la rampa. Ponga un punto de la viga donde cruza el borde, o deje la viga a nivel de planta con nivel: "planta".`,
+      [v.id, ctx.losas[r.cruza]!.losa.id],
     );
-    if (!conForjado) return li;
-  }
-  if (v.nivel === "rampa")
-    diag.error("viga/nivel-sin-rampa", `La viga ${v.id} tiene nivel: "rampa" y su tramo de (${A[0].toFixed(2)}; ${A[1].toFixed(2)}) a (${B[0].toFixed(2)}; ${B[1].toFixed(2)}) no cae en ninguna rampa de la planta ${idPlanta} ni en su borde.`, [v.id]);
-  return undefined;
+  else if (r.rampa === undefined && v.nivel === "rampa")
+    diag.error("viga/nivel-sin-rampa", `La viga ${v.id} tiene nivel: "rampa" y su tramo ${en} no cae en ninguna rampa de la planta ${idPlanta} ni en su borde.`, [v.id]);
+  return r.rampa;
 }
 
 /** Lo que hace falta de la topología para colocar el nudo de un pilar en una rampa. */

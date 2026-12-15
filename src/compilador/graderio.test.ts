@@ -20,6 +20,7 @@ import { valido } from "../pruebas/metamorficasFisicas.ts";
 import { H, rampa, X1, Y0 } from "../pruebas/rampas.ts";
 import { compilar, type ResultadoCompilacion } from "./compilar.ts";
 import type { ModeloFisico, OpcionesCompilacion, Vec2, Viga } from "./fisico.ts";
+import { inclinacionFisico } from "./inclinacion.ts";
 
 beforeAll(async () => {
   await iniciarNucleo(readFileSync(join(import.meta.dirname, "..", "nucleo", "pkg", "nucleo_bg.wasm")));
@@ -264,5 +265,23 @@ describe("LI7: un pilar cerca del lado alto de la rampa", () => {
   it("sin esa viga, se parte como antes, con el trozo corto entre la rampa y la losa de la planta", () => {
     const r = valido(compilar(rampa({ pilarAlto: { d } }), OP));
     expect(barrasDe(r, "PA").map((b) => b.id)).toEqual(["PA:P0", "PA:P1", "PA:P1/2"]);
+  });
+});
+
+describe("LI7: el dibujo del modelo físico", () => {
+  it("cada tramo de viga se dibuja donde se calcula: en el plano los de la rampa, a nivel los de la planta", () => {
+    const zuncho: Viga = { id: "VZ", planta: "P1", puntos: [[A, 0], [A, B]], seccion: "v" };
+    const f = graderio({ mas: [zuncho] });
+    const inc = inclinacionFisico(f);
+    const zk = Z0 + P * A;
+    for (const v of f.vigas!)
+      for (let i = 1; i < v.puntos.length; i++) {
+        const ps = inc.partirViga(v, v.puntos[i - 1]!, v.puntos[i]!);
+        for (const q of ps) expect(zk + q.dz).toBeCloseTo(v.id === "VZ" ? zk : zPlano(q.p[0]), 12);
+      }
+    expect(inc.subidaViga(f.vigas![0]!, 3, 1.1)).toBeCloseTo(zPlano(3) - zk, 12);
+    // Con nivel: "planta", a nivel
+    const g = graderio({ nivel: "planta" });
+    expect(inclinacionFisico(g).partirViga(g.vigas![0]!, [0, 1], [2, 1]).every((q) => q.dz === 0)).toBe(true);
   });
 });

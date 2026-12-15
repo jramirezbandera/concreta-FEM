@@ -501,3 +501,68 @@ De §11.5. El cálculo no cambia: sin losas inclinadas, todo lo dibujado, lo cop
   - el peso de los faldones y de los paños inclinados, y sus cargas de superficie por superficie real (las de G; las de Q y S, en proyección, como `medida`), con 1/cos θ, como el peso esperado.
 - **Validación:** `src/visor/inclinadaDetalles.test.ts` (la cabeza del pilar del alero en la cara inferior; el volumen de la viga según la pendiente, el de la horizontal entre cos θ a 1e-8; la cara de abajo de la de cumbrera, plana; los apoyos del alámbrico; `planoCopiado` y la rampa copiada; la bajada de un faldón frente al peso esperado; la de la rampa, sin perder nada y mitad arriba y mitad abajo a 1e-6; el alzado de Comprobación de la cubierta con su armado propuesto). `inclinada.test.ts`, con la cabeza nueva del pilar del alero.
 - **No está:** las cargas lineales y puntuales que caen en una rampa siguen en la bajada a los pilares de su planta; `fem render` de mapas en planta, sin cambios.
+
+## 17. LI7, hecho (2026-12-15): las vigas que van con una rampa (un graderío)
+
+Pedido por el usuario para el graderío de un cine: tres rampas de la planta alta a la de debajo, con vigas y pilares dibujados bajo ellas. Hasta ahora la rampa se mallaba aparte (§9.1) y las vigas de su planta se quedaban horizontales, a la cota de la planta, sin unirse a ella: hacían falta barras auxiliares. No reabre LI6 (§16, aparcado): un escalón entre dos losas de la misma planta sigue igual.
+
+### 17.1 Qué viga va con la rampa (decidido con el usuario: regla automática y un campo)
+
+Tramo a tramo (entre dos puntos seguidos de la viga), con las vigas de la planta de la rampa:
+
+- **dentro de la rampa:** va con ella;
+- **sobre el lado alto o el bajo** (los que están en la cota de una planta, las costuras de §9.1): es de la planta;
+- **sobre un lateral:** de la planta si al otro lado hay un forjado suyo (losa horizontal o paño: el zuncho del hueco); si no, de la rampa (su viga de borde);
+- **`nivel` en la viga** lleva la contraria: `"planta"` la deja a nivel; `"rampa"` la lleva con la rampa en la que está o que bordea (`viga/nivel-sin-rampa` si no hay ninguna);
+- un tramo que cruza el borde de la rampa sin un punto en él es un error (`viga/cruza-borde-rampa`): no se parte solo, se pide el punto.
+
+La regla está en `rampaDeSegmento` (`vigasRampa.ts`) y la usan el compilador y el dibujo: lo dibujado va donde se calcula.
+
+### 17.2 Cómo se calcula
+
+- El tramo lleva `TramoViga.rampa` (el índice de su losa). Sus nudos son de la capa de la rampa (`NudoT.rampa`): se siembran en su malla y bajan a su plano con ella.
+- **En un pilar que la rampa cruza,** la viga llega al nudo en que la rampa lo parte (`pilarEnRampa`, el mismo de §9.2; se crea aunque la huella no toque la losa). Bajo ese nudo el pilar es rígido en el canto de la viga (o en el espesor de la rampa, el mayor).
+- **En el lado alto,** el extremo es el nudo de la planta; **en el bajo,** el de la planta de debajo (un pilar, un nudo de sus vigas, o uno nuevo, partiendo la viga de debajo si cae en ella).
+- Donde un tramo de rampa comparte punto con uno de la planta que no está en su cota (un lateral que sigue en horizontal), cada uno tiene su nudo: no se unen.
+- **Las vigas de la rampa no se cruzan con las de la planta** aunque coincidan en planta (están a otra cota).
+- **Unión con la losa: por el eje,** con los nudos de la malla sobre el eje de la viga. No por sus caras (C5): la capa de la rampa no tiene anchos de viga. La losa llega al eje y la luz libre no se acorta.
+- **Peso propio y cargas lineales de viga,** por la longitud real (× √(1 + p²), con p la pendiente a lo largo de la viga). El peso no descuenta lo que la viga solapa con la rampa (LI2-3, del lado de la seguridad).
+- En el modelo en planta, el extremo que es de la planta de debajo va en un clon a la cota de la planta (como las láminas de la rampa, §9.1), que se deshace al inclinar.
+
+### 17.3 El pilar cerca del lado alto
+
+El primer fallo del encargo. La huella del pilar iba al nudo de la planta si el plano de la rampa quedaba a menos de un espesor t bajo ella; algo más abajo (0,43 m con t = 0,40) el pilar se partía, y con una viga de la planta de más canto en esa cabeza el trozo corto quedaba sin longitud flexible (`pilar/tramo-flexible-nulo`).
+
+Ahora va al nudo de la planta si el plano queda a menos de max(t, ocupa + 0,10 m), con `ocupa` lo que la planta ocupa bajo su cota en ese pilar (el mayor canto de sus vigas, o el espesor de su losa) cuando es más que t. Con `ocupa` ≤ t, lo de antes bit a bit. El 0,10 es `TRAMO_MINIMO_PILAR`: el trozo flexible mínimo.
+
+### 17.4 Validación (`src/compilador/graderio.test.ts`, 12 pruebas)
+
+Un graderío de 6 × 4 m al 50 % sobre cuatro pilares, con dos vigas longitudinales (con un punto en cada pilar) y dos transversales:
+
+- cada barra de viga, en el plano a 1e-9, del pie a la cabeza; las transversales, horizontales a su cota;
+- los nudos de las vigas son los de la losa (salvo los de los pilares, que la losa alcanza por su huella);
+- cada pilar se parte a la cota del plano, las dos vigas llegan a ese nudo y el pilar es rígido en su canto (0,50);
+- el peso de las vigas por su longitud real y el equilibrio, a 1e-9; la sobrecarga, la misma con y sin vigas;
+- girado 30° y trasladado: las mismas reacciones (1e-8 el total, 1e-6 cada pilar);
+- **contraste con LI1** (validado con OpenSeesPy, §8): el mismo forjado como faldón de una sola planta con las vigas unidas por el eje da las mismas reacciones en los pilares y la misma flecha a ≤ 3 % (malla de 0,25);
+- `nivel: "planta"`, la viga de borde, el zuncho de un hueco (de la planta; con `nivel: "rampa"`, de la rampa) y los dos errores;
+- el pilar a 0,30 m bajo la planta con t = 0,25: con una viga de 0,80 no se parte y la rampa se une a su nudo de la planta; sin ella, se parte como antes;
+- el dibujo: `partirViga` y `subidaViga` dan la cota del cálculo.
+
+Las referencias congeladas de antes, sin cambios (sin vigas en una rampa y sin `ocupa` > t no cambia nada: no hay cambio de versión del compilador).
+
+El modelo real (una copia, sin sus 57 barras y vigas auxiliares): valida, compila y calcula; resultados en el informe de la sesión.
+
+### 17.5 Lo que se dibuja
+
+El alámbrico, el sólido y el alzado de Comprobación (`inclinacionFisico.partirViga` y `subidaViga`): el tramo que va con la rampa, en su plano.
+
+### 17.6 Simplificaciones y lo que no está, por confirmar por el usuario
+
+- La unión por el eje y no por las caras (17.2): la losa de la rampa trabaja con la luz entre ejes de viga.
+- El margen de 0,10 m de 17.3.
+- La viga de borde de un lateral sin forjado va con la rampa sin preguntar; `nivel: "planta"` la deja a nivel.
+- La cabeza del pilar del sólido bajo una viga de rampa se dibuja como antes (hasta la rampa).
+- En la app, `nivel` es una columna de la tabla de vigas; no hay herramienta de dibujo propia.
+- La comprobación de un pilar partido sigue pendiente junto a la rampa (§9, sin cambios).
+- Los bancos de Chrome de la app no se han pasado.

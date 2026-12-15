@@ -153,7 +153,6 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
       const h = cantoSeccion(sc) || 0.3;
       const b = anchoViga(sc);
       const anillos: Vec2[][] = [];
-      const kv = indice.get(v.planta)!;
       let s = 0;
       for (let i = 1; i < v.puntos.length; i++) {
         const [pa, pb] = [v.puntos[i - 1]!, v.puntos[i]!];
@@ -166,7 +165,7 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
         if (seno < SENO_PARALELO) {
           if (s1 > s0 && Math.abs(wa) <= prof + b / 2 && Math.abs(wb) <= prof + b / 2) {
             // LI: la cara de arriba sigue a la losa inclinada, quebrada en la cumbrera
-            const arriba = inc.partir(kv, en(s0), en(s1)).map((x): Vec2 => [uu(x.p), z + x.dz]);
+            const arriba = inc.partirViga(v, en(s0), en(s1)).map((x): Vec2 => [uu(x.p), z + x.dz]);
             if (arriba.some((q) => q[1] !== z)) {
               anillos.push([...arriba, ...[...arriba].reverse().map((q): Vec2 => [q[0], q[1] - h])]);
             } else {
@@ -182,7 +181,7 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
             const uc = uu(en(sc0));
             const e = (b || 0.05) / 2 / seno;
             const pc = en(sc0);
-            const zt = z + inc.subida(kv, pc[0], pc[1]);
+            const zt = z + inc.subidaViga(v, pc[0], pc[1]);
             anillos.push(rect(uc - e, uc + e, zt - h, zt));
           }
         }

@@ -109,7 +109,11 @@ export function alambrico(f: ModeloFisico): Alambrico {
     if (i === undefined || zp === null || zp === undefined) continue;
     const z = zp + (desnivelViga.get(v.id) ?? 0);
     nuevo(v.id, "viga");
-    for (let j = 1; j < v.puntos.length; j++) tramo(v.puntos[j - 1]!, v.puntos[j]!, z, i);
+    // LI7: el tramo que va con una rampa, en su plano
+    for (let j = 1; j < v.puntos.length; j++) {
+      const ps = inc.partirViga(v, v.puntos[j - 1]!, v.puntos[j]!);
+      for (let m = 1; m < ps.length; m++) poner([ps[m - 1]!.p[0], ps[m - 1]!.p[1], z + ps[m - 1]!.dz], [ps[m]!.p[0], ps[m]!.p[1], z + ps[m]!.dz], i);
+    }
   }
   for (const b of porId(f.barras)) {
     const [ki, kf] = [indice.get(b.inicio.planta), indice.get(b.fin.planta)];

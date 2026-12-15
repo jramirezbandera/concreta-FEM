@@ -1160,11 +1160,11 @@ function inclinarPiezas(f: ModeloFisico, inc: InclinacionFisico, piezas: PiezaSo
       else {
         const trozos: { a: Vec2; b: Vec2; da: number; db: number }[] = [];
         for (let i = 1; i < v.puntos.length; i++) {
-          const ps = inc.partir(k, v.puntos[i - 1]!, v.puntos[i]!);
+          const ps = inc.partirViga(v, v.puntos[i - 1]!, v.puntos[i]!);
           for (let j = 1; j < ps.length; j++) trozos.push({ a: ps[j - 1]!.p, b: ps[j]!.p, da: ps[j - 1]!.dz, db: ps[j]!.dz });
         }
         mover = (q) => {
-          if (q[2] >= zTop - 1e-9) return q[2] + inc.subida(k, q[0], q[1]);
+          if (q[2] >= zTop - 1e-9) return q[2] + inc.subidaViga(v, q[0], q[1]);
           // El trozo del eje más cercano y lo que sube ahí
           // (más allá de los extremos de la viga, hasta la cara del pilar, su recta prolongada)
           let mejor: { d: number; dz: number; tg: number } | null = null;

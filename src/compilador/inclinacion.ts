@@ -13,7 +13,8 @@
 import type { CargaBarra, CargaLamina, CasoCarga, ModeloAnalitico, Vec3 } from "../motor/modelo.ts";
 import { cotasPlantas } from "./cotas.ts";
 import { ejesBarra, puntosBarra } from "./barras.ts";
-import type { Barra, Losa, ModeloFisico, Planta, Vec2 } from "./fisico.ts";
+import type { Barra, Losa, ModeloFisico, Planta, Vec2, Viga } from "./fisico.ts";
+import { rampaDeSegmento, type RampaGeo } from "./vigasRampa.ts";
 import type { Recta } from "./piezas.ts";
 import { distanciaABorde, puntoEnRegion } from "./poligonos.ts";
 
@@ -418,6 +419,13 @@ export interface InclinacionFisico {
    * sus puntos de a a b, con lo que sube cada uno. Entre dos seguidos, la subida es lineal.
    */
   partir(k: number, a: Vec2, b: Vec2): { p: Vec2; dz: number }[];
+  /**
+   * LI7: `partir` para el tramo a–b de una viga: si va con una rampa (dibujada dentro de ella, o en su
+   * borde según la regla de `rampaDeSegmento`), baja a su plano.
+   */
+  partirViga(v: Pick<Viga, "planta" | "nivel">, a: Vec2, b: Vec2): { p: Vec2; dz: number }[];
+  /** LI7: lo que sube el punto (x, y) de la cara de arriba de una viga: con el tramo más cercano de su eje. */
+  subidaViga(v: Pick<Viga, "planta" | "nivel" | "puntos">, x: number, y: number): number;
 }
 
 /** `puntosBarra` con cada extremo que cae en una losa inclinada en su plano: la barra de verdad (fase BN). */
@@ -450,10 +458,11 @@ export function inclinacionFisico(f: ModeloFisico, eps = 1e-6, epsSnap = 0.05): 
     const z = k === undefined ? null : (cotas[k] ?? null);
     return z === null ? null : z + (l!.desnivel ?? 0);
   };
-  const nulo: InclinacionFisico = { hay: false, plano: () => undefined, esRampa: () => false, subida: () => 0, cotaLosa, partir: (_k, a, b) => [{ p: a, dz: 0 }, { p: b, dz: 0 }] };
+  const nulo: InclinacionFisico = { hay: false, plano: () => undefined, esRampa: () => false, subida: () => 0, cotaLosa, partir: (_k, a, b) => [{ p: a, dz: 0 }, { p: b, dz: 0 }], partirViga: (_v, a, b) => [{ p: a, dz: 0 }, { p: b, dz: 0 }], subidaViga: () => 0 };
   if (!losas.some((l) => l.plano !== undefined) && !panos.some((p) => p.plano !== undefined)) return nulo;
   const inc = new Inclinacion(cotas.map((c) => c ?? Number.NaN), eps, epsSnap);
   const bordes = new Map<number, (readonly Vec2[])[]>();
+  const rampasGeo = new Map<number, RampaGeo[]>();
   losas.forEach((l, i) => {
     const k = indice.get(l.planta);
     if (k === undefined || !Array.isArray(l.contorno) || l.contorno.length < 3) return;
@@ -468,6 +477,8 @@ export function inclinacionFisico(f: ModeloFisico, eps = 1e-6, epsSnap = 0.05): 
     if (Number.isFinite(zd) && Math.min(...zs) <= zd + TOL_COSTURA) {
       rampas.add(l.id);
       inc.rampa(i, pl);
+      const huecos = (Array.isArray(l.huecos) ? l.huecos : []).filter((h) => Array.isArray(h) && h.length >= 3) as Vec2[][];
+      rampasGeo.set(k, [...(rampasGeo.get(k) ?? []), { ref: i, region: { contorno: l.contorno as Vec2[], huecos }, plano: pl, zk: cotas[k] ?? Number.NaN, zd }]);
     } else {
       inc.faldon(k, i, l.id, l.contorno, pl);
       bordes.set(k, [...(bordes.get(k) ?? []), l.contorno]);
@@ -494,35 +505,66 @@ export function inclinacionFisico(f: ModeloFisico, eps = 1e-6, epsSnap = 0.05): 
     const s = seccion.get(v.seccion);
     if (k !== undefined) inc.alcance(k, s && s.forma === "rectangular" ? s.b : 0.3);
   }
+  // LI7: las vigas que van con una rampa, con la regla del compilador
+  const enForjado = (k: number) => (q: Vec2) =>
+    losas.some((l) => indice.get(l.planta) === k && !rampas.has(l.id) && Array.isArray(l.contorno) && l.contorno.length >= 3 && (puntoEnRegion(q, { contorno: l.contorno, huecos: [] }) || distanciaABorde(q, l.contorno) <= eps) && !(l.huecos ?? []).some((h) => puntoEnRegion(q, { contorno: h, huecos: [] }) && distanciaABorde(q, h) > eps)) ||
+    panos.some((p) => indice.get(p.planta) === k && Array.isArray(p.contorno) && p.contorno.length >= 3 && puntoEnRegion(q, { contorno: p.contorno, huecos: [] }));
+  const rampaDeViga = (v: Pick<Viga, "planta" | "nivel">, a: Vec2, b: Vec2): RampaGeo | undefined => {
+    const k = indice.get(v.planta);
+    const rs = k === undefined ? undefined : rampasGeo.get(k);
+    if (!rs || ![a, b].every((q) => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1]))) return undefined;
+    const r = rampaDeSegmento(v.nivel, a, b, rs, enForjado(k!), eps, epsSnap).rampa;
+    return r === undefined ? undefined : rs.find((x) => x.ref === r);
+  };
+  const partir = (k: number, a: Vec2, b: Vec2) => {
+    const ts = [0, 1];
+    const [ex, ey] = [b[0] - a[0], b[1] - a[1]];
+    for (const c of bordes.get(k) ?? [])
+      for (let i = 0; i < c.length; i++) {
+        const [A, B] = [c[i]!, c[(i + 1) % c.length]!];
+        const [ux, uy] = [B[0] - A[0], B[1] - A[1]];
+        const det = ex * uy - ey * ux;
+        if (Math.abs(det) < 1e-12) continue;
+        const [wx, wy] = [A[0] - a[0], A[1] - a[1]];
+        const s = (wx * uy - wy * ux) / det;
+        const t = (wx * ey - wy * ex) / det;
+        if (t >= -1e-9 && t <= 1 + 1e-9 && s > 1e-9 && s < 1 - 1e-9) ts.push(s);
+      }
+    ts.sort((x, y) => x - y);
+    const r: { p: Vec2; dz: number }[] = [];
+    for (const t of ts) {
+      const p: Vec2 = t === 0 ? a : t === 1 ? b : [a[0] + t * ex, a[1] + t * ey];
+      const u = r[r.length - 1];
+      if (u && Math.hypot(p[0] - u.p[0], p[1] - u.p[1]) <= 1e-9) continue;
+      r.push({ p, dz: subida(k, p[0], p[1]) });
+    }
+    return r;
+  };
   return {
     hay: true,
     plano: (id) => planos.get(id),
     esRampa: (id) => rampas.has(id),
     subida,
     cotaLosa,
-    partir: (k, a, b) => {
-      const ts = [0, 1];
-      const [ex, ey] = [b[0] - a[0], b[1] - a[1]];
-      for (const c of bordes.get(k) ?? [])
-        for (let i = 0; i < c.length; i++) {
-          const [A, B] = [c[i]!, c[(i + 1) % c.length]!];
-          const [ux, uy] = [B[0] - A[0], B[1] - A[1]];
-          const det = ex * uy - ey * ux;
-          if (Math.abs(det) < 1e-12) continue;
-          const [wx, wy] = [A[0] - a[0], A[1] - a[1]];
-          const s = (wx * uy - wy * ux) / det;
-          const t = (wx * ey - wy * ex) / det;
-          if (t >= -1e-9 && t <= 1 + 1e-9 && s > 1e-9 && s < 1 - 1e-9) ts.push(s);
-        }
-      ts.sort((x, y) => x - y);
-      const r: { p: Vec2; dz: number }[] = [];
-      for (const t of ts) {
-        const p: Vec2 = t === 0 ? a : t === 1 ? b : [a[0] + t * ex, a[1] + t * ey];
-        const u = r[r.length - 1];
-        if (u && Math.hypot(p[0] - u.p[0], p[1] - u.p[1]) <= 1e-9) continue;
-        r.push({ p, dz: subida(k, p[0], p[1]) });
-      }
-      return r;
+    partirViga: (v, a, b) => {
+      const g = rampaDeViga(v, a, b);
+      if (g) return [a, b].map((p) => ({ p, dz: cotaPlano(g.plano, p[0], p[1]) - g.zk }));
+      return partir(indice.get(v.planta) ?? -1, a, b);
     },
+    subidaViga: (v, x, y) => {
+      const k = indice.get(v.planta) ?? -1;
+      let mejor: { d: number; g: RampaGeo | undefined } | null = null;
+      for (let i = 1; i < (v.puntos?.length ?? 0); i++) {
+        const [a, b] = [v.puntos[i - 1]!, v.puntos[i]!];
+        const [ex, ey] = [b[0] - a[0], b[1] - a[1]];
+        const l2 = ex * ex + ey * ey;
+        if (!(l2 > 0)) continue;
+        const s = Math.min(1, Math.max(0, ((x - a[0]) * ex + (y - a[1]) * ey) / l2));
+        const d = Math.hypot(x - a[0] - s * ex, y - a[1] - s * ey);
+        if (!mejor || d < mejor.d - 1e-9) mejor = { d, g: rampaDeViga(v, a, b) };
+      }
+      return mejor?.g ? cotaPlano(mejor.g.plano, x, y) - mejor.g.zk : subida(k, x, y);
+    },
+    partir,
   };
 }
