@@ -490,6 +490,13 @@ const pilares: DefTabla = {
       ayuda: "si una rampa (un graderío) cruza el pilar donde cambia de sección (LI8): automático (la sección de arriba arranca en la rampa, que es su forjado), planta (arranca en la cota de la planta) o rampa (como automático, y es un error si no la hay)",
       opciones: fijas(["planta", "rampa"], "automático"),
     },
+    {
+      clave: "nivelCabeza",
+      titulo: "cabeza en",
+      nombre: "Nivel de la cabeza",
+      ayuda: "si el pilar acaba en la planta de una rampa (un graderío), dentro de ella (LI9): automático (acaba en la rampa si nada más le llega a la cota de la planta), planta (sigue hasta la cota de la planta) o rampa",
+      opciones: fijas(["planta", "rampa"], "automático"),
+    },
     { clave: "giro", titulo: "giro", unidad: "°", ayuda: "del canto h desde +X; por defecto, 0" },
     {
       clave: "fijo",
@@ -518,6 +525,7 @@ const pilares: DefTabla = {
       seccion: p.seccion,
       tramos: (p.tramos ?? []).map((t) => `${t.planta}: ${t.seccion}`).join("; "),
       cambioSeccion: s(p.cambioSeccion),
+      nivelCabeza: s(p.nivelCabeza),
       giro: n(p.giro),
       fijo: s(p.fijo),
       base: s(p.base),
@@ -547,6 +555,7 @@ const pilares: DefTabla = {
       seccion: L.texto("seccion", { obligatorio: true }),
       tramos,
       cambioSeccion: L.opcion("cambioSeccion", ["planta", "rampa"] as const),
+      nivelCabeza: L.opcion("nivelCabeza", ["planta", "rampa"] as const),
       giro: L.numero("giro"),
       fijo: L.opcion("fijo", PUNTOS_FIJOS),
       base: L.opcion("base", ["empotrado", "articulado", "ninguno"] as const),
@@ -623,6 +632,8 @@ const barras: DefTabla = {
     { clave: "plantaFin", titulo: "planta fin", ayuda: "la planta de su fin (la misma que la del inicio: una barra en el plano de la planta)", opciones: opcionesPlantas, referencia: "plantas" },
     { clave: "xFin", titulo: "x fin", unidad: "m" },
     { clave: "yFin", titulo: "y fin", unidad: "m" },
+    { clave: "nivelInicio", titulo: "nivel inicio", ayuda: "sobre un pilar que una rampa de su planta cruza (LI9): automático (nace en la rampa, en el nudo del pilar en ella), planta (a la cota de la planta) o rampa", opciones: fijas(["planta", "rampa"], "automático") },
+    { clave: "nivelFin", titulo: "nivel fin", ayuda: "como el del inicio, para su fin", opciones: fijas(["planta", "rampa"], "automático") },
     { clave: "seccion", titulo: "sección", opciones: secciones_(), referencia: "secciones" },
     { clave: "giro", titulo: "giro", unidad: "°", ayuda: "de la sección alrededor de su eje; con 0, el canto h en el plano vertical de la barra (en una vertical, según +X)", defecto: () => "0" },
     { clave: "soloTraccion", titulo: "sólo tracción", ayuda: "sí: una diagonal esbelta que sólo trabaja a tracción. Se calcula lineal y se avisa si queda comprimida en alguna combinación", opciones: fijas(["sí", "no"], "no") },
@@ -640,6 +651,8 @@ const barras: DefTabla = {
       plantaFin: b.fin.planta,
       xFin: n(b.fin.x),
       yFin: n(b.fin.y),
+      nivelInicio: s(b.inicio.nivel),
+      nivelFin: s(b.fin.nivel),
       seccion: b.seccion,
       giro: n(b.giro),
       soloTraccion: b.soloTraccion === undefined ? "" : textoBooleano(b.soloTraccion),
@@ -653,7 +666,7 @@ const barras: DefTabla = {
     const lf = L.gdl("libFin");
     // `dz` no está en la tabla (BN: de planta a planta); el de antes se conserva
     const b = base as unknown as Barra | undefined;
-    const extremo = (lado: "Inicio" | "Fin", dz: number | undefined) => limpio({ planta: L.texto(`planta${lado}`, { obligatorio: true }), x: L.numero(`x${lado}`, { obligatorio: true }), y: L.numero(`y${lado}`, { obligatorio: true }), dz });
+    const extremo = (lado: "Inicio" | "Fin", dz: number | undefined) => limpio({ planta: L.texto(`planta${lado}`, { obligatorio: true }), x: L.numero(`x${lado}`, { obligatorio: true }), y: L.numero(`y${lado}`, { obligatorio: true }), dz, nivel: L.opcion(`nivel${lado}`, ["planta", "rampa"] as const) });
     return resultado(L, {
       ...base,
       id: L.texto("id") ?? "",

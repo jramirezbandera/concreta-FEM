@@ -529,6 +529,34 @@ export function construirTopologia(ctx: Contexto, diag: Diagnosticos): Topologia
     return n >= 0 ? { tipo: "nudo", nudo: n } : null;
   };
 
+  // LI9: el extremo de una barra dibujado en la planta de una rampa, sobre un pilar que la rampa cruza,
+  // va al nudo del pilar en la rampa (la barra nace en la grada); `nivel: "planta"` lo deja en la cota.
+  // Primero dejan todos el nudo de la planta (para decidir si la cabeza de un pilar queda sola, LI9)
+  {
+    const tr = { nudos, nudoPilar, tramos, partidos, pilaresRampa };
+    const rampasDe = (k: number) => ctx.losas.flatMap((lc, li) => (lc.rampa && ctx.planta.get(lc.losa.planta) === k ? [li] : []));
+    const cand = ctx.extremos.flatMap((x) => {
+      const n = extremoEn.get(x.id);
+      if (x.nivel === "planta" || n === undefined || !nudos[n]!.pilar) return [];
+      const rs = rampasDe(ctx.planta.get(x.planta)!);
+      return rs.length ? [{ x, n, rs }] : [];
+    });
+    const enNudo = (barra: string, n: number) => [...extremoEn].some(([id, m]) => m === n && ctx.extremos.find((y) => y.id === id)!.barra === barra);
+    for (const { x, n } of cand) nudos[n]!.fisicos.delete(x.barra);
+    for (const { x, n, rs } of cand) {
+      let m = n;
+      for (const li of rs)
+        for (const id of nudos[n]!.pilar!.pilares) {
+          const r = pilarEnRampa(ctx, tr, li, ctx.pilares.find((p) => p.id === id)!);
+          if (r && r.toca && r.nudo >= 0 && m === n) m = r.nudo;
+        }
+      extremoEn.set(x.id, m);
+    }
+    // (después de moverlos todos: una barra con otro extremo que se queda en el nudo sigue siendo suya)
+    for (const { x } of cand) nudos[extremoEn.get(x.id)!]!.fisicos.add(x.barra);
+    for (const x of ctx.extremos) if (x.nivel === "planta" && extremoEn.has(x.id) && enNudo(x.barra, extremoEn.get(x.id)!)) nudos[extremoEn.get(x.id)!]!.fisicos.add(x.barra);
+  }
+
   // LI7: las vigas que van con una rampa dejan los nudos de la planta
   const dejados = new Set<number>();
   if (tramos.some((tv) => tv.rampa !== undefined)) {

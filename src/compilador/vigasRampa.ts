@@ -121,6 +121,22 @@ function ocupaPlanta(ctx: Contexto, topo: TopoRampa, n: number, k: number): numb
 }
 
 /**
+ * LI9: al nudo n (la cabeza del pilar `pil` en la planta de la rampa li) no le llega nada más que el
+ * pilar y las vigas de esa rampa: ni otro pilar, ni una viga a nivel o un forjado de la planta
+ * (`ocupa`), ni una barra, ni un apoyo.
+ */
+function cabezaSola(topo: TopoRampa, n: number, pil: Pilar, li: number, ocupa: number): boolean {
+  const nd = topo.nudos[n]!;
+  if (ocupa > 0 || !nd.pilar || nd.pilar.pilares.length !== 1 || nd.rampa !== undefined || nd.z !== undefined) return false;
+  for (const id of nd.fisicos) {
+    if (id === pil.id) continue;
+    const ts = topo.tramos.filter((tv) => tv.viga.id === id && (tv.ini === n || tv.fin === n || tv.partes.includes(n)));
+    if (!ts.length || ts.some((tv) => tv.rampa !== li)) return false;
+  }
+  return true;
+}
+
+/**
  * LI2: dónde va la huella de un pilar en una rampa que lo toca, y las vigas de la rampa que llegan a él.
  * - Si el plano, en su eje, queda dentro de lo que ocupa el nudo de una de las dos plantas (el espesor
  *   de la rampa; arriba, también el canto de las vigas y el espesor de la losa de la planta más el
@@ -160,7 +176,14 @@ export function pilarEnRampa(ctx: Contexto, topo: TopoRampa, li: number, pil: Pi
   const cantoRampa = nk === undefined ? 0 : Math.max(0, ...topo.tramos.filter((tv) => tv.rampa === li && (tv.ini === nk || tv.fin === nk || tv.partes.includes(nk))).map((tv) => ctx.secciones.get(tv.viga.seccion)!.canto));
   if (zr >= zk - (ocupa > 0 ? Math.max(t, ocupa + TRAMO_MINIMO_PILAR) : t)) nudo = nk;
   else if (zr <= zd + Math.max(t, cantoRampa) + TRAMO_MINIMO_PILAR) nudo = en(k + 1);
-  else if (cruza && nk !== undefined && en(k + 1) !== undefined) {
+  else if (cruza && kh === k && nk !== undefined && en(k + 1) !== undefined && pil.nivelCabeza !== "planta" && (pil.nivelCabeza === "rampa" || cabezaSola(topo, nk, pil, li, ocupa))) {
+    // LI9: el pilar acaba en esta planta y nada más le llega a su cota: acaba en la rampa. Su nudo de
+    // cabeza es el de la rampa, a la cota del plano (como el nudo en que la rampa parte un pilar)
+    const nd = topo.nudos[nk]!;
+    nd.z = zr;
+    nd.rampa = li;
+    nudo = nk;
+  } else if (cruza && nk !== undefined && en(k + 1) !== undefined) {
     topo.nudos.push({ k, x, y, z: zr, fisicos: new Set([pil.id]), pilar: { nudo: topo.nudos.length, huella, pilares: [pil.id] }, rampa: li });
     nudo = topo.nudos.length - 1;
     const cl = `${pil.id}@${k}`;

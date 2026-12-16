@@ -1588,6 +1588,13 @@
         "dz": {
           "type": "number",
           "description": "m sobre la cota de la planta. Previsto en el esquema; en BN sólo 0 (`barra/dz-no-admitido`)."
+        },
+        "nivel": {
+          "enum": [
+            "planta",
+            "rampa"
+          ],
+          "description": "Fase LI9: sobre un pilar que una rampa de la planta cruza (un graderío). Por defecto el extremo va\nal nudo del pilar en la rampa (la barra nace en la grada); con \"planta\", al de la cota de la planta."
         }
       },
       "required": [
@@ -2680,6 +2687,13 @@
             "rampa"
           ],
           "description": "Fase LI8: dónde cambia de sección un pilar que una rampa cruza en la planta en que cambia. Por\ndefecto, en la rampa (la rampa es el forjado de esa planta en el pilar: la sección de arriba arranca\nen ella). Con \"planta\", la de abajo sigue hasta la cota de la planta. \"rampa\" lo exige: es un error\nsi ninguna rampa cruza el pilar donde cambia de sección."
+        },
+        "nivelCabeza": {
+          "enum": [
+            "planta",
+            "rampa"
+          ],
+          "description": "Fase LI9: la cabeza de un pilar que acaba en la planta de una rampa (un graderío), dentro de ella.\nPor defecto acaba en la rampa si nada más le llega a la cota de la planta (una viga a nivel, un\nforjado, una barra, un apoyo, otro pilar); con \"planta\", sigue hasta la cota de la planta; con\n\"rampa\", acaba en la rampa aunque algo le llegue arriba (lo que le llega se queda sin él: es un\nerror si no hay rampa, `pilar/cabeza-sin-rampa`)."
         },
         "base": {
           "enum": [

@@ -49,6 +49,8 @@ interface Opciones {
   nivel?: Viga["nivel"];
   /** Vigas de más. */
   mas?: Viga[];
+  /** LI9: los pilares, hasta la cota de la planta (`nivelCabeza: "planta"`). */
+  cabezaPlanta?: boolean;
 }
 
 function graderio(o: Opciones = {}): ModeloFisico {
@@ -67,7 +69,7 @@ function graderio(o: Opciones = {}): ModeloFisico {
       { id: "p", material: "H", forma: "rectangular", b: 0.3, h: 0.3 },
       { id: "v", material: "H", forma: "rectangular", b: BV, h: HV },
     ],
-    pilares: PILARES.map((q, i) => ({ id: `G${i + 1}`, ...xy(q), giro: o.giro ?? 0, desde: "C", hasta: "P1", seccion: "p" })),
+    pilares: PILARES.map((q, i) => ({ id: `G${i + 1}`, ...xy(q), giro: o.giro ?? 0, desde: "C", hasta: "P1", seccion: "p", ...(o.cabezaPlanta ? { nivelCabeza: "planta" as const } : {}) })),
     vigas: [
       ...(o.sinVigas
         ? []
@@ -137,8 +139,27 @@ describe("LI7: las vigas de un graderío siguen su plano", () => {
     }
   });
 
-  it("cada pilar se parte a la cota del plano, las vigas llegan a ese nudo y el pilar es rígido en su canto", () => {
+  it("LI9: cada pilar acaba en la rampa (nada le llega a la cota de la planta), con las vigas en su cabeza y rígido en su canto", () => {
     const r = valido(compilar(graderio(), OP));
+    const m = r.modelo;
+    PILARES.forEach(([x, y], i) => {
+      const id = `G${i + 1}`;
+      const bs = barrasDe(r, id);
+      expect(bs.map((b) => b.id)).toEqual([`${id}:P0`, `${id}:P1`]);
+      const cabeza = bs[1]!.nudos[1];
+      expect(m.nudos[cabeza]!.z).toBeCloseTo(zPlano(x), 12);
+      expect(bs[1]!.offsets?.j?.[2]).toBeCloseTo(-HV, 12);
+      for (const v of [y === 1 ? "VL1" : "VL2", x === 2 ? "VT1" : "VT2"]) expect(barrasDe(r, v).some((b) => b.nudos.includes(cabeza))).toBe(true);
+      const h = m.restricciones!.find((x) => x.id === `${id}@F:huella`);
+      expect(h && h.tipo === "enlace-rigido" && h.maestro).toBe(cabeza);
+    });
+    // Ningún nudo suelto: todos son de una barra o de una lámina
+    const usados = new Set([...m.barras!.flatMap((b) => [...b.nudos]), ...m.laminas!.flatMap((l) => [...l.nudos])]);
+    expect(m.nudos.filter((_, n) => !usados.has(n))).toEqual([]);
+  });
+
+  it('con nivelCabeza: "planta", cada pilar se parte a la cota del plano, las vigas llegan a ese nudo y el pilar es rígido en su canto', () => {
+    const r = valido(compilar(graderio({ cabezaPlanta: true }), OP));
     const m = r.modelo;
     PILARES.forEach(([x, y], i) => {
       const id = `G${i + 1}`;
@@ -252,6 +273,34 @@ describe("LI7: el campo nivel y los bordes", () => {
     const zs = barrasDe(b, "VZ").flatMap((x) => x.nudos.map((n) => b.modelo.nudos[n]!.z));
     expect(Math.min(...zs)).toBeCloseTo(H, 9);
     expect(Math.max(...zs)).toBeCloseTo(2 * H, 9);
+  });
+});
+
+describe("LI9: el pilar que acaba en la planta de la rampa", () => {
+  it("pesa hasta la rampa; con nivelCabeza: \"planta\", hasta la cota de la planta", () => {
+    const [a, b] = [valido(compilar(graderio({ sinVigas: true }), OP)), valido(compilar(graderio({ sinVigas: true, cabezaPlanta: true }), OP))];
+    const [Ra, Rb] = [reaccion(a.modelo, resuelto(a)[0]!), reaccion(b.modelo, resuelto(b)[0]!)];
+    const wp = GAMMA * 0.3 * 0.3;
+    const losa = GAMMA * T * A * B * Math.hypot(1, P);
+    const hasta = (z: (x: number) => number) => PILARES.reduce((t, [x]) => t + wp * z(x), 0);
+    expect(Math.abs(Ra - losa - hasta(zPlano))).toBeLessThan(1e-9 * Ra);
+    expect(Math.abs(Rb - losa - hasta(() => Z0 + P * A))).toBeLessThan(1e-9 * Rb);
+  });
+
+  it("si una viga a nivel de la planta le llega a la cabeza, sigue hasta ella (y se parte en la rampa)", () => {
+    const arriba: Viga = { id: "VN", planta: "P1", puntos: [[2, 1], [2, 3]], seccion: "v", nivel: "planta" };
+    const r = valido(compilar(graderio({ sinVigas: true, mas: [arriba] }), OP));
+    expect(barrasDe(r, "G1").map((b) => b.id)).toEqual(["G1:P0", "G1:P1", "G1:P1/2"]);
+    expect(barrasDe(r, "G2").map((b) => b.id)).toEqual(["G2:P0", "G2:P1", "G2:P1/2"]);
+    // Los otros dos, a los que no les llega, acaban en la rampa
+    expect(barrasDe(r, "G3").map((b) => b.id)).toEqual(["G3:P0", "G3:P1"]);
+  });
+
+  it('nivelCabeza: "rampa" sin rampa en su planta es un error', () => {
+    const f = graderio({ faldon: true });
+    const g: ModeloFisico = { ...f, pilares: f.pilares!.map((p) => ({ ...p, nivelCabeza: "rampa" as const })) };
+    expect(codigos(compilar(g, OP))).toContain("pilar/cabeza-sin-rampa");
+    expect(codigos(compilar({ ...f, pilares: f.pilares!.map((p) => ({ ...p, nivelCabeza: "arriba" as never })) }, OP))).toContain("fisico/valor-no-valido");
   });
 });
 
