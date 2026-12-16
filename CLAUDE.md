@@ -1386,13 +1386,17 @@
   - **Dibujo:** alámbrico, sólido y alzado de Comprobación, con la misma regla (`inclinacionFisico.partirViga`).
   - **Validación:** `src/compilador/graderio.test.ts` (13 pruebas: plano, nudos compartidos, pilares partidos, peso y equilibrio a 1e-9, giro, contraste con el faldón de LI1 a ≤ 3 %, `nivel`, errores, el pilar con viga de más canto, el dibujo).
   - **Por confirmar por el usuario** (§17.6): la unión por el eje; el margen de 0,10 m; la viga de borde de un lateral sin forjado va con la rampa. LI6 sigue aparcado. Los bancos de Chrome no se han pasado.
-- **2026-12-16: LI8, los pilares que cruza un graderío** (`losas-inclinadas.md` §18; pedido por el usuario con el modelo del cine; rama `rampa-pilares`, sin fusionar en `main`).
+- **2026-12-16: LI8, los pilares que cruza un graderío** (`losas-inclinadas.md` §18; pedido por el usuario con el modelo del cine; fusionado en `main`).
   - **El cambio de sección, en la rampa** (decidido con el usuario: automático y un campo): la sección de encima arranca en el nudo de la rampa; `cambioSeccion: "planta" | "rampa"` en el pilar. El nudo de la planta a media altura lo sujeta sólo si le llega algo. `pilar/cambio-sin-rampa`.
   - **Un pilar partido se comprueba por trozos** (`trozo` en el mapeo, `TramoPilar.trozos`, `fundirTrozos`): ya no queda pendiente.
   - **Lado bajo:** el pilar va al nudo de la planta de debajo si el plano queda a menos de max(t, canto de las vigas de rampa) + 0,10 m.
   - **Peso:** las vigas de rampa descuentan el solape con su losa; cada sección del pilar pesa hasta donde llega.
   - **Avisos:** `sensatez/borde-sin-viga` cuenta lo de la planta a la que baja la rampa; `losa/union-puntual` no pide b y h a un perfil.
   - **Validación:** `graderioPilares.test.ts` (13 pruebas); referencias congeladas, los números sin cambios (sólo el campo `trozo` en `congelado-li.json`).
+- **2026-12-16: LI9, lo que nace o acaba en la grada** (`losas-inclinadas.md` §19; rama `rampa-extremos`, sin fusionar en `main`).
+  - **Barras:** el extremo dibujado en la planta de una rampa sobre un pilar que la rampa cruza va al nudo del pilar en la rampa; `nivel: "planta" | "rampa"` en el extremo.
+  - **Pilares:** el que acaba en la planta de la rampa, dentro de ella y sin nada más en su cabeza, acaba en la rampa (su nudo de cabeza baja al plano); `nivelCabeza: "planta" | "rampa"`; `pilar/cabeza-sin-rampa`.
+  - **Validación:** `graderio.test.ts` (17) y `graderioPilares.test.ts` (16); referencias congeladas, sin cambios.
 - **2026-12-08: lo que quedaba de LI4** (`losas-inclinadas.md` §15; el cálculo no cambia, y sin losas inclinadas, lo de antes):
   - el alzado de Comprobación y los apoyos del alámbrico, en la cota real;
   - copiar una losa inclinada a otra planta lleva su plano con las plantas que nombra desplazadas (`planoCopiado`; sin esa planta, la misma altura y aviso);

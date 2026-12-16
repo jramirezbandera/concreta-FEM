@@ -133,6 +133,7 @@ export interface ExtremoC {
   planta: string;
   x: number;
   y: number;
+  nivel?: "planta" | "rampa";
 }
 
 /** Id del extremo de una barra (fase BN). */
@@ -647,6 +648,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
   for (const p of pilares) {
     if (!num(p.x) || !num(p.y)) mal(p.id, "x e y tienen que ser números (m)");
     if (p.cambioSeccion !== undefined && p.cambioSeccion !== "rampa" && p.cambioSeccion !== "planta") mal(p.id, "cambioSeccion tiene que ser rampa o planta");
+    if (p.nivelCabeza !== undefined && p.nivelCabeza !== "rampa" && p.nivelCabeza !== "planta") mal(p.id, "nivelCabeza tiene que ser rampa o planta");
     const okD = usaPlanta(p.id, p.desde, "la planta de arranque");
     const okH = usaPlanta(p.id, p.hasta, "la planta de cabeza");
     if (okD && okH && !(planta.get(p.desde)! > planta.get(p.hasta)!)) mal(p.id, "la planta de arranque tiene que estar por debajo de la de cabeza");
@@ -735,6 +737,10 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
       if (!usaPlanta(b.id, x.planta, `la planta de ${lado}`)) bien = false;
       if (!num(x.x) || !num(x.y)) {
         mal(b.id, `x e y de ${lado} tienen que ser números (m)`);
+        bien = false;
+      }
+      if (x.nivel !== undefined && x.nivel !== "planta" && x.nivel !== "rampa") {
+        mal(b.id, `nivel de ${lado} tiene que ser planta o rampa`);
         bien = false;
       }
       if (x.dz !== undefined && !num(x.dz)) {
@@ -1333,7 +1339,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     vigaDe,
     barras,
     barraDe,
-    extremos: barras.flatMap((b) => (["inicio", "fin"] as const).map((lado) => ({ id: idExtremo(b.id, lado), barra: b.id, lado, planta: b[lado].planta, x: b[lado].x, y: b[lado].y }))),
+    extremos: barras.flatMap((b) => (["inicio", "fin"] as const).map((lado) => ({ id: idExtremo(b.id, lado), barra: b.id, lado, planta: b[lado].planta, x: b[lado].x, y: b[lado].y, ...(b[lado].nivel ? { nivel: b[lado].nivel } : {}) }))),
     losas: losasC,
     losaDe: new Map(losasC.map((l) => [l.losa.id, l] as const)),
     apoyosLineales,

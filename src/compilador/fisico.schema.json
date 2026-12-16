@@ -822,6 +822,12 @@
         },
         "dz": {
           "type": "number"
+        },
+        "nivel": {
+          "enum": [
+            "planta",
+            "rampa"
+          ]
         }
       },
       "required": [
@@ -1623,6 +1629,12 @@
           "type": "number"
         },
         "cambioSeccion": {
+          "enum": [
+            "planta",
+            "rampa"
+          ]
+        },
+        "nivelCabeza": {
           "enum": [
             "planta",
             "rampa"

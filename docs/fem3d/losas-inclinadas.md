@@ -535,7 +535,7 @@ El primer fallo del encargo. La huella del pilar iba al nudo de la planta si el 
 
 Ahora va al nudo de la planta si el plano queda a menos de max(t, ocupa + 0,10 m), con `ocupa` lo que la planta ocupa bajo su cota en ese pilar (el mayor canto de sus vigas, o el espesor de su losa) cuando es más que t. Con `ocupa` ≤ t, lo de antes bit a bit. El 0,10 es `TRAMO_MINIMO_PILAR`: el trozo flexible mínimo.
 
-### 17.4 Validación (`src/compilador/graderio.test.ts`, 13 pruebas)
+### 17.4 Validación (`src/compilador/graderio.test.ts`, 13 pruebas; 17 desde LI9)
 
 Un graderío de 6 × 4 m al 50 % sobre cuatro pilares, con dos vigas longitudinales (con un punto en cada pilar) y dos transversales:
 
@@ -628,3 +628,39 @@ Una viga de la rampa de hormigón rectangular descuenta lo que solapa con su los
 - En el dibujo del sólido, la sección sigue cambiando en la cota de la planta (el cálculo no).
 - En la app, `cambioSeccion` es una columna de la tabla de pilares («cambio en»). Las fichas no dicen todavía qué trozo da cada fila (el dato está: `trozo`).
 - Los bancos de Chrome de la app no se han pasado.
+
+## 19. LI9, hecho (2026-12-16): lo que nace o acaba en la grada
+
+Dos casos más del mismo fallo de §18.1, vistos al recalcular el cine: lo que estaba dibujado en la planta de la rampa, dentro de ella, seguía en la cota de la planta. Rama `rampa-extremos`. La misma regla que en §17 y §18: automático, y un campo para llevar la contraria.
+
+### 19.1 Una barra que arranca sobre un pilar que la rampa cruza
+
+- **La regla:** el extremo de una barra dibujado en la planta de una rampa, sobre un pilar que esa rampa cruza, va al nudo del pilar en la rampa (el que lo parte, §9.2). La barra nace en la grada, a la cota del plano. Antes iba al nudo de la cota de la planta, y entre la grada y esa cota el pilar se quedaba solo (el refuerzo soldado a un pilar no trabajaba en ese trozo).
+- **`nivel: "planta"`** en ese extremo (`inicio` o `fin`) lo deja en la cota de la planta.
+- Si la rampa llega al pilar en el nudo de la planta de debajo (§18.3), la barra va a ese nudo y su tramo arranca a la cota del plano (rígido hasta ella).
+- Sin la barra, el nudo de la planta ya no sujeta el pilar (§18.1): el tramo de encima sale en una pieza.
+- El extremo que no cae sobre un pilar no cambia: sobre la losa o una viga de la rampa ya iba con ella.
+- `topologia.ts` (tras las plantas, antes de las vigas de rampa) y `piezas.ts` (la cota del extremo).
+
+### 19.2 Un pilar que acaba en la planta de la rampa
+
+- **La regla:** un pilar cuya cabeza es la planta de la rampa, dentro de ella, acaba en la rampa si a esa cabeza no le llega nada más a la cota de la planta: ni otro pilar que arranque en ella, ni una viga a nivel, ni un forjado de la planta, ni una barra, ni un apoyo. Antes seguía hasta la cota de la planta, con un trozo de hormigón al aire sobre la grada (con su peso, su masa y su comprobación).
+- **`nivelCabeza: "planta"`** en el pilar lo deja como antes. **`"rampa"`** lo acaba en la rampa aunque algo le llegue arriba, y es un error si ninguna rampa de su planta lo toca (`pilar/cabeza-sin-rampa`).
+- Su nudo de cabeza pasa a ser el de la rampa, a la cota del plano (`pilarEnRampa`): no queda ningún nudo suelto arriba. Bajo él, rígido en el espesor de la rampa o en el canto de sus vigas, como bajo el nudo que parte un pilar.
+- Pesa hasta la rampa (`piezas.cabezasRampa`). La hipótesis del modelo los nombra.
+- Si el plano queda a menos de un espesor de la cota de la planta, o junto a la de debajo, lo de §17.3 y §18.3, sin cambios.
+
+### 19.3 Validación
+
+- `graderio.test.ts` (17 pruebas): los pilares del graderío de prueba acaban ahora en la rampa (antes se partían y seguían 1 o 2 m al aire); con `nivelCabeza: "planta"`, lo de antes; el peso exacto (1e-9) hasta la rampa y hasta la planta; con una viga a nivel en la cabeza, sigue; el error.
+- `graderioPilares.test.ts` (16 pruebas): la barra que nace en la grada (nudo, cota, peso exacto, el pilar en una pieza); con `nivel: "planta"`; con la rampa en el nudo de la planta de debajo.
+- **Referencias congeladas: sin cambios** (ninguna tiene barras sobre pilares en una rampa ni pilares que acaben en la planta de una rampa dentro de ella).
+- **Lo que cambia respecto a antes:** sólo los modelos con esos dos casos; en ellos, las cotas de esas barras y de esas cabezas, su peso y sus esfuerzos.
+
+### 19.4 Simplificaciones y lo que no está, por confirmar por el usuario
+
+- «Nada más le llega» se mira en el nudo de la cabeza. Una losa horizontal de la planta que toque el pilar cuenta; una carga puntual en la planta sobre el pilar, no.
+- Con `nivelCabeza: "rampa"` y vigas a nivel en la cabeza, esas vigas se quedan unidas al nudo de la rampa: es para llevar la contraria a sabiendas.
+- En el dibujo (alámbrico y sólido) el pilar y la barra se siguen dibujando hasta la cota de la planta.
+- En la app: «cabeza en» en la tabla de pilares y «nivel inicio» / «nivel fin» en la de barras. Los bancos de Chrome no se han pasado.
+

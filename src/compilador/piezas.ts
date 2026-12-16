@@ -101,6 +101,8 @@ export interface Piezas {
   rectasDe: Map<string, Recta[]>;
   /** Fase LI8: la cota en que un pilar cambia de sección en una rampa, por `${pilar}@${k}` (k, la planta en la que cambiaría). */
   cambiosPilar: Map<string, number>;
+  /** Fase LI9: la cota de la cabeza de un pilar que acaba en la rampa de su planta. */
+  cabezasRampa: Map<string, number>;
   /** Apoyos por nudo provisional. */
   apoyos: Map<number, boolean[]>;
   /** Diafragmas: planta y nudos provisionales. */
@@ -176,6 +178,7 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
     }
   }
   const cambiosPilar = new Map<string, number>();
+  const cabezasRampa = new Map<string, number>();
   // LI8: los nudos a los que llega algo más que su pilar (una viga, la huella de una losa, una barra, un apoyo)
   const atados = new Set<number>([...topo.vigasEn.keys(), ...bajoRampa.keys(), ...topo.extremoEn.values(), ...topo.apoyoEn.values(), ...losas.extremos.values(), ...losas.apoyosPuntuales.values()]);
   for (const [n, e] of espesorHuella) if (e > 0) atados.add(n);
@@ -232,7 +235,14 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
       const ni = nudoEn(k)!;
       const nj = nudoEn(k - 1)!;
       const zi = ctx.cotas[k]!;
-      const zj = ctx.cotas[k - 1]!;
+      // LI9: la cabeza de un pilar que acaba en la rampa de su planta, a la cota del plano
+      const ndj = topo.nudos[nj]!;
+      const enRampa = k - 1 === kh && ndj.rampa !== undefined && ndj.z !== undefined ? ctx.losas[ndj.rampa]!.material.t : null;
+      const zj = enRampa !== null ? ndj.z! : ctx.cotas[k - 1]!;
+      if (enRampa !== null) {
+        cabezasRampa.set(p.id, zj);
+        recta.len = zj - recta.O[2];
+      }
       // LI8: la sección cambia en la rampa que cruza este tramo (acaba en ella), o este tramo arranca en
       // la del de debajo. Si la rampa llega al pilar en el nudo de abajo, de este tramo no queda nada
       const fin = cambio(k - 1);
@@ -250,7 +260,8 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
         const br = bajoRampa.get(n);
         return br === undefined ? fp * junta(n, vs, true) : fp * Math.max(junta(n, vs, true), br);
       };
-      const rz = cabezaRigida(nj);
+      // (en la rampa, rígida en su espesor o en el canto de sus vigas, como bajo el nudo que parte un pilar)
+      const rz = enRampa !== null ? Math.max(fp * (superior ? enRampa : enRampa / 2), fp * (bajoRampa.get(nj) ?? 0)) : cabezaRigida(nj);
       const vigasBase = topo.vigasEn.get(ni) ?? new Set<string>();
       // DN: con el plano en la cara superior, la base sólo se mueve por un desnivel (sin él, 0)
       const rzBase = ctx.op.zonaRigidaBase || (conDesnivel && superior) ? fp * junta(ni, vigasBase, false) : 0;
@@ -375,6 +386,8 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
       sigmaAnt = sJp - o;
       if (k - 1 === kh) recta.trozos.push({ desde: sJp - o, hasta: Infinity, nudo: nj });
     }
+    if (p.nivelCabeza === "rampa" && !cabezasRampa.has(p.id) && !ctx.losas.some((lc, li) => lc.rampa && ctx.planta.get(lc.losa.planta) === kh && (topo.pilaresRampa.get(`${li}|${p.id}`) ?? -1) >= 0))
+      diag.error("pilar/cabeza-sin-rampa", `El pilar ${p.id} tiene nivelCabeza: "rampa" y ninguna rampa de la planta ${p.hasta} lo toca.`, [p.id]);
     if (p.cambioSeccion === "rampa" && !cambios)
       diag.error("pilar/cambio-sin-rampa", `El pilar ${p.id} tiene cambioSeccion: "rampa" y ninguna rampa lo cruza en una planta en la que cambie de sección.`, [p.id]);
     lista.push(recta);
@@ -575,8 +588,20 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
     extremoDe.set(idExtremo(b.id, "inicio"), { nudo: ni });
     extremoDe.set(idExtremo(b.id, "fin"), { nudo: nj });
     const sc = ctx.secciones.get(b.seccion)!;
-    const A: Vec3 = [b.inicio.x, b.inicio.y, ctx.cotas[ctx.planta.get(b.inicio.planta)!]!];
-    const B: Vec3 = [b.fin.x, b.fin.y, ctx.cotas[ctx.planta.get(b.fin.planta)!]!];
+    // LI9: un extremo en el nudo de un pilar en una rampa (a la cota de su plano), a esa cota
+    const zExt = (n: number, planta: string) => {
+      const nd = topo.nudos[n]!;
+      if (nd.pilar && nd.rampa !== undefined && nd.z !== undefined) return nd.z;
+      // (si la rampa llega al pilar en el nudo de la planta de debajo, a la cota del plano en él)
+      const k = ctx.planta.get(planta)!;
+      if (nd.pilar && nd.k === k + 1) {
+        const li = ctx.losas.findIndex((lc, i) => lc.rampa && ctx.planta.get(lc.losa.planta) === k && nd.pilar!.pilares.some((id) => topo.pilaresRampa.get(`${i}|${id}`) === n));
+        if (li >= 0) return Math.max(ctx.cotas[k + 1]!, cotaPlano(ctx.losas[li]!.plano!, nd.x, nd.y));
+      }
+      return ctx.cotas[k]!;
+    };
+    const A: Vec3 = [b.inicio.x, b.inicio.y, zExt(ni, b.inicio.planta)];
+    const B: Vec3 = [b.fin.x, b.fin.y, zExt(nj, b.fin.planta)];
     const L = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]);
     if (!(L > epsGeom)) {
       diag.error("barra/longitud-nula", `Los dos extremos de la barra ${b.id} están en el mismo punto.`, [b.id]);
@@ -786,7 +811,7 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
         [b.id, ctx.plantas[d.k]!.id],
       );
   }
-  return { barras, rectas, rectasDe, cambiosPilar, apoyos, diafragmas };
+  return { barras, rectas, rectasDe, cambiosPilar, cabezasRampa, apoyos, diafragmas };
 }
 
 export function diafragmaDe(ctx: Contexto, k: number): "rigido" | "ninguno" {

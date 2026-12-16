@@ -56,6 +56,8 @@ interface Opciones {
   x?: number;
   /** Todo de hormigón. */
   sinCambio?: boolean;
+  /** LI9: un cajón metálico de P1 a P2 junto a G1 (una barra vertical en su eje), con este `nivel` en su arranque. */
+  cajon?: "auto" | "planta";
 }
 
 function graderio(o: Opciones = {}): ModeloFisico {
@@ -85,6 +87,7 @@ function graderio(o: Opciones = {}): ModeloFisico {
       ...(o.vigaP1 ? [v("VP", "P1", [pilares[0]!, pilares[1]!], "v1", "planta")] : []),
       ...(o.vigasRampa ? [v("VR1", "P1", [pilares[0]!, pilares[1]!], "vr"), v("VR2", "P1", [pilares[2]!, pilares[3]!], "vr")] : []),
     ],
+    ...(o.cajon ? { barras: [{ id: "CJ", inicio: { planta: "P1", x: pilares[0]![0], y: pilares[0]![1], ...(o.cajon === "planta" ? { nivel: "planta" as const } : {}) }, fin: { planta: "P2", x: pilares[0]![0], y: pilares[0]![1] }, seccion: "heb" }] } : {}),
     losas: [{ id: "F", planta: "P1", material: "H", espesor: T, contorno: [[0, 0], [A, 0], [A, B], [0, B]], plano: [{ x: A, y: 2 }, { x: 0, y: 2, planta: "P0" }] }],
     apoyosLineales: [
       { id: "bajo", planta: "P0", puntos: [[0, 0], [0, B]], coartados: [true, true, true, false, false, false] },
@@ -261,6 +264,38 @@ describe("LI8: el pilar en el lado bajo de la rampa", () => {
     const total = (GAMMA * T * A * B) / Math.cos(Math.atan(P)) + [0.6, 0.6, 2.6, 2.6].reduce((s, x) => s + W_H * zPlano(x) + W_S * (Z2 - zPlano(x)), 0) + W_S * (2 * 2 + 2 * 2);
     const R = reaccion(r.modelo, resuelto(r)[0]!);
     expect(Math.abs(R - total)).toBeLessThan(1e-9 * total);
+  });
+});
+
+describe("LI9: una barra que arranca en la planta de la rampa, sobre un pilar que la rampa cruza", () => {
+  it("nace en la grada: en el nudo del pilar en la rampa; el nudo de la planta no sujeta el pilar", () => {
+    const r = valido(compilar(graderio({ cajon: "auto" }), OP));
+    const [cj] = barras(r, "CJ");
+    expect([cj!.z0, cj!.z1]).toEqual([zPlano(2), Z2]);
+    // El mismo nudo en que el perfil del pilar arranca
+    expect(r.modelo.barras![r.mapeo.piezas["CJ"]![0]!]!.nudos[0]).toBe(r.modelo.barras![r.mapeo.piezas["G1"]![2]!]!.nudos[0]);
+    expect(barras(r, "G1").map((b) => b.trozo)).toEqual([undefined, undefined, undefined, undefined]);
+    // Su peso, desde la rampa
+    const s = valido(compilar(graderio(), OP));
+    const dif = reaccion(r.modelo, resuelto(r)[0]!) - reaccion(s.modelo, resuelto(s)[0]!);
+    expect(Math.abs(dif - W_S * (Z2 - zPlano(2)))).toBeLessThan(1e-9 * reaccion(r.modelo, resuelto(r)[0]!));
+  });
+
+  it('con nivel: "planta" en ese extremo, arranca en la cota de la planta y sujeta el pilar ahí', () => {
+    const r = valido(compilar(graderio({ cajon: "planta" }), OP));
+    const [cj] = barras(r, "CJ");
+    expect([cj!.z0, cj!.z1]).toEqual([Z1, Z2]);
+    expect(barras(r, "G1").map((b) => b.trozo)).toEqual([undefined, undefined, 0, 1]);
+    expect(codigos(compilar({ ...graderio(), barras: [{ id: "CJ", inicio: { planta: "P1", x: 2, y: 1, nivel: "abajo" as never }, fin: { planta: "P2", x: 2, y: 1 }, seccion: "heb" }] }, OP))).toContain("fisico/valor-no-valido");
+  });
+
+  it("si la rampa llega al pilar en el nudo de la planta de debajo, la barra va a ese nudo y arranca a la cota del plano", () => {
+    const r = valido(compilar(graderio({ x: 0.6, cajon: "auto" }), OP));
+    const i = r.mapeo.piezas["CJ"]![0]!;
+    const b = r.modelo.barras![i]!;
+    expect(r.modelo.nudos[b.nudos[0]]!.z).toBe(Z0);
+    expect(b.offsets?.i?.[2]).toBeCloseTo(zPlano(0.6) - Z0, 12);
+    expect(r.mapeo.barras[i]!.s[3]).toBeCloseTo(Z2 - zPlano(0.6), 12);
   });
 });
 

@@ -180,6 +180,14 @@ export interface Pilar {
    */
   cambioSeccion?: "rampa" | "planta";
   /**
+   * Fase LI9: la cabeza de un pilar que acaba en la planta de una rampa (un graderío), dentro de ella.
+   * Por defecto acaba en la rampa si nada más le llega a la cota de la planta (una viga a nivel, un
+   * forjado, una barra, un apoyo, otro pilar); con "planta", sigue hasta la cota de la planta; con
+   * "rampa", acaba en la rampa aunque algo le llegue arriba (lo que le llega se queda sin él: es un
+   * error si no hay rampa, `pilar/cabeza-sin-rampa`).
+   */
+  nivelCabeza?: "planta" | "rampa";
+  /**
    * Vínculo de la base. Por defecto, "empotrado". "ninguno" es un pilar que nace sobre otra pieza
    * (apeado), que tiene que llegarle en esa planta: una viga, otro pilar, o una losa o un muro, a los
    * que se une por su huella (C2-d).
@@ -227,6 +235,11 @@ export interface ExtremoBarra {
   y: number;
   /** m sobre la cota de la planta. Previsto en el esquema; en BN sólo 0 (`barra/dz-no-admitido`). */
   dz?: number;
+  /**
+   * Fase LI9: sobre un pilar que una rampa de la planta cruza (un graderío). Por defecto el extremo va
+   * al nudo del pilar en la rampa (la barra nace en la grada); con "planta", al de la cota de la planta.
+   */
+  nivel?: "planta" | "rampa";
 }
 
 /**

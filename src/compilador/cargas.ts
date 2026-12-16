@@ -809,7 +809,7 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
       for (let k = kb; k > kh; k--) {
         const w = ctx.secciones.get(seccionTramo(ctx, p, k - 1))!.peso;
         // LI8: con el cambio de sección en una rampa, cada sección pesa hasta ella
-        const [z0, z1] = [piezas.cambiosPilar.get(`${p.id}@${k}`) ?? ctx.cotas[k]!, piezas.cambiosPilar.get(`${p.id}@${k - 1}`) ?? ctx.cotas[k - 1]!];
+        const [z0, z1] = [piezas.cambiosPilar.get(`${p.id}@${k}`) ?? ctx.cotas[k]!, piezas.cambiosPilar.get(`${p.id}@${k - 1}`) ?? (k - 1 === kh ? piezas.cabezasRampa.get(p.id) : undefined) ?? ctx.cotas[k - 1]!];
         // PF: el tramo, en la recta de su eje (la que empieza en su base o antes)
         const r = rs.findLast((x) => x.O[2] <= z0) ?? rs[0]!;
         if (w > 0 && z1 > z0) repartir(cPeso, r, z0 - zb - r.s0, z1 - zb - r.s0, [0, 0, -w], [0, 0, -w]);
