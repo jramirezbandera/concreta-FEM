@@ -94,55 +94,74 @@ export function Situacion() {
 
 // ─── El alzado esquemático ──────────────────────────────────────────────────────────────────────
 
-/** Ancho del dibujo: el id de cada planta, el edificio entre `X_EDIF` y la cota a la derecha. */
+/** Ancho del dibujo: a la izquierda, el id de cada planta; a la derecha, su cota; en medio, el edificio. */
 const WA = 186;
-const X_EDIF = [51, 135] as const;
-const X_NIVEL = [X_EDIF[0] - 5, X_EDIF[1] + 5] as const;
+/** Ancho de una letra de los rótulos (Geist Mono de 11 px). */
+const LETRA = 6.6;
+const MAX_ID = 6;
 const MIN_FILA = 17;
 const MAX_ALTO = 160;
 /** Lo más que mide 1 m, y lo menos que mide el edificio a lo ancho (una torre esbelta). */
 const PX_M = 26;
 const MIN_ANCHO = 40;
 const ARRIBA = 11;
+/**
+ * Lo que se lee a este tamaño: la separación de los pilares que se dibujan (en un edificio grande, unos
+ * cuantos de sus alineaciones), el hueco que parte en dos el cuerpo de una planta, el menor trozo de
+ * forjado y las barras que caben (más, una cercha o una cubierta entera, serían una mancha).
+ */
+const PASO_PILARES = 12;
+const HUECO_CUERPO = 26;
+const MIN_TROZO = 5;
+const MAX_BARRAS = 12;
 
 type PlantaEsq = { id: string; nombre?: string; cota: number | null; altura: number | null };
 type P2 = readonly [number, number];
 
 /** Lo que se ve del edificio en cada planta y entre ellas, en las coordenadas del dibujo. */
 interface Silueta {
-  /** Por planta: los trozos horizontales de sus forjados y de sus vigas, y lo inclinado. */
-  niveles: Map<string, { losas: P2[]; vigas: P2[]; faldones: string[]; quebradas: string[] }>;
+  /** Por planta: los trozos de sus forjados (o de sus vigas, si no tiene) y sus forjados inclinados, con lo que ocupan (`techos`). */
+  niveles: Map<string, { losas: P2[]; vigas: P2[]; inclinados: string[]; techos: P2[] }>;
+  /** El cuerpo del edificio: entre cada dos plantas, hasta donde llegan sus pilares y sus muros. */
+  cuerpo: string[];
   muros: string[];
-  murosDeCanto: string[];
   pilares: string[];
   barras: string[];
-  /** Las cimentaciones: de u0 a u1, a la altura y. */
-  zapatas: (readonly [number, number, number])[];
-  /** Lo construido bajo rasante (muros y forjados), que no es terreno. */
+  /** Lo construido bajo rasante, que no es terreno. */
   bajoRasante: P2 | null;
   /** Lo más alto de los forjados inclinados, que pasan de la cota de su planta. */
   yMin: number;
 }
 
-/** Intervalos unidos: los que se tocan o casi, uno solo. */
-function unir(xs: readonly P2[]): P2[] {
+/** Intervalos unidos: los que se tocan o quedan a menos de `hueco`, uno solo. */
+function unir(xs: readonly P2[], hueco: number): P2[] {
   const r: [number, number][] = [];
   for (const [a, b] of [...xs].sort((p, q) => p[0] - q[0])) {
     const u = r[r.length - 1];
-    if (u && a <= u[1] + 0.75) u[1] = Math.max(u[1], b);
+    if (u && a <= u[1] + hueco) u[1] = Math.max(u[1], b);
     else r.push([a, b]);
   }
   return r;
 }
 
+/** Los trozos que se leen: unidos y sin los de un par de píxeles, salvo que no haya otra cosa. */
+function trozos(xs: readonly P2[]): P2[] {
+  const t = unir(xs, 2.5);
+  const grandes = t.filter(([a, b]) => b - a >= MIN_TROZO);
+  return grandes.length ? grandes : t;
+}
+
 const n1 = (v: number) => v.toFixed(1);
 const trazo = (c: readonly P2[]) => `M${c.map((p) => `${n1(p[0])} ${n1(p[1])}`).join("L")}`;
+const caja = (a: number, b: number, y0: number, y1: number) => `M${n1(a)} ${n1(y0)}H${n1(b)}V${n1(y1)}H${n1(a)}Z`;
 
 /**
- * La silueta del edificio vista por su lado largo, con las piezas del modelo: cada forjado con lo que
- * ocupa, los pilares y los muros entre sus plantas y las barras y los forjados inclinados en su sitio.
+ * La silueta del edificio vista por su lado largo, con las piezas del modelo: el cuerpo entre cada dos
+ * plantas, cada forjado con lo que ocupa, los forjados inclinados por su pendiente y unos cuantos
+ * pilares. Es un esquema: lo que a este tamaño se amontona (todos los pilares de un edificio grande,
+ * una cercha) no se dibuja.
  */
-function silueta(m: ModeloFisico, yDe: (z: number) => number, porM: number): Silueta | null {
+function silueta(m: ModeloFisico, yDe: (z: number) => number, porM: number, [X0, X1]: P2): Silueta | null {
   const cotas = cotasPlantas(m.plantas);
   const indice = new Map(m.plantas.map((p, i) => [p.id, i]));
   const forjados = [...(m.losas ?? []), ...(m.panos ?? [])].filter((f) => f.contorno.length >= 3);
@@ -154,102 +173,107 @@ function silueta(m: ModeloFisico, yDe: (z: number) => number, porM: number): Sil
     ...(m.barras ?? []).flatMap((b) => [[b.inicio.x, b.inicio.y] as Vec2, [b.fin.x, b.fin.y] as Vec2]),
   ];
   if (!pts.length) return null;
-  const caja = [0, 1].map((j) => [pts.reduce((v, p) => Math.min(v, p[j]!), Infinity), pts.reduce((v, p) => Math.max(v, p[j]!), -Infinity)] as const);
+  const limites = [0, 1].map((j) => [pts.reduce((v, p) => Math.min(v, p[j]!), Infinity), pts.reduce((v, p) => Math.max(v, p[j]!), -Infinity)] as const);
   const inc = inclinacionFisico(m);
   // Se mira el lado largo o, con forjados inclinados, el lado en que se ve su pendiente
   const planos = forjados.flatMap((f) => inc.plano(f.id) ?? []);
   const pendiente = [planos.reduce((v, p) => v + Math.abs(p.gx), 0), planos.reduce((v, p) => v + Math.abs(p.gy), 0)] as const;
-  const [a0, a1] = Math.abs(pendiente[0] - pendiente[1]) > 1e-6 ? pendiente : [caja[0]![1] - caja[0]![0], caja[1]![1] - caja[1]![0]];
+  const [a0, a1] = Math.abs(pendiente[0] - pendiente[1]) > 1e-6 ? pendiente : [limites[0]![1] - limites[0]![0], limites[1]![1] - limites[1]![0]];
   const j = a1 > a0 ? 1 : 0;
-  const [u0, u1] = caja[j]!;
+  const [u0, u1] = limites[j]!;
   const largo = Math.max(u1 - u0, 1e-6);
-  const ancho = Math.min(X_EDIF[1] - X_EDIF[0], Math.max(MIN_ANCHO, largo * porM));
-  const izq = (X_EDIF[0] + X_EDIF[1] - ancho) / 2;
-  const x = (x: number, y: number) => izq + (((j === 0 ? x : y) - u0) / largo) * ancho;
+  const ancho = Math.min(X1 - X0, Math.max(MIN_ANCHO, largo * porM));
+  const izq = (X0 + X1 - ancho) / 2;
+  const x = (p: Vec2) => izq + ((p[j]! - u0) / largo) * ancho;
 
   const cotaDe = (planta: string) => cotas[indice.get(planta) ?? -1] ?? null;
-  const r: Silueta = { niveles: new Map(m.plantas.map((p) => [p.id, { losas: [], vigas: [], faldones: [], quebradas: [] }])), muros: [], murosDeCanto: [], pilares: [], barras: [], zapatas: [], bajoRasante: null, yMin: Infinity };
-  const bajo: P2[] = [];
+  const r: Silueta = { niveles: new Map(m.plantas.map((p) => [p.id, { losas: [], vigas: [], inclinados: [], techos: [] }])), cuerpo: [], muros: [], pilares: [], barras: [], bajoRasante: null, yMin: Infinity };
 
-  for (const f of forjados) {
-    const nivel = r.niveles.get(f.planta);
-    const z = cotaDe(f.planta);
-    if (!nivel || z === null) continue;
-    const xs = f.contorno.map((p) => x(p[0], p[1]));
-    const tramo: P2 = [Math.min(...xs), Math.max(...xs)];
-    if (inc.plano(f.id)) {
-      const c = f.contorno.map((p, i) => [xs[i]!, yDe(inc.cotaLosa(f.id, p[0], p[1]) ?? z)] as const);
-      nivel.faldones.push(`${trazo(c)}Z`);
-      r.yMin = Math.min(r.yMin, ...c.map((q) => q[1]));
-    } else nivel.losas.push(tramo);
-    if (z < -1e-6) bajo.push(tramo);
-  }
-  for (const v of m.vigas ?? []) {
-    const nivel = r.niveles.get(v.planta);
-    const z = cotaDe(v.planta);
-    if (!nivel || z === null) continue;
-    for (let i = 0; i + 1 < v.puntos.length; i++) {
-      const c = inc.partirViga(v, v.puntos[i]!, v.puntos[i + 1]!).map((q) => [x(q.p[0], q.p[1]), yDe(z + q.dz), q.dz] as const);
-      if (c.every((q) => Math.abs(q[2]) < 1e-6)) nivel.vigas.push([Math.min(...c.map((q) => q[0])), Math.max(...c.map((q) => q[0]))]);
-      else nivel.quebradas.push(trazo(c.map((q) => [q[0], q[1]])));
-    }
-  }
-  for (const nivel of r.niveles.values()) {
-    nivel.losas = unir(nivel.losas);
-    nivel.vigas = unir(nivel.vigas);
-    nivel.faldones = [...new Set(nivel.faldones)];
-    nivel.quebradas = [...new Set(nivel.quebradas)];
-  }
-  /** Dónde acaba arriba lo que sube hasta una planta en un punto: en su cota o en su forjado inclinado. */
-  const cabeza = (planta: string, p: Vec2) => {
-    const z = cotaDe(planta);
-    return z === null ? null : yDe(z + inc.subida(indice.get(planta)!, p[0], p[1]));
-  };
-  const zapatas = new Map<number, P2[]>();
-  const zapata = (y: number, a: number, b: number) => void zapatas.set(y, [...(zapatas.get(y) ?? []), [Math.min(a, b) - 2.25, Math.max(a, b) + 2.25]]);
-  const muros = new Set<string>();
-  const deCanto = new Set<string>();
-  for (const w of m.muros ?? []) {
-    const z = cotaDe(w.desde);
+  // ── Los forjados
+  const cubiertas: string[] = [];
+  for (const [id, nivel] of r.niveles) {
+    const z = cotaDe(id);
     if (z === null) continue;
-    for (let i = 0; i + 1 < w.puntos.length; i++) {
-      const [a, b] = [w.puntos[i]!, w.puntos[i + 1]!];
-      const [ya, yb] = [cabeza(w.hasta, a), cabeza(w.hasta, b)];
-      if (ya === null || yb === null) continue;
-      let [xa, xb] = [x(a[0], a[1]), x(b[0], b[1])];
-      // De canto se ve su espesor: al menos, un trazo
-      const canto = Math.abs(xb - xa) < 2.6;
-      if (canto) [xa, xb] = [(xa + xb) / 2 - 1.3, (xa + xb) / 2 + 1.3];
-      if (w.base !== "ninguno") zapata(yDe(z), xa, xb);
-      (canto ? deCanto : muros).add(`${trazo([[xa, yDe(z)], [xa, ya], [xb, yb], [xb, yDe(z)]])}Z`);
-      if (z < -1e-6) bajo.push([Math.min(xa, xb), Math.max(xa, xb)]);
+    const inclinados: P2[][] = [];
+    for (const f of forjados) {
+      if (f.planta !== id) continue;
+      if (!inc.plano(f.id)) {
+        const xs = f.contorno.map(x);
+        nivel.losas.push([Math.min(...xs), Math.max(...xs)]);
+        continue;
+      }
+      const c = f.contorno.map((p) => [x(p), yDe(inc.cotaLosa(f.id, p[0], p[1]) ?? z)] as P2);
+      nivel.techos.push([Math.min(...c.map((p) => p[0])), Math.max(...c.map((p) => p[0]))]);
+      // Dos que se ven en el mismo sitio (los graderíos de salas iguales), una vez
+      if (inclinados.some((o) => c.every((p) => o.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 8)))) continue;
+      inclinados.push(c);
+      r.yMin = Math.min(r.yMin, ...c.map((p) => p[1]));
+      // Bajo una cubierta que sube de su planta, también es edificio
+      if (c.every((p) => p[1] <= yDe(z) + 0.5)) {
+        const xs = c.map((p) => p[0]);
+        cubiertas.push(`${trazo([...c].sort((p, q) => p[0] - q[0]))}L${n1(Math.max(...xs))} ${n1(yDe(z))}L${n1(Math.min(...xs))} ${n1(yDe(z))}Z`);
+      }
     }
+    nivel.inclinados = inclinados.map((c) => `${trazo(c)}Z`);
+    nivel.losas = trozos(nivel.losas);
+    // Las vigas, donde no hay forjado que las tape (un pórtico, una pérgola)
+    if (!nivel.losas.length && !inclinados.length)
+      nivel.vigas = trozos((m.vigas ?? []).filter((v) => v.planta === id).flatMap((v) => v.puntos.slice(1).map((q, i) => [Math.min(x(q), x(v.puntos[i]!)), Math.max(x(q), x(v.puntos[i]!))] as P2)));
   }
-  const pilares = new Set<string>();
-  for (const p of m.pilares ?? []) {
-    const z = cotaDe(p.desde);
-    const y = cabeza(p.hasta, [p.x, p.y]);
-    if (z === null || y === null) continue;
-    const u = x(p.x, p.y);
-    pilares.add(trazo([[u, yDe(z)], [u, y]]));
-    if (p.base !== "ninguno") zapata(yDe(z), u - 0.75, u + 0.75);
+
+  // ── Los pilares que se dibujan: los de los extremos y, de los demás, las alineaciones con más tramos
+  const pilares = (m.pilares ?? []).flatMap((p) => {
+    const [i, k] = [indice.get(p.hasta), indice.get(p.desde)];
+    return i === undefined || k === undefined || k <= i ? [] : [{ u: x([p.x, p.y]), i, k, p: [p.x, p.y] as Vec2 }];
+  });
+  const peso = new Map<number, number>();
+  for (const p of pilares) peso.set(Math.round(p.u * 2) / 2, (peso.get(Math.round(p.u * 2) / 2) ?? 0) + p.k - p.i);
+  const us = [...peso.keys()].sort((a, b) => a - b);
+  const elegidas: number[] = [];
+  for (const u of [us[0], us[us.length - 1], ...[...us].sort((a, b) => peso.get(b)! - peso.get(a)! || a - b)]) if (u !== undefined && elegidas.every((e) => Math.abs(e - u) >= PASO_PILARES)) elegidas.push(u);
+  const trazos = new Set<string>();
+  for (const p of pilares) {
+    const u = elegidas.find((e) => Math.abs(e - p.u) <= 1);
+    if (u === undefined) continue;
+    const id = m.plantas[p.i]!.id;
+    trazos.add(trazo([[u, yDe(cotas[p.k]!)], [u, yDe(cotas[p.i]! + Math.max(0, inc.subida(indice.get(id)!, p.p[0], p.p[1])))]]));
   }
+  r.pilares = [...trazos];
+
+  // ── El cuerpo entre cada dos plantas, y los muros
+  const bajo: P2[] = [];
+  const muros = (m.muros ?? []).flatMap((w) => {
+    const [i, k] = [indice.get(w.hasta), indice.get(w.desde)];
+    return i === undefined || k === undefined || k <= i ? [] : w.puntos.slice(1).map((q, n) => ({ i, k, t: [Math.min(x(q), x(w.puntos[n]!)), Math.max(x(q), x(w.puntos[n]!))] as P2 }));
+  });
+  for (let i = 0; i + 1 < m.plantas.length; i++) {
+    const [z0, z1] = [cotas[i]!, cotas[i + 1]!];
+    const en = <T extends { i: number; k: number }>(o: T) => o.i <= i && o.k > i;
+    const soportes = [...pilares.filter(en).map((p) => [p.u, p.u] as P2), ...muros.filter(en).map((w) => w.t)];
+    const [a0, b0] = [Math.min(...soportes.map((t) => t[0])), Math.max(...soportes.map((t) => t[1]))];
+    // Dos soportes lejanos son el mismo cuerpo si los une el forjado o la viga de encima
+    const { losas, vigas, techos } = r.niveles.get(m.plantas[i]!.id)!;
+    const techo = [...losas, ...vigas, ...techos].map(([a, b]) => [Math.max(a, a0), Math.min(b, b0)] as P2).filter(([a, b]) => b > a);
+    const t = unir([...soportes, ...techo], HUECO_CUERPO).filter(([a, b]) => b - a > 1);
+    r.cuerpo.push(...t.map(([a, b]) => caja(a, b, yDe(z0), yDe(z1))));
+    // De canto se ve su espesor: al menos, un trazo
+    r.muros.push(...unir(muros.filter(en).map(({ t: [a, b] }) => (b - a < 2.4 ? [(a + b) / 2 - 1.2, (a + b) / 2 + 1.2] : [a, b]) as P2), 0.5).map(([a, b]) => caja(a, b, yDe(z0), yDe(z1))));
+    if (z1 < -1e-6) bajo.push(...t);
+  }
+  r.cuerpo.push(...cubiertas);
+  if (bajo.length) r.bajoRasante = [Math.min(...bajo.map((t) => t[0])), Math.max(...bajo.map((t) => t[1]))];
+
   const barras = new Set<string>();
   for (const b of m.barras ?? []) {
     const q = puntosBarraInclinada(m.plantas, b, inc);
-    if (q) barras.add(trazo(q.map((p) => [x(p[0], p[1]), yDe(p[2])])));
+    if (q) barras.add(trazo(q.map((p) => [x([p[0], p[1]]), yDe(p[2])])));
   }
-  r.muros = [...muros];
-  r.murosDeCanto = [...deCanto];
-  r.pilares = [...pilares];
-  r.barras = [...barras];
-  r.zapatas = [...zapatas].flatMap(([y, t]) => unir(t).map(([a, b]) => [a, b, y] as const));
-  if (bajo.length) r.bajoRasante = [Math.min(...bajo.map((t) => t[0])), Math.max(...bajo.map((t) => t[1]))];
+  if (barras.size <= MAX_BARRAS) r.barras = [...barras];
   return r;
 }
 
 export function AlzadoEsquema({ plantas, modelo, activa, otras, onPlanta }: { plantas: readonly PlantaEsq[]; modelo?: ModeloFisico | undefined; activa: string | null; otras: ReadonlySet<string>; onPlanta: (id: string) => void }) {
-  const { ys, yFin, y0, alto, dibujo, yRasante } = useMemo(() => {
+  const { ys, yFin, y0, alto, dibujo, yRasante, X } = useMemo(() => {
     // La altura de una planta es la que hay hasta la de encima (`Planta.altura`, como `cotasPlantas`):
     // la fila entre dos forjados es la altura del de abajo, y la de la planta de arriba no se dibuja.
     const total = plantas.reduce((s, p, i) => s + (i > 0 ? (p.altura ?? 0) : 0), 0);
@@ -267,68 +291,52 @@ export function AlzadoEsquema({ plantas, modelo, activa, otras, onPlanta }: { pl
       }
       return yFin + (plantas[n - 1]!.cota! - z) * k;
     };
+    // El edificio, en lo que dejan los rótulos
+    const letras = (f: (p: PlantaEsq) => string) => plantas.reduce((v, p) => Math.max(v, f(p).length), 0);
+    const X: P2 = [5 + Math.min(MAX_ID, letras((p) => p.id)) * LETRA + 12, WA - 4 - letras((p) => cota(p.cota)) * LETRA - 12];
     const conCotas = plantas.length > 0 && plantas.every((p) => p.cota !== null);
     const zMin = plantas[plantas.length - 1]?.cota ?? null;
     const zMax = plantas[0]?.cota ?? null;
-    const dibujo = conCotas && modelo ? silueta(modelo, yDe, k) : null;
+    const dibujo = conCotas && modelo ? silueta(modelo, yDe, k, X) : null;
     // Una cubierta inclinada sube por encima de la cota de su planta
     const y0 = Math.min(0, (dibujo?.yMin ?? 0) - 4);
-    return {
-      ys,
-      yFin,
-      y0,
-      alto: yFin + 14 - y0,
-      dibujo,
-      yRasante: conCotas && zMin! <= 1e-6 && zMax! >= -1e-6 ? yDe(0) : null,
-    };
+    return { ys, yFin, y0, alto: yFin + 13 - y0, dibujo, yRasante: conCotas && zMin! <= 1e-6 && zMax! >= -1e-6 ? yDe(0) : null, X };
   }, [plantas, modelo]);
   const ultima = plantas.length - 1;
   const hueco = dibujo?.bajoRasante;
+  const [N0, N1] = [X[0] - 6, X[1] + 6];
   return (
     <svg className="sit-alzado" viewBox={`0 ${n1(y0)} ${WA} ${n1(alto)}`} width={WA} height={alto} role="group" aria-label="Alzado esquemático: las plantas">
-      {/* El terreno, desde la rasante (la ±0,00) hasta debajo de la cimentación, sin lo construido */}
-      {yRasante !== null && (
-        <g className="sit-terreno" pointerEvents="none">
-          <path
-            className="sit-tierra"
-            d={
-              hueco && yFin > yRasante
-                ? `M${X_NIVEL[0]} ${n1(yRasante)}H${n1(hueco[0])}V${n1(yFin)}H${n1(hueco[1])}V${n1(yRasante)}H${X_NIVEL[1]}V${n1(yFin + 9)}H${X_NIVEL[0]}Z`
-                : `M${X_NIVEL[0]} ${n1(yRasante)}H${X_NIVEL[1]}V${n1(yFin + 9)}H${X_NIVEL[0]}Z`
-            }
-          />
-          <path className="sit-rasante" d={hueco && yFin > yRasante ? `M${X_NIVEL[0]} ${n1(yRasante)}H${n1(hueco[0])}M${n1(hueco[1])} ${n1(yRasante)}H${X_NIVEL[1]}` : `M${X_NIVEL[0]} ${n1(yRasante)}H${X_NIVEL[1]}`} />
-        </g>
-      )}
-      {dibujo && (
-        <g pointerEvents="none">
-          <path className="sit-muro" d={dibujo.muros.join("")} />
-          <path className="sit-muro-canto" d={dibujo.murosDeCanto.join("")} />
-          <path className="sit-barra" d={dibujo.barras.join("")} />
-          <path className="sit-pilar" d={dibujo.pilares.join("")} />
-          {dibujo.zapatas.map(([a, b, y]) => (
-            <rect key={`${a} ${y}`} className="sit-zapata" x={a} y={y} width={b - a} height={3} rx={0.75} />
-          ))}
-        </g>
-      )}
+      <g pointerEvents="none">
+        {/* El terreno, desde la rasante (la ±0,00) hasta debajo de la cimentación, sin lo construido */}
+        {yRasante !== null && <path className="sit-tierra" d={hueco && yFin > yRasante ? `M${n1(N0)} ${n1(yRasante)}H${n1(hueco[0])}V${n1(yFin)}H${n1(hueco[1])}V${n1(yRasante)}H${n1(N1)}V${n1(yFin + 7)}H${n1(N0)}Z` : caja(N0, N1, yRasante, yFin + 7)} />}
+        {dibujo && (
+          <>
+            <path className="sit-cuerpo" d={dibujo.cuerpo.join("")} />
+            <path className="sit-muro" d={dibujo.muros.join("")} />
+            <path className="sit-pilar" d={dibujo.pilares.join("")} />
+            <path className="sit-barra" d={dibujo.barras.join("")} />
+          </>
+        )}
+        {yRasante !== null && <path className="sit-rasante" d={hueco && yFin > yRasante ? `M${n1(N0)} ${n1(yRasante)}H${n1(hueco[0])}M${n1(hueco[1])} ${n1(yRasante)}H${n1(N1)}` : `M${n1(N0)} ${n1(yRasante)}H${n1(N1)}`} />}
+      </g>
       {plantas.map((p, i) => {
         const y = ys[i]!;
-        const id = p.id.length > 6 ? `${p.id.slice(0, 5)}…` : p.id;
+        const id = p.id.length > MAX_ID ? `${p.id.slice(0, MAX_ID - 1)}…` : p.id;
         // El tramo bajo esta planta: la altura de la de debajo
         const bajo = i < ultima ? plantas[i + 1]!.altura : null;
         // Se pulsa en toda la fila, hasta la mitad de cada tramo
-        const [ya, yb] = [i === 0 ? y0 : (ys[i - 1]! + y) / 2, i === ultima ? yFin + 14 : (y + ys[i + 1]!) / 2];
+        const [ya, yb] = [i === 0 ? y0 : (ys[i - 1]! + y) / 2, i === ultima ? yFin + 13 : (y + ys[i + 1]!) / 2];
         const s = dibujo?.niveles.get(p.id);
         return (
           <g key={p.id} className="sit-nivel" data-activa={p.id === activa || undefined} data-otra={(p.id !== activa && otras.has(p.id)) || undefined} aria-label={`Ver la planta ${p.id}`} aria-pressed={p.id === activa} {...alPulsar(() => onPlanta(p.id))}>
             <title>{`Ver ${p.id} en planta${p.nombre ? ` · ${p.nombre}` : ""} · cota ${cota(p.cota)}${bajo ? ` · tramo de debajo ${fmt(bajo, 2)} m` : ""}`}</title>
             <rect className="sit-toque" x={0} y={ya} width={WA} height={yb - ya} />
             <rect className="sit-banda" x={0.5} y={y - 8} width={WA - 1} height={16} rx={4} />
-            <line className="sit-linea" x1={X_NIVEL[0]} y1={y} x2={X_NIVEL[1]} y2={y} />
-            {s?.vigas.map(([a, b]) => <rect key={`v${a}`} className="sit-viga" x={a} y={y - 1} width={Math.max(b - a, 2)} height={2} rx={0.5} />)}
-            {s && s.quebradas.length > 0 && <path className="sit-viga-inclinada" d={s.quebradas.join("")} />}
-            {s?.losas.map(([a, b]) => <rect key={`l${a}`} className="sit-forjado" x={a - 1} y={y - 1.75} width={b - a + 2} height={3.5} rx={1} />)}
-            {s && s.faldones.length > 0 && <path className="sit-faldon" d={s.faldones.join("")} />}
+            <line className="sit-linea" x1={N0} y1={y} x2={N1} y2={y} />
+            {s && s.inclinados.length > 0 && <path className="sit-inclinado" d={s.inclinados.join("")} />}
+            {s?.vigas.map(([a, b]) => <rect key={`v${a}`} className="sit-viga" x={a} y={y - 1} width={Math.max(b - a, 2)} height={2} />)}
+            {s?.losas.map(([a, b]) => <rect key={`l${a}`} className="sit-forjado" x={a - 1} y={y - 1.5} width={b - a + 2} height={3} rx={0.75} />)}
             <text className="sit-id" x={5} y={y + 4}>
               {id}
             </text>
@@ -348,6 +356,9 @@ const WP = 200;
 const MAX_ALTO_PLANTA = 170;
 const PAD = 13;
 const R_BURBUJA = 5.5;
+/** Con más ejes que éstos, sólo se ven los que caben con su burbuja; con más pilares, más pequeños. */
+const MAX_EJES = 20;
+const MAX_PILARES = 60;
 
 /** Los ids de las piezas elegidas: el id entero y, en uno derivado («P3/Z», «P3/N1»), la pieza de delante. */
 export function idsElegidos(elegidos: readonly string[]): ReadonlySet<string> {
@@ -387,11 +398,14 @@ export function PlantaEsquema({ ejes, modelo, activo, otros, elegidos = new Set(
   const ox = (WP - bw * k) / 2;
   const oy = (alto - bh * k) / 2;
   const px = (p: Vec2): [number, number] => [ox + (p[0] - x0) * k, alto - oy - (p[1] - y0) * k];
+  const lado = pilares.length > MAX_PILARES ? 2.4 : 3.5;
   const camino = (c: readonly Vec2[]) => `M${c.map((p) => px(p).map((v) => v.toFixed(1)).join(" ")).join("L")}Z`;
   // Los ejes del alzado activo, encima
   const orden = [...ejes].sort((a, b) => Number(a.id === activo) - Number(b.id === activo));
   // Las burbujas, antes del primer punto o, si pisa otra, después del último; si también, sin burbuja
-  // (el eje sigue con su nombre al pasar el ratón). La del eje activo, la primera.
+  // (el eje sigue con su nombre al pasar el ratón). La del eje activo, la primera. Con muchos ejes, a un
+  // solo lado, y los que se quedan sin burbuja no se dibujan hasta pasar el ratón: si no, son una trama.
+  const denso = ejes.length > MAX_EJES;
   const burbujas = new Map<string, [number, number]>();
   for (const x of [...orden].reverse()) {
     const [a, b] = [px(x.desde), px(x.hasta)];
@@ -399,17 +413,22 @@ export function PlantaEsquema({ ejes, modelo, activo, otros, elegidos = new Set(
     const [ux, uy] = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
     const d = R_BURBUJA + 2;
     const libre = (c: [number, number]) => [...burbujas.values()].every((o) => Math.hypot(o[0] - c[0], o[1] - c[1]) >= 2 * R_BURBUJA + 0.5);
-    const c = ([[a[0] - ux * d, a[1] - uy * d], [b[0] + ux * d, b[1] + uy * d]] as [number, number][]).find(libre);
+    const c = ([[a[0] - ux * d, a[1] - uy * d], [b[0] + ux * d, b[1] + uy * d]] as [number, number][]).slice(0, denso ? 1 : 2).find(libre);
     if (c) burbujas.set(x.id, c);
   }
   return (
     <svg className="sit-planta" viewBox={`0 0 ${WP} ${alto}`} width={WP} height={alto} role="group" aria-label="Planta esquemática: los ejes">
-      {forjados.map((f, i) => (
-        <path key={i} className="sit-losa" d={camino(f.contorno)} />
+      {/* Los forjados de todas las plantas, como una mancha con su contorno: los bordes debajo y los rellenos encima */}
+      {["sit-losa-borde", "sit-losa"].map((clase) => (
+        <g key={clase} className={clase}>
+          {forjados.map((f, i) => (
+            <path key={i} d={camino(f.contorno)} />
+          ))}
+        </g>
       ))}
       {pilares.map((p) => {
         const [x, y] = px([p.x, p.y]);
-        return <rect key={p.id} className="sit-pil" x={x - 1.75} y={y - 1.75} width={3.5} height={3.5} />;
+        return <rect key={p.id} className="sit-pil" x={x - lado / 2} y={y - lado / 2} width={lado} height={lado} />;
       })}
       {orden.map((x) => {
         const [a, b] = [px(x.desde), px(x.hasta)];
@@ -422,7 +441,7 @@ export function PlantaEsquema({ ejes, modelo, activo, otros, elegidos = new Set(
         const es = x.id === activo;
         const nombre = x.nombre ?? x.id;
         return (
-          <g key={x.id} className="sit-eje" data-activo={es || undefined} data-otro={(!es && otros.has(x.id)) || undefined} aria-label={`Ver el alzado del eje ${nombre}`} aria-pressed={es} {...alPulsar(() => onEje(x.id))}>
+          <g key={x.id} className="sit-eje" data-activo={es || undefined} data-otro={(!es && otros.has(x.id)) || undefined} data-oculto={(denso && !c) || undefined} aria-label={`Ver el alzado del eje ${nombre}`} aria-pressed={es} {...alPulsar(() => onEje(x.id))}>
             <title>{`Alzado del eje ${nombre}`}</title>
             <line className="sit-eje-toque" x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />
             <line className="sit-eje-linea" x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />

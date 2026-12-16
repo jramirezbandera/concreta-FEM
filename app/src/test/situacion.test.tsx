@@ -71,6 +71,18 @@ describe("Situación · planta esquemática", () => {
     expect([...container.querySelectorAll(".sit-pil-elegido")].map((g) => g.getAttribute("data-pilar"))).toEqual(["P2"]);
     expect(container.querySelectorAll(".sit-viga-elegida").length).toBe(1);
   });
+
+  it("con muchos ejes, sólo se ven los que caben con su burbuja; los demás se siguen pudiendo pulsar", () => {
+    const ejes = Array.from({ length: 60 }, (_, i) => ({ id: `E${i}`, desde: [i, 0] as [number, number], hasta: [i, 60] as [number, number] }));
+    const { container, rerender } = render(<PlantaEsquema ejes={ejes} modelo={undefined} activo="E7" otros={new Set()} onEje={() => {}} />);
+    const vistos = container.querySelectorAll(".sit-eje:not([data-oculto])");
+    expect(vistos.length).toBe(container.querySelectorAll(".sit-burbuja").length);
+    expect(vistos.length).toBeLessThan(20);
+    expect(container.querySelectorAll(".sit-eje")).toHaveLength(60);
+    expect(container.querySelector(".sit-eje[data-activo]")!.hasAttribute("data-oculto")).toBe(false);
+    rerender(<PlantaEsquema ejes={ejes.slice(0, 10)} modelo={undefined} activo="E7" otros={new Set()} onEje={() => {}} />);
+    expect(container.querySelectorAll("[data-oculto]")).toHaveLength(0);
+  });
 });
 
 describe("Situación · alzado esquemático", () => {
@@ -105,7 +117,7 @@ describe("Situación · alzado esquemático", () => {
     const fila = (id: string) => screen.getAllByRole("button", { name: `Ver la planta ${id}` }).find((b) => container.contains(b))!;
     // Los dos faldones suben por encima de la cota de CUB, dentro del dibujo
     const y = Number(fila("CUB").querySelector(".sit-linea")!.getAttribute("y1"));
-    const ys = ysDe(fila("CUB").querySelector(".sit-faldon")!.getAttribute("d")!);
+    const ys = ysDe(fila("CUB").querySelector(".sit-inclinado")!.getAttribute("d")!);
     expect(Math.max(...ys)).toBeCloseTo(y, 0);
     expect(Math.min(...ys)).toBeLessThan(y - 10);
     expect(Math.min(...ys)).toBeGreaterThan(Number(container.querySelector("svg")!.getAttribute("viewBox")!.split(" ")[1]));
@@ -114,6 +126,33 @@ describe("Situación · alzado esquemático", () => {
     expect(fila("CUB").querySelector(".sit-cota")!.textContent).toBe("+5,90");
     // La rasante, en la ±0,00 y partida por el sótano
     expect(container.querySelector(".sit-rasante")!.getAttribute("d")!.match(/M/g)).toHaveLength(2);
+  });
+
+  it("un edificio grande no se llena de líneas: unos pocos pilares separados, sin la cercha y con el cuerpo entero", () => {
+    const plantas = [
+      { id: "N2", cota: 8, altura: null },
+      { id: "N1", cota: 4, altura: 4 },
+      { id: "PB", cota: 0, altura: 4 },
+    ];
+    // 100 pilares, cada uno en su x, y 60 barras
+    const m = {
+      plantas: plantas.map(({ id, altura }) => ({ id, altura })),
+      materiales: [],
+      secciones: [],
+      casos: [],
+      pilares: Array.from({ length: 100 }, (_, i) => ({ id: `P${i}`, x: i * 0.7, y: (i * 7) % 40, desde: "PB", hasta: i % 3 ? "N2" : "N1", seccion: "S" })),
+      barras: Array.from({ length: 60 }, (_, i) => ({ id: `B${i}`, inicio: { planta: "N1", x: i, y: 0 }, fin: { planta: "N2", x: i + 1, y: 0 }, seccion: "S" })),
+      losas: [{ id: "L", planta: "N2", espesor: 0.2, material: "H", contorno: [[0, 0], [69.3, 0], [69.3, 40], [0, 40]] }],
+    } as unknown as ModeloFisico;
+    const { container } = render(<AlzadoEsquema plantas={plantas} modelo={m} activa={null} otras={new Set()} onPlanta={() => {}} />);
+    const d = container.querySelector(".sit-pilar")!.getAttribute("d")!;
+    const us = [...new Set(numeros(d).filter((_, i) => i % 2 === 0))].sort((a, b) => a - b);
+    expect(us.length).toBeGreaterThan(3);
+    expect(us.length).toBeLessThan(11);
+    for (let i = 1; i < us.length; i++) expect(us[i]! - us[i - 1]!).toBeGreaterThanOrEqual(11.9);
+    expect(container.querySelector(".sit-barra")!.getAttribute("d")).toBe("");
+    // Un cuerpo por planta, de extremo a extremo
+    expect(container.querySelector(".sit-cuerpo")!.getAttribute("d")!.match(/M/g)).toHaveLength(2);
   });
 
   it("una rampa llega a la planta de debajo, y sin modelo quedan los niveles con sus cotas", () => {
@@ -130,11 +169,11 @@ describe("Situación · alzado esquemático", () => {
     } as unknown as ModeloFisico;
     const { container, rerender } = render(<AlzadoEsquema plantas={plantas} modelo={m} activa={null} otras={new Set()} onPlanta={() => {}} />);
     const lineas = [...container.querySelectorAll(".sit-linea")].map((l) => Number(l.getAttribute("y1")));
-    const ys = ysDe(container.querySelector(".sit-faldon")!.getAttribute("d")!);
+    const ys = ysDe(container.querySelector(".sit-inclinado")!.getAttribute("d")!);
     expect(Math.min(...ys)).toBeCloseTo(lineas[0]!, 0);
     expect(Math.max(...ys)).toBeCloseTo(lineas[1]!, 0);
     rerender(<AlzadoEsquema plantas={plantas} activa={null} otras={new Set()} onPlanta={() => {}} />);
-    expect(container.querySelector(".sit-faldon")).toBeNull();
+    expect(container.querySelector(".sit-inclinado")).toBeNull();
     expect([...container.querySelectorAll(".sit-cota")].map((t) => t.textContent)).toEqual(["+3,00", "0,00"]);
   });
 });

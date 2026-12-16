@@ -1187,30 +1187,29 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .sit-nivel:focus-visible .sit-banda { stroke: var(--color-accent); stroke-width: 1.2; }
 .sit-nivel[data-activa] .sit-banda { fill: color-mix(in srgb, var(--color-accent) 13%, transparent); }
 .sit-nivel[data-otra] .sit-banda { fill: color-mix(in srgb, var(--color-accent) 5%, transparent); }
-.sit-tierra { fill: color-mix(in srgb, var(--color-text-tertiary) 11%, transparent); }
+.sit-tierra { fill: color-mix(in srgb, var(--color-text-tertiary) 15%, transparent); }
 .sit-rasante { fill: none; stroke: var(--color-text-tertiary); stroke-width: 1; }
 .sit-linea { stroke: var(--color-border-strong); stroke-width: .75; stroke-dasharray: 1.5 2.5; }
-.sit-muro { fill: color-mix(in srgb, var(--color-text-tertiary) 30%, var(--color-bg-surface)); }
-.sit-muro-canto { fill: color-mix(in srgb, var(--color-text-tertiary) 65%, var(--color-bg-surface)); }
-.sit-pilar { fill: none; stroke: color-mix(in srgb, var(--color-text-tertiary) 65%, var(--color-bg-surface)); stroke-width: 1.75; }
-.sit-barra { fill: none; stroke: color-mix(in srgb, var(--color-text-tertiary) 65%, var(--color-bg-surface)); stroke-width: 1; }
-.sit-zapata { fill: var(--color-text-tertiary); }
+/* El cuerpo del edificio, opaco y suave; encima, los muros, unos pocos pilares finos y los forjados */
+.sit-cuerpo { fill: color-mix(in srgb, var(--color-accent) 9%, var(--color-bg-surface)); }
+.sit-muro { fill: color-mix(in srgb, var(--color-text-tertiary) 26%, var(--color-bg-surface)); }
+.sit-pilar, .sit-barra { fill: none; stroke: color-mix(in srgb, var(--color-text-tertiary) 48%, var(--color-bg-surface)); stroke-width: 1; }
 .sit-forjado, .sit-viga { fill: var(--color-text-secondary); }
-.sit-viga-inclinada { fill: none; stroke: var(--color-text-secondary); stroke-width: 2; stroke-linejoin: round; }
-.sit-faldon { fill: color-mix(in srgb, var(--color-text-secondary) 22%, transparent); stroke: var(--color-text-secondary); stroke-width: 2.5; stroke-linejoin: round; }
+.sit-inclinado { fill: none; stroke: var(--color-text-secondary); stroke-width: 2; stroke-linejoin: round; }
 .sit-id { font: 500 11px var(--font-mono); fill: var(--color-text-secondary); }
 .sit-cota { font: 11px var(--font-mono); text-anchor: end; fill: var(--color-text-tertiary); }
 .sit-nivel:hover .sit-id, .sit-nivel:hover .sit-cota { fill: var(--color-text-primary); }
 .sit-nivel[data-activa] .sit-linea { stroke: var(--color-accent); }
 .sit-nivel[data-activa] .sit-forjado, .sit-nivel[data-activa] .sit-viga { fill: var(--color-accent); }
-.sit-nivel[data-activa] .sit-viga-inclinada { stroke: var(--color-accent); }
-.sit-nivel[data-activa] .sit-faldon { fill: color-mix(in srgb, var(--color-accent) 22%, transparent); stroke: var(--color-accent); }
+.sit-nivel[data-activa] .sit-inclinado { stroke: var(--color-accent); }
 .sit-nivel[data-activa] .sit-id, .sit-nivel[data-activa] .sit-cota { fill: var(--color-accent-text); }
 .sit-nivel[data-otra] .sit-forjado, .sit-nivel[data-otra] .sit-viga { fill: color-mix(in srgb, var(--color-accent) 50%, var(--color-text-secondary)); }
-.sit-losa { fill: color-mix(in srgb, var(--color-text-tertiary) 9%, transparent); stroke: var(--color-border-strong); stroke-width: .8; }
+.sit-losa { fill: color-mix(in srgb, var(--color-accent) 9%, var(--color-bg-surface)); }
+.sit-losa-borde { fill: none; stroke: var(--color-border-strong); stroke-width: 1.8; stroke-linejoin: round; }
 .sit-pil { fill: var(--color-text-secondary); }
 .sit-eje-toque { stroke: transparent; stroke-width: 9; }
-.sit-eje-linea { stroke: var(--color-text-tertiary); stroke-width: .8; stroke-dasharray: 3 2; }
+.sit-eje-linea { stroke: color-mix(in srgb, var(--color-text-tertiary) 60%, var(--color-bg-surface)); stroke-width: .8; stroke-dasharray: 3 2; }
+.sit-eje[data-oculto] .sit-eje-linea { stroke: transparent; }
 .sit-burbuja { fill: var(--color-bg-primary); stroke: var(--color-text-tertiary); stroke-width: .8; }
 .sit-burbuja-txt { font: 600 7px var(--font-mono); fill: var(--color-text-secondary); text-anchor: middle; pointer-events: none; }
 .sit-eje:hover .sit-eje-linea, .sit-eje:focus-visible .sit-eje-linea { stroke: var(--color-text-primary); stroke-dasharray: none; }
