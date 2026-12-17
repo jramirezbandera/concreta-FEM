@@ -625,7 +625,7 @@ Una viga de la rampa de hormigón rectangular descuenta lo que solapa con su los
 
 - El nudo de la planta «sujeta» el pilar si le llega cualquier cosa (también una barra ligera). No se mide cuánto arriostra.
 - El armado, uno por tramo: no se arma distinto bajo la rampa y sobre ella.
-- En el dibujo del sólido, la sección sigue cambiando en la cota de la planta (el cálculo no).
+- El dibujo (alámbrico, sólido y alzado) pone el cambio de sección donde el cálculo: §19.5.
 - En la app, `cambioSeccion` es una columna de la tabla de pilares («cambio en»). Las fichas no dicen todavía qué trozo da cada fila (el dato está: `trozo`).
 - Los bancos de Chrome de la app no se han pasado.
 
@@ -661,6 +661,18 @@ Dos casos más del mismo fallo de §18.1, vistos al recalcular el cine: lo que e
 
 - «Nada más le llega» se mira en el nudo de la cabeza. Una losa horizontal de la planta que toque el pilar cuenta; una carga puntual en la planta sobre el pilar, no.
 - Con `nivelCabeza: "rampa"` y vigas a nivel en la cabeza, esas vigas se quedan unidas al nudo de la rampa: es para llevar la contraria a sabiendas.
-- En el dibujo (alámbrico y sólido) el pilar y la barra se siguen dibujando hasta la cota de la planta.
+- El dibujo (alámbrico, sólido y alzado) pone la cabeza del pilar y el arranque de la barra donde el cálculo: §19.5.
 - En la app: «cabeza en» en la tabla de pilares y «nivel inicio» / «nivel fin» en la de barras. Los bancos de Chrome no se han pasado.
+
+### 19.5 El dibujo, donde el cálculo (2026-12-17)
+
+Pedido por el usuario al ver en el cine pilares con el hormigón dibujado hasta la cota de la planta cuando el cálculo lo acaba en la grada.
+
+- **Qué se dibuja:** en el alámbrico, el sólido y el alzado, cada sección de un pilar que una rampa cruza va de donde a donde la pone el cálculo: el hormigón hasta la grada y el perfil desde ella (§18.1), el pilar que acaba en la grada hasta ella (§19.2) y la barra que nace en la grada desde ella (§19.1; si la rampa llega al pilar en el nudo de la planta de debajo, desde la cota del plano).
+- **De dónde sale:** del modelo compilado, no del físico (`src/compilador/dibujoRampa.ts`). Dónde parte la rampa un pilar depende de lo que llega a cada nudo, así que no se repite la regla: cada barra de un pilar va de nudo a nudo con la sección de su tramo, y las de un tramo se juntan.
+- **Sólo con rampas:** sin ninguna rampa en el modelo no se mira la compilación y el dibujo sale como antes. Con rampas, sólo cambian los pilares cuyas cotas de cálculo no son las de sus plantas y las barras con un extremo en un nudo fuera de la cota de su planta. Un pilar bajo un faldón no se toca (ya se dibujaba en su sitio).
+- **La caja y el origen del 3D** son los de las cotas de las plantas, con compilación o sin ella.
+- **Sin compilar** (el modelo no compila, o quien dibuja no pasa la compilación), como antes: hasta la cota de la planta. En la app, con rampas, el alámbrico, el sólido y el alzado esperan a la compilación (sin rampas, no).
+- **Lo que no cambia:** el 3D de pilares por colores y su alzado (Resultados) siguen de cota a cota de planta; las figuras de `fem render` en alzado usan la compilación cuando ya la tienen (diagramas, reacciones, deformada), y la del modelo sin calcular, no.
+- **Validación:** `src/visor/graderio.test.ts` (10 pruebas): el cambio en la grada en los tres dibujos, `cambioSeccion: "planta"`, la rampa en el nudo de debajo, la cabeza y la barra de LI9, la sesión, la caja, y una cubierta de faldones idéntica con compilación y sin ella.
 

@@ -30,6 +30,7 @@ import { CANTO_PROVISIONAL, cortePlano, extremosBanda, idVigaCimentacion, vigasC
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import { idHueco } from "../../editor/muros.ts";
 import { desnivelesVigasFisico } from "../../compilador/desniveles.ts";
+import { dibujoRampa, type CompiladoDibujo } from "../../compilador/dibujoRampa.ts";
 import { inclinacionFisico } from "../../compilador/inclinacion.ts";
 import { ejesDe } from "../../compilador/ejes.ts";
 import type { ModeloFisico, Pilar, Seccion, Vec2 } from "../../compilador/fisico.ts";
@@ -126,6 +127,8 @@ export interface OpcionesAlzado {
   /** Por defecto, «solido». «analitico» sin `analitico` dibuja sólo las plantas y los ejes. */
   modo?: ModoAlzado;
   analitico?: ModeloAnaliticoAlzado | null;
+  /** LI8 y LI9: la compilación, para dibujar donde los deja el cálculo los pilares y las barras de una rampa (por defecto, `analitico`). */
+  calculo?: CompiladoDibujo | null;
   /** CO5: las zapatas de los pilares (`armado.zapatas`, fuera del modelo), bajo la base de los del plano. */
   zapatas?: Readonly<Record<string, Zapata>>;
   /** CO5-j: y las vigas de cimentación (`armado.vigasCimentacion`), entre las zapatas: las del plano, a lo largo; las que lo cruzan, en sección. */
@@ -169,6 +172,7 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
   const [zmin, zmax] = zs.length ? [Math.min(...zs), Math.max(...zs)] : [0, 3];
   // Fase LI: cada pieza, donde la dejan las losas inclinadas (como el sólido y el cálculo)
   const inc = inclinacionFisico(f);
+  const rampa = dibujoRampa(f, o.calculo ?? o.analitico, inc);
   /** Una banda de canto h bajo la línea a–b de la planta k con la cara de arriba en z: quebrada donde cruza el borde de un faldón. */
   const banda = (k: number, a: Vec2, b: Vec2, z: number, h: number): { arriba: Vec2[]; anillo: Vec2[] } => {
     const arriba = inc.partir(k, a, b).map((x): Vec2 => [u(x.p), z + x.dz]);
@@ -222,15 +226,23 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
     if (a === undefined || b === undefined || b >= a) continue;
     const up = u(q);
     let arriba = -Infinity;
-    for (let k = a - 1; k >= b; k--) {
-      const z0p = cotas[k + 1];
-      const z1p = cotas[k];
-      if (z0p === null || z1p === null || z0p === undefined || z1p === undefined) continue;
+    // LI8 y LI9: el que una rampa parte o acaba, con cada sección de donde a donde va en el cálculo
+    const tr = rampa.pilar(p);
+    const trozos: { k: number; z0: number; z1: number; s: string | null }[] = [];
+    if (tr) for (const t of tr) trozos.push({ k: t.k, z0: t.z0, z1: t.z1, s: t.seccion });
+    else
+      for (let k = a - 1; k >= b; k--) {
+        const [z0p, z1p] = [cotas[k + 1], cotas[k]];
+        if (z0p === null || z1p === null || z0p === undefined || z1p === undefined) continue;
+        trozos.push({ k, z0: z0p, z1: z1p, s: null });
+      }
+    for (const t of trozos) {
+      const k = t.k;
       const cabeza = plantas[k]!.id;
-      const s = seccion(p.tramos?.find((t) => t.planta === cabeza)?.seccion ?? p.seccion);
+      const s = seccion(t.s ?? p.tramos?.find((x) => x.planta === cabeza)?.seccion ?? p.seccion);
       const ancho = anchoVisto(p, s);
       const eje = ejeSeccion(p, s);
-      const [z0, z1] = [z0p + inc.subida(k + 1, eje[0], eje[1]), z1p + inc.subida(k, eje[0], eje[1])];
+      const [z0, z1] = t.s !== null ? [t.z0, t.z1] : [t.z0 + inc.subida(k + 1, eje[0], eje[1]), t.z1 + inc.subida(k, eje[0], eje[1])];
       if (modo === "alambrico") {
         const ue = u(eje);
         poner({ tipo: "linea", puntos: [[ue, z0], [ue, z1]], estilo: "eje-pilar", objeto: p.id });
@@ -394,7 +406,7 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
     const [zi0, zf0] = [cotaDe(b.inicio.planta), cotaDe(b.fin.planta)];
     if (zi0 === null || zf0 === null) continue;
     const [A, B]: [Vec2, Vec2] = [[b.inicio.x, b.inicio.y], [b.fin.x, b.fin.y]];
-    const [zi, zf] = [zi0 + inc.subida(indice.get(b.inicio.planta)!, A[0], A[1]), zf0 + inc.subida(indice.get(b.fin.planta)!, B[0], B[1])];
+    const [zi, zf] = rampa.barra(b) ?? [zi0 + inc.subida(indice.get(b.inicio.planta)!, A[0], A[1]), zf0 + inc.subida(indice.get(b.fin.planta)!, B[0], B[1])];
     const [wa, wb] = [w(A), w(B)];
     if (Math.abs(wa) <= prof && Math.abs(wb) <= prof) {
       const [pa, pb]: [Vec2, Vec2] = [[u(A), zi], [u(B), zf]];

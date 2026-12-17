@@ -46,7 +46,8 @@ import { traducirDiagnosticos } from "../compilador/mapeo.ts";
 import { calcular } from "../motor/calcular.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { ResultadoCaso, ResultadoModal } from "../motor/modelo.ts";
-import { alambrico } from "./alambrico.ts";
+import { alambrico, type Alambrico } from "./alambrico.ts";
+import { hayRampas } from "../compilador/dibujoRampa.ts";
 import { piezasSolido, piezasZapatas, solido, solidoDePiezas, type Solido } from "./solido.ts";
 import { diagramas3D, type Diagramas3D, type Esfuerzo3D, type PiezasDiagrama } from "./diagramas3d.ts";
 import { visibleConFiltro, type FiltroObjetos, elegir, elegirVentana, prepararEscena, resaltar, type Eleccion, type EscenaPreparada } from "./escena.ts";
@@ -799,7 +800,8 @@ export class Sesion {
     // Sólo el analítico espera a la compilación (AL-4: el dibujo del modelo físico, no)
     const c = modo === "analitico" ? this.compilado : null;
     if (modo === "analitico" && !c) return { valido: false, diagnosticos: [{ codigo: "visor/no-compila", severidad: "error", mensaje: "El modelo analítico necesita que el modelo compile." }] };
-    const base = { modo, analitico: c ? { modelo: c.modelo, mapeo: c.mapeo } : null };
+    const cr = modo !== "analitico" && this.conRampas ? this.compilado : null;
+    const base = { modo, analitico: c ? { modelo: c.modelo, mapeo: c.mapeo } : null, ...(cr ? { calculo: { modelo: cr.modelo, mapeo: cr.mapeo } } : {}) };
     if ("eje" in p) plano = planoDeEje(f, p.eje, p.profundidad);
     else plano = p.desde[0] === p.hasta[0] && p.desde[1] === p.hasta[1] ? null : { desde: p.desde, hasta: p.hasta, ...(p.profundidad !== undefined ? { profundidad: p.profundidad } : {}) };
     if (!plano) return { valido: false, diagnosticos: [{ codigo: "visor/alzado", severidad: "error", mensaje: "eje" in p ? `No hay ningún eje ${p.eje}.` : "Los dos puntos del alzado son el mismo." }] };
@@ -870,6 +872,18 @@ export class Sesion {
     return (this.origenC ??= alambrico(this.proyecto.modelo).origen);
   }
 
+  private conRampasC: boolean | null = null;
+
+  /** ¿Tiene el modelo alguna rampa? Entonces el dibujo de sus pilares y barras necesita la compilación (LI8 y LI9). */
+  get conRampas(): boolean {
+    return (this.conRampasC ??= hayRampas(this.proyecto.modelo));
+  }
+
+  /** El alámbrico; con rampas, con los pilares y las barras donde los deja el cálculo (si compila). */
+  alambrico(): Alambrico {
+    return alambrico(this.proyecto.modelo, this.conRampas ? this.compilado : null);
+  }
+
   private solidoC: Solido | null = null;
   private solidoLisoC: Solido | null = null;
   private piezasC: ReturnType<typeof piezasSolido> | null = null;
@@ -882,7 +896,8 @@ export class Sesion {
    */
   solido(casetones = true, zapatas?: Readonly<Record<string, Zapata>>, vigasCimentacion?: Readonly<Record<string, VigaCimentacion>>, combinadas?: Readonly<Record<string, ZapataCombinada>>): Solido {
     const f = this.proyecto.modelo;
-    const comp = f.panos?.length ? this.compilado : null;
+    // (LI8 y LI9: con rampas, también: sus pilares y barras se dibujan donde los deja el cálculo)
+    const comp = f.panos?.length || this.conRampas ? this.compilado : null;
     const hacer = (c: boolean) => solido(f, this.origen3D, comp, c ? {} : { casetones: false });
     const liso = !casetones && !!f.losas?.some((l) => l.reticular);
     // CO5: con las zapatas del proyecto (van en el pedido), detrás de las piezas del modelo, que se guardan

@@ -12,7 +12,6 @@ import { claveAlDia, datosComprobacion, datosComprobaciones, datosPortico, esfue
 import type { OpcionesCompilacion, ModeloFisico } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { datosDesplomes, datosLosas, datosObjeto, datosPilar, datosPilares, datosVigas, armadoRevisionDe, datosRevision, datosViga, desplazamientos, estacionViga, geometria3D, piezasPlanta, reaccionesPorCaso, type Resultado, valorEnPunto } from "./datos.ts";
-import { alambrico } from "./alambrico.ts";
 import { punzonamiento3D } from "./armadoPlanta.ts";
 import { clasesSolido } from "./comprobacionVistas.ts";
 import { armadoLosas3D } from "./armadoLosas3d.ts";
@@ -241,7 +240,7 @@ export class Atendedor {
       case "ventana":
         return bien("ventana", s.ventana(p.fuente, p.caja, p.modo, p.elegibles, p.filtro));
       case "alambrico":
-        return bien("alambrico", alambrico(s.proyecto.modelo));
+        return bien("alambrico", s.alambrico());
       case "solido":
         return bien("solido", s.solido(p.casetones !== false, p.zapatas, p.vigasCimentacion, p.zapatasCombinadas));
       case "objeto":

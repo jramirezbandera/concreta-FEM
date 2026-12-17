@@ -50,6 +50,7 @@ import { resolverAbacos, reticulaCasetones } from "../compilador/abacos.ts";
 import { ejesBarra, puntosBarra } from "../compilador/barras.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import { desnivelesVigasFisico } from "../compilador/desniveles.ts";
+import { dibujoRampa } from "../compilador/dibujoRampa.ts";
 import { cotaPlano, inclinacionFisico, type InclinacionFisico } from "../compilador/inclinacion.ts";
 import type { Mapeo } from "../compilador/mapeo.ts";
 import { puntoEnPoligono, puntoEnRegion, trozosSegmento } from "../compilador/poligonos.ts";
@@ -91,7 +92,7 @@ export interface PiezaSolida {
 }
 
 /** Lo que el sólido necesita de la compilación: las viguetas de los paños. */
-export type CompiladoSolido = { modelo: Pick<ModeloAnalitico, "nudos" | "barras">; mapeo: Pick<Mapeo, "panos" | "piezas"> };
+export type CompiladoSolido = { modelo: Pick<ModeloAnalitico, "nudos" | "barras">; mapeo: Pick<Mapeo, "panos" | "piezas"> & Partial<Pick<Mapeo, "barras">> };
 
 export interface Solido {
   origen: [number, number, number];
@@ -695,6 +696,7 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
   // compilador, y al final cada vértice sube a donde le toca (`inclinarPiezas`). Una rampa no tapa
   // nada de su planta: va de ella a la de debajo
   const inc = inclinacionFisico(f);
+  const rampa = dibujoRampa(f, compilado?.mapeo.barras ? { modelo: compilado.modelo, mapeo: { barras: compilado.mapeo.barras, piezas: compilado.mapeo.piezas } } : null, inc);
   if (inc.hay) {
     // Las vigas y los muros, con un vértice donde cruzan el borde de un faldón (una cumbrera): si no,
     // irían rectos de extremo a extremo, por dentro de la cubierta
@@ -778,16 +780,21 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
   for (const p of porId(f.pilares)) {
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
     const ez = cosSen(p.giro ?? 0);
-    for (const [k, z0, z1] of tramosVertical(p.desde, p.hasta)) {
-      const sid = p.tramos?.find((t) => t.planta === plantas[k])?.seccion ?? p.seccion;
+    // LI8 y LI9: el que una rampa parte o acaba, con cada sección de donde a donde va en el cálculo. La
+    // base y la cabeza que siguen en la cota de una planta se recortan con su losa, como siempre
+    const tr = rampa.pilar(p);
+    const trozos: [number, number, number, string | null][] = tr ? tr.map((t) => [t.k, t.z0, t.z1, t.seccion]) : tramosVertical(p.desde, p.hasta).map(([k, z0, z1]) => [k, z0, z1, null]);
+    for (const [k, z0, z1, sr] of trozos) {
+      const sid = sr ?? p.tramos?.find((t) => t.planta === plantas[k])?.seccion ?? p.seccion;
       const sec = seccion.get(sid);
       const fs = sec ? formaSeccion(sec) : null;
       if (!fs) continue;
       if (fs.sinForma) sinForma.add(p.id);
       const huella = huellaPilarSolido(p, fs.poligono, sec);
-      const ts = tapasCerca(k, [huella]);
+      const [enCabeza, enBase] = [sr === null || Math.abs(z1 - (cota(k) ?? Number.NaN)) <= 1e-6, sr === null || Math.abs(z0 - (cota(k + 1) ?? Number.NaN)) <= 1e-6];
+      const ts = enCabeza ? tapasCerca(k, [huella]) : [];
       // DN: la base, sobre la cara superior de la losa de abajo (sólo con algún desnivel, para no partir de más)
-      const tb = conDesnivel ? tapasCerca(k + 1, [huella]).filter((t) => t.dz !== 0) : [];
+      const tb = conDesnivel && enBase ? tapasCerca(k + 1, [huella]).filter((t) => t.dz !== 0) : [];
       const caras: Cara[] = [];
       prismas(
         descomponer(fs.hueco ? [huella, huellaPilarSolido(p, fs.hueco, sec)] : [huella], [...ts, ...tb].map((t) => t.anillos), ez),
@@ -1077,7 +1084,9 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
     const AB = puntosBarra(f.plantas ?? [], b);
     const [ki, kf] = [indice.get(b.inicio.planta), indice.get(b.fin.planta)];
     if (!fs || !AB || ki === undefined || kf === undefined) continue;
-    const [A, B] = AB;
+    // LI9: la que nace en una rampa, desde donde arranca en el cálculo
+    const zr = rampa.barra(b);
+    const [A, B] = zr ? ([[AB[0][0], AB[0][1], zr[0]], [AB[1][0], AB[1][1], zr[1]]] as typeof AB) : AB;
     if (!(Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]) > EPS)) continue;
     if (fs.sinForma) sinForma.add(b.id);
     const { ey, ez } = ejesBarra(A, B, b.giro ?? 0);

@@ -15,6 +15,7 @@
  */
 import { cotasPlantas } from "../compilador/cotas.ts";
 import { desnivelesVigasFisico } from "../compilador/desniveles.ts";
+import { dibujoRampa, type CompiladoDibujo } from "../compilador/dibujoRampa.ts";
 import { inclinacionFisico } from "../compilador/inclinacion.ts";
 import type { ModeloFisico, Vec2 } from "../compilador/fisico.ts";
 import { ejeSeccion } from "../compilador/puntoFijo.ts";
@@ -39,7 +40,11 @@ export interface Alambrico {
 
 const porId = <T extends { id: string }>(xs: readonly T[] | undefined): T[] => [...(xs ?? [])].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
-export function alambrico(f: ModeloFisico): Alambrico {
+/**
+ * `compilado`: con rampas (LI8 y LI9), los pilares que cruzan y las barras que nacen en ellas se dibujan
+ * donde los deja el cálculo. La caja y el origen son los de las cotas de las plantas, con él o sin él.
+ */
+export function alambrico(f: ModeloFisico, compilado?: CompiladoDibujo | null): Alambrico {
   const plantas = (f.plantas ?? []).map((p) => p.id);
   const indice = new Map(plantas.map((p, i) => [p, i]));
   const cotas = cotasPlantas(f.plantas ?? []);
@@ -52,6 +57,13 @@ export function alambrico(f: ModeloFisico): Alambrico {
   const nuevo = (id: string, tipo: TipoAlambrico) => {
     objetos.push({ id, tipo });
     k = objetos.length - 1;
+  };
+  /** La caja crece con el punto (sin dibujarlo). */
+  const caber = (q: readonly [number, number, number]) => {
+    for (let i = 0; i < 3; i++) {
+      if (q[i]! < caja[i]!) caja[i] = q[i]!;
+      if (q[i]! > caja[i + 3]!) caja[i + 3] = q[i]!;
+    }
   };
   const poner = (a: readonly [number, number, number], b: readonly [number, number, number], planta: number) => {
     for (const q of [a, b]) {
@@ -66,6 +78,7 @@ export function alambrico(f: ModeloFisico): Alambrico {
   };
   // Fase LI: cada pieza, donde la dejan las losas inclinadas (como el sólido y el cálculo)
   const inc = inclinacionFisico(f);
+  const rampa = dibujoRampa(f, compilado, inc);
   const anillo = (r: readonly Vec2[], z: number | ((q: Vec2) => number), planta: number) => {
     const zz = typeof z === "number" ? () => z : z;
     for (let i = 0; i < r.length; i++) {
@@ -94,6 +107,20 @@ export function alambrico(f: ModeloFisico): Alambrico {
   for (const p of porId(f.pilares)) {
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
     nuevo(p.id, "pilar");
+    // LI8 y LI9: el que una rampa parte o acaba, con cada sección de donde a donde va en el cálculo
+    const tr = rampa.pilar(p);
+    if (tr) {
+      for (const [z0, z1, i] of tramos(p.desde, p.hasta)) {
+        const [x, y] = ejeSeccion(p, f.secciones?.find((s) => s.id === (p.tramos?.find((t) => t.planta === plantas[i])?.seccion ?? p.seccion)));
+        caber([x, y, z0 + inc.subida(i + 1, x, y)]);
+        caber([x, y, z1 + inc.subida(i, x, y)]);
+      }
+      for (const t of tr) {
+        const [x, y] = ejeSeccion(p, f.secciones?.find((s) => s.id === t.seccion));
+        poner([x, y, t.z0], [x, y, t.z1], t.k);
+      }
+      continue;
+    }
     // Cada tramo en su eje (PF: con un punto fijo, el centro de su sección)
     for (const [z0, z1, i] of tramos(p.desde, p.hasta)) {
       const sid = p.tramos?.find((t) => t.planta === plantas[i])?.seccion ?? p.seccion;
@@ -120,6 +147,13 @@ export function alambrico(f: ModeloFisico): Alambrico {
     const [zi, zf] = [ki === undefined ? null : cotas[ki], kf === undefined ? null : cotas[kf]];
     if (ki === undefined || kf === undefined || zi === null || zi === undefined || zf === null || zf === undefined) continue;
     nuevo(b.id, "barra");
+    const zr = rampa.barra(b);
+    if (zr) {
+      caber([b.inicio.x, b.inicio.y, zi + inc.subida(ki, b.inicio.x, b.inicio.y)]);
+      caber([b.fin.x, b.fin.y, zf + inc.subida(kf, b.fin.x, b.fin.y)]);
+      poner([b.inicio.x, b.inicio.y, zr[0]], [b.fin.x, b.fin.y, zr[1]], Math.min(ki, kf));
+      continue;
+    }
     poner([b.inicio.x, b.inicio.y, zi + inc.subida(ki, b.inicio.x, b.inicio.y)], [b.fin.x, b.fin.y, zf + inc.subida(kf, b.fin.x, b.fin.y)], Math.min(ki, kf));
   }
   for (const [lista, tipo] of [
