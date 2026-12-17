@@ -1494,9 +1494,11 @@ De la prueba de uso con un edificio existente de pilares redondos (dos de Ø60 n
 
 **Lo que cambia** (`validacion/co/cambiosCircular.ts`, `out_cambiosCircular.txt`, fck 25 de Ø30 a Ø80): sólo los pilares circulares, y sólo sus filas `cortante` y `biela`. La sección del CE es más estrecha que el cuadrado inscrito (bw ≈ 0,53·D frente a 0,71·D), pero tiene más canto útil (≈ 0,76·D frente a 0,64·D) y cuenta la mitad del anillo a tracción, no la cuarta parte:
 
-- **VRd,c:** +3…+14 % con compresión, +13…+32 % sin axil, más en tracción (el cuadrado contaba ahí su área, menor);
+- **VRd,c:** +3…+14 % con compresión, +13…+32 % sin axil, más en tracción (el cuadrado contaba ahí su área, menor). **Pero en un pilar muy armado baja:** con ρl en el tope de 0,02 en las dos secciones, la armadura ya no cuenta y manda bw·d, que es menor (Ø50 con 16Ø25, −9 %; Ø60 con 20Ø25, −4…−5 %);
 - **VRd,s:** +20…+25 % (z es mayor);
-- **VRd,máx:** −9…−11 % (bw·z es menor); donde la biela manda (cercos muy tupidos en un pilar pequeño) VRd puede bajar.
+- **VRd,máx:** −8…−11 % (bw·z es menor); donde la biela manda (cercos muy tupidos en un pilar pequeño) VRd puede bajar.
+
+**En el cine** (el proyecto del usuario, pilares existentes con 16Ø25 en Ø50 y 20Ø25 en Ø60, cØ8/300; `fem comprobar` con el código de antes en un árbol de trabajo y con el de ahora): los tres tramos que no cumplían a cortante siguen sin cumplir y empeoran, porque manda VRd,c con ρl en el tope: P28 en N2, de 1,43 a 1,57; P40 en N1 (con el sismo), de 1,72 a 1,82; P28 en N1 a cortante, de 0,67 a 0,74 (manda la cuantía máxima).
 
 Las referencias congeladas de CO1 no tienen pilares circulares y no cambian. La skill dice ya que el cortante del pilar circular va con las definiciones del CE.
 

@@ -45,7 +45,7 @@ function ahora(D: number, fck: number, a: ArmadoPilar, N: number) {
 const pct = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)} %`;
 console.log("Cortante de un pilar circular: cuadrado inscrito → definiciones del CE (CO1-b, §8.42)");
 console.log("fck 25, recubrimiento 30 mm; VRd = máx(VRd,c, mín(VRd,s, VRd,máx)), kN\n");
-for (const [D, n, diam] of [[300, 6, 12], [400, 6, 16], [450, 8, 16], [500, 8, 20], [600, 10, 16], [600, 12, 20], [800, 16, 25]] as const) {
+for (const [D, n, diam] of [[300, 6, 12], [400, 6, 16], [450, 8, 16], [500, 8, 20], [500, 16, 25], [600, 10, 16], [600, 12, 20], [600, 20, 25], [800, 16, 25]] as const) {
   for (const [cerco, sep] of [[6, 0], [6, 150], [8, 100]] as const) {
     for (const N of [-0.15 * (Math.PI * D * D) / 4 * 16.7 / 1000, 0, 100]) {
       const a: ArmadoPilar = { recubrimiento: 30, fyk: 500, cercos: { diametro: cerco, separacion: sep }, anillo: { n, diametro: diam } };
