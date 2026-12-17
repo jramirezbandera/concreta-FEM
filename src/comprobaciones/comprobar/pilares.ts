@@ -8,7 +8,8 @@
  *
  * Lo que el módulo no comprueba no sale nunca como «cumple» (§4.2, punto 9): va a `pendientes` y el
  * tramo no cumple. Hoy, lo que no es hormigón rectangular o circular y β = 1 cuando el segundo orden
- * global no está en los esfuerzos. El cortante de un pilar circular, por el cuadrado inscrito (CO1-b).
+ * global no está en los esfuerzos. El cortante de un pilar circular, con las definiciones del CE
+ * aplicadas al círculo (CO1-b, `seccionCortanteCircular`).
  *
  * Además de las filas del módulo: el cortante en las dos direcciones (`calcRcShear`, del módulo de
  * vigas, como hace Concreta en sus pórticos) y, donde el pilar tracciona, la flexotracción contra la
@@ -237,36 +238,87 @@ function filasCortante(e: Pick<EntradaPilar, "b" | "h" | "fck">, a: ArmadoPilar,
 }
 
 /**
- * Cortante de un pilar circular (CO1-b, provisional y del lado seguro: el módulo no lo tiene). La
- * sección es isótropa, así que se comprueba el cortante resultante, no la suma de las dos direcciones,
- * en el cuadrado inscrito en el círculo (lado s = D/√2), con todo lo que da menos capacidad:
- *  - d = s − (recubrimiento + Ø cerco + Ø/2), medido desde la cara del cuadrado (las barras reales
- *    están más fuera, en el anillo);
- *  - la armadura de tracción, la cuarta parte de las barras del anillo (por abajo);
- *  - el cerco circular, con sus dos ramas reducidas por π/4 (su inclinación sobre la fisura);
- *  - σcp con el área del círculo si comprime y la del cuadrado si tracciona.
+ * Cortante de un pilar circular (CO1-b, desde el 2026-12-17 con las definiciones del CE; antes, el
+ * cuadrado inscrito). El módulo no lo tiene y el CE (Anejo 19 §6.2) no da una regla para el círculo:
+ * se aplican al círculo sus definiciones, en la peor orientación del anillo. La sección es isótropa,
+ * así que se comprueba el cortante resultante, no la suma de las dos direcciones.
+ *  - d, el canto útil (§6.2.2(1)): de la fibra más comprimida al centro de gravedad de la armadura de
+ *    tracción, las barras por debajo del centro.
+ *  - Asl (§6.2.2(1)): esas barras.
+ *  - La orientación del anillo, la peor. Entre dos giros en que una barra cruza el diámetro neutro las
+ *    barras de tracción son las mismas y la capacidad crece al alejarse de ellos, así que la peor está
+ *    en uno de esos giros: con la barra del diámetro dentro (el menor d) o, con n impar, fuera (una
+ *    barra menos). Con n par, al girar entra una y sale la opuesta, y sólo vale la primera.
+ *  - z = 0,9·d (§6.2.3(1)), así que el cordón comprimido va a 0,1·d de la fibra comprimida.
+ *  - bw (§6.2.3(1)): la menor anchura del círculo entre los dos cordones, la de la cuerda a 0,1·d o a d.
+ *    La misma en VRd,c y en VRd,máx.
+ *  - σcp = NEd/Ac (§6.2.2(1)), con el área del círculo.
+ *  - El cerco circular: el CE no lo trata; cada cerco cuenta π/2 veces el área de su barra (las dos
+ *    ramas por π/4), por su inclinación sobre la fisura.
  */
-export const CORTANTE_CIRCULAR = "cuadrado inscrito en el círculo, del lado seguro (CO1-b)";
+export const CORTANTE_CIRCULAR = "definiciones del CE Anejo 19 §6.2 aplicadas al círculo, en la peor orientación del anillo (CO1-b)";
+
+/** La sección del cortante de un pilar circular (CO1-b), en mm y mm²: lo de `filasCortanteCircular`. */
+export interface SeccionCortanteCircular {
+  /** Radio del círculo de los centros de las barras. */
+  rs: number;
+  d: number;
+  z: number;
+  bw: number;
+  /** Barras de Asl. */
+  nTraccion: number;
+  As: number;
+}
+
+/**
+ * Las orientaciones candidatas a la peor (una con n par, dos con n impar): las barras a −π/2 + 2πk/n del
+ * eje de tracción, con la k = 0 en el diámetro neutro.
+ */
+export function seccionesCortanteCircular(D: number, a: Pick<ArmadoPilar, "recubrimiento" | "cercos" | "anillo">): SeccionCortanteCircular[] {
+  const diam = a.anillo?.diametro ?? 0;
+  const n = a.anillo?.n ?? 0;
+  const rs = D / 2 - (a.recubrimiento + a.cercos.diametro + diam / 2);
+  const ancho = (t: number) => 2 * Math.sqrt(Math.max(t * (D - t), 0));
+  const seccion = (cos: number[]): SeccionCortanteCircular => {
+    let suma = 0;
+    for (const c of cos) suma += c;
+    const d = D / 2 + (cos.length > 0 ? (rs * suma) / cos.length : 0);
+    const z = 0.9 * d;
+    return { rs, d, z, bw: Math.min(ancho(d - z), ancho(d)), nTraccion: cos.length, As: cos.length * getBarArea(diam) };
+  };
+  // Las de ángulo en [−π/2, π/2): la k = 0 (coseno 0) y las siguientes
+  const cos: number[] = [];
+  for (let k = 0; 2 * k < n; k++) cos.push(k === 0 ? 0 : Math.cos(-Math.PI / 2 + (2 * Math.PI * k) / n));
+  const out = [seccion(cos)];
+  if (n % 2 === 1 && cos.length > 1) out.push(seccion(cos.slice(1)));
+  return out;
+}
 
 function filasCortanteCircular(e: Pick<EntradaPilar, "D" | "fck">, a: ArmadoPilar, N: number, Vy: number, Vz: number): CheckRow[] {
   const V = Math.hypot(Vy, Vz);
   if (!(V > 1e-6)) return [];
   const D = e.D!;
-  const s = D / Math.SQRT2;
   const mat = getConcrete(e.fck);
   const fyd = getFyd(a.fyk);
-  const diam = a.anillo?.diametro ?? 0;
-  const d = s - (a.recubrimiento + a.cercos.diametro + diam / 2);
-  const As = Math.floor((a.anillo?.n ?? 0) / 4) * getBarArea(diam);
   const Asw = a.cercos.separacion > 0 ? ((Math.PI / 4) * 2 * getBarArea(a.cercos.diametro)) / a.cercos.separacion : 0;
-  const area = N > 0 ? s * s : (Math.PI * D * D) / 4;
-  const sigmaCp = (-N * 1000) / area;
-  if (!(d > 0)) return [makeCheck("cortante", "Cortante (cuadrado inscrito): VEd ≤ VRd", V, 0, `${dec(V, 1)} kN`, "—", "CE Anejo 19 §6.2")];
-  const c = calcRcShear({ b: s, d, fck: e.fck, fcd: mat.fcd, fyd, As, Asw, hasStirrups: Asw > 0, sigmaCp });
-  const VRd = Math.max(c.VRdc, Math.min(c.VRds, c.VRdmax));
+  const sigmaCp = (-N * 1000) / ((Math.PI * D * D) / 4);
+  // La peor orientación, para el cortante y para la biela por separado
+  let VRd = Infinity;
+  let VRdmax = Infinity;
+  let manda: SeccionCortanteCircular | null = null;
+  for (const s of seccionesCortanteCircular(D, a)) {
+    if (!(s.d > 0 && s.bw > 0)) return [makeCheck("cortante", "Cortante (sección circular): VEd ≤ VRd", V, 0, `${dec(V, 1)} kN`, "—", "CE Anejo 19 §6.2")];
+    const c = calcRcShear({ b: s.bw, d: s.d, fck: e.fck, fcd: mat.fcd, fyd, As: s.As, Asw, hasStirrups: Asw > 0, sigmaCp });
+    const v = Math.max(c.VRdc, Math.min(c.VRds, c.VRdmax));
+    if (v < VRd) {
+      VRd = v;
+      manda = s;
+    }
+    VRdmax = Math.min(VRdmax, c.VRdmax);
+  }
   return [
-    makeCheck("cortante", "Cortante (cuadrado inscrito, del lado seguro): VEd ≤ VRd", V, VRd, `${dec(V, 1)} kN`, `${dec(VRd, 1)} kN`, "CE Anejo 19 §6.2"),
-    makeCheck("biela", "Biela comprimida (cuadrado inscrito): VEd ≤ VRd,máx", V, c.VRdmax, `${dec(V, 1)} kN`, `${dec(c.VRdmax, 1)} kN`, "CE Anejo 19 §6.2.3(3)"),
+    makeCheck("cortante", `Cortante (sección circular, bw = ${dec(manda!.bw, 0)} mm, d = ${dec(manda!.d, 0)} mm): VEd ≤ VRd`, V, VRd, `${dec(V, 1)} kN`, `${dec(VRd, 1)} kN`, "CE Anejo 19 §6.2"),
+    makeCheck("biela", "Biela comprimida (sección circular): VEd ≤ VRd,máx", V, VRdmax, `${dec(V, 1)} kN`, `${dec(VRdmax, 1)} kN`, "CE Anejo 19 §6.2.3(3)"),
   ];
 }
 

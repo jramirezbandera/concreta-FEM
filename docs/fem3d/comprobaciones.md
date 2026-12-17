@@ -222,7 +222,7 @@ Lo propio de CO0 y de CO1 (demandas, datos del armado) no necesita las copias y 
 **Comprobar** (`comprobar/pilares.ts`):
 
 - **Cortante, sólo en rectangular:** como lo hace Concreta en sus pórticos (`fem2d/checks.ts`). En cada dirección, `calcRcShear` con la cara traccionada de esa flexión, las dos ramas del cerco y σcp con su signo, del axil de la misma demanda; VRd = máx(VRd,c; mín(VRd,s; VRd,máx)) (§6.2.1(4)). Filas `cortante-z`, `biela-z`, `cortante-y`, `biela-y` y, con cortante en las dos direcciones, `cortante-esviado`: la suma de los dos aprovechamientos (**CO1-a, confirmada por el usuario el 2026-11-21:** del lado seguro; el CE no da interacción para el cortante esviado de un pilar rectangular; medida en §8.4).
-- **Cortante de un pilar circular** (CO1-b, desde §8.4): por el cuadrado inscrito, provisional y del lado seguro. Antes, pendiente: ningún pilar circular salía como «cumple».
+- **Cortante de un pilar circular** (CO1-b, desde §8.4): por el cuadrado inscrito, provisional y del lado seguro. Antes, pendiente: ningún pilar circular salía como «cumple». Desde el 2026-12-17, con las definiciones del CE aplicadas al círculo (§8.42).
 - **Flexotracción** (y la compresión de menos de 1 kN, que el módulo rechaza): la demanda de primer orden, sin excentricidad mínima ni pandeo, contra la envolvente N–M del armado que da el propio módulo (`buildColumnInteraction`), en su rama de tracción. Entre dos puntos de la envolvente se interpola en línea recta (queda por dentro). En rectangular, los dos planos se suman (**CO1-c:** el exponente 1 de 5.8.9 con poco axil). Filas `traccion` (N ≤ As·fyd) y `flexotraccion`. Un pilar que sólo tracciona lleva además las reglas de armado del módulo, de una llamada con la compresión mínima. En circular, la envolvente es la de la orientación del anillo más desfavorable con 1 kN de compresión, no con el axil de tracción (CO1-2; con 6 barras o más la diferencia entre orientaciones es pequeña).
 - **CO1-3, el veredicto es el `status` de la fila.** El módulo da NaN a sus filas informativas (las condiciones 5.38) y NaN o infinito a las que fallan sin cociente (la sección aplastada).
 
@@ -263,7 +263,7 @@ Lo propio de CO0 y de CO1 (demandas, datos del armado) no necesita las copias y 
 
 El usuario aceptó las recomendaciones de Claude: CO1-a y CO1-d como estaban, con su medida y su aviso; CO1-b por una sección provisional del lado seguro; CO1-e con dos reglas de obra.
 
-- **CO1-b, el cortante del pilar circular** (`filasCortanteCircular`, `comprobar/pilares.ts`): provisional, hasta que el usuario dé la sección equivalente definitiva. La sección es isótropa, así que se comprueba el cortante resultante (filas `cortante` y `biela`, sin suma de direcciones), en el cuadrado inscrito (lado D/√2) y con todo lo que da menos capacidad: d desde la cara del cuadrado, la cuarta parte de las barras del anillo a tracción, las dos ramas del cerco por π/4 y σcp con el área del círculo si comprime y la del cuadrado si tracciona. Prueba: las fórmulas del CE escritas aparte a 1e-9, y siempre por debajo del cuadrado circunscrito con su armado. Los pilares circulares ya pueden cumplir y recibir propuesta.
+- **CO1-b, el cortante del pilar circular** (`filasCortanteCircular`, `comprobar/pilares.ts`): provisional, hasta que el usuario dé la sección equivalente definitiva. La sección es isótropa, así que se comprueba el cortante resultante (filas `cortante` y `biela`, sin suma de direcciones), en el cuadrado inscrito (lado D/√2) y con todo lo que da menos capacidad: d desde la cara del cuadrado, la cuarta parte de las barras del anillo a tracción, las dos ramas del cerco por π/4 y σcp con el área del círculo si comprime y la del cuadrado si tracciona. Prueba: las fórmulas del CE escritas aparte a 1e-9, y siempre por debajo del cuadrado circunscrito con su armado. Los pilares circulares ya pueden cumplir y recibir propuesta. **Sustituido el 2026-12-17** por las definiciones del CE (§8.42).
 - **CO1-d, el aviso `comprobacion/recubrimiento-por-defecto`** de `fem comprobar` y `fem armar` cuando `obra.armado.recubrimiento` no está escrito. La skill pide preguntarlo al ingeniero.
 - **CO1-e, las reglas de obra** (`reglasObra` en `pilares.ts`, `subirTramo` y `domina` en `armar/pilares.ts`), sólo en lo propuesto y por defecto (`reglasObra: false`, lo de antes): un armado «domina» a otro si es de la misma forma y no tiene menos barras, ni de menor diámetro, ni cercos más finos o más separados.
   - **continuidad en altura:** un tramo domina al de encima (el del mismo pilar que arranca de su cabeza);
@@ -1474,6 +1474,31 @@ A petición del usuario: en Comprobación, las zapatas eran la parte más lenta.
 **Resultado, en Node** (el motor de Chrome): el edificio de 3 × 3, de 61,7 a 8,9 s; las 6 primeras zapatas del edificio de 7 plantas de la app, de 53,4 a 6,1 s. En Bun, de 45,8 a 11,5 s. Lo que queda es el bucle de 256 puntos cuando el bloque de presiones recorta el contorno (con momentos grandes): su suma depende del bloque y no se puede guardar sin cambiar el orden de las sumas.
 
 **Visto de paso, sin investigar:** en el edificio de 3 × 3, Bun y Node proponen zapatas distintas (otra huella), antes y después del cambio.
+
+### 8.42 CO1-b, el cortante del pilar circular con las definiciones del CE (2026-12-17)
+
+De la prueba de uso con un edificio existente de pilares redondos (dos de Ø60 no cumplían a cortante). **Decidido por el usuario:** el cortante del pilar circular, «todo según el Código Estructural», en lugar del cuadrado inscrito de §8.4.
+
+**El CE no tiene una regla para el círculo.** El Anejo 19 (el EC2 de 2004 con el anejo nacional) da en §6.2 las definiciones generales, y aquí se aplican al círculo tal cual (`seccionesCortanteCircular`, `comprobar/pilares.ts`):
+
+- **d** (§6.2.2(1)): de la fibra más comprimida al centro de gravedad de la armadura de tracción, las barras por debajo del centro;
+- **Asl** (§6.2.2(1)): esas barras;
+- **z = 0,9·d** (§6.2.3(1)), así que el cordón comprimido va a 0,1·d de la fibra comprimida;
+- **bw** (§6.2.3(1), «la menor anchura entre el cordón traccionado y el comprimido»): la menor cuerda del círculo entre las dos, que es la de 0,1·d. La misma en VRd,c y VRd,máx;
+- **σcp = NEd/Ac** (§6.2.2(1)), con el área del círculo (antes, la del cuadrado en tracción);
+- **la peor orientación del anillo.** Entre dos giros en que una barra cruza el diámetro neutro las barras de tracción son las mismas y d crece al alejarse de ellos, y la capacidad crece con d; así que la peor está en uno de esos giros: con la barra del diámetro dentro (el menor d, n/2 barras con n par) o, con n impar, fuera (una barra menos y más d). Se calculan las dos y manda la menor, por separado para el cortante y para la biela.
+
+**Lo que no es del CE:** el cerco circular sigue contando π/2 veces el área de su barra (las dos ramas por π/4, por su inclinación sobre la fisura): el CE no lo trata, y es lo que da la bibliografía (Feltham, 2004). Las secciones equivalentes de la bibliografía (bw ≈ 0,9·D, d ≈ 0,8·D, o bw = D y d = 0,8·D del ACI 318) dan un 50–80 % más de VRd,c y **no se usan**, porque no salen del CE.
+
+**Oráculo** (`validacion/co/oraculo_cortante_circular.py`, sin dependencias; prueba `oraculo-cortante-circular.test.ts`): no razona la peor orientación, sino que gira el anillo por fuerza bruta (20 000 pasos por periodo y dos giros a 1e-9 rad de cada cruce) y en cada giro barre 2 000 cuerdas para bw. En 12 casos (Ø30 a Ø80, de 4 a 16 barras, con y sin cercos, en compresión y en tracción): el menor d, a 1e-6 mm; la orientación que manda, una de las dos candidatas (en el Ø45 con 5Ø20 y tracción manda la de una barra menos); VRd y VRd,máx, a menos del 0,5 % (los redondeos del módulo: áreas a la décima y fcd 16,7).
+
+**Lo que cambia** (`validacion/co/cambiosCircular.ts`, `out_cambiosCircular.txt`, fck 25 de Ø30 a Ø80): sólo los pilares circulares, y sólo sus filas `cortante` y `biela`. La sección del CE es más estrecha que el cuadrado inscrito (bw ≈ 0,53·D frente a 0,71·D), pero tiene más canto útil (≈ 0,76·D frente a 0,64·D) y cuenta la mitad del anillo a tracción, no la cuarta parte:
+
+- **VRd,c:** +3…+14 % con compresión, +13…+32 % sin axil, más en tracción (el cuadrado contaba ahí su área, menor);
+- **VRd,s:** +20…+25 % (z es mayor);
+- **VRd,máx:** −9…−11 % (bw·z es menor); donde la biela manda (cercos muy tupidos en un pilar pequeño) VRd puede bajar.
+
+Las referencias congeladas de CO1 no tienen pilares circulares y no cambian. La skill dice ya que el cortante del pilar circular va con las definiciones del CE.
 
 ## 9. Fuera de esta fase
 

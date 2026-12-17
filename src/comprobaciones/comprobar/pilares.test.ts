@@ -9,7 +9,7 @@
  * - Con el sismo, nunca menos que sin él.
  * - El cortante, con las fórmulas del CE escritas aparte; la flexotracción, con el equilibrio de la
  *   sección por fibras y las capas de barras escritas a mano.
- * - El cortante de un pilar circular (CO1-b), por el cuadrado inscrito, con las fórmulas escritas aparte.
+ * - El cortante de un pilar circular (CO1-b), con las definiciones del CE en el círculo y las fórmulas escritas aparte.
  * - Lo que no se comprueba no cumple: β = 1 sin el segundo orden y el tramo sin demandas.
  */
 import { readFileSync } from "node:fs";
@@ -256,7 +256,7 @@ describe("CO1: comprobar un pilar con un armado dado", () => {
     expect(tirante.filas.find((f) => f.id === "cortante-z")!.aprovechamiento).toBeGreaterThan(sinCercos.filas.find((f) => f.id === "cortante-z")!.aprovechamiento);
   });
 
-  it("el cortante de un pilar circular (CO1-b): el cuadrado inscrito, con las fórmulas del CE escritas aparte, y del lado seguro", () => {
+  it("el cortante de un pilar circular (CO1-b): las definiciones del CE en el círculo, con las fórmulas escritas aparte, y del lado seguro", () => {
     const t = demandas(edificio(), "P1").tramos[0]!;
     const sec = { ...t, seccion: { id: "c", forma: "circular" as const, D: 0.5, material: t.seccion.material } };
     const una = (e: number[]) => ({ ...sec, base: { ...sec.base, demandas: [{ comb: "a mano", esfuerzos: e }] }, cabeza: { ...sec.cabeza, demandas: [] }, centro: { ...sec.centro!, demandas: [] } });
@@ -264,19 +264,24 @@ describe("CO1: comprobar un pilar con un armado dado", () => {
     const fcd = getConcrete(fck).fcd;
     const fyd = 500 / 1.15;
     const A = (d: 8 | 16) => ({ 8: 50.3, 16: 201.1 })[d];
-    const s = 500 / Math.SQRT2;
-    const d = s - (30 + 8 + 8);
-    // 10Ø16: a tracción, ⌊10/4⌋ = 2 barras; el cerco circular, 2 ramas por π/4
-    const As = 2 * A(16);
+    // 10Ø16 en un círculo de radio rs: la peor orientación, con una barra en el diámetro neutro; a
+    // tracción, ésa y las de −54°, −18°, 18° y 54° (5 barras), y d hasta su centro de gravedad
+    const rs = 250 - (30 + 8 + 8);
+    const d = 250 + (rs * (0 + 2 * Math.cos((54 * Math.PI) / 180) + 2 * Math.cos((18 * Math.PI) / 180))) / 5;
+    const z = 0.9 * d;
+    // bw: la menor cuerda entre los cordones, la del comprimido a 0,1·d de la fibra comprimida
+    const bw = 2 * Math.sqrt((d - z) * (500 - (d - z)));
+    expect(bw).toBeLessThan(2 * Math.sqrt(d * (500 - d)));
+    const As = 5 * A(16);
+    // El cerco circular, 2 ramas por π/4
     const Asw = ((Math.PI / 4) * 2 * A(8)) / 150;
     const k = Math.min(1 + Math.sqrt(200 / d), 2);
     const VRd = (sigma: number) => {
-      const rho = Math.min(As / (s * d), 0.02);
-      const c = Math.max((0.18 / 1.5) * k * Math.cbrt(100 * rho * fck), (0.051 / 1.5) * k ** 1.5 * Math.sqrt(fck)) * s * d + 0.15 * sigma * s * d;
-      const z = 0.9 * d;
+      const rho = Math.min(As / (bw * d), 0.02);
+      const c = Math.max((0.18 / 1.5) * k * Math.cbrt(100 * rho * fck), (0.051 / 1.5) * k ** 1.5 * Math.sqrt(fck)) * bw * d + 0.15 * sigma * bw * d;
       const st = Asw * z * fyd * 2;
       const alfa = sigma >= 0 ? Math.min(1 + sigma / fcd, 1.25) : 1;
-      const max = (alfa * 0.6 * (1 - fck / 250) * fcd * s * z) / 2.5;
+      const max = (alfa * 0.6 * (1 - fck / 250) * fcd * bw * z) / 2.5;
       return { VRd: Math.max(c, Math.min(st, max)) / 1e3, max: max / 1e3 };
     };
     // Compresión: σcp con el área del círculo; el cortante resultante de Vy = 60 y Vz = 80 (100 kN)
@@ -289,7 +294,7 @@ describe("CO1: comprobar un pilar con un armado dado", () => {
     // Del lado seguro: menos capacidad que el cuadrado circunscrito (el rectangular de lado D con su armado)
     const cuadrado = comprobarTramo({ ...una([-900, 0, -100, 0, 20, 10]), seccion: { id: "q", forma: "rectangular", b: 0.5, h: 0.5, material: t.seccion.material } }, { ...ARMADO, esquinas: 16, caraB: { n: 1, diametro: 16 }, caraH: { n: 1, diametro: 16 } });
     expect(u(r, "cortante")).toBeGreaterThan(u(cuadrado, "cortante-z"));
-    // Tracción: σcp con el área del cuadrado, que penaliza más
+    // Tracción: σcp negativa (con el área del círculo), que baja VRd,c
     const t2 = comprobarTramo(una([200, 60, -80, 0, 20, 10]), { ...CIRCULAR, cercos: { diametro: 8, separacion: 0 } });
     const c2 = comprobarTramo(una([-900, 60, -80, 0, 20, 10]), { ...CIRCULAR, cercos: { diametro: 8, separacion: 0 } });
     expect(u(t2, "cortante")).toBeGreaterThan(u(c2, "cortante"));
@@ -344,7 +349,7 @@ describe("CO1: comprobar un pilar con un armado dado", () => {
     expect(r.filas.find((f) => f.id === "flexotraccion")!.comb).toBe("a mano");
     expect(r.filas.length).toBe(comprobarTramo(t, ARMADO).filas.length + 2);
 
-    // El circular ya no deja el cortante pendiente (CO1-b, cuadrado inscrito)
+    // El circular ya no deja el cortante pendiente (CO1-b)
     const circular = comprobarTramo({ ...t, seccion: { id: "c", forma: "circular", D: 0.4, material: t.seccion.material } }, CIRCULAR);
     expect(circular.pendientes).toEqual([]);
     expect(circular.filas.some((f) => f.id === "nm-res")).toBe(true);
