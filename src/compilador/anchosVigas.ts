@@ -150,11 +150,15 @@ const normal = (u: Vec2): Vec2 => [-u[1], u[0]];
  * otro tramo del quiebro (`otro`, la del tramo que sigue en el extremo final o la del que llega en el
  * inicial), a inglete; sin ella, a escuadra.
  */
-function extremo(P: Vec2, u: Vec2, b: number, otro: Vec2 | null): [Vec2, Vec2] {
+function extremo(P: Vec2, u: Vec2, b: number, otro: Vec2 | null, junta: Vec2 | null = null): [Vec2, Vec2] {
   const n = normal(u);
   let m: Vec2 = n;
   let f = b / 2;
-  if (otro) {
+  if (junta) {
+    // Por la recta de dirección `junta` (con sus esquinas a b/2 del eje, como a escuadra)
+    const c = junta[0] * n[0] + junta[1] * n[1];
+    m = [junta[0] / c, junta[1] / c];
+  } else if (otro) {
     const n2 = normal(otro);
     const c = 1 + n[0] * n2[0] + n[1] * n2[1];
     // Giro ≤ GIRO_INGLETE (120°): 1 + cos(giro) ≥ 1 + cos(120°) = 0,5 (sin Math.cos, que no da los
@@ -180,11 +184,68 @@ function extremo(P: Vec2, u: Vec2, b: number, otro: Vec2 | null): [Vec2, Vec2] {
 export function anchosPlanta(ctx: Contexto, topo: Topologia, k: number, e1: Vec2): AnchoViga[] {
   const r: AnchoViga[] = [];
   const eps = ctx.op.epsSnap;
-  for (const tv of topo.tramos) {
-    // LI7: una viga que va con una rampa no es de la malla de la planta
-    if (tv.k !== k || tv.rampa !== undefined) continue;
-    const b = anchoUnion(ctx, tv.viga);
-    if (b === null) continue;
+  const tramosPlanta = topo.tramos.filter((tv) => tv.k === k && tv.rampa === undefined && anchoUnion(ctx, tv.viga) !== null);
+  /**
+   * El extremo de una viga que sigue casi en línea con el de otra del mismo ancho, en el mismo punto
+   * (una riostra que llega a un pilar y otra que sale de él un poco girada): a escuadra, sus esquinas
+   * quedaban a milímetros, menos que ε_snap y más que ε_geom, y la malla no las unía
+   * (`malla/lado-perdido`). Se cortan las dos a inglete, con la dirección de la otra (con la que sigue,
+   * en el extremo final; con la que llega, en el inicial), como en un quiebro de la polilínea; así sus
+   * esquinas son las mismas. Sólo si a escuadra quedarían a menos de ε_snap (lo demás, como estaba) y
+   * si hay una sola así. Devuelve null si no.
+   */
+  const enLinea = (tv: (typeof tramosPlanta)[number], b: number, final: boolean): Vec2 | null => {
+    const P = final ? tv.t.B : tv.t.A;
+    // Las dos, en el sentido en que salen del punto
+    const fuera: Vec2 = final ? [-tv.t.u[0], -tv.t.u[1]] : tv.t.u;
+    let otro: Vec2 | null = null;
+    let n = 0;
+    for (const x of tramosPlanta) {
+      if (x === tv || x.viga === tv.viga) continue;
+      if (Math.abs((anchoUnion(ctx, x.viga) ?? -1) - b) > ctx.op.epsGeom) continue;
+      for (const fin of [false, true]) {
+        // Sólo un extremo de la polilínea de la otra (en un quiebro ya va a inglete)
+        if (fin ? x.indice + 2 < x.viga.puntos.length : x.indice > 0) continue;
+        const Q = fin ? x.t.B : x.t.A;
+        if (Math.hypot(Q[0] - P[0], Q[1] - P[1]) > ctx.op.epsGeom) continue;
+        const sale: Vec2 = fin ? [-x.t.u[0], -x.t.u[1]] : x.t.u;
+        // Sigue: las dos salen del punto en sentidos opuestos, con las esquinas a escuadra a menos de ε_snap
+        const cruz = fuera[0] * sale[1] - fuera[1] * sale[0];
+        if (!(fuera[0] * sale[0] + fuera[1] * sale[1] < 0 && (b / 2) * Math.abs(cruz) < eps && Math.abs(cruz) > 1e-12)) continue;
+        n++;
+        // La dirección de la otra al recorrerla en el sentido de ésta
+        otro = final ? sale : [-sale[0], -sale[1]];
+      }
+    }
+    return n === 1 ? otro : null;
+  };
+  const bordes = ctx.losas.filter((lc) => lc.losa.planta === ctx.plantas[k]!.id && !lc.rampa).flatMap((lc) => [lc.region.contorno, ...lc.region.huecos]);
+  /**
+   * ZT: la junta de los anchos de dos tramos en línea de la misma viga (un punto intermedio de la
+   * polilínea, sin quiebro) en el borde de una losa: la de una riostra, en la cara de su zapata. A
+   * escuadra con un eje algo inclinado, la junta cruzaba el borde a sesgo, la esquina de la zapata
+   * (a menos de ε_snap) se iba a ella y todo su lado se torcía unas micras, ya fuera de la cara de un
+   * pilar enrasado con él (`malla/lado-perdido`). La junta va por el borde: la dirección del lado de la
+   * losa que pasa por el punto (a ≤ ε_geom), si cruza el eje con más de 30°; si no, null.
+   */
+  const juntaEnBorde = (P: Vec2, u: Vec2): Vec2 | null => {
+    for (const poli of bordes)
+      for (let i = 0; i < poli.length; i++) {
+        const [A, B] = [poli[i]!, poli[(i + 1) % poli.length]!];
+        const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+        if (!(L > 0)) continue;
+        const w: Vec2 = [(B[0] - A[0]) / L, (B[1] - A[1]) / L];
+        if (Math.abs(u[0] * w[1] - u[1] * w[0]) < 0.5) continue;
+        const t = (P[0] - A[0]) * w[0] + (P[1] - A[1]) * w[1];
+        if (t < -ctx.op.epsGeom || t > L + ctx.op.epsGeom) continue;
+        if (Math.abs((P[0] - A[0]) * w[1] - (P[1] - A[1]) * w[0]) <= ctx.op.epsGeom) return w;
+      }
+    return null;
+  };
+  /** ¿Sigue la polilínea en línea en ese vértice? (la dirección del tramo de al lado, casi la misma) */
+  const enLineaPropia = (d: Vec2 | null, u: Vec2) => d !== null && d[0] * u[0] + d[1] * u[1] > 0 && Math.abs(d[0] * u[1] - d[1] * u[0]) < 1e-9;
+  for (const tv of tramosPlanta) {
+    const b = anchoUnion(ctx, tv.viga)!;
     const { A, u, len } = tv.t;
     const pts = tv.viga.puntos;
     const dir = (i: number): Vec2 | null => {
@@ -268,8 +329,11 @@ export function anchosPlanta(ctx: Contexto, topo: Topologia, k: number, e1: Vec2
       if (!(hasta - desde > eps)) continue;
       const P = (sg: number): Vec2 => (sg === 0 ? A : sg === len ? tv.t.B : [A[0] + sg * u[0], A[1] + sg * u[1]]);
       // A inglete sólo en un quiebro de la propia polilínea (no en un trozo cortado por un muro)
-      const [d0, i0] = extremo(P(desde), u, b, desde === 0 ? dir(tv.indice - 1) : null);
-      const [d1, i1] = extremo(P(hasta), u, b, hasta === len ? dir(tv.indice + 1) : null);
+      const [dAntes, dDespues] = [dir(tv.indice - 1), dir(tv.indice + 1)];
+      const j0 = desde === 0 && enLineaPropia(dAntes, u) ? juntaEnBorde(P(desde), u) : null;
+      const j1 = hasta === len && enLineaPropia(dDespues, u) ? juntaEnBorde(P(hasta), u) : null;
+      const [d0, i0] = extremo(P(desde), u, b, desde === 0 ? (dAntes ?? (tv.indice === 0 ? enLinea(tv, b, false) : null)) : null, j0);
+      const [d1, i1] = extremo(P(hasta), u, b, hasta === len ? (dDespues ?? (tv.indice + 2 >= pts.length ? enLinea(tv, b, true) : null)) : null, j1);
       r.push({ tramo: tv, viga: tv.viga.id, k, desde, hasta, b, poligono: [d0, d1, i1, i0] });
     }
   }
