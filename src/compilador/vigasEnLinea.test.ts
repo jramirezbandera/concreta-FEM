@@ -9,6 +9,11 @@
  * el borde (P93 del cine): la junta de su ancho en la cara de la zapata iba a escuadra con el eje, la
  * esquina de la zapata se iba a ella y el borde se torcía unas micras, fuera de la cara del pilar. Ahora
  * la junta va por el borde de la losa (`juntaEnBorde`).
+ *
+ * Y la centradora ancha, algo inclinada, cuya cara pasa a 5 cm de la esquina del pilar al que llega
+ * (P80 del cine): la esquina iba a la cara a escuadra y se apartaba unas centésimas de mm de la recta
+ * de la cara del pilar, que la losa lleva como trazo exacto. Ahora va por su lado de la huella
+ * (`porSuLado`, en `losas.ts`).
  */
 import { describe, expect, it } from "vitest";
 import { compilar } from "./compilar.ts";
@@ -111,5 +116,38 @@ describe("la riostra inclinada que llega a una zapata de medianera con el pilar 
         if (lindero) expect(Math.max(...mc.modelo.losas!.find((l) => l.id === "Z-B")!.contorno.map((q) => q[1]))).toBeCloseTo(dy + 0.08, 9);
         expect([dy, lindero, errores(mc.modelo)]).toEqual([dy, lindero, []]);
       }
+  });
+});
+
+describe("la centradora ancha y algo inclinada con la cara a 5 cm de la esquina del pilar", () => {
+  const caso = (dy: number, balasto: number) =>
+    modeloCalculo({
+      modelo: {
+        plantas: [
+          { id: "P1", altura: null },
+          { id: "C", altura: 3 },
+        ],
+        materiales: [{ id: "HA-25", tipo: "hormigon", fck: 25 }],
+        secciones: [
+          { id: "P50x30", material: "HA-25", forma: "rectangular", b: 0.5, h: 0.3 },
+          { id: "P30x50", material: "HA-25", forma: "rectangular", b: 0.3, h: 0.5 },
+        ],
+        pilares: [
+          { id: "A", x: 0, y: 0, desde: "C", hasta: "P1", seccion: "P50x30", giro: 90 },
+          { id: "B", x: 6.95, y: -dy, desde: "C", hasta: "P1", seccion: "P30x50", giro: 90, fijo: "mitad-inferior" },
+        ],
+        casos: [{ id: "G", pesoPropio: true, accion: { tipo: "G" } }],
+        cargas: [],
+      },
+      armado: {
+        cimentacionEnCalculo: { balasto },
+        zapatas: { A: { B: 1.6, L: 1.6, h: 0.6 }, B: { B: 2.4, L: 1, h: 0.6, linderos: ["-y" as const], centradoras: ["A"] } },
+        vigasCimentacion: { VC: { de: "B", a: "A", b: 0.4, h: 0.5 } },
+      },
+    });
+
+  it("se malla (antes, malla/lado-perdido en la esquina del pilar con 27 000 y 54 000)", () => {
+    for (const dy of [0.01, -0.01, 0.02])
+      for (const balasto of [13500, 27000, 54000]) expect([dy, balasto, errores(caso(dy, balasto).modelo)]).toEqual([dy, balasto, []]);
   });
 });

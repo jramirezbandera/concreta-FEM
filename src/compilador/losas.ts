@@ -739,6 +739,41 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
       const [d0, d1, i1, i0] = r.anchos[g]!.poligono as [Vec2, Vec2, Vec2, Vec2];
       return { poli: r.anchos[g]!.poligono, caras: [[d0, d1] as const, [i0, i1] as const] };
     });
+    /**
+     * El punto X de la cara AB al que va el vértice i de la huella, por el lado de la huella que la
+     * cruza (el más de través de los dos que llegan al vértice, con más de 30°), y no a escuadra con
+     * la cara: con una cara algo inclinada (una centradora de eje sesgado), el pie a escuadra se iba
+     * unas centésimas de mm de la recta de la cara del pilar, que la losa lleva como trazo exacto
+     * (`cara`) y corta la del ancho justo en ella; quedaban tres puntos a micras y la malla perdía el
+     * lado (P80 del cine). Sólo si se aparta más de ε_geom del pie a escuadra, con franjas y por un lado
+     * según un eje de armado (lo demás, como estaba: sin esos límites cambiaban las referencias congeladas).
+     */
+    const porSuLado = (poli: readonly Vec2[], i: number, A: Vec2, B: Vec2, X: Vec2): Vec2 => {
+      const q = poli[i]!;
+      // Sólo con las caras de las franjas (fase F), y por un lado de la huella según un eje de armado
+      // de una losa que la lleva (el de esas caras)
+      if (!ctx.op.franjas) return X;
+      const ejes = losasK.filter(({ l }) => puntoEnPoligono(q, l.region.contorno) || distanciaABorde(q, l.region.contorno) <= epsSnap).flatMap(({ l }) => { const e = ejesArmado(l.losa); return [e[1].d, e[2].d]; });
+      const n = poli.length;
+      const [ux, uy] = [B[0] - A[0], B[1] - A[1]];
+      const Lu = Math.sqrt(ux * ux + uy * uy);
+      let mejor: { Y: Vec2; s: number } | null = null;
+      for (const o of [poli[(i + n - 1) % n]!, poli[(i + 1) % n]!]) {
+        const [wx, wy] = [q[0] - o[0], q[1] - o[1]];
+        const Lw = Math.sqrt(wx * wx + wy * wy);
+        if (!(Lw > 0)) continue;
+        const cruz = ux * wy - uy * wx;
+        const s = Math.abs(cruz) / (Lu * Lw);
+        if (s < 0.5 || (mejor && s <= mejor.s)) continue;
+        if (!ejes.some((e) => Math.abs(e[0] * wy - e[1] * wx) <= 1e-9 * Lw)) continue;
+        // q + t·w en la recta AB
+        const t = (ux * (A[1] - q[1]) - uy * (A[0] - q[0])) / cruz;
+        mejor = { Y: [q[0] + t * wx, q[1] + t * wy], s };
+      }
+      if (!mejor) return X;
+      const [dx, dy] = [mejor.Y[0] - X[0], mejor.Y[1] - X[1]];
+      return Math.sqrt(dx * dx + dy * dy) > epsGeom ? mejor.Y : X;
+    };
     const aLasCaras = (poli: readonly Vec2[], centro: Vec2): Vec2[] => {
       const rectas = carasAnchoK.filter((x) => puntoEnPoligono(centro, x.poli) || distanciaABorde(centro, x.poli) <= epsSnap).flatMap((x) => x.caras);
       const movidos = new Array<boolean>(poli.length).fill(false);
@@ -754,7 +789,8 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
           // cara se quedaba con un lado de micras contra ella, que la malla perdía)
           if (d > epsGeom && d <= epsSnap + 10 * epsGeom) {
             movidos[i] = true;
-            return enEsquinaDeCaras(X, [A, B], rectas, epsGeom) ?? X;
+            const Y = porSuLado(poli, i, A, B, X);
+            return enEsquinaDeCaras(Y, [A, B], rectas, epsGeom) ?? Y;
           }
         }
         return q;
