@@ -91,6 +91,12 @@ describe("ZT en la sesión de la app", () => {
     const datos = fichas.flatMap((x) => x.datos);
     expect(datos.find((d) => d.nombre === "En el cálculo")?.valor).toContain("Z-A");
     expect(datos.find((d) => d.nombre === "Presión del cálculo, máxima")?.valor).toBeGreaterThan(0);
+    // σ terreno: cada zapata, con el peso suyo y de sus tierras aparte (no está en σ: su losa va sin peso)
+    const dl = await pedir<{ terreno?: { losa: string; zapata?: { pilar: string; peso: number } }[] }>({ tipo: "losas", planta: "C", campo: "sigma", combinaciones: { tipo: "defecto" } } as unknown as Pedido);
+    expect(dl.terreno?.map((x) => [x.losa, x.zapata?.pilar, x.zapata?.peso])).toEqual([
+      ["Z-A", "A", 25 * 0.6],
+      ["Z-B", "B", 25 * 0.6],
+    ]);
     // Lo que la cimentación ha metido se puede mirar, aunque no sea del fichero
     const o = await pedir<{ tipo: string }>({ tipo: "objeto", id: "C-VC1" });
     expect(o.tipo).toBe("viga");

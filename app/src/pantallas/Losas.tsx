@@ -173,6 +173,14 @@ function TerrenoPlanta({ t, combinaciones }: { t: readonly TerrenoLosa[]; combin
                   </td>
                 </tr>
               )}
+              {x.zapata && (
+                <tr data-peso-zapata={x.zapata.peso}>
+                  <td>+ peso de la zapata y sus tierras</td>
+                  <td>
+                    {fmt(x.zapata.peso, 1)} kN/m²<small>no está en σ</small>
+                  </td>
+                </tr>
+              )}
               <tr>
                 <td>σ mínima</td>
                 <td className={x.sigmaMin.v < 0 ? "text-state-warn" : undefined}>
@@ -198,6 +206,11 @@ function TerrenoPlanta({ t, combinaciones }: { t: readonly TerrenoLosa[]; combin
               )}
             </tbody>
           </table>
+          {x.zapata && (
+            <p className="nota" data-zapata-sin-peso={x.losa}>
+              Es la zapata de {x.zapata.pilar}, que en el cálculo va sin peso: σ es lo que le llega del edificio. Para compararla con la admisible, súmele {fmt(x.zapata.peso, 1)} kN/m² (su peso y el de sus tierras). La ficha de {x.zapata.pilar} en Comprobación ya lo lleva.
+            </p>
+          )}
           {x.despegue ? (
             <p className="msj warn" data-despegue={x.losa}>
               Despega {fmt(x.despegue.area, 1)} m² (el {fmt(100 * x.despegue.fraccion, 1)} % de la losa) en {x.despegue.comb}. El cálculo es lineal y sus muelles trabajan a tracción, que el terreno no da: ahí los resultados no valen. Revise el canto, las cargas o el balasto.

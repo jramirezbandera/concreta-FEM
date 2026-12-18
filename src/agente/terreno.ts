@@ -15,6 +15,7 @@
  * del asiento y de la distorsión, por μ (son desplazamientos; LC2-1).
  */
 import type { Consultas } from "../compilador/consultas.ts";
+import { esGenerado } from "../comprobaciones/enCalculo.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { ConjuntoCombinaciones } from "./combinaciones.ts";
 import type { Respuesta } from "./consultas.ts";
@@ -43,6 +44,23 @@ export interface TerrenoLosa {
   despegue: { comb: string; area: number; fraccion: number } | null;
   /** Distorsión angular máxima entre dos pilares que arrancan en la losa, |Δw|/d (null con menos de dos). */
   distorsion: { v: number; entre: [string, string]; comb: string } | null;
+  /**
+   * ZT: la losa es la zapata de un pilar en el cálculo, que va sin peso: su peso y el de sus tierras,
+   * kN/m², lo que hay que sumar a σ para compararla con la admisible (lo pone quien sabe el proyecto).
+   */
+  zapata?: { pilar: string; peso: number };
+}
+
+/** El hormigón de las zapatas, kN/m³ (el de su comprobación). */
+const PESO_HORMIGON_ZAPATA = 25;
+
+/**
+ * ZT: el peso por m² de una zapata del cálculo y de sus tierras, kN/m², con los datos de la comprobación
+ * (sus tierras, o las de la obra, o ninguna; el peso específico de la obra, o 18). null sin su canto.
+ */
+export function pesoZapataCalculo(z: { h?: number; tierras?: number } | undefined, t: { pesoEspecifico?: number; tierras?: number } | undefined): number | null {
+  if (!(typeof z?.h === "number" && z.h > 0)) return null;
+  return PESO_HORMIGON_ZAPATA * z.h + (t?.pesoEspecifico ?? 18) * (z.tierras ?? t?.tierras ?? 0);
 }
 
 /** El terreno de una losa de cimentación (o de todas, sin `losa`). */
@@ -113,6 +131,15 @@ export function terreno(q: Consultas, conjunto: ConjuntoCombinaciones, o: { losa
     r.push(x);
     diags.push(...avisosTerreno(x));
   }
+  // ZT: las zapatas del cálculo van sin peso: su σ es lo que les llega del edificio
+  const sinPeso = ids.filter((id) => esGenerado(q, id));
+  if (sinPeso.length)
+    diags.push({
+      codigo: "cimentacion-calculo/sigma-sin-peso",
+      severidad: "info",
+      mensaje: `Las zapatas de la cimentación en el cálculo (${sinPeso.slice(0, 5).join(", ")}${sinPeso.length > 5 ? ` y ${sinPeso.length - 5} más` : ""}) van sin peso en el modelo: su σ es lo que les llega del edificio. Para compararla con la admisible, súmale el peso de la zapata y el de sus tierras (25·h + γ·tierras, kN/m²); la comprobación de la zapata («fem comprobar --tipo zapatas», su fila «terreno») ya lo lleva.`,
+      ids: sinPeso,
+    });
   return { valido: true, valor: r, diagnosticos: diags };
 }
 

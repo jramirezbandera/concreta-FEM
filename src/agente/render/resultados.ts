@@ -22,6 +22,7 @@
  *
  * Puro: sin IO.
  */
+import { esGenerado } from "../../comprobaciones/enCalculo.ts";
 import type { ResultadoCompilacion } from "../../compilador/compilar.ts";
 import type { Consultas } from "../../compilador/consultas.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
@@ -790,6 +791,8 @@ export function vistaCampo(r: ResultadosRender, planta: string, campo: Campo, co
     else if (sinMapa) notas.push(`${sinMapa} láminas sin mapa (gris): las de las losas que no son de cimentación.`);
   } else if (sinMapa) notas.push(`${sinMapa} láminas sin mapa (gris): las rígidas de las huellas de los pilares, que no se deforman.`);
   if (!laminas.length) notas.push("La planta no tiene losas.");
+  // ZT: las zapatas del cálculo van sin peso
+  if (campo === "sigma" && [...deCimentacion].some((id) => esGenerado(r.q, id))) notas.push("Las zapatas de la cimentación en el cálculo (Z-…) van sin peso en el modelo: su σ es lo que les llega del edificio, sin su peso ni el de sus tierras (25·h + γ·tierras, kN/m²), que hay que sumar para compararla con la admisible; la comprobación de cada zapata ya lo lleva.");
   if (campo === "sigma") notas.push("σ = k·(−uz) en los nudos de las láminas de las losas de cimentación (k, su balasto), interpolada en cada una como en un cuadrilátero bilineal; positiva en compresión. Es la de los muelles del cálculo (Winkler): la tensión admisible se compara con la ELS característica. Las cifras de cada losa (σ máxima y mínima, asiento, despegue y distorsión angular), con «fem consultar terreno».");
   else if (campo === "uz" && asiento) notas.push("Valores en los nudos de las láminas, interpolados en cada una como en un cuadrilátero bilineal; negativos hacia abajo (el asiento de la losa de cimentación).");
   else if (campo === "uz") notas.push("Valores en los nudos de las láminas, interpolados en cada una como en un cuadrilátero bilineal; negativos hacia abajo (la flecha). La flecha relativa de cada recuadro, con «fem consultar flechas».");

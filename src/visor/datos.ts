@@ -15,8 +15,8 @@ import { deriva, flechas, pieza, reacciones, type DerivaPlanta, type Extremo, ty
 import { conjuntoCombinaciones } from "../agente/combinaciones.ts";
 import type { Vec2 } from "../agente/render/escena.ts";
 import { triangulosCuadrilatero, valorEnTriangulo, type EscalaMapa } from "../agente/render/isovalores.ts";
-import { terreno, type TerrenoLosa } from "../agente/terreno.ts";
-import { esGenerado } from "../comprobaciones/enCalculo.ts";
+import { pesoZapataCalculo, terreno, type TerrenoLosa } from "../agente/terreno.ts";
+import { cimentacionDe, esGenerado } from "../comprobaciones/enCalculo.ts";
 import { casosSueltos, envolventePieza, propositoCampo, UNIDADES_CAMPO, valoresCampo, type Campo, type CasoSuelto, type Envolvente, type PuntoEnvolvente } from "../agente/render/resultados.ts";
 import { componerRevision, prepararRevision, type RevisionPreparada } from "../agente/revision.ts";
 import type { Bloque } from "../agente/informe.ts";
@@ -151,10 +151,14 @@ export function datosLosas(s: Sesion, planta: string, campo: Campo, e: EleccionC
   let terrenoPlanta: TerrenoLosa[] | undefined;
   if (campo === "sigma") {
     terrenoPlanta = [];
+    // ZT: el pilar de cada zapata del cálculo, para su peso
+    const pilarDe = new Map([...(cimentacionDe(q)?.zapatas ?? [])].map(([pilar, losa]) => [losa, pilar]));
     for (const l of (q.fisico.losas ?? []).filter((x) => x.planta === planta && x.cimentacion)) {
       const t = terreno(q, conj.valor, { losa: l.id });
       if (!t.valido) return t;
-      terrenoPlanta.push(...t.valor);
+      const pilar = pilarDe.get(l.id);
+      const peso = pilar === undefined ? null : pesoZapataCalculo(s.proyecto.armado?.zapatas?.[pilar], s.proyecto.obra?.terreno);
+      terrenoPlanta.push(...t.valor.map((x) => (pilar !== undefined && peso !== null ? { ...x, zapata: { pilar, peso } } : x)));
     }
   }
   const env = esc.valor.mapa?.envolvente;
