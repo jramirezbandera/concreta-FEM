@@ -11,7 +11,8 @@
  * 4. CO5: el terreno de la cimentación (`obra.terreno`, del estudio geotécnico) y el recubrimiento
  *    de las zapatas (`obra.armado.recubrimientoZapatas`), y si las propuestas son rígidas
  *    (`obra.armado.zapatasRigidas`, por defecto sí). No entran en el cálculo: sólo en la
- *    comprobación y la propuesta de las zapatas.
+ *    comprobación y la propuesta de las zapatas. ZT: salvo «Zapatas en el cálculo»
+ *    (`armado.cimentacionEnCalculo`), con el balasto que da el ingeniero (sin valor por defecto).
  * 5. Acciones, plantas y casos: resúmenes con su acceso (las fichas y gestores que ya existen).
  * 6. Normas: una línea, sin elegir.
  *
@@ -22,6 +23,7 @@
 import { useMemo, useState } from "react";
 import { DATOS_TERRENO, FAMILIA_OBRA, NOMBRE_TIPO_OBRA, TIPOS_OBRA, type DatosTerreno, type ObraProyecto, type TipoObra } from "../../../src/agente/obra.ts";
 import { DATOS_ARMADO } from "../../../src/comprobaciones/armado.ts";
+import { BALASTO_CALCULO, type ArmadoProyecto } from "../../../src/agente/armaduraBase.ts";
 import type { CategoriaUso } from "../../../src/combinaciones/psi.ts";
 import { cotasPlantas } from "../../../src/compilador/cotas.ts";
 import type { AccionesEdificio } from "../../../src/compilador/fisico.ts";
@@ -42,7 +44,9 @@ const AYUDA = {
   uso: "La categoría de uso del edificio (DB SE-AE, tabla 3.1). Es la que se propone para la sobrecarga de uso en los casos típicos, con sus coeficientes ψ (DB SE, tabla 4.2). No cambia el cálculo: lo que cuenta es el ψ de cada caso.",
   materiales:
     "El material con el que se crean las piezas nuevas de cada tipo. Cada sección, forjado y muro lleva el suyo, así que puede haber piezas de otro material. Al cambiarlo, puede pasar también las que ya hay de ese tipo.",
-  terreno: "Del estudio geotécnico. Sin la tensión admisible no se comprueba ni se propone ninguna zapata. No cambia el cálculo: el pilar sigue empotrado en su base.",
+  terreno: "Del estudio geotécnico. Sin la tensión admisible no se comprueba ni se propone ninguna zapata. No cambia el cálculo (el pilar sigue empotrado en su base) salvo con «Zapatas en el cálculo».",
+  enCalculo:
+    "Mete en el cálculo cada zapata aislada que tenga sus medidas (B, L y h, con su posición) y cada viga de cimentación con sección entre dos de ellas, apoyadas en el terreno con este balasto (muelles de Winkler, como una losa de cimentación). Así la presión de cada zapata y los esfuerzos de las vigas salen del cálculo, y no de un pilar empotrado. Lo horizontal va coartado en las zapatas. El balasto lo da usted (del estudio geotécnico): no hay valor por defecto. Sin estudio, pruebe dos o tres y compare (cambie el balasto y recalcule). Cambiar el balasto, o las medidas de una zapata o de una viga de cimentación, pide recalcular.",
   tensionAdmisible: "La presión total bruta admisible bajo la zapata (DB SE-C 4.3.1.3), en las combinaciones que no son sísmicas.",
   tensionAdmisibleSismo: "La de las combinaciones sísmicas; sin ella, la de arriba.",
   tierras: "El espesor de tierras sobre la cara superior de las zapatas. Cada zapata puede llevar otro en Modelo.",
@@ -85,6 +89,9 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
   });
   const [recZapatas, setRecZapatas] = useState(textoNumero(p.obra?.armado?.recubrimientoZapatas));
   const [rigidas, setRigidas] = useState(p.obra?.armado?.zapatasRigidas ?? DATOS_ARMADO.zapatasRigidas);
+  // ZT: las zapatas y las vigas de cimentación en el cálculo, con su balasto (va en `armado`)
+  const [enCalculo, setEnCalculo] = useState(!!p.armado?.cimentacionEnCalculo);
+  const [balasto, setBalasto] = useState(textoNumero(p.armado?.cimentacionEnCalculo?.balasto));
   const [error, setError] = useState<string | null>(null);
 
   const elegibles = useMemo(() => materialesElegibles(m), [m]);
@@ -147,6 +154,25 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
     const mats = Object.fromEntries(TIPOS_OBRA.filter((t) => materiales[t]).map((t) => [t, materiales[t]!]));
     if (Object.keys(mats).length) obra.materiales = mats;
     else delete obra.materiales;
+    // ZT: la cimentación en el cálculo, en el armado del proyecto (sin balasto no se escribe: no hay valor por defecto)
+    const kb = leerNumero(balasto);
+    const antes = p.armado?.cimentacionEnCalculo;
+    // Como estaba en el fichero (marcada y sin balasto, o con el mismo texto): no se toca
+    const igual = enCalculo === !!antes && balasto === textoNumero(antes?.balasto);
+    let opcion: { balasto: number } | undefined;
+    if (enCalculo && !igual) {
+      if (kb === undefined) return { error: "Zapatas en el cálculo: falta el balasto (kN/m³). Lo da usted, del estudio geotécnico: no hay valor por defecto." };
+      // «30.000» a la española sería 30: el balasto, sin el punto de los miles
+      if (/^\s*\d{1,3}(\.\d{3})+\s*$/.test(balasto)) return { error: `Balasto: escriba «${balasto}» sin el punto de los miles (${balasto.replace(/\./g, "").trim()}).` };
+      if (!Number.isFinite(kb) || kb < BALASTO_CALCULO[0] || kb > BALASTO_CALCULO[1]) return { error: `Balasto: «${balasto}» no vale (kN/m³, entre ${fmt(BALASTO_CALCULO[0], 0)} y ${fmt(BALASTO_CALCULO[1], 0)}).` };
+      opcion = { balasto: kb };
+    }
+    if (!igual && JSON.stringify(opcion ?? null) !== JSON.stringify(antes ?? null)) {
+      const arm: ArmadoProyecto = { ...p.armado };
+      if (opcion) arm.cimentacionEnCalculo = opcion;
+      else delete arm.cimentacionEnCalculo;
+      ops.push({ op: "armado", armado: Object.keys(arm).length ? arm : null });
+    }
     const tipos = TIPOS_OBRA.filter((t) => existentes[t] && (aCambiar[t] ?? 0) > 0);
     if (JSON.stringify(obra) !== JSON.stringify(p.obra ?? {}) || tipos.length) {
       const r = aplicarObra({ ...p, modelo: m }, Object.keys(obra).length ? obra : null, tipos);
@@ -154,7 +180,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
       ops.push(...r.operaciones);
     }
     return { operaciones: ops, vacio: ops.length === 0 };
-  }, [emp.valor, nombre, descripcion, uso, materiales, existentes, aCambiar, conViento, conSismo, terreno, recZapatas, rigidas, a, p, m]);
+  }, [emp.valor, nombre, descripcion, uso, materiales, existentes, aCambiar, conViento, conSismo, terreno, recZapatas, rigidas, enCalculo, balasto, a, p, m]);
 
   /** Aplica lo escrito; true si se pudo (o no había nada). */
   const escribir = (): boolean => {
@@ -342,7 +368,26 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
             <input id="o-zap-rig" type="checkbox" checked={rigidas} onChange={(x) => setRigidas(x.target.checked)} />
             <span className="text-text-secondary">al proponerlas, vuelo ≤ 2h</span>
           </label>
+          <Etiqueta htmlFor="o-zap-calc" ayuda={AYUDA.enCalculo}>
+            Zapatas en el cálculo
+          </Etiqueta>
+          <label className="flex items-center gap-2">
+            <input id="o-zap-calc" type="checkbox" checked={enCalculo} onChange={(x) => setEnCalculo(x.target.checked)} />
+            <span className="text-text-secondary">las zapatas y sus vigas, sobre el terreno</span>
+          </label>
+          {enCalculo && (
+            <>
+              <Etiqueta htmlFor="o-zap-balasto" ayuda="El módulo de balasto vertical del terreno bajo las zapatas y las vigas de cimentación (del estudio geotécnico, ya corregido por el tamaño de la zapata). No hay valor por defecto.">
+                Balasto
+              </Etiqueta>
+              <span className="flex items-center gap-2">
+                <input id="o-zap-balasto" className="sel w-28 text-right tabular-nums" inputMode="decimal" value={balasto} placeholder="sin dar" onChange={(x) => setBalasto(x.target.value)} />
+                <span className="text-text-secondary">kN/m³</span>
+              </span>
+            </>
+          )}
         </div>
+        {enCalculo && leerNumero(balasto) === undefined && <p className="msj warn mt-2" data-sin-balasto>Escriba el balasto: sin él, las zapatas no entran en el cálculo.</p>}
         {!leerNumero(terreno.tensionAdmisible) && <p className="msj warn mt-2">Sin la tensión admisible, las zapatas no se comprueban ni se proponen.</p>}
       </fieldset>
 

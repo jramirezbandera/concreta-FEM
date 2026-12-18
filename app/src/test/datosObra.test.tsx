@@ -151,6 +151,44 @@ describe("DO2: Datos de la obra", () => {
     await waitFor(() => expect(nombreBarra().textContent).toBe("otra"));
   }, 90_000);
 
+  it("ZT: «Zapatas en el cálculo» pide el balasto (sin valor por defecto) y lo escribe en el armado del proyecto", async () => {
+    const dlg = await obraNueva("do-zt");
+    fireEvent.click(within(dlg).getByRole("button", { name: "Más tarde" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Plantas" }, { timeout: 10_000 })).getByRole("button", { name: "Cerrar" }));
+    fireEvent.click(within(barra()).getByRole("button", { name: "Obra" }));
+    let obra = screen.getByRole("dialog", { name: "Datos de la obra" });
+    expect(within(obra).queryByRole("textbox", { name: "Balasto" })).toBeNull();
+    fireEvent.click(within(obra).getByRole("checkbox", { name: /^Zapatas en el cálculo/ }));
+    // Sin balasto no se aplica: lo da el ingeniero
+    expect(within(obra).getByText(/Escriba el balasto/)).toBeTruthy();
+    fireEvent.click(within(obra).getByRole("button", { name: "Aplicar" }));
+    expect(within(obra).getByText(/falta el balasto/)).toBeTruthy();
+    expect((deshacer() as HTMLButtonElement).disabled).toBe(true);
+    // Uno fuera de rango, tampoco
+    fireEvent.change(within(obra).getByRole("textbox", { name: "Balasto" }), { target: { value: "30" } });
+    fireEvent.click(within(obra).getByRole("button", { name: "Aplicar" }));
+    expect(within(obra).getByText(/«30» no vale/)).toBeTruthy();
+    // Con el punto de los miles, a la española, sería 600: se pide sin él
+    fireEvent.change(within(obra).getByRole("textbox", { name: "Balasto" }), { target: { value: "600.000" } });
+    fireEvent.click(within(obra).getByRole("button", { name: "Aplicar" }));
+    expect(within(obra).getByText(/sin el punto de los miles \(600000\)/)).toBeTruthy();
+    fireEvent.change(within(obra).getByRole("textbox", { name: "Balasto" }), { target: { value: "30000" } });
+    fireEvent.click(within(obra).getByRole("button", { name: "Aplicar" }));
+    expect(screen.queryByRole("dialog", { name: "Datos de la obra" })).toBeNull();
+    expect(deshacer().getAttribute("title")).toMatch(/Datos de la obra/);
+    // Al volver a abrir, está marcada y con su balasto
+    fireEvent.click(within(barra()).getByRole("button", { name: "Obra" }));
+    obra = screen.getByRole("dialog", { name: "Datos de la obra" });
+    expect((within(obra).getByRole("checkbox", { name: /^Zapatas en el cálculo/ }) as HTMLInputElement).checked).toBe(true);
+    expect((within(obra).getByRole("textbox", { name: "Balasto" }) as HTMLInputElement).value).toBe("30000");
+    // Desmarcarla la quita
+    fireEvent.click(within(obra).getByRole("checkbox", { name: /^Zapatas en el cálculo/ }));
+    fireEvent.click(within(obra).getByRole("button", { name: "Aplicar" }));
+    fireEvent.click(within(barra()).getByRole("button", { name: "Obra" }));
+    obra = screen.getByRole("dialog", { name: "Datos de la obra" });
+    expect((within(obra).getByRole("checkbox", { name: /^Zapatas en el cálculo/ }) as HTMLInputElement).checked).toBe(false);
+  }, 90_000);
+
   it("criterio 4: el emplazamiento escrito aquí es el de la ficha de acciones, y lo escrito allí se ve aquí; «Configurar…» vuelve aquí", async () => {
     let dlg = await obraNueva("do-emp");
     elegirMunicipio(dlg, "Alhaurín el G", /^Alhaurín el Grande/);

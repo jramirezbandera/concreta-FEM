@@ -226,6 +226,20 @@ export interface Viga {
    * lleva con la rampa.
    */
   nivel?: "planta" | "rampa";
+  /**
+   * Fase ZT (`docs/fem3d/comprobaciones.md` §8.43): la viga apoya en el terreno por su ancho (una viga
+   * de cimentación, una riostra). Lleva un muelle vertical en cada nudo de su eje, k·b por la parte de
+   * su longitud que cae fuera de las losas de cimentación de su planta (dentro, la apoya la losa,
+   * LC-g); Winkler lineal, como LC. Lo horizontal no se coarta: la sujetan sus extremos. Sólo con una
+   * sección rectangular de hormigón.
+   */
+  cimentacion?: CimentacionViga;
+}
+
+/** Fase ZT: el terreno bajo una viga. */
+export interface CimentacionViga {
+  /** Módulo de balasto vertical, kN/m³ (lo decide el ingeniero). */
+  balasto: number;
 }
 
 /** Extremo de una barra (fase BN): un punto en planta de una planta, a su cota. */

@@ -86,6 +86,14 @@ export interface DemandasVigaCimentacion {
   axil: AxilAtado | null;
   /** Lo que impide comprobarla (la zapata de `de` no tiene dimensiones…). */
   pendientes: string[];
+  /**
+   * Fase ZT: la viga va en el cálculo (sobre el terreno): su vano entre las caras de las zapatas, con
+   * sus esfuerzos del modelo en todas las combinaciones de ELU y en la ELS cuasipermanente
+   * (`demandasTramoViga`). Con él, no se usa `centradora`.
+   */
+  modelo?: DemandasVano;
+  /** Fase ZT: del modelo, el mayor momento de las combinaciones sísmicas que tracciona cada cara (va con el axil de atado). */
+  flexionSismo?: { superior?: EsfuerzoCentradora; inferior?: EsfuerzoCentradora };
 }
 
 /** Los grupos de armado de una viga de cimentación: el suyo es corrido. */
@@ -141,6 +149,8 @@ const ZONAS: readonly ZonaViga[] = ["inicio", "centro", "fin"];
 
 /** El vano de viga que se le da al módulo: tres zonas entre las caras de las zapatas, con el momento mayor de cada una. */
 export function vanoDe(d: DemandasVigaCimentacion): DemandasVano | { motivo: string } {
+  // Fase ZT: la del modelo
+  if (d.modelo) return d.modelo;
   const [desde, hasta] = [d.caraDe, d.luz - d.caraA];
   if (!(hasta - desde > 0.05)) return { motivo: "entre las dos zapatas no queda viga (se tocan o se pisan)" };
   const c = d.centradora;
@@ -231,13 +241,13 @@ export function comprobarVigaCimentacion(d: DemandasVigaCimentacion, b: number, 
     anotar({ id: "atado-compresion", description: "Axil de atado, compresión: NEd ≤ fcd·Ac + As·fyd (sin pandeo: contra el terreno)", value: dato, limit: `${dec(puro.NRdMax, 1)} kN`, utilization: uc, status: toStatus(uc), article: "NCSE-02 §4.3.2 · CE Anejo 19 §6.1" }, "seccion", d.axil.comb);
     // En una centradora, su flexión de las combinaciones sísmicas con esa tracción
     for (const [cara, texto, e, traccion, compresion, grupo] of [
-      ["sup", "cara superior", d.centradora?.superiorSismo, a.superior, a.inferior, "superior"],
-      ["inf", "cara inferior", d.centradora?.inferiorSismo, a.inferior, a.superior, "inferior"],
+      ["sup", "cara superior", d.centradora?.superiorSismo ?? d.flexionSismo?.superior, a.superior, a.inferior, "superior"],
+      ["inf", "cara inferior", d.centradora?.inferiorSismo ?? d.flexionSismo?.inferior, a.inferior, a.superior, "inferior"],
     ] as const) {
       if (!e || !(e.Md > 0)) continue;
       const x = mn(traccion, compresion, -N);
       const u = x.mode === "ok" && x.MRd > 0 ? e.Md / x.MRd : Infinity;
-      anotar({ id: `inicio/${cara}-flexotraccion-sismo`, description: `Cara de la zapata de ${d.de}, ${texto}: flexión sísmica con la tracción de atado, MEd ≤ MRd(N)`, value: `${dec(e.Md, 1)} kN·m (N = ${dec(N, 1)} kN)`, limit: `${dec(Math.max(0, x.MRd), 1)} kN·m`, utilization: u, status: toStatus(u), article: "NCSE-02 §4.3.2 · CE Anejo 19 §6.1" }, grupo, e.comb);
+      anotar({ id: `inicio/${cara}-flexotraccion-sismo`, description: `${d.modelo ? "Del cálculo" : `Cara de la zapata de ${d.de}`}, ${texto}: flexión sísmica con la tracción de atado, MEd ≤ MRd(N)`, value: `${dec(e.Md, 1)} kN·m (N = ${dec(N, 1)} kN)`, limit: `${dec(Math.max(0, x.MRd), 1)} kN·m`, utilization: u, status: toStatus(u), article: "NCSE-02 §4.3.2 · CE Anejo 19 §6.1" }, grupo, e.comb);
     }
   } else
     anotar({ id: "atado-axil", description: "Axil de atado: no hay situación sísmica (sólo sus mínimos y, si es centradora, su flexión)", value: "—", limit: "—", utilization: 0, status: "neutral", neutral: true, article: "NCSE-02 §4.3.2" }, "seccion", undefined, true);

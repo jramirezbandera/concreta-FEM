@@ -34,6 +34,7 @@ import { volumenReticular } from "../compilador/reticular.ts";
 import type { TipoAccion } from "../combinaciones/generador.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { cargasPorPlanta, type Resumen } from "./consultas.ts";
+import { modeloEscrito } from "./modeloEscrito.ts";
 import { casiAlineados as gruposCasiAlineados, distancia, textoGrupo, TOLERANCIA_ALINEAR } from "../editor/alinear.ts";
 
 /** Umbrales de aviso (§8 de `agente.md`, fijados con el usuario el 2026-10-09). */
@@ -1122,9 +1123,11 @@ function alineados(f: ModeloFisico): Registro[] {
  * encuentran, lo saltan (el error es del compilador).
  */
 export function sensatezPrevia(f: ModeloFisico, opciones?: OpcionesCompilacion): Comprobacion[] {
-  const P = new Plantas(f);
+  // ZT: los datos, los del modelo escrito (sin las zapatas y las vigas que añade la cimentación en el cálculo)
+  const e = modeloEscrito(f);
+  const P = new Plantas(e);
   const eps = opciones?.epsSnap ?? 0.05;
-  return [...datos(f), ...lejanos(f), ...alineados(f), ...cargas(f), ...pilares(f, P, eps), ...bordes(f, P, eps)].map((r) => r.c);
+  return [...datos(e), ...lejanos(e), ...alineados(e), ...cargas(e), ...pilares(e, P, eps), ...bordes(e, P, eps)].map((r) => r.c);
 }
 
 export interface SensatezModelo {
@@ -1141,7 +1144,11 @@ export function sensatezModelo(f: ModeloFisico, opciones: OpcionesCompilacion | 
   const P = new Plantas(f);
   const pp = pesoPropio(f, P, opciones, pesoCalculado);
   const eps = opciones?.epsSnap ?? 0.05;
-  const regs = [...datos(f), ...lejanos(f), ...alineados(f), ...cargas(f), ...cargasPorM2(f, P, res), ...pilares(f, P, eps), ...bordes(f, P, eps), pp.registro];
+  // ZT: los datos y la carga por m² de planta, en el modelo escrito (una zapata del cálculo no es un
+  // forjado); el peso propio, en el que se calcula (el que compila)
+  const e = modeloEscrito(f);
+  const Pe = e === f ? P : new Plantas(e);
+  const regs = [...datos(e), ...lejanos(e), ...alineados(e), ...cargas(e), ...cargasPorM2(e, Pe, res), ...pilares(e, Pe, eps), ...bordes(e, Pe, eps), pp.registro];
   // El mismo orden que en el informe: datos, objetos lejos, casi alineados, cargas, cargas por planta, pilares, bordes y peso propio
   return { comprobaciones: regs.map((r) => r.c), pesoPropio: pp.desglose };
 }

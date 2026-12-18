@@ -16,6 +16,7 @@ import { conjuntoCombinaciones } from "../agente/combinaciones.ts";
 import type { Vec2 } from "../agente/render/escena.ts";
 import { triangulosCuadrilatero, valorEnTriangulo, type EscalaMapa } from "../agente/render/isovalores.ts";
 import { terreno, type TerrenoLosa } from "../agente/terreno.ts";
+import { esGenerado } from "../comprobaciones/enCalculo.ts";
 import { casosSueltos, envolventePieza, propositoCampo, UNIDADES_CAMPO, valoresCampo, type Campo, type CasoSuelto, type Envolvente, type PuntoEnvolvente } from "../agente/render/resultados.ts";
 import { componerRevision, prepararRevision, type RevisionPreparada } from "../agente/revision.ts";
 import type { Bloque } from "../agente/informe.ts";
@@ -89,10 +90,13 @@ const LISTAS = [
 ] as const;
 
 export function datosObjeto(s: Sesion, id: string): Resultado<DatosObjeto> {
-  const f = s.proyecto.modelo as unknown as Record<string, { id: string }[] | undefined>;
-  for (const [lista, tipo] of LISTAS) {
-    const x = f[lista]?.find((o) => o.id === id);
-    if (x) return { valido: true, valor: { id, tipo, datos: x as unknown as Record<string, unknown>, diagnosticos: s.diagnosticos.filter((d) => d.ids?.includes(id)) } };
+  // ZT: también lo que la cimentación en el cálculo ha metido (una zapata como losa, una viga de cimentación), que no es del fichero
+  for (const m of s.calculo === s.proyecto ? [s.proyecto.modelo] : [s.proyecto.modelo, s.calculo.modelo]) {
+    const f = m as unknown as Record<string, { id: string }[] | undefined>;
+    for (const [lista, tipo] of LISTAS) {
+      const x = f[lista]?.find((o) => o.id === id);
+      if (x) return { valido: true, valor: { id, tipo, datos: x as unknown as Record<string, unknown>, diagnosticos: s.diagnosticos.filter((d) => d.ids?.includes(id)) } };
+    }
   }
   // Un eje propuesto (el modelo no tiene ejes): se enseña, pero no está en el proyecto
   if (!s.proyecto.modelo.ejes) {
@@ -138,7 +142,8 @@ export function datosLosas(s: Sesion, planta: string, campo: Campo, e: EleccionC
   const q = s.q!;
   // Las de las losas y paños de la planta, una a una (todas las del edificio cuestan ×70 en el objetivo)
   const fl: FlechasLosa[] = [];
-  for (const l of [...(q.fisico.losas ?? []), ...(q.fisico.panos ?? [])].filter((x) => x.planta === planta)) {
+  // (sin las zapatas de la cimentación en el cálculo, ZT: no son forjados)
+  for (const l of [...(q.fisico.losas ?? []), ...(q.fisico.panos ?? [])].filter((x) => x.planta === planta && !esGenerado(q, x.id))) {
     const r = flechas(q, cjF.valor, { losa: l.id });
     if (!r.valido) return r;
     fl.push(...r.valor);
@@ -271,7 +276,8 @@ export interface PiezaListada {
 
 /** Vigas, viguetas y barras de una planta (las viguetas, de los paños, con su pieza del compilador). */
 export function piezasPlanta(s: Sesion, planta: string): PiezaListada[] {
-  const f = s.proyecto.modelo;
+  // ZT: con las vigas de cimentación del cálculo
+  const f = s.calculo.modelo;
   const r: PiezaListada[] = [];
   const largo = (p: readonly (readonly number[])[]) => p.slice(1).reduce((t, q, i) => t + Math.hypot(q[0]! - p[i]![0]!, q[1]! - p[i]![1]!), 0);
   for (const v of f.vigas ?? []) if (v.planta === planta) r.push({ id: v.id, tipo: "viga", seccion: v.seccion, longitud: largo(v.puntos) });
@@ -470,7 +476,8 @@ export function datosVigas(s: Sesion, planta: string, e: EleccionCombinaciones):
   if (!conj.valido) return conj;
   const c = s.compilado!;
   const filas: FilaViga[] = [];
-  for (const v of s.proyecto.modelo.vigas ?? []) {
+  // ZT: con las vigas de cimentación del cálculo (C-…)
+  for (const v of s.calculo.modelo.vigas ?? []) {
     if (v.planta !== planta) continue;
     const p = pieza(q, conj.valor, v.id);
     if (!p.valido) continue;
@@ -817,7 +824,7 @@ export function datosRevision(s: Sesion, o: { provisional?: boolean; pesoCalcula
   if (hecha && hecha.clave === clave) return { valido: true, valor: hecha.valor };
   let prep = PREPARADAS.get(q);
   if (!prep) {
-    prep = prepararRevision(s.proyecto, c, q, {
+    prep = prepararRevision(s.calculo, c, q, {
       motor: s.motor,
       diagnosticos: [...c.diagnosticos, ...cab.diagnosticos],
       equilibrio: cab.casos.map((x) => ({ id: x.id, ...x.equilibrio })),
@@ -829,7 +836,7 @@ export function datosRevision(s: Sesion, o: { provisional?: boolean; pesoCalcula
   const conArmado = conArmadoComprobable(ar.armado);
   const sinHacer = conArmado && faltanInforme(q, ar.armado, ar.datos, ar.obraZapatas) > 0;
   const armado = !conArmado ? undefined : o.provisional && sinHacer ? ("pendiente" as const) : (comprobacionesInforme(q, ar.armado, ar.datos, ar.obraZapatas) ?? undefined);
-  const rev = componerRevision(s.proyecto, c, prep, o.provisional ? "pendiente" : o.pesoCalculado, armado);
+  const rev = componerRevision(s.calculo, c, prep, o.provisional ? "pendiente" : o.pesoCalculado, armado);
   const valor: DatosRevision = {
     documento: rev.documento,
     comprobaciones: rev.comprobaciones.map((x) => ({ codigo: x.codigo, titulo: x.titulo, estado: x.estado, ...(x.peor ? { peor: x.peor } : {}) })),

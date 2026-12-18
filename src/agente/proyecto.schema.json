@@ -532,6 +532,10 @@
             "$ref": "#/$defs/ZapataCorrida"
           },
           "description": "MU4: la zapata corrida de cada muro con base (su id): un vuelo a cada lado del muro (o el lindero\nde la medianera), su canto, su parrilla, cómo se equilibra (`reparto`) y sus vigas centradoras."
+        },
+        "cimentacionEnCalculo": {
+          "$ref": "#/$defs/CimentacionEnCalculo",
+          "description": "Fase ZT (`docs/fem3d/comprobaciones.md` §8.43): las zapatas aisladas y las vigas de cimentación,\ndentro del modelo de cálculo, sobre el terreno (Winkler). Cada zapata con sus dimensiones es una\nlosa de cimentación de su planta (B × L, con sus linderos, del canto h) en la que se apoya su\npilar; cada viga de cimentación con sección, una viga entre los pies de sus pilares que apoya en el\nterreno por su ancho, con el mismo balasto. Lo horizontal, coartado en las zapatas, como en la\nlosa de cimentación. Con ella, las zapatas se comprueban con la presión que sale del cálculo y las\nvigas, con sus esfuerzos del modelo. Sin ella (lo de siempre), los pilares van empotrados y\nzapatas y vigas, fuera del modelo.\n\nEl balasto, kN/m³, lo da siempre el ingeniero (no hay valor por defecto): sin él, la opción no se\naplica y se avisa. `fem balastos` compara la presión de cada zapata con varios."
         }
       },
       "additionalProperties": false,
@@ -1386,6 +1390,31 @@
       ],
       "additionalProperties": false,
       "description": "Losa de cimentación (fase LC)."
+    },
+    "CimentacionEnCalculo": {
+      "type": "object",
+      "properties": {
+        "balasto": {
+          "type": "number",
+          "description": "Módulo de balasto vertical del terreno, kN/m³ (de la placa de 30 × 30 corregido al tamaño de la zapata: lo decide el ingeniero)."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Fase ZT: la opción de meter la cimentación en el cálculo."
+    },
+    "CimentacionViga": {
+      "type": "object",
+      "properties": {
+        "balasto": {
+          "type": "number",
+          "description": "Módulo de balasto vertical, kN/m³ (lo decide el ingeniero)."
+        }
+      },
+      "required": [
+        "balasto"
+      ],
+      "additionalProperties": false,
+      "description": "Fase ZT: el terreno bajo una viga."
     },
     "DatosAcero": {
       "type": "object",
@@ -3685,6 +3714,10 @@
             "rampa"
           ],
           "description": "Fase LI7: con qué va una viga dibujada en una rampa (una losa inclinada que baja a la planta de\ndebajo) o en su borde. Sin él, lo decide el compilador: dentro de la rampa, con ella (sigue su\nplano); en su lado alto o bajo, a nivel de la planta; en un lateral, a nivel si al otro lado hay un\nforjado de la planta y con la rampa si no. \"planta\" la deja a nivel de la planta y \"rampa\" la\nlleva con la rampa."
+        },
+        "cimentacion": {
+          "$ref": "#/$defs/CimentacionViga",
+          "description": "Fase ZT (`docs/fem3d/comprobaciones.md` §8.43): la viga apoya en el terreno por su ancho (una viga\nde cimentación, una riostra). Lleva un muelle vertical en cada nudo de su eje, k·b por la parte de\nsu longitud que cae fuera de las losas de cimentación de su planta (dentro, la apoya la losa,\nLC-g); Winkler lineal, como LC. Lo horizontal no se coarta: la sujetan sus extremos. Sólo con una\nsección rectangular de hormigón."
         }
       },
       "required": [

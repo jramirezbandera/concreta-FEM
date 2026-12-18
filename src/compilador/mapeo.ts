@@ -79,6 +79,11 @@ export interface Mapeo {
    */
   cimentacion?: Record<string, { balasto: number; nudos: number[]; areas: number[]; apoyos?: number[] }>;
   /**
+   * Fase ZT: lo que cada viga con `cimentacion` apoya en el terreno: su balasto, su ancho b (m), y sus
+   * nudos con muelle, cada uno con su longitud tributaria (m): el muelle es k·b·longitud.
+   */
+  terrenoVigas?: Record<string, { balasto: number; b: number; nudos: number[]; longitudes: number[] }>;
+  /**
    * Fase LV: los nudos del eje de las vigas que apoya cada apoyo lineal que llega a ellas por su
    * ancho o su cara (sólo si hay alguno). No tienen por qué caer sobre su polilínea.
    */

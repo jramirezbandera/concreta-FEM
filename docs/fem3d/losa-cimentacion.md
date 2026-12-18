@@ -213,3 +213,7 @@ La losa de cimentación en la app, en el informe y en la skill. El cálculo no c
 
 **Queda:** LC3, la sombra con CYPECAD (criterio 8), cuando el usuario dé el modelo.
 
+## ZT: las zapatas y las vigas de cimentación en el cálculo (2026-12-18)
+
+Con `armado.cimentacionEnCalculo = { balasto }`, cada zapata aislada entra en el modelo que se calcula como una losa de cimentación de su B×L×h (lo de este documento: Winkler por nudo, lo horizontal coartado, el pilar apoyado por su huella), y cada viga de cimentación como una viga con `cimentacion: { balasto }`, con muelles k·b por su longitud fuera de las losas. Lo cuenta `comprobaciones.md` §8.43.
+

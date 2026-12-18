@@ -16,6 +16,7 @@
  *   hormigón (`obra.terreno`, `obra.materiales.zapatas`) llegan también en cada pedido
  *   (`obraZapatas`), como los datos de armado: cambian sin reabrir el proyecto.
  */
+import { cimentacionDe, esGenerado } from "../comprobaciones/enCalculo.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { ComprobacionesInforme } from "../agente/informe.ts";
 import { DATOS_ARMADO, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraPunzonamiento, type DatosArmado } from "../comprobaciones/armado.ts";
@@ -269,11 +270,20 @@ const texto = (x: unknown): string =>
 /** Los objetos del modelo que tienen comprobaciones de un tipo, en su orden. */
 function piezasDe(q: Consultas, tipo: TipoComprobacion): string[] {
   const f = q.fisico;
+  // ZT: sin lo que la cimentación en el cálculo ha metido (sus zapatas y sus vigas se comprueban como tales)
+  const delFichero = (id: string) => !esGenerado(q, id);
   // AE: las barras entre dos niveles (diagonales, tornapuntas) van con las vigas, detrás de ellas
-  if (tipo === "vigas") return [...(f.vigas ?? []).map((x) => x.id), ...(f.barras ?? []).map((x) => x.id)];
-  if (tipo === "losas") return (f.losas ?? []).map((x) => x.id);
-  // CO5: los que tienen reacción en su base (no los apeados ni los que nacen en una losa de cimentación)
-  if (tipo === "zapatas") return q.objetosReaccion().filter((o) => o.tipo === "pilar").map((o) => o.id);
+  if (tipo === "vigas") return [...(f.vigas ?? []).map((x) => x.id), ...(f.barras ?? []).map((x) => x.id)].filter(delFichero);
+  if (tipo === "losas") return (f.losas ?? []).map((x) => x.id).filter(delFichero);
+  // CO5: los que tienen reacción en su base (no los apeados ni los que nacen en una losa de cimentación);
+  // ZT: y los que se apoyan en su zapata, que va en el cálculo
+  if (tipo === "zapatas") {
+    const conReaccion = q.objetosReaccion().filter((o) => o.tipo === "pilar").map((o) => o.id);
+    const enCalculo = cimentacionDe(q)?.zapatas;
+    if (!enCalculo) return conReaccion;
+    const ya = new Set(conReaccion);
+    return [...conReaccion, ...(f.pilares ?? []).map((x) => x.id).filter((id) => !ya.has(id) && enCalculo.has(id))];
+  }
   return (f.pilares ?? []).map((x) => x.id);
 }
 
@@ -433,6 +443,14 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
         d.push({ nombre: "Tensión admisible", valor: z.presion.tensionAdmisible, unidad: "kPa" });
         d.push({ nombre: "Apoyada", valor: `${Math.round(z.presion.fraccionApoyada * 100)} %` });
         d.push({ nombre: "Combinación de la presión", valor: z.presion.comb });
+      }
+      // ZT: la zapata va en el cálculo, sobre el terreno: la presión de sus muelles
+      if (z.terreno) {
+        d.push({ nombre: "En el cálculo", valor: `sobre el terreno, balasto ${numeroFijo(z.terreno.balasto, 0)} kN/m³ (losa ${z.terreno.losa})` });
+        d.push({ nombre: "Presión del cálculo, máxima", valor: z.terreno.maxima, unidad: "kPa" });
+        d.push({ nombre: "Presión del cálculo, media", valor: z.terreno.media, unidad: "kPa" });
+        d.push({ nombre: "Presión del cálculo, mínima", valor: z.terreno.minima, unidad: "kPa" });
+        d.push({ nombre: "Combinación del cálculo", valor: z.terreno.comb });
       }
       if (z.rigida !== undefined) d.push({ nombre: "Comportamiento", valor: z.rigida ? "rígida (vuelo ≤ 2h)" : "flexible (vuelo > 2h)" });
       for (const c of z.centradoras) d.push({ nombre: `Viga centradora a ${c.pilar}`, valor: [`según ${c.direccion}`, `luz ${numeroFijo(c.luz, 2)} m`, c.Vd !== undefined ? `Vd ${numeroFijo(c.Vd, 1)} kN` : "", c.Md !== undefined ? `Md ${numeroFijo(c.Md, 1)} kN·m` : ""].filter(Boolean).join(" · ") });

@@ -19,6 +19,15 @@
  *    presión y el armado; y en una medianera, el momento hacia el lindero aunque sea el menor en valor
  *    absoluto), y Hx y Hy con el signo que aumenta su valor absoluto. No son estados simultáneos.
  *
+ * Fase ZT: con la cimentación en el cálculo (`comprobaciones/enCalculo.ts`), la zapata es una losa de
+ * cimentación del modelo y lo que le llega es **lo que el terreno le devuelve** (`reaccionZapata`): la
+ * fuerza de sus muelles (k·(−uz)·área de cada nudo, `Consultas.terreno`) y sus reacciones horizontales,
+ * reducidas al pie del pilar. Va sin el peso de la zapata (la losa va sin peso propio), que la
+ * comprobación suma como siempre, y con lo que le pasan las vigas de cimentación del modelo. Lo
+ * geotécnico (GEO) va sólo con eso; el armado, el cortante y el punzonamiento (ELU), además, con el
+ * axil entero del pilar (`cargaPilarZapata`): lo que se llevan las vigas cruza las secciones de la
+ * zapata por la viga, y no se descuenta (como la descarga de una centradora, A3-5).
+ *
  * El contrato es el de las demás demandas: sólo se lee por `Consultas` (las reacciones por caso,
  * `combinar` y `sup.partir`); aquí no se aplica nunca un factor a mano (`src/pruebas/factores.test.ts`).
  */
@@ -28,6 +37,7 @@ import type { Vec3 } from "../../motor/modelo.ts";
 import type { Situacion } from "../../combinaciones/generador.ts";
 import type { Diagnostico } from "../../motor/diagnosticos.ts";
 import { SITUACIONES_ELU } from "./pilares.ts";
+import { cimentacionDe } from "../enCalculo.ts";
 
 /** Las situaciones del terreno: acciones características (DB SE-C 2.3.2.2). */
 export const SITUACIONES_GEO: readonly Situacion[] = ["GEO", "GEO-SIS"];
@@ -57,6 +67,8 @@ export interface CargasZapata {
 
 export interface DemandasZapata {
   pilar: string;
+  /** Fase ZT: la losa del modelo que es la zapata (con la cimentación en el cálculo). */
+  losa?: string;
   /** La planta de la base del pilar (la cara superior de la zapata). */
   planta: string;
   /** El eje del pilar en su base (el nudo de su reacción), m. */
@@ -112,7 +124,85 @@ export interface EscalarCombinado {
 
 /** Los pilares que llevan zapata: los que tienen reacción en su base (no los apeados ni los que nacen en una losa de cimentación). */
 export function pilaresConZapata(q: Consultas): string[] {
-  return q.objetosReaccion().filter((o) => o.tipo === "pilar").map((o) => o.id);
+  const con = q.objetosReaccion().filter((o) => o.tipo === "pilar").map((o) => o.id);
+  // Fase ZT: y los que se apoyan en su zapata, que va en el cálculo
+  const cim = cimentacionDe(q);
+  if (!cim) return con;
+  const todos = new Set([...con, ...cim.zapatas.keys()]);
+  return (q.fisico.pilares ?? []).map((p) => p.id).filter((id) => todos.has(id));
+}
+
+/**
+ * Fase ZT: lo que el terreno devuelve a la zapata `losa` (una losa de cimentación del modelo) del
+ * pilar `id`, por caso, reducido al pie del pilar, como la reacción de su base: lo vertical, de sus
+ * muelles (k·(−uz)·área, sólo los de la losa: en el nudo de su borde por el que sale una viga de
+ * cimentación, lo de la viga es de la viga); lo horizontal y el giro, de sus apoyos.
+ */
+export function reaccionZapata(q: Consultas, id: string, losa: string): Respuesta<{ punto: Vec3; resultante: Float64Array }> {
+  const t = q.terreno(losa);
+  if (!t.valido) return t;
+  const h = q.reacciones(losa);
+  if (!h.valido) return h;
+  const T = t.valor;
+  const P = T.pilares.find((x) => x.id === id)?.punto;
+  if (!P) return { valido: false, diagnosticos: [{ codigo: "comprobacion/zapata-sin-pilar", severidad: "error", mensaje: `El pilar ${id} no se apoya en su zapata ${losa} del cálculo.`, ids: [id, losa] }] };
+  const nb = h.valor.resultante.length / 6;
+  const n = T.nudos.length;
+  const C = h.valor.punto;
+  const R = new Float64Array(6 * nb);
+  for (let k = 0; k < nb; k++) {
+    const H = h.valor.resultante.subarray(6 * k, 6 * k + 6);
+    let [Fz, Mx, My] = [0, 0, 0];
+    for (let i = 0; i < n; i++) {
+      const f = T.balasto * -T.uz[k * n + i]! * T.areas[i]!;
+      const [rx, ry] = [T.puntos[i]![0] - P[0], T.puntos[i]![1] - P[1]];
+      Fz += f;
+      Mx += ry * f;
+      My -= rx * f;
+    }
+    // Lo horizontal, de sus apoyos: Fx, Fy y Mz respecto al pie del pilar (y el brazo vertical, si lo hay)
+    const [dx, dy, dz] = [C[0] - P[0], C[1] - P[1], C[2] - P[2]];
+    R[6 * k] = H[0]!;
+    R[6 * k + 1] = H[1]!;
+    R[6 * k + 2] = Fz;
+    R[6 * k + 3] = Mx - dz * H[1]!;
+    R[6 * k + 4] = My + dz * H[0]!;
+    R[6 * k + 5] = H[5]! + dx * H[1]! - dy * H[0]!;
+  }
+  return { valido: true, valor: { punto: P, resultante: R }, diagnosticos: [] };
+}
+
+/**
+ * Fase ZT: la carga entera del pilar sobre su zapata del cálculo, por caso, como la reacción de una base
+ * empotrada en el pie del pilar (su nudo en la losa de la zapata): de los esfuerzos de la base de su
+ * tramo más bajo, cambiados de signo, en ejes globales, y llevados de la sección (encima de su zona
+ * rígida) al pie. Es lo que le llega a la zapata antes de lo que se llevan las vigas de cimentación: la zapata se
+ * arma también con ella (`demandasZapata`). Sin vigas, es lo que devuelve el terreno (`reaccionZapata`).
+ */
+export function cargaPilarZapata(q: Consultas, p: Pilar): Respuesta<Float64Array> {
+  const tr = q.pilar(p.id);
+  if (!tr.valido) return tr;
+  const t = tr.valor.find((x) => x.plantaBase === p.desde);
+  if (!t) return { valido: false, diagnosticos: [{ codigo: "comprobacion/zapata-sin-pilar", severidad: "error", mensaje: `El pilar ${p.id} no tiene tramo sobre su zapata.`, ids: [p.id] }] };
+  const E = t.base.esfuerzos;
+  const nb = E.length / 6;
+  const g = ((t.giro ?? 0) * Math.PI) / 180;
+  const [c, s] = [Math.cos(g), Math.sin(g)];
+  // La sección de la base, sobre el pie del pilar (a lo largo del pilar, que es vertical)
+  const dz = t.base.s;
+  const R = new Float64Array(6 * nb);
+  for (let k = 0; k < nb; k++) {
+    const [N, Vy, Vz, T, My, Mz] = [E[6 * k]!, E[6 * k + 1]!, E[6 * k + 2]!, E[6 * k + 3]!, E[6 * k + 4]!, E[6 * k + 5]!];
+    const Fx = -(Vy * s + Vz * c);
+    const Fy = -(-Vy * c + Vz * s);
+    R[6 * k] = Fx;
+    R[6 * k + 1] = Fy;
+    R[6 * k + 2] = -N;
+    R[6 * k + 3] = -(-My * s + Mz * c) - dz * Fy;
+    R[6 * k + 4] = -(My * c + Mz * s) + dz * Fx;
+    R[6 * k + 5] = -T;
+  }
+  return { valido: true, valor: R, diagnosticos: [] };
 }
 
 /** La sección del tramo más bajo de un pilar (la planta de su cabeza es la de encima de `desde`). */
@@ -146,7 +236,9 @@ const lados = ladosPilarZapata;
 export function demandasZapata(q: Consultas, id: string): Respuesta<DemandasZapata> {
   const p = q.fisico.pilares?.find((x) => x.id === id);
   if (!p) return { valido: false, diagnosticos: [{ codigo: "consulta/no-existe", severidad: "error", mensaje: `No hay ningún pilar «${id}».`, ids: [id] }] };
-  const rr = q.reacciones(id);
+  // Fase ZT: con su zapata en el cálculo, lo que le devuelve el terreno
+  const losa = cimentacionDe(q)?.zapatas.get(id);
+  const rr = losa ? reaccionZapata(q, id, losa) : q.reacciones(id);
   if (!rr.valido) return rr;
   const seccion = seccionBase(q, p);
   if (!seccion) return { valido: false, diagnosticos: [{ codigo: "comprobacion/sin-seccion", severidad: "error", mensaje: `El tramo más bajo de ${id} no tiene sección.`, ids: [id] }] };
@@ -171,11 +263,22 @@ export function demandasZapata(q: Consultas, id: string): Respuesta<DemandasZapa
   const [c, s] = [Math.cos(t), Math.sin(t)];
   const R = rr.valor.resultante;
   const nb = R.length / 6;
+  // Fase ZT: con el axil entero del pilar (sin lo que se llevan las vigas de cimentación) y los momentos
+  // y lo horizontal del terreno (con el centrado de las vigas): el armado, el cortante y el punzonamiento
+  // de la zapata, «con y sin» lo que se llevan, como las centradoras (A3-5)
+  let Rpilar: Float64Array | null = null;
+  if (losa) {
+    const k = cargaPilarZapata(q, p);
+    if (!k.valido) return k;
+    Rpilar = R.slice();
+    for (let i = 0; i < nb; i++) Rpilar[6 * i + 2] = k.valor[6 * i + 2]!;
+  }
   const cache = new Map<number, CargasZapata>();
-  const casos = new Map<number, Float64Array>();
+  const casos = new Map<string, Float64Array>();
   /** Por caso base: [Hx, Hy, N, Mx, My, 0] sobre la zapata, en sus ejes y en su cara inferior. */
-  const porCaso = (h: number): Float64Array => {
-    const hit = casos.get(h);
+  const porCaso = (h: number): Float64Array => porCasoDe(R, h, "");
+  const porCasoDe = (R: Float64Array, h: number, clave: string): Float64Array => {
+    const hit = casos.get(clave + h);
     if (hit) return hit;
     const v = new Float64Array(6 * nb);
     for (let k = 0; k < nb; k++) {
@@ -191,7 +294,7 @@ export function demandasZapata(q: Consultas, id: string): Respuesta<DemandasZapa
       v[6 * k + 3] = mx - h * Hy;
       v[6 * k + 4] = my + h * Hx;
     }
-    casos.set(h, v);
+    casos.set(clave + h, v);
     return v;
   };
   /** Las cargas de unas por caso base, combinación a combinación. */
@@ -225,6 +328,8 @@ export function demandasZapata(q: Consultas, id: string): Respuesta<DemandasZapa
     const hit = cache.get(h);
     if (hit) return hit;
     const x = combinadas(porCaso(h));
+    // ZT: el armado, también con el axil entero del pilar
+    if (Rpilar) x.elu = [...x.elu, ...combinadas(porCasoDe(Rpilar, h, "pilar")).elu];
     cache.set(h, x);
     return x;
   };
@@ -246,6 +351,7 @@ export function demandasZapata(q: Consultas, id: string): Respuesta<DemandasZapa
     valido: true,
     valor: {
       pilar: id,
+      ...(losa ? { losa } : {}),
       planta: p.desde,
       punto: rr.valor.punto,
       giro,

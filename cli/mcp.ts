@@ -143,7 +143,7 @@ export const HERRAMIENTAS: Herramienta[] = [
   {
     name: "armar",
     description:
-      "Propone el armado de cada tramo de pilar, de cada vano de viga y de cada losa (su armadura base, sus refuerzos por zonas y, en un reticular, la parrilla de los ábacos y los cercos de los nervios): el primero de las tablas (de menos a más acero) con el que no falla ninguna comprobación. Propone también la armadura de punzonamiento (cercos por perímetros) donde la losa no basta sin ella, con el armado de losas propuesto, y la zapata de cada pilar (lado, canto y parrillas; su posición —linderos, vigas centradoras— es la del proyecto). En los muros, la parrilla base de cada cara y refuerzos donde no basta. Sólo propone; con «escribir», lo guarda en armado.pilares, armado.vigas, armado.forjados, armado.muros, armado.punzonamiento y armado.zapatas (deja el proyecto de antes en .bak). No cambia la huella ni recalcula. «piezas» y «tipo», como en comprobar.",
+      "Propone el armado de cada tramo de pilar, de cada vano de viga y de cada losa (su armadura base, sus refuerzos por zonas y, en un reticular, la parrilla de los ábacos y los cercos de los nervios): el primero de las tablas (de menos a más acero) con el que no falla ninguna comprobación. Propone también la armadura de punzonamiento (cercos por perímetros) donde la losa no basta sin ella, con el armado de losas propuesto, y la zapata de cada pilar (lado, canto y parrillas; su posición —linderos, vigas centradoras— es la del proyecto). En los muros, la parrilla base de cada cara y refuerzos donde no basta. Sólo propone; con «escribir», lo guarda en armado.pilares, armado.vigas, armado.forjados, armado.muros, armado.punzonamiento y armado.zapatas (deja el proyecto de antes en .bak). No cambia la huella ni recalcula (salvo las zapatas con la cimentación en el cálculo: sus medidas van en el modelo que se calcula). «piezas» y «tipo», como en comprobar.",
     inputSchema: obj(
       {
         proyecto: PROYECTO,
@@ -157,6 +157,12 @@ export const HERRAMIENTAS: Herramienta[] = [
       },
       ["proyecto"],
     ),
+  },
+  {
+    name: "balastos",
+    description:
+      "Fase ZT: compara la presión de cada zapata con los pilares empotrados (lo de siempre, la zapata fuera del modelo) y con la cimentación en el cálculo (armado.cimentacionEnCalculo: cada zapata aislada como losa sobre el terreno y cada viga de cimentación como viga sobre el terreno) con cada balasto dado, kN/m³. Por zapata: qb (la presión sobre el área equivalente) y sigmaMax (la máxima) de su comprobación, la mayor de los muelles del modelo y cuánto cambian; por viga de cimentación, si cumple. Sin «balastos», el del proyecto: el balasto lo da el ingeniero, no hay valor por defecto. Con «piezas» (pilares), sólo ésos. No escribe nada.",
+    inputSchema: obj({ proyecto: PROYECTO, balastos: { type: "array", items: { type: "number" } }, piezas: { type: "array", items: { type: "string" } }, recalcular: { type: "boolean" } }, ["proyecto"]),
   },
   { name: "seleccion", description: "Lo que el ingeniero tiene elegido en la app (planta, espacio y objetos, tal como están en el fichero): para «esta viga» o «lo que tengo elegido».", inputSchema: obj({ proyecto: PROYECTO }, ["proyecto"]) },
   {
@@ -381,12 +387,13 @@ export async function llamar(nombre: string, a: Record<string, unknown> = {}): P
     case "seleccion":
     case "comprobar":
     case "armar":
+    case "balastos":
     case "consultar":
     case "render": {
       const f = absoluta(a.proyecto, "proyecto");
       if (typeof f !== "string") return fallo(f.error);
       // Las piezas de comprobar y armar: pilares o vigas (`pilares`, el nombre de antes de CO2)
-      const pilares = nombre === "comprobar" || nombre === "armar" ? [...(Array.isArray(a.piezas) ? a.piezas : []), ...(Array.isArray(a.pilares) ? a.pilares : [])].map(String) : [];
+      const pilares = nombre === "comprobar" || nombre === "armar" || nombre === "balastos" ? [...(Array.isArray(a.piezas) ? a.piezas : []), ...(Array.isArray(a.pilares) ? a.pilares : [])].map(String) : [];
       const pos = [f, ...(nombre === "consultar" ? [String(a.consulta ?? ""), ...(typeof a.id === "string" ? [a.id] : [])] : []), ...pilares];
       const exacto = a.exacto === true;
       const r = await orden(argv(nombre, { ...a, exacto: false }, pos), dirname(f));

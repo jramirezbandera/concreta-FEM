@@ -5,6 +5,7 @@
  *
  * Una losa sin armado no cumple: se dice, y no se inventa uno para comprobarla.
  */
+import { esGenerado } from "./enCalculo.ts";
 import { baseDe, type ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { Consultas, Respuesta } from "../compilador/consultas.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
@@ -114,7 +115,8 @@ export function comprobarLosas(q: Consultas, armado: ArmadoLosas | undefined, da
 
 /** `comprobarLosas`, avisando al empezar cada losa (las demandas de sus franjas es lo que más tarda) y al acabarla (`pasos.ts`). */
 export function* pasosLosas(q: Consultas, armado: ArmadoLosas | undefined, datos: DatosArmado | undefined, op: OpcionesLosas = {}): Generator<Paso, Respuesta<ComprobacionLosas>> {
-  const todas = (q.fisico.losas ?? []).map((l) => l.id);
+  // Fase ZT: las zapatas de la cimentación en el cálculo no son losas que se comprueben aquí
+  const todas = (q.fisico.losas ?? []).map((l) => l.id).filter((id) => !esGenerado(q, id));
   const ids = op.ids?.length ? op.ids : todas;
   const diagnosticos: Diagnostico[] = [];
   const vistos = new Set<string>();

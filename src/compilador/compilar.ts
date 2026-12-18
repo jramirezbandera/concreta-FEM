@@ -21,7 +21,7 @@ import { Diagnosticos, type Diagnostico } from "../motor/diagnosticos.ts";
 import type { Apoyo, BarraAnalitica, CargaLamina, CargaNodal, CasoCarga, LaminaAnalitica, ModeloAnalitico, Muelle, NudoAnalitico, Restriccion, Vec3 } from "../motor/modelo.ts";
 import { avisarAbacosUnidos, errorPilaresSinAbaco, resolverAbacos } from "./abacos.ts";
 import { anchoUnion } from "./anchosVigas.ts";
-import { construirCimentacion, hipotesisCimentacion } from "./cimentacion.ts";
+import { construirCimentacion, hipotesisCimentacion, hipotesisTerrenoVigas } from "./cimentacion.ts";
 import { resolverBordes } from "./bordes.ts";
 import { avisarEscalones } from "./desniveles.ts";
 import { esHipotesisHorizontal, hipotesisSegundoOrden } from "./segundoOrden.ts";
@@ -696,6 +696,13 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
         return [lc.losa.id, { balasto: lc.losa.cimentacion!.balasto, nudos: ns.map((v) => v[0]), areas: ns.map((v) => v[1]), ...(apoyos.length ? { apoyos } : {}) }];
       }),
     );
+  if (cimentacion.porViga.length)
+    mapeo.terrenoVigas = Object.fromEntries(
+      cimentacion.porViga.map((x) => {
+        const ns = [...x.longitudes].map(([n, l]) => [nuevo[n]!, l] as const).sort((p, q) => p[0] - q[0]);
+        return [x.viga, { balasto: x.balasto, b: x.b, nudos: ns.map((v) => v[0]), longitudes: ns.map((v) => v[1]) }];
+      }),
+    );
   if (panos.viguetas.length) {
     const porPano: Record<string, string[]> = {};
     ctx.panos.forEach((p, i) => panos.porPano[i]!.length && (porPano[p.pano.id] = panos.porPano[i]!.map((v) => panos.viguetas[v]!.id)));
@@ -761,7 +768,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
     // VS1: las puntuales del viento van al diafragma como las de SP-5, pero se dicen en su hipótesis
     hipotesis: [
       ...hipotesis(ctx, op, piezas, losas, panos, modificadoresDe, equilibrio, barras.some((b) => b.offsets), cargas.alDiafragma.filter((id) => !delViento.has(id)), planas),
-      ...[hipotesisCimentacion(ctx, cimentacion.porLosa)].filter((h): h is string => h !== null),
+      ...[hipotesisCimentacion(ctx, cimentacion.porLosa), hipotesisTerrenoVigas(cimentacion.porViga)].filter((h): h is string => h !== null),
       ...[hipotesisInclinacion(ctx, [...new Set(topo.tramos.filter((tv) => tv.rampa !== undefined).map((tv) => tv.viga.id))], [...new Set([...piezas.cambiosPilar.keys()].map((c) => c.slice(0, c.lastIndexOf("@"))))], [...piezas.cabezasRampa.keys()])].filter((h): h is string => h !== null),
       ...(viento.calculo?.viento ? [hipotesisViento(viento.calculo.viento)] : []),
       ...(sismo ? [hipotesisSismo(sismo)] : []),

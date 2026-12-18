@@ -502,6 +502,49 @@ De §11.5. El cálculo no cambia: sin losas inclinadas, todo lo dibujado, lo cop
 - **Validación:** `src/visor/inclinadaDetalles.test.ts` (la cabeza del pilar del alero en la cara inferior; el volumen de la viga según la pendiente, el de la horizontal entre cos θ a 1e-8; la cara de abajo de la de cumbrera, plana; los apoyos del alámbrico; `planoCopiado` y la rampa copiada; la bajada de un faldón frente al peso esperado; la de la rampa, sin perder nada y mitad arriba y mitad abajo a 1e-6; el alzado de Comprobación de la cubierta con su armado propuesto). `inclinada.test.ts`, con la cabeza nueva del pilar del alero.
 - **No está:** las cargas lineales y puntuales que caen en una rampa siguen en la bajada a los pilares de su planta; `fem render` de mapas en planta, sin cambios.
 
+## 16. LI6, propuesta (2026-12-08): la viga a nivel de forjado junto a una losa inclinada
+
+**Qué se pide** (el usuario, con un croquis en alzado): poner una viga a nivel de forjado aunque al lado haya una losa inclinada que no está a esa cota en el lado que comparten. Por ejemplo, el zuncho del borde de un hueco a nivel de planta, con una losa inclinada que baja justo al lado, o una losa inclinada que arranca bajo la cara de una viga de la planta.
+
+**Cómo está hoy** (`validacion/li/sondaVigaLado.ts`, rampa de prueba de `src/pruebas/rampas.ts`, h = 0,75):
+
+| caso | hoy |
+|---|---|
+| rampa (llega a la planta de debajo) con vigas a nivel de P1 por sus lados | **vale**: la rampa va en su capa (LI2) y no se une a lo que coincide con ella en planta; las vigas, a 6,00 |
+| faldón que baja 1,5 m (no llega a la planta de debajo), sin vigas, en el hueco de la losa | `losa/planos-no-casan` |
+| el mismo, con vigas a nivel por sus lados | `losa/planos-no-casan` |
+| el mismo, 0,30 m más estrecho que el hueco y las vigas en esa franja | `losa/planos-no-casan` (LV une la losa a las caras de la viga) |
+| faldón que arranca 0,40 m bajo una viga de la planta (escalón con viga) | `losa/planos-no-casan` |
+
+O sea: la rampa ya lo admite, y un faldón que no llega a la planta de debajo sólo puede tocar lo de su planta si se corta con ello a su cota. Es lo que LI1 decidió dejar fuera (§8: «un escalón entre dos planos que no casan, con viga, no se admite»), aunque §4.2 punto 2 lo había previsto.
+
+**Propuesta (LI6, compilador):**
+
+1. **Un faldón con algún escalón se malla en su capa,** como la rampa de LI2: no se une en falso a lo que coincide con él en planta. Se cose (las mismas estaciones y los mismos nudos, `Costura`) por los tramos de su contorno en los que su plano da la cota de lo que toca, a ε_geom. Los faldones sin escalón (las cubiertas de hoy) siguen en la capa de su planta: los mismos bits.
+2. **En un tramo con escalón y con una viga, un muro o un apoyo lineal,** los nudos del borde del faldón se unen a su eje con un enlace rígido con el brazo vertical (la unión de LV con la diferencia de cota). La viga se queda a nivel de su planta.
+3. **La cota de una viga que toca una losa horizontal y una inclinada que no casan** es la de la horizontal (la planta). Una viga que sólo toca losas inclinadas sigue a su plano, como hoy (el zuncho del alero).
+4. **Un tramo con escalón sin nada debajo** es error (`losa/escalon-sin-apoyo`, el de DN-b), con el tramo y las dos cotas.
+5. **Lo demás, como en LI2:** el pilar que toca el faldón por debajo de su planta se parte a la cota del plano; los nudos propios del faldón, fuera del diafragma; las cargas que nombran el faldón van a él, y las de la planta sin zona, a lo que haya en su punto a la cota de la planta.
+
+**Validación prevista:**
+
+- los cinco casos de la tabla compilan y calculan con el equilibrio de siempre; las referencias congeladas de antes, idénticas;
+- oráculo analítico: un faldón en flexión cilíndrica colgado de una viga por su borde alto con un escalón Δ, frente a la viga inclinada con el brazo rígido (reacciones por estática, M y N);
+- OpenSeesPy: el escalón con `rigidLink` desde el borde del faldón al eje de la viga;
+- metamórficas: girado y trasladado en planta, el orden de las listas.
+
+**Decisiones (por tomar el usuario):**
+
+- **LI6-a:** sólo los faldones con escalón van en su capa (recomendado: así los de hoy no cambian ni un bit). La alternativa es mallar siempre todo faldón en su capa.
+- **LI6-b:** entre una losa horizontal y una inclinada, la viga va a nivel de la horizontal (recomendado). Entre dos inclinadas que no casan, a la más alta de las dos en cada punto, como DN-e.
+- **LI6-c:** un escalón sin viga, muro ni apoyo lineal es error (recomendado, como DN-b). La alternativa es dejar el borde libre con un aviso: es una junta entre las dos losas.
+- **LI6-d:** la unión del borde del faldón al eje de la viga, con el brazo vertical entero, de la cara superior de la losa al eje de la viga en la cota de la planta (recomendado, como el plano de la cara superior de RV-b). No se modela la excentricidad de la losa respecto a su plano medio.
+
+**Aparcada el 2026-12-08** (el usuario). Matiz suyo antes de aparcarla: en el escalón hay **dos vigas**, porque todo forjado acaba en su viga. Una es la del borde del faldón, que sigue su plano; la otra, la de la losa horizontal, a nivel de planta. Con eso sobran LI6-b y LI6-d, y LI6-c pasa a ser «un borde con escalón sin su viga es error». Quedan abiertas tres preguntas:
+- cómo se sabe qué viga es de qué losa (automático por el lado o un campo en la viga);
+- si las dos vigas van atadas cuando se solapan en canto;
+- los extremos de la viga inclinada (el pilar partido a su cota, o apoyada en otra viga).
+
 ## 17. LI7, hecho (2026-12-15): las vigas que van con una rampa (un graderío)
 
 Pedido por el usuario para el graderío de un cine: tres rampas de la planta alta a la de debajo, con vigas y pilares dibujados bajo ellas. Hasta ahora la rampa se mallaba aparte (§9.1) y las vigas de su planta se quedaban horizontales, a la cota de la planta, sin unirse a ella: hacían falta barras auxiliares. No reabre LI6 (§16, aparcado): un escalón entre dos losas de la misma planta sigue igual.

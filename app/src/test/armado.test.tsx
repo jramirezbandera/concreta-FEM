@@ -269,6 +269,19 @@ describe("Fase AB · la armadura base y las zonas de refuerzo en el DOM", () => 
     expect(aplicar(p, { op: "obra", obra: { armado: { minimaReducidaCimentacion: "sí" as never } } }).ok).toBe(false);
   });
 
+  it("ZT: con las zapatas en el cálculo, el balasto y las medidas de una zapata sí reabren el proyecto; su parrilla, no", () => {
+    const par = { x: { diametro: 12, separacion: 200 }, y: { diametro: 12, separacion: 200 } };
+    const z = { B: 1.5, L: 1.5, h: 0.5, inferior: par };
+    const sin = proyectoBase({ zapatas: { P1: z } });
+    // Sin la opción, la zapata no entra en el cálculo
+    expect(soloFueraDelWorker(sin, proyectoBase({ zapatas: { P1: { ...z, B: 2 } } }))).toBe(true);
+    const con = proyectoBase({ cimentacionEnCalculo: { balasto: 20000 }, zapatas: { P1: z } });
+    expect(soloFueraDelWorker(sin, con)).toBe(false);
+    expect(soloFueraDelWorker(con, proyectoBase({ cimentacionEnCalculo: { balasto: 40000 }, zapatas: { P1: z } }))).toBe(false);
+    expect(soloFueraDelWorker(con, proyectoBase({ cimentacionEnCalculo: { balasto: 20000 }, zapatas: { P1: { ...z, h: 0.6 } } }))).toBe(false);
+    expect(soloFueraDelWorker(con, proyectoBase({ cimentacionEnCalculo: { balasto: 20000 }, zapatas: { P1: { ...z, inferior: { ...par, x: { diametro: 16, separacion: 150 } } } } }))).toBe(true);
+  });
+
   it("las plantillas DXF y las vistas guardadas tampoco reabren el proyecto (apagar una capa congelaba la app)", () => {
     const p = proyectoBase(undefined);
     const t = { nombre: "Planta", fichero: "planta.dxf", sha256: "0".repeat(64), unidades: "m" as const, plantas: [MODELO.plantas[0]!.id] };

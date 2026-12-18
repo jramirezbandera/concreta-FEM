@@ -305,8 +305,8 @@ export class Atendedor {
         // mientras se prepara la provisional (~4 s en el edificio objetivo) se compila al lado (~2 s),
         // y la cola de este worker no se para por él
         const q = s.q;
-        if (p.provisional && q && this.pesoAparte && !this.pesos.has(q) && s.proyecto.modelo.casos.some((c) => c.pesoPropio))
-          this.pesos.set(q, this.pesoAparte(s.proyecto.modelo, s.proyecto.opciones).catch(() => undefined));
+        if (p.provisional && q && this.pesoAparte && !this.pesos.has(q) && s.calculo.modelo.casos.some((c) => c.pesoPropio))
+          this.pesos.set(q, this.pesoAparte(s.calculo.modelo, s.calculo.opciones).catch(() => undefined));
         const aparte = !p.provisional && q ? this.pesos.get(q) : undefined;
         if (aparte) {
           const pesoCalculado = await aparte;

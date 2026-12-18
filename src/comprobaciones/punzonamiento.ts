@@ -7,6 +7,7 @@
  * Una losa sin armado no se da por comprobada: la resistencia a punzonamiento depende de su armadura
  * de flexión.
  */
+import { cimentacionDe, esGenerado } from "./enCalculo.ts";
 import type { Consultas, Respuesta } from "../compilador/consultas.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { DATOS_ARMADO, textoPunzonamiento, type ArmadoForjado, type ArmaduraPunzonamiento, type DatosArmado } from "./armado.ts";
@@ -148,8 +149,10 @@ function* demandasPorPilar(q: Consultas, ids: readonly string[] | undefined): Ge
 
 /** `comprobarPunzonamientos`, avisando tras cada pilar (`pasos.ts`). */
 export function* pasosPunzonamientos(q: Consultas, forjados: Record<string, ArmadoForjado> | undefined, armaduras: ArmadoPunzonamientos | undefined, datos: DatosArmado | undefined, op: OpcionesPunzonamiento = {}): Generator<Paso, Respuesta<ComprobacionPunzonamientos>> {
-  const d = yield* demandasPorPilar(q, op.ids);
-  if (!d.valido) return d;
+  const d0 = yield* demandasPorPilar(q, op.ids);
+  if (!d0.valido) return d0;
+  // Fase ZT: el pilar sobre su zapata, que va en el cálculo como una losa, se comprueba con la zapata
+  const d = cimentacionDe(q) ? { ...d0, valor: { ...d0.valor, demandas: d0.valor.demandas.filter((x) => !esGenerado(q, x.losa)), sinUnion: d0.valor.sinUnion.filter((x) => !esGenerado(q, x.losa)) } } : d0;
   const diagnosticos: Diagnostico[] = [...d.diagnosticos];
   const pilares: PunzonamientoComprobado[] = [];
   const resumen = { uniones: 0, cumplen: 0, noCumplen: 0, conArmadura: 0, sinArmadoLosa: 0, pendientes: 0, llamadas: 0 };

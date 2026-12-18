@@ -942,9 +942,11 @@ export class Consultas {
    * Fase CO2: como `vano`, con el vano partido en zonas por unas fracciones de su longitud (crecientes,
    * entre 0 y 1: [0,25; 0,75] da el cuarto junto a cada apoyo y el centro). De cada zona, los esfuerzos
    * en sus dos extremos y los máximos y mínimos dentro de ella, con el diagrama de la combinación
-   * hecho una vez por tramo. Sin fracciones, el vano entero (lo de `vano`).
+   * hecho una vez por tramo. Sin fracciones, el vano entero (lo de `vano`). Fase ZT: con `rango`
+   * ([desde, hasta], m a lo largo de la viga), ese trozo en lugar del vano entre caras (una viga de
+   * cimentación, entre las caras de sus zapatas).
    */
-  vanoZonas(id: string, i: number, factores: ArrayLike<number>, fracciones: readonly number[] = []): Respuesta<EsfuerzosVano[]> {
+  vanoZonas(id: string, i: number, factores: ArrayLike<number>, fracciones: readonly number[] = [], rango?: readonly [number, number]): Respuesta<EsfuerzosVano[]> {
     const r = this.viga(id);
     if (!r.valido) return r;
     const mal = this.factoresMal<EsfuerzosVano[]>(factores, id);
@@ -952,13 +954,14 @@ export class Consultas {
     const v = r.valor.vanos[i];
     if (!v) return this.no("consulta/no-existe", `La viga ${id} no tiene vano ${i} (tiene ${r.valor.vanos.length}).`, [id]);
     if (fracciones.some((x, k) => !(x > (k ? fracciones[k - 1]! : 0) && x < 1))) return this.no("consulta/fracciones", `Las fracciones de las zonas de un vano tienen que ser crecientes y estar entre 0 y 1 (${fracciones.join(", ")}).`, [id]);
+    const [va, vb] = rango ?? [v.desde, v.hasta];
     const ts = this.piezas()
       .tramos(id)
-      .filter((t) => t.s1 > v.desde + 1e-9 && t.s0 < v.hasta - 1e-9);
+      .filter((t) => t.s1 > va + 1e-9 && t.s0 < vb - 1e-9);
     if (!ts.length) return this.no("consulta/sin-tramo-flexible", `El vano ${i} de la viga ${id} cae entero en zonas rígidas.`, [id]);
     // Extremos: la cara, o el extremo del tramo flexible si la cara cae en una zona rígida
-    const desde = Math.max(v.desde, ts[0]!.s0);
-    const hasta = Math.min(v.hasta, ts[ts.length - 1]!.s1);
+    const desde = Math.max(va, ts[0]!.s0);
+    const hasta = Math.min(vb, ts[ts.length - 1]!.s1);
     const limites = [desde, ...fracciones.map((x) => desde + x * (hasta - desde)), hasta];
     // El diagrama de la combinación, una vez por tramo
     const hechos = new Map<number, DiagramaLeible>();
@@ -1412,8 +1415,12 @@ export class Consultas {
     const punto = (v: number): Vec3 => [this.modelo.nudos[v]!.x, this.modelo.nudos[v]!.y, this.modelo.nudos[v]!.z];
     // Los pilares que arrancan en ella (LC-c: base "ninguno" en su planta), con el nudo de su pie
     const enLosa = new Set([...cim.nudos, ...(cim.apoyos ?? [])]);
+    // (o los de su huella rígida, si es de esta losa: en una planta con varias, cada pilar, en la suya)
     const huella = new Map<string, number>();
-    this.mapeo.restricciones.forEach((r, i) => r.pilar && r.planta === lc.losa.planta && huella.set(r.pilar, this.modelo.restricciones![i]!.maestro));
+    this.mapeo.restricciones.forEach((r, i) => {
+      const x = this.modelo.restricciones![i]!;
+      if (r.pilar && r.planta === lc.losa.planta && x.esclavos.some((e) => enLosa.has(e))) huella.set(r.pilar, x.maestro);
+    });
     const pilares = this.ctx.pilares.flatMap((p) => {
       const v = this.mapeo.nudosPilar[`${p.id}@${lc.losa.planta}`];
       if (p.desde !== lc.losa.planta || (p.base ?? "empotrado") !== "ninguno" || v === undefined) return [];

@@ -26,6 +26,7 @@ import { Cabecera, Seccion } from "../componentes/comunes.tsx";
 import { useVisor } from "../contexto.ts";
 import { NumeroCampo, Segmentado } from "../dibujo/Plantilla.tsx";
 import { fmt, textoApp } from "../fmt.ts";
+import { balastoCalculo } from "../../../src/agente/cimentacionCalculo.ts";
 
 /** Las esquinas: los dos linderos contiguos de cada una. */
 const ESQUINAS: readonly [Lindero, Lindero][] = [
@@ -112,6 +113,8 @@ function FichaUna({ pilar, z, g, quitar, error, cambiar }: { pilar: string; z: Z
   const ed = proyecto.edicion!;
   const m = ed.proyecto.modelo;
   const obra = ed.proyecto.obra;
+  // ZT: con la cimentación en el cálculo, la zapata entra en él (si tiene sus tres medidas)
+  const k = balastoCalculo(ed.proyecto.armado);
   const tipo = tipoZapata(z);
   const ls = z.linderos ?? [];
   const nombre = (l: Lindero) => (g ? `${nombreLindero(g, l)} (${l})` : l);
@@ -137,7 +140,7 @@ function FichaUna({ pilar, z, g, quitar, error, cambiar }: { pilar: string; z: Z
   const incompletas = dims.B !== undefined || dims.L !== undefined || dims.h !== undefined;
   return (
     <div role="region" aria-label={`Zapata de ${pilar}`}>
-      <Cabecera icono={IcZapata} tipo="Zapata" titulo={`Zapata de ${pilar}`} detalle={g ? `En ${g.planta}, bajo ${pilar}. No entra en el cálculo: el pilar va empotrado en su base.` : `${pilar} no tiene una sección rectangular o circular en su base: su zapata no se comprueba.`} />
+      <Cabecera icono={IcZapata} tipo="Zapata" titulo={`Zapata de ${pilar}`} detalle={g ? `En ${g.planta}, bajo ${pilar}. ${k !== null ? `Con las zapatas en el cálculo (balasto ${fmt(k, 0)} kN/m³), entra en él sobre el terreno si tiene B, L y h: cambiar sus medidas pide recalcular.` : "No entra en el cálculo: el pilar va empotrado en su base."}` : `${pilar} no tiene una sección rectangular o circular en su base: su zapata no se comprueba.`} />
       <Seccion titulo="Posición" valor={tipo}>
         <div className="py-1">
           <Segmentado

@@ -88,7 +88,30 @@ export interface ArmadoProyecto {
    * de la medianera), su canto, su parrilla, cómo se equilibra (`reparto`) y sus vigas centradoras.
    */
   zapatasCorridas?: Record<string, ZapataCorrida>;
+  /**
+   * Fase ZT (`docs/fem3d/comprobaciones.md` §8.43): las zapatas aisladas y las vigas de cimentación,
+   * dentro del modelo de cálculo, sobre el terreno (Winkler). Cada zapata con sus dimensiones es una
+   * losa de cimentación de su planta (B × L, con sus linderos, del canto h) en la que se apoya su
+   * pilar; cada viga de cimentación con sección, una viga entre los pies de sus pilares que apoya en el
+   * terreno por su ancho, con el mismo balasto. Lo horizontal, coartado en las zapatas, como en la
+   * losa de cimentación. Con ella, las zapatas se comprueban con la presión que sale del cálculo y las
+   * vigas, con sus esfuerzos del modelo. Sin ella (lo de siempre), los pilares van empotrados y
+   * zapatas y vigas, fuera del modelo.
+   *
+   * El balasto, kN/m³, lo da siempre el ingeniero (no hay valor por defecto): sin él, la opción no se
+   * aplica y se avisa. `fem balastos` compara la presión de cada zapata con varios.
+   */
+  cimentacionEnCalculo?: CimentacionEnCalculo;
 }
+
+/** Fase ZT: la opción de meter la cimentación en el cálculo. */
+export interface CimentacionEnCalculo {
+  /** Módulo de balasto vertical del terreno, kN/m³ (de la placa de 30 × 30 corregido al tamaño de la zapata: lo decide el ingeniero). */
+  balasto?: number;
+}
+
+/** Fase ZT: el intervalo admisible del balasto de la cimentación en el cálculo, kN/m³ (el de `obra.terreno.balasto`). */
+export const BALASTO_CALCULO = [500, 1e6] as const;
 
 /** La base de una losa en una armadura (kN·m/m), o null si no hay. */
 export function baseDe(a: ArmadoProyecto | undefined, losa: string, armadura: Armadura): number | null {
@@ -197,6 +220,16 @@ export function comprobarArmado(a: ArmadoProyecto | undefined, m: ModeloFisico):
       if (!mat || mat.tipo !== "hormigon") r.push({ codigo: "armado/zapata-combinada", severidad: "error", mensaje: `La zapata combinada ${id} es de «${z.material}», que no es un hormigón del modelo.`, ids: [id, z.material] });
     }
   }
+  // Fase ZT: el balasto de la cimentación en el cálculo (sin él, se avisa al aplicarla: no es un error)
+  const ce = a.cimentacionEnCalculo as unknown;
+  if (ce !== undefined) {
+    if (!ce || typeof ce !== "object" || Array.isArray(ce)) r.push({ codigo: "armado/cimentacion-calculo", severidad: "error", mensaje: "La cimentación en el cálculo (cimentacionEnCalculo) tiene que ser { balasto } (kN/m³)." });
+    else {
+      const k = (ce as Record<string, unknown>).balasto;
+      if (k !== undefined && !(typeof k === "number" && Number.isFinite(k) && k >= BALASTO_CALCULO[0] && k <= BALASTO_CALCULO[1]))
+        r.push({ codigo: "armado/cimentacion-calculo", severidad: "error", mensaje: `El balasto de la cimentación en el cálculo tiene que ser un número entre ${BALASTO_CALCULO[0]} y ${BALASTO_CALCULO[1]} kN/m³, y es ${String(k)}.` });
+    }
+  }
   const pares = new Set<string>();
   for (const [id, v] of Object.entries(a.vigasCimentacion ?? {})) {
     for (const e of erroresVigaCimentacion(v)) r.push({ codigo: "armado/viga-cimentacion", severidad: "error", mensaje: `La viga de cimentación ${id} no vale: ${e}.`, ids: [id] });
@@ -303,6 +336,7 @@ export function limpiarArmado(a: ArmadoProyecto | undefined): ArmadoProyecto | u
   const zapatasCorridas: Record<string, ZapataCorrida> = {};
   for (const id of Object.keys(a.zapatasCorridas ?? {}).sort()) zapatasCorridas[id] = a.zapatasCorridas![id]!;
   const r: ArmadoProyecto = {
+    ...(a.cimentacionEnCalculo ? { cimentacionEnCalculo: a.cimentacionEnCalculo } : {}),
     ...(base ? { base } : {}),
     ...(Object.keys(losas).length ? { losas } : {}),
     ...(Object.keys(pilares).length ? { pilares } : {}),

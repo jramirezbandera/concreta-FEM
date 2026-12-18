@@ -15,9 +15,14 @@
  * - **La malla (LC-e):** h = min(tamanoMalla, l/n) en la planta de la losa, con l = (D/k)^¼.
  * - **Los pilares y muros sin `base` escrita** que arrancan en la losa se apoyan en ella (LC-c,
  *   `resolverCimentacion`): base "ninguno", unidos por su huella (C2-d) o sus nudos (C3-f).
+ * - **Fase ZT: las vigas sobre el terreno** (`Viga.cimentacion`): un muelle vertical en cada nudo de su
+ *   eje, k·b por la parte de la longitud de sus barras que cae fuera de las losas de cimentación de su
+ *   planta, repartida con las funciones de forma lineales de la barra (∫ k·b·N ds, exacto en la fuerza
+ *   y en su momento). Dentro de una losa de cimentación ya la apoya la losa (LC-g). Lo horizontal no se
+ *   coarta en ellas.
  */
 import type { Diagnosticos } from "../motor/diagnosticos.ts";
-import { MALLA_CIMENTACION, type Losa, type ModeloFisico, type Vec2 } from "./fisico.ts";
+import { MALLA_CIMENTACION, type Losa, type Material, type ModeloFisico, type Seccion, type Vec2, type Viga } from "./fisico.ts";
 import type { Losas } from "./losas.ts";
 import type { Piezas } from "./piezas.ts";
 import { distanciaABorde, puntoEnPoligono } from "./poligonos.ts";
@@ -45,6 +50,19 @@ export function cimentacionNoValida(l: Losa): string | null {
     return 'lo horizontal de la cimentación tiene que ser "coartado" o { kh } con kh > 0 (kN/m³)';
   if (o.tensionAdmisible !== undefined && !pos(o.tensionAdmisible)) return "la tensión admisible de la cimentación tiene que ser un número > 0 (kN/m²)";
   if (l.reticular !== undefined) return "una losa de cimentación tiene que ser maciza (sin reticular)";
+  return null;
+}
+
+/** Fase ZT: el error del campo `cimentacion` de una viga (con su sección y su material), o null. */
+export function cimentacionVigaNoValida(v: Viga, s: Seccion | undefined, m: Material | undefined): string | null {
+  const c = v.cimentacion as unknown;
+  if (c === undefined) return null;
+  if (typeof c !== "object" || c === null || Array.isArray(c) || Object.keys(c).some((k) => k !== "balasto")) return "el terreno de la viga (cimentacion) tiene que ser { balasto }";
+  const k = (c as Record<string, unknown>).balasto;
+  if (!(typeof k === "number" && Number.isFinite(k) && k > 0)) return "el balasto de la viga tiene que ser un número > 0 (kN/m³)";
+  if (s && s.forma !== "rectangular") return "una viga sobre el terreno (cimentacion) tiene que tener una sección rectangular: apoya por su ancho b";
+  if (m && m.tipo !== "hormigon") return "una viga sobre el terreno (cimentacion) tiene que ser de hormigón";
+  if (v.nivel === "rampa") return "una viga sobre el terreno (cimentacion) no puede ir con una rampa";
   return null;
 }
 
@@ -191,9 +209,16 @@ export interface CimentacionL {
  * Los muelles de las losas de cimentación (por nudo de la topología: [kx, ky, kz]) y lo que apoya
  * cada losa. Con lo horizontal coartado, añade los apoyos a `piezas.apoyos`.
  */
-export function construirCimentacion(ctx: Contexto, topo: Topologia, losas: Losas, piezas: Piezas): { muelles: Map<number, [number, number, number]>; porLosa: CimentacionL[] } {
+export function construirCimentacion(ctx: Contexto, topo: Topologia, losas: Losas, piezas: Piezas): { muelles: Map<number, [number, number, number]>; porLosa: CimentacionL[]; porViga: CimentacionV[] } {
   const muelles = new Map<number, [number, number, number]>();
   const porLosa: CimentacionL[] = [];
+  const porViga = terrenoVigas(ctx, topo, piezas);
+  for (const x of porViga)
+    for (const [n, l] of [...x.longitudes].sort((p, q) => p[0] - q[0])) {
+      const m = muelles.get(n) ?? [0, 0, 0];
+      m[2] += x.balasto * x.b * l;
+      muelles.set(n, m);
+    }
   const de = new Map<number, CimentacionL>();
   ctx.losas.forEach((l, i) => {
     if (l.losa.cimentacion === undefined) return;
@@ -201,7 +226,7 @@ export function construirCimentacion(ctx: Contexto, topo: Topologia, losas: Losa
     de.set(i, x);
     porLosa.push(x);
   });
-  if (!porLosa.length) return { muelles, porLosa };
+  if (!porLosa.length) return { muelles, porLosa, porViga };
   const sumar = (x: CimentacionL, n: number, a: number) => x.areas.set(n, (x.areas.get(n) ?? 0) + a);
   // 1. Las láminas: ∫ Nₐ dA = j0 + (j1·ξₐ + j2·ηₐ)/3 (la de la carga de superficie del motor)
   const XI = [-1, 1, 1, -1];
@@ -265,7 +290,87 @@ export function construirCimentacion(ctx: Contexto, topo: Topologia, losas: Losa
       x.apoyados.add(r);
     }
   }
-  return { muelles, porLosa };
+  return { muelles, porLosa, porViga };
+}
+
+/** Fase ZT: lo que una viga apoya en el terreno: por nudo (de la topología), la longitud tributaria (∫ N ds). */
+export interface CimentacionV {
+  viga: string;
+  balasto: number;
+  /** El ancho de la viga, m. */
+  b: number;
+  longitudes: Map<number, number>;
+}
+
+/**
+ * Fase ZT: la longitud tributaria del terreno de cada nudo de las vigas con `cimentacion`: por cada barra
+ * de la viga (de nudo a nudo), los trozos fuera de las losas de cimentación de su planta, con ∫ (1 − t)
+ * y ∫ t de su longitud a sus dos nudos.
+ */
+function terrenoVigas(ctx: Contexto, topo: Topologia, piezas: Piezas): CimentacionV[] {
+  const r: CimentacionV[] = [];
+  const conTerreno = ctx.vigas.filter((v) => v.cimentacion !== undefined);
+  if (!conTerreno.length) return r;
+  const barrasDe = new Map<string, Piezas["barras"]>();
+  for (const b of piezas.barras) if (b.tipo === "viga" && !b.auxiliar) barrasDe.set(b.pieza, [...(barrasDe.get(b.pieza) ?? []), b]);
+  for (const v of conTerreno) {
+    const k = ctx.planta.get(v.planta)!;
+    const losasPlanta = ctx.losas.filter((l) => l.losa.cimentacion !== undefined && ctx.planta.get(l.losa.planta) === k).map((l) => l.losa);
+    const x: CimentacionV = { viga: v.id, balasto: v.cimentacion!.balasto, b: ctx.secciones.get(v.seccion)!.alma, longitudes: new Map() };
+    const sumar = (n: number, l: number) => l > 0 && x.longitudes.set(n, (x.longitudes.get(n) ?? 0) + l);
+    for (const b of barrasDe.get(v.id) ?? []) {
+      const [P, Q] = [topo.nudos[b.i]!, topo.nudos[b.j]!];
+      const L = Math.hypot(Q.x - P.x, Q.y - P.y);
+      if (!(L > 0)) continue;
+      // Los cortes del segmento con los bordes de las losas (contornos y huecos), en t ∈ (0, 1)
+      const ts = [0, 1];
+      for (const l of losasPlanta)
+        for (const c of [l.contorno, ...(l.huecos ?? [])])
+          for (let i = 0; i < c.length; i++) {
+            const [A, B] = [c[i]!, c[(i + 1) % c.length]!];
+            const t = corte([P.x, P.y], [Q.x, Q.y], A, B);
+            if (t !== null && t > 1e-12 && t < 1 - 1e-12) ts.push(t);
+          }
+      ts.sort((a, b) => a - b);
+      let [ai, aj] = [0, 0];
+      for (let i = 0; i + 1 < ts.length; i++) {
+        const [t0, t1] = [ts[i]!, ts[i + 1]!];
+        if (!(t1 - t0 > 1e-12)) continue;
+        const tm = (t0 + t1) / 2;
+        const m: Vec2 = [P.x + tm * (Q.x - P.x), P.y + tm * (Q.y - P.y)];
+        if (losasPlanta.some((l) => enLosa(m, l, 0))) continue;
+        // ∫ (1 − t) L dt y ∫ t L dt en [t0, t1]
+        aj += (L * (t1 * t1 - t0 * t0)) / 2;
+        ai += L * (t1 - t0) - (L * (t1 * t1 - t0 * t0)) / 2;
+      }
+      sumar(b.i, ai);
+      sumar(b.j, aj);
+    }
+    r.push(x);
+  }
+  return r;
+}
+
+/** El parámetro t del corte del segmento PQ con el segmento AB, o null si no se cortan (o son paralelos). */
+function corte(P: Vec2, Q: Vec2, A: Vec2, B: Vec2): number | null {
+  const [dx, dy] = [Q[0] - P[0], Q[1] - P[1]];
+  const [ex, ey] = [B[0] - A[0], B[1] - A[1]];
+  const den = dx * ey - dy * ex;
+  if (Math.abs(den) < 1e-14) return null;
+  const [wx, wy] = [A[0] - P[0], A[1] - P[1]];
+  const t = (wx * ey - wy * ex) / den;
+  const u = (wx * dy - wy * dx) / den;
+  return u >= -1e-12 && u <= 1 + 1e-12 ? t : null;
+}
+
+/** Fase ZT: la hipótesis de las vigas sobre el terreno, o null sin ellas. */
+export function hipotesisTerrenoVigas(porViga: readonly CimentacionV[]): string | null {
+  if (!porViga.length) return null;
+  const partes = porViga.map((x) => {
+    const L = [...x.longitudes.values()].reduce((s, a) => s + a, 0);
+    return `${x.viga} (balasto ${coma(x.balasto, 0)} kN/m³, ancho ${coma(x.b)} m, ${coma(L)} m sobre el terreno)`;
+  });
+  return `Vigas sobre el terreno (ZT, Winkler): ${partes.join("; ")}. Cada nudo de su eje lleva un muelle vertical k·b por su longitud tributaria fuera de las losas de cimentación (dentro, las apoya la losa); lo horizontal no se coarta en ellas. El cálculo es lineal: un muelle en tracción no se quita.`;
 }
 
 /** La hipótesis de las losas de cimentación, o null sin ellas. */

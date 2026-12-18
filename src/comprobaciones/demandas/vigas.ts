@@ -181,7 +181,16 @@ export function sobreCimentacion(q: Consultas, id: string, desde: number, hasta:
   return losa;
 }
 
-function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Situacion[]): Respuesta<DemandasViga> {
+/**
+ * Fase ZT: las demandas de una viga de cimentación que está en el modelo (sobre el terreno), entre las
+ * caras de sus zapatas ([desde, hasta], m a lo largo de la viga): un solo vano, en tres zonas, sin
+ * momento de empotramiento ni flecha (va sobre el terreno).
+ */
+export function demandasTramoViga(q: Consultas, id: string, desde: number, hasta: number, situaciones: readonly Situacion[] = SITUACIONES_ELU): Respuesta<DemandasViga> {
+  return calcularDemandasViga(q, id, situaciones, [desde, hasta]);
+}
+
+function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Situacion[], rango?: readonly [number, number]): Respuesta<DemandasViga> {
   const viga = q.fisico.vigas?.find((v) => v.id === id);
   if (!viga) return error("consulta/no-existe", `La viga «${id}» no existe en el modelo.`, [id]);
   const v = q.viga(id);
@@ -203,6 +212,8 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
   const vanos: DemandasVano[] = [];
   vano: for (let i = 0; i < v.valor.vanos.length; i++) {
     const va = v.valor.vanos[i]!;
+    // Fase ZT: sólo el vano en el que cae el trozo pedido
+    if (rango && (vanos.length > 0 || !(rango[0] < va.hasta - 1e-9 && rango[1] > va.desde + 1e-9))) continue;
     // ─── Los extremos de cada zona ─────────────────────────────────────────────────────────────
     const zonas: DemandasZona[] = [];
     type Parcial = { positivo?: ExtremoViga; negativo?: ExtremoViga; cortante?: ExtremoViga; torsion?: ExtremoViga; cpPositivo?: ExtremoViga; cpNegativo?: ExtremoViga; desde: number; hasta: number };
@@ -214,7 +225,7 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
     };
     for (let kc = 0; kc < elu.valor.factores.length; kc++) {
       const f = elu.valor.factores[kc]!;
-      const z = q.vanoZonas(id, i, f, FRACCIONES_ZONAS);
+      const z = q.vanoZonas(id, i, f, FRACCIONES_ZONAS, rango);
       if (!z.valido) {
         // Un vano entero dentro de las zonas rígidas de sus apoyos (dos pilares muy juntos) no tiene nada que comprobar
         if (z.diagnosticos.some((x) => x.codigo === "consulta/sin-tramo-flexible")) {
@@ -245,7 +256,7 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
     }
     for (let kc = 0; cp && kc < cp.factores.length; kc++) {
       const f = cp.factores[kc]!;
-      const z = q.vanoZonas(id, i, f, FRACCIONES_ZONAS);
+      const z = q.vanoZonas(id, i, f, FRACCIONES_ZONAS, rango);
       if (!z.valido) return z;
       const comb = cp.nombres[kc]!;
       const sismo = !q.sup.esLineal(f);
@@ -260,7 +271,7 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
     // ─── El momento de empotramiento perfecto en las caras con continuidad (CO2-j) ─────────────
     const empotramiento: [ExtremoViga | null, ExtremoViga | null] = [null, null];
     // Sólo entre dos apoyos: en un voladizo el momento del apoyo es el de la estática
-    const sigue: [boolean, boolean] = va.apoyoInicio && va.apoyoFin ? continuidad(q, id, i) : [false, false];
+    const sigue: [boolean, boolean] = !rango && va.apoyoInicio && va.apoyoFin ? continuidad(q, id, i) : [false, false];
     if (sigue[0] || sigue[1]) {
       const todos = q.esfuerzosPiezas.tramos(id);
       const suyos = todos.filter((t) => t.s1 > va.desde + 1e-9 && t.s0 < va.hasta - 1e-9).sort((a, b) => a.s0 - b.s0);
@@ -302,8 +313,10 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
     let sinFlecha: string | undefined;
     const voladizo = !va.apoyoInicio && !va.apoyoFin ? undefined : !va.apoyoInicio ? ("inicio" as const) : !va.apoyoFin ? ("fin" as const) : null;
     const L = va.hasta - va.desde;
-    const cimentacion = sobreCimentacion(q, id, va.desde, va.hasta);
-    if (cimentacion) {
+    const cimentacion = rango ? null : sobreCimentacion(q, id, va.desde, va.hasta);
+    if (rango) {
+      // Fase ZT: va sobre el terreno, entre sus zapatas: ni flecha ni pendiente
+    } else if (cimentacion) {
       // Sobre el terreno: ni flecha ni pendiente
     } else if (voladizo === undefined) sinFlecha = "la viga no tiene apoyos (pilares, muros, apoyos u otras vigas en sus extremos): su flecha no se comprueba";
     else if (!cp || !car) sinFlecha = "sin combinaciones de ELS (casos sin su acción) no hay flecha";
@@ -342,8 +355,8 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
     }
     vanos.push({
       indice: i,
-      desde: va.desde,
-      hasta: va.hasta,
+      desde: rango ? (zonas[0]?.desde ?? rango[0]) : va.desde,
+      hasta: rango ? (zonas[zonas.length - 1]?.hasta ?? rango[1]) : va.hasta,
       apoyos: [va.apoyoInicio?.objeto ?? null, va.apoyoFin?.objeto ?? null],
       torsionEquilibrio: va.torsionEquilibrio,
       zonas,

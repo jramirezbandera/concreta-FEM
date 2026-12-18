@@ -37,6 +37,8 @@ import { armado3D, puntoArmado, tramosPlanta, type Armado3D, type FueraArmado, t
 import { casosSueltos, propositoCampo, UNIDADES_CAMPO, type Envolvente, type EsfuerzoPlanta } from "../agente/render/resultados.ts";
 import { desempaquetarResultados, empaquetarResultados, type CabeceraResultados } from "../agente/resultados.ts";
 import { sensatezPrevia } from "../agente/sensatez.ts";
+import { diagnosticoAjeno, modeloCalculo, type CimentacionModelo } from "../agente/cimentacionCalculo.ts";
+import { conCimentacion } from "../comprobaciones/enCalculo.ts";
 import { SITUACIONES, type Situacion } from "../combinaciones/generador.ts";
 import { compilar, huellaSinCompilar, type ResultadoCompilacion } from "../compilador/compilar.ts";
 import { Consultas } from "../compilador/consultas.ts";
@@ -314,7 +316,10 @@ export interface EstadoSesion {
   /** I3: las vistas guardadas en el proyecto. */
   vistas: VistaGuardada[];
   /** LC2: las losas de cimentación del modelo, con su planta (sin ellas, vacío): Resultados · Losas da su σ del terreno. */
-  cimentacion: { losa: string; planta: string }[];
+  /** Las losas de cimentación del cálculo; ZT: con `zapata`, la de la zapata de ese pilar (la cimentación en el cálculo). */
+  cimentacion: { losa: string; planta: string; zapata?: string }[];
+  /** ZT: la cimentación en el cálculo, si va (las zapatas y sus vigas, sobre el terreno con este balasto). */
+  cimentacionEnCalculo?: { balasto: number; zapatas: number; vigas: number };
 }
 
 export type Apertura = { valido: true; sesion: Sesion } | { valido: false; diagnosticos: Diagnostico[] };
@@ -359,7 +364,18 @@ function cuentaPorPlanta(p: Proyecto, diagnosticos: readonly Diagnostico[]): Map
 }
 
 export class Sesion {
+  /** El proyecto del fichero: el que se dibuja (el modelo físico) y el que edita la app. */
   readonly proyecto: Proyecto;
+  /**
+   * ZT: el que se compila, se calcula y se consulta. Con la cimentación en el cálculo
+   * (`armado.cimentacionEnCalculo`), su modelo lleva además las zapatas y las vigas de cimentación
+   * (`modeloCalculo`, lo mismo que la CLI); sin ella, es `proyecto`.
+   */
+  readonly calculo: Proyecto;
+  /** ZT: lo que la cimentación en el cálculo ha metido en el modelo (null sin ella). */
+  readonly cimentacion: CimentacionModelo | null;
+  /** ZT: sus avisos (lo que no entra, la falta del balasto) y su hipótesis. */
+  private readonly avisosCalculo: Diagnostico[];
   /**
    * Los datos de armado de la obra (`obra.armado`: acero, recubrimiento, exposición, la armadura mínima
    * reducida…). No entran en la huella ni en el cálculo: como el armado, la app los manda con cada
@@ -389,9 +405,15 @@ export class Sesion {
 
   private constructor(proyecto: Proyecto, motor: string, diferir: boolean) {
     this.proyecto = proyecto;
+    const mc = modeloCalculo(proyecto);
+    this.calculo = mc.modelo === proyecto.modelo ? proyecto : { ...proyecto, modelo: mc.modelo };
+    this.cimentacion = mc.cimentacion;
+    this.avisosCalculo = mc.diagnosticos;
     this.datosArmado = proyecto.obra?.armado;
     this.motor = motor;
-    this.previa = sensatezPrevia(proyecto.modelo, proyecto.opciones).flatMap((x) => x.avisos);
+    this.previa = sensatezPrevia(this.calculo.modelo, proyecto.opciones)
+      .flatMap((x) => x.avisos)
+      .filter((d) => !diagnosticoAjeno(d, this.cimentacion));
     if (!diferir) this.compilar();
   }
 
@@ -408,9 +430,11 @@ export class Sesion {
   /** Compila, si no lo ha hecho ya. */
   compilar(): ResultadoCompilacion {
     if (this.comp) return this.comp;
-    const c = compilar(this.proyecto.modelo, this.proyecto.opciones);
+    const c0 = compilar(this.calculo.modelo, this.calculo.opciones);
+    // ZT: sin los avisos de lo que la cimentación ha metido que no dicen nada (el pp nulo de las zapatas)
+    const c = this.cimentacion ? { ...c0, diagnosticos: c0.diagnosticos.filter((d) => !diagnosticoAjeno(d, this.cimentacion)) } : c0;
     if (c.valido) {
-      const r = resumen(this.proyecto, c);
+      const r = resumen(this.calculo, c);
       this.res = r.valido ? r.valor : null;
     }
     this.comp = c;
@@ -429,7 +453,7 @@ export class Sesion {
 
   /** La de la compilación; sin compilar, la que dará (`huellaSinCompilar`). */
   get huella(): string {
-    return this.comp ? this.comp.huella : (this.huellaC ??= huellaSinCompilar(this.proyecto.modelo, this.proyecto.opciones));
+    return this.comp ? this.comp.huella : (this.huellaC ??= huellaSinCompilar(this.calculo.modelo, this.calculo.opciones));
   }
 
   get compilado(): Compilado | null {
@@ -446,7 +470,7 @@ export class Sesion {
 
   /** Las consultas de C5 sobre el cálculo (null sin resultados). */
   get q(): Consultas | null {
-    if (!this.qC && this.casosR && this.compilacion.valido) this.qC = new Consultas(this.proyecto.modelo, this.compilacion, this.casosR, this.proyecto.opciones, this.modalR);
+    if (!this.qC && this.casosR && this.compilacion.valido) this.qC = conCimentacion(new Consultas(this.calculo.modelo, this.compilacion, this.casosR, this.calculo.opciones, this.modalR), this.cimentacion);
     return this.qC;
   }
 
@@ -467,7 +491,7 @@ export class Sesion {
 
   /** Todos los diagnósticos que se enseñan: compilación, sensatez previa y cálculo. */
   get diagnosticos(): Diagnostico[] {
-    return ordenSeveridad([...this.compilacion.diagnosticos, ...this.previaMostrada, ...(this.cabecera?.diagnosticos ?? [])]);
+    return ordenSeveridad([...this.avisosCalculo, ...this.compilacion.diagnosticos, ...this.previaMostrada, ...(this.cabecera?.diagnosticos ?? [])]);
   }
 
   /**
@@ -507,14 +531,15 @@ export class Sesion {
       sha256Resultados: this.shaR,
       ejes: this.ejesEstado(),
       vistas: this.proyecto.vistas ?? [],
-      cimentacion: (this.proyecto.modelo.losas ?? []).filter((l) => l.cimentacion).map((l) => ({ losa: l.id, planta: l.planta })),
+      cimentacion: this.losasCimentacion(),
+      ...this.cimentacionEstado(),
     };
   }
 
   private estadoSinCompilar(): EstadoSesion {
     const f = this.proyecto.modelo;
     const cotas = cotasPlantas(f.plantas);
-    const diagnosticos = ordenSeveridad(this.previaMostrada);
+    const diagnosticos = ordenSeveridad([...this.avisosCalculo, ...this.previaMostrada]);
     const cuenta = cuentaPorPlanta(this.proyecto, diagnosticos);
     return {
       huella: this.huella,
@@ -535,8 +560,20 @@ export class Sesion {
       sha256Resultados: null,
       ejes: this.ejesEstado(),
       vistas: this.proyecto.vistas ?? [],
-      cimentacion: (this.proyecto.modelo.losas ?? []).filter((l) => l.cimentacion).map((l) => ({ losa: l.id, planta: l.planta })),
+      cimentacion: this.losasCimentacion(),
+      ...this.cimentacionEstado(),
     };
+  }
+
+  /** Las losas de cimentación del cálculo (ZT: con las zapatas que van en él, `zapata` su pilar). */
+  private losasCimentacion(): EstadoSesion["cimentacion"] {
+    const pilarDe = new Map([...(this.cimentacion?.zapatas ?? [])].map(([pilar, losa]) => [losa, pilar]));
+    return (this.calculo.modelo.losas ?? []).filter((l) => l.cimentacion).map((l) => ({ losa: l.id, planta: l.planta, ...(pilarDe.has(l.id) ? { zapata: pilarDe.get(l.id)! } : {}) }));
+  }
+
+  private cimentacionEstado(): Pick<EstadoSesion, "cimentacionEnCalculo"> {
+    const c = this.cimentacion;
+    return c ? { cimentacionEnCalculo: { balasto: c.balasto, zapatas: c.zapatas.size, vigas: c.vigas.size } } : {};
   }
 
   private ejesEstado(): EstadoSesion["ejes"] {
@@ -1101,7 +1138,9 @@ export class Sesion {
   /** Los objetos del proyecto de unos tipos (`TipoElegible`), como predicado; sin tipos, todos. */
   private admite(elegibles: readonly TipoElegible[] | undefined): ((objeto: string) => boolean) | undefined {
     if (!elegibles?.length) return undefined;
-    const m = this.proyecto.modelo;
+    // ZT: con lo que la cimentación en el cálculo añade (las vigas C-… y las losas Z-…), que se dibujan
+    // en las vistas de resultados (en las del modelo no están, y no se eligen)
+    const m = this.calculo.modelo;
     const ids = new Set<string>();
     const losas = new Set<string>();
     const vigasCimentacion = elegibles.includes("vigaCimentacion");

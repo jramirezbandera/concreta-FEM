@@ -16,6 +16,9 @@ import { comprobarObra } from "../src/agente/obra.ts";
 import { conjuntoCombinaciones, seleccionPorDefecto, type ConjuntoCombinaciones, type Proposito, type Seleccion } from "../src/agente/combinaciones.ts";
 import { consultar, CONSULTAS, resumen, TOP_POR_DEFECTO, type OpcionesConsulta } from "../src/agente/consultas.ts";
 import { leerProyecto, VERSION_ESQUEMA, type Proyecto } from "../src/agente/proyecto.ts";
+import { balastoCalculo, diagnosticoAjeno, modeloCalculo, type CimentacionModelo } from "../src/agente/cimentacionCalculo.ts";
+import { BALASTO_CALCULO } from "../src/agente/armaduraBase.ts";
+import { conCimentacion } from "../src/comprobaciones/enCalculo.ts";
 import { desempaquetarResultados, empaquetarResultados, type CabeceraResultados } from "../src/agente/resultados.ts";
 import { revisar, type Revision } from "../src/agente/revision.ts";
 import { comprobacionesInforme, obraZapatasDeObra } from "../src/visor/comprobaciones.ts";
@@ -79,7 +82,7 @@ export interface Argumentos {
   banderas: Map<string, string[]>;
 }
 
-const BANDERAS_CON_VALOR = new Set(["modelo", "situacion", "combinacion", "caso", "planta", "tipo", "top", "objeto", "losa", "muro", "cifras", "vista", "escala", "armadura", "envolvente", "salida", "capa-pilares", "capa-losas", "capa-ejes", "unidades", "planta-losas", "material", "espesor", "lado-maximo", "nombre", "tolerancia", "ancho", "canto"]);
+const BANDERAS_CON_VALOR = new Set(["modelo", "situacion", "combinacion", "caso", "planta", "tipo", "top", "objeto", "losa", "muro", "cifras", "vista", "escala", "armadura", "envolvente", "salida", "capa-pilares", "capa-losas", "capa-ejes", "unidades", "planta-losas", "material", "espesor", "lado-maximo", "nombre", "tolerancia", "ancho", "canto", "balastos"]);
 const BANDERAS_SIN_VALOR = new Set(["exacto", "casos", "recalcular", "todos", "estaciones", "ayuda", "escribir"]);
 
 export function analizarArgumentos(argv: readonly string[]): Argumentos | { error: string } {
@@ -139,6 +142,10 @@ const AYUDA = `fem — Concreta FEM 3D desde la línea de órdenes (docs/fem3d/a
       canto y parrillas, con su posición del proyecto; las aisladas que se pisan con sus pilares alineados, unidas en una combinada):
       lo primero de las tablas con lo que no falla ninguna comprobación; sólo propone:
       con --escribir, lo guarda en armado.* y reescribe el proyecto (deja el de antes en <proyecto>.json.bak)
+  fem balastos <proyecto.json> [pilar…] --balastos 20000,40000 [--recalcular]
+      la cimentación en el cálculo (armado.cimentacionEnCalculo) con cada balasto (kN/m³) frente a los pilares empotrados de siempre:
+      por zapata, qb (la del área equivalente) y la máxima de su comprobación y la mayor de los muelles del modelo, y cuánto cambian; y por viga de
+      cimentación, si cumple y su aprovechamiento. Sin --balastos, el del proyecto (no hay valor por defecto). No escribe el proyecto: guarda los resultados de cada variante en .fem/, sin borrar los del proyecto
   fem perfil <perfil | serie> [--material S275] [--top N]
       un perfil de acero del catálogo («HEB 200», «SHS 100x5», «CHS 139.7x5», «2UPN 200», «L 80x8») como sección del modelo, lista para
       copiarla en «secciones»; con una serie o el principio de un nombre («IPE», «RHS 200»), los que hay; no lleva proyecto
@@ -191,7 +198,31 @@ const hayErrores = (ds: readonly Diagnostico[]) => ds.some((d) => d.severidad ==
 
 // ─── Proyecto, compilación y resultados ────────────────────────────────────────────────────────
 
-type Leido = { ruta: string; proyecto: Proyecto } | Salida;
+/**
+ * Un proyecto leído: el del fichero (`proyecto`, el que se escribe) y el que se calcula (`calculo`:
+ * fase ZT, con la cimentación en el cálculo si el proyecto la pide; si no, el mismo objeto).
+ */
+interface ProyectoLeido {
+  ruta: string;
+  proyecto: Proyecto;
+  calculo: Proyecto;
+  cimentacion: CimentacionModelo | null;
+  /** Los avisos de la cimentación en el cálculo. */
+  avisos: Diagnostico[];
+}
+type Leido = ProyectoLeido | Salida;
+
+/** Fase ZT: el proyecto que se calcula, con la cimentación en el cálculo si la pide (o con otro balasto: `fem balastos`). */
+function conCalculo(ruta: string, proyecto: Proyecto, balasto?: number | null): ProyectoLeido {
+  const mc = modeloCalculo(proyecto, balasto);
+  return { ruta, proyecto, calculo: mc.cimentacion ? { ...proyecto, modelo: mc.modelo } : proyecto, cimentacion: mc.cimentacion, avisos: mc.diagnosticos };
+}
+
+/** Los diagnósticos de la compilación del proyecto que se calcula, con los de la cimentación en el cálculo (sin los que no dicen nada). */
+const diagnosticosCalculo = (l: ProyectoLeido, ds: readonly Diagnostico[]): Diagnostico[] => [...l.avisos, ...ds.filter((d) => !diagnosticoAjeno(d, l.cimentacion))];
+
+/** Las consultas del cálculo, con la cimentación que lleva su modelo. */
+const consultasDe = (l: ProyectoLeido, r: Calculado): Consultas => conCimentacion(new Consultas(l.calculo.modelo, r.compilacion, r.casos, l.calculo.opciones, r.modal), l.cimentacion);
 
 function leer(orden: string, ruta: string | undefined): Leido {
   if (!ruta) return { codigo: CODIGO.uso, json: { orden, ok: false, diagnosticos: [{ codigo: "cli/sin-proyecto", severidad: "error", mensaje: `fem ${orden} necesita la ruta del proyecto.json.` }] } };
@@ -202,7 +233,7 @@ function leer(orden: string, ruta: string | undefined): Leido {
     const roto = r.diagnosticos.some((d) => d.codigo === "proyecto/json");
     return { codigo: roto ? CODIGO.uso : CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos(r.diagnosticos) } };
   }
-  return { ruta: abs, proyecto: r.proyecto };
+  return conCalculo(abs, r.proyecto);
 }
 
 const huellaMotor = (() => {
@@ -235,9 +266,11 @@ interface Calculado {
 }
 
 /** Compila y calcula, o reutiliza los resultados guardados de la misma huella. */
-async function calculado(orden: string, ruta: string, p: Proyecto, recalcular: boolean): Promise<Calculado | Salida> {
+async function calculado(orden: string, l: ProyectoLeido, recalcular: boolean, proteger?: ReadonlySet<string>): Promise<Calculado | Salida> {
+  const { ruta, calculo: p } = l;
   const t0 = performance.now();
-  const c = compilar(p.modelo, p.opciones);
+  const c0 = compilar(p.modelo, p.opciones);
+  const c = { ...c0, diagnosticos: diagnosticosCalculo(l, c0.diagnosticos) } as typeof c0;
   const tCompilar = (performance.now() - t0) / 1000;
   if (!c.valido) return { codigo: CODIGO.errores, json: { orden, ok: false, huella: c.huella, ...listaDiagnosticos(c.diagnosticos) } };
   const carpeta = carpetaResultados(ruta, c.huella);
@@ -261,11 +294,12 @@ async function calculado(orden: string, ruta: string, p: Proyecto, recalcular: b
   const diags = traducirDiagnosticos(r.diagnosticos, c.modelo, c.mapeo);
   if (!r.valido) return { codigo: CODIGO.errores, json: { orden, ok: false, huella: c.huella, ...listaDiagnosticos([...c.diagnosticos, ...diags]) } };
   const { cabecera, bytes } = empaquetarResultados(c.huella, c.modelo, r.casos, r.estadisticas, diags, r.modal);
-  guardar(carpeta, { ...cabecera, motor: huellaMotor(), sha256: sha256Bytes(bytes) }, bytes);
+  guardar(carpeta, { ...cabecera, motor: huellaMotor(), sha256: sha256Bytes(bytes) }, bytes, proteger);
   return { compilacion: c, casos: r.casos, ...(r.modal ? { modal: r.modal } : {}), cabecera, reutilizados: false, tiempos: { compilar: tCompilar, calcular: tCalcular } };
 }
 
-function guardar(carpeta: string, cabecera: object, bytes: Uint8Array): void {
+/** `proteger`: carpetas que no se borran (`fem balastos`: las de sus variantes y la del proyecto). */
+function guardar(carpeta: string, cabecera: object, bytes: Uint8Array, proteger?: ReadonlySet<string>): void {
   mkdirSync(carpeta, { recursive: true });
   const tmp = `${carpeta}.tmp-${process.pid}`;
   mkdirSync(tmp, { recursive: true });
@@ -277,18 +311,18 @@ function guardar(carpeta: string, cabecera: object, bytes: Uint8Array): void {
   const raiz = dirname(carpeta);
   const otras = readdirSync(raiz)
     .map((n) => join(raiz, n))
-    .filter((d) => d !== carpeta && statSync(d).isDirectory())
+    .filter((d) => d !== carpeta && !proteger?.has(d) && statSync(d).isDirectory())
     .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
   for (const d of otras.slice(RESULTADOS_CONSERVADOS - 1)) rmSync(d, { recursive: true, force: true });
 }
 
 // ─── Revisión ───────────────────────────────────────────────────────────────────────────────────
 
-function revision(l: { ruta: string; proyecto: Proyecto }, r: Calculado): Revision {
-  const q = new Consultas(l.proyecto.modelo, r.compilacion, r.casos, l.proyecto.opciones, r.modal);
+function revision(l: ProyectoLeido, r: Calculado): Revision {
+  const q = consultasDe(l, r);
   // CO6: con las comprobaciones del armado del proyecto, si lo tiene (las de «fem comprobar»)
   const comprobaciones = comprobacionesInforme(q, l.proyecto.armado, l.proyecto.obra?.armado, obraZapatasDeObra(l.proyecto.obra));
-  return revisar(l.proyecto, r.compilacion, q, {
+  return revisar(l.calculo, r.compilacion, q, {
     motor: huellaMotor(),
     diagnosticos: [...r.compilacion.diagnosticos, ...r.cabecera.diagnosticos],
     equilibrio: r.cabecera.casos.map((c) => ({ id: c.id, ...c.equilibrio })),
@@ -331,9 +365,10 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
     case "compilar": {
       const l = leer(orden, a.posicionales[0]);
       if ("codigo" in l) return l;
-      const c = compilar(l.proyecto.modelo, l.proyecto.opciones);
+      const c0 = compilar(l.calculo.modelo, l.calculo.opciones);
+      const c = { ...c0, diagnosticos: diagnosticosCalculo(l, c0.diagnosticos) } as typeof c0;
       // A3: las comprobaciones de sensatez que no necesitan el cálculo, también si no compila
-      const previa = sensatezPrevia(l.proyecto.modelo, l.proyecto.opciones).flatMap((x) => x.avisos);
+      const previa = sensatezPrevia(l.calculo.modelo, l.calculo.opciones).flatMap((x) => x.avisos).filter((d) => !diagnosticoAjeno(d, l.cimentacion));
       // AB: la armadura base, fuera del modelo (no impide compilar, pero es un error del fichero)
       const armado = comprobarArmado(l.proyecto.armado, l.proyecto.modelo);
       // DO: los materiales por defecto de la obra, también fuera del modelo
@@ -355,11 +390,11 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
     case "calcular": {
       const l = leer(orden, a.posicionales[0]);
       if ("codigo" in l) return l;
-      const r = await calculado(orden, l.ruta, l.proyecto, a.banderas.has("recalcular"));
+      const r = await calculado(orden, l, a.banderas.has("recalcular"));
       if ("codigo" in r) return r;
       const est = r.cabecera.estadisticas;
       // VS3: con el espectro en el sismo de las acciones, sus casos y el cortante en la base (el detalle, con `fem consultar sismo`)
-      const qc = new Consultas(l.proyecto.modelo, r.compilacion, r.casos, l.proyecto.opciones, r.modal);
+      const qc = consultasDe(l, r);
       const sismo = tieneEspectro(l.proyecto.modelo) && r.modal ? qc.sismo() : null;
       // SO: el coeficiente de estabilidad global de cada hipótesis horizontal (el detalle, con `fem consultar segundo-orden`)
       const so = qc.segundoOrden();
@@ -389,9 +424,9 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
     case "resumen": {
       const l = leer(orden, a.posicionales[0]);
       if ("codigo" in l) return l;
-      const c = compilar(l.proyecto.modelo, l.proyecto.opciones);
-      if (!c.valido) return { codigo: CODIGO.errores, json: { orden, ok: false, huella: c.huella, ...listaDiagnosticos(c.diagnosticos) } };
-      const res = resumen(l.proyecto, c);
+      const c = compilar(l.calculo.modelo, l.calculo.opciones);
+      if (!c.valido) return { codigo: CODIGO.errores, json: { orden, ok: false, huella: c.huella, ...listaDiagnosticos(diagnosticosCalculo(l, c.diagnosticos)) } };
+      const res = resumen(l.calculo, c);
       return { codigo: res.valido ? CODIGO.bien : CODIGO.errores, json: { orden, ok: res.valido, ...(res.valido ? { valor: res.valor } : {}), ...listaDiagnosticos(res.diagnosticos) } };
     }
     case "consultar": {
@@ -403,9 +438,9 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
       if (seleccion && "error" in seleccion) return mal(seleccion.error);
       const top = a.banderas.get("top")?.[0];
       if (top !== undefined && !(Number.isInteger(Number(top)) && Number(top) > 0)) return mal("--top tiene que ser un entero positivo");
-      const r = await calculado(orden, l.ruta, l.proyecto, a.banderas.has("recalcular"));
+      const r = await calculado(orden, l, a.banderas.has("recalcular"));
       if ("codigo" in r) return r;
-      const q = new Consultas(l.proyecto.modelo, r.compilacion, r.casos, l.proyecto.opciones, r.modal);
+      const q = consultasDe(l, r);
       const opciones: OpcionesConsulta = {
         ...(a.banderas.get("planta") ? { planta: a.banderas.get("planta")![0]! } : {}),
         ...(a.banderas.get("tipo") ? { tipo: a.banderas.get("tipo")![0]! } : {}),
@@ -432,7 +467,7 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
       const vistas = (a.banderas.get("vista") ?? ["modelo"]).flatMap((x) => x.split(",")).map((x) => x.trim()) as Vista[];
       const malas = vistas.filter((v) => !VISTAS.includes(v));
       if (malas.length) return mal(`vista desconocida: ${malas.join(", ")} (${VISTAS.join(", ")})`);
-      const f = l.proyecto.modelo;
+      const f = l.calculo.modelo;
       const plantas = (a.banderas.get("planta") ?? f.plantas.map((p) => p.id)).flatMap((x) => x.split(","));
       const sinPlanta = plantas.filter((p) => !f.plantas.some((x) => x.id === p));
       if (sinPlanta.length) return mal(`planta desconocida: ${sinPlanta.join(", ")} (${f.plantas.map((p) => p.id).join(", ")})`);
@@ -446,19 +481,19 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
       if (envolventes.length > 1 || (envolventes[0] !== undefined && envolventes[0] !== "max" && envolventes[0] !== "min")) return mal("--envolvente: max o min, una vez");
       const envolvente = envolventes[0] as Envolvente | undefined;
       const casos = a.banderas.get("caso") ?? f.casos.map((c) => c.id);
-      const c = compilar(f, l.proyecto.opciones);
+      const c = compilar(f, l.calculo.opciones);
       const d = { nombre: l.proyecto.nombre, huella: c.huella };
       // Lo que necesita el cálculo, y sus combinaciones
       let rr: ResultadosRender | null = null;
-      let diags: Diagnostico[] = [...c.diagnosticos];
+      let diags: Diagnostico[] = diagnosticosCalculo(l, c.diagnosticos);
       const conjuntos = new Map<string, ConjuntoCombinaciones>();
       if (vistas.some(necesitaCalculo)) {
-        const r = await calculado(orden, l.ruta, l.proyecto, a.banderas.has("recalcular"));
+        const r = await calculado(orden, l, a.banderas.has("recalcular"));
         if ("codigo" in r) return r;
-        const q = new Consultas(f, r.compilacion, r.casos, l.proyecto.opciones, r.modal);
+        const q = consultasDe(l, r);
         rr = new ResultadosRender(q, r.compilacion);
         diags = [...r.compilacion.diagnosticos, ...r.cabecera.diagnosticos];
-        const res = resumen(l.proyecto, r.compilacion);
+        const res = resumen(l.calculo, r.compilacion);
         if (!res.valido) return { codigo: CODIGO.errores, json: { orden, ok: false, huella: c.huella, ...listaDiagnosticos(res.diagnosticos) } };
         for (const proposito of ["desplazamientos", "esfuerzos", "reacciones"] as const) {
           if (seleccion || proposito === "reacciones") {
@@ -469,7 +504,7 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
           } else conjuntos.set(proposito, conjuntoPorDefecto(q, res.valor, proposito));
         }
       }
-      const previa = sensatezPrevia(f, l.proyecto.opciones).flatMap((x) => x.avisos);
+      const previa = sensatezPrevia(f, l.calculo.opciones).flatMap((x) => x.avisos).filter((d) => !diagnosticoAjeno(d, l.cimentacion));
       const carpeta = join(carpetaResultados(l.ruta, c.huella), "render");
       mkdirSync(carpeta, { recursive: true });
       const figuras: Record<string, unknown>[] = [];
@@ -525,7 +560,7 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
     case "revisar": {
       const l = leer(orden, a.posicionales[0]);
       if ("codigo" in l) return l;
-      const r = await calculado(orden, l.ruta, l.proyecto, a.banderas.has("recalcular"));
+      const r = await calculado(orden, l, a.banderas.has("recalcular"));
       if ("codigo" in r) return r;
       const rev = revision(l, r);
       const carpeta = carpetaResultados(l.ruta, r.compilacion.huella);
@@ -590,6 +625,8 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
     case "comprobar":
     case "armar":
       return comprobarOrden(a, mal, orden === "armar");
+    case "balastos":
+      return balastosOrden(a, mal);
     case "seleccion": {
       const l = leer(orden, a.posicionales[0]);
       if ("codigo" in l) return l;
@@ -599,7 +636,8 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
       const e = leerEstadoApp(readFileSync(f, "utf8"));
       if (!e) return nada(`${rel(f)} no es un estado de la app.`);
       if (e.proyecto !== basename(l.ruta)) return nada(`La app tiene abierto ${e.proyecto}, no ${basename(l.ruta)}.`);
-      const s = seleccionApp(e, l.proyecto, huellaSinCompilar(l.proyecto.modelo, l.proyecto.opciones), new Date());
+      // ZT: la huella del modelo que se calcula, la que publica la app
+      const s = seleccionApp(e, l.proyecto, huellaSinCompilar(l.calculo.modelo, l.calculo.opciones), new Date());
       const { avisos, ...valor } = s;
       return { codigo: CODIGO.bien, json: { orden, ok: true, valor, diagnosticos: avisos.map((m) => ({ codigo: "seleccion/aviso", severidad: "aviso", mensaje: m })) } };
     }
@@ -714,7 +752,10 @@ function alinearOrden(a: Argumentos, mal: (m: string) => Salida): Salida {
   if (!r.ok) return { codigo: CODIGO.errores, json: { ...json, ok: false, escrito: false, ...listaDiagnosticos(r.errores) } };
   writeFileSync(`${l.ruta}.bak`, readFileSync(l.ruta));
   writeFileSync(l.ruta, serializar(r.proyecto), "utf8");
-  const c = compilar(r.proyecto.modelo, r.proyecto.opciones);
+  // La huella del modelo que se calcula (ZT: con la cimentación en el cálculo, si la pide), como `validar`
+  const lc = conCalculo(l.ruta, r.proyecto);
+  const c0 = compilar(lc.calculo.modelo, lc.calculo.opciones);
+  const c = { ...c0, diagnosticos: diagnosticosCalculo(lc, c0.diagnosticos) } as typeof c0;
   Object.assign(json, { escrito: true, proyecto: rel(l.ruta), copia: rel(`${l.ruta}.bak`), huella: c.huella, valido: c.valido, ...listaDiagnosticos(c.diagnosticos.filter((x) => x.severidad === "error")) });
   return { codigo: CODIGO.bien, json };
 }
@@ -724,7 +765,8 @@ function alinearOrden(a: Argumentos, mal: (m: string) => Salida): Salida {
  * vigas, las losas (macizas y reticulares), su punzonamiento junto a los pilares y las zapatas de los
  * pilares, con el armado del proyecto o con el que se propone de las tablas. `armar` sólo propone; con
  * `--escribir`, guarda lo propuesto en `armado.pilares`, `armado.vigas`, `armado.forjados`,
- * `armado.punzonamiento` y `armado.zapatas` (fuera de la huella: no recalcula), deja el fichero de
+ * `armado.punzonamiento` y `armado.zapatas` (fuera de la huella: no recalcula, salvo las medidas de
+ * las zapatas con la cimentación en el cálculo, fase ZT), deja el fichero de
  * antes en `.bak` y escribe el formato canónico.
  *
  * El punzonamiento (CO4) va con el armado de las losas: el del proyecto o, al armar, el que se acaba
@@ -769,9 +811,9 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
   const conMuros = (tipo === undefined || tipo === "muros") && sonMuros.size > 0 && (!ids.length || idsMuros.length > 0);
   const conPunzonamiento = (tipo === undefined || tipo === "punzonamiento") && (!ids.length || idsPilares.length > 0);
   const conZapatas = (tipo === undefined || tipo === "zapatas") && (!ids.length || idsZapatas.length > 0);
-  const r = await calculado(orden, l.ruta, l.proyecto, a.banderas.has("recalcular"));
+  const r = await calculado(orden, l, a.banderas.has("recalcular"));
   if ("codigo" in r) return r;
-  const q = new Consultas(modelo, r.compilacion, r.casos, l.proyecto.opciones, r.modal);
+  const q = consultasDe(l, r);
   const t0 = performance.now();
   const datos = l.proyecto.obra?.armado;
   const filas = ids.length > 0 && !armar;
@@ -842,7 +884,7 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
     ...(rf?.valido && rf.valor.combinadas ? { zapatasCombinadas: rf.valor.combinadas } : {}),
     // MU4: las zapatas corridas de los muros con base
     ...(rf?.valido && rf.valor.corridas ? { zapatasCorridas: rf.valor.corridas } : {}),
-    ...listaDiagnosticos([...(rp?.diagnosticos ?? []), ...(rv?.diagnosticos ?? []), ...(rb?.diagnosticos ?? []), ...(rl?.diagnosticos ?? []), ...(rm?.diagnosticos ?? []), ...(rz?.diagnosticos ?? []), ...(rf?.diagnosticos ?? [])]),
+    ...listaDiagnosticos([...l.avisos, ...(rp?.diagnosticos ?? []), ...(rv?.diagnosticos ?? []), ...(rb?.diagnosticos ?? []), ...(rl?.diagnosticos ?? []), ...(rm?.diagnosticos ?? []), ...(rz?.diagnosticos ?? []), ...(rf?.diagnosticos ?? [])]),
   };
   if (!armar) return { codigo: CODIGO.bien, json };
   if (!a.banderas.has("escribir")) return { codigo: CODIGO.bien, json: { ...json, escrito: false } };
@@ -863,6 +905,111 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
   writeFileSync(`${l.ruta}.bak`, readFileSync(l.ruta));
   writeFileSync(l.ruta, serializar(ap.proyecto), "utf8");
   return { codigo: CODIGO.bien, json: { ...json, escrito: true, proyecto: rel(l.ruta), copia: rel(`${l.ruta}.bak`) } };
+}
+
+/**
+ * `fem balastos` (fase ZT, `docs/fem3d/comprobaciones.md` §8.43): la presión de cada zapata con los
+ * pilares empotrados (lo de siempre) y con la cimentación en el cálculo con cada balasto dado, para
+ * ver cuánto pesa el balasto cuando no se conoce bien (sin estudio geotécnico). Calcula cada variante
+ * (o reutiliza sus resultados), y no escribe el proyecto.
+ */
+async function balastosOrden(a: Argumentos, mal: (m: string) => Salida): Promise<Salida> {
+  const orden = "balastos";
+  const l0 = leer(orden, a.posicionales[0]);
+  if ("codigo" in l0) return l0;
+  const dados = (a.banderas.get("balastos") ?? []).flatMap((x) => x.split(",")).map((x) => x.trim()).filter(Boolean);
+  const malos = dados.filter((x) => !(Number.isFinite(Number(x)) && Number(x) >= BALASTO_CALCULO[0] && Number(x) <= BALASTO_CALCULO[1]));
+  if (malos.length) return mal(`--balastos: ${malos.join(", ")} no ${malos.length > 1 ? "valen" : "vale"} (kN/m³, entre ${BALASTO_CALCULO[0]} y ${BALASTO_CALCULO[1]})`);
+  const delProyecto = balastoCalculo(l0.proyecto.armado);
+  const ks = [...new Set(dados.length ? dados.map(Number) : delProyecto !== null ? [delProyecto] : [])];
+  if (!ks.length) return mal("fem balastos necesita los balastos que comparar (--balastos 20000,40000, en kN/m³): el balasto lo da el ingeniero y no hay valor por defecto");
+  const errores = [...comprobarArmado(l0.proyecto.armado, l0.proyecto.modelo), ...comprobarObra(l0.proyecto.obra, l0.proyecto.modelo)].filter((d) => d.severidad === "error");
+  if (errores.length) return { codigo: CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos(errores) } };
+  const ids = a.posicionales.slice(1);
+  const armado = l0.proyecto.armado;
+  // Las piezas pedidas, antes de calcular nada: pilares (o una combinada o corrida del armado)
+  const conocidas = new Set([...(l0.proyecto.modelo.pilares ?? []).map((x) => x.id), ...Object.keys(armado?.zapatasCombinadas ?? {}), ...Object.keys(armado?.zapatasCorridas ?? {})]);
+  const noHay = ids.filter((id) => !conocidas.has(id));
+  if (noHay.length) return { codigo: CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos(noHay.map((id) => ({ codigo: "consulta/no-existe", severidad: "error" as const, mensaje: `No hay ningún pilar ${id}: fem balastos compara las zapatas de los pilares.`, ids: [id] }))) } };
+  // Y que haya algo que meter en el cálculo, también antes de calcular
+  const prueba = conCalculo(l0.ruta, l0.proyecto, ks[0]!);
+  if (!prueba.cimentacion) return { codigo: CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos([...prueba.avisos.filter((d) => d.severidad !== "info"), { codigo: "cimentacion-calculo/nada", severidad: "error", mensaje: "No hay ninguna zapata que meter en el cálculo (con B, L y h): no hay nada que comparar." }]) } };
+  type Fila = { qb: number | null; sigmaMax: number | null; comb: string | null; terreno: boolean | null; cumple: boolean; modelo?: number; enCalculo: boolean };
+  // Lo geotécnico de la zapata (la presión, el vuelco y el deslizamiento), aparte de su armado
+  const GEOTECNICO = /^(bearing|overturn|sliding)/;
+  const variantes: { nombre: string; balasto: number | null }[] = [{ nombre: "empotrados", balasto: null }, ...ks.map((k) => ({ nombre: String(k), balasto: k }))];
+  const zapatas = new Map<string, Record<string, Fila>>();
+  const vigas = new Map<string, Record<string, { cumple: boolean; aprovechamiento: number | null; manda?: string; enCalculo: boolean }>>();
+  const diagnosticos: Diagnostico[] = [];
+  const t0 = performance.now();
+  // Los resultados de cada variante se guardan en .fem/ sin borrar los de las otras ni los del
+  // proyecto (los que lee la app): guardar sólo conserva los más recientes
+  const leidos = variantes.map((v) => conCalculo(l0.ruta, l0.proyecto, v.balasto));
+  const proteger = new Set([l0, ...leidos].map((x) => carpetaResultados(x.ruta, huellaSinCompilar(x.calculo.modelo, x.calculo.opciones))));
+  for (const [i, v] of variantes.entries()) {
+    const l = leidos[i]!;
+    for (const d of l.avisos) if (d.severidad !== "info" && !diagnosticos.some((x) => x.codigo === d.codigo)) diagnosticos.push(d);
+    const r = await calculado(orden, l, a.banderas.has("recalcular"), proteger);
+    if ("codigo" in r) return r;
+    const q = consultasDe(l, r);
+    const rf = comprobarZapatas(q, armado?.zapatas, l.proyecto.obra, { filas: true, ...(ids.length ? { ids } : {}), ...(armado?.vigasCimentacion ? { vigas: armado.vigasCimentacion } : {}), ...(armado?.zapatasCombinadas ? { combinadas: armado.zapatasCombinadas } : {}), ...(armado?.zapatasCorridas ? { corridas: armado.zapatasCorridas } : {}) });
+    if (!rf.valido) return { codigo: CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos(rf.diagnosticos) } };
+    for (const z of rf.valor.zapatas) {
+      const x = zapatas.get(z.pilar) ?? {};
+      const geo = (z.filas ?? []).filter((f) => GEOTECNICO.test(f.id));
+      x[v.nombre] = { qb: z.presion?.qb ?? null, sigmaMax: z.presion?.sigmaMax ?? null, comb: z.presion?.comb ?? null, terreno: geo.length ? geo.every((f) => f.estado !== "fail") : null, cumple: z.cumple, ...(z.terreno ? { modelo: z.terreno.maxima } : {}), enCalculo: !!l.cimentacion?.zapatas.has(z.pilar) };
+      zapatas.set(z.pilar, x);
+    }
+    for (const w of rf.valor.vigas ?? []) {
+      const x = vigas.get(w.id) ?? {};
+      x[v.nombre] = { cumple: w.cumple, aprovechamiento: w.aprovechamiento, ...(w.manda ? { manda: w.manda.descripcion } : {}), enCalculo: !!l.cimentacion?.vigas.has(w.id) };
+      vigas.set(w.id, x);
+    }
+  }
+  // Sin presión que comparar (sin parrilla, o infinita: la resultante se sale de la zapata), sin cambio
+  const cambio = (x: number | null | undefined, y: number | null | undefined) => (typeof x === "number" && typeof y === "number" && Number.isFinite(x) && Number.isFinite(y) && x > 0 ? y / x - 1 : null);
+  // Los balastos van en listas: un objeto con claves numéricas las ordenaría antes que las demás
+  const filas = [...zapatas].map(([pilar, x]) => {
+    const z = armado?.zapatas?.[pilar];
+    const base = x.empotrados;
+    return {
+      pilar,
+      ...(z?.B !== undefined && z.L !== undefined && z.h !== undefined ? { zapata: `${z.B} × ${z.L} × ${z.h}` } : {}),
+      ...(base ? { empotrados: base } : {}),
+      // Con cada balasto, y lo que cambian qb y la máxima frente a los pilares empotrados
+      conBalasto: ks.map((k) => {
+        const y = x[String(k)];
+        return { balasto: k, ...y, cambioQb: cambio(base?.qb, y?.qb), cambioMaxima: cambio(base?.sigmaMax, y?.sigmaMax) };
+      }),
+    };
+  });
+  const mayor = (que: "cambioQb" | "cambioMaxima", i: number) =>
+    filas.reduce<{ pilar: string; cambio: number } | null>((m, f) => {
+      const c = f.conBalasto[i]?.[que];
+      return c !== null && c !== undefined && Number.isFinite(c) && Math.abs(c) > Math.abs(m?.cambio ?? 0) ? { pilar: f.pilar, cambio: c } : m;
+    }, null);
+  return {
+    codigo: CODIGO.bien,
+    json: {
+      orden,
+      ok: true,
+      balastos: ks,
+      tensionAdmisible: l0.proyecto.obra?.terreno?.tensionAdmisible ?? null,
+      resumen: {
+        zapatas: filas.length,
+        cumplenEmpotrados: [...zapatas.values()].filter((x) => x.empotrados?.cumple).length,
+        terrenoEmpotrados: [...zapatas.values()].filter((x) => x.empotrados?.terreno).length,
+        conBalasto: ks.map((k, i) => ({ balasto: k, cumplen: [...zapatas.values()].filter((x) => x[String(k)]?.cumple).length, terreno: [...zapatas.values()].filter((x) => x[String(k)]?.terreno).length, mayorCambioQb: mayor("cambioQb", i), mayorCambioMaxima: mayor("cambioMaxima", i) })),
+      },
+      zapatas: filas,
+      ...(vigas.size ? { vigasCimentacion: [...vigas].map(([id, x]) => ({ id, ...(x.empotrados ? { empotrados: x.empotrados } : {}), conBalasto: ks.map((k) => ({ balasto: k, ...x[String(k)] })) })) } : {}),
+      segundos: (performance.now() - t0) / 1000,
+      ...listaDiagnosticos([
+        { codigo: "balastos/lectura", severidad: "info", mensaje: "Por zapata: «empotrados», con los pilares empotrados y la zapata fuera del modelo (lo de siempre); cada balasto, con las zapatas y las vigas de cimentación en el cálculo. qb, la presión sobre el área equivalente (DB SE-C 4.4, la que se compara con la admisible), y sigmaMax, la máxima de la zapata rígida (kPa, con su peso y sus tierras, en la combinación GEO que manda); «modelo», la mayor de los muelles del modelo (en un nudo, con el peso repartido); «terreno», si cumple lo geotécnico (presión, vuelco y deslizamiento), y «cumple», la zapata entera (con su armado); «cambio», (con balasto / empotrados) − 1. Sin parrilla inferior, la zapata no se comprueba y no tiene presión; con la resultante fuera de la zapata (vuelco), qb y sigmaMax salen null (infinitas) y no hay cambio." },
+        ...diagnosticos,
+      ]),
+    },
+  };
 }
 
 /**
@@ -911,7 +1058,10 @@ function vigasBordeOrden(a: Argumentos, mal: (m: string) => Salida): Salida {
   }
   writeFileSync(`${l.ruta}.bak`, readFileSync(l.ruta));
   writeFileSync(l.ruta, serializar(proyecto), "utf8");
-  const c = compilar(proyecto.modelo, proyecto.opciones);
+  // La huella del modelo que se calcula (ZT: con la cimentación en el cálculo, si la pide), como `validar`
+  const lc = conCalculo(l.ruta, proyecto);
+  const c0 = compilar(lc.calculo.modelo, lc.calculo.opciones);
+  const c = { ...c0, diagnosticos: diagnosticosCalculo(lc, c0.diagnosticos) } as typeof c0;
   Object.assign(json, { escrito: true, proyecto: rel(l.ruta), copia: rel(`${l.ruta}.bak`), huella: c.huella, valido: c.valido, ...listaDiagnosticos(c.diagnosticos.filter((x) => x.severidad === "error")) });
   return { codigo: CODIGO.bien, json };
 }

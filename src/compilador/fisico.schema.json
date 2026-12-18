@@ -728,6 +728,18 @@
       ],
       "additionalProperties": false
     },
+    "CimentacionViga": {
+      "type": "object",
+      "properties": {
+        "balasto": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "balasto"
+      ],
+      "additionalProperties": false
+    },
     "Duracion": {
       "enum": [
         "corta",
@@ -2375,6 +2387,9 @@
             "planta",
             "rampa"
           ]
+        },
+        "cimentacion": {
+          "$ref": "#/$defs/CimentacionViga"
         }
       },
       "required": [

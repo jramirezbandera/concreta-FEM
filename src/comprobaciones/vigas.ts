@@ -5,6 +5,7 @@
  *
  * Un vano sin armado no cumple: se dice, y no se inventa uno para comprobarlo.
  */
+import { esGenerado } from "./enCalculo.ts";
 import type { Consultas, Respuesta } from "../compilador/consultas.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { armadoViga, DATOS_ARMADO, textoArmadoViga, type ArmadoVanoViga, type DatosArmado } from "./armado.ts";
@@ -116,7 +117,8 @@ export function comprobarVigas(q: Consultas, armado: ArmadoVigas | undefined, da
 
 /** `comprobarVigas`, avisando tras cada viga (`pasos.ts`). */
 export function* pasosVigas(q: Consultas, armado: ArmadoVigas | undefined, datos: DatosArmado | undefined, op: OpcionesVigas = {}): Generator<Paso, Respuesta<ComprobacionVigas>> {
-  const todas = (q.fisico.vigas ?? []).map((v) => v.id);
+  // Fase ZT: las vigas de cimentación en el cálculo se comprueban con las zapatas
+  const todas = (q.fisico.vigas ?? []).map((v) => v.id).filter((id) => !esGenerado(q, id));
   const ids = op.ids?.length ? op.ids : todas;
   const diagnosticos: Diagnostico[] = [];
   const vistos = new Set<string>();

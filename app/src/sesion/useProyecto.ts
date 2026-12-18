@@ -17,7 +17,9 @@
  *   canónico. Deshacer devuelve el proyecto anterior tal cual.
  * - AB: un cambio que sólo toca la armadura base (`armado`), las plantillas DXF o las vistas
  *   guardadas no reabre el proyecto ni pierde los resultados: no entran en la huella, y la app los
- *   lee del proyecto que se edita (`FUERA_DEL_WORKER`).
+ *   lee del proyecto que se edita (`FUERA_DEL_WORKER`). Salvo, con la cimentación en el cálculo (ZT),
+ *   la opción y las medidas de las zapatas y de sus vigas, que cambian el modelo que se calcula
+ *   (`claveCimentacionCalculo`).
  * - Nunca se pisa nada en silencio: si el fichero cambia en el disco con cambios sin guardar, no se
  *   recarga ni se sobrescribe; se avisa (`conflicto`) y el ingeniero elige.
  * - AL (`docs/fem3d/almacen-local.md`): un proyecto del navegador se guarda solo (AL-b), guarda su
@@ -29,6 +31,7 @@ import { leerProyecto, type Proyecto } from "../../../src/agente/proyecto.ts";
 import { deshacer as deshacerH, hacer, historial as nuevoHistorial, rehacer as rehacerH, type Historial } from "../../../src/editor/historial.ts";
 import { aplicar, type Aplicacion, type Operacion } from "../../../src/editor/operaciones.ts";
 import { serializar } from "../../../src/editor/serializar.ts";
+import { claveCimentacionCalculo } from "../../../src/agente/cimentacionCalculo.ts";
 import type { Diagnostico } from "../../../src/motor/diagnosticos.ts";
 import type { EstadoSesion } from "../../../src/visor/sesion.ts";
 import { descargar, elegirCarpeta, hayCarpetas, origenCarpeta, type Origen } from "./origen.ts";
@@ -153,6 +156,8 @@ const FUERA_DEL_WORKER: ReadonlySet<string> = new Set(["armado", "plantillas", "
 /** ¿Difieren dos proyectos sólo en lo que el worker no usa? (el editor copia sólo lo que cambia: basta comparar referencias) */
 export function soloFueraDelWorker(a: Proyecto | null, b: Proyecto): boolean {
   if (!a) return false;
+  // ZT: con la cimentación en el cálculo, la opción y las medidas de las zapatas y de sus vigas sí lo cambian
+  if (a.armado !== b.armado && claveCimentacionCalculo(a.armado) !== claveCimentacionCalculo(b.armado)) return false;
   const claves = new Set([...Object.keys(a), ...Object.keys(b)]);
   for (const k of FUERA_DEL_WORKER) claves.delete(k);
   for (const k of claves) {

@@ -22,6 +22,7 @@
  *
  * Puro: entra lo compilado y calculado y salen objetos JSON; la CLI los escribe.
  */
+import { esGenerado } from "../comprobaciones/enCalculo.ts";
 import { DiagramaBarra } from "../elementos/cargasBarra.ts";
 import { resultanteAnalitica } from "../compilador/cargas.ts";
 import type { ResultadoCompilacion } from "../compilador/compilar.ts";
@@ -399,7 +400,8 @@ export interface FlechasLosa {
 export function flechas(q: Consultas, conjunto: ConjuntoCombinaciones, o: { losa?: string } = {}): Respuesta<FlechasLosa[]> {
   const r: FlechasLosa[] = [];
   const diags: Diagnostico[] = [];
-  const losas = (q.fisico.losas ?? []).filter((l) => !o.losa || l.id === o.losa);
+  // ZT: sin las zapatas de la cimentación en el cálculo (no son forjados), salvo si se piden
+  const losas = (q.fisico.losas ?? []).filter((l) => (o.losa ? l.id === o.losa : !esGenerado(q, l.id)));
   const panos = (q.fisico.panos ?? []).filter((p) => !o.losa || p.id === o.losa);
   if (o.losa && !losas.length && !panos.length) return no("consulta/no-existe", `No hay ninguna losa ni paño ${o.losa}.`, [o.losa]);
   for (const l of losas) {

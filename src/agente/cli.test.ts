@@ -8,7 +8,7 @@
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -548,6 +548,58 @@ describe("CO5: las zapatas", () => {
     mal.armado.zapatas.P1!.linderos = ["-x", "+x"];
     writeFileSync(ruta, JSON.stringify(mal));
     expect(fem(["comprobar", ruta, "--tipo", "zapatas"]).json.ok).toBe(false);
+  });
+});
+
+describe("ZT: fem balastos", () => {
+  it("sin balastos, error de uso (no hay valor por defecto); con dos, la presión de cada zapata empotrada y con cada uno, y la huella del fichero no cambia", () => {
+    const par = { x: { diametro: 16, separacion: 200 }, y: { diametro: 16, separacion: 200 } };
+    const zapatas = Object.fromEntries(["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9"].map((p) => [p, { B: 2, L: 2, h: 0.6, inferior: par }]));
+    const ruta = escribir(edificioSO(), undefined, { obra: { terreno: { tensionAdmisible: 300 } }, armado: { zapatas } });
+    const sin = fem(["balastos", ruta]);
+    expect(sin.codigo).toBe(2);
+    expect(JSON.stringify(sin.json)).toContain("no hay valor por defecto");
+    expect(fem(["balastos", ruta, "--balastos", "10"]).codigo).toBe(2);
+    const huella = fem(["validar", ruta]).json.huella;
+    type Fila = { qb: number | null; enCalculo: boolean; terreno: boolean | null };
+    type Z = { pilar: string; empotrados: Fila; conBalasto: (Fila & { balasto: number; modelo: number; cambioQb: number | null })[] };
+    const r = fem(["balastos", ruta, "P1", "P5", "--balastos", "20000,60000"]);
+    expect(r.codigo).toBe(0);
+    expect(r.json.balastos).toEqual([20000, 60000]);
+    const zs = r.json.zapatas as Z[];
+    expect(zs.map((z) => z.pilar)).toEqual(["P1", "P5"]);
+    for (const z of zs) {
+      expect(z.empotrados.enCalculo).toBe(false);
+      expect(z.conBalasto.map((x) => [x.balasto, x.enCalculo])).toEqual([[20000, true], [60000, true]]);
+      for (const x of z.conBalasto) {
+        expect(x.modelo).toBeGreaterThan(0);
+        expect(x.cambioQb).toBeCloseTo(x.qb! / z.empotrados.qb! - 1, 4);
+      }
+    }
+    expect(fem(["validar", ruta]).json.huella).toBe(huella);
+  });
+
+  it("un pilar que no existe o un proyecto sin zapatas: error antes de calcular; y no borra los resultados del proyecto ni los de sus variantes", () => {
+    const par = { x: { diametro: 16, separacion: 200 }, y: { diametro: 16, separacion: 200 } };
+    const zapatas = Object.fromEntries(["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9"].map((p) => [p, { B: 2, L: 2, h: 0.6, inferior: par }]));
+    const ruta = escribir(edificioSO(), undefined, { obra: { terreno: { tensionAdmisible: 300 } }, armado: { zapatas } });
+    const fem_ = join(ruta, "..", ".fem");
+    const carpetas = () => (existsSync(fem_) ? readdirSync(fem_).filter((x) => statSync(join(fem_, x)).isDirectory()) : []);
+    const noHay = fem(["balastos", ruta, "NOEXISTE", "--balastos", "20000"]);
+    expect(noHay.codigo).toBe(1);
+    expect(JSON.stringify(noHay.json)).toContain("consulta/no-existe");
+    const sinZapatas = escribir(edificioSO(), undefined, { obra: { terreno: { tensionAdmisible: 300 } } });
+    const nada = fem(["balastos", sinZapatas, "--balastos", "20000"]);
+    expect(nada.codigo).toBe(1);
+    expect(JSON.stringify(nada.json)).toContain("cimentacion-calculo/nada");
+    expect(existsSync(join(sinZapatas, "..", ".fem"))).toBe(false);
+    expect(carpetas()).toEqual([]);
+    // Los del proyecto, calculados; tres balastos son cuatro variantes (con los empotrados, los del proyecto)
+    const huella = fem(["calcular", ruta]).json.huella as string;
+    expect(fem(["balastos", ruta, "P5", "--balastos", "20000,40000,60000"]).codigo).toBe(0);
+    expect(carpetas()).toContain(huella);
+    expect(carpetas().length).toBe(4);
+    expect(fem(["calcular", ruta]).json.reutilizados).toBe(true);
   });
 });
 

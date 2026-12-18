@@ -9,7 +9,7 @@ import { Diagnosticos } from "../motor/diagnosticos.ts";
 import { cotasPlantas } from "./cotas.ts";
 import { desnivelesVigas, forjadosDN, soportesVigas } from "./desniveles.ts";
 import { cotaPlano, Inclinacion, planoDeLosa, TOL_COSTURA, TOL_EJE1_INCLINADA, type PlanoLosa } from "./inclinacion.ts";
-import { cimentacionNoValida, erroresCimentacion, resolverCimentacion } from "./cimentacion.ts";
+import { cimentacionNoValida, cimentacionVigaNoValida, erroresCimentacion, resolverCimentacion } from "./cimentacion.ts";
 import { ladosAbacos, resolverAbacos } from "./abacos.ts";
 import { problemaBorde, resolverBordes } from "./bordes.ts";
 import { erroresSegundoOrden } from "./segundoOrden.ts";
@@ -697,6 +697,10 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     liberaciones(v.id, v.liberaciones, ["inicio", "fin"]);
     if (v.insercion !== undefined && v.insercion !== "plano" && v.insercion !== "superior") mal(v.id, "la inserción tiene que ser plano o superior");
     if (v.nivel !== undefined && v.nivel !== "planta" && v.nivel !== "rampa") mal(v.id, "el nivel tiene que ser planta o rampa");
+    // Fase ZT: la viga sobre el terreno
+    const sv = typeof v.seccion === "string" ? seccionFisica.get(v.seccion) : undefined;
+    const ev = cimentacionVigaNoValida(v, sv, sv ? material.get(sv.material) : undefined);
+    if (ev) mal(v.id, ev);
     if (!Array.isArray(v.puntos) || v.puntos.length < 2 || !v.puntos.every(vec2)) {
       mal(v.id, "los puntos tienen que ser una lista de al menos dos pares [x, y] de números");
       continue;
