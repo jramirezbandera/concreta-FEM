@@ -34,8 +34,8 @@
  * aplica a mano**: `combinar`, `sup` (la `Superposicion`) o `diagramaBarra`. Los desplazamientos de
  * los casos del sismo van multiplicados por μ.
  */
-import { generarCombinaciones, type CasoCarga, type Combinacion, type OpcionesCombinaciones } from "../combinaciones/generador.ts";
-import { psiDe } from "../combinaciones/psi.ts";
+import { generarCombinaciones, type Combinacion, type OpcionesCombinaciones } from "../combinaciones/generador.ts";
+import { casosCombinacion } from "./accionesCaso.ts";
 import { DiagramaBarra } from "../elementos/cargasBarra.ts";
 import { CamposLaminas } from "../motor/campos.ts";
 import { CasosEfimeros } from "../motor/casosEfimeros.ts";
@@ -1873,16 +1873,8 @@ export class Consultas {
     const logicos = this.fisico.casos;
     const sin = logicos.filter((c) => !c.accion).map((c) => c.id);
     if (sin.length) return this.no("consulta/sin-accion", `Para generar las combinaciones, todos los casos tienen que llevar su acción (tipo, ψ…); no la llevan: ${sin.join(", ")}.`, sin);
-    // A-2: ψ por su nombre, a sus valores
-    // A2-6: los casos Q sin familia con el mismo ψ por su nombre son una misma acción (la sobrecarga de
-    // uso de una categoría partida en varios casos): van juntos, con el mismo coeficiente
-    const casos: CasoCarga[] = logicos.map((c) => {
-      const { psi, ...a } = c.accion!;
-      const simultaneo = a.tipo === "Q" && a.familia === undefined && typeof psi === "string" ? psi : undefined;
-      return { ...a, ...(psi !== undefined ? { psi: psiDe(psi) } : {}), ...(simultaneo !== undefined ? { simultaneo } : {}), id: c.id };
-    });
     try {
-      return { valido: true, valor: generarCombinaciones(casos, opciones), diagnosticos: [] };
+      return { valido: true, valor: generarCombinaciones(casosCombinacion(logicos), opciones), diagnosticos: [] };
     } catch (e) {
       return this.no("consulta/combinaciones", `No se pueden generar las combinaciones: ${e instanceof Error ? e.message : String(e)}.`, logicos.map((c) => c.id));
     }

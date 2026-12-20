@@ -136,8 +136,8 @@ export function elementosDelModelo(modelo: ModeloAnalitico, geo: Geometria, diag
   const tol = TOL_GEOMETRICA * tamano;
 
   (modelo.barras ?? []).forEach((b, indice) => {
-    if (!nudosValidos(b.nudos, nn)) {
-      diag.error("modelo/nudo-no-valido", `La barra ${b.id} hace referencia a nudos inexistentes o repetidos.`, [b.id]);
+    if (!nudosValidos(b.nudos, nn) || b.nudos.length !== 2) {
+      diag.error("modelo/nudo-no-valido", `La barra ${b.id} tiene que ir entre dos nudos distintos que existan.`, [b.id]);
       return;
     }
     const barra = prepararBarra(b, indice, modelo, geo, diag);

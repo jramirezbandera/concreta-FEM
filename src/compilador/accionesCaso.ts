@@ -1,0 +1,30 @@
+/**
+ * Los casos del modelo físico, como los pide el generador de combinaciones (`src/combinaciones/`): los
+ * usan las consultas, al generarlas, y el compilador, para avisar antes de calcular si salen demasiadas.
+ */
+import { excesoCombinaciones, type CasoCarga, type ExcesoCombinaciones } from "../combinaciones/generador.ts";
+import { psiDe } from "../combinaciones/psi.ts";
+import type { CasoFisico, ModeloFisico } from "./fisico.ts";
+import { casosSismo, tieneEspectro } from "./sismo.ts";
+
+/** Los casos con su `accion` (todos tienen que llevarla). */
+export function casosCombinacion(casos: readonly CasoFisico[]): CasoCarga[] {
+  // A-2: ψ por su nombre, a sus valores
+  // A2-6: los casos Q sin familia con el mismo ψ por su nombre son una misma acción (la sobrecarga de
+  // uso de una categoría partida en varios casos): van juntos, con el mismo coeficiente
+  return casos.map((c) => {
+    const { psi, ...a } = c.accion!;
+    const simultaneo = a.tipo === "Q" && a.familia === undefined && typeof psi === "string" ? psi : undefined;
+    return { ...a, ...(psi !== undefined ? { psi: psiDe(psi) } : {}), ...(simultaneo !== undefined ? { simultaneo } : {}), id: c.id };
+  });
+}
+
+/**
+ * F01, F02 (auditoría 5): si las combinaciones de un modelo ya resuelto (y validado) pasan del máximo,
+ * con los casos del sismo del programa, que sólo añaden las consultas. Null si no pasan o si algún caso
+ * no lleva su acción (entonces no hay combinaciones).
+ */
+export function excesoDelModelo(m: ModeloFisico): ExcesoCombinaciones | null {
+  if (!m.casos.length || m.casos.some((c) => !c.accion)) return null;
+  return excesoCombinaciones(casosCombinacion(tieneEspectro(m) ? [...m.casos, ...casosSismo()] : m.casos));
+}

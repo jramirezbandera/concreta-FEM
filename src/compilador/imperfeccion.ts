@@ -168,6 +168,18 @@ export function calcularImperfeccion(m: ModeloFisico): CalculoImperfeccion {
       errores.push({ codigo: "imperfeccion/id-existente", mensaje: `Los ids ${choque.join(", ")} son los de los casos de la imperfección global del programa: hay que renombrar los casos que los usan.`, ids: choque });
       return { imperfeccion: null, nuevos: [], errores, avisos };
     }
+    // F10: una inclinación escrita para un solo sentido quita la del programa en los dos
+    for (const c of verticales)
+      for (const direccion of ["X", "Y"] as const) {
+        const suyos = m.casos.filter((x) => x.accion?.tipo === "N" && x.accion.inclinacion !== undefined && x.accion.derivadoDe === c.id && x.accion.direccion === direccion);
+        const signos = new Set(suyos.map((x) => x.accion!.signo));
+        if (suyos.length && !signos.has(undefined) && signos.size === 1)
+          avisos.push({
+            codigo: "imperfeccion/un-solo-sentido",
+            mensaje: `La imperfección escrita según ${direccion} para el caso ${c.id} (${suyos.map((x) => x.id).join(", ")}) sólo va hacia ${signos.has(1) ? "+" : "−"}${direccion}: en el otro sentido no hay ninguna, porque el programa no añade la suya. Quite el signo, y valdrá para los dos.`,
+            ids: suyos.map((x) => x.id),
+          });
+      }
     // Una nocional con sus cargas escritas, además de la del programa: ¿dos veces?
     const aMano = m.casos.filter((c) => c.accion?.tipo === "N" && c.accion.inclinacion === undefined).map((c) => c.id);
     if (aMano.length && nuevos.length)

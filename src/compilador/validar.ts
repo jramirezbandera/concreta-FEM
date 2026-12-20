@@ -3,6 +3,7 @@
  * diagnóstico que nombra el objeto físico por su `id`; nada lanza, ni con datos basura (la
  * entrada puede venir de un fichero). Si hay errores, la compilación no sigue.
  */
+import { defectoFamilia, type TipoAccion } from "../combinaciones/generador.ts";
 import { PSI_NOMBRES, type PsiNombrado } from "../combinaciones/psi.ts";
 import type { MultiplicadoresLamina } from "../elementos/lamina.ts";
 import { Diagnosticos } from "../motor/diagnosticos.ts";
@@ -1499,6 +1500,12 @@ function validarAcciones(casos: readonly CasoFisico[], caso: ReadonlyMap<string,
       } else if (!esObjeto(p) || !["psi0", "psi1", "psi2"].every((k) => num(p[k]) && (p[k] as number) >= 0 && (p[k] as number) <= 1)) mal(c.id, `ψ tiene que ser un nombre (${PSI_NOMBRES.join(", ")}) o { psi0, psi1, psi2 }, números entre 0 y 1`);
     } else if (variable) mal(c.id, `la acción variable (${a.tipo}) necesita sus ψ`);
     if (a.familia !== undefined && typeof a.familia !== "string") mal(c.id, "la familia tiene que ser un texto");
+    else if (a.familia !== undefined) {
+      // F12: donde una familia no excluye nada, se rechaza (también sus sismos según X y según Y)
+      const sismos = casos.map((o) => (o as unknown as { accion?: Record<string, unknown> }).accion).filter((o) => esObjeto(o) && o.tipo === "E" && o.familia === a.familia);
+      const f = defectoFamilia(a.familia as string, a.tipo as TipoAccion, sismos.map((o) => o!.direccion));
+      if (f) mal(c.id, f);
+    }
     if (a.permanente !== undefined && a.permanente !== "peso" && a.permanente !== "empuje" && a.permanente !== "agua") mal(c.id, "permanente tiene que ser peso, empuje o agua");
     if (a.direccion !== undefined && a.direccion !== "X" && a.direccion !== "Y") mal(c.id, "la dirección tiene que ser X o Y");
     if (a.signo !== undefined && a.signo !== 1 && a.signo !== -1) mal(c.id, "el signo tiene que ser 1 o −1");

@@ -1323,7 +1323,7 @@ const casos: DefTabla = {
       opciones: () => [{ valor: "", texto: "(sin acción: fuera de las combinaciones)" }, ...ACCIONES.map(([valor, nombre]) => ({ valor, texto: `${valor} · ${nombre}` }))],
     },
     { clave: "psi", titulo: "ψ", ayuda: `simultaneidad (DB SE, tabla 4.2): ψ0 al acompañar a otra variable, ψ1 frecuente, ψ2 casi permanente; por su nombre (${PSI.join(", ")}) o «ψ0 ψ1 ψ2»`, opciones: fijas(PSI, "sin dar") },
-    { clave: "familia", titulo: "familia", ayuda: "un nombre común a casos que se excluyen (el viento en ±X y ±Y): en cada combinación entra como mucho uno" },
+    { clave: "familia", titulo: "familia", ayuda: "un nombre común a casos que se excluyen (el viento en ±X y ±Y): en cada combinación entra como mucho uno. No en G ni en N; en sismo, sólo entre los de una misma dirección" },
     { clave: "permanente", titulo: "permanente", ayuda: "sólo en G, la fila de la tabla 4.1: peso (γ 1,35 / 0,80, por defecto), empuje del terreno (1,35 / 0,70) o agua (1,20 / 0,90)", opciones: fijas(["peso", "empuje", "agua"], "peso") },
     { clave: "direccion", titulo: "dirección", ayuda: "W, E y N: el eje global en que empuja, X o Y; en sismo, la otra dirección entra al 30 %", opciones: fijas(["X", "Y"], "sin dirección") },
     { clave: "signo", titulo: "signo", ayuda: "W y N: el sentido, hacia +eje (1) o −eje (-1); una N sin signo vale para los dos sentidos", opciones: fijas(["1", "-1"], "sin signo") },
@@ -1336,6 +1336,8 @@ const casos: DefTabla = {
     if (clave === "id" || clave === "nombre" || clave === "pesoPropio") return true;
     if (!t) return false;
     if (clave === "psi") return "QSWT".includes(t);
+    // F12: una familia no vale en G ni en N; si el fichero la trae, se enseña para poder quitarla
+    if (clave === "familia") return (t !== "G" && t !== "N") || !!(f.familia ?? "").trim();
     if (clave === "permanente") return t === "G";
     if (clave === "direccion") return "WEN".includes(t);
     if (clave === "signo") return t === "W" || t === "N";

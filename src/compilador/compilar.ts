@@ -17,7 +17,7 @@
  * Es puro (sin DOM ni IO) y nunca lanza: un dato no válido es un diagnóstico, y cualquier otra
  * excepción acaba en `compilador/error-interno`.
  */
-import { Diagnosticos, type Diagnostico } from "../motor/diagnosticos.ts";
+import { Diagnosticos, MAX_IDS, type Diagnostico } from "../motor/diagnosticos.ts";
 import type { Apoyo, BarraAnalitica, CargaLamina, CargaNodal, CasoCarga, LaminaAnalitica, ModeloAnalitico, Muelle, NudoAnalitico, Restriccion, Vec3 } from "../motor/modelo.ts";
 import { avisarAbacosUnidos, errorPilaresSinAbaco, resolverAbacos } from "./abacos.ts";
 import { anchoUnion } from "./anchosVigas.ts";
@@ -29,6 +29,7 @@ import { calcularSismo, CASOS_SISMO, hipotesisEspectro, hipotesisSismo } from ".
 import { inclinadosDe, sismoInclinadas } from "./sismoInclinadas.ts";
 import { avisosNieve, hipotesisNieve } from "./nieve.ts";
 import { hipotesisViento, resolverViento } from "./viento.ts";
+import { excesoDelModelo } from "./accionesCaso.ts";
 import { esCasoImperfeccion, hipotesisImperfeccion, resolverImperfeccion } from "./imperfeccion.ts";
 import { avisarApoyosBandas } from "./bandas.ts";
 import { camposDesconocidos } from "./campos.ts";
@@ -218,6 +219,9 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
   if (ctx && !diag.hayErrores) avisarEscalones(ctx, diag);
   marca("validacion");
   if (!ctx || diag.hayErrores) return fallo();
+  // F01, F02: antes de calcular, si las combinaciones pasan del máximo (las consultas las rechazan)
+  const exceso = excesoDelModelo(resuelto);
+  if (exceso) diag.aviso("combinaciones/demasiadas", `Sin combinaciones no hay comprobaciones, sólo resultados por caso: ${exceso.mensaje}.`, ctx.casos.filter((c) => c.accion?.tipo === "Q").map((c) => c.id).slice(0, MAX_IDS));
   // VS2: las masas del sismo, de los casos (con los del viento); sus errores ya los ha dado `validar`
   const calculoSismo = calcularSismo(resuelto);
   const sismo = calculoSismo?.masas ?? null;
@@ -469,7 +473,9 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
   if (diag.hayErrores) return fallo();
   const casos: CasoCarga[] = ctx.casos.map((c, k) => {
     // IG: un caso de la imperfección, derivado de su caso vertical: θ·P en cada nudo, en su dirección
-    if (esCasoImperfeccion(c)) return { id: c.id, derivado: { de: c.accion!.derivadoDe!, gdl: c.accion!.direccion === "Y" ? 1 : 0, factor: c.accion!.inclinacion! } };
+    // F10: con `signo`, la inclinación va en su sentido (la combinación la pone con el factor de su origen,
+    // como a una nocional con sus cargas escritas, que ya lo llevan); sin él, hacia +, y el factor la invierte
+    if (esCasoImperfeccion(c)) return { id: c.id, derivado: { de: c.accion!.derivadoDe!, gdl: c.accion!.direccion === "Y" ? 1 : 0, factor: (c.accion!.signo ?? 1) * c.accion!.inclinacion! } };
     const cc = cargas.casos[k]!;
     const nodales = [...cc.nodales]
       .map(([n, f]) => ({ nudo: nuevo[n]!, f: f as unknown as readonly [number, number, number, number, number, number] }))

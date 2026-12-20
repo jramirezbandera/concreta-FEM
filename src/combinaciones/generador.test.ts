@@ -6,7 +6,7 @@
  * 3. la tabla de coeficientes de una memoria CYPE de CE/CTE (P2115, apartado A.3), transcrita.
  */
 import { describe, expect, it } from "vitest";
-import { generarCombinaciones, matrizFactores, SITUACIONES, type CasoCarga, type Situacion } from "./generador.ts";
+import { excesoCombinaciones, generarCombinaciones, matrizFactores, SITUACIONES, type CasoCarga, type Situacion } from "./generador.ts";
 import { PSI_TEMPERATURA, PSI_VIENTO, psiNieve, psiUso } from "./psi.ts";
 
 const viento = (dirs: readonly ("X+" | "X-" | "Y+" | "Y-")[]): CasoCarga[] =>
@@ -371,5 +371,59 @@ describe("A2-30: el generador llamado directamente rechaza lo que no vale", () =
     expect(() => generarCombinaciones([G, { id: "Q", tipo: "Q", psi: { psi0: NaN, psi1: 0.5, psi2: 0.3 } }])).toThrow(/ψ del caso Q/);
     expect(() => generarCombinaciones([G, { id: "W", tipo: "W", psi: { psi0: 0.6, psi1: 0.5, psi2: 0 }, direccion: "Z" as never, signo: 1 }])).toThrow(/dirección del caso W/);
     expect(() => generarCombinaciones([G, { id: "W", tipo: "W", psi: { psi0: 0.6, psi1: 0.5, psi2: 0 }, direccion: "X", signo: 2 as never }])).toThrow(/signo del caso W/);
+  });
+});
+
+describe("auditoría 5: el tope de combinaciones, las claves y las familias", () => {
+  const G: CasoCarga = { id: "G", tipo: "G" };
+  const deUso = (n: number): CasoCarga[] => Array.from({ length: n }, (_, i) => ({ id: `Q${i}`, tipo: "Q", psi: psiUso("A"), simultaneo: "uso-A" }));
+
+  it.each([13, 30, 31, 32, 33, 64, 1200])("F01, F02: con %i casos de una misma sobrecarga, un error en el acto que dice cuáles juntar", (n) => {
+    const t = performance.now();
+    expect(() => generarCombinaciones([G, ...deUso(n)])).toThrow(/combinaciones en ELU-PT, y el máximo es 10\.000: junte en un solo caso .*uso-A: Q0, Q1, Q2, Q3, Q4 y \d+ más/);
+    expect(performance.now() - t).toBeLessThan(1000);
+  });
+
+  it("F01: por debajo del tope salen todas, también la de todos los casos a la vez", () => {
+    const casos = [G, ...deUso(12)];
+    const c = generarCombinaciones(casos, { situaciones: ["ELU-PT", "ELS-CP"] });
+    expect(cuenta(c, "ELU-PT")).toBe(2 * 2 ** 12);
+    expect(cuenta(c, "ELS-CP")).toBe(2 ** 12);
+    expect(c.some((x) => x.situacion === "ELU-PT" && x.factores[0] === 1.35 && casos.every((_, i) => i === 0 || x.factores[i] === 1.5))).toBe(true);
+  });
+
+  it("F02: también con muchas variables independientes, y en la situación sísmica", () => {
+    const sueltas = Array.from({ length: 40 }, (_, i): CasoCarga => ({ id: `T${i}`, tipo: "T", psi: PSI_TEMPERATURA }));
+    expect(() => generarCombinaciones([G, ...sueltas])).toThrow(/junte los casos variables que actúen siempre a la vez \(T0, T1, T2, T3, T4 y 35 más\)/);
+    // 32 partes sísmicas (100/30 con sus signos y ±e) × 2⁹: la persistente cabe (2·2⁹) y la sísmica no
+    const sismo = (["X", "Y"] as const).flatMap((d) => ["+e", "-e"].map((e): CasoCarga => ({ id: `E${d}${e}`, tipo: "E", direccion: d, familia: `E${d}` })));
+    expect(excesoCombinaciones([G, ...deUso(9), ...sismo])).toMatchObject({ situacion: "ELU-SIS", cuantas: 32 * 2 ** 9 });
+    expect(excesoCombinaciones([G, ...deUso(8), ...sismo])).toBeNull();
+  });
+
+  it("cada subconjunto del grupo del principal sale una vez, y las nocionales en su sentido", () => {
+    const casos = [G, ...deUso(3), ...viento(["X+", "X-", "Y+", "Y-"]), { id: "NX", tipo: "N", direccion: "X", derivadoDe: "G" }, { id: "NY", tipo: "N", direccion: "Y", derivadoDe: "G" }] as CasoCarga[];
+    // Por estado de G: sola, en 4 sentidos; 7 subconjuntos de uso × (4 sentidos sin viento + 4 vientos);
+    // y cada viento de principal con 8 subconjuntos de uso
+    expect(cuenta(generarCombinaciones(casos), "ELU-PT")).toBe(2 * (4 + 7 * 8 + 4 * 8));
+  });
+
+  it("F04: el nombre de una familia no se confunde con el de un grupo ni con el de un caso", () => {
+    const par = (familia: string): CasoCarga[] => [G, ...["a", "b"].map((id): CasoCarga => ({ id, tipo: "Q", psi: psiUso("A"), familia }))];
+    const factores = (f: string) => generarCombinaciones(par(f)).map((c) => Array.from(c.factores));
+    expect(factores("=alternativas")).toEqual(factores("alternativas"));
+    expect(factores("=alternativas").every((f) => f[1] === 0 || f[2] === 0)).toBe(true);
+    // una familia «#Q» y un caso suelto Q
+    const c = generarCombinaciones([G, { id: "f1", tipo: "Q", psi: psiUso("A"), familia: "#Q" }, { id: "Q", tipo: "Q", psi: psiUso("B") }], { situaciones: ["ELU-PT"] });
+    expect(c.some((x) => x.factores[1] === 1.5 && x.factores[2] === 1.05)).toBe(true);
+  });
+
+  it("F12: una familia donde no excluye nada es un error", () => {
+    expect(() => generarCombinaciones([{ ...G, familia: "f" }, { id: "G2", tipo: "G", familia: "f" }])).toThrow(/caso G: .*permanentes/);
+    expect(() => generarCombinaciones([G, { id: "N", tipo: "N", direccion: "X", derivadoDe: "G", familia: "f" }])).toThrow(/caso N: .*nocional/);
+    expect(() => generarCombinaciones([G, { id: "EX", tipo: "E", direccion: "X", familia: "f" }, { id: "EY", tipo: "E", direccion: "Y", familia: "f" }])).toThrow(/caso EX: .*según X y según Y/);
+    expect(() => generarCombinaciones([G, { id: "Q", tipo: "Q", psi: psiUso("A"), familia: " " }])).toThrow(/vacía/);
+    // las del sismo, una por dirección, siguen valiendo
+    expect(() => generarCombinaciones(CASOS_H30)).not.toThrow();
   });
 });

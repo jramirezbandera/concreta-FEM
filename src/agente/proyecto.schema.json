@@ -105,7 +105,7 @@
         },
         "familia": {
           "type": "string",
-          "description": "Familia excluyente: como mucho un caso de la familia por combinación."
+          "description": "Familia excluyente: como mucho un caso de la familia por combinación. No vale en G ni en N, y una de sismos es de una sola dirección."
         },
         "permanente": {
           "enum": [

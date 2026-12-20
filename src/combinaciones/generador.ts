@@ -22,7 +22,8 @@
  *   origen y el signo de la acción lateral presente; sin acción lateral, una combinación por
  *   dirección y signo. Una nocional sin `signo` vale para los dos sentidos: entra con el factor de su
  *   origen o con su opuesto;
- * - sin combinaciones repetidas (un ψ = 0 deja una combinación igual a otra).
+ * - sin combinaciones repetidas (un ψ = 0 deja una combinación igual a otra), y como mucho
+ *   `MAX_COMBINACIONES` por situación: si salen más, es un error antes de generar ninguna.
  *
  * El perfil «cype» reproduce los coeficientes de una memoria CYPE de CE/CTE (P2115, A.3): G
  * favorable 0,80 también en sísmica e incendio, y para el terreno todas las variables con γ = 1
@@ -39,7 +40,7 @@ export type Duracion = "permanente" | "larga" | "media" | "corta" | "instantanea
 export interface CasoCarga {
   id: string;
   tipo: TipoAccion;
-  /** Familia excluyente: como mucho un caso de la familia por combinación. */
+  /** Familia excluyente: como mucho un caso de la familia por combinación. No vale en G ni en N, y una de sismos es de una sola dirección. */
   familia?: string;
   /**
    * A2-6: grupo de casos de una misma acción variable (la sobrecarga de uso partida en varios casos):
@@ -179,6 +180,19 @@ const esVariable = (c: CasoCarga) => c.tipo === "Q" || c.tipo === "S" || c.tipo 
 
 const TIPOS: readonly TipoAccion[] = ["G", "Q", "S", "W", "T", "E", "A", "N"];
 
+/**
+ * F12 (auditoría 5): la familia sólo excluye donde el generador elige entre casos. Las permanentes van
+ * todas a la vez, las nocionales siguen a su caso de origen y el sismo combina siempre las dos
+ * direcciones (100/30): ahí una familia se aceptaba y no hacía nada. El motivo, o null si vale.
+ */
+export function defectoFamilia(familia: string, tipo: TipoAccion, direccionesSismo: readonly unknown[]): string | null {
+  if (familia.trim() === "") return "la familia está vacía: quítela o póngale un nombre";
+  if (tipo === "G") return `una familia («${familia}») excluye acciones variables, y las permanentes (G) van siempre todas a la vez: quítela; si son alternativas, calcule un proyecto con cada una`;
+  if (tipo === "N") return `una familia («${familia}») no vale en una carga nocional (N), que sigue a su caso de origen: quítela`;
+  if (tipo === "E" && new Set(direccionesSismo).size > 1) return `la familia «${familia}» junta sismos según X y según Y, que la norma combina siempre (100 % de uno con el 30 % del otro): use una familia por dirección`;
+  return null;
+}
+
 function validar(casos: readonly CasoCarga[]): void {
   const ids = new Set<string>();
   for (const c of casos) {
@@ -199,37 +213,192 @@ function validar(casos: readonly CasoCarga[]): void {
         throw new Error(`la nocional ${c.id} no deriva de un caso vertical (G, Q o S)`);
       }
     }
-    if (c.familia) {
+    if (c.familia !== undefined) {
+      const f = defectoFamilia(c.familia, c.tipo, casos.filter((o) => o.tipo === "E" && o.familia === c.familia).map((o) => o.direccion));
+      if (f) throw new Error(`el caso ${c.id}: ${f}`);
       const tipos = new Set(casos.filter((o) => o.familia === c.familia).map((o) => o.tipo));
       if (tipos.size > 1) throw new Error(`la familia ${c.familia} mezcla tipos de acción`);
     }
   }
 }
 
-export function generarCombinaciones(casos: readonly CasoCarga[], opciones: OpcionesCombinaciones = {}): Combinacion[] {
-  validar(casos);
-  const perfil = opciones.perfil ?? "cte";
-  const n = casos.length;
-  const indice = new Map(casos.map((c, i) => [c.id, i]));
-  const variables = casos.map((c, i) => (esVariable(c) ? i : -1)).filter((i) => i >= 0);
-  // Grupos de variables: excluyentes (una familia o un caso suelto) o simultáneos (A2-6)
-  const grupos = new Map<string, number[]>();
+/**
+ * F01, F02 (auditoría 5): el máximo de combinaciones por situación. Los edificios de uso corriente no
+ * pasan de unos cientos; cada caso de más de una misma sobrecarga las dobla, y con muchos el programa se
+ * colgaba (y con 32 se perdían). Se cuentan antes de generarlas.
+ */
+export const MAX_COMBINACIONES = 10_000;
+
+export interface ExcesoCombinaciones {
+  situacion: Situacion;
+  cuantas: number;
+  mensaje: string;
+}
+
+/** Un grupo de variables: de una familia o un caso suelto entra como mucho uno; de un grupo simultáneo, cualquiera (A2-6). */
+interface GrupoVariables {
+  simultaneo: boolean;
+  casos: number[];
+}
+
+/** Lo que entra en las combinaciones de una situación. */
+interface Plan {
+  s: Situacion;
+  coef: (Coef | null)[];
+  /** La parte que no es variable: sismo (100/30) o accidental, según la situación. */
+  partes: { i: number; f: number }[][];
+  /** Estados de las permanentes: desfavorables o favorables, todas a la vez. */
+  estadosG: number[][];
+  /** La variable principal (null: sólo permanentes, o una situación sin principal). */
+  principales: (number | null)[];
+}
+
+/** Los casos, por su papel. */
+function clasificar(casos: readonly CasoCarga[]) {
+  const de = (que: (c: CasoCarga) => boolean) => casos.map((c, i) => (que(c) ? i : -1)).filter((i) => i >= 0);
+  const variables = de(esVariable);
+  // F04: un mapa por clase, para que el nombre de una familia no se confunda con el de un grupo o un caso
+  const familias = new Map<string, GrupoVariables>();
+  const simultaneos = new Map<string, GrupoVariables>();
+  const grupos: GrupoVariables[] = [];
   for (const i of variables) {
     const c = casos[i]!;
-    const k = c.familia ?? (c.simultaneo !== undefined ? `=${c.simultaneo}` : `#${c.id}`);
-    grupos.set(k, [...(grupos.get(k) ?? []), i]);
+    const simultaneo = !c.familia && c.simultaneo !== undefined;
+    const mapa = c.familia ? familias : simultaneo ? simultaneos : null;
+    const clave = c.familia ? c.familia : c.simultaneo;
+    let g = mapa?.get(clave!);
+    if (!g) {
+      g = { simultaneo, casos: [] };
+      grupos.push(g);
+      mapa?.set(clave!, g);
+    }
+    g.casos.push(i);
   }
-  const gruposVar = [...grupos.values()];
-  const simultaneos = new Set([...grupos].filter(([k, g]) => k.startsWith("=") && g.length > 1).map(([, g]) => g));
-  const permanentes = casos.map((c, i) => (c.tipo === "G" ? i : -1)).filter((i) => i >= 0);
-  const sismos = { X: [] as number[], Y: [] as number[] };
-  casos.forEach((c, i) => c.tipo === "E" && sismos[c.direccion!].push(i));
-  const accidentales = casos.map((c, i) => (c.tipo === "A" ? i : -1)).filter((i) => i >= 0);
-  const nocionales = casos.map((c, i) => (c.tipo === "N" ? i : -1)).filter((i) => i >= 0);
+  return {
+    variables,
+    grupos,
+    permanentes: de((c) => c.tipo === "G"),
+    sismos: { X: de((c) => c.tipo === "E" && c.direccion === "X"), Y: de((c) => c.tipo === "E" && c.direccion === "Y") },
+    accidentales: de((c) => c.tipo === "A"),
+    nocionales: de((c) => c.tipo === "N"),
+  };
+}
+type Papeles = ReturnType<typeof clasificar>;
+
+/** El plan de una situación; null si no la hay (sin sismo, sin accidental). */
+function planDe(casos: readonly CasoCarga[], p: Papeles, s: Situacion, opciones: OpcionesCombinaciones): Plan | null {
+  const coef = casos.map((c) => coeficientes(opciones.perfil ?? "cte", s, c));
+  const partes: Plan["partes"] = [];
+  if (s === "ELU-SIS" || s === "GEO-SIS") {
+    for (const [d, o] of [["X", "Y"], ["Y", "X"]] as const) {
+      for (const im of p.sismos[d]) {
+        const cm = coef[im]!;
+        const signos = cm.fav < 0 ? [1, -1] : [1];
+        for (const sm of signos) {
+          const base = { i: im, f: sm * cm.desf * cm.psiP };
+          if (p.sismos[o].length === 0 || cm.psiA === 0) partes.push([base]);
+          for (const io of p.sismos[o]) for (const so of signos) partes.push([base, { i: io, f: so * coef[io]!.desf * coef[io]!.psiA }]);
+        }
+      }
+    }
+  } else if (s === "ELU-ACC") {
+    for (const ia of p.accidentales) partes.push([{ i: ia, f: coef[ia]!.desf }]);
+    if (opciones.incendio) partes.push([]);
+  } else {
+    partes.push([]);
+  }
+  if (partes.length === 0) return null;
+  const estadosG = [...new Set(["desf", "fav"].map((e) => p.permanentes.map((i) => (e === "desf" ? coef[i]!.desf : coef[i]!.fav)).join(",")))].map((k) =>
+    k === "" ? [] : k.split(",").map(Number),
+  );
+  const principales = [null, ...(CON_PRINCIPAL[s] ? p.variables.filter((i) => coef[i]!.desf * coef[i]!.psiP !== 0) : [])];
+  return { s, coef, partes, estadosG, principales };
+}
+
+/**
+ * Los casos de un grupo que pueden añadirse con `pr` de principal, con su factor. En el grupo del
+ * principal van con el coeficiente de principal, y sólo los que le siguen (con los de antes salen las
+ * combinaciones que ya dio ese otro principal); en los demás, con el de acompañante.
+ */
+function anadibles({ s, coef }: Plan, g: GrupoVariables, pr: number | null): { i: number; f: number }[] {
+  const suyo = pr !== null && g.casos.includes(pr);
+  if (suyo && !g.simultaneo) return [];
+  // Sin principal en una situación con principal: sólo permanentes (y la parte fija)
+  if (pr === null && CON_PRINCIPAL[s]) return [];
+  const otros = suyo ? g.casos.slice(g.casos.indexOf(pr) + 1) : g.casos;
+  return otros.map((i) => ({ i, f: coef[i]!.desf * (suyo ? coef[i]!.psiP : coef[i]!.psiA) })).filter((x) => x.f !== 0);
+}
+
+/** ¿Es el caso un viento con su dirección y su sentido? Con él, las nocionales van sólo en su sentido. */
+const esLateral = (c: CasoCarga) => c.tipo === "W" && !!c.direccion && !!c.signo;
+
+/** Los sentidos de las nocionales («X1», «Y-1»): una sin signo vale para los dos. */
+function sentidosNocionales(casos: readonly CasoCarga[], p: Papeles): Set<string> {
+  return new Set(p.nocionales.flatMap((i) => (casos[i]!.signo ? [casos[i]!.signo!] : [1, -1]).map((sg) => `${casos[i]!.direccion}${sg}`)));
+}
+
+/** Cuántas combinaciones se recorren en una situación (las repetidas, que no salen, también cuentan). */
+function contar(casos: readonly CasoCarga[], p: Papeles, plan: Plan): number {
+  const sentidos = plan.s === "ELU-PT" || plan.s === "ELU-ACC" ? Math.max(1, sentidosNocionales(casos, p).size) : 1;
+  let n = 0;
+  for (const pr of plan.principales) {
+    let todas = 1;
+    let sinLateral = pr !== null && esLateral(casos[pr]!) ? 0 : 1;
+    for (const g of p.grupos) {
+      const a = anadibles(plan, g, pr);
+      const b = a.filter((x) => !esLateral(casos[x.i]!));
+      todas *= g.simultaneo ? 2 ** a.length : 1 + a.length;
+      sinLateral *= g.simultaneo ? 2 ** b.length : 1 + b.length;
+    }
+    n += todas - sinLateral + sinLateral * sentidos;
+  }
+  return n * plan.partes.length * plan.estadosG.length;
+}
+
+const lista = (ids: readonly string[]) => (ids.length > 6 ? `${ids.slice(0, 5).join(", ")} y ${ids.length - 5} más` : ids.join(", "));
+
+function exceso(casos: readonly CasoCarga[], p: Papeles, plan: Plan): ExcesoCombinaciones | null {
+  const cuantas = contar(casos, p, plan);
+  if (cuantas <= MAX_COMBINACIONES) return null;
+  const ids = (is: readonly number[]) => lista(is.map((i) => casos[i]!.id));
+  const juntos = p.grupos.filter((g) => g.simultaneo && g.casos.length > 1).sort((a, b) => b.casos.length - a.casos.length);
+  const que = juntos.length
+    ? `junte en un solo caso las cargas de una misma sobrecarga que no necesite alternar (${juntos.map((g) => `${casos[g.casos[0]!]!.simultaneo}: ${ids(g.casos)}`).join("; ")})`
+    : `junte los casos variables que actúen siempre a la vez (${ids(p.variables)})`;
+  const total = cuantas < 1e6 ? cuantas.toLocaleString("es-ES") : "más de un millón de";
+  return {
+    situacion: plan.s,
+    cuantas,
+    mensaje: `los casos dan ${total} combinaciones en ${plan.s}, y el máximo es ${MAX_COMBINACIONES.toLocaleString("es-ES")}: ${que}, o ponga la misma familia a los que no puedan coincidir`,
+  };
+}
+
+/** La primera situación que pasa de `MAX_COMBINACIONES`, sin generar nada; null si ninguna pasa. */
+export function excesoCombinaciones(casos: readonly CasoCarga[], opciones: OpcionesCombinaciones = {}): ExcesoCombinaciones | null {
+  validar(casos);
+  const p = clasificar(casos);
+  for (const s of opciones.situaciones ?? SITUACIONES) {
+    const plan = planDe(casos, p, s, opciones);
+    const e = plan && exceso(casos, p, plan);
+    if (e) return e;
+  }
+  return null;
+}
+
+export function generarCombinaciones(casos: readonly CasoCarga[], opciones: OpcionesCombinaciones = {}): Combinacion[] {
+  const e = excesoCombinaciones(casos, opciones);
+  if (e) throw new Error(e.mensaje);
+  const n = casos.length;
+  const indice = new Map(casos.map((c, i) => [c.id, i]));
+  const p = clasificar(casos);
+  const { nocionales } = p;
+  const sentidos = sentidosNocionales(casos, p);
 
   const salida: Combinacion[] = [];
   for (const s of opciones.situaciones ?? SITUACIONES) {
-    const coef = casos.map((c) => coeficientes(perfil, s, c));
+    const plan = planDe(casos, p, s, opciones);
+    if (!plan) continue;
+    const { coef } = plan;
     const vistos = new Set<string>();
     let num = 0;
     const emitir = (f: Float64Array) => {
@@ -241,81 +410,37 @@ export function generarCombinaciones(casos: readonly CasoCarga[], opciones: Opci
       salida.push({ id: `${s}-${++num}`, situacion: s, factores: f, etiqueta: etiqueta(casos, f), duracion: duracion(casos, indice, f) });
     };
 
-    // Partes que no son variables: sismo (100/30) o accidental, según la situación
-    const partes: { i: number; f: number }[][] = [];
-    const conSismo = s === "ELU-SIS" || s === "GEO-SIS";
-    if (conSismo) {
-      for (const [d, o] of [["X", "Y"], ["Y", "X"]] as const) {
-        for (const im of sismos[d]) {
-          const cm = coef[im]!;
-          const signos = cm.fav < 0 ? [1, -1] : [1];
-          for (const sm of signos) {
-            const base = { i: im, f: sm * cm.desf * cm.psiP };
-            if (sismos[o].length === 0 || cm.psiA === 0) partes.push([base]);
-            for (const io of sismos[o]) for (const so of signos) partes.push([base, { i: io, f: so * coef[io]!.desf * coef[io]!.psiA }]);
-          }
-        }
-      }
-      if (partes.length === 0) continue; // sin sismo no hay situación sísmica
-    } else if (s === "ELU-ACC") {
-      for (const ia of accidentales) partes.push([{ i: ia, f: coef[ia]!.desf }]);
-      if (opciones.incendio) partes.push([]);
-      if (partes.length === 0) continue;
-    } else {
-      partes.push([]);
-    }
-
-    // Estados de las permanentes: desfavorables o favorables, todas a la vez
-    const estadosG = [...new Set(["desf", "fav"].map((e) => permanentes.map((i) => (e === "desf" ? coef[i]!.desf : coef[i]!.fav)).join(",")))].map((k) =>
-      k === "" ? [] : k.split(",").map(Number),
-    );
-
-    for (const gs of estadosG) {
-      for (const parte of partes) {
-        const principales: (number | null)[] = [null, ...(CON_PRINCIPAL[s] ? variables : [])];
-        for (const pr of principales) {
-          const grupoPr = pr === null ? null : gruposVar.find((g) => g.includes(pr))!;
-          if (pr !== null && coef[pr]!.desf * coef[pr]!.psiP === 0) continue;
-          // Sin principal en una situación con principal: sólo permanentes (y la parte fija)
-          const acompanan = pr !== null || !CON_PRINCIPAL[s];
+    for (const gs of plan.estadosG) {
+      for (const parte of plan.partes) {
+        for (const pr of plan.principales) {
+          const libres = p.grupos.map((g) => anadibles(plan, g, pr));
           const recorrer = (k: number, f: Float64Array) => {
-            if (k === gruposVar.length) {
+            if (k === libres.length) {
               for (const fe of conNocionales(s, f)) emitir(fe);
               return;
             }
-            const g = gruposVar[k]!;
-            if (simultaneos.has(g)) {
-              // A2-6: cualquier subconjunto de los casos del grupo, todos con el coeficiente del grupo
-              // (el del principal si el principal es del grupo, el de acompañante si no)
-              if (g !== grupoPr && !acompanan) return recorrer(k + 1, f);
-              const libres = g.filter((i) => i !== pr);
-              const factor = (i: number) => (g === grupoPr ? coef[i]!.desf * coef[i]!.psiP : coef[i]!.desf * coef[i]!.psiA);
-              for (let mask = 0; mask < 1 << libres.length; mask++) {
+            const a = libres[k]!;
+            if (p.grupos[k]!.simultaneo) {
+              // A2-6: cualquier subconjunto de los casos del grupo, todos con el coeficiente del grupo.
+              // El tope acota a.length muy por debajo de los 31 bits de la máscara
+              for (let mask = 0; mask < 2 ** a.length; mask++) {
                 const f2 = f.slice();
-                let nulo = false;
-                libres.forEach((i, b) => {
-                  if (!(mask & (1 << b))) return;
-                  const v = factor(i);
-                  if (v === 0) nulo = true;
-                  f2[i] = v;
+                a.forEach(({ i, f: v }, b) => {
+                  if (mask & (1 << b)) f2[i] = v;
                 });
-                if (nulo) continue;
                 recorrer(k + 1, f2);
               }
               return;
             }
-            if (g === grupoPr || !acompanan) return recorrer(k + 1, f);
             recorrer(k + 1, f); // ausente: favorable, γ = 0
-            for (const i of g) {
-              const v = coef[i]!.desf * coef[i]!.psiA;
-              if (v === 0) continue;
+            for (const { i, f: v } of a) {
               const f2 = f.slice();
               f2[i] = v;
               recorrer(k + 1, f2);
             }
           };
           const f0 = new Float64Array(n);
-          permanentes.forEach((i, j) => (f0[i] = gs[j]!));
+          p.permanentes.forEach((i, j) => (f0[i] = gs[j]!));
           for (const { i, f } of parte) f0[i] = f;
           if (pr !== null) f0[pr] = coef[pr]!.desf * coef[pr]!.psiP;
           recorrer(0, f0);
@@ -335,14 +460,9 @@ export function generarCombinaciones(casos: readonly CasoCarga[], opciones: Opci
     if ((s !== "ELU-PT" && s !== "ELU-ACC") || nocionales.length === 0) return [f];
     const laterales = new Set<string>();
     casos.forEach((c, i) => {
-      if (c.tipo === "W" && f[i]! > 0 && c.direccion && c.signo) laterales.add(`${c.direccion}${c.signo}`);
+      if (esLateral(c) && f[i]! > 0) laterales.add(`${c.direccion}${c.signo}`);
     });
-    const posibles = new Set<string>();
-    for (const i of nocionales) {
-      const c = casos[i]!;
-      for (const sg of c.signo ? [c.signo] : [1, -1]) posibles.add(`${c.direccion}${sg}`);
-    }
-    const pares = laterales.size > 0 ? [laterales] : [...posibles].map((p) => new Set([p]));
+    const pares = laterales.size > 0 ? [laterales] : [...sentidos].map((x) => new Set([x]));
     return pares.map((activos) => {
       const g = f.slice();
       for (const i of nocionales) {

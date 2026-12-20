@@ -163,11 +163,13 @@ describe("la tabla Casos: lo que pide cada acción", () => {
   const pide = (tipo: string) => def.columnas.map((c) => c.clave).filter((k) => def.aplica!(k, { tipo }));
   it("cada acción, sólo sus columnas; sin acción, ninguna de las combinaciones", () => {
     expect(pide("")).toEqual(["id", "nombre", "pesoPropio"]);
-    expect(pide("G")).toEqual(["id", "nombre", "pesoPropio", "tipo", "familia", "permanente", "duracion"]);
+    expect(pide("G")).toEqual(["id", "nombre", "pesoPropio", "tipo", "permanente", "duracion"]);
     expect(pide("Q")).toEqual(["id", "nombre", "pesoPropio", "tipo", "psi", "familia", "duracion"]);
     expect(pide("W")).toEqual(["id", "nombre", "pesoPropio", "tipo", "psi", "familia", "direccion", "signo", "duracion"]);
     expect(pide("E")).toEqual(["id", "nombre", "pesoPropio", "tipo", "familia", "direccion", "duracion"]);
-    expect(pide("N")).toEqual(["id", "nombre", "pesoPropio", "tipo", "familia", "direccion", "signo", "derivadoDe", "duracion"]);
+    expect(pide("N")).toEqual(["id", "nombre", "pesoPropio", "tipo", "direccion", "signo", "derivadoDe", "duracion"]);
+    // Una familia ya escrita donde no vale se sigue viendo, para quitarla
+    expect(def.aplica!("familia", { tipo: "G", familia: "f" })).toBe(true);
   });
   it("los típicos no llevan nada que su acción no pida", () => {
     const ctx = contexto(proyectoNuevo().modelo);
