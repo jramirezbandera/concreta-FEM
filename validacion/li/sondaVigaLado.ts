@@ -16,12 +16,12 @@ const plano = (f: ModeloFisico, pl: unknown): ModeloFisico => ({ ...f, losas: f.
 function ver(nombre: string, f: ModeloFisico) {
   const r = compilar(f, { tamanoMalla: 0.75 });
   console.log(`\n== ${nombre}: valido=${r.valido}`);
-  for (const d of r.diagnosticos.filter((d) => d.nivel !== "info")) console.log(`  ${d.codigo}: ${d.mensaje.slice(0, 160)}`);
+  for (const d of r.diagnosticos.filter((d) => d.severidad !== "info")) console.log(`  ${d.codigo}: ${d.mensaje.slice(0, 160)}`);
   if (!r.valido) return;
   for (const v of ["VA", "VB", "V1"]) {
     const bs = r.mapeo.piezas[v];
     if (!bs) continue;
-    const zs = bs.flatMap((i) => { const b = r.modelo.barras![r.mapeo.barras[i]!.barra ?? i]!; return [r.modelo.nudos[b.nudos[0]]!.z, r.modelo.nudos[b.nudos[1]]!.z]; });
+    const zs = bs.flatMap((i) => { const b = r.modelo.barras![i]!; return [r.modelo.nudos[b.nudos[0]]!.z, r.modelo.nudos[b.nudos[1]]!.z]; });
     console.log(`  ${v}: z de ${Math.min(...zs).toFixed(3)} a ${Math.max(...zs).toFixed(3)}`);
   }
 }

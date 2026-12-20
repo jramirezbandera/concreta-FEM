@@ -313,7 +313,8 @@ describe("MU3: proponer en el muestrario", () => {
         expect(cumple(menos), `${id}: el refuerzo ${k + 1} con menos`).toBe(false);
       });
     }
-  }, 240_000);
+    // Cada comprobación del muro M1 son ~9 s y se repite con un puesto menos en cada armadura: 215–280 s en total
+  }, 900_000);
 
   it("lo propuesto, escrito en el proyecto, se comprueba igual", () => {
     const p = comprobarMuros(q, undefined, m.datos, { proponer: true, filas: true });

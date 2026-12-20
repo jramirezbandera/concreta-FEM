@@ -24,10 +24,15 @@ jobs:
         with:
           bun-version: 1.3.14
       - run: bun install --frozen-lockfile
-      - run: bun run typecheck
+      - name: Tipos
+        id: tipos
+        run: bun run typecheck
+      # F06 (auditoría 5): las pruebas se pasan aunque fallen los tipos; el trabajo sale en rojo igual.
       # Las muestras de AutoCAD del lector de DWG (fase DW, DW-d): del commit fijado de ACadSharp, con su sha256
       - run: bun validacion/dwg/muestras.ts
+        if: ${{ success() || steps.tipos.outcome == 'failure' }}
       - run: bun run test:run
+        if: ${{ success() || steps.tipos.outcome == 'failure' }}
 
   # Visor de sólo lectura (V1, app/): tipos, tests de DOM (con la sesión de verdad) y compilación.
   # El banco en Chrome (validacion/v1/chrome.ts) se pasa a mano: necesita Chrome y la GPU.

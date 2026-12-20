@@ -39,7 +39,7 @@ function ahora(D: number, fck: number, a: ArmadoPilar, N: number) {
   };
   const r = comprobarTramo(t, a);
   const f = (id: string) => 50 / r.filas.find((x) => x.id === id)!.aprovechamiento;
-  return { VRd: f("cortante"), VRdmax: f("biela"), texto: r.filas.find((x) => x.id === "cortante")!.name };
+  return { VRd: f("cortante"), VRdmax: f("biela"), texto: r.filas.find((x) => x.id === "cortante")!.descripcion };
 }
 
 const pct = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)} %`;
