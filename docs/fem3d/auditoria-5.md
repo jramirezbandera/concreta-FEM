@@ -1,0 +1,146 @@
+# Quinta auditoría: los tres informes de Codex (F01–F29), contrastados, y el plan de arreglo (2026-12-20)
+
+Los informes son del 2026-12-19, sobre `25ff709c` (el mismo código que se ha contrastado). Aquí está qué es real, cuánto pesa en los modelos de verdad y en qué orden se arregla. **Hecha la fase R0 (§7); lo demás, sin tocar.**
+
+## 1. Cómo se ha contrastado
+
+- **Las reproducciones:** los 22 bloques de los informes, ejecutados tal cual (`auditoria-5/reproducciones/`; `bun -e "$(cat fichero)"` desde la raíz). Todos dan los números de los informes.
+- **La causa:** leída en el código que cita cada hallazgo.
+- **La norma:** los textos del anejo 19 del Código Estructural, del DB-SE-C y del DB-SE-AE, leídos de sus PDF oficiales.
+- **Lo que pesa en modelos reales:** `auditoria-5/medir.ts` en seis ejemplos de la app y `medirVigasPilares.ts` en el cine (copia en temporales). Comprueban cada pieza con todas sus combinaciones y luego con una sola. Si una sola da más aprovechamiento que el conjunto, el filtro pierde esfuerzos. En el cine, 16 de sus 152 combinaciones y, en los vanos que salían, las 152.
+- **Sin medir:** el edificio de 7 plantas de la app, y el punzonamiento, las losas y las zapatas del cine.
+
+## 2. Veredicto
+
+- **Los 29 se reproducen.** 27 son fallos o carencias reales; F16 es un convenio del programa y F15 no se da en el uso normal.
+- **Hay un patrón, el de las auditorías 3 y 4:** algo sale «cumple» cuando parte de ello no se ha comprobado. Aquí tiene tres formas:
+  - **se elige un extremo y se tira lo demás** (F07, F21, F22, F28). La cabecera de `demandas/vigas.ts` dice que «en las vigas no hay interacción entre esfuerzos que pida todas las combinaciones», y es falso;
+  - **una componente no llega a la comprobación** (F08, F18, F19, F20, F23);
+  - **una regla que el módulo deja «a mano»** no se convierte en pendiente (F24, F25, F29).
+- **En un edificio corriente con diafragma rígido, los críticos casi no actúan:** las vigas no tienen axil ni flexión lateral y los pilares casi no tienen torsor. Actúan en cubiertas inclinadas, graderíos, plantas sin diafragma, voladizos con par y cargas sobre pilares.
+- **Aparte, el CI está en rojo desde el 2026-12-08** (F06). `typecheck` va antes que las pruebas, así que desde entonces GitHub no ha ejecutado ninguna prueba del motor.
+
+## 3. Hallazgo a hallazgo
+
+Lado: **I**, inseguro; **S**, seguro; **—**, ninguno.
+
+| ID | ¿Real? | Lado | Gravedad propia | Lo que se ha visto en modelos reales |
+|---|---|---|---|---|
+| F01 | Sí: `1 << 31` | I | Grave, con ≥ 32 casos Q del mismo ψ | No se da: como mucho 2 casos Q |
+| F02 | Sí: 2·2ⁿ combinaciones | — | Media: antes de F01, el programa se cuelga | Igual |
+| F03 | Sí: DB-SE-AE, tabla 3.1, nota 7 | S | Media | Toca a 3 de los 7 ejemplos: tienen G1 y nieve. El cine ya los excluye con una familia |
+| F04 | Sí | S | Leve | No se da |
+| F05 | Documentado, pero confunde | I | Leve | No se da: todos con ψ por su nombre |
+| F06 | Sí | — | **Media: tumba el CI** | CI en rojo desde el 2026-12-08 |
+| F07 | Sí | I | **Grave** | Viviendas: 19 filas de menos (flexotracción 0 → 0,58). Cine: 74, y 4 vanos con fallos que no se dicen (§4) |
+| F08 | Sí: pide M > 0 | I | **Grave** | Por sí solo, no se ha visto |
+| F09 | Sí: filtra por el signo de la parte estática | I | **Grave** | Se da en 5/12, 12/24 y 18/26 uniones; las que se han mirado (21) cumplen igual (la peor, 0,78) |
+| F10 | Sí, sólo con N y `signo` a mano | I | Media | No se da: las automáticas van sin signo |
+| F11 | Sí | I | Leve: pide resultante horizontal nula exacta | No se da |
+| F12 | Sí: la familia se acepta y se ignora en G y E | S | Leve | No se da |
+| F13 | Sí, −12,5 % del perímetro | S | Leve | Sólo pilar circular con un hueco cerca de 6d |
+| F14 | Sí: DB-SE-C, tabla 2.1 | S | Media | Encarece zapatas con sismo (1,5 por 1,1; 2,0 por 1,33). También en las corridas y la común |
+| F15 | Sólo llamando a la función a mano | — | Leve | No se da: sin combinaciones, la demanda ya es un error |
+| F16 | **No es un fallo:** `toStatus` de Concreta da «fail» con u ≥ 1 en toda la app | S | — | — |
+| F17 | Sí | — | Leve: ya sale no válido, con mal mensaje | — |
+| F18 | Sí: `entradaPilar` ignora T | I | **Grave** | Cine: hasta 0,57·TRd,c y 20 de 137 tramos por encima de 0,1. Muestrario, 0,27 |
+| F19 | Sí: se escribe un 0 | I | Media | Hasta 8,6 kN·m en una base del cine |
+| F20 | Sí: sólo mira viguetas en voladizo | I | **Grave** | Cine: 6 vanos pasan de TRd,c como «compatibilidad» (CUB-V72, 2,7 veces) y en `ejemplo.json`, VX5-P1 (1,14); falta ver cuáles son de equilibrio |
+| F21 | Sí | I | Media | 42 000 demandas centrales probadas en los ejemplos y el cine: ninguna falla sin decirlo |
+| F22 | Sí: sólo base, centro y cabeza | I | Media: pide cargas a lo largo del pilar | Ningún modelo las tiene |
+| F23 | Sí | I | **Grave** sin diafragma rígido | Ninguna planta de los modelos lo quita a mano |
+| F24 | Sí: §9.4.3(1) | I | **Grave** | **Muestrario, P6 en PB: ramas a 400 mm, límite 315, y sale «cumple»** |
+| F25 | Sí: §9.5.3(4) | I | Media: sólo con cercos escritos a mano | Lo propuesto ya va a 0,6 |
+| F26 | Sí | I | Media: espesores de ≤ 12 cm con recubrimientos grandes | Entre parrillas quedan ≥ 92 mm |
+| F27 | Sí: §9.6.3(1) | S | Leve | Muros de más de 50 cm |
+| F28 | Sí, y hoy F20 lo tapa | I | **Grave** en cuanto se arregle F20 | — |
+| F29 | Sí, y más amplio: §9.6.4(2) sólo exime con Ø ≤ 16 y recubrimiento > 2Ø | I | Media | Con 30 mm, la exención acaba en Ø14: un Ø16 ya pide 4 cercos/m² |
+
+**Añadido al contrastar:** A5-30, la sección mínima de una rama de cerco de punzonamiento (§9.4.3(2), ec. 9.11) tampoco se comprueba.
+
+## 4. Los cuatro vanos del cine
+
+Hoy **ninguno sale «cumple»**: los tienen parados otro pendiente (la flexión lateral) o el vuelco. Pero el fallo de axil no se dice, y el armado propuesto no lo resiste.
+
+| Vano | Lo que dice la app | Con las combinaciones una a una |
+|---|---|---|
+| N2-V44, 40 × 45 | 0,946 y pendiente la flexión lateral | No resiste N = +251 kN con M ≈ 0 (44 combinaciones) |
+| N2-V05, 40 × 45 | 0,957 y pendiente la flexión lateral | No resiste N = +295 kN (sismo) |
+| N2-V67 (2.º vano), 40 × 100 | 0,954 y pendiente la flexión lateral | 1,35 de flexotracción |
+| NF-V30, IPE 550 | 1,13 por vuelco | 1,58 por interacción con flexión lateral |
+
+## 5. Plan por fases
+
+Orden: primero lo que deja dar por bueno algo que no lo está. Cada fase acaba con sus reproducciones como pruebas de regresión, las referencias congeladas revisadas (lo que cambie, a sabiendas y con su registro) y `medir.ts` otra vez.
+
+### R0 · El CI y las entradas (F06, F01, F02, F04, F10, F12, F17)
+- Los cuatro errores de tipos (el quinto es un fichero local sin versionar), y que el CI ejecute las pruebas aunque fallen los tipos.
+- Un tope de combinaciones calculado antes de enumerar, con un error que diga qué casos juntar. Con él, F01 no puede darse.
+- Claves separadas para familia, grupo y caso; familia en G o E, error; el signo de una N aplicado una sola vez; dos nudos por barra.
+- **Cierre:** CI en verde; 30, 31, 32 y 33 casos Q dan el error en el acto; los modelos de hoy, las mismas combinaciones bit a bit.
+
+### R1 · Vigas: todas las combinaciones (F07, F08, F28) y la torsión de equilibrio (F20)
+- Cada zona guarda sus esfuerzos concomitantes por combinación y estación, sin elegir por My, Vz o T. Para no pagar 152 llamadas por zona se descartan sólo los que otro cubre en las seis componentes, como la frontera de los muros.
+- Tracción pura comprobada también con M = 0, y continua con la flexotracción.
+- F28 va antes que F20: marcar más torsión como de equilibrio sin él sacaría favorables falsos.
+- F20: es de equilibrio la de un voladizo, la de un par aplicado y la de una carga excéntrica sin otro camino. Oráculo en `validacion/`: recalcular con J/10; la torsión que no baja es de equilibrio.
+- **Cierre:** para un armado fijo, el conjunto nunca da menos que cualquier combinación suelta (propiedad, en todos los modelos); los cuatro vanos del cine dicen su fallo; el coste, medido en el edificio de 7 plantas.
+
+### R2 · Pilares (F18, F21, F22, F25)
+- Torsor: sin más armadura si TEd/TRd,c + VEd/VRd,c ≤ 1 (§6.3.2(5)); si no, biela, cercos y longitudinal sumados a lo suyo.
+- Todas las demandas del centro, sin el atajo; y las estaciones donde N, My o Mz tienen un extremo dentro del tramo. Revisar que las barras inclinadas no tengan lo mismo.
+- Cercos de cabeza y pie por encima de 0,6·s,máx: no cumple.
+- **Cierre:** las 24 permutaciones de F21 dan lo mismo; F22 falla a 0,75 m y dice dónde.
+
+### R3 · Punzonamiento (F09, F24, A5-30, F13)
+- La demanda de cada cara, con la amplitud del sismo: V = ±Fz + aFz.
+- Separación tangencial en cada perímetro (1,5d y 2d) y sección mínima de rama; la tabla propone ramas hasta cumplir, con ramas por perímetro y no por cara.
+- La distancia a un hueco de un pilar circular, desde su borde.
+- **Cierre:** P6 del muestrario se propone con una disposición que cumple.
+
+### R4 · Losas: tracción en su plano y parrillas que caben (F23, F26)
+- Llevar a toda losa sin diafragma rígido lo que LI5 hace en las inclinadas. Con diafragma rígido el axil no tiene valor: si hay una carga horizontal que lo necesite, pendiente.
+- Una sola regla de «caben las cuatro capas con su separación libre», para losas y muros, en comprobar y en proponer.
+
+### R5 · Zapatas y muros (F19, F14, F27, F29, F15)
+- El momento vertical llega a la zapata y se comprueba con el rozamiento junto con H; si no basta, no cumple.
+- Deslizamiento y vuelco con 1,1 y 1,2/0,9 en GEO-SIS, en las cuatro clases de zapata, desde el adaptador (sin tocar la copia de Concreta).
+- Espesor eficaz de 50 cm en la horizontal mínima de los muros; pendiente de los 4 cercos/m² cuando no valga la exención.
+
+### R6 · Combinaciones con criterio (F03, F05, F11)
+- G1 no concomitante con ninguna otra variable; aviso si un ψ con números coincide con el de una categoría que ya está en otro caso; y el segundo orden con resultante nula pero con momento.
+- Va al final porque F03 baja cargas en modelos reales: conviene moverlas con lo demás ya cerrado.
+
+**Al acabar:** volver a proponer el armado de los ejemplos y comparar el cine antes y después.
+
+**No se toca:** F16.
+
+## 6. Decisiones del usuario
+
+| | Decisión | Recomendación |
+|---|---|---|
+| R-a | Muchos casos Q: tope con error, o un algoritmo que no enumere | El tope. El algoritmo no vale donde hay interacción. **Decidida el 2026-12-20: el tope** |
+| R-b | G1 sola (nota 7), también con `uso-G`, que no distingue G1 de G2 | Sí, en el perfil CTE. La nota es sólo de G1: para G2 se escribirían sus ψ con números |
+| R-c | El torsor pequeño de los pilares | La regla del §6.3.2(5): en los ejemplos no cambiaría casi nada |
+| R-d | Torsión por encima de TRd,c que no se sabe clasificar | Pendiente, con el aviso de qué viga es |
+| R-e | Cercos transversales de los muros (§9.6.4(2)) | Pendiente que se cierra escribiéndolos en el armado, no un fallo |
+
+## 7. R0, hecha (2026-12-20)
+
+| | Antes | Ahora |
+|---|---|---|
+| F06 | `typecheck` con 4 errores versionados; el CI no pasaba de ahí | 0 errores. Las pruebas se pasan aunque fallen los tipos (el trabajo sale en rojo igual) |
+| F01, F02 | Con 32 casos del mismo ψ se perdían combinaciones; con 30, el programa se colgaba | Como mucho 10 000 combinaciones por situación (`MAX_COMBINACIONES`), contadas antes de generar ninguna. Si pasan: aviso `combinaciones/demasiadas` al compilar y error al pedirlas, con los casos que se pueden juntar |
+| F04 | Una familia «=x» se tomaba por un grupo simultáneo | Familias, grupos y casos, en mapas distintos |
+| F10 | Una nocional con `inclinacion` y `signo` −1 empujaba hacia + | Va en su sentido, una sola vez. Una con sus cargas escritas no se toca |
+| F12 | Una familia en G o en sismos de X e Y no hacía nada | Error antes de calcular. También en N y si está vacía. Entre sismos de una misma dirección, vale |
+| F17 | Una barra con 0, 1 o 3 nudos daba `motor/error-interno` | `modelo/nudo-no-valido`, con la barra |
+
+- **Los modelos de hoy no cambian:** las mismas combinaciones (id, factores, etiqueta y duración) en los once modelos con acciones, el cine incluido, y en 400 listas de casos al azar (`auditoria-5/combinaciones.ts`). El que más tiene llega a 264 por situación.
+- **Cuántos casos caben:** en un edificio con el viento, la imperfección y el sismo del programa, hasta 7 casos de una misma sobrecarga (5 104 en ELU-PT); sólo con permanentes, 12.
+- **Un aviso más, `imperfeccion/un-solo-sentido`:** una imperfección escrita para un solo sentido quita la del programa en los dos, y en el otro no quedaba ninguna. Se vio al arreglar F10.
+- **Lo que tapaba el error de tipos:** la prueba de A4-28 comprobaba la losa con un armado sin recubrimiento ni acero. Ahora va con los de la obra, y pasa.
+- **La skill** recomendaba una sola familia para todos los sismos a mano, que es justo F12. Corregida.
+- **Pruebas:** `generador.test.ts`, `accionesCaso.test.ts` y tres entradas nuevas en el catálogo de no válidas.
+- **Toda la batería, en local:** 5 973 pruebas del motor y 215 de la app. La de «un puesto menos» de `muros.test.ts` se pasaba de su límite de 240 s, y con el código de antes ya iba por 215: comprobar ese muro cuesta ~8,6 s y la prueba lo repite con cada armadura. Su límite es ahora de 900 s.
+- **Sin ver todavía:** el CI en GitHub, que necesita la subida. Sus máquinas son más lentas, y otra prueba podría pasarse de su límite.
