@@ -121,7 +121,7 @@ Orden: primero lo que deja dar por bueno algo que no lo está. Cada fase acaba c
 |---|---|---|
 | R-a | Muchos casos Q: tope con error, o un algoritmo que no enumere | El tope. El algoritmo no vale donde hay interacción. **Decidida el 2026-12-20: el tope** |
 | R-b | G1 sola (nota 7), también con `uso-G`, que no distingue G1 de G2 | Sí, en el perfil CTE. La nota es sólo de G1: para G2 se escribirían sus ψ con números |
-| R-c | El torsor pequeño de los pilares | La regla del §6.3.2(5): en los ejemplos no cambiaría casi nada |
+| R-c | El torsor pequeño de los pilares | La regla del §6.3.2(5). **Hecha así en la R2 y confirmada por el usuario el 2026-12-20,** con un matiz: hasta 0,1·TRd,c el torsor se arma entero, pero no le quita el hormigón al cortante (§9). Sí cambia cosas en los ejemplos |
 | R-d | Torsión por encima de TRd,c que no se sabe clasificar | Pendiente, con el aviso de qué viga es. **Decidida el 2026-12-20, otra cosa:** se arma como si fuera de equilibrio (§8) |
 | R-e | Cercos transversales de los muros (§9.6.4(2)) | Pendiente que se cierra escribiéndolos en el armado, no un fallo |
 
@@ -173,3 +173,45 @@ Orden: primero lo que deja dar por bueno algo que no lo está. Cada fase acaba c
 - El pórtico de las pruebas de CO2 metía los 40 kN de viento de lado en el centro de una viga sin forjado: con la R1 salía pendiente por flexión lateral, y con razón. Ahora el viento va a medias a los dos pilares, con la misma resultante.
 - **El CI de la R0,** ya visto: en verde, con todas las pruebas (46 min).
 - **Toda la batería, en local:** 5 985 pruebas del motor y 215 de la app, sin ninguna aserción que falle. Con la máquina cargada, tres agotaron su tiempo y otras 16 no llegaron a arrancar (`sismoEspectral`, `resultados3d` y `visor`); repetidos solos, esos tres ficheros pasan enteros. De los bancos de Chrome se ha pasado el de Comprobación (`validacion/co6/chrome.ts`), en verde; los demás, no.
+
+## 9. R2, hecha (2026-12-20)
+
+| | Antes | Ahora |
+|---|---|---|
+| F18 | El torsor del pilar no llegaba a la comprobación | Se comprueba con el cortante y la flexocompresión de su misma demanda (`comprobar/torsionPilar.ts`). Si TEd/TRd,c + ΣVEd/VRd,c ≤ 1, basta el hormigón; si no, biela, cercos, armadura longitudinal y sus separaciones |
+| F21 | En el centro, el módulo se llamaba con la primera demanda y con las que tenían más momento que los extremos; el axil no contaba, y el orden cambiaba el veredicto | Todas las demandas de las tres secciones |
+| F22 | Sólo se miraban la base, el centro y la cabeza | En un tramo con cargas a lo largo (o con un nudo en medio), también sus estaciones interiores, en cada combinación: los cortes de las cargas, los extremos de cada esfuerzo y los décimos del tramo (`Consultas.interiorPieza`). La fila dice dónde (`s`). Igual en los pilares y en las barras de acero |
+| F25 | Los cercos de cabeza y pie por encima de 0,6·s,máx sólo avisaban | No cumplen. El módulo avisa porque ve un estribado corrido; aquí los cercos de cada zona son los escritos |
+
+**El torsor, cómo:**
+- Un pilar lleva en el cálculo toda su rigidez a torsión (D4 sólo baja la de las vigas), así que no se separa la torsión de equilibrio de la de compatibilidad: se comprueba siempre.
+- La armadura longitudinal del torsor equivale a una tracción repartida por el perímetro. La sección resiste entonces la flexocompresión con el axil rebajado en esa tracción y los momentos totales de la demanda: la compresión del pilar la descuenta (§6.3.2(3)).
+- Con tracción, el torsor de fisuración baja. La compresión, que lo sube, no se cuenta.
+- El círculo, con la misma pared delgada: tef = D/4. El CE no lo trata aparte.
+- **El torsor pequeño, hasta 0,1·TRd,c** (criterio propio, confirmado por el usuario el 2026-12-20, `TORSOR_PEQUENO`): se arma entero, pero el cortante conserva su resistencia sin torsor, y no se piden las reglas de detalle. Sin esto, medio kN·m que hiciera pasar la suma de 1 le quitaba de golpe el hormigón a todo el cortante y pedía hasta un 24 % más de cercos (P10 en N1 del cine). Con esto, un 1 %.
+
+**Qué sale en los modelos, con el armado que se proponía antes:**
+
+| | Tramos de hormigón | Dejan de cumplir | Torsor, en fracción de TRd,c |
+|---|---|---|---|
+| Muestrario | 26 | 11 | de 0,23 a 0,27 |
+| Cine | 137 | 16 | de 0,03 a 0,57 |
+| Edificio de 7 plantas | 560 | 14, todos por menos de un 3 % | de 0,02 a 0,03 |
+| Ejemplo, vivienda, viviendas, núcleo | 89 | 0 | — |
+
+- Los peores del cine: F4 de P10 (2,09 en los cercos) y CUB de P15 (2,00). Con lo que se propone ahora, todos vuelven a cumplir, y ninguno se queda sin propuesta.
+- Todos los que dejan de cumplir lo hacen por el torsor. Con el mismo armado, ninguna fila de las que ya había cambia, salvo las de los tramos con cargas a lo largo, que suben 0,002 como mucho.
+- F21 y F25 no cambian ningún veredicto en estos modelos, como se había medido (§3). F22, tampoco.
+
+**Lo que queda abierto:**
+- El cortante en las dos direcciones sigue como suma (CO1-a), y el torsor se le suma encima: del lado seguro.
+- Las reglas de separación de §9.2.3 son de vigas; el CE no las da para pilares.
+- La torsión del acero sigue siendo la uniforme, sola.
+- En un tramo con cargas a lo largo, el peor punto de una interacción se busca en los décimos del tramo y en los extremos de cada esfuerzo, no en un continuo.
+
+**El coste:** en ecuaciones, ninguno. Como información, en Node, a solas y alternando con el código anterior, proponer y comprobar los pilares del edificio de 7 plantas con el sismo pasa de 63–66 a 95 s (+50 %), y los del cine, de 20 a 31–32 s. Casi todo es el centro, que ahora se comprueba entero: las llamadas al módulo en lo propuesto suben de 215 600 a 322 560. Saltarse demandas sin demostrar que otra las cubre es justo lo que era F21.
+
+**Pruebas y referencias:**
+- `auditoria5Pilares.test.ts`: el torsor con las fórmulas escritas aparte, con los dos signos y creciente; las 24 permutaciones de F21, que dan lo mismo que lo peor de las cuatro demandas una a una; el máximo a 0,75 m de F22, también en la mitad de arriba y fuera de los décimos; el cortante en el cambio de zona de cercos; y el límite de F25 (144 mm cumple, 145 no).
+- La referencia congelada de los pilares (CO1) se ha regenerado a sabiendas (`validacion/au5/out_cambiosPilares.txt`): filas nuevas de torsión y, en el edificio con sismo, cuatro pilares con otro armado. Con el mismo armado, las 1 631 filas que ya había son idénticas.
+- **Toda la batería, en local:** 6 025 pruebas del motor y 215 de la app, todas en verde. El banco de Chrome de Comprobación, también; los demás bancos no se han pasado. Con los guiones del informe, F25 falla desde 145 mm, y en F18 (100 y 300 kN·m), F21 y F22 el programa ya no propone el 4Ø12: dice que la sección no basta.

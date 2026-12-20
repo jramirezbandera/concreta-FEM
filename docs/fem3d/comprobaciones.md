@@ -828,7 +828,7 @@ De la primera prueba de uso de Resultados · Comprobación por el usuario (con l
 
 **Decisiones, de Claude, por confirmar por el usuario.**
 
-- **CO1-f:** las zonas (la mayor dimensión; el solape en el pie con Ø > 14, con α6 = 1,5), el centro mínimo de 30 cm, las separaciones del centro y que la flexión del centro sólo se compruebe con cargas a lo largo del pilar.
+- **CO1-f:** las zonas (la mayor dimensión; el solape en el pie con Ø > 14, con α6 = 1,5), el centro mínimo de 30 cm, las separaciones del centro y que la flexión del centro sólo se compruebe con cargas a lo largo del pilar (**cambiado en §8.45:** se comprueba siempre).
 - **CO6-i:** la propuesta automática al entrar (una vez por cálculo; escribe en el proyecto, deshacible). En un edificio grande tarda lo que «Toda la obra» (un minuto o más en el edificio objetivo con sismo), con el worker ocupado.
 - **CO6-j:** el formulario, en el panel de abajo y no en un diálogo aparte; un clic en la tabla elige y el doble clic abre el armado.
 
@@ -1562,6 +1562,15 @@ De la quinta auditoría (`auditoria-5.md` §8, hallazgos F07, F08, F20 y F28). C
 - **Hormigón:** la fila `traccion`, la flexión con tracción en las dos caras, y la torsión con la flexión, el cortante y la tracción de cada punto. La flexión lateral queda pendiente desde el 10 % del momento que fisura la sección de lado o de VRd,c.
 - **Acero:** la interacción M–V y la de N, My y Mz, en todos los puntos.
 - **La torsión de equilibrio** (CE A19 §6.3.1(1)) se busca en el modelo analítico: lo que cuelga de la viga sin otro apoyo, los pares aplicados que ningún forjado toma y los quiebros en planta. Lo que pasa de TRd,c se arma aunque no se sepa de qué es.
+
+### 8.45 Los pilares: el torsor, el centro y las cargas a lo largo (2026-12-20)
+
+De la quinta auditoría (`auditoria-5.md` §9, hallazgos F18, F21, F22 y F25). Corrige lo que dice §8.14 de la flexión del centro.
+
+- **El torsor** de cada demanda, con su cortante y su flexocompresión (`comprobar/torsionPilar.ts`, CE A19 §6.3): `torsion-hormigon` (informativa: si basta el hormigón) y, si no basta, `torsion-biela`, `torsion-cercos`, `torsion-longitudinal`, `torsion-separacion` y `torsion-barras`. Al proponer, lo que arreglan unos cercos más fuertes se arregla con cercos antes de pasar a más barras.
+- **El centro,** con todas sus demandas. Lo del módulo se guarda sin la separación de sus cercos, para no repetirlo al abrirlos.
+- **Las estaciones interiores** de un tramo con cargas a lo largo (`DemandasTramo.interior`), cada una con los cercos de la zona en que cae. La fila lleva su `s`, en metros desde la cara de abajo.
+- **Los cercos de cabeza y pie** por encima de 0,6·s,máx no cumplen (`stirrup-densification`).
 
 ## 9. Fuera de esta fase
 
