@@ -120,10 +120,10 @@ Orden: primero lo que deja dar por bueno algo que no lo está. Cada fase acaba c
 | | Decisión | Recomendación |
 |---|---|---|
 | R-a | Muchos casos Q: tope con error, o un algoritmo que no enumere | El tope. El algoritmo no vale donde hay interacción. **Decidida el 2026-12-20: el tope** |
-| R-b | G1 sola (nota 7), también con `uso-G`, que no distingue G1 de G2 | Sí, en el perfil CTE. La nota es sólo de G1: para G2 se escribirían sus ψ con números |
+| R-b | G1 sola (nota 7), también con `uso-G`, que no distingue G1 de G2 | Sí, en el perfil CTE. La nota es sólo de G1: para G2 se escribirían sus ψ con números. **Decidida el 2026-12-20, otra cosa:** `uso-G` desaparece y quedan `uso-G1` (sola) y `uso-G2`; hecha ya, fuera de la R6 (§10) |
 | R-c | El torsor pequeño de los pilares | La regla del §6.3.2(5). **Hecha así en la R2 y confirmada por el usuario el 2026-12-20,** con un matiz: hasta 0,1·TRd,c el torsor se arma entero, pero no le quita el hormigón al cortante (§9). Sí cambia cosas en los ejemplos |
 | R-d | Torsión por encima de TRd,c que no se sabe clasificar | Pendiente, con el aviso de qué viga es. **Decidida el 2026-12-20, otra cosa:** se arma como si fuera de equilibrio (§8) |
-| R-e | Cercos transversales de los muros (§9.6.4(2)) | Pendiente que se cierra escribiéndolos en el armado, no un fallo |
+| R-e | Cercos transversales de los muros (§9.6.4(2)) | Pendiente que se cierra escribiéndolos en el armado, no un fallo. **Decidida el 2026-12-20 como se recomendaba.** Queda por hacer, en la R5, el campo del armado del muro donde se escriben las horquillas: sin él el pendiente no se cierra nunca |
 
 ## 7. R0, hecha (2026-12-20)
 
@@ -215,3 +215,14 @@ Orden: primero lo que deja dar por bueno algo que no lo está. Cada fase acaba c
 - `auditoria5Pilares.test.ts`: el torsor con las fórmulas escritas aparte, con los dos signos y creciente; las 24 permutaciones de F21, que dan lo mismo que lo peor de las cuatro demandas una a una; el máximo a 0,75 m de F22, también en la mitad de arriba y fuera de los décimos; el cortante en el cambio de zona de cercos; y el límite de F25 (144 mm cumple, 145 no).
 - La referencia congelada de los pilares (CO1) se ha regenerado a sabiendas (`validacion/au5/out_cambiosPilares.txt`): filas nuevas de torsión y, en el edificio con sismo, cuatro pilares con otro armado. Con el mismo armado, las 1 631 filas que ya había son idénticas.
 - **Toda la batería, en local:** 6 025 pruebas del motor y 215 de la app, todas en verde. El banco de Chrome de Comprobación, también; los demás bancos no se han pasado. Con los guiones del informe, F25 falla desde 145 mm, y en F18 (100 y 300 kN·m), F21 y F22 el programa ya no propone el 4Ø12: dice que la sección no basta.
+
+## 10. R-b, hecha (2026-12-20)
+
+Adelantada de la R6 (F03). Decidida por el usuario: no hay proyectos que mantener, así que `uso-G` desaparece.
+
+- **Dos categorías en lugar de una:** `uso-G1`, la cubierta accesible sólo para conservación de menos de 20°, y `uso-G2`, la de más de 40°. Las dos con los ψ de la G (0 / 0 / 0) y la masa sísmica a 0. También en `obra.uso`, los casos típicos, el desplegable de la tabla de casos y la ayuda.
+- **La G1 va sola** (DB SE-AE tabla 3.1, nota 7): el compilador marca sus casos con `solo` (`CasoCarga.solo`, que no se escribe en el proyecto). En el generador, de principal no la acompaña ninguna otra variable, salvo los casos de su propio grupo simultáneo, y nunca acompaña a otra. Con sus ψ nulos ya no acompañaba en el perfil CTE; lo que cambia es la G1 de principal, que antes iba con la nieve, el viento y el uso.
+- **Los ejemplos:** la vivienda, el muestrario y las viviendas, de `uso-G` a `uso-G1` (sus fuentes en `ejemplos/` y las copias de la app). En el edificio de Sevilla, la cubierta (N7) llevaba la sobrecarga de uso de las plantas: ahora lleva una G1 de 1 kN/m² y la nieve de Sevilla capital (0,2 kN/m²).
+- **Combinaciones de ELU persistente:** la vivienda, de 112 a 72; el muestrario, las viviendas y el edificio, de 264 a 176. Las que salen eran la G1 de principal con otras variables; las demás no cambian (`generador.test.ts`: lo que queda es lo de sin la G1, más la G1 sola).
+- **Las referencias congeladas de la vivienda y del muestrario** (CO1–CO4, MU3 y MU4) se han regenerado a sabiendas (`validacion/au5/out_cambiosG1.txt`). En pilares, muros y zapatas corridas, todos los números bajan. En vigas, losas y punzonamiento la propuesta de armado es otra, con menos demanda: lo que sube es el aprovechamiento de lo que se arma menos (una viga, de 0,87 a 0,9996 con 3Ø12 en lugar de 2Ø16 en un apoyo; la cuantía mínima de punzonamiento de P2, de 0,71 a 0,86, con menos refuerzo encima). Todo sigue cumpliendo.
+- **Pruebas:** la batería entera del motor y la de la app, en verde.
