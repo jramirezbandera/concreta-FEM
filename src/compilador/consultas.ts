@@ -112,6 +112,8 @@ export interface TramoPilar {
   centro: SeccionPieza;
   /** Fase LI (LI2): una rampa lo cruza a media altura y lo parte en varias barras; base y cabeza son las del tramo entero. */
   partido?: true;
+  /** Sus esfuerzos no van en línea recta de la base a la cabeza (lleva cargas a lo largo): el peor punto puede ser interior (`interiorPieza`). */
+  curvo?: true;
   /**
    * Fase LI8: los trozos de un tramo sujeto a media altura (por una rampa que lo cruza, o por el forjado
    * de la planta cuando la sección cambia en la rampa), de abajo arriba: cada uno, de su base a su cabeza,
@@ -131,6 +133,8 @@ export interface TrozoPilar {
   base: SeccionPieza;
   cabeza: SeccionPieza;
   centro: SeccionPieza;
+  /** Como `TramoPilar.curvo`. */
+  curvo?: true;
 }
 
 /** Una barra entre dos niveles (fase BN), para sus comprobaciones (fase AE). */
@@ -145,6 +149,8 @@ export interface BarraConsulta {
   inicio: SeccionPieza;
   centro: SeccionPieza;
   fin: SeccionPieza;
+  /** Como `TramoPilar.curvo`. */
+  curvo?: true;
 }
 
 export interface ApoyoPieza {
@@ -521,6 +527,45 @@ export class Consultas {
     return Math.abs(real - entreCotas) <= 1e-9 ? entreCotas : real;
   }
 
+  /** Si los esfuerzos de esos tramos flexibles seguidos no van en línea recta de un extremo al otro: cargas a lo largo en algún caso, o un nudo en medio. */
+  private curvo(ts: readonly TramoFlexible[]): boolean {
+    const ep = this.piezas();
+    return ts.length > 1 || ts.some((t) => Array.from({ length: ep.ligeros }, (_, k) => k).some((k) => !ep.diagrama(t.barra, k).rectos));
+  }
+
+  /**
+   * Auditoría 5, R2 (F22): los esfuerzos de una combinación en las estaciones interiores de una pieza, entre
+   * `desde` y `hasta` (m a lo largo de ella, sin ellos): las de su diagrama (los cortes de las cargas y los
+   * extremos de cada esfuerzo) y los décimos de cada barra, porque donde se juntan varios esfuerzos el peor
+   * punto puede no ser extremo de ninguno. En un salto, los dos lados. `ver` recibe cómo partirlos con el
+   * sismo (los vectores se reutilizan: copiarlos). false si los factores no valen.
+   */
+  interiorPieza(id: string, desde: number, hasta: number, factores: ArrayLike<number>, ver: (s: number, partes: EsfuerzosPartidos) => void): boolean {
+    if (this.sup.defecto(factores) !== null) return false;
+    const trabajo: EsfuerzosPartidos = { estatica: new Float64Array(6), sismo: new Float64Array(6) };
+    const margen = 1e-6 * (hasta - desde);
+    for (const t of this.piezas().tramos(id)) {
+      if (!(t.s1 > desde && t.s0 < hasta)) continue;
+      const D = this.diagramaCombinado(t.barra, factores);
+      const xs = new Set(D.estaciones());
+      for (let k = 0; k <= 10; k++) xs.add(k === 10 ? D.L : (D.L * k) / 10);
+      for (const x of [...xs].sort((a, b) => a - b)) {
+        const s = t.s0 + x;
+        if (!(s > desde + margen && s < hasta - margen)) continue;
+        let antes: number[] | null = null;
+        for (const lado of [-1, 1] as const) {
+          if ((x === 0 && lado < 0) || (x === D.L && lado > 0)) continue;
+          const p = esfuerzosPartidos(D, x, lado, trabajo);
+          const ahora = [...p.estatica, ...p.sismo];
+          if (antes && ahora.every((v, i) => v === antes![i])) continue;
+          antes = ahora;
+          ver(s, p);
+        }
+      }
+    }
+    return true;
+  }
+
   /** Tramos del pilar (de la base a la cabeza), con sus esfuerzos por caso base en base, centro y cabeza. */
   pilar(id: string): Respuesta<TramoPilar[]> {
     const p = this.ctx.pilarDe.get(id);
@@ -554,12 +599,12 @@ export class Consultas {
         cabeza.set(ep.diagrama(b.barra, c).esfuerzosEn(b.s1 - b.s0, -1), 6 * c);
         centro.set(ep.diagrama(m.barra, c).esfuerzosEn(xm, 1), 6 * c);
       }
-      return { base: { s: a.s0, esfuerzos: base }, cabeza: { s: b.s1, esfuerzos: cabeza }, centro: { s: sm, esfuerzos: centro } };
+      return { base: { s: a.s0, esfuerzos: base }, cabeza: { s: b.s1, esfuerzos: cabeza }, centro: { s: sm, esfuerzos: centro }, ...(this.curvo(ts) ? { curvo: true as const } : {}) };
     };
     const zNudo = (n: number) => this.modelo.nudos[n]!.z;
     for (const [k, ts] of grupos) {
       const [a, b] = [ts[0]!, ts[ts.length - 1]!];
-      const { base, cabeza, centro } = secciones(ts);
+      const { base, cabeza, centro, curvo } = secciones(ts);
       // LI8: los trozos entre los nudos que sujetan el tramo
       const porTrozo = new Map<number, typeof ts>();
       for (const t of ts) if (t.trozo !== undefined) porTrozo.set(t.trozo, [...(porTrozo.get(t.trozo) ?? []), t]);
@@ -577,6 +622,7 @@ export class Consultas {
         base,
         cabeza,
         centro,
+        ...(curvo ? { curvo } : {}),
         ...(ts.length > 1 ? { partido: true as const } : {}),
         ...(trozos.length > 1 ? { trozos } : {}),
         ...this.sismoEnCabeza(b.barra),
@@ -631,6 +677,7 @@ export class Consultas {
         inicio: { s: a.s0, esfuerzos: inicio },
         centro: { s: sm, esfuerzos: centro },
         fin: { s: b.s1, esfuerzos: fin },
+        ...(this.curvo(ts) ? { curvo: true as const } : {}),
       },
       diagnosticos: [],
     };

@@ -81,8 +81,8 @@ describe("CO1: comprobar un pilar con un armado dado", () => {
     const densa = c.filas.find((f) => f.id === "stirrup-densification")!;
     expect(densa.extremo).not.toBe("centro");
     expect(densa.aprovechamiento).toBe(partes.cabeza.filas.find((f) => f.id === "stirrup-densification")!.aprovechamiento);
-    // Con todo a 240, la zona densificada avisa; con las zonas, no
-    expect(comprobarTramo(t, uniforme(240)).filas.find((f) => f.id === "stirrup-densification")!.estado).toBe("warn");
+    // Con todo a 240, la zona densificada no cumple (F25: antes sólo avisaba); con las zonas, sí
+    expect(comprobarTramo(t, uniforme(240)).filas.find((f) => f.id === "stirrup-densification")!.estado).toBe("fail");
     expect(densa.estado).toBe("ok");
     // El cortante del centro, con los cercos del centro: menos resistencia que en los extremos
     const cortantes = c.filas.filter((f) => /^cortante-[yz]$/.test(f.id));
@@ -126,9 +126,8 @@ describe("CO1: comprobar un pilar con un armado dado", () => {
       const alcanzan = new Map<string, Set<string>>();
       const informativas = new Set<string>();
       let llamadas = 0;
-      // CO1-f: en el centro, el módulo una vez (las reglas de sus cercos), con su primera demanda: sin
-      // cargas a lo largo del pilar, ningún momento del centro pasa del de los extremos
-      for (const [nombre, lista] of [["base", t.base.demandas], ["centro", t.centro!.demandas.slice(0, 1)], ["cabeza", t.cabeza.demandas]] as const)
+      // Las tres secciones, con todas sus demandas (F21: antes, el centro sólo con la primera)
+      for (const [nombre, lista] of [["base", t.base.demandas], ["centro", t.centro!.demandas], ["cabeza", t.cabeza.demandas]] as const)
         for (const dm of lista) {
           const [N, , , , My, Mz] = dm.esfuerzos as [number, number, number, number, number, number];
           expect(-N).toBeGreaterThan(1); // todo comprimido en este edificio
@@ -159,11 +158,11 @@ describe("CO1: comprobar un pilar con un armado dado", () => {
       const tramo = c.tramos[i]!;
       expect(tramo.llamadas).toBe(llamadas);
       expect(tramo.pendientes).toEqual([]);
-      // Las del cortante no son del módulo de pilares: van en su prueba
-      const delModulo = tramo.filas.filter((f) => !/^(cortante|biela)-/.test(f.id));
+      // Las del cortante y el torsor no son del módulo de pilares: van en sus pruebas
+      const delModulo = tramo.filas.filter((f) => !/^(cortante|biela|torsion)-/.test(f.id));
       expect(tramo.filas.length).toBeGreaterThan(delModulo.length);
       expect(new Set(delModulo.map((f) => f.id))).toEqual(new Set([...maximos.keys(), ...informativas]));
-      expect(new Set(tramo.filas.filter((f) => f.informativa).map((f) => f.id))).toEqual(informativas);
+      expect(new Set(delModulo.filter((f) => f.informativa).map((f) => f.id))).toEqual(informativas);
       expect([...informativas].sort()).toEqual(["cond-5.38a", "cond-5.38b"]);
       for (const f of delModulo) {
         if (f.informativa) {
@@ -176,8 +175,10 @@ describe("CO1: comprobar un pilar con un armado dado", () => {
       expect(tramo.aprovechamiento).toBeGreaterThanOrEqual(Math.max(...maximos.values()));
       expect(tramo.cumple).toBe(tramo.filas.every((f) => f.estado !== "fail"));
     });
-    // El pilar del modelo está bien de sección: con este armado cumple, y las filas de agotamiento están
-    expect(c.cumple).toBe(true);
+    // El pilar del modelo está bien de sección: sólo fallan los cercos junto a los nudos (150 > 0,6·180, F25); con los suyos, cumple
+    expect(new Set(c.tramos.flatMap((x) => x.filas.filter((f) => f.estado === "fail").map((f) => f.id)))).toEqual(new Set(["stirrup-densification"]));
+    const extremos = { diametro: 8, separacion: 100 };
+    expect(comprobarPilar(d, () => ({ ...ARMADO, cercosPie: extremos, cercosCabeza: extremos })).cumple).toBe(true);
     expect(c.tramos[0]!.filas.some((f) => f.id === "nm-y")).toBe(true);
   });
 

@@ -277,6 +277,19 @@ export class DiagramaBarra {
   }
   private estacionesC: number[] | null = null;
 
+  /** Si cada esfuerzo va en línea recta de un extremo al otro (sin cargas que los curven ni los salten): N y los momentos, de grado 1; los cortantes y el torsor, constantes. Con un margen de 1e-9 de su valor. */
+  get rectos(): boolean {
+    if (this.cortes.length !== 2) return false;
+    const L = this.L;
+    return this.esfuerzos.every((t, i) => {
+      const grado = i === 1 || i === 2 || i === 3 ? 0 : 1;
+      let curva = 0;
+      let h = 1;
+      for (let p = 0; p < t.c.length; p++, h *= L) if (p > grado) curva += Math.abs(t.c[p]! * h);
+      return curva <= 1e-9 * (1 + Math.abs(t.c[0]!) + Math.abs(t.c[1]! * L));
+    });
+  }
+
   /** Vértices interiores de la componente `c` (de grado 2 por tramo: N, Vy o Vz), donde su derivada se anula. */
   private vertices(c: number): number[] {
     const t = this.esfuerzos[c]!;

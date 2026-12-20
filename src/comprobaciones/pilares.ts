@@ -27,6 +27,8 @@ export interface FilaResumen {
   estado: FilaPilar["estado"];
   comb: string;
   extremo: FilaPilar["extremo"];
+  /** F22: en una estación interior de un tramo con cargas a lo largo, m desde su cara de abajo. */
+  s?: number;
   pesimos?: true;
   informativa?: true;
   /** LI8: en un tramo sujeto a media altura (una rampa lo cruza), el trozo (de abajo arriba, desde 1) que da la fila. */
@@ -101,6 +103,7 @@ const fila = (f: FilaPilar): FilaResumen => ({
   estado: f.estado,
   comb: f.comb,
   extremo: f.extremo,
+  ...(f.s !== undefined ? { s: f.s } : {}),
   ...(f.pesimos ? { pesimos: true as const } : {}),
   ...(f.informativa ? { informativa: true as const } : {}),
   ...(f.trozo ? { trozo: f.trozo } : {}),

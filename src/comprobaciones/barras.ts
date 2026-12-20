@@ -17,7 +17,7 @@ import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { esAcero, GAMMA_M0, perfilAcero, traccionSimple, type DatosAceroProyecto } from "./acero/perfil.ts";
 import { betas, cerrarAcero, comprobarDemandaAcero, FilasAcero } from "./comprobar/pilaresAcero.ts";
 import type { ComprobacionTramo, Pendiente } from "./comprobar/pilares.ts";
-import { SITUACIONES_ELU, type Demanda } from "./demandas/pilares.ts";
+import { demandasInteriores, SITUACIONES_ELU, type Demanda } from "./demandas/pilares.ts";
 import { makeCheckQty } from "./concreta/lib/calculations/types.ts";
 import { agotar, type Paso } from "./pasos.ts";
 import type { FilaResumen } from "./pilares.ts";
@@ -66,8 +66,8 @@ const RELEVANTE_SIMPLE = 0.01;
 const MOMENTO_SIMPLE = 1.5;
 const PESO_ACERO = 78.5;
 
-/** Las demandas de una barra en sus dos extremos y su centro, en todas las combinaciones de ELU. */
-export function demandasBarra(q: Consultas, id: string): Respuesta<{ inicio: Demanda[]; centro: Demanda[]; fin: Demanda[]; combinaciones: number; betaUno: boolean }> {
+/** Las demandas de una barra en sus dos extremos y su centro (y, con cargas a lo largo, en sus estaciones interiores: F22), en todas las combinaciones de ELU. */
+export function demandasBarra(q: Consultas, id: string): Respuesta<{ inicio: Demanda[]; centro: Demanda[]; fin: Demanda[]; interior: Demanda[]; combinaciones: number; betaUno: boolean }> {
   const b = q.barra(id);
   if (!b.valido) return b;
   const cj = conjuntoCombinaciones(q, { tipo: "situaciones", situaciones: [...SITUACIONES_ELU] });
@@ -89,6 +89,7 @@ export function demandasBarra(q: Consultas, id: string): Respuesta<{ inicio: Dem
       inicio: demandas(b.valor.inicio.esfuerzos),
       centro: demandas(b.valor.centro.esfuerzos),
       fin: demandas(b.valor.fin.esfuerzos),
+      interior: b.valor.curvo ? demandasInteriores(q, id, b.valor.inicio.s, b.valor.fin.s, nombres, factores) : [],
       combinaciones: factores.length,
       betaUno: !so.diagnosticos.some((d) => d.codigo === "segundo-orden/sin-amplificar"),
     },
@@ -132,7 +133,7 @@ export function* pasosBarras(q: Consultas, op: OpcionesBarras = {}): Generator<P
         const NtRd = (simple.A * simple.fy) / GAMMA_M0 / 1000;
         const cuenta = RELEVANTE_SIMPLE * NtRd;
         const flexionPropia = (MOMENTO_SIMPLE * 1.35 * PESO_ACERO * simple.A * 1e-6 * b.valor.longitud ** 2) / 8;
-        for (const [extremo, demandas] of [["base", d.valor.inicio], ["centro", d.valor.centro], ["cabeza", d.valor.fin]] as const)
+        for (const [extremo, demandas] of [["base", d.valor.inicio], ["centro", d.valor.centro], ["centro", d.valor.interior], ["cabeza", d.valor.fin]] as const)
           for (const x of demandas) {
             const [N, , , , My, Mz] = x.esfuerzos as [number, number, number, number, number, number];
             if (N > 0) r.poner(makeCheckQty("traccion", "Tracción (sección bruta, sin la flexión de su peso)  NEd / Nt,Rd", N, NtRd, "force", "CE Anejo 22 §6.2.3"), x, extremo);
@@ -157,7 +158,7 @@ export function* pasosBarras(q: Consultas, op: OpcionesBarras = {}): Generator<P
         combinaciones = d.valor.combinaciones;
         const be = betas(r, op.acero?.[id], d.valor.betaUno);
         if (be)
-          for (const [extremo, demandas] of [["base", d.valor.inicio], ["centro", d.valor.centro], ["cabeza", d.valor.fin]] as const)
+          for (const [extremo, demandas] of [["base", d.valor.inicio], ["centro", d.valor.centro], ["centro", d.valor.interior], ["cabeza", d.valor.fin]] as const)
             for (const x of demandas) {
               // Un tirante sólo trabaja a tracción: la compresión del cálculo lineal no es suya (la avisa la revisión)
               if (b.valor.soloTraccion && !(x.esfuerzos[0]! > 0)) continue;
@@ -177,6 +178,7 @@ export function* pasosBarras(q: Consultas, op: OpcionesBarras = {}): Generator<P
         estado: f.estado,
         comb: f.comb,
         extremo: f.extremo,
+        ...(f.s !== undefined ? { s: f.s } : {}),
         ...(f.pesimos ? { pesimos: true as const } : {}),
         ...(f.informativa ? { informativa: true as const } : {}),
       });

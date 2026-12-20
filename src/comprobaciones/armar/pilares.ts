@@ -16,13 +16,14 @@
  * junto al pie y junto a la cabeza y el centro lleva los más abiertos de `SEPARACIONES_CENTRO` que no
  * pasan de mín(15·Ø, la menor dimensión, 300 mm) con los que todo sigue cumpliendo (`aflojarCentro`).
  */
-import { areaDe, armadoPilar, barrasDe, cercosExtremos, DATOS_ARMADO, DIAMETROS, type ArmadoTramoPilar, type Cercos, type DatosArmado } from "../armado.ts";
-import { getFyd } from "../concreta/data/materials.ts";
-import { computeAnchorage, fctmAdherencia } from "../concreta/lib/calculations/rcSlabs.ts";
+import { areaDe, armadoPilar, barrasDe, cercosExtremos, type ArmadoTramoPilar, type Cercos, type DatosArmado } from "../armado.ts";
 import { zonasCercosPilar } from "../dibujoArmado.ts";
+import { solapesPilar } from "../solapes.ts";
 import { comprobarTramo, fallaCortanteCentro, type ComprobacionTramo, type Extremo } from "../comprobar/pilares.ts";
 import { geometriaPilar } from "../comprobar/entradaPilar.ts";
 import type { Demanda, DemandasTramo } from "../demandas/pilares.ts";
+
+export { ALFA_SOLAPE, solapesPilar } from "../solapes.ts";
 
 export const DIAMETROS_PILAR = [12, 16, 20, 25] as const;
 export const INTERMEDIAS_MAXIMO = 3;
@@ -75,7 +76,8 @@ export interface Propuesta {
   motivo?: string;
 }
 
-const soloCortante = (c: ComprobacionTramo) => c.filas.filter((f) => f.estado === "fail").every((f) => f.id.startsWith("cortante"));
+/** Lo que arreglan unos cercos más fuertes, sin más barras. */
+const soloCortante = (c: ComprobacionTramo) => c.filas.filter((f) => f.estado === "fail").every((f) => f.id.startsWith("cortante") || f.id === "torsion-cercos" || f.id === "torsion-separacion");
 const sinFallos = (c: ComprobacionTramo) => c.filas.every((f) => f.estado !== "fail") && !c.pendientes.some((p) => p.motivo.startsWith("el módulo no admite"));
 
 export function proponerTramo(t: DemandasTramo, datos?: DatosArmado, betaUno = true): Propuesta {
@@ -86,18 +88,19 @@ export function proponerTramo(t: DemandasTramo, datos?: DatosArmado, betaUno = t
   let probados = 0;
   let ultima: ComprobacionTramo | null = null;
   // La demanda con la que falló el anterior, primero y sola: casi siempre tumba también al siguiente
-  let pista: { d: Demanda; extremo: Extremo } | undefined;
+  let pista: { d: Demanda; extremo: Extremo | "interior" } | undefined;
   const conSolo = (p: NonNullable<typeof pista>): DemandasTramo => ({
     ...t,
     base: { ...t.base, demandas: p.extremo === "base" ? [p.d] : [] },
     cabeza: { ...t.cabeza, demandas: p.extremo === "cabeza" ? [p.d] : [] },
     ...(t.centro ? { centro: { ...t.centro, demandas: p.extremo === "centro" ? [p.d] : [] } } : {}),
+    ...(t.interior ? { interior: p.extremo === "interior" ? [p.d] : [] } : {}),
   });
   const demandaDe = (c: ComprobacionTramo) => {
     const f = c.filas.find((x) => x.estado === "fail");
     if (!f) return;
-    const d = t[f.extremo]?.demandas.find((x) => x.comb === f.comb && (x.pesimos ?? false) === (f.pesimos ?? false));
-    if (d) pista = { d, extremo: f.extremo };
+    const d = (f.s !== undefined ? t.interior : t[f.extremo]?.demandas)?.find((x) => x.comb === f.comb && x.s === f.s && (x.pesimos ?? false) === (f.pesimos ?? false));
+    if (d) pista = { d, extremo: f.s !== undefined ? "interior" : f.extremo };
   };
   const probar = (a: ArmadoTramoPilar): ComprobacionTramo | null => {
     probados++;
@@ -145,22 +148,6 @@ export function domina(a: ArmadoTramoPilar, b: ArmadoTramoPilar): boolean {
   // Los cercos, los de los extremos (CO1-f: el centro puede ir más abierto)
   const [ca, cb] = [cercosExtremos(a), cercosExtremos(b)];
   return !!a.anillo === !!b.anillo && barrasDe(a) >= barrasDe(b) && diametroDe(a) >= diametroDe(b) && ca.diametro >= cb.diametro && ca.separacion <= cb.separacion;
-}
-
-/** Solape de las barras en el arranque de un tramo: α6·lb,rqd con todas solapadas en la misma sección (CE A19 §8.7.3). */
-export const ALFA_SOLAPE = 1.5;
-
-/**
- * El solape de cada diámetro en el pie de un pilar, m: α6·lb,rqd a fyd, con adherencia buena (barras
- * verticales), de `computeAnchorage` del módulo de forjados. Con Ø > 14, la zona densificada del pie
- * llega hasta ahí (§9.5.3(4)).
- */
-export function solapesPilar(fck: number, datos?: DatosArmado): Record<number, number> {
-  const fyd = getFyd(datos?.fyk ?? DATOS_ARMADO.fyk);
-  const fctm = fctmAdherencia(fck);
-  const r: Record<number, number> = {};
-  for (const o of DIAMETROS) r[o] = (ALFA_SOLAPE * computeAnchorage(o, fctm, fyd, "inf", 300).lb_rqd) / 1000;
-  return r;
 }
 
 /** Las separaciones que se prueban en el centro del tramo, de la más abierta a la más cerrada, mm. */

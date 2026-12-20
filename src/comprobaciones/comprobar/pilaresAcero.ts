@@ -5,7 +5,8 @@
  * El juez es el módulo de pilares de acero de Concreta (`calcSteelColumn`, copiado sin tocar en
  * `../concreta/`: CE Anejo 22, clasificación, resistencia de la sección, pandeo por flexión en los
  * dos planos, vuelco y flexocompresión por el método 2). Aquí se le llama demanda a demanda, en la
- * base, el centro y la cabeza del tramo, y de cada fila suya se guarda la peor.
+ * base, el centro y la cabeza del tramo (y, con cargas a lo largo, en sus estaciones interiores: F22), y
+ * de cada fila suya se guarda la peor.
  *
  * Lo que el módulo no hace va aquí, con sus fórmulas (CE Anejo 22):
  *  - la tracción (§6.2.3) y la flexotracción, con la suma lineal de §6.2.1(7); la flexión de esa
@@ -93,6 +94,7 @@ export class FilasAcero {
       ...(informativa ? { informativa: true as const } : {}),
       comb: d.comb,
       extremo,
+      ...(d.s !== undefined ? { s: d.s } : {}),
       ...(d.pesimos ? { pesimos: true as const } : {}),
       fila,
     });
@@ -201,6 +203,7 @@ export function comprobarTramoAcero(t: DemandasTramo, datos: DatosAcero | undefi
   const secciones: [Extremo, Demanda[]][] = [
     ["base", t.base.demandas],
     ...(t.centro ? [["centro", t.centro.demandas] as [Extremo, Demanda[]]] : []),
+    ...(t.interior ? [["centro", t.interior] as [Extremo, Demanda[]]] : []),
     ["cabeza", t.cabeza.demandas],
   ];
   for (const [extremo, demandas] of secciones) for (const d of demandas) comprobarDemandaAcero(r, p, t.longitud, t.longitud, b[0], b[1], d, extremo);

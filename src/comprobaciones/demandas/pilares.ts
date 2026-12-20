@@ -14,7 +14,9 @@
  *  - las combinaciones del generador, ya amplificadas por γz (SO): la comprobación va con β = 1.
  *    Con el segundo orden desactivado y la estructura traslacional, β = 1 no vale (`betaUno`);
  *  - los dos extremos del tramo flexible, en las caras (LV-d, RV-b), y su longitud libre entre ellas
- *    (CO-g); y su sección central, a media altura (CO1-f: la de los cercos del centro del tramo).
+ *    (CO-g); y su sección central, a media altura (CO1-f: la de los cercos del centro del tramo);
+ *  - si el tramo lleva cargas a lo largo (o un nudo en medio), también sus estaciones interiores: el
+ *    mayor axil o momento puede estar entre esas tres secciones (auditoría 5, F22).
  */
 import { conjuntoCombinaciones } from "../../agente/combinaciones.ts";
 import { ternasPesimas } from "../../agente/consultas.ts";
@@ -33,6 +35,8 @@ export interface Demanda {
   esfuerzos: number[];
   /** Con el sismo del programa: los signos pésimos de la combinación, no un estado simultáneo (VS-o). */
   pesimos?: true;
+  /** En una estación interior: dónde, m desde la cara de abajo del tramo flexible. */
+  s?: number;
 }
 
 export interface ExtremoDemandas {
@@ -56,6 +60,8 @@ export interface DemandasTramo {
   cabeza: ExtremoDemandas;
   /** A media altura del tramo flexible (CO1-f). Sin ella, el tramo se comprueba sólo en sus extremos. */
   centro?: ExtremoDemandas;
+  /** F22: en un tramo con cargas a lo largo, las de sus estaciones interiores, cada una con su `s`. */
+  interior?: Demanda[];
   /** Fase LI (LI2): el tramo va en varias barras (una rampa lo cruza, o arranca en ella). */
   partido?: true;
   /**
@@ -95,6 +101,22 @@ export function demandasPilar(q: Consultas, id: string, situaciones: readonly Si
   if (!m) GUARDADAS.set(q, (m = new Map()));
   let r = m.get(id);
   if (!r) m.set(id, (r = calcularDemandasPilar(q, id, situaciones)));
+  return r;
+}
+
+/**
+ * F22: las demandas de una pieza en sus estaciones interiores, entre `desde` y `hasta` (m a lo largo de
+ * ella), en todas las combinaciones. `Demanda.s`, desde `desde`.
+ */
+export function demandasInteriores(q: Consultas, id: string, desde: number, hasta: number, nombres: readonly string[], factores: readonly ArrayLike<number>[]): Demanda[] {
+  const r: Demanda[] = [];
+  factores.forEach((f, k) => {
+    const lineal = q.sup.esLineal(f);
+    q.interiorPieza(id, desde, hasta, f, (s, p) => {
+      if (lineal) r.push({ comb: nombres[k]!, esfuerzos: Array.from(p.estatica), s: s - desde });
+      else for (const e of ternasPesimas(p)) r.push({ comb: nombres[k]!, esfuerzos: e, pesimos: true, s: s - desde });
+    });
+  });
   return r;
 }
 
@@ -140,6 +162,8 @@ function calcularDemandasPilar(q: Consultas, id: string, situaciones: readonly S
       base: extremo(t.base.esfuerzos, t.base.s),
       cabeza: extremo(t.cabeza.esfuerzos, t.cabeza.s),
       centro: extremo(t.centro.esfuerzos, t.centro.s),
+      // (con trozos se comprueban ellos)
+      ...(t.curvo && !t.trozos ? { interior: demandasInteriores(q, id, t.base.s, t.cabeza.s, nombres, factores) } : {}),
       ...(t.partido ? { partido: true as const } : {}),
       ...(t.trozos
         ? {
@@ -154,6 +178,7 @@ function calcularDemandasPilar(q: Consultas, id: string, situaciones: readonly S
               base: extremo(x.base.esfuerzos, x.base.s),
               cabeza: extremo(x.cabeza.esfuerzos, x.cabeza.s),
               centro: extremo(x.centro.esfuerzos, x.centro.s),
+              ...(x.curvo ? { interior: demandasInteriores(q, id, x.base.s, x.cabeza.s, nombres, factores) } : {}),
               ...marcas,
             })),
           }

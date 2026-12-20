@@ -1,0 +1,22 @@
+
+## edificio-viento
+antes: {"pilares":9,"tramos":27,"cumplen":27,"noCumplen":0,"sinArmado":0}
+ahora: {"pilares":9,"tramos":27,"cumplen":27,"noCumplen":0,"sinArmado":0}
+filas nuevas: ninguna
+con el mismo armado: 594 filas iguales; suben 0; bajan 0
+
+## edificio-cargado-sismo
+antes: {"pilares":9,"tramos":27,"cumplen":13,"noCumplen":14,"sinArmado":14}
+ahora: {"pilares":9,"tramos":27,"cumplen":13,"noCumplen":14,"sinArmado":14}
+P1 en F3: 4Ø25 + 2Ø25 (caras b) · cØ8/150 (pie y cabeza, /100) → 4Ø20 + 4Ø20 (caras b) + 2Ø20 (caras h) · cØ8/150 (pie y cabeza, /100)
+P3 en F3: 4Ø25 + 2Ø25 (caras b) · cØ8/150 (pie y cabeza, /100) → 4Ø20 + 4Ø20 (caras b) + 2Ø20 (caras h) · cØ8/150 (pie y cabeza, /100)
+P7 en F3: 4Ø25 + 2Ø25 (caras b) · cØ8/150 (pie y cabeza, /100) → 4Ø20 + 4Ø20 (caras b) + 2Ø20 (caras h) · cØ8/150 (pie y cabeza, /100)
+P9 en F3: 4Ø25 + 2Ø25 (caras b) · cØ8/150 (pie y cabeza, /100) → 4Ø20 + 4Ø20 (caras b) + 2Ø20 (caras h) · cØ8/150 (pie y cabeza, /100)
+filas nuevas: torsion-hormigon ×13 (hasta 0.000), torsion-biela ×13 (hasta 0.517), torsion-cercos ×13 (hasta 0.969), torsion-separacion ×13 (hasta 0.750), torsion-barras ×13 (hasta 0.434), torsion-longitudinal ×13 (hasta 0.990)
+con el mismo armado: 207 filas iguales; suben 0; bajan 0
+
+## vivienda
+antes: {"pilares":23,"tramos":36,"cumplen":36,"noCumplen":0,"sinArmado":0}
+ahora: {"pilares":23,"tramos":36,"cumplen":36,"noCumplen":0,"sinArmado":0}
+filas nuevas: torsion-hormigon ×36 (hasta 0.000), torsion-biela ×2 (hasta 0.259), torsion-cercos ×2 (hasta 0.679), torsion-longitudinal ×2 (hasta 0.791)
+con el mismo armado: 830 filas iguales; suben 0; bajan 0
