@@ -944,9 +944,17 @@ export class Consultas {
    * en sus dos extremos y los máximos y mínimos dentro de ella, con el diagrama de la combinación
    * hecho una vez por tramo. Sin fracciones, el vano entero (lo de `vano`). Fase ZT: con `rango`
    * ([desde, hasta], m a lo largo de la viga), ese trozo en lugar del vano entre caras (una viga de
-   * cimentación, entre las caras de sus zapatas).
+   * cimentación, entre las caras de sus zapatas). `cada` ve todos los puntos que se miran, con su zona, su
+   * estación y sus esfuerzos o, con el sismo, cómo partirlos (los vectores se reutilizan: copiarlos).
    */
-  vanoZonas(id: string, i: number, factores: ArrayLike<number>, fracciones: readonly number[] = [], rango?: readonly [number, number]): Respuesta<EsfuerzosVano[]> {
+  vanoZonas(
+    id: string,
+    i: number,
+    factores: ArrayLike<number>,
+    fracciones: readonly number[] = [],
+    rango?: readonly [number, number],
+    cada?: (zona: number, s: number, e: ArrayLike<number>, partes: () => EsfuerzosPartidos) => void,
+  ): Respuesta<EsfuerzosVano[]> {
     const r = this.viga(id);
     if (!r.valido) return r;
     const mal = this.factoresMal<EsfuerzosVano[]>(factores, id);
@@ -974,6 +982,7 @@ export class Consultas {
     type Donde = { s: number; valor: number; D: DiagramaLeible | null; x: number; lado: -1 | 1 };
     const partido = (d: Donde): ExtremoDiagrama => ({ s: d.s, valor: d.valor, partes: d.D ? esfuerzosPartidos(d.D, d.x, d.lado) : { estatica: new Float64Array(6), sismo: new Float64Array(6) } });
     const zonas: EsfuerzosVano[] = [];
+    const trabajo: EsfuerzosPartidos = { estatica: new Float64Array(6), sismo: new Float64Array(6) };
     for (let z = 0; z + 1 < limites.length; z++) {
       const [za, zb] = [limites[z]!, limites[z + 1]!];
       const inicio = this.seccion(id, factores, za, 1, diagrama)!;
@@ -997,6 +1006,7 @@ export class Consultas {
             if (e[2]! < ext.minVz.valor) ext.minVz = aqui(e[2]!);
             if (e[3]! > ext.maxT.valor) ext.maxT = aqui(e[3]!);
             if (e[3]! < ext.minT.valor) ext.minT = aqui(e[3]!);
+            cada?.(z, s, e, () => esfuerzosPartidos(D, x, lado, trabajo));
           }
       }
       zonas.push({ inicio, fin, maxMy: partido(ext.maxMy), minMy: partido(ext.minMy), maxVz: partido(ext.maxVz), minVz: partido(ext.minVz), maxT: partido(ext.maxT), minT: partido(ext.minT) });

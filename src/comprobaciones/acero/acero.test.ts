@@ -308,7 +308,8 @@ describe("AE: las vigas de acero", () => {
     expect(fila(c, "shear")!.fila).toEqual(mv.checks.find((f) => f.id === "shear"));
     expect(fila(c, "shear")!.comb).toBe("cor");
     expect(fila(c, "classification")!.informativa).toBe(true);
-    expect(c.llamadas).toBe(3);
+    // El tercer extremo (My = −20 con Vz = 5) lo cubre el primero: no se repite
+    expect(c.llamadas).toBe(2);
     // Con las dos alas sujetas, ni vuelca ni se comprueba
     expect(fila(c, "vuelco-sup")!.informativa).toBe(true);
     expect(fila(c, "vuelco-inf")!.informativa).toBe(true);

@@ -1240,7 +1240,7 @@
      },
      {
       "id": "bending",
-      "aprovechamiento": 0.22823591728288892,
+      "aprovechamiento": 0.2282359172828889,
       "estado": "ok"
      },
      {
@@ -1250,7 +1250,7 @@
      },
      {
       "id": "interaction",
-      "aprovechamiento": 0.22823591728288892,
+      "aprovechamiento": 0.2282359172828889,
       "estado": "ok"
      },
      {
@@ -1360,6 +1360,41 @@
       "estado": "ok"
      },
      {
+      "id": "axil/NRd",
+      "aprovechamiento": 0.010879639195980447,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/MzRd",
+      "aprovechamiento": 0.002109906687545994,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/Nby",
+      "aprovechamiento": 0.011920478243882107,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/Nbz",
+      "aprovechamiento": 0.05167570788578805,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/int1",
+      "aprovechamiento": 0.3344643734208017,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/int2",
+      "aprovechamiento": 0.3708477471206096,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/cortante-y",
+      "aprovechamiento": 0.000017948912024260534,
+      "estado": "ok"
+     },
+     {
       "id": "torsion",
       "aprovechamiento": 0.0009984342227981455,
       "estado": "ok"
@@ -1463,6 +1498,41 @@
      {
       "id": "interaction",
       "aprovechamiento": 0.17238484638111948,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/NRd",
+      "aprovechamiento": 0.011884963445613942,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/MzRd",
+      "aprovechamiento": 0.023252578922618852,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/Nby",
+      "aprovechamiento": 0.013021980382871303,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/Nbz",
+      "aprovechamiento": 0.05645075982627455,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/int1",
+      "aprovechamiento": 0.4114177475403493,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/int2",
+      "aprovechamiento": 0.4513512763341995,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/cortante-y",
+      "aprovechamiento": 0.0007909845885455431,
       "estado": "ok"
      },
      {
@@ -1621,7 +1691,7 @@
      },
      {
       "id": "interaction",
-      "aprovechamiento": 0.12060354716719851,
+      "aprovechamiento": 0.14822752014596435,
       "estado": "ok"
      },
      {
@@ -1631,7 +1701,7 @@
      },
      {
       "id": "axil/MzRd",
-      "aprovechamiento": 0.01992007656645732,
+      "aprovechamiento": 0.02085278280367024,
       "estado": "ok"
      },
      {
@@ -1656,7 +1726,7 @@
      },
      {
       "id": "axil/cortante-y",
-      "aprovechamiento": 0.0003028327397055544,
+      "aprovechamiento": 0.0003177767210245103,
       "estado": "ok"
      },
      {
@@ -3224,7 +3294,7 @@
      },
      {
       "id": "bending",
-      "aprovechamiento": 0.17680247113463227,
+      "aprovechamiento": 0.17680247113463224,
       "estado": "ok"
      },
      {
@@ -3234,7 +3304,7 @@
      },
      {
       "id": "interaction",
-      "aprovechamiento": 0.17680247113463227,
+      "aprovechamiento": 0.17680247113463224,
       "estado": "ok"
      },
      {
@@ -3605,7 +3675,7 @@
      },
      {
       "id": "interaction",
-      "aprovechamiento": 0.09342528301684391,
+      "aprovechamiento": 0.11482413532433858,
       "estado": "ok"
      },
      {
@@ -5294,22 +5364,22 @@
      },
      {
       "id": "axil/NRd",
-      "aprovechamiento": 0.012213387231029662,
+      "aprovechamiento": 0.013575354764613638,
       "estado": "ok"
      },
      {
       "id": "axil/MzRd",
-      "aprovechamiento": 0.0014640528106704535,
+      "aprovechamiento": 0.0020374627114096862,
       "estado": "ok"
      },
      {
       "id": "axil/Nby",
-      "aprovechamiento": 0.013381823987819886,
+      "aprovechamiento": 0.014874088948128476,
       "estado": "ok"
      },
      {
       "id": "axil/Nbz",
-      "aprovechamiento": 0.05801069497597673,
+      "aprovechamiento": 0.06447971799664963,
       "estado": "ok"
      },
      {
@@ -5324,7 +5394,7 @@
      },
      {
       "id": "axil/cortante-y",
-      "aprovechamiento": 0.000006382647000599095,
+      "aprovechamiento": 0.000015517287722190126,
       "estado": "ok"
      },
      {
@@ -5435,22 +5505,22 @@
      },
      {
       "id": "axil/NRd",
-      "aprovechamiento": 0.012312871885073864,
+      "aprovechamiento": 0.013994699170236777,
       "estado": "ok"
      },
      {
       "id": "axil/MzRd",
-      "aprovechamiento": 0.012640537244465976,
+      "aprovechamiento": 0.02359595862499084,
       "estado": "ok"
      },
      {
       "id": "axil/Nby",
-      "aprovechamiento": 0.013490826192099986,
+      "aprovechamiento": 0.015333551415024543,
       "estado": "ok"
      },
      {
       "id": "axil/Nbz",
-      "aprovechamiento": 0.05848322350646387,
+      "aprovechamiento": 0.06647150454564907,
       "estado": "ok"
      },
      {
@@ -5465,7 +5535,7 @@
      },
      {
       "id": "axil/cortante-y",
-      "aprovechamiento": 0.0007115206317410667,
+      "aprovechamiento": 0.0008032804512096953,
       "estado": "ok"
      },
      {
@@ -5624,27 +5694,27 @@
      },
      {
       "id": "interaction",
-      "aprovechamiento": 0.3451370377842365,
+      "aprovechamiento": 0.48327123718719883,
       "estado": "ok"
      },
      {
       "id": "axil/NRd",
-      "aprovechamiento": 0.015272318842573176,
+      "aprovechamiento": 0.015330586954958956,
       "estado": "ok"
      },
      {
       "id": "axil/MzRd",
-      "aprovechamiento": 0.013274322479116281,
+      "aprovechamiento": 0.02046400038511405,
       "estado": "ok"
      },
      {
       "id": "axil/Nby",
-      "aprovechamiento": 0.016846520533203235,
+      "aprovechamiento": 0.016910794659605162,
       "estado": "ok"
      },
      {
       "id": "axil/Nbz",
-      "aprovechamiento": 0.07639412142663687,
+      "aprovechamiento": 0.07668558608886562,
       "estado": "ok"
      },
      {
@@ -5659,7 +5729,7 @@
      },
      {
       "id": "axil/cortante-y",
-      "aprovechamiento": 0.00020718590828528802,
+      "aprovechamiento": 0.0003119409779146033,
       "estado": "ok"
      },
      {
@@ -5712,7 +5782,7 @@
      },
      {
       "id": "interaction",
-      "aprovechamiento": 0.18403989498274922,
+      "aprovechamiento": 0.24467772618351222,
       "estado": "ok"
      },
      {
@@ -7222,7 +7292,7 @@
      },
      {
       "id": "bending",
-      "aprovechamiento": 0.22823591728288892,
+      "aprovechamiento": 0.2282359172828889,
       "estado": "ok"
      },
      {
@@ -7232,7 +7302,7 @@
      },
      {
       "id": "interaction",
-      "aprovechamiento": 0.22823591728288892,
+      "aprovechamiento": 0.2282359172828889,
       "estado": "ok"
      },
      {
@@ -7342,6 +7412,41 @@
       "estado": "ok"
      },
      {
+      "id": "axil/NRd",
+      "aprovechamiento": 0.010879639195980447,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/MzRd",
+      "aprovechamiento": 0.002109906687545994,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/Nby",
+      "aprovechamiento": 0.011920478243882107,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/Nbz",
+      "aprovechamiento": 0.05167570788578805,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/int1",
+      "aprovechamiento": 0.3344643734208017,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/int2",
+      "aprovechamiento": 0.3708477471206096,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/cortante-y",
+      "aprovechamiento": 0.000017948912024260534,
+      "estado": "ok"
+     },
+     {
       "id": "torsion",
       "aprovechamiento": 0.0009984342227981455,
       "estado": "ok"
@@ -7445,6 +7550,41 @@
      {
       "id": "interaction",
       "aprovechamiento": 0.17238484638111948,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/NRd",
+      "aprovechamiento": 0.011884963445613942,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/MzRd",
+      "aprovechamiento": 0.023252578922618852,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/Nby",
+      "aprovechamiento": 0.013021980382871303,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/Nbz",
+      "aprovechamiento": 0.05645075982627455,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/int1",
+      "aprovechamiento": 0.4114177475403493,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/int2",
+      "aprovechamiento": 0.4513512763341995,
+      "estado": "ok"
+     },
+     {
+      "id": "axil/cortante-y",
+      "aprovechamiento": 0.0007909845885455431,
       "estado": "ok"
      },
      {
@@ -7603,7 +7743,7 @@
      },
      {
       "id": "interaction",
-      "aprovechamiento": 0.12060354716719851,
+      "aprovechamiento": 0.14822752014596435,
       "estado": "ok"
      },
      {
@@ -7613,7 +7753,7 @@
      },
      {
       "id": "axil/MzRd",
-      "aprovechamiento": 0.01992007656645732,
+      "aprovechamiento": 0.02085278280367024,
       "estado": "ok"
      },
      {
@@ -7638,7 +7778,7 @@
      },
      {
       "id": "axil/cortante-y",
-      "aprovechamiento": 0.0003028327397055544,
+      "aprovechamiento": 0.0003177767210245103,
       "estado": "ok"
      },
      {

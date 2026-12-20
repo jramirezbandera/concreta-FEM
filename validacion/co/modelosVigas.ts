@@ -54,9 +54,12 @@ export function porticoVigas(v: VariantePortico = {}): ModeloFisico {
       cargas.push({ tipo: "viga", id: `Q-${planta}-X${j}`, caso: "Q", viga: `${planta}-X${j}`, ejes: "global", q: [0, 0, -q] });
     }
     if (!v.sinViento) {
-      const [cx, cy] = p(6, 2.5);
-      cargas.push({ tipo: "puntual", id: `W+-${planta}`, caso: "W+", planta, x: cx, y: cy, F: F(W, 0) });
-      cargas.push({ tipo: "puntual", id: `W--${planta}`, caso: "W-", planta, x: cx, y: cy, F: F(-W, 0) });
+      // A medias en los dos pilares centrales: la misma resultante que en el centro, sin doblar de lado la viga Y1
+      YS.forEach((y, j) => {
+        const [cx, cy] = p(6, y);
+        cargas.push({ tipo: "puntual", id: `W+-${planta}-${j}`, caso: "W+", planta, x: cx, y: cy, F: F(W / 2, 0) });
+        cargas.push({ tipo: "puntual", id: `W--${planta}-${j}`, caso: "W-", planta, x: cx, y: cy, F: F(-W / 2, 0) });
+      });
     }
   }
   const direccion = v.girado ? ("Y" as const) : ("X" as const);

@@ -1,0 +1,9 @@
+ejemplo.json: 8 vanos, 8 con más del 5 % de TRd,c; marcados 0; no baja (> 0,8) en 0, de ellos sin marcar 0
+  VX5-P1/0: T/TRd,c = 1.14, con J/10 queda 15 %, sin marcar
+  VX0-P1/0: T/TRd,c = 1.12, con J/10 queda 15 %, sin marcar
+muestrario.json: 29 vanos, 22 con más del 5 % de TRd,c; marcados 0; no baja (> 0,8) en 0, de ellos sin marcar 0
+vivienda.json: 30 vanos, 25 con más del 5 % de TRd,c; marcados 0; no baja (> 0,8) en 0, de ellos sin marcar 0
+nucleo.json: 20 vanos, 14 con más del 5 % de TRd,c; marcados 0; no baja (> 0,8) en 0, de ellos sin marcar 0
+  VY12/1: T/TRd,c = 0.21, con J/10 queda 56 %, sin marcar
+  VX10/0: T/TRd,c = 0.19, con J/10 queda 50 %, sin marcar
+viviendas.json: 50 vanos, 26 con más del 5 % de TRd,c; marcados 0; no baja (> 0,8) en 0, de ellos sin marcar 0

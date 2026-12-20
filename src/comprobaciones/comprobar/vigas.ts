@@ -4,8 +4,9 @@
  * El juez es el módulo de vigas de Concreta (`calcRCBeam`, copiado sin tocar en `../concreta/`): una
  * llamada por zona del vano (inicio, centro y fin), con su sección «vano» (tracción abajo: la armadura
  * inferior con el mayor My de la zona) y su sección «apoyo» (tracción arriba: la superior de esa zona
- * con el menor My). Como en una viga cada fila depende de un solo esfuerzo (la flexión, de My; el
- * cortante, de Vz; la fisuración, del momento cuasipermanente), basta la envolvente de cada uno.
+ * con el menor My). Cada fila del módulo depende de un solo esfuerzo (la flexión, de My; el cortante, de
+ * Vz; la fisuración, del momento cuasipermanente) y basta su envolvente. Las que juntan varios, que son de
+ * aquí, se miran en todos los puntos que pueden mandar (`DemandasZona.interaccion`).
  *
  * Qué filas del módulo se toman de cada sección:
  *  - las de la flexión (momento, cuantía mínima, separación de barras, fisuración), sólo si esa cara
@@ -16,8 +17,9 @@
  * Además de las filas del módulo:
  *  - la flecha (CO-k), de la deformada del modelo por el factor de sección fisurada y fluencia del
  *    módulo (`crackedDeflectionFactor`): la total a plazo infinito y la activa;
- *  - la torsión (CO-h, `torsion.ts`): la de equilibrio se comprueba; la de compatibilidad se da;
- *  - la flexión con tracción, con el M–N del módulo (`beamMNCapacity`).
+ *  - la torsión (CO-h, `torsion.ts`): la de equilibrio se comprueba, y también la que pasa del torsor de
+ *    fisuración sin que se sepa de qué es (F20); la de compatibilidad, por debajo de él, se da;
+ *  - la tracción sola y la flexión con tracción, con el M–N del módulo (`beamMNCapacity`).
  *
  * Lo que no se comprueba no sale nunca como «cumple» (§4.2, punto 9): va a `pendientes`.
  *
@@ -33,6 +35,7 @@ import { dec } from "../concreta/lib/units/format.ts";
 import type { RCBeamInputs } from "../concreta/data/defaults.ts";
 import { ramasDe, type ArmadoViga, type BarrasCara, type CercosViga } from "../armado.ts";
 import type { DemandasVano, DemandasViga, DemandasZona, ExtremoViga, ZonaViga } from "../demandas/vigas.ts";
+import { losQueMandan, TRACCION_MINIMA, type InteraccionZona } from "../demandas/interaccion.ts";
 import { filaTorsionCompatibilidad, filasTorsion, torsionRC } from "./torsion.ts";
 
 export type { ArmadoVanoViga, ArmadoViga } from "../armado.ts";
@@ -104,8 +107,12 @@ export function geometriaViga(d: Pick<DemandasViga, "seccion" | "material">): Ge
 
 /** Por debajo de esto (kN·m), una cara no tracciona. */
 export const MOMENTO_MINIMO = 1e-6;
-/** Tracción (kN) desde la que la flexión se comprueba con su axil. */
-export const TRACCION_MINIMA = 1;
+/**
+ * La flexión lateral que cuenta: el momento, desde esta parte del que fisura la sección en esa dirección
+ * (fctm·h·b²/6); el cortante, desde esta parte de VRd,c. Nunca por debajo de 1 kN·m o 1 kN. Es de la
+ * sección, no del momento de al lado: con un cociente por My, una combinación más podía esconderla.
+ */
+export const LATERAL_RELEVANTE = 0.1;
 /** Compresión, en fracción de fcd·Ac, desde la que la viga trabaja como un pilar y no se comprueba. */
 export const COMPRESION_RELEVANTE = 0.1;
 /** La torsión de compatibilidad se da desde esta fracción del torsor de fisuración TRd,c. */
@@ -255,6 +262,21 @@ export function flechaVano(g: GeometriaViga, a: ArmadoViga, v: DemandasVano): Fl
   return { kDiferida: dif.k, kInstantanea: kInst, kPesoPropio: kPp, zeta: dif.zeta, total, activa };
 }
 
+/** Los puntos de una zona que pueden mandar; los de unas demandas hechas a mano, sus cuatro extremos. */
+export function interaccionZona(z: DemandasZona): InteraccionZona {
+  if (z.interaccion) return z.interaccion;
+  const todos = [z.positivo, z.negativo, z.cortante, z.torsion].filter((x) => x.esfuerzos.length === 6);
+  const mayor = (f: (e: number[]) => number): ExtremoViga | null => todos.reduce<ExtremoViga | null>((m, x) => (f(x.esfuerzos) > (m?.valor ?? 0) ? { ...x, valor: f(x.esfuerzos) } : m), null);
+  return {
+    inferior: todos.filter((x) => x.esfuerzos[4]! >= 0),
+    superior: todos.filter((x) => x.esfuerzos[4]! < 0),
+    acero: todos,
+    compresion: mayor((e) => -e[0]!),
+    mz: mayor((e) => Math.abs(e[5]!)),
+    vy: mayor((e) => Math.abs(e[1]!)),
+  };
+}
+
 /** Comprueba un vano de una viga con su armado. */
 export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): ComprobacionVano {
   const filas = new Map<string, FilaViga>();
@@ -305,8 +327,17 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
   const sinEls = v.zonas.some((z) => !z.cpPositivo || !z.cpNegativo);
   if (sinEls) pendiente("sin combinaciones de ELS (casos sin su acción): la fisuración no se comprueba");
 
+  const seccionTorsion = (z: DemandasZona) => {
+    const { superior, cercos } = armaduraZona(a, z.zona);
+    const seccion = { b: g.b, h: g.h, fck: g.fck, fyk: a.fyk, cPrima: a.recubrimiento + cercos.diametro + Math.max(a.inferior.diametro, superior.diametro) / 2 };
+    return { seccion, t: torsionRC(seccion) };
+  };
+  // F20: si en algún punto del vano pasa del torsor de fisuración, se arma entero para ella
+  const torsionAlta = v.zonas.some((z) => z.torsion.valor > (seccionTorsion(z).t?.TRdC ?? Infinity));
+
   for (const z of v.zonas) {
     const { superior, cercos } = armaduraZona(a, z.zona);
+    const inter = interaccionZona(z);
     const e = esfuerzosZona(z);
     const entrada = entradaModuloViga(g, a, z.zona, e);
     const r = calcRCBeam(entrada);
@@ -332,24 +363,50 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
         const demanda = fila.id === "cracking" ? c.cp : fila.id === "bending" || fila.id === "bending-over" ? c.elu : null;
         anotar(`${z.zona}/${c.cara}-${fila.id}`, fila, c.grupo, `${nombre}, ${c.texto}: ${fila.description}`, z.zona, demanda);
       }
-      // Con tracción en la viga (su axil tiene valor), la flexión con su axil: el M–N del módulo
-      const N = c.elu.esfuerzos[0]!;
-      if (!d.axilSinValor && c.M > MOMENTO_MINIMO && N > TRACCION_MINIMA) {
-        const mn = beamMNCapacity(
+    }
+    // ─── Con tracción en la viga (su axil tiene valor): el axil solo y la flexión con él (F07, F08) ────
+    /** MRd de una cara con la tracción N (kN), del M–N del módulo; 0 si el axil solo agota el acero. */
+    const capacidades = new Map<string, ReturnType<typeof beamMNCapacity>>();
+    const conTraccion = (c: (typeof caras)[number], N: number) => {
+      const clave = `${c.cara}:${N}`;
+      let mn = capacidades.get(clave);
+      if (!mn) {
+        mn = beamMNCapacity(
           { b: g.b, h: g.h, fck: g.fck, fyk: a.fyk, cover: a.recubrimiento, stirrupDiam: cercos.diametro, tensNBars: c.traccion.n, tensBarDiam: c.traccion.diametro, compNBars: c.compresion.n, compBarDiam: c.compresion.diametro },
           -N,
         );
-        const u = mn.mode === "ok" && mn.MRd > 0 ? c.M / mn.MRd : Infinity;
-        anotar(
-          `${z.zona}/${c.cara}-flexotraccion`,
-          { id: "flexotraccion", description: "Flexion con traccion: MEd <= MRd(N)", value: `${dec(c.M, 1)} kN·m (N = ${dec(N, 1)} kN)`, limit: `${dec(Math.max(0, mn.MRd), 1)} kN·m`, utilization: u, status: toStatus(u), article: "CE Anejo 19 §6.1" },
-          c.grupo,
-          `${nombre}, ${c.texto}: Flexion con traccion: MEd <= MRd(N)`,
-          z.zona,
-          c.elu,
-        );
+        capacidades.set(clave, mn);
       }
-    }
+      return mn;
+    };
+    if (!d.axilSinValor)
+      for (const c of caras)
+        for (const x of c.cara === "inf" ? losQueMandan(inter.inferior, "N-M", (e) => [e[0]!, e[4]!]) : losQueMandan(inter.superior, "N-M", (e) => [e[0]!, -e[4]!])) {
+          const N = x.esfuerzos[0]!;
+          if (!(N > TRACCION_MINIMA)) continue;
+          // El momento que tracciona esta cara; si es negativo, el que la comprime: alivia el axil
+          const M = c.cara === "inf" ? x.esfuerzos[4]! : -x.esfuerzos[4]!;
+          const mn = conTraccion(c, N);
+          const puro = N / mn.NtRd;
+          const menor = a.inferior.n * getBarArea(a.inferior.diametro) <= superior.n * getBarArea(superior.diametro) ? "inferior" : grupoSuperior;
+          anotar(
+            `${z.zona}/traccion`,
+            { id: "traccion", description: "Traccion: NEd <= As,tot·fyd", value: `${dec(N, 1)} kN`, limit: `${dec(mn.NtRd, 1)} kN`, utilization: puro, status: toStatus(puro), article: "CE Anejo 19 §6.1" },
+            menor,
+            `${nombre}: Traccion: NEd <= As,tot·fyd`,
+            z.zona,
+            x,
+          );
+          const u = mn.mode !== "ok" ? Infinity : mn.MRd > 0 ? Math.max(0, M) / mn.MRd : M <= mn.MRd ? 0 : Infinity;
+          anotar(
+            `${z.zona}/${c.cara}-flexotraccion`,
+            { id: "flexotraccion", description: "Flexion con traccion: MEd <= MRd(N)", value: `${dec(M, 1)} kN·m (N = ${dec(N, 1)} kN)`, limit: `${dec(mn.MRd, 1)} kN·m`, utilization: u, status: toStatus(u), article: "CE Anejo 19 §6.1" },
+            c.grupo,
+            `${nombre}, ${c.texto}: Flexion con traccion: MEd <= MRd(N)`,
+            z.zona,
+            x,
+          );
+        }
     // ─── El momento mínimo en la cara de un apoyo con continuidad (CO2-j, CE A19 §5.3.2.2(3)) ───
     const emp = z.zona === "inicio" ? v.empotramiento?.[0] : z.zona === "fin" ? v.empotramiento?.[1] : null;
     if (emp && emp.valor < -MOMENTO_MINIMO) {
@@ -376,22 +433,20 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
     }
 
     // ─── Lo que el módulo no comprueba: compresión de pilar y flexión lateral ───────────────────
-    for (const x of [z.positivo, z.negativo, z.cortante, z.torsion]) {
-      const [N, Vy, Vz, , My, Mz] = x.esfuerzos as [number, number, number, number, number, number];
-      if (!d.axilSinValor && -N > (COMPRESION_RELEVANTE * mat.fcd * g.b * g.h) / 1000)
-        pendiente(`la viga lleva una compresión de más del ${Math.round(100 * COMPRESION_RELEVANTE)} % de fcd·Ac: trabaja como un pilar y el módulo de vigas no la comprueba`);
-      if (Math.abs(Mz) > Math.max(1, 0.1 * Math.abs(My)) || Math.abs(Vy) > Math.max(1, 0.1 * Math.abs(Vz))) pendiente("la viga tiene flexión lateral (Mz, Vy) que el módulo de vigas no comprueba");
-    }
+    if (!d.axilSinValor && (inter.compresion?.valor ?? 0) > (COMPRESION_RELEVANTE * mat.fcd * g.b * g.h) / 1000)
+      pendiente(`la viga lleva una compresión de más del ${Math.round(100 * COMPRESION_RELEVANTE)} % de fcd·Ac: trabaja como un pilar y el módulo de vigas no la comprueba`);
+    const fisuraLateral = (mat.fctm * g.h * g.b * g.b) / 6e6;
+    if ((inter.mz?.valor ?? 0) > Math.max(1, LATERAL_RELEVANTE * fisuraLateral) || (inter.vy?.valor ?? 0) > Math.max(1, LATERAL_RELEVANTE * Math.min(r.vano.VRdc, r.apoyo.VRdc)))
+      pendiente("la viga tiene flexión lateral (Mz, Vy) que el módulo de vigas no comprueba");
 
     // ─── Torsión (CO-h) ────────────────────────────────────────────────────────────────────────
     if (z.torsion.valor > MOMENTO_MINIMO) {
-      const cPrima = a.recubrimiento + cercos.diametro + Math.max(a.inferior.diametro, superior.diametro) / 2;
-      const seccion = { b: g.b, h: g.h, fck: g.fck, fyk: a.fyk, cPrima };
-      const t = torsionRC(seccion);
+      const { seccion, t } = seccionTorsion(z);
+      const cPrima = seccion.cPrima;
       if (!t) pendiente("la sección es demasiado pequeña para su recubrimiento: la torsión no se comprueba", z.zona);
-      else if (!v.torsionEquilibrio) {
-        // La de compatibilidad sólo se da si no es ruido: desde el 5 % del torsor de fisuración
-        if (z.torsion.valor < TORSION_INFORMATIVA * t.TRdC) continue;
+      // Si no es ruido: desde el 5 % del torsor de fisuración (la que marca el compilador, siempre)
+      else if (!v.torsionEquilibrio && z.torsion.valor < TORSION_INFORMATIVA * t.TRdC) continue;
+      else if (!v.torsionEquilibrio && !v.torsionAplicada && !torsionAlta) {
         const sec = z.torsion.esfuerzos[4]! >= 0 ? r.vano : r.apoyo;
         anotar(`${z.zona}/torsion-compatibilidad`, filaTorsionCompatibilidad(t, z.torsion.valor, Math.abs(z.torsion.esfuerzos[2]!), sec.VRdc), grupoCercos, `${nombre}: Torsion de compatibilidad (no se comprueba)`, z.zona, z.torsion);
       } else {
@@ -404,17 +459,18 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
           [libre(superior), grupoSuperior],
         ];
         const [separacionBarras, grupoBarras] = separaciones.reduce((m, x) => (x[0] > m[0] ? x : m));
-        // En el extremo de la torsión y en el del cortante, cada uno con lo que le acompaña
-        for (const x of [z.torsion, z.cortante]) {
-          const [, , Vz, T, My] = x.esfuerzos as [number, number, number, number, number, number];
+        // En cada punto que puede mandar, con el cortante, la flexión y la tracción que le acompañan (F28)
+        for (const x of [...inter.inferior, ...inter.superior]) {
+          const [N, , Vz, T, My] = x.esfuerzos as [number, number, number, number, number, number];
           if (!(Math.abs(T) > MOMENTO_MINIMO)) continue;
           const traccionAbajo = My >= 0;
           const sec: RCBeamSectionResult = traccionAbajo ? r.vano : r.apoyo;
+          const tira = !d.axilSinValor && N > TRACCION_MINIMA ? conTraccion(caras[traccionAbajo ? 0 : 1]!, N) : null;
           for (const fila of filasTorsion(t, seccion, {
             TEd: Math.abs(T),
             VEd: Math.abs(Vz),
             MEd: Math.abs(My),
-            MRd: sec.MRd,
+            MRd: tira ? (tira.mode === "ok" ? tira.MRd : 0) : sec.MRd,
             VRdMax: sec.VRdmax,
             VRdC: sec.VRdc,
             d: sec.d,

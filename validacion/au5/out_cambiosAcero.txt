@@ -1,0 +1,87 @@
+Referencia congelada de AE tras la R1 de la auditoría 5 (2026-12-20): las vigas, con todas sus combinaciones.
+Sólo hay filas nuevas (+) y aprovechamientos que suben (~); ninguna pieza cambia de veredicto.
+
+## edificio-acero: iguales 1128, distintos 45
+  + .vanos.CUB-X0/0.filas.axil/NRd.aprovechamiento = 0.0109
+  + .vanos.CUB-X0/0.filas.axil/NRd.estado = ok
+  + .vanos.CUB-X0/0.filas.axil/MzRd.aprovechamiento = 0.0021
+  + .vanos.CUB-X0/0.filas.axil/MzRd.estado = ok
+  + .vanos.CUB-X0/0.filas.axil/Nby.aprovechamiento = 0.0119
+  + .vanos.CUB-X0/0.filas.axil/Nby.estado = ok
+  + .vanos.CUB-X0/0.filas.axil/Nbz.aprovechamiento = 0.0517
+  + .vanos.CUB-X0/0.filas.axil/Nbz.estado = ok
+  + .vanos.CUB-X0/0.filas.axil/int1.aprovechamiento = 0.3345
+  + .vanos.CUB-X0/0.filas.axil/int1.estado = ok
+  + .vanos.CUB-X0/0.filas.axil/int2.aprovechamiento = 0.3708
+  + .vanos.CUB-X0/0.filas.axil/int2.estado = ok
+  + .vanos.CUB-X0/0.filas.axil/cortante-y.aprovechamiento = 0.0000
+  + .vanos.CUB-X0/0.filas.axil/cortante-y.estado = ok
+  + .vanos.CUB-X1/0.filas.axil/NRd.aprovechamiento = 0.0119
+  + .vanos.CUB-X1/0.filas.axil/NRd.estado = ok
+  + .vanos.CUB-X1/0.filas.axil/MzRd.aprovechamiento = 0.0233
+  + .vanos.CUB-X1/0.filas.axil/MzRd.estado = ok
+  + .vanos.CUB-X1/0.filas.axil/Nby.aprovechamiento = 0.0130
+  + .vanos.CUB-X1/0.filas.axil/Nby.estado = ok
+  + .vanos.CUB-X1/0.filas.axil/Nbz.aprovechamiento = 0.0565
+  + .vanos.CUB-X1/0.filas.axil/Nbz.estado = ok
+  + .vanos.CUB-X1/0.filas.axil/int1.aprovechamiento = 0.4114
+  + .vanos.CUB-X1/0.filas.axil/int1.estado = ok
+  + .vanos.CUB-X1/0.filas.axil/int2.aprovechamiento = 0.4514
+  + .vanos.CUB-X1/0.filas.axil/int2.estado = ok
+  + .vanos.CUB-X1/0.filas.axil/cortante-y.aprovechamiento = 0.0008
+  + .vanos.CUB-X1/0.filas.axil/cortante-y.estado = ok
+  ~ .vanos.CUB-Y1/0.filas.interaction.aprovechamiento: 0.12060354716719851 → 0.14822752014596674
+  ~ .vanos.CUB-Y1/0.filas.axil/MzRd.aprovechamiento: 0.01992007656645732 → 0.020852782803670127
+  ~ .vanos.CUB-Y1/0.filas.axil/cortante-y.aprovechamiento: 0.0003028327397055544 → 0.0003177767210245088
+## edificio-acero-s355: iguales 1109, distintos 1
+  ~ .vanos.CUB-Y1/0.filas.interaction.aprovechamiento: 0.09342528301684391 → 0.11482413532434044
+## edificio-acero-cubierta-x3: iguales 1153, distintos 17
+  ~ .vanos.CUB-X0/0.filas.axil/NRd.aprovechamiento: 0.012213387231029662 → 0.013575354764613471
+  ~ .vanos.CUB-X0/0.filas.axil/MzRd.aprovechamiento: 0.0014640528106704535 → 0.0020374627114096737
+  ~ .vanos.CUB-X0/0.filas.axil/Nby.aprovechamiento: 0.013381823987819886 → 0.014874088948128293
+  ~ .vanos.CUB-X0/0.filas.axil/Nbz.aprovechamiento: 0.05801069497597673 → 0.06447971799664884
+  ~ .vanos.CUB-X0/0.filas.axil/cortante-y.aprovechamiento: 0.000006382647000599095 → 0.000015517287722190007
+  ~ .vanos.CUB-X1/0.filas.axil/NRd.aprovechamiento: 0.012312871885073864 → 0.01399469917023728
+  ~ .vanos.CUB-X1/0.filas.axil/MzRd.aprovechamiento: 0.012640537244465976 → 0.023595958624990702
+  ~ .vanos.CUB-X1/0.filas.axil/Nby.aprovechamiento: 0.013490826192099986 → 0.015333551415025093
+  ~ .vanos.CUB-X1/0.filas.axil/Nbz.aprovechamiento: 0.05848322350646387 → 0.06647150454565144
+  ~ .vanos.CUB-X1/0.filas.axil/cortante-y.aprovechamiento: 0.0007115206317410667 → 0.0008032804512096903
+  ~ .vanos.CUB-Y1/0.filas.interaction.aprovechamiento: 0.3451370377842365 → 0.4832712371872013
+  ~ .vanos.CUB-Y1/0.filas.axil/NRd.aprovechamiento: 0.015272318842573176 → 0.015330586954958602
+  ~ .vanos.CUB-Y1/0.filas.axil/MzRd.aprovechamiento: 0.013274322479116281 → 0.020464000385113926
+  ~ .vanos.CUB-Y1/0.filas.axil/Nby.aprovechamiento: 0.016846520533203235 → 0.01691079465960477
+  ~ .vanos.CUB-Y1/0.filas.axil/Nbz.aprovechamiento: 0.07639412142663687 → 0.07668558608886385
+  ~ .vanos.CUB-Y1/0.filas.axil/cortante-y.aprovechamiento: 0.00020718590828528802 → 0.0003119409779146017
+  ~ .vanos.CUB-Y2/0.filas.interaction.aprovechamiento: 0.18403989498274922 → 0.24467772618351502
+## edificio-acero-escrito: iguales 1128, distintos 45
+  + .vanos.CUB-X0/0.filas.axil/NRd.aprovechamiento = 0.0109
+  + .vanos.CUB-X0/0.filas.axil/NRd.estado = ok
+  + .vanos.CUB-X0/0.filas.axil/MzRd.aprovechamiento = 0.0021
+  + .vanos.CUB-X0/0.filas.axil/MzRd.estado = ok
+  + .vanos.CUB-X0/0.filas.axil/Nby.aprovechamiento = 0.0119
+  + .vanos.CUB-X0/0.filas.axil/Nby.estado = ok
+  + .vanos.CUB-X0/0.filas.axil/Nbz.aprovechamiento = 0.0517
+  + .vanos.CUB-X0/0.filas.axil/Nbz.estado = ok
+  + .vanos.CUB-X0/0.filas.axil/int1.aprovechamiento = 0.3345
+  + .vanos.CUB-X0/0.filas.axil/int1.estado = ok
+  + .vanos.CUB-X0/0.filas.axil/int2.aprovechamiento = 0.3708
+  + .vanos.CUB-X0/0.filas.axil/int2.estado = ok
+  + .vanos.CUB-X0/0.filas.axil/cortante-y.aprovechamiento = 0.0000
+  + .vanos.CUB-X0/0.filas.axil/cortante-y.estado = ok
+  + .vanos.CUB-X1/0.filas.axil/NRd.aprovechamiento = 0.0119
+  + .vanos.CUB-X1/0.filas.axil/NRd.estado = ok
+  + .vanos.CUB-X1/0.filas.axil/MzRd.aprovechamiento = 0.0233
+  + .vanos.CUB-X1/0.filas.axil/MzRd.estado = ok
+  + .vanos.CUB-X1/0.filas.axil/Nby.aprovechamiento = 0.0130
+  + .vanos.CUB-X1/0.filas.axil/Nby.estado = ok
+  + .vanos.CUB-X1/0.filas.axil/Nbz.aprovechamiento = 0.0565
+  + .vanos.CUB-X1/0.filas.axil/Nbz.estado = ok
+  + .vanos.CUB-X1/0.filas.axil/int1.aprovechamiento = 0.4114
+  + .vanos.CUB-X1/0.filas.axil/int1.estado = ok
+  + .vanos.CUB-X1/0.filas.axil/int2.aprovechamiento = 0.4514
+  + .vanos.CUB-X1/0.filas.axil/int2.estado = ok
+  + .vanos.CUB-X1/0.filas.axil/cortante-y.aprovechamiento = 0.0008
+  + .vanos.CUB-X1/0.filas.axil/cortante-y.estado = ok
+  ~ .vanos.CUB-Y1/0.filas.interaction.aprovechamiento: 0.12060354716719851 → 0.14822752014596674
+  ~ .vanos.CUB-Y1/0.filas.axil/MzRd.aprovechamiento: 0.01992007656645732 → 0.020852782803670127
+  ~ .vanos.CUB-Y1/0.filas.axil/cortante-y.aprovechamiento: 0.0003028327397055544 → 0.0003177767210245088

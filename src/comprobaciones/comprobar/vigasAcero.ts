@@ -3,8 +3,8 @@
  *
  * El juez de la sección es el módulo de vigas de acero de Concreta (`calcSteelBeam`, copiado sin tocar
  * en `../concreta/`): la clase, la flexión (CE A22 §6.2.5), el cortante (§6.2.6) y su interacción
- * (§6.2.8), con los extremos de cada zona del vano (`../demandas/vigas.ts`): el mayor y el menor My y
- * el mayor |Vz|, cada uno con sus concomitantes.
+ * (§6.2.8), en todos los puntos de cada zona del vano que pueden mandar, de todas las combinaciones
+ * (`InteraccionZona.acero`, `../demandas/interaccion.ts`), cada uno con sus concomitantes.
  *
  * El módulo es de una viga de un vano con carga uniforme (su C1, su flecha de prontuario): lo que
  * depende de eso no se le pide, y va aquí con sus mismas piezas:
@@ -28,7 +28,8 @@ import { E_ACERO, GAMMA_M0, GAMMA_M1, G_ACERO, limiteElastico, perfilAcero, tens
 import type { VuelcoVano } from "../demandas/vigasAcero.ts";
 import type { DemandasVano, DemandasViga, ZonaViga } from "../demandas/vigas.ts";
 import { comprobarDemandaAcero, FilasAcero } from "./pilaresAcero.ts";
-import type { ComprobacionVano, FilaViga, PendienteViga } from "./vigas.ts";
+import { losQueMandan } from "../demandas/interaccion.ts";
+import { interaccionZona, type ComprobacionVano, type FilaViga, type PendienteViga } from "./vigas.ts";
 
 /** Por debajo de esto (kN, kN·m), un esfuerzo es cero. */
 const MINIMO = 1e-6;
@@ -155,7 +156,7 @@ export function comprobarVanoAcero(d: DemandasViga, v: DemandasVano, vuelco: Vue
   // ─── La sección: clase, flexión, cortante y su interacción, con los extremos de cada zona ────
   let base: SteelBeamResult | null = null;
   for (const z of v.zonas)
-    for (const e of [z.positivo, z.negativo, z.cortante]) {
+    for (const e of losQueMandan(interaccionZona(z).acero, "My-Vz", (x) => [Math.abs(x[4]!), Math.abs(x[2]!)])) {
       const [My, Vz] = [Math.abs(e.esfuerzos[4]!), Math.abs(e.esfuerzos[2]!)];
       if (!(My > MINIMO) && !(Vz > MINIMO)) continue;
       const r = calcSteelBeam(entradaViga(p, L, My, Vz, Vz));
@@ -185,7 +186,7 @@ export function comprobarVanoAcero(d: DemandasViga, v: DemandasVano, vuelco: Vue
     const bY = datos?.betaY ?? 1;
     const bZ = datos?.betaZ ?? 1;
     for (const z of v.zonas)
-      for (const e of [z.positivo, z.negativo, z.cortante, z.torsion]) {
+      for (const e of interaccionZona(z).acero) {
         const [N, Vy, , , , Mz] = e.esfuerzos as [number, number, number, number, number, number];
         const axil = !d.axilSinValor && Math.abs(N) > RELEVANTE * NRk;
         const otros = Math.abs(Mz) > RELEVANTE * base.Mc_Rd || Math.abs(Vy) > RELEVANTE * base.Vc_Rd;

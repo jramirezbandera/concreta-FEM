@@ -10,9 +10,12 @@
  * Y del vano, su flecha elástica relativa en la ELS cuasipermanente, en la característica y con el
  * peso propio solo (CO-k: la flecha sale de la deformada del modelo).
  *
+ * Los extremos bastan para lo que depende de un solo esfuerzo. Lo que junta varios (la flexión con
+ * tracción, la torsión, la interacción del acero) va con `interaccion`: los puntos de todas las
+ * combinaciones que pueden mandar (auditoría 5, F07 y F28; `interaccion.ts`).
+ *
  * El contrato, como en los pilares: sólo se lee por `Consultas` (`vanoZonas`, `diagramaBarra`), sin
- * ver vectores por caso ni factores. En las vigas no hay interacción entre esfuerzos que pida todas
- * las combinaciones: bastan los extremos de cada mecanismo (§4.2, punto 2).
+ * ver vectores por caso ni factores.
  */
 import { conjuntoCombinaciones, type ConjuntoCombinaciones } from "../../agente/combinaciones.ts";
 import { esfuerzosPesimosViga } from "../../agente/consultas.ts";
@@ -22,7 +25,10 @@ import type { Situacion } from "../../combinaciones/generador.ts";
 import type { Diagnostico } from "../../motor/diagnosticos.ts";
 import { porticoDe } from "../porticos.ts";
 import { momentosEmpotramiento, type TrozoMomentos } from "./empotramiento.ts";
+import { torsionRC } from "../comprobar/torsion.ts";
+import { RecogerInteraccion, type InteraccionZona } from "./interaccion.ts";
 import { SITUACIONES_ELU } from "./pilares.ts";
+import { torsionDeEquilibrio, type MotivoTorsion } from "./torsionEquilibrio.ts";
 
 /** Las zonas de un vano: el cuarto de la luz junto a cada apoyo y el centro. */
 export const FRACCIONES_ZONAS = [0.25, 0.75] as const;
@@ -58,6 +64,8 @@ export interface DemandasZona {
   /** ELS cuasipermanente: el mayor y el menor My; null sin combinaciones de ELS. */
   cpPositivo: ExtremoViga | null;
   cpNegativo: ExtremoViga | null;
+  /** ELU: los puntos que pueden mandar en lo que junta varios esfuerzos. Sin ella (unas demandas hechas a mano), los cuatro extremos. */
+  interaccion?: InteraccionZona;
 }
 
 /** La flecha elástica relativa de un vano en una combinación, muestra a muestra. */
@@ -91,6 +99,8 @@ export interface DemandasVano {
   apoyos: [string | null, string | null];
   /** Algún tramo suyo lleva torsión de equilibrio (C4-k): hay que comprobarla. */
   torsionEquilibrio: boolean;
+  /** Auditoría 5, F20: por qué su torsión es de equilibrio, si no la marca ya el compilador (`torsionEquilibrio.ts`). */
+  torsionAplicada?: MotivoTorsion;
   zonas: DemandasZona[];
   /**
    * CO2-j: el momento de empotramiento perfecto del vano en la cara de cada apoyo por el que la viga
@@ -218,6 +228,22 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
     const zonas: DemandasZona[] = [];
     type Parcial = { positivo?: ExtremoViga; negativo?: ExtremoViga; cortante?: ExtremoViga; torsion?: ExtremoViga; cpPositivo?: ExtremoViga; cpNegativo?: ExtremoViga; desde: number; hasta: number };
     const parciales: Parcial[] = ZONAS.map(() => ({ desde: 0, hasta: 0 }));
+    const aplicada = va.torsionEquilibrio ? null : torsionDeEquilibrio(q, id, rango ? rango[0] : va.desde, rango ? rango[1] : va.hasta, rango ? [false, false] : [!va.apoyoInicio, !va.apoyoFin]);
+    // La torsión se arma si es de equilibrio o si pasa de la de fisuración (con margen, desde la mitad): entonces
+    // hacen falta todos los puntos; si no se sabe hasta ver el mayor torsor, en una segunda pasada
+    const tc = seccion.forma === "rectangular" && material.tipo === "hormigon" ? torsionRC({ b: 1000 * seccion.b, h: 1000 * seccion.h, fck: material.fck, fyk: 500, cPrima: 50 }) : null;
+    const escalera = va.torsionEquilibrio || aplicada !== null || !tc;
+    const nuevos = (todos: boolean) => ZONAS.map(() => new RecogerInteraccion(material.tipo === "acero", v.valor.axilSinValor, todos));
+    let recoger = nuevos(escalera);
+    const combinacion = (kc: number) => {
+      const [f, comb] = [elu.valor.factores[kc]!, elu.valor.nombres[kc]!];
+      const sismo = !q.sup.esLineal(f);
+      return q.vanoZonas(id, i, f, FRACCIONES_ZONAS, rango, (k, s, e, partes) => {
+        if (!sismo) return recoger[k]!.punto(s, comb, e, null);
+        const p = partes();
+        recoger[k]!.punto(s, comb, p.estatica, p.sismo);
+      });
+    };
     /** El extremo de una combinación: con el sismo del programa, sus esfuerzos pésimos (`my`: el signo de My que pide el extremo). */
     const extremo = (c: ExtremoDiagrama, comb: string, sismo: boolean, my: 1 | -1 | 0, valor: (e: number[]) => number): ExtremoViga => {
       const esfuerzos = sismo ? esfuerzosPesimosViga(c.partes, my) : Array.from(c.partes.estatica);
@@ -225,7 +251,9 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
     };
     for (let kc = 0; kc < elu.valor.factores.length; kc++) {
       const f = elu.valor.factores[kc]!;
-      const z = q.vanoZonas(id, i, f, FRACCIONES_ZONAS, rango);
+      const sismo = !q.sup.esLineal(f);
+      const comb = elu.valor.nombres[kc]!;
+      const z = combinacion(kc);
       if (!z.valido) {
         // Un vano entero dentro de las zonas rígidas de sus apoyos (dos pilares muy juntos) no tiene nada que comprobar
         if (z.diagnosticos.some((x) => x.codigo === "consulta/sin-tramo-flexible")) {
@@ -234,8 +262,6 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
         }
         return z;
       }
-      const comb = elu.valor.nombres[kc]!;
-      const sismo = !q.sup.esLineal(f);
       z.valor.forEach((x, k) => {
         const p = parciales[k]!;
         p.desde = x.inicio.s;
@@ -303,9 +329,13 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
       }
     }
 
+    if (!escalera && parciales.some((p) => p.torsion!.valor > 0.5 * tc.TRdC)) {
+      recoger = nuevos(true);
+      for (let kc = 0; kc < elu.valor.factores.length; kc++) combinacion(kc);
+    }
     ZONAS.forEach((zona, k) => {
       const p = parciales[k]!;
-      zonas.push({ zona, desde: p.desde, hasta: p.hasta, positivo: p.positivo!, negativo: p.negativo!, cortante: p.cortante!, torsion: p.torsion!, cpPositivo: p.cpPositivo ?? null, cpNegativo: p.cpNegativo ?? null });
+      zonas.push({ zona, desde: p.desde, hasta: p.hasta, positivo: p.positivo!, negativo: p.negativo!, cortante: p.cortante!, torsion: p.torsion!, cpPositivo: p.cpPositivo ?? null, cpNegativo: p.cpNegativo ?? null, interaccion: recoger[k]!.valor() });
     });
 
     // ─── La flecha elástica relativa ───────────────────────────────────────────────────────────
@@ -359,6 +389,7 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
       hasta: rango ? (zonas[zonas.length - 1]?.hasta ?? rango[1]) : va.hasta,
       apoyos: [va.apoyoInicio?.objeto ?? null, va.apoyoFin?.objeto ?? null],
       torsionEquilibrio: va.torsionEquilibrio,
+      ...(aplicada ? { torsionAplicada: aplicada } : {}),
       zonas,
       empotramiento,
       flecha,

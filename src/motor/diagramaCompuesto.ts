@@ -427,12 +427,16 @@ export class DiagramaCompuesto implements DiagramaLeible {
    * estática (los mismos números que `lineal.esfuerzosEn`), y `sismo`, por esfuerzo, la amplitud del
    * sismo: Σ |factor·valor| de sus casos espectrales, sin signo. Con la excentricidad accidental, el
    * valor de un caso es s·√(…) + su torsor, así que su amplitud depende del signo s del modo dominante
-   * y se toma por el lado pedido, como en `esfuerzosEn`.
+   * y se toma por el lado pedido, como en `esfuerzosEn`. `en`: dónde escribirlos, para no crear vectores.
    */
-  partidoEn(x: number, lado: -1 | 1 = 1): EsfuerzosPartidos {
+  partidoEn(x: number, lado: -1 | 1 = 1, en?: EsfuerzosPartidos): EsfuerzosPartidos {
     const l = x <= 0 ? 1 : x >= this.L ? -1 : lado;
-    const estatica = Float64Array.from(this.estatico(x, l));
-    const sismo = new Float64Array(6);
+    const { estatica, sismo } = en ?? { estatica: new Float64Array(6), sismo: new Float64Array(6) };
+    const S = this.estatico(x, l);
+    for (let c = 0; c < 6; c++) {
+      estatica[c] = S[c]!;
+      sismo[c] = 0;
+    }
     for (const p of this.partes) {
       const e = p.espectral.esfuerzosEn(x, l);
       for (let c = 0; c < 6; c++) sismo[c]! += Math.abs(p.factor * e[c]!);
@@ -543,8 +547,8 @@ export interface EsfuerzosPartidos {
  * Los esfuerzos de un diagrama en x partidos (`DiagramaCompuesto.partidoEn`); sin casos espectrales,
  * los de la combinación con la amplitud del sismo nula.
  */
-export function esfuerzosPartidos(D: DiagramaLeible, x: number, lado: -1 | 1 = 1): EsfuerzosPartidos {
-  if (D instanceof DiagramaCompuesto) return D.partidoEn(x, lado);
+export function esfuerzosPartidos(D: DiagramaLeible, x: number, lado: -1 | 1 = 1, en?: EsfuerzosPartidos): EsfuerzosPartidos {
+  if (D instanceof DiagramaCompuesto) return D.partidoEn(x, lado, en);
   return { estatica: Float64Array.from(D.esfuerzosEn(x, lado)), sismo: new Float64Array(6) };
 }
 
