@@ -1,8 +1,8 @@
-BIEN  la vivienda, calculada en Chrome con la huella de Node (60d884fa3184)
+BIEN  la vivienda, calculada en Chrome con la huella de Node (493fcc62dd4e)
 
 ## Comprobación: al entrar, el armado de las tablas en lo que falta
   Armado propuesto por el programa en lo que no lo tenía.Pilares: 36 de 36 con propuesta.Vigas: 30 de 30 con propuesta.Losas: 2 de 2 con propuesta.Punzonamiento: 0 de 12 con armadura propuesta, 12 no la necesitan. Se deshace con Ctrl+Z.
-  (información: 2.0 s hasta tener la propuesta)
+  (información: 1.9 s hasta tener la propuesta)
 BIEN  guardado, el proyecto es el de `datosArmar` en Node con la operación `armado`, byte a byte (23 pilares, 18 vigas, 2 losas, 0 pilares con armadura de punzonamiento)
 BIEN  el armado no cambia la huella: sigue calculado, sin recalcular
 

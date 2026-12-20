@@ -84,7 +84,7 @@ El edificio objetivo de losas de 7 plantas (80 pilares, 1 120 extremos de tramo)
 ### 4.2 El contrato del extractor
 
 1. **Sólo lee por `Consultas`.** Su unidad es la **demanda**: una sección de una pieza y una combinación, con sus juegos de seis esfuerzos (uno, o los pésimos si lleva el sismo). No ve nunca vectores por caso ni factores. `Consultas` gana los métodos que hagan falta (`demandasPilar`, `demandasVano`, `demandasPunzonamiento`, `demandasBase`); hoy los resuelven por superposición, y un cálculo no lineal por combinación cambiaría sólo eso. La prueba `src/pruebas/factores.test.ts`, que busca quien aplique un factor por su índice de caso, se extiende a `src/comprobaciones/`.
-2. **Donde hay interacción, todas las combinaciones** (§3, H31): pilares, punzonamiento y zapatas. En las vigas y las franjas bastan los extremos de cada mecanismo, con sus concomitantes o sus pésimos.
+2. **Donde hay interacción, todas las combinaciones** (§3, H31): pilares, punzonamiento y zapatas. En las franjas bastan los extremos de cada mecanismo, con sus concomitantes o sus pésimos; en las vigas, no: cambiado en §8.44.
 3. **Con el sismo del programa, lo que ya dan las consultas** (`ternasPesimas`, `esfuerzosPesimosViga`, `woodArmerPesimo`). El extractor no recombina.
 4. **Pilares con β = 1 y la longitud del tramo** (CO-g), sobre las combinaciones amplificadas. Si el segundo orden está desactivado y alguna hipótesis es traslacional (γz > 1,10), la comprobación del pilar no es válida y se dice; nunca sale como «cumple».
 5. **Los dos extremos de cada tramo, en las caras,** cada uno con su N, su \|My\| y su \|Mz\|. El módulo suma a los dos la excentricidad de segundo orden local, que es del lado seguro frente al momento equivalente 0,6·M02 + 0,4·M01. Afinarlo queda fuera (§9).
@@ -286,7 +286,7 @@ Hecho en otra sesión que la de §8.4, a la vez. Pasan los criterios 5 a 14 en l
 - **`Consultas.vanoZonas(id, i, factores, fracciones)`,** lo único que cambia en `consultas.ts`: los extremos de `vano` (My, Vz y T, con sus esfuerzos partidos) en cada zona de un vano partido por unas fracciones de su longitud. `vano` es ahora `vanoZonas` sin partir, con el diagrama de la combinación hecho una vez por tramo (antes, una por tramo y otra por cada extremo): los mismos bits.
 - **Tres zonas por vano (CO2-a):** el cuarto de la luz junto a cada apoyo (`inicio` y `fin`, en el sentido de la viga) y el `centro`. De cada una, en ELU, el mayor My (tracciona abajo), el menor (arriba), el mayor |Vz| y el mayor |T|, con su combinación, su estación y sus seis esfuerzos (los concomitantes o, con el sismo, los de `esfuerzosPesimosViga`); y en la ELS cuasipermanente, el mayor y el menor My.
 - **La flecha elástica relativa** del vano en 21 muestras, en cada combinación de la ELS cuasipermanente y de la característica y con el caso del peso propio solo (si no lleva cargas del usuario): respecto a la cuerda entre las caras o, en un voladizo, respecto a su apoyo, con el doble del vuelo como luz (DB SE 4.3.3.1(4)). Con ella, el mayor |My| del vano en cada combinación, que es lo que fisura la sección.
-- En una viga basta la envolvente de cada mecanismo (§4.2, punto 2): no se guardan todas las combinaciones.
+- En una viga basta la envolvente de cada mecanismo: no se guardan todas las combinaciones. **Cambiado en §8.44:** no basta donde se juntan varios esfuerzos.
 
 **Comprobar** (`comprobar/vigas.ts`, `comprobarVano`): una llamada a `calcRCBeam` por zona, con su sección «vano» (tracción abajo: la armadura inferior con el mayor My de la zona) y su sección «apoyo» (tracción arriba: la superior de esa zona con el menor My). El momento cuasipermanente va entero (`loadType: "custom"`, ψ₂ = 0) y la flecha del módulo no se pide (L = 0).
 
@@ -1553,6 +1553,15 @@ Lo geotécnico (presión, vuelco y deslizamiento) cumple en 3 de 12 empotradas, 
 **La revisión** (`fem revisar` y la de la app): la sensatez de los datos (pesos propios, casi alineados, pilares, bordes, carga por m² de planta) se mira en el modelo escrito (`modeloEscrito`, `src/agente/modeloEscrito.ts`): una zapata del cálculo, sin peso a propósito, no es un dato del ingeniero, y sus avisos `sensatez/pp` (uno por zapata) tapaban los de verdad (el informe enseña tres por tipo); la planta de la cimentación tampoco cuenta como forjado en la carga por m². La sensatez de los resultados y el peso propio, en el modelo que se calcula. En el cine, la revisión con la opción da los mismos avisos de datos que sin ella; cambian los de resultados (P37 y P38, que siguen empotrados porque sus zapatas se pisan, pasan de ν = 0,73 a 1,0: el aviso `apoyos-rigidos` lo explica).
 
 **Lo que no está:** el dibujo de las zapatas como losas en la planta del modelo (se ven como siempre, con sus medidas); el peso de la viga dentro de la zapata se cuenta dos veces (la zapata va sin peso y su comprobación suma el suyo entero: del lado seguro, menos del 1 % del axil en el cine); las zapatas combinadas y corridas en el cálculo; el despegue (el cálculo es lineal: una zapata con presión mínima negativa lo dice su fila `terreno`). `fem armar` propone las zapatas con el modelo calculado con las de antes: tras `--escribir`, hay que volver a comprobar. Cada balasto es un cálculo entero; sus resultados se guardan en `.fem/` como los del proyecto, y `fem balastos` no borra los de sus variantes ni los del proyecto (los que lee la app), aunque pasen de los tres que se conservan (`RESULTADOS_CONSERVADOS`): repetirla no recalcula.
+
+### 8.44 Las vigas, con todas sus combinaciones, y la torsión de equilibrio (2026-12-20)
+
+De la quinta auditoría (`auditoria-5.md` §8, hallazgos F07, F08, F20 y F28). Corrige §4.2, punto 2, y lo que dice §8.5 de la torsión: en una viga sí hay interacción entre esfuerzos.
+
+- **Las demandas de cada zona** llevan, además de sus extremos, `interaccion`: los puntos de todas las combinaciones que ningún otro cubre. Con el sismo del programa, con sus signos pésimos. Donde la torsión queda lejos de la de fisuración y no hay tracción, un solo punto por cara con lo peor de cada esfuerzo, para no guardar miles.
+- **Hormigón:** la fila `traccion`, la flexión con tracción en las dos caras, y la torsión con la flexión, el cortante y la tracción de cada punto. La flexión lateral queda pendiente desde el 10 % del momento que fisura la sección de lado o de VRd,c.
+- **Acero:** la interacción M–V y la de N, My y Mz, en todos los puntos.
+- **La torsión de equilibrio** (CE A19 §6.3.1(1)) se busca en el modelo analítico: lo que cuelga de la viga sin otro apoyo, los pares aplicados que ningún forjado toma y los quiebros en planta. Lo que pasa de TRd,c se arma aunque no se sepa de qué es.
 
 ## 9. Fuera de esta fase
 

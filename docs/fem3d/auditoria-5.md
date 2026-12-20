@@ -122,7 +122,7 @@ Orden: primero lo que deja dar por bueno algo que no lo está. Cada fase acaba c
 | R-a | Muchos casos Q: tope con error, o un algoritmo que no enumere | El tope. El algoritmo no vale donde hay interacción. **Decidida el 2026-12-20: el tope** |
 | R-b | G1 sola (nota 7), también con `uso-G`, que no distingue G1 de G2 | Sí, en el perfil CTE. La nota es sólo de G1: para G2 se escribirían sus ψ con números |
 | R-c | El torsor pequeño de los pilares | La regla del §6.3.2(5): en los ejemplos no cambiaría casi nada |
-| R-d | Torsión por encima de TRd,c que no se sabe clasificar | Pendiente, con el aviso de qué viga es |
+| R-d | Torsión por encima de TRd,c que no se sabe clasificar | Pendiente, con el aviso de qué viga es. **Decidida el 2026-12-20, otra cosa:** se arma como si fuera de equilibrio (§8) |
 | R-e | Cercos transversales de los muros (§9.6.4(2)) | Pendiente que se cierra escribiéndolos en el armado, no un fallo |
 
 ## 7. R0, hecha (2026-12-20)
@@ -143,4 +143,33 @@ Orden: primero lo que deja dar por bueno algo que no lo está. Cada fase acaba c
 - **La skill** recomendaba una sola familia para todos los sismos a mano, que es justo F12. Corregida.
 - **Pruebas:** `generador.test.ts`, `accionesCaso.test.ts` y tres entradas nuevas en el catálogo de no válidas.
 - **Toda la batería, en local:** 5 973 pruebas del motor y 215 de la app. La de «un puesto menos» de `muros.test.ts` se pasaba de su límite de 240 s, y con el código de antes ya iba por 215: comprobar ese muro cuesta ~8,6 s y la prueba lo repite con cada armadura. Su límite es ahora de 900 s.
-- **Sin ver todavía:** el CI en GitHub, que necesita la subida. Sus máquinas son más lentas, y otra prueba podría pasarse de su límite.
+- **El CI en GitHub,** en verde tras la subida, con todas las pruebas (46 min).
+
+## 8. R1, hecha (2026-12-20)
+
+| | Antes | Ahora |
+|---|---|---|
+| F07 | Cada zona elegía sus extremos por My, Vz y T, y el axil y la flexión lateral de las demás combinaciones se perdían | Cada zona guarda todos los puntos (combinación y estación) que ningún otro cubre en todos sus esfuerzos a la vez (`demandas/interaccion.ts`), y lo que junta varios esfuerzos se comprueba en todos ellos |
+| F08 | Con My = 0 la tracción no se comprobaba | Fila nueva `traccion` (NEd ≤ As,tot·fyd), y la flexión con tracción en las dos caras, también la que menos armadura tiene. Continua con M → 0 |
+| F28 | La torsión sólo se miraba en el extremo del torsor y en el del cortante | En todos los puntos, con su flexión, su cortante y su tracción |
+| F20 | Sólo era de equilibrio la que sujeta viguetas en voladizo | También la de la viga de la que cuelga algo sin otro apoyo, la de un par aplicado que ningún forjado toma y la de un quiebro en planta (`demandas/torsionEquilibrio.ts`). Lo que pasa de TRd,c sin saberse de qué es, se arma igual |
+
+- **La regla que lo ata:** para un armado fijo, el conjunto nunca da menos que una combinación suelta. `auditoria5Vigas.test.ts` lo comprueba punto a punto, con signos del sismo al azar, en vigas con tracción y sismo, en vigas con torsión y en vigas de acero. Con los extremos de antes, falla.
+- **Los cuatro vanos del cine** (§4), con el armado que proponía el programa, dicen su fallo: N2-V44 y N2-V05 por tracción, N2-V67 con el 1,35 del contraste y NF-V30 con 1,58 (la app daba 1,13). Con ese mismo armado, 15 de 696 vanos tienen filas nuevas que fallan, y 6 de ellos se daban por buenos. Con lo que propone ahora, de esos 15 cumplen 4, y 9 no tienen ninguna fila que falle pero siguen pendientes por flexión lateral. A CUB-V72 no le basta la sección a torsión, y NF-V30 es de acero: su perfil lo decide el ingeniero.
+- **Los ejemplos de la app:** cambia el armado de dos vigas del pórtico, con un torsor de 1,1 veces el de fisuración. En los demás, ninguno.
+- **Contraste de F20** (`validacion/au5/torsion.ts`): con la rigidez a torsión dividida por 10, los pares de equilibrio de las pruebas no bajan y los de compatibilidad quedan en menos del 30 %. En los ejemplos no hay ningún torsor que no baje.
+- **La flexión lateral en hormigón** queda pendiente con otro criterio: desde el 10 % del momento que fisura la sección de lado, o del 10 % de VRd,c (y al menos 1 kN·m o 1 kN). El de antes la comparaba con el My del mismo punto, así que marcaba vigas con un My casi nulo: cuatro vanos de las viviendas, con 0,37 kN·m (el 2 % del de fisuración), dejan de estar pendientes. En el cine se añaden tres. Confirmado por el usuario el 2026-12-20; el 10 % es un criterio propio, no un valor de la norma.
+- **Dónde está la torsión de equilibrio no cambia el cálculo:** la marca es de la comprobación. El J ×0,1 de D4 sigue igual, salvo en las vigas que ya marcaba el compilador.
+
+**Lo que queda abierto:**
+- En el cine hay seis vanos cuyo torsor no baja con J/10 y que no se marcan, porque tienen un forjado o una viga al lado. Van de 0,24 a 0,79 de TRd,c: no fisuran por torsión, y salen en la fila informativa.
+- La torsión del acero sigue siendo la uniforme, sola (no es de esta fase).
+- El cortante de una viga de hormigón no se rebaja por la tracción: con cercos, VRd,s no depende de ella.
+
+**El coste:** en ecuaciones, ninguno. Como información, en Node y alternando con el código anterior, las demandas de las 560 vigas del edificio de 7 plantas con el sismo pasan de 54–55 a 59–61 s (+10 %). Se guardan 8 568 puntos: sin el punto envolvente serían unos 880 000. Comprobarlas tarda lo mismo. En el cine, con 425 vanos de acero, comprobar y proponer pasa de 6 a 9 s.
+
+**Pruebas y referencias:**
+- La referencia congelada del acero (AE) se ha regenerado a sabiendas (`validacion/au5/out_cambiosAcero.txt`): sólo hay filas nuevas y aprovechamientos que suben (el que más, la interacción M–V de una viga, de 0,35 a 0,48), sin ningún cambio de veredicto. La de las vigas de hormigón (CO2), idéntica.
+- El pórtico de las pruebas de CO2 metía los 40 kN de viento de lado en el centro de una viga sin forjado: con la R1 salía pendiente por flexión lateral, y con razón. Ahora el viento va a medias a los dos pilares, con la misma resultante.
+- **El CI de la R0,** ya visto: en verde, con todas las pruebas (46 min).
+- **Toda la batería, en local:** 5 985 pruebas del motor y 215 de la app, sin ninguna aserción que falle. Con la máquina cargada, tres agotaron su tiempo y otras 16 no llegaron a arrancar (`sismoEspectral`, `resultados3d` y `visor`); repetidos solos, esos tres ficheros pasan enteros. De los bancos de Chrome se ha pasado el de Comprobación (`validacion/co6/chrome.ts`), en verde; los demás, no.
