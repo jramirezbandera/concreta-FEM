@@ -31,7 +31,8 @@ export const USOS: readonly [CategoriaUso, string][] = [
   ["C", "público"],
   ["D", "comercial"],
   ["E", "tráfico ligero"],
-  ["G", "cubierta de mantenimiento"],
+  ["G1", "cubierta de conservación, de menos de 20°"],
+  ["G2", "cubierta de conservación, de más de 40°"],
 ];
 
 const viento = (direccion: "X" | "Y", signo: 1 | -1): CasoTipico => {

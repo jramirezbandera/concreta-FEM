@@ -1,0 +1,47 @@
+
+# congelado-co1.json
+## vivienda: 0 números suben, 345 bajan
+
+# congelado-co2.json
+## vivienda: 3 números suben, 350 bajan; el que más sube, /vanos/13/filas/30/aprovechamiento 0.870765420358298 → 0.999615577106256
+  /vanos/13/texto: "inf 3Ø12 · sup 2Ø12 (fin 2Ø16) · cØ6/150 (3R)" → "inf 3Ø12 · sup 2Ø12 (fin 3Ø12) · cØ6/150 (3R)"
+  /vanos/13/filas/30/estado: "ok" → "warn"
+
+# congelado-co3.json
+## vivienda: 95 números suben, 298 bajan; el que más sube, /losas/0/armado/refuerzos/13/barras/diametro 8 → 10
+  /losas/0/armado/refuerzos/14/barras/separacion: 125 → undefined
+  /losas/0/armado/refuerzos/14/barras/n: undefined → 1
+  /losas/0/armado/refuerzos/14/en: "abacos" → "nervios"
+  /losas/0/armado/refuerzos/15: {"armadura":"y-sup","s":[7.95,9.7],"t":[0.97,1.69],"barras":{"diametro":8,"n":1},"en":"nervios"} → undefined
+  /losas/0/filas/12/estado: "warn" → "ok"
+  /losas/0/filas/44/armado: "R9 Ø10/300" → "R9 Ø8/200"
+  /losas/0/filas/45/armado: "R9 Ø10/300" → "R9 Ø8/200"
+  /losas/0/filas/46/armado: "R9 Ø10/300" → "R9 Ø8/200"
+  /losas/0/filas/47/armado: "R9 Ø10/300" → "R9 Ø8/200"
+  /losas/0/filas/48/armado: "R9 Ø10/300" → "R9 Ø8/200"
+  /losas/0/filas/50/armado: "R9 Ø10/300" → "R9 Ø8/200"
+  /losas/0/filas/224/estado: "ok" → "warn"
+  /losas/0/filas/235/seccion: "abaco" → "nervio"
+  /losas/0/filas/235/armado: "ábacos" → "R12 1Ø20"
+  /losas/0/filas/236/seccion: "abaco" → "nervio"
+  /losas/0/filas/236/armado: "ábacos" → "R12 1Ø20"
+  /losas/0/filas/237/seccion: "abaco" → "nervio"
+  /losas/0/filas/237/armado: "ábacos" → "R12 1Ø20"
+  /losas/0/filas/238/id: "y-inf/bar-spacing-maciza" → "y-inf/bar-spacing"
+  /losas/0/filas/238/seccion: "abaco" → "nervio"
+  /losas/0/filas/238/armado: "ábacos" → "R12 1Ø20"
+  /losas/0/filas/239/seccion: "abaco" → "nervio"
+  /losas/0/filas/239/armado: "ábacos" → "R12 1Ø20"
+  /losas/0/filas/240/id: "y-sup/bending" → "y-sup/as-max"
+  /losas/0/filas/240/seccion: "abaco" → "nervio"
+  … y 328 textos más
+
+# congelado-co4.json
+## vivienda: 6 números suben, 43 bajan; el que más sube, /pilares/0/filas/0/aprovechamiento 0.7093822613510171 → 0.8580191682314428
+  /pilares/1/filas/2/estado: "warn" → "ok"
+
+# congelado-mu3.json
+## muestrario: 0 números suben, 4 bajan
+
+# congelado-mu4.json
+## muestrario: 0 números suben, 2 bajan

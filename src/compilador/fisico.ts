@@ -300,10 +300,11 @@ export interface CasoFisico {
 /**
  * La acción de un caso: los datos de `CasoCarga` con ψ por su nombre o por sus valores (A-2).
  */
-export type AccionCaso = Omit<CasoCarga, "id" | "psi" | "simultaneo"> & {
+export type AccionCaso = Omit<CasoCarga, "id" | "psi" | "simultaneo" | "solo"> & {
   /**
    * ψ de la tabla 4.2 del DB SE (Q, S, W y T). Mejor por su nombre, para no escribir los números de
-   * la norma: "uso-A" … "uso-G" (la categoría de uso de la tabla 3.1 del DB SE-AE), "nieve-hasta-1000"
+   * la norma: "uso-A" … "uso-E", "uso-G1" o "uso-G2" (la categoría de uso de la tabla 3.1 del DB SE-AE;
+   * "uso-G1", la cubierta sólo para conservación de menos de 20°, va sola en las combinaciones), "nieve-hasta-1000"
    * o "nieve-mas-de-1000" (por la altitud del emplazamiento), "viento" o "temperatura". O sus valores,
    * { psi0, psi1, psi2 }, si son otros.
    */
@@ -860,7 +861,7 @@ export interface EmplazamientoEdificio {
  * vertical de sus cargas, entre g. Por defecto, la de su acción:
  * - G (y el caso del peso propio), 1;
  * - Q, por el nombre de su ψ: "uso-A", 0,5; "uso-B", "uso-C" y "uso-D", 0,6; "uso-E", 0,6 y
- *   "uso-G", 0 (estas dos no están en la norma);
+ *   "uso-G1" y "uso-G2", 0 (E y G no están en la norma);
  * - S, 0,5 si la nieve permanece más de 30 días al año (`nievePermanente`) y 0 si no;
  * - W, T, E, A y N, 0.
  *

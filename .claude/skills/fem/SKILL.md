@@ -12,7 +12,7 @@ Trabajas sobre **un único fichero `proyecto.json`**: es la única fuente de ver
 1. **No produces ningún número de cálculo.** Todo esfuerzo, flecha o reacción que des sale de una salida de `fem`; cítala, con su combinación. Si una consulta no da lo que necesitas, dilo; no lo estimes.
 2. **La norma no sale de tu memoria.**
    - Los datos de la norma (la categoría de uso, las cargas, γ) los da quien describe el proyecto.
-   - ψ va por su nombre, nunca por números sacados de memoria: `"uso-A"` … `"uso-G"` según la categoría de uso que te den, `"nieve-hasta-1000"` o `"nieve-mas-de-1000"` según la altitud, `"viento"` o `"temperatura"`. Números sólo si te los dan. Si no te dicen la categoría, pregunta.
+   - ψ va por su nombre, nunca por números sacados de memoria: `"uso-A"` … `"uso-E"`, `"uso-G1"` o `"uso-G2"` según la categoría de uso que te den (`"uso-G1"`, la cubierta accesible sólo para conservación de menos de 20°, va sola en las combinaciones, como pide la nota 7 de la tabla 3.1; si no sabes la inclinación, pregunta), `"nieve-hasta-1000"` o `"nieve-mas-de-1000"` según la altitud, `"viento"` o `"temperatura"`. Números sólo si te los dan. Si no te dicen la categoría, pregunta.
    - **El emplazamiento sale de `fem emplazamiento <municipio>`, nunca de memoria:** el código INE del municipio (`ine`), su aceleración sísmica básica `ab` y su `K` (anejo 1 de la NCSE-02) y la zona eólica de su provincia. Si hay varios municipios con ese nombre, o la provincia tiene más de una zona eólica (`frontera`), pregunta cuál es. Si el municipio no figura, **no lo des por exento**: díselo al ingeniero con el mensaje de la orden.
    - Si faltan, deja los casos sin `accion`: las consultas irán por caso, sin combinaciones.
    - No te inventes cargas que no te han dado.

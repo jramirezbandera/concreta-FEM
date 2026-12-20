@@ -10,8 +10,12 @@ export interface Psi {
   psi2: number;
 }
 
-/** Categorías de uso del DB SE-AE (tabla 3.1). F (cubiertas transitables) toma la del uso desde el que se accede. */
-export type CategoriaUso = "A" | "B" | "C" | "D" | "E" | "G";
+/**
+ * Categorías de uso del DB SE-AE (tabla 3.1). F (cubiertas transitables) toma la del uso desde el que se accede.
+ * G1, cubierta accesible sólo para conservación con inclinación de menos de 20° (su sobrecarga no es
+ * concomitante con las demás variables, nota 7); G2, con más de 40°.
+ */
+export type CategoriaUso = "A" | "B" | "C" | "D" | "E" | "G1" | "G2";
 
 const USO: Record<CategoriaUso, Psi> = {
   A: { psi0: 0.7, psi1: 0.5, psi2: 0.3 }, // zonas residenciales
@@ -19,7 +23,8 @@ const USO: Record<CategoriaUso, Psi> = {
   C: { psi0: 0.7, psi1: 0.7, psi2: 0.6 }, // zonas destinadas al público
   D: { psi0: 0.7, psi1: 0.7, psi2: 0.6 }, // zonas comerciales
   E: { psi0: 0.7, psi1: 0.7, psi2: 0.6 }, // tráfico y aparcamiento de vehículos ligeros (< 30 kN)
-  G: { psi0: 0, psi1: 0, psi2: 0 }, // cubiertas accesibles sólo para mantenimiento
+  G1: { psi0: 0, psi1: 0, psi2: 0 }, // cubiertas accesibles sólo para conservación (tabla 4.2: G)
+  G2: { psi0: 0, psi1: 0, psi2: 0 },
 };
 
 export function psiUso(categoria: CategoriaUso): Psi {
@@ -38,8 +43,9 @@ export const PSI_TERRENO: Readonly<Psi> = { psi0: 0.7, psi1: 0.7, psi2: 0.7 };
 /**
  * ψ por su nombre (A-2): la fila de la tabla 4.2 sin escribir sus números, para que quien modela
  * (un agente) no los saque de memoria. "uso-X" es la categoría de uso X de la tabla 3.1 del DB SE-AE.
+ * "uso-G1" va además siempre sola en las combinaciones (nota 7: `CasoCarga.solo`).
  */
-export type PsiNombrado = "uso-A" | "uso-B" | "uso-C" | "uso-D" | "uso-E" | "uso-G" | "nieve-hasta-1000" | "nieve-mas-de-1000" | "viento" | "temperatura";
+export type PsiNombrado = "uso-A" | "uso-B" | "uso-C" | "uso-D" | "uso-E" | "uso-G1" | "uso-G2" | "nieve-hasta-1000" | "nieve-mas-de-1000" | "viento" | "temperatura";
 
 const NOMBRADOS: Record<PsiNombrado, () => Psi> = {
   "uso-A": () => psiUso("A"),
@@ -47,7 +53,8 @@ const NOMBRADOS: Record<PsiNombrado, () => Psi> = {
   "uso-C": () => psiUso("C"),
   "uso-D": () => psiUso("D"),
   "uso-E": () => psiUso("E"),
-  "uso-G": () => psiUso("G"),
+  "uso-G1": () => psiUso("G1"),
+  "uso-G2": () => psiUso("G2"),
   "nieve-hasta-1000": () => psiNieve(false),
   "nieve-mas-de-1000": () => psiNieve(true),
   viento: () => ({ ...PSI_VIENTO }),

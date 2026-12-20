@@ -77,7 +77,7 @@ const EJEMPLOS: Record<string, { de: string; poner: (p: J) => void }> = {
         viento: { zona: "A", aspereza: "III" },
         sismo: { terreno: "II", mu: 2 },
       };
-      p.obra = { uso: "G", materiales: { forjados: "HA-30", pilares: "HA-30", muros: "HA-30", zapatas: "HA-30" }, armado: ARMADO_OBRA, terreno: TERRENO };
+      p.obra = { uso: "G1", materiales: { forjados: "HA-30", pilares: "HA-30", muros: "HA-30", zapatas: "HA-30" }, armado: ARMADO_OBRA, terreno: TERRENO };
     },
   },
 
@@ -234,7 +234,17 @@ const EJEMPLOS: Record<string, { de: string; poner: (p: J) => void }> = {
         { id: "G", nombre: "Peso propio", pesoPropio: true, accion: { tipo: "G" } },
         { id: "CM", nombre: "Cargas muertas", accion: { tipo: "G" } },
         { id: "Q", nombre: "Sobrecarga de uso", accion: { tipo: "Q", psi: "uso-A" } },
+        { id: "QC", nombre: "Cubierta (conservación)", accion: { tipo: "Q", psi: "uso-G1" } },
+        { id: "S", nombre: "Nieve", accion: { tipo: "S", psi: "nieve-hasta-1000" } },
       ];
+      // La cubierta (N7), accesible sólo para conservación (G1, 1 kN/m², que va sola en las
+      // combinaciones) y con la nieve de Sevilla capital (sk = 0,2 kN/m², μ = 1): llevaba la sobrecarga
+      // de uso de las plantas
+      m.cargas = m.cargas.filter((c: J) => !(c.caso === "Q" && c.planta === "N7"));
+      m.cargas.push(
+        { tipo: "superficie", id: "QC-N7", caso: "QC", planta: "N7", losa: "L-N7", q: [0, 0, -1] },
+        { tipo: "superficie", id: "S-N7", caso: "S", planta: "N7", losa: "L-N7", q: [0, 0, -0.2] },
+      );
       m.acciones = {
         emplazamiento: { ine: "41091", municipio: "Sevilla", altitud: 10 },
         viento: { zona: "A", aspereza: "IV" },

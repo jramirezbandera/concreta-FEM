@@ -309,8 +309,8 @@ describe("reglas", () => {
     expect(dur(1.5, 0, 0.9)).toBe("corta");
   });
 
-  it("un ψ nulo no repite combinaciones (cubierta de mantenimiento, categoría G)", () => {
-    const casos: CasoCarga[] = [{ id: "G", tipo: "G" }, { id: "QA", tipo: "Q", psi: psiUso("A") }, { id: "QG", tipo: "Q", psi: psiUso("G") }];
+  it("un ψ nulo no repite combinaciones (cubierta de conservación de más de 40°, categoría G2, que no va sola)", () => {
+    const casos: CasoCarga[] = [{ id: "G", tipo: "G" }, { id: "QA", tipo: "Q", psi: psiUso("A") }, { id: "QG", tipo: "Q", psi: psiUso("G2") }];
     const c = generarCombinaciones(casos, { situaciones: ["ELU-PT"] });
     // G sola ×2, G + Q_A principal ×2 (con Q_G ausente, ψ0 = 0), G + Q_G principal (+ ψ0·Q_A o no) ×4
     expect(c).toHaveLength(8);
@@ -425,5 +425,48 @@ describe("auditoría 5: el tope de combinaciones, las claves y las familias", ()
     expect(() => generarCombinaciones([G, { id: "Q", tipo: "Q", psi: psiUso("A"), familia: " " }])).toThrow(/vacía/);
     // las del sismo, una por dirección, siguen valiendo
     expect(() => generarCombinaciones(CASOS_H30)).not.toThrow();
+  });
+});
+
+describe("F03: la cubierta sólo para conservación (G1) va sola (DB SE-AE tabla 3.1, nota 7)", () => {
+  const GG: CasoCarga = { id: "G", tipo: "G" };
+  const casos: CasoCarga[] = [
+    GG,
+    { id: "QA", tipo: "Q", psi: psiUso("A") },
+    { id: "QG", tipo: "Q", psi: psiUso("G1"), solo: true },
+    { id: "S", tipo: "S", psi: psiNieve(false) },
+    { id: "W", tipo: "W", psi: { psi0: 0.6, psi1: 0.5, psi2: 0 }, direccion: "X", signo: 1 },
+  ];
+  const todas = generarCombinaciones(casos);
+
+  it("donde está la G1 no hay ninguna otra variable, en ninguna situación", () => {
+    const conG1 = todas.filter((c) => c.factores[2] !== 0);
+    expect(conG1.length).toBeGreaterThan(0);
+    for (const c of conG1) expect([1, 3, 4].map((i) => c.factores[i])).toEqual([0, 0, 0]);
+  });
+
+  it("las demás combinaciones son las de sin la G1", () => {
+    const sin = generarCombinaciones(casos.filter((c) => c.id !== "QG"));
+    const clave = (f: Float64Array) => Array.from(f).join(",");
+    const sinG1 = todas.filter((c) => c.factores[2] === 0).map((c) => clave(Float64Array.from(Array.from(c.factores).filter((_, i) => i !== 2))));
+    expect(new Set(sinG1)).toEqual(new Set(sin.map((c) => clave(c.factores))));
+  });
+
+  it("sin solo, la G1 de principal lleva acompañantes (lo de antes)", () => {
+    const c = generarCombinaciones(casos.map((x) => ({ ...x, solo: undefined })), { situaciones: ["ELU-PT"] });
+    expect(c.some((x) => x.factores[2] === 1.5 && x.factores[3] !== 0)).toBe(true);
+  });
+
+  it("solo sólo vale en una variable", () => {
+    expect(() => generarCombinaciones([{ ...GG, solo: true }])).toThrow(/no es una acción variable/);
+  });
+
+  it("el compilador la pone con uso-G1, y no con uso-G2", async () => {
+    const { casosCombinacion } = await import("../compilador/accionesCaso.ts");
+    const r = casosCombinacion([
+      { id: "A", accion: { tipo: "Q", psi: "uso-G1" } },
+      { id: "B", accion: { tipo: "Q", psi: "uso-G2" } },
+    ]);
+    expect(r.map((x) => x.solo)).toEqual([true, undefined]);
   });
 });

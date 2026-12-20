@@ -5667,6 +5667,22 @@
           "tipo": "Q",
           "psi": "uso-A"
         }
+      },
+      {
+        "id": "QC",
+        "nombre": "Cubierta (conservación)",
+        "accion": {
+          "tipo": "Q",
+          "psi": "uso-G1"
+        }
+      },
+      {
+        "id": "S",
+        "nombre": "Nieve",
+        "accion": {
+          "tipo": "S",
+          "psi": "nieve-hasta-1000"
+        }
       }
     ],
     "cargas": [
@@ -5886,20 +5902,19 @@
       },
       {
         "tipo": "superficie",
-        "id": "Q-sup-N7",
-        "caso": "Q",
+        "id": "QC-N7",
+        "caso": "QC",
         "planta": "N7",
-        "q": [0, 0, -2],
+        "q": [0, 0, -1],
         "losa": "L-N7"
       },
       {
         "tipo": "superficie",
-        "id": "Q-zona-N7",
-        "caso": "Q",
+        "id": "S-N7",
+        "caso": "S",
         "planta": "N7",
-        "q": [0, 0, -3],
-        "losa": "L-N7",
-        "zona": [[6.8, 2.6], [17.2, 2.6], [17.2, 12.4], [6.8, 12.4]]
+        "q": [0, 0, -0.2],
+        "losa": "L-N7"
       }
     ],
     "acciones": {

@@ -200,7 +200,7 @@ export function calcularSismo(m: ModeloFisico): CalculoSismo | null {
     else if (tipo === "Q") {
       const psi = a?.psi;
       if (typeof psi === "string" && psi in FRACCION_MASA_USO) casos.push({ caso: c.id, fraccion: FRACCION_MASA_USO[psi as keyof typeof FRACCION_MASA_USO], origen: "uso", motivo: psi });
-      else falta("es una sobrecarga de uso sin su categoría (el ψ por su nombre, de \"uso-A\" a \"uso-G\")");
+      else falta("es una sobrecarga de uso sin su categoría (el ψ por su nombre, de \"uso-A\" a \"uso-G2\")");
     } else if (tipo === "S") {
       const psi = a?.psi;
       if (s.nievePermanente !== undefined) casos.push({ caso: c.id, fraccion: s.nievePermanente ? FRACCION_MASA_NIEVE : 0, origen: "nieve", motivo: s.nievePermanente ? "permanece más de 30 días al año" : "no permanece 30 días al año" });

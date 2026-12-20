@@ -426,7 +426,7 @@
         "nombre": "Uso: cubierta accesible sólo para conservación (G)",
         "accion": {
           "tipo": "Q",
-          "psi": "uso-G"
+          "psi": "uso-G1"
         }
       },
       {

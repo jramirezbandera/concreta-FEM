@@ -429,7 +429,7 @@
         "id": "Q",
         "accion": {
           "tipo": "Q",
-          "psi": "uso-G"
+          "psi": "uso-G1"
         }
       },
       {
@@ -1013,7 +1013,7 @@
     }
   },
   "obra": {
-    "uso": "G",
+    "uso": "G1",
     "materiales": {
       "forjados": "HA-30",
       "pilares": "HA-30",

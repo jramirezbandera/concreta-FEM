@@ -32,7 +32,7 @@ const GRUPOS = [
   ["Viento", "W"],
   ["Sismo", "E"],
 ] as const;
-const USOS: readonly CategoriaUso[] = ["A", "B", "C", "D", "E", "G"];
+const USOS: readonly CategoriaUso[] = ["A", "B", "C", "D", "E", "G1", "G2"];
 
 export function GestorCasos({ pedido }: { pedido: PedidoGestor }) {
   const { proyecto, pedirTabla } = useVisor();

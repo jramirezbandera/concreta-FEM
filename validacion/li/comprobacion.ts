@@ -24,7 +24,7 @@ export function cubiertaCargada(f: ModeloFisico): ModeloFisico {
   const losas = f.losas!.map((l) => l.id);
   return {
     ...f,
-    casos: [{ id: "G", pesoPropio: true, accion: { tipo: "G" } }, { id: "CM", accion: { tipo: "G" } }, { id: "Q", accion: { tipo: "Q", psi: "uso-G" } }],
+    casos: [{ id: "G", pesoPropio: true, accion: { tipo: "G" } }, { id: "CM", accion: { tipo: "G" } }, { id: "Q", accion: { tipo: "Q", psi: "uso-G1" } }],
     cargas: [
       ...losas.map((l) => ({ tipo: "superficie" as const, id: `cm-${l}`, caso: "CM", planta: "N1", losa: l, q: [0, 0, -1.5] as [number, number, number] })),
       ...losas.map((l) => ({ tipo: "superficie" as const, id: `q-${l}`, caso: "Q", planta: "N1", losa: l, q: [0, 0, -1] as [number, number, number] })),

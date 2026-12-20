@@ -14,6 +14,8 @@
  * Además:
  * - las permanentes son favorables o desfavorables «consideradas globalmente» (4.2.2-1): todas con
  *   el mismo estado, cada una con su γ de la tabla 4.1;
+ * - la sobrecarga de una cubierta sólo para conservación (G1, `solo`) va sin las demás variables
+ *   (DB SE-AE tabla 3.1, nota 7);
  * - una variable favorable no está (γ = 0) y de cada familia excluyente (viento en 4 direcciones,
  *   sismo con ±e) entra como mucho un caso;
  * - las cargas nocionales (casos N, derivados de un caso vertical, RES-17: la imperfección geométrica
@@ -49,6 +51,12 @@ export interface CasoCarga {
   simultaneo?: string;
   /** ψ de la tabla 4.2 (Q, S, W y T). */
   psi?: Psi;
+  /**
+   * F03 (auditoría 5): no concomitante con el resto de acciones variables, como la sobrecarga de una
+   * cubierta accesible sólo para conservación (G1; DB SE-AE tabla 3.1, nota 7). De principal no la
+   * acompaña ninguna otra variable (salvo los casos de su propio grupo simultáneo), y nunca acompaña a otra.
+   */
+  solo?: boolean;
   /** G: fila de la tabla 4.1 (peso propio y del terreno por defecto). */
   permanente?: "peso" | "empuje" | "agua";
   /**
@@ -202,6 +210,7 @@ function validar(casos: readonly CasoCarga[]): void {
     // valen eran un silencio o un TypeError opaco
     if (!TIPOS.includes(c.tipo)) throw new Error(`el caso ${c.id} tiene un tipo de acción desconocido (${String(c.tipo)}): ${TIPOS.join(", ")}`);
     if (esVariable(c) && !c.psi) throw new Error(`la variable ${c.id} no tiene ψ`);
+    if (c.solo && !esVariable(c)) throw new Error(`el caso ${c.id} no es una acción variable: sólo una variable puede ir sola (solo)`);
     if (c.psi && !(["psi0", "psi1", "psi2"] as const).every((k) => typeof c.psi![k] === "number" && c.psi![k] >= 0 && c.psi![k] <= 1)) throw new Error(`el ψ del caso ${c.id} no vale: psi0, psi1 y psi2, números entre 0 y 1`);
     if (c.direccion !== undefined && c.direccion !== "X" && c.direccion !== "Y") throw new Error(`la dirección del caso ${c.id} es "X" o "Y" (es ${JSON.stringify(c.direccion)})`);
     if (c.signo !== undefined && c.signo !== 1 && c.signo !== -1) throw new Error(`el signo del caso ${c.id} es 1 o −1 (es ${JSON.stringify(c.signo)})`);
@@ -251,6 +260,8 @@ interface Plan {
   estadosG: number[][];
   /** La variable principal (null: sólo permanentes, o una situación sin principal). */
   principales: (number | null)[];
+  /** F03: los casos que no son concomitantes con las demás variables. */
+  solo: boolean[];
 }
 
 /** Los casos, por su papel. */
@@ -312,20 +323,22 @@ function planDe(casos: readonly CasoCarga[], p: Papeles, s: Situacion, opciones:
     k === "" ? [] : k.split(",").map(Number),
   );
   const principales = [null, ...(CON_PRINCIPAL[s] ? p.variables.filter((i) => coef[i]!.desf * coef[i]!.psiP !== 0) : [])];
-  return { s, coef, partes, estadosG, principales };
+  return { s, coef, partes, estadosG, principales, solo: casos.map((c) => !!c.solo) };
 }
 
 /**
  * Los casos de un grupo que pueden añadirse con `pr` de principal, con su factor. En el grupo del
  * principal van con el coeficiente de principal, y sólo los que le siguen (con los de antes salen las
- * combinaciones que ya dio ese otro principal); en los demás, con el de acompañante.
+ * combinaciones que ya dio ese otro principal); en los demás, con el de acompañante. F03: con una
+ * principal que va sola, sólo su grupo; y una que va sola nunca acompaña.
  */
-function anadibles({ s, coef }: Plan, g: GrupoVariables, pr: number | null): { i: number; f: number }[] {
+function anadibles({ s, coef, solo }: Plan, g: GrupoVariables, pr: number | null): { i: number; f: number }[] {
   const suyo = pr !== null && g.casos.includes(pr);
   if (suyo && !g.simultaneo) return [];
   // Sin principal en una situación con principal: sólo permanentes (y la parte fija)
   if (pr === null && CON_PRINCIPAL[s]) return [];
-  const otros = suyo ? g.casos.slice(g.casos.indexOf(pr) + 1) : g.casos;
+  if (pr !== null && solo[pr] && !suyo) return [];
+  const otros = suyo ? g.casos.slice(g.casos.indexOf(pr) + 1) : g.casos.filter((i) => !solo[i]);
   return otros.map((i) => ({ i, f: coef[i]!.desf * (suyo ? coef[i]!.psiP : coef[i]!.psiA) })).filter((x) => x.f !== 0);
 }
 

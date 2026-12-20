@@ -1306,7 +1306,7 @@ const ACCIONES = [
   ["A", "accidental"],
   ["N", "nocional (de un caso vertical)"],
 ] as const;
-const PSI = ["uso-A", "uso-B", "uso-C", "uso-D", "uso-E", "uso-G", "nieve-hasta-1000", "nieve-mas-de-1000", "viento", "temperatura"] as const;
+const PSI = ["uso-A", "uso-B", "uso-C", "uso-D", "uso-E", "uso-G1", "uso-G2", "nieve-hasta-1000", "nieve-mas-de-1000", "viento", "temperatura"] as const;
 const casos: DefTabla = {
   nombre: "casos",
   titulo: "Casos",

@@ -45,11 +45,12 @@ export const FRACCION_MASA_USO: Readonly<Record<Extract<PsiNombrado, `uso-${stri
   "uso-C": 0.6,
   "uso-D": 0.6,
   "uso-E": 0.6,
-  "uso-G": 0,
+  "uso-G1": 0,
+  "uso-G2": 0,
 };
 
-/** Las dos de la lista que salen de la norma tal cual; las otras (E y G) son una decisión, y la hipótesis lo dice. */
-export const USOS_FUERA_DE_LA_NORMA: readonly PsiNombrado[] = ["uso-E", "uso-G"];
+/** Las de la lista que salen de la norma tal cual; las otras (E, G1 y G2) son una decisión, y la hipótesis lo dice. */
+export const USOS_FUERA_DE_LA_NORMA: readonly PsiNombrado[] = ["uso-E", "uso-G1", "uso-G2"];
 
 // ─── VS3: el emplazamiento y el espectro (capítulo 2 y art. 3.6.2.2) ────────────────────────────
 //

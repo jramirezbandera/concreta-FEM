@@ -436,7 +436,7 @@
         "nombre": "Cubierta de conservación",
         "accion": {
           "tipo": "Q",
-          "psi": "uso-G"
+          "psi": "uso-G1"
         }
       },
       {

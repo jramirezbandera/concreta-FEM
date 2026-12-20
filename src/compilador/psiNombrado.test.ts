@@ -34,12 +34,13 @@ describe("A-2: ψ por su nombre", () => {
   it("cada nombre es su fila de la tabla", () => {
     expect(psiDe("uso-A")).toEqual(psiUso("A"));
     expect(psiDe("uso-C")).toEqual(psiUso("C"));
-    expect(psiDe("uso-G")).toEqual(psiUso("G"));
+    expect(psiDe("uso-G1")).toEqual(psiUso("G1"));
+    expect(psiDe("uso-G2")).toEqual(psiUso("G2"));
     expect(psiDe("nieve-hasta-1000")).toEqual(psiNieve(false));
     expect(psiDe("nieve-mas-de-1000")).toEqual(psiNieve(true));
     expect(psiDe("viento")).toEqual(PSI_VIENTO);
     expect(psiDe("temperatura")).toEqual(PSI_TEMPERATURA);
-    expect(PSI_NOMBRES).toHaveLength(10);
+    expect(PSI_NOMBRES).toHaveLength(11);
   });
 
   it("da las mismas combinaciones que sus valores", () => {

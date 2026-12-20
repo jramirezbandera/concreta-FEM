@@ -403,7 +403,7 @@
         "nombre": "Uso (cubierta sólo conservación, G)",
         "accion": {
           "tipo": "Q",
-          "psi": "uso-G"
+          "psi": "uso-G1"
         }
       },
       {

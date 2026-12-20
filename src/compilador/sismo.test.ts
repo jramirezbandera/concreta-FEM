@@ -43,7 +43,7 @@ describe("VS2: las fracciones de masa de la NCSE-02 (art. 3.2)", () => {
       caso("QC", { tipo: "Q", psi: "uso-C" }),
       caso("QD", { tipo: "Q", psi: "uso-D" }),
       caso("QE", { tipo: "Q", psi: "uso-E" }),
-      caso("QG", { tipo: "Q", psi: "uso-G" }),
+      caso("QG", { tipo: "Q", psi: "uso-G1" }),
       caso("N+", { tipo: "S", psi: "nieve-mas-de-1000" }),
       caso("N-", { tipo: "S", psi: "nieve-hasta-1000" }),
       caso("W", { tipo: "W", psi: "viento", direccion: "X", signo: 1 }),

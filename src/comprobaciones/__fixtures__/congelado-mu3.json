@@ -981,7 +981,7 @@
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.30781981827897936,
+      "aprovechamiento": 0.30215363205077517,
       "estado": "ok"
      },
      {
@@ -996,7 +996,7 @@
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.43271343462985673,
+      "aprovechamiento": 0.4161753032806554,
       "estado": "ok"
      },
      {
@@ -1056,7 +1056,7 @@
      },
      {
       "id": "horizontal-izquierda/cortante",
-      "aprovechamiento": 0.15789311826526628,
+      "aprovechamiento": 0.15644550317234496,
       "estado": "ok"
      },
      {
@@ -1441,7 +1441,7 @@
      },
      {
       "id": "dintel/M2:H3/centro/tirante-sup",
-      "aprovechamiento": 0.05111998815915873,
+      "aprovechamiento": 0.04783345260910555,
       "estado": "ok"
      },
      {

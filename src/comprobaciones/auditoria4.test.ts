@@ -50,7 +50,7 @@ function cargada(f: ModeloFisico): ModeloFisico {
   const ids = (f.losas ?? []).map((l) => l.id);
   return {
     ...f,
-    casos: [{ id: "G", pesoPropio: true, accion: { tipo: "G" } }, { id: "CM", accion: { tipo: "G" } }, { id: "Q", accion: { tipo: "Q", psi: "uso-G" } }],
+    casos: [{ id: "G", pesoPropio: true, accion: { tipo: "G" } }, { id: "CM", accion: { tipo: "G" } }, { id: "Q", accion: { tipo: "Q", psi: "uso-G1" } }],
     cargas: [
       ...ids.map((losa, i) => ({ tipo: "superficie" as const, id: `cm-${i}`, caso: "CM", planta: "N1", losa, q: [0, 0, -1.5] as [number, number, number] })),
       ...ids.map((losa, i) => ({ tipo: "superficie" as const, id: `q-${i}`, caso: "Q", planta: "N1", losa, q: [0, 0, -1] as [number, number, number] })),
