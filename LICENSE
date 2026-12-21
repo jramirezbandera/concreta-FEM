@@ -1,0 +1,78 @@
+LICENCIA PRIVATIVA: TODOS LOS DERECHOS RESERVADOS
+
+Concreta FEM 3D
+Copyright (c) 2026 Javier Ramírez Bandera (jramirezbandera)
+
+(English summary at the end. The Spanish text prevails.)
+
+1. Qué cubre
+
+   Esta licencia cubre todo el contenido de este repositorio y de su historial: el código fuente, el
+   código compilado, la documentación, los datos, los ejemplos, los dibujos y las pruebas (la «Obra»),
+   salvo lo que se dice en el apartado 5.
+
+2. No se concede ningún derecho
+
+   La Obra se publica sólo para que se pueda ver. No se concede a nadie, ni de forma expresa ni
+   implícita, ninguna licencia ni ningún otro derecho sobre ella. Que el repositorio sea público no
+   significa que la Obra sea de código abierto ni de libre uso.
+
+3. Qué queda prohibido
+
+   Sin una autorización previa y por escrito del titular no se permite, ni en todo ni en parte, ni con
+   ánimo de lucro ni sin él, tampoco para uso personal, interno, docente o de investigación:
+
+   a) usar, ejecutar, compilar o instalar el código de la Obra;
+   b) copiarla, descargarla o reproducirla por cualquier medio;
+   c) modificarla, traducirla, portarla a otro lenguaje o hacer obras derivadas de ella;
+   d) distribuirla, publicarla, comunicarla al público, alojarla, venderla, alquilarla, cederla o
+      sublicenciarla;
+   e) incorporarla a otro programa, producto o servicio;
+   f) usarla para entrenar, ajustar o evaluar modelos de inteligencia artificial, o para la minería de
+      textos y datos, cuyos derechos se reservan de forma expresa;
+   g) quitar o cambiar los avisos de autoría y de licencia.
+
+4. Lo que esta licencia no puede quitar
+
+   Quedan a salvo los límites que la ley impone y que no se pueden excluir por contrato, y lo que las
+   Condiciones del Servicio de GitHub permiten a sus usuarios con los repositorios públicos dentro de
+   GitHub (verlos y bifurcarlos). Una bifurcación no da ningún derecho a usar la Obra.
+
+5. Partes de terceros
+
+   El repositorio incluye código, tipografías y datos de terceros, o derivados de ellos, que se rigen
+   por sus propias licencias: están en el fichero NOTICE y en los ficheros de licencia que los
+   acompañan. Entre ellos, la carpeta src/comprobaciones/concreta/ se distribuye con la licencia
+   PolyForm Noncommercial 1.0.0. Esta licencia no restringe los derechos que esas licencias dan sobre
+   esas partes, ni los extiende al resto de la Obra.
+
+6. La aplicación publicada
+
+   Esta licencia trata del código. No impide usar la aplicación que el titular publica en su web, ni la
+   extensión que ofrece en ella, tal como él las ofrece y mientras las ofrezca. Ese uso no da ningún
+   derecho sobre el código ni permite copiarlo, modificarlo o redistribuirlo.
+
+7. Sin garantía
+
+   La Obra se publica tal cual, sin garantía de ninguna clase. Es un programa de cálculo de estructuras
+   en desarrollo y sin terminar de validar: sus resultados no sustituyen la comprobación de un técnico
+   competente. En la medida en que la ley lo permita, el titular no responde de los daños que se deriven
+   de la Obra o de su uso.
+
+8. Autorizaciones y ley aplicable
+
+   Las autorizaciones se piden al titular por su perfil de GitHub: https://github.com/jramirezbandera
+   Sólo valen por escrito y para lo que digan. Esta licencia se rige por la ley española.
+
+--------------------------------------------------------------------------------
+ENGLISH SUMMARY (for information only; the Spanish text above prevails)
+
+Proprietary. All rights reserved. This repository is public for viewing only and is not open source. No
+licence or right is granted, express or implied. Without prior written permission from the copyright
+holder you may not use, run, build, install, copy, download, modify, translate, port, distribute,
+publish, host, sell, sublicense or incorporate any part of it, for any purpose, commercial or not,
+including AI training and text and data mining, for which rights are expressly reserved. Rights that
+cannot be excluded by law, and those GitHub's Terms of Service give its users within GitHub, are not
+affected. Third-party parts keep their own licences: see NOTICE. The application published by the
+copyright holder may be used as offered; that gives no rights to its code. Provided "as is", without
+warranty of any kind.

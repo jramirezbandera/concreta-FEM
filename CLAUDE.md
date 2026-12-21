@@ -47,6 +47,7 @@
 4. **Restricciones por transformación** maestro-esclavo, nunca por penalización.
 5. **Convenio de signos tipo CSI nativo,** escrito en la cabecera del motor (H02).
 6. **Licencias:**
+   - la del repositorio es privativa (`LICENSE`, 2026-12-22, decisión del usuario): se publica sólo para verlo y no concede ningún derecho sobre el código; lo de terceros sigue con la suya (`NOTICE`), y la aplicación publicada se puede usar tal como se ofrece. De lo que se incorpora:
    - sólo MIT, BSD, Apache-2.0, MPL-2.0 o ISC (equivalente a MIT; admitida el 2026-10-04 para el mallador de C2: delaunator y constrainautor, H29);
    - Unlicense (dominio público), admitida el 2026-10-04 sólo para robust-predicates, que delaunator y constrainautor importan;
    - SIL OFL 1.1, admitida el 2026-10-11 sólo para fuentes (Geist y Geist Mono del visor, V-b);

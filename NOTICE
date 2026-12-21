@@ -1,5 +1,6 @@
 Concreta FEM 3D
-Copyright (c) jramirezbandera. Todos los derechos reservados.
+Copyright (c) 2026 Javier Ramírez Bandera (jramirezbandera). Todos los derechos reservados: véase LICENSE
+(https://github.com/jramirezbandera/concreta-FEM/blob/main/LICENSE).
 
 Este repositorio incluye código portado o derivado de las obras siguientes, con sus licencias.
 
@@ -126,12 +127,13 @@ licencia en cli/fuentes/LICENSE-Roboto.txt.
 --------------------------------------------------------------------------------
 Módulos de comprobación de Concreta (fase CO), en src/comprobaciones/concreta/. Su código no se
 modifica, salvo un cambio mecánico: las importaciones relativas llevan la extensión .ts, que Node
-exige (el manifiesto guarda el sha256 del original de cada fichero). El fichero
+exige (el manifiesto guarda el sha256 del original de cada fichero), y los parches que lista el
+manifiesto (scripts/parches-concreta/). El fichero
 lib/frame-core/sections.ts de esa carpeta no es de Concreta: es propio de este repositorio y va en
 el sitio del original (manifiesto, «sustituciones»).
 
 Copiados de https://github.com/wh0am1-dev/concreta en el commit
-6fdc7e782113ddc00c67cb29b7978383ca0269f2 por scripts/copiar-concreta.ts, con el origen y el sha256
+ab59423932e2fbc52e43ad5ae0bb1667248776c1 por scripts/copiar-concreta.ts, con el origen y el sha256
 de cada fichero en src/comprobaciones/concreta/manifiesto.json. Publicados aquí con el permiso de
 Carlos Aguilar (2026-11-21, decisión CO-a de docs/fem3d/comprobaciones.md). Desde la fase AE
 (docs/fem3d/acero.md), también los módulos de acero (steelBeams.ts, steelColumns.ts,
