@@ -1,19 +1,39 @@
-# CI del motor FEM 3D.
-# - pruebas: bun + vitest + tsc, sin Rust (el núcleo WASM va versionado en src/nucleo/pkg/).
-# - nucleo: recompila el núcleo desde cero con la cadena fijada y comprueba que el .wasm es
-#   idéntico byte a byte al versionado (sha256 de MANIFIESTO.json). En Windows, porque las rutas
-#   de los mensajes de pánico llevan las barras del sistema (scripts/compilar-nucleo.mjs).
+# CI del motor FEM 3D: bun + vitest + tsc, sin Rust (el núcleo WASM va versionado en src/nucleo/pkg/;
+# lo recompila y verifica nucleo.yml, sólo cuando cambia).
+# Con el repositorio en privado gasta minutos del cupo de Actions, así que:
+# - un push nuevo cancela la ejecución anterior de su rama (la nueva prueba también lo de antes);
+# - no se lanza si sólo cambian textos que ninguna prueba lee.
+# En Windows, donde se ha pasado siempre. `sistema` permite probarlo a mano en Linux, más barato.
 name: ci
 
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "docs/**/*.md"
+      - "CLAUDE.md"
+      - "README.md"
   pull_request:
+    paths-ignore:
+      - "docs/**/*.md"
+      - "CLAUDE.md"
+      - "README.md"
   workflow_dispatch:
+    inputs:
+      sistema:
+        description: Sistema en el que se pasan las pruebas
+        type: choice
+        options: [windows-latest, ubuntu-latest]
+        default: windows-latest
+
+concurrency:
+  # Las lanzadas a mano, en su propio grupo: ni cancelan ni las cancela un push.
+  group: ci-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'push' }}
+  cancel-in-progress: true
 
 jobs:
   pruebas:
-    runs-on: windows-latest
+    runs-on: ${{ inputs.sistema || 'windows-latest' }}
     steps:
       - uses: actions/checkout@v4
       # Las pruebas del worker (src/worker/) arrancan worker_threads sobre .ts: Node ≥ 22.18
@@ -37,7 +57,7 @@ jobs:
   # Visor de sólo lectura (V1, app/): tipos, tests de DOM (con la sesión de verdad) y compilación.
   # El banco en Chrome (validacion/v1/chrome.ts) se pasa a mano: necesita Chrome y la GPU.
   visor:
-    runs-on: windows-latest
+    runs-on: ${{ inputs.sistema || 'windows-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,38 +75,3 @@ jobs:
         working-directory: app
       - run: bunx vite build
         working-directory: app
-
-  nucleo:
-    runs-on: windows-latest
-    env:
-      WASM_BINDGEN: 0.2.129
-      BINARYEN: "133"
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.3.14
-      - name: Toolchain de Rust (kernel/rust-toolchain.toml)
-        working-directory: kernel
-        run: rustup show active-toolchain || rustup toolchain install
-      - name: Caché de wasm-bindgen-cli
-        id: cache-bindgen
-        uses: actions/cache@v4
-        with:
-          path: ~/.cargo/bin/wasm-bindgen.exe
-          key: wasm-bindgen-cli-${{ env.WASM_BINDGEN }}-windows
-      - name: wasm-bindgen-cli
-        if: steps.cache-bindgen.outputs.cache-hit != 'true'
-        run: cargo install wasm-bindgen-cli --version ${{ env.WASM_BINDGEN }} --locked
-      - name: binaryen (wasm-opt)
-        shell: pwsh
-        run: |
-          $url = "https://github.com/WebAssembly/binaryen/releases/download/version_$env:BINARYEN/binaryen-version_$env:BINARYEN-x86_64-windows.tar.gz"
-          Invoke-WebRequest $url -OutFile binaryen.tar.gz
-          tar -xzf binaryen.tar.gz -C $env:RUNNER_TEMP
-          "BINARYEN_BIN=$env:RUNNER_TEMP\binaryen-version_$env:BINARYEN\bin" >> $env:GITHUB_ENV
-      - name: Recompilar y verificar el sha256 del núcleo
-        run: bun scripts/compilar-nucleo.mjs --verificar
-      - name: Tests nativos del núcleo
-        working-directory: kernel
-        run: cargo test --release --locked

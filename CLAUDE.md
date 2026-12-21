@@ -60,6 +60,7 @@
 - **Commits:** es un proyecto personal, así que se trabaja en `main`, con commits pequeños por tema y mensajes en español. No hay PR, revisor ni despliegue.
 - **Herramientas,** como en Concreta: bun como único gestor de paquetes, TypeScript estricto y vitest.
 - **Rust** sólo en el núcleo (`kernel/`). El `.wasm` se versiona con su sha256 para que el resto del repo no necesite Rust.
+- **CI:** `ci.yml` (pruebas y visor, en Windows) no se lanza si sólo cambian los `.md` de `docs/`, `CLAUDE.md` o `README.md`, y un push nuevo cancela la ejecución anterior; `nucleo.yml` recompila el núcleo sólo si cambia. A mano, `ci.yml` admite `sistema=ubuntu-latest`, sin probar todavía.
 - **Coste de una fase:** se fija en ecuaciones de los edificios objetivo de 7 plantas (las decide la malla y se reproducen bit a bit) y en el perfil móvil, nunca en tiempo. El tiempo se mide sólo como información, en caliente, alternando las variantes y con el mínimo de tres pasadas (`validacion/lv2/tiempos.ts`): en LV2 engañó tres veces (`refinamiento-vigas.md` §20).
 - **Independencia:** el motor no depende de Concreta. Lo que haga falta de allí más adelante (secciones, tipologías de forjado, combinaciones) se copia citando el fichero de origen; nunca se importa desde `../Concreta EST/concreta-v2`. Los módulos de comprobación (fase CO) los copia `scripts/copiar-concreta.ts` a `src/comprobaciones/concreta/`, con su manifiesto de sha256, y no se editan a mano.
 
