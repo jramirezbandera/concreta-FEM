@@ -1,6 +1,6 @@
 # Quinta auditoría: los tres informes de Codex (F01–F29), contrastados, y el plan de arreglo (2026-12-20)
 
-Los informes son del 2026-12-19, sobre `25ff709c` (el mismo código que se ha contrastado). Aquí está qué es real, cuánto pesa en los modelos de verdad y en qué orden se arregla. **Hechas R0, R1, R2, R-b, R3, R4 y R5 (§7–§13); lo demás, sin tocar.**
+Los informes son del 2026-12-19, sobre `25ff709c` (el mismo código que se ha contrastado). Aquí está qué es real, cuánto pesa en los modelos de verdad y en qué orden se arregla. **Hechas R0, R1, R2, R-b, R3, R4, R5 y R6 (§7–§14): el plan entero.** F16 no se toca (convenio del programa).
 
 ## 1. Cómo se ha contrastado
 
@@ -310,3 +310,23 @@ Adelantada de la R6 (F03). Decidida por el usuario: no hay proyectos que mantene
 
 **Pruebas:** `auditoria5Zapatas.test.ts` (14): la distancia media a mano y por integración, la interacción a mano, el bloque A de Codex del pilar a la zapata (el par llega, la de 1,15 m ya no cumple), sin par ni fila nueva, el par puro con la cuenta a mano, el ensayo F de Codex (1,20 y 0,88 en el deslizamiento, 1,20 y 0,80 en el vuelco, las dos situaciones en los dos órdenes), F15 en sus tres maneras, F27 con 499, 500, 501 y 800 mm en B500 y B400, F29 con Ø20, con horquillas, con pocas, la exención con Ø12 y Ø16 y un refuerzo de Ø20, lo propuesto y el dato. La identidad de `comprobar/zapatas.test.ts` llama al módulo con las filas de su situación.
 
+## 14. R6, hecha (2026-12-21)
+
+F03 ya estaba hecha con la R-b (§10: la G1 sola). Quedaban F05 y F11.
+
+| | Antes | Ahora |
+|---|---|---|
+| F11 | El segundo orden tomaba la dirección y el cortante de la hipótesis de la resultante de todas sus fuerzas nodales, también las que caen en un apoyo. Con una fuerza en la base empotrada que anulaba la resultante, la hipótesis quedaba «sin carga» y no se amplificaba (en el pilar de Codex, γz de 1,79 a 1; el momento combinado, de 53,8 a 45 kN·m), sin aviso | Lo que cae en un GDL coartado va directo a la reacción y no mueve la estructura: el motor lo da aparte (`CargasCaso.Fapoyos`, `zFapoyos`) y el segundo orden lo descuenta. Con cualquier fuerza en la base, M_H, C y los factores de las combinaciones son los de sin ella |
+| F05 | Dos sobrecargas con los ψ de `uso-A`, una por su nombre y otra con sus números, iban como acciones distintas (390 kN en lugar de 435), sin decir nada | El aviso `caso/psi-con-numeros` nombra el caso con números y los que llevan esos ψ por su nombre: si es la misma sobrecarga, que se escriba por su nombre; si es otra acción, está bien. Lo que se combina no cambia |
+
+**F11, cómo** (`src/compilador/segundoOrden.ts`, `src/motor/calcular.ts`):
+- **El motor** suma, de las fuerzas nodales equivalentes de cada caso, la parte en X y en Y que cae en un GDL coartado, con su Σ z·F. Sólo las fuerzas: los momentos en un giro coartado no entran en Σ z·F, que va por la posición real de las cargas (A2-19). Va en la cabecera de los resultados guardados: los de antes, sin ella, se recalculan una vez.
+- **Sin resultante pero con momento volcador** (un par de fuerzas a distinta cota), la dirección es la del momento y el sentido, el suyo; antes, «sin carga».
+- **Sin momento volcador pero moviendo la estructura** (fuerzas que se anulan a la misma cota y deforman), queda fuera del método del coeficiente de estabilidad global: no se amplifica, va en `sinMomento` y lo dice el aviso `segundo-orden/sin-momento`. Con él, pilares, muros y barras no se dan por comprobados con β = 1 (`betaUnoNoVale`, como con el segundo orden desactivado y la estructura traslacional). Una hipótesis cuyas fuerzas caen todas en los apoyos no mueve nada y sigue «sin carga».
+
+**Qué sale en los modelos** (`validacion/au5/segundoOrden.ts`, `out_segundoOrden.txt`; el «antes» con el código de HEAD en un árbol de trabajo):
+- **Sólo cambian los casos de la imperfección:** θ·P en los nudos de la base, que están empotrados, ya no cuenta en su cortante, que baja de un 1 a un 5 % (en el cine, de 97,9 a 96,5 kN). Con la base en z₀ no cuenta en M_H, así que γz no cambia.
+- **Donde hay apoyos por debajo de z₀**, M_H sube un poco (antes, sus cargas restaban con un brazo negativo) y γz baja: en el muestrario, de 1,00242 a 1,00241; en las viviendas, de 1,01997 a 1,01956. El viento y el sismo del programa no cambian (sus cargas van a los diafragmas).
+- **Ningún ejemplo ni el cine** tienen ψ escritos con números. Las referencias congeladas no cambian.
+
+**Pruebas:** `auditoria5SegundoOrden.test.ts` (5): el edificio de SO con una fuerza en la base de un pilar de −V, −V·(1 ± 1e-7), −2V y 3V en el viento (M_H, C y las combinaciones, las de sin ella a 1e-9); una hipótesis con su fuerza sólo en un apoyo, «sin carga» y sin aviso; y el pilar de F05 por su nombre (435 kN, sin aviso), con los mismos números (390 kN, con el aviso que nombra a los dos) y con otros (sin aviso).
