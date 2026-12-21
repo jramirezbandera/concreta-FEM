@@ -1572,7 +1572,14 @@ De la quinta auditoría (`auditoria-5.md` §9, hallazgos F18, F21, F22 y F25). C
 - **Las estaciones interiores** de un tramo con cargas a lo largo (`DemandasTramo.interior`), cada una con los cercos de la zona en que cae. La fila lleva su `s`, en metros desde la cara de abajo.
 - **Los cercos de cabeza y pie** por encima de 0,6·s,máx no cumplen (`stirrup-densification`).
 
-## 9. Fuera de esta fase
+### 8.46 El punzonamiento: el sismo en las dos caras y la disposición de los cercos (2026-12-20)
+
+De la quinta auditoría (`auditoria-5.md` §11, hallazgos F09, F24, A5-30 y F13). Corrige lo que dice §8.7 de la cara de cada combinación y quita la disposición de los cercos de lo que queda fuera (§9).
+
+- **Las dos caras con el sismo:** cada combinación va a cada cara por su extremo de ese lado, V = ±Fz + aFz (antes, sólo a la de su parte estática).
+- **La disposición de los cercos** (`disposicionCercos`): los perímetros de `filasDeCercos`, cada uno con las ramas de todas las caras con losa repartidas a lo largo de él. Filas `punz-st-max` (separación tangencial ≤ 1,5·d dentro del perímetro crítico, ≤ 2·d fuera; §9.4.3(1)) y `punz-asw-min` (sección mínima de una rama, 9.11). Al proponer, hasta 8 ramas por cara.
+- **Un pilar circular junto a un hueco:** la distancia, desde su borde.
+
 
 - Lo de CO-b: acero, muros, viguetas y encepados (las zapatas combinadas, hechas en §8.38).
 - Las reglas de armado sismorresistente del capítulo 4 de la NCSE-02 (ductilidad).
@@ -1581,7 +1588,7 @@ De la quinta auditoría (`auditoria-5.md` §9, hallazgos F18, F21, F22 y F25). C
 - La comprobación geotécnica completa de la losa de cimentación (LC-f).
 - Los planos de armado y su DXF (A6), y los PDF de cada pieza que hace Concreta.
 - La resistencia al fuego.
-- Del punzonamiento (CO4): las barras levantadas y los pernos; la disposición de los cercos (la primera fila, la separación tangencial, el anclaje); descontar la reacción del terreno en una losa de cimentación; los pilares de sección que no es rectangular ni circular, los circulares de borde y los que tienen borde libre en dos caras opuestas; el cortante de la losa contra la cara de una viga junto a un pilar (CO4-4).
+- Del punzonamiento (CO4): las barras levantadas y los pernos; el anclaje de los cercos; descontar la reacción del terreno en una losa de cimentación; los pilares de sección que no es rectangular ni circular, los circulares de borde y los que tienen borde libre en dos caras opuestas; el cortante de la losa contra la cara de una viga junto a un pilar (CO4-4).
 - De las losas (CO3): el cortante a un canto útil de la cara de los apoyos (se toma en la cara, §8.9) y el de las astillas de losa junto a una viga (CO4-7); la flecha de la losa fisurada (CO-k); los anclajes, los solapes y las longitudes de los refuerzos; la armadura de reparto, la de borde y la de las esquinas entrantes; la armadura transversal de una maciza; las viguetas de un unidireccional (CO-b); la membrana de la losa (con diafragma rígido no tiene valor); elegir qué dirección va por fuera (CO3-e); que los refuerzos sigan a la losa al moverla o girarla en el editor; partir o igualar las zonas de refuerzo (CO3-h).
 - De las vigas (CO2): mezclar diámetros en una cara (CO2-b), las longitudes, los solapes y los anclajes de los refuerzos y el decalaje de la ley de momentos (el refuerzo de un apoyo se entiende que cubre su cuarto de vano), el momento mínimo de empotramiento en los apoyos del §9.2.1.2(1) (el modelo ya da el del pórtico), el cortante a un canto útil de la cara (se toma el de la cara), la armadura de piel que no sea por torsión, igualar el armado entre vanos y vigas, y las vigas en T o con la losa como cabeza.
 

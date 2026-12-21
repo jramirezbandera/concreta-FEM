@@ -1,6 +1,6 @@
 # Quinta auditoría: los tres informes de Codex (F01–F29), contrastados, y el plan de arreglo (2026-12-20)
 
-Los informes son del 2026-12-19, sobre `25ff709c` (el mismo código que se ha contrastado). Aquí está qué es real, cuánto pesa en los modelos de verdad y en qué orden se arregla. **Hecha la fase R0 (§7); lo demás, sin tocar.**
+Los informes son del 2026-12-19, sobre `25ff709c` (el mismo código que se ha contrastado). Aquí está qué es real, cuánto pesa en los modelos de verdad y en qué orden se arregla. **Hechas R0, R1, R2, R-b y R3 (§7–§11); lo demás, sin tocar.**
 
 ## 1. Cómo se ha contrastado
 
@@ -226,3 +226,27 @@ Adelantada de la R6 (F03). Decidida por el usuario: no hay proyectos que mantene
 - **Combinaciones de ELU persistente:** la vivienda, de 112 a 72; el muestrario, las viviendas y el edificio, de 264 a 176. Las que salen eran la G1 de principal con otras variables; las demás no cambian (`generador.test.ts`: lo que queda es lo de sin la G1, más la G1 sola).
 - **Las referencias congeladas de la vivienda y del muestrario** (CO1–CO4, MU3 y MU4) se han regenerado a sabiendas (`validacion/au5/out_cambiosG1.txt`). En pilares, muros y zapatas corridas, todos los números bajan. En vigas, losas y punzonamiento la propuesta de armado es otra, con menos demanda: lo que sube es el aprovechamiento de lo que se arma menos (una viga, de 0,87 a 0,9996 con 3Ø12 en lugar de 2Ø16 en un apoyo; la cuantía mínima de punzonamiento de P2, de 0,71 a 0,86, con menos refuerzo encima). Todo sigue cumpliendo.
 - **Pruebas:** la batería entera del motor y la de la app, en verde.
+
+## 11. R3, hecha (2026-12-20)
+
+| | Antes | Ahora |
+|---|---|---|
+| F09 | Una combinación iba a la cara de su parte estática; con el sismo, el otro extremo (Fz ± aFz) se perdía, y con Fz = 0 no se comprobaba ninguna cara | Cada combinación va a las dos caras por su extremo de cada lado, V = ±Fz + aFz. −10 ± 580 comprueba también la inferior con 570 kN (1,33: no cumple), y 0 ± 1000, las dos |
+| F24 | La separación tangencial de los cercos quedaba en una nota «a verificar a mano», y la propuesta salía «cumple» | Fila `punz-st-max`: en cada perímetro, u(r)/n ≤ 1,5·d dentro del perímetro crítico (r ≤ 2·d) y ≤ 2·d fuera (§9.4.3(1)) |
+| A5-30 | La sección mínima de una rama no se comprobaba | Fila `punz-asw-min`: Asw,1 ≥ 0,08·√fck/fywk · sr·st/1,5 (9.11), con la mayor st |
+| F13 | La distancia de un pilar circular a un hueco se medía desde su cuadrado circunscrito: el perímetro eficaz cambiaba al girar el hueco | Desde su borde: del centro a cada tramo del hueco, menos el radio. Girar el hueco no cambia nada, y la frontera de 6·d cae donde debe |
+
+**La disposición, cómo** (`disposicionCercos`, `comprobar/punzonamiento.ts`):
+- Los perímetros son los de `filasDeCercos`: el primero a 0,5·d de la cara y luego cada sr, hasta 1,5·d dentro de uout, con dos como mínimo. Cada uno tiene la forma de u1 a su distancia (`perimetroADistancia`).
+- Cada perímetro lleva las ramas de todas las caras con losa delante, n = caras × `ramas` (4 en un interior, 3 en un borde, 2 en una esquina). Se suponen repartidas a lo largo del perímetro; en uno que muere en el borde, con media separación junto a él. El dato del proyecto no cambia: `ramas` sigue siendo por cara.
+- Con eso, la separación de radial, la primera fila, el alcance hasta uout, la tangencial y la sección mínima quedan comprobadas. La nota «Disposición a verificar a mano» del módulo ya no tiene nada que añadir.
+- **La tabla de proponer** llega a 8 ramas por cara (antes, 4): lejos del pilar, la separación tangencial pide más ramas que la resistencia.
+
+**Qué sale en los modelos** (`validacion/au5/punzonamiento.ts`, con los ejemplos de la app; el «antes», con el código de HEAD en un árbol de trabajo):
+- **De 149 uniones con cercos, 140 se proponían con la separación tangencial por encima de su límite** (hasta 1,38 veces). Ahora, ninguna. Cumplen las mismas: en el edificio de 7 plantas, 418 de 440 (las 22 que no, sin propuesta antes y ahora: hace falta más canto).
+- **P6 del muestrario en PB** (el cierre de la R3): de Ø8 2R/150 (8 ramas; 400 mm de separación tangencial con un límite de 315) a Ø8 3R/150 (12 ramas; 267 mm).
+- F09 no cambia ningún veredicto en los ejemplos: en 145 de sus 502 uniones alguna combinación carga la otra cara sólo por el sismo, pero ninguna llega a mandar.
+- **En el cine** (copia en temporales, con la cubierta en `uso-G1`: el fichero llevaba `uso-G`, que desde R-b no existe): de 129 uniones cumplían 63 y ahora 51. Los cuatro interiores con cercos pasan a 3 o 4 ramas por cara (antes, tres con la separación tangencial por encima del límite). **Los 12 que dejan de cumplir son pilares con un perfil de acero encima** (HEB y 2UPN): con el sismo la fuerza que la losa pasa al pilar cambia de signo, la cara inferior se carga con el perfil de encima como área, y el módulo sólo conoce secciones rectangulares y circulares, así que quedan pendientes. Antes salían «cumple» sin mirar esa cara. Uno de ellos, P4 en N1, se quedaba con cercos y ahora no tiene propuesta por eso.
+- La referencia congelada de CO4, regenerada a sabiendas (`validacion/au5/out_cambiosPunzonamiento.txt`): en los seis modelos cumplen las mismas uniones. Los interiores y los bordes pasan de 2 a 3 ramas por cara (o de 3 a 4); las esquinas conservan su armadura. Las demás filas, con el mismo armado, no cambian ni un bit.
+
+**Pruebas:** `auditoria5Punzonamiento.test.ts` (11): los dos extremos con el sismo, que el conjunto nunca dé menos que una combinación sola, la propuesta con la parte estática nula, la separación tangencial y la sección mínima a mano (interior, borde, dentro y fuera de 2·d), lo propuesto que cumple y los cercos de antes que no, y el pilar circular con el hueco girado y en la frontera de 6·d.
