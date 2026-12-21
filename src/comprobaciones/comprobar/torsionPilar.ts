@@ -3,6 +3,9 @@
  * Estructural Anejo 19 §6.3, con el cortante y la flexocompresión de la misma demanda. Código propio
  * (Concreta no tiene torsión de pilares), sobre las propiedades de `torsion.ts`.
  *
+ * El cortante de las dos direcciones (ΣVEd/VRd abajo) se combina con la interacción cuadrática de la fila
+ * `cortante-esviado`, √(Σ(VEd/VRd)²) (CO1-c, desde el 2026-12-21; antes, la suma).
+ *
  *  - **Si basta el hormigón** (6.31): TEd/TRd,c + ΣVEd/VRd,c ≤ 1. No hace falta más armadura que la
  *    mínima, y la única fila es ésa. Un pilar lleva en el cálculo toda su rigidez a torsión, así que
  *    aquí no se distingue la torsión de equilibrio de la de compatibilidad (§6.3.1).
@@ -42,6 +45,20 @@ import { SEPARACION_BARRAS_TORSION, torsionRC, traccionTorsion, type TorsionRC }
 export const TORSOR_NULO = 1e-6;
 /** Hasta esta fracción de TRd,c el torsor es pequeño (cabecera). Criterio propio, no de la norma. */
 export const TORSOR_PEQUENO = 0.1;
+
+/**
+ * Los aprovechamientos a cortante de las dos direcciones de un pilar, combinados: √(Σ u²), la
+ * interacción cuadrática (CO1-c, decisión del usuario del 2026-12-21; antes, la suma). La usan la fila
+ * `cortante-esviado` y la parte del cortante de las filas del torsor.
+ */
+export function combinaCortantes(u: readonly number[]): number {
+  let s = 0;
+  for (const x of u) {
+    if (!Number.isFinite(x)) return Infinity;
+    s += x * x;
+  }
+  return Math.sqrt(s);
+}
 
 /** El cortante de la demanda en una dirección, con lo que resiste la sección (kN). */
 export interface CortantePilar {
@@ -102,7 +119,8 @@ export function filasTorsorPilar(geo: GeometriaPilar, a: ArmadoPilar, T: number,
   const t = torsionPilar(geo, a);
   if (!t) return null;
   const TEd = Math.abs(T);
-  const suma = (de: (c: CortantePilar) => number) => cortantes.reduce((s, c) => s + (c.V > 1e-6 ? (de(c) > 0 ? c.V / de(c) : Infinity) : 0), 0);
+  // El cortante de las dos direcciones, con la misma interacción que la fila `cortante-esviado` (CO1-c)
+  const suma = (de: (c: CortantePilar) => number) => combinaCortantes(cortantes.filter((c) => c.V > 1e-6).map((c) => (de(c) > 0 ? c.V / de(c) : Infinity)));
   const Ac = geo.sectionType === "circular" ? (Math.PI * geo.D! * geo.D!) / 4 : geo.b * geo.h;
   const fctd = (0.7 * getConcrete(geo.fck).fctm) / GAMMA_C;
   const TRdC = t.TRdC * Math.sqrt(Math.max(0, 1 - Math.max(0, (N * 1000) / Ac) / fctd));

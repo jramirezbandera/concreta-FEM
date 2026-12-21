@@ -48,7 +48,7 @@ import type { Demanda, DemandasPilar, DemandasTramo } from "../demandas/pilares.
 import { zonasCercosPilar, type ZonasCercosPilar } from "../dibujoArmado.ts";
 import { solapesPilar } from "../solapes.ts";
 import { entradaPilar, geometriaPilar, ND_MINIMO, type EntradaPilar, type GeometriaPilar } from "./entradaPilar.ts";
-import { filasTorsorPilar, TORSOR_NULO, type CortantePilar } from "./torsionPilar.ts";
+import { combinaCortantes, filasTorsorPilar, TORSOR_NULO, type CortantePilar } from "./torsionPilar.ts";
 
 export type { ArmadoPilar, BarrasCara } from "../armado.ts";
 
@@ -218,8 +218,12 @@ function filasTraccion(env: Envolventes, N: number, My: number, Mz: number): Che
  * Cortante de un pilar rectangular, como lo hace Concreta en sus pórticos (`fem2d/checks.ts`): en
  * cada dirección, `calcRcShear` con la cara traccionada de esa flexión, las dos ramas del cerco y
  * σcp con su signo, del axil de la misma demanda; VRd = máx(VRd,c; mín(VRd,s; VRd,máx)) (§6.2.1(4)).
- * Con cortante en las dos direcciones se suman los dos aprovechamientos (del lado seguro).
+ * Con cortante en las dos direcciones, la interacción cuadrática de los dos aprovechamientos,
+ * √((VEdy/VRdy)² + (VEdz/VRdz)²) ≤ 1 (CO1-c, decisión del usuario del 2026-12-21; antes, CO1-a, la
+ * suma). El CE (Anejo 19 §6.2) no da regla para el cortante en dos direcciones de un pilar rectangular.
  */
+export const CORTANTE_ESVIADO = "interacción cuadrática de las dos direcciones (CO1-c)";
+
 function filasCortante(e: Pick<EntradaPilar, "b" | "h" | "fck">, a: ArmadoPilar, N: number, Vy: number, Vz: number, partes?: CortantePilar[]): CheckRow[] {
   const mat = getConcrete(e.fck);
   const fyd = getFyd(a.fyk);
@@ -228,8 +232,7 @@ function filasCortante(e: Pick<EntradaPilar, "b" | "h" | "fck">, a: ArmadoPilar,
   const Asw = a.cercos.separacion > 0 ? (2 * getBarArea(a.cercos.diametro)) / a.cercos.separacion : 0;
   const sigmaCp = (-N * 1000) / (e.b * e.h);
   const filas: CheckRow[] = [];
-  let suma = 0;
-  let direcciones = 0;
+  const usos: number[] = [];
   for (const [eje, V, ancho, canto, cara] of [
     ["z", Math.abs(Vz), e.b, e.h, a.caraB],
     ["y", Math.abs(Vy), e.h, e.b, a.caraH],
@@ -241,19 +244,20 @@ function filasCortante(e: Pick<EntradaPilar, "b" | "h" | "fck">, a: ArmadoPilar,
     partes?.push({ V, VRdc: c.VRdc, VRds: c.VRds, VRdMax: c.VRdmax, VRd });
     filas.push(makeCheck(`cortante-${eje}`, `Cortante V${eje}: VEd ≤ VRd`, V, VRd, `${dec(V, 1)} kN`, `${dec(VRd, 1)} kN`, "CE Anejo 19 §6.2"));
     filas.push(makeCheck(`biela-${eje}`, `Biela comprimida V${eje}: VEd ≤ VRd,máx`, V, c.VRdmax, `${dec(V, 1)} kN`, `${dec(c.VRdmax, 1)} kN`, "CE Anejo 19 §6.2.3(3)"));
-    suma += VRd > 0 ? V / VRd : Infinity;
-    direcciones++;
+    usos.push(VRd > 0 ? V / VRd : Infinity);
   }
-  if (direcciones === 2)
+  if (usos.length === 2) {
+    const u = combinaCortantes(usos);
     filas.push({
       id: "cortante-esviado",
-      description: "Cortante en las dos direcciones: VEdy/VRdy + VEdz/VRdz ≤ 1",
-      value: Number.isFinite(suma) ? dec(suma, 3) : "—",
+      description: "Cortante en las dos direcciones: √((VEdy/VRdy)² + (VEdz/VRdz)²) ≤ 1",
+      value: Number.isFinite(u) ? dec(u, 3) : "—",
       limit: "≤ 1,0",
-      utilization: suma,
-      status: toStatus(suma),
-      article: "CE Anejo 19 §6.2",
+      utilization: u,
+      status: toStatus(u),
+      article: "CE Anejo 19 §6.2 (interacción cuadrática)",
     });
+  }
   return filas;
 }
 

@@ -1,0 +1,84 @@
+﻿
+## co1
+edificio-viento: igual
+edificio-cargado-sismo: 106 números cambian; mayor cambio de un aprovechamiento 0.5000 (.tramos[2].filas[18].aprovechamiento: 0.5000 -> 1.0000); hojas nuevas 0, quitadas 36
+  .tramos[1].texto: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/100 -> 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/150 (pie y cabeza, /100)
+  .tramos[1].filas[22].estado: ok -> warn
+  .tramos[1].filas[25].estado: ok -> warn
+  .tramos[2].texto: 4Ø20 + 4Ø20 (caras b) + 2Ø20 (caras h) · cØ8/150 (pie y cabeza, /100) -> 4Ø20 + 4Ø20 (caras b) + 2Ø20 (caras h) · cØ6/300 (pie y cabeza, /180)
+  .tramos[4].pendientes[0]: ningún armado de la tabla cumple (con el mayor falla «Cortante Vy: VEd ≤ VRd», ELU-SIS-33): la sección no basta -> ningún armado de la tabla cumple (con el mayor falla «Cortante Vy: VEd ≤ VRd», ELU-SIS-34): la sección no basta
+  .tramos[5].texto: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/100 -> 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/125 (pie y cabeza, /100)
+  .tramos[7].texto: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/100 -> 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/150 (pie y cabeza, /100)
+  .tramos[7].filas[22].estado: ok -> warn
+  .tramos[7].filas[25].estado: ok -> warn
+  .tramos[8].texto: 4Ø20 + 4Ø20 (caras b) + 2Ø20 (caras h) · cØ8/150 (pie y cabeza, /100) -> 4Ø20 + 4Ø20 (caras b) + 2Ø20 (caras h) · cØ6/300 (pie y cabeza, /180)
+  .tramos[11].texto: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/100 -> 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/125 (pie y cabeza, /100)
+  .tramos[14].texto: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/100 -> 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/125 (pie y cabeza, /100)
+  … y 10 textos más
+  - .tramos[2].filas[24].id
+  - .tramos[2].filas[24].aprovechamiento
+  - .tramos[2].filas[24].estado
+  - .tramos[2].filas[25].id
+  - .tramos[2].filas[25].aprovechamiento
+  - .tramos[2].filas[25].estado
+vivienda: 57 números cambian; mayor cambio de un aprovechamiento 0.9888 (.tramos[17].filas[13].aprovechamiento: 0.0000 -> 0.9888); hojas nuevas 0, quitadas 0
+  .tramos[17].filas[6].id: torsion-biela -> lambda-y
+  .tramos[17].filas[7].id: torsion-cercos -> lambda-z
+  .tramos[17].filas[8].id: lambda-y -> nd-max
+  .tramos[17].filas[9].id: lambda-z -> nm-y
+  .tramos[17].filas[10].id: nd-max -> nm-z
+  .tramos[17].filas[11].id: nm-y -> cond-5.38a
+  .tramos[17].filas[12].id: nm-z -> cond-5.38b
+  .tramos[17].filas[13].id: cond-5.38a -> biaxial-check
+  .tramos[17].filas[13].estado: ok -> warn
+  .tramos[17].filas[14].id: cond-5.38b -> as-min
+  .tramos[17].filas[15].id: biaxial-check -> as-min-mech
+  .tramos[17].filas[15].estado: warn -> ok
+  … y 10 textos más
+
+## co2
+portico-viento: igual
+portico-cargado-sismo: igual
+vivienda: igual
+
+## co3
+losa-dos-apoyos: igual
+losa-plana-sismo: igual
+losa-reticular: igual
+vivienda: igual
+
+## co4
+losa-bordes: igual
+losa-bordes-7m: igual
+losa-bordes-hueco: igual
+losa-plana-sismo: igual
+reticular-bordes: igual
+vivienda: igual
+
+## li5
+losas: igual
+panos: igual
+
+## mu3
+muestrario: igual
+nucleo-sismo: igual
+
+## mu4
+muro-suelto: igual
+muro-con-pilar: igual
+medianera-uniforme: igual
+medianera-lineal: igual
+medianera-centradoras: igual
+nucleo-comun: igual
+medianera-esquina: igual
+medianera-esquina-lineal: igual
+muestrario: igual
+nucleo-sismo: igual
+
+## co1 y co2, por fila, con el mismo armado
+co1 edificio-viento: armado distinto en 0; mayor subida —; mayor bajada —
+co1 edificio-cargado-sismo: armado distinto en 13; mayor subida —; mayor bajada —
+co1 vivienda: armado distinto en 0; mayor subida —; mayor bajada P10/CUB cortante-esviado 0.3242 -> 0.2306
+co2 portico-viento: armado distinto en 0; mayor subida —; mayor bajada —
+co2 portico-cargado-sismo: armado distinto en 0; mayor subida —; mayor bajada —
+co2 vivienda: armado distinto en 0; mayor subida —; mayor bajada —

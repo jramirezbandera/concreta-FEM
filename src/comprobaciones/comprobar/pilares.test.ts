@@ -249,7 +249,10 @@ describe("CO1: comprobar un pilar con un armado dado", () => {
     expect(u("biela-z")).toBeCloseTo(90 / z.max, 9);
     expect(u("cortante-y")).toBeCloseTo(40 / y.VRd, 9);
     expect(u("biela-y")).toBeCloseTo(40 / y.max, 9);
-    expect(u("cortante-esviado")).toBeCloseTo(90 / z.VRd + 40 / y.VRd, 9);
+    // CO1-c: la interacción cuadrática de las dos direcciones (antes, la suma)
+    expect(u("cortante-esviado")).toBeCloseTo(Math.hypot(90 / z.VRd, 40 / y.VRd), 9);
+    expect(u("cortante-esviado")).toBeLessThan(90 / z.VRd + 40 / y.VRd);
+    expect(u("cortante-esviado")).toBeGreaterThan(Math.max(90 / z.VRd, 40 / y.VRd));
     expect(z.VRd).toBeGreaterThan(y.VRd * 0.99);
     // La tracción baja VRd,c: con el pilar traccionado, más aprovechamiento
     const tirante = comprobarTramo({ ...uno, base: { ...uno.base, demandas: [{ comb: "a mano", esfuerzos: [100, 40, -90, 0, 30, 10] }] } }, { ...ARMADO, cercos: { diametro: 8, separacion: 0 } });
