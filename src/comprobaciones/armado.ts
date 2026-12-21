@@ -462,8 +462,14 @@ export interface ArmaduraPunzonamiento {
   separacion: number;
 }
 
-/** «Ø8 4R/150», para una tabla o un texto. */
-export const textoPunzonamiento = (a: ArmaduraPunzonamiento): string => `Ø${a.diametro} ${a.ramas}R/${a.separacion}`;
+/**
+ * «Ø8 4R/150 radial», para una tabla o un texto. «radial» porque la comprobación reparte las ramas a lo
+ * largo de cada perímetro (CE fig. A19.6.22 A): montadas en cruz, en una banda delante de cada cara
+ * (fig. A19.6.22 B), el perímetro exterior eficaz es mucho menor y con bandas del ancho de la cara no
+ * llega nunca (Guía de aplicación del CE a edificación, §6.3.8). El texto lo dice para que en obra no
+ * se monten en cruz.
+ */
+export const textoPunzonamiento = (a: ArmaduraPunzonamiento): string => `Ø${a.diametro} ${a.ramas}R/${a.separacion} radial`;
 
 /** Lo que no vale de una armadura de punzonamiento, en palabras; vacío si es un dato admisible. */
 export function erroresPunzonamiento(a: ArmaduraPunzonamiento): string[] {

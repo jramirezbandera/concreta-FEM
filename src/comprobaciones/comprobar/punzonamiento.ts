@@ -410,7 +410,7 @@ export function disposicionCercos(modulo: AreaModulo, d: number, cercos: Armadur
   return [
     {
       id: "punz-st-max",
-      descripcion: `Separación tangencial de las ramas: ${n} por perímetro; en el de r = ${peor.r.toFixed(0)} mm de la cara, st = ${peor.st.toFixed(0)} mm ≤ ${dentro ? "1,5·d" : "2·d"} = ${peor.lim.toFixed(0)} mm (${dentro ? "dentro" : "fuera"} del perímetro crítico)`,
+      descripcion: `Separación tangencial de las ramas (radiales, repartidas a lo largo de cada perímetro): ${n} por perímetro; en el de r = ${peor.r.toFixed(0)} mm de la cara, st = ${peor.st.toFixed(0)} mm ≤ ${dentro ? "1,5·d" : "2·d"} = ${peor.lim.toFixed(0)} mm (${dentro ? "dentro" : "fuera"} del perímetro crítico)`,
       articulo: "CE Anejo 19 §9.4.3(1)",
       aprovechamiento: peor.u,
       estado: regla(peor.u),

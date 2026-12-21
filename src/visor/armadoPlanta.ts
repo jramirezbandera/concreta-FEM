@@ -222,7 +222,7 @@ export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobac
       notas.push("Rótulo: el pilar y las barras de su tramo (los cercos, en su armado, abajo); debajo, el aprovechamiento de la comprobación que manda. Las barras se ven al acercarse.");
     } else {
       leyenda.push({ estilo: "armado-critico", texto: "Perímetro crítico, a 2·d de la cara del pilar" });
-      if (conCercos) leyenda.push({ estilo: "armado-cerco", texto: "Perímetros de cercos" });
+      if (conCercos) leyenda.push({ estilo: "armado-cerco", texto: "Perímetros de cercos (radiales)" });
       if (sinComprobar) leyenda.push({ estilo: "armado-critico-sin", texto: "Perímetro crítico de referencia de un pilar que no se comprueba" });
       notas.push("Rótulo: el pilar, su armadura de punzonamiento y el aprovechamiento de la comprobación que manda. Los perímetros se cortan en el borde de las losas.");
       if (sinComprobar) notas.push("«No se comprueba»: el pilar queda dentro del ancho de sus vigas y la losa no le pasa nada por su huella; lo que le llega es el cortante de las vigas. Su perímetro crítico, a puntos, sólo como referencia.");
@@ -514,7 +514,7 @@ export function punzonamiento3D(s: Sesion, armado: ArmadoProyecto | undefined): 
   });
   const n = objeto.length;
   const leyenda: EntradaLeyenda[] = (["no-cumple", "alto", "cumple", "sin-armado", "no-aplica"] as const).filter((x) => usadas.has(x)).map((x) => ({ relleno: COLOR_APROVECHAMIENTO[x], texto: `Perímetro crítico · ${TEXTO_CLASE[x].charAt(0).toLowerCase()}${TEXTO_CLASE[x].slice(1)}` }));
-  if (conCercos) leyenda.push({ estilo: "armado-cercos", texto: "Perímetros de cercos" });
+  if (conCercos) leyenda.push({ estilo: "armado-cercos", texto: "Perímetros de cercos (radiales)" });
   return {
     valido: true,
     valor: {
@@ -539,7 +539,7 @@ export function punzonamiento3D(s: Sesion, armado: ArmadoProyecto | undefined): 
       conjunto: { descripcion: "El armado del proyecto", n: 0 },
       leyenda,
       notas: objetos.length
-        ? ["De cada unión de un pilar con una losa: su perímetro crítico, a 2·d de la cara del pilar, sobre la losa y del color de su aprovechamiento, y sus perímetros de cercos, cortados en el borde de las losas. Un clic en uno elige la unión."]
+        ? ["De cada unión de un pilar con una losa: su perímetro crítico, a 2·d de la cara del pilar, sobre la losa y del color de su aprovechamiento, y sus perímetros de cercos, con las ramas repartidas a lo largo de cada uno (en radial, no en cruz) y cortados en el borde de las losas. Un clic en uno elige la unión."]
         : ["Ninguna losa pasa carga a un pilar por su huella."],
     },
   };
