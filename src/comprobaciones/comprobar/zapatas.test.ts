@@ -148,6 +148,22 @@ describe("CO5: comprobar una zapata con el módulo de zapatas", () => {
     expect(a.filas.map((f) => [f.id, f.estado, f.aprovechamiento])).toEqual(b.filas.map((f) => [f.id, f.estado, f.aprovechamiento]));
   });
 
+  it("lo que pide la carga a la parrilla, en los ejes de la zapata: con la cuantía mínima, la fila de armado", () => {
+    for (const linderos of [[], ["+x"], ["+y"], ["-x", "-y"]] as Lindero[][]) {
+      const z: ZapataCompleta = { ...ZAPATA, ...(linderos.length ? { linderos } : {}) };
+      const c = comprobarZapata(sintetica(GEO, ELU, { cx: 0.5, cy: 0.3 }), z, DATOS);
+      for (const k of ["x", "y"] as const) {
+        const f = c.filas.find((x) => x.id === `biela-tirante-${k}` || x.id === `flexion-${k}`)!;
+        const a = c.armaduraCarga?.[k];
+        expect(a, `${linderos.join(" ")} ${k}`).toBeDefined();
+        expect(a!.carga).toBeGreaterThan(0);
+        // La fila da la mayor de las dos (la adoptada) frente a la colocada; sobrearmada en alguna combinación, falla
+        if (Number.isFinite(a!.carga)) expect(`${Math.max(a!.carga, a!.minima).toFixed(0)} mm²/m`, `${linderos.join(" ")} ${k}`).toBe(f.valor);
+        else expect(f.estado, `${linderos.join(" ")} ${k}`).toBe("fail");
+      }
+    }
+  });
+
   it("la medianera de «+y» es la de «+x» girada 90°, con x e y cambiados", () => {
     // Girar −90°: lo que estaba según y pasa a x (x' = −y… o como se mire: Hx' = −Hy, Hy' = Hx, Mx' = −My, My' = Mx)
     const giro = (l: CargaZapata[]) => l.map((c) => ({ ...c, Hx: c.Hy, Hy: -c.Hx, Mx: c.My, My: -c.Mx }));

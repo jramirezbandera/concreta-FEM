@@ -159,9 +159,22 @@ export interface ComprobacionZapata {
   /** Rígida (vuelo ≤ 2h): biela y tirante; flexible: flexión, cortante. De la combinación de ELU que manda. */
   rigida?: boolean;
   centradoras: CentradoraZapata[];
+  /**
+   * Información: lo que pide la carga a la parrilla inferior en cada dirección de la zapata, antes de
+   * la cuantía mínima (las filas de armado dan la mayor de las dos). De las direcciones que se
+   * comprueban (las de una viga centradora no).
+   */
+  armaduraCarga?: { x?: ArmaduraCarga; y?: ArmaduraCarga };
   llamadas: number;
   /** La terna que tumbó la comprobación: con ella empieza la siguiente (al proponer). */
   primera?: { grupo: "geo" | "elu"; i: number };
+}
+
+/** mm²/m: la mayor que pide la carga en las combinaciones de ELU (infinita, sección sobrearmada), con su combinación; y la cuantía mínima. */
+export interface ArmaduraCarga {
+  carga: number;
+  comb: string;
+  minima: number;
 }
 
 export interface OpcionesComprobarZapata {
@@ -540,6 +553,7 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
   let presion: ComprobacionZapata["presion"];
   let rigida: boolean | undefined;
   let peorElu = -Infinity;
+  const armaduraCarga: { x?: ArmaduraCarga; y?: ArmaduraCarga } = {};
   let primera: ComprobacionZapata["primera"];
   let parado = false;
   const tomar = (rs: readonly CheckRow[], quiere: (id: string) => boolean, comb: string, terna: { grupo: "geo" | "elu"; i: number }) => {
@@ -620,6 +634,14 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
       return;
     }
     tomar(r.checks, (id) => !FILAS_TERRENO.has(id) && id !== FILA_DESLIZAMIENTO, c.comb, { grupo: "elu", i });
+    // Lo que pide la carga en cada dirección que se comprueba (en los ejes de la zapata)
+    for (const k of ["x", "y"] as const) {
+      if (!r.checks.some((x) => x.status !== "neutral" && (x.id === `biela-tirante-${k}` || x.id === `flexion-${k}`))) continue;
+      const req = k === "x" ? r.As_req_x : r.As_req_y;
+      const dir = o.cambia ? (k === "x" ? "y" : "x") : k;
+      const prev = armaduraCarga[dir];
+      if (!prev || req > prev.carga) armaduraCarga[dir] = { carga: req, comb: c.comb, minima: k === "x" ? r.As_min_x : r.As_min_y };
+    }
     const u = Math.max(...r.checks.filter((x) => x.status !== "neutral" && !FILAS_TERRENO.has(x.id) && x.id !== FILA_DESLIZAMIENTO && Number.isFinite(x.utilization)).map((x) => x.utilization));
     if (u > peorElu) {
       peorElu = u;
@@ -763,5 +785,6 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
   if (!elu.length) pendiente("no hay combinaciones de ELU: el armado, el cortante y el punzonamiento no se comprueban");
   const lista = [...filas.values()];
   const cumple = !parado && !pendientes.length && lista.length > 0 && !lista.some((f) => f.estado === "fail");
-  return { ...base, cumple, filas: lista, llamadas, ...(presion ? { presion } : {}), ...(rigida !== undefined ? { rigida } : {}), ...(primera ? { primera } : {}) };
+  const conCarga = armaduraCarga.x || armaduraCarga.y;
+  return { ...base, cumple, filas: lista, llamadas, ...(presion ? { presion } : {}), ...(rigida !== undefined ? { rigida } : {}), ...(conCarga ? { armaduraCarga } : {}), ...(primera ? { primera } : {}) };
 }

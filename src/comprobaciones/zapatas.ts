@@ -66,6 +66,12 @@ export interface ZapataComprobada {
   pendientes: { motivo: string; comb?: string }[];
   presion?: ComprobacionZapata["presion"];
   rigida?: boolean;
+  /**
+   * Información, mm²/m: lo que pide la carga a la parrilla inferior en cada dirección que se comprueba,
+   * antes de la cuantía mínima (la mayor de las combinaciones de ELU, con la suya; null, sobrearmada), y
+   * esa mínima. Las filas de armado dan la mayor de las dos.
+   */
+  armaduraCarga?: { x?: { carga: number | null; comb: string; minima: number }; y?: { carga: number | null; comb: string; minima: number } };
   centradoras: CentradoraZapata[];
   filas?: FilaResumenZapata[];
   /** Con una propuesta: las zapatas probadas. */
@@ -443,6 +449,7 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
       pendientes: c.pendientes,
       ...(c.presion ? { presion: c.presion } : {}),
       ...(c.rigida !== undefined ? { rigida: c.rigida } : {}),
+      ...(c.armaduraCarga ? { armaduraCarga: Object.fromEntries(Object.entries(c.armaduraCarga).map(([k, a]) => [k, { ...a, carga: finito(a.carga) }])) } : {}),
       centradoras: c.centradoras,
       ...(op.filas ? { filas: c.filas.map(fila) } : {}),
       ...extra,
