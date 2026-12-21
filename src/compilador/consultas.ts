@@ -1966,7 +1966,7 @@ export class Consultas {
     const so = this.segundoOrdenCalculado();
     const ids = this.fisico.casos.map((c) => c.id);
     // Sin hipótesis horizontales no hay nada que calcular (ni hacen falta las combinaciones)
-    if (!so.horizontales.length) return { valido: true, valor: { amplificar: so.opciones.amplificar, multiplicador: so.opciones.multiplicador, z0: so.z0, gravitatorios: so.gravitatorios.map((k) => ids[k]!), hipotesis: [], sinCarga: so.sinCarga, combinaciones: [], maximos: [] }, diagnosticos: [] };
+    if (!so.horizontales.length) return { valido: true, valor: { amplificar: so.opciones.amplificar, multiplicador: so.opciones.multiplicador, z0: so.z0, gravitatorios: so.gravitatorios.map((k) => ids[k]!), hipotesis: [], sinCarga: so.sinCarga, sinMomento: so.sinMomento, combinaciones: [], maximos: [] }, diagnosticos: diagnosticosSegundoOrden(so, []) };
     const g = this.combinacionesGeneradas(opciones);
     if (!g.valido) return g;
     const porCaso = (v: Float64Array) => Object.fromEntries(so.gravitatorios.map((k) => [ids[k]!, v[k]!]));
@@ -1980,6 +1980,7 @@ export class Consultas {
         gravitatorios: so.gravitatorios.map((k) => ids[k]!),
         hipotesis: so.horizontales.map((h) => ({ caso: h.caso, direccion: h.direccion, V: h.V, MH: h.MH, z0: h.z0, MPdelta: porCaso(h.MPdelta), C: porCaso(h.C) })),
         sinCarga: so.sinCarga,
+        sinMomento: so.sinMomento,
         combinaciones,
         maximos: maximos(so, g.valor),
       },
@@ -2000,6 +2001,8 @@ export interface SegundoOrdenConsulta {
   hipotesis: { caso: string; direccion: [number, number]; V: number; MH: number; z0: number; MPdelta: Record<string, number>; C: Record<string, number> }[];
   /** Hipótesis horizontales sin carga horizontal (no se amplifican). */
   sinCarga: string[];
+  /** F11: hipótesis que mueven la estructura sin momento volcador (fuera del método; no se amplifican). */
+  sinMomento: string[];
   /** Por combinación del generador e hipótesis con factor en ella: Q y γz (null si Q ≥ 1). */
   combinaciones: { combinacion: string; situacion: string; caso: string; Q: number; coeficiente: number | null }[];
   /** Lo peor de cada hipótesis. */

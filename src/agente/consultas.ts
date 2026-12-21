@@ -1174,7 +1174,7 @@ export function segundoOrden(q: Consultas, o: Pick<OpcionesConsulta, "top" | "to
   const r = q.segundoOrden();
   if (!r.valido) return r;
   const v = r.valor;
-  if (!v.hipotesis.length && !v.sinCarga.length) return no("consulta/sin-hipotesis-horizontales", "El modelo no tiene hipótesis horizontales (casos con acción de viento, W, o de sismo, E): no hay segundo orden global que calcular.");
+  if (!v.hipotesis.length && !v.sinCarga.length && !v.sinMomento.length) return no("consulta/sin-hipotesis-horizontales", "El modelo no tiene hipótesis horizontales (casos con acción de viento, W, o de sismo, E): no hay segundo orden global que calcular.");
   const orden = [...v.combinaciones].sort((a, b) => b.Q - a.Q);
   const n = o.todos ? orden.length : Math.min(orden.length, o.top ?? TOP_POR_DEFECTO);
   return si(

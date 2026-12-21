@@ -13,6 +13,7 @@
 import { conjuntoCombinaciones } from "../agente/combinaciones.ts";
 import { ternasPesimas } from "../agente/consultas.ts";
 import type { Consultas, Respuesta } from "../compilador/consultas.ts";
+import { betaUnoNoVale } from "../compilador/segundoOrden.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { esAcero, GAMMA_M0, perfilAcero, traccionSimple, type DatosAceroProyecto } from "./acero/perfil.ts";
 import { betas, cerrarAcero, comprobarDemandaAcero, FilasAcero } from "./comprobar/pilaresAcero.ts";
@@ -91,7 +92,7 @@ export function demandasBarra(q: Consultas, id: string): Respuesta<{ inicio: Dem
       fin: demandas(b.valor.fin.esfuerzos),
       interior: b.valor.curvo ? demandasInteriores(q, id, b.valor.inicio.s, b.valor.fin.s, nombres, factores) : [],
       combinaciones: factores.length,
-      betaUno: !so.diagnosticos.some((d) => d.codigo === "segundo-orden/sin-amplificar"),
+      betaUno: !betaUnoNoVale(so.diagnosticos),
     },
     diagnosticos: [...b.diagnosticos, ...cj.diagnosticos],
   };

@@ -34,6 +34,14 @@ import { NOMBRES_GDL, type CargasCaso, type CasoCarga, type EstadisticasCalculo,
 import { ErrorSinMemoria } from "../nucleo/index.ts";
 import { ErrorLimiteMemoria, resolver, RESIDUO_INADMISIBLE, RESIDUO_OBJETIVO, type TipoSolver } from "./solucion.ts";
 
+/** SO: la resultante de las cargas de un caso, y la parte que cae en GDL coartados (F11). */
+interface ResultanteSO {
+  F: [number, number, number];
+  zF: [number, number];
+  Fapoyos: [number, number];
+  zFapoyos: [number, number];
+}
+
 /** Tolerancia del equilibrio global por caso (regla de oro 2). */
 export const TOL_EQUILIBRIO = 1e-9;
 /**
@@ -204,7 +212,10 @@ function calcularModelo(modelo: ModeloAnalitico, opciones: OpcionesCalculo): Res
   const masa = defModal ? new Float64Array(nn) : null;
   /** SO: la carga vertical hacia abajo de cada caso en cada nudo (−Fz de sus fuerzas nodales equivalentes), kN, y su resultante. */
   const pesos: Float64Array[] = new Array(nc);
-  const resultantes: { F: [number, number, number]; zF: [number, number] }[] = new Array(nc);
+  const resultantes: ResultanteSO[] = new Array(nc);
+  /** F11: los GDL coartados (una carga en ellos va directa al apoyo y no mueve la estructura). */
+  const coartadoGdl = new Uint8Array(P);
+  for (const q of num.coartados) coartadoGdl[q] = 1;
   /** Cargas nodales del caso k, 6 por nudo: las suyas o, en un caso derivado, las que salen de su origen (ya montado). */
   const nodalesDe = (k: number): Float64Array => (casos[k]!.derivado ? cargasDerivadas(casos[k]!.derivado!, pesos[origen[k]!]!) : cargasNodales(casos[k]!, P));
   // IG: los derivados, detrás de los demás (necesitan las cargas de su origen)
@@ -237,6 +248,8 @@ function calcularModelo(modelo: ModeloAnalitico, opciones: OpcionesCalculo): Res
     }
     const peso = new Float64Array(nn);
     const F: [number, number, number] = [0, 0, 0];
+    const Fapoyos: [number, number] = [0, 0];
+    const zFapoyos: [number, number] = [0, 0];
     for (let v = 0; v < nn; v++) {
       const [fx, fy, fz] = [t[6 * v]!, t[6 * v + 1]!, t[6 * v + 2]!];
       peso[v] = -fz;
@@ -246,9 +259,17 @@ function calcularModelo(modelo: ModeloAnalitico, opciones: OpcionesCalculo): Res
       const z = geo.xyz[3 * v + 2]!;
       zF[0] += z * fx;
       zF[1] += z * fy;
+      if (coartadoGdl[6 * v] && fx !== 0) {
+        Fapoyos[0] += fx;
+        zFapoyos[0] += z * fx;
+      }
+      if (coartadoGdl[6 * v + 1] && fy !== 0) {
+        Fapoyos[1] += fy;
+        zFapoyos[1] += z * fy;
+      }
     }
     pesos[k] = peso;
-    resultantes[k] = { F, zF };
+    resultantes[k] = { F, zF, Fapoyos, zFapoyos };
     const b = fuerzasIndependientes(num, t);
     for (let j = 0; j < n; j++) B[n * k + j] = b[num.gdlDeEcuacion[j]!]!;
     for (let i = 0; i < nCoart; i++) bCoartados[nCoart * k + i] = b[num.coartados[i]!]!;
@@ -373,7 +394,7 @@ function calcularModelo(modelo: ModeloAnalitico, opciones: OpcionesCalculo): Res
   const resultados: ResultadoCaso[] = [];
   let equilibrioRoto = false;
   /** SO: la resultante de las cargas de un caso (o de un modo) y el trabajo P·δ de cada caso del modelo con el desplazamiento u. */
-  const cargasCaso = (resultante: { F: readonly number[]; zF: readonly number[] }, u: Float64Array): CargasCaso => {
+  const cargasCaso = (resultante: ResultanteSO, u: Float64Array): CargasCaso => {
     const pdelta = new Float64Array(2 * nc);
     for (let k = 0; k < nc; k++) {
       const peso = pesos[k]!;
@@ -389,7 +410,7 @@ function calcularModelo(modelo: ModeloAnalitico, opciones: OpcionesCalculo): Res
       pdelta[2 * k] = sx;
       pdelta[2 * k + 1] = sy;
     }
-    return { F: [resultante.F[0]!, resultante.F[1]!, resultante.F[2]!], zF: [resultante.zF[0]!, resultante.zF[1]!], pdelta };
+    return { F: [resultante.F[0], resultante.F[1], resultante.F[2]], zF: [resultante.zF[0], resultante.zF[1]], Fapoyos: [resultante.Fapoyos[0], resultante.Fapoyos[1]], zFapoyos: [resultante.zFapoyos[0], resultante.zFapoyos[1]], pdelta };
   };
   const magnitud = new Float64Array(P);
   /**
@@ -591,7 +612,7 @@ function calcularModelo(modelo: ModeloAnalitico, opciones: OpcionesCalculo): Res
       zF[0] += z * fuerzas[3 * d]!;
       zF[1] += z * fuerzas[3 * d + 1]!;
     });
-    modos.push({ omega2: md.omega2, periodo: (2 * Math.PI) / Math.sqrt(md.omega2), forma, fuerzas, participacion: md.participacion, masaEfectiva: md.masaEfectiva, u, reacciones, esfuerzosBarras, esfuerzosLaminas, equilibrio: eq, cargas: cargasCaso({ F, zF }, u) });
+    modos.push({ omega2: md.omega2, periodo: (2 * Math.PI) / Math.sqrt(md.omega2), forma, fuerzas, participacion: md.participacion, masaEfectiva: md.masaEfectiva, u, reacciones, esfuerzosBarras, esfuerzosLaminas, equilibrio: eq, cargas: cargasCaso({ F, zF, Fapoyos: [0, 0], zFapoyos: [0, 0] }, u) });
   });
   if (modelo.laminas?.length && modos.length) {
     resultantesEnCentroides(

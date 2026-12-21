@@ -4,7 +4,7 @@
  * entrada puede venir de un fichero). Si hay errores, la compilación no sigue.
  */
 import { defectoFamilia, type TipoAccion } from "../combinaciones/generador.ts";
-import { PSI_NOMBRES, type PsiNombrado } from "../combinaciones/psi.ts";
+import { PSI_NOMBRES, psiDe, type PsiNombrado } from "../combinaciones/psi.ts";
 import type { MultiplicadoresLamina } from "../elementos/lamina.ts";
 import { Diagnosticos } from "../motor/diagnosticos.ts";
 import { cotasPlantas } from "./cotas.ts";
@@ -780,6 +780,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
       conPeso.map((c) => c.id),
     );
   validarAcciones(casos, caso, mal);
+  psiConNumeros(casos, diag);
   // IG: una nocional con su inclinación no lleva cargas (las pone el programa) ni el peso propio
   const inclinados = new Set(casos.filter((c) => (c as unknown as { accion?: { inclinacion?: unknown } }).accion?.inclinacion !== undefined).map((c) => c.id));
   for (const c of casos) if (inclinados.has(c.id) && c.pesoPropio === true) mal(c.id, "un caso de la imperfección (con su inclinación) no puede llevar el peso propio");
@@ -1467,6 +1468,41 @@ function solapeMuros(pa: readonly Vec2[], pb: readonly Vec2[], eps: number): num
       r = Math.max(r, Math.min(L, Math.max(c.s, d.s)) - Math.max(0, Math.min(c.s, d.s)));
     }
   return r;
+}
+
+/**
+ * F05: los casos Q sin familia con el mismo ψ por su nombre van juntos en las combinaciones (son partes
+ * de una misma sobrecarga, A2-6); uno con esos mismos ψ escritos con números va aparte, como otra
+ * acción, y la combinación sale menor (en el ensayo de la auditoría, 390 kN en lugar de 435). Si los
+ * dos son la misma sobrecarga, el aviso dice que se escriba por su nombre; si no, no cambia nada.
+ */
+function psiConNumeros(casos: readonly CasoFisico[], diag: Diagnosticos): void {
+  type A = { tipo?: unknown; psi?: unknown; familia?: unknown };
+  const sueltos = casos.filter((c) => {
+    const a = (c as unknown as { accion?: A }).accion;
+    return esObjeto(a) && a.tipo === "Q" && a.familia === undefined;
+  });
+  const porNombre = new Map<PsiNombrado, string[]>();
+  for (const c of sueltos) {
+    const p = (c.accion as A).psi;
+    if (typeof p === "string" && PSI_NOMBRES.includes(p as PsiNombrado)) porNombre.set(p as PsiNombrado, [...(porNombre.get(p as PsiNombrado) ?? []), c.id]);
+  }
+  if (!porNombre.size) return;
+  for (const c of sueltos) {
+    const p = (c.accion as A).psi;
+    if (!esObjeto(p) || !["psi0", "psi1", "psi2"].every((k) => num(p[k]))) continue;
+    const iguales = [...porNombre].filter(([n]) => {
+      const q = psiDe(n);
+      return Math.abs(q.psi0 - (p.psi0 as number)) <= 1e-12 && Math.abs(q.psi1 - (p.psi1 as number)) <= 1e-12 && Math.abs(q.psi2 - (p.psi2 as number)) <= 1e-12;
+    });
+    if (!iguales.length) continue;
+    const dicho = iguales.map(([n, ids]) => `«${n}» (${ids.join(", ")})`).join(" o ");
+    diag.aviso(
+      "caso/psi-con-numeros",
+      `${c.id}: lleva escritos con números los ψ de ${dicho}. Los casos con el mismo ψ por su nombre van juntos en las combinaciones, como partes de una misma sobrecarga; ${c.id} va aparte, como otra acción, y con él la combinación sale menor. Si es la misma sobrecarga, escriba su ψ por su nombre; si es otra acción, está bien.`,
+      [c.id, ...iguales.flatMap(([, ids]) => ids)],
+    );
+  }
 }
 
 const TIPOS_ACCION = ["G", "Q", "S", "W", "T", "E", "A", "N"];

@@ -293,6 +293,7 @@ export function documentoInforme(d: DatosInforme): Bloque[] {
         }),
       });
       if (so.sinCarga.length) parrafo(`Sin carga horizontal (no se amplifican): ${so.sinCarga.join(", ")}.`);
+      if (so.sinMomento?.length) parrafo(`Mueven la estructura sin momento volcador, fuera del método (no se amplifican): ${so.sinMomento.join(", ")}.`);
     }
   }
 

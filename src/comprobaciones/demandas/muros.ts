@@ -28,6 +28,7 @@
 import { conjuntoCombinaciones } from "../../agente/combinaciones.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import type { Consultas, Respuesta } from "../../compilador/consultas.ts";
+import { betaUnoNoVale, motivoBeta } from "../../compilador/segundoOrden.ts";
 import type { Material } from "../../compilador/fisico.ts";
 import type { FranjaMuro, TipoEstacionMuro } from "../../compilador/franjasMuros.ts";
 import type { Diagnostico } from "../../motor/diagnosticos.ts";
@@ -237,9 +238,9 @@ function calcular(q: Consultas, id: string): Respuesta<DemandasMuro> {
   const diagnosticos: Diagnostico[] = [...elu.diagnosticos];
   const so = q.segundoOrden({ situaciones: [...SITUACIONES_ELU] });
   if (!so.valido) return so;
-  const betaUno = !so.diagnosticos.some((d) => d.codigo === "segundo-orden/sin-amplificar");
+  const betaUno = !betaUnoNoVale(so.diagnosticos);
   if (!betaUno)
-    diagnosticos.push({ codigo: "comprobacion/beta-no-vale", severidad: "aviso", mensaje: `El pandeo de los muros va con β = 1 sobre los esfuerzos amplificados por el segundo orden global, y está desactivado con la estructura traslacional: ${id} no se da por comprobado.`, ids: [id] });
+    diagnosticos.push({ codigo: "comprobacion/beta-no-vale", severidad: "aviso", mensaje: `El pandeo de los muros va con β = 1 sobre los esfuerzos amplificados por el segundo orden global, y ${motivoBeta(so.diagnosticos)}: ${id} no se da por comprobado.`, ids: [id] });
 
   // Los tramos de muro entre forjados, de abajo arriba
   const cotas = cotasPlantas(q.fisico.plantas);

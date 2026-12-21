@@ -374,6 +374,13 @@ export interface CargasCaso {
   /** [Σ z·Fx, Σ z·Fy], kN·m: el momento volcador de las fuerzas horizontales respecto a z = 0. */
   zF: [number, number];
   /**
+   * F11: de [ΣFx, ΣFy] y de [Σ z·Fx, Σ z·Fy], la parte de las fuerzas nodales equivalentes que cae en
+   * un GDL coartado (un apoyo): va directa a la reacción y no mueve la estructura, así que el segundo
+   * orden la descuenta. Una fuerza en la base empotrada anulaba la resultante y la hipótesis no se amplificaba.
+   */
+  Fapoyos: [number, number];
+  zFapoyos: [number, number];
+  /**
    * Trabajo P·δ: por cada caso k del modelo (en el orden de `casos`), [Σ_v P_v,k·ux_v, Σ_v P_v,k·uy_v],
    * kN·m, con P_v,k = −Fz_v,k la carga vertical hacia abajo del caso k en el nudo v y u el
    * desplazamiento de este caso (o de este modo): 2 números por caso del modelo.

@@ -200,17 +200,20 @@ export type CabeceraModal = Omit<ResultadoModal, "modos"> & {
 export interface CargasCabecera {
   F: number[];
   zF: number[];
+  Fapoyos: number[];
+  zFapoyos: number[];
   pdelta: number[];
 }
 
-const aCabecera = (c: CargasCaso): CargasCabecera => ({ F: [...c.F], zF: [...c.zF], pdelta: Array.from(c.pdelta) });
+const aCabecera = (c: CargasCaso): CargasCabecera => ({ F: [...c.F], zF: [...c.zF], Fapoyos: [...c.Fapoyos], zFapoyos: [...c.zFapoyos], pdelta: Array.from(c.pdelta) });
 
 /** Las cargas de una cabecera, o null si no tienen el formato (los guardó una versión anterior). */
 function deCabecera(c: unknown): CargasCaso | null {
   if (!c || typeof c !== "object") return null;
   const x = c as Partial<CargasCabecera>;
-  if (!Array.isArray(x.F) || x.F.length !== 3 || !Array.isArray(x.zF) || x.zF.length !== 2 || !Array.isArray(x.pdelta)) return null;
-  return { F: [x.F[0]!, x.F[1]!, x.F[2]!], zF: [x.zF[0]!, x.zF[1]!], pdelta: Float64Array.from(x.pdelta) };
+  const par = (a: unknown): a is [number, number] => Array.isArray(a) && a.length === 2;
+  if (!Array.isArray(x.F) || x.F.length !== 3 || !par(x.zF) || !par(x.Fapoyos) || !par(x.zFapoyos) || !Array.isArray(x.pdelta)) return null;
+  return { F: [x.F[0]!, x.F[1]!, x.F[2]!], zF: [x.zF[0], x.zF[1]], Fapoyos: [x.Fapoyos[0], x.Fapoyos[1]], zFapoyos: [x.zFapoyos[0], x.zFapoyos[1]], pdelta: Float64Array.from(x.pdelta) };
 }
 
 const LITTLE_ENDIAN = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
@@ -288,7 +291,7 @@ export function desempaquetarResultados(cabecera: CabeceraResultados, bytes: Uin
   // SO: la resultante de las cargas y el trabajo P·δ de cada caso y de cada modo
   const cargasCasos = cabecera.casos.map((c) => deCabecera(c.cargas));
   const cargasModos = (cm?.modos ?? []).map((m) => deCabecera(m.cargas));
-  if (cargasCasos.some((c) => c === null) || cargasModos.some((c) => c === null)) return { motivo: "no llevan la resultante de las cargas y el trabajo P·δ de cada caso (los guardó una versión anterior al segundo orden)" };
+  if (cargasCasos.some((c) => c === null) || cargasModos.some((c) => c === null)) return { motivo: "no llevan la resultante de las cargas y el trabajo P·δ de cada caso (los guardó una versión anterior al segundo orden, o a la R6, que separa lo que cae en los apoyos)" };
   const nd3 = 3 * (cm?.diafragmas.length ?? 0);
   const porModo = cm ? 2 * nd3 + porCaso : 0;
   if (bytes.byteLength !== 8 * (porCaso * cabecera.casos.length + porModo * (cm?.modos.length ?? 0))) return { motivo: "resultados.bin no casa con su cabecera" };

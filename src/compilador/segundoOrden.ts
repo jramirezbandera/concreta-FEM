@@ -104,6 +104,12 @@ export interface SegundoOrdenCalculado {
   gravitatorios: number[];
   /** Hipótesis horizontales sin carga horizontal (no se amplifican). */
   sinCarga: string[];
+  /**
+   * F11: hipótesis horizontales que mueven la estructura sin momento volcador (fuerzas que se anulan
+   * a la misma cota): fuera del método del coeficiente de estabilidad global, no se amplifican y lo
+   * dice el aviso `segundo-orden/sin-momento`.
+   */
+  sinMomento: string[];
 }
 
 /**
@@ -120,6 +126,7 @@ export function calcularSegundoOrden(casosLogicos: readonly CasoFisico[], modelo
   casosLogicos.forEach((c, k) => (esHipotesisHorizontal(c) ? indicesH : gravitatorios).push(k));
   const horizontales: HipotesisHorizontal[] = [];
   const sinCarga: string[] = [];
+  const sinMomento: string[] = [];
   const nl = casosLogicos.length;
   // A2-4: los nudos por niveles (cota), de abajo arriba
   const porNivel = new Map<number, number[]>();
@@ -143,37 +150,55 @@ export function calcularSegundoOrden(casosLogicos: readonly CasoFisico[], modelo
     for (let i = 0; i < niveles.length && maximo[i]! <= tope; i++) r = Math.max(r, niveles[i]!);
     return r;
   };
+  // F11: las fuerzas sin lo que cae en los apoyos (va directo a la reacción y no mueve la estructura:
+  // una fuerza en la base empotrada que anulaba la resultante dejaba la hipótesis sin amplificar)
+  const Fh = (b: number, i: 0 | 1) => casos[b]!.cargas.F[i] - casos[b]!.cargas.Fapoyos[i];
+  const zFh = (b: number, i: 0 | 1) => casos[b]!.cargas.zF[i] - casos[b]!.cargas.zFapoyos[i];
+  /** F11: si la hipótesis de factores f mueve la estructura (algún trabajo P·δ con un caso gravitatorio). */
+  const mueve = (f: ArrayLike<number>): boolean =>
+    gravitatorios.some((kg) => {
+      const lg = sup.logicos[kg]!;
+      if (lg.espectral) return false;
+      return [0, 1].some((i) => Math.abs(sup.valor(f, (b) => casos[b]!.cargas.pdelta[2 * lg.base + i]!, true)) > 0);
+    });
   for (const k of indicesH) {
     const c = casosLogicos[k]!;
     const f = sup.factoresCaso(k);
-    const Fx = sup.valor(f, (b) => casos[b]!.cargas.F[0]);
-    const Fy = sup.valor(f, (b) => casos[b]!.cargas.F[1]);
+    const sinAmplificar = () => (mueve(f) ? sinMomento : sinCarga).push(c.id);
+    const Fx = sup.valor(f, (b) => Fh(b, 0));
+    const Fy = sup.valor(f, (b) => Fh(b, 1));
     // La dirección: la de la resultante horizontal (A2-22: un viento a 45° declarado «X» contaba sólo su
     // componente en X, y uno sólo en Y declarado «X» no se amplificaba). La declarada, sólo en un caso
-    // del sismo, cuya resultante combinada no tiene signo
+    // del sismo, cuya resultante combinada no tiene signo. Sin resultante (F11: un par de fuerzas), la
+    // del momento volcador
     let e: [number, number];
     const n = Math.hypot(Fx, Fy);
     if (sup.logicos[k]!.espectral && (c.accion?.direccion === "X" || c.accion?.direccion === "Y")) e = c.accion.direccion === "X" ? [1, 0] : [0, 1];
+    else if (n > 0) e = [Fx / n, Fy / n];
     else {
-      if (!(n > 0)) {
-        sinCarga.push(c.id);
+      const mx = sup.valor(f, (b) => zFh(b, 0));
+      const my = sup.valor(f, (b) => zFh(b, 1));
+      const m = Math.hypot(mx, my);
+      if (!(m > 0)) {
+        sinAmplificar();
         continue;
       }
-      e = [Fx / n, Fy / n];
+      e = [mx / m, my / m];
     }
-    let V = sup.valor(f, (b) => e[0] * casos[b]!.cargas.F[0] + e[1] * casos[b]!.cargas.F[1]);
+    let V = sup.valor(f, (b) => e[0] * Fh(b, 0) + e[1] * Fh(b, 1));
     // A2-4: desde el nivel sin desplazamientos de esta hipótesis (con un sótano sujeto en horizontal,
     // su techo: medido desde la base de sus muros, Q salía ×0,61 con viento y ×0,64 con sismo)
     const zh = z0De(f, e);
     // El momento respecto a z0 de cada caso base, y luego combinado: con el sismo la combinación de los
     // modos no es lineal, y combinar Σ z·F y ΣF por separado hacía depender M_H del origen de cotas (A2-5)
-    let MH = sup.valor(f, (b) => e[0] * (casos[b]!.cargas.zF[0] - zh * casos[b]!.cargas.F[0]) + e[1] * (casos[b]!.cargas.zF[1] - zh * casos[b]!.cargas.F[1]));
-    if (!(Math.abs(V) > 0) || !(Math.abs(MH) > 0)) {
-      sinCarga.push(c.id);
+    let MH = sup.valor(f, (b) => e[0] * (zFh(b, 0) - zh * Fh(b, 0)) + e[1] * (zFh(b, 1) - zh * Fh(b, 1)));
+    if (!(Math.abs(MH) > 0)) {
+      sinAmplificar();
       continue;
     }
-    // El sentido de e: el del cortante en la base (cambiar e de signo cambia el de todo lo lineal en e)
-    const signo = V < 0 ? -1 : 1;
+    // El sentido de e: el del cortante en la base (cambiar e de signo cambia el de todo lo lineal en e);
+    // sin cortante (F11: un par), el del momento volcador
+    const signo = V < 0 || (!(Math.abs(V) > 0) && MH < 0) ? -1 : 1;
     if (signo < 0) e = [-e[0], -e[1]];
     V *= signo;
     MH *= signo;
@@ -190,7 +215,7 @@ export function calcularSegundoOrden(casosLogicos: readonly CasoFisico[], modelo
     }
     horizontales.push({ caso: c.id, indice: k, direccion: e, V, MH, z0: zh, MPdelta, C });
   }
-  return { opciones, z0, horizontales, gravitatorios, sinCarga };
+  return { opciones, z0, horizontales, gravitatorios, sinCarga, sinMomento };
 }
 
 export interface CoeficienteHipotesis {
@@ -259,8 +284,31 @@ const coma = (v: number, d = 2) => v.toFixed(d).replace(".", ",");
  * Los diagnósticos del segundo orden sobre un conjunto de combinaciones (§7.3 del plan): inestable
  * (error), fuera del método (aviso), traslacional (info) y, desactivado, el recordatorio de β > 1.
  */
+/**
+ * Los diagnósticos con los que β = 1 sobre los esfuerzos de las combinaciones no vale: el segundo
+ * orden desactivado con la estructura traslacional, o una hipótesis que la mueve sin momento volcador
+ * (F11), que no se amplifica.
+ */
+export function betaUnoNoVale(diagnosticos: readonly Diagnostico[]): Diagnostico | undefined {
+  return diagnosticos.find((d) => d.codigo === "segundo-orden/sin-amplificar" || d.codigo === "segundo-orden/sin-momento");
+}
+
+/** Por qué β = 1 no vale, para el aviso de la comprobación (tras «… y »). */
+export function motivoBeta(diagnosticos: readonly Diagnostico[]): string {
+  const d = diagnosticos.find((x) => x.codigo === "segundo-orden/sin-momento");
+  if (d) return `${(d.ids ?? []).join(", ")} ${(d.ids?.length ?? 0) > 1 ? "mueven" : "mueve"} la estructura sin momento volcador y no se amplifica`;
+  return "está desactivado con la estructura traslacional";
+}
+
 export function diagnosticosSegundoOrden(so: SegundoOrdenCalculado, combinaciones: readonly Combinacion[]): Diagnostico[] {
   const d: Diagnostico[] = [];
+  if (so.sinMomento.length)
+    d.push({
+      codigo: "segundo-orden/sin-momento",
+      severidad: "aviso",
+      mensaje: `${so.sinMomento.join(", ")} ${so.sinMomento.length > 1 ? "mueven" : "mueve"} la estructura en horizontal sin momento volcador respecto a su base (sus fuerzas se anulan): queda fuera del método del coeficiente de estabilidad global y no se amplifica por el segundo orden. Los pilares no se dan por comprobados con β = 1.`,
+      ids: [...so.sinMomento],
+    });
   const m = maximos(so, combinaciones);
   if (!m.length) return d;
   const peor = m.reduce((a, b) => (b.Q > a.Q ? b : a));

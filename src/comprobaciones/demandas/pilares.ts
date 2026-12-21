@@ -21,6 +21,7 @@
 import { conjuntoCombinaciones } from "../../agente/combinaciones.ts";
 import { ternasPesimas } from "../../agente/consultas.ts";
 import type { Consultas, Respuesta } from "../../compilador/consultas.ts";
+import { betaUnoNoVale, motivoBeta } from "../../compilador/segundoOrden.ts";
 import type { Material, Seccion } from "../../compilador/fisico.ts";
 import type { Situacion } from "../../combinaciones/generador.ts";
 import type { Diagnostico } from "../../motor/diagnosticos.ts";
@@ -128,12 +129,12 @@ function calcularDemandasPilar(q: Consultas, id: string, situaciones: readonly S
   const diagnosticos: Diagnostico[] = [...tr.diagnosticos, ...cj.diagnosticos];
   const so = q.segundoOrden({ situaciones: [...situaciones] });
   if (!so.valido) return so;
-  const sinAmplificar = so.diagnosticos.find((d) => d.codigo === "segundo-orden/sin-amplificar");
+  const sinAmplificar = betaUnoNoVale(so.diagnosticos);
   if (sinAmplificar)
     diagnosticos.push({
       codigo: "comprobacion/beta-no-vale",
       severidad: "aviso",
-      mensaje: `Los pilares se comprueban con β = 1 sobre los esfuerzos amplificados por el segundo orden global, y está desactivado con la estructura traslacional: ${id} no se da por comprobado.`,
+      mensaje: `Los pilares se comprueban con β = 1 sobre los esfuerzos amplificados por el segundo orden global, y ${motivoBeta(so.diagnosticos)}: ${id} no se da por comprobado.`,
       ids: [id],
     });
   const { nombres, factores } = cj.valor;
