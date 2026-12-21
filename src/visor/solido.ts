@@ -45,7 +45,7 @@
 import { contornoDibujo, geometriaZapata, idZapata } from "../editor/zapatas.ts";
 import type { VigaCimentacion, Zapata, ZapataCombinada } from "../comprobaciones/armado.ts";
 import { geometriaCombinada, idCombinada } from "../editor/combinadas.ts";
-import { CANTO_PROVISIONAL as CANTO_PROVISIONAL_CORRIDA, contornoCorrida, idZapataCorrida, muroCimentado, type ZapataCorrida } from "../editor/zapatasCorridas.ts";
+import { CANTO_PROVISIONAL as CANTO_PROVISIONAL_CORRIDA, contornoCorrida, cortesCorridas, idZapataCorrida, muroCimentado, type ZapataCorrida } from "../editor/zapatasCorridas.ts";
 import { CANTO_PROVISIONAL, idVigaCimentacion, vigasCimentacionDibujo } from "../editor/vigasCimentacion.ts";
 import { resolverAbacos, reticulaCasetones } from "../compilador/abacos.ts";
 import { ejesBarra, puntosBarra } from "../compilador/barras.ts";
@@ -1464,14 +1464,16 @@ export function piezasZapatas(f: ModeloFisico, zapatas: Readonly<Record<string, 
   // MU5: las zapatas corridas, bajo la base de su muro, de una pieza (`<muro>/ZK`) y unidas en los quiebros
   // del muro (`plantaCorrida`): las caras de arriba y de abajo, la de cada tramo a inglete y las cuñas de los
   // quiebros cerrados (en un mismo plano: no se ven sus juntas); las de los lados, sólo por el contorno.
-  // Sin medidas, con los vuelos y el canto provisionales del dibujo
+  // Sin medidas, con los vuelos y el canto provisionales del dibujo. En la junta con otro muro (§15), cortada
+  // como se hormigona: de una pieza con la del otro
+  const juntas = cortesCorridas(f, corridas);
   for (const id of Object.keys(corridas ?? {}).sort()) {
     const z = corridas![id]!;
     const w = (f.muros ?? []).find((m) => m.id === id);
     const k = w ? indice.get(w.desde) : undefined;
     const z1 = k === undefined ? null : (cotas[k] ?? null);
     if (!w || k === undefined || z1 === null || !muroCimentado(f, w)) continue;
-    const c = contornoCorrida(w, z);
+    const c = contornoCorrida(w, z, juntas.get(id));
     const z0 = z1 - (z.h ?? CANTO_PROVISIONAL_CORRIDA);
     const caras: Cara[] = [];
     const conSigno = (a: readonly Vec2[]) => a.reduce((s, p, i) => s + p[0] * a[(i + 1) % a.length]![1] - a[(i + 1) % a.length]![0] * p[1], 0);

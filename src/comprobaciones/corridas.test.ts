@@ -10,6 +10,9 @@
  *   que llega a los apoyos del muro, también con un pilar que arranca en él (que no lleva aislada).
  * - La medianera: el reparto uniforme pide el armado del muro y un forjado que lo sujete; con
  *   centradoras, la estática a mano, y lo que descargan llega a la zapata del pilar interior.
+ * - La esquina como una pieza (§14), frente a un muro en L a 90° del oráculo (la zapata, unión de dos
+ *   rectángulos, y el área equivalente por inclusión-exclusión), y en una medianera en L calculada.
+ * - La junta de dos muros (§15): la te frente al oráculo, y la esquina de dos muros como la de un muro en L.
  * - Lo propuesto cumple y con 5 cm menos de vuelo no.
  * - El dato: sus errores, y que sigue al muro y al pilar renombrados.
  */
@@ -19,13 +22,16 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { comprobarArmado, seguirMuros, seguirZapatas } from "../agente/armaduraBase.ts";
 import type { Situacion } from "../combinaciones/generador.ts";
 import { iniciarNucleo } from "../nucleo/index.ts";
-import { consultasCorrida, MEDIANERA, medianera, MURO_SUELTO, muroConPilar, muroSuelto, NUCLEO_U, nucleoU, OBRA_CORRIDA, PILAR_EN_MURO } from "../../validacion/mu/modelosCorrida.ts";
+import { consultasCorrida, MEDIANERA, medianera, medianeraDosMuros, medianeraEnT, MURO_SUELTO, muroConPilar, muroSuelto, NUCLEO_U, nucleoU, OBRA_CORRIDA, PILAR_EN_MURO } from "../../validacion/mu/modelosCorrida.ts";
+import { medianeraEsquina } from "../../validacion/mu/congelarCorridas.ts";
 import { corridaCompleta, erroresZapataCorrida, vuelosDeTramo, type CorridaCompleta, type ZapataCorrida } from "./armadoCorridas.ts";
 import type { ArmadoMuro } from "./armadoMuros.ts";
 import { capacidadFranja } from "./comprobar/muros.ts";
 import { datosZapata } from "./comprobar/zapatas.ts";
 import { geometriaComun, resultanteComun } from "./corridaComun.ts";
 import { arranqueDeMuro, comprobarCorrida, demandasCorrida, integralPresion, presionCorrida, seccionCorrida, type ComprobacionCorrida, type DemandasCorrida, type EntornoCorrida } from "./corridas.ts";
+import { areaEquivalente, bloquesEsquina } from "./esquinasCorrida.ts";
+import { bloqueJunta, contactosMuros } from "./juntasMuros.ts";
 import { comprobarZapatas } from "./zapatas.ts";
 
 const RAIZ = join(import.meta.dirname, "..", "..");
@@ -116,7 +122,89 @@ interface ComunOraculo {
   interior_masa?: number;
 }
 
-const { casos, solidos, comunes } = JSON.parse(readFileSync(join(RAIZ, "validacion", "mu", "oraculo-corrida.json"), "utf8")) as { casos: CasoOraculo[]; solidos: SolidoOraculo[]; comunes: ComunOraculo[] };
+interface EsquinaOraculo {
+  id: string;
+  t: number;
+  vi: number;
+  vd: number;
+  h: number;
+  qa: number;
+  qc: number;
+  ma: number;
+  mc: number;
+  ha: number;
+  hc: number;
+  modo: "lineal" | "uniforme";
+  tension: number;
+  gamma: number;
+  tierras: [number, number];
+  giro: 1 | -1;
+  La: number;
+  Lc: number;
+  la: number;
+  lc: number;
+  A: number;
+  W: number;
+  qb: number;
+  ventana: number;
+}
+
+interface TeOraculo {
+  id: string;
+  tA: number;
+  viA: number;
+  vdA: number;
+  tB: number;
+  viB: number;
+  vdB: number;
+  h: number;
+  qa: number;
+  qb: number;
+  ma: number;
+  mb: number;
+  ha: number;
+  hb: number;
+  modo: "lineal" | "uniforme";
+  tension: number;
+  gamma: number;
+  tierrasA: [number, number];
+  tierrasB: [number, number];
+  LA1: number;
+  LA2: number;
+  LB: number;
+  brazoA: [number, number];
+  brazoB: [number, number];
+  A: number;
+  qb_bloque: number;
+}
+
+const { casos, solidos, comunes, esquinas, tes } = JSON.parse(readFileSync(join(RAIZ, "validacion", "mu", "oraculo-corrida.json"), "utf8")) as { casos: CasoOraculo[]; solidos: SolidoOraculo[]; comunes: ComunOraculo[]; esquinas: EsquinaOraculo[]; tes: TeOraculo[] };
+
+/** Unas demandas de mentira de un muro recto: ventanas de 1 m cada 0,25 m, con las cargas por metro uniformes. */
+function muroUniforme(muro: string, t: number, A: [number, number], u: [number, number], L: number, q: number, m: number, H: number): DemandasCorrida {
+  const porMetro = Float64Array.of(q, m, H);
+  const ventanas = Array.from({ length: Math.round((L - 1) / 0.25) + 1 }, (_, k) => ({ desde: 0.25 * k, hasta: 0.25 * k + 1, porCaso: porMetro }));
+  const largo = (a: number, b: number) => Math.max(0, Math.min(b, L) - Math.max(a, 0));
+  const comb = (id: string, situacion: Situacion) => ({ id, situacion, factores: Float64Array.of(1) });
+  return {
+    muro,
+    planta: "P0",
+    espesor: t,
+    material: { id: "HA", tipo: "hormigon", fck: 25 },
+    z: 0,
+    tramos: [{ tramo: 0, s0: 0, largo: L, A, u, valido: true, ventanas, entre: (a: number, b: number) => porMetro.map((x) => x * largo(a, b)), entreConPlano: (a: number, b: number) => Float64Array.of(q * largo(a, b), m * largo(a, b), H * largo(a, b), 0), entero: Float64Array.of(q * L, m * L, H * L, 0, 0), huecos: [], alturaSujeta: 3 }],
+    pilares: [],
+    geo: [comb("G", "GEO")],
+    elu: [comb("E", "ELU-PT")],
+    cp: [],
+    cargas: (v, h, cs) => cs.map((x) => ({ comb: x.id, situacion: x.situacion, N: v[0]!, M: v[1]! + h * v[2]!, H: v[2]! })),
+    enteras: (v, h, cs) => cs.map((x) => ({ comb: x.id, situacion: x.situacion, N: v[0]!, M: v[1]! + h * v[2]!, H: v[2]!, ML: v[3]! })),
+    partes: (v, _n, cs) => cs.map((x) => ({ comb: x.id, situacion: x.situacion, estatica: Array.from(v), sismo: null })),
+    escalar: (v, cs) => cs.map((x) => ({ comb: x.id, situacion: x.situacion, valores: [v[0]!] })),
+    bloques: (v, cs) => cs.map((x) => ({ comb: x.id, situacion: x.situacion, N: v[0]!, Mx: v[1]!, My: v[2]! })),
+    nb: 1,
+  };
+}
 
 const ARMADO_MURO: ArmadoMuro = { vertical: { izquierda: { diametro: 16, separacion: 150 }, derecha: { diametro: 12, separacion: 200 } }, horizontal: { izquierda: { diametro: 10, separacion: 200 }, derecha: { diametro: 10, separacion: 200 } } };
 
@@ -130,7 +218,7 @@ function sintetica(c: CasoOraculo): DemandasCorrida {
     espesor: c.t,
     material: { id: "HA", tipo: "hormigon", fck: c.fck },
     z: 0,
-    tramos: [{ tramo: 0, s0: 0, largo: 1, A: [0, 0], u: [1, 0], valido: true, ventanas: [{ desde: 0, hasta: 1, porCaso }], entre: () => porCaso, entero: Float64Array.of(porCaso[0]!, porCaso[1]!, porCaso[2]!, 0, 0), huecos: [], alturaSujeta: c.Hs ?? null }],
+    tramos: [{ tramo: 0, s0: 0, largo: 1, A: [0, 0], u: [1, 0], valido: true, ventanas: [{ desde: 0, hasta: 1, porCaso }], entre: () => porCaso, entreConPlano: () => Float64Array.of(porCaso[0]!, porCaso[1]!, porCaso[2]!, 0), entero: Float64Array.of(porCaso[0]!, porCaso[1]!, porCaso[2]!, 0, 0), huecos: [], alturaSujeta: c.Hs ?? null }],
     pilares: [],
     geo: [comb("GEO-1", "GEO")],
     elu: [comb("ELU-1", "ELU-PT")],
@@ -139,6 +227,7 @@ function sintetica(c: CasoOraculo): DemandasCorrida {
     enteras: (v, h, cs) => cs.map((x) => ({ comb: x.id, situacion: x.situacion, N: v[0]!, M: v[1]! + h * v[2]!, H: v[2]!, ML: v[3]! })),
     partes: (v, _n, cs) => cs.map((x) => ({ comb: x.id, situacion: x.situacion, estatica: Array.from(v), sismo: null })),
     escalar: (v, cs) => cs.map((x) => ({ comb: x.id, situacion: x.situacion, valores: [v[0]!] })),
+    bloques: (v, cs) => cs.map((x) => ({ comb: x.id, situacion: x.situacion, N: v[0]!, Mx: v[1]!, My: v[2]! })),
     nb: 1,
   };
 }
@@ -226,7 +315,7 @@ describe("MU4: frente al oráculo independiente", () => {
         espesor: o.t,
         material: { id: "HA", tipo: "hormigon", fck: 25 },
         z: 0,
-        tramos: [{ tramo: 0, s0: 0, largo: o.L, A: [0, 0], u: [1, 0], valido: true, ventanas: [{ desde: 0, hasta: 1, porCaso: tira }], entre: () => tira, entero: Float64Array.of(o.N, o.MT, 0, o.ML, 0), huecos: [], alturaSujeta: null }],
+        tramos: [{ tramo: 0, s0: 0, largo: o.L, A: [0, 0], u: [1, 0], valido: true, ventanas: [{ desde: 0, hasta: 1, porCaso: tira }], entre: () => tira, entreConPlano: () => Float64Array.of(-1, 0, 0, 0), entero: Float64Array.of(o.N, o.MT, 0, o.ML, 0), huecos: [], alturaSujeta: null }],
         pilares: [],
         geo: [comb("G", o.sismo ? "GEO-SIS" : "GEO")],
         elu: [comb("E", o.sismo ? "ELU-SIS" : "ELU-PT")],
@@ -235,6 +324,7 @@ describe("MU4: frente al oráculo independiente", () => {
         enteras: (v, h, cs) => cs.map((x) => ({ comb: x.id, situacion: x.situacion, N: v[0]!, M: v[1]! + h * v[2]!, H: v[2]!, ML: v[3]! })),
         partes: (v, _n, cs) => cs.map((x) => ({ comb: x.id, situacion: x.situacion, estatica: Array.from(v), sismo: null })),
         escalar: (v, cs) => cs.map((x) => ({ comb: x.id, situacion: x.situacion, valores: [v[0]!] })),
+        bloques: () => [],
         nb: 1,
       };
       const z: CorridaCompleta = { vueloIzquierda: o.v, vueloDerecha: o.v, h: o.h, tierras: o.tierras, inferior: { transversal: { diametro: 12, separacion: 200 }, longitudinal: { diametro: 12, separacion: 200 } } };
@@ -274,7 +364,7 @@ describe("MU4: frente al oráculo independiente", () => {
         espesor: o.t,
         material: { id: "HA", tipo: "hormigon", fck: 25 },
         z: 0,
-        tramos: o.tramos.map(([ax, ay, ux, uy, L, N, M, H, ML, HL], i) => ({ tramo: i, s0: 0, largo: L, A: [ax, ay] as [number, number], u: [ux, uy] as [number, number], valido: true, ventanas: [], entre: () => new Float64Array(3), entero: Float64Array.of(N, M, H, ML, HL), huecos: [], alturaSujeta: null })),
+        tramos: o.tramos.map(([ax, ay, ux, uy, L, N, M, H, ML, HL], i) => ({ tramo: i, s0: 0, largo: L, A: [ax, ay] as [number, number], u: [ux, uy] as [number, number], valido: true, ventanas: [], entre: () => new Float64Array(3), entreConPlano: () => new Float64Array(4), entero: Float64Array.of(N, M, H, ML, HL), huecos: [], alturaSujeta: null })),
         pilares: [],
         geo: [comb("G", o.sismo ? "GEO-SIS" : "GEO")],
         elu: [comb("E", o.sismo ? "ELU-SIS" : "ELU-PT")],
@@ -283,6 +373,7 @@ describe("MU4: frente al oráculo independiente", () => {
         enteras: () => [],
         partes: (v, _n, cs) => cs.map((x) => ({ comb: x.id, situacion: x.situacion, estatica: Array.from(v), sismo: null })),
         escalar: () => [],
+        bloques: () => [],
         nb: 1,
       };
       const g = geometriaComun(D, o.vuelo)!;
@@ -317,6 +408,105 @@ describe("MU4: frente al oráculo independiente", () => {
     expect(erroresZapataCorrida({ comun: { vuelo: 0.5 }, lindero: "izquierda" })).toHaveLength(1);
     expect(erroresZapataCorrida({ superior: { diametro: 12, separacion: 200 } })).toHaveLength(1);
     expect(erroresZapataCorrida({ comun: { vuelo: 0.5 }, h: 0.6, superior: { diametro: 12, separacion: 200 } })).toEqual([]);
+  });
+
+  it("la esquina como una pieza (§14): los brazos, el área, el peso y la presión del bloque, frente al muro en L del oráculo", () => {
+    for (const o of esquinas) {
+      // Ventanas de 1 m cada 0,25 m, con las cargas por metro de cada tramo, uniformes
+      const tramo = (i: number, s0: number, L: number, A: [number, number], u: [number, number], q: number, m: number, H: number) => {
+        const porMetro = Float64Array.of(q, m, H);
+        const ventanas = Array.from({ length: Math.round((L - 1) / 0.25) + 1 }, (_, k) => ({ desde: s0 + 0.25 * k, hasta: s0 + 0.25 * k + 1, porCaso: porMetro }));
+        const largo = (a: number, b: number) => Math.max(0, Math.min(b, s0 + L) - Math.max(a, s0));
+        return { tramo: i, s0, largo: L, A, u, valido: true, ventanas, entre: (a: number, b: number) => porMetro.map((x) => x * largo(a, b)), entreConPlano: (a: number, b: number) => Float64Array.of(q * largo(a, b), m * largo(a, b), H * largo(a, b), 0), entero: Float64Array.of(q * L, m * L, H * L, 0, 0), huecos: [], alturaSujeta: 3 };
+      };
+      const comb = (id: string, situacion: Situacion) => ({ id, situacion, factores: Float64Array.of(1) });
+      const D: DemandasCorrida = {
+        muro: "W",
+        planta: "P0",
+        espesor: o.t,
+        material: { id: "HA", tipo: "hormigon", fck: 25 },
+        z: 0,
+        tramos: [tramo(0, 0, o.La, [-o.La, 0], [1, 0], o.qa, o.ma, o.ha), tramo(1, o.La, o.Lc, [0, 0], [0, o.giro], o.qc, o.mc, o.hc)],
+        pilares: [],
+        geo: [comb("G", "GEO")],
+        elu: [comb("E", "ELU-PT")],
+        cp: [],
+        cargas: (v, h, cs) => cs.map((x) => ({ comb: x.id, situacion: x.situacion, N: v[0]!, M: v[1]! + h * v[2]!, H: v[2]! })),
+        enteras: (v, h, cs) => cs.map((x) => ({ comb: x.id, situacion: x.situacion, N: v[0]!, M: v[1]! + h * v[2]!, H: v[2]!, ML: v[3]! })),
+        partes: (v, _n, cs) => cs.map((x) => ({ comb: x.id, situacion: x.situacion, estatica: Array.from(v), sismo: null })),
+        escalar: (v, cs) => cs.map((x) => ({ comb: x.id, situacion: x.situacion, valores: [v[0]!] })),
+        bloques: (v, cs) => cs.map((x) => ({ comb: x.id, situacion: x.situacion, N: v[0]!, Mx: v[1]!, My: v[2]! })),
+        nb: 1,
+      };
+      const [b] = bloquesEsquina(D.tramos, o.t, [[o.vi, o.vd], [o.vi, o.vd]]);
+      expect(b!.valido, o.id).toBe(true);
+      expect(b!.brazoA[1] - b!.brazoA[0], o.id).toBeCloseTo(o.la, 12);
+      expect(b!.brazoC[1] - b!.brazoC[0], o.id).toBeCloseTo(o.lc, 12);
+      expect(b!.A, o.id).toBeCloseTo(o.A, 12);
+      const z: CorridaCompleta = { vueloIzquierda: o.vi, vueloDerecha: o.vd, h: o.h, reparto: o.modo, tierras: { izquierda: o.tierras[0], derecha: o.tierras[1] }, inferior: { transversal: { diametro: 12, separacion: 200 }, longitudinal: { diametro: 12, separacion: 200 } } };
+      const d = datosZapata(25, {}, { tensionAdmisible: o.tension, pesoEspecifico: o.gamma }, 0);
+      const r = comprobarCorrida(D, z, d, { punto: () => [0, 0], arranque: () => null }, { soloTerreno: true });
+      expect(fila(r, "T1-T2:presion")!.aprovechamiento * o.tension, o.id).toBeCloseTo(o.qb, 8);
+      // Las ventanas que no llegan a la junta, por metro como siempre: en las medianeras, del lado inseguro frente a la esquina
+      if (o.modo === "uniforme") {
+        expect(fila(r, "T1:presion")!.aprovechamiento * o.tension, o.id).toBeCloseTo(o.ventana, 8);
+        expect(o.qb / o.ventana, o.id).toBeGreaterThan(1.25);
+      }
+    }
+  });
+
+  it("la junta en T de dos muros (§15): los brazos, el área y la presión del bloque, frente al oráculo; los dos muros dan la misma", () => {
+    for (const o of tes) {
+      const DA = muroUniforme("A", o.tA, [-o.LA1, 0], [1, 0], o.LA1 + o.LA2, o.qa, o.ma, o.ha);
+      const DB = muroUniforme("B", o.tB, [0, 0], [0, 1], o.LB, o.qb, o.mb, o.hb);
+      const ejes = [
+        { id: "A", puntos: [[-o.LA1, 0], [o.LA2, 0]] as [number, number][], espesor: o.tA },
+        { id: "B", puntos: [[0, 0], [0, o.LB]] as [number, number][], espesor: o.tB },
+      ];
+      const [c, ...otros] = contactosMuros(ejes);
+      expect(otros, o.id).toHaveLength(0);
+      expect(c!.tipo, o.id).toBe("te");
+      const vA = [[o.viA, o.vdA]] as const;
+      const vB = [[o.viB, o.vdB]] as const;
+      const b = bloqueJunta(c!, [
+        { muro: { ...ejes[0]!, vuelos: vA }, tramos: DA.tramos },
+        { muro: { ...ejes[1]!, vuelos: vB }, tramos: DB.tramos },
+      ])!;
+      expect(b.valido, o.id).toBe(true);
+      expect(b.lados.find((l) => l.muro === "A")!.brazo[0], o.id).toBeCloseTo(o.brazoA[0], 12);
+      expect(b.lados.find((l) => l.muro === "A")!.brazo[1], o.id).toBeCloseTo(o.brazoA[1], 12);
+      expect(b.lados.find((l) => l.muro === "B")!.brazo[1], o.id).toBeCloseTo(o.brazoB[1], 12);
+      expect(b.A, o.id).toBeCloseTo(o.A, 12);
+      const zapata = (vi: number, vd: number, t: [number, number]): CorridaCompleta => ({ vueloIzquierda: vi, vueloDerecha: vd, h: o.h, reparto: o.modo, tierras: { izquierda: t[0], derecha: t[1] }, inferior: { transversal: { diametro: 12, separacion: 200 }, longitudinal: { diametro: 12, separacion: 200 } } });
+      const d = datosZapata(25, {}, { tensionAdmisible: o.tension, pesoEspecifico: o.gamma }, 0);
+      const otro = (D: DemandasCorrida, v: readonly (readonly [number, number])[], t: [number, number]) => ({ D, vuelos: v, h: o.h, tierras: { izquierda: t[0], derecha: t[1] }, modos: [o.modo], centradoras: new Map() });
+      const rA = comprobarCorrida(DA, zapata(o.viA, o.vdA, o.tierrasA), d, { punto: () => [0, 0], arranque: () => null, juntas: [{ contacto: c!, otro: otro(DB, vB, o.tierrasB) }] }, { soloTerreno: true });
+      const rB = comprobarCorrida(DB, zapata(o.viB, o.vdB, o.tierrasB), d, { punto: () => [0, 0], arranque: () => null, juntas: [{ contacto: c!, otro: otro(DA, vA, o.tierrasA) }] }, { soloTerreno: true });
+      expect(fila(rA, "T1-B:presion")!.aprovechamiento * o.tension, o.id).toBeCloseTo(o.qb_bloque, 8);
+      expect(fila(rB, "T1-A:presion")!.aprovechamiento * o.tension, o.id).toBeCloseTo(o.qb_bloque, 8);
+      expect(rA.juntas.map((j) => j.otro), o.id).toEqual(["B"]);
+    }
+  });
+
+  it("la esquina de dos muros (§15) da lo mismo que la de un muro en L (§14)", () => {
+    for (const o of esquinas) {
+      const DA = muroUniforme("A", o.t, [-o.La, 0], [1, 0], o.La, o.qa, o.ma, o.ha);
+      const DC = muroUniforme("C", o.t, [0, 0], [0, o.giro], o.Lc, o.qc, o.mc, o.hc);
+      const ejes = [
+        { id: "A", puntos: [[-o.La, 0], [0, 0]] as [number, number][], espesor: o.t },
+        { id: "C", puntos: [[0, 0], [0, o.giro * o.Lc]] as [number, number][], espesor: o.t },
+      ];
+      const [c] = contactosMuros(ejes);
+      expect(c!.tipo, o.id).toBe("esquina");
+      const v = [[o.vi, o.vd]] as const;
+      const z: CorridaCompleta = { vueloIzquierda: o.vi, vueloDerecha: o.vd, h: o.h, reparto: o.modo, tierras: { izquierda: o.tierras[0], derecha: o.tierras[1] }, inferior: { transversal: { diametro: 12, separacion: 200 }, longitudinal: { diametro: 12, separacion: 200 } } };
+      const d = datosZapata(25, {}, { tensionAdmisible: o.tension, pesoEspecifico: o.gamma }, 0);
+      const otro = (D: DemandasCorrida) => ({ D, vuelos: v, h: o.h, tierras: { izquierda: o.tierras[0], derecha: o.tierras[1] }, modos: [o.modo], centradoras: new Map() });
+      const rA = comprobarCorrida(DA, z, d, { punto: () => [0, 0], arranque: () => null, juntas: [{ contacto: c!, otro: otro(DC) }] }, { soloTerreno: true });
+      const rC = comprobarCorrida(DC, z, d, { punto: () => [0, 0], arranque: () => null, juntas: [{ contacto: c!, otro: otro(DA) }] }, { soloTerreno: true });
+      expect(fila(rA, "T1-C:presion")!.aprovechamiento * o.tension, o.id).toBeCloseTo(o.qb, 8);
+      expect(fila(rC, "T1-A:presion")!.aprovechamiento * o.tension, o.id).toBeCloseTo(o.qb, 8);
+    }
   });
 
   it("la presión de cálculo equilibra N y M, y despega lo que dice el oráculo", () => {
@@ -577,6 +767,102 @@ describe("MU4: comprobar y proponer en un modelo", () => {
     expect(lin.cumple).toBe(true);
     expect(lin.tramos![0]!.modo).toBe("lineal");
     expect(lin.zapata!.vueloDerecha!).toBeGreaterThan(uni.zapata!.vueloDerecha!);
+  });
+});
+
+describe("§14: la esquina como una pieza, en un modelo", () => {
+  const corrida = (c: { valido: boolean }, muro = "M") => (c as unknown as { valor: { corridas: import("./corridas.ts").CorridaComprobada[] } }).valor.corridas.find((z) => z.muro === muro)!;
+
+  it("dos medianeras en L con una carga en el vértice: la esquina manda, sus ventanas no se miran solas, y con 5 cm menos de vuelo no cumple", () => {
+    const Q = consultasCorrida(medianeraEsquina());
+    const z = corrida(comprobarZapatas(Q, undefined, OBRA_CORRIDA, { proponer: true, corridas: { M: { lindero: "derecha", reparto: "lineal" } }, filas: true }));
+    expect(z.cumple).toBe(true);
+    expect(z.manda!.id).toBe("T1-T2:presion");
+    const p = z.zapata!;
+    expect(p.vueloDerecha).toBe(0);
+    // El bloque: los brazos que alcanza la junta, y ninguna ventana de ellos con su presión sola
+    const rd = demandasCorrida(Q, "M");
+    if (!rd.valido) throw new Error("sin demandas");
+    const D = rd.valor;
+    const [b] = bloquesEsquina(D.tramos, D.espesor, D.tramos.map((t) => [vuelosDeTramo(p, t.tramo).izquierda!, 0] as const));
+    expect([b!.a, b!.c]).toEqual([0, 1]);
+    // Su área, la de la L de verdad: los dos brazos por su ancho, menos el cuadrado de dentro, más el de fuera
+    const [dL, dR] = [MEDIANERA.t / 2 + p.vueloIzquierda!, MEDIANERA.t / 2];
+    const [la, lc] = [b!.brazoA[1] - b!.brazoA[0], b!.brazoC[1] - b!.brazoC[0]];
+    expect(b!.A).toBeCloseTo((la + lc) * (dL + dR) - dL * dL + dR * dR, 9);
+    for (const t of [1, 2]) {
+      const f = z.filas!.find((x) => x.id === `T${t}:presion`)!;
+      const [desde, hasta] = f.descripcion.match(/de ([\d,]+) a ([\d,]+) m/)!.slice(1).map((x) => Number(x.replace(",", ".")));
+      if (t === 1) expect(hasta!).toBeLessThanOrEqual(b!.brazoA[0] + 1 - 1e-9 + 1e-6);
+      else expect(desde!).toBeGreaterThanOrEqual(b!.brazoC[1] - 1 - 1e-6);
+    }
+    // Con 5 cm menos de vuelo, la esquina no cumple y las ventanas, sí
+    const menos = corrida(comprobarZapatas(Q, undefined, OBRA_CORRIDA, { corridas: { M: { ...p, vueloIzquierda: Math.round((p.vueloIzquierda! - 0.05) * 100) / 100 } }, filas: true }));
+    expect(menos.filas!.find((x) => x.id === "T1-T2:presion")!.estado).toBe("fail");
+    expect(menos.filas!.filter((x) => /^T\d:presion$/.test(x.id)).every((x) => x.estado === "ok")).toBe(true);
+  });
+
+  it("el área equivalente de un rectángulo, en dos piezas: (B − 2eB)·(L − 2eL)", () => {
+    const piezas: [number, number][][] = [[[0, 0], [2, 0], [2, 1.5], [0, 1.5]], [[2, 0], [5, 0], [5, 1.5], [2, 1.5]]];
+    for (const [ex, ey] of [[0, 0], [0.4, -0.2], [-1.1, 0.3], [2.4, 0.7]] as const) expect(areaEquivalente(piezas, [2.5 + ex, 0.75 + ey])).toBeCloseTo(Math.max(0, 5 - 2 * Math.abs(ex)) * Math.max(0, 1.5 - 2 * Math.abs(ey)), 12);
+  });
+});
+
+describe("§15: la junta de dos muros, en un modelo", () => {
+  const corrida = (c: { valido: boolean }, muro: string) => (c as unknown as { valor: { corridas: import("./corridas.ts").CorridaComprobada[] } }).valor.corridas.find((z) => z.muro === muro)!;
+  const filaDe = (z: import("./corridas.ts").CorridaComprobada, id: string) => {
+    const f = z.filas!.find((x) => x.id === id);
+    return f ? { ...f, aprovechamiento: f.aprovechamiento as number } : undefined;
+  };
+  const zapata = (reparto: "lineal" | "uniforme"): ZapataCorrida => ({ lindero: "derecha", vueloIzquierda: 0.8, h: 0.5, reparto, inferior: { transversal: { diametro: 12, separacion: 200 }, longitudinal: { diametro: 12, separacion: 200 } } });
+
+  it("la L dibujada como dos muros da en su junta lo mismo que la esquina del muro en L (§14)", () => {
+    const [Q1, Q2] = [consultasCorrida(medianeraEsquina()), consultasCorrida({ ...medianeraEsquina(), muros: medianeraDosMuros().muros } as ReturnType<typeof medianeraEsquina>)];
+    for (const reparto of ["lineal", "uniforme"] as const) {
+      const uno = corrida(comprobarZapatas(Q1, undefined, OBRA_CORRIDA, { corridas: { M: zapata(reparto) }, filas: true }), "M");
+      const dos = comprobarZapatas(Q2, undefined, OBRA_CORRIDA, { corridas: { M1: zapata(reparto), M2: zapata(reparto) }, filas: true });
+      const esquina = filaDe(uno, "T1-T2:presion")!.aprovechamiento;
+      expect(filaDe(corrida(dos, "M1"), "T1-M2:presion")!.aprovechamiento, reparto).toBeCloseTo(esquina, 9);
+      expect(filaDe(corrida(dos, "M2"), "T1-M1:presion")!.aprovechamiento, reparto).toBeCloseTo(esquina, 9);
+      // Las ventanas que no llegan a la junta, las mismas
+      expect(filaDe(corrida(dos, "M1"), "T1:presion")!.aprovechamiento, reparto).toBeCloseTo(filaDe(uno, "T1:presion")!.aprovechamiento, 9);
+      expect(filaDe(corrida(dos, "M2"), "T1:presion")!.aprovechamiento, reparto).toBeCloseTo(filaDe(uno, "T2:presion")!.aprovechamiento, 9);
+    }
+  });
+
+  it("con una carga en el vértice, la propuesta hace cumplir la junta en los dos muros, y con 5 cm menos de vuelo no cumple", () => {
+    const Q = consultasCorrida({ ...medianeraEsquina(), muros: medianeraDosMuros().muros } as ReturnType<typeof medianeraEsquina>);
+    const r = comprobarZapatas(Q, undefined, OBRA_CORRIDA, { proponer: true, corridas: { M1: { lindero: "derecha", reparto: "lineal" }, M2: { lindero: "derecha", reparto: "lineal" } }, filas: true });
+    const [z1, z2] = [corrida(r, "M1"), corrida(r, "M2")];
+    expect(z1.cumple && z2.cumple).toBe(true);
+    const u = filaDe(z1, "T1-M2:presion")!.aprovechamiento;
+    expect(filaDe(z2, "T1-M1:presion")!.aprovechamiento).toBeCloseTo(u, 12);
+    expect(z1.manda!.id).toBe("T1-M2:presion");
+    const menos = (x: ZapataCorrida): ZapataCorrida => ({ ...x, vueloIzquierda: x.vueloIzquierda! - 0.05 });
+    const otra = comprobarZapatas(Q, undefined, OBRA_CORRIDA, { corridas: { M1: menos(z1.zapata!), M2: menos(z2.zapata!) }, filas: true });
+    expect(filaDe(corrida(otra, "M1"), "T1-M2:presion")!.estado).toBe("fail");
+    expect(corrida(otra, "M1").cumple).toBe(false);
+  });
+
+  it("una T: la junta en los dos muros, la misma; y sin la zapata del otro, no se mira", () => {
+    const Q = consultasCorrida(medianeraEnT());
+    const r = comprobarZapatas(Q, undefined, OBRA_CORRIDA, { proponer: true, corridas: { M: { lindero: "izquierda", reparto: "lineal" } }, filas: true });
+    const [zm, zt] = [corrida(r, "M"), corrida(r, "MT")];
+    expect(zm.cumple && zt.cumple).toBe(true);
+    expect(filaDe(zm, "T1-MT:presion")!.aprovechamiento).toBeCloseTo(filaDe(zt, "T1-M:presion")!.aprovechamiento, 12);
+    const sola = corrida(comprobarZapatas(Q, undefined, OBRA_CORRIDA, { corridas: { M: zm.zapata! }, filas: true }), "M");
+    expect(filaDe(sola, "T1-MT:presion")).toBeUndefined();
+  });
+
+  it("dos muros que se cruzan: su junta no se comprueba como una pieza, y se dice", () => {
+    const f = medianeraEnT();
+    const Q = consultasCorrida({ ...f, muros: [f.muros![0]!, { ...f.muros![1]!, puntos: [[-1, 4], [3, 4]] }] } as typeof f);
+    const r = comprobarZapatas(Q, undefined, OBRA_CORRIDA, { proponer: true, corridas: { M: { lindero: "izquierda", reparto: "lineal" } }, filas: true });
+    for (const m of ["M", "MT"]) {
+      const z = corrida(r, m);
+      expect(z.cumple, m).toBe(false);
+      expect(z.pendientes.some((p) => /se cruzan/.test(p.motivo)), m).toBe(true);
+    }
   });
 });
 

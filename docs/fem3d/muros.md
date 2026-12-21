@@ -518,5 +518,101 @@ El cálculo y lo que dan `fem comprobar` y `fem armar` no cambian: la app da lo 
 - **Las comprobaciones siguen tramo a tramo** (cada uno, su rectángulo con el largo del eje: MU4). Con el mismo vuelo a los dos lados del muro, el área es la de la pieza; con un lindero, en cada esquina se cuenta de más o de menos v·B (el cuadrado de dentro lo cuentan los dos tramos y el de fuera, ninguno): en la esquina de una medianera, el cuadrado de dentro va en las dos ventanas de la esquina. No se ha tocado.
 - **Validación:** `src/visor/murosComprobacion.test.ts` (con la medianera de MU4: la propuesta es la de `fem armar`; las tablas y las fichas, las de `comprobarMuros` y `comprobarZapatas` fila a fila; la caché; el formulario de vuelta al proyecto; la planta, el alzado y el 3D de Comprobación; el informe), `src/editor/zapatasCorridas.test.ts` (la herramienta, el contorno con el lindero, la planta, el alzado y el sólido de Modelo), `app/src/test/murosComprobacion.test.tsx` (la pestaña Muros y la corrida en Zapatas en el DOM) y el banco de Chrome `validacion/mu5/chrome.ts` con el núcleo de los ejemplos de la app (criterio 6, `out_chrome.txt`): al entrar en Comprobación, guardado, el proyecto es el de `datosArmar` en Node byte a byte, con el armado del muro y su corrida; las tablas de Muros y Zapatas (13 filas, la corrida entre ellas), las de Node; los bancos del muro (118 filas) y de la corrida (43), los de Node; sin tareas largas. La propuesta de toda la obra, en 18–23 s (información). El de co6 sigue en verde, con la pestaña Muros vacía en la vivienda.
 - **De paso:** elegir una zapata, combinada o viga de cimentación en el alzado de Modelo ya funciona (la escena de elegir no llevaba las zapatas).
-- **Queda:** comprobar la esquina de una corrida de medianera como una pieza; el despiece de la corrida y del muro barra a barra; los rectángulos de los refuerzos del muro, con el ratón en su alzado; la corrida de dos muros que se cruzan (cada uno la suya); la sombra (MU6).
+- **Queda:** comprobar la esquina de una corrida de medianera como una pieza (hecho: §14); el despiece de la corrida y del muro barra a barra; los rectángulos de los refuerzos del muro, con el ratón en su alzado; la corrida de dos muros que se tocan (hecho: §15, salvo los que se cruzan); la sombra (MU6).
 
+## 14. La esquina de la zapata corrida, como una pieza (2026-12-21)
+
+De lo que dejó MU5 (§13). Las ventanas de 1 m de MU4 miran cada tramo como un rectángulo de su ancho hasta el vértice del eje. En un quiebro eso no es la zapata: del lado de dentro los rectángulos de los dos tramos se solapan (el cuadrado de la esquina lo cuentan los dos) y del de fuera falta lo que los une. Con el mismo vuelo a los dos lados el área total coincide, pero no en su sitio. En la esquina de dos medianeras, con todo el vuelo dentro, las ventanas de la esquina contaban hasta v·B de apoyo que no existe: en el oráculo, la ventana da 96 kPa y la esquina de verdad 121 (+26 %), del lado inseguro.
+
+- **El bloque de la esquina** (`src/comprobaciones/esquinasCorrida.ts`): en cada quiebro (también el que cierra un muro cerrado; dos tramos en línea no, porque ahí los rectángulos son la zapata), la zapata de verdad, de una pieza y unida a inglete. Es la del dibujo: `plantaCorrida` pasa del editor a `src/comprobaciones/plantaCorrida.ts`, con sus juntas (`plantaCorridaDetalle`).
+  - **Qué trozo entra:** el de cada tramo que cubren las ventanas que llegan a la junta, es decir, a lo que el inglete se aparta del vértice a lo largo de cada eje.
+  - **Qué carga lleva:** lo que dan esos trozos de muro, por rebanadas de 0,25 m (N, M a través, H y el cortante en el plano); lo que añaden sus centradoras; y el peso de la zapata y de las tierras de cada lado, con el área de cada vuelo.
+- **El terreno, de una pieza:** fila `T<a>-T<c>:presion`.
+  - Uniforme sobre su área si algún tramo va con reparto uniforme o con centradoras.
+  - Si no, sobre su área equivalente: la parte de la zapata simétrica respecto al punto de paso de la carga, A' = P ∩ (2p − P). En un rectángulo es (B − 2eB)·(L − 2eL), la del DB SE-C 4.3.1.3.
+  - Con el sismo, los pares de N con cada momento que pueden darse a la vez (el octógono de MU4-h), con el otro momento con sus dos signos (`DemandasCorrida.bloques`).
+- **Las ventanas que llegan a la junta** ya no dan su presión: la da el bloque. Su vuelco, su deslizamiento y el hormigón siguen por metro.
+- **Al proponer:** si la esquina no cumple, crece el más estrecho de sus dos tramos.
+
+**Validación:**
+
+- **El oráculo de Python** (`oraculo_corrida.py`, cuatro esquinas a 90°): dos medianeras con reparto uniforme, una girando a la izquierda y otra a la derecha, y dos sin lindero con momentos y fuerzas en cada brazo. Calcula la zapata como unión de dos rectángulos y el área equivalente por inclusión-exclusión de rectángulos, sin el recorte de polígonos del programa. Los brazos, el área y la presión casan a 1e-8.
+- **El área equivalente de un rectángulo** partido en dos piezas, frente a (B − 2eB)·(L − 2eL).
+- **Un modelo calculado** (`medianeraEsquina`): dos medianeras en L con una losa y 300 kN en el vértice. La esquina manda, sus ventanas no se miran solas, y con 5 cm menos de vuelo la esquina no cumple y las ventanas sí.
+- **La referencia congelada de MU4,** con dos modelos nuevos (`medianera-esquina`, con reparto uniforme y lineal), regenerada a sabiendas (`validacion/mu/out_cambiosEsquina.txt`).
+
+**Lo que cambia en la referencia:**
+
+| Modelo | Antes | Ahora |
+|---|---|---|
+| Muestrario, sótano M1 (cerrado, 4 esquinas) | 0,60 + 0,15 × 0,40 | lo mismo; las esquinas, de 0,59 a 0,84 |
+| Muestrario, núcleo M2 (en U) | 0,30 + 0,30 × 0,40, con un tramo distinto; ese tramo corto, a 0,94 | 0,35 + 0,30 × 0,40 en los tres; las esquinas, 0,96 y 0,98 |
+| Núcleo de la app con sismo (cerrado) | 0,40 + 0,40 × 0,40 | 0,75 dentro + 0,40 fuera × 0,40; las esquinas, de 0,78 a 0,91 |
+| Muro suelto, medianeras rectas, núcleo en U con zapata común | — | igual |
+
+**Lo que hay que saber:**
+
+- **Con una carga concentrada en el vértice, la esquina da menos que la ventana de antes.** En la medianera con 300 kN y la misma zapata, la ventana de la esquina daba 192 kPa y la esquina da 156. La ventana cargaba el vértice entero en 1 m del tramo más estrecho; el bloque lo reparte en la L, como sólido rígido. Con reparto lineal, el área equivalente cuenta que la carga queda hacia el vértice.
+- **El núcleo cerrado con sismo pide más vuelo dentro.** Con el mismo vuelo a los dos lados, el área de la esquina es la de las ventanas, pero el axil del sismo se concentra en las esquinas del núcleo. El bloque cuenta su excentricidad a lo largo de cada brazo, que las ventanas de 1 m no ven.
+- **Los brazos llegan hasta las ventanas que la junta alcanza:** con un vuelo grande son más largos (2,25 m en la medianera con 1,15 m de vuelo). En ese trozo la zapata es un sólido rígido, como el tramo entero de MU4-g.
+- **Al proponer,** la bisección de cada tramo pone su vuelo a todos los tramos, también al del otro lado de la esquina. Así un tramo puede salir algo mayor de lo que pediría con el vuelo final de su vecino: en la medianera con 300 kN, 0,40 m en vez de 0,35.
+
+**No se ha tocado:**
+
+- el tramo entero como sólido rígido (MU4-g), que sigue con el rectángulo del tramo;
+- el hormigón de la esquina, que va por metro (el vuelo de dentro, apoyado en dos muros, trabaja menos que la ménsula de 1 m que se comprueba);
+- la zapata común, que no tiene esquinas.
+
+**Decisiones de Claude, por confirmar por el usuario:**
+
+- **MU5-a:** los brazos del bloque, hasta las ventanas que alcanza la junta, y no un largo fijo.
+- **MU5-b:** el área equivalente de una zapata que no es un rectángulo, como la parte simétrica respecto a la carga.
+- **MU5-c:** lo demás de esas ventanas (vuelco, deslizamiento, hormigón), por metro como antes.
+
+## 15. La junta de las zapatas corridas de dos muros (2026-12-21)
+
+De lo que dejó MU5 (§13). Decisión del usuario: la junta de dos muros, «como la esquina» (§14). Hasta ahora cada muro llevaba su corrida sin saber de los demás: en una L dibujada con dos muros, o en una T, las dos zapatas se pisaban en el dibujo y cada una se comprobaba como si la otra no estuviera.
+
+- **Las juntas** (`src/comprobaciones/juntasMuros.ts`): entre los muros de una planta que llevan corrida, por sus ejes, con una holgura de la mitad del espesor del mayor.
+  - **Esquina:** un extremo de cada muro en el mismo sitio, a menos de 120° (una L). Se unen a inglete, como un quiebro del mismo muro: las dos zapatas acaban en la recta que pasa por los cortes de sus bordes.
+  - **Te:** el extremo de un muro en el eje del otro, que sigue (también dibujado hasta su cara). La zapata del que llega acaba en el borde de la del que pasa, del lado por el que llega.
+  - **Otro:** dos muros que se cruzan, uno que llega a un quiebro del otro y dos que se doblan más de 120°. No se comprueban como una pieza: queda pendiente en los dos muros, que no cumplen.
+  - Dos muros en línea, o separados, no tienen junta.
+- **El dibujo:** la planta, el alzado, el 3D, el croquis de Comprobación y la vista previa de la herramienta cortan cada zapata en sus juntas (`cortesCorridas`, `contornoCorrida(w, z, cortes)`): de una pieza con la del otro y sin pisarse. Sin la zapata del otro, o con una zapata común, no se corta.
+- **El bloque de la junta** (`bloqueJunta`): de cada muro, el trozo de su zapata que cubren sus ventanas que alcanzan la junta. En una te, del que pasa, el que cubren sus ventanas frente a la zapata del que llega. Cada trozo, con su canto, sus tierras y sus centradoras.
+- **El terreno, de una pieza:** como la esquina (`terrenoBloque`, común a las dos): uniforme si algún tramo no va con reparto lineal; si no, sobre el área equivalente. Fila `T<k>-<otro muro>:presion` en los dos muros, con el mismo valor. Los dos cantos pueden ser distintos.
+- **Las ventanas del que llega que alcanzan la junta** ya no dan su presión: la da el bloque. **Las del que pasa, sí:** su zapata es suya, y el bloque le añade la del otro.
+- **Al proponer:** cada muro se propone con la zapata del otro, la del proyecto o la ya propuesta. Después, hasta tres vueltas: se vuelve a proponer el muro cuya junta no cumple, o no se pudo mirar porque el otro aún no tenía zapata. Al final todos se comprueban con las zapatas de los demás como quedan.
+
+**Validación:**
+
+- **El oráculo de Python** (`oraculo_corrida.py`, tres tes): centrada, con momentos, cortantes y tierras distintas a cada lado, y con reparto uniforme. Calcula el bloque como dos rectángulos que no se solapan y el área equivalente por inclusión-exclusión. Los brazos, el área y la presión casan a 1e-8, y los dos muros dan la misma.
+- **La esquina de dos muros** da lo mismo que la de un muro en L, frente a las cuatro esquinas del oráculo de §14.
+- **La geometría** (`juntasMuros.test.ts`):
+  - la L girada y con vuelos distintos: las dos zapatas no se pisan y suman la del muro en L;
+  - el segundo muro dibujado al revés;
+  - la T por los dos lados, y con el extremo dentro del espesor del otro;
+  - el cruce, el quiebro y el ángulo agudo, como «otro»;
+  - dos muros en línea o separados, sin junta;
+  - un rectángulo de cuatro muros: cuatro esquinas, como el muro cerrado de una pieza.
+- **Modelos calculados** (`medianeraDosMuros`, `medianeraEnT`):
+  - la medianera en L dibujada con dos muros da en su junta lo mismo que la esquina del muro en L, a 1e-9, y lo mismo en las ventanas de fuera;
+  - con 300 kN en el vértice, la propuesta hace cumplir la junta en los dos muros, y con 5 cm menos de vuelo no cumple;
+  - en la T, la misma fila en los dos muros; sin la zapata del otro, no hay junta;
+  - dos muros que se cruzan, pendientes los dos.
+- **El dibujo:** la L de dos muros, en la planta y en el sólido, como la de un muro (`zapatasCorridas.test.ts`); la planta de las fichas del worker, la del editor (`murosComprobacion.test.ts`).
+- **La referencia congelada de MU4 no cambia:** ninguno de sus modelos tiene muros que se toquen.
+
+**Lo que hay que saber:**
+
+- **Con dos muros, la propuesta se reparte de otra forma que en un muro en L.** El primer muro se propone sin la zapata del otro, así que sale con la que basta sola; el segundo crece hasta que la junta cumple. En la medianera con 300 kN en el vértice y reparto uniforme, 0,30 × 0,40 y 1,15 × 0,80, frente a 0,40 × 0,80 en los dos tramos del muro en L. Con reparto lineal, 1,80 × 0,90 y 2,15 × 1,10, frente a 1,90 × 0,95.
+- **Sólo se juntan los muros de una misma planta,** cada uno en la cota de su base.
+- **Dos zapatas que se pisan sin que sus muros se toquen** (dos muros paralelos muy cerca) no se detectan.
+
+**No se ha tocado:** el hormigón de la junta, por metro, como en la esquina; la junta con una zapata común; el tramo entero como sólido rígido (MU4-g).
+
+**Decisiones de Claude, por confirmar por el usuario:**
+
+- **MU5-d:** las juntas que no son esquina ni te (el cruce, el quiebro, más de 120°) quedan pendientes, y los dos muros no cumplen.
+- **MU5-e:** en una te, las ventanas del muro que pasa siguen dando su presión, y el bloque añade la zapata del que llega.
+- **MU5-f:** la propuesta de dos muros con junta, en ese orden y con hasta tres vueltas.

@@ -104,6 +104,46 @@ export function medianera(): ModeloFisico {
   } as ModeloFisico;
 }
 
+/**
+ * La esquina de dos medianeras (§14): un muro en L por los linderos x = 0 e y = 0, de (0, L) a (0, 0) y a
+ * (a, 0), con una losa maciza de a × L que apoya en él y en tres pilares interiores. Su derecha es el
+ * vecino: la zapata vuela hacia dentro, y en la esquina los dos tramos se solapan.
+ */
+export function medianeraL(): ModeloFisico {
+  const { L, a, t, e, cm, sc } = MEDIANERA;
+  const f = medianera();
+  return {
+    ...f,
+    muros: [{ id: "M", puntos: [[0, L], [0, 0], [a, 0]], desde: "N0", hasta: "N1", espesor: t, material: "HA-25" }],
+    pilares: [[a, L], [a, L / 2], [a / 2, L]].map(([x, y], i) => ({ id: `P${i + 1}`, x, y, desde: "N0", hasta: "N1", seccion: "P40" })),
+    losas: [{ id: "L", planta: "N1", contorno: [[0, 0], [a, 0], [a, L], [0, L]], espesor: e, material: "HA-25" }],
+    cargas: [
+      { tipo: "superficie", id: "cm", caso: "CM", planta: "N1", q: [0, 0, -cm], losa: "L" },
+      { tipo: "superficie", id: "sc", caso: "Q", planta: "N1", q: [0, 0, -sc], losa: "L" },
+    ],
+  } as ModeloFisico;
+}
+
+/** §15: la medianera en L de `medianeraL`, dibujada como dos muros que se juntan en el vértice. */
+export function medianeraDosMuros(): ModeloFisico {
+  const { L, a, t } = MEDIANERA;
+  const f = medianeraL();
+  return {
+    ...f,
+    muros: [
+      { id: "M1", puntos: [[0, L], [0, 0]], desde: "N0", hasta: "N1", espesor: t, material: "HA-25" },
+      { id: "M2", puntos: [[0, 0], [a, 0]], desde: "N0", hasta: "N1", espesor: t, material: "HA-25" },
+    ],
+  } as ModeloFisico;
+}
+
+/** §15: la medianera de `medianera` (x = 0) con un muro interior que llega a ella en T a media luz, hasta la mitad del ancho. */
+export function medianeraEnT(): ModeloFisico {
+  const { L, a, t } = MEDIANERA;
+  const f = medianera();
+  return { ...f, muros: [...(f.muros ?? []), { id: "MT", puntos: [[0, L / 2], [a / 2, L / 2]], desde: "N0", hasta: "N1", espesor: t, material: "HA-25" }] } as ModeloFisico;
+}
+
 export const OBRA_CORRIDA: ObraProyecto = { terreno: { tensionAdmisible: 200, pesoEspecifico: 18, rozamiento: 0.5 }, materiales: { zapatas: "HA-25" } } as ObraProyecto;
 
 export function consultasCorrida(f: ModeloFisico, op: OpcionesCompilacion = {}): Consultas {

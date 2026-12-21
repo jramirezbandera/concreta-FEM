@@ -18,7 +18,14 @@ inferior y cómo se equilibra):
   - la centradora: Q = (N·yc − M)/(l − yc);
   - el muro que tira (MU4-g): 1,8·T frente a 0,9 del peso de la zapata y de sus tierras, la presión
     con N + W y los vuelos colgando del muro; y el tramo entero como sólido rígido: su levantamiento, su
-    vuelco a lo largo (4·eL/L) y la presión sobre el área equivalente (L − 2·eL)·(B − 2·eB).
+    vuelco a lo largo (4·eL/L) y la presión sobre el área equivalente (L − 2·eL)·(B − 2·eB);
+  - la esquina como una pieza (§14), en un quiebro a 90°: la zapata de verdad es la unión de dos
+    rectángulos (el de cada tramo, hasta el borde de fuera del otro); su área, su peso y el de sus
+    tierras, la resultante de los dos brazos y el área equivalente (la parte simétrica respecto al punto
+    de la carga), por inclusión-exclusión de rectángulos;
+  - la junta en T de dos muros (§15): el que llega acaba en el borde de la zapata del que pasa; el
+    bloque, el trozo del que pasa frente al que llega y el del que llega hasta sus ventanas que alcanzan
+    esa zapata, dos rectángulos que no se solapan.
 Las áreas de barra son π·Ø²/4 y fcd = fck/1,5 sin redondear.
 """
 
@@ -187,6 +194,143 @@ SOLIDOS = [
     solido("tira-de-mas", 0.3, 0.5, 0.5, 5.0, -200, 30, 5),
 ]
 
+def _corte(r, q):
+    if r is None or q is None:
+        return None
+    x0, x1, y0, y1 = max(r[0], q[0]), min(r[1], q[1]), max(r[2], q[2]), min(r[3], q[3])
+    return (x0, x1, y0, y1) if x1 > x0 and y1 > y0 else None
+
+
+def _am(r):
+    """Área y primer momento de un rectángulo (x0, x1, y0, y1)."""
+    if r is None:
+        return 0.0, 0.0, 0.0
+    A = (r[1] - r[0]) * (r[3] - r[2])
+    return A, A * (r[0] + r[1]) / 2, A * (r[2] + r[3]) / 2
+
+
+def _union(r1, r2):
+    """Área y primer momento de la unión de dos rectángulos."""
+    a, b, c = _am(r1), _am(r2), _am(_corte(r1, r2))
+    return tuple(a[i] + b[i] - c[i] for i in range(3))
+
+
+def _con_union(x, q1, q2):
+    """Área de x ∩ (q1 ∪ q2)."""
+    return _am(_corte(x, q1))[0] + _am(_corte(x, q2))[0] - _am(_corte(_corte(x, q1), q2))[0]
+
+
+def esquina(id, t, vi, vd, h, qa, qc, ma=0.0, mc=0.0, ha=0.0, hc=0.0, modo="lineal", tension=200, gamma=18, tierras=(0.0, 0.0), giro=1, La=6.0, Lc=6.0):
+    """La esquina de una zapata corrida bajo un muro en L a 90° (§14): el tramo a, de (−La, 0) a (0, 0) según
+    +x; el c, de (0, 0) a (0, giro·Lc). Por metro y en la base del muro: q (N), m (M a través, > 0 hacia la
+    derecha) y h (H, > 0 hacia la derecha), uniformes en cada tramo. Ventanas de 1 m cada 0,25 m."""
+    # Un giro a la derecha es la imagen del giro a la izquierda (y → −y): se cambian los lados y los signos
+    s = 1 if giro == 1 else -1
+    li, ld = (vi, vd) if s == 1 else (vd, vi)
+    ti, td = (tierras[0], tierras[1]) if s == 1 else (tierras[1], tierras[0])
+    ma_, mc_, ha_, hc_ = s * ma, s * mc, s * ha, s * hc
+    dL, dR = t / 2 + li, t / 2 + ld
+    # La junta del quiebro llega a max(dL, dR) del vértice en los dos tramos; los brazos, las ventanas que alcanza
+    junta = max(dL, dR)
+    desdes = [k * 0.25 for k in range(int(round((La - 1) / 0.25)) + 1)]
+    la = La - min(d for d in desdes if d + 1 > La - junta + 1e-9)
+    desdes_c = [k * 0.25 for k in range(int(round((Lc - 1) / 0.25)) + 1)]
+    lc = max(d + 1 for d in desdes_c if d < junta - 1e-9)
+    # La zapata del bloque (el tramo a hacia dentro es +y, el c hacia dentro es −x), y sin cada vuelo
+    def pieza(dl, dr):
+        return (-la, dr, -dr, dl), (-dl, dr, -dr, lc)
+    P = pieza(dL, dR)
+    A, SxA, SyA = _union(*P)
+    Ai, Sxi, Syi = _union(*pieza(t / 2, dR))
+    Ad, Sxd, Syd = _union(*pieza(dL, t / 2))
+    # El peso de la zapata y de las tierras de cada lado (dentro: la izquierda del giro a la izquierda)
+    W = GAMMA_H * h * A + gamma * (ti * (A - Ai) + td * (A - Ad))
+    SWx = GAMMA_H * h * SxA + gamma * (ti * (SxA - Sxi) + td * (SxA - Sxd))
+    SWy = GAMMA_H * h * SyA + gamma * (ti * (SyA - Syi) + td * (SyA - Syd))
+    # Los dos brazos: N en su centro, y el momento a través (con H en la cara inferior) hacia su derecha
+    N = qa * la + qc * lc
+    Sx = qa * la * (-la / 2) + (mc_ + h * hc_) * lc
+    Sy = qc * lc * (lc / 2) - (ma_ + h * ha_) * la
+    Nt = N + W
+    px, py = (Sx + SWx) / Nt, (Sy + SWy) / Nt
+    if modo == "lineal":
+        Q = tuple((2 * px - r[1], 2 * px - r[0], 2 * py - r[3], 2 * py - r[2]) for r in P)
+        Ae = _con_union(P[0], *Q) + _con_union(P[1], *Q) - _con_union(_corte(P[0], P[1]), *Q)
+        qb = Nt / Ae
+    else:
+        qb = Nt / A
+    return {"id": id, "t": t, "vi": vi, "vd": vd, "h": h, "qa": qa, "qc": qc, "ma": ma, "mc": mc, "ha": ha, "hc": hc, "modo": modo, "tension": tension, "gamma": gamma, "tierras": list(tierras), "giro": giro, "La": La, "Lc": Lc,
+            "la": la, "lc": lc, "A": A, "W": W, "qb": qb, "ventana": (qa + GAMMA_H * h * (t + vi + vd) + gamma * (tierras[0] * vi + tierras[1] * vd)) / (t + vi + vd)}
+
+
+ESQUINAS = [
+    # La esquina de dos medianeras: vuelo sólo hacia dentro, reparto uniforme, con tierras dentro
+    esquina("medianera-uniforme", 0.3, 1.0, 0.0, 0.5, 100, 100, modo="uniforme", tierras=(0.5, 0.0)),
+    # Lo mismo girando a la derecha (el vuelo, a la derecha de los dos tramos)
+    esquina("medianera-uniforme-derecha", 0.3, 0.0, 1.0, 0.5, 100, 100, modo="uniforme", tierras=(0.0, 0.5), giro=-1),
+    # Sin lindero, con momentos y fuerzas horizontales distintos en cada brazo: el área equivalente
+    esquina("centrada-lineal", 0.3, 0.6, 0.6, 0.5, 150, 80, ma=10, mc=-5, ha=5, hc=-3),
+    # La puntera distinta del talón, con tierras a los dos lados, girando a la derecha
+    esquina("asimetrica-lineal-derecha", 0.25, 0.9, 0.2, 0.4, 120, 60, ma=-8, mc=12, ha=-4, hc=6, tierras=(0.6, 0.3), giro=-1),
+]
+
+
+def te(id, tA, viA, vdA, tB, viB, vdB, h, qa, qb, ma=0.0, mb=0.0, ha=0.0, hb=0.0, modo="lineal", tension=200, gamma=18, tierrasA=(0.0, 0.0), tierrasB=(0.0, 0.0), LA1=5.0, LA2=5.0, LB=6.0):
+    """La junta en T (§15): A de (−LA1, 0) a (LA2, 0) según +x (pasa); B de (0, 0) a (0, LB) según +y (llega por su
+    inicio, desde la izquierda de A). Por metro y en la base de cada muro: q, m (> 0 hacia su derecha), h."""
+    dAl, dAr = tA / 2 + viA, tA / 2 + vdA
+    # B según +y: su derecha es +x
+    dBl, dBr = tB / 2 + viB, tB / 2 + vdB
+    # Ventanas de 1 m cada 0,25 m. De A, las que están frente a la zapata de B; de B, las que llegan a la de A
+    desA = [k * 0.25 for k in range(int(round((LA1 + LA2 - 1) / 0.25)) + 1)]
+    frente = [d for d in desA if d < LA1 + dBr - 1e-9 and d + 1 > LA1 - dBl + 1e-9]
+    a0, a1 = min(frente) - LA1, max(frente) + 1 - LA1
+    desB = [k * 0.25 for k in range(int(round((LB - 1) / 0.25)) + 1)]
+    b1 = max(d + 1 for d in desB if d < dAl - 1e-9)
+    RA = (a0, a1, -dAr, dAl)
+    RB = (-dBl, dBr, dAl, b1)
+    def area(dal, dar, dbl, dbr):
+        return _union((a0, a1, -dar, dal), (-dbl, dbr, dal, b1))
+    AA, SxA, SyA = _am(RA)
+    AB, SxB, SyB = _am(RB)
+    # Sin cada vuelo (con el corte de B donde está, en el borde de la zapata de A)
+    Ai_A, Sxi_A, Syi_A = _am((a0, a1, -dAr, tA / 2))
+    Ad_A, Sxd_A, Syd_A = _am((a0, a1, -tA / 2, dAl))
+    Ai_B, Sxi_B, Syi_B = _am((-tB / 2, dBr, dAl, b1))
+    Ad_B, Sxd_B, Syd_B = _am((-dBl, tB / 2, dAl, b1))
+    def peso(A, Sx, Sy, Ai, Sxi, Syi, Ad, Sxd, Syd, tierras):
+        W = GAMMA_H * h * A + gamma * (tierras[0] * (A - Ai) + tierras[1] * (A - Ad))
+        Wx = GAMMA_H * h * Sx + gamma * (tierras[0] * (Sx - Sxi) + tierras[1] * (Sx - Sxd))
+        Wy = GAMMA_H * h * Sy + gamma * (tierras[0] * (Sy - Syi) + tierras[1] * (Sy - Syd))
+        return W, Wx, Wy
+    WA = peso(AA, SxA, SyA, Ai_A, Sxi_A, Syi_A, Ad_A, Sxd_A, Syd_A, tierrasA)
+    WB = peso(AB, SxB, SyB, Ai_B, Sxi_B, Syi_B, Ad_B, Sxd_B, Syd_B, tierrasB)
+    W, Wx, Wy = WA[0] + WB[0], WA[1] + WB[1], WA[2] + WB[2]
+    A = AA + AB
+    la, lb = a1 - a0, b1
+    # A: su derecha es −y; B: su derecha es +x
+    N = qa * la + qb * lb
+    Sx = qa * la * (a0 + a1) / 2 + (mb + h * hb) * lb
+    Sy = qb * lb * (lb / 2) - (ma + h * ha) * la
+    Nt = N + W
+    px, py = (Sx + Wx) / Nt, (Sy + Wy) / Nt
+    if modo == "lineal":
+        Q = tuple((2 * px - r[1], 2 * px - r[0], 2 * py - r[3], 2 * py - r[2]) for r in (RA, RB))
+        Ae = _con_union(RA, *Q) + _con_union(RB, *Q)
+        qq = Nt / Ae
+    else:
+        qq = Nt / A
+    return {"id": id, "tA": tA, "viA": viA, "vdA": vdA, "tB": tB, "viB": viB, "vdB": vdB, "h": h, "qa": qa, "qb": qb, "ma": ma, "mb": mb, "ha": ha, "hb": hb, "modo": modo, "tension": tension, "gamma": gamma,
+            "tierrasA": list(tierrasA), "tierrasB": list(tierrasB), "LA1": LA1, "LA2": LA2, "LB": LB, "brazoA": [a0 + LA1, a1 + LA1], "brazoB": [0.0, b1], "A": A, "qb_bloque": qq}
+
+
+TES = [
+    te("te-centrada", 0.3, 0.5, 0.5, 0.25, 0.4, 0.4, 0.5, 150, 90),
+    te("te-cargas", 0.3, 0.8, 0.3, 0.25, 0.3, 0.6, 0.45, 120, 200, ma=12, mb=-8, ha=4, hb=-6, tierrasA=(0.5, 0.2), tierrasB=(0.3, 0.6)),
+    te("te-uniforme", 0.3, 0.9, 0.0, 0.3, 0.5, 0.5, 0.5, 100, 140, modo="uniforme", tierrasA=(0.6, 0.0)),
+]
+
+
 def comun(id, t, vuelo, h, tramos, sismo=False, tension=200, gamma=18, mu=0.5, fck=25, fyk=500, rec=50, phi=16, sep=200, phis=None, seps=200):
     """La zapata común de un muro (docs/fem3d/muros.md §11.13). Cada tramo: (Ax, Ay, ux, uy, L, N, M, H, ML,
     HL), con N en su centro, M a través (hacia su derecha), ML a lo largo, H a través y HL a lo largo. Los
@@ -275,5 +419,5 @@ COMUNES = [
 if __name__ == "__main__":
     ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "oraculo-corrida.json")
     with io.open(ruta, "w", encoding="utf-8", newline="") as f:
-        f.write(json.dumps({"casos": CASOS, "solidos": SOLIDOS, "comunes": COMUNES}, ensure_ascii=False, indent=1) + "\n")
-    print(f"{len(CASOS)} casos y {len(SOLIDOS)} sólidos en {ruta}")
+        f.write(json.dumps({"casos": CASOS, "solidos": SOLIDOS, "comunes": COMUNES, "esquinas": ESQUINAS, "tes": TES}, ensure_ascii=False, indent=1) + "\n")
+    print(f"{len(CASOS)} casos, {len(SOLIDOS)} sólidos, {len(COMUNES)} comunes, {len(ESQUINAS)} esquinas y {len(TES)} tes en {ruta}")

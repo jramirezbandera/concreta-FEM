@@ -19,7 +19,7 @@ import { ejePilar, ejeSeccion, medidasSeccion } from "../../compilador/puntoFijo
 import { conMedidas, contornoDibujo, geometriaZapata, idZapata, type Zapata } from "../../editor/zapatas.ts";
 import { conMedidasCombinada, geometriaCombinada, idCombinada, type ZapataCombinada } from "../../editor/combinadas.ts";
 import { idVigaCimentacion, vigasCimentacionDibujo, type VigaCimentacion } from "../../editor/vigasCimentacion.ts";
-import { contornoCorrida, idZapataCorrida, muroCimentado, type ZapataCorrida } from "../../editor/zapatasCorridas.ts";
+import { contornoCorrida, cortesCorridas, idZapataCorrida, muroCimentado, type ZapataCorrida } from "../../editor/zapatasCorridas.ts";
 import { puntoEnPoligono, puntoEnRegion, recorteRegionConvexo, trozosSegmento, type Region } from "../../compilador/poligonos.ts";
 import type { CargaFisica, Losa, ModeloFisico, Muro, PanoUnidireccional, Pilar, Seccion, Vec2 } from "../../compilador/fisico.ts";
 import type { Diagnostico } from "../../motor/diagnosticos.ts";
@@ -758,11 +758,12 @@ export function capaZapatas(f: ModeloFisico, planta: string, zapatas: Readonly<R
   // MU5: las zapatas corridas de los muros que arrancan en la planta, con su id de selección (`<muro>/ZK`):
   // de una pieza, unida en los quiebros del muro (o la común); sin medidas, con los vuelos provisionales
   let corridasConMedidas = 0;
+  const juntas = cortesCorridas(f, corridas);
   for (const id of Object.keys(corridas ?? {}).sort()) {
     const z = corridas![id]!;
     const w = (f.muros ?? []).find((m) => m.id === id);
     if (!w || w.desde !== planta || !muroCimentado(f, w)) continue;
-    const c = contornoCorrida(w, z);
+    const c = contornoCorrida(w, z, juntas.get(id));
     const objeto = idZapataCorrida(id);
     const e: Estilo = c.provisional ? "zapata-provisional" : "zapata";
     usados.add(e);

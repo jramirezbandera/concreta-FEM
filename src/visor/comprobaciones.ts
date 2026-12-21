@@ -44,12 +44,14 @@ import { idCombinada } from "../editor/combinadas.ts";
 import { ejeCombinada } from "../comprobaciones/combinadas.ts";
 import { ANCHO_PROVISIONAL, CANTO_PROVISIONAL, idVigaCimentacion } from "../editor/vigasCimentacion.ts";
 import { idZapataCorrida, plantaCorrida, type PlantaCorrida } from "../editor/zapatasCorridas.ts";
+import { cortesMuros, type MuroCorrida } from "../comprobaciones/juntasMuros.ts";
+import type { CortesCorrida } from "../comprobaciones/plantaCorrida.ts";
 import { datosAtado, porticoVigaCimentacion } from "../comprobaciones/vigasAtado.ts";
 import type { DatosTerreno, ObraProyecto } from "../agente/obra.ts";
 import type { DatosDespiece } from "../comprobaciones/despieceVigas.ts";
 import { datosDespiece, porticoDe, type Portico } from "../comprobaciones/porticos.ts";
 import type { Consultas } from "../compilador/consultas.ts";
-import type { Muro, Vec2 } from "../compilador/fisico.ts";
+import type { ModeloFisico, Muro, Vec2 } from "../compilador/fisico.ts";
 import { bandaPolilinea, longitud, numeroFijo, puntoEnPolilinea, type EntradaLeyenda, type Escena, type ExtremoRotulado, type Primitiva } from "../agente/render/escena.ts";
 import { anchoViga, anillosPilar, esPerfil, fondoModelo, giroTexto, huellaMuro, huellaSeccion, PlantaFisica, type DatosVista } from "../agente/render/modelo.ts";
 import { cabecera, caja, circuloPilar } from "../agente/render/resultados.ts";
@@ -391,6 +393,23 @@ function ejeDe(ps: readonly { pilar: string; punto: readonly number[]; giro: num
   return e.valido ? { angulo: e.eje.angulo, pilares: e.eje.pilares.map((p) => ({ ...p })) } : null;
 }
 
+/**
+ * §15: los cortes de las zapatas corridas comprobadas en sus juntas con las de otros muros de su planta,
+ * con los vuelos de cada tramo de la comprobación (las comunes, no).
+ */
+function juntasCorridas(f: ModeloFisico, cs: readonly CorridaComprobada[]): Map<string, CortesCorrida> {
+  const porPlanta = new Map<string, MuroCorrida[]>();
+  for (const c of cs) {
+    const w = f.muros?.find((x) => x.id === c.muro);
+    if (!w || c.comun || !c.tramos?.length) continue;
+    const vuelos = [...c.tramos].sort((a, b) => a.tramo - b.tramo).map((t): [number, number] => [t.vueloIzquierda, t.vueloDerecha]);
+    porPlanta.set(c.planta, [...(porPlanta.get(c.planta) ?? []), { id: w.id, puntos: w.puntos, espesor: w.espesor, vuelos }]);
+  }
+  const r = new Map<string, CortesCorrida>();
+  for (const ws of porPlanta.values()) if (ws.length > 1) for (const [id, x] of cortesMuros(ws)) r.set(id, x);
+  return r;
+}
+
 /** Dónde, en una fila de una zapata: lo que vale frente a su límite («312 kPa ≤ 250 kPa»). */
 const lugarZapata = (f: { valor?: string; limite?: string }) => (f.valor && f.limite ? `${f.valor} / ${f.limite}` : f.valor);
 
@@ -399,12 +418,12 @@ const lugarZapata = (f: { valor?: string; limite?: string }) => (f.valor && f.li
  * vuelos de cada tramo de la comprobación (`plantaCorrida`); la común, su rectángulo. Si los tramos no
  * son los del eje del muro, los rectángulos de la comprobación.
  */
-function plantaComprobada(w: Muro | undefined, c: CorridaComprobada): PlantaCorrida {
+function plantaComprobada(w: Muro | undefined, c: CorridaComprobada, cortes: CortesCorrida = {}): PlantaCorrida {
   if (c.comun) return { anillos: [c.comun.contorno], trozos: [c.comun.contorno], cunas: [] };
   const ts = [...(c.tramos ?? [])].sort((a, b) => a.tramo - b.tramo);
   if (!ts.length) return { anillos: [], trozos: [], cunas: [] };
   const nTramos = w ? w.puntos.slice(1).filter((q, i) => Math.hypot(q[0] - w.puntos[i]![0], q[1] - w.puntos[i]![1]) > 0).length : 0;
-  if (w && nTramos === ts.length && ts.every((t, i) => t.tramo === i + 1)) return plantaCorrida(w.puntos, w.espesor, ts.map((t) => [t.vueloIzquierda, t.vueloDerecha]));
+  if (w && nTramos === ts.length && ts.every((t, i) => t.tramo === i + 1)) return plantaCorrida(w.puntos, w.espesor, ts.map((t) => [t.vueloIzquierda, t.vueloDerecha]), cortes);
   const rect = ts.map((t) => t.contorno as Vec2[]);
   return { anillos: rect, trozos: rect, cunas: [] };
 }
@@ -453,7 +472,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
         filas,
         armado: { tipo: "zapataCorrida", ...(c.zapata ? { armado: c.zapata } : {}), muro: c.muro },
         datos: d,
-        geometria: { tipo: "zapataCorrida", espesor: w?.espesor ?? 0, ...(c.zapata?.lindero ? { lindero: c.zapata.lindero } : {}), tramos: c.tramos ?? [], ...(c.comun ? { comun: c.comun } : {}), pilares: c.pilares, planta: plantaComprobada(w, c) },
+        geometria: { tipo: "zapataCorrida", espesor: w?.espesor ?? 0, ...(c.zapata?.lindero ? { lindero: c.zapata.lindero } : {}), tramos: c.tramos ?? [], ...(c.comun ? { comun: c.comun } : {}), pilares: c.pilares, planta: plantaComprobada(w, c, juntasCorridas(q.fisico, r.valor.corridas ?? []).get(c.muro)) },
       });
     }
     // ZC: cada combinada, con su primer pilar pedido (los demás pilares de la combinada no tienen ficha)

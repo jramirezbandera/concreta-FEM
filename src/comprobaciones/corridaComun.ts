@@ -119,7 +119,7 @@ export function comprobarComun(D: DemandasCorrida, z: CorridaCompleta, d: DatosZ
     const peso = (y: FilaCorrida) => (y.estado === "fail" ? 1 : 0);
     if (!prev || peso(x) > peso(prev) || (peso(x) === peso(prev) && x.aprovechamiento > prev.aprovechamiento)) filas.set(x.id, x);
   };
-  const vacia = (motivo: string): ComprobacionCorrida => ({ muro: D.muro, cumple: false, filas: [], pendientes: [{ motivo }], rigida: true, modos: [], secciones: [], centradoras: [], llamadas: 0 });
+  const vacia = (motivo: string): ComprobacionCorrida => ({ muro: D.muro, cumple: false, filas: [], pendientes: [{ motivo }], rigida: true, modos: [], secciones: [], centradoras: [], juntas: [], llamadas: 0 });
   const h = z.h;
   const v = z.comun?.vuelo ?? 0;
   const g = geometriaComun(D, v);
@@ -240,7 +240,7 @@ export function comprobarComun(D: DemandasCorrida, z: CorridaCompleta, d: DatosZ
     fila({ id: "comun:predimensionado", descripcion: "La zapata común se comprueba como sólido rígido, con la presión uniforme sobre el área equivalente: es un predimensionado (la losa, en el modelo como losa de cimentación)", articulo: "—", aprovechamiento: 0, estado: "neutral", informativa: true, grupo: "canto" });
   }
   const lista = [...filas.values()];
-  return { muro: D.muro, cumple: !pendientes.length && lista.length > 0 && !lista.some((f) => f.estado === "fail"), filas: lista, pendientes, rigida, modos: [], secciones: [], centradoras: [], llamadas };
+  return { muro: D.muro, cumple: !pendientes.length && lista.length > 0 && !lista.some((f) => f.estado === "fail"), filas: lista, pendientes, rigida, modos: [], secciones: [], centradoras: [], juntas: [], llamadas };
 }
 
 /** Propone la zapata común de un muro: el menor canto de la tabla con el que, con el menor vuelo que pide el terreno, es rígida (si se piden) y cumple con alguna armadura. */

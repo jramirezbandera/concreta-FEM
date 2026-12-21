@@ -27,7 +27,7 @@
 import { contornoDibujo, geometriaZapata, idZapata, type Zapata } from "../../editor/zapatas.ts";
 import { geometriaCombinada, idCombinada, type ZapataCombinada } from "../../editor/combinadas.ts";
 import { CANTO_PROVISIONAL, cortePlano, extremosBanda, idVigaCimentacion, vigasCimentacionDibujo, type VigaCimentacion } from "../../editor/vigasCimentacion.ts";
-import { CANTO_PROVISIONAL as CANTO_PROVISIONAL_CORRIDA, contornoCorrida, idZapataCorrida, muroCimentado, type ZapataCorrida } from "../../editor/zapatasCorridas.ts";
+import { CANTO_PROVISIONAL as CANTO_PROVISIONAL_CORRIDA, contornoCorrida, cortesCorridas, idZapataCorrida, muroCimentado, type ZapataCorrida } from "../../editor/zapatasCorridas.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import { idHueco } from "../../editor/muros.ts";
 import { desnivelesVigasFisico } from "../../compilador/desniveles.ts";
@@ -223,13 +223,14 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
     }
   // MU5: las zapatas corridas, bajo la base de su muro: lo que el plano corta de la zapata, de una pieza
   // (unida en los quiebros del muro), o su proyección si está cerca del plano sin cortarlo
+  const juntasCorridas = fisico ? cortesCorridas(f, o.zapatasCorridas) : new Map();
   if (fisico)
     for (const id of Object.keys(o.zapatasCorridas ?? {}).sort()) {
       const z = o.zapatasCorridas![id]!;
       const mu = (f.muros ?? []).find((x) => x.id === id);
       const zb = mu ? cotaDe(mu.desde) : null;
       if (!mu || zb === null || !muroCimentado(f, mu)) continue;
-      const c = contornoCorrida(mu, z);
+      const c = contornoCorrida(mu, z, juntasCorridas.get(id));
       const h = z.h ?? CANTO_PROVISIONAL_CORRIDA;
       const todos = c.anillos.flat();
       if (!todos.length) continue;

@@ -20,10 +20,12 @@ import { losaCimentacionMuro } from "../compilador/cimentacion.ts";
 import type { ModeloFisico, Muro, Vec2 } from "../compilador/fisico.ts";
 import { erroresZapataCorrida, textoZapataCorrida, vuelosDeTramo, type ZapataCorrida } from "../comprobaciones/armadoCorridas.ts";
 import type { CaraMuro } from "../comprobaciones/armadoMuros.ts";
+import { cortesMuros, type MuroCorrida } from "../comprobaciones/juntasMuros.ts";
+import { plantaCorrida, type CortesCorrida, type PlantaCorrida } from "../comprobaciones/plantaCorrida.ts";
 import type { Operacion } from "./operaciones.ts";
 
-export { textoZapataCorrida };
-export type { ZapataCorrida };
+export { plantaCorrida, textoZapataCorrida };
+export type { PlantaCorrida, ZapataCorrida };
 
 /** El sufijo del id de selección de una zapata corrida. */
 const SUFIJO = "/ZK";
@@ -78,98 +80,6 @@ function tramosEje(w: Pick<Muro, "puntos">): TramoEje[] {
   return r;
 }
 
-/**
- * La planta de una zapata corrida, de una pieza (m): se hormigona entera y en cada quiebro del muro los
- * tramos se unen, sin muescas ni solapes.
- *
- * - `anillos`: su contorno (el de fuera y, si el muro es cerrado, el de dentro): lo que se dibuja;
- * - `trozos`: el de cada tramo, a inglete con los de al lado (los bordes de cada lado, paralelos al eje,
- *   hasta que se cortan); con el mismo ancho, por la bisectriz;
- * - `cunas`: en un quiebro de más de 120°, el chaflán de fuera (los dos tramos acaban a escuadra por ese
- *   lado y la cuña los une).
- *
- * Los trozos y las cuñas cubren el contorno sin solaparse. Con la zapata común, el rectángulo.
- */
-export interface PlantaCorrida {
-  anillos: Vec2[][];
-  trozos: Vec2[][];
-  cunas: Vec2[][];
-}
-
-/** Por debajo de este seno, dos tramos seguidos van en línea (un escalón si cambia el ancho). */
-const EN_LINEA = 1e-9;
-
-/**
- * La planta de una zapata corrida bajo el eje `puntos` de un muro de espesor `espesor`, con los vuelos de
- * cada tramo ([izquierda, derecha], m; uno por tramo de largo no nulo, en su orden). La izquierda, según
- * el sentido de los puntos, como en las comprobaciones.
- */
-export function plantaCorrida(puntos: readonly Vec2[], espesor: number, vuelos: readonly (readonly [number, number])[]): PlantaCorrida {
-  const tr = tramosEje({ puntos: puntos as Vec2[] });
-  const m = tr.length;
-  if (!m) return { anillos: [], trozos: [], cunas: [] };
-  const [p0, pz] = [puntos[0]!, puntos[puntos.length - 1]!];
-  const cerrado = m > 2 && Math.hypot(pz[0] - p0[0], pz[1] - p0[1]) <= 1e-9;
-  // Lado s: −1 la izquierda, +1 la derecha (n = (u_y, −u_x), la derecha del eje)
-  const dist = (i: number, s: number) => espesor / 2 + (vuelos[i]?.[s < 0 ? 0 : 1] ?? 0);
-  const desplazado = (i: number, s: number, Q: Vec2): Vec2 => {
-    const [u, d] = [tr[i]!.u, s * dist(i, s)];
-    return [Q[0] + d * u[1], Q[1] - d * u[0]];
-  };
-  const fin = (i: number): Vec2 => [tr[i]!.A[0] + tr[i]!.u[0] * tr[i]!.largo, tr[i]!.A[1] + tr[i]!.u[1] * tr[i]!.largo];
-  // En cada junta (entre el tramo a y el c, en el punto V), por lado: dónde acaba a y dónde empieza c
-  type Lado = { finA: Vec2; inicioC: Vec2 };
-  const juntas = new Map<number, { izq: Lado; der: Lado; cuna?: Vec2[] }>();
-  const junta = (a: number, c: number) => {
-    const V = tr[c]!.A;
-    const [ua, uc] = [tr[a]!.u, tr[c]!.u];
-    const cr = ua[0] * uc[1] - ua[1] * uc[0];
-    const pe = ua[0] * uc[0] + ua[1] * uc[1];
-    const lado = (s: number): Lado & { bisel?: boolean } => {
-      const [pa, pc] = [desplazado(a, s, V), desplazado(c, s, V)];
-      if (Math.abs(cr) < EN_LINEA) return { finA: pa, inicioC: pc };
-      // Fuera (lado convexo del quiebro) y a más de 120°: a escuadra, con la cuña
-      if (s * cr > 0 && pe < -0.5) return { finA: pa, inicioC: pc, bisel: true };
-      // El corte de las dos rectas: pa + t·ua = pc + r·uc
-      const t = ((pc[0] - pa[0]) * uc[1] - (pc[1] - pa[1]) * uc[0]) / cr;
-      const X: Vec2 = [pa[0] + t * ua[0], pa[1] + t * ua[1]];
-      return { finA: X, inicioC: X };
-    };
-    const [izq, der] = [lado(-1), lado(1)];
-    const bisel = izq.bisel ? izq : der.bisel ? der : null;
-    const dentro = izq.bisel ? der : izq;
-    juntas.set(c, { izq, der, ...(bisel ? { cuna: [bisel.finA, bisel.inicioC, dentro.finA] } : {}) });
-  };
-  for (let c = 1; c < m; c++) junta(c - 1, c);
-  if (cerrado) junta(m - 1, 0);
-  const igual = (p: Vec2, q: Vec2) => Math.abs(p[0] - q[0]) < 1e-12 && Math.abs(p[1] - q[1]) < 1e-12;
-  const sinRepetidos = (ps: Vec2[]): Vec2[] => ps.filter((p, i) => !igual(p, ps[(i + ps.length - 1) % ps.length]!));
-  // En el contorno, sin los puntos en medio de un lado recto (dos tramos en línea con el mismo vuelo)
-  const sinAlineados = (ps: Vec2[]): Vec2[] =>
-    ps.filter((p, i) => {
-      const [a, c] = [ps[(i + ps.length - 1) % ps.length]!, ps[(i + 1) % ps.length]!];
-      const cr = (p[0] - a[0]) * (c[1] - p[1]) - (p[1] - a[1]) * (c[0] - p[0]);
-      return Math.abs(cr) > 1e-12 * Math.max(1, Math.hypot(c[0] - a[0], c[1] - a[1])) || (p[0] - a[0]) * (c[0] - p[0]) + (p[1] - a[1]) * (c[1] - p[1]) <= 0;
-    });
-  const inicio = (i: number, s: number): Vec2 => {
-    const j = juntas.get(i);
-    return j ? (s < 0 ? j.izq : j.der).inicioC : desplazado(i, s, tr[i]!.A);
-  };
-  const final = (i: number, s: number): Vec2 => {
-    const j = juntas.get(cerrado ? (i + 1) % m : i + 1);
-    return j ? (s < 0 ? j.izq : j.der).finA : desplazado(i, s, fin(i));
-  };
-  const trozos = tr.map((_, i) => sinRepetidos([inicio(i, -1), final(i, -1), final(i, 1), inicio(i, 1)]));
-  const cunas = [...juntas.values()].flatMap((j) => (j.cuna ? [j.cuna] : []));
-  // Cada lado, de punta a punta (o en anillo): los puntos de cada tramo seguidos
-  const cadena = (s: number): Vec2[] => sinRepetidos(tr.flatMap((_, i) => [inicio(i, s), final(i, s)]));
-  const [izq, der] = [cadena(-1), cadena(1)];
-  if (!cerrado) return { anillos: [sinAlineados([...izq, ...der.reverse()])], trozos, cunas };
-  // Cerrado: el de mayor área es el de fuera
-  const area = (a: Vec2[]) => Math.abs(a.reduce((x, p, i) => x + p[0] * a[(i + 1) % a.length]![1] - a[(i + 1) % a.length]![0] * p[1], 0));
-  return { anillos: (area(izq) >= area(der) ? [izq, der] : [der, izq]).map(sinAlineados), trozos, cunas };
-}
-
 /** El contorno de una zapata corrida en planta, de una pieza (`plantaCorrida`), o el de la zapata común (m). */
 export interface ContornoCorrida extends PlantaCorrida {
   /** Es la zapata común a todo el muro (`anillos` y `trozos`, su rectángulo). */
@@ -184,7 +94,7 @@ export interface ContornoCorrida extends PlantaCorrida {
  * quiebros (`plantaCorrida`); con `comun`, el rectángulo envolvente de los muros en los ejes de su primer
  * tramo más el vuelo (`geometriaComun`).
  */
-export function contornoCorrida(w: Muro, z: ZapataCorrida): ContornoCorrida {
+export function contornoCorrida(w: Muro, z: ZapataCorrida, cortes: CortesCorrida = {}): ContornoCorrida {
   const tramos = tramosEje(w);
   const t = w.espesor;
   const provisional = z.h === undefined || !z.inferior;
@@ -207,13 +117,36 @@ export function contornoCorrida(w: Muro, z: ZapataCorrida): ContornoCorrida {
       return { anillos: [r], trozos: [r], cunas: [], comun: true, provisional: provisional || z.comun.vuelo === undefined };
     }
   }
-  let falta = provisional;
-  const vuelos = tramos.map((_, i): [number, number] => {
+  const { vuelos, falta } = vuelosDibujo(w, z);
+  return { ...plantaCorrida(w.puntos, t, vuelos, cortes), comun: false, provisional: provisional || falta };
+}
+
+/** Los vuelos de cada tramo del eje para dibujar la zapata (sin medidas, los provisionales), y si falta alguno. */
+function vuelosDibujo(w: Muro, z: ZapataCorrida): { vuelos: [number, number][]; falta: boolean } {
+  let falta = false;
+  const vuelos = tramosEje(w).map((_, i): [number, number] => {
     const v = vuelosDeTramo(z, i);
     if (v.izquierda === undefined || v.derecha === undefined) falta = true;
     return [v.izquierda ?? VUELO_PROVISIONAL, v.derecha ?? VUELO_PROVISIONAL];
   });
-  return { ...plantaCorrida(w.puntos, t, vuelos), comun: false, provisional: falta };
+  return { vuelos, falta };
+}
+
+/**
+ * §15: los cortes de las zapatas corridas de los muros en sus juntas con otros muros de su planta (una
+ * esquina o una te), para dibujarlas de una pieza (`cortesMuros`). Las comunes no se cortan ni cortan.
+ */
+export function cortesCorridas(f: ModeloFisico, corridas: Readonly<Record<string, ZapataCorrida>> | undefined): Map<string, CortesCorrida> {
+  const porPlanta = new Map<string, MuroCorrida[]>();
+  for (const id of Object.keys(corridas ?? {}).sort()) {
+    const z = corridas![id]!;
+    const w = (f.muros ?? []).find((m) => m.id === id);
+    if (!w || z.comun || !muroCimentado(f, w)) continue;
+    porPlanta.set(w.desde, [...(porPlanta.get(w.desde) ?? []), { id: w.id, puntos: w.puntos, espesor: w.espesor, vuelos: vuelosDibujo(w, z).vuelos }]);
+  }
+  const r = new Map<string, CortesCorrida>();
+  for (const ws of porPlanta.values()) if (ws.length > 1) for (const [id, c] of cortesMuros(ws)) r.set(id, c);
+  return r;
 }
 
 /** La cara de un muro hacia la que cae un punto: la izquierda o la derecha de su eje, según el tramo más cercano. */

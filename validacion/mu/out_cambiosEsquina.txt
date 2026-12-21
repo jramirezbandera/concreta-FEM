@@ -1,0 +1,32 @@
+# La esquina de la zapata corrida como una pieza (§14): la referencia congelada de MU4, antes y ahora
+
+## muro-suelto · M (igual)
+## muro-con-pilar · M (igual)
+## medianera-uniforme · M
+- antes: izq. 0,00 + der. 0,30 × 0,40 · transv. Ø12/175, long. Ø12/300; cumple; T1:presion 0.543
+- ahora: izq. 0,00 + der. 0,30 × 0,40 · transv. Ø12/175, long. Ø12/300; cumple; T1:presion 0.543
+
+## medianera-lineal · M (igual)
+## medianera-centradoras · M
+- antes: izq. 0,00 + der. 0,30 × 0,40 · transv. Ø12/175, long. Ø12/300 · 3 centradoras; cumple; T1:presion 0.560
+- ahora: izq. 0,00 + der. 0,30 × 0,40 · transv. Ø12/175, long. Ø12/300 · 3 centradoras; cumple; T1:presion 0.560
+
+## nucleo-comun · U (igual)
+## medianera-esquina · M (nuevo)
+- ahora: izq. 0,40 + der. 0,00 × 0,80 · transv. Ø16/200, long. Ø16/275 · 2 tramos con sus vuelos; cumple; T1:presion 0.679, T2:presion 0.433, T1-T2:presion 0.727
+
+## medianera-esquina-lineal · M (nuevo)
+- ahora: izq. 1,90 + der. 0,00 × 0,95 · transv. Ø20/250, long. Ø16/225; cumple; T1:presion 0.734, T2:presion 0.733, T1-T2:presion 0.985
+
+## muestrario · M1
+- antes: izq. 0,60 + der. 0,15 × 0,40 · transv. Ø12/175, long. Ø12/300 · 4 tramos con sus vuelos; cumple; T1:presion 0.843, T2:presion 0.996, T3:presion 0.899, T4:presion 0.943
+- ahora: izq. 0,60 + der. 0,15 × 0,40 · transv. Ø12/175, long. Ø12/300 · 4 tramos con sus vuelos; cumple; T1:presion 0.843, T2:presion 0.996, T3:presion 0.899, T4:presion 0.943, T1-T2:presion 0.842, T2-T3:presion 0.586, T3-T4:presion 0.727, T4-T1:presion 0.817
+
+## muestrario · M2
+- antes: izq. 0,30 + der. 0,30 × 0,40 · transv. Ø12/175, long. Ø12/300 · 3 tramos con sus vuelos; cumple; T1:presion 0.951, T2:presion 0.937, T3:presion 0.870
+- ahora: izq. 0,35 + der. 0,30 × 0,40 · transv. Ø12/175, long. Ø12/300; cumple; T1:presion 0.951, T2:presion 0.424, T3:presion 0.736, T1-T2:presion 0.976, T2-T3:presion 0.962
+
+## nucleo-sismo · NUCLEO
+- antes: izq. 0,40 + der. 0,40 × 0,40 · transv. Ø12/175, long. Ø12/300 · 4 tramos con sus vuelos; cumple; T1:presion 0.662, T2:presion 0.725, T3:presion 0.642, T4:presion 0.726
+- ahora: izq. 0,75 + der. 0,40 × 0,40 · transv. Ø12/175, long. Ø12/300 · 4 tramos con sus vuelos; cumple; T1:presion 0.482, T2:presion 0.340, T3:presion 0.337, T4:presion 0.340, T1-T2:presion 0.882, T2-T3:presion 0.784, T3-T4:presion 0.833, T4-T1:presion 0.911
+

@@ -228,12 +228,12 @@
      },
      {
       "id": "T1:tirante-derecha",
-      "aprovechamiento": 0.11249031963370314,
+      "aprovechamiento": 0.1124902104280977,
       "estado": "ok"
      },
      {
       "id": "T1:arranque-muro",
-      "aprovechamiento": 0.12983940873653096,
+      "aprovechamiento": 0.12983926407128066,
       "estado": "ok"
      },
      {
@@ -504,7 +504,7 @@
      },
      {
       "id": "T1:tirante-derecha",
-      "aprovechamiento": 0.11661779895424235,
+      "aprovechamiento": 0.11661767971410472,
       "estado": "ok"
      },
      {
@@ -1175,6 +1175,290 @@
   ],
   "zapatas": []
  },
+ "medianera-esquina": {
+  "resumen": {
+   "corridas": 1,
+   "cumplen": 1,
+   "noCumplen": 0,
+   "sinZapata": 0
+  },
+  "corridas": [
+   {
+    "muro": "M",
+    "zapata": {
+     "lindero": "derecha",
+     "vueloIzquierda": 0.4,
+     "vueloDerecha": 0,
+     "tramos": {
+      "1": {
+       "vueloIzquierda": 0.4,
+       "vueloDerecha": 0
+      },
+      "2": {
+       "vueloIzquierda": 1.15,
+       "vueloDerecha": 0
+      }
+     },
+     "h": 0.8,
+     "inferior": {
+      "transversal": {
+       "diametro": 16,
+       "separacion": 200
+      },
+      "longitudinal": {
+       "diametro": 16,
+       "separacion": 275
+      }
+     }
+    },
+    "cumple": true,
+    "rigida": true,
+    "pendientes": [],
+    "modos": [
+     "uniforme",
+     "uniforme"
+    ],
+    "pilares": [],
+    "filas": [
+     {
+      "id": "T1:presion",
+      "aprovechamiento": 0.6790546190528698,
+      "estado": "ok"
+     },
+     {
+      "id": "T1:deslizamiento",
+      "aprovechamiento": 0.8484415211324937,
+      "estado": "ok"
+     },
+     {
+      "id": "T1:tirante-izquierda",
+      "aprovechamiento": 0.08650759597702942,
+      "estado": "ok"
+     },
+     {
+      "id": "T1:arranque-muro",
+      "aprovechamiento": 0.10157966941371077,
+      "estado": "ok"
+     },
+     {
+      "id": "T2:deslizamiento",
+      "aprovechamiento": 0.9958523509962864,
+      "estado": "ok"
+     },
+     {
+      "id": "T2:tirante-izquierda",
+      "aprovechamiento": 0.28455485178018936,
+      "estado": "ok"
+     },
+     {
+      "id": "T2:arranque-muro",
+      "aprovechamiento": 0.28626541650462084,
+      "estado": "ok"
+     },
+     {
+      "id": "T2:presion",
+      "aprovechamiento": 0.4327666215254034,
+      "estado": "ok"
+     },
+     {
+      "id": "T1-T2:presion",
+      "aprovechamiento": 0.7271703079401755,
+      "estado": "ok"
+     },
+     {
+      "id": "cuantia-min-transversal",
+      "aprovechamiento": 0.9759655229570695,
+      "estado": "ok"
+     },
+     {
+      "id": "cuantia-min-longitudinal",
+      "aprovechamiento": 0.9845847836897068,
+      "estado": "ok"
+     },
+     {
+      "id": "separacion-transversal",
+      "aprovechamiento": 0.6666666666666666,
+      "estado": "ok"
+     },
+     {
+      "id": "separacion-longitudinal",
+      "aprovechamiento": 0.9166666666666666,
+      "estado": "ok"
+     },
+     {
+      "id": "anclaje-transversal",
+      "aprovechamiento": 0.5240229649134202,
+      "estado": "ok"
+     },
+     {
+      "id": "tirante-forjado",
+      "aprovechamiento": 0,
+      "estado": "neutral"
+     }
+    ]
+   }
+  ],
+  "zapatas": [
+   {
+    "pilar": "P1",
+    "texto": "0,95 × 0,95 × 0,40 · inf. x Ø12/125, y Ø12/125",
+    "cumple": true,
+    "descargas": []
+   },
+   {
+    "pilar": "P2",
+    "texto": "1,05 × 1,05 × 0,40 · inf. x Ø12/150, y Ø12/150",
+    "cumple": true,
+    "descargas": []
+   },
+   {
+    "pilar": "P3",
+    "texto": "0,90 × 0,90 × 0,40 · inf. x Ø12/100, y Ø12/100",
+    "cumple": true,
+    "descargas": []
+   }
+  ]
+ },
+ "medianera-esquina-lineal": {
+  "resumen": {
+   "corridas": 1,
+   "cumplen": 1,
+   "noCumplen": 0,
+   "sinZapata": 0
+  },
+  "corridas": [
+   {
+    "muro": "M",
+    "zapata": {
+     "lindero": "derecha",
+     "reparto": "lineal",
+     "vueloIzquierda": 1.9,
+     "vueloDerecha": 0,
+     "h": 0.95,
+     "inferior": {
+      "transversal": {
+       "diametro": 20,
+       "separacion": 250
+      },
+      "longitudinal": {
+       "diametro": 16,
+       "separacion": 225
+      }
+     }
+    },
+    "cumple": true,
+    "rigida": true,
+    "pendientes": [],
+    "modos": [
+     "lineal",
+     "lineal"
+    ],
+    "pilares": [],
+    "filas": [
+     {
+      "id": "T1:vuelco",
+      "aprovechamiento": 1.2567793568092491,
+      "estado": "neutral"
+     },
+     {
+      "id": "T1:presion",
+      "aprovechamiento": 0.7338654228416897,
+      "estado": "ok"
+     },
+     {
+      "id": "T1:deslizamiento",
+      "aprovechamiento": 0.326186630236399,
+      "estado": "neutral"
+     },
+     {
+      "id": "T1:tirante-izquierda",
+      "aprovechamiento": 0.10388367135738179,
+      "estado": "ok"
+     },
+     {
+      "id": "T1:traccion-superior",
+      "aprovechamiento": 0.32205636160714285,
+      "estado": "ok"
+     },
+     {
+      "id": "T2:vuelco",
+      "aprovechamiento": 1.2633738612464536,
+      "estado": "neutral"
+     },
+     {
+      "id": "T2:deslizamiento",
+      "aprovechamiento": 0.3696722214253091,
+      "estado": "neutral"
+     },
+     {
+      "id": "T2:tirante-izquierda",
+      "aprovechamiento": 0.08515478166612443,
+      "estado": "ok"
+     },
+     {
+      "id": "T2:traccion-superior",
+      "aprovechamiento": 0.32205636160714285,
+      "estado": "ok"
+     },
+     {
+      "id": "T2:presion",
+      "aprovechamiento": 0.7332791287184053,
+      "estado": "ok"
+     },
+     {
+      "id": "T1-T2:presion",
+      "aprovechamiento": 0.9845095008427843,
+      "estado": "ok"
+     },
+     {
+      "id": "cuantia-min-transversal",
+      "aprovechamiento": 0.9272225758540208,
+      "estado": "ok"
+     },
+     {
+      "id": "cuantia-min-longitudinal",
+      "aprovechamiento": 0.9566136250621581,
+      "estado": "ok"
+     },
+     {
+      "id": "separacion-transversal",
+      "aprovechamiento": 0.8333333333333334,
+      "estado": "ok"
+     },
+     {
+      "id": "separacion-longitudinal",
+      "aprovechamiento": 0.75,
+      "estado": "ok"
+     },
+     {
+      "id": "anclaje-transversal",
+      "aprovechamiento": 0.3835748637225534,
+      "estado": "ok"
+     }
+    ]
+   }
+  ],
+  "zapatas": [
+   {
+    "pilar": "P1",
+    "texto": "0,95 × 0,95 × 0,40 · inf. x Ø12/125, y Ø12/125",
+    "cumple": true,
+    "descargas": []
+   },
+   {
+    "pilar": "P2",
+    "texto": "1,05 × 1,05 × 0,40 · inf. x Ø12/150, y Ø12/150",
+    "cumple": true,
+    "descargas": []
+   },
+   {
+    "pilar": "P3",
+    "texto": "0,90 × 0,90 × 0,40 · inf. x Ø12/100, y Ø12/100",
+    "cumple": true,
+    "descargas": []
+   }
+  ]
+ },
  "muestrario": {
   "resumen": {
    "corridas": 2,
@@ -1235,23 +1519,23 @@
       "estado": "neutral"
      },
      {
-      "id": "T1:presion",
-      "aprovechamiento": 0.8432695742646584,
-      "estado": "ok"
-     },
-     {
       "id": "T1:deslizamiento",
       "aprovechamiento": 1.5324319865481435,
       "estado": "neutral"
      },
      {
       "id": "T1:tirante-izquierda",
-      "aprovechamiento": 0.5944962369831525,
+      "aprovechamiento": 0.5944962410667458,
       "estado": "ok"
      },
      {
       "id": "T1:tirante-derecha",
-      "aprovechamiento": 0.05174505660602778,
+      "aprovechamiento": 0.051745044366193184,
+      "estado": "ok"
+     },
+     {
+      "id": "T1:presion",
+      "aprovechamiento": 0.8432695742646584,
       "estado": "ok"
      },
      {
@@ -1265,23 +1549,23 @@
       "estado": "neutral"
      },
      {
-      "id": "T2:presion",
-      "aprovechamiento": 0.9961657867852675,
-      "estado": "ok"
-     },
-     {
       "id": "T2:deslizamiento",
       "aprovechamiento": 1.8131678466994179,
       "estado": "neutral"
      },
      {
       "id": "T2:tirante-izquierda",
-      "aprovechamiento": 0.676738277429221,
+      "aprovechamiento": 0.6767382578523907,
       "estado": "ok"
      },
      {
       "id": "T2:tirante-derecha",
-      "aprovechamiento": 0.05327027102123065,
+      "aprovechamiento": 0.053270260519808973,
+      "estado": "ok"
+     },
+     {
+      "id": "T2:presion",
+      "aprovechamiento": 0.9961657867852675,
       "estado": "ok"
      },
      {
@@ -1295,23 +1579,18 @@
       "estado": "neutral"
      },
      {
-      "id": "T3:presion",
-      "aprovechamiento": 0.8991757359197318,
-      "estado": "ok"
-     },
-     {
       "id": "T3:deslizamiento",
       "aprovechamiento": 2.066443938610386,
       "estado": "neutral"
      },
      {
       "id": "T3:tirante-izquierda",
-      "aprovechamiento": 0.6938417512612156,
+      "aprovechamiento": 0.6938417234338345,
       "estado": "ok"
      },
      {
       "id": "T3:tirante-derecha",
-      "aprovechamiento": 0.043282701546349396,
+      "aprovechamiento": 0.04328269069014522,
       "estado": "ok"
      },
      {
@@ -1320,14 +1599,14 @@
       "estado": "ok"
      },
      {
+      "id": "T3:presion",
+      "aprovechamiento": 0.8991757359197318,
+      "estado": "ok"
+     },
+     {
       "id": "T4:vuelco",
       "aprovechamiento": 0.9875887219511859,
       "estado": "neutral"
-     },
-     {
-      "id": "T4:presion",
-      "aprovechamiento": 0.9429117233769643,
-      "estado": "ok"
      },
      {
       "id": "T4:deslizamiento",
@@ -1336,17 +1615,42 @@
      },
      {
       "id": "T4:tirante-izquierda",
-      "aprovechamiento": 0.5798390487523565,
+      "aprovechamiento": 0.5798390462912678,
       "estado": "ok"
      },
      {
       "id": "T4:tirante-derecha",
-      "aprovechamiento": 0.04707246332712426,
+      "aprovechamiento": 0.047072453426670706,
       "estado": "ok"
      },
      {
       "id": "T4:traccion-superior",
       "aprovechamiento": 0.004767281668526786,
+      "estado": "ok"
+     },
+     {
+      "id": "T4:presion",
+      "aprovechamiento": 0.9429117233769643,
+      "estado": "ok"
+     },
+     {
+      "id": "T1-T2:presion",
+      "aprovechamiento": 0.8423390342294474,
+      "estado": "ok"
+     },
+     {
+      "id": "T2-T3:presion",
+      "aprovechamiento": 0.586215785711465,
+      "estado": "ok"
+     },
+     {
+      "id": "T3-T4:presion",
+      "aprovechamiento": 0.7266949084770624,
+      "estado": "ok"
+     },
+     {
+      "id": "T4-T1:presion",
+      "aprovechamiento": 0.8174858478489214,
       "estado": "ok"
      },
      {
@@ -1379,22 +1683,8 @@
    {
     "muro": "M2",
     "zapata": {
-     "vueloIzquierda": 0.3,
+     "vueloIzquierda": 0.35,
      "vueloDerecha": 0.3,
-     "tramos": {
-      "1": {
-       "vueloIzquierda": 0.3,
-       "vueloDerecha": 0.3
-      },
-      "2": {
-       "vueloIzquierda": 0.25,
-       "vueloDerecha": 0.25
-      },
-      "3": {
-       "vueloIzquierda": 0.25,
-       "vueloDerecha": 0.25
-      }
-     },
      "h": 0.4,
      "inferior": {
       "transversal": {
@@ -1419,87 +1709,97 @@
     "filas": [
      {
       "id": "T1:vuelco",
-      "aprovechamiento": 0.08789405214676362,
+      "aprovechamiento": 0.18084428148651177,
       "estado": "neutral"
      },
      {
       "id": "T1:presion",
-      "aprovechamiento": 0.950844216389566,
+      "aprovechamiento": 0.9505874042777048,
       "estado": "ok"
      },
      {
       "id": "T1:deslizamiento",
-      "aprovechamiento": 0.05251771875486092,
+      "aprovechamiento": 0.05222697227206294,
       "estado": "neutral"
      },
      {
       "id": "T1:tirante-izquierda",
-      "aprovechamiento": 0.16882351357751704,
+      "aprovechamiento": 0.18297808725086712,
       "estado": "ok"
      },
      {
       "id": "T1:tirante-derecha",
-      "aprovechamiento": 0.1841200484795327,
+      "aprovechamiento": 0.19448058698098206,
       "estado": "ok"
      },
      {
       "id": "T2:vuelco",
-      "aprovechamiento": 0.21074135753677894,
+      "aprovechamiento": 0.07341574759421648,
       "estado": "neutral"
      },
      {
-      "id": "T2:presion",
-      "aprovechamiento": 0.9365859796237249,
-      "estado": "ok"
-     },
-     {
       "id": "T2:deslizamiento",
-      "aprovechamiento": 0.11482731133269869,
+      "aprovechamiento": 0.11311241171018659,
       "estado": "neutral"
      },
      {
       "id": "T2:tirante-izquierda",
-      "aprovechamiento": 0.13425541189987875,
+      "aprovechamiento": 0.17249908474009884,
       "estado": "ok"
      },
      {
       "id": "T2:tirante-derecha",
-      "aprovechamiento": 0.1044210754222487,
+      "aprovechamiento": 0.13757351919337824,
+      "estado": "ok"
+     },
+     {
+      "id": "T2:presion",
+      "aprovechamiento": 0.4238879566580181,
       "estado": "ok"
      },
      {
       "id": "T2:hueco-1-inferior",
-      "aprovechamiento": 0.32101474530291,
+      "aprovechamiento": 0.2675122393609992,
       "estado": "ok"
      },
      {
       "id": "T2:hueco-1-superior",
-      "aprovechamiento": 0.2701242079919588,
+      "aprovechamiento": 0.22510346594004305,
       "estado": "ok"
      },
      {
       "id": "T3:vuelco",
-      "aprovechamiento": 0.12112173673844291,
+      "aprovechamiento": 0.09045837770772351,
       "estado": "neutral"
      },
      {
-      "id": "T3:presion",
-      "aprovechamiento": 0.870297763559033,
-      "estado": "ok"
-     },
-     {
       "id": "T3:deslizamiento",
-      "aprovechamiento": 0.05782724111373894,
+      "aprovechamiento": 0.056918965656883376,
       "estado": "neutral"
      },
      {
       "id": "T3:tirante-izquierda",
-      "aprovechamiento": 0.128552721513701,
+      "aprovechamiento": 0.16610044606854274,
       "estado": "ok"
      },
      {
       "id": "T3:tirante-derecha",
-      "aprovechamiento": 0.10859879564222648,
+      "aprovechamiento": 0.14166783103529246,
+      "estado": "ok"
+     },
+     {
+      "id": "T3:presion",
+      "aprovechamiento": 0.7362511249207894,
+      "estado": "ok"
+     },
+     {
+      "id": "T1-T2:presion",
+      "aprovechamiento": 0.976232132632822,
+      "estado": "ok"
+     },
+     {
+      "id": "T2-T3:presion",
+      "aprovechamiento": 0.9615927647263953,
       "estado": "ok"
      },
      {
@@ -1524,7 +1824,7 @@
      },
      {
       "id": "anclaje-transversal",
-      "aprovechamiento": 1.3098863673576324,
+      "aprovechamiento": 1.140868771569551,
       "estado": "warn"
      }
     ]
@@ -1556,24 +1856,24 @@
    {
     "muro": "NUCLEO",
     "zapata": {
-     "vueloIzquierda": 0.4,
+     "vueloIzquierda": 0.75,
      "vueloDerecha": 0.4,
      "tramos": {
       "1": {
-       "vueloIzquierda": 0.4,
+       "vueloIzquierda": 0.75,
        "vueloDerecha": 0.4
       },
       "2": {
-       "vueloIzquierda": 0.35,
-       "vueloDerecha": 0.35
+       "vueloIzquierda": 0.7,
+       "vueloDerecha": 0.55
       },
       "3": {
-       "vueloIzquierda": 0.4,
-       "vueloDerecha": 0.4
+       "vueloIzquierda": 0.7,
+       "vueloDerecha": 0.55
       },
       "4": {
-       "vueloIzquierda": 0.35,
-       "vueloDerecha": 0.35
+       "vueloIzquierda": 0.7,
+       "vueloDerecha": 0.55
       }
      },
      "h": 0.4,
@@ -1601,172 +1901,192 @@
     "filas": [
      {
       "id": "T1:vuelco",
-      "aprovechamiento": 1.7936065509389418,
+      "aprovechamiento": 0.9936980710170734,
       "estado": "neutral"
      },
      {
-      "id": "T1:presion",
-      "aprovechamiento": 0.6624353070385729,
-      "estado": "ok"
-     },
-     {
       "id": "T1:deslizamiento",
-      "aprovechamiento": 1.1903370293850168,
+      "aprovechamiento": 0.9246389739628171,
       "estado": "neutral"
      },
      {
       "id": "T1:tirante-izquierda",
-      "aprovechamiento": 0.19145147298741963,
+      "aprovechamiento": 0.25822261200766566,
       "estado": "ok"
      },
      {
       "id": "T1:tirante-derecha",
-      "aprovechamiento": 0.16755786647079307,
+      "aprovechamiento": 0.18744530620186892,
       "estado": "ok"
      },
      {
       "id": "T1:traccion-superior",
-      "aprovechamiento": 0.03390066964285715,
+      "aprovechamiento": 0.11918204171316966,
+      "estado": "ok"
+     },
+     {
+      "id": "T1:presion",
+      "aprovechamiento": 0.48248391512592903,
       "estado": "ok"
      },
      {
       "id": "T1:solido-vuelco",
-      "aprovechamiento": 0.5738210544538126,
+      "aprovechamiento": 0.536982423399542,
       "estado": "ok"
      },
      {
       "id": "T1:solido-presion",
-      "aprovechamiento": 0.4954647986320196,
+      "aprovechamiento": 0.4215196840503356,
       "estado": "ok"
      },
      {
       "id": "T1:hueco-1-inferior",
-      "aprovechamiento": 0.1772144548674428,
+      "aprovechamiento": 0.1329108411505821,
       "estado": "ok"
      },
      {
       "id": "T1:hueco-1-superior",
-      "aprovechamiento": 0.14912060883877648,
+      "aprovechamiento": 0.11184045662908236,
       "estado": "ok"
      },
      {
       "id": "T2:vuelco",
-      "aprovechamiento": 1.8138690819784655,
+      "aprovechamiento": 0.7291028172671538,
       "estado": "neutral"
      },
      {
-      "id": "T2:presion",
-      "aprovechamiento": 0.7248814720619978,
-      "estado": "ok"
-     },
-     {
       "id": "T2:deslizamiento",
-      "aprovechamiento": 0.9043757546723519,
+      "aprovechamiento": 0.5750793955129256,
       "estado": "neutral"
      },
      {
       "id": "T2:tirante-izquierda",
-      "aprovechamiento": 0.17771472687517773,
+      "aprovechamiento": 0.2772166250884543,
       "estado": "ok"
      },
      {
       "id": "T2:tirante-derecha",
-      "aprovechamiento": 0.1362383047933749,
+      "aprovechamiento": 0.22440602198305865,
       "estado": "ok"
      },
      {
       "id": "T2:traccion-superior",
-      "aprovechamiento": 0.0259552001953125,
+      "aprovechamiento": 0.076904296875,
+      "estado": "ok"
+     },
+     {
+      "id": "T2:presion",
+      "aprovechamiento": 0.3399051389924173,
       "estado": "ok"
      },
      {
       "id": "T2:solido-vuelco",
-      "aprovechamiento": 0.9421009685580495,
+      "aprovechamiento": 0.8613416030898249,
       "estado": "ok"
      },
      {
       "id": "T2:solido-presion",
-      "aprovechamiento": 0.7468174609316139,
+      "aprovechamiento": 0.4242428052135525,
       "estado": "ok"
      },
      {
       "id": "T3:vuelco",
-      "aprovechamiento": 1.614014513259519,
+      "aprovechamiento": 0.7922337084784524,
       "estado": "neutral"
      },
      {
-      "id": "T3:presion",
-      "aprovechamiento": 0.6423226662569632,
-      "estado": "ok"
-     },
-     {
       "id": "T3:deslizamiento",
-      "aprovechamiento": 1.2649930040760016,
+      "aprovechamiento": 0.8892277162835662,
       "estado": "neutral"
      },
      {
       "id": "T3:tirante-izquierda",
-      "aprovechamiento": 0.15488924598692272,
+      "aprovechamiento": 0.22241349955277212,
       "estado": "ok"
      },
      {
       "id": "T3:tirante-derecha",
-      "aprovechamiento": 0.16155787263876226,
+      "aprovechamiento": 0.23140631937584402,
       "estado": "ok"
      },
      {
       "id": "T3:traccion-superior",
-      "aprovechamiento": 0.03390066964285715,
+      "aprovechamiento": 0.076904296875,
+      "estado": "ok"
+     },
+     {
+      "id": "T3:presion",
+      "aprovechamiento": 0.337354492851669,
       "estado": "ok"
      },
      {
       "id": "T3:solido-vuelco",
-      "aprovechamiento": 0.7811523743517751,
+      "aprovechamiento": 0.7198885294319974,
       "estado": "ok"
      },
      {
       "id": "T3:solido-presion",
-      "aprovechamiento": 0.5430871406612117,
+      "aprovechamiento": 0.3587277729530076,
       "estado": "ok"
      },
      {
       "id": "T4:vuelco",
-      "aprovechamiento": 1.834027128708082,
+      "aprovechamiento": 0.7359531449132725,
       "estado": "neutral"
      },
      {
-      "id": "T4:presion",
-      "aprovechamiento": 0.726029237806051,
-      "estado": "ok"
-     },
-     {
       "id": "T4:deslizamiento",
-      "aprovechamiento": 0.9099347444219524,
+      "aprovechamiento": 0.5767417106220749,
       "estado": "neutral"
      },
      {
       "id": "T4:tirante-izquierda",
-      "aprovechamiento": 0.1778468388864583,
+      "aprovechamiento": 0.27745600029322676,
       "estado": "ok"
      },
      {
       "id": "T4:tirante-derecha",
-      "aprovechamiento": 0.13647599175217942,
+      "aprovechamiento": 0.22445719845320355,
       "estado": "ok"
      },
      {
       "id": "T4:traccion-superior",
-      "aprovechamiento": 0.0259552001953125,
+      "aprovechamiento": 0.076904296875,
+      "estado": "ok"
+     },
+     {
+      "id": "T4:presion",
+      "aprovechamiento": 0.33963539381122154,
       "estado": "ok"
      },
      {
       "id": "T4:solido-vuelco",
-      "aprovechamiento": 0.9397502598576877,
+      "aprovechamiento": 0.8595550742488485,
       "estado": "ok"
      },
      {
       "id": "T4:solido-presion",
-      "aprovechamiento": 0.748560821604347,
+      "aprovechamiento": 0.42504630658214937,
+      "estado": "ok"
+     },
+     {
+      "id": "T1-T2:presion",
+      "aprovechamiento": 0.8816377661433614,
+      "estado": "ok"
+     },
+     {
+      "id": "T2-T3:presion",
+      "aprovechamiento": 0.7844571347441556,
+      "estado": "ok"
+     },
+     {
+      "id": "T3-T4:presion",
+      "aprovechamiento": 0.8333578155788743,
+      "estado": "ok"
+     },
+     {
+      "id": "T4-T1:presion",
+      "aprovechamiento": 0.9112298828797801,
       "estado": "ok"
      },
      {
@@ -1791,8 +2111,8 @@
      },
      {
       "id": "anclaje-transversal",
-      "aprovechamiento": 1.0104837691044595,
-      "estado": "warn"
+      "aprovechamiento": 0.5613798717246996,
+      "estado": "ok"
      },
      {
       "id": "T1:arranque-traccion",

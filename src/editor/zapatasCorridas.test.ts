@@ -10,7 +10,7 @@
  * - La planta, el alzado y el sólido dibujan la zapata bajo su muro, con su id de selección.
  */
 import { describe, expect, it } from "vitest";
-import { medianera, muroSuelto } from "../../validacion/mu/modelosCorrida.ts";
+import { medianera, medianeraDosMuros, medianeraL, muroSuelto } from "../../validacion/mu/modelosCorrida.ts";
 import { comprobarArmado } from "../agente/armaduraBase.ts";
 import { VERSION_ESQUEMA, type Proyecto } from "../agente/proyecto.ts";
 import { vistaAlzado } from "../agente/render/alzado.ts";
@@ -21,7 +21,7 @@ import { indiceEnganches } from "./dibujo/enganches.ts";
 import { ESTADO_INICIAL, type ContextoHerramienta } from "./dibujo/herramientas.ts";
 import { corridaNueva, pasoZapataCorrida } from "./dibujo/zapataCorrida.ts";
 import { aplicar } from "./operaciones.ts";
-import { caraDeClic, contornoCorrida, corridaCambiada, idZapataCorrida, leerIdZapataCorrida, motivoSinCorrida, operacionCorridas, plantaCorrida } from "./zapatasCorridas.ts";
+import { caraDeClic, contornoCorrida, cortesCorridas, corridaCambiada, idZapataCorrida, leerIdZapataCorrida, motivoSinCorrida, operacionCorridas, plantaCorrida } from "./zapatasCorridas.ts";
 
 const proyecto = (f: ModeloFisico): Proyecto => ({ esquema: VERSION_ESQUEMA, modelo: f });
 const ctx = (f: ModeloFisico, planta: string, tipo?: "centrada" | "medianera", armado?: Proyecto["armado"]): ContextoHerramienta => ({
@@ -156,5 +156,27 @@ describe("MU5: la zapata corrida en el editor", () => {
     expect(pz.map((p) => p.id)).toEqual([idZapataCorrida(m.id)]);
     const c = contornoCorrida(m, z);
     expect(volumen(pz[0]!.caras)).toBeCloseTo((area(c.anillos[0]!) - c.anillos.slice(1).reduce((s, t) => s + area(t), 0)) * 0.6, 9);
+  });
+  it("§15: dos muros en L se dibujan cortados por el inglete: lo mismo que el muro en L, en la planta y en el sólido", () => {
+    const z = { vueloIzquierda: 0.5, vueloDerecha: 0.3, h: 0.6, inferior: { transversal: { diametro: 12, separacion: 200 }, longitudinal: { diametro: 12, separacion: 200 } } };
+    const uno = medianeraL();
+    const dos = medianeraDosMuros();
+    const d = { huella: "x".repeat(64) };
+    const zsUno = { M: z };
+    const zsDos = { M1: z, M2: z };
+    // El sólido: el volumen de las dos, el del muro en L
+    const v1 = piezasZapatas(uno, {}, undefined, undefined, zsUno).reduce((s, p) => s + volumen(p.caras), 0);
+    const v2 = piezasZapatas(dos, {}, undefined, undefined, zsDos).reduce((s, p) => s + volumen(p.caras), 0);
+    expect(v2).toBeCloseTo(v1, 9);
+    // Los cortes, en las dos; y en la planta, el área de las dos es la del muro en L
+    const cortes = cortesCorridas(dos, zsDos);
+    expect([...cortes.keys()].sort()).toEqual(["M1", "M2"]);
+    const areaPlanta = (f: typeof uno, zs: Record<string, typeof z>) =>
+      vistaModelo(f, "N0", d, { zapatasCorridas: zs })
+        .primitivas.filter((p) => p.tipo === "poligono" && typeof p.objeto === "string" && p.objeto.endsWith("/ZK"))
+        .reduce((s, p) => s + (p.tipo === "poligono" ? area(p.anillos[0]!) : 0), 0);
+    expect(areaPlanta(dos, zsDos)).toBeCloseTo(areaPlanta(uno, zsUno), 9);
+    // Sin la zapata del otro, no se corta
+    expect(cortesCorridas(dos, { M1: z }).size).toBe(0);
   });
 });

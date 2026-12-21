@@ -7,14 +7,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { consultasCorrida, medianera, OBRA_CORRIDA } from "../../validacion/mu/modelosCorrida.ts";
+import { consultasCorrida, medianera, medianeraDosMuros, OBRA_CORRIDA } from "../../validacion/mu/modelosCorrida.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import { VERSION_ESQUEMA } from "../agente/proyecto.ts";
 import type { Consultas } from "../compilador/consultas.ts";
 import { armadoPropuestoMuros, comprobarMuros } from "../comprobaciones/muros.ts";
 import { armadoPropuestoZapatas, armadoPropuestoZapatasCorridas, comprobarZapatas } from "../comprobaciones/zapatas.ts";
 import { gruposArmado, armadoDeBorrador, borradorArmado, ponerArmado } from "../editor/armadoBarras.ts";
-import { contornoCorrida, idZapataCorrida } from "../editor/zapatasCorridas.ts";
+import { contornoCorrida, cortesCorridas, idZapataCorrida } from "../editor/zapatasCorridas.ts";
 import { sha256 } from "../compilador/huella.ts";
 import { iniciarNucleo } from "../nucleo/index.ts";
 import { Atendedor } from "./atender.ts";
@@ -191,4 +191,31 @@ describe("MU5: los muros y las zapatas corridas en el worker", () => {
     expect(inf!.tipos.map((t) => t.tipo)).toEqual(["pilares", "losas", "punzonamiento", "muros", "zapatas", "zapatasCorridas"]);
     expect(inf!.tipos.find((t) => t.tipo === "zapatasCorridas")!.partes.map((p) => [p.pieza, p.cumple])).toEqual([["M", true]]);
   });
+});
+
+describe("§15: la junta de dos muros en el worker", () => {
+  it("la L de dos muros: las fichas de sus corridas, cortadas en la junta como las dibuja el editor, y la junta en sus filas", async () => {
+    const dos = medianeraDosMuros();
+    const wasm = readFileSync(join(import.meta.dirname, "..", "nucleo", "pkg", "nucleo_bg.wasm"));
+    const at2 = new Atendedor(sha256(new Uint8Array(wasm)));
+    const pedir2 = async <T>(p: Pedido): Promise<T> => {
+      const r = await at2.atender(p);
+      if (!r.ok) throw new Error(r.diagnosticos.map((d) => d.mensaje).join("\n"));
+      return r.valor as T;
+    };
+    await pedir2({ tipo: "abrir", texto: JSON.stringify({ esquema: VERSION_ESQUEMA, modelo: dos, obra: OBRA_CORRIDA }) });
+    await pedir2({ tipo: "calcular" });
+    const z = { lindero: "derecha" as const, vueloIzquierda: 0.6, h: 0.5, reparto: "lineal" as const, inferior: { transversal: { diametro: 12, separacion: 200 }, longitudinal: { diametro: 12, separacion: 200 } } };
+    const a: ArmadoProyecto = { zapatasCorridas: { M1: z, M2: z } };
+    const cortes = cortesCorridas(dos, a.zapatasCorridas);
+    for (const [m, otro] of [["M1", "M2"], ["M2", "M1"]] as const) {
+      const f = await pedir2<FichaComprobacion>({ tipo: "comprobacion", de: "zapatas", clave: `ZK:${m}`, armado: a });
+      expect(f.filas.some((x) => x.id === `T1-${otro}:presion`), m).toBe(true);
+      if (f.geometria.tipo !== "zapataCorrida") throw new Error("sin geometría");
+      const w = dos.muros!.find((x) => x.id === m)!;
+      const dibujado = contornoCorrida(w, z, cortes.get(m));
+      expect(f.geometria.planta.anillos.length, m).toBe(dibujado.anillos.length);
+      f.geometria.planta.anillos.forEach((r, i) => r.forEach((p, k) => p.forEach((x, j) => expect(x).toBeCloseTo(dibujado.anillos[i]![k]![j]!, 9))));
+    }
+  }, 600_000);
 });

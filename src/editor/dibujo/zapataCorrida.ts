@@ -16,7 +16,7 @@ import { huellaMuro, PlantaFisica } from "../../agente/render/modelo.ts";
 import type { Muro, Vec2 } from "../../compilador/fisico.ts";
 import { distanciaABorde, puntoEnPoligono } from "../../compilador/poligonos.ts";
 import type { CaraMuro } from "../../comprobaciones/armadoMuros.ts";
-import { caraDeClic, contornoCorrida, motivoSinCorrida, muroCimentado, operacionCorridas, type ZapataCorrida } from "../zapatasCorridas.ts";
+import { caraDeClic, contornoCorrida, cortesCorridas, motivoSinCorrida, muroCimentado, operacionCorridas, type ZapataCorrida } from "../zapatasCorridas.ts";
 import { ESTADO_INICIAL, type Borrador, type ContextoHerramienta, type EstadoHerramienta, type Evento, type Paso } from "./herramientas.ts";
 
 /** La plantilla de la herramienta: centrada o de medianera y, si se dan, los vuelos y el canto (m). */
@@ -100,7 +100,9 @@ export function borradorZapataCorrida(_e: EstadoHerramienta, cursor: Vec2 | null
   const w = muroEn(ctx, q, radio);
   if (!w || ctx.armado?.zapatasCorridas?.[w.id] || !muroCimentado(ctx.modelo, w)) return;
   const t = plantilla(ctx);
-  const c = contornoCorrida(w, corridaNueva(t, (t.tipo ?? "centrada") === "medianera" ? caraDeClic(w, q) : null));
+  const nueva = corridaNueva(t, (t.tipo ?? "centrada") === "medianera" ? caraDeClic(w, q) : null);
+  // Cortada en su junta con las de los muros que ya la tienen (§15)
+  const c = contornoCorrida(w, nueva, cortesCorridas(ctx.modelo, { ...ctx.armado?.zapatasCorridas, [w.id]: nueva }).get(w.id));
   r.anillos.push(...c.anillos);
 }
 
