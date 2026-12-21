@@ -10,7 +10,8 @@ import { describe, expect, it } from "vitest";
 import { compilar } from "../compilador/compilar.ts";
 import type { CargaFisica, Losa, ModeloFisico } from "../compilador/fisico.ts";
 import { inclinacionFisico } from "../compilador/inclinacion.ts";
-import { cubierta, L } from "../pruebas/cubiertas.ts";
+import { estirar } from "./estirar.ts";
+import { cubierta, piramide, L } from "../pruebas/cubiertas.ts";
 import { rampa } from "../pruebas/rampas.ts";
 import { leerPlano, textoPlano } from "./celdas.ts";
 import { referenciasDe } from "./referencias.ts";
@@ -97,4 +98,16 @@ describe("las losas inclinadas en el editor (LI4)", () => {
     expect(refs.length).toBeGreaterThan(0);
     expect(refs.every((x) => x.destino === "plantas")).toBe(true);
   });
+});
+
+it("A4-17 avisa del cambio de pendiente y rechaza los planos que dejan de casar", () => {
+  const e = { n: [1, 0] as const, fijo: 0, movil: L };
+  const m = cubierta({ p: 0.3 });
+  const r = estirar(m, e, 7);
+  expect(r.ok && r.avisos.join()).toContain("30,00 % a 25,71 %");
+  const interior: ModeloFisico = { ...m, losas: [{ ...m.losas![0]!, plano: [{ x: 1, y: 3, dz: 0.3 }, { x: 2, y: 3, dz: 0.6 }] }, m.losas![1]!] };
+  for (const f of [interior, piramide()]) {
+    const x = estirar(f, e, 7);
+    expect(!x.ok && x.mensaje).toContain("misma cota");
+  }
 });

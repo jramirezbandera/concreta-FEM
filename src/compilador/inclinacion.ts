@@ -218,12 +218,12 @@ export class Inclinacion {
 
   /**
    * Peso por metro en planta de una pieza recta de la planta k que pesa w por metro real, de la estación
-   * a a la b de la recta O + σ·e: trozos [σ0, σ1, w·(largo real/largo en planta)], partidos donde la
+   * a a la b de la recta O + σ·e: trozos [σ0, σ1, largo real/largo en planta, pendiente con signo], partidos donde la
    * recta cruza el contorno de una losa inclinada.
    */
-  trozosPeso(k: number, O: readonly number[], e: readonly number[], a: number, b: number): [number, number, number][] {
+  trozosPeso(k: number, O: readonly number[], e: readonly number[], a: number, b: number): [number, number, number, number][] {
     const p = this.plantas.get(k);
-    if (!p || !p.faldones.length || !(b > a)) return [[a, b, 1]];
+    if (!p || !p.faldones.length || !(b > a)) return [[a, b, 1, 0]];
     const cortes = [a, b];
     for (const f of p.faldones) {
       const c = f.contorno;
@@ -239,16 +239,16 @@ export class Inclinacion {
       }
     }
     cortes.sort((x, y) => x - y);
-    const r: [number, number, number][] = [];
+    const r: [number, number, number, number][] = [];
     for (let i = 0; i + 1 < cortes.length; i++) {
       const [s0, s1] = [cortes[i]!, cortes[i + 1]!];
       if (!(s1 - s0 > 1e-9)) continue;
       // La pendiente del trozo, con dos puntos de su interior (los extremos pueden ser de dos planos)
       const [u, v] = [s0 + (s1 - s0) / 4, s1 - (s1 - s0) / 4];
       const dz = (this.subida(k, O[0]! + v * e[0]!, O[1]! + v * e[1]!)?.dz ?? 0) - (this.subida(k, O[0]! + u * e[0]!, O[1]! + u * e[1]!)?.dz ?? 0);
-      r.push([s0, s1, Math.hypot(v - u, dz) / (v - u)]);
+      r.push([s0, s1, Math.hypot(v - u, dz) / (v - u), dz / (v - u)]);
     }
-    return r.length ? r : [[a, b, 1]];
+    return r.length ? r : [[a, b, 1, 0]];
   }
 }
 

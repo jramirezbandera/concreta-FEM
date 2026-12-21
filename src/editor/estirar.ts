@@ -35,7 +35,10 @@ import { puntosBarra } from "../compilador/barras.ts";
 import type { Barra, CargaFisica, ModeloFisico, Vec2 } from "../compilador/fisico.ts";
 import { distanciaABorde, distanciaASegmento, distanciaEntreSegmentos, puntoEnPoligono } from "../compilador/poligonos.ts";
 import { limpio } from "./dibujo/cotas.ts";
-import type { Operacion } from "./operaciones.ts";
+import { VERSION_ESQUEMA } from "../agente/proyecto.ts";
+import { compilar } from "../compilador/compilar.ts";
+import { inclinacionFisico } from "../compilador/inclinacion.ts";
+import { aplicar, type Operacion } from "./operaciones.ts";
 import type { Coleccion, Objeto } from "./referencias.ts";
 
 export interface Estiramiento {
@@ -343,7 +346,25 @@ export function estirar(m: ModeloFisico, e: Estiramiento, valor: number): Result
     if (ps[0] !== x.desde || ps[1] !== x.hasta) cambiar("ejes", x, { ...x, desde: ps[0], hasta: ps[1] });
   }
   if (!ops.length) return { ok: false, mensaje: "No hay nada del lado que se mueve." };
-  return { ok: true, operacion: { op: "lote", operaciones: ops }, avisos, afectados: afectados(m, e) };
+  const operacion: Operacion = { op: "lote", operaciones: ops };
+  const planos = [...(m.losas ?? []), ...(m.panos ?? [])].filter((l) => l.plano);
+  if (planos.some((l) => ops.some((o) => o.op === "cambiar" && o.id === l.id))) {
+    const cambio = aplicar({ esquema: VERSION_ESQUEMA, modelo: m }, operacion);
+    if (!cambio.ok) return { ok: false, mensaje: cambio.errores.map((e) => e.mensaje).join(" ") };
+    const nuevo = cambio.proyecto.modelo;
+    const c = compilar(nuevo);
+    const error = c.diagnosticos.find((d) => d.severidad === "error" && d.codigo.startsWith("losa/"));
+    if (error) return { ok: false, mensaje: "No se puede estirar. " + error.mensaje };
+    const antes = inclinacionFisico(m);
+    const despues = inclinacionFisico(nuevo);
+    const porcentaje = (p: number) => (100 * p).toFixed(2).replace(".", ",") + " %";
+    for (const l of planos) {
+      const a = antes.plano(l.id)?.pendiente ?? 0;
+      const b = despues.plano(l.id)?.pendiente ?? 0;
+      if (Math.abs(a - b) > 1e-8) avisos.push(`${l.id} conserva las cotas de sus puntos. La pendiente cambia de ${porcentaje(a)} a ${porcentaje(b)}.`);
+    }
+  }
+  return { ok: true, operacion, avisos, afectados: afectados(m, e) };
 }
 
 // ─── Mover un pilar (CT3, §2.3) ─────────────────────────────────────────────────────────────────

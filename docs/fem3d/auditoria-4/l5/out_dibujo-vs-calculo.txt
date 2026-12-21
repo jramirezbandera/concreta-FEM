@@ -3,17 +3,108 @@
   losa A | nudos 222, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
   losa B | nudos 222, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
   pilares (9) | cabeza del alámbrico − nudo, máx | 0 | cabeza del sólido − nudo, de | -0.2500 | a | -0.2160
-119 |   fila(`pilares (${nP})`, "cabeza del alámbrico − nudo, máx", dPA, "cabeza del sólido − nudo, de", dPSmin, "a", dPSmax);
-120 |   for (const x of peor.slice(0, 4)) console.log(`     ${x}`);
-121 |   // Los nudos intermedios de un pilar partido por una rampa: ¿están en el alámbrico?
-122 |   for (const p of f.pilares ?? []) {
-123 |     const bs = c.mapeo.piezas[p.id] ?? [];
-124 |     const zsN = [...new Set(bs.flatMap((b) => [c.modelo.barras![b]!.i, c.modelo.barras![b]!.j]).map((n) => (typeof n === "number" ? N[n]! : N.find((x) => x.id === n)!).z.toFixed(4)))].map(Number).sort((a, b) => a - b);
-                                                                                                                                                                          ^
-TypeError: undefined is not an object (evaluating '(typeof n === "number" ? N[n] : N.find((x) => x.id === n)).z')
-      at <anonymous> (D:\PROGRAMACION\Concreta FEM\docs\fem3d\auditoria-4\l5\dibujo-vs-calculo.ts:124:165)
-      at map (1:11)
-      at medir (D:\PROGRAMACION\Concreta FEM\docs\fem3d\auditoria-4\l5\dibujo-vs-calculo.ts:124:97)
-      at D:\PROGRAMACION\Concreta FEM\docs\fem3d\auditoria-4\l5\dibujo-vs-calculo.ts:267:1
+  carga puntual vx | dibujada en z | 4.8000 | planos de los nudos ahí: A: 4.8000, B: 4.8000
 
-Bun v1.3.14 (Windows x64)
+## dos aguas con vigas
+  losa A | nudos 256, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  losa B | nudos 256, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  pilares (9) | cabeza del alámbrico − nudo, máx | 0 | cabeza del sólido − nudo, de | -0.2500 | a | -0.2160
+  viga VY0 | nudos z 3.0000…3.0000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | 0.0450 | zmin sólido − zmin nudos | -0.5000
+  viga VY1 | nudos z 4.8000…4.8000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | -0.0450 | zmin sólido − zmin nudos | -0.5000
+  viga VY2 | nudos z 3.0000…3.0000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | 0.0450 | zmin sólido − zmin nudos | -0.5000
+  viga VX0 | nudos z 3.0000…4.8000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | 0 | zmin sólido − zmin nudos | -0.5670
+  viga VX1 | nudos z 3.0000…4.8000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | 0 | zmin sólido − zmin nudos | -0.5220
+  viga VX2 | nudos z 3.0000…4.8000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | 0 | zmin sólido − zmin nudos | -0.5670
+  carga puntual vx | dibujada en z | 4.8000 | planos de los nudos ahí: A: 4.8000, B: 4.8000
+
+## dos aguas con vigas, girada 30°
+  losa A | nudos 256, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  losa B | nudos 256, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  pilares (9) | cabeza del alámbrico − nudo, máx | 0 | cabeza del sólido − nudo, de | -0.2500 | a | -0.2160
+  viga VY0 | nudos z 3.0000…3.0000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | 0.0450 | zmin sólido − zmin nudos | -0.5000
+  viga VY1 | nudos z 4.8000…4.8000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | -0.0450 | zmin sólido − zmin nudos | -0.5000
+  viga VY2 | nudos z 3.0000…3.0000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | 0.0450 | zmin sólido − zmin nudos | -0.5000
+  viga VX0 | nudos z 3.0000…4.8000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | 0 | zmin sólido − zmin nudos | -0.5670
+  viga VX1 | nudos z 3.0000…4.8000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | 0 | zmin sólido − zmin nudos | -0.5220
+  viga VX2 | nudos z 3.0000…4.8000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | 0 | zmin sólido − zmin nudos | -0.5670
+  carga puntual vx | dibujada en z | 4.8000 | planos de los nudos ahí: A: 4.8000, B: 4.8000
+
+## cuatro aguas con vigas
+  losa F4 | nudos 214, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  losa F1 | nudos 220, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  losa F3 | nudos 208, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  losa F2 | nudos 214, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  pilares (9) | cabeza del alámbrico − nudo, máx | 0 | cabeza del sólido − nudo, de | -0.2500 | a | -0.2160
+  viga VY0 | nudos z 3.0000…3.0000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | 0.0450 | zmin sólido − zmin nudos | -0.5000
+  viga VY1 | nudos z 3.0000…4.8000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | -0.0450 | zmin sólido − zmin nudos | -0.5220
+  viga VY2 | nudos z 3.0000…3.0000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | 0.0450 | zmin sólido − zmin nudos | -0.5000
+  viga VX0 | nudos z 3.0000…3.0000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | 0.0450 | zmin sólido − zmin nudos | -0.5000
+  viga VX1 | nudos z 3.0000…4.8000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | -0.0450 | zmin sólido − zmin nudos | -0.5220
+  viga VX2 | nudos z 3.0000…3.0000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | 0.0450 | zmin sólido − zmin nudos | -0.5000
+  carga puntual vx | dibujada en z | 4.8000 | planos de los nudos ahí: F4: 4.8000, F1: 4.8000, F3: 4.8000, F2: 4.8000
+
+## paños de viguetas
+  paño A | nudos de viguetas 28, residuo | 0 | sólido (arriba) − plano, máx | 0 | alámbrico − plano, máx | 0
+  paño B | nudos de viguetas 28, residuo | 0 | sólido (arriba) − plano, máx | 0 | alámbrico − plano, máx | 0
+  pilares (9) | cabeza del alámbrico − nudo, máx | 0 | cabeza del sólido − nudo, de | -0.3000 | a | 0.0075
+  viga VY0 | nudos z 3.0000…3.0000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | 0 | zmin sólido − zmin nudos | -0.5000
+  viga VY1 | nudos z 4.8000…4.8000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | -0.3000 | zmin sólido − zmin nudos | -0.5000
+  viga VY2 | nudos z 3.0000…3.0000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | 0 | zmin sólido − zmin nudos | -0.5000
+  viga VX0 | nudos z 3.0000…4.8000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | 0 | zmin sólido − zmin nudos | -0.5670
+  viga VX1 | nudos z 3.0000…4.8000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | -0.3000 | zmin sólido − zmin nudos | -0.5088
+  viga VX2 | nudos z 3.0000…4.8000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | 0 | zmin sólido − zmin nudos | -0.5670
+  carga puntual vx | dibujada en z | 4.8000 | planos de los nudos ahí: A: 4.8000, B: 4.8000
+
+## dos aguas con muro (M, por y = 3, cruza la cumbrera) y un hueco de 0,5 a 2,6 m en s = 2…4
+  losa A | nudos 340, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  losa B | nudos 328, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  pilares (9) | cabeza del alámbrico − nudo, máx | 0 | cabeza del sólido − nudo, de | -0.2500 | a | -0.2160
+  muro M | cabeza: |sólido − nudos| máx (en las estaciones con vértice del sólido) | 0.2500 | |alámbrico − nudos| máx (donde tiene puntos) | 0
+    muro M, vértice (0; 3.0000) | cabeza de los nudos | 3.0000 | alámbrico, cotas | -0.000 3.000
+    muro M, vértice (12.0000; 3.0000) | cabeza de los nudos | 3.0000 | alámbrico, cotas | -0.000 3.000
+    hueco de M (escrito: de 0.5 a 2.6 sobre la base) | calculado (sin láminas) en s = 3: 0.6500…3.3800 | sólido, cotas en la jamba s = 2: 3.350 0.000 0.500 3.200 | en s = 4: 0.500 0.000 3.950 3.800
+  carga puntual vx | dibujada en z | 4.8000 | planos de los nudos ahí: A: 4.8000, B: 4.8000
+
+## dos aguas con un muro por x = 4,5 (cabeza a 4,35) con una ventana de 1,0 a 2,2 m
+  losa A | nudos 363, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  losa B | nudos 321, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  pilares (9) | cabeza del alámbrico − nudo, máx | 0 | cabeza del sólido − nudo, de | -0.2500 | a | -0.2160
+  muro M | cabeza: |sólido − nudos| máx (en las estaciones con vértice del sólido) | 0.2125 | |alámbrico − nudos| máx (donde tiene puntos) | 0
+    muro M, vértice (4.5000; 1.0000) | cabeza de los nudos | 4.3500 | alámbrico, cotas | -0.000 4.350 3.000
+    muro M, vértice (4.5000; 5.0000) | cabeza de los nudos | 4.3500 | alámbrico, cotas | -0.000 4.350 3.000
+    hueco de M (escrito: de 1 a 2.2 sobre la base) | calculado (sin láminas) en s = 2: 1.4500…3.1900 | sólido, cotas en la jamba s = 1: 4.138 4.063 0.000 1.000 3.513 3.588 | en s = 3: 1.000 0.000 4.138 4.063 3.513 3.588
+  carga puntual vx | dibujada en z | 4.8000 | planos de los nudos ahí: A: 4.8000, B: 4.8000
+
+## dos aguas con un apoyo puntual (AP, bajo A en x = 3), uno lineal (AL, bajo B por x = 9) y una barra del pie de P1 a la cabeza de P2
+  losa A | nudos 260, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  losa B | nudos 298, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  pilares (9) | cabeza del alámbrico − nudo, máx | 0 | cabeza del sólido − nudo, de | -0.2500 | a | -0.2160
+  apoyo AP | nudo z | 3.9000 | sólido zmax | 3.6500 | alámbrico zmax | 3.6500 | alzado físico: 3.6500 | (planos de las losas ahí: 3.9000 5.7000)
+  apoyo lineal AL | nudos coartados 7: z 3.9000…3.9000 | sólido zmax 3.6500 | alámbrico z 3.3500…3.6500 | alzado físico: —
+  barra B1 | nudos z 0…4.8000 | alámbrico 0…4.8000 | sólido -0.0894…4.8894
+  carga puntual vx | dibujada en z | 4.8000 | planos de los nudos ahí: A: 4.8000, B: 4.8000
+
+## lo mismo, alzado por x = 9 (el apoyo lineal a lo largo)
+  losa A | nudos 222, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  losa B | nudos 298, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  pilares (9) | cabeza del alámbrico − nudo, máx | 0 | cabeza del sólido − nudo, de | -0.2500 | a | -0.2160
+  apoyo lineal AL | nudos coartados 7: z 3.9000…3.9000 | sólido zmax 3.6500 | alámbrico z 3.3500…3.6500 | alzado físico: 3.6500
+  carga puntual vx | dibujada en z | 4.8000 | planos de los nudos ahí: A: 4.8000, B: 4.8000
+
+## rampa con pilares a los lados y vigas
+  losa L0 | nudos 475, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  losa L1 | nudos 276, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  losa R | nudos 239, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  pilares (8) | cabeza del alámbrico − nudo, máx | 0 | cabeza del sólido − nudo, de | 0 | a | 0
+  pilar PL1 | nudos fuera de las plantas (partido) en z = 4.5000
+  pilar PL2 | nudos fuera de las plantas (partido) en z = 4.5000
+  viga V1 | nudos z 6.0000…6.0000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | 0 | zmin sólido − zmin nudos | -0.5000
+  viga V0 | nudos z 3.0000…3.0000 | alámbrico − nudos, máx | 0 | sólido: zmax − zmax nudos | 0 | zmin sólido − zmin nudos | -0.5000
+  carga puntual vx | dibujada en z | 6.0000 | planos de los nudos ahí: L0: 3.0000, L1: 6.0000, R: 1.5000
+
+## rampa sin losa abajo (apoyo lineal en el arranque)
+  losa L1 | nudos 318, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  losa R | nudos 101, residuo del plano | 0 | sólido (cara de arriba) − plano de los nudos, máx | 0 | alámbrico − plano, máx | 0
+  pilares (6) | cabeza del alámbrico − nudo, máx | 0 | cabeza del sólido − nudo, de | 0 | a | 0
+  apoyo lineal AL | nudos coartados 7: z 3.0000…3.0000 | sólido zmax 3.0000 | alámbrico z 2.7000…3.0000 | alzado físico: 3.0000
+  carga puntual vx | dibujada en z | 6.0000 | planos de los nudos ahí: L1: 6.0000, R: 1.5000

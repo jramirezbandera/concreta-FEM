@@ -294,7 +294,7 @@ export function bajadaTributaria(f: ModeloFisico, casos: ReadonlySet<string>, ep
           if (g.pilar && C[i]!.length >= 3) dar(g, q * areaEnCelda(r, C[i]!, zona));
         });
       };
-      const muestrear = (puntos: readonly Vec2[], q: (s: number) => number, desde = 0, hasta = Infinity) => {
+      const muestrear = (puntos: readonly Vec2[], q: (s: number, p: number) => number, desde = 0, hasta = Infinity, viga?: NonNullable<ModeloFisico["vigas"]>[number]) => {
         let s0 = 0;
         for (const t of tramos(puntos)) {
           const [a, b] = [Math.max(desde, s0), Math.min(hasta, s0 + t.L)];
@@ -302,7 +302,11 @@ export function bajadaTributaria(f: ModeloFisico, casos: ReadonlySet<string>, ep
             const n = Math.max(1, Math.ceil((b - a) / PASO));
             for (let i = 0; i < n; i++) {
               const s = a + ((i + 0.5) * (b - a)) / n;
-              dar(cercano([t.A[0] + t.u[0] * (s - s0), t.A[1] + t.u[1] * (s - s0)]), (q(s) * (b - a)) / n);
+              const punto = (d: number): Vec2 => [t.A[0] + t.u[0] * (d - s0), t.A[1] + t.u[1] * (d - s0)];
+              const z = (d: number) => viga ? inc.subidaViga(viga, ...punto(d)) : inc.subida(k, ...punto(d));
+              const h = (b - a) / (4 * n);
+              const pendiente = inc.hay ? (z(s + h) - z(s - h)) / (2 * h) : 0;
+              dar(cercano(punto(s)), (q(s, pendiente) * (b - a)) / n);
             }
           }
           s0 += t.L;
@@ -327,13 +331,14 @@ export function bajadaTributaria(f: ModeloFisico, casos: ReadonlySet<string>, ep
           // el eje de un muro que le llega desde abajo, sólo lo que sobresale de él
           for (const t of tramos(v.puntos)) {
             const muros = bajo ? sobreMuros(t, k, f, P, epsSnap) : [];
-            muestrear([t.A, t.B], (sl) => {
-              if (!bajo) return w;
+            muestrear([t.A, t.B], (sl, p) => {
+              const real = Math.hypot(1, p);
+              if (!bajo) return w * real;
               let wl = 0;
               for (const lado of [1, -1]) wl += (s.b / 2) * pesoLibre(f, pl, [t.A[0] + t.u[0] * sl - (lado * t.u[1] * s.b) / 4, t.A[1] + t.u[1] * sl + (lado * t.u[0] * s.b) / 4], s.h, g);
               const o = muros.find((x) => sl > x.desde && sl < x.hasta);
-              return o ? (wl * Math.max(0, s.b - o.t)) / s.b : wl;
-            });
+              return real * (o ? (wl * Math.max(0, s.b - o.t)) / s.b : wl);
+            }, 0, t.L, v);
           }
         }
       }
@@ -381,7 +386,7 @@ function cargaEnPlanta(
   losas: Losa[],
   panos: PanoUnidireccional[],
   enCeldas: (r: Region, q: number, zona?: readonly Vec2[]) => void,
-  muestrear: (puntos: readonly Vec2[], q: (s: number) => number, desde?: number, hasta?: number) => void,
+  muestrear: (puntos: readonly Vec2[], q: (s: number, p: number) => number, desde?: number, hasta?: number, viga?: NonNullable<ModeloFisico["vigas"]>[number]) => void,
   puntual: (q: Vec2, F: number) => void,
   f: ModeloFisico,
   factor: (c: CargaFisica, x: { id: string }) => number = () => 1,
@@ -394,7 +399,7 @@ function cargaEnPlanta(
       return;
     }
     case "lineal":
-      muestrear(c.puntos, () => -c.q[2]);
+      muestrear(c.puntos, (_, p) => -c.q[2] * Math.hypot(1, p));
       return;
     case "puntual":
       if (c.F?.[2]) puntual([c.x, c.y], -c.F[2]);
@@ -404,8 +409,11 @@ function cargaEnPlanta(
       if (!v) return;
       const L = tramos(v.puntos).reduce((s, t) => s + t.L, 0);
       const [a, b] = [c.desde ?? 0, c.hasta ?? L];
-      const [qa, qb] = [-c.q[2], -(c.qb ?? c.q)[2]];
-      muestrear(v.puntos, (s) => (b > a ? qa + ((qb - qa) * (s - a)) / (b - a) : qa), a, b);
+      muestrear(v.puntos, (s, p) => {
+        const vertical = (q: readonly number[]) => c.ejes === "local" ? -q[2] - p * q[0] : -q[2] * Math.hypot(1, p);
+        const qa = vertical(c.q);
+        return c.qb && b > a ? qa + ((vertical(c.qb) - qa) * (s - a)) / (b - a) : qa;
+      }, a, b, v);
       return;
     }
     default:

@@ -39,7 +39,7 @@ export function cargada(f: ModeloFisico, extra: Partial<ModeloFisico> = {}): Mod
   const ids = [...(f.losas ?? []).map((l) => ({ losa: l.id })), ...(f.panos ?? []).map((p) => ({ pano: p.id }))];
   return {
     ...f,
-    casos: [{ id: "G", pesoPropio: true, accion: { tipo: "G" } }, { id: "CM", accion: { tipo: "G" } }, { id: "Q", accion: { tipo: "Q", psi: "uso-G" } }],
+    casos: [{ id: "G", pesoPropio: true, accion: { tipo: "G" } }, { id: "CM", accion: { tipo: "G" } }, { id: "Q", accion: { tipo: "Q", psi: "uso-G1" } }],
     cargas: [
       ...ids.map((l, i) => ({ tipo: "superficie" as const, id: `cm-${i}`, caso: "CM", planta: "N1", ...l, q: [0, 0, -1.5] as [number, number, number] })),
       ...ids.map((l, i) => ({ tipo: "superficie" as const, id: `q-${i}`, caso: "Q", planta: "N1", ...l, q: [0, 0, -1] as [number, number, number] })),

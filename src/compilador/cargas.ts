@@ -594,16 +594,25 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
       const lo = Math.max(a, r.s0);
       const hi = Math.min(b, r.s0 + r.len);
       if (!(hi > lo)) continue;
+      // A4-11. El giro en el plano x-z y el factor por metro real se combinan:
+      // f cos θ = 1, f sen θ = pendiente firmada. El eje y queda horizontal.
+      const inclinada = (s: number, f: number, p: number): V => {
+        const q = qEn(s);
+        if (ejes === "global" || !p) return por(aGlobal(r, ejes, q), f) as V;
+        return aGlobal(r, ejes, [q[0]! - p * q[2]!, f * q[1]!, q[2]! + p * q[0]!]);
+      };
       // A4-11: una carga de viga va por metro real: bajo una losa o un paño inclinados, por lo que crece cada trozo
       if (r.tramo?.rampa !== undefined) {
         // LI7: en una viga que va con una rampa, también por metro real
-        const f = creceEnRampa(ctx, r);
-        repartir(c, r, lo - r.s0, hi - r.s0, por(aGlobal(r, ejes, qEn(lo)), f) as V, por(aGlobal(r, ejes, qEn(hi)), f) as V);
+        const pl = ctx.losas[r.tramo.rampa]!.plano!;
+        const p = pl.gx * r.e[0]! + pl.gy * r.e[1]!;
+        const f = Math.hypot(1, p);
+        repartir(c, r, lo - r.s0, hi - r.s0, inclinada(lo, f, p), inclinada(hi, f, p));
         continue;
       }
       const kv = r.tipo === "viga" && ctx.inclinacion ? ctx.planta.get(ctx.vigas.find((v) => v.id === id)?.planta ?? "") : undefined;
       if (kv !== undefined && ctx.inclinacion!.enPlanta(kv)) {
-        for (const [s0, s1, f] of ctx.inclinacion!.trozosPeso(kv, r.O, r.e, lo - r.s0, hi - r.s0)) repartir(c, r, s0, s1, por(aGlobal(r, ejes, qEn(s0 + r.s0)), f) as V, por(aGlobal(r, ejes, qEn(s1 + r.s0)), f) as V);
+        for (const [s0, s1, f, p] of ctx.inclinacion!.trozosPeso(kv, r.O, r.e, lo - r.s0, hi - r.s0)) repartir(c, r, s0, s1, inclinada(s0 + r.s0, f, p), inclinada(s1 + r.s0, f, p));
         continue;
       }
       repartir(c, r, lo - r.s0, hi - r.s0, aGlobal(r, ejes, qEn(lo)), aGlobal(r, ejes, qEn(hi)));

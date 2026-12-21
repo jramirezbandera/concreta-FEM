@@ -1,5 +1,5 @@
 /**
- * L4: las vigas-tirante de la cubierta de losas con vigas (VX0, VX1: 240 y 217 kN de tracción). La
+ * L4 (hipótesis original, véase el cierre en §15): las vigas-tirante de la cubierta de losas con vigas (VX0, VX1: 240 y 217 kN de tracción). La
  * comprobación de vigas (`comprobar/vigas.ts`) pone la fila «flexotracción» sólo en la cara que
  * tracciona por el momento, con el mayor momento de la zona y su N concomitante. Aquí, por fuerza bruta:
  * en cada sección (21 por barra) y cada combinación de ELU, la tracción de cada capa con el modelo de
@@ -44,6 +44,8 @@ for (const p of [0.1, 0.3]) {
           const vi = d.valor.vanos.findIndex((v) => s >= v.desde - 1e-6 && s <= v.hasta + 1e-6);
           if (vi < 0) continue;
           const v = d.valor.vanos[vi]!;
+          // Corte de cara: sólo el límite desde el vano, excluyendo el interior del apoyo.
+          if (sb[2] <= v.desde + 1e-8 || sb[1] >= v.hasta - 1e-8) continue;
           const a = props[vi]!.armado;
           if (!a) continue;
           const u = (s - v.desde) / (v.hasta - v.desde);
@@ -55,6 +57,7 @@ for (const p of [0.1, 0.3]) {
           if (!(N > 1)) continue;
           const di = h - rec - cercos.diametro - inferior.diametro / 2;
           const cs = rec + cercos.diametro + superior.diametro / 2;
+          if (Bun.env.ORACULO) console.log(JSON.stringify([p, id, s, N, My, cs, di, superior.n, superior.diametro, inferior.n, inferior.diametro, ft]));
           const z = di - cs;
           // My > 0: tracciona la cara inferior
           const Ti = (N * (h / 2 - cs)) / z + (My * 1000) / z;

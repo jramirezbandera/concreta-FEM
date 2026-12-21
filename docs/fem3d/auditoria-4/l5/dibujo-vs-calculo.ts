@@ -222,8 +222,9 @@ function medir(titulo: string, f: ModeloFisico, planoAlzado?: { desde: Vec2; has
   for (const a of f.apoyosLineales ?? []) {
     // los nudos coartados en uz a lo largo del apoyo
     const zs: number[] = [];
-    for (const q of N) {
-      if (!q.coartados?.[2]) continue;
+    for (const apoyo of c.modelo.apoyos ?? []) {
+      if (!apoyo.coartados[2]) continue;
+      const q = N[apoyo.nudo]!;
       for (let i = 1; i < a.puntos.length; i++) {
         const [A, B] = [a.puntos[i - 1]!, a.puntos[i]!];
         const L2 = (B[0] - A[0]) ** 2 + (B[1] - A[1]) ** 2;
@@ -250,7 +251,7 @@ function medir(titulo: string, f: ModeloFisico, planoAlzado?: { desde: Vec2; has
       for (const r of g.regiones) {
         const z = planos.get(cg.losa ?? cg.pano ?? "");
         if (!z) continue;
-        const d = Math.max(...r.contorno.map((q) => Math.abs(cotaRegion(r, q[0], q[1]) - z(q[0], q[1]))));
+        const d = Math.max(...r.P.flat().map((q) => Math.abs(cotaRegion(r, q[0], q[1]) - z(q[0], q[1]))));
         if (d > 1e-6) fila(`carga ${cg.id}`, "región dibujada − plano de los nudos, máx", d);
       }
       for (const pt of g.puntos) {

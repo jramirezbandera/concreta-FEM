@@ -157,6 +157,9 @@ export function hipotesisNieve(m: ModeloFisico): string | null {
   const exp = n.exposicion === "normal" ? "" : `, ${n.exposicion === "protegida" ? "protegida (−20 %)" : "expuesta (+20 %)"} (art. 3.5.1-3)`;
   return (
     `Nieve del emplazamiento (DB SE-AE art. 3.5): sk = ${coma(n.sk)} kN/m² (${origen})${exp}, qn = μ·sk = ${coma(n.qnPlana!)} kN/m² en cubierta plana. ` +
+    ([...(m.losas ?? []), ...(m.panos ?? [])].some((l) => l.plano)
+      ? "En faldones de más de 30° revise el deslizamiento antes de reducir μ. Compruebe también acumulaciones y distribuciones asimétricas (DB SE-AE 3.5.3 y 3.5.4). "
+      : "") +
     `Las cargas de ${casos.length === 1 ? `su caso, ${casos[0]!.id},` : `sus casos, ${casos.map((c) => c.id).join(", ")},`} las escribe el usuario donde van; el programa no las reparte.`
   );
 }

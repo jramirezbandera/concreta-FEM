@@ -1,0 +1,15 @@
+# εud = 10 ‰ (pivote A)
+(0.1, 'VX0') propio 0.97750 programa en ese punto 0.95359 s 6.181 N 179.82 M -65.46 MRd 66.97
+(0.1, 'VX1') propio 0.98625 programa en ese punto 0.96891 s 2.299 N 21.69 M 58.94 MRd 59.77
+(0.1, 'VY1') propio 0.99790 programa en ese punto 0.99836 s 5.843 N 111.84 M -92.31 MRd 92.50
+(0.3, 'VX0') propio 1.02521 programa en ese punto 0.98530 s 6.108 N 229.12 M -57.32 MRd 55.91
+(0.3, 'VX1') propio 0.98687 programa en ese punto 0.97296 s 6.421 N 182.20 M -86.41 MRd 87.56
+(0.3, 'VY1') propio 0.87955 programa en ese punto 0.86841 s 5.843 N 115.19 M -44.31 MRd 50.37
+
+# sin límite (rama horizontal)
+(0.1, 'VX0') propio 0.95370 programa en ese punto 0.95359 s 6.181 N 179.82 M -65.46 MRd 68.64
+(0.1, 'VX1') propio 0.96902 programa en ese punto 0.96891 s 2.299 N 21.69 M 58.94 MRd 60.83
+(0.1, 'VY1') propio 0.98799 programa en ese punto 0.99836 s 5.843 N 111.84 M -92.31 MRd 93.43
+(0.3, 'VX0') propio 0.98544 programa en ese punto 0.98530 s 6.108 N 229.12 M -57.32 MRd 58.16
+(0.3, 'VX1') propio 0.97306 programa en ese punto 0.97296 s 6.421 N 182.20 M -86.41 MRd 88.80
+(0.3, 'VY1') propio 0.85175 programa en ese punto 0.86841 s 5.843 N 115.19 M -44.31 MRd 52.02

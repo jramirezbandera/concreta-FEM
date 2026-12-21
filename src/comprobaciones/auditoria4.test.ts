@@ -249,12 +249,13 @@ describe("A4-11: las cargas lineales, de borde y de viga van por metro real", ()
     const caso = (id: string) => ({ id });
     const f = {
       ...b,
-      casos: [...b.casos, caso("LIN"), caso("LINH"), caso("BOR"), caso("VG")],
+      casos: [...b.casos, caso("LIN"), caso("LINH"), caso("BOR"), caso("VG"), caso("VL")],
       cargas: [
         ...b.cargas!,
         { tipo: "lineal", id: "lin", caso: "LIN", planta: "N1", puntos: [[1, 2.5], [5, 2.5]], q: [0, 0, -2] },
         { tipo: "lineal", id: "linh", caso: "LINH", planta: "N1", puntos: [[2, 1], [2, 9]], q: [0, 0, -2] },
         { tipo: "borde", id: "bor", caso: "BOR", losa: "A", q: [0, 0, -3] },
+        { tipo: "viga", id: "vl", caso: "VL", viga: "VX1", ejes: "local", q: [0, 0, -10], hasta: L },
         { tipo: "viga", id: "vg", caso: "VG", viga: "VX1", ejes: "global", q: [0, 0, -10] },
       ],
     } as ModeloFisico;
@@ -272,6 +273,9 @@ describe("A4-11: las cargas lineales, de borde y de viga van por metro real", ()
     expect(fz("LINH")).toBeCloseTo(2 * 8, 8);
     // el contorno de A: dos lados según la pendiente (6,15 m en planta) y dos horizontales (12,3 m)
     expect(fz("BOR")).toBeCloseTo(3 * (2 * 6.15 * Math.SQRT2 + 2 * 12.3), 6);
+    expect(fz("VL")).toBeCloseTo(10 * L, 6);
+    const vl = r.casos[c.modelo.casos.findIndex((x) => x.id === "VL")]!;
+    expect(c.modelo.nudos.reduce((s, _, i) => s + vl.reacciones[6 * i]!, 0)).toBeCloseTo(-10 * L, 6);
     expect(fz("VG")).toBeCloseTo(10 * 2 * L * Math.SQRT2, 6);
   });
 });

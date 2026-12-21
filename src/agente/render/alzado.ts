@@ -425,7 +425,7 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
     const z = cotaDe(a.planta);
     if (z === null || Math.abs(w([a.x, a.y])) > prof) continue;
     // Bajo la losa, si cae en una; en el alámbrico, en la cota
-    const zf = modo === "alambrico" ? z : z - espesorLosaEn(f, a.planta, [a.x, a.y]);
+    const zf = z + inc.subida(indice.get(a.planta)!, a.x, a.y) - (modo === "alambrico" ? 0 : espesorLosaEn(f, a.planta, [a.x, a.y]));
     poner({ tipo: "marca", p: [u([a.x, a.y]), zf], forma: "triangulo", radio: 7, estilo: "apoyo", objeto: a.id });
     rotuloApoyo([u([a.x, a.y]), zf], a.id, a.coartados);
   }
@@ -448,16 +448,20 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
       if (t1 < t0) continue;
       const en = (t: number): Vec2 => [A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1])];
       const seno = Math.abs(wb - wa) / l;
-      const zf = modo === "alambrico" ? z : z - espesorLosaEn(f, a.planta, en((t0 + t1) / 2));
+      const k = indice.get(a.planta)!;
+      const base = z - (modo === "alambrico" ? 0 : espesorLosaEn(f, a.planta, en((t0 + t1) / 2)));
+      const altura = (p: Vec2) => base + inc.subida(k, p[0], p[1]);
       if (seno < SENO_PARALELO) {
         const [ua, ub] = [u(en(t0)), u(en(t1))].sort((x, y) => x - y) as [number, number];
         if (ub - ua <= 1e-9) continue;
-        const linea: Vec2[] = [[ua, zf], [ub, zf]];
+        const linea = inc.partir(k, en(t0), en(t1)).map(({ p, dz }): Vec2 => [u(p), base + dz]).sort((a, b) => a[0] - b[0]);
+        const zf = altura(en((t0 + t1) / 2));
         poner({ tipo: "linea", puntos: linea, estilo: "apoyo-lineal", objeto: a.id });
         for (const t of triangulosApoyo(linea)) poner({ tipo: "poligono", anillos: [t], estilo: "apoyo", objeto: a.id });
         if (!rotulado) rotuloApoyo([(ua + ub) / 2, zf], a.id, a.coartados);
       } else {
         const t = wa === wb ? (t0 + t1) / 2 : Math.max(t0, Math.min(t1, wa / (wa - wb)));
+        const zf = altura(en(t));
         poner({ tipo: "marca", p: [u(en(t)), zf], forma: "triangulo", radio: 7, estilo: "apoyo", objeto: a.id });
         if (!rotulado) rotuloApoyo([u(en(t)), zf], a.id, a.coartados);
       }
