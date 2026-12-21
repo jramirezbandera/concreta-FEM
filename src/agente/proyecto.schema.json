@@ -426,6 +426,10 @@
             "$ref": "#/$defs/ArmadoDintel"
           },
           "description": "A3-15: el armado propio de cada dintel, por su id; sin él, el de la parrilla."
+        },
+        "horquillas": {
+          "$ref": "#/$defs/HorquillasMuro",
+          "description": "R5 (F29): las horquillas que atan las dos parrillas (§9.6.4(2))."
         }
       },
       "required": [
@@ -1704,6 +1708,23 @@
       },
       "additionalProperties": false,
       "description": "Los filtros de un 3D guardado (I3): rango de plantas, tipos que no se ven, aislados, ocultos y caja de sección (m)."
+    },
+    "HorquillasMuro": {
+      "type": "object",
+      "properties": {
+        "diametro": {
+          "type": "number"
+        },
+        "porM2": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "diametro",
+        "porM2"
+      ],
+      "additionalProperties": false,
+      "description": "R5 (F29): las horquillas de un muro: su Ø (mm) y cuántas hay por m² de muro."
     },
     "HuecoMuro": {
       "type": "object",

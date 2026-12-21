@@ -28,14 +28,19 @@
  *    del centro que la del círculo (la flexión de los vuelos, del lado seguro).
  *  - **Las tierras:** la profundidad del módulo es Df = h + las tierras sobre la zapata.
  *
+ *  - **R5 (`../terrenoSituacion.ts`):** en GEO-SIS, el vuelco y el deslizamiento del módulo con los
+ *    coeficientes de la situación extraordinaria (F14); y el par alrededor de la vertical del pilar, con
+ *    H, frente al rozamiento de la base (F19, fila `deslizamiento-giro`).
+ *
  * Lo que no se comprueba no sale nunca como «cumple»: va a `pendientes`. El pilar que tira de la
  * zapata (N ≤ 0 en una combinación) también: el módulo sólo conoce la compresión.
  */
 import { isolatedFootingDefaults, type IsolatedFootingInputs, type TipoZapata } from "../concreta/data/defaults.ts";
 import { calcIsolatedFooting, posicionPilar, vigasActivas, type IsolatedFootingResult } from "../concreta/lib/calculations/isolatedFooting.ts";
-import type { CheckRow, CheckStatus } from "../concreta/lib/calculations/types.ts";
+import { toStatus, type CheckRow, type CheckStatus } from "../concreta/lib/calculations/types.ts";
 import { DATOS_ARMADO, tipoZapata, type DatosArmado, type ParrillaZapata, type Zapata } from "../armado.ts";
 import type { CargaZapata, DemandasZapata, EscalarCombinado } from "../demandas/zapatas.ts";
+import { deslizamientoGiro, filasTerrenoSituacion } from "../terrenoSituacion.ts";
 
 /** Una viga centradora que se separa más que esto (grados) de la perpendicular al lindero no se le da al módulo. */
 export const ANGULO_CENTRADORA = 15;
@@ -228,10 +233,14 @@ function aZapata(o: Orientacion, t: string): string {
 /** Las filas de cada llamada. */
 const FILAS_TERRENO = new Set(["bearing", "excentricidad-x", "excentricidad-y", "overturn-x", "overturn-y"]);
 const FILA_DESLIZAMIENTO = "sliding";
+/** R5 (F19): el deslizamiento con el par alrededor de la vertical (`../terrenoSituacion.ts`). */
+export const FILA_GIRO = "deslizamiento-giro";
+/** Un par alrededor de la vertical menor que esto (kN·m) no da fila: es ruido del cálculo. */
+export const MZ_MINIMO = 0.01;
 
 /** El grupo de una fila (en los ejes de la zapata). */
 function grupoDe(id: string, r: CheckRow): GrupoZapata {
-  if (FILAS_TERRENO.has(id) || id === FILA_DESLIZAMIENTO || /^(bearing|overturn|excentricidad)/.test(id)) return "planta";
+  if (FILAS_TERRENO.has(id) || id === FILA_DESLIZAMIENTO || id === FILA_GIRO || /^(bearing|overturn|excentricidad)/.test(id)) return "planta";
   if (/^punzonamiento|^cortante-/.test(id)) return "canto";
   // Sobrearmada: no la arregla una parrilla
   if (/^(flexion|biela-tirante)-/.test(id) && r.value === "∞") return "canto";
@@ -432,6 +441,10 @@ const reducidas = new WeakMap<object, Map<string, { geo: CargaZapata[]; elu: Car
 interface Terreno {
   checks: CheckRow[];
   qb: number;
+  /** R5 (F19): μ·V y el área equivalente, para el deslizamiento con el giro. */
+  Rd: number;
+  Beq: number;
+  Leq: number;
   sigma_max: number;
   sigma_min: number;
   distributionType: IsolatedFootingResult["distributionType"];
@@ -477,7 +490,7 @@ export function ternasDe(c: { geo: CargaZapata[]; elu: CargaZapata[] }, o: Orien
       const m = cargaModulo(x, o);
       const u = o.tipo === "centrada" ? Math.abs(m.My) : m.My;
       const v = o.tipo === "esquina" ? m.Mx : Math.abs(m.Mx);
-      const clave = `${x.comb}|${m.N}|${u}|${v}|${m.H}`;
+      const clave = `${x.comb}|${m.N}|${u}|${v}|${m.H}|${Math.abs(x.Mz ?? 0)}`;
       if (vistos.has(clave)) continue;
       vistos.add(clave);
       r.push(x);
@@ -566,7 +579,7 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
     if (hit) return hit;
     const r = llamar(inp, comb);
     if (!r) return null;
-    const x: Terreno = { checks: r.checks.filter((f) => quiere(f.id)), qb: r.qb, sigma_max: r.sigma_max, sigma_min: r.sigma_min, distributionType: r.distributionType, loaded_area_fraction: r.loaded_area_fraction, dN: [r.vigaX?.dN_sls ?? null, r.vigaY?.dN_sls ?? null] };
+    const x: Terreno = { checks: r.checks.filter((f) => quiere(f.id)), qb: r.qb, Rd: r.Rd_slide, Beq: r.B_eq, Leq: r.L_eq, sigma_max: r.sigma_max, sigma_min: r.sigma_min, distributionType: r.distributionType, loaded_area_fraction: r.loaded_area_fraction, dN: [r.vigaX?.dN_sls ?? null, r.vigaY?.dN_sls ?? null] };
     if (validas) guardados!.set(k, x);
     return x;
   };
@@ -578,12 +591,22 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
     const inp = { ...e0, sigma_adm: sigma, N: m.N, Mx: m.Mx, My: m.My, H: 0 };
     const r = delTerreno(inp, c.comb, (id) => FILAS_TERRENO.has(id));
     if (!r) return;
-    tomar(r.checks, (id) => FILAS_TERRENO.has(id), c.comb, { grupo: "geo", i });
+    // R5 (F14): el vuelco con los coeficientes de su situación
+    tomar(filasTerrenoSituacion(r.checks, c.situacion), (id) => FILAS_TERRENO.has(id), c.comb, { grupo: "geo", i });
     if (!presion || r.qb > presion.qb) presion = { qb: r.qb, sigmaMax: r.sigma_max, sigmaMin: r.sigma_min, distribucion: r.distributionType, fraccionApoyada: r.loaded_area_fraction, tensionAdmisible: sigma, comb: c.comb };
     r.dN.forEach((dN, k) => dN !== null && descargar("geo", k === 0 ? "x" : "y", c.comb, dN));
+    if (parado) return;
+    // R5 (F19): el par alrededor de la vertical, con H, por el rozamiento de la base
+    const Mz = Math.abs(c.Mz ?? 0);
+    if (Mz > MZ_MINIMO) {
+      const g = deslizamientoGiro(m.H, Mz, r.Rd, r.Beq, r.Leq, c.situacion);
+      const u = g.aprovechamiento;
+      tomar([{ id: FILA_GIRO, description: "Deslizamiento con el par alrededor de la vertical (rozamiento de la base)", value: g.valor, limit: g.limite, utilization: u, status: Number.isFinite(u) ? toStatus(u) : "fail", article: "CTE DB-SE-C 4.2.2.1.2 (tabla 2.1)" }], () => true, c.comb, { grupo: "geo", i });
+    }
     if (parado || !(m.H > 0)) return;
     const rd = delTerreno({ ...inp, H: m.H }, c.comb, (id) => id === FILA_DESLIZAMIENTO);
-    if (rd) tomar(rd.checks, (id) => id === FILA_DESLIZAMIENTO, c.comb, { grupo: "geo", i });
+    // R5 (F14): γR de su situación
+    if (rd) tomar(filasTerrenoSituacion(rd.checks, c.situacion), (id) => id === FILA_DESLIZAMIENTO, c.comb, { grupo: "geo", i });
   };
   const armado = (c: CargaZapata, i: number) => {
     const m = delModulo(c);
@@ -735,6 +758,9 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
     const m = (x: number) => x.toFixed(2).replace(".", ",");
     filas.set("pilar-acero", { id: "pilar-acero", descripcion: `Pilar de acero ${D.seccion.id}: la zapata se calcula con su caja de ${D.circular ? `Ø${m(D.cx)}` : `${m(D.cx)} × ${m(D.cy)}`} m, sin la placa de anclaje (del lado seguro: la placa acorta el vuelo y alarga el perímetro de punzonamiento)`, articulo: "", aprovechamiento: 0, estado: "ok", grupo: "canto", informativa: true });
   }
+  // R5 (F15): sin combinaciones de terreno no se ha mirado el terreno, y sin las de ELU, el armado
+  if (!geo.length) pendiente("no hay combinaciones de terreno (GEO o GEO-SIS): la presión, el vuelco y el deslizamiento no se comprueban");
+  if (!elu.length) pendiente("no hay combinaciones de ELU: el armado, el cortante y el punzonamiento no se comprueban");
   const lista = [...filas.values()];
   const cumple = !parado && !pendientes.length && lista.length > 0 && !lista.some((f) => f.estado === "fail");
   return { ...base, cumple, filas: lista, llamadas, ...(presion ? { presion } : {}), ...(rigida !== undefined ? { rigida } : {}), ...(primera ? { primera } : {}) };

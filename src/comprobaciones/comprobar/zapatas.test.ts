@@ -20,6 +20,7 @@ import type { Lindero } from "../armado.ts";
 import { sintetica } from "../../../validacion/co/modelosZapatas.ts";
 import { ladosPilarZapata, type CargaZapata } from "../demandas/zapatas.ts";
 import { comprobarZapata, datosZapata, ternasDe, orientacion, type ZapataCompleta } from "./zapatas.ts";
+import { filasTerrenoSituacion } from "../terrenoSituacion.ts";
 
 const carga = (comb: string, situacion: CargaZapata["situacion"], N: number, Mx: number, My: number, Hx = 0, Hy = 0, pesimos = false): CargaZapata => ({ comb, situacion, N, Mx, My, Hx, Hy, ...(pesimos ? { pesimos: true as const } : {}) });
 
@@ -100,9 +101,10 @@ function esperado(z: ZapataCompleta, m: Manual, geo: CargaZapata[], elu: CargaZa
     const x = mod(c);
     const a = calcIsolatedFooting({ ...base, loadsAreFactored: false, N: x.N, Mx: x.Mx, My: x.My, H: 0 });
     expect(a.error).toBeUndefined();
-    tomar(a.checks, (id) => terreno.has(id), c.comb);
+    // R5 (F14): con los coeficientes de su situación
+    tomar(filasTerrenoSituacion(a.checks, c.situacion), (id) => terreno.has(id), c.comb);
     const b = calcIsolatedFooting({ ...base, loadsAreFactored: false, N: x.N, Mx: x.Mx, My: x.My, H: x.H });
-    tomar(b.checks, (id) => id === "sliding", c.comb);
+    tomar(filasTerrenoSituacion(b.checks, c.situacion), (id) => id === "sliding", c.comb);
   }
   for (const c of elu) {
     const x = mod(c);

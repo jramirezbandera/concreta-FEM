@@ -228,7 +228,8 @@ def comun(id, t, vuelo, h, tramos, sismo=False, tension=200, gamma=18, mu=0.5, f
         eu, en_ = abs(Qu) / Nt, abs(Qn) / Nt
         r["vuelco_u"], r["vuelco_n"] = 4 * eu / Lu, 4 * en_ / Ln
         r["qb"] = Nt / ((Lu - 2 * eu) * (Ln - 2 * en_))
-        r["deslizamiento"] = 1.5 * math.hypot(Hu, Hn) / (mu * Nt)
+        # R5 (F14): DB SE-C tabla 2.1, γR = 1,1 con sismo
+        r["deslizamiento"] = (1.1 if sismo else 1.5) * math.hypot(Hu, Hn) / (mu * Nt)
     if N > 0:
         # El hormigón, con la presión neta uniforme sobre el área equivalente
         q = N / ((Lu - 2 * abs(Qu) / N) * (Ln - 2 * abs(Qn) / N))

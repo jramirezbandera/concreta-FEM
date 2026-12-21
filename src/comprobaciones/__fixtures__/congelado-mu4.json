@@ -1241,7 +1241,7 @@
      },
      {
       "id": "T1:deslizamiento",
-      "aprovechamiento": 1.5495339514268966,
+      "aprovechamiento": 1.5324319865481435,
       "estado": "neutral"
      },
      {
@@ -1271,7 +1271,7 @@
      },
      {
       "id": "T2:deslizamiento",
-      "aprovechamiento": 1.870474832949881,
+      "aprovechamiento": 1.8131678466994179,
       "estado": "neutral"
      },
      {
@@ -1301,7 +1301,7 @@
      },
      {
       "id": "T3:deslizamiento",
-      "aprovechamiento": 2.1373535702303554,
+      "aprovechamiento": 2.066443938610386,
       "estado": "neutral"
      },
      {
@@ -1331,7 +1331,7 @@
      },
      {
       "id": "T4:deslizamiento",
-      "aprovechamiento": 1.478200681194979,
+      "aprovechamiento": 1.4569301913147406,
       "estado": "neutral"
      },
      {
@@ -1429,7 +1429,7 @@
      },
      {
       "id": "T1:deslizamiento",
-      "aprovechamiento": 0.0716150710293558,
+      "aprovechamiento": 0.05251771875486092,
       "estado": "neutral"
      },
      {
@@ -1454,7 +1454,7 @@
      },
      {
       "id": "T2:deslizamiento",
-      "aprovechamiento": 0.14379102833163604,
+      "aprovechamiento": 0.11482731133269869,
       "estado": "neutral"
      },
      {
@@ -1489,7 +1489,7 @@
      },
      {
       "id": "T3:deslizamiento",
-      "aprovechamiento": 0.077037469234767,
+      "aprovechamiento": 0.05782724111373894,
       "estado": "neutral"
      },
      {
@@ -1611,7 +1611,7 @@
      },
      {
       "id": "T1:deslizamiento",
-      "aprovechamiento": 1.6231868582522957,
+      "aprovechamiento": 1.1903370293850168,
       "estado": "neutral"
      },
      {
@@ -1661,7 +1661,7 @@
      },
      {
       "id": "T2:deslizamiento",
-      "aprovechamiento": 1.233239665462298,
+      "aprovechamiento": 0.9043757546723519,
       "estado": "neutral"
      },
      {
@@ -1701,7 +1701,7 @@
      },
      {
       "id": "T3:deslizamiento",
-      "aprovechamiento": 1.724990460103638,
+      "aprovechamiento": 1.2649930040760016,
       "estado": "neutral"
      },
      {
@@ -1741,7 +1741,7 @@
      },
      {
       "id": "T4:deslizamiento",
-      "aprovechamiento": 1.2408201060299349,
+      "aprovechamiento": 0.9099347444219524,
       "estado": "neutral"
      },
      {
@@ -1832,7 +1832,7 @@
    },
    {
     "pilar": "P0-15",
-    "texto": "1,40 × 1,40 × 0,40 · inf. x Ø12/175, y Ø12/175",
+    "texto": "1,35 × 1,35 × 0,40 · inf. x Ø12/175, y Ø12/175",
     "cumple": true,
     "descargas": []
    },
@@ -1868,7 +1868,7 @@
    },
    {
     "pilar": "P18-15",
-    "texto": "1,40 × 1,40 × 0,40 · inf. x Ø12/175, y Ø12/175",
+    "texto": "1,35 × 1,35 × 0,40 · inf. x Ø12/175, y Ø12/175",
     "cumple": true,
     "descargas": []
    },

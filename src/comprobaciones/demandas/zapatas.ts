@@ -54,6 +54,8 @@ export interface CargaZapata {
   Hy: number;
   Mx: number;
   My: number;
+  /** R5 (F19): el par alrededor de la vertical que da el pilar, kN·m (su signo no cuenta). */
+  Mz?: number;
   /** Con el sismo del programa: unos signos pésimos de la combinación, no un estado simultáneo (VS-o). */
   pesimos?: true;
 }
@@ -275,14 +277,14 @@ export function demandasZapata(q: Consultas, id: string): Respuesta<DemandasZapa
   }
   const cache = new Map<number, CargasZapata>();
   const casos = new Map<string, Float64Array>();
-  /** Por caso base: [Hx, Hy, N, Mx, My, 0] sobre la zapata, en sus ejes y en su cara inferior. */
+  /** Por caso base: [Hx, Hy, N, Mx, My, Mz] sobre la zapata, en sus ejes y en su cara inferior (R5, F19: antes, Mz = 0). */
   const porCaso = (h: number): Float64Array => porCasoDe(R, h, "");
   const porCasoDe = (R: Float64Array, h: number, clave: string): Float64Array => {
     const hit = casos.get(clave + h);
     if (hit) return hit;
     const v = new Float64Array(6 * nb);
     for (let k = 0; k < nb; k++) {
-      const [Fx, Fy, Fz, Mx, My] = [R[6 * k]!, R[6 * k + 1]!, R[6 * k + 2]!, R[6 * k + 3]!, R[6 * k + 4]!];
+      const [Fx, Fy, Fz, Mx, My, Mz] = [R[6 * k]!, R[6 * k + 1]!, R[6 * k + 2]!, R[6 * k + 3]!, R[6 * k + 4]!, R[6 * k + 5]!];
       // La carga es la reacción cambiada de signo; en los ejes de la zapata
       const Hx = -(c * Fx + s * Fy);
       const Hy = -(-s * Fx + c * Fy);
@@ -293,6 +295,7 @@ export function demandasZapata(q: Consultas, id: string): Respuesta<DemandasZapa
       v[6 * k + 2] = Fz;
       v[6 * k + 3] = mx - h * Hy;
       v[6 * k + 4] = my + h * Hx;
+      v[6 * k + 5] = -Mz;
     }
     casos.set(clave + h, v);
     return v;
@@ -304,7 +307,7 @@ export function demandasZapata(q: Consultas, id: string): Respuesta<DemandasZapa
       for (const cb of lista) {
         if (q.sup.esLineal(cb.factores)) {
           const x = q.combinar(v, 6, cb.factores);
-          r.push({ comb: cb.id, situacion: cb.situacion, N: x[2]!, Hx: x[0]!, Hy: x[1]!, Mx: x[3]!, My: x[4]! });
+          r.push({ comb: cb.id, situacion: cb.situacion, N: x[2]!, Hx: x[0]!, Hy: x[1]!, Mx: x[3]!, My: x[4]!, Mz: x[5]! });
           continue;
         }
         const { estatica: S, sismo: A } = q.sup.partir(v, 6, cb.factores);
@@ -317,7 +320,7 @@ export function demandasZapata(q: Consultas, id: string): Respuesta<DemandasZapa
               const k = `${N}|${Mx}|${My}`;
               if (vistos.has(k)) continue;
               vistos.add(k);
-              r.push({ comb: cb.id, situacion: cb.situacion, N, Hx: aumentado(0), Hy: aumentado(1), Mx, My, pesimos: true });
+              r.push({ comb: cb.id, situacion: cb.situacion, N, Hx: aumentado(0), Hy: aumentado(1), Mx, My, Mz: aumentado(5), pesimos: true });
             }
       }
       return r;

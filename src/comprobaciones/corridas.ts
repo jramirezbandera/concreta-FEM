@@ -56,6 +56,7 @@ import { asMinRectangular } from "./concreta/lib/calculations/cuantiaMinima.ts";
 import type { CheckStatus } from "./concreta/lib/calculations/types.ts";
 import type { Paso } from "./pasos.ts";
 import { comprobarVigaCimentacion, proponerVigaCimentacion, type DemandasVigaCimentacion } from "./vigasAtado.ts";
+import { coeficientesTerreno } from "./terrenoSituacion.ts";
 
 /** kN/m³. */
 /**
@@ -685,7 +686,9 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
           if (gana(`${T}:presion`, qb / adm, false)) fila({ id: `${T}:presion`, descripcion: `Presión sobre el terreno (${donde}, ${uniforme ? "uniforme" : "sobre el ancho equivalente B − 2e"})`, articulo: "CTE DB SE-C 4.3.1.3", aprovechamiento: qb / adm, comb: c.comb, grupo: "vuelos", tramo: i, valor: `${m1(qb)} kPa`, limite: `${m1(adm)} kPa` });
           if (Number.isFinite(qb) && (!presion || qb / adm > presion.qb / presion.tensionAdmisible)) presion = { qb, tensionAdmisible: adm, comb: c.comb, tramo: i, desde: w.desde };
           const informa = sujeta && modo !== "uniforme";
-          if (gana(`${T}:deslizamiento`, (1.5 * Hd) / (d.rozamiento * Nt), informa)) fila({ id: `${T}:deslizamiento`, descripcion: `Deslizamiento (${donde})${modo === "uniforme" ? ", con el tirante de la zapata excéntrica" : informa ? ": un forjado sujeta el muro" : ""}`, articulo: "CTE DB SE-C 4.4.1", aprovechamiento: (1.5 * Hd) / (d.rozamiento * Nt), comb: c.comb, grupo: "vuelos", tramo: i, valor: `H = ${m1(Hd)} kN/m`, limite: `μ·N/1,5 = ${m1((d.rozamiento * Nt) / 1.5)} kN/m`, ...(informa ? { informativa: true as const, estado: "neutral" as const } : {}) });
+          // R5 (F14): γR de la situación (CTE DB SE-C, tabla 2.1: 1,5; con sismo, 1,1)
+          const gR = coeficientesTerreno(c.situacion);
+          if (gana(`${T}:deslizamiento`, (gR.deslizamiento * Hd) / (d.rozamiento * Nt), informa)) fila({ id: `${T}:deslizamiento`, descripcion: `Deslizamiento (${donde})${modo === "uniforme" ? ", con el tirante de la zapata excéntrica" : informa ? ": un forjado sujeta el muro" : ""}`, articulo: "CTE DB SE-C 4.4.1 (tabla 2.1)", aprovechamiento: (gR.deslizamiento * Hd) / (d.rozamiento * Nt), comb: c.comb, grupo: "vuelos", tramo: i, valor: `H = ${m1(Hd)} kN/m`, limite: `μ·N/${gR.textoDeslizamiento} = ${m1((d.rozamiento * Nt) / gR.deslizamiento)} kN/m`, ...(informa ? { informativa: true as const, estado: "neutral" as const } : {}) });
       };
       for (const c of D.cargas(v, h, D.geo)) {
         llamadas++;

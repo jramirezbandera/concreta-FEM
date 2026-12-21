@@ -22,9 +22,11 @@
  * Por muro:
  *  - **mínimos y separaciones** (CE A19 §9.6.2 y §9.6.3, los de `retainingWall.ts` de Concreta): la
  *    vertical, 0,002·Ac entre las dos caras con al menos el 40 % de eso en cada una (MU3-c) y como mucho
- *    0,04·Ac; la horizontal, en cada cara, la mitad de 0,0032·Ac (B500; 0,004 con B400) y el 25 % de la
- *    vertical de esa cara; la separación de la vertical, ≤ mín(3t, 400 mm), y de la horizontal, ≤ 400;
- *  - **atado transversal** (§9.6.4): si la vertical pasa del 2 % de Ac, queda pendiente;
+ *    0,04·Ac; la horizontal, en cada cara, la mitad de 0,0032·Ac (B500; 0,004 con B400; con más de 50 cm
+ *    de espesor, Ac con 50 cm, R5/F27) y el 25 % de la vertical de esa cara; la separación de la vertical, ≤ mín(3t, 400 mm), y de la horizontal, ≤ 400;
+ *  - **atado transversal** (§9.6.4): si la vertical pasa del 2 % de Ac, queda pendiente; y (R5, F29) si
+ *    alguna barra pasa de Ø16 o tiene un recubrimiento de no más de 2Ø, las horquillas del armado (al
+ *    menos 4 por m²) o, sin ellas, pendiente;
  *  - **cortante en el plano** de cada machón (MU3-g), como un pilar de canto el largo del machón:
  *    bw = t, d = 0,8·L, la horizontal de las dos caras como cercos, ρl de la vertical de las dos caras y
  *    σcp de su N; VRd = máx(VRd,c, mín(VRd,s, VRd,max)), la regla de los pilares (§6.2.1(4));
@@ -67,7 +69,7 @@ import { toStatus, type CheckRow, type CheckStatus } from "../concreta/lib/calcu
 import { getConcrete, getFyd } from "../concreta/data/materials.ts";
 import { wkMax } from "../concreta/data/factors.ts";
 import { DATOS_ARMADO, type DatosArmado, type Exposicion } from "../armado.ts";
-import { areaBarrasMuro, armadoDintelParrilla, CARAS_MURO, cubre, DIRECCIONES_MURO, textoArmadoDintel, textoBarrasMuro, type ArmadoMuro, type CaraMuro, type DireccionMuro } from "../armadoMuros.ts";
+import { areaBarrasMuro, armadoDintelParrilla, CARAS_MURO, cubre, DIRECCIONES_MURO, textoArmadoDintel, textoBarrasMuro, textoHorquillas, type ArmadoMuro, type CaraMuro, type DireccionMuro } from "../armadoMuros.ts";
 import { cantoCapas, estadoCapas, mayorDiametro, separacionCapa, type Capa } from "../capas.ts";
 import type { DemandasMuro, EstacionMuro, PuntoMN } from "../demandas/muros.ts";
 
@@ -90,6 +92,33 @@ export const CUANTIA_VERTICAL_MAXIMA = 0.04;
 /** §9.6.4: por encima de esto la vertical comprimida pide atado transversal. */
 export const CUANTIA_ATADO = 0.02;
 export const cuantiaHorizontal = (fyk: number): number => (fyk <= 400 ? 0.004 : 0.0032);
+/** R5 (F27): CE A19 §9.6.3(1): en un muro más grueso, la horizontal mínima va con 50 cm (25 por cara). */
+export const ESPESOR_EFICAZ_HORIZONTAL = 500;
+/** R5 (F29): §9.6.4(2): las horquillas por m² que atan las parrillas, y la exención de su nota. */
+export const HORQUILLAS_M2 = 4;
+export const DIAMETRO_SIN_HORQUILLAS = 16;
+
+/**
+ * R5 (F29): por qué las parrillas de un muro piden horquillas (§9.6.4(2)), o null si valen sin ellas:
+ * la nota las exime con barras de Ø ≤ 16 y un recubrimiento de más de 2Ø. La horizontal va por fuera
+ * (MU3-a): su recubrimiento es el de la obra, y el de la vertical, ése más el Ø de la horizontal de su
+ * cara. Cuentan la base y los refuerzos.
+ */
+export function motivoHorquillas(a: Pick<ArmadoMuroObra, "vertical" | "horizontal" | "refuerzos" | "recubrimiento">): string | null {
+  for (const c of CARAS_MURO) {
+    const barras: { dir: DireccionMuro; d: number; rec: number }[] = [];
+    for (const dir of DIRECCIONES_MURO) {
+      const rec = dir === "horizontal" ? a.recubrimiento : a.recubrimiento + a.horizontal[c].diametro;
+      barras.push({ dir, d: a[dir][c].diametro, rec });
+      for (const r of a.refuerzos ?? []) if (r.direccion === dir && r.cara === c) barras.push({ dir, d: r.barras.diametro, rec });
+    }
+    for (const b of barras) {
+      if (b.d > DIAMETRO_SIN_HORQUILLAS) return `Ø${b.d} en la ${b.dir} de la cara ${c} (más de Ø${DIAMETRO_SIN_HORQUILLAS})`;
+      if (!(b.rec > 2 * b.d)) return `la ${b.dir} Ø${b.d} de la cara ${c} con ${b.rec} mm de recubrimiento (no más de 2Ø = ${2 * b.d} mm)`;
+    }
+  }
+  return null;
+}
 /** El canto útil de la sección de cortante en el plano de un machón, en largos del machón. */
 export const CANTO_MACHON = 0.8;
 const ES = 200000;
@@ -610,8 +639,10 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
       const sMax = Math.min(3 * t, 400);
       regla(`vertical-${c}/separacion`, `Separación de la vertical, cara ${c}`, "CE A19 §9.6.2(3)", a.vertical[c].separacion / sMax, `s = ${a.vertical[c].separacion} mm`, `≤ ${sMax.toFixed(0)} mm`, `base:vertical:${c}`, "vertical", c);
       const Ah = areaBarrasMuro(a.horizontal[c]);
-      const minH = Math.max((cuantiaHorizontal(a.fyk) / 2) * Ac, 0.25 * As);
-      regla(`horizontal-${c}/as-min`, `Armadura horizontal mínima de la cara ${c}`, "CE A19 §9.6.3", minH / Ah, `As = ${Ah.toFixed(0)} mm²/m`, `máx(${(cuantiaHorizontal(a.fyk) * 500).toFixed(1)} ‰ · Ac; 25 % de la vertical) = ${minH.toFixed(0)} mm²/m`, `base:horizontal:${c}`, "horizontal", c);
+      // R5 (F27): con más de 50 cm de espesor, el área eficaz es la de 50 cm (§9.6.3(1))
+      const AcH = 1000 * Math.min(t, ESPESOR_EFICAZ_HORIZONTAL);
+      const minH = Math.max((cuantiaHorizontal(a.fyk) / 2) * AcH, 0.25 * As);
+      regla(`horizontal-${c}/as-min`, `Armadura horizontal mínima de la cara ${c}`, "CE A19 §9.6.3", minH / Ah, `As = ${Ah.toFixed(0)} mm²/m`, `máx(${(cuantiaHorizontal(a.fyk) * 500).toFixed(1)} ‰ · Ac${t > ESPESOR_EFICAZ_HORIZONTAL ? " (con 50 cm)" : ""}; 25 % de la vertical) = ${minH.toFixed(0)} mm²/m`, `base:horizontal:${c}`, "horizontal", c);
       regla(`horizontal-${c}/separacion`, `Separación de la horizontal, cara ${c}`, "CE A19 §9.6.3(2)", a.horizontal[c].separacion / 400, `s = ${a.horizontal[c].separacion} mm`, "≤ 400 mm", `base:horizontal:${c}`, "horizontal", c);
     }
     // La máxima y el atado, con la mayor vertical de las estaciones (base y refuerzos)
@@ -619,7 +650,15 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
     for (const fr of d.franjas) if (fr.franja.direccion === "vertical") for (const e of fr.estaciones) vMax = Math.max(vMax, caraEn(a, "vertical", "izquierda", e, banda(fr)).As + caraEn(a, "vertical", "derecha", e, banda(fr)).As);
     const filaMax = (CUANTIA_VERTICAL_MAXIMA * Ac) / vMax;
     filas.push({ id: "vertical/as-max", direccion: "vertical", descripcion: "Armadura vertical máxima", articulo: "CE A19 §9.6.2(1)", aprovechamiento: vMax / (CUANTIA_VERTICAL_MAXIMA * Ac), estado: toStatus(vMax / (CUANTIA_VERTICAL_MAXIMA * Ac)), refuerzos: [], grupo: "seccion", fila: fila("vertical/as-max", "Armadura vertical máxima", "CE A19 §9.6.2(1)", 1 / filaMax, `As = ${vMax.toFixed(0)} mm²/m`, `4 % · Ac = ${(CUANTIA_VERTICAL_MAXIMA * Ac).toFixed(0)} mm²/m`) });
-    if (vMax > CUANTIA_ATADO * Ac) pendientes.push({ motivo: `La vertical de ${d.muro} llega al ${((100 * vMax) / Ac).toFixed(1)} % de Ac (> 2 %): pide atado transversal (CE A19 §9.6.4), que no se comprueba.` });
+    if (vMax > CUANTIA_ATADO * Ac) pendientes.push({ motivo: `La vertical de ${d.muro} llega al ${((100 * vMax) / Ac).toFixed(1)} % de Ac (> 2 %): pide atado transversal como el de un pilar (CE A19 §9.6.4(1)), que no se comprueba.` });
+    // R5 (F29, R-e): las horquillas de §9.6.4(2), salvo la exención de su nota; sin ellas, pendiente
+    const porQue = motivoHorquillas(a);
+    if (porQue && !a.horquillas) pendientes.push({ motivo: `Las parrillas de ${d.muro} piden al menos ${HORQUILLAS_M2} horquillas por m² (CE A19 §9.6.4(2)): ${porQue}. Escríbalas en el armado del muro (horquillas).` });
+    else if (porQue && a.horquillas) {
+      // 4 por m² justas cumplen (no el «≥ 1 falla» de Concreta)
+      const u = HORQUILLAS_M2 / a.horquillas.porM2;
+      filas.push({ id: "atado/horquillas", direccion: "vertical", descripcion: "Horquillas que atan las parrillas", articulo: "CE A19 §9.6.4(2)", aprovechamiento: u, estado: estadoCapas(u), refuerzos: [], grupo: "seccion", fila: { ...fila("atado/horquillas", "Horquillas que atan las parrillas", "CE A19 §9.6.4(2)", u, `${textoHorquillas(a.horquillas)} (${porQue})`, `≥ ${HORQUILLAS_M2}/m²`), status: estadoCapas(u) } });
+    }
   }
 
   // ─── R4 (F26, `../capas.ts`): que quepan las cuatro capas y su separación libre ─────────────

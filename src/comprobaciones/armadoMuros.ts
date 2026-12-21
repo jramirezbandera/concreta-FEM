@@ -12,6 +12,9 @@
  *   desarrollado (s, la estación a lo largo del eje del muro desde su primer punto; z, la cota; m). Un
  *   refuerzo cubre las estaciones de las franjas de su dirección con el punto (s, z) del centro de la
  *   franja en la estación dentro del rectángulo.
+ * - **Horquillas** (R5, F29): el atado transversal de las dos parrillas (CE A19 §9.6.4(2)), su Ø y
+ *   cuántas hay por m² de muro. Hacen falta cuando alguna barra de la parrilla pasa de Ø16 o tiene un
+ *   recubrimiento de no más de 2Ø; sin ellas, la comprobación lo deja pendiente.
  * - **β** de la longitud de pandeo de las franjas verticales entre plantas (MU-f); por defecto, 1.
  * - **Dinteles** (A3-15): el armado propio de un dintel, por su id (`fem consultar muro`), como el de
  *   una viga: barras inferiores y superiores (número y Ø) y cercos. Sin él, el dintel se comprueba
@@ -62,7 +65,18 @@ export interface ArmadoMuro {
   beta?: number;
   /** A3-15: el armado propio de cada dintel, por su id; sin él, el de la parrilla. */
   dinteles?: Record<string, ArmadoDintel>;
+  /** R5 (F29): las horquillas que atan las dos parrillas (§9.6.4(2)). */
+  horquillas?: HorquillasMuro;
 }
+
+/** R5 (F29): las horquillas de un muro: su Ø (mm) y cuántas hay por m² de muro. */
+export interface HorquillasMuro {
+  diametro: number;
+  porM2: number;
+}
+
+/** «hØ8 4/m²». */
+export const textoHorquillas = (h: HorquillasMuro): string => `hØ${h.diametro} ${String(h.porM2).replace(".", ",")}/m²`;
 
 /** A3-15: lo que la parrilla da a un dintel sin armado propio: una horizontal de cada cara abajo y arriba, y la vertical de las dos caras como cercos de dos ramas. */
 export function armadoDintelParrilla(a: Pick<ArmadoMuro, "vertical" | "horizontal">): ArmadoDintel {
@@ -90,7 +104,7 @@ export function textoArmadoMuro(a: ArmadoMuro): string {
   const par = (p: ParrillaMuro) => `${textoBarrasMuro(p.izquierda)} · ${textoBarrasMuro(p.derecha)}`;
   const n = a.refuerzos?.length ?? 0;
   const nd = Object.keys(a.dinteles ?? {}).length;
-  return [`v ${par(a.vertical)}`, `h ${par(a.horizontal)}`, ...(n ? [`${n} refuerzo${n > 1 ? "s" : ""}`] : []), ...(nd ? [`${nd} dintel${nd > 1 ? "es" : ""}`] : []), ...(a.beta !== undefined ? [`β ${a.beta}`] : [])].join(" | ");
+  return [`v ${par(a.vertical)}`, `h ${par(a.horizontal)}`, ...(n ? [`${n} refuerzo${n > 1 ? "s" : ""}`] : []), ...(nd ? [`${nd} dintel${nd > 1 ? "es" : ""}`] : []), ...(a.horquillas ? [textoHorquillas(a.horquillas)] : []), ...(a.beta !== undefined ? [`β ${a.beta}`] : [])].join(" | ");
 }
 
 /** El refuerzo cubre el punto (s, z) del muro desarrollado (con una holgura de 1 mm). */
@@ -122,6 +136,10 @@ export function erroresArmadoMuro(a: ArmadoMuro): string[] {
     barras(x.barras, que);
   });
   if (a.beta !== undefined && !(Number.isFinite(a.beta) && a.beta > 0 && a.beta <= 3)) r.push(`β = ${String(a.beta)} no vale (entre 0 y 3)`);
+  if (a.horquillas !== undefined) {
+    const h = a.horquillas;
+    if (!h || typeof h !== "object" || !DIAMETROS.includes(h.diametro) || !(Number.isFinite(h.porM2) && h.porM2 > 0)) r.push(`las horquillas tienen que ser { diametro (${DIAMETROS.join(", ")}), porM2 (> 0) }`);
+  }
   if (a.dinteles !== undefined) {
     if (!a.dinteles || typeof a.dinteles !== "object" || Array.isArray(a.dinteles)) r.push("dinteles tiene que ser un objeto por id de dintel");
     else

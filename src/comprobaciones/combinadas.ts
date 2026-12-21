@@ -46,7 +46,8 @@ import { calcIsolatedFooting } from "./concreta/lib/calculations/isolatedFooting
 import { asMinRectangular } from "./concreta/lib/calculations/cuantiaMinima.ts";
 import type { CheckRow } from "./concreta/lib/calculations/types.ts";
 import type { BarrasZapata, ParrillaCombinada, ZapataCombinada } from "./armado.ts";
-import { limiteDe, valorDe, type DatosZapata, type FilaZapata, type GrupoZapata } from "./comprobar/zapatas.ts";
+import { FILA_GIRO, limiteDe, MZ_MINIMO, valorDe, type DatosZapata, type FilaZapata, type GrupoZapata } from "./comprobar/zapatas.ts";
+import { deslizamientoGiro, filasTerrenoSituacion } from "./terrenoSituacion.ts";
 import { demandasZapata } from "./demandas/zapatas.ts";
 import { SITUACIONES_ELU } from "./demandas/pilares.ts";
 import { SITUACIONES_GEO } from "./demandas/zapatas.ts";
@@ -180,6 +181,8 @@ export interface DemandasCombinada {
   nb: number;
   /** Por caso base y pilar (en el orden de `eje.pilares`): [Hx, Hy, N, Mx, My] en la base del pilar, en los ejes de la zapata. */
   cargas: Float64Array;
+  /** R5 (F19): por caso base, la suma de los pares alrededor de la vertical de sus pilares, kN·m. */
+  mz?: Float64Array;
   geo: CombinacionZC[];
   elu: CombinacionZC[];
   /** ZC-c: el centro de la resultante de G + Q característica, a lo largo (m desde el primer pilar); null sin compresión. */
@@ -244,9 +247,11 @@ export function demandasCombinada(q: Consultas, id: string, z: ZapataCombinada):
   const t = (e.angulo * Math.PI) / 180;
   const [c, s] = [Math.cos(t), Math.sin(t)];
   const cargas = new Float64Array(nb * np * 5);
+  const mz = new Float64Array(nb);
   for (let k = 0; k < nb; k++)
     for (let i = 0; i < np; i++) {
       const R = reacciones[i]!;
+      mz[k]! -= R[6 * k + 5]!;
       const [Fx, Fy, Fz, Mx, My] = [R[6 * k]!, R[6 * k + 1]!, R[6 * k + 2]!, R[6 * k + 3]!, R[6 * k + 4]!];
       // La carga es la reacción cambiada de signo; en los ejes de la zapata (como en `demandasZapata`)
       const o = 5 * (k * np + i);
@@ -272,7 +277,7 @@ export function demandasCombinada(q: Consultas, id: string, z: ZapataCombinada):
     const x = q.combinar(v, 2, fGQ);
     if (x[0]! > 0) resultante = x[1]! / x[0]!;
   }
-  return { valido: true, valor: { id, planta: [...plantas][0] ?? "", eje: e, nb, cargas, geo, elu, resultante, q }, diagnosticos };
+  return { valido: true, valor: { id, planta: [...plantas][0] ?? "", eje: e, nb, cargas, mz, geo, elu, resultante, q }, diagnosticos };
 }
 
 // ─── Comprobar ──────────────────────────────────────────────────────────────────────────────────
@@ -716,19 +721,23 @@ function comprobarUna(D: DemandasCombinada, z: CombinadaCompleta, d: DatosZapata
     }
   };
   /** Las ternas de la resultante en una combinación de terreno: con el sismo, los signos pésimos de N, Mx y My (y H aumentado). */
-  const ternas = (f: Float64Array): { N: number; Mx: number; My: number; H: number }[] => {
+  const ternas = (f: Float64Array): { N: number; Mx: number; My: number; H: number; Mz: number }[] => {
     const lin = D.q.sup.esLineal(f);
-    const r5 = new Float64Array(D.nb * 5);
-    for (let k = 0; k < D.nb; k++) for (let j = 0; j < 5; j++) r5[5 * k + j] = V.porBase[k * V.n + V.iRes + j]!;
-    if (lin) {
-      const x = D.q.combinar(r5, 5, f);
-      return [{ N: x[2]!, Mx: x[3]!, My: x[4]!, H: Math.hypot(x[0]!, x[1]!) }];
+    // R5 (F19): con el par alrededor de la vertical de los pilares, como sexta variable
+    const r6 = new Float64Array(D.nb * 6);
+    for (let k = 0; k < D.nb; k++) {
+      for (let j = 0; j < 5; j++) r6[6 * k + j] = V.porBase[k * V.n + V.iRes + j]!;
+      r6[6 * k + 5] = D.mz?.[k] ?? 0;
     }
-    const { estatica: S, sismo: A } = D.q.sup.partir(r5, 5, f);
+    if (lin) {
+      const x = D.q.combinar(r6, 6, f);
+      return [{ N: x[2]!, Mx: x[3]!, My: x[4]!, H: Math.hypot(x[0]!, x[1]!), Mz: Math.abs(x[5]!) }];
+    }
+    const { estatica: S, sismo: A } = D.q.sup.partir(r6, 6, f);
     const aum = (i: number) => Math.abs(S[i]!) + A[i]!;
     const signos = (i: number) => (A[i] ? [S[i]! + A[i]!, S[i]! - A[i]!] : [S[i]!]);
-    const r: { N: number; Mx: number; My: number; H: number }[] = [];
-    for (const N of signos(2)) for (const Mx of signos(3)) for (const My of signos(4)) r.push({ N, Mx, My, H: Math.hypot(aum(0), aum(1)) });
+    const r: { N: number; Mx: number; My: number; H: number; Mz: number }[] = [];
+    for (const N of signos(2)) for (const Mx of signos(3)) for (const My of signos(4)) r.push({ N, Mx, My, H: Math.hypot(aum(0), aum(1)), Mz: aum(5) });
     return r;
   };
   for (const cb of D.geo) {
@@ -751,12 +760,18 @@ function comprobarUna(D: DemandasCombinada, z: CombinadaCompleta, d: DatosZapata
         pendiente(`el módulo de zapatas no admite el terreno de la combinada: ${r.error}`, cb.id);
         continue;
       }
-      tomarModulo(r.checks.filter((x) => x.id !== "sliding"), cb.id);
+      // R5 (F14): el vuelco y el deslizamiento con los coeficientes de su situación
+      tomarModulo(filasTerrenoSituacion(r.checks.filter((x) => x.id !== "sliding"), cb.situacion), cb.id);
+      // R5 (F19): el par alrededor de la vertical, con H, por el rozamiento de la base
+      if (t.Mz > MZ_MINIMO) {
+        const g = deslizamientoGiro(t.H, t.Mz, r.Rd_slide, r.B_eq, r.L_eq, cb.situacion);
+        fila({ id: FILA_GIRO, descripcion: "Deslizamiento con el par alrededor de la vertical (rozamiento de la base)", articulo: "CTE DB-SE-C 4.2.2.1.2 (tabla 2.1)", aprovechamiento: g.aprovechamiento, comb: cb.id, grupo: "planta", valor: g.valor, limite: g.limite });
+      }
       if (!presion || r.qb > presion.qb) presion = { qb: r.qb, sigmaMax: r.sigma_max, sigmaMin: r.sigma_min, tensionAdmisible: sigma, comb: cb.id };
       if (t.H > 0) {
         llamadas++;
         const rd = calcIsolatedFooting({ ...inp, H: t.H });
-        if (!rd.error) tomarModulo(rd.checks.filter((x) => x.id === "sliding"), cb.id);
+        if (!rd.error) tomarModulo(filasTerrenoSituacion(rd.checks.filter((x) => x.id === "sliding"), cb.situacion), cb.id);
       }
       if (parado) break;
     }

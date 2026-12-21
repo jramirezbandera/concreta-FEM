@@ -1,0 +1,162 @@
+
+## 1022.json
+  zapatas 2/6 cumplen · 0 sin zapata · 4 con pendientes
+  centro-A · cumple 0.994 · desliz 0.157 · giro — · vuelco 0.228 · 2,85 × 2,85 × 0,65 · inf. x Ø12/125, y Ø20/300
+  centro-B · cumple 0.994 · desliz 0.156 · giro — · vuelco 0.226 · 2,85 × 2,85 × 0,65 · inf. x Ø12/125, y Ø20/300
+  derecha-A (H = 181,4 kN · Mz = 0,1 kN·m) · no cumple 0.996 · desliz 0.987 · giro 0.988 · vuelco 0.409 · 3,60 × 3,60 × 0,85 · inf. x Ø20/300, y Ø20/300
+  derecha-B · no cumple 0.994 · desliz 0.479 · giro — · vuelco 0.625 · 3,15 × 3,15 × 0,75 · inf. x Ø16/200, y Ø16/200
+  izquierda-A (H = 181,4 kN · Mz = 0,1 kN·m) · no cumple 0.996 · desliz 0.987 · giro 0.988 · vuelco 0.409 · 3,60 × 3,60 × 0,85 · inf. x Ø20/300, y Ø20/300
+  izquierda-B · no cumple 0.994 · desliz 0.479 · giro — · vuelco 0.625 · 3,15 × 3,15 × 0,75 · inf. x Ø16/200, y Ø16/200
+
+## edificio.json
+  zapatas 80/80 cumplen · 0 sin zapata · 0 con pendientes
+  P-x0-y0 (H = 134,7 kN · Mz = 1,2 kN·m) · cumple 0.998 · desliz 0.740 · giro 0.750 · vuelco 0.609 · 2,70 × 2,70 × 0,55 · inf. x Ø16/250, y Ø16/250
+  P-x0-y10 (H = 166,3 kN · Mz = 1,0 kN·m) · cumple 0.998 · desliz 0.327 · giro 0.328 · vuelco 0.208 · 3,15 × 3,15 × 0,65 · inf. x Ø12/125, y Ø12/125
+  P-x0-y15 (H = 158,4 kN · Mz = 1,0 kN·m) · cumple 0.998 · desliz 0.323 · giro 0.324 · vuelco 0.208 · 3,10 × 3,10 × 0,65 · inf. x Ø12/125, y Ø12/125
+  P-x0-y20 (H = 156,3 kN · Mz = 1,0 kN·m) · cumple 0.998 · desliz 0.315 · giro 0.317 · vuelco 0.207 · 3,10 × 3,10 × 0,65 · inf. x Ø12/125, y Ø12/125
+  P-x0-y25 (H = 157,1 kN · Mz = 0,6 kN·m) · cumple 0.998 · desliz 0.321 · giro 0.322 · vuelco 0.215 · 3,10 × 3,10 × 0,65 · inf. x Ø12/125, y Ø12/125
+  P-x0-y30 (H = 163,0 kN · Mz = 0,6 kN·m) · cumple 0.998 · desliz 0.330 · giro 0.332 · vuelco 0.218 · 3,15 × 3,15 × 0,65 · inf. x Ø12/125, y Ø12/125
+  P-x0-y35 (H = 136,9 kN · Mz = 1,3 kN·m) · cumple 0.998 · desliz 0.740 · giro 0.750 · vuelco 0.614 · 2,70 × 2,70 × 0,55 · inf. x Ø16/250, y Ø16/250
+  P-x0-y5 (H = 171,2 kN · Mz = 1,0 kN·m) · cumple 0.998 · desliz 0.335 · giro 0.336 · vuelco 0.213 · 3,20 × 3,20 × 0,65 · inf. x Ø16/200, y Ø12/125
+  P-x12-y0 (H = 155,2 kN · Mz = 1,3 kN·m) · cumple 0.998 · desliz 0.350 · giro 0.353 · vuelco 0.235 · 3,15 × 3,15 × 0,65 · inf. x Ø12/125, y Ø16/200
+  P-x12-y10 (H = 167,4 kN · Mz = 1,3 kN·m) · cumple 0.994 · desliz 0.130 · giro 0.131 · vuelco 0.073 · 4,30 × 4,30 × 0,95 · inf. x Ø20/200, y Ø20/200
+  P-x12-y15 (H = 153,9 kN · Mz = 1,3 kN·m) · cumple 0.992 · desliz 0.135 · giro 0.136 · vuelco 0.084 · 3,85 × 3,85 × 0,85 · inf. x Ø20/250, y Ø16/150
+  P-x12-y20 (H = 153,7 kN · Mz = 1,3 kN·m) · cumple 0.983 · desliz 0.136 · giro 0.137 · vuelco 0.084 · 3,80 × 3,80 × 0,80 · inf. x Ø16/150, y Ø16/150
+  P-x12-y25 (H = 156,4 kN · Mz = 1,3 kN·m) · cumple 0.993 · desliz 0.138 · giro 0.138 · vuelco 0.084 · 3,80 × 3,80 × 0,80 · inf. x Ø16/150, y Ø16/150
+  P-x12-y30 (H = 160,4 kN · Mz = 1,3 kN·m) · cumple 0.992 · desliz 0.139 · giro 0.140 · vuelco 0.084 · 3,85 × 3,85 × 0,85 · inf. x Ø20/250, y Ø16/150
+  P-x12-y35 (H = 152,8 kN · Mz = 1,3 kN·m) · cumple 0.998 · desliz 0.342 · giro 0.344 · vuelco 0.237 · 3,10 × 3,10 × 0,65 · inf. x Ø12/125, y Ø12/125
+  P-x12-y5 (H = 167,2 kN · Mz = 1,3 kN·m) · cumple 0.996 · desliz 0.128 · giro 0.129 · vuelco 0.070 · 4,35 × 4,35 × 0,95 · inf. x Ø20/200, y Ø20/200
+  P-x18-y0 (H = 149,0 kN · Mz = 1,3 kN·m) · cumple 0.998 · desliz 0.339 · giro 0.342 · vuelco 0.232 · 3,05 × 3,05 × 0,65 · inf. x Ø12/125, y Ø12/125
+  P-x18-y10 (H = 158,4 kN · Mz = 1,3 kN·m) · cumple 0.996 · desliz 0.124 · giro 0.125 · vuelco 0.071 · 4,10 × 4,10 × 0,90 · inf. x Ø20/225, y Ø20/225
+  P-x18-y15 (H = 147,1 kN · Mz = 1,3 kN·m) · cumple 0.988 · desliz 0.124 · giro 0.125 · vuelco 0.075 · 3,90 × 3,90 × 0,85 · inf. x Ø16/150, y Ø16/150
+  P-x18-y20 (H = 147,6 kN · Mz = 1,3 kN·m) · cumple 0.994 · desliz 0.126 · giro 0.127 · vuelco 0.077 · 3,85 × 3,85 × 0,85 · inf. x Ø20/250, y Ø16/150
+  P-x18-y25 (H = 146,5 kN · Mz = 1,3 kN·m) · cumple 0.995 · desliz 0.128 · giro 0.129 · vuelco 0.078 · 3,80 × 3,80 × 0,80 · inf. x Ø16/150, y Ø16/150
+  P-x18-y30 (H = 151,5 kN · Mz = 1,2 kN·m) · cumple 0.992 · desliz 0.132 · giro 0.132 · vuelco 0.079 · 3,85 × 3,85 × 0,85 · inf. x Ø20/250, y Ø16/150
+  P-x18-y35 (H = 147,6 kN · Mz = 1,2 kN·m) · cumple 0.999 · desliz 0.337 · giro 0.339 · vuelco 0.230 · 3,00 × 3,00 × 0,60 · inf. x Ø16/200, y Ø16/200
+  P-x18-y5 (H = 157,3 kN · Mz = 1,3 kN·m) · cumple 0.998 · desliz 0.124 · giro 0.124 · vuelco 0.069 · 4,15 × 4,15 × 0,90 · inf. x Ø20/225, y Ø20/225
+  P-x24-y0 (H = 143,3 kN · Mz = 1,3 kN·m) · cumple 0.987 · desliz 0.320 · giro 0.322 · vuelco 0.215 · 2,95 × 2,95 × 0,60 · inf. x Ø12/125, y Ø16/200
+  P-x24-y10 (H = 148,3 kN · Mz = 1,0 kN·m) · cumple 0.988 · desliz 0.117 · giro 0.117 · vuelco 0.070 · 4,00 × 4,00 × 0,85 · inf. x Ø20/225, y Ø20/225
+  P-x24-y15 (H = 169,8 kN · Mz = 1,0 kN·m) · cumple 0.993 · desliz 0.177 · giro 0.178 · vuelco 0.104 · 3,50 × 3,50 × 0,75 · inf. x Ø20/250, y Ø20/250
+  P-x24-y20 (H = 164,6 kN · Mz = 0,6 kN·m) · cumple 0.999 · desliz 0.179 · giro 0.179 · vuelco 0.108 · 3,45 × 3,45 × 0,75 · inf. x Ø16/175, y Ø20/250
+  P-x24-y25 (H = 139,7 kN · Mz = 1,2 kN·m) · cumple 0.990 · desliz 0.120 · giro 0.121 · vuelco 0.074 · 3,85 × 3,85 × 0,85 · inf. x Ø20/250, y Ø16/150
+  P-x24-y30 (H = 143,0 kN · Mz = 1,2 kN·m) · cumple 0.994 · desliz 0.124 · giro 0.125 · vuelco 0.077 · 3,85 × 3,85 × 0,85 · inf. x Ø20/250, y Ø16/150
+  P-x24-y35 (H = 142,2 kN · Mz = 1,2 kN·m) · cumple 0.974 · desliz 0.310 · giro 0.312 · vuelco 0.207 · 3,00 × 3,00 × 0,60 · inf. x Ø16/200, y Ø16/200
+  P-x24-y5 (H = 143,4 kN · Mz = 1,3 kN·m) · cumple 0.998 · desliz 0.120 · giro 0.121 · vuelco 0.076 · 3,90 × 3,90 × 0,85 · inf. x Ø16/150, y Ø16/150
+  P-x30-y0 (H = 137,5 kN · Mz = 0,5 kN·m) · cumple 0.986 · desliz 0.305 · giro 0.306 · vuelco 0.210 · 3,00 × 3,00 × 0,60 · inf. x Ø16/200, y Ø16/200
+  P-x30-y10 (H = 134,6 kN · Mz = 0,5 kN·m) · cumple 0.995 · desliz 0.118 · giro 0.119 · vuelco 0.076 · 3,80 × 3,80 × 0,80 · inf. x Ø16/150, y Ø16/150
+  P-x30-y15 (H = 158,3 kN · Mz = 0,5 kN·m) · cumple 0.999 · desliz 0.188 · giro 0.188 · vuelco 0.115 · 3,35 × 3,35 × 0,70 · inf. x Ø16/175, y Ø20/250
+  P-x30-y20 (H = 156,6 kN · Mz = 0,4 kN·m) · cumple 0.996 · desliz 0.186 · giro 0.187 · vuelco 0.114 · 3,35 × 3,35 × 0,70 · inf. x Ø16/175, y Ø20/250
+  P-x30-y25 (H = 135,5 kN · Mz = 0,4 kN·m) · cumple 0.999 · desliz 0.118 · giro 0.119 · vuelco 0.075 · 3,80 × 3,80 × 0,80 · inf. x Ø16/150, y Ø16/150
+  P-x30-y30 (H = 137,4 kN · Mz = 0,4 kN·m) · cumple 0.993 · desliz 0.119 · giro 0.119 · vuelco 0.077 · 3,85 × 3,85 × 0,85 · inf. x Ø20/250, y Ø16/150
+  P-x30-y35 (H = 137,5 kN · Mz = 1,2 kN·m) · cumple 0.981 · desliz 0.302 · giro 0.303 · vuelco 0.208 · 3,00 × 3,00 × 0,60 · inf. x Ø16/200, y Ø16/200
+  P-x30-y5 (H = 140,4 kN · Mz = 1,0 kN·m) · cumple 0.993 · desliz 0.121 · giro 0.121 · vuelco 0.079 · 3,85 × 3,85 × 0,85 · inf. x Ø20/250, y Ø16/150
+  P-x36-y0 (H = 142,0 kN · Mz = 0,5 kN·m) · cumple 0.997 · desliz 0.318 · giro 0.320 · vuelco 0.224 · 2,95 × 2,95 × 0,60 · inf. x Ø12/125, y Ø16/200
+  P-x36-y10 (H = 141,6 kN · Mz = 0,5 kN·m) · cumple 0.991 · desliz 0.125 · giro 0.125 · vuelco 0.076 · 3,80 × 3,80 × 0,80 · inf. x Ø16/150, y Ø16/150
+  P-x36-y15 (H = 140,6 kN · Mz = 0,5 kN·m) · cumple 0.985 · desliz 0.121 · giro 0.122 · vuelco 0.075 · 3,85 × 3,85 × 0,85 · inf. x Ø20/250, y Ø16/150
+  P-x36-y20 (H = 140,1 kN · Mz = 0,5 kN·m) · cumple 0.999 · desliz 0.123 · giro 0.123 · vuelco 0.075 · 3,80 × 3,80 × 0,80 · inf. x Ø16/150, y Ø16/150
+  P-x36-y25 (H = 140,0 kN · Mz = 0,5 kN·m) · cumple 0.994 · desliz 0.123 · giro 0.123 · vuelco 0.075 · 3,80 × 3,80 × 0,80 · inf. x Ø16/150, y Ø16/150
+  P-x36-y30 (H = 142,6 kN · Mz = 0,5 kN·m) · cumple 0.993 · desliz 0.124 · giro 0.124 · vuelco 0.077 · 3,85 × 3,85 × 0,85 · inf. x Ø20/250, y Ø16/150
+  P-x36-y35 (H = 139,2 kN · Mz = 0,5 kN·m) · cumple 0.979 · desliz 0.307 · giro 0.308 · vuelco 0.216 · 3,00 × 3,00 × 0,60 · inf. x Ø16/200, y Ø16/200
+  P-x36-y5 (H = 145,1 kN · Mz = 0,5 kN·m) · cumple 0.999 · desliz 0.125 · giro 0.125 · vuelco 0.078 · 3,85 × 3,85 × 0,85 · inf. x Ø20/250, y Ø16/150
+  P-x42-y0 (H = 147,1 kN · Mz = 0,5 kN·m) · cumple 0.998 · desliz 0.333 · giro 0.334 · vuelco 0.236 · 3,05 × 3,05 × 0,65 · inf. x Ø12/125, y Ø12/125
+  P-x42-y10 (H = 148,8 kN · Mz = 0,5 kN·m) · cumple 0.989 · desliz 0.131 · giro 0.132 · vuelco 0.080 · 3,80 × 3,80 × 0,80 · inf. x Ø16/150, y Ø16/150
+  P-x42-y15 (H = 147,9 kN · Mz = 0,5 kN·m) · cumple 0.990 · desliz 0.130 · giro 0.131 · vuelco 0.080 · 3,80 × 3,80 × 0,80 · inf. x Ø16/150, y Ø16/150
+  P-x42-y20 (H = 146,6 kN · Mz = 0,5 kN·m) · cumple 0.986 · desliz 0.130 · giro 0.130 · vuelco 0.080 · 3,80 × 3,80 × 0,80 · inf. x Ø16/150, y Ø16/150
+  P-x42-y25 (H = 147,1 kN · Mz = 0,5 kN·m) · cumple 0.992 · desliz 0.129 · giro 0.130 · vuelco 0.080 · 3,80 × 3,80 × 0,80 · inf. x Ø16/150, y Ø16/150
+  P-x42-y30 (H = 150,0 kN · Mz = 0,5 kN·m) · cumple 0.991 · desliz 0.130 · giro 0.131 · vuelco 0.081 · 3,85 × 3,85 × 0,85 · inf. x Ø20/250, y Ø16/150
+  P-x42-y35 (H = 143,7 kN · Mz = 0,5 kN·m) · cumple 1.000 · desliz 0.331 · giro 0.333 · vuelco 0.236 · 3,00 × 3,00 × 0,60 · inf. x Ø16/200, y Ø16/200
+  P-x42-y5 (H = 152,0 kN · Mz = 0,5 kN·m) · cumple 0.992 · desliz 0.132 · giro 0.132 · vuelco 0.080 · 3,85 × 3,85 × 0,85 · inf. x Ø20/250, y Ø16/150
+  P-x48-y0 (H = 152,8 kN · Mz = 0,5 kN·m) · cumple 0.998 · desliz 0.335 · giro 0.336 · vuelco 0.234 · 3,10 × 3,10 × 0,65 · inf. x Ø12/125, y Ø16/200
+  P-x48-y10 (H = 157,0 kN · Mz = 0,5 kN·m) · cumple 0.980 · desliz 0.133 · giro 0.133 · vuelco 0.081 · 3,90 × 3,90 × 0,85 · inf. x Ø16/150, y Ø16/150
+  P-x48-y15 (H = 156,5 kN · Mz = 0,5 kN·m) · cumple 0.979 · desliz 0.133 · giro 0.133 · vuelco 0.081 · 3,90 × 3,90 × 0,85 · inf. x Ø16/150, y Ø16/150
+  P-x48-y20 (H = 154,7 kN · Mz = 0,5 kN·m) · cumple 0.999 · desliz 0.132 · giro 0.132 · vuelco 0.082 · 3,85 × 3,85 × 0,85 · inf. x Ø20/250, y Ø16/150
+  P-x48-y25 (H = 155,7 kN · Mz = 0,5 kN·m) · cumple 0.981 · desliz 0.132 · giro 0.132 · vuelco 0.081 · 3,90 × 3,90 × 0,85 · inf. x Ø16/150, y Ø16/150
+  P-x48-y30 (H = 158,6 kN · Mz = 0,5 kN·m) · cumple 0.997 · desliz 0.134 · giro 0.134 · vuelco 0.081 · 3,90 × 3,90 × 0,85 · inf. x Ø16/150, y Ø16/150
+  P-x48-y35 (H = 149,4 kN · Mz = 0,4 kN·m) · cumple 0.998 · desliz 0.326 · giro 0.327 · vuelco 0.234 · 3,05 × 3,05 × 0,65 · inf. x Ø12/125, y Ø16/200
+  P-x48-y5 (H = 161,1 kN · Mz = 0,5 kN·m) · cumple 0.986 · desliz 0.135 · giro 0.135 · vuelco 0.080 · 3,95 × 3,95 × 0,85 · inf. x Ø16/150, y Ø16/150
+  P-x54-y0 (H = 124,2 kN · Mz = 0,4 kN·m) · cumple 0.998 · desliz 0.692 · giro 0.695 · vuelco 0.578 · 2,70 × 2,70 × 0,55 · inf. x Ø16/250, y Ø16/250
+  P-x54-y10 (H = 158,6 kN · Mz = 0,7 kN·m) · cumple 0.998 · desliz 0.327 · giro 0.329 · vuelco 0.219 · 3,10 × 3,10 × 0,65 · inf. x Ø12/125, y Ø12/125
+  P-x54-y15 (H = 156,9 kN · Mz = 0,7 kN·m) · cumple 0.998 · desliz 0.321 · giro 0.322 · vuelco 0.209 · 3,10 × 3,10 × 0,65 · inf. x Ø12/125, y Ø12/125
+  P-x54-y20 (H = 153,5 kN · Mz = 0,7 kN·m) · cumple 0.998 · desliz 0.315 · giro 0.316 · vuelco 0.213 · 3,05 × 3,05 × 0,65 · inf. x Ø12/125, y Ø12/125
+  P-x54-y25 (H = 153,9 kN · Mz = 0,4 kN·m) · cumple 0.998 · desliz 0.316 · giro 0.316 · vuelco 0.216 · 3,10 × 3,10 × 0,65 · inf. x Ø12/125, y Ø12/125
+  P-x54-y30 (H = 157,0 kN · Mz = 0,6 kN·m) · cumple 0.998 · desliz 0.321 · giro 0.322 · vuelco 0.219 · 3,15 × 3,15 × 0,65 · inf. x Ø12/125, y Ø12/125
+  P-x54-y35 (H = 125,0 kN · Mz = 0,5 kN·m) · cumple 0.998 · desliz 0.699 · giro 0.703 · vuelco 0.592 · 2,70 × 2,70 × 0,55 · inf. x Ø16/250, y Ø16/250
+  P-x54-y5 (H = 164,3 kN · Mz = 0,7 kN·m) · cumple 0.998 · desliz 0.338 · giro 0.340 · vuelco 0.221 · 3,15 × 3,15 × 0,65 · inf. x Ø12/125, y Ø16/200
+  P-x6-y0 (H = 162,7 kN · Mz = 1,3 kN·m) · cumple 1.000 · desliz 0.378 · giro 0.381 · vuelco 0.257 · 3,15 × 3,15 × 0,65 · inf. x Ø16/200, y Ø12/125
+  P-x6-y10 (H = 178,2 kN · Mz = 1,3 kN·m) · cumple 0.996 · desliz 0.139 · giro 0.140 · vuelco 0.079 · 4,15 × 4,15 × 0,90 · inf. x Ø20/225, y Ø20/225
+  P-x6-y15 (H = 164,6 kN · Mz = 1,3 kN·m) · cumple 0.981 · desliz 0.140 · giro 0.141 · vuelco 0.086 · 3,90 × 3,90 × 0,85 · inf. x Ø16/150, y Ø16/150
+  P-x6-y20 (H = 165,0 kN · Mz = 1,3 kN·m) · cumple 0.992 · desliz 0.142 · giro 0.142 · vuelco 0.088 · 3,85 × 3,85 × 0,85 · inf. x Ø20/250, y Ø16/150
+  P-x6-y25 (H = 167,1 kN · Mz = 1,3 kN·m) · cumple 1.000 · desliz 0.142 · giro 0.143 · vuelco 0.088 · 3,85 × 3,85 × 0,85 · inf. x Ø20/250, y Ø16/150
+  P-x6-y30 (H = 171,8 kN · Mz = 1,3 kN·m) · cumple 0.991 · desliz 0.146 · giro 0.147 · vuelco 0.087 · 3,90 × 3,90 × 0,85 · inf. x Ø16/150, y Ø16/150
+  P-x6-y35 (H = 160,3 kN · Mz = 1,3 kN·m) · cumple 0.998 · desliz 0.369 · giro 0.372 · vuelco 0.259 · 3,10 × 3,10 × 0,65 · inf. x Ø12/125, y Ø12/125
+  P-x6-y5 (H = 177,0 kN · Mz = 1,3 kN·m) · cumple 1.000 · desliz 0.137 · giro 0.138 · vuelco 0.077 · 4,15 × 4,15 × 0,90 · inf. x Ø20/225, y Ø20/200
+
+## ejemplo.json
+  zapatas 4/4 cumplen · 0 sin zapata · 0 con pendientes
+  A1 (H = 35,7 kN · Mz = 0,7 kN·m) · cumple 0.918 · desliz 0.464 · giro 0.488 · vuelco 0.650 · 1,55 × 1,55 × 0,40 · inf. x Ø12/175, y Ø12/175
+  A2 (H = 35,7 kN · Mz = 0,7 kN·m) · cumple 0.918 · desliz 0.464 · giro 0.488 · vuelco 0.650 · 1,55 × 1,55 × 0,40 · inf. x Ø12/175, y Ø12/175
+  B1 (H = 29,9 kN · Mz = 0,6 kN·m) · cumple 0.961 · desliz 0.461 · giro 0.476 · vuelco 0.749 · 1,50 × 1,50 × 0,40 · inf. x Ø12/175, y Ø12/175
+  B2 (H = 29,9 kN · Mz = 0,6 kN·m) · cumple 0.961 · desliz 0.461 · giro 0.476 · vuelco 0.749 · 1,50 × 1,50 × 0,40 · inf. x Ø12/175, y Ø12/175
+
+## muestrario.json
+  zapatas 2/2 cumplen · 0 sin zapata · 0 con pendientes
+  P6 (H = 4,8 kN · Mz = 0,0 kN·m) · cumple 1.000 · desliz 0.012 · giro 0.012 · vuelco 0.008 · 2,30 × 2,30 × 0,50 · inf. x Ø16/225, y Ø16/225
+  P7 (H = 11,6 kN · Mz = 0,0 kN·m) · cumple 0.996 · desliz 0.039 · giro 0.039 · vuelco 0.030 · 2,05 × 2,05 × 0,45 · inf. x Ø16/275, y Ø12/150
+  corrida M1 · cumple 0.961 · izq. 0,35 + der. 0,35 × 0,40 · transv. Ø16/300, long. Ø12/300 · 4 tramos con sus vuelos
+  corrida M2 · cumple 0.996 · común, vuelo 1,60 × 0,85 · inf. Ø20/250 y Ø20/250 · sup. Ø16/275
+  muros 2/2 cumplen
+  M1 t 300 · cumple 0.998 · v Ø10/250 · Ø10/250 | h Ø10/150 · Ø10/150 | 11 refuerzos
+  M2 t 250 · cumple 1.000 · v Ø10/300 · Ø10/300 | h Ø12/250 · Ø12/250 | 22 refuerzos | 3 dinteles | hØ8 4/m²
+
+## nucleo.json
+  zapatas 12/12 cumplen · 0 sin zapata · 0 con pendientes
+  P0-0 (H = 26,1 kN · Mz = 0,1 kN·m) · cumple 0.911 · desliz 0.654 · giro 0.485 · vuelco 0.834 · 1,35 × 1,35 × 0,40 · inf. x Ø12/175, y Ø12/175
+  P0-10 (H = 36,1 kN · Mz = 0,1 kN·m) · cumple 0.923 · desliz 0.555 · giro 0.406 · vuelco 0.793 · 1,45 × 1,45 × 0,40 · inf. x Ø12/175, y Ø12/175
+  P0-15 (H = 26,3 kN · Mz = 0,1 kN·m) · cumple 0.911 · desliz 0.654 · giro 0.492 · vuelco 0.835 · 1,35 × 1,35 × 0,40 · inf. x Ø12/175, y Ø12/175
+  P0-5 (H = 36,0 kN · Mz = 0,1 kN·m) · cumple 0.923 · desliz 0.555 · giro 0.403 · vuelco 0.793 · 1,45 × 1,45 × 0,40 · inf. x Ø12/175, y Ø12/175
+  P12-0 (H = 28,7 kN · Mz = 0,1 kN·m) · cumple 0.943 · desliz 0.430 · giro 0.328 · vuelco 0.651 · 1,35 × 1,35 × 0,40 · inf. x Ø12/175, y Ø12/175
+  P12-15 (H = 28,7 kN · Mz = 0,1 kN·m) · cumple 0.942 · desliz 0.430 · giro 0.328 · vuelco 0.650 · 1,35 × 1,35 × 0,40 · inf. x Ø12/175, y Ø12/175
+  P18-0 (H = 26,1 kN · Mz = 0,1 kN·m) · cumple 0.911 · desliz 0.655 · giro 0.486 · vuelco 0.835 · 1,35 × 1,35 × 0,40 · inf. x Ø12/175, y Ø12/175
+  P18-10 (H = 36,1 kN · Mz = 0,1 kN·m) · cumple 0.923 · desliz 0.555 · giro 0.406 · vuelco 0.793 · 1,45 × 1,45 × 0,40 · inf. x Ø12/175, y Ø12/175
+  P18-15 (H = 26,3 kN · Mz = 0,1 kN·m) · cumple 0.911 · desliz 0.654 · giro 0.492 · vuelco 0.835 · 1,35 × 1,35 × 0,40 · inf. x Ø12/175, y Ø12/175
+  P18-5 (H = 36,0 kN · Mz = 0,1 kN·m) · cumple 0.923 · desliz 0.555 · giro 0.404 · vuelco 0.794 · 1,45 × 1,45 × 0,40 · inf. x Ø12/175, y Ø12/175
+  P6-0 (H = 28,7 kN · Mz = 0,1 kN·m) · cumple 0.943 · desliz 0.430 · giro 0.329 · vuelco 0.651 · 1,35 × 1,35 × 0,40 · inf. x Ø12/175, y Ø12/175
+  P6-15 (H = 28,7 kN · Mz = 0,1 kN·m) · cumple 0.942 · desliz 0.430 · giro 0.328 · vuelco 0.650 · 1,35 × 1,35 × 0,40 · inf. x Ø12/175, y Ø12/175
+  corrida NUCLEO · cumple 0.942 · izq. 0,40 + der. 0,40 × 0,40 · transv. Ø12/175, long. Ø12/300 · 4 tramos con sus vuelos
+  muros 1/1 cumplen
+  NUCLEO t 250 · cumple 0.962 · v Ø10/300 · Ø10/300 | h Ø12/250 · Ø12/250 | 12 refuerzos | 1 dintel
+
+## vivienda.json
+  zapatas 22/23 cumplen · 0 sin zapata · 1 con pendientes
+  P1 (H = 15,9 kN · Mz = 0,6 kN·m) · no cumple 0.995 · desliz 0.601 · giro 0.692 · vuelco 0.960 · 1,60 × 1,60 × 0,40 · inf. x Ø16/300, y Ø16/300
+  P10 (H = 20,1 kN · Mz = 0,6 kN·m) · cumple 0.995 · desliz 0.377 · giro 0.412 · vuelco 0.573 · 1,35 × 1,35 × 0,40 · inf. x Ø16/300, y Ø16/300
+  P11 (H = 13,4 kN · Mz = 0,8 kN·m) · cumple 0.995 · desliz 0.136 · giro 0.151 · vuelco 0.252 · 1,30 × 1,30 × 0,40 · inf. x Ø16/300, y Ø16/300
+  P12 (H = 20,0 kN · Mz = 0,9 kN·m) · cumple 0.995 · desliz 0.291 · giro 0.328 · vuelco 0.484 · 1,30 × 1,30 × 0,40 · inf. x Ø16/300, y Ø16/300
+  P13 (H = 12,3 kN · Mz = 0,8 kN·m) · cumple 0.995 · desliz 0.141 · giro 0.163 · vuelco 0.306 · 1,25 × 1,25 × 0,40 · inf. x Ø16/300, y Ø16/300
+  P14 (H = 12,2 kN · Mz = 0,8 kN·m) · cumple 0.995 · desliz 0.323 · giro 0.404 · vuelco 0.706 · 1,20 × 1,20 × 0,40 · inf. x Ø16/300, y Ø16/300
+  P15 (H = 19,7 kN · Mz = 0,9 kN·m) · cumple 0.995 · desliz 0.423 · giro 0.490 · vuelco 0.712 · 1,30 × 1,30 × 0,40 · inf. x Ø16/300, y Ø16/300
+  P16 (H = 13,2 kN · Mz = 0,9 kN·m) · cumple 0.995 · desliz 0.251 · giro 0.308 · vuelco 0.547 · 1,20 × 1,20 × 0,40 · inf. x Ø16/300, y Ø16/300
+  P17 (H = 18,7 kN · Mz = 0,9 kN·m) · cumple 0.995 · desliz 0.315 · giro 0.361 · vuelco 0.583 · 1,35 × 1,35 × 0,40 · inf. x Ø16/300, y Ø16/300
+  P18 (H = 12,6 kN · Mz = 0,9 kN·m) · cumple 0.982 · desliz 0.277 · giro 0.351 · vuelco 0.611 · 1,15 × 1,15 × 0,40 · inf. x Ø16/275, y Ø16/275
+  P19 (H = 23,1 kN · Mz = 0,9 kN·m) · cumple 0.995 · desliz 0.488 · giro 0.553 · vuelco 0.645 · 1,40 × 1,40 × 0,40 · inf. x Ø16/300, y Ø16/300
+  P2 (H = 20,7 kN · Mz = 0,6 kN·m) · cumple 0.995 · desliz 0.295 · giro 0.319 · vuelco 0.472 · 1,35 × 1,35 × 0,40 · inf. x Ø16/300, y Ø16/300
+  P20 (H = 8,5 kN · Mz = 0,6 kN·m) · cumple 0.980 · desliz 0.359 · giro 0.468 · vuelco 0.980 · 1,15 × 1,15 × 0,40 · inf. x Ø16/275, y Ø16/275
+  P21 (H = 11,5 kN · Mz = 0,7 kN·m) · cumple 0.995 · desliz 0.469 · giro 0.576 · vuelco 0.954 · 1,45 × 1,45 × 0,40 · inf. x Ø16/300, y Ø16/300
+  P22 (H = 13,1 kN · Mz = 0,9 kN·m) · cumple 0.995 · desliz 0.517 · giro 0.676 · vuelco 0.917 · 1,40 × 1,40 × 0,40 · inf. x Ø16/300, y Ø16/300
+  P23 (H = 13,9 kN · Mz = 0,9 kN·m) · cumple 0.995 · desliz 0.534 · giro 0.687 · vuelco 0.812 · 1,45 × 1,45 × 0,40 · inf. x Ø16/300, y Ø16/300
+  P3 (H = 17,2 kN · Mz = 0,6 kN·m) · cumple 0.995 · desliz 0.173 · giro 0.187 · vuelco 0.316 · 1,35 × 1,35 × 0,40 · inf. x Ø16/300, y Ø16/300
+  P4 (H = 24,7 kN · Mz = 0,6 kN·m) · cumple 0.995 · desliz 0.370 · giro 0.395 · vuelco 0.618 · 1,35 × 1,35 × 0,40 · inf. x Ø16/300, y Ø16/300
+  P5 (H = 24,6 kN · Mz = 0,9 kN·m) · cumple 0.995 · desliz 0.374 · giro 0.410 · vuelco 0.783 · 1,50 × 1,50 × 0,40 · inf. x Ø16/300, y Ø16/300
+  P6 (H = 15,0 kN · Mz = 0,9 kN·m) · cumple 0.995 · desliz 0.345 · giro 0.418 · vuelco 0.717 · 1,30 × 1,30 × 0,40 · inf. x Ø16/300, y Ø16/300
+  P7 (H = 17,8 kN · Mz = 0,6 kN·m) · cumple 0.995 · desliz 0.456 · giro 0.510 · vuelco 0.814 · 1,40 × 1,40 × 0,40 · inf. x Ø16/300, y Ø16/300
+  P8 (H = 12,5 kN · Mz = 0,9 kN·m) · cumple 0.995 · desliz 0.152 · giro 0.180 · vuelco 0.330 · 1,25 × 1,25 × 0,40 · inf. x Ø16/300, y Ø16/300
+  P9 (H = 16,6 kN · Mz = 0,9 kN·m) · cumple 0.997 · desliz 0.271 · giro 0.317 · vuelco 0.567 · 1,25 × 1,25 × 0,40 · inf. x Ø16/300, y Ø16/300
+
+## viviendas.json
+  zapatas 3/3 cumplen · 0 sin zapata · 0 con pendientes
+  P7 · cumple 0.998 · desliz 0.020 · giro — · vuelco 0.017 · 1,80 × 1,80 × 0,40 · inf. x Ø12/175, y Ø16/300
+  P8 · cumple 1.000 · desliz 0.021 · giro — · vuelco 0.018 · 1,85 × 1,85 × 0,40 · inf. x Ø12/175, y Ø16/275
+  P9 · cumple 0.998 · desliz 0.020 · giro — · vuelco 0.017 · 1,80 × 1,80 × 0,40 · inf. x Ø12/175, y Ø16/300
+  corrida M1 · cumple 0.995 · izq. 0,45 + der. 0,15 × 0,40 · transv. Ø12/175, long. Ø12/300
+  muros 1/1 cumplen
+  M1 t 300 · cumple 0.955 · v Ø10/250 · Ø10/250 | h Ø10/150 · Ø10/150

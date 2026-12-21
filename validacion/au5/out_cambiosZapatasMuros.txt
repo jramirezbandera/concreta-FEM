@@ -1,0 +1,32 @@
+
+# congelado-co5.json
+## centradas: 0 filas nuevas de giro u horquillas (0 fallan); 0 cambios en lo demás
+## borde: 0 filas nuevas de giro u horquillas (0 fallan); 0 cambios en lo demás
+## combinada: 0 filas nuevas de giro u horquillas (0 fallan); 0 cambios en lo demás
+
+# congelado-mu3.json
+## muestrario: 0 filas nuevas de giro u horquillas (0 fallan); 0 cambios en lo demás
+## nucleo-sismo: 0 filas nuevas de giro u horquillas (0 fallan); 0 cambios en lo demás
+
+# congelado-mu4.json
+## muro-suelto: 0 filas nuevas de giro u horquillas (0 fallan); 0 cambios en lo demás
+## muro-con-pilar: 0 filas nuevas de giro u horquillas (0 fallan); 0 cambios en lo demás
+## medianera-uniforme: 0 filas nuevas de giro u horquillas (0 fallan); 0 cambios en lo demás
+## medianera-lineal: 0 filas nuevas de giro u horquillas (0 fallan); 0 cambios en lo demás
+## medianera-centradoras: 0 filas nuevas de giro u horquillas (0 fallan); 0 cambios en lo demás
+## nucleo-comun: 0 filas nuevas de giro u horquillas (0 fallan); 0 cambios en lo demás
+## muestrario: 0 filas nuevas de giro u horquillas (0 fallan); 7 cambios en lo demás
+  muestrario.corridas.0.filas/T1:deslizamiento#1.aprovechamiento: 1.5495339514268966 → 1.5324319865481435
+  muestrario.corridas.0.filas/T2:deslizamiento#1.aprovechamiento: 1.870474832949881 → 1.8131678466994179
+  muestrario.corridas.0.filas/T3:deslizamiento#1.aprovechamiento: 2.1373535702303554 → 2.066443938610386
+  muestrario.corridas.0.filas/T4:deslizamiento#1.aprovechamiento: 1.478200681194979 → 1.4569301913147406
+  muestrario.corridas.1.filas/T1:deslizamiento#1.aprovechamiento: 0.0716150710293558 → 0.05251771875486092
+  muestrario.corridas.1.filas/T2:deslizamiento#1.aprovechamiento: 0.14379102833163604 → 0.11482731133269869
+  muestrario.corridas.1.filas/T3:deslizamiento#1.aprovechamiento: 0.077037469234767 → 0.05782724111373894
+## nucleo-sismo: 0 filas nuevas de giro u horquillas (0 fallan); 6 cambios en lo demás
+  nucleo-sismo.corridas.0.filas/T1:deslizamiento#1.aprovechamiento: 1.6231868582522957 → 1.1903370293850168
+  nucleo-sismo.corridas.0.filas/T2:deslizamiento#1.aprovechamiento: 1.233239665462298 → 0.9043757546723519
+  nucleo-sismo.corridas.0.filas/T3:deslizamiento#1.aprovechamiento: 1.724990460103638 → 1.2649930040760016
+  nucleo-sismo.corridas.0.filas/T4:deslizamiento#1.aprovechamiento: 1.2408201060299349 → 0.9099347444219524
+  nucleo-sismo.zapatas.2.texto: "1,40 × 1,40 × 0,40 · inf. x Ø12/175, y Ø12/175" → "1,35 × 1,35 × 0,40 · inf. x Ø12/175, y Ø12/175"
+  nucleo-sismo.zapatas.8.texto: "1,40 × 1,40 × 0,40 · inf. x Ø12/175, y Ø12/175" → "1,35 × 1,35 × 0,40 · inf. x Ø12/175, y Ø12/175"

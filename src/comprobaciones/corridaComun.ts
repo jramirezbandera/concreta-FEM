@@ -29,6 +29,7 @@ import type { DatosZapata } from "./comprobar/zapatas.ts";
 import { getConcrete, getFyd } from "./concreta/data/materials.ts";
 import { asMinRectangular } from "./concreta/lib/calculations/cuantiaMinima.ts";
 import type { ComprobacionCorrida, DemandasCorrida, FilaCorrida, PropuestaCorrida } from "./corridas.ts";
+import { coeficientesTerreno } from "./terrenoSituacion.ts";
 
 const PESO_HORMIGON = 25;
 const S_MAX = 300;
@@ -170,7 +171,9 @@ export function comprobarComun(D: DemandasCorrida, z: CorridaCompleta, d: DatosZ
       const [Le, Be] = [g.Lu - 2 * eu, g.Ln - 2 * en];
       const qb = Le > 0 && Be > 0 ? Nt / (Le * Be) : Infinity;
       fila({ id: "comun:presion", descripcion: `Presión sobre el terreno (${donde}, sobre el área equivalente)`, articulo: "CTE DB SE-C 4.3.1.3", aprovechamiento: qb / adm, comb: c.comb, grupo: "vuelos", valor: `${m1(qb)} kPa`, limite: `${m1(adm)} kPa` });
-      fila({ id: "comun:deslizamiento", descripcion: "Deslizamiento", articulo: "CTE DB SE-C 4.4.1", aprovechamiento: (1.5 * c.H) / (d.rozamiento * Nt), comb: c.comb, grupo: "vuelos", valor: `H = ${m1(c.H)} kN`, limite: `μ·N/1,5 = ${m1((d.rozamiento * Nt) / 1.5)} kN` });
+      // R5 (F14): γR de la situación (CTE DB SE-C, tabla 2.1: 1,5; con sismo, 1,1)
+      const gR = coeficientesTerreno(c.situacion);
+      fila({ id: "comun:deslizamiento", descripcion: "Deslizamiento", articulo: "CTE DB SE-C 4.4.1 (tabla 2.1)", aprovechamiento: (gR.deslizamiento * c.H) / (d.rozamiento * Nt), comb: c.comb, grupo: "vuelos", valor: `H = ${m1(c.H)} kN`, limite: `μ·N/${gR.textoDeslizamiento} = ${m1((d.rozamiento * Nt) / gR.deslizamiento)} kN` });
     }
   const rigida = v <= 2 * h + 1e-9;
   if (!op.soloTerreno) {
