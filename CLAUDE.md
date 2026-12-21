@@ -1471,7 +1471,7 @@
   - **Los cortes**, con impuestos, empotramiento parcial y la normal invertida: equilibrio a ≤ 1e-9.
   - **`malla/lado-perdido`**, subtramo a subtramo.
   - **Los oráculos de la placa gruesa** (a/t = 5 y 4, v13 ≠ v23, con el cortante el 36–45 % de la flecha; a ≤ 0,41 % con h = 0,125) **y de la J de la T** (Prandtl por diferencias finitas).
-  - **Pendiente del usuario:** la J de la T queda un 17–20 % baja, del lado flexible, sin efecto en las viguetas. Propuesta de Claude: dejarla como está.
+  - **Decidido por el usuario el 2026-12-21:** la J de la T, que queda un 17–20 % baja y del lado flexible, se deja como está. No influye en las viguetas ni en los esfuerzos de las vigas en T (D4, ×0,1; la torsión de equilibrio sale de la estática). Se vuelve a mirar con una T de acero o sin el ×0,1.
 - **Siguiente paso:**
   - **decidido el 2026-10-14:** se acepta el coste de F3 (la esquina fina se queda) y se aparca la rigidez de F2-9 hasta volver a tocar el mallador (`fase-f2.md` §4);
   - **hecha el 2026-10-19:** la fase HR (C2-d a todos los pilares, F2-9), con su oráculo externo y la regresión de precisión local (`fase-hr.md`);
