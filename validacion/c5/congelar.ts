@@ -34,7 +34,7 @@ import { iniciarNucleo } from "../../src/nucleo/index.ts";
 import { casosValidos } from "../../src/pruebas/comparar.ts";
 import { fisicoAleatorio } from "../../src/pruebas/fisicoAleatorio.ts";
 import { conLosasAleatorias } from "../../src/pruebas/losasAleatorias.ts";
-import type { ModeloCongelado } from "../c1/congelar.ts";
+import { conD4Antes, type ModeloCongelado } from "../c1/congelar.ts";
 import { OPCIONES_LOSA_PLANA } from "../c2/losaPlana.ts";
 import { referenciaC2, type ReferenciaC2 } from "../c2/congelar.ts";
 import { fisicoEtabs } from "../c3/etabs15.ts";
@@ -62,7 +62,8 @@ const arr = (v: ArrayLike<number>) => Array.from(v);
 
 export function referenciaC5(f: () => ModeloCongelado): ReferenciaC5 {
   const c2 = referenciaC2(f);
-  const { fisico, opciones } = f();
+  const { fisico, opciones: o } = f();
+  const opciones = conD4Antes(o);
   const r = compilar(fisico, opciones);
   if (!r.valido) throw new Error(r.diagnosticos.map((d) => d.mensaje).join("\n"));
   const casos = casosValidos(calcular(r.modelo));

@@ -17,6 +17,7 @@ import { validar } from "../../src/compilador/validar.ts";
 import { calcular } from "../../src/motor/calcular.ts";
 import { Diagnosticos } from "../../src/motor/diagnosticos.ts";
 import { iniciarNucleo } from "../../src/nucleo/index.ts";
+import { conD4Antes } from "../c1/congelar.ts";
 import { MODELOS_CONGELADOS_LI } from "./congelar.ts";
 
 export const MODELOS_FRANJAS_LI = ["dos-aguas-30", "dos-aguas-30-vigas", "rampa-pilares-vigas-girada"] as const;
@@ -30,7 +31,8 @@ export interface FranjaCongelada {
 
 /** Las franjas de las losas inclinadas de un modelo de `MODELOS_CONGELADOS_LI`. */
 export function franjasCongeladas(nombre: string): FranjaCongelada[] {
-  const { fisico, opciones } = MODELOS_CONGELADOS_LI[nombre]!();
+  const { fisico, opciones: o } = MODELOS_CONGELADOS_LI[nombre]!();
+  const opciones = conD4Antes(o);
   const r = compilar(fisico, opciones ?? {});
   if (!r.valido) throw new Error(`${nombre} no compila`);
   const res = calcular(r.modelo);

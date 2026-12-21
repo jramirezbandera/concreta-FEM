@@ -1024,9 +1024,20 @@ export interface ModificadoresPiezas {
  *   objetivo);
  * - torsión de las vigas de hormigón ×0,1: la de compatibilidad se pierde al fisurar (EC2,
  *   6.3.1(2)); con la entera, una viga de borde empotra a la secundaria que le llega y el vano de
- *   ésta sale un 27 % corto. La torsión de equilibrio se sigue transmitiendo, con más giro.
+ *   ésta sale un 27 % corto. La torsión de equilibrio se sigue transmitiendo, con más giro;
+ * - torsión de los pilares de hormigón ×0,1 (TP, decidida el 2026-12-21, `docs/fem3d/torsion-pilares.md`):
+ *   el mismo criterio. La de compatibilidad (la de un pilar unido a una losa inclinada, el giro de las
+ *   plantas) cae un 90 % y la de equilibrio (una marquesina de un pilar) no cambia: la comprobación ve la
+ *   que queda. Lo demás se mueve ≤ 3 % en los modelos medidos.
  */
-export const MODIFICADORES_D4: ModificadoresPiezas = { pilares: { todos: { A: 2 } }, vigas: { hormigon: { J: 0.1 } } };
+export const MODIFICADORES_D4: ModificadoresPiezas = { pilares: { todos: { A: 2 }, hormigon: { J: 0.1 } }, vigas: { hormigon: { J: 0.1 } } };
+
+/**
+ * D4 hasta TP (2026-12-21): los pilares con la J entera. Lo llevan escrito las referencias congeladas y
+ * los oráculos de antes, que así salen bit a bit; en un proyecto, `"modificadores"` con este valor es el
+ * cálculo de antes.
+ */
+export const MODIFICADORES_D4_ANTES: ModificadoresPiezas = { pilares: { todos: { A: 2 } }, vigas: { hormigon: { J: 0.1 } } };
 
 /** Coeficiente de empotramiento por defecto de la cabeza del último tramo de pilar (CY-b, decidido el 2026-10-15; el de CYPECAD). */
 export const EMPOTRAMIENTO_CABEZA = 0.3;

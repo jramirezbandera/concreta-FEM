@@ -31,7 +31,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { compilar } from "../../src/compilador/compilar.ts";
-import type { ModeloFisico } from "../../src/compilador/fisico.ts";
+import { MODIFICADORES_D4_ANTES, type ModeloFisico } from "../../src/compilador/fisico.ts";
 import { calcular } from "../../src/motor/calcular.ts";
 import type { ModeloAnalitico, ResultadoModal } from "../../src/motor/modelo.ts";
 import { iniciarNucleo } from "../../src/nucleo/index.ts";
@@ -43,7 +43,8 @@ import { reticulaConNucleo } from "../c3/modelos.ts";
 export const conSismo = (f: ModeloFisico): ModeloFisico => ({ ...f, acciones: { ...f.acciones, sismo: { masas: f.casos.filter((c) => !c.pesoPropio).map((c) => ({ caso: c.id, fraccion: c.id === "Q" ? 0.5 : 0 })) } } });
 
 function compilado(f: ModeloFisico): ModeloAnalitico {
-  const c = compilar(conSismo(f), { empotramientoCabeza: 1 });
+  // TP: con el D4 de antes (los pilares con la J entera), el del oráculo de OpenSees
+  const c = compilar(conSismo(f), { empotramientoCabeza: 1, modificadores: MODIFICADORES_D4_ANTES });
   if (!c.valido) throw new Error(c.diagnosticos.map((d) => `${d.codigo}: ${d.mensaje}`).join("\n"));
   return c.modelo;
 }

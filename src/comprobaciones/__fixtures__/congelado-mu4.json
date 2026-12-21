@@ -129,17 +129,17 @@
     "filas": [
      {
       "id": "T1:vuelco",
-      "aprovechamiento": 0.278433472328489,
+      "aprovechamiento": 0.2784334723284891,
       "estado": "ok"
      },
      {
       "id": "T1:presion",
-      "aprovechamiento": 0.9993730528966579,
+      "aprovechamiento": 0.999373052896658,
       "estado": "ok"
      },
      {
       "id": "T1:deslizamiento",
-      "aprovechamiento": 0.1374444898220732,
+      "aprovechamiento": 0.1374444898220729,
       "estado": "ok"
      },
      {
@@ -149,7 +149,7 @@
      },
      {
       "id": "T1:tirante-derecha",
-      "aprovechamiento": 0.9263146926266261,
+      "aprovechamiento": 0.9263146926266264,
       "estado": "ok"
      },
      {
@@ -174,7 +174,7 @@
      },
      {
       "id": "anclaje-transversal",
-      "aprovechamiento": 0.7938062096604299,
+      "aprovechamiento": 0.7938062096604301,
       "estado": "ok"
      }
     ]
@@ -218,22 +218,22 @@
     "filas": [
      {
       "id": "T1:presion",
-      "aprovechamiento": 0.5426235231635157,
+      "aprovechamiento": 0.5426292525276188,
       "estado": "ok"
      },
      {
       "id": "T1:deslizamiento",
-      "aprovechamiento": 0.7255233185491822,
+      "aprovechamiento": 0.7256016018649013,
       "estado": "ok"
      },
      {
       "id": "T1:tirante-derecha",
-      "aprovechamiento": 0.1124902104280977,
+      "aprovechamiento": 0.11248730961657515,
       "estado": "ok"
      },
      {
       "id": "T1:arranque-muro",
-      "aprovechamiento": 0.12983926407128066,
+      "aprovechamiento": 0.12985262027394057,
       "estado": "ok"
      },
      {
@@ -327,17 +327,17 @@
     "filas": [
      {
       "id": "T1:vuelco",
-      "aprovechamiento": 1.438632889238953,
+      "aprovechamiento": 1.4387012205629341,
       "estado": "neutral"
      },
      {
       "id": "T1:presion",
-      "aprovechamiento": 0.9968121441957533,
+      "aprovechamiento": 0.996924759870788,
       "estado": "ok"
      },
      {
       "id": "T1:deslizamiento",
-      "aprovechamiento": 0.4443496732218969,
+      "aprovechamiento": 0.444393722303008,
       "estado": "neutral"
      },
      {
@@ -494,22 +494,22 @@
     "filas": [
      {
       "id": "T1:presion",
-      "aprovechamiento": 0.5603170346442571,
+      "aprovechamiento": 0.5603132379652702,
       "estado": "ok"
      },
      {
       "id": "T1:deslizamiento",
-      "aprovechamiento": 0.5177237805336906,
+      "aprovechamiento": 0.5177740754935971,
       "estado": "neutral"
      },
      {
       "id": "T1:tirante-derecha",
-      "aprovechamiento": 0.11661767971410472,
+      "aprovechamiento": 0.11661404840008205,
       "estado": "ok"
      },
      {
       "id": "centradora-P1/inicio/sup-bending",
-      "aprovechamiento": 0.7045790848036944,
+      "aprovechamiento": 0.7046511103036602,
       "estado": "ok"
      },
      {
@@ -524,7 +524,7 @@
      },
      {
       "id": "centradora-P1/inicio/sup-cracking",
-      "aprovechamiento": 0.8838251662814843,
+      "aprovechamiento": 0.8839148438771124,
       "estado": "ok"
      },
      {
@@ -534,12 +534,12 @@
      },
      {
       "id": "centradora-P1/inicio/shear",
-      "aprovechamiento": 0.06919497688872636,
+      "aprovechamiento": 0.06920205033571483,
       "estado": "ok"
      },
      {
       "id": "centradora-P1/inicio/shear-max",
-      "aprovechamiento": 0.014161661068811334,
+      "aprovechamiento": 0.014163108742664887,
       "estado": "ok"
      },
      {
@@ -559,7 +559,7 @@
      },
      {
       "id": "centradora-P1/centro/sup-bending",
-      "aprovechamiento": 0.5284343136027707,
+      "aprovechamiento": 0.5284883327277452,
       "estado": "ok"
      },
      {
@@ -574,7 +574,7 @@
      },
      {
       "id": "centradora-P1/centro/sup-cracking",
-      "aprovechamiento": 0.662868874711113,
+      "aprovechamiento": 0.6629361329078344,
       "estado": "ok"
      },
      {
@@ -584,12 +584,12 @@
      },
      {
       "id": "centradora-P1/centro/shear",
-      "aprovechamiento": 0.06919497688872636,
+      "aprovechamiento": 0.06920205033571483,
       "estado": "ok"
      },
      {
       "id": "centradora-P1/centro/shear-max",
-      "aprovechamiento": 0.014161661068811334,
+      "aprovechamiento": 0.014163108742664887,
       "estado": "ok"
      },
      {
@@ -609,7 +609,7 @@
      },
      {
       "id": "centradora-P1/fin/sup-bending",
-      "aprovechamiento": 0.1761447712009236,
+      "aprovechamiento": 0.1761627775759151,
       "estado": "ok"
      },
      {
@@ -624,7 +624,7 @@
      },
      {
       "id": "centradora-P1/fin/sup-cracking",
-      "aprovechamiento": 0.22095629157037108,
+      "aprovechamiento": 0.22097871096927815,
       "estado": "ok"
      },
      {
@@ -634,12 +634,12 @@
      },
      {
       "id": "centradora-P1/fin/shear",
-      "aprovechamiento": 0.06919497688872636,
+      "aprovechamiento": 0.06920205033571483,
       "estado": "ok"
      },
      {
       "id": "centradora-P1/fin/shear-max",
-      "aprovechamiento": 0.014161661068811334,
+      "aprovechamiento": 0.014163108742664887,
       "estado": "ok"
      },
      {
@@ -674,7 +674,7 @@
      },
      {
       "id": "centradora-P2/inicio/sup-bending",
-      "aprovechamiento": 0.8384650381415544,
+      "aprovechamiento": 0.8384648578634951,
       "estado": "ok"
      },
      {
@@ -689,7 +689,7 @@
      },
      {
       "id": "centradora-P2/inicio/sup-cracking",
-      "aprovechamiento": 0.7750814329381226,
+      "aprovechamiento": 0.7750811603021961,
       "estado": "ok"
      },
      {
@@ -699,12 +699,12 @@
      },
      {
       "id": "centradora-P2/inicio/shear",
-      "aprovechamiento": 0.1316368960636226,
+      "aprovechamiento": 0.13163686776042202,
       "estado": "ok"
      },
      {
       "id": "centradora-P2/inicio/shear-max",
-      "aprovechamiento": 0.026941220158238015,
+      "aprovechamiento": 0.02694121436561618,
       "estado": "ok"
      },
      {
@@ -724,7 +724,7 @@
      },
      {
       "id": "centradora-P2/centro/sup-bending",
-      "aprovechamiento": 0.6288487786061658,
+      "aprovechamiento": 0.6288486433976214,
       "estado": "ok"
      },
      {
@@ -739,7 +739,7 @@
      },
      {
       "id": "centradora-P2/centro/sup-cracking",
-      "aprovechamiento": 0.5749669627019176,
+      "aprovechamiento": 0.5749668400157506,
       "estado": "ok"
      },
      {
@@ -749,12 +749,12 @@
      },
      {
       "id": "centradora-P2/centro/shear",
-      "aprovechamiento": 0.1316368960636226,
+      "aprovechamiento": 0.13163686776042202,
       "estado": "ok"
      },
      {
       "id": "centradora-P2/centro/shear-max",
-      "aprovechamiento": 0.026941220158238015,
+      "aprovechamiento": 0.02694121436561618,
       "estado": "ok"
      },
      {
@@ -774,7 +774,7 @@
      },
      {
       "id": "centradora-P2/fin/sup-bending",
-      "aprovechamiento": 0.20961625953538865,
+      "aprovechamiento": 0.2096162144658738,
       "estado": "ok"
      },
      {
@@ -789,7 +789,7 @@
      },
      {
       "id": "centradora-P2/fin/sup-cracking",
-      "aprovechamiento": 0.19165565423397252,
+      "aprovechamiento": 0.19165561333858358,
       "estado": "ok"
      },
      {
@@ -799,12 +799,12 @@
      },
      {
       "id": "centradora-P2/fin/shear",
-      "aprovechamiento": 0.1316368960636226,
+      "aprovechamiento": 0.13163686776042202,
       "estado": "ok"
      },
      {
       "id": "centradora-P2/fin/shear-max",
-      "aprovechamiento": 0.026941220158238015,
+      "aprovechamiento": 0.02694121436561618,
       "estado": "ok"
      },
      {
@@ -839,7 +839,7 @@
      },
      {
       "id": "centradora-P3/inicio/sup-bending",
-      "aprovechamiento": 0.6959461686392164,
+      "aprovechamiento": 0.6958739120825608,
       "estado": "ok"
      },
      {
@@ -854,7 +854,7 @@
      },
      {
       "id": "centradora-P3/inicio/sup-cracking",
-      "aprovechamiento": 0.8730857024606963,
+      "aprovechamiento": 0.8729957371652699,
       "estado": "ok"
      },
      {
@@ -864,12 +864,12 @@
      },
      {
       "id": "centradora-P3/inicio/shear",
-      "aprovechamiento": 0.0683471594508162,
+      "aprovechamiento": 0.06834006331231922,
       "estado": "ok"
      },
      {
       "id": "centradora-P3/inicio/shear-max",
-      "aprovechamiento": 0.013988144091947253,
+      "aprovechamiento": 0.013986691773978375,
       "estado": "ok"
      },
      {
@@ -889,7 +889,7 @@
      },
      {
       "id": "centradora-P3/centro/sup-bending",
-      "aprovechamiento": 0.5219596264794123,
+      "aprovechamiento": 0.5219054340619206,
       "estado": "ok"
      },
      {
@@ -904,7 +904,7 @@
      },
      {
       "id": "centradora-P3/centro/sup-cracking",
-      "aprovechamiento": 0.6548142768455221,
+      "aprovechamiento": 0.6547468028739523,
       "estado": "ok"
      },
      {
@@ -914,12 +914,12 @@
      },
      {
       "id": "centradora-P3/centro/shear",
-      "aprovechamiento": 0.0683471594508162,
+      "aprovechamiento": 0.06834006331231922,
       "estado": "ok"
      },
      {
       "id": "centradora-P3/centro/shear-max",
-      "aprovechamiento": 0.013988144091947253,
+      "aprovechamiento": 0.013986691773978375,
       "estado": "ok"
      },
      {
@@ -939,7 +939,7 @@
      },
      {
       "id": "centradora-P3/fin/sup-bending",
-      "aprovechamiento": 0.17398654215980414,
+      "aprovechamiento": 0.1739684780206402,
       "estado": "ok"
      },
      {
@@ -954,7 +954,7 @@
      },
      {
       "id": "centradora-P3/fin/sup-cracking",
-      "aprovechamiento": 0.2182714256151741,
+      "aprovechamiento": 0.21824893429131753,
       "estado": "ok"
      },
      {
@@ -964,12 +964,12 @@
      },
      {
       "id": "centradora-P3/fin/shear",
-      "aprovechamiento": 0.0683471594508162,
+      "aprovechamiento": 0.06834006331231922,
       "estado": "ok"
      },
      {
       "id": "centradora-P3/fin/shear-max",
-      "aprovechamiento": 0.013988144091947253,
+      "aprovechamiento": 0.013986691773978375,
       "estado": "ok"
      },
      {
@@ -1038,8 +1038,8 @@
     "descargas": [
      [
       "M",
-      3.4443055299990135,
-      4.2943733741873436
+      3.444643970168161,
+      4.294834857967102
      ]
     ]
    },
@@ -1050,8 +1050,8 @@
     "descargas": [
      [
       "M",
-      6.564473338436555,
-      8.146224953375595
+      6.564471984166363,
+      8.146223106745722
      ]
     ]
    },
@@ -1062,8 +1062,8 @@
     "descargas": [
      [
       "M",
-      3.403775408419432,
-      4.239107174368503
+      3.403435882481117,
+      4.238644210076368
      ]
     ]
    }
@@ -1222,47 +1222,47 @@
     "filas": [
      {
       "id": "T1:presion",
-      "aprovechamiento": 0.6790546190528698,
+      "aprovechamiento": 0.6790610226408653,
       "estado": "ok"
      },
      {
       "id": "T1:deslizamiento",
-      "aprovechamiento": 0.8484415211324937,
+      "aprovechamiento": 0.847959489968366,
       "estado": "ok"
      },
      {
       "id": "T1:tirante-izquierda",
-      "aprovechamiento": 0.08650759597702942,
+      "aprovechamiento": 0.08651326992600866,
       "estado": "ok"
      },
      {
       "id": "T1:arranque-muro",
-      "aprovechamiento": 0.10157966941371077,
+      "aprovechamiento": 0.10159176806372584,
       "estado": "ok"
      },
      {
       "id": "T2:deslizamiento",
-      "aprovechamiento": 0.9958523509962864,
+      "aprovechamiento": 0.9969059434648352,
       "estado": "ok"
      },
      {
       "id": "T2:tirante-izquierda",
-      "aprovechamiento": 0.28455485178018936,
+      "aprovechamiento": 0.28458219794571865,
       "estado": "ok"
      },
      {
       "id": "T2:arranque-muro",
-      "aprovechamiento": 0.28626541650462084,
+      "aprovechamiento": 0.2862917852080236,
       "estado": "ok"
      },
      {
       "id": "T2:presion",
-      "aprovechamiento": 0.4327666215254034,
+      "aprovechamiento": 0.4327850557720147,
       "estado": "ok"
      },
      {
       "id": "T1-T2:presion",
-      "aprovechamiento": 0.7271703079401755,
+      "aprovechamiento": 0.7272102282809171,
       "estado": "ok"
      },
      {
@@ -1357,22 +1357,22 @@
     "filas": [
      {
       "id": "T1:vuelco",
-      "aprovechamiento": 1.2567793568092491,
+      "aprovechamiento": 1.256530384756977,
       "estado": "neutral"
      },
      {
       "id": "T1:presion",
-      "aprovechamiento": 0.7338654228416897,
+      "aprovechamiento": 0.7336869641419702,
       "estado": "ok"
      },
      {
       "id": "T1:deslizamiento",
-      "aprovechamiento": 0.326186630236399,
+      "aprovechamiento": 0.3260117082961434,
       "estado": "neutral"
      },
      {
       "id": "T1:tirante-izquierda",
-      "aprovechamiento": 0.10388367135738179,
+      "aprovechamiento": 0.10394200392422193,
       "estado": "ok"
      },
      {
@@ -1382,17 +1382,17 @@
      },
      {
       "id": "T2:vuelco",
-      "aprovechamiento": 1.2633738612464536,
+      "aprovechamiento": 1.2635975295840651,
       "estado": "neutral"
      },
      {
       "id": "T2:deslizamiento",
-      "aprovechamiento": 0.3696722214253091,
+      "aprovechamiento": 0.37016760237864615,
       "estado": "neutral"
      },
      {
       "id": "T2:tirante-izquierda",
-      "aprovechamiento": 0.08515478166612443,
+      "aprovechamiento": 0.08514075710308162,
       "estado": "ok"
      },
      {
@@ -1402,12 +1402,12 @@
      },
      {
       "id": "T2:presion",
-      "aprovechamiento": 0.7332791287184053,
+      "aprovechamiento": 0.733484901593393,
       "estado": "ok"
      },
      {
       "id": "T1-T2:presion",
-      "aprovechamiento": 0.9845095008427843,
+      "aprovechamiento": 0.9846058995720085,
       "estado": "ok"
      },
      {
@@ -1515,27 +1515,27 @@
     "filas": [
      {
       "id": "T1:vuelco",
-      "aprovechamiento": 0.9648024709679897,
+      "aprovechamiento": 0.9648290807288249,
       "estado": "neutral"
      },
      {
       "id": "T1:deslizamiento",
-      "aprovechamiento": 1.5324319865481435,
+      "aprovechamiento": 1.5324621623805919,
       "estado": "neutral"
      },
      {
       "id": "T1:tirante-izquierda",
-      "aprovechamiento": 0.5944962410667458,
+      "aprovechamiento": 0.5945248703658116,
       "estado": "ok"
      },
      {
       "id": "T1:tirante-derecha",
-      "aprovechamiento": 0.051745044366193184,
+      "aprovechamiento": 0.05174393852129594,
       "estado": "ok"
      },
      {
       "id": "T1:presion",
-      "aprovechamiento": 0.8432695742646584,
+      "aprovechamiento": 0.8432636315655341,
       "estado": "ok"
      },
      {
@@ -1545,27 +1545,27 @@
      },
      {
       "id": "T2:vuelco",
-      "aprovechamiento": 1.2628232828778265,
+      "aprovechamiento": 1.2628473557529252,
       "estado": "neutral"
      },
      {
       "id": "T2:deslizamiento",
-      "aprovechamiento": 1.8131678466994179,
+      "aprovechamiento": 1.8131820722489922,
       "estado": "neutral"
      },
      {
       "id": "T2:tirante-izquierda",
-      "aprovechamiento": 0.6767382578523907,
+      "aprovechamiento": 0.6767292402262928,
       "estado": "ok"
      },
      {
       "id": "T2:tirante-derecha",
-      "aprovechamiento": 0.053270260519808973,
+      "aprovechamiento": 0.0532698818869539,
       "estado": "ok"
      },
      {
       "id": "T2:presion",
-      "aprovechamiento": 0.9961657867852675,
+      "aprovechamiento": 0.9961567694596917,
       "estado": "ok"
      },
      {
@@ -1575,22 +1575,22 @@
      },
      {
       "id": "T3:vuelco",
-      "aprovechamiento": 1.3405245652479698,
+      "aprovechamiento": 1.3403428028248912,
       "estado": "neutral"
      },
      {
       "id": "T3:deslizamiento",
-      "aprovechamiento": 2.066443938610386,
+      "aprovechamiento": 2.066309754737434,
       "estado": "neutral"
      },
      {
       "id": "T3:tirante-izquierda",
-      "aprovechamiento": 0.6938417234338345,
+      "aprovechamiento": 0.6938247199422828,
       "estado": "ok"
      },
      {
       "id": "T3:tirante-derecha",
-      "aprovechamiento": 0.04328269069014522,
+      "aprovechamiento": 0.04328473398151646,
       "estado": "ok"
      },
      {
@@ -1600,27 +1600,27 @@
      },
      {
       "id": "T3:presion",
-      "aprovechamiento": 0.8991757359197318,
+      "aprovechamiento": 0.8989839658394844,
       "estado": "ok"
      },
      {
       "id": "T4:vuelco",
-      "aprovechamiento": 0.9875887219511859,
+      "aprovechamiento": 0.987687024642846,
       "estado": "neutral"
      },
      {
       "id": "T4:deslizamiento",
-      "aprovechamiento": 1.4569301913147406,
+      "aprovechamiento": 1.4569700668365202,
       "estado": "neutral"
      },
      {
       "id": "T4:tirante-izquierda",
-      "aprovechamiento": 0.5798390462912678,
+      "aprovechamiento": 0.5798553729847228,
       "estado": "ok"
      },
      {
       "id": "T4:tirante-derecha",
-      "aprovechamiento": 0.047072453426670706,
+      "aprovechamiento": 0.047071724811769196,
       "estado": "ok"
      },
      {
@@ -1630,27 +1630,27 @@
      },
      {
       "id": "T4:presion",
-      "aprovechamiento": 0.9429117233769643,
+      "aprovechamiento": 0.9429351760016893,
       "estado": "ok"
      },
      {
       "id": "T1-T2:presion",
-      "aprovechamiento": 0.8423390342294474,
+      "aprovechamiento": 0.8423349680337253,
       "estado": "ok"
      },
      {
       "id": "T2-T3:presion",
-      "aprovechamiento": 0.586215785711465,
+      "aprovechamiento": 0.5861478999835661,
       "estado": "ok"
      },
      {
       "id": "T3-T4:presion",
-      "aprovechamiento": 0.7266949084770624,
+      "aprovechamiento": 0.7267103124788258,
       "estado": "ok"
      },
      {
       "id": "T4-T1:presion",
-      "aprovechamiento": 0.8174858478489214,
+      "aprovechamiento": 0.8174838871900554,
       "estado": "ok"
      },
      {
@@ -1709,97 +1709,97 @@
     "filas": [
      {
       "id": "T1:vuelco",
-      "aprovechamiento": 0.18084428148651177,
+      "aprovechamiento": 0.18091963071728084,
       "estado": "neutral"
      },
      {
       "id": "T1:presion",
-      "aprovechamiento": 0.9505874042777048,
+      "aprovechamiento": 0.950841620147148,
       "estado": "ok"
      },
      {
       "id": "T1:deslizamiento",
-      "aprovechamiento": 0.05222697227206294,
+      "aprovechamiento": 0.05222742353861243,
       "estado": "neutral"
      },
      {
       "id": "T1:tirante-izquierda",
-      "aprovechamiento": 0.18297808725086712,
+      "aprovechamiento": 0.18304192285958504,
       "estado": "ok"
      },
      {
       "id": "T1:tirante-derecha",
-      "aprovechamiento": 0.19448058698098206,
+      "aprovechamiento": 0.19453694680080086,
       "estado": "ok"
      },
      {
       "id": "T2:vuelco",
-      "aprovechamiento": 0.07341574759421648,
+      "aprovechamiento": 0.07340963802668284,
       "estado": "neutral"
      },
      {
       "id": "T2:deslizamiento",
-      "aprovechamiento": 0.11311241171018659,
+      "aprovechamiento": 0.11312051539337407,
       "estado": "neutral"
      },
      {
       "id": "T2:tirante-izquierda",
-      "aprovechamiento": 0.17249908474009884,
+      "aprovechamiento": 0.17247374826574263,
       "estado": "ok"
      },
      {
       "id": "T2:tirante-derecha",
-      "aprovechamiento": 0.13757351919337824,
+      "aprovechamiento": 0.1375353393726899,
       "estado": "ok"
      },
      {
       "id": "T2:presion",
-      "aprovechamiento": 0.4238879566580181,
+      "aprovechamiento": 0.42377330025783877,
       "estado": "ok"
      },
      {
       "id": "T2:hueco-1-inferior",
-      "aprovechamiento": 0.2675122393609992,
+      "aprovechamiento": 0.2674293426818315,
       "estado": "ok"
      },
      {
       "id": "T2:hueco-1-superior",
-      "aprovechamiento": 0.22510346594004305,
+      "aprovechamiento": 0.2250337108894325,
       "estado": "ok"
      },
      {
       "id": "T3:vuelco",
-      "aprovechamiento": 0.09045837770772351,
+      "aprovechamiento": 0.09048556204131505,
       "estado": "neutral"
      },
      {
       "id": "T3:deslizamiento",
-      "aprovechamiento": 0.056918965656883376,
+      "aprovechamiento": 0.05690139707656884,
       "estado": "neutral"
      },
      {
       "id": "T3:tirante-izquierda",
-      "aprovechamiento": 0.16610044606854274,
+      "aprovechamiento": 0.16602442489374902,
       "estado": "ok"
      },
      {
       "id": "T3:tirante-derecha",
-      "aprovechamiento": 0.14166783103529246,
+      "aprovechamiento": 0.14162779314164348,
       "estado": "ok"
      },
      {
       "id": "T3:presion",
-      "aprovechamiento": 0.7362511249207894,
+      "aprovechamiento": 0.7354196162378751,
       "estado": "ok"
      },
      {
       "id": "T1-T2:presion",
-      "aprovechamiento": 0.976232132632822,
+      "aprovechamiento": 0.9756956397330573,
       "estado": "ok"
      },
      {
       "id": "T2-T3:presion",
-      "aprovechamiento": 0.9615927647263953,
+      "aprovechamiento": 0.9614586614317032,
       "estado": "ok"
      },
      {
@@ -1901,22 +1901,22 @@
     "filas": [
      {
       "id": "T1:vuelco",
-      "aprovechamiento": 0.9936980710170734,
+      "aprovechamiento": 0.994933153773871,
       "estado": "neutral"
      },
      {
       "id": "T1:deslizamiento",
-      "aprovechamiento": 0.9246389739628171,
+      "aprovechamiento": 0.9248811694937272,
       "estado": "neutral"
      },
      {
       "id": "T1:tirante-izquierda",
-      "aprovechamiento": 0.25822261200766566,
+      "aprovechamiento": 0.25822303619670284,
       "estado": "ok"
      },
      {
       "id": "T1:tirante-derecha",
-      "aprovechamiento": 0.18744530620186892,
+      "aprovechamiento": 0.1874500006584546,
       "estado": "ok"
      },
      {
@@ -1926,47 +1926,47 @@
      },
      {
       "id": "T1:presion",
-      "aprovechamiento": 0.48248391512592903,
+      "aprovechamiento": 0.48255907190308656,
       "estado": "ok"
      },
      {
       "id": "T1:solido-vuelco",
-      "aprovechamiento": 0.536982423399542,
+      "aprovechamiento": 0.536989655505967,
       "estado": "ok"
      },
      {
       "id": "T1:solido-presion",
-      "aprovechamiento": 0.4215196840503356,
+      "aprovechamiento": 0.42152058242277396,
       "estado": "ok"
      },
      {
       "id": "T1:hueco-1-inferior",
-      "aprovechamiento": 0.1329108411505821,
+      "aprovechamiento": 0.13291164745724926,
       "estado": "ok"
      },
      {
       "id": "T1:hueco-1-superior",
-      "aprovechamiento": 0.11184045662908236,
+      "aprovechamiento": 0.11184113511177843,
       "estado": "ok"
      },
      {
       "id": "T2:vuelco",
-      "aprovechamiento": 0.7291028172671538,
+      "aprovechamiento": 0.7292492810971986,
       "estado": "neutral"
      },
      {
       "id": "T2:deslizamiento",
-      "aprovechamiento": 0.5750793955129256,
+      "aprovechamiento": 0.5751897009904731,
       "estado": "neutral"
      },
      {
       "id": "T2:tirante-izquierda",
-      "aprovechamiento": 0.2772166250884543,
+      "aprovechamiento": 0.2772166231498924,
       "estado": "ok"
      },
      {
       "id": "T2:tirante-derecha",
-      "aprovechamiento": 0.22440602198305865,
+      "aprovechamiento": 0.22440641124471905,
       "estado": "ok"
      },
      {
@@ -1976,37 +1976,37 @@
      },
      {
       "id": "T2:presion",
-      "aprovechamiento": 0.3399051389924173,
+      "aprovechamiento": 0.3399091434552255,
       "estado": "ok"
      },
      {
       "id": "T2:solido-vuelco",
-      "aprovechamiento": 0.8613416030898249,
+      "aprovechamiento": 0.8614817583707175,
       "estado": "ok"
      },
      {
       "id": "T2:solido-presion",
-      "aprovechamiento": 0.4242428052135525,
+      "aprovechamiento": 0.42427351368226485,
       "estado": "ok"
      },
      {
       "id": "T3:vuelco",
-      "aprovechamiento": 0.7922337084784524,
+      "aprovechamiento": 0.7926015641700075,
       "estado": "neutral"
      },
      {
       "id": "T3:deslizamiento",
-      "aprovechamiento": 0.8892277162835662,
+      "aprovechamiento": 0.8895829209456918,
       "estado": "neutral"
      },
      {
       "id": "T3:tirante-izquierda",
-      "aprovechamiento": 0.22241349955277212,
+      "aprovechamiento": 0.22241352736650347,
       "estado": "ok"
      },
      {
       "id": "T3:tirante-derecha",
-      "aprovechamiento": 0.23140631937584402,
+      "aprovechamiento": 0.23141611967396572,
       "estado": "ok"
      },
      {
@@ -2016,37 +2016,37 @@
      },
      {
       "id": "T3:presion",
-      "aprovechamiento": 0.337354492851669,
+      "aprovechamiento": 0.33736103420148916,
       "estado": "ok"
      },
      {
       "id": "T3:solido-vuelco",
-      "aprovechamiento": 0.7198885294319974,
+      "aprovechamiento": 0.7199205792449913,
       "estado": "ok"
      },
      {
       "id": "T3:solido-presion",
-      "aprovechamiento": 0.3587277729530076,
+      "aprovechamiento": 0.35873171283269073,
       "estado": "ok"
      },
      {
       "id": "T4:vuelco",
-      "aprovechamiento": 0.7359531449132725,
+      "aprovechamiento": 0.7361050801874648,
       "estado": "neutral"
      },
      {
       "id": "T4:deslizamiento",
-      "aprovechamiento": 0.5767417106220749,
+      "aprovechamiento": 0.5768571929371185,
       "estado": "neutral"
      },
      {
       "id": "T4:tirante-izquierda",
-      "aprovechamiento": 0.27745600029322676,
+      "aprovechamiento": 0.2774560117790169,
       "estado": "ok"
      },
      {
       "id": "T4:tirante-derecha",
-      "aprovechamiento": 0.22445719845320355,
+      "aprovechamiento": 0.2244579286527405,
       "estado": "ok"
      },
      {
@@ -2056,37 +2056,37 @@
      },
      {
       "id": "T4:presion",
-      "aprovechamiento": 0.33963539381122154,
+      "aprovechamiento": 0.33963933681172037,
       "estado": "ok"
      },
      {
       "id": "T4:solido-vuelco",
-      "aprovechamiento": 0.8595550742488485,
+      "aprovechamiento": 0.8596875886901316,
       "estado": "ok"
      },
      {
       "id": "T4:solido-presion",
-      "aprovechamiento": 0.42504630658214937,
+      "aprovechamiento": 0.42507805217198774,
       "estado": "ok"
      },
      {
       "id": "T1-T2:presion",
-      "aprovechamiento": 0.8816377661433614,
+      "aprovechamiento": 0.8834796030211897,
       "estado": "ok"
      },
      {
       "id": "T2-T3:presion",
-      "aprovechamiento": 0.7844571347441556,
+      "aprovechamiento": 0.7856117357377184,
       "estado": "ok"
      },
      {
       "id": "T3-T4:presion",
-      "aprovechamiento": 0.8333578155788743,
+      "aprovechamiento": 0.834708718661446,
       "estado": "ok"
      },
      {
       "id": "T4-T1:presion",
-      "aprovechamiento": 0.9112298828797801,
+      "aprovechamiento": 0.9132894955993344,
       "estado": "ok"
      },
      {

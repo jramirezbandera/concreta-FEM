@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { compilar, type ResultadoCompilacion } from "./compilar.ts";
-import { FACTOR_ZONA_RIGIDA, MODIFICADORES_D4, type ModeloFisico, type OpcionesCompilacion } from "./fisico.ts";
+import { FACTOR_ZONA_RIGIDA, MODIFICADORES_D4, MODIFICADORES_D4_ANTES, type ModeloFisico, type OpcionesCompilacion } from "./fisico.ts";
 
 /** Pórtico de hormigón (pilares 40×40 y viga 30×50) con un pilar y una viga de acero al lado. */
 const FISICO: ModeloFisico = {
@@ -72,13 +72,15 @@ describe("valores por defecto del compilador (C1-a y D4)", () => {
     expect(compilar(FISICO, { factorZonaRigidaPilares: 1.2 }).valido).toBe(false);
   });
 
-  it("D4 por defecto: axil ×2 en todos los pilares y torsión ×0,1 sólo en las vigas de hormigón", () => {
+  it("D4 por defecto: axil ×2 en todos los pilares y torsión ×0,1 en los pilares y las vigas de hormigón (TP)", () => {
     const r = compilado();
-    expect(barra(r, "A:P1").modificadores).toEqual({ A: 2 });
+    expect(barra(r, "A:P1").modificadores).toEqual({ A: 2, J: 0.1 });
     expect(barra(r, "S1:P1").modificadores).toEqual({ A: 2 });
     expect(barra(r, "V:1").modificadores).toEqual({ J: 0.1 });
     expect(barra(r, "VS:1").modificadores).toBeUndefined();
-    expect(MODIFICADORES_D4).toEqual({ pilares: { todos: { A: 2 } }, vigas: { hormigon: { J: 0.1 } } });
+    expect(MODIFICADORES_D4).toEqual({ pilares: { todos: { A: 2 }, hormigon: { J: 0.1 } }, vigas: { hormigon: { J: 0.1 } } });
+    // El de antes de TP: los pilares con la J entera
+    expect(barra(compilado({ modificadores: MODIFICADORES_D4_ANTES }), "A:P1").modificadores).toEqual({ A: 2 });
   });
 
   it("los modificadores dados sustituyen a los de D4; los de un material completan a los de todos, y {} los quita", () => {
@@ -93,7 +95,8 @@ describe("valores por defecto del compilador (C1-a y D4)", () => {
   it("las hipótesis lo dejan escrito para la memoria", () => {
     expect(compilado().hipotesis).toEqual([
       "Nudos de dimensión finita: las vigas son rígidas en el 50 % de lo que recorren dentro del pilar (hasta su cara); los pilares, en todo el canto de la losa o de la viga más alta que les llega, en la cabeza de cada tramo, con los nudos del forjado en su cara superior (RV-b): la base arranca en el nudo.",
-      "Modificadores de rigidez (D4): tramos de pilar de hormigón: A ×2 (2); tramos de pilar de acero: A ×2 (1); tramos de viga de hormigón: J ×0,1 (1).",
+      "Modificadores de rigidez (D4): tramos de pilar de hormigón: A ×2, J ×0,1 (2); tramos de pilar de acero: A ×2 (1); tramos de viga de hormigón: J ×0,1 (1).",
+      "La rigidez a torsión de los pilares de hormigón va reducida (J ×0,1), como la de las vigas: la torsión de compatibilidad se pierde al fisurar (CE Anejo 19 §6.3.1(2)); la de equilibrio se sigue transmitiendo, con más giro, y se comprueba la que queda.",
       "Empotramiento parcial de los pilares (CY2: la rigidez es α·K_biempotrada + (1 − α)·K_articulada en ese extremo): cabeza 0,3 (3 tramos). Por defecto, 0,3 en la cabeza del último tramo, salvo en los pilares sobre los que arranca otro.",
       "Diafragma rígido en P1; sin diafragma en C.",
       "Eje de las vigas en el plano del forjado.",

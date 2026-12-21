@@ -1,7 +1,7 @@
 # La torsión de compatibilidad de los pilares de hormigón (TP)
 
-**Estado:** propuesta medida, **sin decidir** (2026-12-21). Nada del código ha cambiado: sólo hay guiones de
-medida en `validacion/tp/`.
+**Estado:** **decidida la (a) por el usuario y hecha el 2026-12-21** (§6). Lo de §1–§5 es la propuesta
+como se presentó.
 
 ## 1. De dónde sale
 
@@ -178,3 +178,35 @@ global no la recomiendo.
   y `python validacion/tp/cortante.py …` dan, tramo a tramo, el cortante solo y los cercos con la torsión
   con la J entera y ×0,1.
 - Un detector de torsión de equilibrio de los pilares, si se elige (c).
+
+## 6. Lo hecho (opción (a), 2026-12-21)
+
+- **`MODIFICADORES_D4`** (`src/compilador/fisico.ts`) lleva también `pilares.hormigon.J: 0.1`; lo de antes es
+  `MODIFICADORES_D4_ANTES`. La comprobación de los pilares no cambia.
+- **Hipótesis del cálculo** (`compilar.ts`): la línea de D4 dice ya «tramos de pilar de hormigón: A ×2, J ×0,1»
+  y, si algún pilar de hormigón lleva la J reducida, una frase nueva: «La rigidez a torsión de los pilares de
+  hormigón va reducida (J ×0,1), como la de las vigas: la torsión de compatibilidad se pierde al fisurar (CE
+  Anejo 19 §6.3.1(2)); la de equilibrio se sigue transmitiendo, con más giro, y se comprueba la que queda.»
+- **Skill `fem`:** en la comprobación de pilares, de dónde sale el torsor y cómo se pide el cálculo de antes.
+  En la app, la ayuda de J del gestor de secciones.
+- **Pruebas:** `src/compilador/torsionPilares.test.ts` (la marquesina: T = F·L a 1e-9 con las dos J y el giro
+  entre 9 y 10 veces; el pórtico: el torsor cae a menos del 20 %; un pilar de acero no cambia; el D4 de antes
+  da el modelo de antes); `opciones.test.ts` (el valor, la hipótesis y el D4 de antes); `agente/barras.test.ts`
+  (el axil de la diagonal del pórtico arriostrado, 3,707 → 3,691).
+- **Referencias del compilador y oráculos:** `conD4Antes` (`validacion/c1/congelar.ts`) pone el D4 de antes a
+  todas las de C1–C5, F, LC, LI, LI3 y BN, y los oráculos de LI, VS2 y VS3 lo llevan escrito: salen
+  idénticas. Dos nuevas con el D4 de ahora: `edificio-2x3x2-tp` (C1) y `rampa-pilares-vigas-girada-tp` (LI).
+- **Referencias de las comprobaciones, regeneradas a sabiendas** (`validacion/tp/cambiosComprobaciones.py`,
+  salida en `out_cambiosComprobaciones.txt`):
+  - CO1: en `edificio-cargado-sismo`, 13 tramos dejan de pedir las reglas de separación de la torsión, y con
+    el mismo armado la fila que más sube lo hace 0,011 (`torsion-longitudinal` de P1/F2, por los momentos, que
+    suben un 0,3 %); en la vivienda, P12 en CUB y CUB-S pasan de 4Ø12 + 2Ø12 a 4Ø12.
+  - CO2: en `portico-cargado-sismo`, tres vanos cambian de armado en el umbral de su tabla (la fila que más
+    sube, 0,975 → 0,984); en los demás, ≤ 0,002.
+  - CO3 y CO4: ≤ 0,0014.
+  - LI5: los axiles de membrana de las cubiertas inclinadas se mueven hasta un 10 % en los pequeños y < 1 % en
+    los grandes; un refuerzo cambia y todo sigue cumpliendo.
+  - MU3: ≤ 0,0015. MU4 (regenerada sobre `f34fa7ee`, con la esquina de la corrida de una pieza): ≤ 0,0021, y
+    ninguna zapata cambia de medidas ni de armado.
+  - Ningún veredicto cambia.
+

@@ -8,7 +8,6 @@ const [fb, fj] = process.argv.slice(2) as [string, string];
 const todos = process.argv.includes("--todos");
 const b = JSON.parse(readFileSync(fb, "utf8"));
 const j = JSON.parse(readFileSync(fj, "utf8"));
-const pct = (a: number, c: number) => (Math.abs(a) < 1e-6 ? (Math.abs(c) < 1e-6 ? "0" : "—") : `${(((c - a) / Math.abs(a)) * 100).toFixed(1)} %`);
 const f2 = (x: number | null | undefined) => (x == null ? "—" : x.toFixed(2));
 console.log(`periodos: ${b.periodos.slice(0, 3).map((x: number) => x.toFixed(3)).join(" ")} → ${j.periodos.slice(0, 3).map((x: number) => x.toFixed(3)).join(" ")}`);
 

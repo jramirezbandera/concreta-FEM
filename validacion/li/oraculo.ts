@@ -10,7 +10,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { compilar } from "../../src/compilador/compilar.ts";
-import type { ModeloFisico, OpcionesCompilacion } from "../../src/compilador/fisico.ts";
+import { MODIFICADORES_D4_ANTES, type ModeloFisico, type OpcionesCompilacion } from "../../src/compilador/fisico.ts";
 import { cubierta, L } from "../../src/pruebas/cubiertas.ts";
 import { rampa, type OpcionesRampa } from "../../src/pruebas/rampas.ts";
 
@@ -69,7 +69,7 @@ export const MODELOS_ORACULO: Record<string, () => ModeloFisico> = {
 };
 
 /** Sin empotramiento parcial (OpenSees no lo tiene) ni cortante en las barras (Euler–Bernoulli), con la malla a 0,375 m. */
-export const OPCIONES_ORACULO: OpcionesCompilacion = { empotramientoCabeza: 1, cortante: false, tamanoMalla: 0.375 };
+export const OPCIONES_ORACULO: OpcionesCompilacion = { empotramientoCabeza: 1, cortante: false, tamanoMalla: 0.375, modificadores: MODIFICADORES_D4_ANTES };
 
 if (import.meta.main) {
   const salida: Record<string, unknown> = {};

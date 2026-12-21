@@ -17,13 +17,17 @@
  * terminados en `-rvb`, el de por defecto (los nudos del forjado en su cara superior y la cabeza de los
  * pilares rígida en todo el canto, como CYPECAD).
  *
+ * TP (2026-12-21): todos los de antes llevan el D4 de antes (`MODIFICADORES_D4_ANTES`, los pilares con la
+ * J entera: los mismos bits; `conD4Antes`, también en las referencias que se montan sobre estos modelos); el
+ * terminado en `-tp`, el D4 de por defecto (J ×0,1 también en los pilares de hormigón).
+ *
  * Sólo se regenera a sabiendas (un cambio validado aparte, o un cambio del generador aleatorio):
  *   bun validacion/c1/congelar.ts
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { compilar } from "../../src/compilador/compilar.ts";
-import type { ModeloFisico, OpcionesCompilacion } from "../../src/compilador/fisico.ts";
+import { MODIFICADORES_D4, MODIFICADORES_D4_ANTES, type ModeloFisico, type OpcionesCompilacion } from "../../src/compilador/fisico.ts";
 import type { Mapeo } from "../../src/compilador/mapeo.ts";
 import { calcular, type OpcionesCalculo } from "../../src/motor/calcular.ts";
 import type { ModeloAnalitico } from "../../src/motor/modelo.ts";
@@ -38,6 +42,9 @@ export interface ModeloCongelado {
   opciones?: OpcionesCompilacion;
 }
 
+/** TP: las opciones de una referencia de antes, con el D4 de antes si no dice otros modificadores. */
+export const conD4Antes = (o: OpcionesCompilacion | undefined): OpcionesCompilacion => ({ modificadores: MODIFICADORES_D4_ANTES, ...o });
+
 export const MODELOS_CONGELADOS_C1: Record<string, () => ModeloCongelado> = {
   "sap-1-022": () => ({ fisico: JSON.parse(readFileSync(join(import.meta.dirname, "fisico-1022.json"), "utf8")) as ModeloFisico, opciones: { modificadores: {}, zonaRigidaBase: false, planoForjado: "medio" } }),
   "edificio-2x3x2": () => ({ fisico: edificioObjetivo(2, 3, 2), opciones: { zonaRigidaBase: false, planoForjado: "medio" } }),
@@ -50,6 +57,8 @@ export const MODELOS_CONGELADOS_C1: Record<string, () => ModeloCongelado> = {
   // RV-b (compilador RV1, 2026-10-20): los nudos del forjado en su cara superior y la cabeza de los pilares rígida en todo el canto (por defecto)
   "edificio-2x3x2-rvb": () => ({ fisico: edificioObjetivo(2, 3, 2) }),
   "aleatorio-13-rvb": () => ({ fisico: fisicoAleatorio(13) }),
+  // TP (2026-12-21): la torsión de los pilares de hormigón ×0,1 (el D4 de por defecto)
+  "edificio-2x3x2-tp": () => ({ fisico: edificioObjetivo(2, 3, 2), opciones: { modificadores: MODIFICADORES_D4 } }),
 };
 
 export interface ReferenciaC1 {
@@ -59,8 +68,8 @@ export interface ReferenciaC1 {
 }
 
 export function referenciaC1(f: () => ModeloCongelado, solver: OpcionesCalculo["solver"] = "nucleo"): ReferenciaC1 {
-  const { fisico, opciones } = f();
-  const r = compilar(fisico, opciones);
+  const { fisico, opciones: o } = f();
+  const r = compilar(fisico, conD4Antes(o));
   if (!r.valido) throw new Error(r.diagnosticos.map((d) => d.mensaje).join("\n"));
   const casos = casosValidos(calcular(r.modelo, { solver })).map((c) => ({ u: [...c.u], reacciones: [...c.reacciones], esfuerzosBarras: [...c.esfuerzosBarras] }));
   return { modelo: r.modelo, mapeo: r.mapeo, casos };

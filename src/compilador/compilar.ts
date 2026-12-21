@@ -1087,6 +1087,12 @@ function hipotesis(ctx: Contexto, op: OpcionesResueltas, piezas: Piezas, losas: 
   }
   if (grupos.size) h.push(`Modificadores de rigidez (D4): ${[...grupos].map(([k, n]) => `${k} (${n})`).join("; ")}.`);
   else h.push("Sin modificadores de rigidez.");
+  // TP: la torsión de los pilares de hormigón reducida, como la de las vigas
+  const jPilares = new Set(piezas.barras.filter((b) => b.tipo === "pilar" && b.material === "hormigon").map((b) => modificadoresDe(b)?.J ?? 1));
+  if ([...jPilares].some((J) => J < 1))
+    h.push(
+      `La rigidez a torsión de los pilares de hormigón va reducida (J ×${[...jPilares].filter((J) => J < 1).map(coma).join(", ×")}), como la de las vigas: la torsión de compatibilidad se pierde al fisurar (CE Anejo 19 §6.3.1(2)); la de equilibrio se sigue transmitiendo, con más giro, y se comprueba la que queda.`,
+    );
   if (planas.size) {
     const vs = [...new Set([...planas].map((b) => b.pieza))].sort();
     h.push(

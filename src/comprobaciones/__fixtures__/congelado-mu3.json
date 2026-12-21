@@ -231,542 +231,542 @@
     "filas": [
      {
       "id": "vertical-izquierda/flexion",
-      "aprovechamiento": 0.3388322084871433,
+      "aprovechamiento": 0.3388224540068807,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/flexion",
-      "aprovechamiento": 0.7653514723028726,
+      "aprovechamiento": 0.7653532826634498,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/flexion",
-      "aprovechamiento": 0.0028177432808788134,
+      "aprovechamiento": 0.0028224453253450498,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/flexion",
-      "aprovechamiento": 0.3678442162008374,
+      "aprovechamiento": 0.3678347473006334,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/flexion",
-      "aprovechamiento": 0.4990326387476276,
+      "aprovechamiento": 0.4990420282060884,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/flexion",
-      "aprovechamiento": 0.5781312138296621,
+      "aprovechamiento": 0.5781335716588403,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/flexion",
-      "aprovechamiento": 0.004379014209145748,
+      "aprovechamiento": 0.004375420144342089,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/flexion",
-      "aprovechamiento": 0.36916107931973224,
+      "aprovechamiento": 0.3691584811768431,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/flexion",
-      "aprovechamiento": 0.48879639795064384,
+      "aprovechamiento": 0.48879563534850584,
       "estado": "ok"
      },
      {
       "id": "horizontal-izquierda/flexion",
-      "aprovechamiento": 0.09464400827981871,
+      "aprovechamiento": 0.09464375885598249,
       "estado": "ok"
      },
      {
       "id": "horizontal-derecha/flexion",
-      "aprovechamiento": 0.28423685269838633,
+      "aprovechamiento": 0.2842371143979853,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/flexion",
-      "aprovechamiento": 0.43185530481792006,
+      "aprovechamiento": 0.4318477616187191,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/flexion",
-      "aprovechamiento": 0.44482413610362076,
+      "aprovechamiento": 0.4448118539881477,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/flexion",
-      "aprovechamiento": 0.5476886883664523,
+      "aprovechamiento": 0.5476958860633437,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/flexion",
-      "aprovechamiento": 0.4880886274774076,
+      "aprovechamiento": 0.4880955335848591,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/flexion",
-      "aprovechamiento": 0.3576525212005874,
+      "aprovechamiento": 0.35766009841401625,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/flexion",
-      "aprovechamiento": 0.5052377435358447,
+      "aprovechamiento": 0.5052425732728609,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/flexion",
-      "aprovechamiento": 0.5073770742333876,
+      "aprovechamiento": 0.5073811982821619,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.28564036768901374,
+      "aprovechamiento": 0.2856349465091549,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5624878294565313,
+      "aprovechamiento": 0.562501234645407,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.7913678936459919,
+      "aprovechamiento": 0.7913670175864017,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5278925787760484,
+      "aprovechamiento": 0.5279019105230689,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5109891967115077,
+      "aprovechamiento": 0.5109952192411582,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.6056283789437635,
+      "aprovechamiento": 0.6056763195008299,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.6330715972571829,
+      "aprovechamiento": 0.6331458402518647,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5774590577628121,
+      "aprovechamiento": 0.5774672493870132,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.6174931161717079,
+      "aprovechamiento": 0.6175008191288994,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.6154775655792526,
+      "aprovechamiento": 0.6154663325085281,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5869048298554785,
+      "aprovechamiento": 0.5869032489747568,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.45354276551978145,
+      "aprovechamiento": 0.4535537206827938,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.6073186571654237,
+      "aprovechamiento": 0.6073442396524527,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5078967773132573,
+      "aprovechamiento": 0.507899080235923,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5170378703905438,
+      "aprovechamiento": 0.5170363737524565,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.7728960476756078,
+      "aprovechamiento": 0.7728954996924212,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5351929583919702,
+      "aprovechamiento": 0.5351897850624548,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.28584710402086994,
+      "aprovechamiento": 0.2858424389655157,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.29716817763087583,
+      "aprovechamiento": 0.29733586068374634,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5489495631093938,
+      "aprovechamiento": 0.5489472659769916,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.6024121429347588,
+      "aprovechamiento": 0.6024100415051143,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.6472873870949171,
+      "aprovechamiento": 0.6472882948360812,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.6108977535149371,
+      "aprovechamiento": 0.6108986686082126,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.499850727832568,
+      "aprovechamiento": 0.4998828885350113,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.47943699644538146,
+      "aprovechamiento": 0.47942718642936233,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.48590016461800994,
+      "aprovechamiento": 0.4858926401688854,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.4616587382463314,
+      "aprovechamiento": 0.4616539639033044,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5906654027921837,
+      "aprovechamiento": 0.5906639258454486,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.29479064769218233,
+      "aprovechamiento": 0.2947880604568744,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.2962741897308072,
+      "aprovechamiento": 0.296267113908262,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5934896693746832,
+      "aprovechamiento": 0.5934702775789108,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.45612557301771695,
+      "aprovechamiento": 0.45611516632903965,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.4890685153576071,
+      "aprovechamiento": 0.489058135867791,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.48584571942588045,
+      "aprovechamiento": 0.4858363392548959,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5027558538203547,
+      "aprovechamiento": 0.5027826745369669,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5923133663723062,
+      "aprovechamiento": 0.5923277039098439,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5143769104725652,
+      "aprovechamiento": 0.5143783512857799,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5616137988507239,
+      "aprovechamiento": 0.5616113070349864,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5744387912984871,
+      "aprovechamiento": 0.5744461273989009,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5517309408327796,
+      "aprovechamiento": 0.5517401410554249,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.6309986586529863,
+      "aprovechamiento": 0.6310495602997829,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.6148962879666034,
+      "aprovechamiento": 0.614945342020611,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5038448457048637,
+      "aprovechamiento": 0.5038534202360401,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5110489911719757,
+      "aprovechamiento": 0.5110560017160456,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.8024653119021946,
+      "aprovechamiento": 0.8024668673067706,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5622793113473202,
+      "aprovechamiento": 0.5622946749789156,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.2886946262532514,
+      "aprovechamiento": 0.28868866002582644,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.28517115604932275,
+      "aprovechamiento": 0.2851698385057834,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5748924931209582,
+      "aprovechamiento": 0.5748976158798483,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.8086166778842665,
+      "aprovechamiento": 0.808620277314249,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5378202321762169,
+      "aprovechamiento": 0.5378228553440095,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5340231919153757,
+      "aprovechamiento": 0.5340347912127922,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5303195990164705,
+      "aprovechamiento": 0.5303468144974377,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5245753769849515,
+      "aprovechamiento": 0.5245747777372121,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5402210841253593,
+      "aprovechamiento": 0.5402286378748683,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.8027750762077218,
+      "aprovechamiento": 0.8027774718354048,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5722747822662773,
+      "aprovechamiento": 0.5722887655418467,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.28360597333519844,
+      "aprovechamiento": 0.2836054599824845,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/cortante",
-      "aprovechamiento": 0.49300879355346394,
+      "aprovechamiento": 0.493008142067151,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/cortante",
-      "aprovechamiento": 0.27599318136884315,
+      "aprovechamiento": 0.27600264855472384,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/cortante",
-      "aprovechamiento": 0.5158576685703891,
+      "aprovechamiento": 0.5158569682724837,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/cortante",
-      "aprovechamiento": 0.35771536003719545,
+      "aprovechamiento": 0.35771551455332734,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/cortante",
-      "aprovechamiento": 0.36633282077750384,
+      "aprovechamiento": 0.3663327595110354,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/cortante",
-      "aprovechamiento": 0.5170897733790427,
+      "aprovechamiento": 0.5170885264102868,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/cortante",
-      "aprovechamiento": 0.35038234984988437,
+      "aprovechamiento": 0.3503824340402645,
       "estado": "ok"
      },
      {
       "id": "horizontal-derecha/cortante",
-      "aprovechamiento": 0.34427476546475355,
+      "aprovechamiento": 0.344275191678752,
       "estado": "ok"
      },
      {
       "id": "horizontal-izquierda/cortante",
-      "aprovechamiento": 0.12148418748720691,
+      "aprovechamiento": 0.12148473110609032,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/cortante",
-      "aprovechamiento": 0.5560209596026058,
+      "aprovechamiento": 0.5560158066057856,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/cortante",
-      "aprovechamiento": 0.5535520779047037,
+      "aprovechamiento": 0.5535466595352286,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/cortante",
-      "aprovechamiento": 0.3686560231398348,
+      "aprovechamiento": 0.36865612278136106,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/cortante",
-      "aprovechamiento": 0.34320172578825814,
+      "aprovechamiento": 0.34320174116492863,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/cortante",
-      "aprovechamiento": 0.5141756667005213,
+      "aprovechamiento": 0.5141804182797813,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/cortante",
-      "aprovechamiento": 0.3627009320377857,
+      "aprovechamiento": 0.3627230297549208,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/cortante",
-      "aprovechamiento": 0.35767020195049753,
+      "aprovechamiento": 0.3576740280188422,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/fisuracion",
-      "aprovechamiento": 0.5497039669546437,
+      "aprovechamiento": 0.5497034375283852,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/fisuracion",
-      "aprovechamiento": 0.9869077629074458,
+      "aprovechamiento": 0.9869066461729583,
       "estado": "warn"
      },
      {
       "id": "vertical-derecha/fisuracion",
-      "aprovechamiento": 0.5680200989702815,
+      "aprovechamiento": 0.5680195286096809,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/fisuracion",
-      "aprovechamiento": 0.576934378816852,
+      "aprovechamiento": 0.5769351877300276,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/fisuracion",
-      "aprovechamiento": 0.6754709368902805,
+      "aprovechamiento": 0.6754712345019109,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/fisuracion",
-      "aprovechamiento": 0.5693021520009969,
+      "aprovechamiento": 0.5693019956461802,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/fisuracion",
-      "aprovechamiento": 0.5662430603312045,
+      "aprovechamiento": 0.5662432122700266,
       "estado": "ok"
      },
      {
       "id": "horizontal-izquierda/fisuracion",
-      "aprovechamiento": 0.1352162248156006,
+      "aprovechamiento": 0.13521618921725143,
       "estado": "ok"
      },
      {
       "id": "horizontal-derecha/fisuracion",
-      "aprovechamiento": 0.41141330080637506,
+      "aprovechamiento": 0.4114133495493511,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/fisuracion",
-      "aprovechamiento": 0.6566324346362843,
+      "aprovechamiento": 0.6566319341590895,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/fisuracion",
-      "aprovechamiento": 0.6473128474159981,
+      "aprovechamiento": 0.6473132190566353,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/fisuracion",
-      "aprovechamiento": 0.6337342180916493,
+      "aprovechamiento": 0.6337334461540377,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/fisuracion",
-      "aprovechamiento": 0.5548823382729812,
+      "aprovechamiento": 0.5548815967045045,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/fisuracion",
-      "aprovechamiento": 0.562172445857926,
+      "aprovechamiento": 0.5621728738805802,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/fisuracion",
-      "aprovechamiento": 0.5913462432327113,
+      "aprovechamiento": 0.5913474038211299,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/fisuracion",
-      "aprovechamiento": 0.5932165115575311,
+      "aprovechamiento": 0.5932156841451675,
       "estado": "ok"
      },
      {
@@ -861,42 +861,42 @@
      },
      {
       "id": "machon/M1:PB:T1:M1/flexion",
-      "aprovechamiento": 0.005768368024840067,
+      "aprovechamiento": 0.005799164587553245,
       "estado": "ok"
      },
      {
       "id": "machon/M1:PB:T2:M1/flexion",
-      "aprovechamiento": 0.023999566585105866,
+      "aprovechamiento": 0.024010820277423486,
       "estado": "ok"
      },
      {
       "id": "machon/M1:PB:T3:M1/flexion",
-      "aprovechamiento": 0.024433548247829815,
+      "aprovechamiento": 0.024443729276247297,
       "estado": "ok"
      },
      {
       "id": "machon/M1:PB:T4:M1/flexion",
-      "aprovechamiento": 0.008339449582056286,
+      "aprovechamiento": 0.008341304745527724,
       "estado": "ok"
      },
      {
       "id": "machon/M1:PB:T1:M1/cortante",
-      "aprovechamiento": 0.006612509115103546,
+      "aprovechamiento": 0.006616961128709017,
       "estado": "ok"
      },
      {
       "id": "machon/M1:PB:T2:M1/cortante",
-      "aprovechamiento": 0.014679040421538132,
+      "aprovechamiento": 0.014669241997975948,
       "estado": "ok"
      },
      {
       "id": "machon/M1:PB:T3:M1/cortante",
-      "aprovechamiento": 0.00762831197289643,
+      "aprovechamiento": 0.0076261525826145675,
       "estado": "ok"
      },
      {
       "id": "machon/M1:PB:T4:M1/cortante",
-      "aprovechamiento": 0.014681293874067948,
+      "aprovechamiento": 0.01468513724394393,
       "estado": "ok"
      }
     ]
@@ -931,197 +931,197 @@
     "filas": [
      {
       "id": "vertical-izquierda/flexion",
-      "aprovechamiento": 0.4478127736668297,
+      "aprovechamiento": 0.44782028925879613,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/flexion",
-      "aprovechamiento": 0.5542638075016595,
+      "aprovechamiento": 0.554486237941889,
       "estado": "ok"
      },
      {
       "id": "horizontal-izquierda/flexion",
-      "aprovechamiento": 0.08669796875760152,
+      "aprovechamiento": 0.0867135401109322,
       "estado": "ok"
      },
      {
       "id": "horizontal-derecha/flexion",
-      "aprovechamiento": 0.09701594643215863,
+      "aprovechamiento": 0.0970284930206932,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.4664862728140578,
+      "aprovechamiento": 0.4666076056400553,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.610574823435295,
+      "aprovechamiento": 0.6107469791776002,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.25161827979503243,
+      "aprovechamiento": 0.25186303971646495,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.3989209309386387,
+      "aprovechamiento": 0.39894589622838406,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5238324830076321,
+      "aprovechamiento": 0.5238142510244331,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.41846819594029283,
+      "aprovechamiento": 0.41849507515027584,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.37340015517163094,
+      "aprovechamiento": 0.3734057384406474,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.5200959071247182,
+      "aprovechamiento": 0.5200907459647031,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.4774723252414075,
+      "aprovechamiento": 0.4774746033128473,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.23985646286369972,
+      "aprovechamiento": 0.2398095796515292,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.2883519145386044,
+      "aprovechamiento": 0.2883663334575923,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.2579434803604259,
+      "aprovechamiento": 0.2580624192038801,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.15675514518555442,
+      "aprovechamiento": 0.15669733847862674,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.22076638906629636,
+      "aprovechamiento": 0.2208329664887835,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.30215363205077517,
+      "aprovechamiento": 0.30219350813677426,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.22875297246257398,
+      "aprovechamiento": 0.228746235661365,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.30671624196125225,
+      "aprovechamiento": 0.30677942583188206,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.4161753032806554,
+      "aprovechamiento": 0.41630536196201995,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.23391629416967027,
+      "aprovechamiento": 0.23395831147902044,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.3129947438771805,
+      "aprovechamiento": 0.3129992785043026,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.24243151752160583,
+      "aprovechamiento": 0.24245346959135314,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.23079976705963515,
+      "aprovechamiento": 0.2307655961601796,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.22633363757701425,
+      "aprovechamiento": 0.22639305238323212,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.15753122373040646,
+      "aprovechamiento": 0.1576170439035868,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.2644625010443274,
+      "aprovechamiento": 0.2643594123991569,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.35428637944560815,
+      "aprovechamiento": 0.3544145030462157,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/pandeo",
-      "aprovechamiento": 0.1993835341132627,
+      "aprovechamiento": 0.19951216547125755,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/cortante",
-      "aprovechamiento": 0.29958971956342073,
+      "aprovechamiento": 0.2996132563341101,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/cortante",
-      "aprovechamiento": 0.34078589815894,
+      "aprovechamiento": 0.34097410085840435,
       "estado": "ok"
      },
      {
       "id": "horizontal-izquierda/cortante",
-      "aprovechamiento": 0.15644550317234496,
+      "aprovechamiento": 0.15646574476720446,
       "estado": "ok"
      },
      {
       "id": "horizontal-derecha/cortante",
-      "aprovechamiento": 0.13217303733055313,
+      "aprovechamiento": 0.13219977671410046,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/fisuracion",
-      "aprovechamiento": 0.45391450937940014,
+      "aprovechamiento": 0.45391466630742033,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/fisuracion",
-      "aprovechamiento": 0.6078808902602219,
+      "aprovechamiento": 0.6078831925990432,
       "estado": "ok"
      },
      {
       "id": "horizontal-izquierda/fisuracion",
-      "aprovechamiento": 0.09939680054229726,
+      "aprovechamiento": 0.09939825857690475,
       "estado": "ok"
      },
      {
       "id": "horizontal-derecha/fisuracion",
-      "aprovechamiento": 0.12891633610017256,
+      "aprovechamiento": 0.12891650910390043,
       "estado": "ok"
      },
      {
@@ -1216,177 +1216,177 @@
      },
      {
       "id": "machon/M2:CUB:T1:M1/flexion",
-      "aprovechamiento": 0.03869618365112971,
+      "aprovechamiento": 0.0387920089876367,
       "estado": "ok"
      },
      {
       "id": "machon/M2:PL1:T1:M1/flexion",
-      "aprovechamiento": 0.12293973689121206,
+      "aprovechamiento": 0.12316350315840698,
       "estado": "ok"
      },
      {
       "id": "machon/M2:PB:T1:M1/flexion",
-      "aprovechamiento": 0.03121331371477419,
+      "aprovechamiento": 0.031206342615524085,
       "estado": "ok"
      },
      {
       "id": "machon/M2:CUB:T2:M1/flexion",
-      "aprovechamiento": 0.023774675599336513,
+      "aprovechamiento": 0.02385774269290965,
       "estado": "ok"
      },
      {
       "id": "machon/M2:PL1:T2:M1/flexion",
-      "aprovechamiento": 0.0905090793936946,
+      "aprovechamiento": 0.09062118727995097,
       "estado": "ok"
      },
      {
       "id": "machon/M2:PB:T2:M1/flexion",
-      "aprovechamiento": 0.07293150993095086,
+      "aprovechamiento": 0.07295393293220666,
       "estado": "ok"
      },
      {
       "id": "machon/M2:PB:T2:M2/flexion",
-      "aprovechamiento": 0.08457920177487856,
+      "aprovechamiento": 0.08457916873679994,
       "estado": "ok"
      },
      {
       "id": "machon/M2:CUB:T3:M1/flexion",
-      "aprovechamiento": 0.036477028109385766,
+      "aprovechamiento": 0.036063610277552643,
       "estado": "ok"
      },
      {
       "id": "machon/M2:CUB:T3:M2/flexion",
-      "aprovechamiento": 0.06374919338903112,
+      "aprovechamiento": 0.06330927800667147,
       "estado": "ok"
      },
      {
       "id": "machon/M2:CUB:T3:M2/pilar",
-      "aprovechamiento": 0.15673752728474433,
+      "aprovechamiento": 0.1565542600298981,
       "estado": "ok"
      },
      {
       "id": "machon/M2:PL1:T3:M1/flexion",
-      "aprovechamiento": 0.07340533813497088,
+      "aprovechamiento": 0.07373263349608326,
       "estado": "ok"
      },
      {
       "id": "machon/M2:PL1:T3:M2/flexion",
-      "aprovechamiento": 0.08995633669517775,
+      "aprovechamiento": 0.0902013363085953,
       "estado": "ok"
      },
      {
       "id": "machon/M2:PL1:T3:M2/pilar",
-      "aprovechamiento": 0.28668363217207166,
+      "aprovechamiento": 0.28671173914687526,
       "estado": "ok"
      },
      {
       "id": "machon/M2:PB:T3:M1/flexion",
-      "aprovechamiento": 0.023121543041036446,
+      "aprovechamiento": 0.023078951159986524,
       "estado": "ok"
      },
      {
       "id": "machon/M2:CUB:T1:M1/cortante",
-      "aprovechamiento": 0.024539018600832966,
+      "aprovechamiento": 0.024587584478613308,
       "estado": "ok"
      },
      {
       "id": "machon/M2:PL1:T1:M1/cortante",
-      "aprovechamiento": 0.04685097837101131,
+      "aprovechamiento": 0.04690394002395962,
       "estado": "ok"
      },
      {
       "id": "machon/M2:PB:T1:M1/cortante",
-      "aprovechamiento": 0.03740979116263576,
+      "aprovechamiento": 0.0374364168967009,
       "estado": "ok"
      },
      {
       "id": "machon/M2:CUB:T2:M1/cortante",
-      "aprovechamiento": 0.02384159627980839,
+      "aprovechamiento": 0.023785139379420377,
       "estado": "ok"
      },
      {
       "id": "machon/M2:PL1:T2:M1/cortante",
-      "aprovechamiento": 0.045940661212643556,
+      "aprovechamiento": 0.04589269969713861,
       "estado": "ok"
      },
      {
       "id": "machon/M2:PB:T2:M1/cortante",
-      "aprovechamiento": 0.0191150077474093,
+      "aprovechamiento": 0.019119143875789786,
       "estado": "ok"
      },
      {
       "id": "machon/M2:PB:T2:M2/cortante",
-      "aprovechamiento": 0.018787521642566675,
+      "aprovechamiento": 0.018751375092789253,
       "estado": "ok"
      },
      {
       "id": "machon/M2:CUB:T3:M1/cortante",
-      "aprovechamiento": 0.013439339592108928,
+      "aprovechamiento": 0.013152095737662822,
       "estado": "ok"
      },
      {
       "id": "machon/M2:CUB:T3:M2/cortante",
-      "aprovechamiento": 0.01817431245081089,
+      "aprovechamiento": 0.01803055282063786,
       "estado": "ok"
      },
      {
       "id": "machon/M2:PL1:T3:M1/cortante",
-      "aprovechamiento": 0.015645683828207507,
+      "aprovechamiento": 0.015445191615034414,
       "estado": "ok"
      },
      {
       "id": "machon/M2:PL1:T3:M2/cortante",
-      "aprovechamiento": 0.021123513601523754,
+      "aprovechamiento": 0.021196137158113262,
       "estado": "ok"
      },
      {
       "id": "machon/M2:PB:T3:M1/cortante",
-      "aprovechamiento": 0.02290164119990182,
+      "aprovechamiento": 0.022961816146479894,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H1/inicio/tirante-inf",
-      "aprovechamiento": 0.3032828759180683,
+      "aprovechamiento": 0.30336477984592275,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H1/inicio/tirante-sup",
-      "aprovechamiento": 0.2583429861364966,
+      "aprovechamiento": 0.25842327235616364,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H1/centro/tirante-inf",
-      "aprovechamiento": 0.2802256110874407,
+      "aprovechamiento": 0.2801602169245703,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H1/centro/tirante-sup",
-      "aprovechamiento": 0.07190871737177028,
+      "aprovechamiento": 0.07196548397184148,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H1/fin/tirante-inf",
-      "aprovechamiento": 0.2817327547387949,
+      "aprovechamiento": 0.2817313861851173,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H1/fin/tirante-sup",
-      "aprovechamiento": 0.23562610788574082,
+      "aprovechamiento": 0.23562979786766136,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H1/biela",
-      "aprovechamiento": 0.05609564215174823,
+      "aprovechamiento": 0.0561135952596599,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H1/cercos",
-      "aprovechamiento": 0.32542618389689354,
+      "aprovechamiento": 0.32553033479298243,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H1/inicio/anclaje-inf",
-      "aprovechamiento": 0.1339313594681606,
+      "aprovechamiento": 0.13396752868599107,
       "estado": "ok"
      },
      {
@@ -1426,42 +1426,42 @@
      },
      {
       "id": "dintel/M2:H2/inicio/tirante-inf",
-      "aprovechamiento": 0.14016418263552535,
+      "aprovechamiento": 0.14099605844146618,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H2/inicio/tirante-sup",
-      "aprovechamiento": 0.17765476152666965,
+      "aprovechamiento": 0.17708190706532345,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H2/centro/tirante-inf",
-      "aprovechamiento": 0.10968756906455766,
+      "aprovechamiento": 0.11010390269707263,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H2/centro/tirante-sup",
-      "aprovechamiento": 0.04211462871428999,
+      "aprovechamiento": 0.04251139194026477,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H2/fin/tirante-inf",
-      "aprovechamiento": 0.18542474601956474,
+      "aprovechamiento": 0.1850973386800441,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H2/fin/tirante-sup",
-      "aprovechamiento": 0.21145395647875875,
+      "aprovechamiento": 0.21118064555532265,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H2/biela",
-      "aprovechamiento": 0.0428661516867895,
+      "aprovechamiento": 0.042654498061691117,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H2/cercos",
-      "aprovechamiento": 0.24867828634603742,
+      "aprovechamiento": 0.24745042569801445,
       "estado": "ok"
      },
      {
@@ -1506,42 +1506,42 @@
      },
      {
       "id": "dintel/M2:H3/inicio/tirante-inf",
-      "aprovechamiento": 0.055527849071301545,
+      "aprovechamiento": 0.05399478835631978,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H3/inicio/tirante-sup",
-      "aprovechamiento": 0.11535304238992099,
+      "aprovechamiento": 0.11400852998143589,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H3/centro/tirante-inf",
-      "aprovechamiento": 0.03207135566646513,
+      "aprovechamiento": 0.031107581441514973,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H3/centro/tirante-sup",
-      "aprovechamiento": 0.04783345260910555,
+      "aprovechamiento": 0.046862955195229726,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H3/fin/tirante-inf",
-      "aprovechamiento": 0.06231579321575204,
+      "aprovechamiento": 0.061066172025170534,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H3/fin/tirante-sup",
-      "aprovechamiento": 0.08556102289536029,
+      "aprovechamiento": 0.08428382136226367,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H3/biela",
-      "aprovechamiento": 0.01624700441466856,
+      "aprovechamiento": 0.016058244134116176,
       "estado": "ok"
      },
      {
       "id": "dintel/M2:H3/cercos",
-      "aprovechamiento": 0.09425332242598804,
+      "aprovechamiento": 0.0931582723398281,
       "estado": "ok"
      },
      {
@@ -1837,372 +1837,372 @@
     "filas": [
      {
       "id": "vertical-izquierda/flexion",
-      "aprovechamiento": 0.9255209962919433,
+      "aprovechamiento": 0.9255209938328635,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/flexion",
-      "aprovechamiento": 0.2937163437162207,
+      "aprovechamiento": 0.2937170234388597,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/flexion",
-      "aprovechamiento": 0.586770683736479,
+      "aprovechamiento": 0.5867708050668258,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/flexion",
-      "aprovechamiento": 0.5879327999709099,
+      "aprovechamiento": 0.5879330411258515,
       "estado": "ok"
      },
      {
       "id": "horizontal-izquierda/flexion",
-      "aprovechamiento": 0.1491515954110832,
+      "aprovechamiento": 0.1491516166599117,
       "estado": "ok"
      },
      {
       "id": "horizontal-derecha/flexion",
-      "aprovechamiento": 0.21694195838888805,
+      "aprovechamiento": 0.2169420350501658,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/flexion",
-      "aprovechamiento": 0.6470974106245266,
+      "aprovechamiento": 0.6470975091029734,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/flexion",
-      "aprovechamiento": 0.6275887557720546,
+      "aprovechamiento": 0.6275887847456426,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/flexion",
-      "aprovechamiento": 0.6273747599848515,
+      "aprovechamiento": 0.6273747765357488,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/flexion",
-      "aprovechamiento": 0.6483660663433859,
+      "aprovechamiento": 0.6483661395254912,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/flexion",
-      "aprovechamiento": 0.5896793473183998,
+      "aprovechamiento": 0.5896794533847146,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/flexion",
-      "aprovechamiento": 0.5897257375078717,
+      "aprovechamiento": 0.5897259622384948,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/flexion",
-      "aprovechamiento": 0.6484043082093207,
+      "aprovechamiento": 0.648404294070182,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/flexion",
-      "aprovechamiento": 0.6274613332007022,
+      "aprovechamiento": 0.6274613300362757,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/flexion",
-      "aprovechamiento": 0.6277066440935856,
+      "aprovechamiento": 0.6277066971173542,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/flexion",
-      "aprovechamiento": 0.6463101093415277,
+      "aprovechamiento": 0.646310289441332,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.6702038247336234,
+      "aprovechamiento": 0.6702039366318705,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.4108134133165128,
+      "aprovechamiento": 0.4108134758011866,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.7637687901737088,
+      "aprovechamiento": 0.763768818279186,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.7699523665157728,
+      "aprovechamiento": 0.7699524584442331,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.5188024482486879,
+      "aprovechamiento": 0.5188026194672188,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.6732114899141219,
+      "aprovechamiento": 0.6732117172482806,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.7465382556263213,
+      "aprovechamiento": 0.746538348405439,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.6298831231831624,
+      "aprovechamiento": 0.6298831637407588,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.961552727459491,
+      "aprovechamiento": 0.9615527629886312,
       "estado": "warn"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.6296283484593782,
+      "aprovechamiento": 0.6296283735758557,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.7474318698449756,
+      "aprovechamiento": 0.7474319380712606,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.6748724575910705,
+      "aprovechamiento": 0.6748725619202964,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.5461213143826308,
+      "aprovechamiento": 0.5461213905192882,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.7724331996590835,
+      "aprovechamiento": 0.77243321946155,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.7724745772720621,
+      "aprovechamiento": 0.772474619375385,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.5461751059000566,
+      "aprovechamiento": 0.5461752671914654,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.674916722017998,
+      "aprovechamiento": 0.6749169430546615,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.7474700199554685,
+      "aprovechamiento": 0.747470006775169,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.6297067866674704,
+      "aprovechamiento": 0.6297067818442202,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.9617748711420162,
+      "aprovechamiento": 0.9617748686484189,
       "estado": "warn"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.6299911586168088,
+      "aprovechamiento": 0.6299912334920084,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/pandeo",
-      "aprovechamiento": 0.746092403332393,
+      "aprovechamiento": 0.7460925731869122,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/cortante",
-      "aprovechamiento": 0.1716535348498272,
+      "aprovechamiento": 0.17165944867464,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/cortante",
-      "aprovechamiento": 0.23609653716565843,
+      "aprovechamiento": 0.23609659716253933,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/cortante",
-      "aprovechamiento": 0.7351297025934467,
+      "aprovechamiento": 0.7351298690804158,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/cortante",
-      "aprovechamiento": 0.7370360494273198,
+      "aprovechamiento": 0.7370363915590431,
       "estado": "ok"
      },
      {
       "id": "horizontal-derecha/cortante",
-      "aprovechamiento": 0.6371946121539228,
+      "aprovechamiento": 0.6371946717889345,
       "estado": "ok"
      },
      {
       "id": "horizontal-izquierda/cortante",
-      "aprovechamiento": 0.2736394151481235,
+      "aprovechamiento": 0.273639421138639,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/cortante",
-      "aprovechamiento": 0.8994380402697412,
+      "aprovechamiento": 0.8994381946196031,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/cortante",
-      "aprovechamiento": 0.2625655717521065,
+      "aprovechamiento": 0.2625656253725707,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/cortante",
-      "aprovechamiento": 0.2622486188022427,
+      "aprovechamiento": 0.2622487195807885,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/cortante",
-      "aprovechamiento": 0.8974661488081666,
+      "aprovechamiento": 0.8974662664459749,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/cortante",
-      "aprovechamiento": 0.7438382343337485,
+      "aprovechamiento": 0.7438383946218904,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/cortante",
-      "aprovechamiento": 0.7438994383062737,
+      "aprovechamiento": 0.7438997779555864,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/cortante",
-      "aprovechamiento": 0.8975186155116402,
+      "aprovechamiento": 0.8975185927784259,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/cortante",
-      "aprovechamiento": 0.26228170137301265,
+      "aprovechamiento": 0.2622817874627311,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/cortante",
-      "aprovechamiento": 0.2626685350741859,
+      "aprovechamiento": 0.2626686104887254,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/cortante",
-      "aprovechamiento": 0.9017035707939514,
+      "aprovechamiento": 0.9017038501479729,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/fisuracion",
-      "aprovechamiento": 0.8943145758019255,
+      "aprovechamiento": 0.894314568103108,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/fisuracion",
-      "aprovechamiento": 0.349978111666887,
+      "aprovechamiento": 0.3499781266927558,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/fisuracion",
-      "aprovechamiento": 0.7531392427622424,
+      "aprovechamiento": 0.7531391697400145,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/fisuracion",
-      "aprovechamiento": 0.7588567792112271,
+      "aprovechamiento": 0.7588568525802581,
       "estado": "ok"
      },
      {
       "id": "horizontal-izquierda/fisuracion",
-      "aprovechamiento": 0.13377595316974736,
+      "aprovechamiento": 0.13377596525602073,
       "estado": "ok"
      },
      {
       "id": "horizontal-derecha/fisuracion",
-      "aprovechamiento": 0.19546477564344691,
+      "aprovechamiento": 0.19546478148433336,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/fisuracion",
-      "aprovechamiento": 0.8272197637318188,
+      "aprovechamiento": 0.827219715163322,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/fisuracion",
-      "aprovechamiento": 0.6364376799567527,
+      "aprovechamiento": 0.6364376580336831,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/fisuracion",
-      "aprovechamiento": 0.013266006172279743,
+      "aprovechamiento": 0.013266013993321819,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/fisuracion",
-      "aprovechamiento": 0.6361426232904881,
+      "aprovechamiento": 0.636142642529826,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/fisuracion",
-      "aprovechamiento": 0.01390213237569983,
+      "aprovechamiento": 0.013902122765282628,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/fisuracion",
-      "aprovechamiento": 0.8278462809529015,
+      "aprovechamiento": 0.827846329245619,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/fisuracion",
-      "aprovechamiento": 0.7609379027225485,
+      "aprovechamiento": 0.760937829412254,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/fisuracion",
-      "aprovechamiento": 0.7609927953833072,
+      "aprovechamiento": 0.7609928687966842,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/fisuracion",
-      "aprovechamiento": 0.8278934832766799,
+      "aprovechamiento": 0.827893435002597,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/fisuracion",
-      "aprovechamiento": 0.6362144161752165,
+      "aprovechamiento": 0.6362143970222544,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/fisuracion",
-      "aprovechamiento": 0.01396150354373884,
+      "aprovechamiento": 0.013961513199524194,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/fisuracion",
-      "aprovechamiento": 0.6365426135847374,
+      "aprovechamiento": 0.6365426353030295,
       "estado": "ok"
      },
      {
       "id": "vertical-derecha/fisuracion",
-      "aprovechamiento": 0.013197139413283479,
+      "aprovechamiento": 0.013197131065943585,
       "estado": "ok"
      },
      {
       "id": "vertical-izquierda/fisuracion",
-      "aprovechamiento": 0.8270924473928353,
+      "aprovechamiento": 0.8270924950277708,
       "estado": "ok"
      },
      {
@@ -2297,112 +2297,112 @@
      },
      {
       "id": "machon/NUCLEO:N1:T1:M1/flexion",
-      "aprovechamiento": 0.1248027088389523,
+      "aprovechamiento": 0.12482263104576378,
       "estado": "ok"
      },
      {
       "id": "machon/NUCLEO:N1:T1:M2/flexion",
-      "aprovechamiento": 0.11680050216669773,
+      "aprovechamiento": 0.11681922425471862,
       "estado": "ok"
      },
      {
       "id": "machon/NUCLEO:N1:T2:M1/flexion",
-      "aprovechamiento": 0.0806243284947084,
+      "aprovechamiento": 0.0806314680628066,
       "estado": "ok"
      },
      {
       "id": "machon/NUCLEO:N1:T3:M1/flexion",
-      "aprovechamiento": 0.06410113058656965,
+      "aprovechamiento": 0.06410435563006928,
       "estado": "ok"
      },
      {
       "id": "machon/NUCLEO:N1:T4:M1/flexion",
-      "aprovechamiento": 0.08087374615084894,
+      "aprovechamiento": 0.08088119475108324,
       "estado": "ok"
      },
      {
       "id": "machon/NUCLEO:N1:T1:M1/cortante",
-      "aprovechamiento": 0.1078101429600437,
+      "aprovechamiento": 0.1078391923189466,
       "estado": "ok"
      },
      {
       "id": "machon/NUCLEO:N1:T1:M2/cortante",
-      "aprovechamiento": 0.10597798965899974,
+      "aprovechamiento": 0.1060066069476942,
       "estado": "ok"
      },
      {
       "id": "machon/NUCLEO:N1:T2:M1/cortante",
-      "aprovechamiento": 0.08877137370717901,
+      "aprovechamiento": 0.08880151267794623,
       "estado": "ok"
      },
      {
       "id": "machon/NUCLEO:N1:T3:M1/cortante",
-      "aprovechamiento": 0.07874314993908403,
+      "aprovechamiento": 0.07876453781596701,
       "estado": "ok"
      },
      {
       "id": "machon/NUCLEO:N1:T4:M1/cortante",
-      "aprovechamiento": 0.08870690985618065,
+      "aprovechamiento": 0.08873674034241472,
       "estado": "ok"
      },
      {
       "id": "dintel/NUCLEO:H1/inicio/tirante-inf",
-      "aprovechamiento": 0.9450973581184373,
+      "aprovechamiento": 0.9454344810838993,
       "estado": "ok"
      },
      {
       "id": "dintel/NUCLEO:H1/inicio/tirante-sup",
-      "aprovechamiento": 0.9402729695048758,
+      "aprovechamiento": 0.940496369732636,
       "estado": "ok"
      },
      {
       "id": "dintel/NUCLEO:H1/centro/tirante-inf",
-      "aprovechamiento": 0.5347977083794724,
+      "aprovechamiento": 0.5350037053116121,
       "estado": "ok"
      },
      {
       "id": "dintel/NUCLEO:H1/centro/tirante-sup",
-      "aprovechamiento": 0.5685153963366499,
+      "aprovechamiento": 0.568653208773745,
       "estado": "ok"
      },
      {
       "id": "dintel/NUCLEO:H1/fin/tirante-inf",
-      "aprovechamiento": 0.9487359271524087,
+      "aprovechamiento": 0.9490743229609587,
       "estado": "ok"
      },
      {
       "id": "dintel/NUCLEO:H1/fin/tirante-sup",
-      "aprovechamiento": 0.9429579868724376,
+      "aprovechamiento": 0.9431849518021569,
       "estado": "ok"
      },
      {
       "id": "dintel/NUCLEO:H1/biela",
-      "aprovechamiento": 0.17836098493929298,
+      "aprovechamiento": 0.17840832539554233,
       "estado": "ok"
      },
      {
       "id": "dintel/NUCLEO:H1/cercos",
-      "aprovechamiento": 0.9193480449850524,
+      "aprovechamiento": 0.9195920577433154,
       "estado": "ok"
      },
      {
       "id": "dintel/NUCLEO:H1/inicio/anclaje-inf",
-      "aprovechamiento": 0.19350507404408868,
+      "aprovechamiento": 0.19357409868354333,
       "estado": "ok"
      },
      {
       "id": "dintel/NUCLEO:H1/inicio/anclaje-sup",
-      "aprovechamiento": 0.27502471271913564,
+      "aprovechamiento": 0.27509005606671,
       "estado": "ok"
      },
      {
       "id": "dintel/NUCLEO:H1/fin/anclaje-inf",
-      "aprovechamiento": 0.17913332118998948,
+      "aprovechamiento": 0.17919721459101656,
       "estado": "ok"
      },
      {
       "id": "dintel/NUCLEO:H1/fin/anclaje-sup",
-      "aprovechamiento": 0.2543462473092684,
+      "aprovechamiento": 0.254407467086765,
       "estado": "ok"
      },
      {

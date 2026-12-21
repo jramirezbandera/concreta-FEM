@@ -5,6 +5,8 @@
  * pilares partidos y vigas, girada; y arrancando de un apoyo lineal), con las opciones por defecto. El test
  * (src/compilador/congelado-li.test.ts) los recompila y recalcula con los dos solvers.
  *
+ * TP: los de antes, con el D4 de antes (`conD4Antes`); el terminado en `-tp`, con el de por defecto.
+ *
  * Solo se regenera a sabiendas (un cambio validado aparte):
  *   bun validacion/li/congelar.ts
  */
@@ -13,6 +15,7 @@ import { join } from "node:path";
 import { iniciarNucleo } from "../../src/nucleo/index.ts";
 import { cubierta, piramide } from "../../src/pruebas/cubiertas.ts";
 import { rampa } from "../../src/pruebas/rampas.ts";
+import { MODIFICADORES_D4 } from "../../src/compilador/fisico.ts";
 import type { ModeloCongelado } from "../c1/congelar.ts";
 import { referenciaC2 } from "../c2/congelar.ts";
 
@@ -26,6 +29,8 @@ export const MODELOS_CONGELADOS_LI: Record<string, () => ModeloCongelado> = {
   rampa: () => ({ fisico: rampa() }),
   "rampa-pilares-vigas-girada": () => ({ fisico: rampa({ pilaresLado: true, vigas: true, giro: 30, mover: [100, -40] }) }),
   "rampa-sobre-apoyo": () => ({ fisico: rampa({ sinLosaAbajo: true, pilaresLado: true }) }),
+  // TP (2026-12-21): la rampa que parte los pilares, con su torsión ×0,1 (el D4 de por defecto; los demás, el de antes)
+  "rampa-pilares-vigas-girada-tp": () => ({ fisico: rampa({ pilaresLado: true, vigas: true, giro: 30, mover: [100, -40] }), opciones: { modificadores: MODIFICADORES_D4 } }),
 };
 
 if (import.meta.main) {

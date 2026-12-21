@@ -31,7 +31,7 @@ import { iniciarNucleo } from "../../src/nucleo/index.ts";
 import { casosValidos } from "../../src/pruebas/comparar.ts";
 import { fisicoAleatorio } from "../../src/pruebas/fisicoAleatorio.ts";
 import { conLosasAleatorias } from "../../src/pruebas/losasAleatorias.ts";
-import type { ModeloCongelado } from "../c1/congelar.ts";
+import { conD4Antes, type ModeloCongelado } from "../c1/congelar.ts";
 import { CASOS_NAVIER } from "../e3/navier.ts";
 import { losaPlanaFisica, OPCIONES_LOSA_PLANA } from "./losaPlana.ts";
 import { reticulaEnrasada } from "./modelos.ts";
@@ -58,8 +58,8 @@ export interface ReferenciaC2 {
 }
 
 export function referenciaC2(f: () => ModeloCongelado, solver: OpcionesCalculo["solver"] = "nucleo"): ReferenciaC2 {
-  const { fisico, opciones } = f();
-  const r = compilar(fisico, opciones);
+  const { fisico, opciones: o } = f();
+  const r = compilar(fisico, conD4Antes(o));
   if (!r.valido) throw new Error(r.diagnosticos.map((d) => d.mensaje).join("\n"));
   const casos = casosValidos(calcular(r.modelo, { solver })).map((c) => ({ u: [...c.u], reacciones: [...c.reacciones], esfuerzosBarras: [...c.esfuerzosBarras], esfuerzosLaminas: [...c.esfuerzosLaminas] }));
   return { modelo: r.modelo, mapeo: r.mapeo, casos };

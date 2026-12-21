@@ -108,8 +108,8 @@ describe("BN2: barra/compresion y la consulta de una barra", () => {
     expect(v.leyenda.orden).toEqual(["N", "Vy", "Vz", "T", "My", "Mz"]);
     expect(v.leyenda.pesimos).toBeUndefined();
     expect(v.extremos["N+"]!.comb).toBe("W");
-    // 3,7066 desde la fase PB (los pilares de esquina, enrasados con la cara de su viga, sin la plantilla de cara; antes 3,7060)
-    expect(v.extremos["N+"]!.v).toBeCloseTo(3.707, 3);
+    // 3,6909 desde TP (la torsión de los pilares de hormigón ×0,1; antes 3,7066, desde la fase PB, y 3,7060)
+    expect(v.extremos["N+"]!.v).toBeCloseTo(3.691, 3);
     expect(v.extremos["N-"]!.v).toBeLessThan(0);
   });
 });

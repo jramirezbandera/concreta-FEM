@@ -1,0 +1,111 @@
+
+## co1
+edificio-viento: 4 números cambian; mayor cambio de un aprovechamiento 0.0000 (.tramos[2].filas[20].aprovechamiento: 0.0048 -> 0.0048); hojas nuevas 0, quitadas 0
+edificio-cargado-sismo: 143 números cambian; mayor cambio de un aprovechamiento 0.4585 (.tramos[14].filas[26].aprovechamiento: 0.5000 -> 0.9585); hojas nuevas 0, quitadas 78
+  .tramos[1].filas[26].id: torsion-separacion -> torsion-longitudinal
+  .tramos[2].filas[25].estado: warn -> ok
+  .tramos[2].filas[26].id: torsion-separacion -> torsion-longitudinal
+  .tramos[2].filas[26].estado: ok -> warn
+  .tramos[5].filas[26].id: torsion-separacion -> torsion-longitudinal
+  .tramos[7].filas[26].id: torsion-separacion -> torsion-longitudinal
+  .tramos[8].filas[25].estado: warn -> ok
+  .tramos[8].filas[26].id: torsion-separacion -> torsion-longitudinal
+  .tramos[8].filas[26].estado: ok -> warn
+  .tramos[11].filas[26].id: torsion-separacion -> torsion-longitudinal
+  .tramos[14].filas[26].id: torsion-separacion -> torsion-longitudinal
+  .tramos[14].filas[26].estado: ok -> warn
+  … y 10 textos más
+  - .tramos[1].filas[27].id
+  - .tramos[1].filas[27].aprovechamiento
+  - .tramos[1].filas[27].estado
+  - .tramos[1].filas[28].id
+  - .tramos[1].filas[28].aprovechamiento
+  - .tramos[1].filas[28].estado
+vivienda: 376 números cambian; mayor cambio de un aprovechamiento 0.3333 (.tramos[16].filas[18].aprovechamiento: 0.6667 -> 1.0000); hojas nuevas 0, quitadas 1
+  .tramos[16].texto: 4Ø12 + 2Ø12 (caras b) · cØ6/180 (pie y cabeza, /100) -> 4Ø12 · cØ6/180 (pie y cabeza, /100)
+  .tramos[17].texto: 4Ø12 + 2Ø12 (caras b) · cØ6/100 -> 4Ø12 · cØ6/100
+  .tramos[17].filas[15].estado: ok -> warn
+  .tramos[17].filas[26].estado: ok -> warn
+  - .tramos[16].ajuste
+
+## co2
+portico-viento: 68 números cambian; mayor cambio de un aprovechamiento 0.0002 (.vanos[15].filas[4].aprovechamiento: 0.2203 -> 0.2201); hojas nuevas 0, quitadas 0
+portico-cargado-sismo: 166 números cambian; mayor cambio de un aprovechamiento 0.4700 (.vanos[16].filas[2].aprovechamiento: 0.1233 -> 0.5933); hojas nuevas 0, quitadas 0
+  .vanos[6].texto: inf 2Ø16 · sup 2Ø12 (inicio 4Ø12, fin 4Ø12) · cØ6/200 -> inf 4Ø12 · sup 2Ø12 (inicio 4Ø12, fin 4Ø12) · cØ6/200
+  .vanos[6].filas[0].estado: warn -> ok
+  .vanos[6].filas[28].estado: warn -> ok
+  .vanos[15].texto: inf 3Ø20 · sup 4Ø12 (inicio 5Ø16, fin 5Ø16) · cØ6/200 -> inf 2Ø25 · sup 5Ø12 (inicio 6Ø16, fin 6Ø16) · cØ6/200
+  .vanos[15].filas[4].estado: warn -> ok
+  .vanos[15].filas[18].estado: warn -> ok
+  .vanos[15].filas[32].estado: warn -> ok
+  .vanos[16].texto: inf 5Ø16 · sup 5Ø12 (inicio 6Ø16, fin 6Ø16) · cØ6/200 -> inf 2Ø25 · sup 5Ø12 (inicio 6Ø16, fin 6Ø16) · cØ6/200
+vivienda: 521 números cambian; mayor cambio de un aprovechamiento 0.0022 (.vanos[24].filas[29].aprovechamiento: 0.3755 -> 0.3733); hojas nuevas 0, quitadas 0
+
+## co3
+losa-dos-apoyos: igual
+losa-plana-sismo: 20 números cambian; mayor cambio de un aprovechamiento 0.0005 (.losas[0].filas[32].aprovechamiento: 0.0148 -> 0.0153); hojas nuevas 0, quitadas 0
+losa-reticular: 198 números cambian; mayor cambio de un aprovechamiento 0.0000 (.losas[0].filas[115].aprovechamiento: 0.4281 -> 0.4281); hojas nuevas 0, quitadas 0
+vivienda: 385 números cambian; mayor cambio de un aprovechamiento 0.0014 (.losas[1].filas[291].aprovechamiento: 0.5410 -> 0.5424); hojas nuevas 0, quitadas 0
+
+## co4
+losa-bordes: 9 números cambian; mayor cambio de un aprovechamiento 0.0000 (.pilares[0].filas[2].aprovechamiento: 0.7786 -> 0.7786); hojas nuevas 0, quitadas 0
+losa-bordes-7m: 18 números cambian; mayor cambio de un aprovechamiento 0.0000 (.pilares[8].filas[3].aprovechamiento: 1.1779 -> 1.1779); hojas nuevas 0, quitadas 0
+losa-bordes-hueco: 35 números cambian; mayor cambio de un aprovechamiento 0.0000 (.pilares[7].filas[2].aprovechamiento: 0.9651 -> 0.9651); hojas nuevas 0, quitadas 0
+losa-plana-sismo: 16 números cambian; mayor cambio de un aprovechamiento 0.0000 (.pilares[8].filas[2].aprovechamiento: 0.8137 -> 0.8137); hojas nuevas 0, quitadas 0
+reticular-bordes: 27 números cambian; mayor cambio de un aprovechamiento 0.0000 (.pilares[3].filas[2].aprovechamiento: 0.9125 -> 0.9125); hojas nuevas 0, quitadas 0
+vivienda: 48 números cambian; mayor cambio de un aprovechamiento 0.0011 (.pilares[2].filas[2].aprovechamiento: 0.3920 -> 0.3932); hojas nuevas 0, quitadas 0
+
+## li5
+losas: 4516 números cambian; mayor cambio de un aprovechamiento 0.1483 (.dos-aguas-30.filas[191].aprovechamiento: 0.9999 -> 0.8515); hojas nuevas 0, quitadas 0
+  .dos-aguas-30.filas[51].franja: A:X8 -> A:X6
+  .dos-aguas-30.filas[55].franja: A:X8 -> A:X6
+  .dos-aguas-30.filas[62].franja: A:X8 -> A:X6
+  .dos-aguas-30.filas[66].franja: A:X8 -> A:X6
+  .dos-aguas-30-reticular.filas[11].franja: A:X10 -> A:X7
+  .dos-aguas-30-reticular.filas[15].franja: A:X10 -> A:X7
+  .dos-aguas-30-reticular.filas[59].franja: A:X14 -> A:X3
+  .dos-aguas-30-reticular.filas[63].franja: A:X14 -> A:X3
+  .dos-aguas-30-reticular.filas[87].franja: A:X7 -> A:X10
+  .dos-aguas-30-reticular.filas[88].franja: A:X10 -> A:X7
+  .dos-aguas-30-reticular.filas[89].franja: A:X10 -> A:X7
+  .dos-aguas-30-reticular.filas[90].franja: A:X10 -> A:X7
+  … y 8 textos más
+panos: 22 números cambian; mayor cambio de un aprovechamiento 0.0000 (); hojas nuevas 0, quitadas 0
+
+## mu3
+muestrario: 206 números cambian; mayor cambio de un aprovechamiento 0.0015 (.muros[1].filas[115].aprovechamiento: 0.0555 -> 0.0540); hojas nuevas 0, quitadas 0
+nucleo-sismo: 96 números cambian; mayor cambio de un aprovechamiento 0.0003 (.muros[0].filas[106].aprovechamiento: 0.9487 -> 0.9491); hojas nuevas 0, quitadas 0
+
+## mu4
+muro-suelto: igual
+muro-con-pilar: 5 números cambian; mayor cambio de un aprovechamiento 0.0000 (.corridas[0].filas[2].aprovechamiento: 0.1374 -> 0.1374); hojas nuevas 0, quitadas 0
+medianera-uniforme: 4 números cambian; mayor cambio de un aprovechamiento 0.0001 (.corridas[0].filas[1].aprovechamiento: 0.7255 -> 0.7256); hojas nuevas 0, quitadas 0
+medianera-lineal: 3 números cambian; mayor cambio de un aprovechamiento 0.0001 (.corridas[0].filas[1].aprovechamiento: 0.9968 -> 0.9969); hojas nuevas 0, quitadas 0
+medianera-centradoras: 45 números cambian; mayor cambio de un aprovechamiento 0.0001 (.corridas[0].filas[72].aprovechamiento: 0.8731 -> 0.8730); hojas nuevas 0, quitadas 0
+nucleo-comun: igual
+medianera-esquina: 9 números cambian; mayor cambio de un aprovechamiento 0.0011 (.corridas[0].filas[4].aprovechamiento: 0.9959 -> 0.9969); hojas nuevas 0, quitadas 0
+medianera-esquina-lineal: 9 números cambian; mayor cambio de un aprovechamiento 0.0005 (.corridas[0].filas[6].aprovechamiento: 0.3697 -> 0.3702); hojas nuevas 0, quitadas 0
+muestrario: 43 números cambian; mayor cambio de un aprovechamiento 0.0008 (.corridas[1].filas[16].aprovechamiento: 0.7363 -> 0.7354); hojas nuevas 0, quitadas 0
+nucleo-sismo: 34 números cambian; mayor cambio de un aprovechamiento 0.0021 (.corridas[0].filas[37].aprovechamiento: 0.9112 -> 0.9133); hojas nuevas 0, quitadas 0
+
+## co1 y co2, por fila, con el mismo armado
+co1 edificio-viento: armado distinto en 0; mayor subida —; mayor bajada P1/F3 cortante-y 0.0048 -> 0.0048
+co1 edificio-cargado-sismo: armado distinto en 0; mayor subida P1/F2 torsion-longitudinal 0.9104 -> 0.9218; mayor bajada P7/F2 torsion-biela 0.5169 -> 0.4376
+co1 vivienda: armado distinto en 2; mayor subida P4/CUB-S biaxial-check 0.7651 -> 0.7675; mayor bajada P4/CUB-S torsion-cercos 0.6702 -> 0.6509
+co2 portico-viento: armado distinto en 0; mayor subida F1-Y2/0 fin/sup-bending 0.2306 -> 0.2308; mayor bajada F1-Y0/0 inicio/sup-bending 0.2203 -> 0.2201
+co2 portico-cargado-sismo: armado distinto en 3; mayor subida F1-X0/1 fin/inf-bending 0.9747 -> 0.9842; mayor bajada F2-Y1/0 inicio/inf-bending 0.9499 -> 0.9308
+co2 vivienda: armado distinto en 0; mayor subida Z-CUB-S-1/0 inicio/sup-bending 0.1236 -> 0.1256; mayor bajada Z-CUB-S-5/0 fin/sup-bending 0.3755 -> 0.3733
+
+## li5, los axiles de las estaciones (los que pasan del 10 % del mayor)
+dos-aguas-30 traccion: mayor 439.5 kN/m; mayor cambio -0.7 % (A:Y1 s=2.85: 44.1 -> 43.8)
+dos-aguas-30 compresion: mayor 175.9 kN/m; mayor cambio -6.1 % (A:X13 s=0.85: 17.6 -> 16.5)
+dos-aguas-30 cp: mayor 286.2 kN/m; mayor cambio -0.7 % (A:Y1 s=2.85: 28.8 -> 28.6)
+dos-aguas-30: cumple True -> True; refuerzos 10 -> 10
+dos-aguas-30-vigas traccion: mayor 232.3 kN/m; mayor cambio 4.2 % (A:Y1 s=0.85: 23.7 -> 24.7)
+dos-aguas-30-vigas compresion: mayor 142.5 kN/m; mayor cambio 0.4 % (A:X11 s=2.1: 16.9 -> 16.9)
+dos-aguas-30-vigas cp: mayor 152.3 kN/m; mayor cambio 4.2 % (A:Y1 s=0.85: 15.5 -> 16.2)
+dos-aguas-30-vigas: cumple True -> True; refuerzos 3 -> 3
+dos-aguas-30-reticular traccion: mayor 481.2 kN/m; mayor cambio 0.6 % (A:X1 s=2.85: 60.2 -> 60.6)
+dos-aguas-30-reticular compresion: mayor 114.6 kN/m; mayor cambio -9.8 % (A:X1 s=0.6: 32.9 -> 29.7)
+dos-aguas-30-reticular cp: mayor 302.9 kN/m; mayor cambio 0.6 % (A:X1 s=2.85: 37.9 -> 38.1)
+dos-aguas-30-reticular: cumple True -> True; refuerzos 15 -> 15
