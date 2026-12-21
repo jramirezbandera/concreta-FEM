@@ -1,0 +1,517 @@
+=== grada
+periodos: 0.731 0.674 0.560 → 0.734 0.674 0.564
+tramos de pilar: 52; con |T| > 1 kN·m: 52; mayor T: P03/P2 10.5 → 1.1 kN·m
+  N: mayor cambio 0.0 % en P03/P1 (332.6 → 332.5)
+  Vy: mayor cambio 0.5 % en P32/P1#2 (18.8 → 18.9)
+  Vz: mayor cambio 2.0 % en P21/P2 (26.6 → 27.1)
+  T: mayor cambio 89.9 % en P33/P0 (4.1 → 0.4)
+  My: mayor cambio 2.2 % en P21/P2 (59.2 → 60.5)
+  Mz: mayor cambio 0.5 % en P32/P1#2 (64.5 → 64.9)
+reacciones (máximo en ELU de cada componente, F y M):
+  Fx: mayor cambio 1.0 % en P10 (78.4 → 79.2)
+  Fy: mayor cambio 0.4 % en P33 (14.6 → 14.7)
+  Fz: mayor cambio 0.0 % en P03 (354.2 → 354.1)
+  Mx: mayor cambio 0.4 % en P32 (74.2 → 74.5)
+  My: mayor cambio 1.0 % en P10 (141.1 → 142.5)
+  Mz: mayor cambio 89.9 % en P33 (4.1 → 0.4)
+zonas de viga: 165
+  M+: mayor cambio 2.2 % en V12/0/fin (56.9 → 58.1)
+  M−: mayor cambio 7.8 % en V34/0/centro (2.2 → 2.1)
+  V: mayor cambio 1.5 % en V1/0/inicio (138.9 → 141.0)
+  T: mayor cambio 1.6 % en V50/0/inicio (1.3 → 1.3)
+pilares, lo propuesto: {"pilares":16,"tramos":48,"cumplen":46,"noCumplen":2,"sinArmado":2,"llamadas":30000} → {"pilares":16,"tramos":48,"cumplen":46,"noCumplen":2,"sinArmado":2,"llamadas":30000}
+  P00/P0 0.4x0.4 T 10.0→1.0 | base: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/125 (pie y cabeza, /100) aprov 0.96 (torsion-cercos; biela 0.45, cercos 0.96, longitudinal 0.94) | j01 con ese armado: 0.92 (torsion-longitudinal) | j01 propone: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/150 (pie y cabeza, /100)
+  P00/P1 0.4x0.4 T 7.4→0.8 | base: 4Ø25 + 2Ø25 (caras b) + 2Ø25 (caras h) · cØ8/150 (pie y cabeza, /100) aprov 0.96 (torsion-longitudinal; biela 0.34, cercos 0.87, longitudinal 0.96) | j01 con ese armado: 0.93 (torsion-longitudinal) | j01 propone: 4Ø20 + 4Ø20 (caras b) + 4Ø20 (caras h) · cØ8/200 (pie y cabeza, /140)
+  P00/P2 0.4x0.4 T 3.8→0.4 | base: 4Ø20 + 2Ø20 (caras b) + 2Ø20 (caras h) · cØ6/300 (pie y cabeza, /180) aprov 0.94 (biaxial-check) | j01 con ese armado: 0.95 (biaxial-check) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ6/200 (pie y cabeza, /140)
+  P01/P0 0.4x0.4 T 10.0→1.0 | base: sin propuesta aprov — (—) | j01 con ese armado: — (—) | j01 propone: sin propuesta
+  P01/P1 0.4x0.4 T 7.4→0.8 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/150 (pie y cabeza, /100) aprov 1.00 (torsion-longitudinal; biela 0.37, cercos 0.99, longitudinal 1.00) | j01 con ese armado: 0.97 (torsion-longitudinal) | j01 propone: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/150 (pie y cabeza, /100)
+  P03/P1 0.4x0.4 T 4.1→0.4 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/180 (pie y cabeza, /100) aprov 0.94 (biaxial-check) | j01 con ese armado: 0.94 (biaxial-check) | j01 propone: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/300 (pie y cabeza, /100)
+  P03/P2 0.4x0.4 T 10.5→1.1 | base: 4Ø25 + 6Ø25 (caras b) · cØ8/150 (pie y cabeza, /100) aprov 0.95 (torsion-longitudinal; biela 0.36, cercos 0.86, longitudinal 0.95) | j01 con ese armado: 0.92 (torsion-longitudinal) | j01 propone: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/200 (pie y cabeza, /180)
+  P10/P0 0.4x0.4 T 10.0→1.0 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/150 (pie y cabeza, /100) aprov 0.99 (torsion-longitudinal; biela 0.35, cercos 0.94, longitudinal 0.99) | j01 con ese armado: 0.98 (biaxial-check) | j01 propone: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/300 (pie y cabeza, /100)
+  P10/P1 0.4x0.4 T 7.4→0.8 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/150 (pie y cabeza, /100) aprov 0.85 (torsion-longitudinal; biela 0.31, cercos 0.83, longitudinal 0.85) | j01 con ese armado: 0.84 (biaxial-check) | j01 propone: 4Ø20 + 4Ø20 (caras b) + 4Ø20 (caras h) · cØ8/300 (pie y cabeza, /140)
+  P11/P0 0.4x0.4 T 10.0→1.0 | base: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/125 (pie y cabeza, /100) aprov 0.97 (torsion-cercos; biela 0.41, cercos 0.97, longitudinal 0.91) | j01 con ese armado: 0.89 (biaxial-check) | j01 propone: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/150 (pie y cabeza, /100)
+  P11/P1 0.4x0.4 T 7.4→0.8 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/150 (pie y cabeza, /100) aprov 0.89 (torsion-cercos; biela 0.31, cercos 0.89, longitudinal 0.88) | j01 con ese armado: 0.85 (biaxial-check) | j01 propone: 4Ø20 + 4Ø20 (caras b) + 4Ø20 (caras h) · cØ8/300 (pie y cabeza, /140)
+  P13/P0 0.4x0.4 T 4.2→0.4 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.54 (biaxial-check) | j01 con ese armado: 0.54 (biaxial-check) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 4Ø12 (caras h) · cØ6/180 (pie y cabeza, /100)
+  P13/P1 0.4x0.4 T 4.2→0.4 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.50 (biaxial-check) | j01 con ese armado: 0.51 (biaxial-check) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 4Ø12 (caras h) · cØ6/180 (pie y cabeza, /100)
+  P13/P2 0.4x0.4 T 8.3→0.9 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/180 aprov 0.96 (torsion-longitudinal; biela 0.31, cercos 0.94, longitudinal 0.96) | j01 con ese armado: 0.94 (torsion-longitudinal) | j01 propone: 4Ø25 + 2Ø25 (caras b) + 2Ø25 (caras h) · cØ8/200 (pie y cabeza, /180)
+  P20/P0 0.4x0.4 T 10.0→1.0 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/150 (pie y cabeza, /100) aprov 0.99 (torsion-longitudinal; biela 0.35, cercos 0.94, longitudinal 0.99) | j01 con ese armado: 0.98 (biaxial-check) | j01 propone: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/300 (pie y cabeza, /100)
+  P20/P1 0.4x0.4 T 7.4→0.8 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/150 (pie y cabeza, /100) aprov 0.85 (torsion-longitudinal; biela 0.31, cercos 0.83, longitudinal 0.85) | j01 con ese armado: 0.84 (biaxial-check) | j01 propone: 4Ø20 + 4Ø20 (caras b) + 4Ø20 (caras h) · cØ8/300 (pie y cabeza, /140)
+  P21/P0 0.4x0.4 T 10.0→1.0 | base: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/125 (pie y cabeza, /100) aprov 0.97 (torsion-cercos; biela 0.41, cercos 0.97, longitudinal 0.91) | j01 con ese armado: 0.89 (biaxial-check) | j01 propone: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/300 (pie y cabeza, /100)
+  P21/P1 0.4x0.4 T 7.4→0.8 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/150 (pie y cabeza, /100) aprov 0.89 (torsion-cercos; biela 0.31, cercos 0.89, longitudinal 0.88) | j01 con ese armado: 0.85 (biaxial-check) | j01 propone: 4Ø20 + 4Ø20 (caras b) + 4Ø20 (caras h) · cØ8/300 (pie y cabeza, /140)
+  P23/P0 0.4x0.4 T 4.2→0.4 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.54 (biaxial-check) | j01 con ese armado: 0.54 (biaxial-check) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 4Ø12 (caras h) · cØ6/180 (pie y cabeza, /100)
+  P23/P1 0.4x0.4 T 4.2→0.4 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.50 (biaxial-check) | j01 con ese armado: 0.51 (biaxial-check) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 4Ø12 (caras h) · cØ6/180 (pie y cabeza, /100)
+  P23/P2 0.4x0.4 T 8.3→0.9 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/180 aprov 0.96 (torsion-longitudinal; biela 0.31, cercos 0.94, longitudinal 0.96) | j01 con ese armado: 0.94 (torsion-longitudinal) | j01 propone: 4Ø25 + 2Ø25 (caras b) + 2Ø25 (caras h) · cØ8/200 (pie y cabeza, /180)
+  P30/P0 0.4x0.4 T 10.0→1.0 | base: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/125 (pie y cabeza, /100) aprov 0.96 (torsion-cercos; biela 0.45, cercos 0.96, longitudinal 0.94) | j01 con ese armado: 0.92 (torsion-longitudinal) | j01 propone: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/150 (pie y cabeza, /100)
+  P30/P1 0.4x0.4 T 7.4→0.8 | base: 4Ø25 + 2Ø25 (caras b) + 2Ø25 (caras h) · cØ8/150 (pie y cabeza, /100) aprov 0.96 (torsion-longitudinal; biela 0.34, cercos 0.87, longitudinal 0.96) | j01 con ese armado: 0.93 (torsion-longitudinal) | j01 propone: 4Ø20 + 4Ø20 (caras b) + 4Ø20 (caras h) · cØ8/200 (pie y cabeza, /140)
+  P30/P2 0.4x0.4 T 3.8→0.4 | base: 4Ø20 + 2Ø20 (caras b) + 2Ø20 (caras h) · cØ6/300 (pie y cabeza, /180) aprov 0.94 (biaxial-check) | j01 con ese armado: 0.95 (biaxial-check) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ6/200 (pie y cabeza, /140)
+  P31/P0 0.4x0.4 T 10.0→1.0 | base: sin propuesta aprov — (—) | j01 con ese armado: — (—) | j01 propone: sin propuesta
+  P31/P1 0.4x0.4 T 7.4→0.8 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/150 (pie y cabeza, /100) aprov 1.00 (torsion-longitudinal; biela 0.37, cercos 0.99, longitudinal 1.00) | j01 con ese armado: 0.97 (torsion-longitudinal) | j01 propone: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/150 (pie y cabeza, /100)
+  P33/P1 0.4x0.4 T 4.1→0.4 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/180 (pie y cabeza, /100) aprov 0.94 (biaxial-check) | j01 con ese armado: 0.94 (biaxial-check) | j01 propone: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/300 (pie y cabeza, /100)
+  P33/P2 0.4x0.4 T 10.5→1.1 | base: 4Ø25 + 6Ø25 (caras b) · cØ8/150 (pie y cabeza, /100) aprov 0.95 (torsion-longitudinal; biela 0.36, cercos 0.86, longitudinal 0.95) | j01 con ese armado: 0.92 (torsion-longitudinal) | j01 propone: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/200 (pie y cabeza, /180)
+tramos con la torsión armada (filas de cercos de torsión): base 18, j01 con el mismo armado 12; el armado propuesto cambia en 26; con el mismo armado, el aprovechamiento baja en 20
+vigas, lo propuesto: {"vigas":55,"vanos":55,"cumplen":44,"noCumplen":11,"sinArmado":0,"llamadas":222} → {"vigas":55,"vanos":55,"cumplen":44,"noCumplen":11,"sinArmado":0,"llamadas":222}; armado distinto en 6 vanos
+--- cortante solo frente a cercos con torsión
+P00/P0     cortante solo 0.80 | cercos con torsi�n: J entera 0.96, J x0,1 0.83 | aprov. del tramo 0.96 -> 0.92
+P00/P1     cortante solo 0.73 | cercos con torsi�n: J entera 0.87, J x0,1 0.75 | aprov. del tramo 0.96 -> 0.93
+P01/P1     cortante solo 0.85 | cercos con torsi�n: J entera 0.99, J x0,1 0.87 | aprov. del tramo 1.00 -> 0.97
+P03/P2     cortante solo 0.66 | cercos con torsi�n: J entera 0.86, J x0,1 0.69 | aprov. del tramo 0.95 -> 0.92
+P10/P0     cortante solo 0.83 | cercos con torsi�n: J entera 0.94, J x0,1 0.82 | aprov. del tramo 0.99 -> 0.98
+P10/P1     cortante solo 0.72 | cercos con torsi�n: J entera 0.83, J x0,1 no se arma | aprov. del tramo 0.85 -> 0.84
+P11/P0     cortante solo 0.81 | cercos con torsi�n: J entera 0.97, J x0,1 no se arma | aprov. del tramo 0.97 -> 0.89
+P11/P1     cortante solo 0.75 | cercos con torsi�n: J entera 0.89, J x0,1 no se arma | aprov. del tramo 0.89 -> 0.85
+P13/P2     cortante solo 0.75 | cercos con torsi�n: J entera 0.94, J x0,1 0.77 | aprov. del tramo 0.96 -> 0.94
+P20/P0     cortante solo 0.83 | cercos con torsi�n: J entera 0.94, J x0,1 0.82 | aprov. del tramo 0.99 -> 0.98
+P20/P1     cortante solo 0.72 | cercos con torsi�n: J entera 0.83, J x0,1 no se arma | aprov. del tramo 0.85 -> 0.84
+P21/P0     cortante solo 0.81 | cercos con torsi�n: J entera 0.97, J x0,1 no se arma | aprov. del tramo 0.97 -> 0.89
+P21/P1     cortante solo 0.75 | cercos con torsi�n: J entera 0.89, J x0,1 no se arma | aprov. del tramo 0.89 -> 0.85
+P23/P2     cortante solo 0.75 | cercos con torsi�n: J entera 0.94, J x0,1 0.77 | aprov. del tramo 0.96 -> 0.94
+P30/P0     cortante solo 0.80 | cercos con torsi�n: J entera 0.96, J x0,1 0.83 | aprov. del tramo 0.96 -> 0.92
+P30/P1     cortante solo 0.73 | cercos con torsi�n: J entera 0.87, J x0,1 0.75 | aprov. del tramo 0.96 -> 0.93
+P31/P1     cortante solo 0.85 | cercos con torsi�n: J entera 0.99, J x0,1 0.87 | aprov. del tramo 1.00 -> 0.97
+P33/P2     cortante solo 0.66 | cercos con torsi�n: J entera 0.86, J x0,1 0.69 | aprov. del tramo 0.95 -> 0.92
+18 tramos con la torsi�n armada en la base
+=== gsv
+periodos: 0.736 0.705 0.568 → 0.739 0.705 0.572
+tramos de pilar: 52; con |T| > 1 kN·m: 52; mayor T: P33/P2 11.1 → 1.2 kN·m
+  N: mayor cambio 0.0 % en P03/P1 (328.1 → 328.0)
+  Vy: mayor cambio 0.5 % en P32/P2 (17.6 → 17.7)
+  Vz: mayor cambio 2.3 % en P21/P2 (27.3 → 27.9)
+  T: mayor cambio 89.9 % en P03/P0 (4.3 → 0.4)
+  My: mayor cambio 2.3 % en P21/P2 (60.8 → 62.2)
+  Mz: mayor cambio 0.5 % en P32/P2 (36.9 → 37.1)
+reacciones (máximo en ELU de cada componente, F y M):
+  Fx: mayor cambio 1.3 % en P10 (80.3 → 81.3)
+  Fy: mayor cambio 0.4 % en P02 (20.4 → 20.5)
+  Fz: mayor cambio 0.0 % en P03 (349.7 → 349.6)
+  Mx: mayor cambio 0.4 % en P32 (60.9 → 61.1)
+  My: mayor cambio 1.3 % en P10 (144.3 → 146.2)
+  Mz: mayor cambio 89.9 % en P03 (4.3 → 0.4)
+zonas de viga: 141
+  M+: mayor cambio 2.7 % en V12/0/fin (59.6 → 61.2)
+  M−: mayor cambio 11.0 % en V26/0/centro (1.9 → 1.7)
+  V: mayor cambio 1.6 % en V1/0/inicio (142.7 → 145.0)
+  T: mayor cambio 1.9 % en V42/0/inicio (1.3 → 1.3)
+pilares, lo propuesto: {"pilares":16,"tramos":48,"cumplen":46,"noCumplen":2,"sinArmado":2,"llamadas":30000} → {"pilares":16,"tramos":48,"cumplen":46,"noCumplen":2,"sinArmado":2,"llamadas":30000}
+  P00/P0 0.4x0.4 T 10.3→1.0 | base: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/100 aprov 0.99 (torsion-longitudinal; biela 0.47, cercos 0.81, longitudinal 0.99) | j01 con ese armado: 0.97 (torsion-longitudinal) | j01 propone: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/125 (pie y cabeza, /100)
+  P00/P1 0.4x0.4 T 7.5→0.8 | base: 4Ø25 + 2Ø25 (caras b) + 2Ø25 (caras h) · cØ8/150 (pie y cabeza, /100) aprov 0.97 (torsion-longitudinal; biela 0.34, cercos 0.89, longitudinal 0.97) | j01 con ese armado: 0.94 (torsion-longitudinal) | j01 propone: 4Ø20 + 2Ø20 (caras b) + 6Ø20 (caras h) · cØ8/180 (pie y cabeza, /140)
+  P00/P2 0.4x0.4 T 3.7→0.4 | base: 4Ø20 + 2Ø20 (caras b) + 2Ø20 (caras h) · cØ8/300 (pie y cabeza, /180) aprov 0.96 (biaxial-check; biela 0.19, cercos 0.59, longitudinal 0.53) | j01 con ese armado: 0.97 (biaxial-check) | j01 propone: 4Ø16 + 4Ø16 (caras b) + 4Ø16 (caras h) · cØ6/200 (pie y cabeza, /140)
+  P01/P0 0.4x0.4 T 10.3→1.0 | base: sin propuesta aprov — (—) | j01 con ese armado: — (—) | j01 propone: sin propuesta
+  P01/P1 0.4x0.4 T 7.5→0.8 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/150 (pie y cabeza, /100) aprov 0.96 (torsion-longitudinal; biela 0.36, cercos 0.95, longitudinal 0.96) | j01 con ese armado: 0.94 (torsion-longitudinal) | j01 propone: 4Ø25 + 2Ø25 (caras b) + 2Ø25 (caras h) · cØ8/180
+  P02/P2 0.3x0.5 T 6.4→0.7 | base: 4Ø12 + 2Ø12 (caras b) + 2Ø12 (caras h) · cØ6/180 (pie y cabeza, /100) aprov 1.00 (biaxial-check) | j01 con ese armado: 1.00 (biaxial-check) | j01 propone: 4Ø12 + 6Ø12 (caras b) · cØ6/180 (pie y cabeza, /100)
+  P03/P0 0.4x0.4 T 4.3→0.4 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.48 (biaxial-check) | j01 con ese armado: 0.48 (biaxial-check) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ6/200 (pie y cabeza, /100)
+  P03/P1 0.4x0.4 T 4.3→0.4 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.46 (biaxial-check) | j01 con ese armado: 0.46 (biaxial-check) | j01 propone: 4Ø25 + 4Ø25 (caras b) · cØ8/300 (pie y cabeza, /140)
+  P03/P2 0.4x0.4 T 11.1→1.2 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/180 aprov 0.99 (torsion-cercos; biela 0.35, cercos 0.99, longitudinal 0.93) | j01 con ese armado: 0.89 (torsion-longitudinal) | j01 propone: 4Ø25 + 4Ø25 (caras b) · cØ8/200 (pie y cabeza, /180)
+  P10/P0 0.4x0.4 T 10.3→1.0 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/150 (pie y cabeza, /100) aprov 0.98 (torsion-cercos; biela 0.36, cercos 0.98, longitudinal 0.92) | j01 con ese armado: 0.92 (torsion-longitudinal) | j01 propone: 4Ø20 + 4Ø20 (caras b) + 6Ø20 (caras h) · cØ8/150 (pie y cabeza, /100)
+  P10/P1 0.4x0.4 T 7.5→0.8 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/150 (pie y cabeza, /100) aprov 0.87 (torsion-longitudinal; biela 0.32, cercos 0.86, longitudinal 0.87) | j01 con ese armado: 0.86 (biaxial-check) | j01 propone: 4Ø20 + 4Ø20 (caras b) + 4Ø20 (caras h) · cØ8/300 (pie y cabeza, /140)
+  P11/P0 0.4x0.4 T 10.3→1.0 | base: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/125 (pie y cabeza, /100) aprov 0.97 (torsion-cercos; biela 0.41, cercos 0.97, longitudinal 0.91) | j01 con ese armado: 0.89 (biaxial-check) | j01 propone: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/300 (pie y cabeza, /100)
+  P11/P1 0.4x0.4 T 7.5→0.8 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/150 (pie y cabeza, /100) aprov 0.86 (torsion-cercos; biela 0.31, cercos 0.86, longitudinal 0.86) | j01 con ese armado: 0.83 (biaxial-check) | j01 propone: 4Ø20 + 4Ø20 (caras b) + 4Ø20 (caras h) · cØ8/300 (pie y cabeza, /140)
+  P11/P2 0.4x0.4 T 3.7→0.4 | base: 4Ø16 + 2Ø16 (caras b) · cØ6/200 (pie y cabeza, /140) aprov 0.99 (biaxial-check) | j01 con ese armado: 1.00 (biaxial-check) | j01 propone: 4Ø20 · cØ6/300 (pie y cabeza, /180)
+  P13/P0 0.4x0.4 T 4.4→0.4 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.50 (biaxial-check) | j01 con ese armado: 0.50 (biaxial-check) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 4Ø12 (caras h) · cØ6/180 (pie y cabeza, /100)
+  P13/P1 0.4x0.4 T 4.4→0.4 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.51 (biaxial-check) | j01 con ese armado: 0.51 (biaxial-check) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 4Ø12 (caras h) · cØ6/180 (pie y cabeza, /100)
+  P13/P2 0.4x0.4 T 8.9→0.9 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/180 aprov 0.95 (torsion-longitudinal; biela 0.32, cercos 0.94, longitudinal 0.95) | j01 con ese armado: 0.91 (torsion-longitudinal) | j01 propone: 4Ø25 + 2Ø25 (caras b) + 2Ø25 (caras h) · cØ8/200 (pie y cabeza, /180)
+  P20/P0 0.4x0.4 T 10.3→1.0 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/150 (pie y cabeza, /100) aprov 0.98 (torsion-cercos; biela 0.36, cercos 0.98, longitudinal 0.92) | j01 con ese armado: 0.92 (torsion-longitudinal) | j01 propone: 4Ø20 + 4Ø20 (caras b) + 6Ø20 (caras h) · cØ8/150 (pie y cabeza, /100)
+  P20/P1 0.4x0.4 T 7.5→0.8 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/150 (pie y cabeza, /100) aprov 0.87 (torsion-longitudinal; biela 0.32, cercos 0.86, longitudinal 0.87) | j01 con ese armado: 0.86 (biaxial-check) | j01 propone: 4Ø20 + 4Ø20 (caras b) + 4Ø20 (caras h) · cØ8/300 (pie y cabeza, /140)
+  P21/P0 0.4x0.4 T 10.3→1.0 | base: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/125 (pie y cabeza, /100) aprov 0.97 (torsion-cercos; biela 0.41, cercos 0.97, longitudinal 0.91) | j01 con ese armado: 0.89 (biaxial-check) | j01 propone: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/300 (pie y cabeza, /100)
+  P21/P1 0.4x0.4 T 7.5→0.8 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/150 (pie y cabeza, /100) aprov 0.86 (torsion-cercos; biela 0.31, cercos 0.86, longitudinal 0.86) | j01 con ese armado: 0.83 (biaxial-check) | j01 propone: 4Ø20 + 4Ø20 (caras b) + 4Ø20 (caras h) · cØ8/300 (pie y cabeza, /140)
+  P21/P2 0.4x0.4 T 3.7→0.4 | base: 4Ø16 + 2Ø16 (caras b) · cØ6/200 (pie y cabeza, /140) aprov 0.99 (biaxial-check) | j01 con ese armado: 1.00 (biaxial-check) | j01 propone: 4Ø20 · cØ6/300 (pie y cabeza, /180)
+  P23/P0 0.4x0.4 T 4.4→0.4 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.50 (biaxial-check) | j01 con ese armado: 0.50 (biaxial-check) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 4Ø12 (caras h) · cØ6/180 (pie y cabeza, /100)
+  P23/P1 0.4x0.4 T 4.4→0.4 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.51 (biaxial-check) | j01 con ese armado: 0.51 (biaxial-check) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 4Ø12 (caras h) · cØ6/180 (pie y cabeza, /100)
+  P23/P2 0.4x0.4 T 8.9→0.9 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/180 aprov 0.95 (torsion-longitudinal; biela 0.32, cercos 0.94, longitudinal 0.95) | j01 con ese armado: 0.91 (torsion-longitudinal) | j01 propone: 4Ø25 + 2Ø25 (caras b) + 2Ø25 (caras h) · cØ8/200 (pie y cabeza, /180)
+  P30/P0 0.4x0.4 T 10.3→1.0 | base: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/100 aprov 0.99 (torsion-longitudinal; biela 0.47, cercos 0.81, longitudinal 0.99) | j01 con ese armado: 0.97 (torsion-longitudinal) | j01 propone: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/125 (pie y cabeza, /100)
+  P30/P1 0.4x0.4 T 7.5→0.8 | base: 4Ø25 + 2Ø25 (caras b) + 2Ø25 (caras h) · cØ8/150 (pie y cabeza, /100) aprov 0.97 (torsion-longitudinal; biela 0.34, cercos 0.89, longitudinal 0.97) | j01 con ese armado: 0.94 (torsion-longitudinal) | j01 propone: 4Ø20 + 2Ø20 (caras b) + 6Ø20 (caras h) · cØ8/180 (pie y cabeza, /140)
+  P30/P2 0.4x0.4 T 3.7→0.4 | base: 4Ø20 + 2Ø20 (caras b) + 2Ø20 (caras h) · cØ8/300 (pie y cabeza, /180) aprov 0.96 (biaxial-check; biela 0.19, cercos 0.59, longitudinal 0.53) | j01 con ese armado: 0.97 (biaxial-check) | j01 propone: 4Ø16 + 4Ø16 (caras b) + 4Ø16 (caras h) · cØ6/200 (pie y cabeza, /140)
+  P31/P0 0.4x0.4 T 10.3→1.0 | base: sin propuesta aprov — (—) | j01 con ese armado: — (—) | j01 propone: sin propuesta
+  P31/P1 0.4x0.4 T 7.5→0.8 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/150 (pie y cabeza, /100) aprov 0.96 (torsion-longitudinal; biela 0.36, cercos 0.95, longitudinal 0.96) | j01 con ese armado: 0.94 (torsion-longitudinal) | j01 propone: 4Ø25 + 2Ø25 (caras b) + 2Ø25 (caras h) · cØ8/180
+  P32/P2 0.3x0.5 T 6.4→0.7 | base: 4Ø12 + 2Ø12 (caras b) + 2Ø12 (caras h) · cØ6/180 (pie y cabeza, /100) aprov 1.00 (biaxial-check) | j01 con ese armado: 1.00 (biaxial-check) | j01 propone: 4Ø12 + 6Ø12 (caras b) · cØ6/180 (pie y cabeza, /100)
+  P33/P0 0.4x0.4 T 4.3→0.4 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.48 (biaxial-check) | j01 con ese armado: 0.48 (biaxial-check) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ6/200 (pie y cabeza, /100)
+  P33/P1 0.4x0.4 T 4.3→0.4 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.46 (biaxial-check) | j01 con ese armado: 0.46 (biaxial-check) | j01 propone: 4Ø25 + 4Ø25 (caras b) · cØ8/300 (pie y cabeza, /140)
+  P33/P2 0.4x0.4 T 11.1→1.2 | base: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/180 aprov 0.99 (torsion-cercos; biela 0.35, cercos 0.99, longitudinal 0.93) | j01 con ese armado: 0.89 (torsion-longitudinal) | j01 propone: 4Ø25 + 4Ø25 (caras b) · cØ8/200 (pie y cabeza, /180)
+tramos con la torsión armada (filas de cercos de torsión): base 20, j01 con el mismo armado 12; el armado propuesto cambia en 32; con el mismo armado, el aprovechamiento baja en 22
+vigas, lo propuesto: {"vigas":47,"vanos":47,"cumplen":44,"noCumplen":3,"sinArmado":0,"llamadas":180} → {"vigas":47,"vanos":47,"cumplen":44,"noCumplen":3,"sinArmado":0,"llamadas":180}; armado distinto en 4 vanos
+--- cortante solo frente a cercos con torsión
+P00/P0     cortante solo 0.68 | cercos con torsi�n: J entera 0.81, J x0,1 0.70 | aprov. del tramo 0.99 -> 0.97
+P00/P1     cortante solo 0.74 | cercos con torsi�n: J entera 0.89, J x0,1 0.77 | aprov. del tramo 0.97 -> 0.94
+P00/P2     cortante solo 0.83 | cercos con torsi�n: J entera 0.59, J x0,1 no se arma | aprov. del tramo 0.96 -> 0.97
+P01/P1     cortante solo 0.80 | cercos con torsi�n: J entera 0.95, J x0,1 0.82 | aprov. del tramo 0.96 -> 0.94
+P03/P2     cortante solo 0.74 | cercos con torsi�n: J entera 0.99, J x0,1 0.77 | aprov. del tramo 0.99 -> 0.89
+P10/P0     cortante solo 0.87 | cercos con torsi�n: J entera 0.98, J x0,1 0.88 | aprov. del tramo 0.98 -> 0.92
+P10/P1     cortante solo 0.74 | cercos con torsi�n: J entera 0.86, J x0,1 no se arma | aprov. del tramo 0.87 -> 0.86
+P11/P0     cortante solo 0.80 | cercos con torsi�n: J entera 0.97, J x0,1 no se arma | aprov. del tramo 0.97 -> 0.89
+P11/P1     cortante solo 0.72 | cercos con torsi�n: J entera 0.86, J x0,1 no se arma | aprov. del tramo 0.86 -> 0.83
+P13/P2     cortante solo 0.74 | cercos con torsi�n: J entera 0.94, J x0,1 0.76 | aprov. del tramo 0.95 -> 0.91
+P20/P0     cortante solo 0.87 | cercos con torsi�n: J entera 0.98, J x0,1 0.88 | aprov. del tramo 0.98 -> 0.92
+P20/P1     cortante solo 0.74 | cercos con torsi�n: J entera 0.86, J x0,1 no se arma | aprov. del tramo 0.87 -> 0.86
+P21/P0     cortante solo 0.80 | cercos con torsi�n: J entera 0.97, J x0,1 no se arma | aprov. del tramo 0.97 -> 0.89
+P21/P1     cortante solo 0.72 | cercos con torsi�n: J entera 0.86, J x0,1 no se arma | aprov. del tramo 0.86 -> 0.83
+P23/P2     cortante solo 0.74 | cercos con torsi�n: J entera 0.94, J x0,1 0.76 | aprov. del tramo 0.95 -> 0.91
+P30/P0     cortante solo 0.68 | cercos con torsi�n: J entera 0.81, J x0,1 0.70 | aprov. del tramo 0.99 -> 0.97
+P30/P1     cortante solo 0.74 | cercos con torsi�n: J entera 0.89, J x0,1 0.77 | aprov. del tramo 0.97 -> 0.94
+P30/P2     cortante solo 0.83 | cercos con torsi�n: J entera 0.59, J x0,1 no se arma | aprov. del tramo 0.96 -> 0.97
+P31/P1     cortante solo 0.80 | cercos con torsi�n: J entera 0.95, J x0,1 0.82 | aprov. del tramo 0.96 -> 0.94
+P33/P2     cortante solo 0.74 | cercos con torsi�n: J entera 0.99, J x0,1 0.77 | aprov. del tramo 0.99 -> 0.89
+20 tramos con la torsi�n armada en la base
+=== muestrario
+periodos: 0.305 0.132 0.096 → 0.306 0.132 0.097
+tramos de pilar: 26; con |T| > 1 kN·m: 24; mayor T: P1/CUB 6.6 → 0.7 kN·m
+  N: mayor cambio 0.1 % en P4/PL1 (187.4 → 187.7)
+  Vy: mayor cambio 1.1 % en P5/CUB (61.4 → 62.1)
+  Vz: mayor cambio 1.0 % en P10/CUB (50.1 → 50.6)
+  T: mayor cambio 89.9 % en P6/PL1 (1.7 → 0.2)
+  My: mayor cambio 1.1 % en P11/CUB (74.6 → 75.4)
+  Mz: mayor cambio 1.2 % en P5/CUB (97.0 → 98.1)
+reacciones (máximo en ELU de cada componente, F y M):
+  Fx: mayor cambio 0.3 % en P6 (4.0 → 4.0)
+  Fy: mayor cambio 0.8 % en P6 (2.8 → 2.9)
+  Fz: mayor cambio 0.0 % en P6 (1304.2 → 1304.2)
+  Mx: mayor cambio 0.7 % en P6 (3.2 → 3.2)
+  My: mayor cambio 0.3 % en P6 (4.4 → 4.4)
+  Mz: mayor cambio 90.0 % en P6 (0.0 → 0.0)
+zonas de viga: 87
+  M+: mayor cambio 1.6 % en V4/2/inicio (29.2 → 29.7)
+  M−: mayor cambio 1.2 % en V2/0/centro (1.3 → 1.3)
+  V: mayor cambio 0.8 % en V3/0/inicio (26.0 → 26.2)
+  T: mayor cambio 1.0 % en V9/0/inicio (3.3 → 3.3)
+pilares, lo propuesto: {"pilares":12,"tramos":26,"cumplen":26,"noCumplen":0,"sinArmado":0,"llamadas":32458} → {"pilares":12,"tramos":26,"cumplen":26,"noCumplen":0,"sinArmado":0,"llamadas":32466}
+  P1/PL1 0.4x0.4 T 5.6→0.6 | base: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100) aprov 1.00 (torsion-separacion; biela 0.23, cercos 0.78, longitudinal 0.68) | j01 con ese armado: 0.66 (cortante-esviado) | j01 propone: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/300 (pie y cabeza, /100)
+  P1/CUB 0.4x0.4 T 6.6→0.7 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/150 (pie y cabeza, /100) aprov 0.85 (torsion-cercos; biela 0.21, cercos 0.85, longitudinal 0.84) | j01 con ese armado: 0.78 (biaxial-check) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/180 (pie y cabeza, /100)
+  P5/PL1 0.4x0.4 T 5.6→0.6 | base: 4Ø20 + 4Ø20 (caras b) + 4Ø20 (caras h) · cØ8/180 (pie y cabeza, /140) aprov 0.93 (torsion-cercos; biela 0.28, cercos 0.93, longitudinal 0.76) | j01 con ese armado: 0.84 (torsion-cercos) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100)
+  P5/CUB 0.4x0.4 T 6.6→0.7 | base: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ8/200 (pie y cabeza, /140) aprov 1.00 (torsion-separacion; biela 0.27, cercos 0.93, longitudinal 0.96) | j01 con ese armado: 0.92 (torsion-longitudinal) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ6/140
+  P9/PL1 0.4x0.4 T 5.6→0.6 | base: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/180 (pie y cabeza, /140) aprov 0.92 (torsion-cercos; biela 0.29, cercos 0.92, longitudinal 0.58) | j01 con ese armado: 0.83 (torsion-cercos) | j01 propone: 4Ø25 + 2Ø25 (caras b) · cØ8/200 (pie y cabeza, /180)
+  P9/CUB 0.4x0.4 T 6.6→0.7 | base: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ8/200 (pie y cabeza, /140) aprov 1.00 (torsion-separacion; biela 0.25, cercos 0.82, longitudinal 0.84) | j01 con ese armado: 0.80 (torsion-longitudinal) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/150 (pie y cabeza, /100)
+  P10/PL1 0.4x0.4 T 5.6→0.6 | base: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100) aprov 1.00 (torsion-separacion; biela 0.27, cercos 0.96, longitudinal 0.78) | j01 con ese armado: 0.83 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100)
+  P10/CUB 0.4x0.4 T 6.6→0.7 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/150 (pie y cabeza, /100) aprov 0.92 (torsion-cercos; biela 0.22, cercos 0.92, longitudinal 0.91) | j01 con ese armado: 0.84 (biaxial-check) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/180 (pie y cabeza, /100)
+  P11/PL1 0.4x0.4 T 5.6→0.6 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/125 (pie y cabeza, /100) aprov 0.95 (torsion-longitudinal; biela 0.24, cercos 0.92, longitudinal 0.95) | j01 con ese armado: 0.91 (biaxial-check) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 4Ø12 (caras h) · cØ6/180 (pie y cabeza, /100)
+  P11/CUB 0.4x0.4 T 6.6→0.7 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/150 (pie y cabeza, /100) aprov 0.88 (torsion-cercos; biela 0.21, cercos 0.88, longitudinal 0.83) | j01 con ese armado: 0.77 (biaxial-check) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 2Ø12 (caras h) · cØ6/180 (pie y cabeza, /100)
+  P12/PL1 0.4x0.4 T 5.6→0.6 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/150 (pie y cabeza, /100) aprov 0.99 (torsion-cercos; biela 0.22, cercos 0.99, longitudinal 0.96) | j01 con ese armado: 0.91 (biaxial-check) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 4Ø12 (caras h) · cØ6/180 (pie y cabeza, /100)
+  P12/CUB 0.4x0.4 T 6.6→0.7 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/150 (pie y cabeza, /100) aprov 0.90 (torsion-cercos; biela 0.22, cercos 0.90, longitudinal 0.86) | j01 con ese armado: 0.78 (biaxial-check) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 2Ø12 (caras h) · cØ6/180 (pie y cabeza, /100)
+tramos con la torsión armada (filas de cercos de torsión): base 12, j01 con el mismo armado 4; el armado propuesto cambia en 11; con el mismo armado, el aprovechamiento baja en 12
+vigas, lo propuesto: {"vigas":15,"vanos":29,"cumplen":29,"noCumplen":0,"sinArmado":0,"llamadas":108} → {"vigas":15,"vanos":29,"cumplen":29,"noCumplen":0,"sinArmado":0,"llamadas":108}; armado distinto en 2 vanos
+--- cortante solo frente a cercos con torsión
+P1/PL1     cortante solo 0.66 | cercos con torsi�n: J entera 0.78, J x0,1 no se arma | aprov. del tramo 1.00 -> 0.66
+P1/CUB     cortante solo 0.66 | cercos con torsi�n: J entera 0.85, J x0,1 no se arma | aprov. del tramo 0.85 -> 0.78
+P5/PL1     cortante solo 0.83 | cercos con torsi�n: J entera 0.93, J x0,1 0.84 | aprov. del tramo 0.93 -> 0.84
+P5/CUB     cortante solo 0.79 | cercos con torsi�n: J entera 0.93, J x0,1 0.81 | aprov. del tramo 1.00 -> 0.92
+P9/PL1     cortante solo 0.82 | cercos con torsi�n: J entera 0.92, J x0,1 0.83 | aprov. del tramo 0.92 -> 0.83
+P9/CUB     cortante solo 0.66 | cercos con torsi�n: J entera 0.82, J x0,1 0.68 | aprov. del tramo 1.00 -> 0.80
+P10/PL1    cortante solo 0.82 | cercos con torsi�n: J entera 0.96, J x0,1 no se arma | aprov. del tramo 1.00 -> 0.83
+P10/CUB    cortante solo 0.70 | cercos con torsi�n: J entera 0.92, J x0,1 no se arma | aprov. del tramo 0.92 -> 0.84
+P11/PL1    cortante solo 0.76 | cercos con torsi�n: J entera 0.92, J x0,1 no se arma | aprov. del tramo 0.95 -> 0.91
+P11/CUB    cortante solo 0.67 | cercos con torsi�n: J entera 0.88, J x0,1 no se arma | aprov. del tramo 0.88 -> 0.77
+P12/PL1    cortante solo 0.80 | cercos con torsi�n: J entera 0.99, J x0,1 no se arma | aprov. del tramo 0.99 -> 0.91
+P12/CUB    cortante solo 0.68 | cercos con torsi�n: J entera 0.90, J x0,1 no se arma | aprov. del tramo 0.90 -> 0.78
+12 tramos con la torsi�n armada en la base
+=== vivienda
+periodos: 0.332 0.316 0.266 → 0.333 0.316 0.268
+tramos de pilar: 36; con |T| > 1 kN·m: 6; mayor T: P19/CUB-S 2.4 → 0.7 kN·m
+  N: mayor cambio 0.0 % en P21/CUB (31.3 → 31.3)
+  Vy: mayor cambio 1.9 % en P7/CUB (9.8 → 10.0)
+  Vz: mayor cambio 2.6 % en P15/CUB-S (22.0 → 22.6)
+  T: mayor cambio 89.8 % en P4/CUB-S (1.7 → 0.2)
+  My: mayor cambio 0.4 % en P23/CUB (22.8 → 22.9)
+  Mz: mayor cambio 8.5 % en P20/CUB (9.5 → 8.7)
+reacciones (máximo en ELU de cada componente, F y M):
+  Fx: mayor cambio 0.4 % en P15 (13.4 → 13.3)
+  Fy: mayor cambio 8.8 % en P20 (2.3 → 2.1)
+  Fz: mayor cambio 0.0 % en P21 (31.3 → 31.3)
+  Mx: mayor cambio 8.5 % en P20 (9.5 → 8.7)
+  My: mayor cambio 0.4 % en P23 (22.8 → 22.9)
+  Mz: mayor cambio 89.8 % en P5 (1.6 → 0.2)
+zonas de viga: 90
+  M+: mayor cambio 3.1 % en Z-CUB-S-6/1/inicio (1.4 → 1.4)
+  M−: mayor cambio 0.9 % en Z-CUB-2/3/centro (0.8 → 0.8)
+  V: mayor cambio 0.9 % en Z-CUB-6/0/inicio (37.0 → 37.3)
+  T: mayor cambio 8.6 % en VPG-1/0/inicio (0.4 → 0.3)
+pilares, lo propuesto: {"pilares":23,"tramos":36,"cumplen":36,"noCumplen":0,"sinArmado":0,"llamadas":14428} → {"pilares":23,"tramos":36,"cumplen":36,"noCumplen":0,"sinArmado":0,"llamadas":14428}
+  P4/CUB-S 0.3x0.3 T 1.7→0.2 | base: 4Ø12 + 2Ø12 (caras b) · cØ6/100 aprov 0.85 (torsion-longitudinal; biela 0.26, cercos 0.67, longitudinal 0.85) | j01 con ese armado: 0.80 (torsion-longitudinal) | j01 propone: 4Ø12 + 2Ø12 (caras b) · cØ6/100
+  P12/CUB-S 0.3x0.3 T 1.7→0.2 | base: 4Ø12 + 2Ø12 (caras b) · cØ6/100 aprov 0.85 (torsion-longitudinal; biela 0.30, cercos 0.72, longitudinal 0.85) | j01 con ese armado: 0.80 (torsion-longitudinal) | j01 propone: 4Ø12 + 2Ø12 (caras b) · cØ6/100
+  P15/CUB-S 0.3x0.3 T 1.7→0.2 | base: 4Ø12 · cØ6/100 aprov 0.75 (torsion-longitudinal; biela 0.18, cercos 0.40, longitudinal 0.75) | j01 con ese armado: 0.67 (biaxial-check) | j01 propone: 4Ø12 · cØ6/100
+  P21/CUB 0.3x0.3 T 0.9→0.1 | base: 4Ø16 · cØ6/200 (pie y cabeza, /100) aprov 0.88 (biaxial-check) | j01 con ese armado: 0.89 (biaxial-check) | j01 propone: 4Ø16 + 2Ø16 (caras b) · cØ6/200 (pie y cabeza, /100)
+  P21/CUB-S 0.3x0.3 T 0.9→0.1 | base: 4Ø12 · cØ6/100 aprov 1.00 (biaxial-check) | j01 con ese armado: 1.00 (biaxial-check) | j01 propone: 4Ø12 + 2Ø12 (caras b) · cØ6/100
+tramos con la torsión armada (filas de cercos de torsión): base 3, j01 con el mismo armado 3; el armado propuesto cambia en 2; con el mismo armado, el aprovechamiento baja en 5
+vigas, lo propuesto: {"vigas":18,"vanos":30,"cumplen":27,"noCumplen":3,"sinArmado":0,"llamadas":96} → {"vigas":18,"vanos":30,"cumplen":27,"noCumplen":3,"sinArmado":0,"llamadas":96}; armado distinto en 0 vanos
+--- cortante solo frente a cercos con torsión
+P4/CUB-S   cortante solo 0.65 | cercos con torsi�n: J entera 0.67, J x0,1 0.65 | aprov. del tramo 0.85 -> 0.80
+P12/CUB-S  cortante solo 0.67 | cercos con torsi�n: J entera 0.72, J x0,1 0.67 | aprov. del tramo 0.85 -> 0.80
+P15/CUB-S  cortante solo 0.33 | cercos con torsi�n: J entera 0.40, J x0,1 0.34 | aprov. del tramo 0.75 -> 0.67
+3 tramos con la torsi�n armada en la base
+=== viviendas
+periodos: 0.244 0.234 0.206 → 0.244 0.234 0.207
+tramos de pilar: 33; con |T| > 1 kN·m: 0; mayor T: P15/CUB 0.6 → 0.1 kN·m
+  N: mayor cambio 0.0 % en P14/CUB (124.0 → 124.1)
+  Vy: mayor cambio 0.2 % en P6/CUB (2.4 → 2.4)
+  Vz: mayor cambio 0.2 % en P14/CUB (4.6 → 4.6)
+  T: mayor cambio 89.9 % en P1/N1 (0.3 → 0.0)
+  My: mayor cambio 0.2 % en P14/CUB (7.4 → 7.4)
+  Mz: mayor cambio 0.2 % en P6/CUB (6.2 → 6.2)
+reacciones (máximo en ELU de cada componente, F y M):
+  Fx: mayor cambio 0.0 % en P7 (4.2 → 4.2)
+  Fy: mayor cambio 0.1 % en P7 (4.8 → 4.8)
+  Fz: mayor cambio 0.0 % en P8 (810.4 → 810.3)
+  Mx: mayor cambio 0.1 % en P7 (4.5 → 4.5)
+  My: mayor cambio 0.0 % en P7 (4.0 → 4.0)
+  Mz: mayor cambio 90.0 % en P7 (0.0 → 0.0)
+zonas de viga: 150
+  M+: mayor cambio 1.2 % en VC-X3/2/fin (1.4 → 1.4)
+  M−: mayor cambio 0.6 % en VC-Y4/0/centro (0.2 → 0.2)
+  V: mayor cambio 0.5 % en VC-X1/3/fin (20.1 → 20.2)
+  T: mayor cambio 0.9 % en VC-Y5/0/inicio (0.7 → 0.7)
+pilares, lo propuesto: {"pilares":15,"tramos":33,"cumplen":18,"noCumplen":15,"sinArmado":0,"llamadas":30096} → {"pilares":15,"tramos":33,"cumplen":18,"noCumplen":15,"sinArmado":0,"llamadas":30096}
+  P1/CUB 0.3x0.3 T 0.6→0.1 | base: 4Ø12 + 2Ø12 (caras b) · cØ6/180 (pie y cabeza, /100) aprov 0.86 (biaxial-check) | j01 con ese armado: 0.86 (biaxial-check) | j01 propone: 4Ø12 + 2Ø12 (caras b) · cØ6/180 (pie y cabeza, /100)
+  P2/CUB 0.3x0.3 T 0.3→0.0 | base: 4Ø12 + 2Ø12 (caras b) · cØ6/180 (pie y cabeza, /100) aprov 0.84 (biaxial-check) | j01 con ese armado: 0.84 (biaxial-check) | j01 propone: 4Ø12 + 2Ø12 (caras b) · cØ6/180 (pie y cabeza, /100)
+  P3/CUB 0.3x0.3 T 0.1→0.0 | base: 4Ø12 + 2Ø12 (caras b) · cØ6/180 (pie y cabeza, /100) aprov 0.81 (biaxial-check) | j01 con ese armado: 0.81 (biaxial-check) | j01 propone: 4Ø12 + 2Ø12 (caras b) · cØ6/180 (pie y cabeza, /100)
+  P4/CUB 0.3x0.3 T 0.3→0.0 | base: 4Ø12 + 2Ø12 (caras b) · cØ6/180 (pie y cabeza, /100) aprov 0.84 (biaxial-check) | j01 con ese armado: 0.84 (biaxial-check) | j01 propone: 4Ø12 + 2Ø12 (caras b) · cØ6/180 (pie y cabeza, /100)
+  P5/CUB 0.3x0.3 T 0.6→0.1 | base: 4Ø12 + 2Ø12 (caras b) · cØ6/180 (pie y cabeza, /100) aprov 0.86 (biaxial-check) | j01 con ese armado: 0.86 (biaxial-check) | j01 propone: 4Ø12 + 2Ø12 (caras b) · cØ6/180 (pie y cabeza, /100)
+  P6/CUB 0.3x0.3 T 0.1→0.0 | base: 4Ø12 · cØ6/180 (pie y cabeza, /100) aprov 0.71 (biaxial-check) | j01 con ese armado: 0.71 (biaxial-check) | j01 propone: 4Ø12 · cØ6/180 (pie y cabeza, /100)
+  P7/CUB 0.3x0.3 T 0.1→0.0 | base: 4Ø12 · cØ6/180 (pie y cabeza, /100) aprov 0.72 (biaxial-check) | j01 con ese armado: 0.72 (biaxial-check) | j01 propone: 4Ø12 · cØ6/180 (pie y cabeza, /100)
+  P8/CUB 0.3x0.3 T 0.1→0.0 | base: 4Ø12 · cØ6/180 (pie y cabeza, /100) aprov 0.74 (biaxial-check) | j01 con ese armado: 0.74 (biaxial-check) | j01 propone: 4Ø12 · cØ6/180 (pie y cabeza, /100)
+  P9/CUB 0.3x0.3 T 0.1→0.0 | base: 4Ø12 · cØ6/180 (pie y cabeza, /100) aprov 0.72 (biaxial-check) | j01 con ese armado: 0.72 (biaxial-check) | j01 propone: 4Ø12 · cØ6/180 (pie y cabeza, /100)
+  P10/CUB 0.3x0.3 T 0.1→0.0 | base: 4Ø12 · cØ6/180 (pie y cabeza, /100) aprov 0.71 (biaxial-check) | j01 con ese armado: 0.71 (biaxial-check) | j01 propone: 4Ø12 · cØ6/180 (pie y cabeza, /100)
+  P11/CUB 0.3x0.3 T 0.6→0.1 | base: 4Ø12 + 2Ø12 (caras b) · cØ6/180 (pie y cabeza, /100) aprov 0.86 (biaxial-check) | j01 con ese armado: 0.86 (biaxial-check) | j01 propone: 4Ø12 + 2Ø12 (caras b) · cØ6/180 (pie y cabeza, /100)
+  P12/CUB 0.3x0.3 T 0.3→0.0 | base: 4Ø12 + 2Ø12 (caras b) · cØ6/180 (pie y cabeza, /100) aprov 0.84 (biaxial-check) | j01 con ese armado: 0.84 (biaxial-check) | j01 propone: 4Ø12 + 2Ø12 (caras b) · cØ6/180 (pie y cabeza, /100)
+  P13/CUB 0.3x0.3 T 0.1→0.0 | base: 4Ø12 + 2Ø12 (caras b) · cØ6/180 (pie y cabeza, /100) aprov 0.82 (biaxial-check) | j01 con ese armado: 0.82 (biaxial-check) | j01 propone: 4Ø12 + 2Ø12 (caras b) · cØ6/180 (pie y cabeza, /100)
+  P14/CUB 0.3x0.3 T 0.3→0.0 | base: 4Ø12 + 2Ø12 (caras b) · cØ6/180 (pie y cabeza, /100) aprov 0.84 (biaxial-check) | j01 con ese armado: 0.84 (biaxial-check) | j01 propone: 4Ø12 + 2Ø12 (caras b) · cØ6/180 (pie y cabeza, /100)
+  P15/CUB 0.3x0.3 T 0.6→0.1 | base: 4Ø12 + 2Ø12 (caras b) · cØ6/180 (pie y cabeza, /100) aprov 0.86 (biaxial-check) | j01 con ese armado: 0.86 (biaxial-check) | j01 propone: 4Ø12 + 2Ø12 (caras b) · cØ6/180 (pie y cabeza, /100)
+tramos con la torsión armada (filas de cercos de torsión): base 0, j01 con el mismo armado 0; el armado propuesto cambia en 0; con el mismo armado, el aprovechamiento baja en 4
+vigas, lo propuesto: {"vigas":28,"vanos":50,"cumplen":38,"noCumplen":12,"sinArmado":0,"llamadas":150} → {"vigas":28,"vanos":50,"cumplen":38,"noCumplen":12,"sinArmado":0,"llamadas":150}; armado distinto en 0 vanos
+--- cortante solo frente a cercos con torsión
+0 tramos con la torsi�n armada en la base
+=== nucleo
+periodos: 0.052 0.034 0.032 → 0.052 0.034 0.032
+tramos de pilar: 12; con |T| > 1 kN·m: 0; mayor T: P0-0/N1 0.1 → 0.0 kN·m
+  N: mayor cambio 0.0 % en P18-15/N1 (144.9 → 144.9)
+  Vy: mayor cambio 0.0 % en P0-10/N1 (6.3 → 6.3)
+  Vz: mayor cambio 0.0 % en P6-0/N1 (9.1 → 9.1)
+  T: mayor cambio 90.0 % en P0-0/N1 (0.1 → 0.0)
+  My: mayor cambio 0.0 % en P6-0/N1 (12.1 → 12.1)
+  Mz: mayor cambio 0.0 % en P18-5/N1 (9.5 → 9.5)
+reacciones (máximo en ELU de cada componente, F y M):
+  Fx: mayor cambio 0.0 % en P6-0 (9.1 → 9.1)
+  Fy: mayor cambio 0.0 % en P0-10 (6.3 → 6.3)
+  Fz: mayor cambio 0.0 % en P18-15 (144.9 → 144.9)
+  Mx: mayor cambio 0.0 % en P18-5 (9.5 → 9.5)
+  My: mayor cambio 0.0 % en P12-0 (10.6 → 10.6)
+  Mz: mayor cambio 90.0 % en P0-0 (0.1 → 0.0)
+zonas de viga: 60
+  M+: mayor cambio 0.0 % en VY0/1/fin (3.8 → 3.8)
+  M−: mayor cambio 0.0 % en VY0/1/centro (1.4 → 1.4)
+  V: mayor cambio 0.0 % en VY6/1/centro (16.9 → 16.9)
+  T: mayor cambio 0.0 % en VY6/0/inicio (0.4 → 0.4)
+pilares, lo propuesto: {"pilares":12,"tramos":12,"cumplen":12,"noCumplen":0,"sinArmado":0,"llamadas":10656} → {"pilares":12,"tramos":12,"cumplen":12,"noCumplen":0,"sinArmado":0,"llamadas":10656}
+tramos con la torsión armada (filas de cercos de torsión): base 0, j01 con el mismo armado 0; el armado propuesto cambia en 0; con el mismo armado, el aprovechamiento baja en 0
+vigas, lo propuesto: {"vigas":8,"vanos":20,"cumplen":20,"noCumplen":0,"sinArmado":0,"llamadas":75} → {"vigas":8,"vanos":20,"cumplen":20,"noCumplen":0,"sinArmado":0,"llamadas":75}; armado distinto en 0 vanos
+--- cortante solo frente a cercos con torsión
+0 tramos con la torsi�n armada en la base
+=== ejemplo
+periodos: 0.496 0.362 0.270 → 0.496 0.362 0.280
+tramos de pilar: 8; con |T| > 1 kN·m: 0; mayor T: A1/P1 0.7 → 0.1 kN·m
+  N: mayor cambio 0.0 % en B1/P1 (227.1 → 227.1)
+  Vy: mayor cambio 0.4 % en A2/P1 (26.9 → 27.0)
+  Vz: mayor cambio 0.6 % en A1/P2 (28.4 → 28.6)
+  T: mayor cambio 89.0 % en A1/P1 (0.7 → 0.1)
+  My: mayor cambio 0.6 % en A1/P2 (46.1 → 46.4)
+  Mz: mayor cambio 0.4 % en A2/P1 (51.5 → 51.7)
+reacciones (máximo en ELU de cada componente, F y M):
+  Fx: mayor cambio 0.6 % en A1 (34.4 → 34.6)
+  Fy: mayor cambio 0.4 % en A2 (26.9 → 27.0)
+  Fz: mayor cambio 0.0 % en B1 (227.1 → 227.1)
+  Mx: mayor cambio 0.4 % en A2 (51.5 → 51.7)
+  My: mayor cambio 0.7 % en A1 (51.1 → 51.5)
+  Mz: mayor cambio 89.0 % en A1 (0.7 → 0.1)
+zonas de viga: 24
+  M+: mayor cambio 1.0 % en Z-P1-1/0/fin (13.2 → 13.3)
+  M−: mayor cambio 5.6 % en VX0-P1/0/centro (4.2 → 3.9)
+  V: mayor cambio 0.5 % en VX0-P1/0/centro (43.4 → 43.6)
+  T: mayor cambio 0.6 % en VX0-P1/0/centro (1.2 → 1.2)
+pilares, lo propuesto: {"pilares":4,"tramos":8,"cumplen":8,"noCumplen":0,"sinArmado":0,"llamadas":7104} → {"pilares":4,"tramos":8,"cumplen":8,"noCumplen":0,"sinArmado":0,"llamadas":7104}
+tramos con la torsión armada (filas de cercos de torsión): base 0, j01 con el mismo armado 0; el armado propuesto cambia en 0; con el mismo armado, el aprovechamiento baja en 2
+vigas, lo propuesto: {"vigas":8,"vanos":8,"cumplen":8,"noCumplen":0,"sinArmado":0,"llamadas":24} → {"vigas":8,"vanos":8,"cumplen":8,"noCumplen":0,"sinArmado":0,"llamadas":24}; armado distinto en 0 vanos
+--- cortante solo frente a cercos con torsión
+0 tramos con la torsi�n armada en la base
+=== 1022
+periodos: 1.092 0.569 0.449 → 1.092 0.569 0.449
+tramos de pilar: 42; con |T| > 1 kN·m: 0; mayor T: centro-A/N2 0.0 → 0.0 kN·m
+  N: mayor cambio 0.0 % en  (0.0 → 0.0)
+  Vy: mayor cambio 0.0 % en  (0.0 → 0.0)
+  Vz: mayor cambio 0.0 % en  (0.0 → 0.0)
+  T: mayor cambio 0.0 % en  (0.0 → 0.0)
+  My: mayor cambio 0.0 % en  (0.0 → 0.0)
+  Mz: mayor cambio 0.0 % en  (0.0 → 0.0)
+reacciones (máximo en ELU de cada componente, F y M):
+  Fx: mayor cambio 0.0 % en  (0.0 → 0.0)
+  Fy: mayor cambio 0.0 % en  (0.0 → 0.0)
+  Fz: mayor cambio 0.0 % en  (0.0 → 0.0)
+  Mx: mayor cambio 0.0 % en  (0.0 → 0.0)
+  My: mayor cambio 0.0 % en  (0.0 → 0.0)
+  Mz: mayor cambio 0.0 % en  (0.0 → 0.0)
+zonas de viga: 147
+  M+: mayor cambio 0.0 % en  (0.0 → 0.0)
+  M−: mayor cambio 0.0 % en  (0.0 → 0.0)
+  V: mayor cambio 0.0 % en  (0.0 → 0.0)
+  T: mayor cambio 0.0 % en  (0.0 → 0.0)
+pilares, lo propuesto: {"pilares":6,"tramos":42,"cumplen":42,"noCumplen":0,"sinArmado":0,"llamadas":24192,"acero":42} → {"pilares":6,"tramos":42,"cumplen":42,"noCumplen":0,"sinArmado":0,"llamadas":24192,"acero":42}
+tramos con la torsión armada (filas de cercos de torsión): base 0, j01 con el mismo armado 0; el armado propuesto cambia en 0; con el mismo armado, el aprovechamiento baja en 0
+vigas, lo propuesto: {"vigas":35,"vanos":49,"cumplen":49,"noCumplen":0,"sinArmado":0,"llamadas":797,"acero":49} → {"vigas":35,"vanos":49,"cumplen":49,"noCumplen":0,"sinArmado":0,"llamadas":797,"acero":49}; armado distinto en 0 vanos
+--- cortante solo frente a cercos con torsión
+0 tramos con la torsi�n armada en la base
+=== edificio
+periodos: 0.667 0.641 0.603 → 0.667 0.641 0.604
+tramos de pilar: 560; con |T| > 1 kN·m: 320; mayor T: P-x0-y0/N2 2.4 → 0.2 kN·m
+  N: mayor cambio 0.0 % en P-x54-y35/N1 (1061.1 → 1061.3)
+  Vy: mayor cambio 0.1 % en P-x48-y20/N2 (145.8 → 145.9)
+  Vz: mayor cambio 0.1 % en P-x54-y20/N2 (129.1 → 129.2)
+  T: mayor cambio 90.0 % en P-x0-y5/N5 (0.8 → 0.1)
+  My: mayor cambio 0.1 % en P-x54-y20/N2 (187.3 → 187.5)
+  Mz: mayor cambio 0.1 % en P-x48-y20/N2 (201.1 → 201.3)
+reacciones (máximo en ELU de cada componente, F y M):
+  Fx: mayor cambio 0.0 % en P-x42-y0 (117.3 → 117.3)
+  Fy: mayor cambio 0.1 % en P-x54-y10 (132.3 → 132.4)
+  Fz: mayor cambio 0.0 % en P-x54-y35 (1061.1 → 1061.3)
+  Mx: mayor cambio 0.1 % en P-x54-y25 (180.6 → 180.8)
+  My: mayor cambio 0.0 % en P-x18-y0 (177.4 → 177.5)
+  Mz: mayor cambio 90.0 % en P-x0-y0 (1.3 → 0.1)
+zonas de viga: 4284
+  M+: mayor cambio 0.1 % en VY-x48-N1/5/fin (35.3 → 35.4)
+  M−: mayor cambio 0.5 % en VY-x48-N7/5/centro (0.8 → 0.8)
+  V: mayor cambio 0.1 % en VX-y0-N2/8/fin (70.1 → 70.2)
+  T: mayor cambio 0.1 % en VX-y10-N2/8/centro (0.7 → 0.7)
+pilares, lo propuesto: {"pilares":80,"tramos":560,"cumplen":560,"noCumplen":0,"sinArmado":0,"llamadas":510720} → {"pilares":80,"tramos":560,"cumplen":560,"noCumplen":0,"sinArmado":0,"llamadas":510720}
+  P-x0-y0/N1 0.6x0.6 T 1.3→0.1 | base: 4Ø25 + 6Ø25 (caras b) + 6Ø25 (caras h) · cØ8/100 aprov 0.45 (cortante-esviado) | j01 con ese armado: 0.45 (cortante-esviado) | j01 propone: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/100
+  P-x0-y0/N2 0.6x0.6 T 2.4→0.2 | base: 4Ø25 + 6Ø25 (caras b) + 6Ø25 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.74 (cortante-esviado) | j01 con ese armado: 0.74 (cortante-esviado) | j01 propone: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/300 (pie y cabeza, /100)
+  P-x0-y0/N3 0.5x0.5 T 1.6→0.2 | base: 4Ø25 + 4Ø25 (caras b) + 6Ø25 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.85 (cortante-esviado) | j01 con ese armado: 0.85 (cortante-esviado) | j01 propone: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/300 (pie y cabeza, /100)
+  P-x0-y0/N4 0.5x0.5 T 1.4→0.1 | base: 4Ø25 + 4Ø25 (caras b) + 6Ø25 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.77 (cortante-esviado) | j01 con ese armado: 0.77 (cortante-esviado) | j01 propone: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/300 (pie y cabeza, /100)
+  P-x0-y0/N5 0.3x0.5 T 0.6→0.1 | base: 4Ø25 · cØ8/250 (pie y cabeza, /180) aprov 0.98 (torsion-longitudinal; biela 0.22, cercos 0.95, longitudinal 0.98) | j01 con ese armado: 0.97 (torsion-longitudinal) | j01 propone: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/300 (pie y cabeza, /100)
+  P-x6-y0/N5 0.3x0.5 T 0.6→0.1 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/200 (pie y cabeza, /100) aprov 0.89 (torsion-cercos; biela 0.27, cercos 0.89, longitudinal 0.51) | j01 con ese armado: 0.88 (torsion-cercos) | j01 propone: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/200 (pie y cabeza, /100)
+  P-x6-y0/N6 0.3x0.5 T 0.5→0.0 | base: 4Ø16 + 6Ø16 (caras b) + 4Ø16 (caras h) · cØ6/150 (pie y cabeza, /100) aprov 0.87 (torsion-cercos; biela 0.20, cercos 0.87, longitudinal 0.61) | j01 con ese armado: 0.86 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 4Ø16 (caras h) · cØ6/200 (pie y cabeza, /100)
+  P-x12-y0/N1 0.6x0.6 T 1.3→0.1 | base: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/100 aprov 0.50 (biaxial-check) | j01 con ese armado: 0.50 (biaxial-check) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ6/100
+  P-x12-y0/N3 0.5x0.5 T 1.6→0.2 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/100 aprov 0.84 (cortante-esviado; biela 0.18, cercos 0.81, longitudinal 0.75) | j01 con ese armado: 0.84 (cortante-esviado) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/180 (pie y cabeza, /100)
+  P-x12-y0/N4 0.5x0.5 T 1.4→0.1 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/125 (pie y cabeza, /100) aprov 0.97 (torsion-cercos; biela 0.17, cercos 0.97, longitudinal 0.77) | j01 con ese armado: 0.95 (cortante-esviado) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/180 (pie y cabeza, /100)
+  P-x12-y0/N5 0.3x0.5 T 0.6→0.1 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/125 (pie y cabeza, /100) aprov 0.99 (torsion-longitudinal; biela 0.24, cercos 0.92, longitudinal 0.99) | j01 con ese armado: 0.99 (biaxial-check) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/125 (pie y cabeza, /100)
+  P-x12-y0/N6 0.3x0.5 T 0.5→0.0 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/180 (pie y cabeza, /100) aprov 0.95 (torsion-cercos; biela 0.19, cercos 0.95, longitudinal 0.85) | j01 con ese armado: 0.93 (cortante-esviado) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/180 (pie y cabeza, /100)
+  P-x18-y0/N3 0.5x0.5 T 1.6→0.2 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/180 (pie y cabeza, /100) aprov 0.96 (cortante-esviado) | j01 con ese armado: 0.96 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100)
+  P-x18-y0/N4 0.5x0.5 T 1.4→0.1 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/180 (pie y cabeza, /100) aprov 0.94 (cortante-esviado) | j01 con ese armado: 0.94 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100)
+  P-x18-y0/N5 0.3x0.5 T 0.6→0.1 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/125 (pie y cabeza, /100) aprov 0.96 (biaxial-check; biela 0.25, cercos 0.93, longitudinal 0.94) | j01 con ese armado: 0.96 (biaxial-check) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100)
+  P-x18-y0/N6 0.3x0.5 T 0.5→0.0 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/180 (pie y cabeza, /100) aprov 0.96 (torsion-cercos; biela 0.19, cercos 0.96, longitudinal 0.80) | j01 con ese armado: 0.94 (torsion-cercos) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/180 (pie y cabeza, /100)
+  P-x24-y0/N3 0.5x0.5 T 1.6→0.2 | base: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ6/200 (pie y cabeza, /100) aprov 0.81 (cortante-esviado) | j01 con ese armado: 0.82 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100)
+  P-x24-y0/N5 0.3x0.5 T 0.6→0.1 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/150 (pie y cabeza, /100) aprov 1.00 (torsion-cercos; biela 0.23, cercos 1.00, longitudinal 0.89) | j01 con ese armado: 0.98 (torsion-cercos) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/150 (pie y cabeza, /100)
+  P-x30-y0/N5 0.3x0.5 T 0.6→0.1 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/150 (pie y cabeza, /100) aprov 0.98 (torsion-cercos; biela 0.23, cercos 0.98, longitudinal 0.88) | j01 con ese armado: 0.96 (torsion-cercos) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/150 (pie y cabeza, /100)
+  P-x30-y0/N6 0.3x0.5 T 0.5→0.0 | base: 4Ø12 + 4Ø12 (caras b) + 4Ø12 (caras h) · cØ6/180 (pie y cabeza, /100) aprov 0.98 (biaxial-check; biela 0.18, cercos 0.91, longitudinal 0.90) | j01 con ese armado: 0.98 (biaxial-check) | j01 propone: 4Ø12 + 4Ø12 (caras b) + 4Ø12 (caras h) · cØ6/180 (pie y cabeza, /100)
+  P-x36-y0/N5 0.3x0.5 T 0.6→0.1 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.88 (cortante-esviado) | j01 con ese armado: 0.88 (cortante-esviado) | j01 propone: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/300 (pie y cabeza, /100)
+  P-x42-y0/N5 0.3x0.5 T 0.6→0.1 | base: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100) aprov 0.75 (torsion-cercos; biela 0.22, cercos 0.75, longitudinal 0.58) | j01 con ese armado: 0.74 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100)
+  P-x48-y0/N5 0.3x0.5 T 0.6→0.1 | base: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ6/125 (pie y cabeza, /100) aprov 0.91 (torsion-cercos; biela 0.24, cercos 0.91, longitudinal 0.79) | j01 con ese armado: 0.90 (torsion-cercos) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ6/125 (pie y cabeza, /100)
+  P-x48-y0/N6 0.3x0.5 T 0.5→0.0 | base: 4Ø12 + 4Ø12 (caras b) + 4Ø12 (caras h) · cØ6/180 (pie y cabeza, /100) aprov 1.00 (torsion-longitudinal; biela 0.19, cercos 0.96, longitudinal 1.00) | j01 con ese armado: 1.00 (torsion-longitudinal) | j01 propone: 4Ø12 + 4Ø12 (caras b) + 4Ø12 (caras h) · cØ6/180 (pie y cabeza, /100)
+  P-x54-y0/N1 0.6x0.6 T 1.3→0.1 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/100 aprov 0.88 (torsion-longitudinal; biela 0.14, cercos 0.73, longitudinal 0.88) | j01 con ese armado: 0.88 (torsion-longitudinal) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/100
+  P-x54-y0/N3 0.5x0.5 T 1.6→0.2 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/150 (pie y cabeza, /100) aprov 0.96 (torsion-cercos; biela 0.15, cercos 0.96, longitudinal 0.77) | j01 con ese armado: 0.95 (torsion-cercos) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/150 (pie y cabeza, /100)
+  P-x54-y0/N5 0.3x0.5 T 0.6→0.1 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/150 (pie y cabeza, /100) aprov 0.94 (torsion-cercos; biela 0.21, cercos 0.94, longitudinal 0.94) | j01 con ese armado: 0.94 (torsion-longitudinal) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/150 (pie y cabeza, /100)
+  P-x54-y0/N6 0.3x0.5 T 0.5→0.0 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/180 (pie y cabeza, /100) aprov 0.85 (cortante-esviado; biela 0.15, cercos 0.81, longitudinal 0.73) | j01 con ese armado: 0.85 (cortante-esviado) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/180 (pie y cabeza, /100)
+  P-x0-y5/N2 0.6x0.6 T 2.4→0.2 | base: 4Ø25 + 6Ø25 (caras b) + 6Ø25 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.73 (cortante-esviado) | j01 con ese armado: 0.73 (cortante-esviado) | j01 propone: 4Ø25 + 4Ø25 (caras b) + 6Ø25 (caras h) · cØ8/300 (pie y cabeza, /100)
+  P-x0-y5/N4 0.5x0.5 T 1.4→0.1 | base: 4Ø25 + 4Ø25 (caras b) + 6Ø25 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.87 (cortante-esviado) | j01 con ese armado: 0.87 (cortante-esviado) | j01 propone: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/300 (pie y cabeza, /100)
+  P-x0-y5/N5 0.4x0.4 T 0.8→0.1 | base: 4Ø25 · cØ8/150 (pie y cabeza, /100) aprov 0.99 (torsion-longitudinal; biela 0.27, cercos 0.88, longitudinal 0.99) | j01 con ese armado: 0.98 (torsion-longitudinal) | j01 propone: 4Ø25 · cØ8/150 (pie y cabeza, /100)
+  P-x0-y5/N6 0.4x0.4 T 0.6→0.1 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/100 aprov 0.96 (torsion-longitudinal; biela 0.22, cercos 0.82, longitudinal 0.96) | j01 con ese armado: 0.96 (torsion-longitudinal) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/100
+  P-x6-y5/N5 0.4x0.4 T 0.8→0.1 | base: 4Ø20 + 2Ø20 (caras b) · cØ8/250 (pie y cabeza, /100) aprov 1.00 (torsion-cercos; biela 0.26, cercos 1.00, longitudinal 0.87) | j01 con ese armado: 0.97 (cortante-esviado) | j01 propone: 4Ø20 + 2Ø20 (caras b) · cØ8/300 (pie y cabeza, /100)
+  P-x12-y5/N2 0.6x0.6 T 2.4→0.2 | base: 4Ø20 + 4Ø20 (caras b) + 4Ø20 (caras h) · cØ6/300 (pie y cabeza, /100) aprov 0.61 (cortante-esviado) | j01 con ese armado: 0.61 (cortante-esviado) | j01 propone: 4Ø20 + 4Ø20 (caras b) + 4Ø20 (caras h) · cØ8/300 (pie y cabeza, /100)
+  P-x54-y5/N6 0.4x0.4 T 0.6→0.1 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/125 (pie y cabeza, /100) aprov 0.98 (torsion-cercos; biela 0.21, cercos 0.98, longitudinal 0.93) | j01 con ese armado: 0.98 (torsion-cercos) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/125 (pie y cabeza, /100)
+  P-x0-y10/N2 0.6x0.6 T 2.4→0.2 | base: 4Ø25 + 6Ø25 (caras b) + 6Ø25 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.70 (cortante-esviado) | j01 con ese armado: 0.70 (cortante-esviado) | j01 propone: 4Ø25 + 4Ø25 (caras b) + 6Ø25 (caras h) · cØ8/300 (pie y cabeza, /100)
+  P-x0-y10/N4 0.5x0.5 T 1.4→0.1 | base: 4Ø25 + 4Ø25 (caras b) + 6Ø25 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.86 (cortante-esviado) | j01 con ese armado: 0.86 (cortante-esviado) | j01 propone: 4Ø25 + 4Ø25 (caras b) + 4Ø25 (caras h) · cØ8/300 (pie y cabeza, /100)
+  P-x0-y10/N5 0.3x0.5 T 0.6→0.1 | base: 4Ø25 · cØ8/250 (pie y cabeza, /180) aprov 0.99 (torsion-cercos; biela 0.24, cercos 0.99, longitudinal 0.86) | j01 con ese armado: 0.99 (biaxial-check) | j01 propone: 4Ø25 · cØ8/250 (pie y cabeza, /180)
+  P-x0-y10/N6 0.3x0.5 T 0.5→0.0 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/150 (pie y cabeza, /100) aprov 0.98 (torsion-longitudinal; biela 0.21, cercos 0.97, longitudinal 0.98) | j01 con ese armado: 0.98 (torsion-longitudinal) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/150 (pie y cabeza, /100)
+  P-x6-y10/N5 0.3x0.5 T 0.6→0.1 | base: 4Ø16 + 2Ø16 (caras b) · cØ8/200 (pie y cabeza, /100) aprov 0.96 (torsion-cercos; biela 0.27, cercos 0.96, longitudinal 0.95) | j01 con ese armado: 0.95 (biaxial-check) | j01 propone: 4Ø16 + 2Ø16 (caras b) · cØ8/200 (pie y cabeza, /100)
+  P-x18-y10/N5 0.3x0.5 T 0.6→0.1 | base: 4Ø16 + 2Ø16 (caras b) · cØ8/200 (pie y cabeza, /100) aprov 0.89 (biaxial-check; biela 0.25, cercos 0.87, longitudinal 0.88) | j01 con ese armado: 0.89 (biaxial-check) | j01 propone: 4Ø16 + 2Ø16 (caras b) · cØ8/200 (pie y cabeza, /100)
+  P-x54-y10/N1 0.6x0.6 T 1.3→0.1 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/100 aprov 0.52 (cortante-esviado) | j01 con ese armado: 0.52 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/100
+  P-x54-y10/N2 0.6x0.6 T 2.4→0.2 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.71 (cortante-esviado) | j01 con ese armado: 0.71 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100)
+  P-x54-y10/N3 0.5x0.5 T 1.6→0.2 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.81 (cortante-esviado) | j01 con ese armado: 0.81 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100)
+  P-x54-y10/N4 0.5x0.5 T 1.4→0.1 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.84 (cortante-esviado) | j01 con ese armado: 0.84 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100)
+  P-x54-y10/N5 0.3x0.5 T 0.6→0.1 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/200 (pie y cabeza, /100) aprov 0.87 (torsion-cercos; biela 0.26, cercos 0.87, longitudinal 0.53) | j01 con ese armado: 0.86 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100)
+  P-x54-y10/N6 0.3x0.5 T 0.5→0.0 | base: 4Ø16 + 6Ø16 (caras b) + 4Ø16 (caras h) · cØ6/150 (pie y cabeza, /100) aprov 0.92 (torsion-cercos; biela 0.21, cercos 0.92, longitudinal 0.68) | j01 con ese armado: 0.91 (torsion-cercos) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 4Ø16 (caras h) · cØ6/150 (pie y cabeza, /100)
+  P-x24-y15/N3 0.5x0.5 T 1.6→0.2 | base: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ8/200 (pie y cabeza, /100) aprov 0.78 (cortante-esviado) | j01 con ese armado: 0.78 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ6/200 (pie y cabeza, /100)
+  P-x24-y15/N4 0.5x0.5 T 1.4→0.1 | base: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ8/200 (pie y cabeza, /100) aprov 0.76 (cortante-esviado) | j01 con ese armado: 0.76 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ6/200 (pie y cabeza, /100)
+  P-x24-y15/N5 0.4x0.4 T 0.8→0.1 | base: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ8/200 (pie y cabeza, /100) aprov 0.86 (cortante-esviado) | j01 con ese armado: 0.86 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ6/200 (pie y cabeza, /100)
+  P-x30-y15/N3 0.5x0.5 T 1.6→0.2 | base: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ8/200 (pie y cabeza, /100) aprov 0.73 (cortante-esviado) | j01 con ese armado: 0.73 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ6/200 (pie y cabeza, /100)
+  P-x0-y20/N4 0.5x0.5 T 1.4→0.1 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.90 (cortante-esviado) | j01 con ese armado: 0.90 (cortante-esviado) | j01 propone: 4Ø20 + 4Ø20 (caras b) + 4Ø20 (caras h) · cØ8/300 (pie y cabeza, /100)
+  P-x0-y20/N5 0.3x0.5 T 0.6→0.1 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.90 (cortante-esviado) | j01 con ese armado: 0.90 (cortante-esviado) | j01 propone: 4Ø20 + 4Ø20 (caras b) · cØ8/300 (pie y cabeza, /140)
+  P-x0-y20/N6 0.3x0.5 T 0.5→0.0 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ6/300 (pie y cabeza, /100) aprov 0.82 (cortante-esviado) | j01 con ese armado: 0.82 (cortante-esviado) | j01 propone: 4Ø20 + 4Ø20 (caras b) · cØ6/300 (pie y cabeza, /140)
+  P-x6-y20/N5 0.3x0.5 T 0.6→0.1 | base: 4Ø12 + 6Ø12 (caras b) + 2Ø12 (caras h) · cØ6/125 (pie y cabeza, /100) aprov 0.99 (torsion-cercos; biela 0.26, cercos 0.99, longitudinal 0.90) | j01 con ese armado: 0.97 (torsion-cercos) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 2Ø12 (caras h) · cØ6/125 (pie y cabeza, /100)
+  P-x24-y20/N3 0.5x0.5 T 1.6→0.2 | base: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ8/200 (pie y cabeza, /100) aprov 0.76 (cortante-esviado) | j01 con ese armado: 0.76 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ6/200 (pie y cabeza, /100)
+  P-x30-y20/N3 0.5x0.5 T 1.6→0.2 | base: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ8/200 (pie y cabeza, /100) aprov 0.72 (cortante-esviado) | j01 con ese armado: 0.72 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ6/200 (pie y cabeza, /100)
+  P-x54-y20/N5 0.3x0.5 T 0.6→0.1 | base: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100) aprov 0.88 (torsion-cercos; biela 0.25, cercos 0.88, longitudinal 0.71) | j01 con ese armado: 0.87 (torsion-cercos) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100)
+  P-x54-y20/N6 0.3x0.5 T 0.5→0.0 | base: 4Ø16 + 6Ø16 (caras b) + 4Ø16 (caras h) · cØ6/150 (pie y cabeza, /100) aprov 0.91 (torsion-cercos; biela 0.21, cercos 0.91, longitudinal 0.67) | j01 con ese armado: 0.90 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 4Ø16 (caras h) · cØ6/200 (pie y cabeza, /100)
+  P-x0-y25/N1 0.6x0.6 T 1.3→0.1 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/100 aprov 0.56 (cortante-esviado) | j01 con ese armado: 0.56 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/100
+  P-x0-y25/N2 0.6x0.6 T 2.4→0.2 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.75 (cortante-esviado) | j01 con ese armado: 0.75 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100)
+  P-x0-y25/N3 0.5x0.5 T 1.6→0.2 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.86 (cortante-esviado) | j01 con ese armado: 0.86 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100)
+  P-x0-y25/N4 0.5x0.5 T 1.4→0.1 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.88 (cortante-esviado) | j01 con ese armado: 0.88 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100)
+  P-x0-y25/N5 0.4x0.4 T 0.8→0.1 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/100 aprov 1.00 (torsion-longitudinal; biela 0.25, cercos 0.96, longitudinal 1.00) | j01 con ese armado: 0.99 (torsion-longitudinal) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/100
+  P-x0-y25/N6 0.4x0.4 T 0.6→0.1 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/125 (pie y cabeza, /100) aprov 0.96 (torsion-cercos; biela 0.21, cercos 0.96, longitudinal 0.91) | j01 con ese armado: 0.94 (torsion-cercos) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/125 (pie y cabeza, /100)
+  P-x0-y30/N3 0.5x0.5 T 1.6→0.2 | base: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100) aprov 0.97 (cortante-esviado; biela 0.21, cercos 0.56, longitudinal 0.60) | j01 con ese armado: 0.97 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100)
+  P-x0-y30/N4 0.5x0.5 T 1.4→0.1 | base: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/180 (pie y cabeza, /100) aprov 1.00 (torsion-cercos; biela 0.21, cercos 1.00, longitudinal 0.65) | j01 con ese armado: 0.98 (torsion-cercos) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/180 (pie y cabeza, /100)
+  P-x0-y30/N5 0.3x0.5 T 0.6→0.1 | base: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100) aprov 0.88 (torsion-cercos; biela 0.24, cercos 0.88, longitudinal 0.79) | j01 con ese armado: 0.87 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100)
+  P-x0-y30/N6 0.3x0.5 T 0.5→0.0 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/150 (pie y cabeza, /100) aprov 0.99 (torsion-longitudinal; biela 0.21, cercos 0.97, longitudinal 0.99) | j01 con ese armado: 0.98 (torsion-longitudinal) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/150 (pie y cabeza, /100)
+  P-x6-y30/N5 0.3x0.5 T 0.6→0.1 | base: 4Ø16 + 2Ø16 (caras b) · cØ8/200 (pie y cabeza, /100) aprov 0.98 (torsion-longitudinal; biela 0.27, cercos 0.96, longitudinal 0.98) | j01 con ese armado: 0.97 (torsion-longitudinal) | j01 propone: 4Ø16 + 2Ø16 (caras b) · cØ8/200 (pie y cabeza, /100)
+  P-x18-y30/N1 0.6x0.6 T 1.3→0.1 | base: 4Ø20 + 4Ø20 (caras b) + 4Ø20 (caras h) · cØ8/100 aprov 0.46 (cortante-esviado) | j01 con ese armado: 0.46 (cortante-esviado) | j01 propone: 4Ø20 + 2Ø20 (caras b) · cØ8/100
+  P-x18-y30/N2 0.6x0.6 T 2.4→0.2 | base: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ8/200 (pie y cabeza, /100) aprov 0.59 (cortante-esviado) | j01 con ese armado: 0.59 (cortante-esviado) | j01 propone: 4Ø16 + 2Ø16 (caras b) · cØ8/200 (pie y cabeza, /100)
+  P-x18-y30/N3 0.5x0.5 T 1.6→0.2 | base: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ6/200 (pie y cabeza, /100) aprov 0.75 (cortante-esviado) | j01 con ese armado: 0.75 (cortante-esviado) | j01 propone: 4Ø16 + 2Ø16 (caras b) · cØ8/200 (pie y cabeza, /100)
+  P-x18-y30/N4 0.5x0.5 T 1.4→0.1 | base: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ6/200 (pie y cabeza, /100) aprov 0.68 (cortante-esviado) | j01 con ese armado: 0.68 (cortante-esviado) | j01 propone: 4Ø16 + 2Ø16 (caras b) · cØ8/200 (pie y cabeza, /100)
+  P-x18-y30/N5 0.3x0.5 T 0.6→0.1 | base: 4Ø12 + 6Ø12 (caras b) + 2Ø12 (caras h) · cØ6/125 (pie y cabeza, /100) aprov 0.94 (torsion-cercos; biela 0.24, cercos 0.94, longitudinal 0.90) | j01 con ese armado: 0.93 (torsion-cercos) | j01 propone: 4Ø16 + 2Ø16 (caras b) · cØ8/200 (pie y cabeza, /100)
+  P-x54-y30/N5 0.3x0.5 T 0.6→0.1 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/200 (pie y cabeza, /100) aprov 0.88 (torsion-cercos; biela 0.26, cercos 0.88, longitudinal 0.54) | j01 con ese armado: 0.87 (torsion-cercos) | j01 propone: 4Ø20 + 6Ø20 (caras b) + 4Ø20 (caras h) · cØ8/200 (pie y cabeza, /100)
+  P-x54-y30/N6 0.3x0.5 T 0.5→0.0 | base: 4Ø16 + 6Ø16 (caras b) + 4Ø16 (caras h) · cØ6/150 (pie y cabeza, /100) aprov 0.92 (torsion-cercos; biela 0.21, cercos 0.92, longitudinal 0.68) | j01 con ese armado: 0.92 (torsion-cercos) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 4Ø16 (caras h) · cØ6/150 (pie y cabeza, /100)
+  P-x0-y35/N1 0.6x0.6 T 1.3→0.1 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/100 aprov 0.45 (torsion-longitudinal; biela 0.15, cercos 0.45, longitudinal 0.45) | j01 con ese armado: 0.44 (biaxial-check) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/100
+  P-x0-y35/N2 0.6x0.6 T 2.4→0.2 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.82 (cortante-esviado) | j01 con ese armado: 0.82 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100)
+  P-x0-y35/N3 0.5x0.5 T 1.6→0.2 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.94 (cortante-esviado) | j01 con ese armado: 0.94 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100)
+  P-x0-y35/N4 0.5x0.5 T 1.4→0.1 | base: 4Ø20 + 6Ø20 (caras b) + 6Ø20 (caras h) · cØ8/300 (pie y cabeza, /100) aprov 0.79 (cortante-esviado) | j01 con ese armado: 0.79 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ8/200 (pie y cabeza, /100)
+  P-x0-y35/N5 0.4x0.4 T 0.8→0.1 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/125 (pie y cabeza, /100) aprov 0.96 (torsion-longitudinal; biela 0.22, cercos 0.94, longitudinal 0.96) | j01 con ese armado: 0.95 (torsion-longitudinal) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/125 (pie y cabeza, /100)
+  P-x0-y35/N6 0.4x0.4 T 0.6→0.1 | base: 4Ø12 + 6Ø12 (caras b) + 2Ø12 (caras h) · cØ6/180 (pie y cabeza, /100) aprov 0.99 (torsion-cercos; biela 0.16, cercos 0.99, longitudinal 0.97) | j01 con ese armado: 0.97 (torsion-cercos) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 2Ø12 (caras h) · cØ6/180 (pie y cabeza, /100)
+  P-x6-y35/N5 0.4x0.4 T 0.8→0.1 | base: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ6/100 aprov 0.90 (torsion-cercos; biela 0.24, cercos 0.90, longitudinal 0.68) | j01 con ese armado: 0.89 (torsion-cercos) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 6Ø16 (caras h) · cØ6/100
+  P-x18-y35/N5 0.4x0.4 T 0.8→0.1 | base: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/100 aprov 0.92 (torsion-longitudinal; biela 0.22, cercos 0.83, longitudinal 0.92) | j01 con ese armado: 0.92 (torsion-longitudinal) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 6Ø12 (caras h) · cØ6/100
+  P-x18-y35/N6 0.4x0.4 T 0.6→0.1 | base: 4Ø12 + 6Ø12 (caras b) + 2Ø12 (caras h) · cØ6/150 (pie y cabeza, /100) aprov 0.99 (torsion-cercos; biela 0.18, cercos 0.99, longitudinal 0.96) | j01 con ese armado: 0.99 (torsion-cercos) | j01 propone: 4Ø12 + 6Ø12 (caras b) + 2Ø12 (caras h) · cØ6/150 (pie y cabeza, /100)
+  P-x36-y35/N3 0.5x0.5 T 1.6→0.2 | base: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ8/200 (pie y cabeza, /100) aprov 0.78 (cortante-esviado) | j01 con ese armado: 0.78 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ6/200 (pie y cabeza, /100)
+  P-x36-y35/N4 0.5x0.5 T 1.4→0.1 | base: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ8/200 (pie y cabeza, /100) aprov 0.78 (cortante-esviado) | j01 con ese armado: 0.78 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ6/200 (pie y cabeza, /100)
+  P-x36-y35/N5 0.4x0.4 T 0.8→0.1 | base: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ8/200 (pie y cabeza, /100) aprov 0.87 (cortante-esviado) | j01 con ese armado: 0.87 (cortante-esviado) | j01 propone: 4Ø16 + 6Ø16 (caras b) + 2Ø16 (caras h) · cØ6/200 (pie y cabeza, /100)
+tramos con la torsión armada (filas de cercos de torsión): base 48, j01 con el mismo armado 40; el armado propuesto cambia en 53; con el mismo armado, el aprovechamiento baja en 47
+--- cortante solo frente a cercos con torsión
+P-x0-y0/N5 cortante solo 0.93 | cercos con torsi�n: J entera 0.95, J x0,1 0.93 | aprov. del tramo 0.98 -> 0.97
+P-x6-y0/N5 cortante solo 0.88 | cercos con torsi�n: J entera 0.89, J x0,1 0.88 | aprov. del tramo 0.89 -> 0.88
+P-x6-y0/N6 cortante solo 0.86 | cercos con torsi�n: J entera 0.87, J x0,1 no se arma | aprov. del tramo 0.87 -> 0.86
+P-x12-y0/N3 cortante solo 0.84 | cercos con torsi�n: J entera 0.81, J x0,1 no se arma | aprov. del tramo 0.84 -> 0.84
+P-x12-y0/N4 cortante solo 0.95 | cercos con torsi�n: J entera 0.97, J x0,1 no se arma | aprov. del tramo 0.97 -> 0.95
+P-x12-y0/N5 cortante solo 0.91 | cercos con torsi�n: J entera 0.92, J x0,1 0.91 | aprov. del tramo 0.99 -> 0.99
+P-x12-y0/N6 cortante solo 0.93 | cercos con torsi�n: J entera 0.95, J x0,1 no se arma | aprov. del tramo 0.95 -> 0.93
+P-x18-y0/N5 cortante solo 0.91 | cercos con torsi�n: J entera 0.93, J x0,1 0.91 | aprov. del tramo 0.96 -> 0.96
+P-x18-y0/N6 cortante solo 0.94 | cercos con torsi�n: J entera 0.96, J x0,1 0.94 | aprov. del tramo 0.96 -> 0.94
+P-x24-y0/N5 cortante solo 0.98 | cercos con torsi�n: J entera 1.00, J x0,1 0.98 | aprov. del tramo 1.00 -> 0.98
+P-x30-y0/N5 cortante solo 0.96 | cercos con torsi�n: J entera 0.98, J x0,1 0.96 | aprov. del tramo 0.98 -> 0.96
+P-x30-y0/N6 cortante solo 0.89 | cercos con torsi�n: J entera 0.91, J x0,1 0.89 | aprov. del tramo 0.98 -> 0.98
+P-x42-y0/N5 cortante solo 0.74 | cercos con torsi�n: J entera 0.75, J x0,1 0.73 | aprov. del tramo 0.75 -> 0.74
+P-x48-y0/N5 cortante solo 0.90 | cercos con torsi�n: J entera 0.91, J x0,1 0.90 | aprov. del tramo 0.91 -> 0.90
+P-x48-y0/N6 cortante solo 0.95 | cercos con torsi�n: J entera 0.96, J x0,1 0.95 | aprov. del tramo 1.00 -> 1.00
+P-x54-y0/N1 cortante solo 0.72 | cercos con torsi�n: J entera 0.73, J x0,1 0.72 | aprov. del tramo 0.88 -> 0.88
+P-x54-y0/N3 cortante solo 0.94 | cercos con torsi�n: J entera 0.96, J x0,1 0.95 | aprov. del tramo 0.96 -> 0.95
+P-x54-y0/N5 cortante solo 0.94 | cercos con torsi�n: J entera 0.94, J x0,1 0.94 | aprov. del tramo 0.94 -> 0.94
+P-x54-y0/N6 cortante solo 0.85 | cercos con torsi�n: J entera 0.81, J x0,1 0.80 | aprov. del tramo 0.85 -> 0.85
+P-x0-y5/N5 cortante solo 0.87 | cercos con torsi�n: J entera 0.88, J x0,1 0.87 | aprov. del tramo 0.99 -> 0.98
+P-x0-y5/N6 cortante solo 0.81 | cercos con torsi�n: J entera 0.82, J x0,1 0.81 | aprov. del tramo 0.96 -> 0.96
+P-x6-y5/N5 cortante solo 0.97 | cercos con torsi�n: J entera 1.00, J x0,1 no se arma | aprov. del tramo 1.00 -> 0.97
+P-x54-y5/N6 cortante solo 0.98 | cercos con torsi�n: J entera 0.98, J x0,1 0.98 | aprov. del tramo 0.98 -> 0.98
+P-x0-y10/N5 cortante solo 0.98 | cercos con torsi�n: J entera 0.99, J x0,1 0.98 | aprov. del tramo 0.99 -> 0.99
+P-x0-y10/N6 cortante solo 0.95 | cercos con torsi�n: J entera 0.97, J x0,1 0.95 | aprov. del tramo 0.98 -> 0.98
+P-x6-y10/N5 cortante solo 0.95 | cercos con torsi�n: J entera 0.96, J x0,1 0.95 | aprov. del tramo 0.96 -> 0.95
+P-x18-y10/N5 cortante solo 0.86 | cercos con torsi�n: J entera 0.87, J x0,1 0.86 | aprov. del tramo 0.89 -> 0.89
+P-x54-y10/N5 cortante solo 0.86 | cercos con torsi�n: J entera 0.87, J x0,1 0.86 | aprov. del tramo 0.87 -> 0.86
+P-x54-y10/N6 cortante solo 0.91 | cercos con torsi�n: J entera 0.92, J x0,1 0.91 | aprov. del tramo 0.92 -> 0.91
+P-x6-y20/N5 cortante solo 0.97 | cercos con torsi�n: J entera 0.99, J x0,1 0.97 | aprov. del tramo 0.99 -> 0.97
+P-x54-y20/N5 cortante solo 0.87 | cercos con torsi�n: J entera 0.88, J x0,1 0.87 | aprov. del tramo 0.88 -> 0.87
+P-x54-y20/N6 cortante solo 0.90 | cercos con torsi�n: J entera 0.91, J x0,1 0.71 | aprov. del tramo 0.91 -> 0.90
+P-x0-y25/N5 cortante solo 0.94 | cercos con torsi�n: J entera 0.96, J x0,1 0.94 | aprov. del tramo 1.00 -> 0.99
+P-x0-y25/N6 cortante solo 0.94 | cercos con torsi�n: J entera 0.96, J x0,1 0.94 | aprov. del tramo 0.96 -> 0.94
+P-x0-y30/N3 cortante solo 0.97 | cercos con torsi�n: J entera 0.56, J x0,1 no se arma | aprov. del tramo 0.97 -> 0.97
+P-x0-y30/N4 cortante solo 0.98 | cercos con torsi�n: J entera 1.00, J x0,1 0.98 | aprov. del tramo 1.00 -> 0.98
+P-x0-y30/N5 cortante solo 0.87 | cercos con torsi�n: J entera 0.88, J x0,1 no se arma | aprov. del tramo 0.88 -> 0.87
+P-x0-y30/N6 cortante solo 0.95 | cercos con torsi�n: J entera 0.97, J x0,1 0.96 | aprov. del tramo 0.99 -> 0.98
+P-x6-y30/N5 cortante solo 0.95 | cercos con torsi�n: J entera 0.96, J x0,1 0.95 | aprov. del tramo 0.98 -> 0.97
+P-x18-y30/N5 cortante solo 0.92 | cercos con torsi�n: J entera 0.94, J x0,1 0.93 | aprov. del tramo 0.94 -> 0.93
+P-x54-y30/N5 cortante solo 0.87 | cercos con torsi�n: J entera 0.88, J x0,1 0.87 | aprov. del tramo 0.88 -> 0.87
+P-x54-y30/N6 cortante solo 0.92 | cercos con torsi�n: J entera 0.92, J x0,1 0.92 | aprov. del tramo 0.92 -> 0.92
+P-x0-y35/N1 cortante solo 0.44 | cercos con torsi�n: J entera 0.45, J x0,1 no se arma | aprov. del tramo 0.45 -> 0.44
+P-x0-y35/N5 cortante solo 0.92 | cercos con torsi�n: J entera 0.94, J x0,1 0.93 | aprov. del tramo 0.96 -> 0.95
+P-x0-y35/N6 cortante solo 0.97 | cercos con torsi�n: J entera 0.99, J x0,1 0.97 | aprov. del tramo 0.99 -> 0.97
+P-x6-y35/N5 cortante solo 0.89 | cercos con torsi�n: J entera 0.90, J x0,1 0.89 | aprov. del tramo 0.90 -> 0.89
+P-x18-y35/N5 cortante solo 0.82 | cercos con torsi�n: J entera 0.83, J x0,1 0.82 | aprov. del tramo 0.92 -> 0.92
+P-x18-y35/N6 cortante solo 0.99 | cercos con torsi�n: J entera 0.99, J x0,1 0.99 | aprov. del tramo 0.99 -> 0.99
+48 tramos con la torsi�n armada en la base

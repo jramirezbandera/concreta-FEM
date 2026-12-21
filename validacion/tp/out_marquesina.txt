@@ -1,0 +1,3 @@
+marquesina: J ×1: T = 30.00 kN·m; J ×0.3: T = 30.00 kN·m; J ×0.2: T = 30.00 kN·m; J ×0.1: T = 30.00 kN·m; J ×0.05: T = 30.00 kN·m
+portico: J ×1: T = 18.38 kN·m; J ×0.3: T = 8.32 kN·m; J ×0.2: T = 5.98 kN·m; J ×0.1: T = 3.25 kN·m; J ×0.05: T = 1.70 kN·m
+excentrica: J ×1: T = 0.32 kN·m; J ×0.3: T = 0.14 kN·m; J ×0.2: T = 0.10 kN·m; J ×0.1: T = 0.06 kN·m; J ×0.05: T = 0.03 kN·m
