@@ -6,7 +6,7 @@ BIEN  «Medir áreas» empieza sin puntos
 BIEN  cuatro pilares y un clic en el primero cierran el contorno: [[0,0],[12,0],[12,10],[0,10]], área 120 m², perímetro 44 m
 BIEN  el clic tras una medida terminada empieza otra, y Retroceso quita su último punto: [[24,0],[30,0]]
 BIEN  Esc borra lo medido y sigue en Medir (true); el segundo vuelve a Elegir (true)
-BIEN  60 movimientos del ratón con Medir por el edificio objetivo: sin tareas largas (0); fotograma p95 10.5 ms
+BIEN  60 movimientos del ratón con Medir por el edificio objetivo: sin tareas largas (0); fotograma p95 10.7 ms
 
 ## Alzado del eje A
   la vista ve u 0.16…67.79, z -15.61…31.86

@@ -1,20 +1,19 @@
 Criterio 5 · edificio reticular de V2 (C4: 7 plantas, 80 pilares, reticular con ábacos)
-  abierto y calculado en 19.0 s
-BIEN  escribir el intereje de una losa: el dibujo de la versión nueva sale en 0.51 s (≤ 1,5 s)
-  escribir el intereje de una losa: los diagnósticos, tras compilar, en 9.91 s (información)
+  abierto y calculado en 16.0 s
+BIEN  escribir el intereje de una losa: el dibujo de la versión nueva sale en 0.45 s (≤ 1,5 s)
+  escribir el intereje de una losa: los diagnósticos, tras compilar, en 7.91 s (información)
 BIEN  escribir una celda: tareas largas > 50 ms en el hilo principal: 0 (máx. 0 ms)
-    fotograma t=-4 ms: 69 ms (estilos y layout 5, render 40)
-      script 24 ms (estilos forzados 0) user-callback VoidFunction @index-BGBhi9Q9.js:160646
-      script 25 ms (estilos forzados 25) user-callback FrameRequestCallback @index-BGBhi9Q9.js:1325839
-      script 8 ms (estilos forzados 0) user-callback FrameRequestCallback @index-BGBhi9Q9.js:1966664
-    fotograma t=74 ms: 56 ms (estilos y layout 1, render 7)
-      script 12 ms (estilos forzados 0) user-callback TimerHandler:setTimeout @index-BGBhi9Q9.js:1194697
-      script 27 ms (estilos forzados 3) user-callback TimerHandler:setTimeout @:-1
-      script 5 ms (estilos forzados 0) user-callback TimerHandler:setTimeout @index-BGBhi9Q9.js:1194697
-      script 5 ms (estilos forzados 0) user-callback FrameRequestCallback @index-BGBhi9Q9.js:1966664
+    fotograma t=-6 ms: 70 ms (estilos y layout 6, render 30)
+      script 22 ms (estilos forzados 0) user-callback VoidFunction @index-DNA6dHXq.js:160648
+      script 11 ms (estilos forzados 0) user-callback TimerHandler:setTimeout @index-DNA6dHXq.js:1641463
+      script 18 ms (estilos forzados 18) user-callback FrameRequestCallback @index-DNA6dHXq.js:1772600
+      script 6 ms (estilos forzados 0) user-callback FrameRequestCallback @index-DNA6dHXq.js:2413674
+    fotograma t=74 ms: 102 ms (estilos y layout 1, render 10)
+      script 24 ms (estilos forzados 2) user-callback TimerHandler:setTimeout @:-1
+      script 7 ms (estilos forzados 0) user-callback FrameRequestCallback @index-DNA6dHXq.js:2413674
 BIEN  pegar 80 filas: entran todas
-BIEN  pegar 80 filas: el dibujo sale en 0.43 s (≤ 1,5 s)
-  pegar 80 filas: los diagnósticos, tras compilar, en 9.61 s (información)
+BIEN  pegar 80 filas: el dibujo sale en 0.35 s (≤ 1,5 s)
+  pegar 80 filas: los diagnósticos, tras compilar, en 7.98 s (información)
 BIEN  pegar 80 filas: tareas largas > 50 ms: 0 (máx. 0 ms)
 
 Todo bien
