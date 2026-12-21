@@ -1,6 +1,6 @@
 # Quinta auditoría: los tres informes de Codex (F01–F29), contrastados, y el plan de arreglo (2026-12-20)
 
-Los informes son del 2026-12-19, sobre `25ff709c` (el mismo código que se ha contrastado). Aquí está qué es real, cuánto pesa en los modelos de verdad y en qué orden se arregla. **Hechas R0, R1, R2, R-b y R3 (§7–§11); lo demás, sin tocar.**
+Los informes son del 2026-12-19, sobre `25ff709c` (el mismo código que se ha contrastado). Aquí está qué es real, cuánto pesa en los modelos de verdad y en qué orden se arregla. **Hechas R0, R1, R2, R-b, R3 y R4 (§7–§12); lo demás, sin tocar.**
 
 ## 1. Cómo se ha contrastado
 
@@ -251,3 +251,31 @@ Adelantada de la R6 (F03). Decidida por el usuario: no hay proyectos que mantene
 - La referencia congelada de CO4, regenerada a sabiendas (`validacion/au5/out_cambiosPunzonamiento.txt`): en los seis modelos cumplen las mismas uniones. Los interiores y los bordes pasan de 2 a 3 ramas por cara (o de 3 a 4); las esquinas conservan su armadura. Las demás filas, con el mismo armado, no cambian ni un bit.
 
 **Pruebas:** `auditoria5Punzonamiento.test.ts` (11): los dos extremos con el sismo, que el conjunto nunca dé menos que una combinación sola, la propuesta con la parte estática nula, la separación tangencial y la sección mínima a mano (interior, borde, dentro y fuera de 2·d), lo propuesto que cumple y los cercos de antes que no, y el pilar circular con el hueco girado y en la frontera de 6·d.
+
+## 12. R4, hecha (2026-12-21)
+
+| | Antes | Ahora |
+|---|---|---|
+| F23 | Una losa horizontal sólo llevaba su axil si recibía el empuje de un forjado inclinado (A4-28). Con un tirante horizontal sin diafragma rígido, el motor daba Nx de 470–520 kN/m y la losa salía con Ø12/300 y «cumple» | Toda losa horizontal en una planta sin diafragma rígido lleva el axil de sus franjas y se comprueba con su tracción, como una inclinada (LI5). Con diafragma rígido, si recibe algo que tiene que pasar por ella como tracción (el empuje de un faldón o una rampa, o una carga horizontal suya de un caso G o Q), queda pendiente con el motivo |
+| F26 | Que quepan las barras no se miraba: un canto útil positivo bastaba. Con 120 mm y 55 mm de recubrimiento, losa y muro salían con Ø10/300 y «cumple» (quedan 10 mm para cuatro capas de Ø10) | Una regla común (`src/comprobaciones/capas.ts`) para las macizas, los ábacos y los muros, en comprobar y en proponer: el canto de las cuatro capas y la distancia libre en cada capa con su refuerzo intercalado. Si ni la base cabe, no hay propuesta y se dice por qué |
+
+**F23, cómo** (`EsfuerzosFranjas.empuje`, `compilador/esfuerzosFranjas.ts`):
+- **Sin diafragma rígido** (la planta de una losa de cimentación, la más baja o `diafragma: "ninguno"`), las franjas llevan `escala` 1 y sus estaciones el axil y el rasante de membrana, y la comprobación va por el camino de LI5: MEd ≤ MRd(N) con la tracción n + |nxy| de cada combinación, el cortante sin cercos rebajado y la fisuración con la tracción.
+- **Sin tracción, la flexión es la del módulo** (`TRACCION_NULA`, 1e-6 kN/m por grupo de estaciones): una losa sin diafragma con sólo cargas verticales no tiene tracción (sale 0, no ruido), y la sección con axil da un MRd hasta un 1,5 % distinto del módulo. Así, esas losas dan los mismos números que antes. La alternativa de la mínima reducida de las losas de cimentación (CO3-k) usa la flexión con la tracción cuando la hay.
+- **Con diafragma rígido,** la losa no tiene esfuerzos de membrana: el diafragma recoge lo que va en su plano. Si recibe el empuje de un forjado inclinado (A4-28) o una carga horizontal suya de un caso G o Q (`cargasHorizontalesEnLosa`: puntuales, lineales, de superficie y de borde que caen en ella), su tracción no se calcula y queda pendiente con el motivo. Las del viento y el sismo, no: para eso está el diafragma (decisión de Claude, por confirmar: el plan decía «una carga horizontal que lo necesite»).
+
+**F26, cómo** (`capas.ts`, decisión de Claude, por confirmar):
+- **El canto:** 2·recubrimiento + el mayor Ø de cada una de las cuatro capas (la X y la Y de una losa, la horizontal y la vertical de un muro, cada una con la base y sus refuerzos) + la distancia libre entre las dos interiores, máx(Ø, 20 mm) (CE A19 §8.2(2), sin el árido, que no es un dato; es la del módulo de forjados) ≤ el espesor. Con los cercos de una maciza o de los ábacos, su diámetro se suma al recubrimiento. Con el mayor de cada capa en toda la pieza, aunque no coincidan en el mismo sitio: del lado seguro. Una igualdad cabe (no el «≥ 1 falla» de Concreta).
+- **La distancia libre en cada capa:** con la base y un refuerzo intercalados, 1000/(1000/sb + 1000/sr) − el mayor Ø ≥ máx(Ø, 20 mm), con el refuerzo que peor la deja.
+- Las filas `<armadura>/capas` y `<armadura>/libre` (losas) y `<dirección>-<cara>/capas` y `…/libre` (muros); la del canto va en las cuatro, porque cualquiera de las capas puede ser la que no cabe. En los nervios de un reticular, el hueco de las barras lo sigue mirando el módulo (`arrangeNervioBars`).
+- **Al proponer:** si con la menor base de la tabla no caben, no hay propuesta (losas: `motivo`; muros: `motivo` en el resultado), sin subir diámetros. Un refuerzo que no cabe se descarta como el que no basta, y se prueba el siguiente de la tabla.
+- **Reproducido** (los bloques H e I del informe): con 120 mm, a 55, 50 y 45 mm de recubrimiento, losa y muro sin propuesta y con el motivo («2·55 + 10 + 10 + 10 + 10 + 20 = 170 mm, h = 120 mm»); a 30 mm caben justo y se proponen.
+
+**Qué sale en los modelos:**
+- **F23, el bloque E del informe** (losa de 3 × 3 m y 200 mm, tirante H en el borde libre, sin diafragma): con H = 500 kN/m, la tracción de dimensionado llega a 681 kN/m; la base mínima de antes (Ø12/300 y Ø10/300) ya no cumple, y se proponen refuerzos de Ø12/125 abajo y Ø10/125 arriba en X (flexión con la tracción, 0,68). Con H = 1500, Ø25/100 (0,57). Girado 90°, lo mismo. Con H = 0, lo de antes.
+- **Los ejemplos de la app** (`validacion/au5/losasMuros.ts`, `out_losasMuros.txt`; el «antes», con el código de HEAD en un árbol de trabajo): **lo mismo, línea a línea.** Ninguna de sus losas horizontales está en una planta sin diafragma (las únicas con membrana son los faldones de `viviendas`, que ya la llevaban), y la parrilla más justa pide 171 de 250 mm (un muro del muestrario).
+- **El cine:** tampoco cambia (sin losas horizontales sin diafragma ni cargas horizontales de casos G o Q en sus losas; las que reciben el empuje del graderío ya quedaban pendientes por A4-28).
+- **Las referencias congeladas de CO3, LI5 y MU3,** regeneradas a sabiendas (`validacion/au5/cambiosLosasMuros.ts`, `out_cambiosLosasMuros.txt`): sólo ganan las filas de las capas (88), que cumplen todas; ningún armado, veredicto ni fila de antes cambia.
+
+**Pruebas:** `auditoria5Losas.test.ts` (10): el axil con el tirante y sin él, la base de antes que ya no cumple y lo propuesto que sí, el giro de 90°, que sin tracción la flexión y lo propuesto sean los del módulo, el pendiente con diafragma rígido y una carga G (y no con una del viento), el canto y la distancia libre a mano, y la losa y el muro de 120 mm con 30 y 55 mm de recubrimiento.
+

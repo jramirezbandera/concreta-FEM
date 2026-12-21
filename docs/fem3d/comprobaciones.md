@@ -1580,6 +1580,15 @@ De la quinta auditoría (`auditoria-5.md` §11, hallazgos F09, F24, A5-30 y F13)
 - **La disposición de los cercos** (`disposicionCercos`): los perímetros de `filasDeCercos`, cada uno con las ramas de todas las caras con losa repartidas a lo largo de él. Filas `punz-st-max` (separación tangencial ≤ 1,5·d dentro del perímetro crítico, ≤ 2·d fuera; §9.4.3(1)) y `punz-asw-min` (sección mínima de una rama, 9.11). Al proponer, hasta 8 ramas por cara.
 - **Un pilar circular junto a un hueco:** la distancia, desde su borde.
 
+### 8.47 Las losas y los muros: la tracción de membrana sin diafragma y que quepa la parrilla (2026-12-21)
+
+De la quinta auditoría (`auditoria-5.md` §12, hallazgos F23 y F26). Amplía §8.6 (CO3), §10 de `losas-inclinadas.md` (LI5) y §10 de `muros.md` (MU3).
+
+- **La tracción de membrana de una losa horizontal (F23):** sin diafragma rígido en su planta, sus franjas llevan el axil y se comprueba con su tracción, como una inclinada (LI5); sin tracción en un grupo de estaciones, la flexión sigue siendo la del módulo (`TRACCION_NULA`). Con diafragma rígido, una losa que recibe el empuje de un forjado inclinado o una carga horizontal suya de un caso G o Q queda pendiente (`EsfuerzosFranjas.empuje`).
+- **Que quepa la parrilla (F26, `capas.ts`):** en las macizas, los ábacos y los muros, el canto de las cuatro capas con su mayor diámetro, dos recubrimientos (más el cerco, si lo hay) y la distancia libre máx(Ø, 20 mm) entre las dos interiores, y en cada capa la distancia libre con su refuerzo intercalado. Si ni la base cabe, no hay propuesta y se dice por qué.
+- Ni los ejemplos de la app ni el cine cambian; las referencias de CO3, LI5 y MU3 sólo ganan las filas de las capas.
+
+## 9. Fuera de esta fase
 
 - Lo de CO-b: acero, muros, viguetas y encepados (las zapatas combinadas, hechas en §8.38).
 - Las reglas de armado sismorresistente del capítulo 4 de la NCSE-02 (ductilidad).
