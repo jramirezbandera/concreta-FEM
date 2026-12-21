@@ -3,10 +3,11 @@
  * (`armado.acero.<id>`): los β de su pandeo y, en una viga, la distancia entre los arriostramientos
  * de cada ala. Vacío, lo que el programa toma solo; «Aplicar» lo guarda y vuelve a comprobar.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { borradorAcero, camposAcero, leerAcero, ponerDatosAcero, type CampoAcero } from "../../../src/editor/aceroDatos.ts";
 import { useVisor } from "../contexto.ts";
 import { textoApp } from "../fmt.ts";
+import { useAlCambiar } from "./useAlCambiar.ts";
 
 export function FormAcero({ pieza }: { pieza: string }) {
   const { proyecto } = useVisor();
@@ -18,10 +19,10 @@ export function FormAcero({ pieza }: { pieza: string }) {
   const delProyecto = useMemo(() => borradorAcero(suyo), [clave]); // eslint-disable-line react-hooks/exhaustive-deps -- por su contenido
   const [borrador, setBorrador] = useState(delProyecto);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
+  useAlCambiar([delProyecto], () => {
     setBorrador(delProyecto);
     setError(null);
-  }, [delProyecto]);
+  });
   const campos = camposAcero(clase);
   const cambiado = campos.some((c) => (borrador[c.clave] ?? "").trim() !== delProyecto[c.clave]);
   const escribir = (datos: ReturnType<typeof leerAcero>) => {

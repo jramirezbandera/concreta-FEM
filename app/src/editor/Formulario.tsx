@@ -31,6 +31,7 @@ import { TramosPilarPanel } from "./FichaPilar.tsx";
 import { AlzadoMuroPanel } from "./FichaMuro.tsx";
 import { abrirGestor, ARTICULO, esDelGestor, OpcionesGestor, pedidoCampo } from "./referencia.tsx";
 import { esSimbolo } from "../fmt.ts";
+import { useAlCambiar } from "./useAlCambiar.ts";
 
 /** El grupo que va plegado: lo que casi nunca hace falta (2026-10-28, cargas). */
 const AVANZADAS = "Opciones avanzadas";
@@ -245,10 +246,10 @@ export function FormularioObjeto({
   const [movido, setMovido] = useState<string | null>(null);
 
   // Con «Aplicar», lo escrito sigue aunque el modelo cambie por otro lado; se tira al cambiar de objeto
-  useEffect(() => {
+  useAlCambiar([id, diferido ? null : fila], () => {
     setBorrador({});
     setErrores({});
-  }, [id, diferido ? null : fila]); // eslint-disable-line react-hooks/exhaustive-deps
+  });
   useEffect(() => setMovido(null), [id]);
   /** Lo escrito que no es lo del modelo. */
   const cambios = fila ? Object.fromEntries(Object.entries(borrador).filter(([k, v]) => v !== (fila[k] ?? ""))) : {};
@@ -502,10 +503,10 @@ export function FormularioVarios({ ids, tabla }: { ids: readonly string[]; tabla
   const [borrador, setBorrador] = useState<Record<string, string>>({});
   const [errores, setErrores] = useState<Record<string, string>>({});
 
-  useEffect(() => {
+  useAlCambiar([cols], () => {
     setBorrador({});
     setErrores({});
-  }, [cols]);
+  });
 
   const etiqueta = (titulo: string, v: string) => `${ids.length} ${def.titulo.toLowerCase()} · ${titulo} = ${v || "(vacío)"}`;
 

@@ -222,4 +222,29 @@ describe("MU5 · DOM: muros y zapatas corridas", () => {
     expect(reg.proyecto.armado!.zapatasCorridas!.M!.h).toBe(0.9);
     reg.desmontar();
   }, 300_000);
+
+  it("lo escrito nada más aparecer el banco no se pierde (antes, un efecto tardío reponía el borrador del proyecto)", async () => {
+    const reg = montar(false, "Zapatas");
+    await waitFor(() => expect(filasTabla().length).toBe(4), { timeout: 60_000 });
+    fireEvent.click(screen.getByRole("button", { name: "Todo" }));
+    await waitFor(() => expect(reg.ediciones.length).toBe(1), { timeout: 180_000 });
+    const fila = () => filasTabla().find((tr) => celdas(tr)[0] === "M")!;
+    const canto = () => document.querySelector<HTMLInputElement>('input[aria-label="Dimensiones: canto (m)"]');
+    // Se escribe en cuanto el campo está en la página: antes de los efectos de ese mismo render
+    let escrito = false;
+    const obs = new MutationObserver(() => {
+      if (escrito || !canto()) return;
+      escrito = true;
+      fireEvent.change(canto()!, { target: { value: "0,9" } });
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+    fireEvent.doubleClick(fila());
+    await waitFor(() => expect(escrito).toBe(true), { timeout: 60_000 });
+    obs.disconnect();
+    await act(async () => {});
+    expect(canto()!.value).toBe("0,9");
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+    expect(reg.proyecto.armado!.zapatasCorridas!.M!.h).toBe(0.9);
+    reg.desmontar();
+  }, 300_000);
 });

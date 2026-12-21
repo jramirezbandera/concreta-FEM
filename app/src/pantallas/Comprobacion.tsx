@@ -64,6 +64,7 @@ import type { EstadoVista } from "../vistas/estado.ts";
 import { Fuente3DModelo, FuenteEscena, planoAlzado, repintarVistas, ZonaVistas } from "../vistas/Zona.tsx";
 import { Vacio } from "../componentes/Vacio.tsx";
 import { Grupo } from "../componentes/Grupo.tsx";
+import { useAlCambiar } from "../editor/useAlCambiar.ts";
 
 const TIPOS: { id: TipoComprobacion; nombre: string; title: string; icono: Icono }[] = [
   {
@@ -763,10 +764,10 @@ function BancoArmado({
   // Lo que se dibuja: lo escrito, aunque esté a medias (sin nada escrito ni en el proyecto, nada)
   const dibujado = useMemo(() => (Object.values(borrador).some((v) => v.trim() !== "") || ficha.armado.armado ? armadoParcial(ficha.armado.armado, grupos, borrador) : undefined), [borrador, grupos, claveArmado]); // eslint-disable-line react-hooks/exhaustive-deps -- el armado, por su contenido
   // Otra parte, u otro armado de ésta (propuesto, deshecho): el borrador vuelve a ser el del proyecto
-  useEffect(() => {
+  useAlCambiar([delProyecto], () => {
     setBorrador(delProyecto);
     setError(null);
-  }, [delProyecto]);
+  });
   useEffect(() => {
     alDibujar?.(ficha.clave, dibujado);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sólo al cambiar lo dibujado

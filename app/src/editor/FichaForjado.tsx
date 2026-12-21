@@ -30,6 +30,7 @@ import type { MultiplicadoresLamina } from "../../../src/elementos/lamina.ts";
 import { Grupo } from "../componentes/Grupo.tsx";
 import { baseDeLosa, barrasDeBorrador, borradorDe, DIAMETROS_BASE, NOMBRE_ARMADURA, ponerBaseLosa, SEPARACIONES_BASE, soltarBaseLosa, type BorradorBase } from "../../../src/editor/baseLosa.ts";
 import { ARMADURAS_FORJADO } from "../../../src/comprobaciones/armado.ts";
+import { useAlCambiar } from "./useAlCambiar.ts";
 
 /** Un número a la española con `d` decimales como mucho («0,126», «25»). */
 const n = (v: number, d = 3) => String(Number(v.toFixed(d))).replace(".", ",");
@@ -406,12 +407,11 @@ export function ArmadoBaseForjado({ losa, fila }: { losa: string; fila: Fila }) 
   const [base, setBase] = useState<BorradorBase>(() => borradorDe(actual.base, reticular));
   const [abacos, setAbacos] = useState<BorradorBase>(() => borradorDe(actual.abacos, false));
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
+  useAlCambiar([clave], () => {
     setBase(borradorDe(actual.base, reticular));
     setAbacos(borradorDe(actual.abacos, false));
     setError(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clave]);
+  });
   if (!ed || tipo === "unidireccional") return null;
   const aplicar = () => {
     const b = barrasDeBorrador(base, reticular, reticular ? "los nervios," : "la base");
