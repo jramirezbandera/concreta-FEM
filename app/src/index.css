@@ -1516,6 +1516,12 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .despiece-tabla { width: auto; min-width: 420px; flex: 1 1 420px; max-width: 640px; }
 .despiece-tabla tr[data-on] td { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
 .despiece-tabla tfoot td { font-weight: 600; border-top: 1px solid var(--color-border-strong); }
+/* MU5 §16: el cuadro de despiece del muro y de su zapata corrida, bajo su croquis */
+.despiece-cuadro { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; overflow-x: auto; }
+.despiece-cuadro .despiece-tabla { width: max-content; min-width: 0; max-width: none; flex: none; }
+.dock-cuerpo .despiece-cuadro .tb td:not(:first-child), .dock-cuerpo .despiece-cuadro .tb th:not(:first-child) { min-width: 0; }
+.despiece-cuadro .tb th.txt, .despiece-cuadro .tb td.txt { text-align: left; }
+.despiece-forma { display: block; color: var(--color-text); }
 /* El editor ampliado del armado (el dibujo grande y el formulario al lado) y las filas de refuerzos de una losa */
 .dialogo.dialogo-armado { width: min(1180px, calc(100vw - 32px)); max-height: calc(100vh - 32px); }
 .editor-armado { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 8px; align-items: start; }

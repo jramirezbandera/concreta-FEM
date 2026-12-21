@@ -50,6 +50,10 @@ import { usePedido } from "../sesion/usePedido.ts";
 import { CroquisLosa, CroquisPilar, CroquisPunzonamiento, CroquisViga, CroquisZapata, CroquisCombinada, CroquisCorrida, CroquisMuro } from "../editor/CroquisArmado.tsx";
 import { abrirGestor } from "../editor/referencia.tsx";
 import { DespiecePortico, type EstadoVano } from "../editor/DespiecePortico.tsx";
+import { CuadroDespiece } from "../editor/CuadroDespiece.tsx";
+import { despieceCorrida, despieceMuro, geometriaCorrida } from "../../../src/comprobaciones/despieceMuros.ts";
+import type { ArmadoMuro } from "../../../src/comprobaciones/armadoMuros.ts";
+import type { ZapataCorrida } from "../../../src/comprobaciones/armadoCorridas.ts";
 import { FormAcero } from "../editor/FormAcero.tsx";
 import { COLUMNAS_VANO, FILAS_VANO, TablaExtremos } from "./Extremos.tsx";
 import { EXTREMOS_TRAMO, TERNAS, TITULO_PESIMOS } from "./Ternas.tsx";
@@ -138,9 +142,8 @@ function armadoDe(tipo: TipoComprobacion, a: ArmadoProyecto | undefined): Armado
             ? { forjados: a.forjados }
             : {}
           : tipo === "muros"
-            ? a.muros
-              ? { muros: a.muros }
-              : {}
+            ? // §16: con las corridas, para las esperas de su despiece (no cambian lo que se comprueba)
+              { ...(a.muros ? { muros: a.muros } : {}), ...(a.muros && a.zapatasCorridas ? { zapatasCorridas: a.zapatasCorridas } : {}) }
           : tipo === "zapatas"
             ? // MU5: con las corridas, y el armado de los muros (el arranque, que comprueba la corrida)
               { ...(a.zapatas ? { zapatas: a.zapatas } : {}), ...(a.vigasCimentacion ? { vigasCimentacion: a.vigasCimentacion } : {}), ...(a.zapatasCombinadas ? { zapatasCombinadas: a.zapatasCombinadas } : {}), ...(a.zapatasCorridas ? { zapatasCorridas: a.zapatasCorridas } : {}), ...(a.muros && a.zapatasCorridas ? { muros: a.muros } : {}) }
@@ -282,8 +285,21 @@ function Croquis({ ficha, armado, activo, grande, esfuerzos }: { ficha: FichaCom
   if (g.tipo === "losas") return <CroquisLosa g={g} armado={armado} recubrimiento={rec} activo={activo} />;
   if (g.tipo === "zapatas") return <CroquisZapata g={g} armado={armado} recubrimiento={rec} activo={activo} />;
   if (g.tipo === "zapataCombinada") return <CroquisCombinada g={g} armado={armado} recubrimiento={rec} activo={activo} />;
-  if (g.tipo === "muros") return <CroquisMuro g={g} armado={armado} recubrimiento={rec} activo={activo} />;
-  if (g.tipo === "zapataCorrida") return <CroquisCorrida g={g} armado={armado} recubrimiento={rec} activo={activo} />;
+  // §16: bajo el croquis del muro y de su zapata corrida, su despiece, con lo que se está escribiendo
+  if (g.tipo === "muros")
+    return (
+      <>
+        <CroquisMuro g={g} armado={armado} recubrimiento={rec} activo={activo} />
+        {g.despiece && <CuadroDespiece d={despieceMuro(g.despiece.geometria, armado as Partial<ArmadoMuro> | undefined, g.despiece.datos)} activo={activo} vacio="Sin parrillas no hay despiece: «Proponer» pone las de las tablas." />}
+      </>
+    );
+  if (g.tipo === "zapataCorrida")
+    return (
+      <>
+        <CroquisCorrida g={g} armado={armado} recubrimiento={rec} activo={activo} />
+        {g.despiece && <CuadroDespiece d={despieceCorrida(geometriaCorrida(g.despiece.base, armado as Partial<ZapataCorrida> | undefined), armado as Partial<ZapataCorrida> | undefined, g.despiece.datos)} activo={activo} vacio="Sin canto ni parrilla no hay despiece: «Proponer» los pone." />}
+      </>
+    );
   if (g.tipo === "vigasCimentacion") {
     // CO5-j: como un vano de viga, entre las caras de las zapatas, con la sección y el armado que se están escribiendo
     const [b, h] = [armado?.b, armado?.h];

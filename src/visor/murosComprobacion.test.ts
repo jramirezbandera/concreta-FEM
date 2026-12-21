@@ -11,6 +11,8 @@ import { consultasCorrida, medianera, medianeraDosMuros, OBRA_CORRIDA } from "..
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import { VERSION_ESQUEMA } from "../agente/proyecto.ts";
 import type { Consultas } from "../compilador/consultas.ts";
+import { despieceCorrida, despieceMuro, geometriaCorrida } from "../comprobaciones/despieceMuros.ts";
+import { pesoBarra } from "../comprobaciones/despieceVigas.ts";
 import { armadoPropuestoMuros, comprobarMuros } from "../comprobaciones/muros.ts";
 import { armadoPropuestoZapatas, armadoPropuestoZapatasCorridas, comprobarZapatas } from "../comprobaciones/zapatas.ts";
 import { gruposArmado, armadoDeBorrador, borradorArmado, ponerArmado } from "../editor/armadoBarras.ts";
@@ -218,4 +220,55 @@ describe("§15: la junta de dos muros en el worker", () => {
       f.geometria.planta.anillos.forEach((r, i) => r.forEach((p, k) => p.forEach((x, j) => expect(x).toBeCloseTo(dibujado.anillos[i]![k]![j]!, 9))));
     }
   }, 600_000);
+});
+
+describe("§16: el despiece del muro y de su zapata corrida en el worker", () => {
+  it("el muro: con su corrida, las esperas desde la zapata; sin ella, sin esperas y dicho; la medición suma sus posiciones", async () => {
+    const a = propuesto.armado;
+    const fm = await pedir<FichaComprobacion>({ tipo: "comprobacion", de: "muros", clave: "M", armado: a });
+    if (fm.geometria.tipo !== "muros" || !fm.geometria.despiece) throw new Error("sin despiece");
+    const { geometria, datos } = fm.geometria.despiece;
+    // La geometría es la de la ficha, y la zapata, la corrida propuesta con su canto
+    expect([geometria.espesor, geometria.largo, geometria.alto]).toEqual([fm.geometria.espesor, fm.geometria.largo, fm.geometria.alto]);
+    expect(geometria.zapata?.h).toBe(a.zapatasCorridas!.M!.h);
+    const d = despieceMuro(geometria, a.muros!.M, datos);
+    const papeles = new Set(d.posiciones.map((x) => x.papel));
+    for (const p of ["espera", "vertical", "horizontal"] as const) expect(papeles.has(p), p).toBe(true);
+    // Las esperas bajan hasta el fondo de la zapata, menos su recubrimiento
+    const espera = d.posiciones.find((x) => x.papel === "espera")!;
+    expect(Math.max(...espera.forma.tramos)).toBeGreaterThan(a.zapatasCorridas!.M!.h! - geometria.zapata!.recubrimiento - 0.01);
+    // La medición, la suma de las posiciones por diámetro
+    const kg = d.posiciones.reduce((s, x) => s + x.n * x.largo * pesoBarra(x.diametro), 0);
+    expect(d.acero.total).toBeCloseTo(kg, 6);
+    expect(d.medicion.reduce((s, x) => s + x.kg, 0)).toBeCloseTo(d.acero.total, 6);
+    // Sin la corrida en el pedido, el muro se comprueba igual y su despiece no tiene esperas
+    const sola = await pedir<FichaComprobacion>({ tipo: "comprobacion", de: "muros", clave: "M", armado: { muros: a.muros! } });
+    if (sola.geometria.tipo !== "muros" || !sola.geometria.despiece) throw new Error("sin despiece");
+    expect(sola.filas).toEqual(fm.filas);
+    const d2 = despieceMuro(sola.geometria.despiece.geometria, a.muros!.M, sola.geometria.despiece.datos);
+    expect(d2.posiciones.some((x) => x.papel === "espera")).toBe(false);
+    expect(d2.avisos.join(" ")).toContain("esperas");
+  });
+
+  it("la corrida: sus barras de lado a lado de su zapata, con la geometría de la ficha y el armado que se escribe", async () => {
+    const a = propuesto.armado;
+    const fz = await pedir<FichaComprobacion>({ tipo: "comprobacion", de: "zapatas", clave: "ZK:M", armado: a });
+    if (fz.geometria.tipo !== "zapataCorrida" || !fz.geometria.despiece) throw new Error("sin despiece");
+    const z = a.zapatasCorridas!.M!;
+    const g = geometriaCorrida(fz.geometria.despiece.base, z);
+    expect(g.tramos.length).toBe(fz.geometria.tramos.length);
+    const d = despieceCorrida(g, z, fz.geometria.despiece.datos);
+    const transversal = d.posiciones.filter((x) => x.papel === "transversal");
+    expect(transversal.length).toBeGreaterThan(0);
+    // La transversal, del ancho de la zapata menos sus recubrimientos (más las patillas, si las lleva)
+    const B = g.tramos[0]!.vi + g.tramos[0]!.vd + g.espesor;
+    const rec = fz.geometria.despiece.datos.recubrimiento / 1000;
+    expect(transversal[0]!.forma.tramos.reduce((s, x) => s + x, 0)).toBeGreaterThanOrEqual(B - 2 * rec - 0.05);
+    expect(transversal[0]!.diametro).toBe(z.inferior!.transversal.diametro);
+    // Cambiar el armado (sin aplicarlo) cambia el despiece: se dibuja lo que se escribe
+    const otro = { ...z, inferior: { ...z.inferior!, transversal: { ...z.inferior!.transversal, separacion: z.inferior!.transversal.separacion / 2 } } };
+    const d2 = despieceCorrida(geometriaCorrida(fz.geometria.despiece.base, otro), otro, fz.geometria.despiece.datos);
+    const n = (x: typeof d) => x.posiciones.filter((p) => p.papel === "transversal").reduce((s, p) => s + p.n, 0);
+    expect(n(d2)).toBeGreaterThan(1.8 * n(d));
+  });
 });

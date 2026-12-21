@@ -182,8 +182,16 @@ describe("MU5 · DOM: muros y zapatas corridas", () => {
     expect(antes).toBeGreaterThan(0);
     const sep = screen.getByLabelText("Vertical, cara izquierda: cada (mm)") as HTMLInputElement;
     expect(sep.value).toBe(String(muros.M!.vertical.izquierda.separacion));
+    // §16: bajo el croquis, su despiece; sin zapata corrida, sin esperas, y lo dice
+    const nDespiece = (que: string) => [...document.querySelectorAll("[data-cuadro-despiece] tbody tr")].filter((tr) => tr.querySelectorAll("td")[1]?.textContent?.startsWith(que)).reduce((t, tr) => t + Number(tr.querySelectorAll("td")[4]!.textContent), 0);
+    const nAntes = nDespiece("vertical, cara izquierda");
+    expect(nAntes).toBeGreaterThan(0);
+    expect(nDespiece("espera")).toBe(0);
+    expect(document.querySelector("[data-aviso-despiece]")?.textContent).toContain("esperas");
     fireEvent.change(sep, { target: { value: "100" } });
     await waitFor(() => expect(verticales()).toBeGreaterThan(antes));
+    // El despiece sigue a lo que se escribe, sin aplicarlo
+    expect(nDespiece("vertical, cara izquierda")).toBeGreaterThan(nAntes);
     fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
     expect(reg.ediciones.length).toBe(2);
     expect(reg.proyecto.armado!.muros!.M!.vertical.izquierda.separacion).toBe(100);
@@ -204,6 +212,8 @@ describe("MU5 · DOM: muros y zapatas corridas", () => {
     await waitFor(() => expect(celdas(fila())[3]).toBe(p.texto), { timeout: 60_000 });
     fireEvent.doubleClick(fila());
     await waitFor(() => expect(document.querySelector('[data-banco-armado] [data-croquis-armado="zapataCorrida"]')).toBeTruthy(), { timeout: 60_000 });
+    // §16: su despiece, con las barras de lado a lado de la zapata
+    expect([...document.querySelectorAll("[data-cuadro-despiece] tbody tr")].some((tr) => tr.querySelectorAll("td")[1]?.textContent?.startsWith("transversal"))).toBe(true);
     const h = screen.getByLabelText("Dimensiones: canto (m)") as HTMLInputElement;
     expect(h.value).toBe(String(corridas.M!.h).replace(".", ","));
     fireEvent.change(h, { target: { value: "0,9" } });

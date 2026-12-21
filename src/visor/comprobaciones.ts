@@ -49,6 +49,8 @@ import type { CortesCorrida } from "../comprobaciones/plantaCorrida.ts";
 import { datosAtado, porticoVigaCimentacion } from "../comprobaciones/vigasAtado.ts";
 import type { DatosTerreno, ObraProyecto } from "../agente/obra.ts";
 import type { DatosDespiece } from "../comprobaciones/despieceVigas.ts";
+import type { BaseDespieceCorrida, DatosDespieceCorrida, DatosDespieceMuro, GeometriaDespieceMuro } from "../comprobaciones/despieceMuros.ts";
+import { datosDespieceCorrida, datosDespieceMuro } from "./datosDespiece.ts";
 import { datosDespiece, porticoDe, type Portico } from "../comprobaciones/porticos.ts";
 import type { Consultas } from "../compilador/consultas.ts";
 import type { ModeloFisico, Muro, Vec2 } from "../compilador/fisico.ts";
@@ -218,12 +220,12 @@ export type GeometriaParte =
    * (la de los refuerzos y las franjas), su alto, las cotas de las plantas sobre su base, sus tramos y sus
    * huecos (alturas sobre la base).
    */
-  | { tipo: "muros"; espesor: number; largo: number; zBase: number; alto: number; plantas: { id: string; z: number }[]; tramos: [number, number][]; huecos: { id: string; desde: number; hasta: number; z0: number; z1: number }[] }
+  | { tipo: "muros"; espesor: number; largo: number; zBase: number; alto: number; plantas: { id: string; z: number }[]; tramos: [number, number][]; huecos: { id: string; desde: number; hasta: number; z0: number; z1: number }[]; /** §16: lo que su despiece necesita además del armado. */ despiece?: { geometria: GeometriaDespieceMuro; datos: DatosDespieceMuro } }
   /**
    * MU5: la zapata corrida de un muro: el espesor del muro (m), su lindero, cada tramo con su largo, su
    * ancho, sus vuelos, cómo se equilibra y su contorno en planta (m, globales), o la zapata común.
    */
-  | { tipo: "zapataCorrida"; espesor: number; lindero?: "izquierda" | "derecha"; tramos: NonNullable<CorridaComprobada["tramos"]>; comun?: CorridaComprobada["comun"]; pilares: string[]; planta: PlantaCorrida };
+  | { tipo: "zapataCorrida"; espesor: number; lindero?: "izquierda" | "derecha"; tramos: NonNullable<CorridaComprobada["tramos"]>; comun?: CorridaComprobada["comun"]; pilares: string[]; planta: PlantaCorrida; /** §16: lo que su despiece necesita además del armado (los vuelos, de él). */ despiece?: { base: BaseDespieceCorrida; datos: DatosDespieceCorrida } };
 
 /** La ficha de una parte: todas las filas del módulo y su armado, como dato. */
 export interface FichaComprobacion extends ParteComprobada {
@@ -472,7 +474,10 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
         filas,
         armado: { tipo: "zapataCorrida", ...(c.zapata ? { armado: c.zapata } : {}), muro: c.muro },
         datos: d,
-        geometria: { tipo: "zapataCorrida", espesor: w?.espesor ?? 0, ...(c.zapata?.lindero ? { lindero: c.zapata.lindero } : {}), tramos: c.tramos ?? [], ...(c.comun ? { comun: c.comun } : {}), pilares: c.pilares, planta: plantaComprobada(w, c, juntasCorridas(q.fisico, r.valor.corridas ?? []).get(c.muro)) },
+        geometria: (() => {
+          const dp = datosDespieceCorrida(q.fisico, c.muro, { ...a?.zapatasCorridas, ...(c.zapata ? { [c.muro]: c.zapata } : {}) }, datos, c.hormigon, c.comun ? { Lu: c.comun.Lu, Ln: c.comun.Ln, vuelo: c.comun.vuelo } : undefined);
+          return { tipo: "zapataCorrida" as const, espesor: w?.espesor ?? 0, ...(c.zapata?.lindero ? { lindero: c.zapata.lindero } : {}), tramos: c.tramos ?? [], ...(c.comun ? { comun: c.comun } : {}), pilares: c.pilares, planta: plantaComprobada(w, c, juntasCorridas(q.fisico, r.valor.corridas ?? []).get(c.muro)), ...(dp ? { despiece: dp } : {}) };
+        })(),
       });
     }
     // ZC: cada combinada, con su primer pilar pedido (los demás pilares de la combinada no tienen ficha)
@@ -1160,7 +1165,13 @@ export function datosComprobacion(s: Sesion, tipo: TipoComprobacion, clave: stri
   const r = alDia(s, tipo, armado);
   if (!r.valido) return r;
   const f = r.valor.fichas.find((x) => x.clave === clave);
-  return f ? { valido: true, valor: f } : no("visor/comprobacion", `No hay ninguna comprobación «${clave}» en ${tipo}.`);
+  if (!f) return no("visor/comprobacion", `No hay ninguna comprobación «${clave}» en ${tipo}.`);
+  // §16: el despiece de un muro, con la zapata corrida que tenga ahora (la ficha guardada no depende de ella)
+  if (f.geometria.tipo === "muros" && s.q) {
+    const dm = datosDespieceMuro(s.q.fisico, f.clave, armado?.zapatasCorridas, s.datosArmado);
+    return { valido: true, valor: dm ? { ...f, geometria: { ...f.geometria, despiece: dm } } : f };
+  }
+  return { valido: true, valor: f };
 }
 
 // ─── Proponer ───────────────────────────────────────────────────────────────────────────────────

@@ -1,0 +1,166 @@
+/**
+ * MU5 (`docs/fem3d/muros.md` §16): el despiece del muro y de su zapata corrida, frente a cuentas a mano.
+ */
+import { describe, expect, it } from "vitest";
+import { pesoBarra } from "./despieceVigas.ts";
+import { despieceCorrida, despieceMuro, type Despiece, type GeometriaDespieceMuro, type PosicionDespiece } from "./despieceMuros.ts";
+import type { ArmadoMuro } from "./armadoMuros.ts";
+
+const ANCLAJES = { 10: [0.35, 0.5], 12: [0.4, 0.55], 16: [0.55, 0.75] } as const;
+const DATOS = { recubrimiento: 30, anclajes: ANCLAJES };
+const ARMADO: ArmadoMuro = {
+  vertical: { izquierda: { diametro: 12, separacion: 200 }, derecha: { diametro: 12, separacion: 200 } },
+  horizontal: { izquierda: { diametro: 10, separacion: 200 }, derecha: { diametro: 10, separacion: 200 } },
+};
+const recto = (L = 6, H = 3): GeometriaDespieceMuro => ({ muro: "M", espesor: 0.3, largo: L, alto: H, plantas: [{ id: "N0", z: 0 }, { id: "N1", z: H }], huecos: [], quiebros: [], extremos: { inicio: null, fin: null }, zapata: { h: 0.5, recubrimiento: 0.05 } });
+const de = (d: Despiece, papel: PosicionDespiece["papel"], que?: RegExp) => d.posiciones.filter((p) => p.papel === papel && (!que || que.test(p.que)));
+const suma = (d: Despiece, papel: PosicionDespiece["papel"], que?: RegExp) => de(d, papel, que).reduce((t, p) => t + p.n, 0);
+
+describe("MU5: el despiece del muro", () => {
+  it("un muro recto de una planta: verticales con su patilla en la cabeza, esperas en la zapata y horizontales de punta a punta", () => {
+    const d = despieceMuro(recto(), ARMADO, DATOS);
+    // Verticales: de 0,03 a 5,97 cada 0,20 → 31 por cara; de la base a la cabeza menos el recubrimiento, con 10 Ø (0,15) arriba
+    const v = de(d, "vertical", /izquierda/);
+    expect(v).toHaveLength(1);
+    expect(v[0]!.n).toBe(31);
+    expect([...v[0]!.forma.tramos].map((x) => Math.round(x * 1000) / 1000).sort((a, b) => a - b)).toEqual([0.15, 2.97]);
+    expect(v[0]!.largo).toBeCloseTo(3.12, 9);
+    // Esperas: recto en la zapata 0,45 ≥ lb 0,40 → la pata mínima (0,15); arriba, el solape 1,5·0,40 = 0,60
+    const e = de(d, "espera", /izquierda/);
+    expect(e[0]!.n).toBe(31);
+    expect(e[0]!.largo).toBeCloseTo(0.15 + 0.45 + 0.6, 9);
+    // Horizontales: de 0,03 a 2,97 cada 0,20 → 16 filas; de 0,03 a 5,97 con 10 Ø (0,10) en cada punta
+    const h = de(d, "horizontal", /izquierda/);
+    expect(h).toHaveLength(1);
+    expect(h[0]!.n).toBe(16);
+    expect(h[0]!.largo).toBeCloseTo(5.94 + 0.2, 9);
+    // La medición: cada fila, n · largo · kg/m; el total, la suma
+    for (const f of d.medicion) expect(f.kg).toBeCloseTo(f.n * f.largo * pesoBarra(f.diametro), 9);
+    expect(d.acero.total).toBeCloseTo(d.medicion.reduce((t, f) => t + f.kg, 0), 9);
+    expect(suma(d, "vertical")).toBe(62);
+  });
+
+  it("dos plantas: la vertical de abajo sube su solape por encima del forjado; sin zapata, no hay esperas y se dice", () => {
+    const g: GeometriaDespieceMuro = { ...recto(6, 6), plantas: [{ id: "N0", z: 0 }, { id: "N1", z: 3 }, { id: "N2", z: 6 }], zapata: null };
+    const d = despieceMuro(g, ARMADO, DATOS);
+    expect(de(d, "espera")).toHaveLength(0);
+    expect(d.avisos.some((x) => /esperas/.test(x))).toBe(true);
+    const [abajo] = de(d, "vertical", /izquierda, N0 → N1/);
+    expect(abajo!.largo).toBeCloseTo(3 + 0.6, 9);
+    const [arriba] = de(d, "vertical", /izquierda, N1 → N2/);
+    expect(arriba!.largo).toBeCloseTo(6 - 0.03 - 3 + 0.15, 9);
+  });
+
+  it("un muro de 20 m: las horizontales se empalman en dos piezas con su solape (1,5·lb de la cara superior)", () => {
+    const d = despieceMuro(recto(20), ARMADO, DATOS);
+    const h = de(d, "horizontal", /izquierda/);
+    // Dos piezas iguales (una al revés de la otra): (19,94 + 0,75)/2 a lo largo, más la patilla de su punta
+    expect(h).toHaveLength(1);
+    expect(h[0]!.n).toBe(2 * 16);
+    expect(Math.abs(h[0]!.largo - ((19.94 + 0.75) / 2 + 0.1))).toBeLessThanOrEqual(0.0051);
+    expect(h[0]!.largo).toBeLessThanOrEqual(12);
+  });
+
+  it("un muro en L: la horizontal de la cara de dentro del quiebro es 2·e más corta, y la de fuera 2·e más larga", () => {
+    const g: GeometriaDespieceMuro = { ...recto(10), quiebros: [{ s: 5, giro: Math.PI / 2 }] };
+    const d = despieceMuro(g, ARMADO, DATOS);
+    const e = 0.15 - 0.03 - 0.005;
+    const [izq] = de(d, "horizontal", /izquierda/);
+    const [der] = de(d, "horizontal", /derecha/);
+    expect(izq!.largo).toBeCloseTo(9.94 - 2 * e + 0.2, 2);
+    expect(der!.largo).toBeCloseTo(9.94 + 2 * e + 0.2, 2);
+    // Doblada en el quiebro: tres tramos rectos (las dos patillas y los dos lados) con sus giros
+    expect(izq!.forma.tramos).toHaveLength(4);
+  });
+
+  it("una junta con otro muro: las horizontales llegan a su cara de fuera", () => {
+    const d = despieceMuro({ ...recto(), extremos: { inicio: 0.15, fin: null } }, ARMADO, DATOS);
+    const [h] = de(d, "horizontal", /izquierda/);
+    expect(h!.largo).toBeCloseTo(5.97 + 0.15 - 0.03 + 0.2, 9);
+  });
+
+  it("una puerta: las verticales que caen en ella arrancan en su dintel, sin esperas; las horizontales, a sus dos lados", () => {
+    const g: GeometriaDespieceMuro = { ...recto(), huecos: [{ desde: 2, hasta: 3, z0: 0, z1: 2.1 }] };
+    const d = despieceMuro(g, ARMADO, DATOS);
+    // De las 31 verticales, las de s = 2,03 … 2,83 (5) caen en la puerta
+    const v = de(d, "vertical", /izquierda/);
+    const cortadas = v.find((p) => p.forma.tramos.length === 3)!;
+    expect(cortadas.n).toBe(5);
+    expect(cortadas.largo).toBeCloseTo(0.15 + (2.97 - 2.13) + 0.15, 9);
+    expect(suma(d, "espera", /izquierda/)).toBe(26);
+    // Las filas por debajo de 2,10 (11), en dos trozos: de 0,03 a 1,97 y de 3,03 a 5,97
+    const h = de(d, "horizontal", /izquierda/);
+    expect(suma(d, "horizontal", /izquierda/)).toBe(16 - 11 + 2 * 11);
+    expect(h.map((p) => p.largo).sort((a, b) => a - b)).toEqual([1.94 + 0.2, 2.94 + 0.2, 5.94 + 0.2].map((x) => Math.round(x * 100) / 100));
+  });
+
+  it("un muro cerrado (un núcleo de 4 × 4): las horizontales dan la vuelta con un solape más", () => {
+    const g: GeometriaDespieceMuro = { ...recto(16), cerrado: true, quiebros: [4, 8, 12, 16].map((s) => ({ s, giro: Math.PI / 2 })), extremos: { inicio: null, fin: null } };
+    const d = despieceMuro(g, ARMADO, DATOS);
+    const e = 0.15 - 0.03 - 0.005;
+    // Por la cara de dentro (la izquierda, girando a la izquierda): 16 − 8·e de vuelta, en dos piezas con dos solapes
+    const total = de(d, "horizontal", /izquierda/).reduce((t, p) => t + p.n * p.largo, 0);
+    expect(total / 16).toBeCloseTo(16 - 8 * e + 2 * 0.75, 1);
+    expect(de(d, "horizontal").every((p) => p.largo <= 12)).toBe(true);
+  });
+
+  it("refuerzos, dinteles y horquillas", () => {
+    const g: GeometriaDespieceMuro = { ...recto(), huecos: [{ desde: 2, hasta: 3.5, z0: 1, z1: 2.2 }] };
+    const a: ArmadoMuro = {
+      ...ARMADO,
+      refuerzos: [{ direccion: "vertical", cara: "derecha", s: [0.5, 1.5], z: [0.5, 1.5], barras: { diametro: 16, separacion: 200 } }],
+      dinteles: { "M:H1": { inferior: { n: 2, diametro: 12 }, superior: { n: 2, diametro: 12 }, cercos: { diametro: 8, separacion: 150 } } },
+      horquillas: { diametro: 8, porM2: 4 },
+    };
+    const d = despieceMuro(g, a, DATOS);
+    // El refuerzo: 6 barras de 0,5 − 0,55 → 0 (la base) a 1,5 + 0,55, y el aviso de sus esperas
+    const [r] = de(d, "refuerzo");
+    expect(r!.n).toBe(6);
+    expect(r!.largo).toBeCloseTo(2.05, 9);
+    expect(d.avisos.some((x) => /refuerzo 1 llega a la base/.test(x))).toBe(true);
+    // El dintel: 1,5 + 2·0,55
+    const di = de(d, "dintel");
+    expect(di.map((p) => p.n)).toEqual([2, 2]);
+    expect(di[0]!.largo).toBeCloseTo(1.5 + 1.1, 9);
+    // Sus cercos: de 2,05 a 3,45 cada 0,15 → 11
+    expect(de(d, "cercos")[0]!.n).toBe(11);
+    // Las horquillas: 4 por m² de 6 × 3 − 1,5 × 1,2
+    expect(de(d, "horquillas")[0]!.n).toBe(Math.ceil(4 * (18 - 1.8)));
+  });
+});
+
+describe("MU5: el despiece de la zapata corrida", () => {
+  const datos = { recubrimiento: 50, anclajes: { 12: 0.4, 16: 0.6 } };
+  const parrilla = { transversal: { diametro: 12, separacion: 200 }, longitudinal: { diametro: 12, separacion: 250 } };
+
+  it("un tramo recto centrado: la transversal recta (su anclaje cabe desde la cara del muro) y la longitudinal de punta a punta", () => {
+    const d = despieceCorrida({ espesor: 0.3, tramos: [{ largo: 6, vi: 0.6, vd: 0.6 }], giros: [], extremos: { inicio: null, fin: null } }, { h: 0.5, inferior: parrilla }, datos);
+    const [tr] = de(d, "transversal");
+    expect(tr!.n).toBe(31);
+    expect(tr!.forma.tramos).toEqual([1.4]);
+    const [lg] = de(d, "longitudinal");
+    expect(lg!.n).toBe(7);
+    expect(lg!.largo).toBeCloseTo(5.9, 9);
+  });
+
+  it("de medianera: la transversal lleva patilla del lado del lindero (0,7·lb − lo que cabe, al alza a 5 cm)", () => {
+    const d = despieceCorrida({ espesor: 0.3, tramos: [{ largo: 6, vi: 0, vd: 1 }], giros: [], extremos: { inicio: null, fin: null } }, { h: 0.5, inferior: parrilla }, datos);
+    const [tr] = de(d, "transversal");
+    // Lo que cabe: 0 + 0,105 − 0,05 = 0,055; 0,7·0,40 − 0,055 = 0,225 → 0,25
+    expect([...tr!.forma.tramos].sort((a, b) => a - b)).toEqual([0.25, 1.2]);
+    expect(d.avisos).toHaveLength(0);
+  });
+
+  it("en L: la longitudinal de cada tramo cruza la esquina hasta el borde de fuera del otro", () => {
+    const d = despieceCorrida({ espesor: 0.3, tramos: [{ largo: 5, vi: 0.6, vd: 0.6 }, { largo: 4, vi: 0.6, vd: 0.6 }], giros: [Math.PI / 2], extremos: { inicio: null, fin: null } }, { h: 0.5, inferior: parrilla }, datos);
+    const l = de(d, "longitudinal");
+    expect(l.map((p) => p.largo).sort((a, b) => a - b)).toEqual([4 - 0.05 + 0.75 - 0.05, 5 - 0.05 + 0.75 - 0.05].map((x) => Math.round(x * 100) / 100));
+  });
+
+  it("la zapata común: la parrilla inferior en las dos direcciones y la superior", () => {
+    const d = despieceCorrida({ espesor: 0.3, tramos: [], giros: [], extremos: { inicio: null, fin: null }, comun: { Lu: 5, Ln: 4, vuelo: 1 } }, { h: 0.8, inferior: parrilla, superior: { diametro: 12, separacion: 200 } }, datos);
+    expect(de(d, "transversal")[0]!.forma.tramos).toEqual([3.9]);
+    expect(de(d, "longitudinal")[0]!.forma.tramos).toEqual([4.9]);
+    expect(de(d, "superior")).toHaveLength(2);
+  });
+});

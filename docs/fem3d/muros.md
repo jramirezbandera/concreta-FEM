@@ -518,7 +518,7 @@ El cálculo y lo que dan `fem comprobar` y `fem armar` no cambian: la app da lo 
 - **Las comprobaciones siguen tramo a tramo** (cada uno, su rectángulo con el largo del eje: MU4). Con el mismo vuelo a los dos lados del muro, el área es la de la pieza; con un lindero, en cada esquina se cuenta de más o de menos v·B (el cuadrado de dentro lo cuentan los dos tramos y el de fuera, ninguno): en la esquina de una medianera, el cuadrado de dentro va en las dos ventanas de la esquina. No se ha tocado.
 - **Validación:** `src/visor/murosComprobacion.test.ts` (con la medianera de MU4: la propuesta es la de `fem armar`; las tablas y las fichas, las de `comprobarMuros` y `comprobarZapatas` fila a fila; la caché; el formulario de vuelta al proyecto; la planta, el alzado y el 3D de Comprobación; el informe), `src/editor/zapatasCorridas.test.ts` (la herramienta, el contorno con el lindero, la planta, el alzado y el sólido de Modelo), `app/src/test/murosComprobacion.test.tsx` (la pestaña Muros y la corrida en Zapatas en el DOM) y el banco de Chrome `validacion/mu5/chrome.ts` con el núcleo de los ejemplos de la app (criterio 6, `out_chrome.txt`): al entrar en Comprobación, guardado, el proyecto es el de `datosArmar` en Node byte a byte, con el armado del muro y su corrida; las tablas de Muros y Zapatas (13 filas, la corrida entre ellas), las de Node; los bancos del muro (118 filas) y de la corrida (43), los de Node; sin tareas largas. La propuesta de toda la obra, en 18–23 s (información). El de co6 sigue en verde, con la pestaña Muros vacía en la vivienda.
 - **De paso:** elegir una zapata, combinada o viga de cimentación en el alzado de Modelo ya funciona (la escena de elegir no llevaba las zapatas).
-- **Queda:** comprobar la esquina de una corrida de medianera como una pieza (hecho: §14); el despiece de la corrida y del muro barra a barra; los rectángulos de los refuerzos del muro, con el ratón en su alzado; la corrida de dos muros que se tocan (hecho: §15, salvo los que se cruzan); la sombra (MU6).
+- **Queda:** comprobar la esquina de una corrida de medianera como una pieza (hecho: §14); el despiece de la corrida y del muro barra a barra (hecho: §16); los rectángulos de los refuerzos del muro, con el ratón en su alzado; la corrida de dos muros que se tocan (hecho: §15, salvo los que se cruzan); la sombra (MU6).
 
 ## 14. La esquina de la zapata corrida, como una pieza (2026-12-21)
 
@@ -616,3 +616,27 @@ De lo que dejó MU5 (§13). Decisión del usuario: la junta de dos muros, «como
 - **MU5-d:** las juntas que no son esquina ni te (el cruce, el quiebro, más de 120°) quedan pendientes, y los dos muros no cumplen.
 - **MU5-e:** en una te, las ventanas del muro que pasa siguen dando su presión, y el bloque añade la zapata del que llega.
 - **MU5-f:** la propuesta de dos muros con junta, en ese orden y con hasta tres vueltas.
+
+## 16. El despiece barra a barra del muro y de su zapata corrida (2026-12-21)
+
+De lo que dejó MU5 (§13). El banco de armado de un muro y el de su zapata corrida tienen, bajo el croquis, el cuadro de despiece: cada posición con su forma acotada en cm, su diámetro, cuántas, su largo y su total, y el acero por diámetro. Sigue a lo que se escribe en el formulario, sin aplicarlo, y resalta las posiciones del grupo que tiene el foco. El cálculo y lo que se comprueba no cambian: el despiece sólo coloca lo que dice el armado.
+
+- **Puro** (`src/comprobaciones/despieceMuros.ts`): `despieceMuro(geometría, armado, datos)` y `despieceCorrida(geometriaCorrida(base, armado), armado, datos)`. La geometría (el alzado desarrollado con sus plantas, huecos y quiebros; las juntas con otros muros; el canto de la corrida que tenga debajo) y los anclajes (`computeAnchorage` del módulo de vigas, con la adherencia de cada barra) los prepara el worker (`src/visor/datosDespiece.ts`) y van en la ficha. Los vuelos y el canto de la corrida salen del armado que se escribe.
+- **La app** (`app/src/editor/CuadroDespiece.tsx`): la tabla, con la forma de cada barra dibujada (el tramo más largo en horizontal, las patillas hacia arriba y cada tramo con su medida), y los avisos debajo. Para las esperas del muro, la ficha del muro se pide también con el armado de las zapatas corridas, que no cambia lo que se comprueba.
+
+**Las reglas de obra (MU5-g)** están en la cabecera de `despieceMuros.ts`. En resumen:
+
+- **Muro.** Verticales por cara y planta, hasta la planta de encima más su solape (α6·lb, como en los pilares); la última, a la cabeza con patilla; cortadas en los huecos con patilla. Esperas desde la parrilla de la zapata corrida, con patilla si su anclaje no cabe recto. Horizontales por filas, de punta a punta: en un extremo libre, al recubrimiento; en una junta, hasta la cara de fuera del otro muro; en un hueco, a su borde; dobladas en los quiebros (la de dentro, más corta); empalmadas por encima de 12 m. Refuerzos con su anclaje más allá del rectángulo; dinteles con armado propio, del hueco más su anclaje, con sus cercos; horquillas por los m² netos.
+- **Corrida.** Transversal de borde a borde, con patilla hacia arriba si su anclaje no cabe desde la cara del muro (como en la comprobación). Longitudinal por tramos, cruzada en quiebros y juntas hasta el borde de fuera de la otra zapata, empalmada por encima de 12 m. En la común, la parrilla inferior en las dos direcciones y la superior con ganchos.
+- Anclajes, patillas y solapes, al alza a 5 cm; el largo de cada barra, al cm. Una forma y la misma vuelta o al revés son la misma posición.
+
+**Validación:**
+
+- `despieceMuros.test.ts`, con cuentas a mano: un muro recto de 6 × 3 m (31 verticales de 3,12 m, sus esperas y 16 filas de horizontales), dos plantas sin zapata, un muro de 20 m en dos piezas, la L, la junta con otro muro, la puerta (verticales cortadas, esperas sólo fuera de ella), el núcleo cerrado, refuerzos, dinteles y horquillas, y la corrida recta, de medianera (con patilla), en L y común.
+- `src/visor/murosComprobacion.test.ts`: las fichas del worker llevan la geometría de su despiece; con la corrida, las esperas bajan a su parrilla, y sin ella no hay esperas y se dice; la medición suma sus posiciones; la transversal de la corrida es del ancho de la zapata y se multiplica al cerrar su separación.
+- `app/src/test/murosComprobacion.test.tsx`: el cuadro, bajo el croquis del muro y de la corrida, sigue a lo que se escribe.
+- A mano en la app con el núcleo de los ejemplos: 29 posiciones y 978 kg en el muro (esperas, verticales y horizontales en U por el núcleo cerrado, refuerzos y el dintel con sus cercos), y la corrida en sus cuatro tramos, 316 kg.
+
+**No está:** el despiece en `fem` (sólo en la app), las barras numeradas en el croquis del alzado, la zapata corrida de un muro que no tiene parrilla escrita (sin ella no hay despiece, y se dice), y los planos.
+
+**Decisiones de Claude, por confirmar por el usuario (MU5-g):** las reglas de arriba; en particular, el solape de las verticales y de las horizontales con α6 = 1,5 (el de los pilares), las patillas de 10 Ø en las puntas, las esperas una por vertical, las horizontales hasta la cara de fuera del otro muro en una junta y las piezas de 12 m.
