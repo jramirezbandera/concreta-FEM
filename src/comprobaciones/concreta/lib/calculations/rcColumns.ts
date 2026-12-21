@@ -130,6 +130,8 @@ export interface RCColumnDetalle {
   lambdaLimRaw: number;
   lambdaLim: number;
   phiEf: number;
+  /** c de e2 = (1/r)·Lk²/c (§5.8.8.2(4)): 10 variable, 8 constante. */
+  c: number;
   fcd: number;
   fyd: number;
   epsC2: number;
@@ -408,6 +410,34 @@ function buildSectionModel(inp: RCColumnInputs): SectionModel | { error: string 
   return { mat, fcd, fyd, pr, As_total, d_prime, d_y, d_z, barsY, barsZ, NRd_max };
 }
 
+/**
+ * Canto útil de la curvatura, CE Anejo 19 §5.8.8.3(2), expr. (5.35):
+ * d = canto/2 + i_s, con i_s el radio de giro del área TOTAL de armadura
+ * respecto al eje baricéntrico. Sólo con barras en las dos caras opuestas
+ * coincide con d = canto − d′; con barras en las caras paralelas al plano de
+ * flexión es menor, y la curvatura 1/r0 = εyd/(0,45·d) crece.
+ */
+/**
+ * c de e2 = (1/r)·Lk²/c, CE Anejo 19 §5.8.8.2(4): «es habitual la utilización
+ * de c = 10. Si el momento de primer orden es constante, debe considerarse un
+ * valor inferior (8 es el límite inferior…)». El módulo pide un solo MEd por
+ * eje y no sabe cómo varía: lo dice el proyectista (cCurvatura); sin el dato,
+ * 10, lo de siempre.
+ */
+export function coefCurvatura(inp: Pick<RCColumnInputs, 'cCurvatura'>): number {
+  return inp.cCurvatura === 8 ? 8 : 10;
+}
+
+export function cantoCurvatura(bars: BarGroup[], canto: number): number {
+  let A = 0;
+  let I = 0;
+  for (const g of bars) {
+    A += g.area;
+    I += g.area * (g.y - canto / 2) ** 2;
+  }
+  return A > 0 ? canto / 2 + Math.sqrt(I / A) : canto / 2;
+}
+
 export function calcRCColumn(inp: RCColumnInputs): RCColumnResult {
   // Fork por forma de sección. El camino rectangular queda intacto (true fork,
   // decisión D1/T1 de la revisión): el motor circular vive en calcRCColumnCirc
@@ -459,6 +489,7 @@ export function calcRCColumn(inp: RCColumnInputs): RCColumnResult {
   // (expr. 5.37, β = 0.35 + fck/200 − λ/150) corrige por fluencia — omitirlo
   // subestima e2 un 20-40% en el rango 25 < λ ≲ 70 donde el 2º orden gobierna.
   const phiEf = inp.phiEf ?? 2.0;
+  const c = coefCurvatura(inp);
   const Kphi_y = Math.max(1, 1 + (0.35 + inp.fck / 200 - lambda_y / 150) * phiEf);
   const Kphi_z = Math.max(1, 1 + (0.35 + inp.fck / 200 - lambda_z / 150) * phiEf);
 
@@ -475,16 +506,20 @@ export function calcRCColumn(inp: RCColumnInputs): RCColumnResult {
   const e0y = Math.abs(MEdy) * 1e6 / NEd_N;
   const e1_y = Math.max(e0y, Math.max(h / 30, 20));
   const e_imp_y = Lk_mm / 400;
-  const curv_y = Kphi_y * fyd / (Es * 0.45 * d_y);
-  const e2_y = lambda_y > lambda_lim ? curv_y * Lk_mm * Lk_mm / 10 : 0;
+  // Canto de la curvatura con las barras laterales (5.35), no el de la capa
+  // extrema: con armadura en las cuatro caras d_y daba un e2 un 4-10 % corto.
+  const dCurv_y = cantoCurvatura(barsY, h);
+  const curv_y = Kphi_y * fyd / (Es * 0.45 * dCurv_y);
+  const e2_y = lambda_y > lambda_lim ? curv_y * Lk_mm * Lk_mm / c : 0;
   const e_tot_y = e1_y + e_imp_y + e2_y;
   const MEd_tot_y = NEd_N * e_tot_y / 1e6;  // kNm
 
   const e0z = Math.abs(MEdz) * 1e6 / NEd_N;
   const e1_z = Math.max(e0z, Math.max(b / 30, 20));
   const e_imp_z = Lk_mm / 400;
-  const curv_z = Kphi_z * fyd / (Es * 0.45 * d_z);
-  const e2_z = lambda_z > lambda_lim ? curv_z * Lk_mm * Lk_mm / 10 : 0;
+  const dCurv_z = cantoCurvatura(barsZ, b);
+  const curv_z = Kphi_z * fyd / (Es * 0.45 * dCurv_z);
+  const e2_z = lambda_z > lambda_lim ? curv_z * Lk_mm * Lk_mm / c : 0;
   const e_tot_z = e1_z + e_imp_z + e2_z;
   const MEd_tot_z = NEd_N * e_tot_z / 1e6;  // kNm
 
@@ -876,10 +911,10 @@ export function calcRCColumn(inp: RCColumnInputs): RCColumnResult {
   };
   const lambdaLimRaw = (20 * 0.7 * 1.1 * 0.7) / Math.sqrt(Math.max(n_ax, 1e-9));
   const detalle: RCColumnDetalle = {
-    n: n_ax, lambdaLimRaw, lambdaLim: lambda_lim, phiEf,
+    n: n_ax, lambdaLimRaw, lambdaLim: lambda_lim, phiEf, c,
     fcd, fyd, epsC2: pr.epsC2, epsCu: pr.epsCu, nExp: pr.nExp,
-    y: excentricidad(Math.abs(MEdy), e0y, h, e1_y, e_imp_y, e2_y, e_tot_y, lambda_y, d_y),
-    z: excentricidad(Math.abs(MEdz), e0z, b, e1_z, e_imp_z, e2_z, e_tot_z, lambda_z, d_z),
+    y: excentricidad(Math.abs(MEdy), e0y, h, e1_y, e_imp_y, e2_y, e_tot_y, lambda_y, dCurv_y),
+    z: excentricidad(Math.abs(MEdz), e0z, b, e1_z, e_imp_z, e2_z, e_tot_z, lambda_z, dCurv_z),
     agotY: ndMaxFailed ? null : desgloseNM(axisY.x_star, h, () => b, barsY, fcd, fyd, pr),
     agotZ: ndMaxFailed ? null : desgloseNM(axisZ.x_star, b, () => h, barsZ, fcd, fyd, pr),
     terminoY: ndMaxFailed || !(MRdy > 0) ? NaN : Math.pow(MEd_tot_y / MRdy, a),
@@ -1105,6 +1140,7 @@ function calcRCColumnCirc(inp: RCColumnInputs): RCColumnResult {
   // el momento de 1er orden resultante M1 = √(MEdy²+MEdz²). NO se combinan dos
   // e_tot por eje con hypot (eso metía un √2 fantasma con momento en un eje).
   const phiEf = inp.phiEf ?? 2.0;
+  const c = coefCurvatura(inp);
   const Kphi = Math.max(1, 1 + (0.35 + inp.fck / 200 - lambda / 150) * phiEf);
   const n_ax = NEd_N / (Ac * fcd);
   const lambda_lim = Math.min((20 * 0.7 * 1.1 * 0.7) / Math.sqrt(Math.max(n_ax, 1e-9)), 25);
@@ -1114,7 +1150,7 @@ function calcRCColumnCirc(inp: RCColumnInputs): RCColumnResult {
   const e1 = Math.max(e0, Math.max(D / 30, 20));           // excentricidad mínima (única)
   const e_imp = Lk_mm / 400;                                // imperfección (única)
   const curv = (Kphi * fyd) / (Es * 0.45 * d_circ);
-  const e2 = lambda > lambda_lim ? (curv * Lk_mm * Lk_mm) / 10 : 0;
+  const e2 = lambda > lambda_lim ? (curv * Lk_mm * Lk_mm) / c : 0;
   const e_tot = e1 + e_imp + e2;
   const M_res = (NEd_N * e_tot) / 1e6;                      // kNm
 
@@ -1326,7 +1362,7 @@ function calcRCColumnCirc(inp: RCColumnInputs): RCColumnResult {
   };
   const R0 = D / 2;
   const detalle: RCColumnDetalle = {
-    n: n_ax, lambdaLimRaw: (20 * 0.7 * 1.1 * 0.7) / Math.sqrt(Math.max(n_ax, 1e-9)), lambdaLim: lambda_lim, phiEf,
+    n: n_ax, lambdaLimRaw: (20 * 0.7 * 1.1 * 0.7) / Math.sqrt(Math.max(n_ax, 1e-9)), lambdaLim: lambda_lim, phiEf, c,
     fcd, fyd, epsC2: sm.pr.epsC2, epsCu: sm.pr.epsCu, nExp: sm.pr.nExp,
     y: exc, z: exc,
     agotY: ndMaxFailed ? null : desgloseNM(

@@ -25,7 +25,7 @@ import { rcElasticModulusMPa } from '../frame-core/sections.ts';
 import { crackedDeflectionFactor } from './crackedDeflection.ts';
 import { asMinRectangular, CUANTIA_MAXIMA } from './cuantiaMinima.ts';
 import {
-  calcRcShear, fisuracionRC, pickSectionInputs, psi2Quasi,
+  calcRcShear, esbeltezLD, fisuracionRC, pickSectionInputs, psi2Quasi,
   type FisuracionRC, type RCBeamResult, type SectionInputs,
 } from './rcBeams.ts';
 import { solveAtULU, solveSectionAtMoment, type SectionAtMomentResult } from './rcBeamsSection.ts';
@@ -215,19 +215,11 @@ export function detalleFlechaRC(state: RCBeamInputs, result: RCBeamResult): Deta
   const h = state.h;
 
   if (fila.id === 'slenderness-ld') {
-    const K_MAP: Record<string, number> = { ss: 1.0, end: 1.3, interior: 1.5, cantilever: 0.4 };
-    const K = K_MAP[state.structSystem] ?? 1.0;
-    const sq = Math.sqrt(state.fck);
-    const rho0 = 1e-3 * sq;
-    const rho = vano.As / (b * vano.d);
-    const rhoP = vano.AsComp / (b * vano.d);
-    const expresion = rho <= rho0 ? 'a' : 'b';
-    const lamBase = expresion === 'a'
-      ? K * (11 + 1.5 * sq * (rho0 / rho) + 3.2 * sq * Math.pow(rho0 / rho - 1, 1.5))
-      : K * (11 + 1.5 * sq * rho0 / (rho - rhoP) + (sq / 12) * Math.sqrt(rhoP / rho0));
-    const factorAcero = 500 / state.fyk;
-    const factorLuz = Math.min(1, 7000 / L);
-    const lamLim = lamBase * factorAcero * factorLuz;
+    // Las mismas expresiones que puntúan en calcRCBeam (una sola fuente).
+    const { K, rho, rho0, rhoP, expresion, lamBase, factorAcero, factorLuz, lamLim } = esbeltezLD({
+      structSystem: state.structSystem, fck: state.fck, fyk: state.fyk, L,
+      b, d: vano.d, As: vano.As, AsCompReq: vano.AsCompReq,
+    });
     const ld = L / vano.d;
     return { metodo: 'ld', L, d: vano.d, ld, K, rho, rho0, rhoP, expresion, lamBase, factorAcero, factorLuz, lamLim, utilizacion: fila.utilization };
   }

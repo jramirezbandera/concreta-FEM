@@ -28,8 +28,8 @@ const MANIFIESTO = "manifiesto.json";
 const LEEME = "LEEME.md";
 
 const REPOSITORIO = "https://github.com/wh0am1-dev/concreta";
-/** El commit fijado (CO-d): release 261113.0, 2026-11-13. */
-const COMMIT = "6fdc7e782113ddc00c67cb29b7978383ca0269f2";
+/** El commit fijado (CO-d): release 261209.0, 2026-12-09 (antes, 6fdc7e7: release 261113.0, 2026-11-13). */
+const COMMIT = "ab59423932e2fbc52e43ad5ae0bb1667248776c1";
 
 /** Los módulos y sus pruebas, por tramos de CO. Las rutas, las de Concreta. */
 const ENTRADAS: readonly string[] = [

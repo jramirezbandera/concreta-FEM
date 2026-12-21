@@ -14,6 +14,14 @@ export const ALPHA_CC = 1.0;  // long-term concrete strength coefficient (CE Ane
  */
 export const COT_THETA_CORTANTE = 2.0;
 
+/**
+ * Factor de seguridad mínimo al vuelco de muros en situación extraordinaria
+ * (sismo), CTE DB-SE-C tabla 2.1: γE = 1,2 en las acciones desestabilizadoras
+ * y 0,9 en las estabilizadoras → 1,2/0,9 = 1,33. El 1,10 de la tabla es el
+ * del deslizamiento; hasta la auditoría de 2026-11 se usaba también aquí.
+ */
+export const FS_VUELCO_EXTRAORDINARIA = 1.2 / 0.9;
+
 // Derived design values helper
 export const fcd = (fck: number) => (ALPHA_CC * fck) / GAMMA_C;
 export const fyd = (fyk: number) => fyk / GAMMA_S;

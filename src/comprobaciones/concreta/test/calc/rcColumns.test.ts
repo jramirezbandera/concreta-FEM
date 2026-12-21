@@ -4,7 +4,7 @@
 //   fck=25, fyk=500, Nd=500kN, MEdy=30kNm, MEdz=10kNm, L=3.5m, beta=1
 
 import { describe, it, expect } from 'vitest';
-import { calcRCColumn, calcNM, computeAxis, type BarGroup, type PRDiagram } from '../../lib/calculations/rcColumns.ts';
+import { calcRCColumn, calcNM, cantoCurvatura, computeAxis, type BarGroup, type PRDiagram } from '../../lib/calculations/rcColumns.ts';
 import { rcColumnDefaults } from '../../data/defaults.ts';
 import { getConcrete, getFyd, Es } from '../../data/materials.ts';
 import { getBarArea } from '../../data/rebar.ts';
@@ -918,5 +918,59 @@ describe('RC Columns — engine vs independent fiber reference', () => {
       const got = computeAxis(1.01 * beamNRdMax, 500, 300, beamBars, fcd, fyd, pr, beamNRdMax);
       expect(got.ndMaxFailed).toBe(true);
     });
+  });
+});
+
+// ── Canto útil de la curvatura, CE Anejo 19 §5.8.8.3(2) (5.35) ──────────────
+// Auditoría de motores 2026-11-12: con barras en las caras paralelas al plano
+// de flexión, d = h/2 + i_s y no el de la capa extrema.
+describe('2.º orden: canto de la curvatura con barras laterales (5.35)', () => {
+  it('sólo esquinas: d = h/2 + i_s coincide con h − d′', () => {
+    const r = calcRCColumn(rcColumnDefaults);
+    expect(r.detalle!.y.d).toBeCloseTo(r.d_y, 9);
+    expect(r.detalle!.z.d).toBeCloseTo(r.d_z, 9);
+  });
+
+  it('300×300, 4Ø16 + 1Ø12 por cara: d = 150 + 96,0 = 246,0 mm y e2 × 256/246', () => {
+    // d′ = 30 + 6 + 8 = 44. Capas extremas: 2·201,06 + 113,10 = 515,2 mm² a
+    // ±106 mm; laterales 2·113,10 = 226,2 mm² en el eje. A = 1256,6 mm²,
+    // I = 2·515,2·106² = 11,58e6 mm⁴ → i_s = 96,0 mm.
+    const ref = calcRCColumn(rcColumnDefaults);
+    const r = calcRCColumn({ ...rcColumnDefaults, nBarsX: 1, nBarsY: 1 });
+    expect(r.detalle!.y.d).toBeCloseTo(246.0, 1);
+    expect(r.d_y).toBeCloseTo(256, 9); // la flexión sigue con el d de la capa extrema
+    expect(r.e2_y / ref.e2_y).toBeCloseTo(256 / r.detalle!.y.d, 9);
+  });
+
+  it('cantoCurvatura: sin barras, canto/2', () => {
+    expect(cantoCurvatura([], 400)).toBe(200);
+  });
+});
+
+// ── Coeficiente c de e2 = (1/r)·Lk²/c, CE Anejo 19 §5.8.8.2(4) ─────────────
+describe('2.º orden: c según el momento de 1.er orden (§5.8.8.2(4))', () => {
+  it('sin el dato (estados antiguos) y con «variable», c = 10: lo de siempre', () => {
+    const { cCurvatura: _omit, ...viejo } = rcColumnDefaults;
+    const a = calcRCColumn(viejo);
+    const b = calcRCColumn({ ...rcColumnDefaults, cCurvatura: 10 });
+    expect(a.detalle!.c).toBe(10);
+    expect(b.e2_y).toBe(a.e2_y);
+  });
+
+  it('«constante», c = 8: e2 × 10/8 en los dos planos', () => {
+    const a = calcRCColumn(rcColumnDefaults);
+    const b = calcRCColumn({ ...rcColumnDefaults, cCurvatura: 8 });
+    expect(a.e2_y).toBeGreaterThan(0);
+    expect(b.detalle!.c).toBe(8);
+    expect(b.e2_y / a.e2_y).toBeCloseTo(1.25, 12);
+    expect(b.e2_z / a.e2_z).toBeCloseTo(1.25, 12);
+  });
+
+  it('circular, c = 8: e2 × 10/8', () => {
+    const circ = { ...rcColumnDefaults, sectionType: 'circular' as const, L: 5 };
+    const a = calcRCColumn(circ);
+    const b = calcRCColumn({ ...circ, cCurvatura: 8 });
+    expect(a.e2_y).toBeGreaterThan(0);
+    expect(b.e2_y / a.e2_y).toBeCloseTo(1.25, 12);
   });
 });

@@ -30,6 +30,9 @@ export interface RCBeamSectionResult {
   d: number;        // effective depth (mm) — from compression face to tension steel centroid
   As: number;       // tension steel area (mm2)
   AsComp: number;   // compression steel area (mm2)
+  /** Armadura de compresión NECESARIA para Md (mm²): 0 si Md ≤ M,lim con
+   *  x = x,lim. Es la ρ′ de (7.16b), CE Anejo 19 §7.4.2; no la dispuesta. */
+  AsCompReq: number;
   Asw: number;      // stirrup area per unit length (mm2/mm)
   // Bending
   x: number;      // neutral axis depth (mm)
@@ -303,10 +306,81 @@ export function fisuracionRC(inp: SectionInputs, As: number, d: number): Fisurac
   };
 }
 
+/**
+ * Armadura de compresión necesaria (mm²) para Md, sección rectangular.
+ * M,lim = η·fcd·b·λ·x,lim·(d − λ·x,lim/2) con el bloque rectangular de
+ * CE Anejo 19 §3.1.7(3); si Md ≤ M,lim no hace falta (0). Si no, el exceso
+ * lo toma la armadura comprimida a la tensión que le da x,lim (≤ fyd).
+ * Sin brazo útil (r′ ≥ x,lim o r′ ≥ d) no hay armadura que valga: ∞.
+ */
+export function armaduraCompresionNecesaria(p: {
+  Md: number; b: number; d: number; fck: number; fcd: number; fyd: number;
+  xLimit: number; rComp: number;
+}): number {
+  const Md = Math.abs(p.Md) * 1e6; // N·mm
+  const lam = p.fck <= 50 ? 0.8 : 0.8 - (p.fck - 50) / 400;
+  const eta = p.fck <= 50 ? 1.0 : 1.0 - (p.fck - 50) / 200;
+  const y = lam * p.xLimit;
+  const Mlim = eta * p.fcd * p.b * y * (p.d - y / 2);
+  if (Md <= Mlim) return 0;
+  const epsComp = 0.0035 * (p.xLimit - p.rComp) / p.xLimit;
+  const sigma = Math.min(p.fyd, Es * epsComp);
+  const brazo = p.d - p.rComp;
+  if (!(sigma > 0) || !(brazo > 0)) return Infinity;
+  return (Md - Mlim) / (sigma * brazo);
+}
+
+/** Coeficiente K de la tabla A19.7.4 por sistema estructural. */
+export const K_ESBELTEZ: Record<string, number> = { ss: 1.0, end: 1.3, interior: 1.5, cantilever: 0.4 };
+
+export interface EsbeltezLD {
+  K: number;
+  rho: number;
+  rho0: number;
+  /** ρ′ con la que se evalúa (7.16b): la de compresión NECESARIA. */
+  rhoP: number;
+  expresion: 'a' | 'b';
+  lamBase: number;
+  factorAcero: number;
+  factorLuz: number;
+  lamLim: number;
+}
+
+/**
+ * Límite de esbeltez L/d, CE Anejo 19 §7.4.2 (7.16a/b) con 310/σs ≈ 500/fyk
+ * (As,prov = As,req) y 7/L para luces > 7 m. ρ es la cuantía de tracción
+ * dispuesta (≥ la necesaria: lado seguro) y ρ′ la de compresión NECESARIA:
+ * el CE la define así, y con la dispuesta el término ρ0/(ρ − ρ′) se hacía
+ * infinito o negativo en cuanto el montaje igualaba a la armadura inferior.
+ * Si la sección no llega a Md (ρ′ ≥ ρ − ρ0), ρ′ se acota en ρ − ρ0, el
+ * empalme con (7.16a); la flexión ya incumple por su lado. Sin armadura de
+ * tracción no hay límite (0): incumple.
+ */
+export function esbeltezLD(p: {
+  structSystem: string; fck: number; fyk: number; L: number;
+  b: number; d: number; As: number; AsCompReq: number;
+}): EsbeltezLD {
+  const K = K_ESBELTEZ[p.structSystem] ?? 1.0;
+  const sq = Math.sqrt(p.fck);
+  const rho0 = 1e-3 * sq;
+  const rho = p.As / (p.b * p.d);
+  const factorAcero = 500 / p.fyk;
+  const factorLuz = Math.min(1, 7000 / p.L);
+  if (!(rho > 0)) {
+    return { K, rho: 0, rho0, rhoP: 0, expresion: 'a', lamBase: 0, factorAcero, factorLuz, lamLim: 0 };
+  }
+  const expresion = rho <= rho0 ? 'a' : 'b';
+  const rhoP = expresion === 'a' ? 0 : Math.min(p.AsCompReq / (p.b * p.d), rho - rho0);
+  const lamBase = expresion === 'a'
+    ? K * (11 + 1.5 * sq * (rho0 / rho) + 3.2 * sq * Math.pow(rho0 / rho - 1, 1.5))
+    : K * (11 + 1.5 * sq * rho0 / (rho - rhoP) + (sq / 12) * Math.sqrt(rhoP / rho0));
+  return { K, rho, rho0, rhoP, expresion, lamBase, factorAcero, factorLuz, lamLim: lamBase * factorAcero * factorLuz };
+}
+
 function invalidSection(error: string): RCBeamSectionResult {
   return {
     valid: false, error,
-    d: 0, As: 0, AsComp: 0, Asw: 0, x: 0,
+    d: 0, As: 0, AsComp: 0, AsCompReq: 0, Asw: 0, x: 0,
     MRd: 0, VRdc: 0, VRds: 0, VRd: 0, VRdmax: 0,
     wk: 0, wkMax: 0, lapLength: 0, rebarSchedule: '',
     checks: [],
@@ -376,6 +450,15 @@ function calcSection(inp: SectionInputs): RCBeamSectionResult {
       article: 'CE Anejo 19 §6.1',
     });
   }
+
+  // Armadura de compresión NECESARIA (la ρ′ de la esbeltez L/d, 7.16b): la
+  // que hace falta para Md por encima del momento límite con x = x,lim, con
+  // el bloque rectangular de CE Anejo 19 §3.1.7(3). La dispuesta (montaje)
+  // no cuenta: con ella ρ′ ≥ ρ daba λ,lim infinito o negativo y «cumple».
+  const AsCompReq = armaduraCompresionNecesaria({
+    Md: inp.Md, b: inp.b, d, fck: inp.fck, fcd, fyd, xLimit,
+    rComp: inp.cover + inp.stirrupDiam + inp.barDiamComp / 2,
+  });
 
   // MIN REINFORCEMENT tension — CE Anejo 19 §9.2.1.1 (9.1) ─────────────────
   // As,min = W/z · fctm,fl/fyd con W = b·h²/6 de la sección bruta y z = 0,8·h
@@ -583,7 +666,7 @@ function calcSection(inp: SectionInputs): RCBeamSectionResult {
 
   return {
     valid: true,
-    d, As, AsComp, Asw, x, MRd,
+    d, As, AsComp, AsCompReq, Asw, x, MRd,
     VRdc, VRds, VRd, VRdmax,
     wk, wkMax: wkLim,
     lapLength, rebarSchedule,
@@ -736,32 +819,20 @@ export function calcRCBeam(inp: RCBeamInputs): RCBeamResult {
       });
     }
   } else if (L > 0 && vano.valid) {
-    const K_MAP: Record<string, number> = { ss: 1.0, end: 1.3, interior: 1.5, cantilever: 0.4 };
-    const K = K_MAP[inp.structSystem as string] ?? 1.0;
-    const fck = inp.fck as number;
-    const sqrtFck = Math.sqrt(fck);
-    const b = inp.b as number;
-    const rho0 = 1e-3 * sqrtFck;
-    const rho  = vano.As / (b * vano.d);
-    const rhoP = vano.AsComp / (b * vano.d);
-    let lambdaLim: number;
-    if (rho <= rho0) {
-      // Expr. 7.16a
-      lambdaLim = K * (11 + 1.5 * sqrtFck * (rho0 / rho) + 3.2 * sqrtFck * Math.pow(rho0 / rho - 1, 1.5));
-    } else {
-      // Expr. 7.16b
-      lambdaLim = K * (11 + 1.5 * sqrtFck * rho0 / (rho - rhoP) + (sqrtFck / 12) * Math.sqrt(rhoP / rho0));
-    }
-    lambdaLim *= 500 / (inp.fyk as number);   // ≈ 310/σs con As,prov = As,req
-    lambdaLim *= Math.min(1, 7000 / L);       // luces > 7 m con tabiquería
+    const { lamLim } = esbeltezLD({
+      structSystem: inp.structSystem as string,
+      fck: inp.fck as number, fyk: inp.fyk as number, L,
+      b: inp.b as number, d: vano.d, As: vano.As, AsCompReq: vano.AsCompReq,
+    });
     const ld = L / vano.d;
+    const util = lamLim > 0 ? ld / lamLim : Infinity;
     vano.checks.push({
       id: 'slenderness-ld',
       description: 'Esbeltez L/d (flecha sin calculo directo)',
       value: `L/d = ${dec(ld, 1)}`,
-      limit: `λ,lim = ${dec(lambdaLim, 1)}`,
-      utilization: ld / lambdaLim,
-      status: toStatus(ld / lambdaLim),
+      limit: `λ,lim = ${dec(lamLim, 1)}`,
+      utilization: util,
+      status: toStatus(util),
       article: 'CE Anejo 19 §7.4.2',
     });
   }

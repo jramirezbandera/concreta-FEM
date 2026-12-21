@@ -4,7 +4,7 @@
 //         cracking, lap lengths, rebar schedule format, comp bar As,min, s_max stirrup check
 
 import { describe, expect, it } from 'vitest';
-import { calcRCBeam, calcRcShear, pickSectionInputs } from '../../lib/calculations/rcBeams.ts';
+import { calcRCBeam, calcRcShear, esbeltezLD, pickSectionInputs } from '../../lib/calculations/rcBeams.ts';
 import { crackedDeflectionFactor } from '../../lib/calculations/crackedDeflection.ts';
 import { rcElasticModulusMPa } from '../../lib/frame-core/sections.ts';
 import { rcBeamDefaults } from '../../data/defaults.ts';
@@ -767,14 +767,16 @@ describe('Auditoría #64: stirrupLegs degenerado no produce Infinity', () => {
 
 // ── Esbeltez L/d (CE Anejo 19 §7.4.2) — fix auditoría #67 ────────────────────
 describe('Auditoría #67: esbeltez L/d (flecha sin cálculo directo)', () => {
-  it('defaults (L=6000, biapoyada): λ,lim ≈ 20.1, L/d = 13.2 → ok (util ≈ 0.66)', () => {
-    // ρ=804.4/136200=0.00591 > ρ0=0.005 → expr. 7.16b:
-    // λ = 11 + 1.5·5·0.005/0.004245 + (5/12)·√(0.001661/0.005) = 20.07
+  it('defaults (L=6000, biapoyada): λ,lim ≈ 17.35, L/d = 13.2 → ok (util ≈ 0.76)', () => {
+    // ρ=804.2/136200=0.005905 > ρ0=0.005 → expr. 7.16b con ρ′ = 0: el
+    // montaje 2Ø12 no es armadura de compresión NECESARIA (Md = 85 < M,lim).
+    // λ = 11 + 1.5·5·0.005/0.005905 = 17.35 ; L/d = 6000/454 = 13.22
     const r = calcRCBeam(base);
     const c = r.vano.checks.find((ch) => ch.id === 'slenderness-ld')!;
     expect(c).toBeDefined();
     expect(c.status).toBe('ok');
-    expect(c.utilization).toBeCloseTo(0.658, 2);
+    expect(r.vano.AsCompReq).toBe(0);
+    expect(c.utilization).toBeCloseTo(13.216 / 17.351, 3);
   });
 
   it('la fila vive en vano (comprobación de pieza), no en apoyo', () => {
@@ -787,11 +789,45 @@ describe('Auditoría #67: esbeltez L/d (flecha sin cálculo directo)', () => {
     expect(r.vano.checks.map((c) => c.id)).not.toContain('slenderness-ld');
   });
 
-  it('ménsula (K=0.4): λ,lim ≈ 8.0 → fail con L=6000', () => {
+  it('ménsula (K=0.4): λ,lim ≈ 6.94 → fail con L=6000', () => {
     const r = calcRCBeam({ ...base, structSystem: 'cantilever' });
     const c = r.vano.checks.find((ch) => ch.id === 'slenderness-ld')!;
     expect(c.status).toBe('fail');
-    expect(c.utilization).toBeCloseTo(1.646, 2);
+    expect(c.utilization).toBeCloseTo(13.216 / (0.4 * 17.351), 3);
+  });
+
+  // Auditoría de motores 2026-11-12: con la ρ′ DISPUESTA, ρ − ρ′ ≤ 0 daba
+  // λ,lim infinito (montaje = inferior) o negativo (montaje > inferior) y la
+  // fila salía «cumple». ρ′ es la de compresión NECESARIA (§7.4.2).
+  it.each([
+    ['igual a la inferior (4Ø16)', 4],
+    ['mayor que la inferior (5Ø16)', 5],
+  ])('montaje %s: λ,lim finito y el mismo que sin montaje', (_n, nTop) => {
+    const ref = calcRCBeam(base).vano.checks.find((c) => c.id === 'slenderness-ld')!;
+    const r = calcRCBeam({ ...base, vano_top_nBars: nTop, vano_top_barDiam: 16 });
+    const c = r.vano.checks.find((ch) => ch.id === 'slenderness-ld')!;
+    expect(Number.isFinite(c.utilization)).toBe(true);
+    expect(c.utilization).toBeGreaterThan(0);
+    expect(c.utilization).toBeCloseTo(ref.utilization, 6);
+  });
+
+  it('compresión necesaria (Md > M,lim): entra en ρ′ y sube λ,lim', () => {
+    // 300×500, C25, d = 500−30−8−12.5 = 449.5; x,lim = 0.0035/(0.0035+435/2e5)·d
+    // = 277.3; M,lim = 16.67·300·0.8·277.3·(449.5 − 0.4·277.3) = 375.6 kN·m.
+    // Md = 420 → As2 = 44.4e6/(435·(449.5 − 48)) ≈ 254 mm² (σ′s = fyd).
+    const inp = { ...base, vano_Md: 420, vano_bot_nBars: 6, vano_bot_barDiam: 25, vano_top_nBars: 3, vano_top_barDiam: 20 };
+    const r = calcRCBeam(inp);
+    expect(r.vano.AsCompReq).toBeGreaterThan(240);
+    expect(r.vano.AsCompReq).toBeLessThan(265);
+    const lam = esbeltezLD({ structSystem: 'ss', fck: 25, fyk: 500, L: 6000, b: 300, d: r.vano.d, As: r.vano.As, AsCompReq: r.vano.AsCompReq });
+    const lam0 = esbeltezLD({ structSystem: 'ss', fck: 25, fyk: 500, L: 6000, b: 300, d: r.vano.d, As: r.vano.As, AsCompReq: 0 });
+    expect(lam.lamLim).toBeGreaterThan(lam0.lamLim);
+  });
+
+  it('ρ′ ≥ ρ − ρ0 (la sección no llega a Md): ρ′ se acota y λ,lim sigue finito', () => {
+    const lam = esbeltezLD({ structSystem: 'ss', fck: 25, fyk: 500, L: 6000, b: 300, d: 450, As: 1000, AsCompReq: 5000 });
+    expect(Number.isFinite(lam.lamLim)).toBe(true);
+    expect(lam.rhoP).toBeCloseTo(1000 / 135000 - 0.005, 9);
   });
 
   it('cuantía baja (ρ ≤ ρ0): rama 7.16a con λ,lim alto → ok', () => {

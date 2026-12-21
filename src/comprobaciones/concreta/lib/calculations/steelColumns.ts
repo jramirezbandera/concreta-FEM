@@ -69,7 +69,9 @@ export interface SteelColumnDetalle {
   kzz: number;
   kyz: number;
   kzy: number;
-  /** De dónde sale kzy: tabla B.1 (0,6·kyy), B.2 (puede volcar) o el tubo circular (kzz). */
+  /** Columna de la tabla A22.B.1: propiedades plásticas (clase 1-2) o elásticas (clase 3). */
+  elastica: boolean;
+  /** De dónde sale kzy: tabla B.1 (0,6·kyy u 0,8·kyy), B.2 (puede volcar) o el tubo circular (kzz). */
   tablaKzy: 'B.1' | 'B.2' | 'tubo';
   /** Si kyy o kzz están en su tope (λ̄ alta). */
   topeKyy: boolean;
@@ -334,7 +336,7 @@ export function calcSteelColumn(inp: SteelColumnInputs): SteelColumnResult {
   //   recibe momentos de extremo, sin carga transversal — la asimetría con
   //   steelBeams (que sí usa C2·zg para UDL en ala superior) es deliberada
   //   (auditoría #98).
-  const L_LT = inp.bcType === 'fc' ? 2 * Lz : Lz;
+  const L_LT = inp.L_LT !== undefined && inp.L_LT > 0 ? inp.L_LT : inp.bcType === 'fc' ? 2 * Lz : Lz;
   const Mcr_raw = My_Ed > 0 ? section.computeMcr(L_LT, 1.0, E, G) : Infinity;
   const Mcr = Mcr_raw;  // may be Infinity (closed sections) — handled below
 
@@ -365,39 +367,58 @@ export function calcSteelColumn(inp: SteelColumnInputs): SteelColumnResult {
   const M_res = reduced.M_res;
 
   // 11. Interaction factors — Method 2, Annex B EC3 (Cmy = Cmz = CmLT = 1.0,
-  //     conservative, uniform moment). Se usan los k de clase 1-2 también
-  //     para clase 3 (son mayores → lado seguro, auditoría #97).
-  //   kyy = Cmy · [1 + (λ̄y − 0.2)·ny],  capped at Cmy · (1 + 0.8·ny)
-  //   kzz (I/H):       Cmz · [1 + (2·λ̄z − 0.6)·nz], capped at Cmz · (1 + 1.4·nz)
-  //   kzz (CHS/2UPN):  Tabla B.1 fila tubos = misma forma que kyy
-  //                    (fix auditoría #96 — la fila I/H era conservadora aquí)
+  //     conservative, uniform moment). CE Anejo 22 tabla A22.B.1, por columna:
+  //   Clase 1-2 (plásticas):
+  //     kyy = Cmy · [1 + (λ̄y − 0.2)·ny] ≤ Cmy · (1 + 0.8·ny)
+  //     kzz (I/H):     Cmz · [1 + (2·λ̄z − 0.6)·nz] ≤ Cmz · (1 + 1.4·nz)
+  //     kzz (huecas):  misma forma que kyy (fix auditoría #96)
+  //     kyz = 0.6·kzz ;  kzy = 0.6·kyy
+  //   Clase 3 (elásticas):
+  //     kyy = Cmy · [1 + 0.6·λ̄y·ny] ≤ Cmy · (1 + 0.6·ny), igual kzz
+  //     kyz = kzz ;  kzy = 0.8·kyy
+  //   Antes se usaba la columna de clase 1-2 también en clase 3 «por ser
+  //   mayor»: lo es en kyy/kzz, pero los términos cruzados de clase 3 son
+  //   1/0,6 y 0,8/0,6 veces los de clase 1-2, así que la flexión esviada
+  //   quedaba corta del lado inseguro (auditoría de motores 2026-11).
   const n_y = Ned / (chi_y * NRk / γM1);
   const n_z = Ned / (chi_z * NRk / γM1);
 
-  const mu_y = Math.min(Math.max(lambda_y - 0.2, 0), 0.8);
-  const mu_z = (isCHS || isBox || isRHS)
-    ? Math.min(Math.max(lambda_z - 0.2, 0), 0.8)
-    : Math.min(Math.max(2 * lambda_z - 0.6, 0), 1.4);
+  const elastic = sectionClass === 3;
+  const mu_y = elastic
+    ? 0.6 * Math.min(lambda_y, 1)
+    : Math.min(Math.max(lambda_y - 0.2, 0), 0.8);
+  const mu_z = elastic
+    ? 0.6 * Math.min(lambda_z, 1)
+    : (isCHS || isBox || isRHS)
+      ? Math.min(Math.max(lambda_z - 0.2, 0), 0.8)
+      : Math.min(Math.max(2 * lambda_z - 0.6, 0), 1.4);
 
   const kyy = 1 + mu_y * n_y;
   const kzz = 1 + mu_z * n_z;
-  const kyz = 0.6 * kzz;
+  const kyz = elastic ? kzz : 0.6 * kzz;
 
-  // kzy: Tabla B.1 (0.6·kyy) SOLO para miembros no susceptibles a deformación
-  // por torsión (tubos, cajones, o I sin LTB). Para I abierta con My>0 y LTB
-  // aplica la Tabla B.2: kzy = 1 − 0.1·λ̄z·nz/(CmLT−0.25), con suelo
-  // 1 − 0.1·nz/(CmLT−0.25) y rama λ̄z<0.4. Antes se usaba siempre 0.6·kyy y el
-  // término de My en la ec. 2 quedaba hasta ×1.57 corto — verde cuando
-  // debería fallar (fix auditoría #88).
+  // kzy: Tabla B.1 (0.6·kyy, o 0.8·kyy en clase 3) SOLO para miembros no
+  // susceptibles a deformación por torsión (tubos, cajones, o I sin LTB).
+  // Para I abierta con My>0 y LTB aplica la Tabla B.2:
+  //   clase 1-2: kzy = 1 − 0.1·λ̄z·nz/(CmLT−0.25), suelo 1 − 0.1·nz/(CmLT−0.25)
+  //              y rama λ̄z<0.4: min(0.6 + λ̄z, 1 − 0.1·λ̄z·nz/(CmLT−0.25))
+  //   clase 3:   kzy = 1 − 0.05·λ̄z·nz/(CmLT−0.25), suelo 1 − 0.05·nz/(CmLT−0.25)
+  // Antes se usaba siempre 0.6·kyy y el término de My en la ec. 2 quedaba
+  // hasta ×1.57 corto — verde cuando debería fallar (fix auditoría #88).
   let kzy: number;
   if (hasLTB) {
     const CmLT = 1.0;
-    const red = 0.1 / (CmLT - 0.25);  // = 0.1333 con CmLT=1
-    kzy = lambda_z < 0.4
-      ? Math.min(0.6 + lambda_z, 1 - red * lambda_z * n_z)
-      : Math.max(1 - red * lambda_z * n_z, 1 - red * n_z);
+    if (elastic) {
+      const red = 0.05 / (CmLT - 0.25);
+      kzy = Math.max(1 - red * lambda_z * n_z, 1 - red * n_z);
+    } else {
+      const red = 0.1 / (CmLT - 0.25);  // = 0.1333 con CmLT=1
+      kzy = lambda_z < 0.4
+        ? Math.min(0.6 + lambda_z, 1 - red * lambda_z * n_z)
+        : Math.max(1 - red * lambda_z * n_z, 1 - red * n_z);
+    }
   } else {
-    kzy = 0.6 * kyy;
+    kzy = (elastic ? 0.8 : 0.6) * kyy;
   }
   // Tubo circular: la resultante M = √(My² + Mz²) no tiene plano propio, así
   // que en la Ec. 2 (pandeo en z) entra con el k de ESE plano, kzz, y no con
@@ -465,7 +486,7 @@ export function calcSteelColumn(inp: SteelColumnInputs): SteelColumnResult {
 
   // LTB
   if (hasLTB) {
-    checks.push(makeCheckQty('LTB', `Pandeo lateral${L_LT !== Lz ? ' con 2·Lz (ménsula)' : ''}  (λ̄LT=${dec(lambda_LT, 2)}, χLT=${dec(chi_LT, 2)})`,
+    checks.push(makeCheckQty('LTB', `Pandeo lateral${inp.L_LT !== undefined && inp.L_LT > 0 ? ` con L = ${dec(L_LT / 1000, 2)} m` : L_LT !== Lz ? ' con 2·Lz (ménsula)' : ''}  (λ̄LT=${dec(lambda_LT, 2)}, χLT=${dec(chi_LT, 2)})`,
       My_Ed, Mb_Rd, 'moment', 'CE Anejo 22 §6.3.2'));
   }
 
@@ -508,7 +529,9 @@ export function calcSteelColumn(inp: SteelColumnInputs): SteelColumnResult {
     inside: util_check1 <= 1 + 1e-9 && util_check2 <= 1 + 1e-9,
   };
 
-  const topeKzz = (isCHS || isBox || isRHS) ? lambda_z - 0.2 > 0.8 : 2 * lambda_z - 0.6 > 1.4;
+  const topeKyy = elastic ? lambda_y > 1 : lambda_y - 0.2 > 0.8;
+  const topeKzz = elastic ? lambda_z > 1
+    : (isCHS || isBox || isRHS) ? lambda_z - 0.2 > 0.8 : 2 * lambda_z - 0.6 > 1.4;
   const ec1 = {
     N: Ned / denom_N_y,
     My: My_int > 0 ? kyy * My_int / denom_My : 0,
@@ -522,9 +545,9 @@ export function calcSteelColumn(inp: SteelColumnInputs): SteelColumnResult {
   const detalle: SteelColumnDetalle = {
     fy, Lk_y, Lk_z, L_LT, i_y, i_z, lambda1,
     alpha_y, alpha_z, alpha_LT: hasLTB ? section.getLTBAlpha() : NaN, hasLTB,
-    ny: n_y, nz: n_z, kyy, kzz, kyz, kzy,
+    ny: n_y, nz: n_z, kyy, kzz, kyz, kzy, elastica: elastic,
     tablaKzy: isCHS ? 'tubo' : hasLTB ? 'B.2' : 'B.1',
-    topeKyy: lambda_y - 0.2 > 0.8, topeKzz,
+    topeKyy, topeKzz,
     My_int, Mz_int,
     Nb_y: denom_N_y, Nb_z: denom_N_z, Mb_y: denom_My, Mb_z: denom_Mz,
     ec1, ec2,

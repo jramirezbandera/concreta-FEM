@@ -9,6 +9,7 @@ import type {
   Duration,
   EffortType,
   ExecutionType,
+  InjectionProcedure,
   SoilType,
 } from './micropileLookups.ts';
 
@@ -108,6 +109,10 @@ export interface RCColumnInputs {
   /** Coeficiente de fluencia efectivo φef para Kφ (CE Anejo 19 expr. 5.37).
    *  Típico en edificación ≈ 2.0. Opcional: estados guardados antiguos no lo traen. */
   phiEf?: number;
+  /** Coeficiente c de e2 = (1/r)·Lk²/c, CE Anejo 19 §5.8.8.2(4): 10 con
+   *  momento de 1.er orden variable a lo largo del pilar (lo habitual), 8 si
+   *  es constante (el límite inferior). Ausente ⇒ 10 (estados antiguos). */
+  cCurvatura?: 10 | 8;
   /** Forma de la sección. Ausente ⇒ 'rectangular' (compat. estados antiguos de
    *  localStorage/URL). El motor lee siempre `inp.sectionType ?? 'rectangular'`. */
   sectionType?: 'rectangular' | 'circular';
@@ -246,6 +251,7 @@ export const rcColumnDefaults: RCColumnInputs = {
   L: 3.5,
   beta: 1,
   phiEf: 2.0,
+  cCurvatura: 10,
   // Sección — rectangular por defecto (FTUX inalterado). Circular: anillo de 6Ø16.
   sectionType: 'rectangular',
   D: 350,
@@ -312,6 +318,13 @@ export interface SteelColumnInputs {
   beta_y: number;
   /** β about z-z — only editable when bcType='custom' */
   beta_z: number;
+  /**
+   * Longitud de vuelco, mm, cuando NO es la del eje débil. Sólo la pone el FEM
+   * 2D: allí el eje débil va con su arriostramiento (weakAxisBracing) y el
+   * vuelco con las correas que fijan el ala comprimida (ltbSpacing), que no
+   * tienen por qué coincidir. Sin ella, Lz (2·Lz en ménsula), como siempre.
+   */
+  L_LT?: number;
   // Loads (ULS)
   Ned: number;    // axial force (kN), positive = compression
   My_Ed: number;  // major-axis moment (kNm)
@@ -618,22 +631,39 @@ export type CompositePlatePos = 'top' | 'bottom' | 'left' | 'right' | 'custom';
 export type SteelGrade = 'S235' | 'S275' | 'S355' | 'S450';
 
 /** Anclaje de una chapa lateral (left/right) en modo reinforced. */
-export type CompositePlateLateralAnchor = 'web' | 'flange';
+export type CompositePlateLateralAnchor = 'web' | 'flange' | 'inset';
 
 export interface PlateEntry {
   id: string;
   b: number;             // mm — horizontal width in cross-section
-  t: number;             // mm — vertical dimension (ignored for left/right). El espesor para fy es min(b, t)
+  t: number;             // mm — vertical dimension (no se usa en left/right: el alto es lateralHeight). El espesor para fy es min(b, t)
   posType: CompositePlatePos;
   customYBottom: number; // mm — only used when posType='custom'
   /**
    * Solo left/right. 'web' (def.) = pegada al alma, altura libre entre acuerdos
    * (comportamiento histórico). 'flange' = pegada a la punta del ala, altura
-   * total h → cierra cajón ala-a-ala. Opcional para compatibilidad hacia atrás.
+   * total h → cierra cajón ala-a-ala. 'inset' = encajada entre las dos alas,
+   * enrasada con sus puntas, alto h − 2tf → también cierra el cajón.
+   * Opcional para compatibilidad hacia atrás.
    */
   lateralAnchor?: CompositePlateLateralAnchor;
-  /** Solo left/right. Desfase fino hacia afuera desde el anclaje (mm). Def. 0. */
+  /**
+   * Solo left/right. Desfase fino desde el anclaje (mm). Def. 0. Hacia afuera
+   * con 'web' y 'flange'; con 'inset', retranqueo hacia el alma desde las puntas.
+   */
   lateralOffset?: number;
+  /**
+   * Solo left/right. Alto de la chapa (mm), centrado en su anclaje. Ausente =
+   * automático: el hueco libre del alma (anclaje 'web') o la altura total h
+   * (anclaje 'flange'). Con 'inset' el alto es siempre h − 2tf (de ala a ala).
+   * En las laterales `b` es el ESPESOR y `t` no se usa.
+   */
+  lateralHeight?: number;
+  /**
+   * Solo posType 'custom'. Posición horizontal del centro de la chapa (mm),
+   * medida desde el eje del alma; negativa a la izquierda. Def. 0 (centrada).
+   */
+  customX?: number;
 }
 
 export interface CompositeSectionInputs {
@@ -940,6 +970,9 @@ export interface TimberBeamInputs {
   loadDuration: string;  // LoadDurationClass
   loadType: string;      // 'residential'|'office'|'parking'|'roof'|'custom' (+ 'storage' de obras antiguas, ver migrarUsoAlmacen)
   psi2Custom: number;
+  /** ψ1 a medida con loadType 'custom': el de la sobrecarga en incendio. Las
+   *  obras de antes no lo traen; el motor toma 0,5 y nunca menos que ψ2. */
+  psi1Custom: number;
   fireResistance: string;  // FireResistance
   exposedFaces: number;    // 3 | 4
   isSystem: boolean;       // EC5 §6.6 — ksys=1.10 when part of load-sharing system
@@ -965,6 +998,7 @@ export const timberBeamDefaults: TimberBeamInputs = {
   loadDuration: 'medium',
   loadType: 'residential',
   psi2Custom: 0.30,
+  psi1Custom: 0.50,
   fireResistance: 'R0',
   exposedFaces: 3,
   isSystem: false,
@@ -1171,7 +1205,7 @@ export interface AnchorPlateInputs {
   bar_edge_y:     number;            // mm (idem, eje débil)
   bar_hef:           number;         // mm (profundidad útil de anclaje)
   bottom_anchorage:  BottomAnchorage; // prolongación recta / patilla / gancho / arandela+tuerca (transferencia al hormigón)
-  top_connection:    TopConnection;   // soldada / tuerca+arandela (detalle barra↔placa, sin check)
+  top_connection:    TopConnection;   // soldada / tuerca+arandela (con tuerca, la barra va roscada: área de rosca en tracción y cortante)
   washer_od:         number;         // mm — diámetro exterior arandela (solo bottom_anchorage='arandela_tuerca')
 
   // Rigidizadores
@@ -1336,6 +1370,11 @@ export interface MicropilesInputs {
   drillDiameter:      number;   // mm — Dn (perforación). Cambio v4→v5: antes en m
   waterTableDepth:    number;   // m — profundidad NF (positiva bajo rasante). Si < topDepth, NF sobre la cabeza
   injectionPressure:  number;   // kPa
+  /** Procedimiento de inyección, Guía Fomento §3.6.2: pi sólo cuenta en IR o
+   *  IRS CON registro de presiones y a z ≥ 5 m bajo rasante. Ausente ⇒
+   *  'IR_IRS_registro' (estados guardados antes del campo: la presión que se
+   *  tecleó se registraba). */
+  injectionProcedure?: InjectionProcedure;
   // Carga y modo
   designLoad:         number;   // kN — Nc,d
   effort:             EffortType;
@@ -1391,6 +1430,7 @@ export const micropilesDefaults: MicropilesInputs = {
   drillDiameter:      185,           // mm (era 0.185 m)
   waterTableDepth:    7.5,
   injectionPressure:  300,
+  injectionProcedure: 'IR_IRS_registro',
   designLoad:         350,
   effort:             'compression',
   method:             'theoretical',

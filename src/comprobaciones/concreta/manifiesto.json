@@ -1,14 +1,14 @@
 {
   "repositorio": "https://github.com/wh0am1-dev/concreta",
-  "commit": "6fdc7e782113ddc00c67cb29b7978383ca0269f2",
+  "commit": "ab59423932e2fbc52e43ad5ae0bb1667248776c1",
   "licencia": "PolyForm Noncommercial 1.0.0 — Required Notice: Copyright Javier Ramírez Bandera",
   "transformacion": "las importaciones relativas, con la extensión de su fichero (.ts, o /index.ts si importan una carpeta), que Node exige; sha256Origen es el del fichero de Concreta",
   "ficheros": [
     {
       "origen": "src/data/anchorBars.ts",
       "destino": "src/comprobaciones/concreta/data/anchorBars.ts",
-      "sha256": "a52374dccc3b7c05e9d5b2cdc9c9ff05d69b2bcfa8e21374f9aabfdb0d947634",
-      "sha256Origen": "a52374dccc3b7c05e9d5b2cdc9c9ff05d69b2bcfa8e21374f9aabfdb0d947634"
+      "sha256": "847e2b82ca3132257335aa7d0ccc6687cbb794107b516ba8e31c9b3abf00e3db",
+      "sha256Origen": "847e2b82ca3132257335aa7d0ccc6687cbb794107b516ba8e31c9b3abf00e3db"
     },
     {
       "origen": "src/data/angleProfiles.ts",
@@ -19,14 +19,14 @@
     {
       "origen": "src/data/defaults.ts",
       "destino": "src/comprobaciones/concreta/data/defaults.ts",
-      "sha256": "7f51663dd5de4d8c6b0cf16b6aaf22e08b753152145ae85bc4a636febc1a162c",
-      "sha256Origen": "148f49cc8e81a88263f05152fa19700f73f7d5b52806021f1b9b6c4b1fbbf7d3"
+      "sha256": "a7847fd608319a9467d7481314ecd42dcd1dcfadd11a110e2b8ede81722de4c8",
+      "sha256Origen": "281682e5c788a6809900399003b4607a9b3a3aaa7af1045228a58741d14b0c02"
     },
     {
       "origen": "src/data/factors.ts",
       "destino": "src/comprobaciones/concreta/data/factors.ts",
-      "sha256": "8bd7dfec8c1c59077f2816252644f518d6ddc0a7c355d500a6742e6dc07fab10",
-      "sha256Origen": "8bd7dfec8c1c59077f2816252644f518d6ddc0a7c355d500a6742e6dc07fab10"
+      "sha256": "3d1572385cab507875be7c1aae7dd679f8cbb5434396cd45e58c975ba617542e",
+      "sha256Origen": "3d1572385cab507875be7c1aae7dd679f8cbb5434396cd45e58c975ba617542e"
     },
     {
       "origen": "src/data/forjadoTipologias.ts",
@@ -43,8 +43,8 @@
     {
       "origen": "src/data/micropileLookups.ts",
       "destino": "src/comprobaciones/concreta/data/micropileLookups.ts",
-      "sha256": "642bbae09b11ad6bf0a455e40bc3749c086a003e194aecb20ed356ef5fcf3908",
-      "sha256Origen": "642bbae09b11ad6bf0a455e40bc3749c086a003e194aecb20ed356ef5fcf3908"
+      "sha256": "6c525745bec1ee5145f7522a995127f09c69d844ebc5f19f27422e4ee9f8354b",
+      "sha256Origen": "6c525745bec1ee5145f7522a995127f09c69d844ebc5f19f27422e4ee9f8354b"
     },
     {
       "origen": "src/data/rebar.ts",
@@ -121,14 +121,14 @@
     {
       "origen": "src/lib/calculations/rcBeams.ts",
       "destino": "src/comprobaciones/concreta/lib/calculations/rcBeams.ts",
-      "sha256": "ebb5895d13de56312e7652ac124ed8c3b4ee10cc49e3cc2dfe8b7974656b2034",
-      "sha256Origen": "079be7dbd71460a079a6ca9930f6d69970b63761ddf3245d87dcb56feca679a7"
+      "sha256": "bcff3422fc3273097e4d5ce6c87abc35370cb90b05b04079ff01452725509326",
+      "sha256Origen": "30443365cae6351087c705b3ed99fe5189c9a8f20f57b995dbe1514902b21261"
     },
     {
       "origen": "src/lib/calculations/rcBeamsDetalle.ts",
       "destino": "src/comprobaciones/concreta/lib/calculations/rcBeamsDetalle.ts",
-      "sha256": "45268ca9d54a5019744f2e75822197c4c2fbae1250e6435f7d6d32072aa057a5",
-      "sha256Origen": "746d0e067f3cea3a0fa8d7ec2f25f098c2e6cf842877e947b45e569adbfcee6a"
+      "sha256": "1a8d105c41b25cb5076bd205e9ab0358142a671c7246d8b8dd8e61502ecab3d6",
+      "sha256Origen": "41422f5bdd83eedae6089878dfdb13421300d4b8b44fc76067c42fff19ccadd8"
     },
     {
       "origen": "src/lib/calculations/rcBeamsSection.ts",
@@ -139,8 +139,8 @@
     {
       "origen": "src/lib/calculations/rcColumns.ts",
       "destino": "src/comprobaciones/concreta/lib/calculations/rcColumns.ts",
-      "sha256": "cc96c989468a094601567deba3c786f89e58f7d8ab0be497340ef5d3284fb75f",
-      "sha256Origen": "8a68bb0b8a711007e9fa3635ceb665cd60b26615fa37c0829aa76ecef2f1b815"
+      "sha256": "111d5a2a88409fc307ec10a991db86309f9c24b95c21fb3830451d1fc7e11f15",
+      "sha256Origen": "72bfc6bf9785fcd6b58023a54961786f0f4faffe62dd24a4c5e1debec1a1e612"
     },
     {
       "origen": "src/lib/calculations/rcSlabs.ts",
@@ -169,8 +169,8 @@
     {
       "origen": "src/lib/calculations/steelColumns.ts",
       "destino": "src/comprobaciones/concreta/lib/calculations/steelColumns.ts",
-      "sha256": "61b9a509813b9a346cca516890953b93eb8a94a6dfa2f58228d347b1cb2d0269",
-      "sha256Origen": "21b25d9e857ac0db28daa742b666978bb12fece0c118ea11575d834e11c1d7c4"
+      "sha256": "abaf7e638d82401a0f79b4095e00b9ce984142067830637ea19315a1e385bf6f",
+      "sha256Origen": "d5b75a3a4203cdd5929620ccd4c3c995f8a1d297c4886303d2f095c7577ea77b"
     },
     {
       "origen": "src/lib/calculations/types.ts",
@@ -295,8 +295,8 @@
     {
       "origen": "src/test/calc/rcBeams.test.ts",
       "destino": "src/comprobaciones/concreta/test/calc/rcBeams.test.ts",
-      "sha256": "301371d4a012c93403f17b6e201800c16de97a2d4f5f3f59d3e6cfea5f2360d3",
-      "sha256Origen": "456edcc32d4fc0ff08b86fbf56a91bd908a589825f68f5e4b9f7e65042cd2244"
+      "sha256": "c08990ac14fdc14f14d5244a6e750bda2ebef6371b508f28c79873f12a476b7b",
+      "sha256Origen": "2f6e2da763ede98a8261ea2e24d6f40522e6e25d986da2e17275c3d0f2aee7c6"
     },
     {
       "origen": "src/test/calc/rcBeamsDetalle.test.ts",
@@ -313,8 +313,8 @@
     {
       "origen": "src/test/calc/rcColumns.test.ts",
       "destino": "src/comprobaciones/concreta/test/calc/rcColumns.test.ts",
-      "sha256": "59ad8920c498cc0c2d4e36fda7edcf8e4369b681e0e32c9aef8085791d052531",
-      "sha256Origen": "e73f657d0d99670109f08e95ddedaffaba61d0df55791a5a46a11ca954f71968"
+      "sha256": "079870e3873af36dd215fa8da1cbbd89d0bc37d6defe806b3878f24162038d5f",
+      "sha256Origen": "0309edc7a66fd1202e4ec35853f14cd9dd1b49683162f7ebde8e9559aa0ce7d8"
     },
     {
       "origen": "src/test/calc/rcColumnsCircular.test.ts",
@@ -349,8 +349,8 @@
     {
       "origen": "src/test/calc/steelColumns.test.ts",
       "destino": "src/comprobaciones/concreta/test/calc/steelColumns.test.ts",
-      "sha256": "b19c4a497b1a64bf0dc6603d3913c5104e147b1207668177682b39f660690140",
-      "sha256Origen": "88c8bdd8bfe72a1dc20221741cc6568d2e1734dbc2198965835a7747d8440586"
+      "sha256": "2e766513f74f02186c90305cbb7f5377615cd2199a5c1cf48ec27ca746b6d1e8",
+      "sha256Origen": "a767a586eaefe5776c9aa843049dc78e214689358dc6cbb97043ec10b69f42f7"
     },
     {
       "origen": "src/test/steel-beams/viga.ts",

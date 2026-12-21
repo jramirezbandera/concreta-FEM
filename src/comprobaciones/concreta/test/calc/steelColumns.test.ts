@@ -743,3 +743,67 @@ describe('detalle y piezasClase', () => {
     expect(Math.max(s.util_check1, s.util_check2)).toBeCloseTo(1, 6);
   });
 });
+
+// ─── Clase 3: columna de propiedades elásticas de la tabla A22.B.1 ─────────
+// CE Anejo 22, tablas A22.B.1 y B.2: con secciones de clase 3, kyy = kzz =
+// Cm·(1 + 0,6·λ̄·n) ≤ Cm·(1 + 0,6·n), kyz = kzz y kzy = 0,8·kyy (B.1) o
+// 1 − 0,05·λ̄z·nz/(CmLT − 0,25) (B.2). Antes se usaba la columna de clase 1-2,
+// cuyos términos cruzados (0,6·kzz, 0,6·kyy) son menores: inseguro.
+describe('Clase 3 — factores de interacción elásticos (tabla A22.B.1)', () => {
+  it('tubo 200×200×5,5 S355 (paredes clase 3, B.1): kyz = kzz, kzy = 0,8·kyy', () => {
+    const r = calcSteelColumn(inp({
+      sectionType: 'RHS', rhs_h: 200, rhs_b: 200, rhs_t: 5.5, steel: 'S355',
+      Ned: 400, My_Ed: 30, Mz_Ed: 20,
+    }));
+    expect(r.valid).toBe(true);
+    expect(r.sectionClass).toBe(3);
+    const d = r.detalle!;
+    expect(d.elastica).toBe(true);
+    expect(d.tablaKzy).toBe('B.1');
+    // λ̄ = 3500/79,029/76,409 = 0,5796 ; n = 400/1132,61 = 0,35317
+    const lam = 3500 / d.i_y / d.lambda1;
+    expect(lam).toBeCloseTo(0.5796, 4);
+    expect(d.kyy).toBeCloseTo(1 + 0.6 * lam * d.ny, 6);   // 1,1228
+    expect(d.kyy).toBeCloseTo(1.1228, 4);
+    expect(d.kyz).toBeCloseTo(d.kzz, 9);
+    expect(d.kzy).toBeCloseTo(0.8 * d.kyy, 9);
+    // Ec. 1 = 0,35317 + 1,1228·30/88,710 + 1,1228·20/88,710 = 0,9860
+    // (con la columna de clase 1-2 salía 0,8901)
+    expect(r.util_check1).toBeCloseTo(0.9860, 3);
+  });
+
+  it('HEA 300 S355 (alas clase 3, puede volcar, B.2): kzy = 1 − 0,05·λ̄z·nz/0,75', () => {
+    const r = calcSteelColumn(inp({ sectionType: 'HEA', size: 300, steel: 'S355', Ned: 800, My_Ed: 120, Mz_Ed: 30 }));
+    expect(r.valid).toBe(true);
+    expect(r.sectionClass).toBe(3);
+    const d = r.detalle!;
+    expect(d.tablaKzy).toBe('B.2');
+    const lamZ = 3500 / d.i_z / d.lambda1;                 // 0,6103
+    expect(lamZ).toBeCloseTo(0.6103, 4);
+    expect(d.kzz).toBeCloseTo(1 + 0.6 * lamZ * d.nz, 6);  // 1,0993 (clase 1-2: 1,1682)
+    expect(d.kyz).toBeCloseTo(d.kzz, 9);
+    expect(d.kzy).toBeCloseTo(1 - (0.05 / 0.75) * lamZ * d.nz, 6);  // 0,9890
+    expect(d.kzy).toBeCloseTo(0.9890, 4);
+    expect(r.util_check1).toBeCloseTo(0.7926, 3);         // clase 1-2: 0,7045
+    expect(r.util_check2).toBeCloseTo(0.8204, 3);         // clase 1-2: 0,8314
+  });
+
+  it('el tope de clase 3 es 1 + 0,6·n (λ̄ > 1)', () => {
+    const r = calcSteelColumn(inp({
+      sectionType: 'RHS', rhs_h: 200, rhs_b: 200, rhs_t: 5.5, steel: 'S355',
+      Ly: 8000, Lz: 8000, Ned: 200, My_Ed: 10, Mz_Ed: 5,
+    }));
+    expect(r.sectionClass).toBe(3);
+    const d = r.detalle!;
+    expect(8000 / d.i_y / d.lambda1).toBeGreaterThan(1);
+    expect(d.topeKyy).toBe(true);
+    expect(d.kyy).toBeCloseTo(1 + 0.6 * d.ny, 9);
+  });
+
+  it('clase 1-2 no cambia: HEB 200 S275 sigue con 0,6·kzz', () => {
+    const r = calcSteelColumn(inp());
+    expect(r.sectionClass).toBe(1);
+    expect(r.detalle!.elastica).toBe(false);
+    expect(r.detalle!.kyz).toBeCloseTo(0.6 * r.detalle!.kzz, 9);
+  });
+});

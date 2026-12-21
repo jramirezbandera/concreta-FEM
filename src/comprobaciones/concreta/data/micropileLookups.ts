@@ -27,6 +27,23 @@ export type ApplicationType  = 'new' | 'existing';
 export type Duration         = 'short' | 'long';
 export type EffortType       = 'compression' | 'tension' | 'compression+tension';
 export type ConnectionType   = 'no-loss' | 'other';
+/** Procedimiento de inyección (Guía Fomento §1.4 y §3.6.2): IU única global;
+ *  IR / IRS repetitiva (y selectiva), sin o con registro de presiones. */
+export type InjectionProcedure = 'IU' | 'IR_IRS' | 'IR_IRS_registro';
+
+/** Profundidad bajo rasante a partir de la cual cuenta pi (Guía §3.6.2), m. */
+export const Z_MIN_PRESION_INYECCION = 5;
+
+/**
+ * Presión de inyección que entra en σ′H = k0·σ′v + pi/3 (Guía §3.6.2): sólo
+ * en IR o IRS con registro de presiones; en el resto de casos pi = 0. Sin el
+ * dato (estados antiguos), con registro.
+ */
+export function presionInyeccionComputable(
+  procedure: InjectionProcedure | undefined, pressure: number,
+): number {
+  return (procedure ?? 'IR_IRS_registro') === 'IR_IRS_registro' ? Math.max(0, pressure) : 0;
+}
 export type SoilType         = 'granular' | 'cohesive';
 /**
  * Material inyectado dentro del barreno. Guía Fomento §2.3.2 distingue
@@ -143,6 +160,12 @@ export const FR_BY_DURATION: Record<Duration, number> = {
  * Factor por tipo de unión Fu,c (sin pérdida vs otros) — Guía Fomento §3.6.
  * Reduce la contribución del acero del tubo en el tope estructural.
  */
+/** Fu,f: minoración del módulo resistente a flexión por la unión de las
+ *  armaduras, Guía Fomento A-4.1: «si no se dispusiera de ensayos específicos
+ *  sobre las propias uniones a utilizar, se adoptará … 0,5». No depende del
+ *  tipo de unión de la tabla 3.7, que es la de tracción (Fu,t). */
+export const FU_FLEXION = 0.5;
+
 export const FU_BY_CONNECTION: Record<ConnectionType, number> = {
   'no-loss': 1.0,
   'other':   0.5,
