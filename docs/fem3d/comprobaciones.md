@@ -1684,6 +1684,7 @@ Con los muros empotrados, los pilares se descargan de más: P7 pierde el 72 % de
 
 - `terrenoMuros.test.ts`: la solución cerrada del muro con muelle de giro (cabeza libre, sujeta y base articulada), la común, y las metamórficas.
 - `oraculo-zt2.test.ts`: dos medianeras en esquina con un pilar, frente a OpenSeesPy (ASDShellQ4 y el terreno punto a punto, sin las matrices del compilador). Con h = 0,2 m, asientos a ≤ 1 % y giros a ≤ 1,5 %; la diferencia baja con la malla (el asiento, 1,3 %, 0,45 % y 0,13 % con h = 0,75, 0,375 y 0,2). Este oráculo va sin la barra a lo largo.
+- La segunda parte de `oraculo-zt2.test.ts`: el momento de la base de un núcleo cerrado, frente a la zapata mallada como losa en OpenSeesPy (ZT2-1).
 - `final.ts losa`: con la barra, la corrida del núcleo frente a la misma zapata mallada como losa.
 - `corridasEnCalculo.test.ts`: el terreno devuelve la carga de cada caso en nueve modelos, el área de la unión en esquina y en te, el edificio girado, trasladado y con el muro partido en dos, los límites y los avisos.
 - `congelado-zt2.test.ts`, la referencia congelada. Las de antes salen idénticas.
@@ -1704,11 +1705,17 @@ Casi todas las ecuaciones de más son de las losas de las zapatas aisladas (ZT):
 
 **Hallazgos:**
 
-- **ZT2-1, la zapata a lo largo no es despreciable.** Sin su rigidez, la presión del núcleo iba de 36 a 43,6 kPa; con la losa mallada, de 39,6 a 41,6. Con la barra, de 39,8 a 41,8, y el reparto de N a ≤ 1 %. En el momento medio de la base queda una diferencia pequeña en valor absoluto: −4,3 frente a −2,7 kN·m/m en el tramo peor, del lado seguro para el muro, y −2,2 frente a −2,7 en otros dos.
+- **ZT2-1, la zapata a lo largo no es despreciable.** Sin su rigidez, la presión del núcleo iba de 36 a 43,6 kPa; con la losa mallada, de 39,6 a 41,6. Con la barra, de 39,8 a 41,8, y el reparto de N a ≤ 1 %. **El momento de la base no queda igual.** En un núcleo cerrado de 6 × 5 m (`oraculo_nucleo.ts` y `.py`), la zapata mallada como losa da lo mismo en el motor y en OpenSeesPy (a ≤ 0,07 kN·m/m). Con muelles y barra, la media de cada tramo sale hasta un 26 % alta con carga vertical (−3,30 frente a −2,62 kN·m/m) y un 25 % **baja** con viento (−1,52 frente a −2,04). Sin la barra serían −5,61 y −0,08. La diferencia no baja al refinar: es de la idealización. En valor absoluto, ≤ 0,7 kN·m/m. **Por confirmar por el usuario.**
 - **ZT2-2, «el axil entero» no es el del muro ventana a ventana.** El momento de la base llega a las esquinas por la torsión de la zapata; tomado con el axil local, daba una resultante fuera de la zapata en toda esquina y toda te.
 - **ZT2-3, la común de M2 deja de cumplir a deslizamiento** (1,27 y 1,11; con la base empotrada, 0,80). No es un error de lectura. La base gira y deja de tomar momento, que vuelve como un par entre el forjado de planta baja y la zapata: en el viento según X, ΔM/ΔH = 3,5 m, la altura del sótano. La horizontal del núcleo sube de 531 a 1 173 kN. En el cálculo lo horizontal va coartado, así que ese par depende de que la base no deslice. **Lo tiene que mirar el ingeniero:** unir M2 y M1, que además se pisan, en una sola cimentación.
 - **ZT2-4, en una te, la ventana del muro que pasa** lleva la horizontal que los dos muros se cruzan en el nudo común, y su qb sale alta (en la prueba, 125 frente a 60–80 kPa). Es del lado seguro.
 - **ZT2-5, fallo destapado y corregido:** con la opción activada, las combinadas desaparecían de la tabla de Comprobación de la app.
+
+**Hipótesis de Claude, salidas al construirlo y por confirmar por el usuario:**
+
+- **ZT2-g, la zapata como barra a lo largo del muro, con su sección bruta** (ZT2-1). No estaba en el plan. Sin ella, la presión y el momento se concentran en las esquinas.
+- **ZT2-h, «el axil entero» de ZT2-f** es lo del terreno más lo que se llevan las centradoras, no el del muro ventana a ventana (ZT2-2).
+- **ZT2-i, la torsión y el cortante de la corrida a lo largo del muro** sólo se informan, y avisan si la fisuran; su flexión en esa dirección no se comprueba.
 
 **Queda:** el despegue (el cálculo es lineal), armar la zapata a lo largo del muro, las corridas en una planta con diafragma rígido, el rozamiento en lugar de lo horizontal coartado, y la sombra.
 

@@ -7,6 +7,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { modeloOraculo, OPCIONES_ORACULO } from "../../validacion/zt/oraculo.ts";
+import { modeloLosa, modeloMuelles, momentos, OPCIONES as OPCIONES_NUCLEO } from "../../validacion/zt/oraculo_nucleo.ts";
+import { resolver } from "../../validacion/zt/comun.ts";
 import { calcular } from "../motor/calcular.ts";
 import { iniciarNucleo } from "../nucleo/index.ts";
 import { compilar } from "./compilar.ts";
@@ -59,5 +61,19 @@ describe("los muros sobre su zapata corrida frente a OpenSeesPy", () => {
       expect(max).toBeGreaterThan(o.presion[0] - 0.02 * Math.abs(o.presion[0]));
       expect(min).toBeLessThan(o.presion[1] + 0.02 * Math.abs(o.presion[0]));
     });
+  });
+});
+
+describe("el momento de la base de un núcleo cerrado sobre su zapata corrida (ZT2-1)", () => {
+  const o = JSON.parse(readFileSync(join(import.meta.dirname, "__fixtures__", "opensees-zt2-nucleo.json"), "utf8")) as Record<string, { M: number[] }>;
+  // OpenSees da la fuerza sobre la lámina; el perfil de la base, la del muro: el signo contrario
+  const externo = ["G", "W"].map((c) => o[c]!.M.map((x) => -x));
+
+  it("la zapata mallada como losa: el motor, a ≤ 0,07 kN·m/m de OpenSeesPy", () => {
+    momentos(resolver(modeloLosa(), OPCIONES_NUCLEO).q).forEach((ms, k) => ms.forEach((x, i) => expect(Math.abs(x - externo[k]![i]!), `caso ${k}, T${i + 1}`).toBeLessThan(0.07)));
+  });
+
+  it("como muelles y barra, la del modelo del cálculo: a ≤ 0,75 kN·m/m (alta con carga vertical, baja con viento)", () => {
+    momentos(resolver(modeloMuelles(), OPCIONES_NUCLEO).q).forEach((ms, k) => ms.forEach((x, i) => expect(Math.abs(x - externo[k]![i]!), `caso ${k}, T${i + 1}`).toBeLessThan(0.75)));
   });
 });
