@@ -217,3 +217,4 @@ La losa de cimentación en la app, en el informe y en la skill. El cálculo no c
 
 Con `armado.cimentacionEnCalculo = { balasto }`, cada zapata aislada entra en el modelo que se calcula como una losa de cimentación de su B×L×h (lo de este documento: Winkler por nudo, lo horizontal coartado, el pilar apoyado por su huella), y cada viga de cimentación como una viga con `cimentacion: { balasto }`, con muelles k·b por su longitud fuera de las losas. Lo cuenta `comprobaciones.md` §8.43.
 
+**ZT2 (2026-12-21):** también entran las zapatas combinadas, como losas de cimentación, y las corridas de los muros, como muelles bajo su base (`comprobaciones.md` §8.49).

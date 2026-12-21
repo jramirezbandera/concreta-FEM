@@ -13,6 +13,15 @@ export interface CimentacionEnModelo {
   zapatas: ReadonlyMap<string, string>;
   /** Por viga de cimentación (su id del armado), la viga del modelo. */
   vigas: ReadonlyMap<string, string>;
+  /** ZT2: los muros sobre su zapata corrida, con las zapatas que se pisan con ella y toman el terreno común. */
+  muros: ReadonlyMap<string, readonly string[]>;
+  /** ZT2: los pilares que nacen en un muro sobre su zapata corrida (su carga va a ella), con el primero de sus muros. */
+  pilaresEnMuro: ReadonlyMap<string, string>;
+  /** ZT2: por zapata combinada, la losa del modelo; y por pilar suyo, esa losa. */
+  combinadas: ReadonlyMap<string, string>;
+  pilaresCombinada: ReadonlyMap<string, string>;
+  /** ZT2: por viga centradora de una corrida (`<muro>/<pilar>`), la viga del modelo. */
+  centradoras: ReadonlyMap<string, string>;
   /** Los ids del modelo que no son del fichero. */
   generados: ReadonlySet<string>;
 }

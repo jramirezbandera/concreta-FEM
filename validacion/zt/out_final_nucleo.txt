@@ -1,0 +1,30 @@
+nucleo: con la base empotrada y con la cimentación en el cálculo, k = 15000 y 45000 kN/m³
+ecuaciones                        7041                                8809                                9449                           
+primer periodo, s                0.052                               0.153                               0.110                           
+NUCLEO: N de G + Q, kN            1461                                1632                                1546                           
+NUCLEO: qb, kPa                  182.7                               100.8                               108.5                           
+NUCLEO: aprovechamiento           0.91  T4-T1:presion                 0.50  T1-T2:presion                 0.54  T1-T2:presion            
+P0-0: N de G + Q, kN               103                                 119                                 111                           
+P0-0: qb, kPa                    180.2                                88.3                                90.2                           
+P0-10: N de G + Q, kN              193                                 170                                 182                           
+P0-10: qb, kPa                   184.6                               100.2                               105.7                           
+P0-15: N de G + Q, kN              103                                 118                                 110                           
+P0-15: qb, kPa                   180.1                                87.5                                89.5                           
+P0-5: N de G + Q, kN               193                                 171                                 182                           
+P0-5: qb, kPa                    184.7                               100.4                               105.9                           
+P12-0: N de G + Q, kN              196                                 163                                 180                           
+P12-0: qb, kPa                   188.6                               109.0                               118.4                           
+P12-15: N de G + Q, kN             196                                 160                                 178                           
+P12-15: qb, kPa                  188.5                               107.1                               117.4                           
+P18-0: N de G + Q, kN              103                                 119                                 111                           
+P18-0: qb, kPa                   180.2                                88.3                                90.6                           
+P18-10: N de G + Q, kN             193                                 170                                 182                           
+P18-10: qb, kPa                  184.7                               100.2                               105.7                           
+P18-15: N de G + Q, kN             103                                 118                                 110                           
+P18-15: qb, kPa                  180.2                                87.5                                89.1                           
+P18-5: N de G + Q, kN              193                                 171                                 182                           
+P18-5: qb, kPa                   184.7                               100.4                               105.9                           
+P6-0: N de G + Q, kN               196                                 163                                 180                           
+P6-0: qb, kPa                    188.7                               109.0                               118.4                           
+P6-15: N de G + Q, kN              196                                 160                                 178                           
+P6-15: qb, kPa                   188.4                               107.1                               117.3                           

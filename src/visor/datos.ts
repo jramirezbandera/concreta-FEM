@@ -152,13 +152,15 @@ export function datosLosas(s: Sesion, planta: string, campo: Campo, e: EleccionC
   if (campo === "sigma") {
     terrenoPlanta = [];
     // ZT: el pilar de cada zapata del cálculo, para su peso
-    const pilarDe = new Map([...(cimentacionDe(q)?.zapatas ?? [])].map(([pilar, losa]) => [losa, pilar]));
+    const armado = s.proyecto.armado;
+    const pilarDe = new Map([...(cimentacionDe(q)?.zapatas ?? [])].map(([pilar, losa]) => [losa, { pilar, z: armado?.zapatas?.[pilar] as { h?: number; tierras?: number } | undefined }]));
+    for (const [id, losa] of cimentacionDe(q)?.combinadas ?? []) pilarDe.set(losa, { pilar: (armado?.zapatasCombinadas?.[id]?.pilares ?? [id]).join(", "), z: armado?.zapatasCombinadas?.[id] });
     for (const l of (q.fisico.losas ?? []).filter((x) => x.planta === planta && x.cimentacion)) {
       const t = terreno(q, conj.valor, { losa: l.id });
       if (!t.valido) return t;
-      const pilar = pilarDe.get(l.id);
-      const peso = pilar === undefined ? null : pesoZapataCalculo(s.proyecto.armado?.zapatas?.[pilar], s.proyecto.obra?.terreno);
-      terrenoPlanta.push(...t.valor.map((x) => (pilar !== undefined && peso !== null ? { ...x, zapata: { pilar, peso } } : x)));
+      const suya = pilarDe.get(l.id);
+      const peso = suya === undefined ? null : pesoZapataCalculo(suya.z, s.proyecto.obra?.terreno);
+      terrenoPlanta.push(...t.valor.map((x) => (suya !== undefined && peso !== null ? { ...x, zapata: { pilar: suya.pilar, peso } } : x)));
     }
   }
   const env = esc.valor.mapa?.envolvente;

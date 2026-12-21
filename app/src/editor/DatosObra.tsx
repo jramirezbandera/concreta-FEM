@@ -46,7 +46,7 @@ const AYUDA = {
     "El material con el que se crean las piezas nuevas de cada tipo. Cada sección, forjado y muro lleva el suyo, así que puede haber piezas de otro material. Al cambiarlo, puede pasar también las que ya hay de ese tipo.",
   terreno: "Del estudio geotécnico. Sin la tensión admisible no se comprueba ni se propone ninguna zapata. No cambia el cálculo (el pilar sigue empotrado en su base) salvo con «Zapatas en el cálculo».",
   enCalculo:
-    "Mete en el cálculo cada zapata aislada que tenga sus medidas (B, L y h, con su posición) y cada viga de cimentación con sección entre dos de ellas, apoyadas en el terreno con este balasto (muelles de Winkler, como una losa de cimentación). Así la presión de cada zapata y los esfuerzos de las vigas salen del cálculo, y no de un pilar empotrado. Lo horizontal va coartado en las zapatas. El balasto lo da usted (del estudio geotécnico): no hay valor por defecto. Sin estudio, pruebe dos o tres y compare (cambie el balasto y recalcule). Cambiar el balasto, o las medidas de una zapata o de una viga de cimentación, pide recalcular.",
+    "Mete en el cálculo cada zapata que tenga sus medidas (las aisladas, las combinadas y las corridas de los muros, con su posición) y cada viga de cimentación o centradora con sección, apoyadas en el terreno con este balasto (muelles de Winkler, como una losa de cimentación). Así la presión de cada zapata y los esfuerzos de las vigas salen del cálculo, y no de un pilar o un muro empotrado, y la excentricidad de una medianera llega al muro y a los forjados. Lo horizontal va coartado en las zapatas. El balasto lo da usted (del estudio geotécnico): no hay valor por defecto. Sin estudio, pruebe dos o tres y compare (cambie el balasto y recalcule). Cambiar el balasto, o las medidas de una zapata o de una viga de cimentación, pide recalcular.",
   tensionAdmisible: "La presión total bruta admisible bajo la zapata (DB SE-C 4.3.1.3), en las combinaciones que no son sísmicas.",
   tensionAdmisibleSismo: "La de las combinaciones sísmicas; sin ella, la de arriba.",
   tierras: "El espesor de tierras sobre la cara superior de las zapatas. Cada zapata puede llevar otro en Modelo.",
@@ -373,7 +373,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
           </Etiqueta>
           <label className="flex items-center gap-2">
             <input id="o-zap-calc" type="checkbox" checked={enCalculo} onChange={(x) => setEnCalculo(x.target.checked)} />
-            <span className="text-text-secondary">las zapatas y sus vigas, sobre el terreno</span>
+            <span className="text-text-secondary">todas las zapatas (también las corridas de los muros) y sus vigas, sobre el terreno</span>
           </label>
           {enCalculo && (
             <>

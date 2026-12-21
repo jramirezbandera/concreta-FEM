@@ -1,0 +1,29 @@
+medianera: {"muro":{"id":"M","puntos":[[0,0],[0,8]],"desde":"N0","hasta":"N1","espesor":0.3,"material":"HA-25"},"plantas":[{"id":"N1","altura":null},{"id":"N0","altura":3}]}
+medianera 0+0.3×0.4, k 15000       empotrado  ec   1722  N 57.8 kN/m  M 0.42 kN·m/m  H -9.87 kN/m  uz 0.00 mm
+medianera 0+0.3×0.4, k 15000       muelles    ec   1782  N 56.3 kN/m  M 8.25 kN·m/m  H -4.80 kN/m  uz -6.37 mm
+medianera 0+0.3×0.4, k 15000 losa 4 no compila: El borde de la losa ZK corre 8.00 m dentro del espesor del muro M sin ir por su eje (C3-b): la losa quedaría suelta del muro. Dibuje el borde sobre el eje del m
+medianera 0+0.3×0.4, k 15000 losa 8 no compila: El borde de la losa ZK corre 8.00 m dentro del espesor del muro M sin ir por su eje (C3-b): la losa quedaría suelta del muro. Dibuje el borde sobre el eje del m
+medianera 0+0.3×0.4, k 15000 losa 16 no compila: El borde de la losa ZK corre 8.00 m dentro del espesor del muro M sin ir por su eje (C3-b): la losa quedaría suelta del muro. Dibuje el borde sobre el eje del m
+medianera 0+0.3×0.4, k 45000       empotrado  ec   1722  N 57.8 kN/m  M 0.42 kN·m/m  H -9.87 kN/m  uz 0.00 mm
+medianera 0+0.3×0.4, k 45000       muelles    ec   1782  N 57.7 kN/m  M 8.31 kN·m/m  H -6.82 kN/m  uz -2.20 mm
+medianera 0+0.3×0.4, k 45000 losa 4 no compila: El borde de la losa ZK corre 8.00 m dentro del espesor del muro M sin ir por su eje (C3-b): la losa quedaría suelta del muro. Dibuje el borde sobre el eje del m
+medianera 0+0.3×0.4, k 45000 losa 8 no compila: El borde de la losa ZK corre 8.00 m dentro del espesor del muro M sin ir por su eje (C3-b): la losa quedaría suelta del muro. Dibuje el borde sobre el eje del m
+medianera 0+0.3×0.4, k 45000 losa 16 no compila: El borde de la losa ZK corre 8.00 m dentro del espesor del muro M sin ir por su eje (C3-b): la losa quedaría suelta del muro. Dibuje el borde sobre el eje del m
+medianera 0+1.1×0.55, k 15000      empotrado  ec   1722  N 57.8 kN/m  M 0.42 kN·m/m  H -9.87 kN/m  uz 0.00 mm
+medianera 0+1.1×0.55, k 15000      muelles    ec   1782  N 58.9 kN/m  M 28.42 kN·m/m  H -1.15 kN/m  uz -3.44 mm
+medianera 0+1.1×0.55, k 15000 losa 4 no compila: El borde de la losa ZK corre 8.00 m dentro del espesor del muro M sin ir por su eje (C3-b): la losa quedaría suelta del muro. Dibuje el borde sobre el eje del m
+medianera 0+1.1×0.55, k 15000 losa 8 no compila: El borde de la losa ZK corre 8.00 m dentro del espesor del muro M sin ir por su eje (C3-b): la losa quedaría suelta del muro. Dibuje el borde sobre el eje del m
+medianera 0+1.1×0.55, k 15000 losa 16 no compila: El borde de la losa ZK corre 8.00 m dentro del espesor del muro M sin ir por su eje (C3-b): la losa quedaría suelta del muro. Dibuje el borde sobre el eje del m
+medianera 0+1.1×0.55, k 45000      empotrado  ec   1722  N 57.8 kN/m  M 0.42 kN·m/m  H -9.87 kN/m  uz 0.00 mm
+medianera 0+1.1×0.55, k 45000      muelles    ec   1782  N 59.1 kN/m  M 23.81 kN·m/m  H -3.30 kN/m  uz -1.40 mm
+medianera 0+1.1×0.55, k 45000 losa 4 no compila: El borde de la losa ZK corre 8.00 m dentro del espesor del muro M sin ir por su eje (C3-b): la losa quedaría suelta del muro. Dibuje el borde sobre el eje del m
+medianera 0+1.1×0.55, k 45000 losa 8 no compila: El borde de la losa ZK corre 8.00 m dentro del espesor del muro M sin ir por su eje (C3-b): la losa quedaría suelta del muro. Dibuje el borde sobre el eje del m
+medianera 0+1.1×0.55, k 45000 losa 16 no compila: El borde de la losa ZK corre 8.00 m dentro del espesor del muro M sin ir por su eje (C3-b): la losa quedaría suelta del muro. Dibuje el borde sobre el eje del m
+núcleo ×0.4, k 15000               empotrado  ec   7041  N 72.7,72.2,62.6,72.2 kN/m  M -3.67,-4.40,-3.52,-4.41 kN·m/m  H -3.46,-4.12,-3.06,-4.14 kN/m  uz NaN,0.00,0.00,0.00 mm
+núcleo ×0.4, k 15000               muelles    ec   7237  N 65.3,59.3,58.5,59.3 kN/m  M -7.26,-0.24,-0.85,-0.22 kN·m/m  H -2.83,3.11,3.18,3.18 kN/m  uz NaN,-2.73,-2.69,-2.73 mm
+núcleo ×0.4, k 15000               losa 4     ec   8409  N 61.1,61.9,57.6,61.9 kN/m  M -2.75,-2.67,-0.89,-2.69 kN·m/m  H -1.82,-2.17,0.10,-2.19 kN/m  uz -2.75,-2.72,-2.69,-2.72 mm
+núcleo ×0.4, k 15000               losa 8     ec  10617  N 61.1,61.9,57.6,62.0 kN/m  M -2.86,-2.73,-0.94,-2.74 kN·m/m  H -1.91,-2.23,0.06,-2.25 kN/m  uz -2.72,-2.72,-2.69,-2.72 mm
+núcleo sin la puerta               empotrado  ec   6603  N 62.7,71.6,62.7,71.6 kN/m  M -3.52,-4.40,-3.52,-4.40 kN·m/m  H -3.06,-4.13,-3.06,-4.13 kN/m  uz 0.00,0.00,0.00,0.00 mm
+núcleo sin la puerta               muelles    ec   6795  N 54.9,59.6,58.7,59.6 kN/m  M -6.29,-0.29,-0.89,-0.29 kN·m/m  H -2.40,2.93,3.08,2.93 kN/m  uz -2.78,-2.74,-2.70,-2.74 mm
+núcleo sin la puerta               losa 4     ec   7947  N 51.5,62.2,57.8,62.2 kN/m  M -2.62,-2.64,-0.89,-2.64 kN·m/m  H -1.55,-2.16,0.10,-2.16 kN/m  uz -2.78,-2.74,-2.70,-2.74 mm
+núcleo sin la puerta               losa 8     ec  10347  N 51.5,62.2,57.7,62.2 kN/m  M -2.72,-2.69,-0.94,-2.70 kN·m/m  H -1.63,-2.21,0.05,-2.22 kN/m  uz -2.78,-2.73,-2.70,-2.73 mm

@@ -48,7 +48,7 @@ import type { CheckRow } from "./concreta/lib/calculations/types.ts";
 import type { BarrasZapata, ParrillaCombinada, ZapataCombinada } from "./armado.ts";
 import { FILA_GIRO, limiteDe, MZ_MINIMO, valorDe, type DatosZapata, type FilaZapata, type GrupoZapata } from "./comprobar/zapatas.ts";
 import { deslizamientoGiro, filasTerrenoSituacion } from "./terrenoSituacion.ts";
-import { demandasZapata } from "./demandas/zapatas.ts";
+import { demandasZapata, reaccionBase } from "./demandas/zapatas.ts";
 import { SITUACIONES_ELU } from "./demandas/pilares.ts";
 import { SITUACIONES_GEO } from "./demandas/zapatas.ts";
 import { CANTOS, LADOS, tablaBarrasZapata, VUELO_MINIMO } from "./armar/zapatas.ts";
@@ -223,7 +223,7 @@ export function demandasCombinada(q: Consultas, id: string, z: ZapataCombinada):
     const D = demandasZapata(q, p);
     if (!D.valido) return D;
     ps.push(D.valor);
-    const rr = q.reacciones(p);
+    const rr = reaccionBase(q, p);
     if (!rr.valido) return rr;
     reacciones.push(rr.valor.resultante);
   }

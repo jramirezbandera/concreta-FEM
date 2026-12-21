@@ -497,6 +497,8 @@ De los dos pendientes de §11.12, a petición del usuario.
 
 La app (dibujo, ficha y Comprobación · Zapatas) y el informe (MU5, hecho el 2026-12-21: §13); el recubrimiento contra el terreno; la armadura superior; el punzonamiento de un pilar en el muro; la zapata corrida bajo dos muros que se cruzan (hoy cada uno la suya, solapadas en la esquina); la sombra (MU6).
 
+> **La corrida en el cálculo (ZT2, 2026-12-21).** Con `armado.cimentacionEnCalculo`, el muro va sobre su zapata en el modelo y el `reparto` de §11.3 no actúa: `comprobaciones.md` §8.49.
+
 ## 12. Los coeficientes de la capacidad estructural: DB SE, no el γE = 1,6 del DB SE-C (2026-12-21)
 
 Decidido por el usuario el 2026-12-21. El módulo de muros de contención de Concreta pasó el 2026-12-20 a mayorar los esfuerzos con γE = 1,6 (1,8 con control de ejecución reducido; commits `2124e51e`, `0ada7b1e` y `5ff571b9` de Concreta). Aquí no se cambia.

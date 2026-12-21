@@ -11,17 +11,31 @@
  *    con el mismo balasto (`Viga.cimentacion`), partida en trozos de como mucho
  *    min(0,5 m, ℓ/4) entre las caras de las zapatas (ℓ = ⁴√(4EI/(k·b)), su longitud elástica).
  *
+ *  - **ZT2 (§8.49): la zapata corrida de cada muro** con sus vuelos, su canto y su parrilla: el muro lleva
+ *    `cimentacion` (su planta en piezas, de una pieza en las esquinas y en las juntas con otros muros), y
+ *    su base asienta y gira con el terreno; con la base articulada, asienta sin tomar momento; la zapata
+ *    común de un núcleo, como un sólido rígido. Los pilares que arrancan en el muro nacen en él, y sus
+ *    vigas centradoras con sección son vigas del modelo, del eje del muro al pilar interior;
+ *  - **ZT2: cada zapata combinada** con sus medidas, como una losa de cimentación bajo sus pilares.
+ *
  * El modelo del fichero no cambia, ni su huella: la del cálculo es la del modelo con la cimentación
  * (otra, por el balasto). Sin la opción, el modelo es el mismo objeto.
  *
  * Lo que no se mete, con su aviso: las zapatas sin dimensiones, las de pilares con base articulada o
- * sin base, las de pilares de una combinada, las que se pisan, y las vigas sin sección o que no van
- * entre dos zapatas que estén en el modelo. Ésos siguen como siempre (pilar empotrado, viga fuera).
+ * sin base, las que se pisan, las de una planta con diafragma rígido, y las vigas sin sección o que no
+ * van entre dos zapatas aisladas que estén en el modelo. Ésos siguen como siempre (pilar o muro
+ * empotrado, viga fuera). Donde una corrida se pisa con otra zapata entran las dos, y el terreno común se
+ * cuenta una vez.
  */
-import { MALLA_CIMENTACION, resolverOpciones, type Losa, type Material, type ModeloFisico, type OpcionesCompilacion, type Pilar, type Seccion, type Vec2, type Viga } from "../compilador/fisico.ts";
+import { losaCimentacionMuro, losaCimentacionPilar } from "../compilador/cimentacion.ts";
+import { MALLA_CIMENTACION, resolverOpciones, type Losa, type Material, type ModeloFisico, type Muro, type OpcionesCompilacion, type Pilar, type Seccion, type Vec2, type Viga } from "../compilador/fisico.ts";
 import { ejeSeccion } from "../compilador/puntoFijo.ts";
-import { distanciaABorde, distanciaEntreSegmentos, puntoEnPoligono } from "../compilador/poligonos.ts";
+import { distanciaABorde, distanciaEntreSegmentos, momentosInterseccion, puntoEnPoligono } from "../compilador/poligonos.ts";
 import { contornoZapata, salida, type Zapata } from "../comprobaciones/armado.ts";
+import { vuelosDeTramo, type CorridaCompleta } from "../comprobaciones/armadoCorridas.ts";
+import { centroCombinada, contornoCombinada, ejeCombinada } from "../comprobaciones/combinadas.ts";
+import { corridaParaCalculo, cortesEnCalculo, plantaEnCalculo, salidaCentradora, type TerrenoTomado } from "../comprobaciones/corridasEnCalculo.ts";
+import { convexo } from "../comprobaciones/esquinasCorrida.ts";
 import { ladosPilarZapata } from "../comprobaciones/demandas/zapatas.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { BALASTO_CALCULO, type ArmadoProyecto } from "./armaduraBase.ts";
@@ -36,6 +50,15 @@ export interface CimentacionModelo {
   zapatas: Map<string, string>;
   /** Por viga de cimentación (su id del armado), la viga del modelo. */
   vigas: Map<string, string>;
+  /** ZT2: los muros sobre su zapata corrida, con las zapatas que se pisan con ella y toman el terreno común. */
+  muros: Map<string, string[]>;
+  /** ZT2: los pilares que nacen en uno de esos muros, con el primero de ellos. */
+  pilaresEnMuro: Map<string, string>;
+  /** ZT2: por zapata combinada, su losa; y por pilar suyo, la misma. */
+  combinadas: Map<string, string>;
+  pilaresCombinada: Map<string, string>;
+  /** ZT2: por centradora de una corrida (`<muro>/<pilar>`), la viga del modelo. */
+  centradoras: Map<string, string>;
   /** Los ids que no son del fichero (losas, vigas, secciones y materiales). */
   generados: Set<string>;
 }
@@ -77,6 +100,17 @@ function seccionBase(m: ModeloFisico, p: Pilar): Seccion | undefined {
   const id = p.tramos?.find((t) => t.planta === cabeza)?.seccion ?? p.seccion;
   return m.secciones.find((s) => s.id === id);
 }
+
+/** La huella en planta de un pilar (la caja de su sección; un círculo, su cuadrado), girada con él. */
+function huellaDe(punto: Vec2, giro: number, l: { cx: number; cy: number } | null): Vec2[] {
+  const [cx, cy] = [l?.cx ?? 0, l?.cy ?? 0];
+  const g = (giro * Math.PI) / 180;
+  const [c, s] = [Math.cos(g), Math.sin(g)];
+  return ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([a, b]): Vec2 => [punto[0] + (a * cx * c) / 2 - (b * cy * s) / 2, punto[1] + (a * cx * s) / 2 + (b * cy * c) / 2]);
+}
+
+/** «a, b y c». */
+const enumerar = (xs: string[]): string => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}` : (xs[0] ?? ""));
 
 const completa = (z: Zapata | undefined): z is Zapata & { B: number; L: number; h: number } => !!z && [z.B, z.L, z.h].every((v) => typeof v === "number" && Number.isFinite(v) && v > 0);
 
@@ -123,6 +157,7 @@ export function modeloCalculo(p: ProyectoCimentacion, balasto?: number | null): 
   const secciones = [...m.secciones];
   const materialDe = new Map(m.materiales.map((x) => [x.id, x]));
   let porDefecto: string | undefined;
+  const lista = (xs: string[]) => xs.join(", ");
   /** El hormigón de una zapata o una viga: el suyo, el de la obra o HA-25 (que se añade si no está). */
   const hormigon = (id: string | undefined): Material => {
     const x = id ?? p.obra?.materiales?.zapatas;
@@ -137,11 +172,52 @@ export function modeloCalculo(p: ProyectoCimentacion, balasto?: number | null): 
     return materialDe.get(porDefecto)!;
   };
 
-  // ─── Las zapatas ─────────────────────────────────────────────────────────────────────────────
-  const enCombinada = new Set(Object.values(p.armado?.zapatasCombinadas ?? {}).flatMap((z) => z?.pilares ?? []));
-  const fuera = { sinDimensiones: [] as string[], articulado: [] as string[], sinBase: [] as string[], combinada: [] as string[], escalonadas: [] as string[], solapadas: [] as string[], tocan: [] as string[] };
+  // ─── Los muros con zapata corrida (ZT2) ──────────────────────────────────────────────────────
+  const eps = resolverOpciones(p.opciones).epsSnap;
+  const indicePlanta = new Map(m.plantas.map((x, i) => [x.id, i]));
+  const conCimentacion = new Set((m.losas ?? []).filter((l) => l.cimentacion).map((l) => l.planta));
+  /** Una planta con diafragma rígido (una cimentación escalonada, en una planta de forjados): lo que apoya en el terreno se lo quitaría. */
+  const rigida = (planta: string): boolean => {
+    const i = indicePlanta.get(planta) ?? -1;
+    return i !== m.plantas.length - 1 && (m.plantas[i]?.diafragma ?? "rigido") === "rigido" && !conCimentacion.has(planta);
+  };
+  const corridas = p.armado?.zapatasCorridas ?? {};
+  const murosFuera = { sinDimensiones: [] as string[], escalonadas: [] as string[], comunArticulada: [] as string[], comunAbierta: [] as string[], solapadas: [] as string[] };
+  const conCorrida: { w: Muro; z: CorridaCompleta }[] = [];
+  for (const w of [...(m.muros ?? [])].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+    if (!(w.id in corridas) || w.base === "ninguno" || w.cimentacion || losaCimentacionMuro(m, w, eps)) continue;
+    const c = corridaParaCalculo(w, corridas[w.id]);
+    if ("motivo" in c) (c.motivo === "sin-dimensiones" ? murosFuera.sinDimensiones : c.motivo === "comun-articulada" ? murosFuera.comunArticulada : murosFuera.comunAbierta).push(w.id);
+    else if (rigida(w.desde) || m.plantas[indicePlanta.get(w.desde) ?? -1]?.diafragma === "rigido") murosFuera.escalonadas.push(w.id);
+    else conCorrida.push({ w, z: c.z });
+  }
   const pilarDe = new Map((m.pilares ?? []).map((x) => [x.id, x]));
-  const candidatas: { pilar: Pilar; contorno: Vec2[]; zapata: Zapata & { B: number; L: number; h: number }; punto: Vec2 }[] = [];
+  const geometria = new Map<string, { punto: Vec2; giro: number; cx: number; cy: number; circular: boolean }>();
+  for (const x of m.pilares ?? []) {
+    const s = seccionBase(m, x);
+    const l = s ? ladosPilarZapata(s) : null;
+    geometria.set(x.id, { punto: ejeSeccion(x, s), giro: x.giro ?? 0, cx: l?.cx ?? 0, cy: l?.cy ?? 0, circular: l?.circular ?? false });
+  }
+  /** El muro con corrida en el que arranca un pilar: el que pasa por su huella (los une un enlace rígido, C2-d). */
+  const muroDePilar = (x: Pilar): string | undefined => {
+    const g = geometria.get(x.id)!;
+    return conCorrida.find(({ w }) => w.desde === x.desde && aPolilinea(w.puntos, huellaDe(g.punto, g.giro, g)) < 1e-6)?.w.id;
+  };
+
+  // ─── Las zapatas aisladas y las combinadas ───────────────────────────────────────────────────
+  const enCombinada = new Set(Object.values(p.armado?.zapatasCombinadas ?? {}).flatMap((z) => z?.pilares ?? []));
+  const fuera = { sinDimensiones: [] as string[], articulado: [] as string[], sinBase: [] as string[], combinada: [] as string[], enMuro: [] as string[], escalonadas: [] as string[], solapadas: [] as string[], tocan: [] as string[] };
+  /** Una zapata que se mete como losa de cimentación: la aislada de un pilar (`clave`, su pilar) o una combinada (`clave`, su id). */
+  interface Candidata {
+    clave: string;
+    combinada: boolean;
+    pilares: Pilar[];
+    planta: string;
+    contorno: Vec2[];
+    h: number;
+    material: string | undefined;
+  }
+  const candidatas: Candidata[] = [];
   for (const id of Object.keys(zapatas).sort()) {
     const pilar = pilarDe.get(id);
     const z = zapatas[id];
@@ -154,6 +230,10 @@ export function modeloCalculo(p: ProyectoCimentacion, balasto?: number | null): 
       fuera.combinada.push(id);
       continue;
     }
+    if (pilar.base !== "ninguno" && muroDePilar(pilar)) {
+      fuera.enMuro.push(id);
+      continue;
+    }
     if (pilar.base === "articulado") {
       fuera.articulado.push(id);
       continue;
@@ -162,83 +242,192 @@ export function modeloCalculo(p: ProyectoCimentacion, balasto?: number | null): 
       fuera.sinBase.push(id);
       continue;
     }
-    const s = seccionBase(m, pilar);
-    const lados = s ? ladosPilarZapata(s) : null;
-    const punto = ejeSeccion(pilar, s);
-    const contorno = contornoZapata({ punto, giro: pilar.giro ?? 0, cx: lados?.cx ?? 0, cy: lados?.cy ?? 0, circular: lados?.circular ?? false }, z);
-    candidatas.push({ pilar, contorno, zapata: z, punto });
+    candidatas.push({ clave: id, combinada: false, pilares: [pilar], planta: pilar.desde, contorno: contornoZapata(geometria.get(id)!, z), h: z.h, material: z.material });
+  }
+  const combinadasFuera: string[] = [];
+  for (const [id, z] of Object.entries(p.armado?.zapatasCombinadas ?? {}).sort(([x], [y]) => (x < y ? -1 : 1))) {
+    const no = (motivo: string) => combinadasFuera.push(`${id} (${motivo})`);
+    const ps = (z?.pilares ?? []).map((x) => pilarDe.get(x));
+    if (!(typeof z?.L === "number" && z.L > 0 && typeof z.B === "number" && z.B > 0 && typeof z.h === "number" && z.h > 0)) no("sin dimensiones: L, B, h");
+    else if (ps.some((x) => !x) || new Set(ps.map((x) => x!.desde)).size !== 1) no("sus pilares no están en el modelo o no arrancan en la misma planta");
+    else if (ps.some((x) => x!.base === "articulado")) no("algún pilar tiene la base articulada");
+    else if (ps.some((x) => x!.base === "ninguno")) no("algún pilar nace sobre otra pieza");
+    else if (ps.some((x) => muroDePilar(x!))) no("algún pilar arranca en un muro con su zapata corrida");
+    else {
+      const ej = ejeCombinada(ps.map((x) => ({ pilar: x!.id, ...geometria.get(x!.id)! })));
+      if (!ej.valido) no(ej.motivo);
+      else candidatas.push({ clave: id, combinada: true, pilares: ps as Pilar[], planta: ps[0]!.desde, contorno: contornoCombinada(ej.eje, centroCombinada(ej.eje, z, z.L), z.L, z.B), h: z.h, material: z.material });
+    }
   }
   // Lo que se toca, a menos de ε_snap (el arreglo lo uniría): dos zapatas no son aisladas, y se quedan
   // fuera las dos; una zapata que toca otra pieza que se apoya en su planta (una losa o un forjado, un
   // muro, otro pilar, un apoyo) le quitaría su apoyo o se lo daría a la zapata, y se queda fuera
-  const eps = resolverOpciones(p.opciones).epsSnap;
-  const pisan = new Set<string>();
+  const pisan = new Set<Candidata>();
   for (let i = 0; i < candidatas.length; i++)
     for (let j = i + 1; j < candidatas.length; j++) {
       const [a, b] = [candidatas[i]!, candidatas[j]!];
-      if (a.pilar.desde !== b.pilar.desde) continue;
+      if (a.planta !== b.planta) continue;
       if (aPolilinea(a.contorno, b.contorno, true) < eps) {
-        pisan.add(a.pilar.id);
-        pisan.add(b.pilar.id);
+        pisan.add(a);
+        pisan.add(b);
       }
     }
-  fuera.solapadas.push(...[...pisan].sort());
-  const indicePlanta = new Map(m.plantas.map((x, i) => [x.id, i]));
-  const conCimentacion = new Set((m.losas ?? []).filter((l) => l.cimentacion).map((l) => l.planta));
-  const tocan = new Map<string, string>();
   for (const c of candidatas) {
-    if (pisan.has(c.pilar.id)) continue;
-    const pl = c.pilar.desde;
+    if (!pisan.has(c)) continue;
+    if (c.combinada) combinadasFuera.push(`${c.clave} (se pisa o se toca con otra zapata, a menos de ${Math.round(eps * 100)} cm)`);
+    else fuera.solapadas.push(c.clave);
+  }
+  const tocan = new Map<string, string>();
+  const dentro: Candidata[] = [];
+  for (const c of candidatas) {
+    if (pisan.has(c)) continue;
+    const pl = c.planta;
     // Una zapata escalonada, en una planta de forjados: su losa de cimentación le quitaría el diafragma rígido
-    const k = indicePlanta.get(pl) ?? -1;
-    if (k !== m.plantas.length - 1 && (m.plantas[k]?.diafragma ?? "rigido") === "rigido" && !conCimentacion.has(pl)) {
-      fuera.escalonadas.push(c.pilar.id);
+    if (rigida(pl)) {
+      if (c.combinada) combinadasFuera.push(`${c.clave} (en una planta de forjados con diafragma rígido)`);
+      else fuera.escalonadas.push(c.clave);
       continue;
     }
+    const suyos = new Set(c.pilares.map((x) => x.id));
     const otra =
       (m.losas ?? []).find((l) => l.planta === pl && aPolilinea(l.contorno, c.contorno, true) < eps) ??
       (m.panos ?? []).find((x) => x.planta === pl && aPolilinea(x.contorno, c.contorno, true) < eps) ??
       (m.muros ?? []).find((x) => x.desde === pl && x.base !== "ninguno" && aPolilinea(x.puntos, c.contorno) < eps + x.espesor / 2) ??
-      (m.pilares ?? []).find((x) => x.id !== c.pilar.id && x.desde === pl && aPoligono([x.x, x.y], c.contorno) < eps) ??
+      (m.pilares ?? []).find((x) => !suyos.has(x.id) && x.desde === pl && aPoligono([x.x, x.y], c.contorno) < eps) ??
       (m.apoyos ?? []).find((x) => x.planta === pl && aPoligono([x.x, x.y], c.contorno) < eps) ??
       (m.apoyosLineales ?? []).find((x) => x.planta === pl && aPolilinea(x.puntos, c.contorno) < eps);
     if (otra) {
-      fuera.tocan.push(c.pilar.id);
-      tocan.set(c.pilar.id, otra.id);
+      if (c.combinada) combinadasFuera.push(`${c.clave} (toca ${otra.id}, que se apoya en su planta)`);
+      else {
+        fuera.tocan.push(c.clave);
+        tocan.set(c.clave, otra.id);
+      }
+      continue;
     }
+    dentro.push(c);
   }
   const losas: Losa[] = [];
   const pilares = new Map<string, Pilar>();
   const zapataDe = new Map<string, string>();
+  const combinadaDe = new Map<string, string>();
+  const pilaresCombinada = new Map<string, string>();
   const puntoDe = new Map<string, Vec2>();
   const contornoDe = new Map<string, Vec2[]>();
-  const quitadas = new Set([...pisan, ...fuera.escalonadas, ...fuera.tocan]);
+  /** Lo que cada zapata toma del terreno, por planta. */
+  const tomado = new Map<string, TerrenoTomado[]>();
+  const tomar = (planta: string, t: TerrenoTomado) => tomado.set(planta, [...(tomado.get(planta) ?? []), t]);
   const sinEmpotramiento: string[] = [];
-  for (const c of candidatas) {
-    if (quitadas.has(c.pilar.id)) continue;
-    const id = nuevoId(`Z-${c.pilar.id}`);
-    losas.push({ id, nombre: `Zapata de ${c.pilar.id}`, planta: c.pilar.desde, contorno: c.contorno, espesor: c.zapata.h, material: hormigon(c.zapata.material).id, pp: 0, cimentacion: { balasto: k } });
-    // Sin base escrita: se apoya en su zapata (LC-c)
-    // Sin base escrita: se apoya en su zapata (LC-c); y sin el empotramiento parcial de su base (CY2), que
-    // es la flexibilidad del terreno que ahora da la zapata: no se cuenta dos veces
-    const { base: _, ...resto } = c.pilar;
-    if (resto.empotramiento?.base !== undefined) {
-      const { base: __, ...cabeza } = resto.empotramiento;
-      if (Object.keys(cabeza).length) resto.empotramiento = cabeza;
-      else delete resto.empotramiento;
-      sinEmpotramiento.push(c.pilar.id);
+  /** Sin el empotramiento parcial de su base (CY2), que es la flexibilidad del terreno que ahora da la zapata: no se cuenta dos veces. */
+  const sinEmpotrar = (x: Pilar): Pilar => {
+    if (x.empotramiento?.base === undefined) return x;
+    const { base: _, ...cabeza } = x.empotramiento;
+    const { empotramiento: __, ...resto } = x;
+    sinEmpotramiento.push(x.id);
+    return Object.keys(cabeza).length ? { ...resto, empotramiento: cabeza } : resto;
+  };
+  for (const c of dentro) {
+    const id = nuevoId(c.combinada ? `ZC-${c.clave}` : `Z-${c.clave}`);
+    losas.push({ id, nombre: c.combinada ? `Zapata combinada ${c.clave} (${c.pilares.map((x) => x.id).join(", ")})` : `Zapata de ${c.clave}`, planta: c.planta, contorno: c.contorno, espesor: c.h, material: hormigon(c.material).id, pp: 0, cimentacion: { balasto: k } });
+    // Sin base escrita: se apoyan en su zapata (LC-c)
+    for (const x of c.pilares) {
+      const { base: _, ...resto } = x;
+      pilares.set(x.id, sinEmpotrar(resto));
+      if (c.combinada) pilaresCombinada.set(x.id, id);
     }
-    pilares.set(c.pilar.id, resto);
-    zapataDe.set(c.pilar.id, id);
-    puntoDe.set(c.pilar.id, c.punto);
-    contornoDe.set(c.pilar.id, c.contorno);
+    if (c.combinada) combinadaDe.set(c.clave, id);
+    else {
+      zapataDe.set(c.clave, id);
+      puntoDe.set(c.clave, geometria.get(c.clave)!.punto);
+    }
+    contornoDe.set(c.clave, c.contorno);
+    tomar(c.planta, { id: c.combinada ? `la combinada ${c.clave}` : `la zapata de ${c.clave}`, poligono: c.contorno });
+  }
+
+  // ─── La planta de las corridas: lo que otra zapata no toma ───────────────────────────────────
+  const muros = new Map<string, Muro>();
+  const enModelo = new Map<string, string[]>();
+  const piezasMuro: { muro: string; planta: string; poligono: readonly Vec2[] }[] = [];
+  const cortes = new Map([...new Set(conCorrida.map((x) => x.w.desde))].flatMap((pl) => [...cortesEnCalculo(conCorrida.filter((x) => x.w.desde === pl))]));
+  const seccionDeCorrida = (w: Muro, z: CorridaCompleta) => ({
+    canto: z.h,
+    anchos: w.puntos.slice(1).map((_, i) => {
+      const v = vuelosDeTramo(z, i);
+      return w.espesor + v.izquierda! + v.derecha!;
+    }),
+    material: hormigon(z.material).id,
+  });
+  const comunes = (x: { z: CorridaCompleta }) => (x.z.comun ? 0 : 1);
+  for (const { w, z } of [...conCorrida].sort((a, b) => comunes(a) - comunes(b))) {
+    // Una losa de cimentación del proyecto junto a él: suyo es su terreno
+    const dePlanta = (m.losas ?? []).filter((l) => l.cimentacion && l.planta === w.desde);
+    const entera = (l: Losa) => !l.huecos?.length && convexo(l.contorno);
+    const x = plantaEnCalculo(w, z, cortes.get(w.id), [...dePlanta.filter(entera).map((l) => ({ id: `la losa ${l.id}`, poligono: l.contorno })), ...(tomado.get(w.desde) ?? [])]);
+    // Una losa con huecos o cóncava no se le resta por piezas: si se pisan, el muro se queda fuera
+    const otra = dePlanta.find((l) => !entera(l) && x.piezas.some((y) => momentosInterseccion({ contorno: l.contorno, huecos: l.huecos ?? [] }, y.poligono).A > 1e-4));
+    if (otra) {
+      murosFuera.solapadas.push(`${w.id} (la losa ${otra.id})`);
+      continue;
+    }
+    if (!x.piezas.length || (!x.rigida && w.puntos.slice(1).some((_, i) => !x.piezas.some((y) => y.tramo === i + 1)))) {
+      murosFuera.solapadas.push(`${w.id} (${lista(x.solapa)})`);
+      continue;
+    }
+    muros.set(w.id, { ...w, cimentacion: { balasto: k, piezas: x.piezas, ...(x.rigida ? { rigida: true as const } : w.base === "articulado" ? {} : { seccion: seccionDeCorrida(w, z) }) } });
+    enModelo.set(w.id, x.solapa);
+    for (const y of x.piezas) {
+      piezasMuro.push({ muro: w.id, planta: w.desde, poligono: y.poligono });
+      tomar(w.desde, { id: `la de ${w.id}`, poligono: y.poligono });
+    }
+  }
+  // Los pilares que arrancan en uno de esos muros nacen en él, unidos por su huella
+  const pilaresEnMuro = new Map<string, string>();
+  for (const x of m.pilares ?? []) {
+    if (pilares.has(x.id) || x.base === "ninguno") continue;
+    const w = muroDePilar(x);
+    if (!w || !muros.has(w)) continue;
+    pilaresEnMuro.set(x.id, w);
+    // Articulado en su base: con la base "ninguno", la articulación va en el extremo de su barra
+    const libre = x.base === "articulado" ? { liberaciones: { ...x.liberaciones, base: (x.liberaciones?.base ?? [false, false, false, false, false, false]).map((v, i) => v || i >= 4) as unknown as NonNullable<NonNullable<Pilar["liberaciones"]>["base"]> } } : {};
+    pilares.set(x.id, sinEmpotrar({ ...x, ...libre, base: "ninguno" }));
   }
 
   // ─── Las vigas de cimentación ────────────────────────────────────────────────────────────────
   const vigas: Viga[] = [];
   const vigaDe = new Map<string, string>();
+  const centradoras = new Map<string, string>();
   const vigasFuera = { sinSeccion: [] as string[], sinZapata: [] as string[], cruzan: [] as string[] };
   const seccionDe = new Map<string, string>();
+  /** La zapata del modelo por la que pasa una viga, sin las de sus extremos. */
+  const cruzada = (eje: [Vec2, Vec2], planta: string, zapatasSuyas: string[], murosSuyos: string[]): string | undefined =>
+    dentro.find((c) => c.planta === planta && !zapatasSuyas.includes(c.clave) && aPolilinea(eje, c.contorno) < eps)?.clave ?? piezasMuro.find((x) => x.planta === planta && !murosSuyos.includes(x.muro) && aPolilinea(eje, x.poligono) < eps)?.muro;
+  /** Una viga de hormigón sobre el terreno de A a B, partida entre las caras de sus dos zapatas (a s0 y s1 de A). */
+  const meterViga = (idBase: string, nombre: string, planta: string, A: Vec2, B: Vec2, b: number, h: number, material: string | undefined, s0: number, s1: number): string => {
+    const mat = hormigon(material);
+    const clave = `${b}×${h}|${mat.id}`;
+    let sid = seccionDe.get(clave);
+    if (!sid) {
+      sid = nuevoId(`VC${Math.round(100 * b)}x${Math.round(100 * h)}`);
+      secciones.push({ id: sid, material: mat.id, forma: "rectangular", b, h });
+      seccionDe.set(clave, sid);
+    }
+    const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+    const u: Vec2 = [(B[0] - A[0]) / L, (B[1] - A[1]) / L];
+    const E = 8500 * Math.cbrt((mat.tipo === "hormigon" ? mat.fck : FCK_DEFECTO) + 8) * 1000;
+    const le = Math.pow((4 * E * ((b * h ** 3) / 12)) / (k * b), 0.25);
+    const paso = Math.min(0.5, le / MALLA_CIMENTACION);
+    const puntos: Vec2[] = [A];
+    if (s1 - s0 > 1e-3) {
+      const n = Math.max(1, Math.ceil((s1 - s0) / paso));
+      for (let j = 0; j <= n; j++) {
+        const s = s0 + ((s1 - s0) * j) / n;
+        if (s > 1e-3 && s < L - 1e-3) puntos.push([A[0] + u[0] * s, A[1] + u[1] * s]);
+      }
+    }
+    puntos.push(B);
+    const vid = nuevoId(idBase);
+    vigas.push({ id: vid, nombre, planta, puntos, seccion: sid, cimentacion: { balasto: k } });
+    return vid;
+  };
   for (const id of Object.keys(p.armado?.vigasCimentacion ?? {}).sort()) {
     const v = p.armado!.vigasCimentacion![id]!;
     if (!(typeof v.b === "number" && v.b > 0 && typeof v.h === "number" && v.h > 0)) {
@@ -253,18 +442,10 @@ export function modeloCalculo(p: ProyectoCimentacion, balasto?: number | null): 
     }
     // Una viga que pasa por otra zapata (tres pilares en fila): se comprobaría de punta a punta, también dentro
     // de la de en medio; van dos, de pilar a pilar
-    const cruza = [...contornoDe].find(([x, c]) => x !== v.de && x !== v.a && pilarDe.get(x)!.desde === pa.desde && aPolilinea([A, B], c) < eps);
+    const cruza = cruzada([A, B], pa.desde, [v.de, v.a], []);
     if (cruza) {
-      vigasFuera.cruzan.push(`${id} (por la de ${cruza[0]})`);
+      vigasFuera.cruzan.push(`${id} (por la de ${cruza})`);
       continue;
-    }
-    const mat = hormigon(v.material);
-    const clave = `${v.b}×${v.h}|${mat.id}`;
-    let sid = seccionDe.get(clave);
-    if (!sid) {
-      sid = nuevoId(`VC${Math.round(100 * v.b)}x${Math.round(100 * v.h)}`);
-      secciones.push({ id: sid, material: mat.id, forma: "rectangular", b: v.b, h: v.h });
-      seccionDe.set(clave, sid);
     }
     const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
     if (!(L > 1e-6)) {
@@ -273,62 +454,90 @@ export function modeloCalculo(p: ProyectoCimentacion, balasto?: number | null): 
     }
     // Los puntos intermedios, en la parte libre entre las caras de las dos zapatas
     const u: Vec2 = [(B[0] - A[0]) / L, (B[1] - A[1]) / L];
-    const s0 = salida(contornoDe.get(v.de)!, A, u);
-    const s1 = L - salida(contornoDe.get(v.a)!, B, [-u[0], -u[1]]);
-    const E = 8500 * Math.cbrt((mat.tipo === "hormigon" ? mat.fck : FCK_DEFECTO) + 8) * 1000;
-    const le = Math.pow((4 * E * ((v.b * v.h ** 3) / 12)) / (k * v.b), 0.25);
-    const paso = Math.min(0.5, le / MALLA_CIMENTACION);
-    const puntos: Vec2[] = [A];
-    if (s1 - s0 > 1e-3) {
-      const n = Math.max(1, Math.ceil((s1 - s0) / paso));
-      for (let j = 0; j <= n; j++) {
-        const s = s0 + ((s1 - s0) * j) / n;
-        if (s > 1e-3 && s < L - 1e-3) puntos.push([A[0] + u[0] * s, A[1] + u[1] * s]);
+    const vid = meterViga(`C-${id}`, `Viga de cimentación ${id} (${v.de}–${v.a})`, pa.desde, A, B, v.b, v.h, v.material, salida(contornoDe.get(v.de)!, A, u), L - salida(contornoDe.get(v.a)!, B, [-u[0], -u[1]]));
+    vigaDe.set(id, vid);
+  }
+  // ZT2: las centradoras de las corridas, del eje del muro al del pilar interior
+  const centradorasFuera: string[] = [];
+  for (const { w, z } of conCorrida) {
+    if (!muros.has(w.id) || z.comun) continue;
+    for (const [pilar, c] of Object.entries(z.centradoras ?? {}).sort(([x], [y]) => (x < y ? -1 : 1))) {
+      const no = (motivo: string) => centradorasFuera.push(`${w.id}–${pilar} (${motivo})`);
+      const P = puntoDe.get(pilar);
+      if (!(typeof c?.b === "number" && c.b > 0 && typeof c.h === "number" && c.h > 0)) no("sin sección: b, h");
+      else if (!P || pilarDe.get(pilar)!.desde !== w.desde) no(`la zapata aislada de ${pilar} no está en el modelo`);
+      else {
+        const x = salidaCentradora(w, P);
+        if (!x || !(x.luz > 1e-6)) {
+          no("no cae frente a ningún tramo del muro");
+          continue;
+        }
+        const u: Vec2 = [(P[0] - x.S[0]) / x.luz, (P[1] - x.S[1]) / x.luz];
+        const v = vuelosDeTramo(z, x.tramo);
+        const s0 = w.espesor / 2 + (x.lado > 0 ? v.derecha! : v.izquierda!);
+        const s1 = x.luz - salida(contornoDe.get(pilar)!, P, [-u[0], -u[1]]);
+        const cruza = cruzada([x.S, P], w.desde, [pilar], [w.id]);
+        if (cruza) no(`pasa por la zapata de ${cruza}`);
+        else if (!(s1 - s0 > 0.05)) no("entre las dos zapatas no queda viga");
+        else centradoras.set(`${w.id}/${pilar}`, meterViga(`C-${w.id}-${pilar}`, `Viga centradora de ${w.id} a ${pilar}`, w.desde, x.S, P, c.b, c.h, z.material, s0, s1));
       }
     }
-    puntos.push(B);
-    const vid = nuevoId(`C-${id}`);
-    vigas.push({ id: vid, nombre: `Viga de cimentación ${id} (${v.de}–${v.a})`, planta: pa.desde, puntos, seccion: sid, cimentacion: { balasto: k } });
-    vigaDe.set(id, vid);
   }
 
   // ─── Los avisos ──────────────────────────────────────────────────────────────────────────────
-  const lista = (xs: string[]) => xs.join(", ");
   const motivos = [
     ...(fuera.sinDimensiones.length ? [`sin dimensiones (B, L, h): ${lista(fuera.sinDimensiones)}`] : []),
     ...(fuera.combinada.length ? [`de pilares de una zapata combinada: ${lista(fuera.combinada)}`] : []),
+    ...(fuera.enMuro.length ? [`de pilares que arrancan en un muro con su zapata corrida (su carga va a ella): ${lista(fuera.enMuro)}`] : []),
     ...(fuera.articulado.length ? [`de pilares con la base articulada: ${lista(fuera.articulado)}`] : []),
     ...(fuera.sinBase.length ? [`de pilares sin base (nacen sobre otra pieza): ${lista(fuera.sinBase)}`] : []),
     ...(fuera.escalonadas.length ? [`en una planta de forjados con diafragma rígido (una zapata escalonada: su losa de cimentación se lo quitaría): ${lista(fuera.escalonadas)}`] : []),
     ...(fuera.solapadas.length ? [`que se pisan o se tocan con otra, a menos de ${Math.round(eps * 100)} cm (no son aisladas): ${lista(fuera.solapadas)}`] : []),
     ...(fuera.tocan.length ? [`que tocan otra pieza que se apoya en su planta (una losa o un forjado, un muro, otro pilar o un apoyo): ${fuera.tocan.map((x) => `${x} (${tocan.get(x)})`).join(", ")}`] : []),
   ];
-  const quedan = [...fuera.sinDimensiones, ...fuera.combinada, ...fuera.articulado, ...fuera.sinBase, ...fuera.escalonadas, ...fuera.solapadas, ...fuera.tocan];
+  const quedan = [...fuera.sinDimensiones, ...fuera.combinada, ...fuera.enMuro, ...fuera.articulado, ...fuera.sinBase, ...fuera.escalonadas, ...fuera.solapadas, ...fuera.tocan];
   if (motivos.length)
     diagnosticos.push({ codigo: "cimentacion-calculo/zapatas-fuera", severidad: "aviso", mensaje: `La cimentación en el cálculo no mete estas zapatas, que siguen fuera del modelo (con su pilar como estaba): ${motivos.join("; ")}.`, ids: quedan });
+  if (combinadasFuera.length)
+    diagnosticos.push({ codigo: "cimentacion-calculo/combinadas-fuera", severidad: "aviso", mensaje: `La cimentación en el cálculo no mete estas zapatas combinadas, que siguen fuera del modelo (con sus pilares como estaban): ${combinadasFuera.join("; ")}.`, ids: combinadasFuera.map((x) => x.split(" ")[0]!) });
+  const mmotivos = [
+    ...(murosFuera.sinDimensiones.length ? [`sin sus vuelos, su canto o su parrilla: ${lista(murosFuera.sinDimensiones)}`] : []),
+    ...(murosFuera.escalonadas.length ? [`en una planta con diafragma rígido (el terreno sujeta la base en horizontal, y un nudo no puede ir en las dos cosas): ${lista(murosFuera.escalonadas)}`] : []),
+    ...(murosFuera.comunArticulada.length ? [`una zapata común bajo un muro con la base articulada: ${lista(murosFuera.comunArticulada)}`] : []),
+    ...(murosFuera.comunAbierta.length ? [`una zapata común bajo un muro que no encierra un recinto: ${lista(murosFuera.comunAbierta)}`] : []),
+    ...(murosFuera.solapadas.length ? [`con algún tramo entero sobre otra zapata, o que se pisa con una losa de cimentación con huecos o cóncava: ${lista(murosFuera.solapadas)}`] : []),
+  ];
+  const mquedan = [...murosFuera.sinDimensiones, ...murosFuera.escalonadas, ...murosFuera.comunArticulada, ...murosFuera.comunAbierta, ...murosFuera.solapadas.map((x) => x.split(" ")[0]!)];
+  if (mmotivos.length)
+    diagnosticos.push({ codigo: "cimentacion-calculo/corridas-fuera", severidad: "aviso", mensaje: `La cimentación en el cálculo no mete las zapatas corridas de estos muros, que siguen con su base como estaba: ${mmotivos.join("; ")}.`, ids: mquedan });
+  if (centradorasFuera.length)
+    diagnosticos.push({ codigo: "cimentacion-calculo/centradoras-fuera", severidad: "aviso", mensaje: `La cimentación en el cálculo no mete estas vigas centradoras de zapatas corridas: ${centradorasFuera.join("; ")}. La zapata del muro va sin ellas: lo que da es la base del muro sobre su terreno excéntrico.`, ids: [...new Set(centradorasFuera.map((x) => x.split("–")[0]!))] });
+  const pisadas = [...enModelo].filter(([, x]) => x.length);
+  if (pisadas.length)
+    diagnosticos.push({ codigo: "cimentacion-calculo/corridas-solapadas", severidad: "aviso", mensaje: `Hay zapatas que se pisan en el cálculo: ${pisadas.map(([w, x]) => `la corrida de ${w} con ${lista(x)}`).join("; ")}. Entran las dos y el terreno común se cuenta una vez (se lo queda la segunda), pero dos zapatas no caben en el mismo sitio: únelas en una sola cimentación.`, ids: pisadas.map(([w]) => w) });
   const vmotivos = [
     ...(vigasFuera.sinSeccion.length ? [`sin sección (b, h): ${lista(vigasFuera.sinSeccion)}`] : []),
-    ...(vigasFuera.sinZapata.length ? [`que no van entre dos zapatas que estén en el modelo, en la misma planta: ${lista(vigasFuera.sinZapata)}`] : []),
+    ...(vigasFuera.sinZapata.length ? [`que no van entre dos zapatas aisladas que estén en el modelo, en la misma planta: ${lista(vigasFuera.sinZapata)}`] : []),
     ...(vigasFuera.cruzan.length ? [`que pasan por otra zapata (pártalas, de pilar a pilar): ${lista(vigasFuera.cruzan)}`] : []),
   ];
   if (vmotivos.length)
     diagnosticos.push({ codigo: "cimentacion-calculo/vigas-fuera", severidad: "aviso", mensaje: `La cimentación en el cálculo no mete estas vigas de cimentación, que siguen fuera del modelo: ${vmotivos.join("; ")}.`, ids: [...vigasFuera.sinSeccion, ...vigasFuera.sinZapata, ...vigasFuera.cruzan.map((x) => x.split(" ")[0]!)] });
-  if (!losas.length) {
-    diagnosticos.push({ codigo: "cimentacion-calculo/nada", severidad: "aviso", mensaje: "La cimentación en el cálculo no tiene ninguna zapata que meter en el modelo (hacen falta zapatas aisladas con sus dimensiones, armado.zapatas): el modelo es el del fichero." });
+  if (!losas.length && !muros.size) {
+    diagnosticos.push({ codigo: "cimentacion-calculo/nada", severidad: "aviso", mensaje: "La cimentación en el cálculo no tiene ninguna zapata que meter en el modelo (hacen falta zapatas con sus dimensiones: armado.zapatas, armado.zapatasCombinadas o armado.zapatasCorridas): el modelo es el del fichero." });
     return { modelo: m, cimentacion: null, diagnosticos };
   }
   // Lo que sigue apoyado sin asentar: junto a zapatas que asientan, se lleva carga (un apoyo rígido entre muelles)
-  const conLosa = new Set((m.losas ?? []).filter((l) => l.cimentacion).map((l) => l.planta));
   const rigidos = [
-    ...(m.pilares ?? []).filter((x) => !pilares.has(x.id) && x.base !== "ninguno" && !conLosa.has(x.desde)).map((x) => x.id),
-    ...(m.muros ?? []).filter((x) => x.base !== "ninguno" && !conLosa.has(x.desde)).map((x) => x.id),
+    ...(m.pilares ?? []).filter((x) => !pilares.has(x.id) && x.base !== "ninguno" && !losaCimentacionPilar(m, x, eps)).map((x) => x.id),
+    ...(m.muros ?? []).filter((x) => !muros.has(x.id) && x.base !== "ninguno" && !losaCimentacionMuro(m, x, eps)).map((x) => x.id),
     ...(m.apoyos ?? []).map((x) => x.id),
+    ...(m.apoyosLineales ?? []).map((x) => x.id),
   ];
   if (rigidos.length)
     diagnosticos.push({
       codigo: "cimentacion-calculo/apoyos-rigidos",
       severidad: "aviso",
-      mensaje: `Con la cimentación en el cálculo, esto sigue apoyado sin asentar: ${lista(rigidos.slice(0, 20))}${rigidos.length > 20 ? ` y ${rigidos.length - 20} más` : ""}. Junto a zapatas que asientan, un apoyo rígido se lleva más carga de la que le toca: mira sus reacciones frente a las de antes, o mete también su cimentación en el cálculo (una losa de cimentación).`,
+      mensaje: `Con la cimentación en el cálculo, esto sigue apoyado sin asentar: ${lista(rigidos.slice(0, 20))}${rigidos.length > 20 ? ` y ${rigidos.length - 20} más` : ""}. Junto a zapatas que asientan, un apoyo rígido se lleva más carga de la que le toca: mira sus reacciones frente a las de antes, o mete también su cimentación en el cálculo (sus zapatas con sus dimensiones, o una losa de cimentación).`,
       ids: rigidos,
     });
   if (sinEmpotramiento.length)
@@ -341,7 +550,11 @@ export function modeloCalculo(p: ProyectoCimentacion, balasto?: number | null): 
   diagnosticos.push({
     codigo: "cimentacion-calculo/hipotesis",
     severidad: "info",
-    mensaje: `La cimentación va en el cálculo, sobre el terreno con un balasto de ${k} kN/m³ (Winkler, lineal): ${losas.length} zapata${losas.length > 1 ? "s" : ""} como losas de cimentación con lo horizontal coartado${vigas.length ? ` y ${vigas.length} viga${vigas.length > 1 ? "s" : ""} de cimentación apoyada${vigas.length > 1 ? "s" : ""} en el terreno por su ancho` : ""}. Sus pilares se apoyan en ellas (sin base). El terreno no se quita donde tracciona: una zapata que despega lo dice su comprobación.`,
+    mensaje: `La cimentación va en el cálculo, sobre el terreno con un balasto de ${k} kN/m³ (Winkler, lineal): ${enumerar([
+      ...(zapataDe.size ? [`${zapataDe.size} zapata${zapataDe.size > 1 ? "s aisladas" : " aislada"}${combinadaDe.size ? ` y ${combinadaDe.size} combinada${combinadaDe.size > 1 ? "s" : ""}` : ""} como losas de cimentación con lo horizontal coartado`] : combinadaDe.size ? [`${combinadaDe.size} zapata${combinadaDe.size > 1 ? "s combinadas" : " combinada"} como losa${combinadaDe.size > 1 ? "s" : ""} de cimentación con lo horizontal coartado`] : []),
+      ...(muros.size ? [`${muros.size === 1 ? "la zapata corrida de" : "las zapatas corridas de"} ${lista([...muros.keys()])}, que asienta${muros.size > 1 ? "n" : ""} y gira${muros.size > 1 ? "n" : ""} con la base de su muro (la excéntrica de una medianera la equilibran el muro y los forjados del modelo, no el reparto uniforme)`] : []),
+      ...(vigas.length ? [`${vigas.length} viga${vigas.length > 1 ? "s" : ""} de cimentación apoyada${vigas.length > 1 ? "s" : ""} en el terreno por su ancho`] : []),
+    ])}. Sus pilares se apoyan en ellas (sin base)${pilaresEnMuro.size ? `, y ${lista([...pilaresEnMuro.keys()])} ${pilaresEnMuro.size > 1 ? "nacen" : "nace"} en su muro` : ""}. El terreno no se quita donde tracciona: una zapata que despega lo dice su comprobación.`,
   });
   const modelo: ModeloFisico = {
     ...m,
@@ -349,10 +562,11 @@ export function modeloCalculo(p: ProyectoCimentacion, balasto?: number | null): 
     secciones,
     pilares: (m.pilares ?? []).map((x) => pilares.get(x.id) ?? x),
     losas: [...(m.losas ?? []), ...losas],
+    ...(muros.size ? { muros: m.muros!.map((x) => muros.get(x.id) ?? x) } : {}),
     ...(vigas.length || m.vigas ? { vigas: [...(m.vigas ?? []), ...vigas] } : {}),
   };
   // La sensatez de los datos se mira en el modelo escrito (`modeloEscrito`)
-  return { modelo: registrarEscrito(modelo, m), cimentacion: { balasto: k, zapatas: zapataDe, vigas: vigaDe, generados }, diagnosticos };
+  return { modelo: registrarEscrito(modelo, m), cimentacion: { balasto: k, zapatas: zapataDe, vigas: vigaDe, muros: enModelo, pilaresEnMuro, combinadas: combinadaDe, pilaresCombinada, centradoras, generados }, diagnosticos };
 }
 
 /** Los avisos del compilador y de la sensatez que son de lo que la cimentación ha metido y no dicen nada al ingeniero (el pp = 0 de las zapatas). */
@@ -362,7 +576,7 @@ export function diagnosticoAjeno(d: Diagnostico, c: CimentacionModelo | null): b
 
 /**
  * Lo del armado que cambia el modelo del cálculo (la opción, y con ella las medidas, la posición y el
- * hormigón de las zapatas, las combinadas y la sección de las vigas de cimentación), como texto: dos
+ * hormigón de las zapatas, las combinadas y las corridas, y la sección de las vigas de cimentación), como texto: dos
  * armados con la misma clave dan el mismo modelo. Sin la opción, "". La app reabre su sesión cuando
  * cambia (el resto del armado no entra en el cálculo).
  */
@@ -374,9 +588,15 @@ export function claveCimentacionCalculo(a: ArmadoProyecto | undefined): string {
   const zapatas = Object.entries(a.zapatas ?? {})
     .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))
     .map(([id, z]) => [id, z?.B, z?.L, z?.h, z?.linderos ?? null, z?.material ?? null]);
-  const combinadas = Object.values(a.zapatasCombinadas ?? {}).map((z) => z?.pilares ?? []);
+  const combinadas = Object.entries(a.zapatasCombinadas ?? {})
+    .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))
+    .map(([id, z]) => [id, z?.pilares ?? [], z?.L, z?.B, z?.h, z?.centro ?? null, z?.lindero ?? null, z?.material ?? null]);
+  // De una corrida, su planta y su canto; que tenga parrilla (sin ella no está entera), no cuál
+  const corridas = Object.entries(a.zapatasCorridas ?? {})
+    .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))
+    .map(([id, z]) => [id, z?.vueloIzquierda, z?.vueloDerecha, z?.lindero ?? null, z?.tramos ?? null, z?.comun ?? null, z?.h, !!z?.inferior, z?.material ?? null, Object.entries(z?.centradoras ?? {}).map(([p, c]) => [p, c?.b, c?.h])]);
   const vigas = Object.entries(a.vigasCimentacion ?? {})
     .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))
     .map(([id, v]) => [id, v?.de, v?.a, v?.b, v?.h, v?.material ?? null]);
-  return JSON.stringify({ o, zapatas, combinadas, vigas });
+  return JSON.stringify({ o, zapatas, combinadas, corridas, vigas });
 }

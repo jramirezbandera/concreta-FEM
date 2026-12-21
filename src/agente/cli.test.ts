@@ -6,6 +6,8 @@
  *   JavaScript (Node y Bun), y el nombre y la descripción no entran en la huella.
  * Además, los códigos de salida y la forma de la salida.
  */
+import { MODELOS_ZT2 } from "../../validacion/zt/modelos.ts";
+import { OBRA_CORRIDA } from "../../validacion/mu/modelosCorrida.ts";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -577,6 +579,21 @@ describe("ZT: fem balastos", () => {
       }
     }
     expect(fem(["validar", ruta]).json.huella).toBe(huella);
+  });
+
+  it("ZT2: con la corrida de un muro y una combinada, en sus listas; y una pieza puede ser un muro o una combinada", () => {
+    const x = MODELOS_ZT2["medianera-combinada"]!();
+    const ruta = escribir(x.modelo, undefined, { obra: OBRA_CORRIDA, armado: x.armado });
+    const r = fem(["balastos", ruta, "--balastos", "20000"]);
+    expect(r.codigo).toBe(0);
+    type V = { enCalculo: boolean; qb: number; modelo: number; cumple: boolean; cambioQb: number | null };
+    const [c] = r.json.zapatasCorridas as { muro: string; empotrados: V; conBalasto: V[] }[];
+    expect([c!.muro, c!.empotrados.enCalculo, c!.conBalasto[0]!.enCalculo]).toEqual(["M", false, true]);
+    expect(c!.conBalasto[0]!.modelo).toBeGreaterThan(0);
+    expect(c!.conBalasto[0]!.cambioQb).toBeCloseTo(c!.conBalasto[0]!.qb / c!.empotrados.qb - 1, 4);
+    const [z] = r.json.zapatasCombinadas as { id: string; empotrados: V; conBalasto: V[] }[];
+    expect([z!.id, z!.empotrados.enCalculo, z!.conBalasto[0]!.enCalculo]).toEqual(["ZC1", false, true]);
+    expect(fem(["balastos", ruta, "M", "--balastos", "20000"]).codigo).toBe(0);
   });
 
   it("un pilar que no existe o un proyecto sin zapatas: error antes de calcular; y no borra los resultados del proyecto ni los de sus variantes", () => {

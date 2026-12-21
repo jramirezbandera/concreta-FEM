@@ -142,9 +142,9 @@ const AYUDA = `fem — Concreta FEM 3D desde la línea de órdenes (docs/fem3d/a
       canto y parrillas, con su posición del proyecto; las aisladas que se pisan con sus pilares alineados, unidas en una combinada):
       lo primero de las tablas con lo que no falla ninguna comprobación; sólo propone:
       con --escribir, lo guarda en armado.* y reescribe el proyecto (deja el de antes en <proyecto>.json.bak)
-  fem balastos <proyecto.json> [pilar…] --balastos 20000,40000 [--recalcular]
-      la cimentación en el cálculo (armado.cimentacionEnCalculo) con cada balasto (kN/m³) frente a los pilares empotrados de siempre:
-      por zapata, qb (la del área equivalente) y la máxima de su comprobación y la mayor de los muelles del modelo, y cuánto cambian; y por viga de
+  fem balastos <proyecto.json> [pilar | combinada | muro…] --balastos 20000,40000 [--recalcular]
+      la cimentación en el cálculo (armado.cimentacionEnCalculo) con cada balasto (kN/m³) frente a los pilares y los muros empotrados de siempre:
+      por zapata (aislada, combinada o corrida de un muro), qb (la del área equivalente) y la máxima de su comprobación y la mayor de los muelles del modelo, y cuánto cambian; y por viga de
       cimentación, si cumple y su aprovechamiento. Sin --balastos, el del proyecto (no hay valor por defecto). No escribe el proyecto: guarda los resultados de cada variante en .fem/, sin borrar los del proyecto
   fem perfil <perfil | serie> [--material S275] [--top N]
       un perfil de acero del catálogo («HEB 200», «SHS 100x5», «CHS 139.7x5», «2UPN 200», «L 80x8») como sección del modelo, lista para
@@ -930,15 +930,20 @@ async function balastosOrden(a: Argumentos, mal: (m: string) => Salida): Promise
   // Las piezas pedidas, antes de calcular nada: pilares (o una combinada o corrida del armado)
   const conocidas = new Set([...(l0.proyecto.modelo.pilares ?? []).map((x) => x.id), ...Object.keys(armado?.zapatasCombinadas ?? {}), ...Object.keys(armado?.zapatasCorridas ?? {})]);
   const noHay = ids.filter((id) => !conocidas.has(id));
-  if (noHay.length) return { codigo: CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos(noHay.map((id) => ({ codigo: "consulta/no-existe", severidad: "error" as const, mensaje: `No hay ningún pilar ${id}: fem balastos compara las zapatas de los pilares.`, ids: [id] }))) } };
+  if (noHay.length) return { codigo: CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos(noHay.map((id) => ({ codigo: "consulta/no-existe", severidad: "error" as const, mensaje: `No hay ningún pilar, zapata combinada ni zapata corrida ${id}: fem balastos compara las zapatas.`, ids: [id] }))) } };
   // Y que haya algo que meter en el cálculo, también antes de calcular
   const prueba = conCalculo(l0.ruta, l0.proyecto, ks[0]!);
-  if (!prueba.cimentacion) return { codigo: CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos([...prueba.avisos.filter((d) => d.severidad !== "info"), { codigo: "cimentacion-calculo/nada", severidad: "error", mensaje: "No hay ninguna zapata que meter en el cálculo (con B, L y h): no hay nada que comparar." }]) } };
+  if (!prueba.cimentacion) return { codigo: CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos([...prueba.avisos.filter((d) => d.severidad !== "info"), { codigo: "cimentacion-calculo/nada", severidad: "error", mensaje: "No hay ninguna zapata que meter en el cálculo (con sus medidas): no hay nada que comparar." }]) } };
   type Fila = { qb: number | null; sigmaMax: number | null; comb: string | null; terreno: boolean | null; cumple: boolean; modelo?: number; enCalculo: boolean };
   // Lo geotécnico de la zapata (la presión, el vuelco y el deslizamiento), aparte de su armado
   const GEOTECNICO = /^(bearing|overturn|sliding)/;
   const variantes: { nombre: string; balasto: number | null }[] = [{ nombre: "empotrados", balasto: null }, ...ks.map((k) => ({ nombre: String(k), balasto: k }))];
   const zapatas = new Map<string, Record<string, Fila>>();
+  // ZT2: las combinadas y las corridas de los muros, con las mismas magnitudes
+  const combinadas = new Map<string, Record<string, Fila>>();
+  const corridas = new Map<string, Record<string, Fila>>();
+  const GEOTECNICO_CORRIDA = /:(presion|vuelco|vuelco-u|vuelco-n|deslizamiento|levantamiento|solido-presion|solido-vuelco)$/;
+  const anotar = (en: Map<string, Record<string, Fila>>, id: string, nombre: string, f: Fila) => en.set(id, { ...en.get(id), [nombre]: f });
   const vigas = new Map<string, Record<string, { cumple: boolean; aprovechamiento: number | null; manda?: string; enCalculo: boolean }>>();
   const diagnosticos: Diagnostico[] = [];
   const t0 = performance.now();
@@ -959,6 +964,15 @@ async function balastosOrden(a: Argumentos, mal: (m: string) => Salida): Promise
       const geo = (z.filas ?? []).filter((f) => GEOTECNICO.test(f.id));
       x[v.nombre] = { qb: z.presion?.qb ?? null, sigmaMax: z.presion?.sigmaMax ?? null, comb: z.presion?.comb ?? null, terreno: geo.length ? geo.every((f) => f.estado !== "fail") : null, cumple: z.cumple, ...(z.terreno ? { modelo: z.terreno.maxima } : {}), enCalculo: !!l.cimentacion?.zapatas.has(z.pilar) };
       zapatas.set(z.pilar, x);
+    }
+    for (const z of rf.valor.combinadas ?? []) {
+      const geo = (z.filas ?? []).filter((f) => GEOTECNICO.test(f.id));
+      anotar(combinadas, z.id, v.nombre, { qb: z.presion?.qb ?? null, sigmaMax: z.presion?.sigmaMax ?? null, comb: z.presion?.comb ?? null, terreno: geo.length ? geo.every((f) => f.estado !== "fail") : null, cumple: z.cumple, ...(z.terreno ? { modelo: z.terreno.maxima } : {}), enCalculo: !!l.cimentacion?.combinadas.has(z.id) });
+    }
+    for (const z of rf.valor.corridas ?? []) {
+      if (z.origen === "sin-zapata") continue;
+      const geo = (z.filas ?? []).filter((f) => GEOTECNICO_CORRIDA.test(f.id) && !f.informativa);
+      anotar(corridas, z.muro, v.nombre, { qb: z.presion?.qb ?? null, sigmaMax: null, comb: z.presion?.comb ?? null, terreno: geo.length ? geo.every((f) => f.estado !== "fail") : null, cumple: z.cumple, ...(z.terreno ? { modelo: z.terreno.maxima } : {}), enCalculo: !!l.cimentacion?.muros.has(z.muro) });
     }
     for (const w of rf.valor.vigas ?? []) {
       const x = vigas.get(w.id) ?? {};
@@ -983,6 +997,9 @@ async function balastosOrden(a: Argumentos, mal: (m: string) => Salida): Promise
       }),
     };
   });
+  // ZT2: las combinadas y las corridas (de éstas, sólo qb: la mayor de sus ventanas y sus esquinas)
+  const comparadas = (de: Map<string, Record<string, Fila>>, clave: string) =>
+    [...de].map(([id, x]) => ({ [clave]: id, ...(x.empotrados ? { empotrados: x.empotrados } : {}), conBalasto: ks.map((k) => ({ balasto: k, ...x[String(k)], cambioQb: cambio(x.empotrados?.qb, x[String(k)]?.qb), ...(clave === "id" ? { cambioMaxima: cambio(x.empotrados?.sigmaMax, x[String(k)]?.sigmaMax) } : {}) })) }));
   const mayor = (que: "cambioQb" | "cambioMaxima", i: number) =>
     filas.reduce<{ pilar: string; cambio: number } | null>((m, f) => {
       const c = f.conBalasto[i]?.[que];
@@ -1002,10 +1019,12 @@ async function balastosOrden(a: Argumentos, mal: (m: string) => Salida): Promise
         conBalasto: ks.map((k, i) => ({ balasto: k, cumplen: [...zapatas.values()].filter((x) => x[String(k)]?.cumple).length, terreno: [...zapatas.values()].filter((x) => x[String(k)]?.terreno).length, mayorCambioQb: mayor("cambioQb", i), mayorCambioMaxima: mayor("cambioMaxima", i) })),
       },
       zapatas: filas,
+      ...(combinadas.size ? { zapatasCombinadas: comparadas(combinadas, "id") } : {}),
+      ...(corridas.size ? { zapatasCorridas: comparadas(corridas, "muro") } : {}),
       ...(vigas.size ? { vigasCimentacion: [...vigas].map(([id, x]) => ({ id, ...(x.empotrados ? { empotrados: x.empotrados } : {}), conBalasto: ks.map((k) => ({ balasto: k, ...x[String(k)] })) })) } : {}),
       segundos: (performance.now() - t0) / 1000,
       ...listaDiagnosticos([
-        { codigo: "balastos/lectura", severidad: "info", mensaje: "Por zapata: «empotrados», con los pilares empotrados y la zapata fuera del modelo (lo de siempre); cada balasto, con las zapatas y las vigas de cimentación en el cálculo. qb, la presión sobre el área equivalente (DB SE-C 4.4, la que se compara con la admisible), y sigmaMax, la máxima de la zapata rígida (kPa, con su peso y sus tierras, en la combinación GEO que manda); «modelo», la mayor de los muelles del modelo (en un nudo, con el peso repartido); «terreno», si cumple lo geotécnico (presión, vuelco y deslizamiento), y «cumple», la zapata entera (con su armado); «cambio», (con balasto / empotrados) − 1. Sin parrilla inferior, la zapata no se comprueba y no tiene presión; con la resultante fuera de la zapata (vuelco), qb y sigmaMax salen null (infinitas) y no hay cambio." },
+        { codigo: "balastos/lectura", severidad: "info", mensaje: "Por zapata: «empotrados», con los pilares empotrados y la zapata fuera del modelo (lo de siempre); cada balasto, con las zapatas (también las combinadas y las corridas de los muros) y las vigas de cimentación en el cálculo. qb, la presión sobre el área equivalente (DB SE-C 4.4, la que se compara con la admisible), y sigmaMax, la máxima de la zapata rígida (kPa, con su peso y sus tierras, en la combinación GEO que manda); «modelo», la mayor de los muelles del modelo (en un nudo, con el peso repartido); «terreno», si cumple lo geotécnico (presión, vuelco y deslizamiento), y «cumple», la zapata entera (con su armado); «cambio», (con balasto / empotrados) − 1. Sin parrilla inferior, la zapata no se comprueba y no tiene presión; con la resultante fuera de la zapata (vuelco), qb y sigmaMax salen null (infinitas) y no hay cambio. De una corrida, qb es la mayor de sus ventanas de 1 m, sus esquinas y sus juntas, sin sigmaMax; una común a todo el muro no da qb: mira «modelo» y «terreno»." },
         ...diagnosticos,
       ]),
     },

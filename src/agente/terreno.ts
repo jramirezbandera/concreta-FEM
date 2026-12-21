@@ -45,7 +45,7 @@ export interface TerrenoLosa {
   /** Distorsión angular máxima entre dos pilares que arrancan en la losa, |Δw|/d (null con menos de dos). */
   distorsion: { v: number; entre: [string, string]; comb: string } | null;
   /**
-   * ZT: la losa es la zapata de un pilar en el cálculo, que va sin peso: su peso y el de sus tierras,
+   * ZT: la losa es la zapata de un pilar en el cálculo (o la combinada de varios: «P2, P3»), que va sin peso: su peso y el de sus tierras,
    * kN/m², lo que hay que sumar a σ para compararla con la admisible (lo pone quien sabe el proyecto).
    */
   zapata?: { pilar: string; peso: number };
@@ -66,7 +66,7 @@ export function pesoZapataCalculo(z: { h?: number; tierras?: number } | undefine
 /** El terreno de una losa de cimentación (o de todas, sin `losa`). */
 export function terreno(q: Consultas, conjunto: ConjuntoCombinaciones, o: { losa?: string } = {}): Respuesta<TerrenoLosa[]> {
   const ids = o.losa ? [o.losa] : Object.keys(q.mapeo.cimentacion ?? {});
-  if (!ids.length) return { valido: false, diagnosticos: [{ codigo: "consulta/sin-terreno", severidad: "error", mensaje: "El modelo no tiene losas de cimentación (con «cimentacion»: { balasto }).", ids: [] }] };
+  if (!ids.length) return { valido: false, diagnosticos: [{ codigo: "consulta/sin-terreno", severidad: "error", mensaje: `El modelo no tiene losas de cimentación (con «cimentacion»: { balasto }).${q.mapeo.terrenoMuros ? ` Las zapatas corridas de ${Object.keys(q.mapeo.terrenoMuros).join(", ")} van en el cálculo como muelles bajo la base del muro: su presión la da su comprobación («fem comprobar --tipo zapatas»).` : ""}`, ids: [] }] };
   const r: TerrenoLosa[] = [];
   const diags: Diagnostico[] = [];
   // Los casos del sismo del programa entre los lógicos: con ellos, la parte estática ± la amplitud

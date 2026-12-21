@@ -130,7 +130,7 @@ export function pilaresConZapata(q: Consultas): string[] {
   // Fase ZT: y los que se apoyan en su zapata, que va en el cálculo
   const cim = cimentacionDe(q);
   if (!cim) return con;
-  const todos = new Set([...con, ...cim.zapatas.keys()]);
+  const todos = new Set([...con, ...cim.zapatas.keys(), ...cim.pilaresCombinada.keys()]);
   return (q.fisico.pilares ?? []).map((p) => p.id).filter((id) => todos.has(id));
 }
 
@@ -182,29 +182,29 @@ export function reaccionZapata(q: Consultas, id: string, losa: string): Respuest
  * arma también con ella (`demandasZapata`). Sin vigas, es lo que devuelve el terreno (`reaccionZapata`).
  */
 export function cargaPilarZapata(q: Consultas, p: Pilar): Respuesta<Float64Array> {
-  const tr = q.pilar(p.id);
-  if (!tr.valido) return tr;
-  const t = tr.valor.find((x) => x.plantaBase === p.desde);
-  if (!t) return { valido: false, diagnosticos: [{ codigo: "comprobacion/zapata-sin-pilar", severidad: "error", mensaje: `El pilar ${p.id} no tiene tramo sobre su zapata.`, ids: [p.id] }] };
-  const E = t.base.esfuerzos;
-  const nb = E.length / 6;
-  const g = ((t.giro ?? 0) * Math.PI) / 180;
-  const [c, s] = [Math.cos(g), Math.sin(g)];
-  // La sección de la base, sobre el pie del pilar (a lo largo del pilar, que es vertical)
-  const dz = t.base.s;
-  const R = new Float64Array(6 * nb);
-  for (let k = 0; k < nb; k++) {
-    const [N, Vy, Vz, T, My, Mz] = [E[6 * k]!, E[6 * k + 1]!, E[6 * k + 2]!, E[6 * k + 3]!, E[6 * k + 4]!, E[6 * k + 5]!];
-    const Fx = -(Vy * s + Vz * c);
-    const Fy = -(-Vy * c + Vz * s);
-    R[6 * k] = Fx;
-    R[6 * k + 1] = Fy;
-    R[6 * k + 2] = -N;
-    R[6 * k + 3] = -(-My * s + Mz * c) - dz * Fy;
-    R[6 * k + 4] = -(My * c + Mz * s) + dz * Fx;
-    R[6 * k + 5] = -T;
-  }
-  return { valido: true, valor: R, diagnosticos: [] };
+  const r = q.cargaPiePilar(p.id);
+  if (!r.valido) return r;
+  if (!r.valor) return { valido: false, diagnosticos: [{ codigo: "comprobacion/zapata-sin-pilar", severidad: "error", mensaje: `El pilar ${p.id} no tiene tramo sobre su zapata.`, ids: [p.id] }] };
+  return { valido: true, valor: r.valor, diagnosticos: [] };
+}
+
+/**
+ * Lo que un pilar da a su cimentación, por caso, como la reacción de su base en `punto`: con su zapata
+ * aislada en el cálculo, lo que el terreno le devuelve (`reaccionZapata`); en una combinada del cálculo
+ * (ZT2), la carga de su pie, que la zapata rígida reparte entre todos; si no, la reacción de su base.
+ */
+export function reaccionBase(q: Consultas, id: string): Respuesta<{ punto: Vec3; resultante: Float64Array }> {
+  const cim = cimentacionDe(q);
+  const losa = cim?.zapatas.get(id);
+  if (losa) return reaccionZapata(q, id, losa);
+  const zc = cim?.pilaresCombinada.get(id);
+  if (!zc) return q.reacciones(id);
+  const t = q.terreno(zc);
+  if (!t.valido) return t;
+  const punto = t.valor.pilares.find((x) => x.id === id)?.punto;
+  if (!punto) return { valido: false, diagnosticos: [{ codigo: "comprobacion/zapata-sin-pilar", severidad: "error", mensaje: `El pilar ${id} no se apoya en su zapata ${zc} del cálculo.`, ids: [id, zc] }] };
+  const r = cargaPilarZapata(q, q.fisico.pilares!.find((x) => x.id === id)!);
+  return r.valido ? { valido: true, valor: { punto, resultante: r.valor }, diagnosticos: [] } : r;
 }
 
 /** La sección del tramo más bajo de un pilar (la planta de su cabeza es la de encima de `desde`). */
@@ -240,7 +240,7 @@ export function demandasZapata(q: Consultas, id: string): Respuesta<DemandasZapa
   if (!p) return { valido: false, diagnosticos: [{ codigo: "consulta/no-existe", severidad: "error", mensaje: `No hay ningún pilar «${id}».`, ids: [id] }] };
   // Fase ZT: con su zapata en el cálculo, lo que le devuelve el terreno
   const losa = cimentacionDe(q)?.zapatas.get(id);
-  const rr = losa ? reaccionZapata(q, id, losa) : q.reacciones(id);
+  const rr = reaccionBase(q, id);
   if (!rr.valido) return rr;
   const seccion = seccionBase(q, p);
   if (!seccion) return { valido: false, diagnosticos: [{ codigo: "comprobacion/sin-seccion", severidad: "error", mensaje: `El tramo más bajo de ${id} no tiene sección.`, ids: [id] }] };

@@ -398,7 +398,7 @@ export function FichaCombinada({ id: idSel }: { id: string }) {
   const dePorObra = obra?.materiales?.zapatas;
   return (
     <div role="region" aria-label={`Zapata combinada ${id}`}>
-      <Cabecera icono={IcZapata} tipo="Zapata combinada" titulo={id} detalle={g ? `En ${g.planta}, bajo ${z.pilares.join(", ")}. No entra en el cálculo: los pilares van empotrados en su base.` : `Sus pilares (${z.pilares.join(", ")}) ya no están alineados o no arrancan en la misma planta: no se comprueba.`} />
+      <Cabecera icono={IcZapata} tipo="Zapata combinada" titulo={id} detalle={g ? `En ${g.planta}, bajo ${z.pilares.join(", ")}. ${balastoCalculo(armado) !== null ? `Con las zapatas en el cálculo (balasto ${fmt(balastoCalculo(armado)!, 0)} kN/m³), entra en él sobre el terreno si tiene L, B y h: cambiar sus medidas pide recalcular.` : "No entra en el cálculo: los pilares van empotrados en su base."}` : `Sus pilares (${z.pilares.join(", ")}) ya no están alineados o no arrancan en la misma planta: no se comprueba.`} />
       <Seccion titulo="Pilares" valor={z.pilares.join(" – ")}>
         <p className="nota">A lo largo, de {primero} a {ultimo}: L va según esa recta y B, a 90°. Para cambiar los pilares, «Separar» y volver a unir.</p>
       </Seccion>

@@ -319,10 +319,14 @@ export interface EstadoSesion {
   /** I3: las vistas guardadas en el proyecto. */
   vistas: VistaGuardada[];
   /** LC2: las losas de cimentación del modelo, con su planta (sin ellas, vacío): Resultados · Losas da su σ del terreno. */
-  /** Las losas de cimentación del cálculo; ZT: con `zapata`, la de la zapata de ese pilar (la cimentación en el cálculo). */
+  /** Las losas de cimentación del cálculo; ZT: con `zapata`, la de la zapata de ese pilar (o de los de una combinada: la cimentación en el cálculo). */
   cimentacion: { losa: string; planta: string; zapata?: string }[];
-  /** ZT: la cimentación en el cálculo, si va (las zapatas y sus vigas, sobre el terreno con este balasto). */
-  cimentacionEnCalculo?: { balasto: number; zapatas: number; vigas: number };
+  /**
+   * ZT: la cimentación en el cálculo, si va (las zapatas y sus vigas, sobre el terreno con este balasto).
+   * `zapatas`, las aisladas; ZT2: las `combinadas` y los `muros` sobre su zapata corrida (sus ids); `vigas`,
+   * también las centradoras de las corridas.
+   */
+  cimentacionEnCalculo?: { balasto: number; zapatas: number; vigas: number; combinadas: string[]; muros: string[] };
 }
 
 export type Apertura = { valido: true; sesion: Sesion } | { valido: false; diagnosticos: Diagnostico[] };
@@ -571,12 +575,13 @@ export class Sesion {
   /** Las losas de cimentación del cálculo (ZT: con las zapatas que van en él, `zapata` su pilar). */
   private losasCimentacion(): EstadoSesion["cimentacion"] {
     const pilarDe = new Map([...(this.cimentacion?.zapatas ?? [])].map(([pilar, losa]) => [losa, pilar]));
+    for (const [z, losa] of this.cimentacion?.combinadas ?? []) pilarDe.set(losa, (this.proyecto.armado?.zapatasCombinadas?.[z]?.pilares ?? [z]).join(", "));
     return (this.calculo.modelo.losas ?? []).filter((l) => l.cimentacion).map((l) => ({ losa: l.id, planta: l.planta, ...(pilarDe.has(l.id) ? { zapata: pilarDe.get(l.id)! } : {}) }));
   }
 
   private cimentacionEstado(): Pick<EstadoSesion, "cimentacionEnCalculo"> {
     const c = this.cimentacion;
-    return c ? { cimentacionEnCalculo: { balasto: c.balasto, zapatas: c.zapatas.size, vigas: c.vigas.size } } : {};
+    return c ? { cimentacionEnCalculo: { balasto: c.balasto, zapatas: c.zapatas.size, vigas: c.vigas.size + c.centradoras.size, combinadas: [...c.combinadas.keys()], muros: [...c.muros.keys()] } } : {};
   }
 
   private ejesEstado(): EstadoSesion["ejes"] {

@@ -1,0 +1,90 @@
+{
+ "zapatas": {
+  "P6": {
+   "B": 2.3,
+   "L": 2.3,
+   "h": 0.5,
+   "inferior": {
+    "x": {
+     "diametro": 16,
+     "separacion": 225
+    },
+    "y": {
+     "diametro": 16,
+     "separacion": 225
+    }
+   }
+  },
+  "P7": {
+   "B": 2.05,
+   "L": 2.05,
+   "h": 0.45,
+   "inferior": {
+    "x": {
+     "diametro": 16,
+     "separacion": 275
+    },
+    "y": {
+     "diametro": 12,
+     "separacion": 150
+    }
+   }
+  }
+ },
+ "zapatasCorridas": {
+  "M1": {
+   "vueloIzquierda": 1.05,
+   "vueloDerecha": 0.65,
+   "tramos": {
+    "1": {
+     "vueloIzquierda": 1.05,
+     "vueloDerecha": 0.65
+    },
+    "2": {
+     "vueloIzquierda": 1,
+     "vueloDerecha": 1.2
+    },
+    "3": {
+     "vueloIzquierda": 1,
+     "vueloDerecha": 1.2
+    },
+    "4": {
+     "vueloIzquierda": 1.05,
+     "vueloDerecha": 0.65
+    }
+   },
+   "h": 0.6,
+   "inferior": {
+    "transversal": {
+     "diametro": 16,
+     "separacion": 225
+    },
+    "longitudinal": {
+     "diametro": 12,
+     "separacion": 200
+    }
+   }
+  },
+  "M2": {
+   "comun": {
+    "vuelo": 1.6
+   },
+   "h": 0.85,
+   "inferior": {
+    "transversal": {
+     "diametro": 20,
+     "separacion": 250
+    },
+    "longitudinal": {
+     "diametro": 20,
+     "separacion": 250
+    }
+   },
+   "superior": {
+    "diametro": 16,
+    "separacion": 275
+   }
+  }
+ },
+ "zapatasCombinadas": {}
+}

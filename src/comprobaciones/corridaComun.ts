@@ -59,7 +59,7 @@ export interface GeometriaComun {
 }
 
 /** null si el muro no encierra nada (menos de tres tramos, o todos en una recta). */
-export function geometriaComun(D: DemandasCorrida, vuelo: number): GeometriaComun | null {
+export function geometriaComun(D: { tramos: readonly { A: readonly [number, number]; u: readonly [number, number]; largo: number }[]; espesor: number }, vuelo: number): GeometriaComun | null {
   const t0 = D.tramos[0];
   if (!t0 || D.tramos.length < 3) return null;
   const u: [number, number] = [t0.u[0], t0.u[1]];

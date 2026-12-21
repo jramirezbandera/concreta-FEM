@@ -27,8 +27,7 @@ import type { ZapataCorrida } from "./armadoCorridas.ts";
 import type { ArmadoMuro } from "./armadoMuros.ts";
 import { comprobarVigaCimentacion, proponerVigaCimentacion, vigaCompleta, type AxilAtado, type ComprobacionVigaCimentacion, type DemandasVigaCimentacion, type FilaAtado } from "./vigasAtado.ts";
 import { cimentacionDe } from "./enCalculo.ts";
-import { demandasTramoViga } from "./demandas/vigas.ts";
-import type { EsfuerzoCentradora } from "./comprobar/zapatas.ts";
+import { presionLosa, vigaDelModelo, type PresionTerreno } from "./terrenoEnCalculo.ts";
 
 /** El hormigón de una zapata sin el suyo ni el de la obra: el menor del armado (CE). */
 export const FCK_ZAPATA = 25;
@@ -88,7 +87,7 @@ export interface ZapataComprobada {
    * GEO, con el peso de la zapata y de sus tierras repartido (kPa): la mayor de un nudo (`maxima`), la
    * media de su combinación (`media`) y la menor (`minima`; negativa, tira: el modelo no la quita).
    */
-  terreno?: { losa: string; balasto: number; maxima: number; media: number; minima: number; comb: string };
+  terreno?: PresionTerreno & { losa: string };
 }
 
 /** CO5-j: una viga de cimentación (centradora o de atado) comprobada. */
@@ -144,6 +143,8 @@ export interface CombinadaComprobada {
   fallan: number;
   pendientes: { motivo: string; comb?: string }[];
   presion?: ComprobacionCombinada["presion"];
+  /** Fase ZT2: con la cimentación en el cálculo, la presión de los muelles de su losa (como la de la aislada). */
+  terreno?: PresionTerreno & { losa: string };
   rigida?: boolean;
   filas?: FilaResumenZapata[];
   probados?: number;
@@ -432,7 +433,7 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
     hechos.set(id, { D: dz.valor, ...(zapata ? { zapata: conSus(zapata)! } : {}), c, casos: completa(zapata) && zapata.centradoras?.length ? descargasPorCaso(D, zapata, d, otros) : null });
     zapata = conSus(zapata);
     // Fase ZT: la presión de los muelles del modelo, como información
-    const terrenoModelo = D.losa && completa(zapata) ? presionModelo(q, D, zapata, d) : undefined;
+    const terrenoModelo = D.losa && completa(zapata) ? presionLosa(q, D.losa, zapata.h, d) : undefined;
     if (!pedido) continue;
     resumen.llamadas += c.llamadas;
     const m = manda(c);
@@ -546,6 +547,8 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
     if (nueva) quitar(previa.pilares);
     resumen.llamadas += c.llamadas;
     const m = manda(c);
+    const losaZC = cim?.combinadas.get(id);
+    const terrenoZC = losaZC && combinadaCompleta(zapata) ? presionLosa(q, losaZC, zapata.h, d) : undefined;
     const contorno = combinadaCompleta(zapata) ? contornoCombinada(D.valor.eje, c.centro, zapata.L, zapata.B) : undefined;
     if (contorno) contornos.push({ pilar: id, c: contorno });
     combinadas.push({
@@ -560,6 +563,7 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
       fallan: c.filas.filter((f) => f.estado === "fail").length,
       pendientes: c.pendientes,
       ...(c.presion ? { presion: c.presion } : {}),
+      ...(terrenoZC ? { terreno: terrenoZC } : {}),
       rigida: c.rigida,
       ...(op.filas ? { filas: c.filas.map(fila) } : {}),
       ...(probados !== undefined ? { probados } : {}),
@@ -886,62 +890,4 @@ export function armadoPropuestoZapatasCorridas(c: ComprobacionZapatas, previo: R
 function sinCentradoras(z: Zapata): Zapata {
   const { centradoras: _, ...resto } = z;
   return resto;
-}
-
-/** El peso del hormigón de la zapata, kN/m³ (el del módulo de zapatas). */
-const PESO_HORMIGON_ZAPATA = 25;
-
-/**
- * Fase ZT: la presión de los muelles de la zapata del modelo en las combinaciones de GEO (acciones
- * características), con el peso de la zapata y de sus tierras repartido: la mayor de un nudo, la
- * media y la menor, kPa. Con el sismo del programa, cada nudo con su amplitud por los dos lados.
- */
-function presionModelo(q: Consultas, D: DemandasZapata, z: Zapata & { h: number }, d: { pesoEspecifico: number; tierras: number }): ZapataComprobada["terreno"] {
-  const t = q.terreno(D.losa!);
-  const combs = q.combinaciones({ situaciones: SITUACIONES_GEO_ZT });
-  if (!t.valido || !combs.valido || !combs.valor.length) return undefined;
-  const T = t.valor;
-  const n = T.nudos.length;
-  const area = T.areas.reduce((a, b) => a + b, 0);
-  if (!(area > 0)) return undefined;
-  const g = PESO_HORMIGON_ZAPATA * z.h + d.pesoEspecifico * d.tierras;
-  const r = { losa: D.losa!, balasto: T.balasto, maxima: -Infinity, media: 0, minima: Infinity, comb: "" };
-  for (const cb of combs.valor) {
-    const [S, A] = q.sup.esLineal(cb.factores) ? [q.combinar(T.uz, n, cb.factores), new Float64Array(n)] : ((x) => [x.estatica, x.sismo])(q.sup.partir(T.uz, n, cb.factores));
-    let [mx, mn, suma] = [-Infinity, Infinity, 0];
-    for (let i = 0; i < n; i++) {
-      const s = T.balasto * -S[i]!;
-      const a = T.balasto * Math.abs(A[i]!);
-      mx = Math.max(mx, s + a);
-      mn = Math.min(mn, s - a);
-      suma += s * T.areas[i]!;
-    }
-    if (mx + g > r.maxima) Object.assign(r, { maxima: mx + g, media: suma / area + g, comb: cb.id });
-    r.minima = Math.min(r.minima, mn + g);
-  }
-  return r;
-}
-const SITUACIONES_GEO_ZT = ["GEO", "GEO-SIS"] as const;
-
-/**
- * Fase ZT: las demandas de una viga de cimentación que va en el cálculo (la viga `vm` del modelo, que
- * va del pilar `de` de su entrada del armado al `a`; `invertida`, si la comprobación la recorre al
- * revés): su vano entre las caras de las zapatas y, con sismo, la mayor flexión sísmica de cada cara.
- */
-function vigaDelModelo(q: Consultas, vm: string, invertida: boolean, luz: number, caraDe: number, caraA: number): Pick<DemandasVigaCimentacion, "modelo" | "flexionSismo"> | { motivo: string } {
-  const [a, b] = invertida ? [caraA, luz - caraDe] : [caraDe, luz - caraA];
-  if (!(b - a > 0.05)) return { motivo: "entre las dos zapatas no queda viga (se tocan o se pisan)" };
-  const r = demandasTramoViga(q, vm, a, b);
-  if (!r.valido) return { motivo: `no se leen sus esfuerzos del modelo (${r.diagnosticos.map((x) => x.mensaje).join("; ")})` };
-  const modelo = r.valor.vanos[0];
-  if (!modelo) return { motivo: "no se leen sus esfuerzos del modelo: entre las caras de las zapatas no tiene tramo flexible" };
-  // Con sismo, sus momentos sísmicos (van con el axil de atado)
-  const rs = demandasTramoViga(q, vm, a, b, ["ELU-SIS"]);
-  const zs = rs.valido ? (rs.valor.vanos[0]?.zonas ?? []) : [];
-  let [superior, inferior]: (EsfuerzoCentradora | undefined)[] = [undefined, undefined];
-  for (const z of zs) {
-    if (z.negativo.valor < 0 && -z.negativo.valor > (superior?.Md ?? 0)) superior = { Md: -z.negativo.valor, Vd: Math.abs(z.negativo.esfuerzos[2] ?? 0), comb: z.negativo.comb };
-    if (z.positivo.valor > 0 && z.positivo.valor > (inferior?.Md ?? 0)) inferior = { Md: z.positivo.valor, Vd: Math.abs(z.positivo.esfuerzos[2] ?? 0), comb: z.positivo.comb };
-  }
-  return { modelo, ...(superior || inferior ? { flexionSismo: { ...(superior ? { superior } : {}), ...(inferior ? { inferior } : {}) } } : {}) };
 }

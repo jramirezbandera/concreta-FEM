@@ -38,7 +38,7 @@ import type { ZapataCorrida } from "../comprobaciones/armadoCorridas.ts";
 import { alzadoMuro } from "../editor/muros.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import { completa } from "../comprobaciones/comprobar/zapatas.ts";
-import { demandasZapata } from "../comprobaciones/demandas/zapatas.ts";
+import { demandasZapata, pilaresConZapata } from "../comprobaciones/demandas/zapatas.ts";
 import type { Lindero, VigaCimentacion, Zapata, ZapataCombinada } from "../comprobaciones/armado.ts";
 import { idCombinada } from "../editor/combinadas.ts";
 import { ejeCombinada } from "../comprobaciones/combinadas.ts";
@@ -95,6 +95,18 @@ function obraDeDatos(datos: DatosArmado | undefined, o: ObraZapatas): ObraProyec
 
 /** Los datos de la obra de los que depende lo comprobado de un tipo, en texto (la clave de la caché). */
 const obraClaveDe = (datos: DatosArmado | undefined, o: ObraZapatas, tipo: TipoComprobacion) => (tipo === "zapatas" ? JSON.stringify([datos ?? null, o]) : JSON.stringify(datos ?? null));
+/** ZT y ZT2: la zapata va en el cálculo, sobre el terreno: la presión de sus muelles. */
+function datosTerreno(t: { balasto: number; maxima: number; media: number; minima: number; comb: string } | undefined, donde: string): DatoFicha[] {
+  if (!t) return [];
+  return [
+    { nombre: "En el cálculo", valor: `sobre el terreno, balasto ${numeroFijo(t.balasto, 0)} kN/m³ (${donde})` },
+    { nombre: "Presión del cálculo, máxima", valor: t.maxima, unidad: "kPa" },
+    { nombre: "Presión del cálculo, media", valor: t.media, unidad: "kPa" },
+    { nombre: "Presión del cálculo, mínima", valor: t.minima, unidad: "kPa" },
+    { nombre: "Combinación del cálculo", valor: t.comb },
+  ];
+}
+
 const obraClave = (s: Sesion, tipo: TipoComprobacion) => obraClaveDe(s.datosArmado, obraZapatasDe(s), tipo);
 
 /** Lo de la obra con lo que se comprueban las zapatas, de un proyecto (`obra.terreno` y `obra.materiales.zapatas`). */
@@ -308,11 +320,11 @@ function piezasDe(q: Consultas, tipo: TipoComprobacion): string[] {
   // ZT: y los que se apoyan en su zapata, que va en el cálculo; MU5: y los muros con base, por su zapata corrida
   if (tipo === "zapatas") {
     const conReaccion = q.objetosReaccion().filter((o) => o.tipo === "pilar").map((o) => o.id);
-    const enCalculo = cimentacionDe(q)?.zapatas;
     const muros = murosConCorrida(q);
-    if (!enCalculo) return [...conReaccion, ...muros];
+    if (!cimentacionDe(q)) return [...conReaccion, ...muros];
+    // Las mismas que comprueba `fem comprobar`: las aisladas y, ZT2, las de los pilares de una combinada
     const ya = new Set(conReaccion);
-    return [...conReaccion, ...(f.pilares ?? []).map((x) => x.id).filter((id) => !ya.has(id) && enCalculo.has(id)), ...muros];
+    return [...conReaccion, ...pilaresConZapata(q).filter((id) => !ya.has(id)), ...muros];
   }
   return (f.pilares ?? []).map((x) => x.id);
 }
@@ -452,6 +464,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
         d.push({ nombre: "Tensión admisible", valor: c.presion.tensionAdmisible, unidad: "kPa" });
         d.push({ nombre: "Combinación de la presión", valor: `${c.presion.comb} (tramo ${c.presion.tramo}, a ${numeroFijo(c.presion.desde, 2)} m)` });
       }
+      d.push(...datosTerreno(c.terreno, `muelles bajo la base del muro ${c.muro}`));
       if (c.rigida !== undefined) d.push({ nombre: "Comportamiento", valor: c.rigida ? "rígida (vuelos ≤ 2h)" : "flexible (algún vuelo > 2h)" });
       for (const t of c.tramos ?? []) d.push({ nombre: `Tramo ${t.tramo}`, valor: `${numeroFijo(t.largo, 2)} m · B ${numeroFijo(t.B, 2)} m (izq. ${numeroFijo(t.vueloIzquierda, 2)} + der. ${numeroFijo(t.vueloDerecha, 2)}) · ${t.modo === "lineal" ? "presión lineal" : t.modo === "uniforme" ? "presión uniforme y el par al muro" : "con centradoras"}` });
       if (c.comun) d.push({ nombre: "Zapata común", valor: `${numeroFijo(c.comun.Lu, 2)} × ${numeroFijo(c.comun.Ln, 2)} m, vuelo ${numeroFijo(c.comun.vuelo, 2)} m` });
@@ -491,6 +504,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
         d.push({ nombre: "Tensión admisible", valor: c.presion.tensionAdmisible, unidad: "kPa" });
         d.push({ nombre: "Combinación de la presión", valor: c.presion.comb });
       }
+      d.push(...datosTerreno(c.terreno, `losa ${c.terreno?.losa}`));
       if (c.rigida !== undefined) d.push({ nombre: "Comportamiento", valor: c.rigida ? "rígida (vuelos ≤ 2h)" : "flexible (algún vuelo > 2h)" });
       const pil: { pilar: string; s: number; t: number; ax: number; ay: number }[] = [];
       let angulo = 0;
@@ -552,14 +566,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
         d.push({ nombre: "Apoyada", valor: `${Math.round(z.presion.fraccionApoyada * 100)} %` });
         d.push({ nombre: "Combinación de la presión", valor: z.presion.comb });
       }
-      // ZT: la zapata va en el cálculo, sobre el terreno: la presión de sus muelles
-      if (z.terreno) {
-        d.push({ nombre: "En el cálculo", valor: `sobre el terreno, balasto ${numeroFijo(z.terreno.balasto, 0)} kN/m³ (losa ${z.terreno.losa})` });
-        d.push({ nombre: "Presión del cálculo, máxima", valor: z.terreno.maxima, unidad: "kPa" });
-        d.push({ nombre: "Presión del cálculo, media", valor: z.terreno.media, unidad: "kPa" });
-        d.push({ nombre: "Presión del cálculo, mínima", valor: z.terreno.minima, unidad: "kPa" });
-        d.push({ nombre: "Combinación del cálculo", valor: z.terreno.comb });
-      }
+      d.push(...datosTerreno(z.terreno, `losa ${z.terreno?.losa}`));
       if (z.rigida !== undefined) d.push({ nombre: "Comportamiento", valor: z.rigida ? "rígida (vuelo ≤ 2h)" : "flexible (vuelo > 2h)" });
       for (const c of z.centradoras) d.push({ nombre: `Viga centradora a ${c.pilar}`, valor: [`según ${c.direccion}`, `luz ${numeroFijo(c.luz, 2)} m`, c.Vd !== undefined ? `Vd ${numeroFijo(c.Vd, 1)} kN` : "", c.Md !== undefined ? `Md ${numeroFijo(c.Md, 1)} kN·m` : ""].filter(Boolean).join(" · ") });
       const zz = z.zapata;

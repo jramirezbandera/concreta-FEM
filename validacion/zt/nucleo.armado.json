@@ -1,0 +1,220 @@
+{
+ "zapatas": {
+  "P0-0": {
+   "B": 1.35,
+   "L": 1.35,
+   "h": 0.4,
+   "inferior": {
+    "x": {
+     "diametro": 12,
+     "separacion": 175
+    },
+    "y": {
+     "diametro": 12,
+     "separacion": 175
+    }
+   }
+  },
+  "P0-10": {
+   "B": 1.45,
+   "L": 1.45,
+   "h": 0.4,
+   "inferior": {
+    "x": {
+     "diametro": 12,
+     "separacion": 175
+    },
+    "y": {
+     "diametro": 12,
+     "separacion": 175
+    }
+   }
+  },
+  "P0-15": {
+   "B": 1.35,
+   "L": 1.35,
+   "h": 0.4,
+   "inferior": {
+    "x": {
+     "diametro": 12,
+     "separacion": 175
+    },
+    "y": {
+     "diametro": 12,
+     "separacion": 175
+    }
+   }
+  },
+  "P0-5": {
+   "B": 1.45,
+   "L": 1.45,
+   "h": 0.4,
+   "inferior": {
+    "x": {
+     "diametro": 12,
+     "separacion": 175
+    },
+    "y": {
+     "diametro": 12,
+     "separacion": 175
+    }
+   }
+  },
+  "P12-0": {
+   "B": 1.35,
+   "L": 1.35,
+   "h": 0.4,
+   "inferior": {
+    "x": {
+     "diametro": 12,
+     "separacion": 175
+    },
+    "y": {
+     "diametro": 12,
+     "separacion": 175
+    }
+   }
+  },
+  "P12-15": {
+   "B": 1.35,
+   "L": 1.35,
+   "h": 0.4,
+   "inferior": {
+    "x": {
+     "diametro": 12,
+     "separacion": 175
+    },
+    "y": {
+     "diametro": 12,
+     "separacion": 175
+    }
+   }
+  },
+  "P18-0": {
+   "B": 1.35,
+   "L": 1.35,
+   "h": 0.4,
+   "inferior": {
+    "x": {
+     "diametro": 12,
+     "separacion": 175
+    },
+    "y": {
+     "diametro": 12,
+     "separacion": 175
+    }
+   }
+  },
+  "P18-10": {
+   "B": 1.45,
+   "L": 1.45,
+   "h": 0.4,
+   "inferior": {
+    "x": {
+     "diametro": 12,
+     "separacion": 175
+    },
+    "y": {
+     "diametro": 12,
+     "separacion": 175
+    }
+   }
+  },
+  "P18-15": {
+   "B": 1.35,
+   "L": 1.35,
+   "h": 0.4,
+   "inferior": {
+    "x": {
+     "diametro": 12,
+     "separacion": 175
+    },
+    "y": {
+     "diametro": 12,
+     "separacion": 175
+    }
+   }
+  },
+  "P18-5": {
+   "B": 1.45,
+   "L": 1.45,
+   "h": 0.4,
+   "inferior": {
+    "x": {
+     "diametro": 12,
+     "separacion": 175
+    },
+    "y": {
+     "diametro": 12,
+     "separacion": 175
+    }
+   }
+  },
+  "P6-0": {
+   "B": 1.35,
+   "L": 1.35,
+   "h": 0.4,
+   "inferior": {
+    "x": {
+     "diametro": 12,
+     "separacion": 175
+    },
+    "y": {
+     "diametro": 12,
+     "separacion": 175
+    }
+   }
+  },
+  "P6-15": {
+   "B": 1.35,
+   "L": 1.35,
+   "h": 0.4,
+   "inferior": {
+    "x": {
+     "diametro": 12,
+     "separacion": 175
+    },
+    "y": {
+     "diametro": 12,
+     "separacion": 175
+    }
+   }
+  }
+ },
+ "zapatasCorridas": {
+  "NUCLEO": {
+   "vueloIzquierda": 0.75,
+   "vueloDerecha": 0.4,
+   "tramos": {
+    "1": {
+     "vueloIzquierda": 0.75,
+     "vueloDerecha": 0.4
+    },
+    "2": {
+     "vueloIzquierda": 0.7,
+     "vueloDerecha": 0.55
+    },
+    "3": {
+     "vueloIzquierda": 0.7,
+     "vueloDerecha": 0.55
+    },
+    "4": {
+     "vueloIzquierda": 0.7,
+     "vueloDerecha": 0.55
+    }
+   },
+   "h": 0.4,
+   "inferior": {
+    "transversal": {
+     "diametro": 12,
+     "separacion": 175
+    },
+    "longitudinal": {
+     "diametro": 12,
+     "separacion": 300
+    }
+   }
+  }
+ },
+ "zapatasCombinadas": {}
+}

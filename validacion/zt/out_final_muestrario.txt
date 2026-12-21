@@ -1,0 +1,14 @@
+muestrario: con la base empotrada y con la cimentación en el cálculo, k = 15000 y 45000 kN/m³
+ecuaciones                       26836                               27961                               28009                           
+primer periodo, s                0.306                               0.327                               0.313                           
+M1: N de G + Q, kN                5957                                5556                                5546                           
+M1: qb, kPa                      173.5                               177.4                               149.2                           
+M1: aprovechamiento               0.87  T4-T1:presion                 0.89  T1-T2:presion                 0.75  T1-T2:presion            
+M2: N de G + Q, kN                 811                                1781                                1597                           
+M2: qb, kPa                          —                                   —                                   —                           
+M2: aprovechamiento               1.00  comun:vuelco-n                1.27 NO comun:deslizamiento         1.11 NO comun:deslizamiento    
+P6: N de G + Q, kN                 978                                 643                                 810                           
+P6: qb, kPa                      199.9                               139.3                               169.5                           
+P7: N de G + Q, kN                 772                                 374                                 494                           
+P7: qb, kPa                      197.6                               106.7                               134.1                           
+Avisos: cimentacion-calculo/corridas-solapadas: M2, M1 · cimentacion-calculo/apoyos-rigidos: AL1

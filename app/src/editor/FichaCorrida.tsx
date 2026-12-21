@@ -10,6 +10,7 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { textoBarrasZapata } from "../../../src/comprobaciones/armado.ts";
 import type { RepartoCorrida } from "../../../src/comprobaciones/armadoCorridas.ts";
+import { balastoCalculo } from "../../../src/agente/cimentacionCalculo.ts";
 import type { CaraMuro } from "../../../src/comprobaciones/armadoMuros.ts";
 import { corridaCambiada, leerIdZapataCorrida, motivoSinCorrida, operacionCorridas, textoZapataCorrida, type ZapataCorrida } from "../../../src/editor/zapatasCorridas.ts";
 import { IcZapata } from "../armazon/iconos.tsx";
@@ -44,7 +45,7 @@ export function FichaCorrida({ id: idSel }: { id: string }) {
   const tierras = typeof z.tierras === "number" ? z.tierras : undefined;
   return (
     <div role="region" aria-label={`Zapata corrida de ${muro}`}>
-      <Cabecera icono={IcZapata} tipo="Zapata corrida" titulo={muro} detalle={motivo ? `${motivo} No se comprueba.` : `En ${w.desde}, bajo el muro ${muro} (${fmt(w.espesor * 100, 0)} cm). No entra en el cálculo: el muro va empotrado en su base.`} />
+      <Cabecera icono={IcZapata} tipo="Zapata corrida" titulo={muro} detalle={motivo ? `${motivo} No se comprueba.` : `En ${w.desde}, bajo el muro ${muro} (${fmt(w.espesor * 100, 0)} cm). ${balastoCalculo(armado) !== null ? `Con las zapatas en el cálculo (balasto ${fmt(balastoCalculo(armado)!, 0)} kN/m³), entra en él sobre el terreno si tiene sus vuelos, su canto y su parrilla: cambiar sus medidas pide recalcular. El reparto del par no actúa: lo equilibra el modelo.` : "No entra en el cálculo: el muro va empotrado en su base."}`} />
       <Seccion titulo="Posición" valor={lindero === "ninguno" ? "centrada" : `lindero a la ${lindero}`}>
         <div className="py-1">
           <Segmentado

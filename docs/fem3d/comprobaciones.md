@@ -1598,6 +1598,120 @@ De la quinta auditoría (`auditoria-5.md` §13, hallazgos F19, F14, F15, F27 y F
 - **Los muros (F27, F29):** la horizontal mínima de un muro de más de 50 cm, con 50 cm; y las horquillas de §9.6.4(2) (`armado.muros.<id>.horquillas`, 4 por m²) cuando alguna barra pasa de Ø16 o tiene un recubrimiento de no más de 2Ø; sin ellas, pendiente. `fem armar` las propone.
 - Las zapatas que manda el sismo bajan (en el cine, −17 % de hormigón); el par vertical es pequeño y sólo manda en dos zapatas del cine, por 0,02.
 
+### 8.49 ZT2, las zapatas corridas y las combinadas en el cálculo (2026-12-21)
+
+Pedido por el usuario: con `armado.cimentacionEnCalculo` (§8.43) los muros siguen empotrados mientras las zapatas aisladas asientan, y eso distorsiona el modelo.
+
+#### El plan
+
+**Qué hacía cada caso con la opción activada, antes de ZT2:**
+
+| Cimentación | Antes | ¿Se avisaba? |
+|---|---|---|
+| Zapata aislada con medidas, y vigas entre dos de ellas | En el terreno | — |
+| Zapata corrida de un muro, también la común de un núcleo, y los pilares que arrancan en el muro | Muro y pilares, empotrados | Sí, en `apoyos-rigidos` |
+| Zapata combinada | Sus pilares, empotrados | Sí |
+| Centradoras de una corrida | Fuera del modelo | No |
+| Aislada que se pisa con otra, que toca un muro u otra pieza, escalonada, sin medidas o con la base articulada | Fuera, con su pilar como estaba | Sí |
+| Apoyos lineales | Rígidos | **No:** `apoyos-rigidos` no los nombra |
+| Pilar o muro con base en una planta con una losa de cimentación, fuera de ella | Rígido | **No** |
+| Un proyecto sólo con muros y corridas | La opción no hace nada (`cimentacion-calculo/nada`) | Sí |
+
+**Lo que distorsiona** (`validacion/zt/medir.ts`; axil en la base con G + Q característicos, kN; cimentación, la que propone `fem armar`). «Todo» pone también los muros en el terreno, con un prototipo sobre el modelo analítico:
+
+| | Empotrado | Hoy, k = 15 000 | Todo, k = 15 000 | Hoy, k = 45 000 | Todo, k = 45 000 |
+|---|---|---|---|---|---|
+| Muestrario, P6 | 978 | 476 | 638 | 730 | 808 |
+| Muestrario, P7 | 772 | 213 | 355 | 398 | 484 |
+| Muestrario, M1 (sótano) | 5957 | 6548 | 6026 | 6277 | 5945 |
+| Muestrario, M2 (núcleo) | 811 | 1284 | 1397 | 1115 | 1244 |
+| Núcleo, muro | 1461 | 1808 | 1631 | 1612 | 1546 |
+| Núcleo, P0-5 | 193 | 153 | 171 | 175 | 182 |
+| Núcleo, primer periodo, s | 0,052 | 0,057 | 0,154 | 0,057 | 0,110 |
+
+Con los muros empotrados, los pilares se descargan de más: P7 pierde el 72 % de su axil, y con todo en el terreno, el 54 %. El periodo del núcleo se triplica al dejar que su zapata gire, así que el sismo del programa también cambia. En esta medida el solape de la común de M2 con la corrida de M1 cuenta el terreno dos veces (ZT2-e lo quita).
+
+**Cómo se pensaba meter cada una:**
+
+- **La corrida, como muelles en los nudos de la base del muro,** no como losa. En cada nudo, una matriz 6×6 con la integral de su franja de zapata: asiento, giro y la excentricidad que los une. La sección es rígida en su ancho. No añade malla: el núcleo pasa de 8 613 a 8 809 ecuaciones. Los trozos son los de `plantaCorrida`, unidos a inglete y cortados en las juntas (§14 y §15 de `muros.md`), y cada m² de terreno se cuenta una vez.
+- **Por qué no una losa** (`validacion/zt/comparar.ts`): en el núcleo da el mismo reparto (1 631 kN en el muro y 171 en P0-5) y converge ya con n = 4, pero la medianera no compila, porque el borde de la zapata corre dentro del espesor del muro (C3-b).
+- **Diferencia abierta entre las dos:** el momento medio de la base de un tramo del núcleo. Con muelles, −0,2…−7,3 kN·m/m; con la losa, −0,9…−2,9. Los muelles concentran en el nudo de la esquina lo que la losa reparte (69 kN·m/m en un nudo). Cerrada al construirlo (ZT2-1, abajo).
+- **La combinada, como una losa de cimentación,** igual que las aisladas: es un rectángulo con los pilares dentro.
+
+**Decisiones del ingeniero, tomadas el 2026-12-21, todas como se recomendaban:**
+
+- **ZT2-a, la base articulada escrita en el modelo** (MU4-i; el sótano del muestrario la lleva). Recomendado: **respetarla.** El muro asienta con su zapata, pero no le da momento. La alternativa es unirlo a la zapata con la opción activada: los axiles de los pilares cambian un 2 % o menos y la base del sótano toma 17 kN·m/m de media.
+- **ZT2-b, la medianera.** Recomendado: **que la equilibre el modelo,** y que `reparto` no actúe con la opción activada. La presión es la lineal del terreno y el par va al muro y al forjado, con sus esfuerzos ya en el cálculo. Con 0,30 m de vuelo sale M = 8,25 kN·m/m (k = 15 000), casi el reparto uniforme de hoy (N·e = 8,45). Con 1,10 m, 28,4 o 23,8 según el balasto (15 000 o 45 000), frente a 32,4.
+- **ZT2-c, las centradoras de una corrida.** Recomendado: **vigas del modelo,** del eje del muro al pilar interior, apoyadas en el terreno por su ancho, como las de las aisladas.
+- **ZT2-d, la zapata común de un núcleo.** Recomendado: **un sólido rígido sobre el terreno,** que es como ya se comprueba (§11.13 de `muros.md`). Como losa mallada chocaría en el muestrario con el muro del sótano, que la cruza.
+- **ZT2-e, dos zapatas de muros que se pisan** (la común de M2 y la corrida de M1). Recomendado: **que entren las dos, con el terreno del solape contado una vez y un aviso.** La alternativa es dejarlas fuera, y entonces los dos muros siguen rígidos.
+- **ZT2-f, la comprobación.** Recomendado: **como ZT.** El terreno, con lo que devuelven los muelles; el hormigón, con eso y además con el axil entero del muro o del pilar.
+
+**Sin decisión nueva:** lo horizontal, coartado (como ZT); el cálculo, lineal, y el despegue se avisa; las corridas en una planta con diafragma rígido, fuera, con su aviso; y los dos avisos que hoy faltan en la tabla.
+
+#### Lo hecho
+
+**El modelo físico** (`src/compilador/fisico.ts`): `Muro.cimentacion` = `{ balasto, piezas, seccion?, rigida? }`. `piezas` son los polígonos convexos de la planta de la zapata, cada uno con su tramo. No la escribe el usuario: la pone `modeloCalculo` desde `armado.zapatasCorridas`.
+
+**El terreno** (`src/compilador/terrenoMuros.ts`):
+
+- En cada nudo de la base, un muelle de 6×6 con K = k∫φ·v·vᵀ dA, siendo v = [1, dy, −dx] y φ el reparto lineal entre los nudos. El asiento y el giro a través del muro salen exactos; el giro a lo largo va concentrado (h²/6, que baja con la malla).
+- Con la base articulada, el giro de la zapata se condensa en cada nudo: la zapata asienta con el muro y gira libre debajo de él.
+- La común, un enlace rígido de toda la base con un solo muelle.
+- Lo horizontal, coartado.
+
+**La zapata a lo largo** (`cimentacionMuro.seccion`, `barrasZapata` en `src/compilador/cimentacion.ts`): una barra de su sección bruta entre los nudos de la base, también por debajo de las puertas. Lleva la excentricidad por torsión hasta las esquinas. Sin ella, la corrida del núcleo no repartía como la losa (ZT2-1).
+
+**`modeloCalculo`** (`src/agente/cimentacionCalculo.ts`):
+
+- Las corridas, con su planta unida a inglete y cortada en las juntas (`src/comprobaciones/corridasEnCalculo.ts`). Los pilares que arrancan en el muro nacen en él.
+- Las combinadas, como losas `ZC-<id>`. Las centradoras con sección, como vigas `C-<muro>-<pilar>`.
+- Si dos zapatas se pisan, el terreno común se lo queda la segunda.
+- Avisos nuevos: `corridas-fuera`, `combinadas-fuera`, `centradoras-fuera` y `corridas-solapadas`. `apoyos-rigidos` nombra ya los apoyos lineales y lo que queda fuera de la losa de cimentación de su planta.
+
+**La comprobación** (`src/comprobaciones/corridas.ts`):
+
+- Las ventanas, los tramos, las esquinas y las juntas, con lo que devuelve el terreno, y siempre con reparto lineal.
+- El hormigón, además, con el axil entero: lo del terreno más lo que se lleva cada centradora, repartido en su trozo de muro (ZT2-2).
+- Las centradoras, con sus esfuerzos del modelo.
+- La fila `T<i>:largo-torsion` da la torsión y el cortante de la zapata a lo largo del muro, como información. Si la fisuran, sale el aviso `comprobacion/corrida-fisura-largo`: su rigidez en el cálculo sería menor.
+- El aviso `comprobacion/terreno-tracciona`, si el modelo tira del terreno.
+- **No se arma** la zapata para su flexión a lo largo del muro ni para esa torsión.
+
+**App, CLI y agente:** el estado de la sesión y las fichas de Comprobación dicen qué va en el cálculo y su presión; los textos de Datos de la obra y de las fichas de las zapatas; `fem balastos` y el MCP comparan también `zapatasCombinadas` y `zapatasCorridas`; la skill. El mapa de σ del terreno no pinta las corridas, que no son losas, y lo dice en una nota.
+
+**Validación:**
+
+- `terrenoMuros.test.ts`: la solución cerrada del muro con muelle de giro (cabeza libre, sujeta y base articulada), la común, y las metamórficas.
+- `oraculo-zt2.test.ts`: dos medianeras en esquina con un pilar, frente a OpenSeesPy (ASDShellQ4 y el terreno punto a punto, sin las matrices del compilador). Con h = 0,2 m, asientos a ≤ 1 % y giros a ≤ 1,5 %; la diferencia baja con la malla (el asiento, 1,3 %, 0,45 % y 0,13 % con h = 0,75, 0,375 y 0,2). Este oráculo va sin la barra a lo largo.
+- `final.ts losa`: con la barra, la corrida del núcleo frente a la misma zapata mallada como losa.
+- `corridasEnCalculo.test.ts`: el terreno devuelve la carga de cada caso en nueve modelos, el área de la unión en esquina y en te, el edificio girado, trasladado y con el muro partido en dos, los límites y los avisos.
+- `congelado-zt2.test.ts`, la referencia congelada. Las de antes salen idénticas.
+
+**Medido** (`validacion/zt/out_final_*.txt`, `final.ts`; G + Q, k = 15 000 y 45 000 kN/m³):
+
+| | Empotrado | k = 15 000 | k = 45 000 |
+|---|---|---|---|
+| Núcleo: ecuaciones | 7 041 | 8 809 | 9 449 |
+| Núcleo: N del muro, kN | 1 461 | 1 632 | 1 546 |
+| Núcleo: qb de su corrida, kPa | 182,7 | 100,8 | 108,5 |
+| Núcleo: primer periodo, s | 0,052 | 0,153 | 0,110 |
+| Muestrario: ecuaciones | 26 836 | 27 961 | 28 009 |
+| Muestrario: N de P7, kN | 772 | 374 | 494 |
+| Muestrario: N de M1 / M2, kN | 5 957 / 811 | 5 556 / 1 781 | 5 546 / 1 597 |
+
+Casi todas las ecuaciones de más son de las losas de las zapatas aisladas (ZT): en el núcleo con k = 15 000, 8 613 antes de meter la corrida.
+
+**Hallazgos:**
+
+- **ZT2-1, la zapata a lo largo no es despreciable.** Sin su rigidez, la presión del núcleo iba de 36 a 43,6 kPa; con la losa mallada, de 39,6 a 41,6. Con la barra, de 39,8 a 41,8, y el reparto de N a ≤ 1 %. En el momento medio de la base queda una diferencia pequeña en valor absoluto: −4,3 frente a −2,7 kN·m/m en el tramo peor, del lado seguro para el muro, y −2,2 frente a −2,7 en otros dos.
+- **ZT2-2, «el axil entero» no es el del muro ventana a ventana.** El momento de la base llega a las esquinas por la torsión de la zapata; tomado con el axil local, daba una resultante fuera de la zapata en toda esquina y toda te.
+- **ZT2-3, la común de M2 deja de cumplir a deslizamiento** (1,27 y 1,11; con la base empotrada, 0,80). No es un error de lectura. La base gira y deja de tomar momento, que vuelve como un par entre el forjado de planta baja y la zapata: en el viento según X, ΔM/ΔH = 3,5 m, la altura del sótano. La horizontal del núcleo sube de 531 a 1 173 kN. En el cálculo lo horizontal va coartado, así que ese par depende de que la base no deslice. **Lo tiene que mirar el ingeniero:** unir M2 y M1, que además se pisan, en una sola cimentación.
+- **ZT2-4, en una te, la ventana del muro que pasa** lleva la horizontal que los dos muros se cruzan en el nudo común, y su qb sale alta (en la prueba, 125 frente a 60–80 kPa). Es del lado seguro.
+- **ZT2-5, fallo destapado y corregido:** con la opción activada, las combinadas desaparecían de la tabla de Comprobación de la app.
+
+**Queda:** el despegue (el cálculo es lineal), armar la zapata a lo largo del muro, las corridas en una planta con diafragma rígido, el rozamiento en lugar de lo horizontal coartado, y la sombra.
+
 ## 9. Fuera de esta fase
 
 - Lo de CO-b: acero, muros, viguetas y encepados (las zapatas combinadas, hechas en §8.38).

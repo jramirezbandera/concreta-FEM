@@ -9,6 +9,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
+import { MODELOS_ZT2 } from "../../validacion/zt/modelos.ts";
+import { OBRA_CORRIDA } from "../../validacion/mu/modelosCorrida.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import { claveCimentacionCalculo, modeloCalculo } from "../agente/cimentacionCalculo.ts";
 import { VERSION_ESQUEMA } from "../agente/proyecto.ts";
@@ -74,7 +76,7 @@ describe("ZT en la sesión de la app", () => {
     const mc = modeloCalculo({ modelo: MODELO, armado: ARMADO, obra: OBRA });
     const c = compilar(mc.modelo);
     expect(e0.huella).toBe(c.huella);
-    expect(e0.cimentacionEnCalculo).toEqual({ balasto: 30000, zapatas: 2, vigas: 1 });
+    expect(e0.cimentacionEnCalculo).toEqual({ balasto: 30000, zapatas: 2, vigas: 1, combinadas: [], muros: [] });
     expect(e0.cimentacion).toEqual([
       { losa: "Z-A", planta: "C", zapata: "A" },
       { losa: "Z-B", planta: "C", zapata: "B" },
@@ -103,6 +105,35 @@ describe("ZT en la sesión de la app", () => {
     // y sus esfuerzos, en Diagramas
     const dv = await pedir<{ id: string; vanos?: unknown[] }>({ tipo: "viga", id: "C-VC1", esfuerzo: "My", combinaciones: { tipo: "defecto" } } as unknown as Pedido);
     expect(dv.id).toBe("C-VC1");
+  }, 120_000);
+
+  it("ZT2: las corridas, sus centradoras y las combinadas, también en el estado y en sus fichas", async () => {
+    const obra = OBRA_CORRIDA;
+    for (const [nombre, estado] of [
+      ["medianera-centradoras", { zapatas: 3, vigas: 2, combinadas: [], muros: ["M"] }],
+      ["medianera-combinada", { zapatas: 1, vigas: 0, combinadas: ["ZC1"], muros: ["M"] }],
+    ] as const) {
+      const x = MODELOS_ZT2[nombre]!();
+      const armado = { ...x.armado, cimentacionEnCalculo: { balasto: 20000 } };
+      await pedir({ tipo: "abrir", texto: JSON.stringify({ esquema: VERSION_ESQUEMA, modelo: x.modelo, obra, armado }) });
+      const e = await pedir<EstadoSesion>({ tipo: "estado" });
+      expect(e.cimentacionEnCalculo).toEqual({ balasto: 20000, ...estado });
+      if (nombre === "medianera-combinada") expect(e.cimentacion.find((c) => c.losa === "ZC-ZC1")?.zapata).toBe("P2, P3");
+      await pedir({ tipo: "calcular" });
+      const o = { armado, obraZapatas: { terreno: obra.terreno } };
+      const t = await pedir<DatosComprobaciones>({ tipo: "comprobaciones", de: "zapatas", ...o });
+      for (const clave of ["ZK:M", ...(nombre === "medianera-combinada" ? ["ZC:ZC1"] : [])]) {
+        expect(t.partes.map((p) => p.clave)).toContain(clave);
+        const f = await pedir<FichaComprobacion[] | FichaComprobacion>({ tipo: "comprobacion", de: "zapatas", clave, ...o });
+        const datos = (Array.isArray(f) ? f : [f]).filter((y) => y.clave === clave).flatMap((y) => y.datos);
+        expect(datos.find((d) => d.nombre === "En el cálculo")?.valor).toContain(clave === "ZK:M" ? "muelles bajo la base del muro M" : "losa ZC-ZC1");
+        expect(datos.find((d) => d.nombre === "Presión del cálculo, máxima")?.valor).toBeGreaterThan(0);
+      }
+      // σ terreno: las losas de las aisladas y de la combinada, y la nota de la corrida, que no es una losa
+      const dl = await pedir<{ terreno?: { losa: string; zapata?: { pilar: string } }[] }>({ tipo: "losas", planta: "N0", campo: "sigma", combinaciones: { tipo: "defecto" } } as unknown as Pedido);
+      if (nombre === "medianera-combinada") expect(dl.terreno?.map((y) => [y.losa, y.zapata?.pilar])).toEqual([["Z-P1", "P1"], ["ZC-ZC1", "P2, P3"]]);
+      expect(JSON.stringify(dl)).toContain("La zapata corrida de M va en el cálculo");
+    }
   }, 120_000);
 
   it("sin la opción, lo de siempre: sin zapatas en el cálculo", async () => {

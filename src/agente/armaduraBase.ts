@@ -89,13 +89,16 @@ export interface ArmadoProyecto {
    */
   zapatasCorridas?: Record<string, ZapataCorrida>;
   /**
-   * Fase ZT (`docs/fem3d/comprobaciones.md` §8.43): las zapatas aisladas y las vigas de cimentación,
+   * Fase ZT (`docs/fem3d/comprobaciones.md` §8.43 y §8.49): las zapatas y las vigas de cimentación,
    * dentro del modelo de cálculo, sobre el terreno (Winkler). Cada zapata con sus dimensiones es una
    * losa de cimentación de su planta (B × L, con sus linderos, del canto h) en la que se apoya su
    * pilar; cada viga de cimentación con sección, una viga entre los pies de sus pilares que apoya en el
-   * terreno por su ancho, con el mismo balasto. Lo horizontal, coartado en las zapatas, como en la
+   * terreno por su ancho, con el mismo balasto. También cada zapata combinada con sus medidas, como una losa
+   * bajo sus pilares, y la zapata corrida (o la común) de cada muro, como muelles bajo su base: el muro
+   * asienta y gira con ella, la excentricidad de una medianera la equilibran el muro y los forjados del
+   * modelo (el `reparto` escrito no actúa) y sus centradoras son vigas de él. Lo horizontal, coartado en las zapatas, como en la
    * losa de cimentación. Con ella, las zapatas se comprueban con la presión que sale del cálculo y las
-   * vigas, con sus esfuerzos del modelo. Sin ella (lo de siempre), los pilares van empotrados y
+   * vigas, con sus esfuerzos del modelo. Sin ella (lo de siempre), los pilares y los muros van empotrados y
    * zapatas y vigas, fuera del modelo.
    *
    * El balasto, kN/m³, lo da siempre el ingeniero (no hay valor por defecto): sin él, la opción no se
