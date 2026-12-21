@@ -496,3 +496,13 @@ De los dos pendientes de §11.12, a petición del usuario.
 ### 11.10 Queda
 
 La app (dibujo, ficha y Comprobación · Zapatas) y el informe (MU5); el recubrimiento contra el terreno; la armadura superior; el punzonamiento de un pilar en el muro; la zapata corrida bajo dos muros que se cruzan (hoy cada uno la suya, solapadas en la esquina); la sombra (MU6).
+
+## 12. Los coeficientes de la capacidad estructural: DB SE, no el γE = 1,6 del DB SE-C (2026-12-21)
+
+Decidido por el usuario el 2026-12-21. El módulo de muros de contención de Concreta pasó el 2026-12-20 a mayorar los esfuerzos con γE = 1,6 (1,8 con control de ejecución reducido; commits `2124e51e`, `0ada7b1e` y `5ff571b9` de Concreta). Aquí no se cambia.
+
+- **El DB SE-C admite los dos formatos.** §2.4.1(4): la capacidad estructural de la cimentación «puede realizarse con el formato general de acciones y coeficientes de seguridad incluidos en el DB-SE» o con el del propio DB SE-C. Su tabla 2.1 da γE = 1,6 en «Capacidad estructural» (nota 5: 1,8 con control reducido), y §6.3.3.3(4) dice que los esfuerzos de un muro, calculados con los valores representativos de las acciones, se mayoran con ese γE. Pero §6.3.3.3(1) manda el cálculo de las secciones a «lo especificado para la verificación de la capacidad estructural de la cimentación en el capítulo 2», donde está la opción del DB SE.
+- **Aquí, el DB SE.** El muro es una pieza del edificio: recibe las cargas de forjados y pilares, que van con sus γ en las mismas combinaciones que el empuje (una permanente, 1,35 o 0,70). Mayorar sólo el muro por 1,6 mezclaría los dos formatos, y el 1,6 aplicado al axil que le llega del edificio puede favorecer la flexocompresión. En Concreta el muro va solo, con valores representativos: allí γE es el formato natural.
+- **El terreno** (hundimiento, deslizamiento y vuelco de zapatas, corridas y combinadas) sigue con los coeficientes del DB SE-C (tabla 2.1; con sismo, los de la extraordinaria, R5).
+- **Dónde se dice:** el informe de `fem revisar` (sección «Comprobaciones del armado») y la skill. Vale también para las zapatas y las vigas de cimentación.
+

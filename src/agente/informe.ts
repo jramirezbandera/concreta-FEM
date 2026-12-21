@@ -471,7 +471,8 @@ function seccionComprobaciones(c: ComprobacionesInforme, b: Bloque[]): void {
   b.push({
     tipo: "parrafo",
     texto:
-      "Las del armado del proyecto, con los módulos de comprobación de Concreta (Código Estructural; las zapatas, también el DB SE-C): los mismos números que «fem comprobar» y que la pestaña Comprobación de la app. El aprovechamiento de cada parte es el de la comprobación que manda. Una parte «sin armado» es una a la que el proyecto no le da armado, y no se da por comprobada.",
+      "Las del armado del proyecto, con los módulos de comprobación de Concreta (Código Estructural; las zapatas, también el DB SE-C): los mismos números que «fem comprobar» y que la pestaña Comprobación de la app. El aprovechamiento de cada parte es el de la comprobación que manda. Una parte «sin armado» es una a la que el proyecto no le da armado, y no se da por comprobada." +
+      " La capacidad estructural de los muros, las zapatas y las vigas de cimentación va con las combinaciones del DB SE de todo el edificio, el formato general que admite el DB SE-C (§2.4.1(4)), y no con su γE = 1,6 de la tabla 2.1, que es el formato alternativo para un elemento calculado aparte con los valores representativos de las acciones. El terreno (hundimiento, deslizamiento y vuelco) va con los coeficientes del DB SE-C.",
   });
   const fila = (t: ComprobacionesInforme["tipos"][number]) => {
     const n = (e: EstadoParte) => t.partes.filter((x) => estadoParte(x) === e).length;

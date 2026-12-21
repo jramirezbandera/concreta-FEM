@@ -130,6 +130,8 @@ Son avisos de orden de magnitud, no comprobaciones de norma. Escribe el informe 
 
 Si el proyecto tiene armado (`armado.pilares`, `vigas`, `forjados`, `punzonamiento` o `zapatas`), el informe lleva además la sección «Comprobaciones del armado»: las de `fem comprobar` (abajo), por tipo, con lo que no cumple o no tiene armado. Al acabar, di también al ingeniero qué no cumple y qué queda sin armado; nunca lo des por comprobado.
 
+**Los coeficientes de los muros y la cimentación.** Su capacidad estructural (el armado de muros, zapatas y vigas de cimentación) va con las combinaciones del DB SE de todo el edificio: el formato general que admite el DB SE-C (§2.4.1(4)), con el empuje como permanente (1,35 si desfavorece, 0,70 si favorece). No va con el γE = 1,6 de la tabla 2.1 del DB SE-C (1,8 con control de ejecución reducido), que es el formato alternativo para un muro calculado aparte con los valores representativos, el del módulo de muros de contención de Concreta. Los dos son válidos, pero no se mezclan: aquí el muro recibe las cargas del edificio con sus propios γ. El terreno (hundimiento, deslizamiento y vuelco) sí va con los coeficientes del DB SE-C. Si el ingeniero pregunta por qué no sale lo mismo que en Concreta, ésta es la razón.
+
 ### Comprobación y armado de los pilares
 
 Los **pilares de hormigón** rectangulares y circulares, las **vigas de hormigón** rectangulares, las **losas** macizas y reticulares, su **punzonamiento** y las **zapatas aisladas** de los pilares (abajo). Las dos órdenes dan una lista por tipo (`pilares`, `vigas`, `losas`, `punzonamiento` y `zapatas`, con su `resumen` cada una); con ids detrás, sólo esas piezas (un pilar trae también su punzonamiento y su zapata), y con `--tipo`, sólo ese tipo.
