@@ -10,7 +10,7 @@ import { Diagnosticos } from "../motor/diagnosticos.ts";
 import { cotasPlantas } from "./cotas.ts";
 import { desnivelesVigas, forjadosDN, soportesVigas } from "./desniveles.ts";
 import { cotaPlano, Inclinacion, planoDeLosa, TOL_COSTURA, TOL_EJE1_INCLINADA, type PlanoLosa } from "./inclinacion.ts";
-import { cimentacionNoValida, cimentacionVigaNoValida, erroresCimentacion, resolverCimentacion } from "./cimentacion.ts";
+import { cimentacionMuroNoValida, cimentacionNoValida, cimentacionVigaNoValida, erroresCimentacion, resolverCimentacion } from "./cimentacion.ts";
 import { ladosAbacos, resolverAbacos } from "./abacos.ts";
 import { problemaBorde, resolverBordes } from "./bordes.ts";
 import { erroresSegundoOrden } from "./segundoOrden.ts";
@@ -123,6 +123,8 @@ export interface MuroCompilado {
   largo: number[];
   /** Huecos, con el tramo en el que caen. */
   huecos: { tramo: number; desde: number; hasta: number; z0: number; z1: number }[];
+  /** Fase ZT2: con `cimentacion.seccion`, la sección de su zapata en cada tramo. */
+  zapata?: SeccionCompilada[];
 }
 
 /** El modelo físico ya comprobado, con sus índices. Las listas de objetos van ordenadas por `id`. */
@@ -1111,6 +1113,9 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
       mal(w.id, dp);
       continue;
     }
+    const ec = cimentacionMuroNoValida(w, (id) => material.get(id));
+    if (ec) mal(w.id, ec);
+    const sz = w.cimentacion?.seccion;
     const s0: number[] = [];
     const largo: number[] = [];
     let s = 0;
@@ -1178,7 +1183,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
       mal(w.id, `el material ${m.id} da ν = ${nu.toPrecision(4)} (con E y G), fuera de (−1, 0,5)`);
       continue;
     }
-    murosC.push({ muro: w, material: { E: elastico.E, nu, t: w.espesor }, gamma: peso, kb: planta.get(w.desde)!, kh: planta.get(w.hasta)!, s0, largo, huecos });
+    murosC.push({ muro: w, material: { E: elastico.E, nu, t: w.espesor }, gamma: peso, kb: planta.get(w.desde)!, kh: planta.get(w.hasta)!, s0, largo, huecos, ...(sz && !ec ? { zapata: sz.anchos.map((b) => compilarSeccion({ id: `${w.id}:zapata`, material: sz.material, forma: "rectangular", b, h: sz.canto }, material.get(sz.material)!, op.cortante)) } : {}) });
   }
   // Muros solapados: tramos casi colineales que comparten una planta (de forjado a forjado)
   for (let i = 0; i < murosC.length; i++)

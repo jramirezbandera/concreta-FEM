@@ -696,6 +696,51 @@ export interface Muro {
    */
   base?: "empotrado" | "articulado" | "ninguno";
   huecos?: readonly HuecoMuro[];
+  /**
+   * Fase ZT2 (`docs/fem3d/comprobaciones.md` §8.49): la base del muro apoya en el terreno por su zapata
+   * corrida, en lugar de en un vínculo fijo. La pone el programa con la cimentación en el cálculo
+   * (`armado.cimentacionEnCalculo`), desde `armado.zapatasCorridas`; no hace falta escribirla. Winkler
+   * lineal; lo horizontal, coartado. Con `base` "empotrado" (por defecto) la zapata gira con el muro; con
+   * "articulado", asienta con él y no le da momento a través.
+   */
+  cimentacion?: CimentacionMuro;
+}
+
+/** Fase ZT2: el terreno bajo la zapata corrida de un muro. */
+export interface CimentacionMuro {
+  /** Módulo de balasto vertical, kN/m³ (lo decide el ingeniero). */
+  balasto: number;
+  /**
+   * La planta de la zapata, en piezas convexas que no se solapan, cada una con el tramo del muro (1, 2…)
+   * que carga en ella.
+   */
+  piezas: readonly PiezaCimentacionMuro[];
+  /**
+   * La zapata como barra a lo largo de la base del muro: reparte su excentricidad por torsión hacia las
+   * esquinas y puentea los huecos que llegan a la base. Sin ella, la zapata no tiene rigidez a lo largo.
+   * No entra con la base articulada (gira libre bajo el muro) ni con `rigida`.
+   */
+  seccion?: SeccionCimentacionMuro;
+  /** La zapata común de un núcleo: toda la base del muro se mueve como un sólido rígido sobre el terreno. */
+  rigida?: true;
+}
+
+/** Fase ZT2: la sección de la zapata corrida de un muro. */
+export interface SeccionCimentacionMuro {
+  /** Canto, m. */
+  canto: number;
+  /** El ancho de la zapata en cada tramo del muro, m. */
+  anchos: readonly number[];
+  /** Un hormigón del modelo. */
+  material: string;
+}
+
+/** Fase ZT2: una pieza de la zapata corrida de un muro. */
+export interface PiezaCimentacionMuro {
+  /** El tramo del muro que carga en ella, desde 1. */
+  tramo: number;
+  /** Su planta: un polígono convexo, m. */
+  poligono: readonly Vec2[];
 }
 
 export interface ModeloFisico {

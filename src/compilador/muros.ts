@@ -660,6 +660,8 @@ export interface MallaMuros {
   laminas: LaminaMuro[];
   /** Nudos de la base de cada muro con vínculo (por id). */
   apoyos: Map<string, number[]>;
+  /** Fase ZT2: los nudos de la base de cada tramo de los muros con `cimentacion`, a lo largo de él (por id). */
+  bases: Map<string, number[][]>;
   /** Barras auxiliares de C3-e: el tramo de viga y los nudos de la fila del muro por la que sigue. */
   auxiliares: { tramo: TramoViga; nudos: number[] }[];
   /**
@@ -750,6 +752,7 @@ export function mallarMuros(
 ): MallaMuros {
   const laminas: LaminaMuro[] = [];
   const apoyos = new Map<string, number[]>();
+  const bases = new Map<string, number[][]>();
   const intermedio = new Map<string, number>();
   const usados = new Set<number>();
   let aspectoMax = 1;
@@ -843,11 +846,15 @@ export function mallarMuros(
     const nudos = new Set<number>();
     for (let i = 0; i + 1 < m.muro.puntos.length; i++) for (const n of nudosCadena(m.kb, w, i)) if (n >= 0 && usados.has(n)) nudos.add(n);
     const lista = [...nudos].sort((a, b) => a - b);
+    if (m.muro.cimentacion) {
+      bases.set(m.muro.id, m.muro.puntos.slice(1).map((_, i) => nudosCadena(m.kb, w, i).filter((n, j, c) => n >= 0 && usados.has(n) && c.indexOf(n) === j)));
+      return;
+    }
     if (base !== "ninguno") apoyos.set(m.muro.id, lista);
     else if (!lista.some((n) => esclavos.has(n) || [...topo.nudos[n]!.fisicos].some((f) => f !== m.muro.id)))
       diag.error("muro/arranque-sin-apoyo", `El muro ${m.muro.id} nace en la planta ${m.muro.desde} sin vínculo («ninguno») y no le llega ninguna losa, viga, pilar ni otro muro.`, [m.muro.id]);
   });
-  return { laminas, apoyos, auxiliares: auxiliaresVigas(ctx, topo, nudosCadena), aspecto: { max: aspectoMax, altos } };
+  return { laminas, apoyos, bases, auxiliares: auxiliaresVigas(ctx, topo, nudosCadena), aspecto: { max: aspectoMax, altos } };
 }
 
 /**

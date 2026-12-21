@@ -88,6 +88,8 @@ export interface BarraP {
   s: [number, number, number, number];
   /** Barra auxiliar de C3-e: prolonga la viga dentro de un muro; no es un tramo de la pieza. */
   auxiliar?: true;
+  /** Fase ZT2: un trozo de la zapata corrida de un muro, a lo largo de su base (`pieza`, el muro); también es auxiliar. */
+  zapata?: true;
   /** Fase LI7: la rampa con la que va la viga (su índice en `ctx.losas`): sus extremos bajan a su plano. */
   rampa?: number;
   /** Fase LI8: el trozo de un tramo de pilar sujeto a media altura (`BarraMapeada.trozo`). */

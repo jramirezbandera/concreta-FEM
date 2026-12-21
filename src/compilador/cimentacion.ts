@@ -20,13 +20,17 @@
  *   planta, repartida con las funciones de forma lineales de la barra (∫ k·b·N ds, exacto en la fuerza
  *   y en su momento). Dentro de una losa de cimentación ya la apoya la losa (LC-g). Lo horizontal no se
  *   coarta en ellas.
+ * - **Fase ZT2: los muros sobre su zapata corrida** (`Muro.cimentacion`, `terrenoMuros.ts`): en cada nudo
+ *   de la base, un muelle 6×6 con el asiento y el giro de su trozo de zapata; lo horizontal, coartado.
  */
 import type { Diagnosticos } from "../motor/diagnosticos.ts";
-import { MALLA_CIMENTACION, type Losa, type Material, type ModeloFisico, type Seccion, type Vec2, type Viga } from "./fisico.ts";
+import { MALLA_CIMENTACION, type Losa, type Material, type ModeloFisico, type Muro, type Seccion, type Vec2, type Viga } from "./fisico.ts";
 import type { Losas } from "./losas.ts";
 import type { Piezas } from "./piezas.ts";
 import { distanciaABorde, puntoEnPoligono } from "./poligonos.ts";
 import { ejeSeccion } from "./puntoFijo.ts";
+import type { SeccionCompilada } from "./secciones.ts";
+import { areaPieza, piezaNoValida, rigidezRigida, rigidezTramo } from "./terrenoMuros.ts";
 import type { Topologia } from "./topologia.ts";
 import type { Contexto } from "./validar.ts";
 
@@ -63,6 +67,34 @@ export function cimentacionVigaNoValida(v: Viga, s: Seccion | undefined, m: Mate
   if (s && s.forma !== "rectangular") return "una viga sobre el terreno (cimentacion) tiene que tener una sección rectangular: apoya por su ancho b";
   if (m && m.tipo !== "hormigon") return "una viga sobre el terreno (cimentacion) tiene que ser de hormigón";
   if (v.nivel === "rampa") return "una viga sobre el terreno (cimentacion) no puede ir con una rampa";
+  return null;
+}
+
+/** Fase ZT2: el error del campo `cimentacion` de un muro, o null. */
+export function cimentacionMuroNoValida(m: Muro, material: (id: string) => Material | undefined): string | null {
+  const c = m.cimentacion as unknown;
+  if (c === undefined) return null;
+  if (typeof c !== "object" || c === null || Array.isArray(c)) return "el terreno del muro (cimentacion) tiene que ser { balasto, piezas, rigida? }";
+  const o = c as Record<string, unknown>;
+  if (!(typeof o.balasto === "number" && Number.isFinite(o.balasto) && o.balasto > 0)) return "el balasto del muro tiene que ser un número > 0 (kN/m³)";
+  if (o.rigida !== undefined && o.rigida !== true) return "rigida, en el terreno del muro, sólo puede ser true";
+  if (m.base === "ninguno") return 'un muro sobre el terreno (cimentacion) no puede llevar la base "ninguno": su zapata gira con él (empotrado) o asienta con él sin darle momento (articulado)';
+  if (o.rigida && m.base === "articulado") return "la zapata común (rigida) no puede ir con la base articulada";
+  if (!Array.isArray(o.piezas) || !o.piezas.length) return "el terreno del muro tiene que llevar al menos una pieza";
+  const tramos = Array.isArray(m.puntos) ? m.puntos.length - 1 : 0;
+  if (o.seccion !== undefined) {
+    const s = o.seccion as Record<string, unknown> | null;
+    const pos = (x: unknown) => typeof x === "number" && Number.isFinite(x) && x > 0;
+    if (typeof s !== "object" || s === null || !pos(s.canto) || !Array.isArray(s.anchos) || s.anchos.length !== tramos || !s.anchos.every(pos)) return `la sección de su zapata tiene que llevar su canto y un ancho por tramo (${tramos}), números > 0 (m)`;
+    if (typeof s.material !== "string" || material(s.material)?.tipo !== "hormigon") return `el material de su zapata («${String(s.material)}») tiene que ser un hormigón del modelo`;
+  }
+  for (const [i, x] of (o.piezas as unknown[]).entries()) {
+    const y = x as Record<string, unknown> | null;
+    if (typeof y !== "object" || y === null || !(Number.isInteger(y.tramo) && (y.tramo as number) >= 1 && (y.tramo as number) <= tramos)) return `la pieza ${i + 1} de su zapata tiene que nombrar uno de sus tramos (de 1 a ${tramos})`;
+    const e = piezaNoValida(y.poligono);
+    if (e) return `la pieza ${i + 1} de su zapata ${e}`;
+  }
+  if (!o.rigida) for (let t = 1; t <= tramos; t++) if (!(o.piezas as { tramo: number }[]).some((x) => x.tramo === t)) return `el tramo ${t} no tiene ninguna pieza de zapata`;
   return null;
 }
 
@@ -121,7 +153,7 @@ export function resolverCimentacion(f: ModeloFisico, eps: number): ModeloFisico 
     return { ...p, base: "ninguno" as const };
   });
   const muros = (f.muros ?? []).map((m) => {
-    if (m.base !== undefined || !losaCimentacionMuro(f, m, eps)) return m;
+    if (m.base !== undefined || m.cimentacion !== undefined || !losaCimentacionMuro(f, m, eps)) return m;
     cambia = true;
     return { ...m, base: "ninguno" as const };
   });
@@ -136,6 +168,13 @@ export function resolverCimentacion(f: ModeloFisico, eps: number): ModeloFisico 
  */
 export function erroresCimentacion(ctx: Contexto, crudo: ModeloFisico, diag: Diagnosticos): void {
   const losas = ctx.losas.filter((l) => l.losa.cimentacion !== undefined);
+  // Fase ZT2: los nudos de la base de un muro sobre el terreno llevan su apoyo horizontal
+  for (const m of ctx.muros) {
+    if (!m.muro.cimentacion) continue;
+    const pl = ctx.plantas[m.kb]!;
+    if ((pl.diafragma ?? (m.kb === ctx.plantaBaja || losas.some((l) => l.losa.planta === pl.id) ? "ninguno" : "rigido")) === "rigido")
+      diag.error("muro/cimentacion-diafragma", `La planta ${pl.id}, donde arranca el muro ${m.muro.id} sobre el terreno, tiene un diafragma rígido: un nudo no puede ir en un diafragma y llevar el apoyo horizontal del terreno.`, [m.muro.id, pl.id]);
+  }
   if (!losas.length) return;
   const eps = ctx.op.epsSnap;
   for (const lc of losas) {
@@ -171,7 +210,9 @@ export function erroresCimentacion(ctx: Contexto, crudo: ModeloFisico, diag: Dia
       const [kb, kh] = [ctx.planta.get(m.desde), ctx.planta.get(m.hasta)];
       if (kb === undefined || kh === undefined || !Array.isArray(m.puntos)) continue;
       if (!muroEn(m.puntos, l, eps)) continue;
-      if (kb === kS && m.base !== undefined && m.base !== "ninguno")
+      if (kb === kS && m.cimentacion)
+        diag.error("muro/apoyo-sobre-cimentacion", `El muro ${m.id} arranca en la losa de cimentación ${l.id} y lleva además su propio terreno (cimentacion): el terreno se contaría dos veces.`, [m.id, l.id]);
+      else if (kb === kS && m.base !== undefined && m.base !== "ninguno")
         diag.error(
           "muro/apoyo-sobre-cimentacion",
           `El muro ${m.id} arranca en la losa de cimentación ${l.id} con la base «${m.base}» escrita: quedaría apoyado dos veces (en el terreno y en la losa). Quite la base para que se apoye en la losa.`,
@@ -196,6 +237,21 @@ export function tamanoMallaPlanta(ctx: Contexto, k: number): number {
   return r;
 }
 
+/** Fase ZT2: lo que un muro apoya en el terreno por su zapata corrida (nudos de la topología). */
+export interface CimentacionM {
+  muro: string;
+  balasto: number;
+  rigida: boolean;
+  /** m². */
+  area: number;
+  /** Por tramo: los nudos de su base y la K de 3×3 de cada uno sobre (uz, rx, ry). Con `rigida`, sin nudos. */
+  tramos: { nudos: number[]; K: number[][] }[];
+  /** Con `rigida`: el enlace de toda la base y la K de 3×3 en su maestro. */
+  enlace?: { maestro: number; esclavos: number[]; K: number[]; k: number };
+  /** Los nudos que llevan su apoyo horizontal. */
+  apoyados: Set<number>;
+}
+
 /** Lo que una losa de cimentación apoya en el terreno: por nudo (de la topología), su área tributaria. */
 export interface CimentacionL {
   /** Índice de la losa en `ctx.losas`. */
@@ -209,7 +265,7 @@ export interface CimentacionL {
  * Los muelles de las losas de cimentación (por nudo de la topología: [kx, ky, kz]) y lo que apoya
  * cada losa. Con lo horizontal coartado, añade los apoyos a `piezas.apoyos`.
  */
-export function construirCimentacion(ctx: Contexto, topo: Topologia, losas: Losas, piezas: Piezas): { muelles: Map<number, [number, number, number]>; porLosa: CimentacionL[]; porViga: CimentacionV[] } {
+export function construirCimentacion(ctx: Contexto, topo: Topologia, losas: Losas, piezas: Piezas): { muelles: Map<number, [number, number, number]>; porLosa: CimentacionL[]; porViga: CimentacionV[]; porMuro: CimentacionM[] } {
   const muelles = new Map<number, [number, number, number]>();
   const porLosa: CimentacionL[] = [];
   const porViga = terrenoVigas(ctx, topo, piezas);
@@ -226,7 +282,19 @@ export function construirCimentacion(ctx: Contexto, topo: Topologia, losas: Losa
     de.set(i, x);
     porLosa.push(x);
   });
-  if (!porLosa.length) return { muelles, porLosa, porViga };
+  const maestroDe = new Map<number, number>();
+  for (const h of [...losas.huellas, ...losas.enlacesVigas, ...losas.huellasVigas]) for (const n of h.esclavos) maestroDe.set(n, h.maestro);
+  const raiz = (n: number) => {
+    let r = n;
+    for (let i = 0; i < 64 && maestroDe.has(r); i++) r = maestroDe.get(r)!;
+    return r;
+  };
+  const apoyar = (n: number, c: readonly boolean[]) => {
+    const antes = piezas.apoyos.get(n);
+    piezas.apoyos.set(n, antes ? antes.map((v, i) => v || c[i]!) : [...c]);
+  };
+  const porMuro = terrenoDeMuros(ctx, topo, losas, piezas, raiz, apoyar);
+  if (!porLosa.length) return { muelles, porLosa, porViga, porMuro };
   const sumar = (x: CimentacionL, n: number, a: number) => x.areas.set(n, (x.areas.get(n) ?? 0) + a);
   // 1. Las láminas: ∫ Nₐ dA = j0 + (j1·ξₐ + j2·ηₐ)/3 (la de la carga de superficie del motor)
   const XI = [-1, 1, 1, -1];
@@ -264,17 +332,6 @@ export function construirCimentacion(ctx: Contexto, topo: Topologia, losas: Losa
     }
   }
   // 3. Los muelles y lo horizontal
-  const maestroDe = new Map<number, number>();
-  for (const h of [...losas.huellas, ...losas.enlacesVigas, ...losas.huellasVigas]) for (const n of h.esclavos) maestroDe.set(n, h.maestro);
-  const raiz = (n: number) => {
-    let r = n;
-    for (let i = 0; i < 64 && maestroDe.has(r); i++) r = maestroDe.get(r)!;
-    return r;
-  };
-  const apoyar = (n: number, c: readonly boolean[]) => {
-    const antes = piezas.apoyos.get(n);
-    piezas.apoyos.set(n, antes ? antes.map((v, i) => v || c[i]!) : [...c]);
-  };
   for (const x of porLosa) {
     const c = ctx.losas[x.losa]!.losa.cimentacion!;
     const kh = typeof c.horizontal === "object" ? c.horizontal.kh : 0;
@@ -290,7 +347,73 @@ export function construirCimentacion(ctx: Contexto, topo: Topologia, losas: Losa
       x.apoyados.add(r);
     }
   }
-  return { muelles, porLosa, porViga };
+  return { muelles, porLosa, porViga, porMuro };
+}
+
+/** Las piezas de la zapata de cada tramo de un muro, desde el tramo 0. */
+export const piezasPorTramo = (m: Muro): Vec2[][][] => m.puntos.slice(1).map((_, i) => m.cimentacion!.piezas.filter((x) => x.tramo === i + 1).map((x) => x.poligono.map((q): Vec2 => [q[0], q[1]])));
+
+/**
+ * Fase ZT2: el terreno bajo los muros con `cimentacion`, y lo horizontal coartado en los nudos de su base
+ * (en el maestro de su enlace, con rz, si van en la huella de un pilar que arranca en el muro).
+ */
+function terrenoDeMuros(ctx: Contexto, topo: Topologia, losas: Losas, piezas: Piezas, raiz: (n: number) => number, apoyar: (n: number, c: readonly boolean[]) => void): CimentacionM[] {
+  const r: CimentacionM[] = [];
+  for (const [id, bases] of losas.basesMuros) {
+    const mc = ctx.muroDe.get(id)!;
+    const c = mc.muro.cimentacion!;
+    const XY = (n: number): Vec2 => [topo.nudos[n]!.x, topo.nudos[n]!.y];
+    const x: CimentacionM = { muro: id, balasto: c.balasto, rigida: !!c.rigida, area: c.piezas.reduce((a, p) => a + areaPieza(p.poligono), 0), tramos: [], apoyados: new Set() };
+    r.push(x);
+    const raices = [...new Set(bases.flat().map(raiz))].sort((a, b) => a - b);
+    if (c.rigida) {
+      // El maestro, un nudo del muro que no sea esclavo de nadie (o el de la huella de un pilar)
+      const delMuro = new Set(bases.flat());
+      const maestro = raices.find((n) => delMuro.has(n)) ?? raices[0]!;
+      x.enlace = { maestro, esclavos: raices.filter((n) => n !== maestro), K: rigidezRigida(c.piezas.map((p) => p.poligono), XY(maestro), c.balasto), k: mc.kb };
+      apoyar(maestro, [true, true, false, false, false, true]);
+      x.apoyados.add(maestro);
+      continue;
+    }
+    piezasPorTramo(mc.muro).forEach((suyas, i) => {
+      const nudos = bases[i]!;
+      x.tramos.push({ nudos, K: nudos.length ? rigidezTramo({ A: mc.muro.puntos[i]!, B: mc.muro.puntos[i + 1]!, nudos: nudos.map(XY), piezas: suyas }, c.balasto, mc.muro.base === "articulado") : [] });
+    });
+    if (mc.zapata && mc.muro.base !== "articulado") barrasZapata(ctx, topo, piezas, id, bases, mc.zapata!);
+    const directos = new Set(bases.flat().filter((n) => raiz(n) === n));
+    for (const n of raices) {
+      apoyar(n, directos.has(n) && !losas.huellas.some((h) => h.maestro === n) ? [true, true, false, false, false, false] : [true, true, false, false, false, true]);
+      x.apoyados.add(n);
+    }
+  }
+  return r;
+}
+
+/**
+ * La zapata de un muro como barra a lo largo de su base, de nudo a nudo (también por debajo de un hueco que
+ * llega a ella): lleva su torsión y su flexión vertical; en horizontal la base está coartada. Sin peso ni
+ * modificadores: la sección bruta, como las demás zapatas del cálculo.
+ */
+function barrasZapata(ctx: Contexto, topo: Topologia, piezas: Piezas, muro: string, bases: readonly (readonly number[])[], secciones: readonly SeccionCompilada[]): void {
+  const w = ctx.muroDe.get(muro)!.muro;
+  const z = ctx.cotas[ctx.muroDe.get(muro)!.kb]!;
+  let n = 0;
+  bases.forEach((ns, i) => {
+    const [A, B] = [w.puntos[i]!, w.puntos[i + 1]!];
+    const seccion = secciones[i]!;
+    const orden = [...ns].sort((p, q) => (topo.nudos[p]!.x - topo.nudos[q]!.x) * (B[0] - A[0]) + (topo.nudos[p]!.y - topo.nudos[q]!.y) * (B[1] - A[1]));
+    for (let j = 0; j + 1 < orden.length; j++) {
+      const X = (k: number): [number, number, number] => [topo.nudos[orden[k]!]!.x, topo.nudos[orden[k]!]!.y, z];
+      piezas.barras.push({ id: `${muro}:zapata${++n}`, pieza: muro, tipo: "viga", tramo: i, i: orden[j]!, j: orden[j + 1]!, ip: X(j), jp: X(j + 1), seccion: seccion.barra, material: seccion.material, vz: [0, 0, 1], s: [0, 0, 0, 0], auxiliar: true, zapata: true });
+    }
+  });
+}
+
+/** Fase ZT2: la hipótesis de los muros sobre el terreno, o null sin ellos. */
+export function hipotesisTerrenoMuros(ctx: Contexto, porMuro: readonly CimentacionM[]): string | null {
+  if (!porMuro.length) return null;
+  const partes = porMuro.map((x) => `${x.muro} (balasto ${coma(x.balasto, 0)} kN/m³, ${coma(x.area)} m² sobre el terreno${x.rigida ? ", zapata común: toda la base, un sólido rígido" : ctx.muroDe.get(x.muro)!.muro.base === "articulado" ? ", base articulada: la zapata asienta con el muro y no le da momento a través" : ""})`);
+  return `Muros sobre su zapata corrida (ZT2, Winkler): ${partes.join("; ")}. La zapata es rígida a través del muro y sigue a su base: en cada nudo de la base, un muelle con el asiento y el giro de su trozo de zapata, con su excentricidad${porMuro.some((x) => ctx.muroDe.get(x.muro)!.muro.cimentacion!.seccion && !x.rigida && ctx.muroDe.get(x.muro)!.muro.base !== "articulado") ? "; a lo largo, la zapata es una barra de su sección bruta (su torsión lleva la excentricidad hacia las esquinas, y puentea las puertas)" : ""}. Los desplazamientos horizontales de la base, coartados. El cálculo es lineal: el terreno en tracción no se quita.`;
 }
 
 /** Fase ZT: lo que una viga apoya en el terreno: por nudo (de la topología), la longitud tributaria (∫ N ds). */
@@ -316,6 +439,8 @@ function terrenoVigas(ctx: Contexto, topo: Topologia, piezas: Piezas): Cimentaci
   for (const v of conTerreno) {
     const k = ctx.planta.get(v.planta)!;
     const losasPlanta = ctx.losas.filter((l) => l.losa.cimentacion !== undefined && ctx.planta.get(l.losa.planta) === k).map((l) => l.losa);
+    // ZT2: y las zapatas corridas de los muros que arrancan en ella
+    const corridas = ctx.muros.flatMap((m) => (m.kb === k && m.muro.cimentacion ? m.muro.cimentacion.piezas.map((p) => p.poligono) : []));
     const x: CimentacionV = { viga: v.id, balasto: v.cimentacion!.balasto, b: ctx.secciones.get(v.seccion)!.alma, longitudes: new Map() };
     const sumar = (n: number, l: number) => l > 0 && x.longitudes.set(n, (x.longitudes.get(n) ?? 0) + l);
     for (const b of barrasDe.get(v.id) ?? []) {
@@ -324,7 +449,7 @@ function terrenoVigas(ctx: Contexto, topo: Topologia, piezas: Piezas): Cimentaci
       if (!(L > 0)) continue;
       // Los cortes del segmento con los bordes de las losas (contornos y huecos), en t ∈ (0, 1)
       const ts = [0, 1];
-      for (const l of losasPlanta)
+      for (const l of [...losasPlanta, ...corridas.map((contorno) => ({ contorno, huecos: [] as Vec2[][] }))])
         for (const c of [l.contorno, ...(l.huecos ?? [])])
           for (let i = 0; i < c.length; i++) {
             const [A, B] = [c[i]!, c[(i + 1) % c.length]!];
@@ -338,7 +463,7 @@ function terrenoVigas(ctx: Contexto, topo: Topologia, piezas: Piezas): Cimentaci
         if (!(t1 - t0 > 1e-12)) continue;
         const tm = (t0 + t1) / 2;
         const m: Vec2 = [P.x + tm * (Q.x - P.x), P.y + tm * (Q.y - P.y)];
-        if (losasPlanta.some((l) => enLosa(m, l, 0))) continue;
+        if (losasPlanta.some((l) => enLosa(m, l, 0)) || corridas.some((p) => puntoEnPoligono(m, p))) continue;
         // ∫ (1 − t) L dt y ∫ t L dt en [t0, t1]
         aj += (L * (t1 * t1 - t0 * t0)) / 2;
         ai += L * (t1 - t0) - (L * (t1 * t1 - t0 * t0)) / 2;

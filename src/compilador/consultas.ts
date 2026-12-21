@@ -51,6 +51,8 @@ import { EsfuerzosMuros, tramosMalla, type Dintel, type Machon } from "./esfuerz
 import { EsfuerzosFranjasMuros, type DemandasEstacionMuro, type EnvolventeEstacionMuro, type FranjaMuro, type PerfilBaseTramo, type ResultadoFranjaMuro } from "./franjasMuros.ts";
 import type { Franja } from "./franjas.ts";
 import { resolverOpciones, type ModeloFisico, type OpcionesCompilacion, type Pilar, type Seccion, type Vec2 } from "./fisico.ts";
+import { piezasPorTramo } from "./cimentacion.ts";
+import { puntosTramo } from "./terrenoMuros.ts";
 import { huellaPilar } from "./geometria2d.ts";
 import type { Mapeo } from "./mapeo.ts";
 import { diafragmaDe } from "./piezas.ts";
@@ -1340,6 +1342,7 @@ export class Consultas {
    * láminas del muro ya entregan en esos nudos. Por caso base, `[N, M, H]` (kN, kN·m, kN) respecto al eje
    * del tramo: N > 0 comprime; M > 0 lleva la resultante hacia la derecha del muro; H > 0, hacia la
    * derecha. Un pilar en la esquina de varios tramos (de éste o de otros muros) se reparte entre ellos.
+   * Fase ZT2: en un muro sobre su zapata corrida, los que nacen en él (sin base), con la carga de su pie.
    */
   pilaresEnBaseMuro(muro: string): Respuesta<{ pilar: string; tramo: number; s: number; porCaso: Float64Array }[]> {
     const m = this.ctx.muroDe.get(muro);
@@ -1356,10 +1359,12 @@ export class Consultas {
     const otros = this.ctx.muros.filter((w) => w !== m).flatMap(baseDe);
     const perfil = this.esfuerzosFranjasMuros().perfilBase(muro);
     const nb = this.nb;
+    const sobreTerreno = m.muro.cimentacion !== undefined;
     for (const p of this.ctx.pilares) {
-      if ((p.base ?? "empotrado") === "ninguno") continue;
+      const sinBase = (p.base ?? "empotrado") === "ninguno";
+      if (sinBase && !sobreTerreno) continue;
       const nP = this.mapeo.nudosPilar[`${p.id}@${p.desde}`];
-      if (nP === undefined || !this.coartado.has(nP) || Math.abs(M.nudos[nP]!.z - zb) > 1e-9) continue;
+      if (nP === undefined || (!sinBase && !this.coartado.has(nP)) || Math.abs(M.nudos[nP]!.z - zb) > 1e-9) continue;
       const suyo = (n: number) => n === nP || maestro.get(n) === nP;
       const P = M.nudos[nP]!;
       // Con la base del muro y la del pilar coartadas, el nudo del pilar es otro que el del muro en
@@ -1372,6 +1377,11 @@ export class Consultas {
       const en = propios.map((x) => x.base.filter((y) => suyo(y.n)));
       const toca = propios.map((x, i) => en[i]!.length > 0 || dentro(m, x.t));
       if (!toca.some(Boolean)) continue;
+      // Fase ZT2: con el muro sobre su zapata, el pilar nace en él (sin base) y lo que le entrega es la
+      // carga de su pie; las láminas del muro no se la llevan
+      const pie = sinBase ? this.cargaPiePilar(p.id) : null;
+      if (pie && !(pie.valido && pie.valor)) continue;
+      const R = pie?.valido ? pie.valor : null;
       const partes = toca.filter(Boolean).length + otros.filter((x) => x.base.some((y) => suyo(y.n)) || dentro(x.w, x.t)).length;
       propios.forEach(({ t }, i) => {
         if (!toca[i]) return;
@@ -1380,8 +1390,15 @@ export class Consultas {
         const fuera = dx * nr[0]! + dy * nr[1]!;
         const v = new Float64Array(3 * nb);
         const pf = perfil?.[i];
-        const js = pf?.valido ? pf.s.flatMap((s, j) => (en[i]!.some((y) => Math.abs(y.s - s) <= 1e-7) ? [j] : [])) : [];
+        const js = R ? [] : pf?.valido ? pf.s.flatMap((s, j) => (en[i]!.some((y) => Math.abs(y.s - s) <= 1e-7) ? [j] : [])) : [];
         for (let k = 0; k < nb; k++) {
+          if (R) {
+            const N = R[6 * k + 2]!;
+            v[3 * k] = N / partes;
+            v[3 * k + 1] = (-(R[6 * k + 3]! * t.u[0] + R[6 * k + 4]! * t.u[1]) + N * fuera) / partes;
+            v[3 * k + 2] = -(R[6 * k]! * nr[0]! + R[6 * k + 1]! * nr[1]!) / partes;
+            continue;
+          }
           const rk = this.casos[k]!.reacciones;
           const N = rk[6 * nP + 2]!;
           v[3 * k] = N / partes;
@@ -1415,6 +1432,9 @@ export class Consultas {
     const m = this.ctx.muroDe.get(id);
     if (m) {
       if (m.muro.base === "ninguno") return "sin-base";
+      // Fase ZT2: sobre su zapata corrida, los de sus muelles y los de su apoyo horizontal
+      const tm = this.mapeo.terrenoMuros?.[id];
+      if (tm) return [...new Set([...tm.tramos.flatMap((t) => t.nudos), ...tm.apoyos])].sort((a, b) => a - b);
       const z = this.ctx.cotas[m.kb]!;
       const nudos = new Set<number>();
       for (const l of this.mapeo.muros?.[id] ?? []) for (const n of this.modelo.laminas![l]!.nudos) if (Math.abs(this.modelo.nudos[n]!.z - z) <= 1e-9 && this.coartado.has(n)) nudos.add(n);
@@ -1488,6 +1508,126 @@ export class Consultas {
       valor: { balasto: cim.balasto, ...(ta !== undefined ? { tensionAdmisible: ta } : {}), nudos: cim.nudos, puntos: cim.nudos.map(punto), areas: cim.areas, uz, pilares },
       diagnosticos: [],
     };
+  }
+
+  /**
+   * Fase ZT2: lo que un muro apoya en el terreno por su zapata corrida. Por tramo (desde 0), en cada nudo
+   * de su base, por caso base, lo que su trozo de zapata recibe (`fuerzas[3·(k·n + j)]`): [N, M, ML], kN y
+   * kN·m, con N > 0 comprimiendo, M el momento a través que lleva la resultante hacia la derecha del muro
+   * (el convenio de `pilaresEnBaseMuro`) y ML el que la lleva hacia el final del tramo. Y el asiento uz
+   * por caso base de los puntos de la zapata en los que están los extremos de la presión
+   * (`uz[k·np + i]`; σ = k·(−uz)); y `N`, la carga entera por caso base, kN. Con la zapata común, sin tramos: es un sólido rígido.
+   */
+  terrenoMuro(id: string): Respuesta<{ balasto: number; area: number; articulado: boolean; comun: boolean; tramos: { nudos: number[]; fuerzas: Float64Array }[]; puntos: { tramo: number; P: Vec2 }[]; uz: Float64Array; N: Float64Array }> {
+    const m = this.ctx.muroDe.get(id);
+    if (!m) return this.noExiste("El muro", id);
+    const tm = this.mapeo.terrenoMuros?.[id];
+    if (!tm) return this.no("consulta/sin-terreno", `El muro ${id} no va sobre su zapata corrida en el cálculo.`, [id]);
+    const [w, nb] = [m.muro, this.nb];
+    const articulado = w.base === "articulado";
+    const XY = (n: number): Vec2 => [this.modelo.nudos[n]!.x, this.modelo.nudos[n]!.y];
+    const q3 = (k: number, n: number) => [this.casos[k]!.u[6 * n + 2]!, this.casos[k]!.u[6 * n + 3]!, this.casos[k]!.u[6 * n + 4]!] as const;
+    const tramos = tm.tramos.map((t, i) => {
+      const [A, B] = [w.puntos[i]!, w.puntos[i + 1]!];
+      const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+      const u = [(B[0] - A[0]) / L, (B[1] - A[1]) / L] as const;
+      const fuerzas = new Float64Array(3 * nb * t.nudos.length);
+      for (let k = 0; k < nb; k++)
+        t.nudos.forEach((n, j) => {
+          const [K, q] = [t.K[j]!, q3(k, n)];
+          const [Fz, Mx, My] = [0, 1, 2].map((r) => -(K[3 * r]! * q[0] + K[3 * r + 1]! * q[1] + K[3 * r + 2]! * q[2])) as [number, number, number];
+          const o = 3 * (k * t.nudos.length + j);
+          fuerzas[o] = Fz;
+          fuerzas[o + 1] = -(Mx * u[0] + My * u[1]);
+          fuerzas[o + 2] = Mx * u[1] - My * u[0];
+        });
+      return { nudos: t.nudos, fuerzas };
+    });
+    const muestras: { tramo: number; P: Vec2; c: { n: number; c: readonly [number, number, number] }[] }[] = [];
+    if (tm.comun) {
+      const [n, X] = [tm.comun.maestro, XY(tm.comun.maestro)];
+      for (const p of w.cimentacion!.piezas) for (const P of p.poligono) muestras.push({ tramo: p.tramo - 1, P, c: [{ n, c: [1, P[1] - X[1], -(P[0] - X[0])] }] });
+    } else
+      piezasPorTramo(w).forEach((piezas, i) => {
+        const ns = tm.tramos[i]!.nudos;
+        if (!ns.length) return;
+        for (const x of puntosTramo({ A: w.puntos[i]!, B: w.puntos[i + 1]!, nudos: ns.map(XY), piezas }, tm.balasto, articulado)) muestras.push({ tramo: i, P: x.P, c: x.c.map((y) => ({ n: ns[y.i]!, c: y.c })) });
+      });
+    const uz = new Float64Array(nb * muestras.length);
+    for (let k = 0; k < nb; k++)
+      muestras.forEach((x, i) => {
+        let s = 0;
+        for (const { n, c } of x.c) {
+          const q = q3(k, n);
+          s += c[0] * q[0] + c[1] * q[1] + c[2] * q[2];
+        }
+        uz[k * muestras.length + i] = s;
+      });
+    const N = new Float64Array(nb);
+    for (let k = 0; k < nb; k++) {
+      if (tm.comun) q3(k, tm.comun.maestro).forEach((x, i) => (N[k]! -= tm.comun!.K[i]! * x));
+      for (const t of tramos) for (let j = 0; j < t.nudos.length; j++) N[k]! += t.fuerzas[3 * (k * t.nudos.length + j)]!;
+    }
+    return { valido: true, valor: { balasto: tm.balasto, area: tm.area, articulado, comun: !!tm.comun, tramos, puntos: muestras.map((x) => ({ tramo: x.tramo, P: x.P })), uz, N }, diagnosticos: [] };
+  }
+
+  /**
+   * Fase ZT2: los esfuerzos [N, Vy, Vz, T, My, Mz] de cada trozo de la zapata corrida de un muro como barra a
+   * lo largo de su base (`CimentacionMuro.seccion`), por caso base, en sus dos extremos (6·nb cada uno); vacío
+   * si la zapata no lleva sección (articulada o común).
+   */
+  zapataMuro(id: string): { tramo: number; extremos: [Float64Array, Float64Array] }[] {
+    const r: { tramo: number; extremos: [Float64Array, Float64Array] }[] = [];
+    this.mapeo.barras.forEach((b, i) => {
+      if (!b.zapata || b.pieza !== id) return;
+      const extremo = (e: number) => {
+        const v = new Float64Array(6 * this.nb);
+        for (let k = 0; k < this.nb; k++) for (let c = 0; c < 6; c++) v[6 * k + c] = this.casos[k]!.esfuerzosBarras[12 * i + 6 * e + c]!;
+        return v;
+      };
+      r.push({ tramo: b.tramo, extremos: [extremo(0), extremo(1)] });
+    });
+    return r;
+  }
+
+  /** Fase ZT2: la carga vertical que una viga se lleva del nudo en el que empieza, por caso base (kN, hacia abajo positiva); null si no hay tal viga. */
+  cargaArranqueViga(id: string): Float64Array | null {
+    const b = this.mapeo.piezas[id]?.[0];
+    if (b === undefined) return null;
+    // El cortante de su primer extremo: en una viga horizontal, la carga que entra por él
+    return Float64Array.from({ length: this.nb }, (_, k) => this.casos[k]!.esfuerzosBarras[12 * b + 2]!);
+  }
+
+  /**
+   * Fase ZT: lo que un pilar entrega en su pie, por caso, como la reacción de una base empotrada en él: de
+   * los esfuerzos de la base de su tramo más bajo, cambiados de signo, en ejes globales, y llevados de la
+   * sección (encima de su zona rígida) al pie. null si no tiene tramo en su planta de arranque.
+   */
+  cargaPiePilar(id: string): Respuesta<Float64Array | null> {
+    const tr = this.pilar(id);
+    if (!tr.valido) return tr;
+    const desde = this.ctx.pilarDe.get(id)!.desde;
+    const t = tr.valor.find((x) => x.plantaBase === desde);
+    if (!t) return { valido: true, valor: null, diagnosticos: [] };
+    const E = t.base.esfuerzos;
+    const nb = E.length / 6;
+    const g = ((t.giro ?? 0) * Math.PI) / 180;
+    const [c, s] = [Math.cos(g), Math.sin(g)];
+    // La sección de la base, sobre el pie del pilar (a lo largo del pilar, que es vertical)
+    const dz = t.base.s;
+    const R = new Float64Array(6 * nb);
+    for (let k = 0; k < nb; k++) {
+      const [N, Vy, Vz, T, My, Mz] = [E[6 * k]!, E[6 * k + 1]!, E[6 * k + 2]!, E[6 * k + 3]!, E[6 * k + 4]!, E[6 * k + 5]!];
+      const Fx = -(Vy * s + Vz * c);
+      const Fy = -(-Vy * c + Vz * s);
+      R[6 * k] = Fx;
+      R[6 * k + 1] = Fy;
+      R[6 * k + 2] = -N;
+      R[6 * k + 3] = -(-My * s + Mz * c) - dz * Fy;
+      R[6 * k + 4] = -(My * c + Mz * s) + dz * Fx;
+      R[6 * k + 5] = -T;
+    }
+    return { valido: true, valor: R, diagnosticos: [] };
   }
 
   private reclamados?: Map<number, { puntuales: number; lineales: number }>;

@@ -21,7 +21,7 @@ import { Diagnosticos, MAX_IDS, type Diagnostico } from "../motor/diagnosticos.t
 import type { Apoyo, BarraAnalitica, CargaLamina, CargaNodal, CasoCarga, LaminaAnalitica, ModeloAnalitico, Muelle, NudoAnalitico, Restriccion, Vec3 } from "../motor/modelo.ts";
 import { avisarAbacosUnidos, errorPilaresSinAbaco, resolverAbacos } from "./abacos.ts";
 import { anchoUnion } from "./anchosVigas.ts";
-import { construirCimentacion, hipotesisCimentacion, hipotesisTerrenoVigas } from "./cimentacion.ts";
+import { construirCimentacion, hipotesisCimentacion, hipotesisTerrenoMuros, hipotesisTerrenoVigas } from "./cimentacion.ts";
 import { resolverBordes } from "./bordes.ts";
 import { avisarEscalones } from "./desniveles.ts";
 import { esHipotesisHorizontal, hipotesisSegundoOrden } from "./segundoOrden.ts";
@@ -300,7 +300,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
   }
   // Maestros de diafragma: en el centro de los nudos de su planta (sumados en orden canónico)
   const restricciones: Restriccion[] = [];
-  const mapRestr: { planta: string; pilar?: string; viga?: string }[] = [];
+  const mapRestr: { planta: string; pilar?: string; viga?: string; muro?: string }[] = [];
   for (const d of [...piezas.diafragmas].sort((a, b) => ctx.cotas[a.k]! - ctx.cotas[b.k]!)) {
     const esclavos = d.nudos.map((n) => nuevo[n]!).sort((a, b) => a - b);
     let sx = 0;
@@ -336,6 +336,15 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
     const planta = ctx.plantas[h.k]!.id;
     restricciones.push({ tipo: "enlace-rigido", id: `${h.viga}@${planta}:huella-muro`, maestro: nuevo[h.maestro]!, esclavos: h.esclavos.map((n) => nuevo[n]!).sort((a, b) => a - b) });
     mapRestr.push({ planta, viga: h.viga });
+  }
+  // Fase ZT2: las zapatas comunes de los muros, toda su base como un sólido rígido
+  for (const x of cimentacion.porMuro) {
+    if (!x.enlace) continue;
+    const planta = ctx.plantas[x.enlace.k]!.id;
+    if (x.enlace.esclavos.length) {
+      restricciones.push({ tipo: "enlace-rigido", id: `${x.muro}@${planta}:zapata-comun`, maestro: nuevo[x.enlace.maestro]!, esclavos: x.enlace.esclavos.map((n) => nuevo[n]!).sort((a, b) => a - b) });
+      mapRestr.push({ planta, muro: x.muro });
+    }
   }
   // Láminas (C2), ya en orden canónico; su id, la losa y el orden dentro de ella
   const cuenta = new Map<string, number>();
@@ -393,6 +402,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
   // RV-a: la flexión de las vigas planas en un reticular «uniforme»
   const planas = op.rigidezVigasPlanas < 1 ? vigasPlanasEnReticular(ctx, losas, piezas) : new Set<BarraP>();
   const modificadoresDe = (b: BarraP): ModificadoresBarra | undefined => {
+    if (b.zapata) return undefined;
     const g = op.modificadores[b.tipo === "pilar" ? "pilares" : b.tipo === "vigueta" ? "viguetas" : b.tipo === "barra" ? "barras" : "vigas"];
     const m: ModificadoresBarra = { ...g?.todos, ...g?.[b.material] };
     if (equilibrio.has(b) && m.J !== undefined && m.J < 1) delete m.J;
@@ -452,6 +462,20 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
     .map(([n, k]) => ({ n: nuevo[n]!, k }))
     .sort((a, b) => a.n - b.n)
     .map(({ n, k }) => ({ id: `${nudos[n]!.id}:balasto`, nudos: [n] as const, k: [k[0], k[1], k[2], 0, 0, 0] }));
+  // Fase ZT2: el terreno bajo los muros, un muelle 6×6 por nudo de su base (en una esquina, la suma de sus tramos)
+  if (cimentacion.porMuro.length) {
+    const K = new Map<number, number[]>();
+    const sumar = (n: number, k3: readonly number[]) => {
+      let M = K.get(nuevo[n]!);
+      if (!M) K.set(nuevo[n]!, (M = new Array<number>(36).fill(0)));
+      for (let g = 0; g < 3; g++) for (let h = 0; h < 3; h++) M[6 * (2 + g) + 2 + h]! += k3[3 * g + h]!;
+    };
+    for (const x of cimentacion.porMuro) {
+      if (x.enlace) sumar(x.enlace.maestro, x.enlace.K);
+      for (const t of x.tramos) t.nudos.forEach((n, j) => sumar(n, t.K[j]!));
+    }
+    for (const [n, k] of [...K].sort((a, b) => a[0] - b[0])) muelles.push({ id: `${nudos[n]!.id}:zapata`, nudos: [n], k });
+  }
   marca("numeracion");
 
   // Cargas, respecto al centro del modelo
@@ -682,6 +706,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
       ...(b.trozo !== undefined ? { trozo: b.trozo } : {}),
       s: estaciones?.get(i) ?? b.s,
       ...(b.auxiliar ? { auxiliar: true as const } : {}),
+      ...(b.zapata ? { zapata: true as const } : {}),
       ...(b.tipo === "vigueta" ? { pano: panoDeVigueta.get(b.pieza)! } : {}),
       ...(equilibrio.has(b) ? { torsionEquilibrio: true as const } : {}),
     })),
@@ -708,6 +733,19 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
         const ns = [...x.longitudes].map(([n, l]) => [nuevo[n]!, l] as const).sort((p, q) => p[0] - q[0]);
         return [x.viga, { balasto: x.balasto, b: x.b, nudos: ns.map((v) => v[0]), longitudes: ns.map((v) => v[1]) }];
       }),
+    );
+  if (cimentacion.porMuro.length)
+    mapeo.terrenoMuros = Object.fromEntries(
+      cimentacion.porMuro.map((x) => [
+        x.muro,
+        {
+          balasto: x.balasto,
+          area: x.area,
+          tramos: x.tramos.map((t) => ({ nudos: t.nudos.map((n) => nuevo[n]!), K: t.K })),
+          apoyos: [...x.apoyados].map((n) => nuevo[n]!).sort((p, q) => p - q),
+          ...(x.enlace ? { comun: { maestro: nuevo[x.enlace.maestro]!, K: x.enlace.K } } : {}),
+        },
+      ]),
     );
   if (panos.viguetas.length) {
     const porPano: Record<string, string[]> = {};
@@ -774,7 +812,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
     // VS1: las puntuales del viento van al diafragma como las de SP-5, pero se dicen en su hipótesis
     hipotesis: [
       ...hipotesis(ctx, op, piezas, losas, panos, modificadoresDe, equilibrio, barras.some((b) => b.offsets), cargas.alDiafragma.filter((id) => !delViento.has(id)), planas),
-      ...[hipotesisCimentacion(ctx, cimentacion.porLosa), hipotesisTerrenoVigas(cimentacion.porViga)].filter((h): h is string => h !== null),
+      ...[hipotesisCimentacion(ctx, cimentacion.porLosa), hipotesisTerrenoVigas(cimentacion.porViga), hipotesisTerrenoMuros(ctx, cimentacion.porMuro)].filter((h): h is string => h !== null),
       ...[hipotesisInclinacion(ctx, [...new Set(topo.tramos.filter((tv) => tv.rampa !== undefined).map((tv) => tv.viga.id))], [...new Set([...piezas.cambiosPilar.keys()].map((c) => c.slice(0, c.lastIndexOf("@"))))], [...piezas.cabezasRampa.keys()])].filter((h): h is string => h !== null),
       ...(viento.calculo?.viento ? [hipotesisViento(viento.calculo.viento)] : []),
       ...(sismo ? [hipotesisSismo(sismo)] : []),
@@ -794,7 +832,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
       enlacesVigas: { enlaces: losas.enlacesVigas.length, nudos: losas.enlacesVigas.reduce((a, x) => a + x.esclavos.length, 0) },
       malla: { jacobianoMin: losas.malla.jacobianoMin, bajos: losas.malla.bajos, laminasRejilla: losas.malla.laminasRejilla, plantillas: losas.malla.plantillas, plantillasRefinadas: losas.malla.plantillasRefinadas },
       laminasMuros: losas.muros.length,
-      muros: { aspectoMax: losas.aspectoMuros.max, altos: losas.aspectoMuros.altos, auxiliares: piezas.barras.filter((b) => b.auxiliar).length },
+      muros: { aspectoMax: losas.aspectoMuros.max, altos: losas.aspectoMuros.altos, auxiliares: piezas.barras.filter((b) => b.auxiliar && !b.zapata).length },
       forjados: { panos: ctx.panos.length, viguetas: panos.viguetas.length, nudosViguetas: panos.nudosNuevos, voladizos: panos.voladizos, laminasAbaco: losas.laminas.filter((l) => l.abaco).length },
       sinPerdidas,
       tiempos,
@@ -1190,7 +1228,7 @@ function hipotesis(ctx: Contexto, op: OpcionesResueltas, piezas: Piezas, losas: 
     }
   }
   if (ctx.muros.length) {
-    const aux = piezas.barras.filter((b) => b.auxiliar).length;
+    const aux = piezas.barras.filter((b) => b.auxiliar && !b.zapata).length;
     h.push(
       `Muros mallados con láminas DKMQ con membrana con drilling en rejilla por paño: columnas en las estaciones de su eje (las mismas en todas sus plantas) y en sus puntos medios, a ~${coma(op.tamanoMalla)} m y con al menos 8 elementos por tramo recto (H17), y filas a ≤ ${coma(op.tamanoMalla)} m (${losas.muros.length} láminas; relación de aspecto máxima ${coma(Number(losas.aspectoMuros.max.toFixed(2)))}).`,
     );

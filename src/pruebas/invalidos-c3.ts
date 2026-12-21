@@ -53,6 +53,8 @@ export function base(): ModeloFisico {
 
 export type Caso = [nombre: string, mutar: (f: Record<string, unknown> & ModeloFisico) => void, codigo: string, id?: string];
 const m = (o: unknown) => o as never;
+/** Una pieza de zapata corrida bajo el primer tramo del muro. */
+const PIEZAS = [{ tramo: 1, poligono: [[0, -0.5], [1, -0.5], [1, 0.5], [0, 0.5]] }];
 const muro = (f: ModeloFisico, id = "MS") => f.muros!.find((w) => w.id === id) as unknown as Record<string, unknown>;
 const carga = (f: ModeloFisico, id: string) => f.cargas!.find((c) => c.id === id) as unknown as Record<string, unknown>;
 
@@ -79,6 +81,13 @@ export const CATALOGO: Caso[] = [
   ["muro que se solapa con otro en las mismas plantas", (f) => (f.muros as unknown as object[]).push({ id: "M2", puntos: [[2, 0], [6, 0]], desde: "C", hasta: "P1", espesor: 0.2, material: "HA" }), "muro/solapados", "M2"],
   ["muro que se solapa consigo mismo", (f) => (muro(f, "NUC").puntos = [[2, 2], [4, 2], [4, 4], [2, 4], [2, 2], [3, 2]]), "muro/solapados", "NUC"],
   ["borde de losa dentro del espesor de un muro sin ir por su eje (C3-b)", (f) => Object.assign(muro(f), { puntos: [[0, 0.12], [8, 0.12]], espesor: 0.4 }), "losa/borde-en-muro", "L"],
+  // Un muro sobre su zapata corrida (fase ZT2)
+  ["zapata corrida con balasto nulo", (f) => (muro(f).cimentacion = { balasto: 0, piezas: PIEZAS }), "fisico/valor-no-valido", "MS"],
+  ["zapata corrida sin piezas", (f) => (muro(f).cimentacion = { balasto: 30000, piezas: [] }), "fisico/valor-no-valido", "MS"],
+  ["zapata corrida con una pieza de un tramo que no existe", (f) => (muro(f).cimentacion = { balasto: 30000, piezas: [{ ...PIEZAS[0]!, tramo: 9 }] }), "fisico/valor-no-valido", "MS"],
+  ["zapata corrida con una pieza cóncava", (f) => (muro(f).cimentacion = { balasto: 30000, piezas: [{ tramo: 1, poligono: [[0, -0.5], [2, -0.5], [0.5, 0], [2, 0.5], [0, 0.5]] }] }), "fisico/valor-no-valido", "MS"],
+  ["zapata corrida con un ancho de menos", (f) => (muro(f).cimentacion = { balasto: 30000, piezas: PIEZAS, seccion: { canto: 0.5, anchos: [], material: "HA" } }), "fisico/valor-no-valido", "MS"],
+  ["zapata corrida de un material que no existe", (f) => (muro(f).cimentacion = { balasto: 30000, piezas: PIEZAS, seccion: { canto: 0.5, anchos: muro(f).puntos ? (muro(f).puntos as unknown[]).slice(1).map(() => 1) : [], material: "NO" } }), "fisico/valor-no-valido", "MS"],
   ["muro apeado («ninguno») sin nada debajo (fuera de la losa)", (f) => (f.muros as unknown as object[]).push({ id: "MA", puntos: [[9, 2], [11, 2]], desde: "P1", hasta: "P2", espesor: 0.2, material: "HA", base: "ninguno" }), "muro/arranque-sin-apoyo", "MA"],
   ["muro empotrado en una planta con diafragma rígido", (f) => (f.muros as unknown as object[]).push({ id: "MA", puntos: [[5.5, 4.5], [7, 4.5]], desde: "P1", hasta: "P2", espesor: 0.2, material: "HA" }), "apoyo/en-diafragma", "MA"],
   // Huecos

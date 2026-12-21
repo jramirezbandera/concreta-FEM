@@ -154,6 +154,8 @@ export interface Losas {
   muros: LaminaMuro[];
   /** Nudos de la base de cada muro con vínculo. */
   apoyosMuros: Map<string, number[]>;
+  /** Fase ZT2: los nudos de la base de cada tramo de los muros sobre el terreno (`Muro.cimentacion`), por id. */
+  basesMuros: Map<string, number[][]>;
   /** Barras auxiliares de C3-e. */
   auxiliares: MallaMuros["auxiliares"];
   /** Plan de los muros (paños, filas, huecos y empujes unidos), o null sin muros. */
@@ -534,6 +536,7 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     malla: { nudos: 0, laminas: 0, jacobianoMin: 1, bajos: 0, laminasRejilla: 0, plantillas: 0, plantillasRefinadas: 0 },
     muros: [],
     apoyosMuros: new Map(),
+    basesMuros: new Map(),
     auxiliares: [],
     planMuros: null,
     ladosMuros: [],
@@ -1490,7 +1493,8 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
             if (n < 0) continue;
             topo.nudos[n]!.fisicos.add(mw.muro.id);
             nudosMuros.add(n);
-            if (k === mw.kb && (mw.muro.base ?? "empotrado") !== "ninguno") apoyados.add(n);
+            // ZT2: la base sobre el terreno no va fija: la huella de un pilar la toma, como la de un muro que nace en una losa
+            if (k === mw.kb && !mw.muro.cimentacion && (mw.muro.base ?? "empotrado") !== "ninguno") apoyados.add(n);
           }
           for (let j = 0; j < nec.length; j++) {
             if (!nec[j]) continue;
@@ -1927,6 +1931,7 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     const mm = mallarMuros(ctx, topo, plan, (k, w, i) => nudosCadena.get(`${k}:${w}:${i}`)!, esclavosTodos, (k) => [...(estado.get(k)?.huellasK.values() ?? [])], diag);
     r.muros = mm.laminas;
     r.apoyosMuros = mm.apoyos;
+    r.basesMuros = mm.bases;
     r.auxiliares = mm.auxiliares;
     r.aspectoMuros = mm.aspecto;
     r.huellasVigas = huellasVigas(ctx, topo, (k, w, i) => nudosCadena.get(`${k}:${w}:${i}`)!, esclavosTodos);

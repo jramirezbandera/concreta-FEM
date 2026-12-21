@@ -729,6 +729,31 @@
       ],
       "additionalProperties": false
     },
+    "CimentacionMuro": {
+      "type": "object",
+      "properties": {
+        "balasto": {
+          "type": "number"
+        },
+        "piezas": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PiezaCimentacionMuro"
+          }
+        },
+        "seccion": {
+          "$ref": "#/$defs/SeccionCimentacionMuro"
+        },
+        "rigida": {
+          "const": true
+        }
+      },
+      "required": [
+        "balasto",
+        "piezas"
+      ],
+      "additionalProperties": false
+    },
     "CimentacionViga": {
       "type": "object",
       "properties": {
@@ -1322,6 +1347,9 @@
           "items": {
             "$ref": "#/$defs/HuecoMuro"
           }
+        },
+        "cimentacion": {
+          "$ref": "#/$defs/CimentacionMuro"
         }
       },
       "required": [
@@ -1589,6 +1617,25 @@
         "b",
         "tf",
         "tw"
+      ],
+      "additionalProperties": false
+    },
+    "PiezaCimentacionMuro": {
+      "type": "object",
+      "properties": {
+        "tramo": {
+          "type": "number"
+        },
+        "poligono": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          }
+        }
+      },
+      "required": [
+        "tramo",
+        "poligono"
       ],
       "additionalProperties": false
     },
@@ -2081,6 +2128,29 @@
           "additionalProperties": false
         }
       ]
+    },
+    "SeccionCimentacionMuro": {
+      "type": "object",
+      "properties": {
+        "canto": {
+          "type": "number"
+        },
+        "anchos": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "material": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "canto",
+        "anchos",
+        "material"
+      ],
+      "additionalProperties": false
     },
     "SegundoOrdenEdificio": {
       "type": "object",

@@ -540,7 +540,7 @@
         },
         "cimentacionEnCalculo": {
           "$ref": "#/$defs/CimentacionEnCalculo",
-          "description": "Fase ZT (`docs/fem3d/comprobaciones.md` §8.43): las zapatas aisladas y las vigas de cimentación,\ndentro del modelo de cálculo, sobre el terreno (Winkler). Cada zapata con sus dimensiones es una\nlosa de cimentación de su planta (B × L, con sus linderos, del canto h) en la que se apoya su\npilar; cada viga de cimentación con sección, una viga entre los pies de sus pilares que apoya en el\nterreno por su ancho, con el mismo balasto. Lo horizontal, coartado en las zapatas, como en la\nlosa de cimentación. Con ella, las zapatas se comprueban con la presión que sale del cálculo y las\nvigas, con sus esfuerzos del modelo. Sin ella (lo de siempre), los pilares van empotrados y\nzapatas y vigas, fuera del modelo.\n\nEl balasto, kN/m³, lo da siempre el ingeniero (no hay valor por defecto): sin él, la opción no se\naplica y se avisa. `fem balastos` compara la presión de cada zapata con varios."
+          "description": "Fase ZT (`docs/fem3d/comprobaciones.md` §8.43 y §8.49): las zapatas y las vigas de cimentación,\ndentro del modelo de cálculo, sobre el terreno (Winkler). Cada zapata con sus dimensiones es una\nlosa de cimentación de su planta (B × L, con sus linderos, del canto h) en la que se apoya su\npilar; cada viga de cimentación con sección, una viga entre los pies de sus pilares que apoya en el\nterreno por su ancho, con el mismo balasto. También cada zapata combinada con sus medidas, como una losa\nbajo sus pilares, y la zapata corrida (o la común) de cada muro, como muelles bajo su base: el muro\nasienta y gira con ella, la excentricidad de una medianera la equilibran el muro y los forjados del\nmodelo (el `reparto` escrito no actúa) y sus centradoras son vigas de él. Lo horizontal, coartado en las zapatas, como en la\nlosa de cimentación. Con ella, las zapatas se comprueban con la presión que sale del cálculo y las\nvigas, con sus esfuerzos del modelo. Sin ella (lo de siempre), los pilares y los muros van empotrados y\nzapatas y vigas, fuera del modelo.\n\nEl balasto, kN/m³, lo da siempre el ingeniero (no hay valor por defecto): sin él, la opción no se\naplica y se avisa. `fem balastos` compara la presión de cada zapata con varios."
         }
       },
       "additionalProperties": false,
@@ -1407,6 +1407,36 @@
       },
       "additionalProperties": false,
       "description": "Fase ZT: la opción de meter la cimentación en el cálculo."
+    },
+    "CimentacionMuro": {
+      "type": "object",
+      "properties": {
+        "balasto": {
+          "type": "number",
+          "description": "Módulo de balasto vertical, kN/m³ (lo decide el ingeniero)."
+        },
+        "piezas": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PiezaCimentacionMuro"
+          },
+          "description": "La planta de la zapata, en piezas convexas que no se solapan, cada una con el tramo del muro (1, 2…)\nque carga en ella."
+        },
+        "seccion": {
+          "$ref": "#/$defs/SeccionCimentacionMuro",
+          "description": "La zapata como barra a lo largo de la base del muro: reparte su excentricidad por torsión hacia las\nesquinas y puentea los huecos que llegan a la base. Sin ella, la zapata no tiene rigidez a lo largo.\nNo entra con la base articulada (gira libre bajo el muro) ni con `rigida`."
+        },
+        "rigida": {
+          "const": true,
+          "description": "La zapata común de un núcleo: toda la base del muro se mueve como un sólido rígido sobre el terreno."
+        }
+      },
+      "required": [
+        "balasto",
+        "piezas"
+      ],
+      "additionalProperties": false,
+      "description": "Fase ZT2: el terreno bajo la zapata corrida de un muro."
     },
     "CimentacionViga": {
       "type": "object",
@@ -2275,6 +2305,10 @@
           "items": {
             "$ref": "#/$defs/HuecoMuro"
           }
+        },
+        "cimentacion": {
+          "$ref": "#/$defs/CimentacionMuro",
+          "description": "Fase ZT2 (`docs/fem3d/comprobaciones.md` §8.49): la base del muro apoya en el terreno por su zapata\ncorrida, en lugar de en un vínculo fijo. La pone el programa con la cimentación en el cálculo\n(`armado.cimentacionEnCalculo`), desde `armado.zapatasCorridas`; no hace falta escribirla. Winkler\nlineal; lo horizontal, coartado. Con `base` \"empotrado\" (por defecto) la zapata gira con el muro; con\n\"articulado\", asienta con él y no le da momento a través."
         }
       },
       "required": [
@@ -2678,6 +2712,28 @@
       ],
       "additionalProperties": false,
       "description": "Perfil de acero en I o H del catálogo de Concreta, en sus unidades (`src/data/steelProfiles.ts`:\nA en cm², Iy, Iz e It en cm⁴; h, b, tf y tw en mm). Iy es el eje fuerte (canto según z)."
+    },
+    "PiezaCimentacionMuro": {
+      "type": "object",
+      "properties": {
+        "tramo": {
+          "type": "number",
+          "description": "El tramo del muro que carga en ella, desde 1."
+        },
+        "poligono": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          },
+          "description": "Su planta: un polígono convexo, m."
+        }
+      },
+      "required": [
+        "tramo",
+        "poligono"
+      ],
+      "additionalProperties": false,
+      "description": "Fase ZT2: una pieza de la zapata corrida de un muro."
     },
     "Pilar": {
       "type": "object",
@@ -3399,6 +3455,33 @@
         }
       ],
       "description": "Sección de pieza, en m. `b` va según y local y `h` (el canto) según z local. De la forma salen\nlas propiedades (`seccion3D()`) y la huella en planta del pilar, que fija sus zonas rígidas."
+    },
+    "SeccionCimentacionMuro": {
+      "type": "object",
+      "properties": {
+        "canto": {
+          "type": "number",
+          "description": "Canto, m."
+        },
+        "anchos": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "El ancho de la zapata en cada tramo del muro, m."
+        },
+        "material": {
+          "type": "string",
+          "description": "Un hormigón del modelo."
+        }
+      },
+      "required": [
+        "canto",
+        "anchos",
+        "material"
+      ],
+      "additionalProperties": false,
+      "description": "Fase ZT2: la sección de la zapata corrida de un muro."
     },
     "SegundoOrdenEdificio": {
       "type": "object",

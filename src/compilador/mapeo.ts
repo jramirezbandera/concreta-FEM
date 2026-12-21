@@ -39,6 +39,8 @@ export interface BarraMapeada {
    * de la pieza (no está en `piezas`), y sus s son las del extremo de la viga.
    */
   auxiliar?: true;
+  /** Fase ZT2: un trozo de la zapata corrida de un muro sobre el terreno, a lo largo de su base (`pieza`, el muro). Es auxiliar. */
+  zapata?: true;
   /**
    * Tramo de viga con torsión de equilibrio (C4-k): sujeta viguetas en voladizo sin otro apoyo, así
    * que su torsión no se reduce y hay que dimensionarlo a torsión.
@@ -49,8 +51,8 @@ export interface BarraMapeada {
 export interface Mapeo {
   nudos: NudoMapeado[];
   barras: BarraMapeada[];
-  /** Planta de cada restricción; las huellas (C2-d), además, su pilar, y las de las vigas en un muro (C3-i), su viga. */
-  restricciones: { planta: string; pilar?: string; viga?: string }[];
+  /** Planta de cada restricción; las huellas (C2-d), además, su pilar, las de las vigas en un muro (C3-i), su viga, y la zapata común de un núcleo (ZT2), su muro. */
+  restricciones: { planta: string; pilar?: string; viga?: string; muro?: string }[];
   /** C2 y C3: losa o muro de cada lámina, en paralelo a `modelo.laminas` (sólo si hay láminas); las de los ábacos de un reticular (C4), marcadas. */
   laminas?: { losa?: string; muro?: string; abaco?: true }[];
   /** C2: láminas de cada losa, en orden canónico (sólo si hay losas). */
@@ -83,6 +85,13 @@ export interface Mapeo {
    * nudos con muelle, cada uno con su longitud tributaria (m): el muelle es k·b·longitud.
    */
   terrenoVigas?: Record<string, { balasto: number; b: number; nudos: number[]; longitudes: number[] }>;
+  /**
+   * Fase ZT2: lo que cada muro con `cimentacion` apoya en el terreno por su zapata corrida: su balasto, su
+   * área (m²) y, por tramo, los nudos de su base con la K de 3×3 de cada uno sobre (uz, rx, ry), por filas
+   * (la fuerza y los momentos del terreno sobre el nudo son −K·q). `comun`: la zapata común de un núcleo,
+   * con su K en el maestro del enlace. `apoyos`: los nudos con su apoyo horizontal.
+   */
+  terrenoMuros?: Record<string, { balasto: number; area: number; tramos: { nudos: number[]; K: number[][] }[]; apoyos: number[]; comun?: { maestro: number; K: number[] } }>;
   /**
    * Fase LV: los nudos del eje de las vigas que apoya cada apoyo lineal que llega a ellas por su
    * ancho o su cara (sólo si hay alguno). No tienen por qué caer sobre su polilínea.
