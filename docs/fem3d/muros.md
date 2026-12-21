@@ -563,7 +563,7 @@ De lo que dejó MU5 (§13). Las ventanas de 1 m de MU4 miran cada tramo como un 
 - el hormigón de la esquina, que va por metro (el vuelo de dentro, apoyado en dos muros, trabaja menos que la ménsula de 1 m que se comprueba);
 - la zapata común, que no tiene esquinas.
 
-**Decisiones de Claude, por confirmar por el usuario:**
+**Decisiones de Claude, confirmadas por el usuario el 2026-12-21:**
 
 - **MU5-a:** los brazos del bloque, hasta las ventanas que alcanza la junta, y no un largo fijo.
 - **MU5-b:** el área equivalente de una zapata que no es un rectángulo, como la parte simétrica respecto a la carga.
@@ -611,7 +611,7 @@ De lo que dejó MU5 (§13). Decisión del usuario: la junta de dos muros, «como
 
 **No se ha tocado:** el hormigón de la junta, por metro, como en la esquina; la junta con una zapata común; el tramo entero como sólido rígido (MU4-g).
 
-**Decisiones de Claude, por confirmar por el usuario:**
+**Decisiones de Claude, confirmadas por el usuario el 2026-12-21:**
 
 - **MU5-d:** las juntas que no son esquina ni te (el cruce, el quiebro, más de 120°) quedan pendientes, y los dos muros no cumplen.
 - **MU5-e:** en una te, las ventanas del muro que pasa siguen dando su presión, y el bloque añade la zapata del que llega.
@@ -637,6 +637,6 @@ De lo que dejó MU5 (§13). El banco de armado de un muro y el de su zapata corr
 - `app/src/test/murosComprobacion.test.tsx`: el cuadro, bajo el croquis del muro y de la corrida, sigue a lo que se escribe.
 - A mano en la app con el núcleo de los ejemplos: 29 posiciones y 978 kg en el muro (esperas, verticales y horizontales en U por el núcleo cerrado, refuerzos y el dintel con sus cercos), y la corrida en sus cuatro tramos, 316 kg.
 
-**No está:** el despiece en `fem` (sólo en la app), las barras numeradas en el croquis del alzado, la zapata corrida de un muro que no tiene parrilla escrita (sin ella no hay despiece, y se dice), y los planos.
+**No está:** el despiece en `fem` (sólo en la app), horquillas en U en lugar de patillas en los extremos libres y en los bordes de los huecos (como se arman muchas veces), las barras numeradas en el croquis del alzado, la zapata corrida de un muro que no tiene parrilla escrita (sin ella no hay despiece, y se dice), y los planos.
 
-**Decisiones de Claude, por confirmar por el usuario (MU5-g):** las reglas de arriba; en particular, el solape de las verticales y de las horizontales con α6 = 1,5 (el de los pilares), las patillas de 10 Ø en las puntas, las esperas una por vertical, las horizontales hasta la cara de fuera del otro muro en una junta y las piezas de 12 m.
+**Decisiones de Claude, confirmadas por el usuario el 2026-12-21 (MU5-g):** las reglas de arriba; en particular, el solape de las verticales y de las horizontales con α6 = 1,5 (el de los pilares), las patillas de 10 Ø en las puntas, las esperas una por vertical, las horizontales hasta la cara de fuera del otro muro en una junta y las piezas de 12 m.
