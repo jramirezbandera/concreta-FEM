@@ -324,6 +324,10 @@ F03 ya estaba hecha con la R-b (§10: la G1 sola). Quedaban F05 y F11.
 - **Sin resultante pero con momento volcador** (un par de fuerzas a distinta cota), la dirección es la del momento y el sentido, el suyo; antes, «sin carga».
 - **Sin momento volcador pero moviendo la estructura** (fuerzas que se anulan a la misma cota y deforman), queda fuera del método del coeficiente de estabilidad global: no se amplifica, va en `sinMomento` y lo dice el aviso `segundo-orden/sin-momento`. Con él, pilares, muros y barras no se dan por comprobados con β = 1 (`betaUnoNoVale`, como con el segundo orden desactivado y la estructura traslacional). Una hipótesis cuyas fuerzas caen todas en los apoyos no mueve nada y sigue «sin carga».
 
+**Decisiones de Claude, confirmadas por el usuario el 2026-12-21:**
+- **R6-a:** una hipótesis que mueve la estructura sin momento volcador deja los pilares, muros y barras sin dar por comprobados con β = 1. Sin M_H el coeficiente de estabilidad global no existe, y amplificar con el γz de otra hipótesis sería inventarlo.
+- **R6-b:** F05 sólo avisa y no junta casos por sus números: `uso-A` y `uso-B` tienen los mismos ψ y son acciones distintas que la norma deja alternar. La manera de decir «es la misma sobrecarga» es escribir el ψ por su nombre, sin un campo nuevo.
+
 **Qué sale en los modelos** (`validacion/au5/segundoOrden.ts`, `out_segundoOrden.txt`; el «antes» con el código de HEAD en un árbol de trabajo):
 - **Sólo cambian los casos de la imperfección:** θ·P en los nudos de la base, que están empotrados, ya no cuenta en su cortante, que baja de un 1 a un 5 % (en el cine, de 97,9 a 96,5 kN). Con la base en z₀ no cuenta en M_H, así que γz no cambia.
 - **Donde hay apoyos por debajo de z₀**, M_H sube un poco (antes, sus cargas restaban con un brazo negativo) y γz baja: en el muestrario, de 1,00242 a 1,00241; en las viviendas, de 1,01997 a 1,01956. El viento y el sismo del programa no cambian (sus cargas van a los diafragmas).
