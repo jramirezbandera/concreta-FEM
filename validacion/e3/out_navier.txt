@@ -1,25 +1,41 @@
-# validacion/e3/navier.ts — 2026-10-04: placa 6 × 4 m apoyada («hard»), q = -10 kN/m²; errores relativos frente a Navier (Mindlin)
+# validacion/e3/navier.ts — 2026-12-21: placa 6 × 4 m apoyada («hard»), q = -10 kN/m²; errores relativos frente a Navier (Mindlin)
 
 ## isótropa delgada (a/t = 100): multiplicadores {}
-h (m)  | w centro   | Mx centro  | My centro  | Mxy esquina | Qx borde
-0.500  |   -0.351 % |    1.728 % |    1.254 % |   -2.405 % |  -50.633 %
-0.250  |   -0.096 % |    0.438 % |    0.315 % |   -0.785 % |  -41.940 %
-0.125  |   -0.030 % |    0.114 % |    0.084 % |   -0.226 % |  -27.962 %
-orden  |       1.67 |       1.94 |       1.90 |        1.80 |     0.58
-w Navier = -3.517868e-2 m
+h (m)  | w centro   | Mx centro  | My centro  | Mxy esquina | Qx borde   | Qy borde
+0.500  |   -0.351 % |    1.728 % |    1.254 % |   -2.405 % |  -50.633 % |  -22.502 %
+0.250  |   -0.096 % |    0.438 % |    0.315 % |   -0.785 % |  -41.940 % |  -18.993 %
+0.125  |   -0.030 % |    0.114 % |    0.084 % |   -0.226 % |  -27.962 % |  -12.775 %
+orden  |       1.67 |       1.94 |       1.90 |        1.80 |       0.58 |     0.57
+w Navier = -3.517868e-2 m (sin la deformación por cortante, -3.515287e-2: el cortante es el 0.1 % de la flecha)
 
 ## isótropa gruesa (a/t = 15): multiplicadores {}
-h (m)  | w centro   | Mx centro  | My centro  | Mxy esquina | Qx borde
-0.500  |   -0.547 % |    1.921 % |    1.486 % |   -1.844 % |  -18.098 %
-0.250  |   -0.156 % |    0.496 % |    0.384 % |   -0.578 % |   -5.664 %
-0.125  |   -0.041 % |    0.125 % |    0.097 % |   -0.186 % |   -1.479 %
-orden  |       1.93 |       1.98 |       1.98 |        1.64 |     1.94
-w Navier = -1.225106e-4 m
+h (m)  | w centro   | Mx centro  | My centro  | Mxy esquina | Qx borde   | Qy borde
+0.500  |   -0.547 % |    1.921 % |    1.486 % |   -1.844 % |  -18.098 % |   -7.924 %
+0.250  |   -0.156 % |    0.496 % |    0.384 % |   -0.578 % |   -5.664 % |   -2.519 %
+0.125  |   -0.041 % |    0.125 % |    0.097 % |   -0.186 % |   -1.479 % |   -0.678 %
+orden  |       1.93 |       1.98 |       1.98 |        1.64 |       1.94 |     1.89
+w Navier = -1.225106e-4 m (sin la deformación por cortante, -1.186410e-4: el cortante es el 3.2 % de la flecha)
 
 ## ortótropa (reticular, a/t = 20): multiplicadores {"m11":1,"m22":0.3,"m12":0.2,"v13":0.5,"v23":0.15}
-h (m)  | w centro   | Mx centro  | My centro  | Mxy esquina | Qx borde
-0.500  |   -0.152 % |    1.804 % |    1.134 % |   -1.575 % |   -9.494 %
-0.250  |   -0.043 % |    0.451 % |    0.280 % |   -0.510 % |   -2.899 %
-0.125  |   -0.011 % |    0.113 % |    0.070 % |   -0.172 % |   -0.751 %
-orden  |       1.93 |       2.00 |       2.00 |        1.57 |     1.95
-w Navier = -8.283771e-4 m
+h (m)  | w centro   | Mx centro  | My centro  | Mxy esquina | Qx borde   | Qy borde
+0.500  |   -0.152 % |    1.804 % |    1.134 % |   -1.575 % |   -9.494 % |   -6.968 %
+0.250  |   -0.043 % |    0.451 % |    0.280 % |   -0.510 % |   -2.899 % |   -2.161 %
+0.125  |   -0.011 % |    0.113 % |    0.070 % |   -0.172 % |   -0.751 % |   -0.578 %
+orden  |       1.93 |       2.00 |       2.00 |        1.57 |       1.95 |     1.90
+w Navier = -8.283771e-4 m (sin la deformación por cortante, -8.056979e-4: el cortante es el 2.7 % de la flecha)
+
+## ortótropa gruesa (a/t = 5, v13 > v23): multiplicadores {"m11":1,"m22":0.4,"m12":0.3,"v13":0.6,"v23":0.15}
+h (m)  | w centro   | Mx centro  | My centro  | Mxy esquina | Qx borde   | Qy borde
+0.500  |    0.146 % |    1.636 % |    1.363 % |   -1.454 % |   -1.204 % |   -0.207 %
+0.250  |    0.036 % |    0.402 % |    0.333 % |   -0.605 % |   -0.295 % |   -0.046 %
+0.125  |    0.009 % |    0.100 % |    0.083 % |   -0.229 % |   -0.064 % |   -0.023 %
+orden  |       2.00 |       2.01 |       2.01 |        1.40 |       2.21 |     0.96
+w Navier = -1.559229e-5 m (sin la deformación por cortante, -1.003130e-5: el cortante es el 35.7 % de la flecha)
+
+## ortótropa gruesa (a/t = 4, v13 < v23): multiplicadores {"m11":0.5,"m22":1,"m12":0.3,"v13":0.1,"v23":0.5}
+h (m)  | w centro   | Mx centro  | My centro  | Mxy esquina | Qx borde   | Qy borde
+0.500  |   -0.242 % |    2.091 % |    1.404 % |   -2.246 % |    0.560 % |    0.060 %
+0.250  |   -0.060 % |    0.522 % |    0.346 % |   -1.033 % |    0.141 % |    0.018 %
+0.125  |   -0.015 % |    0.131 % |    0.086 % |   -0.406 % |    0.053 % |   -0.005 %
+orden  |       2.00 |       2.00 |       2.00 |        1.35 |       1.42 |     1.88
+w Navier = -5.904199e-6 m (sin la deformación por cortante, -3.234216e-6: el cortante es el 45.2 % de la flecha)

@@ -190,3 +190,38 @@ Hechos los puntos 5 y 6 de §6. Ni el compilador ni la malla cambian. Las refere
   - los huecos 1, 4 (`posicion()`), 5, 8 y 9 de §5;
   - y el peso de los ábacos con casetón perdido (MA3).
 
+## 9. Los huecos de validación (2026-12-21)
+
+Con esto quedan cerrados los nueve huecos de §5: el 2, el 3, el 6 y el 7, con §7 y §8; el 1, el 4, el 5, el 8 y el 9, aquí. El cálculo no cambia: sólo se añaden pruebas y el validador de la malla se hace más estricto (hueco 8), sin que ningún modelo de la batería deje de compilar.
+
+- **Hueco 1, el comprobador de la malla** (`src/pruebas/conformidadMalla.ts`, prueba `conformidadMalla.test.ts`). No usa nada del mallador: lee el modelo analítico y, para la cobertura, el contorno y los huecos dibujados de cada losa y los anchos de las vigas del mapeo. Mira en 3D:
+  - que ninguna arista la usen más de dos láminas de un mismo plano, que dos láminas coplanarias que comparten arista la recorran en sentidos contrarios y queden a lados distintos, que cada lámina sea estrictamente convexa, que no haya dos nudos de láminas en el mismo sitio y que al otro lado de una arista de borde no haya otra lámina del mismo plano (un nudo colgante o una grieta);
+  - y la cobertura: al otro lado de una arista de borde no puede quedar losa dibujada sin láminas, salvo a menos de 0,1 m del borde dibujado (el arreglo lo mueve hasta ~2·ε_snap) o en el ancho de una viga.
+  - La prueba le inyecta siete defectos a una malla buena (una lámina que falta, una con la normal al revés, un nudo partido en dos, una lámina partida sin tocar las vecinas, una repetida, una cóncava) y encuentra cada uno con su tipo. En cinco mallas del compilador (una retícula, un modelo de C3 con muros, la rampa, la pirámide y la planta en alas girada con hueco) no encuentra nada.
+  - **El barrido** (`validacion/huecos/malla.ts`, `out_malla.txt`) cubre las 20 geometrías de G, las 24 retículas al azar con y sin muros, los cinco modelos de la metamórfica de C3 con y sin su ruido, la cubierta, la pirámide, la rampa y los siete ejemplos de la app, con seis juegos de opciones: por defecto, sin rejilla, LV1, la unión por el eje, sin tiras de borde y h = 0,5. Son 526 mallas. Otros dos modelos (el muestrario y las viviendas de la app) no compilan con la unión por el eje, porque con esa opción un borde de losa dentro de una viga es error (C2-c).
+    - **Con LV2, que es lo de por defecto, y con todas las demás opciones, ningún defecto.**
+    - Con `refinoEsquinas: false` (LV1), 48 mallas tienen vacíos, todos a ≤ 56 mm del ancho de una viga. Es la cara del ancho que en LV1 sale inclinada hasta ε_snap, la que corrigió LV-8: la malla de la losa acaba antes del ancho dibujado, y lo de en medio va con la viga.
+    - LV1 se queda como está, porque es la opción de las referencias congeladas bit a bit.
+- **Hueco 4.** La prueba de AU-9 está en `empotramiento.test.ts` (§8). `DiagramasBarras.posicion()` sí tenía prueba desde E2, así que §5 se equivocaba: en `barras.test.ts`, los desplazamientos del eje en los nudos intermedios frente a la barra partida, a 1e-11. No tiene consumidor, porque la deformada del visor sale de los diagramas.
+- **Hueco 5, la batería de cortes** (`src/motor/cortesHuecos.test.ts`). Casos:
+  - el pórtico de E5 con un asiento y un giro impuestos en sus apoyos;
+  - el mismo pórtico con empotramiento parcial (α de 0,05 a 0,9 en los dos extremos de las barras que cruzan los cortes);
+  - el pórtico con las dos cosas a la vez;
+  - la lámina plegada y el edificio de E3 con la normal de todas las láminas invertida.
+
+  Cada corte cierra el equilibrio con el lado A a ≤ 1e-9, y las metamórficas no lo cambian. Con impuestos, las metamórficas van sin el giro, porque un uz impuesto girado ya no es un uz. No ha hecho falta cambiar nada del motor.
+- **Hueco 8, `malla/lado-perdido` con todos los subtramos** (`mallado.ts`). Antes, un lado con algún subtramo en la malla pasaba aunque le faltaran otros. Ahora es un lado perdido cada subtramo que cumple tres cosas: no es arista, tiene losa a un lado o al otro, y ninguna arista de la malla paralela pasa por su punto medio.
+  - La primera versión, sin la última condición, saltaba en la metamórfica del ruido de C3. Era un tramo de 0,25 mm entre dos puntos de la cadena que el ruido deja juntos, cubierto por la arista que pasa por encima; el comprobador del hueco 1 da esa malla por buena.
+  - No se ha encontrado ningún lado perdido de verdad: las 526 mallas del barrido y las pruebas del compilador compilan igual que antes.
+- **Hueco 9, los dos oráculos:**
+  - **La placa gruesa** (`CASOS_NAVIER_GRUESA` en `validacion/e3/navier.ts`, prueba en `navier.test.ts`): dos placas de Mindlin ortótropas, de a/t = 5 con v13 > v23 y de a/t = 4 con v13 < v23, en las que el cortante es el 36 % y el 45 % de la flecha. Con h = 0,125 m, frente a Navier:
+    - w, a ≤ 0,015 %;
+    - Mx y My, a ≤ 0,13 %, y Mxy, a ≤ 0,41 %;
+    - Qx y Qy de borde, a ≤ 0,07 %;
+    - orden 2 en w y en los momentos.
+
+    `erroresNavier` da también Qy.
+  - **La J de la sección en T** (`src/secciones/torsionT.test.ts`): la función de tensiones de Prandtl por diferencias finitas, con gradiente conjugado y sin nada de `seccion3D.ts`. Contrastada con la serie del rectángulo: orden 2, y la extrapolación de Richardson a ≤ 1e-4.
+    - En cuatro T de vigueta, la J de `seccionT` (la suma de los dos rectángulos) queda **entre un 17 y un 20 % por debajo de la de verdad**: es la unión, que su comentario ya deja fuera a sabiendas, del lado de la flexibilidad.
+    - En las viguetas de un paño no pesa nada, porque llevan la torsión liberada en un extremo (C4-c). El reticular sólo toma A e I de la T.
+    - Sólo cuenta en una viga con una sección `forma: "T"` escrita por el usuario, y ahí la torsión de las vigas de hormigón ya va ×0,1 (D4). **Propuesta de Claude, por confirmar por el usuario:** dejarla como está.

@@ -1677,8 +1677,56 @@ export function mallarPlantaCon(arreglo: Arreglo, losas: readonly LosaMallar[], 
   // Con anchos: los lados que tocan losa, y los puntos dentro de ella o en esos lados
   const extremoRelevante = new Set<number>();
   if (conAnchos) lados.forEach((l, i) => ladoA[i]!.relevante && (extremoRelevante.add(l.a), extremoRelevante.add(l.b)));
+  /**
+   * Hueco 8 de la auditoría del 2026-10-25: un lado con algún subtramo en la malla pasaba aunque le
+   * faltaran otros. Un subtramo que no es arista, con losa a un lado o al otro (a 10·ε_geom, como
+   * `ladoA`) y sin ninguna arista de la malla paralela que pase por su punto medio, es un lado
+   * perdido. Fuera de la losa o en el ancho de una viga no tiene por qué estar, y un punto de la
+   * cadena que la malla no usa (dos puntos a 0,25 mm que el ruido deja juntos) lo cubre la arista
+   * que pasa por encima de él.
+   */
+  let segmentosMalla: [Vec2, Vec2][] | null = null;
+  const cubiertoPorArista = (m: Vec2, u: Vec2): boolean => {
+    segmentosMalla ??= [...aristasMalla.keys()].map((k) => {
+      const [p, q] = k.split(",").map(Number) as [number, number];
+      return [P[p]!, P[q]!];
+    });
+    for (const [A, B] of segmentosMalla) {
+      const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+      if (!(L > 0) || Math.abs(((B[0] - A[0]) * u[1] - (B[1] - A[1]) * u[0]) / L) > 1e-6) continue;
+      if (distanciaASegmento(m, A, B) <= 10 * epsGeom) return true;
+    }
+    return false;
+  };
+  const subtramoPerdido = (i: number): [Vec2, Vec2] | null => {
+    const c = cadenas[i]!;
+    for (let j = 0; j + 1 < c.length; j++) {
+      const [p, q] = [c[j]!, c[j + 1]!];
+      if (aristasMalla.has(p < q ? `${p},${q}` : `${q},${p}`)) continue;
+      const [A, B] = [P[p]!, P[q]!];
+      const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+      // Por debajo de ε_geom no es un tramo (dos puntos que el ruido deja casi juntos y la malla une)
+      if (!(L > epsGeom)) continue;
+      const m: Vec2 = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+      const d = 10 * epsGeom;
+      const nu: Vec2 = [-(B[1] - A[1]) / L, (B[0] - A[0]) / L];
+      if (!(enLosa([m[0] + d * nu[0], m[1] + d * nu[1]]) >= 0 || enLosa([m[0] - d * nu[0], m[1] - d * nu[1]]) >= 0)) continue;
+      if (!cubiertoPorArista(m, [(B[0] - A[0]) / L, (B[1] - A[1]) / L])) return [A, B];
+    }
+    return null;
+  };
   lados.forEach((l, i) => {
-    if (nudosLado[i]!.length) return;
+    if (nudosLado[i]!.length) {
+      const s = subtramoPerdido(i);
+      if (s)
+        problemas.push({
+          losa: enLosa([(s[0][0] + s[1][0]) / 2, (s[0][1] + s[1][1]) / 2]),
+          severidad: "error",
+          codigo: "malla/lado-perdido",
+          mensaje: `Un tramo de ${l.trazos.map((t) => arreglo.trazos[t]!.id).join(", ")} entre (${s[0][0].toFixed(3)}, ${s[0][1].toFixed(3)}) y (${s[1][0].toFixed(3)}, ${s[1][1].toFixed(3)}) no es arista de la malla.`,
+        });
+      return;
+    }
     const [A, B] = [P[l.a]!, P[l.b]!];
     const borde = l.trazos.some((t) => trazoLosa.has(arreglo.trazos[t]!));
     const k = conAnchos ? enRegion([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]) : enLosa([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]);
