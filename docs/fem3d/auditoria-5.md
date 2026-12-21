@@ -1,6 +1,6 @@
 # Quinta auditoría: los tres informes de Codex (F01–F29), contrastados, y el plan de arreglo (2026-12-20)
 
-Los informes son del 2026-12-19, sobre `25ff709c` (el mismo código que se ha contrastado). Aquí está qué es real, cuánto pesa en los modelos de verdad y en qué orden se arregla. **Hechas R0, R1, R2, R-b, R3 y R4 (§7–§12); lo demás, sin tocar.**
+Los informes son del 2026-12-19, sobre `25ff709c` (el mismo código que se ha contrastado). Aquí está qué es real, cuánto pesa en los modelos de verdad y en qué orden se arregla. **Hechas R0, R1, R2, R-b, R3, R4 y R5 (§7–§13); lo demás, sin tocar.**
 
 ## 1. Cómo se ha contrastado
 
@@ -278,4 +278,35 @@ Adelantada de la R6 (F03). Decidida por el usuario: no hay proyectos que mantene
 - **Las referencias congeladas de CO3, LI5 y MU3,** regeneradas a sabiendas (`validacion/au5/cambiosLosasMuros.ts`, `out_cambiosLosasMuros.txt`): sólo ganan las filas de las capas (88), que cumplen todas; ningún armado, veredicto ni fila de antes cambia.
 
 **Pruebas:** `auditoria5Losas.test.ts` (10): el axil con el tirante y sin él, la base de antes que ya no cumple y lo propuesto que sí, el giro de 90°, que sin tracción la flexión y lo propuesto sean los del módulo, el pendiente con diafragma rígido y una carga G (y no con una del viento), el canto y la distancia libre a mano, y la losa y el muro de 120 mm con 30 y 55 mm de recubrimiento.
+
+## 13. R5, hecha (2026-12-21)
+
+| | Antes | Ahora |
+|---|---|---|
+| F19 | El par alrededor de la vertical del pilar se escribía como 0 al llevar la reacción a la zapata. Con 300 kN y un par de 300 kN·m, una zapata de 1,15 × 1,15 × 0,40 salía «cumple» | El par llega a la zapata aislada (`CargaZapata.Mz`) y a la combinada (la suma de los de sus pilares) y se comprueba con H frente al rozamiento de la base: fila `deslizamiento-giro` |
+| F14 | En GEO-SIS el deslizamiento pedía FS ≥ 1,5 y el vuelco FS ≥ 2,0, los de la situación persistente | Los de la extraordinaria de la tabla 2.1 del DB SE-C: 1,1 y 1,2/0,9 = 1,33, en las aisladas y las combinadas (las filas del módulo, cambiadas en el adaptador) y en el deslizamiento de las corridas y de la zapata común |
+| F15 | `comprobarZapata` con la lista de combinaciones de terreno o de ELU vacía salía «cumple» | Queda pendiente, con lo que no se ha comprobado |
+| F27 | La horizontal mínima de un muro de más de 50 cm iba con el espesor entero | Con 50 cm (CE A19 §9.6.3(1)); el 25 % de la vertical, igual |
+| F29 | El atado transversal sólo se miraba por encima del 2 % de vertical | También las horquillas de §9.6.4(2): si alguna barra pasa de Ø16 o tiene un recubrimiento de no más de 2Ø, hacen falta 4 por m². Se escriben en el armado del muro (`horquillas`, R-e); sin ellas, pendiente. `fem armar` las propone |
+
+**F19, cómo** (`src/comprobaciones/terrenoSituacion.ts`, decisión de Claude, por confirmar como R5-a):
+- **El rozamiento de la base es lo único que devuelve el par** (las vigas centradoras, que también lo frenan con su flexión lateral, no se cuentan: del lado seguro). Con la presión uniforme sobre el área equivalente B*·L* (la de la presión, DB SE-C 4.3.1.3), el par que resiste solo es μ·V·ρ, con ρ la distancia media de esa área a su centro (fórmula cerrada del rectángulo).
+- **Con H a la vez, la interacción lineal** γR·(H/(μ·V) + |Mz|/(μ·V·ρ)) ≤ 1, con γR de la situación (1,5 o 1,1). La verdadera, la del rozamiento de Coulomb en un cuerpo rígido, es convexa y queda por fuera: la lineal es del lado seguro. Sin par, la fila del módulo de siempre; con par y sin H, también se comprueba.
+- **No se cuenta el par que da H por no pasar por el centro del área equivalente** (en una medianera, H por el brazo hasta el pilar): el módulo tampoco lo cuenta en el deslizamiento, y meterlo cambiaría todas las medianeras.
+- **Las corridas y la zapata común no llevan el par**: el muro lo reparte a lo largo de su base y ésta lo resiste con su largo.
+- Un par de menos de 0,01 kN·m no da fila (`MZ_MINIMO`): es ruido del cálculo.
+
+**F29, cómo** (`motivoHorquillas`, `comprobar/muros.ts`; la exención, decisión de Claude por confirmar):
+- **La nota de §9.6.4(2) exime con barras de Ø ≤ 16 y un recubrimiento de más de 2Ø.** Se mira cada barra de la parrilla y de los refuerzos con su recubrimiento real: la horizontal va por fuera (MU3-a) con el de la obra, y la vertical con ése más el Ø de la horizontal de su cara. Con 30 mm, una horizontal de Ø16 ya las pide (30 ≤ 32); una vertical de Ø16 detrás de una horizontal de Ø10, no (40 > 32).
+- **El dato:** `armado.muros.<id>.horquillas` = `{ diametro, porM2 }`. Con él, la fila `atado/horquillas` (porM2 ≥ 4; 4 justas cumplen). Sin él, pendiente con el motivo.
+- **Al proponer:** 4 por m² con el Ø de un cerco de pilar para la mayor vertical, máx(6, Ø/4), sólo si las parrillas las piden.
+- Lo de más del 2 % de vertical (§9.6.4(1), atado como el de un pilar) sigue pendiente: las horquillas no lo cierran.
+
+**Qué sale en los modelos** (`validacion/au5/zapatasMuros.ts`, `out_zapatasMuros.txt`; el «antes» con el código de HEAD en un árbol de trabajo):
+- **El par vertical es pequeño en los ejemplos:** de 0,1 a 1,3 kN·m en la base de sus pilares, y el deslizamiento con él sube como mucho 0,01 (el pórtico de acero, 0,988 frente a 0,987; en ninguno cambia lo propuesto). En el cine, hasta +0,022, y en dos zapatas llega a mandar: P29, 0,996 frente a 0,977 sin el par, y P87, 0,978 frente a 0,956. El de la ficha de Codex (300 kN·m sobre 300 kN) sí falla, y lo propuesto o lo resiste o no hay propuesta.
+- **F14 baja las zapatas que manda el sismo** (hormigón de las aisladas propuestas): en `ejemplo`, B1 y B2 de 1,65 a 1,50 m (−9 %); en la vivienda, diez de 23 (P20, de 1,40 a 1,15 m; −12 %); en el edificio, las dos de esquina, de 2,75 a 2,70 m (−0,04 %); en el cine, 27 de 94 (P29, de 3,65 × 0,85 a 2,80 × 0,65; P40, de 3,40 a 2,70; de 222 a 183 m³, −17 %). Lo que cumple, igual. La corrida común del muestrario, de 1,55 × 1,00 a 1,60 × 0,85 de vuelo con otra parrilla.
+- **F29:** el muro M2 del muestrario (con refuerzos de más de Ø16) pide horquillas y se le proponen 4/m² de Ø8 (antes, «cumple» sin ellas); los demás muros de los ejemplos, no. **F27:** ningún muro de los ejemplos pasa de 50 cm.
+- **Las referencias congeladas** (`validacion/au5/cambiosZapatasMuros.ts`, `out_cambiosZapatasMuros.txt`): CO5 y MU3, idénticas; en MU4, sólo el deslizamiento de las corridas con sismo (×1,1/1,5) y dos zapatas del núcleo con sismo, de 1,40 a 1,35 m. El oráculo de la zapata común (`validacion/mu/oraculo_corrida.py`) pedía 1,5 con sismo: corregido, cambia su único caso con sismo.
+
+**Pruebas:** `auditoria5Zapatas.test.ts` (14): la distancia media a mano y por integración, la interacción a mano, el bloque A de Codex del pilar a la zapata (el par llega, la de 1,15 m ya no cumple), sin par ni fila nueva, el par puro con la cuenta a mano, el ensayo F de Codex (1,20 y 0,88 en el deslizamiento, 1,20 y 0,80 en el vuelco, las dos situaciones en los dos órdenes), F15 en sus tres maneras, F27 con 499, 500, 501 y 800 mm en B500 y B400, F29 con Ø20, con horquillas, con pocas, la exención con Ø12 y Ø16 y un refuerzo de Ø20, lo propuesto y el dato. La identidad de `comprobar/zapatas.test.ts` llama al módulo con las filas de su situación.
 

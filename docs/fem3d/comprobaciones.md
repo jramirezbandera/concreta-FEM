@@ -1588,6 +1588,16 @@ De la quinta auditoría (`auditoria-5.md` §12, hallazgos F23 y F26). Amplía §
 - **Que quepa la parrilla (F26, `capas.ts`):** en las macizas, los ábacos y los muros, el canto de las cuatro capas con su mayor diámetro, dos recubrimientos (más el cerco, si lo hay) y la distancia libre máx(Ø, 20 mm) entre las dos interiores, y en cada capa la distancia libre con su refuerzo intercalado. Si ni la base cabe, no hay propuesta y se dice por qué.
 - Ni los ejemplos de la app ni el cine cambian; las referencias de CO3, LI5 y MU3 sólo ganan las filas de las capas.
 
+### 8.48 Las zapatas y los muros: el par vertical, el sismo en el terreno y el atado (2026-12-21)
+
+De la quinta auditoría (`auditoria-5.md` §13, hallazgos F19, F14, F15, F27 y F29). Amplía §8.9 (CO5), §8.38 (ZC), §11 de `muros.md` (MU4) y §10 de `muros.md` (MU3).
+
+- **El par alrededor de la vertical (F19, `terrenoSituacion.ts`):** llega a la zapata aislada y a la combinada y se comprueba con H frente al rozamiento de la base sobre el área equivalente, con la interacción lineal γR·(H/(μ·V) + |Mz|/(μ·V·ρ)) ≤ 1 (fila `deslizamiento-giro`). Las centradoras no se cuentan.
+- **El terreno con sismo (F14):** en GEO-SIS, el deslizamiento con γR = 1,1 y el vuelco con 1,2/0,9, en las cuatro clases de zapata; las filas del módulo de zapatas se cambian en el adaptador, sin tocar la copia.
+- **Sin combinaciones (F15):** una zapata aislada sin las de terreno o sin las de ELU queda pendiente.
+- **Los muros (F27, F29):** la horizontal mínima de un muro de más de 50 cm, con 50 cm; y las horquillas de §9.6.4(2) (`armado.muros.<id>.horquillas`, 4 por m²) cuando alguna barra pasa de Ø16 o tiene un recubrimiento de no más de 2Ø; sin ellas, pendiente. `fem armar` las propone.
+- Las zapatas que manda el sismo bajan (en el cine, −17 % de hormigón); el par vertical es pequeño y sólo manda en dos zapatas del cine, por 0,02.
+
 ## 9. Fuera de esta fase
 
 - Lo de CO-b: acero, muros, viguetas y encepados (las zapatas combinadas, hechas en §8.38).
