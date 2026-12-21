@@ -143,13 +143,17 @@ export interface DemandasLosa {
   /** Los ábacos de un reticular, como los usa el cálculo (polígonos en planta); sin ellos, ninguno. */
   abacos: Vec2[][];
   cimentacion: boolean;
-  /** Fase LI: la losa es inclinada: sus estaciones llevan `axil` y la flexión se comprueba con él (LI5). */
+  /**
+   * Fase LI: la losa es inclinada, o horizontal sin diafragma rígido en su planta (A4-28, F23): sus
+   * estaciones llevan `axil` y la flexión se comprueba con él (LI5).
+   */
   inclinada?: true;
   /**
-   * A4-28: una losa horizontal que recibe el empuje de un forjado inclinado en una planta con diafragma
-   * rígido: la tracción que le deja no se calcula, y la losa queda pendiente.
+   * A4-28 y F23: una losa horizontal en una planta con diafragma rígido que recibe algo que tiene que
+   * pasar por ella como tracción (el empuje de un forjado inclinado, una carga horizontal suya de un
+   * caso G o Q): la tracción no se calcula, y la losa queda pendiente. El motivo.
    */
-  empujeEnDiafragma?: true;
+  empujeEnDiafragma?: string;
   direcciones: [DemandasDireccion, DemandasDireccion];
   /** Combinaciones de ELU. */
   combinaciones: number;
@@ -231,7 +235,7 @@ function* calcularDemandasLosa(q: Consultas, id: string): Generator<Paso, Respue
     }
   };
   const direcciones: DemandasDireccion[] = [];
-  // A4-28: la horizontal que recibe el empuje de un forjado inclinado
+  // A4-28 y F23: la tracción de membrana de una losa horizontal
   const empuje = q.empujeLosa(id);
   const pilaresPlanta = pilaresDePlanta(q, losa.planta);
   const radio = CANTOS_PUNZONAMIENTO * losa.espesor;
@@ -348,8 +352,8 @@ function* calcularDemandasLosa(q: Consultas, id: string): Generator<Paso, Respue
       reticular: losa.reticular ? { intereje: losa.reticular.intereje, nervio: losa.reticular.nervio, capa: losa.reticular.capa } : null,
       abacos: losa.reticular ? abacosDe(q.fisico, losa).map((p) => p.map((v): Vec2 => [v[0], v[1]])) : [],
       cimentacion: losa.cimentacion !== undefined,
-      ...(losa.plano !== undefined || empuje === "membrana" ? { inclinada: true as const } : {}),
-      ...(empuje === "diafragma" ? { empujeEnDiafragma: true as const } : {}),
+      ...(losa.plano !== undefined || empuje?.modo === "membrana" ? { inclinada: true as const } : {}),
+      ...(empuje?.modo === "diafragma" ? { empujeEnDiafragma: empuje.motivo } : {}),
       direcciones: [direcciones[0]!, direcciones[1]!],
       combinaciones: elu.valor.factores.length,
       sinELS: cp === null,

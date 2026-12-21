@@ -50,10 +50,14 @@ export interface PropuestaMuro {
   probados: number;
   /** Lo que se queda sin propuesta: las estaciones donde ningún refuerzo de la tabla basta. */
   sinRefuerzo: { franja: string; l: number; cara: CaraMuro; motivo: string }[];
+  /** R4 (F26): por qué el armado propuesto no puede cumplir (la base no cabe en el espesor). */
+  motivo?: string;
 }
 
 const FILA_ESTACION = /\/(flexion|pandeo|cortante|fisuracion)$/;
-const REGLA = /\/(as-min|separacion|malla-(vertical|horizontal)-(izquierda|derecha))$/;
+/** R4 (F26): que quepan las capas; el refuerzo que no cabe se descarta como el que no basta. */
+const FILA_CAPAS = /\/(capas|libre)$/;
+const REGLA = /\/(as-min|separacion|capas|libre|malla-(vertical|horizontal)-(izquierda|derecha))$/;
 
 export function proponerMuro(d: DemandasMuro, datos?: DatosArmado, previo?: Pick<ArmadoMuro, "beta">): PropuestaMuro {
   let probados = 0;
@@ -81,6 +85,10 @@ export function proponerMuro(d: DemandasMuro, datos?: DatosArmado, previo?: Pick
         }
       }
     }
+  // R4 (F26): si ni la base cabe en el espesor, no hay propuesta que lo arregle (más acero no cabe): se
+  // dice, y los refuerzos se buscan sin esa regla, para que se vea lo demás que pide
+  const noCaben = reglas(a).find((f) => f.estado === "fail" && f.id.endsWith("/capas"));
+  const motivo = noCaben ? `No caben las cuatro capas de la parrilla en el espesor (${noCaben.fila.valueStr}, ${noCaben.fila.limitStr}): hay que subir el espesor o bajar el recubrimiento` : undefined;
   // Los machones: la horizontal de las dos caras sube hasta que cumplen a cortante en el plano
   if (d.machones.length) {
     const soloMachones: DemandasMuro = { ...d, franjas: [], dinteles: [] };
@@ -105,7 +113,7 @@ export function proponerMuro(d: DemandasMuro, datos?: DatosArmado, previo?: Pick
   const cumpleEstacion = (fr: FranjaDemandasMuro, e: EstacionMuro, c: CaraMuro, x: ArmadoMuro): boolean => {
     probados++;
     const solo: DemandasMuro = { ...d, franjas: [{ ...fr, estaciones: [e] }], machones: [], dinteles: [] };
-    return !comprobarMuro(solo, obra(x)).filas.some((f) => f.estado === "fail" && f.cara === c && FILA_ESTACION.test(f.id));
+    return !comprobarMuro(solo, obra(x)).filas.some((f) => f.estado === "fail" && f.cara === c && (FILA_ESTACION.test(f.id) || (!noCaben && FILA_CAPAS.test(f.id))));
   };
   const refuerzos: RefuerzoMuro[] = [];
   for (const fr of d.franjas) {
@@ -199,7 +207,7 @@ export function proponerMuro(d: DemandasMuro, datos?: DatosArmado, previo?: Pick
   // 3. Unir los de franjas vecinas con la misma barra que se tocan y se pisan a lo largo
   const unidos = unir(refuerzos);
   const propuesto: ArmadoMuro = { ...a, ...(unidos.length ? { refuerzos: unidos } : {}), ...(Object.keys(dinteles).length ? { dinteles } : {}) };
-  return { armado: propuesto, comprobacion: comprobarMuro(d, obra(propuesto)), probados, sinRefuerzo };
+  return { armado: propuesto, comprobacion: comprobarMuro(d, obra(propuesto)), probados, sinRefuerzo, ...(motivo ? { motivo } : {}) };
 }
 
 /** Une los refuerzos de la misma dirección, cara y barra cuyos rectángulos se tocan o se pisan (su envolvente), hasta que no queda ninguno por unir. */

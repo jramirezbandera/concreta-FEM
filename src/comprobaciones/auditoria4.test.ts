@@ -321,11 +321,11 @@ describe("A4-28: la losa horizontal que recibe el empuje de una inclinada", () =
   it("con diafragma rígido, su tracción no se calcula y queda pendiente", () => {
     const { c, q } = resolver(mixta());
     expect(c.diagnosticos.map((d) => d.codigo)).toContain("losa/empuje-en-diafragma");
-    expect(q.empujeLosa("A")).toBe("diafragma");
+    expect(q.empujeLosa("A")?.modo).toBe("diafragma");
     expect(q.empujeLosa("B")).toBeNull();
     const d = demandasLosa(q, "A");
     if (!d.valido) throw new Error("sin demandas");
-    expect(d.valor.empujeEnDiafragma).toBe(true);
+    expect(d.valor.empujeEnDiafragma).toMatch(/empuje de un forjado inclinado/);
     expect(d.valor.direcciones.every((dir) => dir.estaciones.every((e) => !e.axil))).toBe(true);
     const { armado } = proponerLosa(d.valor);
     if (!armado) throw new Error("sin propuesta");
@@ -335,7 +335,7 @@ describe("A4-28: la losa horizontal que recibe el empuje de una inclinada", () =
   });
   it("sin diafragma, sus franjas llevan el axil y se comprueba con su tracción", () => {
     const { q } = resolver(mixta("ninguno"));
-    expect(q.empujeLosa("A")).toBe("membrana");
+    expect(q.empujeLosa("A")?.modo).toBe("membrana");
     const d = demandasLosa(q, "A");
     if (!d.valido) throw new Error("sin demandas");
     expect(d.valor.inclinada).toBe(true);

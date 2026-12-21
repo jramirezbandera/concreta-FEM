@@ -346,8 +346,9 @@ describe("CO3: comprobar una losa", () => {
     expect(r.estado).not.toBe("fail");
     expect(r.grupo).toBe("refuerzo:0");
     expect(r.resistente!).toBeGreaterThan(c0.filas.find((f) => f.id === "x-sup/bending")!.resistente!);
-    // La dirección Y no cambia
-    expect(c1.filas.filter((f) => f.direccion === 2).map((f) => f.aprovechamiento)).toEqual(c0.filas.filter((f) => f.direccion === 2).map((f) => f.aprovechamiento));
+    // La dirección Y no cambia (salvo el canto de las cuatro capas, que es de la parrilla entera, F26)
+    const y = (c: typeof c0) => c.filas.filter((f) => f.direccion === 2 && !f.id.endsWith("/capas")).map((f) => f.aprovechamiento);
+    expect(y(c1)).toEqual(y(c0));
   });
 
   it("las estaciones que piden refuerzo son las que hacen fallar la fila de su grupo", () => {

@@ -67,7 +67,8 @@ import { toStatus, type CheckRow, type CheckStatus } from "../concreta/lib/calcu
 import { getConcrete, getFyd } from "../concreta/data/materials.ts";
 import { wkMax } from "../concreta/data/factors.ts";
 import { DATOS_ARMADO, type DatosArmado, type Exposicion } from "../armado.ts";
-import { areaBarrasMuro, armadoDintelParrilla, CARAS_MURO, cubre, textoArmadoDintel, textoBarrasMuro, type ArmadoMuro, type CaraMuro, type DireccionMuro } from "../armadoMuros.ts";
+import { areaBarrasMuro, armadoDintelParrilla, CARAS_MURO, cubre, DIRECCIONES_MURO, textoArmadoDintel, textoBarrasMuro, type ArmadoMuro, type CaraMuro, type DireccionMuro } from "../armadoMuros.ts";
+import { cantoCapas, estadoCapas, mayorDiametro, separacionCapa, type Capa } from "../capas.ts";
 import type { DemandasMuro, EstacionMuro, PuntoMN } from "../demandas/muros.ts";
 
 /** El armado de un muro con los datos de la obra. */
@@ -619,6 +620,32 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
     const filaMax = (CUANTIA_VERTICAL_MAXIMA * Ac) / vMax;
     filas.push({ id: "vertical/as-max", direccion: "vertical", descripcion: "Armadura vertical máxima", articulo: "CE A19 §9.6.2(1)", aprovechamiento: vMax / (CUANTIA_VERTICAL_MAXIMA * Ac), estado: toStatus(vMax / (CUANTIA_VERTICAL_MAXIMA * Ac)), refuerzos: [], grupo: "seccion", fila: fila("vertical/as-max", "Armadura vertical máxima", "CE A19 §9.6.2(1)", 1 / filaMax, `As = ${vMax.toFixed(0)} mm²/m`, `4 % · Ac = ${(CUANTIA_VERTICAL_MAXIMA * Ac).toFixed(0)} mm²/m`) });
     if (vMax > CUANTIA_ATADO * Ac) pendientes.push({ motivo: `La vertical de ${d.muro} llega al ${((100 * vMax) / Ac).toFixed(1)} % de Ac (> 2 %): pide atado transversal (CE A19 §9.6.4), que no se comprueba.` });
+  }
+
+  // ─── R4 (F26, `../capas.ts`): que quepan las cuatro capas y su separación libre ─────────────
+  {
+    const capa = (dir: DireccionMuro, c: CaraMuro): Capa => ({
+      base: a[dir][c],
+      refuerzos: (a.refuerzos ?? []).flatMap((x, i) => (x.direccion === dir && x.cara === c ? [{ indice: i, barras: x.barras }] : [])),
+    });
+    // La horizontal por fuera y la vertical por dentro, en cada cara (MU3-a)
+    const k = cantoCapas(t, r, [
+      [capa("horizontal", "izquierda"), capa("vertical", "izquierda")],
+      [capa("horizontal", "derecha"), capa("vertical", "derecha")],
+    ]);
+    const desc = "Caben las cuatro capas de la parrilla: 2·r + Σ Ø + libre ≤ t";
+    const valor = `2·${r} + ${k.diametros.join(" + ")} + ${k.libreMinima.toFixed(0)} = ${k.necesario.toFixed(0)} mm`;
+    for (const dir of DIRECCIONES_MURO)
+      for (const c of CARAS_MURO) {
+        const m = mayorDiametro(capa(dir, c));
+        const grupo: GrupoMuro = m.refuerzo >= 0 ? `refuerzo:${m.refuerzo}` : `base:${dir}:${c}`;
+        const id = `${dir}-${c}/capas`;
+        filas.push({ id, direccion: dir, cara: c, descripcion: desc, articulo: "CE A19 §8.2(2)", aprovechamiento: k.aprovechamiento, estado: estadoCapas(k.aprovechamiento), refuerzos: m.refuerzo >= 0 ? [m.refuerzo] : [], grupo, fila: { ...fila(id, desc, "CE A19 §8.2(2)", k.aprovechamiento, valor, `t = ${t.toFixed(0)} mm`), status: estadoCapas(k.aprovechamiento) } });
+        const sp = separacionCapa(capa(dir, c));
+        const idl = `${dir}-${c}/libre`;
+        const dl = `Distancia libre entre barras de la ${dir}, cara ${c}${sp.refuerzo >= 0 ? `, con el refuerzo ${sp.refuerzo + 1}` : ""}`;
+        filas.push({ id: idl, direccion: dir, cara: c, descripcion: dl, articulo: "CE A19 §8.2(2)", aprovechamiento: sp.aprovechamiento, estado: estadoCapas(sp.aprovechamiento), refuerzos: sp.refuerzo >= 0 ? [sp.refuerzo] : [], grupo: sp.refuerzo >= 0 ? `refuerzo:${sp.refuerzo}` : `base:${dir}:${c}`, fila: { ...fila(idl, dl, "CE A19 §8.2(2)", sp.aprovechamiento, `${sp.libre.toFixed(0)} mm`, `≥ máx(Ø; 20) = ${sp.libreMinima.toFixed(0)} mm`), status: estadoCapas(sp.aprovechamiento) } });
+      }
   }
 
   // ─── Flexión de los machones en su plano, y los cortos como pilar (A3-14) ───────────────────

@@ -1225,8 +1225,8 @@ export class Consultas {
     return r ? { valido: true, valor: r, diagnosticos: [] } : this.noExiste("La franja de una losa inclinada", id);
   }
 
-  /** A4-28: lo que hace el empuje de los forjados inclinados en una losa horizontal (`EsfuerzosFranjas.empuje`). */
-  empujeLosa(id: string): "membrana" | "diafragma" | null {
+  /** A4-28 y F23: la tracción de membrana de una losa horizontal (`EsfuerzosFranjas.empuje`). */
+  empujeLosa(id: string): { modo: "membrana" } | { modo: "diafragma"; motivo: string } | null {
     return this.esfuerzosFranjas().empuje(id);
   }
 

@@ -1,0 +1,39 @@
+
+## 1022.json: losas 0/0 cumplen
+
+## edificio.json: losas 7/7 cumplen
+  L-N1 maciza tracción 0.0 kN/m · cumple 0.999 · capas 122/250 mm · x-inf Ø10/150 · x-sup Ø10/150 · y-inf Ø10/150 · y-sup Ø10/150 · 156 refuerzos
+  L-N2 maciza tracción 0.0 kN/m · cumple 1.000 · capas 134/250 mm · x-inf Ø10/150 · x-sup Ø10/150 · y-inf Ø10/150 · y-sup Ø10/150 · 201 refuerzos
+  L-N3 maciza tracción 0.0 kN/m · cumple 1.000 · capas 134/250 mm · x-inf Ø10/150 · x-sup Ø10/150 · y-inf Ø10/150 · y-sup Ø10/150 · 199 refuerzos
+  L-N4 maciza tracción 0.0 kN/m · cumple 1.000 · capas 130/250 mm · x-inf Ø10/150 · x-sup Ø10/150 · y-inf Ø10/150 · y-sup Ø10/150 · 175 refuerzos
+  L-N5 maciza tracción 0.0 kN/m · cumple 0.998 · capas 122/250 mm · x-inf Ø10/150 · x-sup Ø10/150 · y-inf Ø10/150 · y-sup Ø10/150 · 28 refuerzos
+  L-N6 maciza tracción 0.0 kN/m · cumple 0.987 · capas 120/250 mm · x-inf Ø10/150 · x-sup Ø10/150 · y-inf Ø10/150 · y-sup Ø10/150 · 1 refuerzo
+  L-N7 maciza tracción 0.0 kN/m · cumple 0.805 · capas 120/250 mm · x-inf Ø10/150 · x-sup Ø10/150 · y-inf Ø10/150 · y-sup Ø10/150
+
+## ejemplo.json: losas 2/2 cumplen
+  L-P1 maciza tracción 0.0 kN/m · cumple 0.996 · capas 128/200 mm · x-inf Ø12/300 · x-sup Ø12/300 · y-inf Ø12/300 · y-sup Ø12/300 · 9 refuerzos
+  L-P2 maciza tracción 0.0 kN/m · cumple 0.869 · capas 128/200 mm · x-inf Ø12/300 · x-sup Ø12/300 · y-inf Ø12/300 · y-sup Ø12/300 · 5 refuerzos
+
+## muestrario.json: losas 1/2 cumplen
+  L1 maciza tracción 0.0 kN/m · cumple 0.993 · capas 124/250 mm · x-inf Ø10/150 · x-sup Ø10/150 · y-inf Ø10/150 · y-sup Ø10/150 · 4 refuerzos
+  L2 reticular tracción 0.0 kN/m · no cumple 6.907 · capas  · x-inf 1Ø12 · x-sup 2Ø12 · y-inf 1Ø12 · y-sup 2Ø12 · ábacos: x-inf Ø12/200 · x-sup Ø12/200 · y-inf Ø12/200 · y-sup Ø12/200 · 48 refuerzos · 39 zonas de cercos
+  muros 2/2 cumplen
+  M1 t 300 · cumple 0.998 · capas 120 mm · v Ø10/250 · Ø10/250 | h Ø10/150 · Ø10/150 | 11 refuerzos
+  M2 t 250 · cumple 0.965 · capas 171 mm · v Ø10/300 · Ø10/300 | h Ø12/250 · Ø12/250 | 22 refuerzos | 3 dinteles
+
+## nucleo.json: losas 1/1 cumplen
+  L-N1 maciza tracción 0.0 kN/m · cumple 0.990 · capas 128/220 mm · x-inf Ø12/300 · x-sup Ø12/300 · y-inf Ø12/300 · y-sup Ø12/300 · 23 refuerzos
+  muros 1/1 cumplen
+  NUCLEO t 250 · cumple 0.962 · capas 126 mm · v Ø10/300 · Ø10/300 | h Ø12/250 · Ø12/250 | 12 refuerzos | 1 dintel
+
+## vivienda.json: losas 2/2 cumplen
+  L-CUB reticular tracción 0.0 kN/m · cumple 0.996 · capas  · x-inf 1Ø12 · x-sup 1Ø16 · y-inf 1Ø12 · y-sup 1Ø16 · ábacos: x-inf Ø12/200 · x-sup Ø12/200 · y-inf Ø12/200 · y-sup Ø12/200 · 15 refuerzos · 9 zonas de cercos
+  L-CUB-S reticular tracción 0.0 kN/m · cumple 0.984 · capas  · x-inf 1Ø12 · x-sup 1Ø16 · y-inf 1Ø10 · y-sup 1Ø12 · ábacos: x-inf Ø12/200 · x-sup Ø12/200 · y-inf Ø12/200 · y-sup Ø12/200 · 16 refuerzos · 13 zonas de cercos
+
+## viviendas.json: losas 4/4 cumplen
+  L-PB maciza tracción 0.0 kN/m · cumple 0.916 · capas 128/250 mm · x-inf Ø12/250 · x-sup Ø12/250 · y-inf Ø12/250 · y-sup Ø12/250 · 6 refuerzos
+  L-N1 reticular tracción 0.0 kN/m · cumple 1.000 · capas  · x-inf 1Ø12 · x-sup 2Ø10 · y-inf 1Ø12 · y-sup 1Ø16 · ábacos: x-inf Ø12/200 · x-sup Ø12/200 · y-inf Ø12/200 · y-sup Ø12/200 · 22 refuerzos · 35 zonas de cercos
+  L-CUB-S maciza (con membrana) tracción 91.7 kN/m · cumple 0.900 · capas 128/200 mm · x-inf Ø12/300 · x-sup Ø12/300 · y-inf Ø12/300 · y-sup Ø12/300 · 1 refuerzo
+  L-CUB-N maciza (con membrana) tracción 91.7 kN/m · cumple 0.908 · capas 128/200 mm · x-inf Ø12/300 · x-sup Ø12/300 · y-inf Ø12/300 · y-sup Ø12/300 · 1 refuerzo
+  muros 1/1 cumplen
+  M1 t 300 · cumple 0.955 · capas 120 mm · v Ø10/250 · Ø10/250 | h Ø10/150 · Ø10/150

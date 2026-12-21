@@ -289,6 +289,9 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
         a[donde]![arm] = b;
         const c = (ultimo = probar({ direccion: k, estaciones }));
         const suyas = c.filas.filter((f) => f.armadura === arm && (donde === "abacos") === (f.seccion === "abaco"));
+        // R4 (F26): si la menor de la tabla no cabe, ninguna cabe (todas tienen al menos su diámetro)
+        const noCabe = b === tabla[0] ? suyas.find((f) => f.id.endsWith("/capas") && f.estado === "fail") : undefined;
+        if (noCabe) return { armado: null, comprobacion: c, probados, sinRefuerzo: [], motivo: `no caben las cuatro capas de la parrilla${donde === "abacos" ? " de los ábacos" : ""} (${noCabe.fila.valueStr}, ${noCabe.fila.limitStr}): hay que subir el canto o bajar el recubrimiento` };
         if (c.pendientes.length || suyas.some((f) => f.estado === "fail" && !DEMANDA.test(f.id) && f.grupo !== "seccion")) continue;
         if (M !== undefined && donde === "base" && suyas.some((f) => f.resistente !== undefined && f.resistente < M)) continue;
         vale = true;

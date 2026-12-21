@@ -83,10 +83,11 @@ import { getConcrete, getFyd } from "../concreta/data/materials.ts";
 import { makeCheckQty, makeDetailingCheck, toStatus, type CheckRow, type CheckStatus } from "../concreta/lib/calculations/types.ts";
 import { GAMMA_C } from "../concreta/data/factors.ts";
 import { forjadosDefaults, type ForjadosInputs } from "../concreta/data/defaults.ts";
-import { areaBarra, cuantiaGeometrica, DATOS_ARMADO, FACTOR_MINIMA_REDUCIDA, ramasDe, type ArmadoForjado, type ArmaduraForjado, type BarrasForjado, type CercosForjado, type DatosArmado, type Exposicion, type RefuerzoForjado } from "../armado.ts";
+import { ARMADURAS_FORJADO, areaBarra, cercosPorMetro, cuantiaGeometrica, DATOS_ARMADO, FACTOR_MINIMA_REDUCIDA, ramasDe, type ArmadoForjado, type ArmaduraForjado, type BarrasForjado, type CercosForjado, type DatosArmado, type Exposicion, type RefuerzoForjado } from "../armado.ts";
 import { armaduraDe, COMPRESION_RELEVANTE, direccionArmadura, type DemandasLosa, type EstacionLosa, type SeccionLosa } from "../demandas/losas.ts";
 import type { PuntoMN } from "../demandas/muros.ts";
 import { capacidadFranja } from "./muros.ts";
+import { cantoCapas, estadoCapas, mayorDiametro, separacionCapa, type Capa } from "../capas.ts";
 
 /** El armado de una losa con los datos de la obra: lo que se le da a la comprobación. */
 export interface ArmadoLosa extends ArmadoForjado {
@@ -206,6 +207,13 @@ interface CortanteCara {
   /** El resistente de una estación de esta cara: VRd,c, menos lo que le quita su tracción en una losa inclinada (LI5). */
   resistente: (e: EstacionLosa) => number;
 }
+
+/**
+ * F23: la tracción de membrana (kN/m) por debajo de la cual un grupo de estaciones se comprueba a
+ * flexión con el módulo, como sin axil. Una losa sin diafragma rígido y sólo con cargas verticales no
+ * tiene tracción (0, no ruido), y la sección con axil da un MRd hasta un 1,5 % distinto del módulo.
+ */
+export const TRACCION_NULA = 1e-6;
 
 /** El área de hormigón que lleva el axil de un metro de losa o de un nervio (mm²) y su ancho de cortante (mm). */
 function seccionAxil(d: Pick<DemandasLosa, "espesor" | "reticular">, seccion: SeccionLosa): { Ac: number; b: number } {
@@ -520,10 +528,10 @@ export function comprobarLosa(d: DemandasLosa, a: ArmadoLosa, op: OpcionesCompro
     pendiente(`el material ${d.material.id} no es hormigón`);
     return fin();
   }
-  // A4-28: el empuje de un forjado inclinado, recogido por el diafragma rígido de la planta
+  // A4-28 y F23: lo que tiene que pasar por la losa como tracción, recogido por el diafragma rígido
   if (d.empujeEnDiafragma && !op.solo)
     pendiente(
-      `la losa recibe el empuje de un forjado inclinado y su planta (${d.planta}) tiene diafragma rígido: la tracción que le deja no se calcula. Para que se calcule y se compruebe, ponga la planta sin diafragma`,
+      `la losa ${d.empujeEnDiafragma} y su planta (${d.planta}) tiene diafragma rígido: la tracción que le deja no se calcula. Para que se calcule y se compruebe, ponga la planta sin diafragma`,
     );
   // LI5-b: la compresión de una losa inclinada no se cuenta a favor, y su pandeo no se comprueba: con
   // mucha, trabaja como un muro
@@ -570,21 +578,24 @@ export function comprobarLosa(d: DemandasLosa, a: ArmadoLosa, op: OpcionesCompro
         const armadura = armaduraDe(k, cara);
         const tracciona = x[cara] > MOMENTO_MINIMO;
         const flexion = sec.checks.find((f) => f.id === "bending");
-        // LI5: en una maciza o un ábaco inclinados, la flexión con su tracción, exacta (MRd(N))
-        const conAxil = d.inclinada && g.seccion !== "nervio" && tracciona ? flexionAxil(parcial.h, d.material.fck, a.fyk, res, cara).peor(g.estaciones) : null;
+        // LI5: en una maciza o un ábaco inclinados (o sin diafragma rígido, F23), la flexión con su
+        // tracción, exacta (MRd(N)). Sin tracción en el grupo, la del módulo, como en una losa cualquiera
+        const conAxil = d.inclinada && g.seccion !== "nervio" && tracciona && g.estaciones.some((e) => (e.axil?.traccion ?? 0) > TRACCION_NULA) ? flexionAxil(parcial.h, d.material.fck, a.fyk, res, cara).peor(g.estaciones) : null;
+        // La fila de flexión con la tracción (LI5, F23); la usa también la alternativa de CO3-k
+        const flexionAx = conAxil
+          ? Number.isFinite(conAxil.util)
+            ? { ...makeCheckQty("bending", `Flexión con la tracción de membrana: MEd ≤ MRd(N), N = ${conAxil.p.n.toFixed(1)} kN/m`, conAxil.p.m, conAxil.MRd, "moment", "CE Anejo 19 §6.1"), utilization: conAxil.util, status: toStatus(conAxil.util) }
+            : { id: "bending", description: `La tracción de membrana agota la armadura: N = ${conAxil.p.n.toFixed(1)} kN/m`, valueStr: `N = ${conAxil.p.n.toFixed(1)} kN/m`, limitStr: "As·fyd", utilization: Infinity, status: "fail" as const, article: "CE Anejo 19 §6.1" }
+          : null;
         for (const f00 of sec.checks) {
           let f0 = f00;
-          if (conAxil && f00.id === "bending") {
-            const N = conAxil.p.n;
-            f0 = Number.isFinite(conAxil.util)
-              ? { ...makeCheckQty("bending", `Flexión con la tracción de membrana: MEd ≤ MRd(N), N = ${N.toFixed(1)} kN/m`, conAxil.p.m, conAxil.MRd, "moment", "CE Anejo 19 §6.1"), utilization: conAxil.util, status: toStatus(conAxil.util) }
-              : { id: "bending", description: `La tracción de membrana agota la armadura: N = ${N.toFixed(1)} kN/m`, valueStr: `N = ${N.toFixed(1)} kN/m`, limitStr: "As·fyd", utilization: Infinity, status: "fail", article: "CE Anejo 19 §6.1" };
-          } else if (d.inclinada && f00.id === "bending" && tracciona && g.seccion === "nervio") f0 = { ...f00, description: `${f00.description} (con la tracción de membrana: MEd + N·h/2)` };
+          if (flexionAx && f00.id === "bending") f0 = flexionAx;
+          else if (d.inclinada && f00.id === "bending" && tracciona && g.seccion === "nervio") f0 = { ...f00, description: `${f00.description} (con la tracción de membrana: MEd + N·h/2)` };
 
           if (f0.id.startsWith("anchorage-")) continue;
           if (FILAS_TRACCION.has(f0.id) && !tracciona) continue;
           // CO3-k: donde la mínima del módulo no se cumple, las dos filas de su alternativa
-          const alternativa = f0.id === "as-min" && f0.status === "fail" && conMinimaReducida(d, a) && flexion && Number.isFinite(flexion.utilization) && f0.utilization > 0 ? filasMinimaReducida(f0, flexion, 1000 * d.espesor, a.fyk, d.material.fck) : null;
+          const alternativa = f0.id === "as-min" && f0.status === "fail" && conMinimaReducida(d, a) && flexion && Number.isFinite((flexionAx ?? flexion).utilization) && f0.utilization > 0 ? filasMinimaReducida(f0, flexionAx ?? flexion, 1000 * d.espesor, a.fyk, d.material.fck) : null;
           for (const f of alternativa ?? [f0]) {
           const de = f.id === "bending" && conAxil ? conAxil.e : f.id === "bending" || f.id === "as-min-elu" ? x.de[cara] : f.id === "cracking" ? x.de[cara === "inferior" ? "cpInferior" : "cpSuperior"] : undefined;
           filas.push({
@@ -665,9 +676,54 @@ export function comprobarLosa(d: DemandasLosa, a: ArmadoLosa, op: OpcionesCompro
       }
     }
   }
+  // R4 (F26): que quepan las cuatro capas de la parrilla y su separación libre
+  filas.push(...filasCapasLosa(d, a));
   const r = fin();
   if (!op.solo) r.sinEstaciones = (a.refuerzos ?? []).map((_, i) => i).filter((i) => !cubiertas.has(i));
   return r;
+}
+
+/**
+ * R4 (F26, `../capas.ts`): las filas de las capas de una maciza o de los ábacos de un reticular: el
+ * canto (cuatro capas, la X por fuera y la Y por dentro) y la separación libre de cada capa con su
+ * refuerzo intercalado. La del canto va en las cuatro armaduras (cada una puede ser la que no cabe);
+ * su grupo, la base o el refuerzo de mayor diámetro de esa capa. En los nervios, el hueco de las barras
+ * lo mira el módulo (`arrangeNervioBars`).
+ */
+export function filasCapasLosa(d: Pick<DemandasLosa, "espesor" | "reticular" | "direcciones">, a: ArmadoLosa): FilaLosa[] {
+  const filas: FilaLosa[] = [];
+  const secciones: ("maciza" | "abaco")[] = d.reticular ? (a.abacos && d.direcciones.some((x) => x.estaciones.some((e) => e.seccion === "abaco")) ? ["abaco"] : []) : ["maciza"];
+  for (const seccion of secciones) {
+    const base = seccion === "abaco" ? a.abacos! : a.base;
+    const capa = (arm: ArmaduraForjado): Capa => ({
+      base: { diametro: base[arm].diametro, separacion: base[arm].separacion ?? Infinity },
+      refuerzos: (a.refuerzos ?? []).flatMap((r, i) => (r.armadura === arm && (seccion === "abaco") === (r.en === "abacos") && r.barras.separacion ? [{ indice: i, barras: { diametro: r.barras.diametro, separacion: r.barras.separacion } }] : [])),
+    });
+    const capas = Object.fromEntries(ARMADURAS_FORJADO.map((arm) => [arm, capa(arm)])) as Record<ArmaduraForjado, Capa>;
+    const h = 1000 * d.espesor;
+    // Los cercos de la losa (CO3-l) abrazan la parrilla por fuera: su diámetro va en el recubrimiento
+    const cerco = Math.max(0, ...(a.cercos ?? []).filter((x) => cercosPorMetro(x, !!d.reticular) && (seccion === "abaco") === (x.en === "abacos")).map((x) => x.cercos.diametro));
+    const rec = a.recubrimiento + cerco;
+    const c = cantoCapas(h, rec, [
+      [capas["x-inf"], capas["y-inf"]],
+      [capas["x-sup"], capas["y-sup"]],
+    ]);
+    const donde = seccion === "abaco" ? " (ábacos)" : "";
+    const desc = `Caben las cuatro capas de la parrilla${donde}: 2·r + Σ Ø + libre ≤ h`;
+    const valor = `2·${rec} + ${c.diametros.join(" + ")} + ${c.libreMinima.toFixed(0)} = ${c.necesario.toFixed(0)} mm`;
+    const estado = estadoCapas;
+    for (const arm of ARMADURAS_FORJADO) {
+      const m = mayorDiametro(capas[arm]);
+      const grupo: GrupoLosa = m.refuerzo >= 0 ? `refuerzo:${m.refuerzo}` : `${seccion === "abaco" ? "abacos" : "base"}:${arm}`;
+      const fila: CheckRow = { id: "capas", description: desc, valueStr: valor, limitStr: `h = ${h.toFixed(0)} mm`, utilization: c.aprovechamiento, status: estado(c.aprovechamiento), article: "CE Anejo 19 §8.2(2)" };
+      filas.push({ id: `${arm}/capas`, armadura: arm, direccion: direccionArmadura(arm), seccion, refuerzos: m.refuerzo >= 0 ? [m.refuerzo] : [], descripcion: desc, articulo: fila.article, aprovechamiento: c.aprovechamiento, estado: fila.status, grupo, fila });
+      const sp = separacionCapa(capas[arm]);
+      const dsep = `Distancia libre entre barras de la capa ${arm}${donde}${sp.refuerzo >= 0 ? `, con el refuerzo ${sp.refuerzo + 1}` : ""}`;
+      const fs: CheckRow = { id: "libre", description: dsep, valueStr: `${sp.libre.toFixed(0)} mm`, limitStr: `≥ máx(Ø; 20) = ${sp.libreMinima.toFixed(0)} mm`, utilization: sp.aprovechamiento, status: estado(sp.aprovechamiento), article: "CE Anejo 19 §8.2(2)" };
+      filas.push({ id: `${arm}/libre`, armadura: arm, direccion: direccionArmadura(arm), seccion, refuerzos: sp.refuerzo >= 0 ? [sp.refuerzo] : [], descripcion: dsep, articulo: fs.article, aprovechamiento: sp.aprovechamiento, estado: fs.status, grupo: sp.refuerzo >= 0 ? `refuerzo:${sp.refuerzo}` : `${seccion === "abaco" ? "abacos" : "base"}:${arm}`, fila: fs });
+    }
+  }
+  return filas;
 }
 
 /**
@@ -753,11 +809,12 @@ export function estacionesQueFallan(d: DemandasLosa, a: ArmadoLosa, armadura: Ar
     // LI5: en una maciza o un ábaco inclinados, la flexión con su tracción (la fila de `comprobarLosa`)
     const cara = inferior ? "inferior" : "superior";
     let conAxil: FlexionAxil | null = null;
-    if (d.inclinada && g.seccion !== "nervio") {
+    if (d.inclinada && g.seccion !== "nervio" && g.estaciones.some((e) => (e.axil?.traccion ?? 0) > TRACCION_NULA)) {
       const res = calcForjados(entradaLosa(parcial, x));
       if (res.valid) conAxil = flexionAxil(parcial.h, d.material.fck, a.fyk, res, cara);
     }
-    const fallaM = conAxil ? (conAxil.peor(g.estaciones)?.util ?? 0) >= 1 : reducida ? FACTOR_MINIMA_REDUCIDA * M > sec.MRd * (1 + 1e-9) : falla(sec, "bending");
+    const factor = reducida ? FACTOR_MINIMA_REDUCIDA : 1;
+    const fallaM = conAxil ? factor * (conAxil.peor(g.estaciones)?.util ?? 0) >= 1 : reducida ? FACTOR_MINIMA_REDUCIDA * M > sec.MRd * (1 + 1e-9) : falla(sec, "bending");
     // El mayor momento cuasipermanente con el que la fisura cumple
     let cpLimite = Infinity;
     if (falla(sec, "cracking")) {
@@ -773,7 +830,7 @@ export function estacionesQueFallan(d: DemandasLosa, a: ArmadoLosa, armadura: Ar
     for (const e of g.estaciones) {
       const [m, cp] = [momentoEquivalente(e, cara, d.espesor).m, cuasipermanenteEquivalente(e, cara, d.espesor)];
       // «falla» del módulo: aprovechamiento ≥ 1
-      if ((fallaM && (conAxil ? conAxil.estacion(e) >= 1 : reducida ? FACTOR_MINIMA_REDUCIDA * m * e.ancho > sec.MRd * (1 + 1e-9) : m * e.ancho >= sec.MRd)) || cp * e.ancho > cpLimite) if (!r.includes(e)) r.push(e);
+      if ((fallaM && (conAxil ? factor * conAxil.estacion(e) >= 1 : reducida ? FACTOR_MINIMA_REDUCIDA * m * e.ancho > sec.MRd * (1 + 1e-9) : m * e.ancho >= sec.MRd)) || cp * e.ancho > cpLimite) if (!r.includes(e)) r.push(e);
     }
   }
   return r;

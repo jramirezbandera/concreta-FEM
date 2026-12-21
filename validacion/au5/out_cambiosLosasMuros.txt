@@ -1,0 +1,14 @@
+
+# congelado-co3.json
+## losa-dos-apoyos: 8 filas nuevas de capas (0 fallan); 0 cambios en lo demás
+## losa-plana-sismo: 8 filas nuevas de capas (0 fallan); 0 cambios en lo demás
+## losa-reticular: 8 filas nuevas de capas (0 fallan); 0 cambios en lo demás
+## vivienda: 16 filas nuevas de capas (0 fallan); 0 cambios en lo demás
+
+# congelado-li5.json
+## losas: 24 filas nuevas de capas (0 fallan); 0 cambios en lo demás
+## panos: 0 filas nuevas de capas (0 fallan); 0 cambios en lo demás
+
+# congelado-mu3.json
+## muestrario: 16 filas nuevas de capas (0 fallan); 0 cambios en lo demás
+## nucleo-sismo: 8 filas nuevas de capas (0 fallan); 0 cambios en lo demás

@@ -820,6 +820,46 @@
       "estado": "ok"
      },
      {
+      "id": "vertical-izquierda/capas",
+      "aprovechamiento": 0.4,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/libre",
+      "aprovechamiento": 0.08333333333333333,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/capas",
+      "aprovechamiento": 0.4,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/libre",
+      "aprovechamiento": 0.17391304347826086,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-izquierda/capas",
+      "aprovechamiento": 0.4,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-izquierda/libre",
+      "aprovechamiento": 0.14285714285714285,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-derecha/capas",
+      "aprovechamiento": 0.4,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-derecha/libre",
+      "aprovechamiento": 0.14285714285714285,
+      "estado": "ok"
+     },
+     {
       "id": "machon/M1:PB:T1:M1/flexion",
       "aprovechamiento": 0.005768368024840067,
       "estado": "ok"
@@ -1132,6 +1172,46 @@
      {
       "id": "vertical/as-max",
       "aprovechamiento": 0.05235987755982988,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/capas",
+      "aprovechamiento": 0.496,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/libre",
+      "aprovechamiento": 0.06896551724137931,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/capas",
+      "aprovechamiento": 0.496,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/libre",
+      "aprovechamiento": 0.06896551724137931,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-izquierda/capas",
+      "aprovechamiento": 0.496,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-izquierda/libre",
+      "aprovechamiento": 0.08403361344537816,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-derecha/capas",
+      "aprovechamiento": 0.496,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-derecha/libre",
+      "aprovechamiento": 0.08403361344537816,
       "estado": "ok"
      },
      {
@@ -2173,6 +2253,46 @@
      {
       "id": "vertical/as-max",
       "aprovechamiento": 0.0900589894029074,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/capas",
+      "aprovechamiento": 0.504,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-izquierda/libre",
+      "aprovechamiento": 0.14492753623188406,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/capas",
+      "aprovechamiento": 0.504,
+      "estado": "ok"
+     },
+     {
+      "id": "vertical-derecha/libre",
+      "aprovechamiento": 0.06896551724137931,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-izquierda/capas",
+      "aprovechamiento": 0.504,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-izquierda/libre",
+      "aprovechamiento": 0.08403361344537816,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-derecha/capas",
+      "aprovechamiento": 0.504,
+      "estado": "ok"
+     },
+     {
+      "id": "horizontal-derecha/libre",
+      "aprovechamiento": 0.08403361344537816,
       "estado": "ok"
      },
      {

@@ -53,6 +53,8 @@ export interface MuroComprobado {
   /** Con una propuesta: lo probado y las estaciones que se quedan sin refuerzo. */
   probados?: number;
   sinRefuerzo?: { franja: string; l: number; cara: CaraMuro; motivo: string }[];
+  /** R4 (F26): por qué lo propuesto no puede cumplir (la base no cabe en el espesor). */
+  motivo?: string;
 }
 
 export interface ComprobacionMuros {
@@ -129,7 +131,7 @@ export function* pasosMuros(q: Consultas, armado: ArmadoMuros | undefined, datos
       const p = proponerMuro(d.valor, datos, escrito);
       c = p.comprobacion;
       a = p.armado;
-      extra = { probados: p.probados, ...(p.sinRefuerzo.length ? { sinRefuerzo: p.sinRefuerzo } : {}) };
+      extra = { probados: p.probados, ...(p.sinRefuerzo.length ? { sinRefuerzo: p.sinRefuerzo } : {}), ...(p.motivo ? { motivo: p.motivo } : {}) };
     } else if (escrito) {
       c = comprobarMuro(d.valor, armadoMuroObra(escrito, datos));
       a = escrito;

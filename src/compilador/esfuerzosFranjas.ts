@@ -135,7 +135,7 @@ import { alineada, anchoNominal, carasFranjas, COSENO_APOYO_PILAR, ejesArmado, e
 import type { Mapeo } from "./mapeo.ts";
 import { distanciaAHuella } from "./geometria2d.ts";
 import { cotaPlano, TOL_COSTURA } from "./inclinacion.ts";
-import { nudoEnHuella } from "./poligonos.ts";
+import { nudoEnHuella, puntoEnPoligono, puntoEnRegion } from "./poligonos.ts";
 import type { Contexto, LosaCompilada } from "./validar.ts";
 import { diafragmaDe } from "./piezas.ts";
 
@@ -347,8 +347,8 @@ export class EsfuerzosFranjas {
       // Fase LI: en una losa inclinada, lo que mide de verdad cada metro en planta a lo largo y a lo ancho
       const pl = l?.plano;
       if (pl) r = r.map((f) => ({ ...f, escala: { d: Math.hypot(1, pl.gx * f.d[0] + pl.gy * f.d[1]), n: Math.hypot(1, pl.gx * f.n[0] + pl.gy * f.n[1]) } }));
-      // A4-28: la horizontal que recibe el empuje sin diafragma lleva su axil como una inclinada, con escala 1
-      else if (this.empuje(losa) === "membrana") r = r.map((f) => ({ ...f, escala: { d: 1, n: 1 } }));
+      // A4-28 y F23: la horizontal sin diafragma rígido lleva su axil como una inclinada, con escala 1
+      else if (this.empuje(losa)?.modo === "membrana") r = r.map((f) => ({ ...f, escala: { d: 1, n: 1 } }));
       this.franjasDe.set(losa, r);
     }
     return r;
@@ -427,16 +427,28 @@ export class EsfuerzosFranjas {
   }
 
   /**
-   * A4-28: lo que hace el empuje de los forjados inclinados en una losa horizontal. La recibe si en su
-   * planta hay un faldón (losa o paño inclinados) o se cose a ella una rampa. Con diafragma rígido en la
-   * planta, lo recoge el diafragma y la tracción que le deja a la losa no se calcula (`"diafragma"`); sin
-   * él, la losa tiene sus esfuerzos de membrana y sus franjas llevan el axil (`"membrana"`). null si la
-   * losa no existe, es inclinada o no lo recibe.
+   * La tracción de membrana de una losa horizontal (A4-28 y R4, F23). Sin diafragma rígido en su planta,
+   * la losa tiene sus esfuerzos de membrana y sus franjas llevan el axil, como una inclinada
+   * (`{ modo: "membrana" }`): el empuje de un faldón o una rampa, una carga horizontal, la acción de T
+   * de las vigas. Con diafragma rígido, lo que va en el plano lo recoge el diafragma y la losa no tiene
+   * esfuerzos de membrana: si recibe algo que tiene que pasar por ella como tracción (el empuje de un
+   * faldón o una rampa, o una carga horizontal suya de un caso G o Q: no la del viento ni la del sismo,
+   * para las que está el diafragma), su tracción no se calcula (`{ modo: "diafragma", motivo }`). null
+   * si la losa no existe, es inclinada o no lleva nada de eso.
    */
-  empuje(losa: string): "membrana" | "diafragma" | null {
+  empuje(losa: string): { modo: "membrana" } | { modo: "diafragma"; motivo: string } | null {
+    let r = this.empujes.get(losa);
+    if (r === undefined) this.empujes.set(losa, (r = this.calcularEmpuje(losa)));
+    return r;
+  }
+
+  private readonly empujes = new Map<string, { modo: "membrana" } | { modo: "diafragma"; motivo: string } | null>();
+
+  private calcularEmpuje(losa: string): { modo: "membrana" } | { modo: "diafragma"; motivo: string } | null {
     const l = this.ctx.losaDe.get(losa);
     if (!l || l.plano) return null;
     const k = this.ctx.planta.get(l.losa.planta)!;
+    if (diafragmaDe(this.ctx, k) !== "rigido") return { modo: "membrana" };
     const recibe =
       !!this.ctx.inclinacion?.enPlanta(k) ||
       this.ctx.losas.some((o) => {
@@ -444,7 +456,9 @@ export class EsfuerzosFranjas {
         const kr = this.ctx.planta.get(o.losa.planta)!;
         return k === kr || k === kr + 1;
       });
-    return !recibe ? null : diafragmaDe(this.ctx, k) === "rigido" ? "diafragma" : "membrana";
+    if (recibe) return { modo: "diafragma", motivo: "recibe el empuje de un forjado inclinado" };
+    const cargas = cargasHorizontalesEnLosa(this.ctx, l);
+    return cargas.length ? { modo: "diafragma", motivo: `lleva cargas horizontales en su plano (${cargas.slice(0, 4).join(", ")}${cargas.length > 4 ? ` y ${cargas.length - 4} más` : ""})` } : null;
   }
 
   /**
@@ -540,8 +554,8 @@ export class EsfuerzosFranjas {
     // Fase LI: el plano de una losa inclinada. kd y kn, los metros reales de un metro en planta según d
     // y según n (uno de los dos es 1: LI-d); la normal de la losa, hacia arriba
     const pl = l.plano;
-    // A4-28: también la horizontal que recibe el empuje de un forjado inclinado sin diafragma que lo recoja
-    const conAxil = !!pl || this.empuje(l.losa.id) === "membrana";
+    // A4-28 y F23: también la horizontal sin diafragma rígido
+    const conAxil = !!pl || this.empuje(l.losa.id)?.modo === "membrana";
     const [gd, gn] = pl ? [pl.gx * d[0] + pl.gy * d[1], pl.gx * n[0] + pl.gy * n[1]] : [0, 0];
     const [kd, kn] = pl ? [Math.hypot(1, gd), Math.hypot(1, gn)] : [1, 1];
     const normal: Vec3 = pl ? [-pl.gx * pl.cos, -pl.gy * pl.cos, pl.cos] : [0, 0, 1];
@@ -1477,4 +1491,38 @@ export class EsfuerzosFranjas {
       this.hechas.set(f.id, { franja: f, estaciones: e, diagnosticos: diag.lista });
     });
   }
+}
+
+/** Tolerancia de una componente horizontal de una carga para contarla (kN, kN/m, kN/m²). */
+const HORIZONTAL_MINIMA = 1e-9;
+
+/**
+ * R4 (F23): las cargas de casos G o Q con componente horizontal que caen en una losa (las del viento y
+ * el sismo, no: las recoge el diafragma, que está para eso). Sus ids.
+ */
+export function cargasHorizontalesEnLosa(ctx: Contexto, l: LosaCompilada): string[] {
+  const accion = new Map(ctx.casos.map((c) => [c.id, c.accion?.tipo]));
+  const r = l.region;
+  const enLosa = (p: Vec2) => puntoEnRegion(p, r);
+  const horizontal = (v: readonly number[] | undefined) => !!v && (Math.abs(v[0]!) > HORIZONTAL_MINIMA || Math.abs(v[1]!) > HORIZONTAL_MINIMA);
+  const ids: string[] = [];
+  for (const c of ctx.cargas) {
+    const t = accion.get(c.caso);
+    if (t !== "G" && t !== "Q") continue;
+    let cae = false;
+    if (c.tipo === "puntual") cae = c.planta === l.losa.planta && horizontal(c.F) && enLosa([c.x, c.y]);
+    else if (c.tipo === "lineal") {
+      if (c.planta === l.losa.planta && horizontal(c.q))
+        for (let i = 0; i < c.puntos.length && !cae; i++) {
+          const a = c.puntos[i]!;
+          const b = c.puntos[i + 1];
+          cae = enLosa(a) || (!!b && enLosa([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]));
+        }
+    } else if (c.tipo === "superficie") {
+      if (c.planta === l.losa.planta && horizontal(c.q) && (c.pano === undefined || c.losa !== undefined))
+        cae = c.losa !== undefined ? c.losa === l.losa.id : !c.zona || c.zona.some(enLosa) || r.contorno.some((p) => puntoEnPoligono(p, c.zona!));
+    } else if (c.tipo === "borde") cae = c.losa === l.losa.id && horizontal(c.q);
+    if (cae) ids.push(c.id);
+  }
+  return ids;
 }
