@@ -10,7 +10,9 @@
  *  - **La cara que tracciona.** Si la losa cuelga del pilar (Fz < 0 sobre el pilar), la superior
  *    (modo «pilar», con el tramo de debajo como área cargada); si el pilar carga sobre la losa (un
  *    pilar apeado, una losa de cimentación), la inferior (modo «carga puntual», con el tramo de
- *    encima). Cada combinación va a la suya, y cada cara con combinaciones se comprueba.
+ *    encima). Cada combinación va a la suya, y cada cara con combinaciones se comprueba. Con el
+ *    sismo del programa, una combinación va a las dos caras si su amplitud pasa de la parte
+ *    estática: V = ±Fz + aFz (F09).
  *  - **La posición, de la geometría.** Una cara del área está libre si el borde del forjado queda a
  *    menos de c∥/2 + π·d de ella (c∥, la dimensión paralela al borde): entonces el perímetro que
  *    muere en el borde es más corto que el cerrado (CE A19 §6.4.2(4)). Ninguna libre, interior; una,
@@ -38,6 +40,10 @@
  *  - **En un reticular,** el perímetro crítico tiene que caber en el ábaco (fila propia, `abaco-u1`)
  *    y, si hace falta armadura de punzonamiento, también el perímetro uout a partir del que ya no
  *    hace falta (`abaco-uout`). Los nervios a la salida del ábaco los comprueba CO3.
+ *  - **La disposición de los cercos** (§9.4.3, que el módulo deja «a mano»): perímetros desde 0,5·d
+ *    de la cara cada sr hasta 1,5·d dentro de uout, con las ramas repartidas a lo largo de cada uno;
+ *    la separación tangencial (≤ 1,5·d dentro del perímetro crítico, ≤ 2·d fuera) y la sección
+ *    mínima de una rama (9.11) son filas propias (`disposicionCercos`; F24 y A5-30).
  *  - **En una losa de cimentación** no se descuenta la reacción del terreno dentro del perímetro (del
  *    lado seguro).
  *
@@ -45,7 +51,7 @@
  */
 import { punchingDefaults, type PunchingInputs, type PunchingPosition } from "../concreta/data/defaults.ts";
 import { getBarArea } from "../concreta/data/rebar.ts";
-import { calcPunching, type PunchingResult } from "../concreta/lib/calculations/punching.ts";
+import { calcPunching, sidesForPosition, type PunchingResult } from "../concreta/lib/calculations/punching.ts";
 import { distanciaDePerimetro, filasDeCercos, perimetroADistancia, type AreaCargada as AreaModulo } from "../concreta/lib/calculations/punchingGeometria.ts";
 import type { CheckRow, CheckStatus } from "../concreta/lib/calculations/types.ts";
 import type { Vec2 } from "../../compilador/fisico.ts";
@@ -180,7 +186,7 @@ interface Geometria {
 }
 
 /** Los sectores (desde el centro del área) que tapan los huecos a menos de `alcance`: [desde, hasta] en radianes, hasta ≥ desde. */
-function sectoresHuecos(a: AreaCargada, h: number, b: number, huecos: readonly (readonly Vec2[])[], alcance: number): [number, number][] | { motivo: string } {
+function sectoresHuecos(a: AreaCargada, h: number, b: number, circular: boolean, huecos: readonly (readonly Vec2[])[], alcance: number): [number, number][] | { motivo: string } {
   const local = (p: Vec2): Vec2 => [punto([p[0] - a.c[0], p[1] - a.c[1]], a.ez), punto([p[0] - a.c[0], p[1] - a.c[1]], a.ey)];
   const aRect = (p: Vec2) => Math.hypot(Math.max(0, Math.abs(p[0]) - h / 2), Math.max(0, Math.abs(p[1]) - b / 2));
   const aSegmento = (p: Vec2, s0: Vec2, s1: Vec2) => {
@@ -197,6 +203,12 @@ function sectoresHuecos(a: AreaCargada, h: number, b: number, huecos: readonly (
     let dist = Infinity;
     for (let i = 0; i < ps.length; i++) {
       const [p0, p1] = [ps[i]!, ps[(i + 1) % ps.length]!];
+      // Un pilar circular, desde su borde: la distancia del centro al tramo menos el radio (F13; antes,
+      // la de su cuadrado circunscrito, que cambiaba al girar el hueco)
+      if (circular) {
+        dist = Math.min(dist, Math.max(0, aSegmento([0, 0], p0, p1) - h / 2));
+        continue;
+      }
       // (el tramo, por puntos cada pocos centímetros: basta para saber si está a menos de 6·d)
       const n = Math.max(1, Math.ceil(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / 0.05));
       for (let k = 0; k <= n; k++) dist = Math.min(dist, aRect([p0[0] + ((p1[0] - p0[0]) * k) / n, p0[1] + ((p1[1] - p0[1]) * k) / n]));
@@ -245,7 +257,7 @@ export function geometria(D: Pick<DemandaPunzonamiento, "contornos" | "huecos">,
   const modulo: AreaModulo = { cx, cy: circular ? cx : cy, circular, position: posicion };
   const pu1 = perimetroADistancia(modulo, 2000 * d);
   // El perímetro, por puntos: lo que cae fuera del contorno y lo que tapan los huecos
-  const sectores = sectoresHuecos(a, h, b, D.huecos, CANTOS_HUECO * d);
+  const sectores = sectoresHuecos(a, h, b, circular, D.huecos, CANTOS_HUECO * d);
   if ("motivo" in sectores) return sectores;
   const r = 2 * d;
   const muestras: { u: number; v: number; ds: number }[] = [];
@@ -371,6 +383,48 @@ export function flexion(D: Pick<DemandaPunzonamiento, "espesor" | "reticular" | 
   return { as: [as[0]!, as[1]!], diametro: Math.max(diam[0]!, diam[1]!), d: dUtil, bandas: [bandas[0]!, bandas[1]!] };
 }
 
+/**
+ * La disposición de los cercos en sus perímetros (CE A19 §9.4.3; F24 y A5-30 de la quinta auditoría):
+ * lo que el módulo deja «a mano». Cada perímetro, de la forma de u1 a su distancia r de la cara
+ * (`filasDeCercos`), lleva las ramas de todas las caras con losa (n = caras × ramas por cara),
+ * repartidas a lo largo de él: la separación tangencial es u(r)/n (en un perímetro que muere en el
+ * borde, con media separación junto a él). Tiene que ser ≤ 1,5·d dentro del perímetro crítico (r ≤ 2·d)
+ * y ≤ 2·d fuera (§9.4.3(1)). Y el área de una rama, ≥ 0,08·√fck/fywk · sr·st/1,5 (9.11, α = 90°), con la
+ * mayor st de los perímetros.
+ */
+export function disposicionCercos(modulo: AreaModulo, d: number, cercos: ArmaduraPunzonamiento, filas: readonly number[], fck: number, fywk: number): Pick<FilaPunzonamiento, "id" | "descripcion" | "articulo" | "aprovechamiento" | "estado">[] {
+  const n = sidesForPosition(modulo.position) * cercos.ramas;
+  let peor: { r: number; st: number; lim: number; u: number } | null = null;
+  let stMax = 0;
+  for (const r of filas) {
+    const st = perimetroADistancia(modulo, r) / n;
+    const lim = r <= 2 * d + 1e-9 ? 1.5 * d : 2 * d;
+    stMax = Math.max(stMax, st);
+    if (!peor || st / lim > peor.u) peor = { r, st, lim, u: st / lim };
+  }
+  if (!peor) return [];
+  const regla = (u: number): CheckStatus => (u <= 1 + 1e-9 ? "ok" : "fail");
+  const dentro = peor.r <= 2 * d + 1e-9;
+  const aRama = getBarArea(cercos.diametro);
+  const minimo = (0.08 * Math.sqrt(fck) * cercos.separacion * stMax) / (fywk * 1.5);
+  return [
+    {
+      id: "punz-st-max",
+      descripcion: `Separación tangencial de las ramas: ${n} por perímetro; en el de r = ${peor.r.toFixed(0)} mm de la cara, st = ${peor.st.toFixed(0)} mm ≤ ${dentro ? "1,5·d" : "2·d"} = ${peor.lim.toFixed(0)} mm (${dentro ? "dentro" : "fuera"} del perímetro crítico)`,
+      articulo: "CE Anejo 19 §9.4.3(1)",
+      aprovechamiento: peor.u,
+      estado: regla(peor.u),
+    },
+    {
+      id: "punz-asw-min",
+      descripcion: `Sección mínima de una rama: Ø${cercos.diametro} = ${aRama.toFixed(1)} mm² ≥ 0,08·√fck/fywk · sr·st/1,5 = ${minimo.toFixed(1)} mm² (st = ${stMax.toFixed(0)} mm)`,
+      articulo: "CE Anejo 19 §9.4.3(2) (9.11)",
+      aprovechamiento: minimo / aRama,
+      estado: regla(minimo / aRama),
+    },
+  ];
+}
+
 const FILAS_AGOTAMIENTO = new Set(["punz-ved-max", "punz-ved-vrdc", "punz-ved-vrdcs"]);
 const GRUPOS: Record<string, GrupoPunzonamiento> = { "punz-rho-min": "losa", "punz-sr-max": "cercos", "punz-ved-max": "seccion", "punz-ved-vrdc": "cercos", "punz-ved-vrdcs": "cercos" };
 
@@ -393,9 +447,11 @@ export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzona
   }
   for (const cara of ["superior", "inferior"] as const) {
     // Las combinaciones de esta cara: el forjado cuelga del pilar (superior) o el pilar carga sobre él (inferior)
+    // Con el sismo del programa, una combinación carga las dos caras si su amplitud pasa de la parte
+    // estática (V = ±Fz + aFz, F09): cuenta en cada cara por su extremo de ese lado.
     const signo = cara === "superior" ? -1 : 1;
-    const suyas = D.combos.filter((c) => signo * c.Fz > 0);
-    if (!suyas.some((c) => signo * c.Fz + c.aFz >= V_MINIMO)) continue;
+    const suyas = D.combos.filter((c) => signo * c.Fz + c.aFz >= V_MINIMO);
+    if (!suyas.length) continue;
     const area = cara === "superior" ? (D.areas.inferior ?? D.areas.superior) : (D.areas.superior ?? D.areas.inferior);
     if (!area) continue;
     const f = flexion(D, a, cara, area);
@@ -421,7 +477,6 @@ export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzona
     let mejor: { Vef: number; V: number; planas: number; comb: string } | null = null;
     for (const c of suyas) {
       const V = signo * c.Fz + c.aFz;
-      if (!(V >= V_MINIMO)) continue;
       const [Mx, My] = [c.Mx + dy * c.Fz, c.My - dx * c.Fz];
       // E = V·e, con e = (−My/Fz, Mx/Fz)
       const E: Vec2 = [-My * signo, Mx * signo];
@@ -477,6 +532,7 @@ export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzona
       const fs = filasDeCercos(f.d, a.cercos.separacion, aOut);
       caso.perimetros = fs.length;
       caso.alcance = fs[fs.length - 1] ?? 0;
+      for (const x of disposicionCercos(modulo, f.d, a.cercos, fs, D.material.fck, a.fyk)) filas.push({ ...x, id: `${cara}/${x.id}`, cara, grupo: "cercos" });
     }
     // En un reticular, el perímetro crítico (y uout, si hay o hace falta armadura) dentro del ábaco
     if (D.reticular && area.abaco) {

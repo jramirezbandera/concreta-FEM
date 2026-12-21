@@ -1,0 +1,43 @@
+
+## losa-bordes
+antes: {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0}
+ahora: {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0}
+P11/P1 interior: Ø8 2R/150 × 2 → Ø8 3R/150 × 2; st 0.854
+filas iguales: 24; con otro valor: 0
+
+## losa-bordes-7m
+antes: {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":9,"sinArmadoLosa":0,"pendientes":0}
+ahora: {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":9,"sinArmadoLosa":0,"pendientes":0}
+P00/P1 esquina: Ø8 2R/150 × 3 → Ø8 2R/150 × 3; st 0.946
+P01/P1 borde: Ø8 2R/150 × 4 → Ø8 3R/150 × 4; st 0.727
+P02/P1 esquina: Ø8 2R/150 × 3 → Ø8 2R/150 × 3; st 0.946
+P10/P1 borde: Ø8 2R/150 × 4 → Ø8 3R/150 × 4; st 0.727
+P11/P1 interior: Ø8 3R/125 × 4 → Ø8 4R/150 × 4; st 0.689
+P12/P1 borde: Ø8 2R/150 × 4 → Ø8 3R/150 × 4; st 0.727
+P20/P1 esquina: Ø8 2R/150 × 3 → Ø8 2R/150 × 3; st 0.946
+P21/P1 borde: Ø8 2R/150 × 4 → Ø8 3R/150 × 4; st 0.727
+P22/P1 esquina: Ø8 2R/150 × 3 → Ø8 2R/150 × 3; st 0.946
+filas iguales: 0; con otro valor: 0
+
+## losa-bordes-hueco
+antes: {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0}
+ahora: {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0}
+P11/P1 interior: Ø8 2R/125 × 3 → Ø8 3R/150 × 2; st 0.854
+filas iguales: 24; con otro valor: 0
+
+## losa-plana-sismo
+antes: {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0}
+ahora: {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0}
+P5/F1 interior: Ø8 2R/150 × 2 → Ø8 3R/150 × 2; st 0.854
+filas iguales: 24; con otro valor: 0
+
+## reticular-bordes
+antes: {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0}
+ahora: {"uniones":9,"cumplen":9,"noCumplen":0,"conArmadura":1,"sinArmadoLosa":0,"pendientes":0}
+P11/P1 interior: Ø8 2R/150 × 2 → Ø8 3R/150 × 2; st 0.718
+filas iguales: 32; con otro valor: 0
+
+## vivienda
+antes: {"uniones":12,"cumplen":12,"noCumplen":0,"conArmadura":0,"sinArmadoLosa":0,"pendientes":0}
+ahora: {"uniones":12,"cumplen":12,"noCumplen":0,"conArmadura":0,"sinArmadoLosa":0,"pendientes":0}
+filas iguales: 48; con otro valor: 0

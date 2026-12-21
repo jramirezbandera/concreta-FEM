@@ -12,16 +12,17 @@
  *     losa, el ábaco) o ninguno de la tabla basta (vRd,cs no pasa de 1,5·vRd,c), no hay propuesta: hay
  *     que cambiar la sección (el canto, el pilar, el ábaco) o la armadura de flexión de la losa.
  *
- * La tabla: cercos verticales de Ø8, Ø10 o Ø12, con 2, 3 o 4 ramas por cara del pilar, en perímetros
+ * La tabla: cercos verticales de Ø8, Ø10 o Ø12, con 2 a 8 ramas por cara del pilar, en perímetros
  * cada 200, 150, 125, 100 o 75 mm; de menos a más acero por metro radial (a igual acero, los más
- * separados y los de menos ramas).
+ * separados y los de menos ramas). Las ramas de más hacen falta en los perímetros lejanos, donde la
+ * separación tangencial (≤ 2·d) pide más ramas que la resistencia (F24).
  */
 import { areaBarra, type ArmaduraPunzonamiento } from "../armado.ts";
 import { comprobarPunzonamiento, type ArmadoPunzonamiento, type ComprobacionPunzonamiento } from "../comprobar/punzonamiento.ts";
 import type { DemandaPunzonamiento } from "../demandas/punzonamiento.ts";
 
 export const DIAMETROS_PUNZONAMIENTO = [8, 10, 12] as const;
-export const RAMAS_PUNZONAMIENTO = [2, 3, 4] as const;
+export const RAMAS_PUNZONAMIENTO = [2, 3, 4, 5, 6, 8] as const;
 export const SEPARACIONES_PUNZONAMIENTO = [200, 150, 125, 100, 75] as const;
 
 export function tablaPunzonamiento(): ArmaduraPunzonamiento[] {
