@@ -1,5 +1,7 @@
 # Cuarta auditoría: las losas inclinadas (fase LI) (2026-12-11)
 
+**Cierre de los pendientes de la cuarta auditoría en §15.** Las valoraciones de las pasadas anteriores se conservan como historial.
+
 ## 1. Alcance y método
 
 - **Qué se auditó:** corrección y fallos silenciosos (un resultado erróneo presentado como válido) de la fase LI (`losas-inclinadas.md`: cubiertas inclinadas, rampas, sus resultados, su comprobación y los paños de viguetas inclinados), en el commit `7a45a29`. No estilo, rendimiento ni el aspecto de la app. LI6 es una propuesta aparcada y no entra.
@@ -306,7 +308,7 @@ Hecha por el coordinador, sin subagentes; scripts en `auditoria-4/d/`. **Un hall
 - **La comprobación con tracción (LI-i):** el momento equivalente M + N·h/2 toma el canto entero (el brazo exacto es d − h/2: del lado seguro); se evalúa en la frontera de pares, donde está su máximo; una cara sin flexión con tracción lleva N·h/2 (más que la tracción pura repartida en las dos caras). La rebaja del cortante, 0,15·N/Ac·b·d, con la mayor tracción de la estación (no la concomitante: del lado seguro). La fisuración, con Mcp + Ncp·h/2.
 - **Sigue declarado y sin hacer:** el cortante con cercos sin la tracción (LI5-d), la compresión sin contar y su guarda (LI5-b), y el punzonamiento sin la fuerza en el plano de la losa (§12.5 del plan).
 
-### 12.4 Lo que sigue sin mirar
+### 12.4 Pendientes de la segunda pasada, revisados en §15
 
 - La bajada tributaria con cubiertas inclinadas y el volumen del sólido frente al peso, más allá de sus pruebas.
 - El dibujo de vigas, pilares, muros, cargas y armado frente a los nudos del cálculo (el script de la primera pasada se corta tras las losas).
@@ -335,3 +337,40 @@ De la prueba de uso con un edificio real (cinco niveles, con graderíos inclinad
 - **Lo que sigue siendo aproximado:** en un graderío de prueba de 6 × 12 m, los momentos de sus pilares salen del 7 al 11 % **cortos** (lado inseguro), porque parte de la masa va al diafragma de debajo. Lo dice la nota. Se quita con VS6.
 - **Pruebas:** `src/compilador/sismoInclinadas.test.ts` (unido; la medida de arriba a ≤ 15 %; el que sube por encima del diafragma, el que se une por un cuello, el que no tiene forjado al lado y la cubierta a dos aguas siguen pendientes). El modelo analítico y la huella no cambian.
 - **Confirmado por el usuario el 2026-12-15:** el pilar bajo un forjado unido se da por comprobado, con una nota pequeña en su ficha («Hipótesis de partida») y en `fem comprobar` (`notas`) que no cambia si cumple (`NOTA_SISMO_APROXIMADO`). La proporción del lado cosido (1 a 2) es de Claude.
+
+## 15. Cierre de A4-16, A4-17, la carga local y §12.4
+
+### 15.1 Flexotracción de los tirantes
+
+**No se confirma el falso «cumple» en las cubiertas ensayadas.** La comprobación actual recorre los pares N y My de la interacción de cada cara. Se mantuvo el cálculo resistente. La descripción de L4 corresponde a la primera pasada.
+
+Se reprodujo el 1,071 de VX1 al 30 %. En s = 6,42079 m, la barra que termina en la cara desde dentro del apoyo da 216,58 kN. La que arranca hacia el vano da 182,20 kN. El momento vale −86,41 kN·m a ambos lados. Con el primer axil el oráculo da 1,060 y con el segundo 0,973. El primer valor pertenece al interior del nudo, fuera del vano armado que se está comprobando. Además, el equilibrio entre dos capas de acero fija el brazo y omite la resultante del hormigón comprimido. Por ejemplo, en VX1 al 10 % incluso dentro del vano da 1,034 frente a 0,969.
+
+Desde la raíz, ejecutar `python docs/fem3d/auditoria-4/l4/oraculo.py` con NumPy, OpenSeesPy (probado con 3.8.0) y Bun. El script de L4 proporciona esfuerzos del FEM y armados propuestos, con la categoría actual uso-G1. El oráculo es independiente para la **resistencia de la sección**, no para los esfuerzos del edificio. Obtiene las curvas Concrete01 y Steel01 de OpenSees, integra 4096 tiras de la zona comprimida, descuenta el hormigón desplazado y ajusta la fibra neutra por equilibrio de N. Usa b × h de 300 × 500 mm, recubrimiento 30 mm, fcd 16,7 MPa, deformación extrema 0,0035 y fyd 500/1,15 MPa.
+
+| Pendiente | Viga | Muestras ELU con N > 1 kN | Máximo de M/MRd(N) en la malla | Máximo del programa |
+|---|---|---:|---:|---:|
+| 10 % | VX0 | 1680 | 0,95361 | 0,95359 |
+| 10 % | VX1 | 1512 | 0,96892 | 0,96891 |
+| 10 % | VY1 | 760 | 0,98792 | 0,99836 |
+| 30 % | VX0 | 1512 | 0,98534 | 0,98530 |
+| 30 % | VX1 | 1344 | 0,97298 | 0,97296 |
+| 30 % | VY1 | 592 | 0,85166 | 0,86841 |
+
+Son 21 posiciones por barra y combinación antes de filtrar, tomando el límite desde el vano en sus caras. La malla uniforme no garantiza captar todos los extremos. En VY1 el programa da valores mayores. Esto sólo contrasta la flexotracción de vano. No verifica el interior del nudo, los anclajes ni el cumplimiento global de la viga.
+
+**Contraste propio (Claude, 2026-12-21).** Una segunda integración de la sección, escrita aparte (`l4/seccionPropia.py`, salida en `l4/out_seccionPropia.txt`): parábola-rectángulo integrada a mano, acero bilineal, hormigón desplazado descontado y el dominio barrido por los pivotes A y B. Con las mismas filas del script de L4:
+- **Sin límite al alargamiento del acero** (la rama horizontal, CE A19 §3.2.7(2)b) da lo del programa a ≤ 1,1e-4 en VX0 y VX1 (la diferencia es el fcd, que el módulo redondea a 16,7) y menos en VY1. La flexotracción de las vigas (`conTraccion`, la rutina N–M de los pilares de Concreta) no limita el acero, igual que el oráculo de fibras. A4-16 queda cerrado: no es un fallo.
+- **Con el acero limitado a 10 ‰** (el pivote A, el que usa el módulo de vigas en la flexión simple, CO2-1) sale entre un 1 y un 4 % más: VX0 al 30 %, 1,025 frente a 0,985. El CE admite las dos hipótesis, así que la viga cumple; pero dentro de la misma viga la flexión simple va con el 10 ‰ y la flexotracción sin él. **A4-16b, decidida por el usuario el 2026-12-21: se deja así.** La flexotracción sigue con la rama horizontal del acero, sin el límite del 10 ‰, como la admite el CE; la flexión simple, con el 10 ‰ del módulo de vigas.
+
+### 15.2 Cambios y comprobaciones
+
+- **A4-17.** Se mantienen las cotas dadas y se informa de la pendiente anterior y la nueva. Al pasar de 6 a 7 m se lee 30,00 % → 25,71 %. Si las losas dejan de casar se rechaza el lote antes de aplicarlo. Se reproduce con puntos interiores (diferencia de 300 mm) y cuatro aguas (6,43 mm). Se probó también una cubierta girada, paños y rampas con `l5/editor-estirar.ts`.
+- **Carga local de viga.** El giro usa la pendiente con signo de cada tramo, también en rampas. En `l1/s04_cargas.ts`, con 10 kN/m hacia −z local y 8 m en planta, (Fx, Fz) pasa a (24, −80) kN al 30 % y (80, −80) kN al 100 %. Las cargas globales conservan su dirección.
+- **Bajada tributaria.** Las vigas, las lineales y los bordes resueltos como lineales se muestreaban por metro en planta. Se incorpora la longitud real y la proyección vertical de las cargas locales. En la cubierta de 12,30 × 12,30 m al 30 y al 100 % coinciden las sumas por caso con la integración manual y el modelo, descontando el peso de los pilares bajo sus cabezas. El reparto por cercanía sigue siendo aproximado.
+- **Volumen.** La losa sola da 39,488 y 53,489 m³, respectivamente, como área real por canto. Con vigas y pilares, a 25 kN/m³, el sólido da 1187,53 y 1555,68 kN frente a 1198,07 y 1601,44 kN del peso analítico (−0,88 % y −2,86 %). El sólido recorta encuentros y el peso analítico utiliza longitudes de eje con descuento del forjado. La diferencia se registra para estos ejemplos, sin adoptar el volumen gráfico como carga.
+- **Dibujo.** Se reparó el banco de L5 para leer anillos y restricciones del modelo. Véase [salida completa](auditoria-4/l5/out_dibujo-vs-calculo.txt). Se contrastaron vigas, pilares, muros, losas, paños, cargas, barras y apoyos. El alzado físico situaba los apoyos a 2,75 m donde el nudo está a 3,90 m y el símbolo bajo losa a 3,65 m. Ahora sigue el faldón. El apoyo lineal tiene siete nudos a 3,90 m. El sólido tiene ancho y canto, por lo que sus extremos no son los ejes. El armado en alzado se contrastó con el plano de referencia en `inclinadaDetalles.test.ts`.
+- **Nieve.** El valor ofrecido corresponde a cubierta plana. Se añadió una advertencia en la hipótesis, sin reducir automáticamente las cargas escritas. Según [DB SE-AE 3.5.3 y 3.5.4](https://www.codigotecnico.org/pdf/Documentos/SE/DBSE-AE.pdf#page=16), para el faldón simple con deslizamiento libre μ baja linealmente de 1 a 0 entre 30° y 60° (0,5 a 45°). Con impedimento vale 1. Hay que estudiar limahoyas, acumulación y asimetría por separado. El programa no genera esos patrones. Con 1 kN/m² de nieve se obtienen 151,29 kN en ambas pendientes por proyección horizontal.
+- **Encuentros.** En la misma losa se rechaza plano más desnivel. En la horizontal contigua de 25 cm se admite −10 cm y se rechaza −40 cm sin apoyo. El pilar apeado en (3, 3) arranca a 3,90 m y termina a 6 m. La barra entre plantas llega a 4,80 m en la cumbrera. Se ejecutaron además las pruebas de longitud, cargas parciales y peso de barras de `inclinacion.test.ts`.
+
+Se ejecutaron las pruebas específicas del motor, agente, editor y visor, las 215 pruebas de app y el banco de Chrome CT1–CT3 (`node validacion/ct/chrome.ts`). El banco de Chrome cubre el flujo de cotas y edición. Los casos inclinados específicos se probaron en TypeScript. El chequeo global de tipos señaló TS6133 en `validacion/e6/tmp/reticular-zonas.ts:37`, ajeno a esta auditoría.
