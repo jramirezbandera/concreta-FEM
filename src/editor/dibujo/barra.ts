@@ -46,7 +46,7 @@ export const LIBERACIONES_ARTICULADA: NonNullable<Barra["liberaciones"]> = {
 };
 
 const SIN_NIVEL = "En un alzado, una barra va de planta a planta: lleve el punto a la línea de nivel de una planta (o a un nudo, una viga o un eje en ella).";
-const SIN_SECCION = "Elija en Propiedades la sección de la barra (o cree una).";
+export const SIN_SECCION = "Elija en Propiedades la sección de la barra (o cree una).";
 
 /** «P1 (5; 0)»: un punto del modelo. */
 export const textoPunto = (q: PuntoModelo) => `${q.planta} (${rotulo(q.p[0], 4)}; ${rotulo(q.p[1], 4)})`;

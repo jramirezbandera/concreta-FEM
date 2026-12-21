@@ -411,11 +411,11 @@ describe("GE3: plantas", () => {
     fireEvent.change(within(dlg).getByRole("textbox", { name: "Altura de las demás plantas, m" }), { target: { value: "3" } });
     const filas = () => [...within(dlg).getByRole("table", { name: "Cómo quedan las plantas" }).querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent));
     expect(filas()).toEqual([
-      ["N4 · nueva", "", "—", "+13,00"],
+      ["N4 · nueva", "", "3,00", "+13,00"],
       ["N3 · nueva", "", "3,00", "+10,00"],
       ["N2 · nueva", "", "3,00", "+7,00"],
-      ["N1", "", "3,00", "+4,00"],
-      ["Cim", "", "4,00", "0,00"],
+      ["N1", "", "4,00", "+4,00"],
+      ["Cim", "", "—", "0,00"],
     ]);
     // Lo que va a pasar, en una frase
     expect(within(dlg).getByLabelText("Plantas que se crean").textContent).toBe("N1 a +4,00, N2 a +7,00, N3 a +10,00 y N4 a +13,00; la cimentación, Cim, a 0,00.");
@@ -440,9 +440,9 @@ describe("GE3: plantas", () => {
     expect(within(dlg).getByText("la cimentación queda a −4,30")).toBeTruthy();
     const filas = () => [...within(dlg).getByRole("table", { name: "Cómo quedan las plantas" }).querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent));
     expect(filas()).toEqual([
-      ["N2 · nueva", "", "—", "+3,00"],
-      ["N1", "", "3,00", "0,00"],
-      ["Cim", "", "4,30", "−4,30"],
+      ["N2 · nueva", "", "3,00", "+3,00"],
+      ["N1", "", "4,30", "0,00"],
+      ["Cim", "", "—", "−4,30"],
     ]);
     fireEvent.click(within(dlg).getByRole("button", { name: "Crear las plantas" }));
     // En los datos, cuál es la ±0,00
@@ -453,9 +453,9 @@ describe("GE3: plantas", () => {
     fireEvent.change(cota, { target: { value: "3,2" } });
     fireEvent.click(within(dlg).getByRole("button", { name: /^Aplicar/ }));
     expect(filas()).toEqual([
-      ["N2", "", "—", "+3,20"],
-      ["N1", "", "3,20", "0,00"],
-      ["Cim", "", "4,30", "−4,30"],
+      ["N2", "", "3,20", "+3,20"],
+      ["N1", "", "4,30", "0,00"],
+      ["Cim", "", "—", "−4,30"],
     ]);
     // 0 en la cimentación: es la ±0,00 otra vez (deja de ser sótano)
     fireEvent.click(within(dlg).getByRole("button", { name: "Elegir Cim" }));
@@ -474,10 +474,10 @@ describe("GE3: plantas", () => {
     expect((within(dlg).getByRole("combobox", { name: "Planta de referencia" }) as HTMLSelectElement).value).toBe("N1");
     const filas = () => [...within(dlg).getByRole("table", { name: "Cómo quedan las plantas" }).querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent));
     expect(filas()).toEqual([
-      ["N3 · nueva", "", "—", "+9,40"],
+      ["N3 · nueva", "", "3,20", "+9,40"],
       ["N2 · nueva", "", "3,20", "+6,20"],
-      ["N1", "", "3,20", "+3,00"],
-      ["Cim", "", "3,00", "0,00"],
+      ["N1", "", "3,00", "+3,00"],
+      ["Cim", "", "—", "0,00"],
     ]);
     expect(within(dlg).getByLabelText("Plantas que se crean").textContent).toBe("Se crean N3 a +9,40 y N2 a +6,20.");
     fireEvent.click(within(dlg).getByRole("button", { name: "Añadir 2 plantas encima de N1" }));

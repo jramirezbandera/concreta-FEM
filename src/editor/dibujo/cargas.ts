@@ -23,7 +23,7 @@
  *
  * Puro: sin IO, sin React ni DOM.
  */
-import type { CargaFisica, Vec2 } from "../../compilador/fisico.ts";
+import type { CargaFisica, ModeloFisico, Vec2 } from "../../compilador/fisico.ts";
 import type { Vec3 } from "../../motor/modelo.ts";
 import type { Operacion } from "../operaciones.ts";
 import type { Objeto } from "../referencias.ts";
@@ -51,10 +51,29 @@ export interface PlantillaCargas {
 const r9 = (v: number) => Math.round(v * 1e9) / 1e9 + 0;
 const noNulo = (v: Vec3 | undefined): v is Vec3 => !!v && v.some((x) => x !== 0);
 
+const SIN_CASO = "Elija el caso activo en la barra (o cree uno con Casos).";
+const casoValido = (m: ModeloFisico, caso: string | undefined): caso is string => !!caso && m.casos.some((x) => x.id === caso);
+
+/** Lo que le falta a la plantilla de una carga para dibujarla (el caso, su valor), o null. */
+export function faltaCarga(h: NombreCarga, m: ModeloFisico, t: PlantillaCargas): string | null {
+  return casoValido(m, t.caso) ? faltaValor(h, t) : SIN_CASO;
+}
+
+/** Sólo el valor. */
+function faltaValor(h: NombreCarga, t: PlantillaCargas): string | null {
+  if (h === "puntual") return noNulo(t.puntual?.F) || noNulo(t.puntual?.M) ? null : "Escriba en Propiedades la fuerza o el momento de la carga.";
+  if (h === "lineal") return noNulo(t.lineal?.q) ? null : "Escriba en Propiedades el valor de la carga lineal (kN/m).";
+  if (h === "superficie") return noNulo(t.superficie?.q) ? null : "Escriba en Propiedades el valor de la carga de superficie (kN/m²).";
+  if (h === "barra") return noNulo(t.barra?.q) ? null : "Escriba en Propiedades el valor de la carga (kN/m).";
+  const e = t.empuje ?? {};
+  if (e.z1 === undefined || e.p0 === undefined) return "Escriba en Propiedades la altura z1 y la presión p0 del empuje.";
+  return e.z1 > (e.z0 ?? 0) ? null : "En Propiedades, z1 tiene que ser mayor que z0.";
+}
+
 /** La carga con el id y el caso, o por qué no. */
 function carga(ctx: ContextoHerramienta, c: Record<string, unknown> & { tipo: CargaFisica["tipo"] }, que: string): Paso | string {
   const caso = ctx.plantillas.cargas?.caso;
-  if (!caso || !ctx.modelo.casos.some((x) => x.id === caso)) return "Elija el caso activo en la barra (o cree uno con Casos).";
+  if (!casoValido(ctx.modelo, caso)) return SIN_CASO;
   const id = idCarga(ctx.modelo, caso);
   const objeto = { ...c, id, caso } as unknown as Objeto;
   const op: Operacion = { op: "crear", coleccion: "cargas", objeto };
@@ -93,7 +112,8 @@ function puntoDe(ev: Extract<Evento, { tipo: "punto" }>, ctx: ContextoHerramient
 function pasoPuntual(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta): Paso {
   if (ev.tipo !== "punto") return { estado: e };
   const t = ctx.plantillas.cargas?.puntual ?? {};
-  if (!noNulo(t.F) && !noNulo(t.M)) return { estado: e, error: "Escriba en Propiedades la fuerza o el momento de la carga." };
+  const falta = faltaValor("puntual", { puntual: t });
+  if (falta) return { estado: e, error: falta };
   const q = puntoDe(ev, ctx);
   if (!q) return { estado: e, error: SIN_NIVEL };
   return comoPaso(e, carga(ctx, { tipo: "puntual", planta: q.planta, x: q.p[0], y: q.p[1], ...(noNulo(t.F) ? { F: t.F } : {}), ...(noNulo(t.M) ? { M: t.M } : {}) }, ctx.planta === q.planta ? "puntual" : `puntual en ${q.planta}`));
@@ -107,7 +127,7 @@ function pasoLineal(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta):
     que: "Una carga lineal",
     terminar: (ps, cerrada) => {
       const q = ctx.plantillas.cargas?.lineal?.q;
-      if (!noNulo(q)) return { estado: e, error: "Escriba en Propiedades el valor de la carga lineal (kN/m)." };
+      if (!noNulo(q)) return { estado: e, error: faltaValor("lineal", {})! };
       return comoPaso(e, carga(ctx, { tipo: "lineal", planta: ctx.planta, puntos: cerrada ? [...ps, ps[0]!] : ps, q }, "lineal"));
     },
   });
@@ -131,7 +151,7 @@ function pasoLinealNiveles(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerram
     case "terminar": {
       if (ps.length < 2) return { estado: e, ...(ps.length ? { error: "Una carga lineal necesita al menos 2 puntos." } : {}) };
       const q = ctx.plantillas.cargas?.lineal?.q;
-      if (!noNulo(q)) return { estado: e, error: "Escriba en Propiedades el valor de la carga lineal (kN/m)." };
+      if (!noNulo(q)) return { estado: e, error: faltaValor("lineal", {})! };
       const planta = ps[0]!.modelo!.planta;
       return comoPaso(e, carga(ctx, { tipo: "lineal", planta, puntos: ps.map((x) => x.modelo!.p), q }, `lineal en ${planta}`));
     }
@@ -142,7 +162,7 @@ function pasoLinealNiveles(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerram
 
 function pasoSuperficie(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta): Paso {
   const t = ctx.plantillas.cargas?.superficie ?? {};
-  const sinQ = "Escriba en Propiedades el valor de la carga de superficie (kN/m²).";
+  const sinQ = faltaValor("superficie", {})!;
   if ((t.modo ?? "forjado") === "forjado") {
     if (ev.tipo !== "punto") return { estado: e };
     if (!noNulo(t.q)) return { estado: e, error: sinQ };
@@ -171,7 +191,7 @@ function pasoBarra(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta): 
   const m = ctx.modelo;
   if (ev.tipo === "retroceso" || (ev.tipo === "terminar" && e.objeto)) return { estado: ESTADO_INICIAL };
   if (ev.tipo !== "punto") return { estado: e };
-  const valores = () => (noNulo(t.q) ? null : "Escriba en Propiedades el valor de la carga (kN/m).");
+  const valores = () => faltaValor("barra", { barra: t });
   const base = (tipo: "viga" | "pilar" | "barra", id: string) => ({ tipo, [tipo]: id, ejes: t.ejes ?? "global", q: t.q!, ...(noNulo(t.qb) ? { qb: t.qb } : {}) });
   // En el 3D: la pieza entera
   if (ev.pieza) {
@@ -248,10 +268,9 @@ function pasoEmpuje(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta):
   if (!w) return { estado: e, error: "Haga clic en un muro de la planta, del lado del terreno." };
   const lado = ladoMuro(w.puntos, q);
   if (!lado) return { estado: e, error: "Haga clic a un lado del eje del muro: el del terreno." };
-  const [z0, p1] = [t.z0 ?? 0, t.p1 ?? 0];
-  if (t.z1 === undefined || t.p0 === undefined) return { estado: e, error: "Escriba en Propiedades la altura z1 y la presión p0 del empuje." };
-  if (!(t.z1 > z0)) return { estado: e, error: "En Propiedades, z1 tiene que ser mayor que z0." };
-  return comoPaso(e, carga(ctx, { tipo: "empuje", muro: w.id, lado, z0, z1: t.z1, p0: t.p0, p1 }, `empuje en ${w.id}, lado ${lado}`));
+  const falta = faltaValor("empuje", { empuje: t });
+  if (falta) return { estado: e, error: falta };
+  return comoPaso(e, carga(ctx, { tipo: "empuje", muro: w.id, lado, z0: t.z0 ?? 0, z1: t.z1!, p0: t.p0!, p1: t.p1 ?? 0 }, `empuje en ${w.id}, lado ${lado}`));
 }
 
 export function pasoCarga(h: NombreCarga, e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta): Paso {

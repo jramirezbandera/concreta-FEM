@@ -41,11 +41,11 @@ import { indiceIds, type Objeto } from "../referencias.ts";
 import { idNuevo } from "../tablas.ts";
 import { colocar, cotasEn, LADOS, ladosEn, nombreCota, referenciaEn, referenciasDe, type CotaTemporal, type Fijo, type Lado } from "./cotas.ts";
 import { unitario, type Enganche, type IndiceEnganches, type PuntoModelo } from "./enganches.ts";
-import { ayudaCarga, borradorCarga, esCarga, pasoCarga, type NombreCarga, type PlantillaCargas } from "./cargas.ts";
-import { ayudaPieza, borradorPieza, esPieza, pasoPieza, type NombrePieza, type PlantillaApoyo, type PlantillaForjado, type PlantillaHueco, type PlantillaMuro } from "./piezas.ts";
+import { ayudaCarga, faltaCarga, borradorCarga, esCarga, pasoCarga, type NombreCarga, type PlantillaCargas } from "./cargas.ts";
+import { ayudaPieza, borradorPieza, esPieza, faltaForjado, faltaMuro, pasoPieza, type NombrePieza, type PlantillaApoyo, type PlantillaForjado, type PlantillaHueco, type PlantillaMuro } from "./piezas.ts";
 import { ayudaEditar, borradorEditar, esEditar, pasoEditar, type NombreEditar, type PlantillaEditar } from "./editar.ts";
 import { ayudaPlantillaDxf, borradorPlantillaDxf, esPlantillaDxf, pasoPlantillaDxf, type NombrePlantillaDxf, type PlantillaHerramientaDxf } from "./herramientaPlantilla.ts";
-import { ayudaBarra, borradorBarra, pasoBarra, type NombreBarra, type PlantillaBarra } from "./barra.ts";
+import { ayudaBarra, borradorBarra, pasoBarra, SIN_SECCION, type NombreBarra, type PlantillaBarra } from "./barra.ts";
 import { puntoEnVista } from "./alzado.ts";
 
 /** Las de V2c-1 (ejes, pilar, viga), las de las piezas de V2c-2 (`piezas.ts`), las de las cargas (`cargas.ts`), las de editar de V2c-3 (`editar.ts`) y la Barra de BN3 (`barra.ts`). */
@@ -189,6 +189,8 @@ export interface Hecho {
   etiqueta: string;
   /** Lo que conviene saber de lo hecho (una viga que no sigue a su pilar, un apoyo que no gira). */
   avisos?: string[];
+  /** Lo creado con un punto (un pilar): su id y dónde quedó, para decirlo y poder corregirlo. */
+  creado?: { id: string; p: Vec2 };
   /** Lo que hay que dejar elegido después (AC: un ábaco unido con otro cambia de id de selección). */
   elegir?: string[];
 }
@@ -228,12 +230,15 @@ export function plantasPilar(m: ModeloFisico, planta: string, t: { desde?: strin
 
 export const seccionValida = (m: ModeloFisico, s: string | undefined) => !!s && m.secciones.some((x) => x.id === s);
 
+const SIN_SECCION_PILAR = "Elija en Propiedades la sección del pilar (o cree una).";
+const SIN_SECCION_VIGA = "Elija en Propiedades la sección de la viga (o cree una).";
+
 /** Un pilar de la plantilla en p, sin id, o por qué no se puede. */
 function pilarEn(ctx: ContextoHerramienta, p: Vec2): { ok: true; pilar: Omit<Pilar, "id"> } | { ok: false; mensaje: string } {
   const t = ctx.plantillas.pilar;
   const pl = plantasPilar(ctx.modelo, ctx.planta, t);
   if (!pl.ok) return pl;
-  if (!seccionValida(ctx.modelo, t.seccion)) return { ok: false, mensaje: "Elija en Propiedades la sección del pilar (o cree una)." };
+  if (!seccionValida(ctx.modelo, t.seccion)) return { ok: false, mensaje: SIN_SECCION_PILAR };
   return {
     ok: true,
     pilar: { x: p[0], y: p[1], desde: pl.desde, hasta: pl.hasta, seccion: t.seccion!, ...(t.giro ? { giro: t.giro } : {}), ...(t.fijo && t.fijo !== "centro" ? { fijo: t.fijo } : {}) },
@@ -442,7 +447,7 @@ function ponerPilar(e: EstadoHerramienta, cursor: Vec2, ctx: ContextoHerramienta
   const ya = pilarRepetido(m, p, r.pilar.desde, r.pilar.hasta);
   if (ya) return { estado: e, error: `Ya hay un pilar (${ya}) en ese punto en esas plantas.` };
   const id = idNuevo(m, "P");
-  return { estado: ESTADO_INICIAL, hecho: { operacion: { op: "crear", coleccion: "pilares", objeto: { id, ...r.pilar } as unknown as Objeto }, etiqueta: `Pilar ${id}` } };
+  return { estado: ESTADO_INICIAL, hecho: { operacion: { op: "crear", coleccion: "pilares", objeto: { id, ...r.pilar } as unknown as Objeto }, etiqueta: `Pilar ${id}`, creado: { id, p } } };
 }
 
 const SIN_CURSOR = "Lleve el cursor a la planta.";
@@ -517,7 +522,7 @@ function pasoViga(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta): P
     case "terminar": {
       if (e.puntos.length < 2) return { estado: e, ...(e.puntos.length ? { error: "Una viga necesita al menos dos puntos." } : {}) };
       const s = ctx.plantillas.viga.seccion;
-      if (!seccionValida(ctx.modelo, s)) return { estado: e, error: "Elija en Propiedades la sección de la viga (o cree una)." };
+      if (!seccionValida(ctx.modelo, s)) return { estado: e, error: SIN_SECCION_VIGA };
       if (ctx.plantillas.viga.porVanos === false) {
         const id = idNuevo(ctx.modelo, "V");
         const viga: Viga = { id, planta: ctx.planta, puntos: puntosViga(ctx, e.puntos), seccion: s! };
@@ -591,6 +596,21 @@ export function borrador(h: NombreHerramienta, e: EstadoHerramienta, cursor: Vec
     borradorEditar(h, e, cursor, ctx, r);
   }
   return r;
+}
+
+/**
+ * Lo que le falta a la plantilla de `h` para que un clic coloque algo (la sección, el valor de la
+ * carga…), o null: se pide al activar la herramienta, no después del primer clic. Son los mismos
+ * mensajes con los que `paso` rechaza ese clic.
+ */
+export function faltaPlantilla(h: NombreHerramienta, m: ModeloFisico, t: Plantillas): string | null {
+  if (h === "pilar") return seccionValida(m, t.pilar.seccion) ? null : SIN_SECCION_PILAR;
+  if (h === "viga") return seccionValida(m, t.viga.seccion) ? null : SIN_SECCION_VIGA;
+  if (h === "barraNiveles") return seccionValida(m, t.barraNiveles?.seccion) ? null : SIN_SECCION;
+  if (h === "forjado") return faltaForjado(m, t.forjado ?? {});
+  if (h === "muro") return faltaMuro(m, t.muro ?? {});
+  if (esCarga(h)) return faltaCarga(h, m, t.cargas ?? {});
+  return null;
 }
 
 /** Lo que dice la herramienta que hay que hacer ahora; `t`, con lo que cambia según la plantilla (el modo); `alzado`, si el cursor está en un alzado (BN3). */

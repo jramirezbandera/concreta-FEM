@@ -32,6 +32,9 @@ export interface Visor {
   /** Una tabla que se pide desde fuera de Modelo (la paleta); `n` cambia con cada pedido. */
   tablaPedida: { tabla: NombreTabla; n: number } | null;
   pedirTabla: (t: NombreTabla) => void;
+  /** Ir a Cargas con ese caso activo, y el último que se pidió así (el activo al entrar) */
+  verCaso?: (id: string) => void;
+  casoPedido?: string | null;
 }
 
 export const ContextoVisor = createContext<Visor | null>(null);

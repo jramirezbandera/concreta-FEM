@@ -123,7 +123,7 @@ describe("enganchar a la plantilla", () => {
   it("capas ocultas: ni se ven ni enganchan", () => {
     const es: EntidadPrueba[] = [{ capa: "COTAS", linea: [[0, 0], [5, 0]] }, { capa: "A", linea: [[0, 1], [5, 1]] }];
     const ix = conPlantilla(vacio(), es, { ocultas: ["COTAS"] });
-    expect(enganchar(ix, [0.02, 0.02], radio)).toBeNull();
+    expect(enganchar(ix, [0.02, 0.02], radio, { fuentes: new Set(["plantilla"]) })).toBeNull();
     expect(enganchar(ix, [0.02, 1.02], radio)).toMatchObject({ p: [0, 1] });
   });
 

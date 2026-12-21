@@ -1451,7 +1451,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
             key={t.id}
             icono={t.icono}
             nombre={t.nombre}
-            title={modo === t.id ? `${t.title}. Otro clic la suelta: sin pestaña se elige cualquier pieza` : t.title}
+            title={modo === t.id ? `${t.title}. Otro clic la suelta y se elige cualquier pieza` : t.title}
             activa={modo === t.id}
             onClick={() => ponerModo(modo === t.id ? null : t.id)}
           />
@@ -1713,7 +1713,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
       />
     ) : null;
 
-  const avisos = !modo ? <Vacio titulo="Sin pestaña">Los avisos son los de lo que se comprueba: elija una pieza o una pestaña.</Vacio> : d && d.diagnosticos.length > 0 ? <ListaDiagnosticos ds={d.diagnosticos} onObjeto={(id) => setElegidos([id])} /> : <Vacio titulo="Sin avisos" />;
+  const avisos = !modo ? <Vacio titulo="Elija una pieza">Los avisos son los de lo que se comprueba: elija una pieza o el tipo, en la barra.</Vacio> : d && d.diagnosticos.length > 0 ? <ListaDiagnosticos ds={d.diagnosticos} onObjeto={(id) => setElegidos([id])} /> : <Vacio titulo="Sin avisos" />;
 
   const banco = !activo ? (
     <div className="p-3">
@@ -1745,8 +1745,8 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
 
   const propiedades = !modo ? (
     <>
-      <Cabecera icono={IcComprobacion} tipo="Comprobación" titulo="Sin pestaña" detalle="Se elige cualquier pieza" />
-      <p className="nota">Elija un pilar, una viga o una losa en la planta o en el 3D y se abre su comprobación, en la pestaña de su tipo. Con una pestaña sólo se eligen las piezas de su tipo; otro clic en ella la suelta.</p>
+      <Cabecera icono={IcComprobacion} tipo="Comprobación" titulo="Elija una pieza" detalle="En la planta, en el alzado o en el 3D" />
+      <p className="nota">Un clic en un pilar, una viga o una losa abre su comprobación. Con un tipo elegido en la barra sólo se eligen sus piezas; otro clic en él lo suelta.</p>
     </>
   ) : elegida && ficha ? (
       <Ficha key={`${tipo}/${ficha.clave}`} tipo={tipo} ficha={ficha} cargando={f.cargando} editar={() => pan.abrirPestana("armado")} />

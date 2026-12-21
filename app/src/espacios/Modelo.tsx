@@ -102,16 +102,19 @@ const enCampo = (t: EventTarget | null) => t instanceof HTMLInputElement || t in
 const textoCaso = (c: { id: string; nombre?: string; accion?: string; pesoPropio?: boolean } | undefined) => (c ? textoCasoFmt(c) : undefined);
 
 export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
-  const { proyecto, seleccion, setSeleccion, elegidos, tablaPedida, planta } = useVisor();
+  const { proyecto, seleccion, setSeleccion, elegidos, tablaPedida, planta, verCaso: irACaso, casoPedido } = useVisor();
   const vistas = useVistas();
   const e = proyecto.estado!;
   const ed = proyecto.edicion;
   // Un proyecto sin pilares abre las tablas; se decide al entrar, no con cada objeto que se mete
   const [vacio] = useState(() => !!ed && !(ed.proyecto.modelo.pilares?.length ?? 0));
-  const pan = usePaneles(espacio, { nav: true, props: false, dock: vacio, pestana: ed ? "tablas" : "diagnosticos" });
+  // …y al empezar a dibujar se pliegan, si nadie las ha abierto a mano: vacías, le quitaban media ventana al plano
+  const [dibujado, setDibujado] = useState(false);
+  const pan = usePaneles(espacio, { nav: true, props: false, dock: vacio && !dibujado, pestana: ed ? "tablas" : "diagnosticos" });
   const cargas = espacio === "cargas";
 
-  const [caso, setCaso] = useState<string | null>(null);
+  const [caso, setCaso] = useState<string | null>(cargas ? (casoPedido ?? null) : null);
+  const verCaso = (id: string) => (cargas ? setCaso(id) : irACaso?.(id));
   const [escala, setEscala] = useState<Escala>("1");
   const [tabla, setTabla] = useState<NombreTabla>(cargas ? "cargas" : "pilares");
   const [nueva, setNueva] = useState(0);
@@ -204,6 +207,7 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
     if (n !== "elegir") {
       setEligiendo(null);
       setUniones(false);
+      setDibujado(true);
       if (!pan.props) pan.poner({ props: true });
     }
   };
@@ -763,7 +767,20 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
             Lo que se comprueba del modelo al compilarlo y al calcularlo. Un clic en un id lo elige.{e.compilando ? " Compilando: de momento, sólo lo que no necesita la compilación." : ""}
             {avisos > 0 && ` Avisos: ${desglose}; las comprobaciones de sensatez que necesitan los resultados, en Revisión.`}
           </p>
-          <ListaDiagnosticos ds={diagnosticos} onObjeto={setSeleccion} acciones={ed ? { "sensatez/cargas-en-peso-propio": <PasarACargasMuertas compacto alHacer={setCaso} /> } : undefined} />
+          <ListaDiagnosticos ds={diagnosticos} onObjeto={setSeleccion} acciones={{
+              ...(ed ? { "sensatez/cargas-en-peso-propio": <PasarACargasMuertas compacto alHacer={setCaso} /> } : {}),
+              // El aviso nombra casos, no objetos del dibujo: lleva a Cargas con el suyo activo
+              "sensatez/caso-vacio": (ids) => (
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {ids.map((id) => (
+                    <button key={id} type="button" className="btn btn-sm" onClick={() => verCaso(id)}>
+                      {ed ? "Añadir cargas en" : "Ver el caso"} {id}
+                    </button>
+                  ))}
+                </div>
+              ),
+            }}
+          />
         </>
       ),
     },
@@ -788,8 +805,9 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
               {dibujando && (
                 // M-17: una línea (la primera frase); la ayuda entera, en su título y en la plantilla de Propiedades
                 <span className="chip aviso-herr" data-acento="true" role="status" title={foto.ayuda}>
-                  {primeraFrase(foto.ayuda)}
-                  {!foto.error && !foto.campo && !/x; y|u; z/.test(foto.ayuda) && !(esEditar(foto.herramienta) && !foto.transformando) && <span className="text-text-tertiary"> O teclee las coordenadas.</span>}
+                  {/* Lo que falta en la plantilla se pide aquí desde el principio, no tras un clic que no coloca nada */}
+                  {foto.falta ? foto.falta !== foto.error && <strong className="font-semibold text-state-warn-text" data-falta-plantilla>{foto.falta}</strong> : <>{foto.listo && <strong className="font-semibold text-state-ok-text">Listo. </strong>}{primeraFrase(foto.ayuda)}</>}
+                  {!foto.falta && !foto.error && !foto.campo && !/x; y|u; z/.test(foto.ayuda) && !(esEditar(foto.herramienta) && !foto.transformando) && <span className="text-text-tertiary"> O teclee las coordenadas.</span>}
                   {foto.error && <strong className="font-semibold text-state-fail"> {foto.error}</strong>}
                   {!foto.error && foto.aviso && <span className="text-state-warn"> {foto.aviso}</span>}
                 </span>
@@ -824,7 +842,7 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
           titulo: "Propiedades",
           contenido:
             dibujando && modeloEd ? (
-              <PlantillaDibujo foto={foto} ctrl={ctrl} modelo={modeloEd} planta={planta} plantillas={plantillas} setPlantillas={setPlantillasDibujo} editar={editarDibujo} abrirTabla={(t) => abrirTabla(t)} abacosEnPilares={() => setDialogo("abacos")} />
+              <PlantillaDibujo foto={foto} ctrl={ctrl} modelo={modeloEd} planta={planta} plantillas={plantillas} setPlantillas={setPlantillasDibujo} editar={editarDibujo} abrirTabla={(t) => abrirTabla(t)} abacosEnPilares={() => setDialogo("abacos")} corregir={(id) => (ctrl.ponerHerramienta("elegir"), setElegidos([id]))} />
             ) : conUniones ? (
               <FichaUniones ids={elegidos} />
             ) : !cargas && modeloEd && abacosElegidos.length && abacosElegidos.length === elegidos.length ? (
@@ -1326,14 +1344,20 @@ function ListaElegidos() {
 function ResumenPlanta() {
   const { proyecto, planta } = useVisor();
   const e = proyecto.estado!;
-  const r = e.resumen?.plantas.find((p) => p.id === planta) ?? null;
+  const plantas = e.resumen?.plantas ?? [];
+  const i = plantas.findIndex((p) => p.id === planta);
+  const r = plantas[i] ?? null;
+  // La altura de una planta es la de su tramo de debajo, como en la tabla Plantas y su gestor (UI-15); el
+  // modelo (y el resumen) guardan en cada planta la que hay hasta la de encima
+  const debajo = i < 0 ? null : (plantas[i + 1] ?? null);
+  const altura = debajo && debajo.altura !== null ? `altura ${fmt(debajo.altura, 2)} m desde ${debajo.id}` : "la más baja";
   return (
     <>
       <Cabecera
         icono={IcPlanta}
         tipo="Planta · nada elegido"
         titulo={r?.id ?? planta ?? "—"}
-        detalle={r ? `Cota ${cota(r.cota)} m · altura ${r.altura === null ? "—" : `${fmt(r.altura, 2)} m`} · diafragma ${r.diafragma === "rigido" ? "rígido" : "ninguno"}` : undefined}
+        detalle={r ? `Cota ${cota(r.cota)} m · ${altura} · diafragma ${r.diafragma === "rigido" ? "rígido" : "ninguno"}` : undefined}
       />
       {r && (
         <Seccion titulo="En la planta">

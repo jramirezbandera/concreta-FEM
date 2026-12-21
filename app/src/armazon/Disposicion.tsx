@@ -209,11 +209,17 @@ export function Hueco() {
   return <span className="min-w-3 flex-1" />;
 }
 
-/** Elegir uno de varios valores cortos (magnitud, esfuerzo), en monoespaciada. */
-export function Segmentado<T extends string>({ opciones, valor, onCambio, etiqueta, deshabilitada }: { opciones: readonly { id: T; nombre: string; title?: string }[]; valor: T; onCambio: (v: T) => void; etiqueta: string; deshabilitada?: (id: T) => boolean }) {
+/** Elegir uno de varios valores cortos (magnitud, esfuerzo), en monoespaciada. `plegable`: en una barra en la que no cabe, un desplegable. */
+export function Segmentado<T extends string>({ opciones, valor, onCambio, etiqueta, deshabilitada, plegable }: { plegable?: boolean; opciones: readonly { id: T; nombre: string; title?: string }[]; valor: T; onCambio: (v: T) => void; etiqueta: string; deshabilitada?: (id: T) => boolean }) {
   return (
-    // Mono sólo si todas las opciones son ids («uz», «M11», «Fz»), no palabras (UI2-14)
-    <div className="herr-seg" role="group" aria-label={etiqueta} data-ids={opciones.every((o) => /^[A-Za-zσν]{1,2}\d{0,2}$/.test(o.nombre)) || undefined}>
+    <>
+    {plegable && (
+      <span className="herr-lista">
+        <CampoLista etiqueta={etiqueta} opciones={opciones} valor={valor} onCambio={onCambio} />
+      </span>
+    )}
+    {/* Mono sólo si todas las opciones son ids («uz», «M11», «Fz»), no palabras (UI2-14) */}
+    <div className="herr-seg" data-plegable={plegable || undefined} role="group" aria-label={etiqueta} data-ids={opciones.every((o) => /^[A-Za-zσν]{1,2}\d{0,2}$/.test(o.nombre)) || undefined}>
       <span className="herr-seg-et">{etiqueta}</span>
       <div>
         {opciones.map((o) => (
@@ -223,6 +229,7 @@ export function Segmentado<T extends string>({ opciones, valor, onCambio, etique
         ))}
       </div>
     </div>
+    </>
   );
 }
 

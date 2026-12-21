@@ -54,7 +54,7 @@ import { PlantaFisica } from "../../../src/agente/render/modelo.ts";
 import { cadenasDe, cotasCadena, rotuloCota, type CotaCadena } from "../../../src/agente/render/ejes.ts";
 import { ejesDe } from "../../../src/compilador/ejes.ts";
 import { afectados, corte, estirar, moverPilar, type Estiramiento } from "../../../src/editor/estirar.ts";
-import { ayuda, borrador, ESTADO_INICIAL, paso, ultimoPunto, type EstadoHerramienta, type Evento, type Hecho, type NombreHerramienta, type Plantillas } from "../../../src/editor/dibujo/herramientas.ts";
+import { ayuda, borrador, ESTADO_INICIAL, faltaPlantilla, paso, ultimoPunto, type EstadoHerramienta, type Evento, type Hecho, type NombreHerramienta, type Plantillas } from "../../../src/editor/dibujo/herramientas.ts";
 import { indiceAlzado, puntoEnVista } from "../../../src/editor/dibujo/alzado.ts";
 import { cursorBarra, textoPunto } from "../../../src/editor/dibujo/barra.ts";
 import { piezaEnAlzado, puntoModeloAlzado } from "../../../src/editor/dibujo/alzado.ts";
@@ -84,6 +84,12 @@ export interface Instantanea {
   herramienta: NombreHerramienta;
   ayuda: string;
   error: string | null;
+  /** Lo que falta en la plantilla para que un clic coloque algo (la sección, el valor), o null. */
+  falta: string | null;
+  /** Lo que faltaba ya está y no se ha hecho clic desde entonces: el siguiente coloca. */
+  listo: boolean;
+  /** Lo último colocado con un punto (un pilar): su id y dónde quedó. */
+  creado: { id: string; p: Vec2 } | null;
   /** Lo último que se hizo (la etiqueta de deshacer). */
   hecho: string | null;
   orto: boolean;
@@ -209,7 +215,7 @@ export class ControladorDibujo {
   private readonly alzados = new Map<string, { eje: string; profundidad?: number }>();
 
   constructor() {
-    this.foto = { herramienta: "elegir", ayuda: "", error: null, hecho: null, orto: false, enganchar: true, activos: new Set(TIPOS_ENGANCHE), fuentes: new Set(FUENTES_ENGANCHE), campo: null, estirado: null, aviso: null, pilar: null, asa: null, transformando: null, alzado: false };
+    this.foto = { herramienta: "elegir", ayuda: "", error: null, falta: null, listo: false, creado: null, hecho: null, orto: false, enganchar: true, activos: new Set(TIPOS_ENGANCHE), fuentes: new Set(FUENTES_ENGANCHE), campo: null, estirado: null, aviso: null, pilar: null, asa: null, transformando: null, alzado: false };
   }
 
   // ─── Para React ─────────────────────────────────────────────────────────────────────────────
@@ -223,7 +229,9 @@ export class ControladorDibujo {
 
   private cambiar(c: Partial<Instantanea>): void {
     const alzado = esAlzado(this.planta);
-    this.foto = { ...this.foto, ayuda: ayuda(this.herramienta, this.estado, this.plantillas, alzado || this.planta === TRESD), transformando: this.estado.elegidos ?? null, alzado, ...c };
+    const falta = this.modelo ? faltaPlantilla(this.herramienta, this.modelo, this.plantillas) : null;
+    const listo = !falta && (!!this.foto.falta || this.foto.listo) && !c.herramienta;
+    this.foto = { ...this.foto, ayuda: ayuda(this.herramienta, this.estado, this.plantillas, alzado || this.planta === TRESD), falta, listo, transformando: this.estado.elegidos ?? null, alzado, ...c };
     for (const f of this.oyentes) f();
   }
 
@@ -281,7 +289,7 @@ export class ControladorDibujo {
     this.asaActiva = null;
     this.asaBajo = null;
     this.ctrlEleccion = false;
-    this.cambiar({ herramienta: h, error: null, hecho: null, campo: null, estirado: null, aviso: null, pilar: this.textoPilar(), asa: null });
+    this.cambiar({ herramienta: h, error: null, hecho: null, creado: null, campo: null, estirado: null, aviso: null, pilar: this.textoPilar(), asa: null });
     // V2c-3: con algo elegido, Mover, Copiar, Girar y Simetría empiezan ya con ello
     if (esEditar(h) && this.elegidos.length) this.evento({ tipo: "elegidos", ids: this.elegidos });
     this.repintar();
@@ -1294,13 +1302,14 @@ export class ControladorDibujo {
     this.estado = r.estado;
     let error = r.error ?? null;
     let hecho: string | null = this.foto.hecho;
+    let creado = this.foto.creado;
     let aviso: string | null = esEditar(this.herramienta) ? this.foto.aviso : null;
     if (r.hecho) {
       error = this.aplicar(r.hecho);
-      if (!error) [hecho, aviso] = [r.hecho.etiqueta, r.hecho.avisos?.join(" ") ?? null];
+      if (!error) [hecho, aviso, creado] = [r.hecho.etiqueta, r.hecho.avisos?.join(" ") ?? null, r.hecho.creado ?? null];
     }
     if (ev.tipo === "elegidos") this.ctrlEleccion = false;
-    this.cambiar({ error, hecho, aviso });
+    this.cambiar({ error, hecho, aviso, creado, listo: false });
     if (r.salir) this.alSalir();
     this.recalcular();
   }

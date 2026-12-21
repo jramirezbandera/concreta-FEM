@@ -8,7 +8,7 @@
  * La ayuda de la herramienta y su error van en el aviso del lienzo, no aquí: el panel es la plantilla.
  */
 import { Check, Copy, FileImage, FlipHorizontal2, Move, Plus, RotateCw, Table2 } from "lucide-react";
-import { Fragment, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { comoUna, describirSeccion, type UsoSeccion } from "../../../src/editor/gestores.ts";
 import { cotasPlantas } from "../../../src/compilador/cotas.ts";
 import type { ModeloFisico, PuntoFijo, Seccion as SeccionFisica } from "../../../src/compilador/fisico.ts";
@@ -33,6 +33,7 @@ import { IcAbacos, IcZapata, IcVigaCimentacion, IcApoyo, IcApoyoLineal, IcBarra,
 import { Ayuda } from "../componentes/Ayuda.tsx";
 import { Cabecera, Seccion } from "../componentes/comunes.tsx";
 import { abrirGestor, EDITAR, esDelGestor, NUEVA, OpcionesGestor } from "../editor/referencia.tsx";
+import { rotuloCota } from "../../../src/agente/render/ejes.ts";
 import { cota, fmt, plural, esSimbolo } from "../fmt.ts";
 import type { ControladorDibujo, Instantanea } from "./controlador.ts";
 import { Grupo } from "../componentes/Grupo.tsx";
@@ -192,10 +193,20 @@ interface Props {
   abrirTabla: (t: NombreTabla) => void;
   /** AC: «En todos los pilares…» de la herramienta Ábaco (el diálogo de antes). */
   abacosEnPilares?: () => void;
+  /** Sale de dibujar y elige lo recién colocado, para corregir su punto en Propiedades. */
+  corregir: (id: string) => void;
 }
 
-export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, setPlantillas, editar, abrirTabla, abacosEnPilares }: Props) {
+export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, setPlantillas, editar, abrirTabla, abacosEnPilares, corregir }: Props) {
   const h = foto.herramienta;
+  // Al activar una herramienta a la que le falta algo (la sección, el valor de la carga), el foco va a ese campo
+  const region = useRef<HTMLDivElement>(null);
+  const faltaAlEntrar = useRef(foto.falta);
+  faltaAlEntrar.current = foto.falta;
+  useEffect(() => {
+    if (faltaAlEntrar.current) region.current?.querySelector<HTMLElement>("[data-falta-campo]")?.focus({ preventScroll: true });
+  }, [h]);
+  const creado = foto.creado && m.pilares?.some((p) => p.id === foto.creado!.id) ? foto.creado : null;
   if (h === "elegir") return null;
   if (esEditar(h)) return <PlantillaEditarPanel h={h} foto={foto} ctrl={ctrl} modelo={m} planta={planta} t={t.editar ?? {}} poner={(c) => setPlantillas({ ...t, editar: { ...t.editar, ...c } })} />;
   if (esPlantillaDxf(h))
@@ -237,7 +248,13 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
     });
   };
   return (
-    <div role="region" aria-label={`Dibujar · ${TITULO[h]}`}>
+    <div
+      ref={region}
+      role="region"
+      aria-label={`Dibujar · ${TITULO[h]}`}
+      // Intro y Esc devuelven las teclas al dibujo (en un campo, las de la herramienta no cuentan)
+      onKeyDown={(x) => (x.key === "Enter" || x.key === "Escape") && x.target instanceof HTMLInputElement && x.target.blur()}
+    >
       <Cabecera icono={Icono} tipo={`Dibujar${planta ? ` en ${planta}` : ""}`} titulo={TITULO[h]}>
         <button type="button" className="btn" title={`Abrir la tabla de ${TABLA[h]}`} onClick={() => abrirTabla(TABLA[h])}>
           <Table2 size={14} />
@@ -249,7 +266,15 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
       {!foto.error && foto.hecho && (
         <p className="dib-hecho" role="status">
           <Check size={14} />
-          <span className="min-w-0 flex-1 truncate">{foto.hecho}</span>
+          <span className="min-w-0 flex-1 truncate">
+            {foto.hecho}
+            {creado && <span className="block truncate" data-colocado>{`en (${rotuloCota(creado.p[0])}; ${rotuloCota(creado.p[1])}) m`}</span>}
+          </span>
+          {creado && (
+            <button type="button" className="enlace" onClick={() => corregir(creado.id)} title="Deja de dibujar y lo elige: su x y su y, en Propiedades">
+              Corregir
+            </button>
+          )}
           <span className="dib-tecla">Ctrl+Z</span>
         </p>
       )}
@@ -609,7 +634,7 @@ export function NumeroCampo({ etiqueta, unidad, valor, onCambio, ayuda, falta, c
         )}
       </span>
       <span className="dib-unidad" data-unidad={unidad}>
-        <input value={mostrado} placeholder={falta ? "obligatorio" : vacio} data-error={mal || (!!falta && !mostrado.trim())} aria-label={etiqueta} aria-invalid={mal} onChange={(x) => setTexto(x.target.value)} onBlur={escribir} onKeyDown={(x) => x.key === "Enter" && escribir()} />
+        <input value={mostrado} placeholder={falta ? "obligatorio" : vacio} data-error={mal || (!!falta && !mostrado.trim())} data-falta-campo={(!!falta && !mostrado.trim()) || undefined} aria-label={etiqueta} aria-invalid={mal} onChange={(x) => setTexto(x.target.value)} onBlur={escribir} onKeyDown={(x) => x.key === "Enter" && escribir()} />
       </span>
       {mal && <p className="error">Un número</p>}
       {grande && <p className="error">{u ? `Como mucho ${String(max).replace(".", ",")} m` : `¿${t} m? Si son ${en}, escriba ${String(n / d).replace(".", ",")} o «${t} ${en}»`}</p>}
@@ -647,13 +672,13 @@ function CampoSeccion({ modelo: m, valor, tipo, editar, onCambio, etiqueta = "se
     <div className="campo">
       <span data-simbolo={esSimbolo(etiqueta) || undefined}>{etiqueta}</span>
       {ninguna ? (
-        <button type="button" className="btn btn-p" onClick={() => abrir(NUEVA)}>
+        <button type="button" className="btn btn-p" data-falta-campo onClick={() => abrir(NUEVA)}>
           <Plus size={14} />
           Nueva sección…
         </button>
       ) : (
         <div className="flex min-w-0 gap-1">
-          <select className="sel min-w-0 flex-1" value={valor ?? ""} aria-label="Sección" onChange={(x) => (esDelGestor(x.target.value) ? abrir(x.target.value) : onCambio(x.target.value))}>
+          <select className="sel min-w-0 flex-1" value={valor ?? ""} data-error={!valor || undefined} data-falta-campo={!valor || undefined} aria-label="Sección" onChange={(x) => (esDelGestor(x.target.value) ? abrir(x.target.value) : onCambio(x.target.value))}>
             {!valor && <option value="">(ninguna)</option>}
             {m.secciones.map((s) => (
               <option key={s.id} value={s.id}>
@@ -782,12 +807,15 @@ export function CampoCarga({
   ayuda,
   final,
   componentes,
+  falta,
 }: {
   etiqueta: string;
   unidad: string;
   valor: Vec3 | undefined;
   onCambio: (v: Vec3 | undefined) => void;
   ayuda?: string;
+  /** Hace falta y no está: se marca, como en `NumeroCampo`. */
+  falta?: boolean;
   /**
    * `ambos`: q y qb a la vez, al cambiar de dirección. Hace falta cuando `onCambio` y `final.onCambio`
    * mezclan su valor con un estado leído al pintar: dos llamadas seguidas, la segunda pisaría la primera
@@ -826,7 +854,7 @@ export function CampoCarga({
         </>
       ) : (
         <>
-          <NumeroCampo etiqueta={etiqueta} unidad={unidad} valor={valorSegun(valor, dir)} onCambio={(m) => onCambio(vectorSegun(m, dir))} ayuda={ayuda} />
+          <NumeroCampo etiqueta={etiqueta} unidad={unidad} valor={valorSegun(valor, dir)} onCambio={(m) => onCambio(vectorSegun(m, dir))} ayuda={ayuda} falta={falta} vacio={falta ? "obligatorio" : undefined} />
           {final && <NumeroCampo etiqueta={final.etiqueta} unidad={unidad} valor={valorSegun(final.valor, dir)} onCambio={(m) => final.onCambio(vectorSegun(m, dir))} ayuda={final.ayuda} />}
         </>
       )}
@@ -1015,7 +1043,7 @@ function PlantillaCargaPanel({ h, t, modelo: m, poner }: { h: NombreCargaH; t: P
         )}
         {h === "puntual" && (
           <>
-            <CampoCarga etiqueta="F" unidad="kN" valor={t.puntual?.F} onCambio={(F) => poner({ puntual: { ...t.puntual, F } })} ayuda="La fuerza en el punto: p. ej., la reacción de un apeo." />
+            <CampoCarga etiqueta="F" unidad="kN" valor={t.puntual?.F} falta={!t.puntual?.F && !t.puntual?.M} onCambio={(F) => poner({ puntual: { ...t.puntual, F } })} ayuda="La fuerza en el punto: p. ej., la reacción de un apeo." />
             <label className="chk">
               <input
                 type="checkbox"
@@ -1030,7 +1058,7 @@ function PlantillaCargaPanel({ h, t, modelo: m, poner }: { h: NombreCargaH; t: P
             {conM && <CampoCarga etiqueta="M" unidad="kN·m" componentes="globales" valor={t.puntual?.M} onCambio={(M) => poner({ puntual: { ...t.puntual, M } })} ayuda="Mx My Mz en ejes globales (regla de la mano derecha)." />}
           </>
         )}
-        {h === "lineal" && <CampoCarga etiqueta="q" unidad="kN/m" valor={t.lineal?.q} onCambio={(q) => poner({ lineal: { q } })} ayuda="Por metro de la línea dibujada: p. ej., 7 de un cerramiento." />}
+        {h === "lineal" && <CampoCarga etiqueta="q" unidad="kN/m" valor={t.lineal?.q} falta={!t.lineal?.q} onCambio={(q) => poner({ lineal: { q } })} ayuda="Por metro de la línea dibujada: p. ej., 7 de un cerramiento." />}
         {h === "superficie" && (
           <>
             <Segmentado
@@ -1043,7 +1071,7 @@ function PlantillaCargaPanel({ h, t, modelo: m, poner }: { h: NombreCargaH; t: P
               onCambio={(modo) => poner({ superficie: { ...t.superficie, modo } })}
               ayuda={(t.superficie?.modo ?? "forjado") === "forjado" ? "Un clic dentro de un forjado: todo él, sin sus huecos." : "Un polígono; si cae entero en un forjado, la parte de él en la zona."}
             />
-            <CampoCarga etiqueta="q" unidad="kN/m²" valor={t.superficie?.q} onCambio={(q) => poner({ superficie: { ...t.superficie, q } })} ayuda="Por m² de forjado: p. ej., 1,5 de solado o 2 de uso." />
+            <CampoCarga etiqueta="q" unidad="kN/m²" valor={t.superficie?.q} falta={!t.superficie?.q} onCambio={(q) => poner({ superficie: { ...t.superficie, q } })} ayuda="Por m² de forjado: p. ej., 1,5 de solado o 2 de uso." />
             {casoNieve && nieve && (
               <p className="nota" data-nieve-obra>
                 {nieve.nieve?.qnPlana != null ? (
@@ -1089,6 +1117,7 @@ function PlantillaCargaPanel({ h, t, modelo: m, poner }: { h: NombreCargaH; t: P
               unidad="kN/m"
               componentes={t.barra?.ejes === "local" ? "locales" : undefined}
               valor={t.barra?.q}
+              falta={!t.barra?.q}
               onCambio={(q) => poner({ barra: { ...t.barra, q } })}
               ayuda="Por metro de la pieza; al principio, si varía."
               final={{ etiqueta: "qb", valor: t.barra?.qb, onCambio: (qb) => poner({ barra: { ...t.barra, qb } }), ambos: (q, qb) => poner({ barra: { ...t.barra, q, qb } }), ayuda: "Al final de la pieza o del tramo, si varía (vacío: uniforme)." }}

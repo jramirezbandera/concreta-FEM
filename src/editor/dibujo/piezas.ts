@@ -291,6 +291,25 @@ function conZunchos(ctx: ContextoHerramienta, op: Operacion, etiqueta: string, l
 
 // ─── Forjado ────────────────────────────────────────────────────────────────────────────────────
 
+/** Lo que le falta a la plantilla de Forjado para dibujar, o null. */
+export function faltaForjado(m: ModeloFisico, t: PlantillaForjado): string | null {
+  const positivo = (v: number | undefined) => v !== undefined && v > 0;
+  const tipo = t.tipo ?? "maciza";
+  if (tipo === "unidireccional") {
+    if (!positivo(t.intereje)) return "Escriba en Propiedades el intereje de las viguetas.";
+    if (!seccionValida(m, t.seccion)) return "Elija en Propiedades la sección de la vigueta (o cree una).";
+    return null;
+  }
+  if (!positivo(t.espesor)) return "Escriba en Propiedades el canto del forjado.";
+  if (!materialValido(m, t.material)) return "Elija en Propiedades el material del forjado (o cree uno).";
+  if (tipo === "reticular") {
+    if (!positivo(t.intereje) || !positivo(t.nervio) || !positivo(t.capa)) return "Escriba en Propiedades el intereje, el nervio y la capa del reticular.";
+    if (t.caseton === "perdido" && t.pp === undefined) return "Con un casetón perdido de otro material, escriba en Propiedades el peso propio del reticular.";
+  }
+  if (tipo === "cimentacion" && !positivo(t.balasto)) return "Escriba en Propiedades el balasto del terreno (kN/m³).";
+  return null;
+}
+
 /** El forjado de la plantilla con ese contorno (y la dirección `direccion`, si se da), o por qué no. */
 function forjadoCon(ctx: ContextoHerramienta, contorno: Vec2[], direccion?: number, plano?: Losa["plano"]): Paso | string {
   const m = ctx.modelo;
@@ -307,9 +326,9 @@ function forjadoCon(ctx: ContextoHerramienta, contorno: Vec2[], direccion?: numb
     if (f.planta === ctx.planta && f.contorno.some((q) => puntoEnPoligono(q, contorno) && distBorde(q, contorno) > 1e-9)) return `Se solaparía con el forjado ${f.id}.`;
   const positivo = (v: number | undefined) => v !== undefined && v > 0;
   const nombre = t.nombre?.trim();
+  const falta = faltaForjado(m, t);
+  if (falta) return falta;
   if (tipo === "unidireccional") {
-    if (!positivo(t.intereje)) return "Escriba en Propiedades el intereje de las viguetas.";
-    if (!seccionValida(m, t.seccion)) return "Elija en Propiedades la sección de la vigueta (o cree una).";
     const id = idNuevo(m, "F");
     const pano: PanoUnidireccional = {
       id,
@@ -329,18 +348,13 @@ function forjadoCon(ctx: ContextoHerramienta, contorno: Vec2[], direccion?: numb
       return "La vigueta no es una T más estrecha que el intereje: escriba en Propiedades el peso propio del forjado (con las bovedillas).";
     return hecho(crear("panos", pano), `Forjado ${id} (unidireccional)`);
   }
-  if (!positivo(t.espesor)) return "Escriba en Propiedades el canto del forjado.";
-  if (!materialValido(m, t.material)) return "Elija en Propiedades el material del forjado (o cree uno).";
   let reticular: Losa["reticular"];
   if (tipo === "reticular") {
-    if (!positivo(t.intereje) || !positivo(t.nervio) || !positivo(t.capa)) return "Escriba en Propiedades el intereje, el nervio y la capa del reticular.";
-    if (t.caseton === "perdido" && t.pp === undefined) return "Con un casetón perdido de otro material, escriba en Propiedades el peso propio del reticular.";
     reticular = { intereje: t.intereje!, nervio: t.nervio!, capa: t.capa!, ...(t.caseton && t.caseton !== CASETON_POR_DEFECTO ? { caseton: t.caseton } : {}) };
   }
   // LC2: una losa de cimentación, con su balasto (lo horizontal, coartado salvo con kh)
   let cimentacion: Losa["cimentacion"];
   if (tipo === "cimentacion") {
-    if (!positivo(t.balasto)) return "Escriba en Propiedades el balasto del terreno (kN/m³).";
     cimentacion = { balasto: t.balasto!, ...(positivo(t.kh) ? { horizontal: { kh: t.kh! } } : {}), ...(positivo(t.tensionAdmisible) ? { tensionAdmisible: t.tensionAdmisible! } : {}) };
   }
   const id = idNuevo(m, "L");
@@ -670,15 +684,22 @@ function ejeMuro(ctx: ContextoHerramienta, ps: readonly Vec2[], cerrada: boolean
   return puntos;
 }
 
+/** Lo que le falta a la plantilla de Muro para dibujar, o null (las plantas, aparte: `plantasPilar`). */
+export function faltaMuro(m: ModeloFisico, t: PlantillaMuro): string | null {
+  if (!(t.espesor !== undefined && t.espesor > 0)) return "Escriba en Propiedades el espesor del muro.";
+  if (!materialValido(m, t.material)) return "Elija en Propiedades el material del muro (o cree uno).";
+  return null;
+}
+
 function muroCon(ctx: ContextoHerramienta, ps: Vec2[], cerrada: boolean): Paso | string {
   const m = ctx.modelo;
   const t = ctx.plantillas.muro ?? {};
   const pl = plantasPilar(m, ctx.planta, t, "del muro");
   if (!pl.ok) return pl.mensaje;
-  if (!(t.espesor !== undefined && t.espesor > 0)) return "Escriba en Propiedades el espesor del muro.";
-  if (!materialValido(m, t.material)) return "Elija en Propiedades el material del muro (o cree uno).";
+  const falta = faltaMuro(m, t);
+  if (falta) return falta;
   const id = idNuevo(m, "M");
-  const w: Muro = { id, puntos: ejeMuro(ctx, ps, cerrada), desde: pl.desde, hasta: pl.hasta, espesor: t.espesor, material: t.material!, ...(t.base && t.base !== "empotrado" ? { base: t.base } : {}) };
+  const w: Muro = { id, puntos: ejeMuro(ctx, ps, cerrada), desde: pl.desde, hasta: pl.hasta, espesor: t.espesor!, material: t.material!, ...(t.base && t.base !== "empotrado" ? { base: t.base } : {}) };
   return hecho(crear("muros", w), `Muro ${id}${cerrada ? " (cerrado)" : ""}`);
 }
 

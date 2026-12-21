@@ -162,12 +162,13 @@ export function documentoInforme(d: DatosInforme): Bloque[] {
   );
   b.push({
     tipo: "tabla",
-    cabecera: ["Planta", "Cota (m)", "Altura (m)", "Diafragma", "Tramos de pilar", "Vigas", "Losas y paños (m²)", "Muros"],
+    cabecera: ["Planta", "Cota (m)", "Altura desde la de debajo (m)", "Diafragma", "Tramos de pilar", "Vigas", "Losas y paños (m²)", "Muros"],
     numericas: [1, 2],
-    filas: r.plantas.map((p) => [
+    // La altura de una planta es la de su tramo de debajo, como en la app (el resumen da la que hay hasta la de encima)
+    filas: r.plantas.map((p, i) => [
       p.id,
       num(p.cota, 4),
-      p.altura === null ? "—" : num(p.altura, 4),
+      r.plantas[i + 1]?.altura == null ? "—" : num(r.plantas[i + 1]!.altura!, 4),
       p.diafragma === "rigido" ? "rígido" : "ninguno",
       p.pilares
         ? Object.entries(p.pilares)

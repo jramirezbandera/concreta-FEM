@@ -355,8 +355,8 @@ export function Inicio({ proyecto }: { proyecto: ProyectoAbierto }) {
                                 </span>
                               </span>
                             </button>
-                            {/* Las acciones, al pasar o con el foco en la fila; en pantallas táctiles, siempre */}
-                            <span className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+                            {/* Las acciones, siempre a la vista (exportar es la única copia fuera del navegador), y más marcadas al pasar o con el foco en la fila */}
+                            <span className="flex shrink-0 opacity-60 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
                               <button type="button" className="ib" aria-label={`Exportar ${x.nombre}`} title={`Exportar: descarga «${nombreFichero(x.nombre)}»`} onClick={() => void exportar(x)}>
                                 <Download size={15} />
                               </button>

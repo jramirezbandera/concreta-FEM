@@ -577,7 +577,8 @@ function Alzado({ plantas, nuevas, elegida, onElegir }: { plantas: readonly Plan
             <tr key={p.id}>
               <td>{nuevas.has(p.id) ? `${p.id} · nueva` : p.id}</td>
               <td />
-              <td>{p.altura === null ? "—" : fmt(p.altura, 2)}</td>
+              {/* La del tramo de debajo, como en la tabla Plantas y en el dibujo */}
+              <td>{plantas[i + 1]?.altura == null ? "—" : fmt(plantas[i + 1]!.altura, 2)}</td>
               <td>{cota(cotas[i] ?? null)}</td>
             </tr>
           ))}

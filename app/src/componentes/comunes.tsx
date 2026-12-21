@@ -204,9 +204,10 @@ export function agruparDiagnosticos(ds: readonly Diagnostico[]): GrupoDiagnostic
 
 /**
  * `acciones`: por código, lo que se puede hacer con el aviso desde la lista (p. ej., «Pasar a cargas
- * muertas» con `sensatez/cargas-en-peso-propio`), debajo de su mensaje.
+ * muertas» con `sensatez/cargas-en-peso-propio`), debajo de su mensaje. Si es una función, recibe los
+ * ids del aviso y lo que da va en lugar de sus botones.
  */
-export function ListaDiagnosticos({ ds, onObjeto, max = 200, acciones }: { ds: readonly Diagnostico[]; onObjeto?: (id: string) => void; max?: number; acciones?: Readonly<Record<string, ReactNode>> }) {
+export function ListaDiagnosticos({ ds, onObjeto, max = 200, acciones }: { ds: readonly Diagnostico[]; onObjeto?: (id: string) => void; max?: number; acciones?: Readonly<Record<string, ReactNode | ((ids: readonly string[]) => ReactNode)>> }) {
   const [abiertos, setAbiertos] = useState<ReadonlySet<string>>(() => new Set());
   if (!ds.length) return <Vacio titulo="Sin errores ni avisos" />;
   const grupos = agruparDiagnosticos(ds);
@@ -217,6 +218,7 @@ export function ListaDiagnosticos({ ds, onObjeto, max = 200, acciones }: { ds: r
         const n = g.todos.length;
         const abierto = abiertos.has(k);
         const sev = g.d.severidad;
+        const accion = acciones?.[g.d.codigo];
         return (
           <li key={k} className="border-b border-border-sub px-3.5 py-1.5 text-[12px]" data-severidad={sev} data-codigo={g.d.codigo}>
             <div className="flex items-center gap-2">
@@ -227,11 +229,11 @@ export function ListaDiagnosticos({ ds, onObjeto, max = 200, acciones }: { ds: r
               {n > 1 && <span className="text-[11px] text-text-secondary">{n} iguales</span>}
             </div>
             <p className="mt-1 text-text-secondary">{textoApp(g.d.mensaje)}</p>
-            {acciones?.[g.d.codigo]}
+            {typeof accion === "function" ? accion(g.ids) : accion}
             {n > 1 && (
               <>
                 <button type="button" className="enlace text-[12px]" aria-expanded={abierto} onClick={() => setAbiertos((s) => (s.has(k) ? new Set([...s].filter((x) => x !== k)) : new Set([...s, k])))}>
-                  {abierto ? "Ocultar los demás" : `Ver los otros ${n - 1}`}
+                  {abierto ? "Ocultar los demás" : n === 2 ? "Ver el otro" : `Ver los otros ${n - 1}`}
                 </button>
                 {abierto &&
                   g.todos.slice(1).map((d, i) => (
@@ -241,7 +243,7 @@ export function ListaDiagnosticos({ ds, onObjeto, max = 200, acciones }: { ds: r
                   ))}
               </>
             )}
-            {g.ids.length > 0 && onObjeto && (
+            {g.ids.length > 0 && onObjeto && typeof accion !== "function" && (
               <div className="mt-1 flex flex-wrap gap-1">
                 {g.ids.slice(0, 12).map((id) => (
                   <button key={id} type="button" className="btn" style={{ height: 24, padding: "0 6px", fontSize: 11 }} onClick={() => onObjeto(id)}>

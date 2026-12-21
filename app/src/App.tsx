@@ -27,9 +27,11 @@ import { abrirGestor } from "./editor/referencia.tsx";
 import { hayAlmacen } from "./sesion/almacen.ts";
 import { ContextoPaneles, useAlmacenPaneles, type EstadoPaneles } from "./armazon/paneles.ts";
 import { ContextoVisor, type Espacio, type ModoResultados } from "./contexto.ts";
+import { modosConDatos } from "./espacios/modosConDatos.ts";
 import { EspacioModelo } from "./espacios/Modelo.tsx";
 import { EspacioResultados } from "./espacios/Resultados.tsx";
-import { cota, fmt } from "./fmt.ts";
+import { cota, fmt, plural } from "./fmt.ts";
+import type { EstadoSesion } from "../../src/visor/sesion.ts";
 import { Inicio, abrirDesdeUrl } from "./Inicio.tsx";
 import { ModoComprobacion } from "./pantallas/Comprobacion.tsx";
 import { EspacioRevision } from "./pantallas/Revision.tsx";
@@ -68,22 +70,27 @@ const MODOS: { id: ModoResultados; nombre: string; claves: string }[] = [
 /** Pausa tras un cambio de lo elegido antes de dejarlo para el agente (`.fem/app.json`). */
 export const PAUSA_ESTADO_APP_MS = 300;
 
-/** `?espacio=…&modo=…` o, como en V1, `?pantalla=…`. */
-function inicial(): { espacio: Espacio; modo: ModoResultados } {
+/** `?espacio=…&modo=…` o, como en V1, `?pantalla=…`. Sin modo, null: el primero con datos de la obra. */
+function inicial(): { espacio: Espacio; modo: ModoResultados | null } {
   const q = new URLSearchParams(location.search);
   const viejo: Record<string, [Espacio, ModoResultados?]> = { modelo: ["modelo"], losas: ["resultados", "losas"], vigas: ["resultados", "diagramas"], pilares: ["resultados", "pilares"], desplomes: ["resultados", "deformada"], revision: ["revision"] };
   const p = viejo[q.get("pantalla") ?? ""];
   // Comprobación fue un modo de Resultados (`?espacio=resultados&modo=comprobacion`): es su espacio
   const eraModo = q.get("modo") === "comprobacion";
   const espacio = eraModo ? "comprobacion" : ((q.get("espacio") as Espacio | null) ?? p?.[0] ?? "modelo");
-  const modo = (q.get("modo") as ModoResultados | null) ?? p?.[1] ?? "losas";
-  return { espacio: ESPACIOS.some((x) => x.id === espacio) ? espacio : "modelo", modo: MODOS.some((x) => x.id === modo) ? modo : "losas" };
+  const modo = (q.get("modo") as ModoResultados | null) ?? p?.[1] ?? null;
+  return { espacio: ESPACIOS.some((x) => x.id === espacio) ? espacio : "modelo", modo: MODOS.some((x) => x.id === modo) ? modo : null };
 }
 
-function Estado({ p, onRevision }: { p: ProyectoAbierto; onRevision: () => void }) {
+/** Un modelo sin ninguna pieza (recién empezado): se compila y se «calcula», pero no hay nada calculado. */
+const sinPiezas = (e: EstadoSesion): boolean => !!e.estadisticas && !e.estadisticas.barras && !e.estadisticas.laminas;
+
+function Estado({ p, onRevision, onDiagnosticos }: { p: ProyectoAbierto; onRevision: () => void; onDiagnosticos: () => void }) {
   const e = p.estado;
+  const cuantos = (s: string) => e?.diagnosticos.filter((d) => d.severidad === s).length ?? 0;
+  const [errores, avisos] = [cuantos("error"), cuantos("aviso")];
   // Calculado y en reposo: la píldora es un menú con lo que se hace con un cálculo (el informe y recalcular)
-  const conMenu = !!e?.calculado && !p.desactualizado && p.fase !== "calculando" && p.fase !== "error" && !e.compilando && e.compila;
+  const conMenu = !!e?.calculado && !p.desactualizado && p.fase !== "calculando" && p.fase !== "error" && !e.compilando && e.compila && !sinPiezas(e);
   return (
     <span className="flex shrink-0 items-center" data-estado={p.desactualizado ? "desactualizado" : p.fase === "error" ? "error" : !p.estado ? "vacio" : p.estado.compilando ? "compilando" : !p.estado.compila ? "no-compila" : p.estado.calculado ? "calculado" : "sin-calcular"} data-huella={p.estado?.huella ?? ""}>
       {conMenu ? (
@@ -104,6 +111,12 @@ function Estado({ p, onRevision }: { p: ProyectoAbierto; onRevision: () => void 
         </MenuFlotante>
       ) : (
         <TextoEstado p={p} />
+      )}
+      {/* «Calculado» en verde dice que el cálculo cuadra, no que no haya nada que mirar: los errores y avisos, al lado */}
+      {e && !e.compilando && !p.desactualizado && p.fase !== "calculando" && (errores > 0 || (avisos > 0 && !sinPiezas(e))) && (
+        <button type="button" className={`pill pill-menu ml-1 ${errores ? "fail" : "warn"}`} data-avisos={avisos} title="Ver los diagnósticos del modelo y del cálculo" onClick={onDiagnosticos}>
+          {errores ? plural(errores, "error", "errores") : plural(avisos, "aviso")}
+        </button>
       )}
     </span>
   );
@@ -154,6 +167,7 @@ function TextoEstado({ p }: { p: ProyectoAbierto }) {
   if (!e) return null;
   if (e.compilando) return <span className="pill warn" title={`Compilando: el modelo ya se dibuja; la malla y el cálculo, al acabar. ${huella}`}>Compilando</span>;
   if (!e.compila) return <span className="pill fail" title={`Los errores, en Diagnósticos. ${huella}`}>No compila</span>;
+  if (sinPiezas(e)) return <span className="pill neu" title="Todavía no hay nada que calcular: empiece por los ejes o los pilares">Modelo vacío</span>;
   if (e.calculado) return <span className="pill ok" title={huella}>Calculado</span>;
   return <span className="pill neu" title={huella}>Sin calcular</span>;
 }
@@ -164,7 +178,7 @@ export function App() {
   const proyecto = useProyecto();
   const { theme, toggleTheme } = useTheme();
   const paneles = useAlmacenPaneles();
-  const [{ espacio, modo }, setDonde] = useState(inicial);
+  const [{ espacio, modo: modoElegido }, setDonde] = useState(inicial);
   const [elegidos, setElegidosE] = useState<string[]>([]);
   // «Vigas de borde» de un forjado ya dibujado (sin «Con zunchos», importado o del agente), desde la paleta
   const [vigasBorde, setVigasBorde] = useState(false);
@@ -186,6 +200,12 @@ export function App() {
 
   const e = proyecto.estado;
   const ed = proyecto.edicion;
+  // Mientras no se elige un modo de Resultados, uno que enseñe algo: con un pilar solo, Losas abría vacía.
+  // El que se ve al entrar se queda (no cambia al editar), y desde ahí manda lo que se elija
+  const modoConDatos = modosConDatos(e)[0]!;
+  const modo = modoElegido ?? modoConDatos;
+  const modoRef = useRef(modo);
+  modoRef.current = modo;
   // Las vistas, recordadas por proyecto (I2); la planta es la de la vista activa
   const vistas = useEstadoVistas(e?.nombre ?? (proyecto.fuente?.tipo === "origen" ? proyecto.fuente.origen.fichero : (proyecto.fuente?.nombre ?? "")));
   // En un 3D, la planta que aísla, si se ha elegido una; si no, la de la planta (al volver a ella, la misma)
@@ -206,7 +226,7 @@ export function App() {
   const espacioValido: Espacio = sinCalculo && !e ? "modelo" : espacio;
   const clave = espacioValido === "resultados" ? `resultados:${modo}` : espacioValido;
 
-  const irA = useCallback((x: Espacio, m?: ModoResultados) => setDonde((d) => ({ espacio: x, modo: m ?? d.modo })), []);
+  const irA = useCallback((x: Espacio, m?: ModoResultados) => setDonde((d) => ({ espacio: x, modo: m ?? d.modo ?? (x === "resultados" ? modoRef.current : null) })), []);
   // Al entrar en un espacio o un modo, los 3D no aíslan ninguna planta (la prueba de uso: aislar la de
   // la planta que se miraba era lioso); sólo la que se elija en la cabecera del 3D
   const { sinPlantas3D } = vistas;
@@ -217,13 +237,22 @@ export function App() {
   useEffect(() => {
     const antes = faseAntes.current;
     faseAntes.current = proyecto.fase;
-    if (antes === "calculando" && proyecto.fase === "listo" && e?.calculado) setRecienCalculado(true);
+    if (antes === "calculando" && proyecto.fase === "listo" && e?.calculado && !sinPiezas(e)) setRecienCalculado(true);
     else if (proyecto.fase === "calculando" || !e?.calculado) setRecienCalculado(false);
-  }, [proyecto.fase, e?.calculado]);
+  }, [proyecto.fase, e]);
   useEffect(() => {
     if (!recienCalculado) return;
-    const t = window.setTimeout(() => setRecienCalculado(false), 12_000);
-    return () => window.clearTimeout(t);
+    const quitar = () => setRecienCalculado(false);
+    const t = window.setTimeout(quitar, 12_000);
+    // Al ponerse con otra cosa ya no hace falta, y tapaba lo que pide la herramienta (abajo en el centro)
+    const fuera = (x: Event) => !(x.target as Element | null)?.closest?.(".aviso-calculado") && quitar();
+    window.addEventListener("pointerdown", fuera, true);
+    window.addEventListener("keydown", fuera, true);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener("pointerdown", fuera, true);
+      window.removeEventListener("keydown", fuera, true);
+    };
   }, [recienCalculado]);
   const { cambiar } = paneles;
   const setElegidos = useCallback(
@@ -233,7 +262,19 @@ export function App() {
     },
     [cambiar, clave],
   );
+  /** Abre Diagnósticos: en Modelo o, si se está en Cargas, sin salir de ella. */
+  const enCargas = espacioValido === "cargas";
+  const verDiagnosticos = () => {
+    const x = enCargas ? "cargas" : "modelo";
+    cambiar(x, { dock: true, pestana: "diagnosticos" });
+    irA(x);
+  };
   const setSeleccion = useCallback((id: string | null) => setElegidos(id ? [id] : []), [setElegidos]);
+  const [casoPedido, setCasoPedido] = useState<string | null>(null);
+  const verCaso = useCallback((id: string) => {
+    setCasoPedido(id);
+    setDonde((d) => ({ ...d, espacio: "cargas" }));
+  }, []);
   const pedirTabla = useCallback((t: NombreTabla) => {
     setTablaPedida((x) => ({ tabla: t, n: (x?.n ?? 0) + 1 }));
     setDonde((d) => ({ ...d, espacio: d.espacio === "cargas" ? "cargas" : "modelo" }));
@@ -431,12 +472,12 @@ export function App() {
   return (
     <ContextoPaneles.Provider value={paneles}>
       <ContextoVistas.Provider value={vistas}>
-      <ContextoVisor.Provider value={{ proyecto, planta: plantaValida, setPlanta, seleccion, setSeleccion, elegidos, setElegidos, espacio: espacioValido, modo, irA, tablaPedida, pedirTabla }}>
+      <ContextoVisor.Provider value={{ proyecto, planta: plantaValida, setPlanta, seleccion, setSeleccion, elegidos, setElegidos, espacio: espacioValido, modo, irA, tablaPedida, pedirTabla, verCaso, casoPedido }}>
         <div className="flex h-full flex-col">
           <header className="barra-sup">
             <span className="flex shrink-0 items-center gap-1.5 text-[15px] font-semibold">
               <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-[18px] w-[18px]" aria-hidden="true" />
-              Concreta
+              <span className="marca-texto">Concreta</span>
             </span>
             {ed ? (
               <button type="button" className="nombre-proyecto min-w-0 max-w-[340px] shrink truncate rounded px-1 text-[13px] text-text-primary hover:bg-bg-surface" title={`${nombreProyecto ? `${nombreProyecto} · ` : ""}Datos de la obra`} onClick={() => abrirGestor({ coleccion: "obra" })}>
@@ -478,7 +519,7 @@ export function App() {
                 {ed.modo === "auto" ? (
                   // AL-b: se guarda solo; aquí sólo se dice cómo va
                   // Con su ancho fijo: «Guardando…» y «Guardado» se alternan en cada cambio y movían la barra
-                  <span className="flex min-w-[5.75rem] shrink-0 items-center gap-1 px-1 text-[12px] whitespace-nowrap text-text-secondary" role="status" aria-label="Estado del guardado" data-sin-guardar={ed.sinGuardar} title="Se guarda solo en este navegador">
+                  <span className="guardado flex min-w-[5.75rem] shrink-0 items-center gap-1 px-1 text-[12px] whitespace-nowrap text-text-secondary" role="status" aria-label="Estado del guardado" data-sin-guardar={ed.sinGuardar} title="Se guarda solo en este navegador">
                     {/* UI-25: con un error o un conflicto el autoguardado se para; decía «Guardando…» */}
                     {ed.conflicto ? (
                       <span className="text-state-warn">Conflicto: sin guardar</span>
@@ -488,13 +529,15 @@ export function App() {
                       "Guardando…"
                     ) : (
                       <>
-                        <Check size={14} /> Guardado
+                        <Check size={14} /> <span className="guardado-texto">Guardado</span>
                       </>
                     )}
                   </span>
                 ) : ed.modo === "descargar" && hayAlmacen() ? (
                   <button type="button" className="btn" onClick={() => void ed.alNavegador()} title="Guardarlo en este navegador, con los demás proyectos (Ctrl+S); desde ahí se guarda solo">
+                    {/* En un portátil, corto: con sólo el icono no se veía que un ejemplo no se guarda */}
                     <Save size={15} /> <span className="et">Guardar en mis proyectos</span>
+                    <span className="et-corto" aria-hidden="true">Guardar copia</span>
                   </button>
                 ) : (
                   <button
@@ -515,7 +558,7 @@ export function App() {
                 SÓLO LECTURA
               </span>
             )}
-            <Estado p={proyecto} onRevision={() => irA("revision")} />
+            <Estado p={proyecto} onRevision={() => irA("revision")} onDiagnosticos={verDiagnosticos} />
             <BotonCancelar p={proyecto} />
             {ed && e?.compila && !e.calculado && !proyecto.desactualizado ? (
               <button type="button" className="btn btn-p" onClick={proyecto.calcular} disabled={proyecto.fase === "calculando"} title="Calcular esta versión del proyecto">
@@ -681,10 +724,7 @@ export function App() {
               <button
                 type="button"
                 className="btn"
-                onClick={() => {
-                  paneles.cambiar("modelo", { dock: true, pestana: "diagnosticos" });
-                  irA("modelo");
-                }}
+                onClick={verDiagnosticos}
               >
                 Ver en Diagnósticos
               </button>

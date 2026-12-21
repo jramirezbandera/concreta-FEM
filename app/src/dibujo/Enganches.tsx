@@ -24,6 +24,7 @@ const SIMBOLO: Record<TipoEnganche, string> = {
   cara: "M2 2h12v12H2zM2 8h12",
   perpendicular: "M2 2v12h12M2 8h6v6",
   cercano: "M2 2h12L2 14h12z",
+  origen: "M12 8a4 4 0 1 1-8 0a4 4 0 1 1 8 0zM8 1v14M1 8h14",
 };
 
 const alternar = <T,>(xs: ReadonlySet<T>, x: T): Set<T> => {

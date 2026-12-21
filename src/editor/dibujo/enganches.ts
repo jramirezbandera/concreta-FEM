@@ -5,7 +5,8 @@
  * - Prioridad, de más a menos (`NIVEL`): punto fijo, centro y esquinas de los pilares; extremos y
  *   vértices de vigas, muros, apoyos lineales, contornos y huecos de losas y paños, y de los ejes;
  *   cruces de los ejes de replanteo entre sí y con vigas y muros; puntos medios; la cara de un pilar;
- *   el pie de la perpendicular desde el último punto; el punto más cercano de una recta. Dentro de un
+ *   el pie de la perpendicular desde el último punto; el punto más cercano de una recta. El origen de
+ *   coordenadas (sólo en planta), detrás de los cruces y delante de los puntos medios. Dentro de un
  *   nivel gana el más cercano y, a la misma distancia, el que se indexó antes (el orden de `porId`).
  * - El radio es de pantalla (10 px, `RADIO_ENGANCHE`): quien llama lo pasa en m (radio / escala), así
  *   que no depende del zoom.
@@ -39,10 +40,13 @@ import { ejesVistos, RADIO_BURBUJA } from "../../agente/render/ejes.ts";
 import { anchoViga, ejeSeccion, huellaMuro, huellaSeccion, huellasVigasPlanta, PlantaFisica } from "../../agente/render/modelo.ts";
 import { cerca, redondear, tipoPunto, type IndicePlantilla } from "./plantilla.ts";
 
-export type TipoEnganche = "fijo" | "centro" | "esquina" | "extremo" | "vertice" | "cruce" | "medio" | "cara" | "perpendicular" | "cercano";
+export type TipoEnganche = "fijo" | "centro" | "esquina" | "extremo" | "vertice" | "cruce" | "medio" | "cara" | "perpendicular" | "cercano" | "origen";
 
-/** Nivel de prioridad de cada tipo (1, el que más). */
-export const NIVEL: Readonly<Record<TipoEnganche, number>> = { fijo: 1, centro: 1, esquina: 1, extremo: 2, vertice: 2, cruce: 3, medio: 4, cara: 5, perpendicular: 6, cercano: 7 };
+/**
+ * Nivel de prioridad de cada tipo (1, el que más). El origen de coordenadas cede ante los puntos de
+ * los objetos (y los cruces) y gana a lo que se mueve con el cursor: un eje que pasa por él no lo tapa.
+ */
+export const NIVEL: Readonly<Record<TipoEnganche, number>> = { fijo: 1, centro: 1, esquina: 1, extremo: 2, vertice: 2, cruce: 3, medio: 4, cara: 5, perpendicular: 6, cercano: 7, origen: 3.5 };
 
 export const TIPOS_ENGANCHE = Object.keys(NIVEL) as readonly TipoEnganche[];
 
@@ -63,6 +67,7 @@ export const NOMBRE_ENGANCHE: Readonly<Record<TipoEnganche, string>> = {
   cara: "Cara de pilar",
   perpendicular: "Perpendicular",
   cercano: "Cercano",
+  origen: "Origen",
 };
 
 /** Radio de enganche, px de pantalla. */
@@ -341,6 +346,9 @@ export function indiceEnganches(m: ModeloFisico, planta: string): IndiceEnganche
       const huecos = l.huecos ?? [];
       siluetasLosas.push({ id: l.id, tipo, cerrados: anillos as Vec2[][], abiertos: [], distancia: (q) => (puntoEnPoligono(q, l.contorno) && !huecos.some((h) => puntoEnPoligono(q, h)) ? 0 : Infinity) });
     }
+
+  // El origen de coordenadas, que está dibujado en la vista: sin nada más en la planta, un clic en él se quedaba a unos cm
+  punto([0, 0], "origen", "", { rotulo: "Origen (0,00; 0,00)" });
 
   // Puntos medios, después de todo lo demás (su nivel los ordena igual)
   for (const r of rectas) punto([(r.a[0] + r.b[0]) / 2, (r.a[1] + r.b[1]) / 2], "medio", r.objeto, r.secundaria ? { secundario: true } : {});

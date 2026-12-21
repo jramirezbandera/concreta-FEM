@@ -29,7 +29,7 @@ import { usePaneles } from "../armazon/paneles.ts";
 import { IcBanda } from "../armazon/iconos.tsx";
 import { Aviso, Cabecera, ComboCombinaciones, filaElegible, ListaDiagnosticos, Seccion, AvisoDesactualizado } from "../componentes/comunes.tsx";
 import { escalaDe, SeccionEscala, type EscalaElegida } from "../componentes/escala.tsx";
-import { BarraModos } from "../espacios/BarraModos.tsx";
+import { BarraModos, OtrosModos } from "../espacios/BarraModos.tsx";
 import { useVisor } from "../contexto.ts";
 import { fmt } from "../fmt.ts";
 import { sinObsoleto, usePedido } from "../sesion/usePedido.ts";
@@ -677,7 +677,8 @@ export function ModoArmado() {
   const cabecera = (v: { planta: string | null }, i: number) => (
     <>
       {chip}
-      {v.planta && d && !conFranjas.includes(v.planta) && (
+      {v.planta && d && !conFranjas.length && <OtrosModos falta="La obra no tiene losas" />}
+      {v.planta && d && conFranjas.length > 0 && !conFranjas.includes(v.planta) && (
         <>
           <Chip>Sin losas aquí</Chip>
           {conFranjas.slice(0, 4).map((p) => (

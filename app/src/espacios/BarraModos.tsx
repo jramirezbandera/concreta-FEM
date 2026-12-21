@@ -1,6 +1,8 @@
 /** Los modos de Resultados en la barra (lo que eran las pantallas de resultados de V1). */
 import { Herramienta } from "../armazon/Disposicion.tsx";
 import { IcBanda, IcDeformada, IcDiagramas, IcLosas, IcModal, IcMuro, IcPilares, IcReacciones, IcViga, type Icono } from "../armazon/iconos.tsx";
+import { Chip } from "../armazon/Disposicion.tsx";
+import { modosConDatos } from "./modosConDatos.ts";
 import { useVisor, type ModoResultados } from "../contexto.ts";
 
 const MODOS: { id: ModoResultados; nombre: string; icono: Icono; title: string }[] = [
@@ -15,13 +17,32 @@ const MODOS: { id: ModoResultados; nombre: string; icono: Icono; title: string }
   { id: "modal", nombre: "Modal", icono: IcModal, title: "Masas y modos de vibración (con el sismo en las acciones), la forma de cada modo en 3D y los cortantes de planta del sismo" },
 ];
 
+/** En la cabecera de un modo que no tiene nada en ninguna planta: que no lo hay y a qué modos ir. */
+export function OtrosModos({ falta }: { falta: string }) {
+  const { proyecto, modo, irA } = useVisor();
+  return (
+    <>
+      <Chip>{falta}</Chip>
+      {modosConDatos(proyecto.estado)
+        .filter((x) => x !== modo && x !== "losas")
+        .map((x) => (
+          <button key={x} type="button" className="chip" data-acento onClick={() => irA("resultados", x)}>
+            Ver {MODOS.find((m) => m.id === x)!.nombre}
+          </button>
+        ))}
+    </>
+  );
+}
+
 export function BarraModos() {
   const { modo, irA } = useVisor();
   return (
-    <>
+    // Su tamaño sale del ancho de la ventana, no de lo que lleve detrás cada modo: así Reacciones está en
+    // el mismo sitio en Losas y en Pilares (antes, Losas dejaba los modos sin nombre y los corría de sitio)
+    <span className="herr-modos">
       {MODOS.map((m) => (
         <Herramienta key={m.id} icono={m.icono} nombre={m.nombre} activa={modo === m.id} title={m.title} onClick={() => irA("resultados", m.id)} />
       ))}
-    </>
+    </span>
   );
 }

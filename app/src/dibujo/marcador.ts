@@ -49,6 +49,13 @@ export function marcador(ctx: CanvasRenderingContext2D, t: TipoEnganche, [x, y]:
       ctx.lineTo(x, y);
       ctx.lineTo(x, y + r);
       break;
+    case "origen":
+      ctx.arc(x, y, r * 0.7, 0, 2 * Math.PI);
+      ctx.moveTo(x, y - r * 1.4);
+      ctx.lineTo(x, y + r * 1.4);
+      ctx.moveTo(x - r * 1.4, y);
+      ctx.lineTo(x + r * 1.4, y);
+      break;
     case "cercano":
       ctx.moveTo(x - r, y - r);
       ctx.lineTo(x + r, y - r);

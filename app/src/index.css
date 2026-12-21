@@ -702,7 +702,7 @@ input.sel.en-sitio:not(:focus) { text-overflow: ellipsis; }
 .ib:hover:not(:disabled) { background: var(--color-bg-elevated); color: var(--color-text-primary); }
 .ib:disabled { opacity: .4; cursor: default; }
 
-.barra-sup { display: flex; align-items: center; gap: 8px; height: 44px; flex-shrink: 0; min-width: 0; padding: 0 10px 0 12px; border-bottom: 1px solid var(--color-border-main); background: var(--color-bg-primary); overflow: hidden; }
+.barra-sup { position: relative; display: flex; align-items: center; gap: 8px; height: 44px; flex-shrink: 0; min-width: 0; padding: 0 10px 0 12px; border-bottom: 1px solid var(--color-border-main); background: var(--color-bg-primary); overflow: hidden; }
 /* UI2-6: el nombre de la obra cede después que la paleta, que es la que tiene holgura */
 .barra-sup .nombre-proyecto { min-width: 72px; flex-shrink: 1; }
 /* La paleta como un campo de búsqueda discreto, en el centro de la barra (entre dos `flex-1`) */
@@ -720,6 +720,8 @@ input.sel.en-sitio:not(:focus) { text-overflow: ellipsis; }
 /* UI-7: en un portátil la barra superior no cabía y la página se desplazaba de lado. Por debajo de
    1500 px, los botones sólo con su icono (el texto queda en el título); por debajo de 1100 px, lo de
    la derecha en el menú «⋯» */
+.barra-sup .et-corto { display: none; }
+@media (min-width: 1100px) and (max-width: 1499.98px) { .barra-sup .et-corto { display: inline; } }
 @media (max-width: 1499.98px) {
   .barra-sup .et { display: none; }
   .barra-sup .btn { padding-inline: 8px; }
@@ -730,6 +732,15 @@ input.sel.en-sitio:not(:focus) { text-overflow: ellipsis; }
   /* La paleta, sólo con la lupa */
   .btn-buscar { flex: 0 0 28px; min-width: 28px; justify-content: center; padding: 0; }
   .btn-buscar-texto, .btn-buscar-atajo { display: none; }
+}
+/* En media pantalla (una ventana dividida): sin la marca ni el texto del guardado, para que el estado del cálculo y el menú queden a la vista */
+@media (max-width: 899.98px) {
+  .barra-sup { gap: 4px; padding-inline: 8px 6px; }
+  .barra-sup .marca-texto, .barra-sup .guardado-texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .barra-sup .guardado { min-width: 0; }
+  .barra-sup .nombre-proyecto { min-width: 44px; }
+  .btn-buscar { margin-inline: 0; }
+  .espacios > button { padding: 0 8px; }
 }
 /* Un menú que cuelga de un botón (armazon/Disposicion.tsx, MenuFlotante) */
 .menu-flotante {
@@ -762,8 +773,9 @@ input.sel.en-sitio:not(:focus) { text-overflow: ellipsis; }
   border-bottom: 1px solid var(--color-border-main); background: var(--color-bg-surface);
   overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
 }
+/* (relative: el nombre recortado de un botón sólo con icono se coloca en él; si no, ensanchaba la página) */
 .herr {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   min-width: 54px; margin: 4px 0; padding: 0 6px; flex-shrink: 0;
   border: 0; border-radius: 6px; background: none;
   font: 12px var(--font-sans); color: var(--color-text-secondary); cursor: pointer; white-space: nowrap;
@@ -803,6 +815,15 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
    1, más junta; 2, lo de `GrupoPlegable` en «Editar ▾»; 3, aún más junta; 4, sólo los iconos (el
    nombre, en la pista). Si ni así cabe, se desplaza, con su barra a la vista */
 .herr-grupo { display: contents; }
+.herr-modos { display: flex; gap: 1px; flex-shrink: 0; }
+.herr-lista { display: none; }
+.herramientas:is([data-nivel="2"], [data-nivel="3"], [data-nivel="4"]) > .herr-lista { display: flex; }
+.herramientas:is([data-nivel="2"], [data-nivel="3"], [data-nivel="4"]) > .herr-seg[data-plegable] { display: none; }
+@media (max-width: 1599.98px) { .herr-modos > .herr { min-width: 44px; padding: 0 2px; font-size: 11px; } }
+@media (max-width: 1199.98px) {
+  .herr-modos > .herr { min-width: 32px; }
+  .herr-modos > .herr > span:not(.herr-ic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 .herr-plegado { display: none; }
 .herramientas:not([data-nivel="0"]) { scrollbar-width: thin; }
 .herramientas:not([data-nivel="0"]) > .herr, .herramientas:not([data-nivel="0"]) > .herr-grupo > .herr { min-width: 44px; padding: 0 4px; }
@@ -837,10 +858,11 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .vista-cab { position: absolute; top: 10px; left: 10px; right: 220px; z-index: 15; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; pointer-events: none; }
 .vista-cab > * { pointer-events: auto; }
 /* El pie de la vista, abajo en el centro: la línea de lo que se teclea encima de lo que pide la
-   herramienta (las dos lejos de los botones de abajo a la derecha) */
+   herramienta. Las dos por encima de la barra de la vista (abajo a la derecha): a su altura, en un
+   portátil con Propiedades abiertas el texto le tapaba el imán y la rejilla */
 .pie-vista {
-  position: absolute; left: 50%; bottom: 12px; z-index: 16; transform: translateX(-50%);
-  display: flex; flex-direction: column; align-items: center; gap: 6px; width: max-content; max-width: calc(100% - 340px); pointer-events: none;
+  position: absolute; left: 50%; bottom: 52px; z-index: 16; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 6px; width: max-content; max-width: calc(100% - 24px); pointer-events: none;
 }
 .chip.aviso-herr { max-width: 100%; white-space: normal; height: auto; min-height: 28px; padding: 4px 12px; text-align: center; pointer-events: none; }
 /* V2c: lo que se teclea, como la línea de órdenes de los CAD: una fila discreta, no una caja junto
