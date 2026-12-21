@@ -54,10 +54,11 @@ import { proponerAbacosLuces, unirComoCompilador } from "../abacos.ts";
 import { ayudaAbaco, borradorAbaco, pasoAbaco } from "./abaco.ts";
 import { ayudaZapata, borradorZapata, pasoZapata } from "./zapata.ts";
 import { ayudaVigaCimentacion, borradorVigaCimentacion, pasoVigaCimentacion } from "./vigaCimentacion.ts";
+import { ayudaZapataCorrida, borradorZapataCorrida, pasoZapataCorrida } from "./zapataCorrida.ts";
 import { huecoDesdeAlzado, muroEnAlzado } from "../muros.ts";
 import type { DatosAlzado } from "./enganches.ts";
 
-export const PIEZAS = ["forjado", "hueco", "abaco", "muro", "apoyo", "apoyoLineal", "zapata", "vigaCimentacion"] as const;
+export const PIEZAS = ["forjado", "hueco", "abaco", "muro", "apoyo", "apoyoLineal", "zapata", "vigaCimentacion", "zapataCorrida"] as const;
 export type NombrePieza = (typeof PIEZAS)[number];
 export const esPieza = (h: string): h is NombrePieza => (PIEZAS as readonly string[]).includes(h);
 
@@ -716,6 +717,8 @@ export function pasoPieza(h: NombrePieza, e: EstadoHerramienta, ev: Evento, ctx:
       return pasoZapata(e, ev, ctx);
     case "vigaCimentacion":
       return pasoVigaCimentacion(e, ev, ctx);
+    case "zapataCorrida":
+      return pasoZapataCorrida(e, ev, ctx);
     case "muro":
       return pasoPolilinea(e, ev, { min: 2, cerrable: true, que: "Un muro", terminar: (ps, cerrada) => comoPaso(e, muroCon(ctx, ps, cerrada)) });
     case "apoyo":
@@ -794,6 +797,7 @@ export function borradorPieza(h: NombrePieza, e: EstadoHerramienta, cursor: Vec2
   } else if (h === "abaco") borradorAbaco(e, cursor, ctx, r, crudo);
   else if (h === "zapata") borradorZapata(e, cursor, ctx, r, crudo, ctx.radio ?? 0);
   else if (h === "vigaCimentacion") borradorVigaCimentacion(e, cursor, ctx, r, crudo, ctx.radio ?? 0);
+  else if (h === "zapataCorrida") borradorZapataCorrida(e, cursor, ctx, r, crudo, ctx.radio ?? 0);
   else if (h === "muro") {
     const ps = borradorPolilinea(e, cursor, r, false);
     const t = ctx.plantillas.muro ?? {};
@@ -826,6 +830,8 @@ export function ayudaPieza(h: NombrePieza, e: EstadoHerramienta, t: Plantillas, 
       return ayudaZapata(t.zapata);
     case "vigaCimentacion":
       return ayudaVigaCimentacion(e, t.vigaCimentacion);
+    case "zapataCorrida":
+      return ayudaZapataCorrida(t.zapataCorrida);
     case "muro":
       return n ? `Muro: el punto siguiente (${nPuntos(e)}). Doble clic o Intro termina; un clic en el primero lo cierra; Retroceso quita el último; Esc anula.` : "Muro: el primer punto. Esc vuelve a Elegir.";
     case "apoyo":

@@ -39,7 +39,7 @@ import { ALTO_DOCK_MINIMIZADO, altoMedioDock, Chip, Disposicion, Herramienta, Se
 import { Situacion } from "../armazon/Situacion.tsx";
 import { NavComprobacion } from "./NavComprobacion.tsx";
 import { usePaneles } from "../armazon/paneles.ts";
-import { IcAbacos, IcComprobacion, IcLosas, IcPilares, IcViga, IcZapata, type Icono } from "../armazon/iconos.tsx";
+import { IcAbacos, IcComprobacion, IcLosas, IcMuro, IcPilares, IcViga, IcZapata, type Icono } from "../armazon/iconos.tsx";
 import { AvanceTarea, useTareas } from "../componentes/AvanceTareas.tsx";
 import { Proceso, useProceso } from "../componentes/Proceso.tsx";
 import { registroProceso } from "../sesion/registroProceso.ts";
@@ -47,7 +47,7 @@ import { AvisoDesactualizado, Cabecera, Fila, filaElegible, ListaDiagnosticos, S
 import { useVisor } from "../contexto.ts";
 import { fmt, plural, textoApp } from "../fmt.ts";
 import { usePedido } from "../sesion/usePedido.ts";
-import { CroquisLosa, CroquisPilar, CroquisPunzonamiento, CroquisViga, CroquisZapata, CroquisCombinada } from "../editor/CroquisArmado.tsx";
+import { CroquisLosa, CroquisPilar, CroquisPunzonamiento, CroquisViga, CroquisZapata, CroquisCombinada, CroquisCorrida, CroquisMuro } from "../editor/CroquisArmado.tsx";
 import { abrirGestor } from "../editor/referencia.tsx";
 import { DespiecePortico, type EstadoVano } from "../editor/DespiecePortico.tsx";
 import { FormAcero } from "../editor/FormAcero.tsx";
@@ -87,10 +87,16 @@ const TIPOS: { id: TipoComprobacion; nombre: string; title: string; icono: Icono
     title: "Cada unión de pilar y losa: lo que la losa pasa al pilar",
   },
   {
+    id: "muros",
+    nombre: "Muros",
+    icono: IcMuro,
+    title: "Cada muro de hormigón: flexocompresión y fisuración por franjas, pandeo, cortante, machones y dinteles",
+  },
+  {
     id: "zapatas",
     nombre: "Zapatas",
     icono: IcZapata,
-    title: "La zapata aislada de cada pilar (presión sobre el terreno, vuelco, deslizamiento, flexión, cortante y punzonamiento) y las vigas centradoras y de atado entre ellas",
+    title: "La zapata aislada de cada pilar y la corrida de cada muro (presión sobre el terreno, vuelco, deslizamiento, flexión, cortante y punzonamiento), y las vigas centradoras y de atado entre ellas",
   },
 ];
 const PARTE: Record<TipoComprobacion, [string, string]> = {
@@ -98,6 +104,7 @@ const PARTE: Record<TipoComprobacion, [string, string]> = {
   vigas: ["vano", "vanos"],
   losas: ["losa", "losas"],
   punzonamiento: ["unión", "uniones"],
+  muros: ["muro", "muros"],
   zapatas: ["zapata", "zapatas"],
 };
 const NOMBRE_TIPO: Record<TipoComprobacion, string> = {
@@ -105,11 +112,12 @@ const NOMBRE_TIPO: Record<TipoComprobacion, string> = {
   vigas: "Vano de viga",
   losas: "Losa",
   punzonamiento: "Punzonamiento",
+  muros: "Muro",
   zapatas: "Zapata",
 };
 
 /** CO5-j: una viga de cimentación va en la pestaña de las zapatas, con su nombre. */
-const nombreTipo = (tipo: TipoComprobacion, f: FichaComprobacion): string => (f.armado.tipo === "vigasCimentacion" ? "Viga de cimentación" : f.armado.tipo === "zapataCombinada" ? "Zapata combinada" : esBarra(f) ? "Barra" : NOMBRE_TIPO[tipo]);
+const nombreTipo = (tipo: TipoComprobacion, f: FichaComprobacion): string => (f.armado.tipo === "vigasCimentacion" ? "Viga de cimentación" : f.armado.tipo === "zapataCombinada" ? "Zapata combinada" : f.armado.tipo === "zapataCorrida" ? "Zapata corrida" : esBarra(f) ? "Barra" : NOMBRE_TIPO[tipo]);
 /** Fase AE: una barra entre dos niveles, que va en la pestaña de las vigas sin pórtico ni vanos. */
 const esBarra = (p: { parte: string }): boolean => p.parte.startsWith("barra ");
 
@@ -129,8 +137,13 @@ function armadoDe(tipo: TipoComprobacion, a: ArmadoProyecto | undefined): Armado
           ? a.forjados
             ? { forjados: a.forjados }
             : {}
+          : tipo === "muros"
+            ? a.muros
+              ? { muros: a.muros }
+              : {}
           : tipo === "zapatas"
-            ? { ...(a.zapatas ? { zapatas: a.zapatas } : {}), ...(a.vigasCimentacion ? { vigasCimentacion: a.vigasCimentacion } : {}), ...(a.zapatasCombinadas ? { zapatasCombinadas: a.zapatasCombinadas } : {}) }
+            ? // MU5: con las corridas, y el armado de los muros (el arranque, que comprueba la corrida)
+              { ...(a.zapatas ? { zapatas: a.zapatas } : {}), ...(a.vigasCimentacion ? { vigasCimentacion: a.vigasCimentacion } : {}), ...(a.zapatasCombinadas ? { zapatasCombinadas: a.zapatasCombinadas } : {}), ...(a.zapatasCorridas ? { zapatasCorridas: a.zapatasCorridas } : {}), ...(a.muros && a.zapatasCorridas ? { muros: a.muros } : {}) }
           : {
               ...(a.forjados ? { forjados: a.forjados } : {}),
               ...(a.punzonamiento ? { punzonamiento: a.punzonamiento } : {}),
@@ -177,20 +190,22 @@ const enFoco = () => {
  * Lo que se elige en las vistas en cada pestaña: sólo lo que comprueba (pinchando un pilar se cogía la
  * viga o la losa). En el 3D, también lo que tapa otra pieza; en el punzonamiento, el pilar de la unión.
  */
-const ELEGIBLES: Record<TipoComprobacion, TipoElegible[]> = { pilares: ["pilar"], vigas: ["viga"], losas: ["losa"], punzonamiento: ["pilar"], zapatas: ["pilar", "vigaCimentacion"] };
+const ELEGIBLES: Record<TipoComprobacion, TipoElegible[]> = { pilares: ["pilar"], vigas: ["viga"], losas: ["losa"], punzonamiento: ["pilar"], muros: ["muro"], zapatas: ["pilar", "vigaCimentacion"] };
 /** Sin tipo elegido: cualquier pieza que se comprueba; al elegirla, su tipo. */
-const ELEGIBLES_TODO: TipoElegible[] = ["pilar", "viga", "losa"];
+const ELEGIBLES_TODO: TipoElegible[] = ["pilar", "viga", "losa", "muro"];
 
 /**
  * El tipo de comprobación de lo elegido en una vista: un pilar, sus tramos; una viga, sus vanos; una
  * losa, o un refuerzo, unos cercos o un ábaco suyos («L1/R3»), la losa; la unión de un pilar con la losa
- * de una planta («P1/N2», del 3D del punzonamiento), su punzonamiento. Lo demás (muros, barras,
- * cargas…), ninguno.
+ * de una planta («P1/N2», del 3D del punzonamiento), su punzonamiento; un muro, el muro; su zapata
+ * corrida («M1/ZK»), las zapatas. Lo demás (barras, cargas…), ninguno.
  */
-export function tipoDeElegido(id: string | undefined, m: { pilares?: readonly { id: string }[]; vigas?: readonly { id: string }[]; losas?: readonly { id: string }[] } | undefined): TipoComprobacion | null {
+export function tipoDeElegido(id: string | undefined, m: { pilares?: readonly { id: string }[]; vigas?: readonly { id: string }[]; losas?: readonly { id: string }[]; muros?: readonly { id: string }[] } | undefined): TipoComprobacion | null {
   if (!id || !m) return null;
   if (m.pilares?.some((p) => p.id === id)) return "pilares";
   if (m.vigas?.some((v) => v.id === id)) return "vigas";
+  if (m.muros?.some((w) => w.id === id)) return "muros";
+  if (id.endsWith("/ZK") && m.muros?.some((w) => `${w.id}/ZK` === id)) return "zapatas";
   const barra = id.indexOf("/");
   const base = barra < 0 ? id : id.slice(0, barra);
   if (m.losas?.some((l) => l.id === base)) return "losas";
@@ -229,7 +244,7 @@ const COLORES_CLASES = CLASES.map((c) => COLOR_APROVECHAMIENTO[c]);
 const SIN_CLASES = new Uint8Array(0);
 
 /**
- * VC3: el 3D de pilares, vigas, losas y zapatas: el sólido con cada tramo, vano o losa del color de su
+ * VC3: el 3D de pilares, vigas, losas, muros y zapatas: el sólido con cada tramo, vano o losa del color de su
  * aprovechamiento (los colores de la planta) y lo demás, tenue. En alámbrico no se ve el color.
  */
 function Comprobacion3D({ tipo, armado, datos, obraZapatas }: { tipo: Exclude<TipoComprobacion, "punzonamiento">; armado: ArmadoProyecto | undefined; datos: DatosArmado; obraZapatas?: ObraZapatas }) {
@@ -239,7 +254,7 @@ function Comprobacion3D({ tipo, armado, datos, obraZapatas }: { tipo: Exclude<Ti
     () => (r.datos ? { clase: r.datos.clase, colores: COLORES_CLASES, leyenda: { leyenda: r.datos.leyenda, tituloLeyenda: r.datos.tituloLeyenda, notas: [...r.datos.notas, "El color va en el sólido: en alámbrico no se ve."] } } : { clase: SIN_CLASES, colores: COLORES_CLASES, leyenda: { leyenda: [], notas: [] }, cargando: r.cargando }),
     [r.datos, r.cargando],
   );
-  return <Fuente3DModelo elegibles={ELEGIBLES[tipo]} clases={clases} zapatas={armado?.zapatas ?? {}} vigasCimentacion={armado?.vigasCimentacion ?? {}} zapatasCombinadas={armado?.zapatasCombinadas ?? {}} />;
+  return <Fuente3DModelo elegibles={ELEGIBLES[tipo]} clases={clases} zapatas={armado?.zapatas ?? {}} vigasCimentacion={armado?.vigasCimentacion ?? {}} zapatasCombinadas={armado?.zapatasCombinadas ?? {}} zapatasCorridas={armado?.zapatasCorridas ?? {}} />;
 }
 
 function estadoDe(p: ParteComprobada): {
@@ -267,6 +282,8 @@ function Croquis({ ficha, armado, activo, grande, esfuerzos }: { ficha: FichaCom
   if (g.tipo === "losas") return <CroquisLosa g={g} armado={armado} recubrimiento={rec} activo={activo} />;
   if (g.tipo === "zapatas") return <CroquisZapata g={g} armado={armado} recubrimiento={rec} activo={activo} />;
   if (g.tipo === "zapataCombinada") return <CroquisCombinada g={g} armado={armado} recubrimiento={rec} activo={activo} />;
+  if (g.tipo === "muros") return <CroquisMuro g={g} armado={armado} recubrimiento={rec} activo={activo} />;
+  if (g.tipo === "zapataCorrida") return <CroquisCorrida g={g} armado={armado} recubrimiento={rec} activo={activo} />;
   if (g.tipo === "vigasCimentacion") {
     // CO5-j: como un vano de viga, entre las caras de las zapatas, con la sección y el armado que se están escribiendo
     const [b, h] = [armado?.b, armado?.h];
@@ -989,7 +1006,7 @@ function Ficha({ tipo, ficha, cargando, editar }: { tipo: TipoComprobacion; fich
 
 /** Lo que ya se ha propuesto solo en esta sesión de la página: por cálculo (su huella) y tipo, una vez. */
 const PROPUESTO_SOLO = new Set<string>();
-const TODOS_LOS_TIPOS: readonly TipoComprobacion[] = ["pilares", "vigas", "losas", "punzonamiento", "zapatas"];
+const TODOS_LOS_TIPOS: readonly TipoComprobacion[] = ["pilares", "vigas", "losas", "punzonamiento", "muros", "zapatas"];
 /** Una propuesta que tarda más que esto abre sola la pestaña «Proceso» (una corta no hace parpadear el panel), ms. */
 const ESPERA_PROCESO = 1200;
 /** Las piezas sin propuesta que se listan una a una en el registro del proceso. */
@@ -1060,7 +1077,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
   const entero = ed?.proyecto.armado;
   // El armado con el que se comprueba y se dibuja: con una propuesta en marcha, lo propuesto hasta ahora
   const vigente = enCurso?.armado ?? entero;
-  const armado = useMemo(() => armadoDe(tipo, vigente), [tipo, vigente?.pilares, vigente?.vigas, vigente?.forjados, vigente?.punzonamiento, vigente?.zapatas, vigente?.vigasCimentacion, vigente?.zapatasCombinadas]); // eslint-disable-line react-hooks/exhaustive-deps -- sólo los bloques del tipo
+  const armado = useMemo(() => armadoDe(tipo, vigente), [tipo, vigente?.pilares, vigente?.vigas, vigente?.forjados, vigente?.punzonamiento, vigente?.zapatas, vigente?.vigasCimentacion, vigente?.zapatasCombinadas, vigente?.muros, vigente?.zapatasCorridas]); // eslint-disable-line react-hooks/exhaustive-deps -- sólo los bloques del tipo
   const activo = !proyecto.desactualizado;
   /** El tipo que se mira se está proponiendo y aún no ha acabado: su tabla y su planta esperan (no se comprueba con el armado de antes). */
   const proponiendose = !!enCurso && enCurso.tipos.includes(tipo) && !enCurso.hechos.includes(tipo);
@@ -1585,8 +1602,8 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
             <table className="tb" data-tabla-comprobacion>
               <thead>
                 <tr>
-                  <th>{tipo === "vigas" ? "Viga" : tipo === "losas" ? "Losa" : "Pilar"}</th>
-                  <th className="txt">{tipo === "losas" || tipo === "zapatas" ? "Tipo" : tipo === "punzonamiento" ? "Planta · losa" : tipo === "vigas" ? "Vano" : "Tramo"}</th>
+                  <th>{tipo === "vigas" ? "Viga" : tipo === "losas" ? "Losa" : tipo === "muros" ? "Muro" : tipo === "zapatas" ? "Pieza" : "Pilar"}</th>
+                  <th className="txt">{tipo === "losas" || tipo === "zapatas" ? "Tipo" : tipo === "punzonamiento" ? "Planta · losa" : tipo === "vigas" ? "Vano" : tipo === "muros" ? "Plantas" : "Tramo"}</th>
                   {tipo !== "punzonamiento" && <th className="izq">{tipo === "losas" || tipo === "zapatas" ? "Planta" : "Sección"}</th>}
                   <th className="txt">Armado</th>
                   <th>Aprov.</th>

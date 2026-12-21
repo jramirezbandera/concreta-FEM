@@ -31,6 +31,7 @@ import { leerProyecto, type Proyecto, type VistaGuardada } from "../agente/proye
 import { conjuntoPorDefecto, planoDeEje, ResultadosRender, vistaAlzado, vistaAlzadoCargas, vistaAlzadoDiagramas, vistaAxiles, vistaCampo, vistaCargas, vistaDiagnosticos, vistaDiagramas, vistaMalla, capaMalla, vistaModelo, vistaAlzadoReacciones, vistaReacciones, type Campo, type EscalaMapa, type Escena, type EsfuerzoPlano, type ModoAlzado, type PlanoAlzado, type Vec2 } from "../agente/render/index.ts";
 import { vistaArmado, type Armadura, type FiltroArmado } from "../agente/render/armado.ts";
 import type { DatosArmado as DatosArmadoObra, VigaCimentacion, Zapata, ZapataCombinada } from "../comprobaciones/armado.ts";
+import type { ZapataCorrida } from "../comprobaciones/armadoCorridas.ts";
 import type { DatosVista } from "../agente/render/modelo.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import { armado3D, puntoArmado, tramosPlanta, type Armado3D, type FueraArmado, type ValorArmado } from "./armado.ts";
@@ -84,7 +85,7 @@ export type EleccionCombinaciones =
 
 export type VistaPlanta =
   /** CO5: con las zapatas del proyecto (`armado.zapatas`), que van en el pedido como el armado. */
-  | { vista: "modelo"; zapatas?: Record<string, Zapata>; /** CO5-j: y sus vigas de cimentación. */ vigasCimentacion?: Record<string, VigaCimentacion>; /** ZC: y sus zapatas combinadas. */ zapatasCombinadas?: Record<string, ZapataCombinada> }
+  | { vista: "modelo"; zapatas?: Record<string, Zapata>; /** CO5-j: y sus vigas de cimentación. */ vigasCimentacion?: Record<string, VigaCimentacion>; /** ZC: y sus zapatas combinadas. */ zapatasCombinadas?: Record<string, ZapataCombinada>; /** MU5: y las zapatas corridas de los muros. */ zapatasCorridas?: Record<string, ZapataCorrida> }
   | { vista: "cargas"; caso: string }
   | { vista: "diagnosticos" }
   | { vista: "malla" }
@@ -167,6 +168,8 @@ export interface ExtrasAlzado {
   vigasCimentacion?: Record<string, VigaCimentacion>;
   /** ZC: y sus zapatas combinadas. */
   zapatasCombinadas?: Record<string, ZapataCombinada>;
+  /** MU5: y las zapatas corridas de los muros. */
+  zapatasCorridas?: Record<string, ZapataCorrida>;
 }
 
 /**
@@ -768,7 +771,7 @@ export class Sesion {
     let e: Escena;
     switch (v.vista) {
       case "modelo":
-        e = vistaModelo(f, planta, d, { ...(v.zapatas ? { zapatas: v.zapatas } : {}), ...(v.vigasCimentacion ? { vigasCimentacion: v.vigasCimentacion } : {}), ...(v.zapatasCombinadas ? { zapatasCombinadas: v.zapatasCombinadas } : {}) });
+        e = vistaModelo(f, planta, d, { ...(v.zapatas ? { zapatas: v.zapatas } : {}), ...(v.vigasCimentacion ? { vigasCimentacion: v.vigasCimentacion } : {}), ...(v.zapatasCombinadas ? { zapatasCombinadas: v.zapatasCombinadas } : {}), ...(v.zapatasCorridas ? { zapatasCorridas: v.zapatasCorridas } : {}) });
         break;
       case "cargas": {
         // VS4: con los casos y las cargas del programa (el viento y, con resultados, el sismo)
@@ -829,7 +832,7 @@ export class Sesion {
   /** El alzado de un plano (I2), o por qué no se puede dibujar. Sólo necesita el modelo físico (también con las cargas); con diagramas o reacciones (I4), el cálculo. */
   alzadoA4(p: PlanoPedido, diagramas?: DiagramasAlzado, reacciones?: ReaccionesAlzado, cargas?: CargasAlzado, deformada?: DeformadaPedido, comprobacion?: ComprobacionAlzado, extras: ExtrasAlzado = {}): { valido: true; valor: Escena } | { valido: false; diagnosticos: Diagnostico[] } {
     const f = this.proyecto.modelo;
-    const clave = JSON.stringify(["alzado", p, diagramas ?? null, ...(reacciones ? [reacciones] : []), ...(cargas ? [{ cargas }] : []), ...(deformada ? [{ deformada }] : []), ...(comprobacion ? [{ comprobacion }] : []), ...(extras.pilares ? [{ pilares: extras.pilares }] : []), ...(extras.muros ? [{ muros: extras.muros }] : []), ...(extras.zapatas ? [{ zapatas: extras.zapatas }] : []), ...(extras.vigasCimentacion ? [{ vigasCimentacion: extras.vigasCimentacion }] : []), ...(extras.zapatasCombinadas ? [{ zapatasCombinadas: extras.zapatasCombinadas }] : [])]);
+    const clave = JSON.stringify(["alzado", p, diagramas ?? null, ...(reacciones ? [reacciones] : []), ...(cargas ? [{ cargas }] : []), ...(deformada ? [{ deformada }] : []), ...(comprobacion ? [{ comprobacion }] : []), ...(extras.pilares ? [{ pilares: extras.pilares }] : []), ...(extras.muros ? [{ muros: extras.muros }] : []), ...(extras.zapatas ? [{ zapatas: extras.zapatas }] : []), ...(extras.vigasCimentacion ? [{ vigasCimentacion: extras.vigasCimentacion }] : []), ...(extras.zapatasCombinadas ? [{ zapatasCombinadas: extras.zapatasCombinadas }] : []), ...(extras.zapatasCorridas ? [{ zapatasCorridas: extras.zapatasCorridas }] : [])]);
     const hecha = this.escenas.get(clave);
     if (hecha) return { valido: true, valor: hecha };
     let plano: PlanoAlzado | null;
@@ -890,7 +893,7 @@ export class Sesion {
       const fp = this.fisicoCargas;
       if (!fp.casos.some((c) => c.id === cargas.caso)) return { valido: false, diagnosticos: [{ codigo: "visor/caso", severidad: "error", mensaje: `El caso ${cargas.caso} no existe.` }] };
       e = vistaAlzadoCargas(fp, plano, cargas.caso, d, cargas.escala, base);
-    } else e = vistaAlzado(f, plano, d, { ...base, ...(extras.zapatas ? { zapatas: extras.zapatas } : {}), ...(extras.vigasCimentacion ? { vigasCimentacion: extras.vigasCimentacion } : {}), ...(extras.zapatasCombinadas ? { zapatasCombinadas: extras.zapatasCombinadas } : {}) });
+    } else e = vistaAlzado(f, plano, d, { ...base, ...(extras.zapatas ? { zapatas: extras.zapatas } : {}), ...(extras.vigasCimentacion ? { vigasCimentacion: extras.vigasCimentacion } : {}), ...(extras.zapatasCombinadas ? { zapatasCombinadas: extras.zapatasCombinadas } : {}), ...(extras.zapatasCorridas ? { zapatasCorridas: extras.zapatasCorridas } : {}) });
     this.escenas.set(clave, e);
     return { valido: true, valor: e };
   }
@@ -931,16 +934,16 @@ export class Sesion {
    * una vez (en el reticular grande, ~1,5 s) y se da una copia: la respuesta se va por Transferable.
    * Sin paños no usa la compilación, así que no la espera.
    */
-  solido(casetones = true, zapatas?: Readonly<Record<string, Zapata>>, vigasCimentacion?: Readonly<Record<string, VigaCimentacion>>, combinadas?: Readonly<Record<string, ZapataCombinada>>): Solido {
+  solido(casetones = true, zapatas?: Readonly<Record<string, Zapata>>, vigasCimentacion?: Readonly<Record<string, VigaCimentacion>>, combinadas?: Readonly<Record<string, ZapataCombinada>>, corridas?: Readonly<Record<string, ZapataCorrida>>): Solido {
     const f = this.proyecto.modelo;
     // (LI8 y LI9: con rampas, también: sus pilares y barras se dibujan donde los deja el cálculo)
     const comp = f.panos?.length || this.conRampas ? this.compilado : null;
     const hacer = (c: boolean) => solido(f, this.origen3D, comp, c ? {} : { casetones: false });
     const liso = !casetones && !!f.losas?.some((l) => l.reticular);
     // CO5: con las zapatas del proyecto (van en el pedido), detrás de las piezas del modelo, que se guardan
-    if ((zapatas && Object.keys(zapatas).length) || (vigasCimentacion && Object.keys(vigasCimentacion).length) || (combinadas && Object.keys(combinadas).length)) {
+    if ([zapatas, vigasCimentacion, combinadas, corridas].some((x) => x && Object.keys(x).length)) {
       const base = liso ? (this.piezasLisoC ??= piezasSolido(f, comp, { casetones: false })) : (this.piezasC ??= piezasSolido(f, comp, {}));
-      return solidoDePiezas(f, this.origen3D, [...base.piezas, ...piezasZapatas(f, zapatas ?? {}, vigasCimentacion, combinadas)], base.notas);
+      return solidoDePiezas(f, this.origen3D, [...base.piezas, ...piezasZapatas(f, zapatas ?? {}, vigasCimentacion, combinadas, corridas)], base.notas);
     }
     // §8.20: sin los casetones de los reticulares (si no hay ninguno, es el mismo)
     const x = !liso ? (this.solidoC ??= hacer(true)) : (this.solidoLisoC ??= hacer(false));
@@ -1039,7 +1042,7 @@ export class Sesion {
   }
 
   escenaDe(fu: FuenteEscena): { valido: true; valor: Escena } | { valido: false; diagnosticos: Diagnostico[] } {
-    return fu.tipo === "planta" ? this.escenaA4(fu.planta, fu.vista) : this.alzadoA4(fu.plano, fu.diagramas, fu.reacciones, fu.cargas, fu.deformada, fu.comprobacion, { ...(fu.pilares ? { pilares: fu.pilares } : {}), ...(fu.muros ? { muros: fu.muros } : {}) });
+    return fu.tipo === "planta" ? this.escenaA4(fu.planta, fu.vista) : this.alzadoA4(fu.plano, fu.diagramas, fu.reacciones, fu.cargas, fu.deformada, fu.comprobacion, { ...(fu.pilares ? { pilares: fu.pilares } : {}), ...(fu.muros ? { muros: fu.muros } : {}), ...(fu.zapatas ? { zapatas: fu.zapatas } : {}), ...(fu.vigasCimentacion ? { vigasCimentacion: fu.vigasCimentacion } : {}), ...(fu.zapatasCombinadas ? { zapatasCombinadas: fu.zapatasCombinadas } : {}), ...(fu.zapatasCorridas ? { zapatasCorridas: fu.zapatasCorridas } : {}) });
   }
 
   /**
@@ -1153,8 +1156,8 @@ export class Sesion {
     }
     return (o) => {
       if (ids.has(o) || losas.has(o)) return true;
-      // CO5-j y ZC: con las zapatas, sus vigas de cimentación y sus combinadas
-      if (vigasCimentacion && (o.endsWith("/VC") || o.endsWith("/ZC"))) return true;
+      // CO5-j, ZC y MU5: con las zapatas, sus vigas de cimentación, sus combinadas y las corridas de los muros
+      if (vigasCimentacion && (o.endsWith("/VC") || o.endsWith("/ZC") || o.endsWith("/ZK"))) return true;
       // Un refuerzo o una zona de cercos de una losa: «<losa>/R<n>», «<losa>/C<n>»
       const k = o.lastIndexOf("/");
       return k > 0 && losas.has(o.slice(0, k)) && /^[RC]\d+$/.test(o.slice(k + 1));

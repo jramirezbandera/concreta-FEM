@@ -11,6 +11,9 @@
  *   (el pilar y la planta de su cabeza), el de un vano de viga (el vano más cercano a su centroide a lo
  *   largo de la viga) o el de una losa; lo demás, 0. La app lo pinta con los colores de la planta.
  *
+ * MU5: un muro, del color de su aprovechamiento entero (en el alzado, lo que el plano ve de él; en el
+ * 3D, todo él); una zapata corrida, como las aisladas (lo que el plano corta de ella).
+ *
  * Los aprovechamientos son los de las fichas (`alDia`, lo mismo que la tabla y la planta). Puro: sin IO.
  */
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
@@ -43,7 +46,7 @@ const rect = (u0: number, u1: number, z0: number, z1: number): Vec2[] => [
 
 const valor = (p: FichaComprobacion) => (p.aprovechamiento === null ? "—" : numeroFijo(p.aprovechamiento, 2));
 
-const NOMBRE: Record<TipoComprobacion, string> = { pilares: "los tramos de pilar", vigas: "los vanos de las vigas", losas: "las losas", punzonamiento: "el punzonamiento junto a cada pilar", zapatas: "las zapatas" };
+const NOMBRE: Record<TipoComprobacion, string> = { pilares: "los tramos de pilar", vigas: "los vanos de las vigas", losas: "las losas", punzonamiento: "el punzonamiento junto a cada pilar", muros: "los muros", zapatas: "las zapatas" };
 
 /** Lo que una ficha dice de sí misma en un extremo rotulado. */
 const extremo = (p: FichaComprobacion, punto: Vec2): ExtremoRotulado => ({
@@ -204,6 +207,57 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
       const mayor = cs.reduce<(typeof cs)[number] | null>((m, c) => (!m || c.b - c.a > m.b - m.a ? c : m), null);
       if (mayor) anotar(p, cs.map((c) => trozoLosa(c)), [(mayor.a + mayor.b) / 2, (mayor.za + mayor.zb) / 2 - mayor.e / 2], `${p.pieza} ${valor(p)}`);
     }
+  } else if (tipo === "muros") {
+    // MU5: cada muro del plano, de su base a su cabeza: paralelo, el paño con sus huecos; si lo cruza, su sección
+    const muros = new Map((f.muros ?? []).map((m) => [m.id, m]));
+    for (const p of fichas) {
+      const m = muros.get(p.pieza);
+      const [zb, zc] = [cotaDe(m?.desde), cotaDe(m?.hasta)];
+      const kc = m ? indice.get(m.hasta) : undefined;
+      if (!m || zb === null || zc === null || zc <= zb || kc === undefined) continue;
+      const trozos: Vec2[][][] = [];
+      let s0 = 0;
+      for (let i = 1; i < m.puntos.length; i++) {
+        const [a, b] = [m.puntos[i - 1]!, m.puntos[i]!];
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (l === 0) continue;
+        const seno = Math.abs(((b[0] - a[0]) / l) * nor[0] + ((b[1] - a[1]) / l) * nor[1]);
+        const [ua, ub, wa, wb] = [uu(a), uu(b), ww(a), ww(b)];
+        if (seno < SENO_PARALELO) {
+          if (Math.abs(wa) <= prof + m.espesor / 2 && Math.abs(wb) <= prof + m.espesor / 2) {
+            const huecos: Vec2[][] = [];
+            for (const h of m.huecos ?? []) {
+              const [d0, d1] = [Math.max(h.desde, s0), Math.min(h.hasta, s0 + l)];
+              if (d1 <= d0) continue;
+              const [h0, h1] = [ua + ((ub - ua) * (d0 - s0)) / l, ua + ((ub - ua) * (d1 - s0)) / l];
+              huecos.push(rect(Math.min(h0, h1), Math.max(h0, h1), zb + h.z0, zb + h.z1));
+            }
+            // LI: la cabeza, lo que sube la losa en cada extremo del tramo
+            const [za, zz] = [zc + inc.subida(kc, a[0], a[1]), zc + inc.subida(kc, b[0], b[1])];
+            trozos.push([[[ua, zb], [ub, zb], [ub, zz], [ua, za]], ...huecos]);
+          }
+        } else if (wa > 0 !== wb > 0 || wa === 0 || wb === 0) {
+          const t = wa / (wa - wb || 1);
+          const uc = ua + t * (ub - ua);
+          const e = m.espesor / 2 / seno;
+          trozos.push([rect(uc - e, uc + e, zb, zc + inc.subida(kc, a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])))]);
+        }
+        s0 += l;
+      }
+      if (!trozos.length) continue;
+      const clase = claseAprovechamiento(p);
+      usadas.add(clase);
+      for (const anillos of trozos) {
+        P.push({ tipo: "poligono", anillos, estilo: "contorno", relleno: COLOR_APROVECHAMIENTO[clase], objeto: p.pieza });
+        nuevos.push(...anillos[0]!);
+      }
+      const ancho = (a: Vec2[][]) => Math.max(...a[0]!.map((q) => q[0])) - Math.min(...a[0]!.map((q) => q[0]));
+      const mayor = trozos.reduce((x, y) => (ancho(y) > ancho(x) ? y : x));
+      const us = mayor[0]!.map((q) => q[0]);
+      const donde: Vec2 = [(Math.min(...us) + Math.max(...us)) / 2, (zb + zc) / 2];
+      textos.push({ tipo: "texto", p: donde, texto: `${p.pieza} ${valor(p)}`, tamano: 11, ancla: "medio", dy: 4, fondo: true, prioridad: clase === "no-cumple" ? 60 : 50, objeto: p.pieza });
+      if (p.aprovechamiento !== null) extremos.push(extremo(p, donde));
+    }
   } else if (tipo === "zapatas") {
     // CO5: la zapata debajo de la base de su pilar (la cota de su planta es su cara superior), cortada por el plano
     for (const p of fichas) {
@@ -228,6 +282,23 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
       const us = g.contorno.map(uu);
       const [a, b] = [Math.min(...us), Math.max(...us)];
       anotar(p, [rect(a, b, z - h, z)], [(a + b) / 2, z - h / 2], `${p.pieza} ${valor(p)}`);
+    }
+    // MU5: las zapatas corridas, bajo la base de su muro: lo que el plano corta de la zapata, de una pieza
+    // (`plantaCorrida`: unida en los quiebros del muro), o su proyección si está cerca del plano sin cortarlo
+    for (const p of fichas) {
+      const g = p.geometria.tipo === "zapataCorrida" ? p.geometria : undefined;
+      const h = p.armado.tipo === "zapataCorrida" ? p.armado.armado?.h : undefined;
+      const z = cotaDe(p.planta);
+      if (!g || h === undefined || z === null || !g.planta.anillos.length) continue;
+      const anillos: Vec2[][] = [];
+      const todos = g.planta.anillos.flat();
+      const ws = todos.map(ww);
+      if (Math.min(...ws) > prof || Math.max(...ws) < -prof) continue;
+      const us = todos.map(uu);
+      const cortes = Math.min(...ws) < 0 && Math.max(...ws) > 0 ? intervalosRecta(g.planta.anillos, plano.desde, dir) : [];
+      for (const [a, b] of cortes.length ? cortes : [[Math.min(...us), Math.max(...us)] as [number, number]]) anillos.push(rect(a, b, z - h, z));
+      const mayor = anillos.reduce<Vec2[] | null>((m, x) => (!m || x[1]![0] - x[0]![0] > m[1]![0] - m[0]![0] ? x : m), null);
+      if (mayor) anotar(p, anillos, [(mayor[0]![0] + mayor[1]![0]) / 2, z - h / 2], `${p.pieza} ${valor(p)}`);
     }
     // CO5-j: las vigas de cimentación, entre las caras de las zapatas: las del plano, a lo largo; las que lo cruzan, en sección
     for (const p of fichas) {
@@ -271,7 +342,7 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
       tituloLeyenda: "Aprovechamiento (la comprobación que manda)",
       notas: [
         "Rótulo: el aprovechamiento de la comprobación que manda (la que no cumple, si la hay; si no, la de agotamiento más alta). Todas, en la ficha de cada pieza.",
-        ...(tipo === "vigas" ? ["Cada vano, entre las caras de sus apoyos."] : tipo === "zapatas" ? ["Cada zapata, bajo la base de su pilar, con su canto; las vigas de cimentación, entre ellas."] : tipo === "punzonamiento" ? ["De cada unión, la losa cortada a 2·d de las caras del pilar (el perímetro crítico, visto en el plano)."] : []),
+        ...(tipo === "vigas" ? ["Cada vano, entre las caras de sus apoyos."] : tipo === "zapatas" ? ["Cada zapata, bajo la base de su pilar o de su muro, con su canto; las vigas de cimentación, entre ellas."] : tipo === "muros" ? ["Cada muro del plano, de su base a su cabeza, con sus huecos; los que lo cruzan, cortados."] : tipo === "punzonamiento" ? ["De cada unión, la losa cortada a 2·d de las caras del pilar (el perímetro crítico, visto en el plano)."] : []),
         ...(!usadas.size ? [`El plano no ve ninguna parte de ${NOMBRE[tipo]}.`] : []),
         ...base.notas,
       ],
@@ -306,7 +377,7 @@ export function clasesSolido(s: Sesion, tipo: Exclude<TipoComprobacion, "punzona
     usadas.add(c);
     return 1 + CLASES.indexOf(c);
   };
-  const tipoSolido = tipo === "pilares" ? "pilar" : tipo === "vigas" ? "viga" : tipo === "zapatas" ? "zapata" : "losa";
+  const tipoSolido = tipo === "pilares" ? "pilar" : tipo === "vigas" ? "viga" : tipo === "zapatas" ? "zapata" : tipo === "muros" ? "muro" : "losa";
   if (tipo === "zapatas") {
     // CO5: el prisma de cada zapata (`<pilar>/Z`, el de `piezasZapatas`), por su pilar
     // CO5-j: y el de cada viga de cimentación, por su id de selección
@@ -322,7 +393,8 @@ export function clasesSolido(s: Sesion, tipo: Exclude<TipoComprobacion, "punzona
       const o = sol.objetos[sol.objeto[t]!]!;
       if (o.tipo === tipoSolido) clase[t] = por.get(`${o.id}@${sol.plantas[sol.planta[t]!]}`) ?? 0;
     }
-  } else if (tipo === "losas") {
+  } else if (tipo === "losas" || tipo === "muros") {
+    // Por la losa o el muro entero
     const por = new Map(r.valor.fichas.map((p) => [p.pieza, de(p)]));
     for (let t = 0; t < n; t++) {
       const o = sol.objetos[sol.objeto[t]!]!;
@@ -360,7 +432,7 @@ export function clasesSolido(s: Sesion, tipo: Exclude<TipoComprobacion, "punzona
       leyenda: leyendaClases(usadas),
       tituloLeyenda: "Aprovechamiento (la comprobación que manda)",
       notas: [
-        `Cada ${tipo === "pilares" ? "tramo de pilar" : tipo === "vigas" ? "vano de viga" : tipo === "zapatas" ? "zapata" : "losa"}, del color del aprovechamiento de la comprobación que manda; lo demás, en gris. Los valores, en la planta y en la tabla.`,
+        `Cada ${tipo === "pilares" ? "tramo de pilar" : tipo === "vigas" ? "vano de viga" : tipo === "zapatas" ? "zapata" : tipo === "muros" ? "muro" : "losa"}, del color del aprovechamiento de la comprobación que manda; lo demás, en gris. Los valores, en la planta y en la tabla.`,
         ...(tipo === "vigas" ? ["Lo de sobre un apoyo, con el vano más cercano."] : tipo === "zapatas" ? ["Una zapata sin medidas, con su contorno provisional y 0,5 m de canto."] : []),
       ],
     },

@@ -57,6 +57,7 @@ const TITULO: Record<Herramienta, string> = {
   abaco: "Ábaco",
   zapata: "Zapata",
   vigaCimentacion: "Viga de cimentación",
+  zapataCorrida: "Zapata corrida",
   muro: "Muro",
   apoyo: "Apoyo",
   apoyoLineal: "Apoyo lineal",
@@ -66,7 +67,7 @@ const TITULO: Record<Herramienta, string> = {
   barra: "Carga por elemento",
   empuje: "Empuje",
 };
-const ICONO = { ejes: IcEjes, pilar: IcPilar, viga: IcViga, barraNiveles: IcBarra, forjado: IcLosa, hueco: IcHueco, abaco: IcAbacos, zapata: IcZapata, vigaCimentacion: IcVigaCimentacion, muro: IcMuro, apoyo: IcApoyo, apoyoLineal: IcApoyoLineal, puntual: IcPuntual, lineal: IcLineal, superficie: IcSuperficie, barra: IcEnBarra, empuje: IcEmpuje } as const;
+const ICONO = { ejes: IcEjes, pilar: IcPilar, viga: IcViga, barraNiveles: IcBarra, forjado: IcLosa, hueco: IcHueco, abaco: IcAbacos, zapata: IcZapata, vigaCimentacion: IcVigaCimentacion, zapataCorrida: IcZapata, muro: IcMuro, apoyo: IcApoyo, apoyoLineal: IcApoyoLineal, puntual: IcPuntual, lineal: IcLineal, superficie: IcSuperficie, barra: IcEnBarra, empuje: IcEmpuje } as const;
 const TABLA: Record<Herramienta, NombreTabla> = {
   ejes: "ejes",
   pilar: "pilares",
@@ -77,6 +78,7 @@ const TABLA: Record<Herramienta, NombreTabla> = {
   abaco: "forjados",
   zapata: "pilares",
   vigaCimentacion: "pilares",
+  zapataCorrida: "muros",
   muro: "muros",
   apoyo: "apoyos",
   apoyoLineal: "apoyosLineales",
@@ -390,6 +392,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
 
       {h === "zapata" && <PlantillaZapataForm t={t} setPlantillas={setPlantillas} />}
       {h === "vigaCimentacion" && <PlantillaVigaCimentacionForm t={t} setPlantillas={setPlantillas} />}
+      {h === "zapataCorrida" && <PlantillaZapataCorridaForm t={t} setPlantillas={setPlantillas} />}
 
       {h === "muro" && (
         <Seccion titulo="Plantilla" valor="para los siguientes">
@@ -1324,6 +1327,48 @@ function PlantillaVigaCimentacionForm({ t, setPlantillas }: { t: Plantillas; set
             <>
               <NumeroCampo etiqueta="b" unidad="m" valor={seccion.b} onCambio={(x) => medida("b", x)} ayuda="El ancho de la viga." />
               <NumeroCampo etiqueta="h" unidad="m" valor={seccion.h} onCambio={(x) => medida("h", x)} ayuda="El canto de la viga." />
+            </>
+          )}
+        </div>
+      </Seccion>
+    </>
+  );
+}
+
+/** MU5: la plantilla de la herramienta Zapata corrida: centrada o de medianera y, si se quieren dar, el vuelo y el canto. */
+function PlantillaZapataCorridaForm({ t, setPlantillas }: { t: Plantillas; setPlantillas: (p: Plantillas) => void }) {
+  const z = t.zapataCorrida ?? {};
+  const medidas = z.medidas;
+  const poner = (x: Partial<NonNullable<Plantillas["zapataCorrida"]>>) => setPlantillas({ ...t, zapataCorrida: { ...z, ...x } });
+  const medida = (k: "vuelo" | "h", v: number | undefined) => {
+    if (!medidas || v === undefined) return;
+    poner({ medidas: { ...medidas, [k]: v } });
+  };
+  return (
+    <>
+      <p className="nota">La zapata corrida de un muro, en la planta donde arranca. No cambia el cálculo (el muro sigue empotrado en su base): sólo su comprobación, en Comprobación · Zapatas.</p>
+      <Seccion titulo="Plantilla" valor="para las siguientes">
+        <div className="py-1">
+          <Segmentado
+            etiqueta="tipo"
+            valor={z.tipo ?? "centrada"}
+            opciones={[
+              ["centrada", "Centrada"],
+              ["medianera", "Medianera"],
+            ]}
+            onCambio={(tipo) => poner({ tipo })}
+            ayuda={(z.tipo ?? "centrada") === "centrada" ? "Con vuelo a los dos lados del muro. Con una ventana, una en cada muro." : "Con una cara del muro en el borde de la zapata (el lindero, sin vuelo): haga clic junto a esa cara."}
+          />
+          <label className="chk">
+            <input type="checkbox" checked={!!medidas} onChange={(x) => poner({ medidas: x.target.checked ? (medidas ?? { vuelo: 0.4, h: 0.5 }) : undefined })} />
+            <Ayuda texto={medidas ? "Las de abajo, en todas las que se pongan." : "Sin medidas, las propone Comprobación con su parrilla."}>
+              <span>Con medidas</span>
+            </Ayuda>
+          </label>
+          {medidas && (
+            <>
+              <NumeroCampo etiqueta="vuelo" unidad="m" valor={medidas.vuelo} onCambio={(v) => medida("vuelo", v)} ayuda="Lo que sale la zapata de cada cara del muro (con medianera, sólo del lado de dentro)." />
+              <NumeroCampo etiqueta="h" unidad="m" valor={medidas.h} onCambio={(v) => medida("h", v)} ayuda="El canto de la zapata." />
             </>
           )}
         </div>

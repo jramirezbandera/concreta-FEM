@@ -15,6 +15,9 @@ import { iniciarNucleo } from "../nucleo/index.ts";
 import { Atendedor } from "./atender.ts";
 import { Cola } from "./cola.ts";
 import { TIPOS_COMPROBACION, type DatosArmar, type DatosComprobaciones, type ProgresoTarea, type TipoComprobacion } from "./comprobaciones.ts";
+
+/** Los tipos con piezas en el modelo de estas pruebas (no tiene muros). */
+const CON_PIEZAS: readonly TipoComprobacion[] = TIPOS_COMPROBACION.filter((t) => t !== "muros");
 import type { MensajeDelWorker, Pedido } from "./protocolo.ts";
 
 const ACCIONES: Record<string, AccionCaso> = {
@@ -101,11 +104,12 @@ describe("La cola del worker: las tareas de Comprobación, por turnos", () => {
     const propuesto = valor<DatosArmar>(await armar.respuesta);
     expect(propuesto).toEqual(deUnaVez);
     // Avisa de todos los tipos, con su cuenta, y da un parcial por tipo: el último, el armado entero
+    // (MU5: el modelo no tiene muros: ese tipo no se arma ni avisa)
     const av = m.avances(armar.id);
-    expect(new Set(av.map((a) => a.tipo))).toEqual(new Set(TIPOS_COMPROBACION));
-    expect(av.every((a) => a.partes === TIPOS_COMPROBACION.length && a.hecho <= a.total)).toBe(true);
+    expect(new Set(av.map((a) => a.tipo))).toEqual(new Set(CON_PIEZAS));
+    expect(av.every((a) => a.partes === CON_PIEZAS.length && a.hecho <= a.total)).toBe(true);
     const parciales = av.filter((a) => a.parcial);
-    expect(parciales.map((a) => a.tipo)).toEqual([...TIPOS_COMPROBACION]);
+    expect(parciales.map((a) => a.tipo)).toEqual([...CON_PIEZAS]);
     expect(parciales[parciales.length - 1]!.parcial).toEqual(propuesto.armado);
     expect(Object.keys(parciales[0]!.parcial!)).toEqual(["pilares"]);
     // Lo que llegó a mitad se contestó antes de que acabase la propuesta, y es lo de pedirlo solo
@@ -127,7 +131,7 @@ describe("La cola del worker: las tareas de Comprobación, por turnos", () => {
     const nueva = await abierto();
     // El armado, como vuelve del proyecto: con las claves en otro orden
     const desordenado = JSON.parse(JSON.stringify(propuesto.armado, (_k, v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).reverse()) : v))) as ArmadoProyecto;
-    for (const de of TIPOS_COMPROBACION as readonly TipoComprobacion[]) {
+    for (const de of CON_PIEZAS) {
       const t = valor<DatosComprobaciones>(await m.pedir({ tipo: "comprobaciones", de, armado: desordenado }).respuesta);
       expect(t.comprobadas, de).toBe(0);
       const r = await nueva.atender({ tipo: "comprobaciones", de, armado: propuesto.armado });

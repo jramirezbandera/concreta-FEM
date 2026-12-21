@@ -10,6 +10,8 @@
  */
 import type { CSSProperties, ReactNode } from "react";
 import { areaDe, barrasDe, ramasDe, textoBarrasForjado, textoCercosPilar, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraForjado, type ArmaduraPunzonamiento, type BarrasCara, type BarrasForjado, type BarrasZapata, type CercosViga, type Zapata, type ZapataCombinada } from "../../../src/comprobaciones/armado.ts";
+import type { ArmadoMuro } from "../../../src/comprobaciones/armadoMuros.ts";
+import type { ZapataCorrida } from "../../../src/comprobaciones/armadoCorridas.ts";
 import { alzadoPilar, alzadoVano, seccionPilarArmada, seccionVigaArmada, ZONAS_VANO, type AlzadoPilar, type GrupoBarras, type SeccionArmada, type ZonaVano } from "../../../src/comprobaciones/dibujoArmado.ts";
 import type { DatosEsfuerzosArmado, GeometriaParte, PuntoEsfuerzo } from "../../../src/visor/comprobaciones.ts";
 import { fmt } from "../fmt.ts";
@@ -789,6 +791,212 @@ export function CroquisCombinada({ g, armado, recubrimiento, activo }: { g: Extr
           </Entrada>
         )}
         <span className="ca-dato">Recubrimiento {rec} mm; las de a lo largo van debajo.{armado?.lindero ? " En trazo grueso, el lindero." : ""}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+/** MU5: una barra de muro o de zapata corrida escrita entera (Ø y separación). */
+const conBarras = (b: Partial<BarrasZapata> | undefined): b is BarrasZapata => barrasZapata(b);
+const textoParrilla = (b: Partial<BarrasZapata> | undefined) => (conBarras(b) ? `Ø${b.diametro}/${b.separacion}` : "—");
+
+/**
+ * MU5: un muro, a escala: su alzado desarrollado (de su base a su cabeza, con sus tramos, las plantas que
+ * atraviesa, sus huecos y sus refuerzos) con las barras de una cara (la del grupo con el foco; si no, la
+ * izquierda), y la sección horizontal de un metro con las dos parrillas (la horizontal por fuera, MU3-a).
+ */
+export function CroquisMuro({ g, armado, recubrimiento, activo }: { g: Extract<GeometriaParte, { tipo: "muros" }>; armado: Partial<ArmadoMuro> | undefined; recubrimiento: number; activo: string | null }) {
+  const [W, H] = [560, 250];
+  const [svg, letra] = useLetra(W);
+  const cara: "izquierda" | "derecha" = activo?.endsWith(".derecha") ? "derecha" : "izquierda";
+  const [L, A] = [g.largo * 1000, g.alto * 1000];
+  if (!(L > 0 && A > 0)) return <div className="croquis croquis-vacio">El muro no tiene largo o alto: no se dibuja.</div>;
+  // El alzado, a la izquierda
+  const [wa, ha] = [370, 214];
+  const k = Math.min((wa - 50) / L, (ha - 40) / A);
+  const [ox, oy] = [30 + (wa - 50 - L * k) / 2, 18 + (ha - 40 - A * k) / 2];
+  const X = (s: number) => ox + s * k;
+  const Y = (z: number) => oy + (A - z) * k;
+  const rec = recubrimiento;
+  const v = armado?.vertical?.[cara];
+  const h = armado?.horizontal?.[cara];
+  const lineas: ReactNode[] = [];
+  if (conBarras(v)) for (const s of posicionesBarras(L, rec, v.separacion)) lineas.push(<line key={`v${s}`} x1={X(s)} x2={X(s)} y1={Y(rec)} y2={Y(A - rec)} className="ca-linea" data-grupo="inferior" data-activo={es(activo, [`vertical.${cara}`])} style={{ strokeWidth: 0.8 }} />);
+  if (conBarras(h)) for (const z of posicionesBarras(A, rec, h.separacion)) lineas.push(<line key={`h${z}`} x1={X(rec)} x2={X(L - rec)} y1={Y(z)} y2={Y(z)} className="ca-linea" data-grupo="superior" data-activo={es(activo, [`horizontal.${cara}`])} style={{ strokeWidth: 0.8 }} />);
+  // La sección de un metro, a la derecha: las dos caras con su parrilla
+  const t = g.espesor * 1000;
+  const [x0s, ws, hs] = [wa + 20, W - wa - 30, 200];
+  const M = 1000;
+  const ks = Math.min((ws - 30) / M, (hs - 60) / t);
+  const [sx, sy] = [x0s + (ws - 10 - M * ks) / 2, 40 + (hs - 60 - t * ks) / 2];
+  const SX = (x: number) => sx + x * ks;
+  const SY = (y: number) => sy + y * ks;
+  const seccion = (["izquierda", "derecha"] as const).map((c) => {
+    const [bh, bv] = [armado?.horizontal?.[c], armado?.vertical?.[c]];
+    const dh = conBarras(bh) ? bh.diametro : 0;
+    const y = (d: number) => (c === "izquierda" ? d : t - d);
+    return (
+      <g key={c}>
+        {conBarras(bh) && <line x1={SX(rec)} x2={SX(M - rec)} y1={SY(y(rec + dh / 2))} y2={SY(y(rec + dh / 2))} className="ca-linea" data-grupo="superior" data-activo={es(activo, [`horizontal.${c}`])} />}
+        {conBarras(bv) && posicionesBarras(M, rec, bv.separacion).map((x) => <circle key={x} cx={SX(x)} cy={SY(y(rec + dh + bv.diametro / 2))} r={Math.max((bv.diametro * ks) / 2, 1.6)} className="ca-barra" data-grupo="inferior" data-activo={es(activo, [`vertical.${c}`])} />)}
+      </g>
+    );
+  });
+  const refuerzos = armado?.refuerzos ?? [];
+  return (
+    <figure className="croquis" data-croquis-armado="muros">
+      <svg ref={svg} style={letra} viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label="Alzado desarrollado del muro y sección con sus parrillas">
+        <text x={wa / 2 + 5} y={11} textAnchor="middle" className="ca-titulo">
+          Alzado desarrollado · cara {cara}
+        </text>
+        <rect x={X(0)} y={Y(A)} width={L * k} height={A * k} className="cq-hormigon" />
+        {lineas}
+        {g.huecos.map((x) => (
+          <rect key={x.id} x={X(x.desde * 1000)} y={Y(x.z1 * 1000)} width={(x.hasta - x.desde) * 1000 * k} height={(x.z1 - x.z0) * 1000 * k} style={{ fill: "var(--color-bg-surface)", stroke: "var(--color-text-secondary)", strokeWidth: 1 }} />
+        ))}
+        {g.tramos.slice(1).map(([s0], i) => (
+          <line key={`t${i}`} x1={X(s0 * 1000)} x2={X(s0 * 1000)} y1={Y(0)} y2={Y(A)} className="cq-cota" style={{ strokeDasharray: "4 3" }} />
+        ))}
+        {g.plantas.map((p) => (
+          <g key={p.id} className="cq-cota">
+            <line x1={X(0) - 4} x2={X(L) + 4} y1={Y(p.z * 1000)} y2={Y(p.z * 1000)} style={{ strokeDasharray: "2 3" }} />
+            <text x={X(L) + 6} y={Y(p.z * 1000) + 3}>
+              {p.id}
+            </text>
+          </g>
+        ))}
+        {refuerzos.map((r, i) => {
+          const [s0, s1] = r.s;
+          const [z0, z1] = [r.z[0] - g.zBase, r.z[1] - g.zBase];
+          if (r.cara !== cara) return null;
+          return <rect key={i} x={X(s0 * 1000)} y={Y(z1 * 1000)} width={(s1 - s0) * 1000 * k} height={(z1 - z0) * 1000 * k} className="ca-linea" data-grupo={r.direccion === "vertical" ? "inferior" : "superior"} data-activo={es(activo, [`refuerzos.${i}.barras`])} style={{ fill: "none", strokeWidth: 1.4, strokeDasharray: "5 3" }} />;
+        })}
+        <g className="cq-cota">
+          <path d={`M${X(0)} ${Y(0) + 6}v8M${X(L)} ${Y(0) + 6}v8M${X(0)} ${Y(0) + 10}H${X(L)}`} />
+          <text x={X(L / 2)} y={Y(0) + 23} textAnchor="middle">
+            {fmt(g.largo, 2)} m
+          </text>
+          <path d={`M${X(0) - 6} ${Y(0)}h-8M${X(0) - 6} ${Y(A)}h-8M${X(0) - 10} ${Y(0)}V${Y(A)}`} />
+          <text x={X(0) - 15} y={Y(A / 2)} textAnchor="middle" transform={`rotate(-90 ${X(0) - 15} ${Y(A / 2)})`}>
+            {fmt(g.alto, 2)} m
+          </text>
+        </g>
+        <text x={x0s + ws / 2} y={11} textAnchor="middle" className="ca-titulo">
+          Sección de 1 m
+        </text>
+        <text x={sx} y={SY(0) - 6} className="ca-dato">
+          izquierda
+        </text>
+        <rect x={SX(0)} y={SY(0)} width={M * ks} height={t * ks} className="cq-hormigon" />
+        {seccion}
+        <text x={sx} y={SY(t) + 14} className="ca-dato">
+          derecha
+        </text>
+        <g className="cq-cota">
+          <path d={`M${SX(M) + 6} ${SY(0)}h8M${SX(M) + 6} ${SY(t)}h8M${SX(M) + 10} ${SY(0)}V${SY(t)}`} />
+          <text x={SX(M) + 23} y={SY(t / 2)} textAnchor="middle" transform={`rotate(-90 ${SX(M) + 23} ${SY(t / 2)})`}>
+            e = {cm(t)}
+          </text>
+        </g>
+      </svg>
+      <figcaption>
+        <Entrada grupo="inferior" activo={es(activo, ["vertical.izquierda", "vertical.derecha"])}>
+          Vertical: izq. {textoParrilla(armado?.vertical?.izquierda)}, der. {textoParrilla(armado?.vertical?.derecha)}
+        </Entrada>
+        <Entrada grupo="superior" activo={es(activo, ["horizontal.izquierda", "horizontal.derecha"])}>
+          Horizontal: izq. {textoParrilla(armado?.horizontal?.izquierda)}, der. {textoParrilla(armado?.horizontal?.derecha)}
+        </Entrada>
+        {refuerzos.length > 0 && <span className="ca-dato">{refuerzos.length === 1 ? "Un refuerzo" : `${refuerzos.length} refuerzos`} (los de la cara {cara}, en discontinua).</span>}
+        <span className="ca-dato">Recubrimiento {rec} mm; la horizontal, por fuera.</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+/**
+ * MU5: la zapata corrida de un muro, a escala: la planta de sus tramos (o la zapata común) y la sección
+ * del primer tramo con el arranque del muro, el lindero y la parrilla inferior. Sigue a lo que se escribe.
+ */
+export function CroquisCorrida({ g, armado, recubrimiento, activo }: { g: Extract<GeometriaParte, { tipo: "zapataCorrida" }>; armado: Partial<ZapataCorrida> | undefined; recubrimiento: number; activo: string | null }) {
+  const [W, H] = [560, 250];
+  const [svg, letra] = useLetra(W);
+  const t = g.espesor * 1000;
+  const lin = armado?.lindero;
+  const vuelo = (lado: "izquierda" | "derecha") => (lin === lado ? 0 : ((lado === "izquierda" ? (armado?.tramos?.["1"]?.vueloIzquierda ?? armado?.vueloIzquierda) : (armado?.tramos?.["1"]?.vueloDerecha ?? armado?.vueloDerecha)) ?? NaN) * 1000);
+  const [vi, vd] = armado?.comun ? [(armado.comun.vuelo ?? NaN) * 1000, (armado.comun.vuelo ?? NaN) * 1000] : [vuelo("izquierda"), vuelo("derecha")];
+  const hz = (armado?.h ?? NaN) * 1000;
+  // La planta, a la izquierda: la de lo ya comprobado, de una pieza y unida en los quiebros del muro
+  const anillos = g.planta.anillos;
+  const todos = anillos.flat();
+  const [wp, hp] = [250, 214];
+  const sinPlanta = !todos.length;
+  const [x0, x1, y0, y1] = sinPlanta ? [0, 1, 0, 1] : [Math.min(...todos.map((q) => q[0])), Math.max(...todos.map((q) => q[0])), Math.min(...todos.map((q) => q[1])), Math.max(...todos.map((q) => q[1]))];
+  const kp = Math.min((wp - 30) / Math.max(x1 - x0, 1e-6), (hp - 30) / Math.max(y1 - y0, 1e-6));
+  const PX = (x: number) => 15 + (wp - 30 - (x1 - x0) * kp) / 2 + (x - x0) * kp;
+  const PY = (y: number) => 18 + (hp - 30 - (y1 - y0) * kp) / 2 + (y1 - y) * kp;
+  // La sección, a la derecha: B = vi + t + vd, el canto y el arranque del muro
+  const B = vi + t + vd;
+  const bien = Number.isFinite(B) && Number.isFinite(hz) && hz > 0;
+  const [x0s, ws, hs] = [wp + 20, W - wp - 30, 210];
+  const ks = bien ? Math.min((ws - 50) / B, (hs - 70) / (hz * 1.6)) : 0;
+  const [sx, sy] = [x0s + (ws - 20 - B * ks) / 2, 30 + hz * 0.6 * ks];
+  const SX = (x: number) => sx + x * ks;
+  const SY = (z: number) => sy + (hz - z) * ks;
+  const rec = recubrimiento;
+  const tr = armado?.inferior?.transversal;
+  const lo = armado?.inferior?.longitudinal;
+  return (
+    <figure className="croquis" data-croquis-armado="zapataCorrida">
+      <svg ref={svg} style={letra} viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label="Planta y sección de la zapata corrida con su parrilla">
+        <text x={wp / 2 + 5} y={11} textAnchor="middle" className="ca-titulo">
+          {g.comun ? "Planta · zapata común" : "Planta"}
+        </text>
+        {!sinPlanta && <path d={anillos.map((a) => `M${a.map((q) => `${PX(q[0])},${PY(q[1])}`).join("L")}Z`).join(" ")} fillRule="evenodd" className="cq-hormigon" />}
+        {/* El tramo con el foco, resaltado encima (sin sus juntas, que no se ven) */}
+        {!g.comun &&
+          g.planta.trozos.map((a, i) =>
+            es(activo, [`tramos.${i + 1}`]) ? <polygon key={i} points={a.map((q) => `${PX(q[0])},${PY(q[1])}`).join(" ")} className="cq-hormigon" data-activo fill="none" /> : null,
+          )}
+        {sinPlanta && (
+          <text x={wp / 2} y={hp / 2} textAnchor="middle" className="ca-dato">
+            Sin comprobar aún
+          </text>
+        )}
+        <text x={x0s + ws / 2} y={11} textAnchor="middle" className="ca-titulo">
+          {g.comun ? "Sección" : "Sección del tramo 1"}
+        </text>
+        {bien ? (
+          <>
+            <rect x={SX(vi)} y={SY(hz) - hz * 0.5 * ks} width={t * ks} height={hz * 0.5 * ks} className="cq-hormigon ca-pilar" />
+            <rect x={SX(0)} y={SY(hz)} width={B * ks} height={hz * ks} className="cq-hormigon" data-activo={es(activo, ["h"])} />
+            {conBarras(tr) && <line x1={SX(rec)} x2={SX(B - rec)} y1={SY(rec + tr.diametro / 2)} y2={SY(rec + tr.diametro / 2)} className="ca-linea" data-grupo="inferior" data-activo={es(activo, ["inferior.transversal"])} />}
+            {conBarras(lo) && posicionesBarras(B, rec, lo.separacion).map((x) => <circle key={x} cx={SX(x)} cy={SY(rec + (conBarras(tr) ? tr.diametro : 0) + lo.diametro / 2)} r={Math.max((lo.diametro * ks) / 2, 1.6)} className="ca-barra" data-grupo="inferior" data-activo={es(activo, ["inferior.longitudinal"])} />)}
+            {lin && <line x1={SX(lin === "izquierda" ? 0 : B)} x2={SX(lin === "izquierda" ? 0 : B)} y1={SY(0)} y2={SY(hz) - hz * 0.5 * ks} className="ca-lindero" />}
+            <g className="cq-cota">
+              <path d={`M${SX(0)} ${SY(0) + 6}v8M${SX(B)} ${SY(0) + 6}v8M${SX(0)} ${SY(0) + 10}H${SX(B)}`} />
+              <text x={SX(B / 2)} y={SY(0) + 23} textAnchor="middle">
+                B = {cm(B)}
+              </text>
+              <path d={`M${SX(B) + 6} ${SY(0)}h8M${SX(B) + 6} ${SY(hz)}h8M${SX(B) + 10} ${SY(0)}V${SY(hz)}`} />
+              <text x={SX(B) + 23} y={SY(hz / 2)} textAnchor="middle" transform={`rotate(-90 ${SX(B) + 23} ${SY(hz / 2)})`}>
+                h = {cm(hz)}
+              </text>
+            </g>
+          </>
+        ) : (
+          <text x={x0s + ws / 2} y={hs / 2} textAnchor="middle" className="ca-dato">
+            Sin vuelos o sin canto: escríbalos, o «Proponer».
+          </text>
+        )}
+      </svg>
+      <figcaption>
+        <Entrada grupo="inferior" activo={es(activo, ["inferior.transversal", "inferior.longitudinal"])}>
+          Inferior: a través {textoParrilla(tr)}, a lo largo {textoParrilla(lo)}
+        </Entrada>
+        {armado?.superior && <Entrada grupo="superior">Superior: {textoParrilla(armado.superior)}</Entrada>}
+        <span className="ca-dato">
+          Recubrimiento {rec} mm; la de a través va debajo.{lin ? ` Lindero a la ${lin}, en trazo grueso.` : ""}
+        </span>
       </figcaption>
     </figure>
   );

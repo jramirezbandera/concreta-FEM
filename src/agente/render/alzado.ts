@@ -27,6 +27,7 @@
 import { contornoDibujo, geometriaZapata, idZapata, type Zapata } from "../../editor/zapatas.ts";
 import { geometriaCombinada, idCombinada, type ZapataCombinada } from "../../editor/combinadas.ts";
 import { CANTO_PROVISIONAL, cortePlano, extremosBanda, idVigaCimentacion, vigasCimentacionDibujo, type VigaCimentacion } from "../../editor/vigasCimentacion.ts";
+import { CANTO_PROVISIONAL as CANTO_PROVISIONAL_CORRIDA, contornoCorrida, idZapataCorrida, muroCimentado, type ZapataCorrida } from "../../editor/zapatasCorridas.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import { idHueco } from "../../editor/muros.ts";
 import { desnivelesVigasFisico } from "../../compilador/desniveles.ts";
@@ -135,6 +136,8 @@ export interface OpcionesAlzado {
   vigasCimentacion?: Readonly<Record<string, VigaCimentacion>>;
   /** ZC: y las zapatas combinadas (`armado.zapatasCombinadas`): las del plano, a lo largo; las que lo cruzan, en sección. */
   zapatasCombinadas?: Readonly<Record<string, ZapataCombinada>>;
+  /** MU5: y las zapatas corridas de los muros (`armado.zapatasCorridas`): lo que el plano corta de cada tramo. */
+  zapatasCorridas?: Readonly<Record<string, ZapataCorrida>>;
 }
 
 /**
@@ -217,6 +220,24 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
       const c = cortePlano(pt(g.centro - g.L / 2), pt(g.centro + g.L / 2), g.B, (q) => u(q as Vec2), (q) => w(q as Vec2), prof);
       if (!c) continue;
       poner({ tipo: "poligono", anillos: [rect(c[0], c[1], zb - (z.h ?? 0.5), zb)], estilo: g.provisional ? "zapata-provisional" : "zapata", objeto: idCombinada(id) });
+    }
+  // MU5: las zapatas corridas, bajo la base de su muro: lo que el plano corta de la zapata, de una pieza
+  // (unida en los quiebros del muro), o su proyección si está cerca del plano sin cortarlo
+  if (fisico)
+    for (const id of Object.keys(o.zapatasCorridas ?? {}).sort()) {
+      const z = o.zapatasCorridas![id]!;
+      const mu = (f.muros ?? []).find((x) => x.id === id);
+      const zb = mu ? cotaDe(mu.desde) : null;
+      if (!mu || zb === null || !muroCimentado(f, mu)) continue;
+      const c = contornoCorrida(mu, z);
+      const h = z.h ?? CANTO_PROVISIONAL_CORRIDA;
+      const todos = c.anillos.flat();
+      if (!todos.length) continue;
+      const ws = todos.map((q) => w(q));
+      if (Math.min(...ws) > prof || Math.max(...ws) < -prof) continue;
+      const us = todos.map((q) => u(q));
+      const cortes = Math.min(...ws) < 0 && Math.max(...ws) > 0 ? intervalosRecta(c.anillos, plano.desde, dir) : [];
+      for (const [x0, x1] of cortes.length ? cortes : [[Math.min(...us), Math.max(...us)] as [number, number]]) poner({ tipo: "poligono", anillos: [rect(x0, x1, zb - h, zb)], estilo: c.provisional ? "zapata-provisional" : "zapata", objeto: idZapataCorrida(id) });
     }
   for (const p of fisico ? porId(f.pilares ?? []) : []) {
     const q: Vec2 = [p.x, p.y];

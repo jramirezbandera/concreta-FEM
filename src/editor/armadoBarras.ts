@@ -153,6 +153,55 @@ export function gruposArmado(p: ArmadoParte): GrupoArmado[] {
       { titulo: "Inferior a lo ancho (y)", ruta: "inferior.y", campos: [{ ruta: "inferior.y.diametro", etiqueta: "Ø", clase: "diametro" as const }, { ruta: "inferior.y.separacion", etiqueta: "cada (mm)", clase: "mm" as const }] },
       { titulo: "Superior a lo largo", ruta: "superior", opcional: true, campos: [{ ruta: "superior.diametro", etiqueta: "Ø", clase: "diametro" as const }, { ruta: "superior.separacion", etiqueta: "cada (mm)", clase: "mm" as const }] },
     ];
+  if (p.tipo === "muros") {
+    // MU5: la parrilla de cada dirección y cara, β del pandeo, las horquillas, y las barras de los refuerzos
+    // y de los dinteles con armado propio (sus rectángulos y sus ids, del modelo: se conservan)
+    const barrasMuro = (ruta: string, titulo: string): GrupoArmado => ({ titulo, ruta, campos: [{ ruta: `${ruta}.diametro`, etiqueta: "Ø", clase: "diametro" }, { ruta: `${ruta}.separacion`, etiqueta: "cada (mm)", clase: "mm" }] });
+    const m2 = (x: unknown) => (Array.isArray(x) && x.length === 2 && x.every((v) => typeof v === "number") ? `${x[0].toFixed(2).replace(".", ",")}–${x[1].toFixed(2).replace(".", ",")}` : "?");
+    const refuerzos: GrupoArmado[] = (p.armado?.refuerzos ?? []).map((r, i) => ({
+      ...barrasMuro(`refuerzos.${i}.barras`, `R${i + 1} · ${r.direccion}, cara ${r.cara}`),
+      nota: `s ${m2(r.s)} m · z ${m2(r.z)} m`,
+    }));
+    const dinteles: GrupoArmado[] = Object.keys(p.armado?.dinteles ?? {}).flatMap((id) => [
+      { titulo: `Dintel ${id}, inferior`, ruta: `dinteles.${id}.inferior`, campos: [{ ruta: `dinteles.${id}.inferior.n`, etiqueta: "n", clase: "n" as const }, { ruta: `dinteles.${id}.inferior.diametro`, etiqueta: "Ø", clase: "diametro" as const }] },
+      { titulo: `Dintel ${id}, superior`, ruta: `dinteles.${id}.superior`, campos: [{ ruta: `dinteles.${id}.superior.n`, etiqueta: "n", clase: "n" as const }, { ruta: `dinteles.${id}.superior.diametro`, etiqueta: "Ø", clase: "diametro" as const }] },
+      { titulo: `Dintel ${id}, cercos`, ruta: `dinteles.${id}.cercos`, campos: [{ ruta: `dinteles.${id}.cercos.diametro`, etiqueta: "Ø", clase: "diametro" as const }, { ruta: `dinteles.${id}.cercos.separacion`, etiqueta: "cada (mm)", clase: "mm" as const }, { ruta: `dinteles.${id}.cercos.ramas`, etiqueta: "ramas", clase: "n" as const, opcional: true, defecto: "2" }] },
+    ]);
+    return [
+      barrasMuro("vertical.izquierda", "Vertical, cara izquierda"),
+      barrasMuro("vertical.derecha", "Vertical, cara derecha"),
+      barrasMuro("horizontal.izquierda", "Horizontal, cara izquierda"),
+      barrasMuro("horizontal.derecha", "Horizontal, cara derecha"),
+      { titulo: "Pandeo", ruta: "", campos: [{ ruta: "beta", etiqueta: "β", clase: "m", opcional: true, defecto: "1" }] },
+      { titulo: "Horquillas", ruta: "horquillas", opcional: true, campos: [{ ruta: "horquillas.diametro", etiqueta: "Ø", clase: "diametro" }, { ruta: "horquillas.porM2", etiqueta: "por m²", clase: "m" }] },
+      ...refuerzos,
+      ...dinteles,
+    ];
+  }
+  if (p.tipo === "zapataCorrida") {
+    // MU5: el canto, los vuelos (los de cada tramo, si los tiene) y las parrillas (el lindero, el reparto, las
+    // centradoras, el hormigón y las tierras se conservan: se editan en Modelo)
+    const barras = (ruta: string, titulo: string, opcional = false): GrupoArmado => ({ titulo, ruta, ...(opcional ? { opcional } : {}), campos: [{ ruta: `${ruta}.diametro`, etiqueta: "Ø", clase: "diametro" }, { ruta: `${ruta}.separacion`, etiqueta: "cada (mm)", clase: "mm" }] });
+    const lindero = p.armado?.lindero;
+    const vuelos = (raiz: string): CampoArmado[] => [
+      ...(lindero === "izquierda" ? [] : [{ ruta: `${raiz}vueloIzquierda`, etiqueta: "vuelo izquierdo (m)", clase: "m" as const }]),
+      ...(lindero === "derecha" ? [] : [{ ruta: `${raiz}vueloDerecha`, etiqueta: "vuelo derecho (m)", clase: "m" as const }]),
+    ];
+    if (p.armado?.comun)
+      return [
+        { titulo: "Dimensiones", ruta: "", campos: [{ ruta: "comun.vuelo", etiqueta: "vuelo (m)", clase: "m" }, { ruta: "h", etiqueta: "canto (m)", clase: "m" }] },
+        barras("inferior.transversal", "Inferior, en una dirección"),
+        barras("inferior.longitudinal", "Inferior, en la otra"),
+        barras("superior", "Superior, en las dos", true),
+      ];
+    const tramos: GrupoArmado[] = Object.keys(p.armado?.tramos ?? {}).map((n) => ({ titulo: `Tramo ${n}`, ruta: `tramos.${n}`, campos: vuelos(`tramos.${n}.`).map((c) => ({ ...c, opcional: true })) }));
+    return [
+      { titulo: "Dimensiones", ruta: "", campos: [...vuelos(""), { ruta: "h", etiqueta: "canto (m)", clase: "m" }] },
+      ...tramos,
+      barras("inferior.transversal", "Inferior, a través del muro"),
+      barras("inferior.longitudinal", "Inferior, a lo largo (reparto)"),
+    ];
+  }
   if (p.tipo === "vigasCimentacion")
     // CO5-j: la sección y el armado corrido de la viga (los pilares que une y si es centradora, en Modelo)
     return [
@@ -319,6 +368,20 @@ export function ponerArmado(previo: ArmadoProyecto | undefined, tipo: TipoCompro
     const posicion = { de: previa?.de ?? p.armado.de, a: previa?.a ?? p.armado.a, ...(previa?.material !== undefined ? { material: previa.material } : {}) };
     if (valor) b[id] = { ...valor, ...posicion };
     else if (previa) b[id] = posicion;
+  } else if (tipo === "muros") {
+    // MU5: el armado del muro entero
+    const b = (a.muros ??= {}) as Record<string, unknown>;
+    if (valor) b[p.pieza] = valor;
+    else delete b[p.pieza];
+  } else if (tipo === "zapatas" && p.armado?.tipo === "zapataCorrida") {
+    // MU5: la zapata corrida de un muro; quitar su armado deja su lindero, su reparto, sus centradoras, su hormigón y sus tierras (son de Modelo)
+    const b = (a.zapatasCorridas ??= {}) as unknown as Record<string, Record<string, unknown>>;
+    const previa = b[p.pieza];
+    const posicion = previa ? Object.fromEntries(Object.entries(previa).filter(([k]) => POSICION_CORRIDA.includes(k))) : {};
+    const limpia = valor ? Object.fromEntries(Object.entries(valor).filter(([k, v]) => !((k === "inferior" || k === "superior" || k === "tramos") && v && typeof v === "object" && !Object.keys(v).length))) : null;
+    if (limpia) b[p.pieza] = limpia;
+    else if (Object.keys(posicion).length) b[p.pieza] = posicion;
+    else delete b[p.pieza];
   } else if (tipo === "zapatas" && p.armado?.tipo === "zapataCombinada" && p.armado.id) {
     // ZC: la combinada; quitar su armado deja sus pilares, su lindero, su hormigón y sus tierras (son de Modelo)
     const b = (a.zapatasCombinadas ??= {}) as unknown as Record<string, Record<string, unknown>>;
@@ -346,9 +409,12 @@ export function ponerArmado(previo: ArmadoProyecto | undefined, tipo: TipoCompro
     while (lista.length && lista[lista.length - 1] === null) lista.pop();
     if (!lista.length) delete b[p.pieza];
   }
-  for (const k of ["pilares", "vigas", "forjados", "punzonamiento", "zapatas", "vigasCimentacion", "zapatasCombinadas"] as const) if (a[k] && !Object.keys(a[k]!).length) delete a[k];
+  for (const k of ["pilares", "vigas", "forjados", "punzonamiento", "muros", "zapatas", "vigasCimentacion", "zapatasCombinadas", "zapatasCorridas"] as const) if (a[k] && !Object.keys(a[k]!).length) delete a[k];
   return a;
 }
+
+/** MU5: lo de una zapata corrida que no es su armado: su lindero, su reparto, sus centradoras, su hormigón y sus tierras (se editan en Modelo; quitar el armado los deja). */
+export const POSICION_CORRIDA: readonly string[] = ["lindero", "reparto", "centradoras", "material", "tierras"];
 
 /** ZC: lo de una combinada que no es su armado: sus pilares, su lindero, su hormigón y sus tierras (se editan en Modelo). */
 export const POSICION_COMBINADA: readonly string[] = ["pilares", "lindero", "material", "tierras"];

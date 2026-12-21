@@ -114,7 +114,7 @@ export function referenciasRefuerzo(x: Pick<RefuerzoDibujado, "d" | "n" | "t">, 
   return refs;
 }
 
-const NOMBRE_VISTA: Record<TipoComprobacion, string> = { pilares: "los tramos de pilar que llegan a la planta", vigas: "los vanos de las vigas de la planta", losas: "las losas de la planta", punzonamiento: "el punzonamiento de las losas de la planta", zapatas: "las zapatas de los pilares que arrancan de la planta" };
+const NOMBRE_VISTA: Record<TipoComprobacion, string> = { pilares: "los tramos de pilar que llegan a la planta", vigas: "los vanos de las vigas de la planta", losas: "las losas de la planta", punzonamiento: "el punzonamiento de las losas de la planta", muros: "los muros de la planta", zapatas: "las zapatas de los pilares y los muros que arrancan de la planta" };
 const NOMBRE_ARMADURA = { "x-inf": "X inferior", "x-sup": "X superior", "y-inf": "Y inferior", "y-sup": "Y superior" } as const;
 
 /**
@@ -126,6 +126,8 @@ const NOMBRE_ARMADURA = { "x-inf": "X inferior", "x-sup": "X superior", "y-inf":
 export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobacion, armado: ArmadoProyecto | undefined, d: DatosVista, cara: CaraDibujada = "todas", reticula = true, base = false): Resultado<Escena> {
   // CO5: las zapatas, del color de su aprovechamiento y con sus parrillas barra a barra
   if (tipo === "zapatas") return vistaComprobacion(s, planta, tipo, armado, d, { barras: true });
+  // MU5: los muros, del color de su aprovechamiento (su armado se ve en su alzado, en el banco)
+  if (tipo === "muros") return vistaComprobacion(s, planta, tipo, armado, d);
   const r = alDia(s, tipo, armado);
   if (!r.valido) return r;
   const pl = new PlantaFisica(s.proyecto.modelo, planta);

@@ -211,7 +211,8 @@ describe("CO6: las comprobaciones en el worker", () => {
   });
 
   it("sin armado, nada cumple y todo está sin armado (el punzonamiento, sin el de su losa)", async () => {
-    for (const de of TIPOS_COMPROBACION) {
+    // (MU5: el modelo no tiene muros)
+    for (const de of TIPOS_COMPROBACION.filter((t) => t !== "muros")) {
       const t = await tabla(de);
       expect(comprobadas(t).length, de).toBeGreaterThan(0);
       expect(t.resumen.cumplen, de).toBe(0);
@@ -258,6 +259,8 @@ describe("CO6: las comprobaciones en el worker", () => {
       vigas: rv.valor.vigas.flatMap((g) => g.vanos.map((v) => ({ clave: `${g.viga}/${v.vano}`, cumple: v.cumple, aprovechamiento: v.aprovechamiento, texto: v.texto, manda: v.manda?.id, filas: v.filas!.length }))),
       losas: rl.valor.losas.map((l) => ({ clave: l.losa, cumple: l.cumple, aprovechamiento: l.aprovechamiento, texto: l.texto, manda: l.manda?.id, filas: l.filas!.length })),
       punzonamiento: rz.valor.pilares.map((p) => ({ clave: `${p.pilar}/${p.planta}`, cumple: p.cumple, aprovechamiento: p.aprovechamiento, texto: p.texto, manda: p.manda?.id, filas: p.filas!.length })),
+      // MU5: este modelo no tiene muros
+      muros: [],
       zapatas: rf.valor.zapatas.map((z) => ({ clave: z.pilar, cumple: z.cumple, aprovechamiento: z.aprovechamiento, texto: z.texto, manda: z.manda?.id, filas: z.filas!.length })),
     };
     for (const de of TIPOS_COMPROBACION) {

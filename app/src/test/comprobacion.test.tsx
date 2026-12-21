@@ -213,7 +213,7 @@ describe("CO6 · DOM: Comprobación", () => {
   it("§8.14: al entrar, lo que no tiene armado se propone solo en toda la obra (un paso de deshacer), una vez por cálculo", async () => {
     const reg = montar(true);
     await waitFor(() => expect(reg.ediciones.length).toBe(1), { timeout: 180_000 });
-    expect(reg.pedidos.filter((p) => p.tipo === "armar").map((p) => p.tipo === "armar" && [p.tipos.join(), p.soloSinArmado])).toEqual([["pilares,vigas,losas,punzonamiento", true]]);
+    expect(reg.pedidos.filter((p) => p.tipo === "armar").map((p) => p.tipo === "armar" && [p.tipos.join(), p.soloSinArmado])).toEqual([["pilares,vigas,losas,punzonamiento,muros", true]]);
     expect(reg.ediciones[0]!.etiqueta).toBe("Armado propuesto: lo que falta en la obra");
     const a = reg.proyecto.armado!;
     for (const k of ["pilares", "vigas", "forjados"] as const) expect(Object.keys(a[k] ?? {}).length, k).toBeGreaterThan(0);

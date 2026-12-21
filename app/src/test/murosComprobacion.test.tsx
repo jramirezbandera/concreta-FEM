@@ -1,0 +1,215 @@
+/**
+ * MU5 · DOM: los muros y sus zapatas corridas en Comprobación. La pestaña «Muros» (su tabla, la del
+ * worker, y el banco con el alzado desarrollado del muro y su formulario) y la zapata corrida como una
+ * fila de «Zapatas» (su croquis y su formulario). Con la medianera de MU4 (`validacion/mu`).
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { useState } from "react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeAll, describe, expect, it } from "vitest";
+import { medianera, OBRA_CORRIDA } from "../../../validacion/mu/modelosCorrida.ts";
+import { VERSION_ESQUEMA, type Proyecto } from "../../../src/agente/proyecto.ts";
+import { sha256 } from "../../../src/compilador/huella.ts";
+import { aplicar, type Operacion } from "../../../src/editor/operaciones.ts";
+import { iniciarNucleo } from "../../../src/nucleo/index.ts";
+import { Atendedor } from "../../../src/visor/atender.ts";
+import type { DatosComprobaciones } from "../../../src/visor/comprobaciones.ts";
+import type { Pedido } from "../../../src/visor/protocolo.ts";
+import type { EstadoSesion } from "../../../src/visor/sesion.ts";
+import { ContextoPaneles, useAlmacenPaneles } from "../armazon/paneles.ts";
+import { ContextoVisor } from "../contexto.ts";
+import { fmt } from "../fmt.ts";
+import { ModoComprobacion, tipoDeElegido } from "../pantallas/Comprobacion.tsx";
+import type { ClienteSesion } from "../sesion/cliente.ts";
+import type { ProyectoAbierto } from "../sesion/useProyecto.ts";
+import { ThemeProvider } from "../tema/ThemeProvider.tsx";
+import { ContextoVistas, useEstadoVistas } from "../vistas/estado.ts";
+
+const RAIZ = join(import.meta.dirname, "..", "..", "..");
+let at: Atendedor;
+let estado: EstadoSesion;
+let inicial: Proyecto;
+
+class SinTamano {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+beforeAll(async () => {
+  globalThis.ResizeObserver ??= SinTamano as unknown as typeof ResizeObserver;
+  window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  const wasm = readFileSync(join(RAIZ, "src", "nucleo", "pkg", "nucleo_bg.wasm"));
+  await iniciarNucleo(wasm);
+  at = new Atendedor(sha256(new Uint8Array(wasm)));
+  inicial = { esquema: VERSION_ESQUEMA, modelo: medianera(), obra: OBRA_CORRIDA };
+  const a = await at.atender({ tipo: "abrir", texto: JSON.stringify(inicial) });
+  expect(a.ok).toBe(true);
+  const c = await at.atender({ tipo: "calcular" });
+  if (!c.ok) throw new Error("no calcula");
+  estado = c.valor as EstadoSesion;
+}, 120_000);
+
+const pedir = async <T,>(p: Pedido): Promise<T> => {
+  const r = await at.atender(p);
+  if (!r.ok) throw new Error("pedido");
+  return r.valor as T;
+};
+
+function Paneles({ children }: { children: React.ReactNode }) {
+  return (
+    <ContextoPaneles.Provider value={useAlmacenPaneles()}>
+      <ContextoVistas.Provider value={useEstadoVistas("test-comprobacion-muros")}>{children}</ContextoVistas.Provider>
+    </ContextoPaneles.Provider>
+  );
+}
+
+interface Registro {
+  /** §8.14: que el programa proponga solo lo que falta (en las pruebas de lo demás, no). */
+  automatico: boolean;
+  pedidos: Pedido[];
+  ediciones: { op: Operacion; etiqueta: string }[];
+  elegidos: string[][];
+  proyecto: Proyecto;
+  /** Lo elegido al entrar (en otro espacio). */
+  entrada?: string[];
+  /** Elegir como en una vista. */
+  elegir?: (ids: string[]) => void;
+}
+
+/** La pantalla con un proyecto que se edita de verdad (la operación `armado` del editor). */
+function Montada({ reg }: { reg: Registro }) {
+  const [p, setP] = useState(reg.proyecto);
+  const [elegidos, setEl] = useState<string[]>(reg.entrada ?? []);
+  reg.elegir = (ids) => act(() => setEl(ids));
+  const [cliente] = useState(
+    () =>
+      ({
+        motor: at.motor,
+        huella: estado.huella,
+        pedir: async (x: Pedido) => {
+          reg.pedidos.push(x);
+          const r = await at.atender(x);
+          return r.ok ? { ok: true, valor: r.valor, ms: 0 } : { ok: false, diagnosticos: r.diagnosticos, ms: 0 };
+        },
+      }) as unknown as ClienteSesion,
+  );
+  const edicion = {
+    proyecto: p,
+    editar: (op: Operacion, etiqueta: string) => {
+      reg.ediciones.push({ op, etiqueta });
+      const r = aplicar(p, op);
+      if (r.ok) {
+        reg.proyecto = r.proyecto;
+        setP(r.proyecto);
+      }
+      return r;
+    },
+  };
+  const proyecto = { fase: "listo", estado, cliente, fuente: { tipo: "texto", nombre: "obra.json" }, desactualizado: false, errores: [], motivoGuardados: null, tiempos: {}, version: 1, abrirOrigen() {}, abrirTexto() {}, recalcular() {}, edicion } as unknown as ProyectoAbierto;
+  return (
+    <ContextoVisor.Provider
+      value={{
+        proyecto,
+        planta: estado.plantas[0]!.id,
+        setPlanta() {},
+        seleccion: null,
+        setSeleccion() {},
+        elegidos,
+        setElegidos: (ids) => {
+          reg.elegidos.push(ids);
+          setEl(ids);
+        },
+        espacio: "comprobacion",
+        modo: "losas",
+        irA() {},
+        tablaPedida: null,
+        pedirTabla() {},
+      }}
+    >
+      <div style={{ display: "flex" }}>
+        <ModoComprobacion automatico={reg.automatico} />
+      </div>
+    </ContextoVisor.Provider>
+  );
+}
+
+/** `pestana`: la que se pulsa al entrar (por defecto, Pilares; null, ninguna: se elige cualquier pieza). */
+function montar(automatico = false, pestana: string | null = "Pilares", entrada?: string[], proyecto: Proyecto = inicial): Registro & { desmontar: () => void } {
+  const reg: Registro & { desmontar: () => void } = { automatico, pedidos: [], ediciones: [], elegidos: [], proyecto, desmontar() {}, ...(entrada ? { entrada } : {}) };
+  // El panel de abajo recuerda su pestaña: cada prueba empieza en la tabla
+  localStorage.clear();
+  const { unmount } = render(
+    <ThemeProvider>
+      <Paneles>
+        <Montada reg={reg} />
+      </Paneles>
+    </ThemeProvider>,
+  );
+  reg.desmontar = unmount;
+  if (pestana) fireEvent.click(within(screen.getByRole("group", { name: "Qué se comprueba" })).getByRole("button", { name: pestana }));
+  return reg;
+}
+
+const filasTabla = () => within(document.querySelector("[data-tabla-comprobacion]")!).getAllByRole("row").slice(1);
+const celdas = (tr: HTMLElement) => within(tr).getAllByRole("cell").map((c) => c.textContent);
+
+describe("MU5 · DOM: muros y zapatas corridas", () => {
+  it("tipoDeElegido: un muro, su pestaña; su zapata corrida («M/ZK»), la de las zapatas", () => {
+    const m = { muros: [{ id: "M" }] };
+    expect(tipoDeElegido("M", m)).toBe("muros");
+    expect(tipoDeElegido("M/ZK", m)).toBe("zapatas");
+    expect(tipoDeElegido("N/ZK", m)).toBeNull();
+  });
+
+  it("«Muros»: «Todo» propone su armado; la tabla es la del worker, y el banco dibuja el alzado y lo cambia", async () => {
+    const reg = montar(false, "Muros");
+    await waitFor(() => expect(filasTabla().length).toBe(1), { timeout: 60_000 });
+    expect(celdas(filasTabla()[0]!)[0]).toBe("M");
+    fireEvent.click(screen.getByRole("button", { name: "Todo" }));
+    await waitFor(() => expect(reg.ediciones.length).toBe(1), { timeout: 120_000 });
+    const muros = reg.proyecto.armado!.muros!;
+    expect(Object.keys(muros)).toEqual(["M"]);
+    const con = await pedir<DatosComprobaciones>({ tipo: "comprobaciones", de: "muros", armado: { muros } });
+    await waitFor(() => expect(celdas(filasTabla()[0]!)[3]).toBe(con.partes[0]!.texto), { timeout: 60_000 });
+    expect(celdas(filasTabla()[0]!)[4]).toBe(con.partes[0]!.aprovechamiento === null ? "—" : fmt(con.partes[0]!.aprovechamiento, 2));
+    // El banco: el alzado desarrollado con sus barras y el formulario de la parrilla
+    fireEvent.doubleClick(filasTabla()[0]!);
+    await waitFor(() => expect(document.querySelector('[data-banco-armado] [data-croquis-armado="muros"]')).toBeTruthy(), { timeout: 60_000 });
+    const verticales = () => document.querySelectorAll('[data-croquis-armado="muros"] line.ca-linea[data-grupo="inferior"]').length;
+    const antes = verticales();
+    expect(antes).toBeGreaterThan(0);
+    const sep = screen.getByLabelText("Vertical, cara izquierda: cada (mm)") as HTMLInputElement;
+    expect(sep.value).toBe(String(muros.M!.vertical.izquierda.separacion));
+    fireEvent.change(sep, { target: { value: "100" } });
+    await waitFor(() => expect(verticales()).toBeGreaterThan(antes));
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+    expect(reg.ediciones.length).toBe(2);
+    expect(reg.proyecto.armado!.muros!.M!.vertical.izquierda.separacion).toBe(100);
+    reg.desmontar();
+  }, 240_000);
+
+  it("«Zapatas»: la corrida del muro es una fila más; «Todo» la propone (con el muro armado) y su banco la dibuja y la cambia", async () => {
+    const reg = montar(false, "Zapatas");
+    await waitFor(() => expect(filasTabla().length).toBe(4), { timeout: 60_000 });
+    expect(filasTabla().map((tr) => celdas(tr)[0])).toContain("M");
+    fireEvent.click(screen.getByRole("button", { name: "Todo" }));
+    await waitFor(() => expect(reg.ediciones.length).toBe(1), { timeout: 180_000 });
+    const corridas = reg.proyecto.armado!.zapatasCorridas!;
+    expect(Object.keys(corridas)).toEqual(["M"]);
+    const fila = () => filasTabla().find((tr) => celdas(tr)[0] === "M")!;
+    const con = await pedir<DatosComprobaciones>({ tipo: "comprobaciones", de: "zapatas", armado: reg.proyecto.armado!, obraZapatas: { terreno: OBRA_CORRIDA.terreno!, hormigon: OBRA_CORRIDA.materiales!.zapatas! } });
+    const p = con.partes.find((x) => x.clave === "ZK:M")!;
+    await waitFor(() => expect(celdas(fila())[3]).toBe(p.texto), { timeout: 60_000 });
+    fireEvent.doubleClick(fila());
+    await waitFor(() => expect(document.querySelector('[data-banco-armado] [data-croquis-armado="zapataCorrida"]')).toBeTruthy(), { timeout: 60_000 });
+    const h = screen.getByLabelText("Dimensiones: canto (m)") as HTMLInputElement;
+    expect(h.value).toBe(String(corridas.M!.h).replace(".", ","));
+    fireEvent.change(h, { target: { value: "0,9" } });
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+    expect(reg.ediciones.length).toBe(2);
+    expect(reg.proyecto.armado!.zapatasCorridas!.M!.h).toBe(0.9);
+    reg.desmontar();
+  }, 300_000);
+});
