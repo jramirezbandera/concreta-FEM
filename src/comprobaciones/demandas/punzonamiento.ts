@@ -3,11 +3,11 @@
  *
  * Una por cada pilar y planta en la que el pilar se une a una losa maciza o reticular (también a una
  * de cimentación). De cada una:
- *  - **lo que la losa pasa al pilar** en cada combinación de ELU (`Consultas.punzonamiento`, CO-i):
- *    la fuerza vertical y los dos momentos que le da por su huella, respecto al nudo del pilar. Lo
- *    que le llega por las vigas no cuenta: es el cortante de la viga (CO2); lo de las vigas planas se
- *    da aparte, como información. Todas las combinaciones (H31): manda el mayor β·VEd, no el β mayor
- *    con el VEd mayor. Con el sismo del programa, la parte estática y la amplitud de cada componente
+ *  - **lo que el forjado pasa al pilar** en cada combinación de ELU (`Consultas.punzonamiento`): la
+ *    fuerza vertical y los dos momentos que le dan la losa por su huella y las vigas planas, respecto al
+ *    nudo del pilar (SM-4a, §8.54: las vigas planas son hormigón de la losa y el perímetro crítico las
+ *    cruza). Lo de las vigas de más canto no cuenta: es el cortante de la viga (CO2). Todas las
+ *    combinaciones (H31): manda el mayor β·VEd, no el β mayor con el VEd mayor. Con el sismo del programa, la parte estática y la amplitud de cada componente
  *    (VS-o);
  *  - **el área cargada:** la sección del tramo de debajo de la losa (el que la sostiene) y la del de
  *    encima (el que carga sobre ella: un pilar apeado, una losa de cimentación), con su centro y sus
@@ -30,6 +30,7 @@ import { ejesArmado } from "../../compilador/franjas.ts";
 import { huellaPilar } from "../../compilador/geometria2d.ts";
 import { puntoEnPoligono } from "../../compilador/poligonos.ts";
 import { ejeSeccion } from "../../compilador/puntoFijo.ts";
+import { distanciaPoligono } from "../../compilador/punzonamiento.ts";
 import type { Diagnostico } from "../../motor/diagnosticos.ts";
 import { perfilPlaca, type PerfilPlaca } from "../placas.ts";
 import { SITUACIONES_ELU } from "./pilares.ts";
@@ -68,7 +69,7 @@ export interface AreaCargada {
 
 export interface ComboPunzonamiento {
   nombre: string;
-  /** Parte estática de lo que la losa pasa al pilar, respecto a su nudo: Fz (kN; negativa, la losa cuelga del pilar) y Mx, My (kN·m), en ejes globales. */
+  /** Parte estática de lo que la losa y las vigas planas pasan al pilar, respecto a su nudo: Fz (kN; negativa, la losa cuelga del pilar) y Mx, My (kN·m), en ejes globales. */
   Fz: number;
   Mx: number;
   My: number;
@@ -76,7 +77,7 @@ export interface ComboPunzonamiento {
   aFz: number;
   aMx: number;
   aMy: number;
-  /** Como información: la Fz estática que le pasan las vigas planas (no cuenta). */
+  /** Como información: de esa Fz, la que le pasan las vigas planas. */
   FzVigasPlanas: number;
 }
 
@@ -99,7 +100,7 @@ export interface DemandaPunzonamiento {
   huecos: (readonly Vec2[])[];
   /** Los ábacos de la losa, si es reticular. */
   abacos?: (readonly Vec2[])[] | null;
-  /** Las vigas planas que le llegan y las demás: lo que le pasan no cuenta (es el cortante de la viga). */
+  /** Las vigas planas que le llegan (cuentan, como la losa) y las demás (no: es el cortante de la viga). */
   vigasPlanas: string[];
   vigas: string[];
   combos: ComboPunzonamiento[];
@@ -107,8 +108,8 @@ export interface DemandaPunzonamiento {
 
 /**
  * Un pilar que atraviesa una losa de la planta (su centro cae en ella o en el ancho de sus vigas) sin
- * que la losa le pase nada por su huella: va dentro del ancho de sus vigas (un zuncho de borde por su
- * eje, una viga plana que lo cubre). No tiene punzonamiento que comprobar: lo que le llega es el
+ * que la losa le pase nada por su huella ni le lleguen vigas planas: va dentro del ancho de unas vigas
+ * de más canto que la losa. No tiene punzonamiento que comprobar: lo que le llega es el
  * cortante de esas vigas, y el de la losa junto a él se comprueba con sus franjas en la cara de las
  * vigas (CO4-3, CO4-4). Se da para decirlo y para dibujar su perímetro crítico como referencia.
  */
@@ -130,7 +131,7 @@ export interface SinUnionPunzonamiento {
 
 export interface DemandasPunzonamiento {
   demandas: DemandaPunzonamiento[];
-  /** Los pilares que atraviesan una losa sin unión por su huella: no se comprueban (y se dice por qué). */
+  /** Los pilares que atraviesan una losa sin unión con ella ni vigas planas: no se comprueban (y se dice por qué). */
   sinUnion: SinUnionPunzonamiento[];
   /** Combinaciones de ELU. */
   combinaciones: number;
@@ -298,22 +299,8 @@ export function demandasPunzonamiento(q: Consultas, ids?: readonly string[]): Re
   return { valido: true, valor: { demandas, sinUnion, combinaciones: elu.valor.factores.length }, diagnosticos };
 }
 
-/** Distancia de un punto a un polígono (0 si está dentro), m. */
-function distanciaPoligono(c: Vec2, p: readonly Vec2[]): number {
-  if (puntoEnPoligono(c, p)) return 0;
-  let m = Infinity;
-  for (let i = 0; i < p.length; i++) {
-    const [a, b] = [p[i]!, p[(i + 1) % p.length]!];
-    const [ex, ey] = [b[0] - a[0], b[1] - a[1]];
-    const L2 = ex * ex + ey * ey;
-    const t = L2 > 0 ? Math.min(1, Math.max(0, ((c[0] - a[0]) * ex + (c[1] - a[1]) * ey) / L2)) : 0;
-    m = Math.min(m, Math.hypot(c[0] - a[0] - t * ex, c[1] - a[1] - t * ey));
-  }
-  return m;
-}
-
 /**
- * Un pilar de la planta sin unión con la losa por su huella (`transmitidoPilar` da null): si su centro
+ * Un pilar de la planta sin unión con la losa ni vigas planas (`transmitidoPilar` da null): si su centro
  * cae en una losa maciza o reticular de la planta o en el ancho de una de sus vigas, lo que no se
  * comprueba y por qué; si no (no hay losa ahí), null.
  */
@@ -330,8 +317,13 @@ function sinUnionEn(q: Consultas, p: Pilar, planta: string, seccion: string, tra
   for (const [u, v] of [[1, 1], [-1, 1], [-1, -1], [1, -1]] as const) puntos.push([a.c[0] + ((u * h) / 2) * 0.98 * a.ez[0] + ((v * b) / 2) * 0.98 * a.ey[0], a.c[1] + ((u * h) / 2) * 0.98 * a.ez[1] + ((v * b) / 2) * 0.98 * a.ey[1]]);
   const vigas = [...new Set(anchos.filter((x) => puntos.some((pt) => puntoEnPoligono(pt, x.poligono))).map((x) => x.viga))].sort();
   const losa = [...dePlanta].sort((x, y) => distanciaPoligono(a.c, x.contorno) - distanciaPoligono(a.c, y.contorno))[0]!;
+  // (planas y sin losa encima: el pilar de una pérgola que sigue a la losa)
+  const descolgadas = vigas.some((v) => {
+    const sc = q.fisico.secciones.find((x) => x.id === q.fisico.vigas?.find((w) => w.id === v)?.seccion);
+    return !(sc?.forma === "rectangular" && sc.h <= losa.espesor + 1e-6);
+  });
   const motivo = vigas.length
-    ? `${p.id} queda dentro del ancho de ${vigas.length === 1 ? "la viga" : "las vigas"} ${vigas.join(", ")}: la losa ${losa.id} no le pasa nada por su huella, así que no hay punzonamiento que comprobar. Lo que le llega es el cortante de ${vigas.length === 1 ? "esa viga" : "esas vigas"}, que se comprueba con ${vigas.length === 1 ? "ella" : "ellas"} (Vigas), y el de la losa junto a él, con sus franjas en la cara de las vigas (Losas)`
+    ? `${p.id} queda dentro del ancho de ${vigas.length === 1 ? "la viga" : "las vigas"} ${vigas.join(", ")}, ${descolgadas ? "de más canto que la losa" : "fuera de la losa"}: la losa ${losa.id} no le pasa nada, así que no hay punzonamiento que comprobar. Lo que le llega es el cortante de ${vigas.length === 1 ? "esa viga" : "esas vigas"}, que se comprueba con ${vigas.length === 1 ? "ella" : "ellas"} (Vigas), y el de la losa junto a él, con sus franjas en la cara de las vigas (Losas)`
     : `la losa ${losa.id} no le pasa nada a ${p.id} por su huella, así que no hay punzonamiento que comprobar`;
   return { pilar: p.id, planta, losa: losa.id, espesor: losa.espesor, reticular: losa.reticular !== undefined, ejes: ejesArmado(losa), area: a, vigas, motivo };
 }

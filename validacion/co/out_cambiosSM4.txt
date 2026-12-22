@@ -1,0 +1,45 @@
+== CO3, las losas
+losa-dos-apoyos: igual
+losa-plana-sismo: igual
+losa-reticular: igual
+vivienda: resumen igual
+  L-CUB: cumple true → true; armado igual; filas: x/shear 0.646 → 0.462, y/shear 0.992 → 0.170
+  L-CUB-S: cumple true → true; armado igual; filas: x/shear 0.747 → 0.379, y/shear 0.228 → 0.202, y/shear 0.549 → 0.248
+
+== LI5, las losas inclinadas
+dos-aguas-30: igual
+dos-aguas-30-vigas: resumen igual
+  dos-aguas-30-vigas: cumple true → true; armado igual; filas: y/shear 0.170 → 0.154
+dos-aguas-30-reticular: igual
+
+== CO4, el punzonamiento
+losa-bordes: igual
+losa-bordes-7m: igual
+losa-bordes-hueco: igual
+losa-plana-sismo: igual
+reticular-bordes: igual
+vivienda: {"uniones":12,"cumplen":12,"noCumplen":0,"conArmadura":0,"sinArmadoLosa":0,"pendientes":0} → {"uniones":24,"cumplen":24,"noCumplen":0,"conArmadura":0,"sinArmadoLosa":0,"pendientes":0}
+  P1@CUB (esquina): VEd sin comprobar → 11.9; vEd/vRd,c — → 0.109; cumple — → true
+  P2@CUB (borde): VEd 72.0 → 190.0; vEd/vRd,c 0.260 → 0.690; cumple true → true
+  P4@CUB-S (esquina): VEd sin comprobar → 80.2; vEd/vRd,c — → 0.655; cumple — → true
+  P4@CUB (esquina): VEd 67.6 → 85.3; vEd/vRd,c 0.393 → 0.496; cumple true → true
+  P5@CUB-S (borde): VEd 153.3 → 148.3; vEd/vRd,c 0.642 → 0.575; cumple true → true
+  P6@CUB-S (esquina): VEd 66.5 → 95.5; vEd/vRd,c 0.388 → 0.562; cumple true → true
+  P7@CUB (esquina): VEd sin comprobar → 82.0; vEd/vRd,c — → 0.670; cumple — → true
+  P9@CUB-S (borde): VEd 83.7 → 160.8; vEd/vRd,c 0.306 → 0.596; cumple true → true
+  P10@CUB (esquina): VEd sin comprobar → 118.6; vEd/vRd,c — → 0.968; cumple — → true
+  P11@CUB (interior): VEd 305.4 → 297.5; vEd/vRd,c 0.846 → 0.660; cumple true → true
+  P12@CUB-S (borde): VEd 31.6 → 84.9; vEd/vRd,c 0.126 → 0.372; cumple true → true
+  P12@CUB (borde): VEd 94.1 → 97.5; vEd/vRd,c 0.349 → 0.427; cumple true → true
+  P14@CUB (borde): VEd sin comprobar → 82.2; vEd/vRd,c — → 0.304; cumple — → true
+  P15@CUB-S (esquina): VEd sin comprobar → 25.8; vEd/vRd,c — → 0.210; cumple — → true
+  P15@CUB (borde): VEd sin comprobar → 83.0; vEd/vRd,c — → 0.313; cumple — → true
+  P16@CUB-S (borde): VEd 30.9 → 131.6; vEd/vRd,c 0.116 → 0.508; cumple true → true
+  P17@CUB-S (borde): VEd sin comprobar → 137.2; vEd/vRd,c — → 0.783; cumple — → true
+  P18@CUB (borde): VEd sin comprobar → 110.4; vEd/vRd,c — → 0.396; cumple — → true
+  P19@CUB (borde): VEd sin comprobar → 94.7; vEd/vRd,c — → 0.349; cumple — → true
+  P22@CUB (esquina): VEd sin comprobar → 31.9; vEd/vRd,c — → 0.260; cumple — → true
+  P23@CUB (esquina): VEd sin comprobar → 33.3; vEd/vRd,c — → 0.272; cumple — → true
+
+== LI3, las franjas (números que cambian, por modelo y campo)
+dos-aguas-30-vigas · cortantes · cambia: 24

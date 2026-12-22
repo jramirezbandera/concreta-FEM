@@ -516,7 +516,7 @@ Pasan los criterios 5 a 14 en lo del punzonamiento; falta su parte de la app (CO
 
 **Decisiones de Claude, confirmadas por el usuario el 2026-11-22** (CO4-f, cambiada: §8.8):
 
-- **CO4-a, sólo cuenta lo que la losa pasa al pilar** (CO-i al pie de la letra). Lo de las vigas planas se da como información y no entra: su cortante se comprueba con la viga (CO2), con sus cercos. La alternativa (contarlas, porque son hormigón del forjado) daría por no cumplido un pórtico de vigas planas armadas a cortante. Un pilar al que la losa no llega no tiene comprobación de punzonamiento.
+- **CO4-a, sólo cuenta lo que la losa pasa al pilar** (CO-i al pie de la letra). *(Cambiada el 2026-12-22 para las vigas planas: §8.54.)* Lo de las vigas planas se da como información y no entra: su cortante se comprueba con la viga (CO2), con sus cercos. La alternativa (contarlas, porque son hormigón del forjado) daría por no cumplido un pórtico de vigas planas armadas a cortante. Un pilar al que la losa no llega no tiene comprobación de punzonamiento.
 - **CO4-b, β general sin suelo:** no se sube a 1,15 / 1,4 / 1,5 cuando sale menor (CO4-2). La alternativa del lado seguro es tomar el mayor de los dos.
 - **CO4-c, la cara libre:** el borde a menos de c∥/2 + π·d; con un borde que no es paralelo a la cara, la menor de sus distancias. El pilar retranqueado, como enrasado con el área prolongada (también en u0).
 - **CO4-d, los huecos, por sus tangentes** desde el centro del área, con todo su contorno (sin la reducción de la figura A19.6.14 para huecos alargados: del lado seguro); y lo que el perímetro tiene fuera del forjado no cuenta, hasta la mitad.
@@ -1871,6 +1871,45 @@ De la sombra con CYPECAD (`sombra-encargo.md`): con esfuerzos parecidos, los pil
 
 **Frente a CYPECAD (02A):** con su armado (los cercos de los extremos, a 100 mm) cumplen 59 de los 60 tramos; el otro, P8 en F4, pasa de 1 por menos de un 1 %. El aprovechamiento, 1,19 veces el suyo de mediana. Proponiendo, 0,87 veces su acero (antes, 1,30).
 
+### 8.54 SM-4a y SM-4b, el punzonamiento con las vigas planas y el cortante junto a los pilares enrasados (2026-12-22)
+
+De la sombra con CYPECAD (01 y 03, `sombra-encargo.md`). Decisión del usuario: «cambia el punzonamiento y corrige el cortante». Cambia CO4-a.
+
+**SM-4a, las vigas planas cuentan** (`compilador/punzonamiento.ts`). VEd y los momentos son los de todo lo que llega al pilar por la losa y por sus vigas planas (de hormigón, del canto de la losa como mucho), en el perímetro crítico entero. Antes contaba sólo la losa, con ese mismo perímetro, que cruza las vigas:
+
+- en las cubiertas salía bajo, **del lado inseguro** (vEd/vRd,c de 0,56–0,84 donde ahora da 1,01–1,24);
+- en las demás plantas salía alto: en la cara del pilar, la losa y la viga se dan un par local que depende de la malla y de la torsión de la viga (en el 01, la losa daba 350 kN de los 285 que llegan al pilar). La suma no depende de ese reparto;
+- los pilares metidos en el ancho de sus vigas planas (los de esquina) no se comprobaban, y tampoco se decía cuando la losa tocaba su huella en un solo nudo. Ahora se comprueban.
+
+β sale de los momentos de la suma. No se cuentan los cercos ni las barras de las vigas planas: del lado de la seguridad. `porVigasPlanas` dice qué parte de VEd llega por ellas.
+
+**SM-4b, el pilar enrasado con la cara de su viga** (`esfuerzosFranjas.ts`, `anchoCortante`). En la estación de la cara de la viga, lo que la losa da a los nudos de la huella entra en el pilar, no en la viga: es del punzonamiento. Contaba también como cortante de la losa, y L-F1 no cumplía por ello en el 01 (3,39) ni en el 03 (2,07). Ahora se quita del cortante, con el ancho de esos nudos; si queda menos de un canto, la estación no lo comprueba. El momento no cambia.
+
+**Validado:**
+
+- con vigas planas en los bordes, los nueve pilares suman la carga del forjado, salvo la que cae encima de ellos, y cada uno da el axil que gana el pilar (`punzonamiento.test.ts`; las tres pruebas nuevas fallan con el código de antes);
+- frente a CYPECAD, vEd/vRd,c sin cercos:
+
+| | CYPECAD | Antes | Ahora |
+|---|---|---|---|
+| 01, bordes de F1 y F2 | 0,88–0,90 | 1,20–1,23 | 0,88–0,90 |
+| 01, bordes de la cubierta | 1,14 | 0,66 | 0,92 |
+| 01, esquinas | 0,86–1,00 | sin comprobar | 0,82–0,92 |
+| 03, bordes de F1 | 0,94–1,13 | 1,07–1,50 | 1,07–1,23 |
+| 03, bordes de la cubierta | 1,28–1,45 | 0,56–0,84 | 1,01–1,24 |
+| 03, esquinas | 0,89–1,38 | sin comprobar | 0,93–1,35 |
+| interiores | 0,94–1,27 | 0,90–1,22 | 0,90–1,22 |
+
+**Por qué los bordes de la cubierta siguen por debajo de CYPECAD:** por β. Allí toma 1,5 y aquí sale 1,2. Su β sigue al momento del pilar: en las plantas intermedias, con los momentos de los dos tramos casi compensados, da 1,15–1,18; en la cubierta, con un solo tramo, 1,5. El Código Estructural (Anejo 19 §6.4.3) reparte el esfuerzo en u1* cuando la excentricidad va hacia dentro, y β no crece con ella. Se sigue el Código; lo de CYPECAD se deduce de sus listados, no está escrito.
+
+**Lo que cambia** (`validacion/co/out_cambiosSM4.txt`; referencias de CO3, CO4, LI3 y LI5 regeneradas a sabiendas): sin vigas planas, nada. En la vivienda, de 12 a 24 uniones comprobadas, todas cumplen sin cercos (la peor, 0,97, es ahora la esquina de P10; antes, 0,94), y el armado de las losas es el mismo. En los ejemplos de la app sigue cumpliendo todo lo que cumplía: el de la skill pasa de 0 a 8 uniones comprobadas (cuatro esquinas de P1 piden cercos), las viviendas pareadas, de 26 a 30, y su L-N1 baja de 22 a 14 refuerzos, los que pedía el cortante contado dos veces. En el muestrario y el núcleo, casi nada.
+
+**Sin resolver:**
+
+- **Las vigas de más canto que la losa** siguen fuera, con la fuerza de la losa y el perímetro entero: la misma mezcla que se ha corregido en las planas, así que vEd puede salir bajo. Falta decidir la cuenta (quitar del perímetro el ancho de la viga y añadir lo que la losa le da dentro de 2·d). El pilar de esquina al que la losa no le pasa carga se dice ahora en `punzonamientoSinComprobar`.
+- **La otra cuenta coherente** (el salto menos el cortante de las vigas a 2·d, en el perímetro sin su ancho) da de 0,73 a 1,29 veces lo de ahora; es más exigente en los bordes de las plantas intermedias. No se usa: depende del reparto entre losa y viga.
+- **Una viga plana entre una losa y un unidireccional** mete en VEd también lo del unidireccional, con el borde libre de ese lado: del lado de la seguridad.
+
 ## 9. Fuera de esta fase
 
 - Lo de CO-b: acero, muros, viguetas y encepados (las zapatas combinadas, hechas en §8.38).
@@ -1880,7 +1919,7 @@ De la sombra con CYPECAD (`sombra-encargo.md`): con esfuerzos parecidos, los pil
 - La comprobación geotécnica completa de la losa de cimentación (LC-f).
 - Los planos de armado y su DXF (A6), y los PDF de cada pieza que hace Concreta.
 - La resistencia al fuego.
-- Del punzonamiento (CO4): las barras levantadas y los pernos; el anclaje de los cercos; descontar la reacción del terreno en una losa de cimentación; los pilares de sección que no es rectangular ni circular (los de acero, por su placa, §8.51), los circulares de borde y los que tienen borde libre en dos caras opuestas; el cortante de la losa contra la cara de una viga junto a un pilar (CO4-4).
+- Del punzonamiento (CO4): las barras levantadas y los pernos; el anclaje de los cercos; descontar la reacción del terreno en una losa de cimentación; los pilares de sección que no es rectangular ni circular (los de acero, por su placa, §8.51), los circulares de borde y los que tienen borde libre en dos caras opuestas. Las vigas de más canto que la losa (§8.54).
 - De las losas (CO3): el cortante a un canto útil de la cara de los apoyos (se toma en la cara, §8.9) y el de las astillas de losa junto a una viga (CO4-7); la flecha de la losa fisurada (CO-k); los anclajes, los solapes y las longitudes de los refuerzos; la armadura de reparto, la de borde y la de las esquinas entrantes; la armadura transversal de una maciza; las viguetas de un unidireccional (CO-b); la membrana de la losa (con diafragma rígido no tiene valor); elegir qué dirección va por fuera (CO3-e); que los refuerzos sigan a la losa al moverla o girarla en el editor; partir o igualar las zonas de refuerzo (CO3-h).
 - De las vigas (CO2): mezclar diámetros en una cara (CO2-b), las longitudes, los solapes y los anclajes de los refuerzos y el decalaje de la ley de momentos (el refuerzo de un apoyo se entiende que cubre su cuarto de vano), el momento mínimo de empotramiento en los apoyos del §9.2.1.2(1) (el modelo ya da el del pórtico), el cortante a un canto útil de la cara (se toma el de la cara), la armadura de piel que no sea por torsión, igualar el armado entre vanos y vigas, y las vigas en T o con la losa como cabeza.
 

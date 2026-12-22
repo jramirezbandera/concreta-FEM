@@ -34,6 +34,8 @@ export interface VarianteBordes {
   sinImperfeccion?: boolean;
   /** La losa vuela esto más allá de la cara de fuera de los pilares de borde, m. */
   vuelo?: number;
+  /** Vigas de borde de este canto por el eje de los pilares de los lados, del ancho de los pilares (enrasadas con ellos), m. */
+  vigas?: number;
 }
 
 export function losaBordes(v: VarianteBordes = {}): ModeloFisico {
@@ -58,9 +60,15 @@ export function losaBordes(v: VarianteBordes = {}): ModeloFisico {
     materiales: [{ id: "H", tipo: "hormigon", fck: 25 }],
     secciones: [
       { id: "P", forma: "rectangular", b: lado, h: lado, material: "H" },
+      ...(v.vigas ? [{ id: "V", forma: "rectangular" as const, b: lado, h: v.vigas, material: "H" }] : []),
       ...(v.circular ? [{ id: "C", forma: "circular" as const, D: v.circular, material: "H" }] : []),
     ],
     pilares,
+    ...(v.vigas
+      ? {
+          vigas: ([[0, 0, 1, 0], [1, 0, 2, 0], [0, 2, 1, 2], [1, 2, 2, 2], [0, 0, 0, 1], [0, 1, 0, 2], [2, 0, 2, 1], [2, 1, 2, 2]] as const).map(([i0, j0, i1, j1], k) => ({ id: `V${k + 1}`, planta: "P1", puntos: [g(xs[i0]!, xs[j0]!), g(xs[i1]!, xs[j1]!)], seccion: "V" })),
+        }
+      : {}),
     losas: [
       {
         id: "L",

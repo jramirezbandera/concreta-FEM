@@ -832,8 +832,8 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
     const d: DatoFicha[] = [];
     if (p.posicion) d.push({ nombre: "Posición", valor: p.posicion });
     if (p.cara) d.push({ nombre: "Cara que manda", valor: p.cara });
-    if (p.VEd !== undefined) d.push({ nombre: "VEd (lo que la losa pasa al pilar)", valor: p.VEd, unidad: "kN" });
-    if (p.porVigasPlanas !== undefined) d.push({ nombre: "Por las vigas planas (no cuenta)", valor: p.porVigasPlanas, unidad: "kN" });
+    if (p.VEd !== undefined) d.push({ nombre: p.vigasPlanas.length ? "VEd (lo que la losa y sus vigas planas pasan al pilar)" : "VEd (lo que la losa pasa al pilar)", valor: p.VEd, unidad: "kN" });
+    if (p.porVigasPlanas !== undefined) d.push({ nombre: "De ella, por las vigas planas", valor: p.porVigasPlanas, unidad: "kN" });
     if (p.beta !== undefined) d.push({ nombre: "β", valor: p.beta });
     if (p.u1 !== undefined) d.push({ nombre: "u1 eficaz", valor: p.u1, unidad: "mm" });
     if (p.d !== undefined) d.push({ nombre: "d", valor: p.d, unidad: "mm" });
@@ -860,7 +860,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
       ...(p.hipotesis ? { hipotesis: p.hipotesis } : {}),
     });
   }
-  // Los que atraviesan la losa sin unión por su huella: no se comprueban, y se dice por qué
+  // Los que atraviesan la losa sin unión con ella ni vigas planas: no se comprueban, y se dice por qué
   for (const s of r.valor.sinUnion)
     a_(s.pilar, {
       clave: `${s.pilar}/${s.planta}`,

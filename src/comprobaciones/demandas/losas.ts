@@ -10,7 +10,9 @@
  * Por metro de ancho; en los nervios de un reticular se pasan a su nervio con `ancho`.
  *
  * El cortante de una estación no cuenta (`cortante: null`):
- *  - en el metro de un pilar (lo que pasa por su huella): es del punzonamiento (CO4);
+ *  - en el metro de un pilar (lo que pasa por su huella): es del punzonamiento (CO4). En la cara de una
+ *    viga con un pilar enrasado, el cortante va sin lo que entra en él (`anchoCortante`, SM-4b), y si no
+ *    queda ancho no cuenta;
  *  - en una estación de paso cuya recta, en el ancho de la franja, pasa a menos de
  *    `CANTOS_PUNZONAMIENTO` cantos de un pilar que llega a la planta: ahí la losa no trabaja como una
  *    viga ancha, y lo que la cruza llega a la huella del pilar (punzonamiento) o a la cara de una viga
@@ -302,9 +304,11 @@ function* calcularDemandasLosa(q: Consultas, id: string): Generator<Paso, Respue
         const xc = wcp?.valor[i];
         const seccion: SeccionLosa = losa.reticular ? ((e.fraccionAbaco ?? 0) >= FRACCION_ABACO ? "abaco" : "nervio") : "maciza";
         const punzonamiento = e.ventana !== undefined || (e.tipo !== "apoyo" && cerca.some((x) => Math.hypot(e.s - x.s, Math.max(0, f.t0 - x.t, x.t - f.t1)) < x.r - 1e-9));
-        const astilla = !punzonamiento && e.anchoEnLosa < losa.espesor - 1e-9;
+        const anchoV = e.anchoCortante ?? e.anchoEnLosa;
+        // (con un pilar enrasado delante, lo que queda de la franja junto a él es también del punzonamiento)
+        const astilla = !punzonamiento && e.anchoCortante === undefined && e.anchoEnLosa < losa.espesor - 1e-9;
         if (astilla) astillas.push(`${f.id} s = ${e.s.toFixed(2)} (${Math.round(100 * e.anchoEnLosa)} cm)`);
-        const sinCortante = punzonamiento ? "pilar" : astilla ? "astilla" : null;
+        const sinCortante = punzonamiento || (e.anchoCortante !== undefined && anchoV < losa.espesor - 1e-9) ? "pilar" : astilla ? "astilla" : null;
         estaciones.push({
           franja: f.id,
           indice: i,

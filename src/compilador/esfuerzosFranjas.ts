@@ -171,6 +171,11 @@ export interface EstacionFranja {
    */
   cortantes: Float64Array;
   /**
+   * SM-4b: el ancho del cortante (m), si no es `anchoEnLosa`: en la cara de una viga, sin el de los nudos
+   * de un pilar enrasado con ella (lo que les llega entra en el pilar: es del punzonamiento). 0: todo.
+   */
+  anchoCortante?: number;
+  /**
    * Fase LI: sólo en una losa inclinada, el axil medio por caso (nc), kN/m, tracción positiva: el N del
    * corte de la estación (perpendicular a la losa) entre su ancho en losa.
    */
@@ -242,6 +247,9 @@ interface PorFranja {
   t: Float64Array;
   /** El ancho, en planta (en una losa inclinada, el real es w·kn). */
   w: number;
+  /** SM-4b: lo de `v` y `w` que está en los nudos de la huella de un pilar: va a él, no a la viga (`pilares` de `porNodales`). */
+  vPilar?: Float64Array;
+  wPilar?: number;
   wAbaco: number;
   /** En las muestras de una cara o un apoyo, la distancia a la que se tomaron (LV2-h). */
   d?: number;
@@ -658,7 +666,7 @@ export class EsfuerzosFranjas {
      * tira entre las dos rectas da a los enlaces de la cara de una viga (`esclavos`, PB-11), y los
      * momentos se trasladan a la recta s + dx·x.
      */
-    const porNodales = (s: number, lado: -1 | 1, ta: number, tb: number, ventanas: readonly (readonly [number, number])[] = [], escalon?: { restricciones: string[]; esclavos?: number[]; dx: number }, excluir: readonly (readonly [number, number])[] = []): { r: PorFranja[]; rv: PorFranja[]; resto: Float64Array; restoV: Float64Array; restoN: Float64Array; restoT: Float64Array; diag: Diagnostico[] } | null => {
+    const porNodales = (s: number, lado: -1 | 1, ta: number, tb: number, ventanas: readonly (readonly [number, number])[] = [], escalon?: { restricciones: string[]; esclavos?: number[]; dx: number }, excluir: readonly (readonly [number, number])[] = [], pilares: readonly (readonly [number, number])[] = []): { r: PorFranja[]; rv: PorFranja[]; resto: Float64Array; restoV: Float64Array; restoN: Float64Array; restoT: Float64Array; diag: Diagnostico[] } | null => {
       const sx = lado === -1 ? 1 : -1;
       const { corte: c, sigma } = corte(s, sx, ta, tb, { metodo: "fuerzas-nodales", porLamina: true, ...(escalon ? { restricciones: escalon.restricciones, soloEsclavos: true, ...(escalon.esclavos ? { esclavos: escalon.esclavos } : {}) } : {}) });
       const res: ResultadoCorte = this.cortes.cortar(c, this.casos);
@@ -698,7 +706,7 @@ export class EsfuerzosFranjas {
         // cerca de su nudo (F-6)
         const trozos = p.nudos.map((x) => {
           const t = ta + (sigma * x.y) / kn;
-          return { lo: largo > EPS ? (t < m ? a : m) : t, hi: largo > EPS ? (t < m ? m : b) : t, e: x.esfuerzos };
+          return { t, lo: largo > EPS ? (t < m ? a : m) : t, hi: largo > EPS ? (t < m ? m : b) : t, e: x.esfuerzos };
         });
         const sumar = (q: PorFranja, lo: number, hi: number, suyo: boolean) => {
           const ov = largo > EPS ? Math.max(0, Math.min(b, hi) - Math.max(a, lo)) : suyo ? 1 : 0;
@@ -713,6 +721,12 @@ export class EsfuerzosFranjas {
             for (let kc = 0; kc < nc; kc++) q.v[kc]! += f * z.e[6 * kc + 2]!;
             for (let kc = 0; kc < nc; kc++) q.n[kc]! += f * z.e[6 * kc]!;
             for (let kc = 0; kc < nc; kc++) q.t[kc]! += f * z.e[6 * kc + 1]!;
+            // SM-4b: el trozo de un nudo de la huella de un pilar enrasado con la viga
+            if (largo > EPS && pilares.some(([t0, t1]) => z.t >= t0 - EPS && z.t <= t1 + EPS)) {
+              const v = (q.vPilar ??= new Float64Array(nc));
+              q.wPilar = (q.wPilar ?? 0) + Math.max(0, Math.min(z.hi, hi) - Math.max(z.lo, lo));
+              for (let kc = 0; kc < nc; kc++) v[kc]! += f * z.e[6 * kc + 2]!;
+            }
           }
         };
         if (!(largo > EPS)) {
@@ -720,6 +734,7 @@ export class EsfuerzosFranjas {
           // franjas, a medias entre ellas; antes iba entero a la que daba el último bit de su t, y al
           // trasladar la planta la estación de apoyo cambiaba (0,497 ↔ 0,554 kN·m/m)
           if (!excluir.some(([lo, hi]) => m > lo + EPS && m < hi - EPS)) {
+            const suelto = pilares.some(([t0, t1]) => m >= t0 - EPS && m <= t1 + EPS);
             const j = bordes.findIndex((x, q) => q > 0 && q < fr.length && Math.abs(x - m) <= EPS);
             const pesos: [number, number][] = j > 0 ? [[j - 1, 0.5], [j, 0.5]] : franjaDe(m) >= 0 ? [[franjaDe(m), 1]] : [];
             for (const [i, w] of pesos)
@@ -729,6 +744,8 @@ export class EsfuerzosFranjas {
                   r[i]!.v[kc]! += w * z.e[6 * kc + 2]!;
                   r[i]!.n[kc]! += w * z.e[6 * kc]!;
                   r[i]!.t[kc]! += w * z.e[6 * kc + 1]!;
+                  // SM-4b: también el nudo suelto de la huella de un pilar enrasado
+                  if (suelto) (r[i]!.vPilar ??= new Float64Array(nc))[kc]! += w * z.e[6 * kc + 2]!;
                 }
           }
           ventanas.forEach(([lo, hi], v) => sumar(rv[v]!, lo, hi, m > lo && m < hi));
@@ -752,8 +769,10 @@ export class EsfuerzosFranjas {
       const axiles = conAxil ? new Float64Array(nc) : undefined;
       const rasantes = conAxil ? new Float64Array(nc) : undefined;
       let valido = b > EPS && muestras.w > EPS;
+      // SM-4b: el cortante, sin lo que entra en un pilar enrasado con la cara de la viga, en su ancho
+      const bv = principal.vPilar ? Math.max(0, b - (principal.wPilar ?? 0) * kn) : b;
       for (let kc = 0; kc < nc; kc++) {
-        cortantes[kc] = valido ? principal.v[kc]! / b : NaN;
+        cortantes[kc] = !valido ? NaN : bv > EPS ? (principal.v[kc]! - (principal.vPilar?.[kc] ?? 0)) / bv : 0;
         medios[3 * kc] = valido ? principal.m[3 * kc]! / b : NaN;
         medios[3 * kc + 1] = valido ? muestras.m[3 * kc + 1]! / bm : NaN;
         medios[3 * kc + 2] = valido ? muestras.m[3 * kc + 2]! / bm : NaN;
@@ -769,7 +788,7 @@ export class EsfuerzosFranjas {
         rasantes?.fill(NaN);
         diag = [...diag, { codigo: "franja/no-finito", severidad: "error", mensaje: `La estación s = ${s.toFixed(3)} m de la franja ${f.id} da un momento que no es un número: no es válida. Es un fallo del programa.`, ids: [f.id] }];
       }
-      return { s, tipo, lado, punto: punto(s, (f.t0 + f.t1) / 2), anchoEnLosa: b, medios, cortantes, ...(axiles ? { axiles } : {}), ...(rasantes ? { rasantes } : {}), metodo, distanciaMuestras: muestras.d ?? 0, piezas, ...(ventana ? { ventana } : {}), fraccionAbaco: reticular ? (b > EPS ? Math.min(1, principal.wAbaco / principal.w) : NaN) : null, valido, diagnosticos: diag };
+      return { s, tipo, lado, punto: punto(s, (f.t0 + f.t1) / 2), anchoEnLosa: b, medios, cortantes, ...(principal.vPilar ? { anchoCortante: bv } : {}), ...(axiles ? { axiles } : {}), ...(rasantes ? { rasantes } : {}), metodo, distanciaMuestras: muestras.d ?? 0, piezas, ...(ventana ? { ventana } : {}), fraccionAbaco: reticular ? (b > EPS ? Math.min(1, principal.wAbaco / principal.w) : NaN) : null, valido, diagnosticos: diag };
     };
 
     // Caras: una recta por cara, del lado de su vano; my y mxy a δ de ese lado
@@ -1291,6 +1310,25 @@ export class EsfuerzosFranjas {
       }
       return r;
     };
+    /**
+     * SM-4b (decisión del usuario, 2026-12-22): los pilares **enrasados** con la cara de la viga (un 40
+     * bajo una viga de 40), con losa delante: la huella no cruza la recta, pero tiene un lado en ella, y
+     * lo que la losa da a sus nudos entra en el pilar y no en la viga. Es del punzonamiento: contado
+     * también en el cortante de la losa en la cara, salía hasta 3,4 veces su resistencia. Se quita sólo
+     * del cortante (con el ancho de esos nudos): el momento es el de la losa y no cambia.
+     */
+    const pilaresEnrasados = (ln: { s: number; ta: number; tb: number }): [number, number][] => {
+      const r: [number, number][] = [];
+      for (const p of huellas.values()) {
+        if (!enlace.has(p.id) || !p.huella.forma || !alineada(p.huella, d)) continue;
+        const sc = p.p[0] * d[0] + p.p[1] * d[1];
+        if (Math.abs(Math.abs(sc - ln.s) - semiextension(p.huella, d)) > EPS) continue;
+        const tc = p.p[0] * n[0] + p.p[1] * n[1];
+        const en = semiextension(p.huella, n);
+        if (Math.min(tc + en, ln.tb) - Math.max(tc - en, ln.ta) > EPS) r.push([tc - en, tc + en]);
+      }
+      return r;
+    };
     // A2-3: las líneas de la misma recta y lado (una viga dibujada por vanos da una por vano) van juntas
     // en una estación por franja; antes, la primera tapaba a las demás (`cercaDeExacta`) y la franja que
     // pasa por el pilar donde se unen dos vigas salía con una astilla de su ancho
@@ -1304,7 +1342,7 @@ export class EsfuerzosFranjas {
       const s = g[0]!.s;
       for (const lado of g[0]!.lado ? [g[0]!.lado] : ([-1, 1] as const)) {
         const nods = g.flatMap((ln) => {
-          const nod = porNodales(ln.s, lado, ln.ta, ln.tb, [], undefined, ln.cara || ln.compartido ? ventanasEnCara(ln) : []);
+          const nod = porNodales(ln.s, lado, ln.ta, ln.tb, [], undefined, ln.cara || ln.compartido ? ventanasEnCara(ln) : [], ln.cara || ln.compartido ? pilaresEnrasados(ln) : []);
           return nod ? [{ ln, nod }] : [];
         });
         if (!nods.length) continue;
@@ -1329,6 +1367,11 @@ export class EsfuerzosFranjas {
               for (let a = 0; a < suma.v.length; a++) suma.v[a]! += q.v[a]!;
               for (let a = 0; a < suma.n.length; a++) suma.n[a]! += q.n[a]!;
               for (let a = 0; a < suma.t.length; a++) suma.t[a]! += q.t[a]!;
+              if (q.vPilar) {
+                const v = (suma.vPilar ??= new Float64Array(nc));
+                suma.wPilar = (suma.wPilar ?? 0) + q.wPilar!;
+                for (let a = 0; a < nc; a++) v[a]! += q.vPilar[a]!;
+              }
             }
           }
           const enLosaF = tramos.reduce((a, [p, q]) => a + Math.max(0, Math.min(q, f.t1) - Math.max(p, f.t0)), 0);

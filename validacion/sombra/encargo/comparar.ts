@@ -1,9 +1,9 @@
 /**
- * Los modelos 01 y 02 del encargo, como se entregaron (`entregado.ts`), frente a los listados de
+ * Los modelos 01, 02 y 03 del encargo, como se entregaron (`entregado.ts`), frente a los listados de
  * CYPECAD 2027 (`leer_entrega.py`), con el análisis: sumatorio por planta, sismo, segundo orden,
- * pilares por hipótesis, deformada de la losa (01A) y envolventes de las vigas.
+ * pilares por hipótesis, deformada de la losa (01A y 03) y envolventes de las vigas.
  *
- *   bun validacion/sombra/encargo/comparar.ts <01A|01B|01C|02A|02B> [h]      escribe out_<variante>[-h<h>].txt
+ *   bun validacion/sombra/encargo/comparar.ts <01A|01B|01C|02A|02B|03> [h]      escribe out_<variante>[-h<h>].txt
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -35,7 +35,7 @@ const log = (l = "") => void (out.push(l), console.log(l));
 const f1 = (v: number) => v.toFixed(1);
 const pc = (m: number, c: number) => (Math.abs(c) < 1e-9 ? "—" : `${((m / c - 1) * 100).toFixed(1)} %`);
 const med = (xs: number[]) => (xs.length ? [...xs].sort((x, y) => x - y)[Math.floor(xs.length / 2)]! : NaN);
-const plantas = V.startsWith("01") ? { "Planta baja": "F1", "Planta 1": "F2", Cubierta: "F3" } : { "Planta 1": "F1", "Planta 2": "F2", "Planta 3": "F3", "Planta 4": "F4", Cubierta: "F5" };
+const plantas = V === "03" ? { "Planta 1": "F1", Cubierta: "F2" } : V.startsWith("01") ? { "Planta baja": "F1", "Planta 1": "F2", Cubierta: "F3" } : { "Planta 1": "F1", "Planta 2": "F2", "Planta 3": "F3", "Planta 4": "F4", Cubierta: "F5" };
 const P = plantas as unknown as Record<string, string>;
 const caso = (x: string): string | null => {
   if (x === "Peso propio") return "PP";
@@ -154,7 +154,7 @@ if (cy.hipotesis) {
   log();
 }
 
-// ── Deformada de la losa (01A) ──
+// ── Deformada de la losa (01A y 03) ──
 if (cy.nudos) {
   log(`## Desplazamiento vertical en los nudos de la losa, por hipótesis (mm)\nPlanta | caso | nudos | mínimo CYPE / motor | mediana de motor/CYPE (nudos por encima del 40 % del mayor) | percentiles 5 y 95`);
   const c = s.compilado!;

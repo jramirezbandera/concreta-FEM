@@ -466,6 +466,114 @@ describe("CO4: lo que la losa pasa a los pilares, en un modelo", () => {
     }
   });
 
+  describe("SM-4a: con vigas planas, todo lo que llega al pilar", () => {
+    const suma = (f: ModeloFisico) => {
+      const q = consultas(f);
+      const casos = q.fisico.casos.map((c) => c.id);
+      return (["G", "CM", "Q"] as const).map((caso) => {
+        const [t, planas] = [[0, 0, 0], [0, 0, 0]];
+        for (const p of f.pilares!) {
+          const r = q.punzonamiento(p.id, "P1", [casos.map((c) => (c === caso ? 1 : 0))]);
+          if (!r.valido || !r.valor) throw new Error(`${p.id}: sin punzonamiento`);
+          const e = r.valor[0]!.estatica;
+          for (const [s, o] of [[t, 0], [planas, 3]] as const) {
+            s[0]! += e[o]!;
+            s[1]! += e[o + 1]! + p.y * e[o]!;
+            s[2]! += e[o + 2]! - p.x * e[o]!;
+          }
+        }
+        return { t, planas };
+      });
+    };
+
+    it("los nueve pilares, también los de esquina metidos en el ancho de sus vigas, suman la carga del forjado, en fuerza y momentos (salvo la que cae encima de los pilares, que no punzona)", () => {
+      const f = losaBordes({ vigas: 0.25 });
+      const r = suma(f);
+      const A = 10.4 * 10.4;
+      // Las vigas, del canto de la losa: el forjado pesa como la losa entera
+      [25 * 0.25, 2, 3].forEach((q, i) => {
+        // Lo que falta: las cargas que el compilador da al nudo del pilar, dentro de su huella
+        const falta = q * A + r[i]!.t[0]!;
+        expect(falta).toBeGreaterThan(-1e-6);
+        expect(falta).toBeLessThan(q * 9 * 0.16);
+        // Y, por la simetría, está centrado en la planta
+        cerca(r[i]!.t[1]!, 5 * r[i]!.t[0]!, 1e-3, `ΣMx ${i}`);
+        cerca(r[i]!.t[2]!, -5 * r[i]!.t[0]!, 1e-3, `ΣMy ${i}`);
+        // Y las vigas llevan una parte de verdad: sin ellas, la suma no cuadra
+        expect(Math.abs(r[i]!.planas[0]!)).toBeGreaterThan(0.05 * q * A);
+      });
+    });
+
+    it("se comprueban los nueve, con el axil que gana el pilar", () => {
+      const q = consultas(losaBordes({ vigas: 0.25 }));
+      const d = demandasPunzonamiento(q);
+      if (!d.valido) throw new Error("sin demandas");
+      expect(d.valor.demandas.length).toBe(9);
+      expect(d.valor.sinUnion).toEqual([]);
+      const de = (id: string) => d.valor.demandas.find((x) => x.pilar === id)!;
+      expect(de("P00").vigasPlanas.length).toBe(2);
+      const factores = q.fisico.casos.map((c) => (c.id === "Q" ? 1 : 0));
+      for (const id of ["P00", "P01", "P11"]) {
+        const t = q.pilar(id);
+        const r = q.punzonamiento(id, "P1", [factores]);
+        if (!t.valido || !r.valido) throw new Error("sin datos");
+        const [V, N] = [-r.valor![0]!.estatica[0]!, -q.combinar(t.valor[0]!.cabeza.esfuerzos, 6, factores)[0]!];
+        expect(N - V, id).toBeGreaterThan(-1e-6);
+        expect(N - V, id).toBeLessThan(3 * 0.16);
+      }
+      const r = comprobarPunzonamiento(de("P00"), armadoPunzonamiento(P12, undefined));
+      expect(r.pendientes).toEqual([]);
+      expect(r.casos[0]!.posicion).toBe("esquina");
+    });
+
+    it("las vigas de más canto que la losa siguen fuera: a los pilares les cuenta sólo la losa", () => {
+      const q = consultas(losaBordes({ vigas: 0.5 }));
+      const d = demandasPunzonamiento(q);
+      if (!d.valido) throw new Error("sin demandas");
+      const f = q.fisico.casos.map((c) => (c.id === "Q" ? 1 : 0));
+      for (const id of ["P00", "P01"]) {
+        const b = d.valor.demandas.find((x) => x.pilar === id)!;
+        expect([b.vigasPlanas.length, b.vigas.length]).toEqual([0, 2]);
+        expect(b.combos.every((c) => c.FzVigasPlanas === 0)).toBe(true);
+        const [t, r] = [q.pilar(id), q.punzonamiento(id, "P1", [f])];
+        if (!t.valido || !r.valido) throw new Error("sin datos");
+        expect(r.valor![0]!.estatica[0]! / q.combinar(t.valor[0]!.cabeza.esfuerzos, 6, f)[0]!, id).toBeLessThan(0.6);
+      }
+      // Y los de esquina, a los que la losa casi no les pasa nada, no se callan
+      const forjados = { L: P12 };
+      const r = comprobarPunzonamientos(q, forjados, undefined, undefined, {});
+      if (!r.valido) throw new Error("sin comprobar");
+      expect(r.valor.sinUnion.map((x) => x.pilar).sort()).toEqual(["P00", "P02", "P20", "P22"]);
+      expect(r.valor.pilares.map((x) => x.pilar).sort()).toEqual(["P01", "P10", "P11", "P12", "P21"]);
+    });
+  });
+
+  it("SM-4b: el cortante de la losa en la cara de una viga no cuenta lo que entra en el pilar enrasado con ella", () => {
+    const q = consultas(losaBordes({ vigas: 0.25 }));
+    const f = q.fisico.casos.map((c) => (c.id === "Q" ? 1 : 0));
+    const fr = q.franjas("L");
+    if (!fr.valido) throw new Error("sin franjas");
+    // Las franjas según X que llegan a la viga del lado x = 0 (cara en x = 0,2), con P01 en y = 5
+    const cara = fr.valor
+      .filter((x) => x.direccion === 1)
+      .map((x) => {
+        const r = q.franja(x.id);
+        if (!r.valido) throw new Error("sin franja");
+        const e = r.valor.estaciones.find((y) => y.tipo === "apoyo" && Math.abs(y.s - 0.2) < 1e-6)!;
+        return { t0: x.t0, t1: x.t1, e, v: Math.abs(q.combinar(e.cortantes, 1, f)[0]!), ancho: e.anchoCortante ?? e.anchoEnLosa };
+      })
+      .filter((x) => x.e);
+    const con = cara.filter((x) => x.t0 < 5.2 - 1e-6 && x.t1 > 4.8 + 1e-6);
+    expect(con.length).toBeGreaterThan(0);
+    // Con el pilar delante, el ancho del cortante es menor; lejos de los pilares, el de siempre
+    for (const x of con) expect(x.ancho).toBeLessThan(x.e.anchoEnLosa - 0.4 + 1e-6);
+    for (const x of cara) if (x.t0 > 1 && x.t1 < 4) expect(x.e.anchoCortante).toBeUndefined();
+    // Lo que queda es cortante de losa: del orden de q·L/2 (7,5 kN/m), no la reacción del pilar entre 1 m
+    for (const x of con) expect(x.v).toBeLessThan(2 * 3 * 2.5);
+    // Y el momento de la estación no cambia: es el de la losa en todo su ancho
+    expect(con[0]!.e.medios.every(Number.isFinite)).toBe(true);
+  });
+
   it("las posiciones salen de la geometría: esquinas, bordes e interior; y girar la planta 90° no cambia nada", () => {
     const comprobar = (f: ModeloFisico) => {
       const q = consultas(f);

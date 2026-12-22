@@ -13,7 +13,7 @@ import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { DATOS_ARMADO, textoPlaca, textoPunzonamiento, type ArmadoForjado, type ArmaduraPunzonamiento, type DatosArmado, type PlacaPunzonamiento } from "./armado.ts";
 import { proponerPunzonamiento } from "./armar/punzonamiento.ts";
 import { armadoPunzonamiento, comprobarPunzonamiento, flexion, type CasoPunzonamiento, type CaraPunzonamiento, type ComprobacionPunzonamiento, type FilaPunzonamiento } from "./comprobar/punzonamiento.ts";
-import { demandasPunzonamiento, type DemandaPunzonamiento, type DemandasPunzonamiento } from "./demandas/punzonamiento.ts";
+import { demandasPunzonamiento, type DemandaPunzonamiento, type DemandasPunzonamiento, type SinUnionPunzonamiento } from "./demandas/punzonamiento.ts";
 import { agotar, type Paso } from "./pasos.ts";
 
 /** La armadura de punzonamiento del proyecto: por pilar y por la planta de la losa. */
@@ -50,12 +50,12 @@ export interface PunzonamientoComprobado {
   /** Con armadura: los perímetros de cercos y hasta dónde llegan desde la cara del pilar, mm. */
   perimetros?: number;
   alcance?: number;
-  /** De la cara que manda: la posición, β, la demanda (kN; lo que la losa pasa al pilar), su combinación, el perímetro crítico eficaz y el canto útil (mm). */
+  /** De la cara que manda: la posición, β, la demanda (kN; lo que la losa y sus vigas planas pasan al pilar), su combinación, el perímetro crítico eficaz y el canto útil (mm). */
   posicion?: "interior" | "borde" | "esquina";
   cara?: CaraPunzonamiento;
   beta?: number;
   VEd?: number;
-  /** Como información: lo que en esa combinación le pasan las vigas planas, kN (no cuenta: es el cortante de la viga). */
+  /** Como información: lo que de esa demanda le pasan las vigas planas, kN. */
   porVigasPlanas?: number;
   comb?: string;
   u1?: number;
@@ -69,7 +69,7 @@ export interface PunzonamientoComprobado {
   /** Filas que fallan. */
   fallan: number;
   pendientes: { motivo: string }[];
-  /** Las vigas que le llegan, planas y no: lo que le pasan no cuenta. */
+  /** Las vigas planas que le llegan (lo que le pasan cuenta) y las de más canto que la losa (no cuenta). */
   vigasPlanas: string[];
   vigas: string[];
   filas?: FilaResumenPunzonamiento[];
@@ -79,7 +79,7 @@ export interface PunzonamientoComprobado {
   probados?: number;
 }
 
-/** Un pilar que atraviesa una losa sin unión por su huella: no se comprueba (`SinUnionPunzonamiento`). */
+/** Un pilar que atraviesa una losa sin unión con ella ni vigas planas: no se comprueba (`SinUnionPunzonamiento`). */
 export interface PunzonamientoSinUnion {
   pilar: string;
   planta: string;
@@ -92,7 +92,7 @@ export interface PunzonamientoSinUnion {
 
 export interface ComprobacionPunzonamientos {
   pilares: PunzonamientoComprobado[];
-  /** Los pilares que atraviesan una losa sin unión por su huella: no se comprueban. */
+  /** Los pilares que atraviesan una losa sin unión con ella ni vigas planas: no se comprueban. */
   sinUnion: PunzonamientoSinUnion[];
   resumen: { uniones: number; cumplen: number; noCumplen: number; conArmadura: number; sinArmadoLosa: number; pendientes: number; llamadas: number };
 }
@@ -170,6 +170,7 @@ export function* pasosPunzonamientos(q: Consultas, forjados: Record<string, Arma
   const conPlanas = new Set<string>();
   const cimentacion = new Set<string>();
   const sinEfecto: string[] = [];
+  const sinCarga: SinUnionPunzonamiento[] = [];
   for (const D of d.valor.demandas) {
     const base = { pilar: D.pilar, planta: D.planta, losa: D.losa, vigasPlanas: D.vigasPlanas, vigas: D.vigas };
     if (D.vigas.length) conVigas.add(D.pilar);
@@ -200,8 +201,16 @@ export function* pasosPunzonamientos(q: Consultas, forjados: Record<string, Arma
       if (p.motivo && !c.pendientes.length) c = { ...c, pendientes: [{ motivo: `sin propuesta: ${p.motivo}` }], cumple: false };
     } else c = comprobarPunzonamiento(D, armadoPunzonamiento(losa, suya, datos, placa));
     resumen.llamadas += c.llamadas;
-    // Sin combinaciones que carguen el pilar no hay nada que comprobar
-    if (!c.casos.length && !c.pendientes.length) continue;
+    // Sin combinaciones que carguen el pilar no hay nada que comprobar; si le llegan vigas de más canto que
+    // la losa, se dice (la huella toca la losa en un nudo de esquina y casi todo va por las vigas)
+    if (!c.casos.length && !c.pendientes.length) {
+      const x = D.areas.inferior ?? D.areas.superior;
+      if (D.vigas.length && x) {
+        const motivo = `la losa ${D.losa} no le pasa carga a ${D.pilar} por su huella, así que no hay punzonamiento que comprobar. Lo que le llega es el cortante de ${D.vigas.length === 1 ? "la viga" : "las vigas"} ${D.vigas.join(", ")}, de más canto que la losa, que se comprueba con ${D.vigas.length === 1 ? "ella" : "ellas"} (Vigas)`;
+        sinCarga.push({ pilar: D.pilar, planta: D.planta, losa: D.losa, espesor: D.espesor, reticular: D.reticular, ejes: D.ejes, area: x, vigas: D.vigas, motivo });
+      }
+      continue;
+    }
     const m = manda(c);
     const caso = c.casos.find((x) => x.cara === m?.cara) ?? c.casos[0];
     if (op.filas) extra = { ...extra, hipotesis: hipotesis(D, caso, armadura, datos, placa) };
@@ -239,14 +248,14 @@ export function* pasosPunzonamientos(q: Consultas, forjados: Record<string, Arma
     diagnosticos.push({
       codigo: "comprobacion/punzonamiento-con-vigas",
       severidad: "info",
-      mensaje: `A ${todos.length} de los pilares comprobados les llegan vigas${conPlanas.size ? ` (a ${conPlanas.size}, vigas planas)` : ""}: el punzonamiento se comprueba sólo con lo que la losa les pasa por su huella; lo que les llega por las vigas es el cortante de la viga, que se comprueba con ella. Los pilares a los que la losa no llega (van dentro del ancho de sus vigas) no tienen comprobación de punzonamiento: junto a ellos, el cortante de la losa se comprueba con sus franjas en la cara de las vigas.`,
+      mensaje: `A ${todos.length} de los pilares comprobados les llegan vigas${conPlanas.size ? ` (a ${conPlanas.size}, vigas planas)` : ""}: el punzonamiento se comprueba con todo lo que les pasan la losa y sus vigas planas (las del canto de la losa, que el perímetro crítico cruza), sin contar los cercos de esas vigas. Lo que les llega por las vigas de más canto que la losa es el cortante de la viga, que se comprueba con ella; un pilar metido en el ancho de esas vigas, al que la losa no llega, no tiene comprobación de punzonamiento.`,
       ids: todos,
     });
   }
   if (cimentacion.size)
     diagnosticos.push({ codigo: "comprobacion/punzonamiento-cimentacion", severidad: "info", mensaje: `En las losas de cimentación (${[...cimentacion].sort().join(", ")}) no se descuenta la reacción del terreno dentro del perímetro crítico: del lado de la seguridad.`, ids: [...cimentacion].sort() });
   const rec = datos?.recubrimiento ?? DATOS_ARMADO.recubrimiento;
-  const sinUnion: PunzonamientoSinUnion[] = d.valor.sinUnion.map((s) => {
+  const sinUnion: PunzonamientoSinUnion[] = [...d.valor.sinUnion, ...sinCarga].map((s) => {
     const losa = forjados?.[s.losa];
     const f = losa ? flexion(s, armadoPunzonamiento(losa, undefined, datos), "superior", s.area) : null;
     const dUtil = f && !("motivo" in f) && f.d > 0 ? f.d : Math.max(1000 * s.espesor - rec - 12, 0.5 * 1000 * s.espesor);
@@ -273,8 +282,8 @@ const dos = (x: number) => x.toFixed(2).replace(".", ",");
  */
 function hipotesis(D: DemandaPunzonamiento, caso: CasoPunzonamiento | undefined, cercos: ArmaduraPunzonamiento | undefined, datos: DatosArmado | undefined, placa?: PlacaPunzonamiento): string[] {
   const r: string[] = [];
-  const vigas = [...new Set([...D.vigas, ...D.vigasPlanas])].sort();
-  r.push(`Demanda: lo que la losa ${D.losa} pasa al pilar por su huella (la fuerza vertical y los dos momentos), en cada combinación de ELU; manda la de mayor β·VEd${caso ? ` (${caso.comb}: VEd = ${dos(caso.VEd)} kN)` : ""}.${vigas.length ? ` Lo que le llega por ${vigas.length === 1 ? "la viga" : "las vigas"} ${vigas.join(", ")} no cuenta: es su cortante, que se comprueba con ${vigas.length === 1 ? "ella" : "ellas"}.` : ""}`);
+  const lista = (v: readonly string[]) => `${v.length === 1 ? "la viga" : "las vigas"} ${v.join(", ")}`;
+  r.push(`Demanda: lo que la losa ${D.losa}${D.vigasPlanas.length ? ` y ${D.vigasPlanas.length === 1 ? "la viga plana" : "las vigas planas"} ${D.vigasPlanas.join(", ")} pasan` : " pasa"} al pilar (la fuerza vertical y los dos momentos), en cada combinación de ELU; manda la de mayor β·VEd${caso ? ` (${caso.comb}: VEd = ${dos(caso.VEd)} kN)` : ""}.${D.vigasPlanas.length ? ` Las vigas planas tienen el canto de la losa y el perímetro crítico las cruza: su carga cuenta, y sus cercos, no.` : ""}${D.vigas.length ? ` Lo que le llega por ${lista(D.vigas)}, de más canto que la losa, no cuenta: es su cortante, que se comprueba con ${D.vigas.length === 1 ? "ella" : "ellas"}.` : ""}`);
   if (!caso) return r;
   const area = caso.tramo === "inferior" ? (D.areas.inferior ?? D.areas.superior) : (D.areas.superior ?? D.areas.inferior);
   r.push(caso.cara === "superior" ? `La losa cuelga del pilar: tracciona la cara superior y el área cargada es la ${placa && area?.perfil ? "placa" : "sección"} del tramo de debajo${area ? ` (${area.seccion})` : ""}.` : `El pilar carga sobre la losa (apeado o en una losa de cimentación): tracciona la cara inferior y el área cargada es la ${placa && area?.perfil ? "placa" : "sección"} del tramo de encima${area ? ` (${area.seccion})` : ""}.`);
@@ -288,7 +297,7 @@ function hipotesis(D: DemandaPunzonamiento, caso: CasoPunzonamiento | undefined,
   r.push(`Posición: pilar ${nombre}. Una cara tiene el borde libre si el borde del forjado queda a menos de c∥/2 + π·d de ella (el perímetro que muere en el borde es más corto que el cerrado; CE A19 §6.4.2(4)).${caras ? ` Distancia de cada cara al borde: ${caras}.` : ""}${caso.posicion !== "interior" ? " El área se prolonga hasta el borde, como si el pilar estuviera enrasado." : ""}`);
   r.push(`Canto útil d = ${mm(caso.d)} mm: el canto de la losa (${mm(1000 * D.espesor)} mm) menos el recubrimiento (${mm(datos?.recubrimiento ?? DATOS_ARMADO.recubrimiento)} mm) y las barras de la cara ${caso.cara}, media de las dos direcciones (la Y por dentro de la X).`);
   r.push(`Perímetro crítico a 2·d = ${mm(2 * caso.d)} mm de la cara del pilar: u1 = ${mm(caso.u1)} mm${Math.abs(caso.u1Eficaz - caso.u1) > 1 ? `; sin lo que tapan los huecos a menos de 6·d o cae fuera del forjado, ${mm(caso.u1Eficaz)} mm (entra por β)` : ""}.`);
-  r.push(`β = ${dos(caso.beta)}, de la fórmula general (CE A19 §6.4.3) con los momentos que la losa pasa al pilar respecto al centro del área${caso.posicion === "interior" ? "" : `; en ${nombre === "de borde" ? "un pilar de borde" : "un pilar de esquina"}, u1/u1* más la excentricidad que no cubre`}.`);
+  r.push(`β = ${dos(caso.beta)}, de la fórmula general (CE A19 §6.4.3) con los momentos que ${D.vigasPlanas.length ? "la losa y sus vigas planas pasan" : "la losa pasa"} al pilar respecto al centro del área${caso.posicion === "interior" ? "" : `; en ${nombre === "de borde" ? "un pilar de borde" : "un pilar de esquina"}, u1/u1* más la excentricidad que no cubre`}.`);
   r.push(`Armadura de flexión que cuenta: la de la cara ${caso.cara}, media en el ancho del pilar más 3·d a cada lado (CE A19 §6.4.4(1)): ${mm(caso.as[0])} mm²/m según X y ${mm(caso.as[1])} mm²/m según Y${D.reticular ? " (la parrilla de los ábacos y los refuerzos de ábaco que pasan por el pilar)" : " (la base y los refuerzos que pasan por el pilar)"}, como una malla de cuantía √(ρx·ρy).`);
   if (D.reticular) r.push("En un reticular el perímetro crítico tiene que caber en el ábaco (y uout, si hace falta armadura). Los nervios a la salida del ábaco se comprueban en Losas.");
   if (D.cimentacion) r.push("En una losa de cimentación no se descuenta la reacción del terreno dentro del perímetro: del lado de la seguridad.");

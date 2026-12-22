@@ -1,8 +1,8 @@
 /**
- * Los modelos 01 y 02 tal como se calcularon en CYPECAD (entrega del 2026-12-21), que no son del todo
+ * Los modelos 01, 02 y 03 tal como se calcularon en CYPECAD (entrega del 2026-12-21), que no son del todo
  * los del encargo (`modelos.ts`). Lo que cambia, leído de sus listados y de sus DWG:
  *
- * - los dos: hormigón HA-30, y no HA-25;
+ * - los tres: hormigón HA-30, y no HA-25 (en el 03 no cambia nada más);
  * - 01: los ábacos (bordes en 1,733 / 3,773 / 8,213 / 10,253, por los nudos y los casetones del DWG) y
  *   la retícula de los nervios (0,233; 0,234);
  * - 02: todas las plantas de 3 m (la primera iba a 4); pilares con punto fijo en la cara de fuera (el
@@ -65,6 +65,7 @@ export const ENTREGADOS = {
   "01C": () => reticular("01c"),
   "02A": () => porticos(null),
   "02B": () => porticos(2),
+  "03": () => ha30(MODELOS["03"]!()),
 } as const;
 
 if (import.meta.main) {
@@ -73,7 +74,8 @@ if (import.meta.main) {
     mkdirSync(dir, { recursive: true });
     const p = f() as { nombre: string; modelo: ModeloFisico };
     // CYPECAD no aplica la imperfección global en hormigón (`decisiones-por-confirmar.md`)
-    (p.modelo as unknown as { acciones: Record<string, unknown> }).acciones.imperfeccion = { aplicar: false };
+    const m = p.modelo as unknown as { acciones?: Record<string, unknown> };
+    m.acciones = { ...(m.acciones ?? { segundoOrden: { amplificar: false } }), imperfeccion: { aplicar: false } };
     writeFileSync(join(dir, "proyecto.json"), JSON.stringify({ esquema: "concreta-fem/proyecto@1", ...p, nombre: `${p.nombre}, como se entregó (${v})` }, null, 2) + "\n");
   }
 }

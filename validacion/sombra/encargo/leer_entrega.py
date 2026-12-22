@@ -1,6 +1,6 @@
 """
-Los listados de texto de CYPECAD 2027 de los modelos 01 y 02 del encargo (`docs/fem3d/sombra-encargo.md`),
-de `ejemplos/sombra cypecad/entregas/<01A…02B>/*.txt` (UTF-16, fuera de git) a `.datos/cype-<variante>.json`:
+Los listados de texto de CYPECAD 2027 de los modelos 01, 02 y 03 del encargo (`docs/fem3d/sombra-encargo.md`),
+de `ejemplos/sombra cypecad/entregas/<01A…03>/*.txt` (UTF-16, fuera de git) a `.datos/cype-<variante>.json`:
 
 - `hipotesis`: esfuerzos de cada tramo de pilar por hipótesis (base y cabeza: N, Mx, My, Qx, Qy, T en
   ejes locales), también los de cada modo del sismo; `sumatorio`, los de cada planta por hipótesis;
@@ -10,7 +10,7 @@ de `ejemplos/sombra cypecad/entregas/<01A…02B>/*.txt` (UTF-16, fuera de git) a
 - `vigas`: por planta y tramo, lo que da el listado de armado (Mmín, Mmáx, Vmín, Vmáx, Tmín, Tmáx por
   tercios, área necesaria y real, y flechas), en persistentes y en sísmicas;
 - `punzonamiento`: por planta y pilar, cada tensión con su límite;
-- `nudos`: desplazamiento de cada nudo de losa por hipótesis (sólo 01A);
+- `nudos`: desplazamiento de cada nudo de losa por hipótesis (01A y 03);
 - `zapatas`: lados, canto y armado.
 
   .venv/Scripts/python.exe -I validacion/sombra/encargo/leer_entrega.py
@@ -230,7 +230,7 @@ def zapatas(ls):
 
 
 os.makedirs(os.path.join(AQUI, ".datos"), exist_ok=True)
-for v in ["01A", "01B", "01C", "02A", "02B"]:
+for v in ["01A", "01B", "01C", "02A", "02B", "03"]:
     d = {}
     ls = leer(v, "Esfuerzos y armados")
     if ls:

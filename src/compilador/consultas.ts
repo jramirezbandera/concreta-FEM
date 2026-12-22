@@ -1083,8 +1083,8 @@ export class Consultas {
   // ─── Punzonamiento (CO4) ────────────────────────────────────────────────────────────────────
 
   /**
-   * CO4: lo que el forjado pasa a un pilar en una planta (la losa por su huella y, aparte, las vigas
-   * planas), por caso base, respecto al nudo del pilar (`punzonamiento.ts`). `valor: null` si el pilar
+   * CO4: lo que el forjado pasa a un pilar en una planta (la losa por su huella y las vigas planas;
+   * de ellas, lo de las vigas, aparte), por caso base, respecto al nudo del pilar (`punzonamiento.ts`). `valor: null` si el pilar
    * no se une a ninguna losa en esa planta.
    */
   transmitidoPilar(pilar: string, planta: string): Respuesta<TransmitidoPilar | null> {
@@ -1098,7 +1098,7 @@ export class Consultas {
 
   /**
    * CO4: la losa que toca la huella de un pilar en una planta (sin calcular nada), o null: el pilar va
-   * dentro del ancho de sus vigas, o no hay losa. Sólo esos pilares tienen punzonamiento.
+   * dentro del ancho de sus vigas, o no hay losa.
    */
   losaEnHuella(pilar: string, planta: string): string | null {
     return losaEnHuella(this.mapeo, (this.punzC ??= new IndicePunzonamiento(this.modelo)), pilar, planta);
@@ -1106,7 +1106,7 @@ export class Consultas {
 
   /**
    * CO4: lo que el forjado pasa a un pilar en cada combinación (factores por caso lógico): la parte
-   * estática de [Fz, Mx, My] de la losa y de las vigas planas (6, kN y kN·m, sobre el pilar y respecto
+   * estática de [Fz, Mx, My] de la losa con las vigas planas y de las vigas planas solas (6, kN y kN·m, sobre el pilar y respecto
    * a su nudo, en ejes globales) y, con el sismo del programa, la amplitud de cada una (VS-o: sin
    * signo ni simultaneidad; quien comprueba toma el peor signo de cada una). null si no hay losa.
    */

@@ -27,7 +27,7 @@
  *    entrante del contorno, un borde oblicuo) tampoco cuenta, como si fuera un hueco; si es más de
  *    la mitad, pendiente. Como el módulo calcula su u1, la reducción entra por β (β·u1/u1,ef): vEd
  *    en u1 sale exacta, y en la cara del pilar (u0), del lado seguro.
- *  - **β, de la fórmula general** (§6.4.3) con los momentos que la losa pasa al pilar en cada
+ *  - **β, de la fórmula general** (§6.4.3) con los momentos que la losa y las vigas planas pasan al pilar en cada
  *    combinación, respecto al centro del área: interior, 1 + k·e·u1/W1 en cada dirección (sumadas);
  *    circular, 1 + 0,6·π·e/(D + 4d); borde, u1/u1* + k·e∥·u1/W1; esquina, u1/u1*. La excentricidad
  *    perpendicular a un borde hacia fuera (no la cubre u1/u1*) se suma como en un pilar interior. Con
@@ -51,6 +51,8 @@
  *    su presión, `../placas.ts`). Sin placa, pendiente. Con una cruceta de UPN, el modo del módulo que
  *    comprueba la placa sola: si no basta, pendiente, con el perímetro que hace falta (su reparto no lo
  *    comprueba nadie).
+ *
+ * Los cercos y la armadura de las vigas planas que cruzan el perímetro no se cuentan (del lado seguro).
  *
  * Lo que no se comprueba no sale nunca como «cumple»: va a `pendientes`.
  */
@@ -114,7 +116,7 @@ export interface CasoPunzonamiento {
   /** El β de la fórmula general (sin la reducción de los huecos) y el que se le da al módulo. */
   beta: number;
   betaModulo: number;
-  /** La demanda que manda (la de mayor β·VEd): VEd, kN; y, como información, lo que en esa combinación le pasan las vigas planas (no cuenta). */
+  /** La demanda que manda (la de mayor β·VEd): VEd, kN; y, como información, lo que de él le pasan las vigas planas. */
   VEd: number;
   vigasPlanas: number;
   comb: string;
