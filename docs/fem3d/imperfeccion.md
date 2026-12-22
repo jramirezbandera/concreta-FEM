@@ -136,5 +136,5 @@ Lo que se ve:
 - **Las fuerzas sobre los diafragmas** de 5.2(8) (H_i = θ·(N_b + N_a)/2 en un forjado, θ·N_a en la cubierta), para dimensionar el propio forjado como diafragma.
 - **La exención del acero** (CE A22 §5.3.2(4)B: sin imperfección si H_Ed ≥ 0,15·V_Ed) y la combinación de la imperfección en una dirección con el viento en la otra.
 - **Dibujar las fuerzas** de un caso de la imperfección en la app (hoy el caso se elige, pero no pinta nada).
-- **La sombra:** no sé si el CYPECAD del usuario aplica la imperfección global en hormigón (en lo leído de su memoria para SO no aparece). **Pendiente del usuario:** decirlo; si no la aplica, la comparación en sombra de los pilares (CO1) se hace con `aplicar: false` y, aparte, con ella.
+- **La sombra:** CYPECAD no aplica la imperfección global en hormigón (contestado el 2026-12-22: lo buscó el usuario, y el listado del ejemplo 11 no tiene ninguna hipótesis de imperfección). La comparación de los pilares se hace con `aplicar: false` y, aparte, con ella.
 - **Los bancos de Chrome**, y una referencia congelada con la imperfección (`-ig`).

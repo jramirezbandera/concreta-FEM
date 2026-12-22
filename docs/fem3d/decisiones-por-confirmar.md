@@ -1,6 +1,6 @@
 # Decisiones por confirmar (2026-12-22)
 
-Todas las decisiones que `CLAUDE.md` y los informes dejaban «por confirmar por el usuario», contrastadas con lo que el código hace hoy. Estado: **aceptadas todas por el usuario el 2026-12-22**, las de §2 como están y las cinco de §1, hechas el mismo día (`comprobaciones.md` §8.52). Queda el dato de §4.
+Todas las decisiones que `CLAUDE.md` y los informes dejaban «por confirmar por el usuario», contrastadas con lo que el código hace hoy. Estado: **aceptadas todas por el usuario el 2026-12-22**, las de §2 como están y las cinco de §1, hechas el mismo día (`comprobaciones.md` §8.52). El dato de §4, también contestado.
 
 - **§1:** las cinco en las que recomiendo cambiar algo.
 - **§2:** las que recomiendo confirmar como están.
@@ -142,6 +142,8 @@ El Anejo 1 da 0,04 g a Mediona y 0,05 g a Sant Joan de Mediona, que es el mismo 
 - **MU4-f:** cambiada al confirmar MU4-a…e (puntera y talón distintos).
 - **`CARA_COMUN` (C5-g):** las bandas salieron de la app y F3 resolvió la cara de cada pilar. Se queda en 0,5.
 
-## 4. Un dato que sólo tienes tú
+## 4. La imperfección global en CYPECAD (contestado el 2026-12-22)
 
-- **Tu CYPECAD, ¿aplica la imperfección global en hormigón?** Si no, la comparación de los pilares (CO7) se hace sin ella y, aparte, con ella.
+- **CYPECAD no aplica la imperfección global en hormigón.** Lo buscó el usuario, y su listado del ejemplo 11 lo confirma: las hipótesis son PP, CM, Qa, los ocho vientos y los dos sismos, sin ninguna de imperfección (apartado 1.6.2).
+- **Para CO7:** los pilares se comparan sin ella (`acciones.imperfeccion` con `aplicar: false`) y, aparte, con ella, para ver lo que añade. En el programa sigue activada por defecto: la pide el CE Anejo 19 §5.2.
+- **También para CO7:** ese listado lleva «Criterio de armado a aplicar por ductilidad: Ninguno» y sin efectos de 2.º orden. Para comparar un armado con sismo, el criterio de ductilidad tiene que ser el de la NCSE-02 en los dos (D1).
