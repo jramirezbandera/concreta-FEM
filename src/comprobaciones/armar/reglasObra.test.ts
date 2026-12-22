@@ -66,7 +66,8 @@ describe("CO1-e: continuidad en altura y agrupar", () => {
           }
         }),
       );
-      expect(ajustados).toBeGreaterThan(0);
+      // (en la vivienda, con la sección exacta de SM-1, los pilares salen con lo mínimo y no hay nada que ajustar)
+      if (nombre !== "vivienda") expect(ajustados).toBeGreaterThan(0);
       // Agrupar: ningún grupo deja dos armados que el mayor cubre por debajo del suyo
       const tramos = con.valor.pilares.flatMap((p) => p.tramos).filter((t) => t.origen === "propuesto" && t.armado);
       for (const a of tramos)

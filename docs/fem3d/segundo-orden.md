@@ -38,7 +38,7 @@ De la memoria de cálculo de CYPECAD (CYPE Ingenieros, «Consideración de Efect
 - **La sobrecarga** entra entera en P (no hay reducción automática de sobrecarga).
 - **Y la consecuencia para los pilares:** «sería suficientemente seguro tomar coeficientes de pandeo = 1, con lo cual se calculará siempre la excentricidad ficticia o adicional de segundo orden como barra aislada, más el efecto amplificador P-delta del método considerado». Por eso sus coeficientes de pandeo por defecto son β = 1.
 
-Lo que la memoria no dice y el usuario sí: **con el sismo, los desplazamientos van por la ductilidad μ** (como en el θ del art. 3.8). Se toma así (SO-d).
+Lo que la memoria no dice y el usuario sí: **con el sismo, los desplazamientos van por la ductilidad μ** (como en el θ del art. 3.8). Se toma así (SO-d). **Los listados del 2026-12-22 dicen que CYPECAD no lo hace:** con el sismo da el mismo factor de desplazamiento que con el viento (`sombra-encargo.md`, SM-3). Lo nuestro queda del lado seguro; por decidir por el usuario si se mantiene.
 
 **Los listados del ejemplo 11 no lo llevan:** los dos están calculados con «No se realiza análisis de los efectos de 2º orden», y su sección 5 (9 en el segundo) sale vacía. Para la sombra (§9, SO6) hace falta un listado con la opción activada y su informe de factores de amplificación.
 

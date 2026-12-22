@@ -28,9 +28,9 @@ describe("copias de Concreta", () => {
       expect(createHash("sha256").update(original, "utf8").digest("hex"), f.origen).toBe(f.sha256Origen);
       expect(original.includes(".ts'") || original.includes('.ts"')).toBe(false);
     }
-    // Los parches del script son los del manifiesto: sólo los de velocidad del módulo de zapatas (mismos bits)
+    // Los parches del script son los del manifiesto: los del módulo de zapatas y los γ opcionales de pilares y cortante (sin ellos, los mismos bits)
     expect(m.parches).toEqual(PARCHES.map(({ fichero, motivo }) => ({ fichero, motivo })));
-    expect([...new Set(m.parches.map((p) => p.fichero))]).toEqual(["src/lib/calculations/isolatedFooting.ts"]);
+    expect([...new Set(m.parches.map((p) => p.fichero))]).toEqual(["src/lib/calculations/isolatedFooting.ts", "src/data/defaults.ts", "src/lib/calculations/rcColumns.ts", "src/lib/calculations/rcBeams.ts"]);
     expect(m.sustituciones.map((s) => s.fichero)).toEqual(["src/lib/frame-core/sections.ts"]);
   });
 });

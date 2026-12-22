@@ -102,6 +102,10 @@ const SUSTITUCIONES: readonly { fichero: string; motivo: string; contenido: stri
 /** Importaciones que no son de Concreta y que este repositorio ya tiene. */
 const EXTERNAS = new Set(["vitest"]);
 
+const DE_GAMMAS = "  const fcd = mat.fcd;\n  const fyd = getFyd(fyk);\n  const pr: PRDiagram = { epsC2: mat.eps_c2, epsCu: mat.eps_cu, nExp: mat.n };\n";
+const A_GAMMAS =
+  "  const fcd = inp.gammaC ? (mat.fcd * GAMMA_C) / inp.gammaC : mat.fcd;\n  const fyd = inp.gammaS ? (getFyd(fyk) * GAMMA_S) / inp.gammaS : getFyd(fyk);\n  const pr: PRDiagram = { epsC2: mat.eps_c2, epsCu: mat.eps_cu, nExp: mat.n };\n";
+
 /** El texto de un parche, de `scripts/parches-concreta/` (código de varias líneas, mejor fuera de este fichero). */
 const parche = (nombre: string) => readFileSync(join(RAIZ, "scripts", "parches-concreta", nombre), "utf8");
 
@@ -113,12 +117,24 @@ const parche = (nombre: string) => readFileSync(join(RAIZ, "scripts", "parches-c
  *   tiempo de proponer las zapatas. La media altura del contorno y el coseno de cada punto sólo dependen de la
  *   geometría del pilar y de a, no de las cargas, y se repiten de una llamada a otra: se guardan
  *   (`puntosTramo`), con las mismas cuentas en el mismo orden, así que el módulo da los mismos bits.
+ * - **Los γ de los materiales (CO-e, SM-1, 2026-12-22):** el módulo de pilares y `calcRcShear` llevan 1,5 y 1,15
+ *   fijos. `gammaC` y `gammaS`, opcionales, los cambian (1,3 y 1,0 en la situación sísmica); sin ellos, los
+ *   mismos bits. Por subir a Concreta.
  */
 export const PARCHES: readonly { fichero: string; motivo: string; de: string; a: string; corrige?: true }[] = [
   { fichero: "src/lib/calculations/isolatedFooting.ts", motivo: "velocidad: los puntos de las esquinas del perímetro de punzonamiento, guardados (`puntosTramo`); mismos bits", de: parche("zapata-puntos.de.txt"), a: parche("zapata-puntos.a.txt") },
   { fichero: "src/lib/calculations/isolatedFooting.ts", motivo: "velocidad: `tramo` toma los puntos guardados y, si el bloque de presiones abarca el contorno en y, su suma; mismos bits", de: parche("zapata-tramo.de.txt"), a: parche("zapata-tramo.a.txt") },
   // A3-8 (auditoría 3): el único parche que cambia un resultado (`corrige`); por subir a Concreta
   { fichero: "src/lib/calculations/isolatedFooting.ts", motivo: "corrección: la cuantía del punzonamiento, √(ρx·ρy) y no la media de las dos (CE A19 §6.4.4(1)); con las dos parrillas iguales, mismos bits", de: parche("zapata-rho.de.txt"), a: parche("zapata-rho.a.txt"), corrige: true },
+  ...[
+    { fichero: "src/data/defaults.ts", de: "  circBarDiam?: number;\n}\n", a: "  circBarDiam?: number;\n  /** Coeficientes parciales de los materiales. Ausentes ⇒ 1,5 y 1,15; 1,3 y 1,0 en situación accidental (CE Anejo 19 tabla A19.2.1). */\n  gammaC?: number;\n  gammaS?: number;\n}\n" },
+    { fichero: "src/lib/calculations/rcColumns.ts", de: "import { getConcrete, getFyd, Es } from '../../data/materials.ts';\n", a: "import { getConcrete, getFyd, Es } from '../../data/materials.ts';\nimport { GAMMA_C, GAMMA_S } from '../../data/factors.ts';\n" },
+    { fichero: "src/lib/calculations/rcColumns.ts", de: `${DE_GAMMAS}\n  const cornerArea =`, a: `${A_GAMMAS}\n  const cornerArea =` },
+    { fichero: "src/lib/calculations/rcColumns.ts", de: `${DE_GAMMAS}\n  const R = D / 2;`, a: `${A_GAMMAS}\n  const R = D / 2;` },
+    { fichero: "src/lib/calculations/rcBeams.ts", de: "  sigmaCp?: number;\n}\n\nexport interface RcShearResult {", a: "  sigmaCp?: number;\n  /** γc del VRd,c. Ausente ⇒ 1,5. */\n  gammaC?: number;\n}\n\nexport interface RcShearResult {" },
+    { fichero: "src/lib/calculations/rcBeams.ts", de: "((0.18 / GAMMA_C) * k * Math.pow(100 * rhoL * p.fck, 1 / 3) * p.b * p.d)", a: "((0.18 / (p.gammaC ?? GAMMA_C)) * k * Math.pow(100 * rhoL * p.fck, 1 / 3) * p.b * p.d)" },
+    { fichero: "src/lib/calculations/rcBeams.ts", de: "((0.051 / GAMMA_C) * Math.pow(k, 1.5) * Math.sqrt(p.fck) * p.b * p.d)", a: "((0.051 / (p.gammaC ?? GAMMA_C)) * Math.pow(k, 1.5) * Math.sqrt(p.fck) * p.b * p.d)" },
+  ].map((x) => ({ ...x, motivo: "entrada opcional: los γ de los materiales (CO-e, SM-1), para la situación sísmica; sin ellos, los mismos bits" })),
 ];
 
 /** Una importación relativa: `from '…'`, `import('…')` o `import '…'`. */
@@ -266,8 +282,8 @@ function copiar(clon: string): void {
       "- **Un solo cambio, mecánico:** las importaciones relativas llevan la extensión `.ts`, que Node",
       "  exige. El manifiesto guarda el sha256 del original de cada fichero.",
       "- **Los parches** del manifiesto (`parches`), con su motivo: cambios mínimos que no cambian lo que",
-      "  calcula el módulo (los de velocidad, con los mismos bits), pensados para subirlos a Concreta. Su",
-      "  texto está en `scripts/parches-concreta/`.",
+      "  calcula el módulo (los de velocidad, con los mismos bits; los γ, entradas opcionales), pensados",
+      "  para subirlos a Concreta. Están en `scripts/copiar-concreta.ts` y `scripts/parches-concreta/`.",
       "- **No se editan a mano.** `manifiesto.json` lleva el origen y el sha256 de cada fichero, y",
       "  `src/comprobaciones/copias.test.ts` los comprueba. Para cambiar algo, se cambia el script.",
       "- **Lo único que no es de Concreta** son los ficheros de `sustituciones` del manifiesto, propios",

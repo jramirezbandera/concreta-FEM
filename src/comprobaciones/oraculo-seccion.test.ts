@@ -92,8 +92,8 @@ describe("CO, criterio 11: la sección frente a un integrador independiente", ()
     let n = 0;
     for (const c of casos.filter((x) => x.forma === "rectangular")) {
       for (const a of c.axiles.filter((x) => x.N < 1)) {
-        // En cada plano por separado y repartido entre los dos (la suma de 5.8.9 con a = 1)
-        for (const [fy, fz] of [[1, 0], [0, 1], [0.5, 0.5]] as const) {
+        // En cada plano por separado (los dos a la vez, en `oraculo-esviada.json`, SM-1)
+        for (const [fy, fz] of [[1, 0], [0, 1]] as const) {
           const r = comprobarTramo(tramo(c, [-a.N, 0, 0, 0, fy * a.MRdy!, fz * a.MRdz!]), armado(c));
           expect(r.pendientes).toEqual([]);
           const u = r.filas.find((f) => f.id === "flexotraccion")!.aprovechamiento;
@@ -104,6 +104,6 @@ describe("CO, criterio 11: la sección frente a un integrador independiente", ()
         }
       }
     }
-    expect(n).toBe(3 * (4 * 3 + 2));
+    expect(n).toBe(2 * (4 * 3 + 2));
   });
 });

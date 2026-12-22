@@ -19,11 +19,11 @@
  *
  * Unidades: mm, MPa, kN y kN·m.
  */
-import { COT_THETA_CORTANTE, GAMMA_C } from "../concreta/data/factors.ts";
-import { getConcrete, getFyd } from "../concreta/data/materials.ts";
+import { COT_THETA_CORTANTE } from "../concreta/data/factors.ts";
 import { getBarArea } from "../concreta/data/rebar.ts";
 import { detailingStatus, toStatus, type CheckRow } from "../concreta/lib/calculations/types.ts";
 import { dec } from "../concreta/lib/units/format.ts";
+import { resistencias, type Gammas } from "./gammas.ts";
 
 export interface SeccionTorsion {
   /** mm */
@@ -52,8 +52,8 @@ export interface TorsionRC {
 }
 
 /** Las propiedades a torsión de la sección; null si la pared eficaz no cabe (la sección es demasiado pequeña para su recubrimiento). */
-export function torsionRC(s: SeccionTorsion): TorsionRC | null {
-  const mat = getConcrete(s.fck);
+export function torsionRC(s: SeccionTorsion, g?: Gammas): TorsionRC | null {
+  const { fcd, fyd, fctd } = resistencias(s.fck, s.fyk, g);
   const A = s.b * s.h;
   const u = 2 * (s.b + s.h);
   const tef = Math.max(A / u, 2 * s.cPrima);
@@ -63,10 +63,9 @@ export function torsionRC(s: SeccionTorsion): TorsionRC | null {
   const cotTheta = COT_THETA_CORTANTE;
   const nu = 0.6 * (1 - s.fck / 250);
   // sen θ·cos θ = cot θ / (1 + cot² θ)
-  const TRdMax = (2 * nu * mat.fcd * Ak * tef * (cotTheta / (1 + cotTheta * cotTheta))) / 1e6;
-  const fctd = (0.7 * mat.fctm) / GAMMA_C;
+  const TRdMax = (2 * nu * fcd * Ak * tef * (cotTheta / (1 + cotTheta * cotTheta))) / 1e6;
   const TRdC = (2 * Ak * tef * fctd) / 1e6;
-  return { tef, Ak, uk, u, cotTheta, fyd: getFyd(s.fyk), TRdMax, TRdC };
+  return { tef, Ak, uk, u, cotTheta, fyd, TRdMax, TRdC };
 }
 
 /** Área de cerco por unidad de longitud que pide el torsor en cada rama exterior, mm²/mm. */

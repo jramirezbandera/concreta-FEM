@@ -19,7 +19,7 @@
     {
       "origen": "src/data/defaults.ts",
       "destino": "src/comprobaciones/concreta/data/defaults.ts",
-      "sha256": "a7847fd608319a9467d7481314ecd42dcd1dcfadd11a110e2b8ede81722de4c8",
+      "sha256": "80e101d9f1cecb7039087ca062c6ec33cc79d3517a5e848250005432ac5c245b",
       "sha256Origen": "281682e5c788a6809900399003b4607a9b3a3aaa7af1045228a58741d14b0c02"
     },
     {
@@ -121,7 +121,7 @@
     {
       "origen": "src/lib/calculations/rcBeams.ts",
       "destino": "src/comprobaciones/concreta/lib/calculations/rcBeams.ts",
-      "sha256": "bcff3422fc3273097e4d5ce6c87abc35370cb90b05b04079ff01452725509326",
+      "sha256": "50765a990c789323e1f9358d3686e14c0eabeeb522ed92718189bdb0483fda08",
       "sha256Origen": "30443365cae6351087c705b3ed99fe5189c9a8f20f57b995dbe1514902b21261"
     },
     {
@@ -139,7 +139,7 @@
     {
       "origen": "src/lib/calculations/rcColumns.ts",
       "destino": "src/comprobaciones/concreta/lib/calculations/rcColumns.ts",
-      "sha256": "111d5a2a88409fc307ec10a991db86309f9c24b95c21fb3830451d1fc7e11f15",
+      "sha256": "51142316f10058d9450f8aecd285be96cbcfa128f30b368841f281c310eaded1",
       "sha256Origen": "72bfc6bf9785fcd6b58023a54961786f0f4faffe62dd24a4c5e1debec1a1e612"
     },
     {
@@ -371,6 +371,34 @@
     {
       "fichero": "src/lib/calculations/isolatedFooting.ts",
       "motivo": "corrección: la cuantía del punzonamiento, √(ρx·ρy) y no la media de las dos (CE A19 §6.4.4(1)); con las dos parrillas iguales, mismos bits"
+    },
+    {
+      "fichero": "src/data/defaults.ts",
+      "motivo": "entrada opcional: los γ de los materiales (CO-e, SM-1), para la situación sísmica; sin ellos, los mismos bits"
+    },
+    {
+      "fichero": "src/lib/calculations/rcColumns.ts",
+      "motivo": "entrada opcional: los γ de los materiales (CO-e, SM-1), para la situación sísmica; sin ellos, los mismos bits"
+    },
+    {
+      "fichero": "src/lib/calculations/rcColumns.ts",
+      "motivo": "entrada opcional: los γ de los materiales (CO-e, SM-1), para la situación sísmica; sin ellos, los mismos bits"
+    },
+    {
+      "fichero": "src/lib/calculations/rcColumns.ts",
+      "motivo": "entrada opcional: los γ de los materiales (CO-e, SM-1), para la situación sísmica; sin ellos, los mismos bits"
+    },
+    {
+      "fichero": "src/lib/calculations/rcBeams.ts",
+      "motivo": "entrada opcional: los γ de los materiales (CO-e, SM-1), para la situación sísmica; sin ellos, los mismos bits"
+    },
+    {
+      "fichero": "src/lib/calculations/rcBeams.ts",
+      "motivo": "entrada opcional: los γ de los materiales (CO-e, SM-1), para la situación sísmica; sin ellos, los mismos bits"
+    },
+    {
+      "fichero": "src/lib/calculations/rcBeams.ts",
+      "motivo": "entrada opcional: los γ de los materiales (CO-e, SM-1), para la situación sísmica; sin ellos, los mismos bits"
     }
   ],
   "sustituciones": [

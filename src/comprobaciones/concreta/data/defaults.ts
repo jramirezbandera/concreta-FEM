@@ -123,6 +123,9 @@ export interface RCColumnInputs {
   /** Diámetro de las barras del anillo (mm) — circular. Campo dedicado (no se
    *  reutiliza cornerBarDiam, que es semántica rectangular). */
   circBarDiam?: number;
+  /** Coeficientes parciales de los materiales. Ausentes ⇒ 1,5 y 1,15; 1,3 y 1,0 en situación accidental (CE Anejo 19 tabla A19.2.1). */
+  gammaC?: number;
+  gammaS?: number;
 }
 
 export type BeamType = 'ss' | 'cantilever' | 'fp' | 'ff';

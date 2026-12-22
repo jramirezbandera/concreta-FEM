@@ -101,12 +101,16 @@ describe("F18: el torsor del pilar", () => {
     expect(Math.abs(fila(c, "torsion-cercos")!.aprovechamiento / (TEd / TRdS) - 1)).toBeLessThan(0.01);
     expect(fila(c, "torsion-separacion")!.aprovechamiento).toBeCloseTo(70 / (1400 / 8), 12);
     expect(fila(c, "torsion-barras")!.aprovechamiento).toBeCloseTo(200 / 350, 12);
-    // La longitudinal: la sección a N − F con el momento de la demanda (aquí, el mínimo), como la da el módulo
+    // La longitudinal: la sección a N − F con el momento de la demanda (aquí, el mínimo). Con la sección exacta
+    // (SM-1), entre lo del módulo en cada eje y su suma
     const F = (TEd * 1e6 * 2 * (700 - 2 * tef) * 2) / (2 * Ak) / 1000;
     expect(F).toBeGreaterThan(300);
     const entero = calcRCColumn({ title: "", b: 300, h: 400, cover: 30, cornerBarDiam: 20, nBarsX: 0, barDiamX: 20, nBarsY: 1, barDiamY: 20, stirrupDiam: 10, stirrupSpacing: 70, fck: 25, fyk: 500, Nd: 405, MEdy: 0, MEdz: 0, L: conPar(T).longitudLibre, beta: 1, sectionType: "rectangular", phiEf: 2 });
     const con = calcRCColumn({ title: "", b: 300, h: 400, cover: 30, cornerBarDiam: 20, nBarsX: 0, barDiamX: 20, nBarsY: 1, barDiamY: 20, stirrupDiam: 10, stirrupSpacing: 70, fck: 25, fyk: 500, Nd: 405 - F, MEdy: entero.MEd_tot_y, MEdz: entero.MEd_tot_z, L: 1e-6, beta: 1, sectionType: "rectangular", phiEf: 2 });
-    expect(Math.abs(fila(c, "torsion-longitudinal")!.aprovechamiento / con.biaxialUtil - 1)).toBeLessThan(2e-3);
+    const [uy, uz] = [con.MEd_tot_y / con.MRdy, con.MEd_tot_z / con.MRdz];
+    expect(fila(c, "torsion-longitudinal")!.aprovechamiento).toBeGreaterThan(Math.max(uy, uz) * (1 - 2e-3));
+    expect(fila(c, "torsion-longitudinal")!.aprovechamiento).toBeLessThan(uy + uz);
+    expect(fila(c, "torsion-longitudinal")!.aprovechamiento).toBeGreaterThan(fila(c, "biaxial-check")!.aprovechamiento);
     expect(con.biaxialUtil).toBeGreaterThan(entero.biaxialUtil);
   });
 
@@ -119,10 +123,11 @@ describe("F18: el torsor del pilar", () => {
       for (const [id, u] of antes) expect(ahora.get(id)!, `${id}, T = ${T}`).toBeGreaterThanOrEqual(u - 1e-9);
       antes = ahora;
     }
-    const p = proponerTramo(conPar(18));
+    // Con poca compresión: con 405 kN, la sección exacta (SM-1) aguanta la tracción del torsor con el armado mínimo
+    const p = proponerTramo(conPar(18, -20));
     expect(p.comprobacion!.cumple).toBe(true);
     expect(fila(p.comprobacion!, "torsion-cercos")).toBeDefined();
-    const s = proponerTramo(conPar(0)).armado!;
+    const s = proponerTramo(conPar(0, -20)).armado!;
     const cuantia = (x: ArmadoTramoPilar) => x.cercos.diametro ** 2 / x.cercos.separacion;
     expect(areaDe(p.armado!) > areaDe(s) || cuantia(p.armado!) > cuantia(s)).toBe(true);
   });

@@ -159,7 +159,7 @@ Lo que se proponía:
 - **CO-b, el alcance.** Recomendado: **hormigón** (pilares, vigas rectangulares, losas macizas y reticulares, losa de cimentación, punzonamiento y zapatas aisladas). Fuera, para después: acero (pilares, vigas y barras; Concreta tiene `steelBeams` y `steelColumns`), muros y pantallas (Concreta no tiene módulo), viguetas del unidireccional, encepados y zapatas combinadas o corridas.
 - **CO-c, comprobar y proponer.** Recomendado: **las dos cosas en cada tramo,** primero comprobar un armado dado y luego proponerlo de una tabla. La alternativa es una primera pasada sólo de comprobación.
 - **CO-d, las copias, sin tocar.** Recomendado: **por script, con manifiesto y parches mínimos listados** (§4.1), al commit `6fdc7e7`. La alternativa, adaptarlas libremente aquí, complica la integración. **Re-fijado el 2026-12-21 en `ab59423` (release 261209.0);** el detalle, en el «Estado» de `CLAUDE.md`.
-- **CO-e, γc y γs en la situación sísmica.** Recomendado: **1,5 y 1,15 en todas las situaciones al principio** (del lado seguro y sin parche). Los de la situación accidental (RES-13: 1,3 y 1,0), más adelante, como parche para subir a Concreta.
+- **CO-e, γc y γs en la situación sísmica.** Recomendado: **1,5 y 1,15 en todas las situaciones al principio** (del lado seguro y sin parche). Los de la situación accidental (RES-13: 1,3 y 1,0), más adelante, como parche para subir a Concreta. **Hecho en los pilares el 2026-12-22 (§8.53).**
 - **CO-f, la imperfección global.** Recomendado: **como casos N del programa, activada por defecto** (§4.5), antes de CO1, como pidió SO-g.
 - **CO-g, la longitud del pilar.** Recomendado: **la libre entre caras con β = 1** (la altura libre entre coacciones, que es donde están los esfuerzos). La alternativa, de cota a cota, es del lado seguro: un 10 % más de longitud y un 20 % más de excentricidad de segundo orden local.
 - **CO-h, la torsión de las vigas.** Recomendado: la de compatibilidad (con la rigidez ×0,1 de D4), **sin comprobar, con su valor y la condición de armadura mínima** (CE A19 §6.3.1(2)); la de equilibrio, **con una comprobación propia** (CE A19 §6.3, código nuevo con su oráculo a mano) al final de CO2. Hasta entonces, «pendiente».
@@ -1846,6 +1846,25 @@ El usuario aceptó la tanda entera de `decisiones-por-confirmar.md`: las decisio
 - **Un hueco que cae en la altura confinada sin llegar al arranque** no está en la figura 4.21: los cercos van en los bordes exteriores (sin los que caen dentro del hueco), el despiece lo avisa y la pantalla queda **pendiente**.
 - **En las referencias congeladas** sólo hay cuatro filas nuevas, en CO2: `fin/sismo-cercos` en los cuatro voladizos de 1,50 m del pórtico con sismo, con un solo soporte y 2h = 1,00 m (el hallazgo 1). Con el armado que ya tenían (cercos a 100 mm) cumplen; ningún armado ni ningún otro valor cambia.
 - **Fuera, apuntado por la auditoría:** la resistencia de los nudos, los anclajes y solapes con inversión de esfuerzos, las vigas planas, los forjados, los dinteles de acoplamiento, las reglas de μ = 3 y 4, y si un muro con empuje de tierras que rigidiza el edificio tiene que ir como pantalla.
+
+### 8.53 SM-1, los pilares con la sección exacta y los γ del sismo (2026-12-22)
+
+De la sombra con CYPECAD (`sombra-encargo.md`): con esfuerzos parecidos, los pilares con sismo salían aquí mucho más aprovechados. Decisión del usuario: cambiar las dos cosas. Resuelve CO-e para los pilares.
+
+**La flexión esviada, con la sección exacta** (`comprobar/flexionEsviada.ts`), en todas las situaciones. La fila `biaxial-check` pasa a ser |MEd| ≤ MRd(N) en la dirección del momento, con los mismos momentos totales del módulo (excentricidad mínima, imperfección y segundo orden local en los dos ejes). Antes era (MEdy/MRdy)ᵃ + (MEdz/MRdz)ᵃ ≤ 1, la fórmula aproximada de §5.8.9(4), que con axil bajo (a = 1) es una recta. La flexotracción y la armadura longitudinal del torsor van también con ella. Los pilares circulares ya eran exactos.
+
+- Las hipótesis son las del módulo (parábola-rectángulo, pivotes B y C). La superficie se tabula una vez por sección, armado y γ, y se interpola por dentro.
+- **Oráculo** (`validacion/co/oraculo_esviada.py`, fibras y búsqueda de la fibra neutra, 120 casos): entre −0,6 % y +0,01 %. En un solo eje, lo del módulo.
+
+**Los γ de la situación sísmica** (`comprobar/gammas.ts`): γc = 1,3 y γs = 1,0 en las combinaciones ELU-SIS y en todas las filas resistentes del pilar (axil, flexión, cortante, biela y torsión). Las filas lo dicen.
+
+- **De dónde salen:** la tabla A19.2.1 del Código Estructural da esos valores para la situación accidental, y la NCSE-02 §3.4 toma la hipótesis sísmica como accidental si la norma del material no dice otra cosa (RES-13). No se ha vuelto a leer en el BOE al hacerlo: su versión web no trae los anejos. Los del listado de CYPECAD son los mismos.
+- **Por parche opcional** (`gammaC`, `gammaS`) en las copias del módulo de pilares y de `calcRcShear`; sin ellos, los mismos bits. Por subir a Concreta.
+- **Sólo los pilares.** Vigas, losas, muros, zapatas y punzonamiento siguen con 1,5 y 1,15 también con el sismo, del lado seguro. Las combinaciones accidentales (ELU-ACC), también.
+
+**Lo que cambia** (`validacion/co/out_cambiosEsviada.txt`; referencia de CO1 regenerada a sabiendas): ningún tramo deja de cumplir. El acero longitudinal propuesto baja un 21 % en el edificio con sismo, un 30 % en el muy cargado con sismo y un 5 % en la vivienda, que no lleva sismo; en el de viento no cambia. Con el mismo armado, la flexión esviada baja a 0,60–0,97 de la de antes y el cortante con sismo, a 0,87.
+
+**Frente a CYPECAD (02A):** con su armado (los cercos de los extremos, a 100 mm) cumplen 59 de los 60 tramos; el otro, P8 en F4, pasa de 1 por menos de un 1 %. El aprovechamiento, 1,19 veces el suyo de mediana. Proponiendo, 0,87 veces su acero (antes, 1,30).
 
 ## 9. Fuera de esta fase
 

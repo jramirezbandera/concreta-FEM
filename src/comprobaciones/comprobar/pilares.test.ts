@@ -126,6 +126,7 @@ describe("CO1: comprobar un pilar con un armado dado", () => {
       const alcanzan = new Map<string, Set<string>>();
       const informativas = new Set<string>();
       let llamadas = 0;
+      let exactas: [number, number] = [0, 0];
       // Las tres secciones, con todas sus demandas (F21: antes, el centro sólo con la primera)
       for (const [nombre, lista] of [["base", t.base.demandas], ["centro", t.centro!.demandas], ["cabeza", t.cabeza.demandas]] as const)
         for (const dm of lista) {
@@ -140,6 +141,12 @@ describe("CO1: comprobar un pilar con un armado dado", () => {
           expect(r.valid).toBe(true);
           llamadas++;
           for (const f of r.checks) {
+            // La flexión esviada va con la sección exacta (SM-1): entre lo de cada eje y su suma
+            if (f.id === "biaxial-check") {
+              const [uy, uz] = [r.MEd_tot_y / r.MRdy, r.MEd_tot_z / r.MRdz];
+              exactas = [Math.max(exactas[0], uy, uz), Math.max(exactas[1], uy + uz)];
+              continue;
+            }
             // La zona densificada es de los extremos
             if (nombre === "centro" && f.id === "stirrup-densification") continue;
             // Las informativas del módulo (NaN, nunca fallan) no tienen máximo
@@ -161,12 +168,17 @@ describe("CO1: comprobar un pilar con un armado dado", () => {
       // Las del cortante y el torsor no son del módulo de pilares: van en sus pruebas
       const delModulo = tramo.filas.filter((f) => !/^(cortante|biela|torsion)-/.test(f.id));
       expect(tramo.filas.length).toBeGreaterThan(delModulo.length);
-      expect(new Set(delModulo.map((f) => f.id))).toEqual(new Set([...maximos.keys(), ...informativas]));
+      expect(new Set(delModulo.map((f) => f.id))).toEqual(new Set([...maximos.keys(), ...informativas, "biaxial-check"]));
       expect(new Set(delModulo.filter((f) => f.informativa).map((f) => f.id))).toEqual(informativas);
       expect([...informativas].sort()).toEqual(["cond-5.38a", "cond-5.38b"]);
       for (const f of delModulo) {
         if (f.informativa) {
           expect(f.aprovechamiento).toBe(0);
+          continue;
+        }
+        if (f.id === "biaxial-check") {
+          expect(f.aprovechamiento).toBeGreaterThan(exactas[0] * 0.999);
+          expect(f.aprovechamiento).toBeLessThan(exactas[1]);
           continue;
         }
         expect(f.aprovechamiento).toBe(maximos.get(f.id));
@@ -326,10 +338,11 @@ describe("CO1: comprobar un pilar con un armado dado", () => {
       const r = comprobarTramo(uno, ARMADO);
       expect(r.pendientes).toEqual([]);
       expect(r.llamadas).toBe(0);
-      const exacto = My / MRd(capasY, N) + Mz / MRd(capasZ, N);
+      const [uy, uz] = [My / MRd(capasY, N), Mz / MRd(capasZ, N)];
       const u = r.filas.find((f) => f.id === "flexotraccion")!.aprovechamiento;
-      expect(u).toBeGreaterThanOrEqual(exacto - 1e-9);
-      expect(u).toBeLessThan(exacto * 1.03);
+      // En un eje, el equilibrio; en los dos, la sección exacta (SM-1), entre el mayor y la suma
+      expect(u).toBeGreaterThanOrEqual(Math.max(uy, uz) - 1e-9);
+      expect(u).toBeLessThan(My && Mz ? uy + uz : (uy + uz) * 1.03);
       if (N > 0) expect(r.filas.find((f) => f.id === "traccion")!.aprovechamiento).toBeCloseTo(N / NtRd, 9);
       else expect(r.filas.some((f) => f.id === "traccion")).toBe(false);
       // Un pilar que sólo tracciona lleva también las reglas de armado del módulo

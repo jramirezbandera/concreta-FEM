@@ -13,6 +13,7 @@
 
 import { type RCColumnInputs } from '../../data/defaults.ts';
 import { getConcrete, getFyd, Es } from '../../data/materials.ts';
+import { GAMMA_C, GAMMA_S } from '../../data/factors.ts';
 import { getBarArea } from '../../data/rebar.ts';
 import { type CheckRow, toStatus, makeCheckQty, makeDetailingCheck } from './types.ts';
 import { dec } from '../units/format.ts';
@@ -362,8 +363,8 @@ function buildSectionModel(inp: RCColumnInputs): SectionModel | { error: string 
   if (nBarsX < 0 || nBarsY < 0) return { error: 'El número de barras intermedias no puede ser negativo' };
 
   const mat = getConcrete(fck);
-  const fcd = mat.fcd;
-  const fyd = getFyd(fyk);
+  const fcd = inp.gammaC ? (mat.fcd * GAMMA_C) / inp.gammaC : mat.fcd;
+  const fyd = inp.gammaS ? (getFyd(fyk) * GAMMA_S) / inp.gammaS : getFyd(fyk);
   const pr: PRDiagram = { epsC2: mat.eps_c2, epsCu: mat.eps_cu, nExp: mat.n };
 
   const cornerArea = getBarArea(cornerBarDiam);
@@ -1080,8 +1081,8 @@ function buildSectionModelCirc(inp: RCColumnInputs): CircSectionModel | { error:
   if (n < NBARS_MIN_CIRC) return { error: `Mínimo ${NBARS_MIN_CIRC} barras en sección circular (Anejo 19 §9.5.2)` };
 
   const mat = getConcrete(fck);
-  const fcd = mat.fcd;
-  const fyd = getFyd(fyk);
+  const fcd = inp.gammaC ? (mat.fcd * GAMMA_C) / inp.gammaC : mat.fcd;
+  const fyd = inp.gammaS ? (getFyd(fyk) * GAMMA_S) / inp.gammaS : getFyd(fyk);
   const pr: PRDiagram = { epsC2: mat.eps_c2, epsCu: mat.eps_cu, nExp: mat.n };
 
   const R = D / 2;

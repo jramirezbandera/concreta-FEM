@@ -32,13 +32,13 @@
  *
  * Unidades: mm, MPa, kN y kN·m.
  */
-import { COT_THETA_CORTANTE, GAMMA_C } from "../concreta/data/factors.ts";
-import { getConcrete, getFyd } from "../concreta/data/materials.ts";
+import { COT_THETA_CORTANTE } from "../concreta/data/factors.ts";
 import { getBarArea } from "../concreta/data/rebar.ts";
 import { detailingStatus, makeCheck, toStatus, type CheckRow } from "../concreta/lib/calculations/types.ts";
 import { dec } from "../concreta/lib/units/format.ts";
 import type { ArmadoPilar } from "../armado.ts";
 import type { GeometriaPilar } from "./entradaPilar.ts";
+import { resistencias, type Gammas } from "./gammas.ts";
 import { SEPARACION_BARRAS_TORSION, torsionRC, traccionTorsion, type TorsionRC } from "./torsion.ts";
 
 /** Torsor (kN·m) por debajo del cual no hay torsión: ruido del cálculo. */
@@ -71,13 +71,13 @@ export interface CortantePilar {
 }
 
 /** Las propiedades a torsión de la sección con ese armado; null si la pared eficaz no cabe. */
-export function torsionPilar(geo: GeometriaPilar, a: ArmadoPilar): TorsionRC | null {
+export function torsionPilar(geo: GeometriaPilar, a: ArmadoPilar, g?: Gammas): TorsionRC | null {
   const cPrima = a.recubrimiento + a.cercos.diametro + (a.anillo?.diametro ?? a.esquinas ?? 0) / 2;
-  if (geo.sectionType === "rectangular") return torsionRC({ b: geo.b, h: geo.h, fck: geo.fck, fyk: a.fyk, cPrima });
+  if (geo.sectionType === "rectangular") return torsionRC({ b: geo.b, h: geo.h, fck: geo.fck, fyk: a.fyk, cPrima }, g);
   const D = geo.D!;
   const tef = Math.max(D / 4, 2 * cPrima);
   if (!(tef < D / 2)) return null;
-  const mat = getConcrete(geo.fck);
+  const { fcd, fyd, fctd } = resistencias(geo.fck, a.fyk, g);
   const Dk = D - tef;
   const Ak = (Math.PI * Dk * Dk) / 4;
   const cotTheta = COT_THETA_CORTANTE;
@@ -88,9 +88,9 @@ export function torsionPilar(geo: GeometriaPilar, a: ArmadoPilar): TorsionRC | n
     uk: Math.PI * Dk,
     u: Math.PI * D,
     cotTheta,
-    fyd: getFyd(a.fyk),
-    TRdMax: (2 * nu * mat.fcd * Ak * tef * (cotTheta / (1 + cotTheta * cotTheta))) / 1e6,
-    TRdC: (2 * Ak * tef * ((0.7 * mat.fctm) / GAMMA_C)) / 1e6,
+    fyd,
+    TRdMax: (2 * nu * fcd * Ak * tef * (cotTheta / (1 + cotTheta * cotTheta))) / 1e6,
+    TRdC: (2 * Ak * tef * fctd) / 1e6,
   };
 }
 
@@ -115,14 +115,14 @@ export interface TorsorPilar {
  * Las filas del torsor `T` con el cortante de la misma demanda y el axil `N` (N > 0 tracciona), sin la
  * longitudinal; null si la pared eficaz no cabe en la sección (queda pendiente).
  */
-export function filasTorsorPilar(geo: GeometriaPilar, a: ArmadoPilar, T: number, N: number, cortantes: readonly CortantePilar[]): TorsorPilar | null {
-  const t = torsionPilar(geo, a);
+export function filasTorsorPilar(geo: GeometriaPilar, a: ArmadoPilar, T: number, N: number, cortantes: readonly CortantePilar[], g?: Gammas): TorsorPilar | null {
+  const t = torsionPilar(geo, a, g);
   if (!t) return null;
   const TEd = Math.abs(T);
   // El cortante de las dos direcciones, con la misma interacción que la fila `cortante-esviado` (CO1-c)
   const suma = (de: (c: CortantePilar) => number) => combinaCortantes(cortantes.filter((c) => c.V > 1e-6).map((c) => (de(c) > 0 ? c.V / de(c) : Infinity)));
   const Ac = geo.sectionType === "circular" ? (Math.PI * geo.D! * geo.D!) / 4 : geo.b * geo.h;
-  const fctd = (0.7 * getConcrete(geo.fck).fctm) / GAMMA_C;
+  const { fctd } = resistencias(geo.fck, a.fyk, g);
   const TRdC = t.TRdC * Math.sqrt(Math.max(0, 1 - Math.max(0, (N * 1000) / Ac) / fctd));
   const c = (TRdC > 0 ? TEd / TRdC : Infinity) + suma((x) => x.VRdc);
   const filas: CheckRow[] = [

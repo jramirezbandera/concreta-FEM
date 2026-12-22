@@ -24,6 +24,8 @@ export interface ConjuntoCombinaciones {
   etiquetas: string[];
   /** Factores de cada combinación, en el orden de los casos del modelo. */
   factores: Float64Array[];
+  /** La situación de cada una, si salen del generador. */
+  situaciones?: Situacion[];
 }
 
 export type Seleccion =
@@ -119,7 +121,7 @@ export function conjuntoCombinaciones(q: Consultas, seleccion: Seleccion): Respu
   if (!r.valor.length) return no("consulta/sin-combinaciones", `Las situaciones ${seleccion.situaciones.join(", ")} no dan ninguna combinación con estos casos.`);
   return {
     valido: true,
-    valor: { descripcion: seleccion.situaciones.join(", "), nombres: r.valor.map((c) => c.id), etiquetas: r.valor.map((c) => c.etiqueta), factores: r.valor.map((c) => c.factores) },
+    valor: { descripcion: seleccion.situaciones.join(", "), nombres: r.valor.map((c) => c.id), etiquetas: r.valor.map((c) => c.etiqueta), factores: r.valor.map((c) => c.factores), situaciones: r.valor.map((c) => c.situacion) },
     diagnosticos: r.diagnosticos,
   };
 }

@@ -171,6 +171,8 @@ export interface RcShearParams {
   hasStirrups: boolean; // política de viga: sin cercos → VRd = VRdc
   /** σcp = NEd/Ac (MPa, + compresión, − tracción). Default 0. */
   sigmaCp?: number;
+  /** γc del VRd,c. Ausente ⇒ 1,5. */
+  gammaC?: number;
 }
 
 export interface RcShearResult {
@@ -190,8 +192,8 @@ export function calcRcShear(p: RcShearParams): RcShearResult {
   const rhoL = Math.min(p.As / (p.b * p.d), 0.02);
   // (100·rho_l·fck)^(1/3) — el 100 es parte de la formula EC2 6.2.a
   // (fix auditoría #68; mismo fix que rcSlabs #38).
-  const VRdc1 = ((0.18 / GAMMA_C) * k * Math.pow(100 * rhoL * p.fck, 1 / 3) * p.b * p.d) / 1000;
-  const VRdc2 = ((0.051 / GAMMA_C) * Math.pow(k, 1.5) * Math.sqrt(p.fck) * p.b * p.d) / 1000;
+  const VRdc1 = ((0.18 / (p.gammaC ?? GAMMA_C)) * k * Math.pow(100 * rhoL * p.fck, 1 / 3) * p.b * p.d) / 1000;
+  const VRdc2 = ((0.051 / (p.gammaC ?? GAMMA_C)) * Math.pow(k, 1.5) * Math.sqrt(p.fck) * p.b * p.d) / 1000;
   const sigmaCpEff = Math.min(p.sigmaCp ?? 0, 0.2 * p.fcd);
   const VRdc = Math.max(Math.max(VRdc1, VRdc2) + (0.15 * sigmaCpEff * p.b * p.d) / 1000, 0);
 

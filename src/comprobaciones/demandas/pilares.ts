@@ -37,6 +37,8 @@ export interface Demanda {
   esfuerzos: number[];
   /** Con el sismo del programa: los signos pésimos de la combinación, no un estado simultáneo (VS-o). */
   pesimos?: true;
+  /** De la situación sísmica (ELU-SIS): los γ de los materiales son otros (`comprobar/gammas.ts`). */
+  sismica?: true;
   /** En una estación interior: dónde, m desde la cara de abajo del tramo flexible. */
   s?: number;
 }
@@ -112,13 +114,14 @@ export function demandasPilar(q: Consultas, id: string, situaciones: readonly Si
  * F22: las demandas de una pieza en sus estaciones interiores, entre `desde` y `hasta` (m a lo largo de
  * ella), en todas las combinaciones. `Demanda.s`, desde `desde`.
  */
-export function demandasInteriores(q: Consultas, id: string, desde: number, hasta: number, nombres: readonly string[], factores: readonly ArrayLike<number>[]): Demanda[] {
+export function demandasInteriores(q: Consultas, id: string, desde: number, hasta: number, nombres: readonly string[], factores: readonly ArrayLike<number>[], sismica: (k: number) => boolean = () => false): Demanda[] {
   const r: Demanda[] = [];
   factores.forEach((f, k) => {
+    const sis = sismica(k) ? { sismica: true as const } : {};
     const lineal = q.sup.esLineal(f);
     q.interiorPieza(id, desde, hasta, f, (s, p) => {
-      if (lineal) r.push({ comb: nombres[k]!, esfuerzos: Array.from(p.estatica), s: s - desde });
-      else for (const e of ternasPesimas(p)) r.push({ comb: nombres[k]!, esfuerzos: e, pesimos: true, s: s - desde });
+      if (lineal) r.push({ comb: nombres[k]!, esfuerzos: Array.from(p.estatica), ...sis, s: s - desde });
+      else for (const e of ternasPesimas(p)) r.push({ comb: nombres[k]!, esfuerzos: e, pesimos: true, ...sis, s: s - desde });
     });
   });
   return r;
@@ -141,11 +144,13 @@ function calcularDemandasPilar(q: Consultas, id: string, situaciones: readonly S
       ids: [id],
     });
   const { nombres, factores } = cj.valor;
+  const sismica = (k: number) => cj.valor.situaciones?.[k] === "ELU-SIS";
   const extremo = (porCaso: Float64Array, s: number): ExtremoDemandas => {
     const demandas: Demanda[] = [];
     factores.forEach((f, k) => {
-      if (q.sup.esLineal(f)) demandas.push({ comb: nombres[k]!, esfuerzos: Array.from(q.combinar(porCaso, 6, f)) });
-      else for (const e of ternasPesimas(q.sup.partir(porCaso, 6, f))) demandas.push({ comb: nombres[k]!, esfuerzos: e, pesimos: true });
+      const sis = sismica(k) ? { sismica: true as const } : {};
+      if (q.sup.esLineal(f)) demandas.push({ comb: nombres[k]!, esfuerzos: Array.from(q.combinar(porCaso, 6, f)), ...sis });
+      else for (const e of ternasPesimas(q.sup.partir(porCaso, 6, f))) demandas.push({ comb: nombres[k]!, esfuerzos: e, pesimos: true, ...sis });
     });
     return { s, demandas };
   };
@@ -168,7 +173,7 @@ function calcularDemandasPilar(q: Consultas, id: string, situaciones: readonly S
       cabeza: extremo(t.cabeza.esfuerzos, t.cabeza.s),
       centro: extremo(t.centro.esfuerzos, t.centro.s),
       // (con trozos se comprueban ellos)
-      ...(t.curvo && !t.trozos ? { interior: demandasInteriores(q, id, t.base.s, t.cabeza.s, nombres, factores) } : {}),
+      ...(t.curvo && !t.trozos ? { interior: demandasInteriores(q, id, t.base.s, t.cabeza.s, nombres, factores, sismica) } : {}),
       ...(t.partido ? { partido: true as const } : {}),
       ...(t.trozos
         ? {
@@ -183,7 +188,7 @@ function calcularDemandasPilar(q: Consultas, id: string, situaciones: readonly S
               base: extremo(x.base.esfuerzos, x.base.s),
               cabeza: extremo(x.cabeza.esfuerzos, x.cabeza.s),
               centro: extremo(x.centro.esfuerzos, x.centro.s),
-              ...(x.curvo ? { interior: demandasInteriores(q, id, x.base.s, x.cabeza.s, nombres, factores) } : {}),
+              ...(x.curvo ? { interior: demandasInteriores(q, id, x.base.s, x.cabeza.s, nombres, factores, sismica) } : {}),
               ...marcas,
             })),
           }
