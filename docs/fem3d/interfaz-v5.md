@@ -62,4 +62,4 @@ Valen para cualquier pantalla nueva o rehecha.
 ## 6. Estado
 
 - **V5-0, hecho:** `app/src/componentes/ficha.tsx` y `ficha.css`.
-- **V5-1, a medias:** el gestor de materiales, rehecho (pasan las pruebas de `gestores.test.tsx`; mirado en oscuro a 1680 × 1000 y a 1366 × 768). Falta el de secciones.
+- **V5-1, hecho:** los gestores de materiales y de secciones. Secciones: lista por forma con su miniatura y cuántos la usan, la sección acotada como en un plano, las medidas con su nombre y lo que son, y «Lo que usa el cálculo» con qué es cada valor. Pasan las pruebas de los gestores; mirados en oscuro a 1680 × 1000 y a 1366 × 768.

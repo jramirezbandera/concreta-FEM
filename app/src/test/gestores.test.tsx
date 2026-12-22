@@ -160,7 +160,7 @@ describe("GE: el gestor de secciones desde la barra", () => {
 
     fireEvent.click(within(barra()).getByRole("button", { name: "Secciones" }));
     dlg = screen.getByRole("dialog", { name: "Secciones" });
-    expect(within(dlg).getByText(/Se usa en 1 pilar/)).toBeTruthy();
+    expect(within(dlg).getByText(/la usa 1 pilar/)).toBeTruthy();
     fireEvent.change(within(dlg).getByRole("textbox", { name: "h de la sección, cm" }), { target: { value: "60" } });
     fireEvent.change(within(dlg).getByRole("textbox", { name: "id de la sección" }), { target: { value: "V30x60" } });
     fireEvent.click(within(dlg).getByRole("button", { name: "Aplicar a 1 pilar" }));

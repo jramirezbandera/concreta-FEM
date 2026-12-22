@@ -101,3 +101,7 @@
 .v5-ges-lado { display: flex; flex-direction: column; gap: 12px; }
 .v5-ges-nota { margin: 0; font-size: 11px; line-height: 1.5; color: var(--color-text-tertiary); }
 @media (max-width: 960px) { .v5-ges-cuerpo { grid-template-columns: minmax(0, 1fr); } }
+/* Un dibujo pequeño (la sección) dentro de la miniatura de la lista o de la cabecera */
+.v5-lista-mini .ges-mini { width: 24px; height: 24px; }
+.v5-cab-simbolo .ges-mini { width: 32px; height: 32px; }
+.v5-perfil { margin-top: -4px; }

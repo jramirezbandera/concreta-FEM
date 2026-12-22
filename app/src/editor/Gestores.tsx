@@ -41,7 +41,6 @@ import type { Objeto } from "../../../src/editor/referencias.ts";
 import { entradaAcero, entradaDeSeccion, entradasDeSerie, esSerieI, NOMBRE_SERIE, parecidoEnSerie, SERIES_ACERO, type SerieAcero, type SerieOtra } from "../../../src/secciones/catalogoAcero.ts";
 import { formaSeccion } from "../../../src/visor/solido.ts";
 import type { ModeloFisico } from "../../../src/compilador/fisico.ts";
-import { Ayuda } from "../componentes/Ayuda.tsx";
 import { useVisor } from "../contexto.ts";
 import { fmt, plural } from "../fmt.ts";
 import { Dialogo, DialogoBorrar } from "./Dialogos.tsx";
@@ -256,6 +255,34 @@ const sinId = (s: Seccion): DatosSeccion => {
   return d as DatosSeccion;
 };
 
+/** Cuántos objetos en total, para el verbo («la usa 1 pilar», «la usan 22 pilares»). */
+const usosTotal = (u: readonly { n: number }[]) => u.reduce((t, x) => t + x.n, 0);
+
+/** Los grupos de la lista de secciones, por su forma. */
+const GRUPOS_SECCION: readonly (readonly [string, readonly Seccion["forma"][]])[] = [
+  ["Rectangulares", ["rectangular"]],
+  ["Circulares", ["circular"]],
+  ["En T", ["T"]],
+  ["Perfiles de acero", ["I", "perfil"]],
+  ["Con propiedades dadas", ["general"]],
+];
+
+/** Lo que usa el cálculo de una sección, con qué es cada valor. */
+function filasSeccion(p: NonNullable<ReturnType<typeof propiedadesSeccion>>): FilaCalculada[] {
+  const b = p.barra;
+  const cortante = (v: number | undefined, eje: string): FilaCalculada => ({ simbolo: `Av${eje}`, que: v === undefined ? `cortante según ${eje}: no se cuenta` : `área a cortante según ${eje}`, valor: v === undefined ? "—" : `${cifras(v * POR_CM2)} cm²`, pista: QUE_ES[`Av${eje}`] });
+  return [
+    { simbolo: "A", que: "área", valor: `${cifras(b.A * POR_CM2)} cm²`, pista: QUE_ES.A },
+    { simbolo: "Iy", que: "flexión del canto, My", valor: `${cifras(b.Iy * POR_CM4)} cm⁴`, pista: QUE_ES.Iy },
+    { simbolo: "Iz", que: "flexión del ancho, Mz", valor: `${cifras(b.Iz * POR_CM4)} cm⁴`, pista: QUE_ES.Iz },
+    { simbolo: "J", que: "torsión", valor: `${cifras(b.J * POR_CM4)} cm⁴`, pista: QUE_ES.J },
+    cortante(b.Avy, "y"),
+    cortante(b.Avz, "z"),
+    { simbolo: "pp", que: "peso propio por metro", valor: `${cifras(p.peso, 3)} kN/m`, pista: QUE_ES.peso },
+    { simbolo: "E", que: "del material", valor: `${fmt(b.E / 1000, 0)} MPa`, pista: QUE_ES.E },
+  ];
+}
+
 function GestorSecciones({ pedido }: { pedido: PedidoGestor }) {
   const { proyecto, pedirTabla } = useVisor();
   const ed = proyecto.edicion!;
@@ -391,16 +418,20 @@ function GestorSecciones({ pedido }: { pedido: PedidoGestor }) {
           </>
         }
       >
-        <Lista
+        <ListaGrupos
           titulo="secciones"
-          nueva={elegida === null}
-          onNueva={() => antes(() => (setAviso(null), ir(null)))}
-          elementos={m.secciones.map((s) => ({ id: s.id, texto: describirSeccion(sinId(s)).replace(` · ${s.material}`, ""), detalle: s.material, n: usosDe(m, s.id).reduce((t, u) => t + u.n, 0) }))}
+          nueva={{ texto: "Nueva sección", activa: elegida === null, onClick: () => antes(() => (setAviso(null), ir(null))) }}
+          grupos={GRUPOS_SECCION.map(([titulo, formas]) => ({
+            titulo,
+            elementos: m.secciones
+              .filter((x) => formas.includes(x.forma))
+              .map((x) => ({ id: x.id, texto: `${describirSeccion(sinId(x)).replace(` · ${x.material}`, "")} · ${x.material}`, n: usosDe(m, x.id).reduce((t, u) => t + u.n, 0), mini: <DibujoSeccion datos={sinId(x)} mini /> })),
+          }))}
           elegida={elegida}
           onElegir={(id) => antes(() => (setAviso(null), ir(id)))}
         />
         <div
-          className="ges-ficha"
+          className="v5-ges"
           onKeyDown={(e) => {
             if (e.key === "Enter" && e.target instanceof HTMLInputElement) (actual ? (cambiada ? aplicar() : undefined) : crear());
           }}
@@ -412,6 +443,12 @@ function GestorSecciones({ pedido }: { pedido: PedidoGestor }) {
               {aviso}
             </p>
           )}
+          <CabeceraFicha
+            simbolo={<DibujoSeccion datos={datos} mini />}
+            tipo={actual ? "Sección" : "Sección nueva"}
+            id={form.id.trim() || (actual ? actual.id : propuesto || "—")}
+            linea={`${TIPOS.find((t) => t.forma === form.forma)?.nombre ?? form.forma}${form.material ? ` · ${form.material}` : ""} · ${actual ? (usos.length ? `la ${usosTotal(usos) === 1 ? "usa" : "usan"} ${textoUsos(usos)}` : "sin usar") : "se crea al pulsar «Crear»"}`}
+          />
           {!actual && (
             <Grupo rol="radiogroup" etiqueta="Tipo de sección" className="ges-tipos">
               {TIPOS.map((t) => (
@@ -423,52 +460,25 @@ function GestorSecciones({ pedido }: { pedido: PedidoGestor }) {
               ))}
             </Grupo>
           )}
-          <div className="ges-cuerpo">
-            <div className="ges-datos">
-              {/* D-19: la misma cabecera de ficha en todos los gestores: el id y, debajo, lo que es */}
-              <p className="ges-cab">
-                <span>{actual ? actual.id : "Nueva sección"}</span>
-                <small>{TIPOS.find((t) => t.forma === form.forma)?.nombre ?? form.forma}</small>
-              </p>
-              <label className="campo">
-                <span>
-                  <Ayuda texto="El nombre con que la eligen pilares y vigas. Vacío, el propuesto, que dice su forma y sus medidas (P30x30, V30x50).">id</Ayuda>
-                </span>
-                <input value={form.id} placeholder={propuesto} aria-label="id de la sección" onChange={(e) => setForm({ ...form, id: e.target.value })} />
-                {!actual && igual && <p>{`Ya hay una igual: se usará ${igual.id}.`}</p>}
-              </label>
-              <CamposSeccion form={form} errores={errores} setForm={setForm} />
-              <label className="campo">
-                <span>
-                  <Ayuda texto="Da E, G y γ: la rigidez y el peso propio de la sección. Un típico que aún no está en el proyecto se añade con la sección.">Material</Ayuda>
-                </span>
-                <select className="sel" value={form.material} aria-label="Material de la sección" data-error={!!errores.material} onChange={(e) => setForm({ ...form, material: e.target.value })}>
-                  {!form.material && <option value="">(ninguno)</option>}
-                  <OpcionesMaterial m={m} />
-                </select>
-                <p>{m.materiales.some((x) => x.id === form.material) ? "" : form.material ? "Típico: se añade al proyecto con la sección." : ""}</p>
-              </label>
-            </div>
-            <div className="ges-ver">
+          <div className="v5-ges-cuerpo">
+            <div className="v5-ges-escrito">
               <DibujoSeccion datos={datos} />
-              <Propiedades
-                filas={
-                  props
-                    ? [
-                        ["A", `${cifras(props.barra.A * POR_CM2)} cm²`],
-                        ["Iy", `${cifras(props.barra.Iy * POR_CM4)} cm⁴`],
-                        ["Iz", `${cifras(props.barra.Iz * POR_CM4)} cm⁴`],
-                        ["J", `${cifras(props.barra.J * POR_CM4)} cm⁴`],
-                        ["Avy", props.barra.Avy === undefined ? "—" : `${cifras(props.barra.Avy * POR_CM2)} cm²`],
-                        ["Avz", props.barra.Avz === undefined ? "—" : `${cifras(props.barra.Avz * POR_CM2)} cm²`],
-                        ["peso", `${cifras(props.peso, 3)} kN/m`],
-                        ["E", `${fmt(props.barra.E / 1000, 0)} MPa`],
-                      ]
-                    : []
-                }
-                nota={props ? "Las que usa el cálculo, con las áreas de cortante de la sección." : "Complete los datos para ver sus propiedades."}
-              />
-              {actual && <p className="ges-usos">{usos.length ? `Se usa en ${textoUsos(usos)}: cambiarla los cambia a todos. Para variar sólo algunos, «Duplicar».` : "No la usa ningún objeto."}</p>}
+              <CamposSeccion form={form} errores={errores} setForm={setForm} />
+              <div className="v5-campos">
+                <Campo nombre="Material" ancho="medio" obligatorio error={errores.material} ayuda={m.materiales.some((x) => x.id === form.material) || !form.material ? "Da E, G y el peso propio." : "Típico: se añade al proyecto con la sección."}>
+                  <select className="sel" value={form.material} aria-label="Material de la sección" data-error={!!errores.material} onChange={(e) => setForm({ ...form, material: e.target.value })}>
+                    {!form.material && <option value="">(ninguno)</option>}
+                    <OpcionesMaterial m={m} />
+                  </select>
+                </Campo>
+                <Campo nombre="Nombre" ancho="medio" ayuda={!actual && igual ? `Ya hay una igual: se usará ${igual.id}.` : "Vacío, el propuesto: su forma y sus medidas."}>
+                  <Entrada etiqueta="id de la sección" valor={form.id} onCambio={(v) => setForm({ ...form, id: v })} placeholder={propuesto} />
+                </Campo>
+              </div>
+              {actual && cambiada && usos.length > 0 && <AvisoUsos cuantos={textoUsos(usos)} consejo="Para cambiar sólo algunos, «Duplicar» y asigne la copia a los que quiera." />}
+            </div>
+            <div className="v5-ges-lado">
+              <BloqueCalculado titulo="Lo que usa el cálculo" filas={props ? filasSeccion(props) : []} nota={props ? (form.forma === "general" ? "Las escritas, tal cual." : "Salen de las medidas y del material. Para escribirlas a mano, una sección «General».") : undefined} />
             </div>
           </div>
           {error && (
@@ -494,17 +504,22 @@ function GestorSecciones({ pedido }: { pedido: PedidoGestor }) {
   );
 }
 
+/** El nombre de cada medida y lo que es, para los campos de la ficha. */
+const MEDIDAS: Record<string, readonly [string, string]> = {
+  b: ["Ancho", "Según el eje y local; con giro 0, según X."],
+  h: ["Canto", "Según el eje z local: el de la flexión My."],
+  D: ["Diámetro", "El exterior de la sección."],
+  bf: ["Ancho del ala", "La capa de compresión que colabora."],
+  hf: ["Espesor del ala", "Menor que el canto."],
+  bw: ["Ancho del alma", "No mayor que el ala."],
+};
+
 function CamposSeccion({ form, errores, setForm }: { form: FormSeccion; errores: Record<string, string>; setForm: (f: FormSeccion) => void }) {
   const poner = (k: string, v: string) => setForm({ ...form, campos: { ...form.campos, [k]: v } });
-  const campo = (k: string, unidad: string, ayuda: string) => (
-    <label key={k} className="campo">
-      <span>
-        <Ayuda texto={ayuda}>{k}</Ayuda>
-        <small>{unidad}</small>
-      </span>
-      <input value={form.campos[k] ?? ""} inputMode="decimal" aria-label={`${k} de la sección, ${unidad}`} data-error={!!errores[k]} aria-invalid={!!errores[k]} onChange={(e) => poner(k, e.target.value)} />
-      {errores[k] && <p className="error">{errores[k]}</p>}
-    </label>
+  const campo = (k: string, unidad: string, nombre: string, ayuda: string, ancho?: "medio") => (
+    <Campo key={k} nombre={nombre} simbolo={k} unidad={unidad} ayuda={ayuda} error={errores[k]} ancho={ancho}>
+      <Entrada etiqueta={`${k} de la sección, ${unidad}`} valor={form.campos[k] ?? ""} onCambio={(v) => poner(k, v)} error={!!errores[k]} />
+    </Campo>
   );
   if (form.forma === "I") {
     const serie = form.campos.serie as SerieAcero | "";
@@ -513,9 +528,8 @@ function CamposSeccion({ form, errores, setForm }: { form: FormSeccion; errores:
     // Al cambiar de serie, el perfil más parecido al que había (por su inercia)
     const alCambiar = (s: SerieAcero) => (p ? parecidoEnSerie(s, p.Iy) : entradasDeSerie(s)[0])?.tamano ?? "";
     return (
-      <>
-        <label className="campo">
-          <span>Serie</span>
+      <div className="v5-campos">
+        <Campo nombre="Serie" ancho="medio" ayuda="Del catálogo de perfiles laminados y tubos.">
           <select className="sel" value={serie} aria-label="Serie del perfil" onChange={(e) => setForm({ ...form, campos: { serie: e.target.value, tamano: alCambiar(e.target.value as SerieAcero) } })}>
             {!serie && <option value="">{form.perfilBase ? "(fuera del catálogo)" : "(elija)"}</option>}
             {SERIES_ACERO.map((s) => (
@@ -524,10 +538,9 @@ function CamposSeccion({ form, errores, setForm }: { form: FormSeccion; errores:
               </option>
             ))}
           </select>
-        </label>
+        </Campo>
         {serie && (
-          <label className="campo">
-            <span>Tamaño</span>
+          <Campo nombre="Tamaño" ancho="medio" error={errores.tamano} ayuda="Al cambiar de serie, el de inercia más parecida.">
             <select className="sel" value={form.campos.tamano ?? ""} aria-label="Tamaño del perfil" data-error={!!errores.tamano} onChange={(e) => poner("tamano", e.target.value)}>
               {tamanos.map((t) => (
                 <option key={t.tamano} value={t.tamano}>
@@ -535,22 +548,22 @@ function CamposSeccion({ form, errores, setForm }: { form: FormSeccion; errores:
                 </option>
               ))}
             </select>
-          </label>
+          </Campo>
         )}
         {p && (
-          <p className="ges-perfil mono">
-            h {fmt(p.h, 0)} · b {fmt(p.b, 0)} · tf {fmt(p.tf, 1)} · tw {fmt(p.tw, 1)} mm
-            <br />A {fmt(p.A, 2)} cm²
-            <br />Iy {fmt(p.Iy, 0)} · Iz {fmt(p.Iz, 1)} · It {fmt(p.It, 2)} cm⁴
-            <br />
-            <span className="text-text-tertiary">{serie && !esSerieI(serie) ? (serie === "L" ? "Angular de lados iguales: Iy = Iz, los de los ejes paralelos a sus lados." : serie === "UPN" ? "Del catálogo de Concreta." : serie === "2UPN" ? "Dos UPN soldados por las alas, en cajón." : "EN 10219, conformado en frío.") : "ArcelorMittal, del catálogo de Concreta."}</span>
+          <p className="v5-ges-nota v5-perfil">
+            <span className="mono">
+              h {fmt(p.h, 0)} · b {fmt(p.b, 0)} · tf {fmt(p.tf, 1)} · tw {fmt(p.tw, 1)} mm
+            </span>{" "}
+            {serie && !esSerieI(serie) ? (serie === "L" ? "Angular de lados iguales: Iy = Iz, los de los ejes paralelos a sus lados." : serie === "UPN" ? "Del catálogo de Concreta." : serie === "2UPN" ? "Dos UPN soldados por las alas, en cajón." : "EN 10219, conformado en frío.") : "ArcelorMittal, del catálogo de Concreta."}
           </p>
         )}
-      </>
+      </div>
     );
   }
-  if (form.forma === "general") return <>{GENERAL.map(([k, u, a]) => campo(k, u, a))}</>;
-  return <>{(CM[form.forma] ?? []).map(([k, a]) => campo(k, "cm", a))}</>;
+  if (form.forma === "general") return <div className="v5-campos">{GENERAL.map(([k, u, a]) => campo(k, u, a.split(";")[0]!.replace(/^./, (c) => c.toUpperCase()), a.includes(";") ? a.slice(a.indexOf(";") + 1).trim().replace(/^./, (c) => c.toUpperCase()) + "." : "", "medio"))}</div>;
+  const ks = (CM[form.forma] ?? []).map(([k]) => k);
+  return <div className="v5-campos">{ks.map((k) => campo(k, "cm", MEDIDAS[k]![0], MEDIDAS[k]![1], ks.length > 1 ? "medio" : undefined))}</div>;
 }
 
 function OpcionesMaterial({ m }: { m: ModeloFisico }) {
@@ -632,13 +645,18 @@ function DibujoSeccion({ datos, mini = false }: { datos: DatosSeccion | null; mi
             <text x={forma.w / 2 + t * 0.3} y={-pad * 0.62} fontSize={t}>
               z
             </text>
-            <text x={forma.w / 2} y={forma.h + pad * 0.85} fontSize={t} textAnchor="middle">
+            {/* Las cotas, con su línea y sus marcas, como en un plano */}
+            <path d={`M0 ${forma.h + pad * 0.22}H${forma.w}M${-t * 0.25} ${forma.h + pad * 0.22 + t * 0.25}l${t * 0.5} ${-t * 0.5}M${forma.w - t * 0.25} ${forma.h + pad * 0.22 + t * 0.25}l${t * 0.5} ${-t * 0.5}`} className="ges-cota" />
+            <text x={forma.w / 2} y={forma.h + pad * 0.62} fontSize={t} textAnchor="middle">
               {forma.cotas[0]}
             </text>
             {forma.cotas[1] && (
-              <text x={-pad * 0.4} y={forma.h / 2} fontSize={t} textAnchor="middle" transform={`rotate(-90 ${-pad * 0.4} ${forma.h / 2})`}>
-                {forma.cotas[1]}
-              </text>
+              <>
+                <path d={`M${-pad * 0.22} 0V${forma.h}M${-pad * 0.22 - t * 0.25} ${t * 0.25}l${t * 0.5} ${-t * 0.5}M${-pad * 0.22 - t * 0.25} ${forma.h + t * 0.25}l${t * 0.5} ${-t * 0.5}`} className="ges-cota" />
+                <text x={-pad * 0.5} y={forma.h / 2} fontSize={t} textAnchor="middle" transform={`rotate(-90 ${-pad * 0.5} ${forma.h / 2})`}>
+                  {forma.cotas[1]}
+                </text>
+              </>
             )}
           </>
         )}
@@ -1027,7 +1045,7 @@ function GestorMateriales({ pedido }: { pedido: PedidoGestor }) {
             simbolo={<span className="v5-lista-mini">{MINI_MATERIAL[form.tipo]}</span>}
             tipo={actual ? "Material" : "Material nuevo"}
             id={form.id.trim() || propuesto}
-            linea={actual ? (usos.length ? `Lo usan ${textoUsos(usos)}.` : "No lo usa ningún objeto.") : `${NOMBRE_TIPO[form.tipo]}: se crea al pulsar «Crear».`}
+            linea={actual ? (usos.length ? `Lo ${usosTotal(usos) === 1 ? "usa" : "usan"} ${textoUsos(usos)}.` : "No lo usa ningún objeto.") : `${NOMBRE_TIPO[form.tipo]}: se crea al pulsar «Crear».`}
           >
             <Grupo rol="radiogroup" etiqueta="Tipo de material" className="seg">
               {(["hormigon", "acero", "general"] as const).map((t) => (
