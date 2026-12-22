@@ -15,8 +15,8 @@ export interface CampoArmado {
   /** La ruta del valor en el armado de la pieza («caraB.n», «base.x-inf.diametro»). */
   ruta: string;
   etiqueta: string;
-  /** Un número de barras, un diámetro (mm, de la serie), una medida en mm o, en una zapata, en m. */
-  clase: "n" | "diametro" | "mm" | "m";
+  /** Un sí o un no (vacío, automático), un número de barras, un diámetro (mm, de la serie), una medida en mm o, en una zapata, en m. */
+  clase: "n" | "diametro" | "mm" | "m" | "siNo";
   /** Puede quedar vacío aunque su grupo esté. */
   opcional?: boolean;
   /** Lo que vale vacío (las ramas de un cerco: 2): se enseña en gris en el campo. */
@@ -32,6 +32,8 @@ export interface GrupoArmado {
   campos: CampoArmado[];
   /** Un elemento de una lista de la losa (un refuerzo o una zona de cercos): cuál, para elegirlo en la planta y quitarlo. */
   elemento?: { lista: "refuerzos" | "cercos"; indice: number };
+  /** Cuándo conviene cambiarlo, para el tooltip de su título. */
+  ayuda?: string;
   /** Lo que no se edita de él: el largo de sus barras por el ancho que cubre («2,40 × 1,44 m»). */
   nota?: string;
 }
@@ -46,6 +48,9 @@ export function elementoDeId(id: string): { losa: string; lista: "refuerzos" | "
 }
 
 export const DIAMETROS_BARRA = [6, 8, 10, 12, 16, 20, 25, 32] as const;
+
+/** D1: cuándo forzar el sí o el no de un muro. */
+export const AYUDA_PANTALLA = "Sí: espesor, mallas y cercos de borde de la NCSE-02. Fuércelo en un sótano corto que se lleve mucho sismo.";
 
 const barras = (ruta: string, titulo: string, opcional = false, n = "barras"): GrupoArmado => ({
   titulo,
@@ -190,6 +195,15 @@ export function gruposArmado(p: ArmadoParte): GrupoArmado[] {
       barrasMuro("horizontal.izquierda", "Horizontal, cara izquierda"),
       barrasMuro("horizontal.derecha", "Horizontal, cara derecha"),
       { titulo: "Pandeo", ruta: "", campos: [{ ruta: "beta", etiqueta: "β", clase: "m", opcional: true, defecto: "1" }] },
+      ...(p.pantalla || p.armado?.pantalla !== undefined
+        ? [{
+            titulo: "Pantalla frente al sismo",
+            ruta: "",
+            campos: [{ ruta: "pantalla", etiqueta: "", clase: "siNo" as const, opcional: true, ...(p.pantalla ? { defecto: p.pantalla.automatica ? "sí" : "no" } : {}) }],
+            nota: p.pantalla ? p.pantalla.motivo : "Con el sismo de esta obra no se piden las reglas de las pantallas.",
+            ayuda: AYUDA_PANTALLA,
+          }]
+        : []),
       { titulo: "Horquillas", ruta: "horquillas", opcional: true, campos: [{ ruta: "horquillas.diametro", etiqueta: "Ø", clase: "diametro" }, { ruta: "horquillas.porM2", etiqueta: "por m²", clase: "m" }] },
       { titulo: "Cercos de borde (sismo)", ruta: "cercosBorde", opcional: true, campos: [{ ruta: "cercosBorde.diametro", etiqueta: "Ø", clase: "diametro" }, { ruta: "cercosBorde.separacion", etiqueta: "cada (mm)", clase: "mm" }] },
       ...refuerzos,
@@ -298,7 +312,7 @@ export function borradorArmado(armado: unknown, grupos: readonly GrupoArmado[]):
   for (const g of grupos)
     for (const c of g.campos) {
       const v = leer(armado, c.ruta);
-      b[c.ruta] = typeof v === "number" ? String(v).replace(".", ",") : "";
+      b[c.ruta] = typeof v === "number" ? String(v).replace(".", ",") : typeof v === "boolean" ? (v ? "si" : "no") : "";
     }
   return b;
 }
@@ -324,6 +338,10 @@ export function armadoDeBorrador(previo: unknown, grupos: readonly GrupoArmado[]
         escribir(a, c.ruta, undefined);
         continue;
       }
+      if (c.clase === "siNo") {
+        escribir(a, c.ruta, t === "si");
+        continue;
+      }
       const v = Number(t.replace(",", "."));
       if (!Number.isFinite(v)) return { ok: false, error: `«${t}» no es un número («${c.etiqueta}» en «${g.titulo}»).` };
       escribir(a, c.ruta, v);
@@ -346,6 +364,10 @@ export function armadoParcial(previo: unknown, grupos: readonly GrupoArmado[], b
       continue;
     }
     for (const [i, c] of g.campos.entries()) {
+      if (c.clase === "siNo") {
+        escribir(a, c.ruta, textos[i] ? textos[i] === "si" : undefined);
+        continue;
+      }
       const v = textos[i] === "" ? NaN : Number(textos[i]!.replace(",", "."));
       escribir(a, c.ruta, Number.isFinite(v) ? v : undefined);
     }

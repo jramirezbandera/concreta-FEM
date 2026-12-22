@@ -322,7 +322,13 @@ function CamposGrupo({ g, borrador, onCambio }: { g: GrupoArmado; borrador: Read
         return (
           <label key={c.ruta} className="flex items-center gap-1 text-[12px] text-text-secondary">
             {c.etiqueta}
-            {c.clase === "diametro" ? (
+            {c.clase === "siNo" ? (
+              <select className="sel denso" aria-label={g.titulo} value={borrador[c.ruta] ?? ""} onChange={(e) => onCambio(c.ruta, e.target.value)}>
+                <option value="">Automático{c.defecto ? `: ${c.defecto}` : ""}</option>
+                <option value="si">Sí</option>
+                <option value="no">No</option>
+              </select>
+            ) : c.clase === "diametro" ? (
               <select className="sel denso" style={{ width: 62 }} aria-label={nombre} value={borrador[c.ruta] ?? ""} onChange={(e) => onCambio(c.ruta, e.target.value)}>
                 <option value="">—</option>
                 {DIAMETROS_BARRA.map((d) => (
@@ -501,10 +507,11 @@ function FormArmado({
           {fijos.map((g) => (
             <div key={g.titulo} className="mt-1.5" onMouseEnter={() => onActivo(rutaGrupo(g))} onFocus={() => onActivo(rutaGrupo(g))}>
               <div className="text-[12px] text-text-secondary">
-                {g.titulo}
+                <span {...(g.ayuda ? { title: g.ayuda } : {})}>{g.titulo}</span>
                 {g.opcional && <small className="ml-1 text-text-tertiary">(opcional)</small>}
               </div>
               <CamposGrupo g={g} borrador={borrador} onCambio={onCambio} />
+              {g.nota && !g.elemento && !g.ruta && <p className="mt-0.5 max-w-[44ch] text-[12px] text-text-tertiary">{g.nota}</p>}
             </div>
           ))}
         </div>

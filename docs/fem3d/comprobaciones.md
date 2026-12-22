@@ -1815,7 +1815,11 @@ El usuario aceptó la tanda entera de `decisiones-por-confirmar.md`: las decisio
 - **Proponer** las cumple: en los pilares, la tabla lleva al menos una intermedia por cara (y más de tres si el intervalo lo pide) y los cercos de los extremos; en las vigas, la fila que falla sube su armadura; en los muros, las reglas son de la base y se añaden los cercos de borde.
 - **Principal** es el vano que llega a un pilar o a un muro por algún extremo. Las viguetas y las vigas sobre la losa de cimentación, no.
 - **Con μ ≥ 3 las vigas quedan pendientes:** sus reglas propias (descuelgue, armadura corrida según la del apoyo, cercos a h/4) no se comprueban.
-- **Un muro con empuje de tierras no se toma como pantalla de rigidización** (decisión de Claude): el espesor de h/20, con h su largo en planta (figura 4.21), pediría 90 cm a un muro de sótano de 18 m. Va sin las reglas de 4.5.5 y con el aviso `comprobacion/sismo-muro-tierras`.
+- **Qué muros con tierras son pantalla de rigidización** (decidido por el usuario el 2026-12-22; antes, ninguno; `pantallasSismo.ts`):
+  - **En automático,** sí el que sigue por encima del terreno: tiene alguna planta más arriba de la última con empuje, o lo continúa otro muro en al menos la mitad de su largo. No el que recibe tierras hasta su cabeza y acaba ahí.
+  - **El ingeniero manda:** `armado.muros.<id>.pantalla` (sí o no). Está en el banco de armado del muro, con lo que le toca en automático y por qué; `fem comprobar` lo da en `pantalla` = `{ comprobada, automatica, motivo }`. «Proponer» la conserva.
+  - Sólo decide el armado mínimo: el cálculo y las comprobaciones con los esfuerzos del sismo son iguales en los dos casos.
+- **Por qué no todos** los que contienen tierras: el espesor de h/20, con h su largo en planta (figura 4.21), pediría 90 cm a un muro de sótano de 18 m. Los que quedan fuera, en el aviso `comprobacion/sismo-muro-tierras`, cada uno con su motivo.
 - **No se comprueba, y se avisa** (`comprobacion/sismo-nudos`): la biela de los nudos y los anclajes en ellos, los dinteles que acoplan dos pantallas y los forjados (4.5.4). Con un sismo metido a mano, `comprobacion/sismo-a-mano`: no se conoce ac. Los requisitos de 4.6.1 para el acero con μ ≥ 2 tampoco se miran.
 
 **D2, el cortante con cercos de una losa con tracción de membrana** (`resistenteCercos`): cot θ = 1 en esas estaciones, la mitad de VRd,s y 1,25 veces la biela. Cambia sólo la cubierta reticular inclinada, que sigue cumpliendo.
@@ -1845,7 +1849,7 @@ El usuario aceptó la tanda entera de `decisiones-por-confirmar.md`: las decisio
 
 - **Un hueco que cae en la altura confinada sin llegar al arranque** no está en la figura 4.21: los cercos van en los bordes exteriores (sin los que caen dentro del hueco), el despiece lo avisa y la pantalla queda **pendiente**.
 - **En las referencias congeladas** sólo hay cuatro filas nuevas, en CO2: `fin/sismo-cercos` en los cuatro voladizos de 1,50 m del pórtico con sismo, con un solo soporte y 2h = 1,00 m (el hallazgo 1). Con el armado que ya tenían (cercos a 100 mm) cumplen; ningún armado ni ningún otro valor cambia.
-- **Fuera, apuntado por la auditoría:** la resistencia de los nudos, los anclajes y solapes con inversión de esfuerzos, las vigas planas, los forjados, los dinteles de acoplamiento, las reglas de μ = 3 y 4, y si un muro con empuje de tierras que rigidiza el edificio tiene que ir como pantalla.
+- **Fuera, apuntado por la auditoría:** la resistencia de los nudos, los anclajes y solapes con inversión de esfuerzos, las vigas planas, los forjados, los dinteles de acoplamiento, y las reglas de μ = 3 y 4. La de los muros con empuje que rigidizan el edificio, resuelta el mismo día (arriba).
 
 ### 8.53 SM-1, los pilares con la sección exacta y los γ del sismo (2026-12-22)
 

@@ -15,8 +15,8 @@
  *  - **Pantallas** (4.5.5 y figura 4.21), desde 0,16 g o con μ ≥ 3: espesor ≥ 15 cm y > h/20 (h, su
  *    largo en planta); dos mallas con las barras a ≤ 15 cm; del 0,25 al 4 % en cada dirección; y en los
  *    dos bordes de su parte baja, cercos de Ø ≥ 8 a ≤ t/3 y ≤ 10Ø (`bordesPantalla`). El artículo es de las «pantallas de
- *    rigidización»: un muro que contiene tierras va sin ellas, con un aviso (con su largo, h/20 pediría
- *    90 cm a un muro de sótano de 18 m).
+ *    rigidización»: un muro sólo de sótano va sin ellas, con un aviso (con su largo, h/20 pediría 90 cm
+ *    a uno de 18 m), salvo que el ingeniero diga otra cosa (`pantallasSismo.ts`).
  *
  * Lo que no se comprueba se dice: las reglas propias de μ = 3 y 4 en las vigas dejan la viga pendiente;
  * la biela del nudo (figura 4.7), los anclajes en los nudos y los forjados (4.5.4), un aviso.

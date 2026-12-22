@@ -33,6 +33,7 @@ import type { Material, ModeloFisico } from "../../compilador/fisico.ts";
 import type { FranjaMuro, TipoEstacionMuro } from "../../compilador/franjasMuros.ts";
 import type { Diagnostico } from "../../motor/diagnosticos.ts";
 import type { CaraMuro } from "../armadoMuros.ts";
+import { pantallaAutomatica, type PantallaAutomatica } from "../pantallasSismo.ts";
 import { bordesPantalla, enPantallas, reglasSismo, tramosRectos, type ReglasSismo } from "../sismoArmado.ts";
 import { SITUACIONES_ELU } from "./pilares.ts";
 
@@ -187,15 +188,24 @@ export interface DemandasMuro {
   betaUno: boolean;
   /** A4-4: lo que la malla del muro sube sobre la cota de su cabeza, bajo una losa inclinada, m (si sube). */
   sobreCabeza?: number;
-  /** D1: con el sismo del programa, las reglas de armado de la NCSE-02 que le tocan (`../sismoArmado.ts`). Un muro con empuje de tierras no es una pantalla de rigidización: sin ellas. */
+  /** D1: con el sismo del programa, las reglas de armado de la NCSE-02 que le tocan (`../sismoArmado.ts`), si se comprueba como pantalla (`comoPantalla`; aquí, lo automático). */
   sismo?: ReglasSismo;
   /** Con `sismo`: los bordes que piden cercos y los huecos que la figura 4.21 no cubre (`bordesPantalla`, la del despiece). */
   bordes?: ReturnType<typeof bordesPantalla>;
+  /** D1: si el sismo pide las reglas de las pantallas, lo que le toca en automático y lo que se le aplica si lo es. */
+  pantalla?: PantallaAutomatica & { reglas: ReglasSismo; bordes: ReturnType<typeof bordesPantalla> };
   /** D3: las caras con empuje (el terreno o el agua): van con `recubrimientoTierras`. */
   tierras?: CaraMuro[];
 }
 
 const EPS = 1e-6;
+
+/** D1: las demandas con las reglas de las pantallas o sin ellas, según lo que diga el armado del muro (`pantalla`); sin decirlo, lo automático. */
+export function comoPantalla(d: DemandasMuro, pantalla: boolean | undefined): DemandasMuro {
+  if (!d.pantalla || pantalla === undefined || pantalla === (d.sismo !== undefined)) return d;
+  const { sismo: _s, bordes: _b, ...sin } = d;
+  return pantalla ? { ...sin, sismo: d.pantalla.reglas, bordes: d.pantalla.bordes } : sin;
+}
 
 /** D3: las caras de un muro que reciben un empuje. */
 export function carasTierras(f: { readonly cargas?: ModeloFisico["cargas"] | undefined }, muro: string): CaraMuro[] {
@@ -423,10 +433,11 @@ function calcular(q: Consultas, id: string): Respuesta<DemandasMuro> {
   // de la planta: lo que hay por encima no se lee
   const reglas = reglasSismo(q);
   const tierras = carasTierras(q.fisico, id);
+  const pantalla = enPantallas(reglas) ? { ...pantallaAutomatica(q.fisico, id), reglas: reglas!, bordes: bordesPantalla(tramosRectos(muro.puntos), muro.huecos ?? [], plantas.length ? Math.max(...plantas.map((p) => p.z1)) - Math.min(...plantas.map((p) => p.z0)) : 0) } : undefined;
   let sobreCabeza = 0;
   if (plantas.length) {
     const cabeza = Math.max(...plantas.map((p) => p.z1));
     for (const i of q.mapeo.muros?.[id] ?? []) for (const n of q.modelo.laminas![i]!.nudos) sobreCabeza = Math.max(sobreCabeza, q.modelo.nudos[n]!.z - cabeza);
   }
-  return { valido: true, valor: { muro: id, espesor: muro.espesor, material, plantas, franjas, machones, dinteles, combinaciones: nombres.length, sinELS: cp === null, betaUno, ...(sobreCabeza > 1e-6 ? { sobreCabeza } : {}), ...(enPantallas(reglas) && !tierras.length ? { sismo: reglas, bordes: bordesPantalla(tramosRectos(muro.puntos), muro.huecos ?? [], plantas.length ? Math.max(...plantas.map((p) => p.z1)) - Math.min(...plantas.map((p) => p.z0)) : 0) } : {}), ...(tierras.length ? { tierras } : {}) }, diagnosticos };
+  return { valido: true, valor: { muro: id, espesor: muro.espesor, material, plantas, franjas, machones, dinteles, combinaciones: nombres.length, sinELS: cp === null, betaUno, ...(sobreCabeza > 1e-6 ? { sobreCabeza } : {}), ...(pantalla ? { pantalla, ...(pantalla.automatica ? { sismo: pantalla.reglas, bordes: pantalla.bordes } : {}) } : {}), ...(tierras.length ? { tierras } : {}) }, diagnosticos };
 }

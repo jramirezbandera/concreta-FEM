@@ -16,6 +16,8 @@
  *   cuántas hay por m² de muro. Hacen falta cuando alguna barra de la parrilla pasa de Ø16 o tiene un
  *   recubrimiento de no más de 2Ø; sin ellas, la comprobación lo deja pendiente.
  * - **β** de la longitud de pandeo de las franjas verticales entre plantas (MU-f); por defecto, 1.
+ * - **`pantalla`** (D1): con sismo, si se le aplican las reglas de la NCSE-02 para las pantallas de
+ *   rigidización; sin escribirlo, lo decide `pantallasSismo.ts`.
  * - **Dinteles** (A3-15): el armado propio de un dintel, por su id (`fem consultar muro`), como el de
  *   una viga: barras inferiores y superiores (número y Ø) y cercos. Sin él, el dintel se comprueba
  *   con lo que le da la parrilla (`armadoDintelParrilla`): una barra horizontal de cada cara abajo y
@@ -63,6 +65,8 @@ export interface ArmadoMuro {
   refuerzos?: RefuerzoMuro[];
   /** β de la longitud de pandeo de las franjas verticales entre plantas (MU-f). Por defecto, 1. */
   beta?: number;
+  /** D1: si se comprueba como pantalla de rigidización frente al sismo (NCSE-02, art. 4.5.5). Sin ella, automático: sí, salvo los muros sólo de sótano. No cambia el cálculo. */
+  pantalla?: boolean;
   /** A3-15: el armado propio de cada dintel, por su id; sin él, el de la parrilla. */
   dinteles?: Record<string, ArmadoDintel>;
   /** R5 (F29): las horquillas que atan las dos parrillas (§9.6.4(2)). */
@@ -138,6 +142,7 @@ export function erroresArmadoMuro(a: ArmadoMuro): string[] {
     barras(x.barras, que);
   });
   if (a.beta !== undefined && !(Number.isFinite(a.beta) && a.beta > 0 && a.beta <= 3)) r.push(`β = ${String(a.beta)} no vale (entre 0 y 3)`);
+  if (a.pantalla !== undefined && typeof a.pantalla !== "boolean") r.push("pantalla tiene que ser true o false (sin ella, automático)");
   if (a.horquillas !== undefined) {
     const h = a.horquillas;
     if (!h || typeof h !== "object" || !DIAMETROS.includes(h.diametro) || !(Number.isFinite(h.porM2) && h.porM2 > 0)) r.push(`las horquillas tienen que ser { diametro (${DIAMETROS.join(", ")}), porM2 (> 0) }`);

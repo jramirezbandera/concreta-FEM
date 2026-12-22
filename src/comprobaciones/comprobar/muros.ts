@@ -72,7 +72,7 @@ import { DATOS_ARMADO, type DatosArmado, type Exposicion } from "../armado.ts";
 import { areaBarrasMuro, armadoDintelParrilla, CARAS_MURO, cubre, DIRECCIONES_MURO, textoArmadoDintel, textoBarrasMuro, textoHorquillas, type ArmadoMuro, type CaraMuro, type DireccionMuro } from "../armadoMuros.ts";
 import { filasSismoMuro, motivoCercosBorde, motivoHuecosBorde } from "../sismoArmado.ts";
 import { cantoCapas, estadoCapas, mayorDiametro, separacionCapa, type Capa } from "../capas.ts";
-import type { DemandasMuro, EstacionMuro, PuntoMN } from "../demandas/muros.ts";
+import { comoPantalla, type DemandasMuro, type EstacionMuro, type PuntoMN } from "../demandas/muros.ts";
 
 /** El armado de un muro con los datos de la obra. */
 export interface ArmadoMuroObra extends ArmadoMuro {
@@ -392,7 +392,8 @@ interface Grupo {
   estaciones: { franja: string; e: EstacionMuro }[];
 }
 
-export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionMuro {
+export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): ComprobacionMuro {
+  const d = comoPantalla(demandas, a.pantalla);
   const filas: FilaMuro[] = [];
   const pendientes: { motivo: string }[] = [];
   let llamadas = 0;

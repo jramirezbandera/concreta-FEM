@@ -31,7 +31,7 @@ import type { BarrasCara, CercosViga } from "../armado.ts";
 import { areaBarrasMuro, CARAS_MURO, type ArmadoDintel, type ArmadoMuro, type BarrasMuro, type CaraMuro, type DireccionMuro, type HorquillasMuro, type RefuerzoMuro } from "../armadoMuros.ts";
 import { armadoMuroObra, comprobarMuro, GRAN_CANTO, HORQUILLAS_M2, motivoHorquillas, type ComprobacionMuro } from "../comprobar/muros.ts";
 import { cercosBordeMaximos } from "../sismoArmado.ts";
-import type { DemandasMuro, EstacionMuro, FranjaDemandasMuro } from "../demandas/muros.ts";
+import { comoPantalla, type DemandasMuro, type EstacionMuro, type FranjaDemandasMuro } from "../demandas/muros.ts";
 
 /** Las parrillas base, de menos a más acero por metro (desempate: la de más separación). */
 export const TABLA_BASE: readonly BarrasMuro[] = (() => {
@@ -73,11 +73,12 @@ const FILA_ESTACION = /\/(flexion|pandeo|cortante|fisuracion)$/;
 const FILA_CAPAS = /\/(capas|libre)$/;
 const REGLA = /\/(as-min|separacion|capas|libre|malla-(vertical|horizontal)-(izquierda|derecha))$/;
 
-export function proponerMuro(d: DemandasMuro, datos?: DatosArmado, previo?: Pick<ArmadoMuro, "beta">): PropuestaMuro {
+export function proponerMuro(demandas: DemandasMuro, datos?: DatosArmado, previo?: Pick<ArmadoMuro, "beta" | "pantalla">): PropuestaMuro {
+  const d = comoPantalla(demandas, previo?.pantalla);
   let probados = 0;
   const obra = (a: ArmadoMuro) => armadoMuroObra(a, datos);
   const sinRefuerzo: PropuestaMuro["sinRefuerzo"] = [];
-  const beta = previo?.beta !== undefined ? { beta: previo.beta } : {};
+  const beta = { ...(previo?.beta !== undefined ? { beta: previo.beta } : {}), ...(previo?.pantalla !== undefined ? { pantalla: previo.pantalla } : {}) };
 
   // 1. La base: la primera de la tabla que cumple las reglas en cada cara (la vertical, luego la horizontal)
   // Con los dinteles de gran canto: su malla mínima del alma (§9.7(1)) es una regla de la base

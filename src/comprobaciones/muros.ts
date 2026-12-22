@@ -13,7 +13,7 @@ import { proponerMuro } from "./armar/muros.ts";
 import { armadoMuroObra, comprobarMuro, type ComprobacionMuro, type FilaMuro } from "./comprobar/muros.ts";
 import { carasTierras, demandasMuro } from "./demandas/muros.ts";
 import { agotar, type Paso } from "./pasos.ts";
-import { avisosSismo, enPantallas, reglasSismo } from "./sismoArmado.ts";
+import { avisosSismo } from "./sismoArmado.ts";
 
 /** El armado de los muros del proyecto, por su id. */
 export type ArmadoMuros = Record<string, ArmadoMuro>;
@@ -54,6 +54,8 @@ export interface MuroComprobado {
   /** Con una propuesta: lo probado y las estaciones que se quedan sin refuerzo. */
   probados?: number;
   sinRefuerzo?: { franja: string; l: number; cara: CaraMuro; motivo: string }[];
+  /** D1: si se comprueba como pantalla (NCSE-02, art. 4.5.5), lo que le toca en automático y por qué; sólo si el sismo pide esas reglas. */
+  pantalla?: { comprobada: boolean; automatica: boolean; motivo: string };
   /** R4 (F26): por qué lo propuesto no puede cumplir (la base no cabe en el espesor). */
   motivo?: string;
 }
@@ -108,6 +110,7 @@ export function* pasosMuros(q: Consultas, armado: ArmadoMuros | undefined, datos
   const ids = op.ids?.length ? op.ids : todos.map((m) => m.id);
   const diagnosticos: Diagnostico[] = [];
   const vistos = new Set<string>();
+  const sinReglas: { id: string; porque: string }[] = [];
   const muros: MuroComprobado[] = [];
   const resumen = { muros: 0, cumplen: 0, noCumplen: 0, sinArmado: 0, llamadas: 0 };
   const fase = op.proponer ? "armado de las tablas" : "comprobación";
@@ -124,7 +127,10 @@ export function* pasosMuros(q: Consultas, armado: ArmadoMuros | undefined, datos
     }
     const escrito = armado?.[id];
     const proponer = op.proponer && !(op.soloSinArmado && escrito);
-    const base = { muro: id, desde: muro.desde, hasta: muro.hasta, espesor: muro.espesor, combinaciones: d.valor.combinaciones, estaciones: d.valor.franjas.reduce((n, f) => n + f.estaciones.length, 0) };
+    const pa = d.valor.pantalla;
+    const pantalla = pa ? { comprobada: escrito?.pantalla ?? pa.automatica, automatica: pa.automatica, motivo: pa.motivo } : undefined;
+    if (pantalla && !pantalla.comprobada) sinReglas.push({ id, porque: pantalla.automatica ? "no, por decisión del ingeniero" : pantalla.motivo.replace(/\.$/, "").replace(/^./, (x) => x.toLowerCase()) });
+    const base = { ...(pantalla ? { pantalla } : {}), muro: id, desde: muro.desde, hasta: muro.hasta, espesor: muro.espesor, combinaciones: d.valor.combinaciones, estaciones: d.valor.franjas.reduce((n, f) => n + f.estaciones.length, 0) };
     let c: ComprobacionMuro;
     let a: ArmadoMuro | undefined;
     let extra: Partial<MuroComprobado> = {};
@@ -163,9 +169,9 @@ export function* pasosMuros(q: Consultas, armado: ArmadoMuros | undefined, datos
     });
   }
   if (muros.length) diagnosticos.push(...avisosSismo(q));
+  if (sinReglas.length)
+    diagnosticos.push({ codigo: "comprobacion/sismo-muro-tierras", severidad: "aviso", mensaje: `Sin comprobar como ${sinReglas.length === 1 ? "pantalla" : "pantallas"} de rigidización: ${sinReglas.map((x) => `${x.id} (${x.porque})`).join("; ")}. Se ${sinReglas.length === 1 ? "comprueba" : "comprueban"} con sus esfuerzos del sismo, pero no con las reglas de armado de la NCSE-02 para las pantallas (art. 4.5.5: espesor, mallas a 15 cm y cercos de borde). Si alguno se lleva buena parte del sismo, márquelo como pantalla en su armado.`, ids: sinReglas.map((x) => x.id) });
   const conTierras = ids.filter((id) => carasTierras(q.fisico, id).length);
-  if (conTierras.length && enPantallas(reglasSismo(q)))
-    diagnosticos.push({ codigo: "comprobacion/sismo-muro-tierras", severidad: "aviso", mensaje: `${conTierras.length === 1 ? "El muro" : "Los muros"} ${conTierras.join(", ")} ${conTierras.length === 1 ? "contiene" : "contienen"} tierras: se ${conTierras.length === 1 ? "toma como muro de sótano y no como pantalla" : "toman como muros de sótano y no como pantallas"} de rigidización, así que las reglas de la NCSE-02 para las pantallas (art. 4.5.5: espesor, mallas a 15 cm y cercos de borde) no se comprueban. Si además rigidiza el edificio frente al sismo, compruébelas aparte.`, ids: conTierras });
   if (datos?.recubrimientoTierras === undefined && conTierras.length)
     diagnosticos.push({ codigo: "comprobacion/recubrimiento-tierras", severidad: "aviso", mensaje: `${conTierras.length === 1 ? "El muro" : "Los muros"} ${conTierras.join(", ")} ${conTierras.length === 1 ? "tiene" : "tienen"} una cara contra el terreno y la obra no da su recubrimiento: va con el de las demás, ${datos?.recubrimiento ?? DATOS_ARMADO.recubrimiento} mm. Escríbalo en los datos de la obra (recubrimientoTierras), según la clase de exposición y si se hormigona contra el terreno.`, ids: conTierras });
   if (ids.length) yield { fase, hecho: ids.length, total: ids.length, pieza: ids.at(-1)! };

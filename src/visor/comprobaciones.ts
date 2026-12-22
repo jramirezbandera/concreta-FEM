@@ -195,7 +195,7 @@ export type ArmadoParte =
   /** ZC: una zapata combinada (en la pestaña de las zapatas), por su id del proyecto (o el nuevo, si se acaba de proponer al unir). */
   | { tipo: "zapataCombinada"; armado?: ZapataCombinada; id: string }
   /** MU5: un muro de hormigón, con su armado (`armado.muros`). */
-  | { tipo: "muros"; armado?: ArmadoMuro }
+  | { tipo: "muros"; armado?: ArmadoMuro; /** D1: lo que le toca como pantalla en automático; sólo si el sismo pide esas reglas. */ pantalla?: { automatica: boolean; motivo: string } }
   /** MU5: la zapata corrida de un muro (en la pestaña de las zapatas), por el id del muro (`armado.zapatasCorridas`). */
   | { tipo: "zapataCorrida"; armado?: ZapataCorrida; muro: string };
 
@@ -668,6 +668,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
         { nombre: "Combinaciones de ELU", valor: m.combinaciones },
         { nombre: "Estaciones comprobadas", valor: m.estaciones },
       ];
+      if (m.pantalla) d.push({ nombre: "Pantalla frente al sismo", valor: `${m.pantalla.comprobada ? "sí" : "no"}${m.pantalla.comprobada === m.pantalla.automatica ? `. ${m.pantalla.motivo}` : `, por decisión suya (en automático, ${m.pantalla.automatica ? "sí" : "no"})`}` });
       if (m.motivo) d.push({ nombre: "Por qué no hay propuesta", valor: m.motivo });
       a_(m.muro, {
         clave: m.muro,
@@ -683,7 +684,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
         fallan: m.fallan,
         pendientes: m.pendientes.map((x) => x.motivo),
         filas,
-        armado: { tipo, ...(m.armado ? { armado: m.armado } : {}) },
+        armado: { tipo, ...(m.armado ? { armado: m.armado } : {}), ...(m.pantalla ? { pantalla: { automatica: m.pantalla.automatica, motivo: m.pantalla.motivo } } : {}) },
         datos: d,
         geometria: {
           tipo,

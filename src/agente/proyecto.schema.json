@@ -420,6 +420,10 @@
           "type": "number",
           "description": "β de la longitud de pandeo de las franjas verticales entre plantas (MU-f). Por defecto, 1."
         },
+        "pantalla": {
+          "type": "boolean",
+          "description": "D1: si se comprueba como pantalla de rigidización frente al sismo (NCSE-02, art. 4.5.5). Sin ella, automático: sí, salvo los muros sólo de sótano. No cambia el cálculo."
+        },
         "dinteles": {
           "type": "object",
           "additionalProperties": {
