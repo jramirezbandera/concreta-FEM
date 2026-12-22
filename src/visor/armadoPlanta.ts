@@ -126,8 +126,8 @@ const NOMBRE_ARMADURA = { "x-inf": "X inferior", "x-sup": "X superior", "y-inf":
 export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobacion, armado: ArmadoProyecto | undefined, d: DatosVista, cara: CaraDibujada = "todas", reticula = true, base = false): Resultado<Escena> {
   // CO5: las zapatas, del color de su aprovechamiento y con sus parrillas barra a barra
   if (tipo === "zapatas") return vistaComprobacion(s, planta, tipo, armado, d, { barras: true });
-  // MU5: los muros, del color de su aprovechamiento (su armado se ve en su alzado, en el banco)
-  if (tipo === "muros") return vistaComprobacion(s, planta, tipo, armado, d);
+  // MU5: los muros, del color de su aprovechamiento, con sus cercos de borde y sus horquillas (las parrillas, en su alzado del banco)
+  if (tipo === "muros") return vistaComprobacion(s, planta, tipo, armado, d, { barras: true });
   const r = alDia(s, tipo, armado);
   if (!r.valido) return r;
   const pl = new PlantaFisica(s.proyecto.modelo, planta);

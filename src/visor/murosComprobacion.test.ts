@@ -25,6 +25,7 @@ import { CLASES, clasesSolido, vistaAlzadoComprobacion } from "./comprobacionVis
 import { claseAprovechamiento, comprobacionesInforme, type DatosArmar, type DatosComprobaciones, type FichaComprobacion, type TipoComprobacion } from "./comprobaciones.ts";
 import type { Escena } from "../agente/render/escena.ts";
 import type { Pedido } from "./protocolo.ts";
+import type { Sesion } from "./sesion.ts";
 
 let at: Atendedor;
 let q: Consultas;
@@ -270,5 +271,41 @@ describe("§16: el despiece del muro y de su zapata corrida en el worker", () =>
     const d2 = despieceCorrida(geometriaCorrida(fz.geometria.despiece.base, otro), otro, fz.geometria.despiece.datos);
     const n = (x: typeof d) => x.posiciones.filter((p) => p.papel === "transversal").reduce((s, p) => s + p.n, 0);
     expect(n(d2)).toBeGreaterThan(1.8 * n(d));
+  });
+});
+
+describe("D1: los cercos de borde y las horquillas en las tres vistas", () => {
+  it("salen con `dibujo: \"armado\"` y no con el aprovechamiento solo, que da la escena de antes", async () => {
+    const M = propuesto.armado.muros!.M!;
+    const armado: ArmadoProyecto = { ...propuesto.armado, muros: { M: { ...M, cercosBorde: { diametro: 8, separacion: 100 }, horquillas: { diametro: 8, porM2: 4 } } } };
+    const m = modelo.muros![0]!;
+    const s = (at as unknown as { sesion: Sesion }).sesion;
+    const planta = (dibujo?: "armado") => {
+      const r = s.escenaA4(m.hasta, { vista: "comprobacion", de: "muros", armado, ...(dibujo ? { dibujo } : {}) });
+      if (!r.valido) throw new Error("sin planta");
+      return r.valor;
+    };
+    const [a, b] = [m.puntos[0]!, m.puntos[1]!];
+    const plano = { desde: [a[0], a[1]] as [number, number], hasta: [b[0], b[1]] as [number, number] };
+    const alzado = (dibujo?: "armado") => {
+      const r = s.alzadoA4(plano, undefined, undefined, undefined, undefined, { de: "muros", armado, ...(dibujo ? { dibujo } : {}) });
+      if (!r.valido) throw new Error("sin alzado");
+      return r.valor;
+    };
+    const estilos = (e: Escena) => new Set(e.primitivas.map((p) => ("estilo" in p ? p.estilo : "")));
+    for (const vista of [planta, alzado]) {
+      const con = vista("armado");
+      expect(estilos(con).has("armado-borde") && estilos(con).has("armado-horquilla")).toBe(true);
+      expect(con.leyenda.map((l) => l.estilo)).toEqual(expect.arrayContaining(["armado-borde", "armado-horquilla"]));
+      const sin = vista();
+      expect(estilos(sin).has("armado-borde") || estilos(sin).has("armado-horquilla")).toBe(false);
+    }
+    const sol = s.solido(true, armado.zapatas, armado.vigasCimentacion, armado.zapatasCombinadas, armado.zapatasCorridas);
+    const con = clasesSolido(s, "muros", armado, sol, { barras: true });
+    const sin = clasesSolido(s, "muros", armado, sol);
+    if (!con.valido || !sin.valido) throw new Error("sin 3D");
+    expect(con.valor.armado!.lineas.length).toBeGreaterThan(0);
+    expect(sin.valor.armado).toBeUndefined();
+    expect(con.valor.clase).toEqual(sin.valor.clase);
   });
 });

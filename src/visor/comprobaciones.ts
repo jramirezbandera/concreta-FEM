@@ -51,6 +51,7 @@ import { datosAtado, porticoVigaCimentacion } from "../comprobaciones/vigasAtado
 import type { DatosTerreno, ObraProyecto } from "../agente/obra.ts";
 import type { DatosDespiece } from "../comprobaciones/despieceVigas.ts";
 import type { BaseDespieceCorrida, DatosDespieceCorrida, DatosDespieceMuro, GeometriaDespieceMuro } from "../comprobaciones/despieceMuros.ts";
+import { armadoMuroDibujado, leyendaArmadoMuros, notasArmadoMuros, plantaArmadoMuro, sinUsarMuros } from "./armadoMuros.ts";
 import { datosDespieceCorrida, datosDespieceMuro } from "./datosDespiece.ts";
 import { datosDespiece, porticoDe, type Portico } from "../comprobaciones/porticos.ts";
 import type { Consultas } from "../compilador/consultas.ts";
@@ -1566,6 +1567,7 @@ export function vistaComprobacion(s: Sesion, planta: string, tipo: TipoComprobac
   };
   const partes = r.valor.fichas.map(sinFilas);
   const notasTipo: string[] = [];
+  const usadoMuros = sinUsarMuros();
   if (tipo === "zapatas") {
     // Las zapatas, debajo de lo de la planta (el pilar que arranca, encima); sin dimensiones, el pilar en gris
     const pilares = new Map(pl.pilares().map((x) => [x.p.id, x]));
@@ -1716,6 +1718,18 @@ export function vistaComprobacion(s: Sesion, planta: string, tipo: TipoComprobac
       const { p: c, d: dir } = puntoEnPolilinea(m.puntos, longitud(m.puntos) / 2);
       anotar(p, huellaMuro(m.puntos, m.espesor), c, `${m.id} ${valor(p)}`, giroTexto(dir));
     }
+    // D1: los cercos de borde y las horquillas, encima de todos los muros
+    if (op.barras) {
+      const enPlanta = new Set(pl.muros().map((x) => x.m.id));
+      for (const p of r.valor.fichas) {
+        const x = enPlanta.has(p.pieza) ? armadoMuroDibujado(pl.f, p) : null;
+        if (!x) continue;
+        const dib = plantaArmadoMuro(x, planta, usadoMuros);
+        P.push(...dib.primitivas);
+        textos.push(...dib.textos);
+      }
+      notasTipo.push(...notasArmadoMuros(usadoMuros));
+    }
   } else if (tipo === "vigas") {
     const vigas = new Map(pl.enPlanta(pl.f.vigas).map((v) => [v.id, v]));
     for (const p of partes) {
@@ -1761,6 +1775,7 @@ export function vistaComprobacion(s: Sesion, planta: string, tipo: TipoComprobac
     for (const [id, x] of coloreadas) if (!puestas.has(id)) P.push(x);
   }
   const leyenda: EntradaLeyenda[] = (["no-cumple", "alto", "cumple", "sin-armado", "no-aplica"] as const).filter((x) => usadas.has(x)).map((x) => ({ relleno: COLOR_APROVECHAMIENTO[x], texto: TEXTO_CLASE[x] }));
+  leyenda.push(...leyendaArmadoMuros(usadoMuros));
   const ninguna = !usadas.size;
   return {
     valido: true,

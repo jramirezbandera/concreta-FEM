@@ -425,6 +425,9 @@ export function elegir(e: Escena, q: Vec2, radio: number, admite?: (objeto: stri
   return o ? resaltar(e, [o]) : null;
 }
 
+/** D1: lo dibujado dentro de un muro no se resalta con él: su huella basta, y un halo por horquilla la taparía. */
+const SIN_HALO: ReadonlySet<Estilo> = new Set<Estilo>(["armado-borde", "armado-borde-falta", "armado-horquilla"]);
+
 /** Todo lo que la escena dibuja de unos objetos, para resaltarlo (null si no dibuja ninguno). */
 export function resaltar(e: Escena, objetos: readonly string[]): Eleccion | null {
   const ids = new Set(objetos);
@@ -433,7 +436,7 @@ export function resaltar(e: Escena, objetos: readonly string[]): Eleccion | null
   const puntos: Vec2[] = [];
   const vistos = new Set<string>();
   for (const p of e.primitivas) {
-    if (!("objeto" in p) || p.objeto === undefined || !ids.has(p.objeto)) continue;
+    if (!("objeto" in p) || p.objeto === undefined || !ids.has(p.objeto) || (p.tipo !== "texto" && SIN_HALO.has(p.estilo))) continue;
     vistos.add(p.objeto);
     if (p.tipo === "poligono") a.poligono(p.anillos);
     else if (p.tipo === "linea") a.linea(p.puntos);

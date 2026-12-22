@@ -73,7 +73,7 @@ import type { Alambrico } from "../../../src/visor/alambrico.ts";
 import { pintarUnion, sitiosUniones, unionEn, type Uniones } from "./uniones.ts";
 import type { Solido } from "../../../src/visor/solido.ts";
 import type { Geometria3D } from "../../../src/visor/datos.ts";
-import { CLASE_BASE, CLASE_CERCOS, SIN_OBJETO, type Diagramas3D } from "../../../src/visor/diagramas3d.ts";
+import { CLASE_BASE, CLASE_CERCO, CLASE_CERCOS, CLASE_FALTA, CLASE_HORQUILLA, SIN_OBJETO, type Diagramas3D } from "../../../src/visor/diagramas3d.ts";
 import type { MallaIsovalores } from "../../../src/visor/isovalores3d.ts";
 import { SIN_BANDA, type Pilares3D } from "../../../src/visor/pilares3d.ts";
 import { COLOR_REACCION, type Reacciones3D } from "../../../src/visor/reacciones3d.ts";
@@ -790,6 +790,7 @@ export class Vista3D extends Vista {
     this.construirAlambrico();
     this.filtrarAnalitico();
     if (this.carg) this.construirCargas(false);
+    if (this.diag?.deMuros) this.construirDiagramas();
     this.colores();
     this.visibilidad();
     this.entorno.pintar();
@@ -1068,10 +1069,12 @@ export class Vista3D extends Vista {
         o.renderOrder = 5;
         this.objsDiag.push(o);
       }
-      if (d.lineas.length) {
+      const v = this.lineasVisibles(d);
+      const visibles = v(d.lineas);
+      if (visibles.length) {
         const g = new LineSegmentsGeometry();
-        g.setPositions(d.lineas);
-        g.setColors(this.coloresCurvas(d));
+        g.setPositions(visibles);
+        g.setColors(v(this.coloresCurvas(d)));
         const o = this.situar(new LineSegments2(g, MAT.curvas), d.origen);
         o.renderOrder = 6;
         this.objsDiag.push(o);
@@ -1101,6 +1104,22 @@ export class Vista3D extends Vista {
     this.entorno.pintar();
   }
 
+  /** D1: de un array con seis valores por línea, los de las que se ven: las de un muro se van con él y con su planta. */
+  private lineasVisibles(d: Diagramas3D): (a: Float32Array) => Float32Array {
+    const m = d.deMuros;
+    if (!m || !filtra(this.filtro)) return (a) => a;
+    const ve = this.objetoVisible();
+    const vo = m.ids.map((id) => ve(id, "muro"));
+    const [a, b] = this.rangoPlantas(m.plantas);
+    const i6: number[] = [];
+    for (let i = 0; i < m.muro.length; i++) if (vo[m.muro[i]!] && m.planta[i]! >= a && m.planta[i]! <= b) i6.push(6 * i);
+    return (x) => {
+      const r = new Float32Array(6 * i6.length);
+      i6.forEach((k, n) => r.set(x.subarray(k, k + 6), 6 * n));
+      return r;
+    };
+  }
+
   /** §8.20: el objeto de una línea de los diagramas bajo un píxel (un refuerzo o unos cercos de una losa); null si ninguno. */
   diagramaEn(x: number, y: number): string | null {
     const d = this.diag;
@@ -1120,11 +1139,13 @@ export class Vista3D extends Vista {
     const fondo = new Color(this.entorno.colores().fondo);
     const [bp, bn] = [cp.clone().lerp(fondo, 0.55), cn.clone().lerp(fondo, 0.55)];
     const cc = new Color(pintura("armado-cercos", t).stroke ?? "#0f766e");
+    // D1: los cercos de borde y las horquillas de los muros, en los colores de la planta
+    const muro = new Map(([[CLASE_CERCO, "armado-borde"], [CLASE_HORQUILLA, "armado-horquilla"], [CLASE_FALTA, "armado-borde-falta"]] as const).map(([k, e]) => [k as number, new Color(k === CLASE_FALTA && t === "dark" ? "#fb923c" : pintura(e, t).stroke)]));
     const propio = new Color();
     const col = new Float32Array(d.lineas.length);
     for (let i = 0; i < d.signoLinea.length; i++) {
       const k = d.claseLinea?.[i] ?? 0;
-      const c = k === CLASE_CERCOS ? cc : k === CLASE_BASE ? (d.signoLinea[i] ? bp : bn) : d.colorLinea ? propio.setRGB(d.colorLinea[3 * i]! / 255, d.colorLinea[3 * i + 1]! / 255, d.colorLinea[3 * i + 2]! / 255, "srgb") : d.signoLinea[i] ? cp : cn;
+      const c = muro.get(k) ?? (k === CLASE_CERCOS ? cc : k === CLASE_BASE ? (d.signoLinea[i] ? bp : bn) : d.colorLinea ? propio.setRGB(d.colorLinea[3 * i]! / 255, d.colorLinea[3 * i + 1]! / 255, d.colorLinea[3 * i + 2]! / 255, "srgb") : d.signoLinea[i] ? cp : cn);
       for (let j = 0; j < 2; j++) col.set([c.r, c.g, c.b], 6 * i + 3 * j);
     }
     return col;

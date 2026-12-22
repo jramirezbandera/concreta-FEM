@@ -90,6 +90,10 @@ const OSCURO: Partial<Record<Estilo, Pintura>> = {
   "armado-cercos-punto": { fill: "#2dd4bf", stroke: "#2dd4bf", sw: 0.5 },
   "armado-cerco": { stroke: "#f8fafc", sw: 1.1 },
   "armado-barra": { fill: "#f8fafc", stroke: "#f8fafc", sw: 0.5 },
+  // Van sobre los rellenos del aprovechamiento, que en este tema son claros
+  "armado-borde": { stroke: "#7c3aed", sw: 1.2 },
+  "armado-borde-falta": { stroke: "#111827", sw: 1.6, dash: "5 3" },
+  "armado-horquilla": { fill: "#1d4ed8", stroke: "#1d4ed8", sw: 1 },
   "armado-critico": { stroke: "#9ca3af", sw: 1, dash: "6 4" },
   "armado-critico-sin": { stroke: "#6b7280", sw: 0.9, dash: "2 3" },
   "armado-nervio": { stroke: "#6e8a5f", sw: 0.9 },

@@ -140,6 +140,16 @@ export function cercosDeBorde(g: Pick<GeometriaDespieceMuro, "largo" | "alto" | 
   return { bordes: bordes.map((x) => ({ ...x, filas: separacion > 0 ? repartir(0, x.alto, separacion / 1000).filter((z) => !x.cortes.some(([z0, z1]) => z > z0 + 1e-9 && z < z1 - 1e-9)) : [] })), sinCubrir };
 }
 
+/** Si un punto del muro (la estación s y la z sobre su base, m) cae en un hueco. */
+export const enHueco = (huecos: readonly { desde: number; hasta: number; z0: number; z1: number }[], s: number, z: number): boolean => huecos.some((h) => s > h.desde && s < h.hasta && z > h.z0 && z < h.z1);
+
+/** Dónde se dibujan las horquillas de un muro: una cuadrícula a `paso` m, sin las que caen en un hueco (el dato es cuántas por m²). */
+export function posicionesHorquillas(g: Pick<GeometriaDespieceMuro, "largo" | "alto" | "huecos">, paso: number): [number, number][] {
+  const r: [number, number][] = [];
+  for (let z = paso / 2; z < g.alto; z += paso) for (let s = paso / 2; s < g.largo; s += paso) if (!enHueco(g.huecos, s, z)) r.push([s, z]);
+  return r;
+}
+
 /** Una forma recta con una patilla en cada punta que la lleva (la misma vuelta, hacia el mismo lado). */
 function conPatillas(recto: number, p0: number, p1: number): FormaBarra {
   const tramos: number[] = [];

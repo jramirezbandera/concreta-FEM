@@ -107,7 +107,7 @@ export type Pedido =
   | { tipo: "punzonamiento-3d"; armado?: ArmadoProyecto; datos?: DatosArmadoObra }
   /** VC3: la clase de aprovechamiento de cada triángulo del sólido (el del pedido `solido` con los mismos `casetones`). */
   /** El sólido lleva las zapatas de `armado.zapatas` (las del pedido `solido` con las mismas, triángulo a triángulo). */
-  | { tipo: "comprobacion-solido"; de: Exclude<TipoComprobacion, "punzonamiento">; armado?: ArmadoProyecto; datos?: DatosArmadoObra; obraZapatas?: ObraZapatas; casetones?: false }
+  | { tipo: "comprobacion-solido"; de: Exclude<TipoComprobacion, "punzonamiento">; armado?: ArmadoProyecto; datos?: DatosArmadoObra; obraZapatas?: ObraZapatas; casetones?: false; /** D1: también los cercos de borde y las horquillas de los muros. */ dibujo?: "armado" }
   /** `provisional`: sin el peso propio calculado, para enseñarla antes (luego se pide sin él). */
   | ({ tipo: "revision"; provisional?: boolean } & ArmadoRevision)
   /**

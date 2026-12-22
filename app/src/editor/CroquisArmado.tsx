@@ -11,7 +11,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { areaDe, barrasDe, ramasDe, textoBarrasForjado, textoCercosPilar, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraForjado, type ArmaduraPunzonamiento, type PlacaPunzonamiento, type BarrasCara, type BarrasForjado, type BarrasZapata, type CercosViga, type Zapata, type ZapataCombinada } from "../../../src/comprobaciones/armado.ts";
 import { textoHorquillas, type ArmadoMuro } from "../../../src/comprobaciones/armadoMuros.ts";
-import { cercosDeBorde } from "../../../src/comprobaciones/despieceMuros.ts";
+import { cercosDeBorde, posicionesHorquillas } from "../../../src/comprobaciones/despieceMuros.ts";
 import type { ZapataCorrida } from "../../../src/comprobaciones/armadoCorridas.ts";
 import { alzadoPilar, alzadoVano, seccionPilarArmada, seccionVigaArmada, ZONAS_VANO, type AlzadoPilar, type GrupoBarras, type SeccionArmada, type ZonaVano } from "../../../src/comprobaciones/dibujoArmado.ts";
 import type { DatosEsfuerzosArmado, GeometriaParte, PuntoEsfuerzo } from "../../../src/visor/comprobaciones.ts";
@@ -809,13 +809,6 @@ export function CroquisCombinada({ g, armado, recubrimiento, activo }: { g: Extr
 const conBarras = (b: Partial<BarrasZapata> | undefined): b is BarrasZapata => barrasZapata(b);
 const textoParrilla = (b: Partial<BarrasZapata> | undefined) => (conBarras(b) ? `Ø${b.diametro}/${b.separacion}` : "—");
 
-/** Dónde se marcan las horquillas en el alzado: una cuadrícula a `paso` m, sin las que caen en un hueco. */
-function horquillasAlzado(g: { largo: number; alto: number; huecos: readonly { desde: number; hasta: number; z0: number; z1: number }[] }, paso: number): [number, number][] {
-  const r: [number, number][] = [];
-  for (let z = paso / 2; z < g.alto; z += paso) for (let s = paso / 2; s < g.largo; s += paso) if (!g.huecos.some((h) => s > h.desde && s < h.hasta && z > h.z0 && z < h.z1)) r.push([s, z]);
-  return r;
-}
-
 /**
  * MU5: un muro, a escala: su alzado desarrollado (de su base a su cabeza, con sus tramos, las plantas que
  * atraviesa, sus huecos y sus refuerzos) con las barras de una cara (la del grupo con el foco; si no, la
@@ -918,7 +911,7 @@ export function CroquisMuro({ g, armado, recubrimiento, activo, pantalla = false
         })}
         {hq && pasoHq * k >= 6 && (
           <g data-horquillas>
-            {horquillasAlzado(g, pasoHq / 1000).map(([s, z]) => (
+            {posicionesHorquillas(g, pasoHq / 1000).map(([s, z]) => (
               <circle key={`${s},${z}`} cx={X(s * 1000)} cy={Y(z * 1000)} r={activaHq ? 2.6 : 1.7} className="ca-horquilla" data-activo={activaHq} />
             ))}
           </g>
