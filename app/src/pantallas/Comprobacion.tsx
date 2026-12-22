@@ -151,6 +151,7 @@ function armadoDe(tipo: TipoComprobacion, a: ArmadoProyecto | undefined): Armado
           : {
               ...(a.forjados ? { forjados: a.forjados } : {}),
               ...(a.punzonamiento ? { punzonamiento: a.punzonamiento } : {}),
+              ...(a.placas ? { placas: a.placas } : {}),
             };
   return Object.keys(r).length ? r : undefined;
 }
@@ -1123,7 +1124,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
   const entero = ed?.proyecto.armado;
   // El armado con el que se comprueba y se dibuja: con una propuesta en marcha, lo propuesto hasta ahora
   const vigente = enCurso?.armado ?? entero;
-  const armado = useMemo(() => armadoDe(tipo, vigente), [tipo, vigente?.pilares, vigente?.vigas, vigente?.forjados, vigente?.punzonamiento, vigente?.zapatas, vigente?.vigasCimentacion, vigente?.zapatasCombinadas, vigente?.muros, vigente?.zapatasCorridas]); // eslint-disable-line react-hooks/exhaustive-deps -- sólo los bloques del tipo
+  const armado = useMemo(() => armadoDe(tipo, vigente), [tipo, vigente?.pilares, vigente?.vigas, vigente?.forjados, vigente?.punzonamiento, vigente?.placas, vigente?.zapatas, vigente?.vigasCimentacion, vigente?.zapatasCombinadas, vigente?.muros, vigente?.zapatasCorridas]); // eslint-disable-line react-hooks/exhaustive-deps -- sólo los bloques del tipo
   const activo = !proyecto.desactualizado;
   /** El tipo que se mira se está proponiendo y aún no ha acabado: su tabla y su planta esperan (no se comprueba con el armado de antes). */
   const proponiendose = !!enCurso && enCurso.tipos.includes(tipo) && !enCurso.hechos.includes(tipo);

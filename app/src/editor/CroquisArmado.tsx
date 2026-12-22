@@ -9,7 +9,7 @@
  * comprobaciones; aquí sólo se pinta.
  */
 import type { CSSProperties, ReactNode } from "react";
-import { areaDe, barrasDe, ramasDe, textoBarrasForjado, textoCercosPilar, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraForjado, type ArmaduraPunzonamiento, type BarrasCara, type BarrasForjado, type BarrasZapata, type CercosViga, type Zapata, type ZapataCombinada } from "../../../src/comprobaciones/armado.ts";
+import { areaDe, barrasDe, ramasDe, textoBarrasForjado, textoCercosPilar, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraForjado, type ArmaduraPunzonamiento, type PlacaPunzonamiento, type BarrasCara, type BarrasForjado, type BarrasZapata, type CercosViga, type Zapata, type ZapataCombinada } from "../../../src/comprobaciones/armado.ts";
 import type { ArmadoMuro } from "../../../src/comprobaciones/armadoMuros.ts";
 import type { ZapataCorrida } from "../../../src/comprobaciones/armadoCorridas.ts";
 import { alzadoPilar, alzadoVano, seccionPilarArmada, seccionVigaArmada, ZONAS_VANO, type AlzadoPilar, type GrupoBarras, type SeccionArmada, type ZonaVano } from "../../../src/comprobaciones/dibujoArmado.ts";
@@ -82,7 +82,7 @@ function Seccion({ s, w, h, x0 = 0, y0 = 0, activo, titulo, cotaY = true }: { s:
 }
 
 /** Una entrada de la leyenda del croquis: el punto de su grupo y su texto. */
-function Entrada({ grupo, children, activo }: { grupo: GrupoBarras | "cercos"; children: ReactNode; activo?: boolean | undefined }) {
+function Entrada({ grupo, children, activo }: { grupo: GrupoBarras | "cercos" | "placa"; children: ReactNode; activo?: boolean | undefined }) {
   return (
     <span className="ca-entrada" data-activo={activo}>
       <i data-grupo={grupo} />
@@ -532,7 +532,7 @@ export function CroquisLosa({ g, armado, recubrimiento, activo }: { g: Extract<G
  * los perímetros de cercos, sólo en un pilar interior (en uno de borde o de esquina, lo que hay
  * depende del borde de la losa: se ve en la planta).
  */
-export function CroquisPunzonamiento({ g, armado, activo }: { g: Extract<GeometriaParte, { tipo: "punzonamiento" }>; armado: Partial<ArmaduraPunzonamiento> | undefined; activo: string | null }) {
+export function CroquisPunzonamiento({ g, armado, activo }: { g: Extract<GeometriaParte, { tipo: "punzonamiento" }>; armado: (Partial<ArmaduraPunzonamiento> & { placa?: Partial<PlacaPunzonamiento> }) | undefined; activo: string | null }) {
   const [W, H] = [300, 220];
   const [svg, letra] = useLetra(W);
   const sc = g.seccion;
@@ -568,6 +568,11 @@ export function CroquisPunzonamiento({ g, armado, activo }: { g: Extract<Geometr
         ) : (
           <span className="ca-dato">Sin armadura de punzonamiento.</span>
         )}
+        {armado?.placa?.t ? (
+          <Entrada grupo="placa" activo={!!activo?.startsWith("placa.")}>
+            Placa de {armado.placa.a} × {armado.placa.b} × {armado.placa.t} mm
+          </Entrada>
+        ) : null}
         {!interior && <span className="ca-dato">Pilar de {g.posicion}: los perímetros se cortan en el borde de la losa (aquí, enteros).</span>}
       </figcaption>
     </figure>

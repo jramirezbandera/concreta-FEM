@@ -47,6 +47,11 @@
  *  - **En una losa de cimentación** no se descuenta la reacción del terreno dentro del perímetro (del
  *    lado seguro).
  *
+ *  - **Un pilar de acero** (fase PA): el área cargada es su placa, con dos filas propias (su espesor y
+ *    su presión, `../placas.ts`). Sin placa, pendiente. Con una cruceta de UPN, el modo del módulo que
+ *    comprueba la placa sola: si no basta, pendiente, con el perímetro que hace falta (su reparto no lo
+ *    comprueba nadie).
+ *
  * Lo que no se comprueba no sale nunca como «cumple»: va a `pendientes`.
  */
 import { punchingDefaults, type PunchingInputs, type PunchingPosition } from "../concreta/data/defaults.ts";
@@ -56,8 +61,9 @@ import { distanciaDePerimetro, filasDeCercos, perimetroADistancia, type AreaCarg
 import type { CheckRow, CheckStatus } from "../concreta/lib/calculations/types.ts";
 import type { Vec2 } from "../../compilador/fisico.ts";
 import { puntoEnPoligono } from "../../compilador/poligonos.ts";
-import { areaBarrasForjado, DATOS_ARMADO, type ArmadoForjado, type ArmaduraForjado, type ArmaduraPunzonamiento, type DatosArmado } from "../armado.ts";
-import type { AreaCargada, DemandaPunzonamiento } from "../demandas/punzonamiento.ts";
+import { areaBarrasForjado, DATOS_ARMADO, type ArmadoForjado, type ArmaduraForjado, type ArmaduraPunzonamiento, type DatosArmado, type PlacaPunzonamiento } from "../armado.ts";
+import { areaConPlaca, type AreaCargada, type DemandaPunzonamiento } from "../demandas/punzonamiento.ts";
+import { espesorNecesario, placaApoyada, placaNoVale, presionPlaca, vueloPlaca } from "../placas.ts";
 
 /** Por debajo de esto (kN), el forjado no carga al pilar: no hay punzonamiento que comprobar. */
 export const V_MINIMO = 1;
@@ -70,8 +76,8 @@ const EFICAZ_MINIMO = 0.25;
 
 export type CaraPunzonamiento = "superior" | "inferior";
 
-/** Lo que hay que cambiar si una fila falla: la armadura de punzonamiento, la sección (canto, pilar, ábaco) o la armadura de flexión de la losa. */
-export type GrupoPunzonamiento = "cercos" | "seccion" | "losa";
+/** Lo que hay que cambiar si una fila falla: la armadura de punzonamiento, la sección (canto, pilar, ábaco), la armadura de flexión de la losa o la placa de un pilar de acero. */
+export type GrupoPunzonamiento = "cercos" | "seccion" | "losa" | "placa";
 
 export interface FilaPunzonamiento {
   /** `<cara>/<fila del módulo>` o `<cara>/abaco-…`. */
@@ -120,6 +126,8 @@ export interface CasoPunzonamiento {
   perimetros?: number;
   alcance?: number;
   entrada: PunchingInputs;
+  /** El área es la placa de un pilar de acero: su presión, MPa. */
+  presionPlaca?: number;
 }
 
 export interface ComprobacionPunzonamiento {
@@ -135,6 +143,8 @@ export interface ComprobacionPunzonamiento {
   pendientes: { motivo: string }[];
   /** Ninguna fila falla y nada queda pendiente. */
   cumple: boolean;
+  /** Un pilar de acero sin placa: es lo que falta para comprobarlo. */
+  faltaPlaca?: true;
   /** Llamadas al módulo. */
   llamadas: number;
 }
@@ -145,12 +155,14 @@ export interface ArmadoPunzonamiento {
   losa: ArmadoForjado;
   /** La armadura de punzonamiento junto al pilar, si la lleva. */
   cercos?: ArmaduraPunzonamiento;
+  /** La placa del pilar, si es de acero. */
+  placa?: PlacaPunzonamiento;
   recubrimiento: number;
   fyk: number;
 }
 
-export function armadoPunzonamiento(losa: ArmadoForjado, cercos: ArmaduraPunzonamiento | undefined, d?: DatosArmado): ArmadoPunzonamiento {
-  return { losa, ...(cercos ? { cercos } : {}), recubrimiento: d?.recubrimiento ?? DATOS_ARMADO.recubrimiento, fyk: d?.fyk ?? DATOS_ARMADO.fyk };
+export function armadoPunzonamiento(losa: ArmadoForjado, cercos: ArmaduraPunzonamiento | undefined, d?: DatosArmado, placa?: PlacaPunzonamiento): ArmadoPunzonamiento {
+  return { losa, ...(cercos ? { cercos } : {}), ...(placa ? { placa } : {}), recubrimiento: d?.recubrimiento ?? DATOS_ARMADO.recubrimiento, fyk: d?.fyk ?? DATOS_ARMADO.fyk };
 }
 
 const punto = (a: Vec2, b: Vec2) => a[0] * b[0] + a[1] * b[1];
@@ -425,8 +437,14 @@ export function disposicionCercos(modulo: AreaModulo, d: number, cercos: Armadur
   ];
 }
 
-const FILAS_AGOTAMIENTO = new Set(["punz-ved-max", "punz-ved-vrdc", "punz-ved-vrdcs"]);
-const GRUPOS: Record<string, GrupoPunzonamiento> = { "punz-rho-min": "losa", "punz-sr-max": "cercos", "punz-ved-max": "seccion", "punz-ved-vrdc": "cercos", "punz-ved-vrdcs": "cercos" };
+/** Con cruceta, la distancia de la placa a cada borde libre que pide el módulo (mm). */
+function huecosBorde(a: AreaCargada, g: Geometria): Partial<PunchingInputs> {
+  const ds = a.caras.flatMap((c, i) => (g.libre[i] ? [1000 * c.distancia] : []));
+  return { ...(ds[0] !== undefined ? { edgeY: ds[0] } : {}), ...(ds[1] !== undefined ? { edgeX: ds[1] } : {}) };
+}
+
+const FILAS_AGOTAMIENTO = new Set(["punz-ved-max", "punz-ved-vrdc", "punz-ved-vrdcs", "placa-espesor", "placa-presion"]);
+const GRUPOS: Record<string, GrupoPunzonamiento> = { "punz-rho-min": "losa", "punz-sr-max": "cercos", "punz-ved-max": "seccion", "punz-ved-vrdc": "cercos", "punz-ved-vrdcs": "cercos", "cru-class": "placa", "cru-edge-fit": "placa", "cru-edge-fit-2": "placa" };
 
 /** Comprueba el punzonamiento de un pilar en una losa con un armado dado. */
 export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzonamiento): ComprobacionPunzonamiento {
@@ -435,11 +453,12 @@ export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzona
   const pendientes: { motivo: string }[] = [];
   const pendiente = (motivo: string) => void (pendientes.some((p) => p.motivo === motivo) || pendientes.push({ motivo }));
   let llamadas = 0;
+  let faltaPlaca = false;
   const fin = (): ComprobacionPunzonamiento => {
     const agot = filas.filter((f) => FILAS_AGOTAMIENTO.has(f.id.split("/")[1]!) && !f.informativa);
     const aprovechamiento = agot.reduce((m, f) => Math.max(m, Number.isFinite(f.aprovechamiento) || f.estado === "fail" ? f.aprovechamiento : 0), 0);
     const sinArmadura = casos.reduce((m, c) => Math.max(m, c.resultado.vEd / c.resultado.vRdc), 0);
-    return { pilar: D.pilar, planta: D.planta, losa: D.losa, filas, casos, aprovechamiento, sinArmadura, pendientes, cumple: !pendientes.length && !filas.some((f) => f.estado === "fail"), llamadas };
+    return { pilar: D.pilar, planta: D.planta, losa: D.losa, filas, casos, aprovechamiento, sinArmadura, pendientes, cumple: !pendientes.length && !filas.some((f) => f.estado === "fail"), ...(faltaPlaca ? { faltaPlaca: true as const } : {}), llamadas };
   };
   if (D.material.tipo !== "hormigon") {
     pendiente(`el material ${D.material.id} de la losa no es hormigón`);
@@ -452,8 +471,29 @@ export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzona
     const signo = cara === "superior" ? -1 : 1;
     const suyas = D.combos.filter((c) => signo * c.Fz + c.aFz >= V_MINIMO);
     if (!suyas.length) continue;
-    const area = cara === "superior" ? (D.areas.inferior ?? D.areas.superior) : (D.areas.superior ?? D.areas.inferior);
-    if (!area) continue;
+    const suya = cara === "superior" ? (D.areas.inferior ?? D.areas.superior) : (D.areas.superior ?? D.areas.inferior);
+    if (!suya) continue;
+    // Fase PA: un pilar de acero carga por su placa
+    const perfil = suya.perfil;
+    const placa = perfil ? a.placa : undefined;
+    if (perfil) {
+      if (!placa && !perfil.asimetrico && perfil.grado) {
+        faltaPlaca = true;
+        pendiente(`el pilar es de acero (${suya.seccion}) y no tiene placa: sin ella no hay área cargada que comprobar`);
+        continue;
+      }
+      const no = placaNoVale(perfil, placa ?? { a: Infinity, b: Infinity, t: 1 }, suya.seccion);
+      if (no) {
+        pendiente(no);
+        continue;
+      }
+    }
+    const area = placa ? areaConPlaca(D, suya, placa.a / 1000, placa.b / 1000) : suya;
+    const cruceta = cara === "superior" ? placa?.cruceta : undefined;
+    if (cruceta !== undefined && a.cercos) {
+      pendiente("la placa lleva cruceta y la losa, cercos: no se comprueban juntos (quite uno de los dos)");
+      continue;
+    }
     const f = flexion(D, a, cara, area);
     if ("motivo" in f) {
       pendiente(f.motivo);
@@ -475,6 +515,8 @@ export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzona
     // La combinación de mayor β·VEd; los momentos, respecto al centro del área
     const [dx, dy] = [D.punto[0] - area.c[0], D.punto[1] - area.c[1]];
     let mejor: { Vef: number; V: number; planas: number; comb: string } | null = null;
+    const apoyada = placa ? placaApoyada(placa, area.caras.map((x) => x.distancia)) : null;
+    let presion: { p: number; comb: string } | null = null;
     for (const c of suyas) {
       const V = signo * c.Fz + c.aFz;
       const [Mx, My] = [c.Mx + dy * c.Fz, c.My - dx * c.Fz];
@@ -483,6 +525,11 @@ export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzona
       const aE: Vec2 = [c.aMy + Math.abs(dx) * c.aFz, c.aMx + Math.abs(dy) * c.aFz];
       const Vef = cortanteEficaz(g, f.d, V, E, aE, area.ez, area.ey);
       if (!mejor || Vef > mejor.Vef) mejor = { Vef, V, planas: signo * c.FzVigasPlanas, comb: c.nombre };
+      if (apoyada) {
+        const segun = (u: Vec2): Vec2 => [punto(E, u), Math.abs(u[0]) * aE[0] + Math.abs(u[1]) * aE[1]];
+        const p = presionPlaca(apoyada, V, [segun(area.ez), segun(area.ey)], kExcentricidad);
+        if (!presion || p > presion.p) presion = { p, comb: c.nombre };
+      }
     }
     if (!mejor) continue;
     const beta = mejor.Vef / mejor.V;
@@ -513,6 +560,7 @@ export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzona
       hasShearReinf: a.cercos !== undefined,
       ...(a.cercos ? { swDiam: a.cercos.diametro, swLegs: a.cercos.ramas, sr: a.cercos.separacion } : {}),
       fywk: a.fyk,
+      ...(cruceta !== undefined && perfil?.grado ? { mode: "pilar-cruceta" as const, plateA: g.cx, plateB: g.cy, plateT: placa!.t, upnSize: cruceta, steelGrade: perfil.grado, ...huecosBorde(area, g) } : {}),
     };
     const r = calcPunching(entrada);
     llamadas++;
@@ -520,10 +568,22 @@ export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzona
       pendiente(`el módulo de punzonamiento rechaza la entrada: ${r.error}`);
       continue;
     }
-    const caso: CasoPunzonamiento = { cara, tramo: area.tramo, posicion: g.posicion, circular: g.circular, cx: g.cx, cy: g.cy, d: f.d, u1: g.u1, u1Eficaz: g.u1Eficaz, beta, betaModulo, VEd: mejor.V, vigasPlanas: mejor.planas, comb: mejor.comb, as: f.as, resultado: r, entrada };
+    const caso: CasoPunzonamiento = { cara, tramo: area.tramo, posicion: g.posicion, circular: g.circular, cx: g.cx, cy: g.cy, d: f.d, u1: g.u1, u1Eficaz: g.u1Eficaz, beta, betaModulo, VEd: mejor.V, vigasPlanas: mejor.planas, comb: mejor.comb, as: f.as, resultado: r, entrada, ...(presion ? { presionPlaca: presion.p } : {}) };
     for (const x of r.checks) {
       if (x.neutral || x.status === "neutral") continue;
       filas.push({ id: `${cara}/${x.id}`, cara, descripcion: x.description, articulo: x.article ?? "", aprovechamiento: Number.isFinite(x.utilization) ? x.utilization : Infinity, estado: x.status, ...(FILAS_AGOTAMIENTO.has(x.id) ? { comb: mejor.comb } : {}), grupo: GRUPOS[x.id] ?? "seccion", ...(x.id === "punz-ved-vrdc" && a.cercos ? { informativa: true as const } : {}), fila: x });
+    }
+    if (cruceta !== undefined && r.vEd > r.vRdc)
+      pendiente(`la placa sola no basta (vEd/vRd,c = ${(r.vEd / r.vRdc).toFixed(2).replace(".", ",")}): la cruceta UPN ${cruceta} tiene que llevar el perímetro crítico de ${g.u1Eficaz.toFixed(0)} a unos ${(g.u1Eficaz * (r.vEd / r.vRdc)).toFixed(0)} mm, y ese reparto no lo comprueba el programa: hay que justificarlo aparte`);
+    if (placa && perfil?.grado && presion) {
+      const p = presion.p;
+      const mpa = (x: number) => x.toFixed(2).replace(".", ",");
+      const propia = (id: string, descripcion: string, articulo: string, u: number) => void filas.push({ id: `${cara}/${id}`, cara, descripcion, articulo, aprovechamiento: Number.isFinite(u) ? u : Infinity, estado: u <= 1 + 1e-9 ? "ok" : "fail", comb: presion!.comb, grupo: "placa" });
+      const vuelo = vueloPlaca(perfil, placa);
+      const t = espesorNecesario(vuelo, p, perfil.grado, placa.t);
+      propia("placa-espesor", `Espesor de la placa: ${placa.t} mm ≥ c·√(3·p/fyd) = ${t.toFixed(1)} mm, con c = ${vuelo.toFixed(0)} mm del perfil al punto más lejano y p = ${mpa(p)} MPa`, "CE Anejo 26 §6.2.5", t / placa.t);
+      const lim = (2 / 3) * (D.material.fck / 1.5);
+      propia("placa-presion", `Presión de la placa en el hormigón: ${mpa(p)} MPa ≤ 2/3·fcd = ${mpa(lim)} MPa`, "CE Anejo 26 §6.2.5(7)", p / lim);
     }
     // Con armadura: los perímetros de cercos que pide uout
     const modulo: AreaModulo = { cx: g.cx, cy: g.cy, circular: g.circular, position: g.posicion };
@@ -539,7 +599,7 @@ export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzona
       const hasta = 1000 * Math.min(...area.abaco.filter((_, i) => !g.libre[i]));
       const propia = (id: string, descripcion: string, necesita: number, grupo: GrupoPunzonamiento) => {
         const u = necesita / hasta;
-        filas.push({ id: `${cara}/${id}`, cara, descripcion: `${descripcion}: ${necesita.toFixed(0)} mm ≤ ${hasta.toFixed(0)} mm (de la cara del pilar al borde del ábaco)`, articulo: "CE Anejo 19 §6.4.2", aprovechamiento: hasta > 0 ? u : Infinity, estado: hasta > 0 && u <= 1 ? "ok" : "fail", grupo });
+        filas.push({ id: `${cara}/${id}`, cara, descripcion: `${descripcion}: ${necesita.toFixed(0)} mm ≤ ${hasta.toFixed(0)} mm (de la cara ${placa ? "de la placa" : "del pilar"} al borde del ábaco)`, articulo: "CE Anejo 19 §6.4.2", aprovechamiento: hasta > 0 ? u : Infinity, estado: hasta > 0 && u <= 1 ? "ok" : "fail", grupo });
       };
       propia("abaco-u1", "El perímetro crítico (a 2·d) cabe en el ábaco", 2 * f.d, "seccion");
       if (a.cercos || r.vEd > r.vRdc) propia("abaco-uout", "El perímetro uout, a partir del que no hace falta armadura de punzonamiento, cabe en el ábaco", aOut, "seccion");

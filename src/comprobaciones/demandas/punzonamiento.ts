@@ -31,6 +31,7 @@ import { huellaPilar } from "../../compilador/geometria2d.ts";
 import { puntoEnPoligono } from "../../compilador/poligonos.ts";
 import { ejeSeccion } from "../../compilador/puntoFijo.ts";
 import type { Diagnostico } from "../../motor/diagnosticos.ts";
+import { perfilPlaca, type PerfilPlaca } from "../placas.ts";
 import { SITUACIONES_ELU } from "./pilares.ts";
 
 /** Diferencia entre los rayos de una cara (m) a partir de la que el borde no es paralelo a ella. */
@@ -55,6 +56,8 @@ export interface AreaCargada {
   ey: Vec2;
   /** null: ni rectangular ni circular (no se comprueba). m. */
   forma: FormaArea | null;
+  /** El pilar es de acero: su perfil. El área cargada es la de su placa (`areaConPlaca`). */
+  perfil?: PerfilPlaca;
   /** Las cuatro caras, en el orden [+ez, −ez, +ey, −ey] (en un círculo, las del cuadrado que lo envuelve). */
   caras: [CaraArea, CaraArea, CaraArea, CaraArea];
   /** En un reticular: la distancia de cada cara al borde de su ábaco, m; null si el centro no cae en ninguno. */
@@ -94,6 +97,8 @@ export interface DemandaPunzonamiento {
   /** Los contornos de las losas de la planta (con el ancho de sus vigas y sus tiras de borde) y sus huecos. */
   contornos: (readonly Vec2[])[];
   huecos: (readonly Vec2[])[];
+  /** Los ábacos de la losa, si es reticular. */
+  abacos?: (readonly Vec2[])[] | null;
   /** Las vigas planas que le llegan y las demás: lo que le pasan no cuenta (es el cortante de la viga). */
   vigasPlanas: string[];
   vigas: string[];
@@ -211,7 +216,14 @@ export function areaCargada(c: Vec2, giro: number, forma: FormaArea | null, secc
 function area(q: Consultas, p: Pilar, seccion: string, tramo: "inferior" | "superior", contornos: readonly (readonly Vec2[])[], abacos: readonly (readonly Vec2[])[] | null): AreaCargada {
   const sc = q.fisico.secciones.find((s) => s.id === seccion);
   const forma: FormaArea | null = sc?.forma === "rectangular" ? { tipo: "rectangulo", h: sc.h, b: sc.b } : sc?.forma === "circular" ? { tipo: "circulo", D: sc.D } : null;
-  return areaCargada(ejeSeccion(p, sc), p.giro ?? 0, forma, seccion, tramo, contornos, abacos);
+  const perfil = sc && perfilPlaca(sc, q.fisico.materiales.find((m) => m.id === sc.material));
+  return { ...areaCargada(ejeSeccion(p, sc), p.giro ?? 0, forma, seccion, tramo, contornos, abacos), ...(perfil ? { perfil } : {}) };
+}
+
+/** Fase PA: el área de un pilar de acero con su placa (a según ez, b según ey, m), con sus distancias a los bordes. */
+export function areaConPlaca(D: Pick<DemandaPunzonamiento, "contornos" | "abacos">, x: AreaCargada, a: number, b: number): AreaCargada {
+  const giro = (Math.atan2(x.ez[1], x.ez[0]) * 180) / Math.PI;
+  return { ...areaCargada(x.c, giro, { tipo: "rectangulo", h: a, b }, x.seccion, x.tramo, D.contornos, D.abacos ?? null), ez: x.ez, ey: x.ey, ...(x.perfil ? { perfil: x.perfil } : {}) };
 }
 
 const seccionEn = (p: Pilar, planta: string): string => p.tramos?.find((t) => t.planta === planta)?.seccion ?? p.seccion;
@@ -267,6 +279,7 @@ export function demandasPunzonamiento(q: Consultas, ids?: readonly string[]): Re
         areas,
         contornos,
         huecos,
+        abacos: t.valor.abacos,
         vigasPlanas: t.valor.vigasPlanas,
         vigas: t.valor.vigas,
         combos: (r.valor ?? []).map((x, i) => ({

@@ -103,12 +103,29 @@ export function gruposArmado(p: ArmadoParte): GrupoArmado[] {
       {
         titulo: "Cercos por perímetros",
         ruta: "",
+        // (en un pilar de acero, la unión puede llevar sólo la placa)
+        ...(p.acero ? { opcional: true } : {}),
         campos: [
           { ruta: "diametro", etiqueta: "Ø", clase: "diametro" },
           { ruta: "ramas", etiqueta: "ramas por cara", clase: "n" },
           { ruta: "separacion", etiqueta: "cada (mm)", clase: "mm" },
         ],
       },
+      ...(p.acero
+        ? [
+            {
+              titulo: "Placa del pilar de acero",
+              ruta: "placa",
+              opcional: true,
+              campos: [
+                { ruta: "placa.a", etiqueta: "según h (mm)", clase: "mm" as const },
+                { ruta: "placa.b", etiqueta: "según b (mm)", clase: "mm" as const },
+                { ruta: "placa.t", etiqueta: "espesor (mm)", clase: "mm" as const },
+                { ruta: "placa.cruceta", etiqueta: "cruceta UPN", clase: "n" as const, opcional: true, defecto: "sin ella" },
+              ],
+            },
+          ]
+        : []),
     ];
   if (p.tipo === "zapatas") {
     // CO5: las dimensiones y las parrillas (la posición —linderos, vigas centradoras—, el hormigón y las tierras se conservan: se editan en Modelo)
@@ -296,6 +313,7 @@ export function armadoDeBorrador(previo: unknown, grupos: readonly GrupoArmado[]
     const textos = g.campos.map((c) => (borrador[c.ruta] ?? "").trim());
     if (g.opcional && textos.every((t) => t === "")) {
       if (g.ruta) escribir(a, g.ruta, undefined);
+      else for (const c of g.campos) escribir(a, c.ruta, undefined);
       continue;
     }
     for (const [i, c] of g.campos.entries()) {
@@ -346,15 +364,20 @@ export interface ParteArmada {
 /** El armado del proyecto con el de una parte puesto (o quitado, con null): lo que se le da a la operación `armado`. */
 export function ponerArmado(previo: ArmadoProyecto | undefined, tipo: TipoComprobacion, p: ParteArmada, valor: object | null): ArmadoProyecto {
   const a = structuredClone(previo ?? {}) as ArmadoProyecto & Record<string, unknown>;
-  const porPlanta = (bloque: "pilares" | "punzonamiento") => {
+  const porPlanta = (bloque: "pilares" | "punzonamiento" | "placas", valor: object | null) => {
     const b = ((a[bloque] as Record<string, Record<string, unknown>> | undefined) ?? (a[bloque] = {} as never)) as Record<string, Record<string, unknown>>;
     const suyo = (b[p.pieza] ??= {});
     if (valor) suyo[p.planta!] = valor;
     else delete suyo[p.planta!];
     if (!Object.keys(suyo).length) delete b[p.pieza];
   };
-  if (tipo === "pilares") porPlanta("pilares");
-  else if (tipo === "punzonamiento") porPlanta("punzonamiento");
+  if (tipo === "pilares") porPlanta("pilares", valor);
+  else if (tipo === "punzonamiento") {
+    // PA: los cercos y la placa de un pilar de acero se escriben juntos y van en dos bloques
+    const { placa, ...cercos } = (valor ?? {}) as { placa?: object };
+    porPlanta("punzonamiento", Object.keys(cercos).length ? cercos : null);
+    porPlanta("placas", placa ?? null);
+  }
   else if (tipo === "losas") {
     const b = (a.forjados ??= {}) as Record<string, unknown>;
     if (valor) b[p.pieza] = valor;
@@ -410,7 +433,7 @@ export function ponerArmado(previo: ArmadoProyecto | undefined, tipo: TipoCompro
     while (lista.length && lista[lista.length - 1] === null) lista.pop();
     if (!lista.length) delete b[p.pieza];
   }
-  for (const k of ["pilares", "vigas", "forjados", "punzonamiento", "muros", "zapatas", "vigasCimentacion", "zapatasCombinadas", "zapatasCorridas"] as const) if (a[k] && !Object.keys(a[k]!).length) delete a[k];
+  for (const k of ["pilares", "vigas", "forjados", "punzonamiento", "placas", "muros", "zapatas", "vigasCimentacion", "zapatasCombinadas", "zapatasCorridas"] as const) if (a[k] && !Object.keys(a[k]!).length) delete a[k];
   return a;
 }
 

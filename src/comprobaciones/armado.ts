@@ -7,6 +7,7 @@
  * Sólo tipos y cuentas de barras: sin las copias de Concreta, para que lo use también el proyecto.
  * Unidades: mm y MPa.
  */
+import { getSizesUPN } from "./concreta/data/steelProfiles.ts";
 
 /** Barras intermedias de una cara, entre las de esquina; o las del anillo de un pilar circular. */
 export interface BarrasCara {
@@ -478,6 +479,38 @@ export function erroresPunzonamiento(a: ArmaduraPunzonamiento): string[] {
   if (!DIAMETROS.includes(a.diametro)) r.push(`Ø${String(a.diametro)} no es un diámetro de barra (${DIAMETROS.join(", ")})`);
   if (!(Number.isInteger(a.ramas) && a.ramas >= 1)) r.push(`${String(a.ramas)} ramas por cara no vale (un entero ≥ 1)`);
   if (!(Number.isFinite(a.separacion) && a.separacion > 0)) r.push(`la separación ${String(a.separacion)} no vale (mm, > 0)`);
+  return r;
+}
+
+/**
+ * La placa de acero entre una losa y un pilar de acero (fase PA): la que recibe la losa que cuelga de él,
+ * o la de la base del que carga sobre ella. Es el área cargada del punzonamiento. Centrada en el perfil,
+ * del acero del pilar; junto a un borde de la losa, se corta en él.
+ */
+export interface PlacaPunzonamiento {
+  /** Lado según el canto h del perfil, mm. */
+  a: number;
+  /** Lado según el ancho b del perfil, mm. */
+  b: number;
+  /** Espesor, mm. */
+  t: number;
+  /**
+   * Una cruceta de perfiles UPN soldada a la placa, por su tamaño (160: UPN 160). No se cuenta con ella:
+   * si la placa sola no basta, la unión queda pendiente de que el ingeniero compruebe su reparto.
+   */
+  cruceta?: number;
+}
+
+/** «placa 400×400×25» (con «+ cruceta UPN 160» si la lleva). */
+export const textoPlaca = (p: PlacaPunzonamiento): string => `placa ${p.a}×${p.b}×${p.t}${p.cruceta !== undefined ? ` + cruceta UPN ${p.cruceta}` : ""}`;
+
+/** Lo que no vale de una placa, en palabras; vacío si es un dato admisible. */
+export function erroresPlaca(p: PlacaPunzonamiento): string[] {
+  if (!p || typeof p !== "object") return ["faltan sus lados y su espesor"];
+  const r: string[] = [];
+  for (const [k, que, max] of [["a", "el lado a", 3000], ["b", "el lado b", 3000], ["t", "el espesor", 100]] as const)
+    if (!(Number.isFinite(p[k]) && p[k] > 0 && p[k] <= max)) r.push(`${que} (${String(p[k])}) no vale (mm, mayor que 0 y hasta ${max})`);
+  if (p.cruceta !== undefined && !getSizesUPN().includes(p.cruceta)) r.push(`UPN ${String(p.cruceta)} no es un perfil del catálogo (${getSizesUPN().join(", ")})`);
   return r;
 }
 

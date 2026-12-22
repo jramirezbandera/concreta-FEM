@@ -206,7 +206,7 @@ export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobac
           for (const t of dentroDe(contornoA(c, ez, ey, a, b, r0 + a2d), regiones)) P.push({ tipo: "linea", puntos: t, estilo: noAplica ? "armado-critico-sin" : "armado-critico", objeto: p.pieza });
           const arm = p.armado.tipo === "punzonamiento" ? p.armado.armado : undefined;
           const n = gm.perimetros ?? 0;
-          if (arm && n && gm.alcance) {
+          if (arm?.separacion && n && gm.alcance) {
             conCercos = true;
             for (let i = 0; i < n; i++) {
               const ri = (gm.alcance - (n - 1 - i) * arm.separacion) / 1000;
@@ -223,7 +223,7 @@ export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobac
       leyenda.push({ estilo: "armado-barra", texto: "Barras del tramo que llega a la planta, a escala en su huella" }, { estilo: "armado-cerco", texto: "Cerco" });
       notas.push("Rótulo: el pilar y las barras de su tramo (los cercos, en su armado, abajo); debajo, el aprovechamiento de la comprobación que manda. Las barras se ven al acercarse.");
     } else {
-      leyenda.push({ estilo: "armado-critico", texto: "Perímetro crítico, a 2·d de la cara del pilar" });
+      leyenda.push({ estilo: "armado-critico", texto: "Perímetro crítico, a 2·d de la cara del pilar (en uno de acero, de su placa)" });
       if (conCercos) leyenda.push({ estilo: "armado-cerco", texto: "Perímetros de cercos (radiales)" });
       if (sinComprobar) leyenda.push({ estilo: "armado-critico-sin", texto: "Perímetro crítico de referencia de un pilar que no se comprueba" });
       notas.push("Rótulo: el pilar, su armadura de punzonamiento y el aprovechamiento de la comprobación que manda. Los perímetros se cortan en el borde de las losas.");
@@ -500,7 +500,7 @@ export function punzonamiento3D(s: Sesion, armado: ArmadoProyecto | undefined): 
       anillo((2 * gm.d) / 1000, rgb(COLOR_APROVECHAMIENTO[cl]), 0);
       const arm = p.armado.tipo === "punzonamiento" ? p.armado.armado : undefined;
       const n = gm.perimetros ?? 0;
-      if (arm && n && gm.alcance)
+      if (arm?.separacion && n && gm.alcance)
         for (let i = 0; i < n; i++) {
           const ri = (gm.alcance - (n - 1 - i) * arm.separacion) / 1000;
           if (ri > 0) {

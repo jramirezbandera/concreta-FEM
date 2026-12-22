@@ -36,7 +36,7 @@ import { comprobarBarras } from "../src/comprobaciones/barras.ts";
 import { armadoPropuestoVigas, comprobarVigas } from "../src/comprobaciones/vigas.ts";
 import { armadoPropuestoLosas, comprobarLosas } from "../src/comprobaciones/losas.ts";
 import { armadoPropuestoMuros, comprobarMuros } from "../src/comprobaciones/muros.ts";
-import { armadoPropuestoPunzonamiento, comprobarPunzonamientos } from "../src/comprobaciones/punzonamiento.ts";
+import { armadoPropuestoPunzonamiento, comprobarPunzonamientos, placasPropuestas } from "../src/comprobaciones/punzonamiento.ts";
 import { armadoPropuestoCombinadas, armadoPropuestoZapatasCorridas, armadoPropuestoVigasCimentacion, armadoPropuestoZapatas, comprobarZapatas } from "../src/comprobaciones/zapatas.ts";
 import { DATOS_ARMADO } from "../src/comprobaciones/armado.ts";
 import { proponerAlinear, textoGrupo, TOLERANCIA_ALINEAR } from "../src/editor/alinear.ts";
@@ -837,7 +837,7 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
     if (!todas.valido) return mala(todas.diagnosticos);
     forjados = armadoPropuestoLosas(todas.valor, forjados);
   }
-  const rz = conPunzonamiento ? comprobarPunzonamientos(q, forjados, l.proyecto.armado?.punzonamiento, datos, { ...(idsPilares.length ? { ids: idsPilares } : {}), proponer: armar, filas }) : null;
+  const rz = conPunzonamiento ? comprobarPunzonamientos(q, forjados, l.proyecto.armado?.punzonamiento, datos, { ...(idsPilares.length ? { ids: idsPilares } : {}), proponer: armar, filas, ...(l.proyecto.armado?.placas ? { placas: l.proyecto.armado.placas } : {}) }) : null;
   if (rz && !rz.valido) return mala(rz.diagnosticos);
   // MU4: el arranque de un muro con zapata corrida excéntrica, con su armado: al armar, el que se propone
   const armadoDeMuros = armar && rm?.valido ? armadoPropuestoMuros(rm.valor, l.proyecto.armado?.muros) : l.proyecto.armado?.muros;
@@ -894,7 +894,7 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
     ...(rv?.valido ? { vigas: armadoPropuestoVigas(rv.valor, l.proyecto.armado?.vigas) } : {}),
     ...(rl?.valido ? { forjados: armadoPropuestoLosas(rl.valor, l.proyecto.armado?.forjados) } : {}),
     ...(rm?.valido ? { muros: armadoPropuestoMuros(rm.valor, l.proyecto.armado?.muros) } : {}),
-    ...(rz?.valido ? { punzonamiento: armadoPropuestoPunzonamiento(rz.valor, l.proyecto.armado?.punzonamiento) } : {}),
+    ...(rz?.valido ? { punzonamiento: armadoPropuestoPunzonamiento(rz.valor, l.proyecto.armado?.punzonamiento), placas: placasPropuestas(rz.valor, l.proyecto.armado?.placas) } : {}),
     ...(rf?.valido ? { zapatas: armadoPropuestoZapatas(rf.valor, l.proyecto.armado?.zapatas) } : {}),
     ...(rf?.valido && rf.valor.vigas ? { vigasCimentacion: armadoPropuestoVigasCimentacion(rf.valor, l.proyecto.armado?.vigasCimentacion) } : {}),
     ...(rf?.valido && rf.valor.combinadas ? { zapatasCombinadas: armadoPropuestoCombinadas(rf.valor, l.proyecto.armado?.zapatasCombinadas) } : {}),

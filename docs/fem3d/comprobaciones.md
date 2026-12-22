@@ -1768,6 +1768,37 @@ Por tramo, en todas las combinaciones de ELU y en los dos extremos de cada barra
 
 **Queda:** la fisuración en servicio de la zapata a lo largo (tampoco se mira a través); la flexión se toma en el eje del muro al que llega, no en su cara (del lado seguro); con barras arriba, la zapata va fisurada y en el cálculo sigue con su sección bruta; el despegue; y la sombra.
 
+### 8.51 PA, el punzonamiento de los pilares de acero, por su placa (2026-12-22)
+
+Una unión de losa con un pilar de acero quedaba pendiente: el módulo sólo conoce áreas cargadas rectangulares y circulares (`auditoria-5.md` §11). Ahora se comprueba con su **placa** como área cargada. Los pilares de hormigón no cambian (la referencia de CO4, idéntica).
+
+**PA-1, lo que el módulo de Concreta no hace.** Su modo de crucetas UPN no comprueba la cruceta: da el punzonamiento de la placa sola y las capacidades del UPN, y deja el reparto a mano (se quitó su diseñador automático, que tenía un signo cambiado). El Código Estructural tampoco da una regla para las crucetas. Así que llevarlo al adaptador no bastaba para cerrar una unión: lo que la cierra es la placa.
+
+**El dato:** `armado.placas.<pilar>.<planta de la losa>` = `{ a, b, t, cruceta? }`, en mm: `a` según el canto h del perfil, `b` según su ancho y `t` el espesor, centrada en él y de su mismo acero. Fuera de la huella; sigue a su pilar y a su planta. Una por unión, para las dos caras. Donde el tramo es de hormigón no cuenta (`comprobacion/placa-sin-efecto` si lo son los dos).
+
+**La comprobación** (`src/comprobaciones/placas.ts`, `comprobar/punzonamiento.ts`): la de CO4 con la placa como área (posición, bordes, huecos, β, ábaco, cercos), y dos filas más:
+- `placa-espesor`: t ≥ c·√(3·p/fyd), el criterio de las bases de pilares (CE Anejo 26 §6.2.5). c es la mayor distancia de la placa al perfil: el vuelo, medio hueco entre sus chapas o, en un I, el borde frente al alma hasta la punta de las alas; en un tubo redondo, hasta la esquina;
+- `placa-presion`: p ≤ 2/3·fcd. p es la mayor presión lineal con V y la parte k de los momentos que β ya cuenta como cortante.
+
+Junto a un borde de la losa, la placa se corta en él.
+
+**Pendiente, nunca «cumple»:** sin placa; una menor que el perfil; un acero que no es S275 ni S355; un UPN solo o un angular; y con cruceta, si la placa sola no basta: dice hasta qué perímetro tiene que llegar la cruceta (aproximado: β cambia con él).
+
+**Proponer:** sin placa escrita, la menor (múltiplos de 50 mm, de 50 a 150 mm de vuelo) que basta sin cercos, con el menor espesor (15 a 50 mm); si ninguna, la menor con la que bastan unos cercos; y si tampoco, lo mismo hasta 250 mm de vuelo. La escrita se respeta.
+
+**En la app:** el banco de la unión lleva los campos de la placa junto a los de los cercos, y los perímetros se dibujan desde ella. En la CLI y el MCP, `placa` en cada unión de `fem comprobar` y `fem armar`.
+
+**Validación** (`placas.test.ts`): el oráculo `validacion/co/oraculo_placa.py` (siete casos: el punzonamiento a 1e-9, la presión por integración a 1e-4, c por fuerza bruta y el espesor a ≤ 1 %), lo que queda pendiente, el sismo en las dos caras, lo propuesto que cumple y un puesto menos que no, el giro de 90° y una losa calculada sobre nueve HEB 200. **El oráculo encontró un error antes de darlo por bueno:** el borde de la placa frente al alma no se contaba, y en un HEB 200 el espesor salía un 24 % corto.
+
+**Decisiones de Claude, por confirmar por el usuario:**
+- **PA-a:** la presión, uniforme más lineal en toda la placa (no concentrada en su borde), con la parte k del momento.
+- **PA-b:** el espesor es una condición; no se reduce el área cargada de una placa delgada.
+- **PA-c:** 2/3·fcd, sin el confinamiento del hormigón de alrededor.
+- **PA-d:** proponer agranda la placa antes que poner cercos hasta 150 mm de vuelo, y a partir de ahí pone cercos antes (con un HEB 200 y 6 m de luz, una de 300 × 300 con cercos en vez de una de 700 × 700 × 40).
+- **PA-e:** la cruceta no se cuenta. Contarla pide un método que el Código no da.
+
+**Queda:** la soldadura del perfil a la placa y los anclajes que pasan el momento; la placa de la base en su zapata (sigue por la caja del perfil); la placa en el alzado y el 3D.
+
 ## 9. Fuera de esta fase
 
 - Lo de CO-b: acero, muros, viguetas y encepados (las zapatas combinadas, hechas en §8.38).
@@ -1777,7 +1808,7 @@ Por tramo, en todas las combinaciones de ELU y en los dos extremos de cada barra
 - La comprobación geotécnica completa de la losa de cimentación (LC-f).
 - Los planos de armado y su DXF (A6), y los PDF de cada pieza que hace Concreta.
 - La resistencia al fuego.
-- Del punzonamiento (CO4): las barras levantadas y los pernos; el anclaje de los cercos; descontar la reacción del terreno en una losa de cimentación; los pilares de sección que no es rectangular ni circular (los de acero, pendientes: Concreta los tiene con su modo de crucetas UPN para pilar metálico, ya en la copia; falta el adaptador, `auditoria-5.md` §11), los circulares de borde y los que tienen borde libre en dos caras opuestas; el cortante de la losa contra la cara de una viga junto a un pilar (CO4-4).
+- Del punzonamiento (CO4): las barras levantadas y los pernos; el anclaje de los cercos; descontar la reacción del terreno en una losa de cimentación; los pilares de sección que no es rectangular ni circular (los de acero, por su placa, §8.51), los circulares de borde y los que tienen borde libre en dos caras opuestas; el cortante de la losa contra la cara de una viga junto a un pilar (CO4-4).
 - De las losas (CO3): el cortante a un canto útil de la cara de los apoyos (se toma en la cara, §8.9) y el de las astillas de losa junto a una viga (CO4-7); la flecha de la losa fisurada (CO-k); los anclajes, los solapes y las longitudes de los refuerzos; la armadura de reparto, la de borde y la de las esquinas entrantes; la armadura transversal de una maciza; las viguetas de un unidireccional (CO-b); la membrana de la losa (con diafragma rígido no tiene valor); elegir qué dirección va por fuera (CO3-e); que los refuerzos sigan a la losa al moverla o girarla en el editor; partir o igualar las zonas de refuerzo (CO3-h).
 - De las vigas (CO2): mezclar diámetros en una cara (CO2-b), las longitudes, los solapes y los anclajes de los refuerzos y el decalaje de la ley de momentos (el refuerzo de un apoyo se entiende que cubre su cuarto de vano), el momento mínimo de empotramiento en los apoyos del §9.2.1.2(1) (el modelo ya da el del pórtico), el cortante a un canto útil de la cara (se toma el de la cara), la armadura de piel que no sea por torsión, igualar el armado entre vanos y vigas, y las vigas en T o con la losa como cabeza.
 

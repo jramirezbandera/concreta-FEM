@@ -19,7 +19,7 @@
 import { cimentacionDe, esGenerado } from "../comprobaciones/enCalculo.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { ComprobacionesInforme } from "../agente/informe.ts";
-import { DATOS_ARMADO, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraPunzonamiento, type DatosArmado } from "../comprobaciones/armado.ts";
+import { DATOS_ARMADO, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraPunzonamiento, type DatosArmado, type PlacaPunzonamiento } from "../comprobaciones/armado.ts";
 import { armadoPropuestoLosas, pasosLosas } from "../comprobaciones/losas.ts";
 import { agotar, type Paso } from "../comprobaciones/pasos.ts";
 import { pasosBarras } from "../comprobaciones/barras.ts";
@@ -28,7 +28,7 @@ import { solapesPilar } from "../comprobaciones/armar/pilares.ts";
 import { SITUACIONES_ELU } from "../comprobaciones/demandas/pilares.ts";
 import { datosViga, filasPilarQ, type Esfuerzo } from "./datos.ts";
 import type { Extremo, TramoEnvolvente } from "../agente/consultas.ts";
-import { armadoPropuestoPunzonamiento, pasosPunzonamientos } from "../comprobaciones/punzonamiento.ts";
+import { armadoPropuestoPunzonamiento, pasosPunzonamientos, placasPropuestas } from "../comprobaciones/punzonamiento.ts";
 import { armadoPropuestoVigas, pasosVigas } from "../comprobaciones/vigas.ts";
 import { armadoPropuestoCombinadas, armadoPropuestoVigasCimentacion, armadoPropuestoZapatas, armadoPropuestoZapatasCorridas, contornoZapata, diagnosticoAtado, pasosZapatas } from "../comprobaciones/zapatas.ts";
 import { armadoPropuestoMuros, pasosMuros } from "../comprobaciones/muros.ts";
@@ -175,12 +175,16 @@ export interface DatoFicha {
   unidad?: string;
 }
 
+/** Lo de una unión de pilar y losa: los cercos de su punzonamiento y la placa de un pilar de acero. */
+export type ArmadoUnion = Partial<ArmaduraPunzonamiento> & { placa?: PlacaPunzonamiento };
+
 /** El armado de una parte, como dato del proyecto; `circular` y `reticular` dicen qué forma tiene (anillo; barras por nervio y ábacos). */
 export type ArmadoParte =
   | { tipo: "pilares"; armado?: ArmadoTramoPilar; circular?: true }
   | { tipo: "vigas"; armado?: ArmadoVanoViga }
   | { tipo: "losas"; armado?: ArmadoForjado; reticular?: true }
-  | { tipo: "punzonamiento"; armado?: ArmaduraPunzonamiento }
+  /** En un pilar de acero (`acero`), los cercos y la placa (`armado.placas`) juntos, y cada cosa puede faltar. */
+  | { tipo: "punzonamiento"; armado?: ArmadoUnion; acero?: true }
   | { tipo: "zapatas"; armado?: Zapata }
   /**
    * CO5-j: una viga de cimentación (en la pestaña de las zapatas): la del proyecto, si está (`id`), y
@@ -351,7 +355,7 @@ function armadoDe(tipo: TipoComprobacion, id: string, a: ArmadoProyecto | undefi
     return (tocado ? `${texto(a?.zapatas)}|${texto(a?.vigasCimentacion)}${suya}` : `${texto(a?.zapatas?.[id])}${suya}`) + deCorrida;
   }
   // El punzonamiento, con la armadura de flexión de las losas (cualquiera: no se sabe aquí cuál es la suya)
-  return `${texto(a?.punzonamiento?.[id])}|${texto(a?.forjados)}`;
+  return `${texto(a?.punzonamiento?.[id])}|${texto(a?.placas?.[id])}|${texto(a?.forjados)}`;
 }
 
 // ─── De cada módulo a la forma común ────────────────────────────────────────────────────────────
@@ -392,6 +396,12 @@ function geometriaLosa(q: Consultas, id: string): GeometriaParte {
 function seccionEnPlanta(q: Consultas, pilar: string, planta: string): { b: number; h: number } | { D: number } | undefined {
   const p = q.fisico.pilares?.find((x) => x.id === pilar);
   return p ? medidas(q, p.tramos?.find((t) => t.planta === planta)?.seccion ?? p.seccion) : undefined;
+}
+
+/** Si alguna sección del pilar es de acero (fase PA: puede llevar placa). */
+function deAcero(q: Consultas, pilar: string): boolean {
+  const p = q.fisico.pilares?.find((x) => x.id === pilar);
+  return !!p && [p.seccion, ...(p.tramos ?? []).map((t) => t.seccion)].some((id) => q.fisico.secciones.some((s) => s.id === id && (s.forma === "I" || s.forma === "perfil")));
 }
 
 /** El fck del material de una sección, si es hormigón. */
@@ -805,7 +815,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
     }
     return { valido: true, valor: { fichas, diagnosticos: r.diagnosticos } };
   }
-  const r = yield* pasosPunzonamientos(q, a?.forjados, a?.punzonamiento, datos, { ids, filas: true });
+  const r = yield* pasosPunzonamientos(q, a?.forjados, a?.punzonamiento, datos, { ids, filas: true, ...(a?.placas ? { placas: a.placas } : {}) });
   if (!r.valido) return r;
   for (const p of r.valor.pilares) {
     const filas = (p.filas ?? []).map((f) => filaComun(f, `cara ${f.cara}`));
@@ -834,9 +844,9 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
       fallan: p.fallan,
       pendientes: p.pendientes.map((x) => x.motivo),
       filas,
-      armado: { tipo, ...(p.armadura ? { armado: p.armadura } : {}) },
+      armado: { tipo, ...(p.armadura || p.placa ? { armado: { ...p.armadura, ...(p.placa ? { placa: p.placa } : {}) } } : {}), ...(deAcero(q, p.pilar) ? { acero: true as const } : {}) },
       datos: d,
-      geometria: { tipo, ...(seccionEnPlanta(q, p.pilar, p.planta) ? { seccion: seccionEnPlanta(q, p.pilar, p.planta)! } : {}), ...(p.d !== undefined ? { d: p.d } : {}), ...(p.perimetros !== undefined ? { perimetros: p.perimetros } : {}), ...(p.alcance !== undefined ? { alcance: p.alcance } : {}), ...(p.posicion ? { posicion: p.posicion } : {}) },
+      geometria: { tipo, ...(p.porPlaca && p.placa ? { seccion: { b: p.placa.b, h: p.placa.a } } : seccionEnPlanta(q, p.pilar, p.planta) ? { seccion: seccionEnPlanta(q, p.pilar, p.planta)! } : {}), ...(p.d !== undefined ? { d: p.d } : {}), ...(p.perimetros !== undefined ? { perimetros: p.perimetros } : {}), ...(p.alcance !== undefined ? { alcance: p.alcance } : {}), ...(p.posicion ? { posicion: p.posicion } : {}) },
       ...(p.hipotesis ? { hipotesis: p.hipotesis } : {}),
     });
   }
@@ -878,7 +888,7 @@ export function alDia(s: Sesion, tipo: TipoComprobacion, armado: ArmadoProyecto 
  * (`Atendedor`).
  */
 export function claveAlDia(s: Sesion, tipo: TipoComprobacion, armado: ArmadoProyecto | undefined): string {
-  const suyo = tipo === "pilares" ? [armado?.pilares, armado?.acero] : tipo === "vigas" ? [armado?.vigas, armado?.acero] : tipo === "losas" ? armado?.forjados : tipo === "muros" ? armado?.muros : tipo === "zapatas" ? [armado?.zapatas, armado?.vigasCimentacion, armado?.zapatasCombinadas, armado?.zapatasCorridas, armado?.muros] : [armado?.punzonamiento, armado?.forjados];
+  const suyo = tipo === "pilares" ? [armado?.pilares, armado?.acero] : tipo === "vigas" ? [armado?.vigas, armado?.acero] : tipo === "losas" ? armado?.forjados : tipo === "muros" ? armado?.muros : tipo === "zapatas" ? [armado?.zapatas, armado?.vigasCimentacion, armado?.zapatasCombinadas, armado?.zapatasCorridas, armado?.muros] : [armado?.punzonamiento, armado?.placas, armado?.forjados];
   return `${tipo}|${texto(suyo)}|${obraClave(s, tipo)}`;
 }
 
@@ -1275,7 +1285,7 @@ export function* pasosArmar(s: Sesion, p: PedidoArmar): Generator<ProgresoTarea,
   /** Los bloques vacíos no se escriben. */
   const limpio = (a: ArmadoProyecto): ArmadoProyecto => {
     const r = { ...a };
-    for (const k of ["pilares", "vigas", "forjados", "punzonamiento", "muros", "zapatas", "vigasCimentacion", "zapatasCombinadas", "zapatasCorridas"] as const) if (r[k] && !Object.keys(r[k]!).length) delete r[k];
+    for (const k of ["pilares", "vigas", "forjados", "punzonamiento", "placas", "muros", "zapatas", "vigasCimentacion", "zapatasCombinadas", "zapatasCorridas"] as const) if (r[k] && !Object.keys(r[k]!).length) delete r[k];
     return r;
   };
   /**
@@ -1390,12 +1400,13 @@ export function* pasosArmar(s: Sesion, p: PedidoArmar): Generator<ProgresoTarea,
       for (const x of sin) sinPropuesta.push({ tipo: "zapatas", ...x });
     } else {
       // Con el armado de las losas que queda: el que se acaba de proponer o el del proyecto
-      const r = yield* deTipo(pasosPunzonamientos(q, armado.forjados, previo?.punzonamiento, datos, { ids, proponer: true }), tipo, k + 1, partes);
+      const r = yield* deTipo(pasosPunzonamientos(q, armado.forjados, previo?.punzonamiento, datos, { ids, proponer: true, ...(previo?.placas ? { placas: previo.placas } : {}) }), tipo, k + 1, partes);
       if (!r.valido) return r;
       // CO6-b: con «sólo lo que falta», la armadura escrita se conserva (lo propuesto parte de la de antes)
       const escrita = (x: { pilar: string; planta: string }) => !!previo?.punzonamiento?.[x.pilar]?.[x.planta];
       const nuevas = p.soloSinArmado ? r.valor.pilares.filter((x) => !escrita(x)) : r.valor.pilares;
       armado.punzonamiento = armadoPropuestoPunzonamiento({ ...r.valor, pilares: nuevas }, previo?.punzonamiento);
+      armado.placas = placasPropuestas({ ...r.valor, pilares: nuevas }, previo?.placas);
       diagnosticos.push(...r.diagnosticos);
       const conservadas = r.valor.pilares.length - nuevas.length;
       const uniones = nuevas.map((x) => ({ clave: `${x.pilar}/${x.planta}`, origen: x.origen, pendientes: x.pendientes.map((y) => y.motivo), sin: !x.cumple && x.origen !== "sin-armado" }));

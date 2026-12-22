@@ -16,10 +16,15 @@
  * cada 200, 150, 125, 100 o 75 mm; de menos a más acero por metro radial (a igual acero, los más
  * separados y los de menos ramas). Las ramas de más hacen falta en los perímetros lejanos, donde la
  * separación tangencial (≤ 2·d) pide más ramas que la resistencia (F24).
+ *
+ * Un pilar de acero sin placa (fase PA): se propone también la placa. Hasta 150 mm de vuelo, la menor con la
+ * que basta la losa sin cercos, con el menor espesor que aguanta su presión; si ninguna, la menor con la
+ * que bastan unos cercos; y después, lo mismo con las mayores. La placa escrita se respeta.
  */
-import { areaBarra, type ArmaduraPunzonamiento } from "../armado.ts";
+import { areaBarra, type ArmaduraPunzonamiento, type PlacaPunzonamiento } from "../armado.ts";
 import { comprobarPunzonamiento, type ArmadoPunzonamiento, type ComprobacionPunzonamiento } from "../comprobar/punzonamiento.ts";
 import type { DemandaPunzonamiento } from "../demandas/punzonamiento.ts";
+import { ESPESORES_PLACA, ladosPlaca } from "../placas.ts";
 
 export const DIAMETROS_PUNZONAMIENTO = [8, 10, 12] as const;
 export const RAMAS_PUNZONAMIENTO = [2, 3, 4, 5, 6, 8] as const;
@@ -35,6 +40,8 @@ export function tablaPunzonamiento(): ArmaduraPunzonamiento[] {
 export interface PropuestaPunzonamiento {
   /** null: no hace falta (si `comprobacion.cumple`) o no hay propuesta (`motivo`). */
   armadura: ArmaduraPunzonamiento | null;
+  /** La placa propuesta para un pilar de acero que no la tenía. */
+  placa?: PlacaPunzonamiento;
   /** La comprobación con lo propuesto (o sin armadura). */
   comprobacion: ComprobacionPunzonamiento;
   /** Armaduras probadas (0: basta sin ella). */
@@ -47,11 +54,46 @@ export interface PropuestaPunzonamiento {
 export function proponerPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzonamiento): PropuestaPunzonamiento {
   const { cercos: _c, ...sin } = a;
   const c0 = comprobarPunzonamiento(D, sin);
+  if (!c0.faltaPlaca) return proponerCercos(D, sin, c0);
+  // La placa: de cada tamaño, el menor espesor que la aguanta
+  const perfiles = [D.areas.inferior?.perfil, D.areas.superior?.perfil].flatMap((p) => (p && !p.asimetrico && p.grado ? [p] : []));
+  let mayor: PlacaPunzonamiento | null = null;
+  let probados = 0;
+  let ultima: PropuestaPunzonamiento | null = null;
+  // Las de vuelo habitual, sin cercos y con ellos; después, las grandes
+  for (const grande of [false, true]) {
+    const valen: { placa: PlacaPunzonamiento; c: ComprobacionPunzonamiento }[] = [];
+    for (const { a: la, b: lb, grande: g } of ladosPlaca(perfiles)) {
+      if (g !== grande) continue;
+      for (const t of ESPESORES_PLACA) {
+        const placa = { a: la, b: lb, t };
+        const c = comprobarPunzonamiento(D, { ...sin, placa });
+        probados++;
+        if (c.cumple) return { armadura: null, placa, comprobacion: c, probados };
+        if (c.filas.some((f) => f.estado === "fail" && f.grupo === "placa")) continue;
+        valen.push({ placa, c });
+        break;
+      }
+    }
+    for (const { placa, c } of valen) {
+      const p = proponerCercos(D, { ...sin, placa }, c);
+      probados += p.probados;
+      if (p.comprobacion.cumple) return { ...p, placa, probados };
+      ultima = p;
+      mayor = placa;
+    }
+  }
+  if (!mayor) return { armadura: null, comprobacion: c0, probados, motivo: `ninguna placa de hasta ${ESPESORES_PLACA[ESPESORES_PLACA.length - 1]} mm aguanta la presión de la losa sobre el pilar de acero` };
+  return { armadura: null, comprobacion: ultima!.comprobacion, probados, motivo: `ni con una placa de ${mayor.a} × ${mayor.b} × ${mayor.t} mm: ${ultima!.motivo ?? "no cumple"}` };
+}
+
+/** La armadura de punzonamiento con el área cargada dada (`sin`, sin cercos; `c0`, lo que sale sin ella). */
+function proponerCercos(D: DemandaPunzonamiento, sin: ArmadoPunzonamiento, c0: ComprobacionPunzonamiento): PropuestaPunzonamiento {
   if (c0.cumple) return { armadura: null, comprobacion: c0, probados: 0 };
   const fallan = c0.filas.filter((f) => f.estado === "fail");
   if (c0.pendientes.length) return { armadura: null, comprobacion: c0, probados: 0, motivo: c0.pendientes.map((p) => p.motivo).join("; ") };
   const ajenas = fallan.filter((f) => f.grupo !== "cercos");
-  const texto = (g: string) => (g === "losa" ? "falta armadura de flexión en la losa junto al pilar (cuantía mínima)" : "no basta la sección: hay que aumentar el canto de la losa, el pilar o el ábaco");
+  const texto = (g: string) => (g === "placa" ? "no basta la placa del pilar de acero: hay que cambiar sus lados, su espesor o su cruceta" : g === "losa" ? "falta armadura de flexión en la losa junto al pilar (cuantía mínima)" : "no basta la sección: hay que aumentar el canto de la losa, el pilar o el ábaco");
   // (el ábaco puede fallar sólo por uout: con cercos sigue fallando, y se dice abajo)
   const fijas = ajenas.filter((f) => !f.id.endsWith("/abaco-uout"));
   if (fijas.length) return { armadura: null, comprobacion: c0, probados: 0, motivo: [...new Set(fijas.map((f) => texto(f.grupo)))].join("; ") };

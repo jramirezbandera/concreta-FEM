@@ -10,7 +10,7 @@
 import { cimentacionDe, esGenerado } from "./enCalculo.ts";
 import type { Consultas, Respuesta } from "../compilador/consultas.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
-import { DATOS_ARMADO, textoPunzonamiento, type ArmadoForjado, type ArmaduraPunzonamiento, type DatosArmado } from "./armado.ts";
+import { DATOS_ARMADO, textoPlaca, textoPunzonamiento, type ArmadoForjado, type ArmaduraPunzonamiento, type DatosArmado, type PlacaPunzonamiento } from "./armado.ts";
 import { proponerPunzonamiento } from "./armar/punzonamiento.ts";
 import { armadoPunzonamiento, comprobarPunzonamiento, flexion, type CasoPunzonamiento, type CaraPunzonamiento, type ComprobacionPunzonamiento, type FilaPunzonamiento } from "./comprobar/punzonamiento.ts";
 import { demandasPunzonamiento, type DemandaPunzonamiento, type DemandasPunzonamiento } from "./demandas/punzonamiento.ts";
@@ -18,6 +18,9 @@ import { agotar, type Paso } from "./pasos.ts";
 
 /** La armadura de punzonamiento del proyecto: por pilar y por la planta de la losa. */
 export type ArmadoPunzonamientos = Record<string, Record<string, ArmaduraPunzonamiento>>;
+
+/** Las placas de los pilares de acero del proyecto (fase PA): por pilar y por la planta de la losa. */
+export type PlacasPunzonamiento = Record<string, Record<string, PlacaPunzonamiento>>;
 
 export interface FilaResumenPunzonamiento {
   id: string;
@@ -37,7 +40,12 @@ export interface PunzonamientoComprobado {
   /** De dónde sale la armadura de punzonamiento: del proyecto, de la tabla, no lleva, o la losa no tiene armado. */
   origen: "proyecto" | "propuesto" | "sin-armadura" | "sin-armado";
   armadura?: ArmaduraPunzonamiento;
-  /** «Ø8 2R/150 × 4 perímetros». */
+  /** Un pilar de acero: su placa, y si es la del proyecto o la que se propone. */
+  placa?: PlacaPunzonamiento;
+  placaPropuesta?: true;
+  /** El área cargada de la cara que manda es la placa. */
+  porPlaca?: true;
+  /** «placa 400×400×25 · Ø8 2R/150 × 4 perímetros». */
   texto?: string;
   /** Con armadura: los perímetros de cercos y hasta dónde llegan desde la cara del pilar, mm. */
   perimetros?: number;
@@ -94,12 +102,14 @@ export interface OpcionesPunzonamiento {
   ids?: readonly string[];
   /** Proponer de la tabla en vez de usar la armadura del proyecto. */
   proponer?: boolean;
+  /** Las placas de los pilares de acero del proyecto. */
+  placas?: PlacasPunzonamiento;
   /** Dar todas las filas. */
   filas?: boolean;
 }
 
 const finito = (x: number) => (Number.isFinite(x) ? x : null);
-const AGOTAMIENTO = /\/punz-ved-(max|vrdc|vrdcs)$/;
+const AGOTAMIENTO = /\/(punz-ved-(max|vrdc|vrdcs)|placa-(espesor|presion))$/;
 
 const fila = (f: FilaPunzonamiento): FilaResumenPunzonamiento => ({ id: f.id, cara: f.cara, descripcion: f.descripcion, articulo: f.articulo, aprovechamiento: finito(f.aprovechamiento), estado: f.estado, ...(f.comb ? { comb: f.comb } : {}) });
 
@@ -159,6 +169,7 @@ export function* pasosPunzonamientos(q: Consultas, forjados: Record<string, Arma
   const conVigas = new Set<string>();
   const conPlanas = new Set<string>();
   const cimentacion = new Set<string>();
+  const sinEfecto: string[] = [];
   for (const D of d.valor.demandas) {
     const base = { pilar: D.pilar, planta: D.planta, losa: D.losa, vigasPlanas: D.vigasPlanas, vigas: D.vigas };
     if (D.vigas.length) conVigas.add(D.pilar);
@@ -171,27 +182,35 @@ export function* pasosPunzonamientos(q: Consultas, forjados: Record<string, Arma
     }
     const suya = armaduras?.[D.pilar]?.[D.planta];
     let c: ComprobacionPunzonamiento;
+    // La placa sólo cuenta en una unión con un pilar de acero
+    const deAcero = !!(D.areas.inferior?.perfil || D.areas.superior?.perfil);
+    const escrita = op.placas?.[D.pilar]?.[D.planta];
+    if (escrita && !deAcero) sinEfecto.push(`${D.pilar} en ${D.planta}`);
+    let placa = deAcero ? escrita : undefined;
     let armadura: ArmaduraPunzonamiento | undefined = suya;
     let origen: PunzonamientoComprobado["origen"] = suya ? "proyecto" : "sin-armadura";
     let extra: Partial<PunzonamientoComprobado> = {};
     if (op.proponer) {
-      const p = proponerPunzonamiento(D, armadoPunzonamiento(losa, undefined, datos));
+      const p = proponerPunzonamiento(D, armadoPunzonamiento(losa, undefined, datos, placa));
       c = p.comprobacion;
       armadura = p.armadura ?? undefined;
-      origen = p.armadura ? "propuesto" : "sin-armadura";
-      extra = { probados: p.probados };
+      origen = p.armadura || p.placa ? "propuesto" : "sin-armadura";
+      extra = { probados: p.probados, ...(p.placa ? { placaPropuesta: true as const } : {}) };
+      placa = p.placa ?? placa;
       if (p.motivo && !c.pendientes.length) c = { ...c, pendientes: [{ motivo: `sin propuesta: ${p.motivo}` }], cumple: false };
-    } else c = comprobarPunzonamiento(D, armadoPunzonamiento(losa, suya, datos));
+    } else c = comprobarPunzonamiento(D, armadoPunzonamiento(losa, suya, datos, placa));
     resumen.llamadas += c.llamadas;
     // Sin combinaciones que carguen el pilar no hay nada que comprobar
     if (!c.casos.length && !c.pendientes.length) continue;
     const m = manda(c);
     const caso = c.casos.find((x) => x.cara === m?.cara) ?? c.casos[0];
-    if (op.filas) extra = { ...extra, hipotesis: hipotesis(D, caso, armadura, datos) };
+    if (op.filas) extra = { ...extra, hipotesis: hipotesis(D, caso, armadura, datos, placa) };
     pilares.push({
       ...base,
       origen,
-      ...(armadura ? { armadura, texto: `${textoPunzonamiento(armadura)}${caso?.perimetros ? ` × ${caso.perimetros} perímetros` : ""}` } : {}),
+      ...(armadura ? { armadura } : {}),
+      ...(placa ? { placa, ...(caso?.presionPlaca !== undefined ? { porPlaca: true as const } : {}) } : {}),
+      ...(armadura || placa ? { texto: [...(placa ? [textoPlaca(placa)] : []), ...(armadura ? [`${textoPunzonamiento(armadura)}${caso?.perimetros ? ` × ${caso.perimetros} perímetros` : ""}`] : [])].join(" · ") } : {}),
       ...(armadura && caso?.perimetros ? { perimetros: caso.perimetros, alcance: caso.alcance! } : {}),
       ...(caso ? { posicion: caso.posicion, cara: caso.cara, beta: caso.beta, VEd: caso.VEd, ...(D.vigasPlanas.length ? { porVigasPlanas: caso.vigasPlanas } : {}), comb: caso.comb, u1: caso.u1Eficaz, d: caso.d } : {}),
       cumple: c.cumple,
@@ -212,6 +231,7 @@ export function* pasosPunzonamientos(q: Consultas, forjados: Record<string, Arma
     if (p.cumple) resumen.cumplen++;
     else resumen.noCumplen++;
   }
+  if (sinEfecto.length) diagnosticos.push({ codigo: "comprobacion/placa-sin-efecto", severidad: "aviso", mensaje: `Hay una placa en ${sinEfecto.join(", ")}, donde el pilar no es de acero: no cuenta (el área cargada es la sección del pilar).` });
   if (resumen.sinArmadoLosa)
     diagnosticos.push({ codigo: "comprobacion/sin-armado", severidad: "aviso", mensaje: `El punzonamiento de ${resumen.sinArmadoLosa} de ${resumen.uniones} uniones de pilar y losa no se comprueba: su losa no tiene armado en el proyecto (armado.forjados); «fem armar» propone uno.` });
   if (conVigas.size || conPlanas.size) {
@@ -235,6 +255,14 @@ export function* pasosPunzonamientos(q: Consultas, forjados: Record<string, Arma
   return { valido: true, valor: { pilares, sinUnion, resumen }, diagnosticos };
 }
 
+/** El bloque `armado.placas` con las propuestas: las escritas se conservan. */
+export function placasPropuestas(c: ComprobacionPunzonamientos, previo: PlacasPunzonamiento | undefined): PlacasPunzonamiento {
+  const r: PlacasPunzonamiento = {};
+  for (const [id, t] of Object.entries(previo ?? {})) r[id] = { ...t };
+  for (const p of c.pilares) if (p.placaPropuesta && p.placa) (r[p.pilar] ??= {})[p.planta] ??= p.placa;
+  return r;
+}
+
 const mm = (x: number) => Math.round(x).toLocaleString("es-ES");
 const dos = (x: number) => x.toFixed(2).replace(".", ",");
 
@@ -243,13 +271,18 @@ const dos = (x: number) => x.toFixed(2).replace(".", ",");
  * posición y por qué, el canto útil, el perímetro crítico, β, la armadura de flexión que cuenta y lo
  * que no se comprueba aquí. Los números son los de la comprobación (la cara que manda).
  */
-function hipotesis(D: DemandaPunzonamiento, caso: CasoPunzonamiento | undefined, cercos: ArmaduraPunzonamiento | undefined, datos: DatosArmado | undefined): string[] {
+function hipotesis(D: DemandaPunzonamiento, caso: CasoPunzonamiento | undefined, cercos: ArmaduraPunzonamiento | undefined, datos: DatosArmado | undefined, placa?: PlacaPunzonamiento): string[] {
   const r: string[] = [];
   const vigas = [...new Set([...D.vigas, ...D.vigasPlanas])].sort();
   r.push(`Demanda: lo que la losa ${D.losa} pasa al pilar por su huella (la fuerza vertical y los dos momentos), en cada combinación de ELU; manda la de mayor β·VEd${caso ? ` (${caso.comb}: VEd = ${dos(caso.VEd)} kN)` : ""}.${vigas.length ? ` Lo que le llega por ${vigas.length === 1 ? "la viga" : "las vigas"} ${vigas.join(", ")} no cuenta: es su cortante, que se comprueba con ${vigas.length === 1 ? "ella" : "ellas"}.` : ""}`);
   if (!caso) return r;
   const area = caso.tramo === "inferior" ? (D.areas.inferior ?? D.areas.superior) : (D.areas.superior ?? D.areas.inferior);
-  r.push(caso.cara === "superior" ? `La losa cuelga del pilar: tracciona la cara superior y el área cargada es la sección del tramo de debajo${area ? ` (${area.seccion})` : ""}.` : `El pilar carga sobre la losa (apeado o en una losa de cimentación): tracciona la cara inferior y el área cargada es la sección del tramo de encima${area ? ` (${area.seccion})` : ""}.`);
+  r.push(caso.cara === "superior" ? `La losa cuelga del pilar: tracciona la cara superior y el área cargada es la ${placa && area?.perfil ? "placa" : "sección"} del tramo de debajo${area ? ` (${area.seccion})` : ""}.` : `El pilar carga sobre la losa (apeado o en una losa de cimentación): tracciona la cara inferior y el área cargada es la ${placa && area?.perfil ? "placa" : "sección"} del tramo de encima${area ? ` (${area.seccion})` : ""}.`);
+  if (caso.presionPlaca !== undefined && placa) {
+    r.push(`El pilar es de acero: el área cargada es su placa (${placa.a} × ${placa.b} × ${placa.t} mm, centrada en el perfil), que carga entera si su espesor basta para la presión que recibe (${dos(caso.presionPlaca)} MPa como mucho). No se comprueban la soldadura del perfil a la placa ni los anclajes que pasan el momento.`);
+    const cr = caso.resultado.cruceta;
+    if (cr) r.push(`Cruceta UPN ${cr.upnSize} (${cr.steelGrade}): MRd = ${dos(cr.MRd)} kN·m y Vpl,Rd = ${dos(cr.VplRd)} kN por perfil, como dato. La comprobación es la de la placa sola: el reparto de la cruceta no se cuenta.`);
+  }
   const nombre = { interior: "interior", borde: "de borde", esquina: "de esquina" }[caso.posicion];
   const caras = area?.caras.map((c) => (Number.isFinite(c.distancia) ? `${mm(1000 * c.distancia)} mm` : "—")).join(", ");
   r.push(`Posición: pilar ${nombre}. Una cara tiene el borde libre si el borde del forjado queda a menos de c∥/2 + π·d de ella (el perímetro que muere en el borde es más corto que el cerrado; CE A19 §6.4.2(4)).${caras ? ` Distancia de cada cara al borde: ${caras}.` : ""}${caso.posicion !== "interior" ? " El área se prolonga hasta el borde, como si el pilar estuviera enrasado." : ""}`);

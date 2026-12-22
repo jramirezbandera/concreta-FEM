@@ -496,6 +496,16 @@
           },
           "description": "CO4: la armadura de punzonamiento de la losa junto a cada pilar (su id), por la planta de la\nlosa. Sin ella, la losa se comprueba ahí sin armadura de punzonamiento."
         },
+        "placas": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/PlacaPunzonamiento"
+            }
+          },
+          "description": "PA: la placa de cada pilar de acero (su id) en cada losa a la que se une, por la planta de la\nlosa: el área cargada de su punzonamiento. Sin ella, esa unión queda pendiente."
+        },
         "zapatas": {
           "type": "object",
           "additionalProperties": {
@@ -2847,6 +2857,34 @@
         "seccion"
       ],
       "additionalProperties": false
+    },
+    "PlacaPunzonamiento": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "number",
+          "description": "Lado según el canto h del perfil, mm."
+        },
+        "b": {
+          "type": "number",
+          "description": "Lado según el ancho b del perfil, mm."
+        },
+        "t": {
+          "type": "number",
+          "description": "Espesor, mm."
+        },
+        "cruceta": {
+          "type": "number",
+          "description": "Una cruceta de perfiles UPN soldada a la placa, por su tamaño (160: UPN 160). No se cuenta con ella:\nsi la placa sola no basta, la unión queda pendiente de que el ingeniero compruebe su reparto."
+        }
+      },
+      "required": [
+        "a",
+        "b",
+        "t"
+      ],
+      "additionalProperties": false,
+      "description": "La placa de acero entre una losa y un pilar de acero (fase PA): la que recibe la losa que cuelga de él,\no la de la base del que carga sobre ella. Es el área cargada del punzonamiento. Centrada en el perfil,\ndel acero del pilar; junto a un borde de la losa, se corta en él."
     },
     "Planta": {
       "type": "object",
