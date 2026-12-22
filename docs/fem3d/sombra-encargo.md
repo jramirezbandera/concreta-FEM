@@ -124,6 +124,28 @@ A y B llevan el β de la comprobación de hoy, así que son aproximadas: al hace
 - **SM-4a, la cuenta A,** con β de los momentos de la losa y las vigas planas juntas, y con las esquinas comprobadas. Los bordes de F1 y F2 del 01 quedan en 0,88–0,90, como en CYPECAD; en las cubiertas se sigue por debajo (0,92 frente a 1,14 en el 01; 1,01–1,24 frente a 1,28–1,45 en el 03) por su β de 1,5, que el Código no pide cuando la excentricidad va hacia dentro.
 - **SM-4b:** el cortante de la losa en la cara de la viga, sin lo que entra en el pilar enrasado. L-F1 cumple en los dos modelos.
 
+**Los momentos de la losa** (`leer_mapas.py` y `momentos_losa.ts`, `out_momentos_losa.txt`; F1, 1,35·(PP + CM) + 1,5·Qa). De los colores de las dos capturas de momentos salen unos 9 750 valores, uno cada 10 cm:
+
+- **La media a lo ancho de cada corte coincide:** en los cuatro vanos, de −3 a +2 % con h = 0,75; en las cuatro caras de la línea de pilares interior, de −2 a +7 %. Con h = 0,25, de +2 a +9 %.
+- **Junto a las vigas de borde,** con h = 0,75 el negativo medio sale un 50 % mayor (−9,3 frente a −6,2 kN·m/m según X, a 20 cm de la cara) y con 0,25, un 5 %: es de la malla, del lado de la seguridad.
+- **Los picos no se pueden comparar:** junto a P5 y en las esquinas del hueco son singulares (en el mapa de CYPECAD, −157 kN·m/m a 10 cm de −35).
+
+**El hueco junto a P5, en el punzonamiento:** reduce el perímetro crítico un 18 %, y el nuestro (3 471 mm) es el de CYPECAD (3 518) con la misma diferencia que en los demás pilares (−1,0 a −1,3 %), que es la del canto útil (210 frente a 215 mm).
+
+**El armado de la losa** (leído en el DWG; mm²/m, base más refuerzo, F1, cara superior según X): CYPECAD lleva una base de Ø12/250 (452) y refuerzos a 250 mm; nosotros, Ø10/150 (524).
+
+| | CYPECAD | `fem armar` |
+|---|---|---|
+| Sobre P5 | 1 709 en la franja del pilar, de 1 256 a 904 a los lados | 1 429 en 2 m |
+| Sobre P4 (borde) | 1 256 | 1 864 en 1 m |
+| Vanos, cara inferior según X | 452 a 766 | 524 |
+
+En P4 se arma de más por la malla de 0,75, como arriba. No se ha medido el peso total de los refuerzos de CYPECAD.
+
+**Pilares y zapatas:** los pilares de CYPECAD llevan 8Ø12 en todos los tramos y trabajan como mucho al 59 %; `fem armar` pone 4Ø12, la mitad, y llega al 92 % (P4). Las zapatas, con los mismos lados a 0–15 cm (P5, 2,00 × 2,00 × 0,40 en los dos) y con 30–35 cm de canto por nuestros 40 en las demás.
+
+**Del 03 no queda nada por mirar** salvo el armado de las vigas, que CYPECAD no pudo dimensionar.
+
 ### El armado, propuesto por `fem armar`
 
 - **01A:** cumplen los 27 tramos de pilar, los 24 vanos, las losas, los 27 punzonamientos (ninguno pide armadura) y las 9 zapatas. Antes de SM-4a y SM-4b eran 15 punzonamientos (8, con armadura) y L-F1 no cumplía. Los pilares llevan 0,80 veces el acero de CYPECAD (sin sismo), y las zapatas miden de 5 a 10 cm menos de lado, con 40 cm de canto por 30 en las de esquina.
@@ -132,15 +154,27 @@ A y B llevan el β de la comprobación de hoy, así que son aproximadas: al hace
 
 ## Las cubiertas de madera de CYPE 3D (2026-12-22)
 
-En la misma entrega hay seis cubiertas de barras de GL24h: parhilera, parhilera con tirante, con tirante y cuadral, par y nudillo, par y nudillo ochavado, y pendolón (ésta sin calcular). La 03, la 04 y la 05 traen el listado en texto; la 01 y la 02, sólo en PDF (unas 2 500 páginas cada una).
+En la misma entrega hay seis cubiertas de barras: parhilera, parhilera con tirante, con tirante y cuadral, par y nudillo, par y nudillo ochavado, y pendolón (ésta sin calcular). Son de GL24h, menos la 02, que es de C24. La 03, la 04 y la 05 traen el listado en texto; la 01 y la 02, en PDF (unas 2 500 páginas cada una; se leen por la posición de las palabras, `leer_pdf.py` y `leer_tsv.py`).
 
-**El análisis coincide.** `validacion/sombra/madera/` monta las tres en el motor (748 barras) y las compara barra a barra, en sus tres estaciones: axiles a ≤ 0,03 kN, momentos a ≤ 0,05 kN·m y desplazamientos a ≤ 0,05 mm (`out_madera.txt`). Es el redondeo del listado. **Con una reserva:** los extremos articulados se leen de los resultados y, en la 03 y la 05, las cargas salen de las diferencias de N, Vy y Vz entre estaciones, porque falta su listado. En la 04 las cargas son las del listado.
+**Los esfuerzos coinciden en las cinco.** `validacion/sombra/madera/comparar.ts` las monta en el motor (1 094 barras) y las compara barra a barra, en todas las estaciones del listado: axiles a ≤ 0,03 kN, momentos a ≤ 0,05 kN·m y desplazamientos a ≤ 0,05 mm (`out_madera.txt`). Es el redondeo del listado. **Con una reserva:** los extremos articulados se leen de los resultados y, salvo en la 04, las cargas salen de las diferencias de N, Vy y Vz entre estaciones, porque falta su listado. Comparadas, las hipótesis de peso propio y de sobrecarga (la de nieve carga lo mismo); el sismo, no.
 
-**Para qué sirven:** de oráculo para un módulo de madera (CTE DB SE-M), que no existe. Traen el desglose de cada comprobación con su kmod, su kc y su γM.
+**Las comprobaciones, también** (`comprobar.ts`, `out_comprobaciones.txt`). Las traen la 01, la 02 y la 04. Se han escrito aparte las fórmulas del CTE DB SE-M (tracción, compresión con pandeo, flexión, flexión esviada, cortante, torsión y las combinadas) y se aplican a los esfuerzos del motor:
+
+- con las combinaciones persistentes, el aprovechamiento de la barra es el de CYPE en 530 de 595, a ≤ 0,6 puntos de %;
+- en 47 manda el sismo, que aquí no se rehace modo a modo: lo de CYPE cae entre lo persistente y una cota con todos los signos. No es una comprobación fina;
+- en 18 no coinciden: en 17 lo de aquí sale por encima, 15 por menos de 1,5 puntos y dos por 7 (N133/N2 y N134/N2 de la 04: 61,2 frente a 68,3 %). En ésas CYPE da la tracción con flexión en un punto interior (x = 0,361 m) y no en el extremo, donde con sus propios esfuerzos sale 67. No se sabe por qué; las dos cumplen. En la otra (N147/N1), lo de CYPE sale 0,8 puntos por encima;
+- no cumplen las mismas 12 barras de la 04, con los mismos números (de 128 a 164 %): son los seis pares de 200 × 140 de las tres formas con nudillo, a flexión junto a él.
+
+**Criterios de CYPE, para un módulo de madera:** kmod de la carga más corta de la combinación (la nieve, «duración media»); γM también en sismo (1,25 y 1,30, no 1,0); kcr = 0,67; kh en flexión y en tracción; el término cuadrático del axil sólo si λrel ≤ 0,3 en los dos planos; el pandeo, con la longitud de cada barra entre nudos (β = 1), sin mirar la pieza entera; sin vuelco lateral (longitud nula); y cortante con torsor, sumando los dos aprovechamientos («criterio de CYPE», no está en el DB). La 01 llama «maciza» a la escuadría de 100 × 100, pero la calcula como laminada GL24h.
+
+**La 03 y la 05 no traen comprobaciones.** Con las fórmulas de aquí y las persistentes cumplen todas sus barras (la mayor, 87 y 83 %). En la 05, la cota del sismo pasa del 100 % en cuatro: habría que mirarlas en CYPE.
+
+**Para qué sirven:** de oráculo para un módulo de madera (CTE DB SE-M), que el programa no tiene. El motor ya calcula estas estructuras; lo que falta es comprobarlas. `comprobar.ts` es el borrador de sus fórmulas.
 
 **Lo que hay que arreglar en ellas antes de usarlas para eso:**
 
 - ninguna lleva viento, que en una cubierta ligera suele mandar;
-- no tienen límites de flecha ni resistencia al fuego;
-- en la 04, casi todos los apoyos deslizan en su plano (primer modo de 4,58 s y 101 mm con el sismo) y tres pares de 200 × 140 no cumplen;
-- en todas, el nudo N4 está a x = 5,031 y no a 5,061.
+- el listado da las flechas pero no las compara con ningún límite, y son grandes: L/120 en la 04, L/125 en los cabios de la 01 y L/163 en los de la 02, elásticas (sin fluencia) y sumando la sobrecarga de mantenimiento y la nieve;
+- no hay resistencia al fuego, ni uniones, ni compresión perpendicular en los apoyos y los ensambles;
+- en la 04, casi todos los apoyos deslizan en su plano (primer modo de 4,58 s y 101 mm con el sismo);
+- en todas, el nudo N4 está 3 cm fuera de su línea (x = 5,031 y no 5,061).

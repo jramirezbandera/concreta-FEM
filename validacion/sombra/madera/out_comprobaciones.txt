@@ -1,0 +1,77 @@
+## 01 Parhilera (GL24h), 171 barras
+Comprobación: barras en que manda lo persistente / la sísmica / fuera de los dos; |dif.| máxima (puntos de %) donde manda lo persistente
+  Nt    157 / 14 / 0; máx. 0.06; la mayor, N100/N19: 8.4 / 8.4
+  Nc    157 / 14 / 0; máx. 0.20; la mayor, N64/N63: 20.1 / 20.1
+  My    159 / 4 / 8; máx. 0.42; la mayor, N58/N57: 76.6 / 76.7; fuera: N12/N11 0 / 2.3…0.6; N20/N19 0 / 2.3…0.6; N22/N21 0 / 2.3…0.6; N36/N35 0 / 2.3…0.6
+  Mz    171 / 0 / 0; máx. 0.32; la mayor, N31/N29: 1.8 / 1.5 (sismo ≤ 1.8)
+  Vy    167 / 4 / 0; máx. 0.22; la mayor, N31/N29: 1.2 / 1.0 (sismo ≤ 1.2)
+  Vz    169 / 2 / 0; máx. 0.23; la mayor, N58/N57: 34.4 / 34.4
+  Mx    171 / 0 / 0; máx. 0.00; la mayor, N2/N57: 0.0 / 0.0
+  MyMz  157 / 6 / 8; máx. 0.10; la mayor, N31/N29: 9.6 / 9.6; fuera: N99/N35 0.7 / 0.0…0.0; N35/N33 0.7 / 0.0…0.0; N100/N19 0.8 / 0.0…0.0; N19/N17 0.8 / 0.0…0.0
+  NtM   155 / 8 / 8; máx. 0.34; la mayor, N3/N2: 78.3 / 78.0; fuera: N99/N35 8.5 / 9.8…6.3; N35/N33 5.9 / 7.6…5.7; N100/N19 8.5 / 9.9…6.4; N19/N17 5.9 / 7.6…5.7
+  NcM   153 / 18 / 0; máx. 0.21; la mayor, N64/N63: 94.2 / 94.2
+  MV    171 / 0 / 0; máx. 0.00; la mayor, N2/N57: 0.0 / 0.0
+  total 163 / 0 / 8; máx. 0.34; la mayor, N64/N63: 94.2 / 94.2; fuera: N99/N35 8.5 / 9.8…6.3; N35/N33 6.2 / 7.6…5.7; N100/N19 8.5 / 9.9…6.4; N19/N17 6.2 / 7.6…5.7; N101/N21 8.5 / 9.8…6.4; N21/N23 6.2 / 7.6…5.7; N102/N11 8.5 / 9.8…6.3; N11/N9 6.2 / 7.6…5.6
+  No cumplen según CYPE: 0. Aquí, con las persistentes: 0
+
+## 02 Parhilera con tirante (C24), 175 barras
+Comprobación: barras en que manda lo persistente / la sísmica / fuera de los dos; |dif.| máxima (puntos de %) donde manda lo persistente
+  Nt    158 / 17 / 0; máx. 0.30; la mayor, N89/N88: 67.2 / 67.2
+  Nc    165 / 10 / 0; máx. 0.14; la mayor, N47/N1: 58.8 / 58.9
+  My    167 / 0 / 8; máx. 0.37; la mayor, N63/N66: 83.0 / 83.0; fuera: N12/N11 0 / 3.5…0.9; N20/N19 0 / 3.5…0.9; N22/N21 0 / 3.5…0.9; N36/N35 0 / 3.5…0.9
+  Mz    118 / 57 / 0; máx. 0.12; la mayor, N97/N47: 89.5 / 45.8 (sismo ≤ 89.5)
+  Vy    120 / 55 / 0; máx. 0.32; la mayor, N47/N56: 38.1 / 26.3 (sismo ≤ 38.1)
+  Vz    175 / 0 / 0; máx. 0.07; la mayor, N66/N69: 44.6 / 44.6
+  Mx    175 / 0 / 0; máx. 0.00; la mayor, N2/N57: 0.0 / 0.0
+  MyMz  93 / 9 / 73; máx. 0.15; la mayor, N97/N47: 89.6 / 0.0; fuera: N72/N75 73.2 / 0.0…58.0; N75/N78 73.3 / 0.0…58.0; N78/N81 73.2 / 0.0…58.0; N99/N41 8.4 / 0.0…0.0
+  NtM   131 / 32 / 12; máx. 0.39; la mayor, N3/N2: 78.2 / 77.8; fuera: N10/N9 14.4 / 13.4…4.5; N18/N17 14.4 / 13.4…4.5; N24/N23 14.4 / 13.4…4.5; N34/N33 14.4 / 13.4…4.5
+  NcM   159 / 8 / 8; máx. 0.27; la mayor, N47/N1: 92.2 / 92.2; fuera: N60/N59 44.4 / 46.5…18.0; N62/N59 44.4 / 46.5…18.0; N73/N72 68.1 / 69.6…19.2; N74/N72 68.1 / 69.6…19.2
+  MV    175 / 0 / 0; máx. 0.00; la mayor, N2/N57: 0.0 / 0.0
+  total 147 / 28 / 0; máx. 0.39; la mayor, N47/N1: 92.2 / 92.2
+  No cumplen según CYPE: 0. Aquí, con las persistentes: 0
+
+## 04 Par y nudillo (GL24h), 249 barras
+Comprobación: barras en que manda lo persistente / la sísmica / fuera de los dos; |dif.| máxima (puntos de %) donde manda lo persistente
+  Nt    190 / 59 / 0; máx. 0.34; la mayor, N6/N4: 65.0 / 65.0
+  Nc    207 / 42 / 0; máx. 0.34; la mayor, N74/N121: 36.2 / 16.0 (sismo ≤ 36.2)
+  My    214 / 25 / 10; máx. 0.50; la mayor, N85/N113: 161.8 / 161.8; fuera: N147/N1 57.1 / 56.4…20.5; N12/N11 0 / 3.3…0.9; N146/N13 37.1 / 37.5…9.9; N20/N19 0 / 3.3…0.9
+  Mz    86 / 159 / 4; máx. 0.32; la mayor, N37/N46: 78.9 / 79.0; fuera: N134/N2 17.7 / 18.3…17.2; N103/N1 17.6 / 18.0…14.3; N103/N104 0 / 1.0…3.9; N133/N134 0 / 2.8…4.5
+  Vy    111 / 138 / 0; máx. 0.30; la mayor, N74/N77: 71.0 / 7.1 (sismo ≤ 70.9)
+  Vz    223 / 20 / 6; máx. 0.34; la mayor, N113/N84: 99.2 / 99.2; fuera: N147/N1 29.6 / 29.2…10.1; N31/N135 22.6 / 21.9…8.3; N15/N143 22.4 / 21.6…6.4; N25/N139 22.6 / 21.9…7.4
+  Mx    155 / 52 / 42; máx. 0.30; la mayor, N119/N75: 25.1 / 5.1 (sismo ≤ 25.9); fuera: N3/N137 0.4 / 0.0…0.0; N137/N2 0.4 / 0.0…0.0; N6/N148 2.1 / 0.0…0.0; N148/N5 2.1 / 0.0…0.0
+  MyMz  165 / 51 / 33; máx. 0.34; la mayor, N85/N113: 162.3 / 162.4; fuera: N4/N147 65.1 / 64.3…30.6; N147/N1 57.3 / 56.6…30.6; N146/N13 38.7 / 39.1…19.6; N112/N87 44.5 / 0.0…36.9
+  NtM   189 / 53 / 7; máx. 0.57; la mayor, N86/N114: 164.3 / 164.3; fuera: N147/N1 58 / 57.2…32.1; N146/N13 39.1 / 39.5…21.3; N134/N2 61.2 / 68.3…57.0; N133/N2 61.2 / 68.2…60.7
+  NcM   200 / 36 / 13; máx. 0.36; la mayor, N113/N84: 156.3 / 156.3; fuera: N8/N7 8.4 / 0.0…6.5; N39/N23 14.6 / 15.6…4.6; N42/N33 14.6 / 15.6…4.7; N103/N104 18.5 / 18.9…20.0
+  MV    173 / 26 / 50; máx. 0.41; la mayor, N113/N84: 102.4 / 102.5; fuera: N2/N57 19.6 / 0.0…0.0; N57/N59 9.5 / 0.0…0.0; N59/N63 11.1 / 0.0…0.0; N63/N66 15.3 / 0.0…0.0
+  total 220 / 19 / 10; máx. 0.57; la mayor, N86/N114: 164.3 / 164.3; fuera: N147/N1 58 / 57.2…32.1; N146/N13 39.1 / 39.5…21.3; N134/N2 61.2 / 68.3…57.0; N133/N2 61.2 / 68.2…60.7; N131/N57 37.7 / 38.3…28.1; N132/N57 37.7 / 38.2…31.4; N105/N96 41.5 / 42.0…33.7; N106/N96 41.5 / 41.9…39.0; N103/N104 18.5 / 18.9…20.0; N133/N134 23.3 / 24.2…19.7
+  No cumplen según CYPE: 12. Aquí, con las persistentes: 12
+    N67/N125 (N67/N66, 200x140): 128.5 / 128.5 %
+    N125/N66 (N67/N66, 200x140): 132.2 / 132.2 %
+    N68/N126 (N68/N66, 200x140): 128.5 / 128.5 %
+    N126/N66 (N68/N66, 200x140): 132.2 / 132.2 %
+    N76/N119 (N76/N75, 200x140): 159.2 / 159.3 %
+    N119/N75 (N76/N75, 200x140): 146.3 / 146.3 %
+    N77/N120 (N77/N75, 200x140): 159.8 / 159.9 %
+    N120/N75 (N77/N75, 200x140): 146 / 146.0 %
+    N85/N113 (N85/N84, 200x140): 163.9 / 164.0 %
+    N113/N84 (N85/N84, 200x140): 156.3 / 156.3 %
+    N86/N114 (N86/N84, 200x140): 164.3 / 164.3 %
+    N114/N84 (N86/N84, 200x140): 155.9 / 156.0 %
+
+## 03 Parhilera con tirante y cuadral (GL24h), 177 barras
+  Sin comprobaciones en el listado. Aquí, por encima del 100 %: 0 con las persistentes y 0 con la cota del sismo. Las mayores:
+    N48/N4 (N48/N4, 120x80): 32.4 % (NtM); sismo ≤ 89.5 %
+    N68/N66 (N68/N66, 140x80): 87.0 % (NcM); sismo ≤ 27.1 %
+    N89/N87 (N89/N87, 140x80): 86.9 % (NcM); sismo ≤ 29.9 %
+    N44/N45 (N99/N100, S-160x160): 85.5 % (MV); sismo ≤ 44.5 %
+    N47/N56 (N99/N100, S-160x160): 83.9 % (MV); sismo ≤ 38.5 %
+    N6/N4 (N102/N100, S-180x180): 81.4 % (Vy); sismo ≤ 42.5 %
+
+## 05 Par y nudillo ochavado (GL24h), 322 barras
+  Sin comprobaciones en el listado. Aquí, por encima del 100 %: 0 con las persistentes y 4 con la cota del sismo. Las mayores:
+    N89/N111 (N89/N87, 100x70): 56.0 % (NcM); sismo ≤ 110.6 %
+    N85/N113 (N85/N84, 140x80): 81.9 % (NcM); sismo ≤ 109.2 %
+    N71/N124 (N71/N69, 120x80): 83.2 % (NcM); sismo ≤ 107.5 %
+    N70/N123 (N70/N69, 130x80): 82.4 % (NcM); sismo ≤ 102.0 %
+    N113/N84 (N85/N84, 140x80): 44.8 % (NcM); sismo ≤ 90.0 %
+    N86/N114 (N86/N84, 120x80): 70.1 % (NcM); sismo ≤ 88.9 %
