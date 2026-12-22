@@ -291,7 +291,7 @@ function Croquis({ ficha, armado, activo, grande, esfuerzos }: { ficha: FichaCom
   if (g.tipo === "muros")
     return (
       <>
-        <CroquisMuro g={g} armado={armado} recubrimiento={rec} activo={activo} />
+        <CroquisMuro g={g} armado={armado} recubrimiento={rec} activo={activo} pantalla={ficha.armado.tipo === "muros" && !!ficha.armado.pantalla && ((armado as Partial<ArmadoMuro> | undefined)?.pantalla ?? ficha.armado.pantalla.automatica)} />
         {g.despiece && <CuadroDespiece d={despieceMuro(g.despiece.geometria, armado as Partial<ArmadoMuro> | undefined, g.despiece.datos)} activo={activo} vacio="Sin parrillas no hay despiece: «Proponer» pone las de las tablas." />}
       </>
     );

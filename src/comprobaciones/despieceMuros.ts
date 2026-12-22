@@ -49,7 +49,7 @@
  */
 import { ANCLAJE_CON_PATILLA, BARRA_MAXIMA, MODULO_BARRA, PATILLA_MINIMA, pesoBarra, type FilaMedicion } from "./despieceVigas.ts";
 import { desarrolloCerco } from "./despieceVigas.ts";
-import { bordesPantalla, motivoHuecosBorde } from "./sismoArmado.ts";
+import { bordesPantalla, motivoHuecosBorde, type BordePantalla } from "./sismoArmado.ts";
 import { ALFA_SOLAPE } from "./solapes.ts";
 import type { ArmadoMuro, BarrasMuro, CaraMuro } from "./armadoMuros.ts";
 import { vuelosDeTramo, type ZapataCorrida } from "./armadoCorridas.ts";
@@ -128,6 +128,16 @@ function repartir(a: number, b: number, separacion: number): number[] {
   if (!(b - a > 1e-9)) return b - a > -1e-9 ? [(a + b) / 2] : [];
   const n = Math.ceil((b - a) / separacion - 1e-9) + 1;
   return Array.from({ length: n }, (_, i) => a + ((b - a) * i) / (n - 1));
+}
+
+/**
+ * D1: los bordes del muro que piden cercos (`bordesPantalla`) con la cota sobre la base de cada cerco, a
+ * `separacion` mm: los del despiece, y los que dibuja el croquis. Los que caen en un hueco no van.
+ */
+export function cercosDeBorde(g: Pick<GeometriaDespieceMuro, "largo" | "alto" | "huecos"> & { quiebros: readonly { s: number }[] }, separacion: number): { bordes: (BordePantalla & { filas: number[] })[]; sinCubrir: number[] } {
+  const cortes = [0, ...g.quiebros.map((q) => q.s), g.largo].sort((x, y) => x - y);
+  const { bordes, sinCubrir } = bordesPantalla(cortes.slice(1).map((s, i) => [cortes[i]!, s] as const), g.huecos, g.alto);
+  return { bordes: bordes.map((x) => ({ ...x, filas: separacion > 0 ? repartir(0, x.alto, separacion / 1000).filter((z) => !x.cortes.some(([z0, z1]) => z > z0 + 1e-9 && z < z1 - 1e-9)) : [] })), sinCubrir };
 }
 
 /** Una forma recta con una patilla en cada punta que la lleva (la misma vuelta, hacia el mismo lado). */
@@ -372,14 +382,12 @@ export function despieceMuro(g: GeometriaDespieceMuro, a: Partial<ArmadoMuro> | 
   // ── D1: los cercos de borde de cada machón de la parte baja (NCSE-02, figura 4.21) ──
   const cb = a.cercosBorde;
   if (cb && cb.diametro > 0 && cb.separacion > 0) {
-    const cortes = [0, ...g.quiebros.map((q) => q.s), L].sort((x, y) => x - y);
-    const { bordes, sinCubrir } = bordesPantalla(cortes.slice(1).map((s, i) => [cortes[i]!, s] as const), g.huecos, H);
+    const { bordes, sinCubrir } = cercosDeBorde(g, cb.separacion);
     if (sinCubrir.length) avisos.push(`${motivoHuecosBorde(sinCubrir)}.`);
     const grupos = new Map<number, { n: number; b: number }>();
     for (const x of bordes) {
       const b = Math.max(x.hasta - x.desde, 2 * rec + 0.1);
-      const n = repartir(0, x.alto, cb.separacion / 1000).filter((z) => !x.cortes.some(([z0, z1]) => z > z0 + 1e-9 && z < z1 - 1e-9)).length;
-      grupos.set(cm(b), { n: (grupos.get(cm(b))?.n ?? 0) + n, b });
+      grupos.set(cm(b), { n: (grupos.get(cm(b))?.n ?? 0) + x.filas.length, b });
     }
     for (const { n, b } of grupos.values()) P.poner({ papel: "cercos", que: `cercos de borde de ${f2(b)} m, cada ${cb.separacion} mm`, n, diametro: cb.diametro, forma: { tramos: [desarrolloCerco({ b: t * 1000, h: b * 1000 }, cb, datos.recubrimiento)], giros: [] }, origen: "cercosBorde" });
   }

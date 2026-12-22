@@ -1466,6 +1466,19 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .ca-cerco { fill: none; stroke: var(--color-text-secondary); stroke-linejoin: round; }
 .ca-cerco[data-fino] line { stroke: var(--color-text-tertiary); stroke-width: .8; }
 .ca-cerco[data-activo], .ca-cerco[data-activo] line { stroke: var(--color-accent); }
+/* D1: los cercos de borde de una pantalla y las horquillas de un muro */
+.ca-borde { fill: color-mix(in srgb, var(--ca-piel) 34%, var(--color-bg-surface)); fill-opacity: .88; stroke: var(--ca-piel); stroke-width: 1.2; }
+.ca-hueco-corte { fill: var(--color-bg-surface); }
+.ca-corte { fill: none; stroke: var(--color-text-secondary); stroke-width: 1; }
+.ca-borde[data-falta] { fill: var(--color-bg-surface); fill-opacity: .8; stroke: var(--color-state-warn); stroke-dasharray: 4 3; }
+.ca-borde[data-activo] { stroke-width: 2.4; }
+.ca-borde-cerco { stroke: var(--ca-piel); stroke-width: 1; }
+.ca-cerco.ca-cerco-borde { stroke: var(--ca-piel); }
+.croquis text.ca-rotulo[data-grupo="borde"] { fill: var(--ca-piel); }
+.ca-horquilla { fill: var(--ca-caraH); stroke: var(--color-bg-surface); stroke-width: .6; }
+.ca-horquilla-seccion { fill: none; stroke: var(--ca-caraH); stroke-linejoin: round; stroke-linecap: round; }
+.ca-entrada i[data-grupo="borde"] { border-radius: 2px; background: none; border: 1.5px solid var(--ca-piel); }
+.ca-entrada i[data-grupo="horquillas"] { background: var(--ca-caraH); }
 .ca-linea { fill: none; stroke: var(--color-text-primary); stroke-width: 1.8; stroke-linecap: round; }
 .ca-linea[data-grupo="inferior"] { stroke: var(--ca-inferior); }
 .ca-linea[data-grupo="superior"] { stroke: var(--ca-superior); }
