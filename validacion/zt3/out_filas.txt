@@ -1,0 +1,55 @@
+medianera · M
+   T1:largo-inferior      0.08 ok    M/z + T = 1,1 + 23,3 kN  ≤  As·fyd = 319,6 kN  ELU-PT-6
+   T1:largo-superior      0.01 ok    MEd = 0,9 kN·m  ≤  fctd·B·h²/6 = 64,7 kN·m  ELU-PT-8
+   T1:largo-cortante      0.03 ok    V = 3,6 kN, T = 2,4 kN·m  ≤  VRd,c = 211,8 kN, TRd,c = 154,3 kN·m  ELU-PT-8
+medianera-articulada · M
+   T1:largo-inferior      0.07 ok    T = 22,2 kN  ≤  As·fyd = 319,6 kN  ELU-PT-6
+medianera-centradoras · M
+   T1:largo-inferior      0.08 ok    M/z + T = 4,0 + 22,7 kN  ≤  As·fyd = 319,6 kN  ELU-PT-5
+   T1:largo-superior      0.02 ok    MEd = 1,5 kN·m  ≤  fctd·B·h²/6 = 64,7 kN·m  ELU-PT-2
+   T1:largo-cortante      0.20 ok    V = 1,0 kN, T = 30,8 kN·m  ≤  VRd,c = 209,9 kN, TRd,c = 154,3 kN·m  ELU-PT-6
+medianera-combinada · M
+   T1:largo-inferior      0.07 ok    M/z + T = 1,0 + 22,2 kN  ≤  As·fyd = 319,6 kN  ELU-PT-6
+   T1:largo-superior      0.01 ok    MEd = 0,9 kN·m  ≤  fctd·B·h²/6 = 64,7 kN·m  ELU-PT-8
+   T1:largo-cortante      0.07 ok    V = 1,7 kN, T = 9,7 kN·m  ≤  VRd,c = 210,0 kN, TRd,c = 154,3 kN·m  ELU-PT-8
+esquina · M
+   T1:largo-inferior      0.15 ok    M/z + T = 2,1 + 46,5 kN  ≤  As·fyd = 319,6 kN  ELU-PT-5
+   T1:largo-superior      0.80 ok    MEd = 51,6 kN·m  ≤  fctd·B·h²/6 = 64,7 kN·m  ELU-PT-8
+   T1:largo-cortante      0.63 ok    V = 44,3 kN, T = 64,5 kN·m  ≤  VRd,c = 212,7 kN, TRd,c = 154,3 kN·m  ELU-PT-6
+   T2:largo-inferior      0.08 ok    M/z + T = 1,9 + 22,3 kN  ≤  As·fyd = 319,6 kN  ELU-PT-6
+   T2:largo-superior      0.87 ok    MEd = 56,1 kN·m  ≤  fctd·B·h²/6 = 64,7 kN·m  ELU-PT-6
+   T2:largo-cortante      0.61 ok    V = 47,0 kN, T = 60,3 kN·m  ≤  VRd,c = 212,7 kN, TRd,c = 154,3 kN·m  ELU-PT-8
+esquina-dos-muros · M1
+   T1:largo-inferior      0.15 ok    M/z + T = 2,1 + 46,5 kN  ≤  As·fyd = 319,6 kN  ELU-PT-5
+   T1:largo-superior      0.80 ok    MEd = 51,6 kN·m  ≤  fctd·B·h²/6 = 64,7 kN·m  ELU-PT-8
+   T1:largo-cortante      0.63 ok    V = 44,3 kN, T = 64,4 kN·m  ≤  VRd,c = 212,7 kN, TRd,c = 154,3 kN·m  ELU-PT-6
+esquina-dos-muros · M2
+   T1:largo-inferior      0.08 ok    M/z + T = 1,9 + 22,3 kN  ≤  As·fyd = 319,6 kN  ELU-PT-6
+   T1:largo-superior      0.87 ok    MEd = 56,1 kN·m  ≤  fctd·B·h²/6 = 64,7 kN·m  ELU-PT-6
+   T1:largo-cortante      0.61 ok    V = 47,0 kN, T = 60,2 kN·m  ≤  VRd,c = 212,7 kN, TRd,c = 154,3 kN·m  ELU-PT-8
+te · M
+   T1:largo-inferior      0.35 ok    M/z + T = 63,0 + 49,1 kN  ≤  As·fyd = 319,6 kN  ELU-PT-6
+   T1:largo-superior      0.07 ok    MEd = 4,7 kN·m  ≤  fctd·B·h²/6 = 64,7 kN·m  ELU-PT-6
+   T1:largo-cortante      0.71 ok    V = 65,4 kN, T = 60,9 kN·m  ≤  VRd,c = 206,5 kN, TRd,c = 154,3 kN·m  ELU-PT-8
+te · MT (no cumple)
+   T1:largo-inferior      0.16 ok    M/z + T = 7,2 + 35,0 kN  ≤  As·fyd = 270,5 kN  ELU-PT-6
+   T1:largo-superior      2.20 fail  MEd = 120,7 kN·m  ≤  fctd·B·h²/6 = 54,8 kN·m  ELU-PT-6
+   T1:largo-cortante      0.98 ok    V = 175,5 kN, T = 0,7 kN·m  ≤  VRd,c = 180,0 kN, TRd,c = 125,1 kN·m  ELU-PT-8
+pilar-en-muro · M
+   T1:largo-inferior      0.62 ok    M/z + T = 56,4 + 172,2 kN  ≤  As·fyd = 368,8 kN  ELU-PT-1
+   T1:largo-superior      0.05 ok    MEd = 3,6 kN·m  ≤  fctd·B·h²/6 = 74,7 kN·m  ELU-PT-5
+   T1:largo-cortante      0.27 ok    V = 55,1 kN, T = 4,1 kN·m  ≤  VRd,c = 223,3 kN, TRd,c = 183,7 kN·m  ELU-PT-8
+nucleo-comun · U (no cumple)
+nucleo (k = 15000) · NUCLEO
+   T1:largo-inferior      0.27 ok    M/z + T = 61,5 + 0,0 kN  ≤  As·fyd = 229,5 kN  ELU-SIS-17
+   T1:largo-superior      0.47 ok    MEd = 20,9 kN·m  ≤  fctd·B·h²/6 = 44,6 kN·m  ELU-SIS-22
+   T1:largo-cortante      0.50 ok    V = 93,3 kN, T = 1,7 kN·m  ≤  VRd,c = 192,5 kN, TRd,c = 113,1 kN·m  ELU-SIS-18
+   T2:largo-inferior      0.24 ok    M/z + T = 46,3 + 13,1 kN  ≤  As·fyd = 245,9 kN  ELU-PT-21
+   T2:largo-superior      0.18 ok    MEd = 8,5 kN·m  ≤  fctd·B·h²/6 = 47,8 kN·m  ELU-SIS-38
+   T2:largo-cortante      0.16 ok    V = 24,4 kN, T = 4,8 kN·m  ≤  VRd,c = 206,0 kN, TRd,c = 122,6 kN·m  ELU-SIS-38
+   T3:largo-inferior      0.23 ok    M/z + T = 45,5 + 10,1 kN  ≤  As·fyd = 245,9 kN  ELU-PT-26
+   T3:largo-superior      0.04 ok    MEd = 1,8 kN·m  ≤  fctd·B·h²/6 = 47,8 kN·m  ELU-SIS-50
+   T3:largo-cortante      0.11 ok    V = 14,7 kN, T = 4,8 kN·m  ≤  VRd,c = 204,8 kN, TRd,c = 122,6 kN·m  ELU-SIS-54
+   T4:largo-inferior      0.24 ok    M/z + T = 46,2 + 13,1 kN  ≤  As·fyd = 245,9 kN  ELU-PT-23
+   T4:largo-superior      0.18 ok    MEd = 8,6 kN·m  ≤  fctd·B·h²/6 = 47,8 kN·m  ELU-SIS-54
+   T4:largo-cortante      0.16 ok    V = 23,8 kN, T = 5,3 kN·m  ≤  VRd,c = 205,9 kN, TRd,c = 122,6 kN·m  ELU-PT-28

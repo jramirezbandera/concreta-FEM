@@ -487,6 +487,15 @@ export function despieceCorrida(g: GeometriaDespieceCorrida, z: Partial<ZapataCo
       const sp = alModulo(ALFA_SOLAPE * lb(lg.diametro));
       for (const p of piezas(a0, a1, 0, 0, sp, (u, v) => v - u)) P.poner({ papel: "longitudinal", que: `longitudinal${que}`, n, diametro: lg.diametro, forma: { tramos: [p.b - p.a], giros: [] }, origen: "inferior.longitudinal" });
     }
+    // ZT3: las de arriba, de punta a punta como las de abajo; su solape, con adherencia mala (CE A19 §8.4.2: η₁ = 0,7)
+    const sup = z.superior;
+    if (valida(sup)) {
+      const n = repartir(rec, B - rec, sup.separacion / 1000).length;
+      const [a0, a1] = [inicioLibre ? rec : -(masInicio - rec), finLibre ? x.largo - rec : x.largo + masFin - rec];
+      const sp = alModulo((ALFA_SOLAPE * lb(sup.diametro)) / 0.7);
+      for (const p of piezas(a0, a1, 0, 0, sp, (u, v) => v - u)) P.poner({ papel: "superior", que: `superior a lo largo${que}`, n, diametro: sup.diametro, forma: { tramos: [p.b - p.a], giros: [] }, origen: "superior" });
+    }
   });
+  if (valida(z.superior)) avisos.push("Las barras de arriba van sobre caballetes, que no se despiezan.");
   return P.fin(avisos);
 }

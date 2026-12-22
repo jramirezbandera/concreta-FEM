@@ -1674,7 +1674,7 @@ Con los muros empotrados, los pilares se descargan de más: P7 pierde el 72 % de
 - Las ventanas, los tramos, las esquinas y las juntas, con lo que devuelve el terreno, y siempre con reparto lineal.
 - El hormigón, además, con el axil entero: lo del terreno más lo que se lleva cada centradora, repartido en su trozo de muro (ZT2-2).
 - Las centradoras, con sus esfuerzos del modelo.
-- La fila `T<i>:largo-torsion` da la torsión y el cortante de la zapata a lo largo del muro, como información. Si la fisuran, sale el aviso `comprobacion/corrida-fisura-largo`: su rigidez en el cálculo sería menor.
+- *(Sustituido por ZT3, §8.50.)* La fila `T<i>:largo-torsion` da la torsión y el cortante de la zapata a lo largo del muro, como información. Si la fisuran, sale el aviso `comprobacion/corrida-fisura-largo`: su rigidez en el cálculo sería menor.
 - El aviso `comprobacion/terreno-tracciona`, si el modelo tira del terreno.
 - **No se arma** la zapata para su flexión a lo largo del muro ni para esa torsión.
 
@@ -1715,9 +1715,58 @@ Casi todas las ecuaciones de más son de las losas de las zapatas aisladas (ZT):
 
 - **ZT2-g, la zapata como barra a lo largo del muro, con su sección bruta** (ZT2-1). No estaba en el plan. Sin ella, la presión y el momento se concentran en las esquinas.
 - **ZT2-h, «el axil entero» de ZT2-f** es lo del terreno más lo que se llevan las centradoras, no el del muro ventana a ventana (ZT2-2).
-- **ZT2-i, la torsión y el cortante de la corrida a lo largo del muro** sólo se informan, y avisan si la fisuran; su flexión en esa dirección no se comprueba. Es provisional: lo siguiente es comprobarla y armarla.
+- **ZT2-i, la torsión y el cortante de la corrida a lo largo del muro** sólo se informan, y avisan si la fisuran; su flexión en esa dirección no se comprueba. Era provisional: hecho en ZT3 (§8.50).
 
-**Queda:** el despegue (el cálculo es lineal), armar la zapata a lo largo del muro, las corridas en una planta con diafragma rígido, el rozamiento en lugar de lo horizontal coartado, y la sombra.
+**Queda:** el despegue (el cálculo es lineal), las corridas en una planta con diafragma rígido, el rozamiento en lugar de lo horizontal coartado, y la sombra.
+
+### 8.50 ZT3, la zapata corrida a lo largo del muro (2026-12-22)
+
+Con la cimentación en el cálculo (ZT2), la zapata corrida es una barra a lo largo de la base de su muro (ZT2-g), y sus esfuerzos sólo se informaban. Ahora se comprueban y se arman. **Sin la opción nada cambia:** la zapata no está en el modelo y a lo largo sólo se mira bajo las puertas, como antes.
+
+#### Lo que lleva
+
+Medido en ELU con dos balastos y dos mallas (`validacion/zt3/medir.ts`, `out_medir.txt`): donde los esfuerzos cuentan, cambian un 10 % o menos entre h = 0,75 y 0,375, salvo el cortante de la zapata de M en la te (+17 %), y poco con el balasto.
+
+- **En una medianera recta,** casi nada: el muro es mucho más rígido que su zapata.
+- **En una esquina de medianeras,** la excentricidad de un muro llega como torsión y sigue en el otro como flexión: T = 64 kN·m y M = 52–56 kN·m, con tracción arriba.
+- **En una te,** el muro que llega a la medianera hace de viga centradora: M = 121 kN·m con tracción arriba y V = 176 kN en una zapata de 1,10 × 0,50. En masa aguanta 55 kN·m. Hasta ahora salía «cumple».
+- **Bajo un pilar que nace en el muro,** el tirante: 172 kN.
+
+**El tirante de la base (ZT3-1).** En el cálculo la base está coartada en horizontal, así que la barra no lleva axil. Lo que la zapata tendría que coser se lo queda el apoyo. Se saca de su reacción: lo que acumula a lo largo del tramo, menos la fuerza neta, que se lleva el rozamiento por igual (`tirantesBase`). Soltando la base en el muro con un pilar encima, con la carga permanente, la zapata lleva 105 kN de los 128 del tirante; el resto, el pie del muro (`tirante.ts`). Tomarlo entero queda del lado seguro.
+
+#### Las filas
+
+Por tramo, en todas las combinaciones de ELU y en los dos extremos de cada barra. Con el sismo del programa, la amplitud de cada magnitud por su lado.
+
+| Fila | Qué exige | Si falla |
+|---|---|---|
+| `T<i>:largo-inferior` | M⁺/z + tirante ≤ As·fyd de las barras longitudinales de abajo, con z = 0,9·d | más barras longitudinales |
+| `T<i>:largo-superior` | sin barras arriba, M⁻ ≤ fctd·B·h²/6 (Anejo 19 §12.6.1); con ellas, M⁻ ≤ As·fyd·z | barras arriba |
+| `T<i>:largo-cortante` | V/VRd,c + T/TRd,c ≤ 1 (Anejo 19 §6.3.2(5)), con VRd,c rebajado por el tirante | más canto |
+
+- **Bajo una puerta,** la carga del terreno entra en la barra por los nudos de las jambas. Se le suma la de la zapata empotrada entre ellas (q·L²/12 abajo, q·L²/24 arriba y q·L/2), con el mayor axil por metro del tramo. Sustituye a las filas `hueco-…`.
+- **Con la base articulada** no hay barra (la flexión a lo largo es del muro): sólo el tirante, y las filas `hueco-…` siguen.
+- **La zapata común** (`comun`), como antes: es un sólido rígido.
+- **Con barras arriba,** su cuantía mínima (9.1) y su separación (300 mm).
+
+**El dato:** `superior` (Ø y separación), que era sólo de la común, vale en cualquier corrida: las barras de arriba a lo largo del muro. `fem armar` las propone sólo si el hormigón en masa no basta. Salen en el texto, el formulario, el croquis y el despiece (con el solape en adherencia mala, §8.4.2).
+
+**Decidido por el usuario el 2026-12-22:** el tirante se suma a la flexión de las barras de abajo (**ZT3-a**), y la zapata va sin cercos: si el cortante y la torsión la fisuran, más canto (**ZT3-b**). El aviso `comprobacion/corrida-fisura-largo` desaparece: ahora es un «no cumple».
+
+#### Validación (`corridaLargo.test.ts`)
+
+- **Oráculo externo** (`validacion/zt3/oraculo.ts` y `oraculo_largo.py`): dos muros en esquina en OpenSeesPy, con ASDShellQ4 y el terreno punto a punto. En las 52 barras, con h = 0,2 m, T a ≤ 0,8 %, V a ≤ 4,4 % y My a ≤ 2,1 % del mayor de cada caso, con sus signos. La diferencia es de la malla: con h = 0,4 / 0,2 / 0,1, My se separa un 4,7 / 2,1 / 0,9 %, y V, un 5,7 / 4,4 / 3,4 % (con otro `tamanoMalla` en `OPCIONES_ORACULO`).
+- **El tirante,** frente al axil de la zapata con la base suelta.
+- **Las filas,** frente a las mismas cuentas combinación a combinación; la puerta, a mano; la base articulada; sin la opción.
+- **Armar y recalcular acaba en una zapata estable que cumple.** Hacía falta mirarlo, porque más canto es más rigidez y atrae más esfuerzo: en los cuatro modelos probados, de 1 a 4 vueltas.
+- **La referencia de ZT2,** regenerada a sabiendas (`out_cambios.txt`): cambian sólo las filas a lo largo, y sólo un muro deja de cumplir, el de la te.
+
+#### Hallazgos
+
+- **ZT3-2, la primera propuesta puede salir con mucho canto.** En la te propone 1,05 m, porque el cortante es el de la zapata que había; al recalcular baja a 0,40 m con Ø12/175 arriba. Hay que volver a armar tras recalcular.
+- **ZT3-3, la imperfección cuenta los muros:** la misma esquina dibujada como un muro o como dos se separa un 0,03 % en la fila que manda.
+
+**Queda:** la fisuración en servicio de la zapata a lo largo (tampoco se mira a través); la flexión se toma en el eje del muro al que llega, no en su cara (del lado seguro); con barras arriba, la zapata va fisurada y en el cálculo sigue con su sección bruta; el despegue; y la sombra.
 
 ## 9. Fuera de esta fase
 

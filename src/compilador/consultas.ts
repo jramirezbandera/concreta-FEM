@@ -1576,8 +1576,8 @@ export class Consultas {
    * lo largo de su base (`CimentacionMuro.seccion`), por caso base, en sus dos extremos (6·nb cada uno); vacío
    * si la zapata no lleva sección (articulada o común).
    */
-  zapataMuro(id: string): { tramo: number; extremos: [Float64Array, Float64Array] }[] {
-    const r: { tramo: number; extremos: [Float64Array, Float64Array] }[] = [];
+  zapataMuro(id: string): { tramo: number; nudos: [number, number]; extremos: [Float64Array, Float64Array] }[] {
+    const r: { tramo: number; nudos: [number, number]; extremos: [Float64Array, Float64Array] }[] = [];
     this.mapeo.barras.forEach((b, i) => {
       if (!b.zapata || b.pieza !== id) return;
       const extremo = (e: number) => {
@@ -1585,7 +1585,8 @@ export class Consultas {
         for (let k = 0; k < this.nb; k++) for (let c = 0; c < 6; c++) v[6 * k + c] = this.casos[k]!.esfuerzosBarras[12 * i + 6 * e + c]!;
         return v;
       };
-      r.push({ tramo: b.tramo, extremos: [extremo(0), extremo(1)] });
+      const [n0, n1] = this.modelo.barras![i]!.nudos;
+      r.push({ tramo: b.tramo, nudos: [n0, n1], extremos: [extremo(0), extremo(1)] });
     });
     return r;
   }

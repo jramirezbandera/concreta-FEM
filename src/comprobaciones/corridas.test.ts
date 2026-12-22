@@ -406,7 +406,8 @@ describe("MU4: frente al oráculo independiente", () => {
     const recto = sintetica(casos[0]!);
     expect(geometriaComun(recto, 0.5)).toBeNull();
     expect(erroresZapataCorrida({ comun: { vuelo: 0.5 }, lindero: "izquierda" })).toHaveLength(1);
-    expect(erroresZapataCorrida({ superior: { diametro: 12, separacion: 200 } })).toHaveLength(1);
+    // La armadura superior, también en la de un tramo (ZT3: a lo largo del muro)
+    expect(erroresZapataCorrida({ superior: { diametro: 12, separacion: 200 } })).toEqual([]);
     expect(erroresZapataCorrida({ comun: { vuelo: 0.5 }, h: 0.6, superior: { diametro: 12, separacion: 200 } })).toEqual([]);
   });
 

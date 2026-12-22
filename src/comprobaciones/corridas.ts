@@ -47,7 +47,8 @@ import type { Material, Muro } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { ObraProyecto } from "../agente/obra.ts";
 import { ventanasBase } from "../agente/muros.ts";
-import { cuantiaGeometrica, DATOS_ARMADO, type ArmadoVanoViga, type DatosArmado } from "./armado.ts";
+import type { PerfilBaseTramo } from "../compilador/franjasMuros.ts";
+import { cuantiaGeometrica, DATOS_ARMADO, type ArmadoVanoViga, type BarrasZapata, type DatosArmado } from "./armado.ts";
 import { areaBarrasMuro, cubre, type ArmadoMuro, type CaraMuro } from "./armadoMuros.ts";
 import { corridaCompleta, textoZapataCorrida, tierrasCorrida, vuelosDeTramo, type CentradoraCorrida, type CorridaCompleta, type ParrillaCorrida, type ZapataCorrida } from "./armadoCorridas.ts";
 import { CANTOS, tablaBarrasZapata } from "./armar/zapatas.ts";
@@ -168,7 +169,24 @@ export interface DemandasCorrida {
    * devuelve el terreno (`Consultas.terrenoMuro`); en ELU y en la cuasipermanente, `cargas` da además las
    * del axil entero (con lo que se llevan sus vigas centradoras).
    */
-  enCalculo?: { articulado: boolean; comun: boolean; /** Los esfuerzos de la zapata a lo largo del muro (`Consultas.zapataMuro`). */ largo: { tramo: number; extremos: [Float64Array, Float64Array] }[] };
+  enCalculo?: { articulado: boolean; comun: boolean; /** Fase ZT3: las secciones de la zapata a lo largo del muro. */ largo: SeccionLargo[] };
+}
+
+/**
+ * Fase ZT3 (`docs/fem3d/comprobaciones.md` §8.50): una sección de la zapata a lo largo del muro, con lo que
+ * lleva en cada combinación de ELU. Los esfuerzos, de su barra en el cálculo (`Consultas.zapataMuro`; ninguno
+ * con la base articulada, sin barra: la flexión a lo largo es del muro); el tirante, de la reacción
+ * horizontal de la base (`tirantesBase`).
+ */
+export interface SeccionLargo {
+  tramo: number;
+  /** Su estación en el muro, m. */
+  s: number;
+  barra: boolean;
+  /** Sin muro encima (bajo una puerta): el trozo entre las jambas, que el terreno carga por debajo. */
+  hueco?: [number, number];
+  /** Por combinación de ELU: [V, T, My, tirante] (kN, kN·m, kN·m, kN; My > 0 tracciona la cara de abajo y el tirante, > 0 tracciona), la parte estática y la amplitud del sismo. */
+  partes(): { comb: string; situacion: Situacion; estatica: number[]; sismo: number[] | null }[];
 }
 
 const GUARDADAS = new WeakMap<Consultas, Map<string, Respuesta<DemandasCorrida>>>();
@@ -470,9 +488,78 @@ function calcularDemandas(q: Consultas, muro: string): Respuesta<DemandasCorrida
   };
   return {
     valido: true,
-    valor: { muro, planta: w.desde, espesor: w.espesor, material: q.fisico.materiales.find((x) => x.id === w.material), z: pb.valor[0]?.z ?? NaN, tramos, pilares: [...new Set(pe.valor.map((x) => x.pilar))], ...listas, ...(tm?.valido ? { enCalculo: { articulado: tm.valor.articulado, comun: tm.valor.comun, largo: q.zapataMuro(muro) } } : {}), cargas, enteras, partes, escalar, bloques, nb },
+    valor: { muro, planta: w.desde, espesor: w.espesor, material: q.fisico.materiales.find((x) => x.id === w.material), z: pb.valor[0]?.z ?? NaN, tramos, pilares: [...new Set(pe.valor.map((x) => x.pilar))], ...listas, ...(tm?.valido ? { enCalculo: { articulado: tm.valor.articulado, comun: tm.valor.comun, largo: tm.valor.comun ? [] : seccionesLargo(q, w, pb.valor, tramos, (v) => partes(v, 4, listas.elu)) } } : {}), cargas, enteras, partes, escalar, bloques, nb },
     diagnosticos,
   };
+}
+
+/**
+ * ZT3: el tirante de la base de un tramo, por caso base, detrás de cada nudo de su perfil (kN, > 0 tracciona).
+ * En el cálculo la base va coartada en horizontal, y las barras de la zapata no llevan axil: lo que la zapata
+ * tendría que coser lo da el apoyo. Es lo que su reacción acumula a lo largo, menos la fuerza neta del tramo,
+ * que se la lleva el rozamiento por igual. Soltando la base, la zapata lleva algo menos (el resto, el muro):
+ * `validacion/zt3/tirante.ts`.
+ */
+export function tirantesBase(p: { porMetro: readonly Float64Array[]; tributaria: readonly number[] }, nb: number): Float64Array[] {
+  const L = p.tributaria.reduce((a, b) => a + b, 0);
+  const total = new Float64Array(nb);
+  p.porMetro.forEach((v, j) => {
+    for (let k = 0; k < nb; k++) total[k]! += v[6 * k + 1]! * p.tributaria[j]!;
+  });
+  const ac = new Float64Array(nb);
+  return p.porMetro.map((v, j) => {
+    for (let k = 0; k < nb; k++) ac[k]! += (v[6 * k + 1]! - total[k]! / L) * p.tributaria[j]!;
+    return ac.slice();
+  });
+}
+
+/** ZT3: las secciones de la zapata a lo largo del muro: los dos extremos de cada barra suya o, sin ellas (la base articulada), detrás de cada nudo del perfil de la base, sólo con el tirante. */
+function seccionesLargo(q: Consultas, w: Muro, perfil: readonly PerfilBaseTramo[], tramos: readonly TramoCorrida[], partes: (v: Float64Array) => ReturnType<SeccionLargo["partes"]>): SeccionLargo[] {
+  const nb = q.nb;
+  const r: SeccionLargo[] = [];
+  const barras = q.zapataMuro(w.id);
+  const seccion = (x: Omit<SeccionLargo, "partes">, v: Float64Array): void => {
+    let hechas: ReturnType<SeccionLargo["partes"]> | undefined;
+    r.push({ ...x, partes: () => (hechas ??= partes(v)) });
+  };
+  for (const t of tramos) {
+    const p = perfil.find((x) => x.tramo === t.tramo);
+    if (!t.valido || !p) continue;
+    const tirantes = tirantesBase(p, nb);
+    const suyas = barras.filter((b) => b.tramo === t.tramo);
+    if (!suyas.length) {
+      p.s.forEach((_, j) => {
+        const v = new Float64Array(4 * nb);
+        for (let k = 0; k < nb; k++) v[4 * k + 3] = tirantes[j]![k]!;
+        seccion({ tramo: t.tramo, s: p.intervalo[j]![1], barra: false }, v);
+      });
+      continue;
+    }
+    for (const b of suyas) {
+      const [s0, s1] = b.nudos.map((n) => {
+        const X = q.modelo.nudos[n]!;
+        return t.s0 + (X.x - t.A[0]) * t.u[0] + (X.y - t.A[1]) * t.u[1];
+      }) as [number, number];
+      const medio = (s0 + s1) / 2;
+      const hueco = t.huecos.find(([a, c]) => medio > a && medio < c);
+      // El tirante de la barra: el de detrás del último nudo del perfil antes de su medio
+      let j = -1;
+      p.s.forEach((s, i) => {
+        if (s <= medio && (j < 0 || s > p.s[j]!)) j = i;
+      });
+      b.extremos.forEach((e, i) => {
+        const v = new Float64Array(4 * nb);
+        for (let k = 0; k < nb; k++) {
+          v[4 * k] = e[6 * k + 2]!;
+          v[4 * k + 1] = e[6 * k + 3]!;
+          v[4 * k + 2] = e[6 * k + 4]!;
+          v[4 * k + 3] = j >= 0 ? tirantes[j]![k]! : 0;
+        }
+        seccion({ tramo: t.tramo, s: i ? s1 : s0, barra: true, ...(hueco ? { hueco } : {}) }, v);
+      });
+    }
+  }
+  return r;
 }
 
 /** ZT2: lo que cada viga centradora del cálculo se lleva del muro (kN por caso base), con el trozo de muro que le toca: de medio a medio entre ellas. */
@@ -708,6 +795,9 @@ export interface OpcionesComprobarCorrida {
   proponerVigas?: boolean;
 }
 
+/** Sin sismo. */
+const CERO4 = [0, 0, 0, 0];
+
 const m1 = (x: number) => x.toFixed(1).replace(".", ",");
 const m2 = (x: number) => x.toFixed(2).replace(".", ",");
 const f1 = (x: number) => x.toFixed(1).replace(".", ",");
@@ -906,6 +996,8 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
     juntas.push({ j: j as JuntaEntorno & { otro: NonNullable<JuntaEntorno["otro"]> }, b });
   }
   const filasJuntas: ComprobacionCorrida["juntas"] = [];
+  /** El mayor axil por metro de cada tramo en ELU: lo que el terreno carga bajo una puerta. */
+  const maximos = new Map<number, number>();
 
   for (const t of D.tramos) {
     if (op.tramo !== undefined && op.tramo !== t.tramo) continue;
@@ -1082,8 +1174,10 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
       }
     }
     if (op.soloTerreno) continue;
-    // Bajo un hueco que llega a la base, la zapata es una viga entre las jambas, cargada por el terreno
-    t.huecos.forEach(([a, b], k) => {
+    maximos.set(i, maxNd);
+    // Bajo un hueco que llega a la base, la zapata es una viga entre las jambas, cargada por el terreno (ZT3:
+    // con su barra en el cálculo, va con lo demás de la zapata a lo largo del muro)
+    if (!D.enCalculo?.largo.some((x) => x.tramo === i && x.hueco)) t.huecos.forEach(([a, b], k) => {
       const L = b - a;
       if (!(L > 0.05) || !(maxNd > 0)) return;
       const r = momentoResistente(AsL * sec.B, sec.B * 1000, dl, conc.fcd, fyd);
@@ -1180,21 +1274,48 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
       const Vd = Math.max(0, ...zonas.map((y) => Math.abs(y.cortante.valor)));
       centradoras.push({ pilar, tramo, s, tributaria: [s, s], luz: dem.luz, cara: dem.caraDe, casos: new Float64Array(D.nb), descarga: { geo: {}, elu: {} }, Vd, Md, ...(viga ? { viga } : {}), origen, cumple: !!cv?.cumple });
     }
-  // ── ZT2: la zapata a lo largo, que en el cálculo es una barra de su sección bruta ──
+  // ── ZT3: la zapata a lo largo del muro, que en el cálculo es una barra de su sección bruta ──
   if (D.enCalculo?.largo.length && !op.soloTerreno)
     for (const t of D.tramos) {
       if (op.tramo !== undefined && op.tramo !== t.tramo) continue;
+      const T = `T${t.tramo + 1}`;
       const B = secciones[t.tramo]!.B;
-      const tor = torsionRC({ b: B * 1000, h: h * 1000, fck: d.fck, fyk: d.fyk, cPrima: d.recubrimiento + tr.diametro + lg.diametro / 2 });
-      if (!tor) continue;
-      const VRdc = cortanteResistente(B * 1000, dl, AsL / (1000 * dl), d.fck);
-      const id = `T${t.tramo + 1}:largo-torsion`;
-      for (const x of D.enCalculo.largo.filter((y) => y.tramo === t.tramo).flatMap((y) => y.extremos))
-        for (const c of D.partes(x, 6, D.elu)) {
-          const v = (i: number) => Math.abs(c.estatica[i]!) + Math.abs(c.sismo?.[i] ?? 0);
-          const u = v(3) / tor.TRdC + v(2) / VRdc;
-          if (gana(id, u, true)) fila({ id, descripcion: `Torsión y cortante de la zapata a lo largo del muro (tramo ${t.tramo + 1}): ${u <= 1 ? "no la fisuran, y su rigidez en el cálculo es la bruta" : "la fisuran, y su rigidez en el cálculo es menor que la bruta con la que va"}`, articulo: "CE Anejo 19 §6.3.2(5)", aprovechamiento: u, estado: u <= 1 ? "neutral" : "warn", informativa: true, grupo: "canto", comb: c.comb, tramo: t.tramo, valor: `T = ${m1(v(3))} kN·m, V = ${m1(v(2))} kN`, limite: `TRd,c = ${m1(tor.TRdC)} kN·m, VRd,c = ${m1(VRdc)} kN` });
+      const [bmm, hmm, z9] = [B * 1000, h * 1000, 0.9 * dl];
+      const tor = torsionRC({ b: bmm, h: hmm, fck: d.fck, fyk: d.fyk, cPrima: d.recubrimiento + tr.diametro + lg.diametro / 2 });
+      const VRdc = cortanteResistente(bmm, dl, AsL / (1000 * dl), d.fck);
+      // La sección en masa, y las barras de cada cara
+      const Mcr = (((0.7 * conc.fctm) / 1.5) * bmm * hmm * hmm) / 6e6;
+      const FRdInf = (AsL * B * fyd) / 1000;
+      const sup = z.superior;
+      const zs = 0.9 * (hmm - d.recubrimiento - (sup?.diametro ?? 0) / 2);
+      const FRdSup = sup ? (areaPorMetro(sup) * B * fyd) / 1000 : 0;
+      const [idI, idS, idV] = [`${T}:largo-inferior`, `${T}:largo-superior`, `${T}:largo-cortante`];
+      for (const x of D.enCalculo.largo) {
+        if (x.tramo !== t.tramo) continue;
+        const donde = `a ${m2(x.s - t.s0)} m del inicio de ${T}`;
+        // Bajo una puerta, el terreno carga la zapata entre las jambas: como viga empotrada en ellas, sobre lo que
+        // le da el muro (su carga entra en la barra por los nudos)
+        const Lh = x.hueco ? x.hueco[1] - x.hueco[0] : 0;
+        const q = Lh > 0.05 ? (maximos.get(t.tramo) ?? 0) : 0;
+        for (const c of x.partes()) {
+          const S = c.estatica;
+          const A = c.sismo ?? CERO4;
+          const tira = Math.max(0, S[3]! + A[3]!);
+          const Mi = Math.max(0, S[2]! + A[2]! + (q * Lh * Lh) / 12);
+          const Fi = (Mi * 1000) / z9 + tira;
+          if (gana(idI, Fi / FRdInf, false)) fila({ id: idI, descripcion: `Armadura longitudinal de abajo: ${x.barra ? "la flexión de la zapata a lo largo del muro y el tirante de la base" : "el tirante de la base del muro (articulada: la flexión a lo largo es del muro)"} (${donde}${q ? ", junto a la puerta" : ""})`, articulo: "CE Anejo 19 §6.1", aprovechamiento: Fi / FRdInf, grupo: "longitudinal", comb: c.comb, tramo: t.tramo, valor: x.barra ? `M/z + T = ${m1((Mi * 1000) / z9)} + ${m1(tira)} kN` : `T = ${m1(tira)} kN`, limite: `As·fyd = ${m1(FRdInf)} kN` });
+          if (!x.barra) continue;
+          const Ms = Math.max(0, A[2]! - S[2]! + (q * Lh * Lh) / 24);
+          const us = sup ? (Ms * 1000) / zs / FRdSup : Ms / Mcr;
+          if (gana(idS, us, false)) fila({ id: idS, descripcion: `Cara de arriba de la zapata a lo largo del muro (${donde}${q ? ", bajo la puerta" : ""}): ${sup ? "armadura longitudinal superior" : "sin armadura superior"}`, articulo: sup ? "CE Anejo 19 §6.1" : "CE Anejo 19 §12.6.1", aprovechamiento: us, grupo: "superior", comb: c.comb, tramo: t.tramo, valor: `MEd = ${m1(Ms)} kN·m`, limite: sup ? `MRd = ${m1((FRdSup * zs) / 1000)} kN·m` : `fctd·B·h²/6 = ${m1(Mcr)} kN·m` });
+          // Sin cercos: con el tirante, el cortante que aguanta el hormigón baja (6.2)
+          const V = Math.abs(S[0]!) + A[0]! + (q * Lh) / 2;
+          const Tx = Math.abs(S[1]!) + A[1]!;
+          const VRd = Math.max(1e-9, VRdc - (0.15 * tira * dl) / hmm);
+          const uv = V / VRd + (tor ? Tx / tor.TRdC : Tx > 1e-9 ? Infinity : 0);
+          if (gana(idV, uv, false)) fila({ id: idV, descripcion: `Cortante y torsión de la zapata a lo largo del muro, sin cercos (${donde}${q ? ", junto a la puerta" : ""})`, articulo: "CE Anejo 19 §6.3.2(5)", aprovechamiento: uv, grupo: "canto", comb: c.comb, tramo: t.tramo, valor: `V = ${m1(V)} kN, T = ${m1(Tx)} kN·m`, limite: `VRd,c = ${m1(VRd)} kN, TRd,c = ${tor ? m1(tor.TRdC) : "—"} kN·m` });
         }
+      }
     }
   // ── La esquina como una pieza (§14): el terreno bajo el bloque de cada quiebro ──
   if (d.tensionAdmisible !== undefined)
@@ -1268,6 +1389,11 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
     fila({ id: "cuantia-min-longitudinal", descripcion: "Armadura longitudinal de reparto (la geométrica mínima y el 20 % de la transversal)", articulo: "CE Anejo 19 §9.3.1.1(2)", aprovechamiento: asRep / Math.max(AsL, 1e-9), grupo: "longitudinal", valor: `${asRep.toFixed(0)} mm²/m`, limite: `${AsL.toFixed(0)} mm²/m` });
     for (const [id, que, b, grupo] of [["separacion-transversal", "transversales", tr, "transversal"], ["separacion-longitudinal", "longitudinales", lg, "longitudinal"]] as const)
       fila({ id, descripcion: `Separación de las barras ${que}`, articulo: "CE Anejo 19 §9.3.1.1", aprovechamiento: b.separacion / S_MAX, grupo, valor: `${b.separacion} mm`, limite: `${S_MAX} mm` });
+    if (z.superior) {
+      const AsS = areaPorMetro(z.superior);
+      fila({ id: "cuantia-min-superior", descripcion: "Cuantía mínima de la armadura longitudinal superior", articulo: "CE Anejo 19 §9.2.1.1 (9.1)", aprovechamiento: asMin / Math.max(AsS, 1e-9), grupo: "superior", valor: `${asMin.toFixed(0)} mm²/m`, limite: `${AsS.toFixed(0)} mm²/m` });
+      fila({ id: "separacion-superior", descripcion: "Separación de las barras longitudinales superiores", articulo: "CE Anejo 19 §9.3.1.1", aprovechamiento: z.superior.separacion / S_MAX, grupo: "superior", valor: `${z.superior.separacion} mm`, limite: `${S_MAX} mm` });
+    }
     // Anclaje de la transversal desde la cara del muro (CE A19 §8.4 y §9.8.2.1); si la recta no cabe y la patilla sí, aviso
     const vuelo = Math.max(...secciones.flatMap((s) => [s.vi, s.vd]));
     if (vuelo > 1e-9) {
@@ -1444,9 +1570,9 @@ function buscarCorrida(D: DemandasCorrida, previa: ZapataCorrida | undefined, d:
   /** Los vuelos de un tramo: [izquierdo, derecho]; con lindero, el libre en los dos sitios. */
   type Par = readonly [number, number];
   const lados = (v: Par) => (base.lindero === "izquierda" ? { vueloIzquierda: 0, vueloDerecha: v[1] } : base.lindero === "derecha" ? { vueloIzquierda: v[0], vueloDerecha: 0 } : { vueloIzquierda: v[0], vueloDerecha: v[1] });
-  const con = (h: number, vuelos: readonly Par[], inferior: ParrillaCorrida): CorridaCompleta => {
+  const con = (h: number, vuelos: readonly Par[], inferior: ParrillaCorrida, superior?: BarrasZapata): CorridaCompleta => {
     const iguales = vuelos.every((v) => v[0] === vuelos[0]![0] && v[1] === vuelos[0]![1]);
-    return { ...base, ...lados(vuelos[0]!), ...(iguales ? {} : { tramos: Object.fromEntries(vuelos.map((v, i) => [String(i + 1), lados(v)])) }), h, inferior };
+    return { ...base, ...lados(vuelos[0]!), ...(iguales ? {} : { tramos: Object.fromEntries(vuelos.map((v, i) => [String(i + 1), lados(v)])) }), h, inferior, ...(superior ? { superior } : {}) };
   };
   const falla = (c: ComprobacionCorrida, g: GrupoCorrida) => c.filas.find((f) => f.estado === "fail" && f.grupo === g);
   const k0 = Math.round((base.lindero ? 2 * VUELO_MINIMO_CORRIDA : VUELO_MINIMO_CORRIDA) / PASO_VUELO);
@@ -1524,11 +1650,13 @@ function buscarCorrida(D: DemandasCorrida, previa: ZapataCorrida | undefined, d:
       continue;
     }
     // La parrilla: se sube lo que arregla la fila que falla (y el vuelo del tramo, si es la resultante de cálculo la que se sale)
-    let [it, il] = [0, 0];
+    // ZT3: la superior, sólo si el hormigón en masa no basta a lo largo del muro (-1, sin ella)
+    let [it, il, is] = [0, 0, -1];
+    const sup = () => (is < 0 ? undefined : tabla[is]!);
     let c: ComprobacionCorrida;
     for (;;) {
       probados++;
-      c = comprobarCorrida(D, con(h, vuelos, { transversal: tabla[it]!, longitudinal: tabla[il]! }), d, E);
+      c = comprobarCorrida(D, con(h, vuelos, { transversal: tabla[it]!, longitudinal: tabla[il]! }, sup()), d, E);
       const fv = falla(c, "vuelos");
       if (fv && fv.tramo !== undefined && Math.max(...vuelos[fv.tramo]!) < VUELO_MAXIMO) {
         // De 25 en 25 cm: cada paso es una comprobación entera
@@ -1539,6 +1667,7 @@ function buscarCorrida(D: DemandasCorrida, previa: ZapataCorrida | undefined, d:
       if (fv || falla(c, "canto")) break;
       if (falla(c, "transversal") && it < tabla.length - 1) it++;
       else if (falla(c, "longitudinal") && il < tabla.length - 1) il++;
+      else if (falla(c, "superior") && is < tabla.length - 1) is++;
       else break;
     }
     ultimo = c;
@@ -1552,7 +1681,7 @@ function buscarCorrida(D: DemandasCorrida, previa: ZapataCorrida | undefined, d:
       continue;
     }
     // Las centradoras, con su sección y su armado
-    const z = con(h, vuelos, { transversal: tabla[it]!, longitudinal: tabla[il]! });
+    const z = con(h, vuelos, { transversal: tabla[it]!, longitudinal: tabla[il]! }, sup());
     const fin = comprobarCorrida(D, z, d, E, { proponerVigas: true });
     probados++;
     const centradoras = fin.centradoras.length ? Object.fromEntries(Object.keys(z.centradoras ?? {}).map((p) => [p, fin.centradoras.find((x) => x.pilar === p)?.viga ?? z.centradoras![p]!])) : undefined;
@@ -1626,7 +1755,7 @@ export interface OpcionesCorridas {
   caraPilar?(pilar: string): number;
 }
 
-const AGOTAMIENTO = /:(presion|vuelco|vuelco-u|vuelco-n|deslizamiento|levantamiento|solido-presion|solido-vuelco|tirante-vuelo|flexion-vuelo|cortante-vuelo|interior-superior|interior-cortante|tirante-|flexion-|cortante-|traccion-superior|arranque-muro|hueco-|equilibrio)|^centradora-/;
+const AGOTAMIENTO = /:(presion|vuelco|vuelco-u|vuelco-n|deslizamiento|levantamiento|solido-presion|solido-vuelco|tirante-vuelo|flexion-vuelo|cortante-vuelo|interior-superior|interior-cortante|tirante-|flexion-|cortante-|traccion-superior|arranque-muro|hueco-|largo-|equilibrio)|^centradora-/;
 const finito = (x: number) => (Number.isFinite(x) ? x : null);
 const resumida = (f: FilaCorrida): FilaResumenCorrida => ({ id: f.id, descripcion: f.descripcion, articulo: f.articulo, aprovechamiento: finito(f.aprovechamiento), estado: f.estado, ...(f.comb ? { comb: f.comb } : {}), ...(f.valor ? { valor: f.valor } : {}), ...(f.limite ? { limite: f.limite } : {}), ...(f.informativa ? { informativa: true as const } : {}) });
 
@@ -1690,7 +1819,6 @@ export function* pasosCorridas(q: Consultas, corridas: Record<string, ZapataCorr
   const flexibles: string[] = [];
   const lastre: string[] = [];
   const articulables: string[] = [];
-  const fisuradas: string[] = [];
   const comunes: string[] = [];
   // §15: las juntas entre los muros de una misma planta, y la zapata vigente de cada uno (la del proyecto
   // entera o, al proponer, la propuesta)
@@ -1848,7 +1976,6 @@ export function* pasosCorridas(q: Consultas, corridas: Record<string, ZapataCorr
     // de un tramo es informativa sólo si un forjado lo sujeta)
     if (zapata && !D.enCalculo && !zapata.comun && !zapata.lindero && !zapata.centradoras && (q.fisico.muros?.find((y) => y.id === muro)?.base ?? "empotrado") === "empotrado" && filas.some((f) => /^T\d+:vuelco$/.test(f.id) && f.informativa && f.aprovechamiento >= 1))
       articulables.push(muro);
-    if (filas.some((f) => f.id.endsWith(":largo-torsion") && f.estado === "warn")) fisuradas.push(muro);
     const peso = (f: FilaCorrida) => (f.estado === "fail" ? 2 : !f.informativa && AGOTAMIENTO.test(f.id) ? 1 : 0);
     const m = filas.reduce<FilaCorrida | undefined>((y, f) => (!y || peso(f) > peso(y) || (peso(f) === peso(y) && f.aprovechamiento > y.aprovechamiento) ? f : y), undefined);
     const fin = c && zapata && origen !== "sin-zapata" ? c : null;
@@ -1921,15 +2048,8 @@ export function* pasosCorridas(q: Consultas, corridas: Record<string, ZapataCorr
     diagnosticos.push({
       codigo: "comprobacion/corridas-calculo",
       severidad: "info",
-      mensaje: `${suyas.length > 1 ? "Las zapatas corridas" : "La zapata corrida"} de ${suyas.join(", ")} ${suyas.length > 1 ? "van" : "va"} en el cálculo (sobre el terreno): ${suyas.length > 1 ? "se comprueban" : "se comprueba"} por metro con lo que el terreno le devuelve, con reparto lineal (el par de una excéntrica se lo han repartido ya el muro, los forjados y las centradoras del modelo: el reparto escrito no actúa), y su hormigón, también con el axil entero del muro (con lo que se llevan las centradoras).`,
+      mensaje: `${suyas.length > 1 ? "Las zapatas corridas" : "La zapata corrida"} de ${suyas.join(", ")} ${suyas.length > 1 ? "van" : "va"} en el cálculo (sobre el terreno): ${suyas.length > 1 ? "se comprueban" : "se comprueba"} por metro con lo que el terreno le devuelve, con reparto lineal (el par de una excéntrica se lo han repartido ya el muro, los forjados y las centradoras del modelo: el reparto escrito no actúa), y su hormigón, también con el axil entero del muro (con lo que se llevan las centradoras). A lo largo del muro, con los esfuerzos que la zapata lleva en el cálculo y el tirante de la base, sin cercos.`,
       ids: suyas,
-    });
-  if (fisuradas.length)
-    diagnosticos.push({
-      codigo: "comprobacion/corrida-fisura-largo",
-      severidad: "aviso",
-      mensaje: `La zapata corrida de ${fisuradas.join(", ")} se fisura a lo largo del muro con la torsión y el cortante que toma en el cálculo (fila largo-torsion), donde va con su sección bruta: fisurada lleva menos momento hacia las esquinas y más se queda en el arranque del muro. Un canto mayor, menos excentricidad o vigas centradoras lo evitan.`,
-      ids: fisuradas,
     });
   const traccionan = valor.corridas.filter((z) => z.terreno && z.terreno.minima < -0.01);
   if (traccionan.length)

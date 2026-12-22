@@ -4193,7 +4193,7 @@
         },
         "superior": {
           "$ref": "#/$defs/BarrasZapata",
-          "description": "Con `comun`: la armadura superior, en las dos direcciones."
+          "description": "La armadura de la cara de arriba: las barras a lo largo del muro o, con `comun`, en las dos direcciones."
         },
         "vueloIzquierda": {
           "type": "number",

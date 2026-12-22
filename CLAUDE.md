@@ -1498,7 +1498,14 @@
   - **Medido:** en el núcleo de la app, la corrida pasa de 183 a 101–109 kPa y el primer periodo, de 0,052 a 0,11–0,15 s; en el muestrario, P7 baja de 772 a 374–494 kN.
   - **Confirmadas por el usuario el 2026-12-22, ZT2-g…ZT2-i** (salidas al construirlo): la zapata como barra de su sección bruta a lo largo del muro; «el axil entero», lo del terreno más lo de las centradoras; y la torsión a lo largo, sólo informativa.
   - **Para el usuario (ZT2-3):** la común de M2 del muestrario deja de cumplir a deslizamiento (1,27 con k = 15 000): al girar la base, el momento vuelve como par entre el forjado y la zapata. Es real; M2 y M1 se pisan y piden una sola cimentación.
-  - **Queda:** el despegue, comprobar y armar la corrida a lo largo del muro (**lo siguiente**, recomendado al confirmar ZT2-i: su torsión sólo se informa) y las corridas en una planta con diafragma rígido. Los 22 bancos de Chrome pasan (2026-12-22) y la opción, mirada en la app con el núcleo.
+  - **Queda:** el despegue y las corridas en una planta con diafragma rígido. Los 22 bancos de Chrome pasan (2026-12-22) y la opción, mirada en la app con el núcleo.
+- **2026-12-22: ZT3, la zapata corrida a lo largo del muro** (`comprobaciones.md` §8.50). Con la cimentación en el cálculo, los esfuerzos de la zapata a lo largo se comprueban y se arman (antes sólo se informaba de la torsión). Sin la opción, nada cambia.
+  - **Las filas,** por tramo: `largo-inferior` (flexión más el tirante de la base), `largo-superior` (en masa o con barras) y `largo-cortante` (cortante con torsión, sin cercos). Con la base articulada, sólo el tirante.
+  - **El tirante:** la base va coartada en horizontal y la barra no lleva axil, así que sale de la reacción acumulada (`tirantesBase`). Es del lado seguro: soltando la base, la zapata lleva del 72 al 82 %.
+  - **El dato:** `superior` vale en cualquier corrida (barras a lo largo); se propone sólo si hace falta.
+  - **Decidido por el usuario:** el tirante, a las barras de abajo (ZT3-a); sin cercos, más canto (ZT3-b).
+  - **Validado** con OpenSeesPy (T a ≤ 0,8 %, V a ≤ 4,4 %, My a ≤ 2,1 % con h = 0,2, y bajando con la malla). Armar y recalcular converge en 1–4 vueltas.
+  - **Destapado:** un muro que llega en T a una medianera hace de centradora y pide barras arriba; antes salía «cumple».
 - **2026-12-22: la auditoría de la interfaz en el navegador** (`docs/fem3d/auditoria-ui-navegador.md`, hecha por el usuario con Codex; su «Estado» dice lo hecho y lo que no). Los diez hallazgos se reproducen. El cálculo no cambia; sí el informe de `fem revisar`, que da la altura de cada planta desde la de debajo (cambia su sha256).
   - **Dibujo:** enganche al origen (`origen`, nivel 3,5); `faltaPlantilla` dice qué le falta a una herramienta antes del primer clic y lleva el foco a ese campo; tras poner un pilar, sus coordenadas.
   - **App:** Resultados abre el primer modo con datos (`modosConDatos`); «N avisos» junto a «Calculado» y «Modelo vacío» sin piezas; los modos de Resultados no se mueven en la barra; la cabecera cabe a 768 px; «Añadir cargas en CM» desde el aviso de un caso vacío.

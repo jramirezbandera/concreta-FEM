@@ -945,6 +945,7 @@ export function CroquisCorrida({ g, armado, recubrimiento, activo }: { g: Extrac
   const rec = recubrimiento;
   const tr = armado?.inferior?.transversal;
   const lo = armado?.inferior?.longitudinal;
+  const sup = armado?.superior;
   return (
     <figure className="croquis" data-croquis-armado="zapataCorrida">
       <svg ref={svg} style={letra} viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label="Planta y sección de la zapata corrida con su parrilla">
@@ -971,6 +972,7 @@ export function CroquisCorrida({ g, armado, recubrimiento, activo }: { g: Extrac
             <rect x={SX(0)} y={SY(hz)} width={B * ks} height={hz * ks} className="cq-hormigon" data-activo={es(activo, ["h"])} />
             {conBarras(tr) && <line x1={SX(rec)} x2={SX(B - rec)} y1={SY(rec + tr.diametro / 2)} y2={SY(rec + tr.diametro / 2)} className="ca-linea" data-grupo="inferior" data-activo={es(activo, ["inferior.transversal"])} />}
             {conBarras(lo) && posicionesBarras(B, rec, lo.separacion).map((x) => <circle key={x} cx={SX(x)} cy={SY(rec + (conBarras(tr) ? tr.diametro : 0) + lo.diametro / 2)} r={Math.max((lo.diametro * ks) / 2, 1.6)} className="ca-barra" data-grupo="inferior" data-activo={es(activo, ["inferior.longitudinal"])} />)}
+            {conBarras(sup) && posicionesBarras(B, rec, sup.separacion).map((x) => <circle key={`s${x}`} cx={SX(x)} cy={SY(hz - rec - sup.diametro / 2)} r={Math.max((sup.diametro * ks) / 2, 1.6)} className="ca-barra" data-grupo="superior" data-activo={es(activo, ["superior"])} />)}
             {lin && <line x1={SX(lin === "izquierda" ? 0 : B)} x2={SX(lin === "izquierda" ? 0 : B)} y1={SY(0)} y2={SY(hz) - hz * 0.5 * ks} className="ca-lindero" />}
             <g className="cq-cota">
               <path d={`M${SX(0)} ${SY(0) + 6}v8M${SX(B)} ${SY(0) + 6}v8M${SX(0)} ${SY(0) + 10}H${SX(B)}`} />
@@ -993,7 +995,11 @@ export function CroquisCorrida({ g, armado, recubrimiento, activo }: { g: Extrac
         <Entrada grupo="inferior" activo={es(activo, ["inferior.transversal", "inferior.longitudinal"])}>
           Inferior: a través {textoParrilla(tr)}, a lo largo {textoParrilla(lo)}
         </Entrada>
-        {armado?.superior && <Entrada grupo="superior">Superior: {textoParrilla(armado.superior)}</Entrada>}
+        {sup && (
+          <Entrada grupo="superior" activo={es(activo, ["superior"])}>
+            Superior{g.comun ? "" : ", a lo largo"}: {textoParrilla(sup)}
+          </Entrada>
+        )}
         <span className="ca-dato">
           Recubrimiento {rec} mm; la de a través va debajo.{lin ? ` Lindero a la ${lin}, en trazo grueso.` : ""}
         </span>

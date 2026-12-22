@@ -51,9 +51,19 @@
       "ok"
      ],
      [
-      "T1:largo-torsion",
-      0.03227686632244229,
-      "neutral"
+      "T1:largo-inferior",
+      0.07641362659468656,
+      "ok"
+     ],
+     [
+      "T1:largo-superior",
+      0.013594116466652867,
+      "ok"
+     ],
+     [
+      "T1:largo-cortante",
+      0.03234505168369996,
+      "ok"
      ],
      [
       "cuantia-min-transversal",
@@ -385,6 +395,11 @@
      [
       "T1:traccion-superior",
       0.16950334821428573,
+      "ok"
+     ],
+     [
+      "T1:largo-inferior",
+      0.06948026842526184,
       "ok"
      ],
      [
@@ -1034,9 +1049,19 @@
       "neutral"
      ],
      [
-      "T1:largo-torsion",
-      0.20427018041894032,
-      "neutral"
+      "T1:largo-inferior",
+      0.08345914944921069,
+      "ok"
+     ],
+     [
+      "T1:largo-superior",
+      0.023185401307900238,
+      "ok"
+     ],
+     [
+      "T1:largo-cortante",
+      0.20433330647342032,
+      "ok"
      ],
      [
       "cuantia-min-transversal",
@@ -1376,9 +1401,19 @@
       "ok"
      ],
      [
-      "T1:largo-torsion",
-      0.07037898938305218,
-      "neutral"
+      "T1:largo-inferior",
+      0.0727919205816411,
+      "ok"
+     ],
+     [
+      "T1:largo-superior",
+      0.014038028168942205,
+      "ok"
+     ],
+     [
+      "T1:largo-cortante",
+      0.07047949735884379,
+      "ok"
      ],
      [
       "cuantia-min-transversal",
@@ -1695,14 +1730,34 @@
       "ok"
      ],
      [
-      "T1:largo-torsion",
-      0.6259192536821362,
-      "neutral"
+      "T1:largo-inferior",
+      0.15191213678197485,
+      "ok"
      ],
      [
-      "T2:largo-torsion",
+      "T1:largo-superior",
+      0.7970537911342156,
+      "ok"
+     ],
+     [
+      "T1:largo-cortante",
+      0.6259192536821362,
+      "ok"
+     ],
+     [
+      "T2:largo-inferior",
+      0.07586510521353053,
+      "ok"
+     ],
+     [
+      "T2:largo-superior",
+      0.8675491313782512,
+      "ok"
+     ],
+     [
+      "T2:largo-cortante",
       0.6113804404308908,
-      "neutral"
+      "ok"
      ],
      [
       "T1-T2:presion",
@@ -2052,9 +2107,19 @@
       "ok"
      ],
      [
-      "T1:largo-torsion",
+      "T1:largo-inferior",
+      0.15189716847986556,
+      "ok"
+     ],
+     [
+      "T1:largo-superior",
+      0.7968095372158732,
+      "ok"
+     ],
+     [
+      "T1:largo-cortante",
       0.6258552509165336,
-      "neutral"
+      "ok"
      ],
      [
       "T1-M2:presion",
@@ -2114,9 +2179,19 @@
       "ok"
      ],
      [
-      "T1:largo-torsion",
+      "T1:largo-inferior",
+      0.0758522563381863,
+      "ok"
+     ],
+     [
+      "T1:largo-superior",
+      0.8672730215805602,
+      "ok"
+     ],
+     [
+      "T1:largo-cortante",
       0.6113213788669563,
-      "neutral"
+      "ok"
      ],
      [
       "T1-M1:presion",
@@ -2466,9 +2541,19 @@
       "ok"
      ],
      [
-      "T1:largo-torsion",
-      0.7021063892012005,
-      "neutral"
+      "T1:largo-inferior",
+      0.3505208225216444,
+      "ok"
+     ],
+     [
+      "T1:largo-superior",
+      0.07286669027299618,
+      "ok"
+     ],
+     [
+      "T1:largo-cortante",
+      0.7113517384042312,
+      "ok"
      ],
      [
       "T1-MT:presion",
@@ -2504,7 +2589,7 @@
    },
    {
     "id": "MT",
-    "cumple": true,
+    "cumple": false,
     "maxima": 70.92206486341136,
     "filas": [
      [
@@ -2533,9 +2618,19 @@
       "ok"
      ],
      [
-      "T1:largo-torsion",
+      "T1:largo-inferior",
+      0.1563012592231555,
+      "ok"
+     ],
+     [
+      "T1:largo-superior",
+      2.2041775433702155,
+      "fail"
+     ],
+     [
+      "T1:largo-cortante",
       0.980745898479684,
-      "neutral"
+      "ok"
      ],
      [
       "T1-M:presion",
@@ -2874,9 +2969,19 @@
       "ok"
      ],
      [
-      "T1:largo-torsion",
-      0.24678631037884122,
-      "neutral"
+      "T1:largo-inferior",
+      0.6197258618375154,
+      "ok"
+     ],
+     [
+      "T1:largo-superior",
+      0.04801012931958677,
+      "ok"
+     ],
+     [
+      "T1:largo-cortante",
+      0.26901381941917085,
+      "ok"
      ],
      [
       "cuantia-min-transversal",

@@ -199,7 +199,8 @@ export function gruposArmado(p: ArmadoParte): GrupoArmado[] {
       { titulo: "Dimensiones", ruta: "", campos: [...vuelos(""), { ruta: "h", etiqueta: "canto (m)", clase: "m" }] },
       ...tramos,
       barras("inferior.transversal", "Inferior, a través del muro"),
-      barras("inferior.longitudinal", "Inferior, a lo largo (reparto)"),
+      barras("inferior.longitudinal", "Inferior, a lo largo"),
+      barras("superior", "Superior, a lo largo", true),
     ];
   }
   if (p.tipo === "vigasCimentacion")

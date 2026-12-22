@@ -157,6 +157,18 @@ describe("MU5: el despiece de la zapata corrida", () => {
     expect(l.map((p) => p.largo).sort((a, b) => a - b)).toEqual([4 - 0.05 + 0.75 - 0.05, 5 - 0.05 + 0.75 - 0.05].map((x) => Math.round(x * 100) / 100));
   });
 
+  it("con armadura arriba (ZT3): las barras a lo largo del muro, como las de abajo, y se dice que van sobre caballetes", () => {
+    const g = { espesor: 0.3, tramos: [{ largo: 5, vi: 0.6, vd: 0.6 }, { largo: 4, vi: 0.6, vd: 0.6 }], giros: [Math.PI / 2], extremos: { inicio: null, fin: null } };
+    const d = despieceCorrida(g, { h: 0.5, inferior: parrilla, superior: { diametro: 16, separacion: 200 } }, datos);
+    const [abajo, arriba] = (["longitudinal", "superior"] as const).map((k) => d.posiciones.filter((p) => p.papel === k));
+    expect(arriba!.map((p) => p.diametro)).toEqual([16, 16]);
+    // Los mismos largos que las de abajo: de punta a punta, cruzando la esquina
+    expect(arriba!.map((p) => p.forma.tramos)).toEqual(abajo!.map((p) => p.forma.tramos));
+    // B = 1,50 m con 5 cm de recubrimiento, a 20 cm: 8 barras
+    expect(arriba!.every((p) => p.n === 8)).toBe(true);
+    expect(d.avisos.some((a) => a.includes("caballetes"))).toBe(true);
+  });
+
   it("la zapata común: la parrilla inferior en las dos direcciones y la superior", () => {
     const d = despieceCorrida({ espesor: 0.3, tramos: [], giros: [], extremos: { inicio: null, fin: null }, comun: { Lu: 5, Ln: 4, vuelo: 1 } }, { h: 0.8, inferior: parrilla, superior: { diametro: 12, separacion: 200 } }, datos);
     expect(de(d, "transversal")[0]!.forma.tramos).toEqual([3.9]);

@@ -17,6 +17,8 @@
  * - **`tramos`** (MU-k): los vuelos de un tramo del muro («1», «2»…), si no son los del muro; el canto
  *   es uno.
  * - **`inferior`:** la parrilla, transversal (la que trabaja, por debajo) y longitudinal.
+ * - **`superior`** (ZT3): las barras de arriba a lo largo del muro. Sólo hacen falta si la zapata va en el
+ *   cálculo y el hormigón en masa no basta a lo largo (`corridas.ts`). Con `comun`, en las dos direcciones.
  * - **`comun`:** una sola zapata para todo el muro (un núcleo de ascensor o de escalera: sus tramos
  *   trabajan juntos y uno a uno no se sostienen): el rectángulo que envuelve al muro, según su primer
  *   tramo, más `vuelo` por fuera de sus caras. No lleva vuelos por lado, lindero ni centradoras. Con
@@ -66,7 +68,7 @@ export interface ZapataCorrida extends VuelosCorrida {
   inferior?: ParrillaCorrida;
   /** Una sola zapata para todo el muro: su rectángulo envolvente más este vuelo, m. */
   comun?: { vuelo?: number };
-  /** Con `comun`: la armadura superior, en las dos direcciones. */
+  /** La armadura de la cara de arriba: las barras a lo largo del muro o, con `comun`, en las dos direcciones. */
   superior?: BarrasZapata;
 }
 
@@ -113,6 +115,7 @@ export function textoZapataCorrida(z: ZapataCorrida): string {
   return [
     v.izquierda !== undefined && v.derecha !== undefined && z.h !== undefined ? `izq. ${m2(v.izquierda)} + der. ${m2(v.derecha)} × ${m2(z.h)}` : "sin dimensiones",
     ...(z.inferior ? [`transv. Ø${z.inferior.transversal.diametro}/${z.inferior.transversal.separacion}, long. Ø${z.inferior.longitudinal.diametro}/${z.inferior.longitudinal.separacion}`] : []),
+    ...(z.superior ? [`sup. long. Ø${z.superior.diametro}/${z.superior.separacion}`] : []),
     ...(n ? [`${n} tramo${n > 1 ? "s" : ""} con sus vuelos`] : []),
     ...(c ? [`${c} centradora${c > 1 ? "s" : ""}`] : []),
   ].join(" · ");
@@ -163,7 +166,6 @@ export function erroresZapataCorrida(z: ZapataCorrida): string[] {
     }
   }
   if (z.superior !== undefined) {
-    if (!z.comun) r.push("la armadura superior es de la zapata común");
     if (!z.superior || !DIAMETROS.includes(z.superior.diametro) || !(Number.isFinite(z.superior.separacion) && z.superior.separacion > 0)) r.push(`la armadura superior tiene que ser { diametro (${DIAMETROS.join(", ")}), separacion (mm) }`);
   }
   if (z.centradoras !== undefined) {

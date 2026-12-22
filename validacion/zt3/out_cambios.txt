@@ -1,0 +1,11 @@
+medianera · M: cumplía y cumple; fuera T1:largo-torsion; nuevas T1:largo-inferior 0.08 ok, T1:largo-superior 0.01 ok, T1:largo-cortante 0.03 ok
+medianera-articulada · M: cumplía y cumple; fuera —; nuevas T1:largo-inferior 0.07 ok
+medianera-centradoras · M: cumplía y cumple; fuera T1:largo-torsion; nuevas T1:largo-inferior 0.08 ok, T1:largo-superior 0.02 ok, T1:largo-cortante 0.20 ok
+medianera-combinada · M: cumplía y cumple; fuera T1:largo-torsion; nuevas T1:largo-inferior 0.07 ok, T1:largo-superior 0.01 ok, T1:largo-cortante 0.07 ok
+esquina · M: cumplía y cumple; fuera T1:largo-torsion, T2:largo-torsion; nuevas T1:largo-inferior 0.15 ok, T1:largo-superior 0.80 ok, T1:largo-cortante 0.63 ok, T2:largo-inferior 0.08 ok, T2:largo-superior 0.87 ok, T2:largo-cortante 0.61 ok
+esquina-dos-muros · M1: cumplía y cumple; fuera T1:largo-torsion; nuevas T1:largo-inferior 0.15 ok, T1:largo-superior 0.80 ok, T1:largo-cortante 0.63 ok
+esquina-dos-muros · M2: cumplía y cumple; fuera T1:largo-torsion; nuevas T1:largo-inferior 0.08 ok, T1:largo-superior 0.87 ok, T1:largo-cortante 0.61 ok
+te · M: cumplía y cumple; fuera T1:largo-torsion; nuevas T1:largo-inferior 0.35 ok, T1:largo-superior 0.07 ok, T1:largo-cortante 0.71 ok
+te · MT: cumplía y NO CUMPLE; fuera T1:largo-torsion; nuevas T1:largo-inferior 0.16 ok, T1:largo-superior 2.20 fail, T1:largo-cortante 0.98 ok
+pilar-en-muro · M: cumplía y cumple; fuera T1:largo-torsion; nuevas T1:largo-inferior 0.62 ok, T1:largo-superior 0.05 ok, T1:largo-cortante 0.27 ok
+Filas de antes con otro valor o estado: 0

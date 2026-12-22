@@ -1,0 +1,6 @@
+pilar-en-muro h 0.75: H neta      0.0; tirante acumulado máx    128.4 mín      0.0; axil de la zapata suelta máx    105.1 mín      0.0 (coartada      0.0)
+pilar-en-muro h 0.25: H neta      0.0; tirante acumulado máx    128.5 mín      0.0; axil de la zapata suelta máx    104.9 mín      0.0 (coartada      0.0)
+medianera h 0.75: H neta      0.0; tirante acumulado máx     11.5 mín     -0.0; axil de la zapata suelta máx      8.2 mín      2.9 (coartada      0.0)
+medianera h 0.25: H neta      0.0; tirante acumulado máx     11.6 mín      0.0; axil de la zapata suelta máx      8.3 mín      1.4 (coartada      0.0)
+medianera-centradoras h 0.75: H neta      0.2; tirante acumulado máx     11.7 mín      0.0; axil de la zapata suelta máx      8.4 mín      1.2 (coartada      0.0)
+medianera-centradoras h 0.25: H neta      0.1; tirante acumulado máx     11.8 mín      0.0; axil de la zapata suelta máx      8.6 mín      0.8 (coartada      0.0)

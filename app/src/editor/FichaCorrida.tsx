@@ -117,7 +117,7 @@ export function FichaCorrida({ id: idSel }: { id: string }) {
       <Seccion titulo="Armado" valor={z.inferior ? "en Comprobación" : "sin armar"}>
         <p className="nota">
           {z.inferior ? `Inferior: a través ${textoBarrasZapata(z.inferior.transversal)}, a lo largo ${textoBarrasZapata(z.inferior.longitudinal)}.` : "Sin armar."}
-          {z.superior ? ` Superior: ${textoBarrasZapata(z.superior)}.` : ""} Se propone y se cambia en Comprobación · Zapatas.
+          {z.superior ? ` Superior${z.comun ? "" : ", a lo largo"}: ${textoBarrasZapata(z.superior)}.` : ""} Se propone y se cambia en Comprobación · Zapatas.
         </p>
       </Seccion>
       <div className="flex gap-2 px-3.5 py-2">
