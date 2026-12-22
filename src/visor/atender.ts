@@ -92,7 +92,7 @@ export class Atendedor {
       case "punzonamiento-3d":
         return this.conAlDia(s, p.datos, "punzonamiento", p.armado, undefined, () => de(punzonamiento3D(s, p.armado)));
       case "comprobacion-solido":
-        return this.conAlDia(s, p.datos, p.de, p.armado, p.obraZapatas, () => de(clasesSolido(s, p.de, p.armado, s.solido(p.casetones !== false, p.armado?.zapatas, p.armado?.vigasCimentacion, p.armado?.zapatasCombinadas, p.armado?.zapatasCorridas))));
+        return this.conAlDia(s, p.datos, p.de, p.armado, p.obraZapatas, () => de(clasesSolido(s, p.de, p.armado, s.solido(p.casetones !== false, p.armado?.zapatas, p.armado?.vigasCimentacion, p.armado?.zapatasCombinadas, p.armado?.zapatasCorridas), { barras: p.dibujo === "armado" })));
       case "alzado": {
         const c = p.comprobacion;
         if (!c) return null;

@@ -28,6 +28,8 @@ import { idZapata } from "../editor/zapatas.ts";
 import { ANCHO_PROVISIONAL, CANTO_PROVISIONAL, cortePlano } from "../editor/vigasCimentacion.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { anchoPilarEnPlano } from "./alzadoResultados.ts";
+import { alzadoArmadoMuro, armadoMuroDibujado, armadoMuros3D, leyendaArmadoMuros, notasArmadoMuros, sinUsarMuros, type TramoVisto } from "./armadoMuros.ts";
+import type { Diagramas3D } from "./diagramas3d.ts";
 import { alDia, claseAprovechamiento, COLOR_APROVECHAMIENTO, TEXTO_CLASE, type ClaseAprovechamiento, type FichaComprobacion, type TipoComprobacion } from "./comprobaciones.ts";
 import type { Sesion } from "./sesion.ts";
 import type { Solido } from "./solido.ts";
@@ -68,11 +70,14 @@ export function leyendaClases(usadas: ReadonlySet<ClaseAprovechamiento>, prefijo
 
 // ─── Alzado ─────────────────────────────────────────────────────────────────────────────────────
 
-export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: TipoComprobacion, armado: ArmadoProyecto | undefined, d: DatosVista, o: Pick<OpcionesAlzado, "modo" | "analitico"> = {}): Resultado<Escena> {
+/** `barras`: también los cercos de borde y las horquillas de los muros. */
+export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: TipoComprobacion, armado: ArmadoProyecto | undefined, d: DatosVista, o: Pick<OpcionesAlzado, "modo" | "analitico"> & { barras?: boolean } = {}): Resultado<Escena> {
+  const { barras, ...resto } = o;
+  const usadoMuros = sinUsarMuros();
   const r = alDia(s, tipo, armado);
   if (!r.valido) return r;
   const f = s.proyecto.modelo;
-  const base = vistaAlzado(f, plano, d, { ...o, atenuado: true });
+  const base = vistaAlzado(f, plano, d, { ...resto, atenuado: true });
   const prof = plano.profundidad ?? PROFUNDIDAD_ALZADO;
   const L = Math.hypot(plano.hasta[0] - plano.desde[0], plano.hasta[1] - plano.desde[1]);
   const dir: Vec2 = L > 0 ? [(plano.hasta[0] - plano.desde[0]) / L, (plano.hasta[1] - plano.desde[1]) / L] : [1, 0];
@@ -216,6 +221,7 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
       const kc = m ? indice.get(m.hasta) : undefined;
       if (!m || zb === null || zc === null || zc <= zb || kc === undefined) continue;
       const trozos: Vec2[][][] = [];
+      const vistos: TramoVisto[] = [];
       let s0 = 0;
       for (let i = 1; i < m.puntos.length; i++) {
         const [a, b] = [m.puntos[i - 1]!, m.puntos[i]!];
@@ -235,12 +241,15 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
             // LI: la cabeza, lo que sube la losa en cada extremo del tramo
             const [za, zz] = [zc + inc.subida(kc, a[0], a[1]), zc + inc.subida(kc, b[0], b[1])];
             trozos.push([[[ua, zb], [ub, zb], [ub, zz], [ua, za]], ...huecos]);
+            const desde = s0;
+            vistos.push({ s0, s1: s0 + l, u: (s) => ua + ((ub - ua) * (s - desde)) / l });
           }
         } else if (wa > 0 !== wb > 0 || wa === 0 || wb === 0) {
           const t = wa / (wa - wb || 1);
           const uc = ua + t * (ub - ua);
           const e = m.espesor / 2 / seno;
           trozos.push([rect(uc - e, uc + e, zb, zc + inc.subida(kc, a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])))]);
+          vistos.push({ s: s0 + t * l, u0: uc - e, u1: uc + e });
         }
         s0 += l;
       }
@@ -251,6 +260,8 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
         P.push({ tipo: "poligono", anillos, estilo: "contorno", relleno: COLOR_APROVECHAMIENTO[clase], objeto: p.pieza });
         nuevos.push(...anillos[0]!);
       }
+      const arm = barras ? armadoMuroDibujado(f, p) : null;
+      if (arm) for (const v of vistos) P.push(...alzadoArmadoMuro(arm, v, zb, usadoMuros));
       const ancho = (a: Vec2[][]) => Math.max(...a[0]!.map((q) => q[0])) - Math.min(...a[0]!.map((q) => q[0]));
       const mayor = trozos.reduce((x, y) => (ancho(y) > ancho(x) ? y : x));
       const us = mayor[0]!.map((q) => q[0]);
@@ -338,11 +349,12 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
       ...base,
       cabecera: [...base.cabecera, `Comprobación de ${NOMBRE[tipo]}, con su armado`],
       primitivas: [...base.primitivas, ...P, ...textos],
-      leyenda: [...leyendaClases(usadas), ...base.leyenda],
+      leyenda: [...leyendaClases(usadas), ...leyendaArmadoMuros(usadoMuros), ...base.leyenda],
       tituloLeyenda: "Aprovechamiento (la comprobación que manda)",
       notas: [
         "Rótulo: el aprovechamiento de la comprobación que manda (la que no cumple, si la hay; si no, la de agotamiento más alta). Todas, en la ficha de cada pieza.",
         ...(tipo === "vigas" ? ["Cada vano, entre las caras de sus apoyos."] : tipo === "zapatas" ? ["Cada zapata, bajo la base de su pilar o de su muro, con su canto; las vigas de cimentación, entre ellas."] : tipo === "muros" ? ["Cada muro del plano, de su base a su cabeza, con sus huecos; los que lo cruzan, cortados."] : tipo === "punzonamiento" ? ["De cada unión, la losa cortada a 2·d de las caras del pilar (el perímetro crítico, visto en el plano)."] : []),
+        ...notasArmadoMuros(usadoMuros),
         ...(!usadas.size ? [`El plano no ve ninguna parte de ${NOMBRE[tipo]}.`] : []),
         ...base.notas,
       ],
@@ -363,9 +375,11 @@ export interface ClasesSolido {
   leyenda: EntradaLeyenda[];
   tituloLeyenda: string;
   notas: string[];
+  /** D1: con `barras`, los cercos de borde y las horquillas de los muros. */
+  armado?: Diagramas3D;
 }
 
-export function clasesSolido(s: Sesion, tipo: Exclude<TipoComprobacion, "punzonamiento">, armado: ArmadoProyecto | undefined, sol: Solido): Resultado<ClasesSolido> {
+export function clasesSolido(s: Sesion, tipo: Exclude<TipoComprobacion, "punzonamiento">, armado: ArmadoProyecto | undefined, sol: Solido, op: { barras?: boolean } = {}): Resultado<ClasesSolido> {
   const r = alDia(s, tipo, armado);
   if (!r.valido) return r;
   const f = s.proyecto.modelo;
@@ -424,16 +438,29 @@ export function clasesSolido(s: Sesion, tipo: Exclude<TipoComprobacion, "punzona
       clase[t] = mejor;
     }
   }
+  const usadoMuros = sinUsarMuros();
+  const cotas = cotasPlantas(f.plantas ?? []);
+  const muros =
+    tipo === "muros" && op.barras
+      ? r.valor.fichas.flatMap((p) => {
+          const x = armadoMuroDibujado(f, p);
+          const zBase = x && cotas[(f.plantas ?? []).findIndex((y) => y.id === x.muro.desde)];
+          return x && typeof zBase === "number" ? [{ x, zBase }] : [];
+        })
+      : [];
+  const dibujado = muros.length ? armadoMuros3D(muros, s.origen3D, usadoMuros, (f.plantas ?? []).map((y) => y.id)) : null;
   return {
     valido: true,
     valor: {
       clase,
       n,
-      leyenda: leyendaClases(usadas),
+      ...(dibujado ? { armado: dibujado } : {}),
+      leyenda: [...leyendaClases(usadas), ...leyendaArmadoMuros(usadoMuros)],
       tituloLeyenda: "Aprovechamiento (la comprobación que manda)",
       notas: [
         `Cada ${tipo === "pilares" ? "tramo de pilar" : tipo === "vigas" ? "vano de viga" : tipo === "zapatas" ? "zapata" : tipo === "muros" ? "muro" : "losa"}, del color del aprovechamiento de la comprobación que manda; lo demás, en gris. Los valores, en la planta y en la tabla.`,
         ...(tipo === "vigas" ? ["Lo de sobre un apoyo, con el vano más cercano."] : tipo === "zapatas" ? ["Una zapata sin medidas, con su contorno provisional y 0,5 m de canto."] : []),
+        ...notasArmadoMuros(usadoMuros),
       ],
     },
   };

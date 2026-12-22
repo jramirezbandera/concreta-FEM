@@ -127,6 +127,10 @@ export type Estilo =
   /** El cerco de un pilar, los perímetros de cercos de punzonamiento y las barras de punta. */
   | "armado-cerco"
   | "armado-barra"
+  /** D1: los cercos de borde de una pantalla, el borde que no los tiene y las horquillas de un muro. */
+  | "armado-borde"
+  | "armado-borde-falta"
+  | "armado-horquilla"
   /** El perímetro crítico de punzonamiento. */
   | "armado-critico"
   /** El perímetro crítico de un pilar que no se comprueba (dentro del ancho de sus vigas), como referencia. */

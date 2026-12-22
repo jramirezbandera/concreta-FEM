@@ -137,6 +137,8 @@ export interface ComprobacionAlzado {
   datos?: DatosArmadoObra;
   /** CO5: el terreno y el hormigón de las zapatas de la obra, como `datos`. */
   obraZapatas?: ObraZapatas;
+  /** D1: también los cercos de borde y las horquillas de los muros. */
+  dibujo?: "armado";
 }
 
 /** VC4: los pilares del plano de un alzado por su N o su ν (los del 3D de Pilares). */
@@ -891,7 +893,7 @@ export class Sesion {
       }
     } else if (comprobacion) {
       if (comprobacion.datos !== undefined) this.datosArmado = comprobacion.datos;
-      const c = vistaAlzadoComprobacion(this, plano, comprobacion.de, comprobacion.armado, d, base);
+      const c = vistaAlzadoComprobacion(this, plano, comprobacion.de, comprobacion.armado, d, { ...base, barras: comprobacion.dibujo === "armado" });
       if (!c.valido) return c;
       e = c.valor;
     } else if (cargas) {

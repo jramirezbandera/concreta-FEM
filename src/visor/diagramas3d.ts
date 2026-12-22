@@ -59,6 +59,10 @@ export interface ExtremoDiagrama {
 /** Clases de una línea (`claseLinea`): la de siempre, más tenue (la armadura base) o del color de los cercos. */
 export const CLASE_BASE = 1;
 export const CLASE_CERCOS = 2;
+/** D1, los muros: un cerco de borde, una horquilla y un borde sin sus cercos. */
+export const CLASE_CERCO = 3;
+export const CLASE_HORQUILLA = 4;
+export const CLASE_FALTA = 5;
 /** En `objetoLinea`: la línea no es de ningún objeto (no se elige). */
 export const SIN_OBJETO = 0xffffffff;
 
@@ -86,6 +90,8 @@ export interface Diagramas3D {
   piezaObjeto?: string[];
   /** §8.21: el color de cada línea (r, g, b de 0 a 255), si no es el de su signo ni el de su clase. */
   colorLinea?: Uint8Array;
+  /** D1: la pieza (índice en `ids`) y la planta (índice en `plantas`) de cada línea: con los filtros de la vista, se va con ella. */
+  deMuros?: { ids: string[]; plantas: string[]; muro: Uint32Array; planta: Uint16Array };
   /** El máximo y el mínimo de lo que se ve. */
   extremos: ExtremoDiagrama[];
   /** Los de cada pieza que se ve (para rotular las elegidas). */

@@ -159,7 +159,7 @@ function armadoDe(tipo: TipoComprobacion, a: ArmadoProyecto | undefined): Armado
 /** Lo que dibuja la planta: cada pieza con su armado en barras, o sólo el color de su aprovechamiento. */
 type Dibujo = "armado" | "aprovechamiento";
 const DIBUJOS: { id: Dibujo; nombre: string; title: string }[] = [
-  { id: "armado", nombre: "Armado", title: "La planta con el armado dibujado: los refuerzos y los cercos de las losas, las barras de los pilares, el armado de cada vano y los perímetros de punzonamiento" },
+  { id: "armado", nombre: "Armado", title: "La planta con el armado dibujado: los refuerzos y los cercos de las losas, las barras de los pilares, el armado de cada vano y los perímetros de punzonamiento; en los muros, también en el alzado y en el 3D, los cercos de borde y las horquillas" },
   { id: "aprovechamiento", nombre: "Aprovechamiento", title: "La planta con cada pieza del color de su aprovechamiento, sin el armado" },
 ];
 const RETICULA: { id: "si" | "no"; nombre: string; title: string }[] = [
@@ -252,11 +252,11 @@ const SIN_CLASES = new Uint8Array(0);
  * VC3: el 3D de pilares, vigas, losas, muros y zapatas: el sólido con cada tramo, vano o losa del color de su
  * aprovechamiento (los colores de la planta) y lo demás, tenue. En alámbrico no se ve el color.
  */
-function Comprobacion3D({ tipo, armado, datos, obraZapatas }: { tipo: Exclude<TipoComprobacion, "punzonamiento">; armado: ArmadoProyecto | undefined; datos: DatosArmado; obraZapatas?: ObraZapatas }) {
+function Comprobacion3D({ tipo, armado, datos, obraZapatas, barras }: { /** D1: con los cercos de borde y las horquillas de los muros. */ barras: boolean; tipo: Exclude<TipoComprobacion, "punzonamiento">; armado: ArmadoProyecto | undefined; datos: DatosArmado; obraZapatas?: ObraZapatas }) {
   const { proyecto } = useVisor();
-  const r = usePedido(proyecto.cliente, { tipo: "comprobacion-solido", de: tipo, ...(armado ? { armado } : {}), datos, ...(tipo === "zapatas" && obraZapatas ? { obraZapatas } : {}) });
+  const r = usePedido(proyecto.cliente, { tipo: "comprobacion-solido", de: tipo, ...(armado ? { armado } : {}), datos, ...(tipo === "zapatas" && obraZapatas ? { obraZapatas } : {}), ...(barras && tipo === "muros" ? { dibujo: "armado" as const } : {}) });
   const clases = useMemo(
-    () => (r.datos ? { clase: r.datos.clase, colores: COLORES_CLASES, leyenda: { leyenda: r.datos.leyenda, tituloLeyenda: r.datos.tituloLeyenda, notas: [...r.datos.notas, "El color va en el sólido: en alámbrico no se ve."] } } : { clase: SIN_CLASES, colores: COLORES_CLASES, leyenda: { leyenda: [], notas: [] }, cargando: r.cargando }),
+    () => (r.datos ? { clase: r.datos.clase, colores: COLORES_CLASES, diagramas: r.datos.armado ?? null, leyenda: { leyenda: r.datos.leyenda, tituloLeyenda: r.datos.tituloLeyenda, notas: [...r.datos.notas, "El color va en el sólido: en alámbrico no se ve."] } } : { clase: SIN_CLASES, colores: COLORES_CLASES, leyenda: { leyenda: [], notas: [] }, cargando: r.cargando }),
     [r.datos, r.cargando],
   );
   return <Fuente3DModelo elegibles={ELEGIBLES[tipo]} clases={clases} zapatas={armado?.zapatas ?? {}} vigasCimentacion={armado?.vigasCimentacion ?? {}} zapatasCombinadas={armado?.zapatasCombinadas ?? {}} zapatasCorridas={armado?.zapatasCorridas ?? {}} />;
@@ -1500,7 +1500,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
         ))}
       </div>
       <Separador />
-      {modo && <Segmentado etiqueta="En planta" opciones={DIBUJOS} valor={dibujo} onCambio={setDibujo} />}
+      {modo && <Segmentado etiqueta="Dibujo" opciones={DIBUJOS} valor={dibujo} onCambio={setDibujo} />}
       {tipo === "losas" && dibujo === "armado" && <Segmentado etiqueta="Se ve" opciones={CARAS} valor={cara} onCambio={setCara} />}
       {tipo === "losas" && dibujo === "armado" && <Segmentado etiqueta="Base" opciones={BASE} valor={base ? "si" : "no"} onCambio={(v) => setBase(v === "si")} />}
       {tipo === "losas" && dibujo === "armado" && hayReticular && <Segmentado etiqueta="Retícula" opciones={RETICULA} valor={reticula ? "si" : "no"} onCambio={(v) => setReticula(v === "si")} />}
@@ -1908,9 +1908,9 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
               ...(tipo === "losas" && dibujo === "armado" && !proponiendose ? { tresD: () => <Armado3DLosas armado={armado} cara={cara} datos={datosObra} base={base} reticula={reticula} /> } : {}),
               ...(tipo === "punzonamiento" && !proponiendose ? { tresD: () => <Punzonamiento3D armado={armado} datos={datosObra} /> } : {}),
               // VC3: pilares, vigas, losas (sin el armado dibujado) y zapatas, el sólido del color de su aprovechamiento
-              ...(tipo !== "punzonamiento" && !(tipo === "losas" && dibujo === "armado") && !proponiendose ? { tresD: () => <Comprobacion3D tipo={tipo} armado={armado} datos={datosObra} obraZapatas={obraZapatas} /> } : {}),
+              ...(tipo !== "punzonamiento" && !(tipo === "losas" && dibujo === "armado") && !proponiendose ? { tresD: () => <Comprobacion3D tipo={tipo} armado={armado} datos={datosObra} obraZapatas={obraZapatas} barras={dibujo === "armado"} /> } : {}),
               // VC3: en el alzado, lo que el plano ve de cada parte, del color de su aprovechamiento (mientras se propone, el modelo)
-              alzado: (v: EstadoVista) => <FuenteEscena fuente={v.eje ? { tipo: "alzado", plano: planoAlzado(v.eje, v), ...(!proponiendose ? { comprobacion: { de: tipo, ...(armado ? { armado } : {}), datos: datosObra, obraZapatas } } : {}) } : null} elegibles={elegibles} />,
+              alzado: (v: EstadoVista) => <FuenteEscena fuente={v.eje ? { tipo: "alzado", plano: planoAlzado(v.eje, v), ...(!proponiendose ? { comprobacion: { de: tipo, ...(armado ? { armado } : {}), datos: datosObra, obraZapatas, ...(tipo === "muros" && dibujo === "armado" ? { dibujo } : {}) } } : {}) } : null} elegibles={elegibles} />,
               // Mientras se propone, el modelo, para no enseñar lo de antes
               ...(proponiendose ? { tresD: () => <Fuente3DModelo elegibles={elegibles} /> } : {}),
               // (mientras se propone el armado de lo que se mira, la planta del modelo: la de su armado sale al acabar)
