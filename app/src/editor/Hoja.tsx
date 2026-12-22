@@ -21,6 +21,7 @@
  * `edicion.ts`): lo que se ve es lo que se guarda, y un dato que no vale no entra (se dice por qué).
  */
 import { memo, startTransition, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { CONFIRMAR_CELDA } from "../sesion/useProyecto.ts";
 import { ArrowDown, ArrowUp, ChevronDown, ClipboardCopy, CopyPlus, Layers, Plus, Trash2 } from "lucide-react";
 import type { Fila as FilaTexto } from "../../../src/editor/celdas.ts";
 import { escribirTsv } from "../../../src/editor/celdas.ts";
@@ -581,6 +582,17 @@ export function PanelTablas({ tabla, setTabla, nueva = 0, plantilla }: { tabla: 
     if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => hoja.current?.focus());
     else hoja.current?.focus();
   };
+
+  // Ctrl+S y cerrar la página confirman la celda que se escribe, sin moverse de ella (`confirmarCampo`)
+  const confirmarRef = useRef(confirmar);
+  confirmarRef.current = confirmar;
+  useEffect(() => {
+    const h = hoja.current;
+    if (!h) return;
+    const f = () => confirmarRef.current(0, 0);
+    h.addEventListener(CONFIRMAR_CELDA, f);
+    return () => h.removeEventListener(CONFIRMAR_CELDA, f);
+  }, []);
 
   const teclas = (e: KeyboardEvent<HTMLDivElement>) => {
     if (editando !== null) {

@@ -78,6 +78,8 @@ export interface EscenaPreparada {
    * dibujado. Sin nada de eso (una planta sólo con ejes), la caja de la escena.
    */
   cajaEncuadre: Escena["caja"];
+  /** Sólo lo dibujado, sin los cruces de la retícula. */
+  cajaPiezas: Escena["caja"];
   mapa?: Escena["mapa"];
 }
 
@@ -152,6 +154,30 @@ class Acumulador {
   }
 }
 
+/**
+ * Una obra que empieza (una retícula con un pilar puesto): si lo dibujado ocupa menos de la mitad de
+ * lo que ocupan los cruces de sus ejes, se encuadra también la retícula; con «Encuadrar» se quedaban
+ * fuera los cruces donde aún no había nada.
+ */
+function conReticula(c: Caja, e: Escena): Caja {
+  const ejes = e.primitivas.flatMap((p) => (p.tipo === "linea" && p.estilo === "eje" && p.puntos.length >= 2 ? [[p.puntos[0]!, p.puntos[p.puntos.length - 1]!] as const] : []));
+  const r: Caja = [...c];
+  for (let i = 0; i < ejes.length; i++)
+    for (let j = i + 1; j < ejes.length; j++) {
+      const [[a, b], [p, q]] = [ejes[i]!, ejes[j]!];
+      const [u, v]: Vec2[] = [[b[0] - a[0], b[1] - a[1]], [q[0] - p[0], q[1] - p[1]]];
+      const det = u![0] * v![1] - u![1] * v![0];
+      if (Math.abs(det) <= 1e-9 * Math.hypot(...u!) * Math.hypot(...v!)) continue;
+      const s = ((p[0] - a[0]) * v![1] - (p[1] - a[1]) * v![0]) / det;
+      const t = ((p[0] - a[0]) * u![1] - (p[1] - a[1]) * u![0]) / det;
+      if (s < -1e-9 || s > 1 + 1e-9 || t < -1e-9 || t > 1 + 1e-9) continue;
+      const [x, y] = [a[0] + s * u![0], a[1] + s * u![1]];
+      [r[0], r[1], r[2], r[3]] = [Math.min(r[0], x), Math.min(r[1], y), Math.max(r[2], x), Math.max(r[3], y)];
+    }
+  const area = (k: Caja) => Math.max(0.1, k[2] - k[0]) * Math.max(0.1, k[3] - k[1]);
+  return area(c) < 0.5 * area(r) ? r : c;
+}
+
 export function prepararEscena(e: Escena): EscenaPreparada {
   const origen = origenDe(e);
   const capas: (Omit<Capa, "abanicos" | "segmentos" | "caja"> & { a: Acumulador; t: TrozoCapa[] })[] = [];
@@ -223,7 +249,8 @@ export function prepararEscena(e: Escena): EscenaPreparada {
     notas: e.notas,
     extremos: e.extremos,
     caja: e.caja,
-    cajaEncuadre: ce[0] <= ce[2] ? ce : e.caja,
+    cajaEncuadre: conReticula(ce[0] <= ce[2] ? ce : e.caja, e),
+    cajaPiezas: ce[0] <= ce[2] ? ce : e.caja,
     ...(e.mapa ? { mapa: e.mapa } : {}),
   };
 }
@@ -343,13 +370,19 @@ export interface Eleccion {
  * la lineal por el eje de una viga). `radio` es el de `RADIO_CLIC` px. Con `admite`, sólo lo que admite,
  * y un polígono también desde fuera, con su contorno a menos de `radio`.
  */
-export function objetoEn(e: Escena, q: Vec2, radio: number, admite?: (objeto: string) => boolean): string | null {
+/**
+ * `tras`: lo elegido hasta ahora. Si es una carga que está exactamente encima de otras (dos en el mismo
+ * paño), el clic da la siguiente: sólo se podía elegir la primera.
+ */
+export function objetoEn(e: Escena, q: Vec2, radio: number, admite?: (objeto: string) => boolean, tras?: string): string | null {
   let mejor: { objeto: string; prioridad: number; medida: number; carga: boolean } | null = null;
+  let iguales: string[] = [];
   const proponer = (objeto: string | undefined, prioridad: number, medida: number, estilo: string) => {
     if (!objeto || (admite && !admite(objeto))) return;
     const carga = estilo.startsWith("carga-");
     const empate = !!mejor && prioridad === mejor.prioridad && Math.abs(medida - mejor.medida) <= 1e-9 * Math.max(1, medida);
-    if (!mejor || prioridad > mejor.prioridad || (empate ? carga && !mejor.carga : prioridad === mejor.prioridad && medida < mejor.medida)) mejor = { objeto, prioridad, medida, carga };
+    if (empate && carga && mejor!.carga && !iguales.includes(objeto)) iguales.push(objeto);
+    if (!mejor || prioridad > mejor.prioridad || (empate ? carga && !mejor.carga : prioridad === mejor.prioridad && medida < mejor.medida)) [mejor, iguales] = [{ objeto, prioridad, medida, carga }, [objeto]];
   };
   for (const p of e.primitivas) {
     switch (p.tipo) {
@@ -381,12 +414,14 @@ export function objetoEn(e: Escena, q: Vec2, radio: number, admite?: (objeto: st
         break;
     }
   }
+  const k = tras === undefined ? -1 : iguales.indexOf(tras);
+  if (k >= 0) return iguales[(k + 1) % iguales.length]!;
   return mejor ? (mejor as { objeto: string }).objeto : null;
 }
 
 /** El objeto bajo un punto, ya resaltado (null si no hay ninguno). Con `admite`, sólo los que admite. */
-export function elegir(e: Escena, q: Vec2, radio: number, admite?: (objeto: string) => boolean): Eleccion | null {
-  const o = objetoEn(e, q, radio, admite);
+export function elegir(e: Escena, q: Vec2, radio: number, admite?: (objeto: string) => boolean, tras?: string): Eleccion | null {
+  const o = objetoEn(e, q, radio, admite, tras);
   return o ? resaltar(e, [o]) : null;
 }
 

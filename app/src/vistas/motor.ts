@@ -84,6 +84,10 @@ export abstract class Vista {
   abstract render(r: WebGLRenderer): void;
   abstract superponer(ctx: CanvasRenderingContext2D): void;
   abstract encuadrar(): void;
+  /** Al cambiar de tamaño: true si la vista se ha acomodado sin encuadrarse (dibujando, `Vista2D`). */
+  mantener(_antes: Rect): boolean {
+    return false;
+  }
   abstract liberar(): void;
   /** Coordenadas del cursor para la barra de estado (null fuera de la vista). */
   abstract cursor(x: number, y: number): string | null;
@@ -425,6 +429,7 @@ export class Motor {
       c.vista.rect = { x: r.left - r0.left, y: r.top - r0.top, w: Math.max(1, r.width), h: Math.max(1, r.height) };
       // Otro tamaño: una vista sin tocar se encuadra de nuevo, y una tocada, sólo si el cambio es grande (otra disposición)
       const cambio = Math.max(antes.w / c.vista.rect.w, c.vista.rect.w / antes.w, antes.h / c.vista.rect.h, c.vista.rect.h / antes.h);
+      if (antes.w > 2 && antes.h > 2 && c.vista.mantener(antes)) continue;
       if (antes.w > 2 && antes.h > 2 && cambio > 1.01 && (c.vista.ajustada || cambio > 1.4)) c.vista.encuadrar();
     }
   }

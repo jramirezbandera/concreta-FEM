@@ -8,7 +8,7 @@
  * La ayuda de la herramienta y su error van en el aviso del lienzo, no aquí: el panel es la plantilla.
  */
 import { Check, Copy, FileImage, FlipHorizontal2, Move, Plus, RotateCw, Table2 } from "lucide-react";
-import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { comoUna, describirSeccion, type UsoSeccion } from "../../../src/editor/gestores.ts";
 import { cotasPlantas } from "../../../src/compilador/cotas.ts";
 import type { ModeloFisico, PuntoFijo, Seccion as SeccionFisica } from "../../../src/compilador/fisico.ts";
@@ -206,6 +206,16 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
   useEffect(() => {
     if (faltaAlEntrar.current) region.current?.querySelector<HTMLElement>("[data-falta-campo]")?.focus({ preventScroll: true });
   }, [h]);
+  // Los campos con algo que no vale (el mensaje del primero), para la herramienta
+  const invalidos = useRef(new Map<string, string>());
+  const viva = useCallback(
+    (campo: string, mensaje: string | null) => {
+      if (mensaje) invalidos.current.set(campo, mensaje);
+      else invalidos.current.delete(campo);
+      ctrl.ponerInvalido([...invalidos.current.values()][0] ?? null);
+    },
+    [ctrl],
+  );
   const creado = foto.creado && m.pilares?.some((p) => p.id === foto.creado!.id) ? foto.creado : null;
   if (h === "elegir") return null;
   if (esEditar(h)) return <PlantillaEditarPanel h={h} foto={foto} ctrl={ctrl} modelo={m} planta={planta} t={t.editar ?? {}} poner={(c) => setPlantillas({ ...t, editar: { ...t.editar, ...c } })} />;
@@ -248,6 +258,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
     });
   };
   return (
+    <PlantillaViva.Provider value={viva}>
     <div
       ref={region}
       role="region"
@@ -275,7 +286,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
               Corregir
             </button>
           )}
-          <span className="dib-tecla">Ctrl+Z</span>
+          <span className="dib-tecla">{/^Deshecho/.test(foto.hecho) ? "Ctrl+Y" : "Ctrl+Z"}</span>
         </p>
       )}
 
@@ -473,6 +484,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
       {CARGA_HERR.has(h) && <PlantillaCargaPanel h={h as NombreCargaH} t={t.cargas ?? {}} modelo={m} poner={(c) => setPlantillas({ ...t, cargas: { ...t.cargas, ...c } })} />}
 
     </div>
+    </PlantillaViva.Provider>
   );
 }
 
@@ -528,7 +540,7 @@ function PlantillaEditarPanel({ h, foto, ctrl, modelo: m, planta, t, poner }: { 
         <p className="dib-hecho" role="status">
           <Check size={14} />
           <span className="min-w-0 flex-1 truncate">{foto.hecho}</span>
-          <span className="dib-tecla">Ctrl+Z</span>
+          <span className="dib-tecla">{/^Deshecho/.test(foto.hecho) ? "Ctrl+Y" : "Ctrl+Z"}</span>
         </p>
       )}
       <Seccion titulo="Lo elegido" valor={elegidos ? elegidos.length : undefined}>
@@ -607,17 +619,43 @@ const MAXIMO_FORJADO: Partial<Record<"espesor" | "desnivel" | "pendiente" | "pp"
  * Un número de la plantilla. En m admite la unidad escrita («25 cm», «250 mm»), y con `max` rechaza
  * lo que no puede ser con su causa probable (`auditoria-ui.md`, UI-4: un «25» de canto eran 25 m).
  */
+/** El número de un campo de la plantilla; en m, con la unidad escrita («25 cm», «250 mm»). */
+function leerLongitud(t: string, unidad: string | undefined): { u: RegExpExecArray | null; n: number; v: number } {
+  const u = unidad === "m" ? /^(.*?)\s*(mm|cm|m)$/i.exec(t) : null;
+  const n = Number((u ? u[1]! : t).replace(",", "."));
+  return { u, n, v: u ? n * { mm: 0.001, cm: 0.01, m: 1 }[u[2]!.toLowerCase() as "mm" | "cm" | "m"] : n };
+}
+
+/** Los campos de la plantilla de una herramienta: lo escrito vale ya, y lo que no vale se dice a la herramienta. */
+const PlantillaViva = createContext<((campo: string, mensaje: string | null) => void) | null>(null);
+
 export function NumeroCampo({ etiqueta, unidad, valor, onCambio, ayuda, falta, cero, vacio = "0", max }: { etiqueta: string; unidad?: string; valor: number | undefined; onCambio: (v: number | undefined) => void; ayuda?: string; falta?: boolean; cero?: boolean; vacio?: string; max?: number }) {
   const [texto, setTexto] = useState<string | null>(null);
   const mostrado = texto ?? (valor === undefined ? "" : String(valor).replace(".", ","));
   const t = mostrado.trim();
-  const u = unidad === "m" ? /^(.*?)\s*(mm|cm|m)$/i.exec(t) : null;
-  const n = Number((u ? u[1]! : t).replace(",", "."));
-  const v = u ? n * { mm: 0.001, cm: 0.01, m: 1 }[u[2]!.toLowerCase() as "mm" | "cm" | "m"] : n;
+  const { u, n, v } = leerLongitud(t, unidad);
   const mal = t !== "" && !Number.isFinite(v);
   const grande = !mal && max !== undefined && v > max;
+  // En la plantilla de una herramienta no hay que confirmar: decía «12,5» y seguía pidiendo la fuerza
+  const viva = useContext(PlantillaViva);
+  const clave = useId();
+  const problema = texto !== null && (mal || grande) ? `${etiqueta}: «${t}» no vale. Corríjalo en Propiedades.` : null;
+  useEffect(() => {
+    if (!viva || !problema) return;
+    viva(clave, problema);
+    return () => viva(clave, null);
+  }, [viva, clave, problema]);
+  const teclear = (s: string) => {
+    setTexto(s);
+    if (!viva) return;
+    const w = leerLongitud(s.trim(), unidad).v;
+    if (s.trim() === "") onCambio(undefined);
+    else if (Number.isFinite(w) && !(max !== undefined && w > max)) onCambio(w === 0 && !cero ? undefined : w);
+  };
   const escribir = () => {
     if (texto === null) return;
+    // Lo que no vale se queda a la vista, en rojo, en vez de volver al valor de antes
+    if (viva && mal) return;
     if (!mal && !grande) onCambio(texto.trim() === "" || (v === 0 && !cero) ? undefined : v);
     if (!grande) setTexto(null);
   };
@@ -634,7 +672,7 @@ export function NumeroCampo({ etiqueta, unidad, valor, onCambio, ayuda, falta, c
         )}
       </span>
       <span className="dib-unidad" data-unidad={unidad}>
-        <input value={mostrado} placeholder={falta ? "obligatorio" : vacio} data-error={mal || (!!falta && !mostrado.trim())} data-falta-campo={(!!falta && !mostrado.trim()) || undefined} aria-label={etiqueta} aria-invalid={mal} onChange={(x) => setTexto(x.target.value)} onBlur={escribir} onKeyDown={(x) => x.key === "Enter" && escribir()} />
+        <input value={mostrado} placeholder={falta ? "obligatorio" : vacio} data-error={mal || (!!falta && !mostrado.trim())} data-falta-campo={(!!falta && !mostrado.trim()) || undefined} aria-label={etiqueta} aria-invalid={mal} onChange={(x) => teclear(x.target.value)} onBlur={escribir} onKeyDown={(x) => x.key === "Enter" && escribir()} />
       </span>
       {mal && <p className="error">Un número</p>}
       {grande && <p className="error">{u ? `Como mucho ${String(max).replace(".", ",")} m` : `¿${t} m? Si son ${en}, escriba ${String(n / d).replace(".", ",")} o «${t} ${en}»`}</p>}

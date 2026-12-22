@@ -26,7 +26,8 @@
  */
 import { cotasPlantas } from "../compilador/cotas.ts";
 import type { CargaFisica, ModeloFisico } from "../compilador/fisico.ts";
-import { cotaRegion, geometriaCargas, presionEn, textoCarga, type ClaseCarga, type V3 } from "../agente/render/cargas.ts";
+import { cargasCoincidentes } from "../agente/render/coincidentes.ts";
+import { cotaRegion, geometriaCargas, presionEn, textoCargaJunta, type ClaseCarga, type V3 } from "../agente/render/cargas.ts";
 import { NOTA_VALOR_CARGA } from "../agente/render/modelo.ts";
 import { ORDENADA_DIAGRAMA } from "../agente/render/diagramas.ts";
 import { rotulo, type EntradaLeyenda } from "../agente/render/escena.ts";
@@ -75,6 +76,7 @@ export interface Cargas3D {
 
 export function cargas3D(f: ModeloFisico, origen: [number, number, number], caso: string, escala = 1): Cargas3D {
   const geo = geometriaCargas(f, caso);
+  const juntas = cargasCoincidentes(f, geo.cargas.map((x) => x.carga));
   const indice = new Map(f.plantas.map((p, i) => [p.id, i]));
   /** Las plantas de las cabezas de los tramos de una pieza vertical (las plantas van de arriba abajo). */
   const tramos = (desde: string, hasta: string) => f.plantas.slice(indice.get(hasta) ?? 0, indice.get(desde) ?? 0).map((p) => p.id);
@@ -323,7 +325,7 @@ export function cargas3D(f: ModeloFisico, origen: [number, number, number], caso
     }
 
     const [pieza, tipoPieza] = piezaDe(g);
-    if (rot.p) objetos.push({ id: g.id, tipo: g.tipo, texto: textoCarga(g), punto: rot.p, peso, plantas: plantasDe(g), pieza, tipoPieza });
+    if (rot.p) objetos.push({ id: g.id, tipo: g.tipo, texto: textoCargaJunta(g, juntas), punto: rot.p, peso: (juntas.get(g.id)?.[0] ?? g) === g ? peso * (juntas.get(g.id)?.length ?? 1) : 0, plantas: plantasDe(g), pieza, tipoPieza });
   }
 
   const c = f.casos.find((x) => x.id === caso);

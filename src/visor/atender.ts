@@ -236,7 +236,7 @@ export class Atendedor {
       case "objetivo":
         return bien("objetivo", s.objetivo(p.fuente, p.punto, p.radio, p.filtro));
       case "elegir":
-        return bien("elegir", s.elegir(p.fuente, p.punto, p.radio, p.objetos, p.elegibles, p.filtro));
+        return bien("elegir", s.elegir(p.fuente, p.punto, p.radio, p.objetos, p.elegibles, p.filtro, p.tras));
       case "ventana":
         return bien("ventana", s.ventana(p.fuente, p.caja, p.modo, p.elegibles, p.filtro));
       case "alambrico":

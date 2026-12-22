@@ -86,6 +86,9 @@ export interface Instantanea {
   error: string | null;
   /** Lo que falta en la plantilla para que un clic coloque algo (la sección, el valor), o null. */
   falta: string | null;
+  /** Cuántos puntos hay puestos del trazado en curso, y si ya se puede terminar con ellos. */
+  puntos: number;
+  terminable: boolean;
   /** Lo que faltaba ya está y no se ha hecho clic desde entonces: el siguiente coloca. */
   listo: boolean;
   /** Lo último colocado con un punto (un pilar): su id y dónde quedó. */
@@ -116,6 +119,9 @@ export interface Instantanea {
 
 /** Por fuera de cada extremo de la cota que se estira, el centro de su flecha, px. */
 const FLECHA = 16;
+
+/** Las herramientas que trazan punto a punto y se terminan, con los puntos que necesitan. */
+const MIN_TRAZADO: Partial<Record<NombreHerramienta, number>> = { viga: 2, muro: 2, apoyoLineal: 2, lineal: 2, forjado: 3, hueco: 3, superficie: 3 };
 
 /** Los enganches apagados. */
 const NINGUNO: ReadonlySet<TipoEnganche> = new Set();
@@ -215,7 +221,7 @@ export class ControladorDibujo {
   private readonly alzados = new Map<string, { eje: string; profundidad?: number }>();
 
   constructor() {
-    this.foto = { herramienta: "elegir", ayuda: "", error: null, falta: null, listo: false, creado: null, hecho: null, orto: false, enganchar: true, activos: new Set(TIPOS_ENGANCHE), fuentes: new Set(FUENTES_ENGANCHE), campo: null, estirado: null, aviso: null, pilar: null, asa: null, transformando: null, alzado: false };
+    this.foto = { herramienta: "elegir", ayuda: "", error: null, falta: null, puntos: 0, terminable: false, listo: false, creado: null, hecho: null, orto: false, enganchar: true, activos: new Set(TIPOS_ENGANCHE), fuentes: new Set(FUENTES_ENGANCHE), campo: null, estirado: null, aviso: null, pilar: null, asa: null, transformando: null, alzado: false };
   }
 
   // ─── Para React ─────────────────────────────────────────────────────────────────────────────
@@ -229,9 +235,11 @@ export class ControladorDibujo {
 
   private cambiar(c: Partial<Instantanea>): void {
     const alzado = esAlzado(this.planta);
-    const falta = this.modelo ? faltaPlantilla(this.herramienta, this.modelo, this.plantillas) : null;
+    const falta = this.invalido ?? (this.modelo ? faltaPlantilla(this.herramienta, this.modelo, this.plantillas) : null);
+    const puntos = MIN_TRAZADO[this.herramienta] ? this.estado.puntos.length : 0;
+    const terminable = !falta && puntos > 0 && puntos >= this.minimoTrazado();
     const listo = !falta && (!!this.foto.falta || this.foto.listo) && !c.herramienta;
-    this.foto = { ...this.foto, ayuda: ayuda(this.herramienta, this.estado, this.plantillas, alzado || this.planta === TRESD), falta, listo, transformando: this.estado.elegidos ?? null, alzado, ...c };
+    this.foto = { ...this.foto, ayuda: ayuda(this.herramienta, this.estado, this.plantillas, alzado || this.planta === TRESD), falta, puntos, terminable, listo, transformando: this.estado.elegidos ?? null, alzado, ...c };
     for (const f of this.oyentes) f();
   }
 
@@ -277,8 +285,29 @@ export class ControladorDibujo {
     this.repintar();
   }
 
+  /** Cuántos puntos necesita lo que se traza: 3 si es un polígono. */
+  private minimoTrazado(): number {
+    const h = this.herramienta;
+    return h === "forjado" || h === "hueco" || h === "superficie" ? 3 : (MIN_TRAZADO[h] ?? 2);
+  }
+
+  /** Un campo de la plantilla con algo que no vale: mientras siga, no se coloca nada con el valor de antes. */
+  private invalido: string | null = null;
+  ponerInvalido(mensaje: string | null): void {
+    if (mensaje === this.invalido) return;
+    this.invalido = mensaje;
+    this.cambiar(this.foto.error ? { error: null } : {});
+  }
+
+  /** Lo hecho se ha deshecho o rehecho: la confirmación de la herramienta ya no vale. */
+  alDeshacer(texto: string): void {
+    if (this.herramienta === "elegir") return;
+    this.cambiar({ hecho: texto, creado: null, aviso: null, error: null });
+  }
+
   ponerHerramienta(h: NombreHerramienta): void {
     if (h === this.herramienta) return;
+    this.invalido = null;
     this.herramienta = h;
     this.estado = ESTADO_INICIAL;
     // Sólo Barra, Mover y Copiar (y las demás de editar, que lo dicen) van en un alzado: las demás empiezan sin lugar hasta que el cursor entre en una planta
@@ -344,6 +373,11 @@ export class ControladorDibujo {
   intro(): void {
     const a = this.apunte;
     this.evento({ tipo: "terminar", p: a?.p ?? null, enganche: a?.enganche ?? null });
+  }
+
+  /** El botón «Terminar»: con los puntos puestos, como el doble clic. */
+  terminar(): void {
+    this.evento({ tipo: "terminar" });
   }
 
   /** El clic derecho: Intro si la herramienta tiene puntos en curso (termina una viga, un muro, un polígono). */
@@ -1293,6 +1327,7 @@ export class ControladorDibujo {
       this.alSalir();
       return;
     }
+    if (this.invalido && (ev.tipo === "punto" || ev.tipo === "ventana" || ev.tipo === "terminar")) return this.cambiar({ error: this.invalido });
     // Lo elegido no necesita el cursor en una planta (se activa la herramienta con algo elegido)
     const planta = this.planta ?? (esEditar(this.herramienta) ? this.modelo?.plantas[0]?.id : null);
     if (!this.modelo || !planta) return;

@@ -1510,6 +1510,12 @@
   - **Dibujo:** enganche al origen (`origen`, nivel 3,5); `faltaPlantilla` dice qué le falta a una herramienta antes del primer clic y lleva el foco a ese campo; tras poner un pilar, sus coordenadas.
   - **App:** Resultados abre el primer modo con datos (`modosConDatos`); «N avisos» junto a «Calculado» y «Modelo vacío» sin piezas; los modos de Resultados no se mueven en la barra; la cabecera cabe a 768 px; «Añadir cargas en CM» desde el aviso de un caso vacío.
   - **No hecho:** Propiedades superpuesta en ventanas estrechas, el móvil y «Proyectos ›» en la cabecera (quitado el 2026-11-28).
+- **2026-12-22: la segunda auditoría de la interfaz en el navegador** (`docs/fem3d/auditoria-ui-navegador-2.md`, del usuario con Codex, H1–H13; su «Estado» dice lo hecho). El cálculo no cambia.
+  - **Guardar:** Ctrl+S confirma antes el campo o la celda en que se escribe (`confirmarCampo`). «Lo último que compilaba» queda como versión (`versionarCompila`).
+  - **Cargas en el mismo sitio** (`src/agente/render/coincidentes.ts`): la suma y cuántas son, y otro clic elige la siguiente. Cambia el dibujo de `fem render` sólo donde coinciden.
+  - **Dibujo:** con una herramienta activa la cámara no se mueve sola (`Vista2D.dibujando`), y lo escrito en su plantilla vale sin confirmarlo (`PlantillaViva`).
+  - **Comprobación:** la propuesta automática sigue (petición del usuario del 2026-11-23), con «Quitar lo propuesto»; lo quitado no vuelve al recargar.
+  - **No hecho:** 768 px y el móvil (H13).
 - **Siguiente paso:**
   - **decidido el 2026-10-14:** se acepta el coste de F3 (la esquina fina se queda) y se aparca la rigidez de F2-9 hasta volver a tocar el mallador (`fase-f2.md` §4);
   - **hecha el 2026-10-19:** la fase HR (C2-d a todos los pilares, F2-9), con su oráculo externo y la regresión de precisión local (`fase-hr.md`);

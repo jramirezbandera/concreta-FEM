@@ -11,6 +11,7 @@ import { useVisor } from "../contexto.ts";
 import { fmt } from "../fmt.ts";
 import { usePedido } from "../sesion/usePedido.ts";
 import { FormularioObjeto, tablaDe } from "../editor/Formulario.tsx";
+import type { ModeloFisico } from "../../../src/compilador/fisico.ts";
 import { objetosTabla } from "../../../src/editor/tablas.ts";
 
 /** La longitud de una polilínea del proyecto, m, y su número de tramos; null si no lo es. */
@@ -53,6 +54,23 @@ export function valorCampo(v: unknown): string {
   if (typeof v === "string" || typeof v === "boolean") return String(v);
   if (Array.isArray(v) && v.every((p) => Array.isArray(p) && p.every((x) => typeof x === "number"))) return v.map((p: number[]) => `(${p.map((x) => String(x).replace(".", ",")).join("; ")})`).join(" ");
   return JSON.stringify(v);
+}
+
+/**
+ * La planta en la que mirar un objeto del proyecto: la suya o, en un pilar o un muro, la actual si la
+ * atraviesa (si no, la de arriba). null si es ésta o no se sabe.
+ */
+export function plantaDeObjeto(m: ModeloFisico, id: string, actual: string | null): string | null {
+  const tabla = tablaDe(m, id);
+  const d = tabla ? (objetosTabla(m, tabla).find((x) => x.id === id) as { planta?: string; desde?: string; hasta?: string } | undefined) : undefined;
+  const plantas = m.plantas.map((p) => p.id);
+  let r: string | null = null;
+  if (d?.planta) r = d.planta;
+  else if (d?.desde && d.hasta) {
+    const [a, b, k] = [plantas.indexOf(d.desde), plantas.indexOf(d.hasta), actual ? plantas.indexOf(actual) : -1];
+    if (!(k >= b && k < a)) r = d.hasta;
+  }
+  return r !== null && r !== actual && plantas.includes(r) ? r : null;
 }
 
 export function Inspector({ id }: { id: string }) {

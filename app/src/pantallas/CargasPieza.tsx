@@ -12,6 +12,7 @@ import { Pencil, Plus, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { CargaFisica, ModeloFisico } from "../../../src/compilador/fisico.ts";
 import { componentes, valorCarga, valorCargaVariable } from "../../../src/agente/render/modelo.ts";
+import { cargasCoincidentes } from "../../../src/agente/render/coincidentes.ts";
 import { cargaEnPieza, cargasPieza, resumenCaso, type CargasPieza as Datos, type TipoPieza } from "../../../src/editor/cargasPieza.ts";
 import { cargasEnPesoPropio, casoCargasMuertas } from "../../../src/editor/casos.ts";
 import type { Plantillas } from "../../../src/editor/dibujo/herramientas.ts";
@@ -338,8 +339,22 @@ export function SobrePieza({ id }: { id: string }) {
   const { proyecto, setSeleccion } = useVisor();
   const c = proyecto.edicion?.proyecto.modelo.cargas?.find((x) => x.id === id);
   const pieza = !c ? undefined : c.tipo === "superficie" ? (c.losa ?? c.pano) : c.tipo === "viga" ? c.viga : c.tipo === "pilar" ? c.pilar : c.tipo === "empuje" ? c.muro : undefined;
-  if (!pieza) return null;
+  const m = proyecto.edicion?.proyecto.modelo;
+  const juntas = m && c ? (cargasCoincidentes(m, (m.cargas ?? []).filter((x) => x.caso === c.caso)).get(id) ?? []).filter((x) => x.id !== id) : [];
+  const otras = juntas.length > 0 && (
+    <p className="nota" data-coincidentes>
+      En el mismo sitio y en el mismo caso, {juntas.length === 1 ? "otra carga que se suma" : `otras ${juntas.length} que se suman`}:{" "}
+      {juntas.map((x) => (
+        <button key={x.id} type="button" className="btn mono" style={{ height: 24, padding: "0 6px", fontSize: 11 }} onClick={() => setSeleccion(x.id)} title={`Elegir ${x.id} (en la planta, otro clic en el mismo sitio)`}>
+          {x.id}
+        </button>
+      ))}
+    </p>
+  );
+  if (!pieza) return otras || null;
   return (
+    <>
+    {otras}
     <p className="nota">
       Sobre{" "}
       <button type="button" className="btn mono" style={{ height: 24, padding: "0 6px", fontSize: 11 }} onClick={() => setSeleccion(pieza)} title={`Elegir ${pieza}: todas sus cargas`}>
@@ -347,5 +362,6 @@ export function SobrePieza({ id }: { id: string }) {
       </button>{" "}
       : un clic da todas sus cargas.
     </p>
+    </>
   );
 }

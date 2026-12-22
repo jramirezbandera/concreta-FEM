@@ -427,7 +427,7 @@ try {
   for (const v of n0.vigas!) await pagina(`await __c.teclear("${num(v.puntos[0]![0])}; ${num(v.puntos[0]![1])}"); await __c.teclear("${num(v.puntos[1]![0])}; ${num(v.puntos[1]![1])}"); __c.tecla("Enter");`);
   // La losa, como polígono tecleado, con su canto; su hueco
   const ln = n0.losas![0]!;
-  await pagina(`__c.herramienta("Forjado").click(); await __c.esperar(() => document.querySelector('input[aria-label="canto"]')); __c.boton("Polígono").click(); await __c.escribir("canto", "${num(ln.espesor)}"); ${SIN_ZUNCHOS}`);
+  await pagina(`__c.herramienta("Forjado").click(); await __c.esperar(() => document.querySelector('input[aria-label="canto"]')); __c.boton("Polígono").click(); await new Promise((r) => setTimeout(r, 50)); await __c.escribir("canto", "${num(ln.espesor)}"); ${SIN_ZUNCHOS}`);
   for (const q of ln.contorno) await pagina(`await __c.teclear("${num(q[0])}; ${num(q[1])}");`);
   await pagina(`__c.tecla("Enter"); __c.herramienta("Hueco").click(); await __c.esperar(() => document.querySelector('input[aria-label="z0"]'), 5000); ${SIN_ZUNCHOS}`);
   const hn = ln.huecos![0]!;

@@ -16,6 +16,8 @@ import { Situacion } from "../armazon/Situacion.tsx";
 import { usePaneles } from "../armazon/paneles.ts";
 import { IcModal } from "../armazon/iconos.tsx";
 import { Cabecera, Seccion, AvisoDesactualizado } from "../componentes/comunes.tsx";
+import { Vacio } from "../componentes/Vacio.tsx";
+import { abrirGestor } from "../editor/referencia.tsx";
 import { BarraModos } from "../espacios/BarraModos.tsx";
 import { useVisor } from "../contexto.ts";
 import { cota, fmt, textoApp } from "../fmt.ts";
@@ -42,6 +44,13 @@ export function ModoModal() {
   const segundoOrden = usePedido(proyecto.cliente, { tipo: "segundo-orden" });
   const so = segundoOrden.datos?.resultado ?? null;
   const md = modal.datos?.modal ?? null;
+  // El motivo de la consulta es para el agente (la clave del fichero que falta); aquí, el botón que lo pone
+  const sinSismo = !!modal.datos && !md && proyecto.edicion?.proyecto.modelo.acciones?.sismo === undefined;
+  const sinSismoAviso = (
+    <Vacio titulo="Los modos salen con el sismo" accion={proyecto.edicion ? { texto: "Configurar el sismo", alPulsar: () => abrirGestor({ coleccion: "acciones", pestana: "sismo", activar: true }) } : undefined}>
+      Esta obra no lleva sismo. Se pone con su municipio, en Cargas · Sismo; después hay que volver a calcular y aquí salen las masas y los modos de vibración.
+    </Vacio>
+  );
   const n = md?.numeroDeModos ?? 0;
   const forma = usePedido(proyecto.cliente, md && modo <= n ? { tipo: "modo", modo } : null);
   const zs = e.plantas.map((p) => p.cota ?? 0);
@@ -172,6 +181,8 @@ export function ModoModal() {
       </table>
       <p className="nota">Masa efectiva de cada modo, entre la que vibra (la de las plantas con diafragma rígido), en X, en Y y en el giro alrededor del centro de masas; Σ, la acumulada. Un clic en un modo lo enseña en el 3D.{s ? " V base: el cortante en la base del modo con el espectro, con su signo; el combinado, en Propiedades." : ""}</p>
     </Seccion>
+  ) : sinSismo ? (
+    sinSismoAviso
   ) : (
     <p className="nota">{modal.datos ? textoApp(modal.datos.motivo ?? "") : "…"}</p>
   );
@@ -228,7 +239,7 @@ export function ModoModal() {
   const propiedades = (
     <>
       <Cabecera icono={IcModal} tipo="Modal" titulo={m ? `Modo ${m.modo}` : "Masas y modos"} detalle={<>Las masas salen de las cargas (G entero, Q por la fracción del art. 3.2 de la NCSE-02) y los modos, de la condensación exacta a los diafragmas rígidos: todos, tres por planta con masa.</>} />
-      {modal.diagnosticos && <p className="msj fail">{modal.diagnosticos.map((y) => textoApp(y.mensaje)).join(" ")}</p>}
+      {sinSismo ? sinSismoAviso : modal.diagnosticos && <p className="msj fail">{modal.diagnosticos.map((y) => textoApp(y.mensaje)).join(" ")}</p>}
       {m && (
         <Seccion titulo={`Modo ${m.modo}`}>
           <div className="fila">

@@ -198,6 +198,9 @@ export class Lector {
       r.push([v[0]!, v[1]!]);
     }
     if (r.length < min) return this.mal(c, `hacen falta al menos ${min} puntos («x y; x y; …»)`);
+    // Dos seguidos en el mismo sitio son un tramo de longitud nula: el modelo no compilaría
+    const rep = r.findIndex((q, i) => i > 0 && q[0] === r[i - 1]![0] && q[1] === r[i - 1]![1]);
+    if (rep > 0) return this.mal(c, `el punto ${rep + 1} es igual que el ${rep}`);
     return r;
   }
 

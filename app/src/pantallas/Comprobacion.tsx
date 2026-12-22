@@ -1021,16 +1021,45 @@ function Ficha({ tipo, ficha, cargando, editar }: { tipo: TipoComprobacion; fich
   );
 }
 
-/** Lo que ya se ha propuesto solo en esta sesión de la página: por cálculo (su huella) y tipo, una vez. */
-const PROPUESTO_SOLO = new Set<string>();
+/**
+ * Lo que ya se ha propuesto solo: por cálculo (su huella) y tipo, una vez. Se recuerda en el navegador:
+ * al recargar la página se volvía a proponer lo que se había deshecho.
+ */
+const PROPUESTA_SOLA = "Armado propuesto: lo que falta en la obra";
+const CLAVE_PROPUESTO = "concreta-fem:propuesto-solo";
+const PROPUESTO_SOLO = new Set<string>(leerPropuesto());
+function leerPropuesto(): string[] {
+  try {
+    const x: unknown = JSON.parse(localStorage.getItem(CLAVE_PROPUESTO) ?? "[]");
+    return Array.isArray(x) ? x.filter((y): y is string => typeof y === "string") : [];
+  } catch {
+    return [];
+  }
+}
+function marcarPropuesto(...marcas: string[]): void {
+  for (const m of marcas) PROPUESTO_SOLO.add(m);
+  try {
+    localStorage.setItem(CLAVE_PROPUESTO, JSON.stringify([...PROPUESTO_SOLO].slice(-600)));
+  } catch {
+    // Sin localStorage, vale para esta sesión de la página
+  }
+}
 const TODOS_LOS_TIPOS: readonly TipoComprobacion[] = ["pilares", "vigas", "losas", "punzonamiento", "muros", "zapatas"];
 /** Una propuesta que tarda más que esto abre sola la pestaña «Proceso» (una corta no hace parpadear el panel), ms. */
 const ESPERA_PROCESO = 1200;
 /** Las piezas sin propuesta que se listan una a una en el registro del proceso. */
 const MAX_SIN_PROPUESTA = 300;
 
+/** «3 zapatas y 1 viga»: las vigas de cimentación van en la misma pestaña, y no son zapatas. */
+export function cuentaCimentacion(partes: readonly { clave: string; origen: string }[]): string {
+  const cuentan = partes.filter((p) => p.origen !== "no-aplica");
+  const vigas = cuentan.filter((p) => p.clave.startsWith("VC:")).length;
+  const zapatas = cuentan.length - vigas;
+  return [zapatas || !vigas ? plural(zapatas, "zapata") : "", vigas ? plural(vigas, "viga") : ""].filter(Boolean).join(" y ");
+}
+
 export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer solo lo que no tiene armado (por defecto, sí). */ automatico?: boolean }) {
-  const { proyecto, setElegidos, elegidos, setPlanta } = useVisor();
+  const { proyecto, setElegidos, elegidos, planta, setPlanta } = useVisor();
   const pan = usePaneles("comprobacion", {
     props: true,
     dock: true,
@@ -1416,16 +1445,20 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
     if (!automatico || !activo || !ed || !proyecto.cliente || !d || ocupado) return;
     const marca = (t: TipoComprobacion) => `${huella}/${t}`;
     if (PROPUESTO_SOLO.has(marca(tipo))) return;
-    PROPUESTO_SOLO.add(marca(tipo));
+    marcarPropuesto(marca(tipo));
     if (!faltan) return;
-    for (const t of TODOS_LOS_TIPOS) PROPUESTO_SOLO.add(marca(t));
-    void propon.current(tiposObra, { soloSinArmado: true }, "Armado propuesto: lo que falta en la obra", true);
+    marcarPropuesto(...TODOS_LOS_TIPOS.map(marca));
+    void propon.current(tiposObra, { soloSinArmado: true }, PROPUESTA_SOLA, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- al llegar la tabla de un tipo
   }, [automatico, activo, d, tipo, huella, faltan, ocupado]);
 
   /** Los tipos de «toda la obra»: sin la tensión admisible del terreno, sin las zapatas (no se pueden proponer). */
   const tiposObra = sinTension ? TODOS_LOS_TIPOS.filter((t) => t !== "zapatas") : TODOS_LOS_TIPOS;
   const [uno, varios] = PARTE[tipo];
+  const cimentacion = tipo === "zapatas";
+  // La cimentación se mira en su planta: el plano se quedaba en N1 con las piezas en Cim
+  const plantasPartes = cimentacion ? [...new Set((d?.partes ?? []).flatMap((p) => (p.planta ? [p.planta] : [])))] : [];
+  const irACimentacion = plantasPartes.length && planta && !plantasPartes.includes(planta) ? plantasPartes[plantasPartes.length - 1]! : null;
   const nombreTipo = TIPOS.find((t) => t.id === tipo)!.nombre.toLowerCase();
   const tareaArmar = tareas.find((t) => t.pedido.tipo === "armar");
   const tareaTabla = [...tareas].reverse().find((t) => t.pedido.tipo !== "armar");
@@ -1550,7 +1583,24 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
               {propuesta.datos!.sinPropuesta.length > 8 ? `; y ${propuesta.datos!.sinPropuesta.length - 8} más` : ""}.
             </span>
           )}{" "}
-          Se deshace con Ctrl+Z.
+          {propuesta.solo && ed?.deshacerEtiqueta === PROPUESTA_SOLA ? (
+            <>
+              Está ya en el proyecto; el que había no se ha tocado.{" "}
+              <button
+                type="button"
+                className="enlace"
+                data-quitar-propuesto
+                onClick={() => {
+                  ed.deshacer();
+                  setPropuesta({ datos: null, error: null, aviso: "Quitado el armado propuesto. No vuelve solo: se pide con «Lo que falta» o «Toda la obra»." });
+                }}
+              >
+                Quitar lo propuesto
+              </button>
+            </>
+          ) : (
+            "Se deshace con Ctrl+Z."
+          )}
         </>
       )}
     </div>
@@ -1592,14 +1642,29 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
       titulo={TIPOS.find((t) => t.id === tipo)!.nombre}
       valor={
         <span data-resumen-comprobacion>
-          {d.resumen.cumplen} de {plural(d.resumen.partes, uno, varios)} cumplen
-          {d.resumen.sinArmado ? ` · ${d.resumen.sinArmado} sin armado` : ""}
+          {cimentacion ? (
+            // La pestaña lleva también las vigas de cimentación, y sin la tensión del terreno no hay nada comprobado: «0 de 4 zapatas cumplen» decía que fallaban
+            `${cuentaCimentacion(d.partes)}${d.resumen.partes > d.resumen.sinArmado ? ` · ${d.resumen.cumplen} ${d.resumen.cumplen === 1 ? "cumple" : "cumplen"}${d.resumen.noCumplen > d.resumen.sinArmado ? ` · ${d.resumen.noCumplen - d.resumen.sinArmado} no` : ""}` : ""}`
+          ) : (
+            <>
+              {d.resumen.cumplen} de {plural(d.resumen.partes, uno, varios)} cumplen
+            </>
+          )}
+          {d.resumen.sinArmado ? (cimentacion && sinTension ? ` · ${plural(d.resumen.sinArmado, "pendiente")} de los datos del terreno` : ` · ${d.resumen.sinArmado} sin armado`) : ""}
           {d.resumen.noAplica ? ` · ${d.resumen.noAplica} no se comprueban` : ""}
           {r.cargando ? " · comprobando…" : ""}
         </span>
       }
     >
       {barraProponer}
+      {irACimentacion && (
+        <p className="nota" data-ir-cimentacion>
+          La planta a la vista no es la de la cimentación.{" "}
+          <button type="button" className="enlace" onClick={() => setPlanta(irACimentacion)}>
+            Ir a {irACimentacion}
+          </button>
+        </p>
+      )}
       {tipo === "zapatas" && sinTension && (
         <div className="msj warn" data-sin-tension>
           Falta la tensión admisible del terreno (del estudio geotécnico): sin ella, las zapatas no se comprueban frente al terreno ni se proponen.{" "}
@@ -1756,10 +1821,10 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
         <Cabecera icono={IcComprobacion} tipo="Comprobación" titulo={TIPOS.find((t) => t.id === tipo)!.nombre} detalle={TIPOS.find((t) => t.id === tipo)!.title} />
         {d && (
           <Seccion titulo="Resumen">
-            <Fila k={`${varios[0]!.toUpperCase()}${varios.slice(1)}`} v={d.resumen.partes} />
+            <Fila k={cimentacion ? "Piezas" : `${varios[0]!.toUpperCase()}${varios.slice(1)}`} v={cimentacion ? cuentaCimentacion(d.partes) : d.resumen.partes} />
             <Fila k="Cumplen" v={d.resumen.cumplen} />
             <Fila k="No cumplen" v={d.resumen.noCumplen - d.resumen.sinArmado} clase={d.resumen.noCumplen - d.resumen.sinArmado ? "text-state-fail" : ""} />
-            <Fila k="Sin armado" v={d.resumen.sinArmado} />
+            <Fila k={cimentacion && sinTension ? "Pendientes de datos del terreno" : "Sin armado"} v={d.resumen.sinArmado} />
           </Seccion>
         )}
         <p className="nota">

@@ -95,6 +95,8 @@ const conTildes = (t: string): string =>
 export function textoApp(t: string): string {
   let r = conTildes(t);
   for (const [a, b] of ORDENES) r = r.replace(a, b);
+  // Dónde va en el fichero: «(armado.zapatas)»
+  r = r.replace(/\s*\(`?armado(\.[\w<>-]+)+`?\)/g, "");
   r = r.replace(/\s*\(([^()]*)\)/g, (todo, dentro: string) => {
     if (soloCodigos(dentro)) return "";
     // «(D2; P1, P2)»: sólo el código del principio

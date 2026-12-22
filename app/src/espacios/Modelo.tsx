@@ -45,7 +45,7 @@ import { DialogoAbacos, DialogoAlinear, DialogoBorrar, DialogoCopiar, DialogoRen
 import { FormularioVarios, tablaDe } from "../editor/Formulario.tsx";
 import { PanelTablas } from "../editor/Hoja.tsx";
 import { cota, fmt, textoApp, coma, plural, NOMBRE_ACCION, textoCaso as textoCasoFmt } from "../fmt.ts";
-import { Inspector } from "../pantallas/Inspector.tsx";
+import { Inspector, plantaDeObjeto } from "../pantallas/Inspector.tsx";
 import { PropiedadesCargas, ResumenCaso, SobrePieza } from "../pantallas/CargasPieza.tsx";
 import { tipoPieza } from "../../../src/editor/cargasPieza.ts";
 import { NavVistas } from "../armazon/VistasGuardadas.tsx";
@@ -102,7 +102,7 @@ const enCampo = (t: EventTarget | null) => t instanceof HTMLInputElement || t in
 const textoCaso = (c: { id: string; nombre?: string; accion?: string; pesoPropio?: boolean } | undefined) => (c ? textoCasoFmt(c) : undefined);
 
 export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
-  const { proyecto, seleccion, setSeleccion, elegidos, tablaPedida, planta, verCaso: irACaso, casoPedido } = useVisor();
+  const { proyecto, seleccion, setSeleccion, elegidos, tablaPedida, planta, setPlanta, verVersiones, verCaso: irACaso, casoPedido } = useVisor();
   const vistas = useVistas();
   const e = proyecto.estado!;
   const ed = proyecto.edicion;
@@ -390,7 +390,11 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
   // no se ve al deshacerlo, y con «N puntos alineados» aún en la vista parecía que no se deshacía
   const mov = ed?.movimiento;
   useEffect(() => {
-    if (mov) setHecho(`${mov.tipo === "deshacer" ? "Deshecho" : "Rehecho"}: ${mov.etiqueta}.`);
+    if (!mov) return;
+    const texto = `${mov.tipo === "deshacer" ? "Deshecho" : "Rehecho"}: ${mov.etiqueta}.`;
+    setHecho(texto);
+    // Con una herramienta activa, su confirmación seguía diciendo «✓ Pilar P2» con P2 ya deshecho
+    ctrl.alDeshacer(texto);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sólo en cada deshacer o rehacer
   }, [mov?.n]);
   useEffect(() => {
@@ -754,20 +758,36 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
   const avisos = diagnosticos.filter((d) => d.severidad === "aviso").length;
   // R-29: los de sensatez aparte, como los cuenta el informe de Revisión (que suma los que necesitan los resultados)
   const avisosSensatez = diagnosticos.filter((d) => d.severidad === "aviso" && d.codigo.startsWith("sensatez/")).length;
+  const sinPiezasModelo = !!e.estadisticas && !e.estadisticas.barras && !e.estadisticas.laminas;
   const desglose = `${avisos - avisosSensatez} del compilador y del cálculo, ${avisosSensatez} de sensatez del modelo`;
+  /** Desde un aviso: el objeto elegido y su planta delante (se abría su ficha con otra planta a la vista). */
+  const irAObjeto = (id: string) => {
+    const p = modeloEd && plantaDeObjeto(modeloEd, id, planta);
+    if (p) setPlanta(p);
+    setSeleccion(id);
+  };
   const dock: Pestana[] = [
     ...(ed ? [{ id: "tablas", titulo: "Tablas", contenido: <PanelTablas tabla={tabla} setTabla={setTabla} nueva={nueva} plantilla={plantilla} /> }] : []),
     {
       id: "diagnosticos",
       titulo: "Diagnósticos",
-      insignia: e.compilando ? <span className="text-text-secondary">…</span> : errores ? <span className="text-state-fail">{errores} error{errores === 1 ? "" : "es"}</span> : avisos ? <span className="text-state-warn" title={`Avisos: ${desglose}`}>{avisos} aviso{avisos === 1 ? "" : "s"}</span> : "0",
+      insignia: e.compilando ? <span className="text-text-secondary">…</span> : errores ? <span className="text-state-fail" title={avisos ? `Y avisos: ${desglose}` : undefined}>{plural(errores, "error", "errores")}{avisos ? ` · ${plural(avisos, "aviso")}` : ""}</span> : avisos ? <span className="text-state-warn" title={`Avisos: ${desglose}`}>{avisos} aviso{avisos === 1 ? "" : "s"}</span> : "0",
       contenido: (
         <>
           <p className="nota">
             Lo que se comprueba del modelo al compilarlo y al calcularlo. Un clic en un id lo elige.{e.compilando ? " Compilando: de momento, sólo lo que no necesita la compilación." : ""}
+            {!e.compilando && e.compila && !e.calculado && !sinPiezasModelo && " Falta calcular: lo que sólo se ve al calcular (una pieza sin apoyo, el equilibrio) aún no se ha comprobado."}
             {avisos > 0 && ` Avisos: ${desglose}; las comprobaciones de sensatez que necesitan los resultados, en Revisión.`}
           </p>
-          <ListaDiagnosticos ds={diagnosticos} onObjeto={setSeleccion} acciones={{
+          {!e.compilando && !e.compila && verVersiones && (
+            <p className="nota" data-volver-compila>
+              Se arregla cambiando lo que dice el error o con Deshacer. Si no, en las versiones está la última que compilaba:{" "}
+              <button type="button" className="enlace" onClick={verVersiones}>
+                Ver las versiones
+              </button>
+            </p>
+          )}
+          <ListaDiagnosticos ds={diagnosticos} onObjeto={irAObjeto} acciones={{
               ...(ed ? { "sensatez/cargas-en-peso-propio": <PasarACargasMuertas compacto alHacer={setCaso} /> } : {}),
               // El aviso nombra casos, no objetos del dibujo: lleva a Cargas con el suyo activo
               "sensatez/caso-vacio": (ids) => (
@@ -806,10 +826,15 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
                 // M-17: una línea (la primera frase); la ayuda entera, en su título y en la plantilla de Propiedades
                 <span className="chip aviso-herr" data-acento="true" role="status" title={foto.ayuda}>
                   {/* Lo que falta en la plantilla se pide aquí desde el principio, no tras un clic que no coloca nada */}
-                  {foto.falta ? foto.falta !== foto.error && <strong className="font-semibold text-state-warn-text" data-falta-plantilla>{foto.falta}</strong> : <>{foto.listo && <strong className="font-semibold text-state-ok-text">Listo. </strong>}{primeraFrase(foto.ayuda)}</>}
+                  {foto.falta ? foto.falta !== foto.error && <strong className="font-semibold text-state-warn-text" data-falta-plantilla>{foto.falta}{foto.puntos > 0 && ` ${foto.puntos === 1 ? "El punto puesto se conserva" : `Los ${foto.puntos} puntos puestos se conservan`}.`}</strong> : <>{foto.listo && <strong className="font-semibold text-state-ok-text">Listo. </strong>}{primeraFrase(foto.ayuda)}</>}
                   {!foto.falta && !foto.error && !foto.campo && !/x; y|u; z/.test(foto.ayuda) && !(esEditar(foto.herramienta) && !foto.transformando) && <span className="text-text-tertiary"> O teclee las coordenadas.</span>}
                   {foto.error && <strong className="font-semibold text-state-fail"> {foto.error}</strong>}
                   {!foto.error && foto.aviso && <span className="text-state-warn"> {foto.aviso}</span>}
+                  {foto.terminable && (
+                    <button type="button" className="enlace ml-2 font-semibold" style={{ pointerEvents: "auto" }} onClick={() => ctrl.terminar()} data-terminar title="Terminar con los puntos puestos (Intro o doble clic)">
+                      Terminar
+                    </button>
+                  )}
                 </span>
               )}
               {!dibujando && (foto.asa || foto.estirado || foto.aviso || foto.pilar) && (

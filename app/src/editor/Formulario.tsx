@@ -447,7 +447,8 @@ export function FormularioObjeto({
                     // R-27: vacío con un valor por defecto en palabras («todo el forjado»), sin la unidad suelta detrás
                     <span className="unidad" data-unidad={!valor.trim() && estado?.defecto && !/\d/.test(estado.defecto) ? undefined : c.unidad} style={c.unidad ? ({ "--u": c.unidad.length } as CSSProperties) : undefined}>
                     <input
-                      value={valor}
+                      value={foco === c.clave || err || borrador[c.clave] !== undefined ? valor : corto(valor)}
+                      title={corto(valor) === valor ? undefined : `${valor} (el valor entero, al editarlo)`}
                       placeholder={c.calculada ? undefined : estado?.obligatorio ? "obligatorio" : (estado?.defecto ?? "—")}
                       readOnly={c.calculada}
                       data-error={!!err}
@@ -483,6 +484,12 @@ export function FormularioObjeto({
   );
   return sinTitulo ? cuerpo : <Seccion titulo={`Datos · ${def.titulo.toLowerCase()}`}>{cuerpo}</Seccion>;
 }
+
+/**
+ * Un número con más de cuatro decimales («1,1224373576309794», de un punto girado), con cuatro y sin
+ * entrar en el campo: al editarlo se ve entero, y salir sin cambiarlo no toca nada.
+ */
+export const corto = (t: string): string => t.replace(/-?\d+,\d{5,}(?![\de])/g, (n) => String(Number(Number(n.replace(",", ".")).toFixed(4))).replace(".", ","));
 
 /** Lo que se ve en un campo cuyo valor no es el mismo en todos los elegidos. */
 const VARIOS = "\u0000varios";

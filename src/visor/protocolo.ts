@@ -57,7 +57,7 @@ export type Pedido =
   /** El objeto bajo un punto de una escena, o (con `objetos`) esos objetos, resaltados. */
   /** VC5: lo que hay bajo el cursor de una planta o un alzado con resultados. */
   | { tipo: "objetivo"; fuente: FuenteEscena; punto: readonly [number, number]; radio: number; filtro?: FiltroObjetos }
-  | { tipo: "elegir"; fuente: FuenteEscena; punto: readonly [number, number] | null; radio: number; objetos?: string[]; elegibles?: TipoElegible[]; /** VC6: lo aislado y lo oculto de la vista no se elige. */ filtro?: FiltroObjetos }
+  | { tipo: "elegir"; fuente: FuenteEscena; punto: readonly [number, number] | null; radio: number; objetos?: string[]; elegibles?: TipoElegible[]; /** VC6: lo aislado y lo oculto de la vista no se elige. */ filtro?: FiltroObjetos; /** Lo elegido ahora: de varias cargas en el mismo sitio, da la siguiente. */ tras?: string }
   /** Los objetos de una ventana (m) de una escena: «dentro», de izquierda a derecha; «toca», de derecha a izquierda. */
   | { tipo: "ventana"; fuente: FuenteEscena; caja: [number, number, number, number]; modo: "dentro" | "toca"; elegibles?: TipoElegible[]; filtro?: FiltroObjetos }
   /** El 3D alámbrico del modelo físico (I2). */

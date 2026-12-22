@@ -28,6 +28,7 @@ import { formaSeccion } from "../../secciones/forma.ts";
 import { areaSeccion, gammaMaterial, ppDePano, ppLosa } from "../sensatez.ts";
 
 export { espesorLosaEn };
+import { cargasCoincidentes, sumaCargas } from "./coincidentes.ts";
 import { capaEjes } from "./ejes.ts";
 import { bandaPolilinea, cajaDe, dentro, longitud, momento2D, puntoEnPolilinea, puntoInterior, puntosDe, rayado, rotulo, type EntradaLeyenda, type Escena, type Estilo, type Primitiva } from "./escena.ts";
 
@@ -877,11 +878,26 @@ export function vistaCargas(f: ModeloFisico, planta: string, caso: string, d: Da
    * app, con zoom o con la carga elegida; antes cada rótulo repetía el id largo delante del valor y se
    * pisaban). Del lado del valor que se aleja de la pieza: encima si va encima, debajo si no.
    */
-  const rot = (p: Vec2, id: string, t: string, extra: Partial<Extract<Primitiva, { tipo: "texto" }>> = {}) => {
-    poner({ tipo: "texto", p, texto: t, tamano: 12, prioridad: 70, fondo: true, clase: "dato", objeto: id, ...extra });
+  const rot = (p: Vec2, id: string, valor: (g: CargaFisica) => string, g: CargaFisica, extra: Partial<Extract<Primitiva, { tipo: "texto" }>> = {}) => {
     const dy = extra.dy ?? 0;
-    poner({ tipo: "texto", p, texto: id, tamano: 11, prioridad: 40, clase: "id", objeto: id, ...extra, dy: dy < 0 ? dy - 14 : dy + 14 });
+    const lado = dy < 0 ? -1 : 1;
+    // Varias en el mismo sitio: un rótulo con la suma y cuántas son; el id de cada una, con su valor
+    const grupo = juntas.get(id);
+    if (grupo) {
+      const k = grupo.indexOf(g);
+      if (k === 0) poner({ tipo: "texto", p, texto: `${valor(sumaCargas(grupo))} · ${grupo.length} cargas`, tamano: 12, prioridad: 70, fondo: true, clase: "dato", objeto: id, ...extra });
+      poner({ tipo: "texto", p, texto: `${id} ${valor(g)}`, tamano: 11, prioridad: 40, clase: "id", objeto: id, ...extra, dy: dy + lado * 14 * (k + 1) });
+      return;
+    }
+    // Otra distinta con el rótulo en el mismo punto (una zona dentro de un paño): una debajo de otra
+    const sitio = `${Math.round(p[0] * 10)} ${Math.round(p[1] * 10)} ${dy}`;
+    const n = enSitio.get(sitio) ?? 0;
+    enSitio.set(sitio, n + 1);
+    const y = dy + lado * 30 * n;
+    poner({ tipo: "texto", p, texto: valor(g), tamano: 12, prioridad: 70, fondo: true, clase: "dato", objeto: id, ...extra, ...(n ? { dy: y } : {}) });
+    poner({ tipo: "texto", p, texto: id, tamano: 11, prioridad: 40, clase: "id", objeto: id, ...extra, dy: y + lado * 14 });
   };
+  const enSitio = new Map<string, number>();
   const vigas = new Map((f.vigas ?? []).map((v) => [v.id, v]));
   const losas = new Map((f.losas ?? []).map((l) => [l.id, l]));
   const panos = new Map((f.panos ?? []).map((p) => [p.id, p]));
@@ -890,7 +906,9 @@ export function vistaCargas(f: ModeloFisico, planta: string, caso: string, d: Da
   // El peso propio, que calcula el programa: debajo de las cargas del usuario y sin objeto (no se elige ni se edita)
   if (c?.pesoPropio) for (const x of pesoPropioPlanta(pl)) poner(x);
   let n = 0;
-  for (const g of porId((f.cargas ?? []).filter((x) => x.caso === caso))) {
+  const delCaso = porId((f.cargas ?? []).filter((x) => x.caso === caso));
+  const juntas = cargasCoincidentes(f, delCaso);
+  for (const g of delCaso) {
     const antes = P.length;
     dibujarCarga(g);
     if (P.length > antes) n++;
@@ -907,14 +925,14 @@ export function vistaCargas(f: ModeloFisico, planta: string, caso: string, d: Da
         }
         poner({ tipo: "poligono", anillos, estilo: "carga-superficie", objeto: g.id });
         const sufijo = g.zona && (g.losa || g.pano) ? ` (sólo en ${g.losa ?? g.pano})` : "";
-        rot(puntoInterior(anillos), g.id, `${valorCarga(g.q, "kN/m²")}${sufijo}`, { ancla: "medio" });
+        rot(puntoInterior(anillos), g.id, (x) => `${valorCarga((x as typeof g).q, "kN/m²")}${sufijo}`, g, { ancla: "medio" });
         return;
       }
       case "lineal": {
         if (g.planta !== planta) return;
         poner({ tipo: "linea", puntos: g.puntos as Vec2[], estilo: "carga-lineal", objeto: g.id });
         const { p, d: dir } = puntoEnPolilinea(g.puntos, longitud(g.puntos) / 2);
-        rot(p, g.id, valorCarga(g.q, "kN/m"), { giro: giroTexto(dir), ancla: "medio", dy: -8 });
+        rot(p, g.id, (x) => valorCarga((x as typeof g).q, "kN/m"), g, { giro: giroTexto(dir), ancla: "medio", dy: -8 });
         return;
       }
       case "borde": {
@@ -925,7 +943,7 @@ export function vistaCargas(f: ModeloFisico, planta: string, caso: string, d: Da
         const largo = tramos.reduce<Vec2[] | null>((m, t) => (!m || longitud(t) > longitud(m) ? t : m), null);
         if (largo) {
           const { p, d: dir } = puntoEnPolilinea(largo, longitud(largo) / 2);
-          rot(p, g.id, `${valorCarga(g.q, "kN/m")} (borde)`, { giro: giroTexto(dir), ancla: "medio", dy: -8 });
+          rot(p, g.id, (x) => `${valorCarga((x as typeof g).q, "kN/m")} (borde)`, g, { giro: giroTexto(dir), ancla: "medio", dy: -8 });
         }
         return;
       }
@@ -936,7 +954,7 @@ export function vistaCargas(f: ModeloFisico, planta: string, caso: string, d: Da
         poner({ tipo: "flecha", p: [g.x, g.y], d: h > 0 ? [F[0], F[1]] : null, abajo: F[2] <= 0, estilo: "carga-puntual", objeto: g.id });
         // Su momento: Mz en un arco (antihorario visto desde arriba) y (Mx, My), de doble punta
         if (g.M) for (const x of momento2D([g.x, g.y], g.M[2], [g.M[0], g.M[1]], "carga-puntual", g.id)) poner(x);
-        rot([g.x, g.y], g.id, valorPuntual(g.F, g.M), { dx: 10, dy: 18 });
+        rot([g.x, g.y], g.id, (x) => valorPuntual((x as typeof g).F, (x as typeof g).M), g, { dx: 10, dy: 18 });
         return;
       }
       case "viga": {
@@ -947,7 +965,7 @@ export function vistaCargas(f: ModeloFisico, planta: string, caso: string, d: Da
         const tramo = Array.from({ length: 17 }, (_, i) => puntoEnPolilinea(v.puntos, s0 + ((s1 - s0) * i) / 16).p);
         poner({ tipo: "linea", puntos: tramo, estilo: "carga-pieza", objeto: g.id });
         const { p, d: dir } = puntoEnPolilinea(v.puntos, (s0 + s1) / 2);
-        rot(p, g.id, valorCargaVariable(g.q, g.qb, "kN/m", { local: g.ejes === "local" }), { giro: giroTexto(dir), ancla: "medio", dy: -9 });
+        rot(p, g.id, (x) => valorCargaVariable((x as typeof g).q, (x as typeof g).qb, "kN/m", { local: g.ejes === "local" }), g, { giro: giroTexto(dir), ancla: "medio", dy: -9 });
         return;
       }
       case "pilar": {
@@ -957,7 +975,7 @@ export function vistaCargas(f: ModeloFisico, planta: string, caso: string, d: Da
         const [px, py] = ejeSeccion(p, x.seccion);
         const horizontal = g.ejes === "global" ? Math.hypot(g.q[0], g.q[1]) > 0 : true;
         poner({ tipo: "flecha", p: [px, py], d: g.ejes === "global" && horizontal ? [g.q[0], g.q[1]] : null, abajo: true, estilo: "carga-pieza", objeto: g.id });
-        rot([px, py], g.id, valorCargaVariable(g.q, g.qb, "kN/m", { local: g.ejes === "local" }), { dx: 10, dy: 20 });
+        rot([px, py], g.id, (y) => valorCargaVariable((y as typeof g).q, (y as typeof g).qb, "kN/m", { local: g.ejes === "local" }), g, { dx: 10, dy: 20 });
         return;
       }
       case "empuje": {
@@ -965,7 +983,7 @@ export function vistaCargas(f: ModeloFisico, planta: string, caso: string, d: Da
         if (!x || !x.llega) return;
         poner({ tipo: "linea", puntos: x.m.puntos as Vec2[], estilo: "carga-pieza", objeto: g.id });
         const { p, d: dir } = puntoEnPolilinea(x.m.puntos, longitud(x.m.puntos) / 2);
-        rot(p, g.id, `empuje por el lado ${g.lado}, ${rotulo(g.p0)} a ${rotulo(g.p1)} kN/m²`, { giro: giroTexto(dir), ancla: "medio", dy: 18 });
+        rot(p, g.id, (y) => `empuje por el lado ${g.lado}, ${rotulo((y as typeof g).p0)} a ${rotulo((y as typeof g).p1)} kN/m²`, g, { giro: giroTexto(dir), ancla: "medio", dy: 18 });
         return;
       }
     }
@@ -974,7 +992,7 @@ export function vistaCargas(f: ModeloFisico, planta: string, caso: string, d: Da
   const entrada = (e: Estilo, t: string) => {
     if (usados.has(e)) leyenda.push({ estilo: e, texto: t });
   };
-  entrada("carga-superficie", "Carga de superficie (kN/m²), sobre su zona, su losa o su paño. Las que se solapan se suman");
+  entrada("carga-superficie", "Carga de superficie (kN/m²), sobre su zona, su losa o su paño. Las que ocupan lo mismo se rotulan con su suma; las que se solapan en parte se suman donde se pisan");
   entrada("carga-lineal", "Carga lineal (kN/m)");
   entrada("carga-puntual", "Carga puntual (kN): círculo con punto si va hacia abajo, con aspa si va hacia arriba, flecha si es horizontal. Su momento (kN·m): Mz, un arco en su sentido (antihorario, positivo); (Mx, My), una flecha de doble punta (regla de la mano derecha)");
   entrada("carga-pieza", "Carga en una viga, un pilar que llega a la planta o un muro (kN/m o kN/m²)");

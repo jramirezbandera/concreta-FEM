@@ -1,23 +1,23 @@
-BIEN  la vivienda, calculada en Chrome con la huella de Node (7f51990f716a)
+BIEN  la vivienda, calculada en Chrome con la huella de Node (4f87b5c0deb8)
 
 ## Comprobación: al entrar, el armado de las tablas en lo que falta
-  Armado propuesto por el programa en lo que no lo tenía.Pilares: 36 de 36 con propuesta.Vigas: 30 de 30 con propuesta.Losas: 2 de 2 con propuesta.Punzonamiento: 0 de 12 con armadura propuesta, 12 no la necesitan. Se deshace con Ctrl+Z.
-  (información: 2.3 s hasta tener la propuesta)
+  Armado propuesto por el programa en lo que no lo tenía.Pilares: 36 de 36 con propuesta.Vigas: 30 de 30 con propuesta.Losas: 2 de 2 con propuesta.Punzonamiento: 0 de 12 con armadura propuesta, 12 no la necesitan. Está ya en el proyecto; el que había no se ha tocado. Quitar lo propuesto
+  (información: 3.1 s hasta tener la propuesta)
 BIEN  guardado, el proyecto es el de `datosArmar` en Node con la operación `armado`, byte a byte (23 pilares, 18 vigas, 2 losas, 0 pilares con armadura de punzonamiento)
 BIEN  el armado no cambia la huella: sigue calculado, sin recalcular
 
 ## Las tablas, frente a Node
-BIEN  Pilares: 36 filas, las de Node (pieza, armado y estado idénticos; el aprovechamiento, a 5.0e-3 de lo que se enseña); 36 cumplen y 0 no · 0.03 s
+BIEN  Pilares: 36 filas, las de Node (pieza, armado y estado idénticos; el aprovechamiento, a 5.0e-3 de lo que se enseña); 36 cumplen y 0 no · 0.05 s
 BIEN  Pilares: la planta CUB-S, por colores, con «Cumple con 0,90 o menos», «Cumple con más de 0,90 o sin comprobar del todo» en la leyenda (13 partes en ella)
-BIEN  Vigas: 30 filas, las de Node (pieza, armado y estado idénticos; el aprovechamiento, a 4.7e-3 de lo que se enseña); 30 cumplen y 0 no · 0.02 s
+BIEN  Vigas: 30 filas, las de Node (pieza, armado y estado idénticos; el aprovechamiento, a 4.8e-3 de lo que se enseña); 30 cumplen y 0 no · 0.03 s
 BIEN  Vigas: la planta CUB-S, por colores, con «Cumple con 0,90 o menos», «Cumple con más de 0,90 o sin comprobar del todo» en la leyenda (13 partes en ella)
-BIEN  Losas: 2 filas, las de Node (pieza, armado y estado idénticos; el aprovechamiento, a 3.5e-3 de lo que se enseña); 2 cumplen y 0 no · 0.01 s
+BIEN  Losas: 2 filas, las de Node (pieza, armado y estado idénticos; el aprovechamiento, a 3.4e-3 de lo que se enseña); 2 cumplen y 0 no · 0.02 s
 BIEN  Losas: la planta CUB-S, por colores, con «Cumple con más de 0,90 o sin comprobar del todo» en la leyenda (1 partes en ella)
-BIEN  Punzonamiento: 27 filas, las de Node (pieza, armado y estado idénticos; el aprovechamiento, a 4.4e-3 de lo que se enseña); 12 cumplen y 0 no · 0.03 s
+BIEN  Punzonamiento: 27 filas, las de Node (pieza, armado y estado idénticos; el aprovechamiento, a 4.2e-3 de lo que se enseña); 12 cumplen y 0 no · 0.04 s
 BIEN  Punzonamiento: la planta CUB-S, por colores, con «No se comprueba», «Cumple con 0,90 o menos» en la leyenda (13 partes en ella)
-BIEN  Muros: 0 filas, las de Node (pieza, armado y estado idénticos; el aprovechamiento, a 0.0e+0 de lo que se enseña); 0 cumplen y 0 no · 0.01 s
+BIEN  Muros: 0 filas, las de Node (pieza, armado y estado idénticos; el aprovechamiento, a 0.0e+0 de lo que se enseña); 0 cumplen y 0 no · 0.02 s
 BIEN  Muros: la planta CUB-S, por colores, con «» en la leyenda (0 partes en ella)
-BIEN  Zapatas: 23 filas, las de Node (pieza, armado y estado idénticos; el aprovechamiento, a 0.0e+0 de lo que se enseña); 0 cumplen y 23 no · 0.04 s
+BIEN  Zapatas: 23 filas, las de Node (pieza, armado y estado idénticos; el aprovechamiento, a 0.0e+0 de lo que se enseña); 0 cumplen y 23 no · 0.05 s
 BIEN  Zapatas: la planta CUB-S, por colores, con «» en la leyenda (0 partes en ella)
 
 ## El banco de armado de un tramo de pilar

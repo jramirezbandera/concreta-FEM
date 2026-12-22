@@ -35,6 +35,8 @@ export interface Visor {
   /** Ir a Cargas con ese caso activo, y el último que se pidió así (el activo al entrar) */
   verCaso?: (id: string) => void;
   casoPedido?: string | null;
+  /** Abre las versiones anteriores (sólo en un proyecto del navegador). */
+  verVersiones?: () => void;
 }
 
 export const ContextoVisor = createContext<Visor | null>(null);

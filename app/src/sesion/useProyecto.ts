@@ -35,7 +35,7 @@ import { claveCimentacionCalculo } from "../../../src/agente/cimentacionCalculo.
 import type { Diagnostico } from "../../../src/motor/diagnosticos.ts";
 import type { EstadoSesion } from "../../../src/visor/sesion.ts";
 import { descargar, elegirCarpeta, hayCarpetas, origenCarpeta, type Origen } from "./origen.ts";
-import { crear, leerDxfGuardado, origenNavegador, versionar } from "./almacen.ts";
+import { crear, leerDxfGuardado, origenNavegador, versionar, versionarCompila } from "./almacen.ts";
 import { ClienteSesion, ErrorObsoleto } from "./cliente.ts";
 
 export type Fase = "vacio" | "abriendo" | "calculando" | "listo" | "error";
@@ -124,6 +124,8 @@ export interface ProyectoAbierto {
    * si aún no ha terminado ninguna o no se calcula.
    */
   progreso?: string | null;
+  /** El último cálculo lo pidió el usuario (no el de abrir el proyecto). */
+  calculoPedido?: boolean;
   /** R-25: para el cálculo en curso (cierra el worker, como lo cancela el motor) y deja la versión sin calcular. */
   cancelar?: () => void;
   /** null si el fichero no es un proyecto válido (no se puede editar). */
@@ -199,13 +201,23 @@ function guardarCalculo(c: ClienteSesion, f: Fuente, huella: string): void {
     .catch(() => {});
 }
 
+/** Lo que recibe una celda en edición para confirmarse sin salir de la hoja (`Hoja.tsx`): su campo no lo hace al perder el foco. */
+export const CONFIRMAR_CELDA = "confirmar-celda";
+
 /**
  * Confirma lo que se está escribiendo en un campo (su `onBlur` lo pasa al proyecto, como al salir de
- * él): antes de guardar al ocultar la página y antes de avisar al cerrarla.
+ * él): al guardar, antes de guardar al ocultar la página y antes de avisar al cerrarla. Un diálogo
+ * tiene su «Aplicar»: lo suyo no se confirma aquí. Con `seguir`, el foco vuelve al campo (también si
+ * lo escrito no vale, que se queda en él con su error).
  */
-function confirmarCampo(): void {
+export function confirmarCampo(seguir = false): void {
   const a = document.activeElement;
-  if (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || a instanceof HTMLSelectElement) a.blur();
+  if (!(a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || a instanceof HTMLSelectElement)) return;
+  if (a.closest("[role=dialog]")) return;
+  const celda = a.closest("[role=gridcell]");
+  if (celda) return void a.dispatchEvent(new CustomEvent(CONFIRMAR_CELDA, { bubbles: true }));
+  a.blur();
+  if (seguir) window.setTimeout(() => a.isConnected && (document.activeElement === document.body || !document.activeElement) && a.focus({ preventScroll: true }), 0);
 }
 
 export function useProyecto(): ProyectoAbierto {
@@ -227,6 +239,9 @@ export function useProyecto(): ProyectoAbierto {
   const [pendiente, setPendiente] = useState(false);
   const [progreso, setProgreso] = useState<string | null>(null);
   const gen = useRef(0);
+  const pedido = useRef(false);
+  /** El texto de la última versión que compiló en esta sesión: queda como versión si el siguiente cambio no compila. */
+  const compilaba = useRef<string | null>(null);
   const clienteRef = useRef<ClienteSesion | null>(null);
   const ultimo = useRef<{ texto: string; sello: string | null } | null>(null);
   const histRef = useRef<Historial | null>(null);
@@ -263,8 +278,9 @@ export function useProyecto(): ProyectoAbierto {
   const hayCambios = useCallback(() => !!histRef.current && histRef.current.actual !== enDiscoRef.current, []);
   histRef.current = hist;
 
-  const cargar = useCallback(async (texto: string, f: Fuente, opciones: { sinGuardados?: boolean; sinCalcular?: boolean } = {}) => {
+  const cargar = useCallback(async (texto: string, f: Fuente, opciones: { sinGuardados?: boolean; sinCalcular?: boolean; pedido?: boolean } = {}) => {
     const g = ++gen.current;
+    pedido.current = !!opciones.pedido;
     setDesactualizado(true);
     setFase("abriendo");
     setErrores([]);
@@ -310,6 +326,12 @@ export function useProyecto(): ProyectoAbierto {
         return;
       }
       setEstado(k.valor);
+      if (k.valor.compila) compilaba.current = texto;
+      else if (compilaba.current !== null) {
+        const [antes, id] = [compilaba.current, f.tipo === "origen" ? f.origen.navegador : undefined];
+        compilaba.current = null;
+        if (id) void versionarCompila(id, antes).catch(() => {});
+      }
       if (!k.valor.compila) {
         // Se dibuja con sus diagnósticos; no hay nada que calcular
         setFase("listo");
@@ -363,6 +385,7 @@ export function useProyecto(): ProyectoAbierto {
 
   /** El proyecto del texto leído pasa a ser el que se edita, sin historia (null si no es válido). */
   const empezarEdicion = useCallback((texto: string) => {
+    compilaba.current = null;
     const l = leerProyecto(texto);
     const h = l.valido ? nuevoHistorial(l.proyecto) : null;
     histRef.current = h;
@@ -414,7 +437,7 @@ export function useProyecto(): ProyectoAbierto {
     const h = histRef.current;
     const texto = h ? serializar(h.actual) : ultimo.current?.texto;
     if (h) cargado.current = h.actual;
-    if (texto !== undefined && fuente) void cargar(texto, fuente, { sinGuardados: true });
+    if (texto !== undefined && fuente) void cargar(texto, fuente, { sinGuardados: true, pedido: true });
   }, [cargar, fuente]);
 
   const calcular = useCallback(() => {
@@ -422,6 +445,7 @@ export function useProyecto(): ProyectoAbierto {
     const f = fuenteRef.current;
     if (!c) return;
     const g = gen.current;
+    pedido.current = true;
     setFase("calculando");
     setErrores([]);
     setProgreso(null);
@@ -807,5 +831,5 @@ export function useProyecto(): ProyectoAbierto {
     : null;
 
 
-  return { fase, estado, cliente, fuente, desactualizado, errores, motivoGuardados, tiempos, version, abrirOrigen, abrirTexto, recalcular, calcular, progreso: fase === "calculando" ? progreso : null, cancelar, edicion };
+  return { fase, estado, cliente, fuente, desactualizado, errores, motivoGuardados, tiempos, version, abrirOrigen, abrirTexto, recalcular, calcular, progreso: fase === "calculando" ? progreso : null, calculoPedido: pedido.current, cancelar, edicion };
 }

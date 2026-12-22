@@ -26,6 +26,8 @@ export interface FichaVersion {
   fecha: number;
   tamano: number;
   nombre: string;
+  /** Es el último modelo que compilaba, guardado al dejar de compilar (hay una, y no se purga). */
+  compila?: true;
 }
 
 interface Version extends FichaVersion {
@@ -171,7 +173,7 @@ export async function escribir(id: string, texto: string, o: { sello: number | n
       const anterior = await pedido(t.objectStore("textos").get(id) as IDBRequest<string | undefined>);
       if (anterior !== undefined && anterior !== texto) {
         const vs = await pedido(t.objectStore("versiones").index("proyecto").getAll(id) as IDBRequest<Version[]>);
-        const ultima = vs.reduce((m, v) => Math.max(m, v.fecha), -Infinity);
+        const ultima = vs.reduce((m, v) => (v.compila ? m : Math.max(m, v.fecha)), -Infinity);
         if (ahora - ultima >= VERSIONES.cadaMs) await ponerVersion(t, vs, { proyecto: id, fecha: f.modificado, tamano: anterior.length, nombre: f.nombre, texto: anterior }, ahora);
       }
       const n: Ficha = { ...f, nombre: nombreDe(texto, f.nombre), sello: f.sello + 1, modificado: ahora, tamano: texto.length };
@@ -230,7 +232,21 @@ export function aPurgar(vs: readonly { n: number; fecha: number }[], ahora: numb
 async function ponerVersion(t: IDBTransaction, previas: readonly Version[], v: Omit<Version, "n">, ahora: number): Promise<void> {
   const s = t.objectStore("versiones");
   const n = await pedido(s.add(v) as IDBRequest<number>);
-  for (const x of aPurgar([...previas, { ...v, n }], ahora)) s.delete(x);
+  for (const x of aPurgar([...previas.filter((p) => !p.compila), { ...v, n }], ahora)) s.delete(x);
+}
+
+/**
+ * El último modelo que compilaba, cuando un cambio lo deja sin compilar: sin esto, al recargar (que
+ * vacía el deshacer) sólo quedaban las versiones de cada 10 minutos. Sustituye a la que hubiera.
+ */
+export async function versionarCompila(id: string, texto: string, ahora = Date.now()): Promise<void> {
+  await tx(["proyectos", "versiones"], "readwrite", async (t) => {
+    const f = await pedido(t.objectStore("proyectos").get(id) as IDBRequest<Ficha | undefined>);
+    if (!f) return;
+    const s = t.objectStore("versiones");
+    for (const v of await pedido(s.index("proyecto").getAll(id) as IDBRequest<Version[]>)) if (v.compila) s.delete(v.n);
+    s.add({ proyecto: id, fecha: ahora, tamano: texto.length, nombre: nombreDe(texto, f.nombre), texto, compila: true } satisfies Omit<Version, "n">);
+  });
 }
 
 /** Las versiones de un proyecto, de la más nueva a la más antigua (sin el texto). */

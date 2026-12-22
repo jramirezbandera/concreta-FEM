@@ -12,7 +12,7 @@
  *   anterior de su dirección); Esc: soltar lo elegido;
  * - desde I2: F encuadra la vista activa y Ctrl+1…4 cambian la disposición de las vistas.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, Download, FolderInput, FolderOpen, History, Moon, MoreHorizontal, Play, Redo2, RefreshCw, Save, Search, Settings, Sun, Undo2, X } from "lucide-react";
 import { lista, indiceIds } from "../../src/editor/referencias.ts";
 import { DEF_TABLAS, TABLAS, type NombreTabla } from "../../src/editor/tablas.ts";
@@ -35,7 +35,7 @@ import type { EstadoSesion } from "../../src/visor/sesion.ts";
 import { Inicio, abrirDesdeUrl } from "./Inicio.tsx";
 import { ModoComprobacion } from "./pantallas/Comprobacion.tsx";
 import { EspacioRevision } from "./pantallas/Revision.tsx";
-import { useProyecto, type ACarpeta, type ProyectoAbierto } from "./sesion/useProyecto.ts";
+import { confirmarCampo, useProyecto, type ACarpeta, type ProyectoAbierto } from "./sesion/useProyecto.ts";
 import { claveEstadoApp, FICHERO_APP, textoEstadoApp } from "../../src/agente/estadoApp.ts";
 import { ContextoVistas, DISPOSICIONES, useEstadoVistas } from "./vistas/estado.ts";
 import { encuadrarActiva } from "./vistas/Zona.tsx";
@@ -115,7 +115,7 @@ function Estado({ p, onRevision, onDiagnosticos }: { p: ProyectoAbierto; onRevis
       {/* «Calculado» en verde dice que el cálculo cuadra, no que no haya nada que mirar: los errores y avisos, al lado */}
       {e && !e.compilando && !p.desactualizado && p.fase !== "calculando" && (errores > 0 || (avisos > 0 && !sinPiezas(e))) && (
         <button type="button" className={`pill pill-menu ml-1 ${errores ? "fail" : "warn"}`} data-avisos={avisos} title="Ver los diagnósticos del modelo y del cálculo" onClick={onDiagnosticos}>
-          {errores ? plural(errores, "error", "errores") : plural(avisos, "aviso")}
+          {[errores && plural(errores, "error", "errores"), avisos && plural(avisos, "aviso")].filter(Boolean).join(" · ")}
         </button>
       )}
     </span>
@@ -170,6 +170,55 @@ function TextoEstado({ p }: { p: ProyectoAbierto }) {
   if (sinPiezas(e)) return <span className="pill neu" title="Todavía no hay nada que calcular: empiece por los ejes o los pilares">Modelo vacío</span>;
   if (e.calculado) return <span className="pill ok" title={huella}>Calculado</span>;
   return <span className="pill neu" title={huella}>Sin calcular</span>;
+}
+
+function ConCampoAMedias({ children }: { children: (aMedias: boolean) => ReactNode }) {
+  return children(useCampoAMedias());
+}
+
+/**
+ * Hay un campo de Propiedades o una celda con algo escrito que aún no está en el proyecto (se pasa con
+ * Intro, al salir de él o con Ctrl+S): la cabecera no puede decir «Guardado». Los campos de un diálogo
+ * no cuentan (tienen su «Aplicar»), ni los de las herramientas (no son del proyecto).
+ */
+function useCampoAMedias(): boolean {
+  const [medias, setMedias] = useState(false);
+  useEffect(() => {
+    let campo: HTMLInputElement | null = null;
+    let valor = "";
+    const esDelProyecto = (t: EventTarget | null): t is HTMLInputElement => t instanceof HTMLInputElement && !t.readOnly && t.type !== "checkbox" && !!t.closest(".form-datos, [role=gridcell]") && !t.closest("[role=dialog]");
+    const entrar = (x: FocusEvent) => {
+      campo = esDelProyecto(x.target) ? x.target : null;
+      // Una celda que se abre tecleando ya lleva la primera letra
+      valor = campo?.closest("[role=gridcell]")?.getAttribute("title") ?? campo?.value ?? "";
+      setMedias(!!campo && campo.value !== valor && !!campo.closest("[role=gridcell]"));
+    };
+    const escribir = (x: Event) => campo && x.target === campo && setMedias(campo.value !== valor);
+    const salir = () => {
+      campo = null;
+      setMedias(false);
+    };
+    // Intro lo aplica sin salir del campo; si no vale, se queda a medias con su error
+    const tecla = (x: KeyboardEvent) => {
+      if (!campo || x.target !== campo || (x.key !== "Enter" && x.key !== "Escape")) return;
+      window.setTimeout(() => {
+        if (!campo) return;
+        if (campo.getAttribute("aria-invalid") !== "true") valor = campo.value;
+        setMedias(campo.value !== valor);
+      }, 0);
+    };
+    document.addEventListener("focusin", entrar);
+    document.addEventListener("input", escribir);
+    document.addEventListener("focusout", salir);
+    document.addEventListener("keydown", tecla, true);
+    return () => {
+      document.removeEventListener("focusin", entrar);
+      document.removeEventListener("input", escribir);
+      document.removeEventListener("focusout", salir);
+      document.removeEventListener("keydown", tecla, true);
+    };
+  }, []);
+  return medias;
 }
 
 const enCampo = (t: EventTarget | null) => t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
@@ -237,7 +286,8 @@ export function App() {
   useEffect(() => {
     const antes = faseAntes.current;
     faseAntes.current = proyecto.fase;
-    if (antes === "calculando" && proyecto.fase === "listo" && e?.calculado && !sinPiezas(e)) setRecienCalculado(true);
+    // Sólo si se pidió: al abrir un proyecto o leer los resultados guardados, «Calculado» en la cabecera basta
+    if (antes === "calculando" && proyecto.fase === "listo" && e?.calculado && !sinPiezas(e) && proyecto.calculoPedido !== false) setRecienCalculado(true);
     else if (proyecto.fase === "calculando" || !e?.calculado) setRecienCalculado(false);
   }, [proyecto.fase, e]);
   useEffect(() => {
@@ -319,7 +369,11 @@ export function App() {
         setDisposicion(DISPOSICIONES[Number(x.key) - 1]!.id);
         return;
       }
-      if (paleta || document.querySelector("[role=dialog]")) return;
+      if (paleta || document.querySelector("[role=dialog]")) {
+        // Ctrl+S en un diálogo no guarda la página del navegador: lo suyo se confirma con «Aplicar»
+        if (mod && !x.altKey && k === "s") x.preventDefault();
+        return;
+      }
       // I3: H aísla lo elegido en la vista activa (otra vez, lo suelta); Ctrl+H lo oculta; Mayús+H lo muestra todo; VC6: también en planta y alzado
       if (k === "h" && !x.altKey && !enCampo(x.target) && !(x.target as HTMLElement | null)?.closest?.("[role=grid]")) {
         const v = vistasRef.current.vistas[vistasRef.current.activa];
@@ -337,6 +391,8 @@ export function App() {
       if (mod && !x.altKey && ed) {
         if (k === "s") {
           x.preventDefault();
+          // Lo que se está escribiendo entra en lo que se guarda: decía «Guardado» y al recargar no estaba
+          confirmarCampo(true);
           void (ed.modo === "descargar" && hayAlmacen() ? ed.alNavegador() : ed.guardar());
         } else if (!enCampo(x.target) && k === "z" && !x.shiftKey) {
           x.preventDefault();
@@ -420,6 +476,19 @@ export function App() {
     return r;
   }, [e, ed, proyecto, irA, pedirTabla, paneles, clave, cambiar, theme, toggleTheme, seleccion, vistas, plantaValida]);
 
+  // Lo elegido que desaparece del proyecto (deshacer una copia, borrarlo) se suelta: Propiedades y el 3D
+  // seguían con él. También lo que cuelga de él («P1/Z», «L1/R3»). Lo que nunca estuvo (un eje propuesto,
+  // una vigueta) no se toca
+  const modeloAntes = useRef(ed?.proyecto.modelo);
+  useEffect(() => {
+    const [antes, ahora] = [modeloAntes.current, ed?.proyecto.modelo];
+    modeloAntes.current = ahora;
+    if (!antes || !ahora || antes === ahora || !elegidosRef.current.length) return;
+    const [ia, ib] = [indiceIds(antes), indiceIds(ahora)];
+    const fuera = (id: string) => ia.has(id) && !ib.has(id);
+    setElegidosE((x) => (x.some((id) => fuera(id) || fuera(id.split("/")[0]!)) ? x.filter((id) => !fuera(id) && !fuera(id.split("/")[0]!)) : x));
+  }, [ed?.proyecto.modelo]);
+
   // Los objetos del proyecto, para la paleta: elegirlo y llevar su planta
   const m = ed?.proyecto.modelo;
   const objetos = useCallback(
@@ -472,7 +541,7 @@ export function App() {
   return (
     <ContextoPaneles.Provider value={paneles}>
       <ContextoVistas.Provider value={vistas}>
-      <ContextoVisor.Provider value={{ proyecto, planta: plantaValida, setPlanta, seleccion, setSeleccion, elegidos, setElegidos, espacio: espacioValido, modo, irA, tablaPedida, pedirTabla, verCaso, casoPedido }}>
+      <ContextoVisor.Provider value={{ proyecto, planta: plantaValida, setPlanta, seleccion, setSeleccion, elegidos, setElegidos, espacio: espacioValido, modo, irA, tablaPedida, pedirTabla, verCaso, casoPedido, ...(navegador ? { verVersiones: abrirVersiones } : {}) }}>
         <div className="flex h-full flex-col">
           <header className="barra-sup">
             <span className="flex shrink-0 items-center gap-1.5 text-[15px] font-semibold">
@@ -516,7 +585,9 @@ export function App() {
                 <button type="button" className="ib" onClick={ed.rehacer} disabled={!ed.rehacerEtiqueta} title={ed.rehacerEtiqueta ? `Rehacer: ${ed.rehacerEtiqueta} (Ctrl+Y)` : "Nada que rehacer"} aria-label="Rehacer">
                   <Redo2 size={16} />
                 </button>
-                {ed.modo === "auto" ? (
+                {/* Aparte: con el estado en App, la primera letra de cada celda repintaba la aplicación entera */}
+                <ConCampoAMedias>
+                {(aMedias) => ed.modo === "auto" ? (
                   // AL-b: se guarda solo; aquí sólo se dice cómo va
                   // Con su ancho fijo: «Guardando…» y «Guardado» se alternan en cada cambio y movían la barra
                   <span className="guardado flex min-w-[5.75rem] shrink-0 items-center gap-1 px-1 text-[12px] whitespace-nowrap text-text-secondary" role="status" aria-label="Estado del guardado" data-sin-guardar={ed.sinGuardar} title="Se guarda solo en este navegador">
@@ -525,6 +596,10 @@ export function App() {
                       <span className="text-state-warn">Conflicto: sin guardar</span>
                     ) : ed.guardado.tipo === "error" ? (
                       <span className="text-state-fail">Sin guardar · error</span>
+                    ) : aMedias ? (
+                      <span className="text-state-warn" title="Lo que está escribiendo aún no está en el proyecto: Intro o Ctrl+S lo aplican">
+                        Editando…
+                      </span>
                     ) : ed.sinGuardar ? (
                       "Guardando…"
                     ) : (
@@ -544,7 +619,7 @@ export function App() {
                     type="button"
                     className={`btn ${ed.sinGuardar ? "btn-p" : ""}`}
                     onClick={() => void ed.guardar()}
-                    disabled={!ed.sinGuardar || ed.guardado.tipo === "guardando"}
+                    disabled={(!ed.sinGuardar && !aMedias) || ed.guardado.tipo === "guardando"}
                     data-sin-guardar={ed.sinGuardar}
                     title={ed.modo === "escribir" ? `Guardar en ${proyecto.fuente?.tipo === "origen" ? proyecto.fuente.origen.fichero : ""} (Ctrl+S)` : "Este navegador no guarda proyectos: guardar descarga el fichero (Ctrl+S)"}
                   >
@@ -552,6 +627,7 @@ export function App() {
                     {ed.sinGuardar && <span aria-label="sin guardar">●</span>}
                   </button>
                 )}
+                </ConCampoAMedias>
               </>
             ) : (
               <span className="pill neu" title="Este fichero no es un proyecto válido: no se puede editar">

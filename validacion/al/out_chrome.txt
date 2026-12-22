@@ -1,11 +1,11 @@
 BIEN  proyecto nuevo en IndexedDB: ["Nave AL"]
-BIEN  la URL lo nombra (?local=ca693361-de9c-4a08-adf4-380fb648d6b9)
-BIEN  importado: la huella del fichero (c68b6990075a)
+BIEN  la URL lo nombra (?local=4429b6fc-5af8-4313-811a-fe146248216f)
+BIEN  importado: la huella del fichero (e3cc53202807)
 BIEN  importado: guardado con el texto canónico (4179 caracteres)
-BIEN  calculado al abrir; en la caché: 316160 bytes con el sha256 de la app (f93cd779d423)
+BIEN  calculado al abrir; en la caché: 316160 bytes con el sha256 de la app (fc084fc71b49)
 BIEN  la descripción se guardó sola en IndexedDB (en 0.42 s, con la pausa de 0,4 s)
 BIEN  recargar abre el proyecto con el cambio
-BIEN  recargar no recalcula: resultados de la caché con el mismo sha256 (guardados, 0.25 s hasta calculado)
+BIEN  recargar no recalcula: resultados de la caché con el mismo sha256 (guardados, 0.30 s hasta calculado)
 BIEN  versiones del importado: 2
 BIEN  exportar descarga el texto guardado byte a byte (Ejemplo pórtico de dos plantas con losa.json)
 BIEN  lo exportado pasa el esquema y tiene la huella del importado

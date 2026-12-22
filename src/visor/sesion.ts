@@ -1122,11 +1122,11 @@ export class Sesion {
   }
 
   /** El objeto bajo un punto de una escena (o, con `objetos`, esos objetos), resaltado. */
-  elegir(fu: FuenteEscena, punto: readonly [number, number] | null, radio: number, objetos?: readonly string[], elegibles?: readonly TipoElegible[], filtro?: FiltroObjetos): Eleccion | null {
+  elegir(fu: FuenteEscena, punto: readonly [number, number] | null, radio: number, objetos?: readonly string[], elegibles?: readonly TipoElegible[], filtro?: FiltroObjetos, tras?: string): Eleccion | null {
     const e = this.escenaDe(fu);
     if (!e.valido) return null;
     if (objetos !== undefined) return objetos.length ? resaltar(e.valor, objetos) : null;
-    return punto ? elegir(e.valor, punto, radio, this.admiteVisible(elegibles, filtro)) : null;
+    return punto ? elegir(e.valor, punto, radio, this.admiteVisible(elegibles, filtro), tras) : null;
   }
 
   /** Los objetos de una ventana de una escena (`elegirVentana`). */

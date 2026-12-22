@@ -43,6 +43,7 @@ import { puntoEnRegion } from "../../compilador/poligonos.ts";
 import { conPuntoFijo } from "../../compilador/puntoFijo.ts";
 import type { CargaFisica, ModeloFisico, Vec2 } from "../../compilador/fisico.ts";
 import { intervalosRecta, PROFUNDIDAD_ALZADO, SENO_PARALELO, vistaAlzado, type OpcionesAlzado, type PlanoAlzado } from "./alzado.ts";
+import { cargasCoincidentes, sumaCargas } from "./coincidentes.ts";
 import { ORDENADA_DIAGRAMA } from "./diagramas.ts";
 import { cajaDe, momento2D, R_MOMENTO, rotulo, type EntradaLeyenda, type Escena, type Estilo, type Primitiva } from "./escena.ts";
 import { ejeSeccion, giroTexto, NOTA_VALOR_CARGA, porId, valorCarga, valorCargaVariable, valorPuntual, type DatosVista } from "./modelo.ts";
@@ -347,6 +348,13 @@ export function textoCarga(g: CargaFisica): string {
   }
 }
 
+/** `textoCarga` o, en la primera de varias que están en el mismo sitio, la suma («CM-3 y otra: ↓ 5 kN/m² · 2 cargas»). */
+export function textoCargaJunta(g: CargaFisica, juntas: ReadonlyMap<string, readonly CargaFisica[]>): string {
+  const grupo = juntas.get(g.id);
+  if (!grupo || grupo[0] !== g) return textoCarga(g);
+  return `${textoCarga({ ...sumaCargas(grupo), id: grupo.map((x) => x.id).join(" + ") })} · ${grupo.length} cargas`;
+}
+
 // ─── Alzado ─────────────────────────────────────────────────────────────────────────────────────
 
 type Iv = [number, number];
@@ -564,10 +572,11 @@ export function vistaAlzadoCargas(f: ModeloFisico, plano: PlanoAlzado, caso: str
   for (const x of paralelos) anclar(x.g.id, x.p, [0, 0], 0);
 
   const textos = new Map(geo.cargas.map((x) => [x.carga.id, x.carga]));
+  const juntas = cargasCoincidentes(f, geo.cargas.map((x) => x.carga));
   for (const [id, r] of rotulos) {
     const g = textos.get(id)!;
     const dibujada = bloques.some((b) => b.g === g) || cruces.some((x) => x.g === g && Math.hypot(...x.v) > 0) || puntuales.some((x) => x.g === g && (Math.hypot(...x.v) > 0 || x.giro !== 0 || Math.hypot(...x.M) > 0));
-    const texto = paralelos.some((x) => x.g === g) && !dibujada ? `${id}: empuje normal al plano, ${rotulo(g.tipo === "empuje" ? g.p0 : 0)} a ${rotulo(g.tipo === "empuje" ? g.p1 : 0)} kN/m²` : `${textoCarga(g)}${!dibujada && normales.some((x) => x.g === g) ? ", normal al plano" : ""}`;
+    const texto = paralelos.some((x) => x.g === g) && !dibujada ? `${id}: empuje normal al plano, ${rotulo(g.tipo === "empuje" ? g.p0 : 0)} a ${rotulo(g.tipo === "empuje" ? g.p1 : 0)} kN/m²` : `${textoCargaJunta(g, juntas)}${!dibujada && normales.some((x) => x.g === g) ? ", normal al plano" : ""}`;
     // Más allá de la cola, en el sentido de la ordenada; a lo largo del bloque si lo hay
     let extra: Partial<Extract<Primitiva, { tipo: "texto" }>>;
     if (r.t) {
@@ -577,7 +586,7 @@ export function vistaAlzadoCargas(f: ModeloFisico, plano: PlanoAlzado, caso: str
     } else if (Math.abs(r.o[1]) >= Math.abs(r.o[0])) extra = { ancla: "medio", dy: r.o[1] >= 0 ? -6 : 14 };
     else extra = { ancla: r.o[0] < 0 ? "fin" : "inicio", dx: r.o[0] < 0 ? -4 : 4, dy: 4 };
     const alternativas = [...(r.otros ?? []).map((p) => ({ p })), ...(r.pieza ?? []).map((p) => ({ p, dy: extra.dy === -6 ? 14 : -6 }))];
-    poner({ tipo: "texto", p: r.p, texto, tamano: 12, prioridad: 70, fondo: true, clase: "dato", objeto: id, ...extra, ...(alternativas.length ? { alternativas } : {}) });
+    poner({ tipo: "texto", p: r.p, texto, tamano: 12, prioridad: (juntas.get(id)?.[0] ?? g) === g ? 70 : 30, fondo: true, clase: "dato", objeto: id, ...extra, ...(alternativas.length ? { alternativas } : {}) });
   }
 
   const leyenda: EntradaLeyenda[] = [];

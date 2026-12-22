@@ -98,7 +98,7 @@ export function DialogoVersiones({ id, nombre, onCerrar, onRestaurada }: { id: s
       }
     >
       <p className="text-text-secondary">
-        Se guarda una al abrir el proyecto y, mientras se edita, una cada {VERSIONES.cadaMs / 60_000} minutos como mucho. Quedan las {VERSIONES.recientes} últimas y una por día durante {VERSIONES.dias} días. Lo que hay ahora queda como versión antes de volver a otra.
+        Se guarda una al abrir el proyecto y, mientras se edita, una cada {VERSIONES.cadaMs / 60_000} minutos como mucho. Quedan las {VERSIONES.recientes} últimas y una por día durante {VERSIONES.dias} días; y, si un cambio deja el modelo sin compilar, la de antes de él. Lo que hay ahora queda como versión antes de volver a otra.
       </p>
       {lista === null && !error && <p className="mt-2 text-text-secondary">Leyendo…</p>}
       {lista?.length === 0 && <p className="mt-2">Aún no hay versiones anteriores.</p>}
@@ -113,7 +113,15 @@ export function DialogoVersiones({ id, nombre, onCerrar, onRestaurada }: { id: s
             <li key={v.n} className="flex items-center gap-3 border-t border-border-sub py-1.5">
               <span className="mono w-36 shrink-0">{fechaCorta(v.fecha)}</span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate">{v.nombre}</span>
+                {/* En su línea: detrás del nombre se cortaba, y es lo que se busca */}
+                {v.compila && (
+                  <span className="pill ok" style={{ height: 20, fontSize: 11 }} data-compila title="La versión de antes del cambio con el que el modelo dejó de compilar">
+                    Lo último que compilaba
+                  </span>
+                )}
+                <span className="block truncate">
+                  {v.nombre}
+                </span>
                 {t && (
                   <span className="block truncate text-[12px] text-text-muted" title={t.resumen}>
                     {t.resumen}

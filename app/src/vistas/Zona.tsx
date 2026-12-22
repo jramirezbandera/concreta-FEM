@@ -8,7 +8,7 @@
  * Las fuentes son componentes que piden sus datos a la sesión y los pasan a su vista por efectos
  * (`Fuente2D`, `Fuente3D`); también pintan lo que va en el DOM de la celda (la leyenda, un aviso).
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BookmarkPlus, Box, BoxSelect, ChevronDown, FileImage, Grid3x3, Hand, Maximize, Move3d, MousePointer2, Pentagon, Rotate3d, RulerDimensionLine, SlidersHorizontal, X } from "lucide-react";
 import type { ArmadoProyecto } from "../../../src/agente/armaduraBase.ts";
 import type { ModoMedir } from "../../../src/visor/medir.ts";
@@ -829,6 +829,8 @@ interface PropsFuente2D {
   formatoCursor?: (q: Vec2) => string;
   /** V2c: lo que dibuja con el ratón en una planta editable. */
   dibujo?: Dibujo2D | null;
+  /** Una herramienta de dibujo activa: la vista no se mueve sola entre dos colocaciones. */
+  dibujando?: boolean;
   /** V2c-4: la plantilla DXF de la planta. */
   plantilla?: GeometriaPlantilla | null;
   /** VC5: las líneas de la sonda del punto bajo el cursor quieto (las del 3D del mismo modo). */
@@ -838,7 +840,7 @@ interface PropsFuente2D {
 }
 
 /** Una escena 2D en la vista de la celda. */
-export function Fuente2D({ escena: escenaEntera, resaltado = null, marcas, eventos, aviso, cargando = false, leyenda = true, formatoCursor, dibujo = null, plantilla = null, sonda: textoSonda = null, claveSonda = "" }: PropsFuente2D) {
+export function Fuente2D({ escena: escenaEntera, resaltado = null, marcas, eventos, aviso, cargando = false, leyenda = true, formatoCursor, dibujo = null, dibujando = false, plantilla = null, sonda: textoSonda = null, claveSonda = "" }: PropsFuente2D) {
   const { vista, varias, v: estado } = useCelda();
   const v = vista instanceof Vista2D ? vista : null;
   // El botón «Ejes» de la barra de la vista
@@ -852,6 +854,10 @@ export function Fuente2D({ escena: escenaEntera, resaltado = null, marcas, event
   }, [escenaEntera, conEjes, ve]);
   // Lo elegido que no se ve, tampoco se resalta (como en el 3D)
   const resaltadoVisto = resaltado && ve && !resaltado.objetos.some(ve) ? null : resaltado;
+  // Antes que la escena: lo que se acaba de dibujar no mueve la vista
+  useLayoutEffect(() => {
+    if (v) v.dibujando = dibujando;
+  }, [v, dibujando]);
   useEffect(() => v?.ponerEscena(escena), [v, escena]);
   useEffect(() => v?.ponerPlantilla(plantilla), [v, plantilla]);
   useEffect(() => v?.ponerResaltado(resaltadoVisto), [v, resaltadoVisto]);
@@ -905,7 +911,7 @@ export function useEleccionEscena(fuente: FuenteEscena | null, elegibles?: reado
       clic: async (p, radio, ctrl, doble) => {
         if (!cliente || !fuente) return;
         // C-12: con el cliente cerrado por una edición, el clic no hace nada (sin rechazo en la consola)
-        const r = await sinObsoleto(cliente.pedir({ tipo: "elegir", fuente, punto: p, radio, ...(soloClave ? { elegibles: soloClave.split(",") as TipoElegible[] } : {}), ...(claveFiltro !== "null" ? { filtro: JSON.parse(claveFiltro) as FiltroVista } : {}) }));
+        const r = await sinObsoleto(cliente.pedir({ tipo: "elegir", fuente, punto: p, radio, ...(!ctrl && !doble && ultimo.current.length === 1 ? { tras: ultimo.current[0]! } : {}), ...(soloClave ? { elegibles: soloClave.split(",") as TipoElegible[] } : {}), ...(claveFiltro !== "null" ? { filtro: JSON.parse(claveFiltro) as FiltroVista } : {}) }));
         if (!r) return;
         const o = r.ok && r.valor ? (r.valor as Eleccion).objeto : null;
         if (doble && o && ejes?.some((x) => x.id === o)) return abrirAlzado(o);
@@ -968,7 +974,7 @@ export function FuenteEscena({ fuente, dibujo = null, dibujando = false, plantil
     <Aviso>{fu?.tipo === "alzado" && fu.diagramas ? "Preparando los diagramas…" : "Preparando la vista…"}</Aviso>
   ) : null;
   const textoSonda = useSondaObjetivo(fu, sonda, escena.datos);
-  return <Fuente2D escena={resultados && proyecto.desactualizado ? null : escena.datos} resaltado={resaltado} eventos={eventos} aviso={aviso} cargando={escena.cargando} dibujo={dibujo} plantilla={plantilla} sonda={textoSonda} claveSonda={clave} />;
+  return <Fuente2D escena={resultados && proyecto.desactualizado ? null : escena.datos} resaltado={resaltado} eventos={eventos} aviso={aviso} cargando={escena.cargando} dibujo={dibujo} dibujando={dibujando} plantilla={plantilla} sonda={textoSonda} claveSonda={clave} />;
 }
 
 /** VC5: las líneas de la sonda de lo que hay bajo el cursor de una escena plana (con su escena, para leer su mapa). */
