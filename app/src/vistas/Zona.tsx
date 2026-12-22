@@ -265,6 +265,7 @@ function CeldaVista({ i, v, motor, fuentes, activa, varias }: { i: number; v: Es
   const { proyecto, elegidos } = useVisor();
   const e = proyecto.estado!;
   const superficie = useRef<HTMLDivElement>(null);
+  const cabecera = useRef<HTMLDivElement>(null);
   const [vista, setVista] = useState<Vista | null>(null);
   const [herramienta, setHerramienta] = useState<Herramienta>("elegir");
   const [modoMedir, setModoMedir] = useState<ModoMedir>("distancia");
@@ -330,10 +331,27 @@ function CeldaVista({ i, v, motor, fuentes, activa, varias }: { i: number; v: Es
   const tenue = !!(fuentes.cabecera3D || fuentes.malla);
   useEffect(() => vista?.ponerFondo(rejilla, tenue), [vista, rejilla, tenue]);
 
-  // El encuadre completo deja sitio a la leyenda (plegada con varias vistas)
+  // El encuadre completo deja sitio a la leyenda (plegada con varias vistas). Un alzado propio (el muro
+  // desarrollado) llena la vista: deja sitio también a la cabecera, que en una vista estrecha ocupa
+  // varias líneas, y a las cotas que rotula a su izquierda
+  const alzadoPropio = tipo === "alzado" && !!fuentes.alzadoPropio;
   useEffect(() => {
-    if (vista instanceof Vista2D) vista.margenes = { ...(tipo === "planta" ? MARGENES_PLANTA : MARGENES_ALZADO), der: varias ? 132 : 220 };
-  }, [vista, tipo, varias]);
+    if (!(vista instanceof Vista2D)) return;
+    const base = tipo === "planta" ? MARGENES_PLANTA : MARGENES_ALZADO;
+    const poner = () => {
+      const c = alzadoPropio ? cabecera.current : null;
+      const arriba = Math.max(base.arriba, c ? c.offsetTop + c.offsetHeight + 12 : 0);
+      const m = { ...base, arriba, der: varias ? 132 : 220, ...(alzadoPropio ? { izq: 72 } : {}) };
+      const cambia = m.arriba !== vista.margenes.arriba || m.izq !== vista.margenes.izq;
+      vista.margenes = m;
+      if (cambia && vista.ajustada && !vista.dibujando) vista.encuadrar();
+    };
+    poner();
+    if (!alzadoPropio || !cabecera.current || typeof ResizeObserver === "undefined") return;
+    const o = new ResizeObserver(poner);
+    o.observe(cabecera.current);
+    return () => o.disconnect();
+  }, [vista, tipo, varias, alzadoPropio]);
 
   const ids = useMemo(() => new Set(elegidos), [elegidos]);
   useEffect(() => {
@@ -387,7 +405,7 @@ function CeldaVista({ i, v, motor, fuentes, activa, varias }: { i: number; v: Es
   return (
     <div className="celda" data-activa={activa} data-tipo={tipo} data-vista={i}>
       <div ref={superficie} className="celda-superficie" style={{ cursor: herramienta === "elegir" || herramienta === "medir" ? "crosshair" : "grab" }} aria-label={tipo === "planta" ? `Planta ${planta ?? ""}` : tipo === "alzado" ? `Alzado del eje ${eje ?? ""}` : "Edificio en 3D"} role="img" />
-      <div className="vista-cab">
+      <div ref={cabecera} className="vista-cab">
         <Desplegable
           etiqueta="Tipo de vista"
           valor={tipo}
@@ -824,6 +842,8 @@ interface PropsFuente2D {
   eventos?: Eventos2D;
   /** Algo que encima de la vista dice por qué no hay dibujo o que está cambiando. */
   aviso?: ReactNode;
+  /** No hay nada que dibujar (falta elegir algo, y `aviso` lo dice): no se está cargando. */
+  sinDibujo?: boolean;
   cargando?: boolean;
   leyenda?: boolean;
   formatoCursor?: (q: Vec2) => string;
@@ -840,7 +860,7 @@ interface PropsFuente2D {
 }
 
 /** Una escena 2D en la vista de la celda. */
-export function Fuente2D({ escena: escenaEntera, resaltado = null, marcas, eventos, aviso, cargando = false, leyenda = true, formatoCursor, dibujo = null, dibujando = false, plantilla = null, sonda: textoSonda = null, claveSonda = "" }: PropsFuente2D) {
+export function Fuente2D({ escena: escenaEntera, resaltado = null, marcas, eventos, aviso, cargando = false, sinDibujo = false, leyenda = true, formatoCursor, dibujo = null, dibujando = false, plantilla = null, sonda: textoSonda = null, claveSonda = "" }: PropsFuente2D) {
   const { vista, varias, v: estado } = useCelda();
   const v = vista instanceof Vista2D ? vista : null;
   // El botón «Ejes» de la barra de la vista
@@ -873,9 +893,9 @@ export function Fuente2D({ escena: escenaEntera, resaltado = null, marcas, event
   });
   return (
     <>
-      <Cargando si={cargando || !escena || !v} />
+      <Cargando si={cargando || (!escena && !sinDibujo) || !v} />
       {escena && leyenda && escena.leyenda.length > 0 && <Leyenda key={String(varias)} contenido={escena} abierta={!varias} />}
-      {aviso && <div className="velo">{aviso}</div>}
+      {aviso && <div className="velo" style={sinDibujo ? { background: "none" } : undefined}>{aviso}</div>}
     </>
   );
 }

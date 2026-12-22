@@ -17,6 +17,7 @@ import type { Pedido } from "../../../src/visor/protocolo.ts";
 import type { EstadoSesion } from "../../../src/visor/sesion.ts";
 import { ContextoPaneles, useAlmacenPaneles } from "../armazon/paneles.ts";
 import { ContextoVisor } from "../contexto.ts";
+import { ModoMuros } from "../pantallas/Muros.tsx";
 import type { ClienteSesion } from "../sesion/cliente.ts";
 import type { ProyectoAbierto } from "../sesion/useProyecto.ts";
 import { ThemeProvider } from "../tema/ThemeProvider.tsx";
@@ -67,13 +68,13 @@ function Vistas({ children }: { children: React.ReactNode }) {
   );
 }
 
-function montar(fuentes: FuentesVistas) {
+function montar(fuentes: FuentesVistas, contenido: React.ReactNode = <ZonaVistas fuentes={fuentes} />) {
   const proyecto: ProyectoAbierto = { fase: "listo", estado, cliente: cliente([]), fuente: { tipo: "texto", nombre: "x.json" }, desactualizado: false, errores: [], motivoGuardados: null, tiempos: {}, version: 1, abrirOrigen() {}, abrirTexto() {}, recalcular() {} };
   return render(
     <ThemeProvider>
       <Vistas>
         <ContextoVisor.Provider value={{ proyecto, planta: estado.plantas[0]!.id, setPlanta() {}, seleccion: null, setSeleccion() {}, elegidos: [], setElegidos() {}, espacio: "resultados", modo: "deformada", irA() {}, tablaPedida: null, pedirTabla() {} }}>
-          <ZonaVistas fuentes={fuentes} />
+          {contenido}
         </ContextoVisor.Provider>
       </Vistas>
     </ThemeProvider>,
@@ -114,5 +115,17 @@ describe("VC1 · el contrato de las vistas", () => {
     await waitFor(() => expect(container.querySelectorAll("[data-herramienta-fuera]").length).toBe(3));
     expect(celda(container, "planta")[0]!.querySelector("[data-herramienta-fuera]")).toBeNull();
     expect(celda(container, "3d")[0]!.querySelector("[data-herramienta-fuera]")).toBeTruthy();
+  });
+
+  it("Muros · Desarrollado sin muro elegido: el aviso va en el velo de la vista, no suelto bajo la cabecera", async () => {
+    const { container } = montar({}, <ModoMuros />);
+    const selector = await waitFor(() => {
+      const x = celda(container, "alzado")[0]?.querySelector<HTMLSelectElement>('select[aria-label="Alzado de los muros"]');
+      expect(x).toBeTruthy();
+      return x!;
+    });
+    fireEvent.change(selector, { target: { value: "desarrollado" } });
+    await waitFor(() => expect(celda(container, "alzado")[0]!.querySelector(".velo")?.textContent).toContain("Elija un muro"));
+    for (const c of celda(container, "alzado")) expect(c.querySelector(".vacio")).toBeNull();
   });
 });

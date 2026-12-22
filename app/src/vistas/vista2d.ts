@@ -377,9 +377,10 @@ export class Vista2D extends Vista {
       [x0, y0, x1, y1] = [x0 - dx, y0 - dy, x1 + dx, y1 + dy];
     }
     // En una vista baja o estrecha (el panel de abajo abierto a 1366 × 768), los márgenes para lo que
-    // flota no se comen más del 30 % del lado: mejor algo bajo un chip que un dibujo diminuto
+    // flota no se comen más del 30 % del lado: mejor algo bajo un chip que un dibujo diminuto (con la
+    // cabecera en varias líneas, el 45 % del alto: taparía medio muro)
     const m0 = this.margenes;
-    const fy = Math.min(1, (0.3 * this.rect.h) / Math.max(1, m0.arriba + m0.abajo));
+    const fy = Math.min(1, ((m0.arriba > 60 ? 0.45 : 0.3) * this.rect.h) / Math.max(1, m0.arriba + m0.abajo));
     const fx = Math.min(1, (0.3 * this.rect.w) / Math.max(1, m0.izq + m0.der));
     const m = { izq: m0.izq * fx, der: m0.der * fx, arriba: m0.arriba * fy, abajo: m0.abajo * fy };
     const w = Math.max(20, this.rect.w - m.izq - m.der);

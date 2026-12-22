@@ -116,8 +116,8 @@ function Desarrollado({ d, cargando, diagnosticos, magnitud, franja, setFranja, 
         return [f.id, m ? `${fmt(m.v, 1)} ${u} · ${m.comb} (en ${fmt(m.l, 2)} m)` : "sin demanda"];
       }
     : null;
-  if (!id) return <Vacio titulo="Elija un muro">En la planta o en la tabla, para verlo desarrollado con sus franjas.</Vacio>;
-  const aviso = proyecto.desactualizado ? <AvisoDesactualizado /> : diagnosticos ? <Aviso tono="fail">{diagnosticos.map((x) => x.mensaje).join(" ")}</Aviso> : !d && cargando ? <Aviso>{campo ? `Suavizando los campos de ${id}…` : `Cortando las franjas de ${id}…`}</Aviso> : null;
+  // Sin muro, la vista vacía con el aviso en el centro (suelto en la celda, quedaba bajo su cabecera y con el dibujo de antes)
+  const aviso = !id ? <Aviso>Elija un muro en la planta o en Propiedades para verlo desarrollado con sus franjas.</Aviso> : proyecto.desactualizado ? <AvisoDesactualizado /> : diagnosticos ? <Aviso tono="fail">{diagnosticos.map((x) => x.mensaje).join(" ")}</Aviso> : !d && cargando ? <Aviso>{campo ? `Suavizando los campos de ${id}…` : `Cortando las franjas de ${id}…`}</Aviso> : null;
   return (
     <Fuente2D
       escena={proyecto.desactualizado ? null : (d?.escena ?? null)}
@@ -125,6 +125,7 @@ function Desarrollado({ d, cargando, diagnosticos, magnitud, franja, setFranja, 
       eventos={{ clic: (p) => d && setFranja(franjaEn(d.franjas, p, dir)?.id ?? null) }}
       aviso={aviso}
       cargando={cargando}
+      sinDibujo={!id}
       sonda={sonda}
       claveSonda={JSON.stringify([id, magnitud, !!d])}
       formatoCursor={(p) => `s ${fmt(p[0], 2)} m · z ${fmt(p[1], 2)} m`}
@@ -548,7 +549,7 @@ export function ModoMuros() {
           ),
         cabeceraAlzado: () => (
           <>
-            <Segmentado etiqueta="Alzado de los muros" opciones={MODOS_ALZADO} valor={modoAlzado} onCambio={setModoAlzado} />
+            <Desplegable etiqueta="Alzado de los muros" opciones={MODOS_ALZADO} valor={modoAlzado} onCambio={setModoAlzado} />
             <Chip acento>
               {modoAlzado === "desarrollado" ? (id ? `${id} desarrollado · ` : "Muro desarrollado · ") : ""}
               {nombre} · {u}

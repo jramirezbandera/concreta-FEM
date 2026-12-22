@@ -454,11 +454,15 @@ input.sel:focus, textarea.sel:focus, .campo input:focus:not(:read-only), .campo 
 .zona-vistas > .celda { position: relative; z-index: 3; min-width: 0; min-height: 0; overflow: hidden; }
 .zona-vistas > .celda[data-activa="true"] { box-shadow: inset 0 0 0 2px var(--color-accent); }
 .celda-superficie { position: absolute; inset: 0; touch-action: none; user-select: none; }
-.celda .vista-cab { right: 216px; flex-wrap: wrap; }
-.celda:has(.leyenda-vista[data-abierta="false"]) .vista-cab { right: 140px; }
-.celda[data-tipo="3d"] .vista-cab { right: 132px; }
+/* `--resto`: lo que la leyenda (o el ViewCube) quita a la primera línea y las de debajo pueden usar */
+.celda .vista-cab { --resto: 206px; right: 216px; flex-wrap: wrap; }
+.celda:has(.leyenda-vista[data-abierta="false"]) .vista-cab { --resto: 130px; right: 140px; }
+.celda:not(:has(.leyenda-vista)) .vista-cab { --resto: 0px; right: 10px; }
+.celda[data-tipo="3d"] .vista-cab { --resto: 0px; right: 132px; }
+/* En una vista estrecha, el rótulo de lo que se dibuja acaba en puntos antes del borde */
+.celda .vista-cab > .chip[data-acento="true"] { display: block; flex-shrink: 0; line-height: 26px; max-width: calc(100% + var(--resto)); overflow: hidden; text-overflow: ellipsis; }
 .vista-barra {
-  position: absolute; right: 10px; bottom: 10px; z-index: 15; display: flex; gap: 2px; padding: 2px;
+  position: absolute; right: 10px; bottom: 10px; z-index: 15; display: flex; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - 20px); gap: 2px; padding: 2px;
   border: 1px solid var(--color-border-main); border-radius: 8px;
   background: color-mix(in srgb, var(--color-bg-primary) 94%, transparent); box-shadow: var(--shadow-sm);
 }
@@ -525,7 +529,7 @@ input.sel:focus, textarea.sel:focus, .campo input:focus:not(:read-only), .campo 
 .velo {
   position: absolute; inset: 0; z-index: 20;
   background: color-mix(in srgb, var(--color-bg-canvas) 55%, transparent);
-  display: grid; place-items: center; pointer-events: none;
+  display: grid; place-items: center; padding: 0 12px; pointer-events: none;
 }
 
 /* ── Editor (V2a): hoja de cálculo densa ─────────────────────────────────── */
