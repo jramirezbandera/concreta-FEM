@@ -336,7 +336,7 @@ Hecho en otra sesión que la de §8.4, a la vez. Pasan los criterios 5 a 14 en l
 - **CO2-4, con la sección fisurada la flecha es de 5 a 6,5 veces la elástica** en una viga de 30 × 50 con 3Ø16 (ζ = 0,86): k_inst ≈ 5,1 y k_dif ≈ 6,5 con φef = 2. La fluencia añade poco sobre la fisuración porque la sección fisurada homogeneizada con n_ef crece.
 - **CO2-5, `omitidos` chocaba** en la salida de `fem comprobar` con el de los diagnósticos (`listaDiagnosticos`): ahora, `sinListar`.
 
-**Decisiones de Claude, por confirmar por el usuario:**
+**Decisiones de Claude, confirmadas por el usuario el 2026-12-22 (`decisiones-por-confirmar.md`):**
 
 - **CO2-a, las zonas:** los cuartos de la luz junto a los apoyos y el centro. La armadura superior de un apoyo se entiende que cubre su cuarto (más decalaje y anclaje, que no se comprueban), y la corrida, el centro. La alternativa, por la envolvente con las longitudes de cada refuerzo, es de los planos de armado (A6).
 - **CO2-b, una cara, un diámetro:** es del módulo. Mezclar diámetros pide un parche para subir a Concreta.
@@ -431,7 +431,7 @@ Pasan los criterios 5 a 14 en lo de las losas; falta su parte de la app (CO6), l
 - **CO3-6, Bun y Node difieren 1,2e-5 en una demanda de franja del reticular** (el fixture se escribe con Bun y la prueba corre en Node). En las vigas, 1e-9. Por investigar: puede ser una elección discreta de las franjas (el cociente de A2-2) que cae distinto con el último bit.
 - **CO3-7, el esquema se quedó atrás** al añadir los cercos (lo cazó la prueba del proyecto): tras tocar los tipos del armado hay que pasar `bun run esquema`.
 
-**Decisiones de Claude, por confirmar por el usuario:**
+**Decisiones de Claude, confirmadas por el usuario el 2026-12-22 (`decisiones-por-confirmar.md`):**
 
 - **CO3-a, el armado de una losa:** una base por cara y dirección en toda la losa y refuerzos en rectángulos; en un reticular, además la parrilla de los ábacos y cercos por zonas. Los rectángulos van en coordenadas de la planta: si la losa se mueve o se gira en el editor, no la siguen (se avisa si un refuerzo se queda sin estaciones).
 - **CO3-b, nervio o ábaco:** una estación es de ábaco si al menos la mitad de su ancho lo es.
@@ -610,7 +610,7 @@ Hecha la parte de la app para CO1–CO4 (pilares, vigas, losas y punzonamiento).
 - **CO6-2:** tras deshacer hasta lo guardado, la app no da el proyecto por cambiado (el banco esperaba poder guardar).
 - **CO6-3:** en la vivienda con lo propuesto, una de las dos losas no cumple (en el banco, «1 cumplen y 1 no»): es lo de §8.9 (el cortante de L-CUB junto a P2, 1,003 de VRd,c), visto ahora en la app.
 
-**Decisiones de Claude, por confirmar por el usuario:**
+**Decisiones de Claude, confirmadas por el usuario el 2026-12-22 (`decisiones-por-confirmar.md`):**
 
 - **CO6-a:** los refuerzos y los cercos de nervio de las losas no se editan a mano en la ficha (son rectángulos en los ejes de su armadura): se proponen y se conservan; a mano, en el `proyecto.json`.
 - **CO6-b:** «Todo» sustituye el armado que haya en el tipo sin preguntar (es un paso de deshacer).
@@ -723,7 +723,7 @@ Lo primero de la lista de mejoras visuales que eligió el usuario tras §8.11: q
 - **CO6-9:** las filas de la ficha de una losa repetían clave (varias filas con el mismo id, una por grupo de sección) y React lo avisaba miles de veces. Corregido.
 - **CO6-10:** el refuerzo de una zona es el mismo en toda ella, el que pide su peor estación. Con zonas mayores (unidas, con anclaje) eso cuesta más acero: en L-CUB, una zona de vano de 8,1 × 11,5 m lleva un Ø25 por nervio entera. Escalonar el refuerzo dentro de una zona es lo siguiente que ahorraría acero.
 
-**Decisiones, de Claude, por confirmar por el usuario (CO6-g):** el decalaje igual al canto de la losa; el mínimo de 1 m (0,5 m en los cercos); unir hasta 1,2 veces lo que cubren (2 en los cercos); en los ábacos, el ábaco entero; cortar sin solape los que se pisan; 5 cm. **Cortar sin solape, cambiado por el usuario el 2026-12-05:** los refuerzos que alargados se pisan se unen en uno continuo (§8.40).
+**Decisiones, de Claude, confirmadas por el usuario el 2026-12-22 (`decisiones-por-confirmar.md`) (CO6-g):** el decalaje igual al canto de la losa; el mínimo de 1 m (0,5 m en los cercos); unir hasta 1,2 veces lo que cubren (2 en los cercos); en los ábacos, el ábaco entero; cortar sin solape los que se pisan; 5 cm. **Cortar sin solape, cambiado por el usuario el 2026-12-05:** los refuerzos que alargados se pisan se unen en uno continuo (§8.40).
 
 **No hecho:** partir un refuerzo en dos con el ratón; enganchar las asas a los nervios, a los ábacos o a las caras de las vigas (van a 5 cm); los solapes y las patillas.
 
@@ -780,7 +780,7 @@ En la vivienda sólo se encadenan VPG-2 y Z-CUB-S-2 (14,10 m, cuatro vanos); enc
 - **CO6-12:** en una viga plana de 30, la patilla de un Ø16 en un apoyo de 30 pide 35 cm y caben 24: se avisa (en la vivienda, una vez).
 - **CO6-13:** cuando una viga apoya en otra, su apoyo se llama como esa viga, y la barra se ancla en su ancho como en un pilar.
 
-**Decisiones, de Claude, por confirmar por el usuario (CO6-h):** el anclaje básico entero (sin reducirlo por el acero que sobra) y a 5 cm; el decalaje con cot θ = 2 (el del cortante: decidido por el usuario el 2026-12-05, §8.40); la inferior anclada entera también en los apoyos interiores (la norma pide allí 10 Ø, pero con el sismo esa cara puede traccionar); la patilla; la corrida pasante hasta 12 m; lo común que pasa sobre el apoyo; y, para encadenar, 10°, 5 cm y 0,6 m.
+**Decisiones, de Claude, confirmadas por el usuario el 2026-12-22 (`decisiones-por-confirmar.md`) (CO6-h):** el anclaje básico entero (sin reducirlo por el acero que sobra) y a 5 cm; el decalaje con cot θ = 2 (el del cortante: decidido por el usuario el 2026-12-05, §8.40); la inferior anclada entera también en los apoyos interiores (la norma pide allí 10 Ø, pero con el sismo esa cara puede traccionar); la patilla; la corrida pasante hasta 12 m; lo común que pasa sobre el apoyo; y, para encadenar, 10°, 5 cm y 0,6 m.
 
 **No hecho:** cortar las barras por la envolvente de momentos (CO6-11); los solapes de una barra de más de 12 m (se avisa); dos capas; mover una barra con el ratón; el despiece en `fem` (hoy sólo está en la app); y los planos.
 
@@ -826,7 +826,7 @@ De la primera prueba de uso de Resultados · Comprobación por el usuario (con l
 - **Las vigas ya se comprueban en tres zonas** (los cuartos de la luz junto a los apoyos y el centro, CO2-a), con `superiorInicio`, `superiorFin`, `cercosInicio` y `cercosFin`. Lo que pasa es que la propuesta no abre los cercos del centro como ahora en los pilares: por hacer (CO2-i).
 - El cuadro de pilares, el armado en el 3D y los planos.
 
-**Decisiones, de Claude, por confirmar por el usuario.**
+**Decisiones, de Claude, confirmadas por el usuario el 2026-12-22 (`decisiones-por-confirmar.md`).**
 
 - **CO1-f:** las zonas (la mayor dimensión; el solape en el pie con Ø > 14, con α6 = 1,5), el centro mínimo de 30 cm, las separaciones del centro y que la flexión del centro sólo se compruebe con cargas a lo largo del pilar (**cambiado en §8.45:** se comprueba siempre).
 - **CO6-i:** la propuesta automática al entrar (una vez por cálculo; escribe en el proyecto, deshacible). En un edificio grande tarda lo que «Toda la obra» (un minuto o más en el edificio objetivo con sismo), con el worker ocupado.
@@ -870,7 +870,7 @@ En la de 60 cm muy cargada no cumple el cortante con ninguna de las dos (la secc
 - `app/src/test/armado.test.tsx`: los datos de armado de la obra no reabren el proyecto; lo demás de la obra, sí.
 - A mano en la app, con una obra con losa de cimentación: la casilla, «Proponer» (de Ø12/150 con 1 refuerzo a Ø12/200 con 4) y el estado, que sigue en «Calculado».
 
-**Por confirmar por el usuario (CO3-k):** el suelo (0,9 ‰; con B400, 1,0 ‰) y que la opción sea de toda la obra y sólo de las losas de cimentación (no de las zapatas ni de las demás losas).
+**Confirmado por el usuario el 2026-12-22** (CO3-k): el suelo (0,9 ‰; con B400, 1,0 ‰) y que la opción sea de toda la obra y sólo de las losas de cimentación (no de las zapatas ni de las demás losas).
 
 ### 8.16 CO6: lo que pasa al proponer, las hipótesis, el punzonamiento de los pilares de borde, los nervios y las losas en 3D (2026-11-23)
 
@@ -1090,7 +1090,7 @@ De la misma prueba de uso: «¿no habría que comprobar el diagrama que queda de
 **CO2-j: el momento en la cara, no menos que 0,65 veces el de empotramiento perfecto** (la nota del mismo apartado). Fila nueva `<zona>/sup-empotramiento` («Momento minimo en la cara del apoyo»), de la armadura superior de la zona de ese apoyo: 0,65·|M emp| ≤ MRd, con el MRd de la fila de la flexión de esa cara. Si falla, `fem armar` sube esa armadura, como con cualquier otra fila.
 
 - **El momento de empotramiento perfecto** (`src/comprobaciones/demandas/empotramiento.ts`, puro) sale de la ley de momentos del vano en cada combinación, sin mirar las cargas: la isostática es la ley menos la recta de sus momentos de extremo, y los de empotramiento, los que anulan los dos giros (MA = −(4A − 2B)/L, MB = −(4B − 2A)/L, con A = ∫M₀·(1 − ξ) y B = ∫M₀·ξ; cuadratura de Gauss de 3 puntos por tramo, exacta para la ley de una carga trapecial). Vale con cualquier carga, también con lo que la losa pasa a la viga nudo a nudo y con sus pares.
-- **Decisiones, de Claude y por confirmar por el usuario:**
+- **Decisiones, de Claude, confirmadas por el usuario el 2026-12-22 (`decisiones-por-confirmar.md`):**
   - el vano, entre las caras de sus apoyos (la luz libre), que es donde se lee el momento que se compara; con la luz entre ejes saldría un (L/Ln)² más;
   - sólo en los apoyos por los que la viga continúa (otro vano del mismo pórtico al otro lado, también un voladizo). En un apoyo extremo no: el momento allí es el que da la rigidez del pilar, y el artículo 9.2.1.2 ya pide su armadura mínima. En un voladizo tampoco: su momento es el de la estática;
   - sólo con las combinaciones de ELU sin el sismo del programa (la ley de los modos combinados no es la de unas cargas); las de mayor carga vertical están entre ellas;
@@ -1262,7 +1262,7 @@ CO5 estaba hecha en el código desde el 2026-11-22 (commit `fc7719b`, «en curso
 - **Medido** (edificio de 3 × 3 pilares de 40 × 40 con viento de `validacion/co/modelosZapatas.ts`, los de borde de medianera hacia fuera y los de esquina de esquina, σadm = 200 kPa): las dos medianeras según X, de 2,90 × 2,90 × 1,00 a 2,40 × 3,30 × 1,00 (−6 % de hormigón cada una); las dos según Y y las cuatro de esquina se quedan cuadradas (la rectangular no ahorra el 1 %). Total, −1,7 % de hormigón. Con demandas escritas a mano y momentos en las dos direcciones, las medianeras −4 y −9 %; con sólo axil, la rectangular pedía más canto y gastaba un 4 % más, y se queda la cuadrada.
 - **El ahorro es pequeño** porque en una medianera sin centradora alargar B no ayuda al terreno (el área equivalente apenas crece: la excentricidad crece con B) pero sí al vuelco, que también la pide. Con una viga centradora la excentricidad se la lleva la viga y la cuadrada ya es la buena.
 - **Coste:** con linderos se hacen las dos búsquedas: de ~10–40 ms a ~60–180 ms por zapata en ese edificio. Las centradas, igual.
-- **Por confirmar por el usuario:** CO5-i (la relación 2 y el 1 % de ahorro).
+- **Confirmado por el usuario el 2026-12-22**: CO5-i (la relación 2 y el 1 % de ahorro).
 - Pruebas: `armar/zapatas.test.ts` (lo propuesto cumple y, un puesto menos en cada lado, no; la rectangular nunca gasta más que la cuadrada y ahorra al menos el 1 %; la medianera, alargada a lo largo del lindero).
 
 Las vigas centradoras y de atado como piezas que se comprueban, hechas en §8.35. El color de las zapatas en el 3D de Comprobación, las comprobaciones en el informe de `fem revisar` y las zapatas en el navegador de Modelo, hechos en §8.34.
@@ -1324,7 +1324,7 @@ El recubrimiento es el de las zapatas (`recubrimientoZapatas`). La flecha no se 
 
 **Validación:** `src/comprobaciones/vigasAtado.test.ts`: la estática de la centradora a mano (R = N/(1 − e/ℓ), ΔN = R·e/ℓ, M = ΔN·(ℓ − dCara)) a 1e-9; las zonas que se le dan al módulo; la tracción y la compresión de atado con su fórmula a 1e-9; lo propuesto cumple y un puesto menos no; la zapata con descargas nunca sale mejor que sin ellas; el edificio con viento y con sismo; el dato y su seguimiento. Pasan las 1 725 pruebas de comprobaciones, agente, editor y generales y las 359 del worker. Sin centradoras ni vigas en el proyecto, lo de las zapatas sale igual (sus pruebas y referencias, sin tocar).
 
-**Decisiones de Claude, por confirmar por el usuario:**
+**Decisiones de Claude, confirmadas por el usuario el 2026-12-22 (`decisiones-por-confirmar.md`):**
 
 - **CO5-j4:** el axil de atado es la fuerza horizontal total de la base en la combinación sísmica (no sólo la parte del sismo), del mayor de los dos pilares.
 - **CO5-j5:** la compresión de atado, sin pandeo.
@@ -1426,7 +1426,7 @@ De la prueba de uso del usuario con la vivienda: «las da de 40 cm de espesor, l
 **Hecho:**
 
 - `armar/losas.ts`: la base y la parrilla de los ábacos salen de `DIAMETROS_BASE_LOSA` (Ø10 a Ø25); los refuerzos, de `DIAMETROS_LOSA` (desde Ø8). Los cercos de ábacos y macizas, con Ø12 (`DIAMETROS_CERCOS_LOSA`); los de los nervios, sin él (un nervio de 12 cm).
-- `armar/vigas.ts`: `DIAMETROS_CERCO` con Ø12. **Los de Ø12, detrás de los de hasta Ø10** (`CERCO_HABITUAL`; en las losas, igual): con el orden por acero, un cØ12/300 empata con un cØ6/75 y, a igual acero, la tabla prefiere el más separado. En el pórtico con sismo salían cØ12/300 junto a los apoyos, que no es lo que se hace en obra. Ahora el Ø12 sólo entra si con Ø6–Ø10 a 60 mm no basta. **Decisión de Claude, por confirmar.**
+- `armar/vigas.ts`: `DIAMETROS_CERCO` con Ø12. **Los de Ø12, detrás de los de hasta Ø10** (`CERCO_HABITUAL`; en las losas, igual): con el orden por acero, un cØ12/300 empata con un cØ6/75 y, a igual acero, la tabla prefiere el más separado. En el pórtico con sismo salían cØ12/300 junto a los apoyos, que no es lo que se hace en obra. Ahora el Ø12 sólo entra si con Ø6–Ø10 a 60 mm no basta. **Decisión de Claude, confirmadas por el usuario el 2026-12-22 (`decisiones-por-confirmar.md`).**
 - **`ArmadoForjado.baseFija`:** la base (y la parrilla de los ábacos, si se da) es del usuario. `proponerLosa(…, { fija })` no la busca en las tablas y propone sólo refuerzos y cercos; la parrilla de los ábacos que no se da se propone. Con «sólo lo que falta», una losa con la base fija y sin refuerzos ni cercos también se propone (`pasosLosas`). Una base fija que no cumple una regla suya (la cuantía mínima, la separación) se conserva, y sale en `sinRefuerzo` con su motivo: un refuerzo no lo arregla.
 - **En Modelo, Propiedades del forjado** (maciza, reticular o de cimentación), el grupo «Armado base» (`ArmadoBaseForjado`, con `src/editor/baseLosa.ts`): las cuatro armaduras (Ø desde 10 y separación; en un reticular, barras por nervio y Ø), «Igual en las cuatro», la parrilla de los ábacos (opcional) y «Aplicar», un paso de deshacer con la operación `armado`. Dice si la base es del programa o del usuario, y los refuerzos y cercos que se conservan; «Que la proponga el programa» quita `baseFija` (y el armado entero si sólo había la base). `fem armar --escribir` conserva `baseFija`; la skill lo explica.
 
@@ -1798,6 +1798,41 @@ Junto a un borde de la losa, la placa se corta en él.
 - **PA-e:** la cruceta no se cuenta. Contarla pide un método que el Código no da.
 
 **Queda:** la soldadura del perfil a la placa y los anclajes que pasan el momento; la placa de la base en su zapata (sigue por la caja del perfil); la placa en el alzado y el 3D.
+
+### 8.52 D1 a D5: el armado sísmico de la NCSE-02 y la tanda de decisiones (2026-12-22)
+
+El usuario aceptó la tanda entera de `decisiones-por-confirmar.md`: las decisiones de su §2, como estaban, y los cinco cambios de su §1. El texto y las figuras de la NCSE-02, leídos en el BOE del 11-10-2002.
+
+**D1, las reglas de armado del art. 4.5** (`src/comprobaciones/sismoArmado.ts`). Las piden ac y μ del sismo del programa, no un esfuerzo. Sin él, o por debajo de sus umbrales, la comprobación de antes con los mismos números.
+
+| Pieza | Desde | Filas |
+|---|---|---|
+| Pilares | ac ≥ 0,12 g | `sismo-lado`, `sismo-barras`, `sismo-intervalo`, `sismo-cercos-diametro`, `sismo-cercos-separacion` (en dos cantos junto a cada nudo) y el cortante con VEd ×1,25 |
+| Pilares | ac ≥ 0,16 g | los límites mayores, y `sismo-cuantia-min` y `-max` (1 y 6 %) |
+| Vigas principales | ac ≥ 0,16 g | `sismo-inf-barras`, `sismo-sup-barras` (2Ø16), `sismo-inf-cuantia` (0,004·b·h) y `sismo-cercos` (≤ 10 cm en 2h desde un pilar o un muro) |
+| Pantallas | ac ≥ 0,16 g o μ ≥ 3 | `sismo/espesor`, `…/separacion`, `…/as-min`, `…/as-max` y los cercos de borde (`armado.muros.<id>.cercosBorde`, dato nuevo; sin él, pendiente) |
+
+- **Proponer** las cumple: en los pilares, la tabla lleva al menos una intermedia por cara (y más de tres si el intervalo lo pide) y los cercos de los extremos; en las vigas, la fila que falla sube su armadura; en los muros, las reglas son de la base y se añaden los cercos de borde.
+- **Principal** es el vano que llega a un pilar o a un muro por algún extremo. Las viguetas y las vigas sobre la losa de cimentación, no.
+- **Con μ ≥ 3 las vigas quedan pendientes:** sus reglas propias (descuelgue, armadura corrida según la del apoyo, cercos a h/4) no se comprueban.
+- **Un muro con empuje de tierras no se toma como pantalla de rigidización** (decisión de Claude): el espesor de h/20, con h su largo en planta (figura 4.21), pediría 90 cm a un muro de sótano de 18 m. Va sin las reglas de 4.5.5 y con el aviso `comprobacion/sismo-muro-tierras`.
+- **No se comprueba, y se avisa** (`comprobacion/sismo-nudos`): la biela de los nudos y los anclajes en ellos, los dinteles que acoplan dos pantallas y los forjados (4.5.4). Con un sismo metido a mano, `comprobacion/sismo-a-mano`: no se conoce ac. Los requisitos de 4.6.1 para el acero con μ ≥ 2 tampoco se miran.
+
+**D2, el cortante con cercos de una losa con tracción de membrana** (`resistenteCercos`): cot θ = 1 en esas estaciones, la mitad de VRd,s y 1,25 veces la biela. Cambia sólo la cubierta reticular inclinada, que sigue cumpliendo.
+
+**D3, `obra.armado.recubrimientoTierras`:** el recubrimiento de la cara de un muro que recibe un empuje, en su canto útil, su fisuración, sus capas y sus horquillas (en los dinteles, el mayor de las dos caras). Sin escribirlo, el general con el aviso `comprobacion/recubrimiento-tierras`. En la app, en Datos de la obra.
+
+**D4, los cercos del centro de las vigas:** al acabar la propuesta se prueban de menos a más acero sin tocar los de los apoyos y, si éstos son de otro diámetro, primero con el suyo.
+
+**D5, Mediona:** aviso `sismo/municipio-dos-valores` si no se escribe `ab`, y la nota en `fem emplazamiento` y en la app.
+
+**Medido** (`validacion/co/out_cambiosSismo.txt`):
+
+- En el muestrario de la app (Granada, ac = 0,235 g), los 26 tramos de pilar y los 29 vanos se proponen con las reglas y cumplen: un 40 × 40 pasa de 4Ø12 + 2Ø12 a 16Ø12 con cØ8/70 en los extremos.
+- En las referencias congeladas sólo cambian los dos modelos con sismo de CO1 y CO2 y 11 filas de cortante de LI5 (la mayor, de 0,41 a 0,82); ninguna pieza deja de cumplir. Las de viento, la vivienda, las losas, las zapatas y los muros, idénticas. Nueva: `edificio-sismo` en CO1.
+- La continuidad de los pilares (CO1-e) puede no ser posible con el sismo: 16 barras arriba y Ø25 abajo pasarían del 4 %. Se queda el armado de cada tramo.
+
+**Pruebas:** `sismoArmado.test.ts`, con los números de la norma escritos a mano.
 
 ## 9. Fuera de esta fase
 

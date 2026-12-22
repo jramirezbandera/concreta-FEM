@@ -191,6 +191,7 @@ export function gruposArmado(p: ArmadoParte): GrupoArmado[] {
       barrasMuro("horizontal.derecha", "Horizontal, cara derecha"),
       { titulo: "Pandeo", ruta: "", campos: [{ ruta: "beta", etiqueta: "β", clase: "m", opcional: true, defecto: "1" }] },
       { titulo: "Horquillas", ruta: "horquillas", opcional: true, campos: [{ ruta: "horquillas.diametro", etiqueta: "Ø", clase: "diametro" }, { ruta: "horquillas.porM2", etiqueta: "por m²", clase: "m" }] },
+      { titulo: "Cercos de borde (sismo)", ruta: "cercosBorde", opcional: true, campos: [{ ruta: "cercosBorde.diametro", etiqueta: "Ø", clase: "diametro" }, { ruta: "cercosBorde.separacion", etiqueta: "cada (mm)", clase: "mm" }] },
       ...refuerzos,
       ...dinteles,
     ];

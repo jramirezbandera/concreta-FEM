@@ -30,6 +30,7 @@ import type { DatosArmado } from "../armado.ts";
 import type { BarrasCara, CercosViga } from "../armado.ts";
 import { areaBarrasMuro, CARAS_MURO, type ArmadoDintel, type ArmadoMuro, type BarrasMuro, type CaraMuro, type DireccionMuro, type HorquillasMuro, type RefuerzoMuro } from "../armadoMuros.ts";
 import { armadoMuroObra, comprobarMuro, GRAN_CANTO, HORQUILLAS_M2, motivoHorquillas, type ComprobacionMuro } from "../comprobar/muros.ts";
+import { cercosBordeMaximos } from "../sismoArmado.ts";
 import type { DemandasMuro, EstacionMuro, FranjaDemandasMuro } from "../demandas/muros.ts";
 
 /** Las parrillas base, de menos a más acero por metro (desempate: la de más separación). */
@@ -59,6 +60,12 @@ export function horquillasPara(a: Pick<ArmadoMuro, "vertical" | "refuerzos">): H
   const dv = Math.max(...CARAS_MURO.map((c) => a.vertical[c].diametro), ...(a.refuerzos ?? []).filter((r) => r.direccion === "vertical").map((r) => r.barras.diametro));
   const diametro = [6, 8, 10, 12].find((x) => x >= Math.max(6, dv / 4)) ?? 12;
   return { diametro, porM2: HORQUILLAS_M2 };
+}
+
+/** D1: los cercos de borde que se proponen: los de la figura 4.21, a un múltiplo de 1 cm. */
+export function bordePara(a: Pick<ArmadoMuro, "vertical">, t: number): { diametro: number; separacion: number } {
+  const e = cercosBordeMaximos(t, Math.min(...CARAS_MURO.map((c) => a.vertical[c].diametro)));
+  return { diametro: e.diametro, separacion: Math.max(50, Math.floor(e.separacion / 10 + 1e-9) * 10) };
 }
 
 const FILA_ESTACION = /\/(flexion|pandeo|cortante|fisuracion)$/;
@@ -216,7 +223,11 @@ export function proponerMuro(d: DemandasMuro, datos?: DatosArmado, previo?: Pick
   const sinAtar: ArmadoMuro = { ...a, ...(unidos.length ? { refuerzos: unidos } : {}), ...(Object.keys(dinteles).length ? { dinteles } : {}) };
   // 4. R5 (F29): las horquillas, si las parrillas las piden (§9.6.4(2)): 4 por m², con el Ø de un
   // cerco de pilar para la mayor vertical (§9.5.3(1): ≥ máx(6, Ø/4))
-  const propuesto: ArmadoMuro = motivoHorquillas(obra(sinAtar)) ? { ...sinAtar, horquillas: horquillasPara(sinAtar) } : sinAtar;
+  const propuesto: ArmadoMuro = {
+    ...sinAtar,
+    ...(motivoHorquillas(obra(sinAtar), d.tierras) ? { horquillas: horquillasPara(sinAtar) } : {}),
+    ...(d.sismo && d.machones.length ? { cercosBorde: bordePara(sinAtar, 1000 * t) } : {}),
+  };
   return { armado: propuesto, comprobacion: comprobarMuro(d, obra(propuesto)), probados, sinRefuerzo, ...(motivo ? { motivo } : {}) };
 }
 

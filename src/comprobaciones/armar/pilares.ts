@@ -20,6 +20,7 @@ import { areaDe, armadoPilar, barrasDe, cercosExtremos, type ArmadoTramoPilar, t
 import { zonasCercosPilar } from "../dibujoArmado.ts";
 import { solapesPilar } from "../solapes.ts";
 import { comprobarTramo, fallaCortanteCentro, type ComprobacionTramo, type Extremo } from "../comprobar/pilares.ts";
+import { enPilares, exigenciasPilar, zonaSismoPilar, type ReglasSismo } from "../sismoArmado.ts";
 import { geometriaPilar } from "../comprobar/entradaPilar.ts";
 import type { Demanda, DemandasTramo } from "../demandas/pilares.ts";
 
@@ -27,12 +28,15 @@ export { ALFA_SOLAPE, solapesPilar } from "../solapes.ts";
 
 export const DIAMETROS_PILAR = [12, 16, 20, 25] as const;
 export const INTERMEDIAS_MAXIMO = 3;
+/** D1: con las reglas del sismo, el intervalo entre barras puede pedir más intermedias en un pilar grande. */
+export const INTERMEDIAS_SISMO = 7;
 export const BARRAS_ANILLO = [6, 8, 10, 12, 14, 16] as const;
 
 /** Los cercos de la tabla para barras de Ø en una sección de dimensión menor `lado` (mm). */
-export function cercosDe(diametro: number, lado: number): Cercos {
-  const separacion = Math.max(50, Math.floor((0.6 * Math.min(15 * diametro, lado, 300)) / 10) * 10);
-  return { diametro: diametro >= 25 ? 8 : 6, separacion };
+export function cercosDe(diametro: number, lado: number, sismo?: ReglasSismo): Cercos {
+  const e = enPilares(sismo) ? exigenciasPilar(sismo, lado, diametro).cercos : null;
+  const separacion = Math.max(50, Math.floor(Math.min(0.6 * Math.min(15 * diametro, lado, 300), e?.separacion ?? Infinity) / 10) * 10);
+  return { diametro: Math.max(diametro >= 25 ? 8 : 6, e?.diametro ?? 0), separacion };
 }
 
 /** Los cercos que se prueban, en orden, cuando sólo falla el cortante. */
@@ -47,15 +51,19 @@ function cercosMasFuertes(c: Cercos): Cercos[] {
 }
 
 /** La tabla de un tramo, de menos a más acero (y, a igual área, menos barras). Dimensiones en mm. */
-export function tablaPilares(forma: "rectangular" | "circular", b: number, h: number): ArmadoTramoPilar[] {
+export function tablaPilares(forma: "rectangular" | "circular", b: number, h: number, sismo?: ReglasSismo): ArmadoTramoPilar[] {
   const tabla: ArmadoTramoPilar[] = [];
   const lado = Math.min(b, h);
   for (const d of DIAMETROS_PILAR) {
-    const cercos = cercosDe(d, lado);
+    const cercos = cercosDe(d, lado, sismo);
+    // D1: al menos una intermedia por cara y, en un pilar grande, las que pide el intervalo
+    const [desde, maxB, maxH] = enPilares(sismo)
+      ? ([1, ...[b, h].map((x) => Math.min(INTERMEDIAS_SISMO, Math.max(INTERMEDIAS_MAXIMO, Math.ceil(x / exigenciasPilar(sismo, lado, d).intervalo) - 1)))] as [number, number, number])
+      : [0, INTERMEDIAS_MAXIMO, INTERMEDIAS_MAXIMO];
     if (forma === "circular") for (const n of BARRAS_ANILLO) tabla.push({ anillo: { n, diametro: d }, cercos });
     else
-      for (let nb = 0; nb <= INTERMEDIAS_MAXIMO; nb++)
-        for (let nh = 0; nh <= INTERMEDIAS_MAXIMO; nh++) tabla.push({ esquinas: d, caraB: { n: nb, diametro: d }, caraH: { n: nh, diametro: d }, cercos });
+      for (let nb = desde; nb <= maxB; nb++)
+        for (let nh = desde; nh <= maxH; nh++) tabla.push({ esquinas: d, caraB: { n: nb, diametro: d }, caraH: { n: nh, diametro: d }, cercos });
   }
   const orden = (t: ArmadoTramoPilar) => [areaDe(t), barrasDe(t), t.caraH?.n ?? 0] as const;
   return tabla
@@ -84,7 +92,7 @@ export function proponerTramo(t: DemandasTramo, datos?: DatosArmado, betaUno = t
   const geo = geometriaPilar(t);
   if ("motivo" in geo) return { armado: null, comprobacion: null, posicion: -1, probados: 0, motivo: geo.motivo };
   if (t.base.demandas.length + t.cabeza.demandas.length === 0) return { armado: null, comprobacion: null, posicion: -1, probados: 0, motivo: "el tramo no tiene demandas: sin combinaciones de ELU no hay comprobación" };
-  const tabla = tablaPilares(geo.sectionType, geo.b, geo.h);
+  const tabla = tablaPilares(geo.sectionType, geo.b, geo.h, t.sismo);
   let probados = 0;
   let ultima: ComprobacionTramo | null = null;
   // La demanda con la que falló el anterior, primero y sola: casi siempre tumba también al siguiente
@@ -165,7 +173,7 @@ export function aflojarCentro(t: DemandasTramo, a: ArmadoTramoPilar, datos?: Dat
   if ("motivo" in geo || a.cercosPie || a.cercosCabeza || t.material.tipo !== "hormigon") return null;
   const seccion = geo.sectionType === "circular" ? { D: geo.D! } : { b: geo.b, h: geo.h };
   const diametros = a.anillo ? [a.anillo.diametro] : [a.esquinas ?? 0, ...(a.caraB?.n ? [a.caraB.diametro] : []), ...(a.caraH?.n ? [a.caraH.diametro] : [])];
-  const z = zonasCercosPilar(seccion, t.longitudLibre, Math.max(...diametros), solapesPilar(t.material.fck, datos));
+  const z = zonasCercosPilar(seccion, t.longitudLibre, Math.max(...diametros), solapesPilar(t.material.fck, datos), zonaSismoPilar(t.sismo, seccion as { b: number; h: number } | { D: number }));
   if (!z.centro) return null;
   const lado = geo.sectionType === "circular" ? geo.D! : Math.min(geo.b, geo.h);
   const maxima = Math.min(15 * Math.min(...diametros), lado, 300);
@@ -188,7 +196,7 @@ export function aflojarCentro(t: DemandasTramo, a: ArmadoTramoPilar, datos?: Dat
 export function subirTramo(t: DemandasTramo, actual: ArmadoTramoPilar, minimo: ArmadoTramoPilar, datos?: DatosArmado, betaUno = true): { armado: ArmadoTramoPilar; comprobacion: ComprobacionTramo; posicion: number } | null {
   const geo = geometriaPilar(t);
   if ("motivo" in geo) return null;
-  const tabla = tablaPilares(geo.sectionType, geo.b, geo.h);
+  const tabla = tablaPilares(geo.sectionType, geo.b, geo.h, t.sismo);
   if (domina(actual, minimo)) return null;
   const [cm, ca] = [cercosExtremos(minimo), cercosExtremos(actual)];
   const cercos = (x: Cercos): Cercos => ({ diametro: Math.max(x.diametro, cm.diametro, ca.diametro), separacion: Math.min(x.separacion, cm.separacion, ca.separacion) });

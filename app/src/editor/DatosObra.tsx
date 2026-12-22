@@ -87,6 +87,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
     const t = p.obra?.terreno ?? {};
     return Object.fromEntries(CAMPOS_TERRENO.map((c) => [c.k, textoNumero(t[c.k])])) as Record<keyof DatosTerreno, string>;
   });
+  const [recTierras, setRecTierras] = useState(textoNumero(p.obra?.armado?.recubrimientoTierras));
   const [recZapatas, setRecZapatas] = useState(textoNumero(p.obra?.armado?.recubrimientoZapatas));
   const [rigidas, setRigidas] = useState(p.obra?.armado?.zapatasRigidas ?? DATOS_ARMADO.zapatasRigidas);
   // ZT: las zapatas y las vigas de cimentación en el cálculo, con su balasto (va en `armado`)
@@ -146,6 +147,10 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
     const arm = { ...p.obra?.armado };
     if (rz !== undefined) arm.recubrimientoZapatas = rz;
     else delete arm.recubrimientoZapatas;
+    const rt = leerNumero(recTierras);
+    if (rt !== undefined && !Number.isFinite(rt)) return { error: `Recubrimiento de los muros contra el terreno: «${recTierras}» no es un número.` };
+    if (rt !== undefined) arm.recubrimientoTierras = rt;
+    else delete arm.recubrimientoTierras;
     // Por defecto, rígidas: sólo se escribe el «no»
     if (!rigidas) arm.zapatasRigidas = false;
     else delete arm.zapatasRigidas;
@@ -359,6 +364,13 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
           <Etiqueta htmlFor="o-rec-zap">Recubrimiento de las zapatas</Etiqueta>
           <span className="flex items-center gap-2">
             <input id="o-rec-zap" className="sel w-28 text-right tabular-nums" inputMode="decimal" value={recZapatas} placeholder={textoNumero(DATOS_ARMADO.recubrimientoZapatas)} onChange={(x) => setRecZapatas(x.target.value)} />
+            <span className="text-text-secondary">mm</span>
+          </span>
+          <Etiqueta htmlFor="o-rec-tie" ayuda="El de la cara de un muro que recibe el empuje del terreno. Sin escribirlo, el de las demás, con un aviso en Comprobación.">
+            Recubrimiento de los muros contra el terreno
+          </Etiqueta>
+          <span className="flex items-center gap-2">
+            <input id="o-rec-tie" className="sel w-28 text-right tabular-nums" inputMode="decimal" value={recTierras} placeholder="el general" onChange={(x) => setRecTierras(x.target.value)} />
             <span className="text-text-secondary">mm</span>
           </span>
           <Etiqueta htmlFor="o-zap-rig" ayuda="Al proponer una zapata, el canto llega como poco a la mitad de su mayor vuelo (vuelo ≤ 2h): trabaja como sólido rígido y se arma por bielas y tirantes. Sin marcar, el canto más pequeño que cumple, aunque sea flexible. Las medidas que se escriben a mano no se tocan.">

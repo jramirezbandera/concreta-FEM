@@ -16,6 +16,7 @@ import { demandasViga, type DemandasVano, type DemandasViga, type ZonaViga } fro
 import { vuelcoVano } from "./demandas/vigasAcero.ts";
 import { esAcero, perfilAcero, type DatosAceroProyecto } from "./acero/perfil.ts";
 import { agotar, type Paso } from "./pasos.ts";
+import { avisosSismo } from "./sismoArmado.ts";
 import { porticosDe, type VanoPortico } from "./porticos.ts";
 
 /** El armado de las vigas del proyecto: por viga, el de cada vano en su orden (null, el que no lo tiene). */
@@ -267,6 +268,7 @@ export function* pasosVigas(q: Consultas, armado: ArmadoVigas | undefined, datos
       severidad: "aviso",
       mensaje: `Las vigas se comprueban con ${porDefecto.join(" y ")}, por defecto: confírmalo o escríbelo en obra.armado (exposicion: XC1 en interiores secos, con 0,4 mm; flechaActiva: 500 con tabiques frágiles, 300 sin tabiquería).`,
     });
+  if (resumen.vanos > (resumen.acero ?? 0)) diagnosticos.push(...avisosSismo(q));
   if (resumen.sinArmado && !op.proponer)
     diagnosticos.push({ codigo: "comprobacion/sin-armado", severidad: "aviso", mensaje: `${resumen.sinArmado} de ${resumen.vanos} vanos de viga no tienen armado en el proyecto (armado.vigas) y no se dan por comprobados; «fem armar» propone uno.` });
   return { valido: true, valor: { vigas, resumen }, diagnosticos };

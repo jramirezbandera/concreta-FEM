@@ -25,6 +25,7 @@ import { betaUnoNoVale, motivoBeta } from "../../compilador/segundoOrden.ts";
 import type { Material, Seccion } from "../../compilador/fisico.ts";
 import type { Situacion } from "../../combinaciones/generador.ts";
 import type { Diagnostico } from "../../motor/diagnosticos.ts";
+import { enPilares, reglasSismo, type ReglasSismo } from "../sismoArmado.ts";
 
 /** Las situaciones de las comprobaciones resistentes (las que no hay, sin combinaciones). */
 export const SITUACIONES_ELU: readonly Situacion[] = ["ELU-PT", "ELU-ACC", "ELU-SIS"];
@@ -74,6 +75,8 @@ export interface DemandasTramo {
   sinSismo?: true;
   /** A4-5: bajo un forjado inclinado unido a un diafragma, el sismo le llega aproximado. */
   sismoAproximado?: true;
+  /** D1: con el sismo del programa, las reglas de armado de la NCSE-02 que le tocan (`../sismoArmado.ts`). */
+  sismo?: ReglasSismo;
 }
 
 export interface DemandasPilar {
@@ -146,10 +149,11 @@ function calcularDemandasPilar(q: Consultas, id: string, situaciones: readonly S
     });
     return { s, demandas };
   };
+  const reglas = reglasSismo(q);
   const tramos: DemandasTramo[] = [];
   for (const t of tr.valor) {
     const seccion = q.fisico.secciones.find((x) => x.id === t.seccion);
-    const marcas = { ...(t.sinSismo ? { sinSismo: true as const } : {}), ...(t.sismoAproximado ? { sismoAproximado: true as const } : {}) };
+    const marcas = { ...(t.sinSismo ? { sinSismo: true as const } : {}), ...(t.sismoAproximado ? { sismoAproximado: true as const } : {}), ...(enPilares(reglas) ? { sismo: reglas } : {}) };
     const material = seccion && q.fisico.materiales.find((m) => m.id === seccion.material);
     if (!seccion || !material) return { valido: false, diagnosticos: [{ codigo: "comprobacion/sin-seccion", severidad: "error", mensaje: `El tramo de ${id} en ${t.planta} no tiene la sección ${t.seccion} o su material.`, ids: [id] }] };
     tramos.push({

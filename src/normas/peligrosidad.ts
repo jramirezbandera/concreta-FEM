@@ -82,7 +82,17 @@ export interface Municipio {
   K: number;
   /** null cuando `ab` y `K` salen tal cual de la capa del IGN. */
   procedencia: Procedencia | null;
+  /** D5: lo que el ingeniero tiene que decidir sobre el valor de la tabla. */
+  nota?: string;
 }
+
+/**
+ * D5 (VS4-3): municipios a los que el Anejo 1 da dos valores. Mediona sale en él con 0,04 g y también
+ * por su capital, Sant Joan de Mediona, con 0,05 g; la tabla (la capa del IGN) tiene 0,04.
+ */
+const NOTAS: Readonly<Record<string, string>> = {
+  "08122": "El Anejo 1 de la NCSE-02 da dos valores a este término municipal: 0,04 g a Mediona y 0,05 g a Sant Joan de Mediona, su capital. La tabla lleva 0,04 g; si la obra está en Sant Joan de Mediona, o para quedar del lado de la seguridad, escriba ab = 0,05 en el sismo.",
+};
 
 /** Cuántos municipios tiene la tabla. */
 export const NUMERO_DE_MUNICIPIOS: number = TABLA.ine.length;
@@ -132,7 +142,7 @@ export function plegarConsulta(s: string): string {
 
 function fila(i: number): Municipio {
   const ine = TABLA.ine[i]!;
-  return { ine, nombre: TABLA.nombre[i]!, provincia: provinciaDe(ine), ab: TABLA.abValores[TABLA.ab[i]!]!, K: TABLA.kValores[TABLA.k[i]!]!, procedencia: TABLA.procedencia[ine] ?? null };
+  return { ine, nombre: TABLA.nombre[i]!, provincia: provinciaDe(ine), ab: TABLA.abValores[TABLA.ab[i]!]!, K: TABLA.kValores[TABLA.k[i]!]!, procedencia: TABLA.procedencia[ine] ?? null, ...(NOTAS[ine] ? { nota: NOTAS[ine] } : {}) };
 }
 
 /**

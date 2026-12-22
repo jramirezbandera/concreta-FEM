@@ -282,7 +282,7 @@ const rutaGrupo = (g: GrupoArmado) => g.ruta || g.campos[0]!.ruta;
 function Croquis({ ficha, armado, activo, grande, esfuerzos }: { ficha: FichaComprobacion; armado: Record<string, unknown> | undefined; activo: string | null; grande?: boolean; esfuerzos?: DatosEsfuerzosArmado | null }) {
   const g = ficha.geometria;
   const rec = ficha.recubrimiento;
-  if (g.tipo === "pilares") return <CroquisPilar seccion={g.seccion} armado={armado} recubrimiento={rec} activo={activo} libre={g.libre} solapes={g.solapes} esfuerzos={esfuerzos} {...(grande ? { grande } : {})} />;
+  if (g.tipo === "pilares") return <CroquisPilar seccion={g.seccion} armado={armado} recubrimiento={rec} activo={activo} libre={g.libre} solapes={g.solapes} zonaSismo={g.zonaSismo} esfuerzos={esfuerzos} {...(grande ? { grande } : {})} />;
   if (g.tipo === "vigas") return <CroquisViga g={g} armado={armado} recubrimiento={rec} activo={activo} {...(grande ? { grande } : {})} />;
   if (g.tipo === "losas") return <CroquisLosa g={g} armado={armado} recubrimiento={rec} activo={activo} />;
   if (g.tipo === "zapatas") return <CroquisZapata g={g} armado={armado} recubrimiento={rec} activo={activo} />;

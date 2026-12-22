@@ -229,6 +229,7 @@ export function CroquisPilar({
   grande,
   libre,
   solapes,
+  zonaSismo,
   esfuerzos,
 }: {
   seccion: { b: number; h: number } | { D: number } | undefined;
@@ -238,10 +239,12 @@ export function CroquisPilar({
   grande?: boolean;
   libre?: number | undefined;
   solapes?: Readonly<Record<number, number>> | undefined;
+  /** D1: el largo mínimo de las zonas extremas de cercos que pide el sismo, m. */
+  zonaSismo?: number | undefined;
   esfuerzos?: DatosEsfuerzosArmado | null | undefined;
 }) {
   const [WS, H] = grande ? [340, 310] : [300, 210];
-  const al = seccion && libre !== undefined && libre > 0 ? alzadoPilar(seccion, libre, armado, solapes) : null;
+  const al = seccion && libre !== undefined && libre > 0 ? alzadoPilar(seccion, libre, armado, solapes, zonaSismo) : null;
   const curvas = al && esfuerzos ? ESFUERZOS_PILAR.flatMap((e) => (esfuerzos.esfuerzos[e.id]?.length ? [{ ...e, tramos: esfuerzos.esfuerzos[e.id]! }] : [])) : [];
   const [WA, WE] = [al ? 236 : 0, 116];
   const W = WS + WA + curvas.length * WE;

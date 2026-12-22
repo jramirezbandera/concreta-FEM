@@ -8,6 +8,7 @@ import type { ModeloFisico, Vec2 } from "../compilador/fisico.ts";
 import { DATOS_ARMADO, DIAMETROS, type DatosArmado } from "../comprobaciones/armado.ts";
 import { vuelosDeTramo, type ZapataCorrida } from "../comprobaciones/armadoCorridas.ts";
 import { getFyd } from "../comprobaciones/concreta/data/materials.ts";
+import { carasTierras } from "../comprobaciones/demandas/muros.ts";
 import { computeAnchorage, fctmAdherencia } from "../comprobaciones/concreta/lib/calculations/rcSlabs.ts";
 import type { BaseDespieceCorrida, DatosDespieceCorrida, DatosDespieceMuro, GeometriaDespieceMuro } from "../comprobaciones/despieceMuros.ts";
 import { contactosMuros, type ContactoMuros, type ExtremoMuro } from "../comprobaciones/juntasMuros.ts";
@@ -96,6 +97,9 @@ export function datosDespieceMuro(f: ModeloFisico, muro: string, corridas: Reado
   }
   const z = corridas?.[muro];
   const zapata = z?.h !== undefined && muroCimentado(f, w) && !z.comun ? { h: z.h, recubrimiento: (d?.recubrimientoZapatas ?? DATOS_ARMADO.recubrimientoZapatas) / 1000 } : z?.comun && z.h !== undefined ? { h: z.h, recubrimiento: (d?.recubrimientoZapatas ?? DATOS_ARMADO.recubrimientoZapatas) / 1000 } : null;
+  const recubrimiento = d?.recubrimiento ?? DATOS_ARMADO.recubrimiento;
+  const tierras = carasTierras(f, muro).length;
+  const caras = tierras * (d?.recubrimientoTierras ?? recubrimiento) + (2 - tierras) * recubrimiento;
   const fyd = getFyd(d?.fyk ?? DATOS_ARMADO.fyk);
   const fctm = fctmAdherencia(fckDe(f, w.material));
   const anclajes: Record<number, [number, number]> = {};
@@ -113,7 +117,7 @@ export function datosDespieceMuro(f: ModeloFisico, muro: string, corridas: Reado
       extremos,
       zapata,
     },
-    datos: { recubrimiento: d?.recubrimiento ?? DATOS_ARMADO.recubrimiento, anclajes },
+    datos: { recubrimiento, ...(caras !== 2 * recubrimiento ? { recubrimientoCaras: caras } : {}), anclajes },
   };
 }
 

@@ -267,6 +267,13 @@ function cortantesPorCara(res: ForjadosResult, g: Pick<Grupo, "seccion" | "estac
   return (["inferior", "superior"] as const).flatMap((c) => (r.has(c) ? [r.get(c)!] : []));
 }
 
+/**
+ * D2: el cortante con cercos de una estación con tracción de membrana va con cot θ = 1 (bielas a 45°):
+ * la tracción baja la inclinación con la que se fisura la losa y el cot θ = 2 del módulo no vale. La
+ * mitad de cercos y, en la biela, 1,25 veces la del módulo (cot θ + tan θ, de 2,5 a 2).
+ */
+export const resistenteCercos = (res: Pick<ForjadosResult, "VRd" | "VRds" | "VRdmax">, e: Pick<EstacionLosa, "axil">): number => ((e.axil?.traccion ?? 0) > TRACCION_NULA ? Math.min(res.VRds / 2, 1.25 * res.VRdmax) : res.VRd);
+
 /** La sección de un grupo de estaciones: su clase, los refuerzos que las cubren en cada cara y sus cercos (−1, sin ellos). */
 interface Grupo {
   seccion: SeccionLosa;
@@ -618,10 +625,17 @@ export function comprobarLosa(d: DemandasLosa, a: ArmadoLosa, op: OpcionesCompro
         }
       }
       if (x.conCortante) {
-        for (const f of res.shearChecks) {
+        // D2: con cercos, la estación con tracción de membrana de mayor cortante, si manda
+        const traccionada = g.cercos < 0 ? undefined : g.estaciones.reduce<EstacionLosa | undefined>((m, e) => (e.cortante !== null && (e.axil?.traccion ?? 0) > TRACCION_NULA && (!m || e.cortante * e.ancho > m.cortante! * m.ancho) ? e : m), undefined);
+        for (const f0 of res.shearChecks) {
           // Sin cercos, el cortante va por la cara traccionada (CO3-l), abajo
-          if (f.id === "shear" && g.cercos < 0) continue;
-          const de = x.de.cortante;
+          if (f0.id === "shear" && g.cercos < 0) continue;
+          let [f, de] = [f0, x.de.cortante];
+          if (f0.id === "shear" && traccionada) {
+            const v = traccionada.cortante! * traccionada.ancho;
+            const f1 = makeCheckQty("shear", `Cortante VEd ≤ VRd (con cercos, cot θ = 1 por la tracción de membrana, ${traccionada.axil!.traccion.toFixed(1)} kN/m)`, v, resistenteCercos(res, traccionada), "force", "CE Anejo 19 §6.2.3");
+            if (f1.utilization >= f0.utilization) [f, de] = [f1, traccionada];
+          }
           filas.push({
             id: `${eje}/${f.id}`,
             direccion: k,
@@ -762,7 +776,7 @@ export function estacionesSinCortante(d: DemandasLosa, a: ArmadoLosa, k: 1 | 2, 
     if (!res.valid) continue;
     if (g.cercos < 0) {
       for (const v of cortantesPorCara(res, g, d)) if (v.VEd >= v.VRdc) for (const e of v.estaciones) if (e.cortante! * e.ancho >= v.resistente(e)) r.push(e);
-    } else if (res.shearChecks.some((f) => f.id === "shear" && f.status === "fail")) for (const e of g.estaciones) if (e.cortante !== null && e.cortante * e.ancho >= res.VRd) r.push(e);
+    } else for (const e of g.estaciones) if (e.cortante !== null && e.cortante * e.ancho > 0 && e.cortante * e.ancho >= resistenteCercos(res, e)) r.push(e);
   }
   return r;
 }

@@ -71,7 +71,7 @@ Las nocionales son ahora hipótesis horizontales (`esHipotesisHorizontal`): en c
 - **App:** los casos, en el selector de Cargas, en el grupo del programa (sin cargas dibujadas: son θ·P en cada nudo); en la ficha «Viento y sismo», pestaña «Segundo orden», la casilla de la imperfección, su inclinación por su denominador (1/…) y lo que sale en el modelo.
 - **Lo que rompe a quien use la librería:** un vector de factores escrito a mano lleva un factor por caso lógico, y ahora hay más casos. Las expresiones por id (`1.35*G + 1.5*Q`) no cambian.
 
-## 5. Decisiones (de Claude, por confirmar)
+## 5. Decisiones (de Claude, confirmadas por el usuario el 2026-12-22 (`decisiones-por-confirmar.md`))
 
 - **IG-a, nudo a nudo.** La fuerza va donde entra la carga (θ·P en cada nudo con carga vertical), no en el nudo de cada pilar con el salto de su axil. Las dos dan la misma fuerza por planta; ésta no necesita los resultados del caso de origen y es la que ya usa el P·δ del segundo orden. En un forjado sin diafragma rígido reparte la fuerza por la losa como su carga.
 - **IG-b, θ.** Una sola para todo el edificio y las dos direcciones; l de la cimentación a la cabeza del tramo más alto; m de la planta con menos pilares y muros (α_m sale mayor que con la media o con la planta baja: del lado seguro; con 4 pilares en vez de 80, un 11 % más). Se puede escribir otra.

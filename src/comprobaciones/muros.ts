@@ -7,12 +7,13 @@
  */
 import type { Consultas, Respuesta } from "../compilador/consultas.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
-import type { DatosArmado } from "./armado.ts";
+import { DATOS_ARMADO, type DatosArmado } from "./armado.ts";
 import { textoArmadoMuro, type ArmadoMuro, type CaraMuro, type DireccionMuro } from "./armadoMuros.ts";
 import { proponerMuro } from "./armar/muros.ts";
 import { armadoMuroObra, comprobarMuro, type ComprobacionMuro, type FilaMuro } from "./comprobar/muros.ts";
-import { demandasMuro } from "./demandas/muros.ts";
+import { carasTierras, demandasMuro } from "./demandas/muros.ts";
 import { agotar, type Paso } from "./pasos.ts";
+import { avisosSismo, enPantallas, reglasSismo } from "./sismoArmado.ts";
 
 /** El armado de los muros del proyecto, por su id. */
 export type ArmadoMuros = Record<string, ArmadoMuro>;
@@ -161,6 +162,12 @@ export function* pasosMuros(q: Consultas, armado: ArmadoMuros | undefined, datos
       ...extra,
     });
   }
+  if (muros.length) diagnosticos.push(...avisosSismo(q));
+  const conTierras = ids.filter((id) => carasTierras(q.fisico, id).length);
+  if (conTierras.length && enPantallas(reglasSismo(q)))
+    diagnosticos.push({ codigo: "comprobacion/sismo-muro-tierras", severidad: "aviso", mensaje: `${conTierras.length === 1 ? "El muro" : "Los muros"} ${conTierras.join(", ")} ${conTierras.length === 1 ? "contiene" : "contienen"} tierras: se ${conTierras.length === 1 ? "toma como muro de sótano y no como pantalla" : "toman como muros de sótano y no como pantallas"} de rigidización, así que las reglas de la NCSE-02 para las pantallas (art. 4.5.5: espesor, mallas a 15 cm y cercos de borde) no se comprueban. Si además rigidiza el edificio frente al sismo, compruébelas aparte.`, ids: conTierras });
+  if (datos?.recubrimientoTierras === undefined && conTierras.length)
+    diagnosticos.push({ codigo: "comprobacion/recubrimiento-tierras", severidad: "aviso", mensaje: `${conTierras.length === 1 ? "El muro" : "Los muros"} ${conTierras.join(", ")} ${conTierras.length === 1 ? "tiene" : "tienen"} una cara contra el terreno y la obra no da su recubrimiento: va con el de las demás, ${datos?.recubrimiento ?? DATOS_ARMADO.recubrimiento} mm. Escríbalo en los datos de la obra (recubrimientoTierras), según la clase de exposición y si se hormigona contra el terreno.`, ids: conTierras });
   if (ids.length) yield { fase, hecho: ids.length, total: ids.length, pieza: ids.at(-1)! };
   return { valido: true, valor: { muros, resumen }, diagnosticos };
 }

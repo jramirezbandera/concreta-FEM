@@ -48,6 +48,7 @@ import type { Demanda, DemandasPilar, DemandasTramo } from "../demandas/pilares.
 import { zonasCercosPilar, type ZonasCercosPilar } from "../dibujoArmado.ts";
 import { solapesPilar } from "../solapes.ts";
 import { entradaPilar, geometriaPilar, ND_MINIMO, type EntradaPilar, type GeometriaPilar } from "./entradaPilar.ts";
+import { filasSismoCercosPilar, filasSismoPilar, MAYORACION_CORTANTE, zonaSismoPilar } from "../sismoArmado.ts";
 import { combinaCortantes, filasTorsorPilar, TORSOR_NULO, type CortantePilar } from "./torsionPilar.ts";
 
 export type { ArmadoPilar, BarrasCara } from "../armado.ts";
@@ -386,10 +387,13 @@ function filaTorsionLongitudinal(geo: GeometriaPilar, a: ArmadoPilar, env: () =>
 }
 
 /** El cortante de una demanda y, si lo hay, su torsor: `traccion`, la longitudinal que pide (kN); `sinPared`, no se puede comprobar. */
-function filasCortanteTorsor(geo: GeometriaPilar, a: ArmadoPilar, esfuerzos: readonly number[]): { filas: CheckRow[]; traccion: number; sinPared: boolean } {
-  const [N, Vy, Vz, T] = esfuerzos as [number, number, number, number];
+function filasCortanteTorsor(geo: GeometriaPilar, a: ArmadoPilar, esfuerzos: readonly number[], mayora = 1): { filas: CheckRow[]; traccion: number; sinPared: boolean } {
+  const [N, , , T] = esfuerzos as [number, number, number, number];
+  // D1: con el sismo, el cortante que hay que resistir es un 25 % mayor (NCSE-02, art. 4.5.3.1)
+  const [Vy, Vz] = [mayora * esfuerzos[1]!, mayora * esfuerzos[2]!];
   const partes: CortantePilar[] = [];
   const filas = geo.sectionType === "rectangular" ? filasCortante(geo, a, N, Vy, Vz, partes) : filasCortanteCircular(geo, a, N, Vy, Vz, partes);
+  if (mayora !== 1) for (const f of filas) f.description += ` (VEd ×${dec(mayora, 2)}, NCSE-02 art. 4.5.3.1)`;
   if (!(Math.abs(T) > TORSOR_NULO)) return { filas, traccion: 0, sinPared: false };
   const t = filasTorsorPilar(geo, a, T, N, partes);
   return t ? { filas: [...filas, ...t.filas], traccion: t.traccion, sinPared: false } : { filas, traccion: 0, sinPared: true };
@@ -399,10 +403,14 @@ function filasCortanteTorsor(geo: GeometriaPilar, a: ArmadoPilar, esfuerzos: rea
 const conZonaDensa = (filas: CheckRow[]): CheckRow[] => filas.map((f) => (f.id === "stirrup-densification" && f.status === "warn" ? { ...f, status: "fail" as const } : f));
 const deCercos = (f: CheckRow) => f.id === "stirrup-diam" || f.id === "stirrup-spacing" || f.id === "stirrup-densification";
 
+const medidasPilar = (geo: GeometriaPilar): { b: number; h: number } | { D: number } => (geo.sectionType === "circular" ? { D: geo.D! } : { b: geo.b, h: geo.h });
+/** D1: por cuánto va el cortante de un tramo. */
+const mayoracion = (t: DemandasTramo) => (t.sismo ? MAYORACION_CORTANTE : 1);
+
 /** F22: la sección (pie, centro o cabeza) en que cae cada estación interior de un tramo con ese armado. */
 function zonasDe(t: DemandasTramo, geo: GeometriaPilar, a: ArmadoPilar): ZonasCercosPilar {
   const diametros = a.anillo ? [a.anillo.diametro] : [a.esquinas ?? 0, ...(a.caraB?.n ? [a.caraB.diametro] : []), ...(a.caraH?.n ? [a.caraH.diametro] : [])];
-  return zonasCercosPilar(geo.sectionType === "circular" ? { D: geo.D! } : { b: geo.b, h: geo.h }, t.longitudLibre, Math.max(...diametros), solapesPilar(geo.fck, { fyk: a.fyk }));
+  return zonasCercosPilar(geo.sectionType === "circular" ? { D: geo.D! } : { b: geo.b, h: geo.h }, t.longitudLibre, Math.max(...diametros), solapesPilar(geo.fck, { fyk: a.fyk }), zonaSismoPilar(t.sismo, medidasPilar(geo)));
 }
 const zonaEn = (z: ZonasCercosPilar, s: number): Extremo => (s <= z.pie ? "base" : s >= z.libre - z.cabeza ? "cabeza" : "centro");
 /** Las secciones cuyos cercos tienen que resistir el cortante de una estación: la suya y la vecina a menos de un décimo del tramo. */
@@ -418,7 +426,7 @@ export function fallaCortanteCentro(t: DemandasTramo, a: ArmadoPilar): boolean {
   if ("motivo" in geo || !t.centro) return false;
   const centro: ArmadoPilar = { ...a, cercos: cercosEnPilar(a, "centro") };
   for (const d of t.centro.demandas) {
-    if (filasCortanteTorsor(geo, centro, d.esfuerzos).filas.some((f) => f.status === "fail")) return true;
+    if (filasCortanteTorsor(geo, centro, d.esfuerzos, mayoracion(t)).filas.some((f) => f.status === "fail")) return true;
   }
   return false;
 }
@@ -550,7 +558,7 @@ export function comprobarTramo(t: DemandasTramo, a: ArmadoPilar, betaUno = true,
     const guardar = propias;
     if (extremo === "centro") propias = null;
     for (const x of conCercos) {
-      const c = filasCortanteTorsor(geo, x, d.esfuerzos);
+      const c = filasCortanteTorsor(geo, x, d.esfuerzos, mayoracion(t));
       anotar(c.filas, d, extremo);
       F = Math.max(F, c.traccion);
       if (c.sinPared) {
@@ -600,6 +608,17 @@ export function comprobarTramo(t: DemandasTramo, a: ArmadoPilar, betaUno = true,
     else longitudinal(r.MEd_tot_y, r.MEd_tot_z);
     return bien;
   };
+  // D1: las reglas de armado de la NCSE-02 (no dependen de la demanda; van con la primera)
+  if (t.sismo && !("motivo" in geo)) {
+    const primera = [["base", t.base], ["cabeza", t.cabeza], ...(t.centro ? [["centro", t.centro] as const] : [])] as const;
+    const con = primera.find(([, x]) => x.demandas.length);
+    const d0 = con?.[1].demandas[0] ?? t.interior?.[0];
+    if (d0) {
+      const m = medidasPilar(geo);
+      anotar(filasSismoPilar(t.sismo, m, total, total.recubrimiento), d0, con?.[0] ?? "base");
+      for (const x of ["base", "cabeza"] as const) anotar(filasSismoCercosPilar(t.sismo, m, total, cercosEnPilar(total, x)), d0, x);
+    }
+  }
   recorrido: for (const [extremo, ext] of [["base", t.base], ...(t.centro ? [["centro", t.centro] as const] : []), ["cabeza", t.cabeza]] as const) {
     // La sección, con los cercos de su zona
     const a: ArmadoPilar = { ...total, cercos: cercosEnPilar(total, extremo) };

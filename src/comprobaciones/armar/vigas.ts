@@ -181,6 +181,21 @@ export function proponerVano(d: DemandasViga, v: DemandasVano, datos?: DatosArma
       cambia = true;
     }
   }
+  // D4 (CO2-i): los cercos del centro, los de menos acero con los que no falla nada, sin tocar los de los
+  // apoyos: el paso a paso se para en el primer puesto que falla y puede haber otro antes que cumpla.
+  // Si los de los apoyos son del mismo diámetro y el centro lleva otro, primero con el suyo (el mismo cerco, más abierto)
+  const [ci, cf] = [cercos[p.cercosInicio]!, cercos[p.cercosFin]!];
+  const extremo = ci.diametro === cf.diametro && ramasDe(ci) === ramasDe(cf) && p.cercosInicio !== p.cercos && p.cercosFin !== p.cercos ? ci : null;
+  const mismo = (k: number) => cercos[k]!.diametro === extremo!.diametro && ramasDe(cercos[k]!) === ramasDe(extremo!);
+  const orden = [...(extremo && !mismo(p.cercos) ? cercos.map((_, k) => k).filter((k) => k < Math.min(p.cercosInicio, p.cercosFin) && mismo(k)) : []), ...cercos.map((_, k) => k).slice(0, p.cercos)];
+  for (const k of orden) {
+    const x = { ...p, cercos: k };
+    const cx = probar(x);
+    if (falla(cx) || rechazada(cx)) continue;
+    Object.assign(p, x);
+    c = cx;
+    break;
+  }
   return { armado: armadoDe(p, barras, cercos), comprobacion: c, posiciones: { ...p }, probados };
 }
 

@@ -67,6 +67,8 @@ export interface ArmadoMuro {
   dinteles?: Record<string, ArmadoDintel>;
   /** R5 (F29): las horquillas que atan las dos parrillas (§9.6.4(2)). */
   horquillas?: HorquillasMuro;
+  /** D1: los cercos de los dos bordes de cada machón en la parte baja del muro, con sismo (NCSE-02, art. 4.5.5, figura 4.21), mm. */
+  cercosBorde?: { diametro: number; separacion: number };
 }
 
 /** R5 (F29): las horquillas de un muro: su Ø (mm) y cuántas hay por m² de muro. */
@@ -104,7 +106,7 @@ export function textoArmadoMuro(a: ArmadoMuro): string {
   const par = (p: ParrillaMuro) => `${textoBarrasMuro(p.izquierda)} · ${textoBarrasMuro(p.derecha)}`;
   const n = a.refuerzos?.length ?? 0;
   const nd = Object.keys(a.dinteles ?? {}).length;
-  return [`v ${par(a.vertical)}`, `h ${par(a.horizontal)}`, ...(n ? [`${n} refuerzo${n > 1 ? "s" : ""}`] : []), ...(nd ? [`${nd} dintel${nd > 1 ? "es" : ""}`] : []), ...(a.horquillas ? [textoHorquillas(a.horquillas)] : []), ...(a.beta !== undefined ? [`β ${a.beta}`] : [])].join(" | ");
+  return [`v ${par(a.vertical)}`, `h ${par(a.horizontal)}`, ...(n ? [`${n} refuerzo${n > 1 ? "s" : ""}`] : []), ...(nd ? [`${nd} dintel${nd > 1 ? "es" : ""}`] : []), ...(a.horquillas ? [textoHorquillas(a.horquillas)] : []), ...(a.cercosBorde ? [`borde cØ${a.cercosBorde.diametro}/${a.cercosBorde.separacion}`] : []), ...(a.beta !== undefined ? [`β ${a.beta}`] : [])].join(" | ");
 }
 
 /** El refuerzo cubre el punto (s, z) del muro desarrollado (con una holgura de 1 mm). */
@@ -140,6 +142,7 @@ export function erroresArmadoMuro(a: ArmadoMuro): string[] {
     const h = a.horquillas;
     if (!h || typeof h !== "object" || !DIAMETROS.includes(h.diametro) || !(Number.isFinite(h.porM2) && h.porM2 > 0)) r.push(`las horquillas tienen que ser { diametro (${DIAMETROS.join(", ")}), porM2 (> 0) }`);
   }
+  if (a.cercosBorde !== undefined) barras(a.cercosBorde, "los cercos de borde");
   if (a.dinteles !== undefined) {
     if (!a.dinteles || typeof a.dinteles !== "object" || Array.isArray(a.dinteles)) r.push("dinteles tiene que ser un objeto por id de dintel");
     else

@@ -100,7 +100,10 @@ describe("CO2: proponer el armado de un vano", () => {
           if (pos[grupo] === 0) continue;
           if ((grupo === "superiorInicio" || grupo === "superiorFin") && pos[grupo] === pos.superior) continue;
           if ((grupo === "cercosInicio" || grupo === "cercosFin") && pos[grupo] === pos.cercos) continue;
-          const menos = armadoDe({ ...pos, [grupo]: pos[grupo] - 1 }, barras, cercos);
+          // D4: los del centro pueden llevar el diámetro de los apoyos en vez del de menos acero: el puesto de abajo, con ese mismo cerco
+          const abajo = grupo === "cercos" ? cercos.findLastIndex((x, k) => k < pos.cercos && x.diametro === cercos[pos.cercos]!.diametro && x.ramas === cercos[pos.cercos]!.ramas) : pos[grupo] - 1;
+          if (abajo < 0) continue;
+          const menos = armadoDe({ ...pos, [grupo]: abajo }, barras, cercos);
           const c = comprobarVano(d, v, armadoViga(menos));
           expect(c.filas.some((f) => f.estado === "fail") || c.pendientes.length > 0, `${id} vano ${v.indice}: ${grupo} un puesto más abajo`).toBe(true);
         }

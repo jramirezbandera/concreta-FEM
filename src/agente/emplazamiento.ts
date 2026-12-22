@@ -45,6 +45,8 @@ export interface MunicipioEmplazamiento {
   K: number;
   /** De dónde salen ab y K, en una frase. */
   procedencia: string;
+  /** D5: lo que el ingeniero tiene que decidir sobre el valor de la tabla. */
+  nota?: string;
   viento: VientoProvincia | null;
   nieve: NieveProvincia | null;
   /** ¿Es la capital de su provincia? Entonces sk sale de la tabla 3.8. */
@@ -92,7 +94,7 @@ function nieveDe(p: Provincia): NieveProvincia {
 
 function municipioDe(m: Municipio): MunicipioEmplazamiento {
   const p = provinciaPorIne(m.ine);
-  return { ine: m.ine, nombre: m.nombre, provincia: m.provincia, ab: m.ab, K: m.K, procedencia: textoProcedencia(m.procedencia), viento: p ? vientoDe(p) : null, nieve: p ? nieveDe(p) : null, capital: esCapitalDeProvincia(m.ine, m.nombre) };
+  return { ine: m.ine, nombre: m.nombre, provincia: m.provincia, ab: m.ab, K: m.K, procedencia: textoProcedencia(m.procedencia), ...(m.nota ? { nota: m.nota } : {}), viento: p ? vientoDe(p) : null, nieve: p ? nieveDe(p) : null, capital: esCapitalDeProvincia(m.ine, m.nombre) };
 }
 
 /** El emplazamiento de un nombre de municipio (o parte), de su código INE de 5 cifras o de una provincia (nombre o código de 2 cifras). */

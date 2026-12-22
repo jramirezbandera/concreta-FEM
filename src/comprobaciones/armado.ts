@@ -74,6 +74,8 @@ export interface DatosArmado {
   flechaActiva?: number;
   /** CO5: recubrimiento geométrico de las parrillas de las zapatas, mm (hasta la cara de la barra). */
   recubrimientoZapatas?: number;
+  /** D3: recubrimiento geométrico de la cara de un muro contra el terreno (la que recibe un empuje), mm. Sin él, el de las demás, con un aviso. */
+  recubrimientoTierras?: number;
   /**
    * CO3-k: en las losas de cimentación, la armadura mínima de tracción reducida (CE A19 §9.2.1.1(1),
    * la alternativa: 1,2 veces la necesaria en ELU), con el suelo geométrico de `CUANTIA_GEOMETRICA`.
@@ -94,7 +96,7 @@ export const FACTOR_MINIMA_REDUCIDA = 1.2;
 /** CO3-k: el suelo de la mínima reducida, por cara y dirección, sobre la sección bruta: 0,9 ‰ con B500 y 1,0 ‰ con menos (la mitad de la geométrica de las losas de la EHE-08, tabla 42.3.5). */
 export const cuantiaGeometrica = (fyk: number): number => (fyk >= 500 ? 0.0009 : 0.001);
 
-export const DATOS_ARMADO: Required<DatosArmado> = { fyk: 500, recubrimiento: 30, phiEf: 2, exposicion: "XC2", flechaActiva: 400, recubrimientoZapatas: 50, minimaReducidaCimentacion: false, zapatasRigidas: true };
+export const DATOS_ARMADO: Required<Omit<DatosArmado, "recubrimientoTierras">> = { fyk: 500, recubrimiento: 30, phiEf: 2, exposicion: "XC2", flechaActiva: 400, recubrimientoZapatas: 50, minimaReducidaCimentacion: false, zapatasRigidas: true };
 
 /** El armado de un tramo con los datos de la obra: lo que se le da a la comprobación. */
 export interface ArmadoPilar extends ArmadoTramoPilar {

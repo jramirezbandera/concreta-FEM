@@ -31,6 +31,8 @@ function vivienda(): { modelo: ModeloFisico; opciones?: OpcionesCompilacion } {
 export const MODELOS_CONGELADOS_CO1: Record<string, () => { modelo: ModeloFisico; opciones?: OpcionesCompilacion }> = {
   "edificio-viento": () => ({ modelo: edificioSO() }),
   "edificio-cargado-sismo": () => ({ modelo: edificioSO({ G: 600, Q: 300, sismo: true }) }),
+  // D1: con cargas con las que hay propuesta con las reglas de armado de la NCSE-02
+  "edificio-sismo": () => ({ modelo: edificioSO({ G: 150, Q: 75, sismo: true }) }),
   vivienda,
 };
 

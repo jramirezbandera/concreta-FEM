@@ -14,6 +14,7 @@ import { comprobarTramoAcero } from "./comprobar/pilaresAcero.ts";
 import { demandasPilar, type DemandasTramo } from "./demandas/pilares.ts";
 import { esAcero, perfilAcero, type DatosAceroProyecto } from "./acero/perfil.ts";
 import { agotar, type Paso } from "./pasos.ts";
+import { avisosSismo } from "./sismoArmado.ts";
 
 /** El armado de los pilares del proyecto: por pilar y por la planta de la cabeza de cada tramo. */
 export type ArmadoPilares = Record<string, Record<string, ArmadoTramoPilar>>;
@@ -302,6 +303,7 @@ export function* pasosPilares(q: Consultas, armado: ArmadoPilares | undefined, d
       else resumen.noCumplen++;
     }
   }
+  if (resumen.tramos > (resumen.acero ?? 0)) diagnosticos.push(...avisosSismo(q));
   if (datos?.recubrimiento === undefined && resumen.tramos > (resumen.acero ?? 0))
     diagnosticos.push({
       codigo: "comprobacion/recubrimiento-por-defecto",

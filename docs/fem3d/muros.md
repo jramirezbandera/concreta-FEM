@@ -341,7 +341,7 @@ El modelo no cambia (criterio 1): lo nuevo lee los resultados y el armado, que v
 - **Hallazgos:**
   - **MU3-1 (previo, de C5):** la cabeza de un machón en la cota de un forjado con diafragma rígido sale del corte con `valido` y sus esfuerzos NaN (el diafragma parte el corte: `corte/restriccion-partida`), y el aviso de A2-60 sólo miraba `valido`: `fem consultar muro` no lo decía. Ahora lo avisa (`muro/corte-no-valido`, los valores no cambian), y la comprobación del machón va con su base (`comprobacion/machon-sin-cabeza`).
   - **MU3-2:** `beamMNCapacity` pone un solo «cerco» para las dos caras; con la horizontal por fuera y de distinto diámetro en cada cara, la capa comprimida salía mal situada (hasta un 2,3 % de MRd en tracción). `capacidadFranja` es la misma función con los primitivos del módulo de pilares y cada capa a su profundidad.
-- **Decisiones de Claude, por confirmar por el usuario:**
+- **Decisiones de Claude, confirmadas por el usuario el 2026-12-22 (`decisiones-por-confirmar.md`):**
   - **MU3-a:** la horizontal por fuera, la vertical por dentro (el recubrimiento de la obra es el de la horizontal);
   - **MU3-c:** la vertical mínima, 0,002·Ac entre las dos caras con al menos el 40 % de eso en cada una (el 60/40 de `retainingWall.ts` es de un muro de contención con una cara traccionada); la horizontal, en cada cara, la mitad de 0,0032·Ac (B500) y el 25 % de la vertical de esa cara; separaciones ≤ mín(3t, 400) y ≤ 400 mm;
   - **MU3-d:** el cortante fuera del plano sin contar la compresión (σcp sólo si tracciona), con ρl de la cara de mayor momento;
@@ -427,7 +427,7 @@ La medianera dice lo que cuesta cada modo: con el reparto lineal la zapata pide 
 - **MU4-3:** en los casos de la imperfección, la fuerza θ·P de los propios nudos de la base va directa al apoyo y no pasa por el corte del muro: el H del perfil queda un 0,6 % por debajo de la reacción. Sin corregir.
 - **MU4-4:** el nudo de base de un pilar que arranca en un muro con base no es el del muro (los dos coartados, sin enlace): su reacción no estaba en el perfil del muro.
 
-### 11.9 Decisiones de Claude, por confirmar por el usuario
+### 11.9 Decisiones de Claude (confirmadas por el usuario el 2026-12-22 (`decisiones-por-confirmar.md`))
 
 - **MU4-a:** el dato, con un vuelo por lado y `lindero` (y no «centrada / medianera» con un ancho);
 - **MU4-b:** con lindero, por defecto el reparto uniforme de MU-j; el lineal y las centradoras, a elegir;
@@ -448,7 +448,7 @@ La medianera dice lo que cuesta cada modo: con el reparto lineal la zapata pide 
   - el núcleo de la app con sismo: B de 1,05 a 1,35 m × 0,40 (levantamiento 0,46–0,81), en 0,8 s; antes, sin propuesta;
   - el sótano del muestrario de la app (67 kN/m en las esquinas): cumple con 0,85 + 0,85 × 0,95 y B de hasta 3,80 m en dos tramos, en 15 s: **es lastre, no una zapata razonable**; la solución de verdad es la (c) o una cimentación común;
   - su núcleo de 3 m (313 kN/m): sin propuesta, y lo dice.
-- **Por confirmar por el usuario:** los coeficientes 1,8 / 1,2 y 0,9, y los vuelos colgando con 1,35.
+- **Resuelto el 2026-12-12 (§11.12; los vuelos colgando, con 1,0 en sismo):** los coeficientes 1,8 / 1,2 y 0,9, y los vuelos colgando con 1,35.
 
 ### 11.12 Decisiones del usuario del 2026-12-12 y lo hecho con ellas
 
@@ -491,7 +491,7 @@ De los dos pendientes de §11.12, a petición del usuario.
 - **Se propone sola** si el muro tiene 3 tramos o más que encierran un recinto de hasta 4 m de luz libre (`LUZ_COMUN_PROPUESTA`: un núcleo; más allá es una losa de cimentación, que va en el modelo), sin lindero, centradoras, reparto ni tramos escritos, cuando tramo a tramo no hay propuesta o el tramo trabaja como sólido rígido y la común gasta menos hormigón. Aviso `comprobacion/zapata-comun-propuesta`. Escrita a mano se comprueba con cualquier luz.
 - **Resultado:** el núcleo de 3 m del muestrario de la app (M2, con sismo), de lastre de hasta 7,45 m × 1,85 a una losa de 5,95 × 5,95 × 1,10 (vuelo 1,35; inf. Ø20/200, sup. Ø16/300), que cumple, en 7 s. El núcleo en U de 3 × 3 × 9 m con viento (`nucleoU`), 4,65 × 4,65 × 0,95.
 - **Validación:** el oráculo de Python (`oraculo_corrida.py`, cinco casos de común: gravedad, viento, sismo, flexible y que tira; geometría, resultante y filas a 1e-6 y 1 %), el núcleo en U en `corridas.test.ts` (la resultante en el centro es la suma de las reacciones del muro; tramo a tramo con medio metro de vuelo vuelca; la propuesta cumple y, escrita, da las mismas filas) y la referencia congelada (`nucleo-comun`, nuevo; `nucleo-sismo`, regenerado a sabiendas por MU4-h y HL; los otros seis, idénticos).
-- **Decisiones de Claude, por confirmar por el usuario (MU4-j):** la presión uniforme sobre el área equivalente para el hormigón; la franja biapoyada q·l²/8 entre muros (sin placa en dos direcciones); sólo rectangular y según el primer tramo; los 4 m; que se proponga sola. **No se comprueba:** el punzonamiento ni la losa como placa (para eso, la losa de cimentación del modelo), ni el anclaje de las esperas.
+- **Decisiones de Claude, confirmadas por el usuario el 2026-12-22 (`decisiones-por-confirmar.md`) (MU4-j):** la presión uniforme sobre el área equivalente para el hormigón; la franja biapoyada q·l²/8 entre muros (sin placa en dos direcciones); sólo rectangular y según el primer tramo; los 4 m; que se proponga sola. **No se comprueba:** el punzonamiento ni la losa como placa (para eso, la losa de cimentación del modelo), ni el anclaje de las esperas.
 
 ### 11.10 Queda
 

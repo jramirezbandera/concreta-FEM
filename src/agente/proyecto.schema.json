@@ -430,6 +430,23 @@
         "horquillas": {
           "$ref": "#/$defs/HorquillasMuro",
           "description": "R5 (F29): las horquillas que atan las dos parrillas (§9.6.4(2))."
+        },
+        "cercosBorde": {
+          "type": "object",
+          "properties": {
+            "diametro": {
+              "type": "number"
+            },
+            "separacion": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "diametro",
+            "separacion"
+          ],
+          "additionalProperties": false,
+          "description": "D1: los cercos de los dos bordes de cada machón en la parte baja del muro, con sismo (NCSE-02, art. 4.5.5, figura 4.21), mm."
         }
       },
       "required": [
@@ -1514,6 +1531,10 @@
         "recubrimientoZapatas": {
           "type": "number",
           "description": "CO5: recubrimiento geométrico de las parrillas de las zapatas, mm (hasta la cara de la barra)."
+        },
+        "recubrimientoTierras": {
+          "type": "number",
+          "description": "D3: recubrimiento geométrico de la cara de un muro contra el terreno (la que recibe un empuje), mm. Sin él, el de las demás, con un aviso."
         },
         "minimaReducidaCimentacion": {
           "type": "boolean",

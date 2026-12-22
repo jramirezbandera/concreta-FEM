@@ -29,10 +29,11 @@ import { conjuntoCombinaciones } from "../../agente/combinaciones.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import type { Consultas, Respuesta } from "../../compilador/consultas.ts";
 import { betaUnoNoVale, motivoBeta } from "../../compilador/segundoOrden.ts";
-import type { Material } from "../../compilador/fisico.ts";
+import type { Material, ModeloFisico } from "../../compilador/fisico.ts";
 import type { FranjaMuro, TipoEstacionMuro } from "../../compilador/franjasMuros.ts";
 import type { Diagnostico } from "../../motor/diagnosticos.ts";
 import type { CaraMuro } from "../armadoMuros.ts";
+import { enPantallas, reglasSismo, type ReglasSismo } from "../sismoArmado.ts";
 import { SITUACIONES_ELU } from "./pilares.ts";
 
 /** Un par de la flexocompresión: el momento de una cara (≥ 0, kN·m/m) con su n (> 0 tracción, kN/m) y la combinación. */
@@ -186,9 +187,19 @@ export interface DemandasMuro {
   betaUno: boolean;
   /** A4-4: lo que la malla del muro sube sobre la cota de su cabeza, bajo una losa inclinada, m (si sube). */
   sobreCabeza?: number;
+  /** D1: con el sismo del programa, las reglas de armado de la NCSE-02 que le tocan (`../sismoArmado.ts`). Un muro con empuje de tierras no es una pantalla de rigidización: sin ellas. */
+  sismo?: ReglasSismo;
+  /** D3: las caras con empuje (el terreno o el agua): van con `recubrimientoTierras`. */
+  tierras?: CaraMuro[];
 }
 
 const EPS = 1e-6;
+
+/** D3: las caras de un muro que reciben un empuje. */
+export function carasTierras(f: { readonly cargas?: ModeloFisico["cargas"] | undefined }, muro: string): CaraMuro[] {
+  const lados = new Set((f.cargas ?? []).flatMap((c) => (c.tipo === "empuje" && c.muro === muro ? [c.lado] : [])));
+  return [...(lados.has("izquierdo") ? (["izquierda"] as const) : []), ...(lados.has("derecho") ? (["derecha"] as const) : [])];
+}
 
 /**
  * La frontera de una cara: los pares que no tienen otro con M ≥ y N más lejos del equilibrio por el
@@ -408,10 +419,12 @@ function calcular(q: Consultas, id: string): Respuesta<DemandasMuro> {
   }
   // A4-4: bajo una losa inclinada, la malla del muro sube con el faldón y las franjas se quedan en la cota
   // de la planta: lo que hay por encima no se lee
+  const reglas = reglasSismo(q);
+  const tierras = carasTierras(q.fisico, id);
   let sobreCabeza = 0;
   if (plantas.length) {
     const cabeza = Math.max(...plantas.map((p) => p.z1));
     for (const i of q.mapeo.muros?.[id] ?? []) for (const n of q.modelo.laminas![i]!.nudos) sobreCabeza = Math.max(sobreCabeza, q.modelo.nudos[n]!.z - cabeza);
   }
-  return { valido: true, valor: { muro: id, espesor: muro.espesor, material, plantas, franjas, machones, dinteles, combinaciones: nombres.length, sinELS: cp === null, betaUno, ...(sobreCabeza > 1e-6 ? { sobreCabeza } : {}) }, diagnosticos };
+  return { valido: true, valor: { muro: id, espesor: muro.espesor, material, plantas, franjas, machones, dinteles, combinaciones: nombres.length, sinELS: cp === null, betaUno, ...(sobreCabeza > 1e-6 ? { sobreCabeza } : {}), ...(enPantallas(reglas) && !tierras.length ? { sismo: reglas } : {}), ...(tierras.length ? { tierras } : {}) }, diagnosticos };
 }

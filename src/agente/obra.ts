@@ -90,6 +90,7 @@ export function comprobarObra(o: ObraProyecto | undefined, m: ModeloFisico): Dia
   rango(a?.recubrimiento, "El recubrimiento", 10, 100, " mm");
   rango(a?.phiEf, "El coeficiente de fluencia efectivo (phiEf)", 0, 4, "");
   rango(a?.recubrimientoZapatas, "El recubrimiento de las zapatas (recubrimientoZapatas)", 20, 150, " mm");
+  rango(a?.recubrimientoTierras, "El recubrimiento de los muros contra el terreno (recubrimientoTierras)", 20, 150, " mm");
   if (a?.exposicion !== undefined && !EXPOSICIONES.includes(a.exposicion))
     r.push({ codigo: "obra/armado", severidad: "error", mensaje: `La clase de exposición de las armaduras de la obra tiene que ser una de ${EXPOSICIONES.join(", ")}, y es ${String(a.exposicion)}.` });
   if (a?.zapatasRigidas !== undefined && typeof a.zapatasRigidas !== "boolean")

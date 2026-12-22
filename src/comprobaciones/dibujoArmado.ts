@@ -168,11 +168,11 @@ export const CENTRO_MINIMO = 0.3;
  * la sección; junto al pie, además, el solape de las barras si son de más de 14 mm (`solape`: el de cada
  * diámetro, m; `armar/pilares.ts`, `solapesPilar`). Al módulo, hacia arriba.
  */
-export function zonasCercosPilar(seccion: { b: number; h: number } | { D: number }, libre: number, diametroMaximo: number, solape: Readonly<Record<number, number>> | undefined): ZonasCercosPilar {
+export function zonasCercosPilar(seccion: { b: number; h: number } | { D: number }, libre: number, diametroMaximo: number, solape: Readonly<Record<number, number>> | undefined, minimo = 0): ZonasCercosPilar {
   const lado = ("D" in seccion ? seccion.D : Math.max(seccion.b, seccion.h)) / 1000;
   const alModulo = (x: number) => Math.ceil(x / MODULO_ZONA_PILAR - 1e-9) * MODULO_ZONA_PILAR;
-  const pie = alModulo(Math.max(lado, diametroMaximo > 14 ? (solape?.[diametroMaximo] ?? 0) : 0));
-  const cabeza = alModulo(lado);
+  const pie = alModulo(Math.max(lado, minimo, diametroMaximo > 14 ? (solape?.[diametroMaximo] ?? 0) : 0));
+  const cabeza = alModulo(Math.max(lado, minimo));
   if (!(libre - pie - cabeza >= CENTRO_MINIMO - 1e-9)) return { libre, pie: libre / 2, cabeza: libre / 2, centro: false };
   return { libre, pie, cabeza, centro: true };
 }
@@ -202,9 +202,9 @@ export interface AlzadoPilar extends ZonasCercosPilar {
  * (al entrar en una más densa, a la suya, sin adelantarse a su arranque), y el último queda a 50 mm o
  * más de la cara de arriba.
  */
-export function alzadoPilar(seccion: { b: number; h: number } | { D: number }, libre: number, a: Partial<ArmadoTramoPilar> | undefined, solape: Readonly<Record<number, number>> | undefined): AlzadoPilar {
+export function alzadoPilar(seccion: { b: number; h: number } | { D: number }, libre: number, a: Partial<ArmadoTramoPilar> | undefined, solape: Readonly<Record<number, number>> | undefined, minimo = 0): AlzadoPilar {
   const diametros = [a?.anillo?.diametro, a?.esquinas, a?.caraB?.n ? a.caraB.diametro : undefined, a?.caraH?.n ? a.caraH.diametro : undefined].filter((x): x is number => typeof x === "number" && x > 0);
-  const z = zonasCercosPilar(seccion, libre, Math.max(0, ...diametros), solape);
+  const z = zonasCercosPilar(seccion, libre, Math.max(0, ...diametros), solape, minimo);
   const de = (c: Partial<Cercos> | undefined) => (cercosValidos(c) ? (c as Cercos) : undefined);
   const centro = de(a?.cercos);
   const partes: [ZonaPilarAlzado["zona"], number, number, Cercos | undefined, boolean][] = [

@@ -25,6 +25,7 @@ import { agotar, type Paso } from "../comprobaciones/pasos.ts";
 import { pasosBarras } from "../comprobaciones/barras.ts";
 import { armadoPropuesto, pasosPilares } from "../comprobaciones/pilares.ts";
 import { solapesPilar } from "../comprobaciones/armar/pilares.ts";
+import { reglasSismo, zonaSismoPilar } from "../comprobaciones/sismoArmado.ts";
 import { SITUACIONES_ELU } from "../comprobaciones/demandas/pilares.ts";
 import { datosViga, filasPilarQ, type Esfuerzo } from "./datos.ts";
 import type { Extremo, TramoEnvolvente } from "../agente/consultas.ts";
@@ -210,6 +211,8 @@ export type GeometriaParte =
       /** CO1-f: el tramo flexible (m) y el solape de cada diámetro en su pie (m), para sus zonas de cercos (`alzadoPilar`). */
       libre?: number;
       solapes?: Record<number, number>;
+      /** D1: el largo mínimo de las zonas extremas de cercos que pide el sismo, m. */
+      zonaSismo?: number;
     }
   | { tipo: "vigas"; seccion?: { b: number; h: number }; luz: number; apoyos: [string | null, string | null] }
   | { tipo: "losas"; espesor: number; reticular?: { intereje: number; nervio: number; capa: number }; /** Es una losa de cimentación (CO3-k: admite la armadura mínima reducida). */ cimentacion?: true }
@@ -270,7 +273,7 @@ export interface DatosComprobaciones {
   partes: ParteComprobada[];
   resumen: ResumenComprobaciones;
   /** Los datos comunes con los que se ha comprobado (`obra.armado` y lo que falta, por defecto). */
-  datos: Required<DatosArmado>;
+  datos: DatosArmado & typeof DATOS_ARMADO;
   diagnosticos: Diagnostico[];
   /** Partes que se han vuelto a comprobar en este pedido (las demás, de la caché). */
   comprobadas: number;
@@ -383,6 +386,12 @@ function medidas(q: Consultas, id: string | undefined): { b: number; h: number }
   if (s.forma === "circular") return { D: s.D * 1000 };
   return undefined;
 }
+
+/** D1: el largo de las zonas extremas de cercos de un pilar que pide el sismo, m. */
+const zonaSismoDe = (q: Consultas, id: string | undefined): number | undefined => {
+  const m = medidas(q, id);
+  return m && zonaSismoPilar(reglasSismo(q), m);
+};
 
 const rect = (m: { b: number; h: number } | { D: number } | undefined) => (m && "b" in m ? m : undefined);
 
@@ -714,7 +723,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
           ...(t.notas ? { hipotesis: t.notas } : {}),
           armado: { tipo, ...(t.armado ? { armado: t.armado } : {}), ...(circulares.has(t.seccion) ? { circular: true as const } : {}) },
           datos: [{ nombre: "Combinaciones de ELU", valor: p.combinaciones }],
-          geometria: { tipo, ...(medidas(q, t.seccion) ? { seccion: medidas(q, t.seccion)! } : {}), ...(t.libre !== undefined ? { libre: t.libre } : {}), ...(fckDe(q, t.seccion) !== undefined ? { solapes: solapesPilar(fckDe(q, t.seccion)!, datos) } : {}) },
+          geometria: { tipo, ...(medidas(q, t.seccion) ? { seccion: medidas(q, t.seccion)! } : {}), ...(t.libre !== undefined ? { libre: t.libre } : {}), ...(fckDe(q, t.seccion) !== undefined ? { solapes: solapesPilar(fckDe(q, t.seccion)!, datos) } : {}), ...(zonaSismoDe(q, t.seccion) !== undefined ? { zonaSismo: zonaSismoDe(q, t.seccion)! } : {}) },
         });
       }
     return { valido: true, valor: { fichas, diagnosticos: r.diagnosticos } };

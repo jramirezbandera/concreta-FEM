@@ -254,7 +254,11 @@ function espectroDe(s: SismoEdificio, casos: readonly CasoFisico[], m: ModeloFis
       } else if (conNombre && !esNombreDe(f.ine, s.municipio!)) {
         err("sismo/municipio-no-casa", `El sismo dice que el municipio es «${s.municipio}» y su código INE, ${s.ine}, es el de ${f.nombre} (${f.provincia}): uno de los dos está mal. El código de cada municipio se busca por su nombre, con «fem emplazamiento».`);
         bien = false;
-      } else municipio = { ine: f.ine, nombre: f.nombre, provincia: f.provincia, ab: f.ab, K: f.K, procedencia: textoProcedencia(f.procedencia) };
+      } else {
+        // D5: el Anejo 1 le da dos valores y no se ha escrito cuál
+        if (f.nota && s.ab === undefined) avisos.push({ codigo: "sismo/municipio-dos-valores", mensaje: `${f.nombre}: ${f.nota[0]!.toLowerCase()}${f.nota.slice(1)}` });
+        municipio = { ine: f.ine, nombre: f.nombre, provincia: f.provincia, ab: f.ab, K: f.K, procedencia: textoProcedencia(f.procedencia) };
+      }
     }
   }
   const ab = s.ab !== undefined ? s.ab : municipio?.ab;

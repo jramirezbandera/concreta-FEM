@@ -1113,7 +1113,7 @@
   - **Esfuerzos con el armado:** las envolventes de ELU de M y V bajo el despiece del pórtico, y las de N, My y Mz junto al alzado del tramo de pilar (pedidos `esfuerzos-portico` y `esfuerzos-pilar`).
   - **Validación:** vitest (comprobar, armar, dibujo, worker y la pantalla) y a mano en la app con la vivienda. Los bancos de Chrome no se han pasado; el de CO6, adaptado y en verde el 2026-11-28 (`auditoria-ui-2.md` §7.13).
   - **CO3-k, decidida y hecha el mismo día** (`comprobaciones.md` §8.15): `obra.armado.minimaReducidaCimentacion` (por defecto, no). En una losa de cimentación, donde no se llega a la mínima del CE (§9.2.1.1, ec. 9.1) vale su alternativa: 1,2 veces la necesaria en ELU (fila `as-min-elu`, como 1,2·MEd ≤ MRd) con un suelo del 0,9 ‰ por cara. Al proponer, la base baja al suelo y lo demás va en refuerzos: en una losa de 60 cm con cargas de vivienda, de Ø12/150 a Ø12/200 y −25 % de acero (`validacion/co/out_medirMinimaReducida.txt`). Casilla en el banco de armado de la losa. De paso, los datos de armado de la obra van con cada pedido de comprobación (`Sesion.datosArmado`): cambiarlos no reabre el proyecto ni da los resultados por desactualizados.
-  - **Por confirmar por el usuario:** CO1-f, CO6-i, CO6-j y el suelo de CO3-k. **Por hacer:** abrir también los cercos del centro de las vigas al proponer (CO2-i).
+  - **Por confirmar por el usuario:** CO1-f, CO6-i, CO6-j y el suelo de CO3-k.
   - **De la segunda prueba de uso, el mismo día** (`comprobaciones.md` §8.16; el cálculo y lo propuesto no cambian):
     - «Proponer armado» sale de la barra, que al proponer cambiaba de ancho y hacía parpadear la vista;
     - «Proponer» en una pieza dice lo que ha hecho (y, si no cambia nada, por qué);
@@ -1522,6 +1522,11 @@
   - **Proponer:** la menor placa de hasta 150 mm de vuelo que basta sin cercos y, si ninguna, con cercos. En la app, en el banco de la unión.
   - **Validación:** `placas.test.ts` y el oráculo `validacion/co/oraculo_placa.py`, que encontró un espesor un 24 % corto antes de darlo por bueno.
   - **Por confirmar por el usuario:** PA-a…PA-e. **Queda:** las soldaduras y los anclajes, y la placa en la zapata.
+- **2026-12-22: la tanda de decisiones por confirmar, aceptada entera, y D1 a D5** (`decisiones-por-confirmar.md`, `comprobaciones.md` §8.52). **Lo que arriba sale «por confirmar» y está en su §2 queda confirmado como está.** Los cinco cambios, hechos:
+  - **D1 (grave, del lado inseguro): las reglas de armado de la NCSE-02** (art. 4.5, leído en el BOE; `src/comprobaciones/sismoArmado.ts`) se comprueban y se proponen con el sismo del programa: pilares desde ac = 0,12 g (dos cantos de cercos junto a cada nudo, cortante ×1,25), vigas principales desde 0,16 g y pantallas desde 0,16 g o μ ≥ 3 (cercos de borde en `armado.muros.<id>.cercosBorde`). Antes salían «cumple» sin aviso. Sin sismo o por debajo, los mismos números.
+  - **Lo que no:** la biela de los nudos, los dinteles acoplados y los forjados (4.5.4), con un aviso; las vigas con μ ≥ 3, pendientes; un muro con empuje de tierras no se toma como pantalla (**por confirmar por el usuario**).
+  - **D2:** el cortante con cercos de una losa con tracción de membrana, con cot θ = 1. **D3:** `obra.armado.recubrimientoTierras`, con aviso si falta. **D4:** los cercos del centro de las vigas, lo más abiertos que cumplen. **D5:** aviso de los dos valores de Mediona.
+  - **Validación:** `sismoArmado.test.ts`; referencias de CO1, CO2 y LI5 regeneradas a sabiendas (`validacion/co/out_cambiosSismo.txt`). Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
   - **decidido el 2026-10-14:** se acepta el coste de F3 (la esquina fina se queda) y se aparca la rigidez de F2-9 hasta volver a tocar el mallador (`fase-f2.md` §4);
   - **hecha el 2026-10-19:** la fase HR (C2-d a todos los pilares, F2-9), con su oráculo externo y la regresión de precisión local (`fase-hr.md`);

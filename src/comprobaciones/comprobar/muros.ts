@@ -70,20 +70,26 @@ import { getConcrete, getFyd } from "../concreta/data/materials.ts";
 import { wkMax } from "../concreta/data/factors.ts";
 import { DATOS_ARMADO, type DatosArmado, type Exposicion } from "../armado.ts";
 import { areaBarrasMuro, armadoDintelParrilla, CARAS_MURO, cubre, DIRECCIONES_MURO, textoArmadoDintel, textoBarrasMuro, textoHorquillas, type ArmadoMuro, type CaraMuro, type DireccionMuro } from "../armadoMuros.ts";
+import { filasSismoMuro, motivoCercosBorde } from "../sismoArmado.ts";
 import { cantoCapas, estadoCapas, mayorDiametro, separacionCapa, type Capa } from "../capas.ts";
 import type { DemandasMuro, EstacionMuro, PuntoMN } from "../demandas/muros.ts";
 
 /** El armado de un muro con los datos de la obra. */
 export interface ArmadoMuroObra extends ArmadoMuro {
   recubrimiento: number;
+  /** D3: el de las caras contra el terreno, mm. */
+  recubrimientoTierras?: number;
   fyk: number;
   exposicion: Exposicion;
   phiEf: number;
 }
 
 export function armadoMuroObra(a: ArmadoMuro, d?: DatosArmado): ArmadoMuroObra {
-  return { ...a, recubrimiento: d?.recubrimiento ?? DATOS_ARMADO.recubrimiento, fyk: d?.fyk ?? DATOS_ARMADO.fyk, exposicion: d?.exposicion ?? DATOS_ARMADO.exposicion, phiEf: d?.phiEf ?? DATOS_ARMADO.phiEf };
+  return { ...a, recubrimiento: d?.recubrimiento ?? DATOS_ARMADO.recubrimiento, ...(d?.recubrimientoTierras !== undefined ? { recubrimientoTierras: d.recubrimientoTierras } : {}), fyk: d?.fyk ?? DATOS_ARMADO.fyk, exposicion: d?.exposicion ?? DATOS_ARMADO.exposicion, phiEf: d?.phiEf ?? DATOS_ARMADO.phiEf };
 }
+
+/** D3: el recubrimiento de una cara, mm: el de las tierras en las que reciben un empuje, si se da. */
+export const recubrimientoCara = (a: Pick<ArmadoMuroObra, "recubrimiento" | "recubrimientoTierras">, c: CaraMuro, tierras?: readonly CaraMuro[]): number => (tierras?.includes(c) ? (a.recubrimientoTierras ?? a.recubrimiento) : a.recubrimiento);
 
 /** Cuantía geométrica mínima de la vertical (las dos caras) y su reparto mínimo por cara (MU3-c). */
 export const CUANTIA_VERTICAL = 0.002;
@@ -104,11 +110,12 @@ export const DIAMETRO_SIN_HORQUILLAS = 16;
  * (MU3-a): su recubrimiento es el de la obra, y el de la vertical, ése más el Ø de la horizontal de su
  * cara. Cuentan la base y los refuerzos.
  */
-export function motivoHorquillas(a: Pick<ArmadoMuroObra, "vertical" | "horizontal" | "refuerzos" | "recubrimiento">): string | null {
+export function motivoHorquillas(a: Pick<ArmadoMuroObra, "vertical" | "horizontal" | "refuerzos" | "recubrimiento" | "recubrimientoTierras">, tierras?: readonly CaraMuro[]): string | null {
   for (const c of CARAS_MURO) {
     const barras: { dir: DireccionMuro; d: number; rec: number }[] = [];
     for (const dir of DIRECCIONES_MURO) {
-      const rec = dir === "horizontal" ? a.recubrimiento : a.recubrimiento + a.horizontal[c].diametro;
+      const r = recubrimientoCara(a, c, tierras);
+      const rec = dir === "horizontal" ? r : r + a.horizontal[c].diametro;
       barras.push({ dir, d: a[dir][c].diametro, rec });
       for (const r of a.refuerzos ?? []) if (r.direccion === dir && r.cara === c) barras.push({ dir, d: r.barras.diametro, rec });
     }
@@ -411,10 +418,12 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
   const fck = mat.fck;
   const hormigon = getConcrete(fck);
   const fyd = getFyd(a.fyk);
-  const r = a.recubrimiento;
+  // D3: el de cada cara; donde cuentan las dos (los dinteles), el mayor
+  const rc: Record<CaraMuro, number> = { izquierda: recubrimientoCara(a, "izquierda", d.tierras), derecha: recubrimientoCara(a, "derecha", d.tierras) };
+  const r = Math.max(rc.izquierda, rc.derecha);
   /** Recubrimiento de la dirección hasta su barra en la cara: la horizontal por fuera (MU3-a). */
   const cerco = (dir: DireccionMuro, c: CaraMuro) => (dir === "vertical" ? a.horizontal[c].diametro : 0);
-  const canto = (dir: DireccionMuro, c: CaraMuro, diametro: number) => t - r - cerco(dir, c) - diametro / 2;
+  const canto = (dir: DireccionMuro, c: CaraMuro, diametro: number) => t - rc[c] - cerco(dir, c) - diametro / 2;
 
   // Los grupos de la flexión: por dirección, cara que tracciona y la armadura de las dos caras
   const grupos = new Map<string, Grupo>();
@@ -446,7 +455,7 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
       const [dt, dc] = [g.tension.diametro, g.comp.diametro];
       // Las áreas, con la tabulada de su mayor diámetro (la de `beamMNCapacity`)
       const As = (x: Cara) => (x.As / AREA(x.diametro)) * getBarArea(x.diametro);
-      c = capacidadFranja({ b: 1000, h: t, fck, fyk: a.fyk, yComp: r + cerco(g.direccion, otra(g.cara)) + dc / 2, AsComp: As(g.comp), yTens: t - r - cerco(g.direccion, g.cara) - dt / 2, AsTens: As(g.tension) }, N);
+      c = capacidadFranja({ b: 1000, h: t, fck, fyk: a.fyk, yComp: rc[otra(g.cara)] + cerco(g.direccion, otra(g.cara)) + dc / 2, AsComp: As(g.comp), yTens: t - rc[g.cara] - cerco(g.direccion, g.cara) - dt / 2, AsTens: As(g.tension) }, N);
       m.set(N, c);
     }
     return c;
@@ -600,7 +609,7 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
         // (M ≈ 0) también hay fila
         const Ms = m + (e.nCp > 0 ? (e.nCp * (t / 2)) / 1000 : 0);
         if (!(Ms > 1e-6)) continue;
-        const inp: SectionInputs = { b: 1000, h: t, cover: r, stirrupDiam: cerco(g.direccion, g.cara), stirrupLegs: 0, fck, fyk: a.fyk, exposureClass: a.exposicion, Md: 0, VEd: 0, Ms, nBars: g.tension.As / AREA(g.tension.diametro), barDiam: g.tension.diametro, nBarsComp: 0, barDiamComp: 0, stirrupSpacing: 0, bondClass: "good" };
+        const inp: SectionInputs = { b: 1000, h: t, cover: rc[g.cara], stirrupDiam: cerco(g.direccion, g.cara), stirrupLegs: 0, fck, fyk: a.fyk, exposureClass: a.exposicion, Md: 0, VEd: 0, Ms, nBars: g.tension.As / AREA(g.tension.diametro), barDiam: g.tension.diametro, nBarsComp: 0, barDiamComp: 0, stirrupSpacing: 0, bondClass: "good" };
         const wk = fisuracionRC(inp, g.tension.As, dd).wk;
         if (!peor || wk > peor.wk) peor = { wk, Ms, franja, e };
       }
@@ -652,13 +661,23 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
     filas.push({ id: "vertical/as-max", direccion: "vertical", descripcion: "Armadura vertical máxima", articulo: "CE A19 §9.6.2(1)", aprovechamiento: vMax / (CUANTIA_VERTICAL_MAXIMA * Ac), estado: toStatus(vMax / (CUANTIA_VERTICAL_MAXIMA * Ac)), refuerzos: [], grupo: "seccion", fila: fila("vertical/as-max", "Armadura vertical máxima", "CE A19 §9.6.2(1)", 1 / filaMax, `As = ${vMax.toFixed(0)} mm²/m`, `4 % · Ac = ${(CUANTIA_VERTICAL_MAXIMA * Ac).toFixed(0)} mm²/m`) });
     if (vMax > CUANTIA_ATADO * Ac) pendientes.push({ motivo: `La vertical de ${d.muro} llega al ${((100 * vMax) / Ac).toFixed(1)} % de Ac (> 2 %): pide atado transversal como el de un pilar (CE A19 §9.6.4(1)), que no se comprueba.` });
     // R5 (F29, R-e): las horquillas de §9.6.4(2), salvo la exención de su nota; sin ellas, pendiente
-    const porQue = motivoHorquillas(a);
+    const porQue = motivoHorquillas(a, d.tierras);
     if (porQue && !a.horquillas) pendientes.push({ motivo: `Las parrillas de ${d.muro} piden al menos ${HORQUILLAS_M2} horquillas por m² (CE A19 §9.6.4(2)): ${porQue}. Escríbalas en el armado del muro (horquillas).` });
     else if (porQue && a.horquillas) {
       // 4 por m² justas cumplen (no el «≥ 1 falla» de Concreta)
       const u = HORQUILLAS_M2 / a.horquillas.porM2;
       filas.push({ id: "atado/horquillas", direccion: "vertical", descripcion: "Horquillas que atan las parrillas", articulo: "CE A19 §9.6.4(2)", aprovechamiento: u, estado: estadoCapas(u), refuerzos: [], grupo: "seccion", fila: { ...fila("atado/horquillas", "Horquillas que atan las parrillas", "CE A19 §9.6.4(2)", u, `${textoHorquillas(a.horquillas)} (${porQue})`, `≥ ${HORQUILLAS_M2}/m²`), status: estadoCapas(u) } });
     }
+  }
+
+  // ─── D1: las reglas de armado de la NCSE-02 para las pantallas ──────────────────────────────
+  if (d.sismo) {
+    const alto = d.plantas.length ? Math.max(...d.plantas.map((p) => p.z1)) - Math.min(...d.plantas.map((p) => p.z0)) : 0;
+    for (const x of filasSismoMuro(d.sismo, t, d.machones.map((m) => m.largo), alto, a)) {
+      const f = x.fila;
+      filas.push({ id: f.id, ...(x.direccion ? { direccion: x.direccion } : {}), ...(x.cara ? { cara: x.cara } : {}), descripcion: f.description, articulo: f.article, aprovechamiento: f.utilization, estado: f.status, refuerzos: [], grupo: x.que === "base" ? `base:${x.direccion!}:${x.cara ?? "izquierda"}` : "seccion", fila: f });
+    }
+    if (!a.cercosBorde && d.machones.length) pendientes.push({ motivo: motivoCercosBorde(d.muro) });
   }
 
   // ─── R4 (F26, `../capas.ts`): que quepan las cuatro capas y su separación libre ─────────────
@@ -668,12 +687,12 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
       refuerzos: (a.refuerzos ?? []).flatMap((x, i) => (x.direccion === dir && x.cara === c ? [{ indice: i, barras: x.barras }] : [])),
     });
     // La horizontal por fuera y la vertical por dentro, en cada cara (MU3-a)
-    const k = cantoCapas(t, r, [
+    const k = cantoCapas(t, (rc.izquierda + rc.derecha) / 2, [
       [capa("horizontal", "izquierda"), capa("vertical", "izquierda")],
       [capa("horizontal", "derecha"), capa("vertical", "derecha")],
     ]);
     const desc = "Caben las cuatro capas de la parrilla: 2·r + Σ Ø + libre ≤ t";
-    const valor = `2·${r} + ${k.diametros.join(" + ")} + ${k.libreMinima.toFixed(0)} = ${k.necesario.toFixed(0)} mm`;
+    const valor = `${rc.izquierda === rc.derecha ? `2·${r}` : `${rc.izquierda} + ${rc.derecha}`} + ${k.diametros.join(" + ")} + ${k.libreMinima.toFixed(0)} = ${k.necesario.toFixed(0)} mm`;
     for (const dir of DIRECCIONES_MURO)
       for (const c of CARAS_MURO) {
         const m = mayorDiametro(capa(dir, c));
@@ -699,7 +718,7 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
         const r0: { cara: CaraMuro; y: number; area: number }[] = [];
         for (const c of CARAS_MURO) {
           const b = a.vertical[c];
-          const cv = r + a.horizontal[c].diametro + b.diametro / 2;
+          const cv = rc[c] + a.horizontal[c].diametro + b.diametro / 2;
           if (!(L - 2 * cv > 0)) return null;
           const n = Math.max(2, Math.ceil((L - 2 * cv) / b.separacion - 1e-9) + 1);
           const paso = (L - 2 * cv) / (n - 1);
@@ -730,7 +749,7 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
         if ((dem.mz > 1e-6 || !Number.isFinite(uF)) && (!peor.flexion || uF > peor.flexion.util)) peor.flexion = { util: uF, dem, MRd: enPlano };
         if (!corto || !pl) continue;
         // Fuera de su plano: las dos caras como dos capas con todo su área
-        const capa = (c: CaraMuro) => ({ y: r + a.horizontal[c].diametro + a.vertical[c].diametro / 2, area: bs.filter((x) => x.cara === c).reduce((x, y) => x + y.area, 0) });
+        const capa = (c: CaraMuro) => ({ y: rc[c] + a.horizontal[c].diametro + a.vertical[c].diametro / 2, area: bs.filter((x) => x.cara === c).reduce((x, y) => x + y.area, 0) });
         const [ci, cd] = [capa("izquierda"), capa("derecha")];
         const fuera = momentoSeccion(N, t, L, [ci, { y: t - cd.y, area: cd.area }], hormigon.fcd, fyd, pr);
         llamadas++;

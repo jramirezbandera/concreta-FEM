@@ -35,6 +35,7 @@ import { dec } from "../concreta/lib/units/format.ts";
 import type { RCBeamInputs } from "../concreta/data/defaults.ts";
 import { ramasDe, type ArmadoViga, type BarrasCara, type CercosViga } from "../armado.ts";
 import type { DemandasVano, DemandasViga, DemandasZona, ExtremoViga, ZonaViga } from "../demandas/vigas.ts";
+import { filasSismoViga, motivoVigaDuctil, MU_ALTA } from "../sismoArmado.ts";
 import { losQueMandan, TRACCION_MINIMA, type InteraccionZona } from "../demandas/interaccion.ts";
 import { filaTorsionCompatibilidad, filasTorsion, torsionRC } from "./torsion.ts";
 
@@ -495,6 +496,21 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
           }
         }
       }
+    }
+  }
+
+  // ─── D1: las reglas de armado de la NCSE-02 en una viga principal ─────────────────────────────
+  if (v.sismo) {
+    if (v.sismo.mu >= MU_ALTA) pendiente(motivoVigaDuctil(v.sismo));
+    const de = (z: ZonaViga) => armaduraZona(a, z);
+    const largo = (z: ZonaViga) => {
+      const x = v.zonas.find((y) => y.zona === z);
+      return x ? x.hasta - x.desde : 0;
+    };
+    for (const x of filasSismoViga(v.sismo, g, a.inferior, { inicio: de("inicio"), centro: de("centro"), fin: de("fin") }, { inicio: largo("inicio"), centro: largo("centro"), fin: largo("fin") })) {
+      const sufijo = x.zona === "inicio" ? "Inicio" : x.zona === "fin" ? "Fin" : "";
+      const grupo = (x.que === "inferior" ? "inferior" : `${x.que}${sufijo}`) as GrupoArmado;
+      anotar(`${x.zona}/${x.fila.id}`, x.fila, grupo, x.que === "inferior" ? x.fila.description : `${NOMBRE_ZONA[x.zona]}: ${x.fila.description}`, x.zona);
     }
   }
 

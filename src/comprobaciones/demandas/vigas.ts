@@ -23,6 +23,7 @@ import type { Consultas, ExtremoDiagrama, Respuesta } from "../../compilador/con
 import type { Material, Seccion } from "../../compilador/fisico.ts";
 import type { Situacion } from "../../combinaciones/generador.ts";
 import type { Diagnostico } from "../../motor/diagnosticos.ts";
+import { enVigas, reglasSismo, type ReglasSismoVano } from "../sismoArmado.ts";
 import { porticoDe } from "../porticos.ts";
 import { momentosEmpotramiento, type TrozoMomentos } from "./empotramiento.ts";
 import { torsionRC } from "../comprobar/torsion.ts";
@@ -118,6 +119,8 @@ export interface DemandasVano {
    * `flecha` es null y no queda pendiente).
    */
   sobreCimentacion?: string;
+  /** D1: en una viga principal con el sismo del programa, las reglas de armado de la NCSE-02 (`../sismoArmado.ts`). */
+  sismo?: ReglasSismoVano;
 }
 
 export interface DemandasViga {
@@ -219,6 +222,8 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
   const cp = conjunto("ELS-CP");
   const car = conjunto("ELS-C");
 
+  const reglas = material.tipo === "hormigon" ? reglasSismo(q) : undefined;
+  const esSoporte = (x: string | null | undefined) => !!x && ((q.fisico.pilares ?? []).some((p) => p.id === x) || (q.fisico.muros ?? []).some((m) => m.id === x));
   const vanos: DemandasVano[] = [];
   vano: for (let i = 0; i < v.valor.vanos.length; i++) {
     const va = v.valor.vanos[i]!;
@@ -395,6 +400,8 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
       flecha,
       ...(sinFlecha ? { sinFlecha } : {}),
       ...(cimentacion ? { sobreCimentacion: cimentacion } : {}),
+      // (una viga de cimentación o sobre la losa de cimentación no es del pórtico)
+      ...(enVigas(reglas) && !rango && !cimentacion && (esSoporte(va.apoyoInicio?.objeto) || esSoporte(va.apoyoFin?.objeto)) ? { sismo: { ...reglas, soportes: [esSoporte(va.apoyoInicio?.objeto), esSoporte(va.apoyoFin?.objeto)] as [boolean, boolean] } } : {}),
     });
   }
   return { valido: true, valor: { viga: id, seccion, material, axilSinValor: v.valor.axilSinValor, situaciones: [...situaciones], combinaciones: elu.valor.factores.length, vanos }, diagnosticos };

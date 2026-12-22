@@ -110,6 +110,8 @@ export interface GeometriaDespieceMuro {
 export interface DatosDespieceMuro {
   /** Hasta la horizontal, mm (el de la obra). */
   recubrimiento: number;
+  /** D3: la suma de los de las dos caras, mm, si la de tierras lleva otro. */
+  recubrimientoCaras?: number;
   /** El anclaje básico por diámetro, m: [en buena adherencia (las verticales), en la de la cara superior (las horizontales)]. */
   anclajes: Readonly<Record<number, readonly [number, number]>>;
 }
@@ -364,7 +366,26 @@ export function despieceMuro(g: GeometriaDespieceMuro, a: Partial<ArmadoMuro> | 
     const area = L * H - g.huecos.reduce((x, h) => x + (h.hasta - h.desde) * (h.z1 - h.z0), 0);
     const n = Math.ceil(a.horquillas.porM2 * area - 1e-9);
     const gancho = patillaMinima(a.horquillas.diametro);
-    P.poner({ papel: "horquillas", que: `horquillas, ${a.horquillas.porM2} por m²`, n, diametro: a.horquillas.diametro, forma: conPatillas(Math.max(t - 2 * rec, 0), gancho, gancho), origen: "horquillas" });
+    P.poner({ papel: "horquillas", que: `horquillas, ${a.horquillas.porM2} por m²`, n, diametro: a.horquillas.diametro, forma: conPatillas(Math.max(t - (datos.recubrimientoCaras !== undefined ? datos.recubrimientoCaras / 1000 : 2 * rec), 0), gancho, gancho), origen: "horquillas" });
+  }
+  // ── D1: los cercos de borde de cada machón de la parte baja (NCSE-02, figura 4.21) ──
+  const cb = a.cercosBorde;
+  if (cb && cb.diametro > 0 && cb.separacion > 0) {
+    const cortes = [0, ...g.quiebros.map((q) => q.s), L].sort((x, y) => x - y);
+    const grupos = new Map<number, { n: number; b: number }>();
+    for (let i = 1; i < cortes.length; i++) {
+      const largo = cortes[i]! - cortes[i - 1]!;
+      if (!(largo > 1e-6)) continue;
+      const alto = Math.min(H, Math.max(largo, H / 6));
+      for (const m of menos(cortes[i - 1]!, cortes[i]!, g.huecos.filter((h) => h.z0 < alto - 1e-9).map((h) => [h.desde, h.hasta] as [number, number]))) {
+        const l = m.b - m.a;
+        const b = Math.max(l / 5, 2 * rec + 0.1);
+        const n = 2 * repartir(0, Math.min(H, Math.max(l, H / 6)), cb.separacion / 1000).length;
+        const x = grupos.get(cm(b));
+        grupos.set(cm(b), { n: (x?.n ?? 0) + n, b });
+      }
+    }
+    for (const { n, b } of grupos.values()) P.poner({ papel: "cercos", que: `cercos de borde de ${f2(b)} m, cada ${cb.separacion} mm`, n, diametro: cb.diametro, forma: { tramos: [desarrolloCerco({ b: t * 1000, h: b * 1000 }, cb, datos.recubrimiento)], giros: [] }, origen: "cercosBorde" });
   }
   return P.fin(avisos);
 }

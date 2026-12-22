@@ -439,7 +439,7 @@ La losa A de la cubierta de §3 con peso propio, 1,5 kN/m² de cargas muertas y 
 
 La tracción manda en la cara superior junto al pilar de cumbrera: el acero de los refuerzos casi se dobla (195 → 358 kg) aunque el momento de esa cara baja con la pendiente (§3.2). En la de cuatro aguas, los 1 526 kN/m son del metro del pilar central.
 
-### 12.4 Decisiones de Claude, por confirmar por el usuario
+### 12.4 Decisiones de Claude (confirmadas por el usuario el 2026-12-22 (`decisiones-por-confirmar.md`))
 
 - **LI5-a:** la tracción de dimensionado es n + |nxy| en cada dirección de armado (las franjas van según la pendiente y según la horizontal).
 - **LI5-b:** la compresión no se cuenta a favor, y por encima del 10 % de fcd·Ac la losa queda pendiente (no se comprueba el pandeo de una losa que trabaja como lámina comprimida).
@@ -473,7 +473,7 @@ Sin `plano` en los paños, la salida de antes bit a bit (sin cambio de versión 
 - `src/visor/viguetasInclinadas.test.ts`: el dibujo, el editor y el resumen. Cuatro entradas en el catálogo de no válidos de C4.
 - Referencia congelada: los dos paños de `congelado-li5.json`.
 
-### 13.3 Simplificaciones, por confirmar por el usuario
+### 13.3 Simplificaciones (confirmadas por el usuario el 2026-12-22 (`decisiones-por-confirmar.md`))
 
 - **LI5-f:** el intereje se mide en planta. Con las viguetas según la horizontal, la separación real es intereje/cos θ; la carga de cada una es la de su banda en planta, exacta.
 - **LI5-g:** la sección de la vigueta va con su eje fuerte en el plano vertical (no girada con el faldón) cuando corre según la horizontal.
@@ -600,7 +600,7 @@ El modelo real (una copia, sin sus 57 barras y vigas auxiliares): valida, compil
 
 El alámbrico, el sólido y el alzado de Comprobación (`inclinacionFisico.partirViga` y `subidaViga`): el tramo que va con la rampa, en su plano.
 
-### 17.6 Simplificaciones y lo que no está, por confirmar por el usuario
+### 17.6 Simplificaciones y lo que no está (confirmadas por el usuario el 2026-12-22 (`decisiones-por-confirmar.md`))
 
 - La unión por el eje y no por las caras (17.2): la losa de la rampa trabaja con la luz entre ejes de viga.
 - El margen de 0,10 m de 17.3.
@@ -664,7 +664,7 @@ Una viga de la rampa de hormigón rectangular descuenta lo que solapa con su los
   - en el lado alto, sin vigas en la cabeza, el pilar ya no se parte si el trozo entre la rampa y la losa de la planta quedaría con menos de 0,10 m libres (antes se partía con cualquier margen sobre t);
   - en el lado bajo, lo de 18.3.
 
-### 18.7 Simplificaciones y lo que no está, por confirmar por el usuario
+### 18.7 Simplificaciones y lo que no está (confirmadas por el usuario el 2026-12-22 (`decisiones-por-confirmar.md`))
 
 - El nudo de la planta «sujeta» el pilar si le llega cualquier cosa (también una barra ligera). No se mide cuánto arriostra.
 - El armado, uno por tramo: no se arma distinto bajo la rampa y sobre ella.
@@ -700,7 +700,7 @@ Dos casos más del mismo fallo de §18.1, vistos al recalcular el cine: lo que e
 - **Referencias congeladas: sin cambios** (ninguna tiene barras sobre pilares en una rampa ni pilares que acaben en la planta de una rampa dentro de ella).
 - **Lo que cambia respecto a antes:** sólo los modelos con esos dos casos; en ellos, las cotas de esas barras y de esas cabezas, su peso y sus esfuerzos.
 
-### 19.4 Simplificaciones y lo que no está, por confirmar por el usuario
+### 19.4 Simplificaciones y lo que no está (confirmadas por el usuario el 2026-12-22 (`decisiones-por-confirmar.md`))
 
 - «Nada más le llega» se mira en el nudo de la cabeza. Una losa horizontal de la planta que toque el pilar cuenta; una carga puntual en la planta sobre el pilar, no.
 - Con `nivelCabeza: "rampa"` y vigas a nivel en la cabeza, esas vigas se quedan unidas al nudo de la rampa: es para llevar la contraria a sabiendas.

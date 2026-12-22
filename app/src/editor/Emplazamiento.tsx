@@ -248,6 +248,7 @@ export function CampoEmplazamiento({ e, leyenda = "Emplazamiento · común al vi
         </div>
         {extra}
         {municipio && <p className="acc-fuente">ab y K: {textoProcedencia(municipio.procedencia)}.</p>}
+        {municipio?.nota && <p className="acc-fuente text-state-warn">{municipio.nota}</p>}
         {prov?.frontera && <p className="acc-fuente text-state-warn">Zona eólica: {prov.frontera.eolica}</p>}
       </dl>
     </fieldset>

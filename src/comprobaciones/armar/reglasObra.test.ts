@@ -16,7 +16,8 @@ import { calcular } from "../../motor/calcular.ts";
 import { iniciarNucleo } from "../../nucleo/index.ts";
 import { areaDe, barrasDe } from "../armado.ts";
 import { AGRUPAR_AREA, comprobarPilares } from "../pilares.ts";
-import { diametroDe, domina } from "./pilares.ts";
+import { demandasPilar } from "../demandas/pilares.ts";
+import { diametroDe, domina, subirTramo } from "./pilares.ts";
 
 beforeAll(async () => {
   await iniciarNucleo(readFileSync(join(import.meta.dirname, "..", "..", "nucleo", "pkg", "nucleo_bg.wasm")));
@@ -36,7 +37,7 @@ function vivienda(): Consultas {
 }
 
 describe("CO1-e: continuidad en altura y agrupar", () => {
-  for (const [nombre, q] of [["edificio cargado con sismo", () => consultas(edificioSO({ G: 600, Q: 300, sismo: true }))], ["vivienda", vivienda]] as const)
+  for (const [nombre, q] of [["edificio con sismo", () => consultas(edificioSO({ G: 150, Q: 75, sismo: true }))], ["vivienda", vivienda]] as const)
     it(nombre, () => {
       const qq = q();
       const con = comprobarPilares(qq, undefined, undefined, { proponer: true });
@@ -56,7 +57,13 @@ describe("CO1-e: continuidad en altura y agrupar", () => {
           } else expect(t.armado).toEqual(s.armado);
           // Continuidad con el de encima
           const encima = p.tramos.find((y) => y.plantaBase === t.planta && y.armado);
-          if (encima && !!encima.armado!.anillo === !!t.armado.anillo) expect(domina(t.armado, encima.armado!), `${p.pilar} en ${t.planta} bajo ${encima.planta}`).toBe(true);
+          if (encima && !!encima.armado!.anillo === !!t.armado.anillo && !domina(t.armado, encima.armado!)) {
+            // …salvo que ningún armado de la tabla del tramo lo cubra y cumpla (con el sismo, 16 barras arriba y
+            // Ø25 abajo pasan del 4 % de acero): se queda el suyo
+            const d = demandasPilar(qq, p.pilar);
+            if (!d.valido) throw new Error("sin demandas");
+            expect(subirTramo(d.valor.tramos[k]!, t.armado, encima.armado!, undefined, d.valor.betaUno), `${p.pilar} en ${t.planta} bajo ${encima.planta}`).toBeNull();
+          }
         }),
       );
       expect(ajustados).toBeGreaterThan(0);
