@@ -4,7 +4,7 @@
  * lo que calcula el programa, la lista agrupada de un gestor y el aviso de a cuántos objetos afecta
  * un cambio. Son sólo presentación: quien las usa lee y escribe los datos como antes.
  */
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { Plus, Search } from "lucide-react";
 import "./ficha.css";
 
@@ -40,9 +40,11 @@ export function CabeceraFicha({
 }
 
 /**
- * Un campo: su nombre (con el símbolo en mono y la unidad a la derecha), el control y, debajo, una
- * línea corta que dice qué es. El error, en su lugar.
+ * Un campo: su nombre (con el símbolo en mono), el control y, debajo, una línea corta que dice qué es.
+ * El error, en su lugar. La unidad va dentro de la caja, junto al número (`Entrada` la toma de aquí).
  */
+const Unidad = createContext<string | undefined>(undefined);
+
 export function Campo({
   nombre,
   simbolo,
@@ -79,9 +81,8 @@ export function Campo({
             </span>
           )}
         </span>
-        {unidad && <span className="v5-unidad">{unidad}</span>}
       </div>
-      {children}
+      <Unidad.Provider value={unidad}>{children}</Unidad.Provider>
       {error ? (
         <p className="v5-error" role="alert">
           {error}
@@ -111,6 +112,8 @@ export function Entrada({
   error?: boolean;
   mono?: boolean;
 }) {
+  const delCampo = useContext(Unidad);
+  const u = unidad ?? delCampo;
   return (
     <span className="v5-entrada" data-error={error || undefined}>
       <input
@@ -122,12 +125,12 @@ export function Entrada({
         data-mono={mono || undefined}
         onChange={(e) => onCambio(e.target.value)}
       />
-      {unidad && <span className="v5-entrada-unidad">{unidad}</span>}
+      {u && <span className="v5-entrada-unidad">{u}</span>}
     </span>
   );
 }
 
-/** Los valores típicos de un clic, con el campo para escribir otro (`children`) al final. */
+/** El campo (`children`), que lleva el valor, y a su lado los típicos de un clic. */
 export function ElegirRapido({
   opciones,
   valor,
@@ -145,6 +148,7 @@ export function ElegirRapido({
     a.replace(",", ".").trim() === b.replace(",", ".").trim();
   return (
     <div className="v5-rapido" role="group" aria-label={etiqueta}>
+      {children}
       {opciones.map((o) => (
         <button
           key={o}
@@ -155,7 +159,6 @@ export function ElegirRapido({
           {o}
         </button>
       ))}
-      {children}
     </div>
   );
 }

@@ -20,7 +20,8 @@ import { useVisor } from "../contexto.ts";
 import { AyudaCaso, LetraAccion, useCampoActivo } from "./AyudaCaso.tsx";
 import { Dialogo, DialogoBorrar } from "./Dialogos.tsx";
 import { FormularioObjeto, type ControlFicha } from "./Formulario.tsx";
-import { Lista, PreguntaCambios } from "./Gestores.tsx";
+import { PreguntaCambios } from "./Gestores.tsx";
+import { CabeceraFicha, Campo, ListaGrupos } from "../componentes/ficha.tsx";
 import { ACCIONES } from "./explicaciones.ts";
 import { cerrarGestor, type PedidoGestor } from "./referencia.tsx";
 
@@ -32,6 +33,16 @@ const GRUPOS = [
   ["Viento", "W"],
   ["Sismo", "E"],
 ] as const;
+/** Los grupos de la lista, por la acción de cada caso. */
+const GRUPOS_LISTA: readonly (readonly [string, readonly string[]])[] = [
+  ["Permanentes", ["G"]],
+  ["Uso", ["Q"]],
+  ["Nieve", ["S"]],
+  ["Viento", ["W"]],
+  ["Sismo", ["E"]],
+  ["Otras acciones", ["T", "A", "N"]],
+  ["Sin acción", [""]],
+];
 const USOS: readonly CategoriaUso[] = ["A", "B", "C", "D", "E", "G1", "G2"];
 
 export function GestorCasos({ pedido }: { pedido: PedidoGestor }) {
@@ -152,16 +163,24 @@ export function GestorCasos({ pedido }: { pedido: PedidoGestor }) {
           </>
         }
       >
-        <Lista
+        <ListaGrupos
           titulo="casos"
-          nuevaTexto="Nuevo caso"
-          nueva={!actual}
-          onNueva={() => antes(() => (setAviso(null), ir(-1)))}
-          elementos={casos.map((c) => ({ id: c.id, texto: c.nombre ?? "", detalle: describirCaso(c), n: usosDe(m, c.id).reduce((t, u) => t + u.n, 0), marca: c.accion?.tipo ?? "" }))}
+          nueva={{ texto: "Nuevo caso", activa: !actual, onClick: () => antes(() => (setAviso(null), ir(-1))) }}
+          grupos={GRUPOS_LISTA.map(([titulo, tipos]) => ({
+            titulo,
+            elementos: casos
+              .filter((c) => tipos.includes(c.accion?.tipo ?? ""))
+              .map((c) => ({
+                id: c.id,
+                texto: c.nombre ? `${c.nombre} · ${describirCaso(c)}` : describirCaso(c),
+                n: usosDe(m, c.id).reduce((t, u) => t + u.n, 0),
+                mini: <LetraAccion tipo={c.accion?.tipo} texto={c.accion?.tipo ?? "—"} />,
+              })),
+          }))}
           elegida={actual?.id ?? null}
           onElegir={(id) => antes(() => (setAviso(null), ir(casos.findIndex((c) => c.id === id))))}
         />
-        <div className="ges-ficha">
+        <div className="v5-ges">
           {pedido.para && <p className="ges-para">Para {pedido.para}</p>}
           {irA && <PreguntaCambios texto={pendiente} onDescartar={() => (setIrA(null), ficha.current?.descartar(), irA())} onSeguir={() => setIrA(null)} />}
           {aviso && (
@@ -171,104 +190,102 @@ export function GestorCasos({ pedido }: { pedido: PedidoGestor }) {
           )}
           {!actual ? (
             <>
+              <CabeceraFicha simbolo={<LetraAccion texto="+" />} tipo="Casos de carga" id="Nuevo caso" linea="Los típicos del CTE, con su acción y sus ψ. Los que ya están se reutilizan." />
               {!pedido.alElegir && (
-                <>
-                  <p className="dlg-et" style={{ marginTop: 0 }}>
-                    Casos típicos: el juego de una vez
-                  </p>
-                  <p className="ges-para">Crea de una vez los casos que pide casi cualquier edificio, con su acción y sus ψ del CTE. Los que ya estén se reutilizan.</p>
-                  <div className="ges-cuerpo">
-                    <div className="ges-datos">
-                      <div className="flex flex-wrap gap-x-5 gap-y-1.5 py-1">
-                        {(
-                          [
-                            ["permanentes", "Peso propio (G)"],
-                            ["cargasMuertas", "Cargas muertas aparte (CM)"],
-                            ["viento", "Viento ±X ±Y"],
-                            ["sismo", "Sismo X e Y"],
-                          ] as const
-                        ).map(([k, t]) => (
-                          <label key={k} className="flex items-center gap-1.5">
-                            <input type="checkbox" checked={juego[k]} onChange={(e) => poner({ [k]: e.target.checked })} />
-                            {t}
-                          </label>
-                        ))}
-                      </div>
-                      <label className="campo">
-                        <span>uso</span>
-                        <select className="sel" aria-label="Uso de los casos típicos" value={juego.uso ?? ""} onChange={(e) => poner({ uso: (e.target.value || null) as CategoriaUso | null })}>
-                          <option value="">(sin sobrecarga de uso)</option>
-                          {USOS.map((u) => (
-                            <option key={u} value={u}>
-                              {CASOS_TIPICOS.find((t) => t.clave === `Q${u}`)!.caso.nombre}
-                            </option>
-                          ))}
-                        </select>
+                <section className="v5-bloque" aria-label="Casos típicos: el juego de una vez">
+                  <h4>El juego de una vez</h4>
+                  <p className="v5-ges-nota">Los casos que pide casi cualquier edificio, en un paso de deshacer.</p>
+                  <div className="v5-interruptores">
+                    {(
+                      [
+                        ["permanentes", "Peso propio (G)"],
+                        ["cargasMuertas", "Cargas muertas aparte (CM)"],
+                        ["viento", "Viento ±X ±Y"],
+                        ["sismo", "Sismo X e Y"],
+                      ] as const
+                    ).map(([k, t]) => (
+                      <label key={k} data-on={juego[k] || undefined}>
+                        <input type="checkbox" checked={juego[k]} onChange={(e) => poner({ [k]: e.target.checked })} />
+                        {t}
                       </label>
-                      <label className="campo">
-                        <span>nieve</span>
-                        <select className="sel" aria-label="Nieve de los casos típicos" value={juego.nieve ?? ""} onChange={(e) => poner({ nieve: (e.target.value || null) as JuegoCasos["nieve"] })}>
-                          <option value="">(sin nieve)</option>
-                          <option value="hasta-1000">hasta 1000 m de altitud{nieveObraJuego === "hasta-1000" ? " · la de la obra" : ""}</option>
-                          <option value="mas-de-1000">más de 1000 m de altitud{nieveObraJuego === "mas-de-1000" ? " · la de la obra" : ""}</option>
-                        </select>
-                      </label>
-                    </div>
-                    <div className="ges-ver">
-                      <p className="ges-usos" style={{ marginTop: 4 }} aria-label="Lo que se va a hacer">
-                        {!delJuego.ok
-                          ? delJuego.mensaje
-                          : `${delJuego.nuevos.length ? `Se crean ${delJuego.nuevos.join(", ")}.` : "No se crea ninguno."}${delJuego.reutilizados.length ? ` Ya están: ${delJuego.reutilizados.join(", ")}.` : ""}`}
-                      </p>
-                      <button type="button" className="btn btn-p mt-2" disabled={!delJuego.ok || !delJuego.nuevos.length} onClick={crearJuego}>
-                        Crear los casos
-                      </button>
-                    </div>
+                    ))}
                   </div>
-                </>
+                  <div className="v5-campos">
+                    <Campo nombre="Sobrecarga de uso" ayuda={ed.proyecto.obra?.uso ? "La del uso de la obra, salvo que elija otra." : "La categoría de la tabla 3.1 del DB SE-AE."}>
+                      <select className="sel" aria-label="Uso de los casos típicos" value={juego.uso ?? ""} onChange={(e) => poner({ uso: (e.target.value || null) as CategoriaUso | null })}>
+                        <option value="">(sin sobrecarga de uso)</option>
+                        {USOS.map((u) => (
+                          <option key={u} value={u}>
+                            {CASOS_TIPICOS.find((t) => t.clave === `Q${u}`)!.caso.nombre}
+                          </option>
+                        ))}
+                      </select>
+                    </Campo>
+                    <Campo nombre="Nieve" ancho="medio" ayuda={nieveObraJuego ? "La de la altitud de la obra." : "Por la altitud: cambia su ψ."}>
+                      <select className="sel" aria-label="Nieve de los casos típicos" value={juego.nieve ?? ""} onChange={(e) => poner({ nieve: (e.target.value || null) as JuegoCasos["nieve"] })}>
+                        <option value="">(sin nieve)</option>
+                        <option value="hasta-1000">hasta 1000 m de altitud{nieveObraJuego === "hasta-1000" ? " · la de la obra" : ""}</option>
+                        <option value="mas-de-1000">más de 1000 m de altitud{nieveObraJuego === "mas-de-1000" ? " · la de la obra" : ""}</option>
+                      </select>
+                    </Campo>
+                  </div>
+                  <div className="v5-bloque-pie">
+                    <p aria-label="Lo que se va a hacer">
+                      {!delJuego.ok
+                        ? delJuego.mensaje
+                        : `${delJuego.nuevos.length ? `Se crean ${delJuego.nuevos.join(", ")}.` : "No se crea ninguno."}${delJuego.reutilizados.length ? ` Ya están: ${delJuego.reutilizados.join(", ")}.` : ""}`}
+                    </p>
+                    <button type="button" className="btn btn-p" disabled={!delJuego.ok || !delJuego.nuevos.length} onClick={crearJuego}>
+                      Crear los casos
+                    </button>
+                  </div>
+                </section>
               )}
-              <p className="dlg-et" style={pedido.alElegir ? { marginTop: 0 } : undefined}>
-                {pedido.alElegir ? "Típicos del CTE: un clic lo crea y lo elige" : "O uno a uno: un clic"}
-              </p>
-              <div className="grid grid-cols-[150px_minmax(0,1fr)] items-start gap-x-3 gap-y-2.5">
-                {GRUPOS.map(([g, tipo]) => (
-                  <Fragment key={g}>
-                    <span className="ges-grupo">
-                      <span>
+              <section className="v5-bloque" aria-label="Casos típicos uno a uno">
+                <h4>{pedido.alElegir ? "Típicos del CTE: un clic lo crea y lo elige" : "O uno a uno: un clic"}</h4>
+                <div className="v5-tipicos-casos">
+                  {GRUPOS.map(([g, tipo]) => (
+                    <Fragment key={g}>
+                      <span className="v5-tipicos-grupo">
                         <LetraAccion tipo={tipo} />
-                        {g}
+                        <span>
+                          <b>{g}</b>
+                          <small>{ACCIONES[tipo].breve}</small>
+                        </span>
                       </span>
-                      <small>{ACCIONES[tipo].breve}</small>
-                    </span>
-                    <div className="ges-tipicos" role="group" aria-label={`Casos típicos: ${g.toLowerCase()}`}>
-                      {CASOS_TIPICOS.filter((t) => t.grupo === g).map((t) => {
-                        const hay = ya.get(t.clave);
-                        return (
-                          <button key={t.clave} type="button" className="ges-tipico" style={{ textAlign: "left" }} title={`${t.caso.nombre} · ${describirCaso(t.caso)}${psiCaso(t.caso) ? ` · ψ ${psiCaso(t.caso)}` : ""}${hay ? ` (ya está: ${hay})` : ""}`} onClick={() => tipico(t.clave)}>
-                            <span>{t.clave === "S1000" ? "S >1000" : t.caso.id}</span>
-                            <small>{hay ? `ya está: ${hay}` : (t.caso.nombre ?? "").replace(/^Uso . · /, "").replace(/^Nieve \(más de 1000 m\)$/, "nieve de altura")}</small>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </Fragment>
-                ))}
-              </div>
+                      <div className="ges-tipicos" role="group" aria-label={`Casos típicos: ${g.toLowerCase()}`}>
+                        {CASOS_TIPICOS.filter((t) => t.grupo === g).map((t) => {
+                          const hay = ya.get(t.clave);
+                          return (
+                            <button key={t.clave} type="button" className="ges-tipico" data-hay={!!hay || undefined} style={{ textAlign: "left" }} title={`${t.caso.nombre} · ${describirCaso(t.caso)}${psiCaso(t.caso) ? ` · ψ ${psiCaso(t.caso)}` : ""}${hay ? ` (ya está: ${hay})` : ""}`} onClick={() => tipico(t.clave)}>
+                              <span>{t.clave === "S1000" ? "S >1000" : t.caso.id}</span>
+                              <small>{hay ? `ya está: ${hay}` : (t.caso.nombre ?? "").replace(/^Uso . · /, "").replace(/^Nieve \(más de 1000 m\)$/, "nieve de altura")}</small>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </Fragment>
+                  ))}
+                </div>
+              </section>
             </>
           ) : (
-            <div className="ges-cuerpo ancho">
-              <div className="ges-datos" {...manejadores}>
-                <p className="ges-cab">
-                  <span>{actual.id}</span>
-                  <small>{actual.nombre ?? "caso de carga"}</small>
-                </p>
-                <FormularioObjeto id={actual.id} tabla="casos" diferido={{ control: ficha, alCambiar }} />
+            <>
+              <CabeceraFicha
+                simbolo={<LetraAccion tipo={actual.accion?.tipo} grande />}
+                tipo="Caso de carga"
+                id={actual.id}
+                linea={`${actual.nombre ? `${actual.nombre} · ` : ""}${describirCaso(actual)} · ${usos.length ? `${usos.reduce((t, u) => t + u.n, 0) === 1 ? "lo usa" : "lo usan"} ${textoUsos(usos)}` : actual.pesoPropio ? "lo llena el programa con el peso de las piezas" : "no lo usa ninguna carga"}`}
+              />
+              <div className="v5-ges-cuerpo">
+                <div className="v5-ges-escrito" {...manejadores}>
+                  <FormularioObjeto id={actual.id} tabla="casos" sinTitulo estilo="ficha" diferido={{ control: ficha, alCambiar }} />
+                </div>
+                <div className="v5-ges-lado">
+                  <AyudaCaso caso={actual} m={m} campo={activo} />
+                </div>
               </div>
-              <div className="ges-ver">
-                <AyudaCaso caso={actual} m={m} campo={activo} />
-                <p className="ges-usos">{usos.length ? `Lo usan ${textoUsos(usos)}.` : "No lo usa ninguna carga."}</p>
-              </div>
-            </div>
+            </>
           )}
           {error && (
             <p className="msj fail ges-error" role="alert">

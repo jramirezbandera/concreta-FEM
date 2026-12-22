@@ -44,6 +44,7 @@ import type { ModeloFisico } from "../../../src/compilador/fisico.ts";
 import { useVisor } from "../contexto.ts";
 import { fmt, plural } from "../fmt.ts";
 import { Dialogo, DialogoBorrar } from "./Dialogos.tsx";
+import { getConcrete } from "../../../src/comprobaciones/concreta/data/materials.ts";
 import { tipoObraDeSeccion } from "../../../src/editor/obra.ts";
 import { DatosObra } from "./DatosObra.tsx";
 import { FichaAcciones } from "./FichaAcciones.tsx";
@@ -506,10 +507,10 @@ function GestorSecciones({ pedido }: { pedido: PedidoGestor }) {
 
 /** El nombre de cada medida y lo que es, para los campos de la ficha. */
 const MEDIDAS: Record<string, readonly [string, string]> = {
-  b: ["Ancho", "Según el eje y local; con giro 0, según X."],
-  h: ["Canto", "Según el eje z local: el de la flexión My."],
+  b: ["Ancho", "En una viga, el horizontal. En un pilar con giro 0, según Y."],
+  h: ["Canto", "En una viga, el vertical. En un pilar con giro 0, según X."],
   D: ["Diámetro", "El exterior de la sección."],
-  bf: ["Ancho del ala", "La capa de compresión que colabora."],
+  bf: ["Ancho del ala", "El de arriba. En una vigueta, su intereje."],
   hf: ["Espesor del ala", "Menor que el canto."],
   bw: ["Ancho del alma", "No mayor que el ala."],
 };
@@ -625,7 +626,7 @@ function DibujoSeccion({ datos, mini = false }: { datos: DatosSeccion | null; mi
     }
   })();
   if (!forma || !(forma.w > 0 && forma.h > 0) || !Number.isFinite(forma.w + forma.h)) {
-    return <div className={mini ? "ges-mini" : "ges-dibujo"}>{!mini && <span className="text-text-tertiary">{datos?.forma === "general" ? "Propiedades dadas, sin forma" : "Sin forma que dibujar"}</span>}</div>;
+    return <div className={mini ? "ges-mini" : "ges-dibujo"}>{mini && datos?.forma === "general" && <span className="v5-simbolo">A·I</span>}{!mini && <span className="text-text-tertiary">{datos?.forma === "general" ? "Propiedades dadas, sin forma" : "Sin forma que dibujar"}</span>}</div>;
   }
   const L = Math.max(forma.w, forma.h);
   const pad = L * (mini ? 0.08 : 0.32);
@@ -837,7 +838,7 @@ function idMaterialPropuesto(m: ModeloFisico, f: FormMaterial): string {
 const MINI_MATERIAL: Record<Material["tipo"], string> = { hormigon: "HA", acero: "S", general: "M" };
 const AYUDA_TIPO: Record<Material["tipo"], string> = {
   hormigon: "Hormigón: E sale de fck (el Ecm del Código Estructural)",
-  acero: "Acero: E = 210 000 MPa; el grado sólo da el nombre, porque el cálculo es elástico",
+  acero: "Acero: E = 210 000 MPa; el grado (el del nombre) sólo cuenta en las comprobaciones",
   general: "General: E, G y γ escritos a mano",
 };
 
@@ -849,38 +850,41 @@ function filasMaterial(mat: Material, p: { E: number; G: number; peso: number })
     { simbolo: "γ", que: "peso específico", valor: `${cifras(p.peso, 3)} kN/m³`, pista: QUE_ES.γ },
   ];
   if (mat.tipo === "hormigon") {
-    const fcm = mat.fck + 8;
-    const fctm = mat.fck <= 50 ? 0.3 * mat.fck ** (2 / 3) : 2.12 * Math.log(1 + fcm / 10);
-    filas.push({ simbolo: "fcd", que: "fck / 1,5", valor: `${fmt(mat.fck / 1.5, 1)} MPa`, pista: "Resistencia de cálculo a compresión, con γc = 1,5 (situaciones persistentes)." }, { simbolo: "fctm", que: "a tracción, media", valor: `${fmt(fctm, 2)} MPa`, pista: "Resistencia media a tracción del Código Estructural." });
+    const { fctm } = getConcrete(mat.fck);
+    filas.push({ simbolo: "fcd", que: "de cálculo, fck / 1,5", valor: `${fmt(mat.fck / 1.5, 1)} MPa`, pista: "Resistencia de cálculo a compresión, con γc = 1,5. Con sismo, los pilares se comprueban con 1,3." }, { simbolo: "fctm", que: "a tracción, media", valor: `${fmt(fctm, 2)} MPa`, pista: "Resistencia media a tracción del Código Estructural." });
   }
   return filas;
 }
 
-/** El diagrama de cálculo del material: la parábola-rectángulo del hormigón o la recta del acero. */
+/**
+ * El diagrama de cálculo del hormigón, a escala: la parábola σ = fcd·(1 − (1 − ε/εc2)ⁿ) hasta εc2 y la
+ * recta hasta εcu2, con los valores de las comprobaciones (cambian por encima de fck 50). El acero y un
+ * material general se calculan elásticos: no tienen diagrama que enseñar.
+ */
 function DiagramaMaterial({ material }: { material: Material }) {
-  if (material.tipo === "general") return null;
-  if (material.tipo === "acero")
-    return (
-      <svg role="img" aria-label="Diagrama tensión-deformación elástico del acero" viewBox="0 0 268 96">
-        <line x1="24" y1="80" x2="262" y2="80" className="v5-eje" />
-        <line x1="24" y1="80" x2="24" y2="6" className="v5-eje" />
-        <path d="M24 80 L 248 14" className="v5-curva" />
-        <text x="30" y="16" className="v5-rot">σ</text>
-        <text x="250" y="94" className="v5-rot">ε</text>
-        <text x="132" y="40" className="v5-rot">E</text>
-      </svg>
-    );
-  const fcd = material.fck / 1.5;
+  if (material.tipo !== "hormigon") return null;
+  const { fcd, eps_c2, eps_cu, n } = getConcrete(material.fck);
+  const X = (eps: number) => 24 + (220 * eps) / eps_cu;
+  const Y = (f: number) => 84 - 62 * f;
+  const curva = Array.from({ length: 21 }, (_, i) => i / 20).map((t) => `${X(t * eps_c2).toFixed(1)} ${Y(1 - (1 - t) ** n).toFixed(1)}`);
+  // En tanto por uno: a este tamaño, «‰» se lee «%»
+  const deformacion = (e: number) => String(Number(e.toFixed(4))).replace(".", ",");
   return (
     <svg role="img" aria-label="Diagrama parábola-rectángulo del hormigón" viewBox="0 0 268 104">
       <line x1="24" y1="84" x2="262" y2="84" className="v5-eje" />
       <line x1="24" y1="84" x2="24" y2="6" className="v5-eje" />
-      <path d="M24 84 Q 92 20 144 22 L 244 22" className="v5-curva" />
-      <line x1="144" y1="22" x2="144" y2="84" className="v5-guia" />
-      <line x1="244" y1="22" x2="244" y2="84" className="v5-guia" />
-      <text x="30" y="16" className="v5-rot">fcd {fmt(fcd, 1)}</text>
-      <text x="132" y="98" className="v5-rot">2 ‰</text>
-      <text x="228" y="98" className="v5-rot">3,5 ‰</text>
+      <path d={`M${curva.join(" L")} L${X(eps_cu)} ${Y(1)}`} className="v5-curva" />
+      {[eps_c2, eps_cu].map((e) => (
+        <g key={e}>
+          <line x1={X(e)} y1={Y(1)} x2={X(e)} y2={Y(0)} className="v5-guia" />
+          <text x={X(e)} y="98" textAnchor="middle" className="v5-rot">
+            {deformacion(e)}
+          </text>
+        </g>
+      ))}
+      <text x="30" y="16" className="v5-rot">
+        fcd {fmt(fcd, 1)} MPa
+      </text>
     </svg>
   );
 }
@@ -1020,7 +1024,7 @@ function GestorMateriales({ pedido }: { pedido: PedidoGestor }) {
               <span>Añadir de los típicos</span>
               <div className="v5-tipicos" role="group" aria-label="Materiales típicos">
                 {MATERIALES_TIPICOS.map((x) => (
-                  <button key={x.id} type="button" disabled={hay.has(x.id)} title={hay.has(x.id) ? "Ya está en el proyecto" : `${describirMaterial(x)}${x.tipo === "acero" ? " (el grado sólo da el nombre: el cálculo es elástico)" : ""}`} onClick={() => crearCon(x)}>
+                  <button key={x.id} type="button" disabled={hay.has(x.id)} title={hay.has(x.id) ? "Ya está en el proyecto" : `${describirMaterial(x)}${x.tipo === "acero" ? " (el grado cuenta en las comprobaciones)" : ""}`} onClick={() => crearCon(x)}>
                     {x.id}
                   </button>
                 ))}
@@ -1099,7 +1103,7 @@ function GestorMateriales({ pedido }: { pedido: PedidoGestor }) {
               {actual && cambiado && usos.length > 0 && <AvisoUsos cuantos={textoUsos(usos)} consejo="Para cambiar sólo algunos, cree otro material y asígneselo." />}
             </div>
             <div className="v5-ges-lado">
-              <BloqueCalculado dibujo={material ? <DiagramaMaterial material={material} /> : undefined} filas={props && material ? filasMaterial(material, props) : []} nota={material?.tipo === "hormigon" ? "E es el Ecm del Código Estructural: 22·(fcm/10)^0,3 GPa. Sólo cambia los desplazamientos." : material?.tipo === "acero" ? "El grado sólo da el nombre: el cálculo es elástico." : undefined} />
+              <BloqueCalculado dibujo={material ? <DiagramaMaterial material={material} /> : undefined} filas={props && material ? filasMaterial(material, props) : []} nota={material?.tipo === "hormigon" ? "E es el Ecm del Código Estructural: 22·(fcm/10)^0,3 GPa, con fcm = fck + 8. Más fck es más rigidez: menos flecha y desplome, y otro reparto si hay varios hormigones." : material?.tipo === "acero" ? "El cálculo sólo usa E, G y γ. El grado (S275 o S355) se lee del nombre y manda en las comprobaciones." : undefined} />
             </div>
           </div>
           {error && (

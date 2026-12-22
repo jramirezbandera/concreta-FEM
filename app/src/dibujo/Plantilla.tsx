@@ -34,7 +34,8 @@ import { Ayuda } from "../componentes/Ayuda.tsx";
 import { Cabecera, Seccion } from "../componentes/comunes.tsx";
 import { abrirGestor, EDITAR, esDelGestor, NUEVA, OpcionesGestor } from "../editor/referencia.tsx";
 import { rotuloCota } from "../../../src/agente/render/ejes.ts";
-import { cota, fmt, plural, esSimbolo } from "../fmt.ts";
+import { cota, fmt, plural } from "../fmt.ts";
+import { NombreCampo } from "../componentes/NombreCampo.tsx";
 import type { ControladorDibujo, Instantanea } from "./controlador.ts";
 import { Grupo } from "../componentes/Grupo.tsx";
 import { Vacio } from "../componentes/Vacio.tsx";
@@ -294,7 +295,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
         <Seccion titulo="Plantilla" valor="para los siguientes">
           <div className="py-1">
             <label className="campo">
-              <span>desde</span>
+              <span><NombreCampo texto="desde" /></span>
               <select className="sel" value={t.pilar.desde ?? ""} aria-label="Planta de la base" onChange={(x) => elegirPlanta("desde", x.target.value)}>
                 <option value="">{`${m.plantas.at(-1)?.id ?? "—"} · la más baja`}</option>
                 {opcionesPlantas}
@@ -302,7 +303,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
               </select>
             </label>
             <label className="campo">
-              <span>hasta</span>
+              <span><NombreCampo texto="hasta" /></span>
               <select className="sel" value={t.pilar.hasta ?? ""} aria-label="Planta de la cabeza" data-error={!!pl && !pl.ok} onChange={(x) => elegirPlanta("hasta", x.target.value)}>
                 <option value="">{`${planta ?? "—"} · la de la vista`}</option>
                 {opcionesPlantas}
@@ -330,7 +331,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
           <div className="py-1">
             <CampoSeccion modelo={m} valor={t.viga.seccion} tipo="V" editar={editar} onCambio={(s) => setPlantillas({ ...t, viga: { ...t.viga, seccion: s } })} />
             <div className="campo">
-              <span>alinear</span>
+              <span><NombreCampo texto="alinear" /></span>
               <Grupo rol="radiogroup" etiqueta="Alinear" className="seg dib-seg">
                 {ALINEAR.map((a) => (
                   <button key={a.v} type="button" role="radio" aria-checked={(t.viga.alinear ?? "eje") === a.v} data-on={(t.viga.alinear ?? "eje") === a.v} onClick={() => setPlantillas({ ...t, viga: { ...t.viga, alinear: a.v } })}>
@@ -434,14 +435,14 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
         <Seccion titulo="Plantilla" valor="para los siguientes">
           <div className="py-1">
             <label className="campo">
-              <span>desde</span>
+              <span><NombreCampo texto="desde" /></span>
               <select className="sel" value={t.muro?.desde ?? ""} aria-label="Planta de la base" onChange={(x) => setPlantillas({ ...t, muro: { ...t.muro, desde: x.target.value || undefined } })}>
                 <option value="">{`${m.plantas.at(-1)?.id ?? "—"} · la más baja`}</option>
                 {opcionesPlantas}
               </select>
             </label>
             <label className="campo">
-              <span>hasta</span>
+              <span><NombreCampo texto="hasta" /></span>
               <select className="sel" value={t.muro?.hasta ?? ""} aria-label="Planta de la cabeza" data-error={!!plMuro && !plMuro.ok} onChange={(x) => setPlantillas({ ...t, muro: { ...t.muro, hasta: x.target.value || undefined } })}>
                 <option value="">{`${planta ?? "—"} · la de la vista`}</option>
                 {opcionesPlantas}
@@ -451,7 +452,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
             <NumeroCampo etiqueta="espesor" unidad="m" valor={t.muro?.espesor} onCambio={(espesor) => setPlantillas({ ...t, muro: { ...t.muro, espesor } })} max={LONGITUD_MAXIMA.espesor} />
             <CampoMaterial modelo={m} valor={t.muro?.material} para="la plantilla de Muro" editar={editar} onCambio={(material) => setPlantillas({ ...t, muro: { ...t.muro, material } })} />
             <label className="campo">
-              <span>base</span>
+              <span><NombreCampo texto="base" /></span>
               <select className="sel" value={t.muro?.base ?? "empotrado"} aria-label="Base" onChange={(x) => setPlantillas({ ...t, muro: { ...t.muro, base: x.target.value as "empotrado" } })}>
                 <option value="empotrado">empotrado</option>
                 <option value="articulado">articulado</option>
@@ -514,7 +515,7 @@ function PlantillaBarraPanel({ modelo: m, t, opcionesPlantas, editar, poner }: {
         </label>
         {t.soloTraccion && <p className="nota">Una diagonal esbelta: se calcula lineal y se avisa si queda comprimida en alguna combinación.</p>}
         <label className="campo">
-          <span>planta del fin</span>
+          <span><NombreCampo texto="planta del fin" /></span>
           <select className="sel" value={t.fin ?? ""} aria-label="Planta del fin" onChange={(x) => poner({ fin: x.target.value || undefined })}>
             <option value="">la de la vista del segundo clic</option>
             {opcionesPlantas}
@@ -665,14 +666,14 @@ export function NumeroCampo({ etiqueta, unidad, valor, onCambio, ayuda, falta, c
       <span>
         {ayuda ? (
           <Ayuda texto={ayuda}>
-            <span className="campo-nombre">{etiqueta}</span>
+            <NombreCampo texto={etiqueta} />
           </Ayuda>
         ) : (
-          <span className="campo-nombre">{etiqueta}</span>
+          <NombreCampo texto={etiqueta} />
         )}
       </span>
       <span className="dib-unidad" data-unidad={unidad}>
-        <input value={mostrado} placeholder={falta ? "obligatorio" : vacio} data-error={mal || (!!falta && !mostrado.trim())} data-falta-campo={(!!falta && !mostrado.trim()) || undefined} aria-label={etiqueta} aria-invalid={mal} onChange={(x) => teclear(x.target.value)} onBlur={escribir} onKeyDown={(x) => x.key === "Enter" && escribir()} />
+        <input value={mostrado} placeholder={falta ? "obligatorio" : vacio} data-error={mal} data-falta={(!!falta && !mostrado.trim()) || undefined} data-falta-campo={(!!falta && !mostrado.trim()) || undefined} aria-label={etiqueta} aria-invalid={mal} onChange={(x) => teclear(x.target.value)} onBlur={escribir} onKeyDown={(x) => x.key === "Enter" && escribir()} />
       </span>
       {mal && <p className="error">Un número</p>}
       {grande && <p className="error">{u ? `Como mucho ${String(max).replace(".", ",")} m` : `¿${t} m? Si son ${en}, escriba ${String(n / d).replace(".", ",")} o «${t} ${en}»`}</p>}
@@ -708,7 +709,9 @@ function CampoSeccion({ modelo: m, valor, tipo, editar, onCambio, etiqueta = "se
   const elegida = m.secciones.find((s) => s.id === valor);
   return (
     <div className="campo">
-      <span data-simbolo={esSimbolo(etiqueta) || undefined}>{etiqueta}</span>
+      <span>
+        <NombreCampo texto={etiqueta} />
+      </span>
       {ninguna ? (
         <button type="button" className="btn btn-p" data-falta-campo onClick={() => abrir(NUEVA)}>
           <Plus size={14} />
@@ -739,7 +742,9 @@ function CampoSeccion({ modelo: m, valor, tipo, editar, onCambio, etiqueta = "se
 export function Segmentado<T extends string>({ etiqueta, valor, opciones, onCambio, ayuda }: { etiqueta: string; valor: T; opciones: readonly (readonly [T, string])[]; onCambio: (v: T) => void; ayuda?: ReactNode }) {
   return (
     <div className="campo">
-      <span data-simbolo={esSimbolo(etiqueta) || undefined}>{etiqueta}</span>
+      <span>
+        <NombreCampo texto={etiqueta} />
+      </span>
       <Grupo rol="radiogroup" etiqueta={etiqueta} className="seg dib-seg">
         {opciones.map(([v, texto]) => (
           <button key={v} type="button" role="radio" aria-checked={valor === v} data-on={valor === v} onClick={() => onCambio(v)}>
@@ -771,7 +776,7 @@ function CampoMaterial({ modelo: m, valor, para, editar, onCambio }: { modelo: M
     });
   return (
     <label className="campo">
-      <span>material</span>
+      <span><NombreCampo texto="material" /></span>
       <select className="sel" value={valor ?? ""} aria-label="Material" data-error={!valor} onChange={(x) => (esDelGestor(x.target.value) ? abrir(x.target.value) : onCambio(x.target.value))}>
         {!valor && <option value="">(ninguno)</option>}
         {m.materiales.map((x) => (
@@ -934,11 +939,11 @@ function CampoBalasto({ etiqueta, valor, onCambio, ayuda, falta, vacio }: { etiq
     <label className="campo">
       <span>
         <Ayuda texto={ayuda}>
-          <span className="campo-nombre">{etiqueta}</span>
+          <NombreCampo texto={etiqueta} />
         </Ayuda>
       </span>
       <span className="dib-unidad" data-unidad="kN/m³">
-        <input value={mostrado} placeholder={falta ? "obligatorio" : vacio} data-error={!!error || (!!falta && !t)} aria-label={etiqueta} aria-invalid={!!error} onChange={(x) => setTexto(x.target.value)} onBlur={escribir} onKeyDown={(x) => x.key === "Enter" && escribir()} />
+        <input value={mostrado} placeholder={falta ? "obligatorio" : vacio} data-error={!!error} data-falta={(!!falta && !t) || undefined} aria-label={etiqueta} aria-invalid={!!error} onChange={(x) => setTexto(x.target.value)} onBlur={escribir} onKeyDown={(x) => x.key === "Enter" && escribir()} />
       </span>
       {error && <p className="error">{error}</p>}
     </label>
@@ -1339,7 +1344,7 @@ function PanelReticula({ modelo: m, editar }: { modelo: ModeloFisico; editar: (o
           <input value={y} onChange={(e) => setY(e.target.value)} placeholder="5 5,5" aria-label="Luces en Y" data-error={!ly.ok || undefined} />
         </label>
         <label className="campo">
-          <span>origen</span>
+          <span><NombreCampo texto="origen" /></span>
           <input value={origen} onChange={(e) => setOrigen(e.target.value)} aria-label="Origen de la retícula, x; y" data-error={!p0 || undefined} />
         </label>
         <label className="campo">

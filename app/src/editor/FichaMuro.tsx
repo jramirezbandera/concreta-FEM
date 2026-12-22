@@ -154,9 +154,12 @@ export function AlzadoMuroPanel({ id }: { id: string }) {
               <text x={X(a.largo) + 4} y={Y(p.z) + 4}>
                 {p.id}
               </text>
-              <text x={X(a.largo) + 4} y={Y(p.z) + 15} className="cq-guia-texto">
-                {i === 0 ? "base" : `+${coma(p.z)}`}
-              </text>
+              {/* En un muro largo la planta mide pocos píxeles: la cota se montaría en el nombre de la de abajo */}
+              {(i === 0 || (p.z - a.plantas[i - 1]!.z) * k >= 28) && (
+                <text x={X(a.largo) + 4} y={Y(p.z) + 15} className="cq-guia-texto">
+                  {i === 0 ? "base" : `+${coma(p.z)}`}
+                </text>
+              )}
             </g>
           ))}
           {/* Los tramos: la esquina, discontinua, y el largo de cada uno abajo */}

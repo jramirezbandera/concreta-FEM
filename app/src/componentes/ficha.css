@@ -18,7 +18,6 @@
 .v5-campo:focus-within .v5-campo-nombre { color: var(--color-accent-text); }
 .v5-simbolo { font-family: var(--font-mono); color: var(--color-text-secondary); }
 .v5-oblig { color: var(--color-state-fail); }
-.v5-unidad { font: 11px var(--font-mono); color: var(--color-text-tertiary); }
 .v5-ayuda, .v5-error { margin: 0; font-size: 11px; line-height: 1.45; color: var(--color-text-tertiary); }
 .v5-error { color: var(--color-state-fail-text); }
 .v5-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
@@ -38,7 +37,7 @@
 .v5-rapido > button { flex: 1; min-width: 0; height: 28px; padding: 0 4px; border: 1px solid var(--color-border-main); border-radius: 6px; background: none; font: 13px var(--font-mono); color: var(--color-text-secondary); cursor: pointer; }
 .v5-rapido > button:hover { border-color: var(--color-border-strong); color: var(--color-text-primary); }
 .v5-rapido > button[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-tint-accent); color: var(--color-text-primary); }
-.v5-rapido > .v5-entrada { flex: 0 0 88px; }
+.v5-rapido > .v5-entrada { flex: 0 0 96px; margin-right: 4px; }
 
 /* Lo que calcula el programa */
 .v5-calc { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--color-border-sub); border-radius: 12px; background: var(--color-bg-primary); }
@@ -105,3 +104,43 @@
 .v5-lista-mini .ges-mini { width: 24px; height: 24px; }
 .v5-cab-simbolo .ges-mini { width: 32px; height: 32px; }
 .v5-perfil { margin-top: -4px; }
+
+/* El formulario de una tabla como ficha (`FormularioObjeto` con estilo «ficha»): nombre encima, ayuda debajo */
+.form-datos[data-estilo="ficha"] { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px 12px; padding: 0; align-items: start; }
+.form-datos[data-estilo="ficha"] > :not(.campo) { grid-column: 1 / -1; }
+.form-datos[data-estilo="ficha"] .campo { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 0; }
+.form-datos[data-estilo="ficha"] .campo > span:first-child { justify-content: space-between; font-size: 12px; color: var(--color-text-primary); }
+.form-datos[data-estilo="ficha"] .campo:focus-within > span:first-child { color: var(--color-accent-text); }
+.form-datos[data-estilo="ficha"] .campo p { grid-column: auto; margin: 0; }
+.form-datos[data-estilo="ficha"] .campo-grupo { margin: 6px 0 -2px; }
+.form-datos[data-estilo="ficha"] > .campo-grupo:first-child { margin-top: 0; }
+.form-datos[data-estilo="ficha"] .form-leyenda { margin: 0; }
+
+/* La acción de un caso, en tarjetas */
+.v5-acciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 0 14px 6px; }
+.form-datos[data-estilo="ficha"] .v5-acciones { padding: 0; }
+.v5-acciones > button { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; border: 1px solid var(--color-border-main); border-radius: 8px; background: none; text-align: left; cursor: pointer; color: var(--color-text-primary); }
+.v5-acciones > button:hover { border-color: var(--color-border-strong); }
+.v5-acciones > button[aria-checked="true"] { border-color: var(--color-accent); background: var(--color-tint-accent); }
+.v5-accion-texto { display: flex; flex-direction: column; min-width: 0; }
+.v5-accion-texto b { font-size: 12px; font-weight: 500; }
+.v5-accion-texto small { font-size: 11px; line-height: 1.35; color: var(--color-text-tertiary); }
+.v5-acciones > .v5-accion-sin { grid-column: 1 / -1; justify-content: center; font-size: 12px; color: var(--color-text-secondary); border-style: dashed; }
+.v5-acciones > .v5-accion-sin[aria-checked="true"] { border-style: solid; color: var(--color-text-primary); }
+
+/* Un bloque con borde dentro de una ficha (el juego de casos típicos) */
+.v5-bloque { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--color-border-sub); border-radius: 12px; background: var(--color-bg-primary); }
+.v5-bloque > h4 { margin: 0; font-size: 13px; font-weight: 600; color: var(--color-text-primary); }
+.v5-bloque > .v5-ges-nota { margin-top: -8px; }
+.v5-bloque-pie { display: flex; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid var(--color-border-sub); }
+.v5-bloque-pie > p { flex: 1; margin: 0; font-size: 12px; color: var(--color-text-secondary); }
+.v5-interruptores { display: flex; flex-wrap: wrap; gap: 6px; }
+.v5-interruptores > label { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--color-border-main); border-radius: 999px; font-size: 12px; color: var(--color-text-secondary); cursor: pointer; }
+.v5-interruptores > label[data-on] { border-color: var(--color-accent); background: var(--color-tint-accent); color: var(--color-text-primary); }
+.v5-interruptores input { accent-color: var(--color-accent); }
+.v5-tipicos-casos { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 10px 12px; align-items: start; }
+.v5-tipicos-grupo { display: flex; align-items: flex-start; gap: 8px; }
+.v5-tipicos-grupo > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.v5-tipicos-grupo b { font-size: 12px; font-weight: 500; color: var(--color-text-primary); }
+.v5-tipicos-grupo small { font-size: 11px; line-height: 1.35; color: var(--color-text-tertiary); }
+.ges-tipico[data-hay] { opacity: .6; }

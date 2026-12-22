@@ -7,13 +7,51 @@
 - **Prototipo:** el lienzo «FEM 3D · Menús y Propiedades v5» (https://claude.ai/artifact/KDCjxRtfeTpg3fKwuMm4qG), con materiales, secciones, Datos de la obra, Propiedades de un pilar y de un apoyo, y la barra de Modelo por grupos.
 - **Ampliado el mismo día:** el usuario dio el visto bueno al grafismo y pidió extenderlo a toda la aplicación: todos los menús y cómo se presenta todo.
 
-## 2. Por qué se ve genérico
+## 2. La auditoría (rehecha el 2026-12-23)
 
-- **Propiedades se genera de las columnas de las tablas** (`Formulario.tsx` con `DEF_TABLAS`). Cada campo sale como una etiqueta y una caja, en una lista, sin dibujo ni orden de lectura. Sólo el forjado, el pilar y el muro tienen algo propio debajo.
-- **Los gestores dejan media ventana vacía.** La ficha es una columna de cajas y lo calculado sale como pares «E 32 837 MPa» sin decir qué es ni de dónde sale.
-- **Datos de la obra es un formulario de arriba abajo:** no se ve qué está completo ni dónde está cada cosa.
-- **La ayuda está escondida:** un globo al pasar el ratón por el nombre del campo. Quien no sabe que está, no la ve.
-- **Los controles son genéricos:** un desplegable para el punto fijo de un pilar, seis casillas para los grados de libertad de un apoyo, una caja de texto para un giro.
+La primera (2026-12-22) se hizo mirando cuatro diálogos y un pilar. El usuario pidió repetirla con otro modelo, y ésta se ha hecho sin dar por bueno lo anterior: 57 pantallas de la app compilada (los cuatro espacios, los gestores, las fichas de acciones, nueve plantillas de Modelo y cinco de Cargas, las fichas de cada tipo de objeto y los nueve modos de Resultados), en claro a 1920 × 1080 y en oscuro a 1366 × 768, con la vivienda, el muestrario, el pórtico de acero y un edificio real grande. En cada una se midieron además textos cortados, contraste, tamaños de letra, lo que se sale de la ventana y las palabras en monoespaciada.
+
+### 2.1 Lo que estaba mal en lo ya hecho (corregido)
+
+| | Qué | Ahora |
+|---|---|---|
+| A-1 | **Ayuda falsa:** el ancho b de un pilar con giro 0, «según X». Es el canto h el que va según X (`fisico.ts`, `puntoFijo.ts`) | b, según Y; h, según X; y en una viga, horizontal y vertical |
+| A-2 | **Texto falso:** el módulo E «sólo cambia los desplazamientos» | más rigidez, menos flecha y otro reparto si hay varios hormigones |
+| A-3 | **Texto falso** (de antes de la v5): el grado de un acero «sólo da el nombre». Desde las comprobaciones de acero, S275 o S355 se lee del nombre y manda en ellas | se dice |
+| A-4 | **Diagrama del hormigón mal dibujado:** la curva pasaba del tope y 2 ‰ no caía en su sitio; el del acero era una recta sin nada que leer | la parábola con las εc2, εcu2 y n de las comprobaciones, a escala, también por encima de fck 50; el acero, sin dibujo |
+| A-5 | El fck elegido salía dos veces, con la caja detrás de los botones, y la unidad, lejos del número | la caja delante y la unidad dentro |
+| A-6 | Las tarjetas de la acción de un caso, con la explicación cortada | en dos líneas |
+
+### 2.2 Lo que se ha encontrado en el resto
+
+**Graves (dicen otra cosa o no se pueden usar):**
+
+- **B-1, corregido.** Las plantillas de dibujo ponían mayúscula a los símbolos: «Q» por q, «Z0» por z0, «P0» por p0, «Pp» por pp. Y sin nombre: «F», «Qb», «Z1». Ahora llevan su nombre («Carga q», «Presión en z0», «Peso propio», «Canto h»; `NombreCampo.tsx`).
+- **B-2, corregido.** A 1366 px, mientras calcula, «Calculando…» se salía de la ventana (y repetía lo que ya dicen la píldora y «Cancelar»).
+- **B-3, corregido.** Propiedades dice «Un campo vacío dice en gris lo que vale», y el giro y las liberaciones de un pilar decían «—».
+- **B-4, corregido.** El muro de un empuje y el forjado de una carga se escribían a mano; ahora se eligen de la lista.
+- **B-5, corregido.** En el croquis de un muro largo, los nombres de las plantas y sus cotas se pisaban.
+- **B-6, corregido.** Una plantilla recién abierta marcaba en rojo, como un error, lo que aún no se había escrito. Ahora va a trazos, como en Propiedades; el rojo es para lo que no vale.
+- **B-7.** Los grados de libertad de un apoyo son «001000» en su ficha y «ux uy uz rx ry rz» en su plantilla; lo libre de un pilar, seis cifras en una caja. Nadie sabe leerlo sin la ayuda (V5-4).
+
+**De orden y jerarquía:**
+
+- **B-8.** Cuatro títulos antes del primer dato: «Propiedades», «Pilar · P1», «Datos · pilares», «General»; y el id, dos veces (en la cabecera y en «Referencia»).
+- **B-9.** La cabecera de la ficha no dice lo que define al objeto: la del pilar sólo pone «P1», sin sección, material ni plantas.
+- **B-10.** La geometría de una viga, una losa o un muro es una caja con «0 0; 18 0; 18 11; 0…» cortada. Se edita en el dibujo; ahí sobra o va plegada.
+- **B-11.** La losa de cimentación, dentro de Forjado, parte además los botones de tipo en dos filas.
+- **B-12.** Datos de la obra es una columna de más de 25 campos sin índice.
+- **B-13.** Cada ayuda de una plantilla se lee tres veces: en Propiedades, en la barra de estado y bajo el botón «Recuadro».
+
+**De Resultados y Comprobación:**
+
+- **B-14.** Reacciones abre en la planta que se miraba, que casi nunca tiene apoyos: sale un plano sin ninguna reacción y un botón «Ir a PB».
+- **B-15.** Muros abre con el panel de abajo vacío («Elija un muro»), aunque sólo haya uno.
+- **B-16.** Las burbujas de los ejes quedan cortadas por el borde de la vista o debajo de los botones, en casi todas las plantas. El encuadre no las cuenta a propósito; lo que falta es que se queden pegadas al borde de lo visible, como en un plano de CAD.
+- **B-17.** A 1366 × 768, con el panel de abajo abierto, el dibujo de Armado y Deformada ocupa menos de un tercio de la pantalla.
+- **B-18.** El informe de revisión escribe «fuera de [1000000; 4,00e+8] kN/m²» y «`pesoPropio`».
+
+**Lo que está bien y no se toca:** la barra superior, la paleta, el navegador con su esquema de situación, el gestor de plantas, los croquis del forjado, Inicio, y los tamaños de letra (de toda la app, sólo salen de la escala los rótulos dentro de los croquis).
 
 ## 3. Las reglas de la v5
 
@@ -23,14 +61,17 @@ Valen para cualquier pantalla nueva o rehecha.
 2. **Lo que se escribe y lo que calcula el programa, separados.** Lo calculado va en un bloque propio, con el símbolo, qué es, de dónde sale (la fórmula o la norma) y su valor.
 3. **Una línea de ayuda bajo cada campo**, corta y visible: qué es y para qué sirve. El globo queda para lo largo.
 4. **Controles dibujados cuando hay un dibujo:** la sección con sus cotas, el punto fijo en una rejilla, la base y los vínculos con su símbolo, los grados de libertad como botones.
-5. **Pares en una fila:** x e y, b y h, desde y hasta.
-6. **Elección rápida de lo típico:** fck 25/30/35/40, giro 0°/90°, con un campo «otro».
+5. **Pares en una fila:** x e y, b y h, desde y hasta. La unidad, dentro de la caja.
+   **Un símbolo nunca va solo:** su nombre delante y el símbolo como es («Carga q», no «Q» ni «q»).
+6. **Elección rápida de lo típico:** la caja, que lleva el valor, y a su lado fck 25/30/35/40, giro 0°/90°.
 7. **Qué cambia al aplicar:** cuántos objetos usan lo que se edita, a la vista y en el botón («Aplicar a 22 pilares»).
 8. **Listas agrupadas** por familia (hormigón, acero; pilares, vigas, perfiles), con buscador, una miniatura y cuántos lo usan.
 9. **Lo raro, plegado tras «Más».** Lo que casi nunca se toca no ocupa sitio.
 10. **Diálogos con índice** cuando tienen más de dos partes, cada parte con su punto de estado (completa, falta algo).
 11. **Herramientas por grupos con nombre** (Datos, Estructura, Forjados, Cimentación, Vínculos), como una cinta.
-12. **Lo de la auditoría 2 se mantiene:** las cinco letras (11, 12, 13, 15 y 18 px), los radios y espacios de su escala, mono sólo para números e ids, los tokens de color, claro y oscuro.
+12. **Un texto que explica cálculo se contrasta con el código** antes de escribirlo (A-1 a A-4).
+13. **Falta no es error:** lo obligatorio sin escribir, a trazos; el rojo, para lo que no vale.
+14. **Lo de la auditoría 2 se mantiene:** las cinco letras (11, 12, 13, 15 y 18 px), los radios y espacios de su escala, mono sólo para números e ids, los tokens de color, claro y oscuro.
 
 ## 4. Los tramos
 
@@ -47,7 +88,7 @@ Valen para cualquier pantalla nueva o rehecha.
 | **V5-8** | Resultados: los paneles de cada modo | `pantallas/` |
 | **V5-9** | Comprobación y el banco de armado | `pantallas/Comprobacion.tsx`, `editor/Croquis*.tsx` |
 
-- **Orden:** el de la tabla. V5-9 va al final porque otra sesión trabaja ahora en esos ficheros.
+- **Orden (cambiado el 2026-12-23):** V5-5 (la losa de cimentación, pedida por el usuario, y los grupos de la barra; B-11), V5-4 y V5-6 juntos (la ficha y la plantilla de cada tipo son la misma pieza vista dos veces; B-7 a B-10 y B-13), V5-3 (B-12), V5-8 (B-14 a B-17), V5-7 y V5-9 (B-18 y el banco de armado).
 - **Lo que no cambia:** el modelo, el cálculo, las operaciones del editor y los textos de las consultas. Es presentación.
 
 ## 5. Criterios de cada tramo
@@ -61,5 +102,7 @@ Valen para cualquier pantalla nueva o rehecha.
 
 ## 6. Estado
 
-- **V5-0, hecho:** `app/src/componentes/ficha.tsx` y `ficha.css`.
-- **V5-1, hecho:** los gestores de materiales y de secciones. Secciones: lista por forma con su miniatura y cuántos la usan, la sección acotada como en un plano, las medidas con su nombre y lo que son, y «Lo que usa el cálculo» con qué es cada valor. Pasan las pruebas de los gestores; mirados en oscuro a 1680 × 1000 y a 1366 × 768.
+- **V5-0 y V5-1, hechos,** con lo de §2.1 corregido.
+- **V5-2, hecho (2026-12-23):** casos (lista por acción, la acción en tarjetas, el juego de casos típicos de una vez o uno a uno) y plantas (los datos de una planta con su ayuda a la vista, en dos columnas).
+- **Fuera de tramo, hecho:** B-1 a B-6.
+- **Cómo se han mirado:** el recorrido de §2, repetido tras los cambios en las pantallas tocadas, en claro a 1920 × 1080 y en oscuro a 1366 × 768. Pasan los bancos de Chrome que tocan formularios y dibujo (v2b, v2c, bn3 y cargas); los demás no se han pasado.

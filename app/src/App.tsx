@@ -636,13 +636,14 @@ export function App() {
             )}
             <Estado p={proyecto} onRevision={() => irA("revision")} onDiagnosticos={verDiagnosticos} />
             <BotonCancelar p={proyecto} />
-            {ed && e?.compila && !e.calculado && !proyecto.desactualizado ? (
-              <button type="button" className="btn btn-p" onClick={proyecto.calcular} disabled={proyecto.fase === "calculando"} title="Calcular esta versión del proyecto">
-                <Play size={15} /> {proyecto.fase === "calculando" ? "Calculando…" : "Calcular"}
+            {/* Calculando, la píldora dice por dónde va y al lado está «Cancelar»: un «Calculando…» más no cabía a 1366 px */}
+            {ed && e?.compila && !e.calculado && !proyecto.desactualizado && proyecto.fase !== "calculando" ? (
+              <button type="button" className="btn btn-p" onClick={proyecto.calcular} title="Calcular esta versión del proyecto">
+                <Play size={15} /> Calcular
               </button>
-            ) : !ed && e?.compila && !e.calculado ? (
+            ) : !ed && e?.compila && !e.calculado && proyecto.fase !== "calculando" ? (
               // Sólo lectura y sin calcular: no hay «Calcular» del editor
-              <button type="button" className="btn" onClick={proyecto.recalcular} disabled={proyecto.fase === "calculando"} title="Calcular este proyecto">
+              <button type="button" className="btn" onClick={proyecto.recalcular} title="Calcular este proyecto">
                 <Play size={15} /> Calcular
               </button>
             ) : null}

@@ -318,7 +318,7 @@ export function GestorPlantas({ pedido }: { pedido: PedidoGestor }) {
 
           {modo === "datos" && actual && (
             <>
-              <FormularioObjeto id={actual.id} tabla="plantas" diferido={{ control: ficha, alCambiar }} sinTitulo />
+              <FormularioObjeto id={actual.id} tabla="plantas" diferido={{ control: ficha, alCambiar }} sinTitulo estilo="ficha" />
               <dl className="gp-info">
                 <div>
                   <dt>Cota ±0,00</dt>

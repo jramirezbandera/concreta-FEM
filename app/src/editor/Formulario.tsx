@@ -29,6 +29,7 @@ import { ValorCarga } from "./FichaCarga.tsx";
 import { ArmadoBaseForjado, CotaForjado, FijarAbacos, PesoForjado, RigidezAligeradoPanel, TerrenoForjado } from "./FichaForjado.tsx";
 import { TramosPilarPanel } from "./FichaPilar.tsx";
 import { AlzadoMuroPanel } from "./FichaMuro.tsx";
+import { ElegirAccion } from "./ElegirAccion.tsx";
 import { abrirGestor, ARTICULO, esDelGestor, OpcionesGestor, pedidoCampo } from "./referencia.tsx";
 import { esSimbolo } from "../fmt.ts";
 import { useAlCambiar } from "./useAlCambiar.ts";
@@ -132,13 +133,28 @@ const CROQUIS: Partial<Record<NombreTabla, Record<string, ComponentType<PropsCro
   // MU1: el alzado desarrollado del muro, con sus huecos uno a uno y sus empujes
   muros: { Alzado: ({ id }) => <AlzadoMuroPanel id={id} /> },
   cargas: { Valor: ValorCarga },
+  // V5: la acción de un caso, como tarjetas
+  casos: { "Para las combinaciones": ({ fila, escribir, activo }) => <ElegirAccion fila={fila} escribir={escribir} activo={activo} /> },
 };
 
 /** Los campos que no se enseñan como campo: los lleva el croquis de su grupo (los multiplicadores; el valor de una carga). */
-const EN_CROQUIS: Partial<Record<NombreTabla, ReadonlySet<string>>> = { forjados: new Set(["multiplicadores"]), pilares: new Set(["tramos"]), muros: new Set(["huecos"]), cargas: new Set(["q", "qb", "F", "M"]) };
+const EN_CROQUIS: Partial<Record<NombreTabla, ReadonlySet<string>>> = { forjados: new Set(["multiplicadores"]), pilares: new Set(["tramos"]), muros: new Set(["huecos"]), cargas: new Set(["q", "qb", "F", "M"]), casos: new Set(["tipo"]) };
 
 /** UI2-11: el nombre de obra del campo, si la columna lo tiene («Libre en la base» por «lib. base»). */
 const nombreCampo = (c: Columna) => c.nombre ?? c.titulo;
+
+/**
+ * V5: la ayuda de un campo, corta y a la vista bajo él: sus primeras frases enteras, hasta el primer «;»
+ * o unas dos líneas (lo que sigue son detalles, en el globo). Nunca se corta una frase.
+ */
+export function ayudaCorta(a: string): string {
+  let t = "";
+  for (const frase of a.split(/;\s/)[0]!.trim().split(/(?<=[.:»)])\s+(?=[A-ZÁÉÍÓÚÑ«])/)) {
+    if (t && t.length + frase.length > 110) break;
+    t += (t ? " " : "") + frase;
+  }
+  return t.charAt(0).toUpperCase() + t.slice(1) + (/[.…»)]$/.test(t) ? "" : ".");
+}
 
 /** El nombre del campo: «*» si es obligatorio y, si tiene ayuda, subrayado de puntos (en un globo, al pasar el ratón; UI2-12). */
 function Etiqueta({ c, estado, conUnidad, titulo }: { c: Columna; estado?: EstadoCampo; conUnidad: boolean; titulo?: string }) {
@@ -223,12 +239,15 @@ export function FormularioObjeto({
   tabla,
   diferido,
   sinTitulo,
+  estilo,
 }: {
   id: string;
   tabla: NombreTabla;
   diferido?: { control: { current: ControlFicha | null }; alCambiar: (cambiado: boolean) => void };
   /** Sin el título «Datos · …»: en un gestor, que ya dice qué se edita. */
   sinTitulo?: boolean;
+  /** V5 «ficha»: el nombre encima del campo y su ayuda a la vista debajo (en un gestor, más ancho). */
+  estilo?: "ficha";
 }) {
   const { proyecto, setSeleccion } = useVisor();
   const [foco, setFoco] = useState<string | null>(null);
@@ -366,7 +385,7 @@ export function FormularioObjeto({
   const irACampo = (clave: string) => caja.current?.querySelector<HTMLElement>(`[data-clave="${clave}"]`)?.focus();
 
   const cuerpo = (
-      <div className="form-datos" ref={caja}>
+      <div className="form-datos" data-estilo={estilo} ref={caja}>
         {movido && <p className="nota">{movido}</p>}
         {pendiente && (
           <p className="nota">
@@ -471,7 +490,7 @@ export function FormularioObjeto({
                     />
                     </span>
                   )}
-                  {err && <p className="error">{err}</p>}
+                  {err ? <p className="error">{err}</p> : estilo === "ficha" && c.ayuda ? <p className="v5-ayuda">{ayudaCorta(c.ayuda)}</p> : null}
                 </label>
               );
           }}

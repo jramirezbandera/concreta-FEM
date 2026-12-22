@@ -171,7 +171,7 @@ function rango(m: ModeloFisico, desde: unknown, hasta: unknown): string[] {
  * Lo que se ve en la lista de los valores del fichero que se escriben sin tilde (`auditoria-ui.md`,
  * C-29). El valor guardado no cambia, y la celda admite las dos formas (`Lector.opcion`).
  */
-const TEXTO_FIJAS: Readonly<Record<string, string>> = { sotano: "sótano", rigido: "rígido", hormigon: "hormigón", instantanea: "instantánea", cimentacion: "cimentación" };
+const TEXTO_FIJAS: Readonly<Record<string, string>> = { sotano: "sótano", rigido: "rígido", hormigon: "hormigón", instantanea: "instantánea", cimentacion: "cimentación", escalon: "escalón" };
 
 /** Opciones de una lista cerrada; con `defecto`, la columna es opcional y la vacía va primero. */
 const fijas =
@@ -497,7 +497,7 @@ const pilares: DefTabla = {
       ayuda: "si el pilar acaba en la planta de una rampa (un graderío), dentro de ella (LI9): automático (acaba en la rampa si nada más le llega a la cota de la planta), planta (sigue hasta la cota de la planta) o rampa",
       opciones: fijas(["planta", "rampa"], "automático"),
     },
-    { clave: "giro", titulo: "giro", unidad: "°", ayuda: "del canto h desde +X; por defecto, 0" },
+    { clave: "giro", titulo: "giro", unidad: "°", ayuda: "del canto h desde +X; por defecto, 0", defecto: () => "0" },
     {
       clave: "fijo",
       titulo: "punto fijo",
@@ -510,8 +510,8 @@ const pilares: DefTabla = {
       ayuda: "empotrado (por defecto), articulado o ninguno (apeado: nace sobre una viga, una losa, un muro u otro pilar). Vacía en una losa de cimentación, se apoya en ella",
       opciones: (ctx, f) => fijas(["empotrado", "articulado", "ninguno"], baseDefecto(f && losaBajo(ctx, f, "pilares")))(),
     },
-    { clave: "libBase", titulo: "lib. base", nombre: "Libre en la base", ayuda: GDL },
-    { clave: "libCabeza", titulo: "lib. cabeza", nombre: "Libre en la cabeza", ayuda: GDL },
+    { clave: "libBase", titulo: "lib. base", nombre: "Libre en la base", ayuda: GDL, defecto: () => "nada" },
+    { clave: "libCabeza", titulo: "lib. cabeza", nombre: "Libre en la cabeza", ayuda: GDL, defecto: () => "nada" },
   ],
   fila(o) {
     const p = o as unknown as Pilar;
@@ -1433,6 +1433,29 @@ function exceptoFila(L: Lector, f: Fila): ExceptoBorde[] | undefined {
 }
 
 const tipoCarga = (f: Fila) => (f.tipo ?? "").trim().toLowerCase() as (typeof TIPOS_CARGA)[number];
+/** Las piezas sobre las que puede ir una carga, según su tipo (sin la fila, todas). */
+function opcionesSobre(ctx: Contexto, f?: Fila): Opcion[] {
+  const m = ctx.modelo;
+  const de = (l: readonly { id: string; nombre?: string }[] | undefined): Opcion[] => (l ?? []).map((x) => ({ valor: x.id, ...(x.nombre ? { texto: `${x.id} · ${x.nombre}` } : {}) }));
+  const forjados = [...de(m.losas), ...de(m.panos)];
+  switch (f && tipoCarga(f)) {
+    case "viga":
+      return de(m.vigas);
+    case "pilar":
+      return de(m.pilares);
+    case "barra":
+      return de(m.barras);
+    case "empuje":
+      return de(m.muros);
+    case "borde":
+      return de(m.losas);
+    case "superficie":
+      return [{ valor: "", texto: "(los de la zona)" }, ...forjados];
+    default:
+      return [{ valor: "", texto: "(ninguna)" }, ...de(m.vigas), ...de(m.pilares), ...de(m.barras), ...forjados, ...de(m.muros)];
+  }
+}
+
 const cargas: DefTabla = {
   nombre: "cargas",
   titulo: "Cargas",
@@ -1450,6 +1473,7 @@ const cargas: DefTabla = {
       titulo: "sobre",
       ayuda: "la pieza que carga: la viga, el pilar, la barra, el muro de un empuje, la losa de una de borde, o la losa o el paño de una de superficie (una de superficie sin losa ni paño necesita su zona en «puntos»)",
       defecto: (f) => (tipoCarga(f) === "superficie" && (f.puntos ?? "").trim() ? "los forjados de la zona" : undefined),
+      opciones: opcionesSobre,
     },
     { clave: "ejes", titulo: "ejes", ayuda: "en qué ejes van las componentes: global (los de la planta, z hacia arriba) o local (los de la pieza: x a lo largo de ella, z según su canto)", opciones: fijas(["global", "local"], "global") },
     { clave: "x", titulo: "x", unidad: "m", ayuda: "coordenada X del punto donde actúa, en la planta" },
@@ -1477,10 +1501,10 @@ const cargas: DefTabla = {
     { clave: "huecos", titulo: "huecos", ayuda: "borde: también por el borde de los huecos de la losa", opciones: fijas(["sí", "no"], "no") },
     { clave: "excepto", titulo: "excepto", unidad: "m", ayuda: "borde: los tramos que no la llevan, separados por «|»: un segmento «x y; x y» o «junto L2» (lo que toca la losa L2 en planta, como el encuentro de dos cubiertas)", defecto: (f) => (tipoCarga(f) === "borde" ? "todo el borde" : undefined) },
     { clave: "lado", titulo: "lado", ayuda: "la cara del muro donde está el terreno, mirando de su primer punto al último; empuja hacia la otra", opciones: fijas(["izquierdo", "derecho"], "sólo empuje") },
-    { clave: "z0", titulo: "z0", unidad: "m", ayuda: "altura sobre la base del muro donde vale p0" },
-    { clave: "z1", titulo: "z1", unidad: "m", ayuda: "altura donde vale p1; nula fuera de z0–z1" },
-    { clave: "p0", titulo: "p0", unidad: "kN/m²", ayuda: "presión del terreno en z0" },
-    { clave: "p1", titulo: "p1", unidad: "kN/m²", ayuda: "presión del terreno en z1" },
+    { clave: "z0", titulo: "z0", nombre: "Desde z0", unidad: "m", ayuda: "altura sobre la base del muro donde vale p0" },
+    { clave: "z1", titulo: "z1", nombre: "Hasta z1", unidad: "m", ayuda: "altura donde vale p1; nula fuera de z0–z1" },
+    { clave: "p0", titulo: "p0", nombre: "Presión en z0", unidad: "kN/m²", ayuda: "presión del terreno en z0" },
+    { clave: "p1", titulo: "p1", nombre: "Presión en z1", unidad: "kN/m²", ayuda: "presión del terreno en z1" },
   ],
   sobra: (clave, ctx) => clave === "medida" && ![...(ctx.modelo.losas ?? []), ...(ctx.modelo.panos ?? [])].some((l) => l.plano !== undefined),
   aplica(clave, f) {

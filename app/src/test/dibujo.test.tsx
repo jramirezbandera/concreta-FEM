@@ -168,7 +168,7 @@ describe("la herramienta activa (V2c-1)", () => {
     expect(screen.getByRole("textbox", { name: "pp" }).getAttribute("data-error")).toBe("false");
     expect(screen.getByRole("textbox", { name: "pp" }).getAttribute("placeholder")).toBe("4,34 (sale solo)");
     fireEvent.change(screen.getByRole("combobox", { name: "Casetón" }), { target: { value: "perdido" } });
-    expect(screen.getByRole("textbox", { name: "pp" }).getAttribute("data-error")).toBe("true");
+    expect(screen.getByRole("textbox", { name: "pp" }).getAttribute("data-falta")).toBe("true");
     fireEvent.change(screen.getByRole("combobox", { name: "Casetón" }), { target: { value: "hormigon" } });
     expect(forjado.textContent).toMatch(/Un clic dentro de un recuadro/);
     // Con zunchos, por defecto, con su ancho; sin ellos, sin el ancho; y no en un unidireccional
