@@ -1,0 +1,103 @@
+/*
+ * Las fichas de la interfaz v5 (`docs/fem3d/interfaz-v5.md`). Sólo tokens y las escalas de la
+ * auditoría 2: letra 11/12/13/15/18, radios 4/6/8/12, espacios de su lista, altos 24/28/32.
+ */
+
+/* La cabecera de lo elegido */
+.v5-cab { display: flex; align-items: center; gap: 12px; }
+.v5-cab-simbolo { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border: 1px solid var(--color-border-sub); border-radius: 8px; background: var(--color-bg-primary); }
+.v5-cab-texto { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.v5-cab-tipo { font-size: 11px; font-weight: 500; color: var(--color-text-tertiary); text-transform: uppercase; letter-spacing: .04em; }
+.v5-cab-id { font: 500 18px var(--font-mono); color: var(--color-text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v5-cab-linea { font-size: 12px; color: var(--color-text-secondary); }
+.v5-cab-acciones { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+/* Un campo: el nombre arriba, el control y la línea de ayuda debajo */
+.v5-campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.v5-campo-nombre { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--color-text-primary); }
+.v5-campo:focus-within .v5-campo-nombre { color: var(--color-accent-text); }
+.v5-simbolo { font-family: var(--font-mono); color: var(--color-text-secondary); }
+.v5-oblig { color: var(--color-state-fail); }
+.v5-unidad { font: 11px var(--font-mono); color: var(--color-text-tertiary); }
+.v5-ayuda, .v5-error { margin: 0; font-size: 11px; line-height: 1.45; color: var(--color-text-tertiary); }
+.v5-error { color: var(--color-state-fail-text); }
+.v5-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
+.v5-campos > .v5-campo:not([data-ancho="medio"]) { grid-column: 1 / -1; }
+
+/* La caja con su unidad */
+.v5-entrada { display: flex; align-items: center; height: 28px; border: 1px solid var(--color-border-main); border-radius: 6px; background: var(--color-bg-primary); }
+.v5-entrada:focus-within { border-color: var(--color-accent); box-shadow: 0 0 0 2px var(--color-ring); }
+.v5-entrada[data-error] { border-color: var(--color-state-fail); }
+.v5-entrada input { flex: 1; width: 0; min-width: 0; height: 100%; padding: 0 8px; border: 0; outline: 0; background: none; font-size: 13px; color: var(--color-text-primary); }
+.v5-entrada input[data-mono] { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.v5-entrada input::placeholder { color: var(--color-text-muted); font-family: var(--font-sans); }
+.v5-entrada-unidad { padding-right: 8px; font: 11px var(--font-mono); color: var(--color-text-tertiary); white-space: nowrap; }
+
+/* Lo típico de un clic */
+.v5-rapido { display: flex; gap: 4px; }
+.v5-rapido > button { flex: 1; min-width: 0; height: 28px; padding: 0 4px; border: 1px solid var(--color-border-main); border-radius: 6px; background: none; font: 13px var(--font-mono); color: var(--color-text-secondary); cursor: pointer; }
+.v5-rapido > button:hover { border-color: var(--color-border-strong); color: var(--color-text-primary); }
+.v5-rapido > button[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-tint-accent); color: var(--color-text-primary); }
+.v5-rapido > .v5-entrada { flex: 0 0 88px; }
+
+/* Lo que calcula el programa */
+.v5-calc { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--color-border-sub); border-radius: 12px; background: var(--color-bg-primary); }
+.v5-calc h4 { margin: 0; font-size: 12px; font-weight: 500; color: var(--color-text-secondary); }
+.v5-calc dl { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 10px; margin: 0; align-items: baseline; }
+.v5-calc dl > div { display: contents; }
+.v5-calc dl > div[title] > * { cursor: help; }
+.v5-calc dt { font: 500 12px var(--font-mono); color: var(--color-text-primary); }
+.v5-calc-que { margin: 0; font-size: 12px; color: var(--color-text-secondary); }
+.v5-calc-valor { margin: 0; font: 12px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--color-text-primary); text-align: right; white-space: nowrap; }
+.v5-calc-nota, .v5-calc-vacio { margin: 0; padding-top: 10px; border-top: 1px solid var(--color-border-sub); font-size: 11px; line-height: 1.5; color: var(--color-text-tertiary); }
+.v5-calc-vacio { border-top: 0; padding-top: 0; }
+.v5-calc svg { display: block; width: 100%; height: auto; }
+.v5-calc .v5-eje { stroke: var(--color-border-strong); }
+.v5-calc .v5-guia { stroke: var(--color-border-strong); stroke-dasharray: 3 3; }
+.v5-calc .v5-curva { fill: none; stroke: var(--color-accent); stroke-width: 2; }
+.v5-calc svg text.v5-rot { fill: var(--color-text-tertiary); font: 10px var(--font-mono); }
+
+/* La lista de un gestor */
+.v5-lista { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--color-border-sub); background: var(--color-bg-surface); }
+.v5-lista-nav { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.v5-lista-arriba { display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 6px; }
+.v5-lista-nueva { display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; border: 1px dashed var(--color-border-strong); border-radius: 6px; background: none; font-size: 12px; font-weight: 500; color: var(--color-accent-text); cursor: pointer; }
+.v5-lista-nueva:hover { background: var(--color-tint-accent); }
+.v5-lista-nueva[aria-current="true"] { border-style: solid; border-color: var(--color-accent); background: var(--color-tint-accent); }
+.v5-buscar { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 1px solid var(--color-border-main); border-radius: 6px; background: var(--color-bg-primary); color: var(--color-text-tertiary); }
+.v5-buscar input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-size: 12px; color: var(--color-text-primary); }
+.v5-lista-cuerpo { flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 10px; }
+.v5-lista-grupo { display: flex; flex-direction: column; gap: 2px; }
+.v5-lista-titulo { padding: 12px 6px 4px; font-size: 11px; font-weight: 500; color: var(--color-text-tertiary); text-transform: uppercase; letter-spacing: .04em; }
+.v5-lista-grupo > button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px; border: 0; border-radius: 8px; background: none; text-align: left; cursor: pointer; color: var(--color-text-primary); }
+.v5-lista-grupo > button:hover { background: var(--color-bg-elevated); }
+.v5-lista-grupo > button[aria-current="true"] { background: var(--color-tint-accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 40%, transparent); }
+.v5-lista-mini { display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; border-radius: 6px; background: var(--color-bg-elevated); font: 500 11px var(--font-mono); color: var(--color-text-secondary); }
+.v5-lista-texto { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.v5-lista-id { font: 500 13px var(--font-mono); }
+.v5-lista-grupo > button[aria-current="true"] .v5-lista-id { color: var(--color-accent-text); }
+.v5-lista-detalle { font-size: 11px; color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v5-lista-n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--color-bg-elevated); font: 11px/20px var(--font-mono); text-align: center; color: var(--color-text-secondary); }
+.v5-lista-n[data-cero] { background: none; box-shadow: inset 0 0 0 1px var(--color-border-main); color: var(--color-text-tertiary); }
+.v5-lista-vacia { margin: 12px 6px; font-size: 12px; color: var(--color-text-tertiary); }
+.v5-lista-pie { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-top: 1px solid var(--color-border-sub); }
+.v5-lista-pie > span { font-size: 11px; color: var(--color-text-tertiary); }
+
+/* Lo típico, en el pie de la lista */
+.v5-tipicos { display: flex; flex-wrap: wrap; gap: 4px; }
+.v5-tipicos > button { height: 24px; padding: 0 8px; border: 1px dashed var(--color-border-strong); border-radius: 6px; background: none; font: 11px var(--font-mono); color: var(--color-text-secondary); cursor: pointer; }
+.v5-tipicos > button:hover:not(:disabled) { border-style: solid; border-color: var(--color-accent); color: var(--color-text-primary); }
+.v5-tipicos > button:disabled { opacity: .45; cursor: default; }
+
+/* A cuántos afecta un cambio */
+.v5-usos { margin: 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--color-state-warn) 35%, transparent); border-radius: 8px; background: var(--color-tint-warn); font-size: 12px; line-height: 1.5; color: var(--color-text-secondary); }
+.v5-usos b { font-weight: 500; color: var(--color-state-warn-text); }
+
+/* La ficha de un gestor: cabecera, y lo escrito a la izquierda y lo calculado a la derecha */
+.v5-ges { display: flex; flex-direction: column; gap: 20px; min-height: 0; overflow-y: auto; padding: 20px 24px; }
+.v5-ges-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+.v5-ges-escrito { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.v5-ges-escrito > h4, .v5-ges-lado > h4 { margin: 0; font-size: 12px; font-weight: 500; color: var(--color-text-secondary); }
+.v5-ges-lado { display: flex; flex-direction: column; gap: 12px; }
+.v5-ges-nota { margin: 0; font-size: 11px; line-height: 1.5; color: var(--color-text-tertiary); }
+@media (max-width: 960px) { .v5-ges-cuerpo { grid-template-columns: minmax(0, 1fr); } }

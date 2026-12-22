@@ -1137,7 +1137,7 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 /* ─── Gestores de secciones y materiales (GE, docs/fem3d/gestores.md) ─────────────────────────── */
 /* D-28: el alto, el de lo que hay (con un mínimo, para que no salte al ir de una ficha a otra corta) */
 /* UI2-19: los gestores, todos del mismo alto (de 414 a 528 px según el contenido, y el pie saltaba) */
-.dialogo.gestor { width: 900px; height: min(640px, calc(100vh - var(--dlg-arriba) - 16px)); }
+.dialogo.gestor { width: min(980px, calc(100vw - 32px)); height: min(640px, calc(100vh - var(--dlg-arriba) - 16px)); }
 /* R-33: una figura del informe, a su tamaño */
 .dialogo.dialogo-figura { width: min(1600px, calc(100vw - 32px)); max-height: calc(100vh - 32px); }
 /* Las capas de una plantilla DXF en grande: a lo ancho, en columnas, y sin velo, para ver la planta detrás mientras se marcan */

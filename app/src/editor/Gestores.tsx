@@ -54,6 +54,7 @@ import { cerrarGestor, useGestor, type PedidoGestor } from "./referencia.tsx";
 import "./gestores.css";
 import { Grupo } from "../componentes/Grupo.tsx";
 import { Vacio } from "../componentes/Vacio.tsx";
+import { AvisoUsos, BloqueCalculado, CabeceraFicha, Campo, ElegirRapido, Entrada, ListaGrupos, type FilaCalculada } from "../componentes/ficha.tsx";
 
 /** El gestor abierto, si hay pedido (va una vez en `App`). */
 export function GestorAbierto() {
@@ -815,6 +816,57 @@ function idMaterialPropuesto(m: ModeloFisico, f: FormMaterial): string {
   for (let i = 1; ; i++) if (!m.materiales.some((x) => x.id === `M${i}`) && !m.secciones.some((x) => x.id === `M${i}`)) return idMaterialLibre(m, `M${i}`);
 }
 
+const MINI_MATERIAL: Record<Material["tipo"], string> = { hormigon: "HA", acero: "S", general: "M" };
+const AYUDA_TIPO: Record<Material["tipo"], string> = {
+  hormigon: "Hormigón: E sale de fck (el Ecm del Código Estructural)",
+  acero: "Acero: E = 210 000 MPa; el grado sólo da el nombre, porque el cálculo es elástico",
+  general: "General: E, G y γ escritos a mano",
+};
+
+/** Lo que calcula el programa de un material, con qué es cada valor. */
+function filasMaterial(mat: Material, p: { E: number; G: number; peso: number }): FilaCalculada[] {
+  const filas: FilaCalculada[] = [
+    { simbolo: "E", que: mat.tipo === "hormigon" ? "módulo, Ecm" : "módulo de elasticidad", valor: `${fmt(p.E / 1000, 0)} MPa`, pista: QUE_ES.E },
+    { simbolo: "G", que: "E / 2(1 + ν)", valor: `${fmt(p.G / 1000, 0)} MPa`, pista: QUE_ES.G },
+    { simbolo: "γ", que: "peso específico", valor: `${cifras(p.peso, 3)} kN/m³`, pista: QUE_ES.γ },
+  ];
+  if (mat.tipo === "hormigon") {
+    const fcm = mat.fck + 8;
+    const fctm = mat.fck <= 50 ? 0.3 * mat.fck ** (2 / 3) : 2.12 * Math.log(1 + fcm / 10);
+    filas.push({ simbolo: "fcd", que: "fck / 1,5", valor: `${fmt(mat.fck / 1.5, 1)} MPa`, pista: "Resistencia de cálculo a compresión, con γc = 1,5 (situaciones persistentes)." }, { simbolo: "fctm", que: "a tracción, media", valor: `${fmt(fctm, 2)} MPa`, pista: "Resistencia media a tracción del Código Estructural." });
+  }
+  return filas;
+}
+
+/** El diagrama de cálculo del material: la parábola-rectángulo del hormigón o la recta del acero. */
+function DiagramaMaterial({ material }: { material: Material }) {
+  if (material.tipo === "general") return null;
+  if (material.tipo === "acero")
+    return (
+      <svg role="img" aria-label="Diagrama tensión-deformación elástico del acero" viewBox="0 0 268 96">
+        <line x1="24" y1="80" x2="262" y2="80" className="v5-eje" />
+        <line x1="24" y1="80" x2="24" y2="6" className="v5-eje" />
+        <path d="M24 80 L 248 14" className="v5-curva" />
+        <text x="30" y="16" className="v5-rot">σ</text>
+        <text x="250" y="94" className="v5-rot">ε</text>
+        <text x="132" y="40" className="v5-rot">E</text>
+      </svg>
+    );
+  const fcd = material.fck / 1.5;
+  return (
+    <svg role="img" aria-label="Diagrama parábola-rectángulo del hormigón" viewBox="0 0 268 104">
+      <line x1="24" y1="84" x2="262" y2="84" className="v5-eje" />
+      <line x1="24" y1="84" x2="24" y2="6" className="v5-eje" />
+      <path d="M24 84 Q 92 20 144 22 L 244 22" className="v5-curva" />
+      <line x1="144" y1="22" x2="144" y2="84" className="v5-guia" />
+      <line x1="244" y1="22" x2="244" y2="84" className="v5-guia" />
+      <text x="30" y="16" className="v5-rot">fcd {fmt(fcd, 1)}</text>
+      <text x="132" y="98" className="v5-rot">2 ‰</text>
+      <text x="228" y="98" className="v5-rot">3,5 ‰</text>
+    </svg>
+  );
+}
+
 function GestorMateriales({ pedido }: { pedido: PedidoGestor }) {
   const { proyecto, pedirTabla } = useVisor();
   const ed = proyecto.edicion!;
@@ -902,6 +954,15 @@ function GestorMateriales({ pedido }: { pedido: PedidoGestor }) {
     </button>
   );
 
+  const grupos = (["hormigon", "acero", "general"] as const).map((t) => ({
+    titulo: NOMBRE_TIPO[t],
+    elementos: m.materiales
+      .filter((x) => x.tipo === t)
+      .map((x) => ({ id: x.id, texto: describirMaterial(x).replace(/^[^,]*,\s*/, ""), n: usosDe(m, x.id).reduce((t2, u) => t2 + u.n, 0), mini: MINI_MATERIAL[x.tipo] })),
+  }));
+  const campo = (k: string) => (v: string) => setForm({ ...form, campos: { ...form.campos, [k]: v } });
+  const defecto = (k: string) => /vacío, ([\d ,]+)/.exec(CAMPOS_MATERIAL[form.tipo].find(([c]) => c === k)?.[2] ?? "")?.[1]?.trim();
+
   return (
     <>
       <Dialogo
@@ -930,16 +991,27 @@ function GestorMateriales({ pedido }: { pedido: PedidoGestor }) {
           </>
         }
       >
-        <Lista
+        <ListaGrupos
           titulo="materiales"
-          nueva={elegido === null}
-          onNueva={() => antes(() => (setAviso(null), ir(null)))}
-          elementos={m.materiales.map((x) => ({ id: x.id, texto: describirMaterial(x), detalle: NOMBRE_TIPO[x.tipo].toLowerCase(), n: usosDe(m, x.id).reduce((t, u) => t + u.n, 0) }))}
+          nueva={{ texto: "Nuevo material", activa: elegido === null, onClick: () => antes(() => (setAviso(null), ir(null))) }}
+          grupos={grupos}
           elegida={elegido}
           onElegir={(id) => antes(() => (setAviso(null), ir(id)))}
+          pie={
+            <>
+              <span>Añadir de los típicos</span>
+              <div className="v5-tipicos" role="group" aria-label="Materiales típicos">
+                {MATERIALES_TIPICOS.map((x) => (
+                  <button key={x.id} type="button" disabled={hay.has(x.id)} title={hay.has(x.id) ? "Ya está en el proyecto" : `${describirMaterial(x)}${x.tipo === "acero" ? " (el grado sólo da el nombre: el cálculo es elástico)" : ""}`} onClick={() => crearCon(x)}>
+                    {x.id}
+                  </button>
+                ))}
+              </div>
+            </>
+          }
         />
         <div
-          className="ges-ficha"
+          className="v5-ges"
           onKeyDown={(e) => {
             if (e.key === "Enter" && e.target instanceof HTMLInputElement) (actual ? (cambiado ? aplicar() : undefined) : crear());
           }}
@@ -951,72 +1023,65 @@ function GestorMateriales({ pedido }: { pedido: PedidoGestor }) {
               {aviso}
             </p>
           )}
-          {!actual && (
-            <>
-              <p className="dlg-et">Típicos: un clic</p>
-              <div className="ges-tipicos" role="group" aria-label="Materiales típicos">
-                {MATERIALES_TIPICOS.map((x) => (
-                  <button key={x.id} type="button" className="ges-tipico" disabled={hay.has(x.id)} title={hay.has(x.id) ? "Ya está en el proyecto" : `${describirMaterial(x)}${x.tipo === "acero" ? " (el grado sólo da el nombre: el cálculo es elástico)" : ""}`} onClick={() => crearCon(x)}>
-                    <span>{x.id}</span>
-                    <small>{hay.has(x.id) ? "ya está" : x.tipo === "hormigon" ? `fck ${x.fck}` : "acero"}</small>
-                  </button>
-                ))}
+          <CabeceraFicha
+            simbolo={<span className="v5-lista-mini">{MINI_MATERIAL[form.tipo]}</span>}
+            tipo={actual ? "Material" : "Material nuevo"}
+            id={form.id.trim() || propuesto}
+            linea={actual ? (usos.length ? `Lo usan ${textoUsos(usos)}.` : "No lo usa ningún objeto.") : `${NOMBRE_TIPO[form.tipo]}: se crea al pulsar «Crear».`}
+          >
+            <Grupo rol="radiogroup" etiqueta="Tipo de material" className="seg">
+              {(["hormigon", "acero", "general"] as const).map((t) => (
+                <button key={t} type="button" role="radio" aria-checked={form.tipo === t} data-on={form.tipo === t} title={AYUDA_TIPO[t]} onClick={() => setForm(t === form.tipo ? form : { ...vacio(t), id: form.id })}>
+                  {NOMBRE_TIPO[t]}
+                </button>
+              ))}
+            </Grupo>
+          </CabeceraFicha>
+          <div className="v5-ges-cuerpo">
+            <div className="v5-ges-escrito">
+              <h4>Lo que se escribe</h4>
+              {form.tipo === "hormigon" && (
+                <Campo nombre="Resistencia característica" simbolo="fck" unidad="MPa" obligatorio error={errores.fck} ayuda="La del proyecto, a 28 días. De ella salen E, fcd y fctm.">
+                  <ElegirRapido etiqueta="fck típicos" opciones={["25", "30", "35", "40", "45", "50"]} valor={form.campos.fck ?? ""} onElegir={campo("fck")}>
+                    <Entrada etiqueta="fck del material, MPa" valor={form.campos.fck ?? ""} onCambio={campo("fck")} error={!!errores.fck} placeholder="otro" />
+                  </ElegirRapido>
+                </Campo>
+              )}
+              <div className="v5-campos">
+                {form.tipo !== "hormigon" && (
+                  <Campo nombre="Módulo de elasticidad" simbolo="E" unidad="MPa" ancho="medio" obligatorio={form.tipo === "general"} error={errores.E} ayuda={form.tipo === "acero" ? "Vacío, 210 000." : "El del material."}>
+                    <Entrada etiqueta="E del material, MPa" valor={form.campos.E ?? ""} onCambio={campo("E")} error={!!errores.E} placeholder={defecto("E")} />
+                  </Campo>
+                )}
+                {form.tipo === "general" && (
+                  <Campo nombre="Módulo de cortante" simbolo="G" unidad="MPa" ancho="medio" obligatorio error={errores.G} ayuda="Da la rigidez a torsión y a cortante.">
+                    <Entrada etiqueta="G del material, MPa" valor={form.campos.G ?? ""} onCambio={campo("G")} error={!!errores.G} />
+                  </Campo>
+                )}
+                <Campo nombre="Peso específico" simbolo="γ" unidad="kN/m³" ancho="medio" obligatorio={form.tipo === "general"} error={errores.peso} ayuda={form.tipo === "general" ? "Da el peso propio de las piezas." : `Da el peso propio. Vacío, ${defecto("peso")}.`}>
+                  <Entrada etiqueta="peso del material, kN/m³" valor={form.campos.peso ?? ""} onCambio={campo("peso")} error={!!errores.peso} placeholder={defecto("peso")} />
+                </Campo>
+                {form.tipo === "hormigon" && (
+                  <Campo nombre="Coeficiente de Poisson" simbolo="ν" ancho="medio" error={errores.nu} ayuda="El del hormigón sin fisurar. Vacío, 0,2.">
+                    <Entrada etiqueta="nu del material" valor={form.campos.nu ?? ""} onCambio={campo("nu")} error={!!errores.nu} placeholder="0,2" />
+                  </Campo>
+                )}
+                <Campo nombre="Nombre" ancho={form.tipo === "hormigon" ? undefined : "medio"} error={errores.id} ayuda={renombrar && !hay.has(renombrar) ? undefined : "Con él lo eligen las secciones, los forjados y los muros. Vacío, el propuesto."}>
+                  <Entrada etiqueta="id del material" valor={form.id} onCambio={(v) => setForm({ ...form, id: v })} placeholder={propuesto} error={!!errores.id} />
+                </Campo>
               </div>
-              <p className="dlg-et">U otro</p>
-            </>
-          )}
-          <div className="ges-cuerpo">
-            <div className="ges-datos">
-              {actual && (
-                <p className="ges-cab">
-                  <span>{actual.id}</span>
-                  <small>{NOMBRE_TIPO[actual.tipo]}</small>
+              {renombrar && !hay.has(renombrar) && (
+                <p className="v5-ges-nota">
+                  El nombre dice otro fck.{" "}
+                  <button type="button" className="enlace" onClick={() => setForm({ ...form, id: renombrar })}>
+                    Llamarlo {renombrar}
+                  </button>
                 </p>
               )}
-              <label className="campo">
-                <span>
-                  <Ayuda texto="El nombre con que lo eligen las secciones, los forjados y los muros. Vacío, el propuesto (HA-30 para un hormigón de fck 30).">id</Ayuda>
-                </span>
-                <input value={form.id} placeholder={propuesto} aria-label="id del material" data-error={!!errores.id} onChange={(e) => setForm({ ...form, id: e.target.value })} />
-                {renombrar && !hay.has(renombrar) && (
-                  <p>
-                    El id dice otro fck.{" "}
-                    <button type="button" className="enlace" onClick={() => setForm({ ...form, id: renombrar })}>
-                      Llamarlo {renombrar}
-                    </button>
-                  </p>
-                )}
-              </label>
-              <div className="campo">
-                <span>
-                  <Ayuda texto="Hormigón: E sale de fck (el Ecm del Código Estructural). Acero: E = 210 000 MPa; el grado sólo da el nombre, porque el cálculo es elástico. General: E, G y γ a mano.">Tipo</Ayuda>
-                </span>
-                <Grupo rol="radiogroup" etiqueta="Tipo de material" className="seg">
-                  {(["hormigon", "acero", "general"] as const).map((t) => (
-                    <button key={t} type="button" role="radio" aria-checked={form.tipo === t} data-on={form.tipo === t} onClick={() => setForm(t === form.tipo ? form : { ...vacio(t), id: form.id })}>
-                      {NOMBRE_TIPO[t]}
-                    </button>
-                  ))}
-                </Grupo>
-              </div>
-              {CAMPOS_MATERIAL[form.tipo].map(([k, u, a]) => (
-                <label key={k} className="campo">
-                  <span>
-                    <Ayuda texto={a}>{k === "nu" ? "ν" : k === "peso" ? "γ" : k}</Ayuda>
-                    {u && <small>{u}</small>}
-                  </span>
-                  {/* Vacío vale lo que dice su ayuda («vacío, 0,2»): se ve en gris, como en el inspector */}
-                  <input value={form.campos[k] ?? ""} placeholder={/vacío, ([\d ,]+)/.exec(a)?.[1]?.trim()} inputMode="decimal" aria-label={`${k} del material${u ? `, ${u}` : ""}`} data-error={!!errores[k]} aria-invalid={!!errores[k]} onChange={(e) => setForm({ ...form, campos: { ...form.campos, [k]: e.target.value } })} />
-                  {errores[k] && <p className="error">{errores[k]}</p>}
-                </label>
-              ))}
+              {actual && cambiado && usos.length > 0 && <AvisoUsos cuantos={textoUsos(usos)} consejo="Para cambiar sólo algunos, cree otro material y asígneselo." />}
             </div>
-            <div className="ges-ver">
-              <Propiedades
-                filas={props ? [["E", `${fmt(props.E / 1000, 0)} MPa`], ["G", `${fmt(props.G / 1000, 0)} MPa`], ["γ", `${cifras(props.peso, 3)} kN/m³`]] : []}
-                nota={props ? (material?.tipo === "hormigon" ? "E: el Ecm del Código Estructural al MPa." : "Los que usa el cálculo.") : "Complete los datos para ver sus propiedades."}
-              />
-              {actual && <p className="ges-usos">{usos.length ? `Lo usan ${textoUsos(usos)}: cambiarlo los cambia a todos.` : "No lo usa ningún objeto."}</p>}
+            <div className="v5-ges-lado">
+              <BloqueCalculado dibujo={material ? <DiagramaMaterial material={material} /> : undefined} filas={props && material ? filasMaterial(material, props) : []} nota={material?.tipo === "hormigon" ? "E es el Ecm del Código Estructural: 22·(fcm/10)^0,3 GPa. Sólo cambia los desplazamientos." : material?.tipo === "acero" ? "El grado sólo da el nombre: el cálculo es elástico." : undefined} />
             </div>
           </div>
           {error && (

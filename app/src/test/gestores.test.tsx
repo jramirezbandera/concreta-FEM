@@ -277,7 +277,7 @@ describe("GE: el gestor de materiales", () => {
     const dlg = screen.getByRole("dialog", { name: "Materiales" });
     expect(within(within(dlg).getByRole("navigation", { name: "Lista de materiales" })).getByRole("button", { name: /HA-30/ }).getAttribute("aria-current")).toBe("true");
     // HA-30: el Ecm del Código Estructural, al MPa (32 837), el de hormigon(30)
-    expect(dlg.querySelector(".ges-props")!.textContent).toContain(`E${fmt(hormigon(30).E / 1000, 0)} MPa`);
+    expect(dlg.querySelector(".v5-calc")!.textContent).toContain(`Ecm${fmt(hormigon(30).E / 1000, 0)} MPa`);
     fireEvent.click(within(dlg).getByRole("button", { name: "Nuevo material" }));
     fireEvent.change(within(dlg).getByRole("textbox", { name: "fck del material, MPa" }), { target: { value: "28" } });
     expect(within(dlg).getByRole("textbox", { name: "id del material" }).getAttribute("placeholder")).toBe("HA-28");
