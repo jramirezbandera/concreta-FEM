@@ -70,7 +70,7 @@ import { getConcrete, getFyd } from "../concreta/data/materials.ts";
 import { wkMax } from "../concreta/data/factors.ts";
 import { DATOS_ARMADO, type DatosArmado, type Exposicion } from "../armado.ts";
 import { areaBarrasMuro, armadoDintelParrilla, CARAS_MURO, cubre, DIRECCIONES_MURO, textoArmadoDintel, textoBarrasMuro, textoHorquillas, type ArmadoMuro, type CaraMuro, type DireccionMuro } from "../armadoMuros.ts";
-import { filasSismoMuro, motivoCercosBorde } from "../sismoArmado.ts";
+import { filasSismoMuro, motivoCercosBorde, motivoHuecosBorde } from "../sismoArmado.ts";
 import { cantoCapas, estadoCapas, mayorDiametro, separacionCapa, type Capa } from "../capas.ts";
 import type { DemandasMuro, EstacionMuro, PuntoMN } from "../demandas/muros.ts";
 
@@ -673,11 +673,12 @@ export function comprobarMuro(d: DemandasMuro, a: ArmadoMuroObra): ComprobacionM
   // ─── D1: las reglas de armado de la NCSE-02 para las pantallas ──────────────────────────────
   if (d.sismo) {
     const alto = d.plantas.length ? Math.max(...d.plantas.map((p) => p.z1)) - Math.min(...d.plantas.map((p) => p.z0)) : 0;
-    for (const x of filasSismoMuro(d.sismo, t, d.machones.map((m) => m.largo), alto, a)) {
+    for (const x of filasSismoMuro(d.sismo, t, d.machones.map((m) => m.largo), alto, a, d.bordes?.bordes)) {
       const f = x.fila;
       filas.push({ id: f.id, ...(x.direccion ? { direccion: x.direccion } : {}), ...(x.cara ? { cara: x.cara } : {}), descripcion: f.description, articulo: f.article, aprovechamiento: f.utilization, estado: f.status, refuerzos: [], grupo: x.que === "base" ? `base:${x.direccion!}:${x.cara ?? "izquierda"}` : "seccion", fila: f });
     }
     if (!a.cercosBorde && d.machones.length) pendientes.push({ motivo: motivoCercosBorde(d.muro) });
+    if (d.bordes?.sinCubrir.length && d.machones.length) pendientes.push({ motivo: `${d.muro}: ${motivoHuecosBorde(d.bordes.sinCubrir)}.` });
   }
 
   // ─── R4 (F26, `../capas.ts`): que quepan las cuatro capas y su separación libre ─────────────

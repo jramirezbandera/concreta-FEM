@@ -49,6 +49,7 @@
  */
 import { ANCLAJE_CON_PATILLA, BARRA_MAXIMA, MODULO_BARRA, PATILLA_MINIMA, pesoBarra, type FilaMedicion } from "./despieceVigas.ts";
 import { desarrolloCerco } from "./despieceVigas.ts";
+import { bordesPantalla, motivoHuecosBorde } from "./sismoArmado.ts";
 import { ALFA_SOLAPE } from "./solapes.ts";
 import type { ArmadoMuro, BarrasMuro, CaraMuro } from "./armadoMuros.ts";
 import { vuelosDeTramo, type ZapataCorrida } from "./armadoCorridas.ts";
@@ -372,18 +373,13 @@ export function despieceMuro(g: GeometriaDespieceMuro, a: Partial<ArmadoMuro> | 
   const cb = a.cercosBorde;
   if (cb && cb.diametro > 0 && cb.separacion > 0) {
     const cortes = [0, ...g.quiebros.map((q) => q.s), L].sort((x, y) => x - y);
+    const { bordes, sinCubrir } = bordesPantalla(cortes.slice(1).map((s, i) => [cortes[i]!, s] as const), g.huecos, H);
+    if (sinCubrir.length) avisos.push(`${motivoHuecosBorde(sinCubrir)}.`);
     const grupos = new Map<number, { n: number; b: number }>();
-    for (let i = 1; i < cortes.length; i++) {
-      const largo = cortes[i]! - cortes[i - 1]!;
-      if (!(largo > 1e-6)) continue;
-      const alto = Math.min(H, Math.max(largo, H / 6));
-      for (const m of menos(cortes[i - 1]!, cortes[i]!, g.huecos.filter((h) => h.z0 < alto - 1e-9).map((h) => [h.desde, h.hasta] as [number, number]))) {
-        const l = m.b - m.a;
-        const b = Math.max(l / 5, 2 * rec + 0.1);
-        const n = 2 * repartir(0, Math.min(H, Math.max(l, H / 6)), cb.separacion / 1000).length;
-        const x = grupos.get(cm(b));
-        grupos.set(cm(b), { n: (x?.n ?? 0) + n, b });
-      }
+    for (const x of bordes) {
+      const b = Math.max(x.hasta - x.desde, 2 * rec + 0.1);
+      const n = repartir(0, x.alto, cb.separacion / 1000).filter((z) => !x.cortes.some(([z0, z1]) => z > z0 + 1e-9 && z < z1 - 1e-9)).length;
+      grupos.set(cm(b), { n: (grupos.get(cm(b))?.n ?? 0) + n, b });
     }
     for (const { n, b } of grupos.values()) P.poner({ papel: "cercos", que: `cercos de borde de ${f2(b)} m, cada ${cb.separacion} mm`, n, diametro: cb.diametro, forma: { tramos: [desarrolloCerco({ b: t * 1000, h: b * 1000 }, cb, datos.recubrimiento)], giros: [] }, origen: "cercosBorde" });
   }

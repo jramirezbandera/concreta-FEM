@@ -16,6 +16,46 @@ const recto = (L = 6, H = 3): GeometriaDespieceMuro => ({ muro: "M", espesor: 0.
 const de = (d: Despiece, papel: PosicionDespiece["papel"], que?: RegExp) => d.posiciones.filter((p) => p.papel === papel && (!que || que.test(p.que)));
 const suma = (d: Despiece, papel: PosicionDespiece["papel"], que?: RegExp) => de(d, papel, que).reduce((t, p) => t + p.n, 0);
 
+describe("D1: los cercos de borde de una pantalla (NCSE-02, figura 4.21; auditoría NCSE-02, 2)", () => {
+  const malla = { izquierda: { diametro: 12, separacion: 150 }, derecha: { diametro: 12, separacion: 150 } };
+  const a: ArmadoMuro = { vertical: malla, horizontal: malla, cercosBorde: { diametro: 8, separacion: 80 } };
+  const g = (huecos: GeometriaDespieceMuro["huecos"] = []): GeometriaDespieceMuro => ({ ...recto(5, 6), plantas: [{ id: "N0", z: 0 }, { id: "N1", z: 3 }, { id: "N2", z: 6 }], zapata: null, huecos });
+  const borde = (h?: GeometriaDespieceMuro["huecos"]) => {
+    const d = despieceMuro(g(h), a, DATOS);
+    return { filas: d.posiciones.filter((p) => p.origen === "cercosBorde").map((p) => ({ n: p.n, ancho: /de (\d,\d+) m/.exec(p.que)![1] })), avisos: d.avisos.filter((x) => /borde/.test(x)) };
+  };
+  // Cercos cada 80 mm de 0 a z (con los dos de las puntas)
+  const filas = (z: number) => Math.ceil(z / 0.08 - 1e-9) + 1;
+
+  it("un muro ciego de 5 m: los dos bordes de h/5 = 1,00 m, hasta h = 5 m", () => {
+    expect(borde()).toEqual({ filas: [{ n: 2 * filas(5), ancho: "1,00" }], avisos: [] });
+  });
+
+  it("una ventana que no llega al arranque no parte la pantalla: los mismos bordes, y se dice que la figura no la cubre", () => {
+    const r = borde([{ desde: 2, hasta: 3, z0: 3.5, z1: 5.5 }]);
+    expect(r.filas).toEqual([{ n: 2 * filas(5), ancho: "1,00" }]);
+    expect(r.avisos).toHaveLength(1);
+    // Por encima de lo confinado (5 m), no afecta
+    expect(borde([{ desde: 2, hasta: 3, z0: 5, z1: 5.8 }])).toEqual(borde());
+  });
+
+  it("una puerta desde el arranque: dos pantallas de 2 m, con sus cuatro bordes de 0,40 hasta 2 m", () => {
+    const r = borde([{ desde: 2, hasta: 3, z0: 0, z1: 2.1 }]);
+    expect(r).toEqual({ filas: [{ n: 4 * filas(2), ancho: "0,40" }], avisos: [] });
+    // La puerta de la planta de arriba, sobre la de abajo, no añade nada
+    expect(borde([{ desde: 2, hasta: 3, z0: 0, z1: 2.1 }, { desde: 2, hasta: 3, z0: 3, z1: 5.1 }])).toEqual(r);
+  });
+
+  it("una ventana que corta el borde: los cercos que caen en ella no se cuentan, y se avisa", () => {
+    const r = borde([{ desde: 0.5, hasta: 1.5, z0: 1, z1: 2 }]);
+    // En el borde izquierdo, sin los que caen dentro de 1 a 2 m
+    const paso = 5 / (filas(5) - 1);
+    const dentro = Array.from({ length: filas(5) }, (_, i) => i * paso).filter((z) => z > 1 && z < 2).length;
+    expect(r.filas[0]!.n).toBe(2 * filas(5) - dentro);
+    expect(r.avisos).toHaveLength(1);
+  });
+});
+
 describe("MU5: el despiece del muro", () => {
   it("un muro recto de una planta: verticales con su patilla en la cabeza, esperas en la zapata y horizontales de punta a punta", () => {
     const d = despieceMuro(recto(), ARMADO, DATOS);

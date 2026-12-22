@@ -1810,7 +1810,7 @@ El usuario aceptó la tanda entera de `decisiones-por-confirmar.md`: las decisio
 | Pilares | ac ≥ 0,12 g | `sismo-lado`, `sismo-barras`, `sismo-intervalo`, `sismo-cercos-diametro`, `sismo-cercos-separacion` (en dos cantos junto a cada nudo) y el cortante con VEd ×1,25 |
 | Pilares | ac ≥ 0,16 g | los límites mayores, y `sismo-cuantia-min` y `-max` (1 y 6 %) |
 | Vigas principales | ac ≥ 0,16 g | `sismo-inf-barras`, `sismo-sup-barras` (2Ø16), `sismo-inf-cuantia` (0,004·b·h) y `sismo-cercos` (≤ 10 cm en 2h desde un pilar o un muro) |
-| Pantallas | ac ≥ 0,16 g o μ ≥ 3 | `sismo/espesor`, `…/separacion`, `…/as-min`, `…/as-max` y los cercos de borde (`armado.muros.<id>.cercosBorde`, dato nuevo; sin él, pendiente) |
+| Pantallas | ac ≥ 0,16 g o μ ≥ 3 | `sismo/espesor` (≥ 15 cm y > h/20), `…/separacion`, `…/as-min`, `…/as-max` y los cercos de borde (`armado.muros.<id>.cercosBorde`, dato nuevo; sin él, pendiente) |
 
 - **Proponer** las cumple: en los pilares, la tabla lleva al menos una intermedia por cara (y más de tres si el intervalo lo pide) y los cercos de los extremos; en las vigas, la fila que falla sube su armadura; en los muros, las reglas son de la base y se añaden los cercos de borde.
 - **Principal** es el vano que llega a un pilar o a un muro por algún extremo. Las viguetas y las vigas sobre la losa de cimentación, no.
@@ -1833,6 +1833,19 @@ El usuario aceptó la tanda entera de `decisiones-por-confirmar.md`: las decisio
 - La continuidad de los pilares (CO1-e) puede no ser posible con el sismo: 16 barras arriba y Ø25 abajo pasarían del 4 %. Se queda el armado de cada tramo.
 
 **Pruebas:** `sismoArmado.test.ts`, con los números de la norma escritos a mano.
+
+**La auditoría de D1** (`auditoria-armado-ncse02.md`, del usuario con Codex, 2026-12-22). Los cuatro hallazgos se reproducían; cada uno, con su prueba escrita antes de corregirlo:
+
+| Hallazgo | Antes | Ahora |
+|---|---|---|
+| 1. Cercos en vanos cortos | con un solo soporte y 2h más largos que el inicio y el centro, la zona del otro extremo no se miraba (300 × 500, luz 1,20 m, cØ8/200 al final: «cumple») | se mira toda zona que los 2h de un soporte pisan; el ejemplo falla en `fin/sismo-cercos`, y la propuesta lo corrige |
+| 2. Bordes de pantalla | una ventana alta partía el arranque en dos: 104 cercos de 0,40 m en vez de 128 de 1,00 m | `bordesPantalla`, común a la comprobación y al despiece: parten la pantalla los huecos que nacen en el arranque (a no más de 10 cm); los bordes, h/5 y hasta el mayor de h y H/6 |
+| 3. Espesor igual a h/20 | valía | no vale: el artículo pide «mayor» |
+| 4. Aviso de los nudos | sólo desde los umbrales de los mínimos | con cualquier ac y μ del sismo del programa; el texto dice qué reglas se comprueban y cuáles no |
+
+- **Un hueco que cae en la altura confinada sin llegar al arranque** no está en la figura 4.21: los cercos van en los bordes exteriores (sin los que caen dentro del hueco), el despiece lo avisa y la pantalla queda **pendiente**.
+- **En las referencias congeladas** sólo hay cuatro filas nuevas, en CO2: `fin/sismo-cercos` en los cuatro voladizos de 1,50 m del pórtico con sismo, con un solo soporte y 2h = 1,00 m (el hallazgo 1). Con el armado que ya tenían (cercos a 100 mm) cumplen; ningún armado ni ningún otro valor cambia.
+- **Fuera, apuntado por la auditoría:** la resistencia de los nudos, los anclajes y solapes con inversión de esfuerzos, las vigas planas, los forjados, los dinteles de acoplamiento, las reglas de μ = 3 y 4, y si un muro con empuje de tierras que rigidiza el edificio tiene que ir como pantalla.
 
 ## 9. Fuera de esta fase
 

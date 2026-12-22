@@ -12,16 +12,16 @@
  *  - **Vigas principales** (4.5.2.1 y figura 4.6), con cualquier μ, desde 0,16 g: 2Ø16 corridos arriba y
  *    abajo, abajo además 0,004·b·h, y cercos a ≤ 10 cm en 2h desde la cara del soporte. Principal, la
  *    que llega a un pilar o a un muro en alguno de los apoyos del vano.
- *  - **Pantallas** (4.5.5 y figura 4.21), desde 0,16 g o con μ ≥ 3: espesor ≥ 15 cm y ≥ h/20 (h, su
+ *  - **Pantallas** (4.5.5 y figura 4.21), desde 0,16 g o con μ ≥ 3: espesor ≥ 15 cm y > h/20 (h, su
  *    largo en planta); dos mallas con las barras a ≤ 15 cm; del 0,25 al 4 % en cada dirección; y en los
- *    dos bordes de su parte baja, cercos de Ø ≥ 8 a ≤ t/3 y ≤ 10Ø. El artículo es de las «pantallas de
+ *    dos bordes de su parte baja, cercos de Ø ≥ 8 a ≤ t/3 y ≤ 10Ø (`bordesPantalla`). El artículo es de las «pantallas de
  *    rigidización»: un muro que contiene tierras va sin ellas, con un aviso (con su largo, h/20 pediría
  *    90 cm a un muro de sótano de 18 m).
  *
  * Lo que no se comprueba se dice: las reglas propias de μ = 3 y 4 en las vigas dejan la viga pendiente;
  * la biela del nudo (figura 4.7), los anclajes en los nudos y los forjados (4.5.4), un aviso.
  *
- * Una igualdad cumple (`estadoCapas`). Unidades: mm.
+ * Una igualdad cumple (`estadoCapas`), salvo la de h/20, que el artículo pide «mayor». Unidades: mm.
  */
 import type { Consultas } from "../compilador/consultas.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
@@ -49,11 +49,15 @@ export const enPilares = (r: ReglasSismo | undefined): r is ReglasSismo => !!r &
 export const enVigas = (r: ReglasSismo | undefined): r is ReglasSismo => !!r && (llega(r.ac, AC_ALTA) || r.mu >= MU_ALTA);
 export const enPantallas = enVigas;
 
+/** ac y μ del sismo del programa, toquen o no reglas de armado; undefined sin él. */
+function parametrosSismo(q: Consultas): ReglasSismo | undefined {
+  const s = q.sismoCalculado;
+  return s && s.logicos.length ? { ac: s.espectro.emplazamiento.ac, mu: Math.max(...s.espectro.mu) } : undefined;
+}
+
 /** Las reglas que tocan por el sismo del programa; undefined sin él o por debajo de los umbrales. */
 export function reglasSismo(q: Consultas): ReglasSismo | undefined {
-  const s = q.sismoCalculado;
-  if (!s || !s.logicos.length) return undefined;
-  const r = { ac: s.espectro.emplazamiento.ac, mu: Math.max(...s.espectro.mu) };
+  const r = parametrosSismo(q);
   return enPilares(r) || enVigas(r) ? r : undefined;
 }
 
@@ -143,8 +147,9 @@ export const motivoVigaDuctil = (r: ReglasSismo): string =>
   `el sismo va con ductilidad μ = ${uno(r.mu).replace(",0", "")} y las reglas de las vigas para μ ≥ 3 (NCSE-02, art. 4.5.2.1: descuelgue, armaduras corridas y ancladas en función de la del apoyo, un 25 % más de cortante y cercos a h/4) no se comprueban: compruébelas aparte o calcule con μ = 2`;
 
 /**
- * Las filas de un vano: `zonas`, su armadura superior y sus cercos; `largos`, el de cada zona (m). Los
- * cercos del centro entran si los 2h de un soporte pasan de la zona del apoyo.
+ * Las filas de un vano: `zonas`, su armadura superior y sus cercos; `largos`, el de cada zona (m), seguidas
+ * de cara a cara. Los cercos se miran en toda zona que los 2h de un soporte pisan, también en la del
+ * otro extremo si el vano es corto.
  */
 export function filasSismoViga(r: ReglasSismoVano, s: { b: number; h: number }, inferior: BarrasCara, zonas: Record<ZonaVigaSismo, { superior: BarrasCara; cercos: Cercos }>, largos: Record<ZonaVigaSismo, number>): FilaSismoViga[] {
   if (!llega(r.ac, AC_ALTA)) return [];
@@ -159,9 +164,10 @@ export function filasSismoViga(r: ReglasSismoVano, s: { b: number; h: number }, 
   for (const zona of ["inicio", "centro", "fin"] as const) filas.push({ fila: barras(zonas[zona].superior, "superior"), zona, que: "superior" });
   const largo = (CANTOS_ZONA * s.h) / 1000;
   const cercos = (zona: ZonaVigaSismo) => filas.push({ fila: fila("sismo-cercos", `Separación de los cercos en 2h = ${dos(largo)} m desde el soporte, con ${enG(r)}`, zonas[zona].cercos.separacion / 100, `${zonas[zona].cercos.separacion} mm`, "≤ 100 mm", art), zona, que: "cercos" });
-  if (r.soportes[0]) cercos("inicio");
-  if (r.soportes[1]) cercos("fin");
-  if ((r.soportes[0] && largo > largos.inicio + 1e-6) || (r.soportes[1] && largo > largos.fin + 1e-6)) cercos("centro");
+  const luz = largos.inicio + largos.centro + largos.fin;
+  const tramo: Record<ZonaVigaSismo, [number, number]> = { inicio: [0, largos.inicio], centro: [largos.inicio, largos.inicio + largos.centro], fin: [largos.inicio + largos.centro, luz] };
+  const densos: [number, number][] = [...(r.soportes[0] ? [[0, Math.min(largo, luz)] as [number, number]] : []), ...(r.soportes[1] ? [[Math.max(luz - largo, 0), luz] as [number, number]] : [])];
+  for (const zona of ["inicio", "fin", "centro"] as const) if (densos.some(([a, b]) => Math.min(b, tramo[zona][1]) - Math.max(a, tramo[zona][0]) > 1e-6)) cercos(zona);
   return filas;
 }
 
@@ -172,6 +178,72 @@ export function cercosBordeMaximos(t: number, diametroVertical: number): Cercos 
   return { diametro: 8, separacion: Math.min(t / 3, 10 * diametroVertical) };
 }
 
+/** Los tramos rectos del eje de un muro, [desde, hasta] en m a lo largo de él: los puntos alineados no parten. */
+export function tramosRectos(puntos: readonly (readonly [number, number])[]): [number, number][] {
+  const r: [number, number][] = [];
+  let s = 0;
+  let u: [number, number] | null = null;
+  for (let i = 0; i + 1 < puntos.length; i++) {
+    const [dx, dy] = [puntos[i + 1]![0] - puntos[i]![0], puntos[i + 1]![1] - puntos[i]![1]];
+    const l = Math.hypot(dx, dy);
+    if (!(l > 1e-9)) continue;
+    const v: [number, number] = [dx / l, dy / l];
+    if (u && Math.abs(Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])) <= 1e-9) r[r.length - 1]![1] = s + l;
+    else r.push([s, s + l]);
+    [u, s] = [v, s + l];
+  }
+  return r;
+}
+
+/** Un hueco que empieza a no más de esto sobre el arranque (un peldaño) lo parte como una puerta, m. */
+export const ALTURA_PELDANO = 0.1;
+
+/** Un borde confinado: su banda a lo largo del muro y hasta qué altura sobre el arranque, m. */
+export interface BordePantalla {
+  desde: number;
+  hasta: number;
+  alto: number;
+  /** Los tramos de altura en los que un hueco corta la banda. */
+  cortes: [number, number][];
+}
+
+/**
+ * Los bordes de una pantalla que piden cercos (figura 4.21), comunes a la comprobación y al despiece. La
+ * pantalla es la del **arranque**: cada tramo recto del muro (`tramos`, de quiebro a quiebro) menos los
+ * huecos que nacen en él, que la parten en dos (las «pantallas acopladas» de la figura). De cada una, con
+ * h su largo en planta, dos bandas de h/5 en sus extremos hasta el mayor de h y H/6 (H, el alto del
+ * muro), sin pasar de la cabeza. Un hueco que nace más arriba no la parte. Si cae en la altura
+ * confinada, la figura no dice cómo se confina: va en `sinCubrir` (su índice).
+ */
+export function bordesPantalla(tramos: readonly (readonly [number, number])[], huecos: readonly { desde: number; hasta: number; z0: number; z1: number }[], H: number): { bordes: BordePantalla[]; sinCubrir: number[] } {
+  const bordes: BordePantalla[] = [];
+  const sinCubrir = new Set<number>();
+  const puertas = huecos.filter((x) => x.z0 <= ALTURA_PELDANO).sort((a, b) => a.desde - b.desde);
+  for (const [s0, s1] of tramos) {
+    const pantallas: [number, number][] = [];
+    let s = s0;
+    for (const p of puertas) {
+      if (p.hasta <= s0 || p.desde >= s1) continue;
+      if (p.desde > s) pantallas.push([s, p.desde]);
+      s = Math.max(s, p.hasta);
+    }
+    if (s < s1) pantallas.push([s, s1]);
+    for (const [a, b] of pantallas) {
+      const h = b - a;
+      if (h <= 0.05) continue;
+      const alto = Math.min(H, Math.max(h, H / 6));
+      const dentro = huecos.map((x, i) => ({ x, i })).filter(({ x }) => x.z0 > ALTURA_PELDANO && x.z0 < alto - 1e-9 && Math.min(x.hasta, b) - Math.max(x.desde, a) > 1e-9);
+      for (const { i } of dentro) sinCubrir.add(i);
+      for (const [desde, hasta] of [[a, a + h / 5], [b - h / 5, b]] as const) bordes.push({ desde, hasta, alto, cortes: dentro.filter(({ x }) => Math.min(x.hasta, hasta) - Math.max(x.desde, desde) > 1e-9).map(({ x }) => [x.z0, x.z1]) });
+    }
+  }
+  return { bordes, sinCubrir: [...sinCubrir].sort((a, b) => a - b) };
+}
+
+/** Lo que se dice de los huecos que la figura 4.21 no cubre. */
+export const motivoHuecosBorde = (huecos: readonly number[]): string =>
+  `${huecos.length === 1 ? "El hueco" : "Los huecos"} ${huecos.map((i) => i + 1).join(", ")} ${huecos.length === 1 ? "cae" : "caen"} en la altura confinada de la pantalla sin llegar a su arranque: la figura 4.21 de la NCSE-02 no dice cómo confinar ese borde. Los cercos de borde van en los extremos de la pantalla; los que haga falta junto al hueco, compruébelos aparte`;
+
 export interface FilaSismoMuro {
   fila: CheckRow;
   que: "seccion" | "base";
@@ -179,13 +251,15 @@ export interface FilaSismoMuro {
   cara?: CaraMuro;
 }
 
-/** `t`, el espesor (mm); `largos`, los de sus machones (m); `alto`, el del muro (m). */
-export function filasSismoMuro(r: ReglasSismo, t: number, largos: readonly number[], alto: number, a: Pick<ArmadoMuro, "vertical" | "horizontal" | "cercosBorde">): FilaSismoMuro[] {
+/** `t`, el espesor (mm); `largos`, los de sus machones (m); `alto`, el del muro (m); `bordes`, los de `bordesPantalla` (sin ellos, los de un muro ciego del mayor largo). */
+export function filasSismoMuro(r: ReglasSismo, t: number, largos: readonly number[], alto: number, a: Pick<ArmadoMuro, "vertical" | "horizontal" | "cercosBorde">, bordes?: readonly BordePantalla[]): FilaSismoMuro[] {
   const art = "art. 4.5.5";
   const filas: FilaSismoMuro[] = [];
   const h = 1000 * Math.max(0, ...largos);
-  const minimo = Math.max(150, h / 20);
-  filas.push({ que: "seccion", fila: fila("sismo/espesor", `Espesor de una pantalla con ${enG(r)}`, minimo / t, `t = ${t.toFixed(0)} mm`, `≥ 150 mm y h/20 = ${(h / 20).toFixed(0)} mm (h = ${dos(h / 1000)} m, su largo en planta)`, art) });
+  const espesor = fila("sismo/espesor", `Espesor de una pantalla con ${enG(r)}`, Math.max(150, h / 20) / t, `t = ${t.toFixed(0)} mm`, `≥ 150 mm y > h/20 = ${(h / 20).toFixed(0)} mm (h = ${dos(h / 1000)} m, su largo en planta)`, art);
+  // «mayor que h/20»: la igualdad no vale
+  if (!(t > h / 20 + 1e-6)) espesor.status = "fail";
+  filas.push({ que: "seccion", fila: espesor });
   const Ac = 1000 * t;
   for (const dir of DIRECCIONES_MURO) {
     const As = CARAS_MURO.map((c) => areaBarrasMuro(a[dir][c]));
@@ -198,7 +272,8 @@ export function filasSismoMuro(r: ReglasSismo, t: number, largos: readonly numbe
   }
   if (a.cercosBorde) {
     const e = cercosBordeMaximos(t, Math.min(a.vertical.izquierda.diametro, a.vertical.derecha.diametro));
-    const donde = `en h/5 de cada borde y hasta ${dos(Math.max(h / 1000, alto / 6))} m sobre el arranque`;
+    const altos = (bordes ?? bordesPantalla([[0, h / 1000]], [], alto).bordes).map((b) => b.alto);
+    const donde = `en h/5 de cada borde y hasta ${dos(Math.max(0, ...altos))} m sobre el arranque`;
     filas.push({ que: "seccion", fila: fila("sismo/borde-diametro", `Diámetro de los cercos de borde de una pantalla, ${donde}`, e.diametro / a.cercosBorde.diametro, `Ø${a.cercosBorde.diametro}`, `≥ Ø${e.diametro}`, `${art}, fig. 4.21`) });
     filas.push({ que: "seccion", fila: fila("sismo/borde-separacion", `Separación de los cercos de borde de una pantalla, ${donde}`, a.cercosBorde.separacion / e.separacion, `${a.cercosBorde.separacion} mm`, `≤ ${e.separacion.toFixed(0)} mm (t/3 y 10Ø)`, `${art}, fig. 4.21`) });
   }
@@ -212,15 +287,22 @@ export const motivoCercosBorde = (muro: string): string => `La pantalla ${muro} 
 
 /** Lo que no se comprueba del art. 4.5, o que no se sabe si toca (un sismo metido a mano). */
 export function avisosSismo(q: Consultas): Diagnostico[] {
-  const r = reglasSismo(q);
-  if (r)
+  const r = parametrosSismo(q);
+  if (r) {
+    const alta = llega(r.ac, AC_ALTA);
+    const reglas = [...(enPilares(r) ? ["de los pilares"] : []), ...(alta && r.mu < MU_ALTA ? ["de las vigas principales"] : []), ...(enPantallas(r) ? ["de las pantallas"] : [])];
+    const lista = reglas.length > 1 ? `${reglas.slice(0, -1).join(", ")} y ${reglas.at(-1)}` : reglas[0];
+    const cuales = lista ? `se comprueban las reglas de armado de la NCSE-02 (art. 4.5) ${lista}` : "la NCSE-02 no pide mínimos de armado (art. 4.5)";
+    const vigas = r.mu >= MU_ALTA ? " Las vigas quedan pendientes: sus reglas para μ ≥ 3 no se comprueban." : "";
+    const tampoco = [...(enPantallas(r) ? ["los dinteles que acoplan dos pantallas (figura 4.21)"] : []), ...(alta ? ["las reglas de los forjados (art. 4.5.4)"] : [])];
     return [
       {
         codigo: "comprobacion/sismo-nudos",
         severidad: "aviso",
-        mensaje: `Con ${enG(r)} y μ = ${uno(r.mu).replace(",0", "")} se comprueban las reglas de armado de la NCSE-02 (art. 4.5) de pilares, vigas y pantallas. No se comprueban los nudos (la biela en su diagonal y el anclaje de las barras en ellos, art. 4.5.2 y 4.5.3), los dinteles que acoplan dos pantallas (figura 4.21) ni las de los forjados (art. 4.5.4).`,
+        mensaje: `Con ${enG(r)} y μ = ${uno(r.mu).replace(",0", "")} ${cuales}.${vigas} No se comprueban los nudos de hormigón (la biela en su diagonal, que se pide con cualquier ac y μ, y el anclaje de las barras en ellos; art. 4.5.2 y 4.5.3)${tampoco.length ? `; tampoco ${tampoco.join(" ni ")}` : ""}.`,
       },
     ];
+  }
   if (!q.sismoCalculado && q.fisico.casos.some((c) => c.accion?.tipo === "E"))
     return [
       {

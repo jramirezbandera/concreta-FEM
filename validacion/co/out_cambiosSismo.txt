@@ -44,7 +44,7 @@ co1: 117 piezas; cambian de armado o de pendientes 18, de cumplir 0; filas nueva
   edificio-sismo P9/F1: pieza nueva en la referencia
   edificio-sismo P9/F2: pieza nueva en la referencia
   edificio-sismo P9/F3: pieza nueva en la referencia
-co2: 66 piezas; cambian de armado o de pendientes 18, de cumplir 0; filas nuevas 126, con otro valor 419
+co2: 66 piezas; cambian de armado o de pendientes 18, de cumplir 0; filas nuevas 130, con otro valor 419
   portico-cargado-sismo F2-X0/0: inf 3Ø25 · sup 2Ø12 (inicio 4Ø16, fin 4Ø25) · cØ8/200 (inicio cØ6/75, fin cØ6/60) (cumple)  →  inf 3Ø25 · sup 2Ø16 (inicio 4Ø16, fin 4Ø25) · cØ6/100 (inicio cØ6/75, fin cØ6/60) (cumple)
   portico-cargado-sismo F2-X0/1: inf 5Ø12 · sup 2Ø12 (inicio 4Ø25, fin 3Ø20) · cØ8/250 (inicio cØ6/75, fin cØ10/250) (cumple)  →  inf 3Ø16 · sup 2Ø16 (inicio 4Ø25, fin 3Ø20) · cØ6/125 (inicio cØ6/75, fin cØ6/75) (cumple)
   portico-cargado-sismo F2-X0/2: inf 2Ø12 · sup 3Ø12 (inicio 3Ø20) · cØ6/200 (inicio cØ6/150) (cumple)  →  inf 3Ø16 · sup 2Ø16 (inicio 3Ø20) · cØ6/100 (cumple)

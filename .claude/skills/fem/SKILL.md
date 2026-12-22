@@ -179,7 +179,7 @@ Los **pilares de hormigón** rectangulares y circulares, las **vigas de hormigó
 ### Las reglas de armado sísmico (NCSE-02, art. 4.5)
 
 - **Con el sismo del programa se comprueban y se proponen solas,** en las filas `sismo-…` de pilares y vigas y `sismo/…` de muros: los pilares desde ac = 0,12 g, las vigas que llegan a un pilar o a un muro desde 0,16 g y las pantallas desde 0,16 g o con μ ≥ 3. Piden más armadura que los esfuerzos: no la bajes porque «sobra».
-- **Díselo siempre al ingeniero:** el aviso `comprobacion/sismo-nudos` (la biela de los nudos, los dinteles acoplados y los forjados no se comprueban), `comprobacion/sismo-a-mano` (con un sismo metido a mano no se comprueba ninguna de estas reglas) y `comprobacion/sismo-muro-tierras` (un muro de sótano no se toma como pantalla). Con μ ≥ 3 las vigas quedan pendientes.
+- **Díselo siempre al ingeniero:** el aviso `comprobacion/sismo-nudos`, que sale con cualquier ac (los nudos no se comprueban nunca; desde sus umbrales, tampoco los dinteles acoplados ni los forjados), `comprobacion/sismo-a-mano` (con un sismo metido a mano no se comprueba ninguna de estas reglas) y `comprobacion/sismo-muro-tierras` (un muro de sótano no se toma como pantalla). Con μ ≥ 3 las vigas quedan pendientes.
 - **Los cercos de borde de una pantalla** van en `armado.muros.<muro>.cercosBorde` = `{ diametro, separacion }` (mm).
 - **El recubrimiento de la cara contra el terreno,** en `obra.armado.recubrimientoTierras` (mm). Con el aviso `comprobacion/recubrimiento-tierras`, pregúntalo; no lo saques de memoria.
 

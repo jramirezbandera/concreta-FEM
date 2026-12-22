@@ -33,7 +33,7 @@ import type { Material, ModeloFisico } from "../../compilador/fisico.ts";
 import type { FranjaMuro, TipoEstacionMuro } from "../../compilador/franjasMuros.ts";
 import type { Diagnostico } from "../../motor/diagnosticos.ts";
 import type { CaraMuro } from "../armadoMuros.ts";
-import { enPantallas, reglasSismo, type ReglasSismo } from "../sismoArmado.ts";
+import { bordesPantalla, enPantallas, reglasSismo, tramosRectos, type ReglasSismo } from "../sismoArmado.ts";
 import { SITUACIONES_ELU } from "./pilares.ts";
 
 /** Un par de la flexocompresión: el momento de una cara (≥ 0, kN·m/m) con su n (> 0 tracción, kN/m) y la combinación. */
@@ -189,6 +189,8 @@ export interface DemandasMuro {
   sobreCabeza?: number;
   /** D1: con el sismo del programa, las reglas de armado de la NCSE-02 que le tocan (`../sismoArmado.ts`). Un muro con empuje de tierras no es una pantalla de rigidización: sin ellas. */
   sismo?: ReglasSismo;
+  /** Con `sismo`: los bordes que piden cercos y los huecos que la figura 4.21 no cubre (`bordesPantalla`, la del despiece). */
+  bordes?: ReturnType<typeof bordesPantalla>;
   /** D3: las caras con empuje (el terreno o el agua): van con `recubrimientoTierras`. */
   tierras?: CaraMuro[];
 }
@@ -426,5 +428,5 @@ function calcular(q: Consultas, id: string): Respuesta<DemandasMuro> {
     const cabeza = Math.max(...plantas.map((p) => p.z1));
     for (const i of q.mapeo.muros?.[id] ?? []) for (const n of q.modelo.laminas![i]!.nudos) sobreCabeza = Math.max(sobreCabeza, q.modelo.nudos[n]!.z - cabeza);
   }
-  return { valido: true, valor: { muro: id, espesor: muro.espesor, material, plantas, franjas, machones, dinteles, combinaciones: nombres.length, sinELS: cp === null, betaUno, ...(sobreCabeza > 1e-6 ? { sobreCabeza } : {}), ...(enPantallas(reglas) && !tierras.length ? { sismo: reglas } : {}), ...(tierras.length ? { tierras } : {}) }, diagnosticos };
+  return { valido: true, valor: { muro: id, espesor: muro.espesor, material, plantas, franjas, machones, dinteles, combinaciones: nombres.length, sinELS: cp === null, betaUno, ...(sobreCabeza > 1e-6 ? { sobreCabeza } : {}), ...(enPantallas(reglas) && !tierras.length ? { sismo: reglas, bordes: bordesPantalla(tramosRectos(muro.puntos), muro.huecos ?? [], plantas.length ? Math.max(...plantas.map((p) => p.z1)) - Math.min(...plantas.map((p) => p.z0)) : 0) } : {}), ...(tierras.length ? { tierras } : {}) }, diagnosticos };
 }
