@@ -87,6 +87,21 @@ export const IcZapata = icono(
     <path d="M2 21h20" strokeWidth={1} />
   </>,
 );
+/** Las zapatas corridas y la losa de cimentación, en alzado: varios pilares (o el muro) sobre su base. */
+export const IcZapataCorrida = icono(
+  <>
+    <path d="M9 3h2v10H9zM13 3h2v10h-2z" fill="currentColor" fillOpacity={0.35} />
+    <path d="M11 3h2M4 13h16v5H4z" />
+    <path d="M2 21h20" strokeWidth={1} />
+  </>,
+);
+export const IcLosaCimentacion = icono(
+  <>
+    <path d="M5 4h2v9H5zM11 4h2v9h-2zM17 4h2v9h-2z" fill="currentColor" fillOpacity={0.35} />
+    <path d="M2 13h20v5H2z" />
+    <path d="M4 21h2M9 21h2M14 21h2M19 21h2" strokeWidth={1} />
+  </>,
+);
 /** CO5-j: la viga de cimentación, en alzado: dos zapatas con sus pilares y la viga entre ellas. */
 export const IcVigaCimentacion = icono(
   <>

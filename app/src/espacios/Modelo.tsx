@@ -32,10 +32,10 @@ import { DEF_TABLAS, TABLAS, contexto, objetosTabla, type NombreTabla } from "..
 import { objetosVisibles } from "../../../src/editor/edicion.ts";
 import { aplicar, type Operacion } from "../../../src/editor/operaciones.ts";
 import { indiceIds } from "../../../src/editor/referencias.ts";
-import { Chip, Desplegable, Disposicion, GrupoPlegable, Herramienta, Hueco, Campo, Separador, type Pestana } from "../armazon/Disposicion.tsx";
+import { Chip, Desplegable, Disposicion, GrupoBarra, GrupoPlegable, Herramienta, Hueco, Campo, Separador, type Pestana } from "../armazon/Disposicion.tsx";
 import { FichaAcciones } from "../editor/FichaAcciones.tsx";
 import { IcNieve, IcSismo, IcViento } from "../armazon/iconos.tsx";
-import { IcAPlantas, IcApoyo, IcApoyoLineal, IcBarra, IcCarga, IcCasos, IcCombinaciones, IcEjes, IcEmpuje, IcEnBarra, IcAbacos, IcHueco, IcLineal, IcLosa, IcMateriales, IcMuro, IcObra, IcPilar, IcPlanta, IcPlantas, IcPuntual, IcSecciones, IcSuperficie, IcViga, IcZapata, IcVigaCimentacion, type Icono } from "../armazon/iconos.tsx";
+import { IcAPlantas, IcApoyo, IcApoyoLineal, IcBarra, IcCarga, IcCasos, IcCombinaciones, IcEjes, IcEmpuje, IcEnBarra, IcAbacos, IcHueco, IcLineal, IcLosa, IcLosaCimentacion, IcZapataCorrida, IcMateriales, IcMuro, IcObra, IcPilar, IcPlanta, IcPlantas, IcPuntual, IcSecciones, IcSuperficie, IcViga, IcZapata, IcVigaCimentacion, type Icono } from "../armazon/iconos.tsx";
 import { usePaneles } from "../armazon/paneles.ts";
 import { eleccionLista } from "../armazon/eleccionLista.ts";
 import { Aviso, Cabecera, Equilibrio, Fila, ListaDiagnosticos, Seccion, AvisoDesactualizado } from "../componentes/comunes.tsx";
@@ -560,17 +560,22 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
       </Campo>
       {ed && (
         <>
+          <GrupoBarra nombre="Acciones">
           <Herramienta icono={IcCasos} nombre="Casos" onClick={() => abrirGestor({ coleccion: "casos" })} title="El gestor de casos: los típicos del CTE con un clic, los casos típicos de una vez, y la tabla desde él" />
           <Herramienta icono={IcViento} nombre="Viento" puesto={e.casos.some((c) => c.programa === "viento")} onClick={() => setDialogo("viento")} title="El viento del programa (DB SE-AE): zona, aspereza y rasante; da 8 casos con una fuerza por planta" />
           <Herramienta icono={IcNieve} nombre="Nieve" puesto={(modeloEd?.casos ?? []).some((c) => c.accion?.tipo === "S")} onClick={() => setDialogo("nieve")} title="Nieve (DB SE-AE 3.5): sk del emplazamiento y el caso de nieve; las cargas, en las cubiertas" />
           <Herramienta icono={IcSismo} nombre="Sismo" puesto={e.casos.some((c) => c.programa === "sismo")} onClick={() => setDialogo("sismo")} title="Sismo (NCSE-02): municipio, terreno y ductilidad; masas, modos y espectro de respuesta" />
+          </GrupoBarra>
           <Separador />
+          <GrupoBarra nombre="Cargas">
           <Herramienta icono={IcPuntual} nombre="Puntual" activa={foto.herramienta === "puntual"} onClick={() => elegirHerramienta("puntual")} title="Puntual: un clic donde va (en un alzado o en el 3D, en el nivel de una planta); F y M en Propiedades" />
           <Herramienta icono={IcLineal} nombre="Lineal" activa={foto.herramienta === "lineal"} onClick={() => elegirHerramienta("lineal")} title="Lineal: clic a clic (en un alzado o en el 3D, en una planta); doble clic o Intro termina" />
           <Herramienta icono={IcSuperficie} nombre="Superficie" activa={foto.herramienta === "superficie"} onClick={() => elegirHerramienta("superficie")} title="Superficie: un clic en un forjado, o una zona, en el caso activo. Esc vuelve a Elegir" />
           <Herramienta icono={IcEnBarra} nombre="Por elemento" activa={foto.herramienta === "barra"} onClick={() => elegirHerramienta("barra")} title="Por elemento: un clic en una viga, un pilar o una barra (la pieza entera), o dos en un tramo" />
           <Herramienta icono={IcEmpuje} nombre="Empuje" activa={foto.herramienta === "empuje"} onClick={() => elegirHerramienta("empuje")} title="Dibujar empujes en el caso activo: un clic en un muro, del lado del terreno. Esc vuelve a Elegir" />
+          </GrupoBarra>
           <Separador />
+          <GrupoBarra nombre="Editar">
           <GrupoPlegable icono={IcMover} nombre="Editar" activa={editando}>
           <Herramienta icono={IcMover} nombre="Mover" activa={foto.herramienta === "mover"} onClick={() => elegirHerramienta("mover")} title="Mover las cargas elegidas: punto base y destino. Esc vuelve a Elegir" />
           <Herramienta icono={IcCopiar} nombre="Copiar" activa={foto.herramienta === "copiar"} onClick={() => elegirHerramienta("copiar")} title="Copiar las cargas elegidas: punto base y un destino por copia. Esc vuelve a Elegir" />
@@ -578,6 +583,7 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
           <Herramienta icono={IcSimetria} nombre="Simetría" activa={foto.herramienta === "simetria"} onClick={() => elegirHerramienta("simetria")} title="Simetría de las cargas elegidas: dos puntos del eje. Esc vuelve a Elegir" />
           <Herramienta icono={IcAPlantas} nombre="A plantas" activa={eligiendo === "copiar"} onClick={() => usar("copiar")} title={copiables.length ? `Copiar ${copiables.length > 1 ? `${copiables.length} cargas` : copiables[0]} a otras plantas` : eligiendo === "copiar" ? "Dejar de elegir (Esc)" : "Copiar cargas a otras plantas: elíjalas después"} />
           </GrupoPlegable>
+          </GrupoBarra>
         </>
       )}
       <Separador />
@@ -590,11 +596,14 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
       {ed && (
         <>
           {/* En el orden en que se mete un edificio: plantas y datos, el plano y los ejes, lo vertical, las vigas, los forjados, los apoyos; después, editar */}
+          <GrupoBarra nombre="Datos">
           <Herramienta icono={IcObra} nombre="Obra" onClick={() => abrirGestor({ coleccion: "obra" })} title="Datos de la obra: nombre, emplazamiento, uso y materiales" />
           <Herramienta icono={IcPlantas} nombre="Plantas" onClick={() => abrirGestor({ coleccion: "plantas", ...(planta ? { planta } : {}) })} title="Añadir plantas encima o debajo de una, viendo cómo quedan las cotas, y la tabla desde él" />
           <Herramienta icono={IcMateriales} nombre="Materiales" onClick={() => abrirGestor({ coleccion: "materiales" })} title="El gestor de materiales: los típicos con un clic, y la tabla desde él" />
           <Herramienta icono={IcSecciones} nombre="Secciones" onClick={() => abrirGestor({ coleccion: "secciones" })} title="El gestor de secciones: nueva por tipo (hormigón, perfil de catálogo o general), y la tabla desde él" />
+          </GrupoBarra>
           <Separador />
+          <GrupoBarra nombre="Replanteo">
           <Herramienta icono={IcPlantillaDxf} nombre="Plantilla" onClick={() => ficheroDxf.current?.click()} title="Plantilla DXF o DWG: el plano en gris detrás de la planta, para calcar" />
           <input ref={ficheroDxf} type="file" accept=".dxf,.dwg" hidden aria-label="Fichero DXF o DWG de la plantilla" onChange={(x) => {
             const f = x.target.files?.[0];
@@ -602,7 +611,9 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
             if (f) void importarPlantilla(f);
           }} />
           <Herramienta icono={IcEjes} nombre="Ejes" activa={foto.herramienta === "ejes"} onClick={() => elegirHerramienta("ejes")} title="Dibujar ejes de replanteo: dos clics por eje (o «Proponer ejes» en Propiedades). Esc vuelve a Elegir" />
+          </GrupoBarra>
           <Separador />
+          <GrupoBarra nombre="Estructura">
           <Herramienta icono={IcPilar} nombre="Pilar" activa={foto.herramienta === "pilar"} onClick={() => elegirHerramienta("pilar")} title="Dibujar pilares: un clic en su punto fijo, o una ventana para uno en cada cruce de ejes. Esc vuelve a Elegir" />
           <Herramienta icono={IcMuro} nombre="Muro" activa={foto.herramienta === "muro"} onClick={() => elegirHerramienta("muro")} title="Dibujar muros: clic a clic; doble clic o Intro termina, un clic en el primero lo cierra. Esc vuelve a Elegir" />
           <Herramienta icono={IcViga} nombre="Viga" activa={foto.herramienta === "viga"} onClick={() => elegirHerramienta("viga")} title="Dibujar vigas: clic a clic, doble clic o Intro termina. Esc vuelve a Elegir" />
@@ -619,17 +630,27 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
             }}
             title="Uniones: extremos de vigas y barras, empotrados o articulados; un clic en su marca los cambia (Esc sale)"
           />
+          </GrupoBarra>
           <Separador />
+          <GrupoBarra nombre="Forjados">
           <Herramienta icono={IcLosa} nombre="Forjado" activa={foto.herramienta === "forjado"} onClick={() => elegirHerramienta("forjado")} title="Forjado: un clic dentro de un recuadro cerrado, o un polígono. Esc vuelve a Elegir" />
           <Herramienta icono={IcHueco} nombre="Hueco" activa={foto.herramienta === "hueco"} onClick={() => elegirHerramienta("hueco")} title="Hueco: un rectángulo o un polígono; en un muro, dos clics por su eje. Esc vuelve a Elegir" />
           <Herramienta icono={IcAbacos} nombre="Ábaco" activa={foto.herramienta === "abaco"} onClick={() => elegirHerramienta("abaco")} title="Ábaco: un clic en un pilar de un reticular, o un rectángulo. Esc vuelve a Elegir" />
+          </GrupoBarra>
           <Separador />
+          <GrupoBarra nombre="Vínculos">
           <Herramienta icono={IcApoyo} nombre="Apoyo" activa={foto.herramienta === "apoyo"} onClick={() => elegirHerramienta("apoyo")} title="Dibujar apoyos: un clic donde va. Esc vuelve a Elegir" />
-          <Herramienta icono={IcApoyoLineal} nombre="Apoyo lineal" activa={foto.herramienta === "apoyoLineal"} onClick={() => elegirHerramienta("apoyoLineal")} title="Dibujar apoyos lineales: clic a clic, doble clic o Intro termina. Esc vuelve a Elegir" />
-          <Herramienta icono={IcZapata} nombre="Zapata" activa={foto.herramienta === "zapata"} onClick={() => elegirHerramienta("zapata")} title="Zapata: un clic en un pilar, en la planta donde arranca (o una ventana para varios); las medidas, en Comprobación. Esc vuelve a Elegir" />
-          <Herramienta icono={IcZapata} nombre="Zapata corrida" activa={foto.herramienta === "zapataCorrida"} onClick={() => elegirHerramienta("zapataCorrida")} title="Zapata corrida: un clic en un muro, en la planta donde arranca (o una ventana para varios); las medidas, en Comprobación. Esc vuelve a Elegir" />
-          <Herramienta icono={IcVigaCimentacion} nombre="Viga de cimentación" activa={foto.herramienta === "vigaCimentacion"} onClick={() => elegirHerramienta("vigaCimentacion")} title="Viga de cimentación: un clic en cada uno de los dos pilares, en la planta donde arrancan; centradora si une una zapata de medianera o de esquina, o de atado. Esc vuelve a Elegir" />
+          <Herramienta icono={IcApoyoLineal} nombre="Apoyo lineal" corto="Lineal" activa={foto.herramienta === "apoyoLineal"} onClick={() => elegirHerramienta("apoyoLineal")} title="Dibujar apoyos lineales: clic a clic, doble clic o Intro termina. Esc vuelve a Elegir" />
+          </GrupoBarra>
           <Separador />
+          <GrupoBarra nombre="Cimentación">
+          <Herramienta icono={IcZapata} nombre="Zapata" activa={foto.herramienta === "zapata"} onClick={() => elegirHerramienta("zapata")} title="Zapata: un clic en un pilar, en la planta donde arranca (o una ventana para varios); las medidas, en Comprobación. Esc vuelve a Elegir" />
+          <Herramienta icono={IcZapataCorrida} nombre="Zapata corrida" corto="Corrida" activa={foto.herramienta === "zapataCorrida"} onClick={() => elegirHerramienta("zapataCorrida")} title="Zapata corrida: un clic en un muro, en la planta donde arranca (o una ventana para varios); las medidas, en Comprobación. Esc vuelve a Elegir" />
+          <Herramienta icono={IcLosaCimentacion} nombre="Losa de cimentación" corto="Losa" activa={foto.herramienta === "losaCimentacion"} onClick={() => elegirHerramienta("losaCimentacion")} title="Losa de cimentación sobre el terreno (balasto): su contorno, clic a clic, en la planta donde arrancan los pilares. Esc vuelve a Elegir" />
+          <Herramienta icono={IcVigaCimentacion} nombre="Viga de cimentación" corto="Viga" activa={foto.herramienta === "vigaCimentacion"} onClick={() => elegirHerramienta("vigaCimentacion")} title="Viga de cimentación: un clic en cada uno de los dos pilares, en la planta donde arrancan; centradora si une una zapata de medianera o de esquina, o de atado. Esc vuelve a Elegir" />
+          </GrupoBarra>
+          <Separador />
+          <GrupoBarra nombre="Editar">
           <GrupoPlegable icono={IcMover} nombre="Editar" activa={editando}>
           <Herramienta icono={IcMover} nombre="Mover" activa={foto.herramienta === "mover"} onClick={() => elegirHerramienta("mover")} title="Mover lo elegido: punto base y destino (con las vigas que acaban en sus pilares). Esc vuelve a Elegir" />
           <Herramienta icono={IcCopiar} nombre="Copiar" activa={foto.herramienta === "copiar"} onClick={() => elegirHerramienta("copiar")} title="Copiar lo elegido: punto base y un destino por copia. Esc vuelve a Elegir" />
@@ -641,6 +662,7 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
           <Herramienta icono={IcRenumerar} nombre="Renumerar" onClick={() => setDialogo("renumerar")} title="Ids cortos: P1, P2… por filas de arriba abajo y de izquierda a derecha" />
           <Herramienta icono={IcAlinear} nombre="Alinear" onClick={() => setDialogo("alinear")} title="Alinear: lleva a su recta los pilares y vértices que no coinciden por menos de 3 cm" />
           </GrupoPlegable>
+          </GrupoBarra>
         </>
       )}
       <Hueco />

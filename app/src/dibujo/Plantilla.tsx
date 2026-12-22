@@ -16,7 +16,7 @@ import type { ObraProyecto } from "../../../src/agente/obra.ts";
 import type { Seis, Vec3 } from "../../../src/motor/modelo.ts";
 import { medidasSeccion, SIGNOS_PUNTO_FIJO } from "../../../src/compilador/puntoFijo.ts";
 import { operacionProponerEjes, plantasPilar, type Alinear, type NombreHerramienta, type Plantillas } from "../../../src/editor/dibujo/herramientas.ts";
-import { ANCHO_ZUNCHO, COARTADOS, HUECO_MURO, pesoPlantillaForjado, type PlantillaForjado } from "../../../src/editor/dibujo/piezas.ts";
+import { ANCHO_ZUNCHO, COARTADOS, HUECO_MURO, pesoPlantillaForjado, plantillaLosaCimentacion, type PlantillaForjado } from "../../../src/editor/dibujo/piezas.ts";
 import { BOVEDILLA_POR_DEFECTO, BOVEDILLAS, CASETON_POR_DEFECTO, CASETONES, type Bovedilla, type Caseton } from "../../../src/compilador/pesoForjado.ts";
 import type { PlantillaCargas } from "../../../src/editor/dibujo/cargas.ts";
 import { casoCargasMuertas } from "../../../src/editor/casos.ts";
@@ -29,7 +29,7 @@ import { esPlantillaDxf, type NombrePlantillaDxf } from "../../../src/editor/dib
 import { seccionBarra, type PlantillaBarra } from "../../../src/editor/dibujo/barra.ts";
 import { LADO_ABACO } from "../../../src/editor/dibujo/abaco.ts";
 import { leerLuces, operacionReticula } from "../../../src/editor/dibujo/reticula.ts";
-import { IcAbacos, IcZapata, IcVigaCimentacion, IcApoyo, IcApoyoLineal, IcBarra, IcEjes, IcEmpuje, IcEnBarra, IcHueco, IcLineal, IcLosa, IcMuro, IcPilar, IcPuntual, IcSuperficie, IcViga, type Icono } from "../armazon/iconos.tsx";
+import { IcAbacos, IcZapata, IcVigaCimentacion, IcApoyo, IcApoyoLineal, IcBarra, IcEjes, IcEmpuje, IcEnBarra, IcHueco, IcLineal, IcLosa, IcLosaCimentacion, IcZapataCorrida, IcMuro, IcPilar, IcPuntual, IcSuperficie, IcViga, type Icono } from "../armazon/iconos.tsx";
 import { Ayuda } from "../componentes/Ayuda.tsx";
 import { Cabecera, Seccion } from "../componentes/comunes.tsx";
 import { abrirGestor, EDITAR, esDelGestor, NUEVA, OpcionesGestor } from "../editor/referencia.tsx";
@@ -55,6 +55,7 @@ const TITULO: Record<Herramienta, string> = {
   viga: "Viga",
   barraNiveles: "Barra",
   forjado: "Forjado",
+  losaCimentacion: "Losa de cimentación",
   hueco: "Hueco",
   abaco: "Ábaco",
   zapata: "Zapata",
@@ -69,13 +70,14 @@ const TITULO: Record<Herramienta, string> = {
   barra: "Carga por elemento",
   empuje: "Empuje",
 };
-const ICONO = { ejes: IcEjes, pilar: IcPilar, viga: IcViga, barraNiveles: IcBarra, forjado: IcLosa, hueco: IcHueco, abaco: IcAbacos, zapata: IcZapata, vigaCimentacion: IcVigaCimentacion, zapataCorrida: IcZapata, muro: IcMuro, apoyo: IcApoyo, apoyoLineal: IcApoyoLineal, puntual: IcPuntual, lineal: IcLineal, superficie: IcSuperficie, barra: IcEnBarra, empuje: IcEmpuje } as const;
+const ICONO = { ejes: IcEjes, pilar: IcPilar, viga: IcViga, barraNiveles: IcBarra, forjado: IcLosa, losaCimentacion: IcLosaCimentacion, hueco: IcHueco, abaco: IcAbacos, zapata: IcZapata, vigaCimentacion: IcVigaCimentacion, zapataCorrida: IcZapataCorrida, muro: IcMuro, apoyo: IcApoyo, apoyoLineal: IcApoyoLineal, puntual: IcPuntual, lineal: IcLineal, superficie: IcSuperficie, barra: IcEnBarra, empuje: IcEmpuje } as const;
 const TABLA: Record<Herramienta, NombreTabla> = {
   ejes: "ejes",
   pilar: "pilares",
   viga: "vigas",
   barraNiveles: "barras",
   forjado: "forjados",
+  losaCimentacion: "forjados",
   hueco: "forjados",
   abaco: "forjados",
   zapata: "pilares",
@@ -156,6 +158,7 @@ export function plantillasEfectivas(m: ModeloFisico | null, t: Plantillas, caso?
     viga: { ...t.viga, seccion: valida(t.viga.seccion) ?? seccionPorDefecto(m, "vigas") },
     barraNiveles: { ...t.barraNiveles, seccion: valida(t.barraNiveles?.seccion) ?? seccionBarra(m), fin: t.barraNiveles?.fin && m.plantas.some((x) => x.id === t.barraNiveles!.fin) ? t.barraNiveles.fin : undefined },
     forjado: forjadoEfectivo(m, t.forjado ?? {}, obra),
+    losaCimentacion: forjadoEfectivo(m, plantillaLosaCimentacion(t.losaCimentacion), obra),
     hueco: { ...t.hueco, z0: t.hueco?.z0 ?? HUECO_MURO.z0, z1: t.hueco?.z1 ?? HUECO_MURO.z1 },
     muro: { ...t.muro, espesor: t.muro?.espesor ?? muro?.espesor ?? 0.25, material: materialMuro },
     apoyo: { coartados: t.apoyo?.coartados ?? COARTADOS.empotrado },
@@ -365,6 +368,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
       {h === "ejes" && <PanelReticula modelo={m} editar={editar} />}
 
       {h === "forjado" && <PlantillaForjadoPanel modelo={m} t={t.forjado ?? {}} poner={(c, limpiar) => setPlantillas({ ...t, forjado: limpiar ? c : { ...t.forjado, ...c } })} editar={editar} />}
+      {h === "losaCimentacion" && <PlantillaForjadoPanel modelo={m} t={plantillaLosaCimentacion(t.losaCimentacion)} poner={(c) => setPlantillas({ ...t, losaCimentacion: { ...t.losaCimentacion, ...c } })} editar={editar} />}
 
       {h === "hueco" && (
         <>
@@ -959,7 +963,7 @@ function PlantillaForjadoPanel({ modelo: m, t, poner, editar }: { modelo: Modelo
   const vacioPp = peso ? `${String(Math.round(peso.pp * 100) / 100).replace(".", ",")} (sale solo)` : "sale solo";
   const num = (k: "espesor" | "desnivel" | "pendiente" | "pp" | "direccion" | "intereje" | "nervio" | "capa", etiqueta: string, unidad: string, ayuda?: string) => <NumeroCampo key={`${tipo}-${k}`} etiqueta={etiqueta} unidad={unidad} valor={t[k]} onCambio={(v) => poner({ [k]: v })} ayuda={ayuda} cero={k === "pp"} vacio={k === "pp" ? vacioPp : "0"} falta={k === "pp" && faltaPp} max={MAXIMO_FORJADO[k]} />;
   return (
-    <Seccion titulo="Plantilla" valor="para los siguientes">
+    <Seccion titulo="Plantilla" valor={tipo === "cimentacion" ? "para las siguientes" : "para los siguientes"}>
       <div className="py-1">
         <Segmentado
           etiqueta="cómo"
@@ -971,13 +975,14 @@ function PlantillaForjadoPanel({ modelo: m, t, poner, editar }: { modelo: Modelo
           onCambio={(modo) => poner({ modo })}
           ayuda={(t.modo ?? "recuadro") === "recuadro" ? "Un clic dentro de un recuadro cerrado por vigas, muros, apoyos lineales o bordes de forjado: el contorno, por sus ejes, desde el vértice más cercano al clic." : "Clic a clic; Intro, doble clic o un clic en el primero lo cierra."}
         />
-        <Segmentado etiqueta="tipo" valor={tipo} opciones={TIPOS_FORJADO.map((x) => [x, TIPO_FORJADO[x]] as const)} onCambio={(x) => poner({ modo: t.modo, tipo: x, zunchos: t.zunchos, anchoZuncho: t.anchoZuncho, abacos: t.abacos, desnivel: t.desnivel, pendiente: t.pendiente }, true)} />
+        {/* La de cimentación tiene su herramienta, junto a las zapatas */}
+        {tipo !== "cimentacion" && <Segmentado etiqueta="tipo" valor={tipo} opciones={TIPOS_FORJADO.filter((x) => x !== "cimentacion").map((x) => [x, TIPO_FORJADO[x]] as const)} onCambio={(x) => poner({ modo: t.modo, tipo: x, zunchos: t.zunchos, anchoZuncho: t.anchoZuncho, abacos: t.abacos, desnivel: t.desnivel, pendiente: t.pendiente }, true)} />}
         {num("desnivel", "desnivel", "m", t.pendiente ? "Inclinado: el del alero, respecto a la cota de la planta (vacío, el alero en la cota)." : "De la cara superior respecto a la cota de la planta: negativo, más bajo (una terraza, −0,10). Vacío, en la cota. Para dejarlo a ras de otro forjado, «Enrasar con…» en sus propiedades.")}
         {tipo !== "cimentacion" && num("pendiente", "pendiente", "%", "Una cubierta inclinada: tras el contorno, un clic en su lado bajo (el alero) y el forjado sube desde él, en perpendicular, con esta pendiente (35 % sube 0,35 m por metro; 100 % son 45°, lo más). Vacío, horizontal. Cada faldón es un forjado. Lo que queda se cambia en sus propiedades, «Plano inclinado».")}
         {tipo === "cimentacion" && (
           <>
             {num("espesor", "canto", "m")}
-            <CampoMaterial modelo={m} valor={t.material} para="la plantilla de Forjado" editar={editar} onCambio={(material) => poner({ material })} />
+            <CampoMaterial modelo={m} valor={t.material} para="la plantilla de Losa de cimentación" editar={editar} onCambio={(material) => poner({ material })} />
             <CampoBalasto etiqueta="balasto" valor={t.balasto} onCambio={(balasto) => poner({ balasto })} falta={!t.balasto} vacio="obligatorio" ayuda="El módulo de balasto vertical k del terreno, ya corregido por el tamaño y la forma de la losa (del estudio geotécnico). Admite «50 MN/m³» o «5 kg/cm³». Un muelle por nudo, con k por su área; la losa se malla a l/4 como mucho, con l = (D/k)^¼. Los pilares y muros que arrancan en ella, sin base escrita, se apoyan en ella." />
             <CampoBalasto etiqueta="kh" valor={t.kh} onCambio={(kh) => poner({ kh })} vacio="coartado" ayuda="Lo horizontal. Vacío (por defecto): ux y uy coartados en todos los nudos de la losa. Un número: el balasto horizontal kh (rozamiento, empuje pasivo), con muelles en ux y uy; no con el sismo del programa." />
             <NumeroCampo etiqueta="σ admisible" unidad="kN/m²" valor={t.tensionAdmisible} onCambio={(tensionAdmisible) => poner({ tensionAdmisible })} vacio="sin aviso" ayuda="La tensión admisible del terreno (opcional): sólo para avisar si la σ máxima de la ELS característica la pasa." />

@@ -42,7 +42,7 @@ import { idNuevo } from "../tablas.ts";
 import { colocar, cotasEn, LADOS, ladosEn, nombreCota, referenciaEn, referenciasDe, type CotaTemporal, type Fijo, type Lado } from "./cotas.ts";
 import { unitario, type Enganche, type IndiceEnganches, type PuntoModelo } from "./enganches.ts";
 import { ayudaCarga, faltaCarga, borradorCarga, esCarga, pasoCarga, type NombreCarga, type PlantillaCargas } from "./cargas.ts";
-import { ayudaPieza, borradorPieza, esPieza, faltaForjado, faltaMuro, pasoPieza, type NombrePieza, type PlantillaApoyo, type PlantillaForjado, type PlantillaHueco, type PlantillaMuro } from "./piezas.ts";
+import { ayudaPieza, borradorPieza, esPieza, faltaForjado, faltaMuro, pasoPieza, plantillaLosaCimentacion, type NombrePieza, type PlantillaApoyo, type PlantillaForjado, type PlantillaHueco, type PlantillaMuro } from "./piezas.ts";
 import { ayudaEditar, borradorEditar, esEditar, pasoEditar, type NombreEditar, type PlantillaEditar } from "./editar.ts";
 import { ayudaPlantillaDxf, borradorPlantillaDxf, esPlantillaDxf, pasoPlantillaDxf, type NombrePlantillaDxf, type PlantillaHerramientaDxf } from "./herramientaPlantilla.ts";
 import { ayudaBarra, borradorBarra, pasoBarra, SIN_SECCION, type NombreBarra, type PlantillaBarra } from "./barra.ts";
@@ -82,6 +82,8 @@ export interface Plantillas {
   viga: PlantillaViga;
   /** V2c-2 (`piezas.ts`). */
   forjado?: PlantillaForjado;
+  /** La Losa de cimentación: la de un forjado con el tipo «cimentación» (`plantillaLosaCimentacion`). */
+  losaCimentacion?: PlantillaForjado;
   hueco?: PlantillaHueco;
   muro?: PlantillaMuro;
   apoyo?: PlantillaApoyo;
@@ -608,6 +610,7 @@ export function faltaPlantilla(h: NombreHerramienta, m: ModeloFisico, t: Plantil
   if (h === "viga") return seccionValida(m, t.viga.seccion) ? null : SIN_SECCION_VIGA;
   if (h === "barraNiveles") return seccionValida(m, t.barraNiveles?.seccion) ? null : SIN_SECCION;
   if (h === "forjado") return faltaForjado(m, t.forjado ?? {});
+  if (h === "losaCimentacion") return faltaForjado(m, plantillaLosaCimentacion(t.losaCimentacion));
   if (h === "muro") return faltaMuro(m, t.muro ?? {});
   if (esCarga(h)) return faltaCarga(h, m, t.cargas ?? {});
   return null;

@@ -121,7 +121,7 @@ export interface Instantanea {
 const FLECHA = 16;
 
 /** Las herramientas que trazan punto a punto y se terminan, con los puntos que necesitan. */
-const MIN_TRAZADO: Partial<Record<NombreHerramienta, number>> = { viga: 2, muro: 2, apoyoLineal: 2, lineal: 2, forjado: 3, hueco: 3, superficie: 3 };
+const MIN_TRAZADO: Partial<Record<NombreHerramienta, number>> = { viga: 2, muro: 2, apoyoLineal: 2, lineal: 2, forjado: 3, losaCimentacion: 3, hueco: 3, superficie: 3 };
 
 /** Los enganches apagados. */
 const NINGUNO: ReadonlySet<TipoEnganche> = new Set();
@@ -276,7 +276,7 @@ export class ControladorDibujo {
    */
   ponerPlantillas(t: Plantillas): void {
     if (t === this.plantillas) return;
-    const modo = (x: Plantillas) => JSON.stringify([x.forjado?.modo, x.hueco?.modo, x.cargas?.superficie?.modo, x.cargas?.barra?.modo]);
+    const modo = (x: Plantillas) => JSON.stringify([x.forjado?.modo, x.losaCimentacion?.modo, x.hueco?.modo, x.cargas?.superficie?.modo, x.cargas?.barra?.modo]);
     if (modo(t) !== modo(this.plantillas)) this.estado = ESTADO_INICIAL;
     this.plantillas = t;
     // P-21: el error de la herramienta («Elija en Propiedades la sección del pilar») era de la plantilla
@@ -288,7 +288,7 @@ export class ControladorDibujo {
   /** Cuántos puntos necesita lo que se traza: 3 si es un polígono. */
   private minimoTrazado(): number {
     const h = this.herramienta;
-    return h === "forjado" || h === "hueco" || h === "superficie" ? 3 : (MIN_TRAZADO[h] ?? 2);
+    return h === "forjado" || h === "losaCimentacion" || h === "hueco" || h === "superficie" ? 3 : (MIN_TRAZADO[h] ?? 2);
   }
 
   /** Un campo de la plantilla con algo que no vale: mientras siga, no se coloca nada con el valor de antes. */

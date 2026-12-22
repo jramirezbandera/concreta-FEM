@@ -58,7 +58,8 @@ import { ayudaZapataCorrida, borradorZapataCorrida, pasoZapataCorrida } from "./
 import { huecoDesdeAlzado, muroEnAlzado } from "../muros.ts";
 import type { DatosAlzado } from "./enganches.ts";
 
-export const PIEZAS = ["forjado", "hueco", "abaco", "muro", "apoyo", "apoyoLineal", "zapata", "vigaCimentacion", "zapataCorrida"] as const;
+/** `losaCimentacion` es la herramienta Forjado con el tipo «cimentación» y su propia plantilla: para quien dibuja es una cimentación, junto a las zapatas (interfaz v5). */
+export const PIEZAS = ["forjado", "losaCimentacion", "hueco", "abaco", "muro", "apoyo", "apoyoLineal", "zapata", "vigaCimentacion", "zapataCorrida"] as const;
 export type NombrePieza = (typeof PIEZAS)[number];
 export const esPieza = (h: string): h is NombrePieza => (PIEZAS as readonly string[]).includes(h);
 
@@ -291,6 +292,10 @@ function conZunchos(ctx: ContextoHerramienta, op: Operacion, etiqueta: string, l
 
 // ─── Forjado ────────────────────────────────────────────────────────────────────────────────────
 
+/** La plantilla de la Losa de cimentación, como la de un forjado: por polígono salvo que se diga (en la cimentación no hay vigas que cierren un recuadro). */
+export const plantillaLosaCimentacion = (t: PlantillaForjado | undefined): PlantillaForjado => ({ ...t, tipo: "cimentacion", modo: t?.modo ?? "poligono" });
+const conLosaCimentacion = <T extends { forjado?: PlantillaForjado; losaCimentacion?: PlantillaForjado }>(t: T): T => ({ ...t, forjado: plantillaLosaCimentacion(t.losaCimentacion) });
+
 /** Lo que le falta a la plantilla de Forjado para dibujar, o null. */
 export function faltaForjado(m: ModeloFisico, t: PlantillaForjado): string | null {
   const positivo = (v: number | undefined) => v !== undefined && v > 0;
@@ -300,8 +305,8 @@ export function faltaForjado(m: ModeloFisico, t: PlantillaForjado): string | nul
     if (!seccionValida(m, t.seccion)) return "Elija en Propiedades la sección de la vigueta (o cree una).";
     return null;
   }
-  if (!positivo(t.espesor)) return "Escriba en Propiedades el canto del forjado.";
-  if (!materialValido(m, t.material)) return "Elija en Propiedades el material del forjado (o cree uno).";
+  if (!positivo(t.espesor)) return `Escriba en Propiedades el canto ${tipo === "cimentacion" ? "de la losa" : "del forjado"}.`;
+  if (!materialValido(m, t.material)) return `Elija en Propiedades el material ${tipo === "cimentacion" ? "de la losa" : "del forjado"} (o cree uno).`;
   if (tipo === "reticular") {
     if (!positivo(t.intereje) || !positivo(t.nervio) || !positivo(t.capa)) return "Escriba en Propiedades el intereje, el nervio y la capa del reticular.";
     if (t.caseton === "perdido" && t.pp === undefined) return "Con un casetón perdido de otro material, escriba en Propiedades el peso propio del reticular.";
@@ -359,7 +364,7 @@ function forjadoCon(ctx: ContextoHerramienta, contorno: Vec2[], direccion?: numb
   }
   const id = idNuevo(m, "L");
   let losa: Losa = { id, ...(nombre ? { nombre } : {}), planta: ctx.planta, contorno, espesor: t.espesor!, ...(t.desnivel ? { desnivel: t.desnivel } : {}), ...(plano ? { plano } : {}), material: t.material!, ...(t.pp !== undefined ? { pp: t.pp } : {}), ...(t.direccion ? { eje1: t.direccion } : {}), ...(reticular ? { reticular } : {}), ...(cimentacion ? { cimentacion } : {}) };
-  let etiqueta = `Forjado ${id} (${tipo})`;
+  let etiqueta = cimentacion ? `Losa de cimentación ${id}` : `Forjado ${id} (${tipo})`;
   // AC-e: los ábacos según las luces, en la misma losa (sin pilares, se avisa: AC-d pedirá uno en cada uno)
   let avisoAbacos: string | null = null;
   if (reticular && t.abacos !== false) {
@@ -730,6 +735,8 @@ export function pasoPieza(h: NombrePieza, e: EstadoHerramienta, ev: Evento, ctx:
   switch (h) {
     case "forjado":
       return pasoForjado(e, ev, ctx);
+    case "losaCimentacion":
+      return pasoForjado(e, ev, { ...ctx, plantillas: conLosaCimentacion(ctx.plantillas) });
     case "hueco":
       return pasoHueco(e, ev, ctx);
     case "abaco":
@@ -761,6 +768,7 @@ export function borradorPolilinea(e: EstadoHerramienta, cursor: Vec2 | null, r: 
 }
 
 export function borradorPieza(h: NombrePieza, e: EstadoHerramienta, cursor: Vec2 | null, ctx: ContextoHerramienta, r: Borrador, crudo: Vec2 | null): void {
+  if (h === "losaCimentacion") return borradorPieza("forjado", e, cursor, { ...ctx, plantillas: conLosaCimentacion(ctx.plantillas) }, r, crudo);
   const m = ctx.modelo;
   if (h === "forjado") {
     if (e.orientar) {
@@ -834,6 +842,8 @@ const nPuntos = (e: EstadoHerramienta) => `${e.puntos.length} puesto${e.puntos.l
 export function ayudaPieza(h: NombrePieza, e: EstadoHerramienta, t: Plantillas, alzado = false): string {
   const n = e.puntos.length;
   switch (h) {
+    case "losaCimentacion":
+      return ayudaPieza("forjado", e, conLosaCimentacion(t), alzado).replace(/^Forjado/, "Losa de cimentación").replace("un lado del forjado", "un lado de la losa");
     case "forjado":
       if (e.alero) return `Forjado: un clic en su lado bajo (el alero): sube desde él, en perpendicular, al ${num(t.forjado?.pendiente ?? 0)} %. Retroceso vuelve a empezar; Esc anula.`;
       if (e.orientar)

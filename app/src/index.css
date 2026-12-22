@@ -773,7 +773,7 @@ input.sel.en-sitio:not(:focus) { text-overflow: ellipsis; }
 .espacios > button:disabled { opacity: .45; cursor: default; }
 
 .herramientas {
-  display: flex; align-items: stretch; gap: 1px; height: 54px; flex-shrink: 0; padding: 0 8px;
+  display: flex; align-items: stretch; gap: 1px; height: 64px; flex-shrink: 0; padding: 0 8px;
   border-bottom: 1px solid var(--color-border-main); background: var(--color-bg-surface);
   overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
 }
@@ -790,7 +790,17 @@ input.sel.en-sitio:not(:focus) { text-overflow: ellipsis; }
 /* UI2-32: lo que ya está en la obra (viento, nieve, sismo), con una marca junto al icono */
 .herr-ic { position: relative; display: grid; place-items: center; }
 .herr-puesto { position: absolute; top: -1px; right: -4px; width: 8px; height: 8px; border-radius: 999px; background: var(--color-state-ok); box-shadow: 0 0 0 2px var(--color-bg-surface); }
+/* Un grupo de herramientas con su nombre debajo (GrupoBarra); en una pantalla baja, sin el nombre: ese alto es del dibujo */
+.herr-g { display: flex; flex-direction: column; flex-shrink: 0; }
+.herr-g-fila { display: flex; align-items: stretch; flex: 1; gap: 1px; min-height: 0; }
+.herr-g-fila > .herr, .herr-g-fila > .herr-grupo > .herr { margin-bottom: 0; }
+.herr-g-nombre { height: 16px; font: 500 11px/14px var(--font-sans); text-align: center; color: var(--color-text-tertiary); }
 .herr-sep { width: 1px; margin: 12px 6px; flex-shrink: 0; background: var(--color-border-main); }
+@media (max-height: 859.98px) {
+  .herramientas { height: 54px; }
+  .herr-g-nombre { display: none; }
+  .herr-g-fila > .herr, .herr-g-fila > .herr-grupo > .herr { margin-bottom: 4px; }
+}
 .herr-campo { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 0 6px; flex-shrink: 0; }
 .herr-campo > span, .herr-seg-et { font: 600 11px var(--font-sans); letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-tertiary); }
 .herr-seg { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 0 6px; flex-shrink: 0; }
@@ -830,16 +840,16 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 }
 .herr-plegado { display: none; }
 .herramientas:not([data-nivel="0"]) { scrollbar-width: thin; }
-.herramientas:not([data-nivel="0"]) > .herr, .herramientas:not([data-nivel="0"]) > .herr-grupo > .herr { min-width: 44px; padding: 0 4px; }
-.herramientas:not([data-nivel="0"]) > .herr-sep, .herramientas:not([data-nivel="0"]) > .herr-grupo > .herr-sep { margin: 12px 4px; }
+.herramientas:not([data-nivel="0"]) > .herr, .herramientas:not([data-nivel="0"]) > .herr-grupo > .herr, .herramientas:not([data-nivel="0"]) .herr-g-fila > .herr, .herramientas:not([data-nivel="0"]) .herr-g-fila > .herr-grupo > .herr { min-width: 44px; padding: 0 4px; }
+.herramientas:not([data-nivel="0"]) > .herr-sep, .herramientas:not([data-nivel="0"]) > .herr-grupo > .herr-sep, .herramientas:not([data-nivel="0"]) .herr-g-fila > .herr-sep, .herramientas:not([data-nivel="0"]) .herr-g-fila > .herr-grupo > .herr-sep { margin: 12px 4px; }
 .herramientas:not([data-nivel="0"]) .herr-seg button { padding: 0 6px; }
-.herramientas:is([data-nivel="2"], [data-nivel="3"], [data-nivel="4"]) > .herr-grupo { display: none; }
-.herramientas:is([data-nivel="2"], [data-nivel="3"], [data-nivel="4"]) > .herr-plegado { display: flex; }
+.herramientas:is([data-nivel="2"], [data-nivel="3"], [data-nivel="4"]) > .herr-grupo, .herramientas:is([data-nivel="2"], [data-nivel="3"], [data-nivel="4"]) .herr-g-fila > .herr-grupo { display: none; }
+.herramientas:is([data-nivel="2"], [data-nivel="3"], [data-nivel="4"]) > .herr-plegado, .herramientas:is([data-nivel="2"], [data-nivel="3"], [data-nivel="4"]) .herr-g-fila > .herr-plegado { display: flex; }
 .herramientas:is([data-nivel="2"], [data-nivel="3"], [data-nivel="4"]) .herr-seg button { padding: 0 4px; }
-.herramientas:is([data-nivel="3"], [data-nivel="4"]) > .herr { min-width: 36px; padding: 0 2px; font-size: 11px; }
-.herramientas:is([data-nivel="3"], [data-nivel="4"]) > .herr-sep { margin: 12px 2px; }
-.herramientas[data-nivel="4"] > .herr { min-width: 32px; }
-.herramientas[data-nivel="4"] > .herr > span:not(.herr-ic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.herramientas:is([data-nivel="3"], [data-nivel="4"]) > .herr, .herramientas:is([data-nivel="3"], [data-nivel="4"]) .herr-g-fila > .herr { min-width: 36px; padding: 0 2px; font-size: 11px; }
+.herramientas:is([data-nivel="3"], [data-nivel="4"]) > .herr-sep, .herramientas:is([data-nivel="3"], [data-nivel="4"]) .herr-g-fila > .herr-sep { margin: 12px 2px; }
+.herramientas[data-nivel="4"] > .herr, .herramientas[data-nivel="4"] .herr-g-fila > .herr { min-width: 32px; }
+.herramientas[data-nivel="4"] > .herr > span:not(.herr-ic), .herramientas[data-nivel="4"] .herr-g-fila > .herr > span:not(.herr-ic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .panel { display: flex; flex-direction: column; flex-shrink: 0; min-height: 0; background: var(--color-bg-primary); }
 .panel.izq { border-right: 1px solid var(--color-border-main); }

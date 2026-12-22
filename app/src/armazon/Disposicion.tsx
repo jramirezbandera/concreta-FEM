@@ -19,16 +19,29 @@ import { Grupo } from "../componentes/Grupo.tsx";
  * `puesto` (UI2-32), que lo que abre ya está en la obra (el viento, la nieve, el sismo): una marca
  * junto al icono, no el resaltado de la herramienta en uso, que con los tres puestos parecían
  * activos a la vez.
+ * `corto`: lo que se lee bajo el icono dentro de un grupo que ya dice de qué es («Corrida», en Cimentación).
  */
-export function Herramienta({ icono: I, nombre, onClick, activa, puesto, disabled, title }: { icono: Icono; nombre: string; onClick: () => void; activa?: boolean; puesto?: boolean; disabled?: boolean; title?: string }) {
+export function Herramienta({ icono: I, nombre, corto, onClick, activa, puesto, disabled, title }: { icono: Icono; nombre: string; corto?: string; onClick: () => void; activa?: boolean; puesto?: boolean; disabled?: boolean; title?: string }) {
   return (
-    <button type="button" className="herr" data-on={!!activa} aria-pressed={activa === undefined ? undefined : activa} disabled={disabled} title={puesto && title ? `${title}. Ya está en la obra` : title} onClick={onClick}>
+    <button type="button" className="herr" aria-label={corto ? nombre : undefined} data-on={!!activa} aria-pressed={activa === undefined ? undefined : activa} disabled={disabled} title={puesto && title ? `${title}. Ya está en la obra` : title} onClick={onClick}>
       <span className="herr-ic">
         <I size={20} />
         {puesto && <span className="herr-puesto" aria-label="ya en la obra" />}
       </span>
-      <span>{nombre}</span>
+      <span>{corto ?? nombre}</span>
     </button>
+  );
+}
+
+/** Unas herramientas que van juntas, con su nombre debajo (interfaz v5, §3.11). */
+export function GrupoBarra({ nombre, children }: { nombre: string; children: ReactNode }) {
+  return (
+    <div className="herr-g" role="group" aria-label={nombre}>
+      <div className="herr-g-fila">{children}</div>
+      <span className="herr-g-nombre" aria-hidden="true">
+        {nombre}
+      </span>
+    </div>
   );
 }
 
