@@ -1553,6 +1553,11 @@
   - **`fijas`** (en el armado de cada parte, la lista de lo que ha puesto el usuario por su ruta) y **`fijo`** (en un refuerzo, unos cercos de losa o un dintel): «Proponer» y `fem armar` lo conservan, calculan lo demás con ello y dicen qué se queda corto. En todas las piezas (`src/comprobaciones/fijas.ts`). Sin nada fijado, lo propuesto es lo de antes.
   - **El banco de armado** (`FormArmado.tsx`, `EditorBarra.tsx`): se guarda solo, un paso de deshacer por cambio, con un candado en cada armadura; un clic en una barra del despiece la edita ahí mismo, en todos los vanos que cruza; el formulario de un vano, en tres columnas como el dibujo.
   - **Las patillas (cambia CO6-h):** en un apoyo extremo y en la punta de un voladizo, siempre con patilla, de 10 Ø como mínimo.
+- **2026-12-23: las vigas peraltadas y la ficha de la viga** (de la prueba de uso; `desniveles.md` §11). `Viga.posicion`: `"descolgada"` (por defecto, el mismo modelo bit a bit) o `"peraltada"`, con la cara inferior en la del forjado y el resto del canto por encima.
+  - En el cálculo sólo cambia lo que ocupa en el nudo del pilar (por `desnivelesVigas`, de DN) y su peso sobre un muro. Sólo de hormigón rectangular y junto a forjados horizontales.
+  - **Los cercos de los que cuelga el forjado,** comprobados y propuestos (a petición del usuario; `comprobaciones.md` §8.56): fila `<zona>/suspension`, además de los del cortante y la torsión (CE A19 §6.2.1(9)), con la carga de las fuerzas nodales (`Consultas.suspensionViga`). SU-a…SU-d, confirmadas por el usuario el mismo día.
+  - **«Inserción» no movía la viga,** al revés de lo que decía su ayuda: es el eje de cálculo (C1-c). En la app es ahora «Eje de cálculo», aparte de «Posición», y la ficha dibuja la sección con los forjados que le llegan.
+  - Pruebas: `peraltada.test.ts` y `suspension.test.ts`.
 - **Siguiente paso:**
   - **decidido el 2026-10-14:** se acepta el coste de F3 (la esquina fina se queda) y se aparca la rigidez de F2-9 hasta volver a tocar el mallador (`fase-f2.md` §4);
   - **hecha el 2026-10-19:** la fase HR (C2-d a todos los pilares, F2-9), con su oráculo externo y la regresión de precisión local (`fase-hr.md`);

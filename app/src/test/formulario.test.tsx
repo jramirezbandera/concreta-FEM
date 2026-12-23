@@ -20,7 +20,7 @@ const proyecto = leido.proyecto;
 // L2, con el casetón perdido de otro material y su pp escrito (el muestrario lo tuvo así hasta el 2026-11-06)
 proyecto.modelo.losas = proyecto.modelo.losas!.map((l) => (l.id === "L2" ? { ...l, pp: 4.6, reticular: { ...l.reticular!, caseton: "perdido" as const } } : l));
 
-function montar(id: string, tabla: "forjados" | "pilares" = "forjados") {
+function montar(id: string, tabla: "forjados" | "pilares" | "vigas" = "forjados") {
   const editar = vi.fn((_o: Operacion, _e: string) => ({ ok: true as const }));
   const visor = { proyecto: { edicion: { proyecto, editar } }, planta: null, setPlanta() {}, seleccion: id, setSeleccion() {}, elegidos: [id], setElegidos() {}, espacio: "modelo", modo: null, irA() {}, tablaPedida: null, pedirTabla() {} };
   return Object.assign(render(
@@ -31,6 +31,27 @@ function montar(id: string, tabla: "forjados" | "pilares" = "forjados") {
 }
 
 const nombre = (el: HTMLElement) => el.closest("label")!.querySelector(".campo-nombre")!.textContent;
+
+describe("Propiedades de una viga", () => {
+  it("la sección dibujada con lo que cuelga; la posición y el eje de cálculo, sobre su dibujo", () => {
+    const { editar, container } = montar("V9", "vigas");
+    expect(screen.getByRole("img", { name: /Sección de la viga: 30 × 50.*cuelga 20 cm/ })).toBeTruthy();
+    // Ya no hay un desplegable «inserción» con «plano» y «superior»
+    expect(container.querySelector('select[data-clave="insercion"], select[data-clave="posicion"]')).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Peraltada" }));
+    expect(editar.mock.calls[0]![0]).toMatchObject({ op: "cambiar", objeto: { id: "V9", posicion: "peraltada" } });
+    fireEvent.click(screen.getByRole("radio", { name: "En su centro", hidden: true }));
+    expect(editar.mock.calls[1]![0]).toMatchObject({ op: "cambiar", objeto: { id: "V9", insercion: "superior" } });
+  });
+
+  it("el forjado cortado termina en su línea de rotura, sin un borde recto debajo", () => {
+    const { container } = montar("L1");
+    const s = screen.getByRole("img", { name: "Sección de la losa maciza" });
+    expect(s.querySelectorAll(".cq-corte")).toHaveLength(2);
+    expect(s.querySelector("g.cq-hormigon rect")!.getAttribute("stroke")).toBe("none");
+    expect(container.querySelector("rect.cq-hormigon")).toBeNull();
+  });
+});
 
 describe("Propiedades de un forjado", () => {
   it("Armado base (2026-12-05): la base escrita en el forjado se guarda como fija, desde Ø10, y vuelve a ser del programa", () => {

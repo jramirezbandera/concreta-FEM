@@ -13,7 +13,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ComponentType, type ReactNode } from "react";
 import { operacionFila } from "../../../src/editor/edicion.ts";
 import { moverPilar } from "../../../src/editor/estirar.ts";
-import { croquisForjado, estadoCampos, type EstadoCampo } from "../../../src/editor/ficha.ts";
+import { croquisForjado, croquisViga, estadoCampos, type EstadoCampo } from "../../../src/editor/ficha.ts";
 import { comoUna } from "../../../src/editor/gestores.ts";
 import { indiceIds } from "../../../src/editor/referencias.ts";
 import { columnasComunes, operacionVarios, type ColumnaComun } from "../../../src/editor/varios.ts";
@@ -25,6 +25,7 @@ import { Elegido, TextoOpcion } from "../componentes/Desplegable.tsx";
 import { Seccion } from "../componentes/comunes.tsx";
 import { useVisor } from "../contexto.ts";
 import { PlantaForjado, SeccionForjado } from "./CroquisForjado.tsx";
+import { EjeViga, PosicionViga, SeccionViga } from "./CroquisViga.tsx";
 import { ValorCarga } from "./FichaCarga.tsx";
 import { ArmadoBaseForjado, CotaForjado, FijarAbacos, PesoForjado, RigidezAligeradoPanel, TerrenoForjado } from "./FichaForjado.tsx";
 import { TramosPilarPanel } from "./FichaPilar.tsx";
@@ -65,6 +66,7 @@ const PLEGADOS_EN: Partial<Record<NombreTabla, Readonly<Record<string, (f: Fila,
     },
     "Rigidez del aligerado": (f) => ((f.multiplicadores ?? "").trim() ? "la mía" : "calculada"),
   },
+  vigas: { "Eje de cálculo": (f) => ((f.insercion ?? "").trim() === "superior" ? "en el centro de la viga" : "en el forjado") },
 };
 
 /** Los grupos de campos de una tabla, en orden; lo que no está en ninguno va al final, sin título. */
@@ -91,8 +93,10 @@ const GRUPOS: Partial<Record<NombreTabla, readonly (readonly [string, readonly s
   ],
   vigas: [
     [GENERAL, ["id", "nombre"]],
-    ["Planta y sección", ["planta", "seccion", "insercion"]],
+    ["Planta y sección", ["planta", "seccion"]],
+    ["Posición", ["posicion"]],
     ["Uniones", ["libInicio", "libFin"]],
+    ["Eje de cálculo", ["insercion"]],
     [RAMPA, ["nivel"]],
     [COORDENADAS, ["puntos"]],
   ],
@@ -197,7 +201,12 @@ const CROQUIS: Partial<Record<NombreTabla, Record<string, ComponentType<PropsCro
     "Rigidez del aligerado": ({ rigidezReticular, ...p }) => <RigidezAligeradoPanel {...p} rigidez={rigidezReticular} />,
   },
   pilares: { Tramos: TramosPilarPanel, "Punto fijo": PuntoFijoFicha, Base: (p) => <BaseVinculo tabla="pilares" {...p} /> },
-  vigas: { Uniones: UnionesEsquema },
+  vigas: {
+    "Planta y sección": ({ fila, ctx }) => <SeccionViga c={croquisViga(fila, ctx)} />,
+    Posición: ({ fila, ctx, escribir, errores }) => <PosicionViga c={croquisViga(fila, ctx)} escribir={escribir} error={errores.posicion} />,
+    Uniones: UnionesEsquema,
+    "Eje de cálculo": ({ fila, ctx, escribir, errores }) => <EjeViga c={croquisViga(fila, ctx)} escribir={escribir} error={errores.insercion} />,
+  },
   barras: { Uniones: UnionesEsquema },
   apoyos: { "Lo que sujeta": CoartadosFicha },
   apoyosLineales: { "Lo que sujeta": CoartadosFicha },
@@ -222,7 +231,7 @@ function PuntoFijoFicha({ fila, ctx, escribir, errores }: PropsCroquis) {
 }
 
 /** Los campos que no se enseñan como campo: los lleva el croquis de su grupo (los multiplicadores; el valor de una carga). */
-const EN_CROQUIS: Partial<Record<NombreTabla, ReadonlySet<string>>> = { forjados: new Set(["multiplicadores"]), pilares: new Set(["tramos", "fijo", "base"]), apoyos: new Set(["coartados"]), apoyosLineales: new Set(["coartados"]), muros: new Set(["huecos", "base"]), cargas: new Set(["q", "qb", "F", "M"]), casos: new Set(["tipo"]) };
+const EN_CROQUIS: Partial<Record<NombreTabla, ReadonlySet<string>>> = { forjados: new Set(["multiplicadores"]), pilares: new Set(["tramos", "fijo", "base"]), vigas: new Set(["posicion", "insercion"]), apoyos: new Set(["coartados"]), apoyosLineales: new Set(["coartados"]), muros: new Set(["huecos", "base"]), cargas: new Set(["q", "qb", "F", "M"]), casos: new Set(["tipo"]) };
 
 /** UI2-11: el nombre de obra del campo, si la columna lo tiene («Libre en la base» por «lib. base»). */
 const nombreCampo = (c: Columna) => c.nombre ?? c.titulo;

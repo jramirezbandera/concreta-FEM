@@ -699,6 +699,11 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     usaSeccion(v.id, v.seccion);
     liberaciones(v.id, v.liberaciones, ["inicio", "fin"]);
     if (v.insercion !== undefined && v.insercion !== "plano" && v.insercion !== "superior") mal(v.id, "la inserción tiene que ser plano o superior");
+    if (v.posicion !== undefined && v.posicion !== "descolgada" && v.posicion !== "peraltada") mal(v.id, "la posición tiene que ser descolgada o peraltada");
+    if (v.posicion === "peraltada") {
+      const sp = typeof v.seccion === "string" ? seccionFisica.get(v.seccion) : undefined;
+      if (sp && (sp.forma !== "rectangular" || material.get(sp.material)?.tipo !== "hormigon")) mal(v.id, "una viga peraltada tiene que ser de sección rectangular de hormigón");
+    }
     if (v.nivel !== undefined && v.nivel !== "planta" && v.nivel !== "rampa") mal(v.id, "el nivel tiene que ser planta o rampa");
     // Fase ZT: la viga sobre el terreno
     const sv = typeof v.seccion === "string" ? seccionFisica.get(v.seccion) : undefined;

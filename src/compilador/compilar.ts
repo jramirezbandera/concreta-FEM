@@ -23,7 +23,7 @@ import { avisarAbacosUnidos, errorPilaresSinAbaco, resolverAbacos } from "./abac
 import { anchoUnion } from "./anchosVigas.ts";
 import { construirCimentacion, hipotesisCimentacion, hipotesisTerrenoMuros, hipotesisTerrenoVigas } from "./cimentacion.ts";
 import { resolverBordes } from "./bordes.ts";
-import { avisarEscalones } from "./desniveles.ts";
+import { avisarEscalones, avisarPeraltadas } from "./desniveles.ts";
 import { esHipotesisHorizontal, hipotesisSegundoOrden } from "./segundoOrden.ts";
 import { calcularSismo, CASOS_SISMO, hipotesisEspectro, hipotesisSismo } from "./sismo.ts";
 import { inclinadosDe, sismoInclinadas } from "./sismoInclinadas.ts";
@@ -217,6 +217,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
   if (ctx) errorPilaresSinAbaco(abacos.modelo, abacos.porLosa, diag);
   // DN-b: los escalones entre forjados con desniveles distintos
   if (ctx && !diag.hayErrores) avisarEscalones(ctx, diag);
+  if (ctx && !diag.hayErrores) avisarPeraltadas(ctx, diag);
   marca("validacion");
   if (!ctx || diag.hayErrores) return fallo();
   // F01, F02: antes de calcular, si las combinaciones pasan del máximo (las consultas las rechazan)
@@ -1082,13 +1083,18 @@ function hipotesis(ctx: Contexto, op: OpcionesResueltas, piezas: Piezas, losas: 
   // Fase DN: los forjados con desnivel
   const conDesnivel = [...ctx.losas.map((l) => [l.losa.id, l.losa.desnivel ?? 0] as const), ...ctx.panos.map((p) => [p.pano.id, p.pano.desnivel ?? 0] as const)].filter(([, d]) => d !== 0);
   if (conDesnivel.length) {
-    const vigas = [...ctx.desnivelViga].filter(([, d]) => d !== 0);
+    const vigas = [...ctx.desnivelViga].filter(([id, d]) => d !== 0 && ctx.vigaDe.get(id)?.posicion !== "peraltada");
     h.push(
       `Forjados con desnivel (DN): ${conDesnivel.map(([id, d]) => `${id} ${d > 0 ? "+" : "−"}${coma(Math.abs(d))} m`).join(", ")}. Sus nudos van en el plano de su planta, como los demás (DN-a: la excentricidad no se modela); el desnivel cuenta en lo que ocupa el nudo de cada pilar (la cabeza del tramo de debajo, rígida hasta la cara inferior más baja de lo que le llega; la base del de encima, desde la cara superior más alta) y en el peso de las vigas bajo el forjado.${
         vigas.length ? ` Las vigas toman el desnivel del forjado más alto que tocan (DN-e): ${vigas.map(([id, d]) => `${id} ${d > 0 ? "+" : "−"}${coma(Math.abs(d))} m`).join(", ")}.` : ""
       }`,
     );
   }
+  const peraltadas = ctx.vigas.filter((v) => v.posicion === "peraltada" && ctx.desnivelViga.has(v.id));
+  if (peraltadas.length)
+    h.push(
+      `Vigas peraltadas (la cara inferior, en la del forjado, y el resto del canto por encima): ${peraltadas.map((v) => `${v.id}, ${coma(Number(ctx.desnivelViga.get(v.id)!.toFixed(3)))} m sobre la cota`).join("; ")}. Se calculan con toda su sección y el eje en el plano del forjado, como una descolgada; cambia lo que ocupan en el nudo de cada pilar: el tramo de debajo queda libre hasta el forjado y el de encima arranca sobre la viga. El forjado cuelga de ellas: los cercos que suben su carga hasta la cara superior, además de los del cortante (CE Anejo 19 §6.2.1(9)), se miran al comprobar la viga.`,
+    );
   // PF: los pilares cuyo eje cambia entre tramos
   const excentricos = ctx.pilares.filter((p) => {
     if (!conPuntoFijo(p)) return false;
@@ -1169,7 +1175,8 @@ function hipotesis(ctx: Contexto, op: OpcionesResueltas, piezas: Piezas, losas: 
       `En las plantas con ${conPano.size ? "losas o paños unidireccionales" : "losas"}, el diafragma rígido abarca los nudos sobre ${conPano.size ? "ellos" : "las losas"} (los de las huellas, por su pilar); los que quedan fuera, como los pilares de una doble altura, no entran (C2-f${conPano.size ? ", C4-g" : ""}).`,
     );
   const superiores = ctx.vigas.filter((v) => v.insercion === "superior").map((v) => v.id);
-  h.push(superiores.length ? `Eje de las vigas en el plano del forjado, salvo ${superiores.join(", ")} (bajo él, con la cara superior en el forjado).` : "Eje de las vigas en el plano del forjado.");
+  const todasDescolgadas = ctx.vigas.every((v) => v.insercion !== "superior" || v.posicion !== "peraltada");
+  h.push(superiores.length ? `Eje de las vigas en el plano del forjado, salvo ${superiores.join(", ")} (${todasDescolgadas ? "bajo él, con la cara superior en el forjado" : "en el centro de la viga"}).` : "Eje de las vigas en el plano del forjado.");
   if (ctx.losas.length) {
     const enRejilla = losas.malla.laminasRejilla;
     h.push(
@@ -1293,8 +1300,10 @@ function vigasPlanasEnReticular(ctx: Contexto, losas: Losas, piezas: Piezas): Se
       const q: Vec2 = [M[0] + (s * sc.huella.b * n[0]) / 4, M[1] + (s * sc.huella.b * n[1]) / 4];
       ctx.losas.forEach((l, i) => {
         if (l.losa.planta !== v.planta || !puntoEnRegion(q, losas.regiones[i]!)) return;
-        // DN: con la cara inferior de la viga no más baja que la del reticular (sin desniveles, h ≤ t)
-        if (l.reticular?.abaco && !l.reticular.dados && sc.canto - (ctx.desnivelViga.get(v.id) ?? 0) <= l.material.t - (l.losa.desnivel ?? 0) + eps) reticular = true;
+        // DN: con la cara inferior de la viga no más baja que la del reticular (sin desniveles, h ≤ t); una
+        // peraltada la tiene siempre en ella, y es plana si no tiene más canto
+        const baja = v.posicion === "peraltada" ? sc.canto : sc.canto - (ctx.desnivelViga.get(v.id) ?? 0);
+        if (l.reticular?.abaco && !l.reticular.dados && baja <= l.material.t - (v.posicion === "peraltada" ? 0 : (l.losa.desnivel ?? 0)) + eps) reticular = true;
         else otra = true;
       });
       if (ctx.panos.some((p) => p.pano.planta === v.planta && puntoEnRegion(q, p.region))) otra = true;

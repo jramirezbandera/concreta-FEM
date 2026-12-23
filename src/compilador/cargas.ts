@@ -277,8 +277,8 @@ export function tramosSobreMuros(r: Recta, k: number, muros: readonly MuroCompil
   return res.sort((x, y) => x.desde - y.desde);
 }
 
-/** Los tramos de peso de una viga de ancho b con lo que corre por un muro de espesor t reducido a lo que sobresale de él: w·max(0, b − t)/b. */
-function quitarMuros(tramos: readonly { desde: number; hasta: number; w: number }[], muros: readonly { desde: number; hasta: number; t: number }[], b: number): { desde: number; hasta: number; w: number }[] {
+/** Los tramos de peso de una viga de ancho b con lo que corre por un muro de espesor t reducido a lo que sobresale de él: w·max(0, b − t)/b. Una peraltada, además, con lo que sube sobre la cota, a la que llega el muro (`sobre`, kN/m²). */
+function quitarMuros(tramos: readonly { desde: number; hasta: number; w: number }[], muros: readonly { desde: number; hasta: number; t: number }[], b: number, sobre = 0): { desde: number; hasta: number; w: number }[] {
   if (!muros.length) return [...tramos];
   const r: { desde: number; hasta: number; w: number }[] = [];
   for (const t of tramos) {
@@ -287,7 +287,7 @@ function quitarMuros(tramos: readonly { desde: number; hasta: number; w: number 
       const [a, c] = [cortes[i]!, cortes[i + 1]!];
       const sm = (a + c) / 2;
       const m = muros.find((x) => sm > x.desde && sm < x.hasta);
-      r.push({ desde: a, hasta: c, w: m ? (t.w * Math.max(0, b - m.t)) / b : t.w });
+      r.push({ desde: a, hasta: c, w: m ? (t.w * Math.max(0, b - m.t)) / b + (sobre ? sobre * Math.min(b, m.t) : 0) : t.w });
     }
   }
   return r;
@@ -845,7 +845,8 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
         }
         // C2-g bajo las losas y los paños; A-9 sobre los muros
         const bajo = regiones.length ? pesoBajoLosa(r, w, sc.huella.b, sc.canto, regiones, ctx.op.epsGeom, dv) : [{ desde: 0, hasta: r.len, w }];
-        for (const t of quitarMuros(bajo, enMuros, sc.huella.b)) if (t.w > 0) pesoViga(r, k, t.desde, t.hasta, t.w);
+        const sobre = v.posicion === "peraltada" ? (w / (sc.huella.b * sc.canto)) * Math.max(0, dv) : 0;
+        for (const t of quitarMuros(bajo, enMuros, sc.huella.b, sobre)) if (t.w > 0) pesoViga(r, k, t.desde, t.hasta, t.w);
       }
     }
     // Barras (fase BN): γ·A por metro de su longitud real

@@ -57,6 +57,7 @@ import { huellaPilar } from "./geometria2d.ts";
 import type { Mapeo } from "./mapeo.ts";
 import { diafragmaDe } from "./piezas.ts";
 import { inclinadosDe, sismoInclinadas, type SismoInclinadas } from "./sismoInclinadas.ts";
+import { suspensionViga, type SuspensionViga } from "./suspension.ts";
 import { IndicePunzonamiento, losaEnHuella, N_TRANSMITIDO, transmitidoPilar, type TransmitidoPilar } from "./punzonamiento.ts";
 import { EsfuerzosPiezas, type TramoFlexible } from "./resultados.ts";
 import { amplificar, calcularSegundoOrden, coeficientes, diagnosticosSegundoOrden, maximos, opcionesSegundoOrden, type CoeficienteHipotesis, type MaximoHipotesis, type SegundoOrdenCalculado } from "./segundoOrden.ts";
@@ -1120,6 +1121,16 @@ export class Consultas {
     if (!t.valor) return { valido: true, valor: null, diagnosticos: [] };
     const porBase = t.valor.porBase;
     return { valido: true, valor: combinaciones.map((f) => this.sup.partir(porBase, N_TRANSMITIDO, f)), diagnosticos: [] };
+  }
+
+  /**
+   * Lo que cuelga de una viga entre dos estaciones suyas (las caras de los apoyos de un vano), por metro
+   * y por caso base (`suspension.ts`): para los cercos de suspensión de una peraltada. Se combina con
+   * `sup.partir`.
+   */
+  suspensionViga(id: string, desde: number, hasta: number): Respuesta<SuspensionViga> {
+    if (!this.ctx.vigaDe.has(id) || !this.mapeo.piezas[id]?.length) return this.noExiste("La viga", id);
+    return { valido: true, valor: suspensionViga(this.ctx, { modelo: this.modelo, mapeo: this.mapeo }, this.cortes.fuerzas, this.casos, (this.punzC ??= new IndicePunzonamiento(this.modelo)), this.piezas(), id, desde, hasta), diagnosticos: [] };
   }
 
   // ─── Bandas, machones y dinteles ────────────────────────────────────────────────────────────

@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { pesoLosa } from "../agente/sensatez.ts";
 import type { Losa } from "../compilador/fisico.ts";
-import { croquisForjado, estadoCampos } from "./ficha.ts";
+import { croquisForjado, croquisViga, estadoCampos, vueloCanto } from "./ficha.ts";
 import { leerEjemplo } from "./serializar.test.ts";
 import { DEF_TABLAS, TABLAS, contexto, objetosTabla } from "./tablas.ts";
 
@@ -20,6 +20,51 @@ const obligatorios = (f: Record<string, string>) =>
   Object.entries(estadoCampos(forjados, f, ctx))
     .filter(([, e]) => e.obligatorio)
     .map(([k]) => k);
+
+describe("el croquis de una viga", () => {
+  const vigas = DEF_TABLAS.vigas;
+  const de = (id: string, cambios: Record<string, string> = {}) => croquisViga({ ...vigas.fila(objetosTabla(m, "vigas").find((o) => o.id === id)!, ctx), ...cambios }, ctx);
+
+  it("los forjados que le llegan y lo que cuelga o sube, con lo escrito en la fila", () => {
+    // V9 (30 × 50), en el centro de la cubierta de viguetas de 30
+    const c = de("V9");
+    expect(c.lados.map((l) => [l?.id, l?.tipo, l?.canto])).toEqual([["F1", "unidireccional", 0.3], ["F1", "unidireccional", 0.3]]);
+    expect(c.admitePeraltada).toBe(true);
+    expect(vueloCanto(c)).toEqual({ cuelga: 0.2, sube: 0 });
+    expect(vueloCanto(de("V9", { posicion: "peraltada" }))).toEqual({ cuelga: 0, sube: 0.2 });
+    expect(vueloCanto(de("V9", { posicion: "peraltada", seccion: "V30x40" }))).toEqual({ cuelga: 0, sube: 0.1 });
+    // Una de fachada sólo tiene forjado a un lado
+    expect(de("V7").lados.filter((l) => l !== null)).toHaveLength(1);
+  });
+
+  it("la de fachada, con un solo forjado también si es de acero o la losa se dibuja hasta su cara de fuera", () => {
+    const v = objetosTabla(m, "vigas").find((o) => o.id === "V7")!;
+    const acero = { id: "IPE", forma: "I", material: m.materiales[0]!.id, perfil: { A: 28.5, Iy: 1943, Iz: 142, It: 7, h: 200, b: 100, tf: 8.5, tw: 5.6 } } as (typeof m.secciones)[number];
+    const b = (m.secciones.find((x) => x.id === v.seccion) as { b: number }).b;
+    const fuera = (p: readonly [number, number][]) => {
+      const [x, y] = [Math.max(...p.map((q) => q[0])) + Math.min(...p.map((q) => q[0])), Math.max(...p.map((q) => q[1])) + Math.min(...p.map((q) => q[1]))].map((t) => t / 2) as [number, number];
+      return p.map((q) => [q[0] + (Math.sign(q[0] - x) * b) / 2, q[1] + (Math.sign(q[1] - y) * b) / 2] as [number, number]);
+    };
+    const m2 = { ...m, secciones: [...m.secciones, acero], panos: m.panos!.map((p) => ({ ...p, contorno: fuera(p.contorno as [number, number][]) })) };
+    const f = vigas.fila(v, ctx);
+    const lados = (fila: Record<string, string>, modelo: typeof m) => croquisViga(fila, { ...ctx, modelo }).lados.filter((l) => l !== null).length;
+    expect(lados({ ...f, seccion: "IPE" }, { ...m, secciones: m2.secciones })).toBe(1);
+    expect(lados(f, m2)).toBe(1);
+  });
+
+  it("la posición y el eje van a su campo, y vacíos no se escriben", () => {
+    const fila = vigas.fila(objetosTabla(m, "vigas").find((o) => o.id === "V9")!, ctx);
+    const leer = (f: Record<string, string>) => {
+      const r = vigas.objeto({ ...fila, ...f }, ctx);
+      if (!r.ok) throw new Error(JSON.stringify(r.errores));
+      return r.objeto as { posicion?: string; insercion?: string };
+    };
+    expect(leer({})).not.toHaveProperty("posicion");
+    expect(leer({ posicion: "peraltada" }).posicion).toBe("peraltada");
+    expect(leer({ insercion: "superior" }).insercion).toBe("superior");
+    expect(vigas.objeto({ ...fila, posicion: "arriba" }, ctx).ok).toBe(false);
+  });
+});
 
 describe("estadoCampos", () => {
   it("en Forjados, lo obligatorio depende del tipo", () => {

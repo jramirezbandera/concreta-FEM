@@ -8,7 +8,9 @@
  *
  * - **`desnivelesVigas`** (DN-e): una viga no tiene desnivel propio, sino el del forjado más alto que
  *   la toca: el que pasa por su eje o llega a una de sus caras, mirado a b/4 del eje y un poco más allá
- *   de cada cara, a 1/4, 1/2 y 3/4 de cada tramo. Sin forjados, el de la planta (0).
+ *   de cada cara, a 1/4, 1/2 y 3/4 de cada tramo. Sin forjados, el de la planta (0). Una viga peraltada
+ *   (`Viga.posicion`) lleva la cara inferior en la del forjado más bajo que la toca: su cara superior
+ *   queda en h − (t − Δ), y en la de arriba si no tiene más canto que él.
  * - **`escalones`** (DN-b): donde dos forjados de una planta con desniveles distintos comparten un
  *   trozo de borde, el solape en canto es lo común de sus dos franjas verticales,
  *   min(caras superiores) − max(caras inferiores). Lo que de ese trozo no va sobre el eje de una viga
@@ -22,6 +24,7 @@ import type { Diagnosticos } from "../motor/diagnosticos.ts";
 import type { ModeloFisico, Seccion, Vec2, Viga } from "./fisico.ts";
 import { cuerdaHuella, huellaPilar, type Huella } from "./geometria2d.ts";
 import { puntoEnRegion, type Region } from "./poligonos.ts";
+import { formaSeccion } from "../secciones/forma.ts";
 import type { SeccionCompilada } from "./secciones.ts";
 import { ejeTramo, seccionTramo } from "./topologia.ts";
 import type { Contexto, LosaCompilada, PanoCompilado } from "./validar.ts";
@@ -35,6 +38,8 @@ export interface ForjadoDN {
   desnivel: number;
   /** Canto total, m (en un paño, el de su vigueta). */
   canto: number;
+  /** Fase LI: lleva su propio plano (un faldón, una rampa). */
+  inclinado?: boolean;
 }
 
 /** Una pieza lineal que sostiene un borde (viga, muro o apoyo lineal): su eje y medio ancho. */
@@ -43,46 +48,113 @@ export interface SoporteDN {
   planta: string;
   puntos: readonly Vec2[];
   semiancho: number;
+  /** Una viga peraltada: su canto, m. */
+  peraltada?: number;
 }
 
 /** Las losas y los paños como forjados con su desnivel y su canto. */
 export function forjadosDN(losas: readonly LosaCompilada[], panos: readonly PanoCompilado[]): ForjadoDN[] {
   return [
-    ...losas.map((l) => ({ id: l.losa.id, planta: l.losa.planta, region: l.region, desnivel: l.losa.desnivel ?? 0, canto: l.material.t })),
-    ...panos.map((p) => ({ id: p.pano.id, planta: p.pano.planta, region: p.region, desnivel: p.pano.desnivel ?? 0, canto: p.seccion.canto })),
+    ...losas.map((l) => ({ id: l.losa.id, planta: l.losa.planta, region: l.region, desnivel: l.losa.desnivel ?? 0, canto: l.material.t, ...(l.losa.plano ? { inclinado: true } : {}) })),
+    ...panos.map((p) => ({ id: p.pano.id, planta: p.pano.planta, region: p.region, desnivel: p.pano.desnivel ?? 0, canto: p.seccion.canto, ...(p.pano.plano ? { inclinado: true } : {}) })),
   ];
 }
 
 /** Las vigas como soportes, con medio ancho de su alma. */
 export const soportesVigas = (vigas: readonly Viga[], secciones: ReadonlyMap<string, SeccionCompilada>): SoporteDN[] =>
-  vigas.map((v) => ({ id: v.id, planta: v.planta, puntos: v.puntos, semiancho: (secciones.get(v.seccion)?.alma ?? 0) / 2 }));
+  vigas.map((v) => ({ id: v.id, planta: v.planta, puntos: v.puntos, semiancho: (secciones.get(v.seccion)?.alma ?? 0) / 2, ...(v.posicion === "peraltada" ? { peraltada: secciones.get(v.seccion)?.canto ?? 0 } : {}) }));
 
-/** Desnivel de cada viga con algún forjado de su planta con desnivel (DN-e); las demás, 0. */
+/** Los forjados de su planta que tocan una viga: los que pasan por su eje o llegan a una de sus caras. */
+export function forjadosQueTocan(deLaPlanta: readonly ForjadoDN[], v: SoporteDN, eps: number): Set<ForjadoDN> {
+  const res = new Set<ForjadoDN>();
+  for (let i = 0; i + 1 < v.puntos.length; i++) {
+    const [ax, ay] = v.puntos[i]!;
+    const [bx, by] = v.puntos[i + 1]!;
+    const L = Math.hypot(bx - ax, by - ay);
+    if (!(L > eps)) continue;
+    const n: Vec2 = [-(by - ay) / L, (bx - ax) / L];
+    for (const t of [0.25, 0.5, 0.75]) {
+      const M: Vec2 = [ax + t * (bx - ax), ay + t * (by - ay)];
+      for (const d of [v.semiancho / 2, -v.semiancho / 2, v.semiancho + 2 * eps, -v.semiancho - 2 * eps]) {
+        const q: Vec2 = [M[0] + d * n[0], M[1] + d * n[1]];
+        for (const f of deLaPlanta) if (!res.has(f) && puntoEnRegion(q, f.region)) res.add(f);
+      }
+    }
+  }
+  return res;
+}
+
+/**
+ * La cara superior de cada viga respecto a la cota de su planta: la de las que tocan un forjado con
+ * desnivel (DN-e) y la de las peraltadas; las demás, 0 (no están).
+ */
 export function desnivelesVigas(forjados: readonly ForjadoDN[], vigas: readonly SoporteDN[], eps: number): Map<string, number> {
   const res = new Map<string, number>();
   const conDesnivel = new Set(forjados.filter((f) => f.desnivel !== 0).map((f) => f.planta));
-  if (!conDesnivel.size) return res;
   for (const v of vigas) {
-    if (!conDesnivel.has(v.planta)) continue;
-    const deLaPlanta = forjados.filter((f) => f.planta === v.planta);
+    if (v.peraltada === undefined && !conDesnivel.has(v.planta)) continue;
+    const toca = forjadosQueTocan(
+      forjados.filter((f) => f.planta === v.planta),
+      v,
+      eps,
+    );
+    if (!toca.size) continue;
     let max = -Infinity;
-    for (let i = 0; i + 1 < v.puntos.length; i++) {
-      const [ax, ay] = v.puntos[i]!;
-      const [bx, by] = v.puntos[i + 1]!;
-      const L = Math.hypot(bx - ax, by - ay);
-      if (!(L > eps)) continue;
-      const n: Vec2 = [-(by - ay) / L, (bx - ax) / L];
-      for (const t of [0.25, 0.5, 0.75]) {
-        const M: Vec2 = [ax + t * (bx - ax), ay + t * (by - ay)];
-        for (const d of [v.semiancho / 2, -v.semiancho / 2, v.semiancho + 2 * eps, -v.semiancho - 2 * eps]) {
-          const q: Vec2 = [M[0] + d * n[0], M[1] + d * n[1]];
-          for (const f of deLaPlanta) if (f.desnivel > max && puntoEnRegion(q, f.region)) max = f.desnivel;
-        }
-      }
+    let bajo = Infinity;
+    for (const f of toca) {
+      if (f.desnivel > max) max = f.desnivel;
+      if (f.desnivel - f.canto < bajo) bajo = f.desnivel - f.canto;
     }
-    if (max !== -Infinity && max !== 0) res.set(v.id, max);
+    if (v.peraltada !== undefined) max = Math.max(max, bajo + v.peraltada);
+    if (max !== 0) res.set(v.id, max);
   }
   return res;
+}
+
+/**
+ * El forjado que llega a cada lado de una viga ([izquierda, derecha], según el sentido en que está
+ * dibujada), para dibujar su sección: el primero que se encuentra en el centro de sus tramos.
+ */
+export function forjadosALosLados(f: ModeloFisico, v: Viga, eps = 0.05): [string | null, string | null] {
+  const seccion = f.secciones.find((s) => s.id === v.seccion);
+  // Más allá de la cara de la viga: una losa dibujada hasta la cara de fuera de su zuncho no llega a ese lado
+  const d = ((seccion && formaSeccion(seccion)?.b) ?? 0) / 2 + 2 * eps;
+  const candidatos = [...(f.losas ?? []), ...(f.panos ?? [])].filter((x) => x.planta === v.planta);
+  const r: [string | null, string | null] = [null, null];
+  for (const lado of [0, 1] as const)
+    for (const t of [0.5, 0.25, 0.75])
+      for (let i = 0; i + 1 < v.puntos.length && r[lado] === null; i++) {
+        const [a, b] = [v.puntos[i]!, v.puntos[i + 1]!];
+        const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (!(L > eps)) continue;
+        const s = (lado === 0 ? d : -d) / L;
+        const q: Vec2 = [a[0] + t * (b[0] - a[0]) - s * (b[1] - a[1]), a[1] + t * (b[1] - a[1]) + s * (b[0] - a[0])];
+        r[lado] = candidatos.find((x) => puntoEnRegion(q, { contorno: x.contorno, huecos: x.huecos ?? [] }))?.id ?? null;
+      }
+  return r;
+}
+
+/**
+ * Las vigas peraltadas que no se pueden calcular como tales (`viga/peraltada-inclinada`, error) o que
+ * no tienen forjado del que sobresalir (`viga/peraltada-sin-forjado`, aviso).
+ */
+export function avisarPeraltadas(ctx: Contexto, diag: Diagnosticos): void {
+  if (!ctx.vigas.some((v) => v.posicion === "peraltada")) return;
+  const forjados = forjadosDN(ctx.losas, ctx.panos);
+  for (const v of soportesVigas(ctx.vigas, ctx.secciones)) {
+    if (v.peraltada === undefined) continue;
+    const toca = [
+      ...forjadosQueTocan(
+        forjados.filter((f) => f.planta === v.planta),
+        v,
+        ctx.op.epsSnap,
+      ),
+    ];
+    const inclinados = toca.filter((f) => f.inclinado).map((f) => f.id);
+    if (inclinados.length)
+      diag.error("viga/peraltada-inclinada", `La viga ${v.id} es peraltada y toca un forjado inclinado (${inclinados.join(", ")}): una viga peraltada sólo se admite junto a forjados horizontales. Déjela descolgada.`, [v.id, ...inclinados]);
+    else if (!toca.length) diag.aviso("viga/peraltada-sin-forjado", `La viga ${v.id} es peraltada y no toca ningún forjado de la planta ${v.planta} del que sobresalir: se toma con la cara superior en la cota de la planta, como una descolgada.`, [v.id]);
+  }
 }
 
 /** Un trozo de borde común entre dos forjados con desniveles distintos y sin apoyo bastante. */
@@ -265,7 +337,7 @@ function cantoFisico(s: Seccion | undefined): number | null {
  * paños con su canto, y las vigas con medio ancho de su sección (b de una rectangular, bw de una T).
  */
 export function desnivelesVigasFisico(f: ModeloFisico, eps = 0.05): Map<string, number> {
-  if (![...(f.losas ?? []), ...(f.panos ?? [])].some((x) => (x.desnivel ?? 0) !== 0)) return new Map();
+  if (![...(f.losas ?? []), ...(f.panos ?? [])].some((x) => (x.desnivel ?? 0) !== 0) && !f.vigas?.some((v) => v.posicion === "peraltada")) return new Map();
   const seccion = new Map(f.secciones.map((s) => [s.id, s]));
   const region = (x: { contorno: readonly Vec2[]; huecos?: readonly (readonly Vec2[])[] }): Region => ({ contorno: x.contorno, huecos: x.huecos ?? [] });
   const ancho = (s: Seccion | undefined) => (s?.forma === "rectangular" ? s.b : s?.forma === "T" ? s.bw : s?.forma === "circular" ? s.D : 0);
@@ -274,7 +346,7 @@ export function desnivelesVigasFisico(f: ModeloFisico, eps = 0.05): Map<string, 
       ...(f.losas ?? []).map((l) => ({ id: l.id, planta: l.planta, region: region(l), desnivel: l.desnivel ?? 0, canto: l.espesor })),
       ...(f.panos ?? []).map((p) => ({ id: p.id, planta: p.planta, region: region(p), desnivel: p.desnivel ?? 0, canto: cantoFisico(seccion.get(p.seccion)) ?? 0 })),
     ],
-    (f.vigas ?? []).map((v) => ({ id: v.id, planta: v.planta, puntos: v.puntos, semiancho: ancho(seccion.get(v.seccion)) / 2 })),
+    (f.vigas ?? []).map((v) => ({ id: v.id, planta: v.planta, puntos: v.puntos, semiancho: ancho(seccion.get(v.seccion)) / 2, ...(v.posicion === "peraltada" ? { peraltada: cantoFisico(seccion.get(v.seccion)) ?? 0 } : {}) })),
     eps,
   );
 }

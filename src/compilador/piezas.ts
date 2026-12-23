@@ -139,10 +139,19 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
    * bajo que el plano, y la base del tramo de encima arranca por debajo del nudo). Sin desniveles, el
    * cálculo de antes, con los mismos bits.
    */
-  const conDesnivel = ctx.losas.some((l) => (l.losa.desnivel ?? 0) !== 0) || ctx.panos.some((p) => (p.pano.desnivel ?? 0) !== 0);
+  const conDesnivel = ctx.losas.some((l) => (l.losa.desnivel ?? 0) !== 0) || ctx.panos.some((p) => (p.pano.desnivel ?? 0) !== 0) || ctx.vigas.some((v) => v.posicion === "peraltada");
   const ocupaHuella = new Map(losas.huellas.map((h) => [h.maestro, [h.bajo, h.encima]] as const));
+  /**
+   * La cara superior de una viga peraltada sobre el plano de los nudos: su desnivel con el plano en la
+   * cara superior del forjado; con el medio, medio canto del forjado más (h − dv, lo que tiene de él).
+   */
+  const arribaPeraltada = (v: string): number => {
+    const dv = ctx.desnivelViga.get(v) ?? 0;
+    return superior ? dv : (cantoViga(v) + dv) / 2;
+  };
   const ocupaViga = (v: string): [number, number] => {
     const h = cantoViga(v);
+    if (ctx.vigaDe.get(v)!.posicion === "peraltada") return [h - arribaPeraltada(v), arribaPeraltada(v)];
     const arriba = (ctx.desnivelViga.get(v) ?? 0) + (!superior && ctx.vigaDe.get(v)!.insercion !== "superior" ? h / 2 : 0);
     return [h - arriba, arriba];
   };
@@ -402,7 +411,8 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
     const tramos = topo.tramosDe.get(v.id) ?? [];
     const sc = ctx.secciones.get(v.seccion)!;
     const z = ctx.cotas[ctx.planta.get(v.planta)!]!;
-    const e = v.insercion === "superior" ? sc.canto / 2 : 0;
+    // Lo que el eje baja del plano: con "superior", al centro de la viga (el de una peraltada puede quedar por encima)
+    const e = v.insercion === "superior" ? sc.canto / 2 - (v.posicion === "peraltada" ? arribaPeraltada(v.id) : 0) : 0;
     const lista: Recta[] = [];
     const idxBarras: number[] = [];
     for (const tv of tramos) {
@@ -489,7 +499,7 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
       if (diafragmaDe(ctx, k) === "rigido")
         diag.aviso(
           "viga/insercion-con-diafragma",
-          `La viga ${v.id} tiene el eje ${(e * 100).toFixed(1)} cm por debajo del forjado y la planta ${v.planta} tiene diafragma rígido: trabaja como una T con un ala infinitamente rígida (su rigidez a flexión aumenta en EA·e²).`,
+          `La viga ${v.id} tiene el eje ${Math.abs(e * 100).toFixed(1)} cm por ${e < 0 ? "encima" : "debajo"} del forjado y la planta ${v.planta} tiene diafragma rígido: trabaja como una T con un ala infinitamente rígida (su rigidez a flexión aumenta en EA·e²).`,
           [v.id],
         );
     }

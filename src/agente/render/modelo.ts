@@ -347,7 +347,7 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
     }
     const { p, d } = puntoEnPolilinea(v.puntos, sm);
     const al = alLado(p, d, b);
-    texto(al.p, `${v.id} ${SECCION(s)}`, 30, { ...al.opciones, tamano: 11 });
+    texto(al.p, `${v.id} ${SECCION(s)}${v.posicion === "peraltada" ? " peraltada" : ""}`, 30, { ...al.opciones, tamano: 11 });
   }
 
   // Barras entre dos niveles (fase BN), en las plantas de sus dos extremos: su proyección en

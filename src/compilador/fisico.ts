@@ -213,9 +213,17 @@ export interface Viga {
   /** Liberaciones en el primer punto (inicio) y en el último (fin). */
   liberaciones?: { inicio?: Liberacion; fin?: Liberacion };
   /**
-   * Punto de inserción (C1-c). "plano" (por defecto): el eje analítico en el plano del forjado.
-   * "superior": la cara superior en el plano del forjado y el eje h/2 más abajo (con diafragma
-   * rígido, la viga trabaja como una T de ala infinitamente rígida).
+   * Hacia dónde sale su canto respecto al forjado. "descolgada" (por defecto): la cara superior
+   * enrasada con la del forjado, y lo que tenga de más canto cuelga por debajo. "peraltada": la cara
+   * inferior enrasada con la del forjado más bajo que la toca, y lo que tenga de más canto sube por
+   * encima. Con el canto del forjado o menos (una viga plana) da lo mismo. Sólo con una sección
+   * rectangular de hormigón y junto a forjados horizontales.
+   */
+  posicion?: "descolgada" | "peraltada";
+  /**
+   * Dónde va su eje en el cálculo (C1-c); no mueve la viga, que está donde dice `posicion`. "plano"
+   * (por defecto): en el plano de los nudos del forjado. "superior": en el centro de la viga, a h/2 de
+   * su cara superior (con diafragma rígido, la viga trabaja como una T de ala infinitamente rígida).
    */
   insercion?: "plano" | "superior";
   /**

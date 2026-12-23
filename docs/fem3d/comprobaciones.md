@@ -1935,6 +1935,42 @@ De la prueba de uso, sobre el banco de armado de las vigas: no se podía cambiar
 
 **Validación:** `fijas.test.ts` (cada pieza: lo fijado no se mueve, lo demás cumple con ello y, si no se llega, se dice), `armadoBarras.test.ts`, `despieceVigas.test.ts` y las pruebas de la app. Sin nada fijado, lo que se propone es lo de antes: las referencias congeladas no cambian.
 
+### 8.56 Los cercos de los que cuelga el forjado en una viga peraltada (2026-12-23)
+
+A petición del usuario. Una viga peraltada (`desniveles.md` §11) lleva el forjado junto a su cara inferior: su carga hay que subirla hasta la superior con armadura vertical, **además** de la del cortante (CE Anejo 19 §6.2.1(9)); es también la de un apoyo indirecto (§9.2.5(1), que vale para una losa que no apoya en la parte superior de la viga). Antes salía siempre «sin comprobar».
+
+**La carga que cuelga** (`src/compilador/suspension.ts`, `Consultas.suspensionViga`):
+- son las fuerzas nodales de lo que llega a los nudos de la viga entre las caras de sus apoyos: las láminas y las viguetas, cada una por su lado, y las vigas que acometen. Con el sismo del programa, su parte estática más su amplitud (VS-o);
+- va por metro, media en una ventana de 1 m: la de un nudo suelto depende de la malla;
+- el peso de la viga y lo que lleva encima (un muro) no cuelgan. En el lado de una tira de borde o de un paño de viguetas, sí se cuentan: lo de la tira le llega a la viga como carga directa y no se distingue del resto (del lado seguro).
+
+**La fila** (`comprobar/suspension.ts`, `<zona>/suspension`, en el inicio, el centro y el fin):
+
+    Asw/s ≥ VEd/(z·fyd·cot θ) + ramas·TEd/(2·Ak·fyd·cot θ) + F/fyd
+
+- el cortante, sólo si VEd > VRd,c o si la viga se arma a torsión: si no pide cercos, los que hay sirven para colgar;
+- la torsión, sólo si se arma;
+- V, T y F, los mayores de la zona en la misma combinación, aunque no caigan en el mismo punto.
+
+Si falla, `armar/vigas.ts` sube los cercos de esa zona, como con el cortante.
+
+**Decisiones de Claude, confirmadas por el usuario el 2026-12-23:**
+
+| Código | Qué | Por qué |
+|---|---|---|
+| SU-a | Lo que carga un lado cuelga sólo de la mitad de las ramas: F es el doble del lado que más carga | En una viga de borde, la rama de dentro se lleva toda la carga. Con los dos lados iguales es lo mismo que repartirla entre todas |
+| SU-b | No se descuenta la parte de la carga que entra por encima de la cara inferior (el canto del forjado) | La norma no da una reducción |
+| SU-c | Una viga que acomete, junto con la losa de alrededor y, además, en su zona de apoyo (su ancho más un tercio del canto menor a cada lado) | Con losa, en los últimos centímetros la losa del rincón le quita la carga y la viga empuja hacia arriba: sólo vale la suma |
+| SU-d | Con el canto del forjado o menos no se pide | Es una viga plana: el forjado le llega en toda su altura |
+
+El Anejo 19 está en el BOE como imágenes; el texto se ha leído en la EN 1992-1-1, de la que es la traslación. La figura de la zona de apoyo de §9.2.5(2) no se ha podido ver, y por eso el reparto de SU-c es el más corto de sus cotas.
+
+**Validación** (`suspension.test.ts`): lo que cuelga más lo directo es lo que crece el cortante de la viga de cara a cara, que sale de sus barras, a 1e-6, con losa, tira de borde, viguetas en las dos direcciones y una viga que acomete; una losa en una dirección, contra 5·q·L/8 y 3·q·L/8; la fila, contra la cuenta a mano; lo propuesto cumple y con los cercos un puesto más abiertos no; y el giro de 90°. Sin vigas peraltadas no cambia nada.
+
+**Medido:** viga de 8 m, 30 × 70, entre dos vanos de 5 m de losa de 20 con uso A de 4 kN/m²: de cØ8/250 en los apoyos y /300 en el centro (descolgada, 402 y 335 mm²/m) a cØ6/100 y /200 (566 y 283 mm²/m).
+
+**Queda:** el forjado que cuelga de una viga descolgada porque va bajado (`desnivel`), y el detalle de obra: la armadura inferior del forjado tiene que pasar por encima de la de la viga, dentro de los cercos.
+
 ## 9. Fuera de esta fase
 
 - Lo de CO-b: acero, muros, viguetas y encepados (las zapatas combinadas, hechas en §8.38).

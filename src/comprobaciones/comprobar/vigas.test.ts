@@ -50,6 +50,22 @@ const ARMADO: ArmadoVanoViga = { inferior: { n: 3, diametro: 16 }, superior: { n
 const u = (c: ComprobacionVano, id: string) => c.filas.find((f) => f.id === id)?.aprovechamiento;
 
 describe("CO2: comprobar un vano de viga", () => {
+  it("una peraltada: sin la carga que cuelga de ella, pendiente; con ella, la fila de sus cercos (`suspension.test.ts`)", () => {
+    const d = demandas(portico(), "F1-X0");
+    expect(d.peraltada).toBeUndefined();
+    const c = comprobarVano(d, d.vanos[0]!, armadoViga(ARMADO));
+    const p = comprobarVano({ ...d, peraltada: true }, d.vanos[0]!, armadoViga(ARMADO));
+    expect(p.filas).toEqual(c.filas);
+    expect(p.cumple).toBe(false);
+    expect(p.pendientes.map((x) => x.motivo).join()).toContain("6.2.1(9)");
+    const f = porticoVigas({});
+    const q = demandas(consultas({ ...f, vigas: f.vigas!.map((v) => (v.id === "F1-X0" ? { ...v, posicion: "peraltada" as const } : v)) }), "F1-X0");
+    expect(q.peraltada).toBe(true);
+    const s = comprobarVano(q, q.vanos[0]!, armadoViga(ARMADO));
+    expect(s.pendientes).toEqual([]);
+    expect(s.filas.filter((x) => x.id.endsWith("/suspension"))).toHaveLength(3);
+  });
+
   it("cada fila es la del módulo con la entrada escrita a mano (criterio 7)", () => {
     const d = demandas(portico(), "F1-X0");
     const v = d.vanos[0]!;

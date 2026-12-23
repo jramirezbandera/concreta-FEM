@@ -19,7 +19,9 @@
  *    módulo (`crackedDeflectionFactor`): la total a plazo infinito y la activa;
  *  - la torsión (CO-h, `torsion.ts`): la de equilibrio se comprueba, y también la que pasa del torsor de
  *    fisuración sin que se sepa de qué es (F20); la de compatibilidad, por debajo de él, se da;
- *  - la tracción sola y la flexión con tracción, con el M–N del módulo (`beamMNCapacity`).
+ *  - la tracción sola y la flexión con tracción, con el M–N del módulo (`beamMNCapacity`);
+ *  - en una viga peraltada, los cercos de los que cuelga el forjado, además de los del cortante y la
+ *    torsión (`suspension.ts`).
  *
  * Lo que no se comprueba no sale nunca como «cumple» (§4.2, punto 9): va a `pendientes`.
  *
@@ -37,6 +39,8 @@ import { ramasDe, type ArmadoViga, type BarrasCara, type CercosViga } from "../a
 import type { DemandasVano, DemandasViga, DemandasZona, ExtremoViga, ZonaViga } from "../demandas/vigas.ts";
 import { filasSismoViga, motivoVigaDuctil, MU_ALTA } from "../sismoArmado.ts";
 import { losQueMandan, TRACCION_MINIMA, type InteraccionZona } from "../demandas/interaccion.ts";
+import { resistencias } from "./gammas.ts";
+import { filaSuspension } from "./suspension.ts";
 import { filaTorsionCompatibilidad, filasTorsion, torsionRC } from "./torsion.ts";
 
 export type { ArmadoVanoViga, ArmadoViga } from "../armado.ts";
@@ -324,6 +328,7 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
     pendiente(g.motivo);
     return acabar();
   }
+  if (d.peraltada && v.zonas.some((z) => !z.suspension)) pendiente("la viga es peraltada y el forjado cuelga de ella: sin la carga que le llega, los cercos que la suben hasta la cara superior (CE Anejo 19 §6.2.1(9)) no se comprueban");
   const mat = getConcrete(g.fck);
   const sinEls = v.zonas.some((z) => !z.cpPositivo || !z.cpNegativo);
   if (sinEls) pendiente("sin combinaciones de ELS (casos sin su acción): la fisuración no se comprueba");
@@ -432,6 +437,15 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
       const esfuerzo = fila.id === "shear" || fila.id === "shear-max";
       anotar(`${z.zona}/${fila.id}`, fila, fila.id === "shear-max" ? "seccion" : grupoCercos, `${nombre}: ${fila.description}`, z.zona, esfuerzo ? z.cortante : null);
     }
+
+    // ─── Suspensión: en una peraltada, los cercos de los que cuelga el forjado, además de los demás ────
+    if (d.peraltada)
+      for (const x of z.suspension ?? []) {
+        const { t } = seccionTorsion(z);
+        const armada = !!t && x.T > MOMENTO_MINIMO && (v.torsionEquilibrio || !!v.torsionAplicada || torsionAlta);
+        const fila = filaSuspension(x, { d: Math.min(r.vano.d, r.apoyo.d), VRdC: Math.min(r.vano.VRdc, r.apoyo.VRdc), fyd: resistencias(g.fck, a.fyk).fyd, torsion: armada ? t : null }, { diametro: cercos.diametro, separacion: cercos.separacion, ramas: ramasDe(cercos) });
+        anotar(`${z.zona}/suspension`, fila, grupoCercos, `${nombre}: ${fila.description}`, z.zona, { valor: x.fuerza, s: x.s, comb: x.comb, esfuerzos: [], ...(x.pesimos ? { pesimos: true as const } : {}) });
+      }
 
     // ─── Lo que el módulo no comprueba: compresión de pilar y flexión lateral ───────────────────
     if (!d.axilSinValor && (inter.compresion?.valor ?? 0) > (COMPRESION_RELEVANTE * mat.fcd * g.b * g.h) / 1000)

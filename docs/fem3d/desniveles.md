@@ -169,3 +169,24 @@ Pasa todo menos el criterio 7: la sombra con CYPECAD (DN-f) espera al modelo del
 - **`fem resumen`:** cada losa y cada paño con desnivel lo dan (`desnivel`, en m); sin él, el resumen es el de antes.
 - **Pruebas:** `src/agente/desnivel.test.ts`. El ejemplo de la skill, con la losa de P1 partida y la mitad bajada, da lo que dice la skill (−0,05: nada; −0,12: aviso; −0,25: error), y la regla del enrase es la de «Enrasar» del editor.
 - **Queda:** DN-f (la sombra con una terraza bajada y un enrase de CYPECAD) y DN-g (el escalón como comprobación de armado, con CO).
+
+## 11. Vigas peraltadas (2026-12-23, a petición del usuario)
+
+**De dónde sale.** La ficha de una viga ofrecía «inserción: plano o superior», con la ayuda «cuelga entera bajo la cara del forjado». Era falsa: con las dos la viga cuelga del forjado y sólo cambia dónde va su eje en el cálculo. Y una viga que sube por encima del forjado no se podía decir: se calculaba y se dibujaba como descolgada.
+
+**El dato** (`Viga.posicion`): `"descolgada"` (por defecto), con la cara superior en la del forjado (DN-e), o `"peraltada"`, con la inferior en la del forjado más bajo que la toca. Su cara superior queda en h − (t − Δ), y no hay un número que se quede viejo al cambiar la sección. Con el canto del forjado o menos, es una viga plana y da lo mismo.
+
+**En el cálculo** (`desnivelesVigas`, la función de DN; sin `posicion`, el mismo modelo bit a bit):
+- la viga trabaja con toda su sección y el eje en el plano del forjado, como una descolgada;
+- el tramo de pilar de debajo queda libre hasta la cara inferior del forjado, y el de encima arranca sobre la viga;
+- pesa lo mismo que la descolgada; sobre un muro, además, lo que sube sobre la cota, a la que llega el muro. El esperado de A3 lo replica;
+- con `insercion: "superior"`, el eje va en su centro, que puede quedar por encima del plano;
+- el 3D, el alzado y las cargas la dibujan en su sitio, y la planta la rotula «peraltada».
+
+**Lo que no se admite:** otra sección que la rectangular de hormigón, y un forjado inclinado al lado (`viga/peraltada-inclinada`). Sin ningún forjado que la toque, el aviso `viga/peraltada-sin-forjado` y va como descolgada.
+
+**Los cercos de los que cuelga el forjado.** Su carga hay que subirla a la cara de arriba, además de los cercos del cortante (CE Anejo 19 §6.2.1(9)). Se comprueban y se proponen desde el mismo día: `comprobaciones.md` §8.56.
+
+**Pruebas:** `src/compilador/peraltada.test.ts` (los offsets a mano con los dos planos del forjado, el peso, el esperado, los errores y el sólido) y las de la ficha, la herramienta Viga y la comprobación.
+
+**Queda:** una viga que sube y cuelga a la vez (hoy, todo hacia un lado), y colgar un forjado bajado (`desnivel`) que llega a la mitad de abajo de una viga descolgada.

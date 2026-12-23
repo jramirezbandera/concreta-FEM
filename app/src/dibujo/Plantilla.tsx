@@ -34,6 +34,8 @@ import { abrirGestor, EDITAR, esDelGestor, NUEVA, OpcionesGestor } from "../edit
 import { rotuloCota } from "../../../src/agente/render/ejes.ts";
 import { cota, fmt, plural } from "../fmt.ts";
 import { NombreCampo } from "../componentes/NombreCampo.tsx";
+import { admitePeraltada } from "../../../src/editor/ficha.ts";
+import { OpcionesPosicion } from "../editor/CroquisViga.tsx";
 import { FIJO, SelectorPuntoFijo } from "../editor/PuntoFijo.tsx";
 import { ControlCoartados } from "../editor/Vinculos.tsx";
 import type { ControladorDibujo, Instantanea } from "./controlador.ts";
@@ -332,6 +334,12 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
               </Grupo>
               <p>{ALINEAR.find((a) => a.v === (t.viga.alinear ?? "eje"))!.ayuda}</p>
             </div>
+            {admitePeraltada(m, m.secciones.find((s) => s.id === t.viga.seccion)) && (
+              <div className="campo campo-ancho">
+                <span><NombreCampo texto="posición" /></span>
+                <OpcionesPosicion peraltada={!!t.viga.peraltada} onCambio={(p) => setPlantillas({ ...t, viga: { ...t.viga, peraltada: p || undefined } })} />
+              </div>
+            )}
             <label className="chk">
               <input type="checkbox" checked={t.viga.porVanos !== false} onChange={(x) => setPlantillas({ ...t, viga: { ...t.viga, porVanos: x.target.checked ? undefined : false } })} />
               <span>Una viga por tramo (se corta en cada clic y en cada pilar)</span>

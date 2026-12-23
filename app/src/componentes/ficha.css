@@ -239,6 +239,15 @@
 .lm-cara { fill: color-mix(in srgb, var(--color-text-tertiary) 18%, var(--color-bg-primary)); stroke: currentColor; stroke-width: 1; stroke-linejoin: round; }
 .lm-lado { fill: color-mix(in srgb, var(--color-text-tertiary) 45%, var(--color-bg-primary)); stroke: currentColor; stroke-width: 1; stroke-linejoin: round; }
 .lm-nervio { fill: none; stroke: currentColor; stroke-width: 1; opacity: .75; }
+.croquis.croquis-viga { padding: 0; }
+.cq-viga { fill: color-mix(in srgb, var(--color-accent) 22%, var(--color-bg-surface)); stroke: var(--color-accent); stroke-width: 1.6; stroke-linejoin: round; }
+.croquis-viga .cq-cota path { fill: none; stroke: var(--color-text-tertiary); stroke-width: .9; }
+.viga-mini { display: block; }
+.vm-forjado { fill: color-mix(in srgb, var(--color-text-tertiary) 28%, transparent); }
+.vm-linea { fill: none; stroke: currentColor; stroke-width: 1; opacity: .7; }
+.vm-viga { fill: color-mix(in srgb, currentColor 30%, var(--color-bg-primary)); stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.vm-eje circle { fill: var(--color-bg-primary); stroke: currentColor; stroke-width: 1.5; }
+.vm-eje path { fill: none; stroke: currentColor; stroke-width: 1; stroke-dasharray: 5 2 1 2; }
 .am-marca { fill: color-mix(in srgb, var(--color-accent) 35%, transparent); stroke: var(--color-accent); stroke-width: 1; }
 .am-pilar { fill: var(--color-text-primary); }
 .plantilla-forjado .croquis { margin: 4px 14px 6px; }

@@ -722,7 +722,8 @@ export function pesoPropioEsperado(f: ModeloFisico, P: Plantas, eps = 0.05, tole
         const sm = (o.desde + o.hasta) / 2;
         const { b, h } = w.s;
         const wl = [1, -1].reduce((suma, lado) => suma + pesoLibre(f, v.planta, [t.A[0] + t.u[0] * sm - (lado * t.u[1] * b) / 4, t.A[1] + t.u[1] * sm + (lado * t.u[0] * b) / 4], h, gamma), 0);
-        x.solapes += (Math.min(b, o.t) / 2) * wl * (o.hasta - o.desde);
+        // Lo que una peraltada sube sobre la cota, a la que llega el muro, pesa entero
+        x.solapes += (Math.min(b, o.t) / 2) * (wl - (v.posicion === "peraltada" ? 2 * gamma * Math.max(0, desnivelViga.get(v.id) ?? 0) : 0)) * (o.hasta - o.desde);
       }
     }
   }

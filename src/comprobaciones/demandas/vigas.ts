@@ -20,7 +20,10 @@
 import { conjuntoCombinaciones, type ConjuntoCombinaciones } from "../../agente/combinaciones.ts";
 import { esfuerzosPesimosViga } from "../../agente/consultas.ts";
 import type { Consultas, ExtremoDiagrama, Respuesta } from "../../compilador/consultas.ts";
-import type { Material, Seccion } from "../../compilador/fisico.ts";
+import { forjadosALosLados } from "../../compilador/desniveles.ts";
+import type { Material, ModeloFisico, Seccion, Viga } from "../../compilador/fisico.ts";
+import { fuerzaCuelgue, N_SUSPENSION } from "../../compilador/suspension.ts";
+import { formaSeccion } from "../../secciones/forma.ts";
 import type { Situacion } from "../../combinaciones/generador.ts";
 import type { Diagnostico } from "../../motor/diagnosticos.ts";
 import { enVigas, reglasSismo, type ReglasSismoVano } from "../sismoArmado.ts";
@@ -67,6 +70,20 @@ export interface DemandasZona {
   cpNegativo: ExtremoViga | null;
   /** ELU: los puntos que pueden mandar en lo que junta varios esfuerzos. Sin ella (unas demandas hechas a mano), los cuatro extremos. */
   interaccion?: InteraccionZona;
+  /** En una viga peraltada, lo que cuelga de ella en la zona con el cortante y el torsor de la misma combinación de ELU (sólo las combinaciones que pueden mandar). */
+  suspension?: SuspensionZona[];
+}
+
+/** Lo que cuelga de una viga peraltada en una zona, en una combinación (CE Anejo 19 §6.2.1(9)): cada valor, el mayor de la zona. */
+export interface SuspensionZona {
+  /** La fuerza por metro que tiene que caber en todas las ramas de los cercos (`fuerzaCuelgue`), kN/m, en la estación donde es mayor. */
+  fuerza: number;
+  /** El mayor |Vz| (kN) y el mayor |T| (kN·m) de la zona. */
+  V: number;
+  T: number;
+  s: number;
+  comb: string;
+  pesimos?: true;
 }
 
 /** La flecha elástica relativa de un vano en una combinación, muestra a muestra. */
@@ -129,6 +146,8 @@ export interface DemandasViga {
   material: Material;
   /** El axil de la viga no tiene valor: está en el plano de un diafragma rígido (C1-d). */
   axilSinValor: boolean;
+  /** Va peraltada, con más canto que sus forjados: cuelgan de ella (`DemandasZona.suspension`). */
+  peraltada?: true;
   situaciones: Situacion[];
   /** Combinaciones de ELU. */
   combinaciones: number;
@@ -203,6 +222,47 @@ export function demandasTramoViga(q: Consultas, id: string, desde: number, hasta
   return calcularDemandasViga(q, id, situaciones, [desde, hasta]);
 }
 
+/** ¿Va peraltada y con más canto que los forjados que le llegan? Con el mismo o menos es una viga plana: el forjado le llega en toda su altura. */
+function sobresale(f: ModeloFisico, viga: Viga, seccion: Seccion): boolean {
+  if (viga.posicion !== "peraltada") return false;
+  const h = formaSeccion(seccion)?.h ?? 0;
+  const cantos = forjadosALosLados(f, viga).flatMap((id) => {
+    const losa = f.losas?.find((x) => x.id === id);
+    if (losa) return [losa.espesor];
+    const s = f.secciones.find((y) => y.id === f.panos?.find((x) => x.id === id)?.seccion);
+    return s ? [formaSeccion(s)?.h ?? 0] : [];
+  });
+  return !cantos.length || cantos.some((t) => h > t + 1e-6);
+}
+
+/**
+ * Lo que cuelga de una viga peraltada en cada zona de un vano, combinación a combinación, con el mayor
+ * |Vz| y |T| de esa combinación en la zona (`vt`); sólo las que otra no cubre en las tres cosas. Con el
+ * sismo del programa, la parte estática más su amplitud (VS-o). Lo que empuja hacia arriba (el terreno
+ * bajo una losa de cimentación) no cuelga.
+ */
+function suspensionZonas(q: Consultas, id: string, desde: number, hasta: number, zonas: readonly { desde: number; hasta: number }[], elu: ConjuntoCombinaciones, vt: readonly (readonly [number, number])[][]): SuspensionZona[][] {
+  const r = q.suspensionViga(id, desde, hasta);
+  if (!r.valido) return zonas.map(() => []);
+  const { s, porBase } = r.valor;
+  const todas: SuspensionZona[][] = zonas.map(() => []);
+  elu.factores.forEach((f, kc) => {
+    const { estatica, sismo } = q.sup.partir(porBase, N_SUSPENSION * s.length, f);
+    const v = estatica.map((x, i) => x + sismo[i]!);
+    zonas.forEach((z, k) => {
+      let mejor: SuspensionZona | null = null;
+      s.forEach((x, i) => {
+        if (x < z.desde - 1e-9 || x > z.hasta + 1e-9) return;
+        const c: SuspensionZona = { fuerza: fuerzaCuelgue(v, N_SUSPENSION * i), V: vt[kc]![k]![0], T: vt[kc]![k]![1], s: x, comb: elu.nombres[kc]!, ...(q.sup.esLineal(f) ? {} : { pesimos: true as const }) };
+        if (!mejor || c.fuerza > mejor.fuerza) mejor = c;
+      });
+      if (mejor) todas[k]!.push(mejor);
+    });
+  });
+  const cubre = (a: SuspensionZona, b: SuspensionZona) => a.fuerza >= b.fuerza && a.V >= b.V && a.T >= b.T;
+  return todas.map((l) => l.filter((x, i) => !l.some((y, j) => j !== i && cubre(y, x) && (j < i || !cubre(x, y)))));
+}
+
 function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Situacion[], rango?: readonly [number, number]): Respuesta<DemandasViga> {
   const viga = q.fisico.vigas?.find((v) => v.id === id);
   if (!viga) return error("consulta/no-existe", `La viga «${id}» no existe en el modelo.`, [id]);
@@ -222,6 +282,7 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
   const cp = conjunto("ELS-CP");
   const car = conjunto("ELS-C");
 
+  const peraltada = !rango && sobresale(q.fisico, viga, seccion);
   const reglas = material.tipo === "hormigon" ? reglasSismo(q) : undefined;
   const esSoporte = (x: string | null | undefined) => !!x && ((q.fisico.pilares ?? []).some((p) => p.id === x) || (q.fisico.muros ?? []).some((m) => m.id === x));
   const vanos: DemandasVano[] = [];
@@ -254,6 +315,8 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
       const esfuerzos = sismo ? esfuerzosPesimosViga(c.partes, my) : Array.from(c.partes.estatica);
       return { valor: valor(esfuerzos), s: c.s, comb, esfuerzos, ...(sismo ? { pesimos: true as const } : {}) };
     };
+    /** De cada combinación, el mayor |Vz| y el mayor |T| de cada zona (sólo en una peraltada). */
+    const cortanteTorsor: [number, number][][] = [];
     for (let kc = 0; kc < elu.valor.factores.length; kc++) {
       const f = elu.valor.factores[kc]!;
       const sismo = !q.sup.esLineal(f);
@@ -267,6 +330,8 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
         }
         return z;
       }
+      const vt: [number, number][] = ZONAS.map(() => [0, 0]);
+      if (peraltada) cortanteTorsor.push(vt);
       z.valor.forEach((x, k) => {
         const p = parciales[k]!;
         p.desde = x.inicio.s;
@@ -277,10 +342,12 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
         if (!p.negativo || neg.valor < p.negativo.valor) p.negativo = neg;
         for (const c of [x.maxVz, x.minVz]) {
           const e = extremo(c, comb, sismo, 0, (y) => Math.abs(y[2]!));
+          vt[k]![0] = Math.max(vt[k]![0], e.valor);
           if (!p.cortante || e.valor > p.cortante.valor) p.cortante = e;
         }
         for (const c of [x.maxT, x.minT]) {
           const e = extremo(c, comb, sismo, 0, (y) => Math.abs(y[3]!));
+          vt[k]![1] = Math.max(vt[k]![1], e.valor);
           if (!p.torsion || e.valor > p.torsion.valor) p.torsion = e;
         }
       });
@@ -338,9 +405,10 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
       recoger = nuevos(true);
       for (let kc = 0; kc < elu.valor.factores.length; kc++) combinacion(kc);
     }
+    const cuelga = peraltada ? suspensionZonas(q, id, va.desde, va.hasta, parciales, elu.valor, cortanteTorsor) : null;
     ZONAS.forEach((zona, k) => {
       const p = parciales[k]!;
-      zonas.push({ zona, desde: p.desde, hasta: p.hasta, positivo: p.positivo!, negativo: p.negativo!, cortante: p.cortante!, torsion: p.torsion!, cpPositivo: p.cpPositivo ?? null, cpNegativo: p.cpNegativo ?? null, interaccion: recoger[k]!.valor() });
+      zonas.push({ zona, desde: p.desde, hasta: p.hasta, positivo: p.positivo!, negativo: p.negativo!, cortante: p.cortante!, torsion: p.torsion!, cpPositivo: p.cpPositivo ?? null, cpNegativo: p.cpNegativo ?? null, interaccion: recoger[k]!.valor(), ...(cuelga ? { suspension: cuelga[k]! } : {}) });
     });
 
     // ─── La flecha elástica relativa ───────────────────────────────────────────────────────────
@@ -404,5 +472,5 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
       ...(enVigas(reglas) && !rango && !cimentacion && (esSoporte(va.apoyoInicio?.objeto) || esSoporte(va.apoyoFin?.objeto)) ? { sismo: { ...reglas, soportes: [esSoporte(va.apoyoInicio?.objeto), esSoporte(va.apoyoFin?.objeto)] as [boolean, boolean] } } : {}),
     });
   }
-  return { valido: true, valor: { viga: id, seccion, material, axilSinValor: v.valor.axilSinValor, situaciones: [...situaciones], combinaciones: elu.valor.factores.length, vanos }, diagnosticos };
+  return { valido: true, valor: { viga: id, seccion, material, axilSinValor: v.valor.axilSinValor, ...(peraltada ? { peraltada: true as const } : {}), situaciones: [...situaciones], combinaciones: elu.valor.factores.length, vanos }, diagnosticos };
 }

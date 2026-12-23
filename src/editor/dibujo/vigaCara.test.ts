@@ -51,4 +51,23 @@ describe("Viga con una cara en lo dibujado", () => {
     const op = (hecho as { operacion: { objeto: { puntos: Vec2[] } } }).operacion;
     expect(op.objeto.puntos).toEqual([[0, -0.15], [5, -0.15]]);
   });
+
+  it("peraltada: la viga dibujada lleva su posición, y una de acero, no", () => {
+    const base = modelo();
+    const m = { ...base, materiales: [...base.materiales, { id: "AC", tipo: "acero" as const }], secciones: [...base.secciones, { ...base.secciones.find((s) => s.id === "V30x50")!, id: "AC1", material: "AC" }] } as ModeloFisico;
+    const dibujar = (seccion: string, peraltada?: boolean) => {
+      const ctx = { modelo: m, planta: "N1", indice: indiceEnganches(m, "N1"), plantillas: { pilar: {}, viga: { seccion, ...(peraltada ? { peraltada } : {}) } } } as ContextoHerramienta;
+      let e: EstadoHerramienta = ESTADO_INICIAL;
+      let hecho: unknown;
+      for (const ev of [{ tipo: "punto", p: [0, 0] }, { tipo: "punto", p: [5, 0] }, { tipo: "terminar" }] as Evento[]) {
+        const r = paso("viga", e, ev, ctx);
+        e = r.estado;
+        hecho = r.hecho ?? hecho;
+      }
+      return (hecho as { operacion: { objeto: { posicion?: string } } }).operacion.objeto;
+    };
+    expect(dibujar("V30x50", true).posicion).toBe("peraltada");
+    expect(dibujar("V30x50")).not.toHaveProperty("posicion");
+    expect(dibujar("AC1", true)).not.toHaveProperty("posicion");
+  });
 });

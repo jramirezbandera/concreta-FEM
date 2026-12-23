@@ -45,7 +45,7 @@
 - `materiales`: hormigón (fck), acero o general (E, G y peso específico γ).
 - `secciones`: rectangular, circular, perfil en I, T o general. De ellas salen A, Iy, Iz, J y las áreas de cortante (`seccion3D()`), y también la huella en planta del pilar.
 - `pilares`: posición en planta, planta de arranque y de cabeza, sección (una por tramo si cambia), giro de la sección y vínculo en la base.
-- `vigas`: polilínea en planta, planta, sección, liberaciones en sus extremos físicos y punto de inserción.
+- `vigas`: polilínea en planta, planta, sección, liberaciones en sus extremos físicos, `posicion` (descolgada o peraltada, `desniveles.md` §11) y dónde va su eje en el cálculo (`insercion`, que no mueve la viga).
 - `apoyos`, `casos` (uno puede llevar el peso propio) y `cargas`: puntuales en un punto de una planta, repartidas sobre una viga y repartidas sobre un pilar.
 
 **Decisiones por defecto de C1.** Cada una es una opción que se puede cambiar y que queda registrada en la huella:

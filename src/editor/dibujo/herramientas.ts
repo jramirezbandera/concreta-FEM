@@ -38,6 +38,7 @@ import { direccionEjes, ejesDe, letraEje, proponerEjes } from "../../compilador/
 import type { EjeReplanteo, ModeloFisico, Pilar, PuntoFijo, Vec2, Viga } from "../../compilador/fisico.ts";
 import type { Operacion } from "../operaciones.ts";
 import { indiceIds, type Objeto } from "../referencias.ts";
+import { admitePeraltada } from "../ficha.ts";
 import { idNuevo } from "../tablas.ts";
 import { colocar, cotasEn, LADOS, ladosEn, nombreCota, referenciaEn, referenciasDe, type CotaTemporal, type Fijo, type Lado } from "./cotas.ts";
 import { unitario, type Enganche, type IndiceEnganches, type PuntoModelo } from "./enganches.ts";
@@ -75,6 +76,8 @@ export interface PlantillaViga {
    * peso, y cada apoyo a ≤ 1,1e-5 de su Fz (la malla junto a los cortes cambia un poco).
    */
   porVanos?: boolean;
+  /** Peraltada: su canto sube sobre el forjado (sólo con una sección rectangular de hormigón). */
+  peraltada?: boolean;
 }
 
 export interface Plantillas {
@@ -525,9 +528,10 @@ function pasoViga(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta): P
       if (e.puntos.length < 2) return { estado: e, ...(e.puntos.length ? { error: "Una viga necesita al menos dos puntos." } : {}) };
       const s = ctx.plantillas.viga.seccion;
       if (!seccionValida(ctx.modelo, s)) return { estado: e, error: SIN_SECCION_VIGA };
+      const posicion = ctx.plantillas.viga.peraltada && admitePeraltada(ctx.modelo, ctx.modelo.secciones.find((x) => x.id === s)) ? { posicion: "peraltada" as const } : {};
       if (ctx.plantillas.viga.porVanos === false) {
         const id = idNuevo(ctx.modelo, "V");
-        const viga: Viga = { id, planta: ctx.planta, puntos: puntosViga(ctx, e.puntos), seccion: s! };
+        const viga: Viga = { id, planta: ctx.planta, puntos: puntosViga(ctx, e.puntos), seccion: s!, ...posicion };
         return { estado: ESTADO_INICIAL, hecho: { operacion: { op: "crear", coleccion: "vigas", objeto: viga as unknown as Objeto }, etiqueta: `Viga ${id}` } };
       }
       // Una viga por tramo: se corta en cada clic y en cada pilar interior (alineada a una cara, con los mismos vértices)
@@ -539,7 +543,7 @@ function pasoViga(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta): P
       for (const k of [...cortesPorVanos(ctx.modelo, ctx.planta, ps), ps.length - 1]) {
         const id = idNuevo(ctx.modelo, "V", ocupados);
         ocupados.add(id);
-        const viga: Viga = { id, planta: ctx.planta, puntos: qs.slice(i0, k + 1), seccion: s! };
+        const viga: Viga = { id, planta: ctx.planta, puntos: qs.slice(i0, k + 1), seccion: s!, ...posicion };
         ops.push({ op: "crear", coleccion: "vigas", objeto: viga as unknown as Objeto });
         i0 = k;
       }

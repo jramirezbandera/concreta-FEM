@@ -12,7 +12,9 @@
  */
 import { flexionUniforme, multiplicadoresReticular, volumenReticular } from "../compilador/reticular.ts";
 import { materialElastico } from "../compilador/secciones.ts";
-import type { Seccion, Vec2 } from "../compilador/fisico.ts";
+import type { Seccion, Vec2, Viga } from "../compilador/fisico.ts";
+import { desnivelesVigasFisico, forjadosALosLados } from "../compilador/desniveles.ts";
+import { formaSeccion } from "../secciones/forma.ts";
 import type { MultiplicadoresLamina } from "../elementos/lamina.ts";
 import { Lector, leerNumero, textoClaves, type Fila } from "./celdas.ts";
 import type { Objeto } from "./referencias.ts";
@@ -126,6 +128,70 @@ export function croquisForjado(f: Fila, ctx: Contexto): CroquisForjado {
     if (v) r.vigueta = v;
   }
   return r;
+}
+
+// ─── El croquis de una viga ─────────────────────────────────────────────────────────────────────
+
+/** El forjado que llega a una cara de la viga. */
+export interface LadoCroquisViga {
+  id: string;
+  tipo: TipoForjado;
+  canto: number;
+  /** Su cara superior respecto a la cota de la planta, m. */
+  desnivel: number;
+  /** La capa de arriba de un aligerado, m. */
+  capa?: number;
+  /** Lleva su plano (un faldón, una rampa): se dibuja en horizontal. */
+  inclinado?: true;
+}
+
+export interface CroquisViga {
+  planta: string;
+  seccion: Seccion | null;
+  /** Puede ir peraltada: rectangular de hormigón y sin un forjado inclinado al lado, como exige el compilador. */
+  admitePeraltada: boolean;
+  peraltada: boolean;
+  /** El eje de cálculo, en el centro de la viga y no en el plano del forjado. */
+  ejeEnCentro: boolean;
+  /** Su cara superior respecto a la cota de la planta, m: la que usa el cálculo (`desnivelesVigasFisico`). */
+  cara: number;
+  /** Lo que llega a su izquierda y a su derecha, mirándola desde su inicio. */
+  lados: [LadoCroquisViga | null, LadoCroquisViga | null];
+}
+
+/** ¿Puede ir peraltada una viga con esta sección? (rectangular de hormigón, como exige el compilador) */
+export const admitePeraltada = (m: ModeloFisico, s: Seccion | undefined | null): boolean => s?.forma === "rectangular" && m.materiales.find((x) => x.id === s.material)?.tipo === "hormigon";
+
+export function croquisViga(f: Fila, ctx: Contexto): CroquisViga {
+  const m = ctx.modelo;
+  const seccion = m.secciones.find((x) => x.id === (f.seccion ?? "").trim()) ?? null;
+  const admite = admitePeraltada(m, seccion);
+  const peraltada = (f.posicion ?? "").trim().toLowerCase() === "peraltada";
+  const planta = (f.planta ?? "").trim();
+  const r: CroquisViga = { planta, seccion, admitePeraltada: admite, peraltada, ejeEnCentro: (f.insercion ?? "").trim().toLowerCase() === "superior", cara: 0, lados: [null, null] };
+  const puntos = new Lector(f).puntos("puntos", { min: 2 });
+  if (!puntos || !seccion) return r;
+  const v: Viga = { id: "·", planta, puntos, seccion: seccion.id, ...(peraltada && admite ? { posicion: "peraltada" } : {}) };
+  r.cara = desnivelesVigasFisico({ ...m, vigas: [v] }).get(v.id) ?? 0;
+  r.lados = forjadosALosLados(m, v).map((id): LadoCroquisViga | null => {
+    const l = m.losas?.find((x) => x.id === id);
+    if (l) return { id: l.id, tipo: l.cimentacion ? "cimentacion" : l.reticular ? "reticular" : "maciza", canto: l.espesor, desnivel: l.desnivel ?? 0, ...(l.reticular ? { capa: l.reticular.capa } : {}), ...(l.plano ? { inclinado: true as const } : {}) };
+    const p = m.panos?.find((x) => x.id === id);
+    const s = p && m.secciones.find((x) => x.id === p.seccion);
+    const canto = s && formaSeccion(s)?.h;
+    return p && canto ? { id: p.id, tipo: "unidireccional", canto, desnivel: p.desnivel ?? 0, ...(s.forma === "T" ? { capa: s.hf } : {}), ...(p.plano ? { inclinado: true as const } : {}) } : null;
+  }) as CroquisViga["lados"];
+  if (r.lados.some((l) => l?.inclinado)) r.admitePeraltada = false;
+  return r;
+}
+
+/** Lo que la viga sale del canto de los forjados que le llegan, m: por debajo del más bajo y por encima del más alto; null sin ninguno. */
+export function vueloCanto(c: CroquisViga): { cuelga: number; sube: number } | null {
+  const l = c.lados.filter((x) => x !== null);
+  const h = c.seccion && formaSeccion(c.seccion)?.h;
+  if (!l.length || !h) return null;
+  const limpio = (v: number) => Math.max(0, Math.round(v * 1e6) / 1e6);
+  return { cuelga: limpio(Math.min(...l.map((x) => x.desnivel - x.canto)) - (c.cara - h)), sube: limpio(c.cara - Math.max(...l.map((x) => x.desnivel))) };
 }
 
 // ─── La rigidez del aligerado de un reticular ───────────────────────────────────────────────────

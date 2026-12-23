@@ -2447,6 +2447,12 @@
           },
           "additionalProperties": false
         },
+        "posicion": {
+          "enum": [
+            "descolgada",
+            "peraltada"
+          ]
+        },
         "insercion": {
           "enum": [
             "plano",
