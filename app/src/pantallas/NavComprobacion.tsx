@@ -19,6 +19,7 @@ export function NavComprobacion({
   nombres,
   clave,
   cargando,
+  sinCalcular = false,
   estado,
   elegir,
   abrirArmado,
@@ -32,6 +33,8 @@ export function NavComprobacion({
   nombres: [string, string];
   clave: string | null;
   cargando: boolean;
+  /** El modelo ha cambiado desde el último cálculo: no hay partes hasta calcular. */
+  sinCalcular?: boolean;
   estado: (p: ParteComprobada) => EstadoParte;
   elegir: (p: ParteComprobada) => void;
   abrirArmado: () => void;
@@ -94,7 +97,7 @@ export function NavComprobacion({
           );
         })}
       </div>
-      {!partes.length && !cargando && <p className="nota">No hay {nombres[1]} que comprobar.</p>}
+      {!partes.length && !cargando && <p className="nota">{sinCalcular ? "Salen al calcular: el modelo ha cambiado." : `No hay ${nombres[1]} que comprobar.`}</p>}
       {partes.length > 0 && <p className="nota">Doble clic: su armado, abajo.</p>}
     </Seccion>
   );

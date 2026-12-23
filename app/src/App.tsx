@@ -811,12 +811,13 @@ export function App() {
           <main className="flex min-h-0 flex-1">
             {proyecto.fase === "error" && !e ? (
               <PantallaError p={proyecto} />
+            ) : espacioValido === "comprobacion" ? (
+              // §8.60: sin el cálculo de esta versión no se desmonta, porque el cuadro de pilares sigue a la vista y editable
+              <ModoComprobacion espera={sinCalculo ? <EsperaCalculo p={proyecto} donde="Comprobación" onModelo={() => irA("modelo")} /> : null} />
             ) : sinCalculo && e ? (
-              <EsperaCalculo p={proyecto} donde={espacioValido === "revision" ? "Revisión" : espacioValido === "comprobacion" ? "Comprobación" : "Resultados"} onModelo={() => irA("modelo")} />
+              <EsperaCalculo p={proyecto} donde={espacioValido === "revision" ? "Revisión" : "Resultados"} onModelo={() => irA("modelo")} />
             ) : espacioValido === "resultados" ? (
               <EspacioResultados />
-            ) : espacioValido === "comprobacion" ? (
-              <ModoComprobacion />
             ) : espacioValido === "revision" ? (
               <EspacioRevision />
             ) : (

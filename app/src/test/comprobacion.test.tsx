@@ -145,7 +145,8 @@ function Montada({ reg }: { reg: Registro }) {
       }}
     >
       <div style={{ display: "flex" }}>
-        <ModoComprobacion automatico={reg.automatico} />
+        {/* Como la app: con otro modelo que el calculado, lo que se ve en su lugar */}
+        <ModoComprobacion automatico={reg.automatico} espera={JSON.stringify(p.modelo.pilares) !== JSON.stringify(inicial.modelo.pilares) ? <p data-espera>Los resultados eran de otra versión</p> : null} />
       </div>
     </ContextoVisor.Provider>
   );
@@ -525,6 +526,108 @@ describe("CO6 · DOM: Comprobación", () => {
       await waitFor(() => expect((screen.getByLabelText("Inferior, en todo el vano: barras") as HTMLInputElement).value).toBe(String(reg.proyecto.armado!.vigas![otra.viga]![otra.vano]!.inferior.n)), { timeout: 60_000 });
     }
   }, 240_000);
+});
+
+describe("§8.60 · DOM: el cuadro de pilares", () => {
+  const casilla = (clave: string) => document.querySelector<HTMLElement>(`[data-casilla="${clave}"]`)!;
+  const enCuadro = (d: DatosComprobaciones) => d.partes.map((p) => p.clave).sort();
+  const armados = (reg: Registro) => reg.proyecto.armado!.pilares!;
+  const abrir = async <R extends Registro>(reg: R): Promise<R> => {
+    fireEvent.click(within(screen.getByRole("group", { name: "Ver" })).getByRole("button", { name: "Cuadro" }));
+    await waitFor(() => expect(document.querySelector("[data-cuadro-pilares]")).not.toBeNull());
+    fireEvent.click(screen.getByRole("checkbox", { name: "Los iguales, juntos" }));
+    await waitFor(() => expect(document.querySelector("[data-casilla] .cp-estado b")!.textContent).not.toBe(""), { timeout: 60_000 });
+    return reg;
+  };
+
+  it("una casilla por tramo comprobado, con su armado y su aprovechamiento; con «los iguales, juntos», los mismos en menos columnas", async () => {
+    const r = await pedir<{ armado: Proyecto["armado"] }>({ tipo: "armar", tipos: ["pilares"] });
+    const reg = await abrir(montar(false, "Pilares", undefined, { ...inicial, armado: r.armado! }));
+    const d = await pedir<DatosComprobaciones>({ tipo: "comprobaciones", de: "pilares", armado: r.armado! });
+    const vistas = [...document.querySelectorAll<HTMLElement>("[data-casilla]")];
+    expect(vistas.map((x) => x.dataset.casilla).sort()).toEqual(enCuadro(d));
+    for (const p of d.partes) {
+      const x = casilla(p.clave);
+      expect(x.querySelector(".cp-estado b")!.textContent).toBe(fmt(p.aprovechamiento!, 2));
+      expect(x.textContent).toContain(`cØ${armados(reg)[p.pieza]![p.planta!]!.cercos.diametro}/`);
+      // Una barra dibujada por cada barra
+      expect(x.querySelectorAll(".ca-barra")).toHaveLength(barrasDe(armados(reg)[p.pieza]![p.planta!]!));
+    }
+    const columnas = () => document.querySelectorAll('[data-cuadro-pilares] [role="columnheader"]').length;
+    const sueltas = columnas();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Los iguales, juntos" }));
+    expect(columnas()).toBeLessThanOrEqual(sueltas);
+    // Se vuelve a las vistas, y el cuadro se va
+    fireEvent.click(within(screen.getByRole("group", { name: "Ver" })).getByRole("button", { name: "Vistas" }));
+    expect(document.querySelector("[data-cuadro-pilares]")).toBeNull();
+    reg.desmontar();
+  }, 120_000);
+
+  it("se eligen varios y lo escrito va a todos en un paso; copiar, pegar, igualar y quitar con el teclado", async () => {
+    const r = await pedir<{ armado: Proyecto["armado"] }>({ tipo: "armar", tipos: ["pilares"] });
+    const reg = await abrir(montar(false, "Pilares", undefined, { ...inicial, armado: r.armado! }));
+    const claves = [...document.querySelectorAll<HTMLElement>("[data-casilla]")].map((x) => x.dataset.casilla!);
+    // De la primera fila, dos pilares seguidos: con un clic y Mayús
+    const fila = [...document.querySelectorAll<HTMLElement>(".cp-fila")][0]!;
+    const [a, b, c] = [...fila.querySelectorAll<HTMLElement>("[data-casilla]")].map((x) => x.dataset.casilla!) as [string, string, string];
+    fireEvent.pointerDown(casilla(a), { button: 0 });
+    fireEvent.pointerDown(casilla(b), { button: 0, shiftKey: true });
+    expect(document.querySelector("[data-elegidos]")!.getAttribute("data-elegidos")).toBe("2");
+    const de = (cl: string) => armados(reg)[cl.split("/")[0]!]![cl.split("/")[1]!]!;
+    const antes = structuredClone(armados(reg));
+    fireEvent.change(screen.getByRole("combobox", { name: "Esquinas (4 barras): Ø" }), { target: { value: "25" } });
+    expect(reg.ediciones).toHaveLength(1);
+    for (const x of claves) expect(de(x)).toEqual(x === a || x === b ? { ...antes[x.split("/")[0]!]![x.split("/")[1]!], esquinas: 25, fijas: ["esquinas"] } : antes[x.split("/")[0]!]![x.split("/")[1]!]);
+    // Se vuelve a comprobar, y su casilla lo dice
+    const d = await pedir<DatosComprobaciones>({ tipo: "comprobaciones", de: "pilares", armado: reg.proyecto.armado! });
+    await waitFor(() => expect(casilla(a).querySelector(".cp-estado b")!.textContent).toBe(fmt(d.partes.find((p) => p.clave === a)!.aprovechamiento!, 2)), { timeout: 60_000 });
+
+    // Ctrl+C en el último elegido, Ctrl+V en otro
+    const rejilla = screen.getByRole("grid");
+    fireEvent.keyDown(rejilla, { key: "c", ctrlKey: true });
+    fireEvent.pointerDown(casilla(c), { button: 0 });
+    fireEvent.keyDown(rejilla, { key: "v", ctrlKey: true });
+    const sinFijas = (x: object) => ({ ...x, fijas: undefined });
+    expect(sinFijas(de(c))).toEqual(sinFijas(de(b)));
+
+    // Igualar toda la planta al elegido
+    fireEvent.click(within(fila).getByRole("rowheader"));
+    expect(Number(document.querySelector("[data-elegidos]")!.getAttribute("data-elegidos"))).toBe(fila.querySelectorAll("[data-casilla]").length);
+    fireEvent.click(screen.getByRole("button", { name: /^Igualar/ }));
+    for (const x of [...fila.querySelectorAll<HTMLElement>("[data-casilla]")]) expect(sinFijas(de(x.dataset.casilla!))).toEqual(sinFijas(de(c)));
+
+    // Con las flechas al tramo de abajo, y Supr lo deja sin armado
+    fireEvent.pointerDown(casilla(a), { button: 0 });
+    fireEvent.keyDown(rejilla, { key: "ArrowDown" });
+    const abajo = document.querySelector<HTMLElement>("[data-principal]")!.dataset.casilla!;
+    expect(abajo.split("/")[0]).toBe(a.split("/")[0]);
+    expect(abajo).not.toBe(a);
+    fireEvent.keyDown(rejilla, { key: "Delete" });
+    expect(armados(reg)[abajo.split("/")[0]!]?.[abajo.split("/")[1]!]).toBeUndefined();
+    await waitFor(() => expect(casilla(abajo).textContent).toContain("sin armado"));
+    reg.desmontar();
+  }, 180_000);
+
+  it("al cambiar una sección, el cuadro sigue con lo elegido y sin aprovechamientos; las vistas, no", async () => {
+    const r = await pedir<{ armado: Proyecto["armado"] }>({ tipo: "armar", tipos: ["pilares"] });
+    const reg = await abrir(montar(false, "Pilares", undefined, { ...inicial, armado: r.armado! }));
+    const cl = document.querySelector<HTMLElement>("[data-casilla]")!.dataset.casilla!;
+    fireEvent.pointerDown(casilla(cl), { button: 0 });
+    const campo = document.querySelector<HTMLSelectElement>("[data-tira-cuadro] select")!;
+    const otra = [...campo.options].map((o) => o.value).find((v) => v !== campo.value && reg.proyecto.modelo.secciones.some((x) => x.id === v))!;
+    expect(otra).toBeTruthy();
+    const pedidos = reg.pedidos.length;
+    fireEvent.change(campo, { target: { value: otra } });
+    expect(document.querySelector("[data-espera]")).toBeNull();
+    expect(document.querySelector<HTMLElement>("[data-principal]")!.dataset.casilla).toBe(cl);
+    expect(casilla(cl).querySelector(".cp-estado b")?.textContent ?? "").toBe("");
+    expect(screen.getByText(/los aprovechamientos salen al calcular/)).toBeTruthy();
+    // Nada se pide al worker con el modelo de antes
+    expect(reg.pedidos).toHaveLength(pedidos);
+    fireEvent.click(within(screen.getByRole("group", { name: "Ver" })).getByRole("button", { name: "Vistas" }));
+    expect(document.querySelector("[data-espera]")).not.toBeNull();
+    reg.desmontar();
+  }, 120_000);
 });
 
 describe("CO5 · DOM: las zapatas en Comprobación", () => {

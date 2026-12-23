@@ -677,7 +677,7 @@ De la puerta de uso de CO6 (el usuario, con la vivienda): el armado sólo se le�
 - **CO6-6:** dibujados, los refuerzos de las losas enseñan lo que el texto escondía: la propuesta deja refuerzos de 0,16 a 0,40 m de largo (una estación suelta que no cumple) y zonas que se pisan. Es de proponer (CO3-h, AB-5: agrupar e igualar las zonas), no del dibujo.
 - **CO6-7:** `dibujoArmado.ts` repite la cuenta de `direccionEje1` del compilador en vez de importarla: lo carga el hilo principal de la app, que no lleva el compilador.
 
-**Por decidir por el usuario:** CO6-e, si la planta abre con el armado (como queda) o con el aprovechamiento; CO6-f, qué más quiere a la vista (lo que no está: el armado en el 3D y en el alzado, el cuadro de pilares y los planos, A6; mover o estirar la zona de un refuerzo con el ratón y añadir uno a mano, hechos en §8.12).
+**Por decidir por el usuario:** CO6-e, si la planta abre con el armado (como queda) o con el aprovechamiento; CO6-f, qué más quiere a la vista (lo que no está: el armado en el 3D y en el alzado, el cuadro de pilares, hecho en §8.60, y los planos, A6; mover o estirar la zona de un refuerzo con el ratón y añadir uno a mano, hechos en §8.12).
 
 ### 8.12 CO6, los refuerzos de las losas: despiece, cotas y edición con el ratón (2026-11-22)
 
@@ -824,7 +824,7 @@ De la primera prueba de uso de Resultados · Comprobación por el usuario (con l
 
 - **La losa de cimentación sin refuerzos y con la base «grande».** No es que el programa intente cubrirlo todo con la base: la base es la cuantía mínima del módulo (CE A19 §9.2.1.1, ec. 9.1: As,mín = W/(0,8·h)·fctm,fl/fyd) donde la cara tracciona, que en una losa de 60 cm de HA-30 son 833 mm²/m por cara y dirección: Ø12/125. Con ella todo cumple al 0,56 y no hace falta ningún refuerzo. Lo que suele hacerse (la nota de §9.2.1.1(1): 1,2 veces lo que pide el ELU, con la mínima geométrica por debajo) daría una base menor con refuerzos, pero es cambiar una regla de la norma en el adaptador: **lo decide el usuario** (CO3-k). **Decidido y hecho el mismo día, como opción de la obra: §8.15.**
 - **Las vigas ya se comprueban en tres zonas** (los cuartos de la luz junto a los apoyos y el centro, CO2-a), con `superiorInicio`, `superiorFin`, `cercosInicio` y `cercosFin`. Lo que pasa es que la propuesta no abre los cercos del centro como ahora en los pilares: por hacer (CO2-i).
-- El cuadro de pilares, el armado en el 3D y los planos.
+- El cuadro de pilares (hecho en §8.60), el armado en el 3D y los planos.
 
 **Decisiones, de Claude, confirmadas por el usuario el 2026-12-22 (`decisiones-por-confirmar.md`).**
 
@@ -2077,3 +2077,18 @@ Pedido por el usuario: cambiar la sección desde Comprobación y ver al momento 
 **En acero y madera ya no se habla de armado:** la pestaña es «Pórtico» o «Sección», las piezas del pórtico se dibujan como lo que son, y sin nada que armar desaparece el selector «Armado | Aprovechamiento». El pórtico con sus esfuerzos sale también en Resultados · Vigas, con cualquier material.
 
 **Las zapatas se eligen en el 3D** pinchándolas; antes sólo valía el pilar.
+
+### 8.60 El cuadro de pilares, y editar desde él (2026-12-23)
+
+Pedido por el usuario: lo que quedaba de la lista de mejoras visuales (CO6-f). Los pilares en columnas y los tramos de planta a planta en filas, para revisarlos de un vistazo y armarlos sin ir uno a uno. El cálculo, las comprobaciones y lo que se propone no cambian.
+
+- **Dónde:** Comprobación · Pilares, «Ver: Vistas | Cuadro». Ocupa el sitio de las vistas; la tabla, el banco de armado y Propiedades siguen al tramo elegido.
+- **Cada casilla:** la sección con sus barras y su cerco (los perfiles de acero, con su forma), todas a la misma escala y con el canto h en horizontal, como en la planta; el armado, los cercos de los extremos si son otros, el solape con el tramo de encima, el aprovechamiento con su color y el candado si hay algo fijado. Un triángulo marca el cambio de sección respecto al tramo de debajo.
+- **«Los iguales, juntos»** (por defecto): los pilares con las mismas secciones y el mismo armado en toda su altura van en una columna, y lo que se cambia en ella va a todos.
+- **Elegir:** un clic, arrastrando, con Mayús o con Ctrl; por su cabecera, el pilar o la planta entera; con las flechas.
+- **Editar:** la tira de arriba (sección, esquinas, caras, cercos, los del pie y los de la cabeza) escribe en todos los elegidos, en un paso de deshacer. Donde no coinciden dice «varios» y sólo cambia lo que se toca. Lo escrito queda fijado (§8.55). Además, Igualar al último elegido, Copiar y Pegar (Ctrl+C y Ctrl+V), Proponer, Soltar y Quitar (Supr).
+- **Cambiar la sección cambia el modelo:** el cuadro sigue a la vista y se puede seguir editando; los aprovechamientos salen al calcular, con «Calcular» al lado. Para eso Comprobación ya no se desmonta sin el cálculo de la versión de ahora (`espera`); sus vistas, sí, como antes.
+- **Dónde está:** `src/comprobaciones/cuadroPilares.ts` (qué va en cada casilla; puro, y vale para los planos, `planos.md`), `src/editor/cuadroPilares.ts` (lo que cambia cada edición) y `app/src/pantallas/CuadroPilares.tsx`. Sólo se pintan las columnas que se ven.
+- **Validación:** `src/editor/cuadroPilares.test.ts`, `app/src/test/comprobacion.test.tsx` y, a mano en la app, la vivienda, el edificio de 7 plantas (80 pilares en 24 columnas) y un edificio real de 144 pilares de hormigón y de acero (102 columnas); también en oscuro y a 1366 × 768. Pasan los bancos de Chrome de Comprobación (co6) y del armazón (i1).
+
+**No hecho:** el largo de las barras, las esperas y el desarrollo del cerco (van con el plano, PL4), e imprimirlo.

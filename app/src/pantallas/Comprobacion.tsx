@@ -32,6 +32,7 @@ import { reticulaLosa } from "../../../src/compilador/abacos.ts";
 import { conRefuerzos, textoBarrasForjado } from "../../../src/comprobaciones/armado.ts";
 import type { ArmadoForjado, ArmadoVanoViga, CercosForjado, DatosArmado, RefuerzoForjado } from "../../../src/comprobaciones/armado.ts";
 import { armadoParcial, elementoDeId, fijar, gruposArmado, gruposFijos, idElemento, leerArmado, ponerArmado, ponerEnVanos, sinElemento, soltarTodo, type DestinoVano } from "../../../src/editor/armadoBarras.ts";
+import type { Operacion } from "../../../src/editor/operaciones.ts";
 import { conElemento, conZona } from "../../../src/editor/refuerzosPlanta.ts";
 import type { CaraDibujada } from "../../../src/visor/armadoPlanta.ts";
 import { COLOR_APROVECHAMIENTO, obraZapatasDeObra, type DatosArmar, type DatosEsfuerzosArmado, type FichaComprobacion, type FilaModulo, type ObraZapatas, type ParteComprobada, type TipoComprobacion } from "../../../src/visor/comprobaciones.ts";
@@ -40,6 +41,7 @@ import type { TipoElegible } from "../../../src/visor/protocolo.ts";
 import { ALTO_DOCK_MINIMIZADO, altoMedioDock, Chip, Disposicion, Herramienta, Segmentado, Separador } from "../armazon/Disposicion.tsx";
 import { Situacion } from "../armazon/Situacion.tsx";
 import { corta, NavComprobacion } from "./NavComprobacion.tsx";
+import { CuadroPilares } from "./CuadroPilares.tsx";
 import { cuentasEstado, estadoDe, textoCuentas } from "./estadoParte.ts";
 import { Barras, BarraEstados, Cifras, ComoSeLee } from "./DibujosResultado.tsx";
 import { Plegado } from "../componentes/Plegado.tsx";
@@ -177,6 +179,21 @@ const DIBUJOS: { id: Dibujo; nombre: string; title: string }[] = [
   { id: "armado", nombre: "Armado", title: "La planta con el armado dibujado: los refuerzos y los cercos de las losas, las barras de los pilares, el armado de cada vano y los perímetros de punzonamiento; en los muros, también en el alzado y en el 3D, los cercos de borde y las horquillas" },
   { id: "aprovechamiento", nombre: "Aprovechamiento", title: "La planta con cada pieza del color de su aprovechamiento, sin el armado" },
 ];
+/** §8.60: los pilares, en las vistas o en su cuadro. */
+type VerPilares = "vistas" | "cuadro";
+const VER_PILARES: { id: VerPilares; nombre: string; title: string }[] = [
+  { id: "vistas", nombre: "Vistas", title: "La planta, el alzado y el 3D" },
+  { id: "cuadro", nombre: "Cuadro", title: "El cuadro de pilares: cada pilar en una columna y cada planta en una fila, con su sección armada. Se edita desde él, un tramo o varios a la vez" },
+];
+/** Se vuelve a entrar en los pilares como se dejaron. */
+const CLAVE_VER_PILARES = "concreta-fem:ver-pilares";
+const leerVerPilares = (): VerPilares => {
+  try {
+    return localStorage.getItem(CLAVE_VER_PILARES) === "cuadro" ? "cuadro" : "vistas";
+  } catch {
+    return "vistas";
+  }
+};
 const RETICULA: { id: "si" | "no"; nombre: string; title: string }[] = [
   { id: "si", nombre: "Sí", title: "En un reticular, sus casetones de fondo, en la planta y en el 3D sólido o translúcido: los nervios van entre ellos" },
   { id: "no", nombre: "No", title: "Sin los casetones, en la planta y en el 3D: sólo el armado" },
@@ -1068,7 +1085,15 @@ export function cuentaCimentacion(partes: readonly { clave: string; origen: stri
   return [zapatas || !vigas ? plural(zapatas, "zapata") : "", vigas ? plural(vigas, "viga") : ""].filter(Boolean).join(" y ");
 }
 
-export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer solo lo que no tiene armado (por defecto, sí). */ automatico?: boolean }) {
+export function ModoComprobacion({
+  automatico = true,
+  espera = null,
+}: {
+  /** §8.14: proponer solo lo que no tiene armado (por defecto, sí). */
+  automatico?: boolean;
+  /** Sin el cálculo de esta versión del modelo, lo que se ve en su lugar. El cuadro de pilares (§8.60) sigue: sólo le faltan los aprovechamientos. */
+  espera?: ReactNode;
+}) {
   const { proyecto, setElegidos, elegidos, planta, setPlanta } = useVisor();
   const pan = usePaneles("comprobacion", {
     props: true,
@@ -1105,6 +1130,8 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
   const [clave, setClave] = useState<string | null>(null);
   const [peores, setPeores] = useState(false);
   const [dibujo, setDibujo] = useState<Dibujo>("armado");
+  const [verPilares, setVerPilares] = useState<VerPilares>(leerVerPilares);
+  const enCuadro = modo === "pilares" && verPilares === "cuadro";
   // «Armado | Aprovechamiento» sólo donde cambia algo: la planta; en las losas, también el 3D; en los muros, las tres
   const vistas = useVistas();
   const [cara, setCara] = useState<CaraDibujada>("todas");
@@ -1142,7 +1169,13 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
   // El armado con el que se comprueba y se dibuja: con una propuesta en marcha, lo propuesto hasta ahora
   const vigente = enCurso?.armado ?? entero;
   const armado = useMemo(() => armadoDe(tipo, vigente), [tipo, vigente?.pilares, vigente?.vigas, vigente?.forjados, vigente?.punzonamiento, vigente?.placas, vigente?.zapatas, vigente?.vigasCimentacion, vigente?.zapatasCombinadas, vigente?.muros, vigente?.zapatasCorridas, vigente?.acero, vigente?.madera, vigente?.incendio]); // eslint-disable-line react-hooks/exhaustive-deps -- sólo los bloques del tipo
-  const activo = !proyecto.desactualizado;
+  const activo = !proyecto.desactualizado && !espera;
+  useEffect(() => {
+    if (activo) return void window.setTimeout(() => (recalculando.si = false), 0);
+    // Lo que dijo «Proponer» era del modelo de antes
+    setPropuesta(null);
+    setAvisoPieza(null);
+  }, [activo]);
   /** El tipo que se mira se está proponiendo y aún no ha acabado: su tabla y su planta esperan (no se comprueba con el armado de antes). */
   const proponiendose = !!enCurso && enCurso.tipos.includes(tipo) && !enCurso.hechos.includes(tipo);
   // Los datos de armado de la obra (acero, recubrimiento, la mínima reducida…), como el armado: en cada pedido
@@ -1531,7 +1564,22 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
         ))}
       </div>
       <Separador />
-      {modo && conDibujo && <Segmentado etiqueta="Dibujo" opciones={DIBUJOS} valor={dibujo} onCambio={setDibujo} />}
+      {modo === "pilares" && (
+        <Segmentado
+          etiqueta="Ver"
+          opciones={VER_PILARES}
+          valor={verPilares}
+          onCambio={(v) => {
+            setVerPilares(v);
+            try {
+              localStorage.setItem(CLAVE_VER_PILARES, v);
+            } catch {
+              // Sin localStorage, vale mientras no se salga
+            }
+          }}
+        />
+      )}
+      {modo && conDibujo && !enCuadro && <Segmentado etiqueta="Dibujo" opciones={DIBUJOS} valor={dibujo} onCambio={setDibujo} />}
       {tipo === "losas" && dibujo === "armado" && <Segmentado etiqueta="Se ve" opciones={CARAS} valor={cara} onCambio={setCara} />}
       {tipo === "losas" && dibujo === "armado" && <Segmentado etiqueta="Base" opciones={BASE} valor={base ? "si" : "no"} onCambio={(v) => setBase(v === "si")} />}
       {tipo === "losas" && dibujo === "armado" && hayReticular && <Segmentado etiqueta="Retícula" opciones={RETICULA} valor={reticula ? "si" : "no"} onCambio={(v) => setReticula(v === "si")} />}
@@ -1553,8 +1601,12 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
           )}
         </div>
       )}
-      <Separador />
-      <BarraVistas />
+      {!enCuadro && (
+        <>
+          <Separador />
+          <BarraVistas />
+        </>
+      )}
     </>
   );
 
@@ -1953,6 +2005,47 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
       </>
     );
 
+  // §8.60: el cuadro de pilares, en el sitio de las vistas
+  const escribirCuadro = (o: Operacion, etiqueta: string): string | null => {
+    if (!ed) return "El proyecto no se puede editar.";
+    setPropuesta(null);
+    const x = ed.editar(o, etiqueta);
+    return x.ok ? null : x.errores.map((y) => textoApp(y.mensaje)).join(" ");
+  };
+  /** Lo que ha hecho «Proponer» desde el cuadro, en una línea (lo que propone el programa al entrar está encima de la tabla). */
+  const notaCuadro = (() => {
+    if (!propuesta || propuesta.solo) return null;
+    if (propuesta.error || propuesta.aviso) return propuesta.error ?? propuesta.aviso ?? null;
+    const x = propuesta.datos!.resumen.pilares;
+    if (!x) return null;
+    const sin = propuesta.datos!.sinPropuesta;
+    return `Propuesto el armado de ${x.propuestas} de ${plural(x.partes, "tramo")}. ${sin.length ? `Sin propuesta: ${sin.slice(0, 3).map((y) => `${y.clave.replace("/", " · ")}, ${textoApp(y.motivo)}`).join("; ")}${sin.length > 3 ? ` y ${sin.length - 3} más` : ""}. ` : ""}Se deshace con Ctrl+Z.`;
+  })();
+  const cuadro = enCuadro && modeloVivo && (
+    <CuadroPilares
+      modelo={modeloVivo}
+      armado={vigente}
+      delProyecto={entero}
+      datos={datosObra}
+      partes={activo && !proponiendose ? (d?.partes ?? null) : null}
+      desactualizado={!activo}
+      calcular={activo || proyecto.fase === "calculando" || !proyecto.estado?.compila ? null : proyecto.calcular}
+      cargando={r.cargando || proponiendose}
+      clave={clave}
+      nota={notaCuadro}
+      onElegir={(c) => {
+        const p = d?.partes.find((x) => x.clave === c);
+        if (p) elegir(p);
+        else setClave(c);
+      }}
+      onArmado={() => pan.abrirPestana("armado")}
+      escribirArmado={(a, etiqueta) => escribirCuadro({ op: "armado", armado: a }, etiqueta)}
+      escribirModelo={escribirCuadro}
+      proponer={(ids) => void proponer(["pilares"], { ids }, `Armado propuesto: ${ids.length > 4 ? plural(ids.length, "pilar", "pilares") : ids.join(", ")}`)}
+      bloqueado={!ed || !!enCurso || ocupado}
+    />
+  );
+
   const dialogoSustituir = sustituir !== null && (
     <Dialogo
       titulo="Sustituir el armado"
@@ -1993,6 +2086,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
     </Dialogo>
   );
 
+  if (espera && !cuadro) return espera;
   return (
     <>
       {dialogoSustituir}
@@ -2001,7 +2095,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
         etiquetaHerramientas="Herramientas de Comprobación"
         herramientas={herramientas}
         vista={
-          <ZonaVistas
+          cuadro || <ZonaVistas
             fuentes={!modo ? {
               // Sin pestaña, el modelo: se elige cualquier pieza que se comprueba (VC1: en los tres tipos de vista)
               elegibles: ELEGIBLES_TODO,
@@ -2061,6 +2155,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
                 nombres={PARTE[tipo]}
                 clave={clave}
                 cargando={r.cargando || proponiendose}
+                sinCalcular={!activo}
                 estado={estadoDe}
                 elegir={elegir}
                 abrirArmado={() => pan.abrirPestana("armado")}
