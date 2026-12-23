@@ -1587,7 +1587,7 @@
   - **El incendio** (`src/comprobaciones/incendio/`), opcional: la R de la obra, por planta y por zona dibujada (`obra.incendio`, herramienta «Zona de incendio»), y por pieza (`armado.incendio`). Va aparte del «cumple», en su columna. **Sólo se calcula en la madera;** en hormigón y acero vale un sistema ensayado, y si no, «sin comprobar».
   - **Validación:** 522 de 595 barras de las cubiertas calculadas, igual (≤ 0,6 puntos); de las otras, en 62 manda el sismo del listado, que ahí no va, y 11 no están explicadas. Además, los módulos de Concreta en un plano, un oráculo en Python y una referencia congelada.
   - **Corregido de paso:** los β y arriostramientos escritos del acero (`armado.acero`) no llegaban a Comprobación.
-  - **No hace:** la tabla G.1 no se aplica sola (MD3), ni las uniones, la compresión perpendicular o la vibración. **Por confirmar por el usuario:** MD-b, MD-e, MD-h, MD-j, MD-l, MD1-a…MD1-d, IN-e, IN-f, IN-g e IN1-a.
+  - **No hace:** la tabla G.1 (hecha en MD3), ni las uniones, la compresión perpendicular o la vibración. **Por confirmar por el usuario:** MD-b, MD-e, MD-h, MD-j, MD-l, MD1-a…MD1-d, IN-e, IN-f, IN-g e IN1-a.
 - **2026-12-23: MD2 hecho, las viguetas de madera** (`madera.md` §7). Se comprueban todas las de cada forjado, también a incendio, y se da un resultado por paño con la peor de cada comprobación. El cálculo no cambia.
   - `src/comprobaciones/viguetas.ts`; `viguetas` en `fem comprobar` (`--tipo viguetas`), una fila de la pestaña Vigas en la app, la planta y el 3D por su clase, y el informe.
   - Los datos, en `armado.madera.<paño>` (con `cargaCompartida`, ksys = 1,1) y `armado.incendio.<paño>`; el revestimiento de todas, en `obra.incendio.proteccion.viguetas`.
@@ -1606,8 +1606,14 @@
   - **Validación:** la tabla releída de la norma, cuentas a mano y la referencia congelada `congelado-in3.json`.
   - **IN3-a…IN3-e, confirmadas por el usuario el mismo día.** **No hace:** el método general, las uniones ni las viguetas de acero. Los bancos de Chrome no se han pasado.
   - **Cambiar el incendio o la clase de servicio de la obra ya no pide recalcular** (`obraDelWorker`, `useProyecto.ts`). De paso, en Datos de la obra se perdían los sectores de incendio y el recubrimiento contra el terreno (D3) si eran lo último que se cambiaba: `datosObraSolo.test.tsx` cambia cada campo él solo.
+- **2026-12-23: MD3 hecho, las cubiertas de barras** (`madera.md` §8). Par y nudillo, pendolón y correas, en madera y en acero. Sin ellas, los mismos bits.
+  - **El modelo:** `dz` en los extremos de una barra; la que acaba en otra la parte; `descansa` para la que pasa por encima de otras. Dos que sólo se cruzan no se tocan. **Una pieza horizontal entre pilares es una viga**, y se avisa si se dibuja como barra.
+  - **Motor y compilador:** la restricción `articulacion`, `nudosBarras.ts`, y `girosLibres.ts`, que fija los giros que nadie sujeta en una cubierta articulada (sin efecto en los resultados). Los mecanismos de verdad siguen siendo un error.
+  - **Las comprobaciones:** la longitud de pandeo de cada barra sale de las piezas que le llegan, con la tabla G.1 del par con nudillo, y las barras llevan flecha. En la app se eligen y se pintan en Comprobación.
+  - **Validación:** OpenSeesPy, las cinco cubiertas calculadas frente a su modelo analítico y una referencia congelada nueva.
+  - **Por confirmar por el usuario:** MD3-a…MD3-i. **No hace:** repartir las cargas por m² entre barras, el viento de la cubierta ni las uniones. Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
-  - **lo siguiente de la madera y el incendio:** MD3 (las cubiertas de barras);
+  - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);
   - **pendiente (el usuario, 2026-12-23): repartir la propuesta de armado entre varios workers,** sólo en sobremesa (`optimizacion.md` §4). Antes de hacerlo, medir lo que gana y la memoria en el edificio de 7 plantas;
   - **decidido el 2026-10-14:** se acepta el coste de F3 (la esquina fina se queda) y se aparca la rigidez de F2-9 hasta volver a tocar el mallador (`fase-f2.md` §4);
   - **hecha el 2026-10-19:** la fase HR (C2-d a todos los pilares, F2-9), con su oráculo externo y la regresión de precisión local (`fase-hr.md`);

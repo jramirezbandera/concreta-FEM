@@ -619,7 +619,7 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
           <Herramienta icono={IcPilar} nombre="Pilar" activa={foto.herramienta === "pilar"} onClick={() => elegirHerramienta("pilar")} title="Dibujar pilares: un clic en su punto fijo, o una ventana para uno en cada cruce de ejes. Esc vuelve a Elegir" />
           <Herramienta icono={IcMuro} nombre="Muro" activa={foto.herramienta === "muro"} onClick={() => elegirHerramienta("muro")} title="Dibujar muros: clic a clic; doble clic o Intro termina, un clic en el primero lo cierra. Esc vuelve a Elegir" />
           <Herramienta icono={IcViga} nombre="Viga" activa={foto.herramienta === "viga"} onClick={() => elegirHerramienta("viga")} title="Dibujar vigas: clic a clic, doble clic o Intro termina. Esc vuelve a Elegir" />
-          <Herramienta icono={IcBarra} nombre="Barra" activa={foto.herramienta === "barraNiveles"} onClick={() => elegirHerramienta("barraNiveles")} title="Barra entre dos plantas (diagonal, tornapunta): dos clics, mejor en un alzado. Esc vuelve a Elegir" />
+          <Herramienta icono={IcBarra} nombre="Barra" activa={foto.herramienta === "barraNiveles"} onClick={() => elegirHerramienta("barraNiveles")} title="Barra: pares, nudillos, correas, diagonales; dos clics, a cualquier altura, mejor en un alzado. Esc vuelve a Elegir" />
           <Herramienta
             icono={IcUniones}
             nombre="Uniones"

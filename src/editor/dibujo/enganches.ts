@@ -33,8 +33,11 @@
  *
  * Puro: sin IO, sin React ni DOM.
  */
+import { puntosBarra } from "../../compilador/barras.ts";
+import { cotasPlantas } from "../../compilador/cotas.ts";
 import { direccionEjes, ejesDe } from "../../compilador/ejes.ts";
-import type { ModeloFisico, Vec2 } from "../../compilador/fisico.ts";
+import type { Barra, ModeloFisico, Vec2 } from "../../compilador/fisico.ts";
+import type { Vec3 } from "../../motor/modelo.ts";
 import { conPuntoFijo } from "../../compilador/puntoFijo.ts";
 import { ejesVistos, RADIO_BURBUJA } from "../../agente/render/ejes.ts";
 import { anchoViga, ejeSeccion, huellaMuro, huellaSeccion, huellasVigasPlanta, PlantaFisica } from "../../agente/render/modelo.ts";
@@ -75,10 +78,21 @@ export const RADIO_ENGANCHE = 10;
 
 export type TipoObjeto = "pilar" | "viga" | "muro" | "apoyoLineal" | "losa" | "pano" | "eje";
 
-/** BN3: el punto del modelo de un rasgo de un alzado: la planta de su nivel y su (x, y). */
+/** BN3: el punto del modelo de un rasgo de un alzado: la planta de su nivel y su (x, y); `dz` (MD3), su altura sobre ella (sólo en `Enganche.barra`). */
 export interface PuntoModelo {
   planta: string;
   p: Vec2;
+  dz?: number;
+}
+
+/**
+ * MD3: lo que engancha la herramienta Barra de las barras que ya hay: sus extremos, sus medios y cualquier
+ * punto de ellas, a su altura. Aparte de lo demás: las otras herramientas no lo ven.
+ */
+export interface RasgosBarras {
+  puntos: { p: Vec2; tipo: TipoEnganche; objeto: string; barra: PuntoModelo }[];
+  rectas: { a: Vec2; b: Vec2; objeto: string; A: readonly [number, number, number]; B: readonly [number, number, number] }[];
+  niveles: readonly { planta: string; z: number }[];
 }
 
 export interface PuntoRasgo {
@@ -142,6 +156,8 @@ export interface IndiceEnganches {
   plantilla?: IndicePlantilla | null;
   /** BN3: el índice es de un alzado, en (u, z). */
   alzado?: DatosAlzado;
+  /** MD3: las barras, para la herramienta Barra. */
+  barras?: RasgosBarras;
 }
 
 // ─── Geometría ──────────────────────────────────────────────────────────────────────────────────
@@ -353,10 +369,54 @@ export function indiceEnganches(m: ModeloFisico, planta: string): IndiceEnganche
   // Puntos medios, después de todo lo demás (su nivel los ordena igual)
   for (const r of rectas) punto([(r.a[0] + r.b[0]) / 2, (r.a[1] + r.b[1]) / 2], "medio", r.objeto, r.secundaria ? { secundario: true } : {});
 
-  return { planta, puntos, rectas, caras, circulos, crucesEjes, direccion: direccionOrto(m, planta), siluetas: [...siluetas, ...siluetasEjes, ...siluetasLosas] };
+  // MD3: las barras que se ven en la planta (las de sus extremos), con su altura
+  const cotas = cotasPlantas(m.plantas ?? []);
+  const niveles = (m.plantas ?? []).flatMap((p, i) => (typeof cotas[i] === "number" ? [{ planta: p.id, z: cotas[i]! }] : []));
+  const barras = m.barras?.length ? rasgosBarras(m, niveles, (b) => b.inicio.planta === planta || b.fin.planta === planta, (P) => [P[0], P[1]]) : undefined;
+
+  return { ...(barras ? { barras } : {}), planta, puntos, rectas, caras, circulos, crucesEjes, direccion: direccionOrto(m, planta), siluetas: [...siluetas, ...siluetasEjes, ...siluetasLosas] };
 }
 
 // ─── Enganchar ──────────────────────────────────────────────────────────────────────────────────
+
+/** La planta y la altura sobre ella de un punto a la cota z: la planta en la que cae o, si no, la de debajo (la más baja, si queda bajo todas). */
+export function nivelDe(niveles: RasgosBarras["niveles"], p: Vec2, z: number): PuntoModelo | null {
+  let de: { planta: string; z: number } | null = null;
+  let baja: { planta: string; z: number } | null = null;
+  for (const n of niveles) {
+    if (Math.abs(n.z - z) <= 1e-6) return { planta: n.planta, p };
+    if (n.z < z && (!de || n.z > de.z)) de = n;
+    if (!baja || n.z < baja.z) baja = n;
+  }
+  const n = de ?? baja;
+  return n ? { planta: n.planta, p, dz: redondeo9(z - n.z) } : null;
+}
+
+/** El punto del modelo del parámetro t de una barra. */
+function enBarra(r: RasgosBarras["rectas"][number], t: number, niveles: RasgosBarras["niveles"]): PuntoModelo | null {
+  const c = (i: 0 | 1 | 2) => (t <= 0 || r.A[i] === r.B[i] ? r.A[i] : t >= 1 ? r.B[i] : redondeo9(r.A[i] + t * (r.B[i] - r.A[i])));
+  return nivelDe(niveles, [c(0), c(1)], c(2));
+}
+
+/** Los rasgos de unas barras, con `en` (su punto en la vista: (x, y) o (u, z)). */
+export function rasgosBarras(m: ModeloFisico, niveles: RasgosBarras["niveles"], quiere: (b: Barra, A: Vec3, B: Vec3) => boolean, en: (P: Vec3) => Vec2): RasgosBarras {
+  const r: RasgosBarras = { puntos: [], rectas: [], niveles };
+  for (const b of m.barras ?? []) {
+    const AB = puntosBarra(m.plantas, b);
+    if (!AB || !quiere(b, AB[0], AB[1])) continue;
+    const q = { a: en(AB[0]), b: en(AB[1]), objeto: b.id, A: AB[0], B: AB[1] };
+    const poner = (t: number, tipo: TipoEnganche) => {
+      const barra = enBarra(q, t, niveles);
+      if (barra) r.puntos.push({ p: [q.a[0] + t * (q.b[0] - q.a[0]), q.a[1] + t * (q.b[1] - q.a[1])], tipo, objeto: b.id, barra });
+    };
+    poner(0, "extremo");
+    poner(1, "extremo");
+    if (q.a[0] === q.b[0] && q.a[1] === q.b[1]) continue; // un poste en planta
+    poner(0.5, "medio");
+    r.rectas.push(q);
+  }
+  return r;
+}
 
 export interface Enganche {
   p: Vec2;
@@ -367,6 +427,8 @@ export interface Enganche {
   plantilla?: string;
   /** BN3: en un alzado, el punto del modelo. */
   modelo?: PuntoModelo;
+  /** MD3: el punto de otra barra, a su altura (sólo con la herramienta Barra). */
+  barra?: PuntoModelo;
   /** M-22: lo que dice la barra de estado, si no es «tipo (objeto)». */
   rotulo?: string;
 }
@@ -406,6 +468,8 @@ export interface OpcionesEnganche {
    * Lo enganchado sigue exacto; sin esto, un clic libre guardaba x = 5,130294802570366.
    */
   paso?: number;
+  /** MD3: enganchar también a las barras (la herramienta Barra). */
+  barras?: boolean;
 }
 
 /** PASO_LIBRE: el redondeo por defecto de un punto sin enganche, m. */
@@ -424,7 +488,7 @@ export function enganchar(ix: IndiceEnganches, q: Vec2, radio: number, o: Opcion
   const conModelo = !o.fuentes || o.fuentes.has("modelo");
   let mejor: (Enganche & { d: number; n: number; pl: number; sec: boolean; enRecta?: { m: NonNullable<Recta["modelo"]>; t: number } }) | null = null;
   /** `pl`: la plantilla del rasgo, o −1 si es del modelo. BN3: `modelo`, el punto del modelo de un rasgo de alzado; `enRecta`, el de un punto de una recta. */
-  const proponer = (p: Vec2, tipo: TipoEnganche, objeto: string, pl = -1, modelo?: PuntoModelo, enRecta?: { m: NonNullable<Recta["modelo"]>; t: number }, extra: Pick<PuntoRasgo, "rotulo" | "secundario"> = {}) => {
+  const proponer = (p: Vec2, tipo: TipoEnganche, objeto: string, pl = -1, modelo?: PuntoModelo, enRecta?: { m: NonNullable<Recta["modelo"]>; t: number }, extra: Pick<PuntoRasgo, "rotulo" | "secundario"> & { barra?: PuntoModelo } = {}) => {
     if (!activo(tipo)) return;
     const d = dist(p, q);
     if (d > radio) return;
@@ -432,8 +496,8 @@ export function enganchar(ix: IndiceEnganches, q: Vec2, radio: number, o: Opcion
     const sec = !!extra.secundario;
     // A igual nivel, el modelo gana a la plantilla; en el modelo, una pieza a un lado de losa (M-22:
     // el punto medio de una viga a radio gana al del borde de la losa); si no, el más cercano
-    const gana = !mejor || n < mejor.n || (n === mejor.n && (pl < 0 !== mejor.pl < 0 ? pl < 0 : sec !== mejor.sec ? !sec : d < mejor.d));
-    if (gana) mejor = { p, tipo, objeto, d, n, pl, sec, ...(modelo ? { modelo } : {}), ...(enRecta ? { enRecta } : {}), ...(extra.rotulo ? { rotulo: extra.rotulo } : {}) };
+    const gana = !mejor || n < mejor.n || (n === mejor.n && (pl < 0 !== mejor.pl < 0 ? pl < 0 : !!extra.barra !== !!mejor.barra ? !!extra.barra : sec !== mejor.sec ? !sec : d < mejor.d));
+    if (gana) mejor = { p, tipo, objeto, d, n, pl, sec, ...(modelo ? { modelo } : {}), ...(enRecta ? { enRecta } : {}), ...(extra.barra ? { barra: extra.barra } : {}), ...(extra.rotulo ? { rotulo: extra.rotulo } : {}) };
   };
   /** Un punto de la recta r (su proyección): con el punto del modelo, si es de un alzado. */
   const enR = (r: Recta, k: { p: Vec2; t: number }, tipo: TipoEnganche) => proponer(k.p, tipo, r.objeto, -1, undefined, r.modelo ? { m: r.modelo, t: k.t } : undefined);
@@ -481,6 +545,33 @@ export function enganchar(ix: IndiceEnganches, q: Vec2, radio: number, o: Opcion
     }
   }
   const u = o.ultimo;
+  // MD3: las barras que ya hay, a su altura: con el mismo nivel ganan a la planta (apoyar en un par, y no debajo de él)
+  if (conModelo && o.barras && ix.barras) {
+    const { puntos, rectas, niveles } = ix.barras;
+    const poner = (p: Vec2, tipo: TipoEnganche, objeto: string, barra: PuntoModelo | null, rotulo?: string) => {
+      if (barra) proponer(p, tipo, objeto, -1, undefined, undefined, { barra, ...(rotulo ? { rotulo } : {}) });
+    };
+    for (const x of puntos) poner(x.p, x.tipo, x.objeto, x.barra);
+    for (const r of rectas) {
+      if (distSegmento(q, r.a, r.b) > 2 * radio) continue;
+      // Su cruce con lo demás de la planta (un eje) y, desde el primer punto, en horizontal y en vertical
+      const enR2 = (c: Vec2 | null, tipo: TipoEnganche, rotulo?: string) => {
+        if (!c || dist(c, q) > radio) return;
+        const l2 = (r.b[0] - r.a[0]) ** 2 + (r.b[1] - r.a[1]) ** 2;
+        poner(c, tipo, r.objeto, enBarra(r, ((c[0] - r.a[0]) * (r.b[0] - r.a[0]) + (c[1] - r.a[1]) * (r.b[1] - r.a[1])) / l2, niveles), rotulo);
+      };
+      if (puede("cruce")) {
+        for (const x of ix.rectas) if (distSegmento(q, x.a, x.b) <= radio) enR2(cruce(r.a, r.b, x.a, x.b), "cruce", `Cruce ${r.objeto} · ${x.objeto}`);
+        if (u) {
+          const L = dist(u, q) + 2 * radio;
+          enR2(cruce(r.a, r.b, [u[0] - L, u[1]], [u[0] + L, u[1]]), "cruce", `${r.objeto}, en horizontal desde el primero`);
+          enR2(cruce(r.a, r.b, [u[0], u[1] - L], [u[0], u[1] + L]), "cruce", `${r.objeto}, en vertical desde el primero`);
+        }
+      }
+      if (u && puede("perpendicular")) enR2(proyectar(u, r.a, r.b).p, "perpendicular");
+      if (puede("cercano")) enR2(proyectar(q, r.a, r.b).p, "cercano");
+    }
+  }
   if (conModelo && u && puede("perpendicular"))
     for (const r of ix.rectas) {
       const k = proyectar(u, r.a, r.b);
@@ -505,7 +596,7 @@ export function enganchar(ix: IndiceEnganches, q: Vec2, radio: number, o: Opcion
   const m = mejor as Enganche & { pl: number; enRecta?: { m: NonNullable<Recta["modelo"]>; t: number } };
   if (m.pl < 0) {
     const modelo = m.modelo ?? (m.enRecta ? modeloEnRecta(m.enRecta.m, m.enRecta.t) : undefined);
-    return { p: m.p, tipo: m.tipo, objeto: m.objeto, ...(modelo ? { modelo } : {}), ...(m.rotulo ? { rotulo: m.rotulo } : {}) };
+    return { p: m.p, tipo: m.tipo, objeto: m.objeto, ...(m.barra ? { barra: m.barra } : {}), ...(modelo ? { modelo } : {}), ...(m.rotulo ? { rotulo: m.rotulo } : {}) };
   }
   const pl = t!.plantillas[m.pl]!;
   return { p: redondear(m.p, pl.redondeo), tipo: m.tipo, objeto: "", plantilla: pl.nombre };

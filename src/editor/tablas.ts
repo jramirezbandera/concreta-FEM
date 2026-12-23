@@ -659,14 +659,17 @@ const barras: DefTabla = {
     { clave: "plantaInicio", titulo: "planta inicio", ayuda: "la planta de su inicio: va a su cota", opciones: opcionesPlantas, referencia: "plantas" },
     { clave: "xInicio", titulo: "x inicio", unidad: "m" },
     { clave: "yInicio", titulo: "y inicio", unidad: "m" },
+    { clave: "dzInicio", titulo: "dz inicio", nombre: "Altura sobre la planta (inicio)", unidad: "m", ayuda: "lo que su inicio está por encima (o, negativo, por debajo) de la cota de la planta: el nudo de un par y un nudillo, una correa. A media altura tiene que dar en un pilar o en otra barra", defecto: () => "0" },
     { clave: "plantaFin", titulo: "planta fin", ayuda: "la planta de su fin (la misma que la del inicio: una barra en el plano de la planta)", opciones: opcionesPlantas, referencia: "plantas" },
     { clave: "xFin", titulo: "x fin", unidad: "m" },
     { clave: "yFin", titulo: "y fin", unidad: "m" },
+    { clave: "dzFin", titulo: "dz fin", nombre: "Altura sobre la planta (fin)", unidad: "m", ayuda: "como la del inicio, para su fin", defecto: () => "0" },
     { clave: "nivelInicio", titulo: "nivel inicio", ayuda: "sobre un pilar que una rampa de su planta cruza (LI9): automático (nace en la rampa, en el nudo del pilar en ella), planta (a la cota de la planta) o rampa", opciones: fijas(["planta", "rampa"], "automático") },
     { clave: "nivelFin", titulo: "nivel fin", ayuda: "como el del inicio, para su fin", opciones: fijas(["planta", "rampa"], "automático") },
     { clave: "seccion", titulo: "sección", opciones: secciones_(), referencia: "secciones" },
     { clave: "giro", titulo: "giro", unidad: "°", ayuda: "de la sección alrededor de su eje; con 0, el canto h en el plano vertical de la barra (en una vertical, según +X)", defecto: () => "0" },
     { clave: "soloTraccion", titulo: "sólo tracción", ayuda: "sí: una diagonal esbelta que sólo trabaja a tracción. Se calcula lineal y se avisa si queda comprimida en alguna combinación", opciones: fijas(["sí", "no"], "no") },
+    { clave: "descansa", titulo: "descansa", nombre: "Descansa en lo que cruza", ayuda: "sí: sigue entera por encima de las barras, vigas, muros y pilares por los que pasa y les da su carga sin empotrarse en ellos (una correa sobre los pares, una hilera), y puede volar más allá del último; en las sólo a tracción no descansa. No: dos barras que se cruzan no se tocan", opciones: fijas(["sí", "no"], "no") },
     { clave: "libInicio", titulo: "lib. inicio", nombre: "Unión en el inicio", ayuda: UNION, opciones: UNIONES },
     { clave: "libFin", titulo: "lib. fin", nombre: "Unión en el fin", ayuda: UNION, opciones: UNIONES },
   ],
@@ -678,14 +681,17 @@ const barras: DefTabla = {
       plantaInicio: b.inicio.planta,
       xInicio: n(b.inicio.x),
       yInicio: n(b.inicio.y),
+      dzInicio: n(b.inicio.dz),
       plantaFin: b.fin.planta,
       xFin: n(b.fin.x),
       yFin: n(b.fin.y),
+      dzFin: n(b.fin.dz),
       nivelInicio: s(b.inicio.nivel),
       nivelFin: s(b.fin.nivel),
       seccion: b.seccion,
       giro: n(b.giro),
       soloTraccion: b.soloTraccion === undefined ? "" : textoBooleano(b.soloTraccion),
+      descansa: b.descansa === undefined ? "" : textoBooleano(b.descansa),
       libInicio: b.liberaciones?.inicio ? textoGdl(b.liberaciones.inicio) : "",
       libFin: b.liberaciones?.fin ? textoGdl(b.liberaciones.fin) : "",
     };
@@ -694,18 +700,17 @@ const barras: DefTabla = {
     const L = new Lector(f);
     const li = L.gdl("libInicio");
     const lf = L.gdl("libFin");
-    // `dz` no está en la tabla (BN: de planta a planta); el de antes se conserva
-    const b = base as unknown as Barra | undefined;
-    const extremo = (lado: "Inicio" | "Fin", dz: number | undefined) => limpio({ planta: L.texto(`planta${lado}`, { obligatorio: true }), x: L.numero(`x${lado}`, { obligatorio: true }), y: L.numero(`y${lado}`, { obligatorio: true }), dz, nivel: L.opcion(`nivel${lado}`, ["planta", "rampa"] as const) });
+    const extremo = (lado: "Inicio" | "Fin") => limpio({ planta: L.texto(`planta${lado}`, { obligatorio: true }), x: L.numero(`x${lado}`, { obligatorio: true }), y: L.numero(`y${lado}`, { obligatorio: true }), dz: L.numero(`dz${lado}`), nivel: L.opcion(`nivel${lado}`, ["planta", "rampa"] as const) });
     return resultado(L, {
       ...base,
       id: L.texto("id") ?? "",
       nombre: L.texto("nombre"),
-      inicio: extremo("Inicio", b?.inicio?.dz),
-      fin: extremo("Fin", b?.fin?.dz),
+      inicio: extremo("Inicio"),
+      fin: extremo("Fin"),
       seccion: L.texto("seccion", { obligatorio: true }),
       giro: L.numero("giro"),
       soloTraccion: L.booleano("soloTraccion"),
+      descansa: L.booleano("descansa"),
       liberaciones: li || lf ? limpio({ inicio: li, fin: lf }) : undefined,
     });
   },

@@ -26,10 +26,14 @@ import { elementosDelModelo, esMuelleATierra, geometria, rigidezGlobal, type Ele
 import { cargasDeLaminasDelCaso, rigidezLamina, type LaminaPreparada } from "./laminas.ts";
 import type { CargaBarra, CargaLamina, ModeloAnalitico, ResultadoCaso } from "./modelo.ts";
 
-/** Componentes de un nudo que fija cada tipo de restricción (sobre las demás no hace fuerza). */
+/**
+ * Componentes de un nudo que fija cada tipo de restricción (sobre las demás no hace fuerza). En una
+ * articulación, las de sus esclavos (con eje, también el momento según él); a su maestro le llegan además los momentos del brazo.
+ */
 const COMPONENTES_RESTRICCION = {
   diafragma: [true, true, false, false, false, true],
   "enlace-rigido": [true, true, true, true, true, true],
+  articulacion: [true, true, true, false, false, false],
 } as const;
 
 /** Fuerzas de una restricción sobre sus nudos: 6 por nudo, en el orden [maestro, ...esclavos]. */
@@ -399,7 +403,7 @@ export class FuerzasNodales {
           const fj = resolver(j);
           for (let q = 0; q < 6; q++) c[q] -= fj[q]!; // lo que le llega como maestro de j
         }
-        for (let q = 0; q < 6; q++) if (!mascara[q]) c[q] = 0;
+        for (let q = 0; q < 6; q++) if (!mascara[q] && !rs.eje) c[q] = 0;
         f.set(c, 6 * (i + 1));
         const dx = xyz[3 * s]! - xyz[3 * m]!;
         const dy = xyz[3 * s + 1]! - xyz[3 * m + 1]!;
@@ -413,7 +417,7 @@ export class FuerzasNodales {
       });
       // El cuerpo no tiene masa: lo que da al maestro cierra su equilibrio respecto a él
       f.set([-Fx, -Fy, -Fz, -Mx, -My, -Mz], 0);
-      for (let q = 0; q < 6; q++) if (!mascara[q]) f[q] = 0;
+      if (rs.tipo !== "articulacion") for (let q = 0; q < 6; q++) if (!mascara[q]) f[q] = 0;
       hechas.set(ir, f);
       return f;
     };

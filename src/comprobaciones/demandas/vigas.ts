@@ -267,9 +267,10 @@ function suspensionZonas(q: Consultas, id: string, desde: number, hasta: number,
 
 /**
  * La flecha elástica relativa de un vano de una viga (o de una vigueta) en las combinaciones de ELS; null
- * si no se puede, y `sinFlecha` dice por qué.
+ * si no se puede, y `sinFlecha` dice por qué. `direccion`: la de la flecha en la sección, (y, z) (por defecto,
+ * la del canto).
  */
-export function flechaDeVano(q: Consultas, id: string, va: Pick<VanoPieza, "desde" | "hasta" | "apoyoInicio" | "apoyoFin">, material: Material, cp: ConjuntoCombinaciones | null, car: ConjuntoCombinaciones | null): { flecha: FlechaVano | null; sinFlecha?: string } {
+export function flechaDeVano(q: Consultas, id: string, va: Pick<VanoPieza, "desde" | "hasta" | "apoyoInicio" | "apoyoFin">, material: Material, cp: ConjuntoCombinaciones | null, car: ConjuntoCombinaciones | null, direccion?: readonly [number, number]): { flecha: FlechaVano | null; sinFlecha?: string } {
   const voladizo = !va.apoyoInicio && !va.apoyoFin ? undefined : !va.apoyoInicio ? ("inicio" as const) : !va.apoyoFin ? ("fin" as const) : null;
   const L = va.hasta - va.desde;
   if (voladizo === undefined) return { flecha: null, sinFlecha: "la viga no tiene apoyos (pilares, muros, apoyos u otras vigas en sus extremos): su flecha no se comprueba" };
@@ -286,7 +287,8 @@ export function flechaDeVano(q: Consultas, id: string, va: Pick<VanoPieza, "desd
     const u = (x: number) => {
       let t = Ds[0]!;
       for (const y of Ds) if (x >= y.s0 - 1e-9) t = y;
-      return t.D.desplazamientoEn(2, Math.min(t.D.L, Math.max(0, x - t.s0)));
+      const xt = Math.min(t.D.L, Math.max(0, x - t.s0));
+      return direccion ? direccion[0] * t.D.desplazamientoEn(1, xt) + direccion[1] * t.D.desplazamientoEn(2, xt) : t.D.desplazamientoEn(2, xt);
     };
     const [ua, ub] = [u(va.desde), u(va.hasta)];
     const rel = s.map((x) => (voladizo === "fin" ? ua : voladizo === "inicio" ? ub : ua + ((ub - ua) * (x - va.desde)) / L) - u(x));

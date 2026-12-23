@@ -29,8 +29,11 @@ const ALAS: DefCampoAcero[] = [
   { clave: "lcrInf", etiqueta: "Ala inferior, entre arriostramientos", unidad: "m", defecto: "la luz", ayuda: "Distancia entre los puntos que sujetan el ala inferior frente al vuelco. 0: sujeta en continuo. Vacía: la luz del vano." },
 ];
 
+/** De las barras: las longitudes de pandeo salen de las piezas que llegan a ellas (MD3). */
+const BETAS_BARRA: DefCampoAcero[] = BETAS.map((x) => ({ ...x, defecto: "automático", ayuda: "Lk = β·L, con L la longitud entera de la barra. Vacío, el programa mira dónde la sujetan las piezas que llegan a ella." }));
+
 /** Los campos de una pieza de acero: en una viga, los arriostramientos de sus alas y los β (por si lleva axil); en un pilar o una barra, los β. */
-export const camposAcero = (clase: "pilar" | "viga" | "barra"): DefCampoAcero[] => (clase === "viga" ? [...ALAS, ...BETAS] : BETAS);
+export const camposAcero = (clase: "pilar" | "viga" | "barra"): DefCampoAcero[] => (clase === "viga" ? [...ALAS, ...BETAS] : clase === "barra" ? BETAS_BARRA : BETAS);
 
 const coma = (v: number): string => String(v).replace(".", ",");
 

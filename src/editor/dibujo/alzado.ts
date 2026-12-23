@@ -1,8 +1,9 @@
 /**
  * BN3 (`docs/fem3d/barras.md` §6): los enganches de un alzado, en (u, z) como su vista
  * (`agente/render/alzado.ts`: u a lo largo del plano desde su punto `desde`, z la cota), con el punto
- * del modelo de cada rasgo (su planta y su (x, y), `PuntoModelo` de `enganches.ts`). Sólo en los
- * niveles de las plantas: en BN una barra va de planta a planta (`dz` = 0).
+ * del modelo de cada rasgo (su planta y su (x, y), `PuntoModelo` de `enganches.ts`). Son los de los
+ * niveles de las plantas; lo que está a media altura, las otras barras, sólo lo ve la herramienta Barra
+ * (MD3, `RasgosBarras`).
  *
  * Qué engancha, de lo que está a menos de la profundidad del plano (lo que se dibuja):
  * - los nudos de los pilares: el eje de la sección en cada planta en que tienen nudo (el del tramo de
@@ -28,7 +29,7 @@ import { cotasPlantas } from "../../compilador/cotas.ts";
 import { ejesDe } from "../../compilador/ejes.ts";
 import type { ModeloFisico, Vec2 } from "../../compilador/fisico.ts";
 import { estacion } from "./piezas.ts";
-import { cruce, modeloEnRecta, redondeo9, type DatosAlzado, type Enganche, type IndiceEnganches, type PuntoModelo, type PuntoRasgo, type Recta, type TipoEnganche } from "./enganches.ts";
+import { cruce, modeloEnRecta, nivelDe, rasgosBarras, redondeo9, type DatosAlzado, type Enganche, type IndiceEnganches, type PuntoModelo, type PuntoRasgo, type Recta, type TipoEnganche } from "./enganches.ts";
 
 /** Lo que un punto que no engancha puede separarse de una línea de nivel, m. */
 export const TOLERANCIA_NIVEL = 1e-3;
@@ -143,13 +144,14 @@ export function indiceAlzado(m: ModeloFisico, plano: PlanoAlzado, clave: string)
     if (c) for (const n of niveles) punto(c, n.planta, "cruce", e.id);
   }
 
-  // Los extremos de las barras del plano
+  // Los extremos de las barras del plano que están en un nivel; a su altura (y toda la barra), para la herramienta Barra (MD3)
   for (const x of porId(m.barras ?? [])) {
     const [A, B]: [Vec2, Vec2] = [[x.inicio.x, x.inicio.y], [x.fin.x, x.fin.y]];
     if (Math.abs(w(A)) > prof || Math.abs(w(B)) > prof) continue;
-    punto(A, x.inicio.planta, "extremo", x.id);
-    punto(B, x.fin.planta, "extremo", x.id);
+    if (!x.inicio.dz) punto(A, x.inicio.planta, "extremo", x.id);
+    if (!x.fin.dz) punto(B, x.fin.planta, "extremo", x.id);
   }
+  const barras = m.barras?.length ? rasgosBarras(m, niveles, (_b, A, B) => Math.abs(w([A[0], A[1]])) <= prof && Math.abs(w([B[0], B[1]])) <= prof, (P) => [u([P[0], P[1]]), P[2]]) : undefined;
 
   // Las líneas de nivel, de lado a lado de lo que hay (como las dibuja la vista, con 1 m más)
   let [u0, u1] = [0, L];
@@ -158,7 +160,7 @@ export function indiceAlzado(m: ModeloFisico, plano: PlanoAlzado, clave: string)
   const enPlano = (t: number): Vec2 => [plano.desde[0] + t * dir[0], plano.desde[1] + t * dir[1]];
   for (const n of niveles) rectas.push({ a: [u0, n.z], b: [u1, n.z], objeto: n.planta, modelo: { planta: n.planta, a: enPlano(u0), b: enPlano(u1) } });
 
-  return { planta: clave, puntos, rectas, caras: [], circulos: [], crucesEjes: [], direccion: 0, siluetas: [], alzado: { desde: plano.desde, dir, niveles, profundidad: prof } };
+  return { ...(barras ? { barras } : {}), planta: clave, puntos, rectas, caras: [], circulos: [], crucesEjes: [], direccion: 0, siluetas: [], alzado: { desde: plano.desde, dir, niveles, profundidad: prof } };
 }
 
 /**
@@ -173,12 +175,20 @@ export function puntoModeloAlzado(a: DatosAlzado, p: Vec2, e?: Enganche | null):
   return { planta: n.planta, p: [c(0), c(1)] };
 }
 
+/** MD3: el punto de un extremo de barra en el alzado: el de otra barra, el de una planta o, si no cae en ninguna, a su altura sobre la de debajo. */
+export function puntoBarraAlzado(a: DatosAlzado, p: Vec2, e?: Enganche | null): PuntoModelo | null {
+  const q = e?.barra ?? puntoModeloAlzado(a, p, e);
+  if (q) return q;
+  const c = (i: 0 | 1) => (a.dir[i] === 0 ? a.desde[i] : redondeo9(a.desde[i] + p[0] * a.dir[i]));
+  return nivelDe(a.niveles, [c(0), c(1)], p[1]);
+}
+
 /** Dónde se ve un punto del modelo en la vista del índice: en un alzado, (u, z) (null si su planta no tiene cota); en planta, su (x, y). */
 export function puntoEnVista(q: PuntoModelo, ix: IndiceEnganches): Vec2 | null {
   const a = ix.alzado;
   if (!a) return q.p;
   const z = a.niveles.find((n) => n.planta === q.planta)?.z;
-  return z === undefined ? null : [(q.p[0] - a.desde[0]) * a.dir[0] + (q.p[1] - a.desde[1]) * a.dir[1], z];
+  return z === undefined ? null : [(q.p[0] - a.desde[0]) * a.dir[0] + (q.p[1] - a.desde[1]) * a.dir[1], z + (q.dz ?? 0)];
 }
 
 /** Una pieza bajo el cursor de un alzado (`piezaEnAlzado`). */
@@ -279,7 +289,7 @@ export function piezaEnAlzado(m: ModeloFisico, a: DatosAlzado, q: Vec2, radio: n
   for (const b of m.barras ?? []) {
     if (!quiere(b.id)) continue;
     const [A, B]: [Vec2, Vec2] = [[b.inicio.x, b.inicio.y], [b.fin.x, b.fin.y]];
-    const [za, zb] = [zDe.get(b.inicio.planta), zDe.get(b.fin.planta)];
+    const [za, zb] = [b.inicio, b.fin].map((e) => ((z) => (z === undefined ? undefined : z + (e.dz ?? 0)))(zDe.get(e.planta)));
     if (za === undefined || zb === undefined || Math.abs(w(A)) > prof || Math.abs(w(B)) > prof) continue;
     const [P, Q]: [Vec2, Vec2] = [[u(A), za], [u(B), zb]];
     const [dx, dy] = [Q[0] - P[0], Q[1] - P[1]];

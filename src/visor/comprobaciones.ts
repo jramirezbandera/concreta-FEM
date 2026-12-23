@@ -791,7 +791,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
     }
     // AE: las barras, cada una entera (de nudo a nudo), con la forma de un vano
     if (deBarras.length) {
-      const rb = yield* pasosBarras(q, { ids: deBarras, filas: true, ...(a?.acero ? { acero: a.acero } : {}), ...contextosDe(obra, a) });
+      const rb = yield* pasosBarras(q, { ids: deBarras, filas: true, ...(a?.acero ? { acero: a.acero } : {}), ...contextosDe(obra, a), ...(datos?.flechaActiva !== undefined ? { flechaActiva: datos.flechaActiva } : {}) });
       if (!rb.valido) return rb;
       diagnosticos.push(...rb.diagnosticos);
       const LUGAR: Record<string, string> = { base: "inicio", centro: "centro", cabeza: "fin" };
@@ -816,6 +816,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
             { nombre: "Longitud", valor: b.longitud, unidad: "m" },
             { nombre: "Combinaciones de ELU", valor: b.combinaciones },
           ],
+          ...(b.pandeo ? { hipotesis: [b.pandeo] } : {}),
           geometria: { tipo, luz: b.longitud, apoyos: [null, null] },
         });
       }
@@ -1640,6 +1641,20 @@ export function viguetasEnPlanta<P extends ParteComprobada>(q: Consultas, planta
   });
 }
 
+/** Las barras comprobadas, en su proyección (como en el modelo, en las plantas de sus dos extremos); una vertical, un cuadrado. */
+export function barrasEnPlanta<P extends ParteComprobada>(f: ModeloFisico, planta: string, partes: readonly P[]): { p: P; bandas: Vec2[][]; punto: Vec2; giro?: number }[] {
+  const barras = new Map((f.barras ?? []).filter((x) => x.inicio.planta === planta || x.fin.planta === planta).map((x) => [x.id, x]));
+  return partes.flatMap((p): { p: P; bandas: Vec2[][]; punto: Vec2; giro?: number }[] => {
+    const x = barras.get(p.pieza);
+    if (!x) return [];
+    const [A, B]: [Vec2, Vec2] = [[x.inicio.x, x.inicio.y], [x.fin.x, x.fin.y]];
+    const b = Math.max(anchoViga(f.secciones?.find((y) => y.id === x.seccion)), 0.05);
+    const punto: Vec2 = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+    if (Math.hypot(B[0] - A[0], B[1] - A[1]) < b) return [{ p, bandas: [[[A[0] - b, A[1] - b], [A[0] + b, A[1] - b], [A[0] + b, A[1] + b], [A[0] - b, A[1] + b]]], punto }];
+    return [{ p, bandas: bandaPolilinea([A, B], b), punto, giro: giroTexto([B[0] - A[0], B[1] - A[1]]) }];
+  });
+}
+
 /**
  * La planta con cada parte de un tipo del color de su aprovechamiento: la escena de la vista
  * `comprobacion`. En las zapatas, con `barras`, también sus parrillas (la de la planta con el armado).
@@ -1842,6 +1857,7 @@ export function vistaComprobacion(s: Sesion, planta: string, tipo: TipoComprobac
       const dir: Vec2 = medio.length > 1 ? [medio[1]![0] - medio[0]![0], medio[1]![1] - medio[0]![1]] : [linea[1]![0] - linea[0]![0], linea[1]![1] - linea[0]![1]];
       anotar(p, bandaPolilinea(linea, b), m, valor(p), giroTexto(dir));
     }
+    for (const x of barrasEnPlanta(pl.f, planta, partes)) anotar(x.p, x.bandas, x.punto, `${x.p.pieza} ${valor(x.p)}`, x.giro);
   } else {
     const losas = new Map(pl.enPlanta(pl.f.losas).map((l) => [l.id, l]));
     const coloreadas = new Map<string, Primitiva>();

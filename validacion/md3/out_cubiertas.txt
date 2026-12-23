@@ -1,0 +1,7 @@
+Las cubiertas de madera como modelo físico, frente a su modelo analítico (diferencia máxima / mayor valor)
+
+01: nudos 102 y 102, barras 171 y 171; u 1.1e-14 / 0.53 mm; N y V 1.9e-13 / 9.56 kN; M y T 7.8e-15 / 0.37 kN·m; avisos: ninguno
+02: nudos 102 y 102, barras 175 y 175; u 7.7e-13 / 8.77 mm; N y V 1.0e-12 / 16.37 kN; M y T 4.6e-13 / 3.86 kN·m; avisos: ninguno
+03: nudos 102 y 102, barras 177 y 177; u 3.0e-13 / 11.48 mm; N y V 1.1e-12 / 15.24 kN; M y T 1.7e-13 / 4.16 kN·m; avisos: ninguno
+04: nudos 148 y 148, barras 249 y 249; u 1.2e-2 / 22.29 mm; N y V 3.4e-2 / 37.30 kN; M y T 8.0e-3 / 9.56 kN·m; avisos: topologia/fusion
+05: nudos 148 y 148, barras 322 y 322; u 6.2e-3 / 5.92 mm; N y V 1.7e-2 / 18.51 kN; M y T 1.5e-3 / 2.51 kN·m; avisos: topologia/fusion

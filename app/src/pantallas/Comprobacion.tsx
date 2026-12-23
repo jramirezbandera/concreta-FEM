@@ -206,20 +206,20 @@ const enFoco = () => {
  * Lo que se elige en las vistas en cada pestaña: sólo lo que comprueba (pinchando un pilar se cogía la
  * viga o la losa). En el 3D, también lo que tapa otra pieza; en el punzonamiento, el pilar de la unión.
  */
-const ELEGIBLES: Record<TipoComprobacion, TipoElegible[]> = { pilares: ["pilar"], vigas: ["viga", "pano"], losas: ["losa"], punzonamiento: ["pilar"], muros: ["muro"], zapatas: ["pilar", "vigaCimentacion"] };
+const ELEGIBLES: Record<TipoComprobacion, TipoElegible[]> = { pilares: ["pilar"], vigas: ["viga", "pano", "barra"], losas: ["losa"], punzonamiento: ["pilar"], muros: ["muro"], zapatas: ["pilar", "vigaCimentacion"] };
 /** Sin tipo elegido: cualquier pieza que se comprueba; al elegirla, su tipo. */
-const ELEGIBLES_TODO: TipoElegible[] = ["pilar", "viga", "losa", "muro", "pano"];
+const ELEGIBLES_TODO: TipoElegible[] = ["pilar", "viga", "losa", "muro", "pano", "barra"];
 
 /**
- * El tipo de comprobación de lo elegido en una vista: un pilar, sus tramos; una viga, sus vanos; un forjado de viguetas de madera, sus viguetas; una
+ * El tipo de comprobación de lo elegido en una vista: un pilar, sus tramos; una viga, sus vanos; una barra, ella; un forjado de viguetas de madera, sus viguetas; una
  * losa, o un refuerzo, unos cercos o un ábaco suyos («L1/R3»), la losa; la unión de un pilar con la losa
  * de una planta («P1/N2», del 3D del punzonamiento), su punzonamiento; un muro, el muro; su zapata
- * corrida («M1/ZK»), las zapatas. Lo demás (barras, cargas…), ninguno.
+ * corrida («M1/ZK»), las zapatas. Lo demás (cargas…), ninguno.
  */
-export function tipoDeElegido(id: string | undefined, m: { pilares?: readonly { id: string }[]; vigas?: readonly { id: string }[]; losas?: readonly { id: string }[]; muros?: readonly { id: string }[]; panos?: ModeloFisico["panos"]; secciones?: ModeloFisico["secciones"]; materiales?: ModeloFisico["materiales"] } | undefined): TipoComprobacion | null {
+export function tipoDeElegido(id: string | undefined, m: { pilares?: readonly { id: string }[]; vigas?: readonly { id: string }[]; barras?: readonly { id: string }[]; losas?: readonly { id: string }[]; muros?: readonly { id: string }[]; panos?: ModeloFisico["panos"]; secciones?: ModeloFisico["secciones"]; materiales?: ModeloFisico["materiales"] } | undefined): TipoComprobacion | null {
   if (!id || !m) return null;
   if (m.pilares?.some((p) => p.id === id)) return "pilares";
-  if (m.vigas?.some((v) => v.id === id)) return "vigas";
+  if (m.vigas?.some((v) => v.id === id) || m.barras?.some((b) => b.id === id)) return "vigas";
   // MD2: un forjado de viguetas de madera
   if (m.panos?.some((x) => x.id === id && !!m.materiales && seccionDeMadera({ secciones: m.secciones ?? [], materiales: m.materiales }, x.seccion))) return "vigas";
   if (m.muros?.some((w) => w.id === id)) return "muros";

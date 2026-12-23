@@ -154,14 +154,20 @@ export interface Apoyo {
  * - Diafragma rígido en un plano horizontal: ux = uxm − (y − ym)·rzm, uy = uym + (x − xm)·rzm,
  *   rz = rzm. Todos sus nudos, también el maestro, tienen que estar a la misma cota.
  * - Enlace rígido (sólido rígido de 6 GDL): u = um + θm × (x − xm), θ = θm.
+ * - Articulación (fase MD3): u = um + θm × (x − xm), con los giros del esclavo libres. El esclavo
+ *   descansa en un punto fijo al maestro sin pasarle momento: una correa continua sobre un par. Con
+ *   `eje`, el giro alrededor de ese eje (el de la pieza que descansa) sí es el del maestro, para que
+ *   la pieza no ruede sobre sí misma: θ·e = θm·e, y sólo se transmite momento según e.
  * El maestro de una restricción puede ser esclavo de otra (cadenas: huella → cabeza de pilar →
  * diafragma); un GDL no puede ser esclavo de dos restricciones ni llevar apoyo.
  */
 export interface Restriccion {
-  tipo: "diafragma" | "enlace-rigido";
+  tipo: "diafragma" | "enlace-rigido" | "articulacion";
   id: string;
   maestro: number;
   esclavos: readonly number[];
+  /** Sólo en una articulación: el eje (global, no nulo) alrededor del cual los esclavos giran con el maestro. */
+  eje?: Vec3;
 }
 
 export interface CargaNodal {

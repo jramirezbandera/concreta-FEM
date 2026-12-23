@@ -56,6 +56,7 @@ import { cotaPlano, TOL_COSTURA } from "./inclinacion.ts";
 import type { PanosU } from "./unidireccional.ts";
 import { diafragmaDe } from "./piezas.ts";
 import type { Contexto } from "./validar.ts";
+import { nombreExtremo } from "./nudosBarras.ts";
 import { pilarEnRampa } from "./vigasRampa.ts";
 
 /**
@@ -216,7 +217,7 @@ export function pilaresSolapadosSinLosa(ctx: Contexto, topo: Topologia, diag: Di
   const conLosa = new Set(ctx.losas.map((l) => l.losa.planta));
   const porPlanta = new Map<number, [number, Vec2[]][]>();
   topo.nudos.forEach((nd, n) => {
-    if (conLosa.has(ctx.plantas[nd.k]!.id) || nd.rampa !== undefined) return;
+    if (conLosa.has(ctx.plantas[nd.k]!.id) || nd.rampa !== undefined || nd.aire) return;
     const poli = poligonoHuella(nd);
     if (!poli) return;
     let l = porPlanta.get(nd.k);
@@ -702,7 +703,7 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     // enlace) ni los ejes de las vigas que le llegan hacen falta en la malla, y la partirían en
     // triángulos diminutos.
     const a = new Arreglo(epsGeom, epsSnap);
-    const nudosK = rampa !== null ? [...new Set([...pilaresRampa.get(rampa)!.map((x) => x.nudo), ...tramosK.flatMap((tv) => tv.cadena.map((c) => c.nudo))])] : topo.nudos.map((_, n) => n).filter((n) => topo.nudos[n]!.k === k && topo.nudos[n]!.rampa === undefined);
+    const nudosK = rampa !== null ? [...new Set([...pilaresRampa.get(rampa)!.map((x) => x.nudo), ...tramosK.flatMap((tv) => tv.cadena.map((c) => c.nudo))])] : topo.nudos.map((_, n) => n).filter((n) => topo.nudos[n]!.k === k && topo.nudos[n]!.rampa === undefined && !topo.nudos[n]!.aire);
     const huellasK = new Map<number, Vec2[]>();
     if (rampa !== null) for (const x of pilaresRampa.get(rampa)!) huellasK.set(x.nudo, x.poli);
     else
@@ -1016,7 +1017,7 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     // Y un apoyo o el extremo de una barra (fase BN), al eje de la viga (en la malla de la planta)
     const apoyoAncho = new Map<string, number>();
     for (const ap of [...ctx.apoyos, ...ctx.extremos]) {
-      if (ap.planta !== idPlanta || topo.apoyoEn.has(ap.id) || topo.extremoEn.has(ap.id) || !enCapa([[ap.x, ap.y]])) continue;
+      if (("aire" in ap && ap.aire !== undefined) || ap.planta !== idPlanta || topo.apoyoEn.has(ap.id) || topo.extremoEn.has(ap.id) || !enCapa([[ap.x, ap.y]])) continue;
       const en = anchos.length ? anchosPunto([ap.x, ap.y]) : [];
       if (en.length) {
         apoyoAncho.set(ap.id, anchoMasCercano([ap.x, ap.y], en, anchos.map((y) => y.a), 10 * ctx.op.epsGeom));
@@ -1796,7 +1797,7 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
           else r.puntosAncho.set(id, e.anchos[j]!.g);
           continue;
         }
-        if (extremo) diag.error("barra/extremo-sin-apoyo", `El ${extremo.lado} de la barra ${extremo.barra} no cae sobre ningún pilar, nudo, viga, losa ni muro de la planta ${idPlanta} (tolerancia ${cm(epsSnap)}).`, [extremo.barra]);
+        if (extremo) diag.error("barra/extremo-sin-apoyo", `${nombreExtremo(extremo)} no cae sobre ningún pilar, nudo, viga, losa ni muro de la planta ${idPlanta} (tolerancia ${cm(epsSnap)}).`, [extremo.barra]);
         else diag.error(esApoyo ? "apoyo/sin-destino" : "carga/sin-destino", `${esApoyo ? "El apoyo" : "La carga"} ${id} no cae sobre ningún pilar, nudo, viga, losa ni muro de la planta ${idPlanta} (tolerancia ${cm(epsSnap)}).`, [id]);
         continue;
       }

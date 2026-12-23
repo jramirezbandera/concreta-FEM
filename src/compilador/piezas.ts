@@ -40,6 +40,7 @@ import { cotaPlano } from "./inclinacion.ts";
 import { MARGEN_SNAP, cotaNudo, cuerdaEnTramo, distanciaARegion, ejeTramo, seccionTramo, type Topologia, type TramoViga } from "./topologia.ts";
 import type { PanosU } from "./unidireccional.ts";
 import { DESVIO_VERTICAL_BARRA, ejesBarra } from "./barras.ts";
+import { articular } from "./nudosBarras.ts";
 import { idExtremo, type Contexto } from "./validar.ts";
 
 /** Trozo de una recta: [desde, hasta] en σ, que va a un nudo o al tramo flexible de una barra. */
@@ -225,7 +226,7 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
     const cambio = (kc: number): { n: number; z: number; t: number; enPlanta: boolean } | null => {
       if (!(kc > kh && kc < kb) || p.cambioSeccion === "planta") return null;
       if (seccionTramo(ctx, p, kc) === seccionTramo(ctx, p, kc - 1)) return null;
-      const ps = topo.partidos.get(`${p.id}@${kc}`);
+      const ps = topo.partidos.get(`${p.id}@${kc}`)?.filter((x) => !x.barra);
       if (ps?.length) {
         const x = ps[ps.length - 1]!;
         return { n: x.nudo, z: x.z, t: x.t, enPlanta: false };
@@ -320,6 +321,8 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
             // LI7: con vigas de la rampa en el nudo, rígido también en su canto
             const bv = bajoRampa.get(x.nudo);
             const bajo = fp * (superior ? x.t : x.t / 2);
+            // MD3: el nudo de una barra a media altura, sin zona rígida y sin sujetar el pilar
+            if (x.barra) return { n: x.nudo, z: x.z, bajo: 0, encima: 0, sujeto: false };
             return { n: x.nudo, z: x.z, bajo: bv === undefined ? bajo : Math.max(bajo, fp * bv), encima: superior ? 0 : (fp * x.t) / 2, sujeto: true };
           }),
           ...(fin ? [] : [{ n: nj, z: zj, bajo: rz, encima: 0, sujeto: true }]),
@@ -366,7 +369,7 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
         if (nulo)
           diag.error(
             "pilar/tramo-flexible-nulo",
-            `El pilar ${p.id}, bajo la planta ${ctx.plantas[k - 1]!.id}, queda sin tramo flexible entre una rampa que lo cruza y el nudo de una de sus plantas.`,
+            `El pilar ${p.id}, bajo la planta ${ctx.plantas[k - 1]!.id}, queda sin tramo flexible entre ${partes.some((x) => x.barra) ? "una barra que le llega a media altura" : "una rampa que lo cruza"} y el nudo de una de sus plantas.`,
             [p.id],
           );
         if (k - 1 === kh) recta.trozos.push({ desde: sigmaAnt, hasta: Infinity, nudo: nj });
@@ -620,8 +623,9 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
       }
       return ctx.cotas[k]!;
     };
-    const A: Vec3 = [b.inicio.x, b.inicio.y, zExt(ni, b.inicio.planta)];
-    const B: Vec3 = [b.fin.x, b.fin.y, zExt(nj, b.fin.planta)];
+    const eje = ctx.ejesBarras.get(b.id)!;
+    const A: Vec3 = [b.inicio.x, b.inicio.y, b.inicio.dz ? eje.A[2] : zExt(ni, b.inicio.planta)];
+    const B: Vec3 = [b.fin.x, b.fin.y, b.fin.dz ? eje.B[2] : zExt(nj, b.fin.planta)];
     const L = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]);
     if (!(L > epsGeom)) {
       diag.error("barra/longitud-nula", `Los dos extremos de la barra ${b.id} están en el mismo punto.`, [b.id]);
@@ -640,7 +644,8 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
       const k = topo.nudos[n]!.k;
       // Los tramos de pilar del lado de la barra: el de encima (k − 1) si sube, el de debajo (k) si baja,
       // y los dos si es horizontal; con dos (un pilar sobre otro), el primero según las cotas
-      const lados = dz > epsGeom ? [k - 1] : dz < -epsGeom ? [k] : [k, k - 1];
+      // (MD3: a media altura, el pilar es el mismo por los dos lados)
+      const lados = topo.nudos[n]!.aire ? [k] : dz > epsGeom ? [k - 1] : dz < -epsGeom ? [k] : [k, k - 1];
       let huella = null as typeof pp.huella | null;
       for (const kt of lados)
         for (const id of [...pp.pilares].sort()) {
@@ -672,25 +677,47 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
     const lib: { i?: Seis<boolean>; j?: Seis<boolean> } = {};
     if (libera(b.liberaciones?.inicio)) lib.i = b.liberaciones!.inicio!;
     if (libera(b.liberaciones?.fin)) lib.j = b.liberaciones!.fin!;
-    barras.push({
-      id: b.id,
-      pieza: b.id,
-      tipo: "barra",
-      tramo: 0,
-      i: ni,
-      j: nj,
-      ip: P(si),
-      jp: P(sj),
-      seccion: sc.barra,
-      material: sc.material,
-      vz: ez,
-      liberaciones: lib.i || lib.j ? lib : undefined,
-      s: [0, si, sj, L],
-    });
+    // MD3: donde descansa en una pieza de una planta (`descansa`), su nudo cuelga del de ella
+    for (const x of ctx.extremos) {
+      if (x.lado !== "paso" || x.barra !== b.id) continue;
+      const maestro = topo.extremoEn.get(x.id) ?? losas.extremos.get(x.id);
+      if (maestro === undefined) continue; // ya hay un error
+      if (!articular(ctx, topo.nudos, topo.barras, b.id, x.sigma!, maestro))
+        diag.error("barra/cruce-multiple", `La barra ${b.id} pasa por un punto de la planta ${x.planta} donde ya descansan otras dos piezas: separe los cruces.`, [b.id]);
+    }
+    // Los nudos que la parten, con sus extremos: un tramo flexible entre cada dos
+    const dentroB = [...(topo.barras.cadenas.get(b.id) ?? [])].sort((p, q) => p.sigma - q.sigma);
+    const cortes = [{ nudo: ni, s: 0, antes: 0, tras: si }, ...dentroB.map((x) => ({ nudo: x.nudo, s: x.sigma, antes: x.sigma, tras: x.sigma })), { nudo: nj, s: L, antes: sj, tras: L }];
+    const mal = cortes.findIndex((c, i) => i > 0 && !(c.antes - cortes[i - 1]!.tras > epsGeom));
+    if (mal >= 0) {
+      diag.error("barra/tramo-flexible-nulo", `La barra ${b.id} no tiene tramo libre entre lo que le llega a ${cortes[mal]!.s.toFixed(3)} m de su inicio y el nudo de al lado: otra pieza descansa en ella dentro del pilar.`, [b.id]);
+      continue;
+    }
     const recta: Recta = { pieza: b.id, tipo: "barra", O: A, e: ex, s0: 0, len: L, ex, ey, ez, trozos: [] };
-    recta.trozos.push({ desde: -Infinity, hasta: si, nudo: ni });
-    recta.trozos.push({ desde: si, hasta: sj, barra: barras.length - 1, ip: si });
-    recta.trozos.push({ desde: sj, hasta: Infinity, nudo: nj });
+    let hasta = -Infinity;
+    cortes.slice(1).forEach((c, i) => {
+      const a = cortes[i]!;
+      const [li, lj] = [i === 0 ? lib.i : undefined, i + 2 === cortes.length ? lib.j : undefined];
+      barras.push({
+        id: cortes.length === 2 ? b.id : `${b.id}:${i + 1}`,
+        pieza: b.id,
+        tipo: "barra",
+        tramo: i,
+        i: a.nudo,
+        j: c.nudo,
+        ip: P(a.tras),
+        jp: P(c.antes),
+        seccion: sc.barra,
+        material: sc.material,
+        vz: ez,
+        liberaciones: li || lj ? { ...(li ? { i: li } : {}), ...(lj ? { j: lj } : {}) } : undefined,
+        s: [a.s, a.tras, c.antes, c.s],
+      });
+      recta.trozos.push({ desde: hasta, hasta: a.tras, nudo: a.nudo });
+      recta.trozos.push({ desde: a.tras, hasta: c.antes, barra: barras.length - 1, ip: a.tras });
+      hasta = c.antes;
+    });
+    recta.trozos.push({ desde: hasta, hasta: Infinity, nudo: nj });
     rectas.push(recta);
     rectasDe.set(b.id, [recta]);
   }

@@ -3,12 +3,12 @@
  * dos clics, en un alzado o en planta. Lo que hace es el punto del modelo de cada clic (planta, x, y):
  *
  * - **En un alzado:** el punto del modelo del enganche (`alzado.ts`): el nudo de un pilar, un punto de
- *   una viga o de un muro, el cruce con un eje, el extremo de otra barra o un punto de una línea de
- *   nivel. Un punto que no engancha vale si cae en una línea de nivel; si no, es un error: en BN una
- *   barra va de planta a planta (`dz` = 0).
+ *   una viga o de un muro, el cruce con un eje, un punto de otra barra o de una línea de nivel. Uno que no
+ *   engancha, a su altura sobre la planta de debajo (`dz`, MD3).
  * - **En planta:** el primer clic, en la planta de la vista; el segundo, en la de la plantilla (`fin`)
  *   o, si no dice ninguna, en la de la vista del segundo clic: con dos vistas de planta, cada clic en
- *   la suya.
+ *   la suya. Con las alturas de la plantilla (`dzInicio`, `dzFin`), sobre ellas. Encima de otra barra, el
+ *   punto de ésa, a su altura: una correa se dibuja en planta de par a par.
  *
  * El primer extremo es del modelo, así que no se pierde al pasar a otra vista: se ve en todas y el
  * segundo clic puede ir en cualquiera. Lo que se crea es lo mismo que daría la fila de la tabla
@@ -23,7 +23,7 @@ import { rotulo } from "../../agente/render/escena.ts";
 import type { Barra, ModeloFisico, Vec2 } from "../../compilador/fisico.ts";
 import type { Objeto } from "../referencias.ts";
 import { idNuevo } from "../tablas.ts";
-import { puntoEnVista, puntoModeloAlzado } from "./alzado.ts";
+import { puntoBarraAlzado, puntoEnVista } from "./alzado.ts";
 import type { Enganche, PuntoModelo } from "./enganches.ts";
 import { ESTADO_INICIAL, igual, seccionValida, type Borrador, type ContextoHerramienta, type EstadoHerramienta, type Evento, type Paso, type Plantillas } from "./herramientas.ts";
 
@@ -38,6 +38,11 @@ export interface PlantillaBarra {
   soloTraccion?: boolean;
   /** En planta, la planta del segundo extremo; sin ella, la de la vista del segundo clic. */
   fin?: string;
+  /** En planta, la altura de cada extremo sobre su planta, m. */
+  dzInicio?: number;
+  dzFin?: number;
+  /** Descansa en lo que cruza (`Barra.descansa`). */
+  descansa?: boolean;
 }
 
 /** Las liberaciones de una barra articulada: My y Mz en los dos extremos y la torsión en el fin (sin ella, un mecanismo). */
@@ -46,32 +51,36 @@ export const LIBERACIONES_ARTICULADA: NonNullable<Barra["liberaciones"]> = {
   fin: [false, false, false, true, true, true],
 };
 
-const SIN_NIVEL = "En un alzado, una barra va de planta a planta: lleve el punto a la línea de nivel de una planta (o a un nudo, una viga o un eje en ella).";
+const SIN_NIVEL = "Este alzado no tiene ninguna planta con cota: no se puede colocar la barra.";
 export const SIN_SECCION = "Elija en Propiedades la sección de la barra (o cree una).";
 
-/** «P1 (5; 0)»: un punto del modelo. */
-export const textoPunto = (q: PuntoModelo) => `${q.planta} (${rotulo(q.p[0], 4)}; ${rotulo(q.p[1], 4)})`;
+/** «P1 (5; 0)», «P1 +1,20 (5; 0)»: un punto del modelo. */
+export const textoPunto = (q: PuntoModelo) => `${q.planta}${q.dz ? ` ${q.dz > 0 ? "+" : "−"}${rotulo(Math.abs(q.dz), 4)}` : ""} (${rotulo(q.p[0], 4)}; ${rotulo(q.p[1], 4)})`;
 
 /** El punto del modelo del clic p (con su enganche); `primero`, el del primer extremo. */
 export function extremoBarra(p: Vec2, enganche: Enganche | null | undefined, ctx: ContextoHerramienta, primero: boolean): { ok: true; extremo: PuntoModelo } | { ok: false; mensaje: string } {
   const a = ctx.indice.alzado;
   if (a) {
-    const q = puntoModeloAlzado(a, p, enganche);
+    const q = puntoBarraAlzado(a, p, enganche);
     return q ? { ok: true, extremo: q } : { ok: false, mensaje: SIN_NIVEL };
   }
-  const planta = primero ? ctx.planta : ctx.plantillas.barraNiveles?.fin || ctx.planta;
+  if (enganche?.barra) return { ok: true, extremo: enganche.barra };
+  const t = ctx.plantillas.barraNiveles;
+  const dz = primero ? t?.dzInicio : t?.dzFin;
+  const planta = primero ? ctx.planta : t?.fin || ctx.planta;
   if (!ctx.modelo.plantas.some((x) => x.id === planta)) return { ok: false, mensaje: `No hay ninguna planta «${planta}»: elija otra en Propiedades.` };
-  return { ok: true, extremo: { planta, p } };
+  return { ok: true, extremo: { planta, p, ...(dz ? { dz } : {}) } };
 }
 
 /** La barra de a a b con la plantilla, sin id, en el orden de la fila de la tabla. */
 export function barraDe(a: PuntoModelo, b: PuntoModelo, t: PlantillaBarra, /** De madera: articulada si la plantilla no dice otra cosa (MD-i). */ madera = false): Omit<Barra, "id"> {
   return {
-    inicio: { planta: a.planta, x: a.p[0], y: a.p[1] },
-    fin: { planta: b.planta, x: b.p[0], y: b.p[1] },
+    inicio: { planta: a.planta, x: a.p[0], y: a.p[1], ...(a.dz ? { dz: a.dz } : {}) },
+    fin: { planta: b.planta, x: b.p[0], y: b.p[1], ...(b.dz ? { dz: b.dz } : {}) },
     seccion: t.seccion!,
     ...(t.giro ? { giro: t.giro } : {}),
     ...(t.soloTraccion ? { soloTraccion: true } : {}),
+    ...(t.descansa ? { descansa: true } : {}),
     ...((t.articulada ?? madera) ? { liberaciones: { inicio: [...LIBERACIONES_ARTICULADA.inicio!], fin: [...LIBERACIONES_ARTICULADA.fin!] } } : {}),
   } as Omit<Barra, "id">;
 }
@@ -86,10 +95,20 @@ export function pasoBarra(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerrami
   const a = e.extremo;
   if (!a) return { estado: { puntos: [{ p: ev.p }], extremo: r.extremo } };
   // El segundo clic de un doble clic, en el mismo punto, no es una barra
-  if (a.planta === r.extremo.planta && igual(a.p, r.extremo.p)) return { estado: e };
+  if (a.planta === r.extremo.planta && igual(a.p, r.extremo.p) && (a.dz ?? 0) === (r.extremo.dz ?? 0)) return { estado: e };
   const id = idNuevo(ctx.modelo, "B");
   const barra = { id, ...barraDe(a, r.extremo, t, seccionDeMadera(ctx.modelo, t.seccion)) };
-  return { estado: ESTADO_INICIAL, hecho: { operacion: { op: "crear", coleccion: "barras", objeto: barra as unknown as Objeto }, etiqueta: `Barra ${id}, de ${a.planta} a ${r.extremo.planta}` } };
+  return { estado: ESTADO_INICIAL, hecho: { operacion: { op: "crear", coleccion: "barras", objeto: barra as unknown as Objeto }, etiqueta: `Barra ${id}, de ${a.planta} a ${r.extremo.planta}`, ...(comoViga(ctx.modelo, a, r.extremo) ? { avisos: [COMO_VIGA] } : {}) } };
+}
+
+/** MD3: una barra horizontal, en el plano de una planta y de pilar a pilar, es una viga dibujada como barra. */
+export const COMO_VIGA = "Va horizontal de pilar a pilar en una planta: si es una viga, dibújela con Viga, que lleva el forjado, su armado y su flecha entre apoyos.";
+function comoViga(m: ModeloFisico, a: PuntoModelo, b: PuntoModelo): boolean {
+  if (a.planta !== b.planta || a.dz || b.dz) return false;
+  const k = m.plantas.findIndex((p) => p.id === a.planta);
+  const enPilar = (p: Vec2) =>
+    (m.pilares ?? []).some((x) => Math.abs(x.x - p[0]) < 0.05 && Math.abs(x.y - p[1]) < 0.05 && m.plantas.findIndex((q) => q.id === x.hasta) <= k && m.plantas.findIndex((q) => q.id === x.desde) >= k);
+  return enPilar(a.p) && enPilar(b.p);
 }
 
 /** El primer extremo en la vista, y la línea hasta el cursor. */
@@ -106,9 +125,9 @@ export function ayudaBarra(e: EstadoHerramienta, t: Plantillas, alzado: boolean)
   const fin = t.barraNiveles?.fin;
   if (!e.extremo)
     return alzado
-      ? "Barra: el primer extremo, en el nivel de una planta (el nudo de un pilar, una viga, el cruce con un eje o la línea de nivel; o «u; z» e Intro). Esc vuelve a Elegir."
-      : "Barra: el primer extremo, en esta planta (o en un alzado, en un nivel). Esc vuelve a Elegir.";
-  const donde = alzado ? "en el nivel de una planta" : fin ? `en ${fin} (Propiedades)` : "en la planta de la vista";
+      ? "Barra: el primer extremo (un pilar, una viga, otra barra, una línea de nivel o cualquier altura; o «u; z» e Intro). Esc vuelve a Elegir."
+      : "Barra: el primer extremo, en esta planta o sobre otra barra (o en un alzado, a cualquier altura). Esc vuelve a Elegir.";
+  const donde = alzado ? "a cualquier altura" : fin ? `en ${fin} (Propiedades)` : "en la planta de la vista";
   return `Barra desde ${textoPunto(e.extremo)}: el segundo extremo, ${donde}. Retroceso o Esc lo quitan.`;
 }
 

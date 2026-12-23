@@ -153,6 +153,8 @@ export function cargasPorPlanta(c: Extract<ResultadoCompilacion, { valido: true 
     for (const n of ns) if (modelo.nudos[n]!.z > modelo.nudos[mejor]!.z) mejor = n;
     return mapeo.nudos[mejor]!.planta;
   };
+  // MD3: una barra con nudos a media altura, a la más alta de sus dos plantas, como las demás
+  const altaDe = (b: number) => ((ps) => ps && (plantas.indexOf(ps[0]) <= plantas.indexOf(ps[1]) ? ps[0] : ps[1]))(mapeo.barras[b]!.plantas);
   const r = new Map<string, ModeloAnalitico>();
   for (const p of plantas)
     r.set(p, {
@@ -161,7 +163,7 @@ export function cargasPorPlanta(c: Extract<ResultadoCompilacion, { valido: true 
         id: caso.id,
         ...(caso.derivado ? { derivado: caso.derivado } : {}),
         nodales: (caso.nodales ?? []).filter((x) => mapeo.nudos[x.nudo]!.planta === p),
-        barras: (caso.barras ?? []).filter((x) => plantaNudos(modelo.barras![x.barra]!.nudos) === p),
+        barras: (caso.barras ?? []).filter((x) => (altaDe(x.barra) ?? plantaNudos(modelo.barras![x.barra]!.nudos)) === p),
         laminas: (caso.laminas ?? []).filter((x) => plantaNudos(modelo.laminas![x.lamina]!.nudos) === p),
       })),
     });
@@ -298,7 +300,7 @@ export function envolventes(q: Consultas, conjunto: ConjuntoCombinaciones, o: { 
   if (o.planta && !q.fisico.plantas.some((p) => p.id === o.planta)) return no("consulta/no-existe", `La planta ${o.planta} no existe.`, [o.planta]);
   const plantaDe = (b: number) => {
     const m = mapeo.barras[b]!;
-    return m.tipo === "pilar" ? q.fisico.plantas[m.tramo]!.id : mapeo.nudos[modelo.barras![b]!.nudos[0]]!.planta;
+    return m.tipo === "pilar" ? q.fisico.plantas[m.tramo]!.id : m.plantas ? m.plantas[0] : mapeo.nudos[modelo.barras![b]!.nudos[0]]!.planta;
   };
   const grupos = new Map<string, GrupoEnvolvente & { ids: Set<string>; sinAxil: Set<string> }>();
   for (const [pieza, barras] of Object.entries(mapeo.piezas)) {

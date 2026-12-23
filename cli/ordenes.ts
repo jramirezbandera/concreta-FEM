@@ -833,7 +833,7 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
   if (rp && !rp.valido) return mala(rp.diagnosticos);
   const rv = conVigas ? comprobarVigas(q, l.proyecto.armado?.vigas, datos, { ...(idsVigas.length ? { ids: idsVigas } : {}), proponer: armar, filas, ...acero }) : null;
   if (rv && !rv.valido) return mala(rv.diagnosticos);
-  const rb = conBarras ? comprobarBarras(q, { ...(idsBarras.length ? { ids: idsBarras } : {}), filas, ...acero }) : null;
+  const rb = conBarras ? comprobarBarras(q, { ...(idsBarras.length ? { ids: idsBarras } : {}), filas, ...acero, ...(datos?.flechaActiva !== undefined ? { flechaActiva: datos.flechaActiva } : {}) }) : null;
   if (rb && !rb.valido) return mala(rb.diagnosticos);
   const rg = conViguetas ? comprobarViguetas(q, { ...(idsPanos.length ? { ids: idsPanos } : {}), filas, ...contextosDe(l.proyecto.obra, l.proyecto.armado), ...(datos?.flechaActiva !== undefined ? { flechaActiva: datos.flechaActiva } : {}) }) : null;
   if (rg && !rg.valido) return mala(rg.diagnosticos);

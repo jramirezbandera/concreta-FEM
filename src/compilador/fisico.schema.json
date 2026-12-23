@@ -325,6 +325,9 @@
         },
         "soloTraccion": {
           "type": "boolean"
+        },
+        "descansa": {
+          "type": "boolean"
         }
       },
       "required": [

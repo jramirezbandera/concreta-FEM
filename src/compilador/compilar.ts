@@ -35,6 +35,7 @@ import { avisarApoyosBandas } from "./bandas.ts";
 import { camposDesconocidos } from "./campos.ts";
 import { construirCargas, diferenciaResultantes, resultanteAnalitica, TOL_SIN_PERDIDAS } from "./cargas.ts";
 import { resolverOpciones, type ModeloFisico, type OpcionesCompilacion, type OpcionesResueltas } from "./fisico.ts";
+import { girosLibres } from "./girosLibres.ts";
 import { CUANTO_ORDEN } from "./geometria2d.ts";
 import { huellaDe } from "./huella.ts";
 import { construirLosas, direccionEje1, pilaresSolapadosSinLosa, type Losas } from "./losas.ts";
@@ -301,7 +302,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
   }
   // Maestros de diafragma: en el centro de los nudos de su planta (sumados en orden canónico)
   const restricciones: Restriccion[] = [];
-  const mapRestr: { planta: string; pilar?: string; viga?: string; muro?: string }[] = [];
+  const mapRestr: Mapeo["restricciones"] = [];
   for (const d of [...piezas.diafragmas].sort((a, b) => ctx.cotas[a.k]! - ctx.cotas[b.k]!)) {
     const esclavos = d.nudos.map((n) => nuevo[n]!).sort((a, b) => a - b);
     let sx = 0;
@@ -337,6 +338,14 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
     const planta = ctx.plantas[h.k]!.id;
     restricciones.push({ tipo: "enlace-rigido", id: `${h.viga}@${planta}:huella-muro`, maestro: nuevo[h.maestro]!, esclavos: h.esclavos.map((n) => nuevo[n]!).sort((a, b) => a - b) });
     mapRestr.push({ planta, viga: h.viga });
+  }
+  // Fase MD3: las barras que descansan en lo que cruzan, con sus giros libres salvo el de su eje
+  const cuentaArt = new Map<string, number>();
+  for (const x of [...topo.barras.articulaciones].sort((a, b) => nuevo[a.esclavo]! - nuevo[b.esclavo]!)) {
+    const i = (cuentaArt.get(x.barra) ?? 0) + 1;
+    cuentaArt.set(x.barra, i);
+    restricciones.push({ tipo: "articulacion", id: `${x.barra}:descansa${i}`, maestro: nuevo[x.maestro]!, esclavos: [nuevo[x.esclavo]!], eje: x.eje });
+    mapRestr.push({ planta: ctx.plantas[topo.nudos[x.esclavo]!.k]!.id, barra: x.barra });
   }
   // Fase ZT2: las zapatas comunes de los muros, toda su base como un sólido rígido
   for (const x of cimentacion.porMuro) {
@@ -493,6 +502,8 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
   const centro: Vec3 = nudos.length ? [(min[0]! + max[0]!) / 2, (min[1]! + max[1]!) / 2, (min[2]! + max[2]!) / 2] : [0, 0, 0];
   // Fase LI: las barras (fase BN) con un extremo en una losa inclinada, ya en su sitio: sus cargas van por
   // su longitud, sus estaciones y sus ejes reales, aparte de las demás, que se calculan en plano
+  if (subidas) sinApoyarEnInclinadas(topo, piezas, subidas, diag);
+  if (diag.hayErrores) return fallo();
   const rectasInclinadas = subidas ? inclinarBarras(ctx, topo, piezas, subidas, diag) : null;
   if (diag.hayErrores) return fallo();
   const cargas = construirCargas(ctx, topo, piezas, losas, centro, diag, panos, rectasInclinadas);
@@ -687,6 +698,10 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
     if (diag.hayErrores) return fallo();
   }
 
+  // MD3: los giros que nadie sujeta en los nudos de las barras (una cumbre articulada, una hilera que rueda)
+  const giros = girosLibres(modelo, piezas.barras.flatMap((b, i) => (b.tipo === "barra" ? [i] : [])));
+  if (giros.length) modelo = { ...modelo, muelles: [...(modelo.muelles ?? []), ...giros.map((g) => g.muelle)] };
+
   const piezasMap: Record<string, number[]> = {};
   piezas.barras.forEach((b, i) => !b.auxiliar && (piezasMap[b.pieza] ??= []).push(i));
   const panoDeVigueta = new Map(panos.viguetas.map((v) => [v.id, ctx.panos[v.pano]!.pano.id] as const));
@@ -707,6 +722,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
       tipo: b.tipo,
       tramo: b.tramo,
       ...(b.trozo !== undefined ? { trozo: b.trozo } : {}),
+      ...(b.tipo === "barra" && (piezas.barras.some((x) => x !== b && x.pieza === b.pieza) || topo.nudos[b.i]!.aire || topo.nudos[b.j]!.aire) ? { plantas: [ctx.barraDe.get(b.pieza)!.inicio.planta, ctx.barraDe.get(b.pieza)!.fin.planta] as const } : {}),
       s: estaciones?.get(i) ?? b.s,
       ...(b.auxiliar ? { auxiliar: true as const } : {}),
       ...(b.zapata ? { zapata: true as const } : {}),
@@ -814,6 +830,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
     diagnosticos: diag.lista,
     // VS1: las puntuales del viento van al diafragma como las de SP-5, pero se dicen en su hipótesis
     hipotesis: [
+      ...(giros.length ? [`Giros sin coacción en ${new Set(giros.flatMap((g) => g.nudos)).size} nudos de las barras (${[...new Set(giros.map((g) => modelo.nudos[g.muelle.nudos[0]]!.id))].slice(0, 6).join("; ")}${giros.length > 6 ? "…" : ""}): todo lo que llega a ellos está articulado, así que nada les da momento. Su giro se fija para poder calcular, sin efecto en los resultados.`] : []),
       ...hipotesis(ctx, op, piezas, losas, panos, modificadoresDe, equilibrio, barras.some((b) => b.offsets), cargas.alDiafragma.filter((id) => !delViento.has(id)), planas),
       ...[hipotesisCimentacion(ctx, cimentacion.porLosa), hipotesisTerrenoVigas(cimentacion.porViga), hipotesisTerrenoMuros(ctx, cimentacion.porMuro)].filter((h): h is string => h !== null),
       ...[hipotesisInclinacion(ctx, [...new Set(topo.tramos.filter((tv) => tv.rampa !== undefined).map((tv) => tv.viga.id))], [...new Set([...piezas.cambiosPilar.keys()].map((c) => c.slice(0, c.lastIndexOf("@"))))], [...piezas.cabezasRampa.keys()])].filter((h): h is string => h !== null),
@@ -867,6 +884,7 @@ function subidasNudos(ctx: Contexto, topo: Topologia, losas: Losas, diag: Diagno
       if (nd.z === undefined) r[n] = cotaPlano(ctx.losas[nd.rampa]!.plano!, nd.x, nd.y) - ctx.cotas[nd.k]!;
       return;
     }
+    if (nd.aire) return; // MD3: está donde se dibuja; con una losa inclinada en medio, `sinApoyarEnInclinadas`
     if (nd.z === undefined) {
       r[n] = sube(nd.k, nd.x, nd.y);
       return;
@@ -917,6 +935,20 @@ function subidasNudos(ctx: Contexto, topo: Topologia, losas: Losas, diag: Diagno
   for (const id of [...movidos].sort())
     diag.error("muro/empuje-bajo-inclinada", `El muro ${id} tiene un empuje y llega a una losa inclinada: todavía no se admite (fase LI).`, [id]);
   return r;
+}
+
+/**
+ * MD3: una barra a la que otra sujeta o que otra parte, con un extremo o un apoyo en una losa inclinada, se
+ * movería con ella y dejaría de tocar a las demás. Todavía no se admite.
+ */
+function sinApoyarEnInclinadas(topo: Topologia, piezas: Piezas, subidas: Float64Array, diag: Diagnosticos): void {
+  const enlazadas = new Set<string>([...topo.barras.cadenas.keys()]);
+  for (const b of piezas.barras) if (b.tipo === "barra" && (topo.nudos[b.i]!.aire || topo.nudos[b.j]!.aire)) enlazadas.add(b.pieza);
+  const mal = new Set<string>();
+  for (const b of piezas.barras) if (b.tipo === "barra" && enlazadas.has(b.pieza) && (subidas[b.i] !== 0 || subidas[b.j] !== 0)) mal.add(b.pieza);
+  for (const x of topo.barras.articulaciones) if (subidas[x.maestro] !== 0) mal.add(x.barra);
+  if (mal.size)
+    diag.error("barra/apoyo-en-inclinada", `${mal.size === 1 ? `La barra ${[...mal][0]} llega` : `Las barras ${[...mal].sort().join(", ")} llegan`} a una losa inclinada y ${mal.size === 1 ? "está unida" : "están unidas"} además a otras barras o a media altura: todavía no se admite. Apóyela en una viga, un pilar o un muro.`, [...mal].sort());
 }
 
 /**
@@ -1115,10 +1147,13 @@ function hipotesis(ctx: Contexto, op: OpcionesResueltas, piezas: Piezas, losas: 
   // Fase BN: las barras entre dos niveles, sus ejes y sus zonas rígidas (CB-f)
   const deBarras = piezas.barras.filter((b) => b.tipo === "barra");
   if (deBarras.length) {
-    const rigidas = deBarras.filter((b) => b.s[1] > 0 || b.s[2] < b.s[3]).map((b) => b.pieza);
+    const rigidas = deBarras.filter((b) => b.s[1] > b.s[0] || b.s[2] < b.s[3]).map((b) => b.pieza);
+    const enElAire = deBarras.some((b) => b.tramo > 0) || ctx.barras.some((b) => b.inicio.dz || b.fin.dz);
     h.push(
-      `Barras entre dos niveles (${deBarras.map((b) => b.pieza).join(", ")}): rectas del punto dibujado de su inicio al de su fin, cada extremo unido a lo que encuentra en su planta como un apoyo puntual (un pilar, un nudo, una viga, una losa o un muro). Ejes locales: x del inicio al fin, z en el plano vertical que las contiene y hacia arriba. Zona rígida sólo hasta la cara de los pilares de hormigón a los que llegan (CB-f)${rigidas.length ? `: ${rigidas.join(", ")}` : "; ninguna la tiene"}.`,
+      `Barras entre dos niveles (${[...new Set(deBarras.map((b) => b.pieza))].join(", ")}): rectas del punto dibujado de su inicio al de su fin, cada extremo unido a lo que encuentra en su planta como un apoyo puntual (un pilar, un nudo, una viga, una losa o un muro)${enElAire ? " o, a media altura, a un pilar o a otra barra, que se parte ahí" : ""}. Ejes locales: x del inicio al fin, z en el plano vertical que las contiene y hacia arriba. Zona rígida sólo hasta la cara de los pilares de hormigón a los que llegan (CB-f)${rigidas.length ? `: ${rigidas.join(", ")}` : "; ninguna la tiene"}.`,
     );
+    const descansan = ctx.barras.filter((b) => b.descansa).map((b) => b.id);
+    if (descansan.length) h.push(`Barras que descansan en lo que cruzan (${descansan.join(", ")}): siguen continuas y le pasan su carga por una articulación que gira en todo salvo alrededor de su propio eje, sin darle momento. No descansan en las sólo a tracción. Dos barras que sólo se cruzan no se tocan.`);
     const traccion = ctx.barras.filter((b) => b.soloTraccion).map((b) => b.id);
     if (traccion.length) h.push(`Barras declaradas sólo a tracción (${traccion.join(", ")}): se calculan lineales, con las dos diagonales de una cruz activas; si alguna queda comprimida en una combinación, se avisa.`);
   }

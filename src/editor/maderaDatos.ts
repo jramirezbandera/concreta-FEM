@@ -29,16 +29,18 @@ export interface DefCampoMadera {
 }
 
 const BETAS: DefCampoMadera[] = [
-  { clave: "betaY", etiqueta: "β en el plano del canto", defecto: "1", ayuda: "Lk = β·L, con L la de la pieza entre nudos. Vacío, 1. En un par con nudillo, 1 se queda corto." },
+  { clave: "betaY", etiqueta: "β en el plano del canto", defecto: "1", ayuda: "Lk = β·L, con L la de la pieza entre nudos. Vacío, 1." },
   { clave: "betaZ", etiqueta: "β en el otro plano", defecto: "1", ayuda: "En el plano perpendicular al canto. Vacío, 1." },
 ];
 const BORDES: DefCampoMadera[] = [
   { clave: "lcrSup", etiqueta: "Borde superior, entre sujeciones", unidad: "m", defecto: "automática", ayuda: "0: sujeto en continuo. Vacía: 0 si tiene un forjado encima y, si no, la longitud." },
   { clave: "lcrInf", etiqueta: "Borde inferior, entre sujeciones", unidad: "m", defecto: "la longitud", ayuda: "0: sujeto en continuo. Vacía: la longitud de la pieza." },
 ];
+/** De las barras: las longitudes de pandeo salen de las piezas que llegan a ellas (MD3). */
+const BETAS_BARRA: DefCampoMadera[] = BETAS.map((x) => ({ ...x, defecto: "automático", ayuda: "Lk = β·L, con L la longitud entera de la barra. Vacío, el programa mira dónde la sujetan las piezas que llegan a ella." }));
 /** De las viguetas: lo mismo, con lo que toma solo un forjado con su tablero encima. */
 const DE_VIGUETAS: DefCampoMadera[] = [{ ...BORDES[0]!, defecto: "sujeto", ayuda: "0: sujeto en continuo por el tablero. Vacía, así. Si el tablero no las sujeta, la distancia entre sujeciones." }, { ...BORDES[1]!, defecto: "la luz", ayuda: "0: sujeto en continuo. Vacía: la luz del vano. Cuenta donde el momento es negativo." }, ...BETAS];
-export const camposMadera = (clase: "pilar" | "viga" | "barra" | "viguetas"): DefCampoMadera[] => (clase === "pilar" ? BETAS : clase === "viguetas" ? DE_VIGUETAS : [...BORDES, ...BETAS]);
+export const camposMadera = (clase: "pilar" | "viga" | "barra" | "viguetas"): DefCampoMadera[] => (clase === "pilar" ? BETAS : clase === "viguetas" ? DE_VIGUETAS : clase === "barra" ? [...BORDES, ...BETAS_BARRA] : [...BORDES, ...BETAS]);
 
 /** `cargaCompartida`: «si» o vacío (sólo en las viguetas). */
 export type BorradorMadera = Record<CampoMadera | "claseServicio" | "cargaCompartida", string>;

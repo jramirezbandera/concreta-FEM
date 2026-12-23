@@ -29,7 +29,7 @@ interface ExtremoBarra {
   planta: string;
   x: number;
   y: number;
-  /** m sobre la cota de la planta. Previsto en el esquema; en BN sólo 0 (`barra/dz-no-admitido`). */
+  /** m sobre la cota de la planta (desde MD3, `madera.md` §8; en BN sólo 0). */
   dz?: number;
 }
 
@@ -247,7 +247,7 @@ Pasa el criterio; falta la puerta de uso (con la de BN2).
   - el cruce de cada eje de replanteo con cada nivel, y los extremos de las barras del plano;
   - las líneas de nivel: el más cercano y la perpendicular desde el primer extremo (una barra vertical).
 - **La herramienta Barra** (`src/editor/dibujo/barra.ts`), en la barra de Modelo tras Viga, con dos clics:
-  - en un alzado, cada extremo en el nivel en que se hace clic; un punto que no está en una línea de nivel es un error (en BN, `dz` = 0);
+  - en un alzado, cada extremo en el nivel en que se hace clic; un punto que no está en una línea de nivel es un error (en BN; desde MD3 va a su altura);
   - en planta, el primero en la de la vista y el segundo en la «planta del fin» de la plantilla o, sin ella, en la de la vista del segundo clic;
   - el primer extremo es del modelo: sigue al pasar a otra vista, se pinta en todas y el segundo clic puede ir en cualquiera (en un alzado y en una planta, o en dos plantas);
   - plantilla: sección (sin ninguna de barras, se crea con acero propuesto, como en la tabla), giro, uniones «Empotradas» o «Articuladas» (las de la diagonal del pórtico: My y Mz en los dos extremos y la torsión en el fin), «sólo tracción» y la planta del fin;
@@ -279,6 +279,6 @@ Las pruebas de dibujo de antes (`src/editor`, 386, y las de la app) pasan sin ca
 
 ## 7. Después de BN
 
-- **`dz`:** un nudo intermedio en el pilar (lo parte) y las mesetas.
+- **`dz` y las barras que apoyan en otras:** hechos en MD3 (`madera.md` §8). Quedan las mesetas.
 - **El objeto `cruz`.**
 - **Lo no lineal (§4 de `cimentacion-y-arriostramientos.md`):** las barras sólo a tracción de verdad.

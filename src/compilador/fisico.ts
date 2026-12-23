@@ -263,12 +263,15 @@ export interface CimentacionViga {
   balasto: number;
 }
 
-/** Extremo de una barra (fase BN): un punto en planta de una planta, a su cota. */
+/** Extremo de una barra (fase BN): un punto en planta de una planta, a su cota o a `dz` de ella (MD3). */
 export interface ExtremoBarra {
   planta: string;
   x: number;
   y: number;
-  /** m sobre la cota de la planta. Previsto en el esquema; en BN sólo 0 (`barra/dz-no-admitido`). */
+  /**
+   * m sobre la cota de la planta (negativo, por debajo). Por defecto, 0. A media altura el extremo se une
+   * a un pilar (lo parte), a otra barra o a los extremos de otras que acaben en el mismo punto (MD3).
+   */
   dz?: number;
   /**
    * Fase LI9: sobre un pilar que una rampa de la planta cruza (un graderío). Por defecto el extremo va
@@ -280,7 +283,9 @@ export interface ExtremoBarra {
 /**
  * Barra entre dos puntos del edificio (fase BN, `docs/fem3d/barras.md`): inclinada, horizontal (los
  * dos extremos en la misma planta) o vertical. Cada extremo se une a lo que encuentra en su planta
- * como un apoyo puntual: un pilar, un nudo, una viga, una losa o un muro.
+ * como un apoyo puntual: un pilar, un nudo, una viga, una losa o un muro; y si ahí no hay nada, a la
+ * barra que pasa por ese punto, que descansa en ella (MD3). Dos barras que sólo se cruzan no se unen.
+ * Una pieza horizontal entre pilares, lleve o no forjado, es una viga y no una barra.
  */
 export interface Barra {
   id: string;
@@ -294,6 +299,13 @@ export interface Barra {
   liberaciones?: { inicio?: Liberacion; fin?: Liberacion };
   /** Sólo trabaja a tracción. En BN se calcula lineal, con el aviso `barra/compresion` (CB-e, opción a). */
   soloTraccion?: boolean;
+  /**
+   * Descansa en lo que cruza (MD3): sigue continua sobre las vigas, los muros, los pilares y las otras
+   * barras por los que pasa, y les da su peso sin pasarles su flexión. Es una correa sobre varios pares o
+   * un par que vuela en el alero. No descansa en las barras `soloTraccion` (un tirante de
+   * arriostramiento no sostiene una correa). Sin él, sólo se une por sus extremos.
+   */
+  descansa?: boolean;
 }
 
 export interface ApoyoFisico {

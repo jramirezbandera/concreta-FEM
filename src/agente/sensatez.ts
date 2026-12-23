@@ -27,6 +27,7 @@ import { MARGEN_SNAP } from "../compilador/topologia.ts";
 import { compilarSeccion, materialElastico } from "../compilador/secciones.ts";
 import { TAMANO_MALLA, type CargaFisica, type CasoFisico, type Losa, type Material, type ModeloFisico, type OpcionesCompilacion, type PanoUnidireccional, type Seccion, type Vec2 } from "../compilador/fisico.ts";
 import { ppLosa as ppLosaFisica, ppPano } from "../compilador/pesoForjado.ts";
+import { puntosBarra } from "../compilador/barras.ts";
 import { areaConSigno, momentosInterseccion, puntoEnRegion, recorteRegionConvexo, type Region } from "../compilador/poligonos.ts";
 import { TIRA_MAXIMA } from "../compilador/anchosVigas.ts";
 import { ejeSeccion } from "../compilador/puntoFijo.ts";
@@ -1040,6 +1041,41 @@ function bordes(f: ModeloFisico, P: Plantas, eps: number): Registro[] {
   return [reg];
 }
 
+/**
+ * MD3: una viga dibujada como barra: horizontal en el plano de una planta, de pilar a pilar, de hormigón o
+ * con cargas verticales, o la que va por debajo de un forjado de su planta. Como barra no lleva el forjado, ni su armado, ni sus vanos entre apoyos. Las sólo a
+ * tracción y las diagonales sin carga (un arriostramiento horizontal) no se miran: bajo un forjado, sólo las
+ * que van según alguno de sus lados.
+ */
+function barrasComoVigas(f: ModeloFisico): Registro[] {
+  const reg = new Registro("sensatez/barra-como-viga", "Barras que son vigas", "una barra horizontal en el plano de una planta, de pilar a pilar (de hormigón o con cargas verticales) o bajo un forjado");
+  if (!f.barras?.length) return [];
+  reg.aplica();
+  const orden = new Map(f.plantas.map((p, i) => [p.id, i]));
+  const enPilar = (e: { planta: string; x: number; y: number }) =>
+    (f.pilares ?? []).some((p) => Math.abs(p.x - e.x) <= 0.05 && Math.abs(p.y - e.y) <= 0.05 && orden.get(p.hasta)! <= orden.get(e.planta)! && orden.get(p.desde)! >= orden.get(e.planta)!);
+  /** A menos de 10° del lado pq o de su perpendicular. */
+  const paralelas = (p: readonly number[], q: readonly number[], b: { inicio: { x: number; y: number }; fin: { x: number; y: number } }) => {
+    const [u, v] = [[q[0]! - p[0]!, q[1]! - p[1]!], [b.fin.x - b.inicio.x, b.fin.y - b.inicio.y]] as const;
+    const l = Math.hypot(...u) * Math.hypot(...v);
+    return l > 0 && Math.min(Math.abs(u[0]! * v[1]! - u[1]! * v[0]!), Math.abs(u[0]! * v[0]! + u[1]! * v[1]!)) <= Math.sin(Math.PI / 18) * l;
+  };
+  const hormigon = new Set((f.secciones ?? []).filter((s) => f.materiales.find((m) => m.id === s.material)?.tipo === "hormigon").map((s) => s.id));
+  for (const b of f.barras) {
+    if (b.soloTraccion || b.inicio.planta !== b.fin.planta || b.inicio.dz || b.fin.dz) continue;
+    const forjado = [...(f.losas ?? []), ...(f.panos ?? [])].find((l) => l.planta === b.inicio.planta && [0.25, 0.5, 0.75].every((t) => puntoEnRegion([b.inicio.x + t * (b.fin.x - b.inicio.x), b.inicio.y + t * (b.fin.y - b.inicio.y)], { contorno: l.contorno, huecos: l.huecos ?? [] })));
+    if (forjado && forjado.contorno.some((p, i) => paralelas(p, forjado.contorno[(i + 1) % forjado.contorno.length]!, b))) {
+      reg.aviso(`La barra ${b.id} pasa por debajo de ${forjado.id} en ${b.inicio.planta}, pero el forjado no apoya en ella: una barra sólo se une por sus extremos. Si lo sostiene, póngala como viga.`, [b.id, forjado.id]);
+      continue;
+    }
+    if (!enPilar(b.inicio) || !enPilar(b.fin)) continue;
+    const cargada = (f.cargas ?? []).some((c) => c.tipo === "barra" && c.barra === b.id && (c.q[2] !== 0 || (c.qb?.[2] ?? 0) !== 0));
+    if (!cargada && !hormigon.has(b.seccion)) continue;
+    reg.aviso(`La barra ${b.id} va horizontal de pilar a pilar en ${b.inicio.planta}: si es una viga, póngala como viga. Como barra no recibe el forjado ni las cargas de superficie que caigan en ella, y no se arma.`, [b.id]);
+  }
+  return [reg];
+}
+
 // ─── Objetos lejos del resto ────────────────────────────────────────────────────────────────────
 
 /**
@@ -1134,12 +1170,30 @@ function unionesMadera(f: ModeloFisico): Registro[] {
   const reg = new Registro("sensatez/madera-empotrada", "Uniones de las piezas de madera", "un extremo de viga o de barra de madera, o la base de un pilar de madera, unido rígidamente");
   const rigido = (l: readonly boolean[] | undefined) => !l?.[4] && !l?.[5];
   const lista = (ids: string[]) => `${ids.slice(0, 8).join(", ")}${ids.length > 8 ? ` y ${ids.length - 8} más` : ""}`;
+  // MD3: a un extremo a media altura al que sólo llegan barras articuladas (la hilera en su última pareja de
+  // pares) o nada (el vuelo de una correa) no se le da momento, aunque no lleve la articulación escrita
+  const ejes = (f.barras ?? []).flatMap((b) => ((p) => (p ? [{ b, p }] : []))(puntosBarra(f.plantas, b)));
+  const soloArticuladas = (id: string, e: "inicio" | "fin"): boolean => {
+    const yo = ejes.find((x) => x.b.id === id);
+    if (!yo || !yo.b[e].dz) return false;
+    const P = yo.p[e === "inicio" ? 0 : 1];
+    const lejos = (Q: readonly number[]) => Math.hypot(P[0] - Q[0]!, P[1] - Q[1]!, P[2] - Q[2]!) > 0.05;
+    if ((f.pilares ?? []).some((p) => Math.hypot(p.x - P[0], p.y - P[1]) <= 0.05)) return false;
+    return ejes.every(({ b, p: [A, B] }) => {
+      if (b.id === id) return true;
+      if (!lejos(A)) return !rigido(b.liberaciones?.inicio);
+      if (!lejos(B)) return !rigido(b.liberaciones?.fin);
+      const d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]];
+      const t = ((P[0] - A[0]) * d[0]! + (P[1] - A[1]) * d[1]! + (P[2] - A[2]) * d[2]!) / (d[0]! ** 2 + d[1]! ** 2 + d[2]! ** 2 || 1);
+      return t <= 0 || t >= 1 || lejos([A[0] + t * d[0]!, A[1] + t * d[1]!, A[2] + t * d[2]!]);
+    });
+  };
   for (const [tipo, xs] of [["viga", f.vigas ?? []], ["barra", f.barras ?? []]] as const) {
     const malas: string[] = [];
     for (const x of xs) {
       if (!seccionDeMadera(f, x.seccion)) continue;
       reg.aplica();
-      if (rigido(x.liberaciones?.inicio) || rigido(x.liberaciones?.fin)) malas.push(x.id);
+      if ((["inicio", "fin"] as const).some((e) => rigido(x.liberaciones?.[e]) && !(tipo === "barra" && soloArticuladas(x.id, e)))) malas.push(x.id);
     }
     if (malas.length) reg.aviso(`${malas.length === 1 ? `La ${tipo} de madera ${malas[0]} tiene` : `${malas.length} ${tipo}s de madera (${lista(malas)}) tienen`} algún extremo empotrado en lo que llega a él. Un herraje corriente es una articulación: déjelo articulado o proyecte una unión rígida, y compruébela aparte.`, malas);
   }
@@ -1168,7 +1222,7 @@ export function sensatezPrevia(f: ModeloFisico, opciones?: OpcionesCompilacion):
   const e = modeloEscrito(f);
   const P = new Plantas(e);
   const eps = opciones?.epsSnap ?? 0.05;
-  return [...datos(e), ...lejanos(e), ...alineados(e), ...cargas(e), ...pilares(e, P, eps), ...bordes(e, P, eps), ...unionesMadera(e)].map((r) => r.c);
+  return [...datos(e), ...lejanos(e), ...alineados(e), ...cargas(e), ...pilares(e, P, eps), ...bordes(e, P, eps), ...barrasComoVigas(e), ...unionesMadera(e)].map((r) => r.c);
 }
 
 export interface SensatezModelo {
@@ -1189,7 +1243,7 @@ export function sensatezModelo(f: ModeloFisico, opciones: OpcionesCompilacion | 
   // forjado); el peso propio, en el que se calcula (el que compila)
   const e = modeloEscrito(f);
   const Pe = e === f ? P : new Plantas(e);
-  const regs = [...datos(e), ...lejanos(e), ...alineados(e), ...cargas(e), ...cargasPorM2(e, Pe, res), ...pilares(e, Pe, eps), ...bordes(e, Pe, eps), ...unionesMadera(e), pp.registro];
+  const regs = [...datos(e), ...lejanos(e), ...alineados(e), ...cargas(e), ...cargasPorM2(e, Pe, res), ...pilares(e, Pe, eps), ...bordes(e, Pe, eps), ...barrasComoVigas(e), ...unionesMadera(e), pp.registro];
   // El mismo orden que en el informe: datos, objetos lejos, casi alineados, cargas, cargas por planta, pilares, bordes y peso propio
   return { comprobaciones: regs.map((r) => r.c), pesoPropio: pp.desglose };
 }

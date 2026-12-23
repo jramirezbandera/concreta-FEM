@@ -6,7 +6,8 @@
  *    y su γM, en todos los puntos que se miran: las secciones del tramo o de la barra y, en una viga, todas
  *    las estaciones de su diagrama. Con el sismo del programa, los signos pésimos (VS-o), con el axil hacia
  *    los dos lados.
- *  - **El pandeo (MD-d):** β = 1 entre nudos, o el escrito.
+ *  - **El pandeo (MD-d):** β = 1 entre nudos, o el escrito. En una barra a la que llegan otras, entre lo que la
+ *    sujeta en cada plano, con la tabla G.1 en un par con nudillo (MD3, `../pandeoBarras.ts`).
  *  - **El vuelco (MD-e):** el borde superior de una viga, sujeto en continuo si lleva un forjado encima; si
  *    no, y el inferior, la longitud de la pieza.
  *  - **La flecha de las vigas (MD-h),** de la deformada del modelo, con la fluencia de 7.1
@@ -37,7 +38,8 @@ import { combinacionesIncendio, proteccionDe, sinComprobar, type ResultadoIncend
 import { incendioMadera, type DemandaIncendio } from "./incendio.ts";
 import type { DatosMadera } from "./datos.ts";
 import { claseServicioDe, factoresMadera, filaMadera, piezaMadera, RecogerMadera, type ContextoMadera, type PiezaMadera } from "./pieza.ts";
-import { prepararSeccion, type EntradaSeccion } from "./seccion.ts";
+import { prepararSeccion, type EntradaSeccion, type SeccionPreparada } from "./seccion.ts";
+import { trozoEn, type PandeoBarra } from "../pandeoBarras.ts";
 
 export const escrito = (x: number | undefined): x is number => x !== undefined && Number.isFinite(x) && x >= 0;
 
@@ -69,18 +71,41 @@ function cerrar(base: Pick<ComprobacionTramo, "planta" | "plantaBase" | "seccion
   };
 }
 
+/**
+ * Las longitudes de pandeo y de vuelco de una barra en la estación s (MD3): las del trozo en que cae, entre lo
+ * que la sujeta en cada plano; lo escrito manda, y su β va por toda la barra. El borde superior vuelca entre
+ * lo que la sujeta de lado; el inferior, en toda su longitud (lo que llega puede no sujetarlo). En incendio no
+ * se cuentan las sujeciones escritas, como en las demás piezas.
+ */
+function longitudesBarra(L: number, d: DatosMadera | undefined, pandeo: PandeoBarra | null | undefined, s: number, fuego = false): ReturnType<typeof longitudes> {
+  const [cy, cz] = pandeo ? [trozoEn(pandeo.canto, s), trozoEn(pandeo.ancho, s)] : [null, null];
+  const r = longitudes(L, d, !fuego && escrito(d?.lcrSup) ? d.lcrSup : (cz?.L ?? L), !fuego && escrito(d?.lcrInf) ? d.lcrInf : L);
+  return { ...r, ...(cy && !escrito(d?.betaY) ? { Lky: 1000 * cy.L } : {}), ...(cz && !escrito(d?.betaZ) ? { Lkz: 1000 * cz.L } : {}) };
+}
+
 /** Los ELU de una pieza recta entre dos nudos (un tramo de pilar o una barra). */
-function filasPieza(q: Consultas, id: string, p: PiezaMadera, L: number, secciones: Secciones, ctx: ContextoMadera | undefined): { filas: FilaPilar[]; llamadas: number } {
+function filasPieza(q: Consultas, id: string, p: PiezaMadera, L: number, secciones: Secciones, ctx: ContextoMadera | undefined, pandeo?: PandeoBarra | null): { filas: FilaPilar[]; llamadas: number } {
   const d = ctx?.piezas?.[id];
-  const sec = prepararSeccion({ grado: p.grado, b: p.b, h: p.h, ...longitudes(L, d, escrito(d?.lcrSup) ? d.lcrSup : L, escrito(d?.lcrInf) ? d.lcrInf : L) });
+  const secs = new Map<string, SeccionPreparada>();
+  const seccionEn = (s: number): SeccionPreparada => {
+    const l = longitudesBarra(L, d, pandeo, s);
+    const clave = `${l.Lky}|${l.Lkz}|${l.lcrSup}`;
+    let r = secs.get(clave);
+    if (!r) secs.set(clave, (r = prepararSeccion({ grado: p.grado, b: p.b, h: p.h, ...l })));
+    return r;
+  };
   const factor = factoresMadera(q, p.grado, claseServicioDe(ctx, id));
-  const rec = new RecogerMadera<Lugar>();
-  for (const [extremo, demandas] of secciones) for (const x of demandas) rec.poner(sec, factor(x.comb), x, extremo);
+  const rec = new RecogerMadera<{ extremo: Lugar; sec: SeccionPreparada }>();
+  for (const [extremo, demandas] of secciones)
+    for (const x of demandas) {
+      const sec = seccionEn(x.s ?? 0);
+      rec.poner(sec, factor(x.comb), x, { extremo, sec });
+    }
   const filas = [...rec.peores.values()]
     .sort((a, b) => a.fila - b.fila)
     .map((w): FilaPilar => {
-      const fila = filaMadera(sec, w);
-      return { id: fila.id, descripcion: fila.description, articulo: fila.article, aprovechamiento: w.u, estado: fila.status, comb: w.comb, extremo: w.lugar, ...(w.s !== undefined ? { s: w.s } : {}), ...(w.pesimos ? { pesimos: true as const } : {}), fila };
+      const fila = filaMadera(w.lugar.sec, w);
+      return { id: fila.id, descripcion: fila.description, articulo: fila.article, aprovechamiento: w.u, estado: fila.status, comb: w.comb, extremo: w.lugar.extremo, ...(w.s !== undefined ? { s: w.s } : {}), ...(w.pesimos ? { pesimos: true as const } : {}), fila };
     });
   return { filas, llamadas: rec.evaluaciones };
 }
@@ -105,7 +130,7 @@ export function comprobarTramoMadera(q: Consultas, pilar: string, t: DemandasTra
 }
 
 /** Comprueba una barra de madera entre dos nudos; `secciones`, sus demandas. */
-export function comprobarBarraMadera(q: Consultas, id: string, seccion: Seccion, material: Material, L: number, secciones: Secciones, ctx: ContextoMadera | undefined, betaUno: boolean, soloTraccion = false): ComprobacionTramo {
+export function comprobarBarraMadera(q: Consultas, id: string, seccion: Seccion, material: Material, L: number, secciones: Secciones, ctx: ContextoMadera | undefined, betaUno: boolean, soloTraccion = false, pandeo?: PandeoBarra | null): ComprobacionTramo {
   const base = { planta: "", plantaBase: "", seccion: seccion.id };
   const p = piezaMadera(seccion, material);
   if ("motivo" in p) return cerrar(base, [], [{ motivo: p.motivo, demandas: 0 }], 0);
@@ -113,14 +138,14 @@ export function comprobarBarraMadera(q: Consultas, id: string, seccion: Seccion,
   if (mal) return cerrar(base, [], [{ motivo: mal, demandas: 0 }], 0);
   // Un tirante sólo trabaja a tracción: la compresión del cálculo lineal no es suya (la avisa la revisión)
   const suyas: Secciones = soloTraccion ? secciones.map(([e, d]) => [e, d.filter((x) => x.esfuerzos[0]! > 0)] as const) : secciones;
-  const r = filasPieza(q, id, p, L, suyas, ctx);
+  const r = filasPieza(q, id, p, L, suyas, ctx, pandeo);
   return cerrar(base, r.filas, [], r.llamadas);
 }
 
 /** El incendio de una pieza recta de madera (un tramo de pilar, trozo a trozo, o una barra). */
-function incendioRecta(id: string, tipo: TipoIncendio, p: PiezaMadera, e: Exigencia, trozos: readonly { L: number; demandas: readonly DemandaIncendio[] }[], ctx: ContextoMadera | undefined, inc: ContextoIncendio): ResultadoIncendio {
+function incendioRecta(id: string, tipo: TipoIncendio, p: PiezaMadera, e: Exigencia, trozos: readonly { L: number; demandas: readonly DemandaIncendio[]; longitudes?: ReturnType<typeof longitudes> }[], ctx: ContextoMadera | undefined, inc: ContextoIncendio): ResultadoIncendio {
   const caras = inc.piezas?.[id]?.caras ?? CARAS;
-  const rs = trozos.map((x) => incendioMadera(p, e, caras, proteccionDe(inc, id, tipo), longitudes(x.L, ctx?.piezas?.[id], x.L, x.L), x.demandas));
+  const rs = trozos.map((x) => incendioMadera(p, e, caras, proteccionDe(inc, id, tipo), x.longitudes ?? longitudes(x.L, ctx?.piezas?.[id], x.L, x.L), x.demandas));
   return rs.reduce((a, b) => ((b.llega ?? 0) < (a.llega ?? 0) || ((b.llega ?? 0) === (a.llega ?? 0) && (b.manda?.aprovechamiento ?? 0) > (a.manda?.aprovechamiento ?? 0)) ? b : a));
 }
 
@@ -133,10 +158,19 @@ export function incendioTramoMadera(pilar: string, t: DemandasTramo, ctx: Contex
 }
 
 /** El incendio de una barra de madera. */
-export function incendioBarraMadera(id: string, seccion: Seccion, material: Material, L: number, demandas: readonly DemandaIncendio[], ctx: ContextoMadera | undefined, inc: ContextoIncendio, e: Exigencia): ResultadoIncendio {
+export function incendioBarraMadera(id: string, seccion: Seccion, material: Material, L: number, demandas: readonly DemandaIncendio[], ctx: ContextoMadera | undefined, inc: ContextoIncendio, e: Exigencia, pandeo?: PandeoBarra | null): ResultadoIncendio {
   const p = piezaMadera(seccion, material);
   if ("motivo" in p) return sinComprobar(e, p.motivo);
-  return incendioRecta(id, "barras", p, e, [{ L, demandas }], ctx, inc);
+  // MD3: por trozos con las mismas longitudes de pandeo, como en los ELU
+  const grupos = new Map<string, { L: number; demandas: DemandaIncendio[]; longitudes: ReturnType<typeof longitudes> }>();
+  for (const x of demandas) {
+    const l = longitudesBarra(L, ctx?.piezas?.[id], pandeo, x.s ?? 0, true);
+    const clave = `${l.Lky}|${l.Lkz}|${l.lcrSup}`;
+    const g = grupos.get(clave);
+    if (g) g.demandas.push(x);
+    else grupos.set(clave, { L, demandas: [x], longitudes: l });
+  }
+  return incendioRecta(id, "barras", p, e, grupos.size ? [...grupos.values()] : [{ L, demandas }], ctx, inc);
 }
 
 // ─── Vigas ──────────────────────────────────────────────────────────────────────────────────────

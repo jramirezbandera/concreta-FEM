@@ -15,7 +15,7 @@ import { Consultas } from "../compilador/consultas.ts";
 import type { ModeloFisico } from "../compilador/fisico.ts";
 import { calcular } from "../motor/calcular.ts";
 import { iniciarNucleo } from "../nucleo/index.ts";
-import { porticoAcero, porticoArriostrado } from "../pruebas/barras.ts";
+import { cubiertaParYNudillo, porticoAcero, porticoArriostrado } from "../pruebas/barras.ts";
 import { casosValidos } from "../pruebas/comparar.ts";
 import { conjuntoCombinaciones } from "./combinaciones.ts";
 import { pieza, resumen } from "./consultas.ts";
@@ -39,7 +39,7 @@ function preparar(f: ModeloFisico) {
 }
 
 describe("BN2: peso propio esperado de A3", () => {
-  for (const [nombre, f] of [["arriostrado", porticoArriostrado()], ["acero", porticoAcero()]] as [string, ModeloFisico][]) {
+  for (const [nombre, f] of [["arriostrado", porticoArriostrado()], ["acero", porticoAcero()], ["cubierta (MD3)", cubiertaParYNudillo()]] as [string, ModeloFisico][]) {
     it(`${nombre}: el esperado es el del cálculo en cada planta`, () => {
       const esperado = pesoPropioEsperado(f, new Plantas(f));
       const calculado = pesoPropioCalculado(f, undefined)!;
@@ -127,5 +127,35 @@ describe("el umbral de las secciones de barras (`dimensionBarra`, de 0,01 a 1 m)
     expect(aviso(0.6)).toBe(false);
     expect(aviso(2)).toBe(true);
     expect(aviso(0.008)).toBe(true);
+  });
+});
+
+describe("MD3: una cubierta de barras apoyadas en otras", () => {
+  const f = cubiertaParYNudillo();
+  it("la bajada llega entera a los pilares, pasando de las correas a los pares y de los pares a los durmientes", () => {
+    const { q } = preparar(f);
+    const casos = new Set(["G", "CM", "S"]);
+    const r = bajadaTributaria(f, casos);
+    const total = r.reduce((s, x) => s + x.bajada, 0);
+    // El axil de la cabeza de cada pilar en los tres casos, a compresión positiva
+    const N = (id: string) => {
+      const t = q.pilar(id);
+      if (!t.valido) throw new Error("pilar");
+      return -[0, 1, 2].reduce((s, k) => s + t.valor[0]!.cabeza.esfuerzos[6 * k]!, 0);
+    };
+    // Lo que llega a la base menos el peso de los ocho pilares (3 m de 25 × 25)
+    const base = f.pilares!.reduce((s, p) => s + ((t) => (t.valido ? -[0, 1, 2].reduce((a, k) => a + t.valor[0]!.base.esfuerzos[6 * k]!, 0) : NaN))(q.pilar(p.id)), 0);
+    expect(total / (base - 8 * 25 * 0.0625 * 3)).toBeCloseTo(1, 9);
+    for (const x of r) expect(x.bajada / N(x.pilar), x.pilar).toBeGreaterThan(0.9), expect(x.bajada / N(x.pilar), x.pilar).toBeLessThan(1.1);
+  });
+  it("sin avisos de sensatez propios de las barras; dibujar un durmiente como barra, sí", () => {
+    const avisa = (g: ModeloFisico) => sensatezPrevia(g).flatMap((c) => (c.codigo === "sensatez/barra-como-viga" ? c.avisos : []));
+    expect(avisa(f)).toEqual([]);
+    const g: ModeloFisico = { ...f, vigas: f.vigas!.slice(1), barras: [...f.barras!, { id: "D1", inicio: { planta: "N1", x: 0, y: 0 }, fin: { planta: "N1", x: 0, y: 3 }, seccion: "durmiente" }], cargas: [...f.cargas!, { tipo: "barra", id: "q", caso: "CM", barra: "D1", ejes: "global", q: [0, 0, -1] }] };
+    expect(avisa(g)).toHaveLength(1);
+    // Una barra que pasa por debajo de un forjado: el forjado no apoya en ella
+    const h: ModeloFisico = { ...porticoArriostrado(), barras: [...porticoArriostrado().barras!, { id: "BF", inicio: { planta: "P1", x: 0, y: 2 }, fin: { planta: "P1", x: 5, y: 2 }, seccion: "v" }] };
+    expect(avisa(h).map((a) => a.ids?.[0])).toEqual(["BF"]);
+    expect(avisa(porticoArriostrado())).toEqual([]);
   });
 });

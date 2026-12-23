@@ -69,7 +69,9 @@ export function FormAcero({ pieza }: { pieza: string }) {
       <p className="nota" style={{ marginInline: 0 }}>
         {clase === "viga"
           ? "Vacío, el programa decide: el ala superior va sujeta en continuo si el vano tiene un forjado encima y, si no, vuelca con la luz del vano; la inferior, con la luz. Las vigas que acometen a media luz no se cuentan solas: escriba la distancia entre ellas."
-          : "La pieza se comprueba con su longitud entre nudos (β = 1): los esfuerzos llevan ya el segundo orden global y la imperfección. Escriba otro β si la pieza no pandea así."}
+          : clase === "barra"
+            ? "Vacío, el programa mira dónde la sujetan las piezas que llegan a ella en cada plano: las longitudes que ha tomado, en «Hipótesis de partida». Un β escrito multiplica la longitud entera."
+            : "La pieza se comprueba con su longitud entre nudos (β = 1): los esfuerzos llevan ya el segundo orden global y la imperfección. Escriba otro β si la pieza no pandea así."}
       </p>
     </div>
   );

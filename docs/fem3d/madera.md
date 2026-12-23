@@ -125,8 +125,7 @@ Las 11 barras en que el programa da más son ocho de la 01 con menos del 10 % y 
 
 **Lo que no hace todavía:**
 - las viguetas (hechas después: §7);
-- la tabla G.1 del par con nudillo no se reconoce sola: hay que escribir su β (MD3);
-- la flecha de las barras entre niveles;
+- la tabla G.1 del par con nudillo y la flecha de las barras (hechas después: §8);
 - el despiece y la sombra (MD5).
 
 ## 7. MD2, las viguetas de los forjados (2026-12-23)
@@ -167,7 +166,76 @@ En un edificio de dos plantas con 744 viguetas tarda unos 5 s.
 
 **Lo que no hace:** el tablero, la carga concentrada de uso, la compresión en los apoyos y la vibración.
 
-## 8. Lo que falta por saber
+## 8. MD3, las cubiertas de barras (2026-12-23)
+
+Una cubierta de par y nudillo, de pendolón o con correas ya se modela, se dibuja y se comprueba. Sirve igual para las de acero. Sin barras de estas, el modelo que se calcula no cambia ni un bit (los ejemplos y la cubierta de acero de un proyecto real de 48 035 nudos, comparados con el código de antes).
+
+### 8.1 Barra o viga
+
+- **Viga:** horizontal, en el plano de una planta, apoyada en pilares, muros u otras vigas. También las de una pérgola, lleven o no forjado.
+- **Barra:** va entre dos alturas o descansa en otra barra.
+
+Si se dibuja como barra lo que es una viga, la herramienta lo dice al momento y Diagnósticos lo avisa (`sensatez/barra-como-viga`). También avisa de la barra que pasa bajo un forjado: el forjado no apoya en ella.
+
+### 8.2 El modelo
+
+- **`dz`** en cada extremo: los metros sobre la cota de su planta (negativo, por debajo). Una cumbre no necesita una planta falsa.
+- **Una barra que acaba en otra la parte ahí.** Comparten el nudo, cada una con sus uniones. Lo mismo a media altura de un pilar.
+- **Dos barras que sólo se cruzan no se tocan** (una cruz de arriostramiento).
+- **`descansa`:** una correa o una hilera sigue entera sobre lo que cruza. Le da su carga sin empotrarse y puede volar más allá del último apoyo. En una barra sólo a tracción no descansa.
+- La geometría no se mueve: si dos piezas quedan a menos de 5 cm se unen con un brazo rígido, y se avisa por encima de 1 cm.
+- **No se admite** apoyar una barra en otra que llega a una losa inclinada (`barra/apoyo-en-inclinada`).
+
+**En el motor,** una restricción nueva, `articulacion`: el esclavo sigue los desplazamientos del maestro y gira libre salvo alrededor de su eje.
+
+**Los giros que nadie sujeta** (`girosLibres.ts`). Con todo articulado, una cumbre o una hilera pueden rodar sobre sí mismas, y el cálculo lo daba por un mecanismo. El compilador los encuentra y los fija con un muelle que no lleva nada. Si alguna carga les da momento, o si la cubierta no está arriostrada, el mecanismo es de verdad y sale como error.
+
+### 8.3 Las comprobaciones
+
+- **La longitud de pandeo** sale de las piezas que llegan a cada barra, por separado en su plano y en el perpendicular (`pandeoBarras.ts`). Una pieza sujeta en los planos con los que forma 60° o menos.
+- **El par con nudillo** (DB SE-M tabla G.1): el nudillo no lo sujeta en su plano. Se toma 0,8 veces el par, o el par entero si uno de sus trozos pasa de 0,7 veces su longitud.
+- **La flecha** de las barras que no son un poste ni van sólo a tracción, en la vertical y con los límites de las vigas. En madera y en acero.
+- Lo que se ha tomado se lee en «Hipótesis de partida». Un β escrito manda, y va con la longitud entera.
+
+### 8.4 En la app y en el agente
+
+- **La herramienta Barra:** en un alzado, cada clic va a su altura y engancha a las barras que ya hay, a sus medios y a lo que está en vertical o en horizontal desde el primero. En planta, con las alturas de la plantilla o la de la barra en que se hace clic.
+- **En Comprobación,** las barras se eligen y se pintan del color de su aprovechamiento en la planta, el alzado y el 3D.
+- **La bajada de cargas de la revisión** sigue el camino de barra en barra hasta los pilares: el total sale exacto y cada pilar, a menos del 4 % del cálculo en la cubierta de prueba.
+
+### 8.5 Validación
+
+| Con qué | Resultado |
+|---|---|
+| La articulación, frente a OpenSeesPy | `articulacion.test.ts` |
+| Par y nudillo, frente a sus barras escritas una a una en el modelo analítico | Precisión de máquina |
+| Las cinco cubiertas calculadas, como modelo físico frente al analítico (`validacion/md3/`) | 01 a 03, precisión de máquina; 04 y 05, ≤ 0,012 mm y ≤ 0,03 kN, porque su listado redondea los nudos a 0,3 mm de la pieza |
+| Girar, trasladar, invertir y reordenar | `barrasUnidas.test.ts` |
+| Los muelles de los giros libres | No trabajan, y con otra rigidez da lo mismo |
+| Referencia congelada | La cubierta de par y nudillo, en `congelado-bn.json` |
+
+En las referencias de comprobación (`congelado-ae.json`, `congelado-md.json`) sólo se añaden las filas de la flecha.
+
+### 8.6 Decisiones de Claude, por confirmar
+
+- **MD3-a:** la barra que acaba en otra comparte el nudo; para apoyarla sin partir nada está `descansa`.
+- **MD3-b:** lo que descansa gira libre salvo alrededor de su propio eje.
+- **MD3-c:** una barra que llega a media altura de un pilar no lo sujeta frente al pandeo.
+- **MD3-d:** el límite de los 60° para decir en qué plano sujeta una pieza. Es más estricto que «entre nudos» (MD-d) fuera del plano.
+- **MD3-e:** en acero, el par con nudillo va con su longitud entera: el CE no trae la tabla G.1.
+- **MD3-f:** la flecha de las barras, con los límites de las vigas.
+- **MD3-g:** el borde inferior frente al vuelco, con la barra entera si no se escribe otra cosa.
+- **MD3-h:** los giros libres se fijan solos y se dicen en los supuestos del cálculo.
+- **MD3-i:** en las barras sólo a tracción no descansa nada.
+
+### 8.7 Lo que no hace
+
+- Repartir solas las cargas por m² entre las barras: van por metro en cada correa o en cada par.
+- El viento de la cubierta (§9).
+- Las uniones, los rebajes y la compresión perpendicular en los apoyos.
+- Arrastrar con el ratón el extremo de una barra: se mueve la barra o se cambia en Propiedades.
+
+## 9. Lo que falta por saber
 
 - **La 03 y la 05 no traen comprobaciones, y ninguna lleva viento.** Una con viento sería el contraste que más falta hace: en una cubierta ligera la succión suele mandar.
 - **El viento de una cubierta inclinada:** el programa sólo pone el de las fachadas. Los coeficientes de cubierta del anejo D del DB SE-AE no están. Hasta que estén, el viento de la cubierta hay que meterlo a mano, y hay que avisarlo.

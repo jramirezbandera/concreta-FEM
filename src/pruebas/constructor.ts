@@ -84,6 +84,10 @@ export class Constructor {
     this.restricciones.push({ tipo: "enlace-rigido", id, maestro, esclavos });
   }
 
+  articulacion(maestro: number, esclavos: readonly number[], eje?: Vec3, id = `R${this.restricciones.length}`): void {
+    this.restricciones.push({ tipo: "articulacion", id, maestro, esclavos, ...(eje ? { eje } : {}) });
+  }
+
   caso(id: string, nodales: CargaNodal[] = [], impuestos: DesplazamientoImpuesto[] = [], barras: CargaBarra[] = [], laminas: CargaLamina[] = []): void {
     this.casos.push({ id, nodales, impuestos, barras, laminas });
   }

@@ -26,6 +26,11 @@ export interface BarraMapeada {
    * aparte, con su longitud. Sin él, el tramo es un solo trozo.
    */
   trozo?: number;
+  /**
+   * MD3: las plantas de su inicio y de su fin, en una barra partida por lo que descansa en ella o con un
+   * extremo a media altura (la planta de esos nudos no es la suya).
+   */
+  plantas?: readonly [string, string];
   /** Paño de una vigueta (el objeto físico, C4). */
   pano?: string;
   /**
@@ -51,8 +56,8 @@ export interface BarraMapeada {
 export interface Mapeo {
   nudos: NudoMapeado[];
   barras: BarraMapeada[];
-  /** Planta de cada restricción; las huellas (C2-d), además, su pilar, las de las vigas en un muro (C3-i), su viga, y la zapata común de un núcleo (ZT2), su muro. */
-  restricciones: { planta: string; pilar?: string; viga?: string; muro?: string }[];
+  /** Planta de cada restricción; las huellas (C2-d), además, su pilar, las de las vigas en un muro (C3-i), su viga, la zapata común de un núcleo (ZT2), su muro, y la articulación de una barra que descansa en otra pieza (MD3), su barra. */
+  restricciones: { planta: string; pilar?: string; viga?: string; muro?: string; barra?: string }[];
   /** C2 y C3: losa o muro de cada lámina, en paralelo a `modelo.laminas` (sólo si hay láminas); las de los ábacos de un reticular (C4), marcadas. */
   laminas?: { losa?: string; muro?: string; abaco?: true }[];
   /** C2: láminas de cada losa, en orden canónico (sólo si hay losas). */

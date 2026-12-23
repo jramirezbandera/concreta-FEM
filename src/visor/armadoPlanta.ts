@@ -33,7 +33,7 @@ import { puntoEnRegion, type Region } from "../compilador/poligonos.ts";
 import { ARMADURAS_FORJADO, sumarBarras, textoBarras, textoBarrasForjado, textoBarrasPilar, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type CercosViga } from "../comprobaciones/armado.ts";
 import { alzadoVano, cercosDibujados, cotasRefuerzo, nerviosDeRefuerzo, puntosCercos, puntosCercosMetro, refuerzosDibujados, seccionPilarArmada, type RefuerzoDibujado } from "../comprobaciones/dibujoArmado.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
-import { abacosDePilares, alDia, vistaComprobacion, claseAprovechamiento, COLOR_APROVECHAMIENTO, TEXTO_CLASE, trozo, viguetasEnPlanta, type ClaseAprovechamiento, type FichaComprobacion, type TipoComprobacion } from "./comprobaciones.ts";
+import { abacosDePilares, alDia, barrasEnPlanta, vistaComprobacion, claseAprovechamiento, COLOR_APROVECHAMIENTO, TEXTO_CLASE, trozo, viguetasEnPlanta, type ClaseAprovechamiento, type FichaComprobacion, type TipoComprobacion } from "./comprobaciones.ts";
 import { CLASE_CERCOS, type Diagramas3D } from "./diagramas3d.ts";
 import type { Sesion } from "./sesion.ts";
 
@@ -238,6 +238,13 @@ export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobac
       for (const a of x.bandas) P.push({ tipo: "poligono", anillos: [a], estilo: "contorno", relleno: relleno(x.p), objeto: x.p.pieza });
       anotar(x.p, x.punto);
       textos.push({ tipo: "texto", p: x.punto, texto: `${x.p.pieza} · ${perfilDe(x.p)}`, tamano: 11, ancla: "medio", dy: 4, fondo: true, prioridad: 45, objeto: x.p.pieza });
+    }
+    // Las barras (pares, correas, diagonales), igual, con su sección
+    for (const x of barrasEnPlanta(pl.f, planta, fichas)) {
+      dibujadas++;
+      for (const b of x.bandas) P.push({ tipo: "poligono", anillos: [b], estilo: "contorno", relleno: relleno(x.p), objeto: x.p.pieza });
+      anotar(x.p, x.punto);
+      textos.push({ tipo: "texto", p: x.punto, texto: `${x.p.pieza} · ${perfilDe(x.p)}`, tamano: 11, ancla: "medio", dy: 4, fondo: true, prioridad: 40, ...(x.giro !== undefined ? { giro: x.giro } : {}), objeto: x.p.pieza });
     }
     for (const p of fichas) {
       const v = vigas.get(p.pieza);

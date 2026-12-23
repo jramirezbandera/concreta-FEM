@@ -50,13 +50,16 @@ describe("Barra en la app (BN3)", () => {
     expect(ctrl.instantanea().alzado).toBe(true);
     expect(a.cursor()?.texto).toBe("Centro (A) · → C (0; 0)");
     expect(clic(a, [2.03, 0.02])).toBe(true);
-    expect(ctrl.instantanea().ayuda).toMatch(/^Barra desde C \(0; 0\): el segundo extremo, en el nivel de una planta/);
-    // Fuera de los niveles, no
-    clic(a, [4.5, 1.5]);
-    expect(ctrl.instantanea().error).toMatch(/de planta a planta/);
+    expect(ctrl.instantanea().ayuda).toMatch(/^Barra desde C \(0; 0\): el segundo extremo, a cualquier altura/);
     expect(clic(a, [6.98, 3.01])).toBe(true);
     expect(hechos).toEqual(["Barra B1, de C a P1"]);
     expect(proyecto().modelo.barras).toEqual([{ id: "B1", inicio: { planta: "C", x: 0, y: 0 }, fin: { planta: "P1", x: 5, y: 0 }, seccion: "t" }]);
+    // MD3: fuera de los niveles, a su altura sobre la planta más cercana por debajo
+    clic(a, [2.03, 0.02]);
+    expect(clic(a, [4.5, 1.2])).toBe(true);
+    const fin = proyecto().modelo.barras![1]!.fin;
+    expect(fin.dz).toBeGreaterThan(1);
+    expect(fin.planta).toBe("C");
   });
 
   it("en un alzado se teclea «u; z»: «@1,5; 3» desde el nudo de C1 en P1 es el tornapuntas", () => {

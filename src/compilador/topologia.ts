@@ -43,8 +43,9 @@ export function distanciaAPolilinea(q: Vec2, p: readonly Vec2[]): number {
   for (let i = 1; i < p.length; i++) d = Math.min(d, distanciaASegmento(q, p[i - 1]!, p[i]!));
   return d;
 }
-import type { Contexto } from "./validar.ts";
+import type { Contexto, ExtremoC } from "./validar.ts";
 import { cotaPlano, TOL_PLANOS } from "./inclinacion.ts";
+import { colocarEnElAire, nombreExtremo, puntoDe, type NudosBarras, type Pendiente } from "./nudosBarras.ts";
 import { pilarEnRampa, rampaDeTramo } from "./vigasRampa.ts";
 
 export interface PuntoPilar {
@@ -70,6 +71,8 @@ export interface NudoT {
    * rampa parte un pilar lleva además su cota (`z`).
    */
   rampa?: number;
+  /** Fase MD3: nudo de una barra fuera de las plantas (`nudosBarras.ts`), siempre con su `z`: ni la malla ni el diafragma lo ven. */
+  aire?: true;
 }
 
 /** Cota de un nudo de la topología. */
@@ -115,11 +118,14 @@ export interface Topologia {
   vigasEn: Map<number, Set<string>>;
   /**
    * Fase LI2: los nudos en que las rampas parten el tramo de un pilar, por `${pilar}@${k}` (k, la
-   * planta de la cabeza del tramo), de abajo arriba; `t`, el espesor de la rampa.
+   * planta de la cabeza del tramo), de abajo arriba; `t`, el espesor de la rampa. MD3: con `barra`, el
+   * nudo es de una barra que le llega a media altura, que no lo sujeta.
    */
-  partidos: Map<string, { nudo: number; z: number; t: number }[]>;
+  partidos: Map<string, { nudo: number; z: number; t: number; barra?: true }[]>;
   /** Fase LI7: el nudo de cada pilar en cada rampa que cruza (`pilarEnRampa`). */
   pilaresRampa: Map<string, number>;
+  /** Fase MD3: los nudos que parten las barras y las que descansan en otra pieza. */
+  barras: NudosBarras;
   localizar(k: number, P: Vec2): Destino | null;
 }
 
@@ -171,6 +177,7 @@ export function construirTopologia(ctx: Contexto, diag: Diagnosticos): Topologia
   const porPlanta = new Map<number, { pilares: PuntoPilar[]; gPilares: RejillaHash; gTramos: RejillaHash; gNudos: RejillaHash; tramos: TramoViga[] }>();
   const hayRampas = ctx.losas.some((l) => l.rampa);
   const partidos: Topologia["partidos"] = new Map();
+  const pendientes: Pendiente[] = [];
   const pilaresRampa = new Map<string, number>();
 
   const nuevoNudo = (k: number, x: number, y: number, pilar: PuntoPilar | null = null): number => {
@@ -409,8 +416,8 @@ export function construirTopologia(ctx: Contexto, diag: Diagnosticos): Topologia
 
     // 7. Apoyos y extremos de barras (fase BN)
     const unibles = [
-      ...ctx.apoyos.map((ap) => ({ id: ap.id, fisico: ap.id, planta: ap.planta, x: ap.x, y: ap.y, en: apoyoEn, barra: false })),
-      ...ctx.extremos.map((x) => ({ id: x.id, fisico: x.barra, planta: x.planta, x: x.x, y: x.y, en: extremoEn, barra: true })),
+      ...ctx.apoyos.map((ap) => ({ id: ap.id, fisico: ap.id, planta: ap.planta, x: ap.x, y: ap.y, en: apoyoEn, barra: false, extremo: undefined as ExtremoC | undefined })),
+      ...ctx.extremos.flatMap((x) => (x.aire === undefined ? [{ id: x.id, fisico: x.barra, planta: x.planta, x: x.x, y: x.y, en: extremoEn, barra: true, extremo: x as ExtremoC | undefined }] : [])),
     ];
     for (const ap of unibles) {
       if (ctx.planta.get(ap.planta) !== k) continue;
@@ -439,12 +446,13 @@ export function construirTopologia(ctx: Contexto, diag: Diagnosticos): Topologia
         // En una losa lo coloca su malla (C2); en el eje de un muro, sus estaciones (C3)
         if (ctx.losas.some((l) => ctx.planta.get(l.losa.planta) === k && (puntoEnRegion(Q, l.region) || distanciaARegion(Q, l.region) <= epsSnap))) continue;
         if (ctx.muros.some((w) => k >= w.kh && k <= w.kb && distanciaAPolilinea(Q, w.muro.puntos) <= 2 * epsSnap)) continue;
-        if (ap.barra) diag.error("barra/extremo-sin-apoyo", `El ${ap.id.endsWith("@inicio") ? "inicio" : "fin"} de la barra ${ap.fisico} no cae sobre ningún pilar, nudo, viga, losa ni muro de la planta ${ap.planta} (tolerancia ${cm(epsSnap)}).`, [ap.fisico]);
-        else diag.error("apoyo/sin-destino", `El apoyo ${ap.id} no cae sobre ningún pilar, nudo, viga ni losa de la planta ${ap.planta} (tolerancia ${cm(epsSnap)}).`, [ap.id]);
+        // MD3: si no hay nada en la planta, puede ser el sitio de otra barra (`colocarEnElAire`)
+        const { extremo } = ap;
+        pendientes.push({ id: ap.id, fisico: ap.fisico, planta: ap.planta, P: [ap.x, ap.y, ctx.cotas[k]! + (extremo?.dz ?? 0)], ...(extremo ? { extremo } : {}) });
         continue;
       }
       const d = dist(Q, P(n));
-      if (d > epsGeom && !nudos[n]!.pilar) diag.aviso("topologia/fusion", `${ap.barra ? `El ${ap.id.endsWith("@inicio") ? "inicio" : "fin"} de la barra ${ap.fisico}` : `El apoyo ${ap.id}`} se lleva ${cm(d)} hasta el nudo más cercano.`, [ap.fisico], { distancia: d });
+      if (d > epsGeom && !nudos[n]!.pilar) diag.aviso("topologia/fusion", `${ap.extremo ? nombreExtremo(ap.extremo) : `El apoyo ${ap.id}`} se lleva ${cm(d)} hasta el nudo más cercano.`, [ap.fisico], { distancia: d });
       ap.en.set(ap.id, n);
       nudos[n]!.fisicos.add(ap.fisico);
     }
@@ -669,6 +677,10 @@ export function construirTopologia(ctx: Contexto, diag: Diagnosticos): Topologia
     }
   }
 
+  // MD3: los extremos a media altura y los que descansan en otra barra
+  for (const x of ctx.extremos) if (x.aire !== undefined) pendientes.push({ id: x.id, fisico: x.barra, planta: x.planta, P: puntoDe(ctx, x), extremo: x });
+  const deBarras = diag.hayErrores ? { cadenas: new Map(), articulaciones: [] } : colocarEnElAire(ctx, { nudos, nudoPilar, tramosDe, tramos, apoyoEn, extremoEn, partidos, pilaresRampa }, pendientes, diag);
+
   const vigasEn = new Map<number, Set<string>>();
   for (const tv of tramos) {
     for (const { nudo } of tv.cadena) {
@@ -678,7 +690,7 @@ export function construirTopologia(ctx: Contexto, diag: Diagnosticos): Topologia
     }
   }
 
-  return { nudos, nudoPilar, tramosDe, tramos, apoyoEn, extremoEn, vigasEn, partidos, pilaresRampa, localizar };
+  return { nudos, nudoPilar, tramosDe, tramos, apoyoEn, extremoEn, vigasEn, partidos, pilaresRampa, barras: deBarras, localizar };
 }
 
 /**

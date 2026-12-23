@@ -10,13 +10,15 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { iniciarNucleo } from "../../src/nucleo/index.ts";
-import { porticoArriostrado } from "../../src/pruebas/barras.ts";
+import { cubiertaParYNudillo, porticoArriostrado } from "../../src/pruebas/barras.ts";
 import type { ModeloCongelado } from "../c1/congelar.ts";
 import { referenciaC2 } from "../c2/congelar.ts";
 
 export const MODELOS_CONGELADOS_BN: Record<string, () => ModeloCongelado> = {
   "portico-arriostrado": () => ({ fisico: porticoArriostrado() }),
   "portico-arriostrado-h1": () => ({ fisico: porticoArriostrado(), opciones: { tamanoMalla: 1 } }),
+  // MD3: barras apoyadas en otras, extremos a media altura, correas que descansan y un giro libre
+  "cubierta-par-y-nudillo": () => ({ fisico: cubiertaParYNudillo() }),
 };
 
 if (import.meta.main) {

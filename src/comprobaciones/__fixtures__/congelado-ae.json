@@ -1895,12 +1895,22 @@
      },
      {
       "id": "MyRd",
-      "aprovechamiento": 0.04601877219592758,
+      "aprovechamiento": 0.04601877219592759,
       "estado": "ok"
      },
      {
       "id": "flexotraccion",
       "aprovechamiento": 0.16195076743151382,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.20301538903372945,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 5.4183658215955386e-17,
       "estado": "ok"
      }
     ]
@@ -1933,12 +1943,12 @@
      },
      {
       "id": "int1",
-      "aprovechamiento": 0.07593713983957354,
+      "aprovechamiento": 0.07593713983957355,
       "estado": "ok"
      },
      {
       "id": "int2",
-      "aprovechamiento": 0.07593713983957354,
+      "aprovechamiento": 0.07593713983957355,
       "estado": "ok"
      },
      {
@@ -1963,12 +1973,22 @@
      },
      {
       "id": "MRes",
-      "aprovechamiento": 0.07192674409157698,
+      "aprovechamiento": 0.071926744091577,
       "estado": "ok"
      },
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.07195520560543615,
+      "aprovechamiento": 0.07195520560543617,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.30688606014726527,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 1.776868651283347e-16,
       "estado": "ok"
      }
     ]
@@ -3844,12 +3864,22 @@
      },
      {
       "id": "MyRd",
-      "aprovechamiento": 0.03564834465881714,
+      "aprovechamiento": 0.035648344658817145,
       "estado": "ok"
      },
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.12545481984131351,
+      "aprovechamiento": 0.12545481984131354,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.20301538903372945,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 5.4183658215955386e-17,
       "estado": "ok"
      }
     ]
@@ -3882,12 +3912,12 @@
      },
      {
       "id": "int1",
-      "aprovechamiento": 0.05954019665121941,
+      "aprovechamiento": 0.05954019665121942,
       "estado": "ok"
      },
      {
       "id": "int2",
-      "aprovechamiento": 0.05954019665121941,
+      "aprovechamiento": 0.05954019665121942,
       "estado": "ok"
      },
      {
@@ -3912,12 +3942,22 @@
      },
      {
       "id": "MRes",
-      "aprovechamiento": 0.05571790035263006,
+      "aprovechamiento": 0.05571790035263008,
       "estado": "ok"
      },
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.0557399480042111,
+      "aprovechamiento": 0.05573994800421112,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.30688606014726527,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 1.776868651283347e-16,
       "estado": "ok"
      }
     ]
@@ -5868,12 +5908,12 @@
      },
      {
       "id": "int1",
-      "aprovechamiento": 0.2012932733977996,
+      "aprovechamiento": 0.20129327339779962,
       "estado": "ok"
      },
      {
       "id": "int2",
-      "aprovechamiento": 0.18068038229752198,
+      "aprovechamiento": 0.180680382297522,
       "estado": "ok"
      },
      {
@@ -5898,12 +5938,22 @@
      },
      {
       "id": "MyRd",
-      "aprovechamiento": 0.04601877219592758,
+      "aprovechamiento": 0.04601877219592759,
       "estado": "ok"
      },
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.16614656049014295,
+      "aprovechamiento": 0.16614656049014298,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.20301538903372945,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 5.4183658215955386e-17,
       "estado": "ok"
      }
     ]
@@ -5936,12 +5986,12 @@
      },
      {
       "id": "int1",
-      "aprovechamiento": 0.07891817254721416,
+      "aprovechamiento": 0.07891817254721417,
       "estado": "ok"
      },
      {
       "id": "int2",
-      "aprovechamiento": 0.07891817254721416,
+      "aprovechamiento": 0.07891817254721417,
       "estado": "ok"
      },
      {
@@ -5961,7 +6011,17 @@
      },
      {
       "id": "MRes",
-      "aprovechamiento": 0.07192674409157698,
+      "aprovechamiento": 0.071926744091577,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.3068860601472652,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 1.776868651283347e-16,
       "estado": "ok"
      }
     ]
@@ -7947,12 +8007,22 @@
      },
      {
       "id": "MyRd",
-      "aprovechamiento": 0.04601877219592758,
+      "aprovechamiento": 0.04601877219592759,
       "estado": "ok"
      },
      {
       "id": "flexotraccion",
       "aprovechamiento": 0.16195076743151382,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.20301538903372945,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 5.4183658215955386e-17,
       "estado": "ok"
      }
     ]
@@ -7985,12 +8055,12 @@
      },
      {
       "id": "int1",
-      "aprovechamiento": 0.07593713983957354,
+      "aprovechamiento": 0.07593713983957355,
       "estado": "ok"
      },
      {
       "id": "int2",
-      "aprovechamiento": 0.07593713983957354,
+      "aprovechamiento": 0.07593713983957355,
       "estado": "ok"
      },
      {
@@ -8015,12 +8085,22 @@
      },
      {
       "id": "MRes",
-      "aprovechamiento": 0.07192674409157698,
+      "aprovechamiento": 0.071926744091577,
       "estado": "ok"
      },
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.07195520560543615,
+      "aprovechamiento": 0.07195520560543617,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-total",
+      "aprovechamiento": 0.30688606014726527,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-activa",
+      "aprovechamiento": 1.776868651283347e-16,
       "estado": "ok"
      }
     ]

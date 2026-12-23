@@ -530,6 +530,7 @@ function PlantillaBarraPanel({ modelo: m, t, opcionesPlantas, editar, poner }: {
   const articulada = t.articulada ?? seccionDeMadera(m, t.seccion);
   return (
     <Seccion titulo="Plantilla" valor="para las siguientes">
+      <p className="nota">Va entre dos alturas o descansa en otra barra: pares, nudillos, correas, diagonales. Una pieza horizontal entre pilares, lleve o no forjado, es una viga.</p>
       <div className="py-1">
         <CampoSeccion modelo={m} valor={t.seccion} tipo="B" editar={editar} onCambio={(s) => poner({ seccion: s })} />
         <NumeroCampo etiqueta="giro" unidad="°" valor={t.giro} onCambio={(g) => poner({ giro: g })} ayuda="De la sección alrededor de su eje; con 0, el canto h en el plano vertical de la barra (en una vertical, según +X)." />
@@ -548,16 +549,22 @@ function PlantillaBarraPanel({ modelo: m, t, opcionesPlantas, editar, poner }: {
           <span>Sólo tracción</span>
         </label>
         {t.soloTraccion && <p className="nota">Una diagonal esbelta: se calcula lineal y se avisa si queda comprimida en alguna combinación.</p>}
+        <label className="chk">
+          <input type="checkbox" checked={!!t.descansa} onChange={(x) => poner({ descansa: x.target.checked || undefined })} />
+          <span>Descansa en lo que cruza</span>
+        </label>
+        {t.descansa && <p className="nota">Una correa sobre los pares: sigue entera, les da su carga sin empotrarse en ellos y puede volar más allá del último.</p>}
         <label className="campo">
           <span><NombreCampo texto="planta del fin" /></span>
           <select className="sel" value={t.fin ?? ""} aria-label="Planta del fin" onChange={(x) => poner({ fin: x.target.value || undefined })}>
             <option value="">la de la vista del segundo clic</option>
             {opcionesPlantas}
           </select>
-          <p>En planta: el primer clic va en la de la vista; el segundo, en ésta. En un alzado, cada extremo va en el nivel en que se hace clic.</p>
         </label>
+        <NumeroCampo etiqueta="altura del inicio" unidad="m" valor={t.dzInicio} onCambio={(dzInicio) => poner({ dzInicio: dzInicio || undefined })} ayuda="Al dibujar en planta, lo que el primer extremo está por encima de la planta de la vista. Encima de otra barra no hace falta: toma su altura." />
+        <NumeroCampo etiqueta="altura del fin" unidad="m" valor={t.dzFin} onCambio={(dzFin) => poner({ dzFin: dzFin || undefined })} ayuda="Al dibujar en planta, lo que el segundo extremo está por encima de la planta del fin: la cumbre de un par." />
       </div>
-      <p className="nota">En un alzado, dos clics en los niveles de las plantas: los nudos de los pilares, los puntos de las vigas y los muros, los cruces con los ejes o la línea de nivel. El primer extremo se ve en todas las vistas, y el segundo puede ir en otra.</p>
+      <p className="nota">En un alzado, cada clic va a su altura, y engancha a las barras que ya hay. En planta, con la planta y las alturas de arriba, o a la altura de la barra en la que se hace clic.</p>
     </Seccion>
   );
 }

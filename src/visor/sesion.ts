@@ -1159,6 +1159,7 @@ export class Sesion {
     for (const t of elegibles) {
       if (t === "pilar") for (const x of m.pilares ?? []) ids.add(x.id);
       else if (t === "viga") for (const x of m.vigas ?? []) ids.add(x.id);
+      else if (t === "barra") for (const x of m.barras ?? []) ids.add(x.id);
       else if (t === "muro") for (const x of m.muros ?? []) ids.add(x.id);
       else if (t === "vigaCimentacion") continue;
       // MD2: sólo los que se comprueban, los de viguetas de madera

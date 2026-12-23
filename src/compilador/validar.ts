@@ -9,6 +9,7 @@ import type { MultiplicadoresLamina } from "../elementos/lamina.ts";
 import { Diagnosticos } from "../motor/diagnosticos.ts";
 import { CLASES_MADERA, esClaseMadera } from "../secciones/madera.ts";
 import { cotasPlantas } from "./cotas.ts";
+import { ejeBarraC, pasosPlanta, type EjeBarraC } from "./nudosBarras.ts";
 import { plantasDeMadera } from "./diafragma.ts";
 import { desnivelesVigas, forjadosDN, soportesVigas } from "./desniveles.ts";
 import { cotaPlano, Inclinacion, planoDeLosa, TOL_COSTURA, TOL_EJE1_INCLINADA, type PlanoLosa } from "./inclinacion.ts";
@@ -21,7 +22,8 @@ import { calcularViento, resolverViento } from "./viento.ts";
 import { calcularImperfeccion, INCLINACION_MAXIMA, resolverImperfeccion } from "./imperfeccion.ts";
 import { erroresEmplazamiento } from "./emplazamiento.ts";
 import { erroresNieve } from "./nieve.ts";
-import { PUNTOS_FIJOS } from "./puntoFijo.ts";
+import { conPuntoFijo, ejePilar, medidasForma, PUNTOS_FIJOS } from "./puntoFijo.ts";
+import { huellaPilar } from "./geometria2d.ts";
 import { FRACCION_MINIMA_BANDA, type ApoyoFisico, type ApoyoLineal, type Banda, type Barra, type CargaFisica, type CasoFisico, type Losa, type Material, type ModeloFisico, type Muro, type OpcionesResueltas, type PanoUnidireccional, type Pilar, type Planta, type Seccion, type Vec2, type Viga } from "./fisico.ts";
 import { BOVEDILLAS, CASETONES, desglosePano, pesoReticular, textoOrigenPp } from "./pesoForjado.ts";
 import { areaConSigno, areaInterseccionRegiones, defectoPoligono, distanciaEntreSegmentos, puntoEnPoligono, type Region } from "./poligonos.ts";
@@ -134,11 +136,18 @@ export interface MuroCompilado {
 export interface ExtremoC {
   id: string;
   barra: string;
-  lado: "inicio" | "fin";
+  /** MD3: «paso», donde una barra que `descansa` cruza una viga, un muro o un pilar de la planta. */
+  lado: "inicio" | "fin" | "paso";
   planta: string;
   x: number;
   y: number;
   nivel?: "planta" | "rampa";
+  /** MD3: lo que el punto dibujado se separa de la cota de `planta`, a no más de ε_snap (un brazo rígido). */
+  dz?: number;
+  /** MD3: a media altura, m sobre la cota de `planta`: no es de ninguna planta. */
+  aire?: number;
+  /** MD3: en un paso, su distancia al inicio de la barra. */
+  sigma?: number;
 }
 
 /** Id del extremo de una barra (fase BN). */
@@ -169,6 +178,8 @@ export interface Contexto {
   barraDe: ReadonlyMap<string, Barra>;
   /** Fase BN: los extremos de las barras, en el orden de `barras` (inicio y fin), como puntos de unión. */
   extremos: readonly ExtremoC[];
+  /** MD3: el eje de cada barra, de su inicio a su fin, con sus `dz`. */
+  ejesBarras: ReadonlyMap<string, EjeBarraC>;
   /** C2: losas (por id), apoyos lineales y bandas. */
   losas: readonly LosaCompilada[];
   losaDe: ReadonlyMap<string, LosaCompilada>;
@@ -740,12 +751,13 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     }
   }
 
-  // Barras (fase BN): de planta a planta; dz, previsto, sólo 0
+  // Barras (fase BN): de planta a planta o, con dz, a media altura (MD3)
   for (const b of barras) {
     usaSeccion(b.id, b.seccion);
     liberaciones(b.id, b.liberaciones, ["inicio", "fin"]);
     if (b.giro !== undefined && !num(b.giro)) mal(b.id, "el giro tiene que ser un número (grados)");
     if (b.soloTraccion !== undefined && typeof b.soloTraccion !== "boolean") mal(b.id, "soloTraccion tiene que ser true o false");
+    if (b.descansa !== undefined && typeof b.descansa !== "boolean") mal(b.id, "descansa tiene que ser true o false");
     let bien = true;
     for (const [lado, x] of [["el inicio", b.inicio], ["el fin", b.fin]] as const) {
       if (!esObjeto(x)) {
@@ -765,12 +777,9 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
       if (x.dz !== undefined && !num(x.dz)) {
         mal(b.id, `dz de ${lado} tiene que ser un número (m)`);
         bien = false;
-      } else if (x.dz !== undefined && x.dz !== 0) {
-        diag.error("barra/dz-no-admitido", `La barra ${b.id} tiene ${lado} a ${String(x.dz)} m de su planta: por ahora las barras van de planta a planta (dz = 0).`, [b.id]);
-        bien = false;
       }
     }
-    if (bien && b.inicio.planta === b.fin.planta && !(Math.hypot(b.fin.x - b.inicio.x, b.fin.y - b.inicio.y) > op.epsGeom))
+    if (bien && b.inicio.planta === b.fin.planta && !(Math.hypot(b.fin.x - b.inicio.x, b.fin.y - b.inicio.y, (b.fin.dz ?? 0) - (b.inicio.dz ?? 0)) > op.epsGeom))
       diag.error("barra/longitud-nula", `Los dos extremos de la barra ${b.id} están en el mismo punto.`, [b.id]);
   }
 
@@ -1341,6 +1350,48 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     }
   }
   for (const p of panosC) p.seccion = compiladas.get(p.pano.seccion)!;
+  // MD3: el eje de cada barra y sus extremos: el que tiene dz es de la planta a cuya cota queda (a ≤ ε_snap)
+  // o va a media altura. Y los pasos de las que descansan en lo que cruzan
+  const ejesBarras = new Map<string, EjeBarraC>();
+  const extremos: ExtremoC[] = [];
+  for (const b of barras) {
+    const P = (x: Barra["inicio"]): [number, number, number] => [x.x, x.y, cotas[planta.get(x.planta)!]! + (x.dz ?? 0)];
+    const e = ejeBarraC(P(b.inicio), P(b.fin));
+    if (!(e.L > op.epsGeom)) {
+      diag.error("barra/longitud-nula", `Los dos extremos de la barra ${b.id} están en el mismo punto.`, [b.id]);
+      continue;
+    }
+    ejesBarras.set(b.id, e);
+    for (const lado of ["inicio", "fin"] as const) {
+      const x = b[lado];
+      const base = { id: idExtremo(b.id, lado), barra: b.id, lado, x: x.x, y: x.y, ...(x.nivel ? { nivel: x.nivel } : {}) };
+      if (!x.dz) {
+        extremos.push({ ...base, planta: x.planta });
+        continue;
+      }
+      const z = cotas[planta.get(x.planta)!]! + x.dz;
+      let k = -1;
+      cotas.forEach((c, i) => {
+        if (c !== null && usadas.has(i) && Math.abs(z - c) <= op.epsSnap && (k < 0 || Math.abs(z - c) < Math.abs(z - cotas[k]!))) k = i;
+      });
+      if (k < 0) extremos.push({ ...base, planta: x.planta, aire: x.dz });
+      else extremos.push({ ...base, planta: plantas[k]!.id, ...(Math.abs(z - cotas[k]!) > op.epsGeom ? { dz: z - cotas[k]! } : {}) });
+    }
+    if (b.descansa) {
+      const huellas = (k: number) =>
+        pilares.flatMap((p) => {
+          const [kh, kb] = [planta.get(p.hasta)!, planta.get(p.desde)!];
+          if (k < kh || k > kb) return [];
+          const kt = k < kb ? k : k - 1;
+          const s = compiladas.get(p.tramos?.find((t) => t.planta === plantas[kt]!.id)?.seccion ?? p.seccion);
+          const c: Vec2 = conPuntoFijo(p) ? ejePilar(p, medidasForma(s?.huella ?? null)) : [p.x, p.y];
+          return [huellaPilar(c[0], c[1], p.giro ?? 0, s?.huella ?? null)];
+        });
+      extremos.push(...pasosPlanta(b.id, e, { epsGeom: op.epsGeom, epsSnap: op.epsSnap, plantas, cotas: cotas.map((c, i) => (c !== null && usadas.has(i) ? c : Number.NaN)), vigas, muros: murosC, planta, huellas }));
+    }
+  }
+  if (diag.hayErrores) return null;
+
   // Fase DN: el desnivel de cada viga (DN-e); los escalones, en `compilar` (con las huellas de los pilares)
   const desnivelViga = desnivelesVigas(forjadosDN(losasC, panosC), soportesVigas(vigas, compiladas), op.epsSnap);
   const ctx: Contexto = {
@@ -1363,7 +1414,8 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     vigaDe,
     barras,
     barraDe,
-    extremos: barras.flatMap((b) => (["inicio", "fin"] as const).map((lado) => ({ id: idExtremo(b.id, lado), barra: b.id, lado, planta: b[lado].planta, x: b[lado].x, y: b[lado].y, ...(b[lado].nivel ? { nivel: b[lado].nivel } : {}) }))),
+    extremos,
+    ejesBarras,
     losas: losasC,
     losaDe: new Map(losasC.map((l) => [l.losa.id, l] as const)),
     apoyosLineales,

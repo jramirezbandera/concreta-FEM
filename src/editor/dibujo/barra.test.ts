@@ -182,15 +182,15 @@ describe("Barra: el índice del alzado", () => {
     expect(v).toEqual([["extremo", 0, 0], ["extremo", 5, 0], ["medio", 2.5, 0]]);
   });
 
-  it("un punto fuera de los niveles no es un extremo; a 1 mm de uno, sí, en el plano y redondeado", () => {
+  it("un punto fuera de los niveles, a su altura sobre la planta de debajo (MD3); a 1 mm de uno, en él, redondeado", () => {
     const p = sinBarras();
     const ix = indiceAlzado(p.modelo, plano(p.modelo, "eje-A"), "a");
     const a = ix.alzado!;
     expect(puntoModeloAlzado(a, [3.1, 1.5])).toBeNull();
     expect(puntoModeloAlzado(a, [3.1, 3.0009])).toEqual({ planta: "P1", p: [1.1, 0] });
     const r = dibujar(p, [[A, X, () => ({ tipo: "punto", p: [3.1, 1.5] })]]);
-    expect(r.errores[0]).toMatch(/de planta a planta/);
-    expect(r.estado.extremo).toBeUndefined();
+    expect(r.errores).toEqual([]);
+    expect(r.estado.extremo).toEqual({ planta: "C", p: [1.1, 0], dz: 1.5 });
     // En la línea de nivel, sin nada cerca: el más cercano, redondeado
     const e = enganchar(ix, [3.3000000000000003, 3.05], RADIO);
     expect(e?.tipo).toBe("cercano");

@@ -8,6 +8,9 @@
  * comprueban sólo a tracción, con su sección bruta; si se comprimen o tienen más flexión que la de su
  * peso propio, quedan pendientes.
  *
+ * Fase MD3: a una barra a la que llegan otras, o que descansa en ellas, se le mira el pandeo entre lo que la
+ * sujeta en cada plano (`pandeoBarras.ts`), en todas sus estaciones; y a la que trabaja a flexión, la flecha.
+ *
  * Una barra «sólo a tracción» se comprueba a tracción; su esbeltez y su pandeo no son comprobaciones
  * suyas, y la compresión que el cálculo lineal le da la avisa ya la revisión (`barra/compresion`).
  */
@@ -28,8 +31,13 @@ import type { Material, Seccion } from "../compilador/fisico.ts";
 import type { ContextoIncendio } from "./incendio/exigencia.ts";
 import { incendioBarraAcero } from "./incendio/piezasAcero.ts";
 import { incendioPendiente, proteccionDe, sinComprobar, type ResultadoIncendio } from "./incendio/resultado.ts";
-import { comprobarBarraMadera, exigenciaActiva, incendioBarraMadera } from "./madera/comprobar.ts";
-import { esMadera, piezaMadera, type ContextoMadera } from "./madera/pieza.ts";
+import { comprobarBarraMadera, exigenciaActiva, flechasMadera, incendioBarraMadera } from "./madera/comprobar.ts";
+import { claseServicioDe, esMadera, piezaMadera, type ContextoMadera } from "./madera/pieza.ts";
+import { getKdef } from "./concreta/data/timberGrades.ts";
+import { flechasAcero } from "./comprobar/vigasAcero.ts";
+import type { FilaPilar } from "./comprobar/pilares.ts";
+import { flechaDeVano } from "./demandas/vigas.ts";
+import { notaPandeo, pandeoBarra, trozoEn, type PandeoBarra } from "./pandeoBarras.ts";
 
 export interface BarraComprobada {
   barra: string;
@@ -49,6 +57,8 @@ export interface BarraComprobada {
   filas?: FilaResumen[];
   /** Combinaciones de ELU con las que se ha comprobado. */
   combinaciones: number;
+  /** MD3: entre qué puntos pandea, si le llegan otras barras o descansa en ellas. */
+  pandeo?: string;
   /** IN: su resistencia al fuego, si se le pide alguna. Aparte de `cumple`. */
   incendio?: ResultadoIncendio;
 }
@@ -67,6 +77,8 @@ export interface OpcionesBarras {
   madera?: ContextoMadera;
   /** Fase IN: la resistencia al fuego (`obra.incendio` y `armado.incendio`). Sin ninguna escrita, no se comprueba. */
   incendio?: ContextoIncendio;
+  /** El denominador de la flecha que daña a lo construido encima (`obra.armado.flechaActiva`; por defecto, 400). */
+  flechaActiva?: number;
 }
 
 const finito = (x: number) => (Number.isFinite(x) ? x : null);
@@ -91,20 +103,23 @@ export function demandasBarra(q: Consultas, id: string, incendio = false): Respu
   const so = q.segundoOrden({ situaciones });
   if (!so.valido) return so;
   const { nombres, factores } = cj.valor;
-  const demandas = (porCaso: Float64Array): Demanda[] => {
+  // MD3: en una barra partida por lo que le llega, cada demanda dice dónde está (su pandeo depende de ello)
+  const varios = (q.mapeo.piezas[id]?.length ?? 0) > 1;
+  const demandas = ({ s, esfuerzos: porCaso }: { s: number; esfuerzos: Float64Array }): Demanda[] => {
     const r: Demanda[] = [];
+    const en = varios ? { s: s - b.valor.inicio.s } : {};
     factores.forEach((f, k) => {
-      if (q.sup.esLineal(f)) r.push({ comb: nombres[k]!, esfuerzos: Array.from(q.combinar(porCaso, 6, f)) });
-      else for (const e of ternasPesimas(q.sup.partir(porCaso, 6, f))) r.push({ comb: nombres[k]!, esfuerzos: e, pesimos: true });
+      if (q.sup.esLineal(f)) r.push({ comb: nombres[k]!, esfuerzos: Array.from(q.combinar(porCaso, 6, f)), ...en });
+      else for (const e of ternasPesimas(q.sup.partir(porCaso, 6, f))) r.push({ comb: nombres[k]!, esfuerzos: e, pesimos: true, ...en });
     });
     return r;
   };
   return {
     valido: true,
     valor: {
-      inicio: demandas(b.valor.inicio.esfuerzos),
-      centro: demandas(b.valor.centro.esfuerzos),
-      fin: demandas(b.valor.fin.esfuerzos),
+      inicio: demandas(b.valor.inicio),
+      centro: demandas(b.valor.centro),
+      fin: demandas(b.valor.fin),
       interior: b.valor.curvo ? demandasInteriores(q, id, b.valor.inicio.s, b.valor.fin.s, nombres, factores) : [],
       combinaciones: factores.length,
       betaUno: !betaUnoNoVale(so.diagnosticos),
@@ -116,7 +131,7 @@ export function demandasBarra(q: Consultas, id: string, incendio = false): Respu
 type DemandasBarra = { inicio: Demanda[]; centro: Demanda[]; fin: Demanda[]; interior: Demanda[]; betaUno: boolean };
 
 /** Comprueba una barra de acero con unas demandas (las de ELU o, en incendio, las suyas). */
-function comprobarBarraAcero(seccion: Seccion, material: Material, b: { plantas: [string, string]; longitud: number; soloTraccion: boolean }, d: DemandasBarra, datos: DatosAcero | undefined, incendio = false): ComprobacionTramo {
+function comprobarBarraAcero(seccion: Seccion, material: Material, b: { plantas: [string, string]; longitud: number; soloTraccion: boolean }, d: DemandasBarra, datos: DatosAcero | undefined, incendio = false, pandeo: PandeoBarra | null = null): ComprobacionTramo {
   const r = new FilasAcero();
   const cierre = { planta: b.plantas[1], plantaBase: b.plantas[0], seccion: seccion.id };
   const secciones = [["base", d.inicio], ["centro", d.centro], ["centro", d.interior], ["cabeza", d.fin]] as const;
@@ -148,9 +163,29 @@ function comprobarBarraAcero(seccion: Seccion, material: Material, b: { plantas:
       for (const x of demandas) {
         // Un tirante sólo trabaja a tracción: la compresión del cálculo lineal no es suya (la avisa la revisión)
         if (b.soloTraccion && !(x.esfuerzos[0]! > 0)) continue;
-        comprobarDemandaAcero(r, p, b.longitud, b.longitud, be[0], be[1], x, extremo, { soloTraccion: b.soloTraccion });
+        // En acero, el par con nudillo, entero: la tabla G.1 es de la madera
+        const L = (ts: PandeoBarra["canto"], beta: number | undefined) => ((t) => (beta !== undefined || !t ? b.longitud : t.L / (t.nudillo ?? 1)))(pandeo ? trozoEn(ts, x.s ?? 0) : null);
+        comprobarDemandaAcero(r, p, L(pandeo?.canto ?? [], datos?.betaY), L(pandeo?.ancho ?? [], datos?.betaZ), be[0], be[1], x, extremo, { soloTraccion: b.soloTraccion });
       }
   return cerrarAcero(r, cierre);
+}
+
+/** La flecha de una barra que trabaja a flexión, en la vertical: entre sus apoyos y entre lo que la sujeta (la peor de cada fila). */
+function flechasBarra(q: Consultas, id: string, material: Material, pandeo: PandeoBarra | null, desde: number, filasDe: (f: NonNullable<ReturnType<typeof flechaDeVano>["flecha"]>) => ReturnType<typeof flechasAcero>): { filas: FilaPilar[]; pendientes: Pendiente[] } {
+  const peores = new Map<string, FilaPilar>();
+  const pendientes = new Map<string, Pendiente>();
+  if (!pandeo?.vanos.length) return { filas: [], pendientes: [] };
+  const [cp, car] = (["ELS-CP", "ELS-C"] as const).map((s) => conjuntoCombinaciones(q, { tipo: "situaciones", situaciones: [s] })).map((r) => (r.valido ? r.valor : null));
+  for (const v of pandeo.vanos) {
+    const r = flechaDeVano(q, id, { desde: v.desde, hasta: v.hasta, apoyoInicio: v.apoyoInicio, apoyoFin: v.apoyoFin } as unknown as Parameters<typeof flechaDeVano>[2], material, cp!, car!, pandeo.vertical);
+    if (r.sinFlecha) pendientes.set(r.sinFlecha, { motivo: r.sinFlecha, demandas: 0 });
+    if (r.flecha)
+      for (const x of filasDe(r.flecha)) {
+        const y = peores.get(x.fila.id);
+        if (!y || x.fila.utilization > y.aprovechamiento) peores.set(x.fila.id, { id: x.fila.id, descripcion: x.fila.description, articulo: x.fila.article, aprovechamiento: x.fila.utilization, estado: x.fila.status, comb: x.comb, extremo: "centro", s: x.s - desde, fila: x.fila });
+      }
+  }
+  return { filas: [...peores.values()], pendientes: [...pendientes.values()] };
 }
 
 export function comprobarBarras(q: Consultas, op: OpcionesBarras = {}): Respuesta<ComprobacionBarras> {
@@ -182,6 +217,8 @@ export function* pasosBarras(q: Consultas, op: OpcionesBarras = {}): Generator<P
     const base = { barra: id, seccion: seccion.id, plantas: b.valor.plantas, longitud: b.valor.longitud };
     let c: ComprobacionTramo;
     let combinaciones = 0;
+    const pandeo = pandeoBarra(q, id);
+    const nota = pandeo && notaPandeo(pandeo);
     if (!esAcero(material) && !esMadera(material)) {
       barras.push({ ...base, origen: "sin-comprobacion", cumple: false, aprovechamiento: null, pendientes: [{ motivo: `la barra es de ${material.id}, que no es acero ni madera: no tiene comprobación`, demandas: 0 }], combinaciones });
     } else {
@@ -193,7 +230,7 @@ export function* pasosBarras(q: Consultas, op: OpcionesBarras = {}): Generator<P
         if (!d.valido) return d;
         avisar(d.diagnosticos);
         combinaciones = d.valor.combinaciones;
-        c = comprobarBarraMadera(q, id, seccion, material, b.valor.longitud, [["base", d.valor.inicio], ["centro", d.valor.centro], ["centro", d.valor.interior], ["cabeza", d.valor.fin]], op.madera, d.valor.betaUno, b.valor.soloTraccion);
+        c = comprobarBarraMadera(q, id, seccion, material, b.valor.longitud, [["base", d.valor.inicio], ["centro", d.valor.centro], ["centro", d.valor.interior], ["cabeza", d.valor.fin]], op.madera, d.valor.betaUno, b.valor.soloTraccion, pandeo);
       } else if ("motivo" in p && !simple) {
         // Un perfil que no se comprueba lo dice sin mirar sus demandas
         c = comprobarBarraAcero(seccion, material, b.valor, { inicio: [], centro: [], fin: [], interior: [], betaUno: true }, undefined);
@@ -202,7 +239,17 @@ export function* pasosBarras(q: Consultas, op: OpcionesBarras = {}): Generator<P
         if (!d.valido) return d;
         if (!simple) avisar(d.diagnosticos);
         combinaciones = d.valor.combinaciones;
-        c = comprobarBarraAcero(seccion, material, b.valor, d.valor, op.acero?.[id]);
+        c = comprobarBarraAcero(seccion, material, b.valor, d.valor, op.acero?.[id], false, pandeo);
+      }
+      // MD3: la flecha de las que trabajan a flexión (no la de un tirante, la de un angular suelto o la de lo que ya queda sin comprobar)
+      const madera = pm && !("motivo" in pm) ? pm : null;
+      if (!b.valor.soloTraccion && (madera || !("motivo" in p)) && c.filas.length) {
+        const den = op.flechaActiva ?? 400;
+        const f = flechasBarra(q, id, material, pandeo, b.valor.inicio.s, (x) => (madera ? flechasMadera(x, getKdef(madera.grado.type, claseServicioDe(op.madera, id)), den) : flechasAcero(x, den)));
+        c.filas.push(...f.filas);
+        c.pendientes.push(...f.pendientes);
+        c.aprovechamiento = Math.max(c.aprovechamiento, ...f.filas.map((x) => x.aprovechamiento));
+        c.cumple &&= !f.pendientes.length && f.filas.every((x) => x.estado !== "fail");
       }
       resumen.llamadas += c.llamadas;
       let m: (typeof c.filas)[number] | undefined;
@@ -230,6 +277,7 @@ export function* pasosBarras(q: Consultas, op: OpcionesBarras = {}): Generator<P
         pendientes: c.pendientes,
         ...(op.filas ? { filas: c.filas.map(fila) } : {}),
         combinaciones,
+        ...(nota ? { pandeo: nota } : {}),
       });
     }
     const x = barras[barras.length - 1]!;
@@ -238,10 +286,10 @@ export function* pasosBarras(q: Consultas, op: OpcionesBarras = {}): Generator<P
       let ri: ResultadoIncendio | undefined;
       if (esMadera(material)) {
         const di = demandasBarra(q, id, true);
-        ri = di.valido ? incendioBarraMadera(id, seccion, material, b.valor.longitud, [...di.valor.inicio, ...di.valor.centro, ...di.valor.interior, ...di.valor.fin], op.madera, op.incendio!, e) : sinComprobar(e, "no hay combinaciones de incendio");
+        ri = di.valido ? incendioBarraMadera(id, seccion, material, b.valor.longitud, [...di.valor.inicio, ...di.valor.centro, ...di.valor.interior, ...di.valor.fin], op.madera, op.incendio!, e, pandeo) : sinComprobar(e, "no hay combinaciones de incendio");
       } else if (esAcero(material)) {
         const di = demandasBarra(q, id, true);
-        ri = di.valido ? incendioBarraAcero(q, id, seccion, material, comprobarBarraAcero(seccion, material, b.valor, { ...di.valor, betaUno: true }, op.acero?.[id], true), [...di.valor.inicio, ...di.valor.centro, ...di.valor.interior, ...di.valor.fin], b.valor.soloTraccion, op.acero?.[id], op.incendio!, e) : sinComprobar(e, "no hay combinaciones de incendio");
+        ri = di.valido ? incendioBarraAcero(q, id, seccion, material, comprobarBarraAcero(seccion, material, b.valor, { ...di.valor, betaUno: true }, op.acero?.[id], true, pandeo), [...di.valor.inicio, ...di.valor.centro, ...di.valor.interior, ...di.valor.fin], b.valor.soloTraccion, op.acero?.[id], op.incendio!, e) : sinComprobar(e, "no hay combinaciones de incendio");
       } else ri = incendioPendiente(e, proteccionDe(op.incendio, id, "barras"), material);
       if (ri) x.incendio = ri;
     }

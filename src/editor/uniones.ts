@@ -74,7 +74,7 @@ export function marcasUniones(f: ModeloFisico): MarcaUnion[] {
   for (const b of f.barras ?? []) {
     const [zi, zf] = [cota(b.inicio.planta), cota(b.fin.planta)];
     if (zi === null || zf === null) continue;
-    const [A, B]: [V3, V3] = [[b.inicio.x, b.inicio.y, zi], [b.fin.x, b.fin.y, zf]];
+    const [A, B]: [V3, V3] = [[b.inicio.x, b.inicio.y, zi + (b.inicio.dz ?? 0)], [b.fin.x, b.fin.y, zf + (b.fin.dz ?? 0)]];
     const ps = b.inicio.planta === b.fin.planta ? [b.inicio.planta] : [b.inicio.planta, b.fin.planta];
     r.push({ id: b.id, tipo: "barra", extremo: "inicio", estado: estadoUnion(b.liberaciones?.inicio), p: A, hacia: B, plantas: ps });
     r.push({ id: b.id, tipo: "barra", extremo: "fin", estado: estadoUnion(b.liberaciones?.fin), p: B, hacia: A, plantas: ps });

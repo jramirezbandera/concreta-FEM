@@ -15,14 +15,19 @@ import { VERSION_ESQUEMA } from "../agente/proyecto.ts";
 import { conjuntoPorDefecto } from "../agente/render/index.ts";
 import { sha256 } from "../compilador/huella.ts";
 import { iniciarNucleo } from "../nucleo/index.ts";
+import { Atendedor } from "./atender.ts";
+import type { ClasesSolido } from "./comprobacionVistas.ts";
+import type { DatosComprobaciones } from "./comprobaciones.ts";
 import { datosViga } from "./datos.ts";
+import type { Pedido } from "./protocolo.ts";
+import type { Solido } from "./solido.ts";
 import { Sesion } from "./sesion.ts";
 import { vistaAlzado } from "../agente/render/alzado.ts";
 import type { Primitiva } from "../agente/render/escena.ts";
 import { vistaModelo } from "../agente/render/modelo.ts";
 import { puntosBarra } from "../compilador/barras.ts";
 import type { ModeloFisico } from "../compilador/fisico.ts";
-import { porticoAcero, porticoArriostrado } from "../pruebas/barras.ts";
+import { cubiertaParYNudillo, porticoAcero, porticoArriostrado } from "../pruebas/barras.ts";
 import { alambrico } from "./alambrico.ts";
 import { piezasSolido, volumen } from "./solido.ts";
 
@@ -117,4 +122,43 @@ describe("los extremos de una barra en Diagramas (VS-o)", () => {
       for (const e of Object.values(v.valor.extremos!)) expect(e.esfuerzos).toHaveLength(6);
     }
   }, 120_000);
+});
+
+describe("MD3: las barras de una cubierta en Comprobación", () => {
+  it("cada barra se elige y se colorea, en planta, en el alzado de su cercha y en el 3D", async () => {
+    const wasm = readFileSync(join(import.meta.dirname, "..", "nucleo", "pkg", "nucleo_bg.wasm"));
+    await iniciarNucleo(wasm);
+    const at = new Atendedor(sha256(new Uint8Array(wasm)));
+    const pedir = async <T>(p: Pedido): Promise<T> => {
+      const r = await at.atender(p);
+      if (!r.ok) throw new Error(r.diagnosticos.map((d) => d.mensaje).join("\n"));
+      return r.valor as T;
+    };
+    const f = cubiertaParYNudillo();
+    await pedir({ tipo: "abrir", texto: JSON.stringify({ esquema: VERSION_ESQUEMA, modelo: f }) });
+    await pedir({ tipo: "calcular" });
+    const tabla = await pedir<DatosComprobaciones>({ tipo: "comprobaciones", de: "vigas" });
+    expect(f.barras!.every((b) => tabla.partes.some((p) => p.pieza === b.id))).toBe(true);
+    const s = (at as unknown as { sesion: Sesion }).sesion;
+    const coloreadas = (ps: readonly Primitiva[]) => new Set(ps.flatMap((p) => (p.tipo === "poligono" && p.relleno && p.estilo === "contorno" && p.objeto ? [p.objeto] : [])));
+    for (const dibujo of [undefined, "armado"] as const) {
+      const v = { vista: "comprobacion" as const, de: "vigas" as const, ...(dibujo ? { dibujo } : {}) };
+      const planta = s.escenaA4("N1", v);
+      if (!planta.valido) throw new Error("sin planta");
+      for (const b of f.barras!) expect(coloreadas(planta.valor.primitivas).has(b.id), b.id).toBe(true);
+      // En el centro de una correa, lejos de las demás, se elige ella
+      expect((await pedir<{ objeto: string }>({ tipo: "elegir", fuente: { tipo: "planta", planta: "N1", vista: v }, punto: [1, 4.5], radio: 0.02, elegibles: ["viga", "barra"] })).objeto).toBe("CO10");
+    }
+    const alzado = s.alzadoA4({ eje: "B" }, undefined, undefined, undefined, undefined, { de: "vigas" });
+    if (!alzado.valido) throw new Error("sin alzado");
+    const enB = coloreadas(alzado.valor.primitivas);
+    expect(["PI2", "PD2", "NU2", "TI2"].every((id) => enB.has(id))).toBe(true);
+    expect(enB.has("PI1") || enB.has("CO10")).toBe(false);
+    const sol = await pedir<Solido>({ tipo: "solido" });
+    const cl = await pedir<ClasesSolido>({ tipo: "comprobacion-solido", de: "vigas" });
+    sol.objeto.forEach((o, t) => {
+      if (sol.objetos[o]!.tipo === "barra") expect(cl.clase[t]).toBeGreaterThan(0);
+      if (sol.objetos[o]!.tipo === "pilar") expect(cl.clase[t]).toBe(0);
+    });
+  });
 });

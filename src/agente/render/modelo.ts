@@ -14,6 +14,7 @@ import { planoDeLosa } from "../../compilador/inclinacion.ts";
 import { idAbaco, nerviosLosa, resolverAbacos } from "../../compilador/abacos.ts";
 import { idHueco } from "../../editor/muros.ts";
 import { tramosBorde } from "../../compilador/bordes.ts";
+import { puntosBarra } from "../../compilador/barras.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import { ejePilar, ejeSeccion, medidasSeccion } from "../../compilador/puntoFijo.ts";
 import { conMedidas, contornoDibujo, geometriaZapata, idZapata, type Zapata } from "../../editor/zapatas.ts";
@@ -367,9 +368,10 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
     P.push({ tipo: "linea", puntos: [A, B], estilo: est("barra"), objeto: b.id });
     const d: Vec2 = [(B[0] - A[0]) / l, (B[1] - A[1]) / l];
     const M: Vec2 = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
-    // Las plantas van de arriba abajo: el extremo alto es el de menor índice
-    const [ki, kf] = [nivel.get(b.inicio.planta) ?? 0, nivel.get(b.fin.planta) ?? 0];
-    if (ki !== kf && !o.atenuado) P.push({ tipo: "flecha", p: M, d: ki < kf ? [-d[0], -d[1]] : d, estilo: "barra", objeto: b.id });
+    // El extremo alto, el de más cota (sin cotas, el de la planta de menor índice: van de arriba abajo)
+    const AB = puntosBarra(f.plantas, b);
+    const [ki, kf] = AB ? [-AB[0][2], -AB[1][2]] : [nivel.get(b.inicio.planta) ?? 0, nivel.get(b.fin.planta) ?? 0];
+    if (Math.abs(ki - kf) > 1e-9 && !o.atenuado) P.push({ tipo: "flecha", p: M, d: ki < kf ? [-d[0], -d[1]] : d, estilo: "barra", objeto: b.id });
     const al = alLado(M, d, 0);
     texto(al.p, `${b.id} ${SECCION(s)}`, 30, { ...al.opciones, tamano: 11 });
   }
@@ -446,7 +448,7 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
   entrada("pano", "Paño unidireccional; las rayas, en la dirección de sus viguetas");
   entrada("viga", "Viga, con su ancho y su sección (cm)");
   entrada("vigueta", "Viga sin ancho conocido");
-  entrada("barra", "Barra entre dos niveles, en proyección; la flecha va hacia su extremo alto (un círculo: vertical)");
+  entrada("barra", "Barra, en proyección; la flecha va hacia su extremo alto (un círculo: vertical)");
   entrada("pilar-llega", "Pilar que llega desde la planta de abajo, con su sección orientada. Si es rectangular, su rótulo da b×h (cm) y hacia dónde va el canto h: hX según X, hY según Y");
   entrada("pilar-arranca", "Pilar que arranca aquí hacia arriba");
   entrada("muro-llega", "Muro que llega desde abajo");

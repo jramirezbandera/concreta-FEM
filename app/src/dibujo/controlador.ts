@@ -776,7 +776,7 @@ export class ControladorDibujo {
   private engancheMedir(lugar: string, q: Vec2, radio: number, ultimo: Vec2 | null, mayus: boolean): { p: Vec2; tipo: TipoEnganche | null; texto: string | null } | null {
     const ix = this.indice(lugar);
     if (!ix) return null;
-    const a = apuntar(ix, q, radio, { ultimo, orto: this.foto.orto, mayus, activos: this.enganches, fuentes: this.foto.fuentes });
+    const a = apuntar(ix, q, radio, { ultimo, orto: this.foto.orto, mayus, activos: this.enganches, fuentes: this.foto.fuentes, barras: this.herramienta === "barraNiveles" });
     return { p: a.p, tipo: a.enganche?.tipo ?? null, texto: a.enganche ? rotuloEnganche(a.enganche) : a.orto ? "ortogonal" : null };
   }
 
@@ -807,7 +807,7 @@ export class ControladorDibujo {
       this.silueta = null;
     } else {
       const asa = this.herramienta === "elegir" ? this.asaActiva : null;
-      this.apunte = asa ? apuntar(ix, q, this.radio, { ultimo: asa.p, orto: this.foto.orto, mayus: this.mayus, activos: this.enganches, fuentes: this.foto.fuentes }) : this.herramienta === "elegir" || this.eligiendo() ? null : apuntar(ix, q, this.radio, { ultimo: ultimoPunto(this.estado, ix), orto: this.foto.orto, mayus: this.mayus, activos: this.enganches, fuentes: this.foto.fuentes });
+      this.apunte = asa ? apuntar(ix, q, this.radio, { ultimo: asa.p, orto: this.foto.orto, mayus: this.mayus, activos: this.enganches, fuentes: this.foto.fuentes, barras: this.herramienta === "barraNiveles" }) : this.herramienta === "elegir" || this.eligiendo() ? null : apuntar(ix, q, this.radio, { ultimo: ultimoPunto(this.estado, ix), orto: this.foto.orto, mayus: this.mayus, activos: this.enganches, fuentes: this.foto.fuentes, barras: this.herramienta === "barraNiveles" });
       this.silueta = bajoCursor(ix, this.apunte?.p ?? q, this.radio);
     }
     if (pintar) this.repintar();

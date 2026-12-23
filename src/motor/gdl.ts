@@ -13,7 +13,7 @@
  */
 import { Diagnosticos, listaIds } from "./diagnosticos.ts";
 import { gdlRigidizados, TOL_GEOMETRICA, type ElementoMotor, type Geometria } from "./elementos.ts";
-import { NOMBRES_GDL, type ModeloAnalitico } from "./modelo.ts";
+import { NOMBRES_GDL, type ModeloAnalitico, type Restriccion } from "./modelo.ts";
 
 export const TipoGdl = { Libre: 0, Coartado: 1, Esclavo: 2, SinRigidez: 3 } as const;
 
@@ -37,10 +37,10 @@ export interface Numeracion {
   nSinRigidez: number;
 }
 
-const COMPONENTES_DIAFRAGMA = [0, 1, 5] as const;
+const COMPONENTES = { diafragma: [0, 1, 5], "enlace-rigido": [0, 1, 2, 3, 4, 5], articulacion: [0, 1, 2] } as const;
 
 /** Relación directa de un GDL esclavo con los GDL de su maestro (antes de expandir cadenas). */
-function relacionDirecta(tipo: "diafragma" | "enlace-rigido", c: number, m: number, r: readonly number[]): [number, number][] {
+function relacionDirecta(tipo: Restriccion["tipo"], c: number, m: number, r: readonly number[]): [number, number][] {
   const [rx, ry, rz] = r;
   const M = (k: number) => 6 * m + k;
   const t: [number, number][] = [[M(c), 1]];
@@ -75,10 +75,17 @@ export function numerar(modelo: ModeloAnalitico, elementos: readonly ElementoMot
       diag.error("restriccion/nudo-no-valido", `La restricción ${r.id} hace referencia a nudos inexistentes o repetidos (el maestro no puede ser esclavo de sí mismo).`, [r.id]);
       return;
     }
-    if (r.tipo !== "diafragma" && r.tipo !== "enlace-rigido") {
+    if (!Object.hasOwn(COMPONENTES, r.tipo)) {
       diag.error("restriccion/tipo-no-valido", `La restricción ${r.id} es de un tipo desconocido.`, [r.id]);
       return;
     }
+    const eje = r.tipo === "articulacion" ? r.eje : undefined;
+    if (r.eje !== undefined && (!eje || !Array.isArray(eje) || eje.length !== 3 || !eje.every(Number.isFinite) || !(Math.hypot(...eje) > 0))) {
+      diag.error("restriccion/eje-no-valido", `El eje de la restricción ${r.id} no vale: sólo lo lleva una articulación, y son tres números no todos nulos.`, [r.id]);
+      return;
+    }
+    // Con eje, de los tres giros es esclavo el de mayor componente: θk = (θm·e − Σ_{j≠k} θj·ej)/ek
+    const ke = eje ? [0, 1, 2].reduce((k, j) => (Math.abs(eje[j]!) > Math.abs(eje[k]!) + 1e-12 ? j : k), 0) : -1;
     const m = r.maestro;
     if (r.tipo === "diafragma") {
       const fuera = r.esclavos.filter((s) => Math.abs(xyz[3 * s + 2]! - xyz[3 * m + 2]!) > tolZ);
@@ -95,7 +102,7 @@ export function numerar(modelo: ModeloAnalitico, elementos: readonly ElementoMot
     for (const s of r.esclavos) {
       enRestriccion[s] = 1;
       const rel = [xyz[3 * s]! - xyz[3 * m]!, xyz[3 * s + 1]! - xyz[3 * m + 1]!, xyz[3 * s + 2]! - xyz[3 * m + 2]!];
-      const comps = r.tipo === "diafragma" ? COMPONENTES_DIAFRAGMA : ([0, 1, 2, 3, 4, 5] as const);
+      const comps: readonly number[] = eje ? [...COMPONENTES[r.tipo], 3 + ke] : COMPONENTES[r.tipo];
       for (const c of comps) {
         const p = 6 * s + c;
         if (origen[p] >= 0) {
@@ -108,7 +115,10 @@ export function numerar(modelo: ModeloAnalitico, elementos: readonly ElementoMot
           continue;
         }
         origen[p] = ir;
-        directa[p] = relacionDirecta(r.tipo, c, m, rel);
+        directa[p] =
+          eje && c >= 3
+            ? [0, 1, 2].flatMap((j): [number, number][] => (eje[j] === 0 ? [] : [[6 * m + 3 + j, eje[j]! / eje[ke]!], ...(j === ke ? [] : [[6 * s + 3 + j, -eje[j]! / eje[ke]!] as [number, number]])]))
+            : relacionDirecta(r.tipo, c, m, rel);
       }
     }
   });

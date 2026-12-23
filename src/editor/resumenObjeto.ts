@@ -45,9 +45,10 @@ export function resumenObjeto(m: ModeloFisico, tabla: NombreTabla, o: { id: stri
     }
     case "barras": {
       const b = o as unknown as Barra;
+      const altura = (dz: number | undefined) => (dz ? ` ${dz > 0 ? "+" : "−"}${fijo(Math.abs(dz))}` : "");
       const [za, zb] = [cota(b.inicio.planta), cota(b.fin.planta)];
-      const L = za !== null && zb !== null ? ` · ${fijo(Math.hypot(b.fin.x - b.inicio.x, b.fin.y - b.inicio.y, zb - za))} m` : "";
-      return `${seccion(b.seccion)}${L} · de ${b.inicio.planta} a ${b.fin.planta}`;
+      const L = za !== null && zb !== null ? ` · ${fijo(Math.hypot(b.fin.x - b.inicio.x, b.fin.y - b.inicio.y, zb + (b.fin.dz ?? 0) - za - (b.inicio.dz ?? 0)))} m` : "";
+      return `${seccion(b.seccion)}${L} · de ${b.inicio.planta}${altura(b.inicio.dz)} a ${b.fin.planta}${altura(b.fin.dz)}`;
     }
     case "muros": {
       const w = o as unknown as Muro;

@@ -1730,6 +1730,21 @@
       "id": "cortante-z",
       "aprovechamiento": 0.013485973348880602,
       "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.0983688781685771,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 3.0357660829594124e-17,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.19673775633715423,
+      "estado": "ok"
      }
     ],
     "incendio": {
@@ -1814,6 +1829,21 @@
      {
       "id": "cortante-z",
       "aprovechamiento": 0.021588090703897698,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.25736530703010685,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 9.482140187792192e-17,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.5147306140602135,
       "estado": "ok"
      }
     ],
@@ -3619,6 +3649,21 @@
       "id": "cortante-z",
       "aprovechamiento": 0.013485973348880602,
       "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.0983688781685771,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 3.0357660829594124e-17,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.19673775633715423,
+      "estado": "ok"
      }
     ],
     "incendio": {
@@ -3691,6 +3736,21 @@
      {
       "id": "cortante-z",
       "aprovechamiento": 0.021588090703897698,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.25736530703010685,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 9.482140187792192e-17,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.5147306140602135,
       "estado": "ok"
      }
     ],
@@ -5190,6 +5250,21 @@
       "id": "cortante-z",
       "aprovechamiento": 0.013485973348880602,
       "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.1311585042247695,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 3.0357660829594124e-17,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.22132997587929854,
+      "estado": "ok"
      }
     ]
    },
@@ -5250,6 +5325,21 @@
      {
       "id": "cortante-z",
       "aprovechamiento": 0.021588090703897698,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.34315374270680904,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 9.482140187792192e-17,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.5790719408177402,
       "estado": "ok"
      }
     ]

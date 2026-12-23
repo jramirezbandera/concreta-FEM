@@ -144,8 +144,9 @@ export function alambrico(f: ModeloFisico, compilado?: CompiladoDibujo | null): 
   }
   for (const b of porId(f.barras)) {
     const [ki, kf] = [indice.get(b.inicio.planta), indice.get(b.fin.planta)];
-    const [zi, zf] = [ki === undefined ? null : cotas[ki], kf === undefined ? null : cotas[kf]];
-    if (ki === undefined || kf === undefined || zi === null || zi === undefined || zf === null || zf === undefined) continue;
+    const [zi0, zf0] = [ki === undefined ? null : cotas[ki], kf === undefined ? null : cotas[kf]];
+    if (ki === undefined || kf === undefined || zi0 === null || zi0 === undefined || zf0 === null || zf0 === undefined) continue;
+    const [zi, zf] = [zi0 + (b.inicio.dz ?? 0), zf0 + (b.fin.dz ?? 0)];
     nuevo(b.id, "barra");
     const zr = rampa.barra(b);
     if (zr) {

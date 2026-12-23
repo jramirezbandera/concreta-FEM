@@ -203,9 +203,9 @@ describe("BN: extremos (criterio 2)", () => {
     expect((reaccionZ(r) - reaccionZ(valido(compilar(extremos([]))))) / (78.5 * A * largo)).toBeCloseTo(1, 10);
   });
 
-  it("los errores: sin destino, dz, longitud nula, carga fuera de la barra o de una barra que no existe", () => {
+  it("los errores: sin destino, también a media altura, longitud nula, carga fuera de la barra o de una barra que no existe", () => {
     expect(codigos(compilar(extremos([b("x", [0, 0], [10, 10])])))).toContain("barra/extremo-sin-apoyo");
-    expect(codigos(compilar(extremos([{ ...b("x", [0, 0], [3, 0]), fin: { planta: "P1", x: 3, y: 0, dz: 0.5 } }])))).toContain("barra/dz-no-admitido");
+    expect(codigos(compilar(extremos([{ ...b("x", [0, 0], [3, 0]), fin: { planta: "P1", x: 3, y: 0, dz: 0.5 } }])))).toContain("barra/extremo-sin-apoyo");
     expect(codigos(compilar(extremos([{ id: "x", inicio: { planta: "P1", x: 3, y: 3 }, fin: { planta: "P1", x: 3, y: 3 }, seccion: "d" }])))).toContain("barra/longitud-nula");
     expect(codigos(compilar(extremos([{ id: "x", inicio: { planta: "P1", x: 0, y: 0 }, fin: { planta: "P1", x: 0.04, y: 0.02 }, seccion: "d" }])))).toContain("barra/longitud-nula");
     expect(codigos(compilar(extremos(BARRAS_EXTREMOS, [{ tipo: "barra", id: "qb", caso: "Q", barra: "b1", ejes: "global", q: [0, 0, -1], desde: 1, hasta: 9 }])))).toContain("carga/fuera-de-pieza");

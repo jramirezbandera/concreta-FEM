@@ -64,7 +64,7 @@ describe("BN2: la tabla Barras y la carga en barra", () => {
     expect(r.ok && JSON.parse(JSON.stringify(r.objeto))).toStrictEqual({ id: "B9", inicio: { planta: "C", x: 0, y: 0 }, fin: { planta: "P1", x: 2.5, y: 0 }, seccion: "t" });
     expect(DEF_TABLAS.barras.objeto({ id: "B9", plantaInicio: "C", xInicio: "0", yInicio: "0", plantaFin: "P1", xFin: "", yFin: "0", seccion: "t" }, ctx).ok).toBe(false);
   });
-  it("el dz, que la tabla no edita, se conserva", () => {
+  it("el dz, ida y vuelta", () => {
     const b: Barra = { ...m.barras![0]!, fin: { ...m.barras![0]!.fin, dz: 1.2 } };
     const r = DEF_TABLAS.barras.objeto(DEF_TABLAS.barras.fila(b as never, ctx), ctx, b as never);
     expect(r.ok && r.objeto).toStrictEqual(b);

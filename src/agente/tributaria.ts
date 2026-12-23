@@ -12,7 +12,7 @@
  *   muestreados por su eje cada `PASO` m al generador más cercano; las puntuales, al suyo.
  * - Una barra entre dos niveles (fase BN) lleva su peso y sus cargas verticales a sus dos extremos,
  *   como una pieza biapoyada (por la palanca a lo largo de ella), y cada parte cae en la planta de su
- *   extremo, como una puntual.
+ *   extremo, como una puntual. MD3: lo que llega a otra barra sigue bajando por ella (`bajadaBarras`).
  * - La bajada de un tramo es lo que recibe en su planta más lo que baja por el tramo de encima, con
  *   su peso y sus cargas. Un pilar apeado (base "ninguno") lleva lo suyo, como carga puntual, a la
  *   planta en la que nace.
@@ -27,7 +27,8 @@ import type { CargaFisica, Losa, ModeloFisico, PanoUnidireccional, Vec2 } from "
 import { momentosInterseccion, type Momentos, type Region } from "../compilador/poligonos.ts";
 import { inclinacionFisico, puntosBarraInclinada } from "../compilador/inclinacion.ts";
 import { ejesBarra } from "../compilador/barras.ts";
-import { ejeSeccion } from "../compilador/puntoFijo.ts";
+import { cruceEjes, ejeBarraC, enEje } from "../compilador/nudosBarras.ts";
+import { ejeSeccion, medidasSeccion } from "../compilador/puntoFijo.ts";
 import { areaRegion, areaSeccion, gammaMaterial, pesoLibre, pesoLosa, Plantas, ppDePano, regionDe, sobreMuros, tramos } from "./sensatez.ts";
 
 /** Separación de los puntos de los ejes de los muros que hacen de generadores, m. */
@@ -41,6 +42,111 @@ interface Generador {
   pilar: boolean;
   p: Vec2;
 }
+
+/**
+ * MD3: lo que baja a cada planta de una carga vertical F en la estación s de una barra, por la palanca,
+ * pasando de barra en barra. Quién apoya en quién se decide desde el suelo: primero, las barras con dos
+ * apoyos en plantas o pilares; luego, las que tienen dos contando las ya resueltas; y cuando no queda
+ * ninguna así, las que sólo tienen uno (un par, cuya cumbre se sujeta con el otro) lo bajan todo por él.
+ * Así una hilera descansa en los pares, y unos pares en su hilera si ésta llega a dos pilares.
+ */
+function bajadaBarras(f: ModeloFisico, inc: ReturnType<typeof inclinacionFisico>): ((id: string, s: number, F: number) => { planta: string; p: Vec2; F: number }[]) & { apoyos: (id: string) => number } {
+  const eps = 0.05;
+  interface Apoyo {
+    s: number;
+    planta?: string;
+    /** Otra barra, su estación y su parte (la rigidez vertical, u_z²/L, entre las que coinciden en un punto). */
+    otra?: { id: string; s: number };
+    peso: number;
+  }
+  const barras = f.barras ?? [];
+  const ejes = new Map(barras.flatMap((b) => ((AB) => (AB && Math.hypot(AB[1][0] - AB[0][0], AB[1][1] - AB[0][1], AB[1][2] - AB[0][2]) > 0 ? [[b.id, ejeBarraC(AB[0], AB[1])] as const] : []))(puntosBarraInclinada(f.plantas, b, inc))));
+  /** Un extremo a media altura en la huella de un pilar es suyo. */
+  const enPilar = (p: readonly number[]) => (f.pilares ?? []).some((x) => ((h) => Math.abs(p[0]! - x.x) <= h && Math.abs(p[1]! - x.y) <= h)(0.5 * Math.max(...medidas(f, x.seccion), 2 * eps)));
+  const suelo = new Map<string, Apoyo[]>();
+  const contactos = new Map<string, { s: number; id: string; so: number }[]>();
+  for (const b of barras) {
+    const e = ejes.get(b.id);
+    if (!e) continue;
+    suelo.set(b.id, ([[b.inicio, 0, e.A], [b.fin, e.L, e.B]] as const).flatMap(([x, s, P]) => (!x.dz || enPilar(P) ? [{ s, planta: x.planta, peso: 1 }] : [])));
+    contactos.set(b.id, []);
+  }
+  /** La estación de P en un eje, si pasa por él. */
+  const enEl = (P: readonly number[], e: ReturnType<typeof ejeBarraC>): number | null => {
+    const t = Math.min(e.L, Math.max(0, (P[0]! - e.A[0]) * e.u[0] + (P[1]! - e.A[1]) * e.u[1] + (P[2]! - e.A[2]) * e.u[2]));
+    const Q = enEje(e, t);
+    return Math.hypot(P[0]! - Q[0], P[1]! - Q[1], P[2]! - Q[2]) <= eps ? t : null;
+  };
+  const lista = barras.filter((b) => ejes.has(b.id));
+  lista.forEach((a, i) => {
+    const ea = ejes.get(a.id)!;
+    for (const b of lista.slice(i + 1)) {
+      const eb = ejes.get(b.id)!;
+      const pares: [number, number][] = [];
+      for (const [P, s] of [[ea.A, 0], [ea.B, ea.L]] as const) ((t) => t !== null && pares.push([s, t]))(enEl(P, eb));
+      for (const [P, s] of [[eb.A, 0], [eb.B, eb.L]] as const) ((t) => t !== null && !pares.some(([x]) => Math.abs(x - t) <= eps) && pares.push([t, s]))(enEl(P, ea));
+      for (const [sa, sb] of pares) {
+        contactos.get(a.id)!.push({ s: sa, id: b.id, so: sb });
+        contactos.get(b.id)!.push({ s: sb, id: a.id, so: sa });
+      }
+      if (pares.length || !(a.descansa || b.descansa)) continue;
+      const c = cruceEjes(ea, eb);
+      if (!c || c.d > eps || c.sp < 0 || c.sp > ea.L || c.sq < 0 || c.sq > eb.L) continue;
+      if (a.descansa ? b.soloTraccion : a.soloTraccion) continue;
+      if (a.descansa) contactos.get(a.id)!.push({ s: c.sp, id: b.id, so: c.sq });
+      else contactos.get(b.id)!.push({ s: c.sq, id: a.id, so: c.sp });
+    }
+  });
+  const apoyos = new Map<string, Apoyo[]>();
+  let quedan = lista;
+  while (quedan.length) {
+    const con = quedan.map((b) => {
+      const r = [...suelo.get(b.id)!];
+      for (const c of contactos.get(b.id)!) {
+        const eo = ejes.get(c.id)!;
+        // Lo que ya llega al suelo en ese punto no pasa por otra barra
+        if (apoyos.has(c.id) && !r.some((x) => x.planta !== undefined && Math.abs(x.s - c.s) <= eps)) r.push({ s: c.s, otra: { id: c.id, s: c.so }, peso: (eo.u[2] ** 2 + 1e-6) / eo.L });
+      }
+      r.sort((x, y) => x.s - y.s);
+      return { id: b.id, r, puntos: r.reduce((n, x, k) => n + (k === 0 || x.s - r[k - 1]!.s > eps ? 1 : 0), 0) };
+    });
+    const dos = con.filter((x) => x.puntos >= 2);
+    const ahora = dos.length ? dos : con.filter((x) => x.puntos === 1);
+    // Lo que no llega a ningún sitio (no compilaría), a sus plantas
+    if (!ahora.length) ahora.push(...con.map((x) => ({ ...x, r: ((b, e) => [{ s: 0, planta: b.inicio.planta, peso: 1 }, { s: e.L, planta: b.fin.planta, peso: 1 }])(barras.find((y) => y.id === x.id)!, ejes.get(x.id)!) })));
+    for (const x of ahora) apoyos.set(x.id, x.r);
+    quedan = quedan.filter((b) => !apoyos.has(b.id));
+  }
+  // Cada barra sólo apoya en otras resueltas antes, así que esto acaba siempre
+  const bajar = (id: string, s: number, F: number, r: { planta: string; p: Vec2; F: number }[]): void => {
+    if (F === 0) return;
+    const e = ejes.get(id)!;
+    const as = apoyos.get(id)!;
+    const grupos: Apoyo[][] = [];
+    for (const a of as) ((g) => (g && a.s - g[0]!.s <= eps ? g.push(a) : grupos.push([a])))(grupos[grupos.length - 1]);
+    const poner = (g: readonly Apoyo[], parte: number) => {
+      const total = g.reduce((t, a) => t + a.peso, 0);
+      for (const a of g)
+        if (a.otra) bajar(a.otra.id, a.otra.s, (parte * a.peso) / total, r);
+        else r.push({ planta: a.planta!, p: ((P) => [P[0], P[1]] as Vec2)(enEje(e, a.s)), F: (parte * a.peso) / total });
+    };
+    if (grupos.length === 1) return poner(grupos[0]!, F);
+    // Entre los dos apoyos vecinos (en un vuelo, los dos más cercanos)
+    let k = 1;
+    while (k < grupos.length - 1 && grupos[k]![0]!.s < s) k++;
+    const [a, c] = [grupos[k - 1]!, grupos[k]!];
+    const t = (s - a[0]!.s) / (c[0]!.s - a[0]!.s);
+    poner(a, F * (1 - t));
+    poner(c, F * t);
+  };
+  const f1 = (id: string, s: number, F: number) => {
+    const r: { planta: string; p: Vec2; F: number }[] = [];
+    bajar(id, s, F, r);
+    return r;
+  };
+  return Object.assign(f1, { apoyos: (id: string) => apoyos.get(id)?.length ?? 0 });
+}
+const medidas = (f: ModeloFisico, id: string): number[] => ((h) => (h ? [h.b, h.h] : []))(medidasSeccion(f.secciones?.find((x) => x.id === id)));
 
 /** Recorta el polígono convexo `c` con el semiplano {x : (x − m)·d ≤ 0}. */
 function recortar(c: Vec2[], m: Vec2, d: Vec2): Vec2[] {
@@ -209,6 +315,7 @@ export function bajadaTributaria(f: ModeloFisico, casos: ReadonlySet<string>, ep
     ] as Vec2[];
   })();
 
+  const entreBarras = bajadaBarras(f, inc);
   // Fase BN: las barras, a sus extremos como biapoyadas, por su longitud real también con un extremo en una losa inclinada (lo vertical, hacia abajo positivo)
   const extremos = new Map<string, { p: Vec2; F: number }[]>();
   for (const b of f.barras ?? []) {
@@ -220,8 +327,19 @@ export function bajadaTributaria(f: ModeloFisico, casos: ReadonlySet<string>, ep
     const { ex, ey, ez } = ejesBarra(A, B, b.giro ?? 0);
     // Σ de las cargas por metro, vertical, en [a, b] lineal: su resultante y su momento respecto al inicio
     let [F, M] = [0, 0];
+    const bajar = (s: number, P: number) => {
+      for (const x of entreBarras(b.id, s, P)) extremos.set(x.planta, [...(extremos.get(x.planta) ?? []), { p: x.p, F: x.F }]);
+    };
+    // Con dos apoyos basta la resultante; una correa sobre varios pares reparte cada trozo entre sus vecinos
+    const continua = entreBarras.apoyos(b.id) > 2;
     const tramo = (a: number, c: number, qa: number, qc: number) => {
       if (!(c > a)) return;
+      if (continua) {
+        const n = 40;
+        const dx = (c - a) / n;
+        for (let k = 0; k < n; k++) bajar(a + (k + 0.5) * dx, (qa + ((qc - qa) * (k + 0.5)) / n) * dx);
+        return;
+      }
       F += ((qa + qc) / 2) * (c - a);
       M += ((c - a) * (qa * (2 * a + c) + qc * (a + 2 * c))) / 6;
     };
@@ -234,7 +352,7 @@ export function bajadaTributaria(f: ModeloFisico, casos: ReadonlySet<string>, ep
       tramo(c.desde ?? 0, c.hasta ?? L, v(c.q), v(c.qb ?? c.q));
     }
     if (!F) continue;
-    for (const [x, P0, parte] of [[b.inicio, A, F - M / L], [b.fin, B, M / L]] as const) extremos.set(x.planta, [...(extremos.get(x.planta) ?? []), { p: [P0[0], P0[1]], F: parte }]);
+    bajar(M / F, F);
   }
 
   // El eje del tramo de un pilar con la cabeza en la planta k (PF: el centro de su sección)

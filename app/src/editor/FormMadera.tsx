@@ -95,7 +95,7 @@ export function FormMadera({ pieza }: { pieza: string }) {
         )}
       </div>
       <Botones d={d} />
-      <p className="nota" style={{ marginInline: 0 }}>{clase === "viguetas" ? "Vale para todas las viguetas del forjado. Vacío, el tablero sujeta su borde superior y lo demás va con la luz de cada vano." : clase === "pilar" ? "Vacío, la longitud entre nudos: los esfuerzos llevan ya el segundo orden global y la imperfección." : "Vacío, el borde superior va sujeto si hay un forjado encima; lo demás, con la longitud entre nudos. Las piezas que acometen a media luz no se cuentan solas."}</p>
+      <p className="nota" style={{ marginInline: 0 }}>{clase === "viguetas" ? "Vale para todas las viguetas del forjado. Vacío, el tablero sujeta su borde superior y lo demás va con la luz de cada vano." : clase === "pilar" ? "Vacío, la longitud entre nudos: los esfuerzos llevan ya el segundo orden global y la imperfección." : clase === "barra" ? "Vacío, el programa mira dónde la sujetan las piezas que llegan a ella en cada plano: las longitudes que ha tomado, en «Hipótesis de partida». Un β escrito multiplica la longitud entera." : "Vacío, el borde superior va sujeto si hay un forjado encima; lo demás, con la longitud entre nudos. Las piezas que acometen a media luz no se cuentan solas."}</p>
     </div>
   );
 }

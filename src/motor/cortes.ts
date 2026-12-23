@@ -49,7 +49,7 @@ import type { ElementoMotor } from "./elementos.ts";
 import { Diagnosticos, listaIds, type Diagnostico } from "./diagnosticos.ts";
 import { defectoCasos, FuerzasNodales, type FuerzasRestriccion } from "./fuerzasNodales.ts";
 import { cajaDe, IndiceCajas } from "./indice.ts";
-import type { ModeloAnalitico, ResultadoCaso, Vec3 } from "./modelo.ts";
+import type { ModeloAnalitico, Restriccion, ResultadoCaso, Vec3 } from "./modelo.ts";
 
 /** Distancia al plano por debajo de la cual un nudo está en el corte (m): la tolerancia numérica de H28. */
 export const TOL_CORTE = 1e-6;
@@ -964,8 +964,8 @@ export class Cortes {
    * zd), las fuerzas con componente horizontal, los momentos con componente según Z y, si el origen
    * no está a la cota del diafragma, también los de componente horizontal.
    */
-  private componentesDe(tipo: "diafragma" | "enlace-rigido", cp: CortePreparado, cotas: number[]): boolean[] {
-    if (tipo === "enlace-rigido") return [true, true, true, true, true, true];
+  private componentesDe(tipo: Restriccion["tipo"], cp: CortePreparado, cotas: number[]): boolean[] {
+    if (tipo !== "diafragma") return [true, true, true, true, true, true];
     const e = cp.ejes;
     const h = Math.abs(cotas[0]! - cp.origen[2]!) > TOL_CORTE;
     const r: boolean[] = [];

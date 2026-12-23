@@ -2,7 +2,7 @@
  * Modelos de prueba de la fase BN (`docs/fem3d/barras.md`): barras entre dos niveles. No es código
  * del compilador.
  */
-import type { ModeloFisico } from "../compilador/fisico.ts";
+import type { Barra, CargaFisica, ModeloFisico, Vec2 } from "../compilador/fisico.ts";
 
 /**
  * Pórtico de acero de dos plantas para el oráculo externo (criterio 8 de BN1,
@@ -104,4 +104,60 @@ export function porticoArriostrado(): ModeloFisico {
       { tipo: "puntual", id: "w", caso: "W", planta: "P2", x: 0, y: 2, F: [15, 0, 0] },
     ],
   };
+}
+
+/**
+ * Fase MD3: una cubierta a dos aguas de par y nudillo sobre pilares de hormigón: 6 × 9 m, cuatro cerchas
+ * cada 3 m con su tirante, la hilera por la cumbre (a 2 m sobre los durmientes), los durmientes como vigas y
+ * cuatro correas que descansan en los pares y vuelan 0,5 m. Los faldones, arriostrados a lo largo.
+ */
+export function cubiertaParYNudillo(): ModeloFisico {
+  const giros = [false, false, false, false, true, true] as const;
+  const fin = [false, false, false, true, true, true] as const;
+  const [A, H] = [6, 2];
+  const ys = [0, 3, 6, 9];
+  const n = (x: number, y: number, dz: number) => ({ planta: "N1", x, y, ...(dz ? { dz } : {}) });
+  /** La altura del faldón en x, m. */
+  const z = (x: number) => (x <= A / 2 ? (x * H) / (A / 2) : ((A - x) * H) / (A / 2));
+  const barras: Barra[] = ys.flatMap((y, i): Barra[] => [
+    { id: `PI${i + 1}`, inicio: n(0, y, 0), fin: n(A / 2, y, H), seccion: "par", liberaciones: { inicio: giros, fin } },
+    { id: `PD${i + 1}`, inicio: n(A, y, 0), fin: n(A / 2, y, H), seccion: "par", liberaciones: { inicio: giros, fin } },
+    { id: `NU${i + 1}`, inicio: n(1.8, y, z(1.8)), fin: n(4.2, y, z(4.2)), seccion: "nudillo", liberaciones: { inicio: giros, fin } },
+    { id: `TI${i + 1}`, inicio: n(0, y, 0), fin: n(A, y, 0), seccion: "nudillo", soloTraccion: true, liberaciones: { inicio: giros, fin } },
+  ]);
+  barras.push({ id: "HI", inicio: n(A / 2, 0, H), fin: n(A / 2, 9, H), seccion: "correa" });
+  for (const x of [1, 2.4, 3.6, 5]) barras.push({ id: `CO${x * 10}`, inicio: n(x, -0.5, z(x)), fin: n(x, 9.5, z(x)), seccion: "correa", descansa: true });
+  // El arriostramiento de los faldones a lo largo, en los dos vanos de los extremos
+  for (const [i, y0, y1] of [[1, 0, 3], [2, 9, 6]] as const)
+    for (const [l, x] of [["I", 0], ["D", A]] as const) barras.push({ id: `AR${l}${i}`, inicio: n(x, y0, 0), fin: n(A / 2, y1, H), seccion: "nudillo", soloTraccion: true, liberaciones: { inicio: giros, fin } });
+  return {
+    plantas: [
+      { id: "N1", altura: null, diafragma: "ninguno" },
+      { id: "C", altura: 3, diafragma: "ninguno" },
+    ],
+    materiales: [
+      { id: "HA-25", tipo: "hormigon", fck: 25 },
+      { id: "GL24h", tipo: "madera", clase: "GL24h" },
+    ],
+    secciones: [
+      { id: "P25x25", material: "HA-25", forma: "rectangular", b: 0.25, h: 0.25 },
+      { id: "durmiente", material: "GL24h", forma: "rectangular", b: 0.16, h: 0.24 },
+      { id: "par", material: "GL24h", forma: "rectangular", b: 0.12, h: 0.24 },
+      { id: "nudillo", material: "GL24h", forma: "rectangular", b: 0.12, h: 0.16 },
+      { id: "correa", material: "GL24h", forma: "rectangular", b: 0.12, h: 0.2 },
+    ],
+    pilares: ys.flatMap((y, i) => [0, A].map((x, j) => ({ id: `P${2 * i + j + 1}`, x, y, desde: "C", hasta: "N1", seccion: "P25x25" }))),
+    vigas: [0, A].flatMap((x, j) => ys.slice(1).map((y, i) => ({ id: `D${3 * j + i + 1}`, planta: "N1", puntos: [[x, y - 3], [x, y]] as [Vec2, Vec2], seccion: "durmiente", liberaciones: { inicio: giros, fin: giros } }))),
+    barras,
+    casos: [
+      { id: "G", pesoPropio: true, accion: { tipo: "G" } },
+      { id: "CM", accion: { tipo: "G" } },
+      { id: "S", accion: { tipo: "S", psi: "nieve-hasta-1000" } },
+    ],
+    // 0,6 kN/m² de teja y tablero y 0,7 de nieve en proyección, por el ancho de cada correa y de la hilera
+    cargas: [...[1, 2.4, 3.6, 5].map((x) => `CO${x * 10}`), "HI"].flatMap((barra): CargaFisica[] => [
+      { tipo: "barra", id: `CM-${barra}`, caso: "CM", barra, ejes: "global", q: [0, 0, -0.9] },
+      { tipo: "barra", id: `S-${barra}`, caso: "S", barra, ejes: "global", q: [0, 0, -0.85] },
+    ]),
+  } as ModeloFisico;
 }

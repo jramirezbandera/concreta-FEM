@@ -428,7 +428,7 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
     const [zi0, zf0] = [cotaDe(b.inicio.planta), cotaDe(b.fin.planta)];
     if (zi0 === null || zf0 === null) continue;
     const [A, B]: [Vec2, Vec2] = [[b.inicio.x, b.inicio.y], [b.fin.x, b.fin.y]];
-    const [zi, zf] = rampa.barra(b) ?? [zi0 + inc.subida(indice.get(b.inicio.planta)!, A[0], A[1]), zf0 + inc.subida(indice.get(b.fin.planta)!, B[0], B[1])];
+    const [zi, zf] = rampa.barra(b) ?? [zi0 + (b.inicio.dz ?? 0) + inc.subida(indice.get(b.inicio.planta)!, A[0], A[1]), zf0 + (b.fin.dz ?? 0) + inc.subida(indice.get(b.fin.planta)!, B[0], B[1])];
     const [wa, wb] = [w(A), w(B)];
     if (Math.abs(wa) <= prof && Math.abs(wb) <= prof) {
       const [pa, pb]: [Vec2, Vec2] = [[u(A), zi], [u(B), zf]];
@@ -630,7 +630,7 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
   entrada("muro-hueco", "Hueco del muro");
   entrada("viga-alzado", "Viga paralela al plano, con su canto y la cara superior en la planta");
   entrada("seccion-cortada", "Viga o muro que cruza el plano, cortado");
-  entrada("barra-alzado", "Barra entre dos niveles, por su eje; si cruza el plano, un círculo");
+  entrada("barra-alzado", "Barra, por su eje; si cruza el plano, un círculo");
   entrada("losa-cortada", "Losa cortada, con su espesor");
   entrada("pano-cortado", "Paño unidireccional cortado, con el canto de sus viguetas");
   entrada("eje-pilar", "Pilar, por el eje de su sección");

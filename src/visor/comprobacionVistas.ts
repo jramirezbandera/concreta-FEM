@@ -22,7 +22,7 @@ import { cajaDe, numeroFijo, type EntradaLeyenda, type Escena, type ExtremoRotul
 import { anchoViga, ejeSeccion, porId, type DatosVista } from "../agente/render/modelo.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import { desnivelesVigasFisico } from "../compilador/desniveles.ts";
-import { inclinacionFisico } from "../compilador/inclinacion.ts";
+import { inclinacionFisico, puntosBarraInclinada } from "../compilador/inclinacion.ts";
 import type { Vec2 } from "../compilador/fisico.ts";
 import { idZapata } from "../editor/zapatas.ts";
 import { ANCHO_PROVISIONAL, CANTO_PROVISIONAL, cortePlano } from "../editor/vigasCimentacion.ts";
@@ -204,6 +204,19 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
         anotar(p, anillos, [(Math.min(...us) + Math.max(...us)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2], valor(p));
       }
     }
+    // Las barras que van por el plano, con su canto; las que lo cruzan, no (serían un punto)
+    const barras = new Map((f.barras ?? []).map((b) => [b.id, b]));
+    for (const p of fichas) {
+      const b = barras.get(p.pieza);
+      const AB = b && puntosBarraInclinada(plantas, b, inc);
+      if (!b || !AB || Math.abs(ww(AB[0])) > prof || Math.abs(ww(AB[1])) > prof) continue;
+      const [A, B]: [Vec2, Vec2] = [[uu(AB[0]), AB[0][2]], [uu(AB[1]), AB[1][2]]];
+      const l = Math.hypot(B[0] - A[0], B[1] - A[1]);
+      if (l < 1e-6) continue;
+      const m = Math.max(cantoSeccion(seccion(b.seccion)) || 0, 0.05) / 2;
+      const [nx, nz] = [(-(B[1] - A[1]) / l) * m, ((B[0] - A[0]) / l) * m];
+      anotar(p, [[[A[0] + nx, A[1] + nz], [B[0] + nx, B[1] + nz], [B[0] - nx, B[1] - nz], [A[0] - nx, A[1] - nz]]], [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], `${p.pieza} ${valor(p)}`);
+    }
   } else if (tipo === "losas") {
     for (const p of fichas) {
       const l = f.losas?.find((x) => x.id === p.pieza);
@@ -353,7 +366,7 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
       tituloLeyenda: "Aprovechamiento (la comprobación que manda)",
       notas: [
         "Rótulo: el aprovechamiento de la comprobación que manda (la que no cumple, si la hay; si no, la de agotamiento más alta). Todas, en la ficha de cada pieza.",
-        ...(tipo === "vigas" ? ["Cada vano, entre las caras de sus apoyos."] : tipo === "zapatas" ? ["Cada zapata, bajo la base de su pilar o de su muro, con su canto; las vigas de cimentación, entre ellas."] : tipo === "muros" ? ["Cada muro del plano, de su base a su cabeza, con sus huecos; los que lo cruzan, cortados."] : tipo === "punzonamiento" ? ["De cada unión, la losa cortada a 2·d de las caras del pilar (el perímetro crítico, visto en el plano)."] : []),
+        ...(tipo === "vigas" ? ["Cada vano, entre las caras de sus apoyos; las barras, enteras."] : tipo === "zapatas" ? ["Cada zapata, bajo la base de su pilar o de su muro, con su canto; las vigas de cimentación, entre ellas."] : tipo === "muros" ? ["Cada muro del plano, de su base a su cabeza, con sus huecos; los que lo cruzan, cortados."] : tipo === "punzonamiento" ? ["De cada unión, la losa cortada a 2·d de las caras del pilar (el perímetro crítico, visto en el plano)."] : []),
         ...notasArmadoMuros(usadoMuros),
         ...(!usadas.size ? [`El plano no ve ninguna parte de ${NOMBRE[tipo]}.`] : []),
         ...base.notas,
@@ -422,12 +435,19 @@ export function clasesSolido(s: Sesion, tipo: Exclude<TipoComprobacion, "punzona
     // MD2: un forjado de viguetas de madera, entero
     const sonPanos = new Set((f.panos ?? []).map((x) => x.id));
     const panos = new Map(r.valor.fichas.filter((p) => sonPanos.has(p.pieza)).map((p) => [p.pieza, de(p)]));
+    // Una barra, entera
+    const sonBarras = new Set((f.barras ?? []).map((x) => x.id));
+    const barras = new Map(r.valor.fichas.filter((p) => sonBarras.has(p.pieza)).map((p) => [p.pieza, de(p)]));
     const T = sol.triangulos;
     const [ox, oy] = sol.origen;
     for (let t = 0; t < n; t++) {
       const o = sol.objetos[sol.objeto[t]!]!;
       if (o.tipo === "pano") {
         clase[t] = panos.get(o.id) ?? 0;
+        continue;
+      }
+      if (o.tipo === "barra") {
+        clase[t] = barras.get(o.id) ?? 0;
         continue;
       }
       const vs = o.tipo === tipoSolido ? vanos.get(o.id) : undefined;

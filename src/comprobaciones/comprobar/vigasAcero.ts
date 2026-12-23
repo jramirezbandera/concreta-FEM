@@ -26,7 +26,7 @@ import type { SteelBeamInputs } from "../concreta/data/defaults.ts";
 import { c1Ala, c1Ley } from "../acero/c1.ts";
 import { E_ACERO, GAMMA_M0, GAMMA_M1, G_ACERO, limiteElastico, perfilAcero, tensionTorsion, type DatosAcero, type PerfilAcero } from "../acero/perfil.ts";
 import type { VuelcoVano } from "../demandas/vigasAcero.ts";
-import type { DemandasVano, DemandasViga, ZonaViga } from "../demandas/vigas.ts";
+import type { DemandasVano, DemandasViga, FlechaVano, ZonaViga } from "../demandas/vigas.ts";
 import { comprobarDemandaAcero, FilasAcero } from "./pilaresAcero.ts";
 import { losQueMandan } from "../demandas/interaccion.ts";
 import { interaccionZona, type ComprobacionVano, type FilaViga, type PendienteViga } from "./vigas.ts";
@@ -254,25 +254,29 @@ export function comprobarVanoAcero(d: DemandasViga, v: DemandasVano, vuelco: Vue
   // ─── La flecha, de la deformada del modelo ───────────────────────────────────────────────────
   if (v.sinFlecha) pendiente(v.sinFlecha);
   if (v.sobreCimentacion) anotar(makeCheckNeutral("flecha-no-aplica", `Flecha (no se comprueba): la viga va sobre la losa de cimentación ${v.sobreCimentacion}`, "NO APLICA", "CTE DB-SE 4.3.3.1"));
-  const f = v.flecha;
-  if (f) {
-    let total = { valor: 0, s: f.s[0]!, comb: f.cuasipermanente[0]?.comb ?? "" };
-    let activa = { valor: 0, s: f.s[0]!, comb: f.caracteristica[0]?.comb ?? "" };
-    for (let j = 0; j < f.s.length; j++) {
-      for (const cp of f.cuasipermanente) if (Math.abs(cp.relativa[j]!) > total.valor) total = { valor: Math.abs(cp.relativa[j]!), s: f.s[j]!, comb: cp.comb };
-      for (const c of f.caracteristica) {
-        const x = Math.abs(c.relativa[j]! - (f.pesoPropio?.relativa[j] ?? 0));
-        if (x > activa.valor) activa = { valor: x, s: f.s[j]!, comb: c.comb };
-      }
-    }
-    const fila = (id: string, description: string, x: { valor: number; s: number; comb: string }, denominador: number, article: string) => {
-      const adm = f.luz / denominador;
-      const u = adm > 0 ? x.valor / adm : Infinity;
-      const row: CheckRow = { id, description, value: `δ = ${dec(1000 * x.valor, 1)} mm`, limit: `${f.voladizo ? "2L" : "L"}/${denominador} = ${dec(1000 * adm, 1)} mm`, utilization: u, status: toStatus(u), article };
-      anotar(row, undefined, x);
-    };
-    fila("flecha-total", "Flecha total (ELS casi permanente, elástica)", total, FLECHA_TOTAL_ACERO, "CTE DB-SE 4.3.3.1(3)");
-    fila("flecha-activa", f.pesoPropio ? "Flecha activa (ELS característica, tras la del peso propio)" : "Flecha activa (ELS característica, sin descontar nada)", activa, op.flechaActiva ?? 400, "CTE DB-SE 4.3.3.1(1)");
-  }
+  if (v.flecha) for (const x of flechasAcero(v.flecha, op.flechaActiva ?? 400)) anotar(x.fila, undefined, x);
   return acabar();
+}
+
+/** La flecha total (casi permanente) y la activa (característica menos la del peso propio) de un vano de acero. */
+export function flechasAcero(f: FlechaVano, flechaActiva: number): { fila: CheckRow; comb: string; s: number }[] {
+  let total = { valor: 0, s: f.s[0]!, comb: f.cuasipermanente[0]?.comb ?? "" };
+  let activa = { valor: 0, s: f.s[0]!, comb: f.caracteristica[0]?.comb ?? "" };
+  for (let j = 0; j < f.s.length; j++) {
+    for (const cp of f.cuasipermanente) if (Math.abs(cp.relativa[j]!) > total.valor) total = { valor: Math.abs(cp.relativa[j]!), s: f.s[j]!, comb: cp.comb };
+    for (const c of f.caracteristica) {
+      const x = Math.abs(c.relativa[j]! - (f.pesoPropio?.relativa[j] ?? 0));
+      if (x > activa.valor) activa = { valor: x, s: f.s[j]!, comb: c.comb };
+    }
+  }
+  const fila = (id: string, description: string, x: { valor: number; s: number; comb: string }, denominador: number, article: string) => {
+    const adm = f.luz / denominador;
+    const u = adm > 0 ? x.valor / adm : Infinity;
+    const row: CheckRow = { id, description, value: `δ = ${dec(1000 * x.valor, 1)} mm`, limit: `${f.voladizo ? "2L" : "L"}/${denominador} = ${dec(1000 * adm, 1)} mm`, utilization: u, status: toStatus(u), article };
+    return { fila: row, comb: x.comb, s: x.s };
+  };
+  return [
+    fila("flecha-total", "Flecha total (ELS casi permanente, elástica)", total, FLECHA_TOTAL_ACERO, "CTE DB-SE 4.3.3.1(3)"),
+    fila("flecha-activa", f.pesoPropio ? "Flecha activa (ELS característica, tras la del peso propio)" : "Flecha activa (ELS característica, sin descontar nada)", activa, flechaActiva, "CTE DB-SE 4.3.3.1(1)"),
+  ];
 }

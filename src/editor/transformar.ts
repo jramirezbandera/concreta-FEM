@@ -33,6 +33,7 @@
  */
 import { huellaSeccion, PlantaFisica } from "../agente/render/modelo.ts";
 import { direccionEjes, ejesDe, letraEje } from "../compilador/ejes.ts";
+import { puntosBarra } from "../compilador/barras.ts";
 import type { ApoyoFisico, Barra, CargaFisica, Losa, ModeloFisico, Pilar, PuntoFijo, Vec2, Viga } from "../compilador/fisico.ts";
 import { distanciaABorde, puntoEnPoligono } from "../compilador/poligonos.ts";
 import type { Seis, Vec3 } from "../motor/modelo.ts";
@@ -282,7 +283,8 @@ function barraTransformada(m: ModeloFisico, tr: Transformador, b: Barra): Barra 
   if (b.inicio.x === b.fin.x && b.inicio.y === b.fin.y) {
     // Vertical: el ángulo en planta de su canto es el giro si sube y −giro si baja (las plantas van de arriba abajo)
     const plantas = m.plantas.map((p) => p.id);
-    const sube = plantas.indexOf(b.inicio.planta) > plantas.indexOf(b.fin.planta);
+    const AB = puntosBarra(m.plantas, b);
+    const sube = AB ? AB[1][2] > AB[0][2] : plantas.indexOf(b.inicio.planta) > plantas.indexOf(b.fin.planta);
     const a = tr.direccion(sube ? g0 : -g0);
     g = normalAngulo(sube ? a : -a, 360);
   } else g = tr.invierte ? normalAngulo(-g0, 360) : g0;
