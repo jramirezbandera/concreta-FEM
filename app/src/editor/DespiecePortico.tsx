@@ -44,6 +44,8 @@ interface Props {
   onFijar?: (destinos: readonly DestinoVano[], si: boolean) => void;
   /** Un clic en una barra de las secciones del vano: las rutas de su armadura. */
   onRutas?: (rutas: string[]) => void;
+  /** Sin el armado: sólo el pórtico y sus esfuerzos (vigas de madera o de acero, y Resultados · Vigas). */
+  soloEsfuerzos?: boolean;
 }
 
 /** Margen a los lados, px. */
@@ -185,12 +187,12 @@ const QUE_CAPAZ = {
   T: "TRd de cada sección con sus cercos, con la torsión sola (la interacción con el cortante la mira la comprobación)",
 } as const;
 
-export function DespiecePortico({ datos, armados, estados, elegida, activo, onVano, onEscribir, onFijar, onRutas, esfuerzos }: Props) {
+export function DespiecePortico({ datos, armados, estados, elegida, activo, onVano, onEscribir, onFijar, onRutas, esfuerzos, soloEsfuerzos }: Props) {
   const caja = useRef<HTMLDivElement>(null);
   const [ancho, setAncho] = useState(0);
-  const [verEsfuerzo, setVerEsfuerzo] = useState<Record<"My" | "Vz" | "T" | "N", boolean>>({ My: true, Vz: false, T: false, N: false });
+  const [verEsfuerzo, setVerEsfuerzo] = useState<Record<"My" | "Vz" | "T" | "N", boolean>>({ My: true, Vz: !!soloEsfuerzos, T: false, N: false });
   /** §8.24: el área capaz (lo que resiste cada sección con el armado que se dibuja) con las envolventes. */
-  const [verCapaz, setVerCapaz] = useState(true);
+  const [verCapaz, setVerCapaz] = useState(!soloEsfuerzos);
   const [sobre, setSobre] = useState<string | null>(null);
   /** La barra o los cercos que se están editando (§8.55). */
   const [barra, setBarra] = useState<BarraElegida | null>(null);
@@ -219,14 +221,14 @@ export function DespiecePortico({ datos, armados, estados, elegida, activo, onVa
   const [nSup, nInf, nPiel] = [nFilas("superior"), nFilas("inferior"), nFilas("piel")];
 
   const vanoDe = (clave: string | undefined) => p.vanos.find((v) => v.clave === clave);
-  const canto = (v: VanoPortico | undefined) => Math.min(Math.max((v?.geometria?.h ?? 350) * KV, 20), 62);
+  const canto = (v: VanoPortico | undefined) => Math.min(Math.max((v?.geometria?.h ?? v?.canto ?? 350) * KV, 20), 62);
   const hMax = Math.max(20, ...p.vanos.map(canto));
   // De arriba abajo: los nombres, las superiores, la viga con sus apoyos, las inferiores y las de piel, los cercos y las cotas
   const yNombres = 13;
   // Una superior de apoyo con un solo eje dentro se acota a cada lado de él, bajo su línea
   const acotada = (b: BarraDespiece) => b.papel === "apoyo" && b.ejes.length === 1;
   const filaSup = d.barras.some(acotada) ? FILA_ACOTADA : FILA;
-  const yTop = 22 + Math.max(nSup, 1) * filaSup + 10;
+  const yTop = 22 + (soloEsfuerzos ? 0 : Math.max(nSup, 1) * filaSup) + 10;
   const yPie = yTop + hMax + 14;
   const ySup = (f: number) => yTop - (filaSup - 11) - 6 - f * filaSup;
   /** El centro de un rótulo de `n` letras, sin salirse del dibujo. */
@@ -240,7 +242,7 @@ export function DespiecePortico({ datos, armados, estados, elegida, activo, onVa
   });
   const filaCercos = repartir(cercosPx);
   const nCer = d.cercos.length ? 1 + Math.max(...filaCercos) : 0;
-  const yCer = (f: number) => yInf(nInf + nPiel) + 4 + f * 22;
+  const yCer = (f: number) => (soloEsfuerzos ? yPie + 12 : yInf(nInf + nPiel)) + 4 + f * 22;
   const yCota = yCer(nCer) + 8;
   const curvas = ESFUERZOS_PORTICO.filter((e) => verEsfuerzo[e.id] && esfuerzos?.esfuerzos[e.id]?.length);
   const altoEsf = verCapaz && capaz ? ALTO_ESFUERZO_CAPAZ : ALTO_ESFUERZO;
@@ -334,21 +336,21 @@ export function DespiecePortico({ datos, armados, estados, elegida, activo, onVa
           </span>
         )}
         {esfuerzos && (
-          <span role="group" aria-label="Esfuerzos bajo el despiece" className="despiece-capas">
+          <span role="group" aria-label={soloEsfuerzos ? "Esfuerzos del pórtico" : "Esfuerzos bajo el despiece"} className="despiece-capas">
             Esfuerzos
             {ESFUERZOS_PORTICO.map((e) => (
               <label key={e.id} title={e.titulo}>
                 <input type="checkbox" checked={verEsfuerzo[e.id]} onChange={(x) => setVerEsfuerzo((v) => ({ ...v, [e.id]: x.target.checked }))} /> {e.nombre}
               </label>
             ))}
-            <label title="Área capaz: lo que resiste cada sección (MRd, VRd y TRd) con el armado dibujado" className="despiece-capaz">
+            {!soloEsfuerzos && <label title="Área capaz: lo que resiste cada sección (MRd, VRd y TRd) con el armado dibujado" className="despiece-capaz">
               <input type="checkbox" checked={verCapaz} onChange={(x) => setVerCapaz(x.target.checked)} /> Área capaz
-            </label>
+            </label>}
           </span>
         )}
       </div>
       <div ref={caja} className="despiece-alzado">
-        <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`Despiece del pórtico ${p.nombre}`} onMouseMove={curvas.length ? alMover : undefined} onMouseLeave={() => setCursor(null)}>
+        <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`${soloEsfuerzos ? "Esfuerzos" : "Despiece"} del pórtico ${p.nombre}`} onMouseMove={curvas.length ? alMover : undefined} onMouseLeave={() => setCursor(null)}>
           {/* Los vanos: la banda del elegido, y dónde se hace clic */}
           {p.vanos.map((v) => {
             const e = estados?.[v.clave];
@@ -377,7 +379,7 @@ export function DespiecePortico({ datos, armados, estados, elegida, activo, onVa
           {p.apoyos.map((a, i) => {
             const [x0, x1] = [X(a.caras[0]), X(a.caras[1])];
             return (
-              <g key={i} className="dp-apoyo" data-tipo={a.tipo}>
+              <g key={i} className="dp-apoyo" data-tipo={a.tipo} data-material={a.material}>
                 <rect x={Math.min(x0, (x0 + x1) / 2 - 1.5)} y={a.tipo === "viga" ? yTop : yTop - 5} width={Math.max(x1 - x0, 3)} height={a.tipo === "viga" ? hMax : yPie - yTop + 5} className="cq-hormigon" />
                 <text x={centrado(X(a.eje), a.objeto.length)} y={yPie + 11} textAnchor="middle" className="dp-nombre-apoyo">
                   {a.objeto}
@@ -388,7 +390,16 @@ export function DespiecePortico({ datos, armados, estados, elegida, activo, onVa
           {/* La viga: cada vano, hasta el eje de sus apoyos */}
           {p.vanos.map((v) => {
             const [a, b] = [v.apoyos[0] !== null ? p.apoyos[v.apoyos[0]]!.eje : v.desde, v.apoyos[1] !== null ? p.apoyos[v.apoyos[1]]!.eje : v.hasta];
-            return <rect key={v.clave} x={X(a)} y={yTop} width={Math.max(X(b) - X(a), 1)} height={canto(v)} className="cq-hormigon dp-viga" />;
+            const [x0, x1, h] = [X(a), Math.max(X(b), X(a) + 1), canto(v)];
+            const t = v.alas ? Math.max(v.alas * KV, 1.8) : 0;
+            return (
+              <g key={v.clave} className="dp-viga" data-material={v.material}>
+                <rect x={x0} y={yTop} width={x1 - x0} height={h} className="cq-hormigon" />
+                {/* Un perfil, de lado: el borde de sus alas. La madera, sus vetas */}
+                {t > 0 && <path d={`M${x0} ${yTop + t}H${x1}M${x0} ${yTop + h - t}H${x1}`} className="dp-ala" />}
+                {v.material === "madera" && <path d={`M${x0 + 3} ${yTop + h * 0.3}H${x1 - 3}M${x0 + 3} ${yTop + h * 0.55}H${x1 - 3}M${x0 + 3} ${yTop + h * 0.78}H${x1 - 3}`} className="dp-veta" />}
+              </g>
+            );
           })}
           {p.quiebros.map((x, i) => (
             <line key={i} x1={X(x)} x2={X(x)} y1={yTop - 8} y2={yTop + hMax + 8} className="cq-eje">
@@ -581,7 +592,7 @@ export function DespiecePortico({ datos, armados, estados, elegida, activo, onVa
             )}
           </g>
           {p.vanos.map((v) =>
-            armados[v.clave] ? null : (
+            armados[v.clave] || soloEsfuerzos || v.material ? null : (
               <text key={v.clave} x={(X(v.desde) + X(v.hasta)) / 2} y={yTop + canto(v) / 2 + 4} textAnchor="middle" className="ca-falta">
                 {v.geometria ? "sin armado" : "no se arma"}
               </text>
@@ -592,6 +603,10 @@ export function DespiecePortico({ datos, armados, estados, elegida, activo, onVa
           <EditorBarra key={barra.origen.map((o) => `${o.clave}:${o.ruta}`).join(" ")} barra={barra} vanos={p.vanos} apoyos={p.apoyos} armados={armados} estado={estados?.[barra.clave]} ancho={W} onEscribir={onEscribir} onFijar={onFijar} onCerrar={() => setBarra(null)} />
         )}
       </div>
+      {soloEsfuerzos ? (
+        <p className="nota">El mayor y el menor valor de cada sección entre todas las combinaciones. Pase el cursor por el dibujo para leer una sección. En gris, el ancho de cada apoyo: la viga se comprueba en su cara.</p>
+      ) : (
+      <>
       <div className="despiece-pie">
         {el && zonas.length > 0 && (
           <figure className="despiece-secciones" data-secciones-vano={el.clave}>
@@ -652,6 +667,8 @@ export function DespiecePortico({ datos, armados, estados, elegida, activo, onVa
       <p className="nota">
         Cada barra cubre el tramo en que la comprobación cuenta con ella y sigue su anclaje (el básico, a 5 cm); las superiores de los apoyos cubren el cuarto de la luz y siguen además el decalaje, y bajo cada una va lo que sale a cada lado del eje de su apoyo. En un apoyo extremo y en la punta de un voladizo, con patilla: la que pide el anclaje y, al menos, 10 Ø. El largo es lo recto más las patillas, sin descontar los doblados; el desarrollo de los cercos es estimado.
       </p>
+      </>
+      )}
     </div>
   );
 }

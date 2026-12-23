@@ -147,6 +147,8 @@ export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobac
   };
   const relleno = (p: FichaComprobacion) => COLOR_APROVECHAMIENTO[claseAprovechamiento(p)];
   const fichas = r.valor.fichas;
+  /** Todas de acero o de madera: nada que armar. */
+  const soloPerfiles = fichas.length > 0 && fichas.every((p) => p.origen === "acero" || p.origen === "madera" || p.origen === "no-aplica") && tipo !== "punzonamiento";
   let dibujadas = 0;
 
   if (tipo === "pilares" || tipo === "punzonamiento") {
@@ -220,7 +222,8 @@ export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobac
     }
     // Un clic en un ábaco, a su pilar
     if (tipo === "punzonamiento") abacosDePilares(P, centros);
-    if (tipo === "pilares") {
+    if (tipo === "pilares" && soloPerfiles) notas.push("Rótulo: el pilar y su sección; debajo, el aprovechamiento de la comprobación que manda.");
+    else if (tipo === "pilares") {
       leyenda.push({ estilo: "armado-barra", texto: "Barras del tramo que llega a la planta, a escala en su huella" }, { estilo: "armado-cerco", texto: "Cerco" });
       notas.push("Rótulo: el pilar y las barras de su tramo (los cercos, en su armado, abajo); debajo, el aprovechamiento de la comprobación que manda. Las barras se ven al acercarse.");
     } else {
@@ -445,7 +448,7 @@ export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobac
       cabecera: cabecera(pl, `Vista: armado de ${NOMBRE_VISTA[tipo]}`, d),
       primitivas: [...P, ...textos],
       leyenda,
-      tituloLeyenda: "Armado en barras",
+      tituloLeyenda: soloPerfiles ? "Aprovechamiento" : "Armado en barras",
       notas,
       extremos: extremos.sort((a, b) => b.valor - a.valor),
       caja: caja(pl),

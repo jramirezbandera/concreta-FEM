@@ -230,9 +230,12 @@ export interface Viga {
    * enrasada con la del forjado, y lo que tenga de más canto cuelga por debajo. "peraltada": la cara
    * inferior enrasada con la del forjado más bajo que la toca, y lo que tenga de más canto sube por
    * encima. Con el canto del forjado o menos (una viga plana) da lo mismo. Sólo con una sección
-   * rectangular de hormigón y junto a forjados horizontales.
+   * rectangular de hormigón y junto a forjados horizontales. "bajo-forjado": el forjado apoya encima, y
+   * la cara superior de la viga va en la inferior del forjado; no con una de hormigón. Sin escribir, una
+   * viga de madera sobre la que apoyan viguetas de madera va bajo ellas; "descolgada" la enrasa (las
+   * viguetas, colgadas de sus costados con estribos).
    */
-  posicion?: "descolgada" | "peraltada";
+  posicion?: "descolgada" | "peraltada" | "bajo-forjado";
   /**
    * Dónde va su eje en el cálculo (C1-c); no mueve la viga, que está donde dice `posicion`. "plano"
    * (por defecto): en el plano de los nudos del forjado. "superior": en el centro de la viga, a h/2 de
@@ -629,6 +632,12 @@ export interface PanoUnidireccional {
    * bajar hasta la planta de debajo (no hay rampas de viguetas).
    */
   plano?: Losa["plano"];
+  /**
+   * Sólo con viguetas de madera: true, cada vigueta sigue de un vano al siguiente (en el paño o en el de al
+   * lado, si también es continuo) y tiene momento negativo en el apoyo. Por defecto, no: articulada en
+   * todos sus apoyos, vano a vano. La que sale en voladizo pasa siempre sobre su último apoyo.
+   */
+  continuas?: boolean;
   /** Bovedilla, para el peso sin `pp`. Por defecto, "hormigon". */
   bovedilla?: "hormigon" | "ceramica" | "poliestireno";
   /** El relleno entre viguetas dado por el usuario: sustituye al estimado de la `bovedilla`. Un `pp` escrito manda. */

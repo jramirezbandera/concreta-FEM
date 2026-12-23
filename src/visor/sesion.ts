@@ -56,6 +56,7 @@ import { piezasSolido, piezasZapatas, solido, solidoDePiezas, type Solido } from
 import { diagramas3D, type Diagramas3D, type Esfuerzo3D, type PiezasDiagrama } from "./diagramas3d.ts";
 import { visibleConFiltro, type FiltroObjetos, elegir, elegirVentana, prepararEscena, resaltar, type Eleccion, type EscenaPreparada } from "./escena.ts";
 import type { TipoElegible } from "./protocolo.ts";
+import { pilarDeZapata } from "../editor/zapatas.ts";
 import { panosDeMadera } from "../comprobaciones/viguetas.ts";
 import { isovalores3D, valorEnLamina, type Isovalores3D, type SuperficiesMapa } from "./isovalores3d.ts";
 import { pilares3D, type MagnitudPilares, type Pilares3D } from "./pilares3d.ts";
@@ -1169,7 +1170,7 @@ export class Sesion {
     return (o) => {
       if (ids.has(o) || losas.has(o)) return true;
       // CO5-j, ZC y MU5: con las zapatas, sus vigas de cimentación, sus combinadas y las corridas de los muros
-      if (vigasCimentacion && (o.endsWith("/VC") || o.endsWith("/ZC") || o.endsWith("/ZK"))) return true;
+      if (vigasCimentacion && (o.endsWith("/VC") || o.endsWith("/ZC") || o.endsWith("/ZK") || pilarDeZapata(o) !== null)) return true;
       // Un refuerzo o una zona de cercos de una losa: «<losa>/R<n>», «<losa>/C<n>»
       const k = o.lastIndexOf("/");
       return k > 0 && losas.has(o.slice(0, k)) && /^[RC]\d+$/.test(o.slice(k + 1));

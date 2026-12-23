@@ -54,14 +54,14 @@ import { CANTO_PROVISIONAL, idVigaCimentacion, vigasCimentacionDibujo } from "..
 import { resolverAbacos, reticulaCasetones } from "../compilador/abacos.ts";
 import { ejesBarra, puntosBarra } from "../compilador/barras.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
-import { desnivelesVigasFisico } from "../compilador/desniveles.ts";
+import { desnivelesVigasFisico, vigasBajoForjado } from "../compilador/desniveles.ts";
 import { dibujoRampa } from "../compilador/dibujoRampa.ts";
 import { cotaPlano, inclinacionFisico, type InclinacionFisico } from "../compilador/inclinacion.ts";
 import type { Mapeo } from "../compilador/mapeo.ts";
 import { puntoEnRegion, trozosSegmento } from "../compilador/poligonos.ts";
 import { distanciaARegion } from "../compilador/topologia.ts";
 import { ejeSeccion, type PilarFijo } from "../compilador/puntoFijo.ts";
-import type { Material, ModeloFisico, Seccion, Vec2 } from "../compilador/fisico.ts";
+import type { Material, ModeloFisico, Seccion, Vec2, Viga } from "../compilador/fisico.ts";
 import type { ModeloAnalitico } from "../motor/modelo.ts";
 
 export type Vec3 = [number, number, number];
@@ -589,6 +589,8 @@ interface Tapa {
   dz: number;
   /** Un paño (las vigas rectangulares de hormigón sólo se recortan por los paños). */
   pano?: true;
+  /** De viguetas de madera: no recorta las vigas. Apoya encima de ellas o, enrasado, son las viguetas las que acaban en su cara. */
+  madera?: true;
 }
 
 /** Una viga rectangular de hormigón en la losa de su planta: la huella de un tramo y su canto. */
@@ -623,6 +625,28 @@ function cosSen(grados: number): Vec2 {
   const g = ((grados % 360) + 360) % 360;
   const q = g / 90;
   return Number.isInteger(q) ? (([[1, 0], [0, 1], [-1, 0], [0, -1]] as const)[q] as Vec2) : [Math.cos((g * Math.PI) / 180), Math.sin((g * Math.PI) / 180)];
+}
+
+/** El intervalo de la recta A + s·d dentro de un polígono convexo, o null. */
+function dentroDe(A: Vec2, d: Vec2, P: readonly Vec2[]): [number, number] | null {
+  let area = 0;
+  P.forEach((a, i) => {
+    const b = P[(i + 1) % P.length]!;
+    area += a[0] * b[1] - a[1] * b[0];
+  });
+  const g = area < 0 ? -1 : 1;
+  let [s0, s1] = [-Infinity, Infinity];
+  for (let i = 0; i < P.length; i++) {
+    const [a, b] = [P[i]!, P[(i + 1) % P.length]!];
+    const [nx, ny] = [-(b[1] - a[1]) * g, (b[0] - a[0]) * g]; // hacia dentro
+    const v0 = nx * (A[0] - a[0]) + ny * (A[1] - a[1]);
+    const v = nx * d[0] + ny * d[1];
+    if (Math.abs(v) < 1e-12) {
+      if (v0 < 0) return null;
+    } else if (v > 0) s0 = Math.max(s0, -v0 / v);
+    else s1 = Math.min(s1, -v0 / v);
+  }
+  return s1 - s0 > EPS ? [s0, s1] : null;
 }
 
 /** ¿Está q dentro de los anillos (par-impar)? */
@@ -744,7 +768,7 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
     const k = indice.get(p.planta);
     const e = cantoPano(f, p.seccion);
     if (k === undefined || e === null) continue;
-    tapas.set(k, [...(tapas.get(k) ?? []), { id: p.id, anillos: [p.contorno as Vec2[], ...((p.huecos ?? []) as Vec2[][])], e, dz: p.desnivel ?? 0, pano: true }]);
+    tapas.set(k, [...(tapas.get(k) ?? []), { id: p.id, anillos: [p.contorno as Vec2[], ...((p.huecos ?? []) as Vec2[][])], e, dz: p.desnivel ?? 0, pano: true, ...(matSec(p.seccion) === "madera" ? { madera: true as const } : {}) }]);
   }
   // Las vigas rectangulares de hormigón se hormigonan con la losa: su huella es de la viga en todo
   // su canto y la losa (maciza o reticular) se recorta por ella. Si no, una viga plana quedaba
@@ -752,16 +776,16 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
   const huellasV = huellasVigasDe(f);
   // Fase DN: el desnivel de cada viga y si hay alguno (sin ninguno, las bases no miran la losa de abajo)
   const desnivelViga = desnivelesVigasFisico(f);
+  const bajo = vigasBajoForjado(f);
   const conDesnivel = [...(f.losas ?? []), ...(f.panos ?? [])].some((x) => (x.desnivel ?? 0) !== 0);
   const hormigonRect = (s: Seccion | undefined): s is Extract<Seccion, { forma: "rectangular" }> => !!s && s.forma === "rectangular" && material.get(s.material)?.tipo === "hormigon";
   const vigasLosa = new Map<number, VigaEnLosa[]>();
-  for (const v of porId(f.vigas)) {
-    const k = indice.get(v.planta);
-    const sec = seccion.get(v.seccion);
-    if (k === undefined || !hormigonRect(sec)) continue;
+  /** Los tramos de una viga rectangular: su huella y las cotas de sus caras. */
+  const enLosa = (v: Viga, sec: { h: number }): VigaEnLosa[] => {
+    const k = indice.get(v.planta)!;
     const dv = desnivelViga.get(v.id) ?? 0;
     const tr = tramosDe(v.puntos);
-    (huellasV.get(v.id) ?? []).forEach((huella, i) => {
+    return (huellasV.get(v.id) ?? []).map((huella, i) => {
       let bajo: Cota = () => sec.h - dv;
       let conRampa = false;
       const t = tr[i];
@@ -774,12 +798,27 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
         const tg = (db - da) / t.L;
         if (da !== 0 || db !== 0) bajo = (x, y) => sec.h * Math.sqrt(1 + tg * tg) - dv - da - ((x - t.A[0]) * t.d[0] + (y - t.A[1]) * t.d[1]) * tg;
       }
-      vigasLosa.set(k, [...(vigasLosa.get(k) ?? []), { id: v.id, huella, caja: cajaAnillos([huella]), h: sec.h, dv, bajo, ...(conRampa ? { rampa: (x: number, y: number) => dv + inc.subidaViga(v, x, y) } : {}) }]);
+      return { id: v.id, huella, caja: cajaAnillos([huella]), h: sec.h, dv, bajo, ...(conRampa ? { rampa: (x: number, y: number) => dv + inc.subidaViga(v, x, y) } : {}) };
     });
+  };
+  for (const v of porId(f.vigas)) {
+    const k = indice.get(v.planta);
+    const sec = seccion.get(v.seccion);
+    if (k === undefined || !hormigonRect(sec)) continue;
+    vigasLosa.set(k, [...(vigasLosa.get(k) ?? []), ...enLosa(v, sec)]);
   }
   const vigasEn = (k: number, region: readonly (readonly Vec2[])[]): VigaEnLosa[] => {
     const c = cajaAnillos(region);
     return (vigasLosa.get(k) ?? []).filter((v) => tocan(v.caja, c));
+  };
+  /** Las vigas de madera de una planta sobre la huella de un pilar que acaba en ella, por su huella y lo que baja su cara de abajo. */
+  const vigasMadera = (k: number, P: readonly Vec2[]): VigaEnLosa[] => {
+    const c = cajaAnillos([P]);
+    return (f.vigas ?? []).flatMap((v) => {
+      const sec = seccion.get(v.seccion);
+      if (v.planta !== plantas[k] || !sec || sec.forma !== "rectangular" || matSec(v.seccion) !== "madera") return [];
+      return enLosa(v, sec).filter((x) => tocan(x.caja, c));
+    });
   };
   /**
    * Lo que queda de la losa en una franja que está en alguna de las vigas `vs` (sus capas desde `i0`):
@@ -809,9 +848,10 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
    * desnivel, la losa de su base; una viga peraltada, su cara de arriba). Una viga que va con una rampa
    * lo cruza a media altura: lo corta. `quitar`, los huecos de un muro.
    */
-  const vertical = (P: readonly (readonly Vec2[])[], d: Vec2, k: number, z0: number, z1: number, o: { cabeza: boolean; base: boolean; suelto: boolean; cortes?: readonly number[]; quitar?: (col: Columna) => Iv }, caras: Cara[]): void => {
-    const ts = o.cabeza ? tapasCerca(k, [P[0]!]) : [];
-    const vs = o.cabeza ? vigasEn(k, [P[0]!]).filter((v) => !v.rampa) : [];
+  const vertical = (P: readonly (readonly Vec2[])[], d: Vec2, k: number, z0: number, z1: number, o: { cabeza: boolean; base: boolean; suelto: boolean; /** Sigue por encima de su cabeza. */ sigue?: boolean; cortes?: readonly number[]; quitar?: (col: Columna) => Iv }, caras: Cara[]): void => {
+    // (un forjado de viguetas de madera no corta el pilar que sigue por encima: pasa entre ellas)
+    const ts = o.cabeza ? tapasCerca(k, [P[0]!]).filter((t) => !(t.madera && o.sigue)) : [];
+    const vs = o.cabeza ? [...vigasEn(k, [P[0]!]).filter((v) => !v.rampa), ...(o.sigue ? [] : vigasMadera(k, P[0]!))] : [];
     const vr = inc.hay ? vigasEn(k, [P[0]!]).filter((v) => v.rampa) : [];
     const inclinado = (o.suelto && (inc.enPlanta(k) || inc.enPlanta(k + 1))) || vr.length > 0;
     // DN: la base, sobre la cara superior de la losa de abajo (sólo con algún desnivel, para no partir de más)
@@ -895,6 +935,22 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
     return r;
   };
 
+  // Las vigas de madera no se hormigonan con el pilar: acaban en la cara del que sigue por encima
+  // (`pasantes`) y apoyan en la cabeza del que acaba en su planta (`vigasMadera`)
+  const nacen = new Set((f.pilares ?? []).map((p) => `${p.desde}|${p.x}|${p.y}`));
+  const pasantes = new Map<number, Vec2[][]>();
+  if ((f.vigas ?? []).some((v) => matSec(v.seccion) === "madera"))
+    for (const p of f.pilares ?? []) {
+      const [a, b] = [indice.get(p.desde), indice.get(p.hasta)];
+      if (a === undefined || b === undefined) continue;
+      for (let k = a - 1; k >= b; k--) {
+        if (k === b && !nacen.has(`${p.hasta}|${p.x}|${p.y}`)) continue;
+        const sec = seccion.get(p.tramos?.find((t) => t.planta === plantas[k])?.seccion ?? p.seccion);
+        const fs = sec ? formaSeccion(sec) : null;
+        if (fs) pasantes.set(k, [...(pasantes.get(k) ?? []), huellaPilarSolido(p, fs.poligono, sec)]);
+      }
+    }
+
   // Pilares: la huella de cada tramo, de la cota de su base a la de su cabeza menos su losa
   for (const p of porId(f.pilares)) {
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
@@ -912,7 +968,7 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
       const huella = huellaPilarSolido(p, fs.poligono, sec);
       const [enCabeza, enBase] = [sr === null || Math.abs(z1 - (cota(k) ?? Number.NaN)) <= 1e-6, sr === null || Math.abs(z0 - (cota(k + 1) ?? Number.NaN)) <= 1e-6];
       const caras: Cara[] = [];
-      vertical(fs.hueco ? [huella, huellaPilarSolido(p, fs.hueco, sec)] : [huella], ez, k, z0, z1, { cabeza: enCabeza, base: enBase, suelto: sr === null }, caras);
+      vertical(fs.hueco ? [huella, huellaPilarSolido(p, fs.hueco, sec)] : [huella], ez, k, z0, z1, { cabeza: enCabeza, base: enBase, suelto: sr === null, sigue: plantas[k] !== p.hasta || nacen.has(`${plantas[k]}|${p.x}|${p.y}`) }, caras);
       piezas.push({ id: p.id, tipo: "pilar", planta: k, material: matSec(sid), seccion: sid, caras, ...(fs.sinForma ? { sinForma: true as const } : {}) });
     }
   }
@@ -937,13 +993,15 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
       const hs = huellasV.get(v.id)!;
       const soloPanos = hormigonRect(sec);
       tr.forEach((t, i) => {
-        const ts = tapasCerca(k, [hs[i]!]).filter((x) => !soloPanos || x.pano);
+        const ts = tapasCerca(k, [hs[i]!]).filter((x) => !x.madera && (!soloPanos || x.pano));
         // Partida también por los bordes de los faldones: la cara de arriba de una viga de cumbrera va a dos aguas
+        const cortan = matSec(v.seccion) === "madera" ? (pasantes.get(k) ?? []).filter((h) => tocan(cajaAnillos([h]), cajaAnillos([hs[i]!]))) : [];
         const faldones = inc.enPlanta(k) ? tapasCerca(k, [hs[i]!]).filter((x) => inc.plano(x.id)) : [];
         prismas(
-          descomponer([hs[i]!], [...ts, ...faldones].map((x) => x.anillos), t.d),
+          descomponer([hs[i]!], [...[...ts, ...faldones].map((x) => x.anillos), ...cortan.map((h) => [h])], t.d),
           t.d,
           (fr) => {
+            if (cortan.some((_, j) => fr.capas[ts.length + faldones.length + j])) return [];
             const x = tapaDe(ts, fr);
             // Una peraltada, lo de debajo del paño y lo que sube por encima de él
             if (x && v.posicion === "peraltada" && zv > zc + x.dz + EPS) return [...(zc + x.dz - x.e > zv - fs.h + EPS ? [[zv - fs.h, zc + x.dz - x.e] as [number, number]] : []), [zc + x.dz, zv]];
@@ -955,7 +1013,7 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
     } else
       for (const t of tr) {
         // Por el eje: los cruces con los bordes de lo que tapa la planta
-        const ts = tapasCerca(k, [[t.A, t.B]]);
+        const ts = tapasCerca(k, [[t.A, t.B]]).filter((x) => !x.madera);
         const ss = [0, t.L];
         for (const x of ts)
           for (const r of x.anillos)
@@ -1116,6 +1174,9 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
       const nudos = compilado.modelo.nudos;
       const barras = compilado.modelo.barras ?? [];
       const bandas: Vec2[][] = [];
+      // Las de madera: las vigas enrasadas en las que se cuelgan (con estribos), por su huella
+      const deMadera = matSec(p.seccion) === "madera";
+      const enrasadas = deMadera ? (f.vigas ?? []).filter((v) => v.planta === p.planta && !bajo.has(v.id)).flatMap((v) => huellasV.get(v.id) ?? []) : [];
       for (const id of ids) {
         const bs = compilado.mapeo.piezas[id] ?? [];
         if (!bs.length) continue;
@@ -1135,7 +1196,11 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
         const ss = pts.map((q) => (q[0] - a[0]) * dv[0] + (q[1] - a[1]) * dv[1]);
         const [s0, s1] = [Math.min(...ss), Math.max(...ss)];
         const A: Vec2 = [a[0] + s0 * dv[0], a[1] + s0 * dv[1]];
-        barrido(S, A, dv, zc, [{ s0: 0, s1: s1 - s0, techo: 0 }], caras);
+        const libres = restarIv(
+          [[0, s1 - s0]],
+          enrasadas.map((h) => dentroDe(A, dv, h)).filter((x) => x !== null),
+        );
+        for (const [u0, u1] of libres) barrido(S, [A[0] + u0 * dv[0], A[1] + u0 * dv[1]], dv, zc, [{ s0: 0, s1: u1 - u0, techo: 0 }], caras);
         const [L, m] = [s1 - s0, p.intereje / 2];
         const nv: Vec2 = [-dv[1] * m, dv[0] * m];
         bandas.push([
@@ -1147,7 +1212,8 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
       }
       // Lo que no cubre la banda de ninguna vigueta (junto a una viga o un muro paralelos, o el
       // sobrante del ancho que no llega a un intereje), macizo con el canto de la vigueta
-      if (!fs.sinForma && p.intereje > 0) {
+      // (en uno de madera no hay macizo: sólo el tablero)
+      if (!fs.sinForma && p.intereje > 0 && !deMadera) {
         const d = cosSen(p.direccion);
         prismas(descomponer([p.contorno as Vec2[], ...((p.huecos ?? []) as Vec2[][])], [bandas], d), d, (fr) => (fr.capas[0] ? [] : [[zc - fs.h, zc]]), caras);
       }

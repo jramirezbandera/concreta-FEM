@@ -73,7 +73,7 @@ const PLEGADOS_EN: Partial<Record<NombreTabla, Readonly<Record<string, (f: Fila,
 const GRUPOS: Partial<Record<NombreTabla, readonly (readonly [string, readonly string[]])[]>> = {
   forjados: [
     [GENERAL, ["id", "nombre", "planta", "tipo"]],
-    ["Sección", ["espesor", "material", "intereje", "nervio", "capa", "caseton", "seccion", "bovedilla"]],
+    ["Sección", ["espesor", "material", "intereje", "nervio", "capa", "caseton", "seccion", "continuas", "bovedilla"]],
     ["Terreno", ["balasto", "horizontal", "tension"]],
     ["Geometría en planta", ["direccion", "paso", "abacosPilares"]],
     ["Peso propio", ["pp", "relleno", "procedencia"]],
@@ -484,7 +484,7 @@ export function FormularioObjeto({
         <Grupos
           tabla={tabla}
           // Lo que no aplica al tipo (Forjados) no se enseña si está vacío
-          cosas={def.columnas.filter((c) => !(def.aplica && !(borrador[c.clave] ?? fila[c.clave]) && !def.aplica(c.clave, actual)) && !(def.sobra?.(c.clave, ctx) && !(borrador[c.clave] ?? fila[c.clave])))}
+          cosas={def.columnas.filter((c) => !(def.aplica && !(borrador[c.clave] ?? fila[c.clave]) && !def.aplica(c.clave, actual)) && !(def.sobra?.(c.clave, ctx, actual) && !(borrador[c.clave] ?? fila[c.clave])))}
           clave={(c) => c.clave}
           plegados={Object.fromEntries(Object.entries(PLEGADOS_EN[tabla] ?? {}).map(([g, valor]) => [g, valor(actual, ctx)]))}
           abrir={!!ABRIR_AVANZADAS[tabla]?.(actual)}

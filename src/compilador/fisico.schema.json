@@ -1619,6 +1619,9 @@
             }
           ]
         },
+        "continuas": {
+          "type": "boolean"
+        },
         "bovedilla": {
           "enum": [
             "ceramica",
@@ -2509,6 +2512,7 @@
         },
         "posicion": {
           "enum": [
+            "bajo-forjado",
             "descolgada",
             "peraltada"
           ]

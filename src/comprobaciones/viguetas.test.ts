@@ -137,8 +137,15 @@ describe("lo demás", () => {
     expect(b.fila("flexion")!.descripcion).toContain("ksys = 1,10");
   });
 
-  it("en dos vanos seguidos el apoyo del medio tiene momento negativo, y el borde inferior vuelca con su luz", () => {
-    const { p, r, q, fila } = pano(sobreMuros(2));
+  it("en dos vanos seguidos cada vigueta se apoya en el muro del medio: las filas de un vano solo", () => {
+    const [a, b] = [pano(sobreMuros(2)), pano(sobreMuros())];
+    expect(a.fila("vuelco")).toBeUndefined();
+    for (const x of b.p.filas!) if ((x.aprovechamiento ?? 0) > 1e-6) expect(relativo(a.fila(x.id)!.aprovechamiento!, x.aprovechamiento!), x.id).toBeLessThan(1e-6);
+  });
+
+  it("con las viguetas continuas, el apoyo del medio tiene momento negativo, y el borde inferior vuelca con su luz", () => {
+    const f = sobreMuros(2);
+    const { p, r, q, fila } = pano({ ...f, panos: f.panos!.map((x) => ({ ...x, continuas: true })) });
     expect(r.panos.map((x) => x.pano)).toEqual(["F1", "F2"]);
     expect(p.vanos).toBe(p.viguetas);
     const w = (1.35 * (PP + CM) + 1.5 * Q) * 1.5 * S;

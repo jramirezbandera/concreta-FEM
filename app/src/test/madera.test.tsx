@@ -200,7 +200,7 @@ describe("MD1 e IN1 · DOM", () => {
     await waitFor(() => expect(fila()).toBeTruthy(), { timeout: 20_000 });
     expect(incendioDe(fila()!)).toContain("Proteger");
     fireEvent.click(fila()!);
-    fireEvent.click(await waitFor(() => screen.getByRole("button", { name: "Pandeo, ambiente e incendio" }), { timeout: 20_000 }));
+    fireEvent.click(await waitFor(() => screen.getByRole("button", { name: "Sección, pandeo e incendio" }), { timeout: 20_000 }));
     const casilla = await waitFor(() => screen.getAllByLabelText(/El tablero reparte la carga/)[0] as HTMLInputElement, { timeout: 20_000 });
     expect(reg.pedidos.some((p) => p.tipo === "portico" || p.tipo === "esfuerzos-portico")).toBe(false);
     fireEvent.click(casilla);
@@ -211,5 +211,32 @@ describe("MD1 e IN1 · DOM", () => {
     const otro = montar(false, null, ["F1"]);
     await waitFor(() => expect(within(screen.getByRole("group", { name: "Qué se comprueba" })).getByRole("button", { name: "Vigas" }).getAttribute("aria-pressed")).toBe("true"), { timeout: 5_000 });
     otro.desmontar();
+  }, 120_000);
+
+  it("§8.59: probar otra sección enseña sus comprobaciones con los esfuerzos del cálculo, y usarla la escribe sólo en esa viga", async () => {
+    const reg = montar(false, "Vigas");
+    const fila = () => filasTabla().find((tr) => within(tr).getAllByRole("cell")[0]!.textContent === "P1-X0");
+    await waitFor(() => expect(fila()).toBeTruthy(), { timeout: 20_000 });
+    fireEvent.click(fila()!);
+    fireEvent.click(await waitFor(() => screen.getByRole("button", { name: "Sección, pandeo e incendio" }), { timeout: 20_000 }));
+    // Una pieza de madera no se arma: ni la pestaña ni el dibujo hablan de armado
+    expect(screen.getByRole("tab", { name: "Pórtico" })).toBeTruthy();
+    expect(document.querySelector("[data-banco-armado]")!.textContent).not.toMatch(/no se arma|Proponer armado/);
+    fireEvent.click(await waitFor(() => screen.getByRole("button", { name: "Probar otra" }), { timeout: 20_000 }));
+    const otra = () => [...document.querySelectorAll<HTMLElement>(".probar-tabla tbody tr")].find((tr) => tr.textContent!.startsWith("140 × 400"));
+    await waitFor(() => expect(otra()?.querySelector("td:last-child")!.textContent).toMatch(/^0,\d\d/), { timeout: 20_000 });
+    expect(document.querySelector(".probar-tabla tr[data-suya]")!.textContent).toContain("140 × 320 actual");
+    fireEvent.click(otra()!);
+    expect(document.querySelector("[data-banda-probar]")!.textContent).toContain("Probando 140 × 400");
+    expect(document.querySelector(".banco-cabecera")!.textContent).toContain("140 × 400");
+    // Nada escrito hasta usarla
+    expect(reg.ediciones).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Usar en P1-X0 y recalcular" }));
+    const m = reg.proyecto.modelo;
+    const nueva = m.vigas!.find((v) => v.id === "P1-X0")!.seccion;
+    expect(m.secciones.find((s) => s.id === nueva)).toMatchObject({ forma: "rectangular", b: 0.14, h: 0.4, material: "GL24h" });
+    expect(m.vigas!.filter((v) => v.seccion === nueva)).toHaveLength(1);
+    expect(reg.ediciones).toHaveLength(1);
+    reg.desmontar();
   }, 120_000);
 });

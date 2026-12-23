@@ -1612,6 +1612,11 @@
   - **Las comprobaciones:** la longitud de pandeo de cada barra sale de las piezas que le llegan, con la tabla G.1 del par con nudillo, y las barras llevan flecha. En la app se eligen y se pintan en Comprobación.
   - **Validación:** OpenSeesPy, las cinco cubiertas calculadas frente a su modelo analítico y una referencia congelada nueva.
   - **Por confirmar por el usuario:** MD3-a…MD3-i. **No hace:** repartir las cargas por m² entre barras, el viento de la cubierta ni las uniones. Los bancos de Chrome no se han pasado.
+- **2026-12-23: MD4, el forjado encima de la viga, y probar otra sección** (de la prueba de uso; `madera.md` §9 y `comprobaciones.md` §8.59). Sin madera, los números de antes.
+  - **`Viga.posicion: "bajo-forjado"`:** por defecto en una viga de madera con viguetas de madera encima; el pilar es rígido hasta su cara inferior. Las viguetas de madera, articuladas en cada apoyo (`continuas` en el forjado para lo contrario).
+  - **Probar otra sección** en acero y madera, en el banco de Comprobación: cada candidata con los esfuerzos del último cálculo, en una pieza o en todas las iguales, y «Usar y recalcular». `src/visor/probarSeccion.ts` y `src/comprobaciones/otraSeccion.ts`: **las demandas de acero y madera no pueden depender de la sección.**
+  - **Sin textos de armado** en acero y madera; el pórtico, también en Resultados · Vigas; las zapatas se eligen en el 3D.
+  - **Confirmada por el usuario:** MD4-b, una viga bajo viguetas arde por las cuatro caras. **Por confirmar:** MD4-a y MD4-c. Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);
   - **pendiente (el usuario, 2026-12-23): repartir la propuesta de armado entre varios workers,** sólo en sobremesa (`optimizacion.md` §4). Antes de hacerlo, medir lo que gana y la memoria en el edificio de 7 plantas;

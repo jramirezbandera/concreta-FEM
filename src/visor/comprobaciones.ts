@@ -65,7 +65,7 @@ import { anchoViga, anillosPilar, esPerfil, fondoModelo, giroTexto, huellaMuro, 
 import { cabecera, caja, circuloPilar } from "../agente/render/resultados.ts";
 import { momentosInterseccion, puntoEnPoligono } from "../compilador/poligonos.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
-import type { Sesion } from "./sesion.ts";
+import type { EleccionCombinaciones, Sesion } from "./sesion.ts";
 
 /** MU5: los muros, antes que las zapatas (el arranque de un muro con zapata corrida excéntrica lleva su armado). */
 export const TIPOS_COMPROBACION = ["pilares", "vigas", "losas", "punzonamiento", "muros", "zapatas"] as const;
@@ -945,6 +945,16 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
   return { valido: true, valor: { fichas, diagnosticos: r.diagnosticos } };
 }
 
+/** Las fichas de unas piezas con las consultas dadas, sin la caché (`probarSeccion.ts`): la pasada `hecho` de `total`. */
+export function* pasosFichas(q: Consultas, tipo: "pilares" | "vigas", ids: readonly string[], armado: ArmadoProyecto | undefined, datos: DatosArmado | undefined, oz: ObraZapatas, hecho: number, total: number): Generator<Paso, Resultado<FichaComprobacion[]>> {
+  const g = pasosComprobar(q, tipo, ids, armado, datos, { ...(oz.madera ? { madera: oz.madera } : {}), ...(oz.incendio ? { incendio: oz.incendio } : {}) });
+  for (;;) {
+    const r = g.next();
+    if (r.done) return r.value.valido ? { valido: true, valor: ids.flatMap((id) => (r.value as { valor: { fichas: Map<string, FichaComprobacion[]> } }).valor.fichas.get(id) ?? []).map((f) => conReglas(tipo, f)) } : r.value;
+    yield { fase: "otras secciones", hecho, total, unidad: "secciones" };
+  }
+}
+
 type AlDia = Resultado<{ fichas: FichaComprobacion[]; diagnosticos: Diagnostico[]; comprobadas: number }>;
 
 /** Lo comprobado de un tipo con el armado dado, de la caché donde vale: las fichas de todas sus piezas, en el orden del modelo. */
@@ -1142,7 +1152,7 @@ function tramosEnvolvente(v: { envolvente: { s: number; max: number; min: number
 }
 
 /** Las envolventes de My y Vz de las vigas de un pórtico, en su x y en su sentido (pedido `esfuerzos-portico`). */
-export function esfuerzosPortico(s: Sesion, viga: string): Resultado<DatosEsfuerzosArmado> {
+export function esfuerzosPortico(s: Sesion, viga: string, eleccion: EleccionCombinaciones = ELU): Resultado<DatosEsfuerzosArmado> {
   const q = s.q;
   if (!q) return no("visor/sin-resultados", "No hay resultados de esta huella.");
   const p = porticoDe(q, viga);
@@ -1154,7 +1164,7 @@ export function esfuerzosPortico(s: Sesion, viga: string): Resultado<DatosEsfuer
   for (const e of ["My", "Vz", "T", "N"] as const) {
     const tramos: PuntoEsfuerzo[][] = [];
     for (const v of p.vigas) {
-      const d = datosViga(s, v.id, e, ELU);
+      const d = datosViga(s, v.id, e, eleccion);
       if (!d.valido) return d;
       combinaciones = d.valor.combinaciones.descripcion;
       if (d.valor.axilSinValor) axilSinValor.add(v.id);

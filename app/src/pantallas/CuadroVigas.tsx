@@ -22,6 +22,7 @@ import { BarraModos } from "../espacios/BarraModos.tsx";
 import { useVisor } from "../contexto.ts";
 import { fmt, plural } from "../fmt.ts";
 import { usePedido } from "../sesion/usePedido.ts";
+import { DespiecePortico } from "../editor/DespiecePortico.tsx";
 import { BarraVistas } from "../vistas/BarraVistas.tsx";
 import { useVistas, vistasDe } from "../vistas/estado.ts";
 import { queCombinaciones } from "../vistas/sonda.ts";
@@ -75,6 +76,11 @@ export function ModoVigas() {
   const env = usePedido(proyecto.cliente, id ? { tipo: "viga", id, esfuerzo, combinaciones: eleccion } : null);
   const viga = env.datos?.id === id ? env.datos : null;
   const vanos = enPlanta?.vanos ?? viga?.vanos ?? null;
+  // El pórtico de la viga elegida, con sus esfuerzos: sólo con su pestaña abierta
+  const enPortico = pan.dock && pan.pestana === "portico";
+  const pp = usePedido(proyecto.cliente, id && enPortico ? { tipo: "portico", viga: id } : null);
+  const pe = usePedido(proyecto.cliente, id && enPortico ? { tipo: "esfuerzos-portico", viga: id, combinaciones: eleccion } : null);
+  const portico = pp.datos?.portico.vigas.some((v) => v.id === id) ? pp.datos : null;
   const vista = { vista: "vigas", esfuerzo, combinaciones: eleccion } satisfies VistaPlanta;
   const combinaciones = d.datos ? { descripcion: d.datos.combinaciones.descripcion, n: d.datos.combinaciones.nombres.length } : undefined;
   const nVanos = filas.reduce((t, f) => t + f.vanos.length, 0);
@@ -125,6 +131,16 @@ export function ModoVigas() {
       )}
       {d.diagnosticos && <p className="msj fail">{d.diagnosticos.map((x) => x.mensaje).join(" ")}</p>}
     </Seccion>
+  );
+
+  const panelPortico = !id ? (
+    <Vacio titulo="Elija una viga">En la planta, en el 3D o en el cuadro: aquí se dibuja el pórtico entero del que forma parte, con sus esfuerzos.</Vacio>
+  ) : pp.diagnosticos || pe.diagnosticos ? (
+    <p className="msj fail">{(pp.diagnosticos ?? pe.diagnosticos)!.map((x) => x.mensaje).join(" ")}</p>
+  ) : !portico ? (
+    <p className="nota">Preparando el pórtico…</p>
+  ) : (
+    <DespiecePortico key={portico.portico.id} soloEsfuerzos datos={portico} esfuerzos={pe.datos ?? null} armados={{}} elegida={portico.portico.vanos.find((v) => v.viga === id)?.clave ?? null} activo={null} onVano={(c) => setSeleccion(portico.portico.vanos.find((v) => v.clave === c)?.viga ?? id)} />
   );
 
   const def = ESFUERZOS.find((x) => x.id === esfuerzo)!;
@@ -187,6 +203,7 @@ export function ModoVigas() {
       props={{ titulo: "Propiedades", contenido: propiedades }}
       dock={[
         { id: "cuadro", titulo: `Cuadro de vigas de ${planta ?? ""}`, insignia: filas.length, contenido: cuadro },
+        { id: "portico", titulo: "Pórtico", contenido: panelPortico },
         { id: "combinaciones", titulo: TITULO_COMBINACIONES, insignia: d.datos?.combinaciones.nombres.length, contenido: d.datos ? <TablaCombinaciones c={d.datos.combinaciones} /> : <p className="nota">…</p> },
       ]}
     />

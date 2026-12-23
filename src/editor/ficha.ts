@@ -67,6 +67,8 @@ export interface CroquisForjado {
   caseton: "perdido" | "recuperable";
   /** Unidireccional: la sección de su vigueta, si está en el modelo. */
   vigueta?: Seccion;
+  /** La vigueta es de madera. */
+  madera?: true;
   /** Reticular: hormigón por m² de lo aligerado, m³/m² (`volumenReticular`). */
   volumen?: number;
   /** Losa de cimentación: el balasto vertical, kN/m³. */
@@ -126,6 +128,7 @@ export function croquisForjado(f: Fila, ctx: Contexto): CroquisForjado {
   if (tipo === "unidireccional") {
     const v = ctx.modelo.secciones.find((x) => x.id === (f.seccion ?? "").trim());
     if (v) r.vigueta = v;
+    if (v && ctx.modelo.materiales.find((x) => x.id === v.material)?.tipo === "madera") r.madera = true;
   }
   return r;
 }
@@ -143,6 +146,8 @@ export interface LadoCroquisViga {
   capa?: number;
   /** Lleva su plano (un faldón, una rampa): se dibuja en horizontal. */
   inclinado?: true;
+  /** De viguetas: su ancho y su intereje, m; si son de madera y si van a lo largo de la viga (se ven en sección) o llegan a ella. */
+  viguetas?: { b: number; intereje: number; madera: boolean; paralelas: boolean };
 }
 
 export interface CroquisViga {
@@ -151,6 +156,12 @@ export interface CroquisViga {
   /** Puede ir peraltada: rectangular de hormigón y sin un forjado inclinado al lado, como exige el compilador. */
   admitePeraltada: boolean;
   peraltada: boolean;
+  /** El forjado puede apoyar encima: una viga que no es de hormigón. */
+  admiteBajo: boolean;
+  /** El forjado apoya encima: escrito, o por defecto (una de madera con viguetas de madera encima). */
+  bajo: boolean;
+  /** Es de madera: su posición por defecto depende de lo que le llega. */
+  madera: boolean;
   /** El eje de cálculo, en el centro de la viga y no en el plano del forjado. */
   ejeEnCentro: boolean;
   /** Su cara superior respecto a la cota de la planta, m: la que usa el cálculo (`desnivelesVigasFisico`). */
@@ -168,18 +179,29 @@ export function croquisViga(f: Fila, ctx: Contexto): CroquisViga {
   const admite = admitePeraltada(m, seccion);
   const peraltada = (f.posicion ?? "").trim().toLowerCase() === "peraltada";
   const planta = (f.planta ?? "").trim();
-  const r: CroquisViga = { planta, seccion, admitePeraltada: admite, peraltada, ejeEnCentro: (f.insercion ?? "").trim().toLowerCase() === "superior", cara: 0, lados: [null, null] };
+  const posicion = (f.posicion ?? "").trim().toLowerCase();
+  const tipoMaterial = m.materiales.find((x) => x.id === seccion?.material)?.tipo;
+  const admiteBajo = !!seccion && tipoMaterial !== undefined && tipoMaterial !== "hormigon";
+  const r: CroquisViga = { planta, seccion, admitePeraltada: admite, peraltada, admiteBajo, bajo: false, madera: tipoMaterial === "madera", ejeEnCentro: (f.insercion ?? "").trim().toLowerCase() === "superior", cara: 0, lados: [null, null] };
   const puntos = new Lector(f).puntos("puntos", { min: 2 });
   if (!puntos || !seccion) return r;
-  const v: Viga = { id: "·", planta, puntos, seccion: seccion.id, ...(peraltada && admite ? { posicion: "peraltada" } : {}) };
-  r.cara = desnivelesVigasFisico({ ...m, vigas: [v] }).get(v.id) ?? 0;
+  const v: Viga = { id: "·", planta, puntos, seccion: seccion.id, ...(peraltada && admite ? { posicion: "peraltada" } : posicion === "bajo-forjado" && admiteBajo ? { posicion } : posicion === "descolgada" ? { posicion } : {}) };
+  const bajo = new Set<string>();
+  r.cara = desnivelesVigasFisico({ ...m, vigas: [v] }, undefined, bajo).get(v.id) ?? 0;
+  r.bajo = bajo.has(v.id);
   r.lados = forjadosALosLados(m, v).map((id): LadoCroquisViga | null => {
     const l = m.losas?.find((x) => x.id === id);
     if (l) return { id: l.id, tipo: l.cimentacion ? "cimentacion" : l.reticular ? "reticular" : "maciza", canto: l.espesor, desnivel: l.desnivel ?? 0, ...(l.reticular ? { capa: l.reticular.capa } : {}), ...(l.plano ? { inclinado: true as const } : {}) };
     const p = m.panos?.find((x) => x.id === id);
     const s = p && m.secciones.find((x) => x.id === p.seccion);
     const canto = s && formaSeccion(s)?.h;
-    return p && canto ? { id: p.id, tipo: "unidireccional", canto, desnivel: p.desnivel ?? 0, ...(s.forma === "T" ? { capa: s.hf } : {}), ...(p.plano ? { inclinado: true as const } : {}) } : null;
+    const forma = s && formaSeccion(s);
+    const [q0, q1] = [puntos[0]!, puntos[puntos.length - 1]!];
+    const largo = Math.hypot(q1[0] - q0[0], q1[1] - q0[1]);
+    const rad = p ? (p.direccion * Math.PI) / 180 : 0;
+    const paralelas = largo > 0 && Math.abs((q1[0] - q0[0]) * Math.sin(rad) - (q1[1] - q0[1]) * Math.cos(rad)) / largo < 0.17;
+    const viguetas = p && s && forma ? { viguetas: { b: s.forma === "T" ? s.bw : forma.b, intereje: p.intereje, madera: m.materiales.find((x) => x.id === s.material)?.tipo === "madera", paralelas } } : {};
+    return p && canto ? { ...viguetas, id: p.id, tipo: "unidireccional", canto, desnivel: p.desnivel ?? 0, ...(s.forma === "T" ? { capa: s.hf } : {}), ...(p.plano ? { inclinado: true as const } : {}) } : null;
   }) as CroquisViga["lados"];
   if (r.lados.some((l) => l?.inclinado)) r.admitePeraltada = false;
   return r;

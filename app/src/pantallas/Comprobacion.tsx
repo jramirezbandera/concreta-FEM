@@ -61,6 +61,8 @@ import { despieceCorrida, despieceMuro, geometriaCorrida } from "../../../src/co
 import type { ArmadoMuro } from "../../../src/comprobaciones/armadoMuros.ts";
 import type { ZapataCorrida } from "../../../src/comprobaciones/armadoCorridas.ts";
 import { FormAcero } from "../editor/FormAcero.tsx";
+import { DibujoSeccion } from "../editor/Gestores.tsx";
+import { BandaProbar, ProbarSeccion, recalculando, useProbar, type ConQueProbar } from "../editor/ProbarSeccion.tsx";
 import { FormIncendio, FormMadera } from "../editor/FormMadera.tsx";
 import type { ResultadoIncendio } from "../../../src/comprobaciones/incendio/resultado.ts";
 import { seccionDeMadera } from "../../../src/editor/madera.ts";
@@ -69,7 +71,9 @@ import { COLUMNAS_VANO, FILAS_VANO, TablaExtremos } from "./Extremos.tsx";
 import { EXTREMOS_TRAMO, TERNAS, TITULO_PESIMOS } from "./Ternas.tsx";
 import { Dialogo } from "../editor/Dialogos.tsx";
 import { EditorRefuerzos, type NuevoElemento } from "../dibujo/refuerzos.ts";
+import { pilarDeZapata } from "../../../src/editor/zapatas.ts";
 import { BarraVistas } from "../vistas/BarraVistas.tsx";
+import { useVistas, vistasDe } from "../vistas/estado.ts";
 import type { EstadoVista } from "../vistas/estado.ts";
 import { Fuente3DModelo, FuenteEscena, planoAlzado, repintarVistas, ZonaVistas } from "../vistas/Zona.tsx";
 import { Vacio } from "../componentes/Vacio.tsx";
@@ -272,7 +276,7 @@ function Comprobacion3D({ tipo, armado, datos, obraZapatas, barras }: { /** D1: 
     () => (r.datos ? { clase: r.datos.clase, colores: COLORES_CLASES, diagramas: r.datos.armado ?? null, leyenda: { leyenda: r.datos.leyenda, tituloLeyenda: r.datos.tituloLeyenda, notas: [...r.datos.notas, "El color va en el sólido: en alámbrico no se ve."] } } : { clase: SIN_CLASES, colores: COLORES_CLASES, leyenda: { leyenda: [], notas: [] }, cargando: r.cargando }),
     [r.datos, r.cargando],
   );
-  return <Fuente3DModelo elegibles={ELEGIBLES[tipo]} clases={clases} zapatas={armado?.zapatas ?? {}} vigasCimentacion={armado?.vigasCimentacion ?? {}} zapatasCombinadas={armado?.zapatasCombinadas ?? {}} zapatasCorridas={armado?.zapatasCorridas ?? {}} />;
+  return <Fuente3DModelo elegibles={tipo === "zapatas" ? [...ELEGIBLES.zapatas, "zapata"] : ELEGIBLES[tipo]} clases={clases} zapatas={armado?.zapatas ?? {}} vigasCimentacion={armado?.vigasCimentacion ?? {}} zapatasCombinadas={armado?.zapatasCombinadas ?? {}} zapatasCorridas={armado?.zapatasCorridas ?? {}} />;
 }
 
 const lugarDe = (f: FilaModulo) => [f.lugar, f.s !== undefined ? `s = ${fmt(f.s, 2)} m` : undefined, f.comb ? `${f.comb}${f.pesimos ? " ±" : ""}` : undefined].filter(Boolean).join(" · ");
@@ -517,7 +521,8 @@ function EsfuerzosVano({ ficha, esfuerzos }: { ficha: FichaComprobacion; esfuerz
  */
 function BancoArmado({
   tipo,
-  ficha,
+  ficha: propia,
+  probar,
   proponer,
   ocupado,
   cargando,
@@ -546,6 +551,8 @@ function BancoArmado({
   irA?: readonly string[] | null;
   tipo: TipoComprobacion;
   ficha: FichaComprobacion;
+  /** §8.59: con qué se prueban otras secciones de acero o de madera. */
+  probar?: ConQueProbar;
   /** Lo que ha hecho «Proponer» en esta pieza, en palabras (también cuando no cambia nada, y por qué). */
   aviso?: string | null;
   /** §8.14: las envolventes de ELU de la pieza, para dibujarlas con su armado, y sus pésimos con su combinación. */
@@ -564,6 +571,9 @@ function BancoArmado({
   const { proyecto } = useVisor();
   const ed = proyecto.edicion;
   const banco = useRef<HTMLDivElement>(null);
+  // Con otra sección a prueba, las comprobaciones del banco son las suyas
+  const prob = useProbar(tipo, propia, probar);
+  const ficha = prob?.elegida?.probada.ficha ?? propia;
   const [error, setError] = useState<string | null>(null);
   const [activo, ponerActivo] = useState<string | null>(null);
   const setActivo = (r: string | null) => {
@@ -667,8 +677,9 @@ function BancoArmado({
           </span>
         )}
       </header>
-      {(error || errorCampo || aviso) && (
+      {(error || errorCampo || aviso || prob?.elegida) && (
         <div className="banco-avisos">
+          {prob && <BandaProbar p={prob} tipo={tipo} pieza={ficha.pieza} onError={setError} />}
           {(error || errorCampo) && <p className="msj fail" data-error-armado>{error ?? errorCampo}</p>}
           {aviso && (
             <p className="msj neu aviso-proponer" data-aviso-proponer>
@@ -678,10 +689,11 @@ function BancoArmado({
         </div>
       )}
       <div className="banco-dibujo">
-        {portico ??
+        {portico}
+        {(!portico || deAcero) &&
           (sinLosa ? null : deAcero ? (
-            <div className="croquis croquis-vacio" data-croquis-acero>
-              {deMadera ? <CroquisMadera ficha={ficha} /> : <>{ficha.texto}: un perfil de acero no lleva armado. A la derecha, sus coeficientes de pandeo.</>}
+            <div className={deMadera ? "croquis croquis-vacio" : "banco-seccion"} data-croquis-acero>
+              {deMadera ? <CroquisMadera ficha={ficha} /> : prob?.actual ? <DibujoSeccion datos={prob.elegida?.datos ?? prob.actual.datos} /> : <>{ficha.texto}</>}
             </div>
           ) : (
             // Un clic en una barra, un cerco o su entrada de la leyenda lleva a su campo
@@ -701,7 +713,10 @@ function BancoArmado({
         ) : sinLosa ? (
           <p className="nota">La losa no tiene armado: el punzonamiento depende de su armadura de flexión. Ármela en Losas.</p>
         ) : deAcero ? (
-          deMadera ? <FormMadera pieza={ficha.pieza} /> : <FormAcero pieza={ficha.pieza} />
+          <>
+            {prob && <ProbarSeccion p={prob} tipo={tipo} />}
+            {deMadera ? <FormMadera pieza={ficha.pieza} /> : <FormAcero pieza={ficha.pieza} />}
+          </>
         ) : (
           <>
             <h4>{vano ? <>Armado del {ficha.parte}</> : "Armado"}</h4>
@@ -967,8 +982,8 @@ function Ficha({ tipo, ficha, cargando, editar }: { tipo: TipoComprobacion; fich
           )
         )}
         <div className="px-3.5 pb-2 pt-1">
-          <button type="button" className="btn" onClick={editar} title={deAcero ? "Abajo, en «Armado»: las longitudes entre arriostramientos y los coeficientes de pandeo de la pieza" : "Abajo, en «Armado»: el dibujo de la pieza a escala y su armado para cambiarlo"}>
-            {deMadera ? "Pandeo, ambiente e incendio" : deAcero ? "Pandeo y arriostramientos" : "Editar el armado"}
+          <button type="button" className="btn" onClick={editar} title={deAcero ? "En el panel de abajo: probar otra sección, las longitudes entre arriostramientos y los coeficientes de pandeo de la pieza" : "Abajo, en «Armado»: el dibujo de la pieza a escala y su armado para cambiarlo"}>
+            {deMadera ? "Sección, pandeo e incendio" : deAcero ? "Sección y pandeo" : "Editar el armado"}
           </button>
         </div>
       </Seccion>
@@ -983,8 +998,8 @@ function Ficha({ tipo, ficha, cargando, editar }: { tipo: TipoComprobacion; fich
       <Seccion titulo="Comprobaciones" valor={cargando ? "…" : ficha.fallan ? `${ficha.fallan} no ${ficha.fallan === 1 ? "cumple" : "cumplen"}` : `${ficha.filas.length}`}>
         <TablaFilas ficha={ficha} resumen />
         <div className="px-3.5 pb-2 pt-1">
-          <button type="button" className="enlace" onClick={editar} title="Abajo, en «Armado»: todas las comprobaciones con dónde y con qué combinación, junto al dibujo de la pieza">
-            Ver las {ficha.filas.length} en «Armado»
+          <button type="button" className="enlace" onClick={editar} title="En el panel de abajo: todas las comprobaciones con dónde y con qué combinación, junto al dibujo de la pieza">
+            Ver las {ficha.filas.length} {deAcero ? "con sus esfuerzos" : "en «Armado»"}
           </button>
         </div>
       </Seccion>
@@ -1071,6 +1086,11 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
   // que está y que se puede subir o plegar (lo plegado o lo maximizado pasa desapercibido)
   useEffect(() => {
     const pv = panVivo.current;
+    // (tras «Usar y recalcular» no se ha salido de aquí: el panel sigue como estaba)
+    if (recalculando.si) {
+      window.setTimeout(() => (recalculando.si = false), 0);
+      return;
+    }
     if (pv.dock && !pv.max && pv.alto > ALTO_DOCK_MINIMIZADO) return;
     pv.poner({ dock: true, max: false, alto: altoMedioDock(window.innerHeight) });
   }, []);
@@ -1087,6 +1107,8 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
   const [clave, setClave] = useState<string | null>(null);
   const [peores, setPeores] = useState(false);
   const [dibujo, setDibujo] = useState<Dibujo>("armado");
+  // «Armado | Aprovechamiento» sólo donde cambia algo: la planta; en las losas, también el 3D; en los muros, las tres
+  const vistas = useVistas();
   const [cara, setCara] = useState<CaraDibujada>("todas");
   /** Los casetones de los reticulares, de fondo del armado de las losas. */
   const [reticula, setReticula] = useState(true);
@@ -1132,9 +1154,13 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
   const obraVivo = ed?.proyecto.obra;
   const claveZapatas = JSON.stringify(obraZapatasDeObra(obraVivo));
   const obraZapatas = useMemo(() => JSON.parse(claveZapatas) as ObraZapatas, [claveZapatas]);
+  const conQueProbar = useMemo<ConQueProbar>(() => ({ armado, datos: datosObra, obraZapatas }), [armado, datosObra, obraZapatas]);
   const sinTension = obraZapatas.terreno?.tensionAdmisible === undefined;
   const r = usePedido(proyecto.cliente, activo && !proponiendose ? { tipo: "comprobaciones", de: tipo, ...(armado ? { armado } : {}), datos: datosObra, obraZapatas } : null);
   const d = r.datos && r.datos.tipo === tipo ? r.datos : null;
+  // (con todas las piezas de acero o de madera no hay armado que dibujar)
+  const sinArmado = !!d && d.partes.length > 0 && d.partes.every((p) => p.origen === "acero" || p.origen === "madera" || p.origen === "no-aplica") && tipo !== "punzonamiento";
+  const conDibujo = !sinArmado && vistas.vistas.slice(0, vistasDe(vistas.disposicion)).some((v) => v.tipo === "planta" || modo === "muros" || (modo === "losas" && v.tipo === "3d"));
   const elegida = d?.partes.find((p) => p.clave === clave) ?? null;
   const f = usePedido(
     proyecto.cliente,
@@ -1176,7 +1202,8 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
   // o una zona de cercos de una losa («L1/R3»), su losa
   const elegidoVista = elegidos[elegidos.length - 1];
   const elemento = tipo === "losas" && elegidoVista ? elementoDeId(elegidoVista) : null;
-  const ultimo = elemento?.losa ?? elegidoVista;
+  // Una zapata pinchada («P1/Z») es la de su pilar
+  const ultimo = elemento?.losa ?? (tipo === "zapatas" && elegidoVista ? (pilarDeZapata(elegidoVista) ?? elegidoVista) : elegidoVista);
   // Sin pestaña, lo que se elige en una vista lleva a su tipo (con una, sólo se eligen los suyos)
   const modeloVivo = ed?.proyecto.modelo;
   useEffect(() => {
@@ -1506,7 +1533,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
         ))}
       </div>
       <Separador />
-      {modo && <Segmentado etiqueta="Dibujo" opciones={DIBUJOS} valor={dibujo} onCambio={setDibujo} />}
+      {modo && conDibujo && <Segmentado etiqueta="Dibujo" opciones={DIBUJOS} valor={dibujo} onCambio={setDibujo} />}
       {tipo === "losas" && dibujo === "armado" && <Segmentado etiqueta="Se ve" opciones={CARAS} valor={cara} onCambio={setCara} />}
       {tipo === "losas" && dibujo === "armado" && <Segmentado etiqueta="Base" opciones={BASE} valor={base ? "si" : "no"} onCambio={(v) => setBase(v === "si")} />}
       {tipo === "losas" && dibujo === "armado" && hayReticular && <Segmentado etiqueta="Retícula" opciones={RETICULA} valor={reticula ? "si" : "no"} onCambio={(v) => setReticula(v === "si")} />}
@@ -1797,6 +1824,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
     <DespiecePortico
       esfuerzos={esfuerzos}
       datos={portico}
+      soloEsfuerzos={portico.portico.vanos.every((v) => v.material !== undefined)}
       armados={armadosPortico}
       estados={estadosPortico}
       elegida={clave}
@@ -1852,6 +1880,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
       cargando={f.cargando || !ficha}
       vano={vanoBanco}
       vigente={vigente}
+      probar={conQueProbar}
       bloqueado={!!enCurso}
       irA={irARutas}
       ocupado={ocupado}
@@ -2002,7 +2031,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
               cabeceraPlanta: () => (
                 <>
                   <Chip acento>
-                    {dibujo === "armado" ? "Armado" : "Aprovechamiento"} · {TIPOS.find((t) => t.id === tipo)!.nombre.toLowerCase()}
+                    {sinArmado ? "Comprobación" : dibujo === "armado" ? "Armado" : "Aprovechamiento"} · {TIPOS.find((t) => t.id === tipo)!.nombre.toLowerCase()}
                   </Chip>
                   {proponiendose && (
                     <Chip>
@@ -2049,7 +2078,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
             insignia: modo && d ? (cuentas.noCumplen ? `${cuentas.noCumplen} ✕` : cuentas.sinComprobar ? `${cuentas.sinComprobar} ?` : cuentas.sinArmado ? "…" : "✓") : undefined,
             contenido: tabla,
           },
-          { id: "armado", titulo: tipo === "vigas" ? "Armado · pórtico" : "Armado", contenido: banco },
+          { id: "armado", titulo: elegida?.origen === "acero" || elegida?.origen === "madera" ? (portico ? "Pórtico" : "Sección") : tipo === "vigas" ? "Armado · pórtico" : "Armado", contenido: banco },
           { id: "proceso", titulo: "Proceso", insignia: proceso.enMarcha ? "…" : undefined, contenido: <Proceso cliente={proyecto.cliente} /> },
           {
             id: "avisos",

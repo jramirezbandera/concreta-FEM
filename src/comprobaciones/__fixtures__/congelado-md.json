@@ -9,42 +9,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 1.0834360195002772,
+      "aprovechamiento": 1.061272776668252,
       "estado": "fail"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.8655479438998996,
+      "aprovechamiento": 0.8495553650677566,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 1.1623242433558365,
+      "aprovechamiento": 1.1400156002038422,
       "estado": "fail"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.09726770121449109,
+      "aprovechamiento": 0.09643455105904977,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.02420836009738803,
+      "aprovechamiento": 0.024857884096111407,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.13649754460213787,
+      "aprovechamiento": 0.1338866045786677,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.03321849824282201,
+      "aprovechamiento": 0.032939463655683406,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.1697160428449599,
+      "aprovechamiento": 0.1668260682343511,
       "estado": "ok"
      }
     ],
@@ -54,7 +54,7 @@
      "estado": "cumple",
      "llega": 30,
      "manda": "pandeo-z",
-     "aprovechamiento": 0.8083078482459257,
+     "aprovechamiento": 0.7999460756479151,
      "residual": {
       "b": 104,
       "h": 104
@@ -69,42 +69,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.2481919816753522,
+      "aprovechamiento": 0.24981134484309095,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.27348806017730426,
+      "aprovechamiento": 0.2750639777285911,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.2703317419603757,
+      "aprovechamiento": 0.2690360685508285,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.05175967188305093,
+      "aprovechamiento": 0.05235468843892739,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.027336885722648415,
+      "aprovechamiento": 0.028113679686132556,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.022668184180799442,
+      "aprovechamiento": 0.021860610375492157,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.020862801765776463,
+      "aprovechamiento": 0.020822003447027275,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.048044292329270655,
+      "aprovechamiento": 0.04878288355478068,
       "estado": "ok"
      }
     ],
@@ -114,7 +114,7 @@
      "estado": "cumple",
      "llega": 45,
      "manda": "pandeo-y",
-     "aprovechamiento": 0.19958648831358292,
+     "aprovechamiento": 0.2005660054792384,
      "residual": {
       "b": 104,
       "h": 104
@@ -129,42 +129,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 1.129856531666353,
+      "aprovechamiento": 1.098325065044304,
       "estado": "fail"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.9231874173539873,
+      "aprovechamiento": 0.8936635227218254,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 1.201974197979804,
+      "aprovechamiento": 1.1703008567946809,
       "estado": "fail"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.10942242304528069,
+      "aprovechamiento": 0.10217551117356616,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.031897991371874275,
+      "aprovechamiento": 0.027415174092081874,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.13809625123272565,
+      "aprovechamiento": 0.13563793403356317,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.03506236078115196,
+      "aprovechamiento": 0.03479270898709527,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.1731586120138776,
+      "aprovechamiento": 0.17043064302065844,
       "estado": "ok"
      }
     ],
@@ -174,7 +174,7 @@
      "estado": "cumple",
      "llega": 30,
      "manda": "pandeo-z",
-     "aprovechamiento": 0.8308029092541673,
+     "aprovechamiento": 0.8171815782371528,
      "residual": {
       "b": 104,
       "h": 104
@@ -189,42 +189,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.16789325232298774,
+      "aprovechamiento": 0.1721787624850775,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.15049364836787504,
+      "aprovechamiento": 0.16058805708820045,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.19054510976376923,
+      "aprovechamiento": 0.19484884545436393,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.03708777827164418,
+      "aprovechamiento": 0.03640898076182114,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.012507882579692577,
+      "aprovechamiento": 0.011015530226702411,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.027094273605509273,
+      "aprovechamiento": 0.026161024492388076,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.020831284917631105,
+      "aprovechamiento": 0.020792395942679065,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.04792555852314038,
+      "aprovechamiento": 0.046953420435067145,
       "estado": "ok"
      }
     ],
@@ -234,7 +234,7 @@
      "estado": "cumple",
      "llega": 60,
      "manda": "pandeo-z",
-     "aprovechamiento": 0.12784901638680207,
+     "aprovechamiento": 0.1325238007020076,
      "residual": {
       "b": 104,
       "h": 104
@@ -249,42 +249,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.7917371371980882,
+      "aprovechamiento": 0.7835857420637997,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.7692485331849499,
+      "aprovechamiento": 0.7648774141062492,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.9847458291496365,
+      "aprovechamiento": 0.9764441431729218,
       "estado": "warn"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.27551472836069085,
+      "aprovechamiento": 0.27557835577896833,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.011917185032018019,
+      "aprovechamiento": 0.013935483097856163,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.07591453848774943,
+      "aprovechamiento": 0.07503390656148659,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.07705542203323752,
+      "aprovechamiento": 0.08078907710121615,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.15296996052098694,
+      "aprovechamiento": 0.15582298366270275,
       "estado": "ok"
      }
     ],
@@ -294,7 +294,7 @@
      "estado": "cumple",
      "llega": 30,
      "manda": "pandeo-z",
-     "aprovechamiento": 0.8295708697326514,
+     "aprovechamiento": 0.8288359189786247,
      "residual": {
       "b": 104,
       "h": 104
@@ -309,42 +309,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.43363220286692217,
+      "aprovechamiento": 0.42292683940688125,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.4916087497041634,
+      "aprovechamiento": 0.4809391421269681,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.47522568015035993,
+      "aprovechamiento": 0.4657683890685508,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.13810628063575328,
+      "aprovechamiento": 0.1336322794974677,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.07368247234063914,
+      "aprovechamiento": 0.07145441902681104,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.03327089262650693,
+      "aprovechamiento": 0.03269549161168838,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.06376750777801608,
+      "aprovechamiento": 0.06343905814237244,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.13671594396840453,
+      "aprovechamiento": 0.13422382778834546,
       "estado": "ok"
      }
     ],
@@ -354,7 +354,7 @@
      "estado": "cumple",
      "llega": 45,
      "manda": "pandeo-y",
-     "aprovechamiento": 0.3395980252541196,
+     "aprovechamiento": 0.33524815554283466,
      "residual": {
       "b": 104,
       "h": 104
@@ -369,42 +369,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.9703697441769111,
+      "aprovechamiento": 0.9636426238258248,
       "estado": "warn"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 1.0341061910039864,
+      "aprovechamiento": 1.0320251177807256,
       "estado": "fail"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 1.172677369208687,
+      "aprovechamiento": 1.1660046774202875,
       "estado": "fail"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.3571738253806229,
+      "aprovechamiento": 0.3589023296785632,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.11176542894027974,
+      "aprovechamiento": 0.12038071633762953,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.07494273324639497,
+      "aprovechamiento": 0.07397904764984127,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.07698917772497957,
+      "aprovechamiento": 0.08071860635126481,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.1648368435855918,
+      "aprovechamiento": 0.17640467162790652,
       "estado": "ok"
      }
     ],
@@ -414,7 +414,7 @@
      "estado": "cumple",
      "llega": 30,
      "manda": "pandeo-z",
-     "aprovechamiento": 0.944694613240338,
+     "aprovechamiento": 0.9460888857668461,
      "residual": {
       "b": 104,
       "h": 104
@@ -429,42 +429,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.5330931188313948,
+      "aprovechamiento": 0.5157081183598087,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.5917563742892369,
+      "aprovechamiento": 0.5744041120249488,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.5491086407298598,
+      "aprovechamiento": 0.535169168823965,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.19904669654835458,
+      "aprovechamiento": 0.1880469065464545,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.10025528765761474,
+      "aprovechamiento": 0.09654271376164651,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.03650578788481438,
+      "aprovechamiento": 0.03599740966700392,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.06374266716416717,
+      "aprovechamiento": 0.06341881966077884,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.16369464928928779,
+      "aprovechamiento": 0.15971064027299003,
       "estado": "ok"
      }
     ],
@@ -474,7 +474,7 @@
      "estado": "cumple",
      "llega": 45,
      "manda": "pandeo-y",
-     "aprovechamiento": 0.40705585161032043,
+     "aprovechamiento": 0.3988550623283182,
      "residual": {
       "b": 104,
       "h": 104
@@ -489,42 +489,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.605746274639654,
+      "aprovechamiento": 0.5415697907444778,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.563554511140145,
+      "aprovechamiento": 0.5149970870016769,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.6792459883757147,
+      "aprovechamiento": 0.6152223202135281,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.0989518173901116,
+      "aprovechamiento": 0.0978014330923698,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.034028462029455676,
+      "aprovechamiento": 0.03546446983414157,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.12864998323589835,
+      "aprovechamiento": 0.12573625045243417,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.02169495599602062,
+      "aprovechamiento": 0.021011820579549437,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.15034493923191897,
+      "aprovechamiento": 0.14674807103198362,
       "estado": "ok"
      }
     ],
@@ -532,9 +532,9 @@
      "exigida": 30,
      "origen": "obra",
      "estado": "cumple",
-     "llega": 30,
+     "llega": 45,
      "manda": "pandeo-z",
-     "aprovechamiento": 0.511977176132264,
+     "aprovechamiento": 0.4737863154976115,
      "residual": {
       "b": 104,
       "h": 104
@@ -549,42 +549,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.6734400232147264,
+      "aprovechamiento": 0.6746640204427273,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.5476445541226925,
+      "aprovechamiento": 0.5531983643413069,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.6964309859933279,
+      "aprovechamiento": 0.6976609944544168,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.04285908709752656,
+      "aprovechamiento": 0.04300392957325476,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.021434330194251058,
+      "aprovechamiento": 0.021783502633039964,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.09544911884916991,
+      "aprovechamiento": 0.09461044010804712,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.021506918005958497,
+      "aprovechamiento": 0.021462802014121953,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.11695603685512841,
+      "aprovechamiento": 0.11607324212216907,
       "estado": "ok"
      }
     ],
@@ -594,7 +594,7 @@
      "estado": "cumple",
      "llega": 45,
      "manda": "pandeo-z",
-     "aprovechamiento": 0.4470820690713283,
+     "aprovechamiento": 0.4534490493839659,
      "residual": {
       "b": 104,
       "h": 104
@@ -609,42 +609,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.5429736867734232,
+      "aprovechamiento": 0.49314309357341574,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.5079441680895838,
+      "aprovechamiento": 0.47968931055815967,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.6548011236094884,
+      "aprovechamiento": 0.6046314498107226,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.14057097786729256,
+      "aprovechamiento": 0.13616583433147247,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.040523826080843886,
+      "aprovechamiento": 0.036337941719217594,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.12996297005155158,
+      "aprovechamiento": 0.12708514175854702,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.04850689238227293,
+      "aprovechamiento": 0.0487131717396436,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.1784698624338245,
+      "aprovechamiento": 0.1757983134981906,
       "estado": "ok"
      }
     ],
@@ -652,9 +652,9 @@
      "exigida": 30,
      "origen": "obra",
      "estado": "cumple",
-     "llega": 30,
+     "llega": 45,
      "manda": "pandeo-z",
-     "aprovechamiento": 0.4761547627905155,
+     "aprovechamiento": 0.4480596107910897,
      "residual": {
       "b": 104,
       "h": 104
@@ -669,42 +669,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.6595126082430619,
+      "aprovechamiento": 0.6612294557711914,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.5201539196644469,
+      "aprovechamiento": 0.5261714601362273,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.684426936896847,
+      "aprovechamiento": 0.6860912686854173,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.039331886478555254,
+      "aprovechamiento": 0.040083529642600334,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.013977098547334652,
+      "aprovechamiento": 0.015295643400089005,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.0996901401101807,
+      "aprovechamiento": 0.0988917778178991,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.021475150242521678,
+      "aprovechamiento": 0.02143299008066675,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.12116529035270238,
+      "aprovechamiento": 0.12032476789856585,
       "estado": "ok"
      }
     ],
@@ -714,7 +714,7 @@
      "estado": "cumple",
      "llega": 45,
      "manda": "pandeo-z",
-     "aprovechamiento": 0.4609425518866456,
+     "aprovechamiento": 0.46465364966860273,
      "residual": {
       "b": 104,
       "h": 104
@@ -731,62 +731,62 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.5915960876146502,
+      "aprovechamiento": 0.5905622932530278,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.5890389087082978,
+      "aprovechamiento": 0.5925250753880357,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.5892883722778746,
+      "aprovechamiento": 0.5925633387968814,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.41318603236155027,
+      "aprovechamiento": 0.4169368671434839,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.5885930205388182,
+      "aprovechamiento": 0.5872542622801038,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.6931314285777533,
+      "aprovechamiento": 0.6933742109523836,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.021463808329255093,
+      "aprovechamiento": 0.021125148709013247,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.04217520589951772,
+      "aprovechamiento": 0.04127241594010841,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.6944465134666222,
+      "aprovechamiento": 0.6946253482807104,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.4367319872651529,
+      "aprovechamiento": 0.4351900067419433,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.18023222307098688,
+      "aprovechamiento": 0.17932980913946528,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.26606025328083066,
+      "aprovechamiento": 0.26551594658474914,
       "estado": "ok"
      }
     ],
@@ -795,11 +795,11 @@
      "origen": "obra",
      "estado": "cumple",
      "llega": 45,
-     "manda": "vuelco",
-     "aprovechamiento": 0.3599401927505333,
+     "manda": "flexotraccion",
+     "aprovechamiento": 0.43796892753843475,
      "residual": {
       "b": 84,
-      "h": 292
+      "h": 264
      }
     }
    },
@@ -811,52 +811,52 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.5737992662921974,
+      "aprovechamiento": 0.5739756279528117,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.6006622511654209,
+      "aprovechamiento": 0.5981607886313993,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.6019865795927777,
+      "aprovechamiento": 0.5995741451694141,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.47267831854875964,
+      "aprovechamiento": 0.47029635607075027,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.5733075142626856,
+      "aprovechamiento": 0.5735618717230482,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.7485060001492394,
+      "aprovechamiento": 0.7485262127596138,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.026611560564015594,
+      "aprovechamiento": 0.02624263470999174,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.43748471044401577,
+      "aprovechamiento": 0.43667326823982827,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.18014507192765358,
+      "aprovechamiento": 0.17950811641806447,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.2668189086511885,
+      "aprovechamiento": 0.2667363005976746,
       "estado": "ok"
      }
     ],
@@ -866,10 +866,10 @@
      "estado": "cumple",
      "llega": 45,
      "manda": "pandeo-y",
-     "aprovechamiento": 0.36164846133613565,
+     "aprovechamiento": 0.43499522864012663,
      "residual": {
       "b": 84,
-      "h": 292
+      "h": 264
      }
     }
    },
@@ -881,62 +881,62 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.645475760709403,
+      "aprovechamiento": 0.6474314262656503,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.6249450723832817,
+      "aprovechamiento": 0.6448253522770706,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.6249722323248474,
+      "aprovechamiento": 0.6449124814824425,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.47373305290679024,
+      "aprovechamiento": 0.5020426661507331,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.584322775279902,
+      "aprovechamiento": 0.5853133895123489,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.693396492373228,
+      "aprovechamiento": 0.6936564021995464,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.017407226857242917,
+      "aprovechamiento": 0.01712496142763505,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.041320399056774086,
+      "aprovechamiento": 0.04056114289837176,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.6937580852040828,
+      "aprovechamiento": 0.6939553654367939,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.42869052416807923,
+      "aprovechamiento": 0.4281720941085436,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.17176095403901856,
+      "aprovechamiento": 0.17156437069244632,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.2678427100316783,
+      "aprovechamiento": 0.26753307069264287,
       "estado": "ok"
      }
     ],
@@ -945,11 +945,11 @@
      "origen": "obra",
      "estado": "cumple",
      "llega": 45,
-     "manda": "flexotraccion",
-     "aprovechamiento": 0.3833354941252911,
+     "manda": "pandeo-y",
+     "aprovechamiento": 0.46502031789949605,
      "residual": {
       "b": 84,
-      "h": 292
+      "h": 264
      }
     }
    },
@@ -961,52 +961,52 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.5724749342065676,
+      "aprovechamiento": 0.5062118116657397,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.585597210288698,
+      "aprovechamiento": 0.5867592180180307,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.5858028157948202,
+      "aprovechamiento": 0.587030952648001,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.4117307796350806,
+      "aprovechamiento": 0.4123294070229705,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.5721293626669113,
+      "aprovechamiento": 0.5057620806317277,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.7504026350997891,
+      "aprovechamiento": 0.7506698457997596,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.03306479933673144,
+      "aprovechamiento": 0.03336868662627543,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.45548443014425144,
+      "aprovechamiento": 0.4570058991581627,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.19727908897445706,
+      "aprovechamiento": 0.19887625587892224,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.2651120398212111,
+      "aprovechamiento": 0.2647900565609425,
       "estado": "ok"
      }
     ],
@@ -1016,10 +1016,10 @@
      "estado": "cumple",
      "llega": 45,
      "manda": "pandeo-y",
-     "aprovechamiento": 0.35364765640148976,
+     "aprovechamiento": 0.43349234940818265,
      "residual": {
       "b": 84,
-      "h": 292
+      "h": 264
      }
     }
    },
@@ -1031,22 +1031,22 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.3037852593269107,
+      "aprovechamiento": 0.27009919604945815,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.2700348517686567,
+      "aprovechamiento": 0.30377567067410416,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.2762704999010787,
+      "aprovechamiento": 0.30379667576520875,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.21020383141152665,
+      "aprovechamiento": 0.2127142047257336,
       "estado": "ok"
      },
      {
@@ -1056,12 +1056,12 @@
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.5721380630575856,
+      "aprovechamiento": 0.5721380630575857,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.21970338761825678,
+      "aprovechamiento": 0.21970338761825686,
       "estado": "ok"
      },
      {
@@ -1091,22 +1091,22 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.03807260222526928,
+      "aprovechamiento": 0.038074982430950415,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.025327006641125315,
+      "aprovechamiento": 0.025326636853635058,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.03162128270377169,
+      "aprovechamiento": 0.03152545551647473,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.0391077786740551,
+      "aprovechamiento": 0.038782798463323734,
       "estado": "ok"
      },
      {
@@ -1116,17 +1116,17 @@
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.029784557622803284,
+      "aprovechamiento": 0.02978455762280328,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 2.352091489896239e-17,
+      "aprovechamiento": 1.5680609932641593e-17,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.05956911524560654,
+      "aprovechamiento": 0.05956911524560653,
       "estado": "ok"
      }
     ],
@@ -1136,7 +1136,7 @@
      "estado": "cumple",
      "llega": 45,
      "manda": "pandeo-z",
-     "aprovechamiento": 0.04833760620040958,
+     "aprovechamiento": 0.04817341213296665,
      "residual": {
       "b": 58,
       "h": 209
@@ -1151,22 +1151,22 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.12161467392464877,
+      "aprovechamiento": 0.1215916873116888,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.1202453330194748,
+      "aprovechamiento": 0.12024532686417322,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.1411585224667027,
+      "aprovechamiento": 0.14023680736495447,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.22934415494949392,
+      "aprovechamiento": 0.22621832838138026,
       "estado": "ok"
      },
      {
@@ -1181,12 +1181,12 @@
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.07323446253941904,
+      "aprovechamiento": 0.07323446253941905,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.17004853301935866,
+      "aprovechamiento": 0.1700485330193586,
       "estado": "ok"
      }
     ],
@@ -1196,7 +1196,7 @@
      "estado": "cumple",
      "llega": 30,
      "manda": "pandeo-z",
-     "aprovechamiento": 0.2811983047073252,
+     "aprovechamiento": 0.2791185041226256,
      "residual": {
       "b": 58,
       "h": 209
@@ -1211,62 +1211,62 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.33751761834982774,
+      "aprovechamiento": 0.3379709649115866,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.25894967834799726,
+      "aprovechamiento": 0.2581668489407188,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.2612536505289622,
+      "aprovechamiento": 0.26040640387684655,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.20825404750248844,
+      "aprovechamiento": 0.2068935091558891,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.20575164215810177,
+      "aprovechamiento": 0.20665831487739791,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.27092106010560935,
+      "aprovechamiento": 0.27090672327406595,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.02551904906539326,
+      "aprovechamiento": 0.025469145207338492,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.019488923589141515,
+      "aprovechamiento": 0.018656408475165455,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.280219319128485,
+      "aprovechamiento": 0.2795807586639155,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.19563278424008648,
+      "aprovechamiento": 0.1948383284503525,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.09546414481435363,
+      "aprovechamiento": 0.09505048047528966,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.07159557331318678,
+      "aprovechamiento": 0.07125011377530553,
       "estado": "ok"
      }
     ],
@@ -1276,7 +1276,7 @@
      "estado": "cumple",
      "llega": 60,
      "manda": "flexotraccion",
-     "aprovechamiento": 0.20406492075752178,
+     "aprovechamiento": 0.20574857982223962,
      "residual": {
       "b": 84,
       "h": 264
@@ -1291,52 +1291,52 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.37778502308376666,
+      "aprovechamiento": 0.37718772369767345,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.23810119607480065,
+      "aprovechamiento": 0.2382221452380697,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.23835206347828392,
+      "aprovechamiento": 0.23846018019462364,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.18447956512649194,
+      "aprovechamiento": 0.18421070552815952,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.23595125289317734,
+      "aprovechamiento": 0.23580721490088122,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.2717936078941852,
+      "aprovechamiento": 0.2717612407902424,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.026306921860311118,
+      "aprovechamiento": 0.026252959877022294,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.19539887266472042,
+      "aprovechamiento": 0.19451588849086637,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.09494379892360062,
+      "aprovechamiento": 0.0944513978478961,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.07197818004661219,
+      "aprovechamiento": 0.07163545145183768,
       "estado": "ok"
      }
     ],
@@ -1346,7 +1346,7 @@
      "estado": "cumple",
      "llega": 60,
      "manda": "flexotraccion",
-     "aprovechamiento": 0.2222760287678918,
+     "aprovechamiento": 0.22368423676879845,
      "residual": {
       "b": 84,
       "h": 264
@@ -1361,62 +1361,62 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.3766180376474333,
+      "aprovechamiento": 0.3758450444536764,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.37928322914554413,
+      "aprovechamiento": 0.377199482149831,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.3794089062701719,
+      "aprovechamiento": 0.37726054587636715,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.3648565294753391,
+      "aprovechamiento": 0.36205589750549627,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.1795540612202664,
+      "aprovechamiento": 0.17907261428385168,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.2734480354087084,
+      "aprovechamiento": 0.2733469679979199,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.02548049815534604,
+      "aprovechamiento": 0.02543292977641758,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.01997710498663054,
+      "aprovechamiento": 0.01906923913036998,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.2884027507833477,
+      "aprovechamiento": 0.28749301973481733,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.18756476655755389,
+      "aprovechamiento": 0.186998273354144,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.08821934341334083,
+      "aprovechamiento": 0.08800985834468188,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.07185506012017251,
+      "aprovechamiento": 0.07150330758534437,
       "estado": "ok"
      }
     ],
@@ -1426,7 +1426,7 @@
      "estado": "cumple",
      "llega": 60,
      "manda": "pandeo-z",
-     "aprovechamiento": 0.22085552811346246,
+     "aprovechamiento": 0.22192307133487613,
      "residual": {
       "b": 84,
       "h": 264
@@ -1441,52 +1441,52 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.1468163131598205,
+      "aprovechamiento": 0.10790993957867093,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.3335917060494461,
+      "aprovechamiento": 0.334263879736467,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.32974678268684965,
+      "aprovechamiento": 0.3298264598123015,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.3348566160248998,
+      "aprovechamiento": 0.3356701208720999,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.12300783815992743,
+      "aprovechamiento": 0.09306921249783644,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.26834858163256853,
+      "aprovechamiento": 0.2684384014649847,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.02626806403464901,
+      "aprovechamiento": 0.026216494391651878,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.1993363493371894,
+      "aprovechamiento": 0.19845279551724118,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.09848057240812365,
+      "aprovechamiento": 0.09798599254090049,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.07189300564919618,
+      "aprovechamiento": 0.07155189052229428,
       "estado": "ok"
      }
     ],
@@ -1496,7 +1496,7 @@
      "estado": "cumple",
      "llega": 60,
      "manda": "pandeo-z",
-     "aprovechamiento": 0.20546322722323945,
+     "aprovechamiento": 0.20732017949981993,
      "residual": {
       "b": 84,
       "h": 264
@@ -1511,22 +1511,22 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.19873151384145207,
+      "aprovechamiento": 0.19876955955079462,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.19722773428672596,
+      "aprovechamiento": 0.19722768472834484,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.19886309833085394,
+      "aprovechamiento": 0.19881321328172366,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.14360767037120944,
+      "aprovechamiento": 0.1434384944386167,
       "estado": "ok"
      },
      {
@@ -1551,7 +1551,7 @@
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.18511390817032475,
+      "aprovechamiento": 0.1851139081703248,
       "estado": "ok"
      }
     ],
@@ -1576,22 +1576,22 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.19880260381174364,
+      "aprovechamiento": 0.1988303518419017,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.19722767262075522,
+      "aprovechamiento": 0.1972276363477719,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.1988007855716621,
+      "aprovechamiento": 0.19876295181182418,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.1433963481547839,
+      "aprovechamiento": 0.14326804194449322,
       "estado": "ok"
      },
      {
@@ -1641,22 +1641,22 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.197233793847057,
+      "aprovechamiento": 0.19723352184546913,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.20195266007856616,
+      "aprovechamiento": 0.20185836904971474,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.15408534853500336,
+      "aprovechamiento": 0.15376557792198042,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.054924965878512255,
+      "aprovechamiento": 0.05460519526548934,
       "estado": "ok"
      },
      {
@@ -1676,7 +1676,7 @@
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.18511390817032475,
+      "aprovechamiento": 0.18511390817032478,
       "estado": "ok"
      }
     ],
@@ -1686,7 +1686,7 @@
      "estado": "cumple",
      "llega": 30,
      "manda": "pandeo-y",
-     "aprovechamiento": 0.15461986161450045,
+     "aprovechamiento": 0.15461871778761832,
      "residual": {
       "b": 58,
       "h": 178
@@ -1703,27 +1703,27 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.10167855105838094,
+      "aprovechamiento": 0.10164167025826615,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.060025883802936275,
+      "aprovechamiento": 0.060026212773630586,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.2591745584339418,
+      "aprovechamiento": 0.2636924684822255,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.24717286302104802,
+      "aprovechamiento": 0.2516907730693317,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.22235854216850032,
+      "aprovechamiento": 0.226876452216784,
       "estado": "ok"
      },
      {
@@ -1738,7 +1738,7 @@
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 3.0357660829594124e-17,
+      "aprovechamiento": 4.5536491244391186e-17,
       "estado": "ok"
      },
      {
@@ -1753,7 +1753,7 @@
      "estado": "cumple",
      "llega": 30,
      "manda": "pandeo-y",
-     "aprovechamiento": 0.7598463271227691,
+     "aprovechamiento": 0.7760629352230645,
      "residual": {
       "b": 58,
       "h": 58
@@ -1768,7 +1768,7 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.29483870606862816,
+      "aprovechamiento": 0.2912963537824502,
       "estado": "ok"
      },
      {
@@ -1788,7 +1788,7 @@
      "estado": "necesita-proteccion",
      "llega": 15,
      "manda": "pandeo-y",
-     "aprovechamiento": 1.8655938366273874,
+     "aprovechamiento": 1.838532553941468,
      "residual": {
       "b": 38,
       "h": 38
@@ -1803,27 +1803,27 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.12379872893624538,
+      "aprovechamiento": 0.12380782450995301,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.12301794553857935,
+      "aprovechamiento": 0.12301795033633688,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.3448185805290969,
+      "aprovechamiento": 0.34503487278788686,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.32021510493266464,
+      "aprovechamiento": 0.3204313971914546,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.269532895334592,
+      "aprovechamiento": 0.26974918759338196,
       "estado": "ok"
      },
      {
@@ -1833,7 +1833,7 @@
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.25736530703010685,
+      "aprovechamiento": 0.2573653070301068,
       "estado": "ok"
      },
      {
@@ -1853,7 +1853,7 @@
      "estado": "cumple",
      "llega": 30,
      "manda": "pandeo-y",
-     "aprovechamiento": 0.9723532269313043,
+     "aprovechamiento": 0.9791847325892787,
      "residual": {
       "b": 58,
       "h": 58
@@ -1869,23 +1869,28 @@
     "pendientes": [],
     "filas": [
      {
+      "id": "flexion",
+      "aprovechamiento": 0.9826171875,
+      "estado": "warn"
+     },
+     {
       "id": "flexotraccion",
-      "aprovechamiento": 0.9826560772522311,
+      "aprovechamiento": 0.982657114152626,
       "estado": "warn"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.9826171877356582,
+      "aprovechamiento": 0.982617187752629,
       "estado": "warn"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.9826543605754107,
+      "aprovechamiento": 0.9826556758122736,
       "estado": "warn"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.6879659973035119,
+      "aprovechamiento": 0.6879707372151285,
       "estado": "ok"
      },
      {
@@ -1900,12 +1905,12 @@
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.938265338908104,
+      "aprovechamiento": 0.9382653389081042,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 1.4154402826956525,
+      "aprovechamiento": 1.4154402826956527,
       "estado": "fail"
      }
     ],
@@ -1915,7 +1920,7 @@
      "estado": "necesita-proteccion",
      "llega": 15,
      "manda": "vuelco",
-     "aprovechamiento": 5.1645776744988465,
+     "aprovechamiento": 5.164604406407097,
      "residual": {
       "b": 38,
       "h": 169
@@ -1934,42 +1939,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 1.0834360195002772,
+      "aprovechamiento": 1.061272776668252,
       "estado": "fail"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.8655479438998996,
+      "aprovechamiento": 0.8495553650677566,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 1.1623242433558365,
+      "aprovechamiento": 1.1400156002038422,
       "estado": "fail"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.09726770121449109,
+      "aprovechamiento": 0.09643455105904977,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.02420836009738803,
+      "aprovechamiento": 0.024857884096111407,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.13649754460213787,
+      "aprovechamiento": 0.1338866045786677,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.03321849824282201,
+      "aprovechamiento": 0.032939463655683406,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.1697160428449599,
+      "aprovechamiento": 0.1668260682343511,
       "estado": "ok"
      }
     ],
@@ -1979,7 +1984,7 @@
      "estado": "necesita-proteccion",
      "llega": 30,
      "manda": "vuelco",
-     "aprovechamiento": 219.02464515378165,
+     "aprovechamiento": 208.86597583402482,
      "residual": {
       "b": 20,
       "h": 20
@@ -1994,42 +1999,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.2481919816753522,
+      "aprovechamiento": 0.24981134484309095,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.27348806017730426,
+      "aprovechamiento": 0.2750639777285911,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.2703317419603757,
+      "aprovechamiento": 0.2690360685508285,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.05175967188305093,
+      "aprovechamiento": 0.05235468843892739,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.027336885722648415,
+      "aprovechamiento": 0.028113679686132556,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.022668184180799442,
+      "aprovechamiento": 0.021860610375492157,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.020862801765776463,
+      "aprovechamiento": 0.020822003447027275,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.048044292329270655,
+      "aprovechamiento": 0.04878288355478068,
       "estado": "ok"
      }
     ],
@@ -2039,7 +2044,7 @@
      "estado": "cumple",
      "llega": 45,
      "manda": "pandeo-y",
-     "aprovechamiento": 0.19958648831358292,
+     "aprovechamiento": 0.2005660054792384,
      "residual": {
       "b": 104,
       "h": 104
@@ -2054,42 +2059,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 1.129856531666353,
+      "aprovechamiento": 1.098325065044304,
       "estado": "fail"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.9231874173539873,
+      "aprovechamiento": 0.8936635227218254,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 1.201974197979804,
+      "aprovechamiento": 1.1703008567946809,
       "estado": "fail"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.10942242304528069,
+      "aprovechamiento": 0.10217551117356616,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.031897991371874275,
+      "aprovechamiento": 0.027415174092081874,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.13809625123272565,
+      "aprovechamiento": 0.13563793403356317,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.03506236078115196,
+      "aprovechamiento": 0.03479270898709527,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.1731586120138776,
+      "aprovechamiento": 0.17043064302065844,
       "estado": "ok"
      }
     ],
@@ -2099,7 +2104,7 @@
      "estado": "necesita-proteccion",
      "llega": 30,
      "manda": "vuelco",
-     "aprovechamiento": 488.4787639971485,
+     "aprovechamiento": 400.22665263049964,
      "residual": {
       "b": 20,
       "h": 20
@@ -2114,42 +2119,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.16789325232298774,
+      "aprovechamiento": 0.1721787624850775,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.15049364836787504,
+      "aprovechamiento": 0.16058805708820045,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.19054510976376923,
+      "aprovechamiento": 0.19484884545436393,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.03708777827164418,
+      "aprovechamiento": 0.03640898076182114,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.012507882579692577,
+      "aprovechamiento": 0.011015530226702411,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.027094273605509273,
+      "aprovechamiento": 0.026161024492388076,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.020831284917631105,
+      "aprovechamiento": 0.020792395942679065,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.04792555852314038,
+      "aprovechamiento": 0.046953420435067145,
       "estado": "ok"
      }
     ],
@@ -2159,7 +2164,7 @@
      "estado": "cumple",
      "llega": 60,
      "manda": "pandeo-z",
-     "aprovechamiento": 0.12784901638680207,
+     "aprovechamiento": 0.1325238007020076,
      "residual": {
       "b": 104,
       "h": 104
@@ -2174,42 +2179,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.7917371371980882,
+      "aprovechamiento": 0.7835857420637997,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.7692485331849499,
+      "aprovechamiento": 0.7648774141062492,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.9847458291496365,
+      "aprovechamiento": 0.9764441431729218,
       "estado": "warn"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.27551472836069085,
+      "aprovechamiento": 0.27557835577896833,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.011917185032018019,
+      "aprovechamiento": 0.013935483097856163,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.07591453848774943,
+      "aprovechamiento": 0.07503390656148659,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.07705542203323752,
+      "aprovechamiento": 0.08078907710121615,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.15296996052098694,
+      "aprovechamiento": 0.15582298366270275,
       "estado": "ok"
      }
     ],
@@ -2219,7 +2224,7 @@
      "estado": "necesita-proteccion",
      "llega": 30,
      "manda": "pandeo-z",
-     "aprovechamiento": 295.1420167212651,
+     "aprovechamiento": 294.9351515318237,
      "residual": {
       "b": 20,
       "h": 20
@@ -2234,42 +2239,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.43363220286692217,
+      "aprovechamiento": 0.42292683940688125,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.4916087497041634,
+      "aprovechamiento": 0.4809391421269681,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.47522568015035993,
+      "aprovechamiento": 0.4657683890685508,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.13810628063575328,
+      "aprovechamiento": 0.1336322794974677,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.07368247234063914,
+      "aprovechamiento": 0.07145441902681104,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.03327089262650693,
+      "aprovechamiento": 0.03269549161168838,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.06376750777801608,
+      "aprovechamiento": 0.06343905814237244,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.13671594396840453,
+      "aprovechamiento": 0.13422382778834546,
       "estado": "ok"
      }
     ],
@@ -2279,7 +2284,7 @@
      "estado": "cumple",
      "llega": 45,
      "manda": "pandeo-y",
-     "aprovechamiento": 0.3395980252541196,
+     "aprovechamiento": 0.33524815554283466,
      "residual": {
       "b": 104,
       "h": 104
@@ -2294,42 +2299,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.9703697441769111,
+      "aprovechamiento": 0.9636426238258248,
       "estado": "warn"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 1.0341061910039864,
+      "aprovechamiento": 1.0320251177807256,
       "estado": "fail"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 1.172677369208687,
+      "aprovechamiento": 1.1660046774202875,
       "estado": "fail"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.3571738253806229,
+      "aprovechamiento": 0.3589023296785632,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.11176542894027974,
+      "aprovechamiento": 0.12038071633762953,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.07494273324639497,
+      "aprovechamiento": 0.07397904764984127,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.07698917772497957,
+      "aprovechamiento": 0.08071860635126481,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.1648368435855918,
+      "aprovechamiento": 0.17640467162790652,
       "estado": "ok"
      }
     ],
@@ -2339,7 +2344,7 @@
      "estado": "necesita-proteccion",
      "llega": 30,
      "manda": "pandeo-z",
-     "aprovechamiento": 5.43628436360931,
+     "aprovechamiento": 5.443197372290895,
      "residual": {
       "b": 62,
       "h": 62
@@ -2354,42 +2359,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.5330931188313948,
+      "aprovechamiento": 0.5157081183598087,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.5917563742892369,
+      "aprovechamiento": 0.5744041120249488,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.5491086407298598,
+      "aprovechamiento": 0.535169168823965,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.19904669654835458,
+      "aprovechamiento": 0.1880469065464545,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.10025528765761474,
+      "aprovechamiento": 0.09654271376164651,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.03650578788481438,
+      "aprovechamiento": 0.03599740966700392,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.06374266716416717,
+      "aprovechamiento": 0.06341881966077884,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.16369464928928779,
+      "aprovechamiento": 0.15971064027299003,
       "estado": "ok"
      }
     ],
@@ -2399,7 +2404,7 @@
      "estado": "cumple",
      "llega": 45,
      "manda": "pandeo-y",
-     "aprovechamiento": 0.40705585161032043,
+     "aprovechamiento": 0.3988550623283182,
      "residual": {
       "b": 104,
       "h": 104
@@ -2414,42 +2419,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.605746274639654,
+      "aprovechamiento": 0.5415697907444778,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.563554511140145,
+      "aprovechamiento": 0.5149970870016769,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.6792459883757147,
+      "aprovechamiento": 0.6152223202135281,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.0989518173901116,
+      "aprovechamiento": 0.0978014330923698,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.034028462029455676,
+      "aprovechamiento": 0.03546446983414157,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.12864998323589835,
+      "aprovechamiento": 0.12573625045243417,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.02169495599602062,
+      "aprovechamiento": 0.021011820579549437,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.15034493923191897,
+      "aprovechamiento": 0.14674807103198362,
       "estado": "ok"
      }
     ],
@@ -2457,9 +2462,9 @@
      "exigida": 60,
      "origen": "planta",
      "estado": "necesita-proteccion",
-     "llega": 30,
+     "llega": 45,
      "manda": "pandeo-z",
-     "aprovechamiento": 2.744588864368028,
+     "aprovechamiento": 2.564971272189494,
      "residual": {
       "b": 62,
       "h": 62
@@ -2474,42 +2479,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.6734400232147264,
+      "aprovechamiento": 0.6746640204427273,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.5476445541226925,
+      "aprovechamiento": 0.5531983643413069,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.6964309859933279,
+      "aprovechamiento": 0.6976609944544168,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.04285908709752656,
+      "aprovechamiento": 0.04300392957325476,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.021434330194251058,
+      "aprovechamiento": 0.021783502633039964,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.09544911884916991,
+      "aprovechamiento": 0.09461044010804712,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.021506918005958497,
+      "aprovechamiento": 0.021462802014121953,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.11695603685512841,
+      "aprovechamiento": 0.11607324212216907,
       "estado": "ok"
      }
     ],
@@ -2519,7 +2524,7 @@
      "estado": "cumple",
      "llega": 45,
      "manda": "pandeo-z",
-     "aprovechamiento": 0.4470820690713283,
+     "aprovechamiento": 0.4534490493839659,
      "residual": {
       "b": 104,
       "h": 104
@@ -2534,42 +2539,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.5429736867734232,
+      "aprovechamiento": 0.49314309357341574,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.5079441680895838,
+      "aprovechamiento": 0.47968931055815967,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.6548011236094884,
+      "aprovechamiento": 0.6046314498107226,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.14057097786729256,
+      "aprovechamiento": 0.13616583433147247,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.040523826080843886,
+      "aprovechamiento": 0.036337941719217594,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.12996297005155158,
+      "aprovechamiento": 0.12708514175854702,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.04850689238227293,
+      "aprovechamiento": 0.0487131717396436,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.1784698624338245,
+      "aprovechamiento": 0.1757983134981906,
       "estado": "ok"
      }
     ],
@@ -2591,42 +2596,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.6595126082430619,
+      "aprovechamiento": 0.6612294557711914,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.5201539196644469,
+      "aprovechamiento": 0.5261714601362273,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.684426936896847,
+      "aprovechamiento": 0.6860912686854173,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.039331886478555254,
+      "aprovechamiento": 0.040083529642600334,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.013977098547334652,
+      "aprovechamiento": 0.015295643400089005,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.0996901401101807,
+      "aprovechamiento": 0.0988917778178991,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.021475150242521678,
+      "aprovechamiento": 0.02143299008066675,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.12116529035270238,
+      "aprovechamiento": 0.12032476789856585,
       "estado": "ok"
      }
     ],
@@ -2650,62 +2655,62 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.5915960876146502,
+      "aprovechamiento": 0.5905622932530278,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.5890389087082978,
+      "aprovechamiento": 0.5925250753880357,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.5892883722778746,
+      "aprovechamiento": 0.5925633387968814,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.41318603236155027,
+      "aprovechamiento": 0.4169368671434839,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.5885930205388182,
+      "aprovechamiento": 0.5872542622801038,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.6931314285777533,
+      "aprovechamiento": 0.6933742109523836,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.021463808329255093,
+      "aprovechamiento": 0.021125148709013247,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.04217520589951772,
+      "aprovechamiento": 0.04127241594010841,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.6944465134666222,
+      "aprovechamiento": 0.6946253482807104,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.4367319872651529,
+      "aprovechamiento": 0.4351900067419433,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.18023222307098688,
+      "aprovechamiento": 0.17932980913946528,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.26606025328083066,
+      "aprovechamiento": 0.26551594658474914,
       "estado": "ok"
      }
     ],
@@ -2715,7 +2720,7 @@
      "estado": "necesita-proteccion",
      "llega": 45,
      "manda": "vuelco",
-     "aprovechamiento": 31500.999169562238,
+     "aprovechamiento": 31622.67551227172,
      "residual": {
       "b": 9.2,
       "h": 254.6
@@ -2730,52 +2735,52 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.5737992662921974,
+      "aprovechamiento": 0.5739756279528117,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.6006622511654209,
+      "aprovechamiento": 0.5981607886313993,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.6019865795927777,
+      "aprovechamiento": 0.5995741451694141,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.47267831854875964,
+      "aprovechamiento": 0.47029635607075027,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.5733075142626856,
+      "aprovechamiento": 0.5735618717230482,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.7485060001492394,
+      "aprovechamiento": 0.7485262127596138,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.026611560564015594,
+      "aprovechamiento": 0.02624263470999174,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.43748471044401577,
+      "aprovechamiento": 0.43667326823982827,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.18014507192765358,
+      "aprovechamiento": 0.17950811641806447,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.2668189086511885,
+      "aprovechamiento": 0.2667363005976746,
       "estado": "ok"
      }
     ],
@@ -2785,7 +2790,7 @@
      "estado": "protegida",
      "llega": 60,
      "manda": "vuelco",
-     "aprovechamiento": 0.9812959493349964,
+     "aprovechamiento": 0.9821625092147275,
      "residual": {
       "b": 51.2,
       "h": 275.6
@@ -2800,62 +2805,62 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.645475760709403,
+      "aprovechamiento": 0.6474314262656503,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.6249450723832817,
+      "aprovechamiento": 0.6448253522770706,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.6249722323248474,
+      "aprovechamiento": 0.6449124814824425,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.47373305290679024,
+      "aprovechamiento": 0.5020426661507331,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.584322775279902,
+      "aprovechamiento": 0.5853133895123489,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.693396492373228,
+      "aprovechamiento": 0.6936564021995464,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.017407226857242917,
+      "aprovechamiento": 0.01712496142763505,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.041320399056774086,
+      "aprovechamiento": 0.04056114289837176,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.6937580852040828,
+      "aprovechamiento": 0.6939553654367939,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.42869052416807923,
+      "aprovechamiento": 0.4281720941085436,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.17176095403901856,
+      "aprovechamiento": 0.17156437069244632,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.2678427100316783,
+      "aprovechamiento": 0.26753307069264287,
       "estado": "ok"
      }
     ],
@@ -2863,12 +2868,12 @@
      "exigida": 90,
      "origen": "zona",
      "estado": "necesita-proteccion",
-     "llega": 60,
+     "llega": 45,
      "manda": "vuelco",
-     "aprovechamiento": 2333.8545936192163,
+     "aprovechamiento": 3874.011277604683,
      "residual": {
       "b": 14.2,
-      "h": 257.1
+      "h": 194.2
      }
     }
    },
@@ -2880,65 +2885,65 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.5724749342065676,
+      "aprovechamiento": 0.5062118116657397,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.585597210288698,
+      "aprovechamiento": 0.5867592180180307,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.5858028157948202,
+      "aprovechamiento": 0.587030952648001,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.4117307796350806,
+      "aprovechamiento": 0.4123294070229705,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.5721293626669113,
+      "aprovechamiento": 0.5057620806317277,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.7504026350997891,
+      "aprovechamiento": 0.7506698457997596,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.03306479933673144,
+      "aprovechamiento": 0.03336868662627543,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.45548443014425144,
+      "aprovechamiento": 0.4570058991581627,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.19727908897445706,
+      "aprovechamiento": 0.19887625587892224,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.2651120398212111,
+      "aprovechamiento": 0.2647900565609425,
       "estado": "ok"
      }
     ],
     "incendio": {
      "exigida": 60,
      "origen": "planta",
-     "estado": "protegida",
-     "llega": 60,
+     "estado": "necesita-proteccion",
+     "llega": 45,
      "manda": "vuelco",
-     "aprovechamiento": 0.7827328738410222,
+     "aprovechamiento": 1.0278251765950395,
      "residual": {
       "b": 56.2,
-      "h": 278.1
+      "h": 236.2
      }
     }
    },
@@ -2950,22 +2955,22 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.3037852593269107,
+      "aprovechamiento": 0.27009919604945815,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.2700348517686567,
+      "aprovechamiento": 0.30377567067410416,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.2762704999010787,
+      "aprovechamiento": 0.30379667576520875,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.21020383141152665,
+      "aprovechamiento": 0.2127142047257336,
       "estado": "ok"
      },
      {
@@ -2975,12 +2980,12 @@
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.5721380630575856,
+      "aprovechamiento": 0.5721380630575857,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.21970338761825678,
+      "aprovechamiento": 0.21970338761825686,
       "estado": "ok"
      },
      {
@@ -3010,22 +3015,22 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.03807260222526928,
+      "aprovechamiento": 0.038074982430950415,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.025327006641125315,
+      "aprovechamiento": 0.025326636853635058,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.03162128270377169,
+      "aprovechamiento": 0.03152545551647473,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.0391077786740551,
+      "aprovechamiento": 0.038782798463323734,
       "estado": "ok"
      },
      {
@@ -3035,17 +3040,17 @@
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.029784557622803284,
+      "aprovechamiento": 0.02978455762280328,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 2.352091489896239e-17,
+      "aprovechamiento": 1.5680609932641593e-17,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.05956911524560654,
+      "aprovechamiento": 0.05956911524560653,
       "estado": "ok"
      }
     ],
@@ -3070,22 +3075,22 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.12161467392464877,
+      "aprovechamiento": 0.1215916873116888,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.1202453330194748,
+      "aprovechamiento": 0.12024532686417322,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.1411585224667027,
+      "aprovechamiento": 0.14023680736495447,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.22934415494949392,
+      "aprovechamiento": 0.22621832838138026,
       "estado": "ok"
      },
      {
@@ -3100,12 +3105,12 @@
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.07323446253941904,
+      "aprovechamiento": 0.07323446253941905,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.17004853301935866,
+      "aprovechamiento": 0.1700485330193586,
       "estado": "ok"
      }
     ],
@@ -3115,7 +3120,7 @@
      "estado": "necesita-proteccion",
      "llega": 45,
      "manda": "vuelco",
-     "aprovechamiento": 2.488920462722085,
+     "aprovechamiento": 2.47278345708951,
      "residual": {
       "b": 29.8,
       "h": 194.9
@@ -3130,62 +3135,62 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.33751761834982774,
+      "aprovechamiento": 0.3379709649115866,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.25894967834799726,
+      "aprovechamiento": 0.2581668489407188,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.2612536505289622,
+      "aprovechamiento": 0.26040640387684655,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.20825404750248844,
+      "aprovechamiento": 0.2068935091558891,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.20575164215810177,
+      "aprovechamiento": 0.20665831487739791,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.27092106010560935,
+      "aprovechamiento": 0.27090672327406595,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.02551904906539326,
+      "aprovechamiento": 0.025469145207338492,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.019488923589141515,
+      "aprovechamiento": 0.018656408475165455,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.280219319128485,
+      "aprovechamiento": 0.2795807586639155,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.19563278424008648,
+      "aprovechamiento": 0.1948383284503525,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.09546414481435363,
+      "aprovechamiento": 0.09505048047528966,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.07159557331318678,
+      "aprovechamiento": 0.07125011377530553,
       "estado": "ok"
      }
     ],
@@ -3195,7 +3200,7 @@
      "estado": "cumple",
      "llega": 60,
      "manda": "flexotraccion",
-     "aprovechamiento": 0.09341172053303523,
+     "aprovechamiento": 0.0941899154087611,
      "residual": {
       "b": 120.4,
       "h": 300.4
@@ -3210,52 +3215,52 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.37778502308376666,
+      "aprovechamiento": 0.37718772369767345,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.23810119607480065,
+      "aprovechamiento": 0.2382221452380697,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.23835206347828392,
+      "aprovechamiento": 0.23846018019462364,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.18447956512649194,
+      "aprovechamiento": 0.18421070552815952,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.23595125289317734,
+      "aprovechamiento": 0.23580721490088122,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.2717936078941852,
+      "aprovechamiento": 0.2717612407902424,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.026306921860311118,
+      "aprovechamiento": 0.026252959877022294,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.19539887266472042,
+      "aprovechamiento": 0.19451588849086637,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.09494379892360062,
+      "aprovechamiento": 0.0944513978478961,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.07197818004661219,
+      "aprovechamiento": 0.07163545145183768,
       "estado": "ok"
      }
     ],
@@ -3265,7 +3270,7 @@
      "estado": "cumple",
      "llega": 60,
      "manda": "flexotraccion",
-     "aprovechamiento": 0.10263833223196064,
+     "aprovechamiento": 0.10326699031762415,
      "residual": {
       "b": 120.4,
       "h": 300.4
@@ -3280,62 +3285,62 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.3766180376474333,
+      "aprovechamiento": 0.3758450444536764,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.37928322914554413,
+      "aprovechamiento": 0.377199482149831,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.3794089062701719,
+      "aprovechamiento": 0.37726054587636715,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.3648565294753391,
+      "aprovechamiento": 0.36205589750549627,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.1795540612202664,
+      "aprovechamiento": 0.17907261428385168,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.2734480354087084,
+      "aprovechamiento": 0.2733469679979199,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.02548049815534604,
+      "aprovechamiento": 0.02543292977641758,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.01997710498663054,
+      "aprovechamiento": 0.01906923913036998,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.2884027507833477,
+      "aprovechamiento": 0.28749301973481733,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.18756476655755389,
+      "aprovechamiento": 0.186998273354144,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.08821934341334083,
+      "aprovechamiento": 0.08800985834468188,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.07185506012017251,
+      "aprovechamiento": 0.07150330758534437,
       "estado": "ok"
      }
     ],
@@ -3345,7 +3350,7 @@
      "estado": "cumple",
      "llega": 60,
      "manda": "pandeo-z",
-     "aprovechamiento": 0.10232143163932073,
+     "aprovechamiento": 0.1028159625790776,
      "residual": {
       "b": 120.4,
       "h": 300.4
@@ -3360,52 +3365,52 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.1468163131598205,
+      "aprovechamiento": 0.10790993957867093,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.3335917060494461,
+      "aprovechamiento": 0.334263879736467,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.32974678268684965,
+      "aprovechamiento": 0.3298264598123015,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.3348566160248998,
+      "aprovechamiento": 0.3356701208720999,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.12300783815992743,
+      "aprovechamiento": 0.09306921249783644,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.26834858163256853,
+      "aprovechamiento": 0.2684384014649847,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.02626806403464901,
+      "aprovechamiento": 0.026216494391651878,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.1993363493371894,
+      "aprovechamiento": 0.19845279551724118,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.09848057240812365,
+      "aprovechamiento": 0.09798599254090049,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.07189300564919618,
+      "aprovechamiento": 0.07155189052229428,
       "estado": "ok"
      }
     ],
@@ -3415,7 +3420,7 @@
      "estado": "cumple",
      "llega": 60,
      "manda": "pandeo-z",
-     "aprovechamiento": 0.09325092347717123,
+     "aprovechamiento": 0.09409637006094379,
      "residual": {
       "b": 120.4,
       "h": 300.4
@@ -3430,22 +3435,22 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.19873151384145207,
+      "aprovechamiento": 0.19876955955079462,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.19722773428672596,
+      "aprovechamiento": 0.19722768472834484,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.19886309833085394,
+      "aprovechamiento": 0.19881321328172366,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.14360767037120944,
+      "aprovechamiento": 0.1434384944386167,
       "estado": "ok"
      },
      {
@@ -3470,7 +3475,7 @@
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.18511390817032475,
+      "aprovechamiento": 0.1851139081703248,
       "estado": "ok"
      }
     ],
@@ -3480,7 +3485,7 @@
      "estado": "cumple",
      "llega": 45,
      "manda": "pandeo-y",
-     "aprovechamiento": 0.05926216844715381,
+     "aprovechamiento": 0.05925942363183171,
      "residual": {
       "b": 99.6,
       "h": 219.6
@@ -3495,22 +3500,22 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.19880260381174364,
+      "aprovechamiento": 0.1988303518419017,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.19722767262075522,
+      "aprovechamiento": 0.1972276363477719,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.1988007855716621,
+      "aprovechamiento": 0.19876295181182418,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.1433963481547839,
+      "aprovechamiento": 0.14326804194449322,
       "estado": "ok"
      },
      {
@@ -3545,7 +3550,7 @@
      "estado": "cumple",
      "llega": 45,
      "manda": "pandeo-y",
-     "aprovechamiento": 0.05923499815982639,
+     "aprovechamiento": 0.05923749945650789,
      "residual": {
       "b": 99.6,
       "h": 219.6
@@ -3560,22 +3565,22 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.197233793847057,
+      "aprovechamiento": 0.19723352184546913,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.20195266007856616,
+      "aprovechamiento": 0.20185836904971474,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.15408534853500336,
+      "aprovechamiento": 0.15376557792198042,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.054924965878512255,
+      "aprovechamiento": 0.05460519526548934,
       "estado": "ok"
      },
      {
@@ -3595,7 +3600,7 @@
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.18511390817032475,
+      "aprovechamiento": 0.18511390817032478,
       "estado": "ok"
      }
     ],
@@ -3605,7 +3610,7 @@
      "estado": "cumple",
      "llega": 45,
      "manda": "pandeo-y",
-     "aprovechamiento": 0.059141885363457776,
+     "aprovechamiento": 0.05914150715454107,
      "residual": {
       "b": 99.6,
       "h": 219.6
@@ -3622,27 +3627,27 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.10167855105838094,
+      "aprovechamiento": 0.10164167025826615,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.060025883802936275,
+      "aprovechamiento": 0.060026212773630586,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.2591745584339418,
+      "aprovechamiento": 0.2636924684822255,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.24717286302104802,
+      "aprovechamiento": 0.2516907730693317,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.22235854216850032,
+      "aprovechamiento": 0.226876452216784,
       "estado": "ok"
      },
      {
@@ -3657,7 +3662,7 @@
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 3.0357660829594124e-17,
+      "aprovechamiento": 4.5536491244391186e-17,
       "estado": "ok"
      },
      {
@@ -3687,7 +3692,7 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.29483870606862816,
+      "aprovechamiento": 0.2912963537824502,
       "estado": "ok"
      },
      {
@@ -3710,27 +3715,27 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.12379872893624538,
+      "aprovechamiento": 0.12380782450995301,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.12301794553857935,
+      "aprovechamiento": 0.12301795033633688,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.3448185805290969,
+      "aprovechamiento": 0.34503487278788686,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.32021510493266464,
+      "aprovechamiento": 0.3204313971914546,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.269532895334592,
+      "aprovechamiento": 0.26974918759338196,
       "estado": "ok"
      },
      {
@@ -3740,7 +3745,7 @@
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.25736530703010685,
+      "aprovechamiento": 0.2573653070301068,
       "estado": "ok"
      },
      {
@@ -3760,7 +3765,7 @@
      "estado": "cumple",
      "llega": 30,
      "manda": "pandeo-y",
-     "aprovechamiento": 0.9723532269313043,
+     "aprovechamiento": 0.9791847325892787,
      "residual": {
       "b": 58,
       "h": 58
@@ -3776,23 +3781,28 @@
     "pendientes": [],
     "filas": [
      {
+      "id": "flexion",
+      "aprovechamiento": 0.9826171875,
+      "estado": "warn"
+     },
+     {
       "id": "flexotraccion",
-      "aprovechamiento": 0.9826560772522311,
+      "aprovechamiento": 0.982657114152626,
       "estado": "warn"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.9826171877356582,
+      "aprovechamiento": 0.982617187752629,
       "estado": "warn"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.9826543605754107,
+      "aprovechamiento": 0.9826556758122736,
       "estado": "warn"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.6879659973035119,
+      "aprovechamiento": 0.6879707372151285,
       "estado": "ok"
      },
      {
@@ -3807,12 +3817,12 @@
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.938265338908104,
+      "aprovechamiento": 0.9382653389081042,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 1.4154402826956525,
+      "aprovechamiento": 1.4154402826956527,
       "estado": "fail"
      }
     ],
@@ -3841,42 +3851,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 1.0834360195002772,
+      "aprovechamiento": 1.061272776668252,
       "estado": "fail"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.8655479438998996,
+      "aprovechamiento": 0.8495553650677566,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 1.1623242433558365,
+      "aprovechamiento": 1.1400156002038422,
       "estado": "fail"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.09726770121449109,
+      "aprovechamiento": 0.09643455105904977,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.02420836009738803,
+      "aprovechamiento": 0.024857884096111407,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.13649754460213787,
+      "aprovechamiento": 0.1338866045786677,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.03321849824282201,
+      "aprovechamiento": 0.032939463655683406,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.1697160428449599,
+      "aprovechamiento": 0.1668260682343511,
       "estado": "ok"
      }
     ]
@@ -3889,42 +3899,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.2481919816753522,
+      "aprovechamiento": 0.24981134484309095,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.27348806017730426,
+      "aprovechamiento": 0.2750639777285911,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.2703317419603757,
+      "aprovechamiento": 0.2690360685508285,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.05175967188305093,
+      "aprovechamiento": 0.05235468843892739,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.027336885722648415,
+      "aprovechamiento": 0.028113679686132556,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.022668184180799442,
+      "aprovechamiento": 0.021860610375492157,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.020862801765776463,
+      "aprovechamiento": 0.020822003447027275,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.048044292329270655,
+      "aprovechamiento": 0.04878288355478068,
       "estado": "ok"
      }
     ]
@@ -3937,42 +3947,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 1.129856531666353,
+      "aprovechamiento": 1.098325065044304,
       "estado": "fail"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.9231874173539873,
+      "aprovechamiento": 0.8936635227218254,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 1.201974197979804,
+      "aprovechamiento": 1.1703008567946809,
       "estado": "fail"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.10942242304528069,
+      "aprovechamiento": 0.10217551117356616,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.031897991371874275,
+      "aprovechamiento": 0.027415174092081874,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.13809625123272565,
+      "aprovechamiento": 0.13563793403356317,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.03506236078115196,
+      "aprovechamiento": 0.03479270898709527,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.1731586120138776,
+      "aprovechamiento": 0.17043064302065844,
       "estado": "ok"
      }
     ]
@@ -3985,42 +3995,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.16789325232298774,
+      "aprovechamiento": 0.1721787624850775,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.15049364836787504,
+      "aprovechamiento": 0.16058805708820045,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.19054510976376923,
+      "aprovechamiento": 0.19484884545436393,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.03708777827164418,
+      "aprovechamiento": 0.03640898076182114,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.012507882579692577,
+      "aprovechamiento": 0.011015530226702411,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.027094273605509273,
+      "aprovechamiento": 0.026161024492388076,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.020831284917631105,
+      "aprovechamiento": 0.020792395942679065,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.04792555852314038,
+      "aprovechamiento": 0.046953420435067145,
       "estado": "ok"
      }
     ]
@@ -4033,42 +4043,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.7917371371980882,
+      "aprovechamiento": 0.7835857420637997,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.7692485331849499,
+      "aprovechamiento": 0.7648774141062492,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.9847458291496365,
+      "aprovechamiento": 0.9764441431729218,
       "estado": "warn"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.27551472836069085,
+      "aprovechamiento": 0.27557835577896833,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.011917185032018019,
+      "aprovechamiento": 0.013935483097856163,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.07591453848774943,
+      "aprovechamiento": 0.07503390656148659,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.07705542203323752,
+      "aprovechamiento": 0.08078907710121615,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.15296996052098694,
+      "aprovechamiento": 0.15582298366270275,
       "estado": "ok"
      }
     ]
@@ -4081,42 +4091,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.43363220286692217,
+      "aprovechamiento": 0.42292683940688125,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.4916087497041634,
+      "aprovechamiento": 0.4809391421269681,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.47522568015035993,
+      "aprovechamiento": 0.4657683890685508,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.13810628063575328,
+      "aprovechamiento": 0.1336322794974677,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.07368247234063914,
+      "aprovechamiento": 0.07145441902681104,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.03327089262650693,
+      "aprovechamiento": 0.03269549161168838,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.06376750777801608,
+      "aprovechamiento": 0.06343905814237244,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.13671594396840453,
+      "aprovechamiento": 0.13422382778834546,
       "estado": "ok"
      }
     ]
@@ -4129,42 +4139,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 1.258425137281793,
+      "aprovechamiento": 1.2497827883952715,
       "estado": "fail"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 1.6065979466373452,
+      "aprovechamiento": 1.6040095007252326,
       "estado": "fail"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 1.5077280461254547,
+      "aprovechamiento": 1.4991488709689413,
       "estado": "fail"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.5053579989922952,
+      "aprovechamiento": 0.5081838995699617,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.14369840863750255,
+      "aprovechamiento": 0.15477520671980943,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.09635494274536498,
+      "aprovechamiento": 0.09511591840693878,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.09898608564640232,
+      "aprovechamiento": 0.10378106530876906,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.21193308461004662,
+      "aprovechamiento": 0.226806006378737,
       "estado": "ok"
      }
     ]
@@ -4177,42 +4187,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.686271798460439,
+      "aprovechamiento": 0.6639206627971371,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.8258349077465398,
+      "aprovechamiento": 0.8035626542333169,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.7059968237955341,
+      "aprovechamiento": 0.6880746456308122,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.3066214389486695,
+      "aprovechamiento": 0.2884249700018118,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.1288996555597904,
+      "aprovechamiento": 0.12412634626497411,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.04693601299476135,
+      "aprovechamiento": 0.04628238385757647,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.08195485778250064,
+      "aprovechamiento": 0.08153848242100137,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.21046454908622717,
+      "aprovechamiento": 0.20534225177955867,
       "estado": "ok"
      }
     ]
@@ -4225,42 +4235,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.605746274639654,
+      "aprovechamiento": 0.5415697907444778,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.563554511140145,
+      "aprovechamiento": 0.5149970870016769,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.6792459883757147,
+      "aprovechamiento": 0.6152223202135281,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.0989518173901116,
+      "aprovechamiento": 0.0978014330923698,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.034028462029455676,
+      "aprovechamiento": 0.03546446983414157,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.12864998323589835,
+      "aprovechamiento": 0.12573625045243417,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.02169495599602062,
+      "aprovechamiento": 0.021011820579549437,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.15034493923191897,
+      "aprovechamiento": 0.14674807103198362,
       "estado": "ok"
      }
     ]
@@ -4273,42 +4283,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.6734400232147264,
+      "aprovechamiento": 0.6746640204427273,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.5476445541226925,
+      "aprovechamiento": 0.5531983643413069,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.6964309859933279,
+      "aprovechamiento": 0.6976609944544168,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.04285908709752656,
+      "aprovechamiento": 0.04300392957325476,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.021434330194251058,
+      "aprovechamiento": 0.021783502633039964,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.09544911884916991,
+      "aprovechamiento": 0.09461044010804712,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.021506918005958497,
+      "aprovechamiento": 0.021462802014121953,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.11695603685512841,
+      "aprovechamiento": 0.11607324212216907,
       "estado": "ok"
      }
     ]
@@ -4321,42 +4331,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.5429736867734232,
+      "aprovechamiento": 0.49314309357341574,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.5079441680895838,
+      "aprovechamiento": 0.47968931055815967,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.6548011236094884,
+      "aprovechamiento": 0.6046314498107226,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.14057097786729256,
+      "aprovechamiento": 0.13616583433147247,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.040523826080843886,
+      "aprovechamiento": 0.036337941719217594,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.12996297005155158,
+      "aprovechamiento": 0.12708514175854702,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.04850689238227293,
+      "aprovechamiento": 0.0487131717396436,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.1784698624338245,
+      "aprovechamiento": 0.1757983134981906,
       "estado": "ok"
      }
     ]
@@ -4369,42 +4379,42 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.6595126082430619,
+      "aprovechamiento": 0.6612294557711914,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.5201539196644469,
+      "aprovechamiento": 0.5261714601362273,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.684426936896847,
+      "aprovechamiento": 0.6860912686854173,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.039331886478555254,
+      "aprovechamiento": 0.040083529642600334,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.013977098547334652,
+      "aprovechamiento": 0.015295643400089005,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.0996901401101807,
+      "aprovechamiento": 0.0988917778178991,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.021475150242521678,
+      "aprovechamiento": 0.02143299008066675,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.12116529035270238,
+      "aprovechamiento": 0.12032476789856585,
       "estado": "ok"
      }
     ]
@@ -4419,62 +4429,62 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.5915960876146502,
+      "aprovechamiento": 0.5905622932530278,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.5890389087082978,
+      "aprovechamiento": 0.5925250753880357,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.5892883722778746,
+      "aprovechamiento": 0.5925633387968814,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.41318603236155027,
+      "aprovechamiento": 0.4169368671434839,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.5885930205388182,
+      "aprovechamiento": 0.5872542622801038,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.6931314285777533,
+      "aprovechamiento": 0.6933742109523836,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.021463808329255093,
+      "aprovechamiento": 0.021125148709013247,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.04217520589951772,
+      "aprovechamiento": 0.04127241594010841,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.6944465134666222,
+      "aprovechamiento": 0.6946253482807104,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.48107536281195795,
+      "aprovechamiento": 0.4794426645060682,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.18023222307098688,
+      "aprovechamiento": 0.17932980913946528,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.2993177849409344,
+      "aprovechamiento": 0.2987054399078428,
       "estado": "ok"
      }
     ]
@@ -4487,52 +4497,52 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.5737992662921974,
+      "aprovechamiento": 0.5739756279528117,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.6006622511654209,
+      "aprovechamiento": 0.5981607886313993,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.6019865795927777,
+      "aprovechamiento": 0.5995741451694141,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.47267831854875964,
+      "aprovechamiento": 0.47029635607075027,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.5733075142626856,
+      "aprovechamiento": 0.5735618717230482,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.7485060001492394,
+      "aprovechamiento": 0.7485262127596138,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.026611560564015594,
+      "aprovechamiento": 0.02624263470999174,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.48195452855254717,
+      "aprovechamiento": 0.4811293183394407,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.18014507192765358,
+      "aprovechamiento": 0.17950811641806447,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.30017127223258705,
+      "aprovechamiento": 0.30007833817238394,
       "estado": "ok"
      }
     ]
@@ -4545,62 +4555,62 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.645475760709403,
+      "aprovechamiento": 0.6474314262656503,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.6249450723832817,
+      "aprovechamiento": 0.6448253522770706,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.6249722323248474,
+      "aprovechamiento": 0.6449124814824425,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.47373305290679024,
+      "aprovechamiento": 0.5020426661507331,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.584322775279902,
+      "aprovechamiento": 0.5853133895123489,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.693396492373228,
+      "aprovechamiento": 0.6936564021995464,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.017407226857242917,
+      "aprovechamiento": 0.01712496142763505,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.041320399056774086,
+      "aprovechamiento": 0.04056114289837176,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.6937580852040828,
+      "aprovechamiento": 0.6939553654367939,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.4733309758400256,
+      "aprovechamiento": 0.47276093922398416,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.17176095403901856,
+      "aprovechamiento": 0.17156437069244632,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.3013230487856381,
+      "aprovechamiento": 0.30097470452922326,
       "estado": "ok"
      }
     ]
@@ -4613,52 +4623,52 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.5724749342065676,
+      "aprovechamiento": 0.5062118116657397,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.585597210288698,
+      "aprovechamiento": 0.5867592180180307,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.5858028157948202,
+      "aprovechamiento": 0.587030952648001,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.4117307796350806,
+      "aprovechamiento": 0.4123294070229705,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.5721293626669113,
+      "aprovechamiento": 0.5057620806317277,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.7504026350997891,
+      "aprovechamiento": 0.7506698457997596,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.03306479933673144,
+      "aprovechamiento": 0.03336868662627543,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.4996697701144533,
+      "aprovechamiento": 0.5011375752516531,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.19727908897445706,
+      "aprovechamiento": 0.19887625587892224,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.2982510447988625,
+      "aprovechamiento": 0.29788881363106035,
       "estado": "ok"
      }
     ]
@@ -4671,22 +4681,22 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.3037852593269107,
+      "aprovechamiento": 0.27009919604945815,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.2700348517686567,
+      "aprovechamiento": 0.30377567067410416,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.2762704999010787,
+      "aprovechamiento": 0.30379667576520875,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.21020383141152665,
+      "aprovechamiento": 0.2127142047257336,
       "estado": "ok"
      },
      {
@@ -4696,12 +4706,12 @@
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.6373059578187295,
+      "aprovechamiento": 0.6373059578187296,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.21970338761825678,
+      "aprovechamiento": 0.21970338761825686,
       "estado": "ok"
      },
      {
@@ -4719,22 +4729,22 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.03807260222526928,
+      "aprovechamiento": 0.038074982430950415,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.025327006641125315,
+      "aprovechamiento": 0.025326636853635058,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.03162128270377169,
+      "aprovechamiento": 0.03152545551647473,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.0391077786740551,
+      "aprovechamiento": 0.038782798463323734,
       "estado": "ok"
      },
      {
@@ -4744,12 +4754,12 @@
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.039712743497071046,
+      "aprovechamiento": 0.03971274349707104,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 2.352091489896239e-17,
+      "aprovechamiento": 1.5680609932641593e-17,
       "estado": "ok"
      },
      {
@@ -4767,22 +4777,22 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.12161467392464877,
+      "aprovechamiento": 0.1215916873116888,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.1202453330194748,
+      "aprovechamiento": 0.12024532686417322,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.1411585224667027,
+      "aprovechamiento": 0.14023680736495447,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.22934415494949392,
+      "aprovechamiento": 0.22621832838138026,
       "estado": "ok"
      },
      {
@@ -4797,12 +4807,12 @@
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.07323446253941904,
+      "aprovechamiento": 0.07323446253941905,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.19130459964677848,
+      "aprovechamiento": 0.19130459964677843,
       "estado": "ok"
      }
     ]
@@ -4815,62 +4825,62 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.33751761834982774,
+      "aprovechamiento": 0.3379709649115866,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.25894967834799726,
+      "aprovechamiento": 0.2581668489407188,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.2612536505289622,
+      "aprovechamiento": 0.26040640387684655,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.2086784739548679,
+      "aprovechamiento": 0.207306045252173,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.20575164215810177,
+      "aprovechamiento": 0.20665831487739791,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.27092106010560935,
+      "aprovechamiento": 0.27090672327406595,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.02551904906539326,
+      "aprovechamiento": 0.025469145207338492,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.019488923589141515,
+      "aprovechamiento": 0.018656408475165455,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.280219319128485,
+      "aprovechamiento": 0.2795807586639155,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.20756537979228432,
+      "aprovechamiento": 0.20671334741290345,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.09546414481435363,
+      "aprovechamiento": 0.09505048047528966,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.08054501997733512,
+      "aprovechamiento": 0.08015637799721873,
       "estado": "ok"
      }
     ]
@@ -4883,52 +4893,52 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.37778502308376666,
+      "aprovechamiento": 0.37718772369767345,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.23810119607480065,
+      "aprovechamiento": 0.2382221452380697,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.23835206347828392,
+      "aprovechamiento": 0.23846018019462364,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.18461057223174027,
+      "aprovechamiento": 0.18434282839915547,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.23595125289317734,
+      "aprovechamiento": 0.23580721490088122,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.2717936078941852,
+      "aprovechamiento": 0.2717612407902424,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.026306921860311118,
+      "aprovechamiento": 0.026252959877022294,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.20739523600582244,
+      "aprovechamiento": 0.20645513039950603,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.09494379892360062,
+      "aprovechamiento": 0.0944513978478961,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.08097545255243872,
+      "aprovechamiento": 0.08058988288331739,
       "estado": "ok"
      }
     ]
@@ -4941,62 +4951,62 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.3766180376474333,
+      "aprovechamiento": 0.3758450444536764,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.37928322914554413,
+      "aprovechamiento": 0.377199482149831,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.3794089062701719,
+      "aprovechamiento": 0.37726054587636715,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.3648565294753391,
+      "aprovechamiento": 0.36205589750549627,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.1795540612202664,
+      "aprovechamiento": 0.17907261428385168,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.2734480354087084,
+      "aprovechamiento": 0.2733469679979199,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.02548049815534604,
+      "aprovechamiento": 0.02543292977641758,
       "estado": "ok"
      },
      {
       "id": "torsion",
-      "aprovechamiento": 0.01997710498663054,
+      "aprovechamiento": 0.01906923913036998,
       "estado": "ok"
      },
      {
       "id": "cortante-torsion",
-      "aprovechamiento": 0.2884027507833477,
+      "aprovechamiento": 0.28749301973481733,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.199540609910916,
+      "aprovechamiento": 0.19891549128503475,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.08821934341334083,
+      "aprovechamiento": 0.08800985834468188,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.08083694263519407,
+      "aprovechamiento": 0.08044122103351241,
       "estado": "ok"
      }
     ]
@@ -5009,52 +5019,52 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.1468163131598205,
+      "aprovechamiento": 0.10790993957867093,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.3335917060494461,
+      "aprovechamiento": 0.334263879736467,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.32974678268684965,
+      "aprovechamiento": 0.3298264598123015,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.3348566160248998,
+      "aprovechamiento": 0.3356701208720999,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.12300783815992743,
+      "aprovechamiento": 0.09306921249783644,
       "estado": "ok"
      },
      {
       "id": "cortante-z",
-      "aprovechamiento": 0.26834858163256853,
+      "aprovechamiento": 0.2684384014649847,
       "estado": "ok"
      },
      {
       "id": "cortante-y",
-      "aprovechamiento": 0.02626806403464901,
+      "aprovechamiento": 0.026216494391651878,
       "estado": "ok"
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.21131851694538878,
+      "aprovechamiento": 0.2103781106042902,
       "estado": "ok"
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.09848057240812365,
+      "aprovechamiento": 0.09798599254090049,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.08087963135534569,
+      "aprovechamiento": 0.08049587683758107,
       "estado": "ok"
      }
     ]
@@ -5067,22 +5077,22 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.19873151384145207,
+      "aprovechamiento": 0.19876955955079462,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.19722773428672596,
+      "aprovechamiento": 0.19722768472834484,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.19886309833085394,
+      "aprovechamiento": 0.19881321328172366,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.14360767037120944,
+      "aprovechamiento": 0.1434384944386167,
       "estado": "ok"
      },
      {
@@ -5097,7 +5107,7 @@
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.4372712544253453,
+      "aprovechamiento": 0.43727125442534537,
       "estado": "ok"
      },
      {
@@ -5107,7 +5117,7 @@
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.20825314669161535,
+      "aprovechamiento": 0.20825314669161538,
       "estado": "ok"
      }
     ]
@@ -5120,22 +5130,22 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.19880260381174364,
+      "aprovechamiento": 0.1988303518419017,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.19722767262075522,
+      "aprovechamiento": 0.1972276363477719,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.1988007855716621,
+      "aprovechamiento": 0.19876295181182418,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.1433963481547839,
+      "aprovechamiento": 0.14326804194449322,
       "estado": "ok"
      },
      {
@@ -5173,22 +5183,22 @@
     "filas": [
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.197233793847057,
+      "aprovechamiento": 0.19723352184546913,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.20195266007856616,
+      "aprovechamiento": 0.20185836904971474,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.15408534853500336,
+      "aprovechamiento": 0.15376557792198042,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.054924965878512255,
+      "aprovechamiento": 0.05460519526548934,
       "estado": "ok"
      },
      {
@@ -5208,7 +5218,7 @@
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 0.20825314669161535,
+      "aprovechamiento": 0.20825314669161538,
       "estado": "ok"
      }
     ]
@@ -5223,27 +5233,27 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.10167855105838094,
+      "aprovechamiento": 0.10164167025826615,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.060025883802936275,
+      "aprovechamiento": 0.060026212773630586,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.2591745584339418,
+      "aprovechamiento": 0.2636924684822255,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.14061705110679765,
+      "aprovechamiento": 0.14293843802680825,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.11450853356405083,
+      "aprovechamiento": 0.11682992048406145,
       "estado": "ok"
      },
      {
@@ -5258,7 +5268,7 @@
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 3.0357660829594124e-17,
+      "aprovechamiento": 4.5536491244391186e-17,
       "estado": "ok"
      },
      {
@@ -5276,7 +5286,7 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.29483870606862816,
+      "aprovechamiento": 0.2912963537824502,
       "estado": "ok"
      },
      {
@@ -5299,27 +5309,27 @@
     "filas": [
      {
       "id": "flexotraccion",
-      "aprovechamiento": 0.12379872893624538,
+      "aprovechamiento": 0.12380782450995301,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.12301794553857935,
+      "aprovechamiento": 0.12301795033633688,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.3448185805290969,
+      "aprovechamiento": 0.34503487278788686,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.32021510493266464,
+      "aprovechamiento": 0.3204313971914546,
       "estado": "ok"
      },
      {
       "id": "vuelco",
-      "aprovechamiento": 0.269532895334592,
+      "aprovechamiento": 0.26974918759338196,
       "estado": "ok"
      },
      {
@@ -5329,7 +5339,7 @@
      },
      {
       "id": "flecha-integridad",
-      "aprovechamiento": 0.34315374270680904,
+      "aprovechamiento": 0.343153742706809,
       "estado": "ok"
      },
      {
@@ -5353,23 +5363,28 @@
     "pendientes": [],
     "filas": [
      {
+      "id": "flexion",
+      "aprovechamiento": 0.8932883522727272,
+      "estado": "ok"
+     },
+     {
       "id": "flexotraccion",
-      "aprovechamiento": 0.8933237065929373,
+      "aprovechamiento": 0.8933246492296599,
       "estado": "ok"
      },
      {
       "id": "flexocompresion",
-      "aprovechamiento": 0.8932883524674861,
+      "aprovechamiento": 0.8932883524815115,
       "estado": "ok"
      },
      {
       "id": "pandeo-y",
-      "aprovechamiento": 0.893322145977646,
+      "aprovechamiento": 0.8933233416475214,
       "estado": "ok"
      },
      {
       "id": "pandeo-z",
-      "aprovechamiento": 0.6254236339122835,
+      "aprovechamiento": 0.625427942922844,
       "estado": "ok"
      },
      {
@@ -5384,12 +5399,12 @@
      },
      {
       "id": "flecha-confort",
-      "aprovechamiento": 0.938265338908104,
+      "aprovechamiento": 0.9382653389081042,
       "estado": "ok"
      },
      {
       "id": "flecha-apariencia",
-      "aprovechamiento": 1.592370318032609,
+      "aprovechamiento": 1.5923703180326092,
       "estado": "fail"
      }
     ]

@@ -19,6 +19,7 @@
  *
  * Puro: sin IO.
  */
+import { origenSeccion } from "../otraSeccion.ts";
 import { conjuntoCombinaciones } from "../../agente/combinaciones.ts";
 import type { Consultas, Respuesta } from "../../compilador/consultas.ts";
 import type { Losa, PanoUnidireccional, Vec2 } from "../../compilador/fisico.ts";
@@ -116,6 +117,9 @@ export function vuelcoVano(q: Consultas, viga: string, v: Pick<DemandasVano, "in
   let m = GUARDADAS.get(q);
   if (!m) GUARDADAS.set(q, (m = new Map()));
   let r = m.get(clave);
+  // (con otra sección a prueba, el mismo vuelco: las leyes y lo que sujeta la viga no dependen de ella)
+  const o = origenSeccion(q);
+  if (!r && o) m.set(clave, (r = vuelcoVano(o.q, viga, v, datos, incendio)));
   if (!r) m.set(clave, (r = calcular(q, viga, v, datos, incendio)));
   return r;
 }

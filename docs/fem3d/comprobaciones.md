@@ -2061,3 +2061,18 @@ En todos cumplen los mismos vanos. Se ahorra más cuanto más cargada va la viga
 - **El punzonamiento es lo menos preparado:** el módulo sólo conoce tres posiciones y un β. Si la medida de CO4 da muchos pilares fuera, hará falta geometría propia del perímetro.
 - **Las tablas de armado deciden lo que sale.** Sin las del usuario o las de CYPECAD, la sombra comparará tablas y no cálculo.
 - **El tiempo con el sismo:** nueve veces más ternas por extremo (§3).
+
+### 8.59 Probar otra sección en acero y en madera (2026-12-23)
+
+Pedido por el usuario: cambiar la sección desde Comprobación y ver al momento si cumple con los esfuerzos que hay.
+
+- **En el banco,** encima de los arriostramientos, «Sección · Probar otra»: la serie y el acero, o el ancho y la clase en madera, y una tabla con el peso y el aprovechamiento de cada una. Dice cuál es la más ligera que cumple.
+- **Dónde:** sólo en esa pieza (en un pilar, en ese tramo) o en todas las que llevan la misma sección, con la peor de ellas.
+- **Al elegir una,** el banco enseña sus comprobaciones, con el aviso de que los esfuerzos son los del último cálculo. «Usar y recalcular» la escribe en un paso de deshacer y calcula.
+- **Cómo:** la resistencia sale del modelo físico y los esfuerzos, del analítico, así que unas consultas con otro modelo físico dan la comprobación nueva (`src/visor/probarSeccion.ts`, pedido `probar-secciones`). Las demandas no dependen de la sección y se comparten (`src/comprobaciones/otraSeccion.ts`): 15 vigas con 18 perfiles, de 14,8 a 0,5 s.
+- **Lo que no puede saber sin calcular:** el reparto de una estructura hiperestática y el peso propio. En el ejemplo de acero, una viga pasa de IPE 500 a IPE 400 con 0,99 y, recalculada, da 0,90: más flexible, coge menos momento en el apoyo. La flecha sí se corrige, por el cociente de E·Iy.
+- **Validación** (`probarSeccion.test.ts`): la sección que ya tiene da su ficha tal cual, en acero y en madera; en una viga isostática sin peso, lo mismo que recalcular (1e-6; la flecha, a menos de un 3 % por lo que se deforma a cortante).
+
+**En acero y madera ya no se habla de armado:** la pestaña es «Pórtico» o «Sección», las piezas del pórtico se dibujan como lo que son, y sin nada que armar desaparece el selector «Armado | Aprovechamiento». El pórtico con sus esfuerzos sale también en Resultados · Vigas, con cualquier material.
+
+**Las zapatas se eligen en el 3D** pinchándolas; antes sólo valía el pilar.

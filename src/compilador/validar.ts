@@ -193,6 +193,8 @@ export interface Contexto {
   panoDe: ReadonlyMap<string, PanoCompilado>;
   /** Fase DN: el desnivel de las vigas que tocan un forjado con desnivel (DN-e); las demás, 0. */
   desnivelViga: ReadonlyMap<string, number>;
+  /** Las vigas con el forjado apoyado encima (`desniveles.ts`). */
+  vigasBajo: ReadonlySet<string>;
   /** Fase LI: las losas inclinadas y lo que sube cada punto; null si no hay ninguna. */
   inclinacion: Inclinacion | null;
 }
@@ -717,7 +719,11 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     usaSeccion(v.id, v.seccion);
     liberaciones(v.id, v.liberaciones, ["inicio", "fin"]);
     if (v.insercion !== undefined && v.insercion !== "plano" && v.insercion !== "superior") mal(v.id, "la inserción tiene que ser plano o superior");
-    if (v.posicion !== undefined && v.posicion !== "descolgada" && v.posicion !== "peraltada") mal(v.id, "la posición tiene que ser descolgada o peraltada");
+    if (v.posicion !== undefined && v.posicion !== "descolgada" && v.posicion !== "peraltada" && v.posicion !== "bajo-forjado") mal(v.id, "la posición tiene que ser descolgada, peraltada o bajo-forjado");
+    if (v.posicion === "bajo-forjado") {
+      const sp = typeof v.seccion === "string" ? seccionFisica.get(v.seccion) : undefined;
+      if (sp && material.get(sp.material)?.tipo === "hormigon") mal(v.id, "una viga de hormigón no va bajo el forjado: se hormigona con él (descolgada o peraltada)");
+    }
     if (v.posicion === "peraltada") {
       const sp = typeof v.seccion === "string" ? seccionFisica.get(v.seccion) : undefined;
       if (sp && (sp.forma !== "rectangular" || material.get(sp.material)?.tipo !== "hormigon")) mal(v.id, "una viga peraltada tiene que ser de sección rectangular de hormigón");
@@ -1027,6 +1033,9 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     }
     const okS = num(p.intereje) && p.intereje > 2 * op.epsSnap;
     const okBov = p.bovedilla === undefined || (BOVEDILLAS as readonly unknown[]).includes(p.bovedilla);
+    const matV = typeof p.seccion === "string" ? material.get(seccionFisica.get(p.seccion)?.material ?? "") : undefined;
+    if (p.continuas !== undefined && typeof p.continuas !== "boolean") mal(p.id, "continuas tiene que ser true o false");
+    else if (p.continuas !== undefined && matV && matV.tipo !== "madera") mal(p.id, "continuas sólo vale con viguetas de madera: las demás son siempre continuas");
     if (!okBov) mal(p.id, `la bovedilla tiene que ser ${BOVEDILLAS.map((x) => `«${x}»`).join(", ")}`);
     const malRelleno = p.relleno === undefined ? null : rellenoNoValido(p.relleno);
     if (malRelleno) mal(p.id, malRelleno);
@@ -1393,10 +1402,12 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
   if (diag.hayErrores) return null;
 
   // Fase DN: el desnivel de cada viga (DN-e); los escalones, en `compilar` (con las huellas de los pilares)
-  const desnivelViga = desnivelesVigas(forjadosDN(losasC, panosC), soportesVigas(vigas, compiladas), op.epsSnap);
+  const vigasBajo = new Set<string>();
+  const desnivelViga = desnivelesVigas(forjadosDN(losasC, panosC), soportesVigas(vigas, compiladas), op.epsSnap, vigasBajo);
   const ctx: Contexto = {
     op,
     desnivelViga,
+    vigasBajo,
     inclinacion,
     plantas,
     cotas: cotas.map((c) => c ?? Number.NaN),

@@ -62,7 +62,8 @@ export interface Edicion {
   /** Etiqueta de lo que se desharía o reharía (null si no hay). */
   deshacerEtiqueta: string | null;
   rehacerEtiqueta: string | null;
-  editar: (o: Operacion, etiqueta: string) => Aplicacion;
+  /** Con `calcular`, la versión editada se calcula en cuanto compila. */
+  editar: (o: Operacion, etiqueta: string, op?: { calcular?: boolean }) => Aplicacion;
   deshacer: () => void;
   rehacer: () => void;
   /**
@@ -489,7 +490,7 @@ export function useProyecto(): ProyectoAbierto {
 
   /** Compila la versión editada tras una pausa; los resultados se marcan como desactualizados ya. */
   const programar = useCallback(
-    (p: Proyecto) => {
+    (p: Proyecto, calculando = false) => {
       // Sólo cambió lo que el worker no usa (armadura base, plantillas DXF, vistas guardadas): sigue
       // con su proyecto y sus resultados; el siguiente cambio de verdad le manda todo
       if (soloFueraDelWorker(cargado.current, p)) return;
@@ -501,14 +502,14 @@ export function useProyecto(): ProyectoAbierto {
       if (temporizador.current !== null) window.clearTimeout(temporizador.current);
       temporizador.current = window.setTimeout(() => {
         temporizador.current = null;
-        if (fuente) void cargar(serializar(p), fuente, { sinCalcular: true });
+        if (fuente) void cargar(serializar(p), fuente, calculando ? { sinGuardados: true, pedido: true } : { sinCalcular: true });
       }, PAUSA_COMPILAR_MS);
     },
     [cargar, fuente],
   );
 
   const editar = useCallback(
-    (o: Operacion, etiqueta: string): Aplicacion => {
+    (o: Operacion, etiqueta: string, op: { calcular?: boolean } = {}): Aplicacion => {
       const h = histRef.current;
       if (!h) return { ok: false, errores: [{ codigo: "editor/sin-proyecto", severidad: "error", mensaje: "No hay ningún proyecto que editar." }] };
       const r = aplicar(h.actual, o);
@@ -517,7 +518,7 @@ export function useProyecto(): ProyectoAbierto {
       histRef.current = n;
       setHist(n);
       setGuardado({ tipo: "nada" });
-      programar(n.actual);
+      programar(n.actual, !!op.calcular);
       return r;
     },
     [programar],

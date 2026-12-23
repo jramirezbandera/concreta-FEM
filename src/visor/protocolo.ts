@@ -6,6 +6,7 @@
  * Abrir otro proyecto, o el mismo cambiado, es crear otro worker: así cancelar es `terminate`, una
  * respuesta tardía de la sesión anterior no puede llegar, y la memoria de la anterior se libera.
  */
+import type { DatosProbar, PedidoProbar } from "./probarSeccion.ts";
 import type { EscalaMapa } from "../agente/render/isovalores.ts";
 import type { Campo, Envolvente } from "../agente/render/resultados.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
@@ -132,8 +133,10 @@ export type Pedido =
   /** CO6 (§8.13): el pórtico de una viga (las vigas alineadas con ella), para su despiece. No depende del armado. */
   | { tipo: "portico"; viga: string; datos?: DatosArmadoObra }
   /** §8.14: las envolventes de ELU para dibujarlas con el armado: las de un pórtico (My, Vz) o las de un tramo de pilar. */
-  | { tipo: "esfuerzos-portico"; viga: string }
+  | { tipo: "esfuerzos-portico"; viga: string; combinaciones?: EleccionCombinaciones }
   | { tipo: "esfuerzos-pilar"; pilar: string; planta: string }
+  /** §8.59: otras secciones en una pieza de acero o de madera, con los esfuerzos del cálculo. */
+  | ({ tipo: "probar-secciones"; obraZapatas?: ObraZapatas } & PedidoProbar)
   | ({ tipo: "armar" } & PedidoArmar);
 
 /** Lo que devuelve cada pedido cuando sale bien. */
@@ -194,6 +197,7 @@ export interface Respuestas {
   portico: DatosPortico;
   "esfuerzos-portico": DatosEsfuerzosArmado;
   "esfuerzos-pilar": DatosEsfuerzosArmado;
+  "probar-secciones": DatosProbar;
   armar: DatosArmar;
 }
 

@@ -1330,6 +1330,7 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .croquis figcaption { padding: 4px 10px 6px; font-size: 11px; line-height: 1.45; color: var(--color-text-secondary); }
 /* D-24: 11 px de pantalla (`--cq-letra`, que compensa lo que el panel encoge el svg), con un halo del fondo que la separa del dibujo */
 .croquis text { font: var(--cq-letra, 11px) var(--font-mono); fill: var(--color-text-secondary); paint-order: stroke; stroke: var(--color-bg-surface); stroke-width: 3px; stroke-linejoin: round; }
+.banco-seccion { max-width: 760px; margin: 6px auto 8px; padding: 0 14px; }
 .croquis-vacio { padding: 16px 14px; font-size: 12px; line-height: 1.45; color: var(--color-text-tertiary); text-align: center; }
 .croquis [data-campo] { cursor: pointer; }
 .cq-losa { fill: color-mix(in srgb, var(--color-text-tertiary) 14%, transparent); }
@@ -1446,6 +1447,11 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .despiece text.dp-nombre-vano[data-tono="warn"] { fill: var(--color-state-warn); }
 .despiece text.dp-nombre-apoyo { fill: var(--color-text-primary); font-weight: 600; }
 .dp-apoyo, .dp-viga, .dp-cercos, .dp-cotas, .despiece text.ca-falta { pointer-events: none; }
+/* Cada pieza del pórtico, según su material: la madera, con sus vetas; un perfil, con sus alas */
+.dp-viga[data-material="madera"] rect, .dp-apoyo[data-material="madera"] rect, .cq-madera { fill: color-mix(in srgb, #c08a4e 42%, var(--color-bg-surface)); stroke: #a8743c; stroke-width: 1.2; stroke-linejoin: round; }
+.dp-viga[data-material="acero"] rect, .dp-apoyo[data-material="acero"] rect { fill: color-mix(in srgb, #5b8fc4 34%, var(--color-bg-surface)); stroke: #6b97c2; }
+.dp-ala { fill: none; stroke: #6b97c2; stroke-width: 1; }
+.dp-veta, .cq-veta { fill: none; stroke: #a8743c; stroke-width: .7; opacity: .55; }
 .dp-apoyo[data-tipo="viga"] rect { fill: color-mix(in srgb, var(--color-text-tertiary) 55%, transparent); }
 .dp-cercos[data-otro], .dp-barra[data-otro], .dp-tramo-cercos[data-otro] { opacity: .6; }
 .dp-cota-barra line { stroke: var(--color-text-tertiary); stroke-width: 1; }
@@ -1623,6 +1629,28 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .croquis-sin-pie figcaption { display: none; }
 .regla-armado { font-family: var(--font-sans); color: var(--color-text-tertiary); }
 .banco-form { grid-area: form; min-width: 0; align-self: stretch; padding-bottom: 6px; border-left: 1px solid var(--color-border-sub); }
+/* §8.59: probar otras secciones de acero o de madera, encima de sus arriostramientos */
+.probar-seccion { padding: 0 14px 10px; }
+.banco-armado .probar-seccion h4 { margin-inline: 0; }
+.probar-campos { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 6px; }
+.probar-campos label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-text-secondary); }
+.probar-campos input { width: 72px; text-align: right; }
+.probar-ligera { margin: 6px 0 4px; font-size: 12px; color: var(--color-text-secondary); }
+.probar-tabla { position: relative; max-height: 220px; overflow-y: auto; border: 1px solid var(--color-border-sub); border-radius: 6px; }
+.probar-tabla[aria-busy] tbody { opacity: .55; }
+.probar-tabla table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.probar-tabla th { position: sticky; top: 0; padding: 4px 10px; background: var(--color-bg-surface); font-weight: 500; text-align: right; color: var(--color-text-tertiary); }
+.probar-tabla td { padding: 4px 10px; border-top: 1px solid var(--color-border-sub); text-align: right; color: var(--color-text-primary); }
+.probar-tabla th:first-child, .probar-tabla td:first-child { text-align: left; }
+.probar-tabla td small { font-family: var(--font-sans); color: var(--color-text-tertiary); }
+.probar-tabla tbody tr { cursor: pointer; }
+.probar-tabla tbody tr:hover { background: var(--color-bg-elevated); }
+.probar-tabla tbody tr[aria-selected="true"] { background: color-mix(in srgb, var(--color-accent) 16%, transparent); }
+.probar-tabla .probar-ok { color: var(--color-state-ok); }
+.probar-tabla .probar-warn { color: var(--color-state-warn); }
+.probar-tabla .probar-fail { color: var(--color-state-fail); }
+.banda-probar { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
+.banda-probar > span:first-child { flex: 1 1 420px; }
 .banco-comprobaciones { grid-area: comp; min-width: 0; align-self: stretch; padding-bottom: 8px; border-left: 1px solid var(--color-border-sub); }
 .banco-armado[data-tipo="vigas"] .banco-comprobaciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); align-items: start; border-left: 0; border-top: 1px solid var(--color-border-sub); }
 .banco-armado h4 { margin: 8px 14px 2px; font: 600 12px var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--color-text-secondary); }

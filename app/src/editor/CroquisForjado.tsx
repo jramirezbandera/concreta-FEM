@@ -385,7 +385,7 @@ function SeccionUnidireccional({ c, prop, breve }: { c: CroquisForjado; prop: Pi
         {corrida && [0, 2 * s].map((x) => <Rotura key={`r${x}`} x={X(x)} y0={Y(0)} y1={Y(h)} />)}
         {!corrida && ejes.map((e) =>
           forma ? (
-            <path key={e} d={forma.d(X, Y, e)} className="cq-hormigon" {...parte("seccion", prop)} data-activo={prop.activo === "seccion" || undefined} />
+            <path key={e} d={forma.d(X, Y, e)} className={c.madera ? "cq-madera" : "cq-hormigon"} {...parte("seccion", prop)} data-activo={prop.activo === "seccion" || undefined} />
           ) : (
             <rect key={e} x={X(e) - 8} y={Y(0)} width={16} height={h * k} className="cq-falta" {...parte("seccion", prop)} />
           ),
@@ -397,7 +397,7 @@ function SeccionUnidireccional({ c, prop, breve }: { c: CroquisForjado; prop: Pi
         {forma && <Cota campo="seccion" titulo="canto" valor={h} a={Y(0)} b={Y(h)} linea={X(0) - 10} vertical lado={-1} prop={prop} />}
       </svg>
       <figcaption hidden={breve && !!v}>
-        {v ? `Vigueta ${v.id}: ${describirSeccion(v)}.` : "Falta la vigueta: elija su sección."} {v?.forma === "T" ? "El peso sale de ella y de la bovedilla (en «Peso propio»), o del pp escrito." : "El peso es el pp (con las bovedillas)."}
+        {v ? `Vigueta ${v.id}: ${describirSeccion(v)}.` : "Falta la vigueta: elija su sección."} {v?.forma === "T" ? "El peso sale de ella y de la bovedilla (en «Peso propio»), o del pp escrito." : "El peso es el pp del forjado, con todo lo que lleva."}
       </figcaption>
     </figure>
   );

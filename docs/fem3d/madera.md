@@ -231,11 +231,45 @@ En las referencias de comprobación (`congelado-ae.json`, `congelado-md.json`) s
 ### 8.7 Lo que no hace
 
 - Repartir solas las cargas por m² entre las barras: van por metro en cada correa o en cada par.
-- El viento de la cubierta (§9).
+- El viento de la cubierta (§10).
 - Las uniones, los rebajes y la compresión perpendicular en los apoyos.
 - Arrastrar con el ratón el extremo de una barra: se mueve la barra o se cambia en Propiedades.
 
-## 9. Lo que falta por saber
+## 9. MD4, el forjado encima de la viga y las viguetas articuladas (2026-12-23)
+
+De la prueba de uso con la casa de madera: el croquis enrasaba la viga con el forjado y el 3D la dibujaba debajo, y las viguetas salían continuas, con momentos negativos en los apoyos.
+
+### 9.1 La posición de la viga
+
+`Viga.posicion` gana `"bajo-forjado"`: las viguetas apoyan sobre la viga.
+
+- **Por defecto,** una viga de madera va así si todos los forjados que la tocan son de viguetas de madera y alguno apoya en ella. La que sólo tiene viguetas paralelas queda enrasada con ellas.
+- **`"descolgada"`** la enrasa: las viguetas llegan de lado y cuelgan de estribos.
+- **En el cálculo:** la cara superior de la viga baja el canto de las viguetas (en un forjado inclinado, medido en vertical). El pilar es rígido hasta la cara inferior de la viga: 0,32 + 0,20 m en la casa, no 0,32. La excentricidad entre el eje de la viga y el nudo no se modela.
+- **En incendio,** esas vigas arden por las cuatro caras: el fuego llega a la de arriba entre las viguetas. Enrasadas, por tres.
+- **«Eje de cálculo»** ya no sale en una viga de madera.
+
+### 9.2 Las viguetas
+
+Una vigueta de madera va **articulada en cada apoyo**, vano a vano. `continuas: true` en el forjado las hace continuas. Si a un lado del apoyo salen en voladizo, pasan de largo: si no, el voladizo sería un mecanismo.
+
+### 9.3 El dibujo
+
+En el sólido, la viga de madera va entera, las viguetas acaban en la cara de la que está enrasada, y un pilar que sigue por encima no se corta a la altura del forjado. Antes se cortaba y quedaban trozos en el aire.
+
+### 9.4 Lo que cambia
+
+En `congelado-md.json`, los aprovechamientos de los pilares y las vigas se mueven hasta 0,07 por la zona rígida, y cuatro vanos pasan de tres a cuatro caras al fuego (de 292 a 264 mm de canto a los 30 min). Ninguna pieza cambia de «cumple». En `r-distintas`, `P1-X1/1` pasa de protegida a necesitar más protección.
+
+### 9.5 Decisiones de Claude
+
+MD4-b, confirmada por el usuario el 2026-12-23; las otras dos, por confirmar.
+
+- **MD4-a:** el defecto de §9.1, y las vigas paralelas a las viguetas, enrasadas.
+- **MD4-b:** las cuatro caras al fuego. Entre el tablero y la viga queda abierto el canto de las viguetas. Con el hueco cerrado (zoquetes entre viguetas), tres, escrito en las caras al fuego de esa viga; un falso techo no quita una cara: va como revestimiento.
+- **MD4-c:** la excentricidad, sin modelar.
+
+## 10. Lo que falta por saber
 
 - **La 03 y la 05 no traen comprobaciones, y ninguna lleva viento.** Una con viento sería el contraste que más falta hace: en una cubierta ligera la succión suele mandar.
 - **El viento de una cubierta inclinada:** el programa sólo pone el de las fachadas. Los coeficientes de cubierta del anejo D del DB SE-AE no están. Hasta que estén, el viento de la cubierta hay que meterlo a mano, y hay que avisarlo.

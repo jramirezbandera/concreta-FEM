@@ -1,7 +1,8 @@
 /**
  * La sección de una viga en su ficha: a escala, con sus medidas y los forjados que le llegan a cada
  * lado, para ver de un vistazo cuánto cuelga o cuánto sube. Y los dos datos que se eligen sobre un
- * dibujo: hacia dónde sale su canto (descolgada o peraltada) y dónde va su eje en el cálculo.
+ * dibujo: hacia dónde sale su canto (descolgada o peraltada; en madera y acero, con el forjado encima o
+ * enrasado) y dónde va su eje en el cálculo. Unas viguetas se dibujan como viguetas, no como una losa.
  *
  * Lo dibujado sale de `croquisViga`, con la misma función que el compilador para su cara superior.
  */
@@ -27,10 +28,38 @@ const esPerfil = (s: Seccion) => s.forma === "I" || s.forma === "perfil";
 function textoPosicion(c: CroquisViga): string {
   const v = vueloCanto(c);
   if (!v) return "No le llega ningún forjado en su planta.";
+  if (c.bajo) return `${c.lados.some((l) => l?.viguetas) ? "Las viguetas apoyan" : "El forjado apoya"} encima de la viga.`;
+  if (c.lados.some((l) => l?.viguetas?.madera && !l.viguetas.paralelas)) return "Enrasada: las viguetas se cuelgan de sus costados, con estribos.";
   if (v.sube > 0 && v.cuelga > 0) return `Sube ${cm(v.sube)} cm sobre el forjado y cuelga ${cm(v.cuelga)} cm.`;
   if (v.sube > 0) return `Peraltada: sube ${cm(v.sube)} cm sobre el forjado.`;
   if (v.cuelga > 0) return `Descolgada: cuelga ${cm(v.cuelga)} cm bajo el forjado.`;
   return "Plana: queda dentro del canto del forjado.";
+}
+
+/** Lo que llega a un lado, en una frase: «C2, viguetas de 10 × 20 cm cada 60 (inclinado)». */
+const textoLado = (l: LadoCroquisViga) => `${l.id}, ${l.viguetas ? `viguetas de ${cm(l.viguetas.b)} × ${cm(l.canto)} cm cada ${cm(l.viguetas.intereje)}` : `canto ${cm(l.canto)} cm`}${l.inclinado ? " (inclinado)" : ""}`;
+
+/**
+ * Las viguetas de madera que llegan a un lado: a lo largo del dibujo si apoyan en la viga (hasta su eje si van
+ * encima; hasta su cara, con el estribo, si van enrasadas) y en sección si van paralelas a ella.
+ */
+function Viguetas({ l, lado, xCara, encima, Y, k }: { l: LadoCroquisViga; lado: 1 | -1; xCara: number; encima: boolean; Y: (z: number) => number; k: number }) {
+  const { b, intereje, paralelas } = l.viguetas!;
+  const [y0, y1] = [Y(l.desnivel), Y(l.desnivel - l.canto)];
+  if (paralelas) {
+    // La primera, a su intereje si cabe
+    const d = Math.min(intereje * k, CORTE - (b * k) / 2 - 2);
+    return <rect x={XC + lado * d - (b * k) / 2} y={y0} width={b * k} height={y1 - y0} className="cq-madera" />;
+  }
+  const [a, z] = lado < 0 ? [XC - CORTE, encima ? XC : xCara] : [encima ? XC : xCara, XC + CORTE];
+  return (
+    <g>
+      <rect x={a} y={y0} width={z - a} height={y1 - y0} className="cq-madera" />
+      <path d={[0.3, 0.55, 0.78].map((q) => `M${a + 3} ${y0 + q * (y1 - y0)}H${z - 3}`).join("")} className="cq-veta" />
+      {!encima && <path d={`M${xCara + lado * 14} ${y0 + (y1 - y0) * 0.45}V${y1 + 2}H${xCara + lado}V${y0 + 2}`} className="cq-estribo" />}
+      <Rotura x={XC + lado * CORTE} y0={y0} y1={y1} />
+    </g>
+  );
 }
 
 /** Un trozo del forjado que llega a la viga, hasta donde se corta. */
@@ -90,10 +119,14 @@ export function SeccionViga({ c }: { c: CroquisViga }) {
         <text x={6} y={Y(0) - 5} className="cq-guia-texto">
           {c.planta}
         </text>
-        {c.lados[0] && <Forjado l={c.lados[0]} x0={XC - CORTE} x1={xi} Y={Y} />}
-        {c.lados[1] && <Forjado l={c.lados[1]} x0={xd} x1={XC + CORTE} Y={Y} />}
+        {([0, 1] as const).map((i) => {
+          const l = c.lados[i];
+          if (!l) return null;
+          if (l.viguetas?.madera) return <Viguetas key={i} l={l} lado={i ? 1 : -1} xCara={i ? xd : xi} encima={c.bajo} Y={Y} k={k} />;
+          return <Forjado key={i} l={l} x0={i ? (c.bajo ? XC : xd) : XC - CORTE} x1={i ? XC + CORTE : c.bajo ? XC : xi} Y={Y} />;
+        })}
         <path d={ruta(forma.poligono) + (forma.hueco ? ruta(forma.hueco) : "")} fillRule="evenodd" className="cq-viga" />
-        {delLado && v && v.cuelga > 0 && <CotaV x={xCota} a={Y(delLado.desnivel - delLado.canto)} b={Y(c.cara - h)} texto={`cuelga ${cm(v.cuelga)}`} lado={lado} />}
+        {delLado && v && !c.bajo && v.cuelga > 0 && <CotaV x={xCota} a={Y(delLado.desnivel - delLado.canto)} b={Y(c.cara - h)} texto={`cuelga ${cm(v.cuelga)}`} lado={lado} />}
         {delLado && v && v.sube > 0 && <CotaV x={xCota} a={Y(c.cara)} b={Y(delLado.desnivel)} texto={`sube ${cm(v.sube)}`} lado={lado} />}
         {!redonda && (
           <g className="cq-cota">
@@ -112,23 +145,24 @@ export function SeccionViga({ c }: { c: CroquisViga }) {
       </svg>
       <figcaption>
         {textoPosicion(c)}
-        {lados.length > 0 && ` ${[...new Map(lados.map((l) => [l.id, `${l.id}, canto ${cm(l.canto)} cm${l.inclinado ? " (inclinado)" : ""}`])).values()].join("; ")}.`}
+        {lados.length > 0 && ` ${[...new Map(lados.map((l) => [l.id, textoLado(l)])).values()].join("; ")}.`}
       </figcaption>
     </figure>
   );
 }
 
 /** Una viga con un forjado a los dos lados: hacia dónde sale lo que le sobra de canto. */
-export function VigaMini({ peraltada, eje }: { peraltada: boolean; eje?: "forjado" | "centro" }) {
+export function VigaMini({ peraltada, eje, encima }: { peraltada: boolean; eje?: "forjado" | "centro"; /** El forjado, apoyado sobre ella. */ encima?: boolean }) {
   // El forjado, de 8 de canto y la viga, de 30: con la cara de arriba común o con la de abajo
   const y = peraltada ? 24 : 3;
-  const viga = peraltada ? 2 : 3;
-  const yEje = eje === "centro" ? viga + 15 : y;
+  const viga = encima ? 11 : peraltada ? 2 : 3;
+  const alto = encima ? 22 : 30;
+  const yEje = eje === "centro" ? viga + alto / 2 : y;
   return (
     <svg className="viga-mini" viewBox="0 0 64 35" width={64} height={35} aria-hidden="true">
       <rect x={2} y={y} width={60} height={8} className="vm-forjado" />
       <path d={`M2 ${y}h60M2 ${y + 8}h60`} className="vm-linea" />
-      <rect x={24} y={viga} width={16} height={30} className="vm-viga" />
+      <rect x={24} y={viga} width={16} height={alto} className="vm-viga" />
       {eje && (
         <g className="vm-eje">
           <path d={`M12 ${yEje}h40`} />
@@ -162,8 +196,33 @@ interface PropsDato {
   error?: string;
 }
 
+/** En madera y en acero: el forjado apoya encima de la viga o va enrasado con ella. */
+function PosicionBajo({ c, escribir, error }: PropsDato) {
+  const viguetas = c.lados.some((l) => l?.viguetas);
+  return (
+    <div className="v5-vinculo">
+      <Grupo rol="radiogroup" etiqueta="Posición" className="v5-simbolos">
+        {([true, false] as const).map((b) => (
+          <button key={String(b)} type="button" role="radio" aria-checked={c.bajo === b} data-clave={c.bajo === b ? "posicion" : undefined} onClick={() => b !== c.bajo && escribir("posicion", b ? "bajo-forjado" : c.madera ? "descolgada" : "")}>
+            <VigaMini peraltada={false} encima={b} />
+            {b ? "Forjado encima" : "Enrasada"}
+          </button>
+        ))}
+      </Grupo>
+      {error && <p className="error">{error}</p>}
+      <p className="v5-ayuda">
+        {!c.lados.some((l) => l) ? "No le llega ningún forjado: da lo mismo una que otra." : c.bajo ? `${viguetas ? "Las viguetas apoyan" : "El forjado apoya"} sobre la viga, que baja su canto.` : `La cara de arriba de la viga, a la altura de la del forjado${viguetas ? "; las viguetas que llegan a ella se cuelgan de sus costados con estribos" : ""}.`}
+      </p>
+    </div>
+  );
+}
+
 /** La posición de la viga (la celda `posicion`; la descolgada, vacía). */
-export function PosicionViga({ c, escribir, error }: PropsDato) {
+export function PosicionViga(p: PropsDato) {
+  return p.c.admiteBajo ? <PosicionBajo {...p} /> : <PosicionHormigon {...p} />;
+}
+
+function PosicionHormigon({ c, escribir, error }: PropsDato) {
   const v = vueloCanto(c);
   return (
     <div className="v5-vinculo">

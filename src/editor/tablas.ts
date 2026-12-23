@@ -111,7 +111,7 @@ export interface DefTabla {
   /** ¿La columna aplica a la fila? Lo que no aplica va vacío y la hoja lo apaga (Forjados: según su tipo). Sin ella, todas. */
   aplica?(clave: string, f: Fila): boolean;
   /** ¿Sobra la columna en la ficha con este modelo si está vacía? (La «medida» de una carga, sin losas inclinadas.) */
-  sobra?(clave: string, ctx: Contexto): boolean;
+  sobra?(clave: string, ctx: Contexto, f?: Fila): boolean;
   /**
    * ¿La columna es obligatoria en la fila aunque la tabla la deje vacía? Lo que la tabla exige ya se
    * sabe leyéndola (`ficha.ts`); esto es lo que exige después el compilador (el pp de un reticular
@@ -576,6 +576,12 @@ const pilares: DefTabla = {
   plantas: (o, ctx) => rango(ctx.modelo, o.desde, o.hasta),
 };
 
+/** De qué es la sección de una fila. */
+const materialSeccion = (ctx: Contexto, seccion: string | undefined) => {
+  const s = ctx.modelo.secciones.find((x) => x.id === (seccion ?? "").trim());
+  return ctx.modelo.materiales.find((x) => x.id === s?.material)?.tipo;
+};
+
 // ─── Vigas ──────────────────────────────────────────────────────────────────────────────────────
 
 const vigas: DefTabla = {
@@ -592,10 +598,12 @@ const vigas: DefTabla = {
     {
       clave: "posicion",
       titulo: "posición",
-      ayuda: "hacia dónde sale el canto que no cabe en el forjado: descolgada (por defecto), por debajo; peraltada, por encima. Una viga con el canto del forjado o menos queda dentro de él, y da lo mismo",
+      ayuda: "hacia dónde sale el canto que no cabe en el forjado: descolgada (por defecto), por debajo; peraltada, por encima. Una viga con el canto del forjado o menos queda dentro de él, y da lo mismo. bajo-forjado: el forjado apoya encima (madera y acero). Vacío, una viga de madera sobre la que apoyan viguetas de madera va bajo ellas; con descolgada, enrasada",
       opciones: () => [
-        { valor: "", texto: "(descolgada)" },
-        { valor: "peraltada", texto: "peraltada" },
+        { valor: "", texto: "(por defecto)" },
+        { valor: "descolgada", texto: "descolgada · enrasada por arriba con el forjado" },
+        { valor: "peraltada", texto: "peraltada · enrasada por abajo (hormigón)" },
+        { valor: "bajo-forjado", texto: "bajo-forjado · el forjado apoya encima (madera, acero)" },
       ],
     },
     {
@@ -637,12 +645,14 @@ const vigas: DefTabla = {
       planta: L.texto("planta", { obligatorio: true }),
       puntos: L.puntos("puntos", { obligatorio: true, min: 2 }),
       seccion: L.texto("seccion", { obligatorio: true }),
-      posicion: L.opcion("posicion", ["descolgada", "peraltada"] as const),
+      posicion: L.opcion("posicion", ["descolgada", "peraltada", "bajo-forjado"] as const),
       insercion: L.opcion("insercion", ["plano", "superior"] as const),
       nivel: L.opcion("nivel", ["planta", "rampa"] as const),
       liberaciones: li || lf ? limpio({ inicio: li, fin: lf }) : undefined,
     });
   },
+  // El eje en el centro de la viga es para que trabaje con la losa como una T: en una de madera no tiene sentido
+  sobra: (clave, ctx, f) => clave === "insercion" && !!f && materialSeccion(ctx, f.seccion) === "madera",
   plantas: (o) => [o.planta as string],
 };
 
@@ -790,7 +800,7 @@ const PROPIAS: Readonly<Record<TipoForjado, readonly string[]>> = {
   maciza: ["espesor", "material", "plano"],
   cimentacion: ["espesor", "material", "balasto", "horizontal", "tension"],
   reticular: ["espesor", "material", "plano", "intereje", ...DEL_RETICULAR, "relleno"],
-  unidireccional: ["plano", "intereje", "seccion", "bovedilla", "relleno"],
+  unidireccional: ["plano", "intereje", "seccion", "continuas", "bovedilla", "relleno"],
 };
 
 /**
@@ -1033,6 +1043,7 @@ const forjados: DefTabla = {
       defecto: () => "los calculados",
     },
     { clave: "seccion", titulo: "vigueta", ayuda: "unidireccional: sección de una vigueta (la T bruta u otra). Con una T, el peso propio sale de ella y de la bovedilla", opciones: secciones_("ninguna: losa"), referencia: "secciones" },
+    { clave: "continuas", titulo: "continuas", nombre: "Viguetas continuas", ayuda: "sólo con viguetas de madera: «sí», cada vigueta pasa de un vano al siguiente y tiene momento negativo en el apoyo. Vacío, articulada en todos sus apoyos, vano a vano", opciones: fijas(["sí"], "no: articuladas en cada apoyo") },
     { clave: "bovedilla", titulo: "bovedilla", ayuda: "unidireccional: de qué es la bovedilla, para el peso propio. De hormigón (por defecto), cerámica o de poliestireno", opciones: opcionesBovedilla },
     {
       clave: "relleno",
@@ -1076,6 +1087,7 @@ const forjados: DefTabla = {
         horizontal: "",
         tension: "",
         seccion: p.seccion,
+        continuas: p.continuas ? "sí" : "",
         bovedilla: s(p.bovedilla),
         relleno: textoRelleno(p.relleno),
         procedencia: textoProcedenciaFila(p.pp !== undefined ? p.ppProcedencia : p.relleno?.procedencia),
@@ -1108,6 +1120,7 @@ const forjados: DefTabla = {
       horizontal: textoHorizontal(l.cimentacion?.horizontal),
       tension: n(l.cimentacion?.tensionAdmisible),
       seccion: "",
+      continuas: "",
       bovedilla: "",
       relleno: textoRelleno(r?.relleno),
       procedencia: textoProcedenciaFila(l.pp !== undefined ? l.ppProcedencia : r?.relleno?.procedencia),
@@ -1143,6 +1156,7 @@ const forjados: DefTabla = {
         seccion: L.texto("seccion", { obligatorio: true }),
         pp: L.numero("pp", { min: 0 }),
         ppProcedencia,
+        continuas: L.opcion("continuas", ["sí"] as const) ? true : undefined,
         bovedilla: L.opcion("bovedilla", BOVEDILLAS),
         relleno,
       });
@@ -1152,7 +1166,7 @@ const forjados: DefTabla = {
       L.errores.push({ columna: "tipo", mensaje: `«${f.tipo}» no es un tipo de forjado: ${TIPOS_FORJADO.join(", ")}` });
       return { ok: false, errores: L.errores };
     }
-    L.vacias(["seccion", "bovedilla"], `a una losa ${tipo}`);
+    L.vacias(["seccion", "bovedilla", "continuas"], `a una losa ${tipo}`);
     let reticular: Losa["reticular"];
     let cimentacion: Losa["cimentacion"];
     if (tipo === "maciza" || tipo === "cimentacion") L.vacias(["intereje", ...DEL_RETICULAR, "relleno"], tipo === "maciza" ? "a una losa maciza" : "a una losa de cimentación");
@@ -1192,6 +1206,8 @@ const forjados: DefTabla = {
     const propias = PROPIAS[tipoFila(f) as TipoForjado];
     return !propias || !DE_ALGUNO.has(clave) || propias.includes(clave);
   },
+  // Unas viguetas de madera no llevan bovedillas; las de hormigón son siempre continuas
+  sobra: (clave, ctx, f) => !!f && tipoFila(f) === "unidireccional" && (clave === "continuas" ? materialSeccion(ctx, f.seccion) !== "madera" : (clave === "bovedilla" || clave === "relleno") && materialSeccion(ctx, f.seccion) === "madera"),
   obligatoria: (clave, f, ctx) => clave === "pp" && ppObligatorio(f, ctx),
   conValor(f, clave, valor) {
     const r: Record<string, string> = { ...f, [clave]: valor };

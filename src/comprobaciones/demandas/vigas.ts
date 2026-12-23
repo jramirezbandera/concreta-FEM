@@ -23,6 +23,7 @@ import type { Consultas, ExtremoDiagrama, Respuesta, VanoPieza } from "../../com
 import { forjadosALosLados } from "../../compilador/desniveles.ts";
 import type { Material, ModeloFisico, Seccion, Viga } from "../../compilador/fisico.ts";
 import { fuerzaCuelgue, N_SUSPENSION } from "../../compilador/suspension.ts";
+import { origenSeccion, type OrigenSeccion } from "../otraSeccion.ts";
 import { formaSeccion } from "../../secciones/forma.ts";
 import type { Situacion } from "../../combinaciones/generador.ts";
 import type { Diagnostico } from "../../motor/diagnosticos.ts";
@@ -299,8 +300,10 @@ export function flechaDeVano(q: Consultas, id: string, va: Pick<VanoPieza, "desd
       if (!(b > a)) continue;
       for (const x of [a, b, ...t.D.estaciones().filter((y) => y > a && y < b)]) for (const lado of [-1, 1] as const) momento = Math.max(momento, Math.abs(t.D.esfuerzoEn(4, x, lado)));
     }
-    return { comb, relativa: rel, momento };
+    return { comb, relativa: escala === 1 ? rel : rel.map((x) => x * escala), momento };
   };
+  // (con otra sección a prueba, por el cociente de E·Iy)
+  const escala = origenSeccion(q)?.flecha ?? 1;
   const cuasipermanente = cp.factores.map((f, kc) => relativa(f, cp.nombres[kc]!));
   const caracteristica = car.factores.map((f, kc) => relativa(f, car.nombres[kc]!));
   // El peso propio solo: el caso que lo lleva, si no tiene además cargas del usuario
@@ -310,7 +313,21 @@ export function flechaDeVano(q: Consultas, id: string, va: Pick<VanoPieza, "desd
   return { flecha: { luz: voladizo ? 2 * L : L, voladizo, s, cuasipermanente, caracteristica, pesoPropio, ...(permanente ? { permanente } : {}) } };
 }
 
+/** Las demandas de una viga con otra sección a prueba: las del cálculo, con esa sección y la flecha a su escala. */
+function demandasConOtra(q: Consultas, o: OrigenSeccion, id: string, situaciones: readonly Situacion[]): Respuesta<DemandasViga> {
+  const r = demandasViga(o.q, id, situaciones);
+  if (!r.valido) return r;
+  const viga = q.fisico.vigas!.find((v) => v.id === id)!;
+  const seccion = q.fisico.secciones.find((x) => x.id === viga.seccion)!;
+  const material = q.fisico.materiales.find((m) => m.id === seccion.material)!;
+  const una = (c: FlechaCombinacion): FlechaCombinacion => ({ ...c, relativa: c.relativa.map((x) => x * o.flecha) });
+  const vanos = r.valor.vanos.map((v) => (v.flecha ? { ...v, flecha: { ...v.flecha, cuasipermanente: v.flecha.cuasipermanente.map(una), caracteristica: v.flecha.caracteristica.map(una), pesoPropio: v.flecha.pesoPropio && una(v.flecha.pesoPropio), ...(v.flecha.permanente ? { permanente: una(v.flecha.permanente) } : {}) } } : v));
+  return { ...r, valor: { ...r.valor, seccion, material, vanos } };
+}
+
 function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Situacion[], rango?: readonly [number, number]): Respuesta<DemandasViga> {
+  const o = rango ? undefined : origenSeccion(q);
+  if (o) return demandasConOtra(q, o, id, situaciones);
   const viga = q.fisico.vigas?.find((v) => v.id === id);
   if (!viga) return error("consulta/no-existe", `La viga «${id}» no existe en el modelo.`, [id]);
   const v = q.viga(id);

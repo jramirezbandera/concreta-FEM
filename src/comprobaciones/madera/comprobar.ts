@@ -30,6 +30,7 @@ import type { ComprobacionTramo, Extremo, FilaPilar, Pendiente } from "../compro
 import { fundirTrozos, notasTramo } from "../comprobar/pilares.ts";
 import type { ComprobacionVano, FilaViga, PendienteViga } from "../comprobar/vigas.ts";
 import { SITUACIONES_ELU, type Demanda, type DemandasTramo } from "../demandas/pilares.ts";
+import { vigasBajoForjado } from "../../compilador/desniveles.ts";
 import { forjadoResistente, forjadoSobre } from "../demandas/vigasAcero.ts";
 import { FRACCIONES_ZONAS, ZONAS, type DemandasVano, type DemandasViga, type FlechaVano, type ZonaViga } from "../demandas/vigas.ts";
 import { CARAS, type CaraPieza, type TipoIncendio } from "../incendio/datos.ts";
@@ -319,7 +320,8 @@ export function incendioVanoMadera(q: Consultas, d: DemandasViga, v: DemandasVan
   const L = v.hasta - v.desde;
   const datos = ctx?.piezas?.[d.viga];
   const su = sujecionVano(q, d.viga, v, datos);
-  const caras: readonly CaraPieza[] = inc.piezas?.[d.viga]?.caras ?? (su.forjado ? CARAS.filter((c) => c !== "superior") : CARAS);
+  // Con las viguetas de madera apoyadas encima, el fuego llega también a la cara de arriba, entre ellas
+  const caras: readonly CaraPieza[] = inc.piezas?.[d.viga]?.caras ?? (su.forjado && !(vigasBajoForjado(q.fisico).has(d.viga) && !su.forjadoResistente) ? CARAS.filter((c) => c !== "superior") : CARAS);
   return incendioMadera(p, e, caras, proteccionDe(inc, d.viga, "vigas"), longitudes(L, datos, su.forjadoResistente ? 0 : L, L), demandas);
 }
 

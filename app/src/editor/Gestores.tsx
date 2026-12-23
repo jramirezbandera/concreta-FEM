@@ -595,7 +595,7 @@ function OpcionesMaterial({ m }: { m: ModeloFisico }) {
  * La sección dibujada a escala, con sus ejes locales: y horizontal, z (el canto h) vertical. Las
  * cotas, en cm (en mm en un perfil).
  */
-function DibujoSeccion({ datos, mini = false }: { datos: DatosSeccion | null; mini?: boolean }) {
+export function DibujoSeccion({ datos, mini = false }: { datos: DatosSeccion | null; mini?: boolean }) {
   const forma = (() => {
     if (!datos) return null;
     switch (datos.forma) {

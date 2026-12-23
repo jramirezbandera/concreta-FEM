@@ -140,7 +140,7 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
    * bajo que el plano, y la base del tramo de encima arranca por debajo del nudo). Sin desniveles, el
    * cálculo de antes, con los mismos bits.
    */
-  const conDesnivel = ctx.losas.some((l) => (l.losa.desnivel ?? 0) !== 0) || ctx.panos.some((p) => (p.pano.desnivel ?? 0) !== 0) || ctx.vigas.some((v) => v.posicion === "peraltada");
+  const conDesnivel = ctx.losas.some((l) => (l.losa.desnivel ?? 0) !== 0) || ctx.panos.some((p) => (p.pano.desnivel ?? 0) !== 0) || ctx.vigas.some((v) => v.posicion === "peraltada") || ctx.vigasBajo.size > 0;
   const ocupaHuella = new Map(losas.huellas.map((h) => [h.maestro, [h.bajo, h.encima]] as const));
   /**
    * La cara superior de una viga peraltada sobre el plano de los nudos: su desnivel con el plano en la
@@ -150,9 +150,12 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
     const dv = ctx.desnivelViga.get(v) ?? 0;
     return superior ? dv : (cantoViga(v) + dv) / 2;
   };
+  const dvBajo = (v: string): number => (ctx.desnivelViga.get(v) ?? 0) * (superior ? 1 : 0.5);
   const ocupaViga = (v: string): [number, number] => {
     const h = cantoViga(v);
     if (ctx.vigaDe.get(v)!.posicion === "peraltada") return [h - arribaPeraltada(v), arribaPeraltada(v)];
+    // Bajo el forjado: su cara superior, el canto del forjado por debajo del plano (la mitad, con el plano medio)
+    if (ctx.vigasBajo.has(v)) return [h - dvBajo(v), dvBajo(v)];
     const arriba = (ctx.desnivelViga.get(v) ?? 0) + (!superior && ctx.vigaDe.get(v)!.insercion !== "superior" ? h / 2 : 0);
     return [h - arriba, arriba];
   };
@@ -415,7 +418,7 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
     const sc = ctx.secciones.get(v.seccion)!;
     const z = ctx.cotas[ctx.planta.get(v.planta)!]!;
     // Lo que el eje baja del plano: con "superior", al centro de la viga (el de una peraltada puede quedar por encima)
-    const e = v.insercion === "superior" ? sc.canto / 2 - (v.posicion === "peraltada" ? arribaPeraltada(v.id) : 0) : 0;
+    const e = v.insercion === "superior" ? sc.canto / 2 - (v.posicion === "peraltada" ? arribaPeraltada(v.id) : ctx.vigasBajo.has(v.id) ? dvBajo(v.id) : 0) : 0;
     const lista: Recta[] = [];
     const idxBarras: number[] = [];
     for (const tv of tramos) {
@@ -509,11 +512,33 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
   }
 
   // Viguetas (C4): una recta por vigueta, con σ desde su primer extremo (σ − a en el marco del paño)
-  // MD-i: las viguetas de madera apoyan en sus extremos, no se empotran. Donde se siguen dos de la misma recta
-  // (dos paños contiguos) son continuas, como las demás, y con un solo apoyo (un voladizo) lo conservan
-  const enNudo = new Map<number, number>();
-  for (const v of panos?.viguetas ?? []) for (const x of v.cadena) enNudo.set(x.nudo, (enNudo.get(x.nudo) ?? 0) + 1);
-  for (const v of panos?.viguetas ?? []) {
+  // MD-i: las viguetas de madera van articuladas en todos sus apoyos, vano a vano. Pasan sobre uno si el paño
+  // lo dice (`continuas`; en dos paños seguidos, los dos) o si a uno de sus lados salen en voladizo: ese
+  // momento sólo lo puede coger el vano de detrás o, sin él, la pieza que las sujeta
+  type Lado = { v: number; q: number; vuela: boolean; continua: boolean };
+  const enNudo = new Map<number, Lado[]>();
+  (panos?.viguetas ?? []).forEach((v, iv) => {
+    const pc = ctx.panos[v.pano]!;
+    for (let q = 0; q + 1 < v.cadena.length; q++)
+      for (const e of [0, 1] as const) {
+        const [x, otro] = [v.cadena[q + e]!, v.cadena[q + 1 - e]!];
+        const l: Lado = { v: iv, q, vuela: otro.apoyo === "libre", continua: pc.seccion.material !== "madera" || !!pc.pano.continuas };
+        const ls = enNudo.get(x.nudo);
+        if (ls) ls.push(l);
+        else enNudo.set(x.nudo, [l]);
+      }
+  });
+  const articulada = (iv: number, q: number, nudo: number): boolean => {
+    const v = panos!.viguetas[iv]!;
+    const yo = enNudo.get(nudo)!.find((l) => l.v === iv && l.q === q)!;
+    if (yo.vuela) return false;
+    return !enNudo.get(nudo)!.some((l) => {
+      if (l === yo) return false;
+      const o = panos!.viguetas[l.v]!;
+      return o.d === v.d && Math.abs(o.eta - v.eta) <= 1e-9 && (l.vuela || (yo.continua && l.continua));
+    });
+  };
+  for (const [iv, v] of (panos?.viguetas ?? []).entries()) {
     const pc = ctx.panos[v.pano]!;
     const z = ctx.cotas[v.k]!;
     const A: [number, number] = [v.a * v.d[0] + v.eta * v.n[0], v.a * v.d[1] + v.eta * v.n[1]];
@@ -541,8 +566,8 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
         continue;
       }
       n++;
-      const suelta = pc.seccion.material === "madera" && cad.filter((x) => x.apoyo !== "libre").length > 1;
-      const [ai, aj] = [suelta && q === 0 && na.apoyo !== "libre" && enNudo.get(na.nudo) === 1, suelta && q + 2 === cad.length && nb.apoyo !== "libre" && enNudo.get(nb.nudo) === 1];
+      const deMadera = pc.seccion.material === "madera";
+      const [ai, aj] = [deMadera && na.apoyo !== "libre" && articulada(iv, q, na.nudo), deMadera && nb.apoyo !== "libre" && articulada(iv, q, nb.nudo)];
       // C4-c (E2-3): sin torsión entre dos apoyos; un voladizo la conserva
       const sinT = na.apoyo !== "libre" && nb.apoyo !== "libre";
       const libI: Seis<boolean> | null = sinT || ai ? [false, false, false, sinT, ai, ai] : null;

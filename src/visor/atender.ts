@@ -4,6 +4,7 @@
  *
  * Puro: el núcleo WASM ya iniciado por quien lo crea.
  */
+import { pasosProbar } from "./probarSeccion.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { DatosArmado as DatosArmadoObra } from "../comprobaciones/armado.ts";
 import { agotar } from "../comprobaciones/pasos.ts";
@@ -113,6 +114,8 @@ export class Atendedor {
         return this.armar(s, p);
       case "revision-armado":
         return this.revisionArmado(s, p);
+      case "probar-secciones":
+        return this.probar(s, p);
       default:
         return null;
     }
@@ -183,6 +186,20 @@ export class Atendedor {
       yield r.value;
       if (this.obsoleta(s, q)) return OBSOLETA;
       if (p.datos !== undefined) s.datosArmado = p.datos;
+      ponerObraZapatas(s, p.obraZapatas);
+    }
+  }
+
+  /** §8.59: otras secciones en una pieza, por pasos. */
+  private *probar(s: Sesion, p: Extract<Pedido, { tipo: "probar-secciones" }>): Generator<ProgresoTarea, Contestacion> {
+    ponerObraZapatas(s, p.obraZapatas);
+    const q = s.q;
+    const g = pasosProbar(s, p);
+    for (;;) {
+      const r = g.next();
+      if (r.done) return de(r.value);
+      yield { ...r.value, tipo: p.de };
+      if (this.obsoleta(s, q)) return OBSOLETA;
       ponerObraZapatas(s, p.obraZapatas);
     }
   }
@@ -335,7 +352,7 @@ export class Atendedor {
         if (p.datos !== undefined) s.datosArmado = p.datos;
         return de(datosPortico(s, p.viga));
       case "esfuerzos-portico":
-        return de(esfuerzosPortico(s, p.viga));
+        return de(esfuerzosPortico(s, p.viga, p.combinaciones));
       case "esfuerzos-pilar":
         return de(esfuerzosTramoPilar(s, p.pilar, p.planta));
       case "comprobaciones":
@@ -343,6 +360,7 @@ export class Atendedor {
       case "punzonamiento-3d":
       case "comprobacion-solido":
       case "armar":
+      case "probar-secciones":
       case "revision-armado":
         // (son tareas: no llegan aquí)
         return sin("No hay resultados de esta huella.");

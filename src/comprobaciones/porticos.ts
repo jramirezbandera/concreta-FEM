@@ -10,6 +10,7 @@
  */
 import type { ApoyoPieza, Consultas } from "../compilador/consultas.ts";
 import type { Vec2 } from "../compilador/fisico.ts";
+import { formaSeccion } from "../secciones/forma.ts";
 import { DATOS_ARMADO, DIAMETROS, type DatosArmado } from "./armado.ts";
 import { COT_THETA_CORTANTE } from "./concreta/data/factors.ts";
 import { getFyd } from "./concreta/data/materials.ts";
@@ -30,6 +31,8 @@ export interface ApoyoPortico {
   /** Su eje y sus caras a lo largo del pórtico, m. */
   eje: number;
   caras: [number, number];
+  /** De qué es un pilar o una viga que no es de hormigón. */
+  material?: "acero" | "madera" | "general";
 }
 
 export interface VanoPortico {
@@ -48,6 +51,11 @@ export interface VanoPortico {
   seccion: string;
   /** Si es de hormigón y rectangular (lo que se arma): b y h, mm, y fck, MPa. */
   geometria?: { b: number; h: number; fck: number };
+  /** El canto de su sección, mm (de cualquier material), y de qué es si no es de hormigón. */
+  canto?: number;
+  material?: "acero" | "madera" | "general";
+  /** El grueso de las alas de un perfil en I o en U, mm: se ven de lado. */
+  alas?: number;
 }
 
 export interface Portico {
@@ -83,6 +91,15 @@ const unitario = (a: Vec2): Vec2 => {
   return n > 0 ? [a[0] / n, a[1] / n] : [1, 0];
 };
 
+/** De qué es el pilar (en el tramo que llega desde abajo) o la viga en que se apoya, si no es de hormigón. */
+function materialApoyo(f: Consultas["fisico"], a: ApoyoPieza, planta: string): ApoyoPortico["material"] {
+  const p = a.tipo === "pilar" ? f.pilares?.find((x) => x.id === a.objeto) : undefined;
+  const id = p ? (p.tramos?.find((t) => t.planta === planta)?.seccion ?? p.seccion) : a.tipo === "viga" ? f.vigas?.find((x) => x.id === a.objeto)?.seccion : undefined;
+  const s = f.secciones.find((x) => x.id === id);
+  const t = f.materiales.find((x) => x.id === s?.material)?.tipo;
+  return t === "hormigon" ? undefined : t;
+}
+
 const CACHE = new WeakMap<Consultas, Portico[]>();
 
 /** Todos los pórticos del modelo: cada viga está en uno y sólo en uno. En el orden de la primera viga de cada uno. */
@@ -101,7 +118,10 @@ export function porticosDe(q: Consultas): Portico[] {
     const s = f.secciones.find((x) => x.id === v.seccion);
     const m = s && f.materiales.find((x) => x.id === s.material);
     const geometria = s && m && m.tipo === "hormigon" && s.forma === "rectangular" ? { b: 1000 * s.b, h: 1000 * s.h, fck: m.fck } : undefined;
-    return [{ v, pts, acumulado, L: acumulado[acumulado.length - 1]!, apoyos: r.valor.apoyos, vanos: r.valor.vanos, geometria }];
+    const h = s ? formaSeccion(s)?.h : undefined;
+    const tipoM = m && m.tipo !== "hormigon" ? m.tipo : undefined;
+    const material = { ...(h ? { canto: 1000 * h } : {}), ...(tipoM ? { material: tipoM } : {}), ...(s && (s.forma === "I" || (s.forma === "perfil" && (s.serie === "UPN" || s.serie === "2UPN"))) ? { alas: s.perfil.tf } : {}) };
+    return [{ v, pts, acumulado, material, L: acumulado[acumulado.length - 1]!, apoyos: r.valor.apoyos, vanos: r.valor.vanos, geometria }];
   });
 
   // ─── Qué extremo sigue a cuál ────────────────────────────────────────────────────────────────
@@ -199,7 +219,8 @@ export function porticosDe(q: Consultas): Portico[] {
           ultimo.caras = [Math.min(ultimo.caras[0], caras[0]), Math.max(ultimo.caras[1], caras[1])];
           indice.set(a, apoyos.length - 1);
         } else {
-          apoyos.push({ objeto: a.objeto, tipo: a.tipo, eje, caras });
+          const mat = materialApoyo(f, a, d.v.planta);
+          apoyos.push({ objeto: a.objeto, tipo: a.tipo, eje, caras, ...(mat ? { material: mat } : {}) });
           indice.set(a, apoyos.length - 1);
         }
       }
@@ -207,7 +228,7 @@ export function porticosDe(q: Consultas): Portico[] {
       const suyos = d.vanos.map((va, vano): VanoPortico => {
         const [a, b] = inv ? [X(va.hasta), X(va.desde)] : [X(va.desde), X(va.hasta)];
         const [ai, af] = inv ? [va.apoyoFin, va.apoyoInicio] : [va.apoyoInicio, va.apoyoFin];
-        return { clave: `${d.v.id}/${vano}`, viga: d.v.id, vano, invertida: inv, desde: a, hasta: b, apoyos: [de(ai), de(af)], seccion: d.v.seccion, ...(d.geometria ? { geometria: d.geometria } : {}) };
+        return { clave: `${d.v.id}/${vano}`, viga: d.v.id, vano, invertida: inv, desde: a, hasta: b, apoyos: [de(ai), de(af)], seccion: d.v.seccion, ...(d.geometria ? { geometria: d.geometria } : {}), ...d.material };
       });
       vanos.push(...(inv ? suyos.reverse() : suyos));
       x0 += d.L;

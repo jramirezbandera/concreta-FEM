@@ -18,6 +18,7 @@
  *  - si el tramo lleva cargas a lo largo (o un nudo en medio), también sus estaciones interiores: el
  *    mayor axil o momento puede estar entre esas tres secciones (auditoría 5, F22).
  */
+import { origenSeccion } from "../otraSeccion.ts";
 import { conjuntoCombinaciones } from "../../agente/combinaciones.ts";
 import { ternasPesimas } from "../../agente/consultas.ts";
 import type { Consultas, Respuesta } from "../../compilador/consultas.ts";
@@ -139,6 +140,19 @@ export function demandasPilarIncendio(q: Consultas, id: string): Respuesta<Deman
 }
 
 function calcularDemandasPilar(q: Consultas, id: string, situaciones: readonly Situacion[], incendio = false): Respuesta<DemandasPilar> {
+  const o = origenSeccion(q);
+  if (o) {
+    // Con otra sección a prueba: las del cálculo, con la que lleva cada tramo
+    const r = incendio ? demandasPilarIncendio(o.q, id) : demandasPilar(o.q, id, situaciones);
+    const p = q.fisico.pilares?.find((x) => x.id === id);
+    if (!r.valido || !p) return r;
+    const con = (t: DemandasTramo): DemandasTramo => {
+      const sid = p.tramos?.find((x) => x.planta === t.planta)?.seccion ?? p.seccion;
+      const seccion = q.fisico.secciones.find((x) => x.id === sid)!;
+      return { ...t, seccion, material: q.fisico.materiales.find((m) => m.id === seccion.material)!, ...(t.trozos ? { trozos: t.trozos.map(con) } : {}) };
+    };
+    return { ...r, valor: { ...r.valor, tramos: r.valor.tramos.map(con) } };
+  }
   const tr = q.pilar(id);
   if (!tr.valido) return tr;
   const cj = conjuntoCombinaciones(q, { tipo: "situaciones", situaciones: [...situaciones], ...(incendio ? { incendio: true } : {}) });

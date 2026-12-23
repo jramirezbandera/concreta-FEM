@@ -1117,7 +1117,7 @@ function hipotesis(ctx: Contexto, op: OpcionesResueltas, piezas: Piezas, losas: 
   // Fase DN: los forjados con desnivel
   const conDesnivel = [...ctx.losas.map((l) => [l.losa.id, l.losa.desnivel ?? 0] as const), ...ctx.panos.map((p) => [p.pano.id, p.pano.desnivel ?? 0] as const)].filter(([, d]) => d !== 0);
   if (conDesnivel.length) {
-    const vigas = [...ctx.desnivelViga].filter(([id, d]) => d !== 0 && ctx.vigaDe.get(id)?.posicion !== "peraltada");
+    const vigas = [...ctx.desnivelViga].filter(([id, d]) => d !== 0 && ctx.vigaDe.get(id)?.posicion !== "peraltada" && !ctx.vigasBajo.has(id));
     h.push(
       `Forjados con desnivel (DN): ${conDesnivel.map(([id, d]) => `${id} ${d > 0 ? "+" : "−"}${coma(Math.abs(d))} m`).join(", ")}. Sus nudos van en el plano de su planta, como los demás (DN-a: la excentricidad no se modela); el desnivel cuenta en lo que ocupa el nudo de cada pilar (la cabeza del tramo de debajo, rígida hasta la cara inferior más baja de lo que le llega; la base del de encima, desde la cara superior más alta) y en el peso de las vigas bajo el forjado.${
         vigas.length ? ` Las vigas toman el desnivel del forjado más alto que tocan (DN-e): ${vigas.map(([id, d]) => `${id} ${d > 0 ? "+" : "−"}${coma(Math.abs(d))} m`).join(", ")}.` : ""
@@ -1128,6 +1128,10 @@ function hipotesis(ctx: Contexto, op: OpcionesResueltas, piezas: Piezas, losas: 
   if (peraltadas.length)
     h.push(
       `Vigas peraltadas (la cara inferior, en la del forjado, y el resto del canto por encima): ${peraltadas.map((v) => `${v.id}, ${coma(Number(ctx.desnivelViga.get(v.id)!.toFixed(3)))} m sobre la cota`).join("; ")}. Se calculan con toda su sección y el eje en el plano del forjado, como una descolgada; cambia lo que ocupan en el nudo de cada pilar: el tramo de debajo queda libre hasta el forjado y el de encima arranca sobre la viga. El forjado cuelga de ellas: los cercos que suben su carga hasta la cara superior, además de los del cortante (CE Anejo 19 §6.2.1(9)), se miran al comprobar la viga.`,
+    );
+  if (ctx.vigasBajo.size)
+    h.push(
+      `Vigas con el forjado apoyado encima (su cara superior, en la inferior del forjado): ${[...ctx.vigasBajo].map((id) => `${id}, ${coma(Number((-ctx.desnivelViga.get(id)!).toFixed(3)))} m bajo la cota`).join("; ")}. Se calculan con toda su sección y el eje en el plano del forjado, sin contar esa excentricidad; cambia lo que ocupan en el nudo de cada pilar, que queda libre hasta la viga. Las de madera van así por defecto donde les apoyan viguetas de madera; las paralelas a ellas, enrasadas.`,
     );
   // PF: los pilares cuyo eje cambia entre tramos
   const excentricos = ctx.pilares.filter((p) => {
@@ -1291,7 +1295,7 @@ function hipotesis(ctx: Contexto, op: OpcionesResueltas, piezas: Piezas, losas: 
       .map((p, i) => `${p.pano.id}: ${panos.porPano[i]!.length} viguetas de ${p.pano.seccion} cada ${coma(p.pano.intereje)} m a ${coma(Number((((Math.atan2(panos.marcos[i]!.d[1], panos.marcos[i]!.d[0]) * 180) / Math.PI + 180) % 180).toFixed(2)))}°, pp ${coma(p.pano.pp)} kN/m²`)
       .join("; ");
     h.push(
-      `Forjados unidireccionales como viguetas-barra (D2; ${lista}). Las viguetas de los paños contiguos con la misma dirección e intereje siguen las mismas rectas, centradas en su ancho, y son continuas sobre sus apoyos comunes (C4-a). Cada vigueta va de apoyo a apoyo (vigas, muros, pilares y bordes de losa), sin nudos intermedios y con la torsión liberada en un extremo; las de un voladizo la conservan (C4-c, E2-3).${ctx.panos.some((p) => p.seccion.material === "madera") ? " Las de madera apoyan en los extremos de su recta sin pasarles momento (MD-i); donde siguen en otro paño, son continuas." : ""}`,
+      `Forjados unidireccionales como viguetas-barra (D2; ${lista}). Las viguetas de los paños contiguos con la misma dirección e intereje siguen las mismas rectas, centradas en su ancho, y son continuas sobre sus apoyos comunes (C4-a). Cada vigueta va de apoyo a apoyo (vigas, muros, pilares y bordes de losa), sin nudos intermedios y con la torsión liberada en un extremo; las de un voladizo la conservan (C4-c, E2-3).${ctx.panos.some((p) => p.seccion.material === "madera") ? " Las de madera van articuladas en todos sus apoyos, vano a vano, sin momento negativo (MD-i), salvo en los paños que las llevan continuas y sobre el apoyo del que salen en voladizo." : ""}`,
     );
     h.push(
       "Cargas de los paños (su pp, de superficie, lineales y puntuales): a las viguetas por la regla de la palanca en la dirección transversal, y a las vigas y los muros paralelos a ellas en sus lados la franja entre la última vigueta y la viga o el muro; la franja junto a un borde sin viga ni muro va a la última vigueta con su momento de transporte (C4-e). Las vigas bajo un paño pesan sólo lo que su ancho no pesa ya como paño: γ·h por su área menos el pp del paño, con el canto de la vigueta como canto del forjado (C2-g, AU-4).",

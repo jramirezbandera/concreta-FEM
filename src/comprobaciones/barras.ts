@@ -14,6 +14,7 @@
  * Una barra «sólo a tracción» se comprueba a tracción; su esbeltez y su pandeo no son comprobaciones
  * suyas, y la compresión que el cálculo lineal le da la avisa ya la revisión (`barra/compresion`).
  */
+import { origenSeccion } from "./otraSeccion.ts";
 import { conjuntoCombinaciones } from "../agente/combinaciones.ts";
 import { ternasPesimas } from "../agente/consultas.ts";
 import type { Consultas, Respuesta } from "../compilador/consultas.ts";
@@ -93,8 +94,23 @@ const RELEVANTE_SIMPLE = 0.01;
 const MOMENTO_SIMPLE = 1.5;
 const PESO_ACERO = 78.5;
 
+type DemandasDeBarra = Respuesta<{ inicio: Demanda[]; centro: Demanda[]; fin: Demanda[]; interior: Demanda[]; combinaciones: number; betaUno: boolean }>;
+/** Las demandas ya hechas, por consultas y barra (no dependen de su sección: con otra a prueba, las del cálculo). */
+const GUARDADAS = new WeakMap<Consultas, Map<string, DemandasDeBarra>>();
+
 /** Las demandas de una barra en sus dos extremos y su centro (y, con cargas a lo largo, en sus estaciones interiores: F22), en todas las combinaciones de ELU. */
-export function demandasBarra(q: Consultas, id: string, incendio = false): Respuesta<{ inicio: Demanda[]; centro: Demanda[]; fin: Demanda[]; interior: Demanda[]; combinaciones: number; betaUno: boolean }> {
+export function demandasBarra(q: Consultas, id: string, incendio = false): DemandasDeBarra {
+  const o = origenSeccion(q);
+  if (o) return demandasBarra(o.q, id, incendio);
+  let m = GUARDADAS.get(q);
+  if (!m) GUARDADAS.set(q, (m = new Map()));
+  const clave = `${id}${incendio ? "/incendio" : ""}`;
+  let r = m.get(clave);
+  if (!r) m.set(clave, (r = calcularDemandasBarra(q, id, incendio)));
+  return r;
+}
+
+function calcularDemandasBarra(q: Consultas, id: string, incendio: boolean): DemandasDeBarra {
   const b = q.barra(id);
   if (!b.valido) return b;
   const situaciones: Situacion[] = incendio ? ["ELU-ACC"] : [...SITUACIONES_ELU];

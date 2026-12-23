@@ -3816,6 +3816,10 @@
           ],
           "description": "Paño inclinado (fase LI5, LI-h; `docs/fem3d/losas-inclinadas.md` §13): el plano de su cara superior,\ncomo en una losa (`Losa.plano`: dos puntos, la línea de máxima pendiente, o tres). Sus viguetas son\nbarras inclinadas, con sus nudos en la cota del plano y fuera del diafragma rígido (LI-a); su peso y\nsus cargas, por superficie real o en proyección, como en una losa inclinada. Sin `desnivel`. No puede\nbajar hasta la planta de debajo (no hay rampas de viguetas)."
         },
+        "continuas": {
+          "type": "boolean",
+          "description": "Sólo con viguetas de madera: true, cada vigueta sigue de un vano al siguiente (en el paño o en el de al\nlado, si también es continuo) y tiene momento negativo en el apoyo. Por defecto, no: articulada en\ntodos sus apoyos, vano a vano. La que sale en voladizo pasa siempre sobre su último apoyo."
+        },
         "bovedilla": {
           "enum": [
             "ceramica",
@@ -5081,10 +5085,11 @@
         },
         "posicion": {
           "enum": [
+            "bajo-forjado",
             "descolgada",
             "peraltada"
           ],
-          "description": "Hacia dónde sale su canto respecto al forjado. \"descolgada\" (por defecto): la cara superior\nenrasada con la del forjado, y lo que tenga de más canto cuelga por debajo. \"peraltada\": la cara\ninferior enrasada con la del forjado más bajo que la toca, y lo que tenga de más canto sube por\nencima. Con el canto del forjado o menos (una viga plana) da lo mismo. Sólo con una sección\nrectangular de hormigón y junto a forjados horizontales."
+          "description": "Hacia dónde sale su canto respecto al forjado. \"descolgada\" (por defecto): la cara superior\nenrasada con la del forjado, y lo que tenga de más canto cuelga por debajo. \"peraltada\": la cara\ninferior enrasada con la del forjado más bajo que la toca, y lo que tenga de más canto sube por\nencima. Con el canto del forjado o menos (una viga plana) da lo mismo. Sólo con una sección\nrectangular de hormigón y junto a forjados horizontales. \"bajo-forjado\": el forjado apoya encima, y\nla cara superior de la viga va en la inferior del forjado; no con una de hormigón. Sin escribir, una\nviga de madera sobre la que apoyan viguetas de madera va bajo ellas; \"descolgada\" la enrasa (las\nviguetas, colgadas de sus costados con estribos)."
         },
         "insercion": {
           "enum": [

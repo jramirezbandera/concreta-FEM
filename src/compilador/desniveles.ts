@@ -10,7 +10,9 @@
  *   la toca: el que pasa por su eje o llega a una de sus caras, mirado a b/4 del eje y un poco más allá
  *   de cada cara, a 1/4, 1/2 y 3/4 de cada tramo. Sin forjados, el de la planta (0). Una viga peraltada
  *   (`Viga.posicion`) lleva la cara inferior en la del forjado más bajo que la toca: su cara superior
- *   queda en h − (t − Δ), y en la de arriba si no tiene más canto que él.
+ *   queda en h − (t − Δ), y en la de arriba si no tiene más canto que él. Una viga bajo el forjado
+ *   (`"bajo-forjado"`; por defecto, la de madera sobre la que apoyan viguetas de madera) lleva la cara
+ *   superior en la inferior del más bajo que la toca: Δ − t (t/cos θ en uno inclinado).
  * - **`escalones`** (DN-b): donde dos forjados de una planta con desniveles distintos comparten un
  *   trozo de borde, el solape en canto es lo común de sus dos franjas verticales,
  *   min(caras superiores) − max(caras inferiores). Lo que de ese trozo no va sobre el eje de una viga
@@ -21,13 +23,15 @@
  * Sólo aritmética y `Math.sqrt`/`Math.hypot` (COM-12).
  */
 import type { Diagnosticos } from "../motor/diagnosticos.ts";
-import type { ModeloFisico, Seccion, Vec2, Viga } from "./fisico.ts";
+import { cotasPlantas } from "./cotas.ts";
+import type { Losa, ModeloFisico, Seccion, Vec2, Viga } from "./fisico.ts";
 import { cuerdaHuella, huellaPilar, type Huella } from "./geometria2d.ts";
+import { planoDeLosa } from "./inclinacion.ts";
 import { puntoEnRegion, type Region } from "./poligonos.ts";
 import { formaSeccion } from "../secciones/forma.ts";
 import type { SeccionCompilada } from "./secciones.ts";
 import { ejeTramo, seccionTramo } from "./topologia.ts";
-import type { Contexto, LosaCompilada, PanoCompilado } from "./validar.ts";
+import { direccionGrados, type Contexto, type LosaCompilada, type PanoCompilado } from "./validar.ts";
 
 /** Un forjado de una planta (losa o paño), con su desnivel y su canto. */
 export interface ForjadoDN {
@@ -40,6 +44,10 @@ export interface ForjadoDN {
   canto: number;
   /** Fase LI: lleva su propio plano (un faldón, una rampa). */
   inclinado?: boolean;
+  /** El cos θ de su plano. */
+  cos?: number;
+  /** De viguetas de madera: su dirección (unitaria). */
+  viguetas?: Vec2;
 }
 
 /** Una pieza lineal que sostiene un borde (viga, muro o apoyo lineal): su eje y medio ancho. */
@@ -50,19 +58,45 @@ export interface SoporteDN {
   semiancho: number;
   /** Una viga peraltada: su canto, m. */
   peraltada?: number;
+  /** Bajo el forjado: true, escrito; "auto", una viga de madera sin posición escrita (sólo si le apoyan viguetas de madera). */
+  bajo?: true | "auto";
 }
+
+/** El seno del ángulo entre una viga y unas viguetas por debajo del cual son paralelas (10°): no apoyan en ella. */
+const SENO_PARALELAS = Math.sin((10 * Math.PI) / 180);
 
 /** Las losas y los paños como forjados con su desnivel y su canto. */
 export function forjadosDN(losas: readonly LosaCompilada[], panos: readonly PanoCompilado[]): ForjadoDN[] {
   return [
-    ...losas.map((l) => ({ id: l.losa.id, planta: l.losa.planta, region: l.region, desnivel: l.losa.desnivel ?? 0, canto: l.material.t, ...(l.losa.plano ? { inclinado: true } : {}) })),
-    ...panos.map((p) => ({ id: p.pano.id, planta: p.pano.planta, region: p.region, desnivel: p.pano.desnivel ?? 0, canto: p.seccion.canto, ...(p.pano.plano ? { inclinado: true } : {}) })),
+    ...losas.map((l) => ({ id: l.losa.id, planta: l.losa.planta, region: l.region, desnivel: l.losa.desnivel ?? 0, canto: l.material.t, ...(l.losa.plano ? { inclinado: true } : {}), ...(l.plano ? { cos: l.plano.cos } : {}) })),
+    ...panos.map((p) => ({ id: p.pano.id, planta: p.pano.planta, region: p.region, desnivel: p.pano.desnivel ?? 0, canto: p.seccion.canto, ...(p.pano.plano ? { inclinado: true } : {}), ...(p.plano ? { cos: p.plano.cos } : {}), ...(p.seccion.material === "madera" ? { viguetas: p.d } : {}) })),
   ];
 }
 
 /** Las vigas como soportes, con medio ancho de su alma. */
 export const soportesVigas = (vigas: readonly Viga[], secciones: ReadonlyMap<string, SeccionCompilada>): SoporteDN[] =>
-  vigas.map((v) => ({ id: v.id, planta: v.planta, puntos: v.puntos, semiancho: (secciones.get(v.seccion)?.alma ?? 0) / 2, ...(v.posicion === "peraltada" ? { peraltada: secciones.get(v.seccion)?.canto ?? 0 } : {}) }));
+  vigas.map((v) => ({ id: v.id, planta: v.planta, puntos: v.puntos, semiancho: (secciones.get(v.seccion)?.alma ?? 0) / 2, ...(v.posicion === "peraltada" ? { peraltada: secciones.get(v.seccion)?.canto ?? 0 } : {}), ...bajoDe(v, secciones.get(v.seccion)?.material === "madera") }));
+
+const bajoDe = (v: Viga, madera: boolean): Pick<SoporteDN, "bajo"> => (v.posicion === "bajo-forjado" ? { bajo: true } : v.posicion === undefined && madera ? { bajo: "auto" } : {});
+
+/**
+ * ¿Le apoyan encima los forjados que la tocan? Escrito, siempre que haya alguno. Una de madera sin
+ * posición, si todos son de viguetas de madera y alguno las lleva hasta ella (no paralelas: la viga de un
+ * piñón, paralela a los pares, va enrasada con ellos y las dos llevan el tablero).
+ */
+function vaBajo(v: SoporteDN, toca: ReadonlySet<ForjadoDN>): boolean {
+  if (!v.bajo || !toca.size) return false;
+  if (v.bajo === true) return true;
+  const [a, b] = [v.puntos[0]!, v.puntos[v.puntos.length - 1]!];
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (!(L > 0)) return false;
+  let apoya = false;
+  for (const f of toca) {
+    if (!f.viguetas) return false;
+    if (Math.abs((b[0] - a[0]) * f.viguetas[1] - (b[1] - a[1]) * f.viguetas[0]) / L > SENO_PARALELAS) apoya = true;
+  }
+  return apoya;
+}
 
 /** Los forjados de su planta que tocan una viga: los que pasan por su eje o llegan a una de sus caras. */
 export function forjadosQueTocan(deLaPlanta: readonly ForjadoDN[], v: SoporteDN, eps: number): Set<ForjadoDN> {
@@ -86,13 +120,14 @@ export function forjadosQueTocan(deLaPlanta: readonly ForjadoDN[], v: SoporteDN,
 
 /**
  * La cara superior de cada viga respecto a la cota de su planta: la de las que tocan un forjado con
- * desnivel (DN-e) y la de las peraltadas; las demás, 0 (no están).
+ * desnivel (DN-e), la de las peraltadas y la de las que van bajo el forjado (que se apuntan en `bajoForjado`);
+ * las demás, 0 (no están).
  */
-export function desnivelesVigas(forjados: readonly ForjadoDN[], vigas: readonly SoporteDN[], eps: number): Map<string, number> {
+export function desnivelesVigas(forjados: readonly ForjadoDN[], vigas: readonly SoporteDN[], eps: number, bajoForjado?: Set<string>): Map<string, number> {
   const res = new Map<string, number>();
   const conDesnivel = new Set(forjados.filter((f) => f.desnivel !== 0).map((f) => f.planta));
   for (const v of vigas) {
-    if (v.peraltada === undefined && !conDesnivel.has(v.planta)) continue;
+    if (v.peraltada === undefined && !v.bajo && !conDesnivel.has(v.planta)) continue;
     const toca = forjadosQueTocan(
       forjados.filter((f) => f.planta === v.planta),
       v,
@@ -106,6 +141,10 @@ export function desnivelesVigas(forjados: readonly ForjadoDN[], vigas: readonly 
       if (f.desnivel - f.canto < bajo) bajo = f.desnivel - f.canto;
     }
     if (v.peraltada !== undefined) max = Math.max(max, bajo + v.peraltada);
+    if (vaBajo(v, toca)) {
+      max = Math.min(...[...toca].map((f) => f.desnivel - f.canto / (f.cos ?? 1)));
+      bajoForjado?.add(v.id);
+    }
     if (max !== 0) res.set(v.id, max);
   }
   return res;
@@ -139,6 +178,8 @@ export function forjadosALosLados(f: ModeloFisico, v: Viga, eps = 0.05): [string
  * no tienen forjado del que sobresalir (`viga/peraltada-sin-forjado`, aviso).
  */
 export function avisarPeraltadas(ctx: Contexto, diag: Diagnosticos): void {
+  for (const v of ctx.vigas)
+    if (v.posicion === "bajo-forjado" && !ctx.vigasBajo.has(v.id)) diag.aviso("viga/bajo-forjado-sin-forjado", `La viga ${v.id} va bajo el forjado y no toca ningún forjado de la planta ${v.planta} que apoye en ella: se toma con la cara superior en la cota de la planta.`, [v.id]);
   if (!ctx.vigas.some((v) => v.posicion === "peraltada")) return;
   const forjados = forjadosDN(ctx.losas, ctx.panos);
   for (const v of soportesVigas(ctx.vigas, ctx.secciones)) {
@@ -336,17 +377,39 @@ function cantoFisico(s: Seccion | undefined): number | null {
  * `desnivelesVigas` sobre el modelo físico, sin compilar (para el dibujo y la sensatez): las losas y los
  * paños con su canto, y las vigas con medio ancho de su sección (b de una rectangular, bw de una T).
  */
-export function desnivelesVigasFisico(f: ModeloFisico, eps = 0.05): Map<string, number> {
-  if (![...(f.losas ?? []), ...(f.panos ?? [])].some((x) => (x.desnivel ?? 0) !== 0) && !f.vigas?.some((v) => v.posicion === "peraltada")) return new Map();
+export function desnivelesVigasFisico(f: ModeloFisico, eps = 0.05, bajoForjado?: Set<string>): Map<string, number> {
+  const deMadera = new Set(f.materiales.filter((m) => m.tipo === "madera").map((m) => m.id));
+  const madera = new Set(deMadera.size ? f.secciones.filter((s) => deMadera.has(s.material)).map((s) => s.id) : []);
+  if (![...(f.losas ?? []), ...(f.panos ?? [])].some((x) => (x.desnivel ?? 0) !== 0) && !f.vigas?.some((v) => (v.posicion !== undefined && v.posicion !== "descolgada") || madera.has(v.seccion))) return new Map();
+  // El plano de un forjado inclinado, sólo si hay alguno (como lo lee el compilador)
+  const cotas = new Map([...(f.losas ?? []), ...(f.panos ?? [])].some((x) => x.plano) ? cotasPlantas(f.plantas).map((c, i) => [f.plantas[i]!.id, c ?? Number.NaN] as const) : []);
+  const cosDe = (x: Pick<Losa, "plano" | "planta">): { inclinado?: boolean; cos?: number } => {
+    const pl = x.plano ? planoDeLosa(x, (p) => cotas.get(p)) : null;
+    return { ...(x.plano ? { inclinado: true } : {}), ...(pl && "cos" in pl ? { cos: pl.cos } : {}) };
+  };
   const seccion = new Map(f.secciones.map((s) => [s.id, s]));
   const region = (x: { contorno: readonly Vec2[]; huecos?: readonly (readonly Vec2[])[] }): Region => ({ contorno: x.contorno, huecos: x.huecos ?? [] });
   const ancho = (s: Seccion | undefined) => (s?.forma === "rectangular" ? s.b : s?.forma === "T" ? s.bw : s?.forma === "circular" ? s.D : 0);
   return desnivelesVigas(
     [
-      ...(f.losas ?? []).map((l) => ({ id: l.id, planta: l.planta, region: region(l), desnivel: l.desnivel ?? 0, canto: l.espesor })),
-      ...(f.panos ?? []).map((p) => ({ id: p.id, planta: p.planta, region: region(p), desnivel: p.desnivel ?? 0, canto: cantoFisico(seccion.get(p.seccion)) ?? 0 })),
+      ...(f.losas ?? []).map((l) => ({ id: l.id, planta: l.planta, region: region(l), desnivel: l.desnivel ?? 0, canto: l.espesor, ...cosDe(l) })),
+      ...(f.panos ?? []).map((p) => ({ id: p.id, planta: p.planta, region: region(p), desnivel: p.desnivel ?? 0, canto: cantoFisico(seccion.get(p.seccion)) ?? 0, ...cosDe(p), ...(madera.has(p.seccion) ? { viguetas: direccionGrados(p.direccion) } : {}) })),
     ],
-    (f.vigas ?? []).map((v) => ({ id: v.id, planta: v.planta, puntos: v.puntos, semiancho: ancho(seccion.get(v.seccion)) / 2, ...(v.posicion === "peraltada" ? { peraltada: cantoFisico(seccion.get(v.seccion)) ?? 0 } : {}) })),
+    (f.vigas ?? []).map((v) => ({ id: v.id, planta: v.planta, puntos: v.puntos, semiancho: ancho(seccion.get(v.seccion)) / 2, ...(v.posicion === "peraltada" ? { peraltada: cantoFisico(seccion.get(v.seccion)) ?? 0 } : {}), ...bajoDe(v, madera.has(v.seccion)) })),
     eps,
+    bajoForjado,
   );
+}
+
+const BAJO = new WeakMap<ModeloFisico, ReadonlySet<string>>();
+
+/** Las vigas sobre las que apoya su forjado (escrito, o las de madera con viguetas de madera encima), sin compilar. */
+export function vigasBajoForjado(f: ModeloFisico): ReadonlySet<string> {
+  let r = BAJO.get(f);
+  if (!r) {
+    const s = new Set<string>();
+    desnivelesVigasFisico(f, undefined, s);
+    BAJO.set(f, (r = s));
+  }
+  return r;
 }

@@ -35,6 +35,9 @@ const SUFIJO = "/Z";
 /** El id de selección de la zapata de un pilar. */
 export const idZapata = (pilar: string): string => `${pilar}${SUFIJO}`;
 
+/** El pilar de un id de selección de zapata («P1/Z»), o null si no lo es. */
+export const pilarDeZapata = (id: string): string | null => (id.endsWith(SUFIJO) ? id.slice(0, -SUFIJO.length) : null);
+
 /** El pilar de un id de selección de zapata (si el pilar existe y lleva zapata en el proyecto), o null. */
 export function leerIdZapata(m: ModeloFisico, armado: ArmadoProyecto | undefined, id: string): string | null {
   if (!id.endsWith(SUFIJO)) return null;
