@@ -351,7 +351,7 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
         P.push({ tipo: "linea", puntos: [q, fin], estilo: est("faldon"), objeto: x.id }, { tipo: "flecha", p: fin, d, estilo: est("faldon"), objeto: x.id });
       }
     }
-    texto(p, `${x.nombre ?? x.id}${g.ok ? ` · ${rotulo(Math.round(g.valor.pendiente * 10) / 10)}°` : ""}`, 60, { negrita: true, ancla: "medio", fondo: true, tamano: 13 });
+    texto(p, `${x.nombre ?? x.id}${x.abierta ? " · porche" : ""}${g.ok ? ` · ${rotulo(Math.round(g.valor.pendiente * 10) / 10)}°` : ""}`, 60, { negrita: true, ancla: "medio", fondo: true, tamano: 13 });
   }
 
   // VC: las fachadas, como una línea por fuera de su recta con marcas hacia el lado del viento

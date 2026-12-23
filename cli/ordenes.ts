@@ -1088,7 +1088,7 @@ function fachadasOrden(a: Argumentos): Salida {
     orden,
     ok: true,
     propuestas: ps.map((p, i) => ({ id: nuevas!.ids[i], ...p.fachada, ...datos("propuesta", p.fachada) })),
-    yaEstan: (m.fachadas ?? []).map((f) => ({ id: f.id, planta: f.planta, desde: f.desde, puntos: f.puntos, apoya: f.apoya, ...datos(f.id, f) })),
+    yaEstan: (m.fachadas ?? []).map((f) => ({ id: f.id, planta: f.planta, desde: f.desde, puntos: f.puntos, apoya: f.apoya, ...(f.huecos ? { huecos: f.huecos } : {}), ...datos(f.id, f) })),
   };
   if (!a.banderas.has("escribir") || !nuevas) return { codigo: CODIGO.bien, json: { ...json, escrito: false } };
   const r = aplicar(l.proyecto, nuevas.operacion);
@@ -1126,7 +1126,7 @@ function faldonesOrden(a: Argumentos): Salida {
     orden,
     ok: true,
     propuestos: ps.map((p) => ({ ...(p.problema ? {} : { id: nuevos!.ids[bien.indexOf(p)] }), ...p.faldon, pares: p.pares, ...datos("propuesto", p.faldon) })),
-    yaEstan: (m.faldones ?? []).map((f) => ({ id: f.id, planta: f.planta, apoya: f.apoya, ...datos(f.id, f) })),
+    yaEstan: (m.faldones ?? []).map((f) => ({ id: f.id, planta: f.planta, apoya: f.apoya, ...(f.abierta ? { abierta: true } : {}), ...(f.obstruccion === undefined ? {} : { obstruccion: f.obstruccion }), ...datos(f.id, f) })),
   };
   if (!a.banderas.has("escribir") || !nuevos) {
     json.escrito = false;

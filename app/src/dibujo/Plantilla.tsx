@@ -1303,7 +1303,7 @@ function PlantillaFaldon({ modelo, editar }: { modelo: ModeloFisico; editar: (op
   const bien = ps.filter((p) => !p.problema);
   return (
     <Seccion titulo="Faldones de la cubierta" valor={modelo.faldones?.length ? `${modelo.faldones.length}` : undefined}>
-      <p className="nota">Un faldón recoge las cargas por m² (la teja, la nieve) y las pasa a sus correas o a sus pares. Un clic sobre los pares crea el que se marca.</p>
+      <p className="nota">Un faldón recoge las cargas por m² (la teja, la nieve) y las pasa a sus correas o a sus pares. Un clic sobre los pares crea el que se marca. Si es un porche, se dice después en su ficha, en «Viento».</p>
       <div className="px-3.5 pb-3">
         <button
           type="button"

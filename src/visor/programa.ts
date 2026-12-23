@@ -22,6 +22,7 @@ import type { Consultas } from "../compilador/consultas.ts";
 import type { CargaFisica, CasoFisico, ModeloFisico, Vec2 } from "../compilador/fisico.ts";
 import { calcularSismo, CASOS_SISMO, casosSismo, tieneEspectro, type EspectroSismo } from "../compilador/sismo.ts";
 import { calcularViento, resolverViento, type CalculoViento } from "../compilador/viento.ts";
+import { cpeNeto } from "../compilador/vientoCaras.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { coeficienteModal, espectroElastico } from "../normas/ncse02.ts";
 import type { DatosDeformada } from "./datos.ts";
@@ -100,7 +101,7 @@ export function zonasViento(d: DatosViento, planta: string, caso: string): { zon
   const c = d.definido ? d.viento?.caras : undefined;
   const i = c?.variantes.findIndex((v) => v.casos.includes(caso)) ?? -1;
   if (!c || i < 0) return [];
-  return c.caras.filter((x) => x.tipo === "faldon" && x.planta === planta).flatMap((x) => x.casos[i]!.zonas.map((z) => ({ zona: z.zona, q: z.cpe10 * x.qe, contornos: z.contornos })));
+  return c.caras.filter((x) => x.tipo === "faldon" && x.planta === planta).flatMap((x) => x.casos[i]!.zonas.map((z) => ({ zona: z.zona, q: cpeNeto(z, x.casos[i]!) * x.qe, contornos: z.contornos })));
 }
 
 /** Periodo hasta el que se dibuja el espectro, s, y su paso. */

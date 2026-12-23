@@ -131,7 +131,7 @@ export interface Silueta {
   barras: string[];
   /** Lo construido bajo rasante, que no es terreno. */
   bajoRasante: P2 | null;
-  /** Lo más alto de los forjados inclinados, que pasan de la cota de su planta. */
+  /** Lo más alto de los forjados inclinados y de las barras, que pasan de la cota de su planta. */
   yMin: number;
 }
 
@@ -266,11 +266,15 @@ export function silueta(m: ModeloFisico, yDe: (z: number) => number, porM: numbe
   if (bajo.length) r.bajoRasante = [Math.min(...bajo.map((t) => t[0])), Math.max(...bajo.map((t) => t[1]))];
 
   const barras = new Set<string>();
+  let cima = r.yMin;
   for (const b of m.barras ?? []) {
     const q = puntosBarraInclinada(m.plantas, b, inc);
-    if (q) barras.add(trazo(q.map((p) => [x([p[0], p[1]]), yDe(p[2])])));
+    if (!q) continue;
+    barras.add(trazo(q.map((p) => [x([p[0], p[1]]), yDe(p[2])])));
+    cima = Math.min(cima, ...q.map((p) => yDe(p[2])));
   }
-  if (barras.size <= MAX_BARRAS) r.barras = [...barras];
+  // Una cubierta de barras también sube por encima de la cota de su planta
+  if (barras.size <= MAX_BARRAS) [r.barras, r.yMin] = [[...barras], cima];
   return r;
 }
 

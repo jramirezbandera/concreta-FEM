@@ -1,6 +1,6 @@
 # VC: las cargas de una cubierta de barras, y su viento
 
-> **Fecha:** 2026-12-23. **Estado:** decidido el mismo día (§6); VC1 (§7) y VC2 (§8), hechos. Sigue VC3.
+> **Fecha:** 2026-12-23. **Estado:** decidido el mismo día (§6); VC1 (§7), VC2 (§8) y VC3 (§9), hechos.
 >
 > **Origen:** el usuario, el 2026-12-23: el viento de una cubierta sin diafragma no se puede repartir solo; tiene que ser seguro, cierto y cómodo, según la norma, y que se vean y se puedan revisar las cargas.
 
@@ -77,7 +77,7 @@ DB SE-AE de abril de 2009, leído en la publicación oficial (artículos 3.3 y 3
 - **VC1:** el cerramiento, el reparto y las cargas por m² (peso, uso y nieve, con su μ); la ficha y el dibujo.
 - **VC2:** el viento a un agua y a dos aguas, y el de las fachadas sin diafragma (D.3, D.5 y D.6); el segundo orden.
 - **VC3:** porches y marquesinas, y cuatro aguas (tablas D.10, D.11 y D.7), que el usuario necesita en sus proyectos.
-- **Más adelante:** las naves con grandes huecos (tabla 3.6). Hasta entonces se avisa.
+- También en VC3, las naves con grandes huecos (tabla 3.6), que iban para más adelante.
 
 **Con qué se valida:** el reparto, a mano y contra las cinco cubiertas calculadas; el equilibrio de cada caso; las tablas, releídas de la norma con un script; girar la cubierta 90° y darle la vuelta; y una cubierta calculada con viento, cuando la haya.
 
@@ -85,7 +85,7 @@ DB SE-AE de abril de 2009, leído en la publicación oficial (artículos 3.3 y 3
 
 - **VC-a, cómo se cambia lo que pone el programa:** por cara. Los casos los genera el programa y se rehacen si cambia la geometría; lo que se quiera distinto se escribe como el coeficiente de una cara, y se dice en el informe.
 - **VC-b, la fachada sin forjado arriba:** por defecto, de abajo arriba (la mitad a la solera y la mitad a la viga o al durmiente de coronación). En cada fachada se puede pasar a los pilares.
-- **VC-c, los grandes huecos** (de Claude, por confirmar): «cerrado» por defecto, sin presión interior, como la norma, y escrito en las hipótesis.
+- **VC-c, los grandes huecos** (de Claude, por confirmar): «cerrado» por defecto, sin presión interior, como la norma, y escrito en las hipótesis. Desde VC3, los huecos se escriben en cada fachada (§9.3).
 - **VC-d** (de Claude, por confirmar): por zonas, y no el pésimo en todo el faldón (§3, punto 2).
 
 ## 7. VC1: los faldones (2026-12-23)
@@ -147,7 +147,7 @@ Con `acciones.viento` y sus faldones, una cubierta de barras lleva su viento, y 
 
 ### 8.5 Lo que avisa
 
-- **Error:** una cubierta con fachadas a medias (`viento/fachadas-abiertas`), una forma sin tabla (`viento/cubierta-forma`), una pendiente de menos de 5° (`viento/faldon-casi-plano`), una fachada sin dónde apoyar.
+- **Error:** una cubierta con fachadas a medias (`viento/fachadas-abiertas`), una forma sin tabla (`viento/cubierta-forma`), un faldón de menos de 5° junto a otros más inclinados (`viento/faldon-casi-plano`), una fachada sin dónde apoyar.
 - **Aviso:** un muro que cierra la cubierta, cuyo viento no pone el programa (`viento/muro-sin-viento`); una cubierta de barras sin faldones (`sensatez/cubierta-sin-viento`); y los apoyos de los que el viento tira hacia arriba, con cuánto (`sensatez/levantamiento`): las uniones no se comprueban.
 
 ### 8.6 En la app
@@ -171,4 +171,66 @@ Con `acciones.viento` y sus faldones, una cubierta de barras lleva su viento, y 
 - **VC2-d:** con varias cubiertas en el modelo, todas toman el mismo signo en cada caso; no se cruzan los signos de una con los de otra.
 - **VC2-e:** el segundo orden de esos casos, con la rigidez medida por la imperfección.
 
-**No hace:** porches, marquesinas y cuatro aguas (VC3); la presión interior de un edificio con grandes huecos (VC-c); el viento sobre un muro que cierra la cubierta; el rozamiento; y las uniones.
+**No hace:** el viento sobre un muro que cierra la cubierta; el rozamiento; y las uniones.
+
+## 9. VC3: cuatro aguas, porches y grandes huecos (2026-12-23)
+
+Lo que faltaba, pedido por el usuario. Las cubiertas de VC2 dan los mismos números.
+
+### 9.1 Cubiertas planas y a cuatro aguas
+
+- **A cuatro aguas** (tabla D.7): cuatro vertientes que bajan hacia fuera, dos a dos. Las bandas junto a las limatesas van por el cruce de los planos, así que valen aunque no estén a 45°. La pendiente es la del faldón de barlovento, como dice la nota de la tabla. En la banda de sotavento la figura acota una cosa y dibuja otra: se toma la más ancha.
+- **Plana** (tabla D.4): todos los faldones con menos de 5°, con los bordes en arista. Un antepecho bajaría la succión y no se cuenta.
+- Tres aguas, una planta en L o en T: siguen pidiendo sus coeficientes a mano. La norma no tiene tabla.
+
+### 9.2 Porches y marquesinas
+
+`abierta: true` en el faldón. Va aparte de la casa aunque la toque, no lleva fachadas y no la cierra: la pared de la casa que da al porche sigue siendo su fachada.
+
+- **Las zonas** (tablas D.10 y D.11): los coeficientes suman las dos caras del tablero, hacia arriba y hacia abajo. A un agua, hasta 30°; a dos, de 30° a −20°.
+- **`obstruccion`,** de 0 a 1: lo que hay cerrado debajo. Hacia arriba se toma la peor entre ella y 0, porque a sotavento del obstáculo valen los de 0. Sin escribirla, la peor de todas.
+- **Para la estructura,** la norma pide además dos situaciones descentradas:
+  - a un agua, la resultante a un cuarto del borde de barlovento. Es lo que dimensiona una marquesina de un solo pilar. **La norma española dice dónde actúa, pero no cuánto vale:** la EN 1991-1-4 (tabla 7.6), de la que sale esa tabla, da el coeficiente de fuerza cf, y se usa ése. Va como el doble del cf en la mitad de barlovento;
+  - a dos aguas, el viento en uno solo de los faldones.
+- **Una pared bajo un porche** es una pared libre, con viento por las dos caras: el programa no pone sus coeficientes y los pide.
+
+### 9.3 La presión interior
+
+`huecos` en la fachada: los m² de portones y frentes que pueden estar abiertos.
+
+- Un cpi por sentido (3.3.5-4): 0,75 del cpe de la fachada que tiene el doble de huecos que las demás, 0,9 si tiene el triple y, si no, la tabla 3.6. Se resta en todas las caras de dentro; en los aleros, no.
+- **Los casos van con los huecos abiertos y cerrados.** La succión de dentro alivia la cubierta, y con el portón cerrado no está.
+- Del lado de la seguridad: la presión de la coronación y no la de media altura del hueco, y en una fachada de lado, la zona que más tira.
+- Con más del 30 % de huecos en dos lados, la norma manda calcular como un porche: aviso `viento/muy-abierto`.
+
+### 9.4 Los casos
+
+Por sentido, los de VC2; los mismos con los huecos abiertos; y los descentrados de los porches: hasta doce. En una casa con porche, éste va hacia arriba cuando la cubierta tiene succión y hacia abajo cuando tiene presión: los signos no se cruzan (como VC2-d).
+
+### 9.5 En la app
+
+- La ficha del faldón, en «Viento»: «Edificio cerrado | Porche» y cuánto hay cerrado debajo. La de la fachada, «Grandes huecos». Debajo, las zonas dibujadas de cada caso y su cuenta, también con la presión de dentro.
+- La herramienta «Faldón» ve ya los de 1° o más (antes, 5°): los porches casi llanos.
+
+### 9.6 Corregido de paso, de VC1
+
+- **La dirección del tablero** era la media de todos sus apoyos, y las limatesas la torcían: con limatesas que no están a 45°, el faldón propuesto daba error, y con una sola limatesa el tablero trabajaba girado. Ahora manda la de las piezas paralelas (las correas o los pares).
+- Un enano vertical corto se tomaba por una lima y el faldón no se proponía.
+- El resumen de un faldón decía «2 %» por 20 %, y en «Situación» la cubierta de barras se salía del dibujo.
+
+### 9.7 Validación
+
+- **Las tablas:** 796 casillas iguales al texto oficial (`validacion/vc/tablas.ts`): a las de VC2 se suman la D.4, la D.7, la D.10, la D.11 y la 3.6. El cf de la EN, de una calculadora pública de Eurocódigos, cuyas presiones locales coinciden con la D.10 salvo la zona A de 10° con φ = 1 (−1,6; la norma española da −2,1, que es lo que se usa).
+- **El reparto,** por fuerza bruta con las figuras escritas aparte: los cuatro faldones de una cuatro aguas con las limatesas a 45° y a otro ángulo, la plana y el porche.
+- **La resultante** de un porche, en su valor y en su sitio (d/4), en los cuatro sentidos.
+- **El viento de dentro:** cpi·qe en cada cara, nada en conjunto en horizontal, y sin él, los casos de antes.
+- Las reacciones, el giro de 90° y la pirámide, igual en los cuatro sentidos. `vientoVC3.test.ts`, `app/src/test/vientoCara.test.tsx` y las pruebas de la CLI.
+
+### 9.8 Por confirmar por el usuario
+
+- **VC3-a:** el valor de la resultante de un porche a un agua, el cf de la EN 1991-1-4.
+- **VC3-b:** sin decir la obstrucción, la más desfavorable.
+- **VC3-c:** con grandes huecos, los casos con ellos abiertos y cerrados.
+- **VC3-d:** los signos de los porches, con los de la cubierta y sin cruzar.
+
+**No hace:** las cubiertas a tres aguas o con quiebros; las paredes libres; el viento sobre los pilares y vigas de un porche; el rozamiento; lo que la presión de dentro hace sobre el suelo o los forjados; y el viento sobre un muro que cierra la cubierta.

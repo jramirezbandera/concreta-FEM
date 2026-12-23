@@ -10,6 +10,10 @@
  * **Dos erratas de la D.5,** que se resuelven con la EN 1991-1-4 (la admite el D.3-6): en la c), la Fsup de 15° con
  * A ≤ 1 m² pone 2,9 sin signo, y es −2,9; en la b), la figura dibuja F y G en el alero bajo, y van en el de
  * barlovento, que es el alto. La figura c) rotula las dos esquinas «Finf»: la de arriba es Fsup.
+ *
+ * VC3 (§9): las cubiertas planas (D.4) y a cuatro aguas (D.7), las marquesinas (D.10 y D.11) y la presión interior de
+ * un edificio con grandes huecos (3.3.5), transcritas de la publicación oficial. De la EN 1991-1-4, tabla 7.6, sólo el
+ * coeficiente de la resultante de una marquesina a un agua: el DB dice dónde actúa, pero no cuánto vale.
  */
 import { interpolar } from "./cteViento.ts";
 
@@ -129,6 +133,125 @@ export const D6_PARALELA: TablaCpe = {
                 A1:  [[-1.5, null], [-2.0, null], [-1.0, null], [-0.5, null]] },
 ],
 };
+
+/** Tabla D.4, cubiertas planas (hasta 5°), con los bordes en arista: un antepecho baja la succión. */
+export const D4_PLANA: TablaCpe = {
+  zonas: ["F", "G", "H", "I"],
+  filas: [{ alpha: 5, A10: [[-1.8, null], [-1.2, null], [-0.7, null], [-0.2, 0.2]], A1: [[-2.5, null], [-2, null], [-1.2, null], [-0.2, 0.2]] }],
+};
+
+/** Las zonas I a N de la D.7, que sólo dan succión. */
+const cuatro = (f: readonly CeldaCpe[], ...v: number[]): CeldaCpe[] => [...f, ...s(...v)];
+/**
+ * Tabla D.7, cubiertas a cuatro aguas. F, G y H, en el faldón de barlovento; I, J y K, en el de sotavento; L, M y N, en
+ * los de los lados. La pendiente es la del faldón de barlovento.
+ */
+export const D7_CUATRO: TablaCpe = {
+  zonas: ["F", "G", "H", "I", "J", "K", "L", "M", "N"],
+  filas: [
+    { alpha: 5, A10: cuatro([[-1.7, 0], [-1.2, 0], [-0.6, 0]], -0.3, -0.6, -0.6, -1.2, -0.6, -0.4), A1: cuatro([[-2.5, 0], [-2, 0], [-1.2, 0]], -0.3, -0.6, -0.6, -2, -1.2, -0.4) },
+    { alpha: 15, A10: cuatro([[-0.9, 0.2], [-0.8, 0.2], [-0.3, 0.2]], -0.5, -1, -1.2, -1.4, -0.6, -0.3), A1: cuatro([[-2, 0.2], [-1.5, 0.2], [-0.3, 0.2]], -0.5, -1.5, -2, -2, -1.2, -0.3) },
+    { alpha: 30, A10: cuatro([[-0.5, 0.5], [-0.5, 0.7], [-0.2, 0.4]], -0.4, -0.7, -0.5, -1.4, -0.8, -0.2), A1: cuatro([[-1.5, 0.5], [-1.5, 0.7], [-0.2, 0.4]], -0.4, -1.2, -0.5, -2, -1.2, -0.2) },
+    { alpha: 45, A10: cuatro([[0, 0.7], [0, 0.7], [0, 0.6]], -0.3, -0.6, -0.3, -1.3, -0.8, -0.2), A1: cuatro([[0, 0.7], [0, 0.7], [0, 0.6]], -0.3, -0.6, -0.3, -2, -1.2, -0.2) },
+    { alpha: 60, A10: cuatro(p(0.7, 0.7, 0.7), -0.3, -0.6, -0.3, -1.2, -0.4, -0.2), A1: cuatro(p(0.7, 0.7, 0.7), -0.3, -0.6, -0.3, -2, -0.4, -0.2) },
+    { alpha: 75, A10: cuatro(p(0.8, 0.8, 0.8), -0.3, -0.6, -0.3, -1.2, -0.4, -0.2), A1: cuatro(p(0.8, 0.8, 0.8), -0.3, -0.6, -0.3, -2, -0.4, -0.2) },
+  ],
+};
+
+/**
+ * Una fila de las tablas de marquesinas: lo que suman las dos caras del tablero. Hacia abajo, con cualquier
+ * obstrucción; hacia arriba, sin nada debajo (φ = 0) y con el paso cerrado (φ = 1).
+ */
+export interface FilaMarquesina {
+  alpha: number;
+  abajo: readonly number[];
+  arriba0: readonly number[];
+  arriba1: readonly number[];
+}
+export interface TablaMarquesina {
+  zonas: readonly string[];
+  filas: readonly FilaMarquesina[];
+}
+const marquesina = (alpha: number, abajo: number[], arriba0: number[], arriba1: number[]): FilaMarquesina => ({ alpha, abajo, arriba0, arriba1 });
+
+/** Tabla D.10, marquesinas a un agua (0° a 30°): C, los bordes alto y bajo (d/10); B, los laterales (b/10); A, el resto. */
+export const D10_UN_AGUA: TablaMarquesina = {
+  zonas: ["A", "B", "C"],
+  filas: [
+    marquesina(0, [0.5, 1.8, 1.1], [-0.6, -1.3, -1.4], [-1.5, -1.8, -2.2]),
+    marquesina(5, [0.8, 2.1, 1.3], [-1.1, -1.7, -1.8], [-1.6, -2.2, -2.5]),
+    marquesina(10, [1.2, 2.4, 1.6], [-1.5, -2.0, -2.1], [-2.1, -2.6, -2.7]),
+    marquesina(15, [1.4, 2.7, 1.8], [-1.8, -2.4, -2.5], [-1.6, -2.9, -3.0]),
+    marquesina(20, [1.7, 2.9, 2.1], [-2.2, -2.8, -2.9], [-1.6, -2.9, -3.0]),
+    marquesina(25, [2.0, 3.1, 2.3], [-2.6, -3.2, -3.2], [-1.5, -2.5, -2.8]),
+    marquesina(30, [2.2, 3.2, 2.4], [-3.0, -3.8, -3.6], [-1.5, -2.2, -2.7]),
+  ],
+};
+
+/** Tabla D.11, marquesinas a dos aguas (−20° a 30°; negativa, hacia una limahoya): además, D, d/5 en la cumbrera. */
+export const D11_DOS_AGUAS: TablaMarquesina = {
+  zonas: ["A", "B", "C", "D"],
+  filas: [
+    marquesina(-20, [0.8, 1.6, 0.6, 1.7], [-0.9, -1.3, -1.6, -0.6], [-1.5, -2.4, -2.4, -0.6]),
+    marquesina(-15, [0.6, 1.5, 0.7, 1.4], [-0.8, -1.3, -1.6, -0.6], [-1.6, -2.7, -2.6, -0.6]),
+    marquesina(-10, [0.6, 1.4, 0.8, 1.1], [-0.8, -1.3, -1.5, -0.6], [-1.6, -2.7, -2.6, -0.6]),
+    marquesina(-5, [0.5, 1.5, 0.8, 0.8], [-0.7, -1.3, -1.6, -0.6], [-1.5, -2.4, -2.4, -0.6]),
+    marquesina(5, [0.6, 1.8, 1.3, 0.4], [-0.6, -1.4, -1.4, -1.1], [-1.3, -2.0, -1.8, -1.5]),
+    marquesina(10, [0.7, 1.8, 1.4, 0.4], [-0.7, -1.5, -1.4, -1.4], [-1.3, -2.0, -1.8, -1.8]),
+    marquesina(15, [0.9, 1.9, 1.4, 0.4], [-0.9, -1.7, -1.4, -1.8], [-1.3, -2.2, -1.6, -2.1]),
+    marquesina(20, [1.1, 1.9, 1.5, 0.4], [-1.2, -1.8, -1.4, -2.0], [-1.4, -2.2, -1.6, -2.1]),
+    marquesina(25, [1.2, 1.9, 1.6, 0.5], [-1.4, -1.9, -1.4, -2.0], [-1.4, -2.0, -1.5, -2.0]),
+    marquesina(30, [1.3, 1.9, 1.6, 0.7], [-1.4, -1.9, -1.4, -2.0], [-1.4, -1.8, -1.4, -2.0]),
+  ],
+};
+
+/** EN 1991-1-4, tabla 7.6: el coeficiente de fuerza cf de toda la marquesina a un agua, para la estructura. */
+export const CF_UN_AGUA: TablaMarquesina = {
+  zonas: ["cf"],
+  filas: [
+    marquesina(0, [0.2], [-0.5], [-1.3]),
+    marquesina(5, [0.4], [-0.7], [-1.4]),
+    marquesina(10, [0.5], [-0.9], [-1.4]),
+    marquesina(15, [0.7], [-1.1], [-1.4]),
+    marquesina(20, [0.8], [-1.3], [-1.4]),
+    marquesina(25, [1.0], [-1.6], [-1.4]),
+    marquesina(30, [1.2], [-1.8], [-1.4]),
+  ],
+};
+
+/**
+ * El coeficiente de una zona de una marquesina para una pendiente, un signo y una obstrucción φ. Hacia arriba, el peor
+ * entre φ y 0: a sotavento de lo que cierra el paso valen los de φ = 0 (nota de las tablas). Sin φ, el peor de todos.
+ */
+export function coeficienteMarquesina(t: TablaMarquesina, zona: string, pendiente: number, signo: Signo, obstruccion?: number): number {
+  const z = t.zonas.indexOf(zona);
+  const xs = t.filas.map((f) => f.alpha);
+  const de = (k: "abajo" | "arriba0" | "arriba1") => interpolar(pendiente, xs, t.filas.map((f) => f[k][z]!));
+  if (signo === "presion") return de("abajo");
+  const [a, b] = [de("arriba0"), de("arriba1")];
+  return Math.min(a, a + (b - a) * (obstruccion ?? 1));
+}
+
+/** Tabla 3.6, presión interior: por la parte de los huecos que está en succión (0, 0,1 … 1), con esbeltez ≤ 1 y ≥ 4. */
+export const TABLA_36: readonly [bajo: readonly number[], alto: readonly number[]] = [
+  [0.7, 0.7, 0.6, 0.4, 0.3, 0.1, 0.0, -0.1, -0.3, -0.4, -0.5],
+  [0.5, 0.5, 0.4, 0.3, 0.2, 0.1, 0.0, -0.1, -0.2, -0.3, -0.3],
+];
+
+/**
+ * El coeficiente de presión interior (3.3.5-4). `huecos`, los m² abiertos de cada fachada y el cpe de fuera en ella;
+ * `esbeltez`, h/d según el viento. Si una tiene el doble que las demás, 0,75·cpe; el triple, 0,9·cpe; si no, la 3.6.
+ */
+export function presionInterior(huecos: readonly { area: number; cpe: number }[], esbeltez: number): number {
+  const total = huecos.reduce((r, h) => r + h.area, 0);
+  if (!(total > 0)) return 0;
+  const mayor = huecos.reduce((a, b) => (b.area > a.area ? b : a));
+  const resto = total - mayor.area;
+  if (mayor.area >= 2 * resto - 1e-12) return mayor.cpe * (resto > 0 ? 0.75 + 0.15 * Math.min(1, mayor.area / resto - 2) : 0.9);
+  const succion = huecos.reduce((r, h) => r + (h.cpe < 0 ? h.area : 0), 0) / total;
+  const xs = TABLA_36[0].map((_, i) => i / 10);
+  return interpolar(esbeltez, [1, 4], TABLA_36.map((f) => interpolar(succion, xs, [...f])));
+}
 
 export type ZonaParamento = "A" | "B" | "C" | "D" | "E";
 

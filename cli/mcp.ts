@@ -167,7 +167,7 @@ export const HERRAMIENTAS: Herramienta[] = [
   {
     name: "fachadas",
     description:
-      "Las fachadas que faltan bajo los faldones de una cubierta de barras: el lado, su pie, las piezas de su plano que las sujetan (el durmiente, los pares del hastial) y los m² de cada una y del pie. Recogen el viento del programa donde no hay un forjado rígido arriba. Sólo propone; con «escribir», las pone en el proyecto (deja el de antes en .bak).",
+      "Las fachadas que faltan bajo los faldones de una cubierta de barras: el lado, su pie, las piezas de su plano que las sujetan (el durmiente, los pares del hastial) y los m² de cada una y del pie. Recogen el viento del programa donde no hay un forjado rígido arriba (los porches, «abierta» en su faldón, no llevan). Sólo propone; con «escribir», las pone en el proyecto (deja el de antes en .bak).",
     inputSchema: obj({ proyecto: PROYECTO, escribir: { type: "boolean" } }, ["proyecto"]),
   },
   {

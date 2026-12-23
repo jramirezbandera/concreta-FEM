@@ -837,7 +837,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
       ...[hipotesisCimentacion(ctx, cimentacion.porLosa), hipotesisTerrenoVigas(cimentacion.porViga), hipotesisTerrenoMuros(ctx, cimentacion.porMuro)].filter((h): h is string => h !== null),
       ...[hipotesisInclinacion(ctx, [...new Set(topo.tramos.filter((tv) => tv.rampa !== undefined).map((tv) => tv.viga.id))], [...new Set([...piezas.cambiosPilar.keys()].map((c) => c.slice(0, c.lastIndexOf("@"))))], [...piezas.cabezasRampa.keys()])].filter((h): h is string => h !== null),
       ...[hipotesisFaldones(fisico)].filter((h): h is string => h !== null),
-      ...(viento.calculo?.viento ? [hipotesisViento(viento.calculo.viento)] : []),
+      ...(viento.calculo?.viento ? [hipotesisViento(viento.calculo.viento, fisico)] : []),
       ...(sismo ? [hipotesisSismo(sismo)] : []),
       ...(espectro ? [hipotesisEspectro(espectro)] : []),
       ...[hipotesisNieve(resuelto)].filter((h): h is string => h !== null),

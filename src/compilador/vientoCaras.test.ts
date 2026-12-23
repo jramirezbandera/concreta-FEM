@@ -280,6 +280,9 @@ describe("la geometría no manda", () => {
   });
 });
 
+/** Los puntos de la derecha de la cumbrera, bajando con `tan` desde ella. */
+const baja = <T extends { x: number; dz?: number }>(p: T, tan: number): T => (p.x > 3 ? { ...p, dz: 2 - (p.x - 3) * tan } : p);
+
 describe("a mano, y lo que no se admite", () => {
   it("un coeficiente a mano vale en toda la cara y sólo en su sentido", () => {
     const m0 = dosAguas();
@@ -292,14 +295,16 @@ describe("a mano, y lo que no se admite", () => {
     expect(c.casos[0]).toMatchObject({ aMano: true, tabla: "a mano" });
     expect(c.casos[0]!.F[2]).toBeCloseTo(c.qe * 30, 9);
   });
-  it("cuatro aguas o casi plana: error, salvo con sus coeficientes en los cuatro sentidos", () => {
+  it("un coeficiente que no es un número, o casi plana junto a otra inclinada", () => {
     const m = conCaras(unAgua());
-    // A 3° no se propone ningún faldón: el de 20°, con las barras bajadas
-    const casi: ModeloFisico = { ...m, barras: unAgua(3).barras! };
+    expect(calcularViento({ ...m, faldones: m.faldones!.map((f) => ({ ...f, cpe: { "+X": Number.NaN } })) })!.errores[0]!.codigo).toBe("viento/cpe");
+    // A dos aguas, con la de la derecha a 3°
+    const d = dosAguas();
+    const tan = Math.tan(Math.PI / 60);
+    const casi: ModeloFisico = { ...d, barras: d.barras!.map((b) => ({ ...b, inicio: baja(b.inicio, tan), fin: baja(b.fin, tan) })), faldones: d.faldones!.map((f) => (f.apoya.includes("CO36") ? { ...f, apoya: ["CO36", "CO50"] } : f)) };
     expect(calcularViento(casi)!.errores[0]!.codigo).toBe("viento/faldon-casi-plano");
     const cpe = { "+X": -0.7, "-X": -0.7, "+Y": -0.7, "-Y": -0.7 };
-    expect(calcularViento({ ...casi, faldones: casi.faldones!.map((f) => ({ ...f, cpe })) })!.errores).toEqual([]);
-    expect(calcularViento({ ...m, faldones: m.faldones!.map((f) => ({ ...f, cpe: { "+X": Number.NaN } })) })!.errores[0]!.codigo).toBe("viento/cpe");
+    expect(calcularViento({ ...casi, faldones: casi.faldones!.map((f) => (f.apoya.includes("CO36") ? { ...f, cpe } : f)) })!.errores).toEqual([]);
   });
   it("sin fachadas, el error de siempre con su remedio; con una de menos, también es un error", () => {
     const m = dosAguas();

@@ -1633,7 +1633,13 @@
   - **Avisos nuevos:** la cubierta de barras sin faldones y los apoyos de los que tira el viento.
   - **Validación:** las tablas contra el texto oficial, una integración por puntos aparte y el equilibrio con el motor.
   - **Por confirmar por el usuario:** VC2-a…VC2-e. Los bancos de Chrome no se han pasado.
-  - **Sigue VC3:** porches, marquesinas y cuatro aguas.
+- **2026-12-23: VC3 hecho, las cubiertas a cuatro aguas, los porches y los grandes huecos** (`docs/fem3d/viento-cubiertas.md` §9). Las cubiertas de VC2 dan los mismos números.
+  - **Cuatro aguas y planas** (tablas D.7 y D.4), sin escribir nada. Tres aguas o una planta en L siguen con sus coeficientes a mano.
+  - **Porches:** `abierta` en el faldón y, si se sabe, `obstruccion`. Zonas de las tablas D.10 y D.11 y, además, la resultante a un cuarto del borde. **El DB no da su valor:** es el cf de la EN 1991-1-4.
+  - **Grandes huecos:** `huecos` (m²) en la fachada. Los casos van con ellos abiertos y cerrados.
+  - **Corregido, de VC1:** las limatesas torcían la dirección del tablero.
+  - **Validación:** 796 casillas contra el texto oficial y el reparto por fuerza bruta (`vientoVC3.test.ts`).
+  - **Por confirmar por el usuario:** VC3-a…VC3-d. Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);
   - **pendiente (el usuario, 2026-12-23): repartir la propuesta de armado entre varios workers,** sólo en sobremesa (`optimizacion.md` §4). Antes de hacerlo, medir lo que gana y la memoria en el edificio de 7 plantas;

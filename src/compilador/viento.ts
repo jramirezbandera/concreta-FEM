@@ -553,7 +553,7 @@ export function resolverViento(m: ModeloFisico): { modelo: ModeloFisico; calculo
 }
 
 /** La hipótesis del cálculo con lo que hace el viento del programa. */
-export function hipotesisViento(v: VientoCalculado): string {
+export function hipotesisViento(v: VientoCalculado, m: Pick<ModeloFisico, "faldones" | "fachadas"> = {}): string {
   const dir = (d: DireccionViento) =>
     `según ${d.eje}, fondo ${coma(d.profundidad)} m y esbeltez ${coma(d.esbeltez)}: cp = ${coma(d.cp, 3)} y cs = ${coma(d.cs, 3)}, e = ±${coma(d.e)} m (el 5 % del ancho, ${coma(d.ancho)} m)`;
   const plantas = [...new Set([...v.x.plantas, ...v.y.plantas].map((p) => p.planta))];
@@ -562,7 +562,7 @@ export function hipotesisViento(v: VientoCalculado): string {
     return p ? `${coma(p.F)}${p.dada ? "*" : ""}` : "0";
   };
   const dadas = [...v.x.plantas, ...v.y.plantas].some((p) => p.dada);
-  const caras = v.caras ? hipotesisCaras(v) : "";
+  const caras = v.caras ? hipotesisCaras(v, m) : "";
   if (v.caras && !plantas.length)
     return (
       `Viento del DB SE-AE generado por el programa: ${v.casos.length} casos de la familia «viento» (${v.casos.join(", ")}). ` +
@@ -579,15 +579,28 @@ export function hipotesisViento(v: VientoCalculado): string {
 }
 
 /** VC: lo que se supone en el viento de los faldones y de las fachadas. */
-function hipotesisCaras(v: VientoCalculado): string {
+function hipotesisCaras(v: VientoCalculado, { faldones = [], fachadas = [] }: Pick<ModeloFisico, "faldones" | "fachadas">): string {
   const c = v.caras!;
   const de = (t: CaraViento["tipo"]) => c.caras.filter((x) => x.tipo === t).map((x) => x.id);
   const mano = c.caras.flatMap((x) => [...new Set(c.variantes.flatMap((va, i) => (x.casos[i]!.aMano ? [`${x.id} con ${va.sentido} (${coma(x.casos[i]!.zonas[0]!.cpe10)})`] : [])))]);
+  const cerrados = c.caras.filter((x) => x.tipo === "faldon" && !x.abierta).map((x) => x.id);
+  const porches = c.caras.filter((x) => x.abierta).map((x) => x.id);
+  const phi = (id: string) => ((o) => (o === undefined ? "la obstrucción más desfavorable" : `φ = ${coma(o)} o menos`))(faldones.find((f) => f.id === id)?.obstruccion);
+  const tablas = [...new Set(c.caras.flatMap((x) => x.casos.flatMap((k) => /^D\.\d+/.exec(k.tabla)?.[0] ?? [])))].sort((a, b) => Number(a.slice(2)) - Number(b.slice(2)));
+  const interior = fachadas.filter((f) => f.huecos).map((f) => `${f.id} (${coma(f.huecos!)} m²)`);
+  // El de la presión de la planta: en una fachada, sin escalar
+  const cpis = c.variantes.flatMap((va, i) => ((k) => (k?.casos[i]!.cpi ? [`${coma(k.casos[i]!.cpi!)} con ${va.sentido}`] : []))(c.caras.find((x) => x.tipo === "fachada" && x.casos[i]!.cpi))).filter((x, i, o) => o.indexOf(x) === i);
   const alturas = [...new Set(c.caras.map((x) => `${coma(x.h)} m (qe = ${coma(x.qe, 3)} kN/m²)`))];
   return (
-    `El de ${[de("faldon").length && `los faldones ${de("faldon").join(", ")}`, de("fachada").length && `las fachadas ${de("fachada").join(", ")}`].filter(Boolean).join(" y de ")} va por zonas, con los coeficientes de presión exterior del Anejo D.3 (tablas D.3, D.5 y D.6) y la presión a la altura de coronación, ${alturas.join(", ")}. ` +
-    `Cada pieza lleva el coeficiente de su área de influencia (el ancho que recoge por su menor vano). Donde la tabla da succión y presión van las dos, en casos distintos y sin mezclarlas en un faldón. Los aleros llevan por debajo la presión de la fachada que tienen al lado (UNE-EN 1991-1-4, 7.2.1(3)). ` +
-    `El edificio se supone cerrado: sin la presión interior de los grandes huecos (art. 3.3.5-3). El tablero y las paredes no arriostran.` +
+    `El de ${[cerrados.length && `los faldones ${cerrados.join(", ")}`, de("fachada").length && `las fachadas ${de("fachada").join(", ")}`, porches.length && `los porches ${porches.join(", ")}`].filter(Boolean).join(" y de ")} va por zonas, con los coeficientes del Anejo D.3${tablas.length ? ` (tablas ${tablas.join(", ")})` : ""} y la presión a la altura de coronación, ${alturas.join(", ")}. ` +
+    (porches.length
+      ? `En los porches, los coeficientes suman las dos caras del tablero, hacia arriba y hacia abajo, con ${porches.map((id) => `${id}: ${phi(id)}`).join("; ")}; además, a un agua, la resultante a un cuarto del borde de barlovento, con el coeficiente de fuerza de la UNE-EN 1991-1-4 (tabla 7.6), y a dos aguas, el viento en un solo faldón. No cuenta el viento sobre sus pilares y vigas. `
+      : "") +
+    (!cerrados.length && !de("fachada").length ? "" : `Cada pieza lleva el coeficiente de su área de influencia (el ancho que recoge por su menor vano). Donde la tabla da succión y presión van las dos, en casos distintos y sin mezclarlas en un faldón. Los aleros llevan por debajo la presión de la fachada que tienen al lado (UNE-EN 1991-1-4, 7.2.1(3)). ` +
+    (interior.length
+      ? `Con los grandes huecos de ${interior.join(", ")} entra el viento (art. 3.3.5): cpi = ${cpis.join("; ")}, igual en todas las caras de dentro y a la presión de coronación. Los casos van con los huecos abiertos y cerrados. No se cuenta lo que esa presión hace sobre el suelo o los forjados. `
+      : `El edificio se supone cerrado: sin la presión interior de los grandes huecos (art. 3.3.5-3). `)) +
+    `El tablero y las paredes no arriostran.` +
     (mano.length ? ` Coeficientes escritos a mano, en lugar de los de la norma: ${mano.join("; ")}.` : "")
   );
 }

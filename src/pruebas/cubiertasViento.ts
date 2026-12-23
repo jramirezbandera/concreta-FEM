@@ -73,6 +73,52 @@ export function sobreForjado(viento?: VientoEdificio): ModeloFisico {
   );
 }
 
+/**
+ * Cubierta a cuatro aguas de A × B m sobre pilares y vigas de hormigón a 3 m: la cumbrera, a H, de y = r a y = B − r (sin
+ * ella, una pirámide), las cuatro limatesas y pares cada A/4 en los dos sentidos, que acaban en las limatesas.
+ */
+export function cuatroAguas(A = 6, B = 9, H = 2, r = 3, viento?: VientoEdificio): ModeloFisico {
+  const n = (x: number, y: number, dz = 0) => ({ planta: "N1", x, y, ...(dz ? { dz } : {}) });
+  const M = A / 2;
+  const barras: Barra[] = [
+    ...(B - 2 * r > 0.1 ? [{ id: "CU", inicio: n(M, r, H), fin: n(M, B - r, H), seccion: "par" }] : []),
+    ...[[0, 0, r], [A, 0, r], [0, B, B - r], [A, B, B - r]].map(([x, y, yc], i) => ({ id: `LT${i + 1}`, inicio: n(x!, y!), fin: n(M, yc!, H), seccion: "par" })),
+  ];
+  const paso = A / 4;
+  const ys = [...new Set([...Array.from({ length: Math.round(B / paso) - 1 }, (_, i) => (i + 1) * paso), r, B - r])].sort((a, b) => a - b);
+  ys.forEach((y, i) => {
+    // A menos de r del extremo, el par acaba en la limatesa
+    const f = Math.min(1, Math.min(y, B - y) / r);
+    barras.push({ id: `PI${i + 1}`, inicio: n(0, y), fin: n(M * f, y, H * f), seccion: "par" }, { id: `PD${i + 1}`, inicio: n(A, y), fin: n(A - M * f, y, H * f), seccion: "par" });
+  });
+  [paso, M, A - paso].forEach((x, i) => {
+    const f = Math.min(x, A - x) / M;
+    barras.push({ id: `TA${i + 1}`, inicio: n(x, 0), fin: n(x, r * f, H * f), seccion: "par" }, { id: `TB${i + 1}`, inicio: n(x, B), fin: n(x, B - r * f, H * f), seccion: "par" });
+  });
+  const base = unAgua(20, 0, A, B);
+  return conCaras({ ...base, barras }, viento);
+}
+
+/** El porche a un agua de `unAgua`, sin cerrar. */
+export function porche(grados = 10, vuelo = 0, obstruccion?: number): ModeloFisico {
+  return abierto(conCaras(unAgua(grados, vuelo)), obstruccion);
+}
+/** Una cubierta abierta por debajo: sus faldones, porches, y sin fachadas. */
+export function abierto(m: ModeloFisico, obstruccion?: number): ModeloFisico {
+  const { fachadas: _f, ...r } = m;
+  return { ...r, faldones: m.faldones!.map((f) => ({ ...f, abierta: true, ...(obstruccion === undefined ? {} : { obstruccion }) })) };
+}
+
+/** La casa a dos aguas con un porche de 3 m delante de la fachada de x = 6, a un agua y más bajo (sólo para el viento: no compila). */
+export function casaConPorche(viento?: VientoEdificio): ModeloFisico {
+  const f = cubiertaParYNudillo();
+  const pares: Barra[] = [0, 3, 6, 9].map((y, i) => ({ id: `PO${i + 1}`, inicio: { planta: "N1", x: 6, y }, fin: { planta: "N1", x: 9, y, dz: -0.6 }, seccion: "par" }));
+  const m = conCaras({ ...f, barras: [...f.barras!, ...pares] }, viento);
+  const po = m.faldones!.find((x) => x.apoya.includes("PO1"))!;
+  const con: ModeloFisico = { ...m, faldones: m.faldones!.map((x) => (x === po ? { ...x, abierta: true } : x)), fachadas: [] };
+  return conCaras(con, viento);
+}
+
 /** El modelo girado 90° a la izquierda alrededor del origen: (x, y) → (−y, x). */
 export function girado90(f: ModeloFisico): ModeloFisico {
   const g = (p: readonly number[]): Vec2 => [-p[1]! || 0, p[0]!];

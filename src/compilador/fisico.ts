@@ -808,6 +808,16 @@ export interface Faldon {
   apoya: readonly string[];
   /** Coeficientes de viento a mano, en lugar de los del anejo D del DB SE-AE (fase VC). */
   cpe?: CpeAMano;
+  /**
+   * Un porche o una marquesina: sin cerrar por debajo, el viento le da por las dos caras (DB SE-AE, tablas D.10 y
+   * D.11) y no lleva fachadas.
+   */
+  abierta?: boolean;
+  /**
+   * De un porche, la parte del paso del viento por debajo que está cerrada, de 0 (nada) a 1 (todo: una pared, coches,
+   * mercancía). Sin escribir, la más desfavorable.
+   */
+  obstruccion?: number;
 }
 
 /**
@@ -840,6 +850,11 @@ export interface Fachada {
   trabaja?: "vertical" | "horizontal";
   /** Coeficientes de viento a mano. */
   cpe?: CpeAMano;
+  /**
+   * m² de grandes huecos que pueden estar abiertos con el viento (portones, frentes sin cerrar): con ellos entra
+   * presión en el edificio (DB SE-AE, 3.3.5). Sin escribir, fachada cerrada.
+   */
+  huecos?: number;
 }
 
 export interface ModeloFisico {

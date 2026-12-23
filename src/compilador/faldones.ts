@@ -3,8 +3,8 @@
  * por m² y las pasa a las barras y vigas que lo sostienen (`apoya`). Es sólo una superficie de carga: no
  * da rigidez, ni arriostra, ni reparte lo que le llega como un diafragma.
  *
- * **El reparto es estático.** El tablero trabaja en la dirección perpendicular a sus apoyos (la media de
- * todos, en planta). En cada franja va de apoyo en apoyo, biapoyado: la regla de la palanca, como un paño de
+ * **El reparto es estático.** El tablero trabaja en la dirección perpendicular a sus apoyos: a los que van
+ * paralelos (las correas o los pares), sin que las limatesas la tuerzan; sin dos paralelos, a la media de todos. En cada franja va de apoyo en apoyo, biapoyado: la regla de la palanca, como un paño de
  * viguetas (C4-e). El vuelo más allá del último apoyo lo equilibra con otro de dentro, que se descarga: el más
  * cercano que esté al menos a lo que mide el vuelo o, si no hay ninguno, el más lejano. Los apoyos de una
  * franja son los de todo su ancho, también a través de un hueco (el brochal de una claraboya).
@@ -144,15 +144,22 @@ export function geometriaFaldon(m: ModeloFisico, f: Faldon): Geometria {
   const vertical = apoyos.find((a) => enPlanta(a) < 1e-3 * Math.max(a.L, 1e-9) || !(a.L > 0));
   if (vertical) return mal("faldon/apoyo-vertical", `la pieza ${vertical.pieza} es vertical y no puede sostenerlo.`, [vertical.pieza]);
 
-  // La dirección media de los apoyos (módulo 180°, por el ángulo doble), por su largo en planta
+  // La dirección de los apoyos: la de la familia de paralelos con más largo en planta (una limatesa va sola)
+  const paralelos = (a: Apoyo, b: Apoyo) => Math.abs((a.B[0] - a.A[0]) * (b.B[1] - b.A[1]) - (a.B[1] - a.A[1]) * (b.B[0] - b.A[0])) < SENO_PARALELO * enPlanta(a) * enPlanta(b);
+  const familias = apoyos.map((a) => apoyos.filter((b) => paralelos(a, b))).filter((x) => new Set(x.map((b) => b.pieza)).size >= 2);
+  const suma = (x: readonly Apoyo[]) => x.reduce((s, a) => s + enPlanta(a), 0);
+  const familia = familias.length ? familias.reduce((a, b) => (suma(b) > suma(a) + 1e-9 ? b : a)) : apoyos;
+  // Dos familias que se cruzan (las correas y los pares) no dicen en cuál trabaja
+  const cruzada = familias.some((x) => !x.some((b) => familia.includes(b)) && !familia.some((b) => paralelos(b, x[0]!)));
+  // Su media, módulo 180°, por el ángulo doble
+  const mide = cruzada ? apoyos : familia;
   let [c2, s2] = [0, 0];
-  for (const a of apoyos) {
+  for (const a of mide) {
     const [dx, dy, l] = [a.B[0] - a.A[0], a.B[1] - a.A[1], enPlanta(a)];
     c2 += (dx * dx - dy * dy) / l;
     s2 += (2 * dx * dy) / l;
   }
-  const largo = apoyos.reduce((s, a) => s + enPlanta(a), 0);
-  if (Math.hypot(c2, s2) < 0.2 * largo) return mal("faldon/direccion", "sus apoyos van en direcciones cruzadas y no se sabe en cuál trabaja el tablero. Deje sólo los que lo reciben: las correas o, si no las hay, los pares.");
+  if (Math.hypot(c2, s2) < 0.2 * suma(mide)) return mal("faldon/direccion", "sus apoyos van en direcciones cruzadas y no se sabe en cuál trabaja el tablero. Deje sólo los que lo reciben: las correas o, si no las hay, los pares.");
   const fi = Math.atan2(s2, c2) / 2;
   // Exacta si va según X o según Y
   const u: Vec2 = Math.abs(Math.sin(fi)) < 1e-9 ? [1, 0] : Math.abs(Math.cos(fi)) < 1e-9 ? [0, 1] : [Math.cos(fi), Math.sin(fi)];

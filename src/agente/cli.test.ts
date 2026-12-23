@@ -23,7 +23,7 @@ import { calcular } from "../motor/calcular.ts";
 import type { ModeloAnalitico } from "../motor/modelo.ts";
 import { iniciarNucleo } from "../nucleo/index.ts";
 import { cubiertaParYNudillo } from "../pruebas/barras.ts";
-import { dosAguas } from "../pruebas/cubiertasViento.ts";
+import { dosAguas, porche } from "../pruebas/cubiertasViento.ts";
 import { casosValidos } from "../pruebas/comparar.ts";
 import { azar, fisicoAleatorio } from "../pruebas/fisicoAleatorio.ts";
 import { conForjadosAleatorios } from "../pruebas/forjadosAleatorios.ts";
@@ -354,6 +354,28 @@ describe("VC: fachadas", () => {
     // Sin la teja, con postes de madera y en la costa
     const f = dosAguas({ zona: "C", aspereza: "I" });
     expect(estado({ ...f, cargas: [], pilares: f.pilares!.map((p) => ({ ...p, seccion: "durmiente" })) })).toBe("avisos");
+  });
+});
+
+describe("VC3: porches y grandes huecos", () => {
+  it("el informe dice los casos de cada uno, la hipótesis los explica y el porche no pide fachadas", () => {
+    const md = (m: ModeloFisico) => {
+      const r = fem(["revisar", escribir(m)]);
+      expect(r.codigo).toBe(0);
+      return readFileSync(join(dir, (r.json.informe as { markdown: string }).markdown), "utf8");
+    };
+    const p = porche();
+    const a = md(p);
+    expect(a).toContain("D.10, la resultante a d/4");
+    expect(a).toContain("En los porches, los coeficientes suman las dos caras del tablero");
+    expect(a).toContain("FA1: la obstrucción más desfavorable");
+    expect(a).not.toContain("Edificio cerrado");
+    expect(fem(["fachadas", escribir(p)]).json).toMatchObject({ propuestas: [] });
+    expect(fem(["faldones", escribir(p)]).json).toMatchObject({ yaEstan: [{ id: "FA1", abierta: true }] });
+    const m = dosAguas();
+    const b = md({ ...m, fachadas: m.fachadas!.map((f) => (f.id === "FC4" ? { ...f, huecos: 12 } : f)) });
+    expect(b).toContain("cpi 0,");
+    expect(b).toContain("Con los grandes huecos de FC4 (12 m²) entra el viento");
   });
 });
 

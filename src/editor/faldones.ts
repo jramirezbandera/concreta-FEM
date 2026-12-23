@@ -2,7 +2,7 @@
  * Los faldones que hay en una cubierta de barras (fase VC, `docs/fem3d/viento-cubiertas.md` §4), para
  * proponerlos: con un clic en la planta, todos de una vez o desde `fem faldones`.
  *
- * - **Un faldón** es el plano de dos o más pares: barras inclinadas entre 5° y 75°, no sólo a tracción, sin otra
+ * - **Un faldón** es el plano de dos o más pares: barras inclinadas entre 1° y 75°, no sólo a tracción, sin otra
  *   pieza encima a lo largo (las diagonales de una cercha van bajo su par; las de una fachada, bajo su viga) y paralelas.
  * - **Sus piezas** son las que tocan esos pares en su plano: las correas, la hilera y el durmiente, y las limatesas
  *   de su borde.
@@ -25,6 +25,8 @@ import { indiceIds, type Objeto } from "./referencias.ts";
 
 const SENO = (g: number) => Math.sin((g * Math.PI) / 180);
 const COSENO = (g: number) => Math.cos((g * Math.PI) / 180);
+/** Lo que tiene que subir una barra para ser un par: 1°, la pendiente de un porche casi llano. */
+const INCLINADA = Math.sin(Math.PI / 180);
 /** Dos piezas se tocan en planta a esta distancia, m. */
 const TOCA = 0.05;
 
@@ -122,7 +124,7 @@ function calcularPropuestos(m: ModeloFisico): FaldonPropuesto[] {
     return !piezas.some((o) => o !== p && (Math.abs(o.e.u[2]) > SENO(5) || paralela(o)) && ((x) => x !== null && x > z + SEPARACION_PLANO)(cotaEn(o, M)));
   };
   // Del más largo al más corto: el plano y la dirección los da el más largo
-  const pares = piezas.sort((a, b) => b.e.L - a.e.L || (a.id < b.id ? -1 : 1)).filter((p) => !p.viga && Math.abs(p.e.u[2]) > SENO(5) && Math.abs(p.e.u[2]) < SENO(75) && cubierta(p));
+  const pares = piezas.sort((a, b) => b.e.L - a.e.L || (a.id < b.id ? -1 : 1)).filter((p) => !p.viga && Math.abs(p.e.u[2]) > INCLINADA && Math.abs(p.e.u[2]) < SENO(75) && cubierta(p));
 
   // Por planos: el que definen un par y la horizontal que lo cruza
   const grupos: { n: Vec3; d: number; h: Vec3; pares: Pieza[] }[] = [];
@@ -140,11 +142,12 @@ function calcularPropuestos(m: ModeloFisico): FaldonPropuesto[] {
   for (const g of grupos) {
     if (g.pares.length < 2) continue;
     const enPlano = (p: Pieza) => Math.max(Math.abs(punto(g.n, p.e.A) - g.d), Math.abs(punto(g.n, p.e.B) - g.d)) <= SEPARACION_PLANO;
-    const suyas = piezas.filter((p) => !g.pares.includes(p) && enPlano(p));
+    // Un enano corto cabe entero junto al plano, pero no va por él
+    const suyas = piezas.filter((p) => !g.pares.includes(p) && Math.abs(p.e.u[2]) < SENO(75) && enPlano(p));
     const horizontales = suyas.filter((p) => Math.abs(punto(p.e.u, g.h)) > COSENO(5));
     // Los pares unidos por las mismas horizontales o por una lima (sobre un muro no hay durmiente) son un faldón; dos
     // cubiertas iguales y sueltas, dos
-    const uniones = suyas.filter((p) => horizontales.includes(p) || (!p.viga && Math.abs(p.e.u[2]) > SENO(5)));
+    const uniones = suyas.filter((p) => horizontales.includes(p) || (!p.viga && Math.abs(p.e.u[2]) > INCLINADA));
     const sueltos = new Set(g.pares);
     while (sueltos.size) {
       const [semilla] = sueltos;
@@ -158,7 +161,7 @@ function calcularPropuestos(m: ModeloFisico): FaldonPropuesto[] {
         }
       if (ps.length < 2) continue;
       const hs = new Set([...us].filter((p) => horizontales.includes(p)));
-      const oblicuas = suyas.filter((p) => !p.viga && !hs.has(p) && Math.abs(p.e.u[2]) > SENO(5) && Math.abs(punto(p.e.u, g.h)) < COSENO(5));
+      const oblicuas = suyas.filter((p) => !p.viga && !hs.has(p) && Math.abs(p.e.u[2]) > INCLINADA && Math.abs(punto(p.e.u, g.h)) < COSENO(5));
       const puntos = (l: Iterable<Pieza>) => [...l].flatMap((p) => [enPlanta(p.e.A), enPlanta(p.e.B)]);
       // Con todos los pares iguales, o si lo cortan unas limas, un rectángulo hasta donde llegan sus piezas; si no, lo que envuelven
       // (según el par que mejor coincide con los demás: uno torcido, aunque sea el más largo, no lo tuerce)

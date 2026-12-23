@@ -4,8 +4,11 @@
  * forjados con diafragma rígido, que sigue con los coeficientes globales de la tabla 3.5.
  *
  * - **La cubierta:** los faldones de una planta que se tocan. Los coplanares son una sola agua. Con una, la tabla D.5;
- *   con dos de pendiente opuesta, la D.6 (si caen hacia dentro, con α < 0). Otra forma sólo se admite con todos sus
- *   coeficientes a mano (`cpe`).
+ *   con dos de pendiente opuesta, la D.6 (si caen hacia dentro, con α < 0); con cuatro hacia fuera, la D.7; casi plana
+ *   (menos de 5°), la D.4. Otra forma sólo se admite con todos sus coeficientes a mano (`cpe`).
+ * - **Un porche** (VC3, §9; `abierta`): aparte de lo cerrado, con lo que suman las dos caras del tablero. A un agua, la
+ *   D.10, y además la resultante de la estructura a un cuarto del borde de barlovento (nota de la D.10; su valor, el cf
+ *   de la EN 1991-1-4, tabla 7.6). A dos aguas, la D.11, y además con el viento en uno solo de los faldones.
  * - **La dirección:** el viento sopla según ±X y ±Y; cada tabla vale a ±45° de su eje, así que una cubierta girada
  *   toma la de su eje más cercano, con las zonas en los ejes de la cubierta. La fuerza va siempre perpendicular a la cara.
  * - **Los signos:** donde la tabla da succión y presión, van los dos sin mezclarlos en una misma cara. En una cubierta
@@ -14,13 +17,15 @@
  *   que la cruzan: del lado de la seguridad.
  * - **La cara de abajo de un alero** lleva la presión de la fachada que tiene debajo (EN 1991-1-4, 7.2.1(3)): el DB no
  *   dice nada, y el D.3-6 la admite.
- * - **Sin presión interior** (VC-c): el edificio, cerrado.
+ * - **La presión interior** (VC3, §9; 3.3.5-3 y 4): con los m² de grandes huecos de las fachadas (`huecos`), un cpi por
+ *   sentido que se resta a lo de fuera en todas las caras del recinto. Los casos, con ella y sin ella: el portón puede
+ *   estar cerrado. Sin huecos, el edificio está cerrado.
  *
  * Presión positiva: contra la cara, hacia dentro. Puro: sin IO.
  */
 import type { Vec3 } from "../motor/modelo.ts";
 import { coeficienteExposicion, type GradoAspereza } from "../normas/cteViento.ts";
-import { coeficiente, coeficienteFachada, cpeArea, D5_ALTO, D5_BAJO, D5_LATERAL, D6_PARALELA, D6_PERPENDICULAR, type Extremos, type Signo, type TablaCpe, type ZonaParamento } from "../normas/cteVientoCubiertas.ts";
+import { CF_UN_AGUA, coeficiente, coeficienteFachada, coeficienteMarquesina, cpeArea, D10_UN_AGUA, D11_DOS_AGUAS, D4_PLANA, D5_ALTO, D5_BAJO, D5_LATERAL, D6_PARALELA, D6_PERPENDICULAR, D7_CUATRO, presionInterior, type Extremos, type Signo, type TablaCpe, type ZonaParamento } from "../normas/cteVientoCubiertas.ts";
 import { puntosBarra } from "./barras.ts";
 import { cotasPlantas } from "./cotas.ts";
 import { contornoCubierta, faldonesDe, geometriaFachada, juntos, PIE, plantaRigida, repartirFachada, sinFachada, type GeometriaFachada } from "./fachadas.ts";
@@ -58,11 +63,16 @@ export interface ZonaCara {
 export interface CaraEnCaso {
   zonas: readonly ZonaCara[];
   aMano: boolean;
+  /** La presión interior que se le resta, en la misma presión qe; sin ella, no la hay en este caso. */
+  cpi?: number;
   /** De dónde salen: la tabla y cómo le da el viento. */
   tabla: string;
   /** kN: lo que recogen sus piezas y su pie. */
   F: Vec3;
 }
+
+/** El coeficiente de una zona con 10 m² (o con 1 m²), menos la presión de dentro si entra. */
+export const cpeNeto = (z: ZonaCara, k: Pick<CaraEnCaso, "cpi">, cual: "cpe10" | "cpe1" = "cpe10"): number => z[cual] - (k.cpi ?? 0);
 
 export interface CaraViento {
   id: string;
@@ -76,6 +86,8 @@ export interface CaraViento {
   area: number;
   /** Grados; en un faldón que cae hacia el centro, negativa. */
   pendiente?: number;
+  /** Un porche: los coeficientes suman las dos caras del tablero. */
+  abierta?: true;
   /** El área de influencia con la que se toma el cpe de cada pieza, m². */
   influencia: Readonly<Record<string, number>>;
   /** Por el índice de su variante en `variantes`. */
@@ -137,11 +149,15 @@ function extension(ps: readonly Vec2[], d: Vec2): [number, number] {
   return [a, b];
 }
 
-/** Una zona en los ejes del viento de la cara: x, desde la arista de barlovento; y, de través. */
+/**
+ * Una zona en los ejes del viento de la cara: x, desde la arista de barlovento; y, de través. `hasta`, además, a este
+ * lado de unas rectas: kx·x + ky·y ≤ c (las bandas junto a las limas).
+ */
 interface Rect {
   zona: string;
   x: readonly [number, number];
   y: readonly [number, number];
+  hasta?: readonly (readonly [kx: number, ky: number, c: number])[];
 }
 const TODO = [-Infinity, Infinity] as const;
 
@@ -162,13 +178,73 @@ function ejesDe(ps: readonly Vec2[], W: Vec2): Ejes {
 }
 const enEjes = (E: Ejes, P: Vec2): Vec2 => [punto(P, E.W) - E.x0, punto(P, E.C) - E.y0];
 const deEjes = (E: Ejes, q: Vec2): Vec2 => [(q[0] + E.x0) * E.W[0] + (q[1] + E.y0) * E.C[0], (q[0] + E.x0) * E.W[1] + (q[1] + E.y0) * E.C[1]];
-const zonaEn = (rs: readonly Rect[], q: Vec2): Rect => rs.find((r) => q[0] >= r.x[0] && q[0] <= r.x[1] && q[1] >= r.y[0] && q[1] <= r.y[1]) ?? rs[rs.length - 1]!;
+const zonaEn = (rs: readonly Rect[], q: Vec2): Rect => rs.find((r) => q[0] >= r.x[0] && q[0] <= r.x[1] && q[1] >= r.y[0] && q[1] <= r.y[1] && (r.hasta ?? []).every(([a, b, c]) => a * q[0] + b * q[1] <= c)) ?? rs[rs.length - 1]!;
+/** Las rectas que limitan una zona, como kx·x + ky·y ≤ c. */
+const limites = (r: Rect): (readonly [number, number, number])[] => [
+  ...(Number.isFinite(r.x[0]) ? [[-1, 0, -r.x[0]] as const] : []),
+  ...(Number.isFinite(r.x[1]) ? [[1, 0, r.x[1]] as const] : []),
+  ...(Number.isFinite(r.y[0]) ? [[0, -1, -r.y[0]] as const] : []),
+  ...(Number.isFinite(r.y[1]) ? [[0, 1, r.y[1]] as const] : []),
+  ...(r.hasta ?? []),
+];
+/** Esas rectas en planta, por dos puntos. */
+const rectasZonas = (E: Ejes, rs: readonly Rect[]): [Vec2, Vec2][] =>
+  rs.flatMap(limites).map(([a, b, c]) => {
+    const n = a * a + b * b;
+    const p: Vec2 = [(a * c) / n, (b * c) / n];
+    return [deEjes(E, p), deEjes(E, [p[0] - b, p[1] + a])];
+  });
+
+/** Lo de un polígono convexo con kx·x + ky·y ≤ c. */
+function aEsteLado(p: readonly Vec2[], [kx, ky, c]: readonly [number, number, number]): Vec2[] {
+  const r: Vec2[] = [];
+  const f = (q: Vec2) => c - kx * q[0] - ky * q[1];
+  p.forEach((a, i) => {
+    const b = p[(i + 1) % p.length]!;
+    const [fa, fb] = [f(a), f(b)];
+    if (fa >= 0) r.push(a);
+    if ((fa > 0 && fb < 0) || (fa < 0 && fb > 0)) r.push([a[0] + ((b[0] - a[0]) * fa) / (fa - fb), a[1] + ((b[1] - a[1]) * fa) / (fa - fb)]);
+  });
+  return r.length >= 3 && area(r) > 1e-9 ? r : [];
+}
+
+/** Las zonas dibujadas en un contorno: cada una, sin lo que ya es de las de antes. */
+function contornosZonas(contorno: readonly Vec2[], E: Ejes, rs: readonly Rect[]): Map<string, Vec2[][]> {
+  // Del rectángulo que lo envuelve se va quitando cada zona, que es convexa: lo que sobra, en trozos convexos
+  const ps = contorno.map((q) => enEjes(E, q));
+  const [x, y] = [extension(ps, [1, 0]), extension(ps, [0, 1])];
+  let quedan: Vec2[][] = [[[x[0] - 1, y[0] - 1], [x[1] + 1, y[0] - 1], [x[1] + 1, y[1] + 1], [x[0] - 1, y[1] + 1]]];
+  const r = new Map<string, Vec2[][]>();
+  for (const z of rs) {
+    const ls = limites(z);
+    const siguen: Vec2[][] = [];
+    for (const p of quedan) {
+      const dentro = ls.reduce<Vec2[]>((q, l) => (q.length ? aEsteLado(q, l) : q), [...p]);
+      if (!dentro.length) {
+        siguen.push(p);
+        continue;
+      }
+      const suyos = recortar(contorno, dentro.map((q) => deEjes(E, q)));
+      if (suyos.length) r.set(z.zona, [...(r.get(z.zona) ?? []), ...suyos]);
+      let resto: Vec2[] = [...p];
+      for (const l of ls) {
+        const fuera = aEsteLado(resto, [-l[0], -l[1], -l[2]]);
+        if (fuera.length) siguen.push(fuera);
+        resto = aEsteLado(resto, l);
+        if (!resto.length) break;
+      }
+    }
+    quedan = siguen;
+  }
+  return r;
+}
 
 /** Las zonas de una cara para un sentido, con sus coeficientes por signo. */
 interface ZonasFaldon {
   E: Ejes;
   rects: Rect[];
-  tabla: TablaCpe;
+  /** Los dos coeficientes de una zona con el signo del caso. */
+  de(zona: string, signo: Signo): Extremos;
   nombre: string;
   /** A qué lado está: lo que decide qué signo le toca en cada caso. */
   lado: "barlovento" | "sotavento" | "unico";
@@ -182,9 +258,12 @@ interface Agua {
 }
 interface Cubierta {
   aguas: Agua[];
-  forma: "un-agua" | "dos-aguas" | "limahoya" | "otra";
+  forma: "plana" | "un-agua" | "dos-aguas" | "limahoya" | "cuatro-aguas" | "otra";
   puntos: Vec2[];
 }
+/** Menos que esto es una cubierta plana, grados. */
+const PLANA = 5 - 1e-6;
+const centroSegun = (a: Agua, d: Vec2) => ((e) => (e[0] + e[1]) / 2)(extension(a.faldones.flatMap((f) => [...f.faldon.contorno]), d));
 
 /** Las cubiertas de una planta: los faldones que se tocan, por aguas. */
 function cubiertas(gs: readonly GeometriaFaldon[]): Cubierta[] {
@@ -202,17 +281,30 @@ function cubiertas(gs: readonly GeometriaFaldon[]): Cubierta[] {
         return p.normal[0] * g.normal[0] + p.normal[1] * g.normal[1] + p.normal[2] * g.normal[2] > Math.cos(Math.PI / 90) && Math.abs(p.plano[0] * Q[0] + p.plano[1] * Q[1] + p.plano[2] - (g.plano[0] * Q[0] + g.plano[1] * Q[1] + g.plano[2])) < 0.3;
       });
       if (a) a.faldones.push(g);
-      else aguas.push({ faldones: [g], g: uni([g.normal[0], g.normal[1]]) });
+      else {
+        // Uno llano no baja hacia ningún lado: el de su primer lado
+        const [p, q] = g.faldon.contorno;
+        aguas.push({ faldones: [g], g: uni(g.pendiente > 0.1 ? [g.normal[0], g.normal[1]] : [q![0] - p![0], q![1] - p![1]]) });
+      }
     }
     const puntos = suyos.flatMap((g) => [...g.faldon.contorno]);
     let forma: Cubierta["forma"] = "otra";
-    if (aguas.length === 1) forma = "un-agua";
+    if (suyos.every((g) => g.pendiente < PLANA)) forma = "plana";
+    else if (aguas.length === 1) forma = "un-agua";
     else if (aguas.length === 2 && punto(aguas[0]!.g, aguas[1]!.g) < -COS_OPUESTA) {
-      const medio = (a: Agua) => ((e) => (e[0] + e[1]) / 2)(extension(a.faldones.flatMap((f) => [...f.faldon.contorno]), aguas[0]!.g));
       // La primera, más allá según su bajada: caen hacia fuera desde la cumbrera
-      const d = medio(aguas[0]!) - medio(aguas[1]!);
+      const d = centroSegun(aguas[0]!, aguas[0]!.g) - centroSegun(aguas[1]!, aguas[0]!.g);
       if (Math.abs(d) > 0.1) forma = d > 0 ? "dos-aguas" : "limahoya";
-    }
+    } else if (
+      aguas.length === 4 &&
+      // Dos parejas opuestas y perpendiculares entre sí, cada una hacia fuera
+      aguas.every((a) => {
+        const cos = aguas.filter((b) => b !== a).map((b) => ({ b, c: punto(a.g, b.g) }));
+        const frente = cos.filter((x) => x.c < -COS_OPUESTA);
+        return frente.length === 1 && cos.every((x) => x === frente[0] || Math.abs(x.c) < Math.sin(Math.PI / 36)) && centroSegun(a, a.g) - centroSegun(frente[0]!.b, a.g) > 0.1;
+      })
+    )
+      forma = "cuatro-aguas";
     r.push({ aguas, forma, puntos });
   }
   return r;
@@ -220,8 +312,12 @@ function cubiertas(gs: readonly GeometriaFaldon[]): Cubierta[] {
 
 const TIPO_VIENTO = { frente: "de frente", bajo: "contra el alero bajo", alto: "contra el alero alto", largo: "a lo largo" } as const;
 
-/** Las zonas de un agua para un sentido (figuras D.5 y D.6). `h`, la coronación sobre la rasante. */
+/** De una tabla, los dos coeficientes de una zona; si no tiene ese signo, los del único que da. */
+const deTabla = (t: TablaCpe, alfa: number) => (zona: string, signo: Signo): Extremos => coeficiente(t, zona, alfa, signo) ?? coeficiente(t, zona, alfa, signo === "succion" ? "presion" : "succion")!;
+
+/** Las zonas de un agua para un sentido (figuras D.4 a D.7). `h`, la coronación sobre la rasante. */
 function zonasAgua(c: Cubierta, a: Agua, w: { eje: 0 | 1; signo: 1 | -1 }, h: number): ZonasFaldon {
+  const alfa = (c.forma === "limahoya" ? -1 : 1) * a.faldones[0]!.pendiente;
   const eje = c.aguas[0]!.g;
   const sopla: Vec2 = w.eje === 0 ? [w.signo, 0] : [0, w.signo];
   const frontal = ejeCercano(eje) === w.eje;
@@ -236,10 +332,13 @@ function zonasAgua(c: Cubierta, a: Agua, w: { eje: 0 | 1; signo: 1 | -1 }, h: nu
     { zona: "G", x: [-Infinity, t10], y: TODO },
     { zona: "H", x: TODO, y: TODO },
   ];
+  if (c.forma === "plana")
+    return { E, rects: [...borde().slice(0, 3), { zona: "H", x: [-Infinity, e / 2], y: TODO }, { zona: "I", x: TODO, y: TODO }], de: deTabla(D4_PLANA, 5), nombre: "D.4, bordes con aristas", lado: "barlovento" };
+  if (c.forma === "cuatro-aguas") return zonasCuatroAguas(c, a, E, e, borde());
   if (c.forma === "un-agua") {
     if (frontal) {
       const bajo = punto(a.g, E.W) < 0;
-      return { E, rects: borde(), tabla: bajo ? D5_BAJO : D5_ALTO, nombre: `D.5 ${bajo ? "a" : "b"}), ${bajo ? TIPO_VIENTO.bajo : TIPO_VIENTO.alto}`, lado: bajo ? "barlovento" : "unico" };
+      return { E, rects: borde(), de: deTabla(bajo ? D5_BAJO : D5_ALTO, alfa), nombre: `D.5 ${bajo ? "a" : "b"}), ${bajo ? TIPO_VIENTO.bajo : TIPO_VIENTO.alto}`, lado: bajo ? "barlovento" : "unico" };
     }
     const bajoEn0 = punto(a.g, E.C) < 0;
     const [zonaA, zonaB] = bajoEn0 ? ["Finf", "Fsup"] : ["Fsup", "Finf"];
@@ -252,7 +351,7 @@ function zonasAgua(c: Cubierta, a: Agua, w: { eje: 0 | 1; signo: 1 | -1 }, h: nu
         { zona: "H", x: [-Infinity, e / 2], y: TODO },
         { zona: "I", x: TODO, y: TODO },
       ],
-      tabla: D5_LATERAL,
+      de: deTabla(D5_LATERAL, alfa),
       nombre: `D.5 c), ${TIPO_VIENTO.largo}`,
       lado: "unico",
     };
@@ -261,7 +360,7 @@ function zonasAgua(c: Cubierta, a: Agua, w: { eje: 0 | 1; signo: 1 | -1 }, h: nu
   const suOtra = ejesDe(otra.faldones.flatMap((f) => [...f.faldon.contorno]), E.W);
   if (frontal) {
     const barlovento = suyo.x0 + suyo.d / 2 < suOtra.x0 + suOtra.d / 2;
-    if (barlovento) return { E, rects: borde(), tabla: D6_PERPENDICULAR, nombre: `D.6 a), ${TIPO_VIENTO.frente}, a barlovento`, lado: "barlovento" };
+    if (barlovento) return { E, rects: borde(), de: deTabla(D6_PERPENDICULAR, alfa), nombre: `D.6 a), ${TIPO_VIENTO.frente}, a barlovento`, lado: "barlovento" };
     const cumbrera = suyo.x0 - E.x0;
     return {
       E,
@@ -269,7 +368,7 @@ function zonasAgua(c: Cubierta, a: Agua, w: { eje: 0 | 1; signo: 1 | -1 }, h: nu
         { zona: "J", x: [-Infinity, cumbrera + t10], y: TODO },
         { zona: "I", x: TODO, y: TODO },
       ],
-      tabla: D6_PERPENDICULAR,
+      de: deTabla(D6_PERPENDICULAR, alfa),
       nombre: `D.6 a), ${TIPO_VIENTO.frente}, a sotavento`,
       lado: "sotavento",
     };
@@ -283,9 +382,100 @@ function zonasAgua(c: Cubierta, a: Agua, w: { eje: 0 | 1; signo: 1 | -1 }, h: nu
       { zona: "H", x: [-Infinity, e / 2], y: TODO },
       { zona: "I", x: TODO, y: TODO },
     ],
-    tabla: D6_PARALELA,
+    de: deTabla(D6_PARALELA, alfa),
     nombre: `D.6 b), ${TIPO_VIENTO.largo}`,
     lado: "unico",
+  };
+}
+
+/** La cota de un agua en los ejes del viento: kx·x + ky·y + c. */
+function planoEn(E: Ejes, a: Agua): [number, number, number] {
+  const p = a.faldones[0]!.plano;
+  const O = deEjes(E, [0, 0]);
+  return [p[0] * E.W[0] + p[1] * E.W[1], p[0] * E.C[0] + p[1] * E.C[1], p[0] * O[0] + p[1] * O[1] + p[2]];
+}
+
+/**
+ * Las zonas de un faldón de una cubierta a cuatro aguas (figura D.7). Las bandas junto a las limas van por el cruce de
+ * los dos planos. La J, a e/10 de la limatesa medido a lo largo o de través, lo que más dé (la figura acota una cosa y
+ * dibuja otra). Con la cumbrera de frente, la M llega hasta el final, como en la figura.
+ */
+function zonasCuatroAguas(c: Cubierta, a: Agua, E: Ejes, e: number, borde: Rect[]): ZonasFaldon {
+  const baja = (x: Agua) => punto(x.g, E.W);
+  const [frente, detras] = [c.aguas.find((x) => baja(x) < -0.5)!, c.aguas.find((x) => baja(x) > 0.5)!];
+  const de = deTabla(D7_CUATRO, frente.faldones[0]!.pendiente);
+  if (a === frente) return { E, rects: borde, de, nombre: "D.7, a barlovento", lado: "barlovento" };
+  const mio = planoEn(E, a);
+  // Cuánto sube el plano del vecino sobre el suyo: cero en la lima
+  const sobre = (v: Agua): [number, number, number] => ((p) => [p[0] - mio[0], p[1] - mio[1], p[2] - mio[2]] as [number, number, number])(planoEn(E, v));
+  const banda = (zona: string, v: Agua, ancho: (kx: number, ky: number) => number): Rect => {
+    const [kx, ky, k] = sobre(v);
+    return { zona, x: TODO, y: TODO, hasta: [[kx, ky, ancho(Math.abs(kx), Math.abs(ky)) * (e / 10) - k]] };
+  };
+  // La cumbrera, si va de través: lo que mide el borde de barlovento del faldón de detrás
+  const ps = detras.faldones.flatMap((f) => f.faldon.contorno.map((q) => enEjes(E, q)));
+  const x0 = Math.min(...ps.map((q) => q[0]));
+  const suyos = extension(ps.filter((q) => q[0] < x0 + 0.1), [0, 1]);
+  const deFrente = suyos[1] - suyos[0] > 0.3;
+  if (a === detras)
+    return {
+      E,
+      rects: [...(deFrente ? [banda("K", frente, (kx) => kx)] : []), ...c.aguas.filter((x) => x !== frente && x !== detras).map((v) => banda("J", v, Math.max)), { zona: "I", x: TODO, y: TODO }],
+      de,
+      nombre: "D.7, a sotavento",
+      lado: "unico",
+    };
+  return { E, rects: [banda("L", frente, (kx) => kx), { zona: "M", x: deFrente ? TODO : [-Infinity, e / 2], y: TODO }, { zona: "N", x: TODO, y: TODO }], de, nombre: "D.7, de lado", lado: "unico" };
+}
+
+/**
+ * Las zonas de un porche para un sentido (figuras D.10 y D.11). `forma` 0, las zonas de la tabla en todo el tablero; las
+ * demás, las descentradas que pide la norma para la estructura: a un agua, la resultante a d/4 del borde de barlovento,
+ * que es el doble del cf en la mitad de barlovento; a dos aguas, el viento sólo en un faldón (1, el de barlovento; 2, el otro).
+ */
+function zonasPorche(c: Cubierta, a: Agua, w: { eje: 0 | 1; signo: 1 | -1 }, forma: 0 | 1 | 2, phi: number | undefined): ZonasFaldon {
+  const pendiente = Math.max(...c.aguas.flatMap((x) => x.faldones.map((f) => f.pendiente)));
+  const eje = c.aguas[0]!.g;
+  const sopla: Vec2 = w.eje === 0 ? [w.signo, 0] : [0, w.signo];
+  const frontal = ejeCercano(eje) === w.eje;
+  const base: Vec2 = frontal ? eje : [-eje[1] || 0, eje[0]];
+  const E = ejesDe(c.puntos, punto(base, sopla) >= 0 ? base : menos(base));
+  const doble = (x: number): Extremos => [x, x];
+  const cero = (): Extremos => [0, 0];
+  // Las bandas de la figura van con la pendiente; en uno llano, con el viento
+  const F = pendiente < PLANA || frontal ? E : ejesDe(c.puntos, eje);
+  const lados = (t: string): Rect[] => [
+    { zona: t, x: TODO, y: [-Infinity, F.b / 10] },
+    { zona: t, x: TODO, y: [F.b * 0.9, Infinity] },
+  ];
+  const extremos: Rect[] = [
+    { zona: "C", x: [-Infinity, F.d / 10], y: TODO },
+    { zona: "C", x: [F.d * 0.9, Infinity], y: TODO },
+  ];
+  const resto: Rect = { zona: "A", x: TODO, y: TODO };
+  if (c.forma === "un-agua" || c.forma === "plana") {
+    if (forma)
+      return {
+        E,
+        rects: [{ zona: "barlovento", x: [-Infinity, E.d / 2], y: TODO }, { zona: "sotavento", x: TODO, y: TODO }],
+        de: (z, s) => (z === "barlovento" ? doble(2 * coeficienteMarquesina(CF_UN_AGUA, "cf", pendiente, s, phi)) : cero()),
+        nombre: "D.10, la resultante a d/4",
+        lado: "barlovento",
+      };
+    return { E: F, rects: [...lados("B"), ...extremos, resto], de: (z, s) => doble(coeficienteMarquesina(D10_UN_AGUA, z, pendiente, s, phi)), nombre: "D.10", lado: "barlovento" };
+  }
+  const alfa = c.forma === "limahoya" ? -pendiente : pendiente;
+  const otra = c.aguas.find((x) => x !== a)!;
+  // En el sentido de la cumbrera, el primero de los dos
+  const primero = frontal ? centroSegun(a, E.W) < centroSegun(otra, E.W) : a === c.aguas[0];
+  const cumbrera = (extension(a.faldones.flatMap((f) => [...f.faldon.contorno]), F.W)[punto(menos(F.W), a.g) > 0 === (c.forma === "dos-aguas") ? 1 : 0] ?? 0) - F.x0;
+  const da = forma === 0 || (forma === 1) === primero;
+  return {
+    E: F,
+    rects: da ? [...lados("B"), ...extremos, { zona: "D", x: [cumbrera - F.d / 10, cumbrera + F.d / 10], y: TODO }, resto] : [{ zona: "sin viento", x: TODO, y: TODO }],
+    de: (z, s) => (da ? doble(coeficienteMarquesina(D11_DOS_AGUAS, z, alfa, s, phi)) : cero()),
+    nombre: forma ? "D.11, el viento en un solo faldón" : "D.11",
+    lado: "barlovento",
   };
 }
 
@@ -493,13 +683,20 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
   for (const f of fa) for (const s of Object.keys(f.cpe ?? {})) if (amano(f.cpe, s as Sentido) === null || !SENTIDOS.some((x) => x.id === s)) errores.push({ codigo: "viento/cpe", mensaje: `La fachada ${f.id}: su coeficiente de viento «${s}» tiene que ser un número, en +X, -X, +Y o -Y.`, ids: [f.id] });
 
   type Parte = { tramos: TramoFaldon[]; F: Vec3; id: string };
+  /** Lo que distingue a los casos de un sentido: los signos, si entra el viento en el edificio y el reparto en los porches. */
+  interface RepartoViento {
+    barlovento: Signo;
+    sotavento: Signo;
+    interior: boolean;
+    porche: 0 | 1 | 2;
+  }
   interface Cara {
     datos: Omit<CaraViento, "casos">;
-    /** Con los signos de barlovento y de sotavento de la variante. */
-    enCaso(w: (typeof SENTIDOS)[number], barlovento: Signo, sotavento: Signo): { cara: Omit<CaraEnCaso, "F">; parte: Parte; pie?: { planta: string; F: Vec2; Mz: number } } | null;
+    enCaso(w: (typeof SENTIDOS)[number], v: RepartoViento): { cara: Omit<CaraEnCaso, "F">; parte: Parte; pie?: { planta: string; F: Vec2; Mz: number } } | null;
   }
   const caras: Cara[] = [];
   let coronacion = 0;
+  let conInterior = false;
   const geometrias = new Map<string, GeometriaFachada>();
   for (const f of fa) {
     const g = geometriaFachada(m, f, v.rasante);
@@ -513,14 +710,22 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
   for (const f of fs) {
     const g = geometriaFaldon(m, f);
     if (!g.ok) errores.push(g.problema);
+    if (f.obstruccion !== undefined && !(f.obstruccion >= 0 && f.obstruccion <= 1)) errores.push({ codigo: "viento/obstruccion", mensaje: `El faldón ${f.id}: la obstrucción bajo un porche va de 0 (nada) a 1 (todo cerrado).`, ids: [f.id] });
+  }
+  for (const g of geometrias.values()) {
+    const h = g.fachada.huecos;
+    if (h !== undefined && !(h >= 0 && h <= g.pared.area * 1.02)) errores.push({ codigo: "viento/huecos", mensaje: `La fachada ${g.fachada.id} mide ${coma(g.pared.area, 1)} m²: sus grandes huecos no pueden sumar ${coma(h, 1)}.`, ids: [g.fachada.id] });
   }
   if (errores.length) return { variantes: [], caras: [], plantas, coronacion, errores, avisos };
 
   for (const planta of new Set([...fs, ...fa].map((x) => x.planta))) {
     const k = m.plantas.findIndex((p) => p.id === planta);
-    const gs = faldonesDe(m, planta);
+    const todos = faldonesDe(m, planta);
+    const [gs, porches] = [todos.filter((g) => !g.faldon.abierta), todos.filter((g) => g.faldon.abierta)];
+    // Sólo con porches, nada recoge el viento por delante: sus pilares, como mucho
+    if (porches.length && !gs.length && !plantaRigida(m, planta)) plantas.add(planta);
     const suyas = [...geometrias.values()].filter((g) => g.fachada.planta === planta);
-    const altos = [...gs.flatMap((g) => g.faldon.contorno.map((q) => g.plano[0] * q[0] + g.plano[1] * q[1] + g.plano[2])), ...suyas.flatMap((g) => g.pared.faldon.contorno.map((q) => q[1]))];
+    const altos = [...(gs.length || suyas.length ? gs : porches).flatMap((g) => g.faldon.contorno.map((q) => g.plano[0] * q[0] + g.plano[1] * q[1] + g.plano[2])), ...suyas.flatMap((g) => g.pared.faldon.contorno.map((q) => q[1]))];
     const recinto = recintoDe(m, k, suyas, gs.flatMap((g) => [...g.faldon.contorno]));
     const hPlanta = Math.max(...altos) - v.rasante;
     if (!(hPlanta > 0)) {
@@ -541,6 +746,8 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
       });
       return {
         lineas,
+        /** Si debajo está el edificio; si no, un alero. */
+        dentro: (P: Vec2): boolean => (cierra ? recinto.anillos.some((r) => puntoEnPoligono(P, r)) : !ls.some(({ l }) => ((q: Vec2) => punto(q, l.n) > 1e-6 && punto(q, l.t) >= 0 && punto(q, l.t) <= l.L)([P[0] - l.a[0], P[1] - l.a[1]]))),
         valor: (P: Vec2, A: number): number => {
           if (recinto.anillos.some((r) => puntoEnPoligono(P, r))) return 0;
           let mejor: number | null = null;
@@ -558,6 +765,44 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
     };
     const alerosDe = new Map(SENTIDOS.map((w) => [w.id, debajo(w)] as const));
 
+    // Una pared bajo un porche no cierra nada: el viento le da por las dos caras
+    const libre = (g: GeometriaFachada) => ((M: Vec2) => porches.length > 0 && !gs.some((x) => puntoEnPoligono(M, x.faldon.contorno)))([(g.fachada.puntos[0][0] + g.fachada.puntos[1][0]) / 2 - 0.05 * g.n[0], (g.fachada.puntos[0][1] + g.fachada.puntos[1][1]) / 2 - 0.05 * g.n[1]]);
+    for (const g of suyas)
+      if (libre(g) && SENTIDOS.some((s) => amano(g.fachada.cpe, s.id) === null))
+        errores.push({ codigo: "viento/pared-en-porche", mensaje: `La fachada ${g.fachada.id} es una pared bajo un porche: el viento le da por las dos caras, como a una pared libre (DB SE-AE, 3.3.5-1), y el programa no pone sus coeficientes. Si ese lado está abierto, quítela; si no, escríbalos en los cuatro sentidos: de frente, por lo menos 1,3 (0,8 de una cara y 0,5 de la otra).`, ids: [g.fachada.id] });
+
+    // La presión que entra por los grandes huecos, en cada sentido: la misma en todas las caras del recinto
+    const conHuecos = suyas.filter((g) => (g.fachada.huecos ?? 0) > 0 && !libre(g));
+    const cpiDe = new Map<Sentido, number>();
+    conInterior ||= conHuecos.length > 0;
+    if (conHuecos.length)
+      for (const w of SENTIDOS) {
+        let esbeltez = 1;
+        const huecos = conHuecos.map((g) => {
+          const lado: Lado = { a: g.fachada.puntos[0], t: g.t, n: g.n, L: g.L };
+          const z = zonasLado(lado, recinto, w, hPlanta);
+          esbeltez = z.esbeltez;
+          // En una fachada de lado no se sabe en qué zona está el hueco: la que más tira de las suyas
+          const cs = z.zonas.filter((x) => x.s[1] > 1e-6 && x.s[0] < g.L - 1e-6).map((x) => coeficienteFachada(x.zona, z.esbeltez, 10));
+          return { area: g.fachada.huecos!, cpe: amano(g.fachada.cpe, w.id) ?? cs.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a)) };
+        });
+        cpiDe.set(w.id, presionInterior(huecos, esbeltez));
+      }
+    {
+      // Por lados: las fachadas que miran a lo mismo, juntas
+      const lados: { n: Vec2; huecos: number; area: number; ids: string[] }[] = [];
+      for (const g of suyas) {
+        const l = lados.find((x) => punto(x.n, g.n) > 0.99);
+        const h = g.fachada.huecos ?? 0;
+        if (l) [l.huecos, l.area] = [l.huecos + h, l.area + g.pared.area];
+        else lados.push({ n: g.n, huecos: h, area: g.pared.area, ids: [] });
+        (l ?? lados[lados.length - 1]!).ids.push(g.fachada.id);
+      }
+      const abiertos = lados.filter((l) => l.huecos > 0.3 * l.area);
+      if (abiertos.length >= 2)
+        avisos.push({ codigo: "viento/muy-abierto", mensaje: `Los huecos de ${abiertos.flatMap((l) => l.ids).join(", ")} pasan del 30 % en ${abiertos.length} lados: con dos o más, el viento va como en un porche (DB SE-AE, 3.3.5-1). Marque sus faldones como porche y quite esas fachadas, o revise los huecos.`, ids: abiertos.flatMap((l) => l.ids) });
+    }
+
     for (const c of cubiertas(gs)) {
       const ids = c.aguas.flatMap((a) => a.faldones.map((f) => f.faldon.id));
       const h = Math.max(...c.aguas.flatMap((a) => a.faldones.flatMap((f) => f.faldon.contorno.map((q) => f.plano[0] * q[0] + f.plano[1] * q[1] + f.plano[2])))) - v.rasante;
@@ -566,87 +811,81 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
       if (c.forma === "otra" && faltan.length) {
         errores.push({
           codigo: "viento/cubierta-forma",
-          mensaje: `El programa pone el viento en las cubiertas a un agua y a dos aguas (tablas D.5 y D.6 del DB SE-AE). La de ${ids.join(", ")} tiene ${c.aguas.length} aguas: escriba el coeficiente de viento de ${faltan.map((f) => f.faldon.id).join(", ")} en los cuatro sentidos.`,
+          mensaje: `El programa pone el viento en las cubiertas planas, a un agua, a dos y a cuatro aguas (tablas D.4 a D.7 del DB SE-AE). La de ${ids.join(", ")} tiene ${c.aguas.length} aguas: escriba el coeficiente de viento de ${faltan.map((f) => f.faldon.id).join(", ")} en los cuatro sentidos.`,
           ids,
         });
         continue;
       }
-      const llano = c.aguas.flatMap((a) => a.faldones).find((f) => f.pendiente < 5 - 1e-6 && SENTIDOS.some((s) => amano(f.faldon.cpe, s.id) === null));
+      const llano = c.forma === "plana" ? undefined : c.aguas.flatMap((a) => a.faldones).find((f) => f.pendiente < PLANA && SENTIDOS.some((s) => amano(f.faldon.cpe, s.id) === null));
       if (llano) {
-        errores.push({ codigo: "viento/faldon-casi-plano", mensaje: `El faldón ${llano.faldon.id} tiene ${coma(llano.pendiente)}° de pendiente. Con menos de 5° es una cubierta plana (tabla D.4), que el programa todavía no pone: escriba su coeficiente de viento en los cuatro sentidos.`, ids: [llano.faldon.id] });
+        errores.push({ codigo: "viento/faldon-casi-plano", mensaje: `El faldón ${llano.faldon.id} tiene ${coma(llano.pendiente)}° de pendiente. y otros de su cubierta, más de 5°: ninguna tabla de la norma vale para los dos. Escriba su coeficiente de viento en los cuatro sentidos.`, ids: [llano.faldon.id] });
         continue;
       }
-      for (const a of c.aguas)
-        for (const g of a.faldones) {
-          const alfa = c.forma === "limahoya" ? -g.pendiente : g.pendiente;
-          // El viento también da en las claraboyas, que lo pasan a su marco
-          const ciego = { ...g, region: { contorno: g.faldon.contorno, huecos: [] } };
-          const u = repartirFaldon(ciego);
-          if (!u.ok) {
-            errores.push(u.problema);
-            continue;
-          }
-          const influencia = areasInfluencia(ejes, u.tramos, g.crece, false);
-          const qe = v.qb * ce;
-          const F: Vec3 = [-g.normal[0] * qe * g.crece, -g.normal[1] * qe * g.crece, -g.normal[2] * qe * g.crece];
-          const total = area(g.faldon.contorno) * g.crece;
-          caras.push({
-            datos: { id: g.faldon.id, tipo: "faldon", planta, h, ce, qe, area: total, pendiente: alfa, influencia },
-            enCaso(w, barlovento, sotavento) {
-              const mano = amano(g.faldon.cpe, w.id);
-              if (mano !== null) return { cara: { zonas: [{ zona: "a mano", cpe10: mano, cpe1: mano, area: total, contornos: [g.faldon.contorno] }], aMano: true, tabla: "a mano" }, parte: { id: g.faldon.id, F, tramos: u.tramos.map((t) => ({ ...t, qa: t.qa * mano, qb: t.qb * mano })) } };
-              const z = zonasAgua(c, a, w, h);
-              const signo: Signo = z.lado === "sotavento" ? sotavento : barlovento;
-              const otro: Signo = signo === "succion" ? "presion" : "succion";
-              // La zona que no tiene ese signo lleva el único que da la tabla
-              const de = (zona: string): Extremos => coeficiente(z.tabla, zona, alfa, signo) ?? coeficiente(z.tabla, zona, alfa, otro)!;
-              const alero = alerosDe.get(w.id)!;
-              const lineas: [Vec2, Vec2][] = [
-                ...z.rects.flatMap((r) => [
-                  ...r.x.filter(Number.isFinite).map((x) => [deEjes(z.E, [x, 0]), deEjes(z.E, [x, 1])] as [Vec2, Vec2]),
-                  ...r.y.filter(Number.isFinite).map((y) => [deEjes(z.E, [0, y]), deEjes(z.E, [1, y])] as [Vec2, Vec2]),
-                ]),
-                ...alero.lineas,
-              ];
-              const campo: CampoFaldon = {
-                lineas: unicas(lineas),
-                valor: () => 1,
-                porPieza: (P, pieza) => {
-                  const A = influencia[pieza] ?? 0;
-                  return cpeArea(de(zonaEn(z.rects, enEjes(z.E, P)).zona), A) - alero.valor(P, A);
-                },
-              };
-              const r = repartirFaldon(ciego, campo);
-              if (!r.ok) return null;
-              const [lx, ly] = [z.E.d + 1, z.E.b + 1];
-              const cerca = (q: readonly [number, number], L: number): [number, number] => [Math.max(q[0], -1), Math.min(q[1], L)];
-              // Los rectángulos se prueban en su orden: cada uno, sin lo que ya es de los de antes
-              const zonas = new Map<string, Vec2[][]>();
-              const xs = cortes(z.rects.flatMap((q) => cerca(q.x, lx)));
-              const ys = cortes(z.rects.flatMap((q) => cerca(q.y, ly)));
-              for (let i = 0; i + 1 < xs.length; i++) {
-                // A lo ancho, seguidas las de la misma zona
-                let j0 = 0;
-                for (let j = 0; j + 1 < ys.length; j++) {
-                  const zona = zonaEn(z.rects, [(xs[i]! + xs[i + 1]!) / 2, (ys[j]! + ys[j + 1]!) / 2]).zona;
-                  const sig = j + 2 < ys.length ? zonaEn(z.rects, [(xs[i]! + xs[i + 1]!) / 2, (ys[j + 1]! + ys[j + 2]!) / 2]).zona : null;
-                  if (sig === zona) continue;
-                  const ps = recortar(g.faldon.contorno, ([[xs[i]!, ys[j0]!], [xs[i + 1]!, ys[j0]!], [xs[i + 1]!, ys[j + 1]!], [xs[i]!, ys[j + 1]!]] as Vec2[]).map((q) => deEjes(z.E, q)));
-                  if (ps.length) zonas.set(zona, [...(zonas.get(zona) ?? []), ...ps]);
-                  j0 = j + 1;
-                }
-              }
-              return {
-                cara: {
-                  zonas: [...zonas].map(([zona, contornos]) => ({ zona, cpe10: de(zona)[0], cpe1: de(zona)[1], area: contornos.reduce((s, p) => s + area(p), 0) * g.crece, contornos })),
-                  aMano: false,
-                  tabla: z.nombre,
-                },
-                parte: { id: g.faldon.id, F, tramos: r.tramos },
-              };
+      for (const a of c.aguas) for (const g of a.faldones) ponerFaldon(g, h, ce, c.forma === "limahoya" ? -g.pendiente : g.pendiente, (w) => zonasAgua(c, a, w, h), alerosDe);
+    }
+
+    for (const c of cubiertas(porches)) {
+      const suyos = c.aguas.flatMap((a) => a.faldones);
+      const ids = suyos.map((f) => f.faldon.id);
+      const h = Math.max(...suyos.flatMap((f) => f.faldon.contorno.map((q) => f.plano[0] * q[0] + f.plano[1] * q[1] + f.plano[2]))) - v.rasante;
+      const ce = coeficienteExposicion(h, v.aspereza);
+      const pendiente = Math.max(...suyos.map((f) => f.pendiente));
+      const limite = c.forma === "limahoya" ? 20 : 30;
+      const faltan = suyos.filter((f) => SENTIDOS.some((s) => amano(f.faldon.cpe, s.id) === null));
+      const fuera = c.forma === "otra" || c.forma === "cuatro-aguas" ? `tiene ${c.aguas.length} aguas` : pendiente > limite + 1e-6 ? `tiene ${coma(pendiente, 1)}° de pendiente` : null;
+      if (fuera && faltan.length) {
+        errores.push({ codigo: "viento/porche-forma", mensaje: `La norma da el viento de los porches a un agua (hasta 30°) y a dos aguas (hasta 30°, o 20° si caen hacia dentro; tablas D.10 y D.11 del DB SE-AE). El de ${ids.join(", ")} ${fuera}: escriba el coeficiente de viento de ${faltan.map((f) => f.faldon.id).join(", ")} en los cuatro sentidos.`, ids });
+        continue;
+      }
+      const phi = suyos.some((f) => f.faldon.obstruccion === undefined) ? undefined : Math.max(...suyos.map((f) => f.faldon.obstruccion!));
+      for (const a of c.aguas) for (const g of a.faldones) ponerFaldon(g, h, ce, c.forma === "limahoya" ? -g.pendiente : g.pendiente, (w, r) => zonasPorche(c, a, w, r.porche, phi), null);
+    }
+
+    /** Una cara de cubierta con sus zonas. `aleros`, lo que le da por debajo; un porche no lo lleva: ya va en sus coeficientes. */
+    function ponerFaldon(g: GeometriaFaldon, h: number, ce: number, alfa: number, zonas: (w: (typeof SENTIDOS)[number], r: RepartoViento) => ZonasFaldon, aleros: typeof alerosDe | null): void {
+      // El viento también da en las claraboyas, que lo pasan a su marco
+      const ciego = { ...g, region: { contorno: g.faldon.contorno, huecos: [] } };
+      const u = repartirFaldon(ciego);
+      if (!u.ok) {
+        errores.push(u.problema);
+        return;
+      }
+      const influencia = areasInfluencia(ejes, u.tramos, g.crece, false);
+      const qe = v.qb * ce;
+      const F: Vec3 = [-g.normal[0] * qe * g.crece, -g.normal[1] * qe * g.crece, -g.normal[2] * qe * g.crece];
+      const total = area(g.faldon.contorno) * g.crece;
+      caras.push({
+        datos: { id: g.faldon.id, tipo: "faldon", planta, h, ce, qe, area: total, pendiente: alfa, ...(aleros ? {} : { abierta: true as const }), influencia },
+        enCaso(w, r1) {
+          const mano = amano(g.faldon.cpe, w.id);
+          if (mano !== null) return { cara: { zonas: [{ zona: "a mano", cpe10: mano, cpe1: mano, area: total, contornos: [g.faldon.contorno] }], aMano: true, tabla: "a mano" }, parte: { id: g.faldon.id, F, tramos: u.tramos.map((t) => ({ ...t, qa: t.qa * mano, qb: t.qb * mano })) } };
+          const z = zonas(w, r1);
+          const de = (zona: string): Extremos => z.de(zona, z.lado === "sotavento" ? r1.sotavento : r1.barlovento);
+          const alero = aleros?.get(w.id);
+          // La de dentro va con la presión de la planta, que puede ser más alta que esta cubierta
+          const cpi = aleros && r1.interior ? ((cpiDe.get(w.id) ?? 0) * ceF) / ce : 0;
+          const lineas: [Vec2, Vec2][] = [...rectasZonas(z.E, z.rects), ...(alero?.lineas ?? [])];
+          const campo: CampoFaldon = {
+            lineas: unicas(lineas),
+            valor: () => 1,
+            porPieza: (P, pieza) => {
+              const A = influencia[pieza] ?? 0;
+              return cpeArea(de(zonaEn(z.rects, enEjes(z.E, P)).zona), A) - (alero ? alero.valor(P, A) : 0) - (cpi && alero!.dentro(P) ? cpi : 0);
             },
-          });
-        }
+          };
+          const r = repartirFaldon(ciego, campo);
+          if (!r.ok) return null;
+          return {
+            cara: {
+              zonas: [...contornosZonas(g.faldon.contorno, z.E, z.rects)].map(([zona, contornos]) => ({ zona, cpe10: de(zona)[0], cpe1: de(zona)[1], area: contornos.reduce((s, p) => s + area(p), 0) * g.crece, contornos })),
+              aMano: false,
+              ...(cpi ? { cpi } : {}),
+              tabla: z.nombre,
+            },
+            parte: { id: g.faldon.id, F, tramos: r.tramos },
+          };
+        },
+      });
     }
 
     for (const g of suyas) {
@@ -661,11 +900,12 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
       const lado: Lado = { a: g.fachada.puntos[0], t: g.t, n: g.n, L: g.L };
       caras.push({
         datos: { id: g.fachada.id, tipo: "fachada", planta, h: hPlanta, ce: ceF, qe, area: g.pared.area, influencia },
-        enCaso(w) {
+        enCaso(w, r1) {
           const mano = amano(g.fachada.cpe, w.id);
+          const cpi = r1.interior && mano === null ? cpiDe.get(w.id) ?? 0 : 0;
           const z = zonasLado(lado, recinto, w, hPlanta);
           const cs = z.zonas.flatMap((x) => [...x.s]).filter((s) => s > 1e-6 && s < g.L - 1e-6);
-          const campo: CampoFaldon = mano !== null ? { lineas: [], valor: () => mano } : { lineas: unicas(cs.map((s) => [[s, 0], [s, 1]] as [Vec2, Vec2])), valor: () => 1, porPieza: (P, pieza) => coeficienteFachada(zonaLado(z, P[0]), z.esbeltez, influencia[pieza] ?? 10) };
+          const campo: CampoFaldon = mano !== null ? { lineas: [], valor: () => mano } : { lineas: unicas(cs.map((s) => [[s, 0], [s, 1]] as [Vec2, Vec2])), valor: () => 1, porPieza: (P, pieza) => coeficienteFachada(zonaLado(z, P[0]), z.esbeltez, influencia[pieza] ?? 10) - cpi };
           const r = repartirFachada(g, campo);
           if (!r.ok) return null;
           let pie: { planta: string; F: Vec2; Mz: number } | undefined;
@@ -693,7 +933,7 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
                   const contornos = recortar(g.pared.faldon.contorno, [[s0, zs[0] - 1], [s1, zs[0] - 1], [s1, zs[1] + 1], [s0, zs[1] + 1]]);
                   return contornos.length ? [{ zona: x.zona, cpe10: coeficienteFachada(x.zona, z.esbeltez, 10), cpe1: coeficienteFachada(x.zona, z.esbeltez, 1), area: contornos.reduce((s, p) => s + area(p), 0), contornos }] : [];
                 });
-          return { cara: { zonas, aMano: mano !== null, tabla: mano !== null ? "a mano" : `D.3, ${z.tipo === "lateral" ? "lateral" : `a ${z.tipo}`}` }, parte: { id: g.fachada.id, F, tramos: r.tramos }, ...(pie ? { pie } : {}) };
+          return { cara: { zonas, aMano: mano !== null, ...(cpi ? { cpi } : {}), tabla: mano !== null ? "a mano" : `D.3, ${z.tipo === "lateral" ? "lateral" : `a ${z.tipo}`}` }, parte: { id: g.fachada.id, F, tramos: r.tramos }, ...(pie ? { pie } : {}) };
         },
       });
     }
@@ -703,27 +943,49 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
   avisos.push(...faltan.avisos);
   if (errores.length) return { variantes: [], caras: [], plantas, coronacion, errores, avisos };
 
-  // Los casos: los signos de barlovento y de sotavento, sin los que dan lo mismo
+  // Los casos: los signos de barlovento y de sotavento, con el viento dentro o no, y los porches, en todo el tablero y
+  // descentrados; sin los que dan lo mismo
   const variantes: VarianteViento[] = [];
   const casosCara: CaraEnCaso[][] = caras.map(() => []);
   const SIGNO: Record<Signo, string> = { succion: "succión", presion: "presión" };
+  const conPorche = caras.some((c) => c.datos.abierta);
+  const conCerrada = caras.some((c) => c.datos.tipo === "faldon" && !c.datos.abierta);
   for (const w of SENTIDOS) {
     const vistos = new Set<string>();
-    const lista: { barlovento: Signo; sotavento: Signo; partes: NonNullable<ReturnType<Cara["enCaso"]>>[] }[] = [];
-    for (const [barlovento, sotavento] of [["succion", "succion"], ["presion", "succion"], ["presion", "presion"], ["succion", "presion"]] as const) {
-      const partes = caras.map((c) => c.enCaso(w, barlovento, sotavento));
+    const lista: (RepartoViento & { partes: NonNullable<ReturnType<Cara["enCaso"]>>[] })[] = [];
+    const signos = [["succion", "succion"], ["presion", "succion"], ["presion", "presion"], ["succion", "presion"]] as const;
+    const repartos: RepartoViento[] = [
+      ...(conInterior ? [false, true] : [false]).flatMap((interior) => signos.map(([barlovento, sotavento]) => ({ barlovento, sotavento, interior, porche: 0 as const }))),
+      ...(conPorche ? ([1, 2] as const).flatMap((porche) => (["succion", "presion"] as const).map((s) => ({ barlovento: s, sotavento: s, interior: false, porche }))) : []),
+    ];
+    for (const r1 of repartos) {
+      const partes = caras.map((c) => c.enCaso(w, r1));
       const malo = partes.findIndex((p) => p === null);
       if (malo >= 0) {
         errores.push({ codigo: "viento/reparto", mensaje: `El viento de ${caras[malo]!.datos.id} no se puede repartir en sus piezas.`, ids: [caras[malo]!.datos.id] });
         return { variantes: [], caras: [], plantas, coronacion, errores, avisos };
       }
       const buenas = partes as NonNullable<(typeof partes)[number]>[];
-      const huella = JSON.stringify(buenas.map((p) => p.cara.zonas.map((z) => [z.zona, z.cpe10, z.cpe1])));
+      const huella = JSON.stringify(buenas.map((p) => [p.cara.cpi ?? 0, p.cara.zonas.map((z) => [z.zona, z.cpe10, z.cpe1])]));
       if (vistos.has(huella)) continue;
       vistos.add(huella);
-      lista.push({ barlovento, sotavento, partes: buenas });
+      lista.push({ ...r1, partes: buenas });
     }
-    const variaS = new Set(lista.map((x) => x.sotavento)).size > 1;
+    // Los signos se nombran si cambian lo cerrado; los de los porches, aparte
+    const enteros = lista.filter((x) => !x.porche);
+    const cerrado = (x: (typeof lista)[number]) => JSON.stringify(x.partes.map((p, j) => (caras[j]!.datos.abierta ? 0 : p.cara.zonas.map((z) => [z.cpe10, z.cpe1]))));
+    const variaS = new Set(enteros.map((x) => x.sotavento)).size > 1;
+    const variaB = enteros.some((x) => enteros.some((y) => x.barlovento !== y.barlovento && x.sotavento === y.sotavento && cerrado(x) !== cerrado(y))) || (!variaS && new Set(enteros.map(cerrado)).size > 1);
+    const nombre = (x: RepartoViento) =>
+      [
+        variaB && `barlovento con ${SIGNO[x.barlovento]}`,
+        variaS && `sotavento con ${SIGNO[x.sotavento]}`,
+        x.interior && "con el viento dentro",
+        conPorche && `${conCerrada ? "porches " : ""}hacia ${x.barlovento === "succion" ? "arriba" : "abajo"}`,
+        x.porche && `descentrado${x.porche === 2 ? " al otro lado" : ""}`,
+      ]
+        .filter(Boolean)
+        .join(", ");
     lista.forEach((x, i) => {
       const pies = new Map<string, { planta: string; F: Vec2; Mz: number }>();
       for (const p of x.partes)
@@ -740,18 +1002,13 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
         eje: w.eje,
         signo: w.signo,
         n: lista.length > 1 ? i + 1 : 0,
-        nombre: lista.length > 1 ? `barlovento con ${SIGNO[x.barlovento]}${variaS ? `, sotavento con ${SIGNO[x.sotavento]}` : ""}` : "",
+        nombre: lista.length > 1 ? nombre(x) : "",
         cargas: (caso) => x.partes.flatMap((p) => cargasDeReparto(`${caso}@${p.parte.id}`, caso, p.parte.tramos, p.parte.F)),
         pies: [...pies.values()],
       });
     });
   }
   return { variantes, caras: caras.map((c, i) => ({ ...c.datos, casos: casosCara[i]! })), plantas, coronacion, errores, avisos };
-}
-
-/** Los valores distintos, en orden. */
-function cortes(xs: readonly number[]): number[] {
-  return [...xs].sort((a, b) => a - b).filter((x, i, o) => i === 0 || x - o[i - 1]! > 1e-9);
 }
 
 /** Sin las rectas repetidas. */
@@ -775,7 +1032,7 @@ function unicas(ls: readonly [Vec2, Vec2][]): [Vec2, Vec2][] {
  */
 function fachadasQueFaltan(m: ModeloFisico, rasante: number, conFachadas: ReadonlySet<string>): { errores: ProblemaCara[]; avisos: ProblemaCara[] } {
   const r = { errores: [] as ProblemaCara[], avisos: [] as ProblemaCara[] };
-  for (const planta of new Set((m.faldones ?? []).map((f) => f.planta))) {
+  for (const planta of new Set((m.faldones ?? []).filter((f) => !f.abierta).map((f) => f.planta))) {
     const huecos: string[] = [];
     const muros: string[] = [];
     for (const { muro, ...f } of contornoCubierta(m, planta)) {
@@ -788,7 +1045,7 @@ function fachadasQueFaltan(m: ModeloFisico, rasante: number, conFachadas: Readon
     if (huecos.length && (conFachadas.has(planta) || plantaRigida(m, planta)))
       r.errores.push({
         codigo: "viento/fachadas-abiertas",
-        mensaje: `La cubierta de ${planta} no tiene fachada ${huecos.join(", ")}: el viento de ${huecos.length === 1 ? "ese lado" : "esos lados"} no estaría en el cálculo. Créela en Modelo, con «Fachada». Un lado abierto (un porche) lleva otros coeficientes, que el programa todavía no pone.`,
+        mensaje: `La cubierta de ${planta} no tiene fachada ${huecos.join(", ")}: el viento de ${huecos.length === 1 ? "ese lado" : "esos lados"} no estaría en el cálculo. Créela en Modelo, con «Fachada»; si ese lado está abierto, con sus m² en «Grandes huecos». Un porche, abierto por dos lados o más, se marca en su faldón y no lleva fachadas.`,
         ids: [planta],
       });
   }

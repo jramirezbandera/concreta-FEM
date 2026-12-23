@@ -942,6 +942,9 @@
         },
         "cpe": {
           "$ref": "#/$defs/CpeAMano"
+        },
+        "huecos": {
+          "type": "number"
         }
       },
       "required": [
@@ -988,6 +991,12 @@
         },
         "cpe": {
           "$ref": "#/$defs/CpeAMano"
+        },
+        "abierta": {
+          "type": "boolean"
+        },
+        "obstruccion": {
+          "type": "number"
         }
       },
       "required": [

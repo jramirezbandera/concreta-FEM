@@ -8,7 +8,7 @@ import { geometriaFaldon } from "../compilador/faldones.ts";
 import type { ApoyoFisico, ApoyoLineal, Barra, CargaFisica, Fachada, Faldon, Losa, ModeloFisico, Muro, PanoUnidireccional, Pilar, Vec2, Viga } from "../compilador/fisico.ts";
 import type { NombreTabla } from "./tablas.ts";
 
-const num = (v: number, d = 2) => v.toFixed(d).replace(/\.?0+$/, "").replace(".", ",");
+const num = (v: number, d = 2) => (d ? v.toFixed(d).replace(/\.?0+$/, "") : v.toFixed(0)).replace(".", ",");
 const fijo = (v: number) => v.toFixed(2).replace(".", ",");
 const largo = (ps: readonly Vec2[]) => ps.slice(1).reduce((L, p, i) => L + Math.hypot(p[0] - ps[i]![0], p[1] - ps[i]![1]), 0);
 const area = (ps: readonly Vec2[]) => Math.abs(ps.reduce((a, p, i) => { const q = ps[(i + 1) % ps.length]!; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
@@ -65,13 +65,13 @@ export function resumenObjeto(m: ModeloFisico, tabla: NombreTabla, o: { id: stri
     case "faldones": {
       const f = o as unknown as Faldon;
       const g = geometriaFaldon(m, f);
-      return g.ok ? `${num(g.valor.pendiente, 1)}° (${num(Math.tan((g.valor.pendiente * Math.PI) / 180) * 100, 0)} %) · ${num(g.valor.areaReal, 1)} m² · en ${f.planta}` : `En ${f.planta}`;
+      return g.ok ? `${f.abierta ? "Porche · " : ""}${num(g.valor.pendiente, 1)}° (${num(Math.tan((g.valor.pendiente * Math.PI) / 180) * 100, 0)} %) · ${num(g.valor.areaReal, 1)} m² · en ${f.planta}` : `En ${f.planta}`;
     }
     case "fachadas": {
       const f = o as unknown as Fachada;
       const g = geometriaFachada(m, f);
       const donde = f.desde === f.planta ? `sobre ${f.planta}` : `de ${f.desde} a ${f.planta}`;
-      return g.ok ? `${num(g.valor.L)} m · ${num(g.valor.pared.area, 1)} m² · ${donde}` : donde.replace(/^./, (c) => c.toUpperCase());
+      return g.ok ? `${num(g.valor.L)} m · ${num(g.valor.pared.area, 1)} m² · ${donde}${f.huecos ? ` · ${num(f.huecos, 1)} m² de huecos` : ""}` : donde.replace(/^./, (c) => c.toUpperCase());
     }
     case "apoyos": {
       const a = o as unknown as ApoyoFisico;

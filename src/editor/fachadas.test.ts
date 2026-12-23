@@ -110,3 +110,20 @@ describe("VC2: la sensatez avisa de una cubierta de barras sin su viento", () =>
     expect(ids(dosAguas())).toHaveLength(4);
   });
 });
+
+describe("VC3: porches y grandes huecos, en las tablas", () => {
+  it("se escriben y se leen; vacíos, no están", () => {
+    const m = dosAguas();
+    const ctx = contexto(m);
+    const ida = (tabla: "faldones" | "fachadas", o: object) => {
+      const r = DEF_TABLAS[tabla].objeto(DEF_TABLAS[tabla].fila(o as never, ctx), ctx);
+      if (!r.ok) throw new Error(JSON.stringify(r));
+      return JSON.parse(JSON.stringify(r.objeto));
+    };
+    const [f, c] = [m.faldones![0]!, m.fachadas![0]!];
+    for (const x of [f, { ...f, abierta: true }, { ...f, abierta: true, obstruccion: 0.5 }, { ...f, abierta: true, obstruccion: 0 }]) expect(ida("faldones", x)).toEqual(JSON.parse(JSON.stringify(x)));
+    for (const x of [c, { ...c, huecos: 12.5 }]) expect(ida("fachadas", x)).toEqual(JSON.parse(JSON.stringify(x)));
+    const mal = DEF_TABLAS.faldones.objeto({ ...DEF_TABLAS.faldones.fila(f as never, ctx), obstruccion: "1,4" }, ctx);
+    expect(mal.ok).toBe(false);
+  });
+});

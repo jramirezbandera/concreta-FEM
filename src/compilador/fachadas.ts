@@ -322,7 +322,7 @@ export function contornoCubierta(m: ModeloFisico, planta: string): LadoCubierta[
     return bs.length ? Math.max(...bs) : c0;
   };
 
-  const anillos = anillosDeFuera((m.faldones ?? []).filter((f) => f.planta === planta && Array.isArray(f.contorno) && f.contorno.length >= 3).map((f) => f.contorno));
+  const anillos = anillosDeFuera((m.faldones ?? []).filter((f) => f.planta === planta && !f.abierta && Array.isArray(f.contorno) && f.contorno.length >= 3).map((f) => f.contorno));
   return anillos.flatMap((p) => {
     const ls = p.map((a, i) => {
       const b = p[(i + 1) % p.length]!;

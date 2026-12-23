@@ -1476,16 +1476,18 @@ const faldones: DefTabla = {
     { clave: "contorno", titulo: "contorno", unidad: "m", ayuda: "en planta, con sus aleros: «x y; x y; x y…»" },
     { clave: "huecos", titulo: "huecos", unidad: "m", ayuda: "una claraboya, una chimenea: «x y; x y; x y | x y; …»" },
     { clave: "apoya", titulo: "apoya en", ayuda: "las piezas que reciben el tablero, separadas por comas: las correas, la hilera y el durmiente o, sin correas, los pares. El tablero trabaja en perpendicular a ellas, de una a otra" },
+    { clave: "abierta", titulo: "porche", nombre: "Porche", ayuda: "sí: un porche o una marquesina, sin cerrar por debajo. El viento le da por las dos caras y no lleva fachadas", opciones: fijas(["sí", "no"], "no") },
+    { clave: "obstruccion", titulo: "obstrucción", nombre: "Cerrado debajo", ayuda: "de un porche, la parte del paso del viento por debajo que está cerrada, de 0 (nada) a 1 (todo): una pared, coches, mercancía", defecto: () => "la peor" },
     ...COLUMNAS_CPE,
   ],
   fila(o) {
     const f = o as unknown as Faldon;
-    return { id: f.id, nombre: s(f.nombre), planta: f.planta, contorno: textoPuntos(f.contorno), huecos: f.huecos?.length ? textoPoligonos(f.huecos) : "", apoya: f.apoya.join(", "), ...filaCpe(f.cpe) };
+    return { id: f.id, nombre: s(f.nombre), planta: f.planta, contorno: textoPuntos(f.contorno), huecos: f.huecos?.length ? textoPoligonos(f.huecos) : "", apoya: f.apoya.join(", "), abierta: f.abierta ? "sí" : "", obstruccion: f.obstruccion === undefined ? "" : textoNumero(f.obstruccion), ...filaCpe(f.cpe) };
   },
   objeto(f, _ctx, base) {
     const L = new Lector(f);
     const apoya = (L.texto("apoya", { obligatorio: true }) ?? "").split(/[,;\s]+/).filter(Boolean);
-    return resultado(L, { ...base, id: L.texto("id") ?? "", nombre: L.texto("nombre"), planta: L.texto("planta", { obligatorio: true }), contorno: L.puntos("contorno", { obligatorio: true, min: 3 }), huecos: L.poligonos("huecos"), apoya, cpe: leerCpe(L) });
+    return resultado(L, { ...base, id: L.texto("id") ?? "", nombre: L.texto("nombre"), planta: L.texto("planta", { obligatorio: true }), contorno: L.puntos("contorno", { obligatorio: true, min: 3 }), huecos: L.poligonos("huecos"), apoya, abierta: L.booleano("abierta") || undefined, obstruccion: L.numero("obstruccion", { min: 0, max: 1 }), cpe: leerCpe(L) });
   },
   plantas: (o) => [o.planta as string],
 };
@@ -1503,18 +1505,19 @@ const fachadas: DefTabla = {
     { clave: "puntos", titulo: "extremos", unidad: "m", ayuda: "en planta, «x y; x y»: yendo del primero al segundo, el edificio queda a la izquierda" },
     { clave: "trabaja", titulo: "trabaja", nombre: "Pasa el viento", ayuda: "vertical, del pie a la viga o el durmiente de arriba; horizontal, de pilar a pilar", opciones: fijas(["vertical", "horizontal"], "vertical"), defecto: () => "vertical" },
     { clave: "apoya", titulo: "apoya en", ayuda: "las piezas de su plano que la sujetan, separadas por comas: las vigas, el durmiente y los pares del hastial o, si trabaja de pilar a pilar, los pilares. El pie la sujeta solo" },
+    { clave: "huecos", titulo: "grandes huecos", nombre: "Grandes huecos", unidad: "m²", ayuda: "los portones y frentes que pueden estar abiertos con el viento, en m²: con ellos entra presión en el edificio", defecto: () => "cerrada" },
     ...COLUMNAS_CPE,
   ],
   fila(o) {
     const f = o as unknown as Fachada;
-    return { id: f.id, nombre: s(f.nombre), planta: f.planta, desde: f.desde, puntos: textoPuntos(f.puntos), trabaja: s(f.trabaja), apoya: f.apoya.join(", "), ...filaCpe(f.cpe) };
+    return { id: f.id, nombre: s(f.nombre), planta: f.planta, desde: f.desde, puntos: textoPuntos(f.puntos), trabaja: s(f.trabaja), apoya: f.apoya.join(", "), huecos: f.huecos === undefined ? "" : textoNumero(f.huecos), ...filaCpe(f.cpe) };
   },
   objeto(f, _ctx, base) {
     const L = new Lector(f);
     const apoya = (L.texto("apoya") ?? "").split(/[,;\s]+/).filter(Boolean);
     const puntos = L.puntos("puntos", { obligatorio: true, min: 2 });
     if (puntos && puntos.length !== 2) L.errores.push({ columna: "puntos", mensaje: "son dos puntos: sus extremos" });
-    return resultado(L, { ...base, id: L.texto("id") ?? "", nombre: L.texto("nombre"), planta: L.texto("planta", { obligatorio: true }), desde: L.texto("desde", { obligatorio: true }), puntos, apoya, trabaja: L.opcion("trabaja", ["vertical", "horizontal"] as const), cpe: leerCpe(L) });
+    return resultado(L, { ...base, id: L.texto("id") ?? "", nombre: L.texto("nombre"), planta: L.texto("planta", { obligatorio: true }), desde: L.texto("desde", { obligatorio: true }), puntos, apoya, trabaja: L.opcion("trabaja", ["vertical", "horizontal"] as const), huecos: L.numero("huecos", { min: 0 }), cpe: leerCpe(L) });
   },
   plantas: (o) => [o.planta as string],
 };

@@ -16,6 +16,7 @@ import { sha256 } from "../compilador/huella.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { ModosAgente, Resumen, SegundoOrdenAgente, SismoAgente } from "./consultas.ts";
 import type { VientoCalculado } from "../compilador/viento.ts";
+import { cpeNeto } from "../compilador/vientoCaras.ts";
 import { fraccionInclinacion, type ImperfeccionCalculada } from "../compilador/imperfeccion.ts";
 import type { ResultadoIncendio } from "../comprobaciones/incendio/resultado.ts";
 import type { Proyecto } from "./proyecto.ts";
@@ -226,7 +227,8 @@ export function documentoInforme(d: DatosInforme): Bloque[] {
       titulo(3, "Viento (DB SE-AE)");
       if (v.caras) {
         const c = v.caras;
-        parrafo(`qb = ${num(v.qb, 3)} kN/m² (${v.qbOrigen === "zona" ? `zona ${v.zona}` : v.qbOrigen === "dada" ? "escrita" : "simplificada"}), aspereza ${v.aspereza}, rasante a ${num(v.rasante)} m. Presión exterior de los faldones y las fachadas por zonas (Anejo D.3): qe·cpe, positiva contra la cara y negativa hacia fuera. En cada zona, con el coeficiente de 10 m² y el de 1 m²; cada pieza lleva el de su área de influencia. La resultante cuenta además, en los aleros, la presión de la fachada de debajo. Edificio cerrado, sin presión interior.`);
+        const conHuecos = c.caras.some((x) => x.casos.some((k) => k.cpi));
+        parrafo(`qb = ${num(v.qb, 3)} kN/m² (${v.qbOrigen === "zona" ? `zona ${v.zona}` : v.qbOrigen === "dada" ? "escrita" : "simplificada"}), aspereza ${v.aspereza}, rasante a ${num(v.rasante)} m. Presión de los faldones y las fachadas por zonas (Anejo D.3): qe·cpe, positiva contra la cara y negativa hacia fuera. En cada zona, con el coeficiente de 10 m² y el de 1 m²; cada pieza lleva el de su área de influencia. La resultante cuenta además, en los aleros, la presión de la fachada de debajo.${conHuecos ? " Con los grandes huecos abiertos, a cada zona se le resta la presión interior, cpi." : c.caras.some((x) => !x.abierta) ? " Edificio cerrado, sin presión interior." : ""}${c.caras.some((x) => x.abierta) ? " En los porches, lo que suman las dos caras del tablero: positiva hacia abajo." : ""}`);
         b.push({
           tipo: "tabla",
           cabecera: ["Cara", "Casos", "h (m)", "qe (kN/m²)", "Tabla", "Zonas: cpe (10 m² / 1 m²) → kN/m²", "Resultante Fx / Fy / Fz (kN)"],
@@ -236,7 +238,7 @@ export function documentoInforme(d: DatosInforme): Bloque[] {
             const filas = new Map<string, { casos: string[]; resto: string[] }>();
             c.variantes.forEach((va, i) => {
               const k = x.casos[i]!;
-              const zonas = k.zonas.map((z) => `${z.zona} ${num(z.cpe10)}${z.cpe1 !== z.cpe10 ? ` / ${num(z.cpe1)}` : ""} → ${num(z.cpe10 * x.qe)}${z.cpe1 !== z.cpe10 ? ` / ${num(z.cpe1 * x.qe)}` : ""}`).join("; ");
+              const zonas = k.zonas.map((z) => `${z.zona} ${num(z.cpe10)}${z.cpe1 !== z.cpe10 ? ` / ${num(z.cpe1)}` : ""} → ${num(cpeNeto(z, k) * x.qe)}${z.cpe1 !== z.cpe10 ? ` / ${num(cpeNeto(z, k, "cpe1") * x.qe)}` : ""}`).join("; ") + (k.cpi ? `; cpi ${num(k.cpi)}` : "");
               const resto = [k.tabla, zonas, k.F.map((f) => kN(f)).join(" / ")];
               const clave = resto.join("|");
               const ya = filas.get(clave);

@@ -27,7 +27,7 @@ import { useVisor } from "../contexto.ts";
 import { PlantaForjado, SeccionForjado } from "./CroquisForjado.tsx";
 import { FachadaPanel } from "./FichaFachada.tsx";
 import { FaldonPanel } from "./FichaFaldon.tsx";
-import { VientoCara } from "./VientoCara.tsx";
+import { HuecosFachada, PorcheFaldon, VientoCara } from "./VientoCara.tsx";
 import { EjeViga, PosicionViga, SeccionViga } from "./CroquisViga.tsx";
 import { ValorCarga } from "./FichaCarga.tsx";
 import { ArmadoBaseForjado, CotaForjado, FijarAbacos, PesoForjado, RigidezAligeradoPanel, TerrenoForjado } from "./FichaForjado.tsx";
@@ -119,13 +119,13 @@ const GRUPOS: Partial<Record<NombreTabla, readonly (readonly [string, readonly s
   faldones: [
     [GENERAL, ["id", "nombre", "planta"]],
     [APOYOS_FALDON, ["apoya"]],
-    [VIENTO_CARA, CPE],
+    [VIENTO_CARA, ["abierta", "obstruccion", ...CPE]],
     [COORDENADAS, ["contorno", "huecos"]],
   ],
   fachadas: [
     [GENERAL, ["id", "nombre", "planta", "desde"]],
     [APOYOS_FALDON, ["trabaja", "apoya"]],
-    [VIENTO_CARA, CPE],
+    [VIENTO_CARA, ["huecos", ...CPE]],
     [COORDENADAS, ["puntos"]],
   ],
   apoyos: [
@@ -228,8 +228,8 @@ const CROQUIS: Partial<Record<NombreTabla, Record<string, ComponentType<PropsCro
     "Eje de cálculo": ({ fila, ctx, escribir, errores }) => <EjeViga c={croquisViga(fila, ctx)} escribir={escribir} error={errores.insercion} />,
   },
   barras: { Uniones: UnionesEsquema },
-  faldones: { [APOYOS_FALDON]: (p) => <FaldonPanel {...p} />, [VIENTO_CARA]: (p) => <VientoCara {...p} /> },
-  fachadas: { [APOYOS_FALDON]: (p) => <FachadaPanel {...p} />, [VIENTO_CARA]: (p) => <VientoCara {...p} /> },
+  faldones: { [APOYOS_FALDON]: (p) => <FaldonPanel {...p} />, [VIENTO_CARA]: (p) => <><PorcheFaldon {...p} /><VientoCara {...p} /></> },
+  fachadas: { [APOYOS_FALDON]: (p) => <FachadaPanel {...p} />, [VIENTO_CARA]: (p) => <><HuecosFachada {...p} /><VientoCara {...p} /></> },
   apoyos: { "Lo que sujeta": CoartadosFicha },
   apoyosLineales: { "Lo que sujeta": CoartadosFicha },
   // MU1: la planta del muro con sus tramos, el alzado del elegido con sus huecos y los empujes en sección
@@ -253,7 +253,7 @@ function PuntoFijoFicha({ fila, ctx, escribir, errores }: PropsCroquis) {
 }
 
 /** Los campos que no se enseñan como campo: los lleva el croquis de su grupo (los multiplicadores; el valor de una carga). */
-const EN_CROQUIS: Partial<Record<NombreTabla, ReadonlySet<string>>> = { faldones: new Set(CPE), fachadas: new Set(["trabaja", ...CPE]), forjados: new Set(["multiplicadores"]), pilares: new Set(["tramos", "fijo", "base"]), vigas: new Set(["posicion", "insercion"]), apoyos: new Set(["coartados"]), apoyosLineales: new Set(["coartados"]), muros: new Set(["huecos", "base"]), cargas: new Set(["q", "qb", "F", "M"]), casos: new Set(["tipo"]) };
+const EN_CROQUIS: Partial<Record<NombreTabla, ReadonlySet<string>>> = { faldones: new Set(["abierta", "obstruccion", ...CPE]), fachadas: new Set(["trabaja", "huecos", ...CPE]), forjados: new Set(["multiplicadores"]), pilares: new Set(["tramos", "fijo", "base"]), vigas: new Set(["posicion", "insercion"]), apoyos: new Set(["coartados"]), apoyosLineales: new Set(["coartados"]), muros: new Set(["huecos", "base"]), cargas: new Set(["q", "qb", "F", "M"]), casos: new Set(["tipo"]) };
 
 /** UI2-11: el nombre de obra del campo, si la columna lo tiene («Libre en la base» por «lib. base»). */
 const nombreCampo = (c: Columna) => c.nombre ?? c.titulo;
