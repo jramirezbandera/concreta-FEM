@@ -16,11 +16,16 @@
  * 5. Acciones, plantas y casos: resúmenes con su acceso (las fichas y gestores que ya existen).
  * 6. Normas: una línea, sin elegir.
  *
+ * V5: a la izquierda, un índice con lo que hay puesto en cada parte y lo que le falta.
+ *
  * «Aplicar» escribe todo en un paso de deshacer. Los accesos a otras fichas aplican antes lo escrito
  * aquí (si vale), porque sólo hay un diálogo abierto a la vez. Los textos no nombran programas
  * comerciales.
  */
+import { MapPin } from "lucide-react";
 import { useMemo, useState } from "react";
+import { IcCasos, IcMateriales, IcObra, IcZapata } from "../armazon/iconos.tsx";
+import { PaginaConIndice, Parte, type ParteIndice } from "./Indice.tsx";
 import { DATOS_TERRENO, FAMILIA_OBRA, NOMBRE_TIPO_OBRA, TIPOS_OBRA, type DatosTerreno, type ObraProyecto, type TipoObra } from "../../../src/agente/obra.ts";
 import { DATOS_ARMADO } from "../../../src/comprobaciones/armado.ts";
 import { BALASTO_CALCULO, type ArmadoProyecto } from "../../../src/agente/armaduraBase.ts";
@@ -234,6 +239,20 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
   const resumenPlantas = `${plural(sobre, "planta")} sobre ${m.plantas.at(-1)?.id ?? "la cimentación"}${alturas.length === 1 ? ` de ${fmt(alturas[0]!, 2)} m` : alturas.length > 1 ? `, de ${fmt(Math.min(...alturas), 2)} a ${fmt(Math.max(...alturas), 2)} m` : ""} · ±0,00 en ${cero?.id ?? "—"}`;
   const resumenCasos = m.casos.length ? m.casos.map((c) => c.id).join(", ") : "ninguno";
 
+  // El índice: lo que hay puesto en cada parte y lo que le falta
+  const matsPuestos = [...new Set(TIPOS_OBRA.map((t) => materiales[t]).filter((x): x is string => !!x))];
+  const tension = leerNumero(terreno.tensionAdmisible);
+  const lugar = emp.municipio?.nombre ?? (emp.nombreLibre || emp.prov?.nombre);
+  const deAcciones = [conViento && a.viento && "viento", conSismo && a.sismo && "sismo", casoNieve && "nieve"].filter(Boolean).join(", ");
+  const sinBalasto = enCalculo && leerNumero(balasto) === undefined;
+  const partes: ParteIndice[] = [
+    { id: "proyecto", titulo: "Proyecto", icono: IcObra, estado: nombre.trim() ? (uso ? `${nombre.trim()} · uso ${uso}` : nombre.trim()) : "Sin nombre", tono: nombre.trim() ? "ok" : "falta" },
+    { id: "emplazamiento", titulo: "Emplazamiento", icono: MapPin, estado: !lugar ? "Falta el municipio" : emp.altitud.trim() ? `${lugar} · ${emp.altitud.trim()} m` : `${lugar} · falta la altitud`, tono: lugar && emp.altitud.trim() ? "ok" : "falta" },
+    { id: "materiales", titulo: "Materiales", icono: IcMateriales, estado: matsPuestos.length ? matsPuestos.join(" · ") : "El más usado de cada tipo", tono: matsPuestos.length ? "ok" : "no" },
+    { id: "cimentacion", titulo: "Terreno y zapatas", icono: IcZapata, estado: sinBalasto ? "Falta el balasto" : tension ? `${fmt(tension, 0)} kPa${enCalculo ? " · en el cálculo" : ""}` : "Falta la tensión admisible", tono: tension && !sinBalasto ? "ok" : "falta" },
+    { id: "acciones", titulo: "Acciones y casos", icono: IcCasos, estado: deAcciones ? deAcciones[0]!.toUpperCase() + deAcciones.slice(1) : "Sin viento ni sismo", tono: deAcciones ? "ok" : "no" },
+  ];
+
   const pendiente = !("error" in cambio) && !cambio.vacio ? "Hay cambios sin aplicar." : null;
 
   return (
@@ -241,7 +260,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
       titulo="Datos de la obra"
       onCerrar={inicio ? masTarde : cerrarGestor}
       alConfirmar={aplicar}
-      clase="dialogo-ancho"
+      clase="dialogo-indice"
       pendiente={inicio ? null : pendiente}
       fondoCierra={!inicio}
       pie={
@@ -270,9 +289,9 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
         </>
       }
     >
-      {inicio && <p className="nota mb-3">Lo que decide la obra: dónde está, de qué uso es y sus materiales. Todo se puede cambiar después desde «Obra», en la barra de Modelo.</p>}
-      <fieldset className="acc-grupo">
-        <legend>Proyecto</legend>
+      <PaginaConIndice etiqueta="Partes de los datos de la obra" partes={partes}>
+      {inicio && <p className="nota">Lo que decide la obra: dónde está, de qué uso es y sus materiales. Todo se puede cambiar después desde «Obra», en la barra de Modelo.</p>}
+      <Parte id="proyecto" titulo="Proyecto">
         <div className="acc-form">
           <Etiqueta htmlFor="o-nombre" ayuda={AYUDA.nombre}>
             Nombre
@@ -292,9 +311,9 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
             ))}
           </select>
         </div>
-      </fieldset>
+      </Parte>
 
-      <div className="mt-3">
+      <Parte id="emplazamiento" titulo="Emplazamiento" texto="Dónde está la obra. De aquí salen el viento, la nieve y el sismo.">
         <CampoEmplazamiento
           e={emp}
           extra={
@@ -304,10 +323,10 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
             </div>
           }
         />
-      </div>
+        {emp.prov && emp.municipio === null && !emp.nombreLibre && <p className="acc-fuente mt-2">Con el municipio salen además ab y K del sismo ({provinciaPorIne(emp.prov.ine)?.nombre}).</p>}
+      </Parte>
 
-      <fieldset className="acc-grupo mt-3">
-        <legend>Materiales de la obra · de lo que se crea</legend>
+      <Parte id="materiales" titulo="Materiales" texto="Con los que se crean las piezas nuevas de cada tipo. Las que ya hay llevan el suyo.">
         <div className="acc-form">
           {TIPOS_OBRA.map((t) => {
             const familia = FAMILIA_OBRA[t];
@@ -345,10 +364,9 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
             Materiales…
           </button>
         </p>
-      </fieldset>
+      </Parte>
 
-      <fieldset className="acc-grupo mt-3">
-        <legend>Terreno de la cimentación · para las zapatas</legend>
+      <Parte id="cimentacion" titulo="Terreno y zapatas" texto="Del estudio geotécnico. Cuenta en la comprobación de las zapatas y, si las mete en él, en el cálculo.">
         <div className="acc-form">
           {CAMPOS_TERRENO.map((c, i) => (
             <div key={c.k} className="contents">
@@ -401,10 +419,9 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
         </div>
         {enCalculo && leerNumero(balasto) === undefined && <p className="msj warn mt-2" data-sin-balasto>Escriba el balasto: sin él, las zapatas no entran en el cálculo.</p>}
         {!leerNumero(terreno.tensionAdmisible) && <p className="msj warn mt-2">Sin la tensión admisible, las zapatas no se comprueban ni se proponen.</p>}
-      </fieldset>
+      </Parte>
 
-      <fieldset className="acc-grupo mt-3">
-        <legend>Acciones, plantas y casos</legend>
+      <Parte id="acciones" titulo="Acciones, plantas y casos" texto="Un resumen de lo que hay, con el acceso a su ficha.">
         <div className="acc-form">
           <label className="flex items-center gap-2">
             <input
@@ -443,8 +460,8 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
           <span className="pl-6">Normas</span>
           <span className="text-text-secondary">{NORMAS}</span>
         </div>
-      </fieldset>
-      {emp.prov && emp.municipio === null && !emp.nombreLibre && <p className="acc-fuente mt-2">Con el municipio salen además ab y K del sismo ({provinciaPorIne(emp.prov.ine)?.nombre}).</p>}
+      </Parte>
+      </PaginaConIndice>
     </Dialogo>
   );
 }

@@ -33,12 +33,14 @@ function montar(acciones: AccionesEdificio | undefined, pestana: "viento" | "nie
   return { editar, escrito, onCerrar };
 }
 
+const irA = (parte: string) => fireEvent.click(screen.getByRole("tab", { name: parte }));
 const aplicar = () => fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
 
 describe("VS4: el emplazamiento común en la ficha «Viento y sismo»", () => {
   it("un fichero de antes: el municipio del sismo y la altitud del viento pasan al emplazamiento", () => {
     const { escrito } = montar({ viento: { zona: "A", aspereza: "IV", altitud: 50 }, sismo: { ine: "29008", municipio: "Alhaurín el Grande", terreno: "II", mu: 2 } });
-    expect(screen.getByText("Alhaurín el Grande")).toBeTruthy();
+    irA("Emplazamiento");
+    expect(screen.getByText("Alhaurín el Grande", { selector: "b" })).toBeTruthy();
     expect((screen.getByLabelText("Provincia") as HTMLSelectElement).value).toBe("29");
     expect((screen.getByLabelText("Altitud") as HTMLInputElement).value).toBe("50");
     expect(screen.getByText(/ab = 0,08 g · K = 1,0/)).toBeTruthy();
@@ -58,8 +60,10 @@ describe("VS4: el emplazamiento común en la ficha «Viento y sismo»", () => {
 
   it("la provincia da la zona eólica; forzada, se escribe", () => {
     const { escrito } = montar(undefined);
+    irA("Emplazamiento");
     fireEvent.change(screen.getByLabelText("Provincia"), { target: { value: "11" } });
     expect(screen.getByText(/C · qb = 0,52 kN\/m²/)).toBeTruthy();
+    irA("Viento");
     fireEvent.click(screen.getByRole("checkbox", { name: /Viento del programa/ }));
     expect((screen.getByLabelText(/Zona eólica/, { selector: "select" }) as HTMLSelectElement).selectedOptions[0]!.textContent).toMatch(/La de la provincia: C/);
     aplicar();
@@ -80,12 +84,14 @@ describe("VS4: el emplazamiento común en la ficha «Viento y sismo»", () => {
 
   it("el buscador: los de la provincia primero, los de otras detrás; elegir uno fija la provincia", () => {
     const { escrito } = montar(undefined, "sismo");
+    irA("Emplazamiento");
     fireEvent.change(screen.getByLabelText("Provincia"), { target: { value: "18" } });
     fireEvent.change(screen.getByLabelText("Buscar municipio"), { target: { value: "alhaur" } });
     expect(screen.getByText("En otras provincias")).toBeTruthy();
     const lista = screen.getByRole("listbox", { name: "Municipios del Anejo 1" });
     fireEvent.click(within(lista).getByRole("option", { name: /Alhaurín el Grande/ }));
     expect((screen.getByLabelText("Provincia") as HTMLSelectElement).value).toBe("29");
+    irA("Sismo");
     fireEvent.click(screen.getByRole("checkbox", { name: /Sismo \(NCSE-02\)/ }));
     aplicar();
     expect(escrito()).toEqual({ emplazamiento: { ine: "29008", municipio: "Alhaurín el Grande" }, sismo: { terreno: "II", mu: 2 } });
@@ -93,6 +99,7 @@ describe("VS4: el emplazamiento común en la ficha «Viento y sismo»", () => {
 
   it("UI2-38: el buscador con el teclado: ↓ y ↑ recorren la lista e Intro elige", () => {
     montar(undefined, "sismo");
+    irA("Emplazamiento");
     fireEvent.change(screen.getByLabelText("Provincia"), { target: { value: "29" } });
     const caja = screen.getByRole("combobox", { name: "Buscar municipio" });
     fireEvent.change(caja, { target: { value: "alhaur" } });
@@ -110,15 +117,17 @@ describe("VS4: el emplazamiento común en la ficha «Viento y sismo»", () => {
     const nombre = opciones[0]!.textContent!.split(" (")[0]!;
     fireEvent.keyDown(caja, { key: "Enter" });
     expect(screen.queryByRole("listbox", { name: "Municipios del Anejo 1" })).toBeNull();
-    expect(screen.getByText(nombre)).toBeTruthy();
+    expect(screen.getByText(nombre, { selector: "b" })).toBeTruthy();
   });
 
   it("un municipio que no figura, sólo con su nombre: el sismo pide ab y K", () => {
     const { escrito } = montar(undefined, "sismo");
+    irA("Emplazamiento");
     fireEvent.change(screen.getByLabelText("Provincia"), { target: { value: "29" } });
     fireEvent.change(screen.getByLabelText("Buscar municipio"), { target: { value: "Pueblo inventado" } });
     fireEvent.click(screen.getByRole("button", { name: /Guardarlo sólo con su nombre/ }));
     expect(screen.getByText(/no figura en el Anejo 1$/)).toBeTruthy();
+    irA("Sismo");
     fireEvent.click(screen.getByRole("checkbox", { name: /Sismo \(NCSE-02\)/ }));
     fireEvent.change(screen.getByLabelText(/ab escrita/), { target: { value: "0,05" } });
     expect(screen.getByText(/hace falta también K/)).toBeTruthy();
@@ -131,14 +140,16 @@ describe("VS4: el emplazamiento común en la ficha «Viento y sismo»", () => {
     montar({ emplazamiento: { provincia: "29" }, viento: { aspereza: "IV" }, sismo: { terreno: "II", mu: 2 } });
     const ayudas = () => document.querySelectorAll(".dialogo .campo-ayuda").length;
     expect(screen.queryAllByRole("button", { name: "Ayuda" })).toHaveLength(0);
-    // Emplazamiento (3) y viento (4)
-    expect(ayudas()).toBe(7);
+    // Viento (4) y emplazamiento (3), cada uno en su parte del índice
+    expect(ayudas()).toBe(4);
+    irA("Emplazamiento");
+    expect(ayudas()).toBe(3);
     fireEvent.click(screen.getByRole("tab", { name: "Sismo" }));
-    // Emplazamiento (3) y sismo (10, con la nieve)
-    expect(ayudas()).toBe(13);
+    // Sismo (10, con la nieve)
+    expect(ayudas()).toBe(10);
     fireEvent.click(screen.getByRole("tab", { name: "Nieve" }));
-    // Emplazamiento (3), nieve (3) y el caso de nieve
-    expect(ayudas()).toBe(7);
+    // Nieve (3) y el caso de nieve
+    expect(ayudas()).toBe(4);
   });
 });
 

@@ -37,7 +37,9 @@ import { Ayuda } from "../componentes/Ayuda.tsx";
 import { Dialogo } from "./Dialogos.tsx";
 import { CampoEmplazamiento, Etiqueta, useEmplazamiento } from "./Emplazamiento.tsx";
 import { Espectro } from "./Espectro.tsx";
-import { Grupo } from "../componentes/Grupo.tsx";
+import { MapPin } from "lucide-react";
+import { IcDeformada, IcNieve, IcSismo, IcViento } from "../armazon/iconos.tsx";
+import { Parte, PestanasConIndice, type ParteIndice } from "./Indice.tsx";
 
 const NOMBRE_SISTEMA: Record<SistemaEstructural, string> = {
   "porticos-ha": "Pórticos de hormigón armado",
@@ -100,7 +102,7 @@ const AYUDA = {
 const numeroOpcional = (t: string): number | undefined | string => (t.trim() === "" ? undefined : leerNumero(t));
 const texto = (v: number | undefined): string => (v === undefined ? "" : String(v).replace(".", ","));
 
-type Pestana = "viento" | "nieve" | "sismo" | "segundoOrden";
+type Pestana = "emplazamiento" | "viento" | "nieve" | "sismo" | "segundoOrden";
 type OrigenSk = "auto" | "capital" | "e2" | "escrita";
 type ModoQb = "zona" | "simplificado" | "escrita";
 
@@ -289,12 +291,24 @@ export function FichaAcciones({ onCerrar, pestana: inicial = "viento", activar =
 
   useEffect(() => setError(null), [acciones]);
 
+  // El índice: lo que hay puesto de cada una
+  const abAhora = ab.trim() || (municipio ? fmt(municipio.ab, 2) : "");
+  const zonaAhora = zonaForzada || prov?.zonaEolica;
+  const skAhora = nieveCalc?.nieve?.sk;
+  const partes: ParteIndice[] = [
+    { id: "emplazamiento", titulo: "Emplazamiento", icono: MapPin, estado: nombreObra || prov?.nombre || "Falta el municipio", tono: nombreObra || prov ? "ok" : "falta" },
+    { id: "viento", titulo: "Viento", icono: IcViento, estado: !conViento ? "Sin viento del programa" : zonaAhora ? `Zona ${zonaAhora} · entorno ${aspereza}` : "Falta la zona", tono: !conViento ? "no" : zonaAhora ? "ok" : "falta" },
+    { id: "nieve", titulo: "Nieve", icono: IcNieve, estado: skAhora != null ? `sk = ${fmt(skAhora, 2)} kN/m²` : "Falta la altitud", tono: skAhora != null ? "ok" : "no" },
+    { id: "sismo", titulo: "Sismo", icono: IcSismo, estado: !conSismo ? "Sin sismo del programa" : abAhora ? `ab = ${abAhora} g` : "Falta el municipio o ab", tono: !conSismo ? "no" : abAhora ? "ok" : "falta" },
+    { id: "segundoOrden", titulo: "Segundo orden", icono: IcDeformada, estado: [amplificar && "P-Δ", conImperfeccion && "imperfección"].filter(Boolean).join(" e ") || "Desactivado", tono: amplificar || conImperfeccion ? "ok" : "no" },
+  ];
+
   return (
     <Dialogo
       titulo="Viento, nieve y sismo"
       onCerrar={() => onCerrar()}
       alConfirmar={aplicar}
-      clase="dialogo-ancho"
+      clase="dialogo-indice"
       pendiente={cambiado ? "Hay cambios sin aplicar." : null}
       pie={
         <>
@@ -309,16 +323,20 @@ export function FichaAcciones({ onCerrar, pestana: inicial = "viento", activar =
         </>
       }
     >
-      <CampoEmplazamiento e={emp} />
-
-      <Grupo rol="tablist" etiqueta="Acciones" className="mb-3 mt-4 flex gap-1 border-b border-border-main">
-        {(["viento", "nieve", "sismo", "segundoOrden"] as const).map((p) => (
-          <button key={p} type="button" role="tab" aria-selected={pestana === p} className="dock-tab" data-on={pestana === p} onClick={() => setPestana(p)}>
-            {p === "viento" ? "Viento" : p === "nieve" ? "Nieve" : p === "sismo" ? "Sismo" : "Segundo orden"}
+      <PestanasConIndice etiqueta="Acciones" partes={partes} activa={pestana} onElegir={(p) => setPestana(p as Pestana)}>
+      {!prov && pestana !== "emplazamiento" && pestana !== "segundoOrden" && (
+        <p className="msj warn mb-3">
+          Falta el emplazamiento: de él salen la zona de viento, la nieve y el sismo.{" "}
+          <button type="button" className="enlace" onClick={() => setPestana("emplazamiento")}>
+            Elegir el municipio
           </button>
-        ))}
-      </Grupo>
-      {pestana === "segundoOrden" ? (
+        </p>
+      )}
+      {pestana === "emplazamiento" ? (
+        <Parte id="emplazamiento" titulo="Emplazamiento" texto="Común al viento, la nieve y el sismo.">
+          <CampoEmplazamiento e={emp} />
+        </Parte>
+      ) : pestana === "segundoOrden" ? (
         <div className="grid gap-3">
           <label className="flex items-start gap-2">
             <input type="checkbox" className="mt-0.5" checked={amplificar} onChange={(e) => setAmplificar(e.target.checked)} />
@@ -373,7 +391,7 @@ export function FichaAcciones({ onCerrar, pestana: inicial = "viento", activar =
                 </Etiqueta>
                 <span className="flex flex-wrap items-center gap-2">
                   <select id="v-zona" className="sel" value={zonaForzada} onChange={(e) => setZonaForzada(e.target.value as ZonaEolica | "")}>
-                    <option value="">{prov ? `La de la provincia: ${prov.zonaEolica} · vb ${ZONAS_EOLICAS[prov.zonaEolica].vb} m/s` : "La de la provincia (elíjala arriba)"}</option>
+                    <option value="">{prov ? `La de la provincia: ${prov.zonaEolica} · vb ${ZONAS_EOLICAS[prov.zonaEolica].vb} m/s` : "La de la provincia (sin elegir)"}</option>
                     {(Object.keys(ZONAS_EOLICAS) as ZonaEolica[]).map((z) => (
                       <option key={z} value={z}>
                         {z} · vb = {ZONAS_EOLICAS[z].vb} m/s, qb = {fmt(ZONAS_EOLICAS[z].qb, 2)} kN/m² (forzada)
@@ -431,7 +449,7 @@ export function FichaAcciones({ onCerrar, pestana: inicial = "viento", activar =
             </Etiqueta>
             <span className="flex flex-wrap items-center gap-2">
               <select id="n-zona" className="sel" value={zonaInv} onChange={(e) => setZonaInv(e.target.value)}>
-                <option value="">{prov ? `La de la provincia: ${prov.zonaInvernal}` : "La de la provincia (elíjala arriba)"}</option>
+                <option value="">{prov ? `La de la provincia: ${prov.zonaInvernal}` : "La de la provincia (sin elegir)"}</option>
                 {ZONAS_INVERNALES.map((z) => (
                   <option key={z} value={String(z)}>
                     Zona {z} (forzada)
@@ -631,6 +649,7 @@ export function FichaAcciones({ onCerrar, pestana: inicial = "viento", activar =
           )}
         </div>
       )}
+      </PestanasConIndice>
     </Dialogo>
   );
 }

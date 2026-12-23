@@ -197,6 +197,7 @@ describe("DO2: Datos de la obra", () => {
     let ficha = screen.getByRole("dialog", { name: "Viento, nieve y sismo" });
     expect(within(ficha).getByText("Alhaurín el Grande")).toBeTruthy();
     expect((within(ficha).getByRole("checkbox", { name: /Viento del programa/ }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(within(ficha).getByRole("tab", { name: "Emplazamiento" }));
     fireEvent.change(within(ficha).getByRole("textbox", { name: "Altitud" }), { target: { value: "300" } });
     fireEvent.click(within(ficha).getByRole("button", { name: "Aplicar" }));
     // Vuelve a los datos de la obra, en su modo de inicio, con el viento y la altitud de la ficha
@@ -209,6 +210,7 @@ describe("DO2: Datos de la obra", () => {
     fireEvent.change(within(dlg).getByRole("textbox", { name: "Altitud" }), { target: { value: "320" } });
     fireEvent.click(within(dlg).getAllByRole("button", { name: "Configurar…" })[2]!);
     ficha = screen.getByRole("dialog", { name: "Viento, nieve y sismo" });
+    fireEvent.click(within(ficha).getByRole("tab", { name: "Emplazamiento" }));
     expect((within(ficha).getByRole("textbox", { name: "Altitud" }) as HTMLInputElement).value).toBe("320");
     fireEvent.click(within(ficha).getByRole("button", { name: "Cancelar" }));
     expect(screen.getByRole("dialog", { name: "Datos de la obra" })).toBeTruthy();

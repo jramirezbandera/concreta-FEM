@@ -9,6 +9,7 @@
  * lo pinta. Los ficheros de antes llevan el `ine` en el sismo y la altitud en el viento: se toman de
  * ahí y, al aplicar, pasan al emplazamiento.
  */
+import { breveObra } from "./presentacion.ts";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { AccionesEdificio, EmplazamientoEdificio } from "../../../src/compilador/fisico.ts";
 import { leerNumero } from "../../../src/editor/celdas.ts";
@@ -20,7 +21,7 @@ import { fmt } from "../fmt.ts";
 
 export const AYUDA_EMPLAZAMIENTO = {
   provincia:
-    "Decide la zona eólica del viento: la de su capital en la figura D.1 del DB SE-AE. La figura es un mapa y sus líneas cruzan provincias: si la obra cae al otro lado, se fuerza la zona en la pestaña Viento.",
+    "Decide la zona eólica del viento: la de su capital en la figura D.1 del DB SE-AE. La figura es un mapa y sus líneas cruzan provincias: si la obra cae al otro lado, se fuerza la zona en Viento.",
   municipio:
     "De él salen la aceleración sísmica básica ab y el coeficiente de contribución K del sismo (Anejo 1 de la NCSE-02). El Anejo 1 sólo lista los municipios con ab ≥ 0,04 g: si el suyo no figura puede estar exento (art. 1.2.3), pero también ser una errata o un municipio segregado después de 2002. Compruébelo: puede guardarlo sólo con su nombre y escribir ab y K en Sismo.",
   altitud: "Altitud topográfica de la obra sobre el nivel del mar, en m. El DB SE-AE no es aplicable al viento por encima de 2 000 m (art. 3.3.1-2). Con la zona de clima invernal, da la nieve.",
@@ -35,6 +36,7 @@ export function Etiqueta({ htmlFor, children, ayuda }: { htmlFor: string; childr
   return (
     <span className="acc-etq">
       <label htmlFor={htmlFor}>{ayuda ? <Ayuda texto={ayuda}>{children}</Ayuda> : children}</label>
+      {breveObra(htmlFor) && <small>{breveObra(htmlFor)}</small>}
     </span>
   );
 }
@@ -114,7 +116,7 @@ export function useEmplazamiento(a: AccionesEdificio): EstadoEmplazamiento {
 }
 
 /** El bloque del emplazamiento; `extra`, más filas de lo que sale de él (la nieve, en Datos de la obra). */
-export function CampoEmplazamiento({ e, leyenda = "Emplazamiento · común al viento, la nieve y el sismo", extra }: { e: EstadoEmplazamiento; leyenda?: string; extra?: ReactNode }) {
+export function CampoEmplazamiento({ e, extra }: { e: EstadoEmplazamiento; extra?: ReactNode }) {
   const { municipio, prov, provincia, nombreLibre, busqueda } = e;
   // Los de la provincia elegida primero; los de otras, detrás (si la provincia está mal, que se vea)
   const { candidatos, deOtras } = useMemo(() => {
@@ -133,8 +135,7 @@ export function CampoEmplazamiento({ e, leyenda = "Emplazamiento · común al vi
     listaRef.current?.querySelector(`[data-i="${sel}"]`)?.scrollIntoView?.({ block: "nearest" });
   }, [sel]);
   return (
-    <fieldset className="acc-grupo">
-      <legend>{leyenda}</legend>
+    <>
       <div className="acc-form">
         <Etiqueta htmlFor="e-prov" ayuda={AYUDA_EMPLAZAMIENTO.provincia}>
           Provincia
@@ -251,6 +252,6 @@ export function CampoEmplazamiento({ e, leyenda = "Emplazamiento · común al vi
         {municipio?.nota && <p className="acc-fuente text-state-warn">{municipio.nota}</p>}
         {prov?.frontera && <p className="acc-fuente text-state-warn">Zona eólica: {prov.frontera.eolica}</p>}
       </dl>
-    </fieldset>
+    </>
   );
 }
