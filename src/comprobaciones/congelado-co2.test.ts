@@ -17,10 +17,11 @@ beforeAll(async () => {
 });
 
 describe("fase CO2: referencia congelada de las vigas", () => {
-  for (const [nombre, f] of Object.entries(MODELOS_CONGELADOS_CO2)) {
+  // Con una armadura por zona (CO2) y con corridas y refuerzos de diámetros distintos (CO2-n)
+  for (const [nombre, f, mezclar] of Object.entries(MODELOS_CONGELADOS_CO2).flatMap(([n, m]) => [[n, m, false], [`${n}-mezcla`, m, true]] as const)) {
     it(nombre, () => {
       const ref = congelado[nombre]!;
-      const r = referenciaCO2(f());
+      const r = referenciaCO2(f(), mezclar);
       expect(r.resumen).toEqual(ref.resumen);
       expect(r.vanos.length).toBe(ref.vanos.length);
       r.vanos.forEach((t, i) => {

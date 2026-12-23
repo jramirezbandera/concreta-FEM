@@ -9,7 +9,7 @@
  * comprobaciones; aquí sólo se pinta.
  */
 import type { CSSProperties, ReactNode } from "react";
-import { areaDe, barrasDe, ramasDe, textoBarrasForjado, textoCercosPilar, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraForjado, type ArmaduraPunzonamiento, type PlacaPunzonamiento, type BarrasCara, type BarrasForjado, type BarrasZapata, type CercosViga, type Zapata, type ZapataCombinada } from "../../../src/comprobaciones/armado.ts";
+import { areaDe, barrasDe, ramasDe, sumarBarras, textoBarras, textoBarrasForjado, textoCercosPilar, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraForjado, type ArmaduraPunzonamiento, type PlacaPunzonamiento, type BarrasForjado, type BarrasZapata, type CercosViga, type Zapata, type ZapataCombinada } from "../../../src/comprobaciones/armado.ts";
 import { textoHorquillas, type ArmadoMuro } from "../../../src/comprobaciones/armadoMuros.ts";
 import { cercosDeBorde, posicionesHorquillas } from "../../../src/comprobaciones/despieceMuros.ts";
 import type { ZapataCorrida } from "../../../src/comprobaciones/armadoCorridas.ts";
@@ -20,7 +20,7 @@ import { useLetra } from "./CroquisForjado.tsx";
 
 /** mm → cm, con un decimal si lo tiene. */
 const cm = (mm: number) => String(Math.round(mm) / 10).replace(".", ",");
-const barras = (b: BarrasCara) => `${b.n}Ø${b.diametro}`;
+const barras = textoBarras;
 const cercos = (c: CercosViga) => `cØ${c.diametro}/${c.separacion}${ramasDe(c) !== 2 ? ` (${ramasDe(c)}R)` : ""}`;
 
 /** El grupo del formulario (la ruta de su objeto en el armado) que resalta cada cosa dibujada. */
@@ -29,8 +29,8 @@ const RUTA_GRUPO: Record<GrupoBarras, readonly string[]> = {
   caraB: ["caraB"],
   caraH: ["caraH"],
   anillo: ["anillo"],
-  inferior: ["inferior"],
-  superior: ["superior", "superiorInicio", "superiorFin"],
+  inferior: ["inferior", "refuerzoInferior"],
+  superior: ["superior", "refuerzoInicio", "refuerzoFin", "superiorInicio", "superiorFin"],
   piel: ["piel"],
 };
 const RUTAS_CERCOS = ["cercos", "cercosInicio", "cercosFin", "cercosPie", "cercosCabeza"];
@@ -80,7 +80,7 @@ function Seccion({ s, w, h, x0 = 0, y0 = 0, activo, titulo, cotaY = true }: { s:
         ))}
       {c && s.ramas.map((x, i) => <line key={i} x1={X(x)} x2={X(x)} y1={Y(c.alto / 2)} y2={Y(-c.alto / 2)} className="ca-cerco" {...ru(activo, RUTAS_CERCOS)} style={{ strokeWidth: Math.max(c.diametro * k, 1.1) }} />)}
       {s.barras.map((q, i) => (
-        <circle key={i} cx={X(q.x)} cy={Y(q.y)} r={Math.max((q.diametro * k) / 2, 2.2)} className="ca-barra" data-grupo={q.grupo} {...ru(activo, RUTA_GRUPO[q.grupo])} />
+        <circle key={i} cx={X(q.x)} cy={Y(q.y)} r={Math.max((q.diametro * k) / 2, 2.2)} className="ca-barra" data-grupo={q.grupo} {...ru(activo, q.ruta ? [q.ruta] : RUTA_GRUPO[q.grupo])} />
       ))}
       {/* Las cotas: su línea, sus topes y el valor (cm) */}
       <g className="cq-cota ca-cota-seccion">
@@ -329,13 +329,13 @@ export function CroquisViga({ g, armado, recubrimiento, activo, grande }: { g: E
   const X = (s: number) => x0 + (g.luz > 0 ? s / g.luz : 0) * (x1 - x0);
   const variasSup = al.zonas.some((z) => z.superiorPropia);
   const variosCercos = al.zonas.some((z) => z.cercosPropios);
-  const distintas = variasSup || variosCercos;
+  const distintas = variasSup || variosCercos || !!al.refuerzoInferior;
   const zonasSeccion: ZonaVano[] = distintas ? [...ZONAS_VANO] : ["centro"];
   const ws = W / (grande ? Math.max(zonasSeccion.length, 2) : 3);
   const off = (W - ws * zonasSeccion.length) / 2;
   const secciones = g.seccion ? zonasSeccion.map((z) => seccionVigaArmada(g.seccion!, armado, z, recubrimiento)) : [];
   const avisos = [...new Set(secciones.flatMap((s) => s.avisos))];
-  const rutaSup = (z: ZonaVano) => (z === "inicio" ? "superiorInicio" : z === "fin" ? "superiorFin" : "superior");
+  const rutaSup = (z: ZonaVano) => (z === "centro" ? "superior" : z === "inicio" ? (armado?.superiorInicio ? "superiorInicio" : "refuerzoInicio") : armado?.superiorFin ? "superiorFin" : "refuerzoFin");
   const rutaCer = (z: ZonaVano) => (z === "inicio" ? "cercosInicio" : z === "fin" ? "cercosFin" : "cercos");
   return (
     <figure className="croquis" data-croquis-armado="viga">
@@ -379,6 +379,7 @@ export function CroquisViga({ g, armado, recubrimiento, activo, grande }: { g: E
           ) : null,
         )}
         {al.inferior && <line x1={x0 - (g.apoyos[0] ? ap - 4 : 0)} x2={x1 + (g.apoyos[1] ? ap - 4 : 0)} y1={yb - 5} y2={yb - 5} className="ca-linea" data-grupo="inferior" {...ru(activo, ["inferior"])} />}
+        {al.refuerzoInferior && <line x1={X(g.luz / 4) - 8} x2={X((3 * g.luz) / 4) + 8} y1={yb - 10} y2={yb - 10} className="ca-linea" data-grupo="inferior" data-grueso {...ru(activo, ["refuerzoInferior"])} />}
         {al.piel && <line x1={x0} x2={x1} y1={(yt + yb) / 2} y2={(yt + yb) / 2} className="ca-linea" data-grupo="piel" {...ru(activo, ["piel"])} />}
         {/* Los rótulos: arriba, la superior de cada zona; abajo, la inferior y los cercos */}
         {al.zonas.map((z) => {
@@ -403,7 +404,7 @@ export function CroquisViga({ g, armado, recubrimiento, activo, grande }: { g: E
         })}
         {al.inferior && (
           <text x={(x0 + x1) / 2} y={yb + 20} textAnchor="middle" className="ca-rotulo" data-grupo="inferior" {...ru(activo, ["inferior"])}>
-            inf {barras(al.inferior)}
+            inf {barras(sumarBarras(al.inferior, al.refuerzoInferior))}
           </text>
         )}
         <text x={(x0 + x1) / 2} y={HA - 8} textAnchor="middle">
@@ -419,7 +420,7 @@ export function CroquisViga({ g, armado, recubrimiento, activo, grande }: { g: E
         ))}
       </svg>
       <figcaption>
-        {al.inferior && <Entrada grupo="inferior" {...en(activo, ["inferior"])}>inferior {barras(al.inferior)}</Entrada>}
+        {al.inferior && <Entrada grupo="inferior" {...en(activo, RUTA_GRUPO.inferior)}>inferior {barras(al.inferior)}{al.refuerzoInferior ? ` (centro ${barras(sumarBarras(al.inferior, al.refuerzoInferior))})` : ""}</Entrada>}
         {al.zonas[1].superior && (
           <Entrada grupo="superior" {...en(activo, RUTA_GRUPO.superior)}>
             superior {barras(al.zonas[1].superior)}

@@ -1,0 +1,86 @@
+== pórtico con viento: 18 vanos en 10 pórticos
+  antes: cumplen 18, sin propuesta 0; 667 kg (532 de barras largas: Ø12 417, Ø16 114), 104 barras; 72 llamadas al módulo, 0.1 s
+  mezclando: cumplen 18, sin propuesta 0; 653 kg (518 de barras largas: Ø12 421, Ø16 97), 102 barras; 114 llamadas al módulo, 0.1 s
+  acero total -2.1 %; barras largas -2.6 %; cambian 6 vanos (refuerzo arriba en 4, abajo en 4); dejan de cumplir 0
+    F2-X0/1 (v): inf 3Ø12 · sup 2Ø12 (inicio 6Ø12, fin 3Ø12) · cØ6/200 (inicio cØ8/300)  →  inf 2Ø12 (centro 3Ø12) · sup 2Ø12 (inicio 6Ø12, fin 3Ø12) · cØ6/200 (inicio cØ8/300)
+    F2-X1/1 (v): inf 3Ø12 · sup 2Ø12 (inicio 6Ø12, fin 3Ø12) · cØ6/200 (inicio cØ8/300)  →  inf 2Ø12 (centro 3Ø12) · sup 2Ø12 (inicio 6Ø12, fin 3Ø12) · cØ6/200 (inicio cØ8/300)
+    F1-X0/0 (v): inf 2Ø16 · sup 2Ø12 (inicio 5Ø12, fin 4Ø16) · cØ6/200 (inicio cØ8/300, fin cØ6/150)  →  inf 2Ø16 · sup 2Ø12 (inicio 5Ø12, fin 2Ø12 + 3Ø16) · cØ6/200 (inicio cØ8/300, fin cØ6/150)
+    F1-X0/1 (v): inf 3Ø12 · sup 2Ø12 (inicio 4Ø16, fin 5Ø12) · cØ6/200 (inicio cØ8/300, fin cØ8/300)  →  inf 2Ø12 (centro 3Ø12) · sup 2Ø12 (inicio 2Ø12 + 3Ø16, fin 5Ø12) · cØ6/200 (inicio cØ8/300, fin cØ8/300)
+    F1-X1/0 (v): inf 2Ø16 · sup 2Ø12 (inicio 5Ø12, fin 4Ø16) · cØ6/200 (inicio cØ8/300, fin cØ6/150)  →  inf 2Ø16 · sup 2Ø12 (inicio 5Ø12, fin 2Ø12 + 3Ø16) · cØ6/200 (inicio cØ8/300, fin cØ6/150)
+    F1-X1/1 (v): inf 3Ø12 · sup 2Ø12 (inicio 4Ø16, fin 5Ø12) · cØ6/200 (inicio cØ8/300, fin cØ8/300)  →  inf 2Ø12 (centro 3Ø12) · sup 2Ø12 (inicio 2Ø12 + 3Ø16, fin 5Ø12) · cØ6/200 (inicio cØ8/300, fin cØ8/300)
+
+== pórtico cargado con sismo: 18 vanos en 10 pórticos
+  antes: cumplen 18, sin propuesta 0; 2092 kg (1849 de barras largas: Ø16 663, Ø20 341, Ø25 845), 148 barras; 78 llamadas al módulo, 0.3 s
+  mezclando: cumplen 18, sin propuesta 0; 1962 kg (1719 de barras largas: Ø12 92, Ø16 728, Ø20 275, Ø25 623), 157 barras; 228 llamadas al módulo, 0.3 s
+  acero total -6.2 %; barras largas -7.0 %; cambian 9 vanos (refuerzo arriba en 7, abajo en 4); dejan de cumplir 0
+    F2-X0/0 (v): inf 3Ø25 · sup 2Ø16 (inicio 4Ø16, fin 4Ø25) · cØ6/100 (inicio cØ6/75, fin cØ6/60)  →  inf 3Ø20 (centro 3Ø20 + 3Ø12) · sup 2Ø16 (inicio 2Ø16 + 3Ø12, fin 2Ø16 + 3Ø25) · cØ6/100 (inicio cØ6/75, fin cØ6/60)
+    F2-X0/1 (v): inf 3Ø16 · sup 2Ø16 (inicio 4Ø25, fin 3Ø20) · cØ6/125 (inicio cØ6/75, fin cØ6/75)  →  inf 3Ø16 · sup 2Ø16 (inicio 2Ø16 + 3Ø25, fin 2Ø16 + 4Ø12) · cØ6/125 (inicio cØ6/75, fin cØ6/75)
+    F2-X0/2 (v): inf 3Ø16 · sup 2Ø16 (inicio 3Ø20) · cØ6/100  →  inf 3Ø16 · sup 2Ø16 (inicio 2Ø16 + 4Ø12) · cØ6/100
+    F2-X1/0 (v): inf 3Ø25 · sup 2Ø16 (inicio 4Ø16, fin 4Ø25) · cØ6/100 (inicio cØ6/75, fin cØ6/60)  →  inf 3Ø20 (centro 3Ø20 + 3Ø12) · sup 2Ø16 (inicio 2Ø16 + 3Ø12, fin 2Ø16 + 3Ø25) · cØ6/100 (inicio cØ6/75, fin cØ6/60)
+    F2-X1/1 (v): inf 3Ø16 · sup 2Ø16 (inicio 4Ø25, fin 3Ø20) · cØ6/125 (inicio cØ6/75, fin cØ6/75)  →  inf 3Ø16 · sup 2Ø16 (inicio 2Ø16 + 3Ø25, fin 2Ø16 + 4Ø12) · cØ6/125 (inicio cØ6/75, fin cØ6/75)
+    F2-X1/2 (v): inf 3Ø16 · sup 2Ø16 (inicio 3Ø20) · cØ6/100  →  inf 3Ø16 · sup 2Ø16 (inicio 2Ø16 + 4Ø12) · cØ6/100
+    F2-Y2/0 (v): inf 4Ø16 · sup 2Ø16 (inicio 4Ø16, fin 4Ø16) · cØ6/200 (inicio cØ6/100, fin cØ6/100)  →  inf 4Ø16 · sup 2Ø16 (inicio 2Ø16 + 3Ø12, fin 2Ø16 + 3Ø12) · cØ6/200 (inicio cØ6/100, fin cØ6/100)
+    F1-X0/0 (v): inf 3Ø20 · sup 2Ø16 (inicio 5Ø20, fin 4Ø25) · cØ6/125 (inicio cØ6/75, fin cØ6/60)  →  inf 4Ø16 (centro 4Ø16 + 1Ø12) · sup 2Ø16 (inicio 5Ø20, fin 4Ø25) · cØ6/125 (inicio cØ6/75, fin cØ6/60)
+    F1-X1/0 (v): inf 3Ø20 · sup 2Ø16 (inicio 5Ø20, fin 4Ø25) · cØ6/125 (inicio cØ6/75, fin cØ6/60)  →  inf 4Ø16 (centro 4Ø16 + 1Ø12) · sup 2Ø16 (inicio 5Ø20, fin 4Ø25) · cØ6/125 (inicio cØ6/75, fin cØ6/60)
+
+== vivienda: 30 vanos en 17 pórticos
+  antes: cumplen 30, sin propuesta 0; 705 kg (474 de barras largas: Ø12 474), 104 barras; 93 llamadas al módulo, 0.8 s
+  mezclando: cumplen 30, sin propuesta 0; 700 kg (470 de barras largas: Ø12 470), 104 barras; 99 llamadas al módulo, 0.6 s
+  acero total -0.7 %; barras largas -1.0 %; cambian 1 vanos (refuerzo arriba en 0, abajo en 1); dejan de cumplir 0
+    Z-CUB-S-1/1 (V30x30): inf 4Ø12 · sup 2Ø12 (inicio 3Ø12) · cØ6/150 (3R)  →  inf 2Ø12 (centro 4Ø12) · sup 2Ø12 (inicio 3Ø12) · cØ6/150 (3R)
+
+== nucleo: 20 vanos en 8 pórticos
+  antes: cumplen 20, sin propuesta 0; 1041 kg (820 de barras largas: Ø12 622, Ø16 198), 114 barras; 75 llamadas al módulo, 0.2 s
+  mezclando: cumplen 20, sin propuesta 0; 1015 kg (794 de barras largas: Ø12 634, Ø16 160), 108 barras; 150 llamadas al módulo, 0.1 s
+  acero total -2.5 %; barras largas -3.2 %; cambian 10 vanos (refuerzo arriba en 6, abajo en 4); dejan de cumplir 0
+    VX0/0 (V30x50): inf 3Ø12 · sup 2Ø12 (inicio 3Ø12, fin 2Ø16) · cØ6/200  →  inf 3Ø12 · sup 2Ø12 (inicio 3Ø12, fin 2Ø12 + 1Ø16) · cØ6/200
+    VX0/1 (V30x50): inf 2Ø12 · sup 2Ø12 (inicio 2Ø16, fin 2Ø16) · cØ6/200  →  inf 2Ø12 · sup 2Ø12 (inicio 2Ø12 + 1Ø16, fin 2Ø12 + 1Ø16) · cØ6/200
+    VX0/2 (V30x50): inf 3Ø12 · sup 2Ø12 (inicio 2Ø16, fin 3Ø12) · cØ6/200  →  inf 3Ø12 · sup 2Ø12 (inicio 2Ø12 + 1Ø16, fin 3Ø12) · cØ6/200
+    VX15/0 (V30x50): inf 3Ø12 · sup 2Ø12 (inicio 3Ø12, fin 2Ø16) · cØ6/200  →  inf 3Ø12 · sup 2Ø12 (inicio 3Ø12, fin 2Ø12 + 1Ø16) · cØ6/200
+    VX15/1 (V30x50): inf 2Ø12 · sup 2Ø12 (inicio 2Ø16, fin 2Ø16) · cØ6/200  →  inf 2Ø12 · sup 2Ø12 (inicio 2Ø12 + 1Ø16, fin 2Ø12 + 1Ø16) · cØ6/200
+    VX15/2 (V30x50): inf 3Ø12 · sup 2Ø12 (inicio 2Ø16, fin 3Ø12) · cØ6/200  →  inf 3Ø12 · sup 2Ø12 (inicio 2Ø12 + 1Ø16, fin 3Ø12) · cØ6/200
+    VY0/0 (V30x50): inf 3Ø12 · sup 2Ø12 (fin 3Ø12) · cØ6/200  →  inf 2Ø12 (centro 3Ø12) · sup 2Ø12 (fin 3Ø12) · cØ6/200
+    VY0/2 (V30x50): inf 3Ø12 · sup 2Ø12 (inicio 3Ø12) · cØ6/200  →  inf 2Ø12 (centro 3Ø12) · sup 2Ø12 (inicio 3Ø12) · cØ6/200
+    VY18/0 (V30x50): inf 3Ø12 · sup 2Ø12 (fin 3Ø12) · cØ6/200  →  inf 2Ø12 (centro 3Ø12) · sup 2Ø12 (fin 3Ø12) · cØ6/200
+    VY18/2 (V30x50): inf 3Ø12 · sup 2Ø12 (inicio 3Ø12) · cØ6/200  →  inf 2Ø12 (centro 3Ø12) · sup 2Ø12 (inicio 3Ø12) · cØ6/200
+
+== muestrario: 29 vanos en 15 pórticos
+  antes: cumplen 29, sin propuesta 0; 1932 kg (1577 de barras largas: Ø12 41, Ø16 1487, Ø20 49), 149 barras; 96 llamadas al módulo, 0.5 s
+  mezclando: cumplen 29, sin propuesta 0; 1896 kg (1542 de barras largas: Ø12 90, Ø16 1452), 153 barras; 723 llamadas al módulo, 0.6 s
+  acero total -1.8 %; barras largas -2.2 %; cambian 6 vanos (refuerzo arriba en 5, abajo en 1); dejan de cumplir 0
+    V4/0 (V30x40): inf 3Ø16 · sup 2Ø16 (inicio 4Ø16, fin 4Ø16) · cØ6/200 (inicio cØ6/100, fin cØ6/100)  →  inf 3Ø16 · sup 2Ø16 (inicio 4Ø16, fin 2Ø16 + 3Ø12) · cØ6/200 (inicio cØ6/100, fin cØ6/100)
+    V4/1 (V30x40): inf 3Ø16 · sup 2Ø16 (inicio 4Ø16, fin 4Ø16) · cØ6/200 (inicio cØ6/100, fin cØ6/100)  →  inf 3Ø16 · sup 2Ø16 (inicio 2Ø16 + 3Ø12, fin 2Ø16 + 3Ø12) · cØ6/200 (inicio cØ6/100, fin cØ6/100)
+    V4/2 (V30x40): inf 3Ø16 · sup 2Ø16 (inicio 4Ø16, fin 4Ø16) · cØ6/200 (inicio cØ6/100, fin cØ6/100)  →  inf 3Ø16 · sup 2Ø16 (inicio 2Ø16 + 3Ø12, fin 2Ø16 + 3Ø12) · cØ6/200 (inicio cØ6/100, fin cØ6/100)
+    V5/0 (V30x40): inf 3Ø16 · sup 2Ø16 (inicio 3Ø20, fin 4Ø16) · cØ6/200 (inicio cØ6/100, fin cØ6/100)  →  inf 3Ø16 · sup 2Ø16 (inicio 5Ø16, fin 4Ø16) · cØ6/200 (inicio cØ6/100, fin cØ6/100)
+    V5/1 (V30x40): inf 3Ø16 · sup 2Ø16 (inicio 4Ø16, fin 3Ø20) · cØ6/200 (inicio cØ6/100, fin cØ6/100)  →  inf 3Ø16 · sup 2Ø16 (inicio 4Ø16, fin 2Ø16 + 4Ø12) · cØ6/200 (inicio cØ6/100, fin cØ6/100)
+    V9/0 (V30x50): inf 4Ø16 · sup 2Ø16 (fin 5Ø16) · cØ6/150 (inicio cØ6/100, fin cØ6/100)  →  inf 3Ø16 (centro 3Ø16 + 1Ø12) · sup 2Ø16 (fin 5Ø16) · cØ6/150 (inicio cØ6/100, fin cØ6/100)
+
+== viviendas: 50 vanos en 28 pórticos
+  antes: cumplen 38, sin propuesta 0; 1166 kg (859 de barras largas: Ø12 842, Ø16 17), 186 barras; 150 llamadas al módulo, 1.1 s
+  mezclando: cumplen 38, sin propuesta 0; 1151 kg (844 de barras largas: Ø12 835, Ø16 8), 183 barras; 177 llamadas al módulo, 1.2 s
+  acero total -1.3 %; barras largas -1.8 %; cambian 6 vanos (refuerzo arriba en 2, abajo en 6); dejan de cumplir 0
+    VC-Y2/0 (V30x40): inf 3Ø12 · sup 2Ø12 (fin 3Ø12) · cØ6/200  →  inf 2Ø12 (centro 3Ø12) · sup 2Ø12 (fin 3Ø12) · cØ6/200
+    VC-Y2/1 (V30x40): inf 3Ø12 · sup 2Ø12 (inicio 3Ø12) · cØ6/200  →  inf 2Ø12 (centro 3Ø12) · sup 2Ø12 (inicio 3Ø12) · cØ6/200
+    VC-Y3/0 (V30x40): inf 3Ø12 · sup 2Ø12 (fin 2Ø16) · cØ6/200  →  inf 2Ø12 (centro 3Ø12) · sup 2Ø12 (fin 2Ø12 + 1Ø16) · cØ6/200
+    VC-Y3/1 (V30x40): inf 3Ø12 · sup 2Ø12 (inicio 2Ø16) · cØ6/200  →  inf 2Ø12 (centro 3Ø12) · sup 2Ø12 (inicio 2Ø12 + 1Ø16) · cØ6/200
+    VC-Y4/0 (V30x40): inf 3Ø12 · sup 2Ø12 (fin 3Ø12) · cØ6/200  →  inf 2Ø12 (centro 3Ø12) · sup 2Ø12 (fin 3Ø12) · cØ6/200
+    VC-Y4/1 (V30x40): inf 3Ø12 · sup 2Ø12 (inicio 3Ø12) · cØ6/200  →  inf 2Ø12 (centro 3Ø12) · sup 2Ø12 (inicio 3Ø12) · cØ6/200
+
+== edificio: 1428 vanos en 196 pórticos
+  antes: cumplen 1428, sin propuesta 0; 67343 kg (55019 de barras largas: Ø12 42501, Ø16 9060, Ø20 3459), 8768 barras; 4851 llamadas al módulo, 6.3 s
+  mezclando: cumplen 1428, sin propuesta 0; 64358 kg (52034 de barras largas: Ø12 48525, Ø16 3510), 8488 barras; 10044 llamadas al módulo, 6.7 s
+  acero total -4.4 %; barras largas -5.4 %; cambian 531 vanos (refuerzo arriba en 531, abajo en 0); dejan de cumplir 0
+    VX-y0-N1/0 (V30x60): inf 3Ø12 · sup 3Ø12 (inicio 2Ø16, fin 2Ø16) · cØ6/200  →  inf 3Ø12 · sup 3Ø12 (inicio 4Ø12, fin 4Ø12) · cØ6/200
+    VX-y0-N1/1 (V30x60): inf 3Ø12 · sup 3Ø12 (inicio 2Ø16, fin 2Ø16) · cØ6/200  →  inf 3Ø12 · sup 3Ø12 (inicio 4Ø12, fin 4Ø12) · cØ6/200
+    VX-y0-N1/2 (V30x60): inf 3Ø12 · sup 3Ø12 (inicio 2Ø16, fin 2Ø16) · cØ6/200  →  inf 3Ø12 · sup 3Ø12 (inicio 4Ø12, fin 4Ø12) · cØ6/200
+    VX-y0-N1/3 (V30x60): inf 3Ø12 · sup 3Ø12 (inicio 2Ø16, fin 2Ø16) · cØ6/200  →  inf 3Ø12 · sup 3Ø12 (inicio 4Ø12, fin 4Ø12) · cØ6/200
+    VX-y0-N1/4 (V30x60): inf 3Ø12 · sup 3Ø12 (inicio 2Ø16, fin 2Ø16) · cØ6/200  →  inf 3Ø12 · sup 3Ø12 (inicio 4Ø12, fin 4Ø12) · cØ6/200
+    VX-y0-N1/5 (V30x60): inf 3Ø12 · sup 3Ø12 (inicio 2Ø16, fin 2Ø16) · cØ6/200  →  inf 3Ø12 · sup 3Ø12 (inicio 4Ø12, fin 4Ø12) · cØ6/200
+    VX-y0-N1/6 (V30x60): inf 3Ø12 · sup 3Ø12 (inicio 2Ø16, fin 2Ø16) · cØ6/200  →  inf 3Ø12 · sup 3Ø12 (inicio 4Ø12, fin 4Ø12) · cØ6/200
+    VX-y0-N1/7 (V30x60): inf 3Ø12 · sup 3Ø12 (inicio 2Ø16, fin 2Ø16) · cØ6/200  →  inf 3Ø12 · sup 3Ø12 (inicio 4Ø12, fin 4Ø12) · cØ6/200
+    VX-y0-N1/8 (V30x60): inf 3Ø12 · sup 3Ø12 (inicio 2Ø16, fin 2Ø16) · cØ6/200  →  inf 3Ø12 · sup 3Ø12 (inicio 4Ø12, fin 4Ø12) · cØ6/200
+    VX-y35-N1/0 (V30x60): inf 3Ø12 · sup 3Ø12 (inicio 2Ø16, fin 2Ø16) · cØ6/200  →  inf 3Ø12 · sup 3Ø12 (inicio 4Ø12, fin 4Ø12) · cØ6/200
+    VX-y35-N1/1 (V30x60): inf 3Ø12 · sup 3Ø12 (inicio 2Ø16, fin 2Ø16) · cØ6/200  →  inf 3Ø12 · sup 3Ø12 (inicio 4Ø12, fin 4Ø12) · cØ6/200
+    VX-y35-N1/2 (V30x60): inf 3Ø12 · sup 3Ø12 (inicio 2Ø16, fin 2Ø16) · cØ6/200  →  inf 3Ø12 · sup 3Ø12 (inicio 4Ø12, fin 4Ø12) · cØ6/200
+    VX-y35-N1/3 (V30x60): inf 3Ø12 · sup 3Ø12 (inicio 2Ø16, fin 2Ø16) · cØ6/200  →  inf 3Ø12 · sup 3Ø12 (inicio 4Ø12, fin 4Ø12) · cØ6/200
+    VX-y35-N1/4 (V30x60): inf 3Ø12 · sup 3Ø12 (inicio 2Ø16, fin 2Ø16) · cØ6/200  →  inf 3Ø12 · sup 3Ø12 (inicio 4Ø12, fin 4Ø12) · cØ6/200

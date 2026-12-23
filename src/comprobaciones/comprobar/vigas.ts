@@ -27,15 +27,16 @@
  *
  * Unidades del armado: mm y MPa, las del módulo.
  */
-import { calcRCBeam, type RCBeamSectionResult } from "../concreta/lib/calculations/rcBeams.ts";
+import { calcRCBeam, fisuracionRC, pickSectionInputs, type RCBeamSectionResult } from "../concreta/lib/calculations/rcBeams.ts";
 import { beamMNCapacity } from "../concreta/lib/calculations/rcBeamMN.ts";
 import { crackedDeflectionFactor } from "../concreta/lib/calculations/crackedDeflection.ts";
-import { toStatus, type CheckRow, type CheckStatus } from "../concreta/lib/calculations/types.ts";
+import { makeCheck, makeDetailingCheck, toStatus, type CheckRow, type CheckStatus } from "../concreta/lib/calculations/types.ts";
 import { getConcrete } from "../concreta/data/materials.ts";
 import { getBarArea } from "../concreta/data/rebar.ts";
+import { wkMax } from "../concreta/data/factors.ts";
 import { dec } from "../concreta/lib/units/format.ts";
 import type { RCBeamInputs } from "../concreta/data/defaults.ts";
-import { ramasDe, type ArmadoViga, type BarrasCara, type CercosViga } from "../armado.ts";
+import { gruposDe, inferiorDeZona, ramasDe, superiorDeZona, type ArmadoViga, type BarrasSeccion, type CercosViga } from "../armado.ts";
 import type { DemandasVano, DemandasViga, DemandasZona, ExtremoViga, ZonaViga } from "../demandas/vigas.ts";
 import { filasSismoViga, motivoVigaDuctil, MU_ALTA } from "../sismoArmado.ts";
 import { losQueMandan, TRACCION_MINIMA, type InteraccionZona } from "../demandas/interaccion.ts";
@@ -118,6 +119,8 @@ export const MOMENTO_MINIMO = 1e-6;
  * sección, no del momento de al lado: con un cociente por My, una combinación más podía esconderla.
  */
 export const LATERAL_RELEVANTE = 0.1;
+/** La parte de la armadura inferior del vano que ha de llegar a los apoyos (CE A19 §9.2.1.4(1), β2). */
+export const PARTE_EN_APOYOS = 0.25;
 /** Compresión, en fracción de fcd·Ac, desde la que la viga trabaja como un pilar y no se comprueba. */
 export const COMPRESION_RELEVANTE = 0.1;
 /** La torsión de compatibilidad se da desde esta fracción del torsor de fisuración TRd,c. */
@@ -131,10 +134,11 @@ export const FILAS_FLEXION = new Set(["bending", "bending-over", "as-min", "bar-
 export const FILAS_CORTANTE = new Set(["shear", "shear-max", "rho-w-min", "stirrup-spacing-max", "stirrup-legs-spacing"]);
 const NOMBRE_ZONA: Record<ZonaViga, string> = { inicio: "Apoyo de inicio", centro: "Centro del vano", fin: "Apoyo del fin" };
 
-/** La armadura superior y los cercos de una zona. */
-export function armaduraZona(a: Pick<ArmadoViga, "superior" | "superiorInicio" | "superiorFin" | "cercos" | "cercosInicio" | "cercosFin">, zona: ZonaViga): { superior: BarrasCara; cercos: CercosViga } {
+/** La armadura de cada cara (las corridas con el refuerzo de la zona, CO2-m) y los cercos de una zona. */
+export function armaduraZona(a: Omit<ArmadoViga, "recubrimiento" | "fyk" | "phiEf" | "exposicion" | "flechaActiva">, zona: ZonaViga): { inferior: BarrasSeccion; superior: BarrasSeccion; cercos: CercosViga } {
   return {
-    superior: (zona === "inicio" ? a.superiorInicio : zona === "fin" ? a.superiorFin : undefined) ?? a.superior,
+    inferior: inferiorDeZona(a, zona),
+    superior: superiorDeZona(a, zona),
     cercos: (zona === "inicio" ? a.cercosInicio : zona === "fin" ? a.cercosFin : undefined) ?? a.cercos,
   };
 }
@@ -166,7 +170,7 @@ export function esfuerzosZona(z: DemandasZona): EsfuerzosZona {
  * 7) y la flecha del módulo, que es de una fórmula de viga, no se pide (L = 0): sale del modelo.
  */
 export function entradaModuloViga(g: GeometriaViga, a: ArmadoViga, zona: ZonaViga, e: EsfuerzosZona): RCBeamInputs {
-  const { superior, cercos } = armaduraZona(a, zona);
+  const { inferior, superior, cercos } = armaduraZona(a, zona);
   const estribos = { diam: cercos.diametro, sep: cercos.separacion, ramas: ramasDe(cercos) };
   return {
     mode: "portico",
@@ -185,8 +189,8 @@ export function entradaModuloViga(g: GeometriaViga, a: ArmadoViga, zona: ZonaVig
     vano_VEd: e.cortante,
     vano_M_G: e.cpPositivo,
     vano_M_Q: 0,
-    vano_bot_nBars: a.inferior.n,
-    vano_bot_barDiam: a.inferior.diametro,
+    vano_bot_nBars: inferior.n,
+    vano_bot_barDiam: inferior.diametro,
     vano_top_nBars: superior.n,
     vano_top_barDiam: superior.diametro,
     vano_stirrupDiam: estribos.diam,
@@ -198,13 +202,49 @@ export function entradaModuloViga(g: GeometriaViga, a: ArmadoViga, zona: ZonaVig
     apoyo_M_Q: 0,
     apoyo_top_nBars: superior.n,
     apoyo_top_barDiam: superior.diametro,
-    apoyo_bot_nBars: a.inferior.n,
-    apoyo_bot_barDiam: a.inferior.diametro,
+    apoyo_bot_nBars: inferior.n,
+    apoyo_bot_barDiam: inferior.diametro,
     apoyo_stirrupDiam: estribos.diam,
     apoyo_stirrupSpacing: estribos.sep,
     apoyo_stirrupLegs: estribos.ramas,
   };
 }
+
+/**
+ * Las filas de una cara con barras de diámetros distintos (CO2-m). El módulo la recibe con sus barras
+ * equivalentes, que dan exactos el acero y el canto útil; aquí van las dos reglas que dependen de cada barra:
+ *  - la separación libre, con las que hay repartidas en el ancho y la mayor como referencia (CE A19 §8.2);
+ *  - la fisuración, con el diámetro equivalente de una mezcla, Σn·Ø² / Σn·Ø (CE A19 §7.3.4(3), ec. 7.12),
+ *    y la separación entre las que hay, con las cuentas del módulo (`fisuracionRC`).
+ * Con un solo diámetro, las del módulo tal cual.
+ */
+export function filasCara(entrada: RCBeamInputs, cara: "inf" | "sup", sec: RCBeamSectionResult, barras: BarrasSeccion): CheckRow[] {
+  if (!barras.grupos) return sec.checks;
+  const inp = pickSectionInputs(entrada, cara === "inf" ? "vano" : "apoyo");
+  const g = barras.grupos;
+  const n = g.reduce((t, x) => t + x.n, 0);
+  const suma = g.reduce((t, x) => t + x.n * x.diametro, 0);
+  const mayor = Math.max(...g.map((x) => x.diametro));
+  const libre = inp.b - 2 * inp.cover - 2 * inp.stirrupDiam - suma;
+  let separacion: CheckRow;
+  if (libre <= 0) separacion = { id: "bar-spacing-impossible", description: "Barras no caben en la seccion", value: `Espacio disponible: ${libre.toFixed(0)} mm`, limit: "> 0 mm", utilization: Infinity, status: "fail", article: "CE Anejo 19 §8.2" };
+  else {
+    const s = libre / (n - 1);
+    const [min, max] = [Math.max(mayor, 20), Math.min(300, 3 * inp.h)];
+    separacion = makeDetailingCheck("bar-spacing", "Separacion entre barras", s < min ? min : s, s < min ? s : max, `s = ${s.toFixed(0)} mm`, `${min}-${max} mm`, "CE Anejo 19 §8.2");
+  }
+  const { wk } = fisuracionRC({ ...inp, nBars: n, barDiam: g.reduce((t, x) => t + x.n * x.diametro ** 2, 0) / suma }, sec.As, sec.d);
+  const limite = wkMax[inp.exposureClass] ?? 0.3;
+  return sec.checks.map((f) => {
+    if (f.id === "bar-spacing" || f.id === "bar-spacing-impossible") return separacion;
+    return f.id === "cracking" ? makeCheck("cracking", f.description, wk, limite, `wk = ${dec(wk, 3)} mm`, `wmax = ${dec(limite, 2)} mm`, f.article) : f;
+  });
+}
+
+/** El mayor Ø de una cara, mm. */
+const mayorDe = (b: BarrasSeccion) => Math.max(...gruposDe(b).map((g) => g.diametro));
+/** Cuántas barras lleva una cara. */
+const barrasDe = (b: BarrasSeccion) => gruposDe(b).reduce((t, g) => t + g.n, 0);
 
 const gravedad = (e: CheckStatus) => (e === "fail" ? 2 : e === "warn" ? 1 : 0);
 const informativa = (f: CheckRow) => f.status !== "fail" && (f.neutral === true || f.status === "neutral" || !Number.isFinite(f.utilization));
@@ -241,7 +281,7 @@ export function flechaVano(g: GeometriaViga, a: ArmadoViga, v: DemandasVano): Fl
   const f = v.flecha;
   if (!f) return null;
   const zona: ZonaViga | null = f.voladizo === "fin" ? "inicio" : f.voladizo === "inicio" ? "fin" : null;
-  const barras = zona ? armaduraZona(a, zona).superior : a.inferior;
+  const barras = zona ? armaduraZona(a, zona).superior : armaduraZona(a, "centro").inferior;
   const cercos = zona ? armaduraZona(a, zona).cercos : a.cercos;
   const d = g.h - a.recubrimiento - cercos.diametro - barras.diametro / 2;
   const As = barras.n * getBarArea(barras.diametro);
@@ -334,15 +374,15 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
   if (sinEls) pendiente("sin combinaciones de ELS (casos sin su acción): la fisuración no se comprueba");
 
   const seccionTorsion = (z: DemandasZona) => {
-    const { superior, cercos } = armaduraZona(a, z.zona);
-    const seccion = { b: g.b, h: g.h, fck: g.fck, fyk: a.fyk, cPrima: a.recubrimiento + cercos.diametro + Math.max(a.inferior.diametro, superior.diametro) / 2 };
+    const { inferior, superior, cercos } = armaduraZona(a, z.zona);
+    const seccion = { b: g.b, h: g.h, fck: g.fck, fyk: a.fyk, cPrima: a.recubrimiento + cercos.diametro + Math.max(mayorDe(inferior), mayorDe(superior)) / 2 };
     return { seccion, t: torsionRC(seccion) };
   };
   // F20: si en algún punto del vano pasa del torsor de fisuración, se arma entero para ella
   const torsionAlta = v.zonas.some((z) => z.torsion.valor > (seccionTorsion(z).t?.TRdC ?? Infinity));
 
   for (const z of v.zonas) {
-    const { superior, cercos } = armaduraZona(a, z.zona);
+    const { inferior, superior, cercos } = armaduraZona(a, z.zona);
     const inter = interaccionZona(z);
     const e = esfuerzosZona(z);
     const entrada = entradaModuloViga(g, a, z.zona, e);
@@ -356,13 +396,13 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
     const grupoCercos: GrupoArmado = z.zona === "inicio" ? "cercosInicio" : z.zona === "fin" ? "cercosFin" : "cercos";
     const nombre = NOMBRE_ZONA[z.zona];
     const caras = [
-      { cara: "inf", texto: "cara inferior", sec: r.vano, grupo: "inferior" as GrupoArmado, M: e.positivo, Ms: e.cpPositivo, elu: z.positivo, cp: z.cpPositivo, traccion: a.inferior, compresion: superior },
-      { cara: "sup", texto: "cara superior", sec: r.apoyo, grupo: grupoSuperior, M: e.negativo, Ms: e.cpNegativo, elu: z.negativo, cp: z.cpNegativo, traccion: superior, compresion: a.inferior },
+      { cara: "inf", texto: "cara inferior", sec: r.vano, grupo: "inferior" as GrupoArmado, M: e.positivo, Ms: e.cpPositivo, elu: z.positivo, cp: z.cpPositivo, traccion: inferior, compresion: superior },
+      { cara: "sup", texto: "cara superior", sec: r.apoyo, grupo: grupoSuperior, M: e.negativo, Ms: e.cpNegativo, elu: z.negativo, cp: z.cpNegativo, traccion: superior, compresion: inferior },
     ];
     // ─── Flexión, cuantías y fisuración de cada cara ───────────────────────────────────────────
     for (const c of caras) {
       const tracciona = c.M > MOMENTO_MINIMO || c.Ms > MOMENTO_MINIMO;
-      for (const fila of c.sec.checks) {
+      for (const fila of filasCara(entrada, c.cara as "inf" | "sup", c.sec, c.traccion)) {
         if (fila.id === "bar-spacing-impossible") anotar(`${z.zona}/${c.cara}-${fila.id}`, fila, c.grupo, `${nombre}, ${c.texto}: ${fila.description}`, z.zona);
         if (!tracciona || !FILAS_FLEXION.has(fila.id)) continue;
         if (fila.id === "cracking" && sinEls) continue;
@@ -394,7 +434,7 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
           const M = c.cara === "inf" ? x.esfuerzos[4]! : -x.esfuerzos[4]!;
           const mn = conTraccion(c, N);
           const puro = N / mn.NtRd;
-          const menor = a.inferior.n * getBarArea(a.inferior.diametro) <= superior.n * getBarArea(superior.diametro) ? "inferior" : grupoSuperior;
+          const menor = inferior.n * getBarArea(inferior.diametro) <= superior.n * getBarArea(superior.diametro) ? "inferior" : grupoSuperior;
           anotar(
             `${z.zona}/traccion`,
             { id: "traccion", description: "Traccion: NEd <= As,tot·fyd", value: `${dec(N, 1)} kN`, limit: `${dec(mn.NtRd, 1)} kN`, utilization: puro, status: toStatus(puro), article: "CE Anejo 19 §6.1" },
@@ -466,11 +506,11 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
         anotar(`${z.zona}/torsion-compatibilidad`, filaTorsionCompatibilidad(t, z.torsion.valor, Math.abs(z.torsion.esfuerzos[2]!), sec.VRdc), grupoCercos, `${nombre}: Torsion de compatibilidad (no se comprueba)`, z.zona, z.torsion);
       } else {
         // Las barras, a lo largo del perímetro: en cada cara y entre las dos (con las de piel)
-        const libre = (b: BarrasCara) => (g.b - 2 * (a.recubrimiento + cercos.diametro) - b.diametro) / Math.max(1, b.n - 1);
+        const libre = (b: BarrasSeccion) => (g.b - 2 * (a.recubrimiento + cercos.diametro) - b.diametro) / Math.max(1, barrasDe(b) - 1);
         const lateral = (g.h - 2 * cPrima) / ((a.piel?.n ?? 0) + 1);
         const separaciones: [number, GrupoArmado][] = [
           [lateral, "piel"],
-          [libre(a.inferior), "inferior"],
+          [libre(inferior), "inferior"],
           [libre(superior), grupoSuperior],
         ];
         const [separacionBarras, grupoBarras] = separaciones.reduce((m, x) => (x[0] > m[0] ? x : m));
@@ -564,6 +604,13 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
       "CE Anejo 19 §7.4.3 · CTE DB-SE 4.3.3.1(1)",
     );
     anotar(activa.id, activa, grupo, activa.description, undefined, { valor: fl.activa.valor, s: fl.activa.s, comb: fl.activa.comb, esfuerzos: [] });
+  }
+  // CO2-n: con refuerzo en el centro, las corridas de abajo son las que llegan a los apoyos
+  if (a.refuerzoInferior) {
+    const [llega, centro] = [a.inferior.n * getBarArea(a.inferior.diametro), a.inferior.n * getBarArea(a.inferior.diametro) + a.refuerzoInferior.n * getBarArea(a.refuerzoInferior.diametro)];
+    const u = (PARTE_EN_APOYOS * centro) / llega;
+    const descripcion = "Armadura inferior que llega a los apoyos: al menos la cuarta parte de la del centro";
+    anotar("inf-apoyos", { id: "inf-apoyos", description: descripcion, value: `${dec(llega, 0)} mm²`, limit: `>= ${dec(PARTE_EN_APOYOS * centro, 0)} mm²`, utilization: u, status: u > 1 + 1e-9 ? "fail" : "ok", article: "CE Anejo 19 §9.2.1.4(1)" }, "inferior", descripcion);
   }
   return acabar();
 }

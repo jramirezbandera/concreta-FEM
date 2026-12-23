@@ -65,7 +65,7 @@ El Anejo 1 da 0,04 g a Mediona y 0,05 g a Sant Joan de Mediona, que es el mismo 
 |---|---|---|
 | CO1-f | Tres zonas de cercos: la mayor dimensión junto a cada nudo, más el solape al pie con barras de más de Ø14 | Es CE A19 §9.5.3(4). Con sismo manda D1 |
 | CO2-a | Vigas en tres zonas: los cuartos junto a los apoyos y el centro | Simple y prudente; el corte por envolvente, con los planos |
-| CO2-b | Un solo diámetro por cara | Límite del módulo; da armados fáciles de montar |
+| CO2-b | Un solo diámetro por cara (desde el 2026-12-23, con refuerzos de otro diámetro: CO2-m) | Límite del módulo; da armados fáciles de montar |
 | CO2-c | Flecha activa: descuenta sólo la instantánea del peso propio; L/400 | Del lado seguro sin conocer el proceso de obra |
 | CO2-d | Exposición XC2 por defecto (0,3 mm) | Más exigente que XC1; se avisa |
 | CO2-e, CO3-f, CO3-l | Las tablas de barras y cercos | Diámetros habituales; los mínimos, ya decididos el 5-12 |

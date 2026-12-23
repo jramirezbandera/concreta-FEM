@@ -29,7 +29,7 @@
  * tabla, aunque no fueran de ella, y se propone lo demás. Si una se queda corta, lo demás se propone
  * igual y `aviso` dice cuál y por qué; lo que falla por ella no pasa a otra armadura.
  */
-import { armadoViga, ramasDe, type ArmadoVanoViga, type BarrasCara, type CercosViga, type DatosArmado } from "../armado.ts";
+import { armadoViga, ramasDe, REFUERZO_DE, textoBarras, type ArmadoVanoViga, type BarrasCara, type CercosViga, type DatosArmado } from "../armado.ts";
 import { conMarcas, esFija, motivoConFijas } from "../fijas.ts";
 import { comprobarVano, geometriaViga, type ComprobacionVano, type FilaViga, type GrupoArmado } from "../comprobar/vigas.ts";
 import type { DemandasVano, DemandasViga } from "../demandas/vigas.ts";
@@ -168,8 +168,14 @@ export function proponerVano(d: DemandasViga, v: DemandasVano, datos?: DatosArma
     return !deTabla.some((x) => iguales(x, barras[i]!)) && !(k !== "inferior" && i === p.superior);
   };
   /** Una zona de apoyo que el usuario ha dejado sin armadura propia: la misma que la corrida, siempre. */
-  const sigue = (k: Grupo) => k !== "inferior" && k !== "superior" && k !== "cercos" && k !== "piel" && esFija(u, k) && !u![k];
+  const sigue = (k: Grupo) => k !== "inferior" && k !== "superior" && k !== "cercos" && k !== "piel" && ((esFija(u, k) && !u![k]) || refuerzoFijo(k));
+  /** CO2-m: el usuario ha dicho el refuerzo de ese apoyo (o que no lo lleva): la zona es la corrida más él. */
+  const refuerzoFijo = (k: Grupo) => (k === "superiorInicio" || k === "superiorFin") && esFija(u, REFUERZO_DE[k]);
+  /** Los refuerzos que ha puesto el usuario: se conservan, y lo demás se busca contando con ellos. */
+  const refuerzos: Pick<ArmadoVanoViga, "refuerzoInicio" | "refuerzoFin" | "refuerzoInferior"> = {};
+  for (const k of ["refuerzoInicio", "refuerzoFin", "refuerzoInferior"] as const) if (esFija(u, k) && u![k]) refuerzos[k] = u![k]!;
   for (const k of GRUPOS) {
+    if (refuerzoFijo(k)) fijas.add(k);
     if (!esFija(u, k)) continue;
     fijas.add(k);
     const x = suya(k);
@@ -191,7 +197,7 @@ export function proponerVano(d: DemandasViga, v: DemandasVano, datos?: DatosArma
   let probados = 0;
   /** Con la piel del usuario, su diámetro (la de la tabla es de `DIAMETRO_PIEL`). */
   const armadoEn = (x: PosicionesVano): ArmadoVanoViga => {
-    const a = armadoDe(x, barras, cercos);
+    const a = { ...armadoDe(x, barras, cercos), ...refuerzos };
     const piel = suya("piel") as BarrasCara | undefined;
     return piel?.n ? { ...a, piel } : a;
   };
@@ -219,7 +225,9 @@ export function proponerVano(d: DemandasViga, v: DemandasVano, datos?: DatosArma
     if (grupo !== "seccion" && sigue(grupo)) grupo = grupo.startsWith("cercos") ? "cercos" : "superior";
     if (grupo !== "seccion" && esFija(u, grupo)) {
       const x = u![grupo as Grupo];
-      const que = !x ? "" : "separacion" in x ? ` cØ${x.diametro}/${x.separacion}` : ` ${x.n}Ø${x.diametro}`;
+      // Con el refuerzo de la zona que falla, si lo hay: es la suma lo que se queda corto
+      const r = f.grupo === "inferior" ? (f.zona === "centro" ? refuerzos.refuerzoInferior : undefined) : f.grupo === "superiorInicio" || f.grupo === "superiorFin" ? refuerzos[REFUERZO_DE[f.grupo]] : undefined;
+      const que = !x ? "" : "separacion" in x ? ` cØ${x.diametro}/${x.separacion}` : ` ${textoBarras(x)}${r ? ` con su refuerzo ${textoBarras(r)}` : ""}`;
       cortas.set(f.grupo, `${NOMBRE_ARMADURA[grupo]}${que}, que ha puesto usted, no cumple «${f.descripcion}»${f.comb ? ` (${f.comb})` : ""}`);
       salvo.add(f.grupo);
       continue;

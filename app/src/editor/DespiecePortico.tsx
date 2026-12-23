@@ -13,7 +13,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ramasDe, type ArmadoVanoViga, type CercosViga } from "../../../src/comprobaciones/armado.ts";
 import { despiecePortico, filasBarras, type BarraDespiece, type OrigenBarra } from "../../../src/comprobaciones/despieceVigas.ts";
 import { capacidadEn, capacidadPortico, type CapacidadPortico, type PuntoCapacidad } from "../../../src/comprobaciones/capacidadVigas.ts";
-import { armadoDeZona, seccionVigaArmada, type ZonaVano } from "../../../src/comprobaciones/dibujoArmado.ts";
+import { armadoDeZona, barrasValidas, seccionVigaArmada, type ZonaVano } from "../../../src/comprobaciones/dibujoArmado.ts";
 import type { VanoPortico } from "../../../src/comprobaciones/porticos.ts";
 import type { DatosEsfuerzosArmado, DatosPortico, PuntoEsfuerzo } from "../../../src/visor/comprobaciones.ts";
 import { esFija } from "../../../src/comprobaciones/fijas.ts";
@@ -59,7 +59,7 @@ const PX_M = 26;
 const KV = 0.085;
 
 const textoCercos = (c: CercosViga) => `cØ${c.diametro}/${c.separacion}${ramasDe(c) !== 2 ? ` (${ramasDe(c)}R)` : ""}`;
-const NOMBRE_PAPEL: Record<BarraDespiece["papel"], string> = { vano: "inferior", corrida: "superior corrida", apoyo: "superior de apoyo", piel: "de piel (las dos caras)" };
+const NOMBRE_PAPEL: Record<BarraDespiece["papel"], string> = { vano: "inferior", centro: "inferior de refuerzo", corrida: "superior corrida", apoyo: "superior de apoyo", piel: "de piel (las dos caras)" };
 
 /** La fila de cada intervalo [x0, x1] (px) para que ninguno pise a otro. */
 function repartir(xs: readonly (readonly [number, number])[]): number[] {
@@ -309,7 +309,7 @@ export function DespiecePortico({ datos, armados, estados, elegida, activo, onVa
   // Las secciones del vano elegido, en el sentido del pórtico: la de la izquierda es su inicio si la viga no va invertida
   const zonas: { zona: ZonaVano; titulo: string }[] = useMemo(() => {
     if (!el || !el.geometria || !armadoEl) return [];
-    const propias = (["inicio", "fin"] as const).some((z) => armadoDeZona(armadoEl, z).superiorPropia || armadoDeZona(armadoEl, z).cercosPropios);
+    const propias = barrasValidas(armadoEl.refuerzoInferior) || (["inicio", "fin"] as const).some((z) => armadoDeZona(armadoEl, z).superiorPropia || armadoDeZona(armadoEl, z).cercosPropios);
     if (!propias) return [{ zona: "centro", titulo: "Sección" }];
     const nombre = (i: 0 | 1) => (el.apoyos[i] !== null ? `Junto a ${p.apoyos[el.apoyos[i]!]!.objeto}` : "Extremo libre");
     const [izq, der]: [ZonaVano, ZonaVano] = el.invertida ? ["fin", "inicio"] : ["inicio", "fin"];

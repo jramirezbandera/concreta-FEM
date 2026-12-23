@@ -143,7 +143,8 @@ const AYUDA = `fem — Concreta FEM 3D desde la línea de órdenes (docs/fem3d/a
   fem armar <proyecto.json> [pieza…] [--tipo pilares|vigas|losas|muros|punzonamiento|zapatas] [--top N] [--todos] [--escribir] [--recalcular]
       propone el armado de cada tramo de pilar, de cada vano de viga, de cada losa y su punzonamiento, y la zapata de cada pilar (lado,
       canto y parrillas, con su posición del proyecto; las aisladas que se pisan con sus pilares alineados, unidas en una combinada):
-      lo primero de las tablas con lo que no falla ninguna comprobación; sólo propone:
+      lo primero de las tablas con lo que no falla ninguna comprobación (en las vigas, corridas y refuerzos, también de otro
+      diámetro, donde así llevan menos acero); sólo propone:
       con --escribir, lo guarda en armado.* y reescribe el proyecto (deja el de antes en <proyecto>.json.bak)
   fem balastos <proyecto.json> [pilar | combinada | muro…] --balastos 20000,40000 [--recalcular]
       la cimentación en el cálculo (armado.cimentacionEnCalculo) con cada balasto (kN/m³) frente a los pilares y los muros empotrados de siempre:

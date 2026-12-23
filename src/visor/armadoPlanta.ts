@@ -30,7 +30,7 @@ import { casetonesLosa, nerviosLosa, reticulaLosa } from "../compilador/abacos.t
 import { cotasPlantas } from "../compilador/cotas.ts";
 import type { Vec2 } from "../compilador/fisico.ts";
 import { puntoEnRegion, type Region } from "../compilador/poligonos.ts";
-import { ARMADURAS_FORJADO, textoBarrasForjado, textoBarrasPilar, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type BarrasCara, type CercosViga } from "../comprobaciones/armado.ts";
+import { ARMADURAS_FORJADO, sumarBarras, textoBarras, textoBarrasForjado, textoBarrasPilar, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type CercosViga } from "../comprobaciones/armado.ts";
 import { alzadoVano, cercosDibujados, cotasRefuerzo, nerviosDeRefuerzo, puntosCercos, puntosCercosMetro, refuerzosDibujados, seccionPilarArmada, type RefuerzoDibujado } from "../comprobaciones/dibujoArmado.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { abacosDePilares, alDia, vistaComprobacion, claseAprovechamiento, COLOR_APROVECHAMIENTO, TEXTO_CLASE, trozo, viguetasEnPlanta, type ClaseAprovechamiento, type FichaComprobacion, type TipoComprobacion } from "./comprobaciones.ts";
@@ -46,7 +46,7 @@ export type CaraDibujada = "inferior" | "superior" | "cercos" | "todas";
 const COLOR_CARA = { inferior: "#1d4ed8", superior: "#dc2626" } as const;
 const COLOR_CERCOS = "#0f766e";
 
-const barras = (b: BarrasCara) => `${b.n}Ø${b.diametro}`;
+const barras = textoBarras;
 const cercos = (c: CercosViga) => `cØ${c.diametro}/${c.separacion}${c.ramas !== undefined && c.ramas !== 2 ? ` (${c.ramas}R)` : ""}`;
 const metros = (x: number) => numeroFijo(x, 2);
 const medio = (p: readonly Vec2[]): Vec2 => [p.reduce((a, q) => a + q[0], 0) / p.length, p.reduce((a, q) => a + q[1], 0) / p.length];
@@ -273,9 +273,10 @@ export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobac
       else {
         const [ini, cen, fin] = al.zonas;
         if (cen.superior) rot(0.5, `sup ${barras(cen.superior)}`, true, COLOR_CARA.superior, 55);
-        rot(0.5, [al.inferior ? `inf ${barras(al.inferior)}` : "", cen.cercos ? cercos(cen.cercos) : ""].filter(Boolean).join(" · "), false, COLOR_CARA.inferior, 54);
+        const inferior = al.inferior ? `inf ${barras(sumarBarras(al.inferior, al.refuerzoInferior))}` : "";
+        rot(0.5, [inferior, cen.cercos ? cercos(cen.cercos) : ""].filter(Boolean).join(" · "), false, COLOR_CARA.inferior, 54);
         // Si con los cercos no cabe, en el mismo sitio y con menos prioridad, sólo la inferior
-        if (al.inferior && cen.cercos) rot(0.5, `inf ${barras(al.inferior)}`, false, COLOR_CARA.inferior, 44);
+        if (inferior && cen.cercos) rot(0.5, inferior, false, COLOR_CARA.inferior, 44);
         for (const [z, f] of [[ini, 0.125], [fin, 0.875]] as const) {
           if (z.superiorPropia && z.superior) rot(f, barras(z.superior), true, COLOR_CARA.superior, 48);
           if (z.cercosPropios && z.cercos) rot(f, cercos(z.cercos), false, COLOR_CERCOS, 47);

@@ -1,0 +1,181 @@
+{
+ "descripcion": "Oráculo de las vigas con diámetros mezclados (validacion/co/oraculo_viga_mixta.py)",
+ "casos": [
+  {
+   "id": "30x30-2d12+1d16",
+   "b": 300,
+   "h": 300,
+   "fck": 25,
+   "fyk": 500,
+   "recubrimiento": 30,
+   "cercos": [
+    6,
+    150,
+    3
+   ],
+   "inferior": [
+    [
+     2,
+     12
+    ]
+   ],
+   "superior": [
+    [
+     2,
+     12
+    ],
+    [
+     1,
+     16
+    ]
+   ],
+   "Ms": [
+    8,
+    15
+   ],
+   "MRdPositivo": 24.549749822366312,
+   "MRdNegativo": 43.977715204030154,
+   "VRdsPositivo": 114.17913612994697,
+   "VRdsNegativo": 113.76261397352218,
+   "wkPositivo": 0.14468696838095832,
+   "wkNegativo": 0.11210160411904478,
+   "separacionInferior": 204.0,
+   "separacionSuperior": 94.0
+  },
+  {
+   "id": "30x50-2d16+2d20",
+   "b": 300,
+   "h": 500,
+   "fck": 25,
+   "fyk": 500,
+   "recubrimiento": 30,
+   "cercos": [
+    8,
+    150,
+    2
+   ],
+   "inferior": [
+    [
+     2,
+     16
+    ],
+    [
+     2,
+     20
+    ]
+   ],
+   "superior": [
+    [
+     2,
+     12
+    ],
+    [
+     3,
+     20
+    ]
+   ],
+   "Ms": [
+    80,
+    75
+   ],
+   "MRdPositivo": 186.408583070737,
+   "MRdNegativo": 210.3985855901708,
+   "VRdsPositivo": 237.48761391470327,
+   "VRdsNegativo": 237.48431251811994,
+   "wkPositivo": 0.17247024836821362,
+   "wkNegativo": 0.13089487961579846,
+   "separacionInferior": 50.666666666666664,
+   "separacionSuperior": 35.0
+  },
+  {
+   "id": "40x60-2d12+2d25-c30",
+   "b": 400,
+   "h": 600,
+   "fck": 30,
+   "fyk": 500,
+   "recubrimiento": 35,
+   "cercos": [
+    8,
+    100,
+    4
+   ],
+   "inferior": [
+    [
+     3,
+     20
+    ],
+    [
+     1,
+     12
+    ]
+   ],
+   "superior": [
+    [
+     2,
+     12
+    ],
+    [
+     2,
+     25
+    ]
+   ],
+   "Ms": [
+    90,
+    130
+   ],
+   "MRdPositivo": 235.87039678532594,
+   "MRdNegativo": 268.1135928309323,
+   "VRdsPositivo": 861.394265337678,
+   "VRdsNegativo": 858.7013193875435,
+   "wkPositivo": 0.1566833521605493,
+   "wkNegativo": 0.23531735824921454,
+   "separacionInferior": 80.66666666666667,
+   "separacionSuperior": 80.0
+  },
+  {
+   "id": "50x30-plana-4d12+3d16",
+   "b": 500,
+   "h": 300,
+   "fck": 25,
+   "fyk": 500,
+   "recubrimiento": 30,
+   "cercos": [
+    6,
+    150,
+    4
+   ],
+   "inferior": [
+    [
+     4,
+     16
+    ],
+    [
+     1,
+     25
+    ]
+   ],
+   "superior": [
+    [
+     4,
+     12
+    ],
+    [
+     3,
+     16
+    ]
+   ],
+   "Ms": [
+    35,
+    30
+   ],
+   "MRdPositivo": 126.24512418043739,
+   "MRdNegativo": 105.21836805644917,
+   "VRdsPositivo": 150.0522857704845,
+   "VRdsNegativo": 151.56447896762245,
+   "wkPositivo": 0.08742169423248346,
+   "wkNegativo": 0.0815030261397289,
+   "separacionInferior": 84.75,
+   "separacionSuperior": 55.333333333333336
+  }
+ ]
+}

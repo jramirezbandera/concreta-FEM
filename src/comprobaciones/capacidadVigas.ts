@@ -66,7 +66,7 @@ const PASOS_RAMPA = 4;
 const EPS = 1e-6;
 
 interface Seccion {
-  /** mm² y el mayor Ø de cada cara (para su canto útil). */
+  /** mm² de cada cara y el Ø que da su canto útil: el de sus barras o, con varios, el medio por su área (CO2-m). */
   inf: number;
   sup: number;
   oInf: number;
@@ -108,12 +108,14 @@ export function capacidadPortico(p: Portico, d: DespiecePortico, datos: DatosDes
 
   const seccionEn = (x: number): Seccion => {
     const s: Seccion = { inf: 0, sup: 0, oInf: 0, oSup: 0, cercos: null };
+    /** El Ø medio por el área al sumar unas barras a otras; con el mismo Ø, él (sin redondeos). */
+    const medio = (A0: number, o0: number, A: number, o: number) => (!A0 || o0 === o ? o : (A0 * o0 + A * o) / (A0 + A));
     for (const { b, lb } of barras) {
       const f = parteBarra(b, x, lb);
       if (!(f > 0)) continue;
       const A = f * b.n * getBarArea(b.diametro);
-      if (b.cara === "inferior") [s.inf, s.oInf] = [s.inf + A, Math.max(s.oInf, b.diametro)];
-      else [s.sup, s.oSup] = [s.sup + A, Math.max(s.oSup, b.diametro)];
+      if (b.cara === "inferior") [s.inf, s.oInf] = [s.inf + A, medio(s.inf, s.oInf, A, b.diametro)];
+      else [s.sup, s.oSup] = [s.sup + A, medio(s.sup, s.oSup, A, b.diametro)];
     }
     // Los cercos del tramo que la cubre; si ninguno (antes del primer cerco), los del más cercano
     let mejor: { c: CercosViga; e: number } | null = null;

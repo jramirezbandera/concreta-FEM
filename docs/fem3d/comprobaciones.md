@@ -303,7 +303,7 @@ Hecho en otra sesión que la de §8.4, a la vez. Pasan los criterios 5 a 14 en l
 **El armado como dato** (`armado.ts`, `agente/armaduraBase.ts`, `agente/obra.ts`):
 
 - `armado.vigas.<viga>` = la lista de sus vanos, en su orden (`null`, el que no lo tiene). Cada vano: `inferior` y `superior` corridas, `superiorInicio` y `superiorFin` (el total de la cara superior en ese cuarto, no un refuerzo que se suma), `cercos` (con `ramas`), `cercosInicio`, `cercosFin` y `piel`. Fuera de la huella; sigue a sus vigas al renombrarlas, borrarlas o renumerarlas, y se valida (`armado/viga`, `armado/barras`; `armado/vano` si sobran vanos).
-- **Una cara, un diámetro (CO2-b):** el módulo toma n barras de un diámetro por cara. Un montaje de 2Ø12 con un refuerzo de 2Ø16 no se puede escribir.
+- **Una cara, un diámetro (CO2-b):** el módulo toma n barras de un diámetro por cara. Desde §8.57 (CO2-m), un refuerzo de otro diámetro se suma a las corridas.
 - `obra.armado` gana `exposicion` (`XC1`…`XC4`; por defecto `XC2`, wmáx = 0,3 mm; CO2-d) y `flechaActiva` (400). Mientras no estén escritos, `fem comprobar` y `fem armar` dan el aviso `comprobacion/vigas-por-defecto`, como el del recubrimiento de los pilares (CO1-d).
 
 **Proponer** (`armar/vigas.ts`, `proponerVano`): cada armadura del vano tiene su tabla. Se empieza por la primera de cada una; la primera fila que falla dice qué armadura sube un puesto, hasta que no falla ninguna; al final se intenta bajar cada una un puesto. Lo propuesto cumple, y con cualquiera de sus armaduras un puesto más abajo, no.
@@ -339,7 +339,7 @@ Hecho en otra sesión que la de §8.4, a la vez. Pasan los criterios 5 a 14 en l
 **Decisiones de Claude, confirmadas por el usuario el 2026-12-22 (`decisiones-por-confirmar.md`):**
 
 - **CO2-a, las zonas:** los cuartos de la luz junto a los apoyos y el centro. La armadura superior de un apoyo se entiende que cubre su cuarto (más decalaje y anclaje, que no se comprueban), y la corrida, el centro. La alternativa, por la envolvente con las longitudes de cada refuerzo, es de los planos de armado (A6).
-- **CO2-b, una cara, un diámetro:** es del módulo. Mezclar diámetros pide un parche para subir a Concreta.
+- **CO2-b, una cara, un diámetro:** es del módulo. Sustituida el 2026-12-23 por CO2-m (§8.57), sin parche: cada zona puede llevar un refuerzo de otro diámetro.
 - **CO2-c, la flecha activa:** la fórmula de arriba, descontando sólo la flecha instantánea del peso propio, con L/400 por defecto. Sin el proceso constructivo no se puede afinar más; es del lado seguro.
 - **CO2-d, la clase de exposición por defecto, XC2** (0,3 mm): la del módulo de Concreta es XC1 (0,4 mm). Se pregunta al ingeniero con el recubrimiento (CO1-d).
 - **CO2-e, las tablas** de barras y de cercos.
@@ -1928,6 +1928,7 @@ De la prueba de uso, sobre el banco de armado de las vigas: no se podía cambiar
 **Pinchar el armado en el dibujo:**
 
 - En el despiece de un pórtico, un clic en una barra o en unos cercos abre ahí mismo su editor (`EditorBarra.tsx`): qué armadura es, su número y su diámetro, y dónde va. Una corrida se cambia en todos los vanos que cruza y una de apoyo, a los dos lados; una casilla lo deja en uno solo. «Como en el centro» quita la de una zona.
+- **El refuerzo de un apoyo se escribe como se dibuja** (de la prueba de uso: se pinchaba una barra rotulada «1Ø12» y el editor pedía 3, el total de la zona). El número es el de las barras que van además de las corridas, con la cuenta debajo, y «Quitar el refuerzo» deja sólo las corridas. Desde §8.57 es también lo que guarda el proyecto.
 - En las demás piezas, un clic en una barra, un cerco o su entrada de la leyenda lleva a su campo. Al revés, el campo resalta lo suyo en el dibujo.
 - El formulario de un vano va como el dibujo: el apoyo de la izquierda, el centro y el de la derecha, con el nombre de cada apoyo. Lo que un apoyo no tiene propio va en gris, con lo del centro.
 
@@ -1971,6 +1972,75 @@ El Anejo 19 está en el BOE como imágenes; el texto se ha leído en la EN 1992-
 
 **Queda:** el forjado que cuelga de una viga descolgada porque va bajado (`desnivel`), y el detalle de obra: la armadura inferior del forjado tiene que pasar por encima de la de la viga, dentro de los cercos.
 
+### 8.57 CO2-m, corridas y refuerzo de diámetros distintos en las vigas (2026-12-23)
+
+De la prueba de uso: el refuerzo de un apoyo tenía que ser del diámetro de las corridas, porque el módulo de vigas toma n barras de un diámetro por cara (CO2-b), y al subir las corridas desaparecía, porque se guardaba el total. Decisión del usuario: «poder meter diferentes refuerzos de diferentes diámetros».
+
+**El dato** (`ArmadoVanoViga`): `refuerzoInicio` y `refuerzoFin` (arriba, en el cuarto junto a cada apoyo) y `refuerzoInferior` (abajo, en la zona central). Se suman a las corridas, con su diámetro y desde una barra. `superiorInicio` y `superiorFin` (la superior entera de un apoyo, sin las corridas) siguen valiendo, así que los proyectos de antes dan lo mismo; las dos cosas en un mismo apoyo son un error del dato.
+
+**La sección** (`sumarBarras`, `armado.ts`), sin parche en la copia de Concreta. Todas las barras de una cara apoyan en el cerco, así que cada una tiene su canto útil. El módulo recibe unas barras equivalentes con las que salen exactos el acero y su centro de gravedad:
+
+    As = Σ n·A(Ø)        Ø_eq = Σ n·A(Ø)·Ø / As        n_eq = As / A(Ø_eq)
+
+Con ellas van la flexión, la flexotracción, las cuantías, el cortante, la torsión y la flecha. Lo que depende de cada barra se rehace con las de verdad (`filasCara`, `comprobar/vigas.ts`):
+
+- la separación libre, con las que hay y la más gruesa como referencia (CE A19 §8.2);
+- la fisuración, con el diámetro equivalente de una mezcla, Σn·Ø² / Σn·Ø (CE A19 §7.3.4(3), ec. 7.12), y las cuentas del módulo;
+- en la torsión, el recubrimiento al eje, con la más gruesa, y la separación, con las que hay; en la regla de 2Ø16 de la NCSE-02, la segunda más gruesa.
+
+Del mismo diámetro que las corridas, el refuerzo son sólo más barras: la comprobación es la de la superior entera, bit a bit.
+
+**Dónde cuenta:** cada refuerzo, en su zona (las de CO2-a). En el despiece, el de abajo cubre la zona central más el decalaje y su anclaje a cada lado y, si así pasa de la cara de un apoyo, se ancla en él. Las corridas pasan sobre los apoyos sea cual sea el diámetro del refuerzo.
+
+**En la app:** el formulario del vano tiene las corridas a lo largo y los refuerzos debajo, cada uno en su sitio. En el despiece, pinchar un refuerzo lo edita con su diámetro y da la suma («Con las corridas: 2Ø12 + 1Ø16 sobre P11»). Lo guardado como total del mismo diámetro se lee como refuerzo (`conRefuerzos`), y por eso cambiar las corridas ya no se lo lleva. Una superior entera de otro diámetro lo dice («las corridas se cortan antes de llegar») y se puede sumar a ellas.
+
+**Al proponer** se respetan los refuerzos del usuario y lo demás se busca contando con ellos: si uno se queda corto, sube la corrida. Desde §8.58, la propuesta también los mezcla por su cuenta.
+
+**Validación:** `vigaMixta.test.ts` y el oráculo `validacion/co/oraculo_viga_mixta.py`, que pone cada barra a su profundidad (MRd a ≤ 1,2 %, VRd,s a ≤ 0,3 %, wk a ≤ 1,5 %); 300 armados al azar en el despiece. Las referencias congeladas no cambian.
+
+**Límites:** un refuerzo por zona, en la misma capa que las corridas (si no caben, no cumple: no hay segunda capa), y sólo en las vigas (las de cimentación siguen con el armado corrido).
+
+### 8.58 CO2-n, la propuesta de las vigas mezcla diámetros (2026-12-23)
+
+Decisión del usuario, tras §8.57: «que mezcle normalmente, así lo puede hacer más óptimo».
+
+**Cómo** (`armar/mezclaVigas.ts`, `mezclarPortico`): `proponerVano` y CO2-k siguen igual y dan una armadura por zona. Después, pórtico a pórtico, se prueba lo que se hace en obra:
+
+- **En cada apoyo**, las corridas pasan y se les suma un refuerzo, el mismo a los dos lados.
+- **En cada vano**, menos barras corridas abajo y un refuerzo en el centro.
+
+Se elige por el **acero del despiece**: barras enteras con su anclaje, su decalaje y sus empalmes. Contar sólo el área de la sección engaña, porque un refuerzo grueso necesita más anclaje y una corrida que pasa ahorra dos. De menos a más kilos, la primera que no falla en nada que no fallara ya (`vale`); el juez es la misma comprobación.
+
+**Reglas** (de Claude, por confirmar):
+
+| Regla | Valor | Por qué |
+|---|---|---|
+| Ahorro mínimo para cambiar (`AHORRO_MINIMO`) | 1 kg | Por unos gramos no compensa una marca más |
+| Un diámetro que no hay en el pórtico | cuenta como 1 kg más | Menos diámetros en la misma viga |
+| Salto entre los dos diámetros (`SALTO_DIAMETROS`) | el doble | Sin él salía 2Ø12 + 1Ø25 |
+
+**Fila nueva, `inf-apoyos`:** con refuerzo abajo, a los apoyos ha de llegar al menos la cuarta parte de la inferior del centro (CE A19 §9.2.1.4(1)). Vale también para lo que escribe el usuario. Sin refuerzo abajo no sale: llegan todas.
+
+**Lo del usuario:** lo fijado no se toca. Si son suyas las corridas de abajo y en el centro no bastan, se les suma el refuerzo que falta (antes sólo avisaba). Si se propone un vano y el de al lado ya lleva un refuerzo, toma ése si le basta, y así pasa entero.
+
+**Medido** (`validacion/co/medirMezcla.ts`, `out_medirMezcla.txt`; acero de las vigas, cercos incluidos):
+
+| Modelo | Antes, kg | Mezclando, kg | |
+|---|---|---|---|
+| Pórtico de las pruebas, con viento | 667 | 653 | −2,1 % |
+| Pórtico de las pruebas, cargado y con sismo | 2 092 | 1 962 | −6,2 % |
+| Vivienda | 705 | 700 | −0,7 % |
+| Núcleo (app) | 1 041 | 1 015 | −2,5 % |
+| Muestrario (app) | 1 932 | 1 896 | −1,8 % |
+| Viviendas pareadas (app) | 1 166 | 1 151 | −1,3 % |
+| Edificio de 7 plantas con sismo (app), 1 428 vanos | 67 343 | 64 358 | −4,4 % |
+
+En el edificio, el paso añade menos de 1 s.
+
+En todos cumplen los mismos vanos. Se ahorra más cuanto más cargada va la viga: con poca carga manda el mínimo de 2Ø12, y ahí no hay nada que mezclar.
+
+**Validación:** `armar/mezclaVigas.test.ts` (menos kilos en cada pórtico que cambia, lo dado es lo comprobado, el mismo refuerzo a los dos lados, proponer un solo vano da el de la viga entera, lo del usuario). La referencia congelada de CO2 sigue idéntica con `mezclar: false`, y lleva las tres nuevas `-mezcla`.
+
 ## 9. Fuera de esta fase
 
 - Lo de CO-b: acero, muros, viguetas y encepados (las zapatas combinadas, hechas en §8.38).
@@ -1982,7 +2052,7 @@ El Anejo 19 está en el BOE como imágenes; el texto se ha leído en la EN 1992-
 - La resistencia al fuego.
 - Del punzonamiento (CO4): las barras levantadas y los pernos; el anclaje de los cercos; descontar la reacción del terreno en una losa de cimentación; los pilares de sección que no es rectangular ni circular (los de acero, por su placa, §8.51), los circulares de borde y los que tienen borde libre en dos caras opuestas. Las vigas de más canto que la losa (§8.54).
 - De las losas (CO3): el cortante a un canto útil de la cara de los apoyos (se toma en la cara, §8.9) y el de las astillas de losa junto a una viga (CO4-7); la flecha de la losa fisurada (CO-k); los anclajes, los solapes y las longitudes de los refuerzos; la armadura de reparto, la de borde y la de las esquinas entrantes; la armadura transversal de una maciza; las viguetas de un unidireccional (CO-b); la membrana de la losa (con diafragma rígido no tiene valor); elegir qué dirección va por fuera (CO3-e); que los refuerzos sigan a la losa al moverla o girarla en el editor; partir o igualar las zonas de refuerzo (CO3-h).
-- De las vigas (CO2): mezclar diámetros en una cara (CO2-b), las longitudes, los solapes y los anclajes de los refuerzos y el decalaje de la ley de momentos (el refuerzo de un apoyo se entiende que cubre su cuarto de vano), el momento mínimo de empotramiento en los apoyos del §9.2.1.2(1) (el modelo ya da el del pórtico), el cortante a un canto útil de la cara (se toma el de la cara), la armadura de piel que no sea por torsión, igualar el armado entre vanos y vigas, y las vigas en T o con la losa como cabeza.
+- De las vigas (CO2): la segunda capa de barras (§8.57), las longitudes, los solapes y los anclajes de los refuerzos y el decalaje de la ley de momentos (el refuerzo de un apoyo se entiende que cubre su cuarto de vano), el momento mínimo de empotramiento en los apoyos del §9.2.1.2(1) (el modelo ya da el del pórtico), el cortante a un canto útil de la cara (se toma el de la cara), la armadura de piel que no sea por torsión, igualar el armado entre vanos y vigas, y las vigas en T o con la losa como cabeza.
 
 ## 10. Riesgos
 

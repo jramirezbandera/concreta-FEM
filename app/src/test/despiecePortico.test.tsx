@@ -5,10 +5,12 @@
  * son las del vano elegido.
  */
 import { fireEvent, render, within } from "@testing-library/react";
+import { useState } from "react";
 import { beforeAll, describe, expect, it } from "vitest";
-import type { ArmadoVanoViga } from "../../../src/comprobaciones/armado.ts";
+import { conRefuerzos, type ArmadoVanoViga } from "../../../src/comprobaciones/armado.ts";
 import { despiecePortico, type DatosDespiece } from "../../../src/comprobaciones/despieceVigas.ts";
 import type { Portico, VanoPortico } from "../../../src/comprobaciones/porticos.ts";
+import { ponerEnVanos, type DestinoVano } from "../../../src/editor/armadoBarras.ts";
 import { DespiecePortico } from "../editor/DespiecePortico.tsx";
 import { fmt } from "../fmt.ts";
 
@@ -49,6 +51,73 @@ const ARMADOS: Record<string, ArmadoVanoViga> = {
   "V2/1": { inferior: { n: 3, diametro: 16 }, superior: { n: 2, diametro: 12 }, superiorFin: { n: 4, diametro: 16 }, cercos: { diametro: 8, separacion: 200 } },
 };
 const DATOS = { portico: PORTICO, despiece: DESPIECE };
+
+/** El despiece con un armado que se cambia de verdad, como el del proyecto. */
+function Editable({ de, alCambiar }: { de: Record<string, ArmadoVanoViga>; alCambiar: (a: Record<string, ArmadoVanoViga>) => void }) {
+  const [vigas, setVigas] = useState({ V1: [de["V1/0"]!], V2: [null, de["V2/1"]!] } as Record<string, (ArmadoVanoViga | null)[]>);
+  const como = (v: typeof vigas) => ({ "V1/0": conRefuerzos(v.V1![0]!), "V2/1": conRefuerzos(v.V2![1]!) });
+  const escribir = (ds: readonly DestinoVano[], valor: object | null) => {
+    const r = ponerEnVanos({ vigas }, ds, valor).vigas!;
+    setVigas(r);
+    alCambiar(como(r));
+    return null;
+  };
+  return <DespiecePortico datos={DATOS} armados={como(vigas)} elegida={null} activo={null} onEscribir={escribir} onFijar={() => {}} />;
+}
+
+describe("CO2-m · DOM: el refuerzo de un apoyo se escribe como se dibuja, y de su diámetro", () => {
+  const abrir = (de: Record<string, ArmadoVanoViga>, origen: string) => {
+    let ahora = de;
+    const { container } = render(<Editable de={de} alCambiar={(a) => (ahora = a)} />);
+    fireEvent.click(container.querySelector(`[data-barra][data-origen~="${origen}"]`)!);
+    const editor = () => container.querySelector<HTMLElement>("[data-editor-barra]");
+    const campo = (que: RegExp) => within(editor()!).getByLabelText(que) as HTMLInputElement;
+    const escribir = (n: string) => (fireEvent.change(campo(/: barras$/), { target: { value: n } }), fireEvent.blur(campo(/: barras$/)));
+    const rotulos = () => [...container.querySelectorAll('[data-papel="apoyo"] .dp-rotulo')].map((x) => x.textContent!.split(" ")[0]);
+    return { container, editor, campo, escribir, rotulos, armados: () => ahora };
+  };
+
+  it("el número es el del rótulo; de otro diámetro se suma a las corridas; y vacío, se quita", () => {
+    const e = abrir(ARMADOS, "V1/0:refuerzoFin");
+    expect(e.editor()!.querySelector("strong")!.textContent).toBe("Refuerzo superior sobre P2");
+    expect(e.campo(/: barras$/).value).toBe("2");
+    expect(e.editor()!.textContent).toContain("Con las corridas: 4Ø12 sobre P2.");
+    e.escribir("1");
+    fireEvent.change(e.campo(/: Ø$/), { target: { value: "20" } });
+    expect(e.armados()["V1/0"]!).toMatchObject({ superior: { n: 2, diametro: 12 }, refuerzoFin: { n: 1, diametro: 20 } });
+    expect(e.editor()!.textContent).toContain("Con las corridas: 2Ø12 + 1Ø20 sobre P2.");
+    expect(e.rotulos()).toContain("1Ø20");
+    fireEvent.click(within(e.editor()!).getByRole("button", { name: "Quitar el refuerzo" }));
+    expect(e.armados()["V1/0"]!.refuerzoFin).toBeUndefined();
+    expect(e.editor()).toBeNull();
+  });
+
+  it("subir las corridas no toca el refuerzo", () => {
+    const e = abrir(ARMADOS, "V1/0:superior");
+    e.escribir("3");
+    expect(e.armados()["V1/0"]!).toMatchObject({ superior: { n: 3, diametro: 12 }, refuerzoFin: { n: 2, diametro: 12 } });
+  });
+
+  it("la superior entera de un apoyo dice que las corridas no llegan, y se puede pasar a refuerzo", () => {
+    const e = abrir(ARMADOS, "V2/1:superiorFin");
+    expect(e.editor()!.querySelector("strong")!.textContent).toBe("Superior sobre P2");
+    expect(e.editor()!.textContent).toContain("Barras en total");
+    expect(e.editor()!.textContent).toContain("las corridas (2Ø12) se cortan antes de llegar");
+    fireEvent.click(within(e.editor()!).getByRole("button", { name: "Sumarlas a las corridas" }));
+    expect(e.armados()["V2/1"]!.superiorFin).toBeUndefined();
+    expect(e.armados()["V2/1"]!.refuerzoFin).toEqual({ n: 4, diametro: 16 });
+  });
+
+  it("a los dos lados del apoyo, el mismo refuerzo sobre las corridas de cada vano; y si un lado tiene más, lo dice", () => {
+    const e = abrir({ ...ARMADOS, "V2/1": { ...ARMADOS["V2/1"]!, superiorFin: { n: 4, diametro: 12 } } }, "V1/0:refuerzoFin");
+    e.escribir("1");
+    expect([e.armados()["V1/0"]!.refuerzoFin!.n, e.armados()["V2/1"]!.refuerzoFin!.n]).toEqual([1, 1]);
+    fireEvent.click(within(e.editor()!).getByRole("checkbox"));
+    e.escribir("4");
+    expect([e.armados()["V1/0"]!.refuerzoFin!.n, e.armados()["V2/1"]!.refuerzoFin!.n].sort()).toEqual([1, 4]);
+    expect(e.editor()!.textContent).toContain("1 pasa al otro lado del apoyo y 3 son sólo de éste.");
+  });
+});
 
 describe("CO6 · DOM: el despiece de un pórtico", () => {
   it("dibuja lo de `despiecePortico`: cada barra con su marca y su largo, los cercos contados y la tabla con el acero", () => {

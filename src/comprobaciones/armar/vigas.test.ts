@@ -189,7 +189,8 @@ describe("CO2-k: la misma armadura superior a los dos lados de cada apoyo (§8.2
   it("al proponer un proyecto: en cada apoyo interior de cada pórtico, la misma superior a los dos lados, la mayor de las dos (o más); todo cumple", () => {
     for (const variante of [{}, { cm: 40, q: 25, sismo: true }] as VariantePortico[]) {
       const q = consultas(variante);
-      const prop = comprobarVigas(q, undefined, undefined, { proponer: true });
+      // Sin mezclar diámetros (CO2-n, `mezclaVigas.test.ts`): la superior entera de cada apoyo
+      const prop = comprobarVigas(q, undefined, undefined, { proponer: true, mezclar: false });
       if (!prop.valido) throw new Error("no válido");
       expect(prop.valor.resumen).toMatchObject({ vanos: 18, cumplen: 18, noCumplen: 0 });
       const armado = new Map(prop.valor.vigas.flatMap((g) => g.vanos.map((v) => [`${g.viga}/${v.vano}`, v.armado!] as const)));
@@ -216,13 +217,13 @@ describe("CO2-k: la misma armadura superior a los dos lados de cada apoyo (§8.2
 
   it("con el vano de un lado escrito en el proyecto, no se toca: el que se propone sube hasta su armadura si es mayor; si es menor, se queda con la suya", () => {
     const q = consultas();
-    const prop = comprobarVigas(q, undefined, undefined, { proponer: true });
+    const prop = comprobarVigas(q, undefined, undefined, { proponer: true, mezclar: false });
     if (!prop.valido) throw new Error("no válido");
     const base = armadoPropuestoVigas(prop.valor, undefined)["F1-X0"]!;
     const libre = proponerVano(demandas(q, "F1-X0"), demandas(q, "F1-X0").vanos[1]!).armado!;
     // El vano 0 escrito con 5Ø16 junto a P3 (más que lo que pide el 1): el 1, propuesto, sube a 5Ø16
     const mucho = { ...base[0]!, superiorFin: { n: 5, diametro: 16 } };
-    const r1 = comprobarVigas(q, { "F1-X0": [mucho, null, base[2]!] }, undefined, { ids: ["F1-X0"], proponer: true, soloSinArmado: true });
+    const r1 = comprobarVigas(q, { "F1-X0": [mucho, null, base[2]!] }, undefined, { ids: ["F1-X0"], proponer: true, soloSinArmado: true, mezclar: false });
     if (!r1.valido) throw new Error("no válido");
     const [v0, v1] = r1.valor.vigas[0]!.vanos;
     expect(v0!.origen).toBe("proyecto");
@@ -232,7 +233,7 @@ describe("CO2-k: la misma armadura superior a los dos lados de cada apoyo (§8.2
     expect(v1!.cumple).toBe(true);
     // Escrito con 2Ø12 (la corrida, menos que lo que pide el 1): el 1 se queda con lo suyo
     const poco = { ...base[0]!, superiorFin: undefined };
-    const r2 = comprobarVigas(q, { "F1-X0": [poco, null, base[2]!] }, undefined, { ids: ["F1-X0"], proponer: true, soloSinArmado: true });
+    const r2 = comprobarVigas(q, { "F1-X0": [poco, null, base[2]!] }, undefined, { ids: ["F1-X0"], proponer: true, soloSinArmado: true, mezclar: false });
     if (!r2.valido) throw new Error("no válido");
     expect(zona(r2.valor.vigas[0]!.vanos[1]!.armado!, "superiorInicio")).toEqual(zona(libre, "superiorInicio"));
     expect(r2.valor.vigas[0]!.vanos[0]!.armado).toEqual(poco);

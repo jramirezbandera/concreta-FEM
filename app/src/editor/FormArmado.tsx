@@ -7,7 +7,7 @@
  * - **Lo que se escribe es del usuario:** queda con el candado puesto (`fijas` en el proyecto) y
  *   «Proponer» lo respeta. Un clic en el candado lo suelta, o fija lo que ha propuesto el programa.
  * - **El de un vano de viga** (`FormVano`) va como el dibujo: la superior y los cercos en tres columnas,
- *   las de los dos apoyos y el centro, y la inferior a lo largo.
+ *   las de los dos apoyos y el centro, y lo corrido a lo largo.
  */
 import { Lock, LockOpen } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -183,7 +183,7 @@ const alSalir = (onSalir: () => void) => ({
 export function FormVano({ grupos, armado, borrador, onCambio, onSalir, onFijar, activo, onActivo, apoyos, invertida }: PropsForm & { /** Los dos apoyos, de izquierda a derecha (null, la punta de un voladizo). */ apoyos: readonly [string | null, string | null]; /** La viga va dibujada al revés que el pórtico: su inicio está a la derecha. */ invertida: boolean }) {
   const de = (ruta: string) => grupos.find((g) => g.ruta === ruta)!;
   const [izq, der] = invertida ? (["Fin", "Inicio"] as const) : (["Inicio", "Fin"] as const);
-  const celda = (g: GrupoArmado, centro?: string) => (
+  const celda = (g: GrupoArmado, centro?: string, nota?: string) => (
     <div className="celda-armado" data-rutas={rutasGrupo(g)} data-on={activo === g.ruta || undefined} onMouseEnter={() => onActivo(g.ruta)} onFocus={() => onActivo(g.ruta)} {...alSalir(onSalir)}>
       <span>
         {g.campos.map((c) => {
@@ -199,8 +199,17 @@ export function FormVano({ grupos, armado, borrador, onCambio, onSalir, onFijar,
         })}
         <Candado fijo={estaFijo(armado, g)} que={g.titulo} onCambio={(si) => onFijar(g, si)} />
       </span>
+      {nota && <small>{nota}</small>}
     </div>
   );
+  /**
+   * La superior de un apoyo: su refuerzo, que se suma a las corridas; o la entera, si el programa la ha
+   * propuesto de otro diámetro (las corridas no llegan a ella). Vaciarla deja sitio al refuerzo.
+   */
+  const deApoyo = (l: "Inicio" | "Fin") => {
+    const entera = !!(borrador[`superior${l}.n`] ?? "").trim() || !!(borrador[`superior${l}.diametro`] ?? "").trim();
+    return celda(de(`${entera ? "superior" : "refuerzo"}${l}`), undefined, entera ? "en total, sin las corridas" : undefined);
+  };
   const nombre = (k: 0 | 1) => (apoyos[k] ? `Junto a ${apoyos[k]}` : "En la punta");
   return (
     <div className="form-vano" data-form-armado onMouseLeave={() => onActivo(null)}>
@@ -209,16 +218,30 @@ export function FormVano({ grupos, armado, borrador, onCambio, onSalir, onFijar,
         <span>Centro</span>
         <span>{nombre(1)}</span>
       </div>
-      <h5 data-cara="superior">Superior</h5>
+      <h5 data-cara="superior">
+        Superior corrida <small>en todo el vano</small>
+      </h5>
+      <div className="form-vano-fila una">{celda(de("superior"))}</div>
+      <h5 data-cara="superior">
+        Refuerzo superior <small>además de la corrida; opcional</small>
+      </h5>
       <div className="form-vano-fila">
-        {celda(de(`superior${izq}`), "superior")}
-        {celda(de("superior"))}
-        {celda(de(`superior${der}`), "superior")}
+        {deApoyo(izq)}
+        <span />
+        {deApoyo(der)}
       </div>
       <h5 data-cara="inferior">
-        Inferior <small>en todo el vano</small>
+        Inferior corrida <small>en todo el vano</small>
       </h5>
       <div className="form-vano-fila una">{celda(de("inferior"))}</div>
+      <h5 data-cara="inferior">
+        Refuerzo inferior <small>además de la corrida; opcional</small>
+      </h5>
+      <div className="form-vano-fila">
+        <span />
+        {celda(de("refuerzoInferior"))}
+        <span />
+      </div>
       <h5 data-cara="cercos">Cercos</h5>
       <div className="form-vano-fila">
         {celda(de(`cercos${izq}`), "cercos")}

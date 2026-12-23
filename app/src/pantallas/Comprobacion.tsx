@@ -29,7 +29,7 @@ import { startTransition, useEffect, useMemo, useRef, useState, type ReactNode }
 import type { ArmadoProyecto } from "../../../src/agente/armaduraBase.ts";
 import type { TramoEnvolvente } from "../../../src/agente/consultas.ts";
 import { reticulaLosa } from "../../../src/compilador/abacos.ts";
-import { textoBarrasForjado } from "../../../src/comprobaciones/armado.ts";
+import { conRefuerzos, textoBarrasForjado } from "../../../src/comprobaciones/armado.ts";
 import type { ArmadoForjado, ArmadoVanoViga, CercosForjado, DatosArmado, RefuerzoForjado } from "../../../src/comprobaciones/armado.ts";
 import { armadoParcial, elementoDeId, fijar, gruposArmado, gruposFijos, idElemento, leerArmado, ponerArmado, ponerEnVanos, sinElemento, soltarTodo, type DestinoVano } from "../../../src/editor/armadoBarras.ts";
 import { conElemento, conZona } from "../../../src/editor/refuerzosPlanta.ts";
@@ -1168,7 +1168,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
   const vigasArmadas = vigente?.vigas;
   const armadosPortico = useMemo(() => {
     const r: Record<string, Partial<ArmadoVanoViga> | null | undefined> = {};
-    for (const v of portico?.portico.vanos ?? []) r[v.clave] = escrito && escrito.clave === v.clave && v.clave === clave ? (escrito.armado as Partial<ArmadoVanoViga> | undefined) : vigasArmadas?.[v.viga]?.[v.vano];
+    for (const v of portico?.portico.vanos ?? []) r[v.clave] = escrito && escrito.clave === v.clave && v.clave === clave ? (escrito.armado as Partial<ArmadoVanoViga> | undefined) : vigasArmadas?.[v.viga]?.[v.vano] && conRefuerzos(vigasArmadas[v.viga]![v.vano]!);
     return r;
   }, [portico, vigasArmadas, escrito, clave]);
 
@@ -1429,11 +1429,11 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
           return decir(`No hace falta armadura de punzonamiento: ${fc.pieza} cumple sin ella${typeof v === "number" ? ` (vEd/vRd,c = ${fmt(v, 2)} ≤ 1)` : ""}. No se ha cambiado nada.`);
         }
         if (!fc.cumple) return decir(`Lo propuesto es lo que ya tiene, y no cumple${fc.manda ? ` «${textoApp(fc.manda.descripcion)}»` : ""}: las tablas no tienen nada que lo arregle${suyas ? " con lo que ha fijado usted" : ""}. No se ha cambiado nada; hay que ${suyas ? "soltar algún candado o " : ""}cambiar la sección, el canto o el material.`);
-        return decir(suyas ? `No hay nada que cambiar.${suyasTexto}` : "Lo propuesto es lo que ya tiene: el primer armado de las tablas con el que todo cumple. No se ha cambiado nada.");
+        return decir(suyas ? `No hay nada que cambiar.${suyasTexto}` : `Lo propuesto es lo que ya tiene: ${tipo === "vigas" ? "las corridas y los refuerzos de las tablas que cumplen con menos acero" : "el primer armado de las tablas con el que todo cumple"}. No se ha cambiado nada.`);
       }
       const ap = ed.editar({ op: "armado", armado: datos.armado }, `Armado propuesto: ${fc.pieza}`);
       if (!ap.ok) return decir(`El armado propuesto no se pudo escribir en el proyecto. ${ap.errores.slice(0, 2).map((y) => textoApp(y.mensaje)).join(" ")}`);
-      decir(porLoSuyo ? `Propuesto lo demás. ${motivo}: cámbiela o suelte su candado. Se deshace con Ctrl+Z.` : sin ? `Propuesto lo que se ha podido; sin propuesta: ${textoApp(sin.motivo)}. Se deshace con Ctrl+Z.` : `Armado propuesto en ${fc.pieza}: ${suyas ? "lo demás, con las tablas y contando con lo suyo" : "el primero de las tablas con el que todo cumple"}.${suyasTexto} Se deshace con Ctrl+Z.`);
+      decir(porLoSuyo ? `Propuesto lo demás. ${motivo}: cámbiela o suelte su candado. Se deshace con Ctrl+Z.` : sin ? `Propuesto lo que se ha podido; sin propuesta: ${textoApp(sin.motivo)}. Se deshace con Ctrl+Z.` : `Armado propuesto en ${fc.pieza}: ${suyas ? "lo demás, con las tablas y contando con lo suyo" : tipo === "vigas" ? "las corridas y los refuerzos de las tablas que cumplen con menos acero" : "el primero de las tablas con el que todo cumple"}.${suyasTexto} Se deshace con Ctrl+Z.`);
     } catch {
       decir("El proyecto cambió mientras se proponía el armado: vuelva a pedirlo.");
     } finally {

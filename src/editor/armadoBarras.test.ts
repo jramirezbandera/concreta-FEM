@@ -91,7 +91,24 @@ describe("§8.55: el armado, sin «Aplicar»", () => {
     expect(con.vigas!.V1![1]!.superiorInicio).toEqual({ n: 4, diametro: 12 });
     const sin = ponerEnVanos(con, lados, null);
     expect(sin.vigas!.V1![0]!.superiorFin).toBeUndefined();
-    expect(sin.vigas!.V1![0]!.fijas).toEqual(["superiorFin"]);
+    expect(sin.vigas!.V1![0]!.fijas).toEqual(["refuerzoFin"]);
     expect(armado.vigas!.V1![0]).toEqual(vano(2));
+  });
+
+  it("CO2-m: la superior de un apoyo se lee como corridas más refuerzo, y escribir una manera quita la otra", () => {
+    const leer = (v: object) => leerArmado({ vigas: { V1: [v] } } as unknown as ArmadoProyecto, "vigas", { pieza: "V1", clave: "V1/0" });
+    const c = vano(2);
+    expect(leer({ ...c, superiorInicio: { n: 3, diametro: 12 }, fijas: ["inferior", "superiorInicio"] })).toEqual({ ...c, refuerzoInicio: { n: 1, diametro: 12 }, fijas: ["inferior", "refuerzoInicio"] });
+    // La misma que la corrida, sin refuerzo; de otro diámetro o con menos barras, entera
+    expect(leer({ ...c, superiorFin: { n: 2, diametro: 12 } })).toEqual(c);
+    const otra = { ...c, superiorFin: { n: 3, diametro: 16 }, fijas: ["superiorFin"] };
+    expect(leer(otra)).toEqual(otra);
+    // Un apoyo que el usuario ha dejado sin refuerzo sigue siendo suyo
+    expect(leer({ ...c, fijas: ["superiorFin"] })).toEqual({ ...c, fijas: ["refuerzoFin"] });
+    const r = ponerEnVanos({ vigas: { V1: [otra] } } as unknown as ArmadoProyecto, [{ clave: "V1/0", viga: "V1", ruta: "refuerzoFin" }], { n: 1, diametro: 16 });
+    expect(r.vigas!.V1![0]).toEqual({ ...c, refuerzoFin: { n: 1, diametro: 16 }, fijas: ["refuerzoFin"] });
+    const b = borradorArmado(c, VIGAS);
+    expect(completar(VIGAS, { ...b, "refuerzoFin.diametro": "16" }, "refuerzoFin.diametro")).toMatchObject({ "refuerzoFin.n": "1" });
+    expect(completar(VIGAS, { ...b, "refuerzoInferior.n": "1" }, "refuerzoInferior.n")).toMatchObject({ "refuerzoInferior.diametro": "16" });
   });
 });

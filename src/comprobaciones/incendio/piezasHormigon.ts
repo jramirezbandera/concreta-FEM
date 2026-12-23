@@ -16,7 +16,7 @@
 import type { Consultas } from "../../compilador/consultas.ts";
 import type { ModeloFisico, Vec2 } from "../../compilador/fisico.ts";
 import { puntoEnRegion } from "../../compilador/poligonos.ts";
-import { areaBarra, ARMADURAS_FORJADO, cercosEnPilar, SECCIONES_PILAR, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type BarrasCara, type DatosArmado, DATOS_ARMADO } from "../armado.ts";
+import { areaBarra, ARMADURAS_FORJADO, cercosEnPilar, gruposDe, inferiorDeZona, SECCIONES_PILAR, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type DatosArmado, DATOS_ARMADO, superiorDeZona } from "../armado.ts";
 import type { ArmadoMuro } from "../armadoMuros.ts";
 import { cubre, type ComprobacionLosa } from "../comprobar/losas.ts";
 import type { ComprobacionVano } from "../comprobar/vigas.ts";
@@ -75,11 +75,6 @@ export function incendioTramoHormigon(q: Consultas, pilar: string, t: DemandasTr
 }
 
 // ─── Vigas ──────────────────────────────────────────────────────────────────────────────────────
-
-/** Las barras de una cara en una zona del vano: la superior de un apoyo puede ser otra que la corrida. */
-const inferiorDeZona = (a: ArmadoVanoViga, _zona: string): BarrasCara => a.inferior;
-const superiorDeZona = (a: ArmadoVanoViga, zona: string): BarrasCara => (zona === "inicio" ? a.superiorInicio : zona === "fin" ? a.superiorFin : undefined) ?? a.superior;
-const gruposDe = (b: BarrasCara): readonly BarrasCara[] => [b];
 
 /** El punto y la dirección a s m del principio de una polilínea. */
 function puntoEn(puntos: readonly Vec2[], s: number): { p: Vec2; u: Vec2 } {

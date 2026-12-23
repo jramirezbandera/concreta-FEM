@@ -8,6 +8,7 @@
  * Unidades: mm y MPa.
  */
 import { getSizesUPN } from "./concreta/data/steelProfiles.ts";
+import { getBarArea } from "./concreta/data/rebar.ts";
 import { erroresFijas } from "./fijas.ts";
 
 /** Barras intermedias de una cara, entre las de esquina; o las del anillo de un pilar circular. */
@@ -207,13 +208,14 @@ export interface CercosViga extends Cercos {
 }
 
 /**
- * El armado de un vano de viga (CO2). El módulo de vigas toma, en cada cara, n barras de un mismo
- * diámetro: no se mezclan diámetros en una cara.
+ * El armado de un vano de viga (CO2). Cada cara lleva sus barras corridas y, donde haga falta, un
+ * refuerzo que se suma a ellas, con su propio diámetro (CO2-m, §8.57).
  *
  * El vano va en tres zonas: el cuarto de su luz junto a cada apoyo (`inicio` y `fin`, en el sentido
- * de la viga) y el centro. La armadura inferior y la superior son corridas en todo el vano; en los
- * apoyos, la superior puede ser otra (`superiorInicio`, `superiorFin`: el total de esa zona, no un
- * refuerzo que se suma), y los cercos, otros.
+ * de la viga) y el centro. La armadura inferior y la superior son corridas en todo el vano. A la de
+ * cada zona se le suma su refuerzo (`refuerzoInicio` y `refuerzoFin`, arriba; `refuerzoInferior`, abajo
+ * en el centro). La superior de un apoyo se puede dar también entera (`superiorInicio`, `superiorFin`:
+ * el total de esa zona, sin las corridas), pero no las dos cosas. Los cercos de los apoyos pueden ser otros.
  */
 export interface ArmadoVanoViga {
   /** Cara inferior, en todo el vano. */
@@ -224,6 +226,11 @@ export interface ArmadoVanoViga {
   superiorInicio?: BarrasCara;
   /** Cara superior en el cuarto junto al apoyo del fin; sin ella, `superior`. */
   superiorFin?: BarrasCara;
+  /** Refuerzo de la cara superior en el cuarto junto a cada apoyo: barras que se suman a las corridas (`superior`), del diámetro que sea. */
+  refuerzoInicio?: BarrasCara;
+  refuerzoFin?: BarrasCara;
+  /** Refuerzo de la cara inferior en la zona central: barras que se suman a las corridas (`inferior`), del diámetro que sea. */
+  refuerzoInferior?: BarrasCara;
   /** Cercos de la zona central (y de todo el vano, si no se dan los de los apoyos). */
   cercos: CercosViga;
   cercosInicio?: CercosViga;
@@ -259,7 +266,71 @@ export function armadoViga(t: ArmadoVanoViga, d?: DatosArmado): ArmadoViga {
 
 export const ramasDe = (c: CercosViga): number => c.ramas ?? 2;
 
-const textoBarras = (b: BarrasCara) => `${b.n}Ø${b.diametro}`;
+// ─── Las barras de una cara con diámetros distintos (CO2-m, §8.57) ─────────────────────────────────
+
+/**
+ * Las barras de una cara en una zona. Con un solo diámetro, `n` y `diametro` tal cual. Con corridas y
+ * refuerzo de diámetros distintos, `n` y `diametro` son los **equivalentes** (n·área(Ø) es el acero que
+ * hay, y Ø/2 el canto que se pierde hasta su centro de gravedad, con todas apoyadas en el cerco), así
+ * que la flexión, el cortante, la torsión y la flecha salen exactos con ellos; `grupos` lleva las de verdad,
+ * para lo que va barra a barra (la separación y la fisuración).
+ */
+export interface BarrasSeccion extends BarrasCara {
+  grupos?: readonly BarrasCara[];
+}
+
+/** Los grupos de barras de verdad de una cara. */
+export const gruposDe = (b: BarrasSeccion): readonly BarrasCara[] => b.grupos ?? [b];
+
+/** Las corridas con su refuerzo, si lo hay. Del mismo diámetro, son sólo más barras. */
+export function sumarBarras(corridas: BarrasCara, refuerzo: BarrasCara | undefined): BarrasSeccion {
+  if (!refuerzo) return corridas;
+  if (refuerzo.diametro === corridas.diametro) return { n: corridas.n + refuerzo.n, diametro: corridas.diametro };
+  const grupos = [corridas, refuerzo];
+  const As = grupos.reduce((t, g) => t + g.n * getBarArea(g.diametro), 0);
+  const diametro = grupos.reduce((t, g) => t + g.n * getBarArea(g.diametro) * g.diametro, 0) / As;
+  return { n: As / getBarArea(diametro), diametro, grupos };
+}
+
+type ZonaVanoViga = "inicio" | "centro" | "fin";
+/** La armadura superior de una zona: la corrida (o la entera del apoyo) con su refuerzo. */
+export function superiorDeZona(a: Pick<ArmadoVanoViga, "superior" | "superiorInicio" | "superiorFin" | "refuerzoInicio" | "refuerzoFin">, zona: ZonaVanoViga): BarrasSeccion {
+  if (zona === "centro") return a.superior;
+  return zona === "inicio" ? sumarBarras(a.superiorInicio ?? a.superior, a.refuerzoInicio) : sumarBarras(a.superiorFin ?? a.superior, a.refuerzoFin);
+}
+/** La armadura inferior de una zona: la corrida y, en el centro, su refuerzo. */
+export const inferiorDeZona = (a: Pick<ArmadoVanoViga, "inferior" | "refuerzoInferior">, zona: ZonaVanoViga): BarrasSeccion => (zona === "centro" ? sumarBarras(a.inferior, a.refuerzoInferior) : a.inferior);
+
+/** La entera de un apoyo y su refuerzo, por el campo de la entera. */
+export const REFUERZO_DE = { superiorInicio: "refuerzoInicio", superiorFin: "refuerzoFin" } as const;
+
+/**
+ * El mismo armado con la superior de cada apoyo dicha como corridas más refuerzo, que es como se
+ * dibuja y se edita. Sólo si las corridas son parte de ella (del mismo diámetro y no más barras); una
+ * entera de otro diámetro se queda como está. La sección y su comprobación son las mismas.
+ */
+export function conRefuerzos<T extends Partial<ArmadoVanoViga>>(a: T): T {
+  const r = { ...a };
+  let cambia = false;
+  for (const campo of ["superiorInicio", "superiorFin"] as const) {
+    const refuerzo = REFUERZO_DE[campo];
+    const [z, c] = [a[campo], a.superior];
+    if (z && (!c || a[refuerzo] || z.diametro !== c.diametro || z.n < c.n)) continue;
+    if (z) {
+      delete r[campo];
+      if (z.n > c!.n) r[refuerzo] = { n: z.n - c!.n, diametro: z.diametro };
+      cambia = true;
+    }
+    if (r.fijas?.includes(campo)) {
+      r.fijas = [...new Set(r.fijas.map((k) => (k === campo ? refuerzo : k)))].sort();
+      cambia = true;
+    }
+  }
+  return cambia ? r : a;
+}
+
+/** «3Ø16», o «2Ø12 + 1Ø16» con diámetros distintos. */
+export const textoBarras = (b: BarrasSeccion) => gruposDe(b).map((g) => `${g.n}Ø${g.diametro}`).join(" + ");
 const textoCercos = (c: CercosViga) => `cØ${c.diametro}/${c.separacion}${ramasDe(c) !== 2 ? ` (${ramasDe(c)}R)` : ""}`;
 
 /** «inf 3Ø16 · sup 2Ø12 (inicio 4Ø16, fin 3Ø16) · cØ8/200 (inicio cØ8/100)», para una tabla o un texto. */
@@ -268,9 +339,10 @@ export function textoArmadoViga(t: ArmadoVanoViga): string {
     const p = [...(i ? [`inicio ${i}`] : []), ...(f ? [`fin ${f}`] : [])];
     return p.length ? ` (${p.join(", ")})` : "";
   };
+  const deApoyo = (zona: "inicio" | "fin", propia: unknown) => (propia ? textoBarras(superiorDeZona(t, zona)) : undefined);
   return [
-    `inf ${textoBarras(t.inferior)}`,
-    `sup ${textoBarras(t.superior)}${apoyos(t.superiorInicio && textoBarras(t.superiorInicio), t.superiorFin && textoBarras(t.superiorFin))}`,
+    `inf ${textoBarras(t.inferior)}${t.refuerzoInferior ? ` (centro ${textoBarras(inferiorDeZona(t, "centro"))})` : ""}`,
+    `sup ${textoBarras(t.superior)}${apoyos(deApoyo("inicio", t.superiorInicio ?? t.refuerzoInicio), deApoyo("fin", t.superiorFin ?? t.refuerzoFin))}`,
     `${textoCercos(t.cercos)}${apoyos(t.cercosInicio && textoCercos(t.cercosInicio), t.cercosFin && textoCercos(t.cercosFin))}`,
     ...(t.piel?.n ? [`piel ${textoBarras(t.piel)} por cara`] : []),
   ].join(" · ");
@@ -279,18 +351,19 @@ export function textoArmadoViga(t: ArmadoVanoViga): string {
 /** Acero longitudinal de un vano, mm² (nominal), para ordenar: el corrido más lo que añaden los apoyos, a un cuarto de la luz cada uno. */
 export function areaVano(t: ArmadoVanoViga): number {
   const A = (b: BarrasCara) => b.n * area(b.diametro);
-  return A(t.inferior) + 0.5 * A(t.superior) + 0.25 * A(t.superiorInicio ?? t.superior) + 0.25 * A(t.superiorFin ?? t.superior) + (t.piel ? 2 * A(t.piel) : 0);
+  const R = (b: BarrasCara | undefined, parte: number) => (b ? parte * A(b) : 0);
+  return A(t.inferior) + 0.5 * A(t.superior) + 0.25 * A(t.superiorInicio ?? t.superior) + 0.25 * A(t.superiorFin ?? t.superior) + (t.piel ? 2 * A(t.piel) : 0) + R(t.refuerzoInicio, 0.25) + R(t.refuerzoFin, 0.25) + R(t.refuerzoInferior, 0.5);
 }
 
 /** Lo que no vale del armado de un vano de viga, en palabras; vacío si es un dato admisible. */
 export function erroresArmadoViga(t: ArmadoVanoViga): string[] {
   const r: string[] = erroresFijas(t);
-  const barras = (c: BarrasCara | undefined, que: string, obligatoria: boolean) => {
+  const barras = (c: BarrasCara | undefined, que: string, obligatoria: boolean, minimo = 2) => {
     if (!c) {
       if (obligatoria) r.push(`falta ${que}`);
       return;
     }
-    if (!(Number.isInteger(c.n) && c.n >= 2)) r.push(`${que}: ${String(c.n)} barras no vale (un entero ≥ 2: una en cada esquina del cerco)`);
+    if (!(Number.isInteger(c.n) && c.n >= minimo)) r.push(`${que}: ${String(c.n)} barras no vale (un entero ≥ ${minimo}${minimo > 1 ? ": una en cada esquina del cerco" : ""})`);
     if (!DIAMETROS.includes(c.diametro)) r.push(`${que}: Ø${String(c.diametro)} no es un diámetro de barra (${DIAMETROS.join(", ")})`);
   };
   const cercos = (c: CercosViga | undefined, que: string, obligatorios: boolean) => {
@@ -306,6 +379,11 @@ export function erroresArmadoViga(t: ArmadoVanoViga): string[] {
   barras(t.superior, "la armadura superior", true);
   barras(t.superiorInicio, "la armadura superior del inicio", false);
   barras(t.superiorFin, "la armadura superior del fin", false);
+  barras(t.refuerzoInicio, "el refuerzo superior del inicio", false, 1);
+  barras(t.refuerzoFin, "el refuerzo superior del fin", false, 1);
+  barras(t.refuerzoInferior, "el refuerzo inferior", false, 1);
+  for (const [campo, zona] of [["superiorInicio", "inicio"], ["superiorFin", "fin"]] as const)
+    if (t[campo] && t[REFUERZO_DE[campo]]) r.push(`la superior del ${zona} va entera (${campo}) o como refuerzo de las corridas (${REFUERZO_DE[campo]}), no de las dos maneras`);
   cercos(t.cercos, "los cercos", true);
   cercos(t.cercosInicio, "los cercos del inicio", false);
   cercos(t.cercosFin, "los cercos del fin", false);

@@ -9,7 +9,7 @@
  */
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { ArmadoParte, TipoComprobacion } from "../visor/comprobaciones.ts";
-import { ARMADURAS_FORJADO, cercosPorMetro } from "../comprobaciones/armado.ts";
+import { ARMADURAS_FORJADO, cercosPorMetro, conRefuerzos, type ArmadoVanoViga } from "../comprobaciones/armado.ts";
 import { escribirRuta, leerRuta } from "../comprobaciones/fijas.ts";
 
 export interface CampoArmado {
@@ -96,7 +96,11 @@ export function gruposArmado(p: ArmadoParte): GrupoArmado[] {
   if (p.tipo === "vigas")
     return [
       barras("inferior", "Inferior, en todo el vano"),
+      barras("refuerzoInferior", "Refuerzo inferior, en el centro", true),
       barras("superior", "Superior, corrida"),
+      barras("refuerzoInicio", "Refuerzo superior junto al apoyo de inicio", true),
+      barras("refuerzoFin", "Refuerzo superior junto al apoyo del fin", true),
+      // La superior entera de un apoyo, sin las corridas: sólo si es de otro diámetro (`leerArmado` da las demás como refuerzo)
       barras("superiorInicio", "Superior junto al apoyo de inicio", true),
       barras("superiorFin", "Superior junto al apoyo del fin", true),
       cercos("cercos", "Cercos"),
@@ -472,7 +476,11 @@ export function leerArmado(a: ArmadoProyecto | undefined, tipo: TipoComprobacion
   }
   if (tipo === "losas") return de("forjados", p.pieza);
   if (tipo === "muros") return de("muros", p.pieza);
-  if (tipo === "vigas") return ((b.vigas?.[p.pieza] as unknown as (Record<string, unknown> | null)[] | undefined)?.[Number(p.clave.slice(p.pieza.length + 1))] ?? undefined) as Record<string, unknown> | undefined;
+  if (tipo === "vigas") {
+    const v = (b.vigas?.[p.pieza] as unknown as (ArmadoVanoViga | null)[] | undefined)?.[Number(p.clave.slice(p.pieza.length + 1))];
+    // CO2-m: la superior de los apoyos, como corridas más refuerzo (la misma sección), que es como se edita
+    return v ? (conRefuerzos(v) as unknown as Record<string, unknown>) : undefined;
+  }
   if (p.armado?.tipo === "vigasCimentacion") return p.armado.id !== undefined ? de("vigasCimentacion", p.armado.id) : undefined;
   if (p.armado?.tipo === "zapataCorrida") return de("zapatasCorridas", p.pieza);
   if (p.armado?.tipo === "zapataCombinada") return p.armado.id !== undefined ? de("zapatasCombinadas", p.armado.id) : undefined;
@@ -545,7 +553,11 @@ export function soltarTodo<T extends object>(armado: T, grupos: readonly GrupoAr
 }
 
 /** De qué grupo toma un campo vacío su valor al empezar a escribir un grupo opcional. */
-const REFERENCIA: Readonly<Record<string, string>> = { superiorInicio: "superior", superiorFin: "superior", cercosInicio: "cercos", cercosFin: "cercos", cercosPie: "cercos", cercosCabeza: "cercos", "superior.x": "inferior.x", "superior.y": "inferior.y", superior: "inferior.x", cercosBorde: "cercosBorde", caraB: "caraH", caraH: "caraB" };
+const REFERENCIA: Readonly<Record<string, string>> = { superiorInicio: "superior", superiorFin: "superior", refuerzoInicio: "superior", refuerzoFin: "superior", refuerzoInferior: "inferior", cercosInicio: "cercos", cercosFin: "cercos", cercosPie: "cercos", cercosCabeza: "cercos", "superior.x": "inferior.x", "superior.y": "inferior.y", superior: "inferior.x", cercosBorde: "cercosBorde", caraB: "caraH", caraH: "caraB" };
+/** Los refuerzos de un vano: empiezan con una barra, no con tantas como las corridas. */
+const REFUERZOS_VANO = new Set(["refuerzoInicio", "refuerzoFin", "refuerzoInferior"]);
+/** Las dos maneras de dar la superior de un apoyo: su refuerzo o entera. */
+const OTRA_MANERA: Readonly<Record<string, string>> = { refuerzoInicio: "superiorInicio", refuerzoFin: "superiorFin", superiorInicio: "refuerzoInicio", superiorFin: "refuerzoFin" };
 const DE_ENTRADA: Readonly<Record<string, string>> = { n: "2", diametro: "12", separacion: "200", porM2: "4" };
 
 /**
@@ -562,7 +574,7 @@ export function completar(grupos: readonly GrupoArmado[], borrador: Readonly<Rec
   for (const c of otros) {
     const campo = c.ruta.split(".").at(-1)!;
     const de = REFERENCIA[g.ruta];
-    b[c.ruta] = (de && b[`${de}.${campo}`]) || (g.ruta === "caraB" || g.ruta === "caraH" ? b.esquinas : "") || DE_ENTRADA[campo] || "";
+    b[c.ruta] = (campo === "n" && REFUERZOS_VANO.has(g.ruta) && "1") || (de && b[`${de}.${campo}`]) || (g.ruta === "caraB" || g.ruta === "caraH" ? b.esquinas : "") || DE_ENTRADA[campo] || "";
   }
   return b;
 }
@@ -595,8 +607,14 @@ export function ponerEnVanos(previo: ArmadoProyecto | undefined, destinos: reado
     if (!a) continue;
     const nuevo = JSON.parse(JSON.stringify(a)) as Record<string, unknown>;
     escribirRuta(nuevo, d.ruta, valor ? JSON.parse(JSON.stringify(valor)) : undefined);
+    // CO2-m: la superior de un apoyo va entera o como refuerzo de las corridas: lo que se escribe quita lo otro
+    const otra = valor ? OTRA_MANERA[d.ruta] : undefined;
+    if (otra) delete nuevo[otra];
     const fijas = new Set((nuevo.fijas as string[] | undefined) ?? []);
-    if (fija) fijas.add(d.ruta);
+    if (otra) fijas.delete(otra);
+    // Un apoyo que se queda sin armadura propia es un apoyo sin refuerzo, se dijera como se dijera
+    const marca = !valor && d.ruta.startsWith("superior") ? (OTRA_MANERA[d.ruta] ?? d.ruta) : d.ruta;
+    if (fija) fijas.add(marca);
     else fijas.delete(d.ruta);
     if (fijas.size) nuevo.fijas = [...fijas].sort();
     else delete nuevo.fijas;

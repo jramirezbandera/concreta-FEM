@@ -12,7 +12,7 @@
  * alzado de un vano y las losas, en m.
  */
 import type { Vec2 } from "../compilador/fisico.ts";
-import { cercosPorMetro, ramasDe, textoBarrasForjado, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraForjado, type BarrasCara, type Cercos, type CercosViga } from "./armado.ts";
+import { cercosPorMetro, ramasDe, REFUERZO_DE, sumarBarras, textoBarrasForjado, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraForjado, type BarrasCara, type BarrasSeccion, type Cercos, type CercosViga } from "./armado.ts";
 
 /** A qué grupo del armado pertenece una barra dibujada (el de su campo en el formulario). */
 export type GrupoBarras = "esquinas" | "caraB" | "caraH" | "anillo" | "inferior" | "superior" | "piel";
@@ -23,6 +23,8 @@ export interface BarraSeccion {
   /** Ø, mm. */
   diametro: number;
   grupo: GrupoBarras;
+  /** De una viga: el campo del armado del que sale (las corridas y el refuerzo de una cara son dos). */
+  ruta?: string;
 }
 
 export interface SeccionArmada {
@@ -105,13 +107,17 @@ export const barrasValidas = (c: Partial<BarrasCara> | undefined): c is BarrasCa
 export const cercosValidos = (c: Partial<CercosViga> | undefined): c is CercosViga => !!c && positivo(c.diametro) && positivo(c.separacion);
 
 /** La armadura superior y los cercos que trabajan en una zona del vano (los de la zona, o los corridos). */
-export function armadoDeZona(a: Partial<ArmadoVanoViga> | undefined, zona: ZonaVano): { superior: BarrasCara | undefined; cercos: CercosViga | undefined; superiorPropia: boolean; cercosPropios: boolean } {
-  const sup = zona === "inicio" ? a?.superiorInicio : zona === "fin" ? a?.superiorFin : undefined;
+export function armadoDeZona(a: Partial<ArmadoVanoViga> | undefined, zona: ZonaVano): { superior: BarrasSeccion | undefined; cercos: CercosViga | undefined; superiorPropia: boolean; cercosPropios: boolean } {
+  const campo = zona === "inicio" ? "superiorInicio" : zona === "fin" ? "superiorFin" : null;
+  const sup = campo ? a?.[campo] : undefined;
+  const ref = campo ? a?.[REFUERZO_DE[campo]] : undefined;
   const cer = zona === "inicio" ? a?.cercosInicio : zona === "fin" ? a?.cercosFin : undefined;
-  const superiorPropia = barrasValidas(sup);
+  const refuerzo = barrasValidas(ref) ? ref : undefined;
+  const base = barrasValidas(sup) ? sup : barrasValidas(a?.superior) ? a!.superior : undefined;
+  const superiorPropia = barrasValidas(sup) || !!refuerzo;
   const cercosPropios = cercosValidos(cer);
   return {
-    superior: superiorPropia ? sup : barrasValidas(a?.superior) ? a!.superior : undefined,
+    superior: base ? sumarBarras(base, refuerzo) : refuerzo,
     cercos: cercosPropios ? cer : cercosValidos(a?.cercos) ? a!.cercos : undefined,
     superiorPropia,
     cercosPropios,
@@ -126,14 +132,33 @@ export function seccionVigaArmada(g: { b: number; h: number }, a: Partial<Armado
   const hasta = (o: number) => recubrimiento + oc + o / 2;
   const barras: BarraSeccion[] = [];
   const avisos: string[] = [];
-  const fila = (c: BarrasCara | undefined, y: number, grupo: GrupoBarras) => {
-    if (!c) return;
-    const x = b / 2 - hasta(c.diametro);
-    for (const xi of deAHasta(-x, x, c.n)) barras.push({ x: xi, y, diametro: c.diametro, grupo });
+  /** Una cara: las corridas en las esquinas y repartidas, y el refuerzo entre ellas, todas apoyadas en el cerco. */
+  const fila = (corridas: BarrasCara | undefined, refuerzo: BarrasCara | undefined, lado: 1 | -1, grupo: GrupoBarras, rutas: [string, string]) => {
+    const n = (corridas?.n ?? 0) + (refuerzo?.n ?? 0);
+    if (!n) return;
+    if (corridas && !refuerzo) {
+      const x = b / 2 - hasta(corridas.diametro);
+      for (const xi of deAHasta(-x, x, corridas.n)) barras.push({ x: xi, y: lado * (h / 2 - hasta(corridas.diametro)), diametro: corridas.diametro, grupo, ruta: rutas[0] });
+      return;
+    }
+    const nc = corridas?.n ?? 0;
+    const deCorrida = new Set(Array.from({ length: nc }, (_, k) => (nc > 1 ? Math.round((k * (n - 1)) / (nc - 1)) : 0)));
+    const o = (k: number) => (deCorrida.has(k) ? corridas! : refuerzo!).diametro;
+    // El mismo hueco libre entre todas
+    const [x0, x1] = [-b / 2 + hasta(o(0)), b / 2 - hasta(o(n - 1))];
+    const hueco = n > 1 ? (x1 + o(n - 1) / 2 - (x0 - o(0) / 2) - Array.from({ length: n }, (_, k) => o(k)).reduce((t, d) => t + d, 0)) / (n - 1) : 0;
+    let x = n > 1 ? x0 : 0;
+    for (let k = 0; k < n; k++) {
+      if (k) x += o(k - 1) / 2 + hueco + o(k) / 2;
+      barras.push({ x, y: lado * (h / 2 - hasta(o(k))), diametro: o(k), grupo, ruta: rutas[deCorrida.has(k) ? 0 : 1] });
+    }
   };
   const inf = barrasValidas(a?.inferior) ? a!.inferior : undefined;
-  fila(inf, -h / 2 + hasta(inf?.diametro ?? 0), "inferior");
-  fila(z.superior, h / 2 - hasta(z.superior?.diametro ?? 0), "superior");
+  fila(inf, zona === "centro" && barrasValidas(a?.refuerzoInferior) ? a!.refuerzoInferior : undefined, -1, "inferior", ["inferior", "refuerzoInferior"]);
+  const campo = zona === "inicio" ? "superiorInicio" : zona === "fin" ? "superiorFin" : null;
+  const entera = campo && barrasValidas(a?.[campo]) ? a![campo] : undefined;
+  const suyo = campo && barrasValidas(a?.[REFUERZO_DE[campo]]) ? a![REFUERZO_DE[campo]] : undefined;
+  fila(entera ?? (barrasValidas(a?.superior) ? a!.superior : undefined), suyo, 1, "superior", [entera ? campo! : "superior", campo ? REFUERZO_DE[campo] : "superior"]);
   const piel = a?.piel;
   if (barrasValidas(piel)) {
     const [y0, y1] = [-h / 2 + hasta(inf?.diametro ?? piel.diametro), h / 2 - hasta(z.superior?.diametro ?? piel.diametro)];
@@ -242,7 +267,7 @@ export interface ZonaAlzado {
   /** A lo largo del vano, desde la cara de su apoyo de inicio, m. */
   desde: number;
   hasta: number;
-  superior: BarrasCara | undefined;
+  superior: BarrasSeccion | undefined;
   cercos: CercosViga | undefined;
   /** La zona lleva su propia armadura superior o sus propios cercos (no los corridos). */
   superiorPropia: boolean;
@@ -256,6 +281,8 @@ export interface AlzadoVano {
   luz: number;
   zonas: [ZonaAlzado, ZonaAlzado, ZonaAlzado];
   inferior: BarrasCara | undefined;
+  /** El refuerzo de la inferior en la zona central. */
+  refuerzoInferior: BarrasCara | undefined;
   piel: BarrasCara | undefined;
 }
 
@@ -282,7 +309,7 @@ export function alzadoVano(luz: number, a: Partial<ArmadoVanoViga> | undefined):
     }
     return { zona, desde, hasta, ...z, posiciones };
   }) as [ZonaAlzado, ZonaAlzado, ZonaAlzado];
-  return { luz, zonas, inferior: barrasValidas(a?.inferior) ? a!.inferior : undefined, piel: barrasValidas(a?.piel) ? a!.piel : undefined };
+  return { luz, zonas, inferior: barrasValidas(a?.inferior) ? a!.inferior : undefined, refuerzoInferior: barrasValidas(a?.refuerzoInferior) ? a!.refuerzoInferior : undefined, piel: barrasValidas(a?.piel) ? a!.piel : undefined };
 }
 
 // ─── Losas, en planta ───────────────────────────────────────────────────────────────────────────

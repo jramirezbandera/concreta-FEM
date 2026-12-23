@@ -1500,6 +1500,7 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .editor-barra-campos .sel.denso { height: 28px; width: 72px; font-size: 13px; }
 .editor-barra-campos .candado { height: 28px; width: 28px; }
 .editor-barra p { margin: 0; padding: 0 12px 8px; }
+.editor-barra p b { font-weight: 600; color: var(--color-text-primary); }
 .editor-barra p.editor-barra-error { color: var(--color-state-fail); }
 .editor-barra footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 6px 12px 8px; border-top: 1px solid var(--color-border-sub); }
 .editor-barra footer label { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-primary); }
@@ -1528,6 +1529,8 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .celda-armado[data-on] { border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 7%, var(--color-bg-surface)); }
 .celda-armado > span { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 4px 2px; min-width: 0; }
 .celda-armado .candado { margin-left: auto; }
+.celda-armado:has(> small) { flex-wrap: wrap; }
+.celda-armado > small { flex: 1 0 100%; font-size: 11px; color: var(--color-text-tertiary); }
 .celda-armado label { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: var(--color-text-secondary); }
 .celda-armado label i { font-style: normal; }
 .celda-armado .campo-n { width: 28px; padding-left: 2px; padding-right: 6px; }

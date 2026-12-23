@@ -198,7 +198,7 @@ describe("CO6: las comprobaciones en el worker", () => {
         const a = armados[v.clave];
         if (!a) continue;
         // La inferior de cada vano armado, entera: de cara a cara y más allá
-        const inf = d.barras.filter((b) => b.cara === "inferior" && b.origen.some((o) => o.clave === v.clave));
+        const inf = d.barras.filter((b) => b.papel === "vano" && b.origen.some((o) => o.clave === v.clave));
         expect(inf, v.clave).toHaveLength(1);
         expect(inf[0]!.n).toBe(a.inferior.n);
         expect(inf[0]!.x[0]).toBeLessThanOrEqual(v.desde + 1e-9);

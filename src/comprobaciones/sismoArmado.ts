@@ -26,7 +26,7 @@
 import type { Consultas } from "../compilador/consultas.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { CheckRow } from "./concreta/lib/calculations/types.ts";
-import { areaDe, type ArmadoTramoPilar, type BarrasCara, type Cercos } from "./armado.ts";
+import { areaDe, gruposDe, textoBarras, type ArmadoTramoPilar, type BarrasCara, type BarrasSeccion, type Cercos } from "./armado.ts";
 import { areaBarrasMuro, CARAS_MURO, DIRECCIONES_MURO, type ArmadoMuro, type CaraMuro, type DireccionMuro } from "./armadoMuros.ts";
 import { estadoCapas } from "./capas.ts";
 
@@ -151,12 +151,17 @@ export const motivoVigaDuctil = (r: ReglasSismo): string =>
  * de cara a cara. Los cercos se miran en toda zona que los 2h de un soporte pisan, también en la del
  * otro extremo si el vano es corto.
  */
-export function filasSismoViga(r: ReglasSismoVano, s: { b: number; h: number }, inferior: BarrasCara, zonas: Record<ZonaVigaSismo, { superior: BarrasCara; cercos: Cercos }>, largos: Record<ZonaVigaSismo, number>): FilaSismoViga[] {
+export function filasSismoViga(r: ReglasSismoVano, s: { b: number; h: number }, inferior: BarrasCara, zonas: Record<ZonaVigaSismo, { superior: BarrasSeccion; cercos: Cercos }>, largos: Record<ZonaVigaSismo, number>): FilaSismoViga[] {
   if (!llega(r.ac, AC_ALTA)) return [];
   const art = "art. 4.5.2.1";
   const As = (inferior.n * Math.PI * inferior.diametro ** 2) / 4;
   const min = 0.004 * s.b * s.h;
-  const barras = (b: BarrasCara, cara: string) => fila(`sismo-${cara === "inferior" ? "inf" : "sup"}-barras`, `Armadura ${cara} de una viga principal con ${enG(r)}: al menos 2Ø16`, b.n >= 2 ? 16 / b.diametro : Infinity, `${b.n}Ø${b.diametro}`, "≥ 2Ø16", art);
+  /** El Ø de la segunda barra más gruesa (el de todas, con un solo diámetro): dos han de llegar a Ø16. */
+  const segunda = (b: BarrasSeccion) => {
+    const g = [...gruposDe(b)].sort((x, y) => y.diametro - x.diametro);
+    return g[0]!.n >= 2 ? g[0]!.diametro : (g[1]?.diametro ?? 0);
+  };
+  const barras = (b: BarrasSeccion, cara: string) => fila(`sismo-${cara === "inferior" ? "inf" : "sup"}-barras`, `Armadura ${cara} de una viga principal con ${enG(r)}: al menos 2Ø16`, segunda(b) > 0 ? 16 / segunda(b) : Infinity, textoBarras(b), "≥ 2Ø16", art);
   const filas: FilaSismoViga[] = [
     { fila: barras(inferior, "inferior"), zona: "centro", que: "inferior" },
     { fila: fila("sismo-inf-cuantia", `Armadura inferior corrida de una viga principal con ${enG(r)}`, As > 0 ? min / As : Infinity, `As = ${As.toFixed(0)} mm²`, `≥ 0,004·b·h = ${min.toFixed(0)} mm²`, art), zona: "centro", que: "inferior" },

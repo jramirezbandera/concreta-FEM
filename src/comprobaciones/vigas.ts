@@ -8,7 +8,7 @@
 import { esGenerado } from "./enCalculo.ts";
 import type { Consultas, Respuesta } from "../compilador/consultas.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
-import { armadoViga, DATOS_ARMADO, textoArmadoViga, type ArmadoVanoViga, type DatosArmado } from "./armado.ts";
+import { armadoViga, DATOS_ARMADO, REFUERZO_DE, textoArmadoViga, type ArmadoVanoViga, type DatosArmado } from "./armado.ts";
 import { conFijas, esFija } from "./fijas.ts";
 import { proponerVano, unificarApoyo, type LadoApoyo, type ZonasFijas } from "./armar/vigas.ts";
 import { comprobarVano, type ComprobacionVano, type FilaViga, type PendienteViga } from "./comprobar/vigas.ts";
@@ -23,7 +23,8 @@ import { incendioVanoHormigon } from "./incendio/piezasHormigon.ts";
 import { incendioPendiente, proteccionDe, type ResultadoIncendio } from "./incendio/resultado.ts";
 import { comprobarVanoMadera, exigenciaActiva, incendioVanoMadera } from "./madera/comprobar.ts";
 import { esMadera, piezaMadera, type ContextoMadera } from "./madera/pieza.ts";
-import { porticosDe, type VanoPortico } from "./porticos.ts";
+import { mezclarPortico, type VanoPropuesto } from "./armar/mezclaVigas.ts";
+import { datosDespiece, porticosDe, type VanoPortico } from "./porticos.ts";
 
 /** El armado de las vigas del proyecto: por viga, el de cada vano en su orden (null, el que no lo tiene). */
 export type ArmadoVigas = Record<string, (ArmadoVanoViga | null)[]>;
@@ -99,6 +100,8 @@ export interface OpcionesVigas {
   madera?: ContextoMadera;
   /** Fase IN: la resistencia al fuego (`obra.incendio` y `armado.incendio`). Sin ninguna escrita, no se comprueba. */
   incendio?: ContextoIncendio;
+  /** Al proponer, corridas y refuerzos de diámetros distintos (CO2-n). `false`, una armadura por zona, como antes (para medir). */
+  mezclar?: boolean;
 }
 
 const finito = (x: number) => (Number.isFinite(x) ? x : null);
@@ -233,7 +236,7 @@ export function* pasosVigas(q: Consultas, armado: ArmadoVigas | undefined, datos
       const lado = (v: VanoPortico, l: 0 | 1): LadoApoyo | null => {
         const campo = (v.invertida ? l === 0 : l === 1) ? "superiorFin" : "superiorInicio";
         const h = hechos.get(v.clave);
-        if (h) return { armado: h.a, campo, ...(h.origen === "propuesto" && !esFija(h.a, campo) ? { libre: { d: h.d, v: h.v, fijas: fijas.get(v.clave) ?? {}, ...(conFijas(h.a) ? { usuario: h.a } : {}) } } : {}) };
+        if (h) return { armado: h.a, campo, ...(h.origen === "propuesto" && !esFija(h.a, campo) && !esFija(h.a, REFUERZO_DE[campo]) ? { libre: { d: h.d, v: h.v, fijas: fijas.get(v.clave) ?? {}, ...(conFijas(h.a) ? { usuario: h.a } : {}) } } : {}) };
         const suyo = armado?.[v.viga]?.[v.vano];
         return suyo ? { armado: suyo, campo } : null;
       };
@@ -242,6 +245,8 @@ export function* pasosVigas(q: Consultas, armado: ArmadoVigas | undefined, datos
         if (!vi || !vd || !vi.geometria || !vd.geometria) continue;
         const [li, ld] = [lado(vi, 1), lado(vd, 0)];
         if (!li || !ld) continue;
+        // CO2-m: con un refuerzo puesto por el usuario a algún lado no se iguala: la corrida pasa y él se ancla
+        if (li.armado[REFUERZO_DE[li.campo]] || ld.armado[REFUERZO_DE[ld.campo]]) continue;
         const r = unificarApoyo(li, ld, datos);
         [vi, vd].forEach((v, k) => {
           const [u, h] = [r[k], hechos.get(v.clave)];
@@ -257,6 +262,22 @@ export function* pasosVigas(q: Consultas, armado: ArmadoVigas | undefined, datos
           fijas.set(vi.clave, { ...fijas.get(vi.clave), [li.campo]: zi });
           fijas.set(vd.clave, { ...fijas.get(vd.clave), [ld.campo]: zd });
         }
+      }
+      // CO2-n: corridas y refuerzos de diámetros distintos, donde el despiece lleva menos acero
+      if (op.mezclar === false) continue;
+      const libres = new Map<string, VanoPropuesto>();
+      const armados: Record<string, ArmadoVanoViga | null | undefined> = {};
+      for (const v of p.vanos) {
+        const h = hechos.get(v.clave);
+        armados[v.clave] = h?.a ?? armado?.[v.viga]?.[v.vano];
+        if (h?.origen === "propuesto" && h.c) libres.set(v.clave, { d: h.d, v: h.v, armado: h.a, comprobacion: h.c, ...(h.extra.aviso ? { aviso: h.extra.aviso } : {}) });
+      }
+      if (!libres.size) continue;
+      resumen.llamadas += mezclarPortico(p, armados, libres, datosDespiece(p, datos), datos);
+      for (const [clave, x] of libres) {
+        const h = hechos.get(clave)!;
+        const { aviso: _a, ...extra } = h.extra;
+        [h.a, h.c, h.extra] = [x.armado, x.comprobacion, { ...extra, ...(x.aviso ? { aviso: x.aviso } : {}) }];
       }
     }
   }
@@ -278,8 +299,6 @@ export function* pasosVigas(q: Consultas, armado: ArmadoVigas | undefined, datos
         ...x.extra,
       };
     });
-    for (const v of vanos) {
-      resumen.vanos++;
     // IN: la resistencia al fuego de cada vano, si se le pide alguna
     for (const v of vanos) {
       const e = exigenciaActiva(q, op.incendio, g.id, { desde: v.desde, hasta: v.hasta });
@@ -290,11 +309,13 @@ export function* pasosVigas(q: Consultas, armado: ArmadoVigas | undefined, datos
       const r = esMadera(d.valor.material) ? incendioVanoMadera(q, d.valor, dv, op.madera, op.incendio!, e) : d.valor.material.tipo === "hormigon" ? incendioVanoHormigon(q, d.valor, dv, v.armado, hechos.get(`${g.id}/${v.vano}`)?.c ?? null, datos, op.incendio!, e) : incendioPendiente(e, proteccionDe(op.incendio, g.id, "vigas"), d.valor.material);
       if (r) v.incendio = r;
     }
+    for (const v of vanos) {
+      resumen.vanos++;
       if (v.origen === "sin-armado") resumen.sinArmado++;
       if (v.origen === "acero") resumen.acero = (resumen.acero ?? 0) + 1;
+      if (v.origen === "madera") resumen.madera = (resumen.madera ?? 0) + 1;
       if (v.cumple) resumen.cumplen++;
       else resumen.noCumplen++;
-      if (v.origen === "madera") resumen.madera = (resumen.madera ?? 0) + 1;
     }
     resumen.vigas++;
     vigas.push({ viga: g.id, seccion: g.seccion, cumple: vanos.every((v) => v.cumple), combinaciones: g.combinaciones, vanos });

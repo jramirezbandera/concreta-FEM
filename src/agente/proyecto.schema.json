@@ -672,6 +672,17 @@
           "$ref": "#/$defs/BarrasCara",
           "description": "Cara superior en el cuarto junto al apoyo del fin; sin ella, `superior`."
         },
+        "refuerzoInicio": {
+          "$ref": "#/$defs/BarrasCara",
+          "description": "Refuerzo de la cara superior en el cuarto junto a cada apoyo: barras que se suman a las corridas (`superior`), del diámetro que sea."
+        },
+        "refuerzoFin": {
+          "$ref": "#/$defs/BarrasCara"
+        },
+        "refuerzoInferior": {
+          "$ref": "#/$defs/BarrasCara",
+          "description": "Refuerzo de la cara inferior en la zona central: barras que se suman a las corridas (`inferior`), del diámetro que sea."
+        },
         "cercos": {
           "$ref": "#/$defs/CercosViga",
           "description": "Cercos de la zona central (y de todo el vano, si no se dan los de los apoyos)."
@@ -700,7 +711,7 @@
         "cercos"
       ],
       "additionalProperties": false,
-      "description": "El armado de un vano de viga (CO2). El módulo de vigas toma, en cada cara, n barras de un mismo\ndiámetro: no se mezclan diámetros en una cara.\n\nEl vano va en tres zonas: el cuarto de su luz junto a cada apoyo (`inicio` y `fin`, en el sentido\nde la viga) y el centro. La armadura inferior y la superior son corridas en todo el vano; en los\napoyos, la superior puede ser otra (`superiorInicio`, `superiorFin`: el total de esa zona, no un\nrefuerzo que se suma), y los cercos, otros."
+      "description": "El armado de un vano de viga (CO2). Cada cara lleva sus barras corridas y, donde haga falta, un\nrefuerzo que se suma a ellas, con su propio diámetro (CO2-m, §8.57).\n\nEl vano va en tres zonas: el cuarto de su luz junto a cada apoyo (`inicio` y `fin`, en el sentido\nde la viga) y el centro. La armadura inferior y la superior son corridas en todo el vano. A la de\ncada zona se le suma su refuerzo (`refuerzoInicio` y `refuerzoFin`, arriba; `refuerzoInferior`, abajo\nen el centro). La superior de un apoyo se puede dar también entera (`superiorInicio`, `superiorFin`:\nel total de esa zona, sin las corridas), pero no las dos cosas. Los cercos de los apoyos pueden ser otros."
     },
     "ArmaduraForjado": {
       "enum": [

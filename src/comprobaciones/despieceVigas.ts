@@ -37,7 +37,7 @@
  *    su separación), contados por tramos del mismo cerco.
  */
 import type { ArmadoVanoViga, BarrasCara, CercosViga } from "./armado.ts";
-import { ramasDe } from "./armado.ts";
+import { ramasDe, REFUERZO_DE } from "./armado.ts";
 import { alzadoVano, barrasValidas, cercosValidos } from "./dibujoArmado.ts";
 import type { Portico, VanoPortico } from "./porticos.ts";
 
@@ -78,8 +78,8 @@ export interface BarraDespiece {
   /** Su posición en el despiece, desde 1. */
   marca: number;
   cara: "inferior" | "superior" | "piel";
-  /** `vano`: la inferior de un vano; `corrida`: la superior de montaje; `apoyo`: la superior de la zona de un apoyo. */
-  papel: "vano" | "corrida" | "apoyo" | "piel";
+  /** `vano`: la inferior de un vano; `centro`: su refuerzo en la zona central; `corrida`: la superior de montaje; `apoyo`: la superior de la zona de un apoyo. */
+  papel: "vano" | "centro" | "corrida" | "apoyo" | "piel";
   n: number;
   diametro: number;
   /** Su tramo recto a lo largo del pórtico, m. */
@@ -131,20 +131,33 @@ const alModulo = (x: number) => Math.ceil(x / MODULO_BARRA - 1e-9) * MODULO_BARR
 export const pesoBarra = (diametro: number) => (7850 * Math.PI * diametro * diametro) / 4e6;
 const cm = (x: number) => Math.round(x * 100) / 100;
 
+interface ZonaOrientada {
+  barras: BarrasCara;
+  ruta: string;
+  suma: boolean;
+}
+
 /** El armado de un vano mirado en el sentido del pórtico: lo de su inicio, a la izquierda si la viga no va invertida. */
 interface Orientado {
   inferior: BarrasCara | undefined;
+  /** El refuerzo de la inferior en la zona central. */
+  refuerzoInferior: BarrasCara | undefined;
   superior: BarrasCara | undefined;
-  /** La superior propia de la zona de cada lado, con el campo del que sale. */
-  zonas: [{ barras: BarrasCara; ruta: string } | undefined, { barras: BarrasCara; ruta: string } | undefined];
+  /** La superior de la zona de cada lado, con el campo del que sale: su refuerzo (`suma`: además de la corrida) o la entera. */
+  zonas: [ZonaOrientada | undefined, ZonaOrientada | undefined];
   piel: BarrasCara | undefined;
 }
 
 function orientar(a: Partial<ArmadoVanoViga> | null | undefined, invertida: boolean): Orientado {
-  const zona = (ruta: "superiorInicio" | "superiorFin") => (barrasValidas(a?.[ruta]) ? { barras: a![ruta]!, ruta } : undefined);
+  const zona = (ruta: "superiorInicio" | "superiorFin"): ZonaOrientada | undefined => {
+    const refuerzo = REFUERZO_DE[ruta];
+    if (barrasValidas(a?.[refuerzo])) return { barras: a![refuerzo]!, ruta: refuerzo, suma: true };
+    return barrasValidas(a?.[ruta]) ? { barras: a![ruta]!, ruta, suma: false } : undefined;
+  };
   const [ini, fin] = [zona("superiorInicio"), zona("superiorFin")];
   return {
     inferior: barrasValidas(a?.inferior) ? a!.inferior : undefined,
+    refuerzoInferior: barrasValidas(a?.refuerzoInferior) ? a!.refuerzoInferior : undefined,
     superior: barrasValidas(a?.superior) ? a!.superior : undefined,
     zonas: invertida ? [fin, ini] : [ini, fin],
     piel: barrasValidas(a?.piel) ? a!.piel : undefined,
@@ -216,6 +229,16 @@ export function despiecePortico(p: Portico, armados: Readonly<Record<string, Par
     }
   }
 
+  // El refuerzo de abajo: la zona central más su decalaje y su anclaje a cada lado; si así pasa de la
+  // cara de un apoyo (un vano corto), anclado en él como las corridas
+  for (const x of vs) {
+    const b = x.a.refuerzoInferior;
+    if (!b) continue;
+    const de = alModulo(decalaje(x.v, b.diametro) + lb(x.v, b.diametro, "inferior"));
+    const [i, f] = ([0, 1] as const).map((lado) => (de > x.L / 4 + 1e-9 ? anclar(x, b.diametro, "inferior", lado) : { x: lado ? x.v.hasta - x.L / 4 + de : x.v.desde + x.L / 4 - de, patilla: 0 })) as [{ x: number; patilla: number }, { x: number; patilla: number }];
+    sueltas.push({ cara: "inferior", papel: "centro", n: b.n, diametro: b.diametro, x: [i.x, f.x], patillas: [i.patilla, f.patilla], origen: [{ clave: x.v.clave, ruta: "refuerzoInferior" }] });
+  }
+
   // ─── La superior: lo que pasa de la corrida y lo que cada zona de apoyo tiene de más ─────────
   interface Extra {
     x: Vano;
@@ -231,6 +254,11 @@ export function despiecePortico(p: Portico, armados: Readonly<Record<string, Par
     return ([0, 1] as const).map((lado) => {
       const z = x.a.zonas[lado];
       if (!z) return !!c;
+      // El refuerzo se suma a la corrida, que sigue hasta el apoyo sea cual sea su diámetro
+      if (z.suma) {
+        extras.push({ x, lado, n: z.barras.n, diametro: z.barras.diametro, ruta: z.ruta });
+        return !!c;
+      }
       const igual = !!c && c.diametro === z.barras.diametro;
       const n = igual ? z.barras.n - c!.n : z.barras.n;
       if (n > 0) extras.push({ x, lado, n, diametro: z.barras.diametro, ruta: z.ruta });
@@ -377,7 +405,7 @@ export function despiecePortico(p: Portico, armados: Readonly<Record<string, Par
   sueltas.push(...unidas);
 
   // ─── Las marcas: la inferior, la superior (la corrida y las de los apoyos) y la de piel, de izquierda a derecha ─
-  const orden: Record<BarraDespiece["papel"], number> = { vano: 0, corrida: 1, apoyo: 2, piel: 3 };
+  const orden: Record<BarraDespiece["papel"], number> = { vano: 0, centro: 1, corrida: 2, apoyo: 3, piel: 4 };
   sueltas.sort((a, b) => orden[a.papel] - orden[b.papel] || a.x[0] - b.x[0] || b.x[1] - a.x[1]);
   const barras = sueltas.map((b, i): BarraDespiece => ({ ...b, marca: i + 1, largo: cm(b.x[1] - b.x[0] + b.patillas[0] + b.patillas[1]), ejes: p.apoyos.map((a) => a.eje).filter((e) => e > b.x[0] + 1e-9 && e < b.x[1] - 1e-9) }));
   for (const b of barras) if (b.largo > BARRA_MAXIMA + 1e-9) avisos.push(`La barra ${b.marca} (${b.n}Ø${b.diametro}) mide ${b.largo.toFixed(2).replace(".", ",")} m: más de ${BARRA_MAXIMA} m, se solapa en obra.`);
@@ -411,7 +439,7 @@ export function despiecePortico(p: Portico, armados: Readonly<Record<string, Par
   }
 
   // ─── La medición ─────────────────────────────────────────────────────────────────────────────
-  const NOMBRE: Record<BarraDespiece["papel"], string> = { vano: "inferior", corrida: "superior corrida", apoyo: "superior de apoyo", piel: "de piel" };
+  const NOMBRE: Record<BarraDespiece["papel"], string> = { vano: "inferior", centro: "inferior de refuerzo", corrida: "superior corrida", apoyo: "superior de apoyo", piel: "de piel" };
   const medicion: FilaMedicion[] = [
     ...barras.map((b) => ({ marca: String(b.marca), que: NOMBRE[b.papel], n: b.n, diametro: b.diametro, largo: b.largo, total: cm(b.n * b.largo), kg: b.n * b.largo * pesoBarra(b.diametro) })),
     ...cercos.map((c, i) => ({ marca: `c${i + 1}`, que: `cercos cada ${c.cercos.separacion} mm${ramasDe(c.cercos) !== 2 ? `, ${ramasDe(c.cercos)} ramas` : ""}`, n: c.n, diametro: c.cercos.diametro, largo: c.largo, total: cm(c.n * c.largo), kg: c.n * c.largo * pesoBarra(c.cercos.diametro) })),
