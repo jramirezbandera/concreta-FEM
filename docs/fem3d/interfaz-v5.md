@@ -136,6 +136,10 @@ Valen para cualquier pantalla nueva o rehecha.
   - A la derecha, la ficha de la planta elegida (referencia y nombre, altura y cota, el tipo en tarjetas con su dibujo, cómo trabaja el forjado en su plano, y qué hay en ella) o la de las nuevas, con lo típico de un clic.
   - Se trabaja sobre un borrador: cada tecla se ve en el alzado, «Deshacer» quita el último cambio y «Aplicar los cambios» los lleva todos al modelo en un paso. Las reglas de las alturas y las cotas son las de antes (`src/editor/plantas.ts`).
 - **El banco de armado, sobre el dibujo (2026-12-23, a petición del usuario;** `comprobaciones.md` §8.55**):** se cambia una armadura pinchándola en el despiece; se guarda sola, sin «Aplicar»; lo que pone el usuario lleva un candado que «Proponer» respeta; el formulario de un vano, en las tres columnas del dibujo, y las patillas de los extremos, a la vista.
+- **El panel inferior, a la altura en que se deja (2026-12-23, de la prueba de uso;** `app/src/armazon/Disposicion.tsx`**):**
+  - Sólo se maximiza con su botón, que va ahora al lado del de plegar. Antes también lo hacían soltarlo por encima de cierta altura y un doble clic en el borde, que salía solo al ajustarlo dos veces seguidas.
+  - Arrastrado, llega hasta dejar a las vistas unos 180 px (antes, 300) y ahí se para. Al entrar en Comprobación, si estaba plegado o maximizado, vuelve a la altura que tenía, no a la media.
+  - Cada pestaña guarda su desplazamiento. En las gráficas del pórtico, la lectura del cursor sustituye al texto del título, que antes pisaba.
 - **La viga, sobre su sección (2026-12-23, de la prueba de uso;** `app/src/editor/CroquisViga.tsx`**):**
   - Su ficha lleva la sección a escala, con sus medidas, los forjados que le llegan a cada lado y lo que cuelga o sube.
   - «Inserción» desaparece. Hay dos cosas donde había una: **Posición**, descolgada o peraltada, en tarjetas (también en la herramienta Viga), y **Eje de cálculo**, plegado, que dice que no mueve la viga.

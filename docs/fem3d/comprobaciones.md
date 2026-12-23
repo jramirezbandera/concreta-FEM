@@ -2067,6 +2067,7 @@ En todos cumplen los mismos vanos. Se ahorra más cuanto más cargada va la viga
 Pedido por el usuario: cambiar la sección desde Comprobación y ver al momento si cumple con los esfuerzos que hay.
 
 - **En el banco,** encima de los arriostramientos, «Sección · Probar otra»: la serie y el acero, o el ancho y la clase en madera, y una tabla con el peso y el aprovechamiento de cada una. Dice cuál es la más ligera que cumple.
+- **El dibujo de la sección** va ahí mismo, bajo su nombre (la que se prueba, si hay una), también en madera con lo que queda tras el incendio. Antes iba bajo el pórtico, en un recuadro aparte.
 - **Dónde:** sólo en esa pieza (en un pilar, en ese tramo) o en todas las que llevan la misma sección, con la peor de ellas.
 - **Al elegir una,** el banco enseña sus comprobaciones, con el aviso de que los esfuerzos son los del último cálculo. «Usar y recalcular» la escribe en un paso de deshacer y calcula.
 - **Cómo:** la resistencia sale del modelo físico y los esfuerzos, del analítico, así que unas consultas con otro modelo físico dan la comprobación nueva (`src/visor/probarSeccion.ts`, pedido `probar-secciones`). Las demandas no dependen de la sección y se comparten (`src/comprobaciones/otraSeccion.ts`): 15 vigas con 18 perfiles, de 14,8 a 0,5 s.

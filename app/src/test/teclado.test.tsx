@@ -127,51 +127,44 @@ describe("C-18, C-20 y C-38 · el panel inferior", () => {
     expect(poner).toHaveBeenLastCalledWith({ alto: 220, max: false });
   });
 
-  it("arrastrado más allá del umbral se maximiza; el botón restaura a la altura de antes", () => {
+  it("se queda donde se suelta, hasta el tope: sólo lo maximiza su botón, que restaura a la altura de antes", () => {
     const poner = vi.fn();
     const { container } = render(<ConPaneles poner={poner} />);
     const asa = screen.getByRole("separator", { name: "Cambiar la altura del panel inferior" });
     const dock = container.querySelector("section.dock") as HTMLElement;
-    const umbral = umbralDock(window.innerHeight);
-    expect(Number(asa.getAttribute("aria-valuemax"))).toBe(umbral);
+    const tope = umbralDock(window.innerHeight);
+    expect(Number(asa.getAttribute("aria-valuemax"))).toBe(tope);
     asa.setPointerCapture = () => {};
 
-    // Un poco por encima del umbral (sin pasar el margen): se queda en el umbral, sin maximizar
+    // Casi arriba: ahí se queda
     fireEvent.pointerDown(asa, { clientY: 500, pointerId: 1 });
-    fireEvent.pointerMove(asa, { clientY: 500 - (umbral - 280) - 10, pointerId: 1 });
-    expect(dock.dataset.max).toBe("false");
+    fireEvent.pointerMove(asa, { clientY: 500 - (tope - 280) + 10, pointerId: 1 });
     fireEvent.pointerUp(asa, { pointerId: 1 });
-    expect(poner).toHaveBeenLastCalledWith({ alto: umbral, max: false });
+    expect(poner).toHaveBeenLastCalledWith({ alto: tope - 10, max: false });
 
-    // Muy arriba: mientras se arrastra sigue al cursor (sin maximizar, con «Suelte para maximizar»), y
-    // sólo al soltar se queda maximizado, con la altura de antes para restaurar
+    // Mucho más arriba: en el tope, con las vistas a la vista, sin maximizar
     fireEvent.pointerDown(asa, { clientY: 500, pointerId: 1 });
     fireEvent.pointerMove(asa, { clientY: -2000, pointerId: 1 });
-    expect(dock.dataset.max).toBe("false");
-    expect(dock.dataset.arrastre).toBe("true");
-    expect(dock.dataset.pasa).toBe("true");
-    expect(Number.parseFloat(dock.style.getPropertyValue("--dock-alto"))).toBeGreaterThan(umbral);
-    expect(poner).toHaveBeenLastCalledWith({ alto: umbral, max: false });
+    expect(dock.style.getPropertyValue("--dock-alto")).toBe(`${tope}px`);
     fireEvent.pointerUp(asa, { pointerId: 1 });
-    expect(dock.dataset.arrastre).toBeUndefined();
-    expect(dock.dataset.pasa).toBeUndefined();
-    expect(poner).toHaveBeenLastCalledWith({ alto: umbral, max: true });
-    expect(dock.dataset.max).toBe("true");
+    expect(poner).toHaveBeenLastCalledWith({ alto: tope, max: false });
 
-    // El botón dice ahora «Restaurar» y vuelve a la altura de antes
+    // Ni un doble clic en el asa, ni ↑ en el tope
+    poner.mockClear();
+    fireEvent.doubleClick(asa);
+    fireEvent.keyDown(asa, { key: "ArrowUp" });
+    expect(poner).not.toHaveBeenCalled();
+    expect(dock.dataset.max).toBe("false");
+
+    // El botón, junto al de plegar; «Restaurar» vuelve a la altura de antes
+    const max = screen.getByRole("button", { name: "Maximizar el panel inferior" });
+    expect(max.previousElementSibling?.getAttribute("aria-label")).toBe("Plegar el panel inferior");
+    fireEvent.click(max);
+    expect(dock.dataset.max).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Restaurar el panel inferior" }));
     expect(poner).toHaveBeenLastCalledWith({ dock: true, max: false });
     expect(dock.dataset.max).toBe("false");
-    expect(dock.style.getPropertyValue("--dock-alto")).toBe(`${umbral}px`);
-    expect(screen.getByRole("button", { name: "Maximizar el panel inferior" })).toBeTruthy();
-
-    // Con el teclado: ↑ en el umbral maximiza y ↓ restaura; doble clic en el asa, como el botón
-    fireEvent.keyDown(asa, { key: "ArrowUp" });
-    expect(dock.dataset.max).toBe("true");
-    fireEvent.keyDown(asa, { key: "ArrowDown" });
-    expect(poner).toHaveBeenLastCalledWith({ alto: umbral, max: false });
-    fireEvent.doubleClick(asa);
-    expect(dock.dataset.max).toBe("true");
+    expect(dock.style.getPropertyValue("--dock-alto")).toBe(`${tope}px`);
   });
 });
 

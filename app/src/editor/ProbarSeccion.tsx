@@ -4,7 +4,7 @@
  * elegir una, el banco enseña sus comprobaciones. «Usar y recalcular» la escribe en el proyecto y
  * vuelve a calcular: en una estructura hiperestática los esfuerzos cambian con ella.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ModeloFisico } from "../../../src/compilador/fisico.ts";
 import { comoUna, describirSeccion, materialesElegibles, type DatosSeccion } from "../../../src/editor/gestores.ts";
 import { piezasConSuSeccion, ponerSeccion, seccionDePieza, type PiezaSeccion } from "../../../src/editor/seccionPiezas.ts";
@@ -177,8 +177,31 @@ const iguales = (tipo: string, n: number) => (tipo === "pilares" ? `los ${n} tra
 
 const tono = (s: SeccionProbada) => (!s.cumple && !s.sinComprobar ? "fail" : s.sinComprobar || (s.aprovechamiento ?? 0) > 0.9 ? "warn" : "ok");
 
-/** El panel del banco: qué secciones se prueban y cómo queda cada una. */
-export function ProbarSeccion({ p, tipo }: { p: Probando; tipo: string }) {
+/** La sección de la pieza en el banco: su nombre, su dibujo (el de la que se prueba) y las otras que se pueden probar. */
+export function ProbarSeccion({ p, tipo, nombre, dibujo }: { p: Probando | null; tipo: string; /** El de la que se dibuja: la suya o la que se prueba. */ nombre: string; dibujo: ReactNode }) {
+  return (
+    <section className="probar-seccion" data-probar-seccion={p?.abierto ? "abierto" : "cerrado"}>
+      <h4>Sección</h4>
+      <div className="flex items-center justify-between gap-2">
+        <span className="mono text-[13px] text-text-primary">{nombre}</span>
+        {p && (
+          <button type="button" className="btn" aria-expanded={p.abierto} onClick={() => p.abrir(!p.abierto)} title="Comprueba otras secciones con los esfuerzos del último cálculo, sin tocar el proyecto">
+            {p.abierto ? "Cerrar" : "Probar otra"}
+          </button>
+        )}
+      </div>
+      {dibujo && (
+        <div className="probar-dibujo" data-dibujo-seccion>
+          {dibujo}
+        </div>
+      )}
+      {p?.abierto && <Candidatas p={p} tipo={tipo} />}
+    </section>
+  );
+}
+
+/** Qué secciones se prueban y cómo queda cada una. */
+function Candidatas({ p, tipo }: { p: Probando; tipo: string }) {
   const tabla = useRef<HTMLDivElement>(null);
   // La elegida, a la vista (la más ligera puede quedar lejos de la actual)
   const elegidaI = p.elegida?.i;
@@ -190,118 +213,107 @@ export function ProbarSeccion({ p, tipo }: { p: Probando; tipo: string }) {
   const valen = (p.datos?.secciones ?? []).map((s, i) => ({ s, i })).filter((x) => x.s?.cumple && x.s.incendio !== false);
   const ligera = valen.sort((a, b) => a.s!.peso - b.s!.peso)[0];
   return (
-    <section className="probar-seccion" data-probar-seccion={p.abierto ? "abierto" : "cerrado"}>
-      <h4>Sección</h4>
-      <div className="flex items-center justify-between gap-2">
-        <span className="mono text-[13px] text-text-primary">{p.actual?.nombre}</span>
-        <button type="button" className="btn" aria-expanded={p.abierto} onClick={() => p.abrir(!p.abierto)} title="Comprueba otras secciones con los esfuerzos del último cálculo, sin tocar el proyecto">
-          {p.abierto ? "Cerrar" : "Probar otra"}
-        </button>
-      </div>
-      {p.abierto && (
-        <>
-          <div className="probar-campos">
-            {p.deMadera ? (
-              <label title="En milímetros; vacío, secciones cuadradas">
-                <span>Ancho</span>
-                <input className="sel denso" inputMode="numeric" aria-label="Ancho de las secciones que se prueban, mm" placeholder="cuadrada" value={p.ancho} onChange={(e) => p.ponerAncho(e.target.value)} />
-                <small>mm</small>
-              </label>
-            ) : (
-              <label title={NOMBRE_SERIE[p.serie]}>
-                <span>Serie</span>
-                <select className="sel denso" value={p.serie} onChange={(e) => p.ponerSerie(e.target.value as SerieAcero)}>
-                  {SERIES_ACERO.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {p.materiales.length > 1 && (
-              <label>
-                <span>{p.deMadera ? "Clase" : "Acero"}</span>
-                <select className="sel denso" value={p.material} onChange={(e) => p.ponerMaterial(e.target.value)}>
-                  {p.materiales.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-          </div>
-          {p.iguales > 1 && (
-            <Grupo rol="radiogroup" etiqueta="Dónde se prueba" className="seg dib-seg">
-              {[false, true].map((v) => (
-                <button key={String(v)} type="button" role="radio" aria-checked={p.todas === v} data-on={p.todas === v} onClick={() => p.ponerTodas(v)}>
-                  {v ? `En ${iguales(tipo, p.iguales)}` : tipo === "pilares" ? "Sólo este tramo" : "Sólo esta"}
-                </button>
+    <>
+      <div className="probar-campos">
+        {p.deMadera ? (
+          <label title="En milímetros; vacío, secciones cuadradas">
+            <span>Ancho</span>
+            <input className="sel denso" inputMode="numeric" aria-label="Ancho de las secciones que se prueban, mm" placeholder="cuadrada" value={p.ancho} onChange={(e) => p.ponerAncho(e.target.value)} />
+            <small>mm</small>
+          </label>
+        ) : (
+          <label title={NOMBRE_SERIE[p.serie]}>
+            <span>Serie</span>
+            <select className="sel denso" value={p.serie} onChange={(e) => p.ponerSerie(e.target.value as SerieAcero)}>
+              {SERIES_ACERO.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
               ))}
-            </Grupo>
-          )}
-          {p.error && <p className="msj fail">{p.error}</p>}
-          {ligera && (
-            <p className="probar-ligera">
-              La más ligera que cumple:{" "}
-              {p.actual && mismos(p.candidatas[ligera.i]!.datos, p.actual.datos) ? (
-                "la actual"
-              ) : (
-                <button type="button" className="enlace mono" onClick={() => p.elegir(p.candidatas[ligera.i]!.nombre)}>
-                  {p.candidatas[ligera.i]!.nombre}
-                </button>
-              )}
-            </p>
-          )}
-          {p.datos && !ligera && <p className="probar-ligera">Ninguna de éstas cumple.</p>}
-          <div ref={tabla} className="probar-tabla" aria-busy={p.cargando || undefined}>
-            <table>
-              <thead>
-                <tr>
-                  <th>Sección</th>
-                  <th>kg/m</th>
-                  <th>Aprov.</th>
-                </tr>
-              </thead>
-              <tbody>
-                {p.candidatas.map((c, i) => {
-                  const s = p.datos?.secciones[i];
-                  const suya = !!p.actual && mismos(c.datos, p.actual.datos);
-                  const elegida = p.elegida ? p.elegida.i === i : suya;
-                  return (
-                    <tr
-                      key={c.nombre}
-                      ref={suya ? centrar : undefined}
-                      aria-selected={elegida}
-                      data-suya={suya || undefined}
-                      tabIndex={0}
-                      onClick={() => p.elegir(suya ? null : c.nombre)}
-                      onKeyDown={(e) => {
-                        if (e.key !== "Enter" && e.key !== " ") return;
-                        e.preventDefault();
-                        p.elegir(suya ? null : c.nombre);
-                      }}
-                      title={s ? `${s.manda ? textoApp(s.manda.descripcion) : ""}${s.incendio === false ? " · No llega a la resistencia al fuego pedida" : ""}` : undefined}
-                    >
-                      <td className="mono">
-                        {c.nombre}
-                        {suya && <small> actual</small>}
-                      </td>
-                      <td className="mono">{s ? fmt(s.peso, 1) : ""}</td>
-                      <td className={`mono probar-${s ? tono(s) : "nada"}`}>
-                        {s ? (s.aprovechamiento === null ? "—" : fmt(s.aprovechamiento, 2)) : p.cargando ? "…" : "—"}
-                        {s?.incendio === false && <small> fuego</small>}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </>
+            </select>
+          </label>
+        )}
+        {p.materiales.length > 1 && (
+          <label>
+            <span>{p.deMadera ? "Clase" : "Acero"}</span>
+            <select className="sel denso" value={p.material} onChange={(e) => p.ponerMaterial(e.target.value)}>
+              {p.materiales.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      {p.iguales > 1 && (
+        <Grupo rol="radiogroup" etiqueta="Dónde se prueba" className="seg dib-seg">
+          {[false, true].map((v) => (
+            <button key={String(v)} type="button" role="radio" aria-checked={p.todas === v} data-on={p.todas === v} onClick={() => p.ponerTodas(v)}>
+              {v ? `En ${iguales(tipo, p.iguales)}` : tipo === "pilares" ? "Sólo este tramo" : "Sólo esta"}
+            </button>
+          ))}
+        </Grupo>
       )}
-    </section>
+      {p.error && <p className="msj fail">{p.error}</p>}
+      {ligera && (
+        <p className="probar-ligera">
+          La más ligera que cumple:{" "}
+          {p.actual && mismos(p.candidatas[ligera.i]!.datos, p.actual.datos) ? (
+            "la actual"
+          ) : (
+            <button type="button" className="enlace mono" onClick={() => p.elegir(p.candidatas[ligera.i]!.nombre)}>
+              {p.candidatas[ligera.i]!.nombre}
+            </button>
+          )}
+        </p>
+      )}
+      {p.datos && !ligera && <p className="probar-ligera">Ninguna de éstas cumple.</p>}
+      <div ref={tabla} className="probar-tabla" aria-busy={p.cargando || undefined}>
+        <table>
+          <thead>
+            <tr>
+              <th>Sección</th>
+              <th>kg/m</th>
+              <th>Aprov.</th>
+            </tr>
+          </thead>
+          <tbody>
+            {p.candidatas.map((c, i) => {
+              const s = p.datos?.secciones[i];
+              const suya = !!p.actual && mismos(c.datos, p.actual.datos);
+              const elegida = p.elegida ? p.elegida.i === i : suya;
+              return (
+                <tr
+                  key={c.nombre}
+                  ref={suya ? centrar : undefined}
+                  aria-selected={elegida}
+                  data-suya={suya || undefined}
+                  tabIndex={0}
+                  onClick={() => p.elegir(suya ? null : c.nombre)}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter" && e.key !== " ") return;
+                    e.preventDefault();
+                    p.elegir(suya ? null : c.nombre);
+                  }}
+                  title={s ? `${s.manda ? textoApp(s.manda.descripcion) : ""}${s.incendio === false ? " · No llega a la resistencia al fuego pedida" : ""}` : undefined}
+                >
+                  <td className="mono">
+                    {c.nombre}
+                    {suya && <small> actual</small>}
+                  </td>
+                  <td className="mono">{s ? fmt(s.peso, 1) : ""}</td>
+                  <td className={`mono probar-${s ? tono(s) : "nada"}`}>
+                    {s ? (s.aprovechamiento === null ? "—" : fmt(s.aprovechamiento, 2)) : p.cargando ? "…" : "—"}
+                    {s?.incendio === false && <small> fuego</small>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 

@@ -94,7 +94,7 @@ export function NavComprobacion({
           );
         })}
       </div>
-      {!partes.length && !cargando && <p className="nota">Ningún {nombres[0]} que comprobar.</p>}
+      {!partes.length && !cargando && <p className="nota">No hay {nombres[1]} que comprobar.</p>}
       {partes.length > 0 && <p className="nota">Doble clic: su armado, abajo.</p>}
     </Seccion>
   );

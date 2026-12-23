@@ -198,6 +198,9 @@ describe("MD1 e IN1 · DOM", () => {
     const reg = montar(false, "Vigas");
     const fila = () => filasTabla().find((tr) => within(tr).getAllByRole("cell")[0]!.textContent === "F1");
     await waitFor(() => expect(fila()).toBeTruthy(), { timeout: 20_000 });
+    // Todo es de madera: ni proponer armado, ni una pestaña que lo nombre
+    expect(document.querySelector("[data-barra-proponer]")).toBeNull();
+    expect(screen.queryByRole("tab", { name: /Armado/ })).toBeNull();
     expect(incendioDe(fila()!)).toContain("Proteger");
     fireEvent.click(fila()!);
     fireEvent.click(await waitFor(() => screen.getByRole("button", { name: "Sección, pandeo e incendio" }), { timeout: 20_000 }));

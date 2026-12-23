@@ -987,24 +987,17 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 
 /*
  * El panel inferior: `.dock` ocupa su sitio bajo las vistas y `.dock-caja` es lo que se ve. Abierto,
- * crece con la altura pedida hasta dejar a las vistas unos 300 px (el umbral, `umbralDock`); más, es
- * maximizado: la caja, anclada abajo, llena el bloque de las vistas y los paneles laterales y los tapa.
+ * se queda en la altura pedida, hasta dejar a las vistas unos 180 px (el tope, `umbralDock`). Maximizado,
+ * la caja, anclada abajo, llena el bloque de las vistas y los paneles laterales y los tapa.
  */
 .dock { flex-shrink: 0; }
 .dock-caja { position: relative; display: flex; flex-direction: column; border-top: 1px solid var(--color-border-main); background: var(--color-bg-primary); }
-.dock[data-abierto="true"] { height: min(var(--dock-alto), max(120px, calc(100vh - 420px))); }
-.dock[data-abierto="true"] > .dock-caja { position: absolute; left: 0; right: 0; bottom: 0; z-index: 30; height: min(var(--dock-alto), max(120px, calc(100vh - 420px))); min-height: 120px; max-height: 100%; box-shadow: 0 -8px 18px -14px rgb(0 0 0 / 0.35); }
+.dock[data-abierto="true"] { height: min(var(--dock-alto), max(120px, calc(100vh - 300px))); }
+.dock[data-abierto="true"] > .dock-caja { position: absolute; left: 0; right: 0; bottom: 0; z-index: 30; height: min(var(--dock-alto), max(120px, calc(100vh - 300px))); min-height: 120px; max-height: 100%; box-shadow: 0 -8px 18px -14px rgb(0 0 0 / 0.35); }
 .dock[data-abierto="true"][data-max="true"] > .dock-caja { height: 100%; border-top: 0; }
-/* Arrastrándolo, la caja sigue al cursor hasta arriba del todo; pasado el umbral, se suelta para maximizar */
-.dock[data-abierto="true"][data-arrastre="true"] > .dock-caja { height: var(--dock-alto); }
-.dock[data-pasa="true"] > .dock-caja { border-top: 2px solid var(--color-accent); }
-.dock[data-pasa="true"] > .dock-caja::before {
-  content: "Suelte para maximizar"; position: absolute; top: 10px; left: 50%; z-index: 6; transform: translateX(-50%);
-  padding: 2px 10px; border-radius: 6px; background: var(--color-accent); color: #fff; font: 500 12px var(--font-sans); pointer-events: none;
-}
 .dock-max { flex-shrink: 0; }
 .dock-max[aria-pressed="true"] { color: var(--color-accent); }
-.dock-asa { position: absolute; top: -3px; left: 0; right: 0; z-index: 5; height: 6px; cursor: ns-resize; }
+.dock-asa { position: absolute; top: -4px; left: 0; right: 0; z-index: 5; height: 8px; cursor: ns-resize; }
 /* C-20: el asa con el foco (↑ y ↓ cambian la altura) */
 .dock-asa:focus-visible { outline: none; background: var(--color-accent); }
 .dock-tabs { display: flex; align-items: stretch; gap: 2px; height: 36px; flex-shrink: 0; padding: 0 8px 0 6px; overflow-x: auto; scrollbar-width: none; }
@@ -1330,7 +1323,6 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .croquis figcaption { padding: 4px 10px 6px; font-size: 11px; line-height: 1.45; color: var(--color-text-secondary); }
 /* D-24: 11 px de pantalla (`--cq-letra`, que compensa lo que el panel encoge el svg), con un halo del fondo que la separa del dibujo */
 .croquis text { font: var(--cq-letra, 11px) var(--font-mono); fill: var(--color-text-secondary); paint-order: stroke; stroke: var(--color-bg-surface); stroke-width: 3px; stroke-linejoin: round; }
-.banco-seccion { max-width: 760px; margin: 6px auto 8px; padding: 0 14px; }
 .croquis-vacio { padding: 16px 14px; font-size: 12px; line-height: 1.45; color: var(--color-text-tertiary); text-align: center; }
 .croquis [data-campo] { cursor: pointer; }
 .cq-losa { fill: color-mix(in srgb, var(--color-text-tertiary) 14%, transparent); }
@@ -1577,6 +1569,7 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .dp-cursor { pointer-events: none; }
 .dp-cursor line { stroke: var(--color-accent); stroke-width: 1; opacity: .8; }
 .dp-cursor circle { fill: var(--color-accent); stroke: var(--color-bg-surface); stroke-width: 1; }
+.despiece .dp-esfuerzo tspan.dp-cursor-valor { font-weight: 600; fill: var(--color-accent); }
 .despiece text.dp-cursor-valor { font: 600 10.5px var(--font-mono); fill: var(--color-accent); }
 .dp-esf-linea { fill: none; stroke-width: 1.5; stroke-linejoin: round; }
 /* §8.24: el área capaz (lo que resiste cada sección con su armado), detrás de la envolvente */
@@ -1631,7 +1624,10 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .banco-form { grid-area: form; min-width: 0; align-self: stretch; padding-bottom: 6px; border-left: 1px solid var(--color-border-sub); }
 /* §8.59: probar otras secciones de acero o de madera, encima de sus arriostramientos */
 .probar-seccion { padding: 0 14px 10px; }
-.banco-armado .probar-seccion h4 { margin-inline: 0; }
+.banco-armado .probar-seccion h4, .banco-armado [data-form-acero] h4, .banco-armado [data-form-madera] h4, .banco-armado [data-form-incendio] h4 { margin-inline: 0; }
+.probar-dibujo { margin: 6px 0; padding: 8px; border: 1px solid var(--color-border-sub); border-radius: 8px; background: var(--color-bg-primary); }
+.probar-dibujo .ges-dibujo { height: 150px; border: 0; background: none; }
+.probar-dibujo .nota { padding: 0; margin: 4px 0 0; }
 .probar-campos { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 6px; }
 .probar-campos label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-text-secondary); }
 .probar-campos input { width: 72px; text-align: right; }
@@ -1652,7 +1648,10 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .banda-probar { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
 .banda-probar > span:first-child { flex: 1 1 420px; }
 .banco-comprobaciones { grid-area: comp; min-width: 0; align-self: stretch; padding-bottom: 8px; border-left: 1px solid var(--color-border-sub); }
-.banco-armado[data-tipo="vigas"] .banco-comprobaciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); align-items: start; border-left: 0; border-top: 1px solid var(--color-border-sub); }
+.banco-armado[data-tipo="vigas"] .banco-comprobaciones { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; border-left: 0; border-top: 1px solid var(--color-border-sub); }
+/* (el incendio, a todo lo ancho: en una columna suya dejaba las tablas estrechas) */
+.banco-armado[data-tipo="vigas"] .banco-comprobaciones > * { flex: 1 1 420px; min-width: 0; }
+.banco-armado[data-tipo="vigas"] .banco-comprobaciones > [data-incendio] { flex-basis: 100%; }
 .banco-armado h4 { margin: 8px 14px 2px; font: 600 12px var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--color-text-secondary); }
 .banco-armado h4 small { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .banco-esfuerzos { margin: 2px auto 0; max-width: 980px; }

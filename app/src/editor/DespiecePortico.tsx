@@ -491,18 +491,25 @@ export function DespiecePortico({ datos, armados, estados, elegida, activo, onVa
           {curvas.map((e, i) => {
             const g = bandas[i]!;
             const signo = (s: "pos" | "neg") => (e.id === "My" ? s : "v");
+            const leida = cursor === null ? null : g.en(cursor);
             return (
               <g key={e.id} className="dp-esfuerzo" data-esfuerzo={e.id}>
                 <rect x={M - 8} y={yEsfuerzo(i) - 4} width={W - 2 * M + 16} height={altoEsf - 6} rx={6} className="dp-esf-fondo" />
                 <text x={M} y={yEsfuerzo(i) + 10} className="dp-esf-titulo">
                   {ROTULO_ESFUERZO[e.id]}
-                  <tspan className="dp-esf-combinaciones"> · envolvente de {esfuerzos!.combinaciones}</tspan>
-                  {capazDe(e.id) && (
+                  {/* Con el cursor encima, en su sitio, lo que valen en esa sección: sobre la curva pisaba el rótulo */}
+                  {leida && (
+                    <tspan className="dp-cursor-valor" data-lectura={e.id}>
+                      {` · en x = ${fmt(cursor! - p.x[0], 2)} m: ${Math.abs(leida.max - leida.min) < 0.05 ? valorEsfuerzo(leida.max) : `${valorEsfuerzo(leida.min)} … ${valorEsfuerzo(leida.max)}`}${resiste(e.id, cursor!)}${apoyoEn(cursor!) ? ` · dentro de ${apoyoEn(cursor!)!.objeto}: se comprueba en la cara` : ""}`}
+                    </tspan>
+                  )}
+                  {!leida && <tspan className="dp-esf-combinaciones"> · envolvente de {esfuerzos!.combinaciones}</tspan>}
+                  {!leida && capazDe(e.id) && (
                     <tspan className="dp-capaz-titulo" data-pasa={g.fuera.length > 0 || undefined}>
                       {g.fuera.length ? " · la envolvente pasa del área capaz" : " · área capaz (discontinua)"}
                     </tspan>
                   )}
-                  {carasApoyos.length > 0 && (
+                  {!leida && carasApoyos.length > 0 && (
                     <tspan className="dp-esf-combinaciones" data-nota-apoyos>
                       {" "}
                       · en gris, dentro de los apoyos: se comprueba en la cara
@@ -558,16 +565,10 @@ export function DespiecePortico({ datos, armados, estados, elegida, activo, onVa
               {curvas.map((e, i) => {
                 const v = bandas[i]!.en(cursor);
                 if (!v) return null;
-                const izq = X(cursor) > W - 120;
                 return (
                   <g key={e.id}>
                     <circle cx={X(cursor)} cy={bandas[i]!.Y(v.max)} r={2.6} />
                     <circle cx={X(cursor)} cy={bandas[i]!.Y(v.min)} r={2.6} />
-                    <text x={X(cursor) + (izq ? -6 : 6)} y={yEsfuerzo(i) + 10} textAnchor={izq ? "end" : "start"} className="dp-cursor-valor">
-                      {Math.abs(v.max - v.min) < 0.05 ? valorEsfuerzo(v.max) : `${valorEsfuerzo(v.min)} … ${valorEsfuerzo(v.max)}`}
-                      {resiste(e.id, cursor)}
-                      {apoyoEn(cursor) ? ` · dentro de ${apoyoEn(cursor)!.objeto}: se comprueba en la cara` : ""}
-                    </text>
                   </g>
                 );
               })}

@@ -490,8 +490,6 @@ export interface Pestana {
 const ALTO_DOCK_MIN = 120;
 /** C-20: lo que sube o baja el panel con cada flecha, px. */
 const PASO_DOCK = 20;
-/** Lo que hay que pasar del umbral para que el panel se maximice al soltarlo (que rozarlo no lo haga), px. */
-const MARGEN_MAX = 24;
 
 /**
  * Una altura a medio camino: el 40 % del espacio bajo la barra de herramientas, sin pasar del umbral.
@@ -506,19 +504,19 @@ export function altoMedioDock(altoVentana: number): number {
 export const ALTO_DOCK_MINIMIZADO = ALTO_DOCK_MIN + 40;
 
 /**
- * El umbral: lo más alto del panel sin maximizar, el que deja a las vistas unos 300 px (lo de encima de
- * ellas, las barras, son ~120). Es el mismo cálculo que el de `.dock` en `index.css`.
+ * El tope: lo más alto del panel sin maximizar, el que deja a las vistas unos 180 px (lo de encima de
+ * ellas y la barra de estado son ~120). Es el mismo cálculo que el de `.dock` en `index.css`.
  */
 export function umbralDock(altoVentana: number): number {
-  return Math.max(ALTO_DOCK_MIN, altoVentana - 420);
+  return Math.max(ALTO_DOCK_MIN, altoVentana - 300);
 }
 
 /**
- * El panel inferior. Hasta el umbral (`umbralDock`) encoge las vistas. Al arrastrarlo, sigue al cursor
- * hasta arriba del todo (por encima del umbral, tapando las vistas, con «Suelte para maximizar»); al
- * soltarlo más allá del umbral se queda maximizado (`max`): tapa las vistas y los paneles laterales
- * hasta debajo de la barra de herramientas (`.dock` y `.dock-caja`, en `index.css`). Restaurado,
- * vuelve a la altura de antes, que nunca pasa del umbral.
+ * El panel inferior. Se queda a la altura en que se suelta, hasta el tope (`umbralDock`), y encoge las
+ * vistas. **Sólo se maximiza con su botón** (decisión del usuario, 2026-12-23): antes, soltarlo por
+ * encima del tope o un doble clic en el asa lo ponían entero sin querer. Maximizado (`max`), tapa las
+ * vistas y los paneles laterales hasta debajo de la barra de herramientas (`.dock` y `.dock-caja`, en
+ * `index.css`); restaurado, vuelve a la altura de antes.
  */
 function Dock({ pestanas, p }: { pestanas: Pestana[]; p: Paneles }) {
   const activa = pestanas.find((x) => x.id === p.pestana) ?? pestanas[0]!;
@@ -527,33 +525,21 @@ function Dock({ pestanas, p }: { pestanas: Pestana[]; p: Paneles }) {
   const seccion = useRef<HTMLElement>(null);
   const caja = useRef<HTMLDivElement>(null);
   const idCuerpo = useId();
+  // Cada pestaña guarda su desplazamiento: con uno común, al pasar de una tabla larga a otra pestaña ésta salía cortada por arriba
+  const cuerpo = useRef<HTMLDivElement>(null);
+  const bajadas = useRef(new Map<string, number>());
+  useLayoutEffect(() => {
+    if (cuerpo.current) cuerpo.current.scrollTop = bajadas.current.get(activa.id) ?? 0;
+  }, [activa.id, p.dock]);
   const abierto = p.dock;
   const maximizado = abierto && p.max;
-  /** Lo más alto: todo el espacio bajo la barra de herramientas (el bloque que contiene a las vistas y al panel). */
-  const maximo = () => Math.max(ALTO_DOCK_MIN, seccion.current?.parentElement?.clientHeight || window.innerHeight - 180);
-  const limitar = (a: number) => Math.round(Math.max(ALTO_DOCK_MIN, Math.min(maximo(), a)));
-  const umbral = () => umbralDock(window.innerHeight);
-  /** Pasado el umbral: maximizado (con la altura de antes, sin pasar del umbral, para restaurarlo). */
-  const pasa = (a: number) => a > umbral() + MARGEN_MAX;
-  const restaurado = () => Math.min(p.alto, umbral());
+  const tope = () => umbralDock(window.innerHeight);
+  const limitar = (a: number) => Math.round(Math.max(ALTO_DOCK_MIN, Math.min(tope(), a)));
   /** C-38: al soltar, la altura se guarda una vez (durante el arrastre sólo cambia el estilo). */
   const soltar = () => {
     const a = arrastre.current;
     arrastre.current = null;
-    const sec = seccion.current;
-    if (sec) {
-      delete sec.dataset.arrastre;
-      delete sec.dataset.pasa;
-    }
-    if (!a?.movido) return;
-    const max = pasa(a.ahora);
-    const alto = max ? restaurado() : Math.min(a.ahora, umbral());
-    // (el estilo se dejó con la altura del cursor: si la guardada no cambia, React no lo rehace)
-    if (sec) {
-      sec.style.setProperty("--dock-alto", `${alto}px`);
-      sec.dataset.max = String(max);
-    }
-    p.poner({ alto, max });
+    if (a?.movido) p.poner({ alto: a.ahora, max: false });
   };
   const alternarMax = () => p.poner({ dock: true, max: !maximizado });
   return (
@@ -565,30 +551,26 @@ function Dock({ pestanas, p }: { pestanas: Pestana[]; p: Paneles }) {
             role="separator"
             aria-orientation="horizontal"
             aria-label="Cambiar la altura del panel inferior"
-            title="Altura del panel: arrastre; doble clic, maximizar o restaurar"
+            title="Altura del panel: arrastre"
             // C-20: con el foco, ↑ y ↓ la cambian de 20 en 20 px (Inicio y Fin, al mínimo y al máximo)
             tabIndex={0}
-            aria-valuenow={p.alto}
+            aria-valuenow={Math.min(p.alto, tope())}
             aria-valuemin={ALTO_DOCK_MIN}
-            aria-valuemax={umbral()}
+            aria-valuemax={tope()}
             aria-valuetext={maximizado ? "maximizado" : `${p.alto} px`}
             onKeyDown={(e) => {
-              // ↑ en el umbral, o Fin: maximizado; ↓ maximizado: restaurado, en el umbral
-              const u = umbral();
-              const desde = maximizado ? u + PASO_DOCK : Math.min(p.alto, u);
-              const d = e.key === "ArrowUp" ? PASO_DOCK : e.key === "ArrowDown" ? -PASO_DOCK : null;
-              const alto = d !== null ? Math.max(ALTO_DOCK_MIN, desde + d) : e.key === "Home" ? ALTO_DOCK_MIN : e.key === "End" ? Infinity : null;
+              // (maximizado, ↑ y ↓ parten del tope)
+              const desde = maximizado ? tope() : Math.min(p.alto, tope());
+              const alto = e.key === "ArrowUp" ? desde + PASO_DOCK : e.key === "ArrowDown" ? desde - PASO_DOCK : e.key === "Home" ? ALTO_DOCK_MIN : e.key === "End" ? tope() : null;
               if (alto === null) return;
               e.preventDefault();
-              if (alto > u) {
-                if (!maximizado) p.poner({ alto: restaurado(), max: true });
-              } else if (alto !== p.alto || maximizado) p.poner({ alto: Math.round(alto), max: false });
+              const nuevo = limitar(alto);
+              if (nuevo !== p.alto || maximizado) p.poner({ alto: nuevo, max: false });
             }}
-            onDoubleClick={alternarMax}
             onPointerDown={(e) => {
               (e.target as HTMLElement).setPointerCapture(e.pointerId);
               // (desde lo que mide ahora: maximizado, todo el espacio)
-              const alto = limitar(caja.current?.offsetHeight || p.alto);
+              const alto = Math.round(caja.current?.offsetHeight || p.alto);
               arrastre.current = { base: e.clientY + alto, ahora: alto, movido: false };
             }}
             onPointerMove={(e) => {
@@ -598,14 +580,10 @@ function Dock({ pestanas, p }: { pestanas: Pestana[]; p: Paneles }) {
               if (alto === a.ahora) return;
               a.ahora = alto;
               a.movido = true;
-              // C-38: sin `poner` (localStorage y repintar el espacio) en cada movimiento: sólo el alto de la
-              // sección. Sigue al cursor también más allá del umbral; maximizar es cosa de soltar
+              // C-38: sin `poner` (localStorage y repintar el espacio) en cada movimiento: sólo el alto de la sección
               const sec = seccion.current;
               if (!sec) return;
               sec.dataset.max = "false";
-              sec.dataset.arrastre = "true";
-              if (pasa(alto)) sec.dataset.pasa = "true";
-              else delete sec.dataset.pasa;
               sec.style.setProperty("--dock-alto", `${alto}px`);
             }}
             onPointerUp={soltar}
@@ -616,6 +594,10 @@ function Dock({ pestanas, p }: { pestanas: Pestana[]; p: Paneles }) {
         <Grupo rol="tablist" etiqueta="Pestañas del panel inferior" className="dock-tabs">
           <button type="button" className="ib" style={{ width: 24, height: 24 }} onClick={() => p.poner({ dock: !abierto })} aria-label={abierto ? "Plegar el panel inferior" : "Abrir el panel inferior"} title={abierto ? "Plegar el panel inferior" : "Abrir el panel inferior"}>
             {abierto ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+          </button>
+          {/* (al lado del de plegar, a petición del usuario: al otro lado de la pantalla quedaba lejos) */}
+          <button type="button" className="ib dock-max" style={{ width: 24, height: 24 }} aria-pressed={maximizado} onClick={alternarMax} aria-label={maximizado ? "Restaurar el panel inferior" : "Maximizar el panel inferior"} title={maximizado ? "Restaurar el panel inferior a su altura" : "Maximizar el panel inferior: tapa las vistas"}>
+            {maximizado ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
           </button>
           {pestanas.map((x) => (
             <button
@@ -632,13 +614,9 @@ function Dock({ pestanas, p }: { pestanas: Pestana[]; p: Paneles }) {
               {x.insignia !== undefined && <span className="insignia">{x.insignia}</span>}
             </button>
           ))}
-          <span className="min-w-2 flex-1" />
-          <button type="button" className="ib dock-max" style={{ width: 24, height: 24 }} aria-pressed={maximizado} onClick={alternarMax} aria-label={maximizado ? "Restaurar el panel inferior" : "Maximizar el panel inferior"} title={maximizado ? "Restaurar el panel inferior a su altura" : "Maximizar el panel inferior: tapa las vistas"}>
-            {maximizado ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-          </button>
         </Grupo>
         {abierto && (
-          <div id={idCuerpo} className="dock-cuerpo" role="tabpanel" aria-label={activa.titulo}>
+          <div ref={cuerpo} onScroll={(e) => e.target === e.currentTarget && bajadas.current.set(activa.id, e.currentTarget.scrollTop)} id={idCuerpo} className="dock-cuerpo" role="tabpanel" aria-label={activa.titulo}>
             {activa.contenido}
           </div>
         )}

@@ -690,12 +690,9 @@ function BancoArmado({
       )}
       <div className="banco-dibujo">
         {portico}
-        {(!portico || deAcero) &&
-          (sinLosa ? null : deAcero ? (
-            <div className={deMadera ? "croquis croquis-vacio" : "banco-seccion"} data-croquis-acero>
-              {deMadera ? <CroquisMadera ficha={ficha} /> : prob?.actual ? <DibujoSeccion datos={prob.elegida?.datos ?? prob.actual.datos} /> : <>{ficha.texto}</>}
-            </div>
-          ) : (
+        {/* (la sección de una pieza de acero o de madera, a la derecha, con su nombre) */}
+        {!portico &&
+          (sinLosa || deAcero ? null : (
             // Un clic en una barra, un cerco o su entrada de la leyenda lleva a su campo
             <div className="banco-croquis" data-editable={editable || undefined} onClick={editable ? (x) => llevar(rutasEn(x.currentTarget, x.clientX, x.clientY)) : undefined}>
               <Croquis ficha={ficha} armado={dibujado} activo={activo} grande {...(esfuerzos && tipo === "pilares" ? { esfuerzos } : {})} />
@@ -714,7 +711,7 @@ function BancoArmado({
           <p className="nota">La losa no tiene armado: el punzonamiento depende de su armadura de flexión. Ármela en Losas.</p>
         ) : deAcero ? (
           <>
-            {prob && <ProbarSeccion p={prob} tipo={tipo} />}
+            <ProbarSeccion p={prob} tipo={tipo} nombre={ficha.texto?.split(" · ")[0] ?? ficha.seccion ?? ""} dibujo={deMadera ? <CroquisMadera ficha={ficha} /> : prob?.actual ? <DibujoSeccion datos={prob.elegida?.datos ?? prob.actual.datos} /> : null} />
             {deMadera ? <FormMadera pieza={ficha.pieza} /> : <FormAcero pieza={ficha.pieza} />}
           </>
         ) : (
@@ -1082,8 +1079,8 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
   });
   const panVivo = useRef(pan);
   panVivo.current = pan;
-  // Al entrar, el panel inferior a medio camino si se dejó plegado, minimizado o maximizado: así se ve
-  // que está y que se puede subir o plegar (lo plegado o lo maximizado pasa desapercibido)
+  // Al entrar, el panel inferior abierto y sin maximizar (plegado o maximizado pasa desapercibido), a la
+  // altura en que se dejó; sólo si era casi nada, a medio camino
   useEffect(() => {
     const pv = panVivo.current;
     // (tras «Usar y recalcular» no se ha salido de aquí: el panel sigue como estaba)
@@ -1091,8 +1088,9 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
       window.setTimeout(() => (recalculando.si = false), 0);
       return;
     }
-    if (pv.dock && !pv.max && pv.alto > ALTO_DOCK_MINIMIZADO) return;
-    pv.poner({ dock: true, max: false, alto: altoMedioDock(window.innerHeight) });
+    const bajo = pv.alto <= ALTO_DOCK_MINIMIZADO;
+    if (pv.dock && !pv.max && !bajo) return;
+    pv.poner({ dock: true, max: false, ...(bajo ? { alto: altoMedioDock(window.innerHeight) } : {}) });
   }, []);
   const proceso = useProceso();
   /**
@@ -1698,7 +1696,8 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
         </span>
       }
     >
-      {barraProponer}
+      {/* (si todo lo de la pestaña es de acero o de madera, no hay armado que proponer) */}
+      {!sinArmado && barraProponer}
       {irACimentacion && (
         <p className="nota" data-ir-cimentacion>
           La planta a la vista no es la de la cimentación.{" "}
@@ -1729,7 +1728,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
                   <th>{tipo === "vigas" ? "Viga" : tipo === "losas" ? "Losa" : tipo === "muros" ? "Muro" : tipo === "zapatas" ? "Pieza" : "Pilar"}</th>
                   <th className="txt">{tipo === "losas" || tipo === "zapatas" ? "Tipo" : tipo === "punzonamiento" ? "Planta · losa" : tipo === "vigas" ? "Vano" : tipo === "muros" ? "Plantas" : "Tramo"}</th>
                   {tipo !== "punzonamiento" && <th className="izq">{tipo === "losas" || tipo === "zapatas" ? "Planta" : "Sección"}</th>}
-                  <th className="txt">Armado</th>
+                  <th className="txt">{sinArmado ? "Material" : "Armado"}</th>
                   <th>Aprov.</th>
                   <th className="txt">Manda</th>
                   {conIncendio && <th className="txt">Incendio</th>}
@@ -1867,7 +1866,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
     <Vacio titulo="Nada elegido">Elija un pilar, una viga o una losa en la planta o en el 3D: aquí se dibuja a escala y se cambia su armado.</Vacio>
   ) : !elegida ? (
     <Vacio titulo={`Elija ${uno === "losa" || uno === "zapata" ? `una ${uno}` : `un ${uno === "unión" ? "pilar" : uno}`} en la planta o en la tabla`}>
-      Aquí se dibuja a escala{tipo === "vigas" ? ", con el despiece de su pórtico (la alineación entera de la que forma parte)," : ""} y se cambia su armado.
+      Aquí se dibuja a escala{tipo === "vigas" ? ", con el despiece de su pórtico (la alineación entera de la que forma parte)," : ""} y se {sinArmado ? "prueban otras secciones" : "cambia su armado"}.
     </Vacio>
   ) : !fichaBanco ? (
     <p className="nota">{f.diagnosticos ? f.diagnosticos.map((x) => textoApp(x.mensaje)).join(" ") : "Comprobando…"}</p>
@@ -2078,7 +2077,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
             insignia: modo && d ? (cuentas.noCumplen ? `${cuentas.noCumplen} ✕` : cuentas.sinComprobar ? `${cuentas.sinComprobar} ?` : cuentas.sinArmado ? "…" : "✓") : undefined,
             contenido: tabla,
           },
-          { id: "armado", titulo: elegida?.origen === "acero" || elegida?.origen === "madera" ? (portico ? "Pórtico" : "Sección") : tipo === "vigas" ? "Armado · pórtico" : "Armado", contenido: banco },
+          { id: "armado", titulo: elegida?.origen === "acero" || elegida?.origen === "madera" ? (portico ? "Pórtico" : "Sección") : tipo === "vigas" ? (sinArmado ? "Pórtico" : "Armado · pórtico") : sinArmado ? "Sección" : "Armado", contenido: banco },
           { id: "proceso", titulo: "Proceso", insignia: proceso.enMarcha ? "…" : undefined, contenido: <Proceso cliente={proyecto.cliente} /> },
           {
             id: "avisos",
