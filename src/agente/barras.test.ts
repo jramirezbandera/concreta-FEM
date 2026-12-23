@@ -158,4 +158,21 @@ describe("MD3: una cubierta de barras apoyadas en otras", () => {
     expect(avisa(h).map((a) => a.ids?.[0])).toEqual(["BF"]);
     expect(avisa(porticoArriostrado())).toEqual([]);
   });
+  it("un faldón sin diagonales avisa; con una diagonal, un forjado inclinado o las correas hasta un muro, no", () => {
+    const avisa = (g: ModeloFisico) => sensatezPrevia(g).flatMap((c) => (c.codigo === "sensatez/faldon-sin-arriostrar" ? c.avisos : []));
+    const sin = (...ids: string[]): ModeloFisico => ({ ...f, barras: f.barras!.filter((b) => !ids.some((x) => b.id.startsWith(x))) });
+    expect(avisa(f)).toEqual([]);
+    // Los dos faldones, cada uno con sus pares
+    expect(avisa(sin("AR")).map((a) => a.ids)).toEqual([["PI1", "PI2", "PI3", "PI4"], ["PD1", "PD2", "PD3", "PD4"]]);
+    expect(avisa(sin("ARI")).map((a) => a.ids![0])).toEqual(["PI1"]);
+    expect(avisa(sin("ARI"))[0]!.mensaje).toContain("CO10, CO24, HI");
+    // Sin correas, la hilera también necesita quien la sujete; sin ninguna, no hay nada que avisar
+    expect(avisa(sin("AR", "CO"))).toHaveLength(2);
+    expect(avisa(sin("AR", "CO", "HI"))).toEqual([]);
+    // Un muro en el hastial, al que llegan
+    const muro: ModeloFisico = { ...sin("AR"), muros: [{ id: "MH", puntos: [[0, 9.5], [6, 9.5]], desde: "C", hasta: "N1", espesor: 0.25, material: "HA-25" }] };
+    expect(avisa(muro)).toEqual([]);
+    const tablero: ModeloFisico = { ...sin("AR"), losas: [{ id: "T", planta: "N1", contorno: [[0, 0], [3, 0], [3, 9], [0, 9]], espesor: 0.1, material: "HA-25", plano: [{ x: 0, y: 0 }, { x: 3, y: 0, dz: 2 }] }] };
+    expect(avisa(tablero).map((a) => a.ids![0])).toEqual(["PD1"]);
+  });
 });

@@ -216,12 +216,12 @@ Si se dibuja como barra lo que es una viga, la herramienta lo dice al momento y 
 
 En las referencias de comprobación (`congelado-ae.json`, `congelado-md.json`) sólo se añaden las filas de la flecha.
 
-### 8.6 Decisiones de Claude, por confirmar
+### 8.6 Decisiones de Claude, confirmadas por el usuario el 2026-12-23
 
 - **MD3-a:** la barra que acaba en otra comparte el nudo; para apoyarla sin partir nada está `descansa`.
 - **MD3-b:** lo que descansa gira libre salvo alrededor de su propio eje.
 - **MD3-c:** una barra que llega a media altura de un pilar no lo sujeta frente al pandeo.
-- **MD3-d:** el límite de los 60° para decir en qué plano sujeta una pieza. Es más estricto que «entre nudos» (MD-d) fuera del plano.
+- **MD3-d:** el límite de los 60° para decir en qué plano sujeta una pieza. Es más estricto que «entre nudos» (MD-d) fuera del plano. Sólo vale si el faldón está arriostrado: `sensatez/faldon-sin-arriostrar` avisa del que no tiene ninguna diagonal en su plano, ni un forjado inclinado encima, ni las correas hasta un muro.
 - **MD3-e:** en acero, el par con nudillo va con su longitud entera: el CE no trae la tabla G.1.
 - **MD3-f:** la flecha de las barras, con los límites de las vigas.
 - **MD3-g:** el borde inferior frente al vuelco, con la barra entera si no se escribe otra cosa.

@@ -23,17 +23,19 @@ import { resultanteAnalitica, SOLAPE_MURO_LOSA } from "../compilador/cargas.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import { inclinacionFisico, planoDeLosa, puntosBarraInclinada } from "../compilador/inclinacion.ts";
 import { cuerdaHuella, distanciaAHuella, huellaPilar } from "../compilador/geometria2d.ts";
-import { MARGEN_SNAP } from "../compilador/topologia.ts";
+import { distanciaAPolilinea, MARGEN_SNAP } from "../compilador/topologia.ts";
 import { compilarSeccion, materialElastico } from "../compilador/secciones.ts";
 import { TAMANO_MALLA, type CargaFisica, type CasoFisico, type Losa, type Material, type ModeloFisico, type OpcionesCompilacion, type PanoUnidireccional, type Seccion, type Vec2 } from "../compilador/fisico.ts";
 import { ppLosa as ppLosaFisica, ppPano } from "../compilador/pesoForjado.ts";
 import { puntosBarra } from "../compilador/barras.ts";
+import { cruceEjes, ejeBarraC } from "../compilador/nudosBarras.ts";
 import { areaConSigno, momentosInterseccion, puntoEnRegion, recorteRegionConvexo, type Region } from "../compilador/poligonos.ts";
 import { TIRA_MAXIMA } from "../compilador/anchosVigas.ts";
 import { ejeSeccion } from "../compilador/puntoFijo.ts";
 import { volumenReticular } from "../compilador/reticular.ts";
 import type { TipoAccion } from "../combinaciones/generador.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
+import type { Vec3 } from "../motor/modelo.ts";
 import { cargasPorPlanta, type Resumen } from "./consultas.ts";
 import { modeloEscrito } from "./modeloEscrito.ts";
 import { seccionDeMadera } from "../editor/madera.ts";
@@ -1076,6 +1078,72 @@ function barrasComoVigas(f: ModeloFisico): Registro[] {
   return [reg];
 }
 
+/** Lo que separa del plano de un faldón a sus piezas: una correa por encima del par, una diagonal por debajo (m). */
+const GRUESO_FALDON = 0.3;
+
+/**
+ * MD3-d (`docs/fem3d/madera.md` §8.6): los pares se comprueban sujetos de lado por las correas y la hilera, y
+ * eso sólo es verdad si el faldón está arriostrado. Avisa del faldón (pares en un mismo plano inclinado, con
+ * barras que les llegan de lado) sin ninguna diagonal en su plano, sin un forjado inclinado encima y sin que sus
+ * correas acaben en un muro. Con todo articulado suele ser ya un mecanismo; con uniones rígidas, no se notaba.
+ */
+function faldonesSinArriostrar(f: ModeloFisico): Registro[] {
+  const inc = inclinacionFisico(f);
+  const ejes = (f.barras ?? []).flatMap((b) => ((AB) => (AB && Math.hypot(AB[1][0] - AB[0][0], AB[1][1] - AB[0][1], AB[1][2] - AB[0][2]) > 0 ? [{ b, e: ejeBarraC(AB[0], AB[1]) }] : []))(puntosBarraInclinada(f.plantas, b, inc)));
+  const punto = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+  /** Un par: entre 5° y 75° con la horizontal. */
+  const inclinada = (u: readonly number[]) => Math.abs(u[2]!) > 0.087 && Math.abs(u[2]!) < 0.966;
+  const eps = 0.05;
+  interface Faldon {
+    n: Vec3;
+    d: number;
+    pares: Set<string>;
+    correas: Set<string>;
+  }
+  const faldones: Faldon[] = [];
+  for (const p of ejes) {
+    // Una diagonal o un par sólo a tracción no necesita que nadie lo sujete
+    if (p.b.soloTraccion || !inclinada(p.e.u)) continue;
+    const l = Math.hypot(p.e.u[0], p.e.u[1]);
+    /** La horizontal perpendicular al par: por donde lo sujeta una correa. */
+    const h = [-p.e.u[1] / l, p.e.u[0] / l, 0];
+    const correas = ejes.filter((c) => {
+      if (c === p || c.b.soloTraccion || Math.abs(punto(c.e.u, h)) < Math.cos(Math.PI / 12)) return false;
+      const x = cruceEjes(p.e, c.e);
+      return !!x && x.d <= eps && x.sp >= -eps && x.sp <= p.e.L + eps && x.sq >= -eps && x.sq <= c.e.L + eps && (c.b.descansa || p.b.descansa || Math.min(x.sp, p.e.L - x.sp, x.sq, c.e.L - x.sq) <= eps);
+    });
+    if (!correas.length) continue;
+    const n: Vec3 = [p.e.u[1] * h[2]! - p.e.u[2] * h[1]!, p.e.u[2] * h[0]! - p.e.u[0] * h[2]!, p.e.u[0] * h[1]! - p.e.u[1] * h[0]!];
+    const d = punto(n, p.e.A);
+    let x = faldones.find((y) => Math.abs(punto(y.n, n)) > Math.cos(Math.PI / 36) && Math.abs(punto(y.n, p.e.A) - y.d) <= GRUESO_FALDON && Math.abs(punto(y.n, p.e.B) - y.d) <= GRUESO_FALDON);
+    if (!x) faldones.push((x = { n, d, pares: new Set(), correas: new Set() }));
+    x.pares.add(p.b.id);
+    for (const c of correas) x.correas.add(c.b.id);
+  }
+  const reg = new Registro("sensatez/faldon-sin-arriostrar", "Faldones de barras, arriostrados", "unos pares con correas o hilera, sin ninguna diagonal en su plano, ni un forjado inclinado encima, ni las correas hasta un muro");
+  if (!faldones.length) return [];
+  reg.aplica();
+  const ejeDe = new Map(ejes.map((x) => [x.b.id, x.e]));
+  for (const x of faldones) {
+    const enPlano = (e: { A: Vec3; B: Vec3 }) => Math.abs(punto(x.n, e.A) - x.d) <= GRUESO_FALDON && Math.abs(punto(x.n, e.B) - x.d) <= GRUESO_FALDON;
+    const pares = [...x.pares].map((id) => ejeDe.get(id)!);
+    // Oblicua a los pares: a más de 10° de ellos y de las correas, y tocando alguno
+    const diagonal = ejes.some(({ b, e }) => {
+      const c = Math.abs(punto(e.u, pares[0]!.u));
+      return !x.correas.has(b.id) && enPlano(e) && c < Math.cos(Math.PI / 18) && c > Math.sin(Math.PI / 18);
+    });
+    const muro = [...x.correas].some((id) => ((e) => [e.A, e.B].some((P) => (f.muros ?? []).some((m) => distanciaAPolilinea([P[0], P[1]], m.puntos) <= m.espesor / 2 + eps)))(ejeDe.get(id)!));
+    const forjado = [...(f.losas ?? []), ...(f.panos ?? [])].some((y) => y.plano && pares.some((e) => puntoEnRegion([(e.A[0] + e.B[0]) / 2, (e.A[1] + e.B[1]) / 2], { contorno: y.contorno, huecos: y.huecos ?? [] })));
+    if (diagonal || muro || forjado) continue;
+    const lista = (s: ReadonlySet<string>) => ((ids) => `${ids.slice(0, 6).join(", ")}${ids.length > 6 ? ` y ${ids.length - 6} más` : ""}`)([...s].sort());
+    reg.aviso(
+      `El faldón de ${lista(x.pares)} no tiene ninguna diagonal en su plano. Esos pares se comprueban a pandeo contando con que ${lista(x.correas)} los sujetan de lado, y eso sólo vale si el faldón está arriostrado. Ponga las diagonales o, si lo arriostra un tablero, compruébelo aparte; si no lo arriostra nada, escriba en los pares el β que les corresponda.`,
+      [...x.pares].sort(),
+    );
+  }
+  return [reg];
+}
+
 // ─── Objetos lejos del resto ────────────────────────────────────────────────────────────────────
 
 /**
@@ -1222,7 +1290,7 @@ export function sensatezPrevia(f: ModeloFisico, opciones?: OpcionesCompilacion):
   const e = modeloEscrito(f);
   const P = new Plantas(e);
   const eps = opciones?.epsSnap ?? 0.05;
-  return [...datos(e), ...lejanos(e), ...alineados(e), ...cargas(e), ...pilares(e, P, eps), ...bordes(e, P, eps), ...barrasComoVigas(e), ...unionesMadera(e)].map((r) => r.c);
+  return [...datos(e), ...lejanos(e), ...alineados(e), ...cargas(e), ...pilares(e, P, eps), ...bordes(e, P, eps), ...barrasComoVigas(e), ...faldonesSinArriostrar(e), ...unionesMadera(e)].map((r) => r.c);
 }
 
 export interface SensatezModelo {
@@ -1243,7 +1311,7 @@ export function sensatezModelo(f: ModeloFisico, opciones: OpcionesCompilacion | 
   // forjado); el peso propio, en el que se calcula (el que compila)
   const e = modeloEscrito(f);
   const Pe = e === f ? P : new Plantas(e);
-  const regs = [...datos(e), ...lejanos(e), ...alineados(e), ...cargas(e), ...cargasPorM2(e, Pe, res), ...pilares(e, Pe, eps), ...bordes(e, Pe, eps), ...barrasComoVigas(e), ...unionesMadera(e), pp.registro];
+  const regs = [...datos(e), ...lejanos(e), ...alineados(e), ...cargas(e), ...cargasPorM2(e, Pe, res), ...pilares(e, Pe, eps), ...bordes(e, Pe, eps), ...barrasComoVigas(e), ...faldonesSinArriostrar(e), ...unionesMadera(e), pp.registro];
   // El mismo orden que en el informe: datos, objetos lejos, casi alineados, cargas, cargas por planta, pilares, bordes y peso propio
   return { comprobaciones: regs.map((r) => r.c), pesoPropio: pp.desglose };
 }
