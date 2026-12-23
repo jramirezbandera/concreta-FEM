@@ -11,6 +11,12 @@ import { compilar } from "../compilador/compilar.ts";
 import { Consultas } from "../compilador/consultas.ts";
 import { calcular } from "../motor/calcular.ts";
 import { iniciarNucleo } from "../nucleo/index.ts";
+import { TABLA_3_8 } from "../normas/cteNieve.ts";
+import { comprobarBarras } from "../comprobaciones/barras.ts";
+import { contextosDe } from "../comprobaciones/madera/comprobar.ts";
+import { comprobarPilares } from "../comprobaciones/pilares.ts";
+import { comprobarVigas } from "../comprobaciones/vigas.ts";
+import { comprobarViguetas } from "../comprobaciones/viguetas.ts";
 import { leerProyecto } from "./proyecto.ts";
 
 const RAIZ = join(import.meta.dirname, "..", "..");
@@ -60,4 +66,42 @@ describe("los ejemplos de la app, al día", () => {
       expect(s.valido).toBe(true);
       if (s.valido) for (const d of s.valor.direcciones) expect(d.basal).toBeGreaterThan(0);
     }, 120_000);
+
+  it("madera: toda la estructura cumple, llega a R 30 (las diagonales, con su placa) y lleva la nieve y el viento de Burgos", () => {
+    const l = leer("madera");
+    expect(l.diagnosticos.filter((d) => d.severidad !== "info")).toEqual([]);
+    if (!l.valido) return;
+    const { modelo: f, obra, armado, opciones } = l.proyecto;
+    expect(f.materiales.filter((m) => m.tipo === "madera").map((m) => m.id)).toEqual(["GL24h", "C24"]);
+    const nieve = (f.cargas ?? []).filter((c) => c.caso === "S");
+    expect(nieve.map((c) => ("q" in c ? c.q : null))).toEqual(nieve.map(() => [0, 0, -TABLA_3_8["09"]!.sk]));
+    const c = compilar(f, opciones);
+    expect(c.diagnosticos.filter((d) => d.severidad !== "info")).toEqual([]);
+    if (!c.valido) return;
+    const r = calcular(c.modelo);
+    if (!r.valido) throw new Error(r.diagnosticos.map((d) => d.mensaje).join(" "));
+    const q = new Consultas(f, c, r.casos, opciones ?? {}, r.modal);
+    for (const x of ["W+X+e", "W-Y-e", "IMP-X(G)"]) expect(q.fisico.casos.map((y) => y.id), x).toContain(x);
+    // Las diagonales de la cubierta: sin ellas, el desplome era de 1/68
+    const combs = q.combinaciones();
+    if (!combs.valido) throw new Error("sin combinaciones");
+    const els = combs.valor.filter((y) => y.situacion === "ELS-C");
+    expect(els.length).toBeGreaterThan(0);
+    for (const comb of els) {
+      const d = q.desplomes("CUB", comb.factores);
+      if (!d.valido) throw new Error("sin desplomes");
+      expect(d.valor.maximo?.relativo ?? 0, comb.id).toBeLessThan(1 / 500);
+    }
+    const op = contextosDe(obra, armado);
+    const p = comprobarPilares(q, undefined, undefined, op);
+    const v = comprobarVigas(q, undefined, undefined, op);
+    const b = comprobarBarras(q, op);
+    const g = comprobarViguetas(q, op);
+    for (const x of [p, v, b, g]) if (!x.valido) throw new Error("no comprueba");
+    if (!p.valido || !v.valido || !b.valido || !g.valido) return;
+    const piezas = [...p.valor.pilares.flatMap((x) => x.tramos), ...v.valor.vigas.flatMap((x) => x.vanos), ...b.valor.barras, ...g.valor.panos];
+    expect(piezas).toHaveLength(24 + 26 + 20 + 4);
+    expect(piezas.filter((x) => !x.cumple || x.pendientes.length)).toEqual([]);
+    expect(piezas.filter((x) => x.incendio?.estado !== "cumple" && x.incendio?.estado !== "protegida")).toEqual([]);
+  }, 120_000);
 });

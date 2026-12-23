@@ -21,6 +21,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { ejemploMadera } from "./ejemplo-madera.ts";
 import { aplicar } from "../src/editor/operaciones.ts";
 import { CATALOGO_ACERO, esSerieI } from "../src/secciones/catalogoAcero.ts";
 import { serializar } from "../src/editor/serializar.ts";
@@ -280,3 +281,6 @@ for (const [k, e] of Object.entries(EJEMPLOS)) {
   writeFileSync(join(salida, `${k}.json`), serializar(p));
   console.log(`ejemplos/app/${k}.json, de ${e.de}`);
 }
+// El de madera no sale de otro proyecto
+writeFileSync(join(salida, "madera.json"), serializar(ejemploMadera(ARMADO_OBRA, TERRENO)));
+console.log("ejemplos/app/madera.json, de scripts/ejemplo-madera.ts");

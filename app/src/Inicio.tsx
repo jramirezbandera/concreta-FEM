@@ -34,10 +34,11 @@ export const EJEMPLOS: Record<string, { titulo: string; detalle: string; etiquet
   nucleo: { titulo: "Retícula con núcleo de muros", detalle: "12 pilares, vigas y losa maciza alrededor de un núcleo. Viento y sismo de Murcia.", cargar: () => import("../../ejemplos/app/nucleo.json?raw").then((m) => m.default) },
   // Sin el nombre del programa del caso de validación: los textos de la app no nombran software comercial
   "1022": { titulo: "Estructura de acero de 7 plantas", detalle: "Dos pórticos de acero con vigas entre ellos y diagonales, sin losas. Viento y sismo de Almería.", cargar: () => import("../../ejemplos/app/1022.json?raw").then((m) => m.default) },
+  madera: { titulo: "Casa de madera de dos plantas", detalle: "Pilares, vigas y viguetas de madera, cubierta a dos aguas y diagonales en fachadas y cubierta, con su resistencia al fuego. Viento y nieve de Burgos.", cargar: () => import("../../ejemplos/app/madera.json?raw").then((m) => m.default) },
   edificio: { titulo: "Edificio de 7 plantas", detalle: "80 pilares por planta, vigas y losas macizas. Viento y sismo de Sevilla. Tarda más en calcular.", etiqueta: "Grande", cargar: () => import("../../ejemplos/app/edificio.json?raw").then((m) => m.default) },
 };
 /** El orden de la lista: `Object.entries` pondría «1022» delante (las claves numéricas van primero). */
-const ORDEN_EJEMPLOS = ["ejemplo", "vivienda", "muestrario", "viviendas", "nucleo", "1022", "edificio"] as const;
+const ORDEN_EJEMPLOS = ["ejemplo", "vivienda", "muestrario", "viviendas", "nucleo", "1022", "madera", "edificio"] as const;
 
 /** La extensión de Claude Desktop (`scripts/paquete-mcpb.ts`), publicada junto a la app en GitHub Pages. */
 export const URL_EXTENSION = "https://jramirezbandera.github.io/concreta-FEM/concreta-fem.mcpb";
