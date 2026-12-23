@@ -19,6 +19,8 @@ export interface EstadoPaneles {
 }
 
 export const ALTO_DOCK = 280;
+/** El alto de partida: en una pantalla baja (768 px) el dibujo quedaba por debajo de un tercio (B-17). */
+const altoInicial = (): number => Math.round(Math.max(180, Math.min(ALTO_DOCK, (typeof window === "undefined" ? 1080 : window.innerHeight) * 0.28)));
 const CLAVE = "fem-paneles";
 
 type Mapa = Record<string, Partial<EstadoPaneles>>;
@@ -80,7 +82,7 @@ export function usePaneles(clave: string, defecto: Partial<EstadoPaneles>): Pane
     props: r?.props ?? defecto.props ?? true,
     dock: r?.dock ?? defecto.dock ?? false,
     pestana: r?.pestana ?? defecto.pestana ?? null,
-    alto: r?.alto ?? defecto.alto ?? ALTO_DOCK,
+    alto: r?.alto ?? defecto.alto ?? altoInicial(),
     max: r?.max ?? defecto.max ?? false,
   };
   a.vivos.set(clave, e);

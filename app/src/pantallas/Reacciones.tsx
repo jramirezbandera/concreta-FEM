@@ -15,7 +15,7 @@
  * consulta; bajo el cursor, los de la flecha.
  */
 import { TablaEnColumnas } from "../componentes/TablaEnColumnas.tsx";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { Vec2 } from "../../../src/agente/render/escena.ts";
 import type { Eleccion } from "../../../src/visor/escena.ts";
 import type { Reacciones3D, ReaccionObjeto } from "../../../src/visor/reacciones3d.ts";
@@ -32,6 +32,7 @@ import { fmt, plural, textoApp } from "../fmt.ts";
 import { sinObsoleto, usePedido } from "../sesion/usePedido.ts";
 import { BarraVistas } from "../vistas/BarraVistas.tsx";
 import { useVistas } from "../vistas/estado.ts";
+import { usePlantaConDatos } from "../vistas/plantaConDatos.ts";
 import { useSonda } from "../vistas/sonda.ts";
 import { conMalla, Fuente2D, Fuente3DModelo, planoAlzado, useSondaObjetivo, ZonaVistas, type SondaObjetivo } from "../vistas/Zona.tsx";
 import { useEleccion } from "./useEleccion.ts";
@@ -219,6 +220,14 @@ export function ModoReacciones() {
   const d = proyecto.desactualizado ? null : r.datos;
   const pc = usePedido(proyecto.cliente, proyecto.desactualizado ? null : { tipo: "reacciones-casos" });
   const porCaso = proyecto.desactualizado ? null : pc.datos;
+  // Al entrar, una planta con apoyos: la que más tiene
+  usePlantaConDatos(
+    useMemo(() => {
+      const n = new Map<string, number>();
+      for (const o of d?.objetos ?? []) n.set(o.planta, (n.get(o.planta) ?? 0) + 1);
+      return [...n].sort((a, b) => b[1] - a[1]).map(([x]) => x);
+    }, [d]),
+  );
   const elegido = d?.objetos.find((o) => o.id === seleccion) ?? null;
   const elegidoCasos = porCaso?.objetos.find((o) => o.id === seleccion) ?? null;
   const ids = d ? new Set(d.objetos.map((o) => o.id)) : null;

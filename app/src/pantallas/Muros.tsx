@@ -18,7 +18,7 @@ import { DECIMALES_CAMPO, UNIDADES_CAMPO, type Envolvente } from "../../../src/a
 import type { MagnitudVistaMuro } from "../../../src/visor/muros.ts";
 import { CAMPOS_MURO, CORTO_CAMPO_MURO, esCampoMuro, QUE_CAMPO_MURO } from "../../../src/visor/murosCampos.ts";
 import type { MurosFranjas3D } from "../../../src/visor/murosFranjas.ts";
-import { Chip, Desplegable, Disposicion, Segmentado, Separador } from "../armazon/Disposicion.tsx";
+import { Campo, Chip, Desplegable, Disposicion, Segmentado, Separador } from "../armazon/Disposicion.tsx";
 import { Situacion } from "../armazon/Situacion.tsx";
 import { usePaneles } from "../armazon/paneles.ts";
 import { IcMuro } from "../armazon/iconos.tsx";
@@ -470,6 +470,11 @@ export function ModoMuros() {
     if (!vistas.vistas.slice(0, n).some((v) => v.tipo === "planta")) vistas.irATipo("planta");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sólo al entrar
   }, []);
+  // B-15: con un solo muro no hay nada que elegir
+  useEffect(() => {
+    if (muros.length === 1 && !seleccion) setSeleccion(muros[0]!.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sólo al entrar
+  }, []);
   const plantas = plantaMuros.datos?.plantas;
   useEffect(() => {
     if (plantas?.length && planta && !plantas.includes(planta)) setPlanta(plantas[plantas.length - 1]!);
@@ -514,7 +519,9 @@ export function ModoMuros() {
       <Separador />
       <ComboCombinaciones estado={e} valor={eleccion} onCambio={setEleccion} proposito="esfuerzos" />
       {campo && varias && <Segmentado etiqueta="Envolvente" opciones={ENVOLVENTES(campo)} valor={envolvente} onCambio={setEnvolvente} />}
-      <Desplegable etiqueta="Magnitud de los muros" valor={magnitud} onCambio={setMagnitud} opciones={MAGNITUDES} />
+      <Campo etiqueta="Magnitud">
+        <Desplegable etiqueta="Magnitud de los muros" valor={magnitud} onCambio={setMagnitud} opciones={MAGNITUDES} />
+      </Campo>
       <Separador />
       <BarraVistas />
     </>

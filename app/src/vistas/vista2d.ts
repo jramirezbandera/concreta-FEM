@@ -27,6 +27,9 @@ import { rotulosLineas } from "../../../src/agente/render/isovalores.ts";
 import { RADIO_CLIC, type Eleccion, type EscenaPreparada, type Glifo } from "../../../src/visor/escena.ts";
 
 /** VC5: lo que el cursor tiene que estar quieto para buscar lo que hay debajo (ms), como en el 3D. */
+/** Lo que se deja a cada lado del dibujo para las burbujas de los ejes, px. */
+const SITIO_BURBUJAS = 14;
+
 const PAUSA_SONDA = 90;
 import { engancharEscena, medir, type ModoMedir } from "../../../src/visor/medir.ts";
 import type { TipoEnganche } from "../../../src/editor/dibujo/enganches.ts";
@@ -37,7 +40,7 @@ import { Capas2D, MATERIALES, relleno, sinEsfera, trazo } from "./capas.ts";
 import { CAJA_VACIA, ENCUADRE_MINIMO, iconoEjes, MATERIAL_LINEAS, Rejilla2D } from "./fondo.ts";
 import type { GeometriaPlantilla } from "../plantilla/plantillas.ts";
 import { fuente, textoConHalo, Vista, type Colores, type Entorno, type Rect } from "./motor.ts";
-import { colocarRotulos, ralearBurbujas } from "./rotulos.ts";
+import { colocarRotulos, pegarBurbujas, ralearBurbujas } from "./rotulos.ts";
 import { pintarUnion, sitiosUniones, unionEn, type Uniones } from "./uniones.ts";
 
 export interface Marca {
@@ -379,8 +382,10 @@ export class Vista2D extends Vista {
     // En una vista baja o estrecha (el panel de abajo abierto a 1366 × 768), los márgenes para lo que
     // flota no se comen más del 30 % del lado: mejor algo bajo un chip que un dibujo diminuto (con la
     // cabecera en varias líneas, el 45 % del alto: taparía medio muro)
-    const m0 = this.margenes;
-    const fy = Math.min(1, ((m0.arriba > 60 ? 0.45 : 0.3) * this.rect.h) / Math.max(1, m0.arriba + m0.abajo));
+    // Con ejes, sitio además para sus burbujas, que van pegadas al borde (`pegarBurbujas`)
+    const b = !caja && e.glifos.some((g) => g.estilo === "eje-burbuja") ? SITIO_BURBUJAS : 0;
+    const m0 = { izq: this.margenes.izq + b, der: this.margenes.der + b, arriba: this.margenes.arriba + b, abajo: this.margenes.abajo + b };
+    const fy = Math.min(1, ((this.margenes.arriba > 60 ? 0.45 : 0.3) * this.rect.h) / Math.max(1, m0.arriba + m0.abajo));
     const fx = Math.min(1, (0.3 * this.rect.w) / Math.max(1, m0.izq + m0.der));
     const m = { izq: m0.izq * fx, der: m0.der * fx, arriba: m0.arriba * fy, abajo: m0.abajo * fy };
     const w = Math.max(20, this.rect.w - m.izq - m.der);
@@ -631,8 +636,9 @@ export class Vista2D extends Vista {
     const px = (q: Vec2) => this.aPx(q);
     this.textosPlantilla(ctx);
     if (this.fondo.rejilla) this.dibujarOrigen(ctx);
-    const burbujas = ralearBurbujas(e.glifos, e.textos, px, this.elegidos);
-    for (const g of e.glifos) if (!burbujas.ocultos.has(g)) this.glifo(ctx, g, tema, col.fondo);
+    const pegadas = pegarBurbujas(e.glifos, e.textos, px, this.rect.w, this.rect.h, this.margenes);
+    const burbujas = ralearBurbujas(pegadas.glifos, pegadas.textos, px, this.elegidos);
+    for (const g of pegadas.glifos) if (!burbujas.ocultos.has(g)) this.glifo(ctx, g, tema, col.fondo);
     const acento = col.acento;
     if (this.resaltado) {
       ctx.strokeStyle = acento;

@@ -40,6 +40,7 @@ import { useVistas, vistasDe, type EstadoVista } from "../vistas/estado.ts";
 import type { Marca } from "../vistas/vista2d.ts";
 import { queCombinaciones, useSonda } from "../vistas/sonda.ts";
 import { Fuente2D, Fuente3DModelo, FuenteEscena, planoAlzado, ZonaVistas, type SondaObjetivo } from "../vistas/Zona.tsx";
+import { usePlantaConDatos } from "../vistas/plantaConDatos.ts";
 
 type Punto = { p: Vec2; v: ValorPunto | null; planta: string; clave: string };
 
@@ -268,6 +269,7 @@ export function ModoLosas() {
   // El punto es de la planta activa (un clic en una vista la activa)
   const puntoValido = punto && punto.clave === clave && punto.planta === planta ? punto : null;
   /** La planta no tiene losas: ni mapa ni punto que leer (las flechas de los paños, sí). */
+  usePlantaConDatos(x?.plantasConLosas);
   const sinLosas = !!x && !!planta && !x.plantasConLosas.includes(planta);
   const claveDe = (pl: string) => JSON.stringify([pl, campo, eleccion, envolvente, proyecto.version]);
 

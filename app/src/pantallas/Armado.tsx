@@ -38,6 +38,7 @@ import { useVistas, vistasDe } from "../vistas/estado.ts";
 import { useSonda } from "../vistas/sonda.ts";
 import type { Marca } from "../vistas/vista2d.ts";
 import { conMalla, encuadrarCajaActiva, Fuente2D, Fuente3DModelo, ZonaVistas } from "../vistas/Zona.tsx";
+import { usePlantaConDatos } from "../vistas/plantaConDatos.ts";
 import { useEleccion } from "./useEleccion.ts";
 
 const ARMADURAS: { id: Armadura; nombre: string }[] = LISTA_ARMADURAS.map((id) => ({ id, nombre: NOMBRE_CORTO[id] }));
@@ -631,6 +632,7 @@ export function ModoArmado() {
   const detalle = rf.datos && rf.datos.franja.id === elegida ? rf.datos : null;
   const varias = (d?.combinaciones.nombres.length ?? 1) > 1;
   const conFranjas = d?.plantas ?? [];
+  usePlantaConDatos(d?.plantas);
   const inferior = armadura.endsWith("inf");
   const losasPlanta = (proyecto.edicion?.proyecto.modelo.losas ?? []).filter((l) => l.planta === planta).map((l) => l.id);
   const base = resumenBase(armado, losasPlanta, armadura);

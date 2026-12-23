@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Texto, Vec2 } from "../../../src/agente/render/escena.ts";
 import type { Glifo } from "../../../src/visor/escena.ts";
-import { colocarRotulos, ralearBurbujas } from "../vistas/rotulos.ts";
+import { colocarRotulos, pegarBurbujas, ralearBurbujas } from "../vistas/rotulos.ts";
 
 /** Diez ejes verticales cada 6 m con una burbuja en cada extremo (y = 0 e y = −40), a `s` px/m. */
 function fila(s: number) {
@@ -38,6 +38,30 @@ function fila(s: number) {
 }
 
 const medir = (t: string, tam: number) => 0.6 * tam * t.length;
+
+describe("pegarBurbujas", () => {
+  it("lo que cabe no cambia; lo que cae fuera va al borde de lo visible, sobre su eje y con su rótulo", () => {
+    const { glifos, textos, px } = fila(10); // de y = 100 a y = 500 px
+    const igual = pegarBurbujas(glifos, textos, px, 800, 600);
+    expect(igual.glifos).toBe(glifos);
+    expect(igual.textos).toBe(textos);
+    // Una vista de 800 × 400 con 120 px de botones arriba: las dos burbujas de cada eje se mueven
+    const r = pegarBurbujas(glifos, textos, px, 800, 400, { arriba: 120, abajo: 0 });
+    r.glifos.forEach((g, i) => {
+      const [x, y] = px(g.p as Vec2);
+      expect(x).toBeCloseTo(px(glifos[i]!.p as Vec2)[0], 9);
+      expect(y).toBeCloseTo(i % 2 ? 400 - 17 : 120, 9);
+      expect(r.textos[i]!.p).toEqual(g.p);
+    });
+  });
+
+  it("un eje fuera de la vista se queda como está", () => {
+    const { glifos, textos, px } = fila(10);
+    const r = pegarBurbujas(glifos, textos, px, 300, 600);
+    // El 1 al 4 (x de 100 a 280) se ven enteros; los demás, fuera
+    expect(r.glifos).toBe(glifos);
+  });
+});
 
 describe("ralearBurbujas", () => {
   it("con sitio, no oculta ninguna", () => {

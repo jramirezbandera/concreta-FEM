@@ -8,6 +8,7 @@
  * - Por prioridad (lo elegido primero, después la de A4), cada texto en su posición o en la primera
  *   alternativa que no se solapa con otro ya puesto; los que no caben se omiten y se cuentan. Al
  *   acercarse se separan, así que caben más.
+ * - Las burbujas de los ejes se quedan pegadas al borde de lo visible (`pegarBurbujas`).
  * - Con poco zoom, las burbujas de los ejes se ralean para no tocarse (`ralearBurbujas`), y las que
  *   quedan son obstáculos para las cotas y los demás rótulos.
  * - Los solapes se buscan en una rejilla de celdas de CELDA px, para no comparar cada caja con
@@ -41,6 +42,76 @@ type Caja = [number, number, number, number];
 
 /** Separación mínima entre dos burbujas de eje, px. */
 const HUECO_BURBUJAS = 3;
+
+/** Aire entre una burbuja pegada y el borde, px. */
+const AIRE_BORDE = 6;
+
+/**
+ * Las burbujas de los ejes, pegadas al borde de lo que se ve (B-16 de `interfaz-v5.md`): la que cae
+ * fuera de la vista, o bajo lo que flota en sus márgenes, pasa al punto en que su eje entra en ella,
+ * como en un plano de CAD al acercarse. El eje que no se ve, o del que apenas asoma un trozo, se queda
+ * como está. Lo que ya cabía no cambia (son los mismos objetos).
+ */
+export function pegarBurbujas(
+  glifos: readonly Glifo[],
+  textos: readonly Texto[],
+  px: (q: Vec2) => [number, number],
+  ancho: number,
+  alto: number,
+  margenes: { arriba: number; abajo: number } = { arriba: 0, abajo: 0 },
+): { glifos: readonly Glifo[]; textos: readonly Texto[] } {
+  type Burbuja = Extract<Glifo, { tipo: "marca" }>;
+  const porEje = new Map<string, Burbuja[]>();
+  for (const g of glifos) {
+    if (g.tipo !== "marca" || g.estilo !== "eje-burbuja" || g.objeto === undefined) continue;
+    const l = porEje.get(g.objeto);
+    if (l) l.push(g);
+    else porEje.set(g.objeto, [g]);
+  }
+  const nuevos = new Map<Burbuja, Vec2>();
+  for (const bs of porEje.values()) {
+    // Un eje puede venir dos veces (el fondo y su capa): cuentan sus dos extremos
+    const a = bs[0]!;
+    const b = bs.find((x) => x.p[0] !== a.p[0] || x.p[1] !== a.p[1]);
+    if (!b || bs.some((x) => ![a, b].some((y) => y.p[0] === x.p[0] && y.p[1] === x.p[1]))) continue;
+    const [pa, pb] = [px(a.p), px(b.p)];
+    const r = a.radio + AIRE_BORDE;
+    // El tramo del eje dentro de lo visible, en fracciones de a hacia b (Liang–Barsky)
+    let [t0, t1] = [0, 1];
+    const [dx, dy] = [pb[0] - pa[0], pb[1] - pa[1]];
+    for (const [p, q] of [
+      [-dx, pa[0] - r],
+      [dx, ancho - r - pa[0]],
+      [-dy, pa[1] - Math.max(r, margenes.arriba)],
+      [dy, alto - Math.max(r, margenes.abajo) - pa[1]],
+    ] as const) {
+      if (Math.abs(p) < 1e-9) {
+        if (q < 0) t1 = -1;
+      } else if (p < 0) t0 = Math.max(t0, q / p);
+      else t1 = Math.min(t1, q / p);
+    }
+    if ((t1 - t0) * Math.hypot(dx, dy) < 6 * a.radio) continue;
+    const en = (t: number): Vec2 => [a.p[0] + t * (b.p[0] - a.p[0]), a.p[1] + t * (b.p[1] - a.p[1])];
+    for (const x of bs) {
+      const deA = x.p[0] === a.p[0] && x.p[1] === a.p[1];
+      if (deA && t0 > 0) nuevos.set(x, en(t0));
+      else if (!deA && t1 < 1 && x.p[0] === b.p[0] && x.p[1] === b.p[1]) nuevos.set(x, en(t1));
+    }
+  }
+  if (!nuevos.size) return { glifos, textos };
+  const movidos = [...nuevos];
+  return {
+    glifos: glifos.map((g) => {
+      const p = nuevos.get(g as Burbuja);
+      return p ? { ...(g as Burbuja), p } : g;
+    }),
+    textos: textos.map((t) => {
+      if (t.clase !== "eje") return t;
+      const m = movidos.find(([g]) => g.objeto === t.objeto && g.p[0] === t.p[0] && g.p[1] === t.p[1]);
+      return m ? { ...t, p: m[1] } : t;
+    }),
+  };
+}
 
 /**
  * Las burbujas de los ejes que caben sin tocarse, como en CAD al alejarse. Se decide por eje (sus
