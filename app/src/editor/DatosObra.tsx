@@ -298,7 +298,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
           </Etiqueta>
           <input id="o-nombre" className="sel texto w-full" value={nombre} placeholder="Nombre de la obra" onChange={(x) => setNombre(x.target.value)} />
           <Etiqueta htmlFor="o-desc">Descripción</Etiqueta>
-          <textarea id="o-desc" className="sel texto w-full" rows={2} value={descripcion} placeholder="Descripción" onChange={(x) => setDescripcion(x.target.value)} />
+          <textarea id="o-desc" className="sel texto w-full" rows={3} value={descripcion} placeholder="Descripción" onChange={(x) => setDescripcion(x.target.value)} />
           <Etiqueta htmlFor="o-uso" ayuda={AYUDA.uso}>
             Uso del edificio
           </Etiqueta>
@@ -422,43 +422,35 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
       </Parte>
 
       <Parte id="acciones" titulo="Acciones, plantas y casos" texto="Un resumen de lo que hay, con el acceso a su ficha.">
-        <div className="acc-form">
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={conViento}
-              onChange={(x) => {
-                if (x.target.checked && !a.viento) irA({ coleccion: "acciones", pestana: "viento", activar: true });
-                else setConViento(x.target.checked);
-              }}
-            />
-            Con viento
-          </label>
-          <Resumen texto={conViento ? resumenViento : "sin viento del programa"} onClick={() => irA({ coleccion: "acciones", pestana: "viento" })} />
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={conSismo}
-              onChange={(x) => {
-                if (x.target.checked && !a.sismo) irA({ coleccion: "acciones", pestana: "sismo", activar: true });
-                else setConSismo(x.target.checked);
-              }}
-            />
-            Con sismo
-          </label>
-          <Resumen texto={conSismo ? resumenSismo : "sin sismo del programa"} onClick={() => irA({ coleccion: "acciones", pestana: "sismo" })} />
-          <span className="pl-6">Nieve</span>
-          <Resumen texto={resumenNieve} onClick={() => irA({ coleccion: "acciones", pestana: "nieve" })} />
-          {!inicio && (
-            <>
-              <span className="pl-6">Plantas</span>
-              <Resumen texto={resumenPlantas} accion="Plantas…" onClick={() => irA({ coleccion: "plantas" })} />
-            </>
-          )}
-          <span className="pl-6">Casos</span>
-          <Resumen texto={resumenCasos} accion="Casos…" onClick={() => irA({ coleccion: "casos" })} />
-          <span className="pl-6">Normas</span>
-          <span className="text-text-secondary">{NORMAS}</span>
+        <div className="resumenes">
+          <Resumen
+            nombre="Con viento"
+            marca={{
+              puesta: conViento,
+              onCambio: (si) => {
+                if (si && !a.viento) irA({ coleccion: "acciones", pestana: "viento", activar: true });
+                else setConViento(si);
+              },
+            }}
+            texto={conViento ? resumenViento : "sin viento del programa"}
+            onClick={() => irA({ coleccion: "acciones", pestana: "viento" })}
+          />
+          <Resumen
+            nombre="Con sismo"
+            marca={{
+              puesta: conSismo,
+              onCambio: (si) => {
+                if (si && !a.sismo) irA({ coleccion: "acciones", pestana: "sismo", activar: true });
+                else setConSismo(si);
+              },
+            }}
+            texto={conSismo ? resumenSismo : "sin sismo del programa"}
+            onClick={() => irA({ coleccion: "acciones", pestana: "sismo" })}
+          />
+          <Resumen nombre="Nieve" texto={resumenNieve} onClick={() => irA({ coleccion: "acciones", pestana: "nieve" })} />
+          {!inicio && <Resumen nombre="Plantas" texto={resumenPlantas} accion="Plantas…" onClick={() => irA({ coleccion: "plantas" })} />}
+          <Resumen nombre="Casos" texto={resumenCasos} accion="Casos…" onClick={() => irA({ coleccion: "casos" })} />
+          <Resumen nombre="Normas" texto={NORMAS} />
         </div>
       </Parte>
       </PaginaConIndice>
@@ -466,13 +458,24 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
   );
 }
 
-function Resumen({ texto, accion = "Configurar…", onClick }: { texto: string; accion?: string; onClick: () => void }) {
+/** Una fila del resumen: si se usa, qué hay puesto y el botón de su ficha, cada cosa en su columna. */
+function Resumen({ nombre, marca, texto, accion = "Configurar…", onClick }: { nombre: string; marca?: { puesta: boolean; onCambio: (si: boolean) => void }; texto: string; accion?: string; onClick?: () => void }) {
   return (
-    <span className="flex flex-wrap items-center gap-x-3">
-      <span className="text-text-secondary">{texto}</span>
-      <button type="button" className="enlace" onClick={onClick}>
-        {accion}
-      </button>
-    </span>
+    <div className="resumen-fila">
+      {marca ? (
+        <label>
+          <input type="checkbox" checked={marca.puesta} onChange={(x) => marca.onCambio(x.target.checked)} />
+          {nombre}
+        </label>
+      ) : (
+        <span className="resumen-nombre">{nombre}</span>
+      )}
+      <span className="resumen-texto">{texto}</span>
+      {onClick && (
+        <button type="button" className="enlace" onClick={onClick}>
+          {accion}
+        </button>
+      )}
+    </div>
   );
 }

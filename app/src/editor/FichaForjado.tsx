@@ -13,6 +13,7 @@
  * Lo que escriben va por `escribir`, como un campo más (un paso de deshacer).
  */
 import { Mas } from "../componentes/Mas.tsx";
+import { Plegado } from "../componentes/Plegado.tsx";
 import { abacosLosa, ladosAbacos, pilaresEnLosa } from "../../../src/compilador/abacos.ts";
 import { fijarAbacosPilares, toleranciaAbacos } from "../../../src/editor/abacos.ts";
 import { desnivelEnrasado, forjadosParaEnrasar, type Enrase } from "../../../src/editor/desnivel.ts";
@@ -468,8 +469,7 @@ export function ArmadoBaseForjado({ losa, fila }: { losa: string; fila: Fila }) 
   );
   const resto = actual.refuerzos + actual.cercos;
   return (
-    <>
-      <h3 className="campo-grupo">Armado base</h3>
+    <Plegado titulo="Armado base" valor={actual.fija ? "el suyo" : actual.base ? "propuesto" : "lo propone el programa"} abierto={!!error}>
       <div className="nota" data-testid="armado-base-forjado">
         <p>
           {actual.fija
@@ -506,6 +506,6 @@ export function ArmadoBaseForjado({ losa, fila }: { losa: string; fila: Fila }) 
         </div>
         {error && <p className="msj fail">{error}</p>}
       </div>
-    </>
+    </Plegado>
   );
 }

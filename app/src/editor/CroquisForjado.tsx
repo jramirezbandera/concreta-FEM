@@ -216,22 +216,40 @@ function Cota({ campo, titulo, valor, a, b, linea, vertical, lado, rotulo, prop 
 
 const WS = 262;
 
-export function SeccionForjado({ c, activo, onCampo }: Props) {
+/** `breve`: el pie, en una línea (en la plantilla, los campos van justo debajo). */
+export function SeccionForjado({ c, activo, onCampo, breve }: Props & { breve?: boolean }) {
   const prop = { activo, onCampo };
   const [svg, letra] = useLetra(WS);
   if (c.tipo === "maciza" || c.tipo === "cimentacion") {
     const h = c.canto ?? TIPICO.canto;
-    const ancho = 1.2;
-    const k = Math.min((WS - 50) / ancho, 60 / h);
+    // A todo el ancho: una losa gruesa se ve menos larga, no más estrecha
+    const k = Math.min((WS - 50) / 1.2, 60 / h);
+    const ancho = (WS - 50) / k;
     const [x0, y0] = [30, 16];
+    const terreno = c.tipo === "cimentacion";
+    const alto = h * k + (terreno ? 58 : 32);
     return (
       <figure className="croquis">
-        <svg ref={svg} style={letra} viewBox={`0 0 ${WS} ${h * k + 32}`} width={WS} height={h * k + 32} role="img" aria-label="Sección de la losa maciza">
+        <svg ref={svg} style={letra} viewBox={`0 0 ${WS} ${alto}`} width={WS} height={alto} role="img" aria-label={terreno ? "Sección de la losa de cimentación" : "Sección de la losa maciza"}>
+          {terreno && (
+            <g className="cq-terreno" {...parte("balasto", prop)}>
+              {Array.from({ length: 9 }, (_, i) => {
+                const x = x0 + ((i + 0.5) * ancho * k) / 9;
+                const y = y0 + h * k;
+                return <path key={i} d={`M${x} ${y}v3l3.5 2l-7 3l7 3l-7 3l3.5 2v3`} />;
+              })}
+              <line x1={x0} y1={y0 + h * k + 19} x2={x0 + ancho * k} y2={y0 + h * k + 19} />
+              <text x={x0 + (ancho * k) / 2} y={y0 + h * k + 34} textAnchor="middle">
+                {c.balasto ? `balasto ${fmt(c.balasto / 1000, 1)} MN/m³` : "balasto ?"}
+              </text>
+              <rect x={x0} y={y0 + h * k} width={ancho * k} height={36} className="cq-clic" />
+            </g>
+          )}
           <rect x={x0} y={y0} width={ancho * k} height={h * k} className="cq-hormigon" data-activo={activo === "espesor" || activo === "material" || undefined} />
           <path d={`M${x0 - 4} ${y0 - 4}l8 ${h * k + 8}M${x0 + ancho * k - 4} ${y0 - 4}l8 ${h * k + 8}`} className="cq-corte" />
           <Cota campo="espesor" titulo="canto" valor={c.canto} a={y0} b={y0 + h * k} linea={x0 - 12} vertical lado={-1} prop={prop} />
         </svg>
-        <figcaption>Losa maciza{c.canto ? ` de ${cm(c.canto)} cm` : ""}: lámina de canto constante.</figcaption>
+        {!breve && <figcaption>{terreno ? `Losa${c.canto ? ` de ${cm(c.canto)} cm` : ""} sobre el terreno, con un muelle en cada nudo.` : `Losa maciza${c.canto ? ` de ${cm(c.canto)} cm` : ""}: lámina de canto constante.`}</figcaption>}
       </figure>
     );
   }
@@ -274,6 +292,9 @@ export function SeccionForjado({ c, activo, onCampo }: Props) {
         </svg>
         <figcaption>
           {c.canto && c.capa ? `Reticular ${cm(c.canto - c.capa)}+${cm(c.capa)}` : "Reticular"}
+          {breve ? (c.volumen !== undefined ? ` · ${fmt(c.volumen, 3)} m³/m² de hormigón` : "") : null}
+          {!breve && (
+            <>
           {c.intereje && c.nervio ? ` · nervios de ${cm(c.nervio)} cada ${cm(c.intereje)} cm` : ""} · casetón {c.caseton}
           {c.volumen !== undefined && (
             <>
@@ -281,11 +302,13 @@ export function SeccionForjado({ c, activo, onCampo }: Props) {
               Hormigón en lo aligerado: {fmt(c.volumen, 3)} m³/m² (espesor medio {cm(c.volumen)} cm).
             </>
           )}
+            </>
+          )}
         </figcaption>
       </figure>
     );
   }
-  return <SeccionUnidireccional c={c} prop={prop} />;
+  return <SeccionUnidireccional c={c} prop={prop} breve={breve} />;
 }
 
 /** La forma de una vigueta en m, con el ala arriba; null si no tiene una que dibujar. */
@@ -301,7 +324,7 @@ function formaVigueta(v: Seccion): { b: number; h: number; d: (X: (x: number) =>
   return null;
 }
 
-function SeccionUnidireccional({ c, prop }: { c: CroquisForjado; prop: Pick<Props, "activo" | "onCampo"> }) {
+function SeccionUnidireccional({ c, prop, breve }: { c: CroquisForjado; prop: Pick<Props, "activo" | "onCampo">; breve?: boolean }) {
   const [svg, letra] = useLetra(WS);
   const v = c.vigueta;
   const forma = v ? formaVigueta(v) : null;
@@ -312,10 +335,17 @@ function SeccionUnidireccional({ c, prop }: { c: CroquisForjado; prop: Pick<Prop
   const X = (x: number) => x0 + x * k;
   const Y = (y: number) => y0 + y * k;
   const ejes = [s / 2, (3 * s) / 2];
-  const altoSvg = Y(h) + 26;
+  const altoSvg = Y(h) + 12;
   return (
     <figure className="croquis">
       <svg ref={svg} style={letra} viewBox={`0 0 ${WS} ${altoSvg}`} width={WS} height={altoSvg} role="img" aria-label="Sección del unidireccional">
+        {v?.forma === "T" &&
+          v.bw < s &&
+          [
+            [0, s / 2 - v.bw / 2],
+            [s / 2 + v.bw / 2, (3 * s) / 2 - v.bw / 2],
+            [(3 * s) / 2 + v.bw / 2, 2 * s],
+          ].map(([a, b], i) => <rect key={`b${i}`} x={X(a!)} y={Y(v.hf)} width={(b! - a!) * k} height={(h - v.hf) * k} className="cq-caseton" data-perdido {...parte("bovedilla", prop)} />)}
         {ejes.map((e) =>
           forma ? (
             <path key={e} d={forma.d(X, Y, e)} className="cq-hormigon" {...parte("seccion", prop)} data-activo={prop.activo === "seccion" || undefined} />
@@ -327,9 +357,10 @@ function SeccionUnidireccional({ c, prop }: { c: CroquisForjado; prop: Pick<Prop
           <line key={`e${e}`} x1={X(e)} y1={Y(0) - 16} x2={X(e)} y2={Y(h) + 4} className="cq-eje" />
         ))}
         <Cota campo="intereje" titulo="intereje" valor={c.intereje} a={X(ejes[0]!)} b={X(ejes[1]!)} linea={Y(0) - 10} lado={-1} prop={prop} />
+        {forma && <Cota campo="seccion" titulo="canto" valor={h} a={Y(0)} b={Y(h)} linea={X(0) - 10} vertical lado={-1} prop={prop} />}
       </svg>
-      <figcaption>
-        {v ? `Vigueta ${v.id}: ${describirSeccion(v)}.` : "Falta la vigueta: elija su sección."} {v?.forma === "T" ? "El peso sale de ella y de la bovedilla (en «Material y peso»), o del pp escrito." : "El peso es el pp (con las bovedillas)."}
+      <figcaption hidden={breve && !!v}>
+        {v ? `Vigueta ${v.id}: ${describirSeccion(v)}.` : "Falta la vigueta: elija su sección."} {v?.forma === "T" ? "El peso sale de ella y de la bovedilla (en «Peso propio»), o del pp escrito." : "El peso es el pp (con las bovedillas)."}
       </figcaption>
     </figure>
   );

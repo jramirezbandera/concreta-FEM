@@ -69,7 +69,7 @@ describe("Propiedades de un forjado", () => {
 
   it("por grupos, con lo obligatorio marcado y el pp que toma una maciza", () => {
     const { container } = montar("L1");
-    expect([...container.querySelectorAll(".campo-grupo")].map((h) => h.textContent)).toEqual(["Geometría en planta", "Coordenadas", "Sección", "Cota", "Material y peso", "Armado base"]);
+    expect([...container.querySelectorAll(".campo-grupo")].map((h) => h.textContent)).toEqual(["Sección", "Geometría en planta", "Peso propio", "Cota", "Coordenadas", "Armado base"]);
     expect(nombre(screen.getByLabelText("canto"))).toBe("canto*");
     expect(nombre(screen.getByLabelText("Peso propio"))).toBe("Peso propio");
     expect((screen.getByLabelText("Peso propio") as HTMLInputElement).placeholder).toBe("6,25 = γ·canto");

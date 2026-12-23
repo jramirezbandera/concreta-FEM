@@ -1,11 +1,11 @@
 Criterio 5 · edificio objetivo (7 plantas, 80 pilares)
   pilares en la tabla de la planta activa: 80
 BIEN  escribir una celda: el dibujo de la versión nueva sale en 0.33 s (≤ 1,5 s)
-  escribir una celda: los diagnósticos, tras compilar, en 2.88 s (información)
+  escribir una celda: los diagnósticos, tras compilar, en 2.90 s (información)
 BIEN  escribir una celda: tareas largas > 50 ms en el hilo principal: 0 (máx. 0 ms)
 BIEN  pegar 80 filas: «Pegadas 80 filas.»
 BIEN  pegar 80 filas: el dibujo sale en 0.28 s (≤ 1,5 s)
-  pegar 80 filas: los diagnósticos, tras compilar, en 2.97 s (información)
+  pegar 80 filas: los diagnósticos, tras compilar, en 2.89 s (información)
 BIEN  pegar 80 filas: tareas largas > 50 ms: 0 (máx. 0 ms)
 BIEN  guardar: 28 ms (≤ 0,5 s)
 BIEN  guardar: tareas largas > 50 ms: 0 (máx. 0 ms)

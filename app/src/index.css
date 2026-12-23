@@ -365,6 +365,8 @@ html[data-theme="dark"] .seg > button[data-on="true"] { background: var(--color-
 .sel.denso { height: 24px; padding: 0 6px; font-size: 12px; }
 /* Un texto corriente (el nombre y la descripción de la obra), en la letra de la interfaz, no en la de los números */
 .sel.texto { font-family: var(--font-sans); }
+/* Un texto de varias líneas crece con lo escrito (los 28 px de un campo lo dejaban en una línea cortada) */
+textarea.sel { height: auto; min-height: 64px; max-height: 200px; padding: 6px 8px; line-height: 1.5; resize: vertical; field-sizing: content; }
 input.sel:hover, textarea.sel:hover, .campo input:hover:not(:read-only), .campo select:hover, .gp-campo input:hover, .gp-campo select:hover { border-color: var(--color-border-strong); }
 input.sel:focus, textarea.sel:focus, .campo input:focus:not(:read-only), .campo select:focus-visible, .gp-campo input:focus, .gp-campo select:focus-visible { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-ring); }
 .sel[data-error="true"], .campo input[data-error="true"], .campo select[data-error="true"], .gp-campo input[data-error="true"] { border-color: var(--color-state-fail); box-shadow: 0 0 0 3px var(--color-tint-fail); }
@@ -636,7 +638,7 @@ input.sel.en-sitio:not(:focus) { text-overflow: ellipsis; }
 .dialogo-fondo {
   --dlg-arriba: clamp(16px, 9vh, 96px);
   position: fixed; inset: 0; z-index: 50; display: grid; justify-items: center; align-items: start; padding-top: var(--dlg-arriba);
-  background: var(--color-velo); backdrop-filter: blur(1px);
+  background: var(--color-velo);
   animation: fondo-entra .14s ease-out;
 }
 .dialogo-fondo:has(> .dialogo-figura, > .dialogo-armado, > .dialogo-capas) { align-items: center; padding-top: 0; }
@@ -878,7 +880,7 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
   position: absolute; left: 50%; bottom: 52px; z-index: 16; transform: translateX(-50%);
   display: flex; flex-direction: column; align-items: center; gap: 6px; width: max-content; max-width: calc(100% - 24px); pointer-events: none;
 }
-.chip.aviso-herr { max-width: 100%; white-space: normal; height: auto; min-height: 28px; padding: 4px 12px; text-align: center; pointer-events: none; }
+.chip.aviso-herr { flex-wrap: wrap; justify-content: center; max-width: 100%; white-space: normal; height: auto; min-height: 28px; padding: 4px 12px; text-align: center; pointer-events: none; }
 /* V2c: lo que se teclea, como la línea de órdenes de los CAD: una fila discreta, no una caja junto
    al cursor que tape lo que se dibuja */
 .campo-teclado {
@@ -1359,6 +1361,8 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .form-datos > .campo-grupo:first-child, .form-datos > .nota:first-child + .campo-grupo { margin-top: 6px; }
 /* El grupo plegado (opciones avanzadas): el título es el botón, con un triángulo que gira */
 .campo-plegado > summary { color: var(--color-text-secondary); }
+/* Con lo que vale el grupo, a la derecha (en lugar de la línea) */
+.campo-grupo[data-valor]::after { content: attr(data-valor); flex: 1; height: auto; min-width: 0; background: none; font-size: 11px; font-weight: 400; color: var(--color-text-tertiary); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .campo-plegado > summary::before { margin-right: -2px; }
 /* R-34: el equilibrio, una línea plegable */
 .equilibrio > summary.sec { justify-content: flex-start; }
@@ -1747,8 +1751,9 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .cq-cota[data-activo] .cq-guia { stroke: var(--color-accent); }
 
 /* Un botón que parece un enlace (ver los demás diagnósticos de un grupo) */
-.enlace { padding: 0; border: 0; background: none; font-family: var(--font-sans); color: var(--color-accent-text); cursor: pointer; }
-.enlace:hover { text-decoration: underline; }
+/* El subrayado va siempre, sin color, a un píxel y separado: al pasar el ratón sólo se tiñe y la línea no cambia */
+.enlace { padding: 0; border: 0; background: none; font-family: var(--font-sans); color: var(--color-accent-text); cursor: pointer; text-decoration: underline 1px transparent; text-underline-offset: 3px; }
+.enlace:hover { text-decoration-color: currentColor; }
 
 /* UI-30: cambios sin aplicar en un gestor (al cerrar, en el pie; al ir a otra fila, en la ficha) */
 /* UI-30: «¿Cerrar sin aplicar?», centrada sobre su diálogo con un velo que lo tapa */

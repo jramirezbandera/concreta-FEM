@@ -15,13 +15,12 @@ import type { ModeloFisico } from "../../../src/compilador/fisico.ts";
 import type { ObraProyecto } from "../../../src/agente/obra.ts";
 import type { Seis, Vec3 } from "../../../src/motor/modelo.ts";
 import { operacionProponerEjes, plantasPilar, type Alinear, type NombreHerramienta, type Plantillas } from "../../../src/editor/dibujo/herramientas.ts";
-import { ANCHO_ZUNCHO, COARTADOS, HUECO_MURO, pesoPlantillaForjado, plantillaLosaCimentacion, type PlantillaForjado } from "../../../src/editor/dibujo/piezas.ts";
-import { BOVEDILLA_POR_DEFECTO, BOVEDILLAS, CASETON_POR_DEFECTO, CASETONES, type Bovedilla, type Caseton } from "../../../src/compilador/pesoForjado.ts";
+import { ANCHO_ZUNCHO, COARTADOS, HUECO_MURO, plantillaLosaCimentacion, type PlantillaForjado } from "../../../src/editor/dibujo/piezas.ts";
 import type { PlantillaCargas } from "../../../src/editor/dibujo/cargas.ts";
 import { casoCargasMuertas } from "../../../src/editor/casos.ts";
 import { nieveObra } from "../../../src/compilador/nieve.ts";
 import type { Operacion } from "../../../src/editor/operaciones.ts";
-import { leerBalasto, TEXTO_BOVEDILLA, TEXTO_CASETON, TIPOS_FORJADO, type NombreTabla, type TipoForjado } from "../../../src/editor/tablas.ts";
+import { leerBalasto, type NombreTabla } from "../../../src/editor/tablas.ts";
 import { LONGITUD_MAXIMA } from "../../../src/editor/celdas.ts";
 import { esEditar, type NombreEditar, type PlantillaEditar } from "../../../src/editor/dibujo/editar.ts";
 import { esPlantillaDxf, type NombrePlantillaDxf } from "../../../src/editor/dibujo/herramientaPlantilla.ts";
@@ -39,6 +38,7 @@ import { FIJO, SelectorPuntoFijo } from "../editor/PuntoFijo.tsx";
 import { ControlCoartados } from "../editor/Vinculos.tsx";
 import type { ControladorDibujo, Instantanea } from "./controlador.ts";
 import { Grupo } from "../componentes/Grupo.tsx";
+import { PlantillaForjadoPanel } from "./PlantillaForjado.tsx";
 import { Vacio } from "../componentes/Vacio.tsx";
 
 /** V2c-3: los iconos de editar, de lucide. */
@@ -355,8 +355,8 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
       )}
       {h === "ejes" && <PanelReticula modelo={m} editar={editar} />}
 
-      {h === "forjado" && <PlantillaForjadoPanel modelo={m} t={t.forjado ?? {}} poner={(c, limpiar) => setPlantillas({ ...t, forjado: limpiar ? c : { ...t.forjado, ...c } })} editar={editar} />}
-      {h === "losaCimentacion" && <PlantillaForjadoPanel modelo={m} t={plantillaLosaCimentacion(t.losaCimentacion)} poner={(c) => setPlantillas({ ...t, losaCimentacion: { ...t.losaCimentacion, ...c } })} editar={editar} />}
+      {h === "forjado" && <PlantillaForjadoPanel modelo={m} planta={planta} t={t.forjado ?? {}} poner={(c, limpiar) => setPlantillas({ ...t, forjado: limpiar ? c : { ...t.forjado, ...c } })} editar={editar} />}
+      {h === "losaCimentacion" && <PlantillaForjadoPanel modelo={m} planta={planta} t={plantillaLosaCimentacion(t.losaCimentacion)} poner={(c) => setPlantillas({ ...t, losaCimentacion: { ...t.losaCimentacion, ...c } })} editar={editar} />}
 
       {h === "hueco" && (
         <>
@@ -605,9 +605,6 @@ function PlantillaEditarPanel({ h, foto, ctrl, modelo: m, planta, t, poner }: { 
 }
 
 /** Un número de la plantilla; vacío es «el de por defecto» (y 0 también, salvo con `cero`); `falta`, en rojo mientras esté vacío. */
-/** Lo más que puede medir cada longitud de la plantilla de Forjado, m (las de la tabla). */
-const MAXIMO_FORJADO: Partial<Record<"espesor" | "desnivel" | "pendiente" | "pp" | "direccion" | "intereje" | "nervio" | "capa", number>> = { pendiente: 100, espesor: LONGITUD_MAXIMA.espesor, intereje: LONGITUD_MAXIMA.intereje, nervio: LONGITUD_MAXIMA.nervio, capa: LONGITUD_MAXIMA.nervio };
-
 /**
  * Un número de la plantilla. En m admite la unidad escrita («25 cm», «250 mm»), y con `max` rechaza
  * lo que no puede ser con su causa probable (`auditoria-ui.md`, UI-4: un «25» de canto eran 25 m).
@@ -679,7 +676,7 @@ export function NumeroCampo({ etiqueta, unidad, valor, onCambio, ayuda, falta, c
  * secciones en el proyecto, sólo crearla. Crear una sección es un paso de deshacer; la plantilla no
  * es del modelo, así que elegirla no lo es.
  */
-function CampoSeccion({ modelo: m, valor, tipo, editar, onCambio, etiqueta = "sección" }: { modelo: ModeloFisico; valor: string | undefined; tipo: "P" | "V" | "B" | "vigueta"; editar: Props["editar"]; onCambio: (s: string) => void; etiqueta?: string }) {
+export function CampoSeccion({ modelo: m, valor, tipo, editar, onCambio, etiqueta = "sección" }: { modelo: ModeloFisico; valor: string | undefined; tipo: "P" | "V" | "B" | "vigueta"; editar: Props["editar"]; onCambio: (s: string) => void; etiqueta?: string }) {
   const ninguna = !m.secciones.length;
   // Una barra (BN): lo habitual es un perfil de acero, como en la tabla Barras
   const uso: UsoSeccion | null = tipo === "P" ? "pilar" : tipo === "V" ? "viga" : tipo === "B" ? null : "vigueta";
@@ -750,7 +747,7 @@ export function Segmentado<T extends string>({ etiqueta, valor, opciones, onCamb
 }
 
 /** El material de la plantilla, con «Nuevo material…» y «Editar…» (GE). */
-function CampoMaterial({ modelo: m, valor, para, editar, onCambio }: { modelo: ModeloFisico; valor: string | undefined; para: string; editar: Props["editar"]; onCambio: (s: string) => void }) {
+export function CampoMaterial({ modelo: m, valor, para, editar, onCambio }: { modelo: ModeloFisico; valor: string | undefined; para: string; editar: Props["editar"]; onCambio: (s: string) => void }) {
   const abrir = (eleccion: string) =>
     abrirGestor({
       coleccion: "materiales",
@@ -878,7 +875,7 @@ export function CampoCarga({
   );
 }
 
-/** «Con zunchos» y su ancho (Forjado y Hueco; `piezas.ts`). */
+/** «Con zunchos» y su ancho (Hueco; en Forjado, `PlantillaForjado.tsx`). */
 function CampoZunchos({ t, poner, ayuda }: { t: { zunchos?: boolean; anchoZuncho?: number }; poner: (c: { zunchos?: boolean; anchoZuncho?: number }) => void; ayuda: string }) {
   const con = t.zunchos !== false;
   return (
@@ -892,10 +889,8 @@ function CampoZunchos({ t, poner, ayuda }: { t: { zunchos?: boolean; anchoZuncho
   );
 }
 
-const TIPO_FORJADO: Record<TipoForjado, string> = { maciza: "Maciza", reticular: "Reticular", unidireccional: "Unidirecc.", cimentacion: "Cimentación" };
-
 /** Un balasto de la plantilla (LC2), en kN/m³: admite «50 MN/m³» o «5 kg/cm³», y sin unidad avisa de lo que no es un terreno (`leerBalasto`). */
-function CampoBalasto({ etiqueta, valor, onCambio, ayuda, falta, vacio }: { etiqueta: string; valor: number | undefined; onCambio: (v: number | undefined) => void; ayuda: string; falta?: boolean; vacio: string }) {
+export function CampoBalasto({ etiqueta, valor, onCambio, ayuda, falta, vacio }: { etiqueta: string; valor: number | undefined; onCambio: (v: number | undefined) => void; ayuda: string; falta?: boolean; vacio: string }) {
   const [texto, setTexto] = useState<string | null>(null);
   const mostrado = texto ?? (valor === undefined ? "" : String(valor).replace(".", ","));
   const t = mostrado.trim();
@@ -920,118 +915,6 @@ function CampoBalasto({ etiqueta, valor, onCambio, ayuda, falta, vacio }: { etiq
       </span>
       {error && <p className="error">{error}</p>}
     </label>
-  );
-}
-
-/** La plantilla de Forjado: el modo (recuadro o polígono), el tipo y lo de cada tipo, como las columnas de la tabla. */
-function PlantillaForjadoPanel({ modelo: m, t, poner, editar }: { modelo: ModeloFisico; t: PlantillaForjado; poner: (c: PlantillaForjado, limpiar?: boolean) => void; editar: Props["editar"] }) {
-  const tipo = t.tipo ?? "maciza";
-  // El pp vacío sale solo; si no puede salir (casetón de otro material, vigueta que no es una T), falta
-  const peso = pesoPlantillaForjado(m, t);
-  const faltaPp = t.pp === undefined && (tipo === "reticular" ? t.caseton === "perdido" : tipo === "unidireccional" && !!m.secciones.find((x) => x.id === t.seccion) && !peso);
-  const vacioPp = peso ? `${String(Math.round(peso.pp * 100) / 100).replace(".", ",")} (sale solo)` : "sale solo";
-  const num = (k: "espesor" | "desnivel" | "pendiente" | "pp" | "direccion" | "intereje" | "nervio" | "capa", etiqueta: string, unidad: string, ayuda?: string) => <NumeroCampo key={`${tipo}-${k}`} etiqueta={etiqueta} unidad={unidad} valor={t[k]} onCambio={(v) => poner({ [k]: v })} ayuda={ayuda} cero={k === "pp"} vacio={k === "pp" ? vacioPp : "0"} falta={k === "pp" && faltaPp} max={MAXIMO_FORJADO[k]} />;
-  return (
-    <Seccion titulo="Plantilla" valor={tipo === "cimentacion" ? "para las siguientes" : "para los siguientes"}>
-      <div className="py-1">
-        <Segmentado
-          etiqueta="cómo"
-          valor={t.modo ?? "recuadro"}
-          opciones={[
-            ["recuadro", "Recuadro"],
-            ["poligono", "Polígono"],
-          ]}
-          onCambio={(modo) => poner({ modo })}
-          ayuda={(t.modo ?? "recuadro") === "recuadro" ? "El contorno va por los ejes de lo que lo cierra, desde el vértice más cercano al clic." : "Clic a clic; Intro, doble clic o un clic en el primero lo cierra."}
-        />
-        {/* La de cimentación tiene su herramienta, junto a las zapatas */}
-        {tipo !== "cimentacion" && <Segmentado etiqueta="tipo" valor={tipo} opciones={TIPOS_FORJADO.filter((x) => x !== "cimentacion").map((x) => [x, TIPO_FORJADO[x]] as const)} onCambio={(x) => poner({ modo: t.modo, tipo: x, zunchos: t.zunchos, anchoZuncho: t.anchoZuncho, abacos: t.abacos, desnivel: t.desnivel, pendiente: t.pendiente }, true)} />}
-        {num("desnivel", "desnivel", "m", t.pendiente ? "Inclinado: el del alero, respecto a la cota de la planta (vacío, el alero en la cota)." : "De la cara superior respecto a la cota de la planta: negativo, más bajo (una terraza, −0,10). Vacío, en la cota. Para dejarlo a ras de otro forjado, «Enrasar con…» en sus propiedades.")}
-        {tipo !== "cimentacion" && num("pendiente", "pendiente", "%", "Una cubierta inclinada: tras el contorno, un clic en su lado bajo (el alero) y el forjado sube desde él, en perpendicular, con esta pendiente (35 % sube 0,35 m por metro; 100 % son 45°, lo más). Vacío, horizontal. Cada faldón es un forjado. Lo que queda se cambia en sus propiedades, «Plano inclinado».")}
-        {tipo === "cimentacion" && (
-          <>
-            {num("espesor", "canto", "m")}
-            <CampoMaterial modelo={m} valor={t.material} para="la plantilla de Losa de cimentación" editar={editar} onCambio={(material) => poner({ material })} />
-            <CampoBalasto etiqueta="balasto" valor={t.balasto} onCambio={(balasto) => poner({ balasto })} falta={!t.balasto} vacio="obligatorio" ayuda="El módulo de balasto vertical k del terreno, ya corregido por el tamaño y la forma de la losa (del estudio geotécnico). Admite «50 MN/m³» o «5 kg/cm³». Un muelle por nudo, con k por su área; la losa se malla a l/4 como mucho, con l = (D/k)^¼. Los pilares y muros que arrancan en ella, sin base escrita, se apoyan en ella." />
-            <CampoBalasto etiqueta="kh" valor={t.kh} onCambio={(kh) => poner({ kh })} vacio="coartado" ayuda="Lo horizontal. Vacío (por defecto): ux y uy coartados en todos los nudos de la losa. Un número: el balasto horizontal kh (rozamiento, empuje pasivo), con muelles en ux y uy; no con el sismo del programa." />
-            <NumeroCampo etiqueta="σ admisible" unidad="kN/m²" valor={t.tensionAdmisible} onCambio={(tensionAdmisible) => poner({ tensionAdmisible })} vacio="sin aviso" ayuda="La tensión admisible del terreno (opcional): sólo para avisar si la σ máxima de la ELS característica la pasa." />
-          </>
-        )}
-        {(tipo === "maciza" || tipo === "reticular") && (
-          <>
-            {num("espesor", "canto", "m")}
-            <CampoMaterial modelo={m} valor={t.material} para="la plantilla de Forjado" editar={editar} onCambio={(material) => poner({ material })} />
-            <CampoZunchos t={t} poner={poner} ayuda="Un zuncho del canto del forjado en cada lado que no va sobre una viga, un muro, un apoyo lineal u otro forjado: su eje, por el de los pilares del lado (o enrasado por fuera). El forjado no se recorta: lo que cae en el ancho del zuncho y entre su cara y el borde va a la viga. Cerrado por vigas, no pone ninguno." />
-          </>
-        )}
-        {tipo === "reticular" && (
-          <>
-            {num("intereje", "intereje", "m", "Entre ejes de nervios.")}
-            {num("nervio", "nervio", "m", "Ancho del nervio (bw).")}
-            {num("capa", "capa", "m", "Capa de compresión (hf).")}
-            <label className="campo">
-              <span>
-                <Ayuda texto="De qué es el casetón: con él sale el peso propio (hormigón de nervios y capa más el casetón en el hueco). «Perdido de otro material» pide escribir el pp.">
-                  <span className="campo-nombre">casetón</span>
-                </Ayuda>
-              </span>
-              <select className="sel" value={t.caseton ?? CASETON_POR_DEFECTO} aria-label="Casetón" onChange={(x) => poner({ caseton: x.target.value as Caseton })}>
-                {CASETONES.map((c) => (
-                  <option key={c} value={c}>
-                    {TEXTO_CASETON[c]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="chk">
-              <input type="checkbox" checked={t.abacos !== false} onChange={(x) => poner({ abacos: x.target.checked })} />
-              <Ayuda texto="Un ábaco macizo en cada pilar que llega al forjado: desde el eje del pilar, el 15 % de la luz de cada lado y en cada dirección de los nervios (hacia un borde sin vano, hasta el borde), redondeado a casetones enteros. Los que se tocan se unen. Después se retocan uno a uno con la herramienta Ábaco.">
-                <span>Con ábacos</span>
-              </Ayuda>
-            </label>
-          </>
-        )}
-        {tipo === "unidireccional" && (
-          <>
-            {num("intereje", "intereje", "m", "Entre ejes de viguetas.")}
-            <CampoSeccion modelo={m} valor={t.seccion} tipo="vigueta" etiqueta="vigueta" editar={editar} onCambio={(seccion) => poner({ seccion })} />
-            <label className="campo">
-              <span>
-                <Ayuda texto="De qué es la bovedilla: con ella y una vigueta en T sale el peso propio (vigueta y capa más la bovedilla en el hueco).">
-                  <span className="campo-nombre">bovedilla</span>
-                </Ayuda>
-              </span>
-              <select className="sel" value={t.bovedilla ?? BOVEDILLA_POR_DEFECTO} aria-label="Bovedilla" onChange={(x) => poner({ bovedilla: x.target.value as Bovedilla })}>
-                {BOVEDILLAS.map((b) => (
-                  <option key={b} value={b}>
-                    {TEXTO_BOVEDILLA[b]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </>
-        )}
-        {num(
-          "pp",
-          "pp",
-          "kN/m²",
-          tipo === "maciza" || tipo === "cimentacion"
-            ? "Vacío: γ·canto."
-            : tipo === "reticular"
-              ? "Vacío, sale solo: el hormigón de nervios y capa más el casetón (los ábacos, γ·canto). Lo escrito manda: es el de la zona aligerada (los ábacos, γ·canto)."
-              : "Vacío, sale solo con una vigueta en T: vigueta y capa más la bovedilla. Lo escrito manda.",
-        )}
-        <label className="campo">
-          <span>
-            <Ayuda texto="Lo que se rotula en la planta (por ejemplo «Reticular 25+5/72»). Vacío: el id con el canto+capa/intereje (cm), o «maciza» y el canto. Se cambia luego en Propiedades.">
-              <span className="campo-nombre">nombre</span>
-            </Ayuda>
-          </span>
-          <input className="sel" value={t.nombre ?? ""} placeholder="el id y el tipo" aria-label="nombre del forjado" onChange={(x) => poner({ nombre: x.target.value || undefined })} />
-        </label>
-        {num("direccion", "dirección", "°", (tipo === "unidireccional" ? "La de las viguetas, desde +X." : tipo === "reticular" ? "La de los nervios, desde +X." : "La del eje 1 de las láminas, desde +X.") + (tipo === "unidireccional" ? " Tras el contorno, un clic en una viga la toma de ella (Intro deja ésta)." : " Si el contorno no va según ella, tras el contorno un clic en una viga la toma de ella (Intro deja ésta)."))}
-      </div>
-    </Seccion>
   );
 }
 

@@ -20,7 +20,7 @@ import { cotasPlantas } from "../compilador/cotas.ts";
 import { abacosDe } from "../compilador/abacos.ts";
 import { momentosInterseccion, momentosRegion } from "../compilador/poligonos.ts";
 import type { ModeloFisico } from "../compilador/fisico.ts";
-import { leerTramos, TIPOS_FORJADO, type Contexto, type DefTabla, type TipoForjado } from "./tablas.ts";
+import { leerBalasto, leerTramos, TIPOS_FORJADO, type Contexto, type DefTabla, type TipoForjado } from "./tablas.ts";
 
 export interface EstadoCampo {
   obligatorio: boolean;
@@ -67,6 +67,8 @@ export interface CroquisForjado {
   vigueta?: Seccion;
   /** Reticular: hormigón por m² de lo aligerado, m³/m² (`volumenReticular`). */
   volumen?: number;
+  /** Losa de cimentación: el balasto vertical, kN/m³. */
+  balasto?: number;
 }
 
 const positivo = (f: Fila, c: string): number | undefined => {
@@ -114,6 +116,10 @@ export function croquisForjado(f: Fila, ctx: Contexto): CroquisForjado {
     if (bw) r.nervio = bw;
     if (hf) r.capa = hf;
     if (h && s && bw && hf && bw < s && hf < h) r.volumen = volumenReticular({ h, hf, bw, s });
+  }
+  if (tipo === "cimentacion") {
+    const k = leerBalasto((f.balasto ?? "").trim() || "x");
+    if (typeof k === "number") r.balasto = k;
   }
   if (tipo === "unidireccional") {
     const v = ctx.modelo.secciones.find((x) => x.id === (f.seccion ?? "").trim());

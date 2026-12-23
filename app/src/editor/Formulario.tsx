@@ -17,7 +17,7 @@ import { croquisForjado, estadoCampos, type EstadoCampo } from "../../../src/edi
 import { comoUna } from "../../../src/editor/gestores.ts";
 import { indiceIds } from "../../../src/editor/referencias.ts";
 import { columnasComunes, operacionVarios, type ColumnaComun } from "../../../src/editor/varios.ts";
-import { DEF_TABLAS, conActual, contexto, filaConValor, objetosTabla, tablaDeColeccion, type Columna, type NombreTabla } from "../../../src/editor/tablas.ts";
+import { desglosePesoFila, DEF_TABLAS, conActual, contexto, filaConValor, objetosTabla, tablaDeColeccion, type Columna, type NombreTabla } from "../../../src/editor/tablas.ts";
 import type { Fila } from "../../../src/editor/celdas.ts";
 import type { Contexto } from "../../../src/editor/tablas.ts";
 import { Ayuda } from "../componentes/Ayuda.tsx";
@@ -30,13 +30,16 @@ import { ArmadoBaseForjado, CotaForjado, FijarAbacos, PesoForjado, RigidezAliger
 import { TramosPilarPanel } from "./FichaPilar.tsx";
 import { AlzadoMuroPanel } from "./FichaMuro.tsx";
 import { ElegirAccion } from "./ElegirAccion.tsx";
-import { breve, esMedio } from "./presentacion.ts";
+import { breve, esMedio, esTercio } from "./presentacion.ts";
 import { FIJO, SelectorPuntoFijo } from "./PuntoFijo.tsx";
 import { BaseVinculo, CoartadosFicha, UnionesEsquema } from "./Vinculos.tsx";
 import type { PuntoFijo } from "../../../src/compilador/fisico.ts";
 import { abrirGestor, ARTICULO, esDelGestor, OpcionesGestor, pedidoCampo } from "./referencia.tsx";
-import { esSimbolo } from "../fmt.ts";
+import { esSimbolo, fmt } from "../fmt.ts";
+import { leerNumero } from "../../../src/editor/celdas.ts";
 import { useAlCambiar } from "./useAlCambiar.ts";
+import { Plegado } from "../componentes/Plegado.tsx";
+import { CotaEsquema } from "./DibujosForjado.tsx";
 
 /** El grupo que va plegado: lo que casi nunca hace falta (2026-10-28, cargas). */
 const AVANZADAS = "Opciones avanzadas";
@@ -47,18 +50,34 @@ const RAMPA = "Con una rampa";
 /** El primer grupo, sin título: la cabecera ya dice qué es. */
 const GENERAL = "General";
 const PLEGADOS: ReadonlySet<string> = new Set([AVANZADAS, COORDENADAS, RAMPA]);
+/** Los de una tabla que van plegados con lo que valen en su título (un forjado: lo que casi siempre sale solo). */
+const PLEGADOS_EN: Partial<Record<NombreTabla, Readonly<Record<string, (f: Fila, ctx: Contexto) => string>>>> = {
+  forjados: {
+    "Peso propio": (f, ctx) => {
+      const pp = (f.pp ?? "").trim();
+      if (pp) return `${pp} kN/m², escrito`;
+      const d = desglosePesoFila(f, ctx);
+      return d ? `${fmt(d.pp, 2)} kN/m²` : "falta";
+    },
+    Cota: (f) => {
+      const d = (f.desnivel ?? "").trim();
+      return [d && d !== "0" ? `${d.replace("-", "−")} m` : "en la cota", (f.plano ?? "").trim() ? "inclinado" : ""].filter(Boolean).join(" · ");
+    },
+    "Rigidez del aligerado": (f) => ((f.multiplicadores ?? "").trim() ? "la mía" : "calculada"),
+  },
+};
 
 /** Los grupos de campos de una tabla, en orden; lo que no está en ninguno va al final, sin título. */
 const GRUPOS: Partial<Record<NombreTabla, readonly (readonly [string, readonly string[]])[]>> = {
   forjados: [
     [GENERAL, ["id", "nombre", "planta", "tipo"]],
-    ["Geometría en planta", ["direccion", "paso", "abacosPilares"]],
-    [COORDENADAS, ["contorno", "huecos", "abacos"]],
-    ["Sección", ["espesor", "intereje", "nervio", "capa", "caseton", "seccion", "bovedilla"]],
-    ["Cota", ["desnivel", "plano"]],
-    ["Material y peso", ["material", "pp", "relleno", "procedencia"]],
+    ["Sección", ["espesor", "material", "intereje", "nervio", "capa", "caseton", "seccion", "bovedilla"]],
     ["Terreno", ["balasto", "horizontal", "tension"]],
+    ["Geometría en planta", ["direccion", "paso", "abacosPilares"]],
+    ["Peso propio", ["pp", "relleno", "procedencia"]],
+    ["Cota", ["desnivel", "plano"]],
     ["Rigidez del aligerado", ["multiplicadores"]],
+    [COORDENADAS, ["contorno", "huecos", "abacos"]],
   ],
   pilares: [
     [GENERAL, ["id", "nombre"]],
@@ -164,8 +183,16 @@ const CROQUIS: Partial<Record<NombreTabla, Record<string, ComponentType<PropsCro
       </>
     ),
     Sección: ({ fila, ctx, activo, onCampo }) => <SeccionForjado c={croquisForjado(fila, ctx)} activo={activo} onCampo={onCampo} />,
-    Cota: CotaForjado,
-    "Material y peso": PesoForjado,
+    Cota: (p) => {
+      const d = leerNumero(p.fila.desnivel ?? "");
+      return (
+        <>
+          {!(p.fila.plano ?? "").trim() && <CotaEsquema planta={p.fila.planta} desnivel={typeof d === "number" ? d : 0} />}
+          <CotaForjado {...p} />
+        </>
+      );
+    },
+    "Peso propio": PesoForjado,
     Terreno: TerrenoForjado,
     "Rigidez del aligerado": ({ rigidezReticular, ...p }) => <RigidezAligeradoPanel {...p} rigidez={rigidezReticular} />,
   },
@@ -238,12 +265,13 @@ function Etiqueta({ c, estado, conUnidad, titulo }: { c: Columna; estado?: Estad
  * Los campos por grupos, con el croquis de cada grupo si lo tiene. Los de `PLEGADOS`, plegados salvo
  * con `abrir` (AVANZADAS) o si `atencion` dice que uno suyo la pide (un error, un dato que falta).
  */
-function Grupos<T>({ tabla, cosas, clave, campo, croquis, abrir, atencion }: { tabla: NombreTabla; cosas: readonly T[]; clave: (x: T) => string; campo: (x: T) => ReactNode; croquis?: (grupo: string) => ReactNode; abrir?: boolean; atencion?: (clave: string, grupo: string) => boolean }) {
+function Grupos<T>({ tabla, cosas, clave, campo, croquis, abrir, atencion, plegados }: { tabla: NombreTabla; cosas: readonly T[]; clave: (x: T) => string; campo: (x: T) => ReactNode; croquis?: (grupo: string) => ReactNode; abrir?: boolean; atencion?: (clave: string, grupo: string) => boolean; /** Los que van plegados con su valor en el título. */ plegados?: Readonly<Record<string, string>> }) {
   return (
     <>
       {agrupar(tabla, cosas, clave).map((g, i) =>
-        g.titulo && PLEGADOS.has(g.titulo) ? (
-          <Plegado key={g.titulo} titulo={g.titulo} abierto={(g.titulo === AVANZADAS && !!abrir) || g.cosas.some((c) => !!atencion?.(clave(c), g.titulo!))}>
+        g.titulo && (PLEGADOS.has(g.titulo) || plegados?.[g.titulo] !== undefined) ? (
+          <Plegado key={g.titulo} titulo={g.titulo} valor={plegados?.[g.titulo]} abierto={(g.titulo === AVANZADAS && !!abrir) || g.cosas.some((c) => !!atencion?.(clave(c), g.titulo!))}>
+            {croquis?.(g.titulo)}
             {g.cosas.map(campo)}
           </Plegado>
         ) : (
@@ -255,20 +283,6 @@ function Grupos<T>({ tabla, cosas, clave, campo, croquis, abrir, atencion }: { t
         ),
       )}
     </>
-  );
-}
-
-/** Un grupo plegado; se abre solo cuando algo suyo deja de estar en su valor por defecto. */
-function Plegado({ titulo, abierto, children }: { titulo: string; abierto: boolean; children: ReactNode }) {
-  const [abierta, setAbierta] = useState(abierto);
-  useEffect(() => {
-    if (abierto) setAbierta(true);
-  }, [abierto]);
-  return (
-    <details className="campo-plegado" open={abierta} onToggle={(e) => setAbierta(e.currentTarget.open)}>
-      <summary className="campo-grupo">{titulo}</summary>
-      <div className="form-sub">{children}</div>
-    </details>
   );
 }
 
@@ -463,6 +477,7 @@ export function FormularioObjeto({
           // Lo que no aplica al tipo (Forjados) no se enseña si está vacío
           cosas={def.columnas.filter((c) => !(def.aplica && !(borrador[c.clave] ?? fila[c.clave]) && !def.aplica(c.clave, actual)) && !(def.sobra?.(c.clave, ctx) && !(borrador[c.clave] ?? fila[c.clave])))}
           clave={(c) => c.clave}
+          plegados={Object.fromEntries(Object.entries(PLEGADOS_EN[tabla] ?? {}).map(([g, valor]) => [g, valor(actual, ctx)]))}
           abrir={!!ABRIR_AVANZADAS[tabla]?.(actual)}
           atencion={(k, g) => !!errores[k] || (!!estados[k]?.obligatorio && !(actual[k] ?? "").trim()) || (g === RAMPA && !!(actual[k] ?? "").trim())}
           croquis={(g) => {
@@ -495,6 +510,7 @@ export function FormularioObjeto({
                   key={c.clave}
                   className="campo"
                   data-medio={esMedio(c.clave) || undefined}
+                  data-tercio={(tabla === "forjados" && esTercio(c.clave, (actual.tipo ?? "").trim().toLowerCase())) || undefined}
                   data-activo={(sobre ?? foco) === c.clave || undefined}
                   onFocus={() => setFoco(c.clave)}
                   onBlur={() => setFoco(null)}

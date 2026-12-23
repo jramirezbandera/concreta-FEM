@@ -166,11 +166,19 @@ describe("la herramienta activa (V2c-1)", () => {
     expect((screen.getByRole("textbox", { name: "canto" }) as HTMLInputElement).value).toBe("0,3");
     expect((screen.getByRole("textbox", { name: "nervio" }) as HTMLInputElement).value).toBe("0,12");
     expect(screen.getByRole("textbox", { name: "pp" }).getAttribute("data-error")).toBe("false");
-    expect(screen.getByRole("textbox", { name: "pp" }).getAttribute("placeholder")).toBe("4,34 (sale solo)");
+    expect(screen.getByRole("textbox", { name: "pp" }).getAttribute("placeholder")).toBe("4,34");
     fireEvent.change(screen.getByRole("combobox", { name: "Casetón" }), { target: { value: "perdido" } });
     expect(screen.getByRole("textbox", { name: "pp" }).getAttribute("data-falta")).toBe("true");
     fireEvent.change(screen.getByRole("combobox", { name: "Casetón" }), { target: { value: "hormigon" } });
     expect(forjado.textContent).toMatch(/El contorno va por los ejes de lo que lo cierra/);
+    // La sección sigue a lo escrito, resalta el campo con el foco y un clic en una cota lleva a él
+    const seccion = within(forjado).getByRole("img", { name: "Sección del reticular" });
+    expect(seccion.textContent).toContain("nervio 12");
+    fireEvent.click(seccion.querySelector('.cq-cota[data-campo="nervio"]')!);
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "nervio" }));
+    expect(seccion.querySelector('.cq-cota[data-campo="nervio"]')!.getAttribute("data-activo")).toBe("true");
+    fireEvent.change(screen.getByRole("textbox", { name: "nervio" }), { target: { value: "0,15" } });
+    expect(seccion.textContent).toContain("nervio 15");
     // Con zunchos, por defecto, con su ancho; sin ellos, sin el ancho; y no en un unidireccional
     const zunchos = screen.getByRole("checkbox", { name: "Con zunchos" }) as HTMLInputElement;
     expect(zunchos.checked).toBe(true);
