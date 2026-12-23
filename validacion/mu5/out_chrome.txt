@@ -1,7 +1,7 @@
-BIEN  el núcleo, calculado en Chrome con la huella de Node (f61d75351cb7)
+BIEN  el núcleo, calculado en Chrome con la huella de Node (22f0a996b195)
 
 ## Comprobación: al entrar, el armado de toda la obra, con el muro y su zapata corrida
-  (información: 21.2 s hasta tener la propuesta)
+  (información: 5.3 s hasta tener la propuesta)
 BIEN  guardado, el proyecto es el de `datosArmar` en Node con la operación `armado`, byte a byte (1 muros, 1 zapatas corridas, 12 zapatas aisladas)
 BIEN  lo propuesto lleva el armado del muro y su zapata corrida
 

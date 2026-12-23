@@ -7,7 +7,7 @@
  *
  * Qué barras hay y dónde lo dice `src/comprobaciones/despieceVigas.ts` con el armado de cada vano
  * (el del proyecto y, en el vano elegido, lo que se está escribiendo); aquí sólo se pinta. Un clic en
- * un vano lo elige.
+ * un vano lo elige, y uno en una barra o en unos cercos abre ahí mismo su editor (`EditorBarra`, §8.55).
  */
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ramasDe, type ArmadoVanoViga, type CercosViga } from "../../../src/comprobaciones/armado.ts";
@@ -16,8 +16,11 @@ import { capacidadEn, capacidadPortico, type CapacidadPortico, type PuntoCapacid
 import { armadoDeZona, seccionVigaArmada, type ZonaVano } from "../../../src/comprobaciones/dibujoArmado.ts";
 import type { VanoPortico } from "../../../src/comprobaciones/porticos.ts";
 import type { DatosEsfuerzosArmado, DatosPortico, PuntoEsfuerzo } from "../../../src/visor/comprobaciones.ts";
+import { esFija } from "../../../src/comprobaciones/fijas.ts";
 import { fmt } from "../fmt.ts";
-import { SeccionDibujada } from "./CroquisArmado.tsx";
+import { rutasEn, SeccionDibujada } from "./CroquisArmado.tsx";
+import { EditorBarra, type BarraElegida } from "./EditorBarra.tsx";
+import type { DestinoVano } from "../../../src/editor/armadoBarras.ts";
 
 export interface EstadoVano {
   texto: string;
@@ -36,6 +39,11 @@ interface Props {
   elegida: string | null;
   activo: string | null;
   onVano?: (clave: string) => void;
+  /** Con ella, las barras y los cercos se editan sobre el dibujo: escribe una armadura en esos vanos (null, la quita) y da lo que no vale. */
+  onEscribir?: (destinos: readonly DestinoVano[], valor: object | null, que: string) => string | null;
+  onFijar?: (destinos: readonly DestinoVano[], si: boolean) => void;
+  /** Un clic en una barra de las secciones del vano: las rutas de su armadura. */
+  onRutas?: (rutas: string[]) => void;
 }
 
 /** Margen a los lados, px. */
@@ -44,7 +52,7 @@ const M = 18;
 const FILA = 24;
 const FILA_ACOTADA = 32;
 /** Lo que ocupa el rótulo de una barra, px: con menos, su fila no admite otra al lado. */
-const ROTULO = 108;
+const ROTULO = 124;
 /** La escala a lo largo no baja de esto, px/m: con un pórtico más largo, el dibujo se desplaza. */
 const PX_M = 26;
 /** px por mm de canto. */
@@ -177,13 +185,15 @@ const QUE_CAPAZ = {
   T: "TRd de cada sección con sus cercos, con la torsión sola (la interacción con el cortante la mira la comprobación)",
 } as const;
 
-export function DespiecePortico({ datos, armados, estados, elegida, activo, onVano, esfuerzos }: Props) {
+export function DespiecePortico({ datos, armados, estados, elegida, activo, onVano, onEscribir, onFijar, onRutas, esfuerzos }: Props) {
   const caja = useRef<HTMLDivElement>(null);
   const [ancho, setAncho] = useState(0);
   const [verEsfuerzo, setVerEsfuerzo] = useState<Record<"My" | "Vz" | "T" | "N", boolean>>({ My: true, Vz: false, T: false, N: false });
   /** §8.24: el área capaz (lo que resiste cada sección con el armado que se dibuja) con las envolventes. */
   const [verCapaz, setVerCapaz] = useState(true);
   const [sobre, setSobre] = useState<string | null>(null);
+  /** La barra o los cercos que se están editando (§8.55). */
+  const [barra, setBarra] = useState<BarraElegida | null>(null);
   /** La x del pórtico bajo el cursor (m): la sección que se lee en las envolventes. */
   const [cursor, setCursor] = useState<number | null>(null);
   useLayoutEffect(() => {
@@ -218,10 +228,10 @@ export function DespiecePortico({ datos, armados, estados, elegida, activo, onVa
   const filaSup = d.barras.some(acotada) ? FILA_ACOTADA : FILA;
   const yTop = 22 + Math.max(nSup, 1) * filaSup + 10;
   const yPie = yTop + hMax + 14;
-  const ySup = (f: number) => yTop - (filaSup - 11) - f * filaSup;
+  const ySup = (f: number) => yTop - (filaSup - 11) - 6 - f * filaSup;
   /** El centro de un rótulo de `n` letras, sin salirse del dibujo. */
   const centrado = (x: number, n: number) => Math.min(Math.max(x, n * 3.4 + 4), W - n * 3.4 - 4);
-  const yInf = (f: number) => yPie + 22 + f * FILA;
+  const yInf = (f: number) => yPie + 34 + f * FILA;
   const yPiel = (f: number) => yInf(nInf + f);
   const cercosPx = d.cercos.map((c) => {
     const [a, b] = [X(c.x[0]), X(c.x[1])];
@@ -257,6 +267,41 @@ export function DespiecePortico({ datos, armados, estados, elegida, activo, onVa
   /** Lo que resalta: el campo con el foco del vano elegido, o lo que está bajo el ratón. */
   const resalta = (o: readonly OrigenBarra[], id: string) => sobre === id || (activo !== null && elegida !== null && o.some((x) => x.clave === elegida && x.ruta === activo)) || undefined;
   const deOtro = (o: readonly OrigenBarra[]) => (elegida !== null && !o.some((x) => x.clave === elegida)) || undefined;
+  /** Pinchar una barra o unos cercos: su vano pasa a ser el elegido y se abre su editor. */
+  const abrir = (origen: readonly OrigenBarra[], y: number, arriba: boolean, clientX?: number) => {
+    const svg = caja.current?.querySelector("svg")?.getBoundingClientRect();
+    const [a, b] = [Math.min(...origen.map((o) => X(vanoDe(o.clave)!.desde))), Math.max(...origen.map((o) => X(vanoDe(o.clave)!.hasta)))];
+    const x = clientX !== undefined && svg && svg.width > 0 ? (clientX - svg.left) * (W / svg.width) : (a + b) / 2;
+    // El vano del clic; sobre un apoyo, el más cercano de los suyos
+    const lejos = (o: OrigenBarra) => {
+      const v = vanoDe(o.clave)!;
+      return Math.max(X(v.desde) - x, x - X(v.hasta), 0);
+    };
+    const o = origen.reduce((m, q) => (lejos(q) < lejos(m) ? q : m));
+    if (o.clave !== elegida) onVano?.(o.clave);
+    if (onEscribir) setBarra({ origen, clave: o.clave, x, y, arriba });
+  };
+  /** Lo que hace de una barra del dibujo un botón, también con el teclado. */
+  const boton = (origen: readonly OrigenBarra[], y: number, arriba: boolean, nombre: string) =>
+    onEscribir
+      ? {
+          role: "button" as const,
+          tabIndex: 0,
+          "aria-label": `${nombre}: cambiarla`,
+          onClick: (e: { clientX: number; stopPropagation: () => void }) => {
+            e.stopPropagation();
+            abrir(origen, y, arriba, e.clientX);
+          },
+          onKeyDown: (e: { key: string; preventDefault: () => void }) => {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            e.preventDefault();
+            abrir(origen, y, arriba);
+          },
+        }
+      : // Con una propuesta en marcha no se cambia nada: el clic sólo elige el vano
+        { onClick: () => origen[0] && onVano?.(origen[0].clave) };
+  const enEdicion = (o: readonly OrigenBarra[]) => (barra !== null && o.some((x) => barra.origen.some((y) => y.clave === x.clave && y.ruta === x.ruta))) || undefined;
+  const fijada = (o: readonly OrigenBarra[]) => o.some((x) => esFija(armados[x.clave], x.ruta));
   const vigasVarias = new Set(p.vanos.filter((v, _, t) => t.filter((y) => y.viga === v.viga).length > 1).map((v) => v.viga));
 
   const el = vanoDe(elegida ?? undefined);
@@ -315,7 +360,7 @@ export function DespiecePortico({ datos, armados, estados, elegida, activo, onVa
             const nombre = cabe(largoN) ? largoN : cabe(cortoN) || !vigasVarias.has(v.viga) ? cortoN : String(v.vano + 1);
             const xm = centrado((X(v.desde) + X(v.hasta)) / 2, nombre.length);
             return (
-              <g key={v.clave} className="dp-vano" data-vano={v.clave} data-on={v.clave === elegida || undefined} onClick={onVano ? () => onVano(v.clave) : undefined}>
+              <g key={v.clave} className="dp-vano" data-vano={v.clave} data-on={v.clave === elegida || undefined} onClick={() => (setBarra(null), onVano?.(v.clave))}>
                 <rect x={X(v.desde)} y={0} width={Math.max(X(v.hasta) - X(v.desde), 1)} height={H} />
                 <text x={xm} y={yNombres} textAnchor="middle" className="dp-nombre-vano" data-tono={e?.tono}>
                   {nombre}
@@ -373,21 +418,33 @@ export function DespiecePortico({ datos, armados, estados, elegida, activo, onVa
             const y = arriba ? ySup(f) : b.cara === "inferior" ? yInf(f) : yPiel(f);
             const v = vanoDe(b.origen[0]!.clave);
             const dentro = arriba ? yTop + 3.5 + 2.4 * f : b.cara === "inferior" ? yTop + canto(v) - 3.5 - 2.4 * f : yTop + canto(v) / 2;
-            const pata = arriba ? 8 : -8;
-            const xm = Math.min(Math.max((x0 + x1) / 2, ROTULO / 2), W - ROTULO / 2);
+            const pata = arriba ? 10 : -10;
+            // La patilla en su sitio, a escala sin salirse de la viga
+            const doblez = (arriba ? 1 : -1) * Math.max(canto(v) - 7 - 2.4 * f, 4);
+            const enSitio = (p: number) => (p > 0 ? dentro + Math.sign(doblez) * Math.min(p * 1000 * KV, Math.abs(doblez)) : dentro);
+            const rotulo = `${b.n}Ø${b.diametro} L=${fmt(b.largo, 2)}`;
+            const anchoRotulo = rotulo.length * 6.6;
+            const xm = Math.min(Math.max((x0 + x1) / 2 + 8, anchoRotulo / 2 + 19), W - anchoRotulo / 2 - 3);
             const id = String(b.marca);
             const patillas = b.patillas.some((x) => x > 0) ? ` · patilla${b.patillas.every((x) => x > 0) ? "s" : ""} de ${[...new Set(b.patillas.filter((x) => x > 0).map((x) => Math.round(x * 100)))].join(" y ")} cm` : "";
             return (
-              <g key={b.marca} className="dp-barra" data-barra={b.marca} data-grupo={b.cara} data-papel={b.papel} data-activo={resalta(b.origen, id)} data-otro={deOtro(b.origen)} onMouseEnter={() => setSobre(id)} onMouseLeave={() => setSobre(null)}>
-                <line x1={x0} x2={x1} y1={dentro} y2={dentro} className="dp-en-sitio" />
+              <g key={b.marca} className="dp-barra" data-barra={b.marca} data-grupo={b.cara} data-papel={b.papel} data-activo={resalta(b.origen, id) || enEdicion(b.origen)} data-otro={deOtro(b.origen)} data-fija={fijada(b.origen) || undefined} data-origen={b.origen.map((o) => `${o.clave}:${o.ruta}`).join(" ")} onMouseEnter={() => setSobre(id)} onMouseLeave={() => setSobre(null)} {...boton(b.origen, y + 14, false, `Barra ${b.marca}, ${b.n}Ø${b.diametro} ${NOMBRE_PAPEL[b.papel]}`)}>
+                <path d={`M${x0} ${enSitio(b.patillas[0])}V${dentro}H${x1}V${enSitio(b.patillas[1])}`} className="dp-en-sitio" />
                 <path d={`M${x0} ${y + (b.patillas[0] ? pata : 0)}V${y}H${x1}V${y + (b.patillas[1] ? pata : 0)}`} className="dp-linea" />
-                <path d={`M${x0} ${y - 12}H${x1}V${y + 12}H${x0}Z`} className="cq-clic" />
-                <circle cx={x0} cy={y} r={7.5} className="dp-marca" />
-                <text x={x0} y={y + 3.5} textAnchor="middle" className="dp-marca-numero">
+                <path d={`M${x0} ${y - 17}H${x1}V${y + 7}H${x0}Z`} className="cq-clic" />
+                {([0, 1] as const).map((k) =>
+                  b.patillas[k] > 0 && x1 - x0 > anchoRotulo + 90 ? (
+                    <text key={k} x={k ? x1 - 4 : x0 + 4} y={arriba ? y + 11 : y - 4} textAnchor={k ? "end" : "start"} className="dp-patilla" data-patilla={fmt(b.patillas[k], 2)}>
+                      {fmt(b.patillas[k], 2)}
+                    </text>
+                  ) : null,
+                )}
+                <circle cx={xm - anchoRotulo / 2 - 10} cy={y - 10} r={7} className="dp-marca" data-fija={fijada(b.origen) || undefined} />
+                <text x={xm - anchoRotulo / 2 - 10} y={y - 6.5} textAnchor="middle" className="dp-marca-numero">
                   {b.marca}
                 </text>
                 <text x={xm} y={y - 6} textAnchor="middle" className="dp-rotulo">
-                  {b.n}Ø{b.diametro} L={fmt(b.largo, 2)}
+                  {rotulo}
                 </text>
                 {acotada(b) && (
                   <g className="dp-cota-barra">
@@ -397,7 +454,7 @@ export function DespiecePortico({ datos, armados, estados, elegida, activo, onVa
                     </text>
                   </g>
                 )}
-                <title>{`Barra ${b.marca}: ${b.n}Ø${b.diametro} de ${fmt(b.largo, 2)} m, ${NOMBRE_PAPEL[b.papel]}${patillas}${acotada(b) ? ` · ${fmt(b.ejes[0]! - b.x[0], 2)} m a un lado del eje del apoyo y ${fmt(b.x[1] - b.ejes[0]!, 2)} m al otro` : ""}`}</title>
+                <title>{`Barra ${b.marca}: ${b.n}Ø${b.diametro} de ${fmt(b.largo, 2)} m, ${NOMBRE_PAPEL[b.papel]}${patillas}${acotada(b) ? ` · ${fmt(b.ejes[0]! - b.x[0], 2)} m a un lado del eje del apoyo y ${fmt(b.x[1] - b.ejes[0]!, 2)} m al otro` : ""}${fijada(b.origen) ? " · la ha puesto usted" : ""}${onEscribir ? " · un clic la cambia" : ""}`}</title>
               </g>
             );
           })}
@@ -407,13 +464,14 @@ export function DespiecePortico({ datos, armados, estados, elegida, activo, onVa
             const y = yCer(filaCercos[i]!) + 14;
             const id = `c${i + 1}`;
             return (
-              <g key={i} className="dp-tramo-cercos" data-cercos={id} data-activo={resalta(c.origen, id)} data-otro={deOtro(c.origen)} onMouseEnter={() => setSobre(id)} onMouseLeave={() => setSobre(null)}>
+              <g key={i} className="dp-tramo-cercos" data-cercos={id} data-activo={resalta(c.origen, id) || enEdicion(c.origen)} data-otro={deOtro(c.origen)} data-fija={fijada(c.origen) || undefined} data-origen={c.origen.map((o) => `${o.clave}:${o.ruta}`).join(" ")} onMouseEnter={() => setSobre(id)} onMouseLeave={() => setSobre(null)} {...boton(c.origen, y - 18, true, `Cercos ${textoCercos(c.cercos)}`)}>
+                <path d={`M${x0} ${y - 17}H${x1}V${y + 5}H${x0}Z`} className="cq-clic" />
                 <path d={`M${x0} ${y - 3}V${y + 3}M${x0} ${y}H${x1}M${x1} ${y - 3}V${y + 3}`} />
                 <text x={Math.min(Math.max((x0 + x1) / 2, 40), W - 40)} y={y - 5} textAnchor="middle">
                   {c.n}
                   {textoCercos(c.cercos)}
                 </text>
-                <title>{`${c.n} cercos Ø${c.cercos.diametro} cada ${c.cercos.separacion} mm${ramasDe(c.cercos) !== 2 ? `, de ${ramasDe(c.cercos)} ramas` : ""}, en ${fmt(c.x[1] - c.x[0], 2)} m`}</title>
+                <title>{`${c.n} cercos Ø${c.cercos.diametro} cada ${c.cercos.separacion} mm${ramasDe(c.cercos) !== 2 ? `, de ${ramasDe(c.cercos)} ramas` : ""}, en ${fmt(c.x[1] - c.x[0], 2)} m${fijada(c.origen) ? " · los ha puesto usted" : ""}${onEscribir ? " · un clic los cambia" : ""}`}</title>
               </g>
             );
           })}
@@ -530,11 +588,14 @@ export function DespiecePortico({ datos, armados, estados, elegida, activo, onVa
             ),
           )}
         </svg>
+        {barra && onEscribir && onFijar && barra.origen.every((o) => vanoDe(o.clave)) && (
+          <EditorBarra key={barra.origen.map((o) => `${o.clave}:${o.ruta}`).join(" ")} barra={barra} vanos={p.vanos} apoyos={p.apoyos} armados={armados} estado={estados?.[barra.clave]} ancho={W} onEscribir={onEscribir} onFijar={onFijar} onCerrar={() => setBarra(null)} />
+        )}
       </div>
       <div className="despiece-pie">
         {el && zonas.length > 0 && (
           <figure className="despiece-secciones" data-secciones-vano={el.clave}>
-            <svg viewBox={`0 0 ${WS * zonas.length} 176`} width={WS * zonas.length} height={176} role="img" aria-label={`Secciones del vano ${el.clave}`}>
+            <svg viewBox={`0 0 ${WS * zonas.length} 176`} width={WS * zonas.length} height={176} onClick={onRutas ? (e) => onRutas(rutasEn(e.currentTarget, e.clientX, e.clientY)) : undefined} role="img" aria-label={`Secciones del vano ${el.clave}`}>
               {zonas.map((z, i) => (
                 <SeccionDibujada key={z.zona} s={seccionVigaArmada(el.geometria!, armadoEl!, z.zona, datos.despiece.recubrimiento)} w={WS} h={176} x0={i * WS} activo={activo} titulo={z.titulo} cotaY={i === 0} />
               ))}
@@ -589,7 +650,7 @@ export function DespiecePortico({ datos, armados, estados, elegida, activo, onVa
         </p>
       ))}
       <p className="nota">
-        Cada barra cubre el tramo en que la comprobación cuenta con ella y sigue su anclaje (el básico, a 5 cm); las superiores de los apoyos cubren el cuarto de la luz y siguen además el decalaje, y bajo cada una va lo que sale a cada lado del eje de su apoyo. En un apoyo extremo, rectas si caben y, si no, con patilla. El largo es lo recto más las patillas, sin descontar los doblados; el desarrollo de los cercos es estimado. Un clic en un vano lo elige: su armado se cambia en Propiedades y el dibujo lo sigue.
+        Cada barra cubre el tramo en que la comprobación cuenta con ella y sigue su anclaje (el básico, a 5 cm); las superiores de los apoyos cubren el cuarto de la luz y siguen además el decalaje, y bajo cada una va lo que sale a cada lado del eje de su apoyo. En un apoyo extremo y en la punta de un voladizo, con patilla: la que pide el anclaje y, al menos, 10 Ø. El largo es lo recto más las patillas, sin descontar los doblados; el desarrollo de los cercos es estimado.
       </p>
     </div>
   );

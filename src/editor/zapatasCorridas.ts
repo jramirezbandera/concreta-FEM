@@ -15,6 +15,7 @@
  *
  * Puro: sin IO.
  */
+import { marcarMedidas } from "../comprobaciones/fijas.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import { losaCimentacionMuro } from "../compilador/cimentacion.ts";
 import type { ModeloFisico, Muro, Vec2 } from "../compilador/fisico.ts";
@@ -179,5 +180,5 @@ export function corridaCambiada(z: ZapataCorrida, cambio: Partial<ZapataCorrida>
   const r: ZapataCorrida = { ...z, ...cambio };
   for (const k of Object.keys(r) as (keyof ZapataCorrida)[]) if (r[k] === undefined) delete r[k];
   const e = erroresZapataCorrida(r);
-  return e.length ? { ok: false, mensaje: e.join("; ") } : { ok: true, zapata: r };
+  return e.length ? { ok: false, mensaje: e.join("; ") } : { ok: true, zapata: marcarMedidas(z, r, ["vueloIzquierda", "vueloDerecha", "h"]) };
 }

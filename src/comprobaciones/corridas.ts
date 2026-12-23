@@ -41,6 +41,7 @@
  *
  * Lo que no se comprueba no sale como «cumple»: va a `pendientes`.
  */
+import { conMarcas, motivoConFijas } from "./fijas.ts";
 import type { Consultas, Respuesta } from "../compilador/consultas.ts";
 import type { Situacion } from "../combinaciones/generador.ts";
 import type { Material, Muro } from "../compilador/fisico.ts";
@@ -51,7 +52,7 @@ import type { PerfilBaseTramo } from "../compilador/franjasMuros.ts";
 import { cuantiaGeometrica, DATOS_ARMADO, type ArmadoVanoViga, type BarrasZapata, type DatosArmado } from "./armado.ts";
 import { areaBarrasMuro, cubre, type ArmadoMuro, type CaraMuro } from "./armadoMuros.ts";
 import { corridaCompleta, textoZapataCorrida, tierrasCorrida, vuelosDeTramo, type CentradoraCorrida, type CorridaCompleta, type ParrillaCorrida, type ZapataCorrida } from "./armadoCorridas.ts";
-import { CANTOS, tablaBarrasZapata } from "./armar/zapatas.ts";
+import { CANTOS, tablaBarrasZapata, tablaDe } from "./armar/zapatas.ts";
 import { areaPorMetro, cortanteResistente, momentoResistente } from "./combinadas.ts";
 import { capacidadFranja } from "./comprobar/muros.ts";
 import { comprobarComun, geometriaComun, proponerComun } from "./corridaComun.ts";
@@ -1562,8 +1563,11 @@ export function proponerCorrida(D: DemandasCorrida, previa: ZapataCorrida | unde
 
 function buscarCorrida(D: DemandasCorrida, previa: ZapataCorrida | undefined, d: DatosZapata, E: EntornoCorrida, asimetrica: boolean, desde = 0): PropuestaCorrida {
   const base: ZapataCorrida = { ...(previa?.lindero ? { lindero: previa.lindero } : {}), ...(previa?.reparto ? { reparto: previa.reparto } : {}), ...(previa?.centradoras ? { centradoras: previa.centradoras } : {}), ...(previa?.material !== undefined ? { material: previa.material } : {}), ...(previa?.tierras !== undefined ? { tierras: previa.tierras } : {}) };
-  const tabla = tablaBarrasZapata();
-  const minima: ParrillaCorrida = { transversal: tabla[0]!, longitudinal: tabla[0]! };
+  // Lo que ha puesto el usuario: una tabla de un solo puesto; y sus vuelos, los que ha dado
+  const todas = tablaBarrasZapata();
+  const T = { transversal: tablaDe(previa, "inferior.transversal", todas), longitudinal: tablaDe(previa, "inferior.longitudinal", todas), superior: tablaDe(previa, "superior", todas) };
+  const suyos = vuelosFijos(previa);
+  const minima: ParrillaCorrida = { transversal: T.transversal[0]!, longitudinal: T.longitudinal[0]! };
   let probados = 0;
   let ultimo: ComprobacionCorrida | null = null;
   let motivo = "ningún canto de la tabla cumple";
@@ -1578,12 +1582,17 @@ function buscarCorrida(D: DemandasCorrida, previa: ZapataCorrida | undefined, d:
   const k0 = Math.round((base.lindero ? 2 * VUELO_MINIMO_CORRIDA : VUELO_MINIMO_CORRIDA) / PASO_VUELO);
   const kMax = Math.round(VUELO_MAXIMO / PASO_VUELO);
   const m = (k: number) => redondo(k * PASO_VUELO);
-  for (const h of CANTOS) {
+  for (const h of tablaDe(previa, "h", CANTOS)) {
     if (h < desde - 1e-9) continue;
     // Los vuelos de cada tramo, los menores con los que el terreno cumple
     const vuelos: Par[] = [];
     let sin = false;
     for (const t of D.tramos) {
+      if (suyos) {
+        const v = vuelosDeTramo(previa!, t.tramo);
+        vuelos.push(base.lindero === "izquierda" ? [v.derecha ?? 0, v.derecha ?? 0] : base.lindero === "derecha" ? [v.izquierda ?? 0, v.izquierda ?? 0] : [v.izquierda ?? v.derecha ?? 0, v.derecha ?? v.izquierda ?? 0]);
+        continue;
+      }
       const terreno = (ki: number, kd: number) => {
         probados++;
         return comprobarCorrida(D, con(h, D.tramos.map(() => [m(ki), m(kd)] as const), minima), d, E, { soloTerreno: true, tramo: t.tramo }).filas;
@@ -1652,22 +1661,23 @@ function buscarCorrida(D: DemandasCorrida, previa: ZapataCorrida | undefined, d:
     // La parrilla: se sube lo que arregla la fila que falla (y el vuelo del tramo, si es la resultante de cálculo la que se sale)
     // ZT3: la superior, sólo si el hormigón en masa no basta a lo largo del muro (-1, sin ella)
     let [it, il, is] = [0, 0, -1];
-    const sup = () => (is < 0 ? undefined : tabla[is]!);
+    if (T.superior.length === 1) is = 0;
+    const sup = () => (is < 0 ? undefined : T.superior[is]!);
     let c: ComprobacionCorrida;
     for (;;) {
       probados++;
-      c = comprobarCorrida(D, con(h, vuelos, { transversal: tabla[it]!, longitudinal: tabla[il]! }, sup()), d, E);
+      c = comprobarCorrida(D, con(h, vuelos, { transversal: T.transversal[it]!, longitudinal: T.longitudinal[il]! }, sup()), d, E);
       const fv = falla(c, "vuelos");
-      if (fv && fv.tramo !== undefined && Math.max(...vuelos[fv.tramo]!) < VUELO_MAXIMO) {
+      if (fv && !suyos && fv.tramo !== undefined && Math.max(...vuelos[fv.tramo]!) < VUELO_MAXIMO) {
         // De 25 en 25 cm: cada paso es una comprobación entera
         const mas = (v: number) => Math.min(VUELO_MAXIMO, redondo(v + 5 * PASO_VUELO));
         vuelos[fv.tramo] = [mas(vuelos[fv.tramo]![0]), mas(vuelos[fv.tramo]![1])];
         continue;
       }
       if (fv || falla(c, "canto")) break;
-      if (falla(c, "transversal") && it < tabla.length - 1) it++;
-      else if (falla(c, "longitudinal") && il < tabla.length - 1) il++;
-      else if (falla(c, "superior") && is < tabla.length - 1) is++;
+      if (falla(c, "transversal") && it < T.transversal.length - 1) it++;
+      else if (falla(c, "longitudinal") && il < T.longitudinal.length - 1) il++;
+      else if (falla(c, "superior") && is < T.superior.length - 1) is++;
       else break;
     }
     ultimo = c;
@@ -1681,15 +1691,18 @@ function buscarCorrida(D: DemandasCorrida, previa: ZapataCorrida | undefined, d:
       continue;
     }
     // Las centradoras, con su sección y su armado
-    const z = con(h, vuelos, { transversal: tabla[it]!, longitudinal: tabla[il]! }, sup());
+    const z = conMarcas(con(h, vuelos, { transversal: T.transversal[it]!, longitudinal: T.longitudinal[il]! }, sup()), previa);
     const fin = comprobarCorrida(D, z, d, E, { proponerVigas: true });
     probados++;
     const centradoras = fin.centradoras.length ? Object.fromEntries(Object.keys(z.centradoras ?? {}).map((p) => [p, fin.centradoras.find((x) => x.pilar === p)?.viga ?? z.centradoras![p]!])) : undefined;
     const muro = falla(fin, "muro");
     return { zapata: { ...z, ...(centradoras ? { centradoras } : {}) }, comprobacion: fin, probados, ...(muro ? { motivo: "el arranque del muro no resiste el par de la zapata excéntrica: más armadura vertical en su base, vigas centradoras o reparto lineal" } : {}) };
   }
-  return { zapata: null, comprobacion: ultimo, probados, motivo };
+  return { zapata: null, comprobacion: ultimo, probados, motivo: motivoConFijas(motivo, previa) };
 }
+
+/** ¿Ha puesto el usuario los vuelos (los de todo el muro o los de algún tramo)? Entonces se quedan todos. */
+const vuelosFijos = (z: ZapataCorrida | undefined): boolean => !!z?.fijas?.some((k) => k === "vueloIzquierda" || k === "vueloDerecha" || k.startsWith("tramos."));
 
 // ─── Las de un proyecto ─────────────────────────────────────────────────────────────────────────
 
@@ -1881,7 +1894,7 @@ export function* pasosCorridas(q: Consultas, corridas: Record<string, ZapataCorr
     // tramos trabajan juntos. Se propone también una zapata común a todo él, y se queda si tramo a
     // tramo no hay propuesta o si gasta menos hormigón
     const recinto = geometriaComun(D, 0);
-    if (!previa?.comun && !previa?.lindero && !previa?.centradoras && !previa?.reparto && !previa?.tramos && recinto && recinto.luz <= LUZ_COMUN_PROPUESTA && (!p.zapata || p.comprobacion?.filas.some((f) => /^T\d+:(levantamiento|solido-)/.test(f.id)))) {
+    if (!previa?.comun && !previa?.lindero && !previa?.centradoras && !previa?.reparto && !previa?.tramos && !vuelosFijos(previa) && recinto && recinto.luz <= LUZ_COMUN_PROPUESTA && (!p.zapata || p.comprobacion?.filas.some((f) => /^T\d+:(levantamiento|solido-)/.test(f.id)))) {
       const pc = proponerComun(D, previa, d);
       const volumen = (z: ZapataCorrida) => {
         const g = z.comun ? geometriaComun(D, z.comun.vuelo ?? 0) : null;

@@ -28,6 +28,8 @@
  *
  * Lo que no se comprueba no sale nunca como «cumple»: va a `pendientes`.
  */
+import { tablaDe } from "./armar/zapatas.ts";
+import { fijaDe, motivoConFijas } from "./fijas.ts";
 import { DATOS_ARMADO, armadoViga, type ArmadoVanoViga, type BarrasCara, type DatosArmado, type VigaCimentacion } from "./armado.ts";
 import { tablaBarras, tablaCercos } from "./armar/vigas.ts";
 import { comprobarVano, entradaModuloViga, type FilaViga, type GeometriaViga } from "./comprobar/vigas.ts";
@@ -268,7 +270,7 @@ export interface PropuestaVigaCimentacion {
  * Propone una viga de cimentación: su sección (la de `previa` si la tiene; si no, la primera de
  * `SECCIONES_ATADO` con armado) y su armado corrido de las tablas de las vigas.
  */
-export function proponerVigaCimentacion(d: DemandasVigaCimentacion, previa: Pick<VigaCimentacion, "de" | "a" | "b" | "h" | "material">, fck: number, datos?: DatosArmado): PropuestaVigaCimentacion {
+export function proponerVigaCimentacion(d: DemandasVigaCimentacion, previa: Pick<VigaCimentacion, "de" | "a" | "b" | "h" | "material" | "armado" | "fijas">, fck: number, datos?: DatosArmado): PropuestaVigaCimentacion {
   if (d.pendientes.length) return { viga: null, comprobacion: null, probados: 0, motivo: d.pendientes.join("; ") };
   const secciones: (readonly [number, number])[] = previa.b !== undefined && previa.h !== undefined ? [[previa.b, previa.h]] : [...SECCIONES_ATADO];
   const rec = datosAtado(datos).recubrimiento!;
@@ -277,15 +279,17 @@ export function proponerVigaCimentacion(d: DemandasVigaCimentacion, previa: Pick
   let motivo = "ninguna sección de la tabla basta";
   let primera: PropuestaVigaCimentacion | undefined;
   for (const [b, h] of secciones) {
-    const barras = tablaBarras(1000 * b, rec);
-    const cercos = tablaCercos(1000 * b, rec);
-    if (!barras.length) {
+    // Lo que ha puesto el usuario: una tabla de un solo puesto
+    const deTabla = tablaBarras(1000 * b, rec);
+    const tablas = { inferior: tablaDe(previa, "armado.inferior", deTabla), superior: tablaDe(previa, "armado.superior", deTabla), cercos: tablaDe(previa, "armado.cercos", tablaCercos(1000 * b, rec)) };
+    const piel = fijaDe<BarrasCara>(previa, "armado.piel");
+    if (!deTabla.length) {
       motivo = `en el ancho de ${Math.round(1000 * b)} mm no caben dos barras con ese recubrimiento`;
       continue;
     }
     const p = { inferior: 0, superior: 0, cercos: 0 };
-    const limite = { inferior: barras.length, superior: barras.length, cercos: cercos.length };
-    const armado = (x: typeof p): ArmadoVanoViga => ({ inferior: barras[x.inferior]!, superior: barras[x.superior]!, cercos: cercos[x.cercos]! });
+    const limite = { inferior: tablas.inferior.length, superior: tablas.superior.length, cercos: tablas.cercos.length };
+    const armado = (x: typeof p): ArmadoVanoViga => ({ inferior: tablas.inferior[x.inferior]!, superior: tablas.superior[x.superior]!, cercos: tablas.cercos[x.cercos]!, ...(piel ? { piel } : {}) });
     const probar = (x: typeof p) => {
       probados++;
       return comprobarVigaCimentacion(d, b, h, fck, armado(x), datos);
@@ -302,7 +306,7 @@ export function proponerVigaCimentacion(d: DemandasVigaCimentacion, previa: Pick
       const f = falla(c);
       if (!f) break;
       if (f.grupo === "seccion" || p[f.grupo] + 1 >= limite[f.grupo]) {
-        motivo = `ningún armado de las tablas cumple «${f.descripcion}»${f.comb ? ` (${f.comb})` : ""}: la sección no basta`;
+        motivo = motivoConFijas(`ningún armado de las tablas cumple «${f.descripcion}»${f.comb ? ` (${f.comb})` : ""}: la sección no basta`, previa);
         vale = false;
         break;
       }
@@ -328,9 +332,9 @@ export function proponerVigaCimentacion(d: DemandasVigaCimentacion, previa: Pick
         cambia = true;
       }
     }
-    const propuesta: PropuestaVigaCimentacion = { viga: { de: previa.de, a: previa.a, b, h, ...(previa.material !== undefined ? { material: previa.material } : {}), armado: armado(p) }, comprobacion: c, probados };
+    const propuesta: PropuestaVigaCimentacion = { viga: { de: previa.de, a: previa.a, b, h, ...(previa.material !== undefined ? { material: previa.material } : {}), armado: armado(p), ...(previa.fijas?.length ? { fijas: [...previa.fijas] } : {}) }, comprobacion: c, probados };
     // Con barras de hasta `DIAMETRO_PREFERIDO`, ésta; si no, se guarda y se prueba una sección mayor
-    if (Math.max(barras[p.inferior]!.diametro, barras[p.superior]!.diametro) <= DIAMETRO_PREFERIDO) return propuesta;
+    if (Math.max(tablas.inferior[p.inferior]!.diametro, tablas.superior[p.superior]!.diametro) <= DIAMETRO_PREFERIDO) return propuesta;
     primera ??= propuesta;
   }
   if (primera) return { ...primera, probados };

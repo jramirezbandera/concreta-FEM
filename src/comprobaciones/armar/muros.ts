@@ -22,12 +22,16 @@
  *     bielas y tirantes), su armado propio: lo más pequeño de las tablas y, mientras falle una fila, sube
  *     un puesto la armadura de esa fila (la inferior, la superior o los cercos). La malla mínima del alma
  *     de los de gran canto va con las reglas de la parrilla base (1).
+ *
+ *  Lo que ha puesto el usuario (`fijas.ts`: la parrilla de una cara, las horquillas, los cercos de borde;
+ *  y los refuerzos y los dinteles con `fijo`) se conserva, y lo demás se busca con ello puesto.
  *  6. Se comprueba el muro entero con lo propuesto. Lo que no cumple, sin propuesta y con el motivo.
  */
 import { computeAnchorage, fctmAdherencia } from "../concreta/lib/calculations/rcSlabs.ts";
 import { getFyd } from "../concreta/data/materials.ts";
 import type { DatosArmado } from "../armado.ts";
 import type { BarrasCara, CercosViga } from "../armado.ts";
+import { conMarcas, esFija, fijaDe } from "../fijas.ts";
 import { areaBarrasMuro, CARAS_MURO, type ArmadoDintel, type ArmadoMuro, type BarrasMuro, type CaraMuro, type DireccionMuro, type HorquillasMuro, type RefuerzoMuro } from "../armadoMuros.ts";
 import { armadoMuroObra, comprobarMuro, GRAN_CANTO, HORQUILLAS_M2, motivoHorquillas, type ComprobacionMuro } from "../comprobar/muros.ts";
 import { cercosBordeMaximos } from "../sismoArmado.ts";
@@ -73,7 +77,7 @@ const FILA_ESTACION = /\/(flexion|pandeo|cortante|fisuracion)$/;
 const FILA_CAPAS = /\/(capas|libre)$/;
 const REGLA = /\/(as-min|separacion|capas|libre|malla-(vertical|horizontal)-(izquierda|derecha))$/;
 
-export function proponerMuro(demandas: DemandasMuro, datos?: DatosArmado, previo?: Pick<ArmadoMuro, "beta" | "pantalla">): PropuestaMuro {
+export function proponerMuro(demandas: DemandasMuro, datos?: DatosArmado, previo?: Partial<ArmadoMuro>): PropuestaMuro {
   const d = comoPantalla(demandas, previo?.pantalla);
   let probados = 0;
   const obra = (a: ArmadoMuro) => armadoMuroObra(a, datos);
@@ -85,14 +89,17 @@ export function proponerMuro(demandas: DemandasMuro, datos?: DatosArmado, previo
   const sinFranjas: DemandasMuro = { ...d, franjas: [], machones: [], dinteles: (d.dinteles ?? []).filter((x) => x.luz < GRAN_CANTO * x.canto) };
   const reglas = (a: ArmadoMuro) => comprobarMuro(sinFranjas, obra(a)).filas.filter((f) => REGLA.test(f.id));
   const minima = TABLA_BASE[0]!;
-  let a: ArmadoMuro = { vertical: { izquierda: minima, derecha: minima }, horizontal: { izquierda: minima, derecha: minima }, ...beta };
+  const suya = (dir: DireccionMuro, c: CaraMuro) => fijaDe<BarrasMuro>(previo, `${dir}.${c}`);
+  const cara = (dir: DireccionMuro) => ({ izquierda: suya(dir, "izquierda") ?? minima, derecha: suya(dir, "derecha") ?? minima });
+  let a: ArmadoMuro = { vertical: cara("vertical"), horizontal: cara("horizontal"), ...beta };
   for (const dir of ["vertical", "horizontal"] as const)
     for (const c of CARAS_MURO) {
+      if (suya(dir, c)) continue;
       for (const b of TABLA_BASE) {
         probados++;
         const x: ArmadoMuro = { ...a, [dir]: { ...a[dir], [c]: b } };
         // La vertical de las dos caras va junta: el mínimo es de las dos (con la otra cara igual)
-        if (dir === "vertical") x.vertical = c === "izquierda" ? { izquierda: b, derecha: b } : { izquierda: a.vertical.izquierda, derecha: b };
+        if (dir === "vertical") x.vertical = c === "izquierda" ? { izquierda: b, derecha: suya("vertical", "derecha") ?? b } : { izquierda: a.vertical.izquierda, derecha: b };
         const fallan = reglas(x).filter((f) => f.estado === "fail" && f.direccion === dir && (f.cara === undefined || f.cara === c));
         if (!fallan.length) {
           a = x;
@@ -110,7 +117,7 @@ export function proponerMuro(demandas: DemandasMuro, datos?: DatosArmado, previo
     const i0 = TABLA_BASE.findIndex((b) => areaBarrasMuro(b) >= Math.max(areaBarrasMuro(a.horizontal.izquierda), areaBarrasMuro(a.horizontal.derecha)) - 1e-9);
     for (let i = Math.max(0, i0); i < TABLA_BASE.length; i++) {
       const b = TABLA_BASE[i]!;
-      const x: ArmadoMuro = { ...a, horizontal: { izquierda: areaBarrasMuro(b) >= areaBarrasMuro(a.horizontal.izquierda) ? b : a.horizontal.izquierda, derecha: areaBarrasMuro(b) >= areaBarrasMuro(a.horizontal.derecha) ? b : a.horizontal.derecha } };
+      const x: ArmadoMuro = { ...a, horizontal: { izquierda: !suya("horizontal", "izquierda") && areaBarrasMuro(b) >= areaBarrasMuro(a.horizontal.izquierda) ? b : a.horizontal.izquierda, derecha: !suya("horizontal", "derecha") && areaBarrasMuro(b) >= areaBarrasMuro(a.horizontal.derecha) ? b : a.horizontal.derecha } };
       probados++;
       if (!comprobarMuro(soloMachones, obra(x)).filas.some((f) => f.id.startsWith("machon/") && f.id.endsWith("/cortante") && f.estado === "fail")) {
         a = x;
@@ -131,6 +138,9 @@ export function proponerMuro(demandas: DemandasMuro, datos?: DatosArmado, previo
     return !comprobarMuro(solo, obra(x)).filas.some((f) => f.estado === "fail" && f.cara === c && (FILA_ESTACION.test(f.id) || (!noCaben && FILA_CAPAS.test(f.id))));
   };
   const refuerzos: RefuerzoMuro[] = [];
+  /** Los del usuario: cuentan en todo lo que sigue y no se unen con los propuestos. */
+  const suyos = (previo?.refuerzos ?? []).filter((r) => r.fijo);
+  if (suyos.length) a = { ...a, refuerzos: suyos };
   for (const fr of d.franjas) {
     const dir = fr.franja.direccion;
     for (const c of CARAS_MURO) {
@@ -143,7 +153,7 @@ export function proponerMuro(demandas: DemandasMuro, datos?: DatosArmado, previo
           // A lo ancho, el de la franja (como el refuerzo que se pone); a lo largo, la estación
           const [tt0, tt1] = [fr.franja.t0, fr.franja.t1];
           const prueba: RefuerzoMuro = dir === "vertical" ? { direccion: dir, cara: c, s: [tt0, tt1], z: [e.z - 1e-3, e.z + 1e-3], barras: b } : { direccion: dir, cara: c, s: [e.s - 1e-3, e.s + 1e-3], z: [tt0, tt1], barras: b };
-          if (cumpleEstacion(fr, e, c, { ...a, refuerzos: [prueba] })) return b;
+          if (cumpleEstacion(fr, e, c, { ...a, refuerzos: [...suyos, prueba] })) return b;
         }
         return undefined;
       });
@@ -177,7 +187,7 @@ export function proponerMuro(demandas: DemandasMuro, datos?: DatosArmado, previo
     const solo: DemandasMuro = { ...d, franjas: [], dinteles: [], machones: [m] };
     const falla = (rs: RefuerzoMuro[]) => {
       probados++;
-      return comprobarMuro(solo, obra({ ...a, refuerzos: [...refuerzos, ...rs] })).filas.some((f) => f.estado === "fail" && f.id.startsWith(`machon/${m.id}/`) && !f.id.endsWith("/cortante"));
+      return comprobarMuro(solo, obra({ ...a, refuerzos: [...suyos, ...refuerzos, ...rs] })).filas.some((f) => f.estado === "fail" && f.id.startsWith(`machon/${m.id}/`) && !f.id.endsWith("/cortante"));
     };
     if (!falla([])) continue;
     const base = a.vertical.izquierda.separacion <= a.vertical.derecha.separacion ? a.vertical.izquierda : a.vertical.derecha;
@@ -196,6 +206,11 @@ export function proponerMuro(demandas: DemandasMuro, datos?: DatosArmado, previo
   const dinteles: Record<string, ArmadoDintel> = {};
   for (const x of d.dinteles ?? []) {
     if (!x.secciones.length) continue;
+    const suyo = previo?.dinteles?.[x.id];
+    if (suyo?.fijo) {
+      dinteles[x.id] = suyo;
+      continue;
+    }
     const solo: DemandasMuro = { ...d, franjas: [], machones: [], dinteles: [x] };
     const fallan = (ad?: ArmadoDintel) => {
       probados++;
@@ -220,15 +235,19 @@ export function proponerMuro(demandas: DemandasMuro, datos?: DatosArmado, previo
   }
 
   // 3. Unir los de franjas vecinas con la misma barra que se tocan y se pisan a lo largo
-  const unidos = unir(refuerzos);
+  const unidos = [...suyos, ...unir(refuerzos)];
   const sinAtar: ArmadoMuro = { ...a, ...(unidos.length ? { refuerzos: unidos } : {}), ...(Object.keys(dinteles).length ? { dinteles } : {}) };
   // 4. R5 (F29): las horquillas, si las parrillas las piden (§9.6.4(2)): 4 por m², con el Ø de un
   // cerco de pilar para la mayor vertical (§9.5.3(1): ≥ máx(6, Ø/4))
-  const propuesto: ArmadoMuro = {
-    ...sinAtar,
-    ...(motivoHorquillas(obra(sinAtar), d.tierras) ? { horquillas: horquillasPara(sinAtar) } : {}),
-    ...(d.sismo && d.machones.length ? { cercosBorde: bordePara(sinAtar, 1000 * t) } : {}),
-  };
+  const [hSuyas, bSuyos] = [fijaDe<HorquillasMuro>(previo, "horquillas"), fijaDe<NonNullable<ArmadoMuro["cercosBorde"]>>(previo, "cercosBorde")];
+  const propuesto: ArmadoMuro = conMarcas(
+    {
+      ...sinAtar,
+      ...(hSuyas ? { horquillas: hSuyas } : !esFija(previo, "horquillas") && motivoHorquillas(obra(sinAtar), d.tierras) ? { horquillas: horquillasPara(sinAtar) } : {}),
+      ...(bSuyos ? { cercosBorde: bSuyos } : !esFija(previo, "cercosBorde") && d.sismo && d.machones.length ? { cercosBorde: bordePara(sinAtar, 1000 * t) } : {}),
+    },
+    previo,
+  );
   return { armado: propuesto, comprobacion: comprobarMuro(d, obra(propuesto)), probados, sinRefuerzo, ...(motivo ? { motivo } : {}) };
 }
 

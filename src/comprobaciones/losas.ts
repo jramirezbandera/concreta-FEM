@@ -162,7 +162,7 @@ export function* pasosLosas(q: Consultas, armado: ArmadoLosas | undefined, datos
         const m = baseDe(op.bases, id, k);
         if (m !== null) momentoBase[k] = m;
       }
-      const p = proponerLosa(dem, datos, { momentoBase, ...(suyo?.baseFija ? { fija: { base: suyo.base, ...(suyo.abacos ? { abacos: suyo.abacos } : {}) } } : {}) });
+      const p = proponerLosa(dem, datos, { momentoBase, ...(suyo ? { usuario: suyo } : {}), ...(suyo?.baseFija ? { fija: { base: suyo.base, ...(suyo.abacos ? { abacos: suyo.abacos } : {}) } } : {}) });
       a = p.armado ?? undefined;
       c = p.comprobacion;
       origen = p.armado ? "propuesto" : "sin-armado";

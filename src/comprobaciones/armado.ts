@@ -8,6 +8,7 @@
  * Unidades: mm y MPa.
  */
 import { getSizesUPN } from "./concreta/data/steelProfiles.ts";
+import { erroresFijas } from "./fijas.ts";
 
 /** Barras intermedias de una cara, entre las de esquina; o las del anillo de un pilar circular. */
 export interface BarrasCara {
@@ -38,6 +39,8 @@ export interface ArmadoTramoPilar {
   /** CO1-f: los de la zona junto al pie y junto a la cabeza del tramo (`zonasCercosPilar`), si son otros. */
   cercosPie?: Cercos;
   cercosCabeza?: Cercos;
+  /** Las rutas de lo que ha puesto el usuario (`fijas.ts`): «Proponer» lo conserva y propone lo demás con ello. */
+  fijas?: string[];
 }
 
 /** Las tres secciones en que se comprueba un tramo de pilar, de abajo arriba (CO1-f). */
@@ -170,7 +173,7 @@ export const DIAMETROS = [6, 8, 10, 12, 16, 20, 25, 32];
 
 /** Lo que no vale de un armado de tramo, en palabras; vacío si es un dato admisible. */
 export function erroresArmado(t: ArmadoTramoPilar): string[] {
-  const r: string[] = [];
+  const r: string[] = erroresFijas(t);
   const diam = (d: number | undefined, que: string) => {
     if (d === undefined || !DIAMETROS.includes(d)) r.push(`${que}: Ø${String(d)} no es un diámetro de barra (${DIAMETROS.join(", ")})`);
   };
@@ -230,6 +233,8 @@ export interface ArmadoVanoViga {
    * para la separación de las barras de una viga con torsión de equilibrio (CE A19 §9.2.3(4)).
    */
   piel?: BarrasCara;
+  /** Las rutas de lo que ha puesto el usuario (`fijas.ts`): «Proponer» lo conserva y propone lo demás con ello. */
+  fijas?: string[];
 }
 
 /** El armado de un vano con los datos de la obra: lo que se le da a la comprobación. */
@@ -279,7 +284,7 @@ export function areaVano(t: ArmadoVanoViga): number {
 
 /** Lo que no vale del armado de un vano de viga, en palabras; vacío si es un dato admisible. */
 export function erroresArmadoViga(t: ArmadoVanoViga): string[] {
-  const r: string[] = [];
+  const r: string[] = erroresFijas(t);
   const barras = (c: BarrasCara | undefined, que: string, obligatoria: boolean) => {
     if (!c) {
       if (obligatoria) r.push(`falta ${que}`);
@@ -343,6 +348,8 @@ export interface RefuerzoForjado {
   barras: BarrasForjado;
   /** En un reticular (obligatorio): el refuerzo es de los ábacos (Ø y separación) o de los nervios (n por nervio). */
   en?: "abacos" | "nervios";
+  /** Lo ha puesto o cambiado el usuario: «Proponer» lo conserva y cuenta con él. */
+  fijo?: boolean;
 }
 
 /**
@@ -362,6 +369,8 @@ export interface CercosForjado {
   cercos: CercosViga;
   /** En un reticular: los cercos son de los ábacos (ramas por metro). Sin él, de los nervios. */
   en?: "abacos";
+  /** Los ha puesto o cambiado el usuario: «Proponer» los conserva y cuenta con ellos. */
+  fijo?: boolean;
 }
 
 /** CO3-l: ¿van los cercos repartidos por metro de losa (ábacos o maciza) y no por nervio? */
@@ -381,6 +390,8 @@ export interface ArmadoForjado {
    * (2026-12-05): «Proponer» la conserva y sólo propone los refuerzos y los cercos.
    */
   baseFija?: boolean;
+  /** Las rutas de lo que ha puesto el usuario (`fijas.ts`): «Proponer» lo conserva y propone lo demás con ello. */
+  fijas?: string[];
 }
 
 export const areaBarra = area;
@@ -403,7 +414,7 @@ export function textoArmadoForjado(a: ArmadoForjado): string {
 
 /** Lo que no vale del armado de una losa, en palabras; vacío si es un dato admisible. */
 export function erroresArmadoForjado(a: ArmadoForjado, reticular: boolean): string[] {
-  const r: string[] = [];
+  const r: string[] = erroresFijas(a);
   const barras = (b: BarrasForjado | undefined, que: string, porNervio: boolean) => {
     if (!b || typeof b !== "object") return void r.push(`falta ${que}`);
     if (!DIAMETROS.includes(b.diametro)) r.push(`${que}: Ø${String(b.diametro)} no es un diámetro de barra (${DIAMETROS.join(", ")})`);
@@ -463,6 +474,8 @@ export interface ArmaduraPunzonamiento {
   ramas: number;
   /** Separación radial entre perímetros, mm. */
   separacion: number;
+  /** Las rutas de lo que ha puesto el usuario (`fijas.ts`): «Proponer» lo conserva y propone lo demás con ello. */
+  fijas?: string[];
 }
 
 /**
@@ -476,7 +489,7 @@ export const textoPunzonamiento = (a: ArmaduraPunzonamiento): string => `Ø${a.d
 
 /** Lo que no vale de una armadura de punzonamiento, en palabras; vacío si es un dato admisible. */
 export function erroresPunzonamiento(a: ArmaduraPunzonamiento): string[] {
-  const r: string[] = [];
+  const r: string[] = erroresFijas(a);
   if (!a || typeof a !== "object") return ["faltan el diámetro, las ramas y la separación"];
   if (!DIAMETROS.includes(a.diametro)) r.push(`Ø${String(a.diametro)} no es un diámetro de barra (${DIAMETROS.join(", ")})`);
   if (!(Number.isInteger(a.ramas) && a.ramas >= 1)) r.push(`${String(a.ramas)} ramas por cara no vale (un entero ≥ 1)`);
@@ -567,6 +580,8 @@ export interface Zapata {
   inferior?: ParrillaZapata;
   /** La parrilla superior, si la lleva (la pide el despegue). */
   superior?: ParrillaZapata;
+  /** Las rutas de lo que ha puesto el usuario (`fijas.ts`): «Proponer» lo conserva y propone lo demás con ello. */
+  fijas?: string[];
 }
 
 /** «Ø12/200» de unas barras de zapata. */
@@ -611,7 +626,7 @@ export function tipoZapata(z: Zapata): "centrada" | "medianera" | "esquina" {
 /** Lo que no vale de una zapata, en palabras (sin mirar el modelo); vacío si es un dato admisible. */
 export function erroresZapata(z: Zapata): string[] {
   if (!z || typeof z !== "object") return ["no es una zapata"];
-  const r: string[] = [];
+  const r: string[] = erroresFijas(z);
   const dims = [z.B, z.L, z.h];
   if (dims.some((v) => v !== undefined) && dims.some((v) => v === undefined)) r.push("las dimensiones van juntas: B, L y h");
   for (const [k, v, max] of [["B", z.B, 20], ["L", z.L, 20], ["h", z.h, 4]] as const)
@@ -684,6 +699,8 @@ export interface ZapataCombinada {
   inferior?: ParrillaCombinada;
   /** La longitudinal superior, si la lleva (la piden los momentos entre pilares). */
   superior?: BarrasZapata;
+  /** Las rutas de lo que ha puesto el usuario (`fijas.ts`): «Proponer» lo conserva y propone lo demás con ello. */
+  fijas?: string[];
 }
 
 /** «4,20 × 1,80 × 0,60 · inf. x Ø16/200, y Ø12/200 · sup. Ø12/200». */
@@ -698,7 +715,7 @@ export function textoZapataCombinada(z: ZapataCombinada): string {
 /** Lo que no vale de una zapata combinada, en palabras (sin mirar el modelo); vacío si es un dato admisible. */
 export function erroresZapataCombinada(z: ZapataCombinada): string[] {
   if (!z || typeof z !== "object") return ["no es una zapata combinada"];
-  const r: string[] = [];
+  const r: string[] = erroresFijas(z);
   if (!Array.isArray(z.pilares) || z.pilares.some((p) => typeof p !== "string" || !p)) r.push("los pilares van en una lista con su id");
   else {
     if (z.pilares.length < 2) r.push("una zapata combinada lleva al menos dos pilares");
@@ -748,6 +765,8 @@ export interface VigaCimentacion {
   /** Su hormigón (un material del modelo); sin él, el de `obra.materiales.zapatas` o HA-25. */
   material?: string;
   armado?: ArmadoVanoViga;
+  /** Las rutas de lo que ha puesto el usuario (`fijas.ts`): «Proponer» lo conserva y propone lo demás con ello. */
+  fijas?: string[];
 }
 
 /** «0,40 × 0,60 · inf 3Ø16 · sup 3Ø16 · cØ8/200». */
@@ -761,7 +780,7 @@ export function textoVigaCimentacion(v: VigaCimentacion): string {
 /** Lo que no vale de una viga de cimentación, en palabras (sin mirar el modelo). */
 export function erroresVigaCimentacion(v: VigaCimentacion): string[] {
   if (!v || typeof v !== "object") return ["no es una viga de cimentación"];
-  const r: string[] = [];
+  const r: string[] = erroresFijas(v);
   if (typeof v.de !== "string" || !v.de || typeof v.a !== "string" || !v.a) r.push("faltan los pilares que une (de, a)");
   else if (v.de === v.a) r.push("une un pilar consigo mismo");
   if ((v.b === undefined) !== (v.h === undefined)) r.push("el ancho y el canto van juntos: b y h");

@@ -260,7 +260,7 @@ export function* pasosPilares(q: Consultas, armado: ArmadoPilares | undefined, d
       let extra: Partial<TramoComprobado> = {};
       let origen: TramoComprobado["origen"] = suyo ? "proyecto" : "sin-armado";
       if (op.proponer && !(op.soloSinArmado && suyo)) {
-        const p = proponerTramo(t, datos, d.valor.betaUno);
+        const p = proponerTramo(t, datos, d.valor.betaUno, suyo);
         a = p.armado ?? undefined;
         c = p.comprobacion;
         origen = p.armado ? "propuesto" : "sin-armado";

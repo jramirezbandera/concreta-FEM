@@ -9,6 +9,7 @@ import { esGenerado } from "./enCalculo.ts";
 import type { Consultas, Respuesta } from "../compilador/consultas.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { armadoViga, DATOS_ARMADO, textoArmadoViga, type ArmadoVanoViga, type DatosArmado } from "./armado.ts";
+import { conFijas, esFija } from "./fijas.ts";
 import { proponerVano, unificarApoyo, type LadoApoyo, type ZonasFijas } from "./armar/vigas.ts";
 import { comprobarVano, type ComprobacionVano, type FilaViga, type PendienteViga } from "./comprobar/vigas.ts";
 import { comprobarVanoAcero } from "./comprobar/vigasAcero.ts";
@@ -58,6 +59,8 @@ export interface VanoComprobado {
   filas?: FilaResumenViga[];
   /** Con una propuesta: los armados probados. */
   probados?: number;
+  /** Con una propuesta: lo que ha puesto el usuario y se queda corto. */
+  aviso?: string;
 }
 
 export interface VigaComprobada {
@@ -175,11 +178,11 @@ export function* pasosVigas(q: Consultas, armado: ArmadoVigas | undefined, datos
       let extra: Partial<VanoComprobado> = {};
       let origen: VanoComprobado["origen"] = suyo ? "proyecto" : "sin-armado";
       if (op.proponer && !(op.soloSinArmado && suyo)) {
-        const p = proponerVano(d.valor, v, datos);
+        const p = proponerVano(d.valor, v, datos, suyo ? { usuario: suyo } : {});
         a = p.armado ?? undefined;
         c = p.comprobacion;
         origen = p.armado ? "propuesto" : "sin-armado";
-        extra = { probados: p.probados };
+        extra = { probados: p.probados, ...(p.aviso ? { aviso: p.aviso } : {}) };
         if (!p.armado) return { ...base, origen, cumple: false, aprovechamiento: null, pendientes: [{ motivo: p.motivo ?? "sin propuesta" }], ...extra };
       } else if (suyo) c = comprobarVano(d.valor, v, armadoViga(suyo, datos));
       else return { ...base, origen, cumple: false, aprovechamiento: null, pendientes: [{ motivo: "el vano no tiene armado en el proyecto" }] };
@@ -202,7 +205,7 @@ export function* pasosVigas(q: Consultas, armado: ArmadoVigas | undefined, datos
       const lado = (v: VanoPortico, l: 0 | 1): LadoApoyo | null => {
         const campo = (v.invertida ? l === 0 : l === 1) ? "superiorFin" : "superiorInicio";
         const h = hechos.get(v.clave);
-        if (h) return { armado: h.a, campo, ...(h.origen === "propuesto" ? { libre: { d: h.d, v: h.v, fijas: fijas.get(v.clave) ?? {} } } : {}) };
+        if (h) return { armado: h.a, campo, ...(h.origen === "propuesto" && !esFija(h.a, campo) ? { libre: { d: h.d, v: h.v, fijas: fijas.get(v.clave) ?? {}, ...(conFijas(h.a) ? { usuario: h.a } : {}) } } : {}) };
         const suyo = armado?.[v.viga]?.[v.vano];
         return suyo ? { armado: suyo, campo } : null;
       };

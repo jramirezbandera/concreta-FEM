@@ -34,8 +34,12 @@
  * Las tablas (CO5-h): lados de 0,80 a 8,00 m cada 5 cm; cantos de 0,40 a 2,00 m cada
  * 5 cm; parrillas de Ø12 a Ø25 cada 300 a 100 mm (múltiplos de 25), de menos a más acero por metro (a
  * igual acero, la de menor diámetro, que ancla mejor).
+ *
+ * Lo que ha puesto el usuario (`fijas.ts`: un lado, el canto, una parrilla) es una tabla de un solo
+ * puesto: no se mueve, y se busca lo demás con ello.
  */
-import { areaBarra, type BarrasZapata, type ParrillaZapata, type Zapata } from "../armado.ts";
+import { areaBarra, type BarrasZapata, type Zapata } from "../armado.ts";
+import { conMarcas, fijaDe, motivoConFijas } from "../fijas.ts";
 import { comprobarZapata, type ComprobacionZapata, type DatosZapata, type GrupoZapata, type OtroPilar, type ZapataCompleta } from "../comprobar/zapatas.ts";
 import type { DemandasZapata } from "../demandas/zapatas.ts";
 
@@ -57,6 +61,12 @@ export function tablaBarrasZapata(): BarrasZapata[] {
     .map((b, i) => ({ b, i, a: areaBarra(b.diametro) / b.separacion }))
     .sort((p, q) => p.a - q.a || p.b.diametro - q.b.diametro || p.i - q.i)
     .map((x) => x.b);
+}
+
+/** La tabla de una cosa: la dada o, si la ha puesto el usuario, sólo lo que ha puesto. */
+export function tablaDe<T>(previa: { fijas?: readonly string[] } | null | undefined, ruta: string, tabla: readonly T[]): readonly T[] {
+  const x = fijaDe<T>(previa, ruta);
+  return x === undefined ? tabla : [x];
 }
 
 export interface PropuestaZapata {
@@ -111,24 +121,32 @@ type Vistas = Map<string, ComprobacionZapata>;
 
 /** La búsqueda de `proponerZapata`: cuadrada (`rect` false) o con B y L por separado (exportada para las pruebas). */
 export function buscarZapata(D: DemandasZapata, previa: Zapata | undefined, d: DatosZapata, otros: readonly OtroPilar[], rect: boolean, vistas: Vistas = new Map()): PropuestaZapata {
-  const barras = tablaBarrasZapata();
+  const todas = tablaBarrasZapata();
+  const una = <T,>(ruta: string, tabla: readonly T[]) => tablaDe(previa, ruta, tabla);
+  const [ladosX, ladosY, cantos] = [una("B", LADOS), una("L", LADOS), una("h", CANTOS)];
+  const T = { ix: una("inferior.x", todas), iy: una("inferior.y", todas), sx: una("superior.x", todas), sy: una("superior.y", todas) };
+  const [fijoX, fijoY] = [ladosX.length === 1, ladosY.length === 1];
+  const sin = (motivo: string) => motivoConFijas(motivo, previa);
   const fijo: Zapata = {};
   for (const k of ["linderos", "centradoras", "material", "tierras"] as const) if (previa?.[k] !== undefined) (fijo as Record<string, unknown>)[k] = previa[k];
   const primeroDe = (c: number) => LADOS.findIndex((l) => l >= Math.max(c, 0) + 2 * VUELO_MINIMO - 1e-9);
+  // Una centrada es cuadrada si los dos lados están por buscar; con uno del usuario, el otro va solo
+  const suelta = rect || fijoX || fijoY;
   const ladoMayor = D.circular ? D.cx : Math.max(D.cx, D.cy);
-  const [bx0, by0] = rect ? [primeroDe(D.cx), primeroDe(D.circular ? D.cx : D.cy)] : [primeroDe(ladoMayor), primeroDe(ladoMayor)];
+  let [bx0, by0] = suelta ? [primeroDe(D.cx), primeroDe(D.circular ? D.cx : D.cy)] : [primeroDe(ladoMayor), primeroDe(ladoMayor)];
   if (bx0 < 0 || by0 < 0) return { zapata: null, comprobacion: vacia(D), probados: 0, motivo: "el pilar es demasiado grande para la tabla de zapatas" };
-  const minimo: Estado = { bx: bx0, by: by0, canto: 0, ix: 0, iy: 0, sx: -1, sy: -1 };
-  const largo: Record<keyof Estado, number> = { bx: LADOS.length, by: LADOS.length, canto: CANTOS.length, ix: barras.length, iy: barras.length, sx: barras.length, sy: barras.length };
+  if (fijoX) bx0 = 0;
+  if (fijoY) by0 = 0;
+  const minimo: Estado = { bx: bx0, by: by0, canto: 0, ix: 0, iy: 0, sx: T.sx.length === 1 ? 0 : -1, sy: T.sy.length === 1 ? 0 : -1 };
+  const largo: Record<keyof Estado, number> = { bx: ladosX.length, by: ladosY.length, canto: cantos.length, ix: T.ix.length, iy: T.iy.length, sx: T.sx.length, sy: T.sy.length };
   const zapata = (e: Estado): ZapataCompleta => {
-    const parrilla = (a: number, b: number): ParrillaZapata => ({ x: barras[a]!, y: barras[b]! });
-    return { ...fijo, B: LADOS[e.bx]!, L: LADOS[e.by]!, h: CANTOS[e.canto]!, inferior: parrilla(e.ix, e.iy), ...(e.sx >= 0 || e.sy >= 0 ? { superior: parrilla(Math.max(e.sx, 0), Math.max(e.sy, 0)) } : {}) };
+    return { ...fijo, B: ladosX[e.bx]!, L: ladosY[e.by]!, h: cantos[e.canto]!, inferior: { x: T.ix[e.ix]!, y: T.iy[e.iy]! }, ...(e.sx >= 0 || e.sy >= 0 ? { superior: { x: T.sx[Math.max(e.sx, 0)]!, y: T.sy[Math.max(e.sy, 0)]! } } : {}) };
   };
   /** Una planta admisible: en la tabla y, si es rectangular, no más alargada que `RELACION_LADOS` (salvo si lo es el pilar). */
   const admisible = (e: Estado) => {
-    if (e.bx < minimo.bx || e.by < minimo.by || e.bx >= LADOS.length || e.by >= LADOS.length) return false;
-    const [b, l] = [LADOS[e.bx]!, LADOS[e.by]!];
-    return Math.max(b, l) <= RELACION_LADOS * Math.min(b, l) + 1e-9 || (e.bx === minimo.bx && e.by === minimo.by);
+    if (e.bx < minimo.bx || e.by < minimo.by || e.bx >= ladosX.length || e.by >= ladosY.length) return false;
+    const [b, l] = [ladosX[e.bx]!, ladosY[e.by]!];
+    return fijoX || fijoY || Math.max(b, l) <= RELACION_LADOS * Math.min(b, l) + 1e-9 || (e.bx === minimo.bx && e.by === minimo.by);
   };
   /** El lado que crece a lo largo del lindero (no mueve la excentricidad): L con un lindero según x, B según y. */
   const aLoLargo: "bx" | "by" = fijo.linderos?.length === 1 && fijo.linderos[0]![1] === "y" ? "bx" : "by";
@@ -150,7 +168,7 @@ export function buscarZapata(D: DemandasZapata, previa: Zapata | undefined, d: D
   const rigidas = d.rigidas ?? true;
   const flexible = (x: ComprobacionZapata) => rigidas && x.rigida === false;
   for (let vuelta = 0; ; vuelta++) {
-    if (impide(c).length) return { zapata: null, comprobacion: c, probados, motivo: impide(c).map((p) => p.motivo).join("; ") };
+    if (impide(c).length) return { zapata: null, comprobacion: c, probados, motivo: sin(impide(c).map((p) => p.motivo).join("; ")) };
     // Si no falla nada, la comprobación que corta en la primera fila que falla ya es la entera: no
     // ha cortado (con `parar` sólo cambia lo que pasa a partir de una fila que falla)
     if (!c.filas.some((f) => f.estado === "fail")) {
@@ -160,7 +178,7 @@ export function buscarZapata(D: DemandasZapata, previa: Zapata | undefined, d: D
       if (vuelta > 2000 || e.canto + 1 >= largo.canto) {
         // Ningún canto la deja rígida: la flexible que cumple (buscada desde el principio), con su aviso
         const f = buscarZapata(D, previa, { ...d, rigidas: false }, otros, rect, vistas);
-        const aviso = `ningún canto de la tabla (hasta ${CANTOS.at(-1)!.toFixed(2).replace(".", ",")} m) la deja rígida (vuelo ≤ 2h): se propone flexible; con vigas centradoras o una zapata combinada vuela menos`;
+        const aviso = largo.canto === 1 ? `con el canto que ha puesto usted no queda rígida (vuelo ≤ 2h)` : `ningún canto de la tabla (hasta ${CANTOS.at(-1)!.toFixed(2).replace(".", ",")} m) la deja rígida (vuelo ≤ 2h): se propone flexible; con vigas centradoras o una zapata combinada vuela menos`;
         return { ...f, probados: probados + f.probados, ...(f.zapata ? { aviso } : {}) };
       }
       e.canto++;
@@ -168,18 +186,18 @@ export function buscarZapata(D: DemandasZapata, previa: Zapata | undefined, d: D
       continue;
     }
     const g = PRIORIDAD.find((x) => c.filas.some((f) => f.estado === "fail" && f.grupo === x))!;
-    if (vuelta > 2000) return { zapata: null, comprobacion: c, probados, motivo: sinPropuesta(g) };
+    if (vuelta > 2000) return { zapata: null, comprobacion: c, probados, motivo: sin(sinPropuesta(g)) };
     if (g === "planta") {
       // Centrada: los dos lados a la vez. Rectangular: el mejor de subir B o subir L
-      const opciones: Estado[] = (rect ? [{ ...e, [aLoLargo]: e[aLoLargo] + 1 }, { ...e, [aLoLargo === "bx" ? "by" : "bx"]: e[aLoLargo === "bx" ? "by" : "bx"] + 1 }] : [{ ...e, bx: e.bx + 1, by: e.by + 1 }]).filter(admisible);
-      if (!opciones.length) return { zapata: null, comprobacion: c, probados, motivo: sinPropuesta(g) };
+      const opciones: Estado[] = (suelta ? [{ ...e, [aLoLargo]: e[aLoLargo] + 1 }, { ...e, [aLoLargo === "bx" ? "by" : "bx"]: e[aLoLargo === "bx" ? "by" : "bx"] + 1 }] : [{ ...e, bx: e.bx + 1, by: e.by + 1 }]).filter(admisible);
+      if (!opciones.length) return { zapata: null, comprobacion: c, probados, motivo: sin(sinPropuesta(g)) };
       let mejor: { e: Estado; c: ComprobacionZapata; puntos: [number, number] } | null = null;
       for (const o of opciones) {
         const x = probar(o, true);
         const planta = x.filas.filter((f) => f.grupo === "planta");
         const falla = planta.some((f) => f.estado === "fail");
         // Sin fallo en el terreno, la de menos área; si no, la que más baja su peor aprovechamiento
-        const puntos: [number, number] = falla ? [1, Math.max(...planta.map((f) => (Number.isFinite(f.aprovechamiento) ? f.aprovechamiento : 1e9)))] : [0, LADOS[o.bx]! * LADOS[o.by]!];
+        const puntos: [number, number] = falla ? [1, Math.max(...planta.map((f) => (Number.isFinite(f.aprovechamiento) ? f.aprovechamiento : 1e9)))] : [0, ladosX[o.bx]! * ladosY[o.by]!];
         if (!mejor || puntos[0] < mejor.puntos[0] || (puntos[0] === mejor.puntos[0] && puntos[1] < mejor.puntos[1] - 1e-12)) mejor = { e: o, c: x, puntos };
       }
       Object.assign(e, mejor!.e);
@@ -191,7 +209,7 @@ export function buscarZapata(D: DemandasZapata, previa: Zapata | undefined, d: D
       // A3-19: agotada una parrilla, antes de rendirse, más canto (con él baja el acero que hace falta)
       // y la parrilla, otra vez desde la menor: una esquina grande sin centradoras quedaba «sin propuesta»
       // con una rígida que cumplía
-      if (k === "canto" || e.canto + 1 >= largo.canto) return { zapata: null, comprobacion: c, probados, motivo: sinPropuesta(g) };
+      if (k === "canto" || e.canto + 1 >= largo.canto) return { zapata: null, comprobacion: c, probados, motivo: sin(sinPropuesta(g)) };
       e.canto++;
       e[k] = minimo[k];
       c = probar(e, true);
@@ -204,7 +222,7 @@ export function buscarZapata(D: DemandasZapata, previa: Zapata | undefined, d: D
   for (let cambia = true; cambia; ) {
     cambia = false;
     const bajadas: [Partial<Record<keyof Estado, number>>, boolean][] = [
-      ...(rect ? ([[{ bx: e.bx - 1 }, e.bx > minimo.bx], [{ by: e.by - 1 }, e.by > minimo.by]] as [Partial<Record<keyof Estado, number>>, boolean][]) : [[{ bx: e.bx - 1, by: e.by - 1 }, e.bx > minimo.bx && e.by > minimo.by] as [Partial<Record<keyof Estado, number>>, boolean]]),
+      ...(suelta ? ([[{ bx: e.bx - 1 }, e.bx > minimo.bx], [{ by: e.by - 1 }, e.by > minimo.by]] as [Partial<Record<keyof Estado, number>>, boolean][]) : [[{ bx: e.bx - 1, by: e.by - 1 }, e.bx > minimo.bx && e.by > minimo.by] as [Partial<Record<keyof Estado, number>>, boolean]]),
       ...(["canto", "ix", "iy", "sx", "sy"] as const).map((k) => [{ [k]: e[k] - 1 }, e[k] > minimo[k]] as [Partial<Record<keyof Estado, number>>, boolean]),
     ];
     for (const [cambio, puede] of bajadas) {
@@ -220,7 +238,7 @@ export function buscarZapata(D: DemandasZapata, previa: Zapata | undefined, d: D
       }
     }
   }
-  return { zapata: zapata(e), comprobacion: c, probados };
+  return { zapata: conMarcas(zapata(e), previa), comprobacion: c, probados };
 }
 
 function sinPropuesta(g: GrupoZapata): string {

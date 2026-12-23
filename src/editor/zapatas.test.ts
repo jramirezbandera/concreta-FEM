@@ -170,7 +170,7 @@ describe("cambiar y quitar", () => {
     // El canto a todas: P3, sin medidas, no puede llevar sólo el canto (las tres van juntas)
     expect(zapatasCambiadas(zs, { h: 0.8 }).ok).toBe(false);
     const r = zapatasCambiadas({ P1: zs.P1, P2: zs.P2 }, { h: 0.8, tierras: 0.5 });
-    expect(r.ok && r.zapatas).toEqual({ P1: { ...zs.P1, h: 0.8, tierras: 0.5 }, P2: { ...zs.P2, h: 0.8, tierras: 0.5 } });
+    expect(r.ok && r.zapatas).toEqual({ P1: { ...zs.P1, h: 0.8, tierras: 0.5, fijas: ["h"] }, P2: { ...zs.P2, h: 0.8, tierras: 0.5, fijas: ["h"] } });
     // Pasar a centradas: fuera linderos y centradoras; a esquina, conserva el lindero que tenía
     const cen = zapatasCambiadas(zs, (z) => ({ linderos: linderosDeTipo(z, "centrada") }));
     expect(cen.ok && Object.values(cen.zapatas).every((z) => !z.linderos && !z.centradoras)).toBe(true);

@@ -35,6 +35,7 @@
  *
  * Lo que no se comprueba va a `pendientes` y la zapata no cumple.
  */
+import { conMarcas, motivoConFijas } from "./fijas.ts";
 import type { Consultas, Respuesta } from "../compilador/consultas.ts";
 import type { Situacion } from "../combinaciones/generador.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
@@ -51,7 +52,7 @@ import { deslizamientoGiro, filasTerrenoSituacion } from "./terrenoSituacion.ts"
 import { demandasZapata, reaccionBase } from "./demandas/zapatas.ts";
 import { SITUACIONES_ELU } from "./demandas/pilares.ts";
 import { SITUACIONES_GEO } from "./demandas/zapatas.ts";
-import { CANTOS, LADOS, tablaBarrasZapata, VUELO_MINIMO } from "./armar/zapatas.ts";
+import { CANTOS, LADOS, tablaBarrasZapata, tablaDe, VUELO_MINIMO } from "./armar/zapatas.ts";
 
 /** ZC-b: un pilar de en medio, a menos de esto (grados) de la recta del primero al último, vista desde el primero. */
 export const ANGULO_ALINEADOS = 15;
@@ -972,7 +973,10 @@ interface EstadoZC {
  * resultante de G + Q (ZC-c).
  */
 export function proponerCombinada(D: DemandasCombinada, previa: ZapataCombinada, d: DatosZapata): PropuestaCombinada {
-  const barras = tablaBarrasZapata();
+  // Lo que ha puesto el usuario: una tabla de un solo puesto
+  const todas = tablaBarrasZapata();
+  const [largos, lados, cantos] = [tablaDe(previa, "L", LARGOS), tablaDe(previa, "B", LADOS), tablaDe(previa, "h", CANTOS)];
+  const [bx, by, bs] = [tablaDe(previa, "inferior.x", todas), tablaDe(previa, "inferior.y", todas), tablaDe(previa, "superior", todas)];
   const fijo: ZapataCombinada = { pilares: previa.pilares };
   for (const k of ["lindero", "material", "tierras", "centro"] as const) if (previa[k] !== undefined) (fijo as unknown as Record<string, unknown>)[k] = previa[k];
   if (fijo.centro === undefined && fijo.lindero === undefined) {
@@ -982,14 +986,14 @@ export function proponerCombinada(D: DemandasCombinada, previa: ZapataCombinada,
     fijo.centro = Math.round(fijo.centro * 1000) / 1000;
   }
   const primeroDe = (tabla: readonly number[], x: number) => tabla.findIndex((l) => l >= x - 1e-9);
-  const iL0 = primeroDe(LARGOS, largoMinimo(D.eje, fijo, fijo.centro ?? 0));
-  const iB0 = primeroDe(LADOS, anchoMinimo(D.eje));
+  const iL0 = largos.length === 1 ? 0 : primeroDe(LARGOS, largoMinimo(D.eje, fijo, fijo.centro ?? 0));
+  const iB0 = lados.length === 1 ? 0 : primeroDe(LADOS, anchoMinimo(D.eje));
   if (iL0 < 0 || iB0 < 0) return { zapata: null, comprobacion: vacia(D.id), probados: 0, motivo: "los pilares no caben en la tabla de zapatas" };
   const minimo: EstadoZC = { iL: iL0, iB: iB0, ih: 0, ix: 0, iy: 0, is: 0 };
-  const largo: Record<keyof EstadoZC, number> = { iL: LARGOS.length, iB: LADOS.length, ih: CANTOS.length, ix: barras.length, iy: barras.length, is: barras.length };
-  const zapata = (e: EstadoZC): CombinadaCompleta => ({ ...fijo, L: LARGOS[e.iL]!, B: LADOS[e.iB]!, h: CANTOS[e.ih]!, inferior: { x: barras[e.ix]!, y: barras[e.iy]! }, ...(e.is >= 0 ? { superior: barras[e.is]! } : {}) });
+  const largo: Record<keyof EstadoZC, number> = { iL: largos.length, iB: lados.length, ih: cantos.length, ix: bx.length, iy: by.length, is: bs.length };
+  const zapata = (e: EstadoZC): CombinadaCompleta => ({ ...fijo, L: largos[e.iL]!, B: lados[e.iB]!, h: cantos[e.ih]!, inferior: { x: bx[e.ix]!, y: by[e.iy]! }, ...(e.is >= 0 ? { superior: bs[e.is]! } : {}) });
   let probados = 0;
-  const volumen = (e: EstadoZC) => LARGOS[e.iL]! * LADOS[e.iB]! * CANTOS[e.ih]!;
+  const volumen = (e: EstadoZC) => largos[e.iL]! * lados[e.iB]! * cantos[e.ih]!;
   const probar = (e: EstadoZC) => {
     probados++;
     return comprobarCombinada(D, zapata(e), d, { parar: true });
@@ -1017,17 +1021,17 @@ export function proponerCombinada(D: DemandasCombinada, previa: ZapataCombinada,
         continue;
       }
       const g = PRIORIDAD_ZC.find((x) => c.filas.some((f) => f.estado === "fail" && f.grupo === x))!;
-      if (vuelta > 3000) return { zapata: null, comprobacion: c, probados, motivo: sinPropuesta(g) };
+      if (vuelta > 3000) return { zapata: null, comprobacion: c, probados, motivo: motivoConFijas(sinPropuesta(g), previa) };
       if (g === "planta") {
         // El largo o el ancho: el que deja cumplir el terreno con menos área o, si no, el que más baja su aprovechamiento
         const opciones = [{ ...e, iL: e.iL + 1 }, { ...e, iB: e.iB + 1 }].filter((o) => o.iL < largo.iL && o.iB < largo.iB);
-        if (!opciones.length) return { zapata: null, comprobacion: c, probados, motivo: sinPropuesta(g) };
+        if (!opciones.length) return { zapata: null, comprobacion: c, probados, motivo: motivoConFijas(sinPropuesta(g), previa) };
         let mejor: { e: EstadoZC; c: ComprobacionCombinada; p: [number, number] } | null = null;
         for (const o of opciones) {
           const x = probar(o);
           const pl = x.filas.filter((f) => f.grupo === "planta");
           const fp = pl.some((f) => f.estado === "fail");
-          const p: [number, number] = fp ? [1, Math.max(...pl.map((f) => (Number.isFinite(f.aprovechamiento) ? f.aprovechamiento : 1e9)))] : [0, LARGOS[o.iL]! * LADOS[o.iB]!];
+          const p: [number, number] = fp ? [1, Math.max(...pl.map((f) => (Number.isFinite(f.aprovechamiento) ? f.aprovechamiento : 1e9)))] : [0, largos[o.iL]! * lados[o.iB]!];
           if (!mejor || p[0] < mejor.p[0] || (p[0] === mejor.p[0] && p[1] < mejor.p[1] - 1e-12)) mejor = { e: o, c: x, p };
         }
         Object.assign(e, mejor!.e);
@@ -1038,7 +1042,7 @@ export function proponerCombinada(D: DemandasCombinada, previa: ZapataCombinada,
         // El canto o el ancho (la flexión y el cortante a lo largo crecen con los dos): el que lo arregla con
         // menos hormigón o, si ninguno, el que más baja lo que falla por cada m³ de más
         const opciones = [{ ...e, ih: e.ih + 1 }, { ...e, iB: e.iB + 1 }].filter((o) => o.ih < largo.ih && o.iB < largo.iB);
-        if (!opciones.length) return { zapata: null, comprobacion: c, probados, motivo: sinPropuesta(g) };
+        if (!opciones.length) return { zapata: null, comprobacion: c, probados, motivo: motivoConFijas(sinPropuesta(g), previa) };
         const peor = (x: ComprobacionCombinada) => Math.max(0, ...x.filas.filter((f) => f.grupo === "canto" && f.estado === "fail").map((f) => (Number.isFinite(f.aprovechamiento) ? f.aprovechamiento : 1e9)));
         const v0 = volumen(e);
         const p0 = peor(c);
@@ -1054,7 +1058,7 @@ export function proponerCombinada(D: DemandasCombinada, previa: ZapataCombinada,
         continue;
       }
       const k = CLAVES_ZC[g];
-      if (e[k] + 1 >= largo[k]) return { zapata: null, comprobacion: c, probados, motivo: sinPropuesta(g) };
+      if (e[k] + 1 >= largo[k]) return { zapata: null, comprobacion: c, probados, motivo: motivoConFijas(sinPropuesta(g), previa) };
       e[k]++;
       c = probar(e);
     }
@@ -1083,13 +1087,13 @@ export function proponerCombinada(D: DemandasCombinada, previa: ZapataCombinada,
   // más allá del tercero no pasa del 0,2 %, a cuatro veces el coste. Las mejoras no siguen el largo:
   // parar en cuanto uno sale peor las perdía
   let mejor = primera;
-  for (let iL = minimo.iL + PASO_LARGO; iL < LARGOS.length && iL <= minimo.iL + ARRANQUES_LARGO * PASO_LARGO; iL += PASO_LARGO) {
-    if (!(LARGOS[iL]! * LADOS[minimo.iB]! * CANTOS[minimo.ih]! < volumen(mejor.e) - 1e-9)) break;
+  for (let iL = minimo.iL + PASO_LARGO; iL < largos.length && iL <= minimo.iL + ARRANQUES_LARGO * PASO_LARGO; iL += PASO_LARGO) {
+    if (!(largos[iL]! * lados[minimo.iB]! * cantos[minimo.ih]! < volumen(mejor.e) - 1e-9)) break;
     const x = buscar({ ...minimo, iL }, false);
     if ("e" in x && volumen(x.e) < volumen(mejor.e) - 1e-9) mejor = x;
   }
   const e = mejor.e;
-  return { zapata: zapata(e), comprobacion: comprobarCombinada(D, zapata(e), d), probados };
+  return { zapata: conMarcas(zapata(e), previa), comprobacion: comprobarCombinada(D, zapata(e), d), probados };
 }
 
 const PRIORIDAD_ZC: readonly GrupoZapata[] = ["planta", "canto", "inferior-x", "inferior-y", "superior-x"];

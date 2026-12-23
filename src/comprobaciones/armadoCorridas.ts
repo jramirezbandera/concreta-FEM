@@ -26,6 +26,7 @@
  *
  * Puro: sin IO.
  */
+import { erroresFijas } from "./fijas.ts";
 import { DIAMETROS, erroresArmadoViga, type ArmadoVanoViga, type BarrasZapata } from "./armado.ts";
 import { CARAS_MURO, type CaraMuro } from "./armadoMuros.ts";
 
@@ -70,6 +71,8 @@ export interface ZapataCorrida extends VuelosCorrida {
   comun?: { vuelo?: number };
   /** La armadura de la cara de arriba: las barras a lo largo del muro o, con `comun`, en las dos direcciones. */
   superior?: BarrasZapata;
+  /** Las rutas de lo que ha puesto el usuario (`fijas.ts`): «Proponer» lo conserva y propone lo demás con ello. */
+  fijas?: string[];
 }
 
 /** Los vuelos del tramo i (desde 0): los suyos o los del muro; el del lindero, 0. */
@@ -124,7 +127,7 @@ export function textoZapataCorrida(z: ZapataCorrida): string {
 /** Lo que no vale de una zapata corrida, en palabras; vacío si es un dato admisible. */
 export function erroresZapataCorrida(z: ZapataCorrida): string[] {
   if (!z || typeof z !== "object") return ["no es una zapata corrida"];
-  const r: string[] = [];
+  const r: string[] = erroresFijas(z);
   const vuelo = (v: unknown, que: string) => {
     if (v !== undefined && !(typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 10)) r.push(`${que} tiene que estar entre 0 y 10 m`);
   };

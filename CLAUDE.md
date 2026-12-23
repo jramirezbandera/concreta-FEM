@@ -1549,6 +1549,10 @@
   - **V5-7 y V5-9, en parte:** el informe sin notación de programador (cambia su sha256) y la paleta por grupos. **Corregido:** un ejemplo que se volvía a abrir salía «sin armado» en Comprobación.
   - **El 3D se encuadra por las ocho esquinas de la caja** (`cenir`, `vista3d.ts`): la esquina más cercana se salía por debajo. Pasan los bancos de Chrome y la PWA.
   - **V5-8 y V5-9, los paneles de Resultados y Comprobación** (el mismo día): cada modo empieza por sus cifras y el dibujo de lo elegido (`app/src/pantallas/DibujosResultado.tsx`), con las tablas y las explicaciones plegadas. En Comprobación, **«sin comprobar» se cuenta aparte de «no cumple»** (`estadoParte.ts`); la ficha lleva la comprobación que manda y el croquis, y en el banco las reglas de armado van detrás de las comprobaciones con esfuerzos (`regla`).
+- **2026-12-23: el armado se cambia sobre el dibujo, sin «Aplicar», y lo del usuario se respeta** (de la prueba de uso; `comprobaciones.md` §8.55). Las comprobaciones no cambian.
+  - **`fijas`** (en el armado de cada parte, la lista de lo que ha puesto el usuario por su ruta) y **`fijo`** (en un refuerzo, unos cercos de losa o un dintel): «Proponer» y `fem armar` lo conservan, calculan lo demás con ello y dicen qué se queda corto. En todas las piezas (`src/comprobaciones/fijas.ts`). Sin nada fijado, lo propuesto es lo de antes.
+  - **El banco de armado** (`FormArmado.tsx`, `EditorBarra.tsx`): se guarda solo, un paso de deshacer por cambio, con un candado en cada armadura; un clic en una barra del despiece la edita ahí mismo, en todos los vanos que cruza; el formulario de un vano, en tres columnas como el dibujo.
+  - **Las patillas (cambia CO6-h):** en un apoyo extremo y en la punta de un voladizo, siempre con patilla, de 10 Ø como mínimo.
 - **Siguiente paso:**
   - **decidido el 2026-10-14:** se acepta el coste de F3 (la esquina fina se queda) y se aparca la rigidez de F2-9 hasta volver a tocar el mallador (`fase-f2.md` §4);
   - **hecha el 2026-10-19:** la fase HR (C2-d a todos los pilares, F2-9), con su oráculo externo y la regresión de precisión local (`fase-hr.md`);

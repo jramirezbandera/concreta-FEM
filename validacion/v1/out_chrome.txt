@@ -9,53 +9,53 @@ BIEN  nucleo: abierto con .fem/ (guardados), mismo sha256
 BIEN  edificio: sha256 en Chrome a319fd1318cfcb62 = fem calcular a319fd1318cfcb62
 BIEN  edificio: abierto con .fem/ (guardados), mismo sha256
 BIEN  alterado: no se usa y se dice por qué («servidor local / /p/alterado/proyecto.json · vigilando cambios
-compilado en 0,25 s y calculado en 0,18 s · los guardados no valían: resultados.bin no es el que se guardó (su sha256 no coincide)
+compilado en 0,28 s y calculado en 0,20 s · los guardados no valían: resultados.bin no es el que se guardó (su sha256 no coincide)
 kN · m
 2138 nudos · 5463 ecuaciones · 314 barras · 1645 láminas»)
 
 ## Criterio 4: fluidez en el edificio objetivo
-1022: abrir y calcular 0.26 s (compilar y calcular en el worker 0.16 s, resto 0.10 s); abrir con .fem: el dibujo 0.20 s, los resultados 0.23 s
-ejemplo: abrir y calcular 1.20 s (compilar y calcular en el worker 0.75 s, resto 0.45 s); abrir con .fem: el dibujo 0.28 s, los resultados 0.33 s
-nucleo: abrir y calcular 0.55 s (compilar y calcular en el worker 0.47 s, resto 0.08 s); abrir con .fem: el dibujo 0.22 s, los resultados 0.35 s
-edificio: abrir y calcular 7.70 s (compilar y calcular en el worker 7.62 s, resto 0.08 s); abrir con .fem: el dibujo 0.26 s, los resultados 3.17 s
-BIEN  abrir con .fem/: el dibujo en 0.26 s ≤ 2 s
-  abrir con .fem/: los resultados, tras compilar, en 3.17 s (información)
-BIEN  abrir y calcular: el cálculo (7.62 s) más 0.08 s ≤ 1 s
-  planta N3 (modelo): 225 ms
-  planta N5 (modelo): 25 ms
-  vista cargas: 27 ms
-  vista malla: 40 ms
-  pantalla losas: 146 ms
-  magnitud M11: 286 ms
-  magnitud M22: 99 ms
-  planta N2 (losas): 232 ms
-  combinación: un caso (losas): 67 ms
-  combinación: por defecto (losas): 22 ms
-  clic en el mapa (valor del punto): 17 ms
-  pantalla vigas: 419 ms
-  otra viga: 23 ms
-  esfuerzo Vz: 164 ms
-  cursor de la viga (30 pasos): 488 ms
-  pantalla pilares: 92 ms
-  planta N1 (pilares): 11 ms
-  elegir un pilar: 17 ms
-  pantalla desplomes (3D y deformada): 106 ms
-  girar el 3D (40 pasos): 376 ms
-  pantalla revisión: 3194 ms
-  pantalla modelo: 387 ms
-  3D del modelo: 2 ms
-  girar el 3D del modelo (40 pasos): 386 ms
-BIEN  planta N3 (modelo): 225 ms ≤ 500 ms
-BIEN  planta N5 (modelo): 25 ms ≤ 500 ms
-BIEN  magnitud M11: 286 ms ≤ 500 ms
-BIEN  magnitud M22: 99 ms ≤ 500 ms
-BIEN  planta N2 (losas): 232 ms ≤ 500 ms
-BIEN  combinación: un caso (losas): 67 ms ≤ 500 ms
-BIEN  combinación: por defecto (losas): 22 ms ≤ 500 ms
-BIEN  planta N1 (pilares): 11 ms ≤ 500 ms
+1022: abrir y calcular 0.28 s (compilar y calcular en el worker 0.18 s, resto 0.10 s); abrir con .fem: el dibujo 0.22 s, los resultados 0.25 s
+ejemplo: abrir y calcular 1.01 s (compilar y calcular en el worker 0.64 s, resto 0.37 s); abrir con .fem: el dibujo 0.32 s, los resultados 0.36 s
+nucleo: abrir y calcular 0.54 s (compilar y calcular en el worker 0.46 s, resto 0.08 s); abrir con .fem: el dibujo 0.21 s, los resultados 0.34 s
+edificio: abrir y calcular 7.57 s (compilar y calcular en el worker 7.48 s, resto 0.09 s); abrir con .fem: el dibujo 0.50 s, los resultados 3.51 s
+BIEN  abrir con .fem/: el dibujo en 0.50 s ≤ 2 s
+  abrir con .fem/: los resultados, tras compilar, en 3.51 s (información)
+BIEN  abrir y calcular: el cálculo (7.48 s) más 0.09 s ≤ 1 s
+  planta N3 (modelo): 273 ms
+  planta N5 (modelo): 23 ms
+  vista cargas: 29 ms
+  vista malla: 56 ms
+  pantalla losas: 165 ms
+  magnitud M11: 340 ms
+  magnitud M22: 116 ms
+  planta N2 (losas): 281 ms
+  combinación: un caso (losas): 85 ms
+  combinación: por defecto (losas): 21 ms
+  clic en el mapa (valor del punto): 19 ms
+  pantalla vigas: 520 ms
+  otra viga: 42 ms
+  esfuerzo Vz: 195 ms
+  cursor de la viga (30 pasos): 497 ms
+  pantalla pilares: 129 ms
+  planta N1 (pilares): 7 ms
+  elegir un pilar: 20 ms
+  pantalla desplomes (3D y deformada): 126 ms
+  girar el 3D (40 pasos): 386 ms
+  pantalla revisión: 3762 ms
+  pantalla modelo: 521 ms
+  3D del modelo: 4 ms
+  girar el 3D del modelo (40 pasos): 384 ms
+BIEN  planta N3 (modelo): 273 ms ≤ 500 ms
+BIEN  planta N5 (modelo): 23 ms ≤ 500 ms
+BIEN  magnitud M11: 340 ms ≤ 500 ms
+BIEN  magnitud M22: 116 ms ≤ 500 ms
+BIEN  planta N2 (losas): 281 ms ≤ 500 ms
+BIEN  combinación: un caso (losas): 85 ms ≤ 500 ms
+BIEN  combinación: por defecto (losas): 21 ms ≤ 500 ms
+BIEN  planta N1 (pilares): 7 ms ≤ 500 ms
 Tareas largas del hilo principal en todo el recorrido (desde la navegación): 0
 BIEN  ninguna tarea larga (> 50 ms) en el hilo principal
 
 ## Criterio 5: recarga al cambiar el fichero
-BIEN  cambio visto en 115 ms ≤ 2 s (recalculado en 7348 ms)
+BIEN  cambio visto en 298 ms ≤ 2 s (recalculado en 8528 ms)
 BIEN  conserva espacio y modo (Resultados · Pilares), planta (N3) y selección (P-x0-y0, era P-x0-y0)

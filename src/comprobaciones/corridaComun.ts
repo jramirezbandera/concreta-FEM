@@ -21,9 +21,10 @@
  *
  * Es un predimensionado: la losa de verdad se calcula como losa de cimentación en el modelo (LC).
  */
+import { conMarcas, fijaDe, motivoConFijas } from "./fijas.ts";
 import { cuantiaGeometrica, DATOS_ARMADO, type BarrasZapata } from "./armado.ts";
 import { tierrasCorrida, type CorridaCompleta, type ZapataCorrida } from "./armadoCorridas.ts";
-import { CANTOS, tablaBarrasZapata } from "./armar/zapatas.ts";
+import { CANTOS, tablaBarrasZapata, tablaDe } from "./armar/zapatas.ts";
 import { areaPorMetro, cortanteResistente, momentoResistente } from "./combinadas.ts";
 import type { DatosZapata } from "./comprobar/zapatas.ts";
 import { getConcrete, getFyd } from "./concreta/data/materials.ts";
@@ -248,19 +249,23 @@ export function proponerComun(D: DemandasCorrida, previa: ZapataCorrida | undefi
   if (d.tensionAdmisible === undefined) return { zapata: null, comprobacion: null, probados: 0, motivo: "sin la tensión admisible del terreno no se propone" };
   if (!geometriaComun(D, 0)) return { zapata: null, comprobacion: null, probados: 0, motivo: "la zapata común es para un muro que encierra un recinto (tres tramos o más)" };
   const base: ZapataCorrida = { ...(previa?.material !== undefined ? { material: previa.material } : {}), ...(previa?.tierras !== undefined ? { tierras: previa.tierras } : {}) };
-  const tabla = tablaBarrasZapata();
+  // Lo que ha puesto el usuario: una tabla de un solo puesto
+  const todas = tablaBarrasZapata();
+  const T = { transversal: tablaDe(previa, "inferior.transversal", todas), longitudinal: tablaDe(previa, "inferior.longitudinal", todas), superior: tablaDe(previa, "superior", todas) };
+  const suyo = fijaDe<number>(previa, "comun.vuelo");
   let probados = 0;
   let ultimo: ComprobacionCorrida | null = null;
   let motivo = "ningún canto de la tabla cumple";
-  const con = (h: number, k: number, it: number, is: number): CorridaCompleta => ({ ...base, comun: { vuelo: redondo(k * PASO) }, h, inferior: { transversal: tabla[it]!, longitudinal: tabla[it]! }, ...(is >= 0 ? { superior: tabla[is]! } : {}) });
+  const con = (h: number, k: number, it: number, is: number): CorridaCompleta => ({ ...base, comun: { vuelo: suyo ?? redondo(k * PASO) }, h, inferior: { transversal: T.transversal[Math.min(it, T.transversal.length - 1)]!, longitudinal: T.longitudinal[Math.min(it, T.longitudinal.length - 1)]! }, ...(is >= 0 ? { superior: T.superior[is]! } : {}) });
   const [k0, kMax] = [Math.round(VUELO_MINIMO / PASO), Math.round(VUELO_MAXIMO / PASO)];
-  for (const h of CANTOS) {
+  const nBarras = Math.max(T.transversal.length, T.longitudinal.length);
+  for (const h of tablaDe(previa, "h", CANTOS)) {
     const vale = (k: number) => {
       probados++;
       return !comprobarComun(D, con(h, k, 0, -1), d, { soloTerreno: true }).filas.some((f) => f.estado === "fail");
     };
     let hi = k0;
-    if (!vale(k0)) {
+    if (suyo === undefined && !vale(k0)) {
       if (!vale(kMax)) {
         motivo = `con h = ${m2(h)} m el terreno no cumple ni con ${m2(VUELO_MAXIMO)} m de vuelo`;
         continue;
@@ -273,19 +278,19 @@ export function proponerComun(D: DemandasCorrida, previa: ZapataCorrida | undefi
         else lo = mid;
       }
     }
-    if ((d.rigidas ?? DATOS_ARMADO.zapatasRigidas) && hi * PASO > 2 * h + 1e-9) {
+    if ((d.rigidas ?? DATOS_ARMADO.zapatasRigidas) && (suyo ?? hi * PASO) > 2 * h + 1e-9) {
       motivo = `con h = ${m2(h)} m no es rígida`;
       continue;
     }
-    let [it, is] = [0, -1];
+    let [it, is] = [0, T.superior.length === 1 ? 0 : -1];
     let c: ComprobacionCorrida;
     for (;;) {
       probados++;
       c = comprobarComun(D, con(h, hi, it, is), d);
       const falla = (g: FilaCorrida["grupo"]) => c.filas.some((f) => f.estado === "fail" && f.grupo === g);
       if (falla("vuelos") || falla("canto")) break;
-      if ((falla("transversal") || falla("longitudinal")) && it < tabla.length - 1) it++;
-      else if (falla("superior") && is < tabla.length - 1) is++;
+      if ((falla("transversal") || falla("longitudinal")) && it < nBarras - 1) it++;
+      else if (falla("superior") && is < T.superior.length - 1) is++;
       else break;
     }
     ultimo = c;
@@ -294,7 +299,7 @@ export function proponerComun(D: DemandasCorrida, previa: ZapataCorrida | undefi
       motivo = `con h = ${m2(h)} m no cumple «${f.descripcion}»`;
       continue;
     }
-    return { zapata: con(h, hi, it, is), comprobacion: c, probados };
+    return { zapata: conMarcas(con(h, hi, it, is), previa), comprobacion: c, probados };
   }
-  return { zapata: null, comprobacion: ultimo, probados, motivo };
+  return { zapata: null, comprobacion: ultimo, probados, motivo: motivoConFijas(motivo, previa) };
 }

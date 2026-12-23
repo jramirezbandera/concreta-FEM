@@ -61,6 +61,19 @@ describe("CO6: el despiece de las vigas de un pórtico", () => {
     expect(d.barras.map((b) => b.papel)).toEqual(["vano", "vano", "corrida", "corrida"]);
   });
 
+  it("en un extremo, siempre con patilla (§8.55): si cabe recta, la constructiva de 10 Ø; en un apoyo de más de 1 m donde cabe, recta", () => {
+    const con = (cara: number) => {
+      const p = { ...PORTICO, apoyos: [{ ...PORTICO.apoyos[0]!, caras: [0.2 - cara, 0.2] as [number, number] }, ...PORTICO.apoyos.slice(1)] } as Portico;
+      return despiecePortico(p, { "V1/0": base([2, 12], [2, 12]) }, DATOS).barras;
+    };
+    // Un pilar de 80: la inferior pide 0,50 y la superior 0,70; caben 0,77. Llegan a la cara de fuera y doblan 10 Ø = 0,12, a 5 cm
+    for (const b of con(0.8)) tramo(b, 0.2 - 0.77, b.x[1], [0.15, b.patillas[1]]);
+    // Un muro de 3 m a lo largo: recta, con su anclaje
+    const [inf, sup] = con(3);
+    tramo(inf!, 0.2 - 0.5, inf!.x[1]);
+    tramo(sup!, 0.2 - 0.7, sup!.x[1], [0, sup!.patillas[1]]);
+  });
+
   it("la corrida pasa sobre los apoyos si es la misma; lo que pasa de 12 m se empalma en el centro de un vano, con el solape; si cambia, sobre el apoyo y con el solape (CO6-h)", () => {
     const a = base([2, 12], [2, 12]);
     // Dos vanos: de una pieza (11,67 m con su anclaje y su patilla), sobre P2
@@ -68,13 +81,13 @@ describe("CO6: el despiece de las vigas de un pórtico", () => {
     expect(dos).toHaveLength(1);
     tramo(dos[0]!, -0.17, 10.8 + 0.7, [0.15, 0]);
     expect(dos[0]!.ejes).toEqual([0, 6, 11]);
-    // Con el voladizo son 12,79 m: se empalma en el centro del segundo vano (8,5), el más lejano al que
+    // Con el voladizo y sus dos patillas son 12,94 m: se empalma en el centro del segundo vano (8,5), el más lejano al que
     // llega la primera pieza; medio solape, 1,5·0,70/2 a 5 cm = 0,55. En el voladizo no se empalma
     const d = despiecePortico(PORTICO, { "V1/0": a, "V1/1": a, "V1/2": a }, DATOS);
     const sup = d.barras.filter((b) => b.papel === "corrida");
     expect(sup).toHaveLength(2);
     tramo(sup[0]!, -0.17, 8.5 + 0.55, [0.15, 0]);
-    tramo(sup[1]!, 8.5 - 0.55, 12.47);
+    tramo(sup[1]!, 8.5 - 0.55, 12.47, [0, 0.15]);
     expect(sup[0]!.origen.map((o) => o.clave)).toEqual(["V1/0", "V1/1"]);
     expect(sup[1]!.origen.map((o) => o.clave)).toEqual(["V1/1", "V1/2"]);
     expect(sup.every((b) => b.largo <= BARRA_MAXIMA)).toBe(true);
@@ -133,7 +146,7 @@ describe("CO6: el despiece de las vigas de un pórtico", () => {
     // centrado en su eje (6 ± 1,5·0,95/2 a 5 cm = 0,75). La corrida del segundo vano empieza un anclaje antes
     // del fin de la zona (6,2 + 4,6/4) y sigue por el voladizo
     tramo(corridas[0]!, -0.17, 6 + 0.75, [0.15, 0]);
-    tramo(corridas[1]!, 6.2 + 1.15 - 0.7, 12.47);
+    tramo(corridas[1]!, 6.2 + 1.15 - 0.7, 12.47, [0, 0.15]);
     expect(corridas[1]!.origen.map((o) => o.clave)).toEqual(["V1/1", "V1/2"]);
     // A la izquierda de P2, 4Ø12 − 2Ø12 = 2Ø12: la zona (5,6/4) más el decalaje (0,9·d·cot θ/2, d = 500 − 30 − 8 − 6) y el anclaje, a 5 cm
     expect(apoyos.map((b) => [b.n, b.diametro, b.origen[0]!.ruta])).toEqual([

@@ -11,6 +11,7 @@ import { cimentacionDe, esGenerado } from "./enCalculo.ts";
 import type { Consultas, Respuesta } from "../compilador/consultas.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { DATOS_ARMADO, textoPlaca, textoPunzonamiento, type ArmadoForjado, type ArmaduraPunzonamiento, type DatosArmado, type PlacaPunzonamiento } from "./armado.ts";
+import { conFijas } from "./fijas.ts";
 import { proponerPunzonamiento } from "./armar/punzonamiento.ts";
 import { armadoPunzonamiento, comprobarPunzonamiento, flexion, type CasoPunzonamiento, type CaraPunzonamiento, type ComprobacionPunzonamiento, type FilaPunzonamiento } from "./comprobar/punzonamiento.ts";
 import { demandasPunzonamiento, type DemandaPunzonamiento, type DemandasPunzonamiento, type SinUnionPunzonamiento } from "./demandas/punzonamiento.ts";
@@ -191,7 +192,8 @@ export function* pasosPunzonamientos(q: Consultas, forjados: Record<string, Arma
     let armadura: ArmaduraPunzonamiento | undefined = suya;
     let origen: PunzonamientoComprobado["origen"] = suya ? "proyecto" : "sin-armadura";
     let extra: Partial<PunzonamientoComprobado> = {};
-    if (op.proponer) {
+    // Los cercos que ha puesto el usuario no se proponen: se comprueban
+    if (op.proponer && !conFijas(suya)) {
       const p = proponerPunzonamiento(D, armadoPunzonamiento(losa, undefined, datos, placa));
       c = p.comprobacion;
       armadura = p.armadura ?? undefined;
@@ -312,7 +314,8 @@ export function armadoPropuestoPunzonamiento(c: ComprobacionPunzonamientos, prev
   const r: ArmadoPunzonamientos = {};
   for (const [id, t] of Object.entries(previo ?? {})) r[id] = { ...t };
   for (const p of c.pilares) {
-    if (p.origen === "sin-armado") continue;
+    // (los cercos fijados por el usuario salen como del proyecto: se quedan)
+    if (p.origen === "sin-armado" || conFijas(r[p.pilar]?.[p.planta])) continue;
     if (p.origen === "propuesto" && p.armadura) (r[p.pilar] ??= {})[p.planta] = p.armadura;
     else if (r[p.pilar]) delete r[p.pilar]![p.planta];
   }

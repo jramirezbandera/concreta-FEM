@@ -15,8 +15,12 @@
  * queda centro entre sus dos zonas de extremo (`zonasCercosPilar`), los cercos de la tabla se quedan
  * junto al pie y junto a la cabeza y el centro lleva los más abiertos de `SEPARACIONES_CENTRO` que no
  * pasan de mín(15·Ø, la menor dimensión, 300 mm) con los que todo sigue cumpliendo (`aflojarCentro`).
+ *
+ * **Lo que ha puesto el usuario** (`fijas.ts`: las esquinas, las intermedias de una cara, los cercos de
+ * una zona) no se mueve: la tabla es la de siempre con eso puesto en cada armado (`tablaCon`).
  */
 import { areaDe, armadoPilar, barrasDe, cercosExtremos, type ArmadoTramoPilar, type Cercos, type DatosArmado } from "../armado.ts";
+import { conMarcas, esFija, motivoConFijas } from "../fijas.ts";
 import { zonasCercosPilar } from "../dibujoArmado.ts";
 import { solapesPilar } from "../solapes.ts";
 import { comprobarTramo, fallaCortanteCentro, type ComprobacionTramo, type Extremo } from "../comprobar/pilares.ts";
@@ -72,6 +76,49 @@ export function tablaPilares(forma: "rectangular" | "circular", b: number, h: nu
     .map((x) => x.t);
 }
 
+const mismos = (a: Cercos, b: Cercos) => a.diametro === b.diametro && a.separacion === b.separacion;
+
+/**
+ * Un armado con lo que ha puesto el usuario. Los cercos de una zona que no es suya se quedan como
+ * venían: si sólo ha fijado los del centro, los de los extremos son los del armado.
+ */
+export function ponerFijas(a: ArmadoTramoPilar, u: ArmadoTramoPilar | undefined | null): ArmadoTramoPilar {
+  if (!u?.fijas?.length) return a;
+  const { cercosPie: _p, cercosCabeza: _k, ...resto } = a;
+  const r: ArmadoTramoPilar = { ...resto };
+  for (const k of ["esquinas", "caraB", "caraH", "anillo"] as const) {
+    if (!esFija(u, k)) continue;
+    if (u[k] === undefined) delete r[k];
+    else (r as unknown as Record<string, unknown>)[k] = u[k];
+  }
+  // Una zona que el usuario ha dejado sin cercos propios lleva los del centro
+  const centro = esFija(u, "cercos") ? u.cercos : a.cercos;
+  const [pie, cabeza] = (["cercosPie", "cercosCabeza"] as const).map((k) => (esFija(u, k) ? (u[k] ?? centro) : (a[k] ?? a.cercos)));
+  r.cercos = centro;
+  if (!mismos(pie!, centro)) r.cercosPie = pie!;
+  if (!mismos(cabeza!, centro)) r.cercosCabeza = cabeza!;
+  return conMarcas(r, u);
+}
+
+/** La tabla de un tramo con lo que ha puesto el usuario: sin repetidos y otra vez de menos a más acero, con los cercos que piden sus barras. */
+export function tablaCon(tabla: readonly ArmadoTramoPilar[], u: ArmadoTramoPilar | undefined | null, lado: number, sismo?: ReglasSismo): ArmadoTramoPilar[] {
+  if (!u?.fijas?.length) return [...tabla];
+  const vistos = new Set<string>();
+  const r: ArmadoTramoPilar[] = [];
+  for (const t of tabla) {
+    const b = ponerFijas(t, u);
+    const ds = b.anillo ? [b.anillo.diametro] : [b.esquinas ?? 0, ...(b.caraB?.n ? [b.caraB.diametro] : []), ...(b.caraH?.n ? [b.caraH.diametro] : [])];
+    // El Ø del cerco lo manda la mayor barra, y su separación, la menor
+    const [fino, grueso] = [cercosDe(Math.min(...ds), lado, sismo), cercosDe(Math.max(...ds), lado, sismo)];
+    const x = ponerFijas({ ...t, cercos: { diametro: Math.max(fino.diametro, grueso.diametro), separacion: Math.min(fino.separacion, grueso.separacion) } }, u);
+    const clave = JSON.stringify([x.esquinas, x.caraB?.n ? x.caraB : 0, x.caraH?.n ? x.caraH : 0, x.anillo]);
+    if (vistos.has(clave)) continue;
+    vistos.add(clave);
+    r.push(x);
+  }
+  return r.map((t, i) => ({ t, i, a: areaDe(t), n: barrasDe(t) })).sort((p, q) => p.a - q.a || p.n - q.n || p.i - q.i).map((x) => x.t);
+}
+
 export interface Propuesta {
   /** El primero de la tabla sin ninguna fila que falle; null si ninguno. */
   armado: ArmadoTramoPilar | null;
@@ -88,11 +135,11 @@ export interface Propuesta {
 const soloCortante = (c: ComprobacionTramo) => c.filas.filter((f) => f.estado === "fail").every((f) => f.id.startsWith("cortante") || f.id === "torsion-cercos" || f.id === "torsion-separacion");
 const sinFallos = (c: ComprobacionTramo) => c.filas.every((f) => f.estado !== "fail") && !c.pendientes.some((p) => p.motivo.startsWith("el módulo no admite"));
 
-export function proponerTramo(t: DemandasTramo, datos?: DatosArmado, betaUno = true): Propuesta {
+export function proponerTramo(t: DemandasTramo, datos?: DatosArmado, betaUno = true, usuario?: ArmadoTramoPilar | null): Propuesta {
   const geo = geometriaPilar(t);
   if ("motivo" in geo) return { armado: null, comprobacion: null, posicion: -1, probados: 0, motivo: geo.motivo };
   if (t.base.demandas.length + t.cabeza.demandas.length === 0) return { armado: null, comprobacion: null, posicion: -1, probados: 0, motivo: "el tramo no tiene demandas: sin combinaciones de ELU no hay comprobación" };
-  const tabla = tablaPilares(geo.sectionType, geo.b, geo.h, t.sismo);
+  const tabla = tablaCon(tablaPilares(geo.sectionType, geo.b, geo.h, t.sismo), usuario, Math.min(geo.b, geo.h), t.sismo);
   let probados = 0;
   let ultima: ComprobacionTramo | null = null;
   // La demanda con la que falló el anterior, primero y sola: casi siempre tumba también al siguiente
@@ -132,17 +179,19 @@ export function proponerTramo(t: DemandasTramo, datos?: DatosArmado, betaUno = t
     // La comprobación del que vale es la entera: sin ninguna fila que falle, `hastaFallo` no corta nada
     let c = probar(a);
     if (!c && ultima && soloCortante(ultima))
-      for (const cercos of cercosMasFuertes(a.cercos)) {
-        c = probar({ ...a, cercos });
+      for (const cercos of cercosMasFuertes(usuario?.fijas?.length ? cercosDe(Math.min(diametroDe(a), ...(a.caraB?.n ? [a.caraB.diametro] : []), ...(a.caraH?.n ? [a.caraH.diametro] : [])), Math.min(geo.b, geo.h), t.sismo) : a.cercos)) {
+        const { cercosPie: _p, cercosCabeza: _k, ...barras } = a;
+        const x = ponerFijas({ ...barras, cercos }, usuario);
+        c = probar(x);
         if (c) {
-          vale = { ...a, cercos };
+          vale = x;
           break;
         }
       }
     if (c) return { armado: vale, comprobacion: c, posicion: i, probados };
   }
   const falla = (ultima as ComprobacionTramo | null)?.filas.find((f) => f.estado === "fail");
-  return { armado: null, comprobacion: ultima, posicion: -1, probados, motivo: `ningún armado de la tabla cumple${falla ? ` (con el mayor falla «${falla.descripcion}», ${falla.comb})` : ""}: la sección no basta` };
+  return { armado: null, comprobacion: ultima, posicion: -1, probados, motivo: motivoConFijas(`ningún armado de la tabla cumple${falla ? ` (con el mayor falla «${falla.descripcion}», ${falla.comb})` : ""}: la sección no basta`, usuario) };
 }
 
 /** Ø de las barras longitudinales (las de esquina en rectangular; las del anillo en circular). */
@@ -170,7 +219,7 @@ export const SEPARACIONES_CENTRO = [300, 250, 200, 180, 150, 125] as const;
  */
 export function aflojarCentro(t: DemandasTramo, a: ArmadoTramoPilar, datos?: DatosArmado, betaUno = true): { armado: ArmadoTramoPilar; comprobacion: ComprobacionTramo } | null {
   const geo = geometriaPilar(t);
-  if ("motivo" in geo || a.cercosPie || a.cercosCabeza || t.material.tipo !== "hormigon") return null;
+  if ("motivo" in geo || t.material.tipo !== "hormigon" || esFija(a, "cercos") || ((a.cercosPie || a.cercosCabeza) && !a.fijas?.length)) return null;
   const seccion = geo.sectionType === "circular" ? { D: geo.D! } : { b: geo.b, h: geo.h };
   const diametros = a.anillo ? [a.anillo.diametro] : [a.esquinas ?? 0, ...(a.caraB?.n ? [a.caraB.diametro] : []), ...(a.caraH?.n ? [a.caraH.diametro] : [])];
   const z = zonasCercosPilar(seccion, t.longitudLibre, Math.max(...diametros), solapesPilar(t.material.fck, datos), zonaSismoPilar(t.sismo, seccion as { b: number; h: number } | { D: number }));
@@ -179,7 +228,7 @@ export function aflojarCentro(t: DemandasTramo, a: ArmadoTramoPilar, datos?: Dat
   const maxima = Math.min(15 * Math.min(...diametros), lado, 300);
   for (const separacion of SEPARACIONES_CENTRO) {
     if (separacion > maxima || separacion <= a.cercos.separacion) continue;
-    const x: ArmadoTramoPilar = { ...a, cercos: { diametro: a.cercos.diametro, separacion }, cercosPie: a.cercos, cercosCabeza: a.cercos };
+    const x: ArmadoTramoPilar = { ...a, cercos: { diametro: a.cercos.diametro, separacion }, cercosPie: a.cercosPie ?? a.cercos, cercosCabeza: a.cercosCabeza ?? a.cercos };
     // Primero, lo único que cambia: el cortante del centro; con él bien, la comprobación entera
     if (fallaCortanteCentro(t, armadoPilar(x, datos))) continue;
     const c = comprobarTramo(t, armadoPilar(x, datos), betaUno, true);
@@ -196,12 +245,14 @@ export function aflojarCentro(t: DemandasTramo, a: ArmadoTramoPilar, datos?: Dat
 export function subirTramo(t: DemandasTramo, actual: ArmadoTramoPilar, minimo: ArmadoTramoPilar, datos?: DatosArmado, betaUno = true): { armado: ArmadoTramoPilar; comprobacion: ComprobacionTramo; posicion: number } | null {
   const geo = geometriaPilar(t);
   if ("motivo" in geo) return null;
-  const tabla = tablaPilares(geo.sectionType, geo.b, geo.h, t.sismo);
+  // (con lo del usuario puesto: si con ello no llega a dominar, se queda como está)
+  const tabla = tablaCon(tablaPilares(geo.sectionType, geo.b, geo.h, t.sismo), actual, Math.min(geo.b, geo.h), t.sismo);
   if (domina(actual, minimo)) return null;
   const [cm, ca] = [cercosExtremos(minimo), cercosExtremos(actual)];
   const cercos = (x: Cercos): Cercos => ({ diametro: Math.max(x.diametro, cm.diametro, ca.diametro), separacion: Math.min(x.separacion, cm.separacion, ca.separacion) });
   for (let i = 0; i < tabla.length; i++) {
-    const a = { ...tabla[i]!, cercos: cercos(tabla[i]!.cercos) };
+    const { cercosPie: _p, cercosCabeza: _k, ...barras } = tabla[i]!;
+    const a = ponerFijas({ ...barras, cercos: cercos(cercosExtremos(tabla[i]!)) }, actual);
     if (!domina(a, minimo) || !domina(a, actual)) continue;
     // (hasta el primer fallo: el que no falla sale entero)
     const c = comprobarTramo(t, armadoPilar(a, datos), betaUno, true);

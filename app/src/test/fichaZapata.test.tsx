@@ -45,7 +45,7 @@ describe("varias zapatas en Propiedades", () => {
     fireEvent.blur(h);
     expect(editar).toHaveBeenCalledTimes(1);
     expect(editar.mock.calls[0]![1]).toBe("Medidas de las zapatas (2 zapatas)");
-    expect(zapatasDe(editar.mock.calls[0]![0])).toEqual({ [P1!]: { B: 2, L: 2, h: 0.7 }, [P2!]: { B: 1.6, L: 1.6, h: 0.7, linderos: ["-x"] } });
+    expect(zapatasDe(editar.mock.calls[0]![0])).toEqual({ [P1!]: { B: 2, L: 2, h: 0.7, fijas: ["h"] }, [P2!]: { B: 1.6, L: 1.6, h: 0.7, linderos: ["-x"], fijas: ["h"] } });
     // El tipo, a las dos: centradas
     fireEvent.click(screen.getByRole("radio", { name: "Centrada" }));
     expect(zapatasDe(editar.mock.calls[1]![0])[P2!]).toEqual({ B: 1.6, L: 1.6, h: 0.5 });
@@ -65,7 +65,7 @@ describe("varias zapatas en Propiedades", () => {
     escribir("L", "1,8");
     expect(editar).toHaveBeenCalledTimes(1);
     const z = zapatasDe(editar.mock.calls[0]![0]);
-    for (const p of [P1!, P2!, P3!]) expect(z[p]).toEqual({ B: 1.8, L: 1.8, h: 0.6 });
+    for (const p of [P1!, P2!, P3!]) expect(z[p]).toEqual({ B: 1.8, L: 1.8, h: 0.6, fijas: ["B", "L", "h"] });
   });
 });
 
@@ -99,7 +99,7 @@ describe("ZC: unir y la ficha de una combinada", () => {
     fireEvent.change(campo("h"), { target: { value: "0,8" } });
     fireEvent.blur(campo("h"));
     const comb = (i: number) => (editar.mock.calls[i]![0] as { op: "armado"; armado: { zapatasCombinadas?: Record<string, ZapataCombinada>; zapatas?: Record<string, Zapata> } }).armado;
-    expect(comb(0).zapatasCombinadas!.ZC1).toEqual({ pilares: [P1, P2], centro: 3, L: 8, B: 2, h: 0.8 });
+    expect(comb(0).zapatasCombinadas!.ZC1).toEqual({ pilares: [P1, P2], centro: 3, L: 8, B: 2, h: 0.8, fijas: ["B", "L", "h"] });
     // Con lindero, sin centro
     fireEvent.click(screen.getByRole("radio", { name: `En ${P1}` }));
     expect(comb(1).zapatasCombinadas!.ZC1).toEqual({ pilares: [P1, P2], lindero: "inicio" });

@@ -1349,6 +1349,8 @@ export function* pasosArmar(s: Sesion, p: PedidoArmar): Generator<ProgresoTarea,
       armado.vigas = armadoPropuestoVigas(r.valor, previo?.vigas);
       diagnosticos.push(...r.diagnosticos);
       anotar("vigas", r.valor.vigas.flatMap((x) => x.vanos.map((v) => ({ clave: `${x.viga}/${v.vano}`, origen: v.origen, pendientes: v.pendientes.map((y) => y.motivo) }))));
+      // Lo que ha puesto el usuario y se queda corto: el vano se propone con ello, y se dice
+      for (const x of r.valor.vigas) for (const v of x.vanos) if (v.aviso) sinPropuesta.push({ tipo: "vigas", clave: `${x.viga}/${v.vano}`, motivo: v.aviso });
     } else if (tipo === "losas") {
       const r = yield* deTipo(pasosLosas(q, previo?.forjados, datos, { ids, proponer: true, ...solo, ...(previo ? { bases: previo } : {}) }), tipo, k + 1, partes);
       if (!r.valido) return r;

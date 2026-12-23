@@ -1479,6 +1479,67 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .despiece-tabla { width: auto; min-width: 420px; flex: 1 1 420px; max-width: 640px; }
 .despiece-tabla tr[data-on] td { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
 .despiece-tabla tfoot td { font-weight: 600; border-top: 1px solid var(--color-border-strong); }
+/* §8.55: el editor de una barra, sobre el despiece */
+.despiece-alzado { position: relative; }
+.dp-barra[role="button"], .dp-tramo-cercos[role="button"] { cursor: pointer; outline: none; }
+.dp-barra .dp-en-sitio { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.dp-barra[role="button"]:hover .dp-linea, .dp-barra[role="button"]:focus-visible .dp-linea { stroke-width: 3.6; }
+.dp-barra[role="button"]:hover .cq-clic, .dp-barra[role="button"]:focus-visible .cq-clic, .dp-tramo-cercos[role="button"]:hover .cq-clic, .dp-tramo-cercos[role="button"]:focus-visible .cq-clic { fill: color-mix(in srgb, var(--color-accent) 10%, transparent); }
+.dp-tramo-cercos .cq-clic, .dp-barra .cq-clic { stroke: none !important; }
+.dp-barra .dp-marca[data-fija] { fill: var(--color-accent); stroke: var(--color-accent); }
+.despiece .dp-barra[data-fija] text.dp-marca-numero { fill: #fff; font-weight: 700; }
+.despiece text.dp-patilla { font-size: 9.5px; fill: var(--color-text-secondary); }
+.editor-barra { scroll-margin: 8px; position: absolute; z-index: 5; border: 1px solid var(--color-border-strong); border-radius: 8px; background: var(--color-bg-surface); box-shadow: 0 8px 28px rgb(15 23 42 / .22); font-size: 12px; color: var(--color-text-secondary); }
+.editor-barra header { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 8px 32px 6px 12px; border-bottom: 1px solid var(--color-border-sub); }
+.editor-barra header strong { font-size: 13px; font-weight: 600; color: var(--color-text-primary); }
+.editor-barra header .pill { margin-left: auto; }
+.editor-barra-cerrar { position: absolute; top: 6px; right: 6px; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 4px; color: var(--color-text-tertiary); }
+.editor-barra-cerrar:hover { background: var(--color-bg-elevated); color: var(--color-text-primary); }
+.editor-barra-campos { display: flex; align-items: flex-end; gap: 10px; padding: 8px 12px; }
+.editor-barra-campos label { display: flex; flex-direction: column; gap: 2px; }
+.editor-barra-campos .sel.denso { height: 28px; width: 72px; font-size: 13px; }
+.editor-barra-campos .candado { height: 28px; width: 28px; }
+.editor-barra p { margin: 0; padding: 0 12px 8px; }
+.editor-barra p.editor-barra-error { color: var(--color-state-fail); }
+.editor-barra footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 6px 12px 8px; border-top: 1px solid var(--color-border-sub); }
+.editor-barra footer label { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-primary); }
+/* El candado de una armadura: puesto, es del usuario */
+.candado { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 4px; color: var(--color-text-tertiary); opacity: .55; }
+.candado:hover, .candado:focus-visible { background: var(--color-bg-elevated); opacity: 1; }
+.candado[aria-pressed="true"] { color: var(--color-accent); opacity: 1; }
+.banco-fijadas { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; color: var(--color-text-secondary); }
+.banco-fijadas > svg { color: var(--color-accent); }
+.campo-diametro { width: 62px; }
+.campo-diametro[data-vacio] { color: var(--color-text-tertiary); }
+.campo-mm { width: 62px; text-align: right; }
+.campo-n { width: 44px; text-align: right; }
+/* El armado de un vano, como su despiece: el apoyo de un lado, el centro y el del otro */
+.form-vano { padding: 4px 12px 2px; }
+.form-vano-cabeza, .form-vano-fila { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.form-vano-fila.una { grid-template-columns: minmax(0, 1fr); }
+.form-vano-cabeza { font-size: 11px; color: var(--color-text-tertiary); text-align: center; }
+.form-vano h5 { display: flex; align-items: baseline; gap: 6px; margin: 8px 0 2px; font: 600 12px var(--font-sans); color: var(--color-text-primary); }
+.form-vano h5::before { content: ""; align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--color-text-tertiary); }
+.form-vano h5[data-cara="superior"]::before { background: #dc2626; }
+.form-vano h5[data-cara="inferior"]::before { background: #2563eb; }
+.form-vano h5[data-cara="piel"]::before { background: #8b5cf6; }
+.form-vano h5 small { font-weight: 400; font-size: 11px; color: var(--color-text-tertiary); }
+.celda-armado { display: flex; align-items: center; justify-content: space-between; gap: 2px; padding: 4px 4px 4px 6px; border: 1px solid var(--color-border-sub); border-radius: 6px; background: var(--color-bg-surface); }
+.celda-armado[data-on] { border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 7%, var(--color-bg-surface)); }
+.celda-armado > span { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 4px 2px; min-width: 0; }
+.celda-armado .candado { margin-left: auto; }
+.celda-armado label { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: var(--color-text-secondary); }
+.celda-armado label i { font-style: normal; }
+.celda-armado .campo-n { width: 28px; padding-left: 2px; padding-right: 6px; }
+.celda-armado .campo-mm { width: 44px; padding-left: 2px; padding-right: 6px; }
+.celda-armado .campo-diametro { width: 44px; padding-left: 6px; padding-right: 2px; }
+.grupo-armado { margin-top: 6px; padding: 2px 6px; margin-left: -6px; border-radius: 4px; }
+.grupo-armado[data-on], .tabla-base td[data-on] { background: color-mix(in srgb, var(--color-accent) 8%, transparent); }
+.banco-croquis { display: contents; }
+.banco-croquis[data-editable] [data-ruta] { cursor: pointer; }
+.banco-croquis[data-editable] .ca-entrada[data-ruta]:hover { text-decoration: underline; }
+.despiece-secciones svg [data-ruta] { cursor: pointer; }
+.banco-comprobaciones[data-cargando] { opacity: .6; transition: opacity .2s .25s; }
 /* MU5 §16: el cuadro de despiece del muro y de su zapata corrida, bajo su croquis */
 .despiece-cuadro { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; overflow-x: auto; }
 .despiece-cuadro .despiece-tabla { width: max-content; min-width: 0; max-width: none; flex: none; }
@@ -1548,14 +1609,14 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .banco-armado[data-tipo="losas"] > .banco-lado { grid-area: lado; display: block; min-width: 0; align-self: stretch; border-left: 1px solid var(--color-border-sub); }
 .banco-armado[data-tipo="losas"] .banco-form { border-left: 0; }
 .banco-armado[data-tipo="losas"] .banco-comprobaciones { border-left: 0; border-top: 1px solid var(--color-border-sub); }
-.banco-armado[data-tipo="vigas"] { grid-template-columns: minmax(0, 1fr) 340px; grid-template-areas: "cab cab" "avisos avisos" "dibujo form" "comp form"; grid-template-rows: auto auto auto 1fr; }
+.banco-armado[data-tipo="vigas"] { grid-template-columns: minmax(0, 1fr) 404px; grid-template-areas: "cab cab" "avisos avisos" "dibujo form" "comp form"; grid-template-rows: auto auto auto 1fr; }
 .banco-cabecera { grid-area: cab; position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 14px; border-bottom: 1px solid var(--color-border-sub); background: var(--color-bg-primary); }
 .banco-texto { font-size: 12px; color: var(--color-text-primary); }
 .banco-botones { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
 .banco-avisos { grid-area: avisos; }
 .banco-dibujo { grid-area: dibujo; min-width: 0; padding: 4px 0 8px; }
-.banco-dibujo > .croquis { margin: 6px auto 8px; max-width: 760px; }
-.banco-dibujo > .croquis[data-croquis-armado="pilar"] { max-width: 980px; }
+.banco-dibujo .croquis { margin: 6px auto 8px; max-width: 760px; }
+.banco-dibujo .croquis[data-croquis-armado="pilar"] { max-width: 980px; }
 .croquis-sin-pie figcaption { display: none; }
 .regla-armado { font-family: var(--font-sans); color: var(--color-text-tertiary); }
 .banco-form { grid-area: form; min-width: 0; align-self: stretch; padding-bottom: 6px; border-left: 1px solid var(--color-border-sub); }
@@ -1571,13 +1632,13 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
   .banco-armado:not([data-tipo="vigas"]) > .banco-dibujo, .banco-armado:not([data-tipo="vigas"]) .banco-form, .banco-armado:not([data-tipo="vigas"]) .banco-comprobaciones { max-height: 100%; overflow-y: auto; }
   /* La sección y el alzado del pilar, enteros en el alto del banco: el ancho sale del alto que queda (cabecera y pie, fuera) */
   .banco-armado[data-tipo="pilares"] { container-type: size; }
-  .banco-dibujo > .croquis[data-croquis-armado="pilar"] svg { width: min(100%, max(560px, calc((100cqh - 130px) * var(--ratio)))); margin: 0 auto; }
+  .banco-dibujo .croquis[data-croquis-armado="pilar"] svg { width: min(100%, max(560px, calc((100cqh - 130px) * var(--ratio)))); margin: 0 auto; }
   /* En una losa, el armado y sus comprobaciones se desplazan juntos */
   .banco-armado[data-tipo="losas"] > .banco-lado { max-height: 100%; overflow-y: auto; }
   .banco-armado[data-tipo="losas"] .banco-form, .banco-armado[data-tipo="losas"] .banco-comprobaciones { max-height: none; overflow-y: visible; }
 }
 @media (max-width: 1500px) {
-  .banco-dibujo > .croquis[data-croquis-armado="pilar"] svg { width: min(100%, 640px); margin: 0 auto; }
+  .banco-dibujo .croquis[data-croquis-armado="pilar"] svg { width: min(100%, 640px); margin: 0 auto; }
   .banco-armado, .banco-armado[data-tipo="punzonamiento"] { grid-template-columns: minmax(0, 1fr) 300px; grid-template-areas: "cab cab" "avisos avisos" "dibujo form" "comp comp"; grid-template-rows: auto; }
   .banco-armado[data-tipo="losas"] { grid-template-columns: 300px minmax(0, 1fr); grid-template-areas: "cab cab" "avisos avisos" "dibujo lado"; grid-template-rows: auto; }
   .banco-comprobaciones { border-left: 0; border-top: 1px solid var(--color-border-sub); }

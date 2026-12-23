@@ -12,6 +12,7 @@
  *
  * Puro: sin IO.
  */
+import { marcarMedidas } from "../comprobaciones/fijas.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { ModeloFisico, Vec2 } from "../compilador/fisico.ts";
 import { erroresZapataCombinada, textoZapataCombinada, type Zapata, type ZapataCombinada } from "../comprobaciones/armado.ts";
@@ -143,7 +144,7 @@ export function combinadaCambiada(z: ZapataCombinada, cambio: Partial<ZapataComb
   for (const k of Object.keys(n) as (keyof ZapataCombinada)[]) if (n[k] === undefined) delete n[k];
   if (n.lindero) delete n.centro;
   const e = erroresZapataCombinada(n);
-  return e.length ? { ok: false, mensaje: `${e[0]![0]!.toUpperCase()}${e[0]!.slice(1)}.` } : { ok: true, zapata: n };
+  return e.length ? { ok: false, mensaje: `${e[0]![0]!.toUpperCase()}${e[0]!.slice(1)}.` } : { ok: true, zapata: marcarMedidas(z, n, ["L", "B", "h"]) };
 }
 
 /** Lo que se lee de una combinada en una línea: «combinada P1–P2 · 6,80 × 1,70 × 0,75». */

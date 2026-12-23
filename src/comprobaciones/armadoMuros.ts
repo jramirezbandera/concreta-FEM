@@ -25,6 +25,7 @@
  *
  * Puro: sin IO.
  */
+import { erroresFijas } from "./fijas.ts";
 import { DIAMETROS, type BarrasCara, type CercosViga } from "./armado.ts";
 
 export const CARAS_MURO = ["izquierda", "derecha"] as const;
@@ -50,6 +51,8 @@ export interface RefuerzoMuro {
   /** Cotas, m. */
   z: [number, number];
   barras: BarrasMuro;
+  /** Lo ha puesto o cambiado el usuario: «Proponer» lo conserva y cuenta con él. */
+  fijo?: boolean;
 }
 
 /** El armado propio de un dintel (A3-15), como el de una viga. */
@@ -57,6 +60,8 @@ export interface ArmadoDintel {
   inferior: BarrasCara;
   superior: BarrasCara;
   cercos: CercosViga;
+  /** Lo ha puesto o cambiado el usuario: «Proponer» lo conserva y cuenta con él. */
+  fijo?: boolean;
 }
 
 export interface ArmadoMuro {
@@ -73,6 +78,8 @@ export interface ArmadoMuro {
   horquillas?: HorquillasMuro;
   /** D1: los cercos de los dos bordes de cada machón en la parte baja del muro, con sismo (NCSE-02, art. 4.5.5, figura 4.21), mm. */
   cercosBorde?: { diametro: number; separacion: number };
+  /** Las rutas de lo que ha puesto el usuario (`fijas.ts`): «Proponer» lo conserva y propone lo demás con ello. */
+  fijas?: string[];
 }
 
 /** R5 (F29): las horquillas de un muro: su Ø (mm) y cuántas hay por m² de muro. */
@@ -119,7 +126,7 @@ export const cubre = (r: Pick<RefuerzoMuro, "s" | "z">, s: number, z: number): b
 /** Lo que no vale del armado de un muro, en palabras; vacío si es un dato admisible. */
 export function erroresArmadoMuro(a: ArmadoMuro): string[] {
   if (!a || typeof a !== "object") return ["no es un armado de muro"];
-  const r: string[] = [];
+  const r: string[] = erroresFijas(a);
   const barras = (b: BarrasMuro | undefined, que: string) => {
     if (!b || typeof b !== "object") return void r.push(`falta ${que}`);
     if (!DIAMETROS.includes(b.diametro)) r.push(`${que}: Ø${String(b.diametro)} no es un diámetro de barra (${DIAMETROS.join(", ")})`);

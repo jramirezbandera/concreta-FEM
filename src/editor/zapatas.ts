@@ -17,6 +17,7 @@
  *
  * Puro: sin IO.
  */
+import { marcarMedidas } from "../comprobaciones/fijas.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import { losaCimentacionPilar } from "../compilador/cimentacion.ts";
 import type { ModeloFisico, Pilar, Seccion, Vec2 } from "../compilador/fisico.ts";
@@ -182,12 +183,13 @@ export interface PlantillaZapata {
 /** La zapata de un pilar con la plantilla, con los linderos del clic. */
 export function zapataNueva(g: GeometriaZapata, t: PlantillaZapata, q: Vec2 | null): Zapata {
   const linderos = q ? linderosDeClic(g, q, t.tipo ?? "centrada") : [];
-  return { ...(t.medidas ? { B: t.medidas.B, L: t.medidas.L, h: t.medidas.h } : {}), ...(linderos.length ? { linderos } : {}) };
+  return { ...(t.medidas ? { B: t.medidas.B, L: t.medidas.L, h: t.medidas.h, fijas: ["B", "L", "h"] } : {}), ...(linderos.length ? { linderos } : {}) };
 }
 
 /**
  * Cambia una zapata con lo de un formulario (lo que no vale, en palabras). Las centradoras que sobran
- * al quitar un lindero se quitan; lo demás, como se da.
+ * al quitar un lindero se quitan; lo demás, como se da. Las medidas que se cambian son del usuario:
+ * «Proponer» las respeta.
  */
 export function zapataCambiada(z: Zapata, cambio: Partial<Zapata>): { ok: true; zapata: Zapata } | { ok: false; mensaje: string } {
   const n: Zapata = { ...z, ...cambio };
@@ -199,7 +201,7 @@ export function zapataCambiada(z: Zapata, cambio: Partial<Zapata>): { ok: true; 
     if (!n.centradoras.length) delete n.centradoras;
   }
   const e = erroresZapata(n);
-  return e.length ? { ok: false, mensaje: `${e[0]![0]!.toUpperCase()}${e[0]!.slice(1)}.` } : { ok: true, zapata: n };
+  return e.length ? { ok: false, mensaje: `${e[0]![0]!.toUpperCase()}${e[0]!.slice(1)}.` } : { ok: true, zapata: marcarMedidas(z, n, ["B", "L", "h"]) };
 }
 
 /** Lo que se lee de una zapata en una línea: «medianera · 1,80 × 1,80 × 0,50» o «centrada · sin medidas». */

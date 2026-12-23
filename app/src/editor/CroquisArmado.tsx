@@ -36,6 +36,25 @@ const RUTA_GRUPO: Record<GrupoBarras, readonly string[]> = {
 const RUTAS_CERCOS = ["cercos", "cercosInicio", "cercosFin", "cercosPie", "cercosCabeza"];
 const es = (activo: string | null, rutas: readonly string[]) => (activo !== null && rutas.includes(activo)) || undefined;
 
+/** Lo que resalta un trazo y la armadura que es (`data-ruta`): un clic en él lleva a su campo. */
+const ru = (activo: string | null, rutas: readonly string[]) => ({ "data-activo": es(activo, rutas), "data-ruta": rutas.join(" ") });
+/** Lo mismo, para una entrada de la leyenda. */
+const en = (activo: string | null, rutas: readonly string[]) => ({ activo: es(activo, rutas), ruta: rutas.join(" ") });
+
+/**
+ * La armadura que hay bajo un punto de la pantalla, por sus rutas («superiorInicio»…): una línea tiene
+ * uno o dos píxeles, así que se mira también a su alrededor.
+ */
+export function rutasEn(raiz: Element, x: number, y: number): string[] {
+  for (const d of [0, 3, 6]) {
+    for (const [a, b] of d ? [[0, -d], [0, d], [-d, 0], [d, 0]] : [[0, 0]]) {
+      const el = document.elementFromPoint?.(x + a!, y + b!)?.closest("[data-ruta]");
+      if (el && raiz.contains(el)) return el.getAttribute("data-ruta")!.split(" ");
+    }
+  }
+  return [];
+}
+
 /** Una sección con su armado, a escala, en una caja de w × h px con sus cotas. */
 export { Seccion as SeccionDibujada };
 function Seccion({ s, w, h, x0 = 0, y0 = 0, activo, titulo, cotaY = true }: { s: SeccionArmada; w: number; h: number; x0?: number; y0?: number; activo: string | null; titulo?: string; cotaY?: boolean }) {
@@ -55,13 +74,13 @@ function Seccion({ s, w, h, x0 = 0, y0 = 0, activo, titulo, cotaY = true }: { s:
       {s.forma === "circular" ? <circle cx={X(0)} cy={Y(0)} r={a / 2} className="cq-hormigon" /> : <rect x={X(-s.ancho / 2)} y={Y(s.alto / 2)} width={a} height={b} className="cq-hormigon" />}
       {c &&
         (s.forma === "circular" ? (
-          <circle cx={X(0)} cy={Y(0)} r={(c.ancho * k) / 2} className="ca-cerco" data-activo={es(activo, RUTAS_CERCOS)} style={{ strokeWidth: Math.max(c.diametro * k, 1.1) }} />
+          <circle cx={X(0)} cy={Y(0)} r={(c.ancho * k) / 2} className="ca-cerco" {...ru(activo, RUTAS_CERCOS)} style={{ strokeWidth: Math.max(c.diametro * k, 1.1) }} />
         ) : (
-          <rect x={X(-c.ancho / 2)} y={Y(c.alto / 2)} width={c.ancho * k} height={c.alto * k} rx={Math.min(2 * c.diametro * k, 6)} className="ca-cerco" data-activo={es(activo, RUTAS_CERCOS)} style={{ strokeWidth: Math.max(c.diametro * k, 1.1) }} />
+          <rect x={X(-c.ancho / 2)} y={Y(c.alto / 2)} width={c.ancho * k} height={c.alto * k} rx={Math.min(2 * c.diametro * k, 6)} className="ca-cerco" {...ru(activo, RUTAS_CERCOS)} style={{ strokeWidth: Math.max(c.diametro * k, 1.1) }} />
         ))}
-      {c && s.ramas.map((x, i) => <line key={i} x1={X(x)} x2={X(x)} y1={Y(c.alto / 2)} y2={Y(-c.alto / 2)} className="ca-cerco" data-activo={es(activo, RUTAS_CERCOS)} style={{ strokeWidth: Math.max(c.diametro * k, 1.1) }} />)}
+      {c && s.ramas.map((x, i) => <line key={i} x1={X(x)} x2={X(x)} y1={Y(c.alto / 2)} y2={Y(-c.alto / 2)} className="ca-cerco" {...ru(activo, RUTAS_CERCOS)} style={{ strokeWidth: Math.max(c.diametro * k, 1.1) }} />)}
       {s.barras.map((q, i) => (
-        <circle key={i} cx={X(q.x)} cy={Y(q.y)} r={Math.max((q.diametro * k) / 2, 2.2)} className="ca-barra" data-grupo={q.grupo} data-activo={es(activo, RUTA_GRUPO[q.grupo])} />
+        <circle key={i} cx={X(q.x)} cy={Y(q.y)} r={Math.max((q.diametro * k) / 2, 2.2)} className="ca-barra" data-grupo={q.grupo} {...ru(activo, RUTA_GRUPO[q.grupo])} />
       ))}
       {/* Las cotas: su línea, sus topes y el valor (cm) */}
       <g className="cq-cota ca-cota-seccion">
@@ -83,9 +102,9 @@ function Seccion({ s, w, h, x0 = 0, y0 = 0, activo, titulo, cotaY = true }: { s:
 }
 
 /** Una entrada de la leyenda del croquis: el punto de su grupo y su texto. */
-function Entrada({ grupo, children, activo }: { grupo: GrupoBarras | "cercos" | "placa" | "borde" | "horquillas"; children: ReactNode; activo?: boolean | undefined }) {
+function Entrada({ grupo, children, activo, ruta }: { ruta?: string;  grupo: GrupoBarras | "cercos" | "placa" | "borde" | "horquillas"; children: ReactNode; activo?: boolean | undefined }) {
   return (
-    <span className="ca-entrada" data-activo={activo}>
+    <span className="ca-entrada" data-activo={activo} data-ruta={ruta}>
       <i data-grupo={grupo} />
       {children}
     </span>
@@ -125,7 +144,7 @@ function AlzadoTramo({ al, lado, x0, h, activo, corto }: { /** Sin lo que mide c
         const px = (k * z.cercos.separacion) / 1000;
         const salto = Math.max(1, Math.ceil(2.5 / Math.max(px, 1e-9)));
         return (
-          <g key={z.zona} className="ca-cerco" data-fino data-zona={z.zona} data-activo={es(activo, [z.propios ? ZONA_PILAR[z.zona].ruta : "cercos"])}>
+          <g key={z.zona} className="ca-cerco" data-fino data-zona={z.zona} {...ru(activo, [z.propios ? ZONA_PILAR[z.zona].ruta : "cercos"])}>
             {z.posiciones.filter((_, i) => i % salto === 0).map((s, i) => (
               <line key={i} x1={xa + 2.5} x2={xb - 2.5} y1={Y(s)} y2={Y(s)} />
             ))}
@@ -272,12 +291,12 @@ export function CroquisPilar({
         {al && curvas.map((e, i) => <EsfuerzoTramo key={e.id} titulo={e.titulo} unidad={e.unidad} tramos={e.tramos} libre={al.libre} x0={WS + WA + i * WE} w={WE} h={H} />)}
       </svg>
       <figcaption>
-        {a.anillo?.n ? <Entrada grupo="anillo" activo={es(activo, ["anillo"])}>{barras(a.anillo)} en el anillo</Entrada> : null}
-        {a.esquinas ? <Entrada grupo="esquinas" activo={es(activo, ["esquinas"])}>4Ø{a.esquinas} en las esquinas</Entrada> : null}
-        {a.caraB?.n && a.caraB.diametro ? <Entrada grupo="caraB" activo={es(activo, ["caraB"])}>{2 * a.caraB.n}Ø{a.caraB.diametro} en las caras b</Entrada> : null}
-        {a.caraH?.n && a.caraH.diametro ? <Entrada grupo="caraH" activo={es(activo, ["caraH"])}>{2 * a.caraH.n}Ø{a.caraH.diametro} en las caras h</Entrada> : null}
+        {a.anillo?.n ? <Entrada grupo="anillo" {...en(activo, ["anillo"])}>{barras(a.anillo)} en el anillo</Entrada> : null}
+        {a.esquinas ? <Entrada grupo="esquinas" {...en(activo, ["esquinas"])}>4Ø{a.esquinas} en las esquinas</Entrada> : null}
+        {a.caraB?.n && a.caraB.diametro ? <Entrada grupo="caraB" {...en(activo, ["caraB"])}>{2 * a.caraB.n}Ø{a.caraB.diametro} en las caras b</Entrada> : null}
+        {a.caraH?.n && a.caraH.diametro ? <Entrada grupo="caraH" {...en(activo, ["caraH"])}>{2 * a.caraH.n}Ø{a.caraH.diametro} en las caras h</Entrada> : null}
         {a.cercos?.diametro && a.cercos.separacion ? (
-          <Entrada grupo="cercos" activo={es(activo, RUTAS_CERCOS)}>
+          <Entrada grupo="cercos" {...en(activo, RUTAS_CERCOS)}>
             cercos {textoCercosPilar(a as ArmadoTramoPilar)}
             {al ? ` · ${al.cercos} en el tramo` : ""}
           </Entrada>
@@ -345,7 +364,7 @@ export function CroquisViga({ g, armado, recubrimiento, activo, grande }: { g: E
           const px = ((x1 - x0) * z.cercos.separacion) / 1000 / Math.max(g.luz, 1e-9);
           const salto = Math.max(1, Math.ceil(3 / Math.max(px, 1e-9)));
           return (
-            <g key={z.zona} className="ca-cerco" data-fino data-activo={es(activo, [z.cercosPropios ? rutaCer(z.zona) : "cercos"])}>
+            <g key={z.zona} className="ca-cerco" data-fino {...ru(activo, [z.cercosPropios ? rutaCer(z.zona) : "cercos"])}>
               {z.posiciones.filter((_, i) => i % salto === 0).map((s, i) => (
                 <line key={i} x1={X(s)} x2={X(s)} y1={yt + 4} y2={yb - 4} />
               ))}
@@ -353,14 +372,14 @@ export function CroquisViga({ g, armado, recubrimiento, activo, grande }: { g: E
           );
         })}
         {/* La superior corrida y, en las zonas de apoyo con la suya, otra línea debajo */}
-        {al.zonas[1].superior && <line x1={x0 - (g.apoyos[0] ? ap - 4 : 0)} x2={x1 + (g.apoyos[1] ? ap - 4 : 0)} y1={yt + 5} y2={yt + 5} className="ca-linea" data-grupo="superior" data-activo={es(activo, ["superior"])} />}
+        {al.zonas[1].superior && <line x1={x0 - (g.apoyos[0] ? ap - 4 : 0)} x2={x1 + (g.apoyos[1] ? ap - 4 : 0)} y1={yt + 5} y2={yt + 5} className="ca-linea" data-grupo="superior" {...ru(activo, ["superior"])} />}
         {al.zonas.map((z) =>
           z.superiorPropia ? (
-            <line key={z.zona} x1={z.zona === "inicio" ? x0 - (g.apoyos[0] ? ap - 4 : 0) : X(z.desde) - 8} x2={z.zona === "fin" ? x1 + (g.apoyos[1] ? ap - 4 : 0) : X(z.hasta) + 8} y1={yt + 10} y2={yt + 10} className="ca-linea" data-grupo="superior" data-grueso data-activo={es(activo, [rutaSup(z.zona)])} />
+            <line key={z.zona} x1={z.zona === "inicio" ? x0 - (g.apoyos[0] ? ap - 4 : 0) : X(z.desde) - 8} x2={z.zona === "fin" ? x1 + (g.apoyos[1] ? ap - 4 : 0) : X(z.hasta) + 8} y1={yt + 10} y2={yt + 10} className="ca-linea" data-grupo="superior" data-grueso {...ru(activo, [rutaSup(z.zona)])} />
           ) : null,
         )}
-        {al.inferior && <line x1={x0 - (g.apoyos[0] ? ap - 4 : 0)} x2={x1 + (g.apoyos[1] ? ap - 4 : 0)} y1={yb - 5} y2={yb - 5} className="ca-linea" data-grupo="inferior" data-activo={es(activo, ["inferior"])} />}
-        {al.piel && <line x1={x0} x2={x1} y1={(yt + yb) / 2} y2={(yt + yb) / 2} className="ca-linea" data-grupo="piel" data-activo={es(activo, ["piel"])} />}
+        {al.inferior && <line x1={x0 - (g.apoyos[0] ? ap - 4 : 0)} x2={x1 + (g.apoyos[1] ? ap - 4 : 0)} y1={yb - 5} y2={yb - 5} className="ca-linea" data-grupo="inferior" {...ru(activo, ["inferior"])} />}
+        {al.piel && <line x1={x0} x2={x1} y1={(yt + yb) / 2} y2={(yt + yb) / 2} className="ca-linea" data-grupo="piel" {...ru(activo, ["piel"])} />}
         {/* Los rótulos: arriba, la superior de cada zona; abajo, la inferior y los cercos */}
         {al.zonas.map((z) => {
           const xm = (X(z.desde) + X(z.hasta)) / 2;
@@ -369,13 +388,13 @@ export function CroquisViga({ g, armado, recubrimiento, activo, grande }: { g: E
           return (
             <g key={z.zona}>
               {sup && (
-                <text x={xm} y={yt - 8} textAnchor="middle" className="ca-rotulo" data-grupo="superior" data-activo={es(activo, [rutaSup(z.zona)])}>
+                <text x={xm} y={yt - 8} textAnchor="middle" className="ca-rotulo" data-grupo="superior" {...ru(activo, [rutaSup(z.zona)])}>
                   {z.zona === "centro" ? "sup " : ""}
                   {barras(sup)}
                 </text>
               )}
               {cer && (
-                <text x={xm} y={yb + 38} textAnchor="middle" className="ca-rotulo" data-grupo="cercos" data-activo={es(activo, [rutaCer(z.zona)])}>
+                <text x={xm} y={yb + 38} textAnchor="middle" className="ca-rotulo" data-grupo="cercos" {...ru(activo, [rutaCer(z.zona)])}>
                   {cercos(cer)}
                 </text>
               )}
@@ -383,7 +402,7 @@ export function CroquisViga({ g, armado, recubrimiento, activo, grande }: { g: E
           );
         })}
         {al.inferior && (
-          <text x={(x0 + x1) / 2} y={yb + 20} textAnchor="middle" className="ca-rotulo" data-grupo="inferior" data-activo={es(activo, ["inferior"])}>
+          <text x={(x0 + x1) / 2} y={yb + 20} textAnchor="middle" className="ca-rotulo" data-grupo="inferior" {...ru(activo, ["inferior"])}>
             inf {barras(al.inferior)}
           </text>
         )}
@@ -400,20 +419,20 @@ export function CroquisViga({ g, armado, recubrimiento, activo, grande }: { g: E
         ))}
       </svg>
       <figcaption>
-        {al.inferior && <Entrada grupo="inferior" activo={es(activo, ["inferior"])}>inferior {barras(al.inferior)}</Entrada>}
+        {al.inferior && <Entrada grupo="inferior" {...en(activo, ["inferior"])}>inferior {barras(al.inferior)}</Entrada>}
         {al.zonas[1].superior && (
-          <Entrada grupo="superior" activo={es(activo, RUTA_GRUPO.superior)}>
+          <Entrada grupo="superior" {...en(activo, RUTA_GRUPO.superior)}>
             superior {barras(al.zonas[1].superior)}
             {variasSup ? ` (${al.zonas.filter((z) => z.superiorPropia).map((z) => `${z.zona} ${barras(z.superior!)}`).join(", ")})` : ""}
           </Entrada>
         )}
         {al.zonas[1].cercos && (
-          <Entrada grupo="cercos" activo={es(activo, RUTAS_CERCOS)}>
+          <Entrada grupo="cercos" {...en(activo, RUTAS_CERCOS)}>
             {cercos(al.zonas[1].cercos)}
             {variosCercos ? ` (${al.zonas.filter((z) => z.cercosPropios).map((z) => `${z.zona} ${cercos(z.cercos!)}`).join(", ")})` : ""}
           </Entrada>
         )}
-        {al.piel && <Entrada grupo="piel" activo={es(activo, ["piel"])}>piel {barras(al.piel)} por cara</Entrada>}
+        {al.piel && <Entrada grupo="piel" {...en(activo, ["piel"])}>piel {barras(al.piel)} por cara</Entrada>}
         {!g.seccion && <span className="ca-dato">La sección no es rectangular: no se dibuja.</span>}
         <Avisos avisos={avisos} />
       </figcaption>
@@ -437,7 +456,6 @@ export function CroquisLosa({ g, armado, recubrimiento, activo }: { g: Extract<G
   const abacos = (armado?.abacos ?? {}) as Partial<Record<ArmaduraForjado, Partial<BarrasForjado>>>;
   const ret = g.reticular;
   const t = g.espesor;
-  const act = (raiz: string, k: ArmaduraForjado) => es(activo, [`${raiz}.${k}`]);
   /** Un metro de losa maciza (o de ábaco) con su parrilla, en (x0, y0) con w px de ancho. */
   const parrilla = (r: typeof base, raiz: string, x0: number, y0: number, w: number, titulo: string | null) => {
     const k = w / 1000;
@@ -446,9 +464,9 @@ export function CroquisLosa({ g, armado, recubrimiento, activo }: { g: Extract<G
     const [xi, xs, yi, ys] = [r["x-inf"], r["x-sup"], r["y-inf"], r["y-sup"]];
     const puntos = (b: Partial<BarrasForjado> | undefined, y: number, a: ArmaduraForjado) =>
       vale(b) && b.separacion
-        ? Array.from({ length: Math.min(200, Math.max(1, Math.floor(1000 / b.separacion))) }, (_, i) => <circle key={`${a}${i}`} cx={x0 + (b.separacion! / 2 + i * b.separacion!) * k} cy={y} r={Math.max((b.diametro * k) / 2, 2)} className="ca-barra" data-grupo={a.endsWith("inf") ? "inferior" : "superior"} data-activo={act(raiz, a)} />)
+        ? Array.from({ length: Math.min(200, Math.max(1, Math.floor(1000 / b.separacion))) }, (_, i) => <circle key={`${a}${i}`} cx={x0 + (b.separacion! / 2 + i * b.separacion!) * k} cy={y} r={Math.max((b.diametro * k) / 2, 2)} className="ca-barra" data-grupo={a.endsWith("inf") ? "inferior" : "superior"} {...ru(activo, [`${raiz}.${a}`])} />)
         : null;
-    const linea = (b: Partial<BarrasForjado> | undefined, y: number, a: ArmaduraForjado) => (vale(b) ? <line x1={x0 + 3} x2={x0 + w - 3} y1={y} y2={y} className="ca-linea" data-grupo={a.endsWith("inf") ? "inferior" : "superior"} data-activo={act(raiz, a)} /> : null);
+    const linea = (b: Partial<BarrasForjado> | undefined, y: number, a: ArmaduraForjado) => (vale(b) ? <line x1={x0 + 3} x2={x0 + w - 3} y1={y} y2={y} className="ca-linea" data-grupo={a.endsWith("inf") ? "inferior" : "superior"} {...ru(activo, [`${raiz}.${a}`])} /> : null);
     const [oxi, oxs] = [vale(xi) ? xi.diametro : 0, vale(xs) ? xs.diametro : 0];
     return (
       <g>
@@ -477,7 +495,7 @@ export function CroquisLosa({ g, armado, recubrimiento, activo }: { g: Extract<G
       if (!vale(b) || !b.n) return null;
       const medio = Math.max(0, r.nervio / 2 - recubrimiento - b.diametro / 2) * k;
       const xs = b.n === 1 ? [0] : Array.from({ length: b.n }, (_, i) => -medio + (2 * medio * i) / (b.n! - 1));
-      return xs.map((x, i) => <circle key={`${a}${i}`} cx={xm + x} cy={y} r={Math.max((b.diametro * k) / 2, 2)} className="ca-barra" data-grupo={a.endsWith("inf") ? "inferior" : "superior"} data-activo={act("base", a)} />);
+      return xs.map((x, i) => <circle key={`${a}${i}`} cx={xm + x} cy={y} r={Math.max((b.diametro * k) / 2, 2)} className="ca-barra" data-grupo={a.endsWith("inf") ? "inferior" : "superior"} {...ru(activo, [`${"base"}.${a}`])} />);
     };
     const [inf, sup] = [`${dir}-inf` as ArmaduraForjado, `${dir}-sup` as ArmaduraForjado];
     const d = (a: ArmaduraForjado) => (vale(base[a]) ? base[a]!.diametro! : 0);
@@ -524,7 +542,7 @@ export function CroquisLosa({ g, armado, recubrimiento, activo }: { g: Extract<G
       </svg>
       <figcaption>
         {ARMADURAS.map((a) => (
-          <Entrada key={a} grupo={a.endsWith("inf") ? "inferior" : "superior"} activo={act("base", a)}>
+          <Entrada key={a} grupo={a.endsWith("inf") ? "inferior" : "superior"} {...en(activo, [`${"base"}.${a}`])}>
             {NOMBRE_ARMADURA[a]} {texto(base, a)}
           </Entrada>
         ))}
@@ -561,7 +579,7 @@ export function CroquisPunzonamiento({ g, armado, activo }: { g: Extract<Geometr
     <figure className="croquis" data-croquis-armado="punzonamiento">
       <svg ref={svg} style={letra} viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label="Planta del pilar con el perímetro crítico y los perímetros de cercos">
         {contorno(2 * d, { className: "ca-critico" })}
-        {radios.map((r, i) => contorno(r, { className: "ca-cerco", "data-activo": es(activo, ["diametro", "ramas", "separacion"]) }, i))}
+        {radios.map((r, i) => contorno(r, { className: "ca-cerco", ...ru(activo, ["diametro", "ramas", "separacion"]) }, i))}
         {contorno(0, { className: "cq-hormigon" })}
         <text x={cx} y={cy + (b / 2 + 2 * d) * k + 14} textAnchor="middle">
           perímetro crítico, a 2·d = {cm(2 * d)}
@@ -569,7 +587,7 @@ export function CroquisPunzonamiento({ g, armado, activo }: { g: Extract<Geometr
       </svg>
       <figcaption>
         {radios.length > 0 && armado?.diametro ? (
-          <Entrada grupo="cercos" activo={es(activo, ["diametro", "ramas", "separacion"])}>
+          <Entrada grupo="cercos" {...en(activo, ["diametro", "ramas", "separacion"])}>
             {radios.length} perímetros de cercos Ø{armado.diametro}, cada {sr} mm, hasta {cm(g.alcance ?? 0)} cm de la cara
           </Entrada>
         ) : (
@@ -632,8 +650,8 @@ export function CroquisZapata({ g, armado, recubrimiento, activo }: { g: Extract
     const pz = cara === "inferior" ? inf : sup;
     const r: ReactNode[] = [];
     if (!pz) return r;
-    if (barrasZapata(pz.x)) for (const y of posicionesBarras(L, rec, pz.x.separacion)) r.push(<line key={`${cara}x${y}`} x1={X(rec)} x2={X(B - rec)} y1={Y(y)} y2={Y(y)} className="ca-linea" data-grupo={cara} data-activo={es(activo, [`${cara}.x`])} style={discontinua(cara)} />);
-    if (barrasZapata(pz.y)) for (const x of posicionesBarras(B, rec, pz.y.separacion)) r.push(<line key={`${cara}y${x}`} x1={X(x)} x2={X(x)} y1={Y(rec)} y2={Y(L - rec)} className="ca-linea" data-grupo={cara} data-activo={es(activo, [`${cara}.y`])} style={discontinua(cara)} />);
+    if (barrasZapata(pz.x)) for (const y of posicionesBarras(L, rec, pz.x.separacion)) r.push(<line key={`${cara}x${y}`} x1={X(rec)} x2={X(B - rec)} y1={Y(y)} y2={Y(y)} className="ca-linea" data-grupo={cara} {...ru(activo, [`${cara}.x`])} style={discontinua(cara)} />);
+    if (barrasZapata(pz.y)) for (const x of posicionesBarras(B, rec, pz.y.separacion)) r.push(<line key={`${cara}y${x}`} x1={X(x)} x2={X(x)} y1={Y(rec)} y2={Y(L - rec)} className="ca-linea" data-grupo={cara} {...ru(activo, [`${cara}.y`])} style={discontinua(cara)} />);
     return r;
   };
   // La sección según x: B de ancho y el canto, con el arranque del pilar encima
@@ -654,9 +672,9 @@ export function CroquisZapata({ g, armado, recubrimiento, activo }: { g: Extract
     const zy = cara === "inferior" ? rec + (yFuera ? dy / 2 : fuera + dentro / 2) : alto - rec - (yFuera ? dy / 2 : fuera + dentro / 2);
     return (
       <g key={cara}>
-        <line x1={SX(rec)} x2={SX(B - rec)} y1={SY(zx)} y2={SY(zx)} className="ca-linea" data-grupo={cara} data-activo={es(activo, [`${cara}.x`])} />
+        <line x1={SX(rec)} x2={SX(B - rec)} y1={SY(zx)} y2={SY(zx)} className="ca-linea" data-grupo={cara} {...ru(activo, [`${cara}.x`])} />
         {posicionesBarras(B, rec, pz.y.separacion).map((x) => (
-          <circle key={x} cx={SX(x)} cy={SY(zy)} r={Math.max((dy * ks) / 2, 1.6)} className="ca-barra" data-grupo={cara} data-activo={es(activo, [`${cara}.y`])} />
+          <circle key={x} cx={SX(x)} cy={SY(zy)} r={Math.max((dy * ks) / 2, 1.6)} className="ca-barra" data-grupo={cara} {...ru(activo, [`${cara}.y`])} />
         ))}
       </g>
     );
@@ -668,7 +686,7 @@ export function CroquisZapata({ g, armado, recubrimiento, activo }: { g: Extract
         <text x={wp / 2 + 5} y={11} textAnchor="middle" className="ca-titulo">
           Planta
         </text>
-        <rect x={X(0)} y={Y(L)} width={B * k} height={L * k} className="cq-hormigon" data-activo={es(activo, ["B", "L"])} />
+        <rect x={X(0)} y={Y(L)} width={B * k} height={L * k} className="cq-hormigon" {...ru(activo, ["B", "L"])} />
         {lineasPlanta("inferior")}
         {lineasPlanta("superior")}
         {p.circular ? <circle cx={X(px)} cy={Y(py)} r={(p.cx * k) / 2} className="cq-hormigon ca-pilar" /> : <rect x={X(px - p.cx / 2)} y={Y(py + p.cy / 2)} width={p.cx * k} height={p.cy * k} className="cq-hormigon ca-pilar" />}
@@ -692,7 +710,7 @@ export function CroquisZapata({ g, armado, recubrimiento, activo }: { g: Extract
           Sección según x
         </text>
         <rect x={SX(px - p.cx / 2)} y={SY(alto) - alto * 0.35 * ks} width={p.cx * ks} height={alto * 0.35 * ks} className="cq-hormigon ca-pilar" />
-        <rect x={SX(0)} y={SY(alto)} width={B * ks} height={alto * ks} className="cq-hormigon" data-activo={es(activo, ["h"])} />
+        <rect x={SX(0)} y={SY(alto)} width={B * ks} height={alto * ks} className="cq-hormigon" {...ru(activo, ["h"])} />
         {puntos("inferior")}
         {puntos("superior")}
         <g className="cq-cota">
@@ -703,11 +721,11 @@ export function CroquisZapata({ g, armado, recubrimiento, activo }: { g: Extract
         </g>
       </svg>
       <figcaption>
-        <Entrada grupo="inferior" activo={es(activo, ["inferior.x", "inferior.y"])}>
+        <Entrada grupo="inferior" {...en(activo, ["inferior.x", "inferior.y"])}>
           Inferior: x {t(inf?.x)}, y {t(inf?.y)}
         </Entrada>
         {sup && (
-          <Entrada grupo="superior" activo={es(activo, ["superior.x", "superior.y"])}>
+          <Entrada grupo="superior" {...en(activo, ["superior.x", "superior.y"])}>
             Superior: x {t(sup.x)}, y {t(sup.y)}
           </Entrada>
         )}
@@ -744,9 +762,9 @@ export function CroquisCombinada({ g, armado, recubrimiento, activo }: { g: Extr
   const Y = (y: number) => oy + (B - y) * k;
   const x0 = centro - L / 2;
   const lineas: ReactNode[] = [];
-  if (inf && barrasZapata(inf.x)) for (const y of posicionesBarras(B, rec, inf.x.separacion)) lineas.push(<line key={`ix${y}`} x1={X(rec)} x2={X(L - rec)} y1={Y(y)} y2={Y(y)} className="ca-linea" data-grupo="inferior" data-activo={es(activo, ["inferior.x"])} style={{ strokeWidth: 1 }} />);
-  if (inf && barrasZapata(inf.y)) for (const x of posicionesBarras(L, rec, inf.y.separacion)) lineas.push(<line key={`iy${x}`} x1={X(x)} x2={X(x)} y1={Y(rec)} y2={Y(B - rec)} className="ca-linea" data-grupo="inferior" data-activo={es(activo, ["inferior.y"])} style={{ strokeWidth: 1 }} />);
-  if (barrasZapata(sup)) for (const y of posicionesBarras(B, rec, sup.separacion)) lineas.push(<line key={`s${y}`} x1={X(rec)} x2={X(L - rec)} y1={Y(y)} y2={Y(y)} className="ca-linea" data-grupo="superior" data-activo={es(activo, ["superior"])} style={{ strokeWidth: 1, strokeDasharray: "4 3" }} />);
+  if (inf && barrasZapata(inf.x)) for (const y of posicionesBarras(B, rec, inf.x.separacion)) lineas.push(<line key={`ix${y}`} x1={X(rec)} x2={X(L - rec)} y1={Y(y)} y2={Y(y)} className="ca-linea" data-grupo="inferior" {...ru(activo, ["inferior.x"])} style={{ strokeWidth: 1 }} />);
+  if (inf && barrasZapata(inf.y)) for (const x of posicionesBarras(L, rec, inf.y.separacion)) lineas.push(<line key={`iy${x}`} x1={X(x)} x2={X(x)} y1={Y(rec)} y2={Y(B - rec)} className="ca-linea" data-grupo="inferior" {...ru(activo, ["inferior.y"])} style={{ strokeWidth: 1 }} />);
+  if (barrasZapata(sup)) for (const y of posicionesBarras(B, rec, sup.separacion)) lineas.push(<line key={`s${y}`} x1={X(rec)} x2={X(L - rec)} y1={Y(y)} y2={Y(y)} className="ca-linea" data-grupo="superior" {...ru(activo, ["superior"])} style={{ strokeWidth: 1, strokeDasharray: "4 3" }} />);
   // La sección a lo ancho: B y el canto, con las barras de x cortadas
   const [sx0, sw, sh] = [40, W - 80, H - hp - 18];
   const alto = hz > 0 ? hz : B / 4;
@@ -761,7 +779,7 @@ export function CroquisCombinada({ g, armado, recubrimiento, activo }: { g: Extr
         <text x={W / 2} y={11} textAnchor="middle" className="ca-titulo">
           Planta (x a lo largo, del primer pilar al último)
         </text>
-        <rect x={X(0)} y={Y(B)} width={L * k} height={B * k} className="cq-hormigon" data-activo={es(activo, ["L", "B", "centro"])} />
+        <rect x={X(0)} y={Y(B)} width={L * k} height={B * k} className="cq-hormigon" {...ru(activo, ["L", "B", "centro"])} />
         {lineas}
         {g.pilares.map((p) => (
           <g key={p.pilar}>
@@ -782,10 +800,10 @@ export function CroquisCombinada({ g, armado, recubrimiento, activo }: { g: Extr
             B = {cm(B)}
           </text>
         </g>
-        <rect x={SX(0)} y={SY(alto)} width={B * ks} height={alto * ks} className="cq-hormigon" data-activo={es(activo, ["h"])} />
-        {inf && barrasZapata(inf.x) && posicionesBarras(B, rec, inf.x.separacion).map((y) => <circle key={`cx${y}`} cx={SX(y)} cy={SY(rec + inf.x.diametro / 2)} r={Math.max((inf.x.diametro * ks) / 2, 1.4)} className="ca-barra" data-grupo="inferior" data-activo={es(activo, ["inferior.x"])} />)}
-        {inf && barrasZapata(inf.y) && <line x1={SX(rec)} x2={SX(B - rec)} y1={SY(rec + (inf.x?.diametro ?? 0) + inf.y.diametro / 2)} y2={SY(rec + (inf.x?.diametro ?? 0) + inf.y.diametro / 2)} className="ca-linea" data-grupo="inferior" data-activo={es(activo, ["inferior.y"])} />}
-        {barrasZapata(sup) && posicionesBarras(B, rec, sup.separacion).map((y) => <circle key={`cs${y}`} cx={SX(y)} cy={SY(alto - rec - sup.diametro / 2)} r={Math.max((sup.diametro * ks) / 2, 1.4)} className="ca-barra" data-grupo="superior" data-activo={es(activo, ["superior"])} />)}
+        <rect x={SX(0)} y={SY(alto)} width={B * ks} height={alto * ks} className="cq-hormigon" {...ru(activo, ["h"])} />
+        {inf && barrasZapata(inf.x) && posicionesBarras(B, rec, inf.x.separacion).map((y) => <circle key={`cx${y}`} cx={SX(y)} cy={SY(rec + inf.x.diametro / 2)} r={Math.max((inf.x.diametro * ks) / 2, 1.4)} className="ca-barra" data-grupo="inferior" {...ru(activo, ["inferior.x"])} />)}
+        {inf && barrasZapata(inf.y) && <line x1={SX(rec)} x2={SX(B - rec)} y1={SY(rec + (inf.x?.diametro ?? 0) + inf.y.diametro / 2)} y2={SY(rec + (inf.x?.diametro ?? 0) + inf.y.diametro / 2)} className="ca-linea" data-grupo="inferior" {...ru(activo, ["inferior.y"])} />}
+        {barrasZapata(sup) && posicionesBarras(B, rec, sup.separacion).map((y) => <circle key={`cs${y}`} cx={SX(y)} cy={SY(alto - rec - sup.diametro / 2)} r={Math.max((sup.diametro * ks) / 2, 1.4)} className="ca-barra" data-grupo="superior" {...ru(activo, ["superior"])} />)}
         <g className="cq-cota">
           <path d={`M${SX(B) + 6} ${SY(0)}h8M${SX(B) + 6} ${SY(alto)}h8M${SX(B) + 10} ${SY(0)}V${SY(alto)}`} />
           <text x={SX(B) + 23} y={SY(alto / 2)} textAnchor="middle" transform={`rotate(-90 ${SX(B) + 23} ${SY(alto / 2)})`}>
@@ -794,11 +812,11 @@ export function CroquisCombinada({ g, armado, recubrimiento, activo }: { g: Extr
         </g>
       </svg>
       <figcaption>
-        <Entrada grupo="inferior" activo={es(activo, ["inferior.x", "inferior.y"])}>
+        <Entrada grupo="inferior" {...en(activo, ["inferior.x", "inferior.y"])}>
           Inferior: a lo largo {t(inf?.x)}, a lo ancho {t(inf?.y)}
         </Entrada>
         {sup && (
-          <Entrada grupo="superior" activo={es(activo, ["superior"])}>
+          <Entrada grupo="superior" {...en(activo, ["superior"])}>
             Superior a lo largo: {t(sup)}
           </Entrada>
         )}
@@ -842,8 +860,8 @@ export function CroquisMuro({ g, armado, recubrimiento, activo, pantalla = false
   const v = armado?.vertical?.[cara];
   const h = armado?.horizontal?.[cara];
   const lineas: ReactNode[] = [];
-  if (conBarras(v)) for (const s of posicionesBarras(L, rec, v.separacion)) lineas.push(<line key={`v${s}`} x1={X(s)} x2={X(s)} y1={Y(rec)} y2={Y(A - rec)} className="ca-linea" data-grupo="inferior" data-activo={es(activo, [`vertical.${cara}`])} style={{ strokeWidth: 0.8 }} />);
-  if (conBarras(h)) for (const z of posicionesBarras(A, rec, h.separacion)) lineas.push(<line key={`h${z}`} x1={X(rec)} x2={X(L - rec)} y1={Y(z)} y2={Y(z)} className="ca-linea" data-grupo="superior" data-activo={es(activo, [`horizontal.${cara}`])} style={{ strokeWidth: 0.8 }} />);
+  if (conBarras(v)) for (const s of posicionesBarras(L, rec, v.separacion)) lineas.push(<line key={`v${s}`} x1={X(s)} x2={X(s)} y1={Y(rec)} y2={Y(A - rec)} className="ca-linea" data-grupo="inferior" {...ru(activo, [`vertical.${cara}`])} style={{ strokeWidth: 0.8 }} />);
+  if (conBarras(h)) for (const z of posicionesBarras(A, rec, h.separacion)) lineas.push(<line key={`h${z}`} x1={X(rec)} x2={X(L - rec)} y1={Y(z)} y2={Y(z)} className="ca-linea" data-grupo="superior" {...ru(activo, [`horizontal.${cara}`])} style={{ strokeWidth: 0.8 }} />);
   // La sección de un metro, a la derecha: las dos caras con su parrilla
   const t = g.espesor * 1000;
   const y0s = borde ? 158 : 0;
@@ -859,8 +877,8 @@ export function CroquisMuro({ g, armado, recubrimiento, activo, pantalla = false
     const y = (d: number) => (c === "izquierda" ? d : t - d);
     return (
       <g key={c}>
-        {conBarras(bh) && <line x1={SX(rec)} x2={SX(M - rec)} y1={SY(y(rec + dh / 2))} y2={SY(y(rec + dh / 2))} className="ca-linea" data-grupo="superior" data-activo={es(activo, [`horizontal.${c}`])} />}
-        {conBarras(bv) && posicionesBarras(M, rec, bv.separacion).map((x) => <circle key={x} cx={SX(x)} cy={SY(y(rec + dh + bv.diametro / 2))} r={Math.max((bv.diametro * ks) / 2, 1.6)} className="ca-barra" data-grupo="inferior" data-activo={es(activo, [`vertical.${c}`])} />)}
+        {conBarras(bh) && <line x1={SX(rec)} x2={SX(M - rec)} y1={SY(y(rec + dh / 2))} y2={SY(y(rec + dh / 2))} className="ca-linea" data-grupo="superior" {...ru(activo, [`horizontal.${c}`])} />}
+        {conBarras(bv) && posicionesBarras(M, rec, bv.separacion).map((x) => <circle key={x} cx={SX(x)} cy={SY(y(rec + dh + bv.diametro / 2))} r={Math.max((bv.diametro * ks) / 2, 1.6)} className="ca-barra" data-grupo="inferior" {...ru(activo, [`vertical.${c}`])} />)}
       </g>
     );
   });
@@ -908,8 +926,8 @@ export function CroquisMuro({ g, armado, recubrimiento, activo, pantalla = false
           // Cada cerco, si caben sin hacer una mancha; si no, la banda sola
           const cabe = x.filas.length > 1 && (x.alto * 1000 * k) / (x.filas.length - 1) >= 2.5;
           return (
-            <g key={`b${i}`} data-borde={cb ? "con-cercos" : "faltan"} data-activo={activoBorde}>
-              <rect x={xa} y={yt} width={xb - xa} height={Y(0) - yt} className="ca-borde" data-falta={cb ? undefined : ""} data-activo={activoBorde} />
+            <g key={`b${i}`} data-borde={cb ? "con-cercos" : "faltan"} data-activo={activoBorde} data-ruta="cercosBorde">
+              <rect x={xa} y={yt} width={xb - xa} height={Y(0) - yt} className="ca-borde" data-falta={cb ? undefined : ""} data-activo={activoBorde} data-ruta="cercosBorde" />
               {cabe && x.filas.map((z) => <line key={z} x1={xa + 1} x2={xb - 1} y1={Y(z * 1000)} y2={Y(z * 1000)} className="ca-borde-cerco" />)}
             </g>
           );
@@ -917,7 +935,7 @@ export function CroquisMuro({ g, armado, recubrimiento, activo, pantalla = false
         {hq && pasoHq * k >= 6 && (
           <g data-horquillas>
             {posicionesHorquillas(g, pasoHq / 1000).map(([s, z]) => (
-              <circle key={`${s},${z}`} cx={X(s * 1000)} cy={Y(z * 1000)} r={activaHq ? 2.6 : 1.7} className="ca-horquilla" data-activo={activaHq} />
+              <circle key={`${s},${z}`} cx={X(s * 1000)} cy={Y(z * 1000)} r={activaHq ? 2.6 : 1.7} className="ca-horquilla" data-activo={activaHq} data-ruta="horquillas" />
             ))}
           </g>
         )}
@@ -939,7 +957,7 @@ export function CroquisMuro({ g, armado, recubrimiento, activo, pantalla = false
           const [s0, s1] = r.s;
           const [z0, z1] = [r.z[0] - g.zBase, r.z[1] - g.zBase];
           if (r.cara !== cara) return null;
-          return <rect key={i} x={X(s0 * 1000)} y={Y(z1 * 1000)} width={(s1 - s0) * 1000 * k} height={(z1 - z0) * 1000 * k} className="ca-linea" data-grupo={r.direccion === "vertical" ? "inferior" : "superior"} data-activo={es(activo, [`refuerzos.${i}.barras`])} style={{ fill: "none", strokeWidth: 1.4, strokeDasharray: "5 3" }} />;
+          return <rect key={i} x={X(s0 * 1000)} y={Y(z1 * 1000)} width={(s1 - s0) * 1000 * k} height={(z1 - z0) * 1000 * k} className="ca-linea" data-grupo={r.direccion === "vertical" ? "inferior" : "superior"} {...ru(activo, [`refuerzos.${i}.barras`])} style={{ fill: "none", strokeWidth: 1.4, strokeDasharray: "5 3" }} />;
         })}
         <g className="cq-cota">
           <path d={`M${X(0)} ${Y(0) + 6}v8M${X(L)} ${Y(0) + 6}v8M${X(0)} ${Y(0) + 10}H${X(L)}`} />
@@ -956,11 +974,11 @@ export function CroquisMuro({ g, armado, recubrimiento, activo, pantalla = false
             <text x={x0s + ws / 2} y={11} textAnchor="middle" className="ca-titulo">
               Borde de la pantalla
             </text>
-            <text x={x0s + (ws - 10) / 2} y={by - 7} textAnchor="middle" className={cb ? "ca-rotulo" : "ca-falta"} data-grupo="borde" data-activo={activoBorde}>
+            <text x={x0s + (ws - 10) / 2} y={by - 7} textAnchor="middle" className={cb ? "ca-rotulo" : "ca-falta"} data-grupo="borde" data-activo={activoBorde} data-ruta="cercosBorde">
               {cb ? `cØ${cb.diametro}/${cb.separacion}` : "faltan los cercos"}
             </text>
             <path d={`M${bx + Mb * kb} ${by}H${bx}v${t * kb}H${bx + Mb * kb}`} className="cq-hormigon" />
-            {cb && <rect x={bx + rec * kb} y={by + rec * kb} width={Math.max((bb - quita - 2 * rec) * kb, 1)} height={Math.max((t - 2 * rec) * kb, 1)} rx={2} className="ca-cerco ca-cerco-borde" style={{ strokeWidth: Math.max(cb.diametro * kb, 1.4) }} data-activo={activoBorde} />}
+            {cb && <rect x={bx + rec * kb} y={by + rec * kb} width={Math.max((bb - quita - 2 * rec) * kb, 1)} height={Math.max((t - 2 * rec) * kb, 1)} rx={2} className="ca-cerco ca-cerco-borde" style={{ strokeWidth: Math.max(cb.diametro * kb, 1.4) }} data-activo={activoBorde} data-ruta="cercosBorde" />}
             {seccionBorde}
             {cortado && (
               <g data-corte>
@@ -987,7 +1005,7 @@ export function CroquisMuro({ g, armado, recubrimiento, activo, pantalla = false
         </text>
         <rect x={SX(0)} y={SY(0)} width={M * ks} height={t * ks} className="cq-hormigon" />
         {seccion}
-        {hq && horquillas.map((x) => <path key={`hq${x}`} d={`M${SX(x) + 4} ${SY(rec) + 3}L${SX(x)} ${SY(rec)}V${SY(t - rec)}l4 -3`} className="ca-horquilla-seccion" style={{ strokeWidth: activaHq ? 2.6 : 1.4 }} data-activo={activaHq} />)}
+        {hq && horquillas.map((x) => <path key={`hq${x}`} d={`M${SX(x) + 4} ${SY(rec) + 3}L${SX(x)} ${SY(rec)}V${SY(t - rec)}l4 -3`} className="ca-horquilla-seccion" style={{ strokeWidth: activaHq ? 2.6 : 1.4 }} data-activo={activaHq} data-ruta="horquillas" />)}
         <text x={sx} y={SY(t) + 14} className="ca-dato">
           derecha
         </text>
@@ -1000,19 +1018,19 @@ export function CroquisMuro({ g, armado, recubrimiento, activo, pantalla = false
         </g>)}
       </svg>
       <figcaption>
-        <Entrada grupo="inferior" activo={es(activo, ["vertical.izquierda", "vertical.derecha"])}>
+        <Entrada grupo="inferior" {...en(activo, ["vertical.izquierda", "vertical.derecha"])}>
           Vertical: izq. {textoParrilla(armado?.vertical?.izquierda)}, der. {textoParrilla(armado?.vertical?.derecha)}
         </Entrada>
-        <Entrada grupo="superior" activo={es(activo, ["horizontal.izquierda", "horizontal.derecha"])}>
+        <Entrada grupo="superior" {...en(activo, ["horizontal.izquierda", "horizontal.derecha"])}>
           Horizontal: izq. {textoParrilla(armado?.horizontal?.izquierda)}, der. {textoParrilla(armado?.horizontal?.derecha)}
         </Entrada>
         {cb && borde && (
-          <Entrada grupo="borde" activo={activoBorde}>
+          <Entrada grupo="borde" activo={activoBorde} ruta="cercosBorde">
             Cercos de borde cØ{cb.diametro}/{cb.separacion}
           </Entrada>
         )}
         {hq && (
-          <Entrada grupo="horquillas" activo={activaHq}>
+          <Entrada grupo="horquillas" activo={activaHq} ruta="horquillas">
             Horquillas {textoHorquillas(hq)}
           </Entrada>
         )}
@@ -1086,10 +1104,10 @@ export function CroquisCorrida({ g, armado, recubrimiento, activo }: { g: Extrac
         {bien ? (
           <>
             <rect x={SX(vi)} y={SY(hz) - hz * 0.5 * ks} width={t * ks} height={hz * 0.5 * ks} className="cq-hormigon ca-pilar" />
-            <rect x={SX(0)} y={SY(hz)} width={B * ks} height={hz * ks} className="cq-hormigon" data-activo={es(activo, ["h"])} />
-            {conBarras(tr) && <line x1={SX(rec)} x2={SX(B - rec)} y1={SY(rec + tr.diametro / 2)} y2={SY(rec + tr.diametro / 2)} className="ca-linea" data-grupo="inferior" data-activo={es(activo, ["inferior.transversal"])} />}
-            {conBarras(lo) && posicionesBarras(B, rec, lo.separacion).map((x) => <circle key={x} cx={SX(x)} cy={SY(rec + (conBarras(tr) ? tr.diametro : 0) + lo.diametro / 2)} r={Math.max((lo.diametro * ks) / 2, 1.6)} className="ca-barra" data-grupo="inferior" data-activo={es(activo, ["inferior.longitudinal"])} />)}
-            {conBarras(sup) && posicionesBarras(B, rec, sup.separacion).map((x) => <circle key={`s${x}`} cx={SX(x)} cy={SY(hz - rec - sup.diametro / 2)} r={Math.max((sup.diametro * ks) / 2, 1.6)} className="ca-barra" data-grupo="superior" data-activo={es(activo, ["superior"])} />)}
+            <rect x={SX(0)} y={SY(hz)} width={B * ks} height={hz * ks} className="cq-hormigon" {...ru(activo, ["h"])} />
+            {conBarras(tr) && <line x1={SX(rec)} x2={SX(B - rec)} y1={SY(rec + tr.diametro / 2)} y2={SY(rec + tr.diametro / 2)} className="ca-linea" data-grupo="inferior" {...ru(activo, ["inferior.transversal"])} />}
+            {conBarras(lo) && posicionesBarras(B, rec, lo.separacion).map((x) => <circle key={x} cx={SX(x)} cy={SY(rec + (conBarras(tr) ? tr.diametro : 0) + lo.diametro / 2)} r={Math.max((lo.diametro * ks) / 2, 1.6)} className="ca-barra" data-grupo="inferior" {...ru(activo, ["inferior.longitudinal"])} />)}
+            {conBarras(sup) && posicionesBarras(B, rec, sup.separacion).map((x) => <circle key={`s${x}`} cx={SX(x)} cy={SY(hz - rec - sup.diametro / 2)} r={Math.max((sup.diametro * ks) / 2, 1.6)} className="ca-barra" data-grupo="superior" {...ru(activo, ["superior"])} />)}
             {lin && <line x1={SX(lin === "izquierda" ? 0 : B)} x2={SX(lin === "izquierda" ? 0 : B)} y1={SY(0)} y2={SY(hz) - hz * 0.5 * ks} className="ca-lindero" />}
             <g className="cq-cota">
               <path d={`M${SX(0)} ${SY(0) + 6}v8M${SX(B)} ${SY(0) + 6}v8M${SX(0)} ${SY(0) + 10}H${SX(B)}`} />
@@ -1109,11 +1127,11 @@ export function CroquisCorrida({ g, armado, recubrimiento, activo }: { g: Extrac
         )}
       </svg>
       <figcaption>
-        <Entrada grupo="inferior" activo={es(activo, ["inferior.transversal", "inferior.longitudinal"])}>
+        <Entrada grupo="inferior" {...en(activo, ["inferior.transversal", "inferior.longitudinal"])}>
           Inferior: a través {textoParrilla(tr)}, a lo largo {textoParrilla(lo)}
         </Entrada>
         {sup && (
-          <Entrada grupo="superior" activo={es(activo, ["superior"])}>
+          <Entrada grupo="superior" {...en(activo, ["superior"])}>
             Superior{g.comun ? "" : ", a lo largo"}: {textoParrilla(sup)}
           </Entrada>
         )}

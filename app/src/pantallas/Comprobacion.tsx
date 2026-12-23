@@ -24,16 +24,17 @@
  * llaman a lo que da la orden de comprobar del agente. El armado va en cada pedido.
  */
 import { TablaEnColumnas } from "../componentes/TablaEnColumnas.tsx";
+import { Lock } from "lucide-react";
 import { startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ArmadoProyecto } from "../../../src/agente/armaduraBase.ts";
 import type { TramoEnvolvente } from "../../../src/agente/consultas.ts";
 import { reticulaLosa } from "../../../src/compilador/abacos.ts";
 import { textoBarrasForjado } from "../../../src/comprobaciones/armado.ts";
 import type { ArmadoForjado, ArmadoVanoViga, CercosForjado, DatosArmado, RefuerzoForjado } from "../../../src/comprobaciones/armado.ts";
-import { armadoDeBorrador, armadoParcial, borradorArmado, DIAMETROS_BARRA, elementoDeId, gruposArmado, idElemento, ponerArmado, sinElemento, type GrupoArmado } from "../../../src/editor/armadoBarras.ts";
+import { armadoParcial, elementoDeId, fijar, gruposArmado, gruposFijos, idElemento, leerArmado, ponerArmado, ponerEnVanos, sinElemento, soltarTodo, type DestinoVano } from "../../../src/editor/armadoBarras.ts";
 import { conElemento, conZona } from "../../../src/editor/refuerzosPlanta.ts";
 import type { CaraDibujada } from "../../../src/visor/armadoPlanta.ts";
-import { COLOR_APROVECHAMIENTO, type DatosArmar, type DatosEsfuerzosArmado, type FichaComprobacion, type FilaModulo, type ObraZapatas, type ParteComprobada, type TipoComprobacion } from "../../../src/visor/comprobaciones.ts";
+import { COLOR_APROVECHAMIENTO, obraZapatasDeObra, type DatosArmar, type DatosEsfuerzosArmado, type FichaComprobacion, type FilaModulo, type ObraZapatas, type ParteComprobada, type TipoComprobacion } from "../../../src/visor/comprobaciones.ts";
 import { CLASES } from "../../../src/visor/comprobacionVistas.ts";
 import type { TipoElegible } from "../../../src/visor/protocolo.ts";
 import { ALTO_DOCK_MINIMIZADO, altoMedioDock, Chip, Disposicion, Herramienta, Segmentado, Separador } from "../armazon/Disposicion.tsx";
@@ -51,7 +52,8 @@ import { AvisoDesactualizado, Cabecera, Fila, filaElegible, ListaDiagnosticos, S
 import { useVisor } from "../contexto.ts";
 import { fmt, plural, textoApp } from "../fmt.ts";
 import { usePedido } from "../sesion/usePedido.ts";
-import { CroquisLosa, CroquisPilar, CroquisPunzonamiento, CroquisViga, CroquisZapata, CroquisCombinada, CroquisCorrida, CroquisMuro } from "../editor/CroquisArmado.tsx";
+import { FormArmado, FormVano, irACampos, useBorrador, type Elemento } from "../editor/FormArmado.tsx";
+import { rutasEn, CroquisLosa, CroquisPilar, CroquisPunzonamiento, CroquisViga, CroquisZapata, CroquisCombinada, CroquisCorrida, CroquisMuro } from "../editor/CroquisArmado.tsx";
 import { abrirGestor } from "../editor/referencia.tsx";
 import { DespiecePortico, type EstadoVano } from "../editor/DespiecePortico.tsx";
 import { CuadroDespiece } from "../editor/CuadroDespiece.tsx";
@@ -67,8 +69,6 @@ import { BarraVistas } from "../vistas/BarraVistas.tsx";
 import type { EstadoVista } from "../vistas/estado.ts";
 import { Fuente3DModelo, FuenteEscena, planoAlzado, repintarVistas, ZonaVistas } from "../vistas/Zona.tsx";
 import { Vacio } from "../componentes/Vacio.tsx";
-import { Grupo } from "../componentes/Grupo.tsx";
-import { useAlCambiar } from "../editor/useAlCambiar.ts";
 
 const TIPOS: { id: TipoComprobacion; nombre: string; title: string; icono: Icono }[] = [
   {
@@ -268,9 +268,6 @@ function Comprobacion3D({ tipo, armado, datos, obraZapatas, barras }: { /** D1: 
 
 const lugarDe = (f: FilaModulo) => [f.lugar, f.s !== undefined ? `s = ${fmt(f.s, 2)} m` : undefined, f.comb ? `${f.comb}${f.pesimos ? " ±" : ""}` : undefined].filter(Boolean).join(" · ");
 
-/** Lo que resalta un grupo en el croquis: la ruta de su objeto en el armado (o la de su primer campo, si van en la raíz). */
-const rutaGrupo = (g: GrupoArmado) => g.ruta || g.campos[0]!.ruta;
-
 /** El croquis del armado de una parte: el del borrador (lo que se está escribiendo), a escala. */
 function Croquis({ ficha, armado, activo, grande, esfuerzos, sinDespiece }: { /** En Propiedades: sólo el dibujo. */ sinDespiece?: boolean; ficha: FichaComprobacion; armado: Record<string, unknown> | undefined; activo: string | null; grande?: boolean; esfuerzos?: DatosEsfuerzosArmado | null }) {
   const g = ficha.geometria;
@@ -302,218 +299,6 @@ function Croquis({ ficha, armado, activo, grande, esfuerzos, sinDespiece }: { /*
     return <CroquisViga g={{ tipo: "vigas", ...(seccion ? { seccion } : {}), luz: g.luz, apoyos: g.apoyos }} armado={armado?.armado as Partial<ArmadoVanoViga> | undefined} recubrimiento={rec} activo={activo?.startsWith("armado.") ? activo.slice(7) : activo} {...(grande ? { grande } : {})} />;
   }
   return <CroquisPunzonamiento g={g} armado={armado} activo={activo} />;
-}
-
-type Elemento = NonNullable<GrupoArmado["elemento"]>;
-
-/** Los campos de un grupo del armado. */
-function CamposGrupo({ g, borrador, onCambio }: { g: GrupoArmado; borrador: Readonly<Record<string, string>>; onCambio: (ruta: string, v: string) => void }) {
-  return (
-    <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-      {g.campos.map((c) => {
-        const nombre = `${g.titulo}: ${c.etiqueta}`;
-        return (
-          <label key={c.ruta} className="flex items-center gap-1 text-[12px] text-text-secondary">
-            {c.etiqueta}
-            {c.clase === "siNo" ? (
-              <select className="sel denso" aria-label={g.titulo} value={borrador[c.ruta] ?? ""} onChange={(e) => onCambio(c.ruta, e.target.value)}>
-                <option value="">Automático{c.defecto ? `: ${c.defecto}` : ""}</option>
-                <option value="si">Sí</option>
-                <option value="no">No</option>
-              </select>
-            ) : c.clase === "diametro" ? (
-              <select className="sel denso" style={{ width: 62 }} aria-label={nombre} value={borrador[c.ruta] ?? ""} onChange={(e) => onCambio(c.ruta, e.target.value)}>
-                <option value="">—</option>
-                {DIAMETROS_BARRA.map((d) => (
-                  <option key={d} value={String(d)}>
-                    {d}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input className="sel denso text-right" style={{ width: c.clase === "mm" ? 62 : 48 }} inputMode="decimal" aria-label={nombre} placeholder={c.defecto} title={c.defecto ? `Vacío, ${c.defecto}` : undefined} value={borrador[c.ruta] ?? ""} onChange={(e) => onCambio(c.ruta, e.target.value)} />
-            )}
-          </label>
-        );
-      })}
-    </div>
-  );
-}
-
-/** La fila de un elemento de una losa (un refuerzo o una zona de cercos), en su tabla. */
-function FilaElemento({ g, on, borrador, onCambio, onElemento, onQuitar, refFila }: { g: GrupoArmado; on: boolean; borrador: Readonly<Record<string, string>>; onCambio: (ruta: string, v: string) => void; onElemento?: ((e: Elemento) => void) | undefined; onQuitar?: ((e: Elemento) => void) | undefined; refFila?: React.Ref<HTMLTableRowElement> | undefined }) {
-  const e = g.elemento!;
-  // «R3 · X superior · ábacos», «C1 · nervios X»: su número y lo que es
-  const [id, ...que] = g.titulo.split(" · ");
-  const cara = e.lista === "cercos" ? "cercos" : /inferior/.test(g.titulo) ? "inferior" : "superior";
-  return (
-    <tr ref={refFila} className="elemento-armado" data-on={on || undefined} data-cara={cara}>
-      <td className="et">
-        <button type="button" className="mono" title={`${g.titulo}: elegirlo en la planta`} onClick={() => onElemento?.(e)}>
-          <i aria-hidden />
-          {id}
-        </button>
-      </td>
-      <td className="txt">{que.join(" · ")}</td>
-      <td title="Largo de las barras × ancho que cubren">{g.nota}</td>
-      <td className="txt">
-        <CamposGrupo g={g} borrador={borrador} onCambio={onCambio} />
-      </td>
-      <td>
-        <button type="button" className="px-1 text-text-tertiary hover:text-state-fail" aria-label={`Quitar: ${g.titulo}`} title="Quitarlo del armado" onClick={() => onQuitar?.(e)}>
-          ×
-        </button>
-      </td>
-    </tr>
-  );
-}
-
-/** El orden de una armadura en las tablas: por cara y, dentro, por dirección. */
-const ordenArmadura = (g: GrupoArmado) => (/inferior/.test(g.titulo) ? 0 : 2) + (/ Y /.test(`${g.titulo} `) ? 1 : 0);
-
-/**
- * El formulario del armado de una parte: el borrador, por grupos. En una losa, la armadura base va en
- * una tabla (una fila por dirección; inferior y superior, en columnas) y los refuerzos y las zonas de
- * cercos, en otras dos, una fila cada uno: un clic en su número lo elige en la planta, y la «×» lo quita.
- */
-function FormArmado({
-  grupos,
-  borrador,
-  onCambio,
-  onActivo,
-  elegido = null,
-  onElemento,
-  onQuitar,
-}: {
-  grupos: readonly GrupoArmado[];
-  borrador: Readonly<Record<string, string>>;
-  onCambio: (ruta: string, v: string) => void;
-  onActivo: (grupo: string | null) => void;
-  elegido?: Elemento | null;
-  onElemento?: (e: Elemento) => void;
-  onQuitar?: (e: Elemento) => void;
-}) {
-  const fijos = grupos.filter((g) => !g.elemento);
-  const [verCara, setVerCara] = useState<"todas" | "inferior" | "superior">("todas");
-  const refuerzos = grupos.filter((g) => g.elemento?.lista === "refuerzos");
-  const cercos = grupos.filter((g) => g.elemento?.lista === "cercos");
-  const elegidoRef = useRef<HTMLTableRowElement>(null);
-  // Los refuerzos y los cercos, en dos pestañas: una lista a la vez
-  const [listaVista, setListaVista] = useState<"refuerzos" | "cercos">("refuerzos");
-  const lista = (listaVista === "refuerzos" ? refuerzos.length : cercos.length) ? listaVista : refuerzos.length ? "refuerzos" : "cercos";
-  // El elegido en la planta, a la vista (en su pestaña)
-  useEffect(() => {
-    if (elegido) setListaVista(elegido.lista);
-  }, [elegido?.lista, elegido?.indice]); // eslint-disable-line react-hooks/exhaustive-deps -- al cambiar lo elegido
-  useEffect(() => {
-    elegidoRef.current?.scrollIntoView?.({ block: "nearest" });
-  }, [elegido?.lista, elegido?.indice, lista]);
-  // Una losa: sus grupos fijos son «base.x-inf», «abacos.y-sup»…: en una tabla, por dirección y cara
-  const deLosa = fijos.length > 0 && fijos.every((g) => /^(base|abacos)\.[xy]-(inf|sup)$/.test(g.ruta));
-  const esOn = (g: GrupoArmado) => elegido?.lista === g.elemento!.lista && elegido.indice === g.elemento!.indice;
-  const tablaElementos = (lista: "refuerzos" | "cercos", gs: readonly GrupoArmado[]) => (
-    <div data-lista-armado={lista} className="min-w-0">
-      <div className="titulo-lista">
-        <Grupo rol="tablist" etiqueta="Refuerzos y cercos de la losa" className="pestanas-lista">
-          {(["refuerzos", "cercos"] as const).map((l) => {
-            const n = (l === "refuerzos" ? refuerzos : cercos).length;
-            return n ? (
-              <button key={l} type="button" role="tab" aria-selected={l === lista} data-on={l === lista || undefined} onClick={() => setListaVista(l)}>
-                {l === "refuerzos" ? "Refuerzos" : "Cercos"} · {n}
-              </button>
-            ) : null;
-          })}
-        </Grupo>
-        {lista === "refuerzos" && (
-          <span role="group" aria-label="Refuerzos que se ven en la lista" className="seg">
-            {(["todas", "inferior", "superior"] as const).map((c) => (
-              <button key={c} type="button" data-on={verCara === c || undefined} aria-pressed={verCara === c} onClick={() => setVerCara(c)}>
-                {c === "todas" ? "Todos" : c === "inferior" ? "Inferiores" : "Superiores"}
-              </button>
-            ))}
-          </span>
-        )}
-      </div>
-      <table className="tb tabla-armado">
-        <thead>
-          <tr>
-            <th>N.º</th>
-            <th>{lista === "refuerzos" ? "Armadura" : "De"}</th>
-            <th title="Largo de las barras × ancho que cubren">Zona</th>
-            <th>{lista === "refuerzos" ? "Barras" : "Cercos"}</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {(lista === "refuerzos" ? [...gs].sort((a, b) => ordenArmadura(a) - ordenArmadura(b)).filter((g) => verCara === "todas" || (verCara === "inferior") === /inferior/.test(g.titulo)) : gs).map((g) => (
-            <FilaElemento key={g.ruta} g={g} on={esOn(g)} borrador={borrador} onCambio={onCambio} onElemento={onElemento} onQuitar={onQuitar} refFila={esOn(g) ? elegidoRef : undefined} />
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-  return (
-    <div className={`px-3.5 pb-1${deLosa ? " form-losa" : ""}`} data-form-armado onMouseLeave={() => onActivo(null)} onBlur={() => onActivo(null)}>
-      {deLosa ? (
-        <table className="tb tabla-armado tabla-base" data-base-losa>
-          <thead>
-            <tr>
-              <th>Armadura base</th>
-              <th>
-                <i data-cara="inferior" aria-hidden /> Inferior
-              </th>
-              <th>
-                <i data-cara="superior" aria-hidden /> Superior
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {[...new Set(fijos.map((g) => g.ruta.split(".")[0]!))].flatMap((raiz) =>
-              (["x", "y"] as const).map((dir) => {
-                const de = (cara: "inf" | "sup") => fijos.find((g) => g.ruta === `${raiz}.${dir}-${cara}`);
-                const primero = de("inf") ?? de("sup");
-                if (!primero) return null;
-                // «Nervios, X inferior» → «Nervios X»; «Base X inferior» → «Base X»
-                const nombre = `${primero.titulo.split(/[ ,]/)[0]} ${dir.toUpperCase()}`;
-                return (
-                  <tr key={`${raiz}.${dir}`}>
-                    <td className="et">
-                      {nombre}
-                      {primero.opcional && <small>opcional</small>}
-                    </td>
-                    {(["inf", "sup"] as const).map((cara) => {
-                      const g = de(cara);
-                      return (
-                        <td key={cara} className="txt" onMouseEnter={() => g && onActivo(rutaGrupo(g))} onFocus={() => g && onActivo(rutaGrupo(g))}>
-                          {g ? <CamposGrupo g={g} borrador={borrador} onCambio={onCambio} /> : "—"}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
-              }),
-            )}
-          </tbody>
-        </table>
-      ) : (
-        <div className="grupos-armado">
-          {fijos.map((g) => (
-            <div key={g.titulo} className="mt-1.5" onMouseEnter={() => onActivo(rutaGrupo(g))} onFocus={() => onActivo(rutaGrupo(g))}>
-              <div className="text-[12px] text-text-secondary">
-                <span {...(g.ayuda ? { title: g.ayuda } : {})}>{g.titulo}</span>
-                {g.opcional && <small className="ml-1 text-text-tertiary">(opcional)</small>}
-              </div>
-              <CamposGrupo g={g} borrador={borrador} onCambio={onCambio} />
-              {g.nota && !g.elemento && !g.ruta && <p className="mt-0.5 max-w-[44ch] text-[12px] text-text-tertiary">{g.nota}</p>}
-            </div>
-          ))}
-        </div>
-      )}
-      {(refuerzos.length > 0 || cercos.length > 0) && (
-        <div className="listas-armado">{tablaElementos(lista, lista === "refuerzos" ? refuerzos : cercos)}</div>
-      )}
-    </div>
-  );
 }
 
 const NOMBRE_LINDERO: Record<string, string> = { "+x": "+x", "-x": "−x", "+y": "+y", "-y": "−y" };
@@ -726,15 +511,30 @@ function BancoArmado({
   ficha,
   proponer,
   ocupado,
+  cargando,
   elegido,
   onElemento,
   alQuitar,
   alDibujar,
   alActivar,
   portico,
+  vano,
+  irA,
+  vigente,
+  bloqueado = false,
   esfuerzos,
   aviso,
 }: {
+  /** El armado con el que se comprueba y se dibuja: el del proyecto o, con una propuesta en marcha, lo propuesto hasta ahora. */
+  vigente: ArmadoProyecto | undefined;
+  /** Con una propuesta en marcha no se edita: se escribe al acabar. */
+  bloqueado?: boolean;
+  /** Se está comprobando (lo último escrito, o el vano recién elegido). */
+  cargando?: boolean;
+  /** De una viga: los apoyos del vano, de izquierda a derecha en el despiece, y si va dibujada al revés. */
+  vano?: { apoyos: readonly [string | null, string | null]; invertida: boolean } | null;
+  /** Una armadura pinchada en el dibujo: sus rutas, para llevar el foco a su campo (otra lista, otro clic). */
+  irA?: readonly string[] | null;
   tipo: TipoComprobacion;
   ficha: FichaComprobacion;
   /** Lo que ha hecho «Proponer» en esta pieza, en palabras (también cuando no cambia nada, y por qué). */
@@ -754,52 +554,57 @@ function BancoArmado({
 }) {
   const { proyecto } = useVisor();
   const ed = proyecto.edicion;
-  // Por su contenido: otra respuesta con el mismo armado (el mismo pedido otra vez) no tira lo escrito
-  const claveArmado = JSON.stringify(ficha.armado);
-  const grupos = useMemo(() => gruposArmado(JSON.parse(claveArmado) as typeof ficha.armado), [claveArmado]); // eslint-disable-line react-hooks/exhaustive-deps -- por su contenido
-  const delProyecto = useMemo(() => borradorArmado((JSON.parse(claveArmado) as typeof ficha.armado).armado, grupos), [claveArmado, grupos]); // eslint-disable-line react-hooks/exhaustive-deps -- por su contenido
-  const [borrador, setBorrador] = useState(delProyecto);
+  const banco = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [activo, ponerActivo] = useState<string | null>(null);
   const setActivo = (r: string | null) => {
     ponerActivo(r);
     alActivar?.(r);
   };
-  // Lo que se dibuja: lo escrito, aunque esté a medias (sin nada escrito ni en el proyecto, nada)
-  const dibujado = useMemo(() => (Object.values(borrador).some((v) => v.trim() !== "") || ficha.armado.armado ? armadoParcial(ficha.armado.armado, grupos, borrador) : undefined), [borrador, grupos, claveArmado]); // eslint-disable-line react-hooks/exhaustive-deps -- el armado, por su contenido
-  // Otra parte, u otro armado de ésta (propuesto, deshecho): el borrador vuelve a ser el del proyecto
-  useAlCambiar([delProyecto], () => {
-    setBorrador(delProyecto);
-    setError(null);
+  // El armado de la parte es el del proyecto en este momento: lo comprobado llega después
+  const suyo = ed ? leerArmado(vigente, tipo, ficha) : (ficha.armado.armado as Record<string, unknown> | undefined);
+  const claveParte = JSON.stringify({ ...ficha.armado, armado: suyo });
+  const parte = useMemo(() => JSON.parse(claveParte) as typeof ficha.armado, [claveParte]); // eslint-disable-line react-hooks/exhaustive-deps -- por su contenido
+  const armadoVivo = parte.armado as Record<string, unknown> | undefined;
+  const grupos = useMemo(() => gruposArmado(parte), [parte]);
+  const escribir = (valor: object | null, etiqueta: string): string | null => {
+    if (!ed) return "El proyecto no se puede editar.";
+    const r = ed.editar({ op: "armado", armado: ponerArmado(ed.proyecto.armado, tipo, ficha, valor) }, etiqueta);
+    const e = r.ok ? null : r.errores.map((e) => textoApp(e.mensaje)).join(" ");
+    setError(e);
+    return e;
+  };
+  const { borrador, cambiar, confirmar, error: errorCampo } = useBorrador({
+    de: ficha.clave,
+    armado: armadoVivo,
+    grupos,
+    guardar: (nuevo, que) => {
+      if (!ed) return "El proyecto no se puede editar.";
+      const r = ed.editar({ op: "armado", armado: ponerArmado(ed.proyecto.armado, tipo, ficha, nuevo) }, `Armado de ${ficha.clave}${que ? `: ${que}` : ""}`);
+      return r.ok ? null : r.errores.map((e) => textoApp(e.mensaje)).join(" ");
+    },
   });
+  // Lo que se dibuja: lo escrito, aunque esté a medias (sin nada escrito ni en el proyecto, nada)
+  const dibujado = useMemo(() => (Object.values(borrador).some((v) => v.trim() !== "") || armadoVivo ? armadoParcial(armadoVivo, grupos, borrador) : undefined), [borrador, grupos, armadoVivo]);
   useEffect(() => {
     alDibujar?.(ficha.clave, dibujado);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sólo al cambiar lo dibujado
   }, [dibujado, ficha.clave]);
-  const cambiado = Object.keys(delProyecto).some((k) => (borrador[k] ?? "") !== delProyecto[k]);
-  const escribir = (valor: object | null, etiqueta: string) => {
-    if (!ed) return setError("El proyecto no se puede editar.");
-    const r = ed.editar(
-      {
-        op: "armado",
-        armado: ponerArmado(ed.proyecto.armado, tipo, ficha, valor),
-      },
-      etiqueta,
-    );
-    setError(r.ok ? null : r.errores.map((e) => textoApp(e.mensaje)).join(" "));
+  // Una armadura pinchada en el dibujo: su campo
+  const llevar = (rutas: readonly string[]) => {
+    if (rutas.length) irACampos(banco.current, rutas);
   };
-  const aplicar = () => {
-    const r = armadoDeBorrador(ficha.armado.armado, grupos, borrador);
-    if (!r.ok) return setError(r.error);
-    escribir(r.armado, `Armado de ${ficha.clave}`);
-  };
+  useEffect(() => {
+    if (irA) llevar(irA);
+  }, [irA]); // eslint-disable-line react-hooks/exhaustive-deps -- en cada clic
+  /** Lo que ha puesto el usuario en esta pieza. */
+  const fijados = gruposFijos(armadoVivo, grupos);
   const quitarElemento = (x: Elemento) => {
-    if (ficha.armado.tipo !== "losas" || !ficha.armado.armado) return;
-    escribir(sinElemento(ficha.armado.armado, x), `Quitar ${x.lista === "refuerzos" ? "el refuerzo" : "los cercos"} ${x.indice + 1} de ${ficha.clave}`);
+    if (parte.tipo !== "losas" || !parte.armado) return;
+    escribir(sinElemento(parte.armado, x), `Quitar ${x.lista === "refuerzos" ? "el refuerzo" : "los cercos"} ${x.indice + 1} de ${ficha.clave}`);
     // Los de detrás cambian de número: lo elegido deja de ser uno de ellos
     alQuitar();
   };
-  const cambiar = (ruta: string, v: string) => setBorrador((b) => ({ ...b, [ruta]: v }));
   const e = estadoDe(ficha);
   const sinLosa = tipo === "punzonamiento" && ficha.origen === "sin-armado";
   const noAplica = ficha.origen === "no-aplica";
@@ -817,9 +622,10 @@ function BancoArmado({
     const r = ed.editar({ op: "obra", obra: { ...obra, ...(Object.keys(nuevo).length ? { armado: nuevo } : {}) } }, v ? "Armadura mínima reducida en las losas de cimentación" : "Armadura mínima del Código en las losas de cimentación");
     setError(r.ok ? null : r.errores.map((x) => textoApp(x.mensaje)).join(" "));
   };
-  const deLosaConElementos = tipo === "losas" && ficha.armado.tipo === "losas" && !!(ficha.armado.armado?.refuerzos?.length || ficha.armado.armado?.cercos?.length);
+  const deLosaConElementos = tipo === "losas" && parte.tipo === "losas" && !!(parte.armado?.refuerzos?.length || parte.armado?.cercos?.length);
+  const formulario = { grupos, armado: armadoVivo, borrador, onCambio: cambiar, onSalir: confirmar, onFijar: (g: (typeof grupos)[number], si: boolean) => void (armadoVivo && escribir(fijar(armadoVivo, g, si), `${si ? "Fijar" : "Soltar"} ${g.titulo.toLowerCase()} de ${ficha.clave}`)), activo, onActivo: setActivo };
   return (
-    <div className="banco-armado" data-banco-armado data-tipo={tipo}>
+    <div ref={banco} className="banco-armado" data-banco-armado data-tipo={tipo}>
       <header className="banco-cabecera">
         <strong className="mono text-[13px] text-text-primary">
           {ficha.pieza} · {ficha.parte}
@@ -832,22 +638,27 @@ function BancoArmado({
         {!noAplica && <span className="banco-texto mono">{(ficha.armado.tipo === "losas" && ficha.armado.armado ? textoLosa(ficha.armado.armado) : ficha.texto) ?? (ficha.origen === "sin-armadura" ? "Sin armadura de punzonamiento" : "Sin armado")}</span>}
         {editable && (
           <span className="banco-botones">
-            {cambiado && <small className="text-state-warn">Cambios sin aplicar</small>}
-            <button type="button" className="btn btn-p" disabled={!cambiado || !ed} onClick={aplicar} title="Guarda en el proyecto lo escrito y vuelve a comprobar la pieza">
-              Aplicar
+            {fijados.length > 0 && (
+              <small className="banco-fijadas" data-fijadas={fijados.length}>
+                <Lock size={12} strokeWidth={2.2} aria-hidden />
+                {plural(fijados.length, "armadura fijada", "armaduras fijadas")}
+                <button type="button" className="enlace" disabled={!ed} onClick={() => void escribir(soltarTodo(armadoVivo!, grupos), `Soltar lo fijado de ${ficha.clave}`)} title="Deja de ser suyo: «Proponer» podrá cambiarlo todo">
+                  Soltar
+                </button>
+              </small>
+            )}
+            <button type="button" className="btn" disabled={ocupado || !ed} onClick={proponer} title={fijados.length ? "Vuelve a proponer lo que no ha fijado usted, contando con lo suyo" : "El primer armado de las tablas con el que todo cumple"}>
+              {fijados.length ? "Proponer lo demás" : "Proponer"}
             </button>
-            <button type="button" className="btn" disabled={ocupado || !ed} onClick={proponer} title="El primer armado de las tablas con el que todo cumple">
-              Proponer
-            </button>
-            <button type="button" className="btn" disabled={!ficha.armado.armado || !ed} onClick={() => escribir(null, `Quitar el armado de ${ficha.clave}`)}>
+            <button type="button" className="btn" disabled={!armadoVivo || !ed} onClick={() => void escribir(null, `Quitar el armado de ${ficha.clave}`)}>
               Quitar
             </button>
           </span>
         )}
       </header>
-      {(error || aviso) && (
+      {(error || errorCampo || aviso) && (
         <div className="banco-avisos">
-          {error && <p className="msj fail">{error}</p>}
+          {(error || errorCampo) && <p className="msj fail" data-error-armado>{error ?? errorCampo}</p>}
           {aviso && (
             <p className="msj neu aviso-proponer" data-aviso-proponer>
               {aviso}
@@ -862,7 +673,10 @@ function BancoArmado({
               {ficha.texto}: un perfil de acero no lleva armado. A la derecha, sus coeficientes de pandeo.
             </div>
           ) : (
-            <Croquis ficha={ficha} armado={dibujado} activo={activo} grande {...(esfuerzos && tipo === "pilares" ? { esfuerzos } : {})} />
+            // Un clic en una barra, un cerco o su entrada de la leyenda lleva a su campo
+            <div className="banco-croquis" data-editable={editable || undefined} onClick={editable ? (x) => llevar(rutasEn(x.currentTarget, x.clientX, x.clientY)) : undefined}>
+              <Croquis ficha={ficha} armado={dibujado} activo={activo} grande {...(esfuerzos && tipo === "pilares" ? { esfuerzos } : {})} />
+            </div>
           ))}
         {tipo === "pilares" && esfuerzos?.ternas && <TernasTramo t={esfuerzos.ternas} combinaciones={esfuerzos.combinaciones} />}
       </div>
@@ -879,7 +693,7 @@ function BancoArmado({
           <FormAcero pieza={ficha.pieza} />
         ) : (
           <>
-            <h4>Armado</h4>
+            <h4>{vano ? <>Armado del {ficha.parte}</> : "Armado"}</h4>
             {deCimentacion && (
               <div className="minima-reducida" data-minima-reducida>
                 <label className="flex items-start gap-2">
@@ -899,15 +713,18 @@ function BancoArmado({
                 <strong className="font-medium">{ficha.geometria.clase === "centradora" ? `Viga centradora de la zapata de ${ficha.geometria.apoyos[0]}` : "Viga de atado"}</strong> · {fmt(ficha.geometria.luz, 2)} m entre las caras de las zapatas de {ficha.geometria.apoyos.join(" y ")}. Los pilares que une y si es centradora, en Modelo; aquí, su sección y su armado, corrido en toda la viga.
               </p>
             )}
-            <FormArmado grupos={grupos} borrador={borrador} onCambio={cambiar} onActivo={setActivo} elegido={elegido} onElemento={onElemento} onQuitar={quitarElemento} />
+            <fieldset disabled={bloqueado || !ed} className="contents">
+              {vano && tipo === "vigas" ? <FormVano {...formulario} {...vano} /> : <FormArmado {...formulario} elegido={elegido} onElemento={onElemento} onQuitar={quitarElemento} />}
+            </fieldset>
             <p className="nota">
-              El dibujo sigue a lo que se escribe; «Aplicar» lo guarda y vuelve a comprobar.
+              {bloqueado ? "Se está proponiendo el armado de la obra: se podrá cambiar al acabar." : "Se guarda solo. Lo que cambie queda con candado: «Proponer» lo respeta."}
               {deLosaConElementos ? " Un clic en el número de un refuerzo o de unos cercos lo elige en la planta: allí se estira por las asas de sus lados, se mueve por la del centro y Supr lo quita; «Añadir», en la barra, pone uno nuevo con dos clics." : ""}
             </p>
           </>
         )}
       </div>
-      <div className="banco-comprobaciones" data-banco-comprobaciones>
+      <div className="banco-comprobaciones" data-banco-comprobaciones data-cargando={cargando || undefined}>
+        {!ficha.filas.length && cargando && <p className="nota">Comprobando…</p>}
         {ficha.filas.length > 0 && (
           <div>
             <h4>
@@ -920,7 +737,14 @@ function BancoArmado({
                   Sin comprobar: {textoApp(x)}
                 </p>
               ))}
-            <TablaFilas ficha={ficha} ancha />
+            {/* Las de un muro son más de cien, y la tabla se mide al montarse: tras el dibujo y el formulario */}
+            {ficha.filas.length > 40 ? (
+              <TrasPintar>
+                <TablaFilas ficha={ficha} ancha />
+              </TrasPintar>
+            ) : (
+              <TablaFilas ficha={ficha} ancha />
+            )}
           </div>
         )}
         {!ficha.filas.length && ficha.pendientes.length > 0 && !noAplica && (
@@ -1232,7 +1056,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
   const datosObra = useMemo(() => JSON.parse(claveDatos) as DatosArmado, [claveDatos]);
   // CO5: el terreno y el hormigón de las zapatas de la obra, igual: en cada pedido
   const obraVivo = ed?.proyecto.obra;
-  const claveZapatas = JSON.stringify({ ...(obraVivo?.terreno ? { terreno: obraVivo.terreno } : {}), ...(obraVivo?.materiales?.zapatas ? { hormigon: obraVivo.materiales.zapatas } : {}) });
+  const claveZapatas = JSON.stringify(obraZapatasDeObra(obraVivo));
   const obraZapatas = useMemo(() => JSON.parse(claveZapatas) as ObraZapatas, [claveZapatas]);
   const sinTension = obraZapatas.terreno?.tensionAdmisible === undefined;
   const r = usePedido(proyecto.cliente, activo && !proponiendose ? { tipo: "comprobaciones", de: tipo, ...(armado ? { armado } : {}), datos: datosObra, obraZapatas } : null);
@@ -1265,7 +1089,9 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
   const esfuerzos = (tipo === "vigas" || tipo === "pilares") && elegida ? (pe.datos ?? null) : null;
   const [escrito, setEscrito] = useState<{ clave: string; armado: Record<string, unknown> | undefined } | null>(null);
   const [activoFicha, setActivoFicha] = useState<string | null>(null);
-  const vigasArmadas = entero?.vigas;
+  /** Las rutas de la barra pinchada en las secciones de un vano: el banco lleva a su campo. */
+  const [irARutas, setIrARutas] = useState<string[] | null>(null);
+  const vigasArmadas = vigente?.vigas;
   const armadosPortico = useMemo(() => {
     const r: Record<string, Partial<ArmadoVanoViga> | null | undefined> = {};
     for (const v of portico?.portico.vanos ?? []) r[v.clave] = escrito && escrito.clave === v.clave && v.clave === clave ? (escrito.armado as Partial<ArmadoVanoViga> | undefined) : vigasArmadas?.[v.viga]?.[v.vano];
@@ -1514,20 +1340,26 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
       if (!x.ok) return decir(x.diagnosticos.map((y) => textoApp(y.mensaje)).join(" "));
       const datos = x.valor as DatosArmar;
       const sin = datos.sinPropuesta.find((y) => y.clave === fc.clave) ?? datos.sinPropuesta.find((y) => y.clave.startsWith(`${fc.pieza}/`) || y.clave === fc.pieza);
+      // §8.55: lo que ha puesto el usuario se respeta; si con ello no se llega, el motivo ya lo dice
+      const suyas = gruposFijos(leerArmado(entero, tipo, fc), gruposArmado(fc.armado)).length;
+      const suyasTexto = suyas ? ` ${suyas === 1 ? "Se ha respetado la armadura que ha fijado usted" : `Se han respetado las ${suyas} armaduras que ha fijado usted`}.` : "";
+      const porLoSuyo = !!sin && /que ha puesto usted|lo que ha fijado usted/.test(sin.motivo);
+      const motivo = sin ? textoApp(sin.motivo).replace(/^./, (l) => l.toUpperCase()) : "";
       const antes = JSON.stringify(entero ?? {});
       const despues = JSON.stringify(datos.armado ?? {});
       if (antes === despues) {
+        if (porLoSuyo) return decir(`${motivo}. Cámbiela o suelte su candado y vuelva a proponer. No se ha cambiado nada.`);
         if (sin) return decir(`Sin propuesta: ${textoApp(sin.motivo)}. Hay que cambiar la sección, el canto o el material.`);
         if (tipo === "punzonamiento") {
           const v = fc.datos.find((y) => y.nombre.startsWith("vEd / vRd,c"))?.valor;
           return decir(`No hace falta armadura de punzonamiento: ${fc.pieza} cumple sin ella${typeof v === "number" ? ` (vEd/vRd,c = ${fmt(v, 2)} ≤ 1)` : ""}. No se ha cambiado nada.`);
         }
-        if (!fc.cumple) return decir(`Lo propuesto es lo que ya tiene, y no cumple${fc.manda ? ` «${textoApp(fc.manda.descripcion)}»` : ""}: las tablas no tienen nada que lo arregle. No se ha cambiado nada; hay que cambiar la sección, el canto o el material.`);
-        return decir("Lo propuesto es lo que ya tiene: el primer armado de las tablas con el que todo cumple. No se ha cambiado nada.");
+        if (!fc.cumple) return decir(`Lo propuesto es lo que ya tiene, y no cumple${fc.manda ? ` «${textoApp(fc.manda.descripcion)}»` : ""}: las tablas no tienen nada que lo arregle${suyas ? " con lo que ha fijado usted" : ""}. No se ha cambiado nada; hay que ${suyas ? "soltar algún candado o " : ""}cambiar la sección, el canto o el material.`);
+        return decir(suyas ? `No hay nada que cambiar.${suyasTexto}` : "Lo propuesto es lo que ya tiene: el primer armado de las tablas con el que todo cumple. No se ha cambiado nada.");
       }
       const ap = ed.editar({ op: "armado", armado: datos.armado }, `Armado propuesto: ${fc.pieza}`);
       if (!ap.ok) return decir(`El armado propuesto no se pudo escribir en el proyecto. ${ap.errores.slice(0, 2).map((y) => textoApp(y.mensaje)).join(" ")}`);
-      decir(sin ? `Propuesto lo que se ha podido; sin propuesta: ${textoApp(sin.motivo)}. Se deshace con Ctrl+Z.` : `Armado propuesto en ${fc.pieza}: el primero de las tablas con el que todo cumple. Se deshace con Ctrl+Z.`);
+      decir(porLoSuyo ? `Propuesto lo demás. ${motivo}: cámbiela o suelte su candado. Se deshace con Ctrl+Z.` : sin ? `Propuesto lo que se ha podido; sin propuesta: ${textoApp(sin.motivo)}. Se deshace con Ctrl+Z.` : `Armado propuesto en ${fc.pieza}: ${suyas ? "lo demás, con las tablas y contando con lo suyo" : "el primero de las tablas con el que todo cumple"}.${suyasTexto} Se deshace con Ctrl+Z.`);
     } catch {
       decir("El proyecto cambió mientras se proponía el armado: vuelva a pedirlo.");
     } finally {
@@ -1848,6 +1680,18 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
     </Seccion>
   );
 
+  /** Una misma armadura en varios vanos (una barra corrida, los dos lados de un apoyo), en un paso. */
+  const escribirEnVanos = (ds: readonly DestinoVano[], valor: object | null, que: string): string | null => {
+    if (!ed) return "El proyecto no se puede editar.";
+    const x = ed.editar({ op: "armado", armado: ponerEnVanos(ed.proyecto.armado, ds, valor) }, `Armado de ${ds.map((y) => y.clave).join(", ")}: ${que}`);
+    return x.ok ? null : x.errores.map((y) => textoApp(y.mensaje)).join(" ");
+  };
+  const fijarEnVanos = (ds: readonly DestinoVano[], si: boolean) => {
+    if (!ed) return;
+    let a = ed.proyecto.armado;
+    for (const y of ds) a = ponerEnVanos(a, [y], (leerArmado(a, "vigas", { pieza: y.viga, clave: y.clave })?.[y.ruta] as object | undefined) ?? null, si);
+    ed.editar({ op: "armado", armado: a ?? {} }, `${si ? "Fijar" : "Soltar"} una armadura de ${ds.map((y) => y.clave).join(", ")}`);
+  };
   const estadosPortico = useMemo(() => {
     const r: Record<string, EstadoVano> = {};
     if (tipo === "vigas") for (const x of d?.partes ?? []) r[x.clave] = { ...estadoDe(x), aprovechamiento: x.aprovechamiento };
@@ -1869,6 +1713,8 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
         const x = d?.partes.find((y) => y.clave === c);
         if (x) elegir(x);
       }}
+      onRutas={setIrARutas}
+      {...(ed && !enCurso ? { onEscribir: escribirEnVanos, onFijar: (ds: readonly DestinoVano[], si: boolean) => fijarEnVanos(ds, si) } : {})}
     />
   );
 
@@ -1888,6 +1734,11 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
 
   const avisos = !modo ? <Vacio titulo="Elija una pieza">Los avisos son los de lo que se comprueba: elija una pieza o el tipo, en la barra.</Vacio> : d && d.diagnosticos.length > 0 ? <ListaDiagnosticos ds={d.diagnosticos} onObjeto={(id) => setElegidos([id])} /> : <Vacio titulo="Sin avisos" />;
 
+  // Al pasar de un vano a otro del pórtico, el banco no espera a la comprobación: su armado ya se sabe
+  const fichaBanco: FichaComprobacion | null = ficha ?? (elegida && portico && elegida.origen !== "acero" ? { ...elegida, filas: [], datos: [], pendientes: [], armado: { tipo: "vigas" }, geometria: { tipo: "vigas", luz: 0, apoyos: [null, null] }, recubrimiento: d?.datos.recubrimiento ?? 30 } as unknown as FichaComprobacion : null);
+  const vanoDelBanco = elegida && portico ? portico.portico.vanos.find((v) => v.clave === elegida.clave) : undefined;
+  const nombreApoyo = (i: number | null) => (i === null ? null : portico!.portico.apoyos[i]!.objeto);
+  const vanoBanco = vanoDelBanco ? { apoyos: [nombreApoyo(vanoDelBanco.apoyos[0]), nombreApoyo(vanoDelBanco.apoyos[1])] as const, invertida: vanoDelBanco.invertida } : null;
   const banco = !activo ? (
     <div className="p-3">
       <AvisoDesactualizado que="este armado" />
@@ -1898,21 +1749,27 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
     <Vacio titulo={`Elija ${uno === "losa" || uno === "zapata" ? `una ${uno}` : `un ${uno === "unión" ? "pilar" : uno}`} en la planta o en la tabla`}>
       Aquí se dibuja a escala{tipo === "vigas" ? ", con el despiece de su pórtico (la alineación entera de la que forma parte)," : ""} y se cambia su armado.
     </Vacio>
-  ) : !ficha ? (
+  ) : !fichaBanco ? (
     <p className="nota">{f.diagnosticos ? f.diagnosticos.map((x) => textoApp(x.mensaje)).join(" ") : "Comprobando…"}</p>
   ) : (
     <BancoArmado
-      key={`${tipo}/${ficha.clave}`}
+      // (los vanos de un pórtico, en el mismo banco: el dibujo y lo que se edita en él siguen al pasar de uno a otro)
+      key={portico ? `vigas/${portico.portico.id}` : `${tipo}/${fichaBanco.clave}`}
       tipo={tipo}
-      ficha={ficha}
+      ficha={fichaBanco}
+      cargando={f.cargando || !ficha}
+      vano={vanoBanco}
+      vigente={vigente}
+      bloqueado={!!enCurso}
+      irA={irARutas}
       ocupado={ocupado}
-      elegido={elemento && elemento.losa === ficha.pieza ? elemento : null}
-      onElemento={(x) => setElegidos([idElemento(ficha.pieza, x)])}
-      alQuitar={() => setElegidos([ficha.pieza])}
+      elegido={elemento && elemento.losa === fichaBanco.pieza ? elemento : null}
+      onElemento={(x) => setElegidos([idElemento(fichaBanco.pieza, x)])}
+      alQuitar={() => setElegidos([fichaBanco.pieza])}
       {...(esfuerzos ? { esfuerzos } : {})}
       {...(tipo === "vigas" || gCim ? { alDibujar: (c: string, a: Record<string, unknown> | undefined) => setEscrito({ clave: c, armado: a }), alActivar: setActivoFicha, portico: gCim ? panelCim : panelPortico } : {})}
-      aviso={avisoPieza?.clave === ficha.clave ? avisoPieza.texto : null}
-      proponer={() => void proponerPieza(ficha)}
+      aviso={avisoPieza?.clave === fichaBanco.clave ? avisoPieza.texto : null}
+      proponer={() => void (ficha && proponerPieza(ficha))}
     />
   );
 
@@ -2000,7 +1857,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
     >
       <p data-sustituir>
         {sustituir} de {plural(d?.partes.length ?? 0, uno, varios)} ya {sustituir === 1 ? "tiene" : "tienen"} {tipo === "punzonamiento" ? "armadura de punzonamiento" : "armado"} en el proyecto, escrito a mano o propuesto antes. «Todo» {sustituir === 1 ? "lo" : "los"} sustituye por el de las tablas
-        {tipo === "punzonamiento" ? " y quita la armadura que ya no haga falta" : ""}. Se deshace con Ctrl+Z.
+        {tipo === "punzonamiento" ? " y quita la armadura que ya no haga falta" : ""}. Lo que ha fijado usted (el candado) se respeta. Se deshace con Ctrl+Z.
       </p>
     </Dialogo>
   );

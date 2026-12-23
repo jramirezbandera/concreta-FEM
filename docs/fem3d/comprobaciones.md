@@ -739,7 +739,7 @@ Lo segundo de las mejoras visuales que eligió el usuario. El cálculo, las comp
 - Sus apoyos y sus vanos son los de `Consultas.viga` (las caras de los apoyos), en una sola coordenada a lo largo. Una viga en polilínea con un quiebro se dibuja estirada, con una marca en el quiebro.
 - La misma alineación dibujada en una viga o en tres, una al revés, da el mismo pórtico (a 1e-9).
 
-**El despiece (`despieceVigas.ts`, `despiecePortico`; reglas CO6-h).** Del armado de cada vano (una armadura por cara y por zona) salen las barras una a una. Las reglas sólo alargan las barras más allá de donde la comprobación cuenta con ellas:
+**El despiece (`despieceVigas.ts`, `despiecePortico`; reglas CO6-h; las patillas de los extremos, cambiadas en §8.55).** Del armado de cada vano (una armadura por cara y por zona) salen las barras una a una. Las reglas sólo alargan las barras más allá de donde la comprobación cuenta con ellas:
 
 - **Inferior** (y la de piel): de cara a cara de los apoyos del vano, más su anclaje en cada uno.
 - **Superior corrida:** pasa de un vano al siguiente si es la misma (n y Ø) y la barra no pasa de 12 m; si no, se ancla más allá de la cara. Donde la zona de un apoyo lleva otro diámetro, es sólo el montaje del centro y empieza un anclaje antes del fin de esa zona.
@@ -1910,6 +1910,30 @@ De la sombra con CYPECAD (01 y 03, `sombra-encargo.md`). Decisión del usuario: 
 - **Las vigas de más canto que la losa** siguen fuera, con la fuerza de la losa y el perímetro entero: la misma mezcla que se ha corregido en las planas, así que vEd puede salir bajo. Falta decidir la cuenta (quitar del perímetro el ancho de la viga y añadir lo que la losa le da dentro de 2·d). El pilar de esquina al que la losa no le pasa carga se dice ahora en `punzonamientoSinComprobar`.
 - **La otra cuenta coherente** (el salto menos el cortante de las vigas a 2·d, en el perímetro sin su ancho) da de 0,73 a 1,29 veces lo de ahora; es más exigente en los bordes de las plantas intermedias. No se usa: depende del reparto entre losa y viga.
 - **Una viga plana entre una losa y un unidireccional** mete en VEd también lo del unidireccional, con el borde libre de ese lado: del lado de la seguridad.
+
+### 8.55 Lo que pone el usuario, sin «Aplicar» y con candado, y las patillas de los extremos (2026-12-23)
+
+De la prueba de uso, sobre el banco de armado de las vigas: no se podía cambiar una barra pinchándola en el dibujo, el formulario de al lado no decía a qué correspondía, había que dar a «Aplicar», «Proponer» quitaba lo que había puesto el usuario y las barras acababan rectas en los pilares extremos.
+
+**Lo que pone el usuario se respeta** (`src/comprobaciones/fijas.ts`). Vale para todas las piezas: pilares, vigas, losas, muros, punzonamiento, zapatas aisladas, combinadas y corridas, y vigas de cimentación.
+
+- **El dato:** `fijas` en el armado de cada parte, la lista de lo que es suyo por su ruta (`["inferior", "superiorFin"]`, `["base.x-inf"]`, `["vertical.derecha"]`), y `fijo: true` en un refuerzo, unos cercos de losa o el armado de un dintel. No entra en la huella ni cambia ninguna comprobación. `baseFija` (§8.39) sigue valiendo por toda la base.
+- **Al proponer,** lo fijado entra en su tabla como única opción y lo demás se busca contando con ello. Donde varias armaduras cubren lo mismo, el resto puede compensar lo que falte (un refuerzo sobre una base escasa).
+- **Si con lo fijado no se llega:** en una viga, una losa o un muro se propone lo demás y se dice qué armadura se queda corta y en qué comprobación; en un pilar o una zapata, donde todo va junto, no se cambia nada y se dice.
+- Una zona de apoyo fijada sin armadura es también una decisión: lleva la del centro. Los dos lados de un apoyo no se igualan (CO2-k) si uno es suyo, y una zapata con algo fijado no se une con otra en una combinada.
+- Las medidas de zapata que se escriben en Modelo y los refuerzos y cercos que se mueven, se estiran o se añaden en la planta quedan también fijados.
+
+**Sin «Aplicar»** (`app/src/editor/FormArmado.tsx`, `src/editor/armadoBarras.ts`). Un diámetro se guarda al elegirlo; un número, al salir del campo, con Intro o a los 0,7 s de dejar de teclear. Cada cambio es un paso de deshacer, vuelve a comprobar la pieza y deja puesto el candado de esa armadura; un clic en él la suelta. Lo que no vale no se guarda, y se dice al salir del campo. Con el primer dato de una armadura opcional basta: lo demás se rellena con lo del centro.
+
+**Pinchar el armado en el dibujo:**
+
+- En el despiece de un pórtico, un clic en una barra o en unos cercos abre ahí mismo su editor (`EditorBarra.tsx`): qué armadura es, su número y su diámetro, y dónde va. Una corrida se cambia en todos los vanos que cruza y una de apoyo, a los dos lados; una casilla lo deja en uno solo. «Como en el centro» quita la de una zona.
+- En las demás piezas, un clic en una barra, un cerco o su entrada de la leyenda lleva a su campo. Al revés, el campo resalta lo suyo en el dibujo.
+- El formulario de un vano va como el dibujo: el apoyo de la izquierda, el centro y el de la derecha, con el nombre de cada apoyo. Lo que un apoyo no tiene propio va en gris, con lo del centro.
+
+**Las patillas (cambia CO6-h de §8.13, `despieceVigas.ts`).** En un apoyo extremo las barras llegan siempre a la cara de fuera, menos el recubrimiento, y doblan: lo que pide el anclaje (0,7·lb menos lo recto) y, como mínimo, 10 Ø. Antes, si el anclaje cabía recto, la barra acababa recta dentro del pilar. Cuando cabía recta, la patilla es constructiva y no pasa del canto de la viga. En la punta de un voladizo, la superior baja con 10 Ø. Siguen rectas la inferior y la de piel de un voladizo, la de piel donde cabe, y todas en un apoyo de más de 1 m a lo largo (un muro en su plano) si cabe su anclaje. En el dibujo, cada patilla va en su sitio dentro de la viga y con su largo en la barra sacada. El despiece y la medición llevan esos largos; las comprobaciones y lo que se propone no cambian.
+
+**Validación:** `fijas.test.ts` (cada pieza: lo fijado no se mueve, lo demás cumple con ello y, si no se llega, se dice), `armadoBarras.test.ts`, `despieceVigas.test.ts` y las pruebas de la app. Sin nada fijado, lo que se propone es lo de antes: las referencias congeladas no cambian.
 
 ## 9. Fuera de esta fase
 

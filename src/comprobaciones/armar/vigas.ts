@@ -24,8 +24,13 @@
  *
  * Con `fijas`, la superior de la zona de un apoyo es la dada y no se mueve (la que se ha igualado con
  * el vano del otro lado, CO2-k): se propone lo demás con ella.
+ *
+ * Con `usuario`, las armaduras que ha puesto el usuario (`fijas.ts`) tampoco se mueven: entran en su
+ * tabla, aunque no fueran de ella, y se propone lo demás. Si una se queda corta, lo demás se propone
+ * igual y `aviso` dice cuál y por qué; lo que falla por ella no pasa a otra armadura.
  */
 import { armadoViga, ramasDe, type ArmadoVanoViga, type BarrasCara, type CercosViga, type DatosArmado } from "../armado.ts";
+import { conMarcas, esFija, motivoConFijas } from "../fijas.ts";
 import { comprobarVano, geometriaViga, type ComprobacionVano, type FilaViga, type GrupoArmado } from "../comprobar/vigas.ts";
 import type { DemandasVano, DemandasViga } from "../demandas/vigas.ts";
 
@@ -38,17 +43,21 @@ export const SEPARACIONES_CERCO = [300, 250, 200, 150, 125, 100, 75, 60] as cons
 export const PIEL_MAXIMO = 5;
 export const DIAMETRO_PIEL = 12;
 
+const iguales = (a: BarrasCara, b: BarrasCara) => a.n === b.n && a.diametro === b.diametro;
+const mismosCercos = (a: CercosViga, b: CercosViga) => a.diametro === b.diametro && a.separacion === b.separacion && ramasDe(a) === ramasDe(b);
+
 /** Separación libre mínima entre las barras de la tabla, mm: el árido de 20 mm más 5 (CE A19 §8.2(2)). */
 export const SEPARACION_LIBRE = 25;
 
 const area = (d: number) => (Math.PI * d * d) / 4;
 
 /** Las barras de una cara de una viga de ancho b (mm), de menos a más acero (a igual área, menos barras). Sólo las que caben. */
-export function tablaBarras(b: number, recubrimiento: number): BarrasCara[] {
+export function tablaBarras(b: number, recubrimiento: number, ademas: readonly BarrasCara[] = []): BarrasCara[] {
   const tabla: BarrasCara[] = [];
   // El hueco entre los cercos (con el más fino) y la separación libre mínima entre barras: máx(Ø, 25 mm)
   const hueco = b - 2 * recubrimiento - 2 * DIAMETROS_CERCO[0];
   for (const diametro of DIAMETROS_VIGA) for (let n = 2; n <= BARRAS_MAXIMO; n++) if (n * diametro + (n - 1) * Math.max(diametro, SEPARACION_LIBRE) <= hueco + 1e-9) tabla.push({ n, diametro });
+  for (const x of ademas) if (!tabla.some((y) => iguales(x, y))) tabla.push({ n: x.n, diametro: x.diametro });
   return tabla
     .map((t, i) => ({ t, i, a: t.n * area(t.diametro) }))
     .sort((p, q) => p.a - q.a || p.t.n - q.t.n || p.i - q.i)
@@ -60,10 +69,11 @@ export const RAMAS_CERCO = [2, 3, 4, 6] as const;
 export const SEPARACION_RAMAS = 60;
 
 /** Los cercos de una viga de ancho b (mm): de menos a más ramas y, con las mismas, de menos a más acero por metro (a igual acero, más separados), con los de Ø12 detrás de los de hasta Ø10 (`CERCO_HABITUAL`). */
-export function tablaCercos(b: number, recubrimiento: number): CercosViga[] {
+export function tablaCercos(b: number, recubrimiento: number, ademas: readonly CercosViga[] = []): CercosViga[] {
   const ramas = RAMAS_CERCO.filter((r) => r === 2 || (b - 2 * recubrimiento - DIAMETROS_CERCO[0]) / (r - 1) >= SEPARACION_RAMAS);
   const tabla: CercosViga[] = [];
   for (const r of ramas) for (const diametro of DIAMETROS_CERCO) for (const separacion of SEPARACIONES_CERCO) tabla.push({ diametro, separacion, ...(r !== 2 ? { ramas: r } : {}) });
+  for (const x of ademas) if (!tabla.some((y) => mismosCercos(x, y))) tabla.push({ ...x });
   return tabla
     .map((t, i) => ({ t, i, a: (ramasDe(t) * area(t.diametro)) / t.separacion }))
     .sort((p, q) => ramasDe(p.t) - ramasDe(q.t) || +(p.t.diametro > CERCO_HABITUAL) - +(q.t.diametro > CERCO_HABITUAL) || p.a - q.a || q.t.separacion - p.t.separacion || p.i - q.i)
@@ -110,25 +120,62 @@ export interface PropuestaVano {
   probados: number;
   /** Por qué no hay propuesta. */
   motivo?: string;
+  /** Hay propuesta, pero algo que ha puesto el usuario se queda corto: qué y por qué. */
+  aviso?: string;
 }
 
-const falla = (c: ComprobacionVano): FilaViga | undefined => c.filas.find((f) => f.estado === "fail");
+const falla = (c: ComprobacionVano, salvo?: ReadonlySet<GrupoArmado>): FilaViga | undefined => c.filas.find((f) => f.estado === "fail" && !salvo?.has(f.grupo));
+
+/** El nombre de cada armadura de un vano, para un mensaje. */
+export const NOMBRE_ARMADURA: Record<Grupo, string> = {
+  inferior: "la inferior",
+  superior: "la superior corrida",
+  superiorInicio: "la superior del apoyo de inicio",
+  superiorFin: "la superior del apoyo del fin",
+  cercos: "los cercos del centro",
+  cercosInicio: "los cercos del inicio",
+  cercosFin: "los cercos del fin",
+  piel: "la piel",
+};
 const rechazada = (c: ComprobacionVano) => c.pendientes.find((p) => p.motivo.startsWith("el módulo no admite"));
 
 /** La superior de la zona de un apoyo, fijada (CO2-k). */
 export type ZonasFijas = Partial<Record<"superiorInicio" | "superiorFin", BarrasCara>>;
 
-export function proponerVano(d: DemandasViga, v: DemandasVano, datos?: DatosArmado, op: { fijas?: ZonasFijas } = {}): PropuestaVano {
+export function proponerVano(d: DemandasViga, v: DemandasVano, datos?: DatosArmado, op: { fijas?: ZonasFijas; usuario?: ArmadoVanoViga | null } = {}): PropuestaVano {
   const g = geometriaViga(d);
   if ("motivo" in g) return { armado: null, comprobacion: null, probados: 0, motivo: g.motivo };
   const rec = armadoViga({ inferior: { n: 2, diametro: 12 }, superior: { n: 2, diametro: 12 }, cercos: { diametro: 6, separacion: 300 } }, datos).recubrimiento;
-  const barras = tablaBarras(g.b, rec);
-  const cercos = tablaCercos(g.b, rec);
-  if (!barras.length) return { armado: null, comprobacion: null, probados: 0, motivo: `en el ancho de ${Math.round(g.b)} mm no caben dos barras con ese recubrimiento` };
+  // Lo del usuario entra en su tabla: así tiene un puesto, y los de los apoyos se ordenan con él
+  const u = op.usuario;
+  const suya = (k: Grupo) => (esFija(u, k) ? u![k] : undefined);
+  const deTabla = tablaBarras(g.b, rec);
+  const barras = tablaBarras(g.b, rec, (["inferior", "superior", "superiorInicio", "superiorFin"] as const).flatMap((k) => suya(k) as BarrasCara | undefined ?? []));
+  const cercosTabla = tablaCercos(g.b, rec);
+  const cercos = tablaCercos(g.b, rec, (["cercos", "cercosInicio", "cercosFin"] as const).flatMap((k) => suya(k) as CercosViga | undefined ?? []));
+  if (!deTabla.length) return { armado: null, comprobacion: null, probados: 0, motivo: `en el ancho de ${Math.round(g.b)} mm no caben dos barras con ese recubrimiento` };
   const limite: Record<Grupo, number> = { inferior: barras.length, superior: barras.length, superiorInicio: barras.length, superiorFin: barras.length, cercos: cercos.length, cercosInicio: cercos.length, cercosFin: cercos.length, piel: PIEL_MAXIMO + 1 };
   const p: PosicionesVano = { inferior: 0, superior: 0, superiorInicio: 0, superiorFin: 0, cercos: 0, cercosInicio: 0, cercosFin: 0, piel: 0 };
   // Las zonas fijas: su posición en la tabla, que no se mueve
   const fijas = new Set<Grupo>();
+  /** Lo del usuario que se queda corto: lo que falla por ello no lo arregla otra armadura. */
+  const cortas = new Map<GrupoArmado, string>();
+  const salvo = new Set<GrupoArmado>();
+  /** Los puestos que son sólo del usuario (no de la tabla): los de las demás armaduras se los saltan. */
+  const ajena = (k: Grupo, i: number): boolean => {
+    if (k === "piel") return false;
+    if (k.startsWith("cercos")) return !cercosTabla.some((x) => mismosCercos(x, cercos[i]!)) && i !== p.cercos;
+    return !deTabla.some((x) => iguales(x, barras[i]!)) && !(k !== "inferior" && i === p.superior);
+  };
+  /** Una zona de apoyo que el usuario ha dejado sin armadura propia: la misma que la corrida, siempre. */
+  const sigue = (k: Grupo) => k !== "inferior" && k !== "superior" && k !== "cercos" && k !== "piel" && esFija(u, k) && !u![k];
+  for (const k of GRUPOS) {
+    if (!esFija(u, k)) continue;
+    fijas.add(k);
+    const x = suya(k);
+    if (k === "piel") p.piel = (x as BarrasCara | undefined)?.n ?? 0;
+    else if (x) p[k] = k.startsWith("cercos") ? cercos.findIndex((y) => mismosCercos(y, x as CercosViga)) : barras.findIndex((y) => iguales(y, x as BarrasCara));
+  }
   for (const campo of ["superiorInicio", "superiorFin"] as const) {
     const T = op.fijas?.[campo];
     if (!T) continue;
@@ -137,32 +184,60 @@ export function proponerVano(d: DemandasViga, v: DemandasVano, datos?: DatosArma
     p[campo] = k;
     fijas.add(campo);
   }
+  // La primera de su tabla, para lo que no es del usuario
+  for (const k of GRUPOS) if (!fijas.has(k) && k !== "piel") while (ajena(k, p[k])) p[k]++;
   /** La corrida no pasa de una zona fija (la zona sería menor que lo corrido). */
-  const topeSuperior = Math.min(barras.length, ...[...fijas].map((g) => p[g] + 1));
+  const topeSuperior = Math.min(barras.length, ...(["superiorInicio", "superiorFin"] as const).filter((g) => fijas.has(g) && !sigue(g)).map((g) => p[g] + 1));
   let probados = 0;
+  /** Con la piel del usuario, su diámetro (la de la tabla es de `DIAMETRO_PIEL`). */
+  const armadoEn = (x: PosicionesVano): ArmadoVanoViga => {
+    const a = armadoDe(x, barras, cercos);
+    const piel = suya("piel") as BarrasCara | undefined;
+    return piel?.n ? { ...a, piel } : a;
+  };
   const probar = (x: PosicionesVano): ComprobacionVano => {
     probados++;
-    return comprobarVano(d, v, armadoViga(armadoDe(x, barras, cercos), datos));
+    return comprobarVano(d, v, armadoViga(armadoEn(x), datos));
   };
-  /** Lo de los apoyos no baja de lo corrido. */
+  /** Lo de los apoyos no baja de lo corrido; una zona que el usuario ha dejado como la corrida, la sigue. */
   const ordenar = (x: PosicionesVano) => {
-    if (!fijas.has("superiorInicio")) x.superiorInicio = Math.max(x.superiorInicio, x.superior);
-    if (!fijas.has("superiorFin")) x.superiorFin = Math.max(x.superiorFin, x.superior);
-    x.cercosInicio = Math.max(x.cercosInicio, x.cercos);
-    x.cercosFin = Math.max(x.cercosFin, x.cercos);
+    for (const [zona, corrida] of [["superiorInicio", "superior"], ["superiorFin", "superior"], ["cercosInicio", "cercos"], ["cercosFin", "cercos"]] as const) {
+      if (sigue(zona)) x[zona] = x[corrida];
+      else if (!fijas.has(zona)) x[zona] = Math.max(x[zona], x[corrida]);
+    }
   };
+  if (u) ordenar(p);
   let c = probar(p);
   // Subir: la armadura de la primera fila que falla, un puesto
   for (;;) {
     const r = rechazada(c);
     if (r) return { armado: null, comprobacion: c, probados, motivo: r.motivo };
-    const f = falla(c);
+    const f = falla(c, salvo);
     if (!f) break;
-    const grupo: GrupoArmado = f.grupo;
+    let grupo: GrupoArmado = f.grupo;
+    // Una zona que sigue a la corrida sube con ella
+    if (grupo !== "seccion" && sigue(grupo)) grupo = grupo.startsWith("cercos") ? "cercos" : "superior";
+    if (grupo !== "seccion" && esFija(u, grupo)) {
+      const x = u![grupo as Grupo];
+      const que = !x ? "" : "separacion" in x ? ` cØ${x.diametro}/${x.separacion}` : ` ${x.n}Ø${x.diametro}`;
+      cortas.set(f.grupo, `${NOMBRE_ARMADURA[grupo]}${que}, que ha puesto usted, no cumple «${f.descripcion}»${f.comb ? ` (${f.comb})` : ""}`);
+      salvo.add(f.grupo);
+      continue;
+    }
     const tope = grupo === "seccion" ? 0 : fijas.has(grupo) ? p[grupo] + 1 : grupo === "superior" ? topeSuperior : limite[grupo];
+    if (grupo === "superior" && p.superior + 1 >= tope) {
+      // Una zona de apoyo del usuario, menor que la corrida que hace falta
+      const zona = (["superiorInicio", "superiorFin"] as const).find((k) => esFija(u, k) && !sigue(k) && p[k] + 1 === tope && tope < barras.length);
+      if (zona) {
+        cortas.set(f.grupo, `${NOMBRE_ARMADURA[zona]} ${u![zona]!.n}Ø${u![zona]!.diametro}, que ha puesto usted, es menor que la corrida que hace falta para «${f.descripcion}»${f.comb ? ` (${f.comb})` : ""}`);
+        salvo.add(f.grupo);
+        continue;
+      }
+    }
     if (grupo === "seccion" || p[grupo] + 1 >= tope)
-      return { armado: null, comprobacion: c, probados, motivo: `ningún armado de las tablas cumple «${f.descripcion}»${f.comb ? ` (${f.comb})` : ""}: la sección no basta` };
-    p[grupo]++;
+      return { armado: null, comprobacion: c, probados, motivo: motivoConFijas(`ningún armado de las tablas cumple «${f.descripcion}»${f.comb ? ` (${f.comb})` : ""}: la sección no basta`, u) };
+    do p[grupo]++;
+    while (p[grupo] + 1 < tope && ajena(grupo, p[grupo]));
     ordenar(p);
     c = probar(p);
   }
@@ -174,8 +249,11 @@ export function proponerVano(d: DemandasViga, v: DemandasVano, datos?: DatosArma
       if ((grupo === "superiorInicio" || grupo === "superiorFin") && p[grupo] <= p.superior) continue;
       if ((grupo === "cercosInicio" || grupo === "cercosFin") && p[grupo] <= p.cercos) continue;
       const x = { ...p, [grupo]: p[grupo] - 1 };
+      while (x[grupo] > 0 && ajena(grupo, x[grupo])) x[grupo]--;
+      if (ajena(grupo, x[grupo])) continue;
+      ordenar(x);
       const cx = probar(x);
-      if (falla(cx) || rechazada(cx)) continue;
+      if (falla(cx, salvo) || rechazada(cx)) continue;
       Object.assign(p, x);
       c = cx;
       cambia = true;
@@ -188,15 +266,17 @@ export function proponerVano(d: DemandasViga, v: DemandasVano, datos?: DatosArma
   const extremo = ci.diametro === cf.diametro && ramasDe(ci) === ramasDe(cf) && p.cercosInicio !== p.cercos && p.cercosFin !== p.cercos ? ci : null;
   const mismo = (k: number) => cercos[k]!.diametro === extremo!.diametro && ramasDe(cercos[k]!) === ramasDe(extremo!);
   const orden = [...(extremo && !mismo(p.cercos) ? cercos.map((_, k) => k).filter((k) => k < Math.min(p.cercosInicio, p.cercosFin) && mismo(k)) : []), ...cercos.map((_, k) => k).slice(0, p.cercos)];
-  for (const k of orden) {
+  for (const k of fijas.has("cercos") ? [] : orden) {
+    if (u && ajena("cercosInicio", k)) continue;
     const x = { ...p, cercos: k };
+    ordenar(x);
     const cx = probar(x);
-    if (falla(cx) || rechazada(cx)) continue;
+    if (falla(cx, salvo) || rechazada(cx)) continue;
     Object.assign(p, x);
     c = cx;
     break;
   }
-  return { armado: armadoDe(p, barras, cercos), comprobacion: c, posiciones: { ...p }, probados };
+  return { armado: conMarcas(armadoEn(p), u), comprobacion: c, posiciones: { ...p }, probados, ...(cortas.size ? { aviso: [...new Set(cortas.values())].join("; ") } : {}) };
 }
 
 // ─── La misma armadura superior a los dos lados de un apoyo (CO2-k, §8.28) ─────────────────────────
@@ -209,7 +289,7 @@ export interface LadoApoyo {
    * Su armado se está proponiendo ahora (se puede cambiar): con qué se comprueba y la zona del otro
    * apoyo, si ya se igualó con su vecino (no se mueve). Sin él, es el del proyecto y no se toca.
    */
-  libre?: { d: DemandasViga; v: DemandasVano; fijas?: ZonasFijas };
+  libre?: { d: DemandasViga; v: DemandasVano; fijas?: ZonasFijas; usuario?: ArmadoVanoViga | null };
 }
 
 export interface LadoUnificado {
@@ -220,7 +300,6 @@ export interface LadoUnificado {
 /** Cuántas armaduras de la tabla se prueban, de menos a más acero, antes de dejar el apoyo como está. */
 export const INTENTOS_UNIFICAR = 8;
 
-const iguales = (a: BarrasCara, b: BarrasCara) => a.n === b.n && a.diametro === b.diametro;
 const areaDe = (b: BarrasCara) => b.n * area(b.diametro);
 
 /**
@@ -253,7 +332,7 @@ export function unificarApoyo(izq: LadoApoyo, der: LadoApoyo, datos?: DatosArmad
     const armado: ArmadoVanoViga = iguales(T, x.armado.superior) ? resto : { ...resto, [x.campo]: T };
     const comprobacion = comprobarVano(x.libre.d, x.libre.v, armadoViga(armado, datos));
     if (!falla(comprobacion) && !rechazada(comprobacion)) return { armado, comprobacion };
-    const p = proponerVano(x.libre.d, x.libre.v, datos, { fijas: { ...x.libre.fijas, [x.campo]: T } });
+    const p = proponerVano(x.libre.d, x.libre.v, datos, { fijas: { ...x.libre.fijas, [x.campo]: T }, ...(x.libre.usuario ? { usuario: x.libre.usuario } : {}) });
     return p.armado && p.comprobacion && !falla(p.comprobacion) ? { armado: p.armado, comprobacion: p.comprobacion } : null;
   };
   const mayor = Math.max(areaDe(zi), areaDe(zd));

@@ -68,11 +68,11 @@ describe("CO6: la zona de un refuerzo, editada en la planta", () => {
     const antes = JSON.stringify(ARMADO);
     const a = conZona(ARMADO, { lista: "refuerzos", indice: 1 }, { s: [0, 4], t: [4, 7] });
     expect(JSON.stringify(ARMADO)).toBe(antes);
-    expect(a.refuerzos![1]).toEqual({ ...ARMADO.refuerzos![1]!, s: [0, 4], t: [4, 7] });
+    expect(a.refuerzos![1]).toEqual({ ...ARMADO.refuerzos![1]!, s: [0, 4], t: [4, 7], fijo: true });
     expect(a.refuerzos![0]).toEqual(ARMADO.refuerzos![0]);
     expect(a.cercos).toEqual(ARMADO.cercos);
     const c = conZona(ARMADO, { lista: "cercos", indice: 0 }, { s: [0, 3], t: [1, 2] });
-    expect(c.cercos![0]).toEqual({ ...ARMADO.cercos![0]!, s: [0, 3], t: [1, 2] });
+    expect(c.cercos![0]).toEqual({ ...ARMADO.cercos![0]!, s: [0, 3], t: [1, 2], fijo: true });
   });
 
   it("uno nuevo entre dos puntos: sus esquinas, en los ejes de su armadura y a 5 cm; al final de su lista", () => {

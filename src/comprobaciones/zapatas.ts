@@ -18,6 +18,7 @@ import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { ObraProyecto } from "../agente/obra.ts";
 import { contornoZapata, DATOS_ARMADO, salida, textoVigaCimentacion, textoZapata, textoZapataCombinada, tipoZapata, vigaEntre, type VigaCimentacion, type Zapata, type ZapataCombinada } from "./armado.ts";
 import { combinadaCompleta, comprobarCombinada, conDescargasCombinada, contornoCombinada, demandasCombinada, ejeCombinada, gruposSolapados, ordenarAlineados, proponerCombinada, type ComprobacionCombinada, type PilarCombinada } from "./combinadas.ts";
+import { conFijas } from "./fijas.ts";
 import { proponerZapata } from "./armar/zapatas.ts";
 import { completa, comprobarZapata, datosZapata, descargasPorCaso, limiteDe, valorDe, type CentradoraZapata, type ComprobacionZapata, type FilaZapata, type OtroPilar } from "./comprobar/zapatas.ts";
 import { demandasZapata, pilaresConZapata, type CargaZapata, type CargasZapata, type DemandasZapata } from "./demandas/zapatas.ts";
@@ -474,7 +475,7 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
   if (op.proponer && (op.unir ?? true) && !op.soloViga) {
     const candidatos = contornos.filter((c) => {
       const z = lista.find((x) => x.pilar === c.pilar);
-      return z?.origen === "propuesto" && !z.zapata?.centradoras?.length && !llegan.has(c.pilar);
+      return z?.origen === "propuesto" && !z.zapata?.centradoras?.length && !llegan.has(c.pilar) && !conFijas(z.zapata);
     });
     for (const g of gruposSolapados(candidatos, separacionPoligonos)) {
       const ps = ordenarAlineados(g.map((p) => pilarCombinada(hechos.get(p)!.D)));
@@ -672,7 +673,7 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
     const motivos: { motivo: string }[] = [];
     const esta = !op.soloViga || (op.soloViga.includes(par.de) && op.soloViga.includes(par.a));
     if (op.proponer && esta && !((op.conservar || op.conservarVigas) && vigaCompleta(par.previa))) {
-      const p = proponerVigaCimentacion(dem, { de: par.de, a: par.a, ...(par.previa?.b !== undefined && par.previa.h !== undefined ? { b: par.previa.b, h: par.previa.h } : {}), ...(par.previa?.material !== undefined ? { material: par.previa.material } : {}) }, hv.fck, armado);
+      const p = proponerVigaCimentacion(dem, { de: par.de, a: par.a, ...(par.previa?.b !== undefined && par.previa.h !== undefined ? { b: par.previa.b, h: par.previa.h } : {}), ...(par.previa?.material !== undefined ? { material: par.previa.material } : {}), ...(conFijas(par.previa) ? { armado: par.previa!.armado, fijas: par.previa!.fijas } : {}) }, hv.fck, armado);
       probados = p.probados;
       cv = p.comprobacion;
       if (p.viga) [viga, origen] = [p.viga, "propuesto"];

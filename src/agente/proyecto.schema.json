@@ -314,6 +314,10 @@
         },
         "cercos": {
           "$ref": "#/$defs/CercosViga"
+        },
+        "fijo": {
+          "type": "boolean",
+          "description": "Lo ha puesto o cambiado el usuario: «Proponer» lo conserva y cuenta con él."
         }
       },
       "required": [
@@ -393,6 +397,13 @@
         "baseFija": {
           "type": "boolean",
           "description": "La base (y la parrilla de los ábacos) es del usuario, escrita en Propiedades del forjado\n(2026-12-05): «Proponer» la conserva y sólo propone los refuerzos y los cercos."
+        },
+        "fijas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Las rutas de lo que ha puesto el usuario (`fijas.ts`): «Proponer» lo conserva y propone lo demás con ello."
         }
       },
       "required": [
@@ -451,6 +462,13 @@
           ],
           "additionalProperties": false,
           "description": "D1: los cercos de los dos bordes de cada machón en la parte baja del muro, con sismo (NCSE-02, art. 4.5.5, figura 4.21), mm."
+        },
+        "fijas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Las rutas de lo que ha puesto el usuario (`fijas.ts`): «Proponer» lo conserva y propone lo demás con ello."
         }
       },
       "required": [
@@ -606,6 +624,13 @@
         },
         "cercosCabeza": {
           "$ref": "#/$defs/Cercos"
+        },
+        "fijas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Las rutas de lo que ha puesto el usuario (`fijas.ts`): «Proponer» lo conserva y propone lo demás con ello."
         }
       },
       "required": [
@@ -646,6 +671,13 @@
         "piel": {
           "$ref": "#/$defs/BarrasCara",
           "description": "Barras en cada cara lateral, entre la armadura superior y la inferior (n por cara). Sólo cuentan\npara la separación de las barras de una viga con torsión de equilibrio (CE A19 §9.2.3(4))."
+        },
+        "fijas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Las rutas de lo que ha puesto el usuario (`fijas.ts`): «Proponer» lo conserva y propone lo demás con ello."
         }
       },
       "required": [
@@ -679,6 +711,13 @@
         "separacion": {
           "type": "number",
           "description": "Separación radial entre perímetros, mm."
+        },
+        "fijas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Las rutas de lo que ha puesto el usuario (`fijas.ts`): «Proponer» lo conserva y propone lo demás con ello."
         }
       },
       "required": [
@@ -1357,6 +1396,10 @@
         "en": {
           "const": "abacos",
           "description": "En un reticular: los cercos son de los ábacos (ramas por metro). Sin él, de los nervios."
+        },
+        "fijo": {
+          "type": "boolean",
+          "description": "Los ha puesto o cambiado el usuario: «Proponer» los conserva y cuenta con ellos."
         }
       },
       "required": [
@@ -3170,6 +3213,10 @@
             "nervios"
           ],
           "description": "En un reticular (obligatorio): el refuerzo es de los ábacos (Ø y separación) o de los nervios (n por nervio)."
+        },
+        "fijo": {
+          "type": "boolean",
+          "description": "Lo ha puesto o cambiado el usuario: «Proponer» lo conserva y cuenta con él."
         }
       },
       "required": [
@@ -3228,6 +3275,10 @@
         },
         "barras": {
           "$ref": "#/$defs/BarrasMuro"
+        },
+        "fijo": {
+          "type": "boolean",
+          "description": "Lo ha puesto o cambiado el usuario: «Proponer» lo conserva y cuenta con él."
         }
       },
       "required": [
@@ -3919,6 +3970,13 @@
         },
         "armado": {
           "$ref": "#/$defs/ArmadoVanoViga"
+        },
+        "fijas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Las rutas de lo que ha puesto el usuario (`fijas.ts`): «Proponer» lo conserva y propone lo demás con ello."
         }
       },
       "required": [
@@ -4130,6 +4188,13 @@
         "superior": {
           "$ref": "#/$defs/ParrillaZapata",
           "description": "La parrilla superior, si la lleva (la pide el despegue)."
+        },
+        "fijas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Las rutas de lo que ha puesto el usuario (`fijas.ts`): «Proponer» lo conserva y propone lo demás con ello."
         }
       },
       "additionalProperties": false,
@@ -4172,6 +4237,13 @@
         "superior": {
           "$ref": "#/$defs/BarrasZapata",
           "description": "La longitudinal superior, si la lleva (la piden los momentos entre pilares)."
+        },
+        "fijas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Las rutas de lo que ha puesto el usuario (`fijas.ts`): «Proponer» lo conserva y propone lo demás con ello."
         }
       },
       "required": [
@@ -4257,6 +4329,13 @@
         "superior": {
           "$ref": "#/$defs/BarrasZapata",
           "description": "La armadura de la cara de arriba: las barras a lo largo del muro o, con `comun`, en las dos direcciones."
+        },
+        "fijas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Las rutas de lo que ha puesto el usuario (`fijas.ts`): «Proponer» lo conserva y propone lo demás con ello."
         },
         "vueloIzquierda": {
           "type": "number",

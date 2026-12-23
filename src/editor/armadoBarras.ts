@@ -9,7 +9,8 @@
  */
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { ArmadoParte, TipoComprobacion } from "../visor/comprobaciones.ts";
-import { cercosPorMetro } from "../comprobaciones/armado.ts";
+import { ARMADURAS_FORJADO, cercosPorMetro } from "../comprobaciones/armado.ts";
+import { escribirRuta, leerRuta } from "../comprobaciones/fijas.ts";
 
 export interface CampoArmado {
   /** La ruta del valor en el armado de la pieza («caraB.n», «base.x-inf.diametro»). */
@@ -295,23 +296,12 @@ export function sinElemento<T extends { refuerzos?: unknown[]; cercos?: unknown[
   return a;
 }
 
-const leer = (o: unknown, ruta: string): unknown => ruta.split(".").reduce<unknown>((x, k) => (x && typeof x === "object" ? (x as Record<string, unknown>)[k] : undefined), o);
-
-function escribir(o: Record<string, unknown>, ruta: string, v: unknown): void {
-  const claves = ruta.split(".");
-  let x = o;
-  for (const k of claves.slice(0, -1)) x = (x[k] && typeof x[k] === "object" ? x[k] : (x[k] = {})) as Record<string, unknown>;
-  const k = claves[claves.length - 1]!;
-  if (v === undefined) delete x[k];
-  else x[k] = v;
-}
-
 /** El borrador de un armado: el texto de cada campo, por su ruta (vacío, lo que no está). */
 export function borradorArmado(armado: unknown, grupos: readonly GrupoArmado[]): Record<string, string> {
   const b: Record<string, string> = {};
   for (const g of grupos)
     for (const c of g.campos) {
-      const v = leer(armado, c.ruta);
+      const v = leerRuta(armado, c.ruta);
       b[c.ruta] = typeof v === "number" ? String(v).replace(".", ",") : typeof v === "boolean" ? (v ? "si" : "no") : "";
     }
   return b;
@@ -327,24 +317,24 @@ export function armadoDeBorrador(previo: unknown, grupos: readonly GrupoArmado[]
   for (const g of grupos) {
     const textos = g.campos.map((c) => (borrador[c.ruta] ?? "").trim());
     if (g.opcional && textos.every((t) => t === "")) {
-      if (g.ruta) escribir(a, g.ruta, undefined);
-      else for (const c of g.campos) escribir(a, c.ruta, undefined);
+      if (g.ruta) escribirRuta(a, g.ruta, undefined);
+      else for (const c of g.campos) escribirRuta(a, c.ruta, undefined);
       continue;
     }
     for (const [i, c] of g.campos.entries()) {
       const t = textos[i]!;
       if (t === "") {
         if (!c.opcional) return { ok: false, error: `Falta «${c.etiqueta}» en «${g.titulo}».` };
-        escribir(a, c.ruta, undefined);
+        escribirRuta(a, c.ruta, undefined);
         continue;
       }
       if (c.clase === "siNo") {
-        escribir(a, c.ruta, t === "si");
+        escribirRuta(a, c.ruta, t === "si");
         continue;
       }
       const v = Number(t.replace(",", "."));
       if (!Number.isFinite(v)) return { ok: false, error: `«${t}» no es un número («${c.etiqueta}» en «${g.titulo}»).` };
-      escribir(a, c.ruta, v);
+      escribirRuta(a, c.ruta, v);
     }
   }
   return { ok: true, armado: a };
@@ -360,16 +350,16 @@ export function armadoParcial(previo: unknown, grupos: readonly GrupoArmado[], b
   for (const g of grupos) {
     const textos = g.campos.map((c) => (borrador[c.ruta] ?? "").trim());
     if (g.ruta && textos.every((t) => t === "")) {
-      escribir(a, g.ruta, undefined);
+      escribirRuta(a, g.ruta, undefined);
       continue;
     }
     for (const [i, c] of g.campos.entries()) {
       if (c.clase === "siNo") {
-        escribir(a, c.ruta, textos[i] ? textos[i] === "si" : undefined);
+        escribirRuta(a, c.ruta, textos[i] ? textos[i] === "si" : undefined);
         continue;
       }
       const v = textos[i] === "" ? NaN : Number(textos[i]!.replace(",", "."));
-      escribir(a, c.ruta, Number.isFinite(v) ? v : undefined);
+      escribirRuta(a, c.ruta, Number.isFinite(v) ? v : undefined);
     }
   }
   return a;
@@ -468,3 +458,149 @@ export const POSICION_COMBINADA: readonly string[] = ["pilares", "lindero", "mat
 
 /** CO5: lo de una zapata que no es su armado: su posición, su hormigón y sus tierras (se editan en Modelo; quitar el armado los deja). */
 export const POSICION_ZAPATA: readonly string[] = ["linderos", "centradoras", "material", "tierras"];
+
+// ─── Leer lo que hay y escribirlo solo (§8.55) ─────────────────────────────────────────────────────
+
+/** El armado de una parte en el proyecto: lo contrario de `ponerArmado`. undefined, sin armado. */
+export function leerArmado(a: ArmadoProyecto | undefined, tipo: TipoComprobacion, p: ParteArmada): Record<string, unknown> | undefined {
+  const b = (a ?? {}) as Record<string, Record<string, unknown> | undefined>;
+  const de = (bloque: string, id: string) => b[bloque]?.[id] as Record<string, unknown> | undefined;
+  if (tipo === "pilares") return de("pilares", p.pieza)?.[p.planta!] as Record<string, unknown> | undefined;
+  if (tipo === "punzonamiento") {
+    const [cercos, placa] = [de("punzonamiento", p.pieza)?.[p.planta!], de("placas", p.pieza)?.[p.planta!]];
+    return cercos || placa ? { ...(cercos as object | undefined), ...(placa ? { placa } : {}) } : undefined;
+  }
+  if (tipo === "losas") return de("forjados", p.pieza);
+  if (tipo === "muros") return de("muros", p.pieza);
+  if (tipo === "vigas") return ((b.vigas?.[p.pieza] as unknown as (Record<string, unknown> | null)[] | undefined)?.[Number(p.clave.slice(p.pieza.length + 1))] ?? undefined) as Record<string, unknown> | undefined;
+  if (p.armado?.tipo === "vigasCimentacion") return p.armado.id !== undefined ? de("vigasCimentacion", p.armado.id) : undefined;
+  if (p.armado?.tipo === "zapataCorrida") return de("zapatasCorridas", p.pieza);
+  if (p.armado?.tipo === "zapataCombinada") return p.armado.id !== undefined ? de("zapatasCombinadas", p.armado.id) : undefined;
+  return de("zapatas", p.pieza);
+}
+
+/**
+ * Cómo se apunta que un grupo es del usuario: `marca`, en su elemento (`refuerzos.2.fijo`, un dintel);
+ * `rutas`, en la lista `fijas` del armado; null, no se apunta (lo que «Proponer» ya conserva siempre:
+ * β, la pantalla, la placa, el centro de una combinada, la sección de una viga de cimentación).
+ */
+function apunte(g: GrupoArmado): { marca: string } | { rutas: string[] } | null {
+  const m = /^((?:refuerzos|cercos)\.\d+|dinteles\.[^.]+)\./.exec(g.ruta);
+  if (m) return { marca: `${m[1]}.fijo` };
+  if (["Pandeo", "Pantalla frente al sismo", "Posición", "Sección"].includes(g.titulo) || g.ruta === "placa") return null;
+  return { rutas: g.ruta ? [g.ruta] : g.campos.map((c) => c.ruta) };
+}
+
+/** ¿Es del usuario este grupo (con «Proponer» no se toca)? null si no se apunta, o si la parte no tiene armado. */
+export function estaFijo(armado: unknown, g: GrupoArmado): boolean | null {
+  const x = apunte(g);
+  if (!x || !armado) return null;
+  if ("marca" in x) return leerRuta(armado, x.marca) === true;
+  const a = armado as { fijas?: string[]; baseFija?: boolean } | undefined;
+  if (a?.baseFija && /^(base|abacos)\./.test(g.ruta)) return true;
+  return x.rutas.some((r) => a?.fijas?.includes(r));
+}
+
+/** El armado con un grupo fijado (sólo `campos`, si se dan: lo que ha cambiado de un grupo suelto) o suelto. */
+export function fijar<T extends object>(armado: T, g: GrupoArmado, si: boolean, campos?: readonly string[]): T {
+  const x = apunte(g);
+  if (!x) return armado;
+  const a = structuredClone(armado) as T & { fijas?: string[]; baseFija?: boolean } & Record<string, unknown>;
+  if ("marca" in x) {
+    escribirRuta(a, x.marca, si ? true : undefined);
+    return a;
+  }
+  const fijas = new Set(a.fijas ?? []);
+  // La base entera fijada en Modelo: al soltar una de sus armaduras, las demás siguen siendo suyas
+  if (a.baseFija && !si && /^(base|abacos)\./.test(g.ruta)) {
+    delete a.baseFija;
+    for (const raiz of ["base", "abacos"]) if (a[raiz]) for (const k of ARMADURAS_FORJADO) fijas.add(`${raiz}.${k}`);
+  }
+  for (const r of x.rutas) {
+    if (!si) fijas.delete(r);
+    else if (!campos || !!g.ruta || campos.includes(r)) fijas.add(r);
+  }
+  if (fijas.size) a.fijas = [...fijas].sort();
+  else delete a.fijas;
+  return a;
+}
+
+/** Los grupos que ha cambiado el usuario entre dos armados, apuntados como suyos en el nuevo. */
+export function fijarCambios<T extends object>(previo: unknown, nuevo: T, grupos: readonly GrupoArmado[]): T {
+  let r = nuevo;
+  for (const g of grupos) {
+    const campos = g.campos.map((c) => c.ruta).filter((k) => leerRuta(previo, k) !== leerRuta(nuevo, k));
+    if (campos.length) r = fijar(r, g, true, campos);
+  }
+  return r;
+}
+
+/** Los grupos de una parte que son del usuario. */
+export const gruposFijos = (armado: unknown, grupos: readonly GrupoArmado[]): GrupoArmado[] => grupos.filter((g) => estaFijo(armado, g));
+
+/** El armado con todo suelto: «Proponer» puede cambiarlo entero. */
+export function soltarTodo<T extends object>(armado: T, grupos: readonly GrupoArmado[]): T {
+  const { fijas: _f, baseFija: _b, ...resto } = armado as T & { fijas?: string[]; baseFija?: boolean };
+  return grupos.reduce<T>((a, g) => (estaFijo(a, g) ? fijar(a, g, false) : a), resto as unknown as T);
+}
+
+/** De qué grupo toma un campo vacío su valor al empezar a escribir un grupo opcional. */
+const REFERENCIA: Readonly<Record<string, string>> = { superiorInicio: "superior", superiorFin: "superior", cercosInicio: "cercos", cercosFin: "cercos", cercosPie: "cercos", cercosCabeza: "cercos", "superior.x": "inferior.x", "superior.y": "inferior.y", superior: "inferior.x", cercosBorde: "cercosBorde", caraB: "caraH", caraH: "caraB" };
+const DE_ENTRADA: Readonly<Record<string, string>> = { n: "2", diametro: "12", separacion: "200", porM2: "4" };
+
+/**
+ * Un borrador tras escribir un campo de un grupo opcional que estaba vacío: los demás campos que le
+ * hacen falta, con lo de su grupo de referencia (la superior de un apoyo, la corrida), para que con un
+ * solo dato ya sea un armado.
+ */
+export function completar(grupos: readonly GrupoArmado[], borrador: Readonly<Record<string, string>>, ruta: string): Record<string, string> {
+  const b = { ...borrador };
+  const g = grupos.find((x) => x.campos.some((c) => c.ruta === ruta));
+  if (!g?.opcional || !(b[ruta] ?? "").trim()) return b;
+  const otros = g.campos.filter((c) => c.ruta !== ruta && !c.opcional);
+  if (otros.some((c) => (b[c.ruta] ?? "").trim())) return b;
+  for (const c of otros) {
+    const campo = c.ruta.split(".").at(-1)!;
+    const de = REFERENCIA[g.ruta];
+    b[c.ruta] = (de && b[`${de}.${campo}`]) || (g.ruta === "caraB" || g.ruta === "caraH" ? b.esquinas : "") || DE_ENTRADA[campo] || "";
+  }
+  return b;
+}
+
+/** Un borrador en el que un grupo opcional sin su primer campo (el número de barras, el Ø) queda entero vacío: el grupo se quita. */
+export function vaciarSinPrimero(grupos: readonly GrupoArmado[], borrador: Readonly<Record<string, string>>): Record<string, string> {
+  const b = { ...borrador };
+  for (const g of grupos) if (g.opcional && !(b[g.campos[0]!.ruta] ?? "").trim() && !g.campos[0]!.opcional) for (const c of g.campos) b[c.ruta] = "";
+  return b;
+}
+
+/** Una armadura de un vano: lo que se edita al pinchar una barra del pórtico. */
+export interface DestinoVano {
+  /** «V3/0». */
+  clave: string;
+  viga: string;
+  ruta: string;
+}
+
+/**
+ * El armado del proyecto con una misma armadura escrita en varios vanos (los que cruza una barra
+ * corrida, los dos lados de un apoyo), apuntada como del usuario. null, se quita: la zona vuelve a
+ * llevar la del centro (y es del usuario que sea así). Los vanos sin armado se saltan.
+ */
+export function ponerEnVanos(previo: ArmadoProyecto | undefined, destinos: readonly DestinoVano[], valor: object | null, fija = true): ArmadoProyecto {
+  let r: ArmadoProyecto = previo ?? {};
+  for (const d of destinos) {
+    const parte: ParteArmada = { pieza: d.viga, clave: d.clave };
+    const a = leerArmado(r, "vigas", parte);
+    if (!a) continue;
+    const nuevo = JSON.parse(JSON.stringify(a)) as Record<string, unknown>;
+    escribirRuta(nuevo, d.ruta, valor ? JSON.parse(JSON.stringify(valor)) : undefined);
+    const fijas = new Set((nuevo.fijas as string[] | undefined) ?? []);
+    if (fija) fijas.add(d.ruta);
+    else fijas.delete(d.ruta);
+    if (fijas.size) nuevo.fijas = [...fijas].sort();
+    else delete nuevo.fijas;
+    r = ponerArmado(r, "vigas", parte, nuevo);
+  }
+  return r;
+}

@@ -325,31 +325,35 @@ describe("CO6 · DOM: Comprobación", () => {
     expect(within(ancha as HTMLElement).getAllByRole("columnheader").map((x) => x.textContent)).toEqual(["Comprobación", "Dónde", "Combinación", "Aprov."]);
     await waitFor(() => expect(document.querySelectorAll("[data-ternas-tramo] tbody tr").length).toBe(8), { timeout: 60_000 });
     expect(document.querySelector('[data-ternas-tramo] [data-terna="cabeza N-"]')!.textContent).toMatch(/ELU/);
-    // §8.11: el croquis de la sección, con las barras del armado; sigue a lo que se escribe, sin aplicarlo
+    // §8.11: el croquis de la sección, con las barras del armado, que sigue a lo que se escribe; §8.55: se guarda solo y queda fijado
+    const planta = tabla.partes[0]!.clave.split("/")[1]!;
+    const suyoAhora = () => reg.proyecto.armado!.pilares![pieza]![planta]!;
     const dibujadas = () => document.querySelectorAll(`[data-banco-armado] [data-croquis-armado="pilar"] .ca-barra`).length;
     const suyo = ficha.armado.tipo === "pilares" ? ficha.armado.armado! : undefined;
     expect(dibujadas()).toBe(barrasDe(suyo!));
     const porCara = screen.getByLabelText("Intermedias en cada cara h: por cara") as HTMLInputElement;
     const diametroCara = screen.getByLabelText("Intermedias en cada cara h: Ø") as HTMLSelectElement;
-    const [nAntes, oAntes] = [porCara.value, diametroCara.value];
     fireEvent.change(porCara, { target: { value: "3" } });
     fireEvent.change(diametroCara, { target: { value: "12" } });
     const conCara = barrasDe({ ...suyo!, caraH: { n: 3, diametro: 12 } });
     await waitFor(() => expect(dibujadas()).toBe(conCara));
-    expect(reg.ediciones.length).toBe(1);
-    fireEvent.change(porCara, { target: { value: nAntes } });
-    fireEvent.change(diametroCara, { target: { value: oAntes } });
-    await waitFor(() => expect(dibujadas()).toBe(barrasDe(suyo!)));
+    fireEvent.blur(porCara);
+    // Escrito y con su candado; soltarlo es otro cambio, y no toca las barras
+    expect(suyoAhora()).toMatchObject({ caraH: { n: 3, diametro: 12 }, fijas: ["caraH"] });
+    fireEvent.click(screen.getByRole("button", { name: "Intermedias en cada cara h: fijada por usted" }));
+    expect(suyoAhora()).toMatchObject({ caraH: { n: 3, diametro: 12 } });
+    expect(suyoAhora().fijas).toBeUndefined();
     // Los cercos, a 400 mm: deja de cumplir
     const sep = screen.getByLabelText("Cercos: cada (mm)") as HTMLInputElement;
     expect(sep.value).toBe(String(ficha.armado.tipo === "pilares" ? ficha.armado.armado!.cercos.separacion : ""));
-    expect((screen.getByRole("button", { name: "Aplicar" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("Cercos: cada (mm)"), { target: { value: "400" } });
     const antes = reg.pedidos.length;
-    await waitFor(() => expect((screen.getByRole("button", { name: "Aplicar" }) as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
-    expect(reg.ediciones.length).toBe(2);
-    const [, planta] = tabla.partes[0]!.clave.split("/");
+    const previas = reg.ediciones.length;
+    fireEvent.change(sep, { target: { value: "400" } });
+    // Al salir del campo se guarda (y, si no se sale, al dejar de teclear)
+    fireEvent.blur(sep);
+    expect(reg.ediciones.length).toBe(previas + 1);
+    expect(suyoAhora().fijas).toEqual(["cercos"]);
+    expect(document.querySelector("[data-fijadas]")!.textContent).toContain("1 armadura fijada");
     expect(reg.proyecto.armado!.pilares![pieza]![planta!]!.cercos.separacion).toBe(400);
     await waitFor(() => expect(document.querySelector("[data-estado-ficha]")!.textContent).toBe("No cumple"));
     pestana(/^Comprobaciones/);
@@ -365,13 +369,14 @@ describe("CO6 · DOM: Comprobación", () => {
     expect(otra.comprobadas).toBe(0);
     expect(otra.partes.filter((p) => !p.cumple).every((p) => p.pieza === pieza)).toBe(true);
     // Un dato que no vale no se escribe, y se dice
+    const finales = reg.ediciones.length;
     fireEvent.change(screen.getByLabelText("Cercos: cada (mm)"), { target: { value: "" } });
-    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
-    expect(reg.ediciones.length).toBe(2);
+    fireEvent.blur(screen.getByLabelText("Cercos: cada (mm)"));
+    expect(reg.ediciones.length).toBe(finales);
     expect(screen.getByText(/Falta «cada \(mm\)» en «Cercos»/)).toBeTruthy();
     // Quitar
     fireEvent.click(screen.getByRole("button", { name: "Quitar" }));
-    expect(reg.ediciones.length).toBe(3);
+    expect(reg.ediciones.length).toBe(finales + 1);
     expect(reg.proyecto.armado!.pilares![pieza]?.[planta!]).toBeUndefined();
     await waitFor(() => expect(document.querySelector("[data-estado-ficha]")!.textContent).toBe("Sin armado"));
   }, 120_000);
@@ -482,21 +487,42 @@ describe("CO6 · DOM: Comprobación", () => {
     expect(document.querySelector('[data-despiece-portico] [data-esfuerzo="Vz"]')).toBeNull();
     fireEvent.click(within(screen.getByRole("group", { name: "Esfuerzos bajo el despiece" })).getByLabelText("V"));
     expect(document.querySelector('[data-despiece-portico] [data-esfuerzo="Vz"]')).toBeTruthy();
-    // Lo que se escribe en la ficha, sin aplicarlo: el despiece lo sigue (otra inferior), y el proyecto no cambia
-    const inferior = within(document.querySelector("[data-form-armado]") as HTMLElement).getAllByRole("combobox")[0] as HTMLSelectElement;
+    // §8.55: el armado del vano, en columnas; lo que se escribe se guarda solo, queda fijado y el despiece lo sigue
     const suya = d.barras.find((b) => b.cara === "inferior" && b.origen.some((o) => o.clave === parte.clave))!;
     const otro = suya.diametro === 25 ? 20 : 25;
-    fireEvent.change(inferior, { target: { value: String(otro) } });
-    await waitFor(() => expect(raiz.querySelector(`[data-barra="${suya.marca}"] .dp-rotulo`)!.textContent).toMatch(new RegExp(`^${suya.n}Ø${otro} L=`)));
-    expect(reg.ediciones.length).toBe(1);
+    const vano = Number(parte.clave.split("/")[1]);
+    fireEvent.change(screen.getByLabelText("Inferior, en todo el vano: Ø"), { target: { value: String(otro) } });
+    const rotulo = () => raiz.querySelector(`[data-barra="${suya.marca}"] .dp-rotulo`)!.textContent;
+    await waitFor(() => expect(rotulo()).toMatch(new RegExp(`^${suya.n}Ø${otro} L=`)));
+    expect(reg.ediciones.length).toBe(2);
+    expect(reg.proyecto.armado!.vigas![parte.pieza]![vano]).toMatchObject({ inferior: { n: suya.n, diametro: otro }, fijas: ["inferior"] });
+    // Pinchar la barra en el dibujo abre su editor ahí mismo: cambia esa armadura en los vanos que cruza
+    fireEvent.click(raiz.querySelector(`[data-barra="${suya.marca}"]`)!);
+    const editor = () => document.querySelector<HTMLElement>("[data-editor-barra]");
+    expect(editor()!.dataset.editorBarra).toBe("inferior");
+    fireEvent.change(within(editor()!).getByLabelText("Inferior: Ø"), { target: { value: String(suya.diametro) } });
+    await waitFor(() => expect(rotulo()).toMatch(new RegExp(`^${suya.n}Ø${suya.diametro} L=`)));
+    for (const o of suya.origen) expect(reg.proyecto.armado!.vigas![dp.portico.vanos.find((v) => v.clave === o.clave)!.viga]![Number(o.clave.split("/")[1])]!.fijas).toContain("inferior");
+    fireEvent.keyDown(editor()!, { key: "Escape" });
+    expect(editor()).toBeNull();
+    // La corrida superior: el mismo cambio en todos los vanos que cruza, o sólo en el del clic
+    const corrida = d.barras.find((b) => b.papel === "corrida" && b.origen.some((o) => o.clave === parte.clave))!;
+    fireEvent.click(raiz.querySelector(`[data-barra="${corrida.marca}"]`)!);
+    const n = within(editor()!).getByLabelText("Superior corrida: barras") as HTMLInputElement;
+    expect(document.activeElement).toBe(n);
+    fireEvent.change(n, { target: { value: String(corrida.n + 1) } });
+    fireEvent.blur(n);
+    const superior = (clave: string) => reg.proyecto.armado!.vigas![dp.portico.vanos.find((v) => v.clave === clave)!.viga]![Number(clave.split("/")[1])]!.superior.n;
+    expect(corrida.origen.map((o) => superior(o.clave))).toEqual(corrida.origen.map(() => corrida.n + 1));
+    fireEvent.click(within(editor()!).getByRole("button", { name: "Cerrar" }));
     // Un clic en otro vano del pórtico lo elige: su ficha y su banda
     const otra = dp.portico.vanos.find((v) => v.clave !== parte.clave && t.partes.some((p) => p.clave === v.clave));
     if (otra) {
       fireEvent.click(raiz.querySelector(`[data-vano="${otra.clave}"]`)!);
       await waitFor(() => expect(document.querySelector("[data-despiece-portico]")!.querySelector(`[data-vano="${otra.clave}"]`)!.hasAttribute("data-on")).toBe(true), { timeout: 60_000 });
       expect(reg.elegidos.at(-1)).toEqual([otra.viga]);
-      // El borrador era del otro vano: aquí vuelve a dibujarse lo del proyecto
-      await waitFor(() => expect([...document.querySelectorAll("[data-despiece-portico] [data-barra] .dp-rotulo")].map((x) => x.textContent)).toEqual(d.barras.map((b) => `${b.n}Ø${b.diametro} L=${fmt(b.largo, 2)}`)), { timeout: 60_000 });
+      // El formulario, ya del otro vano
+      await waitFor(() => expect((screen.getByLabelText("Inferior, en todo el vano: barras") as HTMLInputElement).value).toBe(String(reg.proyecto.armado!.vigas![otra.viga]![otra.vano]!.inferior.n)), { timeout: 60_000 });
     }
   }, 240_000);
 });
@@ -547,11 +573,10 @@ describe("CO5 · DOM: las zapatas en Comprobación", () => {
     const lineas = () => document.querySelectorAll('[data-croquis-armado="zapatas"] line.ca-linea').length;
     const antes = lineas();
     expect(antes).toBeGreaterThan(0);
-    // Más grande: el dibujo lo sigue sin aplicarlo, y «Aplicar» lo guarda
+    // Más grande: el dibujo lo sigue, y al salir del campo se guarda
     fireEvent.change(B, { target: { value: "4" } });
     await waitFor(() => expect(lineas()).toBeGreaterThan(antes));
-    expect(reg.ediciones.length).toBe(1);
-    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+    fireEvent.blur(B);
     expect(reg.ediciones.length).toBe(2);
     expect(document.querySelector("[data-banco-armado] .msj.fail")?.textContent ?? "").toBe("");
     expect(reg.proyecto.armado!.zapatas![p0.pieza]!.B).toBe(4);

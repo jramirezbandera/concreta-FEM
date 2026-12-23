@@ -193,11 +193,12 @@ describe("MU5 · DOM: muros y zapatas corridas", () => {
     expect(document.querySelector("[data-aviso-despiece]")?.textContent).toContain("esperas");
     fireEvent.change(sep, { target: { value: "100" } });
     await waitFor(() => expect(verticales()).toBeGreaterThan(antes));
-    // El despiece sigue a lo que se escribe, sin aplicarlo
+    // El despiece sigue a lo que se escribe; al salir del campo se guarda, con su candado (§8.55)
     expect(nDespiece("vertical, cara izquierda")).toBeGreaterThan(nAntes);
-    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+    fireEvent.blur(sep);
     expect(reg.ediciones.length).toBe(2);
     expect(reg.proyecto.armado!.muros!.M!.vertical.izquierda.separacion).toBe(100);
+    expect(reg.proyecto.armado!.muros!.M!.fijas).toEqual(["vertical.izquierda"]);
     reg.desmontar();
   }, 240_000);
 
@@ -220,7 +221,7 @@ describe("MU5 · DOM: muros y zapatas corridas", () => {
     const h = screen.getByLabelText("Dimensiones: canto (m)") as HTMLInputElement;
     expect(h.value).toBe(String(corridas.M!.h).replace(".", ","));
     fireEvent.change(h, { target: { value: "0,9" } });
-    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+    fireEvent.blur(h);
     expect(reg.ediciones.length).toBe(2);
     expect(reg.proyecto.armado!.zapatasCorridas!.M!.h).toBe(0.9);
     reg.desmontar();
@@ -246,7 +247,7 @@ describe("MU5 · DOM: muros y zapatas corridas", () => {
     obs.disconnect();
     await act(async () => {});
     expect(canto()!.value).toBe("0,9");
-    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+    fireEvent.blur(canto()!);
     expect(reg.proyecto.armado!.zapatasCorridas!.M!.h).toBe(0.9);
     reg.desmontar();
   }, 300_000);

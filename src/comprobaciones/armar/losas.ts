@@ -74,6 +74,7 @@
 import type { Vec2 } from "../../compilador/fisico.ts";
 import { zonasRefuerzo, type FranjaTramos } from "../../agente/refuerzos.ts";
 import { ARMADURAS_FORJADO, areaBarra, areaBarrasForjado, DATOS_ARMADO, type ArmadoForjado, type ArmaduraForjado, type BarrasForjado, type CercosForjado, type CercosViga, type DatosArmado, type RefuerzoForjado } from "../armado.ts";
+import { esFija, fijaDe } from "../fijas.ts";
 import { getFyd } from "../concreta/data/materials.ts";
 import { computeAnchorage, fctmAdherencia } from "../concreta/lib/calculations/rcSlabs.ts";
 import { armadoLosa, comprobarLosa, cubre, cubreCercos, estacionesQueFallan, estacionesSinCortante, type ComprobacionLosa } from "../comprobar/losas.ts";
@@ -150,6 +151,8 @@ export interface OpcionesProponerLosa {
   momentoBase?: Partial<Record<ArmaduraForjado, number>>;
   /** La base del usuario (y, en un reticular, la parrilla de los ábacos si la da): se conserva y sólo se proponen refuerzos y cercos. */
   fija?: Pick<ArmadoForjado, "base" | "abacos">;
+  /** El armado que hay: de él se conserva lo que ha puesto el usuario (`fijas`: «base.x-inf»…; y los refuerzos y los cercos con `fijo`) y se propone lo demás. */
+  usuario?: ArmadoForjado | null;
 }
 
 /** Las filas que dependen de la demanda: las arregla un refuerzo, no la base (la mínima reducida de CO3-k, también). */
@@ -266,10 +269,18 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
   const fija = op.fija;
   const abacosFijos = conAbacos && fija?.abacos ? fija.abacos : undefined;
   const a: ArmadoForjado = {
-    base: fija ? { ...fija.base } : cuatro(tablaBase[0]!),
+    base: fija?.base ? { ...fija.base } : cuatro(tablaBase[0]!),
     ...(conAbacos ? { abacos: abacosFijos ? { ...abacosFijos } : cuatro(parrillasBase[0]!) } : {}),
-    ...(fija ? { baseFija: true } : {}),
+    ...(fija?.base ? { baseFija: true } : {}),
   };
+  // Lo que ha puesto el usuario armadura a armadura: no se busca
+  const u = op.usuario;
+  const suya = (donde: "base" | "abacos", arm: ArmaduraForjado) => (donde === "base" ? !!fija?.base : !!abacosFijos) || esFija(u, `${donde}.${arm}`);
+  for (const arm of ARMADURAS_FORJADO) {
+    const [b, k] = [fijaDe<BarrasForjado>(u, `base.${arm}`), fijaDe<BarrasForjado>(u, `abacos.${arm}`)];
+    if (b) a.base[arm] = b;
+    if (k && a.abacos) a.abacos[arm] = k;
+  }
   let probados = 0;
   const probar = (solo?: { direccion: 1 | 2; estaciones: readonly EstacionLosa[] }) => {
     probados++;
@@ -277,9 +288,10 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
   };
 
   // ─── 1. La base ───────────────────────────────────────────────────────────────────────────────
-  const aBuscar = [...(fija ? [] : [["base", tablaBase] as const]), ...(conAbacos && !abacosFijos ? [["abacos", parrillasBase] as const] : [])];
+  const aBuscar = [...(fija?.base ? [] : [["base", tablaBase] as const]), ...(conAbacos && !abacosFijos ? [["abacos", parrillasBase] as const] : [])];
   for (const [donde, tabla] of aBuscar) {
     for (const arm of ARMADURAS_FORJADO) {
+      if (suya(donde, arm)) continue;
       const k = direccionArmadura(arm);
       const estaciones = d.direcciones[k - 1]!.estaciones;
       const M = op.momentoBase?.[arm];
@@ -308,12 +320,13 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
   const sinRefuerzo: PropuestaLosa["sinRefuerzo"] = [];
   // La base del usuario que no cumple una regla suya (la cuantía mínima, la separación): un refuerzo no
   // lo arregla, así que se dice, y lo demás se propone igual
-  if (fija) {
+  if (fija || u?.fijas?.length) {
     const c = probar();
     for (const arm of ARMADURAS_FORJADO)
-      for (const donde of ["base", ...(abacosFijos ? ["abacos"] : [])] as const) {
+      for (const donde of ["base", ...(a.abacos ? ["abacos" as const] : [])] as const) {
+        if (!suya(donde, arm)) continue;
         const f = c.filas.find((x) => x.armadura === arm && x.estado === "fail" && !DEMANDA.test(x.id) && x.grupo !== "seccion" && (donde === "abacos") === (x.seccion === "abaco"));
-        if (f) sinRefuerzo.push({ armadura: arm, zona: `${d.losa}:${arm}:${donde}`, motivo: `${donde === "abacos" ? "la parrilla de los ábacos" : "la base"} ${arm} escrita en el forjado no cumple «${f.descripcion}», y un refuerzo no lo arregla: hay que subirla` });
+        if (f) sinRefuerzo.push({ armadura: arm, zona: `${d.losa}:${arm}:${donde}`, motivo: `${donde === "abacos" ? "la parrilla de los ábacos" : "la base"}, ${arm.endsWith("inf") ? "inferior" : "superior"} según ${arm[0]!.toUpperCase()}, que ha puesto usted, no cumple «${f.descripcion}», y un refuerzo no lo arregla: hay que subirla` });
       }
   }
   /** Las zonas de AB (`zonasRefuerzo`) de unas estaciones de una dirección, con «falla» en lugar de la demanda sobre la base. */
@@ -379,7 +392,8 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
 
   // ─── 2. Los cercos de los nervios, zona a zona ────────────────────────────────────────────────
   const tabla = tablaCercosNervio();
-  const cercos: CercosForjado[] = [];
+  // Los del usuario, primero: lo que cubren no pide otros
+  const cercos: CercosForjado[] = (u?.cercos ?? []).filter((c) => c.fijo);
   a.cercos = cercos;
   /**
    * Cercos en las zonas de nervios sin cortante. `conFlexion`: tras los refuerzos, los cercos tampoco
@@ -394,7 +408,7 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
       if (!fallan.length) continue;
       // Las zonas de la dirección se rehacen con todo lo que ha pedido cercos, para unirlas con las de antes
       for (const e of fallan) pidenCercos[k - 1].add(e);
-      for (let i = cercos.length - 1; i >= 0; i--) if (cercos[i]!.direccion === eje && cercos[i]!.en === undefined) cercos.splice(i, 1);
+      for (let i = cercos.length - 1; i >= 0; i--) if (cercos[i]!.direccion === eje && cercos[i]!.en === undefined && !cercos[i]!.fijo) cercos.splice(i, 1);
       const piezas = zonasDe(k, `${eje}-inf`, pidenCercos[k - 1]).map((z) => piezaDe(k, z.estaciones));
       for (const { caja: rect } of despiece(piezas, () => 0, LARGO_MINIMO_CERCOS, HOLGURA_UNION_CERCOS, true)) {
         const c: CercosForjado = { direccion: eje, ...rect, cercos: tabla[0]! };
@@ -424,7 +438,8 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
   if (reticular) pasoCercos(false);
 
   // ─── 3. Los refuerzos ─────────────────────────────────────────────────────────────────────────
-  const refuerzos: RefuerzoForjado[] = (a.refuerzos = []);
+  // Los del usuario, primero: lo que basta con ellos no pide otro
+  const refuerzos: RefuerzoForjado[] = (a.refuerzos = (u?.refuerzos ?? []).filter((r) => r.fijo));
   const fyd = getFyd(datos?.fyk ?? DATOS_ARMADO.fyk);
   const fctm = fctmAdherencia(d.material.fck);
   /** Lo que se alarga cada punta de un refuerzo: el decalaje (el canto) más el anclaje de su barra, m. */
@@ -581,5 +596,7 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
   }
   if (!cercos.length) delete a.cercos;
   if (!refuerzos.length) delete a.refuerzos;
+  const marcas = u?.fijas?.filter((k) => k.startsWith("base.") || k.startsWith("abacos."));
+  if (marcas?.length) a.fijas = marcas;
   return { armado: a, comprobacion: probar(), probados, sinRefuerzo };
 }

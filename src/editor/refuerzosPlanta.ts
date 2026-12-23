@@ -154,6 +154,8 @@ export function conZona<T extends Pick<ArmadoForjado, "refuerzos" | "cercos">>(a
   if (x) {
     x.s = [zona.s[0], zona.s[1]];
     x.t = [zona.t[0], zona.t[1]];
+    // Lo que coloca el usuario es suyo: «Proponer» lo conserva
+    x.fijo = true;
   }
   return a;
 }
@@ -162,10 +164,10 @@ export function conZona<T extends Pick<ArmadoForjado, "refuerzos" | "cercos">>(a
 export function conElemento<T extends Pick<ArmadoForjado, "refuerzos" | "cercos">>(armado: T, nuevo: RefuerzoForjado | CercosForjado): { armado: T; elemento: ElementoLosa } {
   const a = structuredClone(armado);
   if ("armadura" in nuevo) {
-    a.refuerzos = [...(a.refuerzos ?? []), nuevo];
+    a.refuerzos = [...(a.refuerzos ?? []), { ...nuevo, fijo: true }];
     return { armado: a, elemento: { lista: "refuerzos", indice: a.refuerzos.length - 1 } };
   }
-  a.cercos = [...(a.cercos ?? []), nuevo];
+  a.cercos = [...(a.cercos ?? []), { ...nuevo, fijo: true }];
   return { armado: a, elemento: { lista: "cercos", indice: a.cercos.length - 1 } };
 }
 

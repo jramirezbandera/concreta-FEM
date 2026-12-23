@@ -241,8 +241,9 @@ try {
   const nFilas = await pagina<number>(`(await __c.esperar(() => document.querySelectorAll("[data-tabla-comprobacion] tbody tr")[${k}])).dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); await __c.esperar(() => __c.modulo()); return __c.modulo().querySelectorAll("tbody tr").length;`);
   comprobar(nFilas === fn.valor.filas.length && (await pagina<string>(`return document.querySelector("[data-estado-ficha]").textContent;`)) === estadoDe(parte), `${parte.clave}: el banco de armado, con las ${nFilas} filas del módulo de Node; «${estadoDe(parte)}»`);
   await captura("3-ficha");
+  // §8.55: sin «Aplicar», al dejar de teclear se guarda, y lo cambiado queda fijado
   // Los de las tres zonas (CO1-f): un tramo que tracciona en el centro sólo comprueba la separación de los cercos en sus secciones comprimidas
-  await pagina(`for (const z of ["Cercos", "Cercos junto al pie", "Cercos junto a la cabeza"]) { const x = document.querySelector('[aria-label="' + z + ': cada (mm)"]'); if (x) __c.poner(x, "400"); } await __c.fotograma(); __c.boton("Aplicar").click(); await __c.esperar(() => document.querySelector("[data-estado-ficha]").textContent === "No cumple");`);
+  await pagina(`for (const z of ["Cercos", "Cercos junto al pie", "Cercos junto a la cabeza"]) { const x = document.querySelector('[aria-label="' + z + ': cada (mm)"]'); if (x) __c.poner(x, "400"); } await __c.esperar(() => document.querySelector("[data-fijadas]")); await __c.esperar(() => document.querySelector("[data-estado-ficha]").textContent === "No cumple");`);
   const trasCambio = await pagina<{ fila: string; huella: string; estado: string }>(`__c.abrir("Comprobaciones"); await __c.esperar(() => __c.filas()[${k}]?.at(-1) === "No cumple"); return { fila: __c.filas()[${k}]?.at(-1), huella: __c.huella(), estado: __c.estado() };`);
   comprobar(trasCambio.huella === huella && trasCambio.estado === "calculado", `con los cercos cada 400 mm en sus tres zonas deja de cumplir, en la ficha y en la tabla, sin recalcular`);
   await captura("4-no-cumple");

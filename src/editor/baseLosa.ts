@@ -22,7 +22,7 @@ export const NOMBRE_ARMADURA: Record<ArmaduraForjado, string> = { "x-inf": "X in
 /** Lo que hay de la base de una losa en el armado: la base y la parrilla de los ábacos, y si es del usuario. */
 export function baseDeLosa(armado: ArmadoProyecto | undefined, losa: string): { base?: ArmadoForjado["base"]; abacos?: ArmadoForjado["abacos"]; fija: boolean; refuerzos: number; cercos: number } {
   const a = armado?.forjados?.[losa];
-  return { ...(a?.base ? { base: a.base } : {}), ...(a?.abacos ? { abacos: a.abacos } : {}), fija: !!a?.baseFija, refuerzos: a?.refuerzos?.length ?? 0, cercos: a?.cercos?.length ?? 0 };
+  return { ...(a?.base ? { base: a.base } : {}), ...(a?.abacos ? { abacos: a.abacos } : {}), fija: !!a?.baseFija || !!a?.fijas?.some((k) => k.startsWith("base.")), refuerzos: a?.refuerzos?.length ?? 0, cercos: a?.cercos?.length ?? 0 };
 }
 
 /** El borrador de una armadura: «Ø» y «separación» (mm) en una parrilla, «n» y «Ø» en los nervios. */
@@ -65,13 +65,13 @@ export function barrasDeBorrador(b: BorradorBase, porNervio: boolean, que: strin
 /** El armado del proyecto con la base del usuario en la losa (y la parrilla de los ábacos, o sin ella), conservando sus refuerzos y cercos. */
 export function ponerBaseLosa(armado: ArmadoProyecto | undefined, losa: string, base: Record<ArmaduraForjado, BarrasForjado>, abacos?: Record<ArmaduraForjado, BarrasForjado>): ArmadoProyecto {
   const previo = armado?.forjados?.[losa];
-  const { abacos: _a, ...resto } = previo ?? ({} as Partial<ArmadoForjado>);
+  const { abacos: _a, fijas: _f, ...resto } = previo ?? ({} as Partial<ArmadoForjado>);
   const nueva: ArmadoForjado = { ...resto, base, ...(abacos ? { abacos } : {}), baseFija: true };
   return { ...armado, forjados: { ...armado?.forjados, [losa]: nueva } };
 }
 
 /**
- * La base vuelve a ser del programa: sin `baseFija`. Si la losa sólo tenía la base (ni refuerzos ni
+ * La base vuelve a ser del programa: sin `baseFija` ni ninguna de sus armaduras fijada. Si la losa sólo tenía la base (ni refuerzos ni
  * cercos), su armado se quita entero y «Proponer» la arma de cero.
  */
 export function soltarBaseLosa(armado: ArmadoProyecto | undefined, losa: string): ArmadoProyecto | undefined {
@@ -80,7 +80,7 @@ export function soltarBaseLosa(armado: ArmadoProyecto | undefined, losa: string)
   const forjados = { ...armado.forjados };
   if (!previo.refuerzos?.length && !previo.cercos?.length) delete forjados[losa];
   else {
-    const { baseFija: _f, ...resto } = previo;
+    const { baseFija: _f, fijas: _x, ...resto } = previo;
     forjados[losa] = resto;
   }
   const r: ArmadoProyecto = { ...armado, forjados };

@@ -605,7 +605,7 @@ describe("La base desde Ø10 y la base del usuario (decisión del usuario, 2026-
     expect(p.armado!.base["x-inf"]).toEqual({ diametro: 10, separacion: 200 });
     expect(p.comprobacion!.cumple).toBe(false);
     expect(p.sinRefuerzo.filter((x) => x.zona.endsWith(":base")).map((x) => x.armadura).sort()).toEqual([...ARMADURAS_FORJADO].sort());
-    expect(p.sinRefuerzo[0]!.motivo).toMatch(/escrita en el forjado no cumple «Armadura mínima tracción».*subirla/);
+    expect(p.sinRefuerzo[0]!.motivo).toMatch(/^la base, (inf|sup)erior según [XY], que ha puesto usted, no cumple «Armadura mínima tracción».*subirla/);
   });
 });
 

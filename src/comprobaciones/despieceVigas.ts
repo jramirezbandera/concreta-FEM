@@ -27,9 +27,12 @@
  *    (z·cot θ / 2, con z = 0,9·d) más su anclaje. Sobre un apoyo con vano a los dos lados, lo común
  *    a los dos pasa de uno a otro, y lo que un lado tiene de más se ancla más allá de su cara.
  *  - **El anclaje**, el básico de la barra a fyd (`lb,rqd`, CE A19 §8.4.3; lo da quien llama, por
- *    vano, diámetro y posición), al alza a 5 cm. En un apoyo extremo, recto si cabe hasta el
- *    recubrimiento de su cara de fuera; si no, hasta ahí y una patilla: la mayor de 0,7·lb menos lo
- *    recto y 10 Ø.
+ *    vano, diámetro y posición), al alza a 5 cm. **En un apoyo extremo, siempre con patilla**
+ *    (decisión del usuario, 2026-12-23, §8.55): hasta el recubrimiento de su cara de fuera y ahí doblada, la mayor de
+ *    0,7·lb menos lo recto y 10 Ø. Antes, si cabía recta, se quedaba a medio pilar sin doblar. Sólo
+ *    va recta en un apoyo de más de `APOYO_LARGO` (un muro en la dirección de la viga) en el que
+ *    cabe. En la punta de un voladizo, la superior baja con la patilla de 10 Ø (la que quepa en el
+ *    canto); la inferior y la de piel, rectas.
  *  - **Los cercos**, donde los pone `alzadoVano` (el primero a 5 cm de la cara, y los de cada zona a
  *    su separación), contados por tramos del mismo cerco.
  */
@@ -44,6 +47,8 @@ export const MODULO_BARRA = 0.05;
 export const BARRA_MAXIMA = 12;
 /** La patilla, al menos esto por su diámetro. */
 export const PATILLA_MINIMA = 10;
+/** Un apoyo extremo de más de esto (m) no se recorre entero: si la barra se ancla recta, no llega a su cara de fuera. */
+export const APOYO_LARGO = 1;
 /** Con patilla, el anclaje es esta parte del recto (CE A19 tabla 8.2, α1). */
 export const ANCLAJE_CON_PATILLA = 0.7;
 /** El solape de unas barras traccionadas que se solapan todas en la misma sección, sobre su anclaje (CE A19 §8.7.3, α6). */
@@ -177,20 +182,24 @@ export function despiecePortico(p: Portico, armados: Readonly<Record<string, Par
     return (0.9 * d * datos.cotTheta) / 2;
   };
   /** La punta de una barra del vano `x` que entra en el apoyo de su lado (0, el de la izquierda). */
-  const anclar = (x: Vano, diametro: number, cara: "inferior" | "superior", lado: 0 | 1): { x: number; patilla: number } => {
+  const anclar = (x: Vano, diametro: number, cara: "inferior" | "superior", lado: 0 | 1, piel = false): { x: number; patilla: number } => {
     const v = x.v;
     const [borde, sentido] = lado ? [v.hasta, 1] : [v.desde, -1];
     const ap = v.apoyos[lado];
-    // Un extremo libre: hasta el recubrimiento de la punta
-    if (ap === null) return { x: borde - sentido * rec, patilla: 0 };
+    /** La patilla constructiva: 10 Ø a 5 cm, sin pasar de lo que cabe en el canto. */
+    const cabe = ((v.geometria?.h ?? Infinity) - 2 * datos.recubrimiento) / 1000;
+    const minima = Math.min(alModulo((PATILLA_MINIMA * diametro) / 1000), Math.max(Math.floor(cabe / MODULO_BARRA + 1e-9) * MODULO_BARRA, 0));
+    // Un extremo libre: hasta el recubrimiento de la punta, y la superior baja con su patilla
+    if (ap === null) return { x: borde - sentido * rec, patilla: cara === "superior" && !piel ? minima : 0 };
     const L = lb(v, diametro, cara);
     // Con otro vano al otro lado del apoyo, recta: lo atraviesa
     if (p.vanos.some((w) => w !== v && w.apoyos[1 - lado] === ap)) return { x: borde + sentido * alModulo(L), patilla: 0 };
     const apoyo = p.apoyos[ap]!;
     const disponible = Math.max((lado ? apoyo.caras[1] - borde : borde - apoyo.caras[0]) - rec, 0);
-    if (L <= disponible + 1e-9) return { x: borde + sentido * Math.min(alModulo(L), disponible), patilla: 0 };
+    // Cabe recta: en un pilar o un muro corriente, igual hasta la cara de fuera y con su patilla (como se
+    // hace en obra); en un apoyo largo (un muro en la dirección de la viga), recta lo que necesita
+    if (L <= disponible + 1e-9) return disponible > APOYO_LARGO || piel ? { x: borde + sentido * Math.min(alModulo(L), disponible), patilla: 0 } : { x: borde + sentido * disponible, patilla: minima };
     const patilla = alModulo(Math.max(ANCLAJE_CON_PATILLA * L - disponible, (PATILLA_MINIMA * diametro) / 1000));
-    const cabe = ((v.geometria?.h ?? Infinity) - 2 * datos.recubrimiento) / 1000;
     if (patilla > cabe + 1e-9) avisos.push(`El anclaje de las barras Ø${diametro} de ${v.clave} no cabe en ${apoyo.objeto}: pide una patilla de ${Math.round(patilla * 100)} cm.`);
     return { x: borde + sentido * disponible, patilla };
   };
@@ -202,7 +211,7 @@ export function despiecePortico(p: Portico, armados: Readonly<Record<string, Par
   for (const x of vs) {
     for (const [cara, b, n] of [["inferior", x.a.inferior, x.a.inferior?.n], ["piel", x.a.piel, 2 * (x.a.piel?.n ?? 0)]] as const) {
       if (!b || !n) continue;
-      const [i, f] = [anclar(x, b.diametro, cara === "piel" ? "superior" : "inferior", 0), anclar(x, b.diametro, cara === "piel" ? "superior" : "inferior", 1)];
+      const [i, f] = ([0, 1] as const).map((lado) => anclar(x, b.diametro, cara === "piel" ? "superior" : "inferior", lado, cara === "piel")) as [{ x: number; patilla: number }, { x: number; patilla: number }];
       sueltas.push({ cara, papel: cara === "piel" ? "piel" : "vano", n, diametro: b.diametro, x: [i.x, f.x], patillas: [i.patilla, f.patilla], origen: [{ clave: x.v.clave, ruta: cara }] });
     }
   }
