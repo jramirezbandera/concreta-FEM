@@ -145,7 +145,9 @@ export function num(x: number, cifras = 3): string {
   return t.replace(".", ",");
 }
 
-export const rango = (r: readonly [number, number], u = "") => `fuera de [${num(r[0])}; ${num(r[1])}]${u ? ` ${u}` : ""}`;
+/** Un límite como se lee en un informe: «1 000 000», no «1,00e+6». */
+const limite = (x: number): string => (Math.abs(x) >= 1e4 ? String(Math.round(x)).replace(/\B(?=(\d{3})+$)/g, "\u00a0") : num(x));
+export const rango = (r: readonly [number, number], u = "") => `fuera de ${limite(r[0])} a ${limite(r[1])}${u ? ` ${u}` : ""}`;
 const fuera = (x: number, r: readonly [number, number]) => !(x >= r[0] && x <= r[1]);
 /**
  * Cuánto se separa un cociente axil/bajada de 1, en escala logarítmica; uno negativo (el tramo va a
@@ -401,13 +403,13 @@ function claveCarga(c: CargaFisica): string {
 }
 
 function cargas(f: ModeloFisico): Registro[] {
-  const sinPP = new Registro("sensatez/sin-peso-propio", "Caso de peso propio", "no hay ningún caso con `pesoPropio`");
+  const sinPP = new Registro("sensatez/sin-peso-propio", "Caso de peso propio", "no hay ningún caso con el peso propio");
   // Sólo si algo pesaría: un modelo con todos los materiales de peso 0 y paños sin pp no lo necesita
   const pesan = f.materiales.some((m) => gammaMaterial(m) > 0) || (f.panos ?? []).some((x) => (ppDePano(f, x) ?? 0) > 0) || (f.losas ?? []).some((l) => (l.pp ?? 0) > 0);
   const conPiezas = [f.pilares, f.vigas, f.losas, f.muros, f.panos].some((x) => x?.length);
   if (conPiezas && pesan) {
     sinPP.aplica();
-    if (!f.casos.some((c) => c.pesoPropio)) sinPP.aviso("Ningún caso lleva `pesoPropio`: las piezas no pesan en el cálculo.", f.casos.map((c) => c.id));
+    if (!f.casos.some((c) => c.pesoPropio)) sinPP.aviso("Ningún caso lleva el peso propio: las piezas no pesan en el cálculo.", f.casos.map((c) => c.id));
   }
 
   // El caso del peso propio es del programa: lo que mete el usuario, aparte (en cargas muertas), para

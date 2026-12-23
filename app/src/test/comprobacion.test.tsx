@@ -78,6 +78,9 @@ function Paneles({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** El proyecto abierto: el mismo entre montajes; otro objeto es volver a abrirlo. */
+const abierto = { fuente: { tipo: "texto", nombre: "obra.json" } };
+
 interface Registro {
   /** §8.14: que el programa proponga solo lo que falta (en las pruebas de lo demás, no). */
   automatico: boolean;
@@ -120,7 +123,7 @@ function Montada({ reg }: { reg: Registro }) {
       return r;
     },
   };
-  const proyecto = { fase: "listo", estado, cliente, fuente: { tipo: "texto", nombre: "obra.json" }, desactualizado: false, errores: [], motivoGuardados: null, tiempos: {}, version: 1, abrirOrigen() {}, abrirTexto() {}, recalcular() {}, edicion } as unknown as ProyectoAbierto;
+  const proyecto = { fase: "listo", estado, cliente, fuente: abierto.fuente, desactualizado: false, errores: [], motivoGuardados: null, tiempos: {}, version: 1, abrirOrigen() {}, abrirTexto() {}, recalcular() {}, edicion } as unknown as ProyectoAbierto;
   return (
     <ContextoVisor.Provider
       value={{
@@ -227,6 +230,11 @@ describe("CO6 · DOM: Comprobación", () => {
     await new Promise((r) => setTimeout(r, 300));
     expect(otra.pedidos.some((p) => p.tipo === "armar")).toBe(false);
     expect(otra.ediciones.length).toBe(0);
+    // Sin sitio donde guardarse (un ejemplo), abrirlo otra vez lo deja como estaba, así que se vuelve a proponer
+    otra.desmontar();
+    abierto.fuente = { ...abierto.fuente };
+    const reabierto = montar(true);
+    await waitFor(() => expect(reabierto.ediciones.length).toBe(1), { timeout: 180_000 });
   }, 240_000);
 
   it("sin armado nada cumple; «Todo» propone y escribe el armado, y la tabla es la del worker con él", async () => {

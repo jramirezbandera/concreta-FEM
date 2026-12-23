@@ -65,6 +65,9 @@ function Paneles({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** El proyecto abierto: el mismo entre montajes; otro objeto es volver a abrirlo. */
+const abierto = { fuente: { tipo: "texto", nombre: "obra.json" } };
+
 interface Registro {
   /** §8.14: que el programa proponga solo lo que falta (en las pruebas de lo demás, no). */
   automatico: boolean;
@@ -107,7 +110,7 @@ function Montada({ reg }: { reg: Registro }) {
       return r;
     },
   };
-  const proyecto = { fase: "listo", estado, cliente, fuente: { tipo: "texto", nombre: "obra.json" }, desactualizado: false, errores: [], motivoGuardados: null, tiempos: {}, version: 1, abrirOrigen() {}, abrirTexto() {}, recalcular() {}, edicion } as unknown as ProyectoAbierto;
+  const proyecto = { fase: "listo", estado, cliente, fuente: abierto.fuente, desactualizado: false, errores: [], motivoGuardados: null, tiempos: {}, version: 1, abrirOrigen() {}, abrirTexto() {}, recalcular() {}, edicion } as unknown as ProyectoAbierto;
   return (
     <ContextoVisor.Provider
       value={{

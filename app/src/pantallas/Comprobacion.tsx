@@ -1044,7 +1044,22 @@ function leerPropuesto(): string[] {
     return [];
   }
 }
-function marcarPropuesto(...marcas: string[]): void {
+/**
+ * Un proyecto sin sitio donde guardarse (un ejemplo) se abre siempre como estaba, sin lo propuesto: ahí
+ * se recuerda sólo mientras está abierto (con lo del navegador, al reabrirlo salía todo «sin armado»).
+ */
+const PROPUESTO_ABIERTO = new WeakMap<object, Set<string>>();
+type FuenteProyecto = { tipo: string } | null;
+function yaPropuesto(fuente: FuenteProyecto, m: string): boolean {
+  return fuente?.tipo === "texto" ? !!PROPUESTO_ABIERTO.get(fuente)?.has(m) : PROPUESTO_SOLO.has(m);
+}
+function marcarPropuesto(fuente: FuenteProyecto, ...marcas: string[]): void {
+  if (fuente?.tipo === "texto") {
+    const s = PROPUESTO_ABIERTO.get(fuente) ?? new Set<string>();
+    for (const m of marcas) s.add(m);
+    PROPUESTO_ABIERTO.set(fuente, s);
+    return;
+  }
   for (const m of marcas) PROPUESTO_SOLO.add(m);
   try {
     localStorage.setItem(CLAVE_PROPUESTO, JSON.stringify([...PROPUESTO_SOLO].slice(-600)));
@@ -1452,10 +1467,10 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
   useEffect(() => {
     if (!automatico || !activo || !ed || !proyecto.cliente || !d || ocupado) return;
     const marca = (t: TipoComprobacion) => `${huella}/${t}`;
-    if (PROPUESTO_SOLO.has(marca(tipo))) return;
-    marcarPropuesto(marca(tipo));
+    if (yaPropuesto(proyecto.fuente, marca(tipo))) return;
+    marcarPropuesto(proyecto.fuente, marca(tipo));
     if (!faltan) return;
-    marcarPropuesto(...TODOS_LOS_TIPOS.map(marca));
+    marcarPropuesto(proyecto.fuente, ...TODOS_LOS_TIPOS.map(marca));
     void propon.current(tiposObra, { soloSinArmado: true }, PROPUESTA_SOLA, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- al llegar la tabla de un tipo
   }, [automatico, activo, d, tipo, huella, faltan, ocupado]);
@@ -1466,6 +1481,11 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
   const cimentacion = tipo === "zapatas";
   // La cimentación se mira en su planta: el plano se quedaba en N1 con las piezas en Cim
   const plantasPartes = cimentacion ? [...new Set((d?.partes ?? []).flatMap((p) => (p.planta ? [p.planta] : [])))] : [];
+  // Al pasar a las zapatas, la planta de la cimentación (B-14)
+  useEffect(() => {
+    if (cimentacion && plantasPartes.length && planta && !plantasPartes.includes(planta)) setPlanta(plantasPartes[plantasPartes.length - 1]!);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- al entrar en el tipo, cuando llegan sus partes; después manda quien mira
+  }, [cimentacion, plantasPartes.join("|")]);
   const irACimentacion = plantasPartes.length && planta && !plantasPartes.includes(planta) ? plantasPartes[plantasPartes.length - 1]! : null;
   const nombreTipo = TIPOS.find((t) => t.id === tipo)!.nombre.toLowerCase();
   const tareaArmar = tareas.find((t) => t.pedido.tipo === "armar");
@@ -1796,9 +1816,9 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
   ) : !modo ? (
     <Vacio titulo="Nada elegido">Elija un pilar, una viga o una losa en la planta o en el 3D: aquí se dibuja a escala y se cambia su armado.</Vacio>
   ) : !elegida ? (
-    <p className="nota">
-      Elija {uno === "losa" || uno === "zapata" ? `una ${uno}` : `un ${uno === "unión" ? "pilar" : uno}`} en la planta o en la tabla: aquí se dibuja a escala{tipo === "vigas" ? ", con el despiece de su pórtico (la alineación entera de la que forma parte)," : ""} y se cambia su armado.
-    </p>
+    <Vacio titulo={`Elija ${uno === "losa" || uno === "zapata" ? `una ${uno}` : `un ${uno === "unión" ? "pilar" : uno}`} en la planta o en la tabla`}>
+      Aquí se dibuja a escala{tipo === "vigas" ? ", con el despiece de su pórtico (la alineación entera de la que forma parte)," : ""} y se cambia su armado.
+    </Vacio>
   ) : !ficha ? (
     <p className="nota">{f.diagnosticos ? f.diagnosticos.map((x) => textoApp(x.mensaje)).join(" ") : "Comprobando…"}</p>
   ) : (

@@ -115,7 +115,7 @@ export function sensatezResultados(q: Consultas, res: Resumen, opciones?: Opcion
   const trib = new Registro(
     "sensatez/tributaria",
     "Axil de los pilares frente a la bajada por áreas tributarias",
-    `axil/bajada fuera de [${num(U.tributaria[0])}; ${num(U.tributaria[1])}], con la suma de los casos gravitatorios (salvo los tramos embebidos en un muro y las bajadas menores que el ${num(U.tributariaMinima * 100)} % de la mediana de su planta)`,
+    `axil/bajada fuera de ${num(U.tributaria[0])} a ${num(U.tributaria[1])}, con la suma de los casos gravitatorios (salvo los tramos embebidos en un muro y las bajadas menores que el ${num(U.tributariaMinima * 100)} % de la mediana de su planta)`,
   );
   const comparados: TramoComparado[] = [];
   if (grav.length && f.pilares?.length) {

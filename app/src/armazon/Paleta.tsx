@@ -3,7 +3,7 @@
  * teclado. Se escribe parte del nombre (sin tildes ni mayúsculas) y se elige con las flechas e Intro.
  * Los objetos del proyecto salen al escribir: elegir uno lo elige en el dibujo.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 
 export interface Orden {
@@ -92,11 +92,17 @@ export function Paleta({ ordenes, objetos, onCerrar }: { ordenes: Orden[]; objet
         {vistas.length ? (
           <ul id="paleta-lista" ref={listaRef} role="listbox" aria-label="Órdenes">
             {vistas.map((o, k) => (
-              <li key={o.id} id={`paleta-${k}`} data-i={k} role="option" aria-selected={k === sel} onMouseEnter={() => setI(k)} onMouseDown={(e) => e.preventDefault()} onClick={() => hacer(o)}>
-                <span className="grupo">{o.grupo}</span>
+              <Fragment key={o.id}>
+              {o.grupo !== vistas[k - 1]?.grupo && (
+                <li role="presentation" className="paleta-grupo">
+                  {o.grupo}
+                </li>
+              )}
+              <li id={`paleta-${k}`} data-i={k} role="option" aria-selected={k === sel} onMouseEnter={() => setI(k)} onMouseDown={(e) => e.preventDefault()} onClick={() => hacer(o)}>
                 <span className="nombre truncate">{o.nombre}</span>
                 {o.atajo && <span className="atajo">{o.atajo}</span>}
               </li>
+              </Fragment>
             ))}
           </ul>
         ) : (
