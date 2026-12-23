@@ -74,10 +74,10 @@ describe("las losas inclinadas en el dibujo (LI4)", () => {
       }
     expect(volumen(A.caras)).toBeCloseTo(volumen(sin.find((x) => x.id === "A")!.caras) / cos, 8);
     expect(volumen(A.caras)).toBeCloseTo(((L + e) * (2 * L + 2 * e) * 0.25) / cos, 8);
-    // el pilar de la cumbrera (P2, en x = 6) sube 1,80 m (plano bajo la cumbrera); el del alero, con la
-    // cara de arriba bajo el faldón (§15: su esquina alta, a x = 0,15)
+    // el pilar de la cumbrera (P2, en x = 6) y el del alero (su esquina alta, a x = 0,15), hasta la cara de
+    // abajo de los faldones
     const cab = (id: string) => zs(con.find((x) => x.id === id)!.caras)[1]!;
-    expect(cab("P2")).toBeCloseTo(cota + p * L - 0.25, 9);
+    expect(cab("P2")).toBeCloseTo(cota + p * L - 0.25 / cos, 9);
     expect(cab("P1")).toBeCloseTo(cota + p * 0.15 - 0.25 / cos, 9);
     expect(zs(con.find((x) => x.id === "P2")!.caras)[0]).toBeCloseTo(0, 9);
     // sin plano, lo de antes
@@ -88,19 +88,21 @@ describe("las losas inclinadas en el dibujo (LI4)", () => {
     const g = cubierta({ p, vigas: true, muro: true });
     const ps = piezasSolido(g).piezas;
     const de = (id: string) => ps.find((x) => x.id === id)!;
-    // la viga de cumbrera (VY1, x = 6), arriba con los dos faldones (sus caras, a 15 cm del eje, 4,5 cm
-    // por debajo de la cumbrera); la del alero, en la cota
-    expect(zs(de("VY1").caras)[1]).toBeCloseTo(cota + p * (L - 0.15), 6);
+    // la viga de cumbrera (VY1, x = 6), a dos aguas con los faldones, hasta la cumbrera; la del alero, en la cota
+    expect(zs(de("VY1").caras)[1]).toBeCloseTo(cota + p * L, 6);
     expect(zs(de("VY0").caras)[1]).toBeCloseTo(cota + p * 0.15, 6);
     // una viga según la pendiente (VX0) va del alero a la cumbrera y vuelve
     const [lo, hi] = zs(de("VX0").caras);
     expect(hi).toBeCloseTo(cota + p * L, 6);
     expect(lo).toBeLessThan(cota - 0.4);
     expect(lo).toBeGreaterThan(cota - 0.6);
-    // el muro: su cabeza sigue a la losa
+    // el muro: su cabeza sigue a la losa hasta la cara de la viga de cumbrera, y bajo ella llega a su cara de abajo
     const M = zs(de("M").caras);
     expect(M[0]).toBeCloseTo(0, 9);
-    expect(M[1]).toBeGreaterThan(cota + p * L - 0.3);
+    expect(M[1]).toBeCloseTo(cota + p * (L - 0.15) - 0.25 / cos, 9);
+    const enViga = de("M").caras.flatMap((c) => c.p).filter((q) => Math.abs(q[0] - L) < 0.1 && q[2] > cota);
+    expect(enViga.length).toBeGreaterThan(0);
+    for (const q of enViga) expect(q[2]).toBeCloseTo(cota + p * L - 0.5, 9);
   });
 
   it("el alámbrico: el contorno de la losa en su plano y los pilares hasta él", () => {

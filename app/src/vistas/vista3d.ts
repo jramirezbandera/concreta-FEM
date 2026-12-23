@@ -315,6 +315,16 @@ MAT.aristas.onBeforeCompile = (sh) => {
   sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n\tgl_Position = projectionMatrix * vec4( mvPosition.xy, mvPosition.z * ( 1.0 - 2e-4 ), 1.0 );");
 };
 MAT.aristas.customProgramCacheKey = () => "aristas-hacia-la-camara";
+/**
+ * Lo elegido, la mitad que las aristas hacia la cámara: donde comparte cara con otra pieza (dos vigas
+ * que se cruzan), gana él y no salen las dos a rayas. Se conoce por su color, el de la selección.
+ */
+const SELECCION_SOLIDO = { value: new Vector3(-1, -1, -1) };
+MAT.solido.onBeforeCompile = (sh) => {
+  sh.uniforms.uSeleccion = SELECCION_SOLIDO;
+  sh.vertexShader = `uniform vec3 uSeleccion;\n${sh.vertexShader}`.replace("#include <project_vertex>", "#include <project_vertex>\n\tif ( distance( color, uSeleccion ) < 0.003 ) gl_Position = projectionMatrix * vec4( mvPosition.xy, mvPosition.z * ( 1.0 - 1e-4 ), 1.0 );");
+};
+MAT.solido.customProgramCacheKey = () => "solido-seleccion-delante";
 // La caja de sección recorta todo el 3D (menos su propio dibujo)
 for (const [k, m] of Object.entries(MAT) as [string, Material][]) {
   if (k !== "caja") m.clippingPlanes = PLANOS;
@@ -1356,6 +1366,7 @@ export class Vista3D extends Vista {
       const C = (this.malla.geometry.getAttribute("color") as BufferAttribute).array as Uint8Array;
       const bytes = (c: [number, number, number]) => [Math.round(c[0] * 255), Math.round(c[1] * 255), Math.round(c[2] * 255)];
       const [baseB, baseTB, plB, plTB, acB] = [base.map(bytes), baseT.map(bytes), porPlanta.map(bytes), porPlantaT.map(bytes), bytes(acento)];
+      SELECCION_SOLIDO.value.set(acB[0]! / 255, acB[1]! / 255, acB[2]! / 255);
       const [casB, casTB] = [bytes(rgb(c.caseton)), bytes(tenue(rgb(c.caseton)))];
       const planta = this.color === "planta";
       // VC3: con las clases de la comprobación, cada triángulo de una parte del color de su clase y lo demás, tenue

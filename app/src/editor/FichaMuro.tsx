@@ -1,10 +1,12 @@
 /**
  * Los muros en Propiedades (fase MU1, `docs/fem3d/muros.md` §4.1).
  *
- * - **El alzado desarrollado** (`AlzadoMuroPanel`, el croquis del grupo «Alzado» del formulario): los
- *   tramos uno detrás de otro, a escala, con las plantas que atraviesa y su cota sobre la base, los
- *   huecos con sus medidas y la ley de cada empuje. Un clic en un hueco lo elige; arrastrarlo lo
- *   mueve y sus esquinas lo estiran, a 5 cm (lo que suelta es un paso de deshacer). «Añadir hueco».
+ * - **Los tramos y sus huecos** (`AlzadoMuroPanel`, el croquis del grupo «Tramos y huecos»): la planta
+ *   del muro, con sus tramos numerados (un clic elige uno), y debajo el alzado de ése, con las plantas
+ *   que atraviesa y sus huecos con sus medidas. Tramo a tramo y no desarrollado entero: un sótano de
+ *   52 × 3 m quedaba en una tira de 11 px. Un clic en un hueco lo elige; arrastrarlo lo mueve y sus
+ *   esquinas lo estiran, a 5 cm (lo que suelta es un paso de deshacer). «Añadir hueco».
+ * - **Los empujes, en sección** (`SeccionEmpuje`): el muro cortado, el terreno a su lado y la ley.
  * - **El empuje desde el terreno** (`EmpujesMuro`, MU-c): K₀ (por defecto, el muro de sótano) o Ka de
  *   Coulomb, con el peso de las tierras de la obra, la sobrecarga y el nivel freático. Escribe las
  *   cargas `empuje` del caso que se elija (o de uno nuevo «Empuje del terreno»), en un paso.
@@ -32,11 +34,12 @@ const aPaso = (v: number) => Math.round(v / PASO) * PASO;
 // ─── El alzado desarrollado ─────────────────────────────────────────────────────────────────────
 
 const W = 262;
-const M = 16;
-/** Ancho a la izquierda para la ley del empuje y a la derecha para los nombres de las plantas, px. */
-const IZQ = 34;
-const DER = 44;
+const M = 14;
+/** Ancho a la derecha para los nombres de las plantas, px. */
+const DER = 46;
 const ALTO_MAX = 190;
+/** El alto mínimo con el que se dibuja un muro, px: un tramo largo y bajo se estira en vertical (y se dice). */
+const ALTO_MIN = 46;
 
 /** Lo que se arrastra: el hueco i, entero o por una esquina. */
 interface Arrastre {
@@ -48,6 +51,62 @@ interface Arrastre {
   movido: boolean;
 }
 
+/** La planta del muro: sus tramos numerados en el orden en que se dibujaron; un clic elige uno. */
+function PlantaMuro({ a, tramo, elegir }: { a: AlzadoMuro; tramo: number; elegir: (i: number) => void }) {
+  const [svg, letra] = useLetra(W);
+  const ps = a.muro.puntos;
+  const caja = [Math.min(...ps.map((p) => p[0])), Math.min(...ps.map((p) => p[1])), Math.max(...ps.map((p) => p[0])), Math.max(...ps.map((p) => p[1]))] as const;
+  const m = 20;
+  const k = Math.min((W - 2 * m) / Math.max(caja[2] - caja[0], 1e-9), 84 / Math.max(caja[3] - caja[1], 1e-9));
+  const H = (caja[3] - caja[1]) * k + 2 * m;
+  const x0 = (W - (caja[2] - caja[0]) * k) / 2;
+  const P = (p: readonly number[]): [number, number] => [x0 + (p[0]! - caja[0]) * k, m + (caja[3] - p[1]!) * k];
+  // El lado de las tierras, si todos los empujes van por el mismo
+  const lados = [...new Set(a.empujes.map((e) => e.lado))];
+  return (
+    <svg ref={svg} style={letra} viewBox={`0 0 ${W} ${H.toFixed(1)}`} width={W} height={H} role="group" aria-label={`Planta del muro: ${a.tramos.length} tramos`}>
+      {a.tramos.map((t) => {
+        const [A, B] = [P(t.a), P(t.b)];
+        const L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1;
+        const u = [(B[0] - A[0]) / L, (B[1] - A[1]) / L] as const;
+        // La derecha del muro, mirando de su primer punto al último (en pantalla, con la y hacia abajo)
+        const d = [-u[1], u[0]] as const;
+        const s = lados.length === 1 && lados[0] === "izquierdo" ? -1 : 1;
+        const n = Math.max(2, Math.round(L / 9));
+        const c = [(A[0] + B[0]) / 2 - s * d[0] * 11, (A[1] + B[1]) / 2 - s * d[1] * 11] as const;
+        const linea = `M${A.map((v) => v.toFixed(1)).join(" ")}L${B.map((v) => v.toFixed(1)).join(" ")}`;
+        return (
+          <g key={t.i} className="cq-tramo" data-tramo={t.i} data-activo={t.i === tramo || undefined} role="button" tabIndex={0} aria-pressed={t.i === tramo} aria-label={`Tramo ${t.i + 1}, ${coma(t.s1 - t.s0)} m`} onClick={() => elegir(t.i)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), elegir(t.i))}>
+            <title>{`Tramo ${t.i + 1}: ${coma(t.s1 - t.s0)} m`}</title>
+            {lados.length === 1 && (
+              <path
+                className="cq-tierras"
+                d={Array.from({ length: n }, (_, i) => {
+                  const q = ((i + 0.5) / n) * L;
+                  const o = [A[0] + u[0] * q + s * d[0] * 3.5, A[1] + u[1] * q + s * d[1] * 3.5] as const;
+                  return `M${o[0].toFixed(1)} ${o[1].toFixed(1)}l${(s * d[0] * 5 - u[0] * 3).toFixed(1)} ${(s * d[1] * 5 - u[1] * 3).toFixed(1)}`;
+                }).join("")}
+              />
+            )}
+            <path className="cq-tramo-eje" d={linea} />
+            {/* Dónde tiene huecos */}
+            {a.huecos
+              .filter((h) => h.tramo === t.i)
+              .map((h) => {
+                const [q0, q1] = [((h.desde - t.s0) / (t.s1 - t.s0)) * L, ((h.hasta - t.s0) / (t.s1 - t.s0)) * L];
+                return <path key={h.id} className="cq-tramo-hueco" d={`M${(A[0] + u[0] * q0).toFixed(1)} ${(A[1] + u[1] * q0).toFixed(1)}L${(A[0] + u[0] * q1).toFixed(1)} ${(A[1] + u[1] * q1).toFixed(1)}`} />;
+              })}
+            <path className="cq-tramo-clic" d={linea} />
+            <text x={c[0]} y={c[1] + 4} textAnchor="middle">
+              {t.i + 1}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
 export function AlzadoMuroPanel({ id }: { id: string }) {
   const { proyecto, setElegidos } = useVisor();
   const ed = proyecto.edicion;
@@ -55,6 +114,7 @@ export function AlzadoMuroPanel({ id }: { id: string }) {
   const [arr, setArr] = useState<Arrastre | null>(null);
   const [vista, setVista] = useState<HuecoMuro | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [elegido, setElegido] = useState<{ muro: string; i: number } | null>(null);
   const ref = useRef<Arrastre | null>(null);
   if (!ed) return null;
   const m = ed.proyecto.modelo;
@@ -62,12 +122,17 @@ export function AlzadoMuroPanel({ id }: { id: string }) {
   if (!a || !a.largo) return null;
   if (a.alto === null || a.alto <= 0) return <div className="croquis croquis-vacio">Sin el alzado: falta la cota de alguna de sus plantas.</div>;
   const alto = a.alto;
-  const conEmpuje = a.empujes.length > 0;
-  const k = Math.min((W - 2 * M - DER - (conEmpuje ? IZQ : 0)) / a.largo, (ALTO_MAX - 2 * M) / alto);
-  const H = alto * k + 2 * M + 14;
-  const x0 = M + (conEmpuje ? IZQ : 0);
-  const X = (s: number) => x0 + s * k;
-  const Y = (z: number) => M + (alto - z) * k;
+  // El tramo que se ve: el elegido en la planta o, si no, el primero con huecos
+  const pedido = elegido?.muro === id ? a.tramos[elegido.i] : undefined;
+  const tramo = pedido ?? a.tramos.find((t) => a.huecos.some((h) => h.tramo === t.i)) ?? a.tramos[0]!;
+  const largo = tramo.s1 - tramo.s0;
+  // A escala, salvo que el muro quede tan bajo que no se vea: entonces se estira en vertical
+  const k = Math.min((W - 2 * M - DER) / largo, (ALTO_MAX - 2 * M) / alto);
+  const kz = Math.max(k, ALTO_MIN / alto);
+  const H = alto * kz + 2 * M + 16;
+  const x0 = M + ((W - 2 * M - DER) - largo * k) / 2;
+  const X = (s: number) => x0 + (s - tramo.s0) * k;
+  const Y = (z: number) => M + (alto - z) * kz;
   const hacer = (r: ResultadoMuro) => {
     if (!r.ok) return setError(r.mensaje);
     const x = ed.editar(r.operacion, r.etiqueta);
@@ -76,9 +141,9 @@ export function AlzadoMuroPanel({ id }: { id: string }) {
   };
 
   // El arrastre, en m: la escala del svg (encogido por el panel) sale de su caja
-  const escala = () => {
+  const encoge = () => {
     const b = svg.current?.getBoundingClientRect();
-    return b && b.width > 0 ? W / b.width / k : 1 / k;
+    return b && b.width > 0 ? W / b.width : 1;
   };
   const empezar = (e: EventoPuntero, i: number, que: Arrastre["que"]) => {
     e.stopPropagation();
@@ -91,8 +156,8 @@ export function AlzadoMuroPanel({ id }: { id: string }) {
   const mover = (e: EventoPuntero) => {
     const x = ref.current;
     if (!x) return;
-    const f = escala();
-    const [ds, dz] = [(e.clientX - x.x0) * f, -(e.clientY - x.y0) * f];
+    const f = encoge();
+    const [ds, dz] = [((e.clientX - x.x0) * f) / k, (-(e.clientY - x.y0) * f) / kz];
     if (!x.movido && Math.hypot(e.clientX - x.x0, e.clientY - x.y0) < 3) return;
     x.movido = true;
     const h = { ...x.h };
@@ -122,75 +187,53 @@ export function AlzadoMuroPanel({ id }: { id: string }) {
     if (h) hacer(cambiarHueco(m, a.huecos[x.i]!.id, h));
   };
   const anadir = () => {
-    // Una ventana de 1 × 1,2 m en el primer sitio libre de los tramos, a 1 m del suelo de la planta
+    // Una ventana de 1 × 1,2 m en el primer sitio libre del tramo que se ve, a 1 m del suelo de la planta
     const zs = a.plantas.slice(0, -1).map((p) => p.z);
-    for (const t of a.tramos)
-      for (const z of zs)
-        for (let s = t.s0 + 0.5; s + 1 <= t.s1 - 0.5 + 1e-9; s += 0.5) {
-          const h = { desde: s, hasta: s + 1, z0: z + 1, z1: z + 2.2 };
-          if (!problemaHueco(a, h)) {
-            const r = crearHueco(m, id, h);
-            hacer(r);
-            if (r.ok) setElegidos(r.elegidos);
-            return;
-          }
+    for (const z of zs)
+      for (let s = tramo.s0 + 0.5; s + 1 <= tramo.s1 - 0.5 + 1e-9; s += 0.5) {
+        const h = { desde: s, hasta: s + 1, z0: z + 1, z1: z + 2.2 };
+        if (!problemaHueco(a, h)) {
+          const r = crearHueco(m, id, h);
+          hacer(r);
+          if (r.ok) setElegidos(r.elegidos);
+          return;
         }
-    setError("No queda sitio para un hueco de 1 × 1,2 m: dibújelo con la herramienta Hueco.");
+      }
+    setError("No queda sitio en este tramo para un hueco de 1 × 1,2 m: elija otro o dibújelo con la herramienta Hueco.");
   };
 
-  // La ley de cada empuje, a la izquierda, a escala de la mayor presión
-  const pmax = Math.max(1e-9, ...a.empujes.flatMap((e) => [Math.abs(e.p0), Math.abs(e.p1)]));
-  const kp = (IZQ - 6) / pmax;
+  const varios = a.tramos.length > 1;
+  const huecos = a.huecos.filter((h) => h.tramo === tramo.i || (h.tramo < 0 && h.hasta > tramo.s0 && h.desde < tramo.s1));
+  const sueltos = a.huecos.length - huecos.length;
+  const nombre = varios ? `Tramo ${tramo.i + 1}` : "Alzado";
   return (
     <>
-      <figure className="croquis">
-        <svg ref={svg} style={letra} viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`Alzado del muro ${id}: ${coma(a.largo)} m de largo y ${coma(alto)} m de alto`} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar}>
+      <figure className="croquis croquis-muro">
+        {varios && <PlantaMuro a={a} tramo={tramo.i} elegir={(i) => setElegido({ muro: id, i })} />}
+        <svg ref={svg} style={letra} viewBox={`0 0 ${W} ${H.toFixed(1)}`} width={W} height={H} role="img" aria-label={`${nombre} del muro ${id}: ${coma(largo)} m de largo y ${coma(alto)} m de alto`} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar}>
           {/* El paño, sin los huecos */}
-          <rect x={X(0)} y={Y(alto)} width={a.largo * k} height={alto * k} className="cq-hormigon" />
-          {/* Las plantas: su línea y su nombre con la cota sobre la base */}
-          {a.plantas.map((p, i) => (
+          <rect x={X(tramo.s0)} y={Y(alto)} width={largo * k} height={alto * kz} className="cq-hormigon" />
+          {/* Las plantas: su línea, de lado a lado, y su nombre a la derecha */}
+          {a.plantas.map((p) => (
             <g key={p.id} data-planta={p.id}>
-              {i > 0 && i < a.plantas.length - 1 && <line x1={X(0)} x2={X(a.largo)} y1={Y(p.z)} y2={Y(p.z)} className="cq-eje" />}
-              <text x={X(a.largo) + 4} y={Y(p.z) + 4}>
+              <line x1={X(tramo.s0) - 6} x2={X(tramo.s1) + 6} y1={Y(p.z)} y2={Y(p.z)} className="cq-eje" />
+              <text x={X(tramo.s1) + 9} y={Y(p.z) + 4}>
                 {p.id}
               </text>
-              {/* En un muro largo la planta mide pocos píxeles: la cota se montaría en el nombre de la de abajo */}
-              {(i === 0 || (p.z - a.plantas[i - 1]!.z) * k >= 28) && (
-                <text x={X(a.largo) + 4} y={Y(p.z) + 15} className="cq-guia-texto">
-                  {i === 0 ? "base" : `+${coma(p.z)}`}
-                </text>
-              )}
             </g>
           ))}
-          {/* Los tramos: la esquina, discontinua, y el largo de cada uno abajo */}
-          {a.tramos.map((t) => (
-            <g key={t.i}>
-              {t.i > 0 && <line x1={X(t.s0)} x2={X(t.s0)} y1={Y(alto)} y2={Y(0)} className="cq-eje" />}
-              <text x={(X(t.s0) + X(t.s1)) / 2} y={Y(0) + 13} textAnchor="middle">
-                {coma(t.s1 - t.s0)}
-              </text>
-            </g>
-          ))}
-          {/* Los empujes: su ley a la izquierda, con la presión en sus extremos */}
-          {a.empujes.map((e) => {
-            const pts = [
-              [X(0), Y(e.z0)],
-              [X(0) - Math.abs(e.p0) * kp, Y(e.z0)],
-              [X(0) - Math.abs(e.p1) * kp, Y(e.z1)],
-              [X(0), Y(e.z1)],
-            ];
-            return (
-              <g key={e.id} className="cq-empuje" data-empuje={e.id}>
-                <title>{`${e.id} (${e.caso}): ${coma(e.p0, 1)} kN/m² a ${coma(e.z0)} m y ${coma(e.p1, 1)} a ${coma(e.z1)} m, del lado ${e.lado}`}</title>
-                <path d={`M${pts.map((p) => p.map((v) => v.toFixed(1)).join(" ")).join("L")}Z`} />
-                <text x={X(0) - Math.abs(e.p0) * kp} y={Y(e.z0) - 3} textAnchor="start">
-                  {coma(e.p0, 1)}
-                </text>
-              </g>
-            );
-          })}
+          {/* El largo del tramo, acotado debajo */}
+          <g className="cq-cota">
+            <line x1={X(tramo.s0)} x2={X(tramo.s1)} y1={Y(0) + 12} y2={Y(0) + 12} />
+            {[tramo.s0, tramo.s1].map((s) => (
+              <line key={s} x1={X(s) - 2.5} x2={X(s) + 2.5} y1={Y(0) + 14.5} y2={Y(0) + 9.5} />
+            ))}
+            <text x={(X(tramo.s0) + X(tramo.s1)) / 2} y={Y(0) + 16} textAnchor="middle">
+              {coma(largo)}
+            </text>
+          </g>
           {/* Los huecos: se eligen, se arrastran y se estiran por sus esquinas */}
-          {a.huecos.map((h0) => {
+          {huecos.map((h0) => {
             const h = arr && vista && arr.i === h0.i ? vista : h0;
             const [x1, x2, y1, y2] = [X(h.desde), X(h.hasta), Y(h.z1), Y(h.z0)];
             const esquinas: [Arrastre["que"], number, number][] = [
@@ -201,7 +244,7 @@ export function AlzadoMuroPanel({ id }: { id: string }) {
             ];
             return (
               <g key={h0.id} className="cq-hueco-muro" data-hueco={h0.id} data-arrastrando={arr?.i === h0.i || undefined} data-mal={h0.tramo < 0 || undefined}>
-                <title>{`${nombreHueco(h0.id)}: ${coma(h.hasta - h.desde)} × ${coma(h.z1 - h.z0)} m, a ${coma(h.desde)} m del inicio del muro y ${coma(h.z0)} m sobre su base. Arrástrelo para moverlo; sus esquinas, para cambiarlo.`}</title>
+                <title>{`${nombreHueco(h0.id)}: ${coma(h.hasta - h.desde)} × ${coma(h.z1 - h.z0)} m, a ${coma(h.desde - tramo.s0)} m del inicio del tramo y ${coma(h.z0)} m sobre la base.`}</title>
                 <rect x={x1} y={y1} width={Math.max(1, x2 - x1)} height={Math.max(1, y2 - y1)} onPointerDown={(e) => empezar(e, h0.i, "mover")} />
                 {x2 - x1 > 34 && (
                   <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 + 4} textAnchor="middle" className="cq-sin-eventos">
@@ -216,18 +259,82 @@ export function AlzadoMuroPanel({ id }: { id: string }) {
           })}
         </svg>
         <figcaption>
-          {`${coma(a.largo)} m en ${a.tramos.length} tramo${a.tramos.length > 1 ? "s" : ""}, desarrollado desde su primer punto · ${coma(alto)} m de alto`}
-          {a.huecos.length ? ` · ${a.huecos.length} hueco${a.huecos.length > 1 ? "s" : ""} (un clic lo elige; arrastrado, se mueve; sus esquinas, a 5 cm)` : ""}
+          <b>{nombre}</b>
+          {`: ${coma(largo)} m de largo y ${coma(alto)} de alto`}
+          {kz > k * 1.05 ? " (el alto, ampliado). " : ". "}
+          {huecos.length ? "Un clic en un hueco lo elige; arrastrado, se mueve, y por sus esquinas se estira." : sueltos ? `Sin huecos; hay ${sueltos} en otros tramos.` : "Sin huecos."}
+          {varios && ` El muro entero, ${coma(a.largo)} m en ${a.tramos.length} tramos.`}
         </figcaption>
       </figure>
       <div className="flex gap-2 px-3.5 pb-2">
         <button type="button" className="btn" onClick={anadir} title="Una ventana de 1 × 1,2 m en el primer sitio libre; luego se mueve o se cambia">
-          <Plus size={14} aria-hidden="true" /> Añadir hueco
+          <Plus size={14} aria-hidden="true" /> {varios ? `Añadir hueco en el tramo ${tramo.i + 1}` : "Añadir hueco"}
         </button>
       </div>
       {error && <p className="msj fail">{error}</p>}
       <EmpujesMuro a={a} />
     </>
+  );
+}
+
+/**
+ * El muro cortado con el empuje de un caso: las tierras a la izquierda, la ley a escala de su mayor
+ * presión y las plantas a la derecha. El lado del modelo (izquierdo o derecho) lo dicen el pie y la
+ * planta de arriba.
+ */
+function SeccionEmpuje({ a, empujes }: { a: AlzadoMuro; empujes: AlzadoMuro["empujes"] }) {
+  const [svg, letra] = useLetra(W);
+  const alto = a.alto!;
+  const k = Math.min(96 / alto, 34);
+  const m = 16;
+  const H = alto * k + 2 * m;
+  const xm = 158;
+  const t = Math.max(7, Math.min(14, a.muro.espesor * k));
+  const Y = (z: number) => m + (alto - z) * k;
+  const pmax = Math.max(1e-9, ...empujes.flatMap((e) => [Math.abs(e.p0), Math.abs(e.p1)]));
+  const kp = 84 / pmax;
+  const rasante = Math.max(...empujes.map((e) => e.z1));
+  const fondo = Math.min(...empujes.map((e) => e.z0));
+  /** La presión del conjunto a la altura z. */
+  const p = (z: number) => empujes.filter((e) => z >= e.z0 - 1e-9 && z <= e.z1 + 1e-9).reduce((s, e) => Math.max(s, Math.abs(e.p0 + ((e.p1 - e.p0) * (z - e.z0)) / (e.z1 - e.z0 || 1))), 0);
+  const nf = Math.max(2, Math.round(((rasante - fondo) * k) / 13));
+  return (
+    <svg ref={svg} style={letra} viewBox={`0 0 ${W} ${H.toFixed(1)}`} width={W} height={H} role="img" aria-label={`Empuje de ${empujes[0]!.caso} sobre el muro, en sección`}>
+      {/* La rasante de las tierras */}
+      <path className="cq-tierras" d={`M${xm - 112} ${Y(rasante).toFixed(1)}H${xm}${Array.from({ length: 12 }, (_, i) => `M${xm - 6 - i * 9} ${Y(rasante).toFixed(1)}l-5 5`).join("")}`} />
+      {empujes.map((e) => (
+        <g key={e.id} className="cq-empuje" data-empuje={e.id}>
+          <title>{`${e.id}: ${coma(e.p0, 1)} kN/m² a ${coma(e.z0)} m de la base y ${coma(e.p1, 1)} a ${coma(e.z1)} m`}</title>
+          <path d={`M${xm} ${Y(e.z0).toFixed(1)}H${(xm - Math.abs(e.p0) * kp).toFixed(1)}L${(xm - Math.abs(e.p1) * kp).toFixed(1)} ${Y(e.z1).toFixed(1)}H${xm}Z`} />
+          <text x={xm - Math.abs(e.p0) * kp - 5} y={Y(e.z0) + 1} textAnchor="end">
+            {coma(e.p0, 1)}
+          </text>
+          {(e.z1 < rasante - 1e-9 || Math.abs(e.p1) > 1e-9) && (
+            <text x={xm - Math.abs(e.p1) * kp - 5} y={Y(e.z1) + (e.z1 >= rasante - 1e-9 ? -4 : 4)} textAnchor="end">
+              {coma(e.p1, 1)}
+            </text>
+          )}
+        </g>
+      ))}
+      {/* Las flechas, hacia el muro */}
+      <path
+        className="cq-empuje-flechas"
+        d={Array.from({ length: nf }, (_, i) => {
+          const z = fondo + ((i + 0.5) / nf) * (rasante - fondo);
+          const w = p(z) * kp;
+          return w > 9 ? `M${(xm - w).toFixed(1)} ${Y(z).toFixed(1)}H${xm - 2}m-4 -2.5l4 2.5l-4 2.5` : "";
+        }).join("")}
+      />
+      <rect x={xm} y={Y(alto)} width={t} height={alto * k} className="cq-hormigon" />
+      {a.plantas.map((q) => (
+        <g key={q.id}>
+          <line x1={xm + t} x2={xm + t + 18} y1={Y(q.z)} y2={Y(q.z)} className="cq-eje" />
+          <text x={xm + t + 22} y={Y(q.z) + 4}>
+            {q.id}
+          </text>
+        </g>
+      ))}
+    </svg>
   );
 }
 
@@ -283,6 +390,19 @@ function EmpujesMuro({ a }: { a: AlzadoMuro }) {
   return (
     <>
       <h3 className="campo-grupo">Empujes</h3>
+      {a.alto !== null &&
+        [...new Set(a.empujes.map((e) => e.caso))].map((c) => {
+          const es = a.empujes.filter((e) => e.caso === c);
+          return (
+            <figure className="croquis" key={c}>
+              <SeccionEmpuje a={a} empujes={es} />
+              <figcaption>
+                <b>{c}</b>
+                {`: el muro en sección, con la presión en kN/m². Las tierras, en su lado ${[...new Set(es.map((e) => e.lado))].join(" y ")}${a.tramos.length > 1 ? " (el rayado de la planta)" : ""}.`}
+              </figcaption>
+            </figure>
+          );
+        })}
       {a.empujes.length ? (
         <ul className="px-3.5 pb-1 text-[12px] leading-snug">
           {a.empujes.map((e) => (
@@ -418,7 +538,7 @@ export function FichaHuecos({ ids }: { ids: string[] }) {
         <div className="py-1">
           <NumeroCampo key={`a${h.hasta - h.desde}`} etiqueta="Ancho" unidad="m" valor={Number((h.hasta - h.desde).toFixed(9))} onCambio={(v) => v !== undefined && cambiar({ ancho: v })} />
           <NumeroCampo key={`h${h.z1 - h.z0}`} etiqueta="Alto" unidad="m" valor={Number((h.z1 - h.z0).toFixed(9))} onCambio={(v) => v !== undefined && cambiar({ alto: v })} />
-          <NumeroCampo key={`d${h.desde}`} etiqueta="Desde el inicio" unidad="m" valor={h.desde} cero onCambio={(v) => v !== undefined && cambiar({ desde: v })} ayuda="La distancia de su borde izquierdo al primer punto del muro, a lo largo de su eje (en el croquis del muro, desarrollado)." />
+          <NumeroCampo key={`d${h.desde}`} etiqueta="Desde el inicio" unidad="m" valor={h.desde} cero onCambio={(v) => v !== undefined && cambiar({ desde: v })} ayuda="La distancia de su borde izquierdo al primer punto del muro, a lo largo de su eje ." />
           <NumeroCampo key={`z${h.z0}`} etiqueta="Sobre la base" unidad="m" valor={h.z0} cero onCambio={(v) => v !== undefined && cambiar({ z0: v })} ayuda="La altura de su borde inferior sobre la base del muro: 0, una puerta en la planta más baja." />
         </div>
         {suelo && (

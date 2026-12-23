@@ -1558,6 +1558,10 @@
   - **Los cercos de los que cuelga el forjado,** comprobados y propuestos (a petición del usuario; `comprobaciones.md` §8.56): fila `<zona>/suspension`, además de los del cortante y la torsión (CE A19 §6.2.1(9)), con la carga de las fuerzas nodales (`Consultas.suspensionViga`). SU-a…SU-d, confirmadas por el usuario el mismo día.
   - **«Inserción» no movía la viga,** al revés de lo que decía su ayuda: es el eje de cálculo (C1-c). En la app es ahora «Eje de cálculo», aparte de «Posición», y la ficha dibuja la sección con los forjados que le llegan.
   - Pruebas: `peraltada.test.ts` y `suspension.test.ts`.
+- **2026-12-23: los nudos del 3D y la ficha del muro** (de la prueba de uso; `interfaz-v5.md` §6). El cálculo no cambia.
+  - **El sólido:** la viga rectangular de hormigón pasa por el nudo, y el pilar y el muro llegan hasta su cara de abajo; bajo una losa inclinada, su cabeza sigue lo que tiene encima. Antes el pilar iba dentro de la viga (sus caras, a rayas) y asomaba por la cubierta.
+  - **La ficha del muro:** la planta con sus tramos, el alzado del elegido y el empuje en sección, en lugar del muro desarrollado entero.
+  - Pruebas: `solido.test.ts`, `inclinada*.test.ts` y `app/src/test/fichaMuro.test.tsx`.
 - **Siguiente paso:**
   - **decidido el 2026-10-14:** se acepta el coste de F3 (la esquina fina se queda) y se aparca la rigidez de F2-9 hasta volver a tocar el mallador (`fase-f2.md` §4);
   - **hecha el 2026-10-19:** la fase HR (C2-d a todos los pilares, F2-9), con su oráculo externo y la regresión de precisión local (`fase-hr.md`);

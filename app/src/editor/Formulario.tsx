@@ -122,7 +122,7 @@ const GRUPOS: Partial<Record<NombreTabla, readonly (readonly [string, readonly s
     [GENERAL, ["id", "nombre"]],
     ["Plantas y sección", ["desde", "hasta", "espesor", "material"]],
     ["Base", ["base"]],
-    ["Alzado", ["huecos"]],
+    ["Tramos y huecos", ["huecos"]],
     [COORDENADAS, ["puntos"]],
   ],
   casos: [
@@ -210,8 +210,8 @@ const CROQUIS: Partial<Record<NombreTabla, Record<string, ComponentType<PropsCro
   barras: { Uniones: UnionesEsquema },
   apoyos: { "Lo que sujeta": CoartadosFicha },
   apoyosLineales: { "Lo que sujeta": CoartadosFicha },
-  // MU1: el alzado desarrollado del muro, con sus huecos uno a uno y sus empujes
-  muros: { Alzado: ({ id }) => <AlzadoMuroPanel id={id} />, Base: (p) => <BaseVinculo tabla="muros" {...p} /> },
+  // MU1: la planta del muro con sus tramos, el alzado del elegido con sus huecos y los empujes en sección
+  muros: { "Tramos y huecos": ({ id }) => <AlzadoMuroPanel id={id} />, Base: (p) => <BaseVinculo tabla="muros" {...p} /> },
   cargas: { Valor: ValorCarga },
   // V5: la acción de un caso, como tarjetas
   casos: { "Para las combinaciones": ({ fila, escribir, activo }) => <ElegirAccion fila={fila} escribir={escribir} activo={activo} /> },

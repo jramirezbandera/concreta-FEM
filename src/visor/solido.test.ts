@@ -21,7 +21,7 @@ import { edificioGeometria, FAMILIAS } from "../pruebas/geometrias.ts";
 import { edificioObjetivoMuros, reticulaConNucleo } from "../../validacion/c3/modelos.ts";
 import { edificioReticular, edificioUnidireccional } from "../../validacion/c4/modelos.ts";
 import { alambrico } from "./alambrico.ts";
-import { aristasDe, formaSeccion, huellaPilarSolido, huellasInglete, huellasVigas, huellasVigasDe, LADO_SIN_FORMA, piezasSolido, recortarBanda, solido, tramosDe, volumen, type CompiladoSolido, type PiezaSolida } from "./solido.ts";
+import { aristasDe, fueraDeNudos, formaSeccion, huellaPilarSolido, huellasInglete, huellasVigas, huellasVigasDe, LADO_SIN_FORMA, piezasSolido, recortarBanda, solido, tramosDe, volumen, type CompiladoSolido, type PiezaSolida, type Vec3 } from "./solido.ts";
 import { edificioPuntoFijo } from "../pruebas/puntoFijo.ts";
 
 const RAIZ = join(import.meta.dirname, "..", "..");
@@ -156,8 +156,8 @@ function recortarConvexo(P: readonly Vec2[], C: readonly Vec2[]): Vec2[] {
   return r;
 }
 
-/** Área de la región dentro de la unión de unos polígonos convexos, por inclusión–exclusión (en un nudo de tres o más vigas sus huellas se solapan). */
-function areaUnionEnRegion(region: Region, polis: readonly Vec2[][]): number {
+/** Área de la región dentro de la unión de unos polígonos convexos (y de `base`, si se da), por inclusión–exclusión (en un nudo de tres o más vigas sus huellas se solapan). */
+function areaUnionEnRegion(region: Region, polis: readonly Vec2[][], base?: readonly Vec2[]): number {
   const caja = (p: readonly Vec2[]) => [Math.min(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[0])), Math.max(...p.map((q) => q[1]))];
   const cajas = polis.map(caja);
   let total = 0;
@@ -172,7 +172,9 @@ function areaUnionEnRegion(region: Region, polis: readonly Vec2[][]): number {
       rec(i + 1, x, -signo);
     }
   };
-  polis.forEach((p, i) => {
+  polis.forEach((p0, i) => {
+    const p = base ? recortarConvexo(base, p0) : p0;
+    if (p.length < 3 || Math.abs(areaConSigno(p)) <= 1e-14) return;
     total += momentosInterseccion(region, p).A;
     rec(i + 1, p, -1);
   });
@@ -200,6 +202,23 @@ function quitadoPorVigas(f: ModeloFisico, l: { planta: string; contorno: readonl
   return q;
 }
 
+/**
+ * Lo que la losa y las vigas rectangulares de hormigón de su cabeza quitan a un pilar o a un muro (por
+ * su huella): en cada punto, lo que más baje de las dos. Como max(e, h) = e + h − min(e, h), por capas.
+ * Con `menos`, sólo lo que baja de ahí (lo que se solapa con un hueco que acaba a esa distancia de la cabeza).
+ */
+function quitadoCabeza(f: ModeloFisico, planta: string, tapas0: readonly { region: Region; e: number }[], huella: readonly Vec2[], menos = 0): number {
+  const tapas = tapas0.map((x) => ({ ...x, e: x.e - menos })).filter((x) => x.e > 0);
+  const hv = huellasVigasDe(f);
+  const vs = (f.vigas ?? []).filter((v) => v.planta === planta && hormigonRect(f, v.seccion)).flatMap((v) => hv.get(v.id)!.map((poli) => ({ h: formaSeccion(f.secciones.find((x) => x.id === v.seccion)!)!.h - menos, poli }))).filter((v) => v.h > 0);
+  const capas = (region: Region, tope: number) => {
+    const hs = [...new Set(vs.map((v) => Math.min(v.h, tope)))].sort((a, b) => a - b);
+    return hs.reduce((s, h, i) => s + (h - (i ? hs[i - 1]! : 0)) * areaUnionEnRegion(region, vs.filter((v) => Math.min(v.h, tope) >= h).map((v) => v.poli), huella), 0);
+  };
+  const todo: Region = { contorno: [[-1e3, -1e3], [1e3, -1e3], [1e3, 1e3], [-1e3, 1e3]], huecos: [] };
+  return capas(todo, Infinity) + tapas.reduce((t, x) => t + momentosInterseccion(x.region, huella).A * x.e - capas(x.region, x.e), 0);
+}
+
 const areaPol = (p: readonly Vec2[]) => Math.abs(p.reduce((s, a, i) => s + a[0] * p[(i + 1) % p.length]![1] - p[(i + 1) % p.length]![0] * a[1], 0)) / 2;
 
 /** Área de la sección que se dibuja: la de sus datos, o b·h en una general (5 cm × 5 cm sin forma). */
@@ -222,7 +241,7 @@ function areaDibujada(s: Seccion): number {
 interface Esperado {
   /** Lo que mide la pieza sin quitarle nada (A·L, e·A, t·(L·H − huecos)). */
   nominal: number;
-  /** Lo que le quita la losa (lo que no se dibuja dos veces). */
+  /** Lo que le quitan la losa y, a un pilar o a un muro, las vigas (lo que no se dibuja dos veces). */
   quitado: number;
 }
 
@@ -239,7 +258,7 @@ function esperado(f: ModeloFisico, p: PiezaSolida, compilado: CompiladoSolido | 
     const H = cotas[k]! - cotas[k + 1]!;
     const huella = huellaPilarSolido(x, formaSeccion(s)!.poligono, s);
     expect(rel(areaPol(huella), areaDibujada(s))).toBeLessThan(1e-10);
-    return { nominal: areaDibujada(s) * H, quitado: tapas.reduce((t, x) => t + momentosInterseccion(x.region, huella).A * x.e, 0) };
+    return { nominal: areaDibujada(s) * H, quitado: quitadoCabeza(f, planta, tapas, huella) };
   }
   if (p.tipo === "viga") {
     const v = f.vigas!.find((y) => y.id === p.id)!;
@@ -309,8 +328,17 @@ function esperado(f: ModeloFisico, p: PiezaSolida, compilado: CompiladoSolido | 
     const u = m.puntos[m.puntos.length - 1]!;
     const hs = huellasInglete(tr, m.espesor, m.puntos.length > 2 && u[0] === m.puntos[0]![0] && u[1] === m.puntos[0]![1]);
     for (const h of hs) expect(rel(areaPol(h), m.espesor * tr[hs.indexOf(h)]!.L)).toBeLessThan(1e-10);
-    // Un hueco que llega a la cabeza bajo la losa: lo que quita la losa allí ya no está (no pasa en estos modelos)
-    return { nominal: m.espesor * (L * (z1 - z0) - huecos), quitado: hs.reduce((t, h) => t + tapas.reduce((s, x) => s + momentosInterseccion(x.region, h).A * x.e, 0), 0) };
+    // Un hueco que llega a la viga o a la losa de la cabeza (la puerta del núcleo): lo que se solapan ya no está
+    let solape = 0;
+    for (const h of m.huecos ?? [])
+      for (const t of tr) {
+        const [a, b] = [Math.max(h.desde, t.s0) - t.s0, Math.min(h.hasta, t.s0 + t.L) - t.s0];
+        if (b <= a || h.z1 <= z0 || h.z0 >= z1) continue;
+        const P = (s: number, v: number): Vec2 => [t.A[0] + s * t.d[0] - v * t.d[1], t.A[1] + s * t.d[1] + v * t.d[0]];
+        const w = m.espesor / 2;
+        solape += quitadoCabeza(f, planta, tapas, [P(a, -w), P(b, -w), P(b, w), P(a, w)], Math.max(0, z1 - h.z1));
+      }
+    return { nominal: m.espesor * (L * (z1 - z0) - huecos), quitado: hs.reduce((t, h) => t + quitadoCabeza(f, planta, tapas, h), 0) - solape };
   }
   return null;
 }
@@ -331,7 +359,7 @@ describe.each(MODELOS)("I3: el sólido de %s", (_nombre, modelo) => {
     }
   });
 
-  it("el volumen de cada pieza es el de sus datos menos lo que tapa la losa", () => {
+  it("el volumen de cada pieza es el de sus datos menos lo que tapan la losa y las vigas de su cabeza", () => {
     let n = 0;
     for (const p of piezas) {
       const e = esperado(f, p, comp);
@@ -615,6 +643,39 @@ describe("I3: las viguetas de un paño", () => {
     // Las caras del alma (bw = 0,12) de cada vigueta, a su eje ± 0,06
     for (const x of ejes) for (const s of [-1, 1]) expect(xs.has(Math.round((x + s * 0.06) * 1e6)), `vigueta en ${x}`).toBe(true);
     expect(xs.has(Math.round(12.06 * 1e6))).toBe(false);
+  });
+});
+
+describe("I3: los nudos, sin caras repetidas", () => {
+  it("ningún trozo de pilar ni de muro queda dentro de una viga rectangular de hormigón", () => {
+    for (const [nombre, modelo] of MODELOS) {
+      const f = modelo();
+      const cotas = cotasPlantas(f.plantas);
+      const hv = huellasVigasDe(f);
+      const vigas = (f.vigas ?? []).filter((v) => hormigonRect(f, v.seccion)).flatMap((v) => hv.get(v.id)!.map((poli) => ({ v, poli, zc: cotas[f.plantas.findIndex((p) => p.id === v.planta)]!, h: formaSeccion(f.secciones.find((s) => s.id === v.seccion)!)!.h })));
+      for (const p of piezasSolido(f).piezas) {
+        if (p.tipo !== "pilar" && p.tipo !== "muro") continue;
+        for (const c of p.caras) {
+          const m = [0, 1, 2].map((i) => c.p.reduce((s, q) => s + q[i]!, 0) / c.p.length);
+          for (const x of vigas) if (m[2]! > x.zc - x.h + 1e-6 && m[2]! < x.zc - 1e-6 && f.plantas[p.planta]!.id === x.v.planta) expect(Math.abs(momentosInterseccion({ contorno: [[m[0]! - 1e-4, m[1]! - 1e-4], [m[0]! + 1e-4, m[1]! - 1e-4], [m[0]! + 1e-4, m[1]! + 1e-4], [m[0]! - 1e-4, m[1]! + 1e-4]], huecos: [] }, x.poli).A), `${nombre}: ${p.id} en ${x.v.id}`).toBeLessThan(3.9e-8);
+        }
+      }
+    }
+  });
+
+  it("donde dos vigas se cruzan, sin aristas dentro del nudo; una arista por la cara de la otra se queda", () => {
+    const huella: Vec2[] = [[-0.15, -1], [0.15, -1], [0.15, 1], [-0.15, 1]];
+    const nudo = [{ huella, z0: () => 2.5, z1: () => 3 }];
+    const x = fueraDeNudos([-1, 0.1, 3], [1, 0.1, 3], nudo);
+    expect(x).toHaveLength(2);
+    expect(x[0]![1][0]).toBeCloseTo(-0.15, 4);
+    expect(x[1]![0][0]).toBeCloseTo(0.15, 4);
+    // por su cara, por debajo de ella o fuera
+    for (const [a, b] of [[[0.15, -1, 3], [0.15, 1, 3]], [[-1, 0, 2.2], [1, 0, 2.2]], [[-1, 2, 3], [1, 2, 3]]] as [Vec3, Vec3][]) expect(fueraDeNudos(a, b, nudo)).toEqual([[a, b]]);
+    // una vertical, sólo lo que pasa del canto
+    const v = fueraDeNudos([0, 0, 2], [0, 0, 3], nudo);
+    expect(v).toHaveLength(1);
+    expect(v[0]![1][2]).toBeCloseTo(2.5, 4);
   });
 });
 

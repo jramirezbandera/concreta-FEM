@@ -41,20 +41,41 @@ const zs = (caras: { p: readonly (readonly number[])[] }[]) => {
 describe("el sólido de una cubierta inclinada", () => {
   const f = cubierta({ p, vigas: true });
   const cota = cotasPlantas(f.plantas)[0]!;
-  const inc = inclinacionFisico(f);
   const ps = piezasSolido(f).piezas;
   const de = (id: string) => ps.find((x) => x.id === id)!;
 
-  it("la cabeza de un pilar del alero, en la cara inferior del faldón; la del de cumbrera, plana", () => {
-    const P1 = de("P1");
-    const [, top] = zs(P1.caras);
-    const pl = inc.plano("A")!;
-    const arriba = P1.caras.flatMap((c) => c.p).filter((q) => q[2] > top - 0.2);
+  /** Un pilar cerrado, sin nada por encima del plano `alto` y con todos los vértices de la cabeza en alguna de las caras de abajo dadas. */
+  const cabeza = (caras: { p: [number, number, number][] }[], enBajo: ((x: number, y: number) => number)[], z0: number) => {
+    expect(Math.abs(volumen(caras) - volumen(caras, [31, -17, 5]))).toBeLessThan(1e-9);
+    const arriba = caras.flatMap((c) => c.p).filter((q) => q[2] > z0 + 0.5);
     expect(arriba.length).toBeGreaterThan(0);
-    for (const q of arriba) expect(q[2]).toBeCloseTo(cotaPlano(pl, q[0], q[1]) - 0.25 / cos, 9);
-    expect(top).toBeCloseTo(cota + p * 0.15 - 0.25 / cos, 9);
-    // P2, bajo la cumbrera: plana a la cota de su eje
-    expect(zs(de("P2").caras)[1]).toBeCloseTo(cota + p * L - 0.25, 9);
+    for (const q of arriba) {
+      const zsB = enBajo.map((f) => f(q[0], q[1]));
+      expect(Math.min(...zsB.map((z) => Math.abs(z - q[2])))).toBeLessThan(1e-9);
+    }
+  };
+
+  it("sin vigas, la cabeza de un pilar llega a la cara de abajo de los faldones, también bajo la cumbrera, o al plano fuera de ellos", () => {
+    const g = cubierta({ p });
+    const qs = piezasSolido(g).piezas;
+    const i2 = inclinacionFisico(g);
+    const planos = ["A", "B"].map((l) => i2.plano(l)!);
+    const bajos = planos.flatMap((pl) => [(x: number, y: number) => cotaPlano(pl, x, y) - 0.25 / cos, (x: number, y: number) => cotaPlano(pl, x, y)]);
+    for (const id of ["P1", "P2", "P5"]) cabeza(qs.find((x) => x.id === id)!.caras, bajos, 0);
+    // El del centro, entero bajo la cumbrera: a dos aguas
+    const P5 = zs(qs.find((x) => x.id === "P5")!.caras)[1]!;
+    expect(P5).toBeCloseTo(cota + p * L - 0.25 / cos, 9);
+  });
+
+  it("con vigas, la cabeza de un pilar llega a la cara de abajo de la que tiene encima: no asoma por la cubierta", () => {
+    // La del alero (VY0) y la de cumbrera (VY1) cuelgan planas de su eje; las que siguen la pendiente, h/cos α en vertical
+    const h = 0.5;
+    const pend = (x: number) => p * (x <= L ? x : 2 * L - x);
+    const bajos = [() => cota - h, () => cota + p * L - h, (x: number) => cota + pend(x) - h / cos, (x: number) => cota + p * x - h / cos, (x: number) => cota + p * (2 * L - x) - h / cos];
+    for (const id of ["P1", "P2", "P5"]) {
+      cabeza(de(id).caras, bajos, 0);
+      for (const c of de(id).caras) for (const q of c.p) expect(q[2]).toBeLessThan(cota + pend(q[0]) - 0.4);
+    }
   });
 
   it("una viga según la pendiente: el canto en perpendicular (el volumen, el de la horizontal entre cos θ)", () => {
@@ -68,7 +89,8 @@ describe("el sólido de una cubierta inclinada", () => {
     const V = de("VY1");
     const [lo, hi] = zs(V.caras);
     expect(lo).toBeCloseTo(cota + p * L - 0.5, 9);
-    expect(hi).toBeCloseTo(cota + p * (L - 0.15), 9);
+    // La de arriba, a dos aguas con los faldones
+    expect(hi).toBeCloseTo(cota + p * L, 9);
     const abajo = V.caras.flatMap((c) => c.p).filter((q) => q[2] < hi - 0.2);
     for (const q of abajo) expect(q[2]).toBeCloseTo(lo, 9);
   });

@@ -22,9 +22,13 @@
  *   inferior (C2-g): las rectangulares, por la parte de su huella que cubre el paño o la losa (como
  *   el peso de A3); las demás, por su eje.
  * - Pilar: la huella de su sección (la de cada tramo, con su giro) de la cota de su base a la de su
- *   cabeza, menos lo que ocupa la losa o el paño de su cabeza (por su huella).
+ *   cabeza, menos lo que ocupa la losa o el paño de su cabeza (por su huella) y hasta la cara de abajo
+ *   de las vigas rectangulares de hormigón que le llegan: son ellas las que pasan por el nudo. Si no,
+ *   sus caras coincidirían con las de la viga y se verían las dos, a rayas.
  * - Muro: el eje con su espesor (a inglete en los quiebros), de forjado a forjado, sin sus huecos y
- *   menos la losa de la cabeza de cada tramo.
+ *   menos la losa y las vigas de la cabeza de cada tramo, como un pilar.
+ * - Bajo una losa inclinada, la cabeza de un pilar o de un muro sigue lo que tiene encima en cada
+ *   punto: la cara de abajo de la viga o de la losa, o el plano de la cubierta (`prismasInclinados`).
  * - Apoyo: un símbolo (una pirámide invertida de 0,3 m), no una zapata.
  *
  * Las secciones se dibujan con su área: la circular, como un polígono de 32 lados de la misma área;
@@ -54,7 +58,7 @@ import { desnivelesVigasFisico } from "../compilador/desniveles.ts";
 import { dibujoRampa } from "../compilador/dibujoRampa.ts";
 import { cotaPlano, inclinacionFisico, type InclinacionFisico } from "../compilador/inclinacion.ts";
 import type { Mapeo } from "../compilador/mapeo.ts";
-import { puntoEnPoligono, puntoEnRegion, trozosSegmento } from "../compilador/poligonos.ts";
+import { puntoEnRegion, trozosSegmento } from "../compilador/poligonos.ts";
 import { distanciaARegion } from "../compilador/topologia.ts";
 import { ejeSeccion, type PilarFijo } from "../compilador/puntoFijo.ts";
 import type { Material, ModeloFisico, Seccion, Vec2 } from "../compilador/fisico.ts";
@@ -70,6 +74,16 @@ export interface Cara {
 export const TIPOS_SOLIDO = ["pilar", "viga", "barra", "losa", "pano", "muro", "apoyo", "zapata"] as const;
 export type TipoSolido = (typeof TIPOS_SOLIDO)[number];
 export type MaterialSolido = Material["tipo"];
+
+/** Una cota en cada punto de la planta: lineal en la franja en la que se usa. */
+type Cota = (x: number, y: number) => number;
+
+/** El sitio de otra viga que cruza una (la huella, convexa, y sus caras de abajo y de arriba): dentro, no lleva aristas. */
+export interface NudoViga {
+  huella: readonly Vec2[];
+  z0: Cota;
+  z1: Cota;
+}
 
 /** Una pieza física en una planta (un tramo de pilar o de muro, la de su cabeza). */
 export interface PiezaSolida {
@@ -90,6 +104,8 @@ export interface PiezaSolida {
   marcas?: [Vec3, Vec3][];
   /** La cara inferior de los casetones perdidos de un reticular: se pinta con su color y no cuenta en el volumen. */
   casetones?: Cara[];
+  /** De una viga: los sitios de las que la cruzan, donde no lleva aristas. */
+  nudos?: NudoViga[];
 }
 
 /** Lo que el sólido necesita de la compilación: las viguetas de los paños. */
@@ -577,10 +593,16 @@ interface Tapa {
 
 /** Una viga rectangular de hormigón en la losa de su planta: la huella de un tramo y su canto. */
 interface VigaEnLosa {
+  id: string;
   huella: Vec2[];
+  caja: readonly number[];
   h: number;
   /** Fase DN: el desnivel de su cara superior (el del forjado más alto que la toca). */
   dv: number;
+  /** Lo que baja su cara de abajo respecto a la cota de la planta en cada punto: h − dv, o con lo que sube y se inclina su eje. */
+  bajo: Cota;
+  /** Si va con una rampa (LI7), a media altura: su cara de arriba, respecto a la cota de la planta. */
+  rampa?: Cota;
 }
 
 function cajaAnillos(an: readonly (readonly Vec2[])[]): [number, number, number, number] {
@@ -737,11 +759,27 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
     const k = indice.get(v.planta);
     const sec = seccion.get(v.seccion);
     if (k === undefined || !hormigonRect(sec)) continue;
-    for (const huella of huellasV.get(v.id) ?? []) vigasLosa.set(k, [...(vigasLosa.get(k) ?? []), { huella, h: sec.h, dv: desnivelViga.get(v.id) ?? 0 }]);
+    const dv = desnivelViga.get(v.id) ?? 0;
+    const tr = tramosDe(v.puntos);
+    (huellasV.get(v.id) ?? []).forEach((huella, i) => {
+      let bajo: Cota = () => sec.h - dv;
+      let conRampa = false;
+      const t = tr[i];
+      if (inc.hay && t) {
+        // Como su dibujo (`inclinarPiezas`): cuelga del eje, con el canto en perpendicular a su pendiente
+        const ps = inc.partirViga(v, t.A, t.B);
+        const [da, db] = [ps[0]!.dz, ps[ps.length - 1]!.dz];
+        const [mx, my] = [(t.A[0] + t.B[0]) / 2, (t.A[1] + t.B[1]) / 2];
+        conRampa = Math.abs(inc.subidaViga(v, mx, my) - inc.subida(k, mx, my)) > 1e-6;
+        const tg = (db - da) / t.L;
+        if (da !== 0 || db !== 0) bajo = (x, y) => sec.h * Math.sqrt(1 + tg * tg) - dv - da - ((x - t.A[0]) * t.d[0] + (y - t.A[1]) * t.d[1]) * tg;
+      }
+      vigasLosa.set(k, [...(vigasLosa.get(k) ?? []), { id: v.id, huella, caja: cajaAnillos([huella]), h: sec.h, dv, bajo, ...(conRampa ? { rampa: (x: number, y: number) => dv + inc.subidaViga(v, x, y) } : {}) }]);
+    });
   }
   const vigasEn = (k: number, region: readonly (readonly Vec2[])[]): VigaEnLosa[] => {
     const c = cajaAnillos(region);
-    return (vigasLosa.get(k) ?? []).filter((v) => tocan(cajaAnillos([v.huella]), c));
+    return (vigasLosa.get(k) ?? []).filter((v) => tocan(v.caja, c));
   };
   /**
    * Lo que queda de la losa en una franja que está en alguna de las vigas `vs` (sus capas desde `i0`):
@@ -762,8 +800,88 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
   };
   /** La primera tapa en la que está una franja (las losas no se solapan). */
   const tapaDe = (ts: readonly Tapa[], fr: Franja): Tapa | null => {
-    const i = fr.capas.findIndex((x) => x);
-    return i < 0 ? null : ts[i]!;
+    // Las demás capas de la franja, detrás de las tapas, no cuentan
+    return ts.find((_, i) => fr.capas[i]) ?? null;
+  };
+  /**
+   * Un vertical (un tramo de pilar o de muro) de la planta k + 1 a la k, por su huella: hasta lo que
+   * tiene encima (la losa y las vigas de hormigón de su cabeza) y desde lo que tiene debajo (con
+   * desnivel, la losa de su base; una viga peraltada, su cara de arriba). Una viga que va con una rampa
+   * lo cruza a media altura: lo corta. `quitar`, los huecos de un muro.
+   */
+  const vertical = (P: readonly (readonly Vec2[])[], d: Vec2, k: number, z0: number, z1: number, o: { cabeza: boolean; base: boolean; suelto: boolean; cortes?: readonly number[]; quitar?: (col: Columna) => Iv }, caras: Cara[]): void => {
+    const ts = o.cabeza ? tapasCerca(k, [P[0]!]) : [];
+    const vs = o.cabeza ? vigasEn(k, [P[0]!]).filter((v) => !v.rampa) : [];
+    const vr = inc.hay ? vigasEn(k, [P[0]!]).filter((v) => v.rampa) : [];
+    const inclinado = (o.suelto && (inc.enPlanta(k) || inc.enPlanta(k + 1))) || vr.length > 0;
+    // DN: la base, sobre la cara superior de la losa de abajo (sólo con algún desnivel, para no partir de más)
+    const tb = o.base && (conDesnivel || inclinado) ? tapasCerca(k + 1, [P[0]!]).filter((t) => inclinado || t.dz !== 0) : [];
+    const vb = o.base ? vigasEn(k + 1, [P[0]!]).filter((v) => v.dv > 0 && !v.rampa) : [];
+    const cols = descomponer(P, [...ts.map((t) => t.anillos), ...vs.map((v) => [v.huella]), ...tb.map((t) => t.anillos), ...vb.map((v) => [v.huella]), ...vr.map((v) => [v.huella])], d, o.cortes);
+    const [iv, ib, iw] = [ts.length, ts.length + vs.length, ts.length + vs.length + tb.length];
+    const ir = iw + vb.length;
+    const zk = cota(k) ?? z1;
+    const cubre = <T,>(xs: readonly T[], fr: Franja, i0: number): T[] => xs.filter((_, i) => fr.capas[i0 + i]);
+    if (!inclinado) {
+      const entre = (fr: Franja): [number, number] => {
+        const t = tapaDe(ts, fr);
+        const b = cubre(tb, fr, ib)[0];
+        return [Math.max(b ? z0 + b.dz : z0, ...cubre(vb, fr, iw).map((v) => z0 + v.dv)), Math.min(t ? z1 + t.dz - t.e : z1, ...cubre(vs, fr, iv).map((v) => z1 + v.dv - v.h))];
+      };
+      // Si acaba entero en las mismas cotas (bajo una viga de su ancho), de una pieza: partirlo no cambia nada
+      let igual: [number, number] | null = null;
+      let partido = !!o.quitar;
+      for (const c of cols)
+        for (const fr of c.franjas) {
+          if (partido || !fr.enP) continue;
+          const e = entre(fr);
+          if (!igual) igual = e;
+          else if (Math.abs(igual[0] - e[0]) > EPS || Math.abs(igual[1] - e[1]) > EPS) partido = true;
+        }
+      const una = !partido && igual ? igual : null;
+      prismas(
+        una ? descomponer(P, [], d) : cols,
+        d,
+        (fr, col) => {
+          const [bajo, alto] = una ?? entre(fr);
+          return alto - bajo > EPS ? restarIv([[bajo, alto]], o.quitar?.(col) ?? []) : [];
+        },
+        caras,
+      );
+      return;
+    }
+    // La cota de una losa en cada punto: la de su plano o la de su planta con su desnivel
+    const superior = (t: Tapa, z: number): Cota => {
+      const pl = inc.plano(t.id);
+      return pl ? (x, y) => cotaPlano(pl, x, y) : () => z + t.dz;
+    };
+    prismasInclinados(
+      cols,
+      d,
+      (fr, col) => {
+        const t = tapaDe(ts, fr);
+        const arriba: Cota[] = cubre(vs, fr, iv).map((v): Cota => (x, y) => z1 - v.bajo(x, y));
+        if (t) {
+          const [zt, e] = [superior(t, z1), t.e / (inc.plano(t.id)?.cos ?? 1)];
+          arriba.push((x, y) => zt(x, y) - e);
+        }
+        if (!arriba.length) arriba.push((x, y) => z1 + inc.subida(k, x, y));
+        const b = cubre(tb, fr, ib)[0];
+        const abajo: Cota[] = [b ? superior(b, z0) : (x, y) => z0 + inc.subida(k + 1, x, y)];
+        for (const v of cubre(vb, fr, iw)) abajo.push(() => z0 + v.dv);
+        // Los huecos de un muro cortan la franja en trozos de cota fija por ese lado
+        const quitar = o.quitar?.(col) ?? [];
+        const trozos: TrozoPrisma[] = !quitar.length ? [{ abajo, arriba }] : restarIv([[-1e6, 1e6]], quitar).map(([a, c]) => ({ abajo: a > -1e6 ? [...abajo, () => a] : abajo, arriba: c < 1e6 ? [...arriba, () => c] : arriba }));
+        // Bajo las vigas de una rampa y sobre ellas (con varias en el nudo, van a la misma cota)
+        const rs = cubre(vr, fr, ir);
+        if (!rs.length) return trozos;
+        return trozos.flatMap((t) => [
+          { abajo: t.abajo, arriba: [...t.arriba, ...rs.map((v): Cota => (x, y) => zk - v.bajo(x, y))] },
+          { abajo: [...t.abajo, ...rs.map((v): Cota => (x, y) => zk + v.rampa!(x, y))], arriba: t.arriba },
+        ]);
+      },
+      caras,
+    );
   };
   /** Tramos de un vertical: [k de la cabeza, cota de la base, cota de la cabeza]. */
   const tramosVertical = (desde: string, hasta: string): [number, number, number][] => {
@@ -793,20 +911,8 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
       if (fs.sinForma) sinForma.add(p.id);
       const huella = huellaPilarSolido(p, fs.poligono, sec);
       const [enCabeza, enBase] = [sr === null || Math.abs(z1 - (cota(k) ?? Number.NaN)) <= 1e-6, sr === null || Math.abs(z0 - (cota(k + 1) ?? Number.NaN)) <= 1e-6];
-      const ts = enCabeza ? tapasCerca(k, [huella]) : [];
-      // DN: la base, sobre la cara superior de la losa de abajo (sólo con algún desnivel, para no partir de más)
-      const tb = conDesnivel && enBase ? tapasCerca(k + 1, [huella]).filter((t) => t.dz !== 0) : [];
       const caras: Cara[] = [];
-      prismas(
-        descomponer(fs.hueco ? [huella, huellaPilarSolido(p, fs.hueco, sec)] : [huella], [...ts, ...tb].map((t) => t.anillos), ez),
-        ez,
-        (fr) => {
-          const t = tapaDe(ts, fr);
-          const b = tb.find((_, i) => fr.capas[ts.length + i]);
-          return [[b ? z0 + b.dz : z0, t ? z1 + t.dz - t.e : z1]];
-        },
-        caras,
-      );
+      vertical(fs.hueco ? [huella, huellaPilarSolido(p, fs.hueco, sec)] : [huella], ez, k, z0, z1, { cabeza: enCabeza, base: enBase, suelto: sr === null }, caras);
       piezas.push({ id: p.id, tipo: "pilar", planta: k, material: matSec(sid), seccion: sid, caras, ...(fs.sinForma ? { sinForma: true as const } : {}) });
     }
   }
@@ -832,11 +938,15 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
       const soloPanos = hormigonRect(sec);
       tr.forEach((t, i) => {
         const ts = tapasCerca(k, [hs[i]!]).filter((x) => !soloPanos || x.pano);
+        // Partida también por los bordes de los faldones: la cara de arriba de una viga de cumbrera va a dos aguas
+        const faldones = inc.enPlanta(k) ? tapasCerca(k, [hs[i]!]).filter((x) => inc.plano(x.id)) : [];
         prismas(
-          descomponer([hs[i]!], ts.map((x) => x.anillos), t.d),
+          descomponer([hs[i]!], [...ts, ...faldones].map((x) => x.anillos), t.d),
           t.d,
           (fr) => {
             const x = tapaDe(ts, fr);
+            // Una peraltada, lo de debajo del paño y lo que sube por encima de él
+            if (x && v.posicion === "peraltada" && zv > zc + x.dz + EPS) return [...(zc + x.dz - x.e > zv - fs.h + EPS ? [[zv - fs.h, zc + x.dz - x.e] as [number, number]] : []), [zc + x.dz, zv]];
             return [[zv - fs.h, x ? zc + x.dz - x.e : zv]];
           },
           caras,
@@ -874,7 +984,16 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
         }
         barrido(S, t.A, t.d, zv, tramos, caras, Sh);
       }
-    piezas.push({ id: v.id, tipo: "viga", planta: k, material: matSec(v.seccion), seccion: v.seccion, caras, ...(fs.sinForma ? { sinForma: true as const } : {}) });
+    // Donde se cruza con otra viga o acaba dentro de ella, sus aristas no se ven: es el mismo hormigón
+    const nudos: NudoViga[] = [];
+    if (hormigonRect(sec)) {
+      const caja = cajaAnillos(huellasV.get(v.id) ?? []);
+      for (const o of vigasLosa.get(k) ?? []) {
+        if (o.id === v.id || o.rampa || !tocan(o.caja, caja)) continue;
+        nudos.push({ huella: o.huella, z0: (x, y) => zc - o.bajo(x, y), z1: (x, y) => zc + o.dv + inc.subida(k, x, y) });
+      }
+    }
+    piezas.push({ id: v.id, tipo: "viga", planta: k, material: matSec(v.seccion), seccion: v.seccion, caras, ...(nudos.length ? { nudos } : {}), ...(fs.sinForma ? { sinForma: true as const } : {}) });
   }
 
   /** Las huellas de lo que maciza un reticular en la planta k: los pilares y muros que llegan a ella o salen de ella, y sus vigas. */
@@ -1057,21 +1176,11 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
         const ox = tr.A[0] * tr.d[0] + tr.A[1] * tr.d[1];
         const huecos = (m.huecos ?? []).filter((h) => h.hasta > tr.s0 + EPS && h.desde < tr.s0 + tr.L - EPS);
         const cortes = huecos.flatMap((h) => [ox + h.desde - tr.s0, ox + h.hasta - tr.s0]);
-        const ts = tapasCerca(k, [hs[i]!]);
-        // DN: la base, sobre la cara superior de la losa de abajo (sólo con algún desnivel)
-        const tb = conDesnivel ? tapasCerca(k + 1, [hs[i]!]).filter((x) => x.dz !== 0) : [];
-        prismas(
-          descomponer([hs[i]!], [...ts, ...tb].map((x) => x.anillos), tr.d, cortes),
-          tr.d,
-          (fr, col) => {
-            const x = tapaDe(ts, fr);
-            const b = tb.find((_, j) => fr.capas[ts.length + j]);
-            const sm = (col.xa + col.xb) / 2 - ox + tr.s0;
-            const quitar: Iv = huecos.filter((h) => h.desde < sm && sm < h.hasta).map((h) => [zb + h.z0, zb + h.z1]);
-            return restarIv([[b ? z0 + b.dz : z0, x ? z1 + x.dz - x.e : z1]], normalizarIv(quitar));
-          },
-          caras,
-        );
+        const quitar = (col: Columna): Iv => {
+          const sm = (col.xa + col.xb) / 2 - ox + tr.s0;
+          return normalizarIv(huecos.filter((h) => h.desde < sm && sm < h.hasta).map((h) => [zb + h.z0, zb + h.z1]));
+        };
+        vertical([hs[i]!], tr.d, k, z0, z1, { cabeza: true, base: true, suelto: true, cortes, quitar }, caras);
       });
       piezas.push({ id: m.id, tipo: "muro", planta: k, material: material.get(m.material)?.tipo ?? null, seccion: null, caras });
     }
@@ -1138,8 +1247,7 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
  * - Una losa o un paño de viguetas con plano: su cara superior, en el plano, y su canto e medido en perpendicular (e/cos θ
  *   en vertical): el volumen es el de su superficie real por su canto.
  * - Las vigas y los apoyos de la planta, cada vértice lo que sube su punto.
- * - La cabeza de pilares y muros, lo que sube su eje (el muro, cada punto) en la planta de la cabeza;
- *   su base, lo que sube en la de debajo.
+ * - Los pilares y los muros ya se construyen con la cabeza y la base en su sitio (`vertical`).
  * - Los extremos de una barra entre niveles, lo que sube cada uno.
  */
 function inclinarPiezas(f: ModeloFisico, inc: InclinacionFisico, piezas: PiezaSolida[], cotas: readonly (number | null)[]): void {
@@ -1192,39 +1300,6 @@ function inclinarPiezas(f: ModeloFisico, inc: InclinacionFisico, piezas: PiezaSo
           return zTop + mejor.dz - (zTop - q[2]) * Math.sqrt(1 + mejor.tg * mejor.tg);
         };
       }
-    } else if (pz.tipo === "pilar" || pz.tipo === "muro") {
-      const zb = cotas[k + 1] ?? null;
-      if (zk === null || zb === null) continue;
-      const cabeza = zk - Math.min(1.5, (zk - zb) / 2);
-      const base = zb + Math.min(0.6, (zk - zb) / 4);
-      let eje: Vec2 | null = null;
-      if (pz.tipo === "pilar") {
-        let [sx, sy, n] = [0, 0, 0];
-        for (const c of pz.caras) for (const q of c.p) [sx, sy, n] = [sx + q[0], sy + q[1], n + 1];
-        if (!n) continue;
-        eje = [sx / n, sy / n];
-      }
-      const [da, db] = eje ? [inc.subida(k, eje[0], eje[1]), inc.subida(k + 1, eje[0], eje[1])] : [0, 0];
-      // La losa inclinada (no rampa) de la planta de la cabeza en cuyo contorno cae el eje del pilar
-      const l = eje ? [...(f.losas ?? []), ...(f.panos ?? [])].find((x) => indice.get(x.planta) === k && inc.plano(x.id) && !inc.esRampa(x.id) && Array.isArray(x.contorno) && puntoEnPoligono(eje!, x.contorno as Vec2[])) : undefined;
-      if (eje && da === 0 && db === 0 && !l) continue;
-      // La cabeza de un pilar bajo una sola losa inclinada, en su cara inferior: cada vértice de arriba
-      // lo que sube su punto, menos lo que crece el canto en vertical (e/cos θ − e). Bajo una cumbrera
-      // (la cara de arriba cruza el borde de un faldón), plana a la cota de su eje, como antes.
-      let cabezaPlano: ((q: Vec3) => number) | null = null;
-      if (eje && l) {
-        const pl = inc.plano(l.id);
-        let zTop = -Infinity;
-        for (const c of pz.caras) for (const q of c.p) if (q[2] > zTop) zTop = q[2];
-        const arriba = pz.caras.flatMap((c) => c.p.filter((q) => q[2] >= zTop - 1e-9));
-        const cruza = arriba.some((a) => arriba.some((b) => inc.partir(k, [a[0], a[1]], [b[0], b[1]]).length > 2));
-        if (l && pl && !cruza) {
-          const e = "espesor" in l ? (l.espesor as number) : 0;
-          cabezaPlano = (q) => (q[2] >= zTop - 1e-9 ? q[2] + inc.subida(k, q[0], q[1]) - e * (1 / pl.cos - 1) : q[2] + da);
-        }
-      }
-      const cp = cabezaPlano;
-      mover = (q) => (q[2] >= cabeza ? (cp ? cp(q) : q[2] + (eje ? da : inc.subida(k, q[0], q[1]))) : q[2] <= base ? q[2] + (eje ? db : inc.subida(k + 1, q[0], q[1])) : q[2]);
     } else if (pz.tipo === "barra") {
       const b = barra.get(pz.id);
       const AB = b && puntosBarra(f.plantas ?? [], b);
@@ -1246,6 +1321,125 @@ function inclinarPiezas(f: ModeloFisico, inc: InclinacionFisico, piezas: PiezaSo
     pz.caras = pz.caras.map((c) => ({ ...c, p: c.p.map(P) }));
     if (pz.marcas) pz.marcas = pz.marcas.map(([a, b]) => [P(a), P(b)]);
     if (pz.casetones) pz.casetones = pz.casetones.map((c) => ({ ...c, p: c.p.map(P) }));
+  }
+}
+
+// ─── Prismas de caras inclinadas ────────────────────────────────────────────────────────────────
+
+/** Un trozo de prisma: de la mayor de las cotas de `abajo` a la menor de las de `arriba`. */
+interface TrozoPrisma {
+  abajo: readonly Cota[];
+  arriba: readonly Cota[];
+}
+
+/** El polígono convexo Q partido en los trozos en que cada función es la menor (`signo` 1) o la mayor (−1). */
+function porEnvolvente(Q: readonly Vec2[], fs: readonly Cota[], signo: 1 | -1): { q: Vec2[]; f: Cota }[] {
+  if (fs.length === 1) return [{ q: [...Q], f: fs[0]! }];
+  const r: { q: Vec2[]; f: Cota }[] = [];
+  fs.forEach((f, i) => {
+    let q: Vec2[] = [...Q];
+    for (let j = 0; j < fs.length && q.length >= 3; j++) {
+      if (j === i) continue;
+      const g = fs[j]!;
+      // Con dos iguales manda la primera: no sale el trozo dos veces
+      const dif = q.map((v) => signo * (g(v[0], v[1]) - f(v[0], v[1])));
+      if (dif.every((d) => Math.abs(d) <= EPS)) {
+        if (j < i) q = [];
+        continue;
+      }
+      const s: Vec2[] = [];
+      for (let k = 0; k < q.length; k++) {
+        const [a, b, da, db] = [q[k]!, q[(k + 1) % q.length]!, dif[k]!, dif[(k + 1) % q.length]!];
+        if (da >= -EPS) s.push(a);
+        if ((da > EPS && db < -EPS) || (da < -EPS && db > EPS)) {
+          const t = da / (da - db);
+          s.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+        }
+      }
+      q = s;
+    }
+    if (q.length >= 3 && Math.abs(areaConSigno(q)) > 1e-10) r.push({ q, f });
+  });
+  return r;
+}
+
+/**
+ * Como `prismas`, con las caras de arriba y de abajo inclinadas: cada franja de P, en los trozos que da
+ * `de`, cada uno entre dos cotas que cambian de un punto a otro. Donde se cruzan dos (dos vigas de
+ * distinta pendiente sobre un pilar), la franja se parte por su cruce. Las paredes entre dos trozos
+ * vecinos quedan sólo donde uno pasa del otro.
+ */
+export function prismasInclinados(cols: readonly Columna[], d: Vec2, de: (f: Franja, col: Columna) => TrozoPrisma[], caras: Cara[]): void {
+  const n: Vec2 = [-d[1], d[0]];
+  const g = (x: number, y: number): Vec2 => [x * d[0] + y * n[0], x * d[1] + y * n[1]];
+  const celdas: { q: Vec2[]; lo: Cota; hi: Cota }[] = [];
+  for (const col of cols)
+    for (const fr of col.franjas) {
+      if (!fr.enP) continue;
+      const Q: Vec2[] = [g(col.xa, fr.a0), g(col.xb, fr.b0)];
+      if (fr.b1 - fr.b0 > EPS) Q.push(g(col.xb, fr.b1));
+      if (fr.a1 - fr.a0 > EPS) Q.push(g(col.xa, fr.a1));
+      if (Q.length < 3) continue;
+      for (const t of de(fr, col))
+        for (const a of porEnvolvente(Q, t.arriba, 1))
+          for (const b of porEnvolvente(a.q, t.abajo, -1)) {
+            const medio = b.q.reduce((s, v) => s + a.f(v[0], v[1]) - b.f(v[0], v[1]), 0) / b.q.length;
+            if (medio > EPS) celdas.push({ q: b.q, lo: b.f, hi: (x, y) => Math.max(a.f(x, y), b.f(x, y)) });
+          }
+    }
+  const v3 = (v: Vec2, z: Cota): Vec3 => [v[0], v[1], z(v[0], v[1])];
+  // Los lados de cada celda, partidos en los vértices de las demás que caen en ellos: así dos vecinas comparten lados enteros
+  const vertices = celdas.flatMap((c) => c.q);
+  const lados = new Map<string, { a: Vec2; b: Vec2; lo: Cota; hi: Cota }[]>();
+  const clave = (v: Vec2) => `${qk(v[0])},${qk(v[1])}`;
+  for (const c of celdas) {
+    caras.push({ p: c.q.map((v) => v3(v, c.hi)) });
+    caras.push({ p: c.q.map((v) => v3(v, c.lo)).reverse() });
+    for (let i = 0; i < c.q.length; i++) {
+      const [a, b] = [c.q[i]!, c.q[(i + 1) % c.q.length]!];
+      const l2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2;
+      if (l2 <= EPS * EPS) continue;
+      const ts: { t: number; v: Vec2 }[] = [{ t: 0, v: a }, { t: 1, v: b }];
+      for (const v of vertices) {
+        const t = ((v[0] - a[0]) * (b[0] - a[0]) + (v[1] - a[1]) * (b[1] - a[1])) / l2;
+        if (t <= 0 || t >= 1 || Math.hypot(v[0] - a[0] - t * (b[0] - a[0]), v[1] - a[1] - t * (b[1] - a[1])) > EPS) continue;
+        ts.push({ t, v });
+      }
+      ts.sort((x, y) => x.t - y.t);
+      for (let k = 1; k < ts.length; k++) {
+        const [p, q] = [ts[k - 1]!.v, ts[k]!.v];
+        const [kp, kq] = [clave(p), clave(q)];
+        if (kp === kq) continue;
+        const id = kp < kq ? `${kp}|${kq}` : `${kq}|${kp}`;
+        const l = lados.get(id);
+        const x = { a: p, b: q, lo: c.lo, hi: c.hi };
+        if (l) l.push(x);
+        else lados.set(id, [x]);
+      }
+    }
+  }
+  const pared = (a: Vec2, b: Vec2, lo: Cota, hi: Cota) => {
+    const [a0, b0, b1, a1] = [v3(a, lo), v3(b, lo), v3(b, hi), v3(a, hi)];
+    const p = [a0, b0];
+    if (b1[2] - b0[2] > EPS) p.push(b1);
+    if (a1[2] - a0[2] > EPS) p.push(a1);
+    if (p.length >= 3) caras.push({ p });
+  };
+  for (const xs of lados.values()) {
+    const [x, y] = xs;
+    // Dos vecinas, una a cada lado: sólo lo que una pasa de la otra, si no se cruzan en el lado
+    if (xs.length === 2 && x && y && clave(x.a) === clave(y.b)) {
+      const mayor = (f: Cota, h: Cota) => f(...x.a) >= h(...x.a) - EPS && f(...x.b) >= h(...x.b) - EPS;
+      const solapan = mayor(x.hi, y.lo) && mayor(y.hi, x.lo);
+      if (solapan && (mayor(x.hi, y.hi) || mayor(y.hi, x.hi)) && (mayor(x.lo, y.lo) || mayor(y.lo, x.lo))) {
+        if (mayor(x.hi, y.hi)) pared(x.a, x.b, y.hi, x.hi);
+        else pared(y.a, y.b, x.hi, y.hi);
+        if (mayor(y.lo, x.lo)) pared(x.a, x.b, x.lo, y.lo);
+        else pared(y.a, y.b, y.lo, x.lo);
+        continue;
+      }
+    }
+    for (const w of xs) pared(w.a, w.b, w.lo, w.hi);
   }
 }
 
@@ -1513,6 +1707,38 @@ export function piezasZapatas(f: ModeloFisico, zapatas: Readonly<Record<string, 
 }
 
 /** El sólido de unas piezas (`piezasSolido`, y las zapatas detrás): los búferes de la GPU. */
+/** Las partes del segmento a–b que quedan fuera de los nudos (de las otras vigas que cruzan la suya). */
+export function fueraDeNudos(a: Vec3, b: Vec3, nudos: readonly NudoViga[]): [Vec3, Vec3][] {
+  const P = (t: number): Vec3 => (t <= 0 ? a : t >= 1 ? b : [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])]);
+  let libres: Iv = [[0, 1]];
+  const largo = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  if (!(largo > EPS)) return [[a, b]];
+  for (const n of nudos) {
+    let [t0, t1] = [0, 1];
+    // Un semiespacio más: los valores de una función lineal en t0 y t1, y el trozo en que pasa de `tol`
+    const corta = (f0: number, f1: number, tol: number) => {
+      const [u0, u1] = [t0, t1];
+      if (f0 <= tol && f1 <= tol) t1 = t0;
+      else if (f0 <= tol) t0 = u0 + ((tol - f0) / (f1 - f0)) * (u1 - u0);
+      else if (f1 <= tol) t1 = u0 + ((f0 - tol) / (f0 - f1)) * (u1 - u0);
+    };
+    const signo = Math.sign(areaConSigno(n.huella)) || 1;
+    for (let i = 0; i < n.huella.length && t1 - t0 > EPS; i++) {
+      const [p, q] = [n.huella[i]!, n.huella[(i + 1) % n.huella.length]!];
+      const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (l <= EPS) continue;
+      const lado = (v: Vec3) => (signo * ((q[0] - p[0]) * (v[1] - p[1]) - (q[1] - p[1]) * (v[0] - p[0]))) / l;
+      // Estrictamente dentro: una arista por la cara de la otra viga se queda
+      corta(lado(P(t0)), lado(P(t1)), 1e-5);
+    }
+    const alto = (v: Vec3) => n.z1(v[0], v[1]) - v[2];
+    const bajo = (v: Vec3) => v[2] - n.z0(v[0], v[1]);
+    for (const f of [alto, bajo]) if (t1 - t0 > EPS) corta(f(P(t0)), f(P(t1)), -1e-5);
+    if ((t1 - t0) * largo > 1e-6) libres = restarIv(libres, [[t0, t1]]);
+  }
+  return libres.filter(([x, y]) => (y - x) * largo > 1e-6).map(([x, y]) => [P(x), P(y)]);
+}
+
 export function solidoDePiezas(f: ModeloFisico, origen: [number, number, number], piezas: readonly PiezaSolida[], notas: readonly string[]): Solido {
   const objetos: Solido["objetos"] = [];
   const indice = new Map<string, number>();
@@ -1548,7 +1774,8 @@ export function solidoDePiezas(f: ModeloFisico, origen: [number, number, number]
         t++;
       }
     }
-    for (const [a, b] of [...aristasDe(p.caras), ...(p.marcas ?? [])]) {
+    const aristas = p.nudos ? aristasDe(p.caras).flatMap(([a, b]) => fueraDeNudos(a, b, p.nudos!)) : aristasDe(p.caras);
+    for (const [a, b] of [...aristas, ...(p.marcas ?? [])]) {
       for (const v of [a, b]) for (let i = 0; i < 3; i++) ar.push(v[i]! - origen[i]!);
       oa.push(k);
       pa.push(p.planta);

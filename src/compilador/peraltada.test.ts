@@ -8,6 +8,7 @@
  *   lo que sube sobre la cota; el esperado de A3, sin la malla, es el calculado;
  * - con el eje en el centro de la viga, su sitio de verdad, que puede quedar por encima del plano;
  * - lo que no se puede: un forjado inclinado, una sección que no es rectangular de hormigón;
+ * - el sólido: sube hasta donde dice el compilador, también a través de un paño.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,6 +18,7 @@ import { calcular } from "../motor/calcular.ts";
 import { iniciarNucleo } from "../nucleo/index.ts";
 import { casosValidos } from "../pruebas/comparar.ts";
 import { valido } from "../pruebas/metamorficasFisicas.ts";
+import { piezasSolido } from "../visor/solido.ts";
 import { compilar, type ResultadoCompilacion } from "./compilar.ts";
 import { desnivelesVigasFisico } from "./desniveles.ts";
 import type { ModeloFisico, OpcionesCompilacion, Vec2, Viga } from "./fisico.ts";
@@ -144,5 +146,15 @@ describe("vigas peraltadas", () => {
     const sola = codigos({ ...inclinada, losas: [] });
     expect(sola.find((d) => d.codigo === "viga/peraltada-sin-forjado")?.severidad).toBe("aviso");
     expect(compilar({ ...inclinada, vigas: [{ ...inclinada.vigas![0]!, posicion: "arriba" as never }] }, op).valido).toBe(false);
+  });
+
+  it("el sólido sube hasta la cara superior de la viga, también a través de un paño", () => {
+    for (const pano of [false, true]) {
+      const s = piezasSolido(modelo({ posicion: "peraltada" }, { pano }));
+      const z = s.piezas.find((x) => x.id === "V")!.caras.flatMap((c) => c.p.map((q) => q[2]));
+      expect(Math.max(...z)).toBeCloseTo(3.35, 9);
+      // Bajo el paño no queda nada de ella: su parte de dentro la dibuja el paño
+      expect(Math.min(...z)).toBeCloseTo(pano ? 3 : 2.75, 9);
+    }
   });
 });

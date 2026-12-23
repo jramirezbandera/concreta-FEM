@@ -140,3 +140,13 @@ Valen para cualquier pantalla nueva o rehecha.
   - Su ficha lleva la sección a escala, con sus medidas, los forjados que le llegan a cada lado y lo que cuelga o sube.
   - «Inserción» desaparece. Hay dos cosas donde había una: **Posición**, descolgada o peraltada, en tarjetas (también en la herramienta Viga), y **Eje de cálculo**, plegado, que dice que no mueve la viga.
   - Los forjados de los croquis acaban en una línea de rotura, sin borde recto debajo; antes era una raya inclinada encima de un borde vertical.
+- **La ficha del muro (2026-12-23, de la prueba de uso;** `app/src/editor/FichaMuro.tsx`**):** el alzado desarrollado de un sótano de 52 × 3 m quedaba en una tira de 11 px, con la ley del empuje aplastada en un extremo, que parecía un trozo de muro inclinado. Ahora son tres dibujos:
+  - la planta del muro, con sus tramos numerados, sus huecos y las tierras rayadas en su lado; un clic elige un tramo;
+  - el alzado de ese tramo, con sus huecos, que se mueven y se estiran como antes. Si es largo y bajo, el alto se amplía y se dice;
+  - el empuje de cada caso, con el muro en sección, la ley, sus valores y las plantas.
+- **Los nudos del 3D (2026-12-23, de la prueba de uso;** `src/visor/solido.ts`**):**
+  - **Qué se veía:** bajo una cubierta inclinada, la cabeza de un pilar era plana, a la cota de su eje, y asomaba por encima de la viga. Y en todos los modelos el pilar iba entero dentro de la viga de hormigón: con el mismo ancho, las dos caras coincidían y salían a rayas.
+  - **La regla:** la viga rectangular de hormigón pasa por el nudo, y el pilar y el muro llegan hasta su cara de abajo (`vertical`). Bajo una losa inclinada, la cabeza sigue en cada punto lo que tiene encima (`prismasInclinados`). Una viga que va con una rampa corta el pilar a media altura.
+  - La viga de cumbrera lleva la cara de arriba a dos aguas. Donde dos vigas se cruzan no se dibujan sus aristas (`fueraDeNudos`), y lo elegido gana a la pieza con la que comparte cara.
+  - **Medido:** los puntos de la imagen con dos piezas en la misma cara, de 137 por 10 000 en el ejemplo sencillo y de 5 a 73 en los demás de hormigón, a cero; en el cine, los de pilares y vigas, de 3,5 a menos de 0,1. Generar el sólido del edificio de 7 plantas pasa de 0,23 a 0,46 s, en el worker.
+  - **Queda:** las vigas de acero al ras de su forjado comparten cara con él (como antes), y el sólido de un edificio con muchos reticulares tarda unos 10 s, casi todo en los casetones.

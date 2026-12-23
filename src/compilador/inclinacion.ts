@@ -410,6 +410,8 @@ export interface InclinacionFisico {
   plano(losa: string): PlanoLosa | undefined;
   /** ¿Es una rampa (LI2)? Va de su planta a la de debajo y no sube nada de su planta. */
   esRampa(losa: string): boolean;
+  /** ¿Tiene la planta k alguna losa inclinada (sin contar las rampas)? */
+  enPlanta(k: number): boolean;
   /** Lo que sube sobre la cota de la planta k un punto suyo (0 si no le toca ningún faldón). */
   subida(k: number, x: number, y: number): number;
   /** La cota de la cara superior de la losa en (x, y): la de su plano o la de su planta más su desnivel. */
@@ -458,7 +460,7 @@ export function inclinacionFisico(f: ModeloFisico, eps = 1e-6, epsSnap = 0.05): 
     const z = k === undefined ? null : (cotas[k] ?? null);
     return z === null ? null : z + (l!.desnivel ?? 0);
   };
-  const nulo: InclinacionFisico = { hay: false, plano: () => undefined, esRampa: () => false, subida: () => 0, cotaLosa, partir: (_k, a, b) => [{ p: a, dz: 0 }, { p: b, dz: 0 }], partirViga: (_v, a, b) => [{ p: a, dz: 0 }, { p: b, dz: 0 }], subidaViga: () => 0 };
+  const nulo: InclinacionFisico = { hay: false, plano: () => undefined, esRampa: () => false, enPlanta: () => false, subida: () => 0, cotaLosa, partir: (_k, a, b) => [{ p: a, dz: 0 }, { p: b, dz: 0 }], partirViga: (_v, a, b) => [{ p: a, dz: 0 }, { p: b, dz: 0 }], subidaViga: () => 0 };
   if (!losas.some((l) => l.plano !== undefined) && !panos.some((p) => p.plano !== undefined)) return nulo;
   const inc = new Inclinacion(cotas.map((c) => c ?? Number.NaN), eps, epsSnap);
   const bordes = new Map<number, (readonly Vec2[])[]>();
@@ -544,6 +546,7 @@ export function inclinacionFisico(f: ModeloFisico, eps = 1e-6, epsSnap = 0.05): 
     hay: true,
     plano: (id) => planos.get(id),
     esRampa: (id) => rampas.has(id),
+    enPlanta: (k) => bordes.has(k),
     subida,
     cotaLosa,
     partirViga: (v, a, b) => {
