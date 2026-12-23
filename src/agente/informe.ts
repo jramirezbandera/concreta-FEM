@@ -224,8 +224,31 @@ export function documentoInforme(d: DatosInforme): Bloque[] {
     if (pg.viento) {
       const v = pg.viento;
       titulo(3, "Viento (DB SE-AE)");
-      parrafo(`qb = ${num(v.qb, 3)} kN/m² (${v.qbOrigen === "zona" ? `zona ${v.zona}` : v.qbOrigen === "dada" ? "escrita" : "simplificada"}), aspereza ${v.aspereza}, rasante a ${num(v.rasante)} m, altura ${num(v.altura)} m. Según X: esbeltez ${num(v.x.esbeltez)}, cp = ${num(v.x.cp)}, cs = ${num(v.x.cs)}, e = ${num(v.x.e)} m; según Y: ${num(v.y.esbeltez)}, ${num(v.y.cp)}, ${num(v.y.cs)}, ${num(v.y.e)} m. Casos ${v.casos.join(", ")}: una fuerza por planta en el centro de su banda, desplazada ±e.`);
-      b.push({
+      if (v.caras) {
+        const c = v.caras;
+        parrafo(`qb = ${num(v.qb, 3)} kN/m² (${v.qbOrigen === "zona" ? `zona ${v.zona}` : v.qbOrigen === "dada" ? "escrita" : "simplificada"}), aspereza ${v.aspereza}, rasante a ${num(v.rasante)} m. Presión exterior de los faldones y las fachadas por zonas (Anejo D.3): qe·cpe, positiva contra la cara y negativa hacia fuera. En cada zona, con el coeficiente de 10 m² y el de 1 m²; cada pieza lleva el de su área de influencia. La resultante cuenta además, en los aleros, la presión de la fachada de debajo. Edificio cerrado, sin presión interior.`);
+        b.push({
+          tipo: "tabla",
+          cabecera: ["Cara", "Casos", "h (m)", "qe (kN/m²)", "Tabla", "Zonas: cpe (10 m² / 1 m²) → kN/m²", "Resultante Fx / Fy / Fz (kN)"],
+          numericas: [2, 3],
+          filas: c.caras.flatMap((x) => {
+            // Los casos que dan lo mismo en la cara, en una fila
+            const filas = new Map<string, { casos: string[]; resto: string[] }>();
+            c.variantes.forEach((va, i) => {
+              const k = x.casos[i]!;
+              const zonas = k.zonas.map((z) => `${z.zona} ${num(z.cpe10)}${z.cpe1 !== z.cpe10 ? ` / ${num(z.cpe1)}` : ""} → ${num(z.cpe10 * x.qe)}${z.cpe1 !== z.cpe10 ? ` / ${num(z.cpe1 * x.qe)}` : ""}`).join("; ");
+              const resto = [k.tabla, zonas, k.F.map((f) => kN(f)).join(" / ")];
+              const clave = resto.join("|");
+              const ya = filas.get(clave);
+              if (ya) ya.casos.push(...va.casos);
+              else filas.set(clave, { casos: [...va.casos], resto });
+            });
+            return [...filas.values()].map((f) => [x.id, f.casos.join(", "), num(x.h), num(x.qe, 3), ...f.resto]);
+          }),
+        });
+      }
+      if (!v.caras || v.x.plantas.length + v.y.plantas.length > 0) parrafo(`${v.caras ? "En los forjados con diafragma rígido: " : ""}qb = ${num(v.qb, 3)} kN/m² (${v.qbOrigen === "zona" ? `zona ${v.zona}` : v.qbOrigen === "dada" ? "escrita" : "simplificada"}), aspereza ${v.aspereza}, rasante a ${num(v.rasante)} m, altura ${num(v.altura)} m. Según X: esbeltez ${num(v.x.esbeltez)}, cp = ${num(v.x.cp)}, cs = ${num(v.x.cs)}, e = ${num(v.x.e)} m; según Y: ${num(v.y.esbeltez)}, ${num(v.y.cp)}, ${num(v.y.cs)}, ${num(v.y.e)} m. Casos ${v.casos.join(", ")}: una fuerza por planta en el centro de su banda, desplazada ±e.`);
+      if (!v.caras || v.x.plantas.length + v.y.plantas.length > 0) b.push({
         tipo: "tabla",
         cabecera: ["Planta", "z (m)", "ce", "qe (kN/m²)", "Área X (m²)", "F según X (kN)", "Área Y (m²)", "F según Y (kN)"],
         numericas: [1, 2, 3, 4, 5, 6, 7],
@@ -296,6 +319,8 @@ export function documentoInforme(d: DatosInforme): Bloque[] {
           return [h.caso, kN(h.V), kN(h.MH), ...so.gravitatorios.map((g) => num(h.C[g] ?? 0, 4)), m ? num(m.Q, 3) : "—", m ? (m.coeficiente === null ? "∞" : num(m.coeficiente, 3)) : "—", m?.combinacion ?? "—"];
         }),
       });
+      const deOtra = so.hipotesis.filter((h) => h.referencia);
+      if (deOtra.length) parrafo(`En ${deOtra.map((h) => h.caso).join(", ")}, que empujan y tiran de la cubierta, los C son los de la imperfección global en su dirección: miden la rigidez de la estructura, que no depende de cómo sople el viento.`);
       if (so.sinCarga.length) parrafo(`Sin carga horizontal (no se amplifican): ${so.sinCarga.join(", ")}.`);
       if (so.sinMomento?.length) parrafo(`Mueven la estructura sin momento volcador, fuera del método (no se amplifican): ${so.sinMomento.join(", ")}.`);
     }

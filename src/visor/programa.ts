@@ -19,7 +19,7 @@ import { modos as consultaModos, segundoOrden as consultaSegundoOrden, sismo as 
 import { opcionesSegundoOrden } from "../compilador/segundoOrden.ts";
 import { calcularImperfeccion, resolverImperfeccion, type ImperfeccionCalculada } from "../compilador/imperfeccion.ts";
 import type { Consultas } from "../compilador/consultas.ts";
-import type { CargaFisica, CasoFisico, ModeloFisico } from "../compilador/fisico.ts";
+import type { CargaFisica, CasoFisico, ModeloFisico, Vec2 } from "../compilador/fisico.ts";
 import { calcularSismo, CASOS_SISMO, casosSismo, tieneEspectro, type EspectroSismo } from "../compilador/sismo.ts";
 import { calcularViento, resolverViento, type CalculoViento } from "../compilador/viento.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
@@ -93,6 +93,14 @@ export type DatosViento = { definido: false } | ({ definido: true } & CalculoVie
 export function datosViento(f: ModeloFisico): DatosViento {
   const c = calcularViento(f);
   return c ? { definido: true, ...c } : { definido: false };
+}
+
+/** VC: las zonas de los faldones de una planta en un caso del viento del programa, con su presión (cpe de 10 m²). */
+export function zonasViento(d: DatosViento, planta: string, caso: string): { zona: string; q: number; contornos: readonly (readonly Vec2[])[] }[] {
+  const c = d.definido ? d.viento?.caras : undefined;
+  const i = c?.variantes.findIndex((v) => v.casos.includes(caso)) ?? -1;
+  if (!c || i < 0) return [];
+  return c.caras.filter((x) => x.tipo === "faldon" && x.planta === planta).flatMap((x) => x.casos[i]!.zonas.map((z) => ({ zona: z.zona, q: z.cpe10 * x.qe, contornos: z.contornos })));
 }
 
 /** Periodo hasta el que se dibuja el espectro, s, y su paso. */

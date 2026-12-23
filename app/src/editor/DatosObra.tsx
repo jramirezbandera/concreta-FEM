@@ -260,7 +260,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
 
   // Resúmenes
   const zona = a.viento?.zona ?? (emp.prov ? emp.prov.zonaEolica : undefined);
-  const resumenViento = a.viento ? `zona ${zona ?? "—"} · entorno ${a.viento.aspereza ?? "IV"} · 8 casos` : "sin viento del programa";
+  const resumenViento = a.viento ? `zona ${zona ?? "—"} · entorno ${a.viento.aspereza ?? "IV"} · ${m.faldones?.length || m.fachadas?.length ? "con sus faldones y fachadas" : "8 casos"}` : "sin viento del programa";
   const ab = a.sismo?.ab ?? emp.municipio?.ab;
   const mu = a.sismo?.mu;
   const resumenSismo = a.sismo

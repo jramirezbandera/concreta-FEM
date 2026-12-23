@@ -38,6 +38,7 @@ import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { Vec3 } from "../motor/modelo.ts";
 import { cargasPorPlanta, type Resumen } from "./consultas.ts";
 import { modeloEscrito } from "./modeloEscrito.ts";
+import { proponerFaldones } from "../editor/faldones.ts";
 import { seccionDeMadera } from "../editor/madera.ts";
 import { casiAlineados as gruposCasiAlineados, distancia, textoGrupo, TOLERANCIA_ALINEAR } from "../editor/alinear.ts";
 
@@ -1144,6 +1145,24 @@ function faldonesSinArriostrar(f: ModeloFisico): Registro[] {
   return [reg];
 }
 
+/**
+ * VC2 (`docs/fem3d/viento-cubiertas.md` §8): con el viento del programa, una cubierta de barras sin faldones no lo
+ * recibe, y sus barras saldrían comprobadas sin él.
+ */
+function cubiertaSinViento(f: ModeloFisico): Registro[] {
+  if (!f.acciones?.viento || !f.barras?.length) return [];
+  const sin = proponerFaldones(f);
+  if (!sin.length && !f.faldones?.length) return [];
+  const reg = new Registro("sensatez/cubierta-sin-viento", "Cubiertas de barras, con el viento", "con el viento del programa, un faldón de barras que no está en el modelo");
+  reg.aplica();
+  const plantas = [...new Set(sin.map((x) => x.faldon.planta))];
+  for (const p of plantas) {
+    const n = sin.filter((x) => x.faldon.planta === p).length;
+    reg.aviso(`La cubierta de barras de ${p} tiene ${n === 1 ? "una vertiente" : `${n} vertientes`} sin su faldón: el viento del programa no le llega y sus barras se comprueban sin él. Créelo${n === 1 ? "" : "s"} en Modelo, con «Faldón».`, [p]);
+  }
+  return [reg];
+}
+
 // ─── Objetos lejos del resto ────────────────────────────────────────────────────────────────────
 
 /**
@@ -1290,7 +1309,7 @@ export function sensatezPrevia(f: ModeloFisico, opciones?: OpcionesCompilacion):
   const e = modeloEscrito(f);
   const P = new Plantas(e);
   const eps = opciones?.epsSnap ?? 0.05;
-  return [...datos(e), ...lejanos(e), ...alineados(e), ...cargas(e), ...pilares(e, P, eps), ...bordes(e, P, eps), ...barrasComoVigas(e), ...faldonesSinArriostrar(e), ...unionesMadera(e)].map((r) => r.c);
+  return [...datos(e), ...lejanos(e), ...alineados(e), ...cargas(e), ...pilares(e, P, eps), ...bordes(e, P, eps), ...barrasComoVigas(e), ...faldonesSinArriostrar(e), ...cubiertaSinViento(e), ...unionesMadera(e)].map((r) => r.c);
 }
 
 export interface SensatezModelo {
@@ -1311,7 +1330,7 @@ export function sensatezModelo(f: ModeloFisico, opciones: OpcionesCompilacion | 
   // forjado); el peso propio, en el que se calcula (el que compila)
   const e = modeloEscrito(f);
   const Pe = e === f ? P : new Plantas(e);
-  const regs = [...datos(e), ...lejanos(e), ...alineados(e), ...cargas(e), ...cargasPorM2(e, Pe, res), ...pilares(e, Pe, eps), ...bordes(e, Pe, eps), ...barrasComoVigas(e), ...faldonesSinArriostrar(e), ...unionesMadera(e), pp.registro];
+  const regs = [...datos(e), ...lejanos(e), ...alineados(e), ...cargas(e), ...cargasPorM2(e, Pe, res), ...pilares(e, Pe, eps), ...bordes(e, Pe, eps), ...barrasComoVigas(e), ...faldonesSinArriostrar(e), ...cubiertaSinViento(e), ...unionesMadera(e), pp.registro];
   // El mismo orden que en el informe: datos, objetos lejos, casi alineados, cargas, cargas por planta, pilares, bordes y peso propio
   return { comprobaciones: regs.map((r) => r.c), pesoPropio: pp.desglose };
 }

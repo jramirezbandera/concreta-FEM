@@ -115,10 +115,10 @@ function subirPlantas(m: ModeloFisico, c: Coleccion, o: Objeto, k: number): Obje
 export type ResultadoTransformar = { ok: true; operacion: Operacion; avisos: string[]; nuevos: string[]; elegidos?: string[] } | { ok: false; mensaje: string };
 
 /** Lo que se transforma (lo demás no tiene geometría). */
-const GEOMETRICAS: ReadonlySet<Coleccion> = new Set(["pilares", "vigas", "barras", "apoyos", "cargas", "losas", "apoyosLineales", "bandas", "muros", "panos", "ejes"]);
+const GEOMETRICAS: ReadonlySet<Coleccion> = new Set(["pilares", "vigas", "barras", "apoyos", "cargas", "losas", "apoyosLineales", "bandas", "muros", "panos", "faldones", "fachadas", "ejes"]);
 
 /** El prefijo del id de una copia, como en las tablas (los paños, «F», como Renumerar). */
-const PREFIJO: Partial<Record<Coleccion, string>> = { pilares: "P", vigas: "V", apoyos: "A", cargas: "Q", losas: "L", apoyosLineales: "AL", bandas: "B", muros: "M", panos: "F", ejes: "E" };
+const PREFIJO: Partial<Record<Coleccion, string>> = { pilares: "P", vigas: "V", apoyos: "A", cargas: "Q", losas: "L", apoyosLineales: "AL", bandas: "B", muros: "M", panos: "F", faldones: "FA", fachadas: "FC", ejes: "E" };
 
 const igual = (a: Vec2, b: Vec2) => a[0] === b[0] && a[1] === b[1];
 
@@ -242,6 +242,22 @@ export class Transformador {
 
 const LADO_FIJO: Record<string, string> = { derecha: "izquierda", izquierda: "derecha", superior: "inferior", inferior: "superior" };
 
+/** VC: los coeficientes de viento a mano de una cara, con el sentido del viento girado o reflejado con ella. */
+function cpeTransformado(tr: Transformador, o: Objeto, avisos: string[]): { cpe?: Record<string, number> } {
+  const cpe = o.cpe as Record<string, number> | undefined;
+  if (!cpe || !Object.keys(cpe).length) return {};
+  const r: Record<string, number> = {};
+  let girado = false;
+  for (const [s, v] of Object.entries(cpe)) {
+    const signo = s[0] === "-" ? -1 : 1;
+    const [x, y] = tr.lineal(s[1] === "X" ? [signo, 0] : [0, signo]);
+    girado ||= Math.min(Math.abs(x), Math.abs(y)) > 1e-6;
+    r[Math.abs(x) >= Math.abs(y) - 1e-9 && !(Math.abs(Math.abs(x) - Math.abs(y)) < 1e-6 && s[1] === "Y") ? (x > 0 ? "+X" : "-X") : y > 0 ? "+Y" : "-Y"] = v;
+  }
+  if (girado) avisos.push(`${o.id}: revise sus coeficientes de viento a mano, que van por el sentido del viento y no según la cara.`);
+  return { cpe: r };
+}
+
 /** El punto fijo con los lados cambiados: `lr`, derecha ↔ izquierda; `ud`, superior ↔ inferior. */
 function cambiarFijo(f: PuntoFijo, lr: boolean, ud: boolean): PuntoFijo {
   return f
@@ -362,7 +378,7 @@ function soporteDe(c: CargaFisica): string | null {
     case "empuje":
       return c.muro;
     case "superficie":
-      return c.losa ?? c.pano ?? null;
+      return c.losa ?? c.pano ?? c.faldon ?? null;
     default:
       return null;
   }
@@ -433,6 +449,15 @@ function transformado(m: ModeloFisico, tr: Transformador, c: Coleccion, o: Objet
           })
         : undefined;
       return { ...o, contorno: linea(o.contorno as Vec2[]), ...(huecos ? { huecos } : {}), ...(plano ? { plano } : {}), ...(gira ? { direccion: direccion(o.direccion as number) } : {}) };
+    }
+    case "faldones": {
+      const huecos = anillos(o.huecos as Vec2[][] | undefined);
+      return { ...o, contorno: linea(o.contorno as Vec2[]), ...(huecos ? { huecos } : {}), ...cpeTransformado(tr, o, avisos) };
+    }
+    case "fachadas": {
+      const ps = linea(o.puntos as Vec2[]);
+      // Con el edificio a la izquierda: reflejada, se recorre al revés
+      return { ...o, puntos: tr.invierte ? [...ps].reverse() : ps, ...cpeTransformado(tr, o, avisos) };
     }
     case "bandas":
     case "ejes":
@@ -641,6 +666,11 @@ function copiar(m: ModeloFisico, tr: Transformador, todas: { c: Coleccion; o: Ob
       ocupados.add(id);
     } else id = nuevoId(c);
     n = { ...n, id, ...(planta !== null && "planta" in n ? { planta } : {}) };
+    if (c === "faldones" || c === "fachadas") {
+      const suyas = (x.apoya as string[]).map((b) => ((k) => k?.get(planta ?? "") ?? k?.get(""))(copias.get(b)));
+      if (suyas.some((b) => b === undefined)) return void avisos.push(`${c === "faldones" ? "El faldón" : "La fachada"} ${x.id} no se copia: elija también todas las piezas en que apoya.`);
+      n = { ...n, apoya: suyas };
+    }
     // LI: copiada a otra planta, el plano de una losa inclinada que nombra plantas las nombra desplazadas
     const propia = plantaDe(c, x);
     if (planta !== null && propia !== null && planta !== propia && (c === "losas" || c === "panos") && Array.isArray(n.plano)) {
@@ -661,7 +691,9 @@ function copiar(m: ModeloFisico, tr: Transformador, todas: { c: Coleccion; o: Ob
     if (s === null) error ??= `${id} se saldría del edificio: no hay ${Math.abs(sube) > 1 ? `${Math.abs(sube)} plantas` : "una planta"} ${sube > 0 ? "encima" : "debajo"} de ${propia}.`;
     return s === null ? null : [s];
   };
-  for (const { c, o: x } of piezas) {
+  // VC: los faldones y las fachadas, detrás de sus piezas, para que cada copia apoye en las copias
+  const apoyada = (p: { c: Coleccion }) => p.c === "faldones" || p.c === "fachadas";
+  for (const { c, o: x } of [...piezas.filter((p) => !apoyada(p)), ...piezas.filter(apoyada)]) {
     const propia = plantaDe(c, x);
     if (propia === null) crear(c, x, null);
     else for (const p of plantasCopia(x.id, propia) ?? []) crear(c, x, p);
@@ -674,7 +706,7 @@ function copiar(m: ModeloFisico, tr: Transformador, todas: { c: Coleccion; o: Ob
     if (soporte && copias.has(soporte)) {
       // Con su pieza: una copia por cada copia de la pieza, apuntando a ella
       for (const [planta, sid] of copias.get(soporte)!) {
-        const campo = carga.tipo === "viga" ? "viga" : carga.tipo === "pilar" ? "pilar" : carga.tipo === "empuje" ? "muro" : carga.tipo === "superficie" && carga.losa ? "losa" : "pano";
+        const campo = carga.tipo === "viga" ? "viga" : carga.tipo === "pilar" ? "pilar" : carga.tipo === "empuje" ? "muro" : carga.tipo === "superficie" && carga.losa ? "losa" : carga.tipo === "superficie" && carga.faldon ? "faldon" : carga.tipo === "barra" ? "barra" : "pano";
         let n = transformado(m, tr, "cargas", x, avisos);
         const id = idCarga(m, carga.caso, ocupados);
         ocupados.add(id);
@@ -739,6 +771,7 @@ export function asas(m: ModeloFisico, ids: readonly string[], planta: string): A
         break;
       case "vigas":
       case "apoyosLineales":
+      case "fachadas":
         if (enPlanta) linea("puntos", o.puntos as Vec2[]);
         break;
       case "muros":
@@ -751,6 +784,7 @@ export function asas(m: ModeloFisico, ids: readonly string[], planta: string): A
         break;
       case "losas":
       case "panos":
+      case "faldones":
         if (!enPlanta) break;
         linea("contorno", o.contorno as Vec2[]);
         anillos("huecos", o.huecos as Vec2[][] | undefined);

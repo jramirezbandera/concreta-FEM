@@ -1621,6 +1621,19 @@
   - **Se eligen varios** (arrastrando, Mayús, Ctrl o la cabecera) y la tira de arriba escribe en todos, en un paso de deshacer; también Igualar, Copiar, Pegar, Proponer, Soltar y Quitar. Los pilares iguales van juntos por defecto.
   - **Al cambiar una sección el cuadro sigue a la vista:** `ModoComprobacion` ya no se desmonta sin cálculo (`espera`).
   - `src/comprobaciones/cuadroPilares.ts` es puro y sirve también para los planos (PL4). Pasan los bancos de Chrome de Comprobación (co6) y del armazón (i1).
+- **2026-12-23: VC1 hecho, los faldones de una cubierta de barras y sus cargas por m²** (`docs/fem3d/viento-cubiertas.md` §7; primer tramo de la fase VC, el viento de las cubiertas sin diafragma, a petición del usuario). Sin faldones, el modelo de antes.
+  - **`faldones`** en el modelo físico: contorno y `apoya`, las barras o vigas que reciben el tablero. Una carga `superficie` con `faldon` se reparte en ellas por la regla de la palanca (`src/compilador/faldones.ts`), exacta.
+  - **El programa los ve en las barras** (`src/editor/faldones.ts`): la herramienta «Faldón», su ficha con el dibujo, la nieve con el μ de cada pendiente y `fem faldones`.
+  - **Validación:** a mano, al azar (1e-9) y las cinco cubiertas calculadas, barra a barra (≤ 0,5 %).
+  - **Decididas VC-a y VC-b; por confirmar por el usuario** VC-c, VC-d y VC1-a…VC1-c. Los bancos de Chrome no se han pasado.
+- **2026-12-23: VC2 hecho, el viento de las cubiertas de barras a un agua y a dos aguas** (`docs/fem3d/viento-cubiertas.md` §8). Sin faldones ni fachadas, los casos de antes con los mismos bits.
+  - **`fachadas`** en el modelo físico: donde no hay un forjado rígido arriba, la pared pasa su viento al pie y a la viga o los pares (`trabaja: "horizontal"`, a los pilares). La herramienta «Fachada» y `fem fachadas` proponen las que faltan.
+  - **Por zonas** (`src/compilador/vientoCaras.ts`): las tablas D.3, D.5 y D.6, con el área de influencia de cada pieza; hasta cuatro casos por sentido (`W+X1`…). El coeficiente de una cara se cambia a mano con `cpe`.
+  - **El segundo orden** de un viento que empuja y tira de los faldones mide la rigidez con la imperfección global; antes daba «inestable» en falso.
+  - **Avisos nuevos:** la cubierta de barras sin faldones y los apoyos de los que tira el viento.
+  - **Validación:** las tablas contra el texto oficial, una integración por puntos aparte y el equilibrio con el motor.
+  - **Por confirmar por el usuario:** VC2-a…VC2-e. Los bancos de Chrome no se han pasado.
+  - **Sigue VC3:** porches, marquesinas y cuatro aguas.
 - **Siguiente paso:**
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);
   - **pendiente (el usuario, 2026-12-23): repartir la propuesta de armado entre varios workers,** sólo en sobremesa (`optimizacion.md` §4). Antes de hacerlo, medir lo que gana y la memoria en el edificio de 7 plantas;

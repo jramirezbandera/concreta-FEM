@@ -18,15 +18,16 @@ import { cargasEnPesoPropio, casoCargasMuertas } from "../../../src/editor/casos
 import type { Plantillas } from "../../../src/editor/dibujo/herramientas.ts";
 import type { Operacion } from "../../../src/editor/operaciones.ts";
 import type { Vec3 } from "../../../src/motor/modelo.ts";
-import { IcCasos, IcForjado, IcMuro, IcPilar, IcViga } from "../armazon/iconos.tsx";
+import { resumenObjeto } from "../../../src/editor/resumenObjeto.ts";
+import { IcCasos, IcFaldon, IcForjado, IcMuro, IcPilar, IcViga } from "../armazon/iconos.tsx";
 import { Cabecera, Seccion } from "../componentes/comunes.tsx";
 import { useVisor } from "../contexto.ts";
 import { CampoCarga, NumeroCampo, Segmentado } from "../dibujo/Plantilla.tsx";
 import { cota, fmt } from "../fmt.ts";
 import { PasarACargasMuertas } from "./PesoPropio.tsx";
 
-const ICONO: Record<TipoPieza, typeof IcForjado> = { losa: IcForjado, pano: IcForjado, viga: IcViga, pilar: IcPilar, muro: IcMuro };
-const NOMBRE: Record<TipoPieza, string> = { losa: "Forjado", pano: "Forjado", viga: "Viga", pilar: "Pilar", muro: "Muro" };
+const ICONO: Record<TipoPieza, typeof IcForjado> = { losa: IcForjado, pano: IcForjado, faldon: IcFaldon, viga: IcViga, pilar: IcPilar, muro: IcMuro };
+const NOMBRE: Record<TipoPieza, string> = { losa: "Forjado", pano: "Forjado", faldon: "Faldón", viga: "Viga", pilar: "Pilar", muro: "Muro" };
 const NOMBRE_CARGA: Record<CargaFisica["tipo"], string> = { superficie: "Superficie", lineal: "Lineal", borde: "Borde", puntual: "Puntual", viga: "En viga", pilar: "En pilar", barra: "En barra", empuje: "Empuje" };
 
 const num = (x: number) => fmt(x, 2);
@@ -154,6 +155,8 @@ function geometria(m: ModeloFisico, d: Datos): string {
       const p = m.panos!.find((x) => x.id === d.id)!;
       return `${p.planta} · unidireccional · ${fmt(p.direccion, 0)}°`;
     }
+    case "faldon":
+      return resumenObjeto(m, "faldones", m.faldones!.find((x) => x.id === d.id)!) ?? "";
     case "viga": {
       const v = m.vigas!.find((x) => x.id === d.id)!;
       return `${v.planta} · ${v.seccion}`;
@@ -184,7 +187,7 @@ function Anadir({ d, caso, t, setPlantillas, editar }: { d: Datos; caso: string;
     const r = cargaEnPieza(m, c, d.id, lado);
     setError(typeof r === "string" ? r : editar(r.operacion, r.etiqueta));
   };
-  const forjado = d.tipo === "losa" || d.tipo === "pano";
+  const forjado = d.tipo === "losa" || d.tipo === "pano" || d.tipo === "faldon";
   const barra = d.tipo === "viga" || d.tipo === "pilar";
   return (
     <Seccion titulo={`Añadir en ${caso || "—"}`} valor={forjado ? "en todo él" : d.tipo === "muro" ? "en todo él" : "en toda la pieza"}>
@@ -261,7 +264,20 @@ export function ResumenCaso({ caso, setCaso }: { caso: string; setCaso?: (c: str
   return (
     <>
       <Cabecera icono={IcCasos} tipo="Caso activo · nada elegido" titulo={caso || "—"} mono detalle={c ? [c.nombre, c.accion ?? "sin acción", c.pesoPropio ? "con peso propio" : null].filter(Boolean).join(" · ") : undefined} />
-      {filas && (
+      {c?.programa && (
+        <Seccion titulo="Lo pone el programa">
+          <p className="nota">
+            {c.programa === "viento"
+              ? m?.faldones?.length || m?.fachadas?.length
+                ? "Las cargas salen de «Viento». Para cambiar el coeficiente de una cara, elija su faldón o su fachada en Modelo."
+                : "Las cargas salen de los datos de «Viento»."
+              : c.programa === "sismo"
+                ? "Las fuerzas salen de los datos de «Sismo»."
+                : "Las fuerzas salen de la inclinación de la estructura: se cambia en «Viento», pestaña «Segundo orden»."}
+          </p>
+        </Seccion>
+      )}
+      {filas && !(c?.programa && !filas.length) && (
         <Seccion titulo={`En ${planta}${r ? ` (${cota(r.cota)} m)` : ""}`} valor={filas.length ? `${resultante(total!)} kN` : "sin cargas"}>
           {filas.length > 0 ? (
             <table className="tb">
@@ -338,7 +354,7 @@ export function ResumenCaso({ caso, setCaso }: { caso: string; setCaso?: (c: str
 export function SobrePieza({ id }: { id: string }) {
   const { proyecto, setSeleccion } = useVisor();
   const c = proyecto.edicion?.proyecto.modelo.cargas?.find((x) => x.id === id);
-  const pieza = !c ? undefined : c.tipo === "superficie" ? (c.losa ?? c.pano) : c.tipo === "viga" ? c.viga : c.tipo === "pilar" ? c.pilar : c.tipo === "empuje" ? c.muro : undefined;
+  const pieza = !c ? undefined : c.tipo === "superficie" ? (c.losa ?? c.pano ?? c.faldon) : c.tipo === "viga" ? c.viga : c.tipo === "pilar" ? c.pilar : c.tipo === "empuje" ? c.muro : undefined;
   const m = proyecto.edicion?.proyecto.modelo;
   const juntas = m && c ? (cargasCoincidentes(m, (m.cargas ?? []).filter((x) => x.caso === c.caso)).get(id) ?? []).filter((x) => x.id !== id) : [];
   const otras = juntas.length > 0 && (

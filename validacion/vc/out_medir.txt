@@ -1,0 +1,15 @@
+qe = 0.561 kN/m² (zona A, aspereza IV, h = 5 m), pendiente 33.7°, e = 10 m
+teja, sin viento: 3 casos, 23 combinaciones de ELU; pares 0.20, nudillos 0.08, correas 0.31, hilera 0.22, diagonales NaN; menor carga en un pilar 5.2 kN, en todos 47.5 kN
+teja, zonas con cpe,10: 13 casos, 153 combinaciones de ELU; pares 0.30, nudillos 0.09, correas 0.39, hilera 0.22, diagonales NaN; menor carga en un pilar 0.3 kN, en todos 12.9 kN
+teja, zonas con cpe,10 × 2.20 (zona C, aspereza II): 13 casos, 153 combinaciones de ELU; pares 0.47, nudillos 0.10, correas 0.54, hilera 0.23, diagonales 0.02; menor carga en un pilar -6.6 kN, en todos -28.6 kN
+teja, zonas con cpe,1: 13 casos, 153 combinaciones de ELU; pares 0.30, nudillos 0.09, correas 0.39, hilera 0.22, diagonales NaN; menor carga en un pilar -2.1 kN, en todos 3.2 kN
+teja, zonas con cpe,1 × 2.20 (zona C, aspereza II): 13 casos, 153 combinaciones de ELU; pares 0.47, nudillos 0.10, correas 0.54, hilera 0.23, diagonales 0.02; menor carga en un pilar -12.5 kN, en todos -49.8 kN
+teja, el pésimo en todo el faldón: 13 casos, 153 combinaciones de ELU; pares 0.33, nudillos 0.09, correas 0.40, hilera 0.23, diagonales 0.02; menor carga en un pilar -3.6 kN, en todos -22.5 kN
+teja, el pésimo en todo el faldón × 2.20 (zona C, aspereza II): 13 casos, 153 combinaciones de ELU; pares 0.53, nudillos 0.12, correas 0.58, hilera 0.24, diagonales 0.04; menor carga en un pilar -15.9 kN, en todos -106.5 kN
+teja, zonas e interior +0,7/−0,5: 23 casos, 283 combinaciones de ELU; pares 0.37, nudillos 0.11, correas 0.46, hilera 0.23, diagonales 0.02; menor carga en un pilar -4.5 kN, en todos -22.1 kN
+teja, zonas e interior +0,7/−0,5 × 2.20 (zona C, aspereza II): 23 casos, 283 combinaciones de ELU; pares 0.64, nudillos 0.15, correas 0.71, hilera 0.25, diagonales 0.04; menor carga en un pilar -17.9 kN, en todos -105.6 kN
+panel, sin viento: 3 casos, 23 combinaciones de ELU; pares 0.14, nudillos 0.06, correas 0.19, hilera 0.13, diagonales NaN; menor carga en un pilar 2.7 kN, en todos 24.6 kN
+panel, zonas con cpe,10: 13 casos, 153 combinaciones de ELU; pares 0.24, nudillos 0.07, correas 0.27, hilera 0.14, diagonales 0.02; menor carga en un pilar -2.6 kN, en todos -10.1 kN
+panel, zonas con cpe,10 × 2.20 (zona C, aspereza II): 13 casos, 153 combinaciones de ELU; pares 0.41, nudillos 0.08, correas 0.41, hilera 0.14, diagonales 0.03; menor carga en un pilar -9.9 kN, en todos -51.6 kN
+panel, zonas e interior +0,7/−0,5: 23 casos, 283 combinaciones de ELU; pares 0.32, nudillos 0.09, correas 0.34, hilera 0.15, diagonales 0.03; menor carga en un pilar -7.8 kN, en todos -45.1 kN
+panel, zonas e interior +0,7/−0,5 × 2.20 (zona C, aspereza II): 23 casos, 283 combinaciones de ELU; pares 0.58, nudillos 0.14, correas 0.58, hilera 0.17, diagonales 0.04; menor carga en un pilar -21.2 kN, en todos -128.6 kN

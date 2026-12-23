@@ -22,6 +22,8 @@ import type { ModeloFisico, OpcionesCompilacion } from "../compilador/fisico.ts"
 import { calcular } from "../motor/calcular.ts";
 import type { ModeloAnalitico } from "../motor/modelo.ts";
 import { iniciarNucleo } from "../nucleo/index.ts";
+import { cubiertaParYNudillo } from "../pruebas/barras.ts";
+import { dosAguas } from "../pruebas/cubiertasViento.ts";
 import { casosValidos } from "../pruebas/comparar.ts";
 import { azar, fisicoAleatorio } from "../pruebas/fisicoAleatorio.ts";
 import { conForjadosAleatorios } from "../pruebas/forjadosAleatorios.ts";
@@ -308,6 +310,50 @@ describe("A4: render", () => {
     expect(fem(["render", ruta, "--planta", "N9"]).codigo).toBe(2);
     expect(fem(["render", ruta, "--vista", "uz", "--escala", "5:1:1"]).codigo).toBe(2);
     expect(fem(["render", ruta, "--vista", "uz", "--escala", "a lo bestia"]).codigo).toBe(2);
+  });
+});
+
+describe("VC: faldones", () => {
+  it("los propone con lo que recoge cada pieza y, con --escribir, los pone y deja la copia", () => {
+    const ruta = escribir({ ...cubiertaParYNudillo(), cargas: [] });
+    const antes = readFileSync(ruta, "utf8");
+    const a = fem(["faldones", ruta]).json as unknown as { propuestos: { id: string; m2Reales: number; recogen: { m2: number }[] }[]; escrito: boolean };
+    expect(a.propuestos.map((p) => p.id)).toEqual(["FA1", "FA2"]);
+    for (const p of a.propuestos) expect(p.recogen.reduce((s, x) => s + x.m2, 0)).toBeCloseTo(p.m2Reales, 3);
+    expect([a.escrito, readFileSync(ruta, "utf8")]).toEqual([false, antes]);
+    const b = fem(["faldones", ruta, "--escribir"]).json as unknown as { escrito: boolean; valido: boolean };
+    expect([b.escrito, b.valido, readFileSync(`${ruta}.bak`, "utf8")]).toEqual([true, true, antes]);
+    const c = fem(["faldones", ruta]).json as unknown as { propuestos: unknown[]; yaEstan: { id: string }[] };
+    expect([c.propuestos, c.yaEstan.map((x) => x.id)]).toEqual([[], ["FA1", "FA2"]]);
+  });
+});
+
+describe("VC: fachadas", () => {
+  it("las propone con lo que recoge cada pieza y el pie, las pone con --escribir, y el viento de la cubierta calcula", () => {
+    const ruta = escribir({ ...dosAguas(), fachadas: undefined } as never);
+    const antes = readFileSync(ruta, "utf8");
+    const v = fem(["validar", ruta]);
+    expect((v.json.diagnosticos as { codigo: string }[]).map((d) => d.codigo)).toContain("viento/planta-sin-diafragma");
+    const a = fem(["fachadas", ruta]).json as unknown as { propuestas: { id: string; m2: number; m2Pie: number; recogen: { m2: number }[] }[]; escrito: boolean };
+    expect(a.propuestas.map((p) => p.id)).toEqual(["FC1", "FC2", "FC3", "FC4"]);
+    for (const p of a.propuestas) expect(p.m2Pie + p.recogen.reduce((s, x) => s + x.m2, 0)).toBeCloseTo(p.m2, 2);
+    expect([a.escrito, readFileSync(ruta, "utf8")]).toEqual([false, antes]);
+    const b = fem(["fachadas", ruta, "--escribir"]).json as unknown as { escrito: boolean; valido: boolean };
+    expect([b.escrito, b.valido, readFileSync(`${ruta}.bak`, "utf8")]).toEqual([true, true, antes]);
+    expect(fem(["fachadas", ruta]).json).toMatchObject({ propuestas: [] });
+  });
+  it("el informe da el viento de cada cara y avisa cuando levanta la cubierta de sus apoyos", () => {
+    const estado = (m: ModeloFisico) => {
+      const r = fem(["revisar", escribir(m)]);
+      expect(r.codigo).toBe(0);
+      const md = readFileSync(join(dir, (r.json.informe as { markdown: string }).markdown), "utf8");
+      for (const c of [...m.faldones!, ...m.fachadas!]) expect(md).toContain(`| ${c.id} | W`);
+      return (r.json.comprobaciones as { codigo: string; estado: string }[]).find((x) => x.codigo === "sensatez/levantamiento")?.estado;
+    };
+    expect(estado(dosAguas())).toBe("bien");
+    // Sin la teja, con postes de madera y en la costa
+    const f = dosAguas({ zona: "C", aspereza: "I" });
+    expect(estado({ ...f, cargas: [], pilares: f.pilares!.map((p) => ({ ...p, seccion: "durmiente" })) })).toBe("avisos");
   });
 });
 

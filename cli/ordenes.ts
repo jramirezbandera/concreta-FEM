@@ -42,6 +42,9 @@ import { armadoPropuestoMuros, comprobarMuros } from "../src/comprobaciones/muro
 import { armadoPropuestoPunzonamiento, comprobarPunzonamientos, placasPropuestas } from "../src/comprobaciones/punzonamiento.ts";
 import { armadoPropuestoCombinadas, armadoPropuestoZapatasCorridas, armadoPropuestoVigasCimentacion, armadoPropuestoZapatas, comprobarZapatas } from "../src/comprobaciones/zapatas.ts";
 import { DATOS_ARMADO } from "../src/comprobaciones/armado.ts";
+import { crearFaldones, fichaFaldon, proponerFaldones } from "../src/editor/faldones.ts";
+import { crearFachadas, fichaFachada, proponerFachadas } from "../src/editor/fachadas.ts";
+import type { Fachada, Faldon } from "../src/compilador/fisico.ts";
 import { proponerAlinear, textoGrupo, TOLERANCIA_ALINEAR } from "../src/editor/alinear.ts";
 import { operacionVigasBorde, proponerVigasBorde } from "../src/editor/vigasBorde.ts";
 import { aplicar } from "../src/editor/operaciones.ts";
@@ -129,6 +132,12 @@ const AYUDA = `fem — Concreta FEM 3D desde la línea de órdenes (docs/fem3d/a
   fem alinear <proyecto.json> [--tolerancia 0.03] [--escribir]
       pilares y vértices casi alineados según los ejes (a menos de la tolerancia, en m, sin coincidir) y adónde los llevaría;
       sólo propone: con --escribir, los mueve y reescribe el proyecto (deja el de antes en <proyecto>.json.bak)
+  fem faldones <proyecto.json> [--escribir]
+      los faldones que se ven en una cubierta de barras (contorno, piezas en que apoya el tablero, pendiente y m²), para darles cargas por m²;
+      sólo propone: con --escribir, los pone y reescribe el proyecto (deja el de antes en <proyecto>.json.bak)
+  fem fachadas <proyecto.json> [--escribir]
+      las fachadas que faltan bajo los faldones (lado, pie, piezas que las sujetan y m²), que recogen el viento donde no hay un forjado rígido arriba;
+      sólo propone: con --escribir, las pone y reescribe el proyecto (deja el de antes en <proyecto>.json.bak)
   fem vigas-borde <proyecto.json> [--losa L]… [--ancho 0.30] [--canto <el de la losa>] [--escribir]
       los zunchos de los bordes libres de cada losa, como «Vigas de borde» del editor (por el eje de los pilares del lado o enrasados por fuera);
       sólo propone: con --escribir, los pone y reescribe el proyecto (deja el de antes en <proyecto>.json.bak)
@@ -624,6 +633,10 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
     }
     case "alinear":
       return alinearOrden(a, mal);
+    case "faldones":
+      return faldonesOrden(a);
+    case "fachadas":
+      return fachadasOrden(a);
     case "vigas-borde":
       return vigasBordeOrden(a, mal);
     case "comprobar":
@@ -1052,6 +1065,82 @@ async function balastosOrden(a: Argumentos, mal: (m: string) => Salida): Promise
       ]),
     },
   };
+}
+
+/**
+ * `fem fachadas` (VC, `docs/fem3d/viento-cubiertas.md` §8): los lados de las cubiertas con faldones que no
+ * tienen fachada, y las que ya están, con lo que recoge cada pieza y lo que baja al pie. Sólo propone; con
+ * `--escribir`, las pone todas (una que no se sostiene da su error al validar), deja el fichero de antes en `.bak`.
+ */
+function fachadasOrden(a: Argumentos): Salida {
+  const orden = "fachadas";
+  const l = leer(orden, a.posicionales[0]);
+  if ("codigo" in l) return l;
+  const m = l.proyecto.modelo;
+  const datos = (id: string, f: Omit<Fachada, "id">) => {
+    const d = fichaFachada(m, { id, ...f });
+    const recogen = new Map(d.piezas.filter((p) => p.Q !== undefined).map((p) => [p.id, { pieza: p.id, m2: p.Q! }]));
+    return { ...(d.geometria ? { largo: d.geometria.L, m2: d.geometria.pared.area, m2Pie: d.pie } : {}), ...(recogen.size ? { recogen: [...recogen.values()] } : {}), ...(d.problema ? { problema: d.problema } : {}) };
+  };
+  const ps = proponerFachadas(m);
+  const nuevas = ps.length ? crearFachadas(m, ps) : null;
+  const json: Record<string, unknown> = {
+    orden,
+    ok: true,
+    propuestas: ps.map((p, i) => ({ id: nuevas!.ids[i], ...p.fachada, ...datos("propuesta", p.fachada) })),
+    yaEstan: (m.fachadas ?? []).map((f) => ({ id: f.id, planta: f.planta, desde: f.desde, puntos: f.puntos, apoya: f.apoya, ...datos(f.id, f) })),
+  };
+  if (!a.banderas.has("escribir") || !nuevas) return { codigo: CODIGO.bien, json: { ...json, escrito: false } };
+  const r = aplicar(l.proyecto, nuevas.operacion);
+  if (!r.ok) return { codigo: CODIGO.errores, json: { ...json, ok: false, escrito: false, ...listaDiagnosticos(r.errores) } };
+  writeFileSync(`${l.ruta}.bak`, readFileSync(l.ruta));
+  writeFileSync(l.ruta, serializar(r.proyecto), "utf8");
+  const lc = conCalculo(l.ruta, r.proyecto);
+  const c0 = compilar(lc.calculo.modelo, lc.calculo.opciones);
+  const c = { ...c0, diagnosticos: diagnosticosCalculo(lc, c0.diagnosticos) } as typeof c0;
+  Object.assign(json, { escrito: true, proyecto: rel(l.ruta), copia: rel(`${l.ruta}.bak`), huella: c.huella, valido: c.valido, ...listaDiagnosticos(c.diagnosticos.filter((x) => x.severidad === "error")) });
+  return { codigo: CODIGO.bien, json };
+}
+
+/**
+ * `fem faldones` (VC, `docs/fem3d/viento-cubiertas.md` §4): los faldones que se ven en las barras del
+ * proyecto y que todavía no están en él, y los que ya están con lo que recoge cada pieza. Sólo propone;
+ * con `--escribir`, pone los que se pueden repartir, deja el fichero de antes en `.bak` y escribe el
+ * formato canónico.
+ */
+function faldonesOrden(a: Argumentos): Salida {
+  const orden = "faldones";
+  const l = leer(orden, a.posicionales[0]);
+  if ("codigo" in l) return l;
+  const m = l.proyecto.modelo;
+  const datos = (id: string, f: Omit<Faldon, "id">) => {
+    const d = fichaFaldon(m, { id, ...f });
+    const g = d.geometria;
+    const recogen = new Map(d.piezas.filter((p) => p.Q !== undefined).map((p) => [p.id, { pieza: p.id, tablero: p.ancho!, m2: p.Q! }]));
+    return { ...(g ? { pendiente: g.pendiente, m2Planta: g.area, m2Reales: g.areaReal } : {}), ...(recogen.size ? { recogen: [...recogen.values()] } : {}), ...(d.problema ? { problema: d.problema } : {}), ...(d.avisos.length ? { avisos: d.avisos } : {}) };
+  };
+  const ps = proponerFaldones(m);
+  const bien = ps.filter((p) => !p.problema);
+  const nuevos = bien.length ? crearFaldones(m, bien) : null;
+  const json: Record<string, unknown> = {
+    orden,
+    ok: true,
+    propuestos: ps.map((p) => ({ ...(p.problema ? {} : { id: nuevos!.ids[bien.indexOf(p)] }), ...p.faldon, pares: p.pares, ...datos("propuesto", p.faldon) })),
+    yaEstan: (m.faldones ?? []).map((f) => ({ id: f.id, planta: f.planta, apoya: f.apoya, ...datos(f.id, f) })),
+  };
+  if (!a.banderas.has("escribir") || !nuevos) {
+    json.escrito = false;
+    return { codigo: CODIGO.bien, json };
+  }
+  const r = aplicar(l.proyecto, nuevos.operacion);
+  if (!r.ok) return { codigo: CODIGO.errores, json: { ...json, ok: false, escrito: false, ...listaDiagnosticos(r.errores) } };
+  writeFileSync(`${l.ruta}.bak`, readFileSync(l.ruta));
+  writeFileSync(l.ruta, serializar(r.proyecto), "utf8");
+  const lc = conCalculo(l.ruta, r.proyecto);
+  const c0 = compilar(lc.calculo.modelo, lc.calculo.opciones);
+  const c = { ...c0, diagnosticos: diagnosticosCalculo(lc, c0.diagnosticos) } as typeof c0;
+  Object.assign(json, { escrito: true, proyecto: rel(l.ruta), copia: rel(`${l.ruta}.bak`), huella: c.huella, valido: c.valido, ...listaDiagnosticos(c.diagnosticos.filter((x) => x.severidad === "error")) });
+  return { codigo: CODIGO.bien, json };
 }
 
 /**

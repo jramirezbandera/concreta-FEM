@@ -534,6 +534,9 @@
             "pano": {
               "type": "string"
             },
+            "faldon": {
+              "type": "string"
+            },
             "zona": {
               "type": "array",
               "items": {
@@ -769,6 +772,24 @@
       ],
       "additionalProperties": false
     },
+    "CpeAMano": {
+      "type": "object",
+      "properties": {
+        "+X": {
+          "type": "number"
+        },
+        "-X": {
+          "type": "number"
+        },
+        "+Y": {
+          "type": "number"
+        },
+        "-Y": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
     "Duracion": {
       "enum": [
         "corta",
@@ -875,6 +896,105 @@
         "planta",
         "x",
         "y"
+      ],
+      "additionalProperties": false
+    },
+    "Fachada": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nombre": {
+          "type": "string"
+        },
+        "planta": {
+          "type": "string"
+        },
+        "desde": {
+          "type": "string"
+        },
+        "puntos": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/Vec2"
+            },
+            {
+              "$ref": "#/$defs/Vec2"
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "apoya": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "trabaja": {
+          "enum": [
+            "horizontal",
+            "vertical"
+          ]
+        },
+        "cpe": {
+          "$ref": "#/$defs/CpeAMano"
+        }
+      },
+      "required": [
+        "id",
+        "planta",
+        "desde",
+        "puntos",
+        "apoya"
+      ],
+      "additionalProperties": false
+    },
+    "Faldon": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nombre": {
+          "type": "string"
+        },
+        "planta": {
+          "type": "string"
+        },
+        "contorno": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          }
+        },
+        "huecos": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Vec2"
+            }
+          }
+        },
+        "apoya": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cpe": {
+          "$ref": "#/$defs/CpeAMano"
+        }
+      },
+      "required": [
+        "id",
+        "planta",
+        "contorno",
+        "apoya"
       ],
       "additionalProperties": false
     },
@@ -1243,6 +1363,18 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/PanoUnidireccional"
+          }
+        },
+        "faldones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Faldon"
+          }
+        },
+        "fachadas": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Fachada"
           }
         },
         "casos": {

@@ -35,7 +35,7 @@ import { indiceIds } from "../../../src/editor/referencias.ts";
 import { Chip, Desplegable, Disposicion, GrupoBarra, GrupoPlegable, Herramienta, Hueco, Campo, Separador, type Pestana } from "../armazon/Disposicion.tsx";
 import { FichaAcciones } from "../editor/FichaAcciones.tsx";
 import { IcNieve, IcSismo, IcViento } from "../armazon/iconos.tsx";
-import { IcAPlantas, IcApoyo, IcApoyoLineal, IcBarra, IcCarga, IcCasos, IcCombinaciones, IcEjes, IcEmpuje, IcEnBarra, IcAbacos, IcHueco, IcLineal, IcLosa, IcLosaCimentacion, IcZapataCorrida, IcMateriales, IcMuro, IcObra, IcPilar, IcPlanta, IcPlantas, IcPuntual, IcSecciones, IcSuperficie, IcViga, IcZapata, IcVigaCimentacion, type Icono } from "../armazon/iconos.tsx";
+import { IcAPlantas, IcApoyo, IcApoyoLineal, IcBarra, IcCarga, IcCasos, IcCombinaciones, IcEjes, IcEmpuje, IcEnBarra, IcFachada, IcFaldon, IcAbacos, IcHueco, IcLineal, IcLosa, IcLosaCimentacion, IcZapataCorrida, IcMateriales, IcMuro, IcObra, IcPilar, IcPlanta, IcPlantas, IcPuntual, IcSecciones, IcSuperficie, IcViga, IcZapata, IcVigaCimentacion, type Icono } from "../armazon/iconos.tsx";
 import { usePaneles } from "../armazon/paneles.ts";
 import { eleccionLista } from "../armazon/eleccionLista.ts";
 import { Aviso, Cabecera, Equilibrio, Fila, ListaDiagnosticos, Seccion, AvisoDesactualizado } from "../componentes/comunes.tsx";
@@ -84,7 +84,7 @@ import { borrarAbacos, esIdAbaco, leerIdAbaco, nombreAbaco, toleranciaAbacos } f
 /** Lo que se puede copiar a otras plantas (los pilares ya van de una planta a otra). */
 const COPIABLES: ReadonlySet<NombreTabla> = new Set(["vigas", "forjados", "apoyos", "apoyosLineales", "cargas"]);
 /** El icono de cada tipo en el navegador (los de la barra de herramientas). */
-const ICONO_TABLA: Partial<Record<NombreTabla, Icono>> = { pilares: IcPilar, vigas: IcViga, barras: IcBarra, forjados: IcLosa, muros: IcMuro, apoyos: IcApoyo, apoyosLineales: IcApoyoLineal, ejes: IcEjes, cargas: IcCarga };
+const ICONO_TABLA: Partial<Record<NombreTabla, Icono>> = { pilares: IcPilar, vigas: IcViga, barras: IcBarra, forjados: IcLosa, faldones: IcFaldon, fachadas: IcFachada, muros: IcMuro, apoyos: IcApoyo, apoyosLineales: IcApoyoLineal, ejes: IcEjes, cargas: IcCarga };
 /** La escala de las cargas en el alzado y el 3D (por la que se multiplica la automática). */
 const ESCALAS = ["0.25", "0.5", "1", "2", "4"] as const;
 type Escala = (typeof ESCALAS)[number];
@@ -564,7 +564,7 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
         <>
           <GrupoBarra nombre="Acciones">
           <Herramienta icono={IcCasos} nombre="Casos" onClick={() => abrirGestor({ coleccion: "casos" })} title="El gestor de casos: los típicos del CTE con un clic, los casos típicos de una vez, y la tabla desde él" />
-          <Herramienta icono={IcViento} nombre="Viento" puesto={e.casos.some((c) => c.programa === "viento")} onClick={() => setDialogo("viento")} title="El viento del programa (DB SE-AE): zona, aspereza y rasante; da 8 casos con una fuerza por planta" />
+          <Herramienta icono={IcViento} nombre="Viento" puesto={e.casos.some((c) => c.programa === "viento")} onClick={() => setDialogo("viento")} title="El viento del programa (DB SE-AE): zona, aspereza y rasante; una fuerza por planta y, en las cubiertas de barras, la presión de cada cara" />
           <Herramienta icono={IcNieve} nombre="Nieve" puesto={(modeloEd?.casos ?? []).some((c) => c.accion?.tipo === "S")} onClick={() => setDialogo("nieve")} title="Nieve (DB SE-AE 3.5): sk del emplazamiento y el caso de nieve; las cargas, en las cubiertas" />
           <Herramienta icono={IcSismo} nombre="Sismo" puesto={e.casos.some((c) => c.programa === "sismo")} onClick={() => setDialogo("sismo")} title="Sismo (NCSE-02): municipio, terreno y ductilidad; masas, modos y espectro de respuesta" />
           </GrupoBarra>
@@ -572,7 +572,7 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
           <GrupoBarra nombre="Cargas">
           <Herramienta icono={IcPuntual} nombre="Puntual" activa={foto.herramienta === "puntual"} onClick={() => elegirHerramienta("puntual")} title="Puntual: un clic donde va (en un alzado o en el 3D, en el nivel de una planta); F y M en Propiedades" />
           <Herramienta icono={IcLineal} nombre="Lineal" activa={foto.herramienta === "lineal"} onClick={() => elegirHerramienta("lineal")} title="Lineal: clic a clic (en un alzado o en el 3D, en una planta); doble clic o Intro termina" />
-          <Herramienta icono={IcSuperficie} nombre="Superficie" activa={foto.herramienta === "superficie"} onClick={() => elegirHerramienta("superficie")} title="Superficie: un clic en un forjado, o una zona, en el caso activo. Esc vuelve a Elegir" />
+          <Herramienta icono={IcSuperficie} nombre="Superficie" activa={foto.herramienta === "superficie"} onClick={() => elegirHerramienta("superficie")} title="Superficie: un clic en un forjado o en un faldón, o una zona, en el caso activo. Esc vuelve a Elegir" />
           <Herramienta icono={IcEnBarra} nombre="Por elemento" activa={foto.herramienta === "barra"} onClick={() => elegirHerramienta("barra")} title="Por elemento: un clic en una viga, un pilar o una barra (la pieza entera), o dos en un tramo" />
           <Herramienta icono={IcEmpuje} nombre="Empuje" activa={foto.herramienta === "empuje"} onClick={() => elegirHerramienta("empuje")} title="Dibujar empujes en el caso activo: un clic en un muro, del lado del terreno. Esc vuelve a Elegir" />
           </GrupoBarra>
@@ -638,6 +638,8 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
           <Herramienta icono={IcLosa} nombre="Forjado" activa={foto.herramienta === "forjado"} onClick={() => elegirHerramienta("forjado")} title="Forjado: un clic dentro de un recuadro cerrado, o un polígono. Esc vuelve a Elegir" />
           <Herramienta icono={IcHueco} nombre="Hueco" activa={foto.herramienta === "hueco"} onClick={() => elegirHerramienta("hueco")} title="Hueco: un rectángulo o un polígono; en un muro, dos clics por su eje. Esc vuelve a Elegir" />
           <Herramienta icono={IcAbacos} nombre="Ábaco" activa={foto.herramienta === "abaco"} onClick={() => elegirHerramienta("abaco")} title="Ábaco: un clic en un pilar de un reticular, o un rectángulo. Esc vuelve a Elegir" />
+          <Herramienta icono={IcFaldon} nombre="Faldón" activa={foto.herramienta === "faldon"} onClick={() => elegirHerramienta("faldon")} title="Faldón: un clic sobre los pares de una cubierta; recoge las cargas por m². Esc vuelve a Elegir" />
+          <Herramienta icono={IcFachada} nombre="Fachada" activa={foto.herramienta === "fachada"} onClick={() => elegirHerramienta("fachada")} title="Fachada: un clic en un lado de la cubierta; recoge el viento donde no hay un forjado rígido arriba. Esc vuelve a Elegir" />
           </GrupoBarra>
           <Separador />
           <GrupoBarra nombre="Vínculos">
@@ -1215,7 +1217,7 @@ function NavModelo({ plantillas }: { plantillas: ReactNode }) {
     <>
       <Proyecto />
       <Situacion />
-      <Objetos tablas={["pilares", "vigas", "barras", "forjados", "muros", "apoyos", "apoyosLineales", "ejes"]} zapatas />
+      <Objetos tablas={["pilares", "vigas", "barras", "forjados", "faldones", "fachadas", "muros", "apoyos", "apoyosLineales", "ejes"]} zapatas />
       {plantillas}
       <NavVistas />
     </>

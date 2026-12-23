@@ -97,7 +97,7 @@ export function cargas3D(f: ModeloFisico, origen: [number, number, number], caso
   const piezaDe = (g: CargaFisica): [string | null, ObjetoCarga3D["tipoPieza"]] => {
     switch (g.tipo) {
       case "superficie":
-        return g.losa ? [g.losa, "losa"] : g.pano ? [g.pano, "pano"] : [null, "losa"];
+        return g.losa ? [g.losa, "losa"] : g.pano ? [g.pano, "pano"] : g.faldon ? [null, "barra"] : [null, "losa"];
       case "borde":
         return [g.losa, "losa"];
       case "lineal":

@@ -12,7 +12,7 @@ type V3 = [number, number, number];
 function sitio(f: ModeloFisico, g: CargaFisica): string {
   switch (g.tipo) {
     case "superficie": {
-      const sobre = g.losa ? f.losas?.find((l) => l.id === g.losa) : g.pano ? f.panos?.find((p) => p.id === g.pano) : undefined;
+      const sobre = g.losa ? f.losas?.find((l) => l.id === g.losa) : g.pano ? f.panos?.find((p) => p.id === g.pano) : g.faldon ? f.faldones?.find((p) => p.id === g.faldon) : undefined;
       const anillos = g.zona ? [g.zona] : sobre ? [sobre.contorno, ...((sobre.huecos ?? []) as Vec2[][])] : [];
       return JSON.stringify(["S", g.planta, anillos, g.zona ? (g.losa ?? g.pano ?? null) : null, g.medida ?? null, anillos.length ? null : g.id]);
     }

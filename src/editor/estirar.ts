@@ -155,6 +155,11 @@ function vertices(m: ModeloFisico, f: (id: string, p: Vec2) => void): void {
     lista(l.id, l.contorno);
     for (const h of l.huecos ?? []) lista(l.id, h);
   }
+  for (const l of m.faldones ?? []) {
+    lista(l.id, l.contorno);
+    for (const h of l.huecos ?? []) lista(l.id, h);
+  }
+  for (const x of m.fachadas ?? []) lista(x.id, x.puntos);
   for (const b of m.bandas ?? []) lista(b.id, [b.desde, b.hasta]);
   for (const c of m.cargas ?? []) {
     if (c.tipo === "puntual") f(c.id, [c.x, c.y]);
@@ -330,6 +335,15 @@ export function estirar(m: ModeloFisico, e: Estiramiento, valor: number): Result
     }) as typeof l.plano;
     const mismoPlano = !plano || plano.every((q, i) => q === l.plano![i]);
     if (contorno !== l.contorno || huecos !== l.huecos || !mismoPlano) cambiar("panos", l, { ...l, contorno, ...(huecos ? { huecos } : {}), ...(plano && !mismoPlano ? { plano } : {}) });
+  }
+  for (const l of m.faldones ?? []) {
+    const contorno = linea(l.contorno);
+    const huecos = anillos(l.huecos);
+    if (contorno !== l.contorno || huecos !== l.huecos) cambiar("faldones", l, { ...l, contorno, ...(huecos ? { huecos } : {}) });
+  }
+  for (const x of m.fachadas ?? []) {
+    const puntos = linea(x.puntos);
+    if (puntos.some((p, i) => p !== x.puntos[i])) cambiar("fachadas", x, { ...x, puntos });
   }
   for (const b of m.bandas ?? []) {
     const ps = linea([b.desde, b.hasta] as const);

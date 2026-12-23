@@ -227,7 +227,7 @@ export function resumen(p: Proyecto, c: Extract<ResultadoCompilacion, { valido: 
   const avisos: Record<string, number> = {};
   for (const d of c.diagnosticos) if (d.severidad !== "error") avisos[d.codigo] = (avisos[d.codigo] ?? 0) + 1;
   const objetos: Record<string, number> = {};
-  for (const clave of ["plantas", "pilares", "vigas", "losas", "panos", "muros", "apoyos", "apoyosLineales", "bandas", "casos", "cargas"] as const) {
+  for (const clave of ["plantas", "pilares", "vigas", "losas", "panos", "faldones", "fachadas", "muros", "apoyos", "apoyosLineales", "bandas", "casos", "cargas"] as const) {
     const n = (f[clave] as readonly unknown[] | undefined)?.length ?? 0;
     if (n) objetos[clave] = n;
   }

@@ -343,6 +343,34 @@ export function sensatezResultados(q: Consultas, res: Resumen, opciones?: Opcion
     }
   }
 
+  // ─── Lo que levanta el viento de una cubierta (fase VC) ─────────────────────────────────────────
+  // El programa no comprueba las uniones: dice de qué apoyos tira la cubierta y con cuánto
+  const conFaldones = f.casos.some((c) => c.accion?.tipo === "W") && !!f.faldones?.length && !!cjAxil;
+  const lev = new Registro("sensatez/levantamiento", "Apoyos de los que tira la cubierta", `Fz < 0 en alguna combinación (${cjAxil?.descripcion ?? "ninguna"})`);
+  if (conFaldones) {
+    lev.aplica();
+    const tiran: { id: string; F: number; comb: string }[] = [];
+    for (const o of q.objetosReaccion()) {
+      if (o.tipo === "losa de cimentación") continue;
+      const r = q.reacciones(o.id);
+      if (!r.valido || !r.valor.nudos) continue;
+      let peor = { F: Infinity, comb: "" };
+      cjAxil!.factores.forEach((fa, k) => {
+        const F = q.combinar(r.valor.resultante, 6, fa)[2]!;
+        if (F < peor.F) peor = { F, comb: cjAxil!.nombres[k]! };
+      });
+      lev.peor(-peor.F, `${o.id}: ${num(peor.F)} kN`);
+      if (peor.F < -1e-3) tiran.push({ id: o.id, ...peor });
+    }
+    tiran.sort((a, b) => a.F - b.F || (a.id < b.id ? -1 : 1));
+    if (tiran.length)
+      lev.aviso(
+        `El viento levanta la cubierta más de lo que pesa: tira hacia arriba de ${tiran.slice(0, 6).map((x) => `${x.id} (${num(-x.F)} kN)`).join(", ")}${tiran.length > 6 ? ` y ${tiran.length - 6} más` : ""}, con ${tiran[0]!.comb} en ${tiran[0]!.id}. Hay que anclar esas bases y las uniones de la cubierta hasta ellas: el programa no comprueba las uniones.`,
+        tiran.map((x) => x.id),
+        { F: tiran[0]!.F, comb: tiran[0]!.comb },
+      );
+  }
+
   // ─── Losas de cimentación (fase LC): el despegue y la tensión admisible ──────────────────────
   const cimentadas = (f.losas ?? []).filter((l) => l.cimentacion);
   const cjTerreno = cjFlechas ?? conjunto(q, { tipo: "casos" });
@@ -361,7 +389,7 @@ export function sensatezResultados(q: Consultas, res: Resumen, opciones?: Opcion
   }
 
   return {
-    comprobaciones: [trib, ev, el, fl, de, ax, ...(traccion.length ? [ct] : []), ...(cimentadas.length ? [dsp, ten] : [])].map((r) => r.c),
+    comprobaciones: [trib, ev, el, fl, de, ax, ...(traccion.length ? [ct] : []), ...(conFaldones ? [lev] : []), ...(cimentadas.length ? [dsp, ten] : [])].map((r) => r.c),
     gravedad: grav,
     combinaciones: { flechas: cjFlechas?.descripcion ?? "ninguna", desplomes: cjDesplome?.descripcion ?? "ninguna", axil: cjAxil?.descripcion ?? "ninguna" },
     tributaria: comparados,

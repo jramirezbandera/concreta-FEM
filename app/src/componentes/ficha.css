@@ -292,3 +292,19 @@
 .croquis .cq-tramo[data-activo] text { fill: var(--color-accent); font-weight: 600; }
 .cq-tierras { fill: none; stroke: var(--color-text-tertiary); stroke-width: 1; }
 .cq-empuje-flechas { fill: none; stroke: var(--color-state-warn); stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+
+/* VC: las piezas de un faldón en su ficha; en azul, las que reciben el tablero */
+.cq-pieza { cursor: pointer; outline: none; }
+.cq-pieza-eje { fill: none; stroke: var(--color-text-tertiary); stroke-width: 1.4; }
+.cq-pieza[data-apoya] .cq-pieza-eje { stroke: var(--color-accent); stroke-width: 2.4; }
+.cq-pieza .cq-tramo-clic { stroke-width: 10; }
+.cq-pie-fachada { fill: none; stroke: var(--color-accent); stroke-width: 2.4; stroke-dasharray: 5 3; }
+/* VC: el viento de una cara */
+.cq-viento-p { fill: color-mix(in srgb, var(--color-state-fail) 16%, transparent); stroke: var(--color-state-fail); stroke-width: 1; }
+.cq-viento-s { fill: color-mix(in srgb, var(--color-accent) 16%, transparent); stroke: var(--color-accent); stroke-width: 1; }
+.viento-cara { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
+.viento-caso { padding-bottom: 0; }
+.viento-mano { display: grid; gap: 4px 8px; padding: 4px 0 8px; }
+.viento-mano[data-todos] { grid-template-columns: 1fr 1fr; }
+.viento-zonas :is(th, td) { padding-inline: 4px; }
+.cq-pieza:is(:hover, :focus-visible) .cq-pieza-eje { stroke: var(--color-text-primary); stroke-width: 3.2; }

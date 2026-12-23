@@ -82,6 +82,8 @@ const NOMBRES: Record<Coleccion, string> = {
   bandas: "banda",
   muros: "muro",
   panos: "paño",
+  faldones: "faldón",
+  fachadas: "fachada",
   ejes: "eje",
 };
 export const nombreColeccion = (c: Coleccion): string => NOMBRES[c];
@@ -97,7 +99,7 @@ function referenciasMalas(m: ModeloFisico, c: Coleccion, o: Objeto, extra?: Map<
   const r: Diagnostico[] = [];
   for (const x of referenciasDe(c, o)) {
     const d = extra?.get(x.id) ?? idx.get(x.id)?.coleccion;
-    if (d === x.destino) continue;
+    if (d === x.destino || (d !== undefined && x.oEn?.includes(d))) continue;
     r.push(
       error(
         "editor/referencia",
@@ -264,7 +266,9 @@ function borrar(m: ModeloFisico, o: Extract<Operacion, { op: "borrar" }>): Paso 
       .map((x) => {
         const q = quitar.get(x.id);
         if (!q) return x;
-        // Los elementos que se quitan son de la lista `tramos` (la única con referencias por elemento)
+        // Los elementos que se quitan: los `tramos` de un pilar o las piezas en que apoya un faldón. Uno que se
+        // queda con menos de dos no se borra: el validador dice que le faltan
+        if (c === "faldones" || c === "fachadas") return { ...x, apoya: (x.apoya as unknown[]).filter((_, i) => !q.has(i)) } as Objeto;
         const tramos = (x.tramos as unknown[]).filter((_, i) => !q.has(i));
         const { tramos: _t, ...resto } = x;
         return (tramos.length ? { ...resto, tramos } : resto) as Objeto;

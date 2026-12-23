@@ -38,6 +38,7 @@ import { ejesBarra } from "../../compilador/barras.ts";
 import { tramosBorde } from "../../compilador/bordes.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import { desnivelesVigasFisico } from "../../compilador/desniveles.ts";
+import { geometriaFaldon } from "../../compilador/faldones.ts";
 import { cotaPlano, inclinacionFisico, puntosBarraInclinada, type PlanoLosa } from "../../compilador/inclinacion.ts";
 import { puntoEnRegion } from "../../compilador/poligonos.ts";
 import { conPuntoFijo } from "../../compilador/puntoFijo.ts";
@@ -162,7 +163,17 @@ export function geometriaCargas(f: ModeloFisico, caso: string): { cargas: Geomet
         if (z === null) break;
         const q: V3 = [g.q[0], g.q[1], g.q[2]];
         const sobre = g.losa ? losas.get(g.losa) : g.pano ? panos.get(g.pano) : undefined;
-        if (g.losa || g.pano) {
+        if (g.faldon) {
+          // VC: en el plano de los ejes de sus piezas; sin él, en la planta
+          const fa = f.faldones?.find((y) => y.id === g.faldon);
+          const ge = fa && geometriaFaldon(f, fa);
+          if (!fa) notas.push(`${g.id}: no existe ${g.faldon}.`);
+          else if (!ge!.ok) x.regiones.push({ P: anillos(fa), capas: null, z, q });
+          else {
+            const [a, b, c] = ge!.valor.plano;
+            x.regiones.push({ P: anillos(fa), capas: null, z, q, plano: { x0: 0, y0: 0, z0: c, gx: a, gy: b, pendiente: Math.hypot(a, b), cos: 1 / ge!.valor.crece } });
+          }
+        } else if (g.losa || g.pano) {
           if (!sobre) notas.push(`${g.id}: no existe ${g.losa ?? g.pano}.`);
           else x.regiones.push({ P: anillos(sobre), capas: g.zona ? [[g.zona as Vec2[]]] : null, z: z + (sobre.desnivel ?? 0), q, ...conPlano(g.losa ?? g.pano) });
         } else if (g.zona) {

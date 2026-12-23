@@ -31,6 +31,12 @@ export type Estilo =
   /** IN: el contorno de una zona de incendio. */
   | "zona-incendio"
   | "pano"
+  | "faldon"
+  /** VC: la línea de una fachada, con sus marcas hacia fuera. */
+  | "fachada"
+  /** VC: una zona del viento en un faldón o una fachada: con presión y con succión. */
+  | "zona-viento-presion"
+  | "zona-viento-succion"
   | "pano-viguetas"
   /** Los ejes de los nervios de un reticular, en su zona aligerada (por su punto de paso). */
   | "nervio"

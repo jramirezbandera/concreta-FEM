@@ -392,9 +392,11 @@ export type CargaFisica =
       losa?: string;
       /** Paño unidireccional (C4): la carga va sobre él entero (o sobre su parte en la zona). */
       pano?: string;
+      /** Faldón de una cubierta de barras (VC): la carga va en todo él, sin zona, y la reciben sus piezas. */
+      faldon?: string;
       zona?: readonly Vec2[];
       /**
-       * Sobre una losa inclinada (fase LI, LI-c): por m² de superficie real ("real": un solado) o de
+       * Sobre una losa inclinada (fase LI, LI-c) o un faldón: por m² de superficie real ("real": un solado) o de
        * proyección horizontal ("proyeccion": el uso y la nieve). Por defecto, por la acción de su caso:
        * Q y S, en proyección; las demás y los casos sin acción, real.
        */
@@ -785,6 +787,61 @@ export interface PiezaCimentacionMuro {
   poligono: readonly Vec2[];
 }
 
+/**
+ * Faldón de una cubierta de barras (fase VC, `docs/fem3d/viento-cubiertas.md`): recoge las cargas por m²
+ * (la teja, la nieve, el viento) y las pasa a las piezas en que apoya el tablero. Es sólo una superficie de
+ * carga: no pesa, no da rigidez y no arriostra. Su plano es el de los ejes de esas piezas.
+ */
+export interface Faldon {
+  id: string;
+  nombre?: string;
+  /** La planta en la que se dibuja (la de los durmientes). */
+  planta: string;
+  /** Contorno en planta, m, con sus aleros: polígono simple de al menos 3 vértices. */
+  contorno: readonly Vec2[];
+  /** Huecos en planta (una claraboya, una chimenea). */
+  huecos?: readonly (readonly Vec2[])[];
+  /**
+   * Las barras y vigas en las que apoya el tablero, al menos dos: las correas, la hilera y el durmiente o,
+   * sin correas, los pares. Trabaja en perpendicular a ellas, de una a otra.
+   */
+  apoya: readonly string[];
+  /** Coeficientes de viento a mano, en lugar de los del anejo D del DB SE-AE (fase VC). */
+  cpe?: CpeAMano;
+}
+
+/**
+ * Coeficiente de presión exterior de una cara a mano, por el sentido en que sopla el viento: `"+X"` empuja hacia +X.
+ * Positivo, presión (empuja la cara hacia dentro); negativo, succión. Vale en toda la cara. En los sentidos que no
+ * se dan, el de la norma.
+ */
+export type CpeAMano = { readonly [sentido in "+X" | "-X" | "+Y" | "-Y"]?: number };
+
+/**
+ * Fachada de una parte sin diafragma rígido arriba (fase VC): la pared entre el pie y la cubierta o la planta de
+ * arriba, que recoge el viento y lo pasa a las piezas en que apoya. Es sólo una superficie de carga, como el faldón:
+ * no pesa, no da rigidez y no arriostra. Sube hasta los faldones de su planta o, donde no hay, hasta su cota.
+ */
+export interface Fachada {
+  id: string;
+  nombre?: string;
+  /** La planta en la que acaba: la de los durmientes, sin diafragma rígido. */
+  planta: string;
+  /** La planta de su pie. La misma que `planta` en un hastial sobre un forjado. */
+  desde: string;
+  /** Sus dos extremos en planta, m. Yendo del primero al segundo, el edificio queda a la izquierda. */
+  puntos: readonly [Vec2, Vec2];
+  /** Las vigas, barras y pilares, en su plano, que la sujetan; además, el pie (si es el suelo o un forjado con diafragma rígido). */
+  apoya: readonly string[];
+  /**
+   * Cómo trabaja la pared: `"vertical"` (por defecto), del pie a la viga o el durmiente de arriba; `"horizontal"`, de
+   * pilar a pilar.
+   */
+  trabaja?: "vertical" | "horizontal";
+  /** Coeficientes de viento a mano. */
+  cpe?: CpeAMano;
+}
+
 export interface ModeloFisico {
   plantas: readonly Planta[];
   materiales: readonly Material[];
@@ -800,6 +857,10 @@ export interface ModeloFisico {
   muros?: readonly Muro[];
   /** C4: paños de forjado unidireccional. */
   panos?: readonly PanoUnidireccional[];
+  /** VC: faldones de una cubierta de barras, que pasan sus cargas por m² a las piezas en que apoyan. */
+  faldones?: readonly Faldon[];
+  /** VC: fachadas de lo que no tiene diafragma rígido arriba, que pasan el viento a las piezas en que apoyan. */
+  fachadas?: readonly Fachada[];
   casos: readonly CasoFisico[];
   cargas?: readonly CargaFisica[];
   /** I2: ejes de replanteo, sólo para el dibujo. No entran en el cálculo ni en la huella. */

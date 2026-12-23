@@ -76,7 +76,7 @@ describe("GE: textos de los desplegables", () => {
     expect([...conReferencia("secciones"), ...conReferencia("materiales")]).toEqual(["pilares.seccion", "vigas.seccion", "barras.seccion", "forjados.seccion", "secciones.material", "forjados.material", "muros.material"]);
     // GE2 y GE3
     expect(conReferencia("casos")).toEqual(["casos.derivadoDe", "cargas.caso"]);
-    expect(conReferencia("plantas")).toEqual(["pilares.desde", "pilares.hasta", "vigas.planta", "barras.plantaInicio", "barras.plantaFin", "forjados.planta", "muros.desde", "muros.hasta", "apoyos.planta", "apoyosLineales.planta", "cargas.planta"]);
+    expect(conReferencia("plantas")).toEqual(["pilares.desde", "pilares.hasta", "vigas.planta", "barras.plantaInicio", "barras.plantaFin", "forjados.planta", "faldones.planta", "fachadas.planta", "fachadas.desde", "muros.desde", "muros.hasta", "apoyos.planta", "apoyosLineales.planta", "cargas.planta"]);
     // Toda columna que elige de esas listas lleva su referencia («desde» y «hasta» de una carga son estaciones)
     const sinReferencia = Object.values(DEF_TABLAS).flatMap((d) => d.columnas.filter((c) => c.opciones && !c.referencia && /^(desde|hasta|planta|caso|seccion|material|derivadoDe)$/.test(c.clave)).map((c) => `${d.nombre}.${c.clave}`));
     expect(sinReferencia).toEqual([]);

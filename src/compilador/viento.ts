@@ -29,6 +29,12 @@
  * Convenio de direcciones, como en Concreta: «según X» es el viento que sopla paralelo al eje X; su
  * fachada es la que se ve desde X (el ancho, en Y). `W+X` empuja hacia +X; `+e` desplaza la recta
  * hacia +Y (según X) o hacia +X (según Y).
+ *
+ * **Las cubiertas de barras y las fachadas sin diafragma arriba** (fase VC) llevan su viento por zonas
+ * (`vientoCaras.ts`), en los mismos casos que los forjados. Con él puede haber varios por sentido, con
+ * succión o con presión en cada faldón: `W+X1`, `W+X2`… (y `+e` y `-e` si hay forjados con viento). Las
+ * plantas cuyo viento recogen las fachadas no entran en la banda de los forjados; lo que una fachada pasa
+ * a un forjado por su pie va en él como una puntual con su momento.
  */
 import { vientoEfectivo } from "./emplazamiento.ts";
 import { cotasPlantas } from "./cotas.ts";
@@ -37,6 +43,7 @@ import { cotaPlano, planoDeLosa, type PlanoLosa } from "./inclinacion.ts";
 import type { AccionCaso, CargaFisica, CasoFisico, ModeloFisico, Seccion, Vec2, VientoEdificio } from "./fisico.ts";
 import { momentosRegion, puntoEnRegion, trozosSegmento, type Region } from "./poligonos.ts";
 import { distanciaARegion } from "./topologia.ts";
+import { calcularVientoCaras, SENTIDOS, type CaraViento, type Sentido, type VarianteViento } from "./vientoCaras.ts";
 import { medidasSeccion } from "./puntoFijo.ts";
 import {
   ALTITUD_MAX_VIENTO,
@@ -112,6 +119,17 @@ export interface VientoCalculado {
   y: DireccionViento;
   /** Los casos que genera, en su orden. */
   casos: string[];
+  /** VC: el viento por zonas de los faldones y de las fachadas, si los hay. `casos[i]` de una cara es el de `variantes[i]`. */
+  caras?: { variantes: { sentido: Sentido; nombre: string; casos: string[] }[]; caras: CaraViento[]; plantas: string[] };
+}
+
+/** Un caso del programa: su sentido, su excentricidad (en los forjados) y su reparto en las caras (VC). */
+interface CasoViento {
+  id: string;
+  eje: 0 | 1;
+  signo: 1 | -1;
+  exc: 1 | -1 | 0;
+  variante?: VarianteViento;
 }
 
 export interface CalculoViento {
@@ -235,8 +253,9 @@ export function calcularViento(m: ModeloFisico): CalculoViento | null {
     for (const x of [f.x, f.y]) if (x !== undefined && !(Number.isFinite(x) && x >= 0)) err("viento/fachada", `La fachada del viento de la planta ${f.planta} tiene que ser un área ≥ 0, en m².`, [f.planta]);
     dadas.set(f.planta, f);
   }
-  // Los casos y las cargas que genera no pueden estar ya en el modelo
-  const reservados = new Set(CASOS_VIENTO.map((c) => c.id));
+  // Los casos y las cargas que genera no pueden estar ya en el modelo (los de las caras, al final)
+  const conCaras = !!(m.faldones?.length || m.fachadas?.length);
+  const reservados = new Set(conCaras ? [] : CASOS_VIENTO.map((c) => c.id));
   const repetidos = m.casos.filter((c) => reservados.has(c.id)).map((c) => c.id);
   if (repetidos.length) err("viento/caso-existente", `Los casos ${repetidos.join(", ")} son los del viento del programa: hay que renombrarlos o quitar el viento de las acciones.`, repetidos);
   const enReservados = (m.cargas ?? []).filter((c) => reservados.has(c.caso)).map((c) => c.id);
@@ -248,11 +267,20 @@ export function calcularViento(m: ModeloFisico): CalculoViento | null {
   const cotas = cotasPlantas(m.plantas);
   const rasante = v.rasante ?? 0;
   if (errores.length) return fallo();
+  // VC: los faldones y las fachadas
+  const caras = conCaras ? calcularVientoCaras(m, { qb: v.qb ?? ZONAS_EOLICAS[v.zona!].qb, aspereza: v.aspereza, rasante }) : null;
+  if (caras) {
+    errores.push(...caras.errores);
+    avisos.push(...caras.avisos);
+    if (errores.length) return fallo();
+  }
 
   // Las plantas sobre la rasante, de la más baja a la más alta
   const secciones = new Map(m.secciones.map((s) => [s.id, s]));
   const sobre: { k: number; z: number; huella: [Intervalo[], Intervalo[]] }[] = [];
   for (let k = m.plantas.length - 1; k >= 0; k--) {
+    // VC: el viento de ésta lo recogen sus fachadas
+    if (caras?.plantas.has(m.plantas[k]!.id)) continue;
     const c = cotas[k];
     if (c === null || c === undefined) {
       err("viento/cota", `Falta la altura de alguna planta, así que no se sabe la cota de ${m.plantas[k]!.id} para el viento.`, [m.plantas[k]!.id]);
@@ -265,7 +293,7 @@ export function calcularViento(m: ModeloFisico): CalculoViento | null {
   }
   if (errores.length) return fallo();
   sobre.sort((a, b) => a.z - b.z || b.k - a.k);
-  if (!sobre.length) {
+  if (!sobre.length && !caras) {
     err("viento/sin-plantas", `Ninguna planta está por encima de la rasante (cota ${coma(rasante)} m): el viento no tiene dónde actuar.`);
     return fallo();
   }
@@ -305,7 +333,7 @@ export function calcularViento(m: ModeloFisico): CalculoViento | null {
     return r;
   };
   const subidaMaxima = (k: number): number => Math.max(0, ...(faldones.get(k) ?? []).flatMap((f) => f.contorno.map((q) => cotaPlano(f.plano, q[0], q[1]) - cotas[k]!)));
-  const altura = Math.max(...sobre.filter((p) => p.huella[0].length > 0 || dadas.has(m.plantas[p.k]!.id)).map((p) => (faldones.has(p.k) ? p.z + subidaMaxima(p.k) : p.z)), 0);
+  const altura = Math.max(...sobre.filter((p) => p.huella[0].length > 0 || dadas.has(m.plantas[p.k]!.id)).map((p) => (faldones.has(p.k) ? p.z + subidaMaxima(p.k) : p.z)), caras?.coronacion ?? 0);
   if (altura > Z_MAX_ANEJO_D) avisos.push({ codigo: "viento/altura", mensaje: `La fórmula del Anejo D.2 está dada para alturas de hasta ${Z_MAX_ANEJO_D} m; el edificio tiene ${coma(altura)} m sobre la rasante.` });
 
   const direccion = (a: 0 | 1): DireccionViento => {
@@ -361,7 +389,7 @@ export function calcularViento(m: ModeloFisico): CalculoViento | null {
   };
   const x = direccion(0);
   const y = direccion(1);
-  if (!x.plantas.length && !y.plantas.length) err("viento/sin-fachada", "Ninguna planta sobre la rasante tiene losas, paños, vigas, pilares ni muros: el viento no tiene fachada.");
+  if (!x.plantas.length && !y.plantas.length && !caras) err("viento/sin-fachada", "Ninguna planta sobre la rasante tiene losas, paños, vigas, pilares ni muros: el viento no tiene fachada.");
   // VS1: las plantas con viento, con el diafragma rígido
   const ultima = m.plantas.length - 1;
   const deMadera = plantasDeMadera(m);
@@ -370,13 +398,27 @@ export function calcularViento(m: ModeloFisico): CalculoViento | null {
     return (m.plantas[k]!.diafragma ?? (k === ultima || deMadera.has(id) ? "ninguno" : "rigido")) !== "rigido";
   });
   if (sinDiafragma.length)
-    err("viento/planta-sin-diafragma", `Las plantas ${sinDiafragma.join(", ")} reciben viento y no tienen el diafragma rígido: el viento del programa todavía no se reparte por los bordes de un forjado sin diafragma.`, sinDiafragma);
+    err("viento/planta-sin-diafragma", `Las plantas ${sinDiafragma.join(", ")} reciben viento y no tienen el diafragma rígido ni fachadas que lo recojan. Créelas en Modelo, con «Fachada», o ponga el diafragma rígido si el forjado lo es.`, sinDiafragma);
+  const deCaras = caras?.variantes.map((va) => ({ sentido: va.sentido, nombre: va.nombre, casos: casosDe(va, (va.eje === 0 ? x : y).plantas.length > 0).map((c) => c.id) }));
+  const casos = deCaras ? deCaras.flatMap((c) => c.casos) : CASOS_VIENTO.map((c) => c.id);
+  if (deCaras) {
+    const suyos = new Set(casos);
+    const yaEstan = m.casos.filter((c) => suyos.has(c.id)).map((c) => c.id);
+    if (yaEstan.length) err("viento/caso-existente", `Los casos ${yaEstan.join(", ")} son los del viento del programa: hay que renombrarlos o quitar el viento de las acciones.`, yaEstan);
+  }
   if (errores.length) return fallo();
   const oz = ef.origenZona;
   const provincia = oz?.tipo === "provincia" ? { ine: oz.provincia.ine, nombre: oz.provincia.nombre, ...(oz.provincia.frontera ? { frontera: oz.provincia.frontera.eolica } : {}) } : undefined;
   if (provincia?.frontera && v.qb === undefined)
     avisos.push({ codigo: "viento/zona-frontera", mensaje: `La zona eólica ${zona} es la de la capital de ${provincia.nombre}, y la figura D.1 parte la provincia: ${provincia.frontera} Si la obra cae al otro lado de la línea, escriba la zona.` });
-  return { viento: { zona, zonaOrigen: oz?.tipo === "provincia" ? "provincia" : "escrita", ...(provincia ? { provincia } : {}), qb, qbOrigen, aspereza: v.aspereza, rasante, altura, x, y, casos: CASOS_VIENTO.map((c) => c.id) }, errores, avisos };
+  return { viento: { zona, zonaOrigen: oz?.tipo === "provincia" ? "provincia" : "escrita", ...(provincia ? { provincia } : {}), qb, qbOrigen, aspereza: v.aspereza, rasante, altura, x, y, casos, ...(caras && deCaras ? { caras: { variantes: deCaras, caras: caras.caras, plantas: [...caras.plantas] } } : {}) }, errores, avisos };
+}
+
+/** Los casos de un reparto en las caras: uno o, si hay forjados con viento en su dirección, con +e y con −e. */
+function casosDe(va: VarianteViento, conForjados: boolean): CasoViento[] {
+  const s = SENTIDOS.find((x) => x.id === va.sentido)!;
+  const id = `W${va.sentido}${va.n || ""}`;
+  return (conForjados ? ([1, -1] as const) : ([0] as const)).map((exc) => ({ id: `${id}${exc > 0 ? "+e" : exc < 0 ? "-e" : ""}`, eje: s.eje, signo: s.signo, exc, variante: va }));
 }
 
 /** Dónde va la puntual de una planta: un punto de la recta de acción en una losa o, si no, un punto con su momento. */
@@ -446,10 +488,11 @@ export function resolverViento(m: ModeloFisico): { modelo: ModeloFisico; calculo
   const casos: CasoFisico[] = [];
   const cargas: CargaFisica[] = [];
   const sinPunto: string[] = [];
-  for (const c of CASOS_VIENTO) {
+  const lista: readonly CasoViento[] = v.caras ? calcularVientoCaras(m, { qb: v.qb, aspereza: v.aspereza, rasante: v.rasante })!.variantes.flatMap((va) => casosDe(va, (va.eje === 0 ? v.x : v.y).plantas.length > 0)) : CASOS_VIENTO;
+  for (const c of lista) {
     const d = c.eje === 0 ? v.x : v.y;
     const accion: AccionCaso = { tipo: "W", direccion: d.eje, signo: c.signo, familia: "viento", psi: "viento" };
-    casos.push({ id: c.id, nombre: `Viento ${c.signo > 0 ? "+" : "−"}${d.eje}, excentricidad ${c.exc > 0 ? "+" : "−"}`, accion });
+    casos.push({ id: c.id, nombre: `Viento ${c.signo > 0 ? "+" : "−"}${d.eje}${c.variante?.nombre ? `, ${c.variante.nombre}` : ""}${c.exc ? `, excentricidad ${c.exc > 0 ? "+" : "−"}` : ""}`, accion });
     // La extensión del edificio paralela al viento, para buscar el punto en la recta
     const ext: Intervalo = [Infinity, -Infinity];
     for (const l of m.losas ?? []) for (const p of l.contorno) [ext[0], ext[1]] = [Math.min(ext[0], p[c.eje]), Math.max(ext[1], p[c.eje])];
@@ -468,6 +511,20 @@ export function resolverViento(m: ModeloFisico): { modelo: ModeloFisico; calculo
       // Del punto a la recta de acción: Mz = −(y_r − P_y)·Fx según X, (x_r − P_x)·Fy según Y
       const Mz = !r.conMomento ? 0 : c.eje === 0 ? -(recta - r.P[1]) * F : (recta - r.P[0]) * F;
       cargas.push({ tipo: "puntual", id: idCargaViento(c.id, p.planta), caso: c.id, planta: p.planta, x: r.P[0], y: r.P[1], F: Fv, ...(Mz !== 0 ? { M: [0, 0, Mz] } : {}) });
+    }
+    if (c.variante) {
+      cargas.push(...c.variante.cargas(c.id));
+      // Lo que las fachadas dan por su pie a un forjado con diafragma
+      for (const p of c.variante.pies) {
+        const centro = m.pilares?.length ? m.pilares.reduce((s, q) => s + (c.eje === 0 ? q.y : q.x), 0) / m.pilares.length : 0;
+        const r = puntoDeAplicacion(m, indice.get(p.planta)!, c.eje, centro, ext);
+        if (!r) {
+          sinPunto.push(p.planta);
+          continue;
+        }
+        const Mz = p.Mz - (r.P[0] * p.F[1] - r.P[1] * p.F[0]);
+        cargas.push({ tipo: "puntual", id: `${c.id}@pie:${p.planta}`, caso: c.id, planta: p.planta, x: r.P[0], y: r.P[1], F: [p.F[0], p.F[1], 0], M: [0, 0, Mz] });
+      }
     }
   }
   if (sinPunto.length) {
@@ -505,12 +562,32 @@ export function hipotesisViento(v: VientoCalculado): string {
     return p ? `${coma(p.F)}${p.dada ? "*" : ""}` : "0";
   };
   const dadas = [...v.x.plantas, ...v.y.plantas].some((p) => p.dada);
+  const caras = v.caras ? hipotesisCaras(v) : "";
+  if (v.caras && !plantas.length)
+    return (
+      `Viento del DB SE-AE generado por el programa: ${v.casos.length} casos de la familia «viento» (${v.casos.join(", ")}). ` +
+      `Zona ${v.zona}, qb = ${coma(v.qb, 3)} kN/m², aspereza ${v.aspereza} (${ASPEREZAS[v.aspereza].descripcion}), rasante a la cota ${coma(v.rasante)} m. ${caras}`
+    );
   return (
     `Viento del DB SE-AE generado por el programa (VS1): ${v.casos.length} casos de la familia «viento» (${v.casos.join(", ")}). ` +
     `Zona ${v.zona}${v.zonaOrigen === "provincia" && v.provincia ? ` (la de la provincia del emplazamiento, ${v.provincia.nombre}, en la figura D.1${v.provincia.frontera ? `; ${v.provincia.frontera}` : ""})` : ""}, qb = ${coma(v.qb, 3)} kN/m²${v.qbOrigen === "simplificado" ? " (el valor simplificado del art. 3.3.2-1)" : v.qbOrigen === "dada" ? " (escrita)" : ""}, aspereza ${v.aspereza} (${ASPEREZAS[v.aspereza].descripcion}), rasante a la cota ${coma(v.rasante)} m; ` +
     `${dir(v.x)}; ${dir(v.y)}. ` +
     `Cada planta sobre la rasante recibe F = (cp − cs)·qb·ce(z)·A, con ce de la fórmula D.2 a su cota y A la fachada de su banda: en cada punto del ancho, media planta por debajo y media por encima entre las plantas que hay en él; la banda entre la rasante y la mitad de la primera planta va a la cimentación y lo que hay por encima de la última (petos, casetones) no se cuenta. ` +
     `Va como una puntual horizontal en el centro de su banda desplazado ±e. Fuerzas según X / Y, kN: ${plantas.map((id) => `${id} ${F(v.x, id)} / ${F(v.y, id)}`).join("; ")}${dadas ? " (*: con la fachada escrita)" : ""}. ` +
-    `No entran el rozamiento (art. 3.3.2-3) ni la cubierta a dos aguas (Anejo D.6).`
+    (v.caras ? `${caras} No entra el rozamiento (art. 3.3.2-3).` : `No entran el rozamiento (art. 3.3.2-3) ni la cubierta a dos aguas (Anejo D.6).`)
+  );
+}
+
+/** VC: lo que se supone en el viento de los faldones y de las fachadas. */
+function hipotesisCaras(v: VientoCalculado): string {
+  const c = v.caras!;
+  const de = (t: CaraViento["tipo"]) => c.caras.filter((x) => x.tipo === t).map((x) => x.id);
+  const mano = c.caras.flatMap((x) => [...new Set(c.variantes.flatMap((va, i) => (x.casos[i]!.aMano ? [`${x.id} con ${va.sentido} (${coma(x.casos[i]!.zonas[0]!.cpe10)})`] : [])))]);
+  const alturas = [...new Set(c.caras.map((x) => `${coma(x.h)} m (qe = ${coma(x.qe, 3)} kN/m²)`))];
+  return (
+    `El de ${[de("faldon").length && `los faldones ${de("faldon").join(", ")}`, de("fachada").length && `las fachadas ${de("fachada").join(", ")}`].filter(Boolean).join(" y de ")} va por zonas, con los coeficientes de presión exterior del Anejo D.3 (tablas D.3, D.5 y D.6) y la presión a la altura de coronación, ${alturas.join(", ")}. ` +
+    `Cada pieza lleva el coeficiente de su área de influencia (el ancho que recoge por su menor vano). Donde la tabla da succión y presión van las dos, en casos distintos y sin mezclarlas en un faldón. Los aleros llevan por debajo la presión de la fachada que tienen al lado (UNE-EN 1991-1-4, 7.2.1(3)). ` +
+    `El edificio se supone cerrado: sin la presión interior de los grandes huecos (art. 3.3.5-3). El tablero y las paredes no arriostran.` +
+    (mano.length ? ` Coeficientes escritos a mano, en lugar de los de la norma: ${mano.join("; ")}.` : "")
   );
 }

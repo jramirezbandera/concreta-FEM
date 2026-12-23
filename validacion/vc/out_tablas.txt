@@ -1,0 +1,7 @@
+D.5 a)
+D.5 b)
+D.5 c), con la errata de «2,9» corregida
+D.6 b)
+D.6 a), los valores de cada pendiente y área, sin orden
+D.3
+438 coeficientes iguales, 0 diferencias

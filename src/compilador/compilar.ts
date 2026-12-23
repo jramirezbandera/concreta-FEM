@@ -23,6 +23,7 @@ import { avisarAbacosUnidos, errorPilaresSinAbaco, resolverAbacos } from "./abac
 import { anchoUnion } from "./anchosVigas.ts";
 import { construirCimentacion, hipotesisCimentacion, hipotesisTerrenoMuros, hipotesisTerrenoVigas } from "./cimentacion.ts";
 import { resolverBordes } from "./bordes.ts";
+import { hipotesisFaldones, resolverFaldones } from "./faldones.ts";
 import { avisarEscalones, avisarPeraltadas } from "./desniveles.ts";
 import { esHipotesisHorizontal, hipotesisSegundoOrden } from "./segundoOrden.ts";
 import { calcularSismo, CASOS_SISMO, hipotesisEspectro, hipotesisSismo } from "./sismo.ts";
@@ -204,8 +205,9 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
   const abacos = resolverAbacos(fisico, op.tamanoMalla / 2, op.epsGeom);
   avisarAbacosUnidos(abacos.porLosa, op.tamanoMalla / 2, diag);
   // MA4: las cargas de borde, en lineales por los tramos del borde que las llevan
+  // VC: las cargas por m² de los faldones, en sus barras y vigas
   // VS1: el viento del programa, en sus casos y sus cargas (si no se puede, `validar` dice por qué)
-  const viento = resolverViento(resolverBordes(abacos.modelo, op.epsSnap).modelo);
+  const viento = resolverViento(resolverFaldones(resolverBordes(abacos.modelo, op.epsSnap).modelo).modelo);
   for (const a of viento.calculo?.avisos ?? []) diag.aviso(a.codigo, a.mensaje, a.ids);
   const delViento = new Set(viento.calculo?.viento ? (viento.modelo.cargas ?? []).filter((c) => viento.calculo!.viento!.casos.includes(c.caso)).map((c) => c.id) : []);
   // IG: detrás de los del viento, los casos de la imperfección geométrica global (sin cargas en el
@@ -834,6 +836,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
       ...hipotesis(ctx, op, piezas, losas, panos, modificadoresDe, equilibrio, barras.some((b) => b.offsets), cargas.alDiafragma.filter((id) => !delViento.has(id)), planas),
       ...[hipotesisCimentacion(ctx, cimentacion.porLosa), hipotesisTerrenoVigas(cimentacion.porViga), hipotesisTerrenoMuros(ctx, cimentacion.porMuro)].filter((h): h is string => h !== null),
       ...[hipotesisInclinacion(ctx, [...new Set(topo.tramos.filter((tv) => tv.rampa !== undefined).map((tv) => tv.viga.id))], [...new Set([...piezas.cambiosPilar.keys()].map((c) => c.slice(0, c.lastIndexOf("@"))))], [...piezas.cabezasRampa.keys()])].filter((h): h is string => h !== null),
+      ...[hipotesisFaldones(fisico)].filter((h): h is string => h !== null),
       ...(viento.calculo?.viento ? [hipotesisViento(viento.calculo.viento)] : []),
       ...(sismo ? [hipotesisSismo(sismo)] : []),
       ...(espectro ? [hipotesisEspectro(espectro)] : []),

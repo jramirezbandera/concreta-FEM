@@ -43,7 +43,7 @@ export interface PlantillaCargas {
   caso?: string;
   puntual?: { F?: Vec3; M?: Vec3 };
   lineal?: { q?: Vec3 };
-  superficie?: { q?: Vec3; modo?: "forjado" | "zona" };
+  superficie?: { q?: Vec3; modo?: "forjado" | "faldon" | "zona" };
   barra?: { q?: Vec3; qb?: Vec3; ejes?: "global" | "local"; modo?: "entera" | "tramo" };
   empuje?: { z0?: number; z1?: number; p0?: number; p1?: number };
 }
@@ -160,14 +160,21 @@ function pasoLinealNiveles(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerram
   }
 }
 
+/** El faldón de la planta en el que cae q. */
+const faldonEn = (m: ModeloFisico, planta: string, q: Vec2) => (m.faldones ?? []).find((x) => x.planta === planta && puntoEnPoligono(q, x.contorno));
+
 function pasoSuperficie(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta): Paso {
   const t = ctx.plantillas.cargas?.superficie ?? {};
   const sinQ = faltaValor("superficie", {})!;
-  if ((t.modo ?? "forjado") === "forjado") {
+  if ((t.modo ?? "forjado") !== "zona") {
     if (ev.tipo !== "punto") return { estado: e };
     if (!noNulo(t.q)) return { estado: e, error: sinQ };
-    const f = forjadoEn(ctx.modelo, ctx.planta, ev.cursor ?? ev.p);
-    if (!f) return { estado: e, error: "Haga clic dentro de una losa o de un paño de la planta (o dibuje una zona, en Propiedades)." };
+    // VC: donde no hay forjado, el faldón de la cubierta; donde hay los dos (el forjado de debajo), el que se elija
+    const q = ev.cursor ?? ev.p;
+    const f = t.modo === "faldon" ? null : forjadoEn(ctx.modelo, ctx.planta, q);
+    const fa = f ? null : faldonEn(ctx.modelo, ctx.planta, q);
+    if (fa) return comoPaso(e, carga(ctx, { tipo: "superficie", planta: ctx.planta, q: t.q, faldon: fa.id }, `superficie en ${fa.id}`));
+    if (!f) return { estado: e, error: t.modo === "faldon" ? "Haga clic dentro de un faldón de la planta (se crean en Modelo, con «Faldón»)." : "Haga clic dentro de una losa, de un paño o de un faldón de la planta (o dibuje una zona, en Propiedades)." };
     return comoPaso(e, carga(ctx, { tipo: "superficie", planta: ctx.planta, q: t.q, ...(f.coleccion === "losas" ? { losa: f.id } : { pano: f.id }) }, `superficie en ${f.id}`));
   }
   return pasoPolilinea(e, ev, {
@@ -293,8 +300,8 @@ export function borradorCarga(h: NombreCarga, e: EstadoHerramienta, cursor: Vec2
   if (h === "lineal") borradorPolilinea(e, cursor, r, false);
   else if (h === "superficie" && (ctx.plantillas.cargas?.superficie?.modo ?? "forjado") === "zona") borradorPolilinea(e, cursor, r, true);
   else if (h === "superficie" && crudo) {
-    const f = forjadoEn(m, ctx.planta, crudo);
-    if (f) r.anillos.push(...[f.f.contorno, ...(f.f.huecos ?? [])].map((x) => [...x]));
+    const f = (ctx.plantillas.cargas?.superficie?.modo === "faldon" ? null : forjadoEn(m, ctx.planta, crudo)?.f) ?? faldonEn(m, ctx.planta, crudo);
+    if (f) r.anillos.push(...[f.contorno, ...(f.huecos ?? [])].map((x) => [...x]));
   } else if (h === "barra" && e.objeto && cursor && ctx.indice.alzado) {
     const x = piezaEnAlzado(m, ctx.indice.alzado, crudo ?? cursor, Infinity, e.objeto);
     if (x) r.lineas.push([e.puntos[0]!.p, x.p]);
@@ -320,7 +327,8 @@ export function ayudaCarga(h: NombreCarga, e: EstadoHerramienta, t: Plantillas, 
       if (alzado) return n ? `Carga lineal${caso}: el punto siguiente, en el nivel de ${e.puntos[0]?.modelo?.planta ?? "la misma planta"} (${mas}). Doble clic o Intro termina; Retroceso quita el último; Esc anula.` : `Carga lineal${caso}: el primer punto, en el nivel de una planta. Esc vuelve a Elegir.`;
       return n ? `Carga lineal${caso}: el punto siguiente (${mas}). Doble clic o Intro termina; Retroceso quita el último; Esc anula.` : `Carga lineal${caso}: el primer punto. Esc vuelve a Elegir.`;
     case "superficie":
-      if ((t.cargas?.superficie?.modo ?? "forjado") === "forjado") return `Carga de superficie${caso}: un clic dentro de la losa o del paño (o una zona, en Propiedades). Esc vuelve a Elegir.`;
+      if (t.cargas?.superficie?.modo === "faldon") return `Carga de superficie${caso}: un clic dentro de un faldón de la cubierta. Esc vuelve a Elegir.`;
+      if ((t.cargas?.superficie?.modo ?? "forjado") === "forjado") return `Carga de superficie${caso}: un clic dentro de un forjado o de un faldón (o una zona, en Propiedades). Esc vuelve a Elegir.`;
       return n ? `Carga de superficie${caso}: el vértice siguiente de la zona (${mas}); Intro o un clic en el primero la cierra. Esc anula.` : `Carga de superficie${caso}: el primer vértice de la zona. Esc vuelve a Elegir.`;
     case "barra":
       if (e.objeto) return `Carga en un tramo de ${e.objeto}${caso}: un clic en su otro extremo, en la misma pieza. Esc anula.`;

@@ -63,7 +63,7 @@ import { pilares3D, type MagnitudPilares, type Pilares3D } from "./pilares3d.ts"
 import { reacciones3D, type Reacciones3D } from "./reacciones3d.ts";
 import { cargas3D, type Cargas3D } from "./cargas3d.ts";
 import type { ModeloFisico } from "../compilador/fisico.ts";
-import { casosPrograma, datosModal, datosSegundoOrden, datosSismo, datosViento, fisicoConPrograma, formaModo, type CasoVisor, type DatosModal, type DatosSegundoOrden, type DatosSismo, type DatosViento } from "./programa.ts";
+import { casosPrograma, datosModal, datosSegundoOrden, datosSismo, datosViento, fisicoConPrograma, formaModo, zonasViento, type CasoVisor, type DatosModal, type DatosSegundoOrden, type DatosSismo, type DatosViento } from "./programa.ts";
 import { desplazamientos, type DatosDeformada } from "./datos.ts";
 import { vistaAlzadoDeformada, vistaPlantaDeformada, type DeformadaDibujo } from "../agente/render/deformada.ts";
 
@@ -787,7 +787,7 @@ export class Sesion {
         // VS4: con los casos y las cargas del programa (el viento y, con resultados, el sismo)
         const fp = this.fisicoCargas;
         if (!fp.casos.some((c) => c.id === v.caso)) return { valido: false, diagnosticos: [{ codigo: "visor/caso", severidad: "error", mensaje: `El caso ${v.caso} no existe.` }] };
-        e = vistaCargas(fp, planta, v.caso, d);
+        e = vistaCargas(fp, planta, v.caso, d, zonasViento(this.viento(), planta, v.caso));
         break;
       }
       case "diagnosticos":

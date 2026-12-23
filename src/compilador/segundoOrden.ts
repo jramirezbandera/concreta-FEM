@@ -22,7 +22,8 @@
  *
  * En una combinación con factores γ, el índice de estabilidad de h es **Q = Σ_k γ_k·C_k** y su
  * coeficiente **γz = 1 / (1 − Q)**, que multiplica el factor de h en la combinación: todo lo de la
- * hipótesis (esfuerzos y desplazamientos) sale amplificado. Un caso suelto o una expresión escrita a
+ * hipótesis (esfuerzos y desplazamientos) sale amplificado. En un viento con carga vertical (el de una
+ * cubierta), los C_k son los de la imperfección en su dirección (`referenciaVertical`). Un caso suelto o una expresión escrita a
  * mano no se amplifican. Con Q ≥ 1 no hay coeficiente: inestabilidad global.
  *
  * Puro: entra lo del cálculo y salen números y diagnósticos.
@@ -90,6 +91,8 @@ export interface HipotesisHorizontal {
   /** Por caso lógico (0 en los que no son gravitatorios): M_Pδ,k ya por m, kN·m, y C_k = M_Pδ,k / M_H. */
   MPdelta: Float64Array;
   C: Float64Array;
+  /** VC: los C_k son los de esta hipótesis (la imperfección en su dirección), no M_Pδ,k / M_H: `referenciaVertical`. */
+  referencia?: string;
 }
 
 /** A2-4: por debajo de esta fracción del máximo, el desplazamiento de un nivel es despreciable. */
@@ -215,7 +218,39 @@ export function calcularSegundoOrden(casosLogicos: readonly CasoFisico[], modelo
     }
     horizontales.push({ caso: c.id, indice: k, direccion: e, V, MH, z0: zh, MPdelta, C });
   }
+  referenciaVertical(casosLogicos, casos, sup, { horizontales, sinCarga, sinMomento, gravitatorios });
   return { opciones, z0, horizontales, gravitatorios, sinCarga, sinMomento };
+}
+
+/**
+ * VC (`docs/fem3d/viento-cubiertas.md` §3, punto 3): el viento de una cubierta empuja y tira de los faldones, así
+ * que su momento volcador puede ser casi nulo aunque mueva la estructura, y C_k = M_Pδ,k / M_H salía enorme (un
+ * «inestable» en falso) o negativo. C_k mide lo que cede la estructura en horizontal bajo la carga vertical del
+ * caso k, no cómo sopla el viento: en las hipótesis de viento con carga vertical se toma el mayor de los de la
+ * imperfección geométrica global en su dirección, que son fuerzas horizontales. Sin la imperfección, el propio.
+ */
+function referenciaVertical(casosLogicos: readonly CasoFisico[], casos: readonly ResultadoCaso[], sup: Superposicion, so: Pick<SegundoOrdenCalculado, "horizontales" | "sinCarga" | "sinMomento" | "gravitatorios">): void {
+  const deReferencia = so.horizontales.filter((h) => casosLogicos[h.indice]!.accion?.tipo === "N");
+  if (!deReferencia.length) return;
+  casosLogicos.forEach((c, k) => {
+    if (c.accion?.tipo !== "W" || sup.logicos[k]!.espectral) return;
+    const F = casos[(sup.logicos[k] as { base: number }).base]!.cargas.F;
+    if (!(Math.abs(F[2]) > 1e-9 * Math.hypot(F[0], F[1], F[2]))) return;
+    const propia = so.horizontales.find((h) => h.indice === k);
+    const eje: [number, number] | null = c.accion.direccion === "X" ? [1, 0] : c.accion.direccion === "Y" ? [0, 1] : null;
+    const e = eje ?? propia?.direccion ?? null;
+    // Las de su dirección (a menos de 72°); sin saberla, todas
+    const suyas = e ? deReferencia.filter((h) => Math.abs(h.direccion[0] * e[0] + h.direccion[1] * e[1]) > 0.3) : deReferencia;
+    if (!suyas.length) return;
+    const C = new Float64Array(casosLogicos.length);
+    let mayor = suyas[0]!;
+    for (const h of suyas) if (so.gravitatorios.reduce((s, g) => s + h.C[g]!, 0) > so.gravitatorios.reduce((s, g) => s + mayor.C[g]!, 0)) mayor = h;
+    for (const g of so.gravitatorios) C[g] = Math.max(...suyas.map((h) => h.C[g]!));
+    if (propia) Object.assign(propia, { C, referencia: mayor.caso });
+    else so.horizontales.push({ caso: c.id, indice: k, direccion: e ?? mayor.direccion, V: 0, MH: 0, z0: mayor.z0, MPdelta: new Float64Array(casosLogicos.length), C, referencia: mayor.caso });
+    for (const l of [so.sinCarga, so.sinMomento]) if (l.includes(c.id)) l.splice(l.indexOf(c.id), 1);
+  });
+  so.horizontales.sort((a, b) => a.indice - b.indice);
 }
 
 export interface CoeficienteHipotesis {

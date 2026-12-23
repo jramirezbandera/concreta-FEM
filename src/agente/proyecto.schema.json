@@ -1163,6 +1163,10 @@
               "type": "string",
               "description": "Paño unidireccional (C4): la carga va sobre él entero (o sobre su parte en la zona)."
             },
+            "faldon": {
+              "type": "string",
+              "description": "Faldón de una cubierta de barras (VC): la carga va en todo él, sin zona, y la reciben sus piezas."
+            },
             "zona": {
               "type": "array",
               "items": {
@@ -1174,7 +1178,7 @@
                 "proyeccion",
                 "real"
               ],
-              "description": "Sobre una losa inclinada (fase LI, LI-c): por m² de superficie real (\"real\": un solado) o de\nproyección horizontal (\"proyeccion\": el uso y la nieve). Por defecto, por la acción de su caso:\nQ y S, en proyección; las demás y los casos sin acción, real."
+              "description": "Sobre una losa inclinada (fase LI, LI-c) o un faldón: por m² de superficie real (\"real\": un solado) o de\nproyección horizontal (\"proyeccion\": el uso y la nieve). Por defecto, por la acción de su caso:\nQ y S, en proyección; las demás y los casos sin acción, real."
             }
           },
           "required": [
@@ -1562,6 +1566,25 @@
         3
       ],
       "description": "Fase MD (`docs/fem3d/madera.md`): los datos de las piezas de madera que son sólo de su comprobación\n(`armado.madera` del proyecto) y los de la obra (`obra.madera`). Fuera de la huella: cambiarlos no\nrecalcula. Aparte de las comprobaciones para que quien sólo valida el proyecto no cargue los módulos.\n\nPuro: sin IO."
+    },
+    "CpeAMano": {
+      "type": "object",
+      "properties": {
+        "+X": {
+          "type": "number"
+        },
+        "-X": {
+          "type": "number"
+        },
+        "+Y": {
+          "type": "number"
+        },
+        "-Y": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Coeficiente de presión exterior de una cara a mano, por el sentido en que sopla el viento: `\"+X\"` empuja hacia +X.\nPositivo, presión (empuja la cara hacia dentro); negativo, succión. Vale en toda la cara. En los sentidos que no\nse dan, el de la norma."
     },
     "DatosAcero": {
       "type": "object",
@@ -1982,6 +2005,118 @@
       ],
       "additionalProperties": false,
       "description": "Extremo de una barra (fase BN): un punto en planta de una planta, a su cota o a `dz` de ella (MD3)."
+    },
+    "Fachada": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nombre": {
+          "type": "string"
+        },
+        "planta": {
+          "type": "string",
+          "description": "La planta en la que acaba: la de los durmientes, sin diafragma rígido."
+        },
+        "desde": {
+          "type": "string",
+          "description": "La planta de su pie. La misma que `planta` en un hastial sobre un forjado."
+        },
+        "puntos": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/Vec2"
+            },
+            {
+              "$ref": "#/$defs/Vec2"
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Sus dos extremos en planta, m. Yendo del primero al segundo, el edificio queda a la izquierda."
+        },
+        "apoya": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Las vigas, barras y pilares, en su plano, que la sujetan; además, el pie (si es el suelo o un forjado con diafragma rígido)."
+        },
+        "trabaja": {
+          "enum": [
+            "horizontal",
+            "vertical"
+          ],
+          "description": "Cómo trabaja la pared: `\"vertical\"` (por defecto), del pie a la viga o el durmiente de arriba; `\"horizontal\"`, de\npilar a pilar."
+        },
+        "cpe": {
+          "$ref": "#/$defs/CpeAMano",
+          "description": "Coeficientes de viento a mano."
+        }
+      },
+      "required": [
+        "id",
+        "planta",
+        "desde",
+        "puntos",
+        "apoya"
+      ],
+      "additionalProperties": false,
+      "description": "Fachada de una parte sin diafragma rígido arriba (fase VC): la pared entre el pie y la cubierta o la planta de\narriba, que recoge el viento y lo pasa a las piezas en que apoya. Es sólo una superficie de carga, como el faldón:\nno pesa, no da rigidez y no arriostra. Sube hasta los faldones de su planta o, donde no hay, hasta su cota."
+    },
+    "Faldon": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nombre": {
+          "type": "string"
+        },
+        "planta": {
+          "type": "string",
+          "description": "La planta en la que se dibuja (la de los durmientes)."
+        },
+        "contorno": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          },
+          "description": "Contorno en planta, m, con sus aleros: polígono simple de al menos 3 vértices."
+        },
+        "huecos": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Vec2"
+            }
+          },
+          "description": "Huecos en planta (una claraboya, una chimenea)."
+        },
+        "apoya": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Las barras y vigas en las que apoya el tablero, al menos dos: las correas, la hilera y el durmiente o,\nsin correas, los pares. Trabaja en perpendicular a ellas, de una a otra."
+        },
+        "cpe": {
+          "$ref": "#/$defs/CpeAMano",
+          "description": "Coeficientes de viento a mano, en lugar de los del anejo D del DB SE-AE (fase VC)."
+        }
+      },
+      "required": [
+        "id",
+        "planta",
+        "contorno",
+        "apoya"
+      ],
+      "additionalProperties": false,
+      "description": "Faldón de una cubierta de barras (fase VC, `docs/fem3d/viento-cubiertas.md`): recoge las cargas por m²\n(la teja, la nieve, el viento) y las pasa a las piezas en que apoya el tablero. Es sólo una superficie de\ncarga: no pesa, no da rigidez y no arriostra. Su plano es el de los ejes de esas piezas."
     },
     "FiltroGuardado": {
       "type": "object",
@@ -3354,6 +3489,20 @@
             "$ref": "#/$defs/PanoUnidireccional"
           },
           "description": "C4: paños de forjado unidireccional."
+        },
+        "faldones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Faldon"
+          },
+          "description": "VC: faldones de una cubierta de barras, que pasan sus cargas por m² a las piezas en que apoyan."
+        },
+        "fachadas": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Fachada"
+          },
+          "description": "VC: fachadas de lo que no tiene diafragma rígido arriba, que pasan el viento a las piezas en que apoyan."
         },
         "casos": {
           "type": "array",

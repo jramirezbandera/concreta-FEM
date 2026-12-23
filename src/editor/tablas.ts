@@ -13,7 +13,7 @@
  *
  * Puro: sin IO.
  */
-import type { AbacosPilares, AccionCaso, ApoyoFisico, ExceptoBorde, ApoyoLineal, Barra, CargaFisica, CasoFisico, EjeReplanteo, Losa, Material, ModeloFisico, Muro, PanoUnidireccional, Pilar, Planta, Procedencia, Relleno, Seccion, Vec2, Viga } from "../compilador/fisico.ts";
+import type { AbacosPilares, AccionCaso, ApoyoFisico, ExceptoBorde, ApoyoLineal, Barra, CargaFisica, CasoFisico, EjeReplanteo, Fachada, Faldon, Losa, Material, ModeloFisico, Muro, PanoUnidireccional, Pilar, Planta, Procedencia, Relleno, Seccion, Vec2, Viga } from "../compilador/fisico.ts";
 import { gammaMaterial } from "../agente/sensatez.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import { CLASES_MADERA, type ClaseMadera } from "../secciones/madera.ts";
@@ -28,7 +28,7 @@ import { describirMaterial, describirSeccion } from "./gestores.ts";
 import { Lector, LONGITUD_MAXIMA, leerNumero, leerPlano, textoPlano, textoBooleano, textoClaves, textoGdl, textoGrupos, textoNumero, textoPoligonos, textoPuntos, textoVector, type ErrorCelda, type Fila } from "./celdas.ts";
 import { indiceIds, lista, type Coleccion, type Objeto } from "./referencias.ts";
 
-export const TABLAS = ["plantas", "ejes", "materiales", "secciones", "pilares", "vigas", "barras", "forjados", "muros", "apoyos", "apoyosLineales", "casos", "cargas"] as const;
+export const TABLAS = ["plantas", "ejes", "materiales", "secciones", "pilares", "vigas", "barras", "forjados", "faldones", "fachadas", "muros", "apoyos", "apoyosLineales", "casos", "cargas"] as const;
 export type NombreTabla = (typeof TABLAS)[number];
 
 export interface Columna {
@@ -1447,6 +1447,78 @@ const casos: DefTabla = {
   plantas: () => null,
 };
 
+/** Los coeficientes de viento a mano de una cara (VC-a), por sentido. */
+const SENTIDOS_CPE = ["+X", "-X", "+Y", "-Y"] as const;
+const COLUMNAS_CPE: Columna[] = SENTIDOS_CPE.map((x) => ({
+  clave: `cpe${x}`,
+  titulo: `cpe ${x.replace("-", "−")}`,
+  nombre: `Viento ${x.replace("-", "−")}`,
+  ayuda: `el coeficiente de presión de toda la cara con el viento hacia ${x.replace("-", "−")}, en lugar del de la norma: positivo empuja contra la cara, negativo tira de ella`,
+  defecto: () => "el de la norma",
+}));
+const filaCpe = (c: Fachada["cpe"]): Fila => Object.fromEntries(SENTIDOS_CPE.map((x) => [`cpe${x}`, c?.[x] === undefined ? "" : textoNumero(c[x])]));
+function leerCpe(L: Lector): Fachada["cpe"] | undefined {
+  const r = Object.fromEntries(SENTIDOS_CPE.map((x) => [x, L.numero(`cpe${x}`, { min: -5, max: 5 })]).filter(([, v]) => v !== undefined));
+  return Object.keys(r).length ? r : undefined;
+}
+
+// ─── Faldones de una cubierta de barras (fase VC) ────────────────────────────────────────────────
+
+const faldones: DefTabla = {
+  nombre: "faldones",
+  titulo: "Faldones",
+  colecciones: ["faldones"],
+  prefijo: "FA",
+  columnas: [
+    id,
+    nombre,
+    { clave: "planta", titulo: "planta", ayuda: "la planta en que se dibuja: la de los durmientes", opciones: opcionesPlantas, referencia: "plantas" },
+    { clave: "contorno", titulo: "contorno", unidad: "m", ayuda: "en planta, con sus aleros: «x y; x y; x y…»" },
+    { clave: "huecos", titulo: "huecos", unidad: "m", ayuda: "una claraboya, una chimenea: «x y; x y; x y | x y; …»" },
+    { clave: "apoya", titulo: "apoya en", ayuda: "las piezas que reciben el tablero, separadas por comas: las correas, la hilera y el durmiente o, sin correas, los pares. El tablero trabaja en perpendicular a ellas, de una a otra" },
+    ...COLUMNAS_CPE,
+  ],
+  fila(o) {
+    const f = o as unknown as Faldon;
+    return { id: f.id, nombre: s(f.nombre), planta: f.planta, contorno: textoPuntos(f.contorno), huecos: f.huecos?.length ? textoPoligonos(f.huecos) : "", apoya: f.apoya.join(", "), ...filaCpe(f.cpe) };
+  },
+  objeto(f, _ctx, base) {
+    const L = new Lector(f);
+    const apoya = (L.texto("apoya", { obligatorio: true }) ?? "").split(/[,;\s]+/).filter(Boolean);
+    return resultado(L, { ...base, id: L.texto("id") ?? "", nombre: L.texto("nombre"), planta: L.texto("planta", { obligatorio: true }), contorno: L.puntos("contorno", { obligatorio: true, min: 3 }), huecos: L.poligonos("huecos"), apoya, cpe: leerCpe(L) });
+  },
+  plantas: (o) => [o.planta as string],
+};
+
+const fachadas: DefTabla = {
+  nombre: "fachadas",
+  titulo: "Fachadas",
+  colecciones: ["fachadas"],
+  prefijo: "FC",
+  columnas: [
+    id,
+    nombre,
+    { clave: "planta", titulo: "planta", ayuda: "la planta en la que acaba, sin diafragma rígido: la de los durmientes. Sube hasta los faldones que tenga encima", opciones: opcionesPlantas, referencia: "plantas" },
+    { clave: "desde", titulo: "pie", nombre: "Pie", ayuda: "la planta de su pie: el suelo o el forjado del que arranca. En un hastial sobre un forjado, la misma en la que acaba", opciones: opcionesPlantas, referencia: "plantas" },
+    { clave: "puntos", titulo: "extremos", unidad: "m", ayuda: "en planta, «x y; x y»: yendo del primero al segundo, el edificio queda a la izquierda" },
+    { clave: "trabaja", titulo: "trabaja", nombre: "Pasa el viento", ayuda: "vertical, del pie a la viga o el durmiente de arriba; horizontal, de pilar a pilar", opciones: fijas(["vertical", "horizontal"], "vertical"), defecto: () => "vertical" },
+    { clave: "apoya", titulo: "apoya en", ayuda: "las piezas de su plano que la sujetan, separadas por comas: las vigas, el durmiente y los pares del hastial o, si trabaja de pilar a pilar, los pilares. El pie la sujeta solo" },
+    ...COLUMNAS_CPE,
+  ],
+  fila(o) {
+    const f = o as unknown as Fachada;
+    return { id: f.id, nombre: s(f.nombre), planta: f.planta, desde: f.desde, puntos: textoPuntos(f.puntos), trabaja: s(f.trabaja), apoya: f.apoya.join(", "), ...filaCpe(f.cpe) };
+  },
+  objeto(f, _ctx, base) {
+    const L = new Lector(f);
+    const apoya = (L.texto("apoya") ?? "").split(/[,;\s]+/).filter(Boolean);
+    const puntos = L.puntos("puntos", { obligatorio: true, min: 2 });
+    if (puntos && puntos.length !== 2) L.errores.push({ columna: "puntos", mensaje: "son dos puntos: sus extremos" });
+    return resultado(L, { ...base, id: L.texto("id") ?? "", nombre: L.texto("nombre"), planta: L.texto("planta", { obligatorio: true }), desde: L.texto("desde", { obligatorio: true }), puntos, apoya, trabaja: L.opcion("trabaja", ["vertical", "horizontal"] as const), cpe: leerCpe(L) });
+  },
+  plantas: (o) => [o.planta as string],
+};
+
 // ─── Cargas ─────────────────────────────────────────────────────────────────────────────────────
 
 const CARGA = ["planta", "sobre", "ejes", "x", "y", "F", "M", "q", "qb", "desde", "hasta", "puntos", "medida", "huecos", "excepto", "lado", "z0", "z1", "p0", "p1"] as const;
@@ -1488,7 +1560,7 @@ const tipoCarga = (f: Fila) => (f.tipo ?? "").trim().toLowerCase() as (typeof TI
 function opcionesSobre(ctx: Contexto, f?: Fila): Opcion[] {
   const m = ctx.modelo;
   const de = (l: readonly { id: string; nombre?: string }[] | undefined): Opcion[] => (l ?? []).map((x) => ({ valor: x.id, ...(x.nombre ? { texto: `${x.id} · ${x.nombre}` } : {}) }));
-  const forjados = [...de(m.losas), ...de(m.panos)];
+  const forjados = [...de(m.losas), ...de(m.panos), ...de(m.faldones)];
   switch (f && tipoCarga(f)) {
     case "viga":
       return de(m.vigas);
@@ -1516,13 +1588,13 @@ const cargas: DefTabla = {
   prefijoDe: (f) => `${(f.caso ?? "").trim() || "C"}-`,
   columnas: [
     id,
-    { clave: "tipo", titulo: "tipo", ayuda: "puntual (en un punto de la planta), viga, pilar o barra (repartida a lo largo de la pieza), superficie (por m² de forjado), lineal (por metro de una línea de la planta), borde (por metro del borde de una losa: un peto, una fachada) o empuje (del terreno sobre un muro)", opciones: fijas(TIPOS_CARGA) },
+    { clave: "tipo", titulo: "tipo", ayuda: "puntual (en un punto de la planta), viga, pilar o barra (repartida a lo largo de la pieza), superficie (por m² de forjado o de faldón), lineal (por metro de una línea de la planta), borde (por metro del borde de una losa: un peto, una fachada) o empuje (del terreno sobre un muro)", opciones: fijas(TIPOS_CARGA) },
     { clave: "caso", titulo: "caso", ayuda: "el caso de carga en que va: peso, uso, viento…", opciones: casos_(), referencia: "casos" },
     { clave: "planta", titulo: "planta", ayuda: "la planta en que está la carga (en viga, pilar, barra y empuje, la de su pieza)", opciones: (ctx) => [{ valor: "", texto: "(la de la pieza)" }, ...opcionesPlantas(ctx)], referencia: "plantas" },
     {
       clave: "sobre",
       titulo: "sobre",
-      ayuda: "la pieza que carga: la viga, el pilar, la barra, el muro de un empuje, la losa de una de borde, o la losa o el paño de una de superficie (una de superficie sin losa ni paño necesita su zona en «puntos»)",
+      ayuda: "la pieza que carga: la viga, el pilar, la barra, el muro de un empuje, la losa de una de borde, o la losa, el paño o el faldón de una de superficie (una de superficie sin ninguno necesita su zona en «puntos»)",
       defecto: (f) => (tipoCarga(f) === "superficie" && (f.puntos ?? "").trim() ? "los forjados de la zona" : undefined),
       opciones: opcionesSobre,
     },
@@ -1545,8 +1617,8 @@ const cargas: DefTabla = {
     {
       clave: "medida",
       titulo: "medida",
-      nombre: "Medida en una losa inclinada",
-      ayuda: "superficie, sobre una losa inclinada: «real» (por m² de faldón: el peso de un pavimento o una teja) o «proyeccion» (por m² en planta: la nieve, la sobrecarga de uso). Vacía, según la acción del caso: uso y nieve, en proyección; lo demás, real. En una losa horizontal no cambia nada",
+      nombre: "Medida en lo inclinado",
+      ayuda: "superficie, sobre una losa inclinada o un faldón: «real» (por m² de faldón: el peso de un pavimento o una teja) o «proyeccion» (por m² en planta: la nieve, la sobrecarga de uso). Vacía, según la acción del caso: uso y nieve, en proyección; lo demás, real. En una losa horizontal no cambia nada",
       opciones: fijas(["real", "proyeccion"], "según el caso"),
     },
     { clave: "huecos", titulo: "huecos", ayuda: "borde: también por el borde de los huecos de la losa", opciones: fijas(["sí", "no"], "no") },
@@ -1583,7 +1655,7 @@ const cargas: DefTabla = {
         Object.assign(r, { sobre: c.tipo === "viga" ? c.viga : c.tipo === "pilar" ? c.pilar : c.barra, ejes: c.ejes, q: textoVector(c.q), qb: c.qb ? textoVector(c.qb) : "", desde: n(c.desde), hasta: n(c.hasta) });
         break;
       case "superficie":
-        Object.assign(r, { planta: c.planta, sobre: c.losa ?? c.pano ?? "", q: textoVector(c.q), puntos: c.zona ? textoPuntos(c.zona) : "", medida: s(c.medida) });
+        Object.assign(r, { planta: c.planta, sobre: c.losa ?? c.pano ?? c.faldon ?? "", q: textoVector(c.q), puntos: c.zona ? textoPuntos(c.zona) : "", medida: s(c.medida) });
         break;
       case "lineal":
         Object.assign(r, { planta: c.planta, q: textoVector(c.q), puntos: textoPuntos(c.puntos) });
@@ -1623,7 +1695,8 @@ const cargas: DefTabla = {
         usa(["planta", "sobre", "q", "puntos", "medida"]);
         const sobre = L.texto("sobre");
         const pano = sobre !== undefined && ctx.coleccionDe(sobre) === "panos";
-        return resultado(L, { ...comun, planta: L.texto("planta", { obligatorio: true }), q: L.vector("q", { obligatorio: true }), losa: pano ? undefined : sobre, pano: pano ? sobre : undefined, zona: L.puntos("puntos", { min: 3 }), medida: L.opcion("medida", ["real", "proyeccion"] as const) });
+        const faldon = sobre !== undefined && ctx.coleccionDe(sobre) === "faldones";
+        return resultado(L, { ...comun, planta: L.texto("planta", { obligatorio: true }), q: L.vector("q", { obligatorio: true }), losa: pano || faldon ? undefined : sobre, pano: pano ? sobre : undefined, faldon: faldon ? sobre : undefined, zona: L.puntos("puntos", { min: 3 }), medida: L.opcion("medida", ["real", "proyeccion"] as const) });
       }
       case "lineal":
         usa(["planta", "puntos", "q"]);
@@ -1668,7 +1741,7 @@ const cargas: DefTabla = {
   },
 };
 
-export const DEF_TABLAS: Readonly<Record<NombreTabla, DefTabla>> = { plantas, ejes, materiales, secciones, pilares, vigas, barras, forjados, muros, apoyos, apoyosLineales, casos, cargas };
+export const DEF_TABLAS: Readonly<Record<NombreTabla, DefTabla>> = { plantas, ejes, materiales, secciones, pilares, vigas, barras, forjados, faldones, fachadas, muros, apoyos, apoyosLineales, casos, cargas };
 
 /** Un id libre con el prefijo de la tabla: el primero de `<prefijo>1`, `<prefijo>2`… que no está en el modelo. */
 export function idNuevo(m: ModeloFisico, prefijo: string, ocupados: ReadonlySet<string> = new Set()): string {

@@ -159,6 +159,18 @@ export const HERRAMIENTAS: Herramienta[] = [
     ),
   },
   {
+    name: "faldones",
+    description:
+      "Los faldones que se ven en una cubierta de barras (par y nudillo, cerchas, a cuatro aguas): su contorno con los aleros, las piezas en que apoya el tablero (las correas o los pares), la pendiente, los m² en planta y reales y cuánto tablero recoge cada pieza. Un faldón recibe cargas de superficie («superficie» con «faldon») y las pasa a esas piezas. Sólo propone; con «escribir», los pone en el proyecto (deja el de antes en .bak).",
+    inputSchema: obj({ proyecto: PROYECTO, escribir: { type: "boolean" } }, ["proyecto"]),
+  },
+  {
+    name: "fachadas",
+    description:
+      "Las fachadas que faltan bajo los faldones de una cubierta de barras: el lado, su pie, las piezas de su plano que las sujetan (el durmiente, los pares del hastial) y los m² de cada una y del pie. Recogen el viento del programa donde no hay un forjado rígido arriba. Sólo propone; con «escribir», las pone en el proyecto (deja el de antes en .bak).",
+    inputSchema: obj({ proyecto: PROYECTO, escribir: { type: "boolean" } }, ["proyecto"]),
+  },
+  {
     name: "balastos",
     description:
       "Fase ZT: compara la presión de cada zapata con los pilares y los muros empotrados (lo de siempre, la zapata fuera del modelo) y con la cimentación en el cálculo (armado.cimentacionEnCalculo: cada zapata aislada o combinada como losa sobre el terreno, la corrida de cada muro como muelles bajo su base y cada viga de cimentación como viga sobre el terreno) con cada balasto dado, kN/m³. Por zapata: qb (la presión sobre el área equivalente) y sigmaMax (la máxima) de su comprobación, la mayor de los muelles del modelo y cuánto cambian; las combinadas y las corridas, en sus listas (de una corrida, qb); por viga de cimentación, si cumple. Sin «balastos», el del proyecto: el balasto lo da el ingeniero, no hay valor por defecto. Con «piezas» (pilares, combinadas o muros), sólo ésos. No escribe nada.",
@@ -387,6 +399,8 @@ export async function llamar(nombre: string, a: Record<string, unknown> = {}): P
     case "seleccion":
     case "comprobar":
     case "armar":
+    case "faldones":
+    case "fachadas":
     case "balastos":
     case "consultar":
     case "render": {

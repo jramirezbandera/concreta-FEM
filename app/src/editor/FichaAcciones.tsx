@@ -21,6 +21,7 @@ import type { AccionesEdificio, ImperfeccionEdificio, NieveEdificio, SegundoOrde
 import { fraccionInclinacion, INCLINACION_MAXIMA } from "../../../src/compilador/imperfeccion.ts";
 import { MULTIPLICADOR_MAXIMO, MULTIPLICADOR_POR_DEFECTO, opcionesSegundoOrden } from "../../../src/compilador/segundoOrden.ts";
 import { leerNumero } from "../../../src/editor/celdas.ts";
+import { TablaCaras } from "./VientoCara.tsx";
 import { ASPEREZAS, ORDEN_ASPEREZAS, ZONAS_EOLICAS, type GradoAspereza, type ZonaEolica } from "../../../src/normas/cteViento.ts";
 import { provinciaPorIne } from "../../../src/normas/provincias.ts";
 import { SISTEMAS_ESTRUCTURALES, type SistemaEstructural } from "../../../src/normas/ncse02.ts";
@@ -380,7 +381,7 @@ export function FichaAcciones({ onCerrar, pestana: inicial = "viento", activar =
             <input type="checkbox" className="mt-0.5" checked={conViento} onChange={(e) => setConViento(e.target.checked)} />
             <span>
               Viento del programa (DB SE-AE 3.3 y Anejo D)
-              <span className="block text-[12px] text-text-secondary">8 casos: según X y según Y en los dos sentidos, cada uno con la excentricidad del 5 % a un lado y al otro. Una fuerza por planta, en su diafragma.</span>
+              <span className="block text-[12px] text-text-secondary">Según X y según Y, en los dos sentidos. En cada planta con diafragma, una fuerza con la excentricidad del 5 % a un lado y al otro; en las cubiertas de barras, la presión de cada faldón y de cada fachada.</span>
             </span>
           </label>
           {conViento && (
@@ -776,6 +777,9 @@ function ResumenViento({ d, aplicado }: { d: DatosViento | null; aplicado: boole
             <Cifra n="Aspereza" v={v.aspereza} t={ASPEREZAS[v.aspereza].descripcion} />
             <Cifra n="Altura" v={`${fmt(v.altura, 2)} m`} t="De la rasante a la planta más alta con viento" />
           </dl>
+          {v.caras && <TablaCaras v={v} />}
+          {v.caras && v.x.plantas.length + v.y.plantas.length > 0 && <h4 className="acc-titulo">Forjados</h4>}
+          {(!v.caras || v.x.plantas.length + v.y.plantas.length > 0) && <>
           <table className="tb">
             <thead>
               <tr>
@@ -842,6 +846,7 @@ function ResumenViento({ d, aplicado }: { d: DatosViento | null; aplicado: boole
             </tbody>
           </table>
           <p className="nota acc-nota">Cada caso lleva una puntual por planta en el centro de su banda, desplazada ±e, al diafragma de la planta.</p>
+          </>}
         </>
       )}
     </div>

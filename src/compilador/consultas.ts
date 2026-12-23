@@ -2194,7 +2194,7 @@ export class Consultas {
         multiplicador: so.opciones.multiplicador,
         z0: so.z0,
         gravitatorios: so.gravitatorios.map((k) => ids[k]!),
-        hipotesis: so.horizontales.map((h) => ({ caso: h.caso, direccion: h.direccion, V: h.V, MH: h.MH, z0: h.z0, MPdelta: porCaso(h.MPdelta), C: porCaso(h.C) })),
+        hipotesis: so.horizontales.map((h) => ({ caso: h.caso, direccion: h.direccion, V: h.V, MH: h.MH, z0: h.z0, MPdelta: porCaso(h.MPdelta), C: porCaso(h.C), ...(h.referencia ? { referencia: h.referencia } : {}) })),
         sinCarga: so.sinCarga,
         sinMomento: so.sinMomento,
         combinaciones,
@@ -2214,7 +2214,7 @@ export interface SegundoOrdenConsulta {
   /** Los casos gravitatorios (los que no son hipótesis horizontales), en su orden. */
   gravitatorios: string[];
   /** Cada hipótesis horizontal: dirección unitaria, cortante en la base (kN), momento volcador (kN·m) respecto a su nivel sin desplazamientos z0 (m, A2-4) y, por caso gravitatorio, su M_Pδ (kN·m, ya por el multiplicador) y su C. */
-  hipotesis: { caso: string; direccion: [number, number]; V: number; MH: number; z0: number; MPdelta: Record<string, number>; C: Record<string, number> }[];
+  hipotesis: { caso: string; direccion: [number, number]; V: number; MH: number; z0: number; MPdelta: Record<string, number>; C: Record<string, number>; /** VC: los C son los de esta otra (la imperfección en su dirección): el viento lleva carga vertical y su momento volcador no mide la rigidez. */ referencia?: string }[];
   /** Hipótesis horizontales sin carga horizontal (no se amplifican). */
   sinCarga: string[];
   /** F11: hipótesis que mueven la estructura sin momento volcador (fuera del método; no se amplifican). */

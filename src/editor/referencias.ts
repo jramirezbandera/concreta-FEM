@@ -12,7 +12,7 @@
 import type { CargaFisica, ModeloFisico } from "../compilador/fisico.ts";
 
 /** Las listas con id del modelo físico, en el orden de `validar.ts`. */
-export const COLECCIONES = ["plantas", "materiales", "secciones", "pilares", "vigas", "barras", "apoyos", "casos", "cargas", "losas", "apoyosLineales", "bandas", "muros", "panos", "ejes"] as const;
+export const COLECCIONES = ["plantas", "materiales", "secciones", "pilares", "vigas", "barras", "apoyos", "casos", "cargas", "losas", "apoyosLineales", "bandas", "muros", "panos", "faldones", "fachadas", "ejes"] as const;
 export type Coleccion = (typeof COLECCIONES)[number];
 
 export type Objeto = { readonly id: string } & Record<string, unknown>;
@@ -24,6 +24,8 @@ export type Objeto = { readonly id: string } & Record<string, unknown>;
  */
 export interface Referencia {
   destino: Coleccion;
+  /** Puede estar también en éstas (un faldón apoya en barras y en vigas; una fachada, además, en pilares). */
+  oEn?: readonly Coleccion[];
   id: string;
   ruta: readonly (string | number)[];
   elemento?: { lista: string; indice: number };
@@ -73,6 +75,15 @@ export function referenciasDe(coleccion: Coleccion, o: Objeto): Referencia[] {
           for (const x of ref("plantas", q?.planta, "plano", i, "planta")) r.push(x);
         });
       break;
+    case "faldones":
+      r.push(...ref("plantas", o.planta, "planta"));
+      // Una barra o una viga: a la colección que la tenga (los ids son únicos)
+      if (Array.isArray(o.apoya)) o.apoya.forEach((x, i) => r.push(...ref("barras", x, "apoya", i).map((y) => ({ ...y, oEn: ["vigas"] as const, elemento: { lista: "apoya", indice: i } }))));
+      break;
+    case "fachadas":
+      r.push(...ref("plantas", o.planta, "planta"), ...ref("plantas", o.desde, "desde"));
+      if (Array.isArray(o.apoya)) o.apoya.forEach((x, i) => r.push(...ref("barras", x, "apoya", i).map((y) => ({ ...y, oEn: ["vigas", "pilares"] as const, elemento: { lista: "apoya", indice: i } }))));
+      break;
     case "muros":
       r.push(...ref("plantas", o.desde, "desde"), ...ref("plantas", o.hasta, "hasta"), ...ref("materiales", o.material, "material"));
       break;
@@ -90,7 +101,7 @@ export function referenciasDe(coleccion: Coleccion, o: Objeto): Referencia[] {
           r.push(...ref("plantas", c.planta, "planta"));
           break;
         case "superficie":
-          r.push(...ref("plantas", c.planta, "planta"), ...ref("losas", c.losa, "losa"), ...ref("panos", c.pano, "pano"));
+          r.push(...ref("plantas", c.planta, "planta"), ...ref("losas", c.losa, "losa"), ...ref("panos", c.pano, "pano"), ...ref("faldones", c.faldon, "faldon"));
           break;
         case "borde":
           r.push(...ref("losas", c.losa, "losa"));
@@ -157,7 +168,7 @@ export function referenciasRotas(m: ModeloFisico): { coleccion: Coleccion; id: s
     for (const o of lista(m, c))
       for (const x of referenciasDe(c, o)) {
         const d = idx.get(x.id);
-        if (!d || d.coleccion !== x.destino) r.push({ coleccion: c, id: o.id, ruta: x.ruta, destino: x.destino, falta: x.id });
+        if (!d || (d.coleccion !== x.destino && !x.oEn?.includes(d.coleccion))) r.push({ coleccion: c, id: o.id, ruta: x.ruta, destino: x.destino, falta: x.id });
       }
   return r;
 }

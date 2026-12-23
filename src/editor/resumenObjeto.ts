@@ -3,7 +3,9 @@
  * HA-30 · de PB a CUB (6,20 m)». Sale del modelo, sin calcular nada.
  */
 import { cotasPlantas } from "../compilador/cotas.ts";
-import type { ApoyoFisico, ApoyoLineal, Barra, CargaFisica, Losa, ModeloFisico, Muro, PanoUnidireccional, Pilar, Vec2, Viga } from "../compilador/fisico.ts";
+import { geometriaFachada } from "../compilador/fachadas.ts";
+import { geometriaFaldon } from "../compilador/faldones.ts";
+import type { ApoyoFisico, ApoyoLineal, Barra, CargaFisica, Fachada, Faldon, Losa, ModeloFisico, Muro, PanoUnidireccional, Pilar, Vec2, Viga } from "../compilador/fisico.ts";
 import type { NombreTabla } from "./tablas.ts";
 
 const num = (v: number, d = 2) => v.toFixed(d).replace(/\.?0+$/, "").replace(".", ",");
@@ -59,6 +61,17 @@ export function resumenObjeto(m: ModeloFisico, tabla: NombreTabla, o: { id: stri
       const a = area(f.contorno) - (f.huecos ?? []).reduce((s, h) => s + area(h as Vec2[]), 0);
       const que = f.espesor !== undefined ? `canto ${num(f.espesor * 100, 1)} cm · ${f.material}` : f.seccion ? seccion(f.seccion) : "";
       return [que, `${num(a, 1)} m²`, `en ${f.planta}`].filter(Boolean).join(" · ");
+    }
+    case "faldones": {
+      const f = o as unknown as Faldon;
+      const g = geometriaFaldon(m, f);
+      return g.ok ? `${num(g.valor.pendiente, 1)}° (${num(Math.tan((g.valor.pendiente * Math.PI) / 180) * 100, 0)} %) · ${num(g.valor.areaReal, 1)} m² · en ${f.planta}` : `En ${f.planta}`;
+    }
+    case "fachadas": {
+      const f = o as unknown as Fachada;
+      const g = geometriaFachada(m, f);
+      const donde = f.desde === f.planta ? `sobre ${f.planta}` : `de ${f.desde} a ${f.planta}`;
+      return g.ok ? `${num(g.valor.L)} m · ${num(g.valor.pared.area, 1)} m² · ${donde}` : donde.replace(/^./, (c) => c.toUpperCase());
     }
     case "apoyos": {
       const a = o as unknown as ApoyoFisico;

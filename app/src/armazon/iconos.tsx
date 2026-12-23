@@ -35,6 +35,20 @@ export const IcBarra = icono(
     <path d="M6 20L18 4" strokeWidth={2.4} />
   </>,
 );
+/** Un faldón de cubierta: el plano inclinado entre el alero y la cumbrera, con sus correas. */
+export const IcFaldon = icono(
+  <>
+    <path d="M3 18L10 6h11l-7 12z" fill="currentColor" fillOpacity={0.2} />
+    <path d="M5.3 14h11M7.7 10h11" strokeWidth={1.1} />
+  </>,
+);
+/** Una fachada: la pared con su hastial y el viento que le llega. */
+export const IcFachada = icono(
+  <>
+    <path d="M10 20V10l5-5 5 5v10z" fill="currentColor" fillOpacity={0.2} />
+    <path d="M2.5 11h4.5M2.5 16h4.5M5.4 9.4L7 11l-1.6 1.6M5.4 14.4L7 16l-1.6 1.6" strokeWidth={1.3} />
+  </>,
+);
 /** Uniones de los extremos de vigas y barras: una pieza con un extremo articulado (círculo hueco) y el otro empotrado (cuadrado lleno). */
 export const IcUniones = icono(
   <>

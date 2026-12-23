@@ -166,6 +166,8 @@ Código de Concreta (concreta-v2), del mismo autor; copiado por decisión V-a
   src/normas/cteViento.ts (tablas del DB SE-AE, ce de la fórmula D.2, tabla 3.5 y alturas
     tributarias del viento, fase VS1)  ←  src/lib/acciones/tablasAE.ts, interp.ts y viento.ts
     (commit aebd12d; sin el rozamiento, la cubierta a dos aguas ni los paramentos)
+  src/normas/cteVientoCubiertas.ts (tablas D.3 y D.6 del DB SE-AE, fase VC)  ←
+    src/lib/acciones/tablasAE.ts (commit ab594239; la D.5 es propia, de la publicación oficial)
   src/normas/ncse02.ts (NCSE-02, fase VS3: el coeficiente del terreno ponderado, la amplificación
     S, ac, TA y TB, ν, el espectro elástico y, del método simplificado del art. 3.7, el periodo
     fundamental aproximado, el número de modos y los cortantes de planta)  ←

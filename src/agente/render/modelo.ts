@@ -14,6 +14,7 @@ import { planoDeLosa } from "../../compilador/inclinacion.ts";
 import { idAbaco, nerviosLosa, resolverAbacos } from "../../compilador/abacos.ts";
 import { idHueco } from "../../editor/muros.ts";
 import { tramosBorde } from "../../compilador/bordes.ts";
+import { geometriaFaldon } from "../../compilador/faldones.ts";
 import { puntosBarra } from "../../compilador/barras.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import { ejePilar, ejeSeccion, medidasSeccion } from "../../compilador/puntoFijo.ts";
@@ -331,6 +332,45 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
     texto(rotuloForjado(anillos, ejesVigas), etiquetaPano(p, f.secciones?.find((x) => x.id === p.seccion)), 60, { negrita: true, ancla: "medio", fondo: true, tamano: 13 });
   }
 
+  // VC: los faldones de una cubierta de barras, sin relleno (debajo puede haber un forjado), con una flecha
+  // hacia donde baja
+  for (const x of pl.enPlanta(f.faldones)) {
+    const anillos = [x.contorno as Vec2[], ...((x.huecos ?? []) as Vec2[][])];
+    P.push({ tipo: "poligono", anillos, estilo: est("faldon"), objeto: x.id });
+    for (const h of x.huecos ?? []) if (h.length === 4) for (const [a, b] of [[0, 2], [1, 3]] as const) P.push({ tipo: "linea", puntos: [h[a]!, h[b]!], estilo: est("hueco-aspa"), objeto: x.id });
+    const g = geometriaFaldon(f, x);
+    const p = rotuloForjado(anillos, ejesVigas);
+    if (g.ok && !o.atenuado) {
+      const [a, b] = g.valor.plano;
+      const l = Math.hypot(a, b);
+      const largo = Math.sqrt(g.valor.area) / 8;
+      if (l > 1e-6) {
+        const d: Vec2 = [-a / l, -b / l];
+        const q: Vec2 = [p[0] + 1.5 * largo * d[0], p[1] + 1.5 * largo * d[1]];
+        const fin: Vec2 = [q[0] + largo * d[0], q[1] + largo * d[1]];
+        P.push({ tipo: "linea", puntos: [q, fin], estilo: est("faldon"), objeto: x.id }, { tipo: "flecha", p: fin, d, estilo: est("faldon"), objeto: x.id });
+      }
+    }
+    texto(p, `${x.nombre ?? x.id}${g.ok ? ` · ${rotulo(Math.round(g.valor.pendiente * 10) / 10)}°` : ""}`, 60, { negrita: true, ancla: "medio", fondo: true, tamano: 13 });
+  }
+
+  // VC: las fachadas, como una línea por fuera de su recta con marcas hacia el lado del viento
+  for (const x of pl.enPlanta(f.fachadas)) {
+    if (!Array.isArray(x.puntos) || x.puntos.length !== 2) continue;
+    const [a, b] = x.puntos;
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (!(L > 0)) continue;
+    const t: Vec2 = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+    const de = (s: number, d: number): Vec2 => [a[0] + s * t[0] + d * t[1], a[1] + s * t[1] - d * t[0]];
+    const d = 0.28;
+    P.push({ tipo: "linea", puntos: [de(0, 0), de(0, d), de(L, d), de(L, 0)], estilo: est("fachada"), objeto: x.id });
+    if (!o.atenuado) {
+      const n = Math.max(1, Math.round(L / 1.2));
+      for (let i = 0; i < n; i++) P.push({ tipo: "linea", puntos: [de(((i + 0.5) * L) / n, d), de(((i + 0.5) * L) / n + 0.12, d + 0.16)], estilo: est("fachada"), objeto: x.id });
+    }
+    texto(de(L / 2, d + 0.3), x.nombre ?? x.id, 45, { ancla: "medio", giro: giroTexto(t), fondo: true, dy: Math.abs(t[0]) >= Math.abs(t[1]) ? (t[0] > 0 ? 8 : -4) : 0 });
+  }
+
   // Vigas, con su ancho
   const huellas = huellasVigasPlanta(pl);
   for (const v of pl.enPlanta(f.vigas)) {
@@ -446,6 +486,8 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
   entrada("abaco", "Ábaco macizo");
   entrada("hueco-aspa", "Hueco de losa (con aspa)");
   entrada("pano", "Paño unidireccional; las rayas, en la dirección de sus viguetas");
+  entrada("faldon", "Faldón de una cubierta de barras y su pendiente; la flecha, hacia donde baja");
+  entrada("fachada", "Fachada que recoge el viento, con las marcas hacia fuera");
   entrada("viga", "Viga, con su ancho y su sección (cm)");
   entrada("vigueta", "Viga sin ancho conocido");
   entrada("barra", "Barra, en proyección; la flecha va hacia su extremo alto (un círculo: vertical)");
@@ -687,6 +729,13 @@ export interface DatosVista {
   huella: string;
 }
 
+/** VC: una zona del viento en un faldón, para la planta de Cargas: su letra y su presión, kN/m² (negativa, succión). */
+export interface ZonaVientoPlanta {
+  zona: string;
+  q: number;
+  contornos: readonly (readonly Vec2[])[];
+}
+
 // ─── Vista «modelo» ─────────────────────────────────────────────────────────────────────────────
 
 /** CO5: lo que se dibuja además en la vista «modelo»: las zapatas de los pilares (`armado.zapatas`, fuera del modelo). */
@@ -880,12 +929,21 @@ export const valorPuntual = (F: readonly number[] | undefined, M: readonly numbe
 export const NOTA_VALOR_CARGA = "↓ y ↑: una carga vertical, con el valor que se escribe (↓ 2 kN/m² son 2 kN/m² hacia abajo). Las demás, por sus componentes con su signo: X, Y, Z en ejes globales (Z hacia arriba) o x, y, z en los ejes de la pieza.";
 
 /** Cargas de un caso en la planta, dibujadas sobre el modelo atenuado. */
-export function vistaCargas(f: ModeloFisico, planta: string, caso: string, d: DatosVista): Escena {
+export function vistaCargas(f: ModeloFisico, planta: string, caso: string, d: DatosVista, zonas: readonly ZonaVientoPlanta[] = []): Escena {
   const pl = new PlantaFisica(f, planta);
   const fondo = fondoModelo(pl, { atenuado: true });
   const P: Primitiva[] = [...fondo.primitivas];
   const notas: string[] = [];
   const usados = new Set<Estilo>();
+  // VC: las zonas del viento de cada faldón, debajo de las cargas que dan en sus piezas
+  for (const z of zonas) {
+    const estilo: Estilo = z.q >= 0 ? "zona-viento-presion" : "zona-viento-succion";
+    usados.add(estilo);
+    for (const c of z.contornos) {
+      P.push({ tipo: "poligono", anillos: [c as Vec2[]], estilo });
+      P.push({ tipo: "texto", p: puntoInterior([c as Vec2[]]), texto: `${z.zona} · ${rotulo(Math.round(z.q * 100) / 100)} kN/m²`, tamano: 12, prioridad: 72, fondo: true, ancla: "medio", clase: "dato" });
+    }
+  }
   const c = f.casos.find((x) => x.id === caso);
   const poner = (p: Primitiva) => {
     if (p.tipo !== "texto") usados.add(p.estilo);
@@ -901,6 +959,11 @@ export function vistaCargas(f: ModeloFisico, planta: string, caso: string, d: Da
     const lado = dy < 0 ? -1 : 1;
     // Varias en el mismo sitio: un rótulo con la suma y cuántas son; el id de cada una, con su valor
     const grupo = juntas.get(id);
+    // VC: las que reparte el programa no llevan id (no se editan una a una): sólo el valor, y la suma si coinciden
+    if (id.startsWith(`${caso}@`)) {
+      if (!grupo || grupo.indexOf(g) === 0) poner({ tipo: "texto", p, texto: valor(grupo ? sumaCargas(grupo) : g), tamano: 12, prioridad: 70, fondo: true, clase: "dato", objeto: id, ...extra });
+      return;
+    }
     if (grupo) {
       const k = grupo.indexOf(g);
       if (k === 0) poner({ tipo: "texto", p, texto: `${valor(sumaCargas(grupo))} · ${grupo.length} cargas`, tamano: 12, prioridad: 70, fondo: true, clase: "dato", objeto: id, ...extra });
@@ -919,6 +982,7 @@ export function vistaCargas(f: ModeloFisico, planta: string, caso: string, d: Da
   const vigas = new Map((f.vigas ?? []).map((v) => [v.id, v]));
   const losas = new Map((f.losas ?? []).map((l) => [l.id, l]));
   const panos = new Map((f.panos ?? []).map((p) => [p.id, p]));
+  const faldones = new Map((f.faldones ?? []).map((p) => [p.id, p]));
   const pilares = new Map(pl.pilares().map((x) => [x.p.id, x]));
   const muros = new Map(pl.muros().map((x) => [x.m.id, x]));
   // El peso propio, que calcula el programa: debajo de las cargas del usuario y sin objeto (no se elige ni se edita)
@@ -935,7 +999,7 @@ export function vistaCargas(f: ModeloFisico, planta: string, caso: string, d: Da
     switch (g.tipo) {
       case "superficie": {
         if (g.planta !== planta) return;
-        const sobre = g.losa ? losas.get(g.losa) : g.pano ? panos.get(g.pano) : undefined;
+        const sobre = g.losa ? losas.get(g.losa) : g.pano ? panos.get(g.pano) : g.faldon ? faldones.get(g.faldon) : undefined;
         const anillos: Vec2[][] | null = g.zona ? [g.zona as Vec2[]] : sobre ? [sobre.contorno as Vec2[], ...((sobre.huecos ?? []) as Vec2[][])] : null;
         if (!anillos) {
           notas.push(`${g.id}: carga de superficie sin zona, losa ni paño que se pueda dibujar.`);
@@ -1010,6 +1074,8 @@ export function vistaCargas(f: ModeloFisico, planta: string, caso: string, d: Da
   const entrada = (e: Estilo, t: string) => {
     if (usados.has(e)) leyenda.push({ estilo: e, texto: t });
   };
+  entrada("zona-viento-presion", "Zona del faldón con presión del viento: su letra en el anejo D del DB SE-AE y la presión con el coeficiente de 10 m²; cada pieza lleva la de su área");
+  entrada("zona-viento-succion", "Zona del faldón con succión (negativa: tira hacia fuera)");
   entrada("carga-superficie", "Carga de superficie (kN/m²), sobre su zona, su losa o su paño. Las que ocupan lo mismo se rotulan con su suma; las que se solapan en parte se suman donde se pisan");
   entrada("carga-lineal", "Carga lineal (kN/m)");
   entrada("carga-puntual", "Carga puntual (kN): círculo con punto si va hacia abajo, con aspa si va hacia arriba, flecha si es horizontal. Su momento (kN·m): Mz, un arco en su sentido (antihorario, positivo); (Mx, My), una flecha de doble punta (regla de la mano derecha)");
@@ -1018,7 +1084,9 @@ export function vistaCargas(f: ModeloFisico, planta: string, caso: string, d: Da
   if (!c) notas.push(`El caso «${caso}» no existe.`);
   else if (c.pesoPropio) notas.push("Este caso lleva el peso propio de la estructura, que calcula el programa: en gris, el de los forjados y las vigas (el de pilares y muros también cuenta, sin dibujar). Las cargas del usuario van mejor en un caso de cargas muertas.");
   notas.push(NOTA_VALOR_CARGA);
-  if (!n) notas.push(c?.pesoPropio ? "Sin cargas del usuario en esta planta: sólo el peso propio." : "El caso no tiene cargas en esta planta.");
+  const enBarras = delCaso.filter((g) => g.tipo === "barra" && (f.barras ?? []).some((b) => b.id === g.barra && (b.inicio.planta === planta || b.fin.planta === planta))).length;
+  if (enBarras) notas.push(`Las cargas de las barras (${enBarras}) se ven en el 3D y en el alzado.`);
+  if (!n && !enBarras) notas.push(c?.pesoPropio ? "Sin cargas del usuario en esta planta: sólo el peso propio." : "El caso no tiene cargas en esta planta.");
   return {
     titulo: titulo(d.nombre),
     cabecera: [cabeceraPlanta(pl), `Vista: cargas del caso ${caso}${c?.nombre ? ` (${c.nombre})` : ""}${c?.accion ? `, acción ${c.accion.tipo}` : ""}`, `Huella ${d.huella.slice(0, 12)}`],
@@ -1083,8 +1151,10 @@ export function situar(pl: PlantaFisica, id: string): Vec2 | null {
   if (m) return puntoEnPolilinea(m.m.puntos, longitud(m.m.puntos) / 2).p;
   const v = pl.enPlanta(f.vigas).find((x) => x.id === id);
   if (v) return puntoEnPolilinea(v.puntos, longitud(v.puntos) / 2).p;
-  const l = [...pl.enPlanta(f.losas), ...pl.enPlanta(f.panos)].find((x) => x.id === id);
+  const l = [...pl.enPlanta(f.losas), ...pl.enPlanta(f.panos), ...pl.enPlanta(f.faldones)].find((x) => x.id === id);
   if (l) return puntoInterior([l.contorno as Vec2[], ...((l.huecos ?? []) as Vec2[][])]);
+  const fc = pl.enPlanta(f.fachadas).find((x) => x.id === id);
+  if (fc) return [(fc.puntos[0][0] + fc.puntos[1][0]) / 2, (fc.puntos[0][1] + fc.puntos[1][1]) / 2];
   const a = pl.enPlanta(f.apoyos).find((x) => x.id === id);
   if (a) return [a.x, a.y];
   const al = pl.enPlanta(f.apoyosLineales).find((x) => x.id === id);
@@ -1097,7 +1167,7 @@ export function situar(pl: PlantaFisica, id: string): Vec2 | null {
       case "superficie":
         if (g.planta !== pl.id) return null;
         if (g.zona) return puntoInterior([g.zona as Vec2[]]);
-        return situar(pl, g.losa ?? g.pano ?? "");
+        return situar(pl, g.losa ?? g.pano ?? g.faldon ?? "");
       case "lineal":
         return g.planta === pl.id ? puntoEnPolilinea(g.puntos, longitud(g.puntos) / 2).p : null;
       case "borde": {
@@ -1127,7 +1197,7 @@ function objetosDe(dg: Diagnostico, ids: ReadonlySet<string>): string[] {
 /** Ids de todos los objetos del modelo. */
 function idsModelo(f: ModeloFisico): Set<string> {
   const r = new Set<string>();
-  for (const k of ["plantas", "pilares", "vigas", "apoyos", "losas", "apoyosLineales", "bandas", "muros", "panos", "cargas", "casos", "secciones", "materiales"] as const) for (const x of (f[k] ?? []) as readonly { id: string }[]) r.add(x.id);
+  for (const k of ["plantas", "pilares", "vigas", "apoyos", "losas", "apoyosLineales", "bandas", "muros", "panos", "faldones", "fachadas", "cargas", "casos", "secciones", "materiales"] as const) for (const x of (f[k] ?? []) as readonly { id: string }[]) r.add(x.id);
   return r;
 }
 

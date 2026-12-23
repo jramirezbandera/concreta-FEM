@@ -1,0 +1,15 @@
+01: 4 faldones, 90.00 m² en planta y 97.50 reales
+  Peso propio: 101.9 kN = 1.132 kN/m² en planta (1.045 reales); en otra barra, el 4.5 %; las que más: N2-N1 1.04/0.00, N99-N100 0.69/0.00, N101-N102 0.69/0.00, N100-N1 1.43/1.02
+  Q 1: 90.1 kN = 1.002 kN/m² en planta (0.925 reales); en otra barra, el 0.1 %; las que más: N100-N1 0.94/0.90, N99-N2 0.93/0.90, N101-N2 0.93/0.90, N102-N1 0.93/0.90
+02: 4 faldones, 90.00 m² en planta y 97.50 reales
+  Peso propio: 101.9 kN = 1.133 kN/m² en planta (1.046 reales); en otra barra, el 5.4 %; las que más: N2-N1 1.19/0.00, N99-N100 0.60/0.00, N101-N102 0.60/0.00, N100-N1 1.50/1.02
+  Q 1: 90.1 kN = 1.002 kN/m² en planta (0.925 reales); en otra barra, el 0.2 %; las que más: N100-N1 0.94/0.90, N99-N2 0.94/0.90, N101-N2 0.94/0.90, N102-N1 0.93/0.90
+03: 4 faldones, 90.00 m² en planta y 97.50 reales
+  Peso propio: 103.1 kN = 1.145 kN/m² en planta (1.057 reales); en otra barra, el 6.3 %; las que más: N99-N100 1.81/0.00, N101-N99 0.91/0.00, N2-N1 0.90/0.00, N102-N100 0.88/0.00
+  Q 1: 90.2 kN = 1.002 kN/m² en planta (0.925 reales); en otra barra, el 0.5 %; las que más: N2-N1 0.11/0.00, N99-N100 0.10/0.00, N101-N102 0.10/0.00, N99-N2 0.96/0.90
+04: 4 faldones, 90.00 m² en planta y 97.50 reales
+  Peso propio: 112.2 kN = 1.247 kN/m² en planta (1.151 reales); en otra barra, el 6.9 %; las que más: N99-N100 1.89/0.00, N101-N102 1.89/0.00, N2-N1 0.79/0.00, N101-N99 0.19/0.00
+  Q 1: 97.5 kN = 1.083 kN/m² en planta (1.000 reales); en otra barra, el 0.0 %; las que más: N102-N1 0.97/0.97, N101-N2 0.97/0.97, N99-N2 0.97/0.97, N100-N1 0.97/0.97
+05: 4 faldones, 90.00 m² en planta y 97.50 reales
+  Peso propio: 105.0 kN = 1.166 kN/m² en planta (1.076 reales); en otra barra, el 8.7 %; las que más: N137-N147 1.04/0.00, N2-N1 0.95/0.00, N99-N100 0.70/0.00, N101-N102 0.47/0.00
+  Q 1: 90.1 kN = 1.002 kN/m² en planta (0.925 reales); en otra barra, el 0.2 %; las que más: N100-N1 0.94/0.90, N102-N1 0.94/0.90, N99-N2 0.93/0.90, N101-N2 0.94/0.90
