@@ -275,7 +275,7 @@ details > summary:focus-visible { outline: 2px solid var(--color-accent); outlin
 .msj.warn { background: var(--color-tint-warn); color: var(--color-state-warn-text); }
 .msj.fail { background: var(--color-tint-fail); color: var(--color-state-fail-text); }
 .msj + .msj { margin-top: 4px; }
-:where(.dialogo-cuerpo, .gp-form) .msj { margin: 10px 0 0; }
+:where(.dialogo-cuerpo) .msj { margin: 10px 0 0; }
 
 .lista-fila {
   display: grid; align-items: center; gap: 8px;
@@ -350,26 +350,26 @@ html[data-theme="dark"] .seg > button[data-on="true"] { background: var(--color-
 /*
  * UI2-15, E-11: un solo control de texto (campo o desplegable), esté donde esté: 28 px, 13 px, el
  * mismo borde y el mismo foco. `.sel` suelto, o dentro de un `.campo` (etiqueta al lado, en los
- * paneles) o de un `.gp-campo` (etiqueta encima, en los diálogos). `.denso`, 24 px, sólo dentro de
+ * paneles). `.denso`, 24 px, sólo dentro de
  * una tabla o de una fila de varios campos.
  */
-.sel, .campo input, .campo select, .gp-campo input, .gp-campo select {
+.sel, .campo input, .campo select {
   height: 28px; min-width: 0; padding: 0 8px;
   border: 1px solid var(--color-border-main); border-radius: 6px;
   background: var(--color-bg-primary); color: var(--color-text-primary);
   font: 13px var(--font-mono);
   transition: border-color .12s, box-shadow .12s;
 }
-.campo input, .campo select, .gp-campo input, .gp-campo select { width: 100%; }
-.campo select, .gp-campo select { font-family: var(--font-sans); }
+.campo input, .campo select { width: 100%; }
+.campo select { font-family: var(--font-sans); }
 .sel.denso { height: 24px; padding: 0 6px; font-size: 12px; }
 /* Un texto corriente (el nombre y la descripción de la obra), en la letra de la interfaz, no en la de los números */
 .sel.texto { font-family: var(--font-sans); }
 /* Un texto de varias líneas crece con lo escrito (los 28 px de un campo lo dejaban en una línea cortada) */
 textarea.sel { height: auto; min-height: 64px; max-height: 200px; padding: 6px 8px; line-height: 1.5; resize: vertical; field-sizing: content; }
-input.sel:hover, textarea.sel:hover, .campo input:hover:not(:read-only), .campo select:hover, .gp-campo input:hover, .gp-campo select:hover { border-color: var(--color-border-strong); }
-input.sel:focus, textarea.sel:focus, .campo input:focus:not(:read-only), .campo select:focus-visible, .gp-campo input:focus, .gp-campo select:focus-visible { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-ring); }
-.sel[data-error="true"], .campo input[data-error="true"], .campo select[data-error="true"], .gp-campo input[data-error="true"] { border-color: var(--color-state-fail); box-shadow: 0 0 0 3px var(--color-tint-fail); }
+input.sel:hover, textarea.sel:hover, .campo input:hover:not(:read-only), .campo select:hover { border-color: var(--color-border-strong); }
+input.sel:focus, textarea.sel:focus, .campo input:focus:not(:read-only), .campo select:focus-visible { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-ring); }
+.sel[data-error="true"], .campo input[data-error="true"], .campo select[data-error="true"] { border-color: var(--color-state-fail); box-shadow: 0 0 0 3px var(--color-tint-fail); }
 /* Campos con la etiqueta al lado en un diálogo: la etiqueta, como la de un `.campo` */
 .campos-lado { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 16px; }
 .campos-lado > label, .acc-form > label { font-size: 12px; color: var(--color-text-secondary); }
@@ -1183,36 +1183,6 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .ges-tipo[aria-checked="true"] { border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border-main)); background: var(--color-tint-accent); }
 .ges-mini { width: 44px; height: 36px; display: grid; place-items: center; }
 .ges-mini svg { width: 100%; height: 100%; }
-/* GE3: el alzado esquemático de las plantas */
-.gestor-plantas .dialogo-cuerpo { grid-template-columns: 340px minmax(0, 1fr); }
-/* El alzado del gestor de plantas: el dibujo centrado en su panel, a escala */
-.ges-alzado { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 0; overflow-y: auto; padding: 16px 16px; border-right: 1px solid var(--color-border-sub); background: var(--color-bg-surface); }
-.gp-alzado { flex-shrink: 0; max-width: 100%; height: auto; overflow: visible; }
-.gp-alzado text { font: 11px var(--font-mono); fill: var(--color-text-tertiary); }
-.gp-nivel[role="button"] { cursor: pointer; outline: none; }
-.gp-banda { fill: transparent; transition: fill .12s; }
-.gp-nivel[role="button"]:hover .gp-banda { fill: var(--color-bg-elevated); }
-.gp-nivel[role="button"]:focus-visible .gp-banda { stroke: var(--color-accent); stroke-width: 1.5; }
-.gp-nivel[data-elegida] .gp-banda { fill: color-mix(in srgb, var(--color-accent) 11%, transparent); }
-.gp-alzado .gp-id { font: 600 13px var(--font-mono); fill: var(--color-text-primary); }
-.gp-alzado .gp-sub { font: 11px var(--font-sans); fill: var(--color-text-tertiary); }
-.gp-alzado .gp-cota { text-anchor: end; fill: var(--color-text-secondary); }
-.gp-forjado { fill: var(--color-text-secondary); }
-.gp-cim { fill: var(--color-text-primary); }
-.gp-pilar { fill: var(--color-border-strong); }
-.gp-nivel-linea { stroke: var(--color-border-main); stroke-dasharray: 2 3; }
-.gp-acot line { stroke: var(--color-text-tertiary); stroke-width: 1; }
-.gp-rayado { stroke: var(--color-border-strong); stroke-width: 1.2; }
-.gp-terreno { stroke: var(--color-text-secondary); stroke-width: 1.5; }
-.gp-nivel[data-elegida] .gp-forjado:not(.gp-cim) { fill: var(--color-accent); }
-.gp-nivel[data-elegida] .gp-id, .gp-nivel[data-elegida] .gp-cota { fill: var(--color-accent); }
-.gp-nivel[data-nueva] .gp-banda { fill: color-mix(in srgb, var(--color-accent) 6%, transparent); }
-.gp-nivel[data-nueva] .gp-forjado { fill: color-mix(in srgb, var(--color-accent) 18%, transparent); stroke: var(--color-accent); stroke-width: 1.2; stroke-dasharray: 4 2.5; }
-.gp-nivel[data-nueva] .gp-pilar { fill: color-mix(in srgb, var(--color-accent) 40%, transparent); }
-.gp-nivel[data-nueva] .gp-id, .gp-nivel[data-nueva] .gp-sub, .gp-nivel[data-nueva] .gp-cota, .gp-nivel[data-nueva] .gp-acot text { fill: var(--color-accent); }
-.gp-nivel[data-nueva] .gp-nivel-linea { stroke: color-mix(in srgb, var(--color-accent) 50%, transparent); }
-.gp-total { margin: 0; font-size: 12px; color: var(--color-text-tertiary); }
-.gp-total span { color: var(--color-accent); }
 /* «Situación», en el navegador: el alzado y la planta esquemáticos, con lo que enseña la vista activa */
 .situacion { display: flex; justify-content: center; padding: 4px 4px 10px; }
 .sit-alzado, .sit-planta { max-width: 100%; height: auto; overflow: visible; }
@@ -1263,68 +1233,7 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .sit-viga-elegida { fill: none; stroke: var(--color-accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .sit-vacia { flex: 1; margin: 6px 0; font-size: 11px; line-height: 1.4; color: var(--color-text-tertiary); }
 /* La ficha del gestor de plantas: secciones con su título y los campos en fila */
-.gp-form { display: flex; flex-direction: column; gap: 4px; }
-.gp-sec { padding: 12px 0 14px; border-bottom: 1px solid var(--color-border-sub); }
-.gp-sec:last-of-type { border-bottom: 0; }
 /* UI2-15: un solo título de sección en paneles, diálogos y menús: 12 px, seminegrita, sin mayúsculas */
-.gp-sec h3 { margin: 0 0 10px; font: 600 12px var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--color-text-secondary); }
-.gp-fila { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
-.gp-campo { display: flex; flex-direction: column; gap: 4px; width: 130px; }
-.gp-campo.gp-corto { width: 80px; }
-.gp-campo.gp-ancho { flex: 1; min-width: 160px; width: auto; }
-.gp-campo > span:first-child:not(.gp-unidad) { font-size: 12px; color: var(--color-text-secondary); }
-.gp-campo:focus-within > span:first-child:not(.gp-unidad) { color: var(--color-text-primary); }
-.gp-campo input:disabled { opacity: .5; }
-.gp-unidad { position: relative; display: block; }
-.gp-unidad::after { content: attr(data-unidad); position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font: 12px var(--font-mono); color: var(--color-text-tertiary); pointer-events: none; }
-.gp-unidad input { padding-right: 24px; }
-.gp-seg { height: 28px; align-items: center; }
-.gp-seg > button { height: 24px; padding: 0 12px; }
-.gp-nuevas { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0 0 2px; list-style: none; }
-.gp-nuevas li { display: inline-flex; align-items: baseline; gap: 6px; padding: 2px 8px; border: 1px dashed color-mix(in srgb, var(--color-accent) 55%, transparent); border-radius: 999px; background: var(--color-tint-accent); font: 12px var(--font-mono); color: var(--color-text-secondary); }
-.gp-nuevas b { font-weight: 600; color: var(--color-accent); }
-.gp-mal { flex: 1; margin: 0 0 6px; font-size: 12px; color: var(--color-state-fail); }
-.gp-enlace { align-self: flex-start; margin-top: 4px; padding: 0; border: 0; background: none; font-size: 12px; color: var(--color-accent); cursor: pointer; }
-.gp-enlace:hover { text-decoration: underline; }
-.ges-bienvenida { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; font-size: 13px; line-height: 1.5; background: var(--color-tint-accent); color: var(--color-text-primary); }
-/*
- * GE3 rehecho (2026-11-28): las filas del gestor de plantas, con el nombre a la izquierda, el control y
- * una nota corta a la derecha, y debajo lo que va a pasar en una frase
- */
-.gp-ficha { display: flex; flex-direction: column; padding: 16px 20px 16px; }
-.gp-pestanas { align-self: flex-start; margin-bottom: 16px; }
-.gp-cab { margin: 2px 0 16px; }
-.gp-cab h3 { margin: 0 0 4px; font: 600 15px var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--color-text-primary); }
-.gp-cab p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--color-text-secondary); }
-.gp-rejilla { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); align-items: center; gap: 10px 14px; }
-.gp-linea { display: contents; }
-.gp-et { font-size: 13px; color: var(--color-text-secondary); white-space: nowrap; }
-.gp-linea:focus-within .gp-et { color: var(--color-text-primary); }
-.gp-ctl { display: flex; align-items: center; gap: 8px; }
-.gp-linea[data-ancho] .gp-ctl { grid-column: 2 / -1; flex-wrap: wrap; row-gap: 4px; }
-.gp-linea[data-ancho] .gp-nota { margin-left: 6px; white-space: nowrap; }
-.gp-nota { font-size: 12px; line-height: 1.35; color: var(--color-text-tertiary); }
-.gp-ctl .gp-num { width: 72px; }
-.gp-ctl .gp-m { width: 96px; }
-.gp-ctl .gp-sel { width: auto; min-width: 150px; }
-.gp-ctl input, .gp-ctl select { height: 28px; padding: 0 8px; border: 1px solid var(--color-border-main); border-radius: 6px; background: var(--color-bg-primary); font: 13px var(--font-sans); color: var(--color-text-primary); }
-.gp-ctl input { font-family: var(--font-mono); }
-.gp-ctl input:hover:not(:disabled), .gp-ctl select:hover { border-color: var(--color-border-strong); }
-.gp-ctl input:focus, .gp-ctl select:focus-visible { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-ring); }
-.gp-ctl input[data-error="true"] { border-color: var(--color-state-fail); box-shadow: 0 0 0 3px var(--color-tint-fail); }
-.gp-ctl input:disabled { opacity: .5; }
-.gp-ctl .gp-unidad input { padding-right: 24px; }
-.gp-resumen { margin: 16px 0 0; padding: 10px 12px; border-left: 2px solid var(--color-accent); border-radius: 0 6px 6px 0; background: var(--color-bg-surface); font-size: 13px; line-height: 1.5; color: var(--color-text-secondary); }
-.gp-resumen b { font: 600 13px var(--font-mono); color: var(--color-accent); }
-.gp-resumen[data-mal] { border-left-color: var(--color-state-fail); color: var(--color-state-fail); }
-.gp-ficha .gp-enlace { margin-top: 12px; }
-/* «Editar N1»: el formulario de la tabla sin su título ni su leyenda, y debajo la ±0,00 y quién la usa */
-.gp-ficha .form-leyenda { display: none; }
-.gp-info { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--color-border-sub); }
-.gp-info > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); column-gap: 10px; font-size: 12px; }
-.gp-info dt { color: var(--color-text-secondary); }
-.gp-info dd { margin: 0; color: var(--color-text-primary); }
-.gp-info small { display: block; margin-top: 2px; font-size: 11px; line-height: 1.4; color: var(--color-text-tertiary); }
 .ges-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 16px; align-items: start; }
 .ges-dibujo { display: grid; place-items: center; height: 200px; border: 1px solid var(--color-border-sub); border-radius: 12px; background: var(--color-bg-primary); font-size: 12px; }
 .ges-dibujo svg { width: 100%; height: 100%; }
@@ -1838,7 +1747,7 @@ select.sel { font-family: var(--font-sans); }
 .lista-candidatos button { padding: 4px 8px; border: 0; border-radius: 4px; background: none; font: inherit; color: inherit; cursor: pointer; }
 .lista-candidatos button:hover, .lista-candidatos button[aria-selected="true"] { background: var(--color-tint-accent); }
 /* El emplazamiento común, las filas con su «?» y los resúmenes en cifras (de la prueba de uso del 2026-11-07) */
-/* UI2-19: las secciones de Obra y Acciones, como las de los gestores (.gp-sec): el título encima y una
+/* UI2-19: las secciones de Obra y Acciones, como las de los gestores: el título encima y una
    raya entre una y otra, sin la caja con leyenda (era el tercer estilo de sección de los diálogos) */
 .acc-grupo { margin: 0; padding: 12px 0 14px; border: 0; border-bottom: 1px solid var(--color-border-sub); border-radius: 0; min-width: 0; }
 .dialogo-cuerpo .acc-grupo.mt-3, .dialogo-cuerpo .mt-3:has(> .acc-grupo) { margin-top: 0; }

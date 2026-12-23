@@ -1,0 +1,87 @@
+/*
+ * El gestor de plantas (GE3 en la interfaz v5): el alzado, con las alturas y las cotas escritas sobre
+ * él, y la ficha de la planta elegida. La silueta del edificio usa los colores de «Situación» (.sit-*).
+ */
+.gestor-plantas .dialogo-cuerpo { grid-template-columns: 488px minmax(0, 1fr); }
+.dialogo.gestor-plantas { width: min(1040px, calc(100vw - 32px)); height: min(720px, calc(100vh - var(--dlg-arriba) - 16px)); }
+
+.apl { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--color-border-sub); background: var(--color-bg-surface); }
+.apl-cabecera { display: flex; justify-content: flex-end; flex-shrink: 0; padding: 10px 16px 0; font-size: 11px; color: var(--color-text-tertiary); }
+.apl-cabecera > span { width: 58px; padding-right: 6px; text-align: right; }
+.apl-cuerpo { display: flex; flex-direction: column; flex: 1; gap: 6px; min-height: 0; padding: 8px 16px 12px; overflow: hidden auto; }
+/* Centrado mientras cabe; si no, se desplaza desde arriba */
+.apl-cuerpo::before, .apl-cuerpo::after { content: ""; margin: auto; }
+.apl-dibujo { position: relative; flex-shrink: 0; }
+.apl-dibujo > svg { display: block; overflow: visible; }
+.apl-pie { flex-shrink: 0; padding: 8px 16px; border-top: 1px solid var(--color-border-sub); font-size: 12px; color: var(--color-text-tertiary); }
+
+.apl-anadir { display: flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; height: 28px; border: 1px dashed var(--color-border-strong); border-radius: 6px; background: none; font-size: 12px; font-weight: 500; color: var(--color-accent-text); cursor: pointer; }
+.apl-anadir:hover { border-color: var(--color-accent); background: var(--color-tint-accent); }
+.apl-mas { position: absolute; left: 6px; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 1px dashed var(--color-border-strong); border-radius: 999px; background: var(--color-bg-surface); color: var(--color-text-tertiary); cursor: pointer; }
+.apl-mas:hover, .apl-mas:focus-visible { border-style: solid; border-color: var(--color-accent); background: var(--color-accent); color: var(--color-bg-primary); }
+
+/* Las alturas y las cotas: texto que se escribe, con su caja al pasar por él */
+.apl-caja { position: absolute; width: 60px; height: 24px; padding: 0 6px; border: 1px solid transparent; border-radius: 4px; background: none; font: 12px/22px var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; color: var(--color-text-secondary); }
+.apl-altura { left: 338px; }
+.apl-cota { left: 396px; color: var(--color-text-primary); }
+input.apl-caja:hover { border-color: var(--color-border-main); background: var(--color-bg-primary); }
+input.apl-caja:focus { border-color: var(--color-accent); outline: none; background: var(--color-bg-primary); box-shadow: 0 0 0 2px var(--color-ring); color: var(--color-text-primary); }
+input.apl-caja[aria-invalid] { border-color: var(--color-state-fail); background: var(--color-bg-primary); }
+[data-nueva] > .apl-caja, [data-elegida] > .apl-cota { color: var(--color-accent-text); }
+
+.apl-nivel { outline: none; }
+.apl-nivel[role="button"] { cursor: pointer; }
+.apl-toque { fill: transparent; }
+.apl-banda { fill: transparent; }
+.apl-nivel[role="button"]:hover .apl-banda { fill: color-mix(in srgb, var(--color-text-tertiary) 10%, transparent); }
+.apl-nivel:focus-visible .apl-banda { stroke: var(--color-accent); stroke-width: 1.5; }
+.apl-nivel[data-elegida] .apl-banda { fill: color-mix(in srgb, var(--color-accent) 12%, transparent); }
+.apl-forjado { fill: var(--color-text-secondary); }
+.apl-forjado[data-vacia] { fill: none; stroke: var(--color-border-strong); stroke-dasharray: 3 3; }
+.apl-pilar { fill: var(--color-border-strong); }
+.apl-linea { stroke: var(--color-border-strong); stroke-width: .75; stroke-dasharray: 2 3; }
+.apl-cadena { fill: none; stroke: var(--color-text-tertiary); stroke-width: 1; }
+.apl-cadena[data-nueva] { stroke: var(--color-accent); }
+.apl-marca { fill: none; stroke: var(--color-text-tertiary); stroke-width: 1; }
+.apl-marca[data-cero] { fill: var(--color-text-secondary); stroke: var(--color-text-secondary); }
+.apl-id { font: 600 13px var(--font-mono); fill: var(--color-text-primary); }
+.apl-sub { font: 11px var(--font-sans); fill: var(--color-text-tertiary); }
+.apl-nivel[data-elegida] .apl-forjado { fill: var(--color-accent); }
+.apl-nivel[data-elegida] .sit-inclinado { stroke: var(--color-accent); }
+.apl-nivel[data-elegida] .apl-id, .apl-nivel[data-nueva] :is(.apl-id, .apl-sub) { fill: var(--color-accent-text); }
+.apl-nivel[data-nueva] .apl-forjado { fill: color-mix(in srgb, var(--color-accent) 22%, transparent); stroke: var(--color-accent); stroke-dasharray: 4 2; }
+.apl-nivel[data-nueva] .apl-pilar { fill: color-mix(in srgb, var(--color-accent) 40%, transparent); }
+.apl-caja-nueva { fill: color-mix(in srgb, var(--color-accent) 7%, transparent); }
+
+.apl-mini { display: block; }
+.apl-mini path { fill: none; }
+.apl-mini .sit-tierra { fill: color-mix(in srgb, var(--color-text-tertiary) 18%, transparent); }
+.apl-mini-pilar { stroke: var(--color-border-strong); }
+.apl-mini-suelo { stroke: var(--color-text-tertiary); }
+.apl-mini-forjado { stroke: var(--color-text-tertiary); stroke-width: 2; }
+.apl-mini-forjado[data-on] { stroke: var(--color-accent); stroke-width: 3; }
+
+/* La ficha */
+.pla-ficha { gap: 16px; padding: 16px 20px; }
+.pla-ficha > .msj { margin: 0; }
+.pla-ficha > .enlace { align-self: flex-start; }
+.pla-ficha .v5-campos + .pla-cero { margin-top: -8px; }
+.pla-cero { font-size: 12px; }
+.pla-tipos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.pla-tipos > button { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border: 1px solid var(--color-border-main); border-radius: 8px; background: none; text-align: left; color: var(--color-text-primary); cursor: pointer; }
+.pla-tipos > button:hover { border-color: var(--color-border-strong); }
+.pla-tipos > button[aria-checked="true"] { border-color: var(--color-accent); background: var(--color-tint-accent); }
+.pla-tipos > button > svg { flex-shrink: 0; }
+.pla-tipos > button > span { display: flex; flex-direction: column; min-width: 0; }
+.pla-tipos b { font-size: 12px; font-weight: 500; }
+.pla-tipos small { font-size: 11px; line-height: 1.35; color: var(--color-text-tertiary); }
+.pla-seg { align-self: flex-start; }
+.pla-donde { display: flex; align-items: center; gap: 6px; }
+.pla-donde > .sel { flex: 1; min-width: 0; }
+.pla-usos { margin: 0; padding-top: 12px; border-top: 1px solid var(--color-border-sub); font-size: 12px; line-height: 1.5; color: var(--color-text-secondary); }
+.pla-usos b { font-weight: 500; color: var(--color-text-primary); }
+.pla-resumen { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--color-tint-accent); font-size: 12px; line-height: 1.5; color: var(--color-text-primary); }
+.pla-cab h3 { margin: 0 0 4px; font: 600 15px var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--color-text-primary); }
+.pla-cab p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--color-text-secondary); }
+
+@media (max-width: 900px) { .gestor-plantas .dialogo-cuerpo { grid-template-columns: 1fr; overflow-y: auto; } .apl { border-right: 0; border-bottom: 1px solid var(--color-border-sub); } }

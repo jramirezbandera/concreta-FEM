@@ -1,166 +1,223 @@
 /**
- * El gestor de plantas (GE3, `docs/fem3d/gestores.md` §3.5), como la introducción de plantas de
- * CYPECAD. A la izquierda, el alzado esquemático del edificio a escala (SVG), con la cota de cada
- * forjado y la altura entre plantas acotada, y en azul lo que se va a añadir antes de añadirlo; un
- * clic elige una planta. A la derecha, o se añaden plantas o se edita la elegida (su formulario, el
- * del inspector).
+ * El gestor de plantas (GE3, `docs/fem3d/gestores.md` §3.5), rehecho en la interfaz v5: a la izquierda,
+ * el alzado del edificio (`AlzadoPlantas`), donde se escriben las alturas y las cotas y se dice con un
+ * «+» dónde van las plantas nuevas; a la derecha, la ficha de la planta elegida o la de las nuevas.
  *
- * Los formularios van en filas, con el nombre a la izquierda y, a la derecha, una nota corta que dice
- * lo que hace falta saber (de la prueba de uso del 2026-11-28: los «?» con párrafos y la caja de
- * bienvenida no explicaban nada). Debajo, lo que va a pasar en una frase: qué plantas se crean, a qué
- * cota, y cuáles suben.
+ * Se trabaja sobre un borrador del proyecto: cada cambio (escribir una altura, cambiar el tipo, añadir
+ * o borrar una planta) se ve en el alzado al momento y al modelo va todo junto con «Aplicar», en un
+ * paso de deshacer (`auditoria-ui.md`, D-19). «Deshacer» quita el último cambio del borrador.
  *
- * Con un proyecto que empieza (`pedido.inicio`, al crearlo, con su planta sobre la cimentación), lo
- * primero es cuántas plantas tiene, de qué altura y dónde va la ±0,00 (`plantasEdificio`): sin plantas
- * no se dibuja nada.
+ * Con un proyecto que empieza (`pedido.inicio`, con su planta sobre la cimentación), lo primero es
+ * cuántas plantas tiene, de qué altura y dónde va la ±0,00 (`plantasEdificio`).
  *
- * La cota de una planta se escribe en sus datos (`moverCota`): mueve sólo su forjado, y 0 la hace la
- * ±0,00. Debajo de la ficha se dice cuál es la ±0,00.
- *
- * Los datos de una planta van al modelo con «Aplicar», como en los demás gestores (`auditoria-ui.md`,
- * D-19), y no se tiran sin preguntar.
- *
- * Las alturas y el orden salen de `src/editor/plantas.ts`; aquí sólo se pinta.
+ * Las alturas y el orden salen de `src/editor/plantas.ts`, y los campos, de la tabla Plantas
+ * (`escribirFila`); aquí sólo se pinta. La altura de una planta es la de su tramo de debajo (UI-15).
  */
-import { useCallback, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Table2 } from "lucide-react";
-import type { Planta, TipoPlanta } from "../../../src/compilador/fisico.ts";
+import { useMemo, useState, type ReactNode } from "react";
+import { Layers, Table2, Trash2, Undo2 } from "lucide-react";
+import type { Proyecto } from "../../../src/agente/proyecto.ts";
+import type { ModeloFisico, Planta, TipoPlanta } from "../../../src/compilador/fisico.ts";
 import { cotasPlantas } from "../../../src/compilador/cotas.ts";
-import { textoUsos, usosDe } from "../../../src/editor/gestores.ts";
-import type { Operacion } from "../../../src/editor/operaciones.ts";
+import { escribirFila, operacionFila } from "../../../src/editor/edicion.ts";
+import { comoUna, textoUsos, usosDe } from "../../../src/editor/gestores.ts";
+import { aplicar, type Operacion } from "../../../src/editor/operaciones.ts";
 import { insertarPlantas, MAX_PLANTAS_NUEVAS, plantasEdificio, type InsercionPlantas } from "../../../src/editor/plantas.ts";
+import { contexto, DEF_TABLAS } from "../../../src/editor/tablas.ts";
+import { CabeceraFicha, Campo, ElegirRapido, Entrada } from "../componentes/ficha.tsx";
+import { Grupo } from "../componentes/Grupo.tsx";
 import { useVisor } from "../contexto.ts";
 import { cota, fmt, plural } from "../fmt.ts";
+import { AlzadoPlantas, MiniPlanta, useEscrito, type Hueco } from "./AlzadoPlantas.tsx";
 import { Dialogo, DialogoBorrar } from "./Dialogos.tsx";
-import { FormularioObjeto, type ControlFicha } from "./Formulario.tsx";
-import { PreguntaCambios } from "./Gestores.tsx";
 import { cerrarGestor, type PedidoGestor } from "./referencia.tsx";
 import "./gestores.css";
-import { Grupo } from "../componentes/Grupo.tsx";
+import "./plantas.css";
 
 const leer = (t: string): number => (t.trim() === "" ? NaN : Number(t.trim().replace(",", ".")));
-const TIPOS: readonly [TipoPlanta | "", string][] = [
-  ["", "Planta"],
-  ["sotano", "Sótano"],
-  ["cubierta", "Cubierta"],
-  ["escalon", "Escalón"],
+const TIPOS: readonly { tipo: TipoPlanta | ""; nombre: string; que: string }[] = [
+  { tipo: "", nombre: "Planta", que: "Un forjado normal" },
+  { tipo: "cubierta", nombre: "Cubierta", que: "No avisa si le falta la sobrecarga de uso" },
+  { tipo: "sotano", nombre: "Sótano", que: "Queda por debajo de la ±0,00" },
+  { tipo: "escalon", nombre: "Escalón", que: "Muy cerca del de debajo, sin aviso de altura" },
 ];
-/** Lo que es cada tipo, en una línea, junto al desplegable. */
-const NOTA_TIPO: Readonly<Record<string, string>> = {
-  "": "un forjado normal",
-  sotano: "por debajo de la ±0,00",
-  cubierta: "no avisa si le falta la sobrecarga",
-  escalon: "muy cerca del de debajo, sin aviso de altura",
-};
-
-type Modo = "inicio" | "anadir" | "datos";
+const nombreTipo = (t: TipoPlanta | undefined) => (t === "planta" ? "Planta" : (TIPOS.find((x) => x.tipo === (t ?? ""))?.nombre ?? "Planta"));
+const DIAFRAGMAS = [
+  ["", "Automático"],
+  ["rigido", "Rígido"],
+  ["ninguno", "Ninguno"],
+] as const;
+const ALTURAS = ["2,70", "3,00", "3,50", "4,00"];
 
 /** «N2», «N2 y N3», «N2, N3 y N4». */
 function lista(ids: readonly string[]): string {
   return ids.length < 2 ? (ids[0] ?? "") : `${ids.slice(0, -1).join(", ")} y ${ids[ids.length - 1]}`;
 }
 
+/** Un cambio del borrador. Los que llevan `clave` y se repiten seguidos (escribir en un campo) son uno. */
+interface Paso {
+  clave?: string;
+  etiqueta: string;
+  op: Operacion;
+  /** Las plantas que aún no están en el modelo, tras él. */
+  nuevas: ReadonlySet<string>;
+  proyecto: Proyecto;
+}
+
+interface Insercion extends Hueco {
+  n: string;
+  altura: string;
+  tipo: TipoPlanta | "";
+  prefijo: string;
+}
+
 export function GestorPlantas({ pedido }: { pedido: PedidoGestor }) {
   const { proyecto, pedirTabla, setPlanta } = useVisor();
   const ed = proyecto.edicion!;
-  const m = ed.proyecto.modelo;
+  const base = ed.proyecto;
+
+  const [pasos, setPasos] = useState<readonly Paso[]>([]);
+  const ultimo = pasos[pasos.length - 1];
+  const borrador = ultimo?.proyecto ?? base;
+  const nuevas = ultimo?.nuevas ?? new Set<string>();
+  const m = borrador.modelo;
   const plantas = m.plantas;
-  const cotas = cotasPlantas(plantas);
-  // Por su posición: renombrarla en la ficha no la suelta
+
+  const [inicio, setInicio] = useState(!!pedido.inicio && base.modelo.plantas.length === 2);
   const [elegida, setElegida] = useState<number>(Math.max(0, plantas.findIndex((p) => p.id === (pedido.id ?? pedido.planta))));
-  const actual = plantas[elegida] ?? plantas[0];
-  const [modo, setModo] = useState<Modo>(pedido.inicio && plantas.length === 2 ? "inicio" : pedido.id && !pedido.nueva ? "datos" : "anadir");
-  const [donde, setDonde] = useState<"encima" | "debajo">("encima");
-  const [n, setN] = useState(pedido.inicio ? "3" : "1");
-  const [altura, setAltura] = useState("3");
-  const [alturaBaja, setAlturaBaja] = useState(String(plantas[1]?.altura ?? 3).replace(".", ","));
-  const [prefijo, setPrefijo] = useState("N");
-  const [tipo, setTipo] = useState<TipoPlanta | "">("");
-  const [cero, setCero] = useState<"primera" | "cimentacion">(plantas[1]?.tipo === "sotano" ? "primera" : "cimentacion");
+  const actual = plantas[Math.min(elegida, plantas.length - 1)];
+  const enHueco = (h: Hueco): Insercion => ({ ...h, n: "1", altura: "3", tipo: h.donde === "debajo" ? "sotano" : "", prefijo: h.donde === "debajo" ? "S" : "N" });
+  const [insercion, setInsercion] = useState<Insercion | null>(() => (!inicio && pedido.nueva && actual ? enHueco({ donde: "encima", de: actual.id }) : null));
+  // El primer paso de una obra nueva
+  const [edificio, setEdificio] = useState(() => ({ n: "3", alturaBaja: String(plantas[1]?.altura ?? 3).replace(".", ","), altura: "3", cero: plantas[1]?.tipo === "sotano" ? ("primera" as const) : ("cimentacion" as const) }));
+
+  /** El campo que no vale, con su mensaje: «<id>:<columna>». */
+  const [mal, setMal] = useState<{ clave: string; mensaje: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [borrar, setBorrar] = useState<string | null>(null);
+  const limpiar = () => (setMal(null), setError(null), setAviso(null));
 
-  const de = actual?.id ?? "";
-  const r =
-    modo === "inicio"
-      ? plantasEdificio(m, { n: leer(n), alturaBaja: leer(alturaBaja), altura: leer(altura), prefijo, cero })
-      : insertarPlantas(m, { n: leer(n), altura: leer(altura), donde, de, prefijo, ...(tipo ? { tipo } : {}) });
-  const nuevas = new Set(r.ok && modo !== "datos" ? r.ids : []);
-  const vista = r.ok && modo !== "datos" ? r.plantas : plantas;
+  const r: InsercionPlantas | null = inicio
+    ? plantasEdificio(m, { n: leer(edificio.n), alturaBaja: leer(edificio.alturaBaja), altura: leer(edificio.altura), prefijo: "N", cero: edificio.cero })
+    : insercion && insertarPlantas(m, { n: leer(insercion.n), altura: leer(insercion.altura), donde: insercion.donde, de: insercion.de, prefijo: insercion.prefijo, ...(insercion.tipo ? { tipo: insercion.tipo } : {}) });
+  const vista = useMemo<ModeloFisico>(() => (r?.ok ? { ...m, plantas: r.plantas } : m), [m, r]);
+  const vistaNuevas = r?.ok ? new Set([...nuevas, ...r.ids]) : nuevas;
 
-  /** Aplica unas operaciones (si hay) y, desde un campo, elige `id`; devuelve si se hizo. */
-  const terminar = (id: string, ops: readonly Operacion[], etiqueta: string): boolean => {
-    if (pedido.alElegir) {
-      const e = pedido.alElegir(id, ops);
-      if (e) {
-        setError(e);
-        return false;
-      }
-      cerrarGestor();
-      return true;
-    }
-    for (const o of ops) {
-      const x = ed.editar(o, etiqueta);
-      if (!x.ok) {
-        setError(x.errores.map((e) => e.mensaje).join(" "));
-        return false;
-      }
-    }
-    return true;
+  /** Los pasos con la operación de `insercion` (lo que se ve en el alzado es lo que se va a hacer). */
+  const conInsercion = (): readonly Paso[] | null => {
+    if (!insercion || !r) return pasos;
+    if (!r.ok) return null;
+    const a = aplicar(borrador, r.operacion);
+    if (!a.ok) return setError(a.errores.map((e) => e.mensaje).join(" ")), null;
+    return [...pasos, { etiqueta: `Añadir ${lista(r.ids)} ${insercion.donde} de ${insercion.de}`, op: r.operacion, nuevas: vistaNuevas, proyecto: a.proyecto }];
   };
-
-  const anadir = () => {
-    if (!r.ok) return setError(r.mensaje);
-    const sobre = r.plantas.length - 1;
-    const etiqueta = modo === "inicio" ? `Crear ${plural(sobre, "planta")} sobre la cimentación` : `Añadir ${lista(r.ids)} ${donde} de ${de}`;
-    if (!terminar(r.ids[0] ?? de, [r.operacion], etiqueta)) return;
-    setError(null);
-    setAviso(modo === "inicio" ? `${plural(sobre, "planta creada", "plantas creadas")} sobre la cimentación.` : `${lista(r.ids)} ${r.ids.length > 1 ? "añadidas" : "añadida"} ${donde} de ${de}.`);
-    setN("1");
-    // Después, los datos de una planta y «Hecho» (`auditoria-ui.md`, UI-8): seguir en «Añadir», con la
-    // primera nueva elegida y el número de antes, metía plantas en medio con un segundo clic
-    setModo("datos");
-    if (modo === "inicio") {
-      // Se empieza a dibujar por la primera sobre la cimentación, no por la de arriba
-      const primera = Math.max(0, r.plantas.length - 2);
-      setElegida(primera);
-      if (r.plantas[primera]) setPlanta(r.plantas[primera]!.id);
-    } else {
-      const ix = r.ids.map((id) => r.plantas.findIndex((p) => p.id === id));
-      setElegida(donde === "encima" ? Math.min(...ix) : Math.max(...ix));
-    }
-  };
-
-  // Los datos con «Aplicar»: lo escrito, y lo que se perdería al ir a otra planta, a «Añadir» o al cerrar (UI-30)
-  const ficha = useRef<ControlFicha | null>(null);
-  const [cambiado, setCambiado] = useState(false);
-  const alCambiar = useCallback((c: boolean) => setCambiado(c), []);
-  const pendiente = modo === "datos" && actual && cambiado ? `${actual.id} tiene cambios sin aplicar.` : null;
-  const [irA, setIrA] = useState<(() => void) | null>(null);
-  const antes = (f: () => void) => (pendiente ? setIrA(() => f) : f());
 
   const elegir = (id: string) => {
-    const i = plantas.findIndex((p) => p.id === id);
+    const i = vista.plantas.findIndex((p) => p.id === id);
     if (i < 0) return;
-    antes(() => {
-      setAviso(null);
-      setError(null);
-      setElegida(i);
-      if (modo === "inicio") setModo("anadir");
-    });
+    const ps = conInsercion();
+    // Unas plantas nuevas que no valen no se pierden sin decirlo
+    if (!ps) return r && !r.ok ? setError(r.mensaje) : undefined;
+    setPasos(ps);
+    setInsercion(null);
+    limpiar();
+    setElegida(i);
+  };
+
+  /** Escribe unas celdas de la planta `id` (como en la tabla Plantas), desde antes de empezar a escribir en ese campo. */
+  const escribir = (id: string, columna: string, valor: string) => {
+    const i = plantas.findIndex((p) => p.id === id);
+    const clave = `${i}:${columna}`;
+    const antes = ultimo?.clave === clave ? pasos.slice(0, -1) : pasos;
+    const previo = antes[antes.length - 1];
+    const p = previo?.proyecto ?? base;
+    const o = p.modelo.plantas[i];
+    if (!o) return;
+    setAviso(null);
+    setError(null);
+    const texto = columna === "cota" ? valor.replace("−", "-").replace(/^\s*[+±]/, "") : valor;
+    const fila = { ...DEF_TABLAS.plantas.fila(o as never, contexto(p.modelo)), [columna]: texto };
+    const t = operacionFila(p.modelo, "plantas", o.id, fila);
+    const a = escribirFila(p, "plantas", o.id, fila);
+    if (!t.ok || !a.ok) {
+      const x = !t.ok ? t.errores[0]?.mensaje : !a.ok ? a.errores[0]?.mensaje : null;
+      setMal({ clave: `${id}:${columna}`, mensaje: x ? `${x[0]!.toUpperCase()}${x.slice(1)}` : "No vale." });
+      return;
+    }
+    setMal(null);
+    if (JSON.stringify(a.proyecto.modelo.plantas) === JSON.stringify(p.modelo.plantas)) return setPasos(antes);
+    const id2 = a.proyecto.modelo.plantas[i]!.id;
+    const ns = previo?.nuevas ?? new Set<string>();
+    setPasos([...antes, { clave, etiqueta: `Cambiar ${o.id}`, op: t.operacion, nuevas: ns.has(o.id) && id2 !== o.id ? new Set([...ns].map((x) => (x === o.id ? id2 : x))) : ns, proyecto: a.proyecto }]);
+  };
+  const enAlzado = (id: string, campo: "altura" | "cota", texto: string) => {
+    // Escribir en el alzado con unas plantas nuevas a medias: primero, ellas
+    if (!insercion) {
+      setElegida(plantas.findIndex((p) => p.id === id));
+      return escribir(id, campo, texto);
+    }
   };
 
   const usos = actual ? usosDe(m, actual.id) : [];
-  const enCurso = modo !== "datos";
-  const aplicar = () => {
+  const quitar = () => {
     if (!actual) return;
-    const id = actual.id;
-    setError(null);
-    if (ficha.current?.aplicar()) setAviso(`${id}: cambios aplicados.`);
-    else setError("No se ha aplicado: falta o no vale lo marcado.");
+    limpiar();
+    if (usos.length) {
+      if (pasos.length) return setError(`Hay piezas en ${actual.id}: aplique o deshaga antes los demás cambios y elija después qué hacer con ellas.`);
+      return setBorrar(actual.id);
+    }
+    const op: Operacion = { op: "borrar", ids: [actual.id] };
+    const a = aplicar(borrador, op);
+    if (!a.ok) return setError(a.errores.map((e) => e.mensaje).join(" "));
+    setPasos([...pasos, { etiqueta: `Borrar ${actual.id}`, op, nuevas: new Set([...nuevas].filter((x) => x !== actual.id)), proyecto: a.proyecto }]);
+    setElegida(Math.max(0, Math.min(elegida, a.proyecto.modelo.plantas.length - 1)));
   };
-  const nCero = cotaCero(plantas);
+
+  /** Lleva unas operaciones al modelo (o al campo que abrió el gestor, con `id`); devuelve si se hizo. */
+  const alModelo = (id: string, ops: readonly Operacion[], etiqueta: string): boolean => {
+    if (pedido.alElegir) {
+      const e = pedido.alElegir(id, ops);
+      if (e) return setError(e), false;
+      cerrarGestor();
+      return true;
+    }
+    const x = ed.editar(comoUna(ops.flatMap((o) => (o.op === "lote" ? o.operaciones : [o]))), etiqueta);
+    if (!x.ok) return setError(x.errores.map((e) => e.mensaje).join(" ")), false;
+    return true;
+  };
+
+  const crearEdificio = () => {
+    if (!r?.ok) return;
+    const sobre = r.plantas.length - 1;
+    if (!alModelo(r.ids[0] ?? "", [r.operacion], `Crear ${plural(sobre, "planta")} sobre la cimentación`)) return;
+    limpiar();
+    setInicio(false);
+    setAviso(`${plural(sobre, "planta creada", "plantas creadas")} sobre la cimentación.`);
+    // Se empieza a dibujar por la primera sobre la cimentación, no por la de arriba
+    const primera = Math.max(0, sobre - 1);
+    setElegida(primera);
+    if (r.plantas[primera]) setPlanta(r.plantas[primera]!.id);
+  };
+
+  const aplicarTodo = () => {
+    const ps = conInsercion();
+    if (!ps?.length || mal) return;
+    const id = insercion && r?.ok ? r.ids[0]! : actual!.id;
+    const fin = ps[ps.length - 1]!.proyecto.modelo.plantas;
+    if (!alModelo(id, ps.map((p) => p.op), ps.length === 1 ? ps[0]!.etiqueta : "Cambiar las plantas")) return;
+    limpiar();
+    setAviso(insercion && r?.ok && !pasos.length ? `${lista(r.ids)} ${r.ids.length > 1 ? "añadidas" : "añadida"} ${insercion.donde} de ${insercion.de}.` : "Cambios aplicados.");
+    if (insercion && r?.ok) {
+      const ix = r.ids.map((x) => fin.findIndex((p) => p.id === x));
+      setElegida(insercion.donde === "encima" ? Math.min(...ix) : Math.max(...ix));
+    }
+    setInsercion(null);
+    setPasos([]);
+  };
+
+  const hayCambios = pasos.length > 0 || !!insercion || !!mal;
+  const listo = !mal && (!insercion || !!r?.ok);
+  const botonAplicar = pedido.alElegir ? (insercion ? "Añadir y usar" : `Aplicar y usar ${actual?.id ?? ""}`) : insercion && !pasos.length && r?.ok ? `Añadir ${r.ids.length === 1 ? "1 planta" : `${r.ids.length} plantas`}` : "Aplicar los cambios";
 
   return (
     <>
@@ -168,171 +225,87 @@ export function GestorPlantas({ pedido }: { pedido: PedidoGestor }) {
         titulo="Plantas"
         clase="gestor gestor-plantas"
         onCerrar={cerrarGestor}
-        pendiente={pendiente}
+        pendiente={pasos.length || mal ? "Hay cambios en las plantas sin aplicar." : null}
         // UI-39: el primer paso de una obra nueva no se cierra con un clic en el fondo; UI-30: ni lo escrito
-        fondoCierra={modo !== "inicio" && !pendiente}
+        fondoCierra={!inicio && !hayCambios}
+        alConfirmar={() => (inicio ? crearEdificio() : hayCambios && listo && aplicarTodo())}
         pie={
           <>
-            <button type="button" className="btn btn-q mr-auto" onClick={() => (cerrarGestor(), pedirTabla("plantas"))} title="Abrir la tabla: para cambiar muchas a la vez o pegar de Excel">
+            <button type="button" className="btn btn-q mr-auto" disabled={hayCambios} onClick={() => (cerrarGestor(), pedirTabla("plantas"))} title="Abrir la tabla: para cambiar muchas a la vez o pegar de Excel">
               <Table2 size={14} />
               Abrir la tabla
             </button>
-            {modo === "datos" && actual && (
-              <button type="button" className="btn" onClick={() => setBorrar(actual.id)}>
-                Borrar {actual.id}
+            {pasos.length > 0 && (
+              <button
+                type="button"
+                className="btn"
+                title={`Deshacer: ${ultimo!.etiqueta}`}
+                onClick={() => {
+                  limpiar();
+                  setInsercion(null);
+                  setPasos(pasos.slice(0, -1));
+                }}
+              >
+                <Undo2 size={14} />
+                Deshacer
               </button>
             )}
-            {actual && pedido.alElegir && !pendiente && (
-              <button type="button" className="btn" onClick={() => terminar(actual.id, [], "")}>
-                Usar {actual.id}
-              </button>
-            )}
-            {modo === "inicio" && (
-              <button type="button" className="btn btn-p" disabled={!r.ok} onClick={anadir}>
+            {inicio ? (
+              <button type="button" className="btn btn-p" disabled={!r?.ok} onClick={crearEdificio}>
                 Crear las plantas
               </button>
-            )}
-            {modo === "anadir" && (
-              <button type="button" className="btn btn-p" disabled={!r.ok} onClick={anadir}>
-                {pedido.alElegir ? "Añadir y usar" : r.ok ? `Añadir ${r.ids.length === 1 ? "1 planta" : `${r.ids.length} plantas`} ${donde === "encima" ? "encima de" : "debajo de"} ${de}` : "Añadir"}
+            ) : hayCambios ? (
+              <button type="button" className="btn btn-p" disabled={!listo} onClick={aplicarTodo}>
+                {botonAplicar}
+              </button>
+            ) : pedido.alElegir && actual ? (
+              <button type="button" className="btn btn-p" onClick={() => alModelo(actual.id, [], "")}>
+                Usar {actual.id}
+              </button>
+            ) : (
+              <button type="button" className="btn btn-p" onClick={cerrarGestor}>
+                Hecho
               </button>
             )}
-            {modo === "datos" &&
-              (cambiado ? (
-                <button type="button" className="btn btn-p" onClick={aplicar}>
-                  {usos.length ? `Aplicar a ${textoUsos(usos)}` : "Aplicar"}
-                </button>
-              ) : (
-                <button type="button" className="btn btn-p" onClick={cerrarGestor}>
-                  Hecho
-                </button>
-              ))}
           </>
         }
       >
-        <Alzado plantas={vista} nuevas={nuevas} elegida={nuevas.size || !actual ? null : actual.id} onElegir={elegir} />
-        <div
-          className="ges-ficha gp-ficha"
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && enCurso && e.target instanceof HTMLInputElement && e.target.closest("[data-anadir]")) anadir();
-          }}
-        >
+        <AlzadoPlantas
+          modelo={vista}
+          nuevas={vistaNuevas}
+          elegida={inicio || insercion ? null : (actual?.id ?? null)}
+          mal={mal?.clave ?? null}
+          {...(!inicio && {
+            onElegir: elegir,
+            onHueco: (h: Hueco) => {
+              limpiar();
+              setInsercion(insercion ? { ...insercion, ...h, ...(h.donde !== insercion.donde ? { tipo: enHueco(h).tipo, prefijo: enHueco(h).prefijo } : {}) } : enHueco(h));
+            },
+          })}
+          // Con unas nuevas a medias, sus medidas van en su ficha
+          {...(!inicio && !insercion && { onEscribir: enAlzado })}
+        />
+        <div className="v5-ges pla-ficha">
           {pedido.para && <p className="ges-para">Para {pedido.para}</p>}
-          {modo !== "inicio" && (
-            <Grupo rol="tablist" etiqueta="Añadir plantas o editar la elegida" className="seg gp-pestanas">
-              <button type="button" role="tab" aria-selected={modo === "anadir"} data-on={modo === "anadir"} onClick={() => antes(() => (ficha.current?.descartar(), setModo("anadir"), setAviso(null)))}>
-                Añadir plantas
-              </button>
-              {actual && (
-                <button type="button" role="tab" aria-selected={modo === "datos"} data-on={modo === "datos"} onClick={() => (setModo("datos"), setAviso(null))}>
-                  Editar {actual.id}
-                </button>
-              )}
-            </Grupo>
-          )}
-          {irA && <PreguntaCambios texto={pendiente} onDescartar={() => (setIrA(null), ficha.current?.descartar(), irA())} onSeguir={() => setIrA(null)} />}
           {aviso && (
             <p className="msj ok ges-aviso" role="status">
               {aviso}
             </p>
           )}
-
-          {modo === "inicio" && (
-            <div className="gp-form" data-anadir>
-              <header className="gp-cab">
-                <h3>¿Cuántas plantas tiene el edificio?</h3>
-                <p>Todo se dibuja en una planta. Más adelante podrá añadir, quitar o cambiar cada una.</p>
-              </header>
-              <div className="gp-rejilla">
-                <Linea etiqueta="Plantas sobre la cimentación" nota="contando la cubierta">
-                  <input className="gp-num" value={n} inputMode="numeric" aria-label="Número de plantas sobre la cimentación" data-error={!r.ok && !(leer(n) >= 1)} onChange={(e) => setN(e.target.value)} autoFocus />
-                </Linea>
-                <Linea etiqueta="Altura de la primera" nota="de la cimentación al primer forjado">
-                  <Metros valor={alturaBaja} etiqueta="Altura de la primera planta, m" mal={!r.ok && !(leer(alturaBaja) > 0)} onCambio={setAlturaBaja} />
-                </Linea>
-                <Linea etiqueta="Altura de las demás" nota={leer(n) <= 1 ? "con una planta no hace falta" : "de forjado a forjado, todas iguales"}>
-                  <Metros valor={altura} etiqueta="Altura de las demás plantas, m" desactivado={leer(n) <= 1} mal={!r.ok && leer(n) > 1 && !(leer(altura) > 0)} onCambio={setAltura} />
-                </Linea>
-                <Linea
-                  etiqueta="Cota ±0,00"
-                  como="div"
-                  ancho
-                  nota={cero === "cimentacion" ? "todas las cotas, positivas" : leer(alturaBaja) > 0 ? `la cimentación queda a ${cota(-leer(alturaBaja))}` : "la cimentación queda por debajo"}
-                >
-                  <Grupo rol="radiogroup" etiqueta="Dónde va la cota ±0,00" className="seg gp-seg">
-                    {(["cimentacion", "primera"] as const).map((c) => (
-                      <button key={c} type="button" role="radio" aria-checked={cero === c} data-on={cero === c} onClick={() => setCero(c)}>
-                        {c === "primera" ? "En la primera planta" : "En la cimentación"}
-                      </button>
-                    ))}
-                  </Grupo>
-                </Linea>
-                <Prefijo prefijo={prefijo} setPrefijo={setPrefijo} r={r} />
-              </div>
-              <Resumen r={r} antes={plantas} inicio />
-              <button type="button" className="gp-enlace" onClick={() => setModo("anadir")}>
-                Prefiero añadirlas de una en una
-              </button>
-            </div>
+          {inicio && (
+            <FichaEdificio
+              x={edificio}
+              r={r!}
+              onCambio={(c) => setEdificio({ ...edificio, ...c })}
+              onUna={() => {
+                setInicio(false);
+                setElegida(0);
+              }}
+            />
           )}
-
-          {modo === "anadir" && (
-            <div className="gp-form" data-anadir>
-              <div className="gp-rejilla">
-                <Linea etiqueta="Cuántas" nota={`de 1 a ${MAX_PLANTAS_NUEVAS}, iguales`}>
-                  <input className="gp-num" value={n} inputMode="numeric" aria-label="Número de plantas nuevas" data-error={!r.ok && !(leer(n) >= 1)} onChange={(e) => setN(e.target.value)} />
-                </Linea>
-                <Linea etiqueta="Altura" nota="de cada una, de forjado a forjado">
-                  <Metros valor={altura} etiqueta="Altura de las plantas nuevas, m" mal={!r.ok && !(leer(altura) > 0)} onCambio={setAltura} />
-                </Linea>
-                <Linea etiqueta="Tipo" nota={NOTA_TIPO[tipo]}>
-                  <select className="sel gp-sel" value={tipo} aria-label="Tipo de las plantas nuevas" onChange={(e) => setTipo(e.target.value as TipoPlanta | "")}>
-                    {TIPOS.map(([v, t]) => (
-                      <option key={v} value={v}>
-                        {t}
-                      </option>
-                    ))}
-                  </select>
-                </Linea>
-                <Linea etiqueta="Dónde" como="div" ancho>
-                  <Grupo rol="radiogroup" etiqueta="Encima o debajo" className="seg gp-seg">
-                    {(["encima", "debajo"] as const).map((d) => (
-                      <button key={d} type="button" role="radio" aria-checked={donde === d} data-on={donde === d} onClick={() => setDonde(d)}>
-                        {d === "encima" ? "Encima de" : "Debajo de"}
-                      </button>
-                    ))}
-                  </Grupo>
-                  <select className="sel gp-sel" value={de} aria-label="Planta de referencia" title="La planta también se elige con un clic en el alzado" onChange={(e) => elegir(e.target.value)}>
-                    {plantas.map((p, i) => (
-                      <option key={p.id} value={p.id}>
-                        {`${p.id} · ${cota(cotas[i] ?? null)}`}
-                      </option>
-                    ))}
-                  </select>
-                </Linea>
-                <Prefijo prefijo={prefijo} setPrefijo={setPrefijo} r={r} />
-              </div>
-              <Resumen r={r} antes={plantas} />
-            </div>
-          )}
-
-          {modo === "datos" && actual && (
-            <>
-              <FormularioObjeto id={actual.id} tabla="plantas" diferido={{ control: ficha, alCambiar }} estilo="ficha" />
-              <dl className="gp-info">
-                <div>
-                  <dt>Cota ±0,00</dt>
-                  <dd>
-                    {nCero === actual.id ? `Esta planta, ${actual.id}` : (nCero ?? "—")}
-                    <small>La planta más baja que no es sótano. Para cambiarla, escriba 0 en la cota de otra.</small>
-                  </dd>
-                </div>
-                <div>
-                  <dt>La usan</dt>
-                  <dd>{usos.length ? textoUsos(usos) : "Nada todavía"}</dd>
-                </div>
-              </dl>
-            </>
+          {!inicio && insercion && <FichaNuevas x={insercion} r={r!} plantas={plantas} onCambio={(c) => setInsercion({ ...insercion, ...c })} onQuitar={() => (limpiar(), setInsercion(null))} />}
+          {!inicio && !insercion && actual && (
+            <FichaPlanta key={elegida} m={m} p={actual} nueva={nuevas.has(actual.id)} usos={usos} mal={mal} escribir={(c, v) => escribir(actual.id, c, v)} onBorrar={plantas.length > 1 ? quitar : undefined} />
           )}
           {error && (
             <p className="msj fail ges-error" role="alert">
@@ -349,10 +322,119 @@ export function GestorPlantas({ pedido }: { pedido: PedidoGestor }) {
             if (!hecho) return;
             setAviso(hecho);
             setElegida(0);
-            setModo("anadir");
           }}
         />
       )}
+    </>
+  );
+}
+
+// ─── La planta elegida ──────────────────────────────────────────────────────────────────────────
+
+/** Un campo de la planta: el de la tabla, escribiendo en el borrador a cada tecla. */
+function CampoPlanta({ nombre, unidad, ayuda, valor, mal, mono, onCambio }: { nombre: string; unidad?: string; ayuda: ReactNode; valor: string; mal: string | null; mono?: boolean; onCambio: (t: string) => void }) {
+  const x = useEscrito(valor, !!mal, onCambio);
+  return (
+    <Campo nombre={nombre} ancho="medio" ayuda={ayuda} error={mal} {...(unidad ? { unidad } : {})}>
+      <span className="v5-entrada" data-error={!!mal || undefined}>
+        <input aria-label={unidad ? `${nombre}, ${unidad}` : nombre} aria-invalid={!!mal || undefined} data-mono={mono || undefined} {...(unidad ? { inputMode: "decimal" as const } : {})} {...x} />
+        {unidad && <span className="v5-entrada-unidad">{unidad}</span>}
+      </span>
+    </Campo>
+  );
+}
+
+function Tipos({ valor, etiqueta, onElegir }: { valor: TipoPlanta | ""; etiqueta: string; onElegir: (t: TipoPlanta | "") => void }) {
+  return (
+    <Grupo rol="radiogroup" etiqueta={etiqueta} className="pla-tipos">
+      {TIPOS.map((t) => (
+        <button key={t.tipo} type="button" role="radio" aria-checked={valor === t.tipo} onClick={() => onElegir(t.tipo)}>
+          <MiniPlanta tipo={t.tipo} />
+          <span>
+            <b>{t.nombre}</b>
+            <small>{t.que}</small>
+          </span>
+        </button>
+      ))}
+    </Grupo>
+  );
+}
+
+function FichaPlanta({
+  m,
+  p,
+  nueva,
+  usos,
+  mal,
+  escribir,
+  onBorrar,
+}: {
+  m: ModeloFisico;
+  p: Planta;
+  nueva: boolean;
+  usos: ReturnType<typeof usosDe>;
+  mal: { clave: string; mensaje: string } | null;
+  escribir: (columna: string, valor: string) => void;
+  onBorrar: (() => void) | undefined;
+}) {
+  const i = m.plantas.indexOf(p);
+  const debajo = m.plantas[i + 1];
+  const f = DEF_TABLAS.plantas.fila(p as never, contexto(m));
+  const cotas = cotasPlantas(m.plantas);
+  const esCero = p.id === cotaCero(m.plantas);
+  const err = (c: string) => (mal?.clave === `${p.id}:${c}` ? mal.mensaje : null);
+  const tipo = p.tipo === "planta" ? "" : (p.tipo ?? "");
+  const d = p.diafragma ?? "";
+  return (
+    <>
+      <CabeceraFicha
+        simbolo={<MiniPlanta tipo={tipo} />}
+        tipo={nueva ? `${nombreTipo(p.tipo)} nueva` : debajo ? nombreTipo(p.tipo) : "La más baja"}
+        id={p.id}
+        linea={`${esCero ? "Es la ±0,00" : `A ${cota(cotas[i] ?? null)}`}${debajo ? ` · ${fmt(debajo.altura, 2)} m sobre ${debajo.id}` : " · aquí arrancan los pilares"}`}
+      >
+        {onBorrar && (
+          <button type="button" className="btn" onClick={onBorrar}>
+            <Trash2 size={14} />
+            Borrar {p.id}
+          </button>
+        )}
+      </CabeceraFicha>
+      <div className="v5-campos">
+        <CampoPlanta nombre="Referencia" ayuda="Corta: la usan las piezas y los rótulos" valor={f.id ?? ""} mal={err("id")} mono onCambio={(t) => escribir("id", t)} />
+        <CampoPlanta nombre="Nombre" ayuda="Opcional: «Planta baja», «Cubierta»…" valor={f.nombre ?? ""} mal={err("nombre")} onCambio={(t) => escribir("nombre", t)} />
+        {debajo && <CampoPlanta nombre="Altura" unidad="m" mono ayuda={i > 0 ? `De ${debajo.id} a ${p.id}. Las de encima suben o bajan con ella` : `De la cara de arriba de ${debajo.id} a la de ${p.id}`} valor={f.altura ?? ""} mal={err("altura")} onCambio={(t) => escribir("altura", t)} />}
+        <CampoPlanta nombre="Cota" unidad="m" mono ayuda={esCero ? "Las demás cotas se miden desde ésta" : "La cara de arriba del forjado. Mueve sólo éste"} valor={f.cota ?? ""} mal={err("cota")} onCambio={(t) => escribir("cota", t)} />
+      </div>
+      {!esCero && (
+        <button type="button" className="enlace pla-cero" onClick={() => escribir("cota", "0")}>
+          Hacer de {p.id} la ±0,00
+        </button>
+      )}
+      <Campo nombre="Tipo de planta">
+        <Tipos valor={tipo} etiqueta="Tipo de planta" onElegir={(t) => escribir("tipo", t)} />
+      </Campo>
+      <Campo
+        nombre="Cómo trabaja el forjado en su plano"
+        ayuda={
+          d === "ninguno"
+            ? "Lo atan sólo la losa o las vigas. Para plantas sin forjado continuo, con huecos grandes o muy alargadas."
+            : d === "rigido" || debajo
+              ? `${d ? "Rígido" : "Aquí, rígido"}: no se deforma en su plano y reparte el viento y el sismo entre los pilares. Lo normal en un forjado de hormigón.`
+              : "Aquí, ninguno: es la más baja, donde arrancan los pilares."
+        }
+      >
+        <Grupo rol="radiogroup" etiqueta="Diafragma" className="seg pla-seg">
+          {DIAFRAGMAS.map(([v, t]) => (
+            <button key={v} type="button" role="radio" aria-checked={d === v} data-on={d === v} onClick={() => escribir("diafragma", v)}>
+              {t}
+            </button>
+          ))}
+        </Grupo>
+      </Campo>
+      <p className="pla-usos">
+        <b>En {p.id}</b> {usos.length ? textoUsos(usos) : "no hay nada todavía"}
+      </p>
     </>
   );
 }
@@ -364,226 +446,146 @@ function cotaCero(plantas: readonly Planta[]): string | undefined {
   return plantas[o]?.id;
 }
 
-/**
- * Una fila del formulario: el nombre a la izquierda, el control y una nota corta. Un `<label>` (un
- * clic en el nombre lleva al campo) salvo con botones dentro (`como="div"`), que el `<label>` pulsaría.
- */
-function Linea({ etiqueta, nota, como = "label", ancho, children }: { etiqueta: string; nota?: ReactNode; como?: "label" | "div"; ancho?: boolean; children: ReactNode }) {
-  const Caja = como;
+// ─── Las plantas nuevas ─────────────────────────────────────────────────────────────────────────
+
+function Altura({ valor, etiqueta, mal, onCambio }: { valor: string; etiqueta: string; mal: boolean; onCambio: (v: string) => void }) {
   return (
-    <Caja className="gp-linea" data-ancho={ancho || undefined}>
-      <span className="gp-et">{etiqueta}</span>
-      {/* A lo ancho (botones y una lista), la nota va detrás en la misma celda: si no, ensancharía la columna de los campos */}
-      <span className="gp-ctl">
-        {children}
-        {ancho && nota !== undefined && <small className="gp-nota">{nota}</small>}
-      </span>
-      {!ancho && nota !== undefined && <small className="gp-nota">{nota}</small>}
-    </Caja>
+    <ElegirRapido opciones={ALTURAS} valor={Number.isFinite(leer(valor)) ? leer(valor).toFixed(2) : valor} onElegir={onCambio} etiqueta="Alturas de un clic">
+      <Entrada valor={valor} etiqueta={etiqueta} unidad="m" error={mal} onCambio={onCambio} />
+    </ElegirRapido>
   );
 }
 
-/** Un campo en metros, con la unidad dentro. */
-function Metros({ valor, etiqueta, mal, desactivado, onCambio }: { valor: string; etiqueta: string; mal: boolean; desactivado?: boolean; onCambio: (v: string) => void }) {
+function FichaNuevas({ x, r, plantas, onCambio, onQuitar }: { x: Insercion; r: InsercionPlantas; plantas: readonly Planta[]; onCambio: (c: Partial<Insercion>) => void; onQuitar: () => void }) {
+  const i = plantas.findIndex((p) => p.id === x.de);
+  const otra = x.donde === "encima" ? plantas[i - 1] : plantas[i + 1];
+  const cotas = cotasPlantas(plantas);
   return (
-    <span className="gp-unidad" data-unidad="m">
-      <input className="gp-num gp-m" value={valor} inputMode="decimal" aria-label={etiqueta} disabled={desactivado} data-error={mal} onChange={(e) => onCambio(e.target.value)} />
-    </span>
-  );
-}
-
-/** El prefijo de los ids de las plantas nuevas, con los que salen. */
-function Prefijo({ prefijo, setPrefijo, r }: { prefijo: string; setPrefijo: (v: string) => void; r: InsercionPlantas }) {
-  return (
-    <Linea etiqueta="Nombres" nota={r.ok && r.ids.length ? `se llamarán ${r.ids.length > 3 ? `${r.ids[0]} … ${r.ids[r.ids.length - 1]}` : lista(r.ids)}` : "prefijo y el primer número libre"}>
-      <input className="gp-num" value={prefijo} aria-label="Prefijo de los ids" data-error={!r.ok && !prefijo.trim()} onChange={(e) => setPrefijo(e.target.value)} />
-    </Linea>
-  );
-}
-
-/**
- * Lo que va a pasar, en una o dos frases: las plantas que se crean con su cota y las que ya había y
- * cambian de cota (las de encima suben). Al empezar una obra, el edificio entero. O por qué no se puede.
- */
-function Resumen({ r, antes, inicio }: { r: InsercionPlantas; antes: readonly Planta[]; inicio?: boolean }) {
-  if (!r.ok)
-    return (
-      <p className="gp-resumen" data-mal>
-        {r.mensaje}
-      </p>
-    );
-  const cs = cotasPlantas(r.plantas);
-  const cotaDe = (id: string) => cota(cs[r.plantas.findIndex((p) => p.id === id)] ?? null);
-  const nuevas = [...r.ids].reverse();
-  if (inicio) {
-    const cim = r.plantas[r.plantas.length - 1]!;
-    const sobre = r.plantas.slice(0, -1).reverse();
-    return (
-      <p className="gp-resumen" aria-label="Plantas que se crean">
-        {sobre.map((p, i) => (
-          <span key={p.id}>
-            {i > 0 && (i === sobre.length - 1 ? " y " : ", ")}
-            <b>{p.id}</b> a {cotaDe(p.id)}
+    <>
+      <CabeceraFicha
+        simbolo={<Layers size={20} />}
+        tipo={r.ok && r.ids.length > 1 ? "Plantas nuevas" : "Planta nueva"}
+        id={r.ok ? (r.ids.length > 3 ? `${r.ids[0]} … ${r.ids[r.ids.length - 1]}` : lista(r.ids)) : "—"}
+        linea={otra ? `Entre ${x.donde === "encima" ? x.de : otra.id} y ${x.donde === "encima" ? otra.id : x.de}` : `${x.donde === "encima" ? "Encima" : "Debajo"} de ${x.de}`}
+      >
+        <button type="button" className="btn" onClick={onQuitar}>
+          No añadir
+        </button>
+      </CabeceraFicha>
+      <div className="v5-campos">
+        <Campo nombre="Cuántas" ayuda={`Iguales, de 1 a ${MAX_PLANTAS_NUEVAS}`}>
+          <ElegirRapido opciones={["1", "2", "3", "4", "5"]} valor={x.n} onElegir={(n) => onCambio({ n })} etiqueta="Cuántas, de un clic">
+            <Entrada valor={x.n} etiqueta="Número de plantas nuevas" error={!r.ok && !(leer(x.n) >= 1)} onCambio={(n) => onCambio({ n })} />
+          </ElegirRapido>
+        </Campo>
+        <Campo nombre="Altura de cada una" ayuda="De la cara de arriba de un forjado a la del siguiente">
+          <Altura valor={x.altura} etiqueta="Altura de las plantas nuevas, m" mal={!r.ok && !(leer(x.altura) > 0)} onCambio={(altura) => onCambio({ altura })} />
+        </Campo>
+        <Campo nombre="Dónde" ancho="medio" ayuda="O con un «+» en el alzado">
+          <span className="pla-donde">
+            <Grupo rol="radiogroup" etiqueta="Encima o debajo" className="seg">
+              {(["encima", "debajo"] as const).map((d) => (
+                <button key={d} type="button" role="radio" aria-checked={x.donde === d} data-on={x.donde === d} onClick={() => onCambio({ donde: d })}>
+                  {d === "encima" ? "Encima" : "Debajo"}
+                </button>
+              ))}
+            </Grupo>
+            <select className="sel" value={x.de} aria-label="Planta de referencia" onChange={(e) => onCambio({ de: e.target.value })}>
+              {plantas.map((p, k) => (
+                <option key={p.id} value={p.id}>
+                  {`${p.id} · ${cota(cotas[k] ?? null)}`}
+                </option>
+              ))}
+            </select>
           </span>
-        ))}
-        {`; la cimentación, ${cim.id}, a ${cotaDe(cim.id)}.`}
-      </p>
-    );
-  }
+        </Campo>
+        <Campo nombre="Empiezan por" ancho="medio" ayuda="Y detrás, el primer número libre">
+          <Entrada valor={x.prefijo} etiqueta="Prefijo de los ids" error={!x.prefijo.trim()} onCambio={(prefijo) => onCambio({ prefijo })} />
+        </Campo>
+      </div>
+      <Campo nombre="Tipo de planta">
+        <Tipos valor={x.tipo} etiqueta="Tipo de las plantas nuevas" onElegir={(tipo) => onCambio({ tipo })} />
+      </Campo>
+      <Resumen r={r} antes={plantas} />
+    </>
+  );
+}
+
+/** Lo que va a pasar: las plantas que se crean con su cota y las que ya había y cambian de cota. O por qué no se puede. */
+function Resumen({ r, antes }: { r: InsercionPlantas; antes: readonly Planta[] }) {
+  if (!r.ok) return <p className="msj fail">{r.mensaje}</p>;
+  const cs = cotasPlantas(r.plantas);
   const cs0 = cotasPlantas(antes);
+  const cotaDe = (id: string) => cota(cs[r.plantas.findIndex((p) => p.id === id)] ?? null);
   const mueven = antes.flatMap((p, i) => {
-    const a = cs0[i];
-    const j = r.plantas.findIndex((x) => x.id === p.id);
-    const b = cs[j];
-    return a === null || a === undefined || b === null || b === undefined || Math.abs(b - a) < 1e-9 ? [] : [{ id: p.id, d: b - a }];
+    const [a, b] = [cs0[i], cs[r.plantas.findIndex((x) => x.id === p.id)]];
+    return a == null || b == null || Math.abs(b - a) < 1e-9 ? [] : [{ id: p.id, d: b - a }];
   });
-  const verbo = (d: number, k: number) => (d > 0 ? (k === 1 ? "Sube" : "Suben") : k === 1 ? "Baja" : "Bajan");
-  const igual = mueven.length > 0 && mueven.every((x) => Math.abs(x.d - mueven[0]!.d) < 1e-9);
+  const igual = mueven.every((x) => Math.abs(x.d - mueven[0]!.d) < 1e-9);
+  const verbo = (d: number) => (d > 0 ? (mueven.length === 1 ? "Sube" : "Suben") : mueven.length === 1 ? "Baja" : "Bajan");
+  const ids = [...r.ids].reverse();
   return (
-    <p className="gp-resumen" aria-label="Plantas que se crean">
-      {nuevas.length === 1 ? "Se crea " : "Se crean "}
-      {nuevas.map((id, i) => (
-        <span key={id}>
-          {i > 0 && (i === nuevas.length - 1 ? " y " : ", ")}
-          <b>{id}</b> a {cotaDe(id)}
-        </span>
-      ))}
-      .
-      {mueven.length > 0 &&
-        (igual
-          ? ` ${verbo(mueven[0]!.d, mueven.length)} ${fmt(Math.abs(mueven[0]!.d), 2)} m: ${lista(mueven.map((x) => x.id))}.`
-          : ` Cambian de cota ${lista(mueven.map((x) => x.id))}.`)}
+    <p className="pla-resumen" aria-label="Plantas que se crean">
+      {ids.length === 1 ? `Se crea ${ids[0]} a ${cotaDe(ids[0]!)}.` : ids.length > 6 ? `Se crean ${ids.length} plantas, de ${cotaDe(r.ids[0]!)} a ${cotaDe(ids[0]!)}.` : `Se crean ${lista(ids.map((id) => `${id} a ${cotaDe(id)}`))}.`}
+      {mueven.length > 0 && (igual ? ` ${verbo(mueven[0]!.d)} ${fmt(Math.abs(mueven[0]!.d), 2)} m: ${lista(mueven.map((x) => x.id))}.` : ` Cambian de cota ${lista(mueven.map((x) => x.id))}.`)}
     </p>
   );
 }
 
-/** Unidades del dibujo (≈ px) por m, con un mínimo por planta para que se lea. */
-const PX_M = 30;
-const MIN_FILA = 36;
-const MAX_ALZADO = 420;
-/** Ancho del dibujo y dónde va cada cosa. */
-const W = 300;
-const X_EDIF = [100, 200] as const;
-const X_PILARES = [112, 150, 188];
-/** Letras del rótulo bajo el id que caben antes del edificio. */
-const MAX_SUB = 15;
-const X_COTA = 238;
-const ARRIBA = 24;
+// ─── Una obra que empieza ───────────────────────────────────────────────────────────────────────
 
-/**
- * El alzado esquemático: los forjados de arriba abajo a escala, los pilares entre ellos, la altura
- * de cada planta acotada y la cota de cada forjado en su nivel, sobre el terreno. Un clic en un nivel
- * lo elige (también con el teclado). Lo dibujado va con una tabla oculta que dice lo mismo para un
- * lector de pantalla.
- */
-function Alzado({ plantas, nuevas, elegida, onElegir }: { plantas: readonly Planta[]; nuevas: ReadonlySet<string>; elegida: string | null; onElegir: (id: string) => void }) {
-  const rayado = useId();
-  const cotas = cotasPlantas(plantas);
-  const total = plantas.reduce((s, p) => s + (p.altura ?? 0), 0);
-  const k = total > 0 ? Math.min(PX_M, MAX_ALZADO / total) : PX_M;
-  const ys: number[] = [];
-  plantas.forEach((p, i) => ys.push(i === 0 ? ARRIBA : ys[i - 1]! + Math.max(MIN_FILA, (p.altura ?? 0) * k)));
-  const yFin = ys[ys.length - 1] ?? ARRIBA;
-  const alto = yFin + 30;
-  const ultima = plantas.length - 1;
+interface Edificio {
+  n: string;
+  alturaBaja: string;
+  altura: string;
+  cero: "cimentacion" | "primera";
+}
+
+function FichaEdificio({ x, r, onCambio, onUna }: { x: Edificio; r: InsercionPlantas; onCambio: (c: Partial<Edificio>) => void; onUna: () => void }) {
+  const h = leer(x.alturaBaja);
   return (
-    <div className="ges-alzado">
-      <svg className="gp-alzado" viewBox={`0 0 ${W} ${alto}`} width={W} height={alto} role="group" aria-label="Alzado de las plantas">
-        <defs>
-          <pattern id={rayado} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <line x1="0" y1="0" x2="0" y2="7" className="gp-rayado" />
-          </pattern>
-        </defs>
-        {plantas.map((p, i) => {
-          const y = ys[i]!;
-          const nueva = nuevas.has(p.id);
-          const sel = p.id === elegida;
-          const arriba = i > 0 ? ys[i - 1]! : null;
-          const sub = nueva ? "nueva" : p.nombre ? p.nombre : i === ultima ? "cimentación" : p.tipo && p.tipo !== "planta" ? (p.tipo === "sotano" ? "sótano" : p.tipo === "escalon" ? "escalón" : p.tipo) : null;
-          return (
-            <g
-              key={p.id}
-              className="gp-nivel"
-              data-nueva={nueva || undefined}
-              data-elegida={sel || undefined}
-              {...(nueva
-                ? {}
-                : {
-                    role: "button",
-                    tabIndex: 0,
-                    "aria-label": `Elegir ${p.id}`,
-                    "aria-pressed": sel,
-                    onClick: () => onElegir(p.id),
-                    onKeyDown: (e: KeyboardEvent) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        onElegir(p.id);
-                      }
-                    },
-                  })}
-            >
-              <rect className="gp-banda" x={0} y={y - 15} width={W} height={30} rx={6} />
-              {arriba !== null &&
-                X_PILARES.map((x) => <rect key={x} className="gp-pilar" x={x - 2.5} y={arriba + 3} width={5} height={y - arriba - 6} />)}
-              {arriba !== null && (
-                <g className="gp-acot">
-                  <line x1={X_COTA} y1={arriba} x2={X_COTA} y2={y} />
-                  <line x1={X_COTA - 3} y1={arriba + 3} x2={X_COTA + 3} y2={arriba - 3} />
-                  <line x1={X_COTA - 3} y1={y + 3} x2={X_COTA + 3} y2={y - 3} />
-                  <text x={X_COTA - 6} y={(arriba + y) / 2 + 4} textAnchor="end">
-                    {fmt(plantas[i]!.altura, 2)}
-                  </text>
-                </g>
-              )}
-              <line className="gp-nivel-linea" x1={X_EDIF[1] + 4} y1={y} x2={W - 4} y2={y} />
-              <text className="gp-cota" x={W - 4} y={y - 5}>
-                {cota(cotas[i] ?? null)}
-              </text>
-              {i === ultima ? (
-                <rect className="gp-forjado gp-cim" x={X_EDIF[0] - 10} y={y - 4} width={X_EDIF[1] - X_EDIF[0] + 20} height={9} rx={1.5} />
-              ) : (
-                <rect className="gp-forjado" x={X_EDIF[0]} y={y - 3} width={X_EDIF[1] - X_EDIF[0]} height={6} rx={1.5} />
-              )}
-              <text className="gp-id" x={8} y={sub ? y - 1 : y + 4}>
-                {p.id}
-              </text>
-              {sub && (
-                <text className="gp-sub" x={8} y={y + 12}>
-                  {sub.length > MAX_SUB ? `${sub.slice(0, MAX_SUB - 1).trimEnd()}…` : sub}
-                  {sub.length > MAX_SUB && <title>{sub}</title>}
-                </text>
-              )}
-            </g>
-          );
-        })}
-        <rect x={X_EDIF[0] - 14} y={yFin + 6} width={X_EDIF[1] - X_EDIF[0] + 28} height={14} fill={`url(#${rayado})`} />
-        <line className="gp-terreno" x1={X_EDIF[0] - 14} y1={yFin + 6} x2={X_EDIF[1] + 14} y2={yFin + 6} />
-      </svg>
-      <p className="gp-total">
-        {`${plural(plantas.length, "planta")} · ${fmt(total, 2)} m de altura`}
-        {nuevas.size > 0 && <span>{` · ${nuevas.size} ${nuevas.size === 1 ? "nueva" : "nuevas"}`}</span>}
-      </p>
-      <table className="sr-only" aria-label="Cómo quedan las plantas">
-        <thead>
-          <tr>
-            <th>Planta</th>
-            <th />
-            <th>altura</th>
-            <th>cota</th>
-          </tr>
-        </thead>
-        <tbody>
-          {plantas.map((p, i) => (
-            <tr key={p.id}>
-              <td>{nuevas.has(p.id) ? `${p.id} · nueva` : p.id}</td>
-              <td />
-              {/* La del tramo de debajo, como en la tabla Plantas y en el dibujo */}
-              <td>{plantas[i + 1]?.altura == null ? "—" : fmt(plantas[i + 1]!.altura, 2)}</td>
-              <td>{cota(cotas[i] ?? null)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <header className="pla-cab">
+        <h3>¿Cuántas plantas tiene el edificio?</h3>
+        <p>Todo se dibuja en una planta. Después podrá añadir, quitar o cambiar cada una.</p>
+      </header>
+      <div className="v5-campos">
+        <Campo nombre="Plantas sobre la cimentación" ayuda="Contando la cubierta">
+          <ElegirRapido opciones={["1", "2", "3", "4", "5"]} valor={x.n} onElegir={(n) => onCambio({ n })} etiqueta="Plantas, de un clic">
+            <Entrada valor={x.n} etiqueta="Número de plantas sobre la cimentación" error={!r.ok && !(leer(x.n) >= 1)} onCambio={(n) => onCambio({ n })} />
+          </ElegirRapido>
+        </Campo>
+        <Campo nombre="Altura de la primera" ayuda="De la cimentación al primer forjado">
+          <Altura valor={x.alturaBaja} etiqueta="Altura de la primera planta, m" mal={!r.ok && !(h > 0)} onCambio={(alturaBaja) => onCambio({ alturaBaja })} />
+        </Campo>
+        {!(leer(x.n) <= 1) && (
+          <Campo nombre="Altura de las demás" ayuda="De la cara de arriba de un forjado a la del siguiente, todas iguales">
+            <Altura valor={x.altura} etiqueta="Altura de las demás plantas, m" mal={!r.ok && !(leer(x.altura) > 0)} onCambio={(altura) => onCambio({ altura })} />
+          </Campo>
+        )}
+      </div>
+      <Campo nombre="Dónde está la cota ±0,00">
+        <Grupo rol="radiogroup" etiqueta="Dónde va la cota ±0,00" className="pla-tipos">
+          <button type="button" role="radio" aria-checked={x.cero === "cimentacion"} onClick={() => onCambio({ cero: "cimentacion" })}>
+            <MiniPlanta tipo="" />
+            <span>
+              <b>En la cimentación</b>
+              <small>Todas las cotas, positivas</small>
+            </span>
+          </button>
+          <button type="button" role="radio" aria-checked={x.cero === "primera"} onClick={() => onCambio({ cero: "primera" })}>
+            <MiniPlanta tipo="sotano" />
+            <span>
+              <b>En la primera planta</b>
+              <small>{h > 0 ? `La cimentación queda a ${cota(-h)}` : "La cimentación queda por debajo"}</small>
+            </span>
+          </button>
+        </Grupo>
+      </Campo>
+      {!r.ok && <p className="msj fail">{r.mensaje}</p>}
+      <button type="button" className="enlace pla-cero" onClick={onUna}>
+        Prefiero añadirlas de una en una
+      </button>
+    </>
   );
 }

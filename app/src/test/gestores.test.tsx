@@ -404,25 +404,23 @@ describe("GE3: plantas", () => {
     await proyectoNuevo("ge3-inicio", true);
     const dlg = screen.getByRole("dialog", { name: "Plantas" });
     expect(within(dlg).getByRole("heading", { name: "¿Cuántas plantas tiene el edificio?" })).toBeTruthy();
-    // Lo que hace falta saber de cada campo, en una nota corta a su lado (no un «?» con un párrafo)
-    expect(within(dlg).getByRole("textbox", { name: "Altura de la primera planta, m" }).closest("label")!.textContent).toMatch(/de la cimentación al primer forjado/);
+    // Lo que hace falta saber de cada campo, en una línea debajo (no un «?» con un párrafo)
+    expect(within(dlg).getByRole("textbox", { name: "Altura de la primera planta, m" }).closest(".v5-campo")!.textContent).toMatch(/De la cimentación al primer forjado/);
     fireEvent.change(within(dlg).getByRole("textbox", { name: "Número de plantas sobre la cimentación" }), { target: { value: "4" } });
     fireEvent.change(within(dlg).getByRole("textbox", { name: "Altura de la primera planta, m" }), { target: { value: "4" } });
     fireEvent.change(within(dlg).getByRole("textbox", { name: "Altura de las demás plantas, m" }), { target: { value: "3" } });
     const filas = () => [...within(dlg).getByRole("table", { name: "Cómo quedan las plantas" }).querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent));
     expect(filas()).toEqual([
-      ["N4 · nueva", "", "3,00", "+13,00"],
-      ["N3 · nueva", "", "3,00", "+10,00"],
-      ["N2 · nueva", "", "3,00", "+7,00"],
-      ["N1", "", "4,00", "+4,00"],
-      ["Cim", "", "—", "0,00"],
+      ["N4 · nueva", "3,00", "+13,00"],
+      ["N3 · nueva", "3,00", "+10,00"],
+      ["N2 · nueva", "3,00", "+7,00"],
+      ["N1", "4,00", "+4,00"],
+      ["Cim", "—", "0,00"],
     ]);
-    // Lo que va a pasar, en una frase
-    expect(within(dlg).getByLabelText("Plantas que se crean").textContent).toBe("N1 a +4,00, N2 a +7,00, N3 a +10,00 y N4 a +13,00; la cimentación, Cim, a 0,00.");
     fireEvent.click(within(dlg).getByRole("button", { name: "Crear las plantas" }));
     expect(within(dlg).getByRole("status").textContent).toBe("4 plantas creadas sobre la cimentación.");
     // Después, los datos de la primera sobre la cimentación y «Hecho», no otra planta nueva a medias (UI-8)
-    expect(within(dlg).getByRole("tab", { name: "Editar N1" }).getAttribute("aria-selected")).toBe("true");
+    expect(within(dlg).getByRole("button", { name: "Elegir N1" }).getAttribute("aria-pressed")).toBe("true");
     expect(within(dlg).getByRole("button", { name: "Hecho" })).toBeTruthy();
     fireEvent.click(within(dlg).getByRole("button", { name: "Cerrar" }));
     elegirTabla("plantas");
@@ -436,59 +434,87 @@ describe("GE3: plantas", () => {
     const dlg = screen.getByRole("dialog", { name: "Plantas" });
     fireEvent.change(within(dlg).getByRole("textbox", { name: "Número de plantas sobre la cimentación" }), { target: { value: "2" } });
     fireEvent.change(within(dlg).getByRole("textbox", { name: "Altura de la primera planta, m" }), { target: { value: "4,3" } });
-    fireEvent.click(within(dlg).getByRole("radio", { name: "En la primera planta" }));
-    expect(within(dlg).getByText("la cimentación queda a −4,30")).toBeTruthy();
+    fireEvent.click(within(dlg).getByRole("radio", { name: /En la primera planta/ }));
+    expect(within(dlg).getByText("La cimentación queda a −4,30")).toBeTruthy();
     const filas = () => [...within(dlg).getByRole("table", { name: "Cómo quedan las plantas" }).querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent));
     expect(filas()).toEqual([
-      ["N2 · nueva", "", "3,00", "+3,00"],
-      ["N1", "", "4,30", "0,00"],
-      ["Cim", "", "—", "−4,30"],
+      ["N2 · nueva", "3,00", "+3,00"],
+      ["N1", "4,30", "0,00"],
+      ["Cim", "—", "−4,30"],
     ]);
     fireEvent.click(within(dlg).getByRole("button", { name: "Crear las plantas" }));
     // En los datos, cuál es la ±0,00
-    expect(within(dlg).getByText("Esta planta, N1")).toBeTruthy();
-    // La cubierta, a +3,20: mueve sólo su forjado, con «Aplicar»
-    fireEvent.click(within(dlg).getByRole("button", { name: "Elegir N2" }));
-    const cota = within(dlg).getByRole("textbox", { name: /^cota/ });
-    fireEvent.change(cota, { target: { value: "3,2" } });
-    fireEvent.click(within(dlg).getByRole("button", { name: /^Aplicar/ }));
+    expect(within(dlg).getByText("Es la ±0,00 · 4,30 m sobre Cim")).toBeTruthy();
+    // La cubierta, a +3,20, escrita en el alzado: mueve sólo su forjado, se ve ya y va al modelo con «Aplicar»
+    fireEvent.change(within(dlg).getByRole("textbox", { name: "Cota de N2 en el alzado, m" }), { target: { value: "+3,2" } });
     expect(filas()).toEqual([
-      ["N2", "", "3,20", "+3,20"],
-      ["N1", "", "4,30", "0,00"],
-      ["Cim", "", "—", "−4,30"],
+      ["N2", "3,20", "+3,20"],
+      ["N1", "4,30", "0,00"],
+      ["Cim", "—", "−4,30"],
     ]);
     // 0 en la cimentación: es la ±0,00 otra vez (deja de ser sótano)
     fireEvent.click(within(dlg).getByRole("button", { name: "Elegir Cim" }));
-    fireEvent.change(within(dlg).getByRole("textbox", { name: /^cota/ }), { target: { value: "0" } });
-    fireEvent.click(within(dlg).getByRole("button", { name: /^Aplicar/ }));
-    expect(filas().map((f) => f[3])).toEqual(["+7,50", "+4,30", "0,00"]);
-    expect(within(dlg).getByText("Esta planta, Cim")).toBeTruthy();
+    fireEvent.click(within(dlg).getByRole("button", { name: "Hacer de Cim la ±0,00" }));
+    expect(filas().map((f) => f[2])).toEqual(["+7,50", "+4,30", "0,00"]);
+    expect(within(dlg).getByText("Es la ±0,00 · aquí arrancan los pilares")).toBeTruthy();
+    // «Deshacer» quita el último cambio; «Aplicar los cambios» lleva los que queden, en un paso
+    fireEvent.click(within(dlg).getByRole("button", { name: "Deshacer" }));
+    expect(filas().map((f) => f[2])).toEqual(["+3,20", "0,00", "−4,30"]);
+    fireEvent.click(within(dlg).getByRole("button", { name: "Aplicar los cambios" }));
+    expect(within(dlg).getByRole("status").textContent).toBe("Cambios aplicados.");
+    expect(within(dlg).getByRole("button", { name: "Hecho" })).toBeTruthy();
   }, 60_000);
 
   it("dos plantas de 3,20 m encima de N1, viendo antes las cotas; un paso de deshacer", async () => {
     await proyectoNuevo("ge3-barra");
     fireEvent.click(within(barra()).getByRole("button", { name: "Plantas" }));
     const dlg = screen.getByRole("dialog", { name: "Plantas" });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Añadir plantas encima" }));
     fireEvent.change(within(dlg).getByRole("textbox", { name: "Número de plantas nuevas" }), { target: { value: "2" } });
     fireEvent.change(within(dlg).getByRole("textbox", { name: "Altura de las plantas nuevas, m" }), { target: { value: "3,2" } });
     expect((within(dlg).getByRole("combobox", { name: "Planta de referencia" }) as HTMLSelectElement).value).toBe("N1");
     const filas = () => [...within(dlg).getByRole("table", { name: "Cómo quedan las plantas" }).querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent));
     expect(filas()).toEqual([
-      ["N3 · nueva", "", "3,20", "+9,40"],
-      ["N2 · nueva", "", "3,20", "+6,20"],
-      ["N1", "", "3,00", "+3,00"],
-      ["Cim", "", "—", "0,00"],
+      ["N3 · nueva", "3,20", "+9,40"],
+      ["N2 · nueva", "3,20", "+6,20"],
+      ["N1", "3,00", "+3,00"],
+      ["Cim", "—", "0,00"],
     ]);
     expect(within(dlg).getByLabelText("Plantas que se crean").textContent).toBe("Se crean N3 a +9,40 y N2 a +6,20.");
-    fireEvent.click(within(dlg).getByRole("button", { name: "Añadir 2 plantas encima de N1" }));
+    fireEvent.click(within(dlg).getByRole("button", { name: "Añadir 2 plantas" }));
     expect(within(dlg).getByRole("status").textContent).toBe("N2 y N3 añadidas encima de N1.");
     // La de arriba de lo añadido y «Hecho»: un segundo clic ya no intercala plantas (UI-8)
-    expect(within(dlg).getByRole("tab", { name: "Editar N3" }).getAttribute("aria-selected")).toBe("true");
-    expect(within(dlg).queryByRole("button", { name: /^Añadir/ })).toBeNull();
+    expect(within(dlg).getByRole("button", { name: "Elegir N3" }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(dlg).queryByRole("button", { name: /^Añadir \d/ })).toBeNull();
     expect(deshacer().getAttribute("title")).toMatch(/Añadir N2 y N3 encima de N1/);
     fireEvent.click(within(dlg).getByRole("button", { name: "Cerrar" }));
     elegirTabla("plantas");
     expect(idsTabla("plantas")).toEqual(["N3", "N2", "N1", "Cim"]);
+    fireEvent.click(deshacer());
+    expect(idsTabla("plantas")).toEqual(["N1", "Cim"]);
+  }, 60_000);
+
+  it("una altura escrita en el alzado mueve las de encima; lo que no vale lo dice en su campo y no se aplica", async () => {
+    await proyectoNuevo("ge3-alzado");
+    fireEvent.click(within(barra()).getByRole("button", { name: "Plantas" }));
+    const dlg = screen.getByRole("dialog", { name: "Plantas" });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Añadir plantas entre Cim y N1" }));
+    expect(within(dlg).getByText("Entre Cim y N1")).toBeTruthy();
+    // Elegir otra planta se queda con lo que ya se ve en el alzado
+    fireEvent.click(within(dlg).getByRole("button", { name: "Elegir N1" }));
+    const cotas = () => [...within(dlg).getByRole("table", { name: "Cómo quedan las plantas" }).querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent).join(" "));
+    const alto = within(dlg).getByRole("textbox", { name: "Altura de N2 en el alzado, m" });
+    fireEvent.change(alto, { target: { value: "4" } });
+    fireEvent.change(alto, { target: { value: "4,5" } });
+    expect(cotas()).toEqual(["N1 3,00 +7,50", "N2 · nueva 4,50 +4,50", "Cim — 0,00"]);
+    fireEvent.change(alto, { target: { value: "0" } });
+    expect(alto.getAttribute("aria-invalid")).toBe("true");
+    expect((within(dlg).getByRole("button", { name: "Aplicar los cambios" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(alto, { target: { value: "4,2" } });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Aplicar los cambios" }));
+    fireEvent.click(within(dlg).getByRole("button", { name: "Hecho" }));
+    elegirTabla("plantas");
+    expect(idsTabla("plantas")).toEqual(["N1", "N2", "Cim"]);
     fireEvent.click(deshacer());
     expect(idsTabla("plantas")).toEqual(["N1", "Cim"]);
   }, 60_000);

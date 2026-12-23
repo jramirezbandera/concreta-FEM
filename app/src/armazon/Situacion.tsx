@@ -115,11 +115,13 @@ const HUECO_CUERPO = 26;
 const MIN_TROZO = 5;
 const MAX_BARRAS = 12;
 
-type PlantaEsq = { id: string; nombre?: string; cota: number | null; altura: number | null };
-type P2 = readonly [number, number];
+export type PlantaEsq = { id: string; nombre?: string; cota: number | null; altura: number | null };
+export type P2 = readonly [number, number];
 
 /** Lo que se ve del edificio en cada planta y entre ellas, en las coordenadas del dibujo. */
-interface Silueta {
+export interface Silueta {
+  /** Lo que ocupa el edificio a lo ancho del dibujo. */
+  ancho: P2;
   /** Por planta: los trozos de sus forjados (o de sus vigas, si no tiene) y sus forjados inclinados, con lo que ocupan (`techos`). */
   niveles: Map<string, { losas: P2[]; vigas: P2[]; inclinados: string[]; techos: P2[] }>;
   /** El cuerpo del edificio: entre cada dos plantas, hasta donde llegan sus pilares y sus muros. */
@@ -151,9 +153,9 @@ function trozos(xs: readonly P2[]): P2[] {
   return grandes.length ? grandes : t;
 }
 
-const n1 = (v: number) => v.toFixed(1);
+export const n1 = (v: number) => v.toFixed(1);
 const trazo = (c: readonly P2[]) => `M${c.map((p) => `${n1(p[0])} ${n1(p[1])}`).join("L")}`;
-const caja = (a: number, b: number, y0: number, y1: number) => `M${n1(a)} ${n1(y0)}H${n1(b)}V${n1(y1)}H${n1(a)}Z`;
+export const caja = (a: number, b: number, y0: number, y1: number) => `M${n1(a)} ${n1(y0)}H${n1(b)}V${n1(y1)}H${n1(a)}Z`;
 
 /**
  * La silueta del edificio vista por su lado largo, con las piezas del modelo: el cuerpo entre cada dos
@@ -161,7 +163,7 @@ const caja = (a: number, b: number, y0: number, y1: number) => `M${n1(a)} ${n1(y
  * pilares. Es un esquema: lo que a este tamaño se amontona (todos los pilares de un edificio grande,
  * una cercha) no se dibuja.
  */
-function silueta(m: ModeloFisico, yDe: (z: number) => number, porM: number, [X0, X1]: P2): Silueta | null {
+export function silueta(m: ModeloFisico, yDe: (z: number) => number, porM: number, [X0, X1]: P2): Silueta | null {
   const cotas = cotasPlantas(m.plantas);
   const indice = new Map(m.plantas.map((p, i) => [p.id, i]));
   const forjados = [...(m.losas ?? []), ...(m.panos ?? [])].filter((f) => f.contorno.length >= 3);
@@ -187,7 +189,7 @@ function silueta(m: ModeloFisico, yDe: (z: number) => number, porM: number, [X0,
   const x = (p: Vec2) => izq + ((p[j]! - u0) / largo) * ancho;
 
   const cotaDe = (planta: string) => cotas[indice.get(planta) ?? -1] ?? null;
-  const r: Silueta = { niveles: new Map(m.plantas.map((p) => [p.id, { losas: [], vigas: [], inclinados: [], techos: [] }])), cuerpo: [], muros: [], pilares: [], barras: [], bajoRasante: null, yMin: Infinity };
+  const r: Silueta = { ancho: [izq, izq + ancho], niveles: new Map(m.plantas.map((p) => [p.id, { losas: [], vigas: [], inclinados: [], techos: [] }])), cuerpo: [], muros: [], pilares: [], barras: [], bajoRasante: null, yMin: Infinity };
 
   // ── Los forjados
   const cubiertas: string[] = [];
