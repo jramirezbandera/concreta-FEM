@@ -21,7 +21,7 @@
  */
 import { conjuntoCombinaciones } from "../../agente/combinaciones.ts";
 import type { Consultas, Respuesta } from "../../compilador/consultas.ts";
-import type { Vec2 } from "../../compilador/fisico.ts";
+import type { Losa, PanoUnidireccional, Vec2 } from "../../compilador/fisico.ts";
 import { puntoEnRegion } from "../../compilador/poligonos.ts";
 import type { DatosAcero } from "../acero/perfil.ts";
 import { SITUACIONES_ELU } from "./pilares.ts";
@@ -81,12 +81,12 @@ function puntoEn(puntos: readonly Vec2[], s: number): { p: Vec2; u: Vec2 } {
 
 /**
  * ¿Tiene la viga un forjado encima entre dos estaciones? En los cuartos y el centro, una losa o un
- * paño de su planta a `AL_LADO` de su eje, a un lado o al otro.
+ * paño de su planta a `AL_LADO` de su eje, a un lado o al otro. `vale`: sólo los forjados que cumplan eso.
  */
-export function forjadoSobre(q: Consultas, viga: string, desde: number, hasta: number): boolean {
+export function forjadoSobre(q: Consultas, viga: string, desde: number, hasta: number, vale: (f: Losa | PanoUnidireccional) => boolean = () => true): boolean {
   const v = q.fisico.vigas?.find((x) => x.id === viga);
   if (!v) return false;
-  const regiones = [...(q.fisico.losas ?? []), ...(q.fisico.panos ?? [])].filter((f) => f.planta === v.planta).map((f) => ({ contorno: f.contorno, huecos: f.huecos ?? [] }));
+  const regiones = [...(q.fisico.losas ?? []), ...(q.fisico.panos ?? [])].filter((f) => f.planta === v.planta && vale(f)).map((f) => ({ contorno: f.contorno, huecos: f.huecos ?? [] }));
   if (!regiones.length) return false;
   return [0.25, 0.5, 0.75].every((f) => {
     const { p, u } = puntoEn(v.puntos, desde + f * (hasta - desde));

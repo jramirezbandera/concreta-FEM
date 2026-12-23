@@ -24,7 +24,7 @@ import { cotasPlantas } from "../compilador/cotas.ts";
 import { inclinacionFisico, planoDeLosa, puntosBarraInclinada } from "../compilador/inclinacion.ts";
 import { cuerdaHuella, distanciaAHuella, huellaPilar } from "../compilador/geometria2d.ts";
 import { MARGEN_SNAP } from "../compilador/topologia.ts";
-import { compilarSeccion } from "../compilador/secciones.ts";
+import { compilarSeccion, materialElastico } from "../compilador/secciones.ts";
 import { TAMANO_MALLA, type CargaFisica, type CasoFisico, type Losa, type Material, type ModeloFisico, type OpcionesCompilacion, type PanoUnidireccional, type Seccion, type Vec2 } from "../compilador/fisico.ts";
 import { ppLosa as ppLosaFisica, ppPano } from "../compilador/pesoForjado.ts";
 import { areaConSigno, momentosInterseccion, puntoEnRegion, recorteRegionConvexo, type Region } from "../compilador/poligonos.ts";
@@ -35,6 +35,7 @@ import type { TipoAccion } from "../combinaciones/generador.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { cargasPorPlanta, type Resumen } from "./consultas.ts";
 import { modeloEscrito } from "./modeloEscrito.ts";
+import { seccionDeMadera } from "../editor/madera.ts";
 import { casiAlineados as gruposCasiAlineados, distancia, textoGrupo, TOLERANCIA_ALINEAR } from "../editor/alinear.ts";
 
 /** Umbrales de aviso (§8 de `agente.md`, fijados con el usuario el 2026-10-09). */
@@ -60,6 +61,8 @@ export const UMBRALES = {
   ppReticular: [0.3, 1],
   /** pp de un paño unidireccional, kN/m². */
   ppPano: [1.5, 8],
+  /** El de uno de viguetas de madera, sin capa de hormigón. */
+  ppPanoMadera: [0.2, 4],
   /** Carga vertical de una planta por m² de sus losas y paños, kN/m², sumando los casos G, Q o S. */
   cargaG: [3, 20],
   cargaQ: [0.5, 10],
@@ -197,7 +200,7 @@ export function huellaTramo(t: { A: Vec2; B: Vec2; u: Vec2 }, b: number): Vec2[]
 // ─── Materiales y secciones ─────────────────────────────────────────────────────────────────────
 
 export function gammaMaterial(m: Material): number {
-  return m.tipo === "hormigon" ? (m.peso ?? 25) : m.tipo === "acero" ? (m.peso ?? 78.5) : m.peso;
+  return materialElastico(m).peso;
 }
 
 /** Área bruta de una sección, m². */
@@ -366,8 +369,10 @@ function datos(f: ModeloFisico): Registro[] {
   }
   for (const x of f.panos ?? []) {
     if (x.pp === undefined) continue;
-    pp.peor(salida(x.pp, U.ppPano), `${x.id}: pp = ${num(x.pp)} kN/m²`);
-    if (fuera(x.pp, U.ppPano)) pp.aviso(`El paño ${x.id} tiene pp = ${num(x.pp)} kN/m² (${rango(U.ppPano, "kN/m²")}).`, [x.id], { pp: x.pp });
+    // MD: un forjado de viguetas de madera, sin capa de hormigón, pesa la cuarta parte
+    const r = seccionDeMadera(f, x.seccion) ? U.ppPanoMadera : U.ppPano;
+    pp.peor(salida(x.pp, r), `${x.id}: pp = ${num(x.pp)} kN/m²`);
+    if (fuera(x.pp, r)) pp.aviso(`El paño ${x.id} tiene pp = ${num(x.pp)} kN/m² (${rango(r, "kN/m²")}).`, [x.id], { pp: x.pp });
   }
   return [alt, esp, sec, mat, pp];
 }
@@ -1117,6 +1122,39 @@ function alineados(f: ModeloFisico): Registro[] {
   return [reg];
 }
 
+// ─── Uniones de la madera ───────────────────────────────────────────────────────────────────────
+
+/**
+ * MD-i (`docs/fem3d/madera.md`): los extremos de las vigas y las barras de madera, y las bases de sus
+ * pilares, sin articular. Un herraje corriente no da un nudo rígido: con él, los momentos del cálculo no
+ * se dan. Sólo si hay piezas de madera (si no, no sale en el informe).
+ */
+function unionesMadera(f: ModeloFisico): Registro[] {
+  if (!f.materiales.some((m) => m.tipo === "madera")) return [];
+  const reg = new Registro("sensatez/madera-empotrada", "Uniones de las piezas de madera", "un extremo de viga o de barra de madera, o la base de un pilar de madera, unido rígidamente");
+  const rigido = (l: readonly boolean[] | undefined) => !l?.[4] && !l?.[5];
+  const lista = (ids: string[]) => `${ids.slice(0, 8).join(", ")}${ids.length > 8 ? ` y ${ids.length - 8} más` : ""}`;
+  for (const [tipo, xs] of [["viga", f.vigas ?? []], ["barra", f.barras ?? []]] as const) {
+    const malas: string[] = [];
+    for (const x of xs) {
+      if (!seccionDeMadera(f, x.seccion)) continue;
+      reg.aplica();
+      if (rigido(x.liberaciones?.inicio) || rigido(x.liberaciones?.fin)) malas.push(x.id);
+    }
+    if (malas.length) reg.aviso(`${malas.length === 1 ? `La ${tipo} de madera ${malas[0]} tiene` : `${malas.length} ${tipo}s de madera (${lista(malas)}) tienen`} algún extremo empotrado en lo que llega a él. Un herraje corriente es una articulación: déjelo articulado o proyecte una unión rígida, y compruébela aparte.`, malas);
+  }
+  const bases: string[] = [];
+  for (const p of f.pilares ?? []) {
+    // La sección del tramo de abajo: el que llega a la planta de encima de su arranque
+    const k = f.plantas.findIndex((x) => x.id === p.desde);
+    if (!seccionDeMadera(f, p.tramos?.find((x) => x.planta === f.plantas[k - 1]?.id)?.seccion ?? p.seccion)) continue;
+    reg.aplica();
+    if (p.base === undefined || p.base === "empotrado") bases.push(p.id);
+  }
+  if (bases.length) reg.aviso(`${bases.length === 1 ? `El pilar de madera ${bases[0]} arranca empotrado` : `${bases.length} pilares de madera (${lista(bases)}) arrancan empotrados`}. Un pie de pilar corriente es una articulación: ponga su base articulada, o proyecte un pie rígido y compruébelo aparte.`, bases);
+  return [reg];
+}
+
 // ─── Entrada ────────────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -1130,7 +1168,7 @@ export function sensatezPrevia(f: ModeloFisico, opciones?: OpcionesCompilacion):
   const e = modeloEscrito(f);
   const P = new Plantas(e);
   const eps = opciones?.epsSnap ?? 0.05;
-  return [...datos(e), ...lejanos(e), ...alineados(e), ...cargas(e), ...pilares(e, P, eps), ...bordes(e, P, eps)].map((r) => r.c);
+  return [...datos(e), ...lejanos(e), ...alineados(e), ...cargas(e), ...pilares(e, P, eps), ...bordes(e, P, eps), ...unionesMadera(e)].map((r) => r.c);
 }
 
 export interface SensatezModelo {
@@ -1151,7 +1189,7 @@ export function sensatezModelo(f: ModeloFisico, opciones: OpcionesCompilacion | 
   // forjado); el peso propio, en el que se calcula (el que compila)
   const e = modeloEscrito(f);
   const Pe = e === f ? P : new Plantas(e);
-  const regs = [...datos(e), ...lejanos(e), ...alineados(e), ...cargas(e), ...cargasPorM2(e, Pe, res), ...pilares(e, Pe, eps), ...bordes(e, Pe, eps), pp.registro];
+  const regs = [...datos(e), ...lejanos(e), ...alineados(e), ...cargas(e), ...cargasPorM2(e, Pe, res), ...pilares(e, Pe, eps), ...bordes(e, Pe, eps), ...unionesMadera(e), pp.registro];
   // El mismo orden que en el informe: datos, objetos lejos, casi alineados, cargas, cargas por planta, pilares, bordes y peso propio
   return { comprobaciones: regs.map((r) => r.c), pesoPropio: pp.desglose };
 }

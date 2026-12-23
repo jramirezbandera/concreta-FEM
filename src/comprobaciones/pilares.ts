@@ -11,7 +11,12 @@ import { areaDe, armadoPilar, barrasDe, DATOS_ARMADO, textoArmado, type ArmadoTr
 import { aflojarCentro, diametroDe, domina, proponerTramo, subirTramo } from "./armar/pilares.ts";
 import { comprobarTramo, type ComprobacionTramo, type FilaPilar, type Pendiente } from "./comprobar/pilares.ts";
 import { comprobarTramoAcero } from "./comprobar/pilaresAcero.ts";
-import { demandasPilar, type DemandasTramo } from "./demandas/pilares.ts";
+import { demandasPilar, demandasPilarIncendio, type DemandasTramo } from "./demandas/pilares.ts";
+import type { ContextoIncendio } from "./incendio/exigencia.ts";
+import { incendioTramoHormigon } from "./incendio/piezasHormigon.ts";
+import { incendioPendiente, proteccionDe, sinComprobar, type ResultadoIncendio } from "./incendio/resultado.ts";
+import { comprobarTramoMadera, exigenciaActiva, incendioTramoMadera } from "./madera/comprobar.ts";
+import { esMadera, piezaMadera, type ContextoMadera } from "./madera/pieza.ts";
 import { esAcero, perfilAcero, type DatosAceroProyecto } from "./acero/perfil.ts";
 import { agotar, type Paso } from "./pasos.ts";
 import { avisosSismo } from "./sismoArmado.ts";
@@ -43,8 +48,8 @@ export interface TramoComprobado {
   seccion: string;
   /** El tramo flexible, entre las caras de sus nudos, m (para sus zonas de cercos, CO1-f). */
   libre?: number;
-  /** De dónde sale el armado: del proyecto, de la tabla, o no hay. «acero»: un perfil, que no lleva armado (fase AE). */
-  origen: "proyecto" | "propuesto" | "sin-armado" | "acero";
+  /** De dónde sale el armado: del proyecto, de la tabla, o no hay. «acero»: un perfil, que no lleva armado (fase AE). «madera»: tampoco (fase MD). */
+  origen: "proyecto" | "propuesto" | "sin-armado" | "acero" | "madera";
   armado?: ArmadoTramoPilar;
   /** «4Ø16 + 4Ø12 (caras b) · cØ6/140»; en un perfil de acero, «HEB 200 · S275». */
   texto?: string;
@@ -63,6 +68,8 @@ export interface TramoComprobado {
   probados?: number;
   /** Lo propuesto se subió por una regla de obra (CO1-e): por el tramo de encima o por su grupo. */
   ajuste?: "continuidad" | "agrupado";
+  /** IN: su resistencia al fuego, si se le pide alguna. Aparte de `cumple`. */
+  incendio?: ResultadoIncendio;
 }
 
 export interface PilarComprobado {
@@ -75,7 +82,7 @@ export interface PilarComprobado {
 
 export interface ComprobacionPilares {
   pilares: PilarComprobado[];
-  resumen: { pilares: number; tramos: number; cumplen: number; noCumplen: number; sinArmado: number; llamadas: number; acero?: number };
+  resumen: { pilares: number; tramos: number; cumplen: number; noCumplen: number; sinArmado: number; llamadas: number; acero?: number; madera?: number };
 }
 
 export interface OpcionesPilares {
@@ -93,6 +100,10 @@ export interface OpcionesPilares {
   zonasCercos?: boolean;
   /** Fase AE: los datos de pandeo de las piezas de acero (`armado.acero`), por el id del pilar. */
   acero?: DatosAceroProyecto;
+  /** Fase MD: los datos de la madera (`obra.madera` y `armado.madera`). */
+  madera?: ContextoMadera;
+  /** Fase IN: la resistencia al fuego (`obra.incendio` y `armado.incendio`). Sin ninguna escrita, no se comprueba. */
+  incendio?: ContextoIncendio;
 }
 
 const finito = (x: number) => (Number.isFinite(x) ? x : null);
@@ -111,7 +122,7 @@ const fila = (f: FilaPilar): FilaResumen => ({
 });
 
 /** Las filas de agotamiento (dependen de la demanda); las demás son reglas de armado: cumplen o no. Las últimas, las del acero (AE). */
-export const AGOTAMIENTO = /^(nm-|nd-max|biaxial-check|flexion-check|flexotraccion|traccion|cortante|biela|NRd|MyRd|MzRd|MRes|Nby|Nbz|LTB|int1|int2|torsion)/;
+export const AGOTAMIENTO = /^(nm-|nd-max|biaxial-check|flexion-check|flexotraccion|flexion$|flexocompresion|pandeo-|vuelco|traccion|cortante|biela|NRd|MyRd|MzRd|MRes|Nby|Nbz|LTB|int1|int2|torsion)/;
 
 /** La fila que manda: la que falla, si falla alguna; si no, la de agotamiento de mayor aprovechamiento. */
 function manda(c: ComprobacionTramo): FilaPilar | undefined {
@@ -254,6 +265,13 @@ export function* pasosPilares(q: Consultas, armado: ArmadoPilares | undefined, d
         const p = perfilAcero(t.seccion, t.material);
         return componer(base, "acero", undefined, c, "motivo" in p ? {} : { texto: p.texto }, op.filas);
       }
+      // Una pieza de madera, tampoco (MD)
+      if (esMadera(t.material)) {
+        const c = comprobarTramoMadera(q, id, t, op.madera, d.valor.betaUno);
+        resumen.llamadas += c.llamadas;
+        const p = piezaMadera(t.seccion, t.material);
+        return componer(base, "madera", undefined, c, "motivo" in p ? {} : { texto: p.texto }, op.filas);
+      }
       const suyo = armado?.[id]?.[t.planta];
       let a: ArmadoTramoPilar | undefined = suyo;
       let c: ComprobacionTramo | null;
@@ -295,16 +313,33 @@ export function* pasosPilares(q: Consultas, armado: ArmadoPilares | undefined, d
   }
   for (const p of pilares) {
     p.cumple = p.tramos.every((t) => t.cumple);
+    // IN: la resistencia al fuego de cada tramo, si se le pide alguna
+    for (const c of contexto) {
+      if (c.pilar !== p.pilar) continue;
+      const x = p.tramos[c.k]!;
+      const e = exigenciaActiva(q, op.incendio, p.pilar, { planta: c.t.planta });
+      if (!e) continue;
+      if (esMadera(c.t.material)) {
+        const di = demandasPilarIncendio(q, p.pilar);
+        const t = di.valido ? di.valor.tramos[c.k] : undefined;
+        x.incendio = t ? incendioTramoMadera(p.pilar, t, op.madera, op.incendio!, e) : sinComprobar(e, "no hay combinaciones de incendio");
+      } else {
+        const r = c.t.material.tipo === "hormigon" ? incendioTramoHormigon(q, p.pilar, c.t, c.k, x.armado, datos, op.incendio!, e) : incendioPendiente(e, proteccionDe(op.incendio, p.pilar, "pilares"), c.t.material);
+        if (r) x.incendio = r;
+      }
+    }
     for (const t of p.tramos) {
       resumen.tramos++;
       if (t.origen === "sin-armado") resumen.sinArmado++;
       if (t.origen === "acero") resumen.acero = (resumen.acero ?? 0) + 1;
+      if (t.origen === "madera") resumen.madera = (resumen.madera ?? 0) + 1;
       if (t.cumple) resumen.cumplen++;
       else resumen.noCumplen++;
     }
   }
-  if (resumen.tramos > (resumen.acero ?? 0)) diagnosticos.push(...avisosSismo(q));
-  if (datos?.recubrimiento === undefined && resumen.tramos > (resumen.acero ?? 0))
+  const deHormigon = resumen.tramos - (resumen.acero ?? 0) - (resumen.madera ?? 0);
+  if (deHormigon > 0) diagnosticos.push(...avisosSismo(q));
+  if (datos?.recubrimiento === undefined && deHormigon > 0)
     diagnosticos.push({
       codigo: "comprobacion/recubrimiento-por-defecto",
       severidad: "aviso",

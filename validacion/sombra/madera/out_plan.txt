@@ -1,0 +1,32 @@
+## 01 (GL24h), 171 barras; el listado, máx. 94.2 %
+  Base: anejo E, β = 1 entre nudos, sin vuelco > 100 %:   0; máx. 94.2 %; razón a la base, mediana 1.00, mín. 1.00, máx. 1.00
+  Con EN 338:2016 y EN 14080:2013              > 100 %:   0; máx. 93.9 %; razón a la base, mediana 1.00, mín. 0.99, máx. 1.00
+  Pandeo con la pieza entera, en los dos planos > 100 %:   0; máx. 94.2 %; razón a la base, mediana 1.00, mín. 1.00, máx. 1.47
+  Pares con nudillo (20 barras) según la tabla G.1 > 100 %:   0; máx. 94.2 %; razón a la base, mediana 1.00, mín. 1.00, máx. 1.22
+  Con vuelco entre nudos                       > 100 %:   0; máx. 94.2 %; razón a la base, mediana 1.00, mín. 1.00, máx. 1.00
+  Módulo de barra de Concreta (N, My, Vz)      > 100 %:   0; máx. 93.9 %; razón a la base, mediana 1.00, mín. 0.90, máx. 1.00
+  Incendio R30, cuatro caras, G + 0,2·S        > 100 %:  50; máx. 347.8 %; razón a la base, mediana 3.68, mín. 0.87, máx. 3.77
+  Incendio R60, cuatro caras, G + 0,2·S        > 100 %: 136 (136 sin sección); máx. 52.0 %; razón a la base, mediana 4.26, mín. 3.80, máx. 4.27
+  Barras con flexión en los dos ejes (|Mz| > 0,05): 8. El módulo de barra queda más de un 5 % por debajo en 8; la peor, N7/N5: 9.9 frente a 11.0
+
+## 02 (C24), 175 barras; el listado, máx. 92.2 %
+  Base: anejo E, β = 1 entre nudos, sin vuelco > 100 %:   0; máx. 92.2 %; razón a la base, mediana 1.00, mín. 1.00, máx. 1.00
+  Con EN 338:2016 y EN 14080:2013              > 100 %:   0; máx. 92.2 %; razón a la base, mediana 1.00, mín. 0.97, máx. 1.00
+  Pandeo con la pieza entera, en los dos planos > 100 %:  15; máx. 172.1 %; razón a la base, mediana 1.00, mín. 1.00, máx. 8.70
+  Pares con nudillo (20 barras) según la tabla G.1 > 100 %:   0; máx. 92.2 %; razón a la base, mediana 1.00, mín. 1.00, máx. 1.16
+  Con vuelco entre nudos                       > 100 %:   0; máx. 92.2 %; razón a la base, mediana 1.00, mín. 1.00, máx. 1.00
+  Módulo de barra de Concreta (N, My, Vz)      > 100 %:   0; máx. 92.2 %; razón a la base, mediana 1.00, mín. 0.00, máx. 1.62
+  Incendio R30, cuatro caras, G + 0,2·S        > 100 %:  90 (66 sin sección); máx. 234.0 %; razón a la base, mediana 4.25, mín. 0.80, máx. 4.34
+  Incendio R60, cuatro caras, G + 0,2·S        > 100 %: 171 (140 sin sección); máx. 419.3 %; razón a la base, mediana 4.73, mín. 4.59, máx. 5.77
+  Barras con flexión en los dos ejes (|Mz| > 0,05): 83. El módulo de barra queda más de un 5 % por debajo en 66; la peor, N28/N3: 0.2 frente a 54.2
+
+## 04 (GL24h), 249 barras; el listado, máx. 164.3 %
+  Base: anejo E, β = 1 entre nudos, sin vuelco > 100 %:  12; máx. 164.3 %; razón a la base, mediana 1.00, mín. 1.00, máx. 1.00
+  Con EN 338:2016 y EN 14080:2013              > 100 %:  12; máx. 164.1 %; razón a la base, mediana 1.00, mín. 0.85, máx. 1.00
+  Pandeo con la pieza entera, en los dos planos > 100 %:  52; máx. 561.8 %; razón a la base, mediana 1.00, mín. 1.00, máx. 20.96
+  Pares con nudillo (108 barras) según la tabla G.1 > 100 %:  33; máx. 164.3 %; razón a la base, mediana 1.00, mín. 1.00, máx. 1.70
+  Con vuelco entre nudos                       > 100 %:  12; máx. 261.9 %; razón a la base, mediana 1.00, mín. 1.00, máx. 1.60
+  Módulo de barra de Concreta (N, My, Vz)      > 100 %:  14; máx. 213.8 %; razón a la base, mediana 0.96, mín. 0.01, máx. 1.77
+  Incendio R30, cuatro caras, G + 0,2·S        > 100 %: 180 (141 sin sección); máx. 233.1 %; razón a la base, mediana 0.97, mín. 0.80, máx. 3.11
+  Incendio R60, cuatro caras, G + 0,2·S        > 100 %: 243 (171 sin sección); máx. 727.9 %; razón a la base, mediana 4.40, mín. 3.29, máx. 10.28
+  Barras con flexión en los dos ejes (|Mz| > 0,05): 123. El módulo de barra queda más de un 5 % por debajo en 82; la peor, N86/N89: 0.2 frente a 18.0

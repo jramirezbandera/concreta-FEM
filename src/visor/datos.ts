@@ -839,7 +839,7 @@ export function datosRevision(s: Sesion, o: { provisional?: boolean; pesoCalcula
     PREPARADAS.set(q, prep);
   }
   // CO6: las comprobaciones del armado, de la caché de Comprobación; en la provisional, sólo si ya están
-  const conArmado = conArmadoComprobable(ar.armado);
+  const conArmado = conArmadoComprobable(ar.armado, q.fisico, ar.obraZapatas);
   const sinHacer = conArmado && faltanInforme(q, ar.armado, ar.datos, ar.obraZapatas) > 0;
   const armado = !conArmado ? undefined : o.provisional && sinHacer ? ("pendiente" as const) : (comprobacionesInforme(q, ar.armado, ar.datos, ar.obraZapatas) ?? undefined);
   const rev = componerRevision(s.calculo, c, prep, o.provisional ? "pendiente" : o.pesoCalculado, armado);

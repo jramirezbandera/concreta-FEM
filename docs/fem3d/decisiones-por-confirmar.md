@@ -147,3 +147,10 @@ El Anejo 1 da 0,04 g a Mediona y 0,05 g a Sant Joan de Mediona, que es el mismo 
 - **CYPECAD no aplica la imperfección global en hormigón.** Lo buscó el usuario, y su listado del ejemplo 11 lo confirma: las hipótesis son PP, CM, Qa, los ocho vientos y los dos sismos, sin ninguna de imperfección (apartado 1.6.2).
 - **Para CO7:** los pilares se comparan sin ella (`acciones.imperfeccion` con `aplicar: false`) y, aparte, con ella, para ver lo que añade. En el programa sigue activada por defecto: la pide el CE Anejo 19 §5.2.
 - **También para CO7:** ese listado lleva «Criterio de armado a aplicar por ductilidad: Ninguno» y sin efectos de 2.º orden. Para comparar un armado con sismo, el criterio de ductilidad tiene que ser el de la NCSE-02 en los dos (D1).
+
+## 5. La madera y el incendio (2026-12-23)
+
+Decisiones de Claude por confirmar, cada una explicada en su documento:
+
+- **`madera.md`:** MD-b, MD-e, MD-h, MD-j, MD-l, MD1-a…MD1-d y MD2-a…MD2-d.
+- **`incendio.md`:** IN-e, IN-f, IN-g, IN1-a e IN2-a…IN2-e.

@@ -1,0 +1,1984 @@
+{
+ "r90": {
+  "P1/PL1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 400 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P1/CUB": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 400 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P2/PL1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 400 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P2/CUB": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 400 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P3/PL1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 400 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P3/CUB": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 400 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P4/PL1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 400 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P4/CUB": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 400 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P5/PL1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 400 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P5/CUB": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 400 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P6/PB": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 400 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P6/PL1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 300 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 43.7
+   }
+  },
+  "P6/CUB": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 300 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 43.7
+   }
+  },
+  "P7/PB": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 400 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P7/PL1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 300 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 43.7
+   }
+  },
+  "P7/CUB": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 300 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 43.7
+   }
+  },
+  "P8/PL1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 400 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P8/CUB": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 400 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P9/PL1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 400 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P9/CUB": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 400 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P10/PL1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 400 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P10/CUB": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 400 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P11/PL1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 400 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P11/CUB": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 400 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P12/PL1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 400 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P12/CUB": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 250 / 30 mm; hay 400 / 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "V1/0": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0.012
+   }
+  },
+  "V2/0": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0.198
+   }
+  },
+  "V2/1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0.091
+   }
+  },
+  "V2/2": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0
+   }
+  },
+  "V3/0": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0.006
+   }
+  },
+  "V4/0": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0.199
+   }
+  },
+  "V4/1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0.093
+   }
+  },
+  "V4/2": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0.102
+   }
+  },
+  "V5/0": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0.187
+   }
+  },
+  "V5/1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0.082
+   }
+  },
+  "V6/0": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0.183
+   }
+  },
+  "V6/1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0
+   }
+  },
+  "V7/0": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0.313
+   }
+  },
+  "V7/1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0.065
+   }
+  },
+  "V7/2": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0
+   }
+  },
+  "V8/0": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0.05
+   }
+  },
+  "V9/0": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 30,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3: pide 30 mm al eje y hay 18,1 mm (opción 250 / 30 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 18.1,
+    "mufi": 0.979
+   }
+  },
+  "V9/1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 90,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 2 (200 / 35 mm); hay 300 / 37 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 37,
+    "mufi": 0.6
+   }
+  },
+  "V9/2": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 90,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 2 (200 / 35 mm); hay 300 / 36,2 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 36.2,
+    "mufi": 0.616
+   }
+  },
+  "V10/0": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0.318
+   }
+  },
+  "V10/1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0.064
+   }
+  },
+  "V10/2": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0.128
+   }
+  },
+  "V11/0": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0.118
+   }
+  },
+  "V11/1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0.043
+   }
+  },
+  "V12/0": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0.102
+   }
+  },
+  "V12/1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.3, opción 1 (150 / 40 mm); hay 300 / 42 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 42,
+    "mufi": 0.044
+   }
+  },
+  "L1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.4, flexión en una dirección, 25 mm al eje; hay 250 / 36 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.3",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 250,
+    "eje": 36,
+    "mufi": 0.231
+   }
+  },
+  "L2": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 60,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.5: pide 40 mm al eje y hay 32,6 mm (opción 120 / 40 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.4",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 120,
+    "eje": 32.6,
+    "mufi": 0.567
+   }
+  },
+  "M1": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 180,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 140 / 20 mm; hay 300 / 46 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 46
+   }
+  },
+  "M2": {
+   "exigida": 90,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 180,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 90, tabla C.2, 160 / 25 mm; hay 250 / 46 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 250,
+    "eje": 46
+   }
+  }
+ },
+ "r180-calizos-revestido": {
+  "P1/PL1": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 45 mm al eje y hay 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P1/CUB": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 45 mm al eje y hay 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P2/PL1": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 45 mm al eje y hay 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P2/CUB": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 45 mm al eje y hay 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P3/PL1": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 45 mm al eje y hay 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P3/CUB": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 45 mm al eje y hay 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P4/PL1": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 45 mm al eje y hay 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P4/CUB": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 45 mm al eje y hay 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P5/PL1": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 45 mm al eje y hay 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P5/CUB": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 45 mm al eje y hay 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P6/PB": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 45 mm al eje y hay 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P6/PL1": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 350 mm de lado y hay 300 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 43.7
+   }
+  },
+  "P6/CUB": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 350 mm de lado y hay 300 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 43.7
+   }
+  },
+  "P7/PB": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 45 mm al eje y hay 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P7/PL1": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 350 mm de lado y hay 300 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 43.7
+   }
+  },
+  "P7/CUB": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 350 mm de lado y hay 300 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 43.7
+   }
+  },
+  "P8/PL1": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 45 mm al eje y hay 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P8/CUB": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 45 mm al eje y hay 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P9/PL1": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 45 mm al eje y hay 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P9/CUB": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 45 mm al eje y hay 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P10/PL1": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 45 mm al eje y hay 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P10/CUB": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 45 mm al eje y hay 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P11/PL1": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 45 mm al eje y hay 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P11/CUB": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 45 mm al eje y hay 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P12/PL1": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 45 mm al eje y hay 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "P12/CUB": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2: pide 45 mm al eje y hay 43,7 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 400,
+    "eje": 43.7
+   }
+  },
+  "V1/0": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0.012
+   }
+  },
+  "V2/0": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0.198
+   }
+  },
+  "V2/1": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0.091
+   }
+  },
+  "V2/2": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0
+   }
+  },
+  "V3/0": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0.006
+   }
+  },
+  "V4/0": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0.199
+   }
+  },
+  "V4/1": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0.093
+   }
+  },
+  "V4/2": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0.102
+   }
+  },
+  "V5/0": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0.187
+   }
+  },
+  "V5/1": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0.082
+   }
+  },
+  "V6/0": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0.183
+   }
+  },
+  "V6/1": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0
+   }
+  },
+  "V7/0": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0.313
+   }
+  },
+  "V7/1": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0.065
+   }
+  },
+  "V7/2": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0
+   }
+  },
+  "V8/0": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0.05
+   }
+  },
+  "V9/0": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 53,6 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 53.6,
+    "mufi": 0.675
+   }
+  },
+  "V9/1": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 57,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 57.3,
+    "mufi": 0.6
+   }
+  },
+  "V9/2": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0.082
+   }
+  },
+  "V10/0": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0.318
+   }
+  },
+  "V10/1": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0.064
+   }
+  },
+  "V10/2": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0.128
+   }
+  },
+  "V11/0": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0.118
+   }
+  },
+  "V11/1": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0.043
+   }
+  },
+  "V12/0": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0.102
+   }
+  },
+  "V12/1": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.3: pide 67,5 mm al eje y hay 62,3 mm (opción 270 / 67,5 mm)",
+    "articulo": "CTE DB SI anejo C, C.2.3.1",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 300,
+    "eje": 62.3,
+    "mufi": 0.044
+   }
+  },
+  "L1": {
+   "exigida": 120,
+   "origen": "pieza",
+   "estado": "cumple",
+   "llega": 180,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 120, tabla C.4, flexión en dos direcciones, ly/lx ≤ 1,5, 18 mm al eje; hay 250 / 63 mm",
+    "articulo": "CTE DB SI anejo C, C.2.3.3",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 250,
+    "eje": 63,
+    "mufi": 0.231
+   }
+  },
+  "L2": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "proteccion": "mortero de yeso de 15 mm",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, la opción más cercana de la tabla C.5 pide 180 / 63 mm y hay 120 / 32,6 mm: faltan 60 mm de nervio",
+    "articulo": "CTE DB SI anejo C, C.2.3.4",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 120,
+    "eje": 32.6,
+    "mufi": 0.567
+   }
+  },
+  "M1": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "protegida",
+   "llega": 180,
+   "proteccion": "sistema ensayado, R 180"
+  },
+  "M2": {
+   "exigida": 180,
+   "origen": "obra",
+   "estado": "cumple",
+   "llega": 180,
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, tabla C.2, 250 / 45 mm; hay 250 / 46 mm",
+    "articulo": "CTE DB SI anejo C, C.2.2",
+    "aprovechamiento": null,
+    "comb": ""
+   },
+   "tabla": {
+    "b": 250,
+    "eje": 46
+   }
+  }
+ }
+}

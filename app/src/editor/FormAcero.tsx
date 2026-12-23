@@ -41,7 +41,7 @@ export function FormAcero({ pieza }: { pieza: string }) {
             <span className="flex items-center gap-1">
               <input
                 className="sel denso text-right"
-                style={{ width: 84 }}
+                style={{ width: 112 }}
                 inputMode="decimal"
                 aria-label={c.etiqueta}
                 placeholder={c.defecto}
@@ -66,7 +66,7 @@ export function FormAcero({ pieza }: { pieza: string }) {
         </button>
         {cambiado && <small className="text-state-warn">Cambios sin aplicar</small>}
       </div>
-      <p className="nota">
+      <p className="nota" style={{ marginInline: 0 }}>
         {clase === "viga"
           ? "Vacío, el programa decide: el ala superior va sujeta en continuo si el vano tiene un forjado encima y, si no, vuelca con la luz del vano; la inferior, con la luz. Las vigas que acometen a media luz no se cuentan solas: escriba la distancia entre ellas."
           : "La pieza se comprueba con su longitud entre nudos (β = 1): los esfuerzos llevan ya el segundo orden global y la imperfección. Escriba otro β si la pieza no pandea así."}

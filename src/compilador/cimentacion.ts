@@ -172,7 +172,7 @@ export function erroresCimentacion(ctx: Contexto, crudo: ModeloFisico, diag: Dia
   for (const m of ctx.muros) {
     if (!m.muro.cimentacion) continue;
     const pl = ctx.plantas[m.kb]!;
-    if ((pl.diafragma ?? (m.kb === ctx.plantaBaja || losas.some((l) => l.losa.planta === pl.id) ? "ninguno" : "rigido")) === "rigido")
+    if ((pl.diafragma ?? (m.kb === ctx.plantaBaja || ctx.deMadera.has(pl.id) || losas.some((l) => l.losa.planta === pl.id) ? "ninguno" : "rigido")) === "rigido")
       diag.error("muro/cimentacion-diafragma", `La planta ${pl.id}, donde arranca el muro ${m.muro.id} sobre el terreno, tiene un diafragma rígido: un nudo no puede ir en un diafragma y llevar el apoyo horizontal del terreno.`, [m.muro.id, pl.id]);
   }
   if (!losas.length) return;

@@ -573,6 +573,20 @@
           },
           "description": "AE: lo que la comprobación de una pieza de acero (un pilar, una viga o una barra, por su id)\nnecesita y no está en el modelo: los coeficientes β de sus longitudes de pandeo y la distancia\nentre arriostramientos de cada ala frente al vuelco. Lo que falta sale solo (β = 1; el ala\nsuperior arriostrada si la viga tiene un forjado encima)."
         },
+        "madera": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/DatosMadera"
+          },
+          "description": "MD: lo mismo de cada pieza de madera (un pilar, una viga, una barra o, para sus viguetas, un paño, por su id): los β de su pandeo,\nla distancia entre los puntos que sujetan de lado cada borde y su clase de servicio, si no es la de la obra."
+        },
+        "incendio": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/DatosIncendio"
+          },
+          "description": "IN: lo que una pieza (por su id) lleva distinto frente al fuego: su resistencia exigida, sus caras\nexpuestas y su revestimiento. Lo común, en `obra.incendio`."
+        },
         "muros": {
           "type": "object",
           "additionalProperties": {
@@ -1526,6 +1540,14 @@
       "additionalProperties": false,
       "description": "Fase ZT: el terreno bajo una viga."
     },
+    "ClaseServicio": {
+      "enum": [
+        1,
+        2,
+        3
+      ],
+      "description": "Fase MD (`docs/fem3d/madera.md`): los datos de las piezas de madera que son sólo de su comprobación\n(`armado.madera` del proyecto) y los de la obra (`obra.madera`). Fuera de la huella: cambiarlos no\nrecalcula. Aparte de las comprobaciones para que quien sólo valida el proyecto no cargue los módulos.\n\nPuro: sin IO."
+    },
     "DatosAcero": {
       "type": "object",
       "properties": {
@@ -1594,6 +1616,178 @@
       },
       "additionalProperties": false,
       "description": "Lo común a todas las piezas de hormigón de la obra (`obra.armado`). Lo que falta, `DATOS_ARMADO`."
+    },
+    "DatosIncendio": {
+      "type": "object",
+      "properties": {
+        "resistencia": {
+          "enum": [
+            0,
+            120,
+            180,
+            240,
+            30,
+            60,
+            90
+          ]
+        },
+        "caras": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "derecha",
+              "inferior",
+              "izquierda",
+              "superior"
+            ]
+          },
+          "description": "Las caras que da al fuego. Por defecto, las cuatro; en una viga con un forjado encima, todas menos la superior; en un muro, la izquierda y la derecha, salvo la que da al terreno."
+        },
+        "proteccion": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "tipo": {
+                  "const": "yeso"
+                },
+                "clase": {
+                  "enum": [
+                    "A",
+                    "F",
+                    "H"
+                  ]
+                },
+                "espesor": {
+                  "type": "number"
+                },
+                "fallo": {
+                  "type": "number"
+                },
+                "juntasAbiertas": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "tipo",
+                "espesor"
+              ],
+              "additionalProperties": false,
+              "description": "Placa de yeso: el espesor es el de todas sus capas, mm. `fallo`: el tiempo que aguanta sin caerse, min (sólo la F, el del fabricante; sin él, se cae cuando la madera empieza a quemarse)."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "tipo": {
+                  "const": "tablero"
+                },
+                "clase": {
+                  "enum": [
+                    "contrachapado",
+                    "madera"
+                  ]
+                },
+                "espesor": {
+                  "type": "number"
+                },
+                "densidad": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "tipo",
+                "espesor"
+              ],
+              "additionalProperties": false,
+              "description": "Tablero de madera: el espesor es el de todas sus capas, mm; la densidad característica, kg/m³ (por defecto, 450)."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "tipo": {
+                  "const": "guarnecido"
+                },
+                "espesor": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "tipo",
+                "espesor"
+              ],
+              "additionalProperties": false,
+              "description": "Guarnecido de yeso o mortero de yeso, sólo en el hormigón: su espesor, mm, vale 1,8 veces como recubrimiento (DB SI C.2.4(2))."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "tipo": {
+                  "const": "ensayo"
+                },
+                "resistencia": {
+                  "enum": [
+                    0,
+                    120,
+                    180,
+                    240,
+                    30,
+                    60,
+                    90
+                  ]
+                },
+                "referencia": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tipo",
+                "resistencia"
+              ],
+              "additionalProperties": false,
+              "description": "Un sistema ensayado: la R que da a esta pieza y de dónde sale. Vale en cualquier material."
+            }
+          ],
+          "description": "Su revestimiento; null, ninguno (aunque su tipo lo lleve)."
+        },
+        "relacionLuces": {
+          "type": "number",
+          "description": "De una losa maciza que trabaja en dos direcciones: la luz mayor entre la menor (de 1 a 2). Sin ella, se comprueba como si trabajara en una (DB SI tabla C.4)."
+        }
+      },
+      "additionalProperties": false,
+      "description": "`armado.incendio.<pieza>`: lo que esa pieza lleva distinto."
+    },
+    "DatosMadera": {
+      "type": "object",
+      "properties": {
+        "betaY": {
+          "type": "number",
+          "description": "Coeficientes de la longitud de pandeo en el plano del canto (eje fuerte, y) y en el perpendicular\n(eje débil, z): Lk = β·L, con L la del tramo de pilar entre plantas, la de la barra o la del vano de\nla viga. Por defecto, 1. En un par con nudillo, 1 entre nudos queda corto: la tabla G.1 del DB SE-M\nda 0,8 veces el par entero en su plano (o el par entero, si el nudillo está alto)."
+        },
+        "betaZ": {
+          "type": "number"
+        },
+        "lcrSup": {
+          "type": "number",
+          "description": "Distancia entre los puntos que sujetan de lado el borde superior y el inferior frente al vuelco, m\n(0: sujeto en continuo). Por defecto, el superior es 0 si la viga tiene un forjado encima y, si no, la\nlongitud de la pieza; el inferior, la longitud."
+        },
+        "lcrInf": {
+          "type": "number"
+        },
+        "claseServicio": {
+          "$ref": "#/$defs/ClaseServicio",
+          "description": "Clase de servicio de esta pieza (DB SE-M 2.2.2.2), si no es la de la obra: 1 interior, 2 a cubierto y abierta, 3 a la intemperie."
+        },
+        "cargaCompartida": {
+          "type": "boolean",
+          "description": "En las viguetas de un forjado: el tablero o la tarima que las une reparte la carga entre ellas, y sus\nresistencias van por ksys = 1,1 (DB SE-M 2.2.1.2(4)). Por defecto, no. En incendio no se cuenta."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Lo que la comprobación necesita saber de una pieza de madera y no está en el modelo (por el id de la pieza)."
     },
     "DatosTerreno": {
       "type": "object",
@@ -1876,6 +2070,690 @@
       "additionalProperties": false,
       "description": "La imperfección geométrica global (IG). De cada caso vertical (G, Q o S) salen dos casos del\nprograma, `IMP-X(<caso>)` e `IMP-Y(<caso>)`, nocionales (N) con `inclinacion`: en cada nudo, una\nfuerza horizontal θ·P con P la carga vertical que el caso pone en él (H_i = θ_i·(N_b − N_a), CE A19\n§5.2(8)). El generador los pone en las combinaciones de ELU-PT y ELU-ACC con el factor de su caso de\norigen: en el sentido del viento de la combinación o, sin viento, una combinación por sentido."
     },
+    "IncendioObra": {
+      "type": "object",
+      "properties": {
+        "resistencia": {
+          "enum": [
+            0,
+            120,
+            180,
+            240,
+            30,
+            60,
+            90
+          ],
+          "description": "La de toda la obra, minutos."
+        },
+        "plantas": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              0,
+              120,
+              180,
+              240,
+              30,
+              60,
+              90
+            ]
+          },
+          "description": "La de una planta: la de su forjado y la de los pilares que llegan a él."
+        },
+        "zonas": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ZonaIncendio"
+          }
+        },
+        "aridos": {
+          "enum": [
+            "calizos",
+            "siliceos"
+          ],
+          "description": "Los áridos del hormigón: con calizos, el DB SI deja un 10 % menos de dimensiones y de recubrimiento en vigas, losas y forjados (C.2.1(3)). Por defecto, silíceos."
+        },
+        "proteccion": {
+          "type": "object",
+          "properties": {
+            "pilares": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "yeso"
+                    },
+                    "clase": {
+                      "enum": [
+                        "A",
+                        "F",
+                        "H"
+                      ]
+                    },
+                    "espesor": {
+                      "type": "number"
+                    },
+                    "fallo": {
+                      "type": "number"
+                    },
+                    "juntasAbiertas": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "espesor"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Placa de yeso: el espesor es el de todas sus capas, mm. `fallo`: el tiempo que aguanta sin caerse, min (sólo la F, el del fabricante; sin él, se cae cuando la madera empieza a quemarse)."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "tablero"
+                    },
+                    "clase": {
+                      "enum": [
+                        "contrachapado",
+                        "madera"
+                      ]
+                    },
+                    "espesor": {
+                      "type": "number"
+                    },
+                    "densidad": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "espesor"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Tablero de madera: el espesor es el de todas sus capas, mm; la densidad característica, kg/m³ (por defecto, 450)."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "guarnecido"
+                    },
+                    "espesor": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "espesor"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Guarnecido de yeso o mortero de yeso, sólo en el hormigón: su espesor, mm, vale 1,8 veces como recubrimiento (DB SI C.2.4(2))."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "ensayo"
+                    },
+                    "resistencia": {
+                      "enum": [
+                        0,
+                        120,
+                        180,
+                        240,
+                        30,
+                        60,
+                        90
+                      ]
+                    },
+                    "referencia": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "resistencia"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Un sistema ensayado: la R que da a esta pieza y de dónde sale. Vale en cualquier material."
+                }
+              ]
+            },
+            "vigas": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "yeso"
+                    },
+                    "clase": {
+                      "enum": [
+                        "A",
+                        "F",
+                        "H"
+                      ]
+                    },
+                    "espesor": {
+                      "type": "number"
+                    },
+                    "fallo": {
+                      "type": "number"
+                    },
+                    "juntasAbiertas": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "espesor"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Placa de yeso: el espesor es el de todas sus capas, mm. `fallo`: el tiempo que aguanta sin caerse, min (sólo la F, el del fabricante; sin él, se cae cuando la madera empieza a quemarse)."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "tablero"
+                    },
+                    "clase": {
+                      "enum": [
+                        "contrachapado",
+                        "madera"
+                      ]
+                    },
+                    "espesor": {
+                      "type": "number"
+                    },
+                    "densidad": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "espesor"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Tablero de madera: el espesor es el de todas sus capas, mm; la densidad característica, kg/m³ (por defecto, 450)."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "guarnecido"
+                    },
+                    "espesor": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "espesor"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Guarnecido de yeso o mortero de yeso, sólo en el hormigón: su espesor, mm, vale 1,8 veces como recubrimiento (DB SI C.2.4(2))."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "ensayo"
+                    },
+                    "resistencia": {
+                      "enum": [
+                        0,
+                        120,
+                        180,
+                        240,
+                        30,
+                        60,
+                        90
+                      ]
+                    },
+                    "referencia": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "resistencia"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Un sistema ensayado: la R que da a esta pieza y de dónde sale. Vale en cualquier material."
+                }
+              ]
+            },
+            "barras": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "yeso"
+                    },
+                    "clase": {
+                      "enum": [
+                        "A",
+                        "F",
+                        "H"
+                      ]
+                    },
+                    "espesor": {
+                      "type": "number"
+                    },
+                    "fallo": {
+                      "type": "number"
+                    },
+                    "juntasAbiertas": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "espesor"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Placa de yeso: el espesor es el de todas sus capas, mm. `fallo`: el tiempo que aguanta sin caerse, min (sólo la F, el del fabricante; sin él, se cae cuando la madera empieza a quemarse)."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "tablero"
+                    },
+                    "clase": {
+                      "enum": [
+                        "contrachapado",
+                        "madera"
+                      ]
+                    },
+                    "espesor": {
+                      "type": "number"
+                    },
+                    "densidad": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "espesor"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Tablero de madera: el espesor es el de todas sus capas, mm; la densidad característica, kg/m³ (por defecto, 450)."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "guarnecido"
+                    },
+                    "espesor": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "espesor"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Guarnecido de yeso o mortero de yeso, sólo en el hormigón: su espesor, mm, vale 1,8 veces como recubrimiento (DB SI C.2.4(2))."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "ensayo"
+                    },
+                    "resistencia": {
+                      "enum": [
+                        0,
+                        120,
+                        180,
+                        240,
+                        30,
+                        60,
+                        90
+                      ]
+                    },
+                    "referencia": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "resistencia"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Un sistema ensayado: la R que da a esta pieza y de dónde sale. Vale en cualquier material."
+                }
+              ]
+            },
+            "viguetas": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "yeso"
+                    },
+                    "clase": {
+                      "enum": [
+                        "A",
+                        "F",
+                        "H"
+                      ]
+                    },
+                    "espesor": {
+                      "type": "number"
+                    },
+                    "fallo": {
+                      "type": "number"
+                    },
+                    "juntasAbiertas": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "espesor"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Placa de yeso: el espesor es el de todas sus capas, mm. `fallo`: el tiempo que aguanta sin caerse, min (sólo la F, el del fabricante; sin él, se cae cuando la madera empieza a quemarse)."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "tablero"
+                    },
+                    "clase": {
+                      "enum": [
+                        "contrachapado",
+                        "madera"
+                      ]
+                    },
+                    "espesor": {
+                      "type": "number"
+                    },
+                    "densidad": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "espesor"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Tablero de madera: el espesor es el de todas sus capas, mm; la densidad característica, kg/m³ (por defecto, 450)."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "guarnecido"
+                    },
+                    "espesor": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "espesor"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Guarnecido de yeso o mortero de yeso, sólo en el hormigón: su espesor, mm, vale 1,8 veces como recubrimiento (DB SI C.2.4(2))."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "ensayo"
+                    },
+                    "resistencia": {
+                      "enum": [
+                        0,
+                        120,
+                        180,
+                        240,
+                        30,
+                        60,
+                        90
+                      ]
+                    },
+                    "referencia": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "resistencia"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Un sistema ensayado: la R que da a esta pieza y de dónde sale. Vale en cualquier material."
+                }
+              ]
+            },
+            "losas": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "yeso"
+                    },
+                    "clase": {
+                      "enum": [
+                        "A",
+                        "F",
+                        "H"
+                      ]
+                    },
+                    "espesor": {
+                      "type": "number"
+                    },
+                    "fallo": {
+                      "type": "number"
+                    },
+                    "juntasAbiertas": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "espesor"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Placa de yeso: el espesor es el de todas sus capas, mm. `fallo`: el tiempo que aguanta sin caerse, min (sólo la F, el del fabricante; sin él, se cae cuando la madera empieza a quemarse)."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "tablero"
+                    },
+                    "clase": {
+                      "enum": [
+                        "contrachapado",
+                        "madera"
+                      ]
+                    },
+                    "espesor": {
+                      "type": "number"
+                    },
+                    "densidad": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "espesor"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Tablero de madera: el espesor es el de todas sus capas, mm; la densidad característica, kg/m³ (por defecto, 450)."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "guarnecido"
+                    },
+                    "espesor": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "espesor"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Guarnecido de yeso o mortero de yeso, sólo en el hormigón: su espesor, mm, vale 1,8 veces como recubrimiento (DB SI C.2.4(2))."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "ensayo"
+                    },
+                    "resistencia": {
+                      "enum": [
+                        0,
+                        120,
+                        180,
+                        240,
+                        30,
+                        60,
+                        90
+                      ]
+                    },
+                    "referencia": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "resistencia"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Un sistema ensayado: la R que da a esta pieza y de dónde sale. Vale en cualquier material."
+                }
+              ]
+            },
+            "muros": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "yeso"
+                    },
+                    "clase": {
+                      "enum": [
+                        "A",
+                        "F",
+                        "H"
+                      ]
+                    },
+                    "espesor": {
+                      "type": "number"
+                    },
+                    "fallo": {
+                      "type": "number"
+                    },
+                    "juntasAbiertas": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "espesor"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Placa de yeso: el espesor es el de todas sus capas, mm. `fallo`: el tiempo que aguanta sin caerse, min (sólo la F, el del fabricante; sin él, se cae cuando la madera empieza a quemarse)."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "tablero"
+                    },
+                    "clase": {
+                      "enum": [
+                        "contrachapado",
+                        "madera"
+                      ]
+                    },
+                    "espesor": {
+                      "type": "number"
+                    },
+                    "densidad": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "espesor"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Tablero de madera: el espesor es el de todas sus capas, mm; la densidad característica, kg/m³ (por defecto, 450)."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "guarnecido"
+                    },
+                    "espesor": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "espesor"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Guarnecido de yeso o mortero de yeso, sólo en el hormigón: su espesor, mm, vale 1,8 veces como recubrimiento (DB SI C.2.4(2))."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "ensayo"
+                    },
+                    "resistencia": {
+                      "enum": [
+                        0,
+                        120,
+                        180,
+                        240,
+                        30,
+                        60,
+                        90
+                      ]
+                    },
+                    "referencia": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "resistencia"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Un sistema ensayado: la R que da a esta pieza y de dónde sale. Vale en cualquier material."
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "description": "El revestimiento de las piezas de cada tipo que no llevan otro."
+        }
+      },
+      "additionalProperties": false,
+      "description": "`obra.incendio`."
+    },
     "Liberacion": {
       "type": "array",
       "prefixItems": [
@@ -2018,6 +2896,17 @@
       "additionalProperties": false,
       "description": "Losa maciza (C2): una lámina plana, en el plano de su planta o, con `plano`, inclinada (fase LI)."
     },
+    "MaderaObra": {
+      "type": "object",
+      "properties": {
+        "claseServicio": {
+          "$ref": "#/$defs/ClaseServicio",
+          "description": "Clase de servicio de las piezas que no llevan otra (por defecto, 1: ambiente interior)."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Lo común a la madera de la obra (`obra.madera`)."
+    },
     "Material": {
       "anyOf": [
         {
@@ -2070,6 +2959,63 @@
           "required": [
             "id",
             "tipo"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "tipo": {
+              "const": "madera",
+              "description": "Madera (fase MD). El cálculo va con los módulos medios de su clase y su peso, con la densidad media; las\ncomprobaciones, con sus resistencias (UNE-EN 338:2016 y UNE-EN 14080:2013)."
+            },
+            "clase": {
+              "enum": [
+                "C14",
+                "C16",
+                "C18",
+                "C20",
+                "C22",
+                "C24",
+                "C27",
+                "C30",
+                "C35",
+                "C40",
+                "C45",
+                "C50",
+                "D18",
+                "D24",
+                "D27",
+                "D30",
+                "D35",
+                "D40",
+                "D45",
+                "D50",
+                "D55",
+                "D60",
+                "D65",
+                "D70",
+                "D75",
+                "D80",
+                "GL24h",
+                "GL28h",
+                "GL30h",
+                "GL32h"
+              ],
+              "description": "Clase resistente: conífera aserrada (C14 a C50), frondosa (D18 a D80) o laminada encolada homogénea (GL24h a GL32h)."
+            },
+            "peso": {
+              "type": "number",
+              "description": "Peso específico, kN/m³. Por defecto, el de la densidad media de su clase."
+            }
+          },
+          "required": [
+            "id",
+            "tipo",
+            "clase"
           ],
           "additionalProperties": false
         },
@@ -2278,6 +3224,9 @@
         "acero": {
           "$ref": "#/$defs/ModificadoresBarra"
         },
+        "madera": {
+          "$ref": "#/$defs/ModificadoresBarra"
+        },
         "general": {
           "$ref": "#/$defs/ModificadoresBarra"
         }
@@ -2453,6 +3402,14 @@
         "terreno": {
           "$ref": "#/$defs/DatosTerreno",
           "description": "CO5: el terreno bajo las zapatas."
+        },
+        "madera": {
+          "$ref": "#/$defs/MaderaObra",
+          "description": "MD: lo común a las piezas de madera (la clase de servicio)."
+        },
+        "incendio": {
+          "$ref": "#/$defs/IncendioObra",
+          "description": "IN: la resistencia al fuego que se exige (R, minutos): la de la obra, la de cada planta y la de las\nzonas dibujadas, y el revestimiento por tipo de pieza. Sin ninguna escrita, el incendio no se comprueba."
         }
       },
       "additionalProperties": false,
@@ -4354,6 +5311,43 @@
         }
       },
       "additionalProperties": false
+    },
+    "ZonaIncendio": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Su nombre («Garaje»)."
+        },
+        "planta": {
+          "type": "string"
+        },
+        "contorno": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          }
+        },
+        "resistencia": {
+          "enum": [
+            0,
+            120,
+            180,
+            240,
+            30,
+            60,
+            90
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "planta",
+        "contorno",
+        "resistencia"
+      ],
+      "additionalProperties": false,
+      "description": "Una zona con su propia resistencia, dibujada en una planta (IN-h)."
     }
   }
 }

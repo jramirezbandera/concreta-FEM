@@ -19,7 +19,7 @@
  */
 import { conjuntoCombinaciones, type ConjuntoCombinaciones } from "../../agente/combinaciones.ts";
 import { esfuerzosPesimosViga } from "../../agente/consultas.ts";
-import type { Consultas, ExtremoDiagrama, Respuesta } from "../../compilador/consultas.ts";
+import type { Consultas, ExtremoDiagrama, Respuesta, VanoPieza } from "../../compilador/consultas.ts";
 import { forjadosALosLados } from "../../compilador/desniveles.ts";
 import type { Material, ModeloFisico, Seccion, Viga } from "../../compilador/fisico.ts";
 import { fuerzaCuelgue, N_SUSPENSION } from "../../compilador/suspension.ts";
@@ -107,6 +107,8 @@ export interface FlechaVano {
   caracteristica: FlechaCombinacion[];
   /** El caso del peso propio solo (lo que hay cuando se levanta la tabiquería); null si no lo hay o si lleva cargas del usuario. */
   pesoPropio: FlechaCombinacion | null;
+  /** MD: en una viga de madera, todas las cargas permanentes solas (para el confort, que es de las de corta duración); null en las demás. */
+  permanente?: FlechaCombinacion | null;
 }
 
 export interface DemandasVano {
@@ -263,6 +265,49 @@ function suspensionZonas(q: Consultas, id: string, desde: number, hasta: number,
   return todas.map((l) => l.filter((x, i) => !l.some((y, j) => j !== i && cubre(y, x) && (j < i || !cubre(x, y)))));
 }
 
+/**
+ * La flecha elástica relativa de un vano de una viga (o de una vigueta) en las combinaciones de ELS; null
+ * si no se puede, y `sinFlecha` dice por qué.
+ */
+export function flechaDeVano(q: Consultas, id: string, va: Pick<VanoPieza, "desde" | "hasta" | "apoyoInicio" | "apoyoFin">, material: Material, cp: ConjuntoCombinaciones | null, car: ConjuntoCombinaciones | null): { flecha: FlechaVano | null; sinFlecha?: string } {
+  const voladizo = !va.apoyoInicio && !va.apoyoFin ? undefined : !va.apoyoInicio ? ("inicio" as const) : !va.apoyoFin ? ("fin" as const) : null;
+  const L = va.hasta - va.desde;
+  if (voladizo === undefined) return { flecha: null, sinFlecha: "la viga no tiene apoyos (pilares, muros, apoyos u otras vigas en sus extremos): su flecha no se comprueba" };
+  if (!cp || !car) return { flecha: null, sinFlecha: "sin combinaciones de ELS (casos sin su acción) no hay flecha" };
+  if (!(L > 0)) return { flecha: null, sinFlecha: "el vano no tiene longitud" };
+  // Los tramos flexibles del vano (los de toda la viga no hacen falta: una viga de nueve vanos tiene cientos)
+  const todos = q.esfuerzosPiezas.tramos(id);
+  const delVano = todos.filter((t) => t.s1 > va.desde + 1e-9 && t.s0 < va.hasta - 1e-9);
+  const ts = delVano.length ? delVano : todos;
+  const s = Array.from({ length: MUESTRAS_FLECHA + 1 }, (_, j) => va.desde + (L * j) / MUESTRAS_FLECHA);
+  /** La flecha relativa de una combinación (sus factores) en las muestras, y el mayor |My| del vano, con un diagrama por tramo. */
+  const relativa = (f: ArrayLike<number>, comb: string): FlechaCombinacion => {
+    const Ds = ts.map((t) => ({ ...t, D: q.diagramaBarra(t.barra, f) }));
+    const u = (x: number) => {
+      let t = Ds[0]!;
+      for (const y of Ds) if (x >= y.s0 - 1e-9) t = y;
+      return t.D.desplazamientosEn(Math.min(t.D.L, Math.max(0, x - t.s0)))[2]!;
+    };
+    const [ua, ub] = [u(va.desde), u(va.hasta)];
+    const rel = s.map((x) => (voladizo === "fin" ? ua : voladizo === "inicio" ? ub : ua + ((ub - ua) * (x - va.desde)) / L) - u(x));
+    // El mayor |My| entre las caras: en los extremos de cada tramo y en las estaciones de su diagrama
+    let momento = 0;
+    for (const t of Ds) {
+      const [a, b] = [Math.max(va.desde, t.s0) - t.s0, Math.min(va.hasta, t.s1) - t.s0];
+      if (!(b > a)) continue;
+      for (const x of [a, b, ...t.D.estaciones().filter((y) => y > a && y < b)]) for (const lado of [-1, 1] as const) momento = Math.max(momento, Math.abs(t.D.esfuerzoEn(4, x, lado)));
+    }
+    return { comb, relativa: rel, momento };
+  };
+  const cuasipermanente = cp.factores.map((f, kc) => relativa(f, cp.nombres[kc]!));
+  const caracteristica = car.factores.map((f, kc) => relativa(f, car.nombres[kc]!));
+  // El peso propio solo: el caso que lo lleva, si no tiene además cargas del usuario
+  const kpp = q.fisico.casos.findIndex((c) => c.pesoPropio);
+  const pesoPropio = kpp >= 0 && !(q.fisico.cargas ?? []).some((c) => c.caso === q.fisico.casos[kpp]!.id) ? relativa(q.sup.factoresCaso(kpp), q.fisico.casos[kpp]!.id) : null;
+  const permanente = material.tipo === "madera" ? relativa(Float64Array.from(q.fisico.casos, (c) => (c.accion?.tipo === "G" ? 1 : 0)), "permanentes") : undefined;
+  return { flecha: { luz: voladizo ? 2 * L : L, voladizo, s, cuasipermanente, caracteristica, pesoPropio, ...(permanente ? { permanente } : {}) } };
+}
+
 function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Situacion[], rango?: readonly [number, number]): Respuesta<DemandasViga> {
   const viga = q.fisico.vigas?.find((v) => v.id === id);
   if (!viga) return error("consulta/no-existe", `La viga «${id}» no existe en el modelo.`, [id]);
@@ -412,50 +457,9 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
     });
 
     // ─── La flecha elástica relativa ───────────────────────────────────────────────────────────
-    let flecha: FlechaVano | null = null;
-    let sinFlecha: string | undefined;
-    const voladizo = !va.apoyoInicio && !va.apoyoFin ? undefined : !va.apoyoInicio ? ("inicio" as const) : !va.apoyoFin ? ("fin" as const) : null;
-    const L = va.hasta - va.desde;
+    // Sobre el terreno (ZT: entre sus zapatas; o sobre la losa de cimentación): ni flecha ni pendiente
     const cimentacion = rango ? null : sobreCimentacion(q, id, va.desde, va.hasta);
-    if (rango) {
-      // Fase ZT: va sobre el terreno, entre sus zapatas: ni flecha ni pendiente
-    } else if (cimentacion) {
-      // Sobre el terreno: ni flecha ni pendiente
-    } else if (voladizo === undefined) sinFlecha = "la viga no tiene apoyos (pilares, muros, apoyos u otras vigas en sus extremos): su flecha no se comprueba";
-    else if (!cp || !car) sinFlecha = "sin combinaciones de ELS (casos sin su acción) no hay flecha";
-    else if (!(L > 0)) sinFlecha = "el vano no tiene longitud";
-    else {
-      // Los tramos flexibles del vano (los de toda la viga no hacen falta: una viga de nueve vanos tiene cientos)
-      const todos = q.esfuerzosPiezas.tramos(id);
-      const delVano = todos.filter((t) => t.s1 > va.desde + 1e-9 && t.s0 < va.hasta - 1e-9);
-      const ts = delVano.length ? delVano : todos;
-      const s = Array.from({ length: MUESTRAS_FLECHA + 1 }, (_, j) => va.desde + (L * j) / MUESTRAS_FLECHA);
-      /** La flecha relativa de una combinación (sus factores) en las muestras, y el mayor |My| del vano, con un diagrama por tramo. */
-      const relativa = (f: ArrayLike<number>, comb: string): FlechaCombinacion => {
-        const Ds = ts.map((t) => ({ ...t, D: q.diagramaBarra(t.barra, f) }));
-        const u = (x: number) => {
-          let t = Ds[0]!;
-          for (const y of Ds) if (x >= y.s0 - 1e-9) t = y;
-          return t.D.desplazamientosEn(Math.min(t.D.L, Math.max(0, x - t.s0)))[2]!;
-        };
-        const [ua, ub] = [u(va.desde), u(va.hasta)];
-        const rel = s.map((x) => (voladizo === "fin" ? ua : voladizo === "inicio" ? ub : ua + ((ub - ua) * (x - va.desde)) / L) - u(x));
-        // El mayor |My| entre las caras: en los extremos de cada tramo y en las estaciones de su diagrama
-        let momento = 0;
-        for (const t of Ds) {
-          const [a, b] = [Math.max(va.desde, t.s0) - t.s0, Math.min(va.hasta, t.s1) - t.s0];
-          if (!(b > a)) continue;
-          for (const x of [a, b, ...t.D.estaciones().filter((y) => y > a && y < b)]) for (const lado of [-1, 1] as const) momento = Math.max(momento, Math.abs(t.D.esfuerzosEn(x, lado)[4]!));
-        }
-        return { comb, relativa: rel, momento };
-      };
-      const cuasipermanente = cp.factores.map((f, kc) => relativa(f, cp.nombres[kc]!));
-      const caracteristica = car.factores.map((f, kc) => relativa(f, car.nombres[kc]!));
-      // El peso propio solo: el caso que lo lleva, si no tiene además cargas del usuario
-      const kpp = q.fisico.casos.findIndex((c) => c.pesoPropio);
-      const pesoPropio = kpp >= 0 && !(q.fisico.cargas ?? []).some((c) => c.caso === q.fisico.casos[kpp]!.id) ? relativa(q.sup.factoresCaso(kpp), q.fisico.casos[kpp]!.id) : null;
-      flecha = { luz: voladizo ? 2 * L : L, voladizo, s, cuasipermanente, caracteristica, pesoPropio };
-    }
+    const { flecha, sinFlecha } = rango || cimentacion ? { flecha: null, sinFlecha: undefined } : flechaDeVano(q, id, va, material, cp, car);
     vanos.push({
       indice: i,
       desde: rango ? (zonas[0]?.desde ?? rango[0]) : va.desde,

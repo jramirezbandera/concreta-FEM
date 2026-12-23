@@ -3,6 +3,7 @@
  * `seccion3D()`), el peso por metro, el canto y la huella en planta de un pilar.
  */
 import type { SeccionBarra } from "../elementos/barra.ts";
+import { maderaElastica } from "../secciones/madera.ts";
 import { acero, circular, hormigon, perfilI, perfilSerie, rectangular, seccionT, type Material as MaterialElastico } from "../secciones/seccion3D.ts";
 import type { Material, Seccion } from "./fisico.ts";
 
@@ -31,6 +32,10 @@ export function materialElastico(m: Material): { elastico: MaterialElastico; pes
       return { elastico: hormigon(m.fck, m.nu ?? 0.2), peso: m.peso ?? 25 };
     case "acero":
       return { elastico: acero(m.E ?? 210000), peso: m.peso ?? 78.5 };
+    case "madera": {
+      const { E, G, peso } = maderaElastica(m.clase);
+      return { elastico: { E, G }, peso: m.peso ?? peso };
+    }
     case "general":
       return { elastico: { E: m.E, G: m.G }, peso: m.peso };
   }

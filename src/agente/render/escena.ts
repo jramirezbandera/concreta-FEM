@@ -28,6 +28,8 @@ export type Estilo =
   /** CO5-j: una viga de cimentación (centradora o de atado), de cara a cara de las zapatas; sin sección, con un ancho provisional. */
   | "viga-cimentacion"
   | "viga-cimentacion-provisional"
+  /** IN: el contorno de una zona de incendio. */
+  | "zona-incendio"
   | "pano"
   | "pano-viguetas"
   /** Los ejes de los nervios de un reticular, en su zona aligerada (por su punto de paso). */

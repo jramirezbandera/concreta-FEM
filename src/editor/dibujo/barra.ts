@@ -18,6 +18,7 @@
  *
  * Puro: sin IO, sin React ni DOM.
  */
+import { seccionDeMadera } from "../madera.ts";
 import { rotulo } from "../../agente/render/escena.ts";
 import type { Barra, ModeloFisico, Vec2 } from "../../compilador/fisico.ts";
 import type { Objeto } from "../referencias.ts";
@@ -64,14 +65,14 @@ export function extremoBarra(p: Vec2, enganche: Enganche | null | undefined, ctx
 }
 
 /** La barra de a a b con la plantilla, sin id, en el orden de la fila de la tabla. */
-export function barraDe(a: PuntoModelo, b: PuntoModelo, t: PlantillaBarra): Omit<Barra, "id"> {
+export function barraDe(a: PuntoModelo, b: PuntoModelo, t: PlantillaBarra, /** De madera: articulada si la plantilla no dice otra cosa (MD-i). */ madera = false): Omit<Barra, "id"> {
   return {
     inicio: { planta: a.planta, x: a.p[0], y: a.p[1] },
     fin: { planta: b.planta, x: b.p[0], y: b.p[1] },
     seccion: t.seccion!,
     ...(t.giro ? { giro: t.giro } : {}),
     ...(t.soloTraccion ? { soloTraccion: true } : {}),
-    ...(t.articulada ? { liberaciones: { inicio: [...LIBERACIONES_ARTICULADA.inicio!], fin: [...LIBERACIONES_ARTICULADA.fin!] } } : {}),
+    ...((t.articulada ?? madera) ? { liberaciones: { inicio: [...LIBERACIONES_ARTICULADA.inicio!], fin: [...LIBERACIONES_ARTICULADA.fin!] } } : {}),
   } as Omit<Barra, "id">;
 }
 
@@ -87,7 +88,7 @@ export function pasoBarra(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerrami
   // El segundo clic de un doble clic, en el mismo punto, no es una barra
   if (a.planta === r.extremo.planta && igual(a.p, r.extremo.p)) return { estado: e };
   const id = idNuevo(ctx.modelo, "B");
-  const barra = { id, ...barraDe(a, r.extremo, t) };
+  const barra = { id, ...barraDe(a, r.extremo, t, seccionDeMadera(ctx.modelo, t.seccion)) };
   return { estado: ESTADO_INICIAL, hecho: { operacion: { op: "crear", coleccion: "barras", objeto: barra as unknown as Objeto }, etiqueta: `Barra ${id}, de ${a.planta} a ${r.extremo.planta}` } };
 }
 

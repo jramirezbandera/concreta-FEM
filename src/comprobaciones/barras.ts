@@ -3,6 +3,7 @@
  * tornapuntas, vigas inclinadas) de un proyecto, comprobadas. Las de acero, con la comprobación de
  * las piezas de acero (`comprobar/pilaresAcero.ts`): en sus dos extremos y a media longitud, con
  * todas las combinaciones de ELU, su longitud entre nudos y β = 1 (o los escritos en `armado.acero`).
+ * Las de madera (fase MD), con la suya (`madera/comprobar.ts`), en los mismos puntos.
  * Una barra de otro material no tiene comprobación: queda pendiente. Un angular o un UPN solo se
  * comprueban sólo a tracción, con su sección bruta; si se comprimen o tienen más flexión que la de su
  * peso propio, quedan pendientes.
@@ -22,6 +23,11 @@ import { demandasInteriores, SITUACIONES_ELU, type Demanda } from "./demandas/pi
 import { makeCheckQty } from "./concreta/lib/calculations/types.ts";
 import { agotar, type Paso } from "./pasos.ts";
 import type { FilaResumen } from "./pilares.ts";
+import type { Situacion } from "../combinaciones/generador.ts";
+import type { ContextoIncendio } from "./incendio/exigencia.ts";
+import { incendioPendiente, proteccionDe, sinComprobar, type ResultadoIncendio } from "./incendio/resultado.ts";
+import { comprobarBarraMadera, exigenciaActiva, incendioBarraMadera } from "./madera/comprobar.ts";
+import { esMadera, piezaMadera, type ContextoMadera } from "./madera/pieza.ts";
 
 export interface BarraComprobada {
   barra: string;
@@ -30,8 +36,8 @@ export interface BarraComprobada {
   plantas: [string, string];
   /** Entre sus nudos, m. */
   longitud: number;
-  /** «acero»: un perfil; «sin-comprobacion»: de otro material. */
-  origen: "acero" | "sin-comprobacion";
+  /** «acero»: un perfil; «madera»: una escuadría; «sin-comprobacion»: de otro material. */
+  origen: "acero" | "madera" | "sin-comprobacion";
   /** «CHS Ø139,7×8 · S275». */
   texto?: string;
   cumple: boolean;
@@ -41,6 +47,8 @@ export interface BarraComprobada {
   filas?: FilaResumen[];
   /** Combinaciones de ELU con las que se ha comprobado. */
   combinaciones: number;
+  /** IN: su resistencia al fuego, si se le pide alguna. Aparte de `cumple`. */
+  incendio?: ResultadoIncendio;
 }
 
 export interface ComprobacionBarras {
@@ -53,6 +61,10 @@ export interface OpcionesBarras {
   filas?: boolean;
   /** Los datos de pandeo de las piezas de acero (`armado.acero`), por el id de la barra. */
   acero?: DatosAceroProyecto;
+  /** Fase MD: los datos de la madera (`obra.madera` y `armado.madera`). */
+  madera?: ContextoMadera;
+  /** Fase IN: la resistencia al fuego (`obra.incendio` y `armado.incendio`). Sin ninguna escrita, no se comprueba. */
+  incendio?: ContextoIncendio;
 }
 
 const finito = (x: number) => (Number.isFinite(x) ? x : null);
@@ -68,12 +80,13 @@ const MOMENTO_SIMPLE = 1.5;
 const PESO_ACERO = 78.5;
 
 /** Las demandas de una barra en sus dos extremos y su centro (y, con cargas a lo largo, en sus estaciones interiores: F22), en todas las combinaciones de ELU. */
-export function demandasBarra(q: Consultas, id: string): Respuesta<{ inicio: Demanda[]; centro: Demanda[]; fin: Demanda[]; interior: Demanda[]; combinaciones: number; betaUno: boolean }> {
+export function demandasBarra(q: Consultas, id: string, incendio = false): Respuesta<{ inicio: Demanda[]; centro: Demanda[]; fin: Demanda[]; interior: Demanda[]; combinaciones: number; betaUno: boolean }> {
   const b = q.barra(id);
   if (!b.valido) return b;
-  const cj = conjuntoCombinaciones(q, { tipo: "situaciones", situaciones: [...SITUACIONES_ELU] });
+  const situaciones: Situacion[] = incendio ? ["ELU-ACC"] : [...SITUACIONES_ELU];
+  const cj = conjuntoCombinaciones(q, { tipo: "situaciones", situaciones, ...(incendio ? { incendio: true } : {}) });
   if (!cj.valido) return cj;
-  const so = q.segundoOrden({ situaciones: [...SITUACIONES_ELU] });
+  const so = q.segundoOrden({ situaciones });
   if (!so.valido) return so;
   const { nombres, factores } = cj.valor;
   const demandas = (porCaso: Float64Array): Demanda[] => {
@@ -110,6 +123,14 @@ export function* pasosBarras(q: Consultas, op: OpcionesBarras = {}): Generator<P
   const vistos = new Set<string>();
   const barras: BarraComprobada[] = [];
   const resumen = { barras: 0, cumplen: 0, noCumplen: 0, llamadas: 0 };
+  const avisar = (ds: readonly Diagnostico[]) => {
+    for (const x of ds) {
+      const clave = `${x.codigo}|${x.mensaje}`;
+      if (vistos.has(clave)) continue;
+      vistos.add(clave);
+      diagnosticos.push(x);
+    }
+  };
   for (const id of ids) {
     const b = q.barra(id);
     if (!b.valido) return b;
@@ -121,12 +142,19 @@ export function* pasosBarras(q: Consultas, op: OpcionesBarras = {}): Generator<P
     let combinaciones = 0;
     const r = new FilasAcero();
     const cierre = { planta: b.valor.plantas[1], plantaBase: b.valor.plantas[0], seccion: seccion.id };
-    if (!esAcero(material)) {
-      barras.push({ ...base, origen: "sin-comprobacion", cumple: false, aprovechamiento: null, pendientes: [{ motivo: `la barra es de ${material.id}, que no es acero: no tiene comprobación`, demandas: 0 }], combinaciones });
+    if (!esAcero(material) && !esMadera(material)) {
+      barras.push({ ...base, origen: "sin-comprobacion", cumple: false, aprovechamiento: null, pendientes: [{ motivo: `la barra es de ${material.id}, que no es acero ni madera: no tiene comprobación`, demandas: 0 }], combinaciones });
     } else {
+      const pm = esMadera(material) ? piezaMadera(seccion, material) : null;
       const p = perfilAcero(seccion, material);
       const simple = "motivo" in p ? traccionSimple(seccion, material) : null;
-      if (simple) {
+      if (esMadera(material)) {
+        const d = demandasBarra(q, id);
+        if (!d.valido) return d;
+        avisar(d.diagnosticos);
+        combinaciones = d.valor.combinaciones;
+        c = comprobarBarraMadera(q, id, seccion, material, b.valor.longitud, [["base", d.valor.inicio], ["centro", d.valor.centro], ["centro", d.valor.interior], ["cabeza", d.valor.fin]], op.madera, d.valor.betaUno, b.valor.soloTraccion);
+      } else if (simple) {
         // Un angular o un UPN solo: a tracción con su sección bruta; lo demás no tiene comprobación
         const d = demandasBarra(q, id);
         if (!d.valido) return d;
@@ -149,13 +177,7 @@ export function* pasosBarras(q: Consultas, op: OpcionesBarras = {}): Generator<P
       } else {
         const d = demandasBarra(q, id);
         if (!d.valido) return d;
-        for (const x of d.diagnosticos) {
-          const clave = `${x.codigo}|${x.mensaje}`;
-          if (!vistos.has(clave)) {
-            vistos.add(clave);
-            diagnosticos.push(x);
-          }
-        }
+        avisar(d.diagnosticos);
         combinaciones = d.valor.combinaciones;
         const be = betas(r, op.acero?.[id], d.valor.betaUno);
         if (be)
@@ -185,8 +207,8 @@ export function* pasosBarras(q: Consultas, op: OpcionesBarras = {}): Generator<P
       });
       barras.push({
         ...base,
-        origen: "acero",
-        ...("motivo" in p ? (simple ? { texto: simple.texto } : {}) : { texto: p.texto }),
+        origen: esMadera(material) ? "madera" : "acero",
+        ...(pm ? ("motivo" in pm ? {} : { texto: pm.texto }) : "motivo" in p ? (simple ? { texto: simple.texto } : {}) : { texto: p.texto }),
         cumple: c.cumple,
         aprovechamiento: m ? finito(m.aprovechamiento) : null,
         ...(m ? { manda: fila(m) } : {}),
@@ -196,6 +218,15 @@ export function* pasosBarras(q: Consultas, op: OpcionesBarras = {}): Generator<P
       });
     }
     const x = barras[barras.length - 1]!;
+    const e = exigenciaActiva(q, op.incendio, id);
+    if (e) {
+      let ri: ResultadoIncendio | undefined;
+      if (esMadera(material)) {
+        const di = demandasBarra(q, id, true);
+        ri = di.valido ? incendioBarraMadera(id, seccion, material, b.valor.longitud, [...di.valor.inicio, ...di.valor.centro, ...di.valor.interior, ...di.valor.fin], op.madera, op.incendio!, e) : sinComprobar(e, "no hay combinaciones de incendio");
+      } else ri = incendioPendiente(e, proteccionDe(op.incendio, id, "barras"), material);
+      if (ri) x.incendio = ri;
+    }
     resumen.barras++;
     if (x.cumple) resumen.cumplen++;
     else resumen.noCumplen++;

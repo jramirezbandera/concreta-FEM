@@ -19,6 +19,7 @@ import { ejePilar, ejeSeccion, medidasSeccion } from "../../compilador/puntoFijo
 import { conMedidas, contornoDibujo, geometriaZapata, idZapata, type Zapata } from "../../editor/zapatas.ts";
 import { conMedidasCombinada, geometriaCombinada, idCombinada, type ZapataCombinada } from "../../editor/combinadas.ts";
 import { idVigaCimentacion, vigasCimentacionDibujo, type VigaCimentacion } from "../../editor/vigasCimentacion.ts";
+import type { ZonaIncendio } from "../../comprobaciones/incendio/datos.ts";
 import { contornoCorrida, cortesCorridas, idZapataCorrida, muroCimentado, type ZapataCorrida } from "../../editor/zapatasCorridas.ts";
 import { puntoEnPoligono, puntoEnRegion, recorteRegionConvexo, trozosSegmento, type Region } from "../../compilador/poligonos.ts";
 import type { CargaFisica, Losa, ModeloFisico, Muro, PanoUnidireccional, Pilar, Seccion, Vec2 } from "../../compilador/fisico.ts";
@@ -695,19 +696,34 @@ export interface ExtraModelo {
   zapatasCombinadas?: Readonly<Record<string, ZapataCombinada>>;
   /** MU5: y las zapatas corridas de los muros (`armado.zapatasCorridas`). */
   zapatasCorridas?: Readonly<Record<string, ZapataCorrida>>;
+  /** IN: y las zonas de incendio de la obra (`obra.incendio.zonas`). */
+  zonasIncendio?: readonly ZonaIncendio[];
 }
+
+/** IN: las zonas de incendio de la planta: su contorno y su rótulo («Garaje · R 120»). */
+function capaIncendio(planta: string, zonas: readonly ZonaIncendio[] | undefined): Primitiva[] {
+  const r: Primitiva[] = [];
+  for (const z of zonas ?? []) {
+    if (z.planta !== planta) continue;
+    r.push({ tipo: "poligono", anillos: [z.contorno.map((p): Vec2 => [p[0], p[1]])], estilo: "zona-incendio" });
+    r.push({ tipo: "texto", p: puntoInterior([z.contorno]), texto: `${z.id} · R ${z.resistencia}`, tamano: 12, ancla: "medio", color: COLOR_INCENDIO, fondo: true, prioridad: 70 });
+  }
+  return r;
+}
+const COLOR_INCENDIO = "#c2410c";
 
 export function vistaModelo(f: ModeloFisico, planta: string, d: DatosVista, o: ExtraModelo = {}): Escena {
   const pl = new PlantaFisica(f, planta);
   const fondo = fondoModelo(pl, { atenuado: false, cotas: true });
   const z = o.zapatas || o.vigasCimentacion || o.zapatasCombinadas || o.zapatasCorridas ? capaZapatas(f, planta, o.zapatas ?? {}, o.vigasCimentacion, o.zapatasCombinadas, o.zapatasCorridas) : null;
   // Debajo de todo lo demás: el pilar y los ejes se ven encima de su zapata
-  const primitivas = z ? [...z.primitivas, ...fondo.primitivas] : fondo.primitivas;
+  const inc = capaIncendio(planta, o.zonasIncendio);
+  const primitivas = z || inc.length ? [...(z?.primitivas ?? []), ...fondo.primitivas, ...inc] : fondo.primitivas;
   return {
     titulo: titulo(d.nombre),
     cabecera: [cabeceraPlanta(pl), "Vista: modelo", `Huella ${d.huella.slice(0, 12)}`],
     primitivas,
-    leyenda: [...(z?.leyenda ?? []), ...fondo.leyenda],
+    leyenda: [...(z?.leyenda ?? []), ...fondo.leyenda, ...(inc.length ? [{ estilo: "zona-incendio" as const, texto: "Zona con su resistencia al fuego (sólo cuenta en la comprobación de incendio)" }] : [])],
     notas: ["Ejes globales; m. Las vigas, muros y pilares, con su ancho y su sección; las vigas, por su eje.", ...(z?.notas ?? []), ...fondo.notas],
     extremos: [],
     caja: cajaPlanta(primitivas),

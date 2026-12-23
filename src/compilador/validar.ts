@@ -7,7 +7,9 @@ import { defectoFamilia, type TipoAccion } from "../combinaciones/generador.ts";
 import { PSI_NOMBRES, psiDe, type PsiNombrado } from "../combinaciones/psi.ts";
 import type { MultiplicadoresLamina } from "../elementos/lamina.ts";
 import { Diagnosticos } from "../motor/diagnosticos.ts";
+import { CLASES_MADERA, esClaseMadera } from "../secciones/madera.ts";
 import { cotasPlantas } from "./cotas.ts";
+import { plantasDeMadera } from "./diafragma.ts";
 import { desnivelesVigas, forjadosDN, soportesVigas } from "./desniveles.ts";
 import { cotaPlano, Inclinacion, planoDeLosa, TOL_COSTURA, TOL_EJE1_INCLINADA, type PlanoLosa } from "./inclinacion.ts";
 import { cimentacionMuroNoValida, cimentacionNoValida, cimentacionVigaNoValida, erroresCimentacion, resolverCimentacion } from "./cimentacion.ts";
@@ -150,6 +152,8 @@ export interface Contexto {
   planta: ReadonlyMap<string, number>;
   /** Planta más baja (la última de la lista). */
   plantaBaja: number;
+  /** MD-k: las plantas de madera, sin diafragma rígido por defecto. */
+  deMadera: ReadonlySet<string>;
   secciones: ReadonlyMap<string, SeccionCompilada>;
   pilares: readonly Pilar[];
   vigas: readonly Viga[];
@@ -220,7 +224,7 @@ function modificadoresNoValidos(m: unknown): string | null {
     if (!esObjeto(g)) return `${pieza} no es un objeto`;
     for (const [mat, mods] of Object.entries(g)) {
       if (mods === undefined) continue;
-      if (!["todos", "hormigon", "acero", "general"].includes(mat)) return `material desconocido «${mat}» en ${pieza}`;
+      if (!["todos", "hormigon", "acero", "madera", "general"].includes(mat)) return `material desconocido «${mat}» en ${pieza}`;
       if (!esObjeto(mods)) return `${pieza}.${mat} no es un objeto`;
       for (const [k, x] of Object.entries(mods)) {
         if (x === undefined) continue;
@@ -502,7 +506,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
   if (malMod) {
     diag.error(
       "opciones/no-validas",
-      `Los modificadores de rigidez no son válidos (${malMod}): van por pilares, vigas, viguetas y barras, para todos o por material (hormigon, acero, general), y cada uno de A, Avy, Avz, J, Iy o Iz tiene que estar en (0, 100] (uno mayor es una penalización, E6-1).`,
+      `Los modificadores de rigidez no son válidos (${malMod}): van por pilares, vigas, viguetas y barras, para todos o por material (hormigon, acero, madera, general), y cada uno de A, Avy, Avz, J, Iy o Iz tiene que estar en (0, 100] (uno mayor es una penalización, E6-1).`,
     );
     return null;
   }
@@ -587,10 +591,13 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     } else if (m.tipo === "acero") {
       if (r.E !== undefined && !pos(r.E)) mal(m.id, "E tiene que ser un número > 0 (MPa)");
       if (r.peso !== undefined && !(num(r.peso) && (r.peso as number) >= 0)) mal(m.id, "el peso específico tiene que ser ≥ 0");
+    } else if (m.tipo === "madera") {
+      if (!esClaseMadera(r.clase)) mal(m.id, `la clase de la madera tiene que ser una de ${Object.keys(CLASES_MADERA).join(", ")}`);
+      if (r.peso !== undefined && !(num(r.peso) && (r.peso as number) >= 0)) mal(m.id, "el peso específico tiene que ser ≥ 0");
     } else if (m.tipo === "general") {
       if (!pos(r.E) || !pos(r.G)) mal(m.id, "E y G tienen que ser números > 0 (kN/m²)");
       if (!(num(r.peso) && (r.peso as number) >= 0)) mal(m.id, "el peso específico tiene que ser un número ≥ 0 (kN/m³)");
-    } else mal((m as { id: string }).id, "el tipo de material tiene que ser hormigon, acero o general");
+    } else mal((m as { id: string }).id, "el tipo de material tiene que ser hormigon, acero, madera o general");
   }
 
   // Secciones
@@ -874,7 +881,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     if (ec) mal(l.id, ec);
     const m = typeof l.material === "string" ? material.get(l.material) : undefined;
     if (!m) diag.error("fisico/referencia", `${l.id}: el material «${String(l.material)}» no existe.`, [l.id]);
-    else if (m.tipo === "acero") mal(l.id, "el material de una losa tiene que ser hormigón o general");
+    else if (m.tipo === "acero" || m.tipo === "madera") mal(l.id, "el material de una losa tiene que ser hormigón o general");
     const dc = poligonoNoValido(l.contorno);
     if (dc) {
       mal(l.id, `el contorno ${dc}`);
@@ -1112,7 +1119,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     if (w.base !== undefined && w.base !== "empotrado" && w.base !== "articulado" && w.base !== "ninguno") mal(w.id, "la base tiene que ser empotrado, articulado o ninguno");
     const m = typeof w.material === "string" ? material.get(w.material) : undefined;
     if (!m) diag.error("fisico/referencia", `${w.id}: el material «${String(w.material)}» no existe.`, [w.id]);
-    else if (m.tipo === "acero") mal(w.id, "el material de un muro tiene que ser hormigón o general");
+    else if (m.tipo === "acero" || m.tipo === "madera") mal(w.id, "el material de un muro tiene que ser hormigón o general");
     const dp = polilineaNoValida(w.puntos);
     if (dp) {
       mal(w.id, dp);
@@ -1344,6 +1351,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     cotas: cotas.map((c) => c ?? Number.NaN),
     planta,
     plantaBaja: plantas.length - 1,
+    deMadera: plantasDeMadera(fisico),
     secciones: compiladas,
     pilares,
     vigas,

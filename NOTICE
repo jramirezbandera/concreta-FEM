@@ -137,7 +137,8 @@ ab59423932e2fbc52e43ad5ae0bb1667248776c1 por scripts/copiar-concreta.ts, con el 
 de cada fichero en src/comprobaciones/concreta/manifiesto.json. Publicados aquí con el permiso de
 Carlos Aguilar (2026-11-21, decisión CO-a de docs/fem3d/comprobaciones.md). Desde la fase AE
 (docs/fem3d/acero.md), también los módulos de acero (steelBeams.ts, steelColumns.ts,
-steelColumnBC.ts, lib/sections/ y data/angleProfiles.ts).
+steelColumnBC.ts, lib/sections/ y data/angleProfiles.ts), y desde la fase MD (docs/fem3d/madera.md),
+los de madera (data/timberGrades.ts, timberColumns.ts, timberFrameMember.ts y lo que importan).
 
 Esa carpeta, y sólo ella, se distribuye con la licencia de Concreta, PolyForm Noncommercial 1.0.0:
 https://polyformproject.org/licenses/noncommercial/1.0.0

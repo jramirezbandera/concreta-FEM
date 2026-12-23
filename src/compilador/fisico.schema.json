@@ -1090,6 +1090,60 @@
               "type": "string"
             },
             "tipo": {
+              "const": "madera"
+            },
+            "clase": {
+              "enum": [
+                "C14",
+                "C16",
+                "C18",
+                "C20",
+                "C22",
+                "C24",
+                "C27",
+                "C30",
+                "C35",
+                "C40",
+                "C45",
+                "C50",
+                "D18",
+                "D24",
+                "D27",
+                "D30",
+                "D35",
+                "D40",
+                "D45",
+                "D50",
+                "D55",
+                "D60",
+                "D65",
+                "D70",
+                "D75",
+                "D80",
+                "GL24h",
+                "GL28h",
+                "GL30h",
+                "GL32h"
+              ]
+            },
+            "peso": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "tipo",
+            "clase"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "tipo": {
               "const": "general"
             },
             "E": {
@@ -1252,6 +1306,9 @@
           "$ref": "#/$defs/ModificadoresBarra"
         },
         "acero": {
+          "$ref": "#/$defs/ModificadoresBarra"
+        },
+        "madera": {
           "$ref": "#/$defs/ModificadoresBarra"
         },
         "general": {

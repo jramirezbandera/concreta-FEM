@@ -45,6 +45,8 @@ import { useVisor } from "../contexto.ts";
 import { fmt, plural } from "../fmt.ts";
 import { Dialogo, DialogoBorrar } from "./Dialogos.tsx";
 import { getConcrete } from "../../../src/comprobaciones/concreta/data/materials.ts";
+import { getTimberGrade } from "../../../src/comprobaciones/concreta/data/timberGrades.ts";
+import { CLASES_MADERA, esClaseMadera, type ClaseMadera } from "../../../src/secciones/madera.ts";
 import { tipoObraDeSeccion } from "../../../src/editor/obra.ts";
 import { DatosObra } from "./DatosObra.tsx";
 import { FichaAcciones } from "./FichaAcciones.tsx";
@@ -772,6 +774,7 @@ interface FormMaterial {
 function formMaterial(x: Material): FormMaterial {
   if (x.tipo === "hormigon") return { tipo: x.tipo, id: x.id, campos: { fck: escrito(x.fck), nu: escrito(x.nu), peso: escrito(x.peso) } };
   if (x.tipo === "acero") return { tipo: x.tipo, id: x.id, campos: { E: escrito(x.E), peso: escrito(x.peso) } };
+  if (x.tipo === "madera") return { tipo: x.tipo, id: x.id, campos: { clase: x.clase, peso: escrito(x.peso) } };
   // E y G de un material general van en kN/m² en el fichero y en MPa aquí, como en los otros dos (C-32)
   return { tipo: x.tipo, id: x.id, campos: { E: escrito(x.E, 1 / 1000), G: escrito(x.G, 1 / 1000), peso: escrito(x.peso) } };
 }
@@ -799,7 +802,11 @@ function materialDe(f: FormMaterial, id: string): { ok: true; material: Material
   let material: Material;
   if (f.tipo === "hormigon") material = { id, tipo: "hormigon", fck: num("fck", { obligatorio: true, mayorQue: 0 })!, ...opc("nu", num("nu", { min: 0, max: 0.5 })), ...opc("peso", num("peso", { min: 0 })) };
   else if (f.tipo === "acero") material = { id, tipo: "acero", ...opc("E", num("E", { mayorQue: 0 })), ...opc("peso", num("peso", { min: 0 })) };
-  else {
+  else if (f.tipo === "madera") {
+    const clase = f.campos.clase ?? "";
+    if (!esClaseMadera(clase)) errores.clase = "elija una";
+    material = { id, tipo: "madera", clase: clase as ClaseMadera, ...opc("peso", num("peso", { mayorQue: 0 })) };
+  } else {
     const kN = (v: number | undefined) => (v === undefined ? v : Number((v * 1000).toPrecision(15)));
     material = { id, tipo: "general", E: kN(num("E", { obligatorio: true, mayorQue: 0 }))!, G: kN(num("G", { obligatorio: true, mayorQue: 0 }))!, peso: num("peso", { obligatorio: true, min: 0 })! };
   }
@@ -817,13 +824,17 @@ const CAMPOS_MATERIAL: Record<Material["tipo"], readonly [string, string, string
     ["E", "MPa", "módulo de elasticidad; vacío, 210 000"],
     ["peso", "kN/m³", "peso específico; vacío, 78,5"],
   ],
+  madera: [
+    ["clase", "", "clase resistente"],
+    ["peso", "kN/m³", "peso específico; vacío, el de la clase"],
+  ],
   general: [
     ["E", "MPa", "módulo de elasticidad"],
     ["G", "MPa", "módulo de cortante"],
     ["peso", "kN/m³", "peso específico"],
   ],
 };
-const NOMBRE_TIPO: Record<Material["tipo"], string> = { hormigon: "Hormigón", acero: "Acero", general: "General" };
+const NOMBRE_TIPO: Record<Material["tipo"], string> = { hormigon: "Hormigón", acero: "Acero", madera: "Madera", general: "General" };
 
 /** El id que se propone para un material nuevo: «HA-<fck>», «S275» o «M<n>». */
 function idMaterialPropuesto(m: ModeloFisico, f: FormMaterial): string {
@@ -832,13 +843,15 @@ function idMaterialPropuesto(m: ModeloFisico, f: FormMaterial): string {
     return idMaterialLibre(m, fck !== null && fck > 0 ? `HA-${String(fck).replace(".", ",")}` : "HA");
   }
   if (f.tipo === "acero") return idMaterialLibre(m, "S275");
+  if (f.tipo === "madera") return idMaterialLibre(m, f.campos.clase || "C24");
   for (let i = 1; ; i++) if (!m.materiales.some((x) => x.id === `M${i}`) && !m.secciones.some((x) => x.id === `M${i}`)) return idMaterialLibre(m, `M${i}`);
 }
 
-const MINI_MATERIAL: Record<Material["tipo"], string> = { hormigon: "HA", acero: "S", general: "M" };
+const MINI_MATERIAL: Record<Material["tipo"], string> = { hormigon: "HA", acero: "S", madera: "Md", general: "M" };
 const AYUDA_TIPO: Record<Material["tipo"], string> = {
   hormigon: "Hormigón: E sale de fck (el Ecm del Código Estructural)",
   acero: "Acero: E = 210 000 MPa; el grado (el del nombre) sólo cuenta en las comprobaciones",
+  madera: "Madera: maciza o laminada; E, G y γ salen de su clase",
   general: "General: E, G y γ escritos a mano",
 };
 
@@ -846,12 +859,18 @@ const AYUDA_TIPO: Record<Material["tipo"], string> = {
 function filasMaterial(mat: Material, p: { E: number; G: number; peso: number }): FilaCalculada[] {
   const filas: FilaCalculada[] = [
     { simbolo: "E", que: mat.tipo === "hormigon" ? "módulo, Ecm" : "módulo de elasticidad", valor: `${fmt(p.E / 1000, 0)} MPa`, pista: QUE_ES.E },
-    { simbolo: "G", que: "E / 2(1 + ν)", valor: `${fmt(p.G / 1000, 0)} MPa`, pista: QUE_ES.G },
+    { simbolo: "G", que: mat.tipo === "madera" ? "módulo de cortante" : "E / 2(1 + ν)", valor: `${fmt(p.G / 1000, 0)} MPa`, pista: QUE_ES.G },
     { simbolo: "γ", que: "peso específico", valor: `${cifras(p.peso, 3)} kN/m³`, pista: QUE_ES.γ },
   ];
   if (mat.tipo === "hormigon") {
     const { fctm } = getConcrete(mat.fck);
     filas.push({ simbolo: "fcd", que: "de cálculo, fck / 1,5", valor: `${fmt(mat.fck / 1.5, 1)} MPa`, pista: "Resistencia de cálculo a compresión, con γc = 1,5. Con sismo, los pilares se comprueban con 1,3." }, { simbolo: "fctm", que: "a tracción, media", valor: `${fmt(fctm, 2)} MPa`, pista: "Resistencia media a tracción del Código Estructural." });
+  }
+  if (mat.tipo === "madera") {
+    const g = getTimberGrade(mat.clase);
+    if (g)
+      for (const [simbolo, que, v] of [["fm,k", "flexión", g.fm_k], ["ft,0,k", "tracción", g.ft0_k], ["fc,0,k", "compresión", g.fc0_k], ["fv,k", "cortante", g.fv_k]] as const)
+        filas.push({ simbolo, que, valor: `${fmt(v, 1)} MPa`, pista: "Resistencia característica. La de cálculo es kmod·fk/γM: depende de la clase de servicio y de cuánto dura la carga." });
   }
   return filas;
 }
@@ -893,7 +912,7 @@ function GestorMateriales({ pedido }: { pedido: PedidoGestor }) {
   const { proyecto, pedirTabla } = useVisor();
   const ed = proyecto.edicion!;
   const m = ed.proyecto.modelo;
-  const vacio = (tipo: Material["tipo"] = pedido.familia ?? "hormigon"): FormMaterial => ({ tipo, id: "", campos: tipo === "hormigon" ? { fck: "30" } : {} });
+  const vacio = (tipo: Material["tipo"] = pedido.familia ?? "hormigon"): FormMaterial => ({ tipo, id: "", campos: tipo === "hormigon" ? { fck: "30" } : tipo === "madera" ? { clase: "C24" } : {} });
   const inicial = pedido.nueva ? null : (m.materiales.find((x) => x.id === pedido.id) ?? m.materiales[0] ?? null);
   const [elegido, setElegido] = useState<string | null>(inicial?.id ?? null);
   const [form, setForm] = useState<FormMaterial>(() => (inicial ? formMaterial(inicial) : vacio()));
@@ -976,7 +995,7 @@ function GestorMateriales({ pedido }: { pedido: PedidoGestor }) {
     </button>
   );
 
-  const grupos = (["hormigon", "acero", "general"] as const).map((t) => ({
+  const grupos = (["hormigon", "acero", "madera", "general"] as const).map((t) => ({
     titulo: NOMBRE_TIPO[t],
     elementos: m.materiales
       .filter((x) => x.tipo === t)
@@ -1052,7 +1071,7 @@ function GestorMateriales({ pedido }: { pedido: PedidoGestor }) {
             linea={actual ? (usos.length ? `Lo ${usosTotal(usos) === 1 ? "usa" : "usan"} ${textoUsos(usos)}.` : "No lo usa ningún objeto.") : `${NOMBRE_TIPO[form.tipo]}: se crea al pulsar «Crear».`}
           >
             <Grupo rol="radiogroup" etiqueta="Tipo de material" className="seg">
-              {(["hormigon", "acero", "general"] as const).map((t) => (
+              {(["hormigon", "acero", "madera", "general"] as const).map((t) => (
                 <button key={t} type="button" role="radio" aria-checked={form.tipo === t} data-on={form.tipo === t} title={AYUDA_TIPO[t]} onClick={() => setForm(t === form.tipo ? form : { ...vacio(t), id: form.id })}>
                   {NOMBRE_TIPO[t]}
                 </button>
@@ -1070,7 +1089,22 @@ function GestorMateriales({ pedido }: { pedido: PedidoGestor }) {
                 </Campo>
               )}
               <div className="v5-campos">
-                {form.tipo !== "hormigon" && (
+                {form.tipo === "madera" && (
+                  <Campo nombre="Clase resistente" ancho="medio" obligatorio error={errores.clase} ayuda="C, maciza de conífera; D, de frondosa; GL, laminada.">
+                    <select className="sel" aria-label="Clase resistente" value={form.campos.clase ?? ""} onChange={(e) => campo("clase")(e.target.value)}>
+                      {(["C", "D", "GL"] as const).map((g) => (
+                        <optgroup key={g} label={{ C: "Maciza, conífera", D: "Maciza, frondosa", GL: "Laminada encolada" }[g]}>
+                          {Object.keys(CLASES_MADERA)
+                            .filter((c) => c.replace(/\d.*$/, "") === g)
+                            .map((c) => (
+                              <option key={c}>{c}</option>
+                            ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </Campo>
+                )}
+                {form.tipo !== "hormigon" && form.tipo !== "madera" && (
                   <Campo nombre="Módulo de elasticidad" simbolo="E" unidad="MPa" ancho="medio" obligatorio={form.tipo === "general"} error={errores.E} ayuda={form.tipo === "acero" ? "Vacío, 210 000." : "El del material."}>
                     <Entrada etiqueta="E del material, MPa" valor={form.campos.E ?? ""} onCambio={campo("E")} error={!!errores.E} placeholder={defecto("E")} />
                   </Campo>
@@ -1080,7 +1114,7 @@ function GestorMateriales({ pedido }: { pedido: PedidoGestor }) {
                     <Entrada etiqueta="G del material, MPa" valor={form.campos.G ?? ""} onCambio={campo("G")} error={!!errores.G} />
                   </Campo>
                 )}
-                <Campo nombre="Peso específico" simbolo="γ" unidad="kN/m³" ancho="medio" obligatorio={form.tipo === "general"} error={errores.peso} ayuda={form.tipo === "general" ? "Da el peso propio de las piezas." : `Da el peso propio. Vacío, ${defecto("peso")}.`}>
+                <Campo nombre="Peso específico" simbolo="γ" unidad="kN/m³" ancho="medio" obligatorio={form.tipo === "general"} error={errores.peso} ayuda={form.tipo === "general" ? "Da el peso propio de las piezas." : form.tipo === "madera" ? "Da el peso propio. Vacío, el de su clase." : `Da el peso propio. Vacío, ${defecto("peso")}.`}>
                   <Entrada etiqueta="peso del material, kN/m³" valor={form.campos.peso ?? ""} onCambio={campo("peso")} error={!!errores.peso} placeholder={defecto("peso")} />
                 </Campo>
                 {form.tipo === "hormigon" && (
@@ -1103,7 +1137,7 @@ function GestorMateriales({ pedido }: { pedido: PedidoGestor }) {
               {actual && cambiado && usos.length > 0 && <AvisoUsos cuantos={textoUsos(usos)} consejo="Para cambiar sólo algunos, cree otro material y asígneselo." />}
             </div>
             <div className="v5-ges-lado">
-              <BloqueCalculado dibujo={material ? <DiagramaMaterial material={material} /> : undefined} filas={props && material ? filasMaterial(material, props) : []} nota={material?.tipo === "hormigon" ? "E es el Ecm del Código Estructural: 22·(fcm/10)^0,3 GPa, con fcm = fck + 8. Más fck es más rigidez: menos flecha y desplome, y otro reparto si hay varios hormigones." : material?.tipo === "acero" ? "El cálculo sólo usa E, G y γ. El grado (S275 o S355) se lee del nombre y manda en las comprobaciones." : undefined} />
+              <BloqueCalculado dibujo={material ? <DiagramaMaterial material={material} /> : undefined} filas={props && material ? filasMaterial(material, props) : []} nota={material?.tipo === "hormigon" ? "E es el Ecm del Código Estructural: 22·(fcm/10)^0,3 GPa, con fcm = fck + 8. Más fck es más rigidez: menos flecha y desplome, y otro reparto si hay varios hormigones." : material?.tipo === "madera" ? "E y G son los medios de la clase. La clase de servicio y la resistencia al fuego van en «Obra»." : material?.tipo === "acero" ? "El cálculo sólo usa E, G y γ. El grado (S275 o S355) se lee del nombre y manda en las comprobaciones." : undefined} />
             </div>
           </div>
           {error && (

@@ -13,6 +13,10 @@ import { ARMADURAS_FORJADO, DATOS_ARMADO, textoArmadoForjado, textoBarrasForjado
 import { proponerLosa } from "./armar/losas.ts";
 import { armadoLosa, comprobarLosa, type ComprobacionLosa, type FilaLosa } from "./comprobar/losas.ts";
 import { pasosDemandasLosa, type demandasLosa, type SeccionLosa } from "./demandas/losas.ts";
+import type { ContextoIncendio } from "./incendio/exigencia.ts";
+import { incendioLosaHormigon } from "./incendio/piezasHormigon.ts";
+import type { ResultadoIncendio } from "./incendio/resultado.ts";
+import { exigenciaActiva } from "./madera/comprobar.ts";
 import { agotar, type Paso } from "./pasos.ts";
 
 /** El armado de las losas del proyecto, por su id. */
@@ -61,6 +65,8 @@ export interface LosaComprobada {
   /** Con una propuesta: los armados probados y las zonas que se quedan sin refuerzo. */
   probados?: number;
   sinRefuerzo?: { armadura?: ArmaduraForjado; zona: string; motivo: string }[];
+  /** IN: su resistencia al fuego, si se le pide alguna. Aparte de `cumple`. */
+  incendio?: ResultadoIncendio;
 }
 
 export interface ComprobacionLosas {
@@ -79,6 +85,8 @@ export interface OpcionesLosas {
   filas?: boolean;
   /** La armadura base de AB (kN·m/m): al proponer, la base en barras cubre al menos ese momento. */
   bases?: Pick<ArmadoProyecto, "base" | "losas">;
+  /** Fase IN: la resistencia al fuego (`obra.incendio` y `armado.incendio`). Sin ninguna escrita, no se comprueba. */
+  incendio?: ContextoIncendio;
 }
 
 const finito = (x: number) => (Number.isFinite(x) ? x : null);
@@ -150,6 +158,11 @@ export function* pasosLosas(q: Consultas, armado: ArmadoLosas | undefined, datos
     conPilares ||= dem.direcciones.some((x) => x.estaciones.some((e) => e.sinCortante === "pilar"));
     const base = { losa: id, planta: dem.planta, tipo: dem.reticular ? ("reticular" as const) : ("maciza" as const), combinaciones: dem.combinaciones, estaciones };
     const suyo = armado?.[id];
+    const exigida = exigenciaActiva(q, op.incendio, id);
+    const fuego = (a: ArmadoForjado | undefined, c: ComprobacionLosa | null) => {
+      const r = exigida ? incendioLosaHormigon(q, dem, a, c, datos, op.incendio!, exigida) : undefined;
+      return r ? { incendio: r } : {};
+    };
     let a: ArmadoForjado | undefined = suyo;
     let c: ComprobacionLosa | null = null;
     let origen: LosaComprobada["origen"] = suyo ? "proyecto" : "sin-armado";
@@ -168,7 +181,7 @@ export function* pasosLosas(q: Consultas, armado: ArmadoLosas | undefined, datos
       origen = p.armado ? "propuesto" : "sin-armado";
       extra = { probados: p.probados, ...(p.sinRefuerzo.length ? { sinRefuerzo: p.sinRefuerzo } : {}) };
       if (!p.armado) {
-        losas.push({ ...base, origen, cumple: false, aprovechamiento: null, fallan: 0, pendientes: [{ motivo: p.motivo ?? "sin propuesta" }], ...extra });
+        losas.push({ ...base, origen, cumple: false, aprovechamiento: null, fallan: 0, pendientes: [{ motivo: p.motivo ?? "sin propuesta" }], ...extra, ...fuego(undefined, null) });
         continue;
       }
     } else if (suyo) {
@@ -176,7 +189,7 @@ export function* pasosLosas(q: Consultas, armado: ArmadoLosas | undefined, datos
       if (c.sinEstaciones.length)
         diagnosticos.push({ codigo: "armado/refuerzo-sin-estaciones", severidad: "aviso", mensaje: `${c.sinEstaciones.length > 1 ? "Los refuerzos" : "El refuerzo"} ${c.sinEstaciones.map((i) => i + 1).join(", ")} de la losa ${id} no ${c.sinEstaciones.length > 1 ? "cubren" : "cubre"} ninguna estación de sus franjas: su rectángulo (s, t en los ejes de su armadura) cae fuera de la losa o de su clase de sección. No ${c.sinEstaciones.length > 1 ? "cuentan" : "cuenta"}.`, ids: [id] });
     } else {
-      losas.push({ ...base, origen, cumple: false, aprovechamiento: null, fallan: 0, pendientes: [{ motivo: "la losa no tiene armado en el proyecto" }] });
+      losas.push({ ...base, origen, cumple: false, aprovechamiento: null, fallan: 0, pendientes: [{ motivo: "la losa no tiene armado en el proyecto" }], ...fuego(undefined, null) });
       continue;
     }
     const m = c ? manda(c) : undefined;
@@ -192,6 +205,7 @@ export function* pasosLosas(q: Consultas, armado: ArmadoLosas | undefined, datos
       pendientes: c?.pendientes ?? [],
       ...(op.filas && c && a ? { filas: c.filas.map((f) => fila(f, a!)) } : {}),
       ...extra,
+      ...fuego(a, c),
     });
   }
   for (const l of losas) {

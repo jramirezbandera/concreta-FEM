@@ -1,0 +1,5309 @@
+{
+ "r30": {
+  "tramos": [
+   {
+    "id": "S1/P1",
+    "texto": "160 × 160 · GL24h",
+    "cumple": false,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 1.0834360195002772,
+      "estado": "fail"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.8655479438998996,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 1.1623242433558365,
+      "estado": "fail"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.09726770121449109,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.02420836009738803,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.13649754460213787,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.03321849824282201,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.1697160428449599,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 30,
+     "manda": "pandeo-z",
+     "aprovechamiento": 0.8083078482459257,
+     "residual": {
+      "b": 104,
+      "h": 104
+     }
+    }
+   },
+   {
+    "id": "S1/CUB",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.2481919816753522,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.27348806017730426,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.2703317419603757,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.05175967188305093,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.027336885722648415,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.022668184180799442,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.020862801765776463,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.048044292329270655,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 45,
+     "manda": "pandeo-y",
+     "aprovechamiento": 0.19958648831358292,
+     "residual": {
+      "b": 104,
+      "h": 104
+     }
+    }
+   },
+   {
+    "id": "S2/P1",
+    "texto": "160 × 160 · GL24h",
+    "cumple": false,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 1.129856531666353,
+      "estado": "fail"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.9231874173539873,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 1.201974197979804,
+      "estado": "fail"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.10942242304528069,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.031897991371874275,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.13809625123272565,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.03506236078115196,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.1731586120138776,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 30,
+     "manda": "pandeo-z",
+     "aprovechamiento": 0.8308029092541673,
+     "residual": {
+      "b": 104,
+      "h": 104
+     }
+    }
+   },
+   {
+    "id": "S2/CUB",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.16789325232298774,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.15049364836787504,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.19054510976376923,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.03708777827164418,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.012507882579692577,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.027094273605509273,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.020831284917631105,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.04792555852314038,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 60,
+     "manda": "pandeo-z",
+     "aprovechamiento": 0.12784901638680207,
+     "residual": {
+      "b": 104,
+      "h": 104
+     }
+    }
+   },
+   {
+    "id": "S3/P1",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.7917371371980882,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.7692485331849499,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.9847458291496365,
+      "estado": "warn"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.27551472836069085,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.011917185032018019,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.07591453848774943,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.07705542203323752,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.15296996052098694,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 30,
+     "manda": "pandeo-z",
+     "aprovechamiento": 0.8295708697326514,
+     "residual": {
+      "b": 104,
+      "h": 104
+     }
+    }
+   },
+   {
+    "id": "S3/CUB",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.43363220286692217,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.4916087497041634,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.47522568015035993,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.13810628063575328,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.07368247234063914,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.03327089262650693,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.06376750777801608,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.13671594396840453,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 45,
+     "manda": "pandeo-y",
+     "aprovechamiento": 0.3395980252541196,
+     "residual": {
+      "b": 104,
+      "h": 104
+     }
+    }
+   },
+   {
+    "id": "S4/P1",
+    "texto": "160 × 160 · GL24h",
+    "cumple": false,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.9703697441769111,
+      "estado": "warn"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 1.0341061910039864,
+      "estado": "fail"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 1.172677369208687,
+      "estado": "fail"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.3571738253806229,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.11176542894027974,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.07494273324639497,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.07698917772497957,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.1648368435855918,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 30,
+     "manda": "pandeo-z",
+     "aprovechamiento": 0.944694613240338,
+     "residual": {
+      "b": 104,
+      "h": 104
+     }
+    }
+   },
+   {
+    "id": "S4/CUB",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.5330931188313948,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.5917563742892369,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.5491086407298598,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.19904669654835458,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.10025528765761474,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.03650578788481438,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.06374266716416717,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.16369464928928779,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 45,
+     "manda": "pandeo-y",
+     "aprovechamiento": 0.40705585161032043,
+     "residual": {
+      "b": 104,
+      "h": 104
+     }
+    }
+   },
+   {
+    "id": "S5/P1",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.605746274639654,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.563554511140145,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.6792459883757147,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.0989518173901116,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.034028462029455676,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.12864998323589835,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.02169495599602062,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.15034493923191897,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 30,
+     "manda": "pandeo-z",
+     "aprovechamiento": 0.511977176132264,
+     "residual": {
+      "b": 104,
+      "h": 104
+     }
+    }
+   },
+   {
+    "id": "S5/CUB",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.6734400232147264,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.5476445541226925,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.6964309859933279,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.04285908709752656,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.021434330194251058,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.09544911884916991,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.021506918005958497,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.11695603685512841,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 45,
+     "manda": "pandeo-z",
+     "aprovechamiento": 0.4470820690713283,
+     "residual": {
+      "b": 104,
+      "h": 104
+     }
+    }
+   },
+   {
+    "id": "S6/P1",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.5429736867734232,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.5079441680895838,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.6548011236094884,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.14057097786729256,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.040523826080843886,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.12996297005155158,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.04850689238227293,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.1784698624338245,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 30,
+     "manda": "pandeo-z",
+     "aprovechamiento": 0.4761547627905155,
+     "residual": {
+      "b": 104,
+      "h": 104
+     }
+    }
+   },
+   {
+    "id": "S6/CUB",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.6595126082430619,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.5201539196644469,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.684426936896847,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.039331886478555254,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.013977098547334652,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.0996901401101807,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.021475150242521678,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.12116529035270238,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 45,
+     "manda": "pandeo-z",
+     "aprovechamiento": 0.4609425518866456,
+     "residual": {
+      "b": 104,
+      "h": 104
+     }
+    }
+   }
+  ],
+  "vanos": [
+   {
+    "id": "P1-X0/0",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.5915960876146502,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.5890389087082978,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.5892883722778746,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.41318603236155027,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.5885930205388182,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.6931314285777533,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.021463808329255093,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.04217520589951772,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.6944465134666222,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.4367319872651529,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.18023222307098688,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.26606025328083066,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 45,
+     "manda": "vuelco",
+     "aprovechamiento": 0.3599401927505333,
+     "residual": {
+      "b": 84,
+      "h": 292
+     }
+    }
+   },
+   {
+    "id": "P1-X0/1",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.5737992662921974,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.6006622511654209,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.6019865795927777,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.47267831854875964,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.5733075142626856,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.7485060001492394,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.026611560564015594,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.43748471044401577,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.18014507192765358,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.2668189086511885,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 45,
+     "manda": "pandeo-y",
+     "aprovechamiento": 0.36164846133613565,
+     "residual": {
+      "b": 84,
+      "h": 292
+     }
+    }
+   },
+   {
+    "id": "P1-X1/0",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.645475760709403,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.6249450723832817,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.6249722323248474,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.47373305290679024,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.584322775279902,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.693396492373228,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.017407226857242917,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.041320399056774086,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.6937580852040828,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.42869052416807923,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.17176095403901856,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.2678427100316783,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 45,
+     "manda": "flexotraccion",
+     "aprovechamiento": 0.3833354941252911,
+     "residual": {
+      "b": 84,
+      "h": 292
+     }
+    }
+   },
+   {
+    "id": "P1-X1/1",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.5724749342065676,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.585597210288698,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.5858028157948202,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.4117307796350806,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.5721293626669113,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.7504026350997891,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.03306479933673144,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.45548443014425144,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.19727908897445706,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.2651120398212111,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 45,
+     "manda": "pandeo-y",
+     "aprovechamiento": 0.35364765640148976,
+     "residual": {
+      "b": 84,
+      "h": 292
+     }
+    }
+   },
+   {
+    "id": "P1-Y0/0",
+    "texto": "120 × 240 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.3037852593269107,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.2700348517686567,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.2762704999010787,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.21020383141152665,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.13054367473201958,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.5721380630575856,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.21970338761825678,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.3910073685668625,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 30,
+     "manda": "vuelco",
+     "aprovechamiento": 0.31294140676429777,
+     "residual": {
+      "b": 58,
+      "h": 209
+     }
+    }
+   },
+   {
+    "id": "P1-Y1/0",
+    "texto": "120 × 240 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.03807260222526928,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.025327006641125315,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.03162128270377169,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.0391077786740551,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.016318027752145522,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.029784557622803284,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 2.352091489896239e-17,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.05956911524560654,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 45,
+     "manda": "pandeo-z",
+     "aprovechamiento": 0.04833760620040958,
+     "residual": {
+      "b": 58,
+      "h": 209
+     }
+    }
+   },
+   {
+    "id": "P1-Y2/0",
+    "texto": "120 × 240 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.12161467392464877,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.1202453330194748,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.1411585224667027,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.22934415494949392,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.05167357212007933,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.21056905943439766,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.07323446253941904,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.17004853301935866,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 30,
+     "manda": "pandeo-z",
+     "aprovechamiento": 0.2811983047073252,
+     "residual": {
+      "b": 58,
+      "h": 209
+     }
+    }
+   },
+   {
+    "id": "CUB-X0/0",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.33751761834982774,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.25894967834799726,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.2612536505289622,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.20825404750248844,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.20575164215810177,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.27092106010560935,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.02551904906539326,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.019488923589141515,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.280219319128485,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.19563278424008648,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.09546414481435363,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.07159557331318678,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 60,
+     "manda": "flexotraccion",
+     "aprovechamiento": 0.20406492075752178,
+     "residual": {
+      "b": 84,
+      "h": 264
+     }
+    }
+   },
+   {
+    "id": "CUB-X0/1",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.37778502308376666,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.23810119607480065,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.23835206347828392,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.18447956512649194,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.23595125289317734,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.2717936078941852,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.026306921860311118,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.19539887266472042,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.09494379892360062,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.07197818004661219,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 60,
+     "manda": "flexotraccion",
+     "aprovechamiento": 0.2222760287678918,
+     "residual": {
+      "b": 84,
+      "h": 264
+     }
+    }
+   },
+   {
+    "id": "CUB-X1/0",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.3766180376474333,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.37928322914554413,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.3794089062701719,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.3648565294753391,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.1795540612202664,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.2734480354087084,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.02548049815534604,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.01997710498663054,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.2884027507833477,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.18756476655755389,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.08821934341334083,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.07185506012017251,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 60,
+     "manda": "pandeo-z",
+     "aprovechamiento": 0.22085552811346246,
+     "residual": {
+      "b": 84,
+      "h": 264
+     }
+    }
+   },
+   {
+    "id": "CUB-X1/1",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.1468163131598205,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.3335917060494461,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.32974678268684965,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.3348566160248998,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.12300783815992743,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.26834858163256853,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.02626806403464901,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.1993363493371894,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.09848057240812365,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.07189300564919618,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 60,
+     "manda": "pandeo-z",
+     "aprovechamiento": 0.20546322722323945,
+     "residual": {
+      "b": 84,
+      "h": 264
+     }
+    }
+   },
+   {
+    "id": "CUB-Y0/0",
+    "texto": "120 × 240 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.19873151384145207,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.19722773428672596,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.19886309833085394,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.14360767037120944,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.19722690896787848,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.0847557192684287,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.4064189363969578,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.18308615634854733,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.18511390817032475,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 30,
+     "manda": "vuelco",
+     "aprovechamiento": 0.20356250202373533,
+     "residual": {
+      "b": 58,
+      "h": 178
+     }
+    }
+   },
+   {
+    "id": "CUB-Y1/0",
+    "texto": "120 × 240 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.19880260381174364,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.19722767262075522,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.1988007855716621,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.1433963481547839,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.19722690896787848,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.0847557192684287,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.4064189363969578,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.18308615634854733,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.18511390817032478,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 30,
+     "manda": "vuelco",
+     "aprovechamiento": 0.20356250202373533,
+     "residual": {
+      "b": 58,
+      "h": 178
+     }
+    }
+   },
+   {
+    "id": "CUB-Y2/0",
+    "texto": "120 × 240 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.197233793847057,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.20195266007856616,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.15408534853500336,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.054924965878512255,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.0847557192684287,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.4064189363969578,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.18308615634854733,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.18511390817032475,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 30,
+     "manda": "pandeo-y",
+     "aprovechamiento": 0.15461986161450045,
+     "residual": {
+      "b": 58,
+      "h": 178
+     }
+    }
+   }
+  ],
+  "barras": [
+   {
+    "id": "D1",
+    "texto": "120 × 120 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.10167855105838094,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.060025883802936275,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.2591745584339418,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.24717286302104802,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.22235854216850032,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.013485973348880602,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 30,
+     "manda": "pandeo-y",
+     "aprovechamiento": 0.7598463271227691,
+     "residual": {
+      "b": 58,
+      "h": 58
+     }
+    }
+   },
+   {
+    "id": "T1",
+    "texto": "100 × 100 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.29483870606862816,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.10121317977188322,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.016857466686100747,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "necesita-proteccion",
+     "llega": 15,
+     "manda": "pandeo-y",
+     "aprovechamiento": 1.8655938366273874,
+     "residual": {
+      "b": 38,
+      "h": 38
+     }
+    }
+   },
+   {
+    "id": "H1",
+    "texto": "120 × 120 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.12379872893624538,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.12301794553857935,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.3448185805290969,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.32021510493266464,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.269532895334592,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.021588090703897698,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 30,
+     "manda": "pandeo-y",
+     "aprovechamiento": 0.9723532269313043,
+     "residual": {
+      "b": 58,
+      "h": 58
+     }
+    }
+   }
+  ],
+  "viguetas": [
+   {
+    "id": "F1",
+    "texto": "100 × 200 · C24",
+    "cumple": false,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.9826560772522311,
+      "estado": "warn"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.9826171877356582,
+      "estado": "warn"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.9826543605754107,
+      "estado": "warn"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.6879659973035119,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.34212677238805983,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 2.3161750080474324,
+      "estado": "fail"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.938265338908104,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 1.4154402826956525,
+      "estado": "fail"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "necesita-proteccion",
+     "llega": 15,
+     "manda": "vuelco",
+     "aprovechamiento": 5.1645776744988465,
+     "residual": {
+      "b": 38,
+      "h": 169
+     }
+    }
+   }
+  ]
+ },
+ "r-distintas": {
+  "tramos": [
+   {
+    "id": "S1/P1",
+    "texto": "160 × 160 · GL24h",
+    "cumple": false,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 1.0834360195002772,
+      "estado": "fail"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.8655479438998996,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 1.1623242433558365,
+      "estado": "fail"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.09726770121449109,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.02420836009738803,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.13649754460213787,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.03321849824282201,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.1697160428449599,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 90,
+     "origen": "zona",
+     "estado": "necesita-proteccion",
+     "llega": 30,
+     "manda": "vuelco",
+     "aprovechamiento": 219.02464515378165,
+     "residual": {
+      "b": 20,
+      "h": 20
+     }
+    }
+   },
+   {
+    "id": "S1/CUB",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.2481919816753522,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.27348806017730426,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.2703317419603757,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.05175967188305093,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.027336885722648415,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.022668184180799442,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.020862801765776463,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.048044292329270655,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 45,
+     "manda": "pandeo-y",
+     "aprovechamiento": 0.19958648831358292,
+     "residual": {
+      "b": 104,
+      "h": 104
+     }
+    }
+   },
+   {
+    "id": "S2/P1",
+    "texto": "160 × 160 · GL24h",
+    "cumple": false,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 1.129856531666353,
+      "estado": "fail"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.9231874173539873,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 1.201974197979804,
+      "estado": "fail"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.10942242304528069,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.031897991371874275,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.13809625123272565,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.03506236078115196,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.1731586120138776,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 90,
+     "origen": "zona",
+     "estado": "necesita-proteccion",
+     "llega": 30,
+     "manda": "vuelco",
+     "aprovechamiento": 488.4787639971485,
+     "residual": {
+      "b": 20,
+      "h": 20
+     }
+    }
+   },
+   {
+    "id": "S2/CUB",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.16789325232298774,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.15049364836787504,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.19054510976376923,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.03708777827164418,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.012507882579692577,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.027094273605509273,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.020831284917631105,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.04792555852314038,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 60,
+     "manda": "pandeo-z",
+     "aprovechamiento": 0.12784901638680207,
+     "residual": {
+      "b": 104,
+      "h": 104
+     }
+    }
+   },
+   {
+    "id": "S3/P1",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.7917371371980882,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.7692485331849499,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.9847458291496365,
+      "estado": "warn"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.27551472836069085,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.011917185032018019,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.07591453848774943,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.07705542203323752,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.15296996052098694,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 90,
+     "origen": "zona",
+     "estado": "necesita-proteccion",
+     "llega": 30,
+     "manda": "pandeo-z",
+     "aprovechamiento": 295.1420167212651,
+     "residual": {
+      "b": 20,
+      "h": 20
+     }
+    }
+   },
+   {
+    "id": "S3/CUB",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.43363220286692217,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.4916087497041634,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.47522568015035993,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.13810628063575328,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.07368247234063914,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.03327089262650693,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.06376750777801608,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.13671594396840453,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 45,
+     "manda": "pandeo-y",
+     "aprovechamiento": 0.3395980252541196,
+     "residual": {
+      "b": 104,
+      "h": 104
+     }
+    }
+   },
+   {
+    "id": "S4/P1",
+    "texto": "160 × 160 · GL24h",
+    "cumple": false,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.9703697441769111,
+      "estado": "warn"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 1.0341061910039864,
+      "estado": "fail"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 1.172677369208687,
+      "estado": "fail"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.3571738253806229,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.11176542894027974,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.07494273324639497,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.07698917772497957,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.1648368435855918,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 60,
+     "origen": "planta",
+     "estado": "necesita-proteccion",
+     "llega": 30,
+     "manda": "pandeo-z",
+     "aprovechamiento": 5.43628436360931,
+     "residual": {
+      "b": 62,
+      "h": 62
+     }
+    }
+   },
+   {
+    "id": "S4/CUB",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.5330931188313948,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.5917563742892369,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.5491086407298598,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.19904669654835458,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.10025528765761474,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.03650578788481438,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.06374266716416717,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.16369464928928779,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 45,
+     "manda": "pandeo-y",
+     "aprovechamiento": 0.40705585161032043,
+     "residual": {
+      "b": 104,
+      "h": 104
+     }
+    }
+   },
+   {
+    "id": "S5/P1",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.605746274639654,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.563554511140145,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.6792459883757147,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.0989518173901116,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.034028462029455676,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.12864998323589835,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.02169495599602062,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.15034493923191897,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 60,
+     "origen": "planta",
+     "estado": "necesita-proteccion",
+     "llega": 30,
+     "manda": "pandeo-z",
+     "aprovechamiento": 2.744588864368028,
+     "residual": {
+      "b": 62,
+      "h": 62
+     }
+    }
+   },
+   {
+    "id": "S5/CUB",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.6734400232147264,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.5476445541226925,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.6964309859933279,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.04285908709752656,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.021434330194251058,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.09544911884916991,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.021506918005958497,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.11695603685512841,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 45,
+     "manda": "pandeo-z",
+     "aprovechamiento": 0.4470820690713283,
+     "residual": {
+      "b": 104,
+      "h": 104
+     }
+    }
+   },
+   {
+    "id": "S6/P1",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.5429736867734232,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.5079441680895838,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.6548011236094884,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.14057097786729256,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.040523826080843886,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.12996297005155158,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.04850689238227293,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.1784698624338245,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 120,
+     "origen": "pieza",
+     "estado": "protegida",
+     "llega": 120,
+     "manda": null,
+     "aprovechamiento": null,
+     "residual": null
+    }
+   },
+   {
+    "id": "S6/CUB",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.6595126082430619,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.5201539196644469,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.684426936896847,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.039331886478555254,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.013977098547334652,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.0996901401101807,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.021475150242521678,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.12116529035270238,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 120,
+     "origen": "pieza",
+     "estado": "protegida",
+     "llega": 120,
+     "manda": null,
+     "aprovechamiento": null,
+     "residual": null
+    }
+   }
+  ],
+  "vanos": [
+   {
+    "id": "P1-X0/0",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.5915960876146502,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.5890389087082978,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.5892883722778746,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.41318603236155027,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.5885930205388182,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.6931314285777533,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.021463808329255093,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.04217520589951772,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.6944465134666222,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.4367319872651529,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.18023222307098688,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.26606025328083066,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 90,
+     "origen": "zona",
+     "estado": "necesita-proteccion",
+     "llega": 45,
+     "manda": "vuelco",
+     "aprovechamiento": 31500.999169562238,
+     "residual": {
+      "b": 9.2,
+      "h": 254.6
+     }
+    }
+   },
+   {
+    "id": "P1-X0/1",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.5737992662921974,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.6006622511654209,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.6019865795927777,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.47267831854875964,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.5733075142626856,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.7485060001492394,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.026611560564015594,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.43748471044401577,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.18014507192765358,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.2668189086511885,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 60,
+     "origen": "planta",
+     "estado": "protegida",
+     "llega": 60,
+     "manda": "vuelco",
+     "aprovechamiento": 0.9812959493349964,
+     "residual": {
+      "b": 51.2,
+      "h": 275.6
+     }
+    }
+   },
+   {
+    "id": "P1-X1/0",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.645475760709403,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.6249450723832817,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.6249722323248474,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.47373305290679024,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.584322775279902,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.693396492373228,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.017407226857242917,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.041320399056774086,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.6937580852040828,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.42869052416807923,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.17176095403901856,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.2678427100316783,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 90,
+     "origen": "zona",
+     "estado": "necesita-proteccion",
+     "llega": 60,
+     "manda": "vuelco",
+     "aprovechamiento": 2333.8545936192163,
+     "residual": {
+      "b": 14.2,
+      "h": 257.1
+     }
+    }
+   },
+   {
+    "id": "P1-X1/1",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.5724749342065676,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.585597210288698,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.5858028157948202,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.4117307796350806,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.5721293626669113,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.7504026350997891,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.03306479933673144,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.45548443014425144,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.19727908897445706,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.2651120398212111,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 60,
+     "origen": "planta",
+     "estado": "protegida",
+     "llega": 60,
+     "manda": "vuelco",
+     "aprovechamiento": 0.7827328738410222,
+     "residual": {
+      "b": 56.2,
+      "h": 278.1
+     }
+    }
+   },
+   {
+    "id": "P1-Y0/0",
+    "texto": "120 × 240 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.3037852593269107,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.2700348517686567,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.2762704999010787,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.21020383141152665,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.13054367473201958,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.5721380630575856,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.21970338761825678,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.3910073685668625,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 90,
+     "origen": "zona",
+     "estado": "necesita-proteccion",
+     "llega": 45,
+     "manda": "sin-seccion",
+     "aprovechamiento": null,
+     "residual": {
+      "b": 0,
+      "h": 170.9
+     }
+    }
+   },
+   {
+    "id": "P1-Y1/0",
+    "texto": "120 × 240 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.03807260222526928,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.025327006641125315,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.03162128270377169,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.0391077786740551,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.016318027752145522,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.029784557622803284,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 2.352091489896239e-17,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.05956911524560654,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 90,
+     "origen": "zona",
+     "estado": "necesita-proteccion",
+     "llega": 60,
+     "manda": "sin-seccion",
+     "aprovechamiento": null,
+     "residual": {
+      "b": 0,
+      "h": 170.9
+     }
+    }
+   },
+   {
+    "id": "P1-Y2/0",
+    "texto": "120 × 240 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.12161467392464877,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.1202453330194748,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.1411585224667027,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.22934415494949392,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.05167357212007933,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.21056905943439766,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.07323446253941904,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.17004853301935866,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 60,
+     "origen": "planta",
+     "estado": "necesita-proteccion",
+     "llega": 45,
+     "manda": "vuelco",
+     "aprovechamiento": 2.488920462722085,
+     "residual": {
+      "b": 29.8,
+      "h": 194.9
+     }
+    }
+   },
+   {
+    "id": "CUB-X0/0",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.33751761834982774,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.25894967834799726,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.2612536505289622,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.20825404750248844,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.20575164215810177,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.27092106010560935,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.02551904906539326,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.019488923589141515,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.280219319128485,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.19563278424008648,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.09546414481435363,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.07159557331318678,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 60,
+     "manda": "flexotraccion",
+     "aprovechamiento": 0.09341172053303523,
+     "residual": {
+      "b": 120.4,
+      "h": 300.4
+     }
+    }
+   },
+   {
+    "id": "CUB-X0/1",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.37778502308376666,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.23810119607480065,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.23835206347828392,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.18447956512649194,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.23595125289317734,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.2717936078941852,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.026306921860311118,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.19539887266472042,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.09494379892360062,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.07197818004661219,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 60,
+     "manda": "flexotraccion",
+     "aprovechamiento": 0.10263833223196064,
+     "residual": {
+      "b": 120.4,
+      "h": 300.4
+     }
+    }
+   },
+   {
+    "id": "CUB-X1/0",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.3766180376474333,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.37928322914554413,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.3794089062701719,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.3648565294753391,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.1795540612202664,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.2734480354087084,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.02548049815534604,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.01997710498663054,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.2884027507833477,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.18756476655755389,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.08821934341334083,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.07185506012017251,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 60,
+     "manda": "pandeo-z",
+     "aprovechamiento": 0.10232143163932073,
+     "residual": {
+      "b": 120.4,
+      "h": 300.4
+     }
+    }
+   },
+   {
+    "id": "CUB-X1/1",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.1468163131598205,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.3335917060494461,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.32974678268684965,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.3348566160248998,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.12300783815992743,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.26834858163256853,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.02626806403464901,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.1993363493371894,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.09848057240812365,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.07189300564919618,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 60,
+     "manda": "pandeo-z",
+     "aprovechamiento": 0.09325092347717123,
+     "residual": {
+      "b": 120.4,
+      "h": 300.4
+     }
+    }
+   },
+   {
+    "id": "CUB-Y0/0",
+    "texto": "120 × 240 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.19873151384145207,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.19722773428672596,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.19886309833085394,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.14360767037120944,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.19722690896787848,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.0847557192684287,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.4064189363969578,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.18308615634854733,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.18511390817032475,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 45,
+     "manda": "pandeo-y",
+     "aprovechamiento": 0.05926216844715381,
+     "residual": {
+      "b": 99.6,
+      "h": 219.6
+     }
+    }
+   },
+   {
+    "id": "CUB-Y1/0",
+    "texto": "120 × 240 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.19880260381174364,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.19722767262075522,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.1988007855716621,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.1433963481547839,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.19722690896787848,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.0847557192684287,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.4064189363969578,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.18308615634854733,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.18511390817032478,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 45,
+     "manda": "pandeo-y",
+     "aprovechamiento": 0.05923499815982639,
+     "residual": {
+      "b": 99.6,
+      "h": 219.6
+     }
+    }
+   },
+   {
+    "id": "CUB-Y2/0",
+    "texto": "120 × 240 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.197233793847057,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.20195266007856616,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.15408534853500336,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.054924965878512255,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.0847557192684287,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.4064189363969578,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.18308615634854733,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.18511390817032475,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 45,
+     "manda": "pandeo-y",
+     "aprovechamiento": 0.059141885363457776,
+     "residual": {
+      "b": 99.6,
+      "h": 219.6
+     }
+    }
+   }
+  ],
+  "barras": [
+   {
+    "id": "D1",
+    "texto": "120 × 120 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.10167855105838094,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.060025883802936275,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.2591745584339418,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.24717286302104802,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.22235854216850032,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.013485973348880602,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 90,
+     "origen": "zona",
+     "estado": "necesita-proteccion",
+     "llega": 30,
+     "manda": "sin-seccion",
+     "aprovechamiento": null,
+     "residual": {
+      "b": 0,
+      "h": 0
+     }
+    }
+   },
+   {
+    "id": "T1",
+    "texto": "100 × 100 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.29483870606862816,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.10121317977188322,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.016857466686100747,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "H1",
+    "texto": "120 × 120 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.12379872893624538,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.12301794553857935,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.3448185805290969,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.32021510493266464,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.269532895334592,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.021588090703897698,
+      "estado": "ok"
+     }
+    ],
+    "incendio": {
+     "exigida": 30,
+     "origen": "obra",
+     "estado": "cumple",
+     "llega": 30,
+     "manda": "pandeo-y",
+     "aprovechamiento": 0.9723532269313043,
+     "residual": {
+      "b": 58,
+      "h": 58
+     }
+    }
+   }
+  ],
+  "viguetas": [
+   {
+    "id": "F1",
+    "texto": "100 × 200 · C24",
+    "cumple": false,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.9826560772522311,
+      "estado": "warn"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.9826171877356582,
+      "estado": "warn"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.9826543605754107,
+      "estado": "warn"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.6879659973035119,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.34212677238805983,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 2.3161750080474324,
+      "estado": "fail"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.938265338908104,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 1.4154402826956525,
+      "estado": "fail"
+     }
+    ],
+    "incendio": {
+     "exigida": 90,
+     "origen": "zona",
+     "estado": "necesita-proteccion",
+     "llega": 15,
+     "manda": "sin-seccion",
+     "aprovechamiento": null,
+     "residual": {
+      "b": 0,
+      "h": 121
+     }
+    }
+   }
+  ]
+ },
+ "servicio-2": {
+  "tramos": [
+   {
+    "id": "S1/P1",
+    "texto": "160 × 160 · GL24h",
+    "cumple": false,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 1.0834360195002772,
+      "estado": "fail"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.8655479438998996,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 1.1623242433558365,
+      "estado": "fail"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.09726770121449109,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.02420836009738803,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.13649754460213787,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.03321849824282201,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.1697160428449599,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S1/CUB",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.2481919816753522,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.27348806017730426,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.2703317419603757,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.05175967188305093,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.027336885722648415,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.022668184180799442,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.020862801765776463,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.048044292329270655,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S2/P1",
+    "texto": "160 × 160 · GL24h",
+    "cumple": false,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 1.129856531666353,
+      "estado": "fail"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.9231874173539873,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 1.201974197979804,
+      "estado": "fail"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.10942242304528069,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.031897991371874275,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.13809625123272565,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.03506236078115196,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.1731586120138776,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S2/CUB",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.16789325232298774,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.15049364836787504,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.19054510976376923,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.03708777827164418,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.012507882579692577,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.027094273605509273,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.020831284917631105,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.04792555852314038,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S3/P1",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.7917371371980882,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.7692485331849499,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.9847458291496365,
+      "estado": "warn"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.27551472836069085,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.011917185032018019,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.07591453848774943,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.07705542203323752,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.15296996052098694,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S3/CUB",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.43363220286692217,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.4916087497041634,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.47522568015035993,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.13810628063575328,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.07368247234063914,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.03327089262650693,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.06376750777801608,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.13671594396840453,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S4/P1",
+    "texto": "160 × 160 · GL24h",
+    "cumple": false,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 1.258425137281793,
+      "estado": "fail"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 1.6065979466373452,
+      "estado": "fail"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 1.5077280461254547,
+      "estado": "fail"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.5053579989922952,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.14369840863750255,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.09635494274536498,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.09898608564640232,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.21193308461004662,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S4/CUB",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.686271798460439,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.8258349077465398,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.7059968237955341,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.3066214389486695,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.1288996555597904,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.04693601299476135,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.08195485778250064,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.21046454908622717,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S5/P1",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.605746274639654,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.563554511140145,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.6792459883757147,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.0989518173901116,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.034028462029455676,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.12864998323589835,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.02169495599602062,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.15034493923191897,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S5/CUB",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.6734400232147264,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.5476445541226925,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.6964309859933279,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.04285908709752656,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.021434330194251058,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.09544911884916991,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.021506918005958497,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.11695603685512841,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S6/P1",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.5429736867734232,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.5079441680895838,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.6548011236094884,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.14057097786729256,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.040523826080843886,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.12996297005155158,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.04850689238227293,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.1784698624338245,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "S6/CUB",
+    "texto": "160 × 160 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.6595126082430619,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.5201539196644469,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.684426936896847,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.039331886478555254,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.013977098547334652,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.0996901401101807,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.021475150242521678,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.12116529035270238,
+      "estado": "ok"
+     }
+    ]
+   }
+  ],
+  "vanos": [
+   {
+    "id": "P1-X0/0",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.5915960876146502,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.5890389087082978,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.5892883722778746,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.41318603236155027,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.5885930205388182,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.6931314285777533,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.021463808329255093,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.04217520589951772,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.6944465134666222,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.48107536281195795,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.18023222307098688,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.2993177849409344,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-X0/1",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.5737992662921974,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.6006622511654209,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.6019865795927777,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.47267831854875964,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.5733075142626856,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.7485060001492394,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.026611560564015594,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.48195452855254717,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.18014507192765358,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.30017127223258705,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-X1/0",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.645475760709403,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.6249450723832817,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.6249722323248474,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.47373305290679024,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.584322775279902,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.693396492373228,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.017407226857242917,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.041320399056774086,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.6937580852040828,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.4733309758400256,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.17176095403901856,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.3013230487856381,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-X1/1",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.5724749342065676,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.585597210288698,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.5858028157948202,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.4117307796350806,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.5721293626669113,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.7504026350997891,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.03306479933673144,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.4996697701144533,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.19727908897445706,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.2982510447988625,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-Y0/0",
+    "texto": "120 × 240 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.3037852593269107,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.2700348517686567,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.2762704999010787,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.21020383141152665,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.13054367473201958,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.6373059578187295,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.21970338761825678,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.43988328963772033,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-Y1/0",
+    "texto": "120 × 240 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.03807260222526928,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.025327006641125315,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.03162128270377169,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.0391077786740551,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.016318027752145522,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.039712743497071046,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 2.352091489896239e-17,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.06701525465130735,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "P1-Y2/0",
+    "texto": "120 × 240 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.12161467392464877,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.1202453330194748,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.1411585224667027,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.22934415494949392,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.05167357212007933,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.2389104816042908,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.07323446253941904,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.19130459964677848,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-X0/0",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.33751761834982774,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.25894967834799726,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.2612536505289622,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.2086784739548679,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.20575164215810177,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.27092106010560935,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.02551904906539326,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.019488923589141515,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.280219319128485,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.20756537979228432,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.09546414481435363,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.08054501997733512,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-X0/1",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.37778502308376666,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.23810119607480065,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.23835206347828392,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.18461057223174027,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.23595125289317734,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.2717936078941852,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.026306921860311118,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.20739523600582244,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.09494379892360062,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.08097545255243872,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-X1/0",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.3766180376474333,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.37928322914554413,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.3794089062701719,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.3648565294753391,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.1795540612202664,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.2734480354087084,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.02548049815534604,
+      "estado": "ok"
+     },
+     {
+      "id": "torsion",
+      "aprovechamiento": 0.01997710498663054,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-torsion",
+      "aprovechamiento": 0.2884027507833477,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.199540609910916,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.08821934341334083,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.08083694263519407,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-X1/1",
+    "texto": "140 × 320 · GL24h",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.1468163131598205,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.3335917060494461,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.32974678268684965,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.3348566160248998,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.12300783815992743,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.26834858163256853,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-y",
+      "aprovechamiento": 0.02626806403464901,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.21131851694538878,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.09848057240812365,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.08087963135534569,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-Y0/0",
+    "texto": "120 × 240 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.19873151384145207,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.19722773428672596,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.19886309833085394,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.14360767037120944,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.19722690896787848,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.0847557192684287,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.4372712544253453,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.18308615634854733,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.20825314669161535,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-Y1/0",
+    "texto": "120 × 240 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.19880260381174364,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.19722767262075522,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.1988007855716621,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.1433963481547839,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.19722690896787848,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.0847557192684287,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.4372712544253453,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.18308615634854733,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.20825314669161538,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "CUB-Y2/0",
+    "texto": "120 × 240 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.197233793847057,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.20195266007856616,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.15408534853500336,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.054924965878512255,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.0847557192684287,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 0.4372712544253453,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.18308615634854733,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 0.20825314669161535,
+      "estado": "ok"
+     }
+    ]
+   }
+  ],
+  "barras": [
+   {
+    "id": "D1",
+    "texto": "120 × 120 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.10167855105838094,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.060025883802936275,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.2591745584339418,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.14061705110679765,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.11450853356405083,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.013485973348880602,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "T1",
+    "texto": "100 × 100 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.29483870606862816,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.10121317977188322,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.016857466686100747,
+      "estado": "ok"
+     }
+    ]
+   },
+   {
+    "id": "H1",
+    "texto": "120 × 120 · C24",
+    "cumple": true,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.12379872893624538,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.12301794553857935,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.3448185805290969,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.32021510493266464,
+      "estado": "ok"
+     },
+     {
+      "id": "vuelco",
+      "aprovechamiento": 0.269532895334592,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.021588090703897698,
+      "estado": "ok"
+     }
+    ]
+   }
+  ],
+  "viguetas": [
+   {
+    "id": "F1",
+    "texto": "100 × 200 · C24",
+    "cumple": false,
+    "pendientes": [],
+    "filas": [
+     {
+      "id": "flexotraccion",
+      "aprovechamiento": 0.8933237065929373,
+      "estado": "ok"
+     },
+     {
+      "id": "flexocompresion",
+      "aprovechamiento": 0.8932883524674861,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-y",
+      "aprovechamiento": 0.893322145977646,
+      "estado": "ok"
+     },
+     {
+      "id": "pandeo-z",
+      "aprovechamiento": 0.6254236339122835,
+      "estado": "ok"
+     },
+     {
+      "id": "cortante-z",
+      "aprovechamiento": 0.3110243385345998,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-integridad",
+      "aprovechamiento": 2.5520817218300413,
+      "estado": "fail"
+     },
+     {
+      "id": "flecha-confort",
+      "aprovechamiento": 0.938265338908104,
+      "estado": "ok"
+     },
+     {
+      "id": "flecha-apariencia",
+      "aprovechamiento": 1.592370318032609,
+      "estado": "fail"
+     }
+    ]
+   }
+  ]
+ }
+}

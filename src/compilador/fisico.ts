@@ -50,6 +50,7 @@ import type { Psi, PsiNombrado } from "../combinaciones/psi.ts";
 import type { ModificadoresBarra } from "../elementos/barra.ts";
 import type { MultiplicadoresLamina } from "../elementos/lamina.ts";
 import type { Seis, Vec3 } from "../motor/modelo.ts";
+import type { ClaseMadera } from "../secciones/madera.ts";
 import type { PerfilCatalogo, SerieSeccionOtra } from "../secciones/seccion3D.ts";
 
 export type Vec2 = readonly [number, number];
@@ -95,6 +96,18 @@ export type Material =
       /** Módulo de elasticidad, MPa. Por defecto, 210 000. */
       E?: number;
       /** Peso específico, kN/m³. Por defecto, 78,5. */
+      peso?: number;
+    }
+  | {
+      id: string;
+      /**
+       * Madera (fase MD). El cálculo va con los módulos medios de su clase y su peso, con la densidad media; las
+       * comprobaciones, con sus resistencias (UNE-EN 338:2016 y UNE-EN 14080:2013).
+       */
+      tipo: "madera";
+      /** Clase resistente: conífera aserrada (C14 a C50), frondosa (D18 a D80) o laminada encolada homogénea (GL24h a GL32h). */
+      clase: ClaseMadera;
+      /** Peso específico, kN/m³. Por defecto, el de la densidad media de su clase. */
       peso?: number;
     }
   | {
@@ -1057,6 +1070,7 @@ export interface ModificadoresPieza {
   todos?: ModificadoresBarra;
   hormigon?: ModificadoresBarra;
   acero?: ModificadoresBarra;
+  madera?: ModificadoresBarra;
   general?: ModificadoresBarra;
 }
 
@@ -1083,7 +1097,7 @@ export interface ModificadoresPiezas {
  *   plantas) cae un 90 % y la de equilibrio (una marquesina de un pilar) no cambia: la comprobación ve la
  *   que queda. Lo demás se mueve ≤ 3 % en los modelos medidos.
  */
-export const MODIFICADORES_D4: ModificadoresPiezas = { pilares: { todos: { A: 2 }, hormigon: { J: 0.1 } }, vigas: { hormigon: { J: 0.1 } } };
+export const MODIFICADORES_D4: ModificadoresPiezas = { pilares: { todos: { A: 2 }, hormigon: { J: 0.1 }, madera: { A: 1 } }, vigas: { hormigon: { J: 0.1 } } };
 
 /**
  * D4 hasta TP (2026-12-21): los pilares con la J entera. Lo llevan escrito las referencias congeladas y

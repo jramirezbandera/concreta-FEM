@@ -27,7 +27,7 @@
  * - Panel inferior: las tablas del editor, los diagnósticos y las combinaciones.
  */
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Check, ChevronRight, ListOrdered, Magnet, MousePointer2, Trash2 } from "lucide-react";
+import { Check, ChevronRight, Flame, ListOrdered, Magnet, MousePointer2, Trash2 } from "lucide-react";
 import { DEF_TABLAS, TABLAS, contexto, objetosTabla, type NombreTabla } from "../../../src/editor/tablas.ts";
 import { objetosVisibles } from "../../../src/editor/edicion.ts";
 import { aplicar, type Operacion } from "../../../src/editor/operaciones.ts";
@@ -158,12 +158,14 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
     if (!a.ok) return a.errores.map((x) => x.mensaje).join(" ");
     ctrl.ponerModelo(a.proyecto.modelo);
     ctrl.armado = a.proyecto.armado;
+    ctrl.obra = a.proyecto.obra;
     // AC: un ábaco unido con otro cambia de id de selección
     if (h.elegir) setElegidos(h.elegir);
     return null;
   };
   ctrl.toleranciaAbacos = toleranciaAbacos(ed?.proyecto.opciones);
   ctrl.armado = ed?.proyecto.armado;
+  ctrl.obra = ed?.proyecto.obra;
   ctrl.alSalir = () => ctrl.ponerHerramienta("elegir");
   ctrl.repintar = repintarVistas;
   {
@@ -661,6 +663,8 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
           <Herramienta icono={IcBorrar} nombre="Borrar" activa={eligiendo === "borrar"} onClick={() => usar("borrar")} title={enTablas.length ? `Borrar ${enTablas.length > 1 ? `${enTablas.length} objetos` : enTablas[0]}` : eligiendo === "borrar" ? "Dejar de elegir (Esc)" : "Borrar: elija después lo que quiere borrar"} />
           <Herramienta icono={IcRenumerar} nombre="Renumerar" onClick={() => setDialogo("renumerar")} title="Ids cortos: P1, P2… por filas de arriba abajo y de izquierda a derecha" />
           <Herramienta icono={IcAlinear} nombre="Alinear" onClick={() => setDialogo("alinear")} title="Alinear: lleva a su recta los pilares y vértices que no coinciden por menos de 3 cm" />
+          <Separador />
+          <Herramienta icono={Flame} nombre="Zona de incendio" activa={foto.herramienta === "zonaIncendio"} onClick={() => elegirHerramienta("zonaIncendio")} title="Zona de incendio: el contorno de una parte de la planta con otra resistencia al fuego. Las de la obra y las plantas, en Obra. Esc vuelve a Elegir" />
           </GrupoPlegable>
           </GrupoBarra>
         </>
@@ -687,7 +691,9 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
   const vigasCimProyecto = ed?.proyecto.armado?.vigasCimentacion;
   const combinadasProyecto = ed?.proyecto.armado?.zapatasCombinadas;
   const corridasProyecto = ed?.proyecto.armado?.zapatasCorridas;
-  const conZapatas = (v: ReturnType<typeof plantaVista>) => (v.vista === "modelo" && (zapatasProyecto || vigasCimProyecto || combinadasProyecto || corridasProyecto) ? { ...v, ...(zapatasProyecto ? { zapatas: zapatasProyecto } : {}), ...(vigasCimProyecto ? { vigasCimentacion: vigasCimProyecto } : {}), ...(combinadasProyecto ? { zapatasCombinadas: combinadasProyecto } : {}), ...(corridasProyecto ? { zapatasCorridas: corridasProyecto } : {}) } : v);
+  // IN: y las zonas de incendio de la obra
+  const zonasIncendio = ed?.proyecto.obra?.incendio?.zonas;
+  const conZapatas = (v: ReturnType<typeof plantaVista>) => (v.vista === "modelo" && (zapatasProyecto || vigasCimProyecto || combinadasProyecto || corridasProyecto || zonasIncendio?.length) ? { ...v, ...(zonasIncendio?.length ? { zonasIncendio } : {}), ...(zapatasProyecto ? { zapatas: zapatasProyecto } : {}), ...(vigasCimProyecto ? { vigasCimentacion: vigasCimProyecto } : {}), ...(combinadasProyecto ? { zapatasCombinadas: combinadasProyecto } : {}), ...(corridasProyecto ? { zapatasCorridas: corridasProyecto } : {}) } : v);
   const vista = (
     <ZonaVistas
       fuentes={{

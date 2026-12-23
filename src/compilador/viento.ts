@@ -32,6 +32,7 @@
  */
 import { vientoEfectivo } from "./emplazamiento.ts";
 import { cotasPlantas } from "./cotas.ts";
+import { plantasDeMadera } from "./diafragma.ts";
 import { cotaPlano, planoDeLosa, type PlanoLosa } from "./inclinacion.ts";
 import type { AccionCaso, CargaFisica, CasoFisico, ModeloFisico, Seccion, Vec2, VientoEdificio } from "./fisico.ts";
 import { momentosRegion, puntoEnRegion, trozosSegmento, type Region } from "./poligonos.ts";
@@ -363,9 +364,10 @@ export function calcularViento(m: ModeloFisico): CalculoViento | null {
   if (!x.plantas.length && !y.plantas.length) err("viento/sin-fachada", "Ninguna planta sobre la rasante tiene losas, paños, vigas, pilares ni muros: el viento no tiene fachada.");
   // VS1: las plantas con viento, con el diafragma rígido
   const ultima = m.plantas.length - 1;
+  const deMadera = plantasDeMadera(m);
   const sinDiafragma = [...new Set([...x.plantas, ...y.plantas].map((p) => p.planta))].filter((id) => {
     const k = indice.get(id)!;
-    return (m.plantas[k]!.diafragma ?? (k === ultima ? "ninguno" : "rigido")) !== "rigido";
+    return (m.plantas[k]!.diafragma ?? (k === ultima || deMadera.has(id) ? "ninguno" : "rigido")) !== "rigido";
   });
   if (sinDiafragma.length)
     err("viento/planta-sin-diafragma", `Las plantas ${sinDiafragma.join(", ")} reciben viento y no tienen el diafragma rígido: el viento del programa todavía no se reparte por los bordes de un forjado sin diafragma.`, sinDiafragma);

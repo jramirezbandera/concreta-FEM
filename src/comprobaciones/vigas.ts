@@ -18,6 +18,11 @@ import { vuelcoVano } from "./demandas/vigasAcero.ts";
 import { esAcero, perfilAcero, type DatosAceroProyecto } from "./acero/perfil.ts";
 import { agotar, type Paso } from "./pasos.ts";
 import { avisosSismo } from "./sismoArmado.ts";
+import type { ContextoIncendio } from "./incendio/exigencia.ts";
+import { incendioVanoHormigon } from "./incendio/piezasHormigon.ts";
+import { incendioPendiente, proteccionDe, type ResultadoIncendio } from "./incendio/resultado.ts";
+import { comprobarVanoMadera, exigenciaActiva, incendioVanoMadera } from "./madera/comprobar.ts";
+import { esMadera, piezaMadera, type ContextoMadera } from "./madera/pieza.ts";
 import { porticosDe, type VanoPortico } from "./porticos.ts";
 
 /** El armado de las vigas del proyecto: por viga, el de cada vano en su orden (null, el que no lo tiene). */
@@ -44,8 +49,8 @@ export interface VanoComprobado {
   desde: number;
   hasta: number;
   apoyos: [string | null, string | null];
-  /** De dónde sale el armado: del proyecto, de las tablas, o no hay. «acero»: un perfil, que no lleva armado (fase AE). */
-  origen: "proyecto" | "propuesto" | "sin-armado" | "acero";
+  /** De dónde sale el armado: del proyecto, de las tablas, o no hay. «acero»: un perfil, que no lleva armado (fase AE). «madera»: tampoco (fase MD). */
+  origen: "proyecto" | "propuesto" | "sin-armado" | "acero" | "madera";
   armado?: ArmadoVanoViga;
   /** «inf 3Ø16 · sup 2Ø12 (inicio 4Ø16) · cØ8/200»; en un perfil de acero, «IPE 300 · S275». */
   texto?: string;
@@ -61,6 +66,8 @@ export interface VanoComprobado {
   probados?: number;
   /** Con una propuesta: lo que ha puesto el usuario y se queda corto. */
   aviso?: string;
+  /** IN: su resistencia al fuego, si se le pide alguna. Aparte de `cumple`. */
+  incendio?: ResultadoIncendio;
 }
 
 export interface VigaComprobada {
@@ -74,7 +81,7 @@ export interface VigaComprobada {
 
 export interface ComprobacionVigas {
   vigas: VigaComprobada[];
-  resumen: { vigas: number; vanos: number; cumplen: number; noCumplen: number; sinArmado: number; llamadas: number; acero?: number };
+  resumen: { vigas: number; vanos: number; cumplen: number; noCumplen: number; sinArmado: number; llamadas: number; acero?: number; madera?: number };
 }
 
 export interface OpcionesVigas {
@@ -88,6 +95,10 @@ export interface OpcionesVigas {
   filas?: boolean;
   /** Fase AE: los datos de pandeo y de vuelco de las piezas de acero (`armado.acero`), por el id de la viga. */
   acero?: DatosAceroProyecto;
+  /** Fase MD: los datos de la madera (`obra.madera` y `armado.madera`). */
+  madera?: ContextoMadera;
+  /** Fase IN: la resistencia al fuego (`obra.incendio` y `armado.incendio`). Sin ninguna escrita, no se comprueba. */
+  incendio?: ContextoIncendio;
 }
 
 const finito = (x: number) => (Number.isFinite(x) ? x : null);
@@ -105,7 +116,7 @@ const fila = (f: FilaViga): FilaResumenViga => ({
 });
 
 /** Las filas de agotamiento (dependen de la demanda); las demás son reglas de armado: cumplen o no. */
-export const AGOTAMIENTO = /(bending|shear|shear-max|cracking|flexotraccion|torsion-biela|torsion-cercos|torsion-longitudinal|suspension|interaction|torsion|traccion|NRd|MzRd|Nby|Nbz|int1|int2|cortante-y)$|^flecha-|^vuelco-/;
+export const AGOTAMIENTO = /(bending|shear|shear-max|cracking|flexotraccion|torsion-biela|torsion-cercos|torsion-longitudinal|suspension|interaction|torsion|traccion|NRd|MzRd|Nby|Nbz|int1|int2|cortante-y)$|^flecha-|^vuelco|^(flexion|flexocompresion|pandeo-[yz]|cortante-z|cortante-torsion)$/;
 
 /** La fila que manda: la que falla, si falla alguna; si no, la de agotamiento de mayor aprovechamiento. */
 function manda(c: ComprobacionVano): FilaViga | undefined {
@@ -164,6 +175,23 @@ export function* pasosVigas(q: Consultas, armado: ArmadoVigas | undefined, datos
         return {
           ...base,
           origen: "acero" as const,
+          ...("motivo" in p ? {} : { texto: p.texto }),
+          cumple: c.cumple,
+          aprovechamiento: m ? finito(m.aprovechamiento) : null,
+          ...(m ? { manda: fila(m) } : {}),
+          pendientes: c.pendientes,
+          ...(op.filas ? { filas: c.filas.map(fila) } : {}),
+        };
+      }
+      // Una viga de madera, tampoco (MD)
+      if (esMadera(d.valor.material)) {
+        const c = comprobarVanoMadera(q, d.valor, v, op.madera, { flechaActiva: datos?.flechaActiva ?? DATOS_ARMADO.flechaActiva });
+        resumen.llamadas += c.llamadas;
+        const p = piezaMadera(d.valor.seccion, d.valor.material);
+        const m = manda(c);
+        return {
+          ...base,
+          origen: "madera" as const,
           ...("motivo" in p ? {} : { texto: p.texto }),
           cumple: c.cumple,
           aprovechamiento: m ? finito(m.aprovechamiento) : null,
@@ -252,10 +280,21 @@ export function* pasosVigas(q: Consultas, armado: ArmadoVigas | undefined, datos
     });
     for (const v of vanos) {
       resumen.vanos++;
+    // IN: la resistencia al fuego de cada vano, si se le pide alguna
+    for (const v of vanos) {
+      const e = exigenciaActiva(q, op.incendio, g.id, { desde: v.desde, hasta: v.hasta });
+      if (!e) continue;
+      const d = demandasViga(q, g.id);
+      const dv = d.valido ? d.valor.vanos.find((x) => x.indice === v.vano) : undefined;
+      if (!d.valido || !dv) continue;
+      const r = esMadera(d.valor.material) ? incendioVanoMadera(q, d.valor, dv, op.madera, op.incendio!, e) : d.valor.material.tipo === "hormigon" ? incendioVanoHormigon(q, d.valor, dv, v.armado, hechos.get(`${g.id}/${v.vano}`)?.c ?? null, datos, op.incendio!, e) : incendioPendiente(e, proteccionDe(op.incendio, g.id, "vigas"), d.valor.material);
+      if (r) v.incendio = r;
+    }
       if (v.origen === "sin-armado") resumen.sinArmado++;
       if (v.origen === "acero") resumen.acero = (resumen.acero ?? 0) + 1;
       if (v.cumple) resumen.cumplen++;
       else resumen.noCumplen++;
+      if (v.origen === "madera") resumen.madera = (resumen.madera ?? 0) + 1;
     }
     resumen.vigas++;
     vigas.push({ viga: g.id, seccion: g.seccion, cumple: vanos.every((v) => v.cumple), combinaciones: g.combinaciones, vanos });
@@ -265,13 +304,14 @@ export function* pasosVigas(q: Consultas, armado: ArmadoVigas | undefined, datos
     ...(datos?.exposicion === undefined ? [`la clase de exposición ${DATOS_ARMADO.exposicion} (fisura admisible de 0,3 mm)`] : []),
     ...(datos?.flechaActiva === undefined ? [`la flecha activa de L/${DATOS_ARMADO.flechaActiva}`] : []),
   ];
-  if (resumen.vanos > (resumen.acero ?? 0) && porDefecto.length)
+  const deHormigon = resumen.vanos - (resumen.acero ?? 0) - (resumen.madera ?? 0);
+  if (deHormigon > 0 && porDefecto.length)
     diagnosticos.push({
       codigo: "comprobacion/vigas-por-defecto",
       severidad: "aviso",
       mensaje: `Las vigas se comprueban con ${porDefecto.join(" y ")}, por defecto: confírmalo o escríbelo en obra.armado (exposicion: XC1 en interiores secos, con 0,4 mm; flechaActiva: 500 con tabiques frágiles, 300 sin tabiquería).`,
     });
-  if (resumen.vanos > (resumen.acero ?? 0)) diagnosticos.push(...avisosSismo(q));
+  if (deHormigon > 0) diagnosticos.push(...avisosSismo(q));
   if (resumen.sinArmado && !op.proponer)
     diagnosticos.push({ codigo: "comprobacion/sin-armado", severidad: "aviso", mensaje: `${resumen.sinArmado} de ${resumen.vanos} vanos de viga no tienen armado en el proyecto (armado.vigas) y no se dan por comprobados; «fem armar» propone uno.` });
   return { valido: true, valor: { vigas, resumen }, diagnosticos };

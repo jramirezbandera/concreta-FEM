@@ -20,7 +20,11 @@ await iniciarNucleo(readFileSync(join(AQUI, "..", "..", "..", "src", "nucleo", "
 const out: string[] = [];
 const log = (l = "") => void (out.push(l), console.log(l));
 
-/** DB SE-M, tablas E.1 (C24) y E.3 (GL24h), en MPa, γM (2.3), βc (6.3.2) y factor de altura kh (2.2.1.2) */
+/**
+ * Los valores que usa CYPE, en MPa: GL24h, los del DB SE-M (tabla E.3); C24, los de la EN 338:2009 (ft 14 y
+ * fc 21; la tabla E.1 del DB da fc 22).
+ * γM (2.3), βc (6.3.2) y factor de altura kh (2.2.1.2)
+ */
 const MAT = {
   GL24h: { fm: 24, ft: 16.5, fc: 24, fv: 2.7, E05: 9400, gM: 1.25, bc: 0.1, kh: (h: number) => (h < 600 ? Math.min((600 / h) ** 0.1, 1.1) : 1) },
   C24: { fm: 24, ft: 14, fc: 21, fv: 4, E05: 7400, gM: 1.3, bc: 0.2, kh: (h: number) => (h < 150 ? Math.min((150 / h) ** 0.2, 1.3) : 1) },

@@ -12,6 +12,9 @@ import { textoArmadoMuro, type ArmadoMuro, type CaraMuro, type DireccionMuro } f
 import { proponerMuro } from "./armar/muros.ts";
 import { armadoMuroObra, comprobarMuro, type ComprobacionMuro, type FilaMuro } from "./comprobar/muros.ts";
 import { carasTierras, demandasMuro } from "./demandas/muros.ts";
+import type { ContextoIncendio } from "./incendio/exigencia.ts";
+import { exigenciaMuro, incendioMuroHormigon } from "./incendio/piezasHormigon.ts";
+import type { ResultadoIncendio } from "./incendio/resultado.ts";
 import { agotar, type Paso } from "./pasos.ts";
 import { avisosSismo } from "./sismoArmado.ts";
 
@@ -58,6 +61,8 @@ export interface MuroComprobado {
   pantalla?: { comprobada: boolean; automatica: boolean; motivo: string };
   /** R4 (F26): por qué lo propuesto no puede cumplir (la base no cabe en el espesor). */
   motivo?: string;
+  /** IN: su resistencia al fuego, si se le pide alguna. Aparte de `cumple`. */
+  incendio?: ResultadoIncendio;
 }
 
 export interface ComprobacionMuros {
@@ -70,6 +75,8 @@ export interface OpcionesMuros {
   proponer?: boolean;
   soloSinArmado?: boolean;
   filas?: boolean;
+  /** Fase IN: la resistencia al fuego (`obra.incendio` y `armado.incendio`). Sin ninguna escrita, no se comprueba. */
+  incendio?: ContextoIncendio;
 }
 
 const finito = (x: number) => (Number.isFinite(x) ? x : null);
@@ -131,6 +138,8 @@ export function* pasosMuros(q: Consultas, armado: ArmadoMuros | undefined, datos
     const pantalla = pa ? { comprobada: escrito?.pantalla ?? pa.automatica, automatica: pa.automatica, motivo: pa.motivo } : undefined;
     if (pantalla && !pantalla.comprobada) sinReglas.push({ id, porque: pantalla.automatica ? "no, por decisión del ingeniero" : pantalla.motivo.replace(/\.$/, "").replace(/^./, (x) => x.toLowerCase()) });
     const base = { ...(pantalla ? { pantalla } : {}), muro: id, desde: muro.desde, hasta: muro.hasta, espesor: muro.espesor, combinaciones: d.valor.combinaciones, estaciones: d.valor.franjas.reduce((n, f) => n + f.estaciones.length, 0) };
+    const exigida = exigenciaMuro(q.fisico, op.incendio, id);
+    const fuego = (a: ArmadoMuro | undefined) => (exigida ? { incendio: incendioMuroHormigon(q, id, a, datos, op.incendio!, exigida) } : {});
     let c: ComprobacionMuro;
     let a: ArmadoMuro | undefined;
     let extra: Partial<MuroComprobado> = {};
@@ -143,7 +152,7 @@ export function* pasosMuros(q: Consultas, armado: ArmadoMuros | undefined, datos
       c = comprobarMuro(d.valor, armadoMuroObra(escrito, datos));
       a = escrito;
     } else {
-      muros.push({ ...base, origen: "sin-armado", cumple: false, aprovechamiento: null, fallan: 0, pendientes: [{ motivo: `El muro ${id} no tiene armado: escríbalo en armado.muros o propóngalo con fem armar.` }] });
+      muros.push({ ...base, origen: "sin-armado", cumple: false, aprovechamiento: null, fallan: 0, pendientes: [{ motivo: `El muro ${id} no tiene armado: escríbalo en armado.muros o propóngalo con fem armar.` }], ...fuego(undefined) });
       resumen.muros++;
       resumen.sinArmado++;
       continue;
@@ -166,6 +175,7 @@ export function* pasosMuros(q: Consultas, armado: ArmadoMuros | undefined, datos
       pendientes: c.pendientes,
       ...(op.filas ? { filas: c.filas.map(resumenFila) } : {}),
       ...extra,
+      ...fuego(a),
     });
   }
   if (muros.length) diagnosticos.push(...avisosSismo(q));

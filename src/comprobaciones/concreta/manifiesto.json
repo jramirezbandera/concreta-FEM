@@ -59,10 +59,28 @@
       "sha256Origen": "6b76565b7657e24076526ced64fed1c261a2c9de4ea02c477c451d57888f5dbe"
     },
     {
+      "origen": "src/data/timberGrades.ts",
+      "destino": "src/comprobaciones/concreta/data/timberGrades.ts",
+      "sha256": "5dc1594b8b459d8b9b81dc6cd46eb92fb7a1b24ad00ac8e3b1d366a822f93850",
+      "sha256Origen": "5dc1594b8b459d8b9b81dc6cd46eb92fb7a1b24ad00ac8e3b1d366a822f93850"
+    },
+    {
+      "origen": "src/lib/acciones/interp.ts",
+      "destino": "src/comprobaciones/concreta/lib/acciones/interp.ts",
+      "sha256": "f57f79bc0e6ba406fee3f1e9a5f2dc17ee795453eac0d92900e1ad359e855ce2",
+      "sha256Origen": "f57f79bc0e6ba406fee3f1e9a5f2dc17ee795453eac0d92900e1ad359e855ce2"
+    },
+    {
       "origen": "src/lib/calculations/beamCases.ts",
       "destino": "src/comprobaciones/concreta/lib/calculations/beamCases.ts",
       "sha256": "6ea35b40e99a500174a54c0679e6a93f7b73eda184ee4e539931ee2607d0f8ab",
       "sha256Origen": "5a1e904948c1901bb3d7b4205030790a20d909ba12be58bcb79674d902d3127b"
+    },
+    {
+      "origen": "src/lib/calculations/beamResponse.ts",
+      "destino": "src/comprobaciones/concreta/lib/calculations/beamResponse.ts",
+      "sha256": "33d239b2934679baed2c7b68d00020bc5783153b17158e9a5a08cbe217974dff",
+      "sha256Origen": "1cfbfbe45b1fbc6e8b3e7ff6c4d91bae3d34775bf6c7744a2c0bea3f853336a6"
     },
     {
       "origen": "src/lib/calculations/buckling.ts",
@@ -173,10 +191,34 @@
       "sha256Origen": "d5b75a3a4203cdd5929620ccd4c3c995f8a1d297c4886303d2f095c7577ea77b"
     },
     {
+      "origen": "src/lib/calculations/timberBeams.ts",
+      "destino": "src/comprobaciones/concreta/lib/calculations/timberBeams.ts",
+      "sha256": "f45423580fe5e1c0c75e34c14cb775b458024c331ac281e9c3c6a797a7210b07",
+      "sha256Origen": "f86e16c6ecf351cac23ffec249e84d0d2df84ffe5277a1b5e1b477e52c675fd1"
+    },
+    {
+      "origen": "src/lib/calculations/timberColumns.ts",
+      "destino": "src/comprobaciones/concreta/lib/calculations/timberColumns.ts",
+      "sha256": "42eb629fb6688e0a5e6a442492e9b093141e44c32cbfc142798e0350fe1050e1",
+      "sha256Origen": "b613ba61b46bd6b8f5734302ccf0aa51af1f21ca83b423b15e4109b645610058"
+    },
+    {
+      "origen": "src/lib/calculations/timberFrameMember.ts",
+      "destino": "src/comprobaciones/concreta/lib/calculations/timberFrameMember.ts",
+      "sha256": "d41047f3de968c97a1a42c40a19586842f36bd97ecea4896e663a81053c1c67e",
+      "sha256Origen": "c11c45406d3708c281a92be3526188d5401890fc6ae6f181a42474e2520f6473"
+    },
+    {
       "origen": "src/lib/calculations/types.ts",
       "destino": "src/comprobaciones/concreta/lib/calculations/types.ts",
       "sha256": "36459679b047051723d9af41fb74dbacde56d42d61fbcbc2f16b79cdabf556ac",
       "sha256Origen": "8928b42bdf184004ce4338a84b88e6afeedf46adf400365c91edb9c527aaa167"
+    },
+    {
+      "origen": "src/lib/incendio/anejoC.ts",
+      "destino": "src/comprobaciones/concreta/lib/incendio/anejoC.ts",
+      "sha256": "66c55b77dab6426770e482c2338051b8f3bab1485d3f14963945ac1b60a0a8c8",
+      "sha256Origen": "04ce8a44f0d033d849e8801c3b230ddc73cb0310057cf96e172e2e6c96e9ec13"
     },
     {
       "origen": "src/lib/sections/catalog.ts",
@@ -351,6 +393,30 @@
       "destino": "src/comprobaciones/concreta/test/calc/steelColumns.test.ts",
       "sha256": "2e766513f74f02186c90305cbb7f5377615cd2199a5c1cf48ec27ca746b6d1e8",
       "sha256Origen": "a767a586eaefe5776c9aa843049dc78e214689358dc6cbb97043ec10b69f42f7"
+    },
+    {
+      "origen": "src/test/calc/timberColumns.test.ts",
+      "destino": "src/comprobaciones/concreta/test/calc/timberColumns.test.ts",
+      "sha256": "500550b2c138b3116a1e01368ea10d72a90150d07a75d7c0d7da8aa559ac5517",
+      "sha256Origen": "dbe82ec4c9635cd985d3cc543ee63c05a73ce3b67ad509a4763e49620c2cec23"
+    },
+    {
+      "origen": "src/test/calc/timberFrameMember.test.ts",
+      "destino": "src/comprobaciones/concreta/test/calc/timberFrameMember.test.ts",
+      "sha256": "c656e2fa8a379e3fb4c8e4b80bcbc8eac9a9b24c5f9a607d9281040eb5624712",
+      "sha256Origen": "da50b4402bed114459baf62dc084c01d3847a4d37f2bcd630c3d5123ce7ac805"
+    },
+    {
+      "origen": "src/test/calc/timberGrades.golden.test.ts",
+      "destino": "src/comprobaciones/concreta/test/calc/timberGrades.golden.test.ts",
+      "sha256": "d86fa4a5e6445aa39a79d8c0f894b25e40a37d30665c3e877a4eec840aef57dd",
+      "sha256Origen": "2b81603b8d72be980028a63da664a1b31470c3702e47d745a642d80147c12a15"
+    },
+    {
+      "origen": "src/test/incendio/anejoC.test.ts",
+      "destino": "src/comprobaciones/concreta/test/incendio/anejoC.test.ts",
+      "sha256": "cd61b8c15ce8543879f13e98ad662b99d170b7729deae59925dee33bc8b67173",
+      "sha256Origen": "cd4771a4568ff0f9eda9d8830d5dbb5d2332b02cf951a7ed299b502e4d0dd441"
     },
     {
       "origen": "src/test/steel-beams/viga.ts",

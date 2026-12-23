@@ -78,7 +78,7 @@ describe("valores por defecto del compilador (C1-a y D4)", () => {
     expect(barra(r, "S1:P1").modificadores).toEqual({ A: 2 });
     expect(barra(r, "V:1").modificadores).toEqual({ J: 0.1 });
     expect(barra(r, "VS:1").modificadores).toBeUndefined();
-    expect(MODIFICADORES_D4).toEqual({ pilares: { todos: { A: 2 }, hormigon: { J: 0.1 } }, vigas: { hormigon: { J: 0.1 } } });
+    expect(MODIFICADORES_D4).toEqual({ pilares: { todos: { A: 2 }, madera: { A: 1 }, hormigon: { J: 0.1 } }, vigas: { hormigon: { J: 0.1 } } });
     // El de antes de TP: los pilares con la J entera
     expect(barra(compilado({ modificadores: MODIFICADORES_D4_ANTES }), "A:P1").modificadores).toEqual({ A: 2 });
   });

@@ -68,6 +68,17 @@ const ENTRADAS: readonly string[] = [
   "src/test/calc/steelColumns.test.ts",
   "src/test/calc/steelCatalogPhysics.test.ts",
   "src/test/calc/angleProfiles.test.ts",
+  // MD, madera (`docs/fem3d/madera.md`): el catálogo de clases con sus factores y la barra con N, M y V de
+  // una combinación. Aquí se usan el catálogo y las curvas de pandeo; lo demás, de contraste
+  "src/data/timberGrades.ts",
+  "src/lib/calculations/timberColumns.ts",
+  "src/lib/calculations/timberFrameMember.ts",
+  "src/test/calc/timberGrades.golden.test.ts",
+  "src/test/calc/timberColumns.test.ts",
+  "src/test/calc/timberFrameMember.test.ts",
+  // IN2, el hormigón en incendio (`docs/fem3d/incendio.md`): las tablas del anejo C del DB SI
+  "src/lib/incendio/anejoC.ts",
+  "src/test/incendio/anejoC.test.ts",
 ];
 
 /**

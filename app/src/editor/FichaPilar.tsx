@@ -35,7 +35,8 @@ function porMaterial(ctx: Contexto): { titulo: string; secciones: Seccion[] }[] 
   const grupos = [
     { titulo: "Hormigón", secciones: ctx.modelo.secciones.filter((s) => tipo(s) === "hormigon") },
     { titulo: "Acero", secciones: ctx.modelo.secciones.filter((s) => tipo(s) === "acero") },
-    { titulo: "Otras", secciones: ctx.modelo.secciones.filter((s) => tipo(s) !== "hormigon" && tipo(s) !== "acero") },
+    { titulo: "Madera", secciones: ctx.modelo.secciones.filter((s) => tipo(s) === "madera") },
+    { titulo: "Otras", secciones: ctx.modelo.secciones.filter((s) => !["hormigon", "acero", "madera"].includes(tipo(s) ?? "")) },
   ];
   return grupos.filter((g) => g.secciones.length);
 }

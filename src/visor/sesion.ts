@@ -19,6 +19,7 @@
  * Puro: sin IO (el núcleo WASM lo inicia quien crea la sesión).
  */
 import { vistaArmadoBarras, type CaraDibujada } from "./armadoPlanta.ts";
+import type { ZonaIncendio } from "../comprobaciones/incendio/datos.ts";
 import { vistaComprobacion, type ObraZapatas, type TipoComprobacion } from "./comprobaciones.ts";
 import { vistaAlzadoComprobacion } from "./comprobacionVistas.ts";
 import { laminaMuroEn, vistaAlzadoMuros, vistaAlzadoPilares } from "./alzadoResultados.ts";
@@ -55,6 +56,7 @@ import { piezasSolido, piezasZapatas, solido, solidoDePiezas, type Solido } from
 import { diagramas3D, type Diagramas3D, type Esfuerzo3D, type PiezasDiagrama } from "./diagramas3d.ts";
 import { visibleConFiltro, type FiltroObjetos, elegir, elegirVentana, prepararEscena, resaltar, type Eleccion, type EscenaPreparada } from "./escena.ts";
 import type { TipoElegible } from "./protocolo.ts";
+import { panosDeMadera } from "../comprobaciones/viguetas.ts";
 import { isovalores3D, valorEnLamina, type Isovalores3D, type SuperficiesMapa } from "./isovalores3d.ts";
 import { pilares3D, type MagnitudPilares, type Pilares3D } from "./pilares3d.ts";
 import { reacciones3D, type Reacciones3D } from "./reacciones3d.ts";
@@ -85,7 +87,7 @@ export type EleccionCombinaciones =
 
 export type VistaPlanta =
   /** CO5: con las zapatas del proyecto (`armado.zapatas`), que van en el pedido como el armado. */
-  | { vista: "modelo"; zapatas?: Record<string, Zapata>; /** CO5-j: y sus vigas de cimentación. */ vigasCimentacion?: Record<string, VigaCimentacion>; /** ZC: y sus zapatas combinadas. */ zapatasCombinadas?: Record<string, ZapataCombinada>; /** MU5: y las zapatas corridas de los muros. */ zapatasCorridas?: Record<string, ZapataCorrida> }
+  | { vista: "modelo"; zapatas?: Record<string, Zapata>; /** CO5-j: y sus vigas de cimentación. */ vigasCimentacion?: Record<string, VigaCimentacion>; /** ZC: y sus zapatas combinadas. */ zapatasCombinadas?: Record<string, ZapataCombinada>; /** MU5: y las zapatas corridas de los muros. */ zapatasCorridas?: Record<string, ZapataCorrida>; /** IN: y las zonas de incendio de la obra. */ zonasIncendio?: readonly ZonaIncendio[] }
   | { vista: "cargas"; caso: string }
   | { vista: "diagnosticos" }
   | { vista: "malla" }
@@ -778,7 +780,7 @@ export class Sesion {
     let e: Escena;
     switch (v.vista) {
       case "modelo":
-        e = vistaModelo(f, planta, d, { ...(v.zapatas ? { zapatas: v.zapatas } : {}), ...(v.vigasCimentacion ? { vigasCimentacion: v.vigasCimentacion } : {}), ...(v.zapatasCombinadas ? { zapatasCombinadas: v.zapatasCombinadas } : {}), ...(v.zapatasCorridas ? { zapatasCorridas: v.zapatasCorridas } : {}) });
+        e = vistaModelo(f, planta, d, { ...(v.zapatas ? { zapatas: v.zapatas } : {}), ...(v.vigasCimentacion ? { vigasCimentacion: v.vigasCimentacion } : {}), ...(v.zapatasCombinadas ? { zapatasCombinadas: v.zapatasCombinadas } : {}), ...(v.zapatasCorridas ? { zapatasCorridas: v.zapatasCorridas } : {}), ...(v.zonasIncendio ? { zonasIncendio: v.zonasIncendio } : {}) });
         break;
       case "cargas": {
         // VS4: con los casos y las cargas del programa (el viento y, con resultados, el sismo)
@@ -1159,6 +1161,8 @@ export class Sesion {
       else if (t === "viga") for (const x of m.vigas ?? []) ids.add(x.id);
       else if (t === "muro") for (const x of m.muros ?? []) ids.add(x.id);
       else if (t === "vigaCimentacion") continue;
+      // MD2: sólo los que se comprueban, los de viguetas de madera
+      else if (t === "pano") for (const x of panosDeMadera(m)) ids.add(x.pano.id);
       else for (const x of m.losas ?? []) losas.add(x.id);
     }
     return (o) => {

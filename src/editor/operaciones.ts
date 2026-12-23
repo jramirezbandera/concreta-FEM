@@ -21,7 +21,7 @@
  * Puro: sin IO, sin React ni DOM.
  */
 import { comprobarArmado, limpiarArmado, seguirAcero, seguirLosas, seguirMuros, seguirPilares, seguirVigas, seguirZapatas, type ArmadoProyecto } from "../agente/armaduraBase.ts";
-import { comprobarObra, limpiarObra, seguirMateriales, type ObraProyecto } from "../agente/obra.ts";
+import { comprobarObra, limpiarObra, seguirIncendioObra, seguirMateriales, type ObraProyecto } from "../agente/obra.ts";
 import { comprobarProyecto, type PlantillaDxf, type Proyecto, type VistaGuardada } from "../agente/proyecto.ts";
 import type { AccionesEdificio, ModeloFisico, OpcionesCompilacion } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
@@ -295,7 +295,7 @@ function mover(m: ModeloFisico, o: Extract<Operacion, { op: "mover" }>): Paso {
 function conArmado(s: Paso, antes: ModeloFisico, datos: DatosProyecto, renombres: ReadonlyMap<string, string> = new Map()): Paso {
   if (!s.ok) return s;
   let d = s.proyecto ?? datos;
-  if (d.armado?.losas || d.armado?.pilares || d.armado?.vigas || d.armado?.forjados || d.armado?.punzonamiento || d.armado?.placas || d.armado?.zapatas || d.armado?.vigasCimentacion) {
+  if (d.armado?.losas || d.armado?.pilares || d.armado?.vigas || d.armado?.forjados || d.armado?.punzonamiento || d.armado?.placas || d.armado?.zapatas || d.armado?.vigasCimentacion || d.armado?.acero || d.armado?.madera || d.armado?.incendio) {
     const armado = seguirMuros(seguirAcero(seguirZapatas(seguirVigas(seguirPilares(seguirLosas(d.armado, renombres, antes, s.modelo), renombres, antes, s.modelo), renombres, antes, s.modelo), renombres, antes, s.modelo), renombres, antes, s.modelo), renombres, antes, s.modelo);
     if (armado !== d.armado) {
       const { armado: _a, ...resto } = d;
@@ -313,8 +313,8 @@ function conArmado(s: Paso, antes: ModeloFisico, datos: DatosProyecto, renombres
     });
     if (cambia) d = { ...d, plantillas };
   }
-  if (d.obra?.materiales) {
-    const obra = seguirMateriales(d.obra, renombres, antes, s.modelo);
+  if (d.obra?.materiales || d.obra?.incendio) {
+    const obra = seguirIncendioObra(seguirMateriales(d.obra, renombres, antes, s.modelo), renombres, antes, s.modelo);
     if (obra !== d.obra) {
       const { obra: _o, ...resto } = d;
       d = obra ? { ...resto, obra } : resto;

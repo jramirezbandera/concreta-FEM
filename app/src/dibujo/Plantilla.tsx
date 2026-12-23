@@ -7,7 +7,7 @@
  *
  * La ayuda de la herramienta y su error van en el aviso del lienzo, no aquí: el panel es la plantilla.
  */
-import { Check, Copy, FileImage, FlipHorizontal2, Move, Plus, RotateCw, Table2 } from "lucide-react";
+import { Check, Copy, FileImage, Flame, FlipHorizontal2, Move, Plus, RotateCw, Table2 } from "lucide-react";
 import { createContext, Fragment, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { comoUna, describirSeccion, type UsoSeccion } from "../../../src/editor/gestores.ts";
 import { cotasPlantas } from "../../../src/compilador/cotas.ts";
@@ -31,6 +31,10 @@ import { IcAbacos, IcZapata, IcVigaCimentacion, IcApoyo, IcApoyoLineal, IcBarra,
 import { Ayuda } from "../componentes/Ayuda.tsx";
 import { Cabecera, Seccion } from "../componentes/comunes.tsx";
 import { abrirGestor, EDITAR, esDelGestor, NUEVA, OpcionesGestor } from "../editor/referencia.tsx";
+import { seccionDeMadera } from "../../../src/editor/madera.ts";
+import { OPCIONES_R } from "../../../src/editor/maderaDatos.ts";
+import { R_ZONA_DEFECTO } from "../../../src/editor/dibujo/zonaIncendio.ts";
+import type { Resistencia } from "../../../src/comprobaciones/incendio/datos.ts";
 import { rotuloCota } from "../../../src/agente/render/ejes.ts";
 import { cota, fmt, plural } from "../fmt.ts";
 import { NombreCampo } from "../componentes/NombreCampo.tsx";
@@ -64,6 +68,7 @@ const TITULO: Record<Herramienta, string> = {
   zapata: "Zapata",
   vigaCimentacion: "Viga de cimentación",
   zapataCorrida: "Zapata corrida",
+  zonaIncendio: "Zona de incendio",
   muro: "Muro",
   apoyo: "Apoyo",
   apoyoLineal: "Apoyo lineal",
@@ -73,7 +78,7 @@ const TITULO: Record<Herramienta, string> = {
   barra: "Carga por elemento",
   empuje: "Empuje",
 };
-const ICONO = { ejes: IcEjes, pilar: IcPilar, viga: IcViga, barraNiveles: IcBarra, forjado: IcLosa, losaCimentacion: IcLosaCimentacion, hueco: IcHueco, abaco: IcAbacos, zapata: IcZapata, vigaCimentacion: IcVigaCimentacion, zapataCorrida: IcZapataCorrida, muro: IcMuro, apoyo: IcApoyo, apoyoLineal: IcApoyoLineal, puntual: IcPuntual, lineal: IcLineal, superficie: IcSuperficie, barra: IcEnBarra, empuje: IcEmpuje } as const;
+const ICONO = { ejes: IcEjes, pilar: IcPilar, viga: IcViga, barraNiveles: IcBarra, forjado: IcLosa, losaCimentacion: IcLosaCimentacion, hueco: IcHueco, abaco: IcAbacos, zapata: IcZapata, vigaCimentacion: IcVigaCimentacion, zapataCorrida: IcZapataCorrida, zonaIncendio: Flame, muro: IcMuro, apoyo: IcApoyo, apoyoLineal: IcApoyoLineal, puntual: IcPuntual, lineal: IcLineal, superficie: IcSuperficie, barra: IcEnBarra, empuje: IcEmpuje } as const;
 const TABLA: Record<Herramienta, NombreTabla> = {
   ejes: "ejes",
   pilar: "pilares",
@@ -86,6 +91,7 @@ const TABLA: Record<Herramienta, NombreTabla> = {
   zapata: "pilares",
   vigaCimentacion: "pilares",
   zapataCorrida: "muros",
+  zonaIncendio: "plantas",
   muro: "muros",
   apoyo: "apoyos",
   apoyoLineal: "apoyosLineales",
@@ -345,6 +351,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
               <span>Una viga por tramo (se corta en cada clic y en cada pilar)</span>
             </label>
             <p className="nota">{t.viga.porVanos !== false ? "Cada tramo entre dos clics es una viga, con sus esfuerzos y su nombre; los pilares que atraviesa la línea también la cortan." : "Todo lo dibujado es una sola viga de varios tramos. Para el cálculo da lo mismo: la viga se parte igual en cada pilar."}</p>
+            {seccionDeMadera(m, t.viga.seccion) && <p className="nota">De madera: sus extremos salen articulados. Se cambia con «Uniones».</p>}
           </div>
         </Seccion>
       )}
@@ -430,6 +437,31 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
       {h === "zapata" && <PlantillaZapataForm t={t} setPlantillas={setPlantillas} />}
       {h === "vigaCimentacion" && <PlantillaVigaCimentacionForm t={t} setPlantillas={setPlantillas} />}
       {h === "zapataCorrida" && <PlantillaZapataCorridaForm t={t} setPlantillas={setPlantillas} />}
+      {h === "zonaIncendio" && (
+        <Seccion titulo="Plantilla" valor="para la siguiente">
+          <div className="py-1">
+            <label className="campo">
+              <span>
+                <NombreCampo texto="nombre" />
+              </span>
+              <input className="sel" aria-label="Nombre de la zona" value={t.zonaIncendio?.nombre ?? ""} placeholder="Garaje" onChange={(x) => setPlantillas({ ...t, zonaIncendio: { ...t.zonaIncendio, nombre: x.target.value || undefined } })} />
+            </label>
+            <label className="campo">
+              <span>
+                <NombreCampo texto="resistencia al fuego" />
+              </span>
+              <select className="sel" aria-label="Resistencia de la zona" value={String(t.zonaIncendio?.resistencia ?? R_ZONA_DEFECTO)} onChange={(x) => setPlantillas({ ...t, zonaIncendio: { ...t.zonaIncendio, resistencia: Number(x.target.value) as Resistencia } })}>
+                {OPCIONES_R.map(([r, n]) => (
+                  <option key={r} value={r}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="nota">Las piezas de dentro toman su resistencia; la que queda entre dos, la mayor. No cambia el cálculo. Se corrige o se quita en «Obra», Incendio.</p>
+          </div>
+        </Seccion>
+      )}
 
       {h === "muro" && (
         <Seccion titulo="Plantilla" valor="para los siguientes">
@@ -494,6 +526,8 @@ const EDITAR_ICONO: Record<NombreEditar, Icono> = { mover: IcMover, copiar: IcCo
 
 /** BN3: la plantilla de Barra: sección, giro, uniones, «sólo tracción» y la planta del fin en planta. */
 function PlantillaBarraPanel({ modelo: m, t, opcionesPlantas, editar, poner }: { modelo: ModeloFisico; t: PlantillaBarra; opcionesPlantas: ReactNode; editar: Props["editar"]; poner: (c: PlantillaBarra) => void }) {
+  // MD-i: una barra de madera, articulada si no se dice otra cosa
+  const articulada = t.articulada ?? seccionDeMadera(m, t.seccion);
   return (
     <Seccion titulo="Plantilla" valor="para las siguientes">
       <div className="py-1">
@@ -501,13 +535,13 @@ function PlantillaBarraPanel({ modelo: m, t, opcionesPlantas, editar, poner }: {
         <NumeroCampo etiqueta="giro" unidad="°" valor={t.giro} onCambio={(g) => poner({ giro: g })} ayuda="De la sección alrededor de su eje; con 0, el canto h en el plano vertical de la barra (en una vertical, según +X)." />
         <Segmentado
           etiqueta="uniones"
-          valor={t.articulada ? "articuladas" : "empotradas"}
+          valor={articulada ? "articuladas" : "empotradas"}
           opciones={[
             ["empotradas", "Empotradas"],
             ["articuladas", "Articuladas"],
           ]}
           onCambio={(v) => poner({ articulada: v === "articuladas" })}
-          ayuda={t.articulada ? "Como una diagonal de arriostramiento: los giros de flexión, libres en los dos extremos, y la torsión, en el fin." : "Unida a lo que llega en sus dos extremos sin liberar nada."}
+          ayuda={articulada ? "Como una diagonal de arriostramiento: los giros de flexión, libres en los dos extremos, y la torsión, en el fin." : "Unida a lo que llega en sus dos extremos sin liberar nada."}
         />
         <label className="chk">
           <input type="checkbox" checked={!!t.soloTraccion} onChange={(x) => poner({ soloTraccion: x.target.checked || undefined })} />

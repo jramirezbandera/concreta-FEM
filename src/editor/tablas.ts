@@ -16,6 +16,8 @@
 import type { AbacosPilares, AccionCaso, ApoyoFisico, ExceptoBorde, ApoyoLineal, Barra, CargaFisica, CasoFisico, EjeReplanteo, Losa, Material, ModeloFisico, Muro, PanoUnidireccional, Pilar, Planta, Procedencia, Relleno, Seccion, Vec2, Viga } from "../compilador/fisico.ts";
 import { gammaMaterial } from "../agente/sensatez.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
+import { CLASES_MADERA, type ClaseMadera } from "../secciones/madera.ts";
+import { plantasDeMadera } from "../compilador/diafragma.ts";
 import { losaCimentacionMuro, losaCimentacionPilar } from "../compilador/cimentacion.ts";
 import { resolverOpciones } from "../compilador/fisico.ts";
 import { PUNTOS_FIJOS } from "../compilador/puntoFijo.ts";
@@ -265,7 +267,7 @@ const plantas: DefTabla = {
       opciones: (ctx, f) => {
         const ps = ctx.modelo.plantas;
         const id = (f?.id ?? "").trim();
-        const auto = !id ? "automático" : ps[ps.length - 1]?.id === id ? "automático: ninguno, es la más baja" : "automático: rígido";
+        const auto = !id ? "automático" : ps[ps.length - 1]?.id === id ? "automático: ninguno, es la más baja" : plantasDeMadera(ctx.modelo).has(id) ? "automático: ninguno, es de madera" : "automático: rígido";
         return [{ valor: "", texto: `(${auto})` }, ...fijas(["rigido", "ninguno"])()];
       },
     },
@@ -349,20 +351,22 @@ const materiales: DefTabla = {
   prefijo: "M",
   columnas: [
     id,
-    { clave: "tipo", titulo: "tipo", ayuda: "hormigón, acero o general", opciones: fijas(["hormigon", "acero", "general"]) },
+    { clave: "tipo", titulo: "tipo", ayuda: "hormigón, acero, madera o general", opciones: fijas(["hormigon", "acero", "madera", "general"]) },
+    { clave: "clase", titulo: "clase", ayuda: "sólo madera: C14 a C50 (conífera aserrada), D18 a D80 (frondosa) o GL24h a GL32h (laminada)", opciones: fijas(Object.keys(CLASES_MADERA), "no es madera") },
     { clave: "fck", titulo: "fck", unidad: "MPa", ayuda: "hormigón: E = 22000·((fck + 8)/10)^0,3 (Código Estructural)" },
     // El modelo físico da el E del acero en MPa y el de un material general en kN/m²: dos columnas, cada una con su unidad
     { clave: "Eacero", titulo: "E acero", unidad: "MPa", ayuda: "sólo acero; por defecto, 210 000" },
     { clave: "E", titulo: "E general", unidad: "kN/m²", ayuda: "sólo general" },
     { clave: "G", titulo: "G general", unidad: "kN/m²", ayuda: "sólo general" },
     { clave: "nu", titulo: "ν", ayuda: "sólo hormigón; por defecto, 0,2" },
-    { clave: "peso", titulo: "γ", unidad: "kN/m³", ayuda: "por defecto, 25 (hormigón) o 78,5 (acero)" },
+    { clave: "peso", titulo: "γ", unidad: "kN/m³", ayuda: "por defecto, 25 (hormigón), 78,5 (acero) o el de la densidad media de su clase (madera)" },
   ],
   fila(o) {
     const m = o as unknown as Material;
     return {
       id: m.id,
       tipo: m.tipo,
+      clase: m.tipo === "madera" ? m.clase : "",
       fck: m.tipo === "hormigon" ? n(m.fck) : "",
       Eacero: m.tipo === "acero" ? n(m.E) : "",
       E: m.tipo === "general" ? n(m.E) : "",
@@ -373,19 +377,23 @@ const materiales: DefTabla = {
   },
   objeto(f, _ctx, base) {
     const L = new Lector(f);
-    const tipo = L.opcion("tipo", ["hormigon", "acero", "general"] as const, { obligatorio: true });
+    const tipo = L.opcion("tipo", ["hormigon", "acero", "madera", "general"] as const, { obligatorio: true });
     const comun = { id: L.texto("id") ?? "", tipo };
     const sinBase = (b: Objeto | undefined) => (b && b.tipo === tipo ? b : undefined);
     if (tipo === "hormigon") {
-      L.vacias(["Eacero", "E", "G"], "al hormigón (su E sale de fck)");
+      L.vacias(["clase", "Eacero", "E", "G"], "al hormigón (su E sale de fck)");
       return resultado(L, { ...sinBase(base), ...comun, fck: L.numero("fck", { obligatorio: true, mayorQue: 0 }), nu: L.numero("nu", { min: 0, max: 0.5 }), peso: L.numero("peso", { min: 0 }) });
     }
     if (tipo === "acero") {
-      L.vacias(["fck", "E", "G", "nu"], "al acero (su E va en «E acero», en MPa)");
+      L.vacias(["clase", "fck", "E", "G", "nu"], "al acero (su E va en «E acero», en MPa)");
       return resultado(L, { ...sinBase(base), ...comun, E: L.numero("Eacero", { mayorQue: 0 }), peso: L.numero("peso", { min: 0 }) });
     }
+    if (tipo === "madera") {
+      L.vacias(["fck", "Eacero", "E", "G", "nu"], "a la madera (sus módulos salen de su clase)");
+      return resultado(L, { ...sinBase(base), ...comun, clase: L.opcion("clase", Object.keys(CLASES_MADERA) as ClaseMadera[], { obligatorio: true }), peso: L.numero("peso", { min: 0 }) });
+    }
     if (tipo === "general") {
-      L.vacias(["fck", "Eacero", "nu"], "a un material general (E y G en kN/m²)");
+      L.vacias(["clase", "fck", "Eacero", "nu"], "a un material general (E y G en kN/m²)");
       return resultado(L, { ...sinBase(base), ...comun, E: L.numero("E", { obligatorio: true, mayorQue: 0 }), G: L.numero("G", { obligatorio: true, mayorQue: 0 }), peso: L.numero("peso", { obligatorio: true, min: 0 }) });
     }
     return { ok: false, errores: L.errores };

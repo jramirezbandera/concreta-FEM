@@ -39,7 +39,7 @@ import type { CargasAlzado, ComprobacionAlzado, ExtrasAlzado, Objetivo2D, Deform
  * cercos («L1/R3», «L1/C2»).
  */
 /** `vigaCimentacion` (CO5-j): las vigas de cimentación, por su id de selección (`<id>/VC`). */
-export type TipoElegible = "pilar" | "viga" | "losa" | "muro" | "vigaCimentacion";
+export type TipoElegible = "pilar" | "viga" | "losa" | "muro" | "vigaCimentacion" | "pano";
 
 export type Pedido =
   /** Con `diferir`, no compila: contesta con el estado `compilando` y compila con `compilar` o con lo primero que lo necesite. */

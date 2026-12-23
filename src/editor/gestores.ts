@@ -26,7 +26,7 @@ export type FormaSeccion = Seccion["forma"];
 export type UsoSeccion = "pilar" | "viga" | "vigueta";
 
 /** La familia de material que pide cada forma por defecto. */
-export type FamiliaMaterial = "hormigon" | "acero";
+export type FamiliaMaterial = "hormigon" | "acero" | "madera";
 export const FAMILIA_FORMA: Record<FormaSeccion, FamiliaMaterial | null> = { rectangular: "hormigon", circular: "hormigon", T: "hormigon", I: "acero", perfil: "acero", general: null };
 
 /**
@@ -36,8 +36,10 @@ export const FAMILIA_FORMA: Record<FormaSeccion, FamiliaMaterial | null> = { rec
 export const MATERIALES_TIPICOS: readonly Material[] = [
   ...[25, 30, 35, 40, 45, 50].map((fck): Material => ({ id: `HA-${fck}`, tipo: "hormigon", fck })),
   ...["S235", "S275", "S355"].map((id): Material => ({ id, tipo: "acero" })),
+  // MD: la aserrada de conífera y la laminada más corrientes
+  ...(["C18", "C24", "C30", "GL24h", "GL28h", "GL30h"] as const).map((id): Material => ({ id, tipo: "madera", clase: id })),
 ];
-const TIPICO_FAMILIA: Record<FamiliaMaterial, string> = { hormigon: "HA-30", acero: "S275" };
+const TIPICO_FAMILIA: Record<FamiliaMaterial, string> = { hormigon: "HA-30", acero: "S275", madera: "C24" };
 
 /** Lo que se propone al crear una sección para un uso, en m. */
 export function seccionPropuesta(forma: FormaSeccion, uso: UsoSeccion | null, material: string): DatosSeccion {
@@ -103,6 +105,8 @@ export function describirMaterial(m: Material): string {
       return `hormigón, fck ${coma(m.fck)}`;
     case "acero":
       return m.E === undefined ? "acero" : `acero, E ${coma(m.E)} MPa`;
+    case "madera":
+      return `madera ${m.clase.startsWith("GL") ? "laminada" : "aserrada"}, ${m.clase}`;
     case "general":
       return `general, E ${coma(m.E)} kN/m²`;
   }

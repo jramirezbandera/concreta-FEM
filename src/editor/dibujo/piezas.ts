@@ -55,11 +55,12 @@ import { ayudaAbaco, borradorAbaco, pasoAbaco } from "./abaco.ts";
 import { ayudaZapata, borradorZapata, pasoZapata } from "./zapata.ts";
 import { ayudaVigaCimentacion, borradorVigaCimentacion, pasoVigaCimentacion } from "./vigaCimentacion.ts";
 import { ayudaZapataCorrida, borradorZapataCorrida, pasoZapataCorrida } from "./zapataCorrida.ts";
+import { ayudaZonaIncendio, borradorZonaIncendio, pasoZonaIncendio } from "./zonaIncendio.ts";
 import { huecoDesdeAlzado, muroEnAlzado } from "../muros.ts";
 import type { DatosAlzado } from "./enganches.ts";
 
 /** `losaCimentacion` es la herramienta Forjado con el tipo «cimentación» y su propia plantilla: para quien dibuja es una cimentación, junto a las zapatas (interfaz v5). */
-export const PIEZAS = ["forjado", "losaCimentacion", "hueco", "abaco", "muro", "apoyo", "apoyoLineal", "zapata", "vigaCimentacion", "zapataCorrida"] as const;
+export const PIEZAS = ["forjado", "losaCimentacion", "hueco", "abaco", "muro", "apoyo", "apoyoLineal", "zapata", "vigaCimentacion", "zapataCorrida", "zonaIncendio"] as const;
 export type NombrePieza = (typeof PIEZAS)[number];
 export const esPieza = (h: string): h is NombrePieza => (PIEZAS as readonly string[]).includes(h);
 
@@ -747,6 +748,8 @@ export function pasoPieza(h: NombrePieza, e: EstadoHerramienta, ev: Evento, ctx:
       return pasoVigaCimentacion(e, ev, ctx);
     case "zapataCorrida":
       return pasoZapataCorrida(e, ev, ctx);
+    case "zonaIncendio":
+      return pasoZonaIncendio(e, ev, ctx);
     case "muro":
       return pasoPolilinea(e, ev, { min: 2, cerrable: true, que: "Un muro", terminar: (ps, cerrada) => comoPaso(e, muroCon(ctx, ps, cerrada)) });
     case "apoyo":
@@ -827,6 +830,7 @@ export function borradorPieza(h: NombrePieza, e: EstadoHerramienta, cursor: Vec2
   else if (h === "zapata") borradorZapata(e, cursor, ctx, r, crudo, ctx.radio ?? 0);
   else if (h === "vigaCimentacion") borradorVigaCimentacion(e, cursor, ctx, r, crudo, ctx.radio ?? 0);
   else if (h === "zapataCorrida") borradorZapataCorrida(e, cursor, ctx, r, crudo, ctx.radio ?? 0);
+  else if (h === "zonaIncendio") borradorZonaIncendio(e, cursor, r);
   else if (h === "muro") {
     const ps = borradorPolilinea(e, cursor, r, false);
     const t = ctx.plantillas.muro ?? {};
@@ -863,6 +867,8 @@ export function ayudaPieza(h: NombrePieza, e: EstadoHerramienta, t: Plantillas, 
       return ayudaVigaCimentacion(e, t.vigaCimentacion);
     case "zapataCorrida":
       return ayudaZapataCorrida(t.zapataCorrida);
+    case "zonaIncendio":
+      return ayudaZonaIncendio(e);
     case "muro":
       return n ? `Muro: el punto siguiente (${nPuntos(e)}). Doble clic o Intro termina; un clic en el primero lo cierra; Retroceso quita el último; Esc anula.` : "Muro: el primer punto. Esc vuelve a Elegir.";
     case "apoyo":

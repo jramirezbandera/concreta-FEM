@@ -70,7 +70,8 @@ export const CATALOGO: Caso[] = [
   ["falta la altura de una planta intermedia", (f) => (f.plantas[1] = { ...f.plantas[1]!, altura: null }), "planta/sin-cota", "P2"],
   ["una planta de altura nula entre dos tramos", (f) => (f.plantas[1] = { ...f.plantas[1]!, altura: 0 }), "fisico/valor-no-valido", "A"],
   // Materiales y secciones
-  ["material de tipo desconocido", (f) => f.materiales.push(m({ id: "X", tipo: "madera" })), "fisico/valor-no-valido", "X"],
+  ["material de tipo desconocido", (f) => f.materiales.push(m({ id: "X", tipo: "piedra" })), "fisico/valor-no-valido", "X"],
+  ["madera de una clase que no existe", (f) => f.materiales.push(m({ id: "X", tipo: "madera", clase: "GL36h" })), "fisico/valor-no-valido", "X"],
   ["fck nula", (f) => (f.materiales[0] = { id: "HA", tipo: "hormigon", fck: 0 }), "fisico/valor-no-valido", "HA"],
   ["ν fuera de rango", (f) => (f.materiales[0] = { id: "HA", tipo: "hormigon", fck: 25, nu: 0.5 }), "fisico/valor-no-valido", "HA"],
   ["peso específico negativo", (f) => (f.materiales[1] = { id: "S", tipo: "acero", peso: -1 }), "fisico/valor-no-valido", "S"],
@@ -135,5 +136,5 @@ export const CATALOGO: Caso[] = [
   ["modificador nulo", () => undefined, "opciones/no-validas", undefined, { modificadores: { vigas: { todos: { J: 0 } } } }],
   ["modificador enorme (una penalización, E6-1)", () => undefined, "opciones/no-validas", undefined, { modificadores: { pilares: { hormigon: { A: 1e5 } } } }],
   ["modificador de una propiedad desconocida", () => undefined, "opciones/no-validas", undefined, { modificadores: m({ vigas: { hormigon: { E: 2 } } }) }],
-  ["modificadores por un material desconocido", () => undefined, "opciones/no-validas", undefined, { modificadores: m({ pilares: { madera: { A: 2 } } }) }],
+  ["modificadores por un material desconocido", () => undefined, "opciones/no-validas", undefined, { modificadores: m({ pilares: { piedra: { A: 2 } } }) }],
 ];

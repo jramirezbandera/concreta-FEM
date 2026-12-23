@@ -30,6 +30,8 @@
 import type { PlantillaAbaco } from "./abaco.ts";
 import type { PlantillaZapata } from "./zapata.ts";
 import type { PlantillaZapataCorrida } from "./zapataCorrida.ts";
+import type { PlantillaZonaIncendio } from "./zonaIncendio.ts";
+import type { ObraProyecto } from "../../agente/obra.ts";
 import type { PlantillaVigaCimentacion } from "../vigasCimentacion.ts";
 import type { ArmadoProyecto } from "../../agente/armaduraBase.ts";
 import { rotuloCota } from "../../agente/render/ejes.ts";
@@ -37,6 +39,7 @@ import { anchoViga, huellaSeccion, PlantaFisica } from "../../agente/render/mode
 import { direccionEjes, ejesDe, letraEje, proponerEjes } from "../../compilador/ejes.ts";
 import type { EjeReplanteo, ModeloFisico, Pilar, PuntoFijo, Vec2, Viga } from "../../compilador/fisico.ts";
 import type { Operacion } from "../operaciones.ts";
+import { unionesPorMadera } from "../madera.ts";
 import { indiceIds, type Objeto } from "../referencias.ts";
 import { admitePeraltada } from "../ficha.ts";
 import { idNuevo } from "../tablas.ts";
@@ -107,6 +110,8 @@ export interface Plantillas {
   vigaCimentacion?: PlantillaVigaCimentacion;
   /** MU5 (`zapataCorrida.ts`): la Zapata corrida de un muro. */
   zapataCorrida?: PlantillaZapataCorrida;
+  /** IN (`zonaIncendio.ts`): la Zona de incendio. */
+  zonaIncendio?: PlantillaZonaIncendio;
 }
 
 /** Un punto de lo que se dibuja; `pilar`, si se enganchó a uno. */
@@ -153,6 +158,8 @@ export interface ContextoHerramienta {
   toleranciaAbacos?: number;
   /** CO5: el armado del proyecto (las zapatas van en `armado.zapatas`, fuera del modelo). */
   armado?: ArmadoProyecto;
+  /** IN: los datos de la obra (las zonas de incendio van en `obra.incendio.zonas`, fuera del modelo). */
+  obra?: ObraProyecto;
   /** El radio de enganche, m, para el borrador (lo que se cogería con un clic encima: la viga que da la dirección de un forjado). */
   radio?: number;
 }
@@ -531,7 +538,7 @@ function pasoViga(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta): P
       const posicion = ctx.plantillas.viga.peraltada && admitePeraltada(ctx.modelo, ctx.modelo.secciones.find((x) => x.id === s)) ? { posicion: "peraltada" as const } : {};
       if (ctx.plantillas.viga.porVanos === false) {
         const id = idNuevo(ctx.modelo, "V");
-        const viga: Viga = { id, planta: ctx.planta, puntos: puntosViga(ctx, e.puntos), seccion: s!, ...posicion };
+        const viga: Viga = { id, planta: ctx.planta, puntos: puntosViga(ctx, e.puntos), seccion: s!, ...unionesPorMadera(ctx.modelo, s), ...posicion };
         return { estado: ESTADO_INICIAL, hecho: { operacion: { op: "crear", coleccion: "vigas", objeto: viga as unknown as Objeto }, etiqueta: `Viga ${id}` } };
       }
       // Una viga por tramo: se corta en cada clic y en cada pilar interior (alineada a una cara, con los mismos vértices)
@@ -543,7 +550,7 @@ function pasoViga(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta): P
       for (const k of [...cortesPorVanos(ctx.modelo, ctx.planta, ps), ps.length - 1]) {
         const id = idNuevo(ctx.modelo, "V", ocupados);
         ocupados.add(id);
-        const viga: Viga = { id, planta: ctx.planta, puntos: qs.slice(i0, k + 1), seccion: s!, ...posicion };
+        const viga: Viga = { id, planta: ctx.planta, puntos: qs.slice(i0, k + 1), seccion: s!, ...unionesPorMadera(ctx.modelo, s), ...posicion };
         ops.push({ op: "crear", coleccion: "vigas", objeto: viga as unknown as Objeto });
         i0 = k;
       }

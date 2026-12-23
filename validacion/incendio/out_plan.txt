@@ -1,0 +1,19 @@
+## vivienda (recubrimiento 30 mm)
+  pilares        R 120: 36. La menor, P1/CUB: R 120, 300 mm, eje a 42 mm
+  vigas          R 90: 30. La menor, VPG-1/0: R 90, 300 mm, eje a 37 mm
+  reticulares    R 60: 2. La menor, L-CUB: R 60, 120 mm, eje a 31 mm
+
+## muestrario (recubrimiento 30 mm)
+  pilares        R 120: 26. La menor, P1/CUB: R 120, 400 mm, eje a 44 mm
+  vigas          R 90: 29. La menor, V1/0: R 90, 300 mm, eje a 39 mm
+  losas macizas  R 180: 1. La menor, L1: R 180, 250 mm, eje a 30 mm
+  reticulares    R 60: 1. La menor, L2: R 60, 120 mm, eje a 31 mm
+  muros          R 90: 1; R 120: 1. La menor, M2: R 90, 250 mm, eje a 33 mm
+
+## 1022 (recubrimiento 30 mm)
+  HEB500       Am/V 91 m⁻¹; d/λp (μfi 0,60–0,70 / 0,40–0,50): R 30 0.05 / 0.05; R 60 0.10 / 0.10; R 90 0.15 / 0.10 m²K/W; con placa de yeso (λ 0,25), R 60: 25 mm
+  HEB550       Am/V 89 m⁻¹; d/λp (μfi 0,60–0,70 / 0,40–0,50): R 30 0.05 / 0.05; R 60 0.10 / 0.10; R 90 0.15 / 0.10 m²K/W; con placa de yeso (λ 0,25), R 60: 25 mm
+  IPE600       Am/V 132 m⁻¹; d/λp (μfi 0,60–0,70 / 0,40–0,50): R 30 0.05 / 0.05; R 60 0.10 / 0.10; R 90 0.15 / 0.15 m²K/W; con placa de yeso (λ 0,25), R 60: 25 mm
+  IPE550       Am/V 143 m⁻¹; d/λp (μfi 0,60–0,70 / 0,40–0,50): R 30 0.05 / 0.05; R 60 0.10 / 0.10; R 90 0.15 / 0.15 m²K/W; con placa de yeso (λ 0,25), R 60: 25 mm
+  IPE500       Am/V 153 m⁻¹; d/λp (μfi 0,60–0,70 / 0,40–0,50): R 30 0.05 / 0.05; R 60 0.15 / 0.10; R 90 0.15 / 0.15 m²K/W; con placa de yeso (λ 0,25), R 60: 37.5 mm
+  CHS244.5x8   Am/V 129 m⁻¹; d/λp (μfi 0,60–0,70 / 0,40–0,50): R 30 0.05 / 0.05; R 60 0.10 / 0.10; R 90 0.15 / 0.15 m²K/W; con placa de yeso (λ 0,25), R 60: 25 mm

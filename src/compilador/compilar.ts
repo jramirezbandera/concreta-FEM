@@ -406,6 +406,8 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
     if (b.zapata) return undefined;
     const g = op.modificadores[b.tipo === "pilar" ? "pilares" : b.tipo === "vigueta" ? "viguetas" : b.tipo === "barra" ? "barras" : "vigas"];
     const m: ModificadoresBarra = { ...g?.todos, ...g?.[b.material] };
+    // MD-j: un 1 es no llevarlo (el axil ×2 de los pilares no va con los de madera)
+    if (b.material === "madera") for (const k of Object.keys(m) as (keyof ModificadoresBarra)[]) if (m[k] === 1) delete m[k];
     if (equilibrio.has(b) && m.J !== undefined && m.J < 1) delete m.J;
     if (planas.has(b)) m.Iy = (m.Iy ?? 1) * op.rigidezVigasPlanas;
     return Object.keys(m).length ? m : undefined;
@@ -1020,7 +1022,7 @@ function hipotesisInclinacion(ctx: Contexto, vigasRampa: readonly string[] = [],
 }
 
 const coma = (x: number) => String(x).replace(".", ",");
-const NOMBRE_MATERIAL = { hormigon: "de hormigón", acero: "de acero", general: "de material general" } as const;
+const NOMBRE_MATERIAL = { hormigon: "de hormigón", acero: "de acero", madera: "de madera", general: "de material general" } as const;
 
 /** Las hipótesis de modelado de una compilación, en texto (C1-a, C1-c, C1-d, D4, C2, C3 y C4). */
 /** Luz mínima de un dintel para el aviso de C3-d, m: con 1,5 m, el diafragma ya rigidiza un 7 % (E6-3). */
@@ -1164,7 +1166,7 @@ function hipotesis(ctx: Contexto, op: OpcionesResueltas, piezas: Piezas, losas: 
   const conLosa = new Set(ctx.losas.map((l) => l.losa.planta));
   const conPano = new Set(ctx.panos.map((p) => p.pano.planta));
   const conDiafragma = [...new Set(piezas.diafragmas.map((d) => ctx.plantas[d.k]!.id))];
-  const sin = ctx.plantas.filter((p, k) => usadas.has(p.id) && diafragmaDe(ctx, k) !== "rigido").map((p) => (conLosa.has(p.id) ? `${p.id} (semirrígido: la membrana de sus losas)` : p.id));
+  const sin = ctx.plantas.filter((p, k) => usadas.has(p.id) && diafragmaDe(ctx, k) !== "rigido").map((p) => (conLosa.has(p.id) ? `${p.id} (semirrígido: la membrana de sus losas)` : ctx.deMadera.has(p.id) && p.diafragma === undefined ? `${p.id} (de madera: un entablado no lo es sin más; si lleva un tablero calculado como diafragma, escríbalo rígido)` : p.id));
   h.push(`Diafragma rígido en ${conDiafragma.length ? conDiafragma.join(", ") : "ninguna planta"}${sin.length ? `; sin diafragma en ${sin.join(", ")}` : ""}.`);
   if (alDiafragma.length)
     h.push(
@@ -1254,7 +1256,7 @@ function hipotesis(ctx: Contexto, op: OpcionesResueltas, piezas: Piezas, losas: 
       .map((p, i) => `${p.pano.id}: ${panos.porPano[i]!.length} viguetas de ${p.pano.seccion} cada ${coma(p.pano.intereje)} m a ${coma(Number((((Math.atan2(panos.marcos[i]!.d[1], panos.marcos[i]!.d[0]) * 180) / Math.PI + 180) % 180).toFixed(2)))}°, pp ${coma(p.pano.pp)} kN/m²`)
       .join("; ");
     h.push(
-      `Forjados unidireccionales como viguetas-barra (D2; ${lista}). Las viguetas de los paños contiguos con la misma dirección e intereje siguen las mismas rectas, centradas en su ancho, y son continuas sobre sus apoyos comunes (C4-a). Cada vigueta va de apoyo a apoyo (vigas, muros, pilares y bordes de losa), sin nudos intermedios y con la torsión liberada en un extremo; las de un voladizo la conservan (C4-c, E2-3).`,
+      `Forjados unidireccionales como viguetas-barra (D2; ${lista}). Las viguetas de los paños contiguos con la misma dirección e intereje siguen las mismas rectas, centradas en su ancho, y son continuas sobre sus apoyos comunes (C4-a). Cada vigueta va de apoyo a apoyo (vigas, muros, pilares y bordes de losa), sin nudos intermedios y con la torsión liberada en un extremo; las de un voladizo la conservan (C4-c, E2-3).${ctx.panos.some((p) => p.seccion.material === "madera") ? " Las de madera apoyan en los extremos de su recta sin pasarles momento (MD-i); donde siguen en otro paño, son continuas." : ""}`,
     );
     h.push(
       "Cargas de los paños (su pp, de superficie, lineales y puntuales): a las viguetas por la regla de la palanca en la dirección transversal, y a las vigas y los muros paralelos a ellas en sus lados la franja entre la última vigueta y la viga o el muro; la franja junto a un borde sin viga ni muro va a la última vigueta con su momento de transporte (C4-e). Las vigas bajo un paño pesan sólo lo que su ancho no pesa ya como paño: γ·h por su área menos el pp del paño, con el canto de la vigueta como canto del forjado (C2-g, AU-4).",

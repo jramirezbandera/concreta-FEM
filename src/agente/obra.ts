@@ -12,6 +12,8 @@
  */
 import type { CategoriaUso } from "../combinaciones/psi.ts";
 import { EXPOSICIONES, FLECHAS_ACTIVAS, type DatosArmado } from "../comprobaciones/armado.ts";
+import { erroresIncendioObra, type IncendioObra } from "../comprobaciones/incendio/datos.ts";
+import { erroresMaderaObra, type MaderaObra } from "../comprobaciones/madera/datos.ts";
 import type { Material, ModeloFisico } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 
@@ -64,6 +66,13 @@ export interface ObraProyecto {
   armado?: DatosArmado;
   /** CO5: el terreno bajo las zapatas. */
   terreno?: DatosTerreno;
+  /** MD: lo común a las piezas de madera (la clase de servicio). */
+  madera?: MaderaObra;
+  /**
+   * IN: la resistencia al fuego que se exige (R, minutos): la de la obra, la de cada planta y la de las
+   * zonas dibujadas, y el revestimiento por tipo de pieza. Sin ninguna escrita, el incendio no se comprueba.
+   */
+  incendio?: IncendioObra;
 }
 
 /** La familia de material de cada tipo: la que se propone y la que lista su desplegable. */
@@ -99,6 +108,8 @@ export function comprobarObra(o: ObraProyecto | undefined, m: ModeloFisico): Dia
     r.push({ codigo: "obra/armado", severidad: "error", mensaje: `La armadura mínima reducida de las losas de cimentación (minimaReducidaCimentacion) es true o false, y es ${String(a.minimaReducidaCimentacion)}.` });
   if (a?.flechaActiva !== undefined && !(FLECHAS_ACTIVAS as readonly number[]).includes(a.flechaActiva))
     r.push({ codigo: "obra/armado", severidad: "error", mensaje: `El límite de la flecha activa de la obra (flechaActiva) tiene que ser ${FLECHAS_ACTIVAS.join(", ")} (L/…), y es ${String(a.flechaActiva)}.` });
+  for (const e of erroresMaderaObra(o?.madera)) r.push({ codigo: "obra/madera", severidad: "error", mensaje: `${e[0]!.toUpperCase()}${e.slice(1)}.` });
+  for (const e of erroresIncendioObra(o?.incendio, m.plantas.map((x) => x.id))) r.push({ codigo: "obra/incendio", severidad: "error", ...e });
   // CO5: el terreno
   const t = o?.terreno;
   const terreno = (v: number | undefined, que: string, min: number, max: number, unidad: string) => {
@@ -125,6 +136,7 @@ export function limpiarObra(o: ObraProyecto | null | undefined): ObraProyecto | 
   // Una clave que no es un tipo se queda, para que la rechace el esquema
   for (const [k, v] of Object.entries(o.materiales ?? {})) if (!(TIPOS_OBRA as readonly string[]).includes(k) && v !== undefined) (materiales as Record<string, string>)[k] = v;
   const { uso: _u, materiales: _m, ...resto } = o;
+  for (const k of ["madera", "incendio"] as const) if (resto[k] && !Object.values(resto[k]!).some((v) => v !== undefined)) delete resto[k];
   const r: ObraProyecto = { ...(o.uso ? { uso: o.uso } : {}), ...(Object.keys(materiales).length ? { materiales } : {}), ...resto };
   return Object.keys(r).length ? r : undefined;
 }
@@ -154,6 +166,27 @@ export function seguirMateriales(o: ObraProyecto | undefined, renombres: Readonl
     }
   }
   return cambia ? limpiarObra({ ...o, materiales }) : o;
+}
+
+/** IN: lo del incendio tras una operación del editor: cada planta y cada zona, con el nuevo id de su planta, y sin las de una planta borrada. */
+export function seguirIncendioObra(o: ObraProyecto | undefined, renombres: ReadonlyMap<string, string>, antes: ModeloFisico, despues: ModeloFisico): ObraProyecto | undefined {
+  const x = o?.incendio;
+  if (!o || (!x?.plantas && !x?.zonas)) return o;
+  const eran = new Set(antes.plantas.map((p) => p.id));
+  const son = new Set(despues.plantas.map((p) => p.id));
+  let cambia = false;
+  /** El id nuevo de una planta; null, ya no está. */
+  const nueva = (id: string): string | null => {
+    if (!eran.has(id)) return id;
+    const n = renombres.get(id) ?? id;
+    if (n !== id || !son.has(n)) cambia = true;
+    return son.has(n) ? n : null;
+  };
+  const plantas = Object.fromEntries(Object.entries(x.plantas ?? {}).flatMap(([id, r]) => (nueva(id) === null ? [] : [[nueva(id)!, r]])));
+  const zonas = (x.zonas ?? []).flatMap((z) => (nueva(z.planta) === null ? [] : [{ ...z, planta: nueva(z.planta)! }]));
+  if (!cambia) return o;
+  const { plantas: _p, zonas: _z, ...resto } = x;
+  return limpiarObra({ ...o, incendio: { ...resto, ...(Object.keys(plantas).length ? { plantas } : {}), ...(zonas.length ? { zonas } : {}) } });
 }
 
 /** El material por defecto de un tipo, si está en el modelo. */

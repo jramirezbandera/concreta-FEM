@@ -506,7 +506,10 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
   }
 
   // Viguetas (C4): una recta por vigueta, con σ desde su primer extremo (σ − a en el marco del paño)
-  const TORSION: Seis<boolean> = [false, false, false, true, false, false];
+  // MD-i: las viguetas de madera apoyan en sus extremos, no se empotran. Donde se siguen dos de la misma recta
+  // (dos paños contiguos) son continuas, como las demás, y con un solo apoyo (un voladizo) lo conservan
+  const enNudo = new Map<number, number>();
+  for (const v of panos?.viguetas ?? []) for (const x of v.cadena) enNudo.set(x.nudo, (enNudo.get(x.nudo) ?? 0) + 1);
   for (const v of panos?.viguetas ?? []) {
     const pc = ctx.panos[v.pano]!;
     const z = ctx.cotas[v.k]!;
@@ -535,6 +538,12 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
         continue;
       }
       n++;
+      const suelta = pc.seccion.material === "madera" && cad.filter((x) => x.apoyo !== "libre").length > 1;
+      const [ai, aj] = [suelta && q === 0 && na.apoyo !== "libre" && enNudo.get(na.nudo) === 1, suelta && q + 2 === cad.length && nb.apoyo !== "libre" && enNudo.get(nb.nudo) === 1];
+      // C4-c (E2-3): sin torsión entre dos apoyos; un voladizo la conserva
+      const sinT = na.apoyo !== "libre" && nb.apoyo !== "libre";
+      const libI: Seis<boolean> | null = sinT || ai ? [false, false, false, sinT, ai, ai] : null;
+      const libJ: Seis<boolean> | null = aj ? [false, false, false, false, true, true] : null;
       barras.push({
         id: `${v.id}:${n}`,
         pieza: v.id,
@@ -547,8 +556,7 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
         seccion: pc.seccion.barra,
         material: pc.seccion.material,
         vz: [0, 0, 1],
-        // C4-c (E2-3): sin torsión entre dos apoyos; un voladizo la conserva
-        ...(na.apoyo !== "libre" && nb.apoyo !== "libre" ? { liberaciones: { i: TORSION } } : {}),
+        ...(libI || libJ ? { liberaciones: { ...(libI ? { i: libI } : {}), ...(libJ ? { j: libJ } : {}) } } : {}),
         s: [na.s, si, sj, nb.s],
       });
       recta.trozos.push({ desde: na.s, hasta: si, nudo: na.nudo });
@@ -827,8 +835,8 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
 }
 
 export function diafragmaDe(ctx: Contexto, k: number): "rigido" | "ninguno" {
-  // Fase LC: en la planta de una losa de cimentación, por defecto ninguno (sus nudos van al terreno)
-  return ctx.plantas[k]!.diafragma ?? (k === ctx.plantaBaja || ctx.losas.some((l) => l.losa.cimentacion !== undefined && ctx.planta.get(l.losa.planta) === k) ? "ninguno" : "rigido");
+  // Fase LC: en la planta de una losa de cimentación, por defecto ninguno (sus nudos van al terreno); MD-k: en una de madera, tampoco
+  return ctx.plantas[k]!.diafragma ?? (k === ctx.plantaBaja || ctx.deMadera.has(ctx.plantas[k]!.id) || ctx.losas.some((l) => l.losa.cimentacion !== undefined && ctx.planta.get(l.losa.planta) === k) ? "ninguno" : "rigido");
 }
 
 /** ¿Al nudo de arranque de un pilar «ninguno» le llega otra pieza (una viga, otro pilar, o una losa o un muro por su huella)? */

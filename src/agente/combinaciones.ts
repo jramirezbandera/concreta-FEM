@@ -30,7 +30,8 @@ export interface ConjuntoCombinaciones {
 
 export type Seleccion =
   | { tipo: "casos" }
-  | { tipo: "situaciones"; situaciones: Situacion[] }
+  /** `incendio`: de la ELU-ACC, sólo las de la situación de incendio (sin acción accidental). */
+  | { tipo: "situaciones"; situaciones: Situacion[]; incendio?: true }
   /** Combinaciones escritas como expresiones lineales de los casos. */
   | { tipo: "expresiones"; expresiones: string[] };
 
@@ -116,8 +117,10 @@ export function conjuntoCombinaciones(q: Consultas, seleccion: Seleccion): Respu
     }
     return { valido: true, valor: { descripcion: seleccion.expresiones.join("; "), nombres: seleccion.expresiones, etiquetas: seleccion.expresiones, factores }, diagnosticos: [] };
   }
-  const r = q.combinaciones({ situaciones: seleccion.situaciones });
-  if (!r.valido) return r;
+  const todas = q.combinaciones({ situaciones: seleccion.situaciones, ...(seleccion.incendio ? { incendio: true } : {}) });
+  if (!todas.valido) return todas;
+  const accidentales = seleccion.incendio ? casos.flatMap((c, k) => (c.accion?.tipo === "A" ? [k] : [])) : [];
+  const r = { ...todas, valor: accidentales.length ? todas.valor.filter((c) => accidentales.every((k) => c.factores[k] === 0)) : todas.valor };
   if (!r.valor.length) return no("consulta/sin-combinaciones", `Las situaciones ${seleccion.situaciones.join(", ")} no dan ninguna combinación con estos casos.`);
   return {
     valido: true,

@@ -16,6 +16,7 @@ import { usePaneles } from "../armazon/paneles.ts";
 import { Aviso, Seccion, AvisoDesactualizado } from "../componentes/comunes.tsx";
 import { Dialogo } from "../editor/Dialogos.tsx";
 import { useVisor } from "../contexto.ts";
+import { obraZapatasDeObra } from "../../../src/visor/comprobaciones.ts";
 import { usePedido } from "../sesion/usePedido.ts";
 import type { Pedido } from "../../../src/visor/protocolo.ts";
 
@@ -145,7 +146,7 @@ export function EspacioRevision() {
   const claveArmado = JSON.stringify({
     ...(ed?.proyecto.armado ? { armado: ed.proyecto.armado } : {}),
     ...(obra?.armado ? { datos: obra.armado } : {}),
-    obraZapatas: { ...(obra?.terreno ? { terreno: obra.terreno } : {}), ...(obra?.materiales?.zapatas ? { hormigon: obra.materiales.zapatas } : {}) },
+    obraZapatas: obraZapatasDeObra(obra),
   });
   const conArmado = useMemo(() => (ed ? (JSON.parse(claveArmado) as Omit<Extract<Pedido, { tipo: "revision-armado" }>, "tipo">) : {}), [ed, claveArmado]);
   // Primero sin el peso propio calculado (una compilación más, ~2 s en un edificio grande) ni las

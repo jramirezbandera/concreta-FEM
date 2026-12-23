@@ -419,10 +419,17 @@ export function clasesSolido(s: Sesion, tipo: Exclude<TipoComprobacion, "punzona
     const vanos = new Map<string, { t0: number; t1: number; c: number }[]>();
     for (const p of r.valor.fichas) if (p.tramo) (vanos.get(p.pieza) ?? vanos.set(p.pieza, []).get(p.pieza)!).push({ t0: p.tramo[0], t1: p.tramo[1], c: de(p) });
     const vigas = new Map((f.vigas ?? []).map((v) => [v.id, v]));
+    // MD2: un forjado de viguetas de madera, entero
+    const sonPanos = new Set((f.panos ?? []).map((x) => x.id));
+    const panos = new Map(r.valor.fichas.filter((p) => sonPanos.has(p.pieza)).map((p) => [p.pieza, de(p)]));
     const T = sol.triangulos;
     const [ox, oy] = sol.origen;
     for (let t = 0; t < n; t++) {
       const o = sol.objetos[sol.objeto[t]!]!;
+      if (o.tipo === "pano") {
+        clase[t] = panos.get(o.id) ?? 0;
+        continue;
+      }
       const vs = o.tipo === tipoSolido ? vanos.get(o.id) : undefined;
       const v = vs && vigas.get(o.id);
       if (!vs || !v) continue;

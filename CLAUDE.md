@@ -1553,6 +1553,11 @@
   - **`fijas`** (en el armado de cada parte, la lista de lo que ha puesto el usuario por su ruta) y **`fijo`** (en un refuerzo, unos cercos de losa o un dintel): «Proponer» y `fem armar` lo conservan, calculan lo demás con ello y dicen qué se queda corto. En todas las piezas (`src/comprobaciones/fijas.ts`). Sin nada fijado, lo propuesto es lo de antes.
   - **El banco de armado** (`FormArmado.tsx`, `EditorBarra.tsx`): se guarda solo, un paso de deshacer por cambio, con un candado en cada armadura; un clic en una barra del despiece la edita ahí mismo, en todos los vanos que cruza; el formulario de un vano, en tres columnas como el dibujo.
   - **Las patillas (cambia CO6-h):** en un apoyo extremo y en la punta de un voladizo, siempre con patilla, de 10 Ø como mínimo.
+- **2026-12-23: plan de la fase MD, la madera** (`docs/fem3d/madera.md`; MD1 hecho, abajo). Decisiones MD-a…MD-l, las principales confirmadas por el usuario (valores EN, tabla G.1 en el par y nudillo, uniones articuladas, sin diafragma rígido, γM = 1,0 en sismo), y tramos MD1 (material y comprobaciones) a MD5 (sombra).
+  - Los módulos de Concreta sirven por su catálogo; sus fórmulas son de un solo plano y en una cubierta quedan cortas: hacen falta propias en los dos ejes.
+  - Medido en las cubiertas calculadas: lo que más pesa es el incendio (R30) y el pandeo del par con nudillo (DB SE-M tabla G.1), que con β = 1 entre nudos queda corto.
+  - Para meterlas en la app falta que una barra apoye en otra y a media altura (`dz`).
+  - **El incendio, común a todos los materiales** (plan de la fase IN, `docs/fem3d/incendio.md`; pedido por el usuario): opcional, con la R por obra, planta, zona dibujada y pieza, y aparte del «cumple»; cada pieza dice hasta qué R llega sola y qué protección le falta. Con los módulos de Concreta para hormigón y acero. Medido: el hormigón llega solo a R 60 (el reticular es el justo); el acero desnudo, a nada.
 - **2026-12-23: las vigas peraltadas y la ficha de la viga** (de la prueba de uso; `desniveles.md` §11). `Viga.posicion`: `"descolgada"` (por defecto, el mismo modelo bit a bit) o `"peraltada"`, con la cara inferior en la del forjado y el resto del canto por encima.
   - En el cálculo sólo cambia lo que ocupa en el nudo del pilar (por `desnivelesVigas`, de DN) y su peso sobre un muro. Sólo de hormigón rectangular y junto a forjados horizontales.
   - **Los cercos de los que cuelga el forjado,** comprobados y propuestos (a petición del usuario; `comprobaciones.md` §8.56): fila `<zona>/suspension`, además de los del cortante y la torsión (CE A19 §6.2.1(9)), con la carga de las fuerzas nodales (`Consultas.suspensionViga`). SU-a…SU-d, confirmadas por el usuario el mismo día.
@@ -1562,7 +1567,25 @@
   - **El sólido:** la viga rectangular de hormigón pasa por el nudo, y el pilar y el muro llegan hasta su cara de abajo; bajo una losa inclinada, su cabeza sigue lo que tiene encima. Antes el pilar iba dentro de la viga (sus caras, a rayas) y asomaba por la cubierta.
   - **La ficha del muro:** la planta con sus tramos, el alzado del elegido y el empuje en sección, en lugar del muro desarrollado entero.
   - Pruebas: `solido.test.ts`, `inclinada*.test.ts` y `app/src/test/fichaMuro.test.tsx`.
+- **2026-12-23: MD1 e IN1 hechos, la madera y su resistencia al fuego** (`madera.md` §6, `incendio.md` §7). Sin madera ni R escritas, los números de antes.
+  - **El material** `{ tipo: "madera", clase: "GL24h" }` en pilares, vigas, barras y viguetas (sección rectangular). Sin los modificadores D4, sin diafragma rígido por defecto en una planta con sólo forjados de madera, y con las viguetas apoyadas en sus extremos.
+  - **Las comprobaciones** (`src/comprobaciones/madera/`), propias y en los dos ejes: ELU, las tres flechas del DB SE con fluencia y γM = 1,0 con el sismo. `armado.madera` lleva los β, las sujeciones y la clase de servicio de cada pieza.
+  - **El incendio** (`src/comprobaciones/incendio/`), opcional: la R de la obra, por planta y por zona dibujada (`obra.incendio`, herramienta «Zona de incendio»), y por pieza (`armado.incendio`). Va aparte del «cumple», en su columna. **Sólo se calcula en la madera;** en hormigón y acero vale un sistema ensayado, y si no, «sin comprobar».
+  - **Validación:** 522 de 595 barras de las cubiertas calculadas, igual (≤ 0,6 puntos); de las otras, en 62 manda el sismo del listado, que ahí no va, y 11 no están explicadas. Además, los módulos de Concreta en un plano, un oráculo en Python y una referencia congelada.
+  - **Corregido de paso:** los β y arriostramientos escritos del acero (`armado.acero`) no llegaban a Comprobación.
+  - **No hace:** la tabla G.1 no se aplica sola (MD3), ni las uniones, la compresión perpendicular o la vibración. **Por confirmar por el usuario:** MD-b, MD-e, MD-h, MD-j, MD-l, MD1-a…MD1-d, IN-e, IN-f, IN-g e IN1-a.
+- **2026-12-23: MD2 hecho, las viguetas de madera** (`madera.md` §7). Se comprueban todas las de cada forjado, también a incendio, y se da un resultado por paño con la peor de cada comprobación. El cálculo no cambia.
+  - `src/comprobaciones/viguetas.ts`; `viguetas` en `fem comprobar` (`--tipo viguetas`), una fila de la pestaña Vigas en la app, la planta y el 3D por su clase, y el informe.
+  - Los datos, en `armado.madera.<paño>` (con `cargaCompartida`, ksys = 1,1) y `armado.incendio.<paño>`; el revestimiento de todas, en `obra.incendio.proteccion.viguetas`.
+  - **Validación:** a mano (1e-6), la misma vigueta escrita como viga, el giro de 90° y la referencia congelada.
+  - **Por confirmar por el usuario:** MD2-a…MD2-d. **No hace:** el tablero, la carga concentrada, la compresión en los apoyos y la vibración. Los bancos de Chrome no se han pasado.
+- **2026-12-23: IN2 hecho, el hormigón en incendio** (`incendio.md` §8). Pilares, vigas, losas macizas, reticulares y muros, con su armado escrito y las tablas del anejo C del DB SI. El armado propuesto, el «cumple» y el cálculo no cambian.
+  - `src/comprobaciones/incendio/hormigon.ts` (tablas y reglas del texto) y `piezasHormigon.ts` (la sección de cada pieza); la copia de Concreta gana `lib/incendio/anejoC.ts`.
+  - `incendio` en las losas y los muros de `fem comprobar`, y en la tabla, la ficha y el informe. `armado.incendio.<losa o muro>`, `relacionLuces` en una losa, `obra.incendio.aridos` y la protección `guarnecido` (mortero de yeso).
+  - **Validación:** las tablas releídas de la norma, cuentas a mano y la referencia congelada `congelado-in2.json`.
+  - **Por confirmar por el usuario:** IN2-a…IN2-e. **No hace:** el espesor EI ni los unidireccionales de hormigón. Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
+  - **lo siguiente de la madera y el incendio:** IN3 (el acero) y MD3 (las cubiertas de barras);
   - **decidido el 2026-10-14:** se acepta el coste de F3 (la esquina fina se queda) y se aparca la rigidez de F2-9 hasta volver a tocar el mallador (`fase-f2.md` §4);
   - **hecha el 2026-10-19:** la fase HR (C2-d a todos los pilares, F2-9), con su oráculo externo y la regresión de precisión local (`fase-hr.md`);
   - **hecho el 2026-10-19:** el diagnóstico del `my` de la cubierta de la vivienda (0,82) y de P5 (`fase-lv.md` §2.1): lo que queda es del modelo de CYPE y tiene que mirarlo el usuario;

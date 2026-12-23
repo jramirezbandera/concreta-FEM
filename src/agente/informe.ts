@@ -17,6 +17,7 @@ import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { ModosAgente, Resumen, SegundoOrdenAgente, SismoAgente } from "./consultas.ts";
 import type { VientoCalculado } from "../compilador/viento.ts";
 import { fraccionInclinacion, type ImperfeccionCalculada } from "../compilador/imperfeccion.ts";
+import type { ResultadoIncendio } from "../comprobaciones/incendio/resultado.ts";
 import type { Proyecto } from "./proyecto.ts";
 import { num, separacion, type Comprobacion, type SensatezModelo } from "./sensatez.ts";
 import type { SensatezResultados } from "./sensatezResultados.ts";
@@ -52,7 +53,7 @@ export interface ParteInforme {
   /** «N1 → N2», «vano 1 · P1 – P2», «maciza», «N2 · L1», «centrada». */
   parte: string;
   pieza: string;
-  origen: "proyecto" | "propuesto" | "sin-armado" | "sin-armadura" | "no-aplica" | "acero";
+  origen: "proyecto" | "propuesto" | "sin-armado" | "sin-armadura" | "no-aplica" | "acero" | "madera";
   texto?: string;
   cumple: boolean;
   aprovechamiento: number | null;
@@ -60,6 +61,8 @@ export interface ParteInforme {
   manda?: { descripcion: string; articulo: string; comb?: string; lugar?: string };
   /** Lo que queda sin comprobar, en palabras. */
   pendientes: readonly string[];
+  /** Fase IN: su resistencia al fuego, si se le pide alguna. */
+  incendio?: ResultadoIncendio;
 }
 
 /**
@@ -517,12 +520,50 @@ function seccionComprobaciones(c: ComprobacionesInforme, b: Bloque[]): void {
     });
     if (malas.length > PARTES_COMPROBACION) b.push({ tipo: "parrafo", texto: `… y ${malas.length - PARTES_COMPROBACION} más (todas, con «fem comprobar --todos»).` });
   }
+  const deMadera = c.tipos.some((t) => t.partes.some((x) => x.origen === "madera"));
+  if (deMadera)
+    b.push({
+      tipo: "parrafo",
+      texto: "Las piezas de madera se comprueban con el DB SE-M (2019) y los valores de las UNE-EN 338:2016 y 14080:2013. No se comprueban las uniones ni los herrajes, la compresión perpendicular a la fibra en los apoyos, los rebajes y entalladuras, el tablero de los forjados, ni su vibración. De las viguetas de cada forjado se da la peor.",
+    });
+  seccionIncendio(c, deMadera, b);
   if (c.avisos.length) {
     b.push({ tipo: "titulo", nivel: 3, texto: "Avisos de las comprobaciones" });
     const items = c.avisos.slice(0, AVISOS_POR_COMPROBACION);
     if (c.avisos.length > AVISOS_POR_COMPROBACION) items.push(`… y ${c.avisos.length - AVISOS_POR_COMPROBACION} más.`);
     b.push({ tipo: "lista", items: [...items] });
   }
+}
+
+const ESTADO_INCENDIO: Record<ResultadoIncendio["estado"], string> = { cumple: "llega sola", protegida: "protegida", "necesita-proteccion": "necesita protección", "sin-comprobar": "sin comprobar" };
+
+/** Fase IN: la resistencia al fuego de cada pieza a la que se le pide alguna. Con madera y sin ninguna escrita, una línea. */
+function seccionIncendio(c: ComprobacionesInforme, deMadera: boolean, b: Bloque[]): void {
+  const con = c.tipos.flatMap((t) => t.partes.filter((x) => x.incendio).map((x) => ({ t: t.tipo, x, r: x.incendio! })));
+  if (!con.length) {
+    if (deMadera) b.push({ tipo: "parrafo", texto: "La resistencia al fuego no se ha comprobado: el proyecto no pide ninguna R." });
+    return;
+  }
+  b.push({ tipo: "titulo", nivel: 2, texto: "Resistencia al fuego" });
+  b.push({
+    tipo: "parrafo",
+    texto:
+      "Con las combinaciones de la situación de incendio (DB SE 4.4) y la R que pide el proyecto. La madera, por el método de la sección reducida del DB SI (anejo E); el hormigón, por las tablas del anejo C, con su armado y su recubrimiento, y sólo la capacidad portante (R): el espesor que un forjado o un muro necesita para compartimentar (EI) no se mira. Va aparte de las comprobaciones de arriba: una pieza que necesita protección puede cumplir como estructura. En el acero, por ahora, sólo cuenta un sistema de protección ensayado; lo demás sale sin comprobar. Tampoco se comprueban las uniones ni los forjados de viguetas que no son de madera.",
+  });
+  const n = (t: string, e: ResultadoIncendio["estado"]) => String(con.filter((y) => y.t === t && y.r.estado === e).length);
+  b.push({ tipo: "tabla", cabecera: ["Tipo", "Con R pedida", "Llegan solas", "Protegidas", "Necesitan protección", "Sin comprobar"], numericas: [1, 2, 3, 4, 5], filas: c.tipos.filter((t) => con.some((y) => y.t === t.tipo)).map((t) => [NOMBRE_TIPO[t.tipo], String(con.filter((y) => y.t === t.tipo).length), n(t.tipo, "cumple"), n(t.tipo, "protegida"), n(t.tipo, "necesita-proteccion"), n(t.tipo, "sin-comprobar")]) });
+  const orden: Record<ResultadoIncendio["estado"], number> = { "necesita-proteccion": 0, "sin-comprobar": 1, protegida: 2, cumple: 3 };
+  const filas = con.filter((y) => y.r.estado !== "cumple").sort((a, z) => orden[a.r.estado] - orden[z.r.estado]);
+  if (filas.length)
+    b.push({
+      tipo: "tabla",
+      cabecera: ["Tipo", "Pieza", "Parte", "Sección", "R pedida", "Estado", "Detalle"],
+      filas: filas.slice(0, PARTES_COMPROBACION).map(({ t, x, r }) => [NOMBRE_TIPO[t], x.pieza, x.parte, x.texto ?? "—", `R ${r.exigida}${r.origen === "obra" ? "" : ` (${r.origen === "pieza" ? "de la pieza" : `${r.origen} ${r.nombre ?? ""}`.trim()})`}`, ESTADO_INCENDIO[r.estado], r.texto]),
+    });
+  const avisos = new Map<string, string[]>();
+  for (const y of con) for (const a of y.r.avisos ?? []) avisos.set(a, [...(avisos.get(a) ?? []), y.t === "pilares" || y.t === "vigas" ? `${y.x.pieza} (${y.x.parte})` : y.x.pieza]);
+  if (avisos.size) b.push({ tipo: "lista", items: [...avisos].map(([a, ps]) => `${a} ${ps.slice(0, 6).join(", ")}${ps.length > 6 ? ` y ${ps.length - 6} más` : ""}.`) });
+  if (filas.length > PARTES_COMPROBACION) b.push({ tipo: "parrafo", texto: `… y ${filas.length - PARTES_COMPROBACION} más (todas, con «fem comprobar --todos»).` });
 }
 
 export function markdown(doc: readonly Bloque[]): string {

@@ -10,6 +10,8 @@
  */
 import { erroresArmado, erroresArmadoForjado, erroresArmadoViga, erroresPlaca, erroresPunzonamiento, erroresVigaCimentacion, erroresZapata, erroresZapataCombinada, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraPunzonamiento, type PlacaPunzonamiento, type VigaCimentacion, type Zapata, type ZapataCombinada } from "../comprobaciones/armado.ts";
 import { erroresDatosAcero, type DatosAcero } from "../comprobaciones/acero/datos.ts";
+import { erroresDatosIncendio, type DatosIncendio } from "../comprobaciones/incendio/datos.ts";
+import { erroresDatosMadera, type DatosMadera } from "../comprobaciones/madera/datos.ts";
 import { erroresArmadoMuro, type ArmadoMuro } from "../comprobaciones/armadoMuros.ts";
 import { erroresZapataCorrida, type CentradoraCorrida, type ZapataCorrida } from "../comprobaciones/armadoCorridas.ts";
 import type { ModeloFisico } from "../compilador/fisico.ts";
@@ -83,6 +85,16 @@ export interface ArmadoProyecto {
    * superior arriostrada si la viga tiene un forjado encima).
    */
   acero?: Record<string, DatosAcero>;
+  /**
+   * MD: lo mismo de cada pieza de madera (un pilar, una viga, una barra o, para sus viguetas, un paño, por su id): los β de su pandeo,
+   * la distancia entre los puntos que sujetan de lado cada borde y su clase de servicio, si no es la de la obra.
+   */
+  madera?: Record<string, DatosMadera>;
+  /**
+   * IN: lo que una pieza (por su id) lleva distinto frente al fuego: su resistencia exigida, sus caras
+   * expuestas y su revestimiento. Lo común, en `obra.incendio`.
+   */
+  incendio?: Record<string, DatosIncendio>;
   /**
    * MU3: el armado de cada muro de hormigón (su id): la parrilla vertical y horizontal de cada cara,
    * los refuerzos en rectángulos del muro desarrollado y el β de su pandeo.
@@ -266,9 +278,22 @@ export function comprobarArmado(a: ArmadoProyecto | undefined, m: ModeloFisico):
     }
   }
   const lineales = new Set([...(m.pilares ?? []), ...(m.vigas ?? []), ...(m.barras ?? [])].map((x) => x.id));
+  // MD2: los de la madera y el incendio, también de un forjado de viguetas (por su id, para todas ellas)
+  const panos = new Set((m.panos ?? []).map((x) => x.id));
   for (const [id, d] of Object.entries(a.acero ?? {})) {
     if (!lineales.has(id)) r.push({ codigo: "armado/acero", severidad: "error", mensaje: `Hay datos de acero de «${id}», que no es un pilar, una viga ni una barra del modelo.`, ids: [id] });
     for (const e of erroresDatosAcero(d)) r.push({ codigo: "armado/acero", severidad: "error", mensaje: `Los datos de acero de ${id} no valen: ${e}.`, ids: [id] });
+  }
+  for (const [id, d] of Object.entries(a.madera ?? {})) {
+    if (!lineales.has(id) && !panos.has(id)) r.push({ codigo: "armado/madera", severidad: "error", mensaje: `Hay datos de madera de «${id}», que no es un pilar, una viga, una barra ni un forjado de viguetas del modelo.`, ids: [id] });
+    if (d?.cargaCompartida !== undefined && !panos.has(id)) r.push({ codigo: "armado/madera", severidad: "error", mensaje: `La carga compartida (ksys) es de las viguetas de un forjado, y «${id}» no lo es.`, ids: [id] });
+    for (const e of erroresDatosMadera(d)) r.push({ codigo: "armado/madera", severidad: "error", mensaje: `Los datos de madera de ${id} no valen: ${e}.`, ids: [id] });
+  }
+  for (const [id, d] of Object.entries(a.incendio ?? {})) {
+    const esLosa = (m.losas ?? []).some((l) => l.id === id);
+    if (!lineales.has(id) && !panos.has(id) && !esLosa && !(m.muros ?? []).some((w) => w.id === id)) r.push({ codigo: "armado/incendio", severidad: "error", mensaje: `Hay datos de incendio de «${id}», que no es un pilar, una viga, una barra, un forjado ni un muro del modelo.`, ids: [id] });
+    if (d?.relacionLuces !== undefined && !esLosa) r.push({ codigo: "armado/incendio", severidad: "error", mensaje: `La relación de luces es de una losa, y «${id}» no lo es.`, ids: [id] });
+    for (const e of erroresDatosIncendio(d)) r.push({ codigo: "armado/incendio", severidad: "error", mensaje: `Los datos de incendio de ${id} no valen: ${e}.`, ids: [id] });
   }
   const deMuro = new Map((m.muros ?? []).map((w) => [w.id, w]));
   for (const [id, w] of Object.entries(a.muros ?? {})) {
@@ -351,6 +376,8 @@ export function limpiarArmado(a: ArmadoProyecto | undefined): ArmadoProyecto | u
   for (const id of Object.keys(a.zapatasCombinadas ?? {}).sort()) zapatasCombinadas[id] = a.zapatasCombinadas![id]!;
   const acero: Record<string, DatosAcero> = {};
   for (const id of Object.keys(a.acero ?? {}).sort()) if (a.acero![id] && Object.keys(a.acero![id]!).length) acero[id] = a.acero![id]!;
+  const conDatos = <T extends object>(de: Record<string, T> | undefined): Record<string, T> => Object.fromEntries(Object.keys(de ?? {}).sort().flatMap((id) => (de![id] && Object.keys(de![id]!).length ? [[id, de![id]!]] : [])));
+  const [madera, incendio] = [conDatos(a.madera), conDatos(a.incendio)];
   const muros: Record<string, ArmadoMuro> = {};
   for (const id of Object.keys(a.muros ?? {}).sort()) muros[id] = a.muros![id]!;
   const zapatasCorridas: Record<string, ZapataCorrida> = {};
@@ -368,6 +395,8 @@ export function limpiarArmado(a: ArmadoProyecto | undefined): ArmadoProyecto | u
     ...(Object.keys(vigasCimentacion).length ? { vigasCimentacion } : {}),
     ...(Object.keys(zapatasCombinadas).length ? { zapatasCombinadas } : {}),
     ...(Object.keys(acero).length ? { acero } : {}),
+    ...(Object.keys(madera).length ? { madera } : {}),
+    ...(Object.keys(incendio).length ? { incendio } : {}),
     ...(Object.keys(muros).length ? { muros } : {}),
     ...(Object.keys(zapatasCorridas).length ? { zapatasCorridas } : {}),
   };
@@ -437,23 +466,27 @@ export function seguirPilares(a: ArmadoProyecto | undefined, renombres: Readonly
   return cambia ? limpiarArmado({ ...a, ...(pilares ? { pilares } : {}), ...(punzonamiento ? { punzonamiento } : {}), ...(placas ? { placas } : {}) }) : a;
 }
 
-/** Lo mismo con los datos de las piezas de acero (pilares, vigas y barras): la renombrada, con su nuevo id; la borrada, fuera. */
+/** Lo mismo con los datos de las piezas de acero, los de las de madera y los de incendio (pilares, vigas, barras, forjados y muros): la renombrada, con su nuevo id; la borrada, fuera. */
 export function seguirAcero(a: ArmadoProyecto | undefined, renombres: ReadonlyMap<string, string>, antes: ModeloFisico, despues: ModeloFisico): ArmadoProyecto | undefined {
-  if (!a?.acero) return a;
-  const ids = (m: ModeloFisico) => new Set([...(m.pilares ?? []), ...(m.vigas ?? []), ...(m.barras ?? [])].map((x) => x.id));
+  if (!a?.acero && !a?.madera && !a?.incendio) return a;
+  const ids = (m: ModeloFisico) => new Set([...(m.pilares ?? []), ...(m.vigas ?? []), ...(m.barras ?? []), ...(m.panos ?? []), ...(m.losas ?? []), ...(m.muros ?? [])].map((x) => x.id));
   const [eran, son] = [ids(antes), ids(despues)];
-  const acero: Record<string, DatosAcero> = {};
   let cambia = false;
-  for (const [id, d] of Object.entries(a.acero)) {
-    const n = eran.has(id) ? (renombres.get(id) ?? id) : id;
-    if (n !== id) cambia = true;
-    if (eran.has(id) && !son.has(n)) {
-      cambia = true;
-      continue;
+  const seguir = <T,>(de: Record<string, T> | undefined): Record<string, T> => {
+    const r: Record<string, T> = {};
+    for (const [id, d] of Object.entries(de ?? {})) {
+      const n = eran.has(id) ? (renombres.get(id) ?? id) : id;
+      if (n !== id) cambia = true;
+      if (eran.has(id) && !son.has(n)) {
+        cambia = true;
+        continue;
+      }
+      r[n] = d;
     }
-    acero[n] = d;
-  }
-  return cambia ? limpiarArmado({ ...a, acero }) : a;
+    return r;
+  };
+  const [acero, madera, incendio] = [seguir(a.acero), seguir(a.madera), seguir(a.incendio)];
+  return cambia ? limpiarArmado({ ...a, acero, madera, incendio }) : a;
 }
 
 /** MU3: lo mismo con el armado de los muros: el renombrado, con su nuevo id; el borrado, fuera. */

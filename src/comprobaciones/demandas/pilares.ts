@@ -127,10 +127,21 @@ export function demandasInteriores(q: Consultas, id: string, desde: number, hast
   return r;
 }
 
-function calcularDemandasPilar(q: Consultas, id: string, situaciones: readonly Situacion[]): Respuesta<DemandasPilar> {
+const GUARDADAS_INCENDIO = new WeakMap<Consultas, Map<string, Respuesta<DemandasPilar>>>();
+
+/** Fase IN: las demandas de un pilar en las combinaciones de incendio. */
+export function demandasPilarIncendio(q: Consultas, id: string): Respuesta<DemandasPilar> {
+  let m = GUARDADAS_INCENDIO.get(q);
+  if (!m) GUARDADAS_INCENDIO.set(q, (m = new Map()));
+  let r = m.get(id);
+  if (!r) m.set(id, (r = calcularDemandasPilar(q, id, ["ELU-ACC"], true)));
+  return r;
+}
+
+function calcularDemandasPilar(q: Consultas, id: string, situaciones: readonly Situacion[], incendio = false): Respuesta<DemandasPilar> {
   const tr = q.pilar(id);
   if (!tr.valido) return tr;
-  const cj = conjuntoCombinaciones(q, { tipo: "situaciones", situaciones: [...situaciones] });
+  const cj = conjuntoCombinaciones(q, { tipo: "situaciones", situaciones: [...situaciones], ...(incendio ? { incendio: true } : {}) });
   if (!cj.valido) return cj;
   const diagnosticos: Diagnostico[] = [...tr.diagnosticos, ...cj.diagnosticos];
   const so = q.segundoOrden({ situaciones: [...situaciones] });

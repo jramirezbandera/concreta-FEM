@@ -13,6 +13,9 @@
  *    (`obra.armado.zapatasRigidas`, por defecto sí). No entran en el cálculo: sólo en la
  *    comprobación y la propuesta de las zapatas. ZT: salvo «Zapatas en el cálculo»
  *    (`armado.cimentacionEnCalculo`), con el balasto que da el ingeniero (sin valor por defecto).
+ *    IN: la resistencia al fuego (`obra.incendio`: de toda la obra, por plantas y por zonas dibujadas, y
+ *    el revestimiento por tipo de pieza) y MD: la clase de servicio de la madera (`obra.madera`). Fuera
+ *    del cálculo: sólo en la comprobación.
  * 5. Acciones, plantas y casos: resúmenes con su acceso (las fichas y gestores que ya existen).
  * 6. Normas: una línea, sin elegir.
  *
@@ -22,7 +25,7 @@
  * aquí (si vale), porque sólo hay un diálogo abierto a la vez. Los textos no nombran programas
  * comerciales.
  */
-import { MapPin } from "lucide-react";
+import { Flame, MapPin } from "lucide-react";
 import { useMemo, useState } from "react";
 import { IcCasos, IcMateriales, IcObra, IcZapata } from "../armazon/iconos.tsx";
 import { PaginaConIndice, Parte, type ParteIndice } from "./Indice.tsx";
@@ -43,6 +46,10 @@ import { fmt, plural, textoApp } from "../fmt.ts";
 import { Dialogo } from "./Dialogos.tsx";
 import { CampoEmplazamiento, Etiqueta, useEmplazamiento } from "./Emplazamiento.tsx";
 import { abrirGestor, cerrarGestor, type PedidoGestor } from "./referencia.tsx";
+import { borradorProteccion, leerProteccion, OPCIONES_R, TEXTO_SERVICIO, type BorradorProteccion } from "../../../src/editor/maderaDatos.ts";
+import type { IncendioObra, Resistencia, TipoIncendio } from "../../../src/comprobaciones/incendio/datos.ts";
+import { CLASE_SERVICIO_DEFECTO, CLASES_SERVICIO, type ClaseServicio } from "../../../src/comprobaciones/madera/datos.ts";
+import { CampoRevestimiento } from "./Proteccion.tsx";
 
 const AYUDA = {
   nombre: "El nombre de la obra: sale en la barra de título, en «Mis proyectos» y en el informe. No cambia el cálculo.",
@@ -98,6 +105,14 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
   // ZT: las zapatas y las vigas de cimentación en el cálculo, con su balasto (va en `armado`)
   const [enCalculo, setEnCalculo] = useState(!!p.armado?.cimentacionEnCalculo);
   const [balasto, setBalasto] = useState(textoNumero(p.armado?.cimentacionEnCalculo?.balasto));
+  // MD e IN: la clase de servicio de la madera y la resistencia al fuego (sin ninguna R, no se comprueba)
+  const inc = p.obra?.incendio;
+  const [servicio, setServicio] = useState(p.obra?.madera?.claseServicio ? String(p.obra.madera.claseServicio) : "");
+  const [rObra, setRObra] = useState(inc?.resistencia === undefined ? "" : String(inc.resistencia));
+  const [rPlantas, setRPlantas] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(inc?.plantas ?? {}).map(([k, v]) => [k, String(v)])));
+  const [zonas, setZonas] = useState(() => [...(inc?.zonas ?? [])]);
+  const [revest, setRevest] = useState<Record<TipoIncendio, BorradorProteccion>>(() => ({ pilares: borradorProteccion(inc?.proteccion?.pilares), vigas: borradorProteccion(inc?.proteccion?.vigas), barras: borradorProteccion(inc?.proteccion?.barras), viguetas: borradorProteccion(inc?.proteccion?.viguetas), losas: borradorProteccion(inc?.proteccion?.losas), muros: borradorProteccion(inc?.proteccion?.muros) }));
+  const [aridos, setAridos] = useState<string>(inc?.aridos ?? "");
   const [error, setError] = useState<string | null>(null);
 
   const elegibles = useMemo(() => materialesElegibles(m), [m]);
@@ -164,6 +179,26 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
     const mats = Object.fromEntries(TIPOS_OBRA.filter((t) => materiales[t]).map((t) => [t, materiales[t]!]));
     if (Object.keys(mats).length) obra.materiales = mats;
     else delete obra.materiales;
+    // MD e IN
+    if (servicio) obra.madera = { ...obra.madera, claseServicio: Number(servicio) as ClaseServicio };
+    else if (obra.madera) {
+      const { claseServicio: _c, ...resto } = obra.madera;
+      if (Object.keys(resto).length) obra.madera = resto;
+      else delete obra.madera;
+    }
+    const nuevo: IncendioObra = {};
+    if (rObra) nuevo.resistencia = Number(rObra) as Resistencia;
+    const dePlantas = Object.entries(rPlantas).filter(([, r]) => r !== "");
+    if (dePlantas.length) nuevo.plantas = Object.fromEntries(dePlantas.map(([k, r]) => [k, Number(r) as Resistencia]));
+    if (zonas.length) nuevo.zonas = zonas;
+    if (aridos) nuevo.aridos = aridos as NonNullable<IncendioObra["aridos"]>;
+    for (const [t, b] of Object.entries(revest) as [TipoIncendio, BorradorProteccion][]) {
+      const r = leerProteccion(b, inc?.proteccion?.[t]);
+      if (!r.ok) return { error: `Revestimiento de ${t}: ${r.error}` };
+      if (r.proteccion) nuevo.proteccion = { ...nuevo.proteccion, [t]: r.proteccion };
+    }
+    if (Object.keys(nuevo).length) obra.incendio = nuevo;
+    else delete obra.incendio;
     // ZT: la cimentación en el cálculo, en el armado del proyecto (sin balasto no se escribe: no hay valor por defecto)
     const kb = leerNumero(balasto);
     const antes = p.armado?.cimentacionEnCalculo;
@@ -190,7 +225,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
       ops.push(...r.operaciones);
     }
     return { operaciones: ops, vacio: ops.length === 0 };
-  }, [emp.valor, nombre, descripcion, uso, materiales, existentes, aCambiar, conViento, conSismo, terreno, recZapatas, rigidas, enCalculo, balasto, a, p, m]);
+  }, [emp.valor, nombre, descripcion, uso, materiales, existentes, aCambiar, conViento, conSismo, terreno, recZapatas, rigidas, enCalculo, balasto, a, p, m, servicio, rObra, rPlantas, zonas, revest, aridos, inc]);
 
   /** Aplica lo escrito; true si se pudo (o no había nada). */
   const escribir = (): boolean => {
@@ -245,11 +280,16 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
   const lugar = emp.municipio?.nombre ?? (emp.nombreLibre || emp.prov?.nombre);
   const deAcciones = [conViento && a.viento && "viento", conSismo && a.sismo && "sismo", casoNieve && "nieve"].filter(Boolean).join(", ");
   const sinBalasto = enCalculo && leerNumero(balasto) === undefined;
+  // La R de la obra y las distintas de sus plantas y sus zonas
+  const rs = [...Object.values(rPlantas), ...zonas.map((z) => String(z.resistencia))].filter((r) => r && r !== "0" && r !== rObra);
+  const conR = [...new Set([...(rObra && rObra !== "0" ? [rObra] : []), ...rs])].map((r) => `R ${r}`);
+  const conMadera = m.materiales.some((x) => x.tipo === "madera") || !!servicio;
   const partes: ParteIndice[] = [
     { id: "proyecto", titulo: "Proyecto", icono: IcObra, estado: nombre.trim() ? (uso ? `${nombre.trim()} · uso ${uso}` : nombre.trim()) : "Sin nombre", tono: nombre.trim() ? "ok" : "falta" },
     { id: "emplazamiento", titulo: "Emplazamiento", icono: MapPin, estado: !lugar ? "Falta el municipio" : emp.altitud.trim() ? `${lugar} · ${emp.altitud.trim()} m` : `${lugar} · falta la altitud`, tono: lugar && emp.altitud.trim() ? "ok" : "falta" },
     { id: "materiales", titulo: "Materiales", icono: IcMateriales, estado: matsPuestos.length ? matsPuestos.join(" · ") : "El más usado de cada tipo", tono: matsPuestos.length ? "ok" : "no" },
     { id: "cimentacion", titulo: "Terreno y zapatas", icono: IcZapata, estado: sinBalasto ? "Falta el balasto" : tension ? `${fmt(tension, 0)} kPa${enCalculo ? " · en el cálculo" : ""}` : "Falta la tensión admisible", tono: tension && !sinBalasto ? "ok" : "falta" },
+    { id: "incendio", titulo: "Incendio", icono: Flame, estado: conR.length ? conR.join(" · ") : "No se comprueba", tono: conR.length ? "ok" : "no" },
     { id: "acciones", titulo: "Acciones y casos", icono: IcCasos, estado: deAcciones ? deAcciones[0]!.toUpperCase() + deAcciones.slice(1) : "Sin viento ni sismo", tono: deAcciones ? "ok" : "no" },
   ];
 
@@ -358,12 +398,94 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
             );
           })}
         </div>
+        {conMadera && (
+          <div className="acc-form mt-2">
+            <Etiqueta htmlFor="o-servicio" ayuda="El ambiente de las piezas de madera (DB SE-M 2.2.2.2): cambia su resistencia y su fluencia. Una pieza puede llevar otra, en Comprobación.">
+              Clase de servicio de la madera
+            </Etiqueta>
+            <select id="o-servicio" className="sel" value={servicio} onChange={(x) => setServicio(x.target.value)}>
+              <option value="">{TEXTO_SERVICIO[CLASE_SERVICIO_DEFECTO]} (por defecto)</option>
+              {CLASES_SERVICIO.map((c) => (
+                <option key={c} value={c}>
+                  {TEXTO_SERVICIO[c]}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <p className="acc-fuente mt-2">
           Otro material:{" "}
           <button type="button" className="enlace" onClick={() => irA({ coleccion: "materiales" })}>
             Materiales…
           </button>
         </p>
+      </Parte>
+
+      <Parte id="incendio" titulo="Incendio" texto="La resistencia al fuego que se pide a la estructura. Se comprueba aparte y no cambia el cálculo. Se calcula en la madera y en el hormigón con armado; en el acero, por ahora, sólo vale un sistema ensayado.">
+        <div className="acc-form" data-incendio-obra>
+          <Etiqueta htmlFor="o-inc-r" ayuda="La R de la tabla 3.1 del DB SI 6, según el uso y la altura de evacuación. Vacía, el incendio no se comprueba.">
+            Toda la obra
+          </Etiqueta>
+          <select id="o-inc-r" className="sel" value={rObra} onChange={(x) => setRObra(x.target.value)}>
+            <option value="">No se comprueba</option>
+            {OPCIONES_R.map(([r, n]) => (
+              <option key={r} value={r}>
+                {n}
+              </option>
+            ))}
+          </select>
+          {m.plantas.slice(0, -1).map((pl, i) => (
+            <div key={pl.id} className="contents">
+              <Etiqueta htmlFor={`o-inc-${pl.id}`} ayuda={i === 0 ? "La de su forjado y la de los pilares que llegan a él. La cubierta ligera puede llevar menos; el sótano, más." : undefined}>
+                {pl.id}
+              </Etiqueta>
+              <select id={`o-inc-${pl.id}`} className="sel" value={rPlantas[pl.id] ?? ""} onChange={(x) => setRPlantas((v) => ({ ...v, [pl.id]: x.target.value }))}>
+                <option value="">La de la obra</option>
+                {OPCIONES_R.map(([r, n]) => (
+                  <option key={r} value={r}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ))}
+          {zonas.map((z, i) => (
+            <div key={`${z.planta}/${z.id}`} className="contents">
+              <Etiqueta htmlFor={`o-inc-z${i}`}>
+                {z.id} ({z.planta})
+              </Etiqueta>
+              <span className="flex items-center gap-2">
+                <select id={`o-inc-z${i}`} className="sel" value={String(z.resistencia)} onChange={(x) => setZonas((v) => v.map((y, j) => (j === i ? { ...y, resistencia: Number(x.target.value) as Resistencia } : y)))}>
+                  {OPCIONES_R.map(([r, n]) => (
+                    <option key={r} value={r}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" className="enlace" onClick={() => setZonas((v) => v.filter((_, j) => j !== i))}>
+                  Quitar la zona
+                </button>
+              </span>
+            </div>
+          ))}
+          <Etiqueta htmlFor="o-inc-aridos" ayuda="Con áridos calizos, el DB SI admite un 10 % menos de sección y de distancia al eje en vigas, losas y forjados (C.2.1).">
+            Áridos del hormigón
+          </Etiqueta>
+          <select id="o-inc-aridos" className="sel" value={aridos} onChange={(x) => setAridos(x.target.value)}>
+            <option value="">Silíceos</option>
+            {aridos === "siliceos" && <option value="siliceos">Silíceos (escrito)</option>}
+            <option value="calizos">Calizos</option>
+          </select>
+          {(["pilares", "vigas", "viguetas", "barras", "losas", "muros"] as const).map((t, i) => (
+            <div key={t} className="contents">
+              <Etiqueta htmlFor={`o-inc-p-${t}`} ayuda={i === 0 ? "El de las piezas de cada tipo. Una pieza puede llevar otro, en Comprobación." : undefined}>
+                Revestimiento de {t}
+              </Etiqueta>
+              <CampoRevestimiento id={`o-inc-p-${t}`} b={revest[t]} onCambio={(b) => setRevest((v) => ({ ...v, [t]: b }))} vacio="Sin revestir" etiqueta={`Revestimiento de ${t}`} />
+            </div>
+          ))}
+        </div>
+        <p className="acc-fuente mt-4">Una parte de una planta con otra R (un garaje, un local) se dibuja con «Zona de incendio», en Modelo.</p>
       </Parte>
 
       <Parte id="cimentacion" titulo="Terreno y zapatas" texto="Del estudio geotécnico. Cuenta en la comprobación de las zapatas y, si las mete en él, en el cálculo.">

@@ -29,6 +29,7 @@
  */
 import { losaCimentacionMuro, losaCimentacionPilar } from "../compilador/cimentacion.ts";
 import { MALLA_CIMENTACION, resolverOpciones, type Losa, type Material, type ModeloFisico, type Muro, type OpcionesCompilacion, type Pilar, type Seccion, type Vec2, type Viga } from "../compilador/fisico.ts";
+import { plantasDeMadera } from "../compilador/diafragma.ts";
 import { ejeSeccion } from "../compilador/puntoFijo.ts";
 import { distanciaABorde, distanciaEntreSegmentos, momentosInterseccion, puntoEnPoligono } from "../compilador/poligonos.ts";
 import { contornoZapata, salida, type Zapata } from "../comprobaciones/armado.ts";
@@ -175,11 +176,12 @@ export function modeloCalculo(p: ProyectoCimentacion, balasto?: number | null): 
   // ─── Los muros con zapata corrida (ZT2) ──────────────────────────────────────────────────────
   const eps = resolverOpciones(p.opciones).epsSnap;
   const indicePlanta = new Map(m.plantas.map((x, i) => [x.id, i]));
+  const deMadera = plantasDeMadera(m);
   const conCimentacion = new Set((m.losas ?? []).filter((l) => l.cimentacion).map((l) => l.planta));
   /** Una planta con diafragma rígido (una cimentación escalonada, en una planta de forjados): lo que apoya en el terreno se lo quitaría. */
   const rigida = (planta: string): boolean => {
     const i = indicePlanta.get(planta) ?? -1;
-    return i !== m.plantas.length - 1 && (m.plantas[i]?.diafragma ?? "rigido") === "rigido" && !conCimentacion.has(planta);
+    return i !== m.plantas.length - 1 && (m.plantas[i]?.diafragma ?? (deMadera.has(planta) ? "ninguno" : "rigido")) === "rigido" && !conCimentacion.has(planta);
   };
   const corridas = p.armado?.zapatasCorridas ?? {};
   const murosFuera = { sinDimensiones: [] as string[], escalonadas: [] as string[], comunArticulada: [] as string[], comunAbierta: [] as string[], solapadas: [] as string[] };

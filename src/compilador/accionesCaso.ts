@@ -13,10 +13,11 @@ export function casosCombinacion(casos: readonly CasoFisico[]): CasoCarga[] {
   // A2-6: los casos Q sin familia con el mismo ψ por su nombre son una misma acción (la sobrecarga de
   // uso de una categoría partida en varios casos): van juntos, con el mismo coeficiente
   // F03: la de una cubierta sólo para conservación (G1) va sola (nota 7 de la tabla 3.1 del DB SE-AE)
+  // La nieve por encima de 1 000 m, de duración media (DB SE-M tabla 2.2); por debajo, corta (la de una S)
   return casos.map((c) => {
     const { psi, ...a } = c.accion!;
     const simultaneo = a.tipo === "Q" && a.familia === undefined && typeof psi === "string" ? psi : undefined;
-    return { ...a, ...(psi !== undefined ? { psi: psiDe(psi) } : {}), ...(simultaneo !== undefined ? { simultaneo } : {}), ...(psi === "uso-G1" ? { solo: true } : {}), id: c.id };
+    return { ...a, ...(psi !== undefined ? { psi: psiDe(psi) } : {}), ...(simultaneo !== undefined ? { simultaneo } : {}), ...(psi === "uso-G1" ? { solo: true } : {}), ...(psi === "nieve-mas-de-1000" && a.duracion === undefined ? { duracion: "media" as const } : {}), id: c.id };
   });
 }
 
