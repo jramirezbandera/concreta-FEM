@@ -1736,6 +1736,32 @@
               "type": "object",
               "properties": {
                 "tipo": {
+                  "const": "aislamiento"
+                },
+                "dLambda": {
+                  "type": "number"
+                },
+                "forma": {
+                  "enum": [
+                    "cajon",
+                    "contorno"
+                  ]
+                },
+                "producto": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tipo",
+                "dLambda"
+              ],
+              "additionalProperties": false,
+              "description": "Un producto con su coeficiente de aislamiento d/λp declarado, m²K/W, sólo en el acero (DB SI D.2.1): si sigue el contorno del perfil (por defecto: pintura, mortero proyectado) o va en cajón (placas)."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "tipo": {
                   "const": "ensayo"
                 },
                 "resistencia": {
@@ -2206,6 +2232,32 @@
                   "type": "object",
                   "properties": {
                     "tipo": {
+                      "const": "aislamiento"
+                    },
+                    "dLambda": {
+                      "type": "number"
+                    },
+                    "forma": {
+                      "enum": [
+                        "cajon",
+                        "contorno"
+                      ]
+                    },
+                    "producto": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "dLambda"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Un producto con su coeficiente de aislamiento d/λp declarado, m²K/W, sólo en el acero (DB SI D.2.1): si sigue el contorno del perfil (por defecto: pintura, mortero proyectado) o va en cajón (placas)."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
                       "const": "ensayo"
                     },
                     "resistencia": {
@@ -2306,6 +2358,32 @@
                   ],
                   "additionalProperties": false,
                   "description": "Guarnecido de yeso o mortero de yeso, sólo en el hormigón: su espesor, mm, vale 1,8 veces como recubrimiento (DB SI C.2.4(2))."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "aislamiento"
+                    },
+                    "dLambda": {
+                      "type": "number"
+                    },
+                    "forma": {
+                      "enum": [
+                        "cajon",
+                        "contorno"
+                      ]
+                    },
+                    "producto": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "dLambda"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Un producto con su coeficiente de aislamiento d/λp declarado, m²K/W, sólo en el acero (DB SI D.2.1): si sigue el contorno del perfil (por defecto: pintura, mortero proyectado) o va en cajón (placas)."
                 },
                 {
                   "type": "object",
@@ -2416,6 +2494,32 @@
                   "type": "object",
                   "properties": {
                     "tipo": {
+                      "const": "aislamiento"
+                    },
+                    "dLambda": {
+                      "type": "number"
+                    },
+                    "forma": {
+                      "enum": [
+                        "cajon",
+                        "contorno"
+                      ]
+                    },
+                    "producto": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "dLambda"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Un producto con su coeficiente de aislamiento d/λp declarado, m²K/W, sólo en el acero (DB SI D.2.1): si sigue el contorno del perfil (por defecto: pintura, mortero proyectado) o va en cajón (placas)."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
                       "const": "ensayo"
                     },
                     "resistencia": {
@@ -2516,6 +2620,32 @@
                   ],
                   "additionalProperties": false,
                   "description": "Guarnecido de yeso o mortero de yeso, sólo en el hormigón: su espesor, mm, vale 1,8 veces como recubrimiento (DB SI C.2.4(2))."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "aislamiento"
+                    },
+                    "dLambda": {
+                      "type": "number"
+                    },
+                    "forma": {
+                      "enum": [
+                        "cajon",
+                        "contorno"
+                      ]
+                    },
+                    "producto": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "dLambda"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Un producto con su coeficiente de aislamiento d/λp declarado, m²K/W, sólo en el acero (DB SI D.2.1): si sigue el contorno del perfil (por defecto: pintura, mortero proyectado) o va en cajón (placas)."
                 },
                 {
                   "type": "object",
@@ -2626,6 +2756,32 @@
                   "type": "object",
                   "properties": {
                     "tipo": {
+                      "const": "aislamiento"
+                    },
+                    "dLambda": {
+                      "type": "number"
+                    },
+                    "forma": {
+                      "enum": [
+                        "cajon",
+                        "contorno"
+                      ]
+                    },
+                    "producto": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "dLambda"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Un producto con su coeficiente de aislamiento d/λp declarado, m²K/W, sólo en el acero (DB SI D.2.1): si sigue el contorno del perfil (por defecto: pintura, mortero proyectado) o va en cajón (placas)."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
                       "const": "ensayo"
                     },
                     "resistencia": {
@@ -2731,6 +2887,32 @@
                   "type": "object",
                   "properties": {
                     "tipo": {
+                      "const": "aislamiento"
+                    },
+                    "dLambda": {
+                      "type": "number"
+                    },
+                    "forma": {
+                      "enum": [
+                        "cajon",
+                        "contorno"
+                      ]
+                    },
+                    "producto": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "dLambda"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Un producto con su coeficiente de aislamiento d/λp declarado, m²K/W, sólo en el acero (DB SI D.2.1): si sigue el contorno del perfil (por defecto: pintura, mortero proyectado) o va en cajón (placas)."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
                       "const": "ensayo"
                     },
                     "resistencia": {
@@ -2760,6 +2942,10 @@
           },
           "additionalProperties": false,
           "description": "El revestimiento de las piezas de cada tipo que no llevan otro."
+        },
+        "sectorPorPlanta": {
+          "type": "boolean",
+          "description": "Cada sector de incendio ocupa una sola planta: hace falta para que un pilar de acero vaya por la tabla D.1 (DB SI D.2.2.1(2)). Sin escribirlo, sólo se da por bueno en un edificio de una planta."
         }
       },
       "additionalProperties": false,

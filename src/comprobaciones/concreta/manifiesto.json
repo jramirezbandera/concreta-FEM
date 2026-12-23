@@ -221,6 +221,12 @@
       "sha256Origen": "04ce8a44f0d033d849e8801c3b230ddc73cb0310057cf96e172e2e6c96e9ec13"
     },
     {
+      "origen": "src/lib/incendio/anejoD.ts",
+      "destino": "src/comprobaciones/concreta/lib/incendio/anejoD.ts",
+      "sha256": "371cca89bab634e252e97fdfe95211a56cf74f70e51e5aa8c946d8356b39de22",
+      "sha256Origen": "39c1ab44ec2f92691a1e8995a6e3248c11519b3478d1caaba229b7eff9513a8e"
+    },
+    {
       "origen": "src/lib/sections/catalog.ts",
       "destino": "src/comprobaciones/concreta/lib/sections/catalog.ts",
       "sha256": "34ccad7d79894a2c7d2d825630a64fd73b928c59c079f751e20d52c57ecc9cdd",
@@ -417,6 +423,12 @@
       "destino": "src/comprobaciones/concreta/test/incendio/anejoC.test.ts",
       "sha256": "cd61b8c15ce8543879f13e98ad662b99d170b7729deae59925dee33bc8b67173",
       "sha256Origen": "cd4771a4568ff0f9eda9d8830d5dbb5d2332b02cf951a7ed299b502e4d0dd441"
+    },
+    {
+      "origen": "src/test/incendio/anejoD.test.ts",
+      "destino": "src/comprobaciones/concreta/test/incendio/anejoD.test.ts",
+      "sha256": "ba6b79b314dcab82049c95094cc0e3dad23a075b29b9ef14f09d926a8ea625cd",
+      "sha256Origen": "52a3351d84690db8245b58fac65a51b7d34ca99f8335abb08ef47e790e891dfe"
     },
     {
       "origen": "src/test/steel-beams/viga.ts",

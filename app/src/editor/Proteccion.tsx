@@ -1,6 +1,6 @@
 /**
  * Fase IN: un revestimiento contra el fuego, en un formulario: su tipo y, según él, el espesor, el tiempo
- * que aguanta (placa F) o la R del ensayo. Lo usan la ficha de una pieza y los datos de la obra.
+ * que aguanta (placa F), el d/λp del producto (acero) o la R del ensayo. Lo usan la ficha de una pieza y los datos de la obra.
  */
 import { NOMBRE_REVESTIMIENTO, OPCIONES_R, type BorradorProteccion, type TipoRevestimiento } from "../../../src/editor/maderaDatos.ts";
 
@@ -26,9 +26,22 @@ export function CampoRevestimiento({ b, onCambio, vacio, conNinguno, etiqueta, i
       )}
       {b.tipo === "yesoF" && (
         <span className="flex items-center gap-1">
-          <input className="sel w-16 text-right tabular-nums" inputMode="decimal" aria-label={`Tiempo hasta que se cae, ${etiqueta}`} placeholder="aguanta" title="Tiempo hasta que la placa se cae, del fabricante. Vacío: se cae cuando la madera empieza a quemarse" value={b.fallo} onChange={(e) => poner({ fallo: e.target.value })} />
+          <input className="sel w-16 text-right tabular-nums" inputMode="decimal" aria-label={`Tiempo hasta que se cae, ${etiqueta}`} placeholder="aguanta" title="Tiempo hasta que la placa se cae, del fabricante. Vacío: en la madera, se cae cuando empieza a quemarse; en el acero, no se limita" value={b.fallo} onChange={(e) => poner({ fallo: e.target.value })} />
           <small className="text-text-tertiary">min</small>
         </span>
+      )}
+      {b.tipo === "aislamiento" && (
+        <>
+          <span className="flex items-center gap-1">
+            <input className="sel w-16 text-right tabular-nums" inputMode="decimal" aria-label={`Coeficiente d/λp, ${etiqueta}`} placeholder="d/λp" title="El espesor (m) entre la conductividad en incendio (W/m·K) que declara el producto" value={b.dLambda} onChange={(e) => poner({ dLambda: e.target.value })} />
+            <small className="text-text-tertiary">m²K/W</small>
+          </span>
+          <select className="sel" aria-label={`Cómo va, ${etiqueta}`} value={b.forma} onChange={(e) => poner({ forma: e.target.value as BorradorProteccion["forma"] })}>
+            <option value="">Por el contorno</option>
+            <option value="cajon">En cajón</option>
+          </select>
+          <input className="sel w-32 min-w-0" aria-label={`Producto, ${etiqueta}`} placeholder="producto" value={b.producto} onChange={(e) => poner({ producto: e.target.value })} />
+        </>
       )}
       {b.tipo === "ensayo" && (
         <>

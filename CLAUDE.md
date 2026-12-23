@@ -1598,8 +1598,16 @@
   - `incendio` en las losas y los muros de `fem comprobar`, y en la tabla, la ficha y el informe. `armado.incendio.<losa o muro>`, `relacionLuces` en una losa, `obra.incendio.aridos` y la protección `guarnecido` (mortero de yeso).
   - **Validación:** las tablas releídas de la norma, cuentas a mano y la referencia congelada `congelado-in2.json`.
   - **Por confirmar por el usuario:** IN2-a…IN2-e. **No hace:** el espesor EI ni los unidireccionales de hormigón. Los bancos de Chrome no se han pasado.
+- **2026-12-23: IN3 hecho, el acero en incendio** (`incendio.md` §9). Pilares, vigas y barras, por la tabla D.1 del anejo D del DB SI: el aislamiento que necesita cada perfil (d/λp) y su espesor orientativo de placa. El cálculo y el «cumple» no cambian.
+  - `src/comprobaciones/incendio/acero.ts` (masividad y tabla) y `piezasAcero.ts` (condiciones y μfi); la copia de Concreta gana `lib/incendio/anejoD.ts`.
+  - **Los datos:** la protección `aislamiento` (`dLambda`, `forma`, `producto`) y `obra.incendio.sectorPorPlanta`, que la tabla pide para los pilares.
+  - **Sin comprobar** si la tabla no vale: vigas sin nada que las sujete de lado, estructura traslacional (γz > 1,10), sectores de varias plantas o sin decir, μfi ≥ 0,70 o Am/V > 300.
+  - **IN3-1:** la tabla no es monótona (R 120 pide menos que R 90 en una casilla); se toma el mayor.
+  - **Validación:** la tabla releída de la norma, cuentas a mano y la referencia congelada `congelado-in3.json`.
+  - **IN3-a…IN3-e, confirmadas por el usuario el mismo día.** **No hace:** el método general, las uniones ni las viguetas de acero. Los bancos de Chrome no se han pasado.
+  - **Cambiar el incendio o la clase de servicio de la obra ya no pide recalcular** (`obraDelWorker`, `useProyecto.ts`). De paso, en Datos de la obra se perdían los sectores de incendio y el recubrimiento contra el terreno (D3) si eran lo último que se cambiaba: `datosObraSolo.test.tsx` cambia cada campo él solo.
 - **Siguiente paso:**
-  - **lo siguiente de la madera y el incendio:** IN3 (el acero) y MD3 (las cubiertas de barras);
+  - **lo siguiente de la madera y el incendio:** MD3 (las cubiertas de barras);
   - **pendiente (el usuario, 2026-12-23): repartir la propuesta de armado entre varios workers,** sólo en sobremesa (`optimizacion.md` §4). Antes de hacerlo, medir lo que gana y la memoria en el edificio de 7 plantas;
   - **decidido el 2026-10-14:** se acepta el coste de F3 (la esquina fina se queda) y se aparca la rigidez de F2-9 hasta volver a tocar el mallador (`fase-f2.md` §4);
   - **hecha el 2026-10-19:** la fase HR (C2-d a todos los pilares, F2-9), con su oráculo externo y la regresión de precisión local (`fase-hr.md`);

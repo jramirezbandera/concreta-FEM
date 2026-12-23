@@ -1,0 +1,1150 @@
+{
+ "r60-sin-decir-los-sectores": {
+  "S1/P1": {
+   "exigida": 60,
+   "origen": "obra",
+   "estado": "sin-comprobar",
+   "texto": "sin comprobar a incendio: falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "motivo": "falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "acero": {
+    "masividad": 152,
+    "forma": "contorno",
+    "mufi": 0.209,
+    "dLambda": 0.1,
+    "aporta": 0
+   }
+  },
+  "S1/CUB": {
+   "exigida": 60,
+   "origen": "obra",
+   "estado": "sin-comprobar",
+   "texto": "sin comprobar a incendio: falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "motivo": "falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "acero": {
+    "masividad": 152,
+    "forma": "contorno",
+    "mufi": 0.162,
+    "dLambda": 0.1,
+    "aporta": 0
+   }
+  },
+  "S2/P1": {
+   "exigida": 60,
+   "origen": "obra",
+   "estado": "sin-comprobar",
+   "texto": "sin comprobar a incendio: falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "motivo": "falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "acero": {
+    "masividad": 152,
+    "forma": "contorno",
+    "mufi": 0.229,
+    "dLambda": 0.1,
+    "aporta": 0
+   }
+  },
+  "S2/CUB": {
+   "exigida": 60,
+   "origen": "obra",
+   "estado": "sin-comprobar",
+   "texto": "sin comprobar a incendio: falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "motivo": "falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "acero": {
+    "masividad": 152,
+    "forma": "contorno",
+    "mufi": 0.187,
+    "dLambda": 0.1,
+    "aporta": 0
+   }
+  },
+  "S3/P1": {
+   "exigida": 60,
+   "origen": "obra",
+   "estado": "sin-comprobar",
+   "texto": "sin comprobar a incendio: falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "motivo": "falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "acero": {
+    "masividad": 152,
+    "forma": "contorno",
+    "mufi": 0.266,
+    "dLambda": 0.1,
+    "aporta": 0
+   }
+  },
+  "S3/CUB": {
+   "exigida": 60,
+   "origen": "obra",
+   "estado": "sin-comprobar",
+   "texto": "sin comprobar a incendio: falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "motivo": "falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "acero": {
+    "masividad": 152,
+    "forma": "contorno",
+    "mufi": 0.168,
+    "dLambda": 0.1,
+    "aporta": 0
+   }
+  },
+  "S4/P1": {
+   "exigida": 60,
+   "origen": "obra",
+   "estado": "sin-comprobar",
+   "texto": "sin comprobar a incendio: falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "motivo": "falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "acero": {
+    "masividad": 152,
+    "forma": "contorno",
+    "mufi": 0.331,
+    "dLambda": 0.1,
+    "aporta": 0
+   }
+  },
+  "S4/CUB": {
+   "exigida": 60,
+   "origen": "obra",
+   "estado": "sin-comprobar",
+   "texto": "sin comprobar a incendio: falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "motivo": "falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "acero": {
+    "masividad": 152,
+    "forma": "contorno",
+    "mufi": 0.186,
+    "dLambda": 0.1,
+    "aporta": 0
+   }
+  },
+  "S5/P1": {
+   "exigida": 60,
+   "origen": "obra",
+   "estado": "sin-comprobar",
+   "texto": "sin comprobar a incendio: falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "motivo": "falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "acero": {
+    "masividad": 152,
+    "forma": "contorno",
+    "mufi": 0.207,
+    "dLambda": 0.1,
+    "aporta": 0
+   }
+  },
+  "S5/CUB": {
+   "exigida": 60,
+   "origen": "obra",
+   "estado": "sin-comprobar",
+   "texto": "sin comprobar a incendio: falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "motivo": "falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "acero": {
+    "masividad": 152,
+    "forma": "contorno",
+    "mufi": 0.165,
+    "dLambda": 0.1,
+    "aporta": 0
+   }
+  },
+  "S6/P1": {
+   "exigida": 60,
+   "origen": "obra",
+   "estado": "sin-comprobar",
+   "texto": "sin comprobar a incendio: falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "motivo": "falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "acero": {
+    "masividad": 152,
+    "forma": "contorno",
+    "mufi": 0.242,
+    "dLambda": 0.1,
+    "aporta": 0
+   }
+  },
+  "S6/CUB": {
+   "exigida": 60,
+   "origen": "obra",
+   "estado": "sin-comprobar",
+   "texto": "sin comprobar a incendio: falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "motivo": "falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "acero": {
+    "masividad": 152,
+    "forma": "contorno",
+    "mufi": 0.183,
+    "dLambda": 0.1,
+    "aporta": 0
+   }
+  },
+  "P1-X0/0": {
+   "exigida": 60,
+   "origen": "obra",
+   "acero": {
+    "masividad": 193,
+    "forma": "contorno",
+    "mufi": 0.171,
+    "dLambda": 0.1,
+    "aporta": 0
+   },
+   "estado": "necesita-proteccion",
+   "llega": 0,
+   "texto": "no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 60, la tabla D.1 pide d/λp ≥ 0,10 m²K/W (Am/V = 140 m⁻¹ en cajón, μfi = 0,17, por vuelco del ala inferior)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-13",
+    "s": 5.9
+   }
+  },
+  "P1-X0/1": {
+   "exigida": 60,
+   "origen": "obra",
+   "acero": {
+    "masividad": 193,
+    "forma": "contorno",
+    "mufi": 0.171,
+    "dLambda": 0.1,
+    "aporta": 0
+   },
+   "estado": "necesita-proteccion",
+   "llega": 0,
+   "texto": "no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 60, la tabla D.1 pide d/λp ≥ 0,10 m²K/W (Am/V = 140 m⁻¹ en cajón, μfi = 0,17, por vuelco del ala inferior)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-6",
+    "s": 6.1
+   }
+  },
+  "P1-X1/0": {
+   "exigida": 60,
+   "origen": "obra",
+   "acero": {
+    "masividad": 193,
+    "forma": "contorno",
+    "mufi": 0.386,
+    "dLambda": 0.1,
+    "aporta": 0
+   },
+   "estado": "necesita-proteccion",
+   "llega": 0,
+   "texto": "no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 60, la tabla D.1 pide d/λp ≥ 0,10 m²K/W (Am/V = 140 m⁻¹ en cajón, μfi = 0,39, por torsión uniforme)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-23",
+    "s": 3
+   }
+  },
+  "P1-X1/1": {
+   "exigida": 60,
+   "origen": "obra",
+   "acero": {
+    "masividad": 193,
+    "forma": "contorno",
+    "mufi": 0.167,
+    "dLambda": 0.1,
+    "aporta": 0
+   },
+   "estado": "necesita-proteccion",
+   "llega": 0,
+   "texto": "no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 60, la tabla D.1 pide d/λp ≥ 0,10 m²K/W (Am/V = 140 m⁻¹ en cajón, μfi = 0,17, por vuelco del ala inferior)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-8",
+    "s": 6.1
+   }
+  },
+  "P1-Y0/0": {
+   "exigida": 60,
+   "origen": "obra",
+   "acero": {
+    "masividad": 212,
+    "forma": "contorno",
+    "mufi": 0.095,
+    "dLambda": 0.1,
+    "aporta": 0
+   },
+   "estado": "necesita-proteccion",
+   "llega": 0,
+   "texto": "no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 60, la tabla D.1 pide d/λp ≥ 0,10 m²K/W (Am/V = 154 m⁻¹ en cajón, μfi = 0,10, por flexión)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-5",
+    "s": 2.5
+   }
+  },
+  "P1-Y1/0": {
+   "exigida": 60,
+   "origen": "obra",
+   "acero": {
+    "masividad": 212,
+    "forma": "contorno",
+    "mufi": 0.135,
+    "dLambda": 0.1,
+    "aporta": 0
+   },
+   "estado": "necesita-proteccion",
+   "llega": 0,
+   "texto": "no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 60, la tabla D.1 pide d/λp ≥ 0,10 m²K/W (Am/V = 154 m⁻¹ en cajón, μfi = 0,14, por flexión)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-5",
+    "s": 2.5
+   }
+  },
+  "P1-Y2/0": {
+   "exigida": 60,
+   "origen": "obra",
+   "acero": {
+    "masividad": 212,
+    "forma": "contorno",
+    "mufi": 0.096,
+    "dLambda": 0.1,
+    "aporta": 0
+   },
+   "estado": "necesita-proteccion",
+   "llega": 0,
+   "texto": "no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 60, la tabla D.1 pide d/λp ≥ 0,10 m²K/W (Am/V = 154 m⁻¹ en cajón, μfi = 0,10, por flexión)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-6",
+    "s": 2.5
+   }
+  },
+  "CUB-X0/0": {
+   "exigida": 60,
+   "origen": "obra",
+   "acero": {
+    "masividad": 221,
+    "forma": "contorno",
+    "mufi": 0.084,
+    "dLambda": 0.1,
+    "aporta": 0
+   },
+   "estado": "necesita-proteccion",
+   "llega": 0,
+   "texto": "no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 60, la tabla D.1 pide d/λp ≥ 0,10 m²K/W (Am/V = 168 m⁻¹ en cajón, μfi = 0,08, por vuelco del ala inferior)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-5",
+    "s": 5.9
+   }
+  },
+  "CUB-X0/1": {
+   "exigida": 60,
+   "origen": "obra",
+   "acero": {
+    "masividad": 221,
+    "forma": "contorno",
+    "mufi": 0.084,
+    "dLambda": 0.1,
+    "aporta": 0
+   },
+   "estado": "necesita-proteccion",
+   "llega": 0,
+   "texto": "no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 60, la tabla D.1 pide d/λp ≥ 0,10 m²K/W (Am/V = 168 m⁻¹ en cajón, μfi = 0,08, por vuelco del ala inferior)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-6",
+    "s": 6.1
+   }
+  },
+  "CUB-X1/0": {
+   "exigida": 60,
+   "origen": "obra",
+   "estado": "sin-comprobar",
+   "texto": "sin comprobar a incendio: nada la sujeta de lado en incendio (un forjado encima que no sea de madera) y la tabla D.1 es para vigas arriostradas (D.2.1(1)): escriba cada cuánto está arriostrada el ala superior, o use un sistema ensayado",
+   "motivo": "nada la sujeta de lado en incendio (un forjado encima que no sea de madera) y la tabla D.1 es para vigas arriostradas (D.2.1(1)): escriba cada cuánto está arriostrada el ala superior, o use un sistema ensayado"
+  },
+  "CUB-X1/1": {
+   "exigida": 60,
+   "origen": "obra",
+   "estado": "sin-comprobar",
+   "texto": "sin comprobar a incendio: nada la sujeta de lado en incendio (un forjado encima que no sea de madera) y la tabla D.1 es para vigas arriostradas (D.2.1(1)): escriba cada cuánto está arriostrada el ala superior, o use un sistema ensayado",
+   "motivo": "nada la sujeta de lado en incendio (un forjado encima que no sea de madera) y la tabla D.1 es para vigas arriostradas (D.2.1(1)): escriba cada cuánto está arriostrada el ala superior, o use un sistema ensayado"
+  },
+  "CUB-Y0/0": {
+   "exigida": 60,
+   "origen": "obra",
+   "estado": "sin-comprobar",
+   "texto": "sin comprobar a incendio: nada la sujeta de lado en incendio (un forjado encima que no sea de madera) y la tabla D.1 es para vigas arriostradas (D.2.1(1)): escriba cada cuánto está arriostrada el ala superior, o use un sistema ensayado",
+   "motivo": "nada la sujeta de lado en incendio (un forjado encima que no sea de madera) y la tabla D.1 es para vigas arriostradas (D.2.1(1)): escriba cada cuánto está arriostrada el ala superior, o use un sistema ensayado"
+  },
+  "CUB-Y1/0": {
+   "exigida": 60,
+   "origen": "obra",
+   "acero": {
+    "masividad": 243,
+    "forma": "contorno",
+    "mufi": 0.089,
+    "dLambda": 0.1,
+    "aporta": 0
+   },
+   "estado": "necesita-proteccion",
+   "llega": 0,
+   "texto": "no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 60, la tabla D.1 pide d/λp ≥ 0,10 m²K/W (Am/V = 185 m⁻¹ en cajón, μfi = 0,09, por vuelco del ala inferior)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-23",
+    "s": 4.9
+   }
+  },
+  "CUB-Y2/0": {
+   "exigida": 60,
+   "origen": "obra",
+   "estado": "sin-comprobar",
+   "texto": "sin comprobar a incendio: nada la sujeta de lado en incendio (un forjado encima que no sea de madera) y la tabla D.1 es para vigas arriostradas (D.2.1(1)): escriba cada cuánto está arriostrada el ala superior, o use un sistema ensayado",
+   "motivo": "nada la sujeta de lado en incendio (un forjado encima que no sea de madera) y la tabla D.1 es para vigas arriostradas (D.2.1(1)): escriba cada cuánto está arriostrada el ala superior, o use un sistema ensayado"
+  },
+  "X1": {
+   "exigida": 60,
+   "origen": "obra",
+   "acero": {
+    "masividad": 261,
+    "forma": "contorno",
+    "mufi": 0.026,
+    "dLambda": 0.1,
+    "aporta": 0
+   },
+   "estado": "necesita-proteccion",
+   "llega": 0,
+   "texto": "no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 60, la tabla D.1 pide d/λp ≥ 0,10 m²K/W (Am/V = 261 m⁻¹ en cajón, μfi = 0,03, por tracción)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-9"
+   }
+  },
+  "X2": {
+   "exigida": 60,
+   "origen": "obra",
+   "acero": {
+    "masividad": 261,
+    "forma": "contorno",
+    "mufi": 0.012,
+    "dLambda": 0.1,
+    "aporta": 0
+   },
+   "estado": "necesita-proteccion",
+   "llega": 0,
+   "texto": "no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 60, la tabla D.1 pide d/λp ≥ 0,10 m²K/W (Am/V = 261 m⁻¹ en cajón, μfi = 0,01, por tracción)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-18"
+   }
+  },
+  "D1": {
+   "exigida": 60,
+   "origen": "obra",
+   "estado": "sin-comprobar",
+   "texto": "sin comprobar a incendio: falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "motivo": "falta decir si cada sector de incendio ocupa una sola planta (Datos de la obra, Incendio), que es lo que pide la tabla D.1 en un pilar. Si lo fuera: no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "acero": {
+    "masividad": 218,
+    "forma": "contorno",
+    "mufi": 0.081,
+    "dLambda": 0.1,
+    "aporta": 0
+   }
+  },
+  "H1": {
+   "exigida": 60,
+   "origen": "obra",
+   "acero": {
+    "masividad": 208,
+    "forma": "contorno",
+    "mufi": 0.052,
+    "dLambda": 0.1,
+    "aporta": 0
+   },
+   "estado": "necesita-proteccion",
+   "llega": 0,
+   "texto": "no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 60, la tabla D.1 pide d/λp ≥ 0,10 m²K/W (Am/V = 265 m⁻¹ en cajón, μfi = 0,05, por interacción N+My+Mz)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-16",
+    "s": 3.9051248379533283
+   }
+  },
+  "M1": {
+   "exigida": 60,
+   "origen": "obra",
+   "acero": {
+    "masividad": 136,
+    "forma": "contorno",
+    "mufi": 0.086,
+    "dLambda": 0.1,
+    "aporta": 0
+   },
+   "estado": "necesita-proteccion",
+   "llega": 0,
+   "texto": "no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,10 m²K/W (orientativo, 25 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 60, la tabla D.1 pide d/λp ≥ 0,10 m²K/W (Am/V = 136 m⁻¹ en cajón, μfi = 0,09, por flexotracción)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-23"
+   }
+  }
+ },
+ "r120-revestido": {
+  "S1/P1": {
+   "exigida": 180,
+   "origen": "pieza",
+   "proteccion": "placa de yeso F de 37,5 mm",
+   "acero": {
+    "masividad": 103,
+    "forma": "cajon",
+    "mufi": 0.209,
+    "dLambda": 0.25,
+    "aporta": 0.15
+   },
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "texto": "con placa de yeso F de 37,5 mm llega a R 120: necesita más revestimiento, con d/λp ≥ 0,25 m²K/W (orientativo, 62,5 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, la tabla D.1 pide d/λp ≥ 0,25 m²K/W (Am/V = 103 m⁻¹ en cajón, μfi = 0,21, por interacción N+My+Mz)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-8"
+   }
+  },
+  "S1/CUB": {
+   "exigida": 180,
+   "origen": "pieza",
+   "proteccion": "placa de yeso F de 37,5 mm",
+   "acero": {
+    "masividad": 103,
+    "forma": "cajon",
+    "mufi": 0.162,
+    "dLambda": 0.25,
+    "aporta": 0.15
+   },
+   "estado": "necesita-proteccion",
+   "llega": 120,
+   "texto": "con placa de yeso F de 37,5 mm llega a R 120: necesita más revestimiento, con d/λp ≥ 0,25 m²K/W (orientativo, 62,5 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 180, la tabla D.1 pide d/λp ≥ 0,25 m²K/W (Am/V = 103 m⁻¹ en cajón, μfi = 0,16, por interacción N+My+Mz)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-8"
+   }
+  },
+  "S2/P1": {
+   "exigida": 120,
+   "origen": "obra",
+   "proteccion": "placa de yeso F de 37,5 mm",
+   "acero": {
+    "masividad": 103,
+    "forma": "cajon",
+    "mufi": 0.229,
+    "dLambda": 0.15,
+    "aporta": 0.15
+   },
+   "estado": "protegida",
+   "llega": 120,
+   "texto": "con placa de yeso F de 37,5 mm llega a R 120",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 120, la tabla D.1 pide d/λp ≥ 0,15 m²K/W (Am/V = 103 m⁻¹ en cajón, μfi = 0,23, por interacción N+My+Mz)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-23"
+   }
+  },
+  "S2/CUB": {
+   "exigida": 30,
+   "origen": "planta",
+   "nombre": "CUB",
+   "proteccion": "placa de yeso F de 37,5 mm",
+   "acero": {
+    "masividad": 103,
+    "forma": "cajon",
+    "mufi": 0.187,
+    "dLambda": 0.05,
+    "aporta": 0.15
+   },
+   "estado": "protegida",
+   "llega": 120,
+   "texto": "con placa de yeso F de 37,5 mm llega a R 120",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 30, la tabla D.1 pide d/λp ≥ 0,05 m²K/W (Am/V = 103 m⁻¹ en cajón, μfi = 0,19, por interacción N+My+Mz)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-23"
+   }
+  },
+  "S3/P1": {
+   "exigida": 120,
+   "origen": "obra",
+   "proteccion": "placa de yeso F de 37,5 mm",
+   "acero": {
+    "masividad": 103,
+    "forma": "cajon",
+    "mufi": 0.266,
+    "dLambda": 0.15,
+    "aporta": 0.15
+   },
+   "estado": "protegida",
+   "llega": 120,
+   "texto": "con placa de yeso F de 37,5 mm llega a R 120",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 120, la tabla D.1 pide d/λp ≥ 0,15 m²K/W (Am/V = 103 m⁻¹ en cajón, μfi = 0,27, por interacción N+My+Mz)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-8"
+   }
+  },
+  "S3/CUB": {
+   "exigida": 30,
+   "origen": "planta",
+   "nombre": "CUB",
+   "proteccion": "placa de yeso F de 37,5 mm",
+   "acero": {
+    "masividad": 103,
+    "forma": "cajon",
+    "mufi": 0.168,
+    "dLambda": 0.05,
+    "aporta": 0.15
+   },
+   "estado": "protegida",
+   "llega": 120,
+   "texto": "con placa de yeso F de 37,5 mm llega a R 120",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 30, la tabla D.1 pide d/λp ≥ 0,05 m²K/W (Am/V = 103 m⁻¹ en cajón, μfi = 0,17, por interacción N+My+Mz)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-16"
+   }
+  },
+  "S4/P1": {
+   "exigida": 120,
+   "origen": "obra",
+   "proteccion": "placa de yeso F de 37,5 mm",
+   "acero": {
+    "masividad": 103,
+    "forma": "cajon",
+    "mufi": 0.331,
+    "dLambda": 0.15,
+    "aporta": 0.15
+   },
+   "estado": "protegida",
+   "llega": 120,
+   "texto": "con placa de yeso F de 37,5 mm llega a R 120",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 120, la tabla D.1 pide d/λp ≥ 0,15 m²K/W (Am/V = 103 m⁻¹ en cajón, μfi = 0,33, por interacción N+My+Mz)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-23"
+   }
+  },
+  "S4/CUB": {
+   "exigida": 30,
+   "origen": "planta",
+   "nombre": "CUB",
+   "proteccion": "placa de yeso F de 37,5 mm",
+   "acero": {
+    "masividad": 103,
+    "forma": "cajon",
+    "mufi": 0.186,
+    "dLambda": 0.05,
+    "aporta": 0.15
+   },
+   "estado": "protegida",
+   "llega": 120,
+   "texto": "con placa de yeso F de 37,5 mm llega a R 120",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 30, la tabla D.1 pide d/λp ≥ 0,05 m²K/W (Am/V = 103 m⁻¹ en cajón, μfi = 0,19, por interacción N+My+Mz)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-23"
+   }
+  },
+  "S5/P1": {
+   "exigida": 120,
+   "origen": "obra",
+   "proteccion": "placa de yeso F de 37,5 mm",
+   "acero": {
+    "masividad": 103,
+    "forma": "cajon",
+    "mufi": 0.207,
+    "dLambda": 0.15,
+    "aporta": 0.15
+   },
+   "estado": "protegida",
+   "llega": 120,
+   "texto": "con placa de yeso F de 37,5 mm llega a R 120",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 120, la tabla D.1 pide d/λp ≥ 0,15 m²K/W (Am/V = 103 m⁻¹ en cajón, μfi = 0,21, por interacción N+My+Mz)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-8"
+   }
+  },
+  "S5/CUB": {
+   "exigida": 30,
+   "origen": "planta",
+   "nombre": "CUB",
+   "proteccion": "placa de yeso F de 37,5 mm",
+   "acero": {
+    "masividad": 103,
+    "forma": "cajon",
+    "mufi": 0.165,
+    "dLambda": 0.05,
+    "aporta": 0.15
+   },
+   "estado": "protegida",
+   "llega": 120,
+   "texto": "con placa de yeso F de 37,5 mm llega a R 120",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 30, la tabla D.1 pide d/λp ≥ 0,05 m²K/W (Am/V = 103 m⁻¹ en cajón, μfi = 0,17, por interacción N+My+Mz)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-16"
+   }
+  },
+  "S6/P1": {
+   "exigida": 120,
+   "origen": "obra",
+   "proteccion": "placa de yeso F de 37,5 mm",
+   "acero": {
+    "masividad": 103,
+    "forma": "cajon",
+    "mufi": 0.242,
+    "dLambda": 0.15,
+    "aporta": 0.15
+   },
+   "estado": "protegida",
+   "llega": 120,
+   "texto": "con placa de yeso F de 37,5 mm llega a R 120",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 120, la tabla D.1 pide d/λp ≥ 0,15 m²K/W (Am/V = 103 m⁻¹ en cajón, μfi = 0,24, por interacción N+My+Mz)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-23"
+   }
+  },
+  "S6/CUB": {
+   "exigida": 30,
+   "origen": "planta",
+   "nombre": "CUB",
+   "proteccion": "placa de yeso F de 37,5 mm",
+   "acero": {
+    "masividad": 103,
+    "forma": "cajon",
+    "mufi": 0.183,
+    "dLambda": 0.05,
+    "aporta": 0.15
+   },
+   "estado": "protegida",
+   "llega": 120,
+   "texto": "con placa de yeso F de 37,5 mm llega a R 120",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 30, la tabla D.1 pide d/λp ≥ 0,05 m²K/W (Am/V = 103 m⁻¹ en cajón, μfi = 0,18, por interacción N+My+Mz)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-23"
+   }
+  },
+  "P1-X0/0": {
+   "exigida": 120,
+   "origen": "obra",
+   "estado": "protegida",
+   "llega": 120,
+   "proteccion": "sistema ensayado, R 120",
+   "texto": "protegida según ensayo: R 120"
+  },
+  "P1-X0/1": {
+   "exigida": 120,
+   "origen": "obra",
+   "estado": "protegida",
+   "llega": 120,
+   "proteccion": "sistema ensayado, R 120",
+   "texto": "protegida según ensayo: R 120"
+  },
+  "P1-X1/0": {
+   "exigida": 120,
+   "origen": "obra",
+   "proteccion": "revestimiento con d/λp = 0,15 m²K/W",
+   "acero": {
+    "masividad": 193,
+    "forma": "contorno",
+    "mufi": 0.386,
+    "dLambda": 0.2,
+    "aporta": 0.15
+   },
+   "estado": "necesita-proteccion",
+   "llega": 90,
+   "texto": "con revestimiento con d/λp = 0,15 m²K/W llega a R 90: necesita más revestimiento, con d/λp ≥ 0,15 m²K/W en cajón (orientativo, 37,5 mm de placa de yeso F) o ≥ 0,20 siguiendo el contorno (pintura o mortero)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 120, la tabla D.1 pide d/λp ≥ 0,20 m²K/W (Am/V = 193 m⁻¹ por el contorno, μfi = 0,39, por torsión uniforme)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-23",
+    "s": 3
+   }
+  },
+  "P1-X1/1": {
+   "exigida": 120,
+   "origen": "obra",
+   "proteccion": "revestimiento con d/λp = 0,15 m²K/W",
+   "acero": {
+    "masividad": 193,
+    "forma": "contorno",
+    "mufi": 0.167,
+    "dLambda": 0.2,
+    "aporta": 0.15
+   },
+   "estado": "necesita-proteccion",
+   "llega": 90,
+   "texto": "con revestimiento con d/λp = 0,15 m²K/W llega a R 90: necesita más revestimiento, con d/λp ≥ 0,15 m²K/W en cajón (orientativo, 37,5 mm de placa de yeso F) o ≥ 0,20 siguiendo el contorno (pintura o mortero)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 120, la tabla D.1 pide d/λp ≥ 0,20 m²K/W (Am/V = 193 m⁻¹ por el contorno, μfi = 0,17, por vuelco del ala inferior)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-8",
+    "s": 6.1
+   }
+  },
+  "P1-Y0/0": {
+   "exigida": 120,
+   "origen": "obra",
+   "proteccion": "revestimiento con d/λp = 0,15 m²K/W",
+   "acero": {
+    "masividad": 212,
+    "forma": "contorno",
+    "mufi": 0.095,
+    "dLambda": 0.2,
+    "aporta": 0.15
+   },
+   "estado": "necesita-proteccion",
+   "llega": 90,
+   "texto": "con revestimiento con d/λp = 0,15 m²K/W llega a R 90: necesita más revestimiento, con d/λp ≥ 0,20 m²K/W (orientativo, 50 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 120, la tabla D.1 pide d/λp ≥ 0,20 m²K/W (Am/V = 212 m⁻¹ por el contorno, μfi = 0,10, por flexión)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-5",
+    "s": 2.5
+   }
+  },
+  "P1-Y1/0": {
+   "exigida": 120,
+   "origen": "obra",
+   "proteccion": "revestimiento con d/λp = 0,15 m²K/W",
+   "acero": {
+    "masividad": 212,
+    "forma": "contorno",
+    "mufi": 0.135,
+    "dLambda": 0.2,
+    "aporta": 0.15
+   },
+   "estado": "necesita-proteccion",
+   "llega": 90,
+   "texto": "con revestimiento con d/λp = 0,15 m²K/W llega a R 90: necesita más revestimiento, con d/λp ≥ 0,20 m²K/W (orientativo, 50 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 120, la tabla D.1 pide d/λp ≥ 0,20 m²K/W (Am/V = 212 m⁻¹ por el contorno, μfi = 0,14, por flexión)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-5",
+    "s": 2.5
+   }
+  },
+  "P1-Y2/0": {
+   "exigida": 120,
+   "origen": "obra",
+   "proteccion": "revestimiento con d/λp = 0,15 m²K/W",
+   "acero": {
+    "masividad": 212,
+    "forma": "contorno",
+    "mufi": 0.096,
+    "dLambda": 0.2,
+    "aporta": 0.15
+   },
+   "estado": "necesita-proteccion",
+   "llega": 90,
+   "texto": "con revestimiento con d/λp = 0,15 m²K/W llega a R 90: necesita más revestimiento, con d/λp ≥ 0,20 m²K/W (orientativo, 50 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 120, la tabla D.1 pide d/λp ≥ 0,20 m²K/W (Am/V = 212 m⁻¹ por el contorno, μfi = 0,10, por flexión)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-6",
+    "s": 2.5
+   }
+  },
+  "CUB-X0/0": {
+   "exigida": 30,
+   "origen": "planta",
+   "nombre": "CUB",
+   "proteccion": "revestimiento con d/λp = 0,15 m²K/W",
+   "acero": {
+    "masividad": 221,
+    "forma": "contorno",
+    "mufi": 0.084,
+    "dLambda": 0.05,
+    "aporta": 0.15
+   },
+   "estado": "protegida",
+   "llega": 90,
+   "texto": "con revestimiento con d/λp = 0,15 m²K/W llega a R 90",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 30, la tabla D.1 pide d/λp ≥ 0,05 m²K/W (Am/V = 221 m⁻¹ por el contorno, μfi = 0,08, por vuelco del ala inferior)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-5",
+    "s": 5.9
+   }
+  },
+  "CUB-X0/1": {
+   "exigida": 30,
+   "origen": "planta",
+   "nombre": "CUB",
+   "proteccion": "revestimiento con d/λp = 0,15 m²K/W",
+   "acero": {
+    "masividad": 221,
+    "forma": "contorno",
+    "mufi": 0.084,
+    "dLambda": 0.05,
+    "aporta": 0.15
+   },
+   "estado": "protegida",
+   "llega": 90,
+   "texto": "con revestimiento con d/λp = 0,15 m²K/W llega a R 90",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 30, la tabla D.1 pide d/λp ≥ 0,05 m²K/W (Am/V = 221 m⁻¹ por el contorno, μfi = 0,08, por vuelco del ala inferior)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-6",
+    "s": 6.1
+   }
+  },
+  "CUB-X1/0": {
+   "exigida": 30,
+   "origen": "planta",
+   "nombre": "CUB",
+   "estado": "sin-comprobar",
+   "texto": "sin comprobar a incendio: nada la sujeta de lado en incendio (un forjado encima que no sea de madera) y la tabla D.1 es para vigas arriostradas (D.2.1(1)): escriba cada cuánto está arriostrada el ala superior, o use un sistema ensayado",
+   "motivo": "nada la sujeta de lado en incendio (un forjado encima que no sea de madera) y la tabla D.1 es para vigas arriostradas (D.2.1(1)): escriba cada cuánto está arriostrada el ala superior, o use un sistema ensayado"
+  },
+  "CUB-X1/1": {
+   "exigida": 30,
+   "origen": "planta",
+   "nombre": "CUB",
+   "estado": "sin-comprobar",
+   "texto": "sin comprobar a incendio: nada la sujeta de lado en incendio (un forjado encima que no sea de madera) y la tabla D.1 es para vigas arriostradas (D.2.1(1)): escriba cada cuánto está arriostrada el ala superior, o use un sistema ensayado",
+   "motivo": "nada la sujeta de lado en incendio (un forjado encima que no sea de madera) y la tabla D.1 es para vigas arriostradas (D.2.1(1)): escriba cada cuánto está arriostrada el ala superior, o use un sistema ensayado"
+  },
+  "CUB-Y0/0": {
+   "exigida": 30,
+   "origen": "planta",
+   "nombre": "CUB",
+   "estado": "sin-comprobar",
+   "texto": "sin comprobar a incendio: nada la sujeta de lado en incendio (un forjado encima que no sea de madera) y la tabla D.1 es para vigas arriostradas (D.2.1(1)): escriba cada cuánto está arriostrada el ala superior, o use un sistema ensayado",
+   "motivo": "nada la sujeta de lado en incendio (un forjado encima que no sea de madera) y la tabla D.1 es para vigas arriostradas (D.2.1(1)): escriba cada cuánto está arriostrada el ala superior, o use un sistema ensayado"
+  },
+  "CUB-Y1/0": {
+   "exigida": 30,
+   "origen": "planta",
+   "nombre": "CUB",
+   "proteccion": "revestimiento con d/λp = 0,15 m²K/W",
+   "acero": {
+    "masividad": 243,
+    "forma": "contorno",
+    "mufi": 0.089,
+    "dLambda": 0.05,
+    "aporta": 0.15
+   },
+   "estado": "protegida",
+   "llega": 90,
+   "texto": "con revestimiento con d/λp = 0,15 m²K/W llega a R 90",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 30, la tabla D.1 pide d/λp ≥ 0,05 m²K/W (Am/V = 243 m⁻¹ por el contorno, μfi = 0,09, por vuelco del ala inferior)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-23",
+    "s": 4.9
+   }
+  },
+  "CUB-Y2/0": {
+   "exigida": 30,
+   "origen": "planta",
+   "nombre": "CUB",
+   "estado": "sin-comprobar",
+   "texto": "sin comprobar a incendio: nada la sujeta de lado en incendio (un forjado encima que no sea de madera) y la tabla D.1 es para vigas arriostradas (D.2.1(1)): escriba cada cuánto está arriostrada el ala superior, o use un sistema ensayado",
+   "motivo": "nada la sujeta de lado en incendio (un forjado encima que no sea de madera) y la tabla D.1 es para vigas arriostradas (D.2.1(1)): escriba cada cuánto está arriostrada el ala superior, o use un sistema ensayado"
+  },
+  "X1": {
+   "exigida": 120,
+   "origen": "obra",
+   "proteccion": "placa de yeso A de 25 mm",
+   "avisos": [
+    "Placa de yeso A de 25 mm: no se ha contado, porque se cae antes de tiempo. En el acero tiene que ser una placa F."
+   ],
+   "acero": {
+    "masividad": 261,
+    "forma": "contorno",
+    "mufi": 0.026,
+    "dLambda": 0.2,
+    "aporta": 0
+   },
+   "estado": "necesita-proteccion",
+   "llega": 0,
+   "texto": "no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,20 m²K/W (orientativo, 50 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 120, la tabla D.1 pide d/λp ≥ 0,20 m²K/W (Am/V = 261 m⁻¹ en cajón, μfi = 0,03, por tracción)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-9"
+   }
+  },
+  "X2": {
+   "exigida": 120,
+   "origen": "obra",
+   "proteccion": "placa de yeso A de 25 mm",
+   "avisos": [
+    "Placa de yeso A de 25 mm: no se ha contado, porque se cae antes de tiempo. En el acero tiene que ser una placa F."
+   ],
+   "acero": {
+    "masividad": 261,
+    "forma": "contorno",
+    "mufi": 0.012,
+    "dLambda": 0.2,
+    "aporta": 0
+   },
+   "estado": "necesita-proteccion",
+   "llega": 0,
+   "texto": "no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,20 m²K/W (orientativo, 50 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 120, la tabla D.1 pide d/λp ≥ 0,20 m²K/W (Am/V = 261 m⁻¹ en cajón, μfi = 0,01, por tracción)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-18"
+   }
+  },
+  "D1": {
+   "exigida": 120,
+   "origen": "obra",
+   "proteccion": "revestimiento con d/λp = 0,2 m²K/W en cajón",
+   "acero": {
+    "masividad": 218,
+    "forma": "cajon",
+    "mufi": 0.081,
+    "dLambda": 0.2,
+    "aporta": 0.2
+   },
+   "estado": "protegida",
+   "llega": 120,
+   "texto": "con revestimiento con d/λp = 0,2 m²K/W en cajón llega a R 120",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 120, la tabla D.1 pide d/λp ≥ 0,20 m²K/W (Am/V = 218 m⁻¹ en cajón, μfi = 0,08, por interacción N+My+Mz)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-16"
+   }
+  },
+  "H1": {
+   "exigida": 30,
+   "origen": "planta",
+   "nombre": "CUB",
+   "proteccion": "placa de yeso A de 25 mm",
+   "avisos": [
+    "Placa de yeso A de 25 mm: no se ha contado, porque se cae antes de tiempo. En el acero tiene que ser una placa F."
+   ],
+   "acero": {
+    "masividad": 208,
+    "forma": "contorno",
+    "mufi": 0.052,
+    "dLambda": 0.05,
+    "aporta": 0
+   },
+   "estado": "necesita-proteccion",
+   "llega": 0,
+   "texto": "no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,05 m²K/W (orientativo, 12,5 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 30, la tabla D.1 pide d/λp ≥ 0,05 m²K/W (Am/V = 265 m⁻¹ en cajón, μfi = 0,05, por interacción N+My+Mz)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-16",
+    "s": 3.9051248379533283
+   }
+  },
+  "M1": {
+   "exigida": 30,
+   "origen": "planta",
+   "nombre": "CUB",
+   "proteccion": "placa de yeso A de 25 mm",
+   "avisos": [
+    "Placa de yeso A de 25 mm: no se ha contado, porque se cae antes de tiempo. En el acero tiene que ser una placa F."
+   ],
+   "acero": {
+    "masividad": 136,
+    "forma": "contorno",
+    "mufi": 0.086,
+    "dLambda": 0.05,
+    "aporta": 0
+   },
+   "estado": "necesita-proteccion",
+   "llega": 0,
+   "texto": "no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,05 m²K/W (orientativo, 12,5 mm de placa de yeso F en cajón)",
+   "manda": {
+    "id": "tabla",
+    "descripcion": "Para R 30, la tabla D.1 pide d/λp ≥ 0,05 m²K/W (Am/V = 136 m⁻¹ en cajón, μfi = 0,09, por flexotracción)",
+    "articulo": "CTE DB SI anejo D, tabla D.1",
+    "aprovechamiento": null,
+    "comb": "ELU-ACC-23"
+   }
+  }
+ }
+}

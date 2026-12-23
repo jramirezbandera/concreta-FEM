@@ -43,6 +43,8 @@ describe("los formularios", () => {
       { tipo: "tablero", espesor: 22, densidad: 600 },
       { tipo: "tablero", clase: "contrachapado", espesor: 18 },
       { tipo: "ensayo", resistencia: 90, referencia: "123" },
+      { tipo: "aislamiento", dLambda: 0.15 },
+      { tipo: "aislamiento", dLambda: 0.2, forma: "cajon", producto: "Silicato" },
     ];
     for (const p of ps) {
       expect(leerProteccion(borradorProteccion(p), p)).toEqual({ ok: true, proteccion: p });

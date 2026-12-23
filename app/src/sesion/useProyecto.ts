@@ -149,7 +149,8 @@ export const AUTOGUARDADO_MS = 400;
  * Lo del proyecto que el worker no usa: no entra en la huella ni en el cálculo, y la app lo lee del
  * proyecto que se edita. La armadura base (AB, va en cada pedido), las plantillas DXF (V2c-4: se
  * leen y dibujan en el hilo principal) y las vistas guardadas (I3: las listas leen las editadas); y,
- * de la obra, sus datos de armado (`obra.armado`, CO3-k: van con cada pedido de comprobación).
+ * de la obra, sus datos de armado, la madera y el incendio (`obra.armado`, `obra.madera` y
+ * `obra.incendio`: van con cada pedido de comprobación y no cambian el cálculo).
  * Antes, apagar una capa del DXF reabría el proyecto en un worker nuevo: el dibujo se quedaba sin su
  * versión, la barra pasaba por «Compilando…» y, en Resultados, se perdían los resultados.
  */
@@ -165,17 +166,17 @@ export function soloFueraDelWorker(a: Proyecto | null, b: Proyecto): boolean {
   for (const k of claves) {
     const [x, y] = [(a as unknown as Record<string, unknown>)[k], (b as unknown as Record<string, unknown>)[k]];
     if (x === y) continue;
-    // Los datos de armado de la obra (`obra.armado`) van con cada pedido de comprobación, como el armado
-    if (k === "obra" && JSON.stringify(sinArmadoObra(x)) === JSON.stringify(sinArmadoObra(y))) continue;
+    // Lo de la obra que va con cada pedido de comprobación, como el armado
+    if (k === "obra" && JSON.stringify(obraDelWorker(x)) === JSON.stringify(obraDelWorker(y))) continue;
     return false;
   }
   return true;
 }
 
-/** La obra sin sus datos de armado (lo que de ella sí usa el worker). */
-function sinArmadoObra(o: unknown): unknown {
+/** La obra sin lo que va en cada pedido (los datos de armado, la madera y el incendio): lo que el worker lee del proyecto. */
+function obraDelWorker(o: unknown): unknown {
   if (!o || typeof o !== "object") return {};
-  const { armado: _a, ...resto } = o as Record<string, unknown>;
+  const { armado: _a, madera: _m, incendio: _i, ...resto } = o as Record<string, unknown>;
   return resto;
 }
 

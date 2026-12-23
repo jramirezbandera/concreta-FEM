@@ -44,7 +44,9 @@ export interface ResultadoIncendio {
   motivo?: string;
   /** Hormigón: la sección que manda en la tabla, su ancho o espesor, la distancia al eje con sus correcciones (mm) y su μfi (tabla C.1). */
   tabla?: { b: number; eje: number; mufi?: number };
-  /** Lo que la norma pide además y no se comprueba, o lo que no se ha contado (hormigón). */
+  /** Acero: la masividad (m⁻¹) con el revestimiento por el contorno o en cajón, el μfi, y el d/λp (m²K/W) que pide la tabla D.1 (null si no da valor) y el que aporta el revestimiento. */
+  acero?: { masividad: number; forma: "contorno" | "cajon"; mufi: number; dLambda: number | null; aporta: number };
+  /** Lo que la norma pide además y no se comprueba, o lo que no se ha contado (hormigón y acero). */
   avisos?: string[];
 }
 
@@ -85,11 +87,11 @@ export function porEnsayo(e: Exigencia, p: Extract<Proteccion, { tipo: "ensayo" 
 }
 
 /**
- * El incendio de una pieza de un material que todavía no se comprueba (hormigón y acero, fases IN2 e IN3): si
- * su revestimiento está ensayado, el ensayo; si no, sin comprobar. null si no se le pide nada.
+ * El incendio de una pieza de un material que no se comprueba (un material general, una barra de hormigón): si
+ * su revestimiento está ensayado, el ensayo; si no, sin comprobar. undefined si no se le pide nada.
  */
 export function incendioPendiente(e: Exigencia | null, p: Proteccion | null, m: Material): ResultadoIncendio | undefined {
   if (!e?.resistencia) return undefined;
   if (p?.tipo === "ensayo") return porEnsayo(e, p);
-  return sinComprobar(e, `la resistencia al fuego ${m.tipo === "hormigon" ? "del hormigón" : m.tipo === "acero" ? "del acero" : `del material ${m.id}`} todavía no se comprueba en el programa`);
+  return sinComprobar(e, `la resistencia al fuego ${m.tipo === "hormigon" ? "del hormigón" : `del material ${m.id}`} no se comprueba en esta pieza`);
 }

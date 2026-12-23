@@ -79,6 +79,9 @@ const ENTRADAS: readonly string[] = [
   // IN2, el hormigón en incendio (`docs/fem3d/incendio.md`): las tablas del anejo C del DB SI
   "src/lib/incendio/anejoC.ts",
   "src/test/incendio/anejoC.test.ts",
+  // IN3, el acero en incendio: la tabla D.1 del anejo D
+  "src/lib/incendio/anejoD.ts",
+  "src/test/incendio/anejoD.test.ts",
 ];
 
 /**

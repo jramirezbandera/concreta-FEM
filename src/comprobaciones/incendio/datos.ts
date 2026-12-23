@@ -27,6 +27,8 @@ export type Proteccion =
   | { tipo: "tablero"; clase?: "madera" | "contrachapado"; espesor: number; densidad?: number }
   /** Guarnecido de yeso o mortero de yeso, sólo en el hormigón: su espesor, mm, vale 1,8 veces como recubrimiento (DB SI C.2.4(2)). */
   | { tipo: "guarnecido"; espesor: number }
+  /** Un producto con su coeficiente de aislamiento d/λp declarado, m²K/W, sólo en el acero (DB SI D.2.1): si sigue el contorno del perfil (por defecto: pintura, mortero proyectado) o va en cajón (placas). */
+  | { tipo: "aislamiento"; dLambda: number; forma?: "contorno" | "cajon"; producto?: string }
   /** Un sistema ensayado: la R que da a esta pieza y de dónde sale. Vale en cualquier material. */
   | { tipo: "ensayo"; resistencia: Resistencia; referencia?: string };
 
@@ -50,6 +52,8 @@ export interface IncendioObra {
   aridos?: "siliceos" | "calizos";
   /** El revestimiento de las piezas de cada tipo que no llevan otro. */
   proteccion?: Partial<Record<TipoIncendio, Proteccion>>;
+  /** Cada sector de incendio ocupa una sola planta: hace falta para que un pilar de acero vaya por la tabla D.1 (DB SI D.2.2.1(2)). Sin escribirlo, sólo se da por bueno en un edificio de una planta. */
+  sectorPorPlanta?: boolean;
 }
 
 /** `armado.incendio.<pieza>`: lo que esa pieza lleva distinto. */
@@ -69,7 +73,7 @@ const esR = (x: unknown): x is Resistencia => (RESISTENCIAS as readonly unknown[
 const textoR = `una de ${RESISTENCIAS.join(", ")} (minutos)`;
 
 export function erroresProteccion(p: unknown): string[] {
-  if (!p || typeof p !== "object" || Array.isArray(p)) return ["la protección tiene que ser un objeto con su tipo (yeso, tablero, guarnecido o ensayo)"];
+  if (!p || typeof p !== "object" || Array.isArray(p)) return ["la protección tiene que ser un objeto con su tipo (yeso, tablero, guarnecido, aislamiento o ensayo)"];
   const x = p as Record<string, unknown>;
   const r: string[] = [];
   const espesor = () => {
@@ -85,9 +89,13 @@ export function erroresProteccion(p: unknown): string[] {
     if (x.clase !== undefined && x.clase !== "madera" && x.clase !== "contrachapado") r.push(`el tablero tiene que ser de madera o contrachapado, y es ${String(x.clase)}`);
     if (x.densidad !== undefined && !(num(x.densidad) && x.densidad >= 200 && x.densidad <= 1200)) r.push(`la densidad del tablero tiene que estar entre 200 y 1200 kg/m³, y es ${String(x.densidad)}`);
   } else if (x.tipo === "guarnecido") espesor();
+  else if (x.tipo === "aislamiento") {
+    if (!(num(x.dLambda) && x.dLambda > 0 && x.dLambda <= 2)) r.push(`el coeficiente de aislamiento d/λp tiene que estar entre 0 y 2 m²K/W (el espesor en metros entre la conductividad), y es ${String(x.dLambda)}`);
+    if (x.forma !== undefined && x.forma !== "contorno" && x.forma !== "cajon") r.push(`el revestimiento tiene que ir por el contorno o en cajon, y va ${String(x.forma)}`);
+  }
   else if (x.tipo === "ensayo") {
     if (!esR(x.resistencia) || !x.resistencia) r.push(`la resistencia ensayada tiene que ser ${textoR}, y es ${String(x.resistencia)}`);
-  } else r.push(`la protección tiene que ser yeso, tablero, guarnecido o ensayo, y es ${String(x.tipo)}`);
+  } else r.push(`la protección tiene que ser yeso, tablero, guarnecido, aislamiento o ensayo, y es ${String(x.tipo)}`);
   return r;
 }
 
@@ -114,6 +122,7 @@ export function erroresIncendioObra(o: IncendioObra | undefined, plantas: readon
     if (!hay.has(p)) r.push({ mensaje: `Hay una resistencia al fuego de la planta «${p}», que no es del modelo.`, ids: [p] });
     if (!esR(x)) r.push({ mensaje: `La resistencia al fuego de la planta ${p} tiene que ser ${textoR}, y es ${String(x)}.`, ids: [p] });
   }
+  if (o.sectorPorPlanta !== undefined && typeof o.sectorPorPlanta !== "boolean") r.push({ mensaje: `Si cada sector de incendio ocupa una sola planta tiene que ser true o false, y es ${String(o.sectorPorPlanta)}.` });
   const vistas = new Set<string>();
   for (const z of o.zonas ?? []) {
     const n = `La zona de incendio «${String(z.id)}»`;
@@ -133,6 +142,7 @@ export function erroresIncendioObra(o: IncendioObra | undefined, plantas: readon
 
 /** «placa de yeso F de 25 mm», «tablero de madera de 22 mm», «sistema ensayado, R 60 (informe 123)». */
 export function textoProteccion(p: Proteccion): string {
+  if (p.tipo === "aislamiento") return `${p.producto?.trim() || "revestimiento"} con d/λp = ${String(p.dLambda).replace(".", ",")} m²K/W${p.forma === "cajon" ? " en cajón" : ""}`;
   const mm = String(p.tipo === "ensayo" ? 0 : p.espesor).replace(".", ",");
   if (p.tipo === "yeso") return `placa de yeso ${p.clase ?? "A"} de ${mm} mm`;
   if (p.tipo === "tablero") return `tablero ${p.clase === "contrachapado" ? "contrachapado" : "de madera"} de ${mm} mm`;

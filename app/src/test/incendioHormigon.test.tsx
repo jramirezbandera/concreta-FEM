@@ -52,3 +52,15 @@ it("un muro: las dos caras o una", () => {
   aplicarBoton();
   expect(ultimo.armado!.incendio).toEqual({ M1: { caras: ["derecha"] } });
 });
+
+it("un producto para el acero: su d/λp, en cajón y con su nombre", () => {
+  render(<Montar pieza="V1" />);
+  fireEvent.change(screen.getByLabelText("Revestimiento de la pieza"), { target: { value: "aislamiento" } });
+  aplicarBoton();
+  expect(screen.getByText(/Falta el coeficiente de aislamiento/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Coeficiente d/λp, Revestimiento de la pieza"), { target: { value: "0,15" } });
+  fireEvent.change(screen.getByLabelText("Cómo va, Revestimiento de la pieza"), { target: { value: "cajon" } });
+  fireEvent.change(screen.getByLabelText("Producto, Revestimiento de la pieza"), { target: { value: "Silicato" } });
+  aplicarBoton();
+  expect(ultimo.armado!.incendio).toEqual({ V1: { proteccion: { tipo: "aislamiento", dLambda: 0.15, forma: "cajon", producto: "Silicato" } } });
+});

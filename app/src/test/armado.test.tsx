@@ -261,6 +261,13 @@ describe("Fase AB · la armadura base y las zonas de refuerzo en el DOM", () => 
     if (!r2.ok) throw new Error(r2.errores[0]?.mensaje);
     expect(soloFueraDelWorker(r.proyecto, r2.proyecto)).toBe(true);
     expect(soloFueraDelWorker(p, r2.proyecto)).toBe(true);
+    // Las resistencias al fuego y la clase de servicio de la madera, tampoco: van con cada pedido
+    const f = aplicar(r2.proyecto, { op: "obra", obra: { ...r2.proyecto.obra, incendio: { resistencia: 60, plantas: { [MODELO.plantas[0]!.id]: 30 }, sectorPorPlanta: true }, madera: { claseServicio: 2 } } });
+    if (!f.ok) throw new Error(f.errores[0]?.mensaje);
+    expect(soloFueraDelWorker(r2.proyecto, f.proyecto)).toBe(true);
+    const f2 = aplicar(f.proyecto, { op: "obra", obra: { ...f.proyecto.obra, incendio: { resistencia: 120 } } });
+    if (!f2.ok) throw new Error(f2.errores[0]?.mensaje);
+    expect(soloFueraDelWorker(f.proyecto, f2.proyecto)).toBe(true);
     // El uso de la obra sí lo usa el worker
     const r3 = aplicar(r2.proyecto, { op: "obra", obra: { ...r2.proyecto.obra, uso: "B" } });
     if (!r3.ok) throw new Error(r3.errores[0]?.mensaje);

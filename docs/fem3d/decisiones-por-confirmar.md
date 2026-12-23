@@ -153,4 +153,4 @@ El Anejo 1 da 0,04 g a Mediona y 0,05 g a Sant Joan de Mediona, que es el mismo 
 Decisiones de Claude por confirmar, cada una explicada en su documento:
 
 - **`madera.md`:** MD-b, MD-e, MD-h, MD-j, MD-l, MD1-a…MD1-d y MD2-a…MD2-d.
-- **`incendio.md`:** IN-e, IN-f, IN-g, IN1-a e IN2-a…IN2-e.
+- **`incendio.md`:** IN-e, IN-f, IN-g, IN1-a e IN2-a…IN2-e. (IN3-a…IN3-e, confirmadas por el usuario el 2026-12-23.)

@@ -111,6 +111,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
   const [rObra, setRObra] = useState(inc?.resistencia === undefined ? "" : String(inc.resistencia));
   const [rPlantas, setRPlantas] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(inc?.plantas ?? {}).map(([k, v]) => [k, String(v)])));
   const [zonas, setZonas] = useState(() => [...(inc?.zonas ?? [])]);
+  const [porPlanta, setPorPlanta] = useState(inc?.sectorPorPlanta === undefined ? "" : inc.sectorPorPlanta ? "si" : "no");
   const [revest, setRevest] = useState<Record<TipoIncendio, BorradorProteccion>>(() => ({ pilares: borradorProteccion(inc?.proteccion?.pilares), vigas: borradorProteccion(inc?.proteccion?.vigas), barras: borradorProteccion(inc?.proteccion?.barras), viguetas: borradorProteccion(inc?.proteccion?.viguetas), losas: borradorProteccion(inc?.proteccion?.losas), muros: borradorProteccion(inc?.proteccion?.muros) }));
   const [aridos, setAridos] = useState<string>(inc?.aridos ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -191,6 +192,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
     const dePlantas = Object.entries(rPlantas).filter(([, r]) => r !== "");
     if (dePlantas.length) nuevo.plantas = Object.fromEntries(dePlantas.map(([k, r]) => [k, Number(r) as Resistencia]));
     if (zonas.length) nuevo.zonas = zonas;
+    if (porPlanta) nuevo.sectorPorPlanta = porPlanta === "si";
     if (aridos) nuevo.aridos = aridos as NonNullable<IncendioObra["aridos"]>;
     for (const [t, b] of Object.entries(revest) as [TipoIncendio, BorradorProteccion][]) {
       const r = leerProteccion(b, inc?.proteccion?.[t]);
@@ -225,7 +227,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
       ops.push(...r.operaciones);
     }
     return { operaciones: ops, vacio: ops.length === 0 };
-  }, [emp.valor, nombre, descripcion, uso, materiales, existentes, aCambiar, conViento, conSismo, terreno, recZapatas, rigidas, enCalculo, balasto, a, p, m, servicio, rObra, rPlantas, zonas, revest, aridos, inc]);
+  }, [emp.valor, nombre, descripcion, uso, materiales, existentes, aCambiar, conViento, conSismo, terreno, recTierras, recZapatas, rigidas, enCalculo, balasto, a, p, m, servicio, rObra, rPlantas, zonas, porPlanta, revest, aridos, inc]);
 
   /** Aplica lo escrito; true si se pudo (o no había nada). */
   const escribir = (): boolean => {
@@ -421,7 +423,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
         </p>
       </Parte>
 
-      <Parte id="incendio" titulo="Incendio" texto="La resistencia al fuego que se pide a la estructura. Se comprueba aparte y no cambia el cálculo. Se calcula en la madera y en el hormigón con armado; en el acero, por ahora, sólo vale un sistema ensayado.">
+      <Parte id="incendio" titulo="Incendio" texto="La resistencia al fuego que se pide a la estructura. Se comprueba aparte y no cambia el cálculo. En el acero da el aislamiento que necesita cada perfil.">
         <div className="acc-form" data-incendio-obra>
           <Etiqueta htmlFor="o-inc-r" ayuda="La R de la tabla 3.1 del DB SI 6, según el uso y la altura de evacuación. Vacía, el incendio no se comprueba.">
             Toda la obra
@@ -476,6 +478,18 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
             {aridos === "siliceos" && <option value="siliceos">Silíceos (escrito)</option>}
             <option value="calizos">Calizos</option>
           </select>
+          {m.materiales.some((x) => x.tipo === "acero") && (
+            <>
+              <Etiqueta htmlFor="o-inc-sector" ayuda="Lo pide el DB SI para dar por la tabla D.1 el aislamiento de un pilar de acero. Si un sector ocupa varias plantas, sus pilares necesitan un sistema ensayado.">
+                Sectores de incendio
+              </Etiqueta>
+              <select id="o-inc-sector" className="sel" value={porPlanta} onChange={(x) => setPorPlanta(x.target.value)}>
+                <option value="">Sin decir</option>
+                <option value="si">De una planta cada uno</option>
+                <option value="no">Alguno, de varias plantas</option>
+              </select>
+            </>
+          )}
           {(["pilares", "vigas", "viguetas", "barras", "losas", "muros"] as const).map((t, i) => (
             <div key={t} className="contents">
               <Etiqueta htmlFor={`o-inc-p-${t}`} ayuda={i === 0 ? "El de las piezas de cada tipo. Una pieza puede llevar otro, en Comprobación." : undefined}>

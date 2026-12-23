@@ -267,7 +267,7 @@ const SIN_CLASES = new Uint8Array(0);
  */
 function Comprobacion3D({ tipo, armado, datos, obraZapatas, barras }: { /** D1: con los cercos de borde y las horquillas de los muros. */ barras: boolean; tipo: Exclude<TipoComprobacion, "punzonamiento">; armado: ArmadoProyecto | undefined; datos: DatosArmado; obraZapatas?: ObraZapatas }) {
   const { proyecto } = useVisor();
-  const r = usePedido(proyecto.cliente, { tipo: "comprobacion-solido", de: tipo, ...(armado ? { armado } : {}), datos, ...(tipo === "zapatas" && obraZapatas ? { obraZapatas } : {}), ...(barras && tipo === "muros" ? { dibujo: "armado" as const } : {}) });
+  const r = usePedido(proyecto.cliente, { tipo: "comprobacion-solido", de: tipo, ...(armado ? { armado } : {}), datos, ...(obraZapatas ? { obraZapatas } : {}), ...(barras && tipo === "muros" ? { dibujo: "armado" as const } : {}) });
   const clases = useMemo(
     () => (r.datos ? { clase: r.datos.clase, colores: COLORES_CLASES, diagramas: r.datos.armado ?? null, leyenda: { leyenda: r.datos.leyenda, tituloLeyenda: r.datos.tituloLeyenda, notas: [...r.datos.notas, "El color va en el sólido: en alámbrico no se ve."] } } : { clase: SIN_CLASES, colores: COLORES_CLASES, leyenda: { leyenda: [], notas: [] }, cargando: r.cargando }),
     [r.datos, r.cargando],
@@ -1741,7 +1741,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
                               <span className={`pill ${tonoIncendio(p.incendio)}`}>{NOMBRE_INCENDIO[p.incendio.estado]}</span>
                               <small>
                                 R {p.incendio.exigida}
-                                {p.incendio.llega !== undefined && p.incendio.estado === "necesita-proteccion" ? (p.incendio.llega > 0 ? ` · llega a R ${p.incendio.llega}` : " · no llega a R 15") : ""}
+                                {p.incendio.llega !== undefined && p.incendio.estado === "necesita-proteccion" ? (p.incendio.llega > 0 ? ` · llega a R ${p.incendio.llega}` : ` · no llega a R ${p.incendio.acero ? 30 : 15}`) : ""}
                               </small>
                             </>
                           ) : (
@@ -1998,7 +1998,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
               // Mientras se propone, el modelo, para no enseñar lo de antes
               ...(proponiendose ? { tresD: () => <Fuente3DModelo elegibles={elegibles} /> } : {}),
               // (mientras se propone el armado de lo que se mira, la planta del modelo: la de su armado sale al acabar)
-              planta: (v) => (!v.planta ? null : proponiendose ? <FuenteEscena fuente={{ tipo: "planta", planta: v.planta, vista: { vista: "modelo" } }} dibujo={null} elegibles={elegibles} /> : <FuenteEscena fuente={{ tipo: "planta", planta: v.planta, vista: { vista: "comprobacion", de: tipo, ...(armado ? { armado } : {}), datos: datosObra, ...(tipo === "zapatas" ? { obraZapatas } : {}), ...(dibujo === "armado" ? { dibujo, ...(tipo === "losas" && cara !== "todas" ? { cara } : {}), ...(tipo === "losas" && !reticula ? { reticula: false } : {}), ...(tipo === "losas" && base ? { base: true } : {}) } : {}) } }} dibujo={editable ? er.adaptador(v.planta) : null} elegibles={elegibles} />),
+              planta: (v) => (!v.planta ? null : proponiendose ? <FuenteEscena fuente={{ tipo: "planta", planta: v.planta, vista: { vista: "modelo" } }} dibujo={null} elegibles={elegibles} /> : <FuenteEscena fuente={{ tipo: "planta", planta: v.planta, vista: { vista: "comprobacion", de: tipo, ...(armado ? { armado } : {}), datos: datosObra, obraZapatas, ...(dibujo === "armado" ? { dibujo, ...(tipo === "losas" && cara !== "todas" ? { cara } : {}), ...(tipo === "losas" && !reticula ? { reticula: false } : {}), ...(tipo === "losas" && base ? { base: true } : {}) } : {}) } }} dibujo={editable ? er.adaptador(v.planta) : null} elegibles={elegibles} />),
               cabeceraPlanta: () => (
                 <>
                   <Chip acento>

@@ -94,6 +94,12 @@ export function forjadoSobre(q: Consultas, viga: string, desde: number, hasta: n
   });
 }
 
+/** ¿Es el forjado que hay encima de un material que aguanta el incendio con la viga? Uno de viguetas de madera puede fallar antes (DB SI E.3.2(1)). */
+export function forjadoResistente(q: Consultas, viga: string, desde: number, hasta: number): boolean {
+  const deMadera = new Set(q.fisico.secciones.filter((s) => q.fisico.materiales.some((m) => m.id === s.material && m.tipo === "madera")).map((s) => s.id));
+  return forjadoSobre(q, viga, desde, hasta, (f) => !("seccion" in f && typeof f.seccion === "string" && deMadera.has(f.seccion)));
+}
+
 /** Los tramos entre arriostramientos de un vano [desde, hasta] con una distancia (0: ninguno, no vuelca). */
 export function tramosEntreArriostramientos(desde: number, hasta: number, lcr: number): [number, number][] {
   if (!(lcr > 0)) return [];
@@ -104,23 +110,23 @@ export function tramosEntreArriostramientos(desde: number, hasta: number, lcr: n
 
 const GUARDADAS = new WeakMap<Consultas, Map<string, Respuesta<VuelcoVano>>>();
 
-/** El vuelco de un vano de una viga: sus arriostramientos y las leyes de sus tramos. */
-export function vuelcoVano(q: Consultas, viga: string, v: Pick<DemandasVano, "indice" | "desde" | "hasta">, datos?: DatosAcero): Respuesta<VuelcoVano> {
-  const clave = `${viga}/${v.indice}/${datos?.lcrSup ?? ""}/${datos?.lcrInf ?? ""}`;
+/** El vuelco de un vano de una viga: sus arriostramientos y las leyes de sus tramos. `incendio`: con las combinaciones de incendio y sin contar con un forjado de madera. */
+export function vuelcoVano(q: Consultas, viga: string, v: Pick<DemandasVano, "indice" | "desde" | "hasta">, datos?: DatosAcero, incendio = false): Respuesta<VuelcoVano> {
+  const clave = `${viga}/${v.indice}/${datos?.lcrSup ?? ""}/${datos?.lcrInf ?? ""}${incendio ? "/incendio" : ""}`;
   let m = GUARDADAS.get(q);
   if (!m) GUARDADAS.set(q, (m = new Map()));
   let r = m.get(clave);
-  if (!r) m.set(clave, (r = calcular(q, viga, v, datos)));
+  if (!r) m.set(clave, (r = calcular(q, viga, v, datos, incendio)));
   return r;
 }
 
-function calcular(q: Consultas, viga: string, v: Pick<DemandasVano, "indice" | "desde" | "hasta">, datos?: DatosAcero): Respuesta<VuelcoVano> {
+function calcular(q: Consultas, viga: string, v: Pick<DemandasVano, "indice" | "desde" | "hasta">, datos: DatosAcero | undefined, incendio: boolean): Respuesta<VuelcoVano> {
   const luz = v.hasta - v.desde;
   const escrita = (x: number | undefined) => x !== undefined && Number.isFinite(x) && x >= 0;
-  const forjado = !escrita(datos?.lcrSup) && forjadoSobre(q, viga, v.desde, v.hasta);
+  const forjado = !escrita(datos?.lcrSup) && (incendio ? forjadoResistente : forjadoSobre)(q, viga, v.desde, v.hasta);
   const lcrSup = escrita(datos?.lcrSup) ? datos!.lcrSup! : forjado ? 0 : luz;
   const lcrInf = escrita(datos?.lcrInf) ? datos!.lcrInf! : luz;
-  const cj = conjuntoCombinaciones(q, { tipo: "situaciones", situaciones: [...SITUACIONES_ELU] });
+  const cj = conjuntoCombinaciones(q, incendio ? { tipo: "situaciones", situaciones: ["ELU-ACC"], incendio: true } : { tipo: "situaciones", situaciones: [...SITUACIONES_ELU] });
   if (!cj.valido) return cj;
   const { nombres, factores } = cj.valor;
   const tramos: TramoVuelco[] = [];

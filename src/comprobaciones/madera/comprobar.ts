@@ -29,7 +29,7 @@ import type { ComprobacionTramo, Extremo, FilaPilar, Pendiente } from "../compro
 import { fundirTrozos, notasTramo } from "../comprobar/pilares.ts";
 import type { ComprobacionVano, FilaViga, PendienteViga } from "../comprobar/vigas.ts";
 import { SITUACIONES_ELU, type Demanda, type DemandasTramo } from "../demandas/pilares.ts";
-import { forjadoSobre } from "../demandas/vigasAcero.ts";
+import { forjadoResistente, forjadoSobre } from "../demandas/vigasAcero.ts";
 import { FRACCIONES_ZONAS, ZONAS, type DemandasVano, type DemandasViga, type FlechaVano, type ZonaViga } from "../demandas/vigas.ts";
 import { CARAS, type CaraPieza, type TipoIncendio } from "../incendio/datos.ts";
 import { exigenciaDe, type ContextoIncendio, type Exigencia, type TramoPieza } from "../incendio/exigencia.ts";
@@ -166,12 +166,11 @@ export function recorrerVano(q: Consultas, viga: string, i: number, c: ConjuntoC
 export function sujecionVano(q: Consultas, viga: string, v: Pick<DemandasVano, "desde" | "hasta">, d: DatosMadera | undefined): { lcrSup: number; lcrInf: number; forjado: boolean; forjadoResistente: boolean } {
   const L = v.hasta - v.desde;
   const forjado = forjadoSobre(q, viga, v.desde, v.hasta);
-  const deMadera = new Set(q.fisico.secciones.filter((s) => q.fisico.materiales.some((m) => m.id === s.material && m.tipo === "madera")).map((s) => s.id));
   return {
     lcrSup: escrito(d?.lcrSup) ? d.lcrSup : forjado ? 0 : L,
     lcrInf: escrito(d?.lcrInf) ? d.lcrInf : L,
     forjado,
-    forjadoResistente: forjado && forjadoSobre(q, viga, v.desde, v.hasta, (f) => !("seccion" in f && typeof f.seccion === "string" && deMadera.has(f.seccion))),
+    forjadoResistente: forjado && forjadoResistente(q, viga, v.desde, v.hasta),
   };
 }
 

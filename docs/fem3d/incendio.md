@@ -1,6 +1,6 @@
 # Fase IN: el incendio, común a todos los materiales
 
-2026-12-23. **Plan con las decisiones principales tomadas (§5); nada hecho.** Lo pide el usuario al ver el de la madera (`madera.md`): el incendio importa en todos los materiales, tiene que ser opcional porque a menudo lo resuelve un revestimiento, y el tratamiento tiene que ser el mismo en todo el programa aunque cada material responda a su manera.
+2026-12-23. **Hechos IN1 (§7), IN2 (§8) e IN3 (§9): la madera, el hormigón y el acero.** Lo pide el usuario al ver el de la madera (`madera.md`): el incendio importa en todos los materiales, tiene que ser opcional porque a menudo lo resuelve un revestimiento, y el tratamiento tiene que ser el mismo en todo el programa aunque cada material responda a su manera.
 
 ## 1. La idea
 
@@ -74,7 +74,7 @@ Lo común es todo lo demás: la R exigida, la combinación de incendio (G + ψ1�
 
 ## 7. IN1, hecho (2026-12-23)
 
-Con MD1 (`madera.md` §6). **Se calcula sólo en la madera.** En hormigón y acero vale un sistema ensayado («R 60 según ensayo»); lo demás sale «sin comprobar» (el hormigón se calcula desde IN2, §8). Las losas, los demás forjados y los muros no llevan nada, y el informe lo dice; los de viguetas de madera, sí, desde MD2 (`madera.md` §7).
+Con MD1 (`madera.md` §6). **Se calcula sólo en la madera.** En hormigón y acero vale un sistema ensayado («R 60 según ensayo»); lo demás sale «sin comprobar» (el hormigón se calcula desde IN2, §8, y el acero desde IN3, §9). Las losas, los demás forjados y los muros no llevan nada, y el informe lo dice; los de viguetas de madera, sí, desde MD2 (`madera.md` §7).
 
 - **La R** (`obra.incendio`): la de la obra, la de cada planta y las zonas dibujadas; la de una pieza, en `armado.incendio`. Manda lo más concreto. Entre dos zonas, la mayor.
 - **Las zonas** se dibujan en Modelo con «Zona de incendio» (Editar): su contorno, su nombre y su R. Se cambian o se quitan en Datos de la obra, Incendio. Siguen a su planta si se renombra.
@@ -128,4 +128,52 @@ La R a la que llega cada tramo de pilar, vano de viga, losa maciza, reticular y 
 - **IN2-d:** la viga de borde y la metida en un reticular van con tres caras, aunque sea plana: del lado seguro.
 - **IN2-e:** los pilares de menos de 250 mm no se rechazan, se avisa.
 
-**Sigue IN3,** el acero.
+## 9. IN3, hecho (2026-12-23): el acero
+
+El aislamiento que necesita cada tramo de pilar, vano de viga y barra de acero para la R que se le pide, por la **tabla D.1** del anejo D del DB SI. El cálculo y el «cumple» no cambian.
+
+**En el código:** la tabla, copiada de Concreta (`lib/incendio/anejoD.ts`, sin tocar); la masividad y el resultado, en `src/comprobaciones/incendio/acero.ts`; las condiciones de cada pieza, en `piezasAcero.ts`.
+
+- **La masividad** (Am/V): el perímetro expuesto entre el área, redondeada hacia arriba. Por el contorno, para pinturas y morteros; en cajón, para placas. Tres caras en una viga con un forjado que no sea de madera encima; si no, las cuatro. Las diez series del catálogo.
+- **El μfi:** el mayor aprovechamiento de las comprobaciones en frío con las combinaciones de incendio (G + ψ1·Q + Σψ2·Q) y γM = 1. No cuentan la esbeltez límite ni la flecha.
+- **El resultado:** «no llega ni a R 30: necesita un revestimiento, con d/λp ≥ 0,15 m²K/W en cajón (orientativo, 37,5 mm de placa de yeso F) o ≥ 0,20 siguiendo el contorno».
+- **La protección que cuenta:**
+  - la placa de yeso F, en cajón, con λ = 0,25 W/mK; si se escribe a qué minuto cae (`fallo`), hasta ahí;
+  - un producto con su dato: `{ "tipo": "aislamiento", "dLambda": 0.15, "forma": "contorno" | "cajon", "producto"? }`;
+  - un sistema ensayado, siempre.
+  - La placa A o H, el tablero y el mortero de yeso no cuentan, y se avisa.
+
+**Las condiciones de la tabla.** Si una no se da, la pieza sale «sin comprobar» y dice por qué; un ensayo vale igual.
+
+| Pieza | Lo que pide el DB SI | Cómo se mira |
+|---|---|---|
+| Viga | Arriostrada frente al vuelco (D.2.1(1)) | Un forjado encima que no sea de madera, un perfil cerrado, o la distancia entre arriostramientos escrita |
+| Pilar y barra comprimida | Estructura arriostrada | γz ≤ 1,10 en ELU-PT |
+| | Sector de no más de una planta | Datos de la obra, Incendio, «Sectores de incendio» (`obra.incendio.sectorPorPlanta`); con una sola planta no se pregunta |
+| | Longitud de pandeo de al menos 0,7 veces la altura | β ≥ 0,7 |
+| Tirante | Nada más | Directo a la tabla |
+| Todas | μfi < 0,70, Am/V ≤ 300 y casilla con valor | |
+
+**IN3-1, la tabla no es monótona.** Con 50 m⁻¹ y μfi ≥ 0,60 pide 0,15 para R 90 y 0,10 para R 120. Se toma siempre el mayor de lo que piden esa R y las menores.
+
+**Qué da.** En el ejemplo de acero de siete plantas con R 60, los pilares y las barras piden d/λp ≥ 0,10, unos 25 mm de placa F. Sus 49 vanos de viga salen sin comprobar, porque el modelo no tiene forjado que los sujete. Hay que escribir cada cuánto están arriostradas.
+
+**Validación:**
+- la tabla D.1, leída otra vez de la página de la norma, casilla a casilla (126): con lo que pide llega y con 0,001 menos no;
+- la masividad, a mano y frente a la superficie de pintura del catálogo (hasta un 4 % más, por los acuerdos);
+- el μfi de una viga biapoyada, a mano (0,5 %), y el de un pilar, con el módulo de Concreta llamado aparte;
+- cada condición, en un edificio pequeño; pedir una R no cambia ninguna otra comprobación, y girar el edificio no cambia nada;
+- referencia congelada del edificio de acero de AE (`validacion/incendio/congelarAcero.ts`).
+
+**No hace:** el método general con la temperatura del acero (D.2.2.1(3) y D.2.3), las uniones, las viguetas de acero ni las secciones mixtas.
+
+**Cambiar el incendio de la obra no recalcula en la app** (tampoco la clase de servicio de la madera): va con cada pedido de comprobación, como el armado. Hasta IN3 sí lo pedía, sin que el cálculo cambiara.
+
+**Decisiones de Claude, confirmadas por el usuario el 2026-12-23:**
+- **IN3-a:** el μfi, con todas las comprobaciones de resistencia y estabilidad, sin la esbeltez ni la flecha.
+- **IN3-b:** una viga sin nada que la sujete de lado no va por la tabla. Un forjado de madera no la sujeta en incendio (como IN1-a).
+- **IN3-c:** «arriostrada» es γz ≤ 1,10, y lo de los sectores se pregunta: no se supone.
+- **IN3-d:** de los materiales genéricos sólo cuenta la placa F; pinturas y morteros, con el d/λp de su ficha.
+- **IN3-e:** entre dos filas, la de arriba; con μfi < 0,40, la última columna; y lo de IN3-1.
+
+**Con IN3, la fase IN tiene los tres materiales.** Queda lo de cada «No hace», la planta coloreada por su R y la tabla 3.1 como ayuda.

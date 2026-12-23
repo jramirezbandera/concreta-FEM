@@ -13,6 +13,7 @@ import { comprobarTramo, type ComprobacionTramo, type FilaPilar, type Pendiente 
 import { comprobarTramoAcero } from "./comprobar/pilaresAcero.ts";
 import { demandasPilar, demandasPilarIncendio, type DemandasTramo } from "./demandas/pilares.ts";
 import type { ContextoIncendio } from "./incendio/exigencia.ts";
+import { incendioTramoAcero } from "./incendio/piezasAcero.ts";
 import { incendioTramoHormigon } from "./incendio/piezasHormigon.ts";
 import { incendioPendiente, proteccionDe, sinComprobar, type ResultadoIncendio } from "./incendio/resultado.ts";
 import { comprobarTramoMadera, exigenciaActiva, incendioTramoMadera } from "./madera/comprobar.ts";
@@ -324,7 +325,7 @@ export function* pasosPilares(q: Consultas, armado: ArmadoPilares | undefined, d
         const t = di.valido ? di.valor.tramos[c.k] : undefined;
         x.incendio = t ? incendioTramoMadera(p.pilar, t, op.madera, op.incendio!, e) : sinComprobar(e, "no hay combinaciones de incendio");
       } else {
-        const r = c.t.material.tipo === "hormigon" ? incendioTramoHormigon(q, p.pilar, c.t, c.k, x.armado, datos, op.incendio!, e) : incendioPendiente(e, proteccionDe(op.incendio, p.pilar, "pilares"), c.t.material);
+        const r = c.t.material.tipo === "hormigon" ? incendioTramoHormigon(q, p.pilar, c.t, c.k, x.armado, datos, op.incendio!, e) : esAcero(c.t.material) ? incendioTramoAcero(q, p.pilar, c.t, c.k, op.acero?.[p.pilar], op.incendio!, e) : incendioPendiente(e, proteccionDe(op.incendio, p.pilar, "pilares"), c.t.material);
         if (r) x.incendio = r;
       }
     }

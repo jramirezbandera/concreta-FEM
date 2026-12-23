@@ -16,7 +16,7 @@ import { ternasPesimas } from "../agente/consultas.ts";
 import type { Consultas, Respuesta } from "../compilador/consultas.ts";
 import { betaUnoNoVale } from "../compilador/segundoOrden.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
-import { esAcero, GAMMA_M0, perfilAcero, traccionSimple, type DatosAceroProyecto } from "./acero/perfil.ts";
+import { esAcero, GAMMA_M0, perfilAcero, traccionSimple, type DatosAcero, type DatosAceroProyecto } from "./acero/perfil.ts";
 import { betas, cerrarAcero, comprobarDemandaAcero, FilasAcero } from "./comprobar/pilaresAcero.ts";
 import type { ComprobacionTramo, Pendiente } from "./comprobar/pilares.ts";
 import { demandasInteriores, SITUACIONES_ELU, type Demanda } from "./demandas/pilares.ts";
@@ -24,7 +24,9 @@ import { makeCheckQty } from "./concreta/lib/calculations/types.ts";
 import { agotar, type Paso } from "./pasos.ts";
 import type { FilaResumen } from "./pilares.ts";
 import type { Situacion } from "../combinaciones/generador.ts";
+import type { Material, Seccion } from "../compilador/fisico.ts";
 import type { ContextoIncendio } from "./incendio/exigencia.ts";
+import { incendioBarraAcero } from "./incendio/piezasAcero.ts";
 import { incendioPendiente, proteccionDe, sinComprobar, type ResultadoIncendio } from "./incendio/resultado.ts";
 import { comprobarBarraMadera, exigenciaActiva, incendioBarraMadera } from "./madera/comprobar.ts";
 import { esMadera, piezaMadera, type ContextoMadera } from "./madera/pieza.ts";
@@ -111,6 +113,46 @@ export function demandasBarra(q: Consultas, id: string, incendio = false): Respu
   };
 }
 
+type DemandasBarra = { inicio: Demanda[]; centro: Demanda[]; fin: Demanda[]; interior: Demanda[]; betaUno: boolean };
+
+/** Comprueba una barra de acero con unas demandas (las de ELU o, en incendio, las suyas). */
+function comprobarBarraAcero(seccion: Seccion, material: Material, b: { plantas: [string, string]; longitud: number; soloTraccion: boolean }, d: DemandasBarra, datos: DatosAcero | undefined, incendio = false): ComprobacionTramo {
+  const r = new FilasAcero();
+  const cierre = { planta: b.plantas[1], plantaBase: b.plantas[0], seccion: seccion.id };
+  const secciones = [["base", d.inicio], ["centro", d.centro], ["centro", d.interior], ["cabeza", d.fin]] as const;
+  const p = perfilAcero(seccion, material);
+  if ("motivo" in p) {
+    const simple = traccionSimple(seccion, material);
+    if (!simple) {
+      r.pendiente(p.motivo);
+      return cerrarAcero(r, cierre);
+    }
+    // Un angular o un UPN solo: a tracción con su sección bruta; lo demás no tiene comprobación
+    const NtRd = (simple.A * simple.fy) / GAMMA_M0 / 1000;
+    const cuenta = RELEVANTE_SIMPLE * NtRd;
+    const flexionPropia = (MOMENTO_SIMPLE * 1.35 * PESO_ACERO * simple.A * 1e-6 * b.longitud ** 2) / 8;
+    for (const [extremo, demandas] of secciones)
+      for (const x of demandas) {
+        const [N, , , , My, Mz] = x.esfuerzos as [number, number, number, number, number, number];
+        if (N > 0) r.poner(makeCheckQty("traccion", "Tracción (sección bruta, sin la flexión de su peso)  NEd / Nt,Rd", N, NtRd, "force", "CE Anejo 22 §6.2.3"), x, extremo);
+        else if (!b.soloTraccion && -N > cuenta) r.pendiente(`${simple.texto} se comprime: su pandeo no tiene comprobación (un angular o un UPN solo, sólo a tracción)`, x, extremo);
+        if (Math.hypot(My, Mz) > flexionPropia) r.pendiente(`${simple.texto} tiene más flexión que la de su peso propio: no tiene comprobación (articule sus extremos o use un tubo)`, x, extremo);
+      }
+    // En incendio puede no llevar nada (un arriostramiento de viento con poco viento): no queda pendiente
+    if (!incendio && !r.filas.size && !r.pendientes.size) r.pendiente(`${simple.texto} no trabaja a tracción en ninguna combinación`);
+    return cerrarAcero(r, cierre);
+  }
+  const be = betas(r, datos, d.betaUno);
+  if (be)
+    for (const [extremo, demandas] of secciones)
+      for (const x of demandas) {
+        // Un tirante sólo trabaja a tracción: la compresión del cálculo lineal no es suya (la avisa la revisión)
+        if (b.soloTraccion && !(x.esfuerzos[0]! > 0)) continue;
+        comprobarDemandaAcero(r, p, b.longitud, b.longitud, be[0], be[1], x, extremo, { soloTraccion: b.soloTraccion });
+      }
+  return cerrarAcero(r, cierre);
+}
+
 export function comprobarBarras(q: Consultas, op: OpcionesBarras = {}): Respuesta<ComprobacionBarras> {
   return agotar(pasosBarras(q, op));
 }
@@ -140,8 +182,6 @@ export function* pasosBarras(q: Consultas, op: OpcionesBarras = {}): Generator<P
     const base = { barra: id, seccion: seccion.id, plantas: b.valor.plantas, longitud: b.valor.longitud };
     let c: ComprobacionTramo;
     let combinaciones = 0;
-    const r = new FilasAcero();
-    const cierre = { planta: b.valor.plantas[1], plantaBase: b.valor.plantas[0], seccion: seccion.id };
     if (!esAcero(material) && !esMadera(material)) {
       barras.push({ ...base, origen: "sin-comprobacion", cumple: false, aprovechamiento: null, pendientes: [{ motivo: `la barra es de ${material.id}, que no es acero ni madera: no tiene comprobación`, demandas: 0 }], combinaciones });
     } else {
@@ -154,40 +194,15 @@ export function* pasosBarras(q: Consultas, op: OpcionesBarras = {}): Generator<P
         avisar(d.diagnosticos);
         combinaciones = d.valor.combinaciones;
         c = comprobarBarraMadera(q, id, seccion, material, b.valor.longitud, [["base", d.valor.inicio], ["centro", d.valor.centro], ["centro", d.valor.interior], ["cabeza", d.valor.fin]], op.madera, d.valor.betaUno, b.valor.soloTraccion);
-      } else if (simple) {
-        // Un angular o un UPN solo: a tracción con su sección bruta; lo demás no tiene comprobación
-        const d = demandasBarra(q, id);
-        if (!d.valido) return d;
-        combinaciones = d.valor.combinaciones;
-        const NtRd = (simple.A * simple.fy) / GAMMA_M0 / 1000;
-        const cuenta = RELEVANTE_SIMPLE * NtRd;
-        const flexionPropia = (MOMENTO_SIMPLE * 1.35 * PESO_ACERO * simple.A * 1e-6 * b.valor.longitud ** 2) / 8;
-        for (const [extremo, demandas] of [["base", d.valor.inicio], ["centro", d.valor.centro], ["centro", d.valor.interior], ["cabeza", d.valor.fin]] as const)
-          for (const x of demandas) {
-            const [N, , , , My, Mz] = x.esfuerzos as [number, number, number, number, number, number];
-            if (N > 0) r.poner(makeCheckQty("traccion", "Tracción (sección bruta, sin la flexión de su peso)  NEd / Nt,Rd", N, NtRd, "force", "CE Anejo 22 §6.2.3"), x, extremo);
-            else if (!b.valor.soloTraccion && -N > cuenta) r.pendiente(`${simple.texto} se comprime: su pandeo no tiene comprobación (un angular o un UPN solo, sólo a tracción)`, x, extremo);
-            if (Math.hypot(My, Mz) > flexionPropia) r.pendiente(`${simple.texto} tiene más flexión que la de su peso propio: no tiene comprobación (articule sus extremos o use un tubo)`, x, extremo);
-          }
-        if (!r.filas.size && !r.pendientes.size) r.pendiente(`${simple.texto} no trabaja a tracción en ninguna combinación`);
-        c = cerrarAcero(r, cierre);
-      } else if ("motivo" in p) {
-        r.pendiente(p.motivo);
-        c = cerrarAcero(r, cierre);
+      } else if ("motivo" in p && !simple) {
+        // Un perfil que no se comprueba lo dice sin mirar sus demandas
+        c = comprobarBarraAcero(seccion, material, b.valor, { inicio: [], centro: [], fin: [], interior: [], betaUno: true }, undefined);
       } else {
         const d = demandasBarra(q, id);
         if (!d.valido) return d;
-        avisar(d.diagnosticos);
+        if (!simple) avisar(d.diagnosticos);
         combinaciones = d.valor.combinaciones;
-        const be = betas(r, op.acero?.[id], d.valor.betaUno);
-        if (be)
-          for (const [extremo, demandas] of [["base", d.valor.inicio], ["centro", d.valor.centro], ["centro", d.valor.interior], ["cabeza", d.valor.fin]] as const)
-            for (const x of demandas) {
-              // Un tirante sólo trabaja a tracción: la compresión del cálculo lineal no es suya (la avisa la revisión)
-              if (b.valor.soloTraccion && !(x.esfuerzos[0]! > 0)) continue;
-              comprobarDemandaAcero(r, p, b.valor.longitud, b.valor.longitud, be[0], be[1], x, extremo, { soloTraccion: b.valor.soloTraccion });
-            }
-        c = cerrarAcero(r, cierre);
+        c = comprobarBarraAcero(seccion, material, b.valor, d.valor, op.acero?.[id]);
       }
       resumen.llamadas += c.llamadas;
       let m: (typeof c.filas)[number] | undefined;
@@ -224,6 +239,9 @@ export function* pasosBarras(q: Consultas, op: OpcionesBarras = {}): Generator<P
       if (esMadera(material)) {
         const di = demandasBarra(q, id, true);
         ri = di.valido ? incendioBarraMadera(id, seccion, material, b.valor.longitud, [...di.valor.inicio, ...di.valor.centro, ...di.valor.interior, ...di.valor.fin], op.madera, op.incendio!, e) : sinComprobar(e, "no hay combinaciones de incendio");
+      } else if (esAcero(material)) {
+        const di = demandasBarra(q, id, true);
+        ri = di.valido ? incendioBarraAcero(q, id, seccion, material, comprobarBarraAcero(seccion, material, b.valor, { ...di.valor, betaUno: true }, op.acero?.[id], true), [...di.valor.inicio, ...di.valor.centro, ...di.valor.interior, ...di.valor.fin], b.valor.soloTraccion, op.acero?.[id], op.incendio!, e) : sinComprobar(e, "no hay combinaciones de incendio");
       } else ri = incendioPendiente(e, proteccionDe(op.incendio, id, "barras"), material);
       if (ri) x.incendio = ri;
     }

@@ -49,8 +49,8 @@ export interface DemandaIncendio {
  */
 export function incendioMadera(p: PiezaMadera, e: Exigencia, caras: readonly CaraPieza[], prot: Proteccion | null, longitudes: Pick<EntradaSeccion, "Lky" | "Lkz" | "lcrSup" | "lcrInf">, demandas: readonly DemandaIncendio[]): ResultadoIncendio {
   if (prot?.tipo === "ensayo") return porEnsayo(e, prot);
-  // El mortero de yeso sólo cuenta en el hormigón (C.2.4(2)): en la madera, como si no estuviera
-  if (prot?.tipo === "guarnecido") prot = null;
+  // El mortero de yeso sólo cuenta en el hormigón (C.2.4(2)) y el d/λp, en el acero: en la madera, como si no estuvieran
+  if (prot?.tipo === "guarnecido" || prot?.tipo === "aislamiento") prot = null;
   type Prueba = { residual: { b: number; h: number }; peor: ReturnType<RecogerMadera<null>["mayor"]>; fila: ReturnType<typeof filaMadera> | null; cumple: boolean };
   const probar = (t: number, con: Proteccion | null): Prueba => {
     const r = seccionResidual(p, t, caras, con);

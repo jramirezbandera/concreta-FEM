@@ -65,7 +65,7 @@ export function leerMadera(b: Readonly<Partial<BorradorMadera>>): Leido<DatosMad
 // ─── Un revestimiento ───────────────────────────────────────────────────────────────────────────
 
 /** `""`, el de su tipo en la obra (o ninguno, en la obra); `ninguno`, ninguno aunque su tipo lo lleve. */
-export type TipoRevestimiento = "" | "ninguno" | "yeso" | "yesoF" | "tablero" | "contrachapado" | "guarnecido" | "ensayo";
+export type TipoRevestimiento = "" | "ninguno" | "yeso" | "yesoF" | "tablero" | "contrachapado" | "guarnecido" | "aislamiento" | "ensayo";
 export interface BorradorProteccion {
   tipo: TipoRevestimiento;
   espesor: string;
@@ -74,15 +74,20 @@ export interface BorradorProteccion {
   /** Sistema ensayado: su R y el ensayo. */
   resistencia: string;
   referencia: string;
+  /** Acero: el d/λp del producto, m²K/W, cómo va («», por el contorno) y su nombre. */
+  dLambda: string;
+  forma: "" | "cajon";
+  producto: string;
 }
 
-export const NOMBRE_REVESTIMIENTO: Record<Exclude<TipoRevestimiento, "" | "ninguno">, string> = { yeso: "Placa de yeso A o H", yesoF: "Placa de yeso F", tablero: "Tablero de madera", contrachapado: "Tablero contrachapado", guarnecido: "Mortero de yeso (sólo hormigón)", ensayo: "Sistema ensayado" };
+export const NOMBRE_REVESTIMIENTO: Record<Exclude<TipoRevestimiento, "" | "ninguno">, string> = { yeso: "Placa de yeso A o H", yesoF: "Placa de yeso F", tablero: "Tablero de madera", contrachapado: "Tablero contrachapado", guarnecido: "Mortero de yeso (sólo hormigón)", aislamiento: "Producto con su d/λp (sólo acero)", ensayo: "Sistema ensayado" };
 
 export function borradorProteccion(p: Proteccion | null | undefined): BorradorProteccion {
-  const v: BorradorProteccion = { tipo: p === null ? "ninguno" : "", espesor: "", fallo: "", resistencia: "", referencia: "" };
+  const v: BorradorProteccion = { tipo: p === null ? "ninguno" : "", espesor: "", fallo: "", resistencia: "", referencia: "", dLambda: "", forma: "", producto: "" };
   if (!p) return v;
   if (p.tipo === "ensayo") return { ...v, tipo: "ensayo", resistencia: String(p.resistencia), referencia: p.referencia ?? "" };
   if (p.tipo === "tablero") return { ...v, tipo: p.clase === "contrachapado" ? "contrachapado" : "tablero", espesor: coma(p.espesor) };
+  if (p.tipo === "aislamiento") return { ...v, tipo: "aislamiento", dLambda: coma(p.dLambda), forma: p.forma === "cajon" ? "cajon" : "", producto: p.producto ?? "" };
   if (p.tipo === "guarnecido") return { ...v, tipo: "guarnecido", espesor: coma(p.espesor) };
   return { ...v, tipo: p.clase === "F" ? "yesoF" : "yeso", espesor: coma(p.espesor), fallo: coma(p.fallo) };
 }
@@ -93,7 +98,11 @@ export function leerProteccion(b: BorradorProteccion, antes?: Proteccion | null)
   if (b.tipo === "ninguno") return { ok: true, proteccion: null };
   let p: Proteccion;
   if (b.tipo === "ensayo") p = { tipo: "ensayo", resistencia: (numero(b.resistencia) ?? NaN) as Resistencia, ...(b.referencia.trim() ? { referencia: b.referencia.trim() } : {}) };
-  else {
+  else if (b.tipo === "aislamiento") {
+    const dLambda = numero(b.dLambda);
+    if (dLambda === undefined) return { ok: false, error: "Falta el coeficiente de aislamiento d/λp del producto (m²K/W)." };
+    p = { tipo: "aislamiento", dLambda, ...(b.forma ? { forma: b.forma } : {}), ...(b.producto.trim() ? { producto: b.producto.trim() } : {}) };
+  } else {
     const espesor = numero(b.espesor);
     if (espesor === undefined) return { ok: false, error: "Falta el espesor del revestimiento (mm)." };
     if (b.tipo === "guarnecido") p = { tipo: "guarnecido", espesor };

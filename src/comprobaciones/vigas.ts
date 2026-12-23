@@ -19,6 +19,7 @@ import { esAcero, perfilAcero, type DatosAceroProyecto } from "./acero/perfil.ts
 import { agotar, type Paso } from "./pasos.ts";
 import { avisosSismo } from "./sismoArmado.ts";
 import type { ContextoIncendio } from "./incendio/exigencia.ts";
+import { incendioVanoAcero } from "./incendio/piezasAcero.ts";
 import { incendioVanoHormigon } from "./incendio/piezasHormigon.ts";
 import { incendioPendiente, proteccionDe, type ResultadoIncendio } from "./incendio/resultado.ts";
 import { comprobarVanoMadera, exigenciaActiva, incendioVanoMadera } from "./madera/comprobar.ts";
@@ -306,7 +307,7 @@ export function* pasosVigas(q: Consultas, armado: ArmadoVigas | undefined, datos
       const d = demandasViga(q, g.id);
       const dv = d.valido ? d.valor.vanos.find((x) => x.indice === v.vano) : undefined;
       if (!d.valido || !dv) continue;
-      const r = esMadera(d.valor.material) ? incendioVanoMadera(q, d.valor, dv, op.madera, op.incendio!, e) : d.valor.material.tipo === "hormigon" ? incendioVanoHormigon(q, d.valor, dv, v.armado, hechos.get(`${g.id}/${v.vano}`)?.c ?? null, datos, op.incendio!, e) : incendioPendiente(e, proteccionDe(op.incendio, g.id, "vigas"), d.valor.material);
+      const r = esMadera(d.valor.material) ? incendioVanoMadera(q, d.valor, dv, op.madera, op.incendio!, e) : d.valor.material.tipo === "hormigon" ? incendioVanoHormigon(q, d.valor, dv, v.armado, hechos.get(`${g.id}/${v.vano}`)?.c ?? null, datos, op.incendio!, e) : esAcero(d.valor.material) ? incendioVanoAcero(q, d.valor, dv, op.acero?.[g.id], op.incendio!, e) : incendioPendiente(e, proteccionDe(op.incendio, g.id, "vigas"), d.valor.material);
       if (r) v.incendio = r;
     }
     for (const v of vanos) {
