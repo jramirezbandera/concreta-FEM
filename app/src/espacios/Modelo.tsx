@@ -35,7 +35,7 @@ import { indiceIds } from "../../../src/editor/referencias.ts";
 import { Chip, Desplegable, Disposicion, GrupoBarra, GrupoPlegable, Herramienta, Hueco, Campo, Separador, type Pestana } from "../armazon/Disposicion.tsx";
 import { FichaAcciones } from "../editor/FichaAcciones.tsx";
 import { IcNieve, IcSismo, IcViento } from "../armazon/iconos.tsx";
-import { IcAPlantas, IcApoyo, IcApoyoLineal, IcBarra, IcCarga, IcCasos, IcCombinaciones, IcEjes, IcEmpuje, IcEnBarra, IcEncepado, IcFachada, IcFaldon, IcAbacos, IcHueco, IcLineal, IcLosa, IcLosaCimentacion, IcZapataCorrida, IcMateriales, IcMuro, IcObra, IcPilar, IcPlanta, IcPlantas, IcPuntual, IcSecciones, IcSuperficie, IcViga, IcZapata, IcVigaCimentacion, type Icono } from "../armazon/iconos.tsx";
+import { IcAPlantas, IcApoyo, IcApoyoLineal, IcBarra, IcCarga, IcCasos, IcCombinaciones, IcEjes, IcEmpuje, IcEnBarra, IcEncepado, IcCubierta, IcFachada, IcFaldon, IcAbacos, IcHueco, IcLineal, IcLosa, IcLosaCimentacion, IcZapataCorrida, IcMateriales, IcMuro, IcObra, IcPilar, IcPlanta, IcPlantas, IcPuntual, IcSecciones, IcSuperficie, IcViga, IcZapata, IcVigaCimentacion, type Icono } from "../armazon/iconos.tsx";
 import { usePaneles } from "../armazon/paneles.ts";
 import { eleccionLista } from "../armazon/eleccionLista.ts";
 import { Aviso, Cabecera, Equilibrio, Fila, ListaDiagnosticos, Seccion, AvisoDesactualizado } from "../componentes/comunes.tsx";
@@ -48,6 +48,7 @@ import { cota, fmt, textoApp, coma, plural, NOMBRE_ACCION, textoCaso as textoCas
 import { Inspector, plantaDeObjeto, UNO_DE_TABLA } from "../pantallas/Inspector.tsx";
 import { PropiedadesCargas, ResumenCaso, SobrePieza } from "../pantallas/CargasPieza.tsx";
 import { tipoPieza } from "../../../src/editor/cargasPieza.ts";
+import { estadoCubierta } from "../../../src/editor/fachadas.ts";
 import { NavVistas } from "../armazon/VistasGuardadas.tsx";
 import { Situacion } from "../armazon/Situacion.tsx";
 import { BarraVistas } from "../vistas/BarraVistas.tsx";
@@ -203,6 +204,8 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
     if (!pan.props) pan.poner({ props: true });
   };
   const dibujando = foto.herramienta !== "elegir";
+  const cubierta = useMemo(() => (modeloEd && !cargas ? estadoCubierta(modeloEd) : null), [modeloEd, cargas]);
+  const enCubierta = foto.herramienta === "faldon" || foto.herramienta === "fachada";
   // «Uniones»: no dibuja; con ella se ven todos los extremos de vigas y barras, un clic en su marca
   // los cambia y Propiedades es su ficha. Elegir sigue igual (clic, ventana, en cualquier vista)
   const [uniones, setUniones] = useState(false);
@@ -659,12 +662,21 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
           />
           </GrupoBarra>
           <Separador />
-          <GrupoBarra nombre="Forjados">
+          <GrupoBarra nombre={cubierta || enCubierta ? "Forjados y cubierta" : "Forjados"}>
           <Herramienta icono={IcLosa} nombre="Forjado" activa={foto.herramienta === "forjado"} onClick={() => elegirHerramienta("forjado")} title="Forjado: un clic dentro de un recuadro cerrado, o un polígono. Esc vuelve a Elegir" />
           <Herramienta icono={IcHueco} nombre="Hueco" activa={foto.herramienta === "hueco"} onClick={() => elegirHerramienta("hueco")} title="Hueco: un rectángulo o un polígono; en un muro, dos clics por su eje. Esc vuelve a Elegir" />
           <Herramienta icono={IcAbacos} nombre="Ábaco" activa={foto.herramienta === "abaco"} onClick={() => elegirHerramienta("abaco")} title="Ábaco: un clic en un pilar de un reticular, o un rectángulo. Esc vuelve a Elegir" />
-          <Herramienta icono={IcFaldon} nombre="Faldón" activa={foto.herramienta === "faldon"} onClick={() => elegirHerramienta("faldon")} title="Faldón: un clic sobre los pares de una cubierta; recoge las cargas por m². Esc vuelve a Elegir" />
-          <Herramienta icono={IcFachada} nombre="Fachada" activa={foto.herramienta === "fachada"} onClick={() => elegirHerramienta("fachada")} title="Fachada: un clic en un lado de la cubierta; recoge el viento donde no hay un forjado rígido arriba. Esc vuelve a Elegir" />
+          {/* VC: sólo si el modelo tiene una cubierta de barras sin forjado; en los demás no hay nada que hacer con ella */}
+          {(cubierta || enCubierta) && (
+            <Herramienta
+              icono={IcCubierta}
+              nombre="Cubierta ligera"
+              corto="Cubierta"
+              activa={enCubierta}
+              onClick={() => elegirHerramienta(enCubierta ? foto.herramienta : cubierta && !cubierta.faldones.faltan && cubierta.fachadas.faltan ? "fachada" : "faldon")}
+              title="Cubierta ligera: qué barras de una cubierta sin forjado recogen la teja, la nieve y el viento. Esc vuelve a Elegir"
+            />
+          )}
           </GrupoBarra>
           <Separador />
           <GrupoBarra nombre="Vínculos">
@@ -1002,6 +1014,9 @@ const medidasZapata = (z: Parameters<typeof textoZapata>[0]): string => textoZap
  * `zapatas` (CO5): también las zapatas, que no son de ninguna tabla (`armado.zapatas`), en la planta
  * donde arranca su pilar; elegir una es elegir `<pilar>/Z`, como un clic en ella.
  */
+/** Lo que sólo tiene una cubierta sin forjado: en los demás edificios no sale ni a cero. */
+const SOLO_SI_HAY: ReadonlySet<NombreTabla> = new Set(["faldones", "fachadas"]);
+
 function Objetos({ tablas, zapatas: conZapatas = false }: { tablas: NombreTabla[]; zapatas?: boolean }) {
   const { proyecto, planta, elegidos, setElegidos } = useVisor();
   const e = proyecto.estado!;
@@ -1068,7 +1083,7 @@ function Objetos({ tablas, zapatas: conZapatas = false }: { tablas: NombreTabla[
         return ps === null || (planta !== null && ps.includes(planta));
       });
       return { t, total: todos.length, aqui };
-    });
+    }).filter((x) => x.total > 0 || !SOLO_SI_HAY.has(x.t));
   }, [m, tablas, planta]);
 
   if (!porTabla)

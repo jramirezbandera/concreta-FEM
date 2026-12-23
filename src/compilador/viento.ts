@@ -399,7 +399,7 @@ export function calcularViento(m: ModeloFisico): CalculoViento | null {
     return (m.plantas[k]!.diafragma ?? (k === ultima || deMadera.has(id) ? "ninguno" : "rigido")) !== "rigido";
   });
   if (sinDiafragma.length)
-    err("viento/planta-sin-diafragma", `Las plantas ${sinDiafragma.join(", ")} reciben viento y no tienen el diafragma rígido ni fachadas que lo recojan. Créelas en Modelo, con «Fachada», o ponga el diafragma rígido si el forjado lo es.`, sinDiafragma);
+    err("viento/planta-sin-diafragma", `Las plantas ${sinDiafragma.join(", ")} reciben viento y no tienen el diafragma rígido ni fachadas que lo recojan. Si su forjado es rígido en su plano, ponga el diafragma rígido; si es una cubierta de barras, cree sus faldones y sus fachadas en Modelo, con «Cubierta ligera».`, sinDiafragma);
   const deCaras = caras?.variantes.map((va) => ({ sentido: va.sentido, nombre: va.nombre, partes: va.partes, casos: casosDe(va, (va.eje === 0 ? x : y).plantas.length > 0).map((c) => c.id) }));
   const casos = deCaras ? deCaras.flatMap((c) => c.casos) : CASOS_VIENTO.map((c) => c.id);
   if (deCaras) {

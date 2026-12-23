@@ -28,10 +28,8 @@ import { esPlantillaDxf, type NombrePlantillaDxf } from "../../../src/editor/dib
 import { seccionBarra, type PlantillaBarra } from "../../../src/editor/dibujo/barra.ts";
 import { LADO_ABACO } from "../../../src/editor/dibujo/abaco.ts";
 import { cargaEnFaldones } from "../../../src/editor/cargasPieza.ts";
-import { crearFachadas, proponerFachadas } from "../../../src/editor/fachadas.ts";
-import { crearFaldones, proponerFaldones } from "../../../src/editor/faldones.ts";
 import { leerLuces, operacionReticula } from "../../../src/editor/dibujo/reticula.ts";
-import { IcAbacos, IcEncepado, IcZapata, IcVigaCimentacion, IcApoyo, IcApoyoLineal, IcBarra, IcEjes, IcEmpuje, IcEnBarra, IcFachada, IcFaldon, IcHueco, IcLineal, IcLosa, IcLosaCimentacion, IcZapataCorrida, IcMuro, IcPilar, IcPuntual, IcSuperficie, IcViga, type Icono } from "../armazon/iconos.tsx";
+import { IcAbacos, IcEncepado, IcZapata, IcVigaCimentacion, IcApoyo, IcApoyoLineal, IcBarra, IcEjes, IcEmpuje, IcEnBarra, IcCubierta, IcHueco, IcLineal, IcLosa, IcLosaCimentacion, IcZapataCorrida, IcMuro, IcPilar, IcPuntual, IcSuperficie, IcViga, type Icono } from "../armazon/iconos.tsx";
 import { Ayuda } from "../componentes/Ayuda.tsx";
 import { Cabecera, Seccion } from "../componentes/comunes.tsx";
 import { abrirGestor, EDITAR, esDelGestor, NUEVA, OpcionesGestor } from "../editor/referencia.tsx";
@@ -48,6 +46,7 @@ import { FIJO, SelectorPuntoFijo } from "../editor/PuntoFijo.tsx";
 import { ControlCoartados } from "../editor/Vinculos.tsx";
 import type { ControladorDibujo, Instantanea } from "./controlador.ts";
 import { Grupo } from "../componentes/Grupo.tsx";
+import { PlantillaCubierta } from "./PlantillaCubierta.tsx";
 import { PlantillaForjadoPanel } from "./PlantillaForjado.tsx";
 import { Vacio } from "../componentes/Vacio.tsx";
 
@@ -68,8 +67,9 @@ const TITULO: Record<Herramienta, string> = {
   forjado: "Forjado",
   losaCimentacion: "Losa de cimentación",
   hueco: "Hueco",
-  faldon: "Faldón",
-  fachada: "Fachada",
+  // Los dos pasos de una sola herramienta (`PlantillaCubierta`)
+  faldon: "Cubierta ligera",
+  fachada: "Cubierta ligera",
   abaco: "Ábaco",
   zapata: "Zapata",
   vigaCimentacion: "Viga de cimentación",
@@ -85,7 +85,7 @@ const TITULO: Record<Herramienta, string> = {
   barra: "Carga por elemento",
   empuje: "Empuje",
 };
-const ICONO = { ejes: IcEjes, pilar: IcPilar, viga: IcViga, barraNiveles: IcBarra, forjado: IcLosa, losaCimentacion: IcLosaCimentacion, hueco: IcHueco, faldon: IcFaldon, fachada: IcFachada, abaco: IcAbacos, zapata: IcZapata, vigaCimentacion: IcVigaCimentacion, zapataCorrida: IcZapataCorrida, encepado: IcEncepado, zonaIncendio: Flame, muro: IcMuro, apoyo: IcApoyo, apoyoLineal: IcApoyoLineal, puntual: IcPuntual, lineal: IcLineal, superficie: IcSuperficie, barra: IcEnBarra, empuje: IcEmpuje } as const;
+const ICONO = { ejes: IcEjes, pilar: IcPilar, viga: IcViga, barraNiveles: IcBarra, forjado: IcLosa, losaCimentacion: IcLosaCimentacion, hueco: IcHueco, faldon: IcCubierta, fachada: IcCubierta, abaco: IcAbacos, zapata: IcZapata, vigaCimentacion: IcVigaCimentacion, zapataCorrida: IcZapataCorrida, encepado: IcEncepado, zonaIncendio: Flame, muro: IcMuro, apoyo: IcApoyo, apoyoLineal: IcApoyoLineal, puntual: IcPuntual, lineal: IcLineal, superficie: IcSuperficie, barra: IcEnBarra, empuje: IcEmpuje } as const;
 const TABLA: Record<Herramienta, NombreTabla> = {
   ejes: "ejes",
   pilar: "pilares",
@@ -448,8 +448,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
       {h === "vigaCimentacion" && <PlantillaVigaCimentacionForm t={t} setPlantillas={setPlantillas} />}
       {h === "encepado" && <PlantillaEncepadoForm t={t} setPlantillas={setPlantillas} />}
       {h === "zapataCorrida" && <PlantillaZapataCorridaForm t={t} setPlantillas={setPlantillas} />}
-      {h === "faldon" && <PlantillaFaldon modelo={m} editar={editar} />}
-      {h === "fachada" && <PlantillaFachada modelo={m} editar={editar} />}
+      {(h === "faldon" || h === "fachada") && <PlantillaCubierta paso={h} ir={(p) => p !== h && ctrl.ponerHerramienta(p)} modelo={m} editar={editar} />}
       {h === "zonaIncendio" && (
         <Seccion titulo="Plantilla" valor="para la siguiente">
           <div className="py-1">
@@ -544,6 +543,7 @@ function PlantillaBarraPanel({ modelo: m, t, opcionesPlantas, editar, poner }: {
   return (
     <Seccion titulo="Plantilla" valor="para las siguientes">
       <p className="nota">Va entre dos alturas o descansa en otra barra: pares, nudillos, correas, diagonales. Una pieza horizontal entre pilares, lleve o no forjado, es una viga.</p>
+      <p className="nota">Con dos pares de una cubierta dibujados aparece «Cubierta ligera» en la barra, para sus cargas por m² y su viento.</p>
       <div className="py-1">
         <CampoSeccion modelo={m} valor={t.seccion} tipo="B" editar={editar} onCambio={(s) => poner({ seccion: s })} />
         <NumeroCampo etiqueta="giro" unidad="°" valor={t.giro} onCambio={(g) => poner({ giro: g })} ayuda="De la sección alrededor de su eje; con 0, el canto h en el plano vertical de la barra (en una vertical, según +X)." />
@@ -1298,59 +1298,6 @@ function PlantillaVigaCimentacionForm({ t, setPlantillas }: { t: Plantillas; set
         </div>
       </Seccion>
     </>
-  );
-}
-
-/** VC: la herramienta Faldón: qué es y todos los que se ven, de una vez. */
-function PlantillaFaldon({ modelo, editar }: { modelo: ModeloFisico; editar: (op: Operacion, etiqueta: string) => unknown }) {
-  const ps = proponerFaldones(modelo);
-  const bien = ps.filter((p) => !p.problema);
-  return (
-    <Seccion titulo="Faldones de la cubierta" valor={modelo.faldones?.length ? `${modelo.faldones.length}` : undefined}>
-      <p className="nota">Un faldón recoge las cargas por m² (la teja, la nieve) y las pasa a sus correas o a sus pares. Un clic sobre los pares crea el que se marca. Si es un porche, se dice después en su ficha, en «Viento».</p>
-      <div className="px-3.5 pb-3">
-        <button
-          type="button"
-          className="btn"
-          disabled={!bien.length}
-          title={bien.length ? "Crea los que se ven en las barras del modelo" : "No se ve ningún faldón nuevo: hacen falta dos o más pares paralelos en la misma pendiente"}
-          onClick={() => editar(crearFaldones(modelo, bien).operacion, plural(bien.length, "faldón", "faldones"))}
-        >
-          {bien.length ? `Crear ${bien.length === 1 ? "el que se ve" : `los ${bien.length} que se ven`}` : "Crear los que se ven"}
-        </button>
-      </div>
-      {ps.filter((p) => p.problema).map((p) => (
-        <p key={p.pares.join()} className="nota">
-          El de {p.pares.slice(0, 3).join(", ")}: {p.problema}
-        </p>
-      ))}
-    </Seccion>
-  );
-}
-
-/** VC: la herramienta Fachada: qué es y todas las que faltan, de una vez. */
-function PlantillaFachada({ modelo, editar }: { modelo: ModeloFisico; editar: (op: Operacion, etiqueta: string) => unknown }) {
-  const ps = proponerFachadas(modelo);
-  return (
-    <Seccion titulo="Fachadas de la cubierta" valor={modelo.fachadas?.length ? `${modelo.fachadas.length}` : undefined}>
-      <p className="nota">Donde no hay un forjado rígido arriba, el viento de la pared va a sus vigas, a los pares del hastial y al pie. Un clic en un lado de la cubierta crea la que se marca.</p>
-      <div className="px-3.5 pb-3">
-        <button
-          type="button"
-          className="btn"
-          disabled={!ps.length}
-          title={ps.length ? "Crea las de todos los lados que no la tienen" : modelo.faldones?.length ? "Todos los lados de la cubierta tienen ya su fachada" : "Cree antes los faldones de la cubierta, con «Faldón»"}
-          onClick={() => editar(crearFachadas(modelo, ps).operacion, plural(ps.length, "fachada", "fachadas"))}
-        >
-          {ps.length ? `Crear ${ps.length === 1 ? "la que falta" : `las ${ps.length} que faltan`}` : "Crear las que faltan"}
-        </button>
-      </div>
-      {ps.filter((p) => p.problema).map((p) => (
-        <p key={JSON.stringify(p.fachada.puntos)} className="msj warn">
-          Una de ellas no se sostiene: {p.problema}
-        </p>
-      ))}
-    </Seccion>
   );
 }
 

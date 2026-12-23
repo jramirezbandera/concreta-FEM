@@ -28,4 +28,4 @@ export function borradorFaldon(ctx: ContextoHerramienta, r: Borrador, crudo: Vec
   if (p) r.anillos.push(p.faldon.contorno.map((q): Vec2 => [q[0], q[1]]));
 }
 
-export const ayudaFaldon = (): string => "Faldón: un clic sobre los pares; se marca el que se va a crear. Esc vuelve a Elegir.";
+export const ayudaFaldon = (): string => "Un clic sobre los pares de una vertiente crea su faldón (se marca antes). Esc vuelve a Elegir.";

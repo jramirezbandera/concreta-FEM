@@ -1681,6 +1681,7 @@
   - **Una decisión nueva del viento se explica ahí,** o el usuario no la ve. Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
   - **lo siguiente de los planos:** PL4, el cuadro de pilares y la cimentación (`planos.md` §4), y la puerta de uso de PL1 a PL3;
+- **2026-12-23: «Cubierta ligera», una sola herramienta para los faldones y las fachadas** (de la prueba de uso; `docs/fem3d/viento-cubiertas.md` §11). Sustituye a «Faldón» y «Fachada» en la barra de Modelo, y sólo sale si el modelo tiene una cubierta de barras sin forjado (`estadoCubierta`). El cálculo no cambia. Los bancos de Chrome no se han pasado.
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);
   - **pendiente (el usuario, 2026-12-23): repartir la propuesta de armado entre varios workers,** sólo en sobremesa (`optimizacion.md` §4). Antes de hacerlo, medir lo que gana y la memoria en el edificio de 7 plantas;
   - **decidido el 2026-10-14:** se acepta el coste de F3 (la esquina fina se queda) y se aparca la rigidez de F2-9 hasta volver a tocar el mallador (`fase-f2.md` §4);

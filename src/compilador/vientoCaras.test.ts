@@ -309,7 +309,7 @@ describe("a mano, y lo que no se admite", () => {
   it("sin fachadas, el error de siempre con su remedio; con una de menos, también es un error", () => {
     const m = dosAguas();
     const { fachadas, ...sin } = m;
-    expect(calcularViento(sin)!.errores[0]).toMatchObject({ codigo: "viento/planta-sin-diafragma", mensaje: expect.stringContaining("«Fachada»") });
+    expect(calcularViento(sin)!.errores[0]).toMatchObject({ codigo: "viento/planta-sin-diafragma", mensaje: expect.stringContaining("«Cubierta ligera»") });
     const v = calcularViento({ ...m, fachadas: fachadas!.slice(1) })!;
     expect(v.errores.map((a) => a.codigo)).toEqual(["viento/fachadas-abiertas"]);
     expect(v.errores[0]!.mensaje).toContain("de (0; 0) a (6; 0)");

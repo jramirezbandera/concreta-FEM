@@ -10,6 +10,7 @@ import { cotasPlantas } from "../compilador/cotas.ts";
 import { contornoCubierta, geometriaFachada, piezasFachada, PIE, repartirFachada, sinFachada, type GeometriaFachada } from "../compilador/fachadas.ts";
 import type { Fachada, ModeloFisico, Vec2 } from "../compilador/fisico.ts";
 import type { Vec3 } from "../motor/modelo.ts";
+import { proponerFaldones } from "./faldones.ts";
 import type { Operacion } from "./operaciones.ts";
 import { indiceIds, type Objeto } from "./referencias.ts";
 
@@ -41,6 +42,24 @@ function calcular(m: ModeloFisico): FachadaPropuesta[] {
     const r = repartirFachada(g.valor);
     return [{ fachada: f, ...(r.ok ? {} : { problema: sinPrefijo(r.problema.mensaje, "-") }) }];
   });
+}
+
+/** Lo que tiene y lo que le falta a la cubierta sin forjado de un modelo. */
+export interface EstadoCubierta {
+  faldones: { hay: number; faltan: number };
+  fachadas: { hay: number; faltan: number };
+}
+
+/**
+ * La cubierta sin forjado del modelo, o null si no la hay: ni se ve una vertiente en sus barras, ni tiene faldones ni
+ * fachadas. En un edificio con todas sus plantas de forjado no hay nada de esto, y la app no enseña sus herramientas.
+ */
+export function estadoCubierta(m: ModeloFisico): EstadoCubierta | null {
+  const r: EstadoCubierta = {
+    faldones: { hay: m.faldones?.length ?? 0, faltan: proponerFaldones(m).filter((p) => !p.problema).length },
+    fachadas: { hay: m.fachadas?.length ?? 0, faltan: m.faldones?.length ? proponerFachadas(m).length : 0 },
+  };
+  return r.faldones.hay || r.fachadas.hay || proponerFaldones(m).length ? r : null;
 }
 
 const distancia = (q: Vec2, [a, b]: readonly [Vec2, Vec2]): number => {

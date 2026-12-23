@@ -1,6 +1,6 @@
 # VC: las cargas de una cubierta de barras, y su viento
 
-> **Fecha:** 2026-12-23. **Estado:** decidido el mismo día (§6); VC1 (§7), VC2 (§8), VC3 (§9) y VC4 (§10), hechos.
+> **Fecha:** 2026-12-23. **Estado:** decidido el mismo día (§6); VC1 (§7), VC2 (§8), VC3 (§9), VC4 (§10) y la herramienta única (§11), hechos.
 >
 > **Origen:** el usuario, el 2026-12-23: el viento de una cubierta sin diafragma no se puede repartir solo; tiene que ser seguro, cierto y cómodo, según la norma, y que se vean y se puedan revisar las cargas.
 
@@ -251,3 +251,14 @@ Pedido por el usuario al ver VC3: que se sepa por qué se ha puesto cada cosa, q
 - **Validación:** `motivosViento.test.ts`, en nueve cubiertas: la tabla que se nombra es la que se usa, la presión de dentro se explica si y sólo si está, dos casos no dicen lo mismo, y lo que reciben todas las piezas suma lo del cálculo (1e-9).
 
 **No hace:** explicar así el sismo ni la nieve, que siguen con sus resúmenes.
+
+## 11. «Cubierta ligera»: una sola herramienta, y sólo donde hace falta (2026-12-23)
+
+De la prueba de uso: «Faldón» y «Fachada» salían sueltas en la barra, también en un edificio de hormigón donde no hay nada que hacer con ellas. No se entendía si había que dibujar la fachada del edificio. El cálculo no cambia.
+
+- **Cuándo sale** (`estadoCubierta`, `src/editor/fachadas.ts`): si en las barras se ve una vertiente, o si el modelo ya tiene faldones o fachadas. Con todas las plantas de forjado, también inclinado o de viguetas, no está en la barra, y el navegador no lista «Faldones» ni «Fachadas» a cero. Las tablas siguen todas.
+- **Una herramienta con dos pasos** (`app/src/dibujo/PlantillaCubierta.tsx`): 1, los faldones; 2, las fachadas. Un dibujo en sección marca lo que recoge cada uno, y el texto dice que no añaden piezas a la estructura. Abre en el paso que falta.
+- **La plantilla de «Barra»** dice que la herramienta aparece con dos pares dibujados.
+- **Los avisos** mandan a «Cubierta ligera». El de una planta sin diafragma propone primero el diafragma rígido, que es lo que falta casi siempre en un edificio con forjados.
+- **Sin resolver:** una cubierta ligera de vigas horizontales (sin pares inclinados dibujados con «Barra») no se ve sola; sus faldones se escriben en la tabla.
+- **Validación:** `app/src/test/cubiertaLigera.test.tsx` (ninguno de los ejemplos la enseña; una de pares, sí, hasta que no falta nada) y a mano en la app.

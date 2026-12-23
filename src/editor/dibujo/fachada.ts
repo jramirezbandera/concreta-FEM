@@ -18,7 +18,7 @@ export function pasoFachada(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerra
   if (!p) {
     const sinFaldones = !ctx.modelo.faldones?.some((f) => f.planta === ctx.planta);
     const error = sinFaldones
-      ? "En esta planta no hay faldones: cree antes los de la cubierta, con «Faldón»."
+      ? "En esta planta no hay faldones: cree antes los de la cubierta, en «Faldones»."
       : proponerFachadas(ctx.modelo).some((x) => x.fachada.planta === ctx.planta)
         ? "Un clic en un lado de la cubierta que no tenga fachada."
         : "Todos los lados de la cubierta tienen ya su fachada. Para cambiar una, elíjala.";
@@ -38,4 +38,4 @@ export function borradorFachada(ctx: ContextoHerramienta, r: Borrador, crudo: Ve
   r.anillos.push([a, b, [b[0] + n[0], b[1] + n[1]], [a[0] + n[0], a[1] + n[1]]]);
 }
 
-export const ayudaFachada = (): string => "Fachada: un clic en un lado de la cubierta; se marca la que se va a crear. Esc vuelve a Elegir.";
+export const ayudaFachada = (): string => "Un clic en un lado de la cubierta crea la fachada de debajo (se marca antes). Esc vuelve a Elegir.";

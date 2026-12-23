@@ -49,6 +49,7 @@ export function FachadaPanel({ id, fila, ctx, escribir, escribirVarios }: Props)
   }
   return (
     <>
+      <p className="nota">Sólo para el viento: las piezas a las que empuja el que da en esta pared. No pesa ni se comprueba.</p>
       <div className="viento-cara">
         <Grupo rol="radiogroup" etiqueta="Cómo pasa el viento" className="seg">
           <button type="button" role="radio" aria-checked={!horizontal} data-on={!horizontal} title="La pared va del pie a la viga o al durmiente de arriba: lo habitual en una pared que apoya en la solera" onClick={() => poner("vertical")}>
