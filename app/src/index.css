@@ -1438,9 +1438,9 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .croquis text.ca-rotulo[data-grupo="inferior"] { fill: var(--ca-inferior); }
 .croquis text.ca-rotulo[data-grupo="superior"] { fill: var(--ca-superior); }
 .croquis text.ca-rotulo[data-activo] { font-weight: 700; }
-.ca-entrada { display: inline-flex; align-items: center; gap: 4px; margin-right: 12px; white-space: nowrap; color: var(--color-text-primary); }
+.ca-entrada { display: inline-flex; align-items: baseline; gap: 4px; max-width: 100%; margin-right: 12px; color: var(--color-text-primary); }
 .ca-entrada[data-activo] { color: var(--color-accent-text, var(--color-accent)); font-weight: 600; }
-.ca-entrada i { width: 8px; height: 8px; border-radius: 50%; background: var(--color-text-primary); }
+.ca-entrada i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--color-text-primary); }
 .ca-entrada i[data-grupo="caraB"] { background: var(--ca-caraB); }
 .ca-entrada i[data-grupo="caraH"] { background: var(--ca-caraH); }
 .ca-entrada i[data-grupo="inferior"] { background: var(--ca-inferior); }

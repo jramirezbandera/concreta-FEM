@@ -124,20 +124,23 @@ const ZONA_PILAR = { pie: { nombre: "Pie", ruta: "cercosPie" }, centro: { nombre
  * y sus zonas (pie, centro y cabeza) acotadas y rotuladas con los cercos que llevan.
  */
 function AlzadoTramo({ al, lado, x0, h, activo, corto }: { /** Sin lo que mide cada zona: en Propiedades no cabe (está en el banco). */ corto?: boolean; al: AlzadoPilar; lado: number; x0: number; h: number; activo: string | null }) {
-  const [yt, yb] = [34, h - 28];
+  const [yt, yb] = corto ? [20, h - 20] : [34, h - 28];
   const k = (yb - yt) / Math.max(al.libre, 1e-9);
   const Y = (s: number) => yb - s * k;
-  const ancho = Math.min(Math.max((lado / 1000) * k, 22), 60);
-  const xc = x0 + 54;
+  const ancho = Math.min(Math.max((lado / 1000) * k, 22), corto ? 28 : 60);
+  const vuela = corto ? 8 : 18;
+  const xc = x0 + (corto ? 26 : 54);
   const [xa, xb] = [xc - ancho / 2, xc + ancho / 2];
   return (
     <g data-alzado-pilar>
-      <text x={xc} y={11} textAnchor="middle" className="ca-titulo">
-        Tramo · {fmt(al.libre, 2)} m libres
-      </text>
+      {!corto && (
+        <text x={xc} y={11} textAnchor="middle" className="ca-titulo">
+          Tramo · {fmt(al.libre, 2)} m libres
+        </text>
+      )}
       {/* Los nudos de arriba y de abajo, y el tramo entre sus caras */}
-      <rect x={xa - 18} y={yt - 12} width={ancho + 36} height={12} className="cq-hormigon" />
-      <rect x={xa - 18} y={yb} width={ancho + 36} height={12} className="cq-hormigon" />
+      <rect x={xa - vuela} y={yt - 12} width={ancho + 2 * vuela} height={12} className="cq-hormigon" />
+      <rect x={xa - vuela} y={yb} width={ancho + 2 * vuela} height={12} className="cq-hormigon" />
       <rect x={xa} y={yt} width={ancho} height={yb - yt} className="cq-hormigon" />
       {al.zonas.map((z) => {
         if (!z.cercos || !z.posiciones.length) return null;
@@ -265,10 +268,11 @@ export function CroquisPilar({
   zonaSismo?: number | undefined;
   esfuerzos?: DatosEsfuerzosArmado | null | undefined;
 }) {
-  const [WS, H] = grande ? [320, 280] : [160, 190];
+  // En Propiedades, al ancho del panel: la letra sale a su tamaño y no se encoge el dibujo
+  const [WS, H] = grande ? [320, 280] : [140, libre !== undefined ? 156 : 150];
   const al = seccion && libre !== undefined && libre > 0 ? alzadoPilar(seccion, libre, armado, solapes, zonaSismo) : null;
   const curvas = al && esfuerzos ? ESFUERZOS_PILAR.flatMap((e) => (esfuerzos.esfuerzos[e.id]?.length ? [{ ...e, tramos: esfuerzos.esfuerzos[e.id]! }] : [])) : [];
-  const [WA, WE] = [al ? 236 : 0, 116];
+  const [WA, WE] = [al ? (grande ? 236 : 146) : 0, 116];
   const W = WS + WA + curvas.length * WE;
   const [svg, letra] = useLetra(W);
   if (!seccion) return SIN_SECCION;
@@ -297,8 +301,7 @@ export function CroquisPilar({
         {a.caraH?.n && a.caraH.diametro ? <Entrada grupo="caraH" {...en(activo, ["caraH"])}>{2 * a.caraH.n}Ø{a.caraH.diametro} en las caras h</Entrada> : null}
         {a.cercos?.diametro && a.cercos.separacion ? (
           <Entrada grupo="cercos" {...en(activo, RUTAS_CERCOS)}>
-            cercos {textoCercosPilar(a as ArmadoTramoPilar)}
-            {al ? ` · ${al.cercos} en el tramo` : ""}
+            {al && !grande ? `${al.cercos} cercos en ${fmt(al.libre, 2)} m libres` : `cercos ${textoCercosPilar(a as ArmadoTramoPilar)}${al ? ` · ${al.cercos} en el tramo` : ""}`}
           </Entrada>
         ) : null}
         {curvas.length > 0 && <span className="ca-dato">Esfuerzos: la banda entre el mínimo y el máximo de {esfuerzos!.combinaciones}, a la altura del tramo, con la línea del cero; arriba, los de la cabeza y abajo, los del pie.</span>}
@@ -318,14 +321,16 @@ const NOMBRE_ZONA: Record<ZonaVano, string> = { inicio: "Apoyo de inicio", centr
 /** El alzado de un vano de viga con sus tres zonas, y la sección de cada una. */
 export function CroquisViga({ g, armado, recubrimiento, activo, grande }: { g: Extract<GeometriaParte, { tipo: "vigas" }>; armado: Partial<ArmadoVanoViga> | undefined; recubrimiento: number; activo: string | null; grande?: boolean }) {
   const W = grande ? 720 : 330;
-  const [HA, HS] = grande ? [170, 250] : [140, 140];
-  const [svg, letra] = useLetra(W);
   const al = alzadoVano(g.luz, armado);
+  // En Propiedades los cercos de cada zona no caben en una línea: los del centro van en la de debajo
+  const baja = !grande && al.zonas.some((z) => z.cercosPropios) ? 14 : 0;
+  const [HA, HS] = grande ? [170, 250] : [140 + baja, 140];
+  const [svg, letra] = useLetra(W);
   // El alzado: la viga entre sus apoyos, con el canto exagerado (la luz no cabe a su escala)
   const ap = 16;
   const [x0, x1] = [ap + 8, W - ap - 8];
   // De arriba abajo: la superior de cada zona, la viga, la inferior, los cercos de cada zona y la luz
-  const [yt, yb] = [26, HA - 74];
+  const [yt, yb] = [26, HA - baja - 74];
   const X = (s: number) => x0 + (g.luz > 0 ? s / g.luz : 0) * (x1 - x0);
   const variasSup = al.zonas.some((z) => z.superiorPropia);
   const variosCercos = al.zonas.some((z) => z.cercosPropios);
@@ -358,7 +363,7 @@ export function CroquisViga({ g, armado, recubrimiento, activo, grande }: { g: E
         })}
         <rect x={x0} y={yt} width={x1 - x0} height={yb - yt} className="cq-hormigon" />
         {/* Las zonas: los cuartos de la luz junto a los apoyos */}
-        {distintas && [g.luz / 4, (3 * g.luz) / 4].map((s, i) => <line key={i} x1={X(s)} x2={X(s)} y1={yt - 6} y2={yb + 44} className="cq-eje" />)}
+        {distintas && [g.luz / 4, (3 * g.luz) / 4].map((s, i) => <line key={i} x1={X(s)} x2={X(s)} y1={yt - 6} y2={yb + 44 + baja} className="cq-eje" />)}
         {al.zonas.map((z) => {
           if (!z.cercos || !z.posiciones.length) return null;
           const px = ((x1 - x0) * z.cercos.separacion) / 1000 / Math.max(g.luz, 1e-9);
@@ -395,7 +400,7 @@ export function CroquisViga({ g, armado, recubrimiento, activo, grande }: { g: E
                 </text>
               )}
               {cer && (
-                <text x={xm} y={yb + 38} textAnchor="middle" className="ca-rotulo" data-grupo="cercos" {...ru(activo, [rutaCer(z.zona)])}>
+                <text x={xm} y={yb + 38 + (z.zona === "centro" ? baja : 0)} textAnchor="middle" className="ca-rotulo" data-grupo="cercos" {...ru(activo, [rutaCer(z.zona)])}>
                   {cercos(cer)}
                 </text>
               )}
@@ -408,7 +413,7 @@ export function CroquisViga({ g, armado, recubrimiento, activo, grande }: { g: E
           </text>
         )}
         <text x={(x0 + x1) / 2} y={HA - 8} textAnchor="middle">
-          luz {fmt(g.luz, 2)} m{distintas ? " · apoyos: L/4" : ""}
+          luz {fmt(g.luz, 2)} m{distintas && grande ? " · apoyos: L/4" : ""}
         </text>
         {!al.inferior && !al.zonas[1].superior && (
           <text x={(x0 + x1) / 2} y={(yt + yb) / 2 + 4} textAnchor="middle" className="ca-falta">
@@ -517,8 +522,9 @@ export function CroquisLosa({ g, armado, recubrimiento, activo }: { g: Extract<G
   const hayAbacos = ARMADURAS.some((a) => vale(abacos[a]));
   const wn = 118;
   const hn = ret ? (t * wn) / ret.intereje : 0;
-  const hp = (t * 300) / 1000;
-  const H = ret ? 20 + hn + 22 + (hayAbacos ? 22 + hp + 8 : 0) : 14 + hp + 22;
+  const [xp, wp] = [12, 278];
+  const hp = (t * wp) / 1000;
+  const H = ret ? 20 + hn + 22 + (hayAbacos ? 22 + hp + 8 : 0) : 14 + hp;
   const texto = (r: typeof base, a: ArmaduraForjado) => (vale(r[a]) ? `${textoBarrasForjado(r[a] as BarrasForjado)}${r[a]!.n !== undefined ? " por nervio" : ""}` : "—");
   return (
     <figure className="croquis" data-croquis-armado="losa">
@@ -527,16 +533,13 @@ export function CroquisLosa({ g, armado, recubrimiento, activo }: { g: Extract<G
           <>
             {nervio("x", 30, 20, wn)}
             {nervio("y", W - 30 - wn, 20, wn)}
-            {hayAbacos && parrilla(abacos, "abacos", 15, 20 + hn + 22 + 22, 300, "Ábacos: un metro de losa")}
+            {hayAbacos && parrilla(abacos, "abacos", (W - wp) / 2, 20 + hn + 22 + 22, wp, "Ábacos: un metro de losa")}
           </>
         ) : (
           <>
-            {parrilla(base, "base", 15, 8, 300, null)}
-            <text x={15 + 300 + 6} y={8 + hp / 2 + 4}>
+            {parrilla(base, "base", xp, 8, wp, null)}
+            <text x={xp + wp + 6} y={8 + hp / 2 + 4}>
               {cm(t)}
-            </text>
-            <text x={15 + 150} y={8 + hp + 14} textAnchor="middle">
-              1 m de losa · las X, de punta; las Y, por dentro
             </text>
           </>
         )}
@@ -547,6 +550,7 @@ export function CroquisLosa({ g, armado, recubrimiento, activo }: { g: Extract<G
             {NOMBRE_ARMADURA[a]} {texto(base, a)}
           </Entrada>
         ))}
+        {!ret && <span className="ca-dato">Un metro de losa: las barras X, de punta; las Y, por dentro.</span>}
         {hayAbacos && <span className="ca-dato">Ábacos: {ARMADURAS.map((a) => `${NOMBRE_ARMADURA[a]} ${texto(abacos, a)}`).join(" · ")}</span>}
       </figcaption>
     </figure>
@@ -853,8 +857,10 @@ export function CroquisMuro({ g, armado, recubrimiento, activo, pantalla = false
   if (!(L > 0 && A > 0)) return <div className="croquis croquis-vacio">El muro no tiene largo o alto: no se dibuja.</div>;
   // El alzado, a la izquierda
   const [wa, ha] = soloAlzado ? [320, H - 8] : [370, H - 36];
-  const k = Math.min((wa - 50) / L, (ha - 40) / A);
-  const [ox, oy] = [30 + (wa - 50 - L * k) / 2, 18 + (ha - 40 - A * k) / 2];
+  // Lo que piden la cota del alto, a un lado, y los nombres de las plantas, al otro
+  const margen = soloAlzado ? 36 : 30;
+  const k = Math.min((wa - 20 - margen - (margen - 30)) / L, (ha - 40) / A);
+  const [ox, oy] = [margen + (wa - 20 - margen - (margen - 30) - L * k) / 2, 18 + (ha - 40 - A * k) / 2];
   const X = (s: number) => ox + s * k;
   const Y = (z: number) => oy + (A - z) * k;
   const rec = recubrimiento;
