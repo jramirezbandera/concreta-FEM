@@ -32,24 +32,24 @@ La primera (2026-12-22) se hizo mirando cuatro diálogos y un pilar. El usuario 
 - **B-4, corregido.** El muro de un empuje y el forjado de una carga se escribían a mano; ahora se eligen de la lista.
 - **B-5, corregido.** En el croquis de un muro largo, los nombres de las plantas y sus cotas se pisaban.
 - **B-6, corregido.** Una plantilla recién abierta marcaba en rojo, como un error, lo que aún no se había escrito. Ahora va a trazos, como en Propiedades; el rojo es para lo que no vale.
-- **B-7.** Los grados de libertad de un apoyo son «001000» en su ficha y «ux uy uz rx ry rz» en su plantilla; lo libre de un pilar, seis cifras en una caja. Nadie sabe leerlo sin la ayuda (V5-4).
+- **B-7, corregido.** Los grados de libertad de un apoyo son «001000» en su ficha y «ux uy uz rx ry rz» en su plantilla; lo libre de un pilar, seis cifras en una caja. Nadie sabe leerlo sin la ayuda (V5-4).
 
 **De orden y jerarquía:**
 
-- **B-8.** Cuatro títulos antes del primer dato: «Propiedades», «Pilar · P1», «Datos · pilares», «General»; y el id, dos veces (en la cabecera y en «Referencia»).
-- **B-9.** La cabecera de la ficha no dice lo que define al objeto: la del pilar sólo pone «P1», sin sección, material ni plantas.
-- **B-10.** La geometría de una viga, una losa o un muro es una caja con «0 0; 18 0; 18 11; 0…» cortada. Se edita en el dibujo; ahí sobra o va plegada.
-- **B-11.** La losa de cimentación, dentro de Forjado, parte además los botones de tipo en dos filas.
-- **B-12.** Datos de la obra es una columna de más de 25 campos sin índice.
-- **B-13.** Cada ayuda de una plantilla se lee tres veces: en Propiedades, en la barra de estado y bajo el botón «Recuadro».
+- **B-8, corregido.** Cuatro títulos antes del primer dato: «Propiedades», «Pilar · P1», «Datos · pilares», «General»; y el id, dos veces (en la cabecera y en «Referencia»).
+- **B-9, corregido.** La cabecera de la ficha no dice lo que define al objeto: la del pilar sólo pone «P1», sin sección, material ni plantas.
+- **B-10, corregido.** La geometría de una viga, una losa o un muro es una caja con «0 0; 18 0; 18 11; 0…» cortada. Se edita en el dibujo; ahí sobra o va plegada.
+- **B-11, corregido.** La losa de cimentación, dentro de Forjado, parte además los botones de tipo en dos filas.
+- **B-12, corregido.** Datos de la obra es una columna de más de 25 campos sin índice.
+- **B-13, corregido.** Cada ayuda de una plantilla se lee tres veces: en Propiedades, en la barra de estado y bajo el botón «Recuadro».
 
 **De Resultados y Comprobación:**
 
-- **B-14.** Reacciones abre en la planta que se miraba, que casi nunca tiene apoyos: sale un plano sin ninguna reacción y un botón «Ir a PB».
-- **B-15.** Muros abre con el panel de abajo vacío («Elija un muro»), aunque sólo haya uno.
-- **B-16.** Las burbujas de los ejes quedan cortadas por el borde de la vista o debajo de los botones, en casi todas las plantas. El encuadre no las cuenta a propósito; lo que falta es que se queden pegadas al borde de lo visible, como en un plano de CAD.
-- **B-17.** A 1366 × 768, con el panel de abajo abierto, el dibujo de Armado y Deformada ocupa menos de un tercio de la pantalla.
-- **B-18.** El informe de revisión escribe «fuera de [1000000; 4,00e+8] kN/m²» y «`pesoPropio`».
+- **B-14, corregido.** Reacciones abre en la planta que se miraba, que casi nunca tiene apoyos: sale un plano sin ninguna reacción y un botón «Ir a PB».
+- **B-15, corregido.** Muros abre con el panel de abajo vacío («Elija un muro»), aunque sólo haya uno.
+- **B-16, corregido.** Las burbujas de los ejes quedan cortadas por el borde de la vista o debajo de los botones, en casi todas las plantas. El encuadre no las cuenta a propósito; lo que falta es que se queden pegadas al borde de lo visible, como en un plano de CAD.
+- **B-17, corregido.** A 1366 × 768, con el panel de abajo abierto, el dibujo de Armado y Deformada ocupa menos de un tercio de la pantalla.
+- **B-18, corregido.** El informe de revisión escribe «fuera de [1000000; 4,00e+8] kN/m²» y «`pesoPropio`».
 
 **Lo que está bien y no se toca:** la barra superior, la paleta, el navegador con su esquema de situación, el gestor de plantas, los croquis del forjado, Inicio, y los tamaños de letra (de toda la app, sólo salen de la escala los rótulos dentro de los croquis).
 
@@ -105,4 +105,14 @@ Valen para cualquier pantalla nueva o rehecha.
 - **V5-0 y V5-1, hechos,** con lo de §2.1 corregido.
 - **V5-2, hecho (2026-12-23):** casos (lista por acción, la acción en tarjetas, el juego de casos típicos de una vez o uno a uno) y plantas (los datos de una planta con su ayuda a la vista, en dos columnas).
 - **Fuera de tramo, hecho:** B-1 a B-6.
-- **Cómo se han mirado:** el recorrido de §2, repetido tras los cambios en las pantallas tocadas, en claro a 1920 × 1080 y en oscuro a 1366 × 768. Pasan los bancos de Chrome que tocan formularios y dibujo (v2b, v2c, bn3 y cargas); los demás no se han pasado.
+- **V5-5, hecho (2026-12-23):** la herramienta «Losa de cimentación», junto a Zapata, Corrida y Viga de cimentación (Forjado ya no ofrece «Cimentación»), y las barras de Modelo y de Cargas por grupos con nombre.
+- **V5-4 y V5-6, hechos (2026-12-23):**
+  - la cabecera dice lo que define a la pieza (`src/editor/resumenObjeto.ts`);
+  - los campos cortos, de dos en dos, con su nombre encima y una línea de ayuda sólo donde el nombre no basta (`editor/presentacion.ts`);
+  - la base, lo que sujeta un apoyo, las uniones y el punto fijo, sobre su dibujo (`editor/Vinculos.tsx`, `PuntoFijo.tsx`), en la ficha y en la plantilla;
+  - las coordenadas y lo que sólo cuenta con una rampa, plegados; se abren solos si algo suyo falta o está mal.
+- **V5-3, hecho (2026-12-23):** Datos de la obra y la ficha de viento, nieve y sismo, con índice (`editor/Indice.tsx`): cada parte con lo que tiene puesto y si le falta algo. El emplazamiento de la ficha de acciones es una parte más.
+- **V5-8, hecho en lo de B-14 a B-17 (2026-12-23):** Reacciones, Losas y Armado abren en una planta con datos; Muros elige el único; las burbujas de los ejes, pegadas al borde de lo visible (`pegarBurbujas`), y el panel de abajo, más bajo de partida en una pantalla de 768 px. Los paneles de cada modo no se han rehecho.
+- **El encuadre del 3D (2026-12-23),** visto al pasar los bancos: la esquina del edificio más cercana a la cámara se salía por debajo. Ahora se ajusta a las ocho esquinas de la caja, entre los chips de arriba y los botones de abajo (`cenir`, en `vista3d.ts`), y el modelo llena más la vista.
+- **V5-7 y V5-9, en parte (2026-12-23):** el informe, sin notación de programador (B-18; cambia su sha256); la paleta, por grupos; Comprobación mira las zapatas en su planta, y un ejemplo que se vuelve a abrir vuelve a proponer su armado (se recordaba en el navegador que ya se había propuesto, y salía todo «sin armado»). El banco de armado y las tablas del panel inferior siguen como estaban.
+- **Cómo se han mirado:** el recorrido de §2, repetido tras los cambios en las pantallas tocadas, en claro a 1920 × 1080 y en oscuro a 1366 × 768. También con un edificio grande de verdad, donde salieron dos cosas, corregidas: Reacciones no pasaba a la planta con apoyos si la vista no tenía ninguna elegida, y el aviso de las cotas no se leía sobre las burbujas de los ejes. Pasan los 23 bancos de Chrome y el de la PWA. Dos se pusieron al día, sin cambiar lo que comprueban: i3 pincha el pilar más abajo (con el encuadre nuevo lo tapaba una viga) y v2c4 espera un instante tras elegir «Polígono» (ya fallaba antes de la v5).

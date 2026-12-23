@@ -238,6 +238,8 @@ const PAUSA_SONDA = 90;
 /** Un ciclo de la animación de la deformada (ms). */
 const CICLO_DEFORMADA = 1500;
 const CUBO = { margen: 58, lado: 24 };
+/** Lo que se deja libre al encuadrar: los chips de arriba, los botones de abajo y un poco a los lados, px. */
+const MARGEN_3D = { lado: 28, arriba: 56, abajo: 60 };
 
 /** Colores del sólido por sección o por planta (cíclicos). */
 const CATEGORIAS = ["#8fb3d9", "#e3a972", "#9cc59b", "#d98f8f", "#b39ddb", "#d4c27a", "#80cbc4", "#c9a6a0", "#a9b4c2", "#e6b0c8"];
@@ -1472,13 +1474,16 @@ export class Vista3D extends Vista {
     this.suelo.objeto.visible = true;
   }
 
+  /**
+   * Las ocho esquinas de la caja, enteras dentro de la vista y entre lo que flota arriba y abajo. (Con la
+   * esfera de la caja, la esquina más cercana a la cámara se salía por debajo en un edificio grande.)
+   */
   encuadrar(direccion?: readonly [number, number, number]): void {
     const c = this.caja();
     if (!c) return;
     const centro = c[0].clone().add(c[1]).multiplyScalar(0.5);
     const radio = Math.max(1, c[0].distanceTo(c[1]) / 2);
-    const aspecto = Math.max(0.3, Math.min(1, this.rect.w / Math.max(1, this.rect.h)));
-    const D = (radio / Math.sin((FOV * Math.PI) / 360)) * (aspecto < 1 ? 1 / aspecto : 1) * 0.92;
+    const D = radio / Math.sin((FOV * Math.PI) / 360);
     const d = direccion ? new Vector3(...direccion) : this.encuadrada ? this.C.clone().sub(this.T) : new Vector3(-0.55, -0.85, 0.5);
     if (d.lengthSq() === 0) d.set(-0.55, -0.85, 0.5);
     d.normalize();
@@ -1486,7 +1491,53 @@ export class Vista3D extends Vista {
     this.C.copy(centro).addScaledVector(d, D);
     this.encuadrada = true;
     this.ajustada = true;
+    if (this.rect.w > 1 && this.rect.h > 1) this.cenir(c, centro, d, D);
     this.camaraCambiada();
+  }
+
+  /**
+   * La distancia menor desde la que caben las ocho esquinas, y el punto mirado que las centra. Con la
+   * cámara a D, una esquina a (x, y) de la mirada y a z hacia la cámara cabe si (y − s)/(D − z) está
+   * entre los bordes: cada esquina da un intervalo del desplazamiento s, y D vale si se cortan todos
+   * (cuanto mayor es D, más anchos son: basta una bisección).
+   */
+  private cenir(c: readonly [Vector3, Vector3], centro: Vector3, d: Vector3, lejos: number): void {
+    this.actualizarCamaras();
+    const cam = this.camaraActiva;
+    const [der, arr] = [new Vector3().setFromMatrixColumn(cam.matrixWorld, 0), new Vector3().setFromMatrixColumn(cam.matrixWorld, 1)];
+    const { w, h } = this.rect;
+    const t = Math.tan((FOV * Math.PI) / 360);
+    // En una vista baja, los márgenes no se comen el dibujo
+    const borde = (px: number, lado: number) => 1 - (2 * Math.min(px, 0.12 * lado)) / lado;
+    const [lado, sup, inf] = [(t * w * borde(MARGEN_3D.lado, w)) / h, t * borde(MARGEN_3D.arriba, h), t * borde(MARGEN_3D.abajo, h)];
+    const orto = this.proyeccion !== "perspectiva";
+    const esquinas = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+      const p = new Vector3(c[i & 1]!.x, c[(i >> 1) & 1]!.y, c[(i >> 2) & 1]!.z).sub(centro);
+      return { x: p.dot(der), y: p.dot(arr), z: orto ? 0 : p.dot(d) };
+    });
+    const cabe = (D: number): [number, number] | null => {
+      let [x0, x1, y0, y1] = [-Infinity, Infinity, -Infinity, Infinity];
+      for (const e of esquinas) {
+        const f = D - e.z;
+        if (f <= 0) return null;
+        [x0, x1] = [Math.max(x0, e.x - lado * f), Math.min(x1, e.x + lado * f)];
+        [y0, y1] = [Math.max(y0, e.y - sup * f), Math.min(y1, e.y + inf * f)];
+      }
+      return x0 <= x1 && y0 <= y1 ? [(x0 + x1) / 2, (y0 + y1) / 2] : null;
+    };
+    let [a, b] = [0, lejos];
+    while (!cabe(b) && b < 1e3 * lejos) b *= 1.5;
+    for (let k = 0; k < 40; k++) {
+      const m = (a + b) / 2;
+      if (cabe(m)) b = m;
+      else a = m;
+    }
+    // Un pilar solo no llena la vista
+    const D = Math.max(b, 1 / Math.sin((FOV * Math.PI) / 360));
+    const s = cabe(D);
+    if (!s) return;
+    this.T.copy(centro).addScaledVector(der, s[0]).addScaledVector(arr, s[1]);
+    this.C.copy(this.T).addScaledVector(d, D);
   }
 
   vistaEstandar(v: VistaEstandar): void {

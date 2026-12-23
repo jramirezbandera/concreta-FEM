@@ -7,7 +7,7 @@ BIEN  los triángulos del sólido son los de Node: 9859b88ee201d806 = 9859b88ee2
 BIEN  alzado del eje B: 8 capas, sha256 7be9002ec81a1054 = Node 7be9002ec81a1054
 
 ## Resultados · Diagramas
-BIEN  triángulos de los diagramas de My: 1288 = Node 1288 (4 barras con diagrama)
+BIEN  triángulos de los diagramas de My: 1282 = Node 1282 (4 barras con diagrama)
 BIEN  elegir el tornapuntas T1 en la lista (Barras que llegan a P2) da su detalle de barra (de P1 a P2)
 
 TODO BIEN

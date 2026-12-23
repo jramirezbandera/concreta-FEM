@@ -1541,7 +1541,14 @@
   - **Mal en lo de la víspera y corregido:** la ayuda del ancho y el canto de un pilar (con giro 0, h va según X y b según Y), «E sólo cambia los desplazamientos», «el grado del acero sólo da el nombre» y el diagrama del hormigón, mal dibujado.
   - **De antes y corregido:** las plantillas escribían «Q» por q y «Z0» por z0 (`NombreCampo`), «Calculando…» se salía a 1366 px, y el muro o el forjado de una carga se escribía a mano (`opcionesSobre`).
   - **V5-2:** los gestores de casos y de plantas.
-  - **Sigue V5-5:** la herramienta Losa de cimentación, fuera de Forjado, y la barra por grupos. Orden nuevo en §4.
+- **2026-12-23: la interfaz v5, el resto de tramos** (`interfaz-v5.md` §6). El cálculo no cambia.
+  - **V5-5:** la herramienta Losa de cimentación, fuera de Forjado, y las barras por grupos con nombre.
+  - **V5-4 y V5-6:** las fichas de Propiedades y las plantillas de dibujo: la cabecera dice lo que define a la pieza (`resumenObjeto.ts`), los campos cortos van de dos en dos, y la base, los apoyos, las uniones y el punto fijo se eligen sobre su dibujo (`Vinculos.tsx`, `PuntoFijo.tsx`).
+  - **V5-3:** Datos de la obra y la ficha de viento, nieve y sismo, con un índice que dice qué está puesto y qué falta (`Indice.tsx`).
+  - **V5-8:** Resultados abre en una planta con datos (`plantaConDatos.ts`), y las burbujas de los ejes se quedan pegadas al borde de lo visible (`pegarBurbujas`).
+  - **V5-7 y V5-9, en parte:** el informe sin notación de programador (cambia su sha256) y la paleta por grupos. **Corregido:** un ejemplo que se volvía a abrir salía «sin armado» en Comprobación.
+  - **El 3D se encuadra por las ocho esquinas de la caja** (`cenir`, `vista3d.ts`): la esquina más cercana se salía por debajo. Pasan los bancos de Chrome y la PWA.
+  - **Sin rehacer:** los paneles de cada modo de Resultados, el banco de armado y las tablas del panel inferior.
 - **Siguiente paso:**
   - **decidido el 2026-10-14:** se acepta el coste de F3 (la esquina fina se queda) y se aparca la rigidez de F2-9 hasta volver a tocar el mallador (`fase-f2.md` §4);
   - **hecha el 2026-10-19:** la fase HR (C2-d a todos los pilares, F2-9), con su oráculo externo y la regresión de precisión local (`fase-hr.md`);

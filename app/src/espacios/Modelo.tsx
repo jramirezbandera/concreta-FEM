@@ -45,7 +45,7 @@ import { DialogoAbacos, DialogoAlinear, DialogoBorrar, DialogoCopiar, DialogoRen
 import { FormularioVarios, tablaDe } from "../editor/Formulario.tsx";
 import { PanelTablas } from "../editor/Hoja.tsx";
 import { cota, fmt, textoApp, coma, plural, NOMBRE_ACCION, textoCaso as textoCasoFmt } from "../fmt.ts";
-import { Inspector, plantaDeObjeto } from "../pantallas/Inspector.tsx";
+import { Inspector, plantaDeObjeto, UNO_DE_TABLA } from "../pantallas/Inspector.tsx";
 import { PropiedadesCargas, ResumenCaso, SobrePieza } from "../pantallas/CargasPieza.tsx";
 import { tipoPieza } from "../../../src/editor/cargasPieza.ts";
 import { NavVistas } from "../armazon/VistasGuardadas.tsx";
@@ -1342,7 +1342,13 @@ function ListaElegidos() {
   const mezcla = orden.length > 1;
   // En Cargas sólo se tocan las cargas: lo demás elegido se lista, sin sus datos
   const editable = (t: string) => !!ed && tablaDeTipo.has(t) && porTipo.get(t)!.length > 1 && (espacio !== "cargas" || tablaDeTipo.get(t) === "cargas");
-  const resumen = orden.map((t) => `${porTipo.get(t)!.length} ${t.toLowerCase()}`).join(" · ");
+  const resumen = orden
+    .map((t) => {
+      const n = porTipo.get(t)!.length;
+      const uno = tablaDeTipo.has(t) ? UNO_DE_TABLA[tablaDeTipo.get(t)!] : undefined;
+      return `${n} ${n === 1 && uno ? uno : t.toLowerCase()}`;
+    })
+    .join(" · ");
   return (
     <>
       <Cabecera icono={MousePointer2} tipo="Selección" titulo={`${elegidos.length} objetos`} detalle={`${mezcla ? `${resumen}. ` : ""}Un clic en uno lo deja solo; Ctrl+clic en el dibujo añade o quita; Esc suelta todo.`}>

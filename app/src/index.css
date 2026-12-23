@@ -1809,8 +1809,8 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 /* D-17: un id no se parte por su guion («ELU-PT-» y «3» en dos líneas parecían dos) */
 .tb td small.id, .tb td .id, small.id { white-space: nowrap; }
 
-/* M-17: el chip de la herramienta no tapa el dibujo: más estrecho y translúcido */
-.chip.aviso-herr { max-width: min(760px, 100%); background: color-mix(in srgb, var(--color-tint-accent) 88%, transparent); backdrop-filter: blur(2px); }
+/* M-17: el chip de la herramienta, estrecho; opaco, que encima de las burbujas de los ejes no se leía */
+.chip.aviso-herr { max-width: min(760px, 100%); background: color-mix(in srgb, var(--color-accent) 10%, var(--color-bg-primary)); }
 
 /* D-22: un desplegable dice palabras («Por defecto», «X superior»): en la letra de la interfaz; la
    monoespaciada, para los números e ids que se escriben en los campos */

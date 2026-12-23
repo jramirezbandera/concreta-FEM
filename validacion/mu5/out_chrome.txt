@@ -1,17 +1,17 @@
-BIEN  el núcleo, calculado en Chrome con la huella de Node (41e150e48394)
+BIEN  el núcleo, calculado en Chrome con la huella de Node (f61d75351cb7)
 
 ## Comprobación: al entrar, el armado de toda la obra, con el muro y su zapata corrida
-  (información: 22.8 s hasta tener la propuesta)
+  (información: 19.1 s hasta tener la propuesta)
 BIEN  guardado, el proyecto es el de `datosArmar` en Node con la operación `armado`, byte a byte (1 muros, 1 zapatas corridas, 12 zapatas aisladas)
 BIEN  lo propuesto lleva el armado del muro y su zapata corrida
 
 ## Las tablas, frente a Node
 BIEN  Muros: 1 filas, las de Node (pieza, armado y estado idénticos; el aprovechamiento, a 1.8e-3 de lo que se enseña) · 0.02 s
-BIEN  Zapatas: 13 filas, las de Node (pieza, armado y estado idénticos; el aprovechamiento, a 3.5e-3 de lo que se enseña) · 0.05 s
+BIEN  Zapatas: 13 filas, las de Node (pieza, armado y estado idénticos; el aprovechamiento, a 3.5e-3 de lo que se enseña) · 0.04 s
 
 ## Los bancos de armado
 BIEN  NUCLEO: el banco de armado, con su croquis y las 118 filas del módulo de Node; «Cumple»
-BIEN  ZK:NUCLEO: el banco de armado, con su croquis y las 43 filas del módulo de Node; «Cumple»
+BIEN  ZK:NUCLEO: el banco de armado, con su croquis y las 47 filas del módulo de Node; «Cumple»
 BIEN  sin tareas largas en el hilo principal desde la propuesta (ninguna)
 
 Todo bien

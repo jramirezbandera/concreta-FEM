@@ -79,10 +79,11 @@ const ses = ab.sesion;
 const sol = ses.solido();
 const f = ses.proyecto.modelo;
 const cotas = cotasPlantas(f.plantas);
-// El pilar de la fachada que mira a la cámara por defecto (desde −x, −y), a media altura de su tramo de abajo
+// El pilar de la fachada que mira a la cámara por defecto (desde −x, −y), en el cuarto de abajo de su tramo de abajo (a media
+// altura, visto desde arriba, el canto de la viga de N1 lo tapa según el encuadre)
 const pilar = [...f.pilares!].sort((p, q) => 0.55 * p.x + 0.85 * p.y - (0.55 * q.x + 0.85 * q.y))[0]!;
 const kBase = f.plantas.findIndex((x) => x.id === pilar.desde);
-const puntoPilar: [number, number, number] = [pilar.x, pilar.y, (cotas[kBase]! + cotas[kBase - 1]!) / 2];
+const puntoPilar: [number, number, number] = [pilar.x, pilar.y, cotas[kBase]! + (cotas[kBase - 1]! - cotas[kBase]!) / 4];
 const plantas = f.plantas.map((x) => x.id);
 const RANGO: Filtro = { desde: plantas[plantas.length - 2]!, hasta: plantas[plantas.length - 4]! };
 const ESPERADO = {

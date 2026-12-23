@@ -276,7 +276,7 @@ try {
   for (const p of n0.pilares!) await pagina(`__c.clicCerca([${p.x}, ${p.y}]);`);
   // La losa como polígono y su hueco
   const ln = n0.losas![0]!;
-  await pagina(`__c.herramienta("Forjado").click(); await __c.esperar(() => document.querySelector('input[aria-label="canto"]')); __c.boton("Polígono").click(); await __c.escribir("canto", "${num(ln.espesor)}"); ${SIN_ZUNCHOS}`);
+  await pagina(`__c.herramienta("Forjado").click(); await __c.esperar(() => document.querySelector('input[aria-label="canto"]')); __c.boton("Polígono").click(); await new Promise((r) => setTimeout(r, 50)); await __c.escribir("canto", "${num(ln.espesor)}"); ${SIN_ZUNCHOS}`);
   await pagina(`${ln.contorno.map((q) => `__c.clicCerca([${q[0]}, ${q[1]}]);`).join(" ")} __c.tecla("Enter");`);
   const hn = ln.huecos![0]!;
   await pagina(`__c.herramienta("Hueco").click(); await __c.esperar(() => document.querySelector('input[aria-label="z0"]'), 5000); ${SIN_ZUNCHOS}`);
