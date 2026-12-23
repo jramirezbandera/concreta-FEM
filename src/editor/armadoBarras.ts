@@ -615,6 +615,15 @@ export function fijarCambios<T extends object>(previo: unknown, nuevo: T, grupos
   return r;
 }
 
+/** Lo escrito en un grupo de una parte (sus valores y su candado), puesto en otra igual. */
+export function copiarGrupo<T extends object>(de: object, a: T, g: GrupoArmado): T {
+  const r = structuredClone(a) as T;
+  for (const c of g.campos) escribirRuta(r as Record<string, unknown>, c.ruta, leerRuta(de, c.ruta));
+  if (g.ruta && leerRuta(de, g.ruta) === undefined) escribirRuta(r as Record<string, unknown>, g.ruta, undefined);
+  const fijas = (de as { fijas?: string[] }).fijas ?? [];
+  return fijar(r, g, estaFijo(de, g) === true, g.campos.map((c) => c.ruta).filter((k) => fijas.includes(k)));
+}
+
 /** Los grupos de una parte que son del usuario. */
 export const gruposFijos = (armado: unknown, grupos: readonly GrupoArmado[]): GrupoArmado[] => grupos.filter((g) => estaFijo(armado, g));
 

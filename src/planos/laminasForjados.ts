@@ -1,8 +1,8 @@
 /**
  * Fase PL, PL3: qué láminas lleva el armado de los forjados de una planta y qué dicen sus cuadros.
  *
- * De cada cara, sus dos direcciones en una lámina si son pocos refuerzos y sus rótulos caben sin
- * pisarse; si no, una por dirección (PL-b). Los cercos y el punzonamiento, en la suya. La armadura base
+ * De cada cara, sus dos direcciones en una lámina si son pocos refuerzos, no se cruzan (sobre un pilar
+ * no se sabe de cuál es cada cota) y sus rótulos caben sin pisarse; si no, una por dirección (PL-b). Los cercos y el punzonamiento, en la suya. La armadura base
  * no se dibuja: va en su cuadro (PL-h).
  */
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
@@ -12,9 +12,12 @@ import { pesoBarra } from "../comprobaciones/despieceVigas.ts";
 import type { RefuerzoDespiezado } from "../comprobaciones/despieceLosas.ts";
 import type { PunzonamientoComprobado } from "../comprobaciones/punzonamiento.ts";
 import type { ModeloFisico } from "../compilador/fisico.ts";
+import { inclinacionFisico } from "../compilador/inclinacion.ts";
 import type { Primitiva } from "./dibujo.ts";
 import { clavePunzonamiento, claveLosa } from "./estado.ts";
 import type { Cuadro, FilaCuadro } from "./formato.ts";
+import { textoPendiente } from "./replanteo.ts";
+import { sePisan } from "./rotulos.ts";
 import { dibujoCercos, dibujoRefuerzos, losasDespiezadas, patillaDeObra, type ArmadoDibujado, type LosaDespiezada } from "./forjados.ts";
 
 /** Con más refuerzos en una cara, cada dirección va en su lámina. */
@@ -46,7 +49,8 @@ export function laminasForjados(c: Contexto, punzonamiento: readonly Punzonamien
     const [x, y] = [`x-${cara}`, `y-${cara}`] as [ArmaduraForjado, ArmaduraForjado];
     const hay = [x, y].filter((a) => de([a]).length);
     if (!hay.length) continue;
-    const juntas = hay.length === 2 && de(hay).length <= REFUERZOS_JUNTOS ? dibujoRefuerzos(c.f, c.planta, c.escala, losas, hay) : null;
+    const cruzan = hay.length === 2 && de([x]).some((a) => de([y]).some((b) => sePisan(a.r.x.zona, b.r.x.zona)));
+    const juntas = hay.length === 2 && !cruzan && de(hay).length <= REFUERZOS_JUNTOS ? dibujoRefuerzos(c.f, c.planta, c.escala, losas, hay) : null;
     const grupos: [ArmaduraForjado[], ArmadoDibujado][] = juntas && !juntas.pisan ? [[hay, juntas]] : hay.map((a) => [[a], dibujoRefuerzos(c.f, c.planta, c.escala, losas, [a])]);
     const nombreCara = cara === "inf" ? "inferiores" : "superiores";
     for (const [as, dibujado] of grupos) {
@@ -89,14 +93,24 @@ const NOMBRES: Record<ArmaduraForjado, string> = { "x-inf": "inferior X", "y-inf
 
 function datosForjado(c: Contexto, losas: readonly LosaDespiezada[]): FilaCuadro[] {
   const d = { ...DATOS_ARMADO, ...c.obra?.armado };
+  const inc = inclinacionFisico(c.f);
   return [
     dato("Planta", c.nombre),
-    dato("Forjados", losas.map(({ l }) => `${l.id}, canto ${cm(l.espesor)} cm`).join("; ")),
+    ...losas.map(({ l }) => dato(`Forjado ${l.id}`, `canto ${cm(l.espesor)} cm${inc.plano(l.id) ? `, inclinado ${textoPendiente(inc.plano(l.id)!.pendiente)}` : ""}`)),
     dato("Hormigón", [...new Set(losas.map(({ l }) => c.material(l.material)))].sort().join(", ")),
     dato("Acero de armar", `B ${d.fyk} S`),
     dato("Recubrimiento", `${d.recubrimiento} mm`),
   ];
 }
+
+/** El símbolo de un forjado inclinado, con lo que dice, en todos los planos en que se ve. */
+export const SIMBOLO_PENDIENTE: Primitiva[] = [
+  { tipo: "linea", capa: "pendiente", puntos: [[0, 3.6], [10, 3.6]] },
+  { tipo: "linea", capa: "pendiente", puntos: [[7.4, 4.5], [10, 3.6], [7.4, 2.7]] },
+  { tipo: "circulo", capa: "simbolos", c: [5, 1], r: 0.7 },
+];
+export const TEXTO_PENDIENTE = "Forjado inclinado: la flecha baja, con su pendiente; los círculos, la cota de su cara superior en ese punto, en m";
+const simboloPendiente = (losas: readonly LosaDespiezada[]): FilaCuadro[] => (losas.some(({ l }) => l.plano) ? [{ tipo: "simbolo", dibujo: SIMBOLO_PENDIENTE, texto: TEXTO_PENDIENTE }] : []);
 
 /** Hacia dónde va X en cada losa, si no va según la horizontal del plano. */
 function notaDireccion(losas: readonly LosaDespiezada[]): string[] {
@@ -133,16 +147,16 @@ function cuadrosRefuerzos(c: Contexto, losas: readonly LosaDespiezada[], rs: rea
   const notas = [
     "Los refuerzos se suman a la armadura base, que no se dibuja.",
     "Escala de la planta, la del cajetín. Las cotas de la planta, en m; las de las barras, en cm.",
-    "L es el largo de cada barra con sus patillas. Las cifras junto a una barra: lo que pasa a cada lado de los ejes que cruza o, si no cruza ninguno, lo que le falta hasta ellos.",
+    "L es el largo de cada barra con sus patillas. La cota junto a una barra: lo que pasa a cada lado de los ejes que cruza o, si no cruza ninguno, lo que le falta hasta ellos.",
     ...(porNervio ? ["«3 nervios: 1Ø12» es una barra de Ø12 en cada uno de los tres nervios."] : []),
     ...(rs.some((r) => r.solape) ? ["Las barras de más de 12 m van en piezas iguales, con el solape de su rótulo."] : []),
-    ...(losas.some(({ l }) => l.plano) ? ["En los forjados inclinados, L es la longitud real; las cifras junto a las barras, en planta. Una barra que pasa de un faldón a otro se dobla en el cambio de pendiente."] : []),
+    ...(losas.some(({ l }) => l.plano) ? ["En los forjados inclinados, L es la longitud real; las cotas de las barras, en planta. Una barra que pasa de un faldón a otro se dobla en el cambio de pendiente."] : []),
     ...notaDireccion(losas),
   ];
   return [
     { titulo: "Datos del forjado", filas: datosForjado(c, losas) },
     ...(base.length ? [{ titulo: "Armadura base, no dibujada", filas: base }] : []),
-    { titulo: "Símbolos", filas: simbolos.length ? simbolos : [{ tipo: "simbolo", dibujo: [caja([[0, 2.5], [10, 2.5]], "armadura")], texto: "Barra de refuerzo" }] },
+    { titulo: "Símbolos", filas: simbolos.length ? [...simbolos, ...simboloPendiente(losas)] : [{ tipo: "simbolo", dibujo: [caja([[0, 2.5], [10, 2.5]], "armadura")], texto: "Barra de refuerzo" }] },
     ...(conPatilla.length ? [{ titulo: "Patillas, salvo otra en su rótulo", filas: conPatilla.map((o) => dato(`Ø${o}`, `${cm(patillaDeObra(o))} cm`)) }] : []),
     {
       titulo: "Acero de estos refuerzos",
@@ -177,7 +191,7 @@ function cuadrosCercos(c: Contexto, losas: readonly LosaDespiezada[], cercos: bo
   ];
   return [
     { titulo: "Datos del forjado", filas: datosForjado(c, losas) },
-    { titulo: "Símbolos", filas: simbolos },
+    { titulo: "Símbolos", filas: [...simbolos, ...simboloPendiente(losas)] },
     { titulo: "Notas", filas: notas.map((texto) => ({ tipo: "nota", texto })) },
   ];
 }

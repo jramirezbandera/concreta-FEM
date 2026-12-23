@@ -134,7 +134,7 @@ export const HERRAMIENTAS: Herramienta[] = [
   {
     name: "planos",
     description:
-      "Los planos del proyecto, ya montados, en un DXF (una presentación por lámina) y un PDF, en la carpeta «planos» junto a él: el replanteo de cada planta, los refuerzos, los cercos y el punzonamiento de los forjados armados y los pórticos de las vigas armadas. Dice cada lámina, por qué sale como borrador (piezas sin armar, sin comprobar o que no cumplen) y sus avisos. Los datos del cajetín van en «planos» del proyecto.",
+      "Los planos del proyecto, ya montados, en un DXF (una presentación por lámina) y un PDF, en la carpeta «planos» junto a él: el replanteo de cada planta, la cimentación, los muros, el cuadro de pilares, los refuerzos, los cercos y el punzonamiento de los forjados armados y los pórticos de las vigas armadas. Dice cada lámina, por qué sale como borrador (piezas sin armar, sin comprobar o que no cumplen) y sus avisos. Los datos del cajetín van en «planos» del proyecto.",
     inputSchema: obj(
       { proyecto: PROYECTO, planta: { type: "array", items: { type: "string" }, description: "Sólo las láminas de esas plantas." }, formato: { type: "string", enum: ["A3", "A2", "A1", "A0"] }, escala: { type: "integer", enum: [50, 100, 200] }, salida: ruta("Carpeta de los ficheros, absoluta."), recalcular: { type: "boolean" } },
       ["proyecto"],

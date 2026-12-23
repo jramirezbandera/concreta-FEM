@@ -1915,7 +1915,19 @@ select.sel { font-family: var(--font-sans); }
 .hoja-plano { position: absolute; inset: 0; overflow: hidden; background: var(--color-bg-elevated); cursor: grab; touch-action: none; user-select: none; }
 .hoja-plano:active { cursor: grabbing; }
 .hoja-plano:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
-.hoja-plano > svg { display: block; width: 100%; height: 100%; }
+.hoja-plano[data-sobre] { cursor: pointer; }
+.hoja-plano > div, .hoja-plano > div > svg, .hoja-plano > .resaltes { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Lo que se puede cambiar en la lámina, al pasar por encima y elegido: la hoja es siempre blanca, también en oscuro */
+.resaltes { pointer-events: none; }
+.resaltes path { vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.resaltes .linea { fill: none; stroke: #2563eb; stroke-width: 7; }
+.resaltes .texto { fill: #2563eb; stroke: none; }
+.resaltes .sobre { opacity: .22; }
+.resaltes .elegido { opacity: .4; }
+.editor-barra p.editor-barra-que { padding: 8px 12px; color: var(--color-text-primary); }
 .aviso-lamina { position: absolute; left: 50%; bottom: 16px; z-index: 5; transform: translateX(-50%); margin: 0; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--color-border-main); background: var(--color-bg-primary); font-size: 12px; color: var(--color-text-primary); animation: aparecer .01s .3s both; }
 .punto-borrador { width: 8px; height: 8px; border-radius: 999px; background: var(--color-state-warn); }
-.fila-lamina { grid-template-columns: 40px minmax(0, 1fr) auto; }
+/* El nombre entero, el de la lámina y el de su apartado, en las líneas que haga falta */
+.grupo-laminas .sec { height: auto; min-height: 36px; padding-block: 8px; line-height: 1.3; }
+.grupo-laminas .sec > span:first-child { flex-shrink: 1; max-width: none; white-space: normal; overflow: visible; }
+.fila-lamina { grid-template-columns: 40px minmax(0, 1fr) auto; height: auto; min-height: 28px; padding-block: 6px; line-height: 1.3; }

@@ -102,6 +102,9 @@ export interface GeometriaVigaCimentacion {
   /** Lo que queda entre las caras de las zapatas (0 si se tocan o se pisan), m. */
   libre: number;
   luz: number;
+  /** Del eje de cada pilar a la cara de su zapata: hacia la viga y hacia fuera, m. */
+  caras: [number, number];
+  fuera: [number, number];
   /** Su rectángulo en planta, de cara a cara de las zapatas (vacío si no queda nada entre ellas). */
   banda: Vec2[];
   /** El ancho dibujado, m; `provisional`, si la viga no tiene sección. */
@@ -136,6 +139,8 @@ export function geometriaEntre(m: ModeloFisico, armado: ArmadoProyecto | undefin
     eje: [p, q],
     luz,
     libre: Math.max(0, s1 - s0),
+    caras: [s0, luz - s1],
+    fuera: [cara(gd, v.de, [-d[0], -d[1]]), cara(ga, v.a, d)],
     banda: s1 > s0 + 1e-6 ? [en(s0, -1), en(s1, -1), en(s1, 1), en(s0, 1)] : [],
     b,
     provisional: v.b === undefined,

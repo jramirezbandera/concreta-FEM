@@ -311,7 +311,8 @@ export function App() {
   const setElegidos = useCallback(
     (ids: string[]) => {
       setElegidosE((x) => (x.length === ids.length && x.every((y, i) => y === ids[i]) ? x : ids));
-      if (ids.length) cambiar(clave, { props: true });
+      // (en Documentos no hay ficha de lo elegido: se elige para ir a otro espacio)
+      if (ids.length && clave !== "documentos") cambiar(clave, { props: true });
     },
     [cambiar, clave],
   );

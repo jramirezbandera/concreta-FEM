@@ -10,6 +10,7 @@
  *
  * Una cota dice siempre lo que mide el dibujo. Puro: sin IO.
  */
+import type { ObraProyecto } from "../agente/obra.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import { ejesVistos, rotuloCota, DISPERSION_EJE } from "../agente/render/ejes.ts";
 import { anchoViga, anillosPilar, ejeSeccion, etiquetaLosa, etiquetaPano, huellaMuro, huellaSeccion, huellasVigasPlanta, PlantaFisica, porId } from "../agente/render/modelo.ts";
@@ -18,12 +19,15 @@ import { textoZapata, textoZapataCombinada } from "../comprobaciones/armado.ts";
 import { casetonesLosa } from "../compilador/abacos.ts";
 import { ejesDe } from "../compilador/ejes.ts";
 import type { EjeReplanteo, ModeloFisico, Muro, Pilar, Seccion } from "../compilador/fisico.ts";
+import { inclinacionFisico } from "../compilador/inclinacion.ts";
 import { puntoEnPoligono, puntoEnRegion, trozosSegmento } from "../compilador/poligonos.ts";
 import { geometriaCombinada } from "../editor/combinadas.ts";
+import { dibujoEncepado, encepadosDibujo } from "../editor/encepados.ts";
+import { dibujosCorridos } from "../editor/encepadosCorridos.ts";
 import { vigasCimentacionDibujo } from "../editor/vigasCimentacion.ts";
 import { conMedidas, contornoDibujo, geometriaZapata } from "../editor/zapatas.ts";
 import { contornoCorrida, cortesCorridas } from "../editor/zapatasCorridas.ts";
-import { anchoTexto, cajaDe, cajaPrimitivas, fueraDe, giroLegible, mPorMm, partesCota, type Capa, type Dibujo, type Primitiva, type Vec2 } from "./dibujo.ts";
+import { anchoTexto, cajaDe, cajaPrimitivas, fueraDe, giroLegible, mPorMm, partesCota, type Capa, type Dibujo, type OrigenPlano, type Primitiva, type Vec2 } from "./dibujo.ts";
 import { bloque, Colocador, type Sitio } from "./rotulos.ts";
 
 /** Alturas de los textos, mm de papel. */
@@ -57,6 +61,8 @@ export interface FondoPlanta {
   col: Colocador;
   linea: (capa: Capa, puntos: Vec2[], cerrada?: boolean, peso?: number) => void;
   poner: (sitios: Sitio[], que: string) => Sitio;
+  /** Lo que se dibuje dentro sale de eso (para pincharlo en la app). */
+  marcar: (de: OrigenPlano, dibujar: () => void) => void;
   /** Lo que va encima de todo (los rótulos y sus líneas). */
   textos: Primitiva[];
   /** Lo que tapa los casetones y los ejes. */
@@ -69,13 +75,17 @@ export interface FondoPlanta {
   /** Los ejes de replanteo, de burbuja a burbuja. */
   ejes: readonly Vec2[][];
 }
-export type Simbolo = "pilar" | "pilar-acaba" | "pilar-cambia" | "muro" | "muro-acaba" | "viga" | "portico" | "hueco" | "caseton" | "cm" | "aprox" | "zapata" | "zapata-acotada" | "barra" | "borde" | "propuestos" | "viguetas";
+export type Simbolo = "pilar" | "pilar-acaba" | "pilar-cambia" | "muro" | "muro-acaba" | "viga" | "portico" | "hueco" | "caseton" | "cm" | "aprox" | "zapata" | "zapata-acotada" | "encepado" | "barra" | "borde" | "propuestos" | "viguetas" | "maciza" | "pendiente";
 
 const coma = (x: number, d = 2) => {
   const t = x.toFixed(d);
   return (d ? t.replace(/\.?0+$/, "") : t).replace(".", ",");
 };
 const cm = (x: number) => coma(x * 100, 1);
+/** Una cota de altura, con su signo: «+6,20». */
+export const conSigno = (z: number) => `${z > 5e-4 ? "+" : z < -5e-4 ? "−" : "±"}${rotuloCota(Math.abs(z))}`;
+/** Una pendiente: «30 % (16,7°)». */
+export const textoPendiente = (p: number) => `${coma(100 * p, 1)} % (${coma((Math.atan(p) * 180) / Math.PI, 1)}°)`;
 
 /** Una sección en un plano: b×h en cm, Ø en cm o el nombre del perfil. */
 export function textoSeccion(s: Seccion | undefined): string {
@@ -155,7 +165,7 @@ function familias(f: ModeloFisico, puntos: readonly Vec2[]): { fs: Familia[]; pr
   return { fs: r, propuestos };
 }
 
-export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefined, planta: string, escala: number, porticos: readonly { numero: number; vigas: readonly string[] }[] = [], encima?: Encima): Replanteo {
+export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefined, planta: string, escala: number, porticos: readonly { numero: number; vigas: readonly string[] }[] = [], encima?: Encima, obra?: Pick<ObraProyecto, "micropilotes">): Replanteo {
   const pl = new PlantaFisica(modelo, planta);
   const f = pl.f;
   const k = mPorMm(escala);
@@ -163,6 +173,15 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
   const simbolos = new Set<Simbolo>();
   const avisos: string[] = [];
   const col = new Colocador(k);
+  /** Los rótulos: van encima de todo. */
+  const textos: Primitiva[] = [];
+  const marcar = (de: OrigenPlano, dibujar: () => void) => {
+    const desde = [P, textos].map((x) => x.length);
+    dibujar();
+    [P, textos].forEach((x, i) => {
+      for (let j = desde[i]!; j < x.length; j++) x[j]!.de ??= de;
+    });
+  };
   const linea = (capa: Capa, puntos: Vec2[], cerrada = false, peso = 1) => {
     P.push({ tipo: "linea", capa, puntos, ...(cerrada ? { cerrada } : {}) });
     if (peso) col.linea(puntos, cerrada, peso);
@@ -175,6 +194,7 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
   const huellasV = huellasVigasPlanta(pl);
   const losas = pl.enPlanta(f.losas);
   const panos = pl.enPlanta(f.panos);
+  const inclinacion = inclinacionFisico(modelo);
   const huellasM = new Map(muros.map(({ m }) => [m.id, huellaMuro(m.puntos, m.espesor)]));
   const anillosP = new Map(pilares.map(({ p, debajo, encima }) => [p.id, anillosPilar(p, encima ?? debajo)]));
 
@@ -207,15 +227,19 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
   const casetones: Vec2[][] = [];
   const bordes: Vec2[][] = [];
   for (const l of losas) {
-    const anillos = [l.contorno as Vec2[], ...((l.huecos ?? []) as Vec2[][])];
-    bordes.push(l.contorno as Vec2[]);
-    for (const a of anillos) vista("forjados", a, true, tapasForjado);
-    // (un ábaco no lleva línea: es donde faltan los casetones)
-    if (l.reticular) casetones.push(...casetonesLosa(l, tapasForjado.map((t) => t.a)).flat());
+    marcar({ tipo: "pieza", id: l.id }, () => {
+      const anillos = [l.contorno as Vec2[], ...((l.huecos ?? []) as Vec2[][])];
+      bordes.push(l.contorno as Vec2[]);
+      for (const a of anillos) vista("forjados", a, true, tapasForjado);
+      // (un ábaco no lleva línea: es donde faltan los casetones)
+      if (l.reticular) casetones.push(...casetonesLosa(l, tapasForjado.map((t) => t.a)).flat());
+    });
   }
   for (const p of panos) {
-    bordes.push(p.contorno as Vec2[]);
-    for (const a of [p.contorno, ...(p.huecos ?? [])] as Vec2[][]) vista("forjados", a, true, tapasForjado);
+    marcar({ tipo: "pieza", id: p.id }, () => {
+      bordes.push(p.contorno as Vec2[]);
+      for (const a of [p.contorno, ...(p.huecos ?? [])] as Vec2[][]) vista("forjados", a, true, tapasForjado);
+    });
   }
   const huecos = [...losas, ...panos].flatMap((l) => ((l.huecos ?? []) as Vec2[][]));
   for (const h of huecos) {
@@ -229,95 +253,104 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
 
   // ─── Vigas: sus lados, sin lo que tapan los pilares, los muros y las otras vigas ───
   for (const v of vigas) {
-    simbolos.add("viga");
-    const qs = tapasV.get(v.id);
-    if (!qs) {
-      linea("vigas", v.puntos as Vec2[]);
-      continue;
-    }
-    const otras = [...tapasFijas, ...[...tapasV].flatMap(([id, x]) => (id === v.id ? [] : x))];
-    qs.forEach((q, i) => {
-      // (los lados pares de una huella van a lo largo de la viga; los impares son sus testas)
-      for (let j = 0; j < q.a.length; j++) {
-        const [a, b] = [q.a[j]!, q.a[(j + 1) % q.a.length]!];
-        const m: Vec2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-        // La junta entre dos tramos de la misma viga no es un borde
-        if (qs.some((o, x) => x !== i && enBorde(m, o.a)) || (j % 2 === 1 && esInglete(a, b, i, v.id))) continue;
-        vista("vigas", [a, b], false, otras);
+    marcar({ tipo: "pieza", id: v.id }, () => {
+      simbolos.add("viga");
+      const qs = tapasV.get(v.id);
+      if (!qs) {
+        linea("vigas", v.puntos as Vec2[]);
+        return;
       }
+      const otras = [...tapasFijas, ...[...tapasV].flatMap(([id, x]) => (id === v.id ? [] : x))];
+      qs.forEach((q, i) => {
+        // (los lados pares de una huella van a lo largo de la viga; los impares son sus testas)
+        for (let j = 0; j < q.a.length; j++) {
+          const [a, b] = [q.a[j]!, q.a[(j + 1) % q.a.length]!];
+          const m: Vec2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+          // La junta entre dos tramos de la misma viga no es un borde
+          if (qs.some((o, x) => x !== i && enBorde(m, o.a)) || (j % 2 === 1 && esInglete(a, b, i, v.id))) continue;
+          vista("vigas", [a, b], false, otras);
+        }
+      });
     });
   }
 
   // ─── Barras ───
   for (const b of f.barras ?? []) {
-    if (b.inicio.planta !== planta && b.fin.planta !== planta) continue;
-    if (b.inicio.x === b.fin.x && b.inicio.y === b.fin.y) continue;
-    simbolos.add("barra");
-    linea("barras", [[b.inicio.x, b.inicio.y], [b.fin.x, b.fin.y]]);
+    marcar({ tipo: "pieza", id: b.id }, () => {
+      if (b.inicio.planta !== planta && b.fin.planta !== planta) return;
+      if (b.inicio.x === b.fin.x && b.inicio.y === b.fin.y) return;
+      simbolos.add("barra");
+      linea("barras", [[b.inicio.x, b.inicio.y], [b.fin.x, b.fin.y]]);
+    });
   }
 
   // ─── Muros ───
   for (const { m, encima } of muros) {
-    simbolos.add(encima ? "muro" : "muro-acaba");
-    const qs = huellasM.get(m.id)!;
-    // Las puertas y ventanas del piso que arranca aquí (o, si el muro acaba, del de debajo)
-    const vanos = huecosDeMuro(modelo, m, planta, encima).map(([s0, s1]) => {
-      const lado = (s: number, atras: boolean): [Vec2, Vec2] => {
-        // (la dirección del tramo del hueco, también si empieza o acaba en un quiebro)
-        const { p } = puntoEnPolilinea(m.puntos as Vec2[], s);
-        const { d } = puntoEnPolilinea(m.puntos as Vec2[], atras ? s - 1e-6 : s + 1e-6);
-        const e = m.espesor / 2;
-        return [[p[0] - d[1] * e, p[1] + d[0] * e], [p[0] + d[1] * e, p[1] - d[0] * e]];
-      };
-      const [[a, b], [d, c]] = [lado(s0, false), lado(s1, true)];
-      return [a, b, c, d] as Vec2[];
-    });
-    const otros = [...[...huellasM].flatMap(([id, x]) => (id === m.id ? [] : x)), ...[...anillosP.values()].flatMap((a) => (a?.[0] ? [a[0]] : []))].map(tapa);
-    const capa: Capa = encima ? "muros" : "murosFin";
-    qs.forEach((q, i) => {
-      for (let j = 0; j < q.length; j++) {
-        const [a, b] = [q[j]!, q[(j + 1) % q.length]!];
-        if (qs.some((o, x) => x !== i && o.some((c, y) => mismoLado(a, b, c, o[(y + 1) % o.length]!)))) continue;
-        vista(capa, [a, b], false, otros);
+    marcar({ tipo: "pieza", id: m.id }, () => {
+      simbolos.add(encima ? "muro" : "muro-acaba");
+      const qs = huellasM.get(m.id)!;
+      // Las puertas y ventanas del piso que arranca aquí (o, si el muro acaba, del de debajo)
+      const vanos = huecosDeMuro(modelo, m, planta, encima).map(([s0, s1]) => {
+        const lado = (s: number, atras: boolean): [Vec2, Vec2] => {
+          // (la dirección del tramo del hueco, también si empieza o acaba en un quiebro)
+          const { p } = puntoEnPolilinea(m.puntos as Vec2[], s);
+          const { d } = puntoEnPolilinea(m.puntos as Vec2[], atras ? s - 1e-6 : s + 1e-6);
+          const e = m.espesor / 2;
+          return [[p[0] - d[1] * e, p[1] + d[0] * e], [p[0] + d[1] * e, p[1] - d[0] * e]];
+        };
+        const [[a, b], [d, c]] = [lado(s0, false), lado(s1, true)];
+        return [a, b, c, d] as Vec2[];
+      });
+      const otros = [...[...huellasM].flatMap(([id, x]) => (id === m.id ? [] : x)), ...[...anillosP.values()].flatMap((a) => (a?.[0] ? [a[0]] : []))].map(tapa);
+      const capa: Capa = encima ? "muros" : "murosFin";
+      qs.forEach((q, i) => {
+        for (let j = 0; j < q.length; j++) {
+          const [a, b] = [q[j]!, q[(j + 1) % q.length]!];
+          if (qs.some((o, x) => x !== i && o.some((c, y) => mismoLado(a, b, c, o[(y + 1) % o.length]!)))) continue;
+          vista(capa, [a, b], false, otros);
+        }
+        // El rayado, sin los huecos (par-impar)
+        const suyos = vanos.filter((v) => puntoEnPoligono([(v[0]![0] + v[2]![0]) / 2, (v[0]![1] + v[2]![1]) / 2], q));
+        P.push({ tipo: "rayado", capa: "rayado", anillos: [q, ...suyos], ...(encima ? { angulo: 45, paso: 1.5 } : RAYADO_ACABA) });
+      });
+      for (const v of vanos) {
+        linea(capa, [v[0]!, v[1]!]);
+        linea(capa, [v[2]!, v[3]!]);
+        linea("huecos", [v[0]!, v[2]!]);
+        linea("huecos", [v[1]!, v[3]!]);
       }
-      // El rayado, sin los huecos (par-impar)
-      const suyos = vanos.filter((v) => puntoEnPoligono([(v[0]![0] + v[2]![0]) / 2, (v[0]![1] + v[2]![1]) / 2], q));
-      if (encima) P.push({ tipo: "rayado", capa: "rayado", anillos: [q, ...suyos], angulo: 45, paso: 1.5 });
     });
-    for (const v of vanos) {
-      linea(capa, [v[0]!, v[1]!]);
-      linea(capa, [v[2]!, v[3]!]);
-      linea("huecos", [v[0]!, v[2]!]);
-      linea("huecos", [v[1]!, v[3]!]);
-    }
   }
 
   // ─── Pilares ───
   for (const { p, debajo, encima } of pilares) {
-    const an = anillosP.get(p.id);
-    if (!an) {
-      avisos.push(`El pilar ${p.id} no se dibuja: su sección no tiene medidas en planta.`);
-      continue;
-    }
-    if (encima) {
-      simbolos.add("pilar");
-      for (const a of an) linea("pilares", a, true, 3);
-      P.push({ tipo: "rayado", capa: "rayado", anillos: an, angulo: 45, paso: 1 });
-      if (debajo && debajo.id !== encima.id) {
-        simbolos.add("pilar-cambia");
-        for (const a of anillosPilar(p, debajo) ?? []) linea("pilaresFin", a, true);
+    marcar({ tipo: "pieza", id: p.id }, () => {
+      const an = anillosP.get(p.id);
+      if (!an) {
+        avisos.push(`El pilar ${p.id} no se dibuja: su sección no tiene medidas en planta.`);
+        return;
       }
-    } else {
-      simbolos.add("pilar-acaba");
-      for (const a of an) linea("pilaresFin", a, true, 3);
-    }
+      if (encima) {
+        simbolos.add("pilar");
+        for (const a of an) linea("pilares", a, true, 3);
+        P.push({ tipo: "rayado", capa: "rayado", anillos: an, angulo: 45, paso: 1 });
+        if (debajo && debajo.id !== encima.id) {
+          simbolos.add("pilar-cambia");
+          for (const a of anillosPilar(p, debajo) ?? []) linea("pilaresDebajo", a, true);
+        }
+      } else {
+        simbolos.add("pilar-acaba");
+        for (const a of an) linea("pilaresFin", a, true, 3);
+        P.push({ tipo: "rayado", capa: "rayado", anillos: an, ...RAYADO_ACABA });
+      }
+    });
   }
 
   // ─── Cimentación (no va en el fondo de otro plano) ───
   const cim = encima ? undefined : armado;
   const rotulosZ: { c: Vec2[]; texto: string; pilar?: Vec2 }[] = [];
-  const zapata = (c: Vec2[], texto: string, pilar?: readonly number[]) => {
-    simbolos.add("zapata");
+  const zapata = (c: Vec2[], texto: string, pilar?: readonly number[], simbolo: "zapata" | "encepado" = "zapata") => {
+    simbolos.add(simbolo);
     linea("cimentacion", c, true);
     rotulosZ.push({ c, texto, ...(pilar ? { pilar: [pilar[0]!, pilar[1]!] } : {}) });
     bordes.push(c);
@@ -337,9 +370,44 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
     else zapata(g.contorno, `${id} ${textoZapataCombinada(z).split(" · ")[0]!}`);
   }
   const corridas: { m: Muro; anillos: Vec2[][] }[] = [];
-  // Los encepados son de PL4: mientras, se dice que faltan
-  for (const id of Object.keys(cim?.encepados ?? {}).sort()) if ((modelo.pilares ?? []).some((p) => p.id === id && p.desde === planta)) avisos.push(`El encepado de ${id} no se dibuja todavía.`);
-  for (const id of Object.keys(cim?.encepadosCorridos ?? {}).sort()) if ((modelo.muros ?? []).some((w) => w.id === id && w.desde === planta)) avisos.push(`El encepado corrido de ${id} no se dibuja todavía.`);
+  const enc = encepadosDibujo(cim, obra);
+  const micropilotes = (ps: readonly Vec2[], radio: number) => {
+    for (const c of ps) {
+      P.push({ tipo: "circulo", capa: "cimentacion", c, r: radio });
+      // (para que los rótulos lo eviten)
+      col.linea(Array.from({ length: 8 }, (_, i): Vec2 => [c[0] + radio * Math.cos((i * Math.PI) / 4), c[1] + radio * Math.sin((i * Math.PI) / 4)]), true, 3);
+    }
+  };
+  for (const id of Object.keys(enc?.encepados ?? {}).sort()) {
+    const e = enc!.encepados[id]!;
+    const g = geometriaZapata(modelo, id);
+    if (!g || g.planta !== planta) continue;
+    const d = dibujoEncepado(g, e, enc!);
+    if (d.provisional) avisos.push(`El encepado de ${id} no tiene medidas y no se dibuja.`);
+    else {
+      zapata(d.contorno, `Encepado, canto ${d.h.toFixed(2).replace(".", ",")}`, g.punto, "encepado");
+      micropilotes(d.micropilotes, d.radio);
+    }
+  }
+  if (Object.keys(enc?.corridos ?? {}).length) {
+    const dibujos = dibujosCorridos(modelo, enc);
+    for (const id of Object.keys(enc!.corridos!).sort()) {
+      const w = (modelo.muros ?? []).find((x) => x.id === id);
+      if (!w || w.desde !== planta) continue;
+      const d = dibujos.get(id);
+      if (!d || d.provisional) {
+        avisos.push(`El encepado del muro ${id} no tiene medidas y no se dibuja.`);
+        continue;
+      }
+      simbolos.add("encepado");
+      for (const a of d.planta.anillos as Vec2[][]) {
+        linea("cimentacion", a, true);
+        bordes.push(a);
+      }
+      if (d.planta.anillos[0]) rotulosZ.push({ c: d.planta.anillos[0] as Vec2[], texto: `Encepado de ${id}, canto ${d.h.toFixed(2).replace(".", ",")}` });
+      micropilotes(d.micropilotes, d.radio);
+    }
+  }
   const juntas = cortesCorridas(modelo, armado?.zapatasCorridas);
   for (const id of Object.keys(cim?.zapatasCorridas ?? {}).sort()) {
     const z = armado!.zapatasCorridas![id]!;
@@ -358,7 +426,7 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
     if (c.anillos[0]) rotulosZ.push({ c: c.anillos[0] as Vec2[], texto: `Zapata de ${id}, canto ${z.h!.toFixed(2).replace(".", ",")}` });
     if (!z.comun) corridas.push({ m, anillos: c.anillos as Vec2[][] });
   }
-  const vigasC = vigasCimentacionDibujo(modelo, cim).filter((v) => v.planta === planta && v.banda.length && !v.provisional);
+  const vigasC = vigasCimentacionDibujo(modelo, cim, obra?.micropilotes?.perforacion).filter((v) => v.planta === planta && v.banda.length && !v.provisional);
   for (const v of vigasC) linea("cimentacion", v.banda, true);
 
   // ─── Los ejes y sus cotas ───
@@ -538,7 +606,6 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
   }
 
   // ─── Los rótulos: los pilares, los forjados, las vigas y los muros, y la cimentación ───
-  const textos: Primitiva[] = [];
   const puestos: Vec2[][] = [];
   const poner = (sitios: Sitio[], que: string) => {
     const { sitio, sinSitio } = col.poner(sitios);
@@ -547,56 +614,141 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
     puestos.push(...sitio.textos.map((t) => col.caja(t)));
     return sitio;
   };
-  const rotular = encima?.({ pl, k, col, linea, poner, textos, puestos, avisos, vigas: huellasV, muros: huellasM, pilares: anillosP, ejes: rectasEjes });
+  const rotular = encima?.({ pl, k, col, linea, poner, marcar, textos, puestos, avisos, vigas: huellasV, muros: huellasM, pilares: anillosP, ejes: rectasEjes });
   for (const { p, debajo, encima: sube } of pilares) {
-    const s = sube ?? debajo;
-    const an = anillosP.get(p.id)?.[0];
-    if (!an) continue;
-    const c = cajaDe(an);
-    const lineas = [{ texto: p.id, h: LETRA.pilar, negrita: true }, ...(encima ? [] : [{ texto: debajo && sube && debajo.id !== sube.id ? `${textoSeccion(debajo)} → ${textoSeccion(sube)}` : textoSeccion(s), h: LETRA.seccion }])];
-    const sitios: Sitio[] = [];
-    for (const lejos of [0.8, 3, 7, 12, 18])
-      for (const [ix, iy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
-        const e: Vec2 = [ix > 0 ? c[2] : c[0], iy > 0 ? c[3] : c[1]];
-        const q: Vec2 = [e[0] + ix * lejos * k, e[1] + iy * lejos * k];
-        sitios.push({ textos: bloque(q, lineas, k, { h: ix > 0 ? "izquierda" : "derecha", v: iy > 0 ? "abajo" : "arriba" }), coste: (lejos - 0.8) / 4, ...(lejos > 4 ? { guia: [e, q] } : {}) });
-      }
-    poner(sitios, `del pilar ${p.id}`);
+    marcar({ tipo: "pieza", id: p.id }, () => {
+      const s = sube ?? debajo;
+      const an = anillosP.get(p.id)?.[0];
+      if (!an) return;
+      const c = cajaDe(an);
+      const lineas = [{ texto: p.id, h: LETRA.pilar, negrita: true }, ...(encima ? [] : [{ texto: debajo && sube && debajo.id !== sube.id ? `${textoSeccion(debajo)} → ${textoSeccion(sube)}` : textoSeccion(s), h: LETRA.seccion }])];
+      const sitios: Sitio[] = [];
+      for (const lejos of [0.8, 3, 7, 12, 18])
+        for (const [ix, iy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
+          const e: Vec2 = [ix > 0 ? c[2] : c[0], iy > 0 ? c[3] : c[1]];
+          const q: Vec2 = [e[0] + ix * lejos * k, e[1] + iy * lejos * k];
+          sitios.push({ textos: bloque(q, lineas, k, { h: ix > 0 ? "izquierda" : "derecha", v: iy > 0 ? "abajo" : "arriba" }), coste: (lejos - 0.8) / 4, ...(lejos > 4 ? { guia: [e, q] } : {}) });
+        }
+      poner(sitios, `del pilar ${p.id}`);
+    });
   }
   rotular?.();
   for (const l of encima ? [] : [...losas, ...panos]) {
-    const anillos = [l.contorno as Vec2[], ...((l.huecos ?? []) as Vec2[][])];
-    // Su nombre y, siempre, lo que es (el canto, o el canto y el intereje)
-    const { nombre, ...sin } = l;
-    const [id, ...resto] = ("seccion" in sin ? etiquetaPano(sin, f.secciones.find((s) => s.id === sin.seccion)) : etiquetaLosa(sin)).split(" · ");
-    const lineas = [{ texto: nombre ?? id!, h: LETRA.forjado, negrita: true }, ...(resto.length ? [{ texto: resto.join(" · "), h: LETRA.pieza }] : [])];
-    const c = cajaDe(l.contorno);
-    const g = puntoInterior(anillos);
-    const region = { contorno: anillos[0]!, huecos: anillos.slice(1) };
-    const sitios: Sitio[] = [];
-    const N = 17;
-    for (let i = 1; i < N; i++)
-      for (let j = 1; j < N; j++) {
-        const q: Vec2 = [c[0] + ((c[2] - c[0]) * i) / N, c[1] + ((c[3] - c[1]) * j) / N];
-        const ts = bloque(q, lineas, k, { h: "centro" });
-        if (ts.some((x) => col.caja(x).some((v) => !puntoEnRegion(v, region)))) continue;
-        sitios.push({ textos: ts, coste: (0.5 * Math.hypot(q[0] - g[0], q[1] - g[1])) / Math.hypot(c[2] - c[0], c[3] - c[1]) });
+    marcar({ tipo: "pieza", id: l.id }, () => {
+      const anillos = [l.contorno as Vec2[], ...((l.huecos ?? []) as Vec2[][])];
+      // Su nombre y, siempre, lo que es (el canto, o el canto y el intereje)
+      const { nombre, ...sin } = l;
+      const [id, ...resto] = ("seccion" in sin ? etiquetaPano(sin, f.secciones.find((s) => s.id === sin.seccion)) : etiquetaLosa(sin)).split(" · ");
+      const lineas = [{ texto: nombre ?? id!, h: LETRA.forjado, negrita: true }, ...(resto.length ? [{ texto: resto.join(" · "), h: LETRA.pieza }] : [])];
+      const c = cajaDe(l.contorno);
+      const g = puntoInterior(anillos);
+      const region = { contorno: anillos[0]!, huecos: anillos.slice(1) };
+      const sitios: Sitio[] = [];
+      const N = 17;
+      for (let i = 1; i < N; i++)
+        for (let j = 1; j < N; j++) {
+          const q: Vec2 = [c[0] + ((c[2] - c[0]) * i) / N, c[1] + ((c[3] - c[1]) * j) / N];
+          const ts = bloque(q, lineas, k, { h: "centro" });
+          if (ts.some((x) => col.caja(x).some((v) => !puntoEnRegion(v, region)))) continue;
+          sitios.push({ textos: ts, coste: (0.5 * Math.hypot(q[0] - g[0], q[1] - g[1])) / Math.hypot(c[2] - c[0], c[3] - c[1]) });
+        }
+      sitios.sort((a, b) => a.coste! - b.coste!);
+      poner(sitios.length ? sitios : [{ textos: bloque(g, lineas, k, { h: "centro" }) }], `del forjado ${l.id}`);
+      if (!("seccion" in l)) {
+        if (l.reticular) return;
+        // Las dos aspas de una losa maciza, según sus dos direcciones de armado, junto al rótulo
+        for (const R of [9, 6.5]) {
+          const a = ((l.eje1 ?? 0) * Math.PI) / 180;
+          const r = (R + 1) * k;
+          const cruz = (q: Vec2): Vec2[] => ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([x, y]) => [q[0] + r * (x * Math.cos(a) - y * Math.sin(a)), q[1] + r * (x * Math.sin(a) + y * Math.cos(a))]);
+          const donde = sitios.map((x) => x.textos[0]!.p).filter((q) => cruz(q).every((v) => puntoEnRegion(v, region)) && !col.pisa(cruz(q))).map((q) => ({ q, c: col.cruces(cruz(q)) })).sort((x, y) => x.c - y.c)[0];
+          if (!donde) continue;
+          simbolos.add("maciza");
+          for (const x of aspas(donde.q, l.eje1 ?? 0, R * k, 2 * k)) linea("simbolos", x);
+          col.ocupar(cruz(donde.q));
+          return;
+        }
+        return;
       }
-    sitios.sort((a, b) => a.coste! - b.coste!);
-    poner(sitios.length ? sitios : [{ textos: bloque(g, lineas, k, { h: "centro" }) }], `del forjado ${l.id}`);
-    if (!("seccion" in l)) continue;
-    // La dirección de las viguetas: una flecha doble junto al rótulo, donde quepa
-    simbolos.add("viguetas");
-    const a = (l.direccion * Math.PI) / 180;
-    const d: Vec2 = [Math.cos(a), Math.sin(a)];
-    const R = 9 * k;
-    const caja = (q: Vec2): Vec2[] => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [q[0] + x! * (R + 1.5 * k) * d[0] - y! * 2 * k * d[1], q[1] + x! * (R + 1.5 * k) * d[1] + y! * 2 * k * d[0]]);
-    const libre = sitios.map((x) => x.textos[0]!.p).filter((q) => caja(q).every((v) => puntoEnRegion(v, region)) && !col.pisa(caja(q))).map((q) => ({ q, c: col.cruces(caja(q)) })).sort((x, y) => x.c - y.c)[0];
-    if (!libre) continue;
-    const { q } = libre;
-    const punta = (s: number): Vec2[] => [-1, 0, 1].map((t) => [q[0] + s * (R - Math.abs(t) * 2 * k) * d[0] - t * k * d[1], q[1] + s * (R - Math.abs(t) * 2 * k) * d[1] + t * k * d[0]]);
-    for (const x of [[[q[0] - R * d[0], q[1] - R * d[1]], [q[0] + R * d[0], q[1] + R * d[1]]] as Vec2[], punta(1), punta(-1)]) linea("simbolos", x);
-    col.ocupar(caja(q));
+      // La dirección de las viguetas: una flecha doble junto al rótulo, donde quepa
+      simbolos.add("viguetas");
+      const a = (l.direccion * Math.PI) / 180;
+      const d: Vec2 = [Math.cos(a), Math.sin(a)];
+      const R = 9 * k;
+      const caja = (q: Vec2): Vec2[] => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [q[0] + x! * (R + 1.5 * k) * d[0] - y! * 2 * k * d[1], q[1] + x! * (R + 1.5 * k) * d[1] + y! * 2 * k * d[0]]);
+      const libre = sitios.map((x) => x.textos[0]!.p).filter((q) => caja(q).every((v) => puntoEnRegion(v, region)) && !col.pisa(caja(q))).map((q) => ({ q, c: col.cruces(caja(q)) })).sort((x, y) => x.c - y.c)[0];
+      if (!libre) return;
+      const { q } = libre;
+      const punta = (s: number): Vec2[] => [-1, 0, 1].map((t) => [q[0] + s * (R - Math.abs(t) * 2 * k) * d[0] - t * k * d[1], q[1] + s * (R - Math.abs(t) * 2 * k) * d[1] + t * k * d[0]]);
+      for (const x of [[[q[0] - R * d[0], q[1] - R * d[1]], [q[0] + R * d[0], q[1] + R * d[1]]] as Vec2[], punta(1), punta(-1)]) linea("simbolos", x);
+      col.ocupar(caja(q));
+    });
+  }
+  // ─── Los forjados inclinados: hacia dónde bajan, cuánto, y las cotas de arriba y de abajo ───
+  const marcadas: { p: Vec2; z: number }[] = [];
+  for (const l of [...losas, ...panos]) {
+    const plano = inclinacion.plano(l.id);
+    if (!plano) continue;
+    simbolos.add("pendiente");
+    const region = { contorno: l.contorno as Vec2[], huecos: (l.huecos ?? []) as Vec2[][] };
+    const c = cajaDe(l.contorno);
+    // La flecha, por donde baja, con la pendiente encima
+    const baja: Vec2 = [-plano.gx / plano.pendiente, -plano.gy / plano.pendiente];
+    const giro = giroLegible(baja);
+    const arriba: Vec2 = [-Math.sin((giro * Math.PI) / 180), Math.cos((giro * Math.PI) / 180)];
+    const texto = textoPendiente(plano.pendiente);
+    const h = LETRA.pieza;
+    const g = puntoInterior([region.contorno, ...region.huecos]);
+    let mejor: { q: Vec2; R: number; coste: number } | null = null;
+    for (const R of [13, 9]) {
+      const caja = (q: Vec2): Vec2[] => ([[-1, -1.5], [1, -1.5], [1, h + 1.8], [-1, h + 1.8]] as const).map(([x, y]) => [q[0] + (x * (R + 1) * baja[0] + y * arriba[0]) * k, q[1] + (x * (R + 1) * baja[1] + y * arriba[1]) * k]);
+      const N = 23;
+      for (let i = 1; i < N; i++)
+        for (let j = 1; j < N; j++) {
+          const q: Vec2 = [c[0] + ((c[2] - c[0]) * i) / N, c[1] + ((c[3] - c[1]) * j) / N];
+          const z = caja(q);
+          if (!z.every((v) => puntoEnRegion(v, region)) || col.pisa(z)) continue;
+          const coste = col.cruces(z) + (0.8 * Math.hypot(q[0] - g[0], q[1] - g[1])) / Math.hypot(c[2] - c[0], c[3] - c[1]);
+          if (!mejor || coste < mejor.coste - 1e-9) mejor = { q, R, coste };
+        }
+      if (mejor) {
+        const { q } = mejor;
+        const en = (x: number, y: number): Vec2 => [q[0] + (x * baja[0] + y * arriba[0]) * k, q[1] + (x * baja[1] + y * arriba[1]) * k];
+        textos.push(
+          { tipo: "linea", capa: "pendiente", puntos: [en(-R, 0), en(R, 0)] },
+          { tipo: "linea", capa: "pendiente", puntos: [en(R - 3, 1.1), en(R, 0), en(R - 3, -1.1)] },
+          { tipo: "texto", capa: "texto", p: en(0, h / 2 + 0.8), texto, h, giro, anclaH: "centro", anclaV: "medio" },
+        );
+        const z = caja(q);
+        col.ocupar(z);
+        puestos.push(z);
+        break;
+      }
+    }
+    if (!mejor) avisos.push(`La pendiente de ${l.id} (${texto}) no cabe en el dibujo.`);
+    // Las cotas de arriba y de abajo: en medio del lado que va a nivel o, si no hay, en su vértice
+    const ps = l.contorno as readonly Vec2[];
+    const zs = ps.map((q) => inclinacion.cotaLosa(l.id, q[0], q[1])!);
+    for (const z of [Math.max(...zs), Math.min(...zs)]) {
+      const en = (i: number) => Math.abs(zs[i]! - z) < 5e-3;
+      const lados = ps.flatMap((a, i) => (en(i) && en((i + 1) % ps.length) ? [[a, ps[(i + 1) % ps.length]!] as const] : []));
+      const puntos: Vec2[] = lados.length ? lados.flatMap(([a, b]) => [0.5, 0.35, 0.65, 0.2, 0.8].map((u): Vec2 => [a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1])])) : ps.filter((_, i) => en(i));
+      // La de una cumbrera vale para sus dos faldones
+      if (marcadas.some((m) => Math.abs(m.z - z) < 5e-3 && puntos.some((q) => Math.hypot(q[0] - m.p[0], q[1] - m.p[1]) < 1e-3))) continue;
+      const sitios = puntos.flatMap((p, i) =>
+        [4.5, 7, 10, 14].flatMap((mm, j) =>
+          [0, 45, 90, 135, 180, 225, 270, 315].flatMap((w): (Sitio & { punto: Vec2 })[] => {
+            const q: Vec2 = [p[0] + mm * k * Math.cos((w * Math.PI) / 180), p[1] + mm * k * Math.sin((w * Math.PI) / 180)];
+            const t = { tipo: "texto" as const, capa: "texto" as const, p: q, texto: conSigno(z), h: LETRA.cota, negrita: true, anclaH: "centro" as const, anclaV: "medio" as const };
+            return col.caja(t).every((v) => puntoEnRegion(v, region)) ? [{ textos: [t], guia: [p, [p[0] + 0.62 * (q[0] - p[0]), p[1] + 0.62 * (q[1] - p[1])]], coste: 0.2 * (i % 5) + 0.5 * j + (w % 90 ? 0.1 : 0), punto: p }] : [];
+          }),
+        ),
+      );
+      if (!sitios.length) continue;
+      const { punto } = poner(sitios, `de la cota ${conSigno(z)} de ${l.id}`) as Sitio & { punto: Vec2 };
+      marcadas.push({ p: punto, z });
+      textos.push({ tipo: "circulo", capa: "simbolos", c: punto, r: 0.7 * k });
+    }
   }
   /** Un rótulo a lo largo de una pieza de ancho b: dentro, si cabe, o a un lado. */
   const aLoLargo = (puntos: readonly Vec2[], b: number, texto: string, que: string, numero?: number) => {
@@ -644,10 +796,10 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
   const porticoDe = new Map(porticos.flatMap((x) => x.vigas.map((v) => [v, x.numero] as const)));
   for (const v of encima ? [] : vigas) {
     const s = f.secciones.find((x) => x.id === v.seccion);
-    aLoLargo(v.puntos as Vec2[], anchoViga(s), `${v.id} ${textoSeccion(s)}${v.posicion === "peraltada" ? " peraltada" : ""}`, `de la viga ${v.id}`, porticoDe.get(v.id));
+    marcar({ tipo: "pieza", id: v.id }, () => aLoLargo(v.puntos as Vec2[], anchoViga(s), `${v.id} ${textoSeccion(s)}${v.posicion === "peraltada" ? " peraltada" : ""}`, `de la viga ${v.id}`, porticoDe.get(v.id)));
   }
-  for (const { m } of encima ? [] : muros) aLoLargo(m.puntos as Vec2[], m.espesor, `${m.id} e=${cm(m.espesor)}`, `del muro ${m.id}`);
-  for (const b of encima ? [] : (f.barras ?? [])) if ((b.inicio.planta === planta || b.fin.planta === planta) && (b.inicio.x !== b.fin.x || b.inicio.y !== b.fin.y)) aLoLargo([[b.inicio.x, b.inicio.y], [b.fin.x, b.fin.y]], 0, `${b.id} ${textoSeccion(f.secciones.find((s) => s.id === b.seccion))}`, `de la barra ${b.id}`);
+  for (const { m } of encima ? [] : muros) marcar({ tipo: "pieza", id: m.id }, () => aLoLargo(m.puntos as Vec2[], m.espesor, `${m.id} e=${cm(m.espesor)}`, `del muro ${m.id}`));
+  for (const b of encima ? [] : (f.barras ?? [])) if ((b.inicio.planta === planta || b.fin.planta === planta) && (b.inicio.x !== b.fin.x || b.inicio.y !== b.fin.y)) marcar({ tipo: "pieza", id: b.id }, () => aLoLargo([[b.inicio.x, b.inicio.y], [b.fin.x, b.fin.y]], 0, `${b.id} ${textoSeccion(f.secciones.find((s) => s.id === b.seccion))}`, `de la barra ${b.id}`));
   for (const { c, texto } of rotulosZ) {
     const [x0, y0, x1, y1] = cajaDe(c);
     const sitios: Sitio[] = [];
@@ -706,6 +858,18 @@ const vigaCanto = (armado: ArmadoProyecto | undefined, id: string | undefined): 
   const h = id === undefined ? undefined : armado?.vigasCimentacion?.[id]?.h;
   return h === undefined ? "?" : cm(h);
 };
+
+/** Cómo se rayan un muro o un pilar que acaban en la planta: al revés que los que siguen y más abierto. */
+export const RAYADO_ACABA = { angulo: 135, paso: 3 } as const;
+
+/** Las dos aspas de una losa maciza: dos flechas dobles en cruz, de medio largo R y con la punta de `punta`. */
+export function aspas(q: Vec2, grados: number, R: number, punta: number): Vec2[][] {
+  return [grados, grados + 90].flatMap((g): Vec2[][] => {
+    const d: Vec2 = [Math.cos((g * Math.PI) / 180), Math.sin((g * Math.PI) / 180)];
+    const en = (u: number, v: number): Vec2 => [q[0] + u * d[0] - v * d[1], q[1] + u * d[1] + v * d[0]];
+    return [[en(-R, 0), en(R, 0)], ...[1, -1].map((s) => [en(s * (R - punta), punta / 2), en(s * R, 0), en(s * (R - punta), -punta / 2)])];
+  });
+}
 
 /** ¿Son el mismo segmento, en cualquier sentido (a 1 mm)? */
 function mismoLado(a: Vec2, b: Vec2, c: Vec2, d: Vec2): boolean {

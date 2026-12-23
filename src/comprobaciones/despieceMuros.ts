@@ -94,6 +94,8 @@ export interface GeometriaDespieceMuro {
   largo: number;
   /** De su base a su cabeza, m. */
   alto: number;
+  /** La cota de su base, m: los refuerzos van en cotas. Por defecto, 0. */
+  zBase?: number;
   /** Las plantas que atraviesa, con su cota sobre la base (la primera, 0; la última, `alto`). */
   plantas: { id: string; z: number }[];
   /** Sus huecos, en el orden del modelo (el dintel del i-ésimo es `<muro>:H<i+1>`). */
@@ -117,14 +119,14 @@ export interface DatosDespieceMuro {
   anclajes: Readonly<Record<number, readonly [number, number]>>;
 }
 
-const alModulo = (x: number) => Math.ceil(x / MODULO_BARRA - 1e-9) * MODULO_BARRA;
+export const alModulo = (x: number) => Math.ceil(x / MODULO_BARRA - 1e-9) * MODULO_BARRA;
 const cm = (x: number) => Math.round(x * 100) / 100;
-const patillaMinima = (diametro: number) => alModulo((PATILLA_MINIMA * diametro) / 1000);
+export const patillaMinima = (diametro: number) => alModulo((PATILLA_MINIMA * diametro) / 1000);
 const R = Math.PI / 2;
 const f2 = (x: number) => x.toFixed(2).replace(".", ",");
 
 /** Las barras repartidas a su separación entre a y b (con las dos puntas): sus posiciones. */
-function repartir(a: number, b: number, separacion: number): number[] {
+export function repartir(a: number, b: number, separacion: number): number[] {
   if (!(b - a > 1e-9)) return b - a > -1e-9 ? [(a + b) / 2] : [];
   const n = Math.ceil((b - a) / separacion - 1e-9) + 1;
   return Array.from({ length: n }, (_, i) => a + ((b - a) * i) / (n - 1));
@@ -151,7 +153,7 @@ export function posicionesHorquillas(g: Pick<GeometriaDespieceMuro, "largo" | "a
 }
 
 /** Una forma recta con una patilla en cada punta que la lleva (la misma vuelta, hacia el mismo lado). */
-function conPatillas(recto: number, p0: number, p1: number): FormaBarra {
+export function conPatillas(recto: number, p0: number, p1: number): FormaBarra {
   const tramos: number[] = [];
   const giros: number[] = [];
   if (p0 > 0) tramos.push(p0), giros.push(-R);
@@ -177,7 +179,7 @@ function canonica(f: FormaBarra): FormaBarra {
 }
 
 /** Junta las posiciones iguales (mismo papel, qué, diámetro y forma) sumando cuántas, y les pone la marca. */
-class Posiciones {
+export class Posiciones {
   private lista: Omit<PosicionDespiece, "marca">[] = [];
   private indice = new Map<string, number>();
   poner(p: Omit<PosicionDespiece, "marca" | "largo">): void {
@@ -228,7 +230,7 @@ const largoALoLargo = (a: number, b: number, e: number, g: GeometriaDespieceMuro
  * `solape` (en un muro cerrado, `cerrada`: una vuelta entera, con un solape más para cerrarla). Las
  * piezas, iguales a lo largo del eje.
  */
-function piezas(a: number, b: number, p0: number, p1: number, solape: number, largo: (x: number, y: number) => number, cerrada = false): { a: number; b: number; p0: number; p1: number }[] {
+export function piezas(a: number, b: number, p0: number, p1: number, solape: number, largo: (x: number, y: number) => number, cerrada = false): { a: number; b: number; p0: number; p1: number }[] {
   for (let k = 1; k < 200; k++) {
     if (cerrada && k === 1) continue;
     const paso = cerrada ? (b - a + k * solape) / k : (b - a + (k - 1) * solape) / k;
@@ -334,7 +336,9 @@ export function despieceMuro(g: GeometriaDespieceMuro, a: Partial<ArmadoMuro> | 
   }
 
   // ── Refuerzos ──
-  (a.refuerzos ?? []).forEach((r, i) => {
+  (a.refuerzos ?? []).forEach((dado, i) => {
+    // Sus z son cotas; aquí todo va desde la base del muro
+    const r = { ...dado, z: [dado.z[0] - (g.zBase ?? 0), dado.z[1] - (g.zBase ?? 0)] as [number, number] };
     if (!valida(r.barras)) return;
     const o = r.barras.diametro;
     const pm = patillaMinima(o);

@@ -120,9 +120,9 @@ El orden va por lo que antes sirve en una obra. Cada tramo acaba en láminas que
 | **PL5** | Los cuadros generales (materiales, anclajes, acciones), el cajetín propio, las láminas de detalles y el ajuste a mano con memoria | medio |
 | **PL6** | **Mediciones:** el despiece de toda la obra por diámetro, hormigón y encofrado, en tabla, Excel y BC3 | medio |
 | **PL7** | **La memoria de cálculo:** normas, materiales, acciones, combinaciones, método, desplazamientos, sismo, comprobaciones por pieza y el listado completo como anexo. En Word y en PDF | grande; con su propio plan |
-| **PL8** | Acero y madera: plantas de cubierta, alzados y tabla de perfiles, sin uniones | medio |
+| **PL8** | Acero y madera: plantas de cubierta, alzados por el eje que se elija (§11) y tabla de perfiles, sin uniones | medio |
 
-**Encepados:** hay otra sesión con su plan. Sus planos entran en PL4 si ya existen.
+**Encepados:** sus planos van en PL4 (§13).
 
 ## 5. Cuándo se da por bueno
 
@@ -200,8 +200,6 @@ Tiempos en Bun, como información: el juego del cine, 1,2 s; su DXF, 0,3 s (8,4 
 
 - Una planta en tres o más zonas en una dirección: la de en medio no lleva las burbujas de los ejes que la cruzan.
 - Los vértices intermedios del contorno de una losa no se acotan, y un pilar girado sólo va en el cuadro de coordenadas.
-- Las losas inclinadas y las rampas se dibujan en planta sin su pendiente ni sus cotas.
-- Los encepados de micropilotes (PL4): la lámina avisa de cuáles faltan.
 - El cajetín propio, mover los rótulos a mano y aceptar un borrador pieza a pieza (PL5).
 
 ## 9. PL2, hecho (2026-12-23)
@@ -242,10 +240,18 @@ Los pórticos de vigas de hormigón armados, a 1:50, detrás de los replanteos. 
 
 ### 9.4 Lo que no hace
 
-- Las vigas de acero y de madera, las viguetas y las barras no llevan alzado, y las vigas de cimentación van con PL4.
+- Las vigas de acero y de madera, las viguetas y las barras no llevan alzado, y las vigas de cimentación van en la lámina de la cimentación (§13).
 - Las inferiores de más de 12 m no se solapan (es del despiece): se avisa.
 - El desnivel, la inclinación y la posición peraltada de una viga no se ven en su alzado.
 - Mover un pórtico de sitio o de hoja (PL5).
+
+### 9.5 Las vigas inclinadas (2026-12-24, de una pregunta del usuario)
+
+Bajo un faldón o con una rampa, un pórtico va en el largo real de la viga, y un pilar de 30 salía acotado con 31,8.
+
+- **Un pilar se acota con lo que mide en planta;** las luces y las barras, a lo largo de la viga. Lo dice una nota bajo el título, con la pendiente.
+- **Donde cambia de pendiente** se señala, y una nota avisa de que las barras que pasan se doblan con ella.
+- **Corregido** (`porticosDe`, también en Comprobación): dos vigas seguidas se sumaban con su largo en planta, y las barras de un faldón dibujado por vanos caían descolocadas. `Portico.pendientes` y `ApoyoPortico.ancho` son nuevos.
 
 ## 10. PL3, hecho (2026-12-23)
 
@@ -257,10 +263,12 @@ Las láminas del armado de los forjados, entre los replanteos y los pórticos. E
 - **`src/planos/forjados.ts`:** el dibujo.
   - El fondo es el replanteo de la planta sin las cotas de sus piezas, con los casetones, los ejes y los nombres de los pilares (`replanteo(…, encima)`).
   - **Por nervio, una barra en cada nervio que se arma;** a una separación, una barra y el ancho en que se reparten. El rótulo: «3 nervios: 1Ø12 L=330», «6Ø12c/20 L=240».
-  - Junto a cada barra, en cm, lo que pasa a cada lado de los ejes que cruza o lo que le falta hasta ellos.
+  - **Cada barra lleva su línea de cota** (de una prueba de uso: con las cifras sueltas no se sabía de qué barra eran), con sus referencias en las puntas: lo que pasa a cada lado de los ejes que cruza o lo que le falta hasta ellos, en cm. En el DXF es una cota de verdad.
+  - La barra que se dibuja de un refuerzo va fuera del pilar, y la línea de reparto, por una punta: lejos del pilar y de las cotas.
   - La patilla se dibuja abatida; su medida va en un cuadro por diámetro y, si es otra, en su rótulo.
   - Los cercos de los nervios, uno a uno, con su rótulo. En una zona maciza, sus ramas. Los perímetros de punzonamiento, a su distancia de la cara del pilar o de su placa, sólo donde hay losa.
-- **`src/planos/laminasForjados.ts`:** qué láminas salen. Cada cara, en una si son 12 refuerzos o menos y sus rótulos caben sin pisarse; si no, una por dirección (PL-b). Los cercos y el punzonamiento, en la suya. En cada una, la armadura base, los símbolos, las patillas, el acero de los refuerzos por diámetro y las notas.
+- **`src/planos/laminasForjados.ts`:** qué láminas salen. Cada cara, en una si son 12 refuerzos o menos, los de X no se cruzan con los de Y y sus rótulos caben sin pisarse; si no, una por dirección (PL-b). Sobre un pilar siempre se cruzan, así que las superiores casi siempre van en dos. Los cercos y el punzonamiento, en la suya. En cada una, la armadura base, los símbolos, las patillas, el acero de los refuerzos por diámetro y las notas.
+- **Los forjados inclinados se ven inclinados** (a petición del usuario), en el replanteo y en las láminas de armado: una flecha hacia donde bajan, con la pendiente, y la cota de su cara superior en los lados de arriba y de abajo. En los cuadros, la pendiente y las dos cotas. Vale también para las rampas, los graderíos y los paños de viguetas; las cubiertas de barras (faldones), con PL8.
 - **El replanteo** dice en qué lámina está el armado de su planta, o que sólo lleva la armadura base.
 - **«BORRADOR»** sólo si no vale lo que esa lámina dibuja (`claveLosa`, `clavePunzonamiento`).
 - La app (apartado «Forjados»), `fem planos`, el MCP y la skill. El punzonamiento sale sólo con el modelo calculado.
@@ -276,7 +284,7 @@ Las láminas del armado de los forjados, entre los replanteos y los pórticos. E
 | 7. El mismo fichero cada vez | Los mismos bytes. Montar el juego entero: 2,4 s en el edificio y 4,2 en el cine (antes, 0,7 y 1,3). **Los bancos de Chrome no se han pasado** |
 | 8. La puerta de uso | **Pendiente del usuario** |
 
-### 10.3 Decisiones, de Claude, por confirmar por el usuario
+### 10.3 Decisiones, de Claude, confirmadas por el usuario el 2026-12-23
 
 - **PL3-a: en un borde, la barra llega hasta el recubrimiento y dobla.** La patilla es lo que le falta a lo recto desde la cara del apoyo hasta 0,7·lb, y 10 Ø como mínimo (la regla de las vigas, CO6-h). Una punta a menos de 15 cm de la cara de la viga de borde entra en ella.
 - **PL3-b: si la losa sigue al otro lado,** recta hasta anclarse (lb) desde la cara del apoyo.
@@ -295,3 +303,85 @@ Las láminas del armado de los forjados, entre los replanteos y los pórticos. E
 - La armadura base no se despieza ni entra en el acero de la lámina (PL-h, PL6).
 - Una barra que pasa de un faldón a otro no lleva su doblez: lo dice una nota.
 - Si la planta va en dos zonas, cada armadura va en las dos, aunque en una no haya barras.
+
+## 11. Ideas del usuario, por decidir (2026-12-23)
+
+Las dos las ha planteado el usuario, con la de editar desde el plano (§12, hecha). No están empezadas; se deciden con él antes.
+
+- **Notas encima del plano.** Textos, recuadros, flechas y zonas sombreadas, puestos con el ratón o por la IA (`fem` y el MCP).
+  - Se guardan en `planos`, aparte del dibujo, así que siguen ahí al rehacer la lámina. Salen en el PDF y en el DXF, en su propia capa.
+  - Por decidir: si van pegadas a un punto de la obra o a una pieza, para seguirla si se mueve (con §12, cada línea ya dice de qué pieza sale), y qué se hace con una nota cuya pieza se borra.
+  - El sitio natural es PL5, con el ajuste a mano.
+- **Alzados por el eje que se elija.** Para el acero, la madera y las naves (PL8), donde los pórticos no se dibujan como los de hormigón: perfiles, sin despiece de barras.
+  - Se elige un eje de replanteo o se marca una línea en planta, también en diagonal, y sale el alzado de lo que hay en ese plano, con sus perfiles y sus cotas.
+  - Los alzados elegidos se guardan en `planos`, y cada uno es una lámina. Se parte del alzado que ya dibuja la app.
+
+## 12. Editar desde el plano, hecho (2026-12-23)
+
+En Documentos, un clic en lo dibujado lo cambia en la obra, y la lámina se vuelve a hacer. **Nunca se cambia el dibujo suelto:** el plano y la comprobación salen siempre del mismo armado.
+
+### 12.1 Qué hay
+
+- **De qué sale cada línea** (`OrigenPlano`, en `dibujo.ts`): las primitivas llevan `de`. No va en el DXF ni en el PDF, que salen byte a byte como antes. `zonas.ts` las junta en el papel y dice cuál hay bajo el cursor: el armado, antes que la pieza que tiene debajo.
+- **Lo que se edita** (`app/src/editor/EditorPlano.tsx`), con el aprovechamiento a la vista:
+  - las barras y los cercos de un pórtico, con el mismo editor que en Comprobación (`EditorBarra`);
+  - los refuerzos y los cercos de una losa, y los cercos de punzonamiento: sus barras, o quitarlos.
+- **Se guarda solo,** en un paso de deshacer por cambio, y queda fijado: «Proponer» lo respeta.
+- **Los pórticos iguales** se dibujan una vez, así que el cambio va a todos. «Sólo en este pórtico» lo deja en el dibujado, y entonces se separan.
+- **Lo que no se cambia en el plano tiene su camino:** la zona de un refuerzo, en Comprobación; un pilar, una viga, un muro o un forjado, en Modelo, porque pide recalcular.
+
+### 12.2 Los criterios
+
+- **Lo que se pincha es lo que se ve** (`zonas.test.ts`): cada barra y cada rótulo de las láminas de forjados y pórticos lleva a su armadura, con su diámetro.
+- **De punta a punta** (`documentos.test.tsx`): cambiar un refuerzo, quitarlo y cambiar una barra de un pórtico.
+- **Coste:** buscar bajo el cursor, 0,02 ms. Rehacer el juego entero, 0,1 a 0,3 s en los ejemplos y de 1,7 a 2,8 s en las obras grandes (medido en Node), dos veces si cambia lo que es un borrador.
+
+### 12.3 Lo que no hace
+
+- Estirar o mover la zona de un refuerzo en la lámina, añadir uno nuevo, ni pinchar los cuadros o las secciones de los pórticos.
+- Las zapatas y los encepados se eligen en sus detalles (§13), no en el replanteo.
+
+## 13. PL4, hecho (2026-12-24)
+
+El cuadro de pilares y la cimentación. El cálculo, las comprobaciones y lo propuesto no cambian.
+
+### 13.1 Qué hay
+
+- **Cuadro de pilares** (`pilares.ts`, `laminasPilares.ts`): los pilares en columnas, los iguales juntos, y las plantas en filas. En cada tramo, su sección a 1:10 o 1:20, sus barras con su largo, el solape y los cercos por zonas; abajo, las esperas. Los de acero, con su perfil.
+- **Cimentación: detalles** (`zapatas.ts`, `encepados.ts`, `laminasCimentacion.ts`), a 1:50: la planta y la sección de cada zapata aislada, combinada, corrida o común y de cada encepado; las iguales, una vez. Las vigas centradoras y de atado, como los pórticos (`vigasCimentacion.ts`).
+- **Muros** (`muros.ts`, `laminasMuros.ts`): el alzado de cada tramo con sus huecos, sus parrillas, sus refuerzos, sus dinteles y sus cercos de borde; la sección, las formas de sus barras y un esquema en planta que dice cuál es cada tramo y cuáles son sus caras.
+- **El acero de cada lámina,** por diámetros.
+- **Se edita con un clic** (§12): un tramo de pilar, una zapata, un muro o un encepado. El cambio va a todos los iguales, o sólo a uno.
+- **El despiece sale de `src/comprobaciones/despiecePilares.ts` y `despieceZapatas.ts`,** puros y nuevos, y del de los muros, que ya estaba (MU5-g).
+- Los pilares y la cimentación salen sólo con el modelo calculado.
+
+### 13.2 El grafismo del replanteo (a petición del usuario)
+
+- **Un muro o un pilar que acaba en la planta** va con línea continua y un rayado al revés y más abierto que el de los que siguen. Antes iba a trazos y parecía una proyección. A trazos queda sólo la sección de debajo de un pilar que cambia.
+- **Una losa maciza** lleva sus dos aspas, según sus dos direcciones de armado.
+
+### 13.3 Las reglas de despiece de los pilares, por confirmar por el usuario
+
+- **PL4-a:** las barras de un tramo suben hasta su solape con las del tramo de encima.
+- **PL4-b:** las que no siguen acaban en el forjado con patilla, de 10 Ø como mínimo.
+- **PL4-c:** si arriba hay más barras, las que faltan arrancan ancladas en el tramo de debajo.
+- **PL4-d:** en un cambio de sección, las barras se doblan si se desvían como mucho 1/6 del canto del forjado; si no, patilla abajo y esperas arriba.
+- **PL4-e:** los cercos de dentro del nudo y los de montaje de las esperas no se cuentan.
+
+### 13.4 Los criterios
+
+- **El despiece, a mano** (`despiecePilares.test.ts`).
+- **Las láminas** (`sueltas.test.ts`): en cinco ejemplos, ningún texto pisado, cotas que dicen lo que miden, todo lo armado dibujado y el acero de los cuadros igual al del despiece.
+- **El DXF,** sin errores en ezdxf.
+- **Obras grandes** (en local, sin subir): 64 y 62 láminas en unos 3 s, sin textos pisados.
+- **Los bancos de Chrome no se han pasado.**
+
+### 13.5 Hallazgos
+
+- **PL4-1, corregido:** el despiece de los refuerzos de un muro salía mal si su base no estaba en la cota 0 (`zBase`), también en Comprobación.
+- **PL4-2, sin hacer, para el usuario:** el armado de los pilares sólo tiene el cerco de fuera. El CE pide sujetar toda barra comprimida a más de 150 mm de una ya sujeta (Anejo 19 §9.5.3(6)), y eso ni se comprueba, ni se propone, ni se dibuja.
+
+### 13.6 Lo que no hace
+
+- El acero de los encepados: se dibujan, sin despiece ni kilos, y la lámina lo dice.
+- La placa de anclaje de los pilares de acero.

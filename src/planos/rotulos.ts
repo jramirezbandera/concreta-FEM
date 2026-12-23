@@ -119,6 +119,13 @@ export class Colocador {
     return this.celdas(q).some((c) => (this.deCajas.get(c) ?? []).some((i) => sePisan(q, this.cajas[i]!)));
   }
 
+  /** Los textos ya puestos por los que pasaría una línea. */
+  tacha(a: Vec2, b: Vec2): number {
+    const vistos = new Set<number>();
+    for (const c of this.celdas([a, b])) for (const i of this.deCajas.get(c) ?? []) if (!vistos.has(i) && cruzaSegmento(this.cajas[i]!, a, b)) vistos.add(i);
+    return vistos.size;
+  }
+
   /** Lo que pesan las líneas que cruza. */
   cruces(q: readonly Vec2[]): number {
     const vistos = new Set<number>();

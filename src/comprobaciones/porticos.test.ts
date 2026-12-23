@@ -115,6 +115,32 @@ describe("CO6: los pórticos de las vigas", () => {
     }
   });
 
+  it("bajo una cubierta inclinada va en su largo real, también dibujado en dos vigas y una al revés, y sus pilares miden lo que miden", () => {
+    const { modelo: f } = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "ejemplos", "app", "viviendas.json"), "utf8")) as { modelo: ModeloFisico };
+    const v = f.vigas!.find((x) => x.id === "VC-Y1")!;
+    const dos: Viga[] = [
+      { ...v, id: "VC-Y1a", puntos: [[0, 5], [0, 0]] },
+      { ...v, id: "VC-Y1b", puntos: [[0, 5], [0, 10]] },
+    ];
+    const largo = 5 * Math.hypot(1, 0.35);
+    for (const [m, id] of [[f, "VC-Y1"], [{ ...f, vigas: f.vigas!.flatMap((x) => (x.id === "VC-Y1" ? dos : [x])) }, "VC-Y1b"]] as const) {
+      const p = porticoDe(consultas(m), id)!;
+      expect(p.nombre).toBe("P11 – P6 – P1");
+      p.apoyos.forEach((a, i) => {
+        cerca(a.eje, i * largo);
+        cerca(a.caras[1] - a.caras[0], 0.3 * Math.hypot(1, 0.35));
+        cerca(a.ancho!, 0.3);
+      });
+      expect(p.pendientes!.map((t) => Math.round(1000 * t.pendiente))).toEqual([350, -350]);
+      cerca(p.pendientes![1]!.x[0], largo);
+      cerca(p.vigas[p.vigas.length - 1]!.x[1], 2 * largo);
+    }
+    // Las que van a nivel, sin pendiente ni ancho aparte
+    const recta = porticoDe(consultas(f), "VC-X1")!;
+    expect(recta.pendientes).toBeUndefined();
+    expect(recta.apoyos.every((a) => a.ancho === undefined)).toBe(true);
+  });
+
   it("los anclajes del despiece: el básico a fyd de cada diámetro, con la cara superior de un canto de más de 25 cm en adherencia deficiente", () => {
     const q = consultas(porticoVigas({ sinViento: true }));
     const p = porticoDe(q, "F1-X0")!;

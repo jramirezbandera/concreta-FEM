@@ -208,6 +208,19 @@ describe("PL2 · lo que dice el alzado", () => {
 /** Las esquinas de una ventana, mm. */
 const rectDe = (l: Lamina) => l.ventanas.map((v) => v.rect);
 
+describe("PL2 · una viga inclinada", () => {
+  it("lo dice, acota los pilares en planta y no se confunde con una horizontal", () => {
+    const { p, q } = con("viviendas");
+    const g = numerarPorticos(q, p.modelo, p.armado, p.obra?.armado).find((x) => x.portico.vigas.some((v) => v.id === "VC-Y1"))!;
+    const { dibujo: d } = dibujoPortico({ primero: g, iguales: [] }, partirPortico(g.portico, 400)![0]!, () => "A", nombre);
+    const textos = d.primitivas.flatMap((x) => (x.tipo === "texto" || x.tipo === "cota" ? [x.texto] : []));
+    expect(textos.filter((t) => t === "30").length).toBe(3);
+    expect(textos.some((t) => t.startsWith("31,8"))).toBe(false);
+    expect(textos.join(" ")).toContain("Viga inclinada: 35 %.");
+    expect(textos).toContain("cambia de pendiente");
+  });
+});
+
 describe("PL2 · las láminas", () => {
   for (const n of ["viviendas", "muestrario", "nucleo", "vivienda"])
     it(`${n}: cada pórtico, una vez en su lámina y con su número en el replanteo`, () => {

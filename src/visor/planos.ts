@@ -6,12 +6,13 @@
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { ObraProyecto } from "../agente/obra.ts";
 import type { PlanosProyecto } from "../planos/datos.ts";
-import type { Lamina } from "../planos/dibujo.ts";
+import type { Lamina, PorticoLamina } from "../planos/dibujo.ts";
 import { dxfLaminas } from "../planos/dxf.ts";
 import type { MotivosBorrador } from "../planos/estado.ts";
 import { juegoPlanos, type Juego } from "../planos/juego.ts";
 import { pdfLaminas } from "../planos/pdf.ts";
 import { svgLamina } from "../planos/svg.ts";
+import { zonasLamina, type ZonaPlano } from "../planos/zonas.ts";
 import type { Resultado } from "./datos.ts";
 import type { Sesion } from "./sesion.ts";
 
@@ -46,7 +47,7 @@ export interface DatosPlanos {
   automatico: boolean;
   avisos: string[];
   /** La que se mira, dibujada: la pedida o, si ya no está, la primera. Va con la lista para no esperar detrás del cálculo. */
-  vista: { id: string; svg: string } | null;
+  vista: { id: string; svg: string; /** Lo que se puede pinchar en ella. */ zonas: ZonaPlano[]; /** Sus pórticos. */ porticos: PorticoLamina[] } | null;
 }
 
 export interface FicheroPlanos {
@@ -71,7 +72,7 @@ function juegoDe(s: Sesion, p: PedidoPlanos): Juego {
 export function datosPlanos(s: Sesion, p: PedidoPlanos & { ver?: string }): DatosPlanos {
   const j = juegoDe(s, p);
   const l = j.laminas.find((x) => x.id === p.ver) ?? j.laminas[0];
-  return { laminas: j.laminas.map(({ ventanas: _v, papel: _p, ...l }) => l), formato: j.formato, escala: j.escala, automatico: j.automatico, avisos: j.avisos, vista: l ? { id: l.id, svg: svgLamina(l) } : null };
+  return { laminas: j.laminas.map(({ ventanas: _v, papel: _p, porticos: _q, ...l }) => l), formato: j.formato, escala: j.escala, automatico: j.automatico, avisos: j.avisos, vista: l ? { id: l.id, svg: svgLamina(l), zonas: zonasLamina(l), porticos: l.porticos ?? [] } : null };
 }
 
 const no = (mensaje: string): Resultado<never> => ({ valido: false, diagnosticos: [{ codigo: "visor/planos", severidad: "error", mensaje }] });

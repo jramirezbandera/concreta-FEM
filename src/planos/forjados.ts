@@ -18,9 +18,10 @@ import { nerviosLosa, reticulaLosa } from "../compilador/abacos.ts";
 import type { Losa, ModeloFisico } from "../compilador/fisico.ts";
 import { inclinacionFisico } from "../compilador/inclinacion.ts";
 import { areaConSigno, puntoEnPoligono, puntoEnRegion, trozosSegmento, type Region } from "../compilador/poligonos.ts";
-import { giroLegible, type Dibujo, type TextoPlano, type Vec2 } from "./dibujo.ts";
+import { idElemento } from "../editor/armadoBarras.ts";
+import { giroLegible, partesCota, type CotaPlano, type Dibujo, type Vec2 } from "./dibujo.ts";
 import { replanteo, type FondoPlanta } from "./replanteo.ts";
-import type { Sitio } from "./rotulos.ts";
+import { sePisan, type Sitio } from "./rotulos.ts";
 
 /** Las alturas de los rótulos de una barra y de sus cifras, mm. */
 const H = 1.8;
@@ -109,44 +110,72 @@ function sitiosBarra(c: FondoPlanta, x: Ejes, t: number, [s0, s1]: readonly [num
       };
     };
     r.push(uno(aire + H / 2 + 0.6, 0), uno(-aire - H / 2 - 0.6, 0.4));
-    for (const lejos of [4.5, 7, 10]) r.push(uno(lejos, 1.5 + lejos / 5, true), uno(-lejos, 1.7 + lejos / 5, true));
+    for (const lejos of [4.5, 7, 10]) r.push(uno(lejos, 3 + lejos / 5, true), uno(-lejos, 3.2 + lejos / 5, true));
   }
   return r;
 }
 
-/** Una cifra pequeña, si cabe en alguno de sus sitios; si no, no se pone (es una ayuda: el largo ya está en su rótulo). */
-function cifra(c: FondoPlanta, x: Ejes, s: number, t: number, texto: string): void {
-  const giro = giroLegible(x.d);
-  const arriba: Vec2 = [-Math.sin(giro * RAD), Math.cos(giro * RAD)];
-  const p = enPlanta(x, s, t);
-  for (const mm of [-H / 2 - 0.6, H / 2 + 0.6]) {
-    const txt: TextoPlano = { tipo: "texto", capa: "cotas", p: [p[0] + arriba[0] * mm * c.k, p[1] + arriba[1] * mm * c.k], texto, h: H, giro, anclaH: "centro", anclaV: "medio" };
-    if (c.col.pisa(c.col.caja(txt))) continue;
-    c.poner([{ textos: [txt] }], "");
-    return;
-  }
+/** Lo que va en paralelo a algo: una barra, su cota o una línea de reparto. */
+interface Paralela {
+  d: Vec2;
+  t: number;
+  s: readonly [number, number];
 }
+/** ¿Va algo de `ps` en paralelo a menos de `mm` de esta recta, a su altura? */
+const juntoA = (ps: readonly Paralela[], x: Ejes, t: number, [a, b]: readonly [number, number], dist: number): boolean =>
+  ps.some((y) => {
+    const c = y.d[0] * x.d[0] + y.d[1] * x.d[1];
+    if (Math.abs(c) < 1 - 1e-9) return false;
+    // La misma dirección, quizá en el otro sentido: su t y su s, en los de ésta
+    const [t1, s0, s1] = [c * y.t, Math.min(c * y.s[0], c * y.s[1]), Math.max(c * y.s[0], c * y.s[1])];
+    return Math.abs(t1 - t) < dist && s0 < b && s1 > a;
+  });
 
-/** Las cotas de una barra respecto a los ejes que cruza o, si no cruza ninguno, a los más cercanos. */
-function cotasBarra(c: FondoPlanta, x: Ejes, t: number, s: readonly [number, number], refs: readonly number[], conPatilla: readonly [boolean, boolean]): void {
+/**
+ * La cota de una barra: una línea propia a su lado, con sus referencias en las puntas y en los ejes que
+ * cruza; si no cruza ninguno, en su prolongación hasta los más cercanos. Si no cabe sin pisar otro
+ * texto o sin acercarse a otra barra, no se pone: parecería de ella, y el largo ya está en el rótulo.
+ */
+function cotasBarra(c: FondoPlanta, x: Ejes, t: number, s: readonly [number, number], refs: readonly number[], conPatilla: readonly [boolean, boolean], paralelas: Paralela[]): void {
   let ct = cotasRefuerzo(s, refs);
   // Sin ningún apoyo cerca, a los ejes del plano
   if (!ct.dentro.length && ct.fuera[0] === null && ct.fuera[1] === null) ct = cotasRefuerzo(s, referenciasRefuerzo({ d: x.d, n: x.n, t: [t - 0.1, t + 0.1] }, [], c.ejes));
-  const raya = (q: number) => c.linea("cotas", [enPlanta(x, q, t - 0.8 * c.k), enPlanta(x, q, t + 0.8 * c.k)], false, 0.2);
-  if (ct.dentro.length) {
-    for (const [i, ref] of [ct.dentro[0]!, ct.dentro[ct.dentro.length - 1]!].entries()) {
-      if (conPatilla[i as 0 | 1]) continue;
-      raya(ref);
-      cifra(c, x, (s[i]! + ref) / 2, t, cm(Math.abs(ref - s[i]!)));
-    }
-    return;
+  const cruza = ct.dentro.length > 0;
+  const tramos = (cruza ? [[s[0], ct.dentro[0]!], [ct.dentro[ct.dentro.length - 1]!, s[1]]] : [ct.fuera[0] === null ? null : [ct.fuera[0], s[0]], ct.fuera[1] === null ? null : [s[1], ct.fuera[1]]]).filter((z, i): z is [number, number] => z !== null && !conPatilla[i as 0 | 1]);
+  if (!tramos.length) return;
+  const pilares = [...c.pilares.values()].flatMap((q) => q?.slice(0, 1) ?? []);
+  // El lado en que un texto queda encima de su línea
+  const giro = giroLegible(x.d);
+  const lado = -Math.sin(giro * RAD) * x.n[0] + Math.cos(giro * RAD) * x.n[1] > 0 ? 1 : -1;
+  const largo: [number, number] = [Math.min(...tramos.flat()), Math.max(...tramos.flat())];
+  const ajenas = paralelas.filter((y) => !juntoA([y], x, t, s, 1e-6));
+  let mejor: { coste: number; cotas: CotaPlano[]; t: number } | null = null;
+  for (const [i, mm] of (cruza ? [-3.6, 1.6, -6.4, 4.6, 7.4] : [0, -3.6, 1.6, 4.6]).entries()) {
+    const tc = t + lado * mm * c.k;
+    // Ni más allá de otra barra ni pegada a ella
+    if (mm !== 0 && juntoA(ajenas, x, (t + tc) / 2, largo, Math.abs(tc - t) / 2 + 1.2 * c.k)) continue;
+    const cotas = tramos.map(([a, b]): CotaPlano => ({ tipo: "cota", capa: "cotas", a: enPlanta(x, a, t), b: enPlanta(x, b, t), por: enPlanta(x, a, tc), texto: cm(b - a), h: H, ...(mm === 0 ? { sinReferencias: true } : {}) }));
+    const partes = cotas.map((q) => partesCota(q, c.k));
+    const cajas = partes.map((q) => c.col.caja(q.texto));
+    if (cajas.some((q) => c.col.pisa(q)) || (cajas.length === 2 && sePisan(cajas[0]!, cajas[1]!))) continue;
+    const coste = 0.6 * i + cajas.reduce((v, q) => v + c.col.cruces(q), 0) + 3 * partes.reduce((v, q) => v + q.lineas.reduce((w, [a, b]) => w + c.col.tacha(a!, b!), 0), 0) + (pilares.some((h) => cruzaHuella(h, x, tc, largo, 0)) ? 1.5 : 0);
+    if (!mejor || coste < mejor.coste) mejor = { coste, cotas, t: tc };
   }
-  for (const [i, ref] of ct.fuera.entries()) {
-    if (ref === null || conPatilla[i as 0 | 1]) continue;
-    c.linea("cotas", [enPlanta(x, s[i]!, t), enPlanta(x, ref, t)], false, 0.2);
-    raya(ref);
-    cifra(c, x, (s[i]! + ref) / 2, t, cm(Math.abs(ref - s[i]!)));
+  if (!mejor) return;
+  for (const q of mejor.cotas) {
+    const { texto, lineas } = partesCota(q, c.k);
+    c.col.ocupar(c.col.caja(texto));
+    for (const l of lineas) c.col.linea(l);
+    c.puestos.push(c.col.caja(texto));
+    c.textos.push(q);
   }
+  paralelas.push({ d: x.d, t: mejor.t, s: largo });
+}
+
+/** ¿Pasa una recta (de `a` a `b`, por `t`) por una huella, o a menos de `aire` de ella? */
+function cruzaHuella(h: readonly Vec2[], x: Ejes, t: number, [a, b]: readonly [number, number], aire: number): boolean {
+  const [ss, ts] = [h.map((q) => q[0] * x.d[0] + q[1] * x.d[1]), h.map((q) => q[0] * x.n[0] + q[1] * x.n[1])];
+  return t > Math.min(...ts) - aire && t < Math.max(...ts) + aire && a < Math.max(...ss) && b > Math.min(...ss);
 }
 
 function referencias(f: ModeloFisico, pl: PlantaFisica): { pilares: Vec2[]; lineas: Vec2[][] } {
@@ -194,9 +223,12 @@ export function dibujoRefuerzos(f: ModeloFisico, planta: string, escala: number,
     const { k } = c;
     const refs = referencias(f, c.pl);
     /** Lo ya dibujado en paralelo: una barra suelta no va encima de otra. */
-    const puestas: { d: Vec2; t: number; s: readonly [number, number] }[] = [];
+    const puestas: Paralela[] = [];
+    /** Los repartos, cuando ya están todas las barras: así se apartan de ellas. */
+    const repartos: (() => void)[] = [];
     const rotulos: (() => void)[] = [];
     const huellas = [...c.vigas.values(), ...c.muros.values()].flat();
+    const pilares = [...c.pilares.values()].flatMap((q) => q?.slice(0, 1) ?? []);
     const enApoyo = (q: Vec2) => huellas.some((h) => puntoEnPoligono(q, h));
     const suyos = losas.flatMap(({ l, despiece }) => despiece.refuerzos.filter((x) => armaduras.includes(x.x.armadura) && x.lineas.length).map((x) => ({ l, r: x })));
     // Las de los nervios no se pueden mover: van antes
@@ -206,49 +238,65 @@ export function dibujoRefuerzos(f: ModeloFisico, planta: string, escala: number,
       const arriba: Vec2 = [-Math.sin(giro * RAD), Math.cos(giro * RAD)];
       const sentido = x.cara === "superior" ? -1 : 1;
       const porNervio = r.barras.n !== undefined;
+      const suyo = (dibujar: () => void) => () => c.marcar({ tipo: "elemento", id: idElemento(l.id, { lista: "refuerzos", indice: x.indice }) }, dibujar);
       for (const g of grupos(r)) {
         /** La que lleva el rótulo y las cotas: la de en medio o, a una separación, la más libre cerca de ella. */
         const ordenadas = [...g].sort((a, b) => Math.abs(a.t - (g[0]!.t + g[g.length - 1]!.t) / 2) - Math.abs(b.t - (g[0]!.t + g[g.length - 1]!.t) / 2) || a.t - b.t);
-        const libre = (q: LineaRefuerzo) => !puestas.some((y) => Math.abs(y.d[0] * x.n[0] + y.d[1] * x.n[1]) < 1e-6 && Math.abs(y.t - q.t) < 3 * k && q.tramos.some((z) => z.s[0] < y.s[1] && z.s[1] > y.s[0]));
+        const libre = (q: LineaRefuerzo) => !q.tramos.some((z) => juntoA(puestas, x, q.t, z.s, 3 * k));
         // Mejor si no va por dentro de una viga o un muro ni por su borde: ahí no se ve
         const visible = (q: LineaRefuerzo) => q.tramos.every((z) => [0.25, 0.5, 0.75].filter((u) => [-1.5, 0, 1.5].some((mm) => enApoyo(enPlanta(x, z.s[0] + u * (z.s[1] - z.s[0]), q.t + mm * k)))).length < 2);
-        const guia = porNervio ? ordenadas[0]! : (ordenadas.find((q) => libre(q) && visible(q)) ?? ordenadas.find(libre) ?? ordenadas[0]!);
+        // Y fuera de los pilares: en uno se juntan las dos direcciones, sus cotas y sus repartos
+        const despejada = (q: LineaRefuerzo) => q.tramos.every((z) => !pilares.some((h) => cruzaHuella(h, x, q.t, z.s, 2 * k)));
+        const guia = porNervio ? ordenadas[0]! : (ordenadas.find((q) => libre(q) && visible(q) && despejada(q)) ?? ordenadas.find((q) => libre(q) && visible(q)) ?? ordenadas.find(libre) ?? ordenadas[0]!);
         for (const q of porNervio ? g : [guia])
           for (const z of q.tramos) {
             puestas.push({ d: x.d, t: q.t, s: z.s });
             const corrida = (s: number, t = q.t) => enPlanta(x, s, t);
             const gancho = (s: number, p: number): Vec2[] => (p > 0 ? [[corrida(s)[0] + sentido * arriba[0] * p, corrida(s)[1] + sentido * arriba[1] * p]] : []);
-            if (!z.piezas) c.linea("armadura", [...gancho(z.s[0], z.patillas[0]), corrida(z.s[0]), corrida(z.s[1]), ...gancho(z.s[1], z.patillas[1])]);
-            else
-              // Las piezas, una a cada lado del eje: se ve lo que solapan
-              z.piezas.forEach(([a, b], i) => {
-                const t = q.t + (i % 2 ? 0.5 : -0.5) * k;
-                c.linea("armadura", [...(i === 0 ? gancho(z.s[0], z.patillas[0]) : []), corrida(a, t), corrida(b, t), ...(i === z.piezas!.length - 1 ? gancho(z.s[1], z.patillas[1]) : [])]);
-              });
+            suyo(() => {
+              if (!z.piezas) c.linea("armadura", [...gancho(z.s[0], z.patillas[0]), corrida(z.s[0]), corrida(z.s[1]), ...gancho(z.s[1], z.patillas[1])]);
+              else
+                // Las piezas, una a cada lado del eje: se ve lo que solapan
+                z.piezas.forEach(([a, b], i) => {
+                  const t = q.t + (i % 2 ? 0.5 : -0.5) * k;
+                  c.linea("armadura", [...(i === 0 ? gancho(z.s[0], z.patillas[0]) : []), corrida(a, t), corrida(b, t), ...(i === z.piezas!.length - 1 ? gancho(z.s[1], z.patillas[1]) : [])]);
+                });
+            })();
           }
         // Lo que cubren: una línea de la primera a la última
         const largo = [...guia.tramos].sort((a, b) => b.s[1] - b.s[0] - (a.s[1] - a.s[0]))[0]!;
-        const sm = (largo.s[0] + largo.s[1]) / 2;
         const [t0, t1] = porNervio ? [g[0]!.t, g[g.length - 1]!.t] : g.length === r.lineas.length ? x.t : [g[0]!.t, g[g.length - 1]!.t];
-        if (t1 - t0 > 1e-6) {
-          c.linea("reparto", [enPlanta(x, sm, t0), enPlanta(x, sm, t1)], false, 0.5);
-          if (porNervio) for (const q of g) c.textos.push({ tipo: "circulo", capa: "reparto", c: enPlanta(x, sm, q.t), r: 0.5 * k });
-          else {
-            for (const t of [t0, t1]) c.linea("reparto", [enPlanta(x, sm - 0.8 * k, t), enPlanta(x, sm + 0.8 * k, t)], false, 0.2);
-            c.textos.push({ tipo: "circulo", capa: "reparto", c: enPlanta(x, sm, guia.t), r: 0.5 * k });
-          }
-        }
-        rotulos.push(() => {
+        if (t1 - t0 > 1e-6)
+          repartos.push(suyo(() => {
+            const cruzada: Ejes = { d: x.n, n: x.d };
+            // En los nervios, por el medio; con una sola barra dibujada, por una punta, lejos del pilar y de sus cotas
+            const us = porNervio ? [0.5, 0.35, 0.65, 0.2, 0.8] : [0.9, 0.1, 0.8, 0.2, 0.5];
+            const coste = (u: number, i: number) => {
+              const s = largo.s[0] + u * (largo.s[1] - largo.s[0]);
+              return 0.1 * i + (juntoA(puestas, cruzada, s, [t0, t1], 5 * k) ? 2 : 0) + (pilares.some((h) => cruzaHuella(h, cruzada, s, [t0, t1], k)) ? 1 : 0);
+            };
+            const u = us.reduce((m, v, i) => (coste(v, i) < coste(m, us.indexOf(m)) - 1e-9 ? v : m), us[0]!);
+            const sm = largo.s[0] + u * (largo.s[1] - largo.s[0]);
+            c.linea("reparto", [enPlanta(x, sm, t0), enPlanta(x, sm, t1)], false, 0.5);
+            puestas.push({ d: x.n, t: sm, s: [t0, t1] });
+            if (porNervio) for (const q of g) c.textos.push({ tipo: "circulo", capa: "reparto", c: enPlanta(x, sm, q.t), r: 0.5 * k });
+            else {
+              for (const t of [t0, t1]) c.linea("reparto", [enPlanta(x, sm - 0.8 * k, t), enPlanta(x, sm + 0.8 * k, t)], false, 0.2);
+              c.textos.push({ tipo: "circulo", capa: "reparto", c: enPlanta(x, sm, guia.t), r: 0.5 * k });
+            }
+          }));
+        rotulos.push(suyo(() => {
           // El rótulo cabe en cualquiera de sus barras dibujadas; mejor, en la de en medio
           const sitios = (porNervio ? ordenadas : [guia]).slice(0, 5).flatMap((q, i) => q.tramos.flatMap((z) => sitiosBarra(c, x, q.t, z.s, textoRefuerzo(r, g), 0.3 * i)));
           const antes = c.avisos.length;
           c.poner(sitios, `del refuerzo R${x.indice + 1} de ${l.id}`);
           pisan += c.avisos.length - antes;
-        });
-        rotulos.push(() => cotasBarra(c, x, guia.t, largo.s, referenciasRefuerzo({ d: x.d, n: x.n, t: x.t }, refs.pilares, refs.lineas), [largo.patillas[0] > 0, largo.patillas[1] > 0]));
+        }));
+        rotulos.push(suyo(() => cotasBarra(c, x, guia.t, largo.s, referenciasRefuerzo({ d: x.d, n: x.n, t: x.t }, refs.pilares, refs.lineas), [largo.patillas[0] > 0, largo.patillas[1] > 0], puestas)));
       }
     }
-    // Primero todos los rótulos y después las cifras, que pueden faltar
+    repartos.forEach((x) => x());
+    // Primero todos los rótulos y después las cotas, que pueden faltar
     return () => [...rotulos.filter((_, i) => i % 2 === 0), ...rotulos.filter((_, i) => i % 2 === 1)].forEach((x) => x());
   });
   const id = `armado-${planta}-${armaduras.join("-")}`;
@@ -299,6 +347,7 @@ export function dibujoCercos(f: ModeloFisico, armado: ArmadoProyecto | undefined
     };
     const losas = (f.losas ?? []).filter((l) => l.planta === planta);
     const cifras: (() => void)[] = [];
+    const paralelas: Paralela[] = [];
     for (const l of losas) {
       const a = armado?.forjados?.[l.id];
       const zonas = cercosDibujados(l.eje1, a, !!l.reticular);
@@ -308,28 +357,31 @@ export function dibujoCercos(f: ModeloFisico, armado: ArmadoProyecto | undefined
       const medio = (l.reticular?.nervio ?? 0.12) / 2;
       for (const z of zonas) {
         const diametro = a!.cercos![z.indice]!.cercos.diametro;
+        const suyo = (dibujar: () => void) => () => c.marcar({ tipo: "elemento", id: idElemento(l.id, { lista: "cercos", indice: z.indice }) }, dibujar);
         const puntos = (z.porMetro ? puntosCercosMetro(z) : puntosCercos(z, nervios)).filter((q) => puntoEnRegion(q, R));
         if (!puntos.length) {
           c.avisos.push(`Los cercos C${z.indice + 1} de ${l.id} no caen en ningún nervio y no se dibujan.`);
           continue;
         }
         const ts = [...new Set(puntos.map((q) => Math.round((q[0] * z.n[0] + q[1] * z.n[1]) * 1e4) / 1e4))].sort((p, q) => p - q);
-        if (z.porMetro) {
-          for (const q of puntos) c.textos.push({ tipo: "circulo", capa: "cercos", c: q, r: 0.35 * k });
-          for (const s of [0, 1, 2, 3]) for (const [p, q] of trozosSegmento(z.zona[s]!, z.zona[(s + 1) % 4]!, [R.contorno, ...R.huecos], (v) => puntoEnRegion(v, R))) c.linea("simbolos", [p, q], false, 0.3);
-        } else for (const q of puntos) c.linea("cercos", [[q[0] - medio * z.n[0], q[1] - medio * z.n[1]], [q[0] + medio * z.n[0], q[1] + medio * z.n[1]]], false, 0.3);
+        suyo(() => {
+          if (z.porMetro) {
+            for (const q of puntos) c.textos.push({ tipo: "circulo", capa: "cercos", c: q, r: 0.35 * k });
+            for (const s of [0, 1, 2, 3]) for (const [p, q] of trozosSegmento(z.zona[s]!, z.zona[(s + 1) % 4]!, [R.contorno, ...R.huecos], (v) => puntoEnRegion(v, R))) c.linea("simbolos", [p, q], false, 0.3);
+          } else for (const q of puntos) c.linea("cercos", [[q[0] - medio * z.n[0], q[1] - medio * z.n[1]], [q[0] + medio * z.n[0], q[1] + medio * z.n[1]]], false, 0.3);
+        })();
         const tm = (z.t[0] + z.t[1]) / 2;
         const orden = z.porMetro ? [tm] : [...ts].sort((p, q) => Math.abs(p - tm) - Math.abs(q - tm) || p - q);
         // Los nervios de la zona, unidos: se ve cuáles lleva
-        if (!z.porMetro && ts.length > 1) c.linea("reparto", [enPlanta(z, (z.s[0] + z.s[1]) / 2, ts[0]!), enPlanta(z, (z.s[0] + z.s[1]) / 2, ts[ts.length - 1]!)], false, 0.3);
+        if (!z.porMetro && ts.length > 1) suyo(() => c.linea("reparto", [enPlanta(z, (z.s[0] + z.s[1]) / 2, ts[0]!), enPlanta(z, (z.s[0] + z.s[1]) / 2, ts[ts.length - 1]!)], false, 0.3))();
         const lado = medio / k;
-        rotulos.push(() =>
+        rotulos.push(suyo(() =>
           rotular(
             orden.slice(0, 5).flatMap((t, i) => sitiosBarra(c, z, t, z.s, textoZona(z, diametro, ts.length), 0.3 * i, z.porMetro ? 0 : lado)),
             `de los cercos C${z.indice + 1} de ${l.id}`,
           ),
-        );
-        if (!z.porMetro) cifras.push(() => cotasBarra(c, z, orden[0]!, z.s, referenciasRefuerzo({ d: z.d, n: z.n, t: z.t }, refs.pilares, refs.lineas), [false, false]));
+        ));
+        if (!z.porMetro) cifras.push(suyo(() => cotasBarra(c, z, orden[0]!, z.s, referenciasRefuerzo({ d: z.d, n: z.n, t: z.t }, refs.pilares, refs.lineas), [false, false], paralelas)));
       }
     }
     // El punzonamiento: los perímetros de cercos de cada pilar, y cuáles son
@@ -340,16 +392,19 @@ export function dibujoCercos(f: ModeloFisico, armado: ArmadoProyecto | undefined
       const huella = c.pilares.get(p.pilar)?.[0];
       if (!p.armadura || !p.perimetros || !p.alcance || !huella) continue;
       const { diametro, ramas, separacion } = p.armadura;
+      const suyo = (dibujar: () => void) => () => c.marcar({ tipo: "punzonamiento", pilar: p.pilar, planta }, dibujar);
       const primero = p.alcance - (p.perimetros - 1) * separacion;
       const caja = p.placa ? huellaPlaca(f, p.pilar, p.placa) : huella;
-      for (let i = 0; i < p.perimetros; i++) {
-        const q = separado(caja, (primero + i * separacion) / 1000);
-        for (let j = 0; j < q.length; j++) for (const [a, b] of trozosSegmento(q[j]!, q[(j + 1) % q.length]!, anillos, dentro)) c.linea("cercos", [a, b], false, 0.3);
-      }
+      suyo(() => {
+        for (let i = 0; i < p.perimetros!; i++) {
+          const q = separado(caja, (primero + i * separacion) / 1000);
+          for (let j = 0; j < q.length; j++) for (const [a, b] of trozosSegmento(q[j]!, q[(j + 1) % q.length]!, anillos, dentro)) c.linea("cercos", [a, b], false, 0.3);
+        }
+      })();
       const texto = `${p.pilar}: ${p.perimetros} perímetros cØ${diametro}c/${mmACm(separacion)}, ${ramas} ramas por cara, el 1.º a ${mmACm(primero)}`;
       const [cx, cy] = [huella.reduce((s, q) => s + q[0], 0) / huella.length, huella.reduce((s, q) => s + q[1], 0) / huella.length];
       const R = p.alcance / 1000 + Math.max(...huella.map((q) => Math.hypot(q[0] - cx, q[1] - cy)));
-      rotulos.push(() =>
+      rotulos.push(suyo(() =>
         rotular(
           [2, 5, 9, 14].flatMap((mm, i) =>
             ([[0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]] as const).map(([ix, iy], j): Sitio => {
@@ -360,7 +415,7 @@ export function dibujoCercos(f: ModeloFisico, armado: ArmadoProyecto | undefined
           ),
           `del punzonamiento de ${p.pilar}`,
         ),
-      );
+      ));
     }
     return () => [...rotulos, ...cifras].forEach((x) => x());
   });

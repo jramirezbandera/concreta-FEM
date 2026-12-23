@@ -13,6 +13,8 @@ import { describe, expect, it } from "vitest";
 import type { ComprobacionesInforme } from "../agente/informe.ts";
 import type { Proyecto } from "../agente/proyecto.ts";
 import { huellaSinCompilar } from "../compilador/compilar.ts";
+import { inclinacionFisico } from "../compilador/inclinacion.ts";
+import { distanciaABorde, puntoEnRegion } from "../compilador/poligonos.ts";
 import { ejeSeccion } from "../compilador/puntoFijo.ts";
 import { leerDxf, num, nums, texto as cadena } from "../dxf/lector.ts";
 import { aplicar } from "../editor/operaciones.ts";
@@ -24,7 +26,7 @@ import { negritaTtf, regularTtf } from "./fuentes/arimoTtf.ts";
 import { juegoPlanos } from "./juego.ts";
 import { pdfLaminas } from "./pdf.ts";
 import { laminasPrueba } from "./prueba.ts";
-import { pilaresDePlanta } from "./replanteo.ts";
+import { conSigno, pilaresDePlanta } from "./replanteo.ts";
 import { sePisan } from "./rotulos.ts";
 import { svgLamina } from "./svg.ts";
 
@@ -158,10 +160,10 @@ describe("PL1 · las hojas", () => {
     }
   });
 
-  it("un encepado, que aún no se dibuja, se dice en la lámina donde arranca su pilar", () => {
+  it("un encepado sin medidas se dice en la lámina donde arranca su pilar", () => {
     const x = p.modelo.pilares![0]!;
     const j = juegoPlanos({ ...p, armado: { encepados: { [x.id]: { n: 4 } } } as unknown as NonNullable<Proyecto["armado"]> });
-    for (const l of j.laminas) expect(l.avisos).toEqual(l.planta === x.desde ? [`El encepado de ${x.id} no se dibuja todavía.`] : []);
+    for (const l of j.laminas) expect(l.avisos).toEqual(l.planta === x.desde ? [`El encepado de ${x.id} no tiene medidas y no se dibuja.`] : []);
   });
 
   it("sin nada que dibujar no hay láminas", () => {
@@ -183,6 +185,63 @@ describe("PL1 · las hojas", () => {
   it("los datos del cajetín salen en todas las láminas", () => {
     const j = juegoPlanos({ ...p, planos: { promotor: "Promotora de prueba", expediente: "EX-7", fecha: "Diciembre 2026" } });
     for (const l of j.laminas) for (const t of ["Promotora de prueba", "EX-7", "Diciembre 2026"]) expect(l.papel.some((q) => q.tipo === "texto" && q.texto === t), t).toBe(true);
+  });
+});
+
+describe("los forjados inclinados", () => {
+  const inclinado = { n: ["viviendas", "madera"], pendiente: "35 % (19,3°)" };
+  it.each(inclinado.n)("%s: cada uno con su flecha hacia abajo, su pendiente y las cotas de arriba y de abajo", (n) => {
+    const p = leer(n);
+    const inc = inclinacionFisico(p.modelo);
+    const l = juegoPlanos(p).laminas.find((x) => x.ventanas.length && x.planta === p.modelo.plantas[0]!.id)!;
+    const ps = l.ventanas[0]!.dibujo.primitivas;
+    const forjados = [...(p.modelo.losas ?? []), ...(p.modelo.panos ?? [])].filter((x) => inc.plano(x.id));
+    expect(forjados).toHaveLength(2);
+    const flechas = ps.flatMap((x) => (x.tipo === "linea" && x.capa === "pendiente" && x.puntos.length === 2 ? [x.puntos] : []));
+    expect(flechas).toHaveLength(2);
+    for (const f of forjados) {
+      // La suya, dentro de su contorno, y la punta más baja que el arranque lo que toca por su largo
+      const [a, b] = flechas.find((q) => q.every((v) => puntoEnRegion(v, { contorno: f.contorno as Vec2[], huecos: [] })))!;
+      const baja = inc.cotaLosa(f.id, a![0], a![1])! - inc.cotaLosa(f.id, b![0], b![1])!;
+      expect(baja / Math.hypot(b![0] - a![0], b![1] - a![1])).toBeCloseTo(0.35, 6);
+    }
+    const ts = ps.flatMap((x) => (x.tipo === "texto" ? [x] : []));
+    expect(ts.filter((t) => t.texto === inclinado.pendiente)).toHaveLength(2);
+    // La cumbrera, una vez para los dos faldones; cada alero, la suya; cada una, en su punto
+    const cotas = ts.filter((t) => /^[+−]\d/.test(t.texto));
+    expect(cotas).toHaveLength(3);
+    const puntos = ps.flatMap((x) => (x.tipo === "circulo" && x.capa === "simbolos" ? [x.c] : []));
+    expect(puntos.map((c) => conSigno(Math.max(...forjados.filter((f) => puntoEnRegion(c, { contorno: f.contorno as Vec2[], huecos: [] }) || distanciaABorde(c, f.contorno as Vec2[]) < 1e-6).map((f) => inc.cotaLosa(f.id, c[0], c[1])!)))).sort()).toEqual(cotas.map((t) => t.texto).sort());
+  });
+
+  it("uno horizontal no lleva flecha", () => {
+    for (const l of juegoPlanos(leer("muestrario")).laminas) for (const v of l.ventanas) expect(v.dibujo.primitivas.some((x) => x.capa === "pendiente")).toBe(false);
+  });
+});
+
+describe("los símbolos del replanteo", () => {
+  it("cada losa maciza lleva sus dos aspas, y un reticular o un forjado de viguetas, no", () => {
+    for (const nombre of ["viviendas", "nucleo", "vivienda", "muestrario"]) {
+      const p = leer(nombre);
+      for (const l of juegoPlanos(p).laminas) {
+        const suyas = (p.modelo.losas ?? []).filter((x) => x.planta === l.planta);
+        for (const x of suyas) {
+          const aspas = l.ventanas[0]!.dibujo.primitivas.filter((q) => q.tipo === "linea" && q.capa === "simbolos" && q.de?.tipo === "pieza" && q.de.id === x.id);
+          expect(aspas.length, `${nombre} ${l.numero} ${x.id}`).toBe(x.reticular ? 0 : 6);
+        }
+        const textos = enPapel(l).flatMap((g) => g.primitivas.flatMap((q) => (q.tipo === "texto" ? [q.texto] : [])));
+        expect(textos.includes("Losa maciza"), `${nombre} ${l.numero}`).toBe(suyas.some((x) => !x.reticular));
+      }
+    }
+  });
+
+  it("un muro que acaba va con línea continua y su propio rayado", () => {
+    expect("linea" in CAPAS.murosFin || "linea" in CAPAS.pilaresFin).toBe(false);
+    const l = juegoPlanos(leer("viviendas")).laminas[1]!;
+    const de = (id: string) => l.ventanas[0]!.dibujo.primitivas.filter((q) => q.de?.tipo === "pieza" && q.de.id === id);
+    expect(de("M1").some((q) => q.tipo === "linea" && q.capa === "murosFin")).toBe(true);
+    expect(de("M1").flatMap((q) => (q.tipo === "rayado" ? [q.angulo] : [])).every((a) => a === 135)).toBe(true);
+    expect(de("P1").flatMap((q) => (q.tipo === "rayado" ? [q.angulo] : []))).toEqual([45]);
   });
 });
 

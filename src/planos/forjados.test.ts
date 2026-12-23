@@ -116,6 +116,42 @@ describe("PL3 · los refuerzos", () => {
   });
 });
 
+describe("PL3 · las cotas de las barras", () => {
+  const p = con("muestrario");
+  const l = p.modelo.losas!.find((x) => x.reticular)!;
+  const losas = losasDespiezadas(p.modelo, p.armado, l.planta, undefined);
+
+  it("cada cota sale de una barra dibujada, mide lo que dice y no pasa por encima de un texto", () => {
+    for (const a of TODAS) {
+      const { dibujo } = dibujoRefuerzos(p.modelo, l.planta, 50, losas, [a]);
+      const { d, n } = ejesArmadura(l.eje1, a);
+      const barras = dibujo.primitivas.flatMap((x) => (x.tipo === "linea" && x.capa === "armadura" ? x.puntos : []));
+      const suyas = dibujo.primitivas.flatMap((x) => (x.tipo === "cota" && Math.abs((x.b[0] - x.a[0]) * n[0] + (x.b[1] - x.a[1]) * n[1]) < 1e-9 && /^\d+$/.test(x.texto) ? [x] : []));
+      expect(suyas.length).toBeGreaterThan(0);
+      const enBarra = (q: Vec2) => barras.some((b) => Math.hypot(b[0] - q[0], b[1] - q[1]) < 1e-9);
+      const cs = cajas(dibujo);
+      for (const c of suyas) {
+        expect(Math.abs(Math.abs((c.b[0] - c.a[0]) * d[0] + (c.b[1] - c.a[1]) * d[1]) * 100 - +c.texto)).toBeLessThan(0.51);
+        expect(enBarra(c.a) || enBarra(c.b)).toBe(true);
+        const { p: u, q: v } = partesCota(c, mPorMm(50));
+        const m = 0.05 * mPorMm(50);
+        const linea: Vec2[] = [[u[0] - m * n[0], u[1] - m * n[1]], [v[0] - m * n[0], v[1] - m * n[1]], [v[0] + m * n[0], v[1] + m * n[1]], [u[0] + m * n[0], u[1] + m * n[1]]];
+        expect(cs.filter((x) => sePisan(x.q, linea)).map((x) => x.t)).toEqual([]);
+      }
+    }
+  });
+
+  it("las dos direcciones van juntas sólo si no se cruzan", () => {
+    const base = p.armado!.forjados![l.id]!.base;
+    const de = (refuerzos: RefuerzoForjado[]) => juegoPlanos({ ...p, armado: { forjados: { [l.id]: { base, refuerzos } } } } as Proyecto).laminas.filter((x) => x.tipo === "forjados").map((x) => x.titulo.replace(/^.*: /, ""));
+    const r = (armadura: ArmaduraForjado, s: [number, number], t: [number, number]): RefuerzoForjado => ({ armadura, s, t, barras: { diametro: 12, separacion: 200 } });
+    // Los ejes de Y: s, hacia +Y; t, hacia −X
+    const enY = ejesArmadura(l.eje1, "y-sup").n[0] < 0 ? (a: number, b: number): [number, number] => [-b, -a] : (a: number, b: number): [number, number] => [a, b];
+    expect(de([r("x-sup", [5, 7], [5, 6]), r("y-sup", [4.5, 6.5], enY(5.5, 6.5))])).toEqual(["refuerzos superiores en X", "refuerzos superiores en Y"]);
+    expect(de([r("x-sup", [5, 7], [5, 6]), r("y-sup", [4.5, 6.5], enY(10, 11))])).toEqual(["refuerzos superiores"]);
+  });
+});
+
 describe("PL3 · los cercos y el punzonamiento", () => {
   const p = con("muestrario", (a, l) => ({ ...a, cercos: l.reticular ? [{ direccion: "x", s: [3, 4], t: [2, 5], cercos: { diametro: 6, separacion: 150, ramas: 2 } }] : [{ direccion: "y", s: [2, 3], t: [2, 4], cercos: { diametro: 8, separacion: 150, ramas: 4 } }] }) as ArmadoForjado);
   const reticular = p.modelo.losas!.find((l) => l.reticular)!;

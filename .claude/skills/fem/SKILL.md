@@ -106,7 +106,7 @@ fem calcular proyecto.json                   # calcula (o reutiliza los resultad
 fem consultar proyecto.json <consulta> …     # resultados acotados
 fem render proyecto.json [--vista V] [--planta P]   # PNG y SVG de cada planta, para mirarlos
 fem revisar proyecto.json                    # sensatez e informe de revisión (Markdown y HTML) de esta huella
-fem planos proyecto.json                     # los planos (replanteo de cada planta, armado de los forjados y pórticos de vigas) en DXF y PDF, en la carpeta «planos»
+fem planos proyecto.json                     # los planos (replanteo, cimentación, muros, cuadro de pilares, armado de los forjados y pórticos de vigas) en DXF y PDF, en la carpeta «planos»
 fem comprobar proyecto.json [pieza…]         # pilares, vigas, losas, muros, su punzonamiento y las zapatas con el armado del proyecto; el acero, con su perfil
 fem armar proyecto.json [--escribir]         # propone el armado de todo eso y las zapatas (sólo propone sin --escribir)
 fem balastos proyecto.json [pilar…] --balastos 20000,40000   # la presión de las zapatas con los pilares empotrados y con la cimentación en el cálculo, con cada balasto

@@ -8,13 +8,13 @@
  * pórtico, con la cara superior de las vigas en y = 0; lo que rodea a la viga, en mm de papel.
  */
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
-import { ramasDe, type ArmadoVanoViga, type CercosViga, type DatosArmado } from "../comprobaciones/armado.ts";
+import { conRefuerzos, ramasDe, type ArmadoVanoViga, type CercosViga, type DatosArmado } from "../comprobaciones/armado.ts";
 import { despiecePortico, type BarraDespiece, type DespiecePortico } from "../comprobaciones/despieceVigas.ts";
 import { armadoDeZona, seccionVigaArmada } from "../comprobaciones/dibujoArmado.ts";
 import { datosDespiece, porticosDe, type Portico, type VanoPortico } from "../comprobaciones/porticos.ts";
 import type { Consultas } from "../compilador/consultas.ts";
 import type { ModeloFisico } from "../compilador/fisico.ts";
-import { anchoTexto, cajaPrimitivas, mPorMm, type AnclaH, type AnclaV, type Capa, type Dibujo, type Primitiva, type Vec2 } from "./dibujo.ts";
+import { anchoTexto, cajaPrimitivas, mPorMm, type AnclaH, type AnclaV, type Capa, type Dibujo, type OrigenVano, type PorticoLamina, type Primitiva, type Vec2 } from "./dibujo.ts";
 import { rectangulo, renglones } from "./formato.ts";
 
 /** La escala de los alzados y la de las secciones. */
@@ -26,6 +26,8 @@ export const ESCALA_SECCIONES = 20;
 export interface PorticoNumerado {
   planta: string;
   numero: number;
+  /** En lugar de «Pórtico 3 · N1»: una viga de cimentación va con su nombre. */
+  titulo?: string;
   portico: Portico;
   despiece: DespiecePortico;
   armados: Readonly<Record<string, Partial<ArmadoVanoViga> | null | undefined>>;
@@ -61,6 +63,8 @@ export function numerarPorticos(q: Consultas, f: ModeloFisico, armado: ArmadoPro
       return { p, a, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as Vec2, ancho: Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]) };
     });
   type Suyo = (typeof suyos)[number];
+  // La superior de un apoyo, como corridas más refuerzo: es como se dibuja y como se edita (la sección es la misma)
+  const conRef = (a: ArmadoVanoViga | null | undefined) => a && conRefuerzos(a);
   /** Por filas (o columnas): las de coordenadas seguidas a menos de `MISMA_FILA` son la misma. */
   const porFilas = (xs: Suyo[], t: (x: Suyo) => number, s: (x: Suyo) => number): Suyo[] => {
     const o = [...xs].sort((x, y) => t(x) - t(y) || s(x) - s(y) || (x.p.id < y.p.id ? -1 : 1));
@@ -76,7 +80,7 @@ export function numerarPorticos(q: Consultas, f: ModeloFisico, armado: ArmadoPro
     const de = suyos.filter((x) => x.p.planta === planta.id);
     const orden = [...porFilas(de.filter((x) => x.ancho), (x) => -x.m[1], (x) => x.m[0]), ...porFilas(de.filter((x) => !x.ancho), (x) => x.m[0], (x) => -x.m[1])];
     return orden.map(({ p }, i): PorticoNumerado => {
-      const armados = Object.fromEntries(p.vanos.map((v) => [v.clave, v.geometria ? armado?.vigas?.[v.viga]?.[v.vano] : null]));
+      const armados = Object.fromEntries(p.vanos.map((v) => [v.clave, v.geometria ? conRef(armado?.vigas?.[v.viga]?.[v.vano]) : null]));
       const d = despiecePortico(p, armados, datosDespiece(p, datos));
       return { planta: planta.id, numero: i + 1, portico: p, despiece: d, armados, armado: d.barras.length + d.cercos.length > 0 };
     });
@@ -97,6 +101,7 @@ function firma(x: PorticoNumerado): string {
     // (sin dónde cae cada uno: por qué lado se empiezan a contar no cambia el plano)
     d.cercos.map((c) => [p.vanos.findIndex((v) => v.clave === c.origen[0]!.clave), c.n, c.cercos.diametro, c.cercos.separacion, ramasDe(c.cercos), cent(c.largo)]),
     p.quiebros.map((c) => cent(c - o)),
+    p.pendientes?.map((t) => [cent(t.x[0] - o), Math.round(1000 * t.pendiente)]),
   ]);
 }
 
@@ -140,6 +145,19 @@ export function vigasPorMuro(x: PorticoNumerado, f: ModeloFisico): { viga: strin
   return r;
 }
 
+/** Lo que lleva la lámina de un pórtico, para cambiar su armado desde ella. */
+export function porticoLamina(g: GrupoPorticos, nombre: (planta: string) => string): PorticoLamina {
+  const de = (x: PorticoNumerado) => `Pórtico ${x.numero} de ${nombre(x.planta)}`;
+  const { primero: x } = g;
+  return {
+    id: `${x.planta}/${x.numero}`,
+    nombre: de(x),
+    vanos: x.portico.vanos,
+    apoyos: x.portico.apoyos.map((a) => ({ objeto: a.objeto })),
+    iguales: g.iguales.map((y) => ({ nombre: de(y), vanos: y.portico.vanos.map((v) => ({ clave: v.clave, viga: v.viga, invertida: v.invertida })) })),
+  };
+}
+
 // ─── Textos ─────────────────────────────────────────────────────────────────────────────────
 
 const coma = (x: number, n: number) => x.toFixed(n).replace(".", ",");
@@ -160,7 +178,17 @@ export function textoIguales(g: GrupoPorticos, nombre: (planta: string) => strin
     if (y) y.plantas.push(nombre(x.planta));
     else r.set(k, { numero: x.numero, apoyos: x.portico.nombre, plantas: [nombre(x.planta)] });
   }
+  const conTitulo = g.iguales.flatMap((x) => (x.titulo ? [x.titulo] : []));
+  if (conTitulo.length) return [`= ${conTitulo.join("; ")}`];
   return [...r.values()].map((x) => `= Pórtico ${x.numero} de ${x.plantas.join(", ")}: ${x.apoyos}`);
+}
+
+/** Lo que hay que saber de un pórtico con vigas inclinadas, que se dibuja estirado; null si es horizontal. */
+export function textoInclinado(p: Portico): string | null {
+  if (!p.pendientes) return null;
+  const van = p.pendientes.filter((t) => Math.abs(t.pendiente) > 1e-4);
+  const ps = [...new Set(van.map((t) => `${coma(100 * Math.abs(t.pendiente), 1).replace(",0", "")} %`))];
+  return `${van.length === p.pendientes.length ? "Viga inclinada" : "Con tramos inclinados"}: ${ps.join(", ")}. Las luces y las barras se miden a lo largo de la viga; los pilares, en planta.`;
 }
 
 // ─── Las secciones ──────────────────────────────────────────────────────────────────────────
@@ -318,6 +346,13 @@ export function dibujoPortico(g: GrupoPorticos, parte: ParteDibujo, letra: (clav
   /** De la x del pórtico a mm desde la izquierda de lo que se ve, y de vuelta al dibujo. */
   const X = (x: number) => (x - wa) / k;
   const en = (x: number, y: number): Vec2 => [x * k, y * k];
+  /** Lo que se dibuje dentro sale de esas armaduras (para pincharlo en la app). */
+  const marcar = (origen: readonly OrigenVano[], dibujar: () => void) => {
+    const desde = P.length;
+    dibujar();
+    const de = { tipo: "barra" as const, portico: `${planta}/${numero}`, origen: origen.map((o) => ({ clave: o.clave, ruta: o.ruta })) };
+    for (let i = desde; i < P.length; i++) P[i]!.de ??= de;
+  };
   const linea = (capa: Capa, ...ps: [number, number][]) => P.push({ tipo: "linea", capa, puntos: ps.map(([x, y]) => en(x, y)) });
   const texto = (t: string, x: number, y: number, h: number, o: { h?: AnclaH; v?: AnclaV; negrita?: boolean } = {}) =>
     P.push({ tipo: "texto", capa: "texto", p: en(x, y), texto: t, h, ...(o.h ? { anclaH: o.h } : {}), ...(o.v ? { anclaV: o.v } : {}), ...(o.negrita ? { negrita: true } : {}) });
@@ -377,10 +412,12 @@ export function dibujoPortico(g: GrupoPorticos, parte: ParteDibujo, letra: (clav
 
   for (const c of d.cercos) {
     const v = p.vanos.find((y) => y.clave === c.origen[0]!.clave)!;
-    for (let i = 0; i < c.n; i++) {
-      const x = c.n > 1 ? c.x[0] + (i * (c.x[1] - c.x[0])) / (c.n - 1) : c.x[0];
-      if (dentro(x)) linea("cercos", [X(x), -0.5], [X(x), -canto(v) + 0.5]);
-    }
+    marcar(c.origen, () => {
+      for (let i = 0; i < c.n; i++) {
+        const x = c.n > 1 ? c.x[0] + (i * (c.x[1] - c.x[0])) / (c.n - 1) : c.x[0];
+        if (dentro(x)) linea("cercos", [X(x), -0.5], [X(x), -canto(v) + 0.5]);
+      }
+    });
   }
 
   // ─── Las barras, sacadas a su fila ───
@@ -440,11 +477,11 @@ export function dibujoPortico(g: GrupoPorticos, parte: ParteDibujo, letra: (clav
     return {
       o,
       hacia: Math.max(...pat),
-      pinta: (y) => {
+      pinta: (y) => marcar(b.origen, () => {
         linea(capa, ...([...(pat[0] ? [[x0, y + abajo * pat[0]]] : []), [x0, y], [x1, y], ...(pat[1] ? [[x1, y + abajo * pat[1]]] : [])] as [number, number][]));
         if (conRotulo) texto(rot, cx, y + SOBRE, H.barra, { h: "centro" });
         for (const [t, x, donde] of cifras) texto(t, x, donde === "fila" ? y : y - SOBRE, H.barra, { h: "centro", v: donde === "fila" ? "medio" : "arriba" });
-      },
+      }),
     };
   };
   const deCara = (cara: BarraDespiece["cara"]) => d.barras.filter((b) => b.cara === cara && seVe(b.x[0], b.x[1])).sort((a, b) => Number(b.papel === "corrida") - Number(a.papel === "corrida") || a.x[0] - b.x[0] || a.marca - b.marca);
@@ -493,11 +530,11 @@ export function dibujoPortico(g: GrupoPorticos, parte: ParteDibujo, letra: (clav
         // (dos zonas seguidas comparten fila: sus cotas se tocan en la marca)
         o: [Math.min(x0 + AIRE / 2, m - w / 2), Math.max(x1 - AIRE / 2, m + w / 2)],
         hacia: 0,
-        pinta: (yy) => {
+        pinta: (yy) => marcar(c.origen, () => {
           if (conCota) cota(x0, x1, yy, n);
           else linea("cotas", [x0, yy], [Math.max(x1, x0 + 0.01), yy]);
           texto(t, m, yy - SOBRE - 0.3, H.barra, { h: "centro", v: "arriba" });
-        },
+        }),
       };
     }),
   );
@@ -506,9 +543,11 @@ export function dibujoPortico(g: GrupoPorticos, parte: ParteDibujo, letra: (clav
   // De cara a cara (cm) y de eje a eje (m)
   const unicos = (xs: number[]) => xs.sort((a, b) => a - b).filter((x, i, t) => i === 0 || x - t[i - 1]! > 0.005);
   const caras = unicos([...apoyos.flatMap((a) => a.caras), ...vanos.flatMap((v) => [v.desde, v.hasta]), p.x[0], p.x[1]].filter(dentro));
+  // Bajo un faldón, un apoyo se acota con lo que mide en planta, que es lo que se encofra
+  const enPlanta = (a: number, b: number) => apoyos.find((x) => x.ancho !== undefined && Math.abs(x.caras[0] - a) < 0.005 && Math.abs(x.caras[1] - b) < 0.005)?.ancho;
   const cadena = (xs: number[], yy: number, t: (x: number) => string) => {
     for (let i = 1; i < xs.length; i++) {
-      const s = t(xs[i]! - xs[i - 1]!);
+      const s = t(enPlanta(xs[i - 1]!, xs[i]!) ?? xs[i]! - xs[i - 1]!);
       // Una cifra que no cabe sobre su tramo se calla: la dice la suma de las demás
       if ((xs[i]! - xs[i - 1]!) / k >= anchoTexto(s, H.barra)) cota(X(xs[i - 1]!), X(xs[i]!), yy, s);
       else linea("cotas", [X(xs[i - 1]!), yy], [X(xs[i]!), yy]);
@@ -527,6 +566,12 @@ export function dibujoPortico(g: GrupoPorticos, parte: ParteDibujo, letra: (clav
   for (const q of quiebros) {
     linea("ejes", [X(q), 2.6], [X(q), yPie]);
     texto("cambia de dirección", X(q), yPie - 0.6, H.barra, { h: "centro", v: "arriba" });
+  }
+  for (const t of (p.pendientes ?? []).slice(1)) {
+    const x = t.x[0];
+    if (!dentro(x) || quiebros.some((q) => Math.abs(q - x) < 0.01)) continue;
+    if (!ejes.some((e) => Math.abs(e - x) < 0.01)) linea("ejes", [X(x), 2.6], [X(x), yPie]);
+    texto("cambia de pendiente", X(x), yPie - 0.6, H.barra, { h: "centro", v: "arriba" });
   }
 
   // ─── Encima: los nombres de los apoyos y de las vigas, y el título ───
@@ -550,15 +595,16 @@ export function dibujoPortico(g: GrupoPorticos, parte: ParteDibujo, letra: (clav
   }
   let yT = yN + (filasN.length - 1) * 3.8 + H.apoyo + 2.2;
   const anchoT = Math.max(W, 90);
-  const extra = parte.i === 1 ? textoIguales(g, nombre).flatMap((t) => renglones(t, H.barra, anchoT)) : [];
+  const cuesta = textoInclinado(p);
+  const extra = [...(cuesta ? [cuesta] : []), ...(parte.i === 1 ? textoIguales(g, nombre) : [])].flatMap((t) => renglones(t, H.barra, anchoT));
   for (const t of [...extra].reverse()) {
     texto(t, 0, yT, H.barra);
     yT += H.barra + 1;
   }
-  texto(`Pórtico ${numero} · ${nombre(planta)}${parte.de > 1 ? ` (parte ${parte.i} de ${parte.de})` : ""}`, 0, yT + 0.4, H.titulo, { negrita: true });
+  texto(`${g.primero.titulo ?? `Pórtico ${numero} · ${nombre(planta)}`}${parte.de > 1 ? ` (parte ${parte.i} de ${parte.de})` : ""}`, 0, yT + 0.4, H.titulo, { negrita: true });
 
   const caja = cajaPrimitivas(P, k);
-  return { dibujo: { id: `portico-${planta}-${numero}${parte.de > 1 ? `-${parte.i}` : ""}`, primitivas: P, escala: ESCALA_PORTICOS, caja }, ancho: (caja[2] - caja[0]) / k, alto: (caja[3] - caja[1]) / k };
+  return { dibujo: { id: `portico-${planta}-${numero}${parte.de > 1 ? `-${parte.i}` : ""}`, primitivas: P, escala: ESCALA_PORTICOS, caja, x0: wa }, ancho: (caja[2] - caja[0]) / k, alto: (caja[3] - caja[1]) / k };
 }
 
 /** Las secciones que marca un pórtico (o una parte), en el orden de sus vanos y sin repetir. */

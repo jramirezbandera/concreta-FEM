@@ -7,7 +7,7 @@
  * diámetro que sea (CO2-m, §8.57), y debajo, el total. La superior de un apoyo que va entera, sin las
  * corridas (la que propone el programa con otro diámetro), se puede pasar a refuerzo.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { sumarBarras, textoBarras, type ArmadoVanoViga, type BarrasCara } from "../../../src/comprobaciones/armado.ts";
 import type { OrigenBarra } from "../../../src/comprobaciones/despieceVigas.ts";
@@ -50,6 +50,7 @@ export function EditorBarra({
   onEscribir,
   onFijar,
   onCerrar,
+  pie,
 }: {
   barra: BarraElegida;
   vanos: readonly VanoPortico[];
@@ -63,6 +64,8 @@ export function EditorBarra({
   onEscribir: (destinos: readonly DestinoVano[], valor: object | null, que: string) => string | null;
   onFijar: (destinos: readonly DestinoVano[], si: boolean) => void;
   onCerrar: () => void;
+  /** Algo más que elegir, debajo de todo (en un plano: también en los pórticos iguales). */
+  pie?: ReactNode;
 }) {
   const caja = useRef<HTMLDivElement>(null);
   const [solo, setSolo] = useState(false);
@@ -209,6 +212,7 @@ export function EditorBarra({
           )}
         </footer>
       )}
+      {pie && <footer>{pie}</footer>}
     </div>
   );
 }

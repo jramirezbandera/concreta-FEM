@@ -31,6 +31,8 @@ export interface ApoyoPortico {
   /** Su eje y sus caras a lo largo del pórtico, m. */
   eje: number;
   caras: [number, number];
+  /** En una viga inclinada, lo que mide de verdad, en planta: entre sus caras hay más, porque van a lo largo de la viga. */
+  ancho?: number;
   /** De qué es un pilar o una viga que no es de hormigón. */
   material?: "acero" | "madera" | "general";
 }
@@ -71,6 +73,41 @@ export interface Portico {
   x: [number, number];
   /** Donde una viga en polilínea cambia de dirección (se dibuja estirada), m. */
   quiebros: number[];
+  /** Si algún trozo va inclinado (bajo un faldón, con una rampa): los de cada pendiente (+, sube hacia la derecha). Su x es el largo real. */
+  pendientes?: { x: [number, number]; pendiente: number }[];
+}
+
+/** Menos pendiente que esto es una viga horizontal. */
+const SIN_PENDIENTE = 1e-4;
+/** Dos trozos seguidos con pendientes más parecidas que esto son el mismo. */
+const MISMA_PENDIENTE = 1e-3;
+
+/** Una viga con algún trozo inclinado: su largo real, sus trozos de cada pendiente y de su largo en planta al real. null, si es horizontal. */
+function inclinada(q: Consultas, viga: string): { L: number; trozos: { x: [number, number]; pendiente: number }[]; real: (plano: number) => number } | null {
+  const trozos: { x: [number, number]; pendiente: number }[] = [];
+  const pasos: { p: [number, number]; s: [number, number] }[] = [];
+  let p = 0;
+  for (const b of q.mapeo.piezas[viga] ?? []) {
+    const [s0, , , s3] = q.mapeo.barras[b]!.s;
+    const [i, j] = q.modelo.barras![b]!.nudos;
+    const dz = q.modelo.nudos[j]!.z - q.modelo.nudos[i]!.z;
+    const plano = Math.sqrt(Math.max((s3 - s0) ** 2 - dz ** 2, 0));
+    if (plano < 1e-9) continue;
+    const u = trozos[trozos.length - 1];
+    if (u && Math.abs(u.pendiente - dz / plano) < MISMA_PENDIENTE) u.x[1] = s3;
+    else trozos.push({ x: [s0, s3], pendiente: dz / plano });
+    pasos.push({ p: [p, p + plano], s: [s0, s3] });
+    p += plano;
+  }
+  if (!trozos.some((t) => Math.abs(t.pendiente) > SIN_PENDIENTE)) return null;
+  return {
+    L: pasos[pasos.length - 1]!.s[1],
+    trozos,
+    real: (x) => {
+      const t = pasos.find((y) => x <= y.p[1]) ?? pasos[pasos.length - 1]!;
+      return t.s[0] + ((x - t.p[0]) * (t.s[1] - t.s[0])) / (t.p[1] - t.p[0]);
+    },
+  };
 }
 
 interface Extremo {
@@ -121,7 +158,10 @@ export function porticosDe(q: Consultas): Portico[] {
     const h = s ? formaSeccion(s)?.h : undefined;
     const tipoM = m && m.tipo !== "hormigon" ? m.tipo : undefined;
     const material = { ...(h ? { canto: 1000 * h } : {}), ...(tipoM ? { material: tipoM } : {}), ...(s && (s.forma === "I" || (s.forma === "perfil" && (s.serie === "UPN" || s.serie === "2UPN"))) ? { alas: s.perfil.tf } : {}) };
-    return [{ v, pts, acumulado, material, L: acumulado[acumulado.length - 1]!, apoyos: r.valor.apoyos, vanos: r.valor.vanos, geometria }];
+    // Las estaciones de una viga inclinada van en su largo real, y las de sus puntos salen en planta
+    const cuesta = inclinada(q, v.id);
+    if (cuesta) acumulado.forEach((x, i) => (acumulado[i] = cuesta.real(x)));
+    return [{ v, pts, acumulado, material, cuesta, L: cuesta?.L ?? acumulado[acumulado.length - 1]!, apoyos: r.valor.apoyos, vanos: r.valor.vanos, geometria }];
   });
 
   // ─── Qué extremo sigue a cuál ────────────────────────────────────────────────────────────────
@@ -192,6 +232,7 @@ export function porticosDe(q: Consultas): Portico[] {
     const vanos: VanoPortico[] = [];
     const vigas: Portico["vigas"] = [];
     const quiebros: number[] = [];
+    const pendientes: NonNullable<Portico["pendientes"]> = [];
     let x0 = 0;
     cadena.forEach((c, k) => {
       const d = datos[c[0]]!;
@@ -207,6 +248,12 @@ export function porticosDe(q: Consultas): Portico[] {
       for (let i = 1; i < d.pts.length - 1; i++) {
         const [a, b] = [unitario(resta(d.pts[i]!, d.pts[i - 1]!)), unitario(resta(d.pts[i + 1]!, d.pts[i]!))];
         if (punto(a, b) < coseno) quiebros.push(X(d.acumulado[i]!));
+      }
+      const suyas = (d.cuesta?.trozos ?? [{ x: [0, d.L] as [number, number], pendiente: 0 }]).map((t): (typeof pendientes)[number] => (inv ? { x: [X(t.x[1]), X(t.x[0])], pendiente: t.pendiente ? -t.pendiente : 0 } : { x: [X(t.x[0]), X(t.x[1])], pendiente: t.pendiente }));
+      for (const t of inv ? suyas.reverse() : suyas) {
+        const u = pendientes[pendientes.length - 1];
+        if (u && Math.abs(u.pendiente - t.pendiente) < MISMA_PENDIENTE) u.x[1] = t.x[1];
+        else pendientes.push(t);
       }
       // Los apoyos: el del extremo compartido con la viga anterior es el mismo
       const indice = new Map<ApoyoPieza, number>();
@@ -234,6 +281,12 @@ export function porticosDe(q: Consultas): Portico[] {
       x0 += d.L;
     });
     const xs = [...apoyos.flatMap((a) => a.caras), ...vigas.flatMap((v) => v.x)];
+    const cuestas = pendientes.some((t) => Math.abs(t.pendiente) > SIN_PENDIENTE);
+    if (cuestas)
+      for (const a of apoyos) {
+        const t = pendientes.find((y) => a.eje <= y.x[1] + 1e-6) ?? pendientes[pendientes.length - 1]!;
+        a.ancho = (a.caras[1] - a.caras[0]) / Math.hypot(1, t.pendiente);
+      }
     const nombres = apoyos.map((a) => a.objeto).filter((o, i, t) => i === 0 || o !== t[i - 1]);
     return {
       id: vigas.map((v) => v.id).join("+"),
@@ -244,6 +297,7 @@ export function porticosDe(q: Consultas): Portico[] {
       vanos,
       x: [Math.min(...xs), Math.max(...xs)],
       quiebros,
+      ...(cuestas ? { pendientes } : {}),
     };
   });
   CACHE.set(q, porticos);

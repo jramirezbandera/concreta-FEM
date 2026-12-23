@@ -4,6 +4,7 @@
  * (`juntasMuros.ts`), la zapata de debajo y los anclajes de cada diámetro. Lo da la ficha de Comprobación,
  * y la app despieza con lo que se está escribiendo.
  */
+import { cotasPlantas } from "../compilador/cotas.ts";
 import type { ModeloFisico, Vec2 } from "../compilador/fisico.ts";
 import { DATOS_ARMADO, DIAMETROS, type DatosArmado } from "../comprobaciones/armado.ts";
 import { vuelosDeTramo, type ZapataCorrida } from "../comprobaciones/armadoCorridas.ts";
@@ -88,6 +89,7 @@ export function datosDespieceMuro(f: ModeloFisico, muro: string, corridas: Reado
   const w = f.muros?.find((x) => x.id === muro);
   const al = w ? alzadoMuro(f, muro) : null;
   if (!w || !al || al.alto === null) return null;
+  const zBase = cotasPlantas(f.plantas)[f.plantas.findIndex((x) => x.id === w.desde)] ?? 0;
   const ts = tramosEje(w.puntos);
   const cerrado = cerradoEje(w.puntos, ts);
   const extremos: GeometriaDespieceMuro["extremos"] = { inicio: null, fin: null };
@@ -110,6 +112,7 @@ export function datosDespieceMuro(f: ModeloFisico, muro: string, corridas: Reado
       espesor: w.espesor,
       largo: al.largo,
       alto: al.alto,
+      ...(zBase ? { zBase } : {}),
       plantas: al.plantas,
       huecos: al.huecos.map((h) => ({ desde: h.desde, hasta: h.hasta, z0: h.z0, z1: h.z1 })),
       quiebros: quiebros(w.puntos),

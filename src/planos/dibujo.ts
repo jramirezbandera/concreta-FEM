@@ -12,6 +12,7 @@
  * Puro: sin IO.
  */
 import type { Vec2 } from "../compilador/fisico.ts";
+import type { VanoPortico } from "../comprobaciones/porticos.ts";
 import { trozosSegmento } from "../compilador/poligonos.ts";
 import { negrita as NEGRITA, regular as REGULAR } from "./fuentes/arimo.ts";
 
@@ -43,9 +44,10 @@ export const CAPAS = {
   burbujas: { nombre: "EST-EJES-NOMBRE", color: 7, pluma: 0.13 },
   cotas: { nombre: "EST-COTAS", color: 1, pluma: 0.1 },
   pilares: { nombre: "EST-PILARES", color: 3, pluma: 0.3 },
-  pilaresFin: { nombre: "EST-PILARES-ACABAN", color: 2, pluma: 0.2, linea: "trazos" },
+  pilaresFin: { nombre: "EST-PILARES-ACABAN", color: 3, pluma: 0.3 },
+  pilaresDebajo: { nombre: "EST-PILARES-DEBAJO", color: 2, pluma: 0.2, linea: "trazos" },
   muros: { nombre: "EST-MUROS", color: 3, pluma: 0.3 },
-  murosFin: { nombre: "EST-MUROS-ACABAN", color: 2, pluma: 0.2, linea: "trazos" },
+  murosFin: { nombre: "EST-MUROS-ACABAN", color: 3, pluma: 0.3 },
   vigas: { nombre: "EST-VIGAS", color: 2, pluma: 0.2 },
   barras: { nombre: "EST-BARRAS", color: 2, pluma: 0.2 },
   forjados: { nombre: "EST-FORJADOS", color: 3, pluma: 0.3 },
@@ -57,6 +59,7 @@ export const CAPAS = {
   armaduraOtra: { nombre: "EST-ARMADURA-OTRA-PARTE", color: 7, pluma: 0.13, linea: "trazos" },
   reparto: { nombre: "EST-ARMADURA-REPARTO", color: 7, pluma: 0.13 },
   cercos: { nombre: "EST-CERCOS", color: 7, pluma: 0.13 },
+  pendiente: { nombre: "EST-PENDIENTES", color: 7, pluma: 0.35 },
   simbolos: { nombre: "EST-SIMBOLOS", color: 7, pluma: 0.13 },
   borrador: { nombre: "EST-BORRADOR", color: 9, pluma: 0.05, gris: 0.86 },
 } as const satisfies Record<string, DefCapa>;
@@ -71,8 +74,30 @@ export const TRAZOS: Record<"eje" | "trazos", number[]> = { eje: [8, 1.5, 1, 1.5
 export type AnclaH = "izquierda" | "centro" | "derecha";
 export type AnclaV = "base" | "medio" | "arriba";
 
+/** Una armadura de un vano: su clave («V3/0») y su campo («inferior», «cercosInicio»…). */
+export interface OrigenVano {
+  clave: string;
+  ruta: string;
+}
+
+/** Una parte armada, como en las comprobaciones: su pieza, su clave («P1/N2») y, en un pilar, su planta. */
+export interface ParteOrigen {
+  pieza: string;
+  clave: string;
+  planta?: string;
+}
+
+/**
+ * De qué sale una línea o un texto, para pincharlo en la app (`zonas.ts`): un refuerzo o unos cercos de
+ * una losa («L1/R3», «L1/C2»), los cercos de punzonamiento de un pilar en una planta, unas barras o unos
+ * cercos de un pórtico («N1/3»), el armado de unas partes iguales (los tramos de un grupo de pilares, sus
+ * zapatas o un muro) o una pieza del modelo. No sale en el DXF ni en el PDF.
+ */
+export type OrigenPlano = { tipo: "elemento"; id: string } | { tipo: "punzonamiento"; pilar: string; planta: string } | { tipo: "barra"; portico: string; origen: OrigenVano[] } | { tipo: "armado"; de: "pilares" | "zapatas" | "muros" | "encepados"; partes: ParteOrigen[]; ruta?: string } | { tipo: "pieza"; id: string };
+
 export interface TextoPlano {
   tipo: "texto";
+  de?: OrigenPlano;
   capa: Capa;
   p: Vec2;
   texto: string;
@@ -87,6 +112,7 @@ export interface TextoPlano {
 
 export interface CotaPlano {
   tipo: "cota";
+  de?: OrigenPlano;
   capa: Capa;
   /** Lo que se acota. */
   a: Vec2;
@@ -102,12 +128,12 @@ export interface CotaPlano {
 }
 
 export type Primitiva =
-  | { tipo: "linea"; capa: Capa; puntos: Vec2[]; cerrada?: boolean }
-  | { tipo: "circulo"; capa: Capa; c: Vec2; r: number }
+  | { tipo: "linea"; de?: OrigenPlano; capa: Capa; puntos: Vec2[]; cerrada?: boolean }
+  | { tipo: "circulo"; de?: OrigenPlano; capa: Capa; c: Vec2; r: number }
   /** Relleno de un color (par-impar). */
-  | { tipo: "relleno"; capa: Capa; anillos: Vec2[][] }
+  | { tipo: "relleno"; de?: OrigenPlano; capa: Capa; anillos: Vec2[][] }
   /** Rayado: rectas a `angulo` grados separadas `paso` mm de papel. */
-  | { tipo: "rayado"; capa: Capa; anillos: Vec2[][]; angulo: number; paso: number }
+  | { tipo: "rayado"; de?: OrigenPlano; capa: Capa; anillos: Vec2[][]; angulo: number; paso: number }
   | TextoPlano
   | CotaPlano;
 
@@ -120,6 +146,8 @@ export interface Dibujo {
   escala: number;
   /** Lo que ocupa, m (con sus ejes y sus cotas). */
   caja: Caja;
+  /** En el alzado de un pórtico, la x del pórtico en la x = 0 del dibujo, m. */
+  x0?: number;
 }
 
 export interface Ventana {
@@ -130,10 +158,21 @@ export interface Ventana {
   centro: Vec2;
 }
 
+/** Un pórtico de una lámina: lo que hace falta para cambiar su armado, y los que se dibujan con él por ser iguales. */
+export interface PorticoLamina {
+  /** «N1/3»: su planta y su número. */
+  id: string;
+  /** «Pórtico 3 de Planta primera». */
+  nombre: string;
+  vanos: VanoPortico[];
+  apoyos: { objeto: string }[];
+  iguales: { nombre: string; vanos: Pick<VanoPortico, "clave" | "viga" | "invertida">[] }[];
+}
+
 export interface Lamina {
   id: string;
   /** El apartado del juego al que pertenece. */
-  tipo: "replanteo" | "forjados" | "porticos";
+  tipo: "replanteo" | "forjados" | "porticos" | "pilares" | "cimentacion" | "muros";
   /** La planta que dibuja (la primera, si son varias) y todas las suyas. */
   planta?: string;
   plantas?: string[];
@@ -146,6 +185,8 @@ export interface Lamina {
   /** El texto de la escala del cajetín. */
   escala: string;
   ventanas: Ventana[];
+  /** Los pórticos que dibuja, para editarlos desde ella. */
+  porticos?: PorticoLamina[];
   /** Lo que va en la hoja, en mm. */
   papel: Primitiva[];
   /** Por qué no es definitiva; vacía, lo es. */
@@ -266,9 +307,9 @@ export function rectasRayado(anillos: readonly (readonly Vec2[])[], angulo: numb
 
 /** Lo que queda en el papel, en mm: líneas, círculos, rellenos y textos. */
 export type PrimitivaPapel =
-  | { tipo: "linea"; capa: Capa; puntos: Vec2[]; cerrada?: boolean }
-  | { tipo: "circulo"; capa: Capa; c: Vec2; r: number }
-  | { tipo: "relleno"; capa: Capa; anillos: Vec2[][] }
+  | { tipo: "linea"; de?: OrigenPlano; capa: Capa; puntos: Vec2[]; cerrada?: boolean }
+  | { tipo: "circulo"; de?: OrigenPlano; capa: Capa; c: Vec2; r: number }
+  | { tipo: "relleno"; de?: OrigenPlano; capa: Capa; anillos: Vec2[][] }
   | TextoPlano;
 
 export interface GrupoPapel {
@@ -299,8 +340,9 @@ function resolver(ps: readonly Primitiva[], k: number, a: (p: Vec2) => Vec2): Pr
         break;
       case "cota": {
         const c = partesCota(p, k);
-        for (const l of c.lineas) r.push({ tipo: "linea", capa: p.capa, puntos: l.map(a) });
-        r.push({ ...c.texto, p: a(c.texto.p) });
+        const de = p.de ? { de: p.de } : {};
+        for (const l of c.lineas) r.push({ tipo: "linea", capa: p.capa, puntos: l.map(a), ...de });
+        r.push({ ...c.texto, p: a(c.texto.p), ...de });
       }
     }
   }

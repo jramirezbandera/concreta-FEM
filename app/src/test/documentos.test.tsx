@@ -21,7 +21,7 @@ import type { Pedido } from "../../../src/visor/protocolo.ts";
 import type { EstadoSesion } from "../../../src/visor/sesion.ts";
 import { ContextoPaneles, useAlmacenPaneles } from "../armazon/paneles.ts";
 import { ContextoVisor } from "../contexto.ts";
-import { EspacioDocumentos } from "../pantallas/Documentos.tsx";
+import { agruparLaminas, EspacioDocumentos, olvidarLamina } from "../pantallas/Documentos.tsx";
 import type { ClienteSesion } from "../sesion/cliente.ts";
 import type { Edicion, ProyectoAbierto } from "../sesion/useProyecto.ts";
 
@@ -62,6 +62,7 @@ afterEach(() => {
   cleanup();
   sacado = [];
   localStorage.clear();
+  olvidarLamina();
 });
 
 const cliente = (o: { espera?: Promise<void> } = {}) =>
@@ -105,6 +106,26 @@ const SIN_CALCULAR = { borrador: { "*": ["El modelo no está calculado."] } };
 const TTF = { regularTtf, negritaTtf };
 
 describe("PL · la pestaña Documentos", () => {
+  it("la lista va por apartados, con el forjado de cada planta en el suyo y ningún nombre perdido", () => {
+    const l = (tipo: "replanteo" | "forjados" | "porticos", titulo: string) => ({ tipo, titulo });
+    const g = agruparLaminas([
+      l("replanteo", "Replanteo de cimentación (zona 1 de 2)"),
+      l("replanteo", "Replanteo: Planta baja"),
+      l("forjados", "Planta baja: refuerzos inferiores en X"),
+      l("forjados", "Planta baja: cercos (zona 2 de 2)"),
+      l("forjados", "Cubierta: refuerzos superiores en Y"),
+      l("forjados", "Otra cosa"),
+      l("porticos", "Pórticos: Planta baja, 1 a 4"),
+    ]);
+    expect(g.map((x) => [x.nombre, x.laminas.map((y) => y.texto)])).toEqual([
+      ["Replanteo", ["Cimentación (zona 1 de 2)", "Planta baja"]],
+      ["Forjado de Planta baja", ["Inferiores en X", "Cercos (zona 2 de 2)"]],
+      ["Forjado de Cubierta", ["Superiores en Y"]],
+      ["Forjados", ["Otra cosa"]],
+      ["Pórticos", ["Planta baja, 1 a 4"]],
+    ]);
+  });
+
   it("lista las láminas y dibuja la elegida", async () => {
     render(<Pantalla cl={cliente()} />);
     const j = juegoPlanos(PROYECTO, SIN_CALCULAR);
@@ -139,8 +160,10 @@ describe("PL · la pestaña Documentos", () => {
       });
       expect(screen.getByText("Replanteo")).toBeTruthy();
       expect(screen.getByText("Pórticos")).toBeTruthy();
-      expect(screen.getByText("Forjados")).toBeTruthy();
-      const forjado = [...document.querySelectorAll<HTMLElement>(".fila-lamina")].find((x) => /Superiores X · /.test(x.textContent!))!;
+      const planta = PROYECTO.modelo.losas![0]!.planta;
+      const nombre = PROYECTO.modelo.plantas.find((x) => x.id === planta)!.nombre ?? planta;
+      expect(screen.getByText(`Forjado de ${nombre}`)).toBeTruthy();
+      const forjado = [...document.querySelectorAll<HTMLElement>(".fila-lamina")].find((x) => /Superiores/.test(x.textContent!))!;
       fireEvent.click(forjado);
       const suya = await screen.findByRole("img", { name: new RegExp(`Lámina ${forjado.querySelector(".mono")!.textContent!}`) });
       await waitFor(() => expect(suya.querySelector("svg")!.textContent).toMatch(/10Ø12c\/20 L=\d+/));
@@ -148,6 +171,98 @@ describe("PL · la pestaña Documentos", () => {
       const numero = fila.querySelector(".mono")!.textContent!;
       const hoja = await screen.findByRole("img", { name: new RegExp(`Lámina ${numero}`) });
       await waitFor(() => expect(hoja.querySelector("svg")!.textContent).toContain("Pórtico 1"));
+    } finally {
+      [at, estado] = [antes, de];
+    }
+  }, 60_000);
+
+  it("un clic en una barra de la lámina la cambia en la obra, y la lámina se rehace", async () => {
+    const vano = { inferior: { n: 3, diametro: 16 }, superior: { n: 3, diametro: 16 }, cercos: { diametro: 8, separacion: 100 } };
+    const vigas = Object.fromEntries(PROYECTO.modelo.vigas!.map((v) => [v.id, v.puntos.slice(1).map(() => vano)]));
+    const M = { diametro: 10, separacion: 200 };
+    const losa = PROYECTO.modelo.losas![0]!.id;
+    const forjados = { [losa]: { base: { "x-inf": M, "x-sup": M, "y-inf": M, "y-sup": M }, refuerzos: [{ armadura: "x-sup", s: [0, 1.5], t: [1, 3], barras: { diametro: 12, separacion: 200 } }] } };
+    const plantas = PROYECTO.modelo.plantas.map((x) => x.id);
+    const pilares = Object.fromEntries(PROYECTO.modelo.pilares!.map((x) => [x.id, Object.fromEntries(plantas.slice(plantas.indexOf(x.hasta), plantas.indexOf(x.desde)).map((c) => [c, { esquinas: 16, cercos: { diametro: 8, separacion: 150 } }]))]));
+    const zapatas = Object.fromEntries(PROYECTO.modelo.pilares!.map((x) => [x.id, { B: 1.5, L: 1.5, h: 0.5, inferior: { x: { diametro: 12, separacion: 150 }, y: { diametro: 12, separacion: 150 } } }]));
+    const armado = { ...PROYECTO, armado: { vigas, forjados, pilares, zapatas } } as unknown as Proyecto;
+    const [antes, de] = [at, estado];
+    Element.prototype.setPointerCapture ??= () => {};
+    Element.prototype.hasPointerCapture ??= () => false;
+    try {
+      at = new Atendedor(antes.motor);
+      const a = await at.atender({ tipo: "abrir", texto: JSON.stringify(armado) });
+      const c = await at.atender({ tipo: "calcular" });
+      expect(a.ok && c.ok).toBe(true);
+      estado = { ...(c.ok ? (c.valor as EstadoSesion) : de), calculado: true } as EstadoSesion;
+      render(<Pantalla cl={cliente()} inicial={armado} />);
+      const abrir = async (que: RegExp) => {
+        const fila = await waitFor(() => {
+          const f = [...document.querySelectorAll<HTMLElement>(".fila-lamina")].find((x) => que.test(x.querySelector("[title]")!.getAttribute("title")!));
+          expect(f).toBeTruthy();
+          return f!;
+        });
+        fireEvent.click(fila);
+        return screen.findByRole("img", { name: new RegExp(`Lámina ${fila.querySelector(".mono")!.textContent!}`) });
+      };
+      const rotulo = (hoja: HTMLElement, que: RegExp) => [...hoja.querySelectorAll("text")].find((x) => que.test(x.textContent!));
+      /** Sin tamaño (jsdom), la hoja va a 1 px por mm desde su esquina. */
+      const pinchar = (hoja: HTMLElement, t: Element) => {
+        const [, x, y] = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(t.getAttribute("transform")!)!;
+        const en = { clientX: Number(x), clientY: Number(y), button: 0, pointerId: 1 };
+        fireEvent.pointerDown(hoja, en);
+        fireEvent.pointerUp(hoja, en);
+      };
+      // Un refuerzo de la losa
+      const hoja = await abrir(/refuerzos superiores/);
+      await waitFor(() => expect(rotulo(hoja, /Ø12c\/20/)).toBeTruthy());
+      pinchar(hoja, rotulo(hoja, /Ø12c\/20/)!);
+      fireEvent.change(await screen.findByRole("combobox", { name: /Diámetro|Ø/ }), { target: { value: "16" } });
+      expect(ultimo.armado!.forjados![losa]!.refuerzos![0]).toMatchObject({ barras: { diametro: 16, separacion: 200 }, fijo: true });
+      await waitFor(() => expect(rotulo(hoja, /Ø16c\/20/)).toBeTruthy());
+      // La inferior de un vano, en su pórtico y en los iguales: todos tienen el mismo armado
+      const alzado = await abrir(/^Pórticos: /);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await waitFor(() => expect(rotulo(alzado, /^3Ø16 L=/)).toBeTruthy());
+      const barra = [...alzado.querySelectorAll("text")].filter((x) => /^3Ø16 L=/.test(x.textContent!)).pop()!;
+      pinchar(alzado, barra);
+      const editor = await screen.findByRole("dialog");
+      const n = editor.querySelector<HTMLInputElement>("input.campo-n")!;
+      fireEvent.change(n, { target: { value: "5" } });
+      fireEvent.keyDown(n, { key: "Enter" });
+      const conCinco = Object.values(ultimo.armado!.vigas!).flatMap((v) => v.filter((x) => x && Object.values(x).some((y) => (y as { n?: number } | null)?.n === 5)));
+      expect(conCinco.length).toBeGreaterThan(0);
+      await waitFor(() => expect(rotulo(alzado, /^5Ø16 L=/)).toBeTruthy());
+      // Todos los que se dibujaban juntos han cambiado con él: ninguno se separa
+      const igual = /igual/.test(editor.textContent!);
+      if (igual) expect(conCinco.length).toBeGreaterThan(1);
+      fireEvent.keyDown(n, { key: "Escape" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      // Y quitar el refuerzo
+      const otra = await abrir(/refuerzos superiores/);
+      await waitFor(() => expect(rotulo(otra, /Ø16c\/20/)).toBeTruthy());
+      pinchar(otra, rotulo(otra, /Ø16c\/20/)!);
+      fireEvent.click(await screen.findByRole("button", { name: "Quitar el refuerzo" }));
+      expect(ultimo.armado!.forjados![losa]!.refuerzos ?? []).toHaveLength(0);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      // El cuadro de pilares: el Ø de las esquinas, en todos los que se dibujan juntos
+      const cuadro = await abrir(/^Cuadro de pilares/);
+      await waitFor(() => expect(rotulo(cuadro, /^4Ø16/)).toBeTruthy());
+      pinchar(cuadro, rotulo(cuadro, /^4Ø16/)!);
+      fireEvent.change(await screen.findByRole("combobox", { name: /^Esquinas/ }), { target: { value: "20" } });
+      const conVeinte = () => Object.values(ultimo.armado!.pilares!).filter((x) => Object.values(x).some((t) => t.esquinas === 20));
+      expect(conVeinte().length).toBeGreaterThan(1);
+      expect(conVeinte().every((x) => Object.values(x).some((t) => t.fijas?.includes("esquinas")))).toBe(true);
+      await waitFor(() => expect(rotulo(cuadro, /^4Ø20/)).toBeTruthy());
+      // Y una zapata, sólo en una: se dibuja aparte de sus iguales
+      const zs = await abrir(/^Cimentación: detalles/);
+      await waitFor(() => expect(rotulo(zs, /^\d+Ø12c\/15 L=/)).toBeTruthy());
+      pinchar(zs, rotulo(zs, /^\d+Ø12c\/15 L=/)!);
+      fireEvent.change(await screen.findByRole("combobox", { name: "Qué se cambia" }), { target: { value: "Parrilla inferior, según x (paralelas a B)" } });
+      fireEvent.click(screen.getByRole("checkbox"));
+      fireEvent.change(screen.getByRole("combobox", { name: /según x.*Ø/ }), { target: { value: "16" } });
+      expect(Object.values(ultimo.armado!.zapatas!).filter((x) => x.inferior!.x!.diametro === 16)).toHaveLength(1);
+      await waitFor(() => expect(rotulo(zs, /^\d+Ø16c\/15 L=/)).toBeTruthy());
     } finally {
       [at, estado] = [antes, de];
     }

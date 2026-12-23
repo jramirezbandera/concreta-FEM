@@ -9,7 +9,6 @@
  */
 import type { ObraProyecto } from "../agente/obra.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
-import { rotuloCota } from "../agente/render/ejes.ts";
 import { DATOS_ARMADO, textoBarrasForjado } from "../comprobaciones/armado.ts";
 import { comprobarPunzonamientos } from "../comprobaciones/punzonamiento.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
@@ -19,11 +18,15 @@ import { mPorMm, type Caja, type Lamina, type Primitiva, type Vec2, type Ventana
 import { ESCALAS, hoja, marcoYCajetin, ponerCuadros, rectangulo, type Cuadro, type Disposicion, type FilaCuadro, type Formato } from "./formato.ts";
 import type { PlanosProyecto } from "./datos.ts";
 import { motivosPiezas, motivosVigas, type MotivosBorrador } from "./estado.ts";
-import { laminasForjados } from "./laminasForjados.ts";
+import { laminasForjados, SIMBOLO_PENDIENTE, TEXTO_PENDIENTE } from "./laminasForjados.ts";
+import { laminasCimentacion } from "./laminasCimentacion.ts";
+import { laminasMuros } from "./laminasMuros.ts";
+import { laminasPilares, type LaminaSuelta } from "./laminasPilares.ts";
 import { repartirPorticos } from "./laminasPorticos.ts";
 import { BARRA_MAXIMA } from "../comprobaciones/despieceVigas.ts";
-import { agruparPorticos, ESCALA_PORTICOS, ESCALA_SECCIONES, numerarPorticos, textoBarra, vigasPorMuro, type GrupoPorticos, type PorticoNumerado } from "./porticos.ts";
-import { pilaresDePlanta, plantaConObra, replanteo, type Replanteo, type Simbolo } from "./replanteo.ts";
+import { agruparPorticos, ESCALA_PORTICOS, ESCALA_SECCIONES, numerarPorticos, textoBarra, vigasPorMuro, type GrupoPorticos, type PorticoNumerado, porticoLamina } from "./porticos.ts";
+import { inclinacionFisico } from "../compilador/inclinacion.ts";
+import { aspas, RAYADO_ACABA, conSigno, pilaresDePlanta, plantaConObra, replanteo, textoPendiente, type Replanteo, type Simbolo } from "./replanteo.ts";
 
 export interface ProyectoPlanos {
   nombre?: string;
@@ -58,7 +61,6 @@ const AIRE = 4;
 const SOLAPE = 20;
 
 const nombrePlanta = (f: ModeloFisico, id: string) => f.plantas.find((p) => p.id === id)?.nombre ?? id;
-const conSigno = (z: number) => `${z > 5e-4 ? "+" : z < -5e-4 ? "−" : "±"}${rotuloCota(Math.abs(z))}`;
 
 const numeroLamina = (n: number) => `E-${String(n).padStart(2, "0")}`;
 
@@ -81,7 +83,7 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
   const de = (planta: string, escala: number) => {
     const k = `${escala} ${planta}`;
     let r = guardados.get(k);
-    if (!r) guardados.set(k, (r = replanteo(f, p.armado, planta, escala, dePlanta(planta).map((x) => ({ numero: x.numero, vigas: x.portico.vigas.map((v) => v.id) })))));
+    if (!r) guardados.set(k, (r = replanteo(f, p.armado, planta, escala, dePlanta(planta).map((x) => ({ numero: x.numero, vigas: x.portico.vigas.map((v) => v.id) })), undefined, p.obra)));
     return r;
   };
   // El primer formato en que cabe la planta mayor
@@ -96,7 +98,7 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
   let laminas: Lamina[] = [];
   let avisos: string[] = [];
   const obra = p.nombre?.trim() || "Sin nombre";
-  const nueva = (l: Pick<Lamina, "id" | "tipo" | "planta" | "plantas" | "titulo" | "ventanas" | "avisos"> & { escala: string; borrador: string[] }, d: Disposicion, cuadros: Cuadro[]): Cuadro[] => {
+  const nueva = (l: Pick<Lamina, "id" | "tipo" | "planta" | "plantas" | "titulo" | "ventanas" | "porticos" | "avisos"> & { escala: string; borrador: string[] }, d: Disposicion, cuadros: Cuadro[]): Cuadro[] => {
     const h = hoja(formato, d);
     const numero = numeroLamina(laminas.length + 1);
     const c = ponerCuadros(cuadros, h.columnas);
@@ -167,16 +169,32 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
     return (f.losas ?? []).some((l) => l.planta === planta && p.armado?.forjados?.[l.id]) ? [{ titulo: "Armado de los forjados", filas: [{ tipo: "nota", texto: "Sólo la armadura base: no lleva refuerzos." }] }] : [];
   };
 
-  /** Los replanteos y los forjados, si las láminas de pórticos empiezan en la `base` + 1. */
+  // ─── Lo que no es de una planta: los pilares ───
+  const material = (id: string) => textoMaterial(f.materiales.find((m) => m.id === id));
+  const pilares = o.consultas ? laminasPilares(p, o.consultas, formato, material, (id) => nombrePlanta(f, id)) : null;
+  const cimentacion = o.consultas ? laminasCimentacion(p, o.consultas, formato, material, (id) => nombrePlanta(f, id)) : null;
+  const muros = laminasMuros(p, formato, material, (id) => nombrePlanta(f, id));
+  const sueltas: LaminaSuelta[] = [...(cimentacion?.laminas ?? []), ...muros.laminas, ...(pilares?.laminas ?? [])];
+
+  /** Los replanteos, lo suelto y los forjados, si las láminas de pórticos empiezan en la `base` + 1. */
   const montar = (base: number) => {
     laminas = [];
     avisos = [];
     for (const q of plantas) {
       const r = de(q.id, escala);
-      const cimentacion = r.simbolos.has("zapata") || (f.losas ?? []).some((l) => l.planta === q.id && l.cimentacion);
+      const cimentacion = r.simbolos.has("zapata") || r.simbolos.has("encepado") || (f.losas ?? []).some((l) => l.planta === q.id && l.cimentacion);
       const titulo = cimentacion ? `Replanteo de cimentación${/ciment/i.test(nombrePlanta(f, q.id)) ? "" : `: ${nombrePlanta(f, q.id)}`}` : `Replanteo: ${nombrePlanta(f, q.id)}`;
       const cuadros = cuadrosPlanta(p, q.id, cotas.get(q.id) ?? null, r, escala, propuestosNota(r)).concat(cuadroForjados(q.id), cuadroNumeros(q.id, base));
       enLaminas(r, { id: `replanteo-${q.id}`, tipo: "replanteo", planta: q.id, titulo, borrador: [...(o.borrador?.["*"] ?? []), ...(o.borrador?.[q.id] ?? [])] }, cuadros);
+    }
+    let siguen: Cuadro[] = [];
+    for (const [n, { piezas, cuadros, llena: _, ...l }] of sueltas.entries()) {
+      const borrador = motivosPiezas(o.borrador, piezas);
+      let sobran = nueva({ ...l, borrador }, "columna", [...cuadros, ...siguen]);
+      // Lo que no cabe sigue en la columna de la siguiente de su clase
+      siguen = sueltas[n + 1]?.tipo === l.tipo && !sueltas[n + 1]!.llena ? sobran : [];
+      if (siguen.length) continue;
+      for (let i = 0; sobran.length && i < 20; i++) sobran = nueva({ ...l, id: `${l.id}-cuadros${i ? `-${i + 1}` : ""}`, titulo: `${l.titulo}: cuadros`, ventanas: [], escala: "sin escala", avisos: [], borrador }, "cuadros", sobran);
     }
     const numeros = new Map<string, string>();
     for (const q of plantas)
@@ -211,7 +229,7 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
       ...quiebros.map((g) => `Pórtico ${g.primero.numero} de ${nombrePlanta(f, g.primero.planta)}: una de sus vigas cambia de dirección en planta. Se dibuja estirada, con sus barras rectas: revise su armado en el quiebro.`),
     ];
     const sobran = nueva(
-      { id: `porticos-${h.plantas[0]}-${n.indexOf(h) + 1}`, tipo: "porticos", planta: h.plantas[0]!, plantas: deHoja, titulo: `Pórticos: ${lasPlantas}${n.length > 1 ? ` (${n.indexOf(h) + 1} de ${n.length})` : ""}`, ventanas: h.ventanas, escala: `1:${ESCALA_PORTICOS}, 1:${ESCALA_SECCIONES}`, borrador: motivosVigas(o.borrador, [...new Set(suyos.flatMap((x) => x.portico.vigas.map((v) => v.id)))]), avisos: avisosH },
+      { id: `porticos-${h.plantas[0]}-${n.indexOf(h) + 1}`, tipo: "porticos", planta: h.plantas[0]!, plantas: deHoja, titulo: `Pórticos: ${lasPlantas}${n.length > 1 ? ` (${n.indexOf(h) + 1} de ${n.length})` : ""}`, ventanas: h.ventanas, porticos: h.grupos.map((g) => porticoLamina(g, (id) => nombrePlanta(f, id))), escala: `1:${ESCALA_PORTICOS}, 1:${ESCALA_SECCIONES}`, borrador: motivosVigas(o.borrador, [...new Set(suyos.flatMap((x) => x.portico.vigas.map((v) => v.id)))]), avisos: avisosH },
       "columna",
       h.cuadros,
     );
@@ -227,7 +245,9 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
   if (deVigueta.length) avisos.push(`Los forjados de viguetas no llevan plano de armado, porque el programa no lo calcula: ${deVigueta.join(", ")}.`);
   if (conPunzonamiento.size && !o.consultas) avisos.push("Los cercos de punzonamiento salen con el modelo calculado.");
   if (punz && !punz.valido) avisos.push("Los cercos de punzonamiento no se dibujan: su comprobación da un error.");
+  avisos.push(...(cimentacion?.avisos ?? []), ...muros.avisos, ...(pilares?.avisos ?? []));
   if (!o.consultas && (f.vigas ?? []).length) avisos.push("Los pórticos salen con el modelo calculado.");
+  if (!o.consultas && (f.pilares ?? []).length) avisos.push("El cuadro de pilares sale con el modelo calculado.");
   return { laminas, formato, escala, automatico: !Fdado && !Edada, avisos };
 }
 
@@ -239,7 +259,7 @@ function planoGuia(r: Pick<Replanteo, "dibujo">, zonas: readonly Caja[], esta: n
   const [x0, y0, x1, y1] = [Math.min(...zonas.map((z) => z[0])), Math.min(...zonas.map((z) => z[1])), Math.max(...zonas.map((z) => z[2])), Math.max(...zonas.map((z) => z[3]))];
   const e = Math.min(80 / (x1 - x0), 50 / (y1 - y0));
   const m = (q: Vec2): Vec2 => [(q[0] - x0) * e, (q[1] - y0) * e];
-  const dibujo: Primitiva[] = r.dibujo.primitivas.flatMap((p): Primitiva[] => (p.tipo === "linea" && ["pilares", "pilaresFin", "muros", "murosFin", "vigas"].includes(p.capa) ? [{ ...p, capa: "casetones", puntos: p.puntos.map(m) }] : []));
+  const dibujo: Primitiva[] = r.dibujo.primitivas.flatMap((p): Primitiva[] => (p.tipo === "linea" && ["pilares", "pilaresFin", "pilaresDebajo", "muros", "murosFin", "vigas"].includes(p.capa) ? [{ ...p, capa: "casetones", puntos: p.puntos.map(m) }] : []));
   zonas.forEach((c, i) => {
     dibujo.push(
       { tipo: "linea", capa: i === esta ? "marco" : "marcoFino", puntos: rectangulo([...m([c[0], c[1]]), (c[2] - c[0]) * e, (c[3] - c[1]) * e]), cerrada: true },
@@ -271,6 +291,7 @@ function cuadrosPorticos(p: ProyectoPlanos, gs: readonly GrupoPorticos[], partid
     "Cercos: cuántos, a qué separación y el desarrollo de cada uno con sus ganchos (estimado). El primero, a 5 cm de la cara del apoyo.",
     ...(piel ? ["Las barras de piel cuentan las de las dos caras."] : []),
     ...(partidos ? ["A trazos y entre paréntesis, las barras que están en la otra parte del pórtico."] : []),
+    ...(gs.some((g) => (g.primero.portico.pendientes?.length ?? 0) > 1) ? ["Donde una viga cambia de pendiente, las barras que pasan se doblan con ella: aquí se dibujan rectas."] : []),
     "Cada sección es la del centro del vano que lleva su letra.",
   ];
   return [
@@ -280,6 +301,16 @@ function cuadrosPorticos(p: ProyectoPlanos, gs: readonly GrupoPorticos[], partid
 }
 
 // ─── Los cuadros de una planta ──────────────────────────────────────────────────────────────
+
+/** Los forjados inclinados de una planta: su pendiente y sus cotas de abajo y de arriba. */
+function inclinados(f: ModeloFisico, planta: string): { id: string; pendiente: number; z: [number, number] }[] {
+  const inc = inclinacionFisico(f);
+  return [...(f.losas ?? []), ...(f.panos ?? [])].filter((l) => l.planta === planta).flatMap((l) => {
+    const p = inc.plano(l.id);
+    const zs = p ? l.contorno.map((q) => inc.cotaLosa(l.id, q[0]!, q[1]!)!) : [];
+    return p ? [{ id: l.id, pendiente: p.pendiente, z: [Math.min(...zs), Math.max(...zs)] as [number, number] }] : [];
+  });
+}
 
 const textoMaterial = (m: Material | undefined): string => (!m ? "" : m.tipo === "hormigon" && !m.id.includes(String(m.fck)) ? `${m.id} (fck ${m.fck} N/mm²)` : m.id);
 
@@ -302,6 +333,7 @@ function cuadrosPlanta(p: ProyectoPlanos, planta: string, cota: number | null, r
   const planta_: FilaCuadro[] = [
     ...dato("Planta", nombrePlanta(f, planta)),
     ...dato(losaC || hayZ ? "Cota de la cara superior" : "Cota del forjado", cota === null ? "" : `${conSigno(cota)} m`),
+    ...inclinados(f, planta).map((x) => ({ tipo: "dato" as const, nombre: `${x.id}, inclinado`, valor: `${textoPendiente(x.pendiente)}; de ${conSigno(x.z[0])} a ${conSigno(x.z[1])} m` })),
     ...dato("Forjados", unicos([...losas.map((l) => l.material), ...panos.map((l) => sec(l.seccion))])),
     ...dato("Vigas", unicos(vigas.map((v) => sec(v.seccion)))),
     ...dato("Pilares", unicos(pilares.map((x) => (x.encima ?? x.debajo)?.material))),
@@ -318,17 +350,21 @@ function cuadrosPlanta(p: ProyectoPlanos, planta: string, cota: number | null, r
   const linea = (capa: Extract<Primitiva, { tipo: "linea" }>["capa"], puntos: Vec2[], cerrada = false): Primitiva => ({ tipo: "linea", capa, puntos, ...(cerrada ? { cerrada } : {}) });
   const caja = (capa: Extract<Primitiva, { tipo: "linea" }>["capa"], x = 2.5, y = 0, w = 5, h = 5) => linea(capa, rectangulo([x, y, w, h]), true);
   const rayado = (x: number, y: number, w: number, h: number): Primitiva => ({ tipo: "rayado", capa: "rayado", anillos: [rectangulo([x, y, w, h])], angulo: 45, paso: 1 });
+  const acaba = (x: number, y: number, w: number, h: number): Primitiva => ({ tipo: "rayado", capa: "rayado", anillos: [rectangulo([x, y, w, h])], ...RAYADO_ACABA });
   const S: [Simbolo, Primitiva[], string][] = [
     ["pilar", [caja("pilares"), rayado(2.5, 0, 5, 5)], "Pilar que sigue o arranca en esta planta"],
-    ["pilar-cambia", [caja("pilares", 3.2, 0.7, 3.6, 3.6), rayado(3.2, 0.7, 3.6, 3.6), caja("pilaresFin")], "Pilar que cambia de sección: a trazos, la de debajo"],
-    ["pilar-acaba", [caja("pilaresFin")], "Pilar que acaba en esta planta"],
+    ["pilar-cambia", [caja("pilares", 3.2, 0.7, 3.6, 3.6), rayado(3.2, 0.7, 3.6, 3.6), caja("pilaresDebajo")], "Pilar que cambia de sección: a trazos, la de debajo"],
+    ["pilar-acaba", [caja("pilaresFin"), acaba(2.5, 0, 5, 5)], "Pilar que acaba en esta planta"],
     ["muro", [caja("muros", 0, 1, 10, 3), rayado(0, 1, 10, 3)], "Muro de hormigón, con su espesor (e), en cm"],
-    ["muro-acaba", [caja("murosFin", 0, 1, 10, 3)], "Muro que acaba en esta planta"],
+    ["muro-acaba", [caja("murosFin", 0, 1, 10, 3), acaba(0, 1, 10, 3)], "Muro que acaba en esta planta"],
     ["viga", [linea("vigas", [[0, 4], [10, 4]]), linea("vigas", [[0, 1], [10, 1]])], "Viga: ancho × canto, en cm"],
     ["portico", [caja("simbolos", 2.5, 0.2, 5, 4.6), { tipo: "texto", capa: "texto", p: [5, 2.5], texto: "3", h: 2.5, anclaH: "centro", anclaV: "medio", negrita: true }], "Número del pórtico, delante del nombre de su viga"],
     ["barra", [linea("barras", [[0, 2.5], [10, 2.5]])], "Barra, en proyección"],
     ["zapata", [caja("cimentacion", 0, 0, 10, 5)], "Zapata: medidas en planta y canto, en m"],
+    ["encepado", [caja("cimentacion", 0, 0, 10, 5), { tipo: "circulo", capa: "cimentacion", c: [2.5, 2.5], r: 1.2 }, { tipo: "circulo", capa: "cimentacion", c: [7.5, 2.5], r: 1.2 }], "Encepado y sus micropilotes: canto, en m"],
     ["viguetas", [linea("simbolos", [[0, 2.5], [10, 2.5]]), linea("simbolos", [[2, 3.5], [0, 2.5], [2, 1.5]]), linea("simbolos", [[8, 3.5], [10, 2.5], [8, 1.5]])], "Dirección de las viguetas"],
+    ["maciza", aspas([5, 2.5], 0, 2.5, 1).map((x) => linea("simbolos", x)), "Losa maciza"],
+    ["pendiente", SIMBOLO_PENDIENTE, TEXTO_PENDIENTE],
     ["caseton", [caja("casetones", 0, 0, 4.5, 5), caja("casetones", 5.5, 0, 4.5, 5)], "Casetón. Donde no hay, el forjado es macizo (ábacos y bordes)"],
     ["hueco", [caja("forjados", 0, 0, 10, 5), linea("huecos", [[0, 0], [10, 5]]), linea("huecos", [[0, 5], [10, 0]])], "Hueco"],
   ];

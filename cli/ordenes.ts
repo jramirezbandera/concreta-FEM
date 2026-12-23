@@ -135,7 +135,7 @@ const AYUDA = `fem — Concreta FEM 3D desde la línea de órdenes (docs/fem3d/a
   fem revisar <proyecto.json> [--recalcular]   sensatez e informe de revisión (A3)
   fem planos <proyecto.json> [--planta P]… [--formato A3|A2|A1|A0] [--escala 50|100|200] [--salida carpeta] [--recalcular]
       los planos del proyecto, ya montados, en un DXF (con una presentación por lámina) y un PDF, en la carpeta «planos» junto a él
-      (el de antes queda como .bak): el replanteo de cada planta. Sin formato ni escala, los elige según lo que ocupa la planta mayor.
+      (el de antes queda como .bak): el replanteo de cada planta, la cimentación, los muros, el cuadro de pilares, el armado de los forjados y los pórticos. Sin formato ni escala, los elige según lo que ocupa la planta mayor.
       Una lámina con piezas sin armar, sin comprobar o que no cumplen sale con «BORRADOR»; el cajetín, de «planos» en el proyecto
   fem importar-dxf <plano.dxf|plano.dwg> [--salida proyecto.json] [--capa-pilares C] [--capa-losas C] [--capa-ejes C]
       [--planta id:cota]… [--planta-losas id] [--material HA-30] [--espesor 0.30] [--unidades m|cm|mm] [--nombre N]
