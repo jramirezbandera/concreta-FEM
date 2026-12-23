@@ -144,3 +144,43 @@
 .v5-tipicos-grupo b { font-size: 12px; font-weight: 500; color: var(--color-text-primary); }
 .v5-tipicos-grupo small { font-size: 11px; line-height: 1.35; color: var(--color-text-tertiary); }
 .ges-tipico[data-hay] { opacity: .6; }
+
+/* Propiedades: los campos cortos de dos en dos, el nombre encima y la ayuda breve debajo */
+.form-datos[data-estilo="panel"] { padding: 10px 14px 8px; }
+.form-datos[data-estilo="panel"], .form-datos[data-estilo="panel"] .form-sub, .plantilla-v5 .py-1 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; align-items: start; }
+.form-datos[data-estilo="panel"] > :not(.campo) { grid-column: 1 / -1; margin-inline: 0; }
+.form-datos[data-estilo="panel"] > .px-3\.5 { padding-inline: 0; }
+.form-datos[data-estilo="panel"] > details > summary { margin-inline: 0; padding-inline: 0; }
+.form-datos[data-estilo="panel"] input[data-clave="nombre"] { font-family: var(--font-sans); }
+.form-datos[data-estilo="panel"] .form-sub > :not(.campo) { grid-column: 1 / -1; }
+.form-datos[data-estilo="panel"] .form-sub { padding: 2px 0 4px; }
+.form-datos[data-estilo="panel"] .campo, .plantilla-v5 .py-1 > .campo { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; padding: 0; grid-column: 1 / -1; }
+.form-datos[data-estilo="panel"] .campo[data-medio], .plantilla-v5 .py-1 > .campo:has(> .dib-unidad), .plantilla-v5 .py-1 > .campo:has(> select) { grid-column: auto; }
+.form-datos[data-estilo="panel"] .campo p, .plantilla-v5 .py-1 > .campo p { margin: 0; }
+.form-datos[data-estilo="panel"] > .campo-grupo { margin-top: 6px; margin-bottom: -2px; padding-inline: 0; }
+.plantilla-v5 .py-1 { padding: 4px 14px 8px; }
+.plantilla-v5 .py-1 > :not(.campo) { grid-column: 1 / -1; margin-inline: 0; }
+.plantilla-v5 .py-1 > .chk { padding-inline: 0; }
+.plantilla-v5 .campo > .dib-pf { width: 100%; }
+
+/* Los vínculos: la base, lo que sujeta un apoyo y las uniones */
+.v5-vinculo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.v5-simbolos { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 6px; }
+.v5-simbolos > button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 8px 4px 6px; border: 1px solid var(--color-border-main); border-radius: 8px; background: none; font-size: 12px; color: var(--color-text-secondary); cursor: pointer; }
+.v5-simbolos > button:hover { border-color: var(--color-border-strong); color: var(--color-text-primary); }
+.v5-simbolos > button[aria-checked="true"] { border-color: var(--color-accent); background: var(--color-tint-accent); color: var(--color-accent-text); }
+.v5-simbolos > button:focus-visible, .v5-gdl button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.v5-gdl { display: flex; flex-direction: column; gap: 4px; }
+.v5-gdl > div { display: flex; align-items: center; gap: 4px; }
+.v5-gdl > div > span { flex: 1; min-width: 0; font-size: 12px; color: var(--color-text-secondary); }
+.v5-gdl button { width: 36px; height: 24px; border: 1px solid var(--color-border-main); border-radius: 6px; background: none; font: 500 12px var(--font-mono); color: var(--color-text-tertiary); cursor: pointer; }
+.v5-gdl button[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-tint-accent); color: var(--color-accent-text); }
+.v5-uniones { display: block; width: 100%; height: auto; border: 1px solid var(--color-border-sub); border-radius: 8px; background: var(--color-bg-surface); }
+.v5-uniones text { fill: var(--color-text-secondary); font: 11px var(--font-sans); }
+.v5-union-pieza { stroke: var(--color-text-tertiary); stroke-width: 6; }
+.v5-union-nudo { stroke: var(--color-text-secondary); stroke-width: 2; }
+.v5-union { cursor: pointer; }
+.v5-union-rigida { fill: var(--color-text-primary); }
+.v5-union-libre { fill: var(--color-bg-primary); stroke: var(--color-state-ok); stroke-width: 2.5; }
+.v5-union-otra { fill: var(--color-bg-primary); stroke: var(--color-state-warn); stroke-width: 2.5; }
+.v5-union:hover > :is(rect, circle, path):not([fill="transparent"]) { stroke: var(--color-accent); stroke-width: 2.5; }

@@ -8,13 +8,12 @@
  * La ayuda de la herramienta y su error van en el aviso del lienzo, no aquí: el panel es la plantilla.
  */
 import { Check, Copy, FileImage, FlipHorizontal2, Move, Plus, RotateCw, Table2 } from "lucide-react";
-import { createContext, Fragment, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { comoUna, describirSeccion, type UsoSeccion } from "../../../src/editor/gestores.ts";
 import { cotasPlantas } from "../../../src/compilador/cotas.ts";
-import type { ModeloFisico, PuntoFijo, Seccion as SeccionFisica } from "../../../src/compilador/fisico.ts";
+import type { ModeloFisico } from "../../../src/compilador/fisico.ts";
 import type { ObraProyecto } from "../../../src/agente/obra.ts";
 import type { Seis, Vec3 } from "../../../src/motor/modelo.ts";
-import { medidasSeccion, SIGNOS_PUNTO_FIJO } from "../../../src/compilador/puntoFijo.ts";
 import { operacionProponerEjes, plantasPilar, type Alinear, type NombreHerramienta, type Plantillas } from "../../../src/editor/dibujo/herramientas.ts";
 import { ANCHO_ZUNCHO, COARTADOS, HUECO_MURO, pesoPlantillaForjado, plantillaLosaCimentacion, type PlantillaForjado } from "../../../src/editor/dibujo/piezas.ts";
 import { BOVEDILLA_POR_DEFECTO, BOVEDILLAS, CASETON_POR_DEFECTO, CASETONES, type Bovedilla, type Caseton } from "../../../src/compilador/pesoForjado.ts";
@@ -36,6 +35,8 @@ import { abrirGestor, EDITAR, esDelGestor, NUEVA, OpcionesGestor } from "../edit
 import { rotuloCota } from "../../../src/agente/render/ejes.ts";
 import { cota, fmt, plural } from "../fmt.ts";
 import { NombreCampo } from "../componentes/NombreCampo.tsx";
+import { FIJO, SelectorPuntoFijo } from "../editor/PuntoFijo.tsx";
+import { ControlCoartados } from "../editor/Vinculos.tsx";
 import type { ControladorDibujo, Instantanea } from "./controlador.ts";
 import { Grupo } from "../componentes/Grupo.tsx";
 import { Vacio } from "../componentes/Vacio.tsx";
@@ -167,18 +168,6 @@ export function plantillasEfectivas(m: ModeloFisico | null, t: Plantillas, caso?
   };
 }
 
-const FIJO: Record<PuntoFijo, string> = {
-  centro: "centro",
-  "mitad-derecha": "centro del lado derecho",
-  "mitad-izquierda": "centro del lado izquierdo",
-  "mitad-superior": "centro del lado superior",
-  "mitad-inferior": "centro del lado inferior",
-  "esquina-superior-derecha": "esquina superior derecha",
-  "esquina-superior-izquierda": "esquina superior izquierda",
-  "esquina-inferior-derecha": "esquina inferior derecha",
-  "esquina-inferior-izquierda": "esquina inferior izquierda",
-};
-
 const ALINEAR: { v: Alinear; texto: string; ayuda: string }[] = [
   { v: "eje", texto: "Eje", ayuda: "Eje a eje, por el punto fijo de los pilares." },
   { v: "izquierda", texto: "Cara izq.", ayuda: "La cara izquierda de la viga (según el sentido del dibujo) va en la del pilar en los tramos que nacen o acaban en uno, y en la línea dibujada en los demás." },
@@ -265,6 +254,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
     <PlantillaViva.Provider value={viva}>
     <div
       ref={region}
+      className="plantilla-v5"
       role="region"
       aria-label={`Dibujar · ${TITULO[h]}`}
       // Intro y Esc devuelven las teclas al dibujo (en un campo, las de la herramienta no cuentan)
@@ -316,13 +306,11 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
             </label>
             <CampoSeccion modelo={m} valor={t.pilar.seccion} tipo="P" editar={editar} onCambio={(s) => ponerPilar({ seccion: s })} />
             <NumeroCampo etiqueta="giro" unidad="°" valor={t.pilar.giro} onCambio={(g) => ponerPilar({ giro: g })} ayuda="Del canto h, desde +X y en sentido antihorario." />
-            <div className="campo" style={{ alignItems: "start" }}>
-              <span className="pt-1.5">punto fijo</span>
-              <div>
-                <SelectorPuntoFijo seccion={seccionPilar} giro={t.pilar.giro ?? 0} valor={t.pilar.fijo ?? "centro"} onCambio={(f) => ponerPilar({ fijo: f === "centro" ? undefined : f })} />
-              </div>
+            <div className="campo">
+              <NombreCampo texto="Punto fijo" />
+              <SelectorPuntoFijo seccion={seccionPilar} giro={t.pilar.giro ?? 0} valor={t.pilar.fijo ?? "centro"} onCambio={(f) => ponerPilar({ fijo: f === "centro" ? undefined : f })} />
               <p>
-                <span className="text-text-secondary">{FIJO[t.pilar.fijo ?? "centro"]}</span>: el punto de la sección que va donde se hace clic, en todas las plantas.
+                El clic pone <b className="font-medium text-text-secondary">{FIJO[t.pilar.fijo ?? "centro"]}</b> de la sección, y ahí se queda en todas las plantas.
               </p>
             </div>
           </div>
@@ -464,7 +452,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
               </select>
             </label>
             <Segmentado
-              etiqueta="lo dibujado"
+              etiqueta="Lo dibujado"
               valor={t.muro?.alinear ?? "eje"}
               opciones={[
                 ["eje", "Eje"],
@@ -794,31 +782,12 @@ function CampoMaterial({ modelo: m, valor, para, editar, onCambio }: { modelo: M
   );
 }
 
-const GDL = ["ux", "uy", "uz", "rx", "ry", "rz"] as const;
-const PRESETS: readonly (readonly [keyof typeof COARTADOS, string])[] = [
-  ["empotrado", "Empotrado"],
-  ["articulado", "Articulado"],
-  ["uz", "Sólo uz"],
-];
-
-/** Lo que coacciona un apoyo: los tres típicos y los seis GDL uno a uno. */
+/** Lo que sujeta un apoyo (`Vinculos.tsx`): los tres típicos y los seis movimientos uno a uno. */
 function CampoCoartados({ valor, onCambio }: { valor: Seis<boolean>; onCambio: (v: Seis<boolean>) => void }) {
-  const preset = PRESETS.find(([k]) => COARTADOS[k].every((x, i) => x === valor[i]))?.[0];
   return (
-    <>
-      <Segmentado etiqueta="coacciona" valor={preset ?? ("" as keyof typeof COARTADOS)} opciones={PRESETS} onCambio={(k) => onCambio(COARTADOS[k])} />
-      <div className="campo">
-        <span>GDL</span>
-        <div className="dib-gdl" role="group" aria-label="GDL coartados">
-          {GDL.map((g, i) => (
-            <button key={g} type="button" aria-pressed={valor[i]} onClick={() => onCambio(valor.map((x, j) => (j === i ? !x : x)) as unknown as Seis<boolean>)}>
-              {g}
-            </button>
-          ))}
-        </div>
-        <p>En ejes globales; los marcados no se mueven.</p>
-      </div>
-    </>
+    <div className="campo">
+      <ControlCoartados valor={valor} onCambio={onCambio} />
+    </div>
   );
 }
 
@@ -973,7 +942,7 @@ function PlantillaForjadoPanel({ modelo: m, t, poner, editar }: { modelo: Modelo
             ["poligono", "Polígono"],
           ]}
           onCambio={(modo) => poner({ modo })}
-          ayuda={(t.modo ?? "recuadro") === "recuadro" ? "Un clic dentro de un recuadro cerrado por vigas, muros, apoyos lineales o bordes de forjado: el contorno, por sus ejes, desde el vértice más cercano al clic." : "Clic a clic; Intro, doble clic o un clic en el primero lo cierra."}
+          ayuda={(t.modo ?? "recuadro") === "recuadro" ? "El contorno va por los ejes de lo que lo cierra, desde el vértice más cercano al clic." : "Clic a clic; Intro, doble clic o un clic en el primero lo cierra."}
         />
         {/* La de cimentación tiene su herramienta, junto a las zapatas */}
         {tipo !== "cimentacion" && <Segmentado etiqueta="tipo" valor={tipo} opciones={TIPOS_FORJADO.filter((x) => x !== "cimentacion").map((x) => [x, TIPO_FORJADO[x]] as const)} onCambio={(x) => poner({ modo: t.modo, tipo: x, zunchos: t.zunchos, anchoZuncho: t.anchoZuncho, abacos: t.abacos, desnivel: t.desnivel, pendiente: t.pendiente }, true)} />}
@@ -1183,54 +1152,6 @@ function PlantillaCargaPanel({ h, t, modelo: m, poner }: { h: NombreCargaH; t: P
         )}
       </div>
     </Seccion>
-  );
-}
-
-/**
- * El punto fijo sobre un dibujo de la sección, girada como en la planta: los nueve puntos, como
- * botones de radio (las flechas mueven el punto en los ejes de la sección).
- */
-function SelectorPuntoFijo({ seccion, giro, valor, onCambio }: { seccion: SeccionFisica | undefined; giro: number; valor: PuntoFijo; onCambio: (f: PuntoFijo) => void }) {
-  const med = medidasSeccion(seccion) ?? { h: 1, b: 1 };
-  const circular = seccion?.forma === "circular";
-  // Escala para que la huella girada quepa en la caja; ningún lado por debajo de 30 px
-  const r = (giro * Math.PI) / 180;
-  const [c, s] = [Math.abs(Math.cos(r)), Math.abs(Math.sin(r))];
-  const k = Math.min(132 / (med.h * c + med.b * s), 80 / (med.h * s + med.b * c));
-  const [w, alto] = [Math.max(40, med.h * k), Math.max(40, med.b * k)];
-  const [u0, v0] = SIGNOS_PUNTO_FIJO[valor];
-  const buscar = (u: number, v: number) => (Object.keys(SIGNOS_PUNTO_FIJO) as PuntoFijo[]).find((f) => SIGNOS_PUNTO_FIJO[f][0] === u && SIGNOS_PUNTO_FIJO[f][1] === v)!;
-  const tecla = (x: KeyboardEvent) => {
-    const d: Record<string, [number, number]> = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
-    const m = d[x.key];
-    if (!m) return;
-    x.preventDefault();
-    const f = buscar(Math.max(-1, Math.min(1, u0 + m[0])), Math.max(-1, Math.min(1, v0 + m[1])));
-    onCambio(f);
-    (x.currentTarget.querySelector(`[data-fijo="${f}"]`) as HTMLElement | null)?.focus();
-  };
-  return (
-    <div className="dib-pf" role="radiogroup" aria-label="Punto fijo" onKeyDown={tecla}>
-      <div className="dib-pf-sec" data-circular={circular} style={{ width: w, height: alto, transform: `rotate(${-giro}deg)` }}>
-        {(Object.keys(SIGNOS_PUNTO_FIJO) as PuntoFijo[]).map((f) => {
-          const [u, v] = SIGNOS_PUNTO_FIJO[f];
-          return (
-            <button
-              key={f}
-              type="button"
-              role="radio"
-              data-fijo={f}
-              aria-checked={f === valor}
-              aria-label={FIJO[f]}
-              title={FIJO[f]}
-              tabIndex={f === valor ? 0 : -1}
-              style={{ left: `${((u + 1) / 2) * 100}%`, top: `${((1 - v) / 2) * 100}%` }}
-              onClick={() => onCambio(f)}
-            />
-          );
-        })}
-      </div>
-    </div>
   );
 }
 

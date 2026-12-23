@@ -170,7 +170,7 @@ describe("la herramienta activa (V2c-1)", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Casetón" }), { target: { value: "perdido" } });
     expect(screen.getByRole("textbox", { name: "pp" }).getAttribute("data-falta")).toBe("true");
     fireEvent.change(screen.getByRole("combobox", { name: "Casetón" }), { target: { value: "hormigon" } });
-    expect(forjado.textContent).toMatch(/Un clic dentro de un recuadro/);
+    expect(forjado.textContent).toMatch(/El contorno va por los ejes de lo que lo cierra/);
     // Con zunchos, por defecto, con su ancho; sin ellos, sin el ancho; y no en un unidireccional
     const zunchos = screen.getByRole("checkbox", { name: "Con zunchos" }) as HTMLInputElement;
     expect(zunchos.checked).toBe(true);

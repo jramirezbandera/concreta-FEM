@@ -1,0 +1,81 @@
+/**
+ * Lo que define a un objeto, en una línea, para la cabecera de su ficha (interfaz v5, §3.1): «P40x40 ·
+ * HA-30 · de PB a CUB (6,20 m)». Sale del modelo, sin calcular nada.
+ */
+import { cotasPlantas } from "../compilador/cotas.ts";
+import type { ApoyoFisico, ApoyoLineal, Barra, CargaFisica, Losa, ModeloFisico, Muro, PanoUnidireccional, Pilar, Vec2, Viga } from "../compilador/fisico.ts";
+import type { NombreTabla } from "./tablas.ts";
+
+const num = (v: number, d = 2) => v.toFixed(d).replace(/\.?0+$/, "").replace(".", ",");
+const fijo = (v: number) => v.toFixed(2).replace(".", ",");
+const largo = (ps: readonly Vec2[]) => ps.slice(1).reduce((L, p, i) => L + Math.hypot(p[0] - ps[i]![0], p[1] - ps[i]![1]), 0);
+const area = (ps: readonly Vec2[]) => Math.abs(ps.reduce((a, p, i) => { const q = ps[(i + 1) % ps.length]!; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+const tramos = (n: number) => (n > 1 ? ` en ${n} tramos` : "");
+
+/** Lo que sujeta un apoyo, en palabras. */
+export function textoCoartados(c: readonly boolean[]): string {
+  const t = c.map((x) => (x ? "1" : "0")).join("");
+  const conocido: Record<string, string> = { "111111": "empotrado", "111000": "articulado", "001000": "sólo vertical", "000000": "no sujeta nada" };
+  if (conocido[t]) return conocido[t];
+  const ejes = ["X", "Y", "Z"];
+  const [des, gir] = [ejes.filter((_, i) => c[i]), ejes.filter((_, i) => c[i + 3])];
+  return [des.length && `sujeta ${des.join(", ")}`, gir.length && `no gira en ${gir.join(", ")}`].filter(Boolean).join("; ");
+}
+
+export function resumenObjeto(m: ModeloFisico, tabla: NombreTabla, o: { id: string }): string | null {
+  const seccion = (id: string) => {
+    const s = m.secciones.find((x) => x.id === id);
+    return s ? `${id} · ${s.material}` : id;
+  };
+  const cotas = cotasPlantas(m.plantas);
+  const cota = (id: string) => cotas[m.plantas.findIndex((p) => p.id === id)] ?? null;
+  const entre = (a: string, b: string) => {
+    const [za, zb] = [cota(a), cota(b)];
+    return `de ${a} a ${b}${za !== null && zb !== null ? ` (${fijo(zb - za)} m)` : ""}`;
+  };
+  const texto = (() => {
+  switch (tabla) {
+    case "pilares": {
+      const p = o as unknown as Pilar;
+      return `${seccion(p.seccion)} · ${entre(p.desde, p.hasta)}`;
+    }
+    case "vigas": {
+      const v = o as unknown as Viga;
+      return `${seccion(v.seccion)} · ${fijo(largo(v.puntos))} m${tramos(v.puntos.length - 1)} · en ${v.planta}`;
+    }
+    case "barras": {
+      const b = o as unknown as Barra;
+      const [za, zb] = [cota(b.inicio.planta), cota(b.fin.planta)];
+      const L = za !== null && zb !== null ? ` · ${fijo(Math.hypot(b.fin.x - b.inicio.x, b.fin.y - b.inicio.y, zb - za))} m` : "";
+      return `${seccion(b.seccion)}${L} · de ${b.inicio.planta} a ${b.fin.planta}`;
+    }
+    case "muros": {
+      const w = o as unknown as Muro;
+      return `${num(w.espesor * 100, 1)} cm · ${w.material} · ${fijo(largo(w.puntos))} m${tramos(w.puntos.length - 1)} · ${entre(w.desde, w.hasta)}`;
+    }
+    case "forjados": {
+      const f = o as unknown as Partial<Losa> & Partial<PanoUnidireccional> & { planta: string; contorno: Vec2[] };
+      const a = area(f.contorno) - (f.huecos ?? []).reduce((s, h) => s + area(h as Vec2[]), 0);
+      const que = f.espesor !== undefined ? `canto ${num(f.espesor * 100, 1)} cm · ${f.material}` : f.seccion ? seccion(f.seccion) : "";
+      return [que, `${num(a, 1)} m²`, `en ${f.planta}`].filter(Boolean).join(" · ");
+    }
+    case "apoyos": {
+      const a = o as unknown as ApoyoFisico;
+      return `${textoCoartados(a.coartados)} · en ${a.planta}`.replace(/^./, (c) => c.toUpperCase());
+    }
+    case "apoyosLineales": {
+      const a = o as unknown as ApoyoLineal;
+      return `${textoCoartados(a.coartados)} · ${fijo(largo(a.puntos))} m${tramos(a.puntos.length - 1)} · en ${a.planta}`.replace(/^./, (c) => c.toUpperCase());
+    }
+    case "cargas": {
+      const c = o as unknown as CargaFisica;
+      const caso = m.casos.find((x) => x.id === c.caso);
+      return `En el caso ${c.caso}${caso?.nombre ? ` · ${caso.nombre}` : ""}`;
+    }
+    default:
+      return null;
+  }
+  })();
+  // El número y su unidad no se separan al partir la línea
+  return texto && texto.replace(/(\d) (m²|cm|m)(?![\p{L}])/gu, "$1\u00a0$2");
+}

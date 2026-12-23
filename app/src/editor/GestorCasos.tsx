@@ -279,7 +279,7 @@ export function GestorCasos({ pedido }: { pedido: PedidoGestor }) {
               />
               <div className="v5-ges-cuerpo">
                 <div className="v5-ges-escrito" {...manejadores}>
-                  <FormularioObjeto id={actual.id} tabla="casos" sinTitulo estilo="ficha" diferido={{ control: ficha, alCambiar }} />
+                  <FormularioObjeto id={actual.id} tabla="casos" estilo="ficha" diferido={{ control: ficha, alCambiar }} />
                 </div>
                 <div className="v5-ges-lado">
                   <AyudaCaso caso={actual} m={m} campo={activo} />

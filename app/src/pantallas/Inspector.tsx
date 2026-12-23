@@ -5,14 +5,15 @@
  * físico (sin tablas, sólo un proyecto de sólo lectura).
  */
 import { Box, Crosshair, X } from "lucide-react";
-import { IcApoyo, IcApoyoLineal, IcBanda, IcCarga, IcCasos, IcEjes, IcForjado, IcMateriales, IcMuro, IcPilar, IcPlanta, IcSecciones, IcViga } from "../armazon/iconos.tsx";
+import { IcApoyo, IcApoyoLineal, IcBanda, IcBarra, IcLosaCimentacion, IcCarga, IcCasos, IcEjes, IcForjado, IcMateriales, IcMuro, IcPilar, IcPlanta, IcSecciones, IcViga } from "../armazon/iconos.tsx";
 import { Cabecera, ListaDiagnosticos, Seccion } from "../componentes/comunes.tsx";
 import { useVisor } from "../contexto.ts";
 import { fmt } from "../fmt.ts";
 import { usePedido } from "../sesion/usePedido.ts";
 import { FormularioObjeto, tablaDe } from "../editor/Formulario.tsx";
 import type { ModeloFisico } from "../../../src/compilador/fisico.ts";
-import { objetosTabla } from "../../../src/editor/tablas.ts";
+import { resumenObjeto } from "../../../src/editor/resumenObjeto.ts";
+import { objetosTabla, type NombreTabla } from "../../../src/editor/tablas.ts";
 
 /** La longitud de una polilínea del proyecto, m, y su número de tramos; null si no lo es. */
 function longitudPolilinea(ps: unknown): { L: number; n: number } | null {
@@ -24,16 +25,24 @@ function longitudPolilinea(ps: unknown): { L: number; n: number } | null {
 
 /** El tipo de un objeto como lo llama la app: losas y paños son forjados, con su tipo (la tabla Forjados). */
 export function etiquetaTipo(o: { tipo: string; datos: Record<string, unknown> }): string {
+  if (o.tipo === "losa" && o.datos.cimentacion) return "losa de cimentación";
   if (o.tipo === "losa") return `forjado · ${o.datos.reticular ? "reticular" : "losa maciza"}`;
   if (o.tipo === "paño") return "forjado · unidireccional";
   return o.tipo;
 }
+
+/** El tipo de un objeto por su tabla, mientras el worker no ha contestado (recién elegido, o compilando). */
+const TIPO_TABLA: Partial<Record<NombreTabla, string>> = {
+  plantas: "planta", pilares: "pilar", vigas: "viga", barras: "barra", muros: "muro", apoyos: "apoyo", apoyosLineales: "apoyo lineal", cargas: "carga", casos: "caso", secciones: "sección", materiales: "material",
+};
+const tipoLocal = (tabla: NombreTabla, datos: Record<string, unknown>): string => TIPO_TABLA[tabla] ?? (tabla === "forjados" ? ("seccion" in datos && !("material" in datos) ? "paño" : "losa") : "objeto");
 
 /** El icono de cada tipo de objeto, el de su herramienta en la barra. */
 const ICONO_TIPO: Record<string, Parameters<typeof Cabecera>[0]["icono"]> = {
   planta: IcPlanta,
   pilar: IcPilar,
   viga: IcViga,
+  barra: IcBarra,
   vigueta: IcViga,
   losa: IcForjado,
   paño: IcForjado,
@@ -84,6 +93,11 @@ export function Inspector({ id }: { id: string }) {
   // M-32: la longitud de una viga, un muro o un apoyo lineal y sus tramos, en la cabecera («puntos» es un texto)
   const local = ed && tabla ? objetosTabla(ed.proyecto.modelo, tabla).find((x) => x.id === id) : undefined;
   const largo = longitudPolilinea(((local ?? o?.datos) as { puntos?: unknown } | undefined)?.puntos);
+  // V5: lo que define a la pieza, en una línea («P40x40 · HA-30 · de PB a CUB (6,20 m)»)
+  const resumen = ed && tabla && local ? resumenObjeto(ed.proyecto.modelo, tabla, local) : null;
+
+  // Lo editado manda, como en `localizar`: con el worker por la versión anterior, el tipo ya es el de ahora
+  const que = local && tabla ? { tipo: tipoLocal(tabla, local as unknown as Record<string, unknown>), datos: local as unknown as Record<string, unknown> } : o;
 
   /** Planta donde mirar el objeto: la suya o, en un pilar o un muro, la actual si la atraviesa (si no, la de arriba). */
   const localizar = () => {
@@ -101,10 +115,9 @@ export function Inspector({ id }: { id: string }) {
 
   return (
     <>
-      <Cabecera icono={(o && ICONO_TIPO[o.tipo]) ?? Box} tipo={o ? etiquetaTipo(o) : "objeto"} titulo={id} mono detalle={largo ? `${fmt(largo.L, 2)} m${largo.n > 1 ? ` en ${largo.n} tramos` : ""}` : undefined}>
-        <button type="button" className="btn" onClick={localizar} disabled={!o && !tabla} title="Ir a la planta del objeto">
-          <Crosshair size={14} />
-          Localizar
+      <Cabecera icono={(que && (que.tipo === "losa" && que.datos.cimentacion ? IcLosaCimentacion : ICONO_TIPO[que.tipo])) ?? Box} tipo={que ? etiquetaTipo(que) : "objeto"} titulo={id} mono detalle={resumen ?? (largo ? `${fmt(largo.L, 2)} m${largo.n > 1 ? ` en ${largo.n} tramos` : ""}` : undefined)}>
+        <button type="button" className="ib" style={{ width: 28, height: 28 }} aria-label="Localizar" onClick={localizar} disabled={!o && !tabla} title="Localizar: ir a su planta">
+          <Crosshair size={16} />
         </button>
         <button type="button" className="ib" style={{ width: 28, height: 28 }} aria-label="Cerrar" title="Soltar (Esc)" onClick={() => setSeleccion(null)}>
           <X size={16} />
@@ -146,9 +159,8 @@ export function Inspector({ id }: { id: string }) {
                     Ver en Resultados
                   </button>
                 )}
-                {/* MU1: los mapas de los muros están en Losas (en el alzado y en el 3D) hasta el modo Muros de MU2 */}
                 {(o.tipo === "losa" || o.tipo === "muro") && (
-                  <button type="button" className="btn" onClick={() => irA("resultados", "losas")}>
+                  <button type="button" className="btn" onClick={() => irA("resultados", o.tipo === "losa" ? "losas" : "muros")}>
                     Ver en Resultados
                   </button>
                 )}

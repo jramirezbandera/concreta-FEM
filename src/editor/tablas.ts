@@ -154,9 +154,12 @@ const GDL = "seis cifras 1 o 0, en el orden N Vy Vz T My Mz («000011»)";
 const UNION = `empotrada (vacío) o lo que el extremo deja libre: ${GDL}; articulada, los dos giros de flexión`;
 const UNIONES = (): readonly Opcion[] => [
   { valor: "", texto: "Empotrada" },
-  { valor: "000011", texto: "Articulada (My y Mz libres)" },
-  { valor: "000111", texto: "Articulada y sin torsión (T, My y Mz libres)" },
+  { valor: "000011", texto: "Articulada" },
+  { valor: "000111", texto: "Articulada y sin torsión" },
 ];
+/** La unión de un tramo de pilar con su nudo: por defecto, rígida (el pilar es continuo). */
+const UNION_PILAR = `rígida (vacío) o lo que el pilar deja libre en ese extremo: ${GDL}; articulada, los dos giros de flexión`;
+const UNIONES_PILAR = (): readonly Opcion[] => UNIONES().map((o) => (o.valor ? o : { valor: "", texto: "Rígida" }));
 const COARTADOS = "seis cifras 1 o 0, en el orden ux uy uz rx ry rz («111111»)";
 
 /** Plantas entre dos (las de un pilar), en el orden del modelo. */
@@ -510,8 +513,8 @@ const pilares: DefTabla = {
       ayuda: "empotrado (por defecto), articulado o ninguno (apeado: nace sobre una viga, una losa, un muro u otro pilar). Vacía en una losa de cimentación, se apoya en ella",
       opciones: (ctx, f) => fijas(["empotrado", "articulado", "ninguno"], baseDefecto(f && losaBajo(ctx, f, "pilares")))(),
     },
-    { clave: "libBase", titulo: "lib. base", nombre: "Libre en la base", ayuda: GDL, defecto: () => "nada" },
-    { clave: "libCabeza", titulo: "lib. cabeza", nombre: "Libre en la cabeza", ayuda: GDL, defecto: () => "nada" },
+    { clave: "libBase", titulo: "lib. base", nombre: "En la base", ayuda: UNION_PILAR, opciones: UNIONES_PILAR },
+    { clave: "libCabeza", titulo: "lib. cabeza", nombre: "En la cabeza", ayuda: UNION_PILAR, opciones: UNIONES_PILAR },
   ],
   fila(o) {
     const p = o as unknown as Pilar;

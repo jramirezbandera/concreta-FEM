@@ -30,18 +30,30 @@ import { ArmadoBaseForjado, CotaForjado, FijarAbacos, PesoForjado, RigidezAliger
 import { TramosPilarPanel } from "./FichaPilar.tsx";
 import { AlzadoMuroPanel } from "./FichaMuro.tsx";
 import { ElegirAccion } from "./ElegirAccion.tsx";
+import { breve, esMedio } from "./presentacion.ts";
+import { FIJO, SelectorPuntoFijo } from "./PuntoFijo.tsx";
+import { BaseVinculo, CoartadosFicha, UnionesEsquema } from "./Vinculos.tsx";
+import type { PuntoFijo } from "../../../src/compilador/fisico.ts";
 import { abrirGestor, ARTICULO, esDelGestor, OpcionesGestor, pedidoCampo } from "./referencia.tsx";
 import { esSimbolo } from "../fmt.ts";
 import { useAlCambiar } from "./useAlCambiar.ts";
 
 /** El grupo que va plegado: lo que casi nunca hace falta (2026-10-28, cargas). */
 const AVANZADAS = "Opciones avanzadas";
+/** Los puntos en planta, que se cambian en el dibujo: plegados (un contorno de treinta vértices en una caja no se lee). */
+const COORDENADAS = "Coordenadas";
+/** Lo que sólo cuenta si una rampa cruza la pieza (LI7 a LI9). */
+const RAMPA = "Con una rampa";
+/** El primer grupo, sin título: la cabecera ya dice qué es. */
+const GENERAL = "General";
+const PLEGADOS: ReadonlySet<string> = new Set([AVANZADAS, COORDENADAS, RAMPA]);
 
 /** Los grupos de campos de una tabla, en orden; lo que no está en ninguno va al final, sin título. */
 const GRUPOS: Partial<Record<NombreTabla, readonly (readonly [string, readonly string[]])[]>> = {
   forjados: [
-    ["General", ["id", "nombre", "planta", "tipo"]],
-    ["Geometría en planta", ["contorno", "huecos", "abacos", "abacosPilares", "direccion", "paso"]],
+    [GENERAL, ["id", "nombre", "planta", "tipo"]],
+    ["Geometría en planta", ["direccion", "paso", "abacosPilares"]],
+    [COORDENADAS, ["contorno", "huecos", "abacos"]],
     ["Sección", ["espesor", "intereje", "nervio", "capa", "caseton", "seccion", "bovedilla"]],
     ["Cota", ["desnivel", "plano"]],
     ["Material y peso", ["material", "pp", "relleno", "procedencia"]],
@@ -49,18 +61,46 @@ const GRUPOS: Partial<Record<NombreTabla, readonly (readonly [string, readonly s
     ["Rigidez del aligerado", ["multiplicadores"]],
   ],
   pilares: [
-    ["General", ["id", "nombre"]],
-    ["Posición", ["x", "y", "giro", "fijo"]],
+    [GENERAL, ["id", "nombre"]],
+    ["Posición", ["x", "y", "giro"]],
+    ["Punto fijo", ["fijo"]],
     ["Plantas y sección", ["desde", "hasta", "seccion"]],
     ["Tramos", ["tramos"]],
-    ["Base y liberaciones", ["base", "libBase", "libCabeza"]],
+    ["Base", ["base"]],
+    ["Unión con el nudo", ["libBase", "libCabeza"]],
+    [RAMPA, ["cambioSeccion", "nivelCabeza"]],
+  ],
+  vigas: [
+    [GENERAL, ["id", "nombre"]],
+    ["Planta y sección", ["planta", "seccion", "insercion"]],
+    ["Uniones", ["libInicio", "libFin"]],
+    [RAMPA, ["nivel"]],
+    [COORDENADAS, ["puntos"]],
+  ],
+  barras: [
+    [GENERAL, ["id", "nombre"]],
+    ["Inicio", ["plantaInicio", "xInicio", "yInicio"]],
+    ["Fin", ["plantaFin", "xFin", "yFin"]],
+    ["Sección", ["seccion", "giro", "soloTraccion"]],
+    ["Uniones", ["libInicio", "libFin"]],
+    [RAMPA, ["nivelInicio", "nivelFin"]],
+  ],
+  apoyos: [
+    [GENERAL, ["id", "planta"]],
+    ["Posición", ["x", "y"]],
+    ["Lo que sujeta", ["coartados"]],
+  ],
+  apoyosLineales: [
+    [GENERAL, ["id", "planta"]],
+    ["Lo que sujeta", ["coartados"]],
+    [COORDENADAS, ["puntos"]],
   ],
   muros: [
-    ["General", ["id", "nombre"]],
-    ["Geometría en planta", ["puntos"]],
+    [GENERAL, ["id", "nombre"]],
     ["Plantas y sección", ["desde", "hasta", "espesor", "material"]],
     ["Base", ["base"]],
     ["Alzado", ["huecos"]],
+    [COORDENADAS, ["puntos"]],
   ],
   casos: [
     ["El caso", ["id", "nombre", "pesoPropio"]],
@@ -129,16 +169,33 @@ const CROQUIS: Partial<Record<NombreTabla, Record<string, ComponentType<PropsCro
     Terreno: TerrenoForjado,
     "Rigidez del aligerado": ({ rigidezReticular, ...p }) => <RigidezAligeradoPanel {...p} rigidez={rigidezReticular} />,
   },
-  pilares: { Tramos: TramosPilarPanel },
+  pilares: { Tramos: TramosPilarPanel, "Punto fijo": PuntoFijoFicha, Base: (p) => <BaseVinculo tabla="pilares" {...p} /> },
+  vigas: { Uniones: UnionesEsquema },
+  barras: { Uniones: UnionesEsquema },
+  apoyos: { "Lo que sujeta": CoartadosFicha },
+  apoyosLineales: { "Lo que sujeta": CoartadosFicha },
   // MU1: el alzado desarrollado del muro, con sus huecos uno a uno y sus empujes
-  muros: { Alzado: ({ id }) => <AlzadoMuroPanel id={id} /> },
+  muros: { Alzado: ({ id }) => <AlzadoMuroPanel id={id} />, Base: (p) => <BaseVinculo tabla="muros" {...p} /> },
   cargas: { Valor: ValorCarga },
   // V5: la acción de un caso, como tarjetas
   casos: { "Para las combinaciones": ({ fila, escribir, activo }) => <ElegirAccion fila={fila} escribir={escribir} activo={activo} /> },
 };
 
+/** El punto fijo de un pilar sobre su sección. */
+function PuntoFijoFicha({ fila, ctx, escribir, errores }: PropsCroquis) {
+  const valor = ((fila.fijo ?? "").trim() || "centro") as PuntoFijo;
+  const giro = Number((fila.giro ?? "").replace(",", ".")) || 0;
+  const vale = valor in FIJO;
+  return (
+    <div className="v5-vinculo">
+      <SelectorPuntoFijo seccion={ctx.modelo.secciones.find((s) => s.id === fila.seccion)} giro={giro} valor={vale ? valor : "centro"} onCambio={(f) => escribir("fijo", f === "centro" ? "" : f)} />
+      {errores.fijo ? <p className="error">{errores.fijo}</p> : <p className="v5-ayuda">En (x, y) va {valor === "centro" || !vale ? "el centro" : `el ${FIJO[valor]}`.replace("el esquina", "la esquina")} de la sección, en todas las plantas.</p>}
+    </div>
+  );
+}
+
 /** Los campos que no se enseñan como campo: los lleva el croquis de su grupo (los multiplicadores; el valor de una carga). */
-const EN_CROQUIS: Partial<Record<NombreTabla, ReadonlySet<string>>> = { forjados: new Set(["multiplicadores"]), pilares: new Set(["tramos"]), muros: new Set(["huecos"]), cargas: new Set(["q", "qb", "F", "M"]), casos: new Set(["tipo"]) };
+const EN_CROQUIS: Partial<Record<NombreTabla, ReadonlySet<string>>> = { forjados: new Set(["multiplicadores"]), pilares: new Set(["tramos", "fijo", "base"]), apoyos: new Set(["coartados"]), apoyosLineales: new Set(["coartados"]), muros: new Set(["huecos", "base"]), cargas: new Set(["q", "qb", "F", "M"]), casos: new Set(["tipo"]) };
 
 /** UI2-11: el nombre de obra del campo, si la columna lo tiene («Libre en la base» por «lib. base»). */
 const nombreCampo = (c: Columna) => c.nombre ?? c.titulo;
@@ -177,18 +234,21 @@ function Etiqueta({ c, estado, conUnidad, titulo }: { c: Columna; estado?: Estad
   );
 }
 
-/** Los campos por grupos, con el croquis de cada grupo si lo tiene; el de `AVANZADAS`, plegado salvo con `abrir`. */
-function Grupos<T>({ tabla, cosas, clave, campo, croquis, abrir }: { tabla: NombreTabla; cosas: readonly T[]; clave: (x: T) => string; campo: (x: T) => ReactNode; croquis?: (grupo: string) => ReactNode; abrir?: boolean }) {
+/**
+ * Los campos por grupos, con el croquis de cada grupo si lo tiene. Los de `PLEGADOS`, plegados salvo
+ * con `abrir` (AVANZADAS) o si `atencion` dice que uno suyo la pide (un error, un dato que falta).
+ */
+function Grupos<T>({ tabla, cosas, clave, campo, croquis, abrir, atencion }: { tabla: NombreTabla; cosas: readonly T[]; clave: (x: T) => string; campo: (x: T) => ReactNode; croquis?: (grupo: string) => ReactNode; abrir?: boolean; atencion?: (clave: string, grupo: string) => boolean }) {
   return (
     <>
       {agrupar(tabla, cosas, clave).map((g, i) =>
-        g.titulo === AVANZADAS ? (
-          <Plegado key={g.titulo} titulo={g.titulo} abierto={!!abrir}>
+        g.titulo && PLEGADOS.has(g.titulo) ? (
+          <Plegado key={g.titulo} titulo={g.titulo} abierto={(g.titulo === AVANZADAS && !!abrir) || g.cosas.some((c) => !!atencion?.(clave(c), g.titulo!))}>
             {g.cosas.map(campo)}
           </Plegado>
         ) : (
           <Fragment key={g.titulo ?? `g${i}`}>
-            {g.titulo && <h3 className="campo-grupo">{g.titulo}</h3>}
+            {g.titulo && g.titulo !== GENERAL && <h3 className="campo-grupo">{g.titulo}</h3>}
             {g.titulo && croquis?.(g.titulo)}
             {g.cosas.map(campo)}
           </Fragment>
@@ -207,7 +267,7 @@ function Plegado({ titulo, abierto, children }: { titulo: string; abierto: boole
   return (
     <details className="campo-plegado" open={abierta} onToggle={(e) => setAbierta(e.currentTarget.open)}>
       <summary className="campo-grupo">{titulo}</summary>
-      {children}
+      <div className="form-sub">{children}</div>
     </details>
   );
 }
@@ -238,16 +298,13 @@ export function FormularioObjeto({
   id,
   tabla,
   diferido,
-  sinTitulo,
-  estilo,
+  estilo = "panel",
 }: {
   id: string;
   tabla: NombreTabla;
   diferido?: { control: { current: ControlFicha | null }; alCambiar: (cambiado: boolean) => void };
-  /** Sin el título «Datos · …»: en un gestor, que ya dice qué se edita. */
-  sinTitulo?: boolean;
-  /** V5 «ficha»: el nombre encima del campo y su ayuda a la vista debajo (en un gestor, más ancho). */
-  estilo?: "ficha";
+  /** V5: «panel», Propiedades: los cortos de dos en dos y sólo la ayuda breve; «ficha»: el nombre encima del campo y su ayuda a la vista debajo (en un gestor, más ancho). */
+  estilo?: "ficha" | "panel";
 }) {
   const { proyecto, setSeleccion } = useVisor();
   const [foco, setFoco] = useState<string | null>(null);
@@ -382,7 +439,13 @@ export function FormularioObjeto({
   const estados = estadoCampos(def, actual, ctx, objeto);
   const Croquis = CROQUIS[tabla];
   /** Un clic en el croquis lleva al campo. */
-  const irACampo = (clave: string) => caja.current?.querySelector<HTMLElement>(`[data-clave="${clave}"]`)?.focus();
+  const irACampo = (clave: string) => {
+    const e = caja.current?.querySelector<HTMLElement>(`[data-clave="${clave}"]`);
+    // El de unas coordenadas está plegado
+    const plegado = e?.closest("details");
+    if (plegado) plegado.open = true;
+    e?.focus();
+  };
 
   const cuerpo = (
       <div className="form-datos" data-estilo={estilo} ref={caja}>
@@ -401,6 +464,7 @@ export function FormularioObjeto({
           cosas={def.columnas.filter((c) => !(def.aplica && !(borrador[c.clave] ?? fila[c.clave]) && !def.aplica(c.clave, actual)) && !(def.sobra?.(c.clave, ctx) && !(borrador[c.clave] ?? fila[c.clave])))}
           clave={(c) => c.clave}
           abrir={!!ABRIR_AVANZADAS[tabla]?.(actual)}
+          atencion={(k, g) => !!errores[k] || (!!estados[k]?.obligatorio && !(actual[k] ?? "").trim()) || (g === RAMPA && !!(actual[k] ?? "").trim())}
           croquis={(g) => {
             const C = Croquis?.[g];
             return (
@@ -430,6 +494,7 @@ export function FormularioObjeto({
                 <label
                   key={c.clave}
                   className="campo"
+                  data-medio={esMedio(c.clave) || undefined}
                   data-activo={(sobre ?? foco) === c.clave || undefined}
                   onFocus={() => setFoco(c.clave)}
                   onBlur={() => setFoco(null)}
@@ -490,7 +555,7 @@ export function FormularioObjeto({
                     />
                     </span>
                   )}
-                  {err ? <p className="error">{err}</p> : estilo === "ficha" && c.ayuda ? <p className="v5-ayuda">{ayudaCorta(c.ayuda)}</p> : null}
+                  {err ? <p className="error">{err}</p> : breve(tabla, c.clave) ? <p className="v5-ayuda">{breve(tabla, c.clave)}</p> : estilo === "ficha" && c.ayuda ? <p className="v5-ayuda">{ayudaCorta(c.ayuda)}</p> : null}
                 </label>
               );
           }}
@@ -501,7 +566,7 @@ export function FormularioObjeto({
         </p>
       </div>
   );
-  return sinTitulo ? cuerpo : <Seccion titulo={`Datos · ${def.titulo.toLowerCase()}`}>{cuerpo}</Seccion>;
+  return cuerpo;
 }
 
 /**
@@ -572,7 +637,7 @@ export function FormularioVarios({ ids, tabla }: { ids: readonly string[]; tabla
 
   return (
     <Seccion titulo={`Datos · ${ids.length} ${def.titulo.toLowerCase()}`}>
-      <div className="form-datos">
+      <div className="form-datos" data-estilo="panel">
         <p className="nota">Lo que escriba va a los {ids.length}; «varios» es que no lo tienen igual.</p>
         <Grupos
           tabla={tabla}
@@ -584,7 +649,7 @@ export function FormularioVarios({ ids, tabla }: { ids: readonly string[]; tabla
               const err = errores[clave];
               const opciones = c.columna.opciones && !c.columna.calculada ? c.columna.opciones(ctx) : null;
               return (
-                <label key={clave} className="campo">
+                <label key={clave} className="campo" data-medio={esMedio(clave) || undefined}>
                   <Etiqueta c={c.columna} conUnidad={!!opciones} />
                   {opciones ? (
                     <select

@@ -69,7 +69,7 @@ describe("Propiedades de un forjado", () => {
 
   it("por grupos, con lo obligatorio marcado y el pp que toma una maciza", () => {
     const { container } = montar("L1");
-    expect([...container.querySelectorAll(".campo-grupo")].map((h) => h.textContent)).toEqual(["General", "Geometría en planta", "Sección", "Cota", "Material y peso", "Armado base"]);
+    expect([...container.querySelectorAll(".campo-grupo")].map((h) => h.textContent)).toEqual(["Geometría en planta", "Coordenadas", "Sección", "Cota", "Material y peso", "Armado base"]);
     expect(nombre(screen.getByLabelText("canto"))).toBe("canto*");
     expect(nombre(screen.getByLabelText("Peso propio"))).toBe("Peso propio");
     expect((screen.getByLabelText("Peso propio") as HTMLInputElement).placeholder).toBe("6,25 = γ·canto");
@@ -138,7 +138,7 @@ describe("Propiedades de un pilar: sus tramos (2026-11-05)", () => {
   it("cada tramo con su sección; cambiar uno escribe la celda de los tramos en un paso", () => {
     // P6 del muestrario: de CIM a CUB, P30x30 salvo el tramo de CIM a PB (P40x40)
     const { container, editar } = montar("P6", "pilares");
-    expect([...container.querySelectorAll(".campo-grupo")].map((h) => h.textContent)).toEqual(["General", "Posición", "Plantas y sección", "Tramos", "Base y liberaciones"]);
+    expect([...container.querySelectorAll(".campo-grupo")].map((h) => h.textContent)).toEqual(["Posición", "Punto fijo", "Plantas y sección", "Tramos", "Base", "Unión con el nudo", "Con una rampa"]);
     // La celda no sale como campo: la lleva la lista
     expect(screen.queryByLabelText("tramos")).toBeNull();
     const filas = [...screen.getByTestId("tramos-pilar").querySelectorAll("tr")].map((tr) => tr.getAttribute("data-tramo"));
