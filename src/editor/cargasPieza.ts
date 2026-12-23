@@ -15,12 +15,16 @@
  * del compilador, A3-1); el de las barras y los muros, por metro o por m² (γ·A, γ·e), sin lo que el
  * compilador descuenta por los solapes (C2-g, C3-g).
  *
+ * Lo que una viga, un pilar o una barra recibe de los faldones y de las fachadas (VC4) va aparte, en
+ * `recibidasPieza`: no está escrito en ella, lo reparte el programa.
+ *
  * Puro: sin IO.
  */
 import { areaRegion, areaSeccion, gammaMaterial, pesoLosa, ppDePano, regionDe } from "../agente/sensatez.ts";
 import { geometriaCargas, presionEn, type GeometriaCarga, type V3 } from "../agente/render/cargas.ts";
-import { esReal, geometriaFaldon } from "../compilador/faldones.ts";
+import { esReal, geometriaFaldon, resolverFaldones, type CargaPieza } from "../compilador/faldones.ts";
 import { nieveObra } from "../compilador/nieve.ts";
+import { calcularViento, resolverViento } from "../compilador/viento.ts";
 import { coeficienteForma } from "../normas/cteNieve.ts";
 import type { CargaFisica, Faldon, ModeloFisico, Vec2 } from "../compilador/fisico.ts";
 import { fraccionEnRegiones, momentosInterseccion, puntoEnRegion } from "../compilador/poligonos.ts";
@@ -30,7 +34,7 @@ import type { Operacion } from "./operaciones.ts";
 import type { Objeto } from "./referencias.ts";
 import { idCarga } from "./tablas.ts";
 
-export type TipoPieza = "losa" | "pano" | "faldon" | "viga" | "pilar" | "muro";
+export type TipoPieza = "losa" | "pano" | "faldon" | "viga" | "pilar" | "barra" | "muro";
 
 export interface CargaSobrePieza {
   carga: CargaFisica;
@@ -68,6 +72,7 @@ export function tipoPieza(f: ModeloFisico, id: string): TipoPieza | null {
   if (f.faldones?.some((x) => x.id === id)) return "faldon";
   if (f.vigas?.some((x) => x.id === id)) return "viga";
   if (f.pilares?.some((x) => x.id === id)) return "pilar";
+  if (f.barras?.some((x) => x.id === id)) return "barra";
   if (f.muros?.some((x) => x.id === id)) return "muro";
   return null;
 }
@@ -149,13 +154,54 @@ export function cargasPieza(f: ModeloFisico, id: string): CargasPieza | null {
         if (r) cargas.push({ carga: c, ...r });
       }
     } else {
-      const nombra = (c: CargaFisica) => (c.tipo === "viga" && c.viga === id) || (c.tipo === "pilar" && c.pilar === id) || (c.tipo === "empuje" && c.muro === id);
+      const nombra = (c: CargaFisica) => (c.tipo === "viga" && c.viga === id) || (c.tipo === "pilar" && c.pilar === id) || (c.tipo === "barra" && c.barra === id) || (c.tipo === "empuje" && c.muro === id);
       if ((f.cargas ?? []).some((c) => c.caso === caso.id && nombra(c)))
         for (const g of geometriaCargas(f, caso.id).cargas) if (nombra(g.carga)) cargas.push({ carga: g.carga, F: resultante(g), parte: false });
     }
     casos.push({ caso: caso.id, cargas, F: cargas.reduce((s, x) => sumar(s, x.F), cero()) });
   }
   return { tipo, id, casos, pesoPropio: pesoPropioPieza(f, tipo, id) };
+}
+
+export interface RecibidaPieza {
+  /** El faldón o la fachada de donde viene. */
+  cara: string;
+  /** La carga del usuario que se reparte; sin ella, el viento del programa. */
+  carga?: string;
+  /** El área con la que se toma su coeficiente de viento, m²; sin ella, no depende del área (un porche, uno a mano). */
+  influencia?: number;
+  /** Por metro de la pieza, desde su primer extremo; `qb`, al final si varía. */
+  tramos: { desde: number; hasta: number; q: Vec3; qb?: Vec3 }[];
+  F: V3;
+}
+
+/** Lo que la pieza `id` recoge de los faldones y de las fachadas en un caso, también en uno del viento del programa. */
+export function recibidasPieza(f: ModeloFisico, id: string, caso: string): RecibidaPieza[] {
+  if (!f.faldones?.length && !f.fachadas?.length) return [];
+  const { modelo, origen } = resolverFaldones(f);
+  const deViento = `${caso}@`;
+  const r = new Map<string, RecibidaPieza>();
+  const viento = f.casos.some((c) => c.id === caso) ? null : calcularViento(f)?.viento?.caras;
+  const iCaso = viento?.variantes.findIndex((v) => v.casos.includes(caso)) ?? -1;
+  if (viento && iCaso < 0) return [];
+  for (const c of viento ? (resolverViento(f).modelo.cargas ?? []) : (modelo.cargas ?? [])) {
+    if (c.caso !== caso || !(c.tipo === "viga" ? c.viga === id : c.tipo === "pilar" ? c.pilar === id : c.tipo === "barra" && c.barra === id)) continue;
+    const x = c as CargaPieza;
+    const carga = origen.get(x.id);
+    const de = carga === undefined ? undefined : f.cargas!.find((y) => y.id === carga);
+    const cara = viento ? (x.id.startsWith(deViento) ? x.id.slice(deViento.length).split(":")[0] : undefined) : de?.tipo === "superficie" ? de.faldon : undefined;
+    if (cara === undefined) continue;
+    const clave = carga ?? cara;
+    const suya = viento?.caras.find((y) => y.id === cara);
+    const influencia = suya?.casos[iCaso]!.zonas.some((z) => z.cpe1 !== z.cpe10) ? suya.influencia[id] : undefined;
+    const y = r.get(clave) ?? { cara, ...(carga === undefined ? {} : { carga }), ...(influencia === undefined ? {} : { influencia }), tramos: [], F: cero() };
+    const [desde, hasta] = [x.desde ?? 0, x.hasta ?? x.desde ?? 0];
+    y.tramos.push({ desde, hasta, q: x.q, ...(x.qb ? { qb: x.qb } : {}) });
+    y.F = sumar(y.F, sumar([x.q[0], x.q[1], x.q[2]], x.qb ?? x.q), (hasta - desde) / 2);
+    r.set(clave, y);
+  }
+  for (const y of r.values()) y.tramos.sort((a, b) => a.desde - b.desde);
+  return [...r.values()];
 }
 
 function pesoPropioPieza(f: ModeloFisico, tipo: TipoPieza, id: string): PesoPropioPieza | null {
@@ -187,6 +233,8 @@ function pesoPropioPieza(f: ModeloFisico, tipo: TipoPieza, id: string): PesoProp
       return porSeccion(f.vigas!.find((x) => x.id === id)!.seccion);
     case "pilar":
       return porSeccion(f.pilares!.find((x) => x.id === id)!.seccion);
+    case "barra":
+      return porSeccion(f.barras!.find((x) => x.id === id)!.seccion);
     case "muro": {
       const w = f.muros!.find((x) => x.id === id)!;
       const m = material(w.material);
@@ -221,7 +269,8 @@ export function cargaEnPieza(f: ModeloFisico, t: PlantillaCargas, id: string, la
       break;
     }
     case "viga":
-    case "pilar": {
+    case "pilar":
+    case "barra": {
       const b = t.barra ?? {};
       if (!noNulo(b.q)) return "Escriba el valor de la carga (kN/m).";
       c = { tipo, [tipo]: id, ejes: b.ejes ?? "global", q: b.q, ...(noNulo(b.qb) ? { qb: b.qb } : {}) };
@@ -239,7 +288,7 @@ export function cargaEnPieza(f: ModeloFisico, t: PlantillaCargas, id: string, la
       break;
     }
     default:
-      return `${id} no es un forjado, una viga, un pilar ni un muro.`;
+      return `${id} no es un forjado, una viga, un pilar, una barra ni un muro.`;
   }
   const nuevo = idCarga(f, caso);
   const objeto = { ...c, id: nuevo, caso } as unknown as Objeto;
@@ -255,12 +304,15 @@ export interface ResumenTipo {
 
 /**
  * Las cargas de un caso en una planta, por tipo: las de la planta (superficie, lineal, puntual), las
- * de sus vigas, y las de los pilares y los muros que acaban en ella (su cabeza).
+ * de sus vigas, y las de los pilares, los muros y las barras que acaban en ella (su extremo de arriba).
  */
 export function resumenCaso(f: ModeloFisico, caso: string, planta: string): ResumenTipo[] {
   const vigas = new Set((f.vigas ?? []).filter((v) => v.planta === planta).map((v) => v.id));
   const pilares = new Set((f.pilares ?? []).filter((p) => p.hasta === planta).map((p) => p.id));
   const muros = new Set((f.muros ?? []).filter((m) => m.hasta === planta).map((m) => m.id));
+  // Las barras que llegan a la planta: las de una cubierta están en ella; un tornapuntas, en la de arriba
+  const nivel = new Map(f.plantas.map((p, k) => [p.id, k]));
+  const barras = new Set((f.barras ?? []).filter((b) => ((nivel.get(b.inicio.planta) ?? 0) <= (nivel.get(b.fin.planta) ?? 0) ? b.inicio.planta : b.fin.planta) === planta).map((b) => b.id));
   const forjados = [...(f.losas ?? []).map((x) => [x, "losa"] as const), ...(f.panos ?? []).map((x) => [x, "pano"] as const), ...(f.faldones ?? []).map((x) => [x, "faldon"] as const)].filter(([x]) => x.planta === planta).map(([x, t]) => [x, t, t === "faldon" ? crecimiento(f, x as Faldon) : null] as const);
   const r = new Map<CargaFisica["tipo"], ResumenTipo>();
   const anotar = (c: CargaFisica, F: V3) => {
@@ -268,7 +320,7 @@ export function resumenCaso(f: ModeloFisico, caso: string, planta: string): Resu
     r.set(c.tipo, { tipo: c.tipo, n: x.n + 1, F: sumar(x.F, F) });
   };
   const deLaPlanta = (c: CargaFisica) =>
-    ("planta" in c && c.planta === planta) || (c.tipo === "viga" && vigas.has(c.viga)) || (c.tipo === "pilar" && pilares.has(c.pilar)) || (c.tipo === "empuje" && muros.has(c.muro));
+    ("planta" in c && c.planta === planta) || (c.tipo === "viga" && vigas.has(c.viga)) || (c.tipo === "pilar" && pilares.has(c.pilar)) || (c.tipo === "barra" && barras.has(c.barra)) || (c.tipo === "empuje" && muros.has(c.muro));
   if (!(f.cargas ?? []).some((c) => c.caso === caso && deLaPlanta(c))) return [];
   for (const g of geometriaCargas(f, caso).cargas) {
     const c = g.carga;
@@ -276,7 +328,7 @@ export function resumenCaso(f: ModeloFisico, caso: string, planta: string): Resu
     if (c.tipo === "superficie") anotar(c, forjados.reduce((s, [x, t, k]) => sumar(s, enForjado(c, x, t, k?.(c))?.F ?? cero()), cero()));
     else anotar(c, resultante(g));
   }
-  const orden: CargaFisica["tipo"][] = ["superficie", "lineal", "puntual", "viga", "pilar", "empuje"];
+  const orden: CargaFisica["tipo"][] = ["superficie", "lineal", "borde", "puntual", "viga", "pilar", "barra", "empuje"];
   return orden.filter((t) => r.has(t)).map((t) => r.get(t)!);
 }
 

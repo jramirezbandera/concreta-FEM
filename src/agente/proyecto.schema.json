@@ -49,6 +49,10 @@
     "obra": {
       "$ref": "#/$defs/ObraProyecto",
       "description": "DO: los datos de la obra (`docs/fem3d/datos-obra.md`): el uso del edificio y el material por\ndefecto de cada tipo de elemento. Sólo para lo que se crea: no entran en la huella ni en el cálculo."
+    },
+    "planos": {
+      "$ref": "#/$defs/PlanosProyecto",
+      "description": "PL: los planos (`docs/fem3d/planos.md`): los datos de su cajetín y, si no se dejan al programa, su\nformato y su escala. No entran en la huella ni en el cálculo."
     }
   },
   "required": [
@@ -559,6 +563,24 @@
           },
           "description": "ZC: las zapatas combinadas (su id, «ZC1»…), cada una con sus pilares alineados, sus dimensiones\ny sus parrillas. Un pilar con combinada no lleva aislada."
         },
+        "micropilote": {
+          "$ref": "#/$defs/MicropiloteProyecto",
+          "description": "Fase EP: el micropilote de toda la obra: su tubo, su longitud y la placa de su cabeza. El terreno, en\n`obra.terreno.capas` (o su tope, en `obra.micropilotes`)."
+        },
+        "encepados": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Encepado"
+          },
+          "description": "Fase EP: el encepado de micropilotes de cada pilar (su id) que lo lleva: cuántos, a qué separación,\nsu canto y su armado. Un pilar con encepado no lleva zapata."
+        },
+        "encepadosCorridos": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/EncepadoCorrido"
+          },
+          "description": "Fase EP4: el encepado corrido de cada muro (su id) que va sobre micropilotes: en cuántas filas, a qué\nseparación, su canto y su armado. Un muro con encepado corrido no lleva zapata corrida."
+        },
         "vigasCimentacion": {
           "type": "object",
           "additionalProperties": {
@@ -885,6 +907,23 @@
       "additionalProperties": false,
       "description": "Barras intermedias de una cara, entre las de esquina; o las del anillo de un pilar circular."
     },
+    "BarrasEncepado": {
+      "type": "object",
+      "properties": {
+        "diametro": {
+          "type": "number"
+        },
+        "separacion": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "diametro",
+        "separacion"
+      ],
+      "additionalProperties": false,
+      "description": "Barras a una separación, mm."
+    },
     "BarrasForjado": {
       "type": "object",
       "properties": {
@@ -961,6 +1000,51 @@
       },
       "additionalProperties": false,
       "description": "El momento que cubre la armadura base de cada armadura, kN·m/m (≥ 0). La que no se da, no hay."
+    },
+    "CapaTerreno": {
+      "type": "object",
+      "properties": {
+        "espesor": {
+          "type": "number",
+          "description": "m."
+        },
+        "tipo": {
+          "enum": [
+            "cohesivo",
+            "granular"
+          ]
+        },
+        "rflim": {
+          "type": "number",
+          "description": "La resistencia unitaria **límite** por fuste, MPa, del estudio geotécnico y para el sistema de\ninyección de la obra (0 si no se cuenta con la capa). No la ya reducida: aquí se divide por Fr = 1,65."
+        },
+        "nspt": {
+          "type": "number",
+          "description": "El NSPT de la capa. Con él se mira el pandeo del micropilote (o con `su`, si es cohesiva)."
+        },
+        "su": {
+          "type": "number",
+          "description": "Resistencia al corte sin drenaje de una capa cohesiva, kPa."
+        },
+        "cu": {
+          "type": "number",
+          "description": "Coeficiente de uniformidad D60/D10 de una capa granular (sin él, menor que 2: inestable bajo el nivel freático)."
+        },
+        "E": {
+          "type": "number",
+          "description": "Módulo de deformación del terreno, kN/m²: con él se comprueba la fuerza horizontal en la cabeza."
+        },
+        "nombre": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "espesor",
+        "tipo",
+        "rflim"
+      ],
+      "additionalProperties": false,
+      "description": "Una capa del terreno, de arriba abajo desde `terreno.cota`."
     },
     "CargaFisica": {
       "anyOf": [
@@ -1879,6 +1963,21 @@
         "balasto": {
           "type": "number",
           "description": "Fase ZC: módulo de balasto, kN/m³ (si una zapata combinada es rígida frente al terreno); sin él, 120·tensionAdmisible."
+        },
+        "capas": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CapaTerreno"
+          },
+          "description": "Fase EP: las capas del terreno, de arriba abajo desde `cota`, con la resistencia límite por fuste\ndel estudio geotécnico: con ellas se sabe lo que resiste un micropilote. No tienen valor por defecto."
+        },
+        "cota": {
+          "type": "number",
+          "description": "Fase EP: la cota de la cara de arriba de la primera capa, m; sin ella, 0."
+        },
+        "nivelFreatico": {
+          "type": "number",
+          "description": "Fase EP: la profundidad del nivel freático desde `cota`, m."
         }
       },
       "additionalProperties": false,
@@ -1942,6 +2041,248 @@
       },
       "additionalProperties": false,
       "description": "El emplazamiento de la obra (VS4, a petición del usuario: como los datos de la obra de Concreta,\n`lib/obra`, que comparten viento, nieve y sismo). Se busca con `fem emplazamiento <municipio>`."
+    },
+    "Encepado": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "enum": [
+            2,
+            3,
+            4,
+            6
+          ]
+        },
+        "giro": {
+          "enum": [
+            0,
+            90
+          ],
+          "description": "Cómo va respecto a la sección del pilar: 0 (por defecto) o 90 grados. Con dos, a 0 van según el canto h del pilar."
+        },
+        "separacion": {
+          "type": "number",
+          "description": "m, entre ejes de micropilotes (con seis, entre filas)."
+        },
+        "separacionX": {
+          "type": "number",
+          "description": "m: con seis, entre las dos columnas; sin ella, la de las filas."
+        },
+        "h": {
+          "type": "number",
+          "description": "Canto, m."
+        },
+        "material": {
+          "type": "string",
+          "description": "Su hormigón; sin él, el de `obra.materiales.zapatas`."
+        },
+        "tierras": {
+          "type": "number",
+          "description": "Tierras sobre el encepado, m; sin ellas, las de `obra.terreno.tierras`."
+        },
+        "inferior": {
+          "type": "object",
+          "properties": {
+            "diametro": {
+              "type": "number"
+            },
+            "nx": {
+              "type": "number"
+            },
+            "ny": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "diametro",
+            "nx"
+          ],
+          "additionalProperties": false,
+          "description": "Los tirantes de abajo: las barras de cada banda (con dos, las de todo el ancho), en las dos direcciones si las hay."
+        },
+        "superior": {
+          "type": "object",
+          "properties": {
+            "diametro": {
+              "type": "number"
+            },
+            "n": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "diametro",
+            "n"
+          ],
+          "additionalProperties": false,
+          "description": "Las de arriba, por banda."
+        },
+        "cercos": {
+          "type": "object",
+          "properties": {
+            "diametro": {
+              "type": "number"
+            },
+            "separacion": {
+              "type": "number"
+            },
+            "ramas": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "diametro",
+            "separacion"
+          ],
+          "additionalProperties": false,
+          "description": "Los cercos de cada banda."
+        },
+        "caras": {
+          "$ref": "#/$defs/BarrasEncepado",
+          "description": "Las horizontales de las caras laterales."
+        },
+        "malla": {
+          "$ref": "#/$defs/BarrasEncepado",
+          "description": "La malla de las caras de arriba y de abajo."
+        },
+        "fijas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Las rutas de lo que ha puesto el usuario (`fijas.ts`)."
+        }
+      },
+      "additionalProperties": false,
+      "description": "El encepado de un pilar (`armado.encepados.<pilar>`), centrado con él."
+    },
+    "EncepadoCorrido": {
+      "type": "object",
+      "properties": {
+        "filas": {
+          "enum": [
+            1,
+            2,
+            "tresbolillo"
+          ],
+          "description": "Una fila bajo el eje, dos enfrentadas o al tresbolillo (uno a cada lado, alternos)."
+        },
+        "separacion": {
+          "type": "number",
+          "description": "m, como mucho, a lo largo del muro: entre micropilotes seguidos o, con dos filas, entre parejas."
+        },
+        "entreFilas": {
+          "type": "number",
+          "description": "m, entre las dos filas."
+        },
+        "h": {
+          "type": "number",
+          "description": "Canto, m."
+        },
+        "lindero": {
+          "enum": [
+            "derecha",
+            "izquierda"
+          ],
+          "description": "El lado de la medianera: el encepado acaba en la cara del muro y los micropilotes se retiran de ella."
+        },
+        "solera": {
+          "type": "boolean",
+          "description": "EP-i: la solera (o un forjado a la altura de la base) se lleva el empuje horizontal; si no, va a los micropilotes."
+        },
+        "material": {
+          "type": "string",
+          "description": "Su hormigón; sin él, el de `obra.materiales.zapatas`."
+        },
+        "tierras": {
+          "type": "number",
+          "description": "Tierras sobre lo que sobresale del muro, m."
+        },
+        "inferior": {
+          "type": "object",
+          "properties": {
+            "diametro": {
+              "type": "number"
+            },
+            "n": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "diametro",
+            "n"
+          ],
+          "additionalProperties": false,
+          "description": "Las barras a lo largo, abajo y arriba (las de todo el ancho)."
+        },
+        "superior": {
+          "type": "object",
+          "properties": {
+            "diametro": {
+              "type": "number"
+            },
+            "n": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "diametro",
+            "n"
+          ],
+          "additionalProperties": false
+        },
+        "transversal": {
+          "type": "object",
+          "properties": {
+            "diametro": {
+              "type": "number"
+            },
+            "n": {
+              "type": "number"
+            },
+            "superior": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "diametro",
+            "n"
+          ],
+          "additionalProperties": false,
+          "description": "A través del muro, sobre cada micropilote que no va bajo el eje: las de abajo y, si tira, las de arriba."
+        },
+        "cercos": {
+          "type": "object",
+          "properties": {
+            "diametro": {
+              "type": "number"
+            },
+            "separacion": {
+              "type": "number"
+            },
+            "ramas": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "diametro",
+            "separacion"
+          ],
+          "additionalProperties": false
+        },
+        "caras": {
+          "$ref": "#/$defs/BarrasEncepado",
+          "description": "Las horizontales de las caras laterales."
+        },
+        "fijas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Las rutas de lo que ha puesto el usuario (`fijas.ts`)."
+        }
+      },
+      "additionalProperties": false
     },
     "ExceptoBorde": {
       "anyOf": [
@@ -3425,6 +3766,100 @@
       "additionalProperties": false,
       "description": "El material por defecto de cada tipo de elemento: el id de un material del modelo."
     },
+    "MicropiloteProyecto": {
+      "type": "object",
+      "properties": {
+        "tubo": {
+          "$ref": "#/$defs/TuboMicropilote"
+        },
+        "longitud": {
+          "type": "number",
+          "description": "m, bajo el encepado. No la hay con el tope dado: la fija quien lo da."
+        },
+        "placa": {
+          "type": "number",
+          "description": "El lado de la placa cuadrada de su cabeza, mm."
+        },
+        "fijas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "El micropilote de toda la obra (`armado.micropilote`)."
+    },
+    "MicropilotesObra": {
+      "type": "object",
+      "properties": {
+        "perforacion": {
+          "type": "number",
+          "description": "Ø de perforación, mm."
+        },
+        "tubo": {
+          "$ref": "#/$defs/TuboMicropilote",
+          "description": "El tubo, si está decidido; sin él, lo propone el programa."
+        },
+        "acero": {
+          "type": "number",
+          "description": "Límite elástico del acero del tubo, MPa."
+        },
+        "lechada": {
+          "type": "number",
+          "description": "fck de la lechada, MPa."
+        },
+        "inyeccion": {
+          "enum": [
+            "IR",
+            "IRS",
+            "IU"
+          ],
+          "description": "El sistema de inyección al que corresponden las rflim: única (IU), repetitiva (IR) o repetitiva y selectiva (IRS)."
+        },
+        "ejecucion": {
+          "enum": [
+            "camisa-perdida",
+            "lodos",
+            "revestimiento-recuperable",
+            "sin-revestir"
+          ],
+          "description": "Cómo se perfora (el factor de ejecución Fe de la Guía, tabla 3.5)."
+        },
+        "corrosion": {
+          "enum": [
+            "agresivo",
+            "contaminado",
+            "natural",
+            "relleno",
+            "relleno-agresivo"
+          ],
+          "description": "La agresividad del terreno al acero, y la vida útil en años (la pérdida por corrosión, tabla 2.4)."
+        },
+        "vida": {
+          "enum": [
+            100,
+            25,
+            5,
+            50,
+            75
+          ]
+        },
+        "union": {
+          "enum": [
+            "otra",
+            "sin-perdida"
+          ],
+          "description": "Uniones del tubo sin pérdida de sección (con manguito exterior) o no."
+        },
+        "tope": {
+          "$ref": "#/$defs/TopeMicropilote",
+          "description": "En lugar del terreno por capas: lo que resiste cada uno. Manda sobre las capas."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Los micropilotes de la obra (`obra.micropilotes`)."
+    },
     "ModeloFisico": {
       "type": "object",
       "properties": {
@@ -3764,6 +4199,10 @@
         "terreno": {
           "$ref": "#/$defs/DatosTerreno",
           "description": "CO5: el terreno bajo las zapatas."
+        },
+        "micropilotes": {
+          "$ref": "#/$defs/MicropilotesObra",
+          "description": "Fase EP: los micropilotes de la obra: su perforación, su acero, su lechada y su inyección; o, en\nlugar del terreno por capas, lo que resiste cada uno (`tope`)."
         },
         "madera": {
           "$ref": "#/$defs/MaderaObra",
@@ -4276,6 +4715,52 @@
       ],
       "additionalProperties": false,
       "description": "La placa de acero entre una losa y un pilar de acero (fase PA): la que recibe la losa que cuelga de él,\no la de la base del que carga sobre ella. Es el área cargada del punzonamiento. Centrada en el perfil,\ndel acero del pilar; junto a un borde de la losa, se corta en él."
+    },
+    "PlanosProyecto": {
+      "type": "object",
+      "properties": {
+        "formato": {
+          "enum": [
+            "A0",
+            "A1",
+            "A2",
+            "A3"
+          ],
+          "description": "El tamaño de la hoja de todas las láminas; sin él, el que elige el programa."
+        },
+        "escala": {
+          "enum": [
+            100,
+            200,
+            50
+          ],
+          "description": "La escala de las plantas (50 es 1:50); sin ella, la que elige el programa."
+        },
+        "plumas": {
+          "type": "string",
+          "description": "La tabla de plumas (.ctb) de las presentaciones del DXF, por su nombre; sin ella, la de blanco y negro."
+        },
+        "promotor": {
+          "type": "string"
+        },
+        "situacion": {
+          "type": "string"
+        },
+        "tecnico": {
+          "type": "string"
+        },
+        "colegiado": {
+          "type": "string"
+        },
+        "expediente": {
+          "type": "string"
+        },
+        "fecha": {
+          "type": "string",
+          "description": "Como se quiere leer: «Diciembre 2026»."
+        }
+      },
+      "additionalProperties": false
     },
     "Planta": {
       "type": "object",
@@ -5115,6 +5600,45 @@
         "IV"
       ],
       "description": "Tipo de terreno de la NCSE-02 (art. 2.4)."
+    },
+    "TopeMicropilote": {
+      "type": "object",
+      "properties": {
+        "compresion": {
+          "type": "number"
+        },
+        "traccion": {
+          "type": "number"
+        },
+        "horizontal": {
+          "type": "number",
+          "description": "Fuerza horizontal en su cabeza."
+        }
+      },
+      "required": [
+        "compresion"
+      ],
+      "additionalProperties": false,
+      "description": "Lo que resiste un micropilote, dado por el estudio geotécnico o la empresa: valores de cálculo, kN."
+    },
+    "TuboMicropilote": {
+      "type": "object",
+      "properties": {
+        "de": {
+          "type": "number",
+          "description": "Ø exterior."
+        },
+        "e": {
+          "type": "number",
+          "description": "Espesor."
+        }
+      },
+      "required": [
+        "de",
+        "e"
+      ],
+      "additionalProperties": false,
+      "description": "El tubo de la armadura de un micropilote, mm."
     },
     "Vec2": {
       "type": "array",

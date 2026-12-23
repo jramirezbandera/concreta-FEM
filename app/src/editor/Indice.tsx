@@ -44,7 +44,7 @@ function Filas({ partes, activa, onElegir, pestanas }: { partes: readonly ParteI
 }
 
 /** Todas las partes seguidas: el índice sigue al desplazamiento, y un clic lleva a la suya. */
-export function PaginaConIndice({ etiqueta, partes, children }: { etiqueta: string; partes: readonly ParteIndice[]; children: ReactNode }) {
+export function PaginaConIndice({ etiqueta, partes, inicial, children }: { /** La parte en la que se abre (por defecto, la primera). */ inicial?: string | undefined; etiqueta: string; partes: readonly ParteIndice[]; children: ReactNode }) {
   const [activa, setActiva] = useState(partes[0]!.id);
   const pagina = useRef<HTMLDivElement | null>(null);
   // Tras un clic manda lo elegido: la última parte puede no llegar arriba del todo
@@ -66,8 +66,10 @@ export function PaginaConIndice({ etiqueta, partes, children }: { etiqueta: stri
       const s = fin && p.scrollTop > 0 ? ss.at(-1) : ss.filter((x) => x.offsetTop - p.offsetTop <= p.scrollTop + 48).at(-1);
       if (s) setActiva(s.dataset.parte!);
     };
+    if (inicial) ir(inicial);
     p.addEventListener("scroll", seguir, { passive: true });
     return () => p.removeEventListener("scroll", seguir);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sólo al abrir
   }, []);
   return (
     <div className="v5-indice">

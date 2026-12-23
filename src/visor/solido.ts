@@ -49,6 +49,8 @@
 import { contornoDibujo, geometriaZapata, idZapata } from "../editor/zapatas.ts";
 import type { VigaCimentacion, Zapata, ZapataCombinada } from "../comprobaciones/armado.ts";
 import { geometriaCombinada, idCombinada } from "../editor/combinadas.ts";
+import { dibujoEncepado, idEncepado, type Encepado, type EncepadosDibujo } from "../editor/encepados.ts";
+import { dibujosCorridos, idEncepadoCorrido } from "../editor/encepadosCorridos.ts";
 import { CANTO_PROVISIONAL as CANTO_PROVISIONAL_CORRIDA, contornoCorrida, cortesCorridas, idZapataCorrida, muroCimentado, type ZapataCorrida } from "../editor/zapatasCorridas.ts";
 import { CANTO_PROVISIONAL, idVigaCimentacion, vigasCimentacionDibujo } from "../editor/vigasCimentacion.ts";
 import { resolverAbacos, reticulaCasetones } from "../compilador/abacos.ts";
@@ -1682,7 +1684,7 @@ export function solido(f: ModeloFisico, origen: [number, number, number], compil
  * su pilar: la cara superior en la cota de la planta (la base del pilar) y el canto h hacia abajo; sin
  * medidas, el contorno provisional del dibujo y 0,5 m. Su id es el de selección (`<pilar>/Z`).
  */
-export function piezasZapatas(f: ModeloFisico, zapatas: Readonly<Record<string, Zapata>>, vigas?: Readonly<Record<string, VigaCimentacion>>, combinadas?: Readonly<Record<string, ZapataCombinada>>, corridas?: Readonly<Record<string, ZapataCorrida>>): PiezaSolida[] {
+export function piezasZapatas(f: ModeloFisico, zapatas: Readonly<Record<string, Zapata>>, vigas?: Readonly<Record<string, VigaCimentacion>>, combinadas?: Readonly<Record<string, ZapataCombinada>>, corridas?: Readonly<Record<string, ZapataCorrida>>, enc?: EncepadosDibujo): PiezaSolida[] {
   const indice = new Map((f.plantas ?? []).map((p, i) => [p.id, i]));
   const cotas = cotasPlantas(f.plantas ?? []);
   const r: PiezaSolida[] = [];
@@ -1703,6 +1705,22 @@ export function piezasZapatas(f: ModeloFisico, zapatas: Readonly<Record<string, 
       caras.push({ p: [abajo[i]!, abajo[j]!, arriba[j]!, arriba[i]!] });
     }
     r.push({ id: idZapata(id), tipo: "zapata", planta: k, material: "hormigon", seccion: null, caras });
+  }
+  // EP3: los encepados (`<pilar>/E`), con sus micropilotes debajo, de 3 m como mucho
+  const prisma = (c: readonly (readonly number[])[], z0: number, z1: number): Cara[] => {
+    const [abajo, arriba] = [z0, z1].map((z) => c.map((q) => [q[0]!, q[1]!, z] as Vec3)) as [Vec3[], Vec3[]];
+    return [{ p: [...arriba] }, { p: [...abajo].reverse() }, ...c.map((_, i) => ({ p: [abajo[i]!, abajo[(i + 1) % c.length]!, arriba[(i + 1) % c.length]!, arriba[i]!] }))];
+  };
+  for (const id of Object.keys(enc?.encepados ?? {}).sort()) {
+    const g = geometriaZapata(f, id);
+    const k = g ? indice.get(g.planta) : undefined;
+    const z1 = k === undefined ? null : (cotas[k] ?? null);
+    if (!g || k === undefined || z1 === null) continue;
+    const d = dibujoEncepado(g, enc!.encepados[id]!, enc!);
+    const z0 = z1 - d.h;
+    const caras = prisma(d.contorno, z0, z1);
+    for (const c of d.micropilotes) caras.push(...prisma(Array.from({ length: 16 }, (_, i) => [c[0] + d.radio * Math.cos((i * Math.PI) / 8), c[1] + d.radio * Math.sin((i * Math.PI) / 8)]), z0 - d.largo, z0));
+    r.push({ id: idEncepado(id), tipo: "zapata", planta: k, material: "hormigon", seccion: null, caras });
   }
   // ZC: las combinadas, igual (su id, `<id>/ZC`)
   for (const id of Object.keys(combinadas ?? {}).sort()) {
@@ -1727,16 +1745,9 @@ export function piezasZapatas(f: ModeloFisico, zapatas: Readonly<Record<string, 
   // Sin medidas, con los vuelos y el canto provisionales del dibujo. En la junta con otro muro (§15), cortada
   // como se hormigona: de una pieza con la del otro
   const juntas = cortesCorridas(f, corridas);
-  for (const id of Object.keys(corridas ?? {}).sort()) {
-    const z = corridas![id]!;
-    const w = (f.muros ?? []).find((m) => m.id === id);
-    const k = w ? indice.get(w.desde) : undefined;
-    const z1 = k === undefined ? null : (cotas[k] ?? null);
-    if (!w || k === undefined || z1 === null || !muroCimentado(f, w)) continue;
-    const c = contornoCorrida(w, z, juntas.get(id));
-    const z0 = z1 - (z.h ?? CANTO_PROVISIONAL_CORRIDA);
+  const conSigno = (a: readonly Vec2[]) => a.reduce((s, p, i) => s + p[0] * a[(i + 1) % a.length]![1] - a[(i + 1) % a.length]![0] * p[1], 0);
+  const deUnaPieza = (c: { anillos: readonly Vec2[][]; trozos: readonly Vec2[][]; cunas: readonly Vec2[][] }, z0: number, z1: number): Cara[] => {
     const caras: Cara[] = [];
-    const conSigno = (a: readonly Vec2[]) => a.reduce((s, p, i) => s + p[0] * a[(i + 1) % a.length]![1] - a[(i + 1) % a.length]![0] * p[1], 0);
     // Arriba y abajo: cada trozo, antihorario visto desde arriba
     for (const t of [...c.trozos, ...c.cunas]) {
       const cc = conSigno(t) < 0 ? [...t].reverse() : t;
@@ -1750,12 +1761,34 @@ export function piezasZapatas(f: ModeloFisico, zapatas: Readonly<Record<string, 
         caras.push({ p: [[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]] });
       }
     });
+    return caras;
+  };
+  // EP4: los encepados corridos (`<muro>/EC`), igual, con los primeros metros de sus micropilotes
+  for (const [id, d] of dibujosCorridos(f, enc)) {
+    const k = indice.get(d.muro.desde);
+    const z1 = k === undefined ? null : (cotas[k] ?? null);
+    if (k === undefined || z1 === null) continue;
+    const z0 = z1 - d.h;
+    const caras = deUnaPieza(d.planta, z0, z1);
+    if (!caras.length) continue;
+    for (const c of d.micropilotes) caras.push(...prisma(Array.from({ length: 16 }, (_, i) => [c[0] + d.radio * Math.cos((i * Math.PI) / 8), c[1] + d.radio * Math.sin((i * Math.PI) / 8)]), z0 - d.largo, z0));
+    r.push({ id: idEncepadoCorrido(id), tipo: "zapata", planta: k, material: "hormigon", seccion: null, caras });
+  }
+  for (const id of Object.keys(corridas ?? {}).sort()) {
+    const z = corridas![id]!;
+    const w = (f.muros ?? []).find((m) => m.id === id);
+    const k = w ? indice.get(w.desde) : undefined;
+    const z1 = k === undefined ? null : (cotas[k] ?? null);
+    if (!w || k === undefined || z1 === null || !muroCimentado(f, w)) continue;
+    const c = contornoCorrida(w, z, juntas.get(id));
+    const z0 = z1 - (z.h ?? CANTO_PROVISIONAL_CORRIDA);
+    const caras = deUnaPieza(c, z0, z1);
     if (caras.length) r.push({ id: idZapataCorrida(id), tipo: "zapata", planta: k, material: "hormigon", seccion: null, caras });
   }
   // CO5-j: las vigas de cimentación, de cara a cara de las zapatas, con la cara de arriba en la misma cota
   // (sin sección, 0,40 × 0,50 provisional). Su id, el de selección (`<id>/VC`; una centradora sin viga en el
   // proyecto, `<de>–<a>/VC`, el de su fila en Comprobación)
-  for (const v of vigasCimentacionDibujo(f, { zapatas: zapatas as Record<string, Zapata>, ...(vigas ? { vigasCimentacion: vigas as Record<string, VigaCimentacion> } : {}) })) {
+  for (const v of vigasCimentacionDibujo(f, { zapatas: zapatas as Record<string, Zapata>, ...(vigas ? { vigasCimentacion: vigas as Record<string, VigaCimentacion> } : {}), ...(enc ? { encepados: enc.encepados as Record<string, Encepado>, ...(enc.micropilote ? { micropilote: enc.micropilote } : {}) } : {}) }, enc?.perforacion)) {
     const k = indice.get(v.planta);
     const z1 = k === undefined ? null : (cotas[k] ?? null);
     if (k === undefined || z1 === null || v.banda.length !== 4) continue;

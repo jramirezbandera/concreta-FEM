@@ -1,0 +1,30 @@
+== vivienda.json: 3 plantas, 23 pilares, 18 vigas, 2 losas, 0 paños, 0 muros
+  planta de 23.1 × 15.7 m: la mayor escala que cabe, A3 1:150, A2 1:75, A1 1:50; sin la franja de cuadros, A3 1:100, A2 1:75, A1 1:50
+  17 pórticos (16 distintos), el mayor de 16.0 m; más de 25 m: 0
+    a 1:50: A3 4 láminas (57 % lleno); A2 2 láminas (54 % lleno); A1 1 láminas (47 % lleno)
+    a 1:100: A3 2 láminas (55 % lleno); A2 1 láminas (51 % lleno); A1 1 láminas (23 % lleno)
+  cuadro de pilares: 23 pilares en 5 grupos iguales
+== nucleo.json: 2 plantas, 12 pilares, 8 vigas, 1 losas, 0 paños, 1 muros
+  planta de 18.5 × 15.5 m: la mayor escala que cabe, A3 1:150, A2 1:75, A1 1:50; sin la franja de cuadros, A3 1:100, A2 1:75, A1 1:50
+  8 pórticos (6 distintos), el mayor de 18.5 m; más de 25 m: 0
+    a 1:50: A3 4 láminas (75 % lleno); A2 3 láminas (47 % lleno); A1 1 láminas (62 % lleno)
+    a 1:100: A3 2 láminas (71 % lleno); A2 1 láminas (66 % lleno); A1 1 láminas (29 % lleno)
+  cuadro de pilares: 12 pilares en 1 grupos iguales
+== viviendas.json: 4 plantas, 15 pilares, 28 vigas, 4 losas, 0 paños, 1 muros
+  planta de 16.0 × 10.0 m: la mayor escala que cabe, A3 1:100, A2 1:50, A1 1:50; sin la franja de cuadros, A3 1:75, A2 1:50, A1 1:50
+  28 pórticos (10 distintos), el mayor de 16.4 m; más de 25 m: 0
+    a 1:50: A3 6 láminas (67 % lleno); A2 3 láminas (63 % lleno); A1 2 láminas (42 % lleno)
+    a 1:100: A3 3 láminas (64 % lleno); A2 2 láminas (45 % lleno); A1 1 láminas (40 % lleno)
+  cuadro de pilares: 15 pilares en 2 grupos iguales
+== muestrario.json: 4 plantas, 12 pilares, 15 vigas, 2 losas, 1 paños, 2 muros
+  planta de 22.5 × 11.0 m: la mayor escala que cabe, A3 1:100, A2 1:50, A1 1:50; sin la franja de cuadros, A3 1:75, A2 1:50, A1 1:50
+  15 pórticos (11 distintos), el mayor de 18.4 m; más de 25 m: 0
+    a 1:50: A3 5 láminas (70 % lleno); A2 3 láminas (55 % lleno); A1 1 láminas (73 % lleno)
+    a 1:100: A3 3 láminas (56 % lleno); A2 2 láminas (39 % lleno); A1 1 láminas (35 % lleno)
+  cuadro de pilares: 12 pilares en 2 grupos iguales
+== edificio.json: 8 plantas, 80 pilares, 560 vigas, 7 losas, 0 paños, 0 muros
+  planta de 54.0 × 35.0 m: la mayor escala que cabe, A3 1:—, A2 1:200, A1 1:100
+  196 pórticos (122 distintos), el mayor de 54.6 m; más de 25 m: 182
+    a 1:50: A3 7 láminas (63 % lleno, 182 no caben); A2 5 láminas (41 % lleno, 182 no caben); A1 30 láminas (72 % lleno, 56 no caben)
+    a 1:100: A3 67 láminas (73 % lleno, 56 no caben); A2 61 láminas (63 % lleno); A1 24 láminas (71 % lleno)
+  cuadro de pilares: 80 pilares en 24 grupos iguales

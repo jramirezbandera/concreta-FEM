@@ -21,6 +21,8 @@ import type { ModeloFisico, Vec2 } from "../compilador/fisico.ts";
 import { ANGULO_CENTRADORA } from "../comprobaciones/comprobar/zapatas.ts";
 import { erroresVigaCimentacion, salida, textoVigaCimentacion, vigaEntre, type VigaCimentacion, type Zapata } from "../comprobaciones/armado.ts";
 import type { Operacion } from "./operaciones.ts";
+import { DATOS_MICROPILOTES } from "../comprobaciones/armadoEncepados.ts";
+import { dibujoEncepado } from "./encepados.ts";
 import { contornoDibujo, geometriaZapata, motivoSinZapata, pilarCimentado } from "./zapatas.ts";
 
 export { textoVigaCimentacion, vigaEntre };
@@ -108,7 +110,7 @@ export interface GeometriaVigaCimentacion {
 }
 
 /** La geometría de una viga entre dos pilares, con las zapatas del proyecto (null si alguno no tiene base o no están en la misma planta). */
-export function geometriaEntre(m: ModeloFisico, armado: ArmadoProyecto | undefined, v: Pick<VigaCimentacion, "de" | "a" | "b">, id?: string): GeometriaVigaCimentacion | null {
+export function geometriaEntre(m: ModeloFisico, armado: ArmadoProyecto | undefined, v: Pick<VigaCimentacion, "de" | "a" | "b">, id?: string, perforacion: number = DATOS_MICROPILOTES.perforacion): GeometriaVigaCimentacion | null {
   const [gd, ga] = [geometriaZapata(m, v.de), geometriaZapata(m, v.a)];
   if (!gd || !ga || gd.planta !== ga.planta) return null;
   const [p, q] = [gd.punto, ga.punto];
@@ -116,7 +118,9 @@ export function geometriaEntre(m: ModeloFisico, armado: ArmadoProyecto | undefin
   if (!(luz > 1e-6)) return null;
   const d: [number, number] = [(q[0] - p[0]) / luz, (q[1] - p[1]) / luz];
   const cara = (g: typeof gd, pilar: string, dir: [number, number]): number => {
-    const z = armado?.zapatas?.[pilar];
+    const [z, e] = [armado?.zapatas?.[pilar], armado?.encepados?.[pilar]];
+    // EP: o hasta la cara de su encepado (con la perforación de la obra, si se da)
+    if (e) return salida(dibujoEncepado(g, e, { perforacion, ...(armado!.micropilote ? { micropilote: armado!.micropilote } : {}) }).contorno, g.punto, dir);
     return z ? salida(contornoDibujo(g, z).contorno, g.punto, dir) : 0;
   };
   const [s0, s1] = [cara(gd, v.de, d), luz - cara(ga, v.a, [-d[0], -d[1]])];
@@ -139,26 +143,26 @@ export function geometriaEntre(m: ModeloFisico, armado: ArmadoProyecto | undefin
 }
 
 /** La geometría de una viga del proyecto. */
-export function geometriaVigaCimentacion(m: ModeloFisico, armado: ArmadoProyecto | undefined, id: string): GeometriaVigaCimentacion | null {
+export function geometriaVigaCimentacion(m: ModeloFisico, armado: ArmadoProyecto | undefined, id: string, perforacion?: number): GeometriaVigaCimentacion | null {
   const v = armado?.vigasCimentacion?.[id];
-  return v ? geometriaEntre(m, armado, v, id) : null;
+  return v ? geometriaEntre(m, armado, v, id, perforacion) : null;
 }
 
 /**
  * Las vigas de cimentación que se dibujan: las del proyecto y, sin id, las centradoras que una zapata
  * declara y aún no tienen viga (se comprueban igual: su sección y su armado los propone Comprobación).
  */
-export function vigasCimentacionDibujo(m: ModeloFisico, armado: ArmadoProyecto | undefined): GeometriaVigaCimentacion[] {
+export function vigasCimentacionDibujo(m: ModeloFisico, armado: ArmadoProyecto | undefined, perforacion?: number): GeometriaVigaCimentacion[] {
   const r: GeometriaVigaCimentacion[] = [];
   const vigas = armado?.vigasCimentacion ?? {};
   for (const id of Object.keys(vigas).sort()) {
-    const g = geometriaEntre(m, armado, vigas[id]!, id);
+    const g = geometriaEntre(m, armado, vigas[id]!, id, perforacion);
     if (g) r.push(g);
   }
   for (const e of Object.keys(armado?.zapatas ?? {}).sort())
     for (const i of armado!.zapatas![e]?.centradoras ?? []) {
       if (vigaEntre(vigas, e, i)) continue;
-      const g = geometriaEntre(m, armado, { de: e, a: i });
+      const g = geometriaEntre(m, armado, { de: e, a: i }, undefined, perforacion);
       if (g) r.push(g);
     }
   return r;

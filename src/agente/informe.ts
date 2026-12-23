@@ -16,6 +16,7 @@ import { sha256 } from "../compilador/huella.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { ModosAgente, Resumen, SegundoOrdenAgente, SismoAgente } from "./consultas.ts";
 import type { VientoCalculado } from "../compilador/viento.ts";
+import { gruposDecisiones } from "../compilador/motivosViento.ts";
 import { cpeNeto } from "../compilador/vientoCaras.ts";
 import { fraccionInclinacion, type ImperfeccionCalculada } from "../compilador/imperfeccion.ts";
 import type { ResultadoIncendio } from "../comprobaciones/incendio/resultado.ts";
@@ -72,7 +73,7 @@ export interface ParteInforme {
  */
 export interface ComprobacionesInforme {
   /** `vigasCimentacion` (CO5-j): las centradoras y las de atado, que se comprueban con las zapatas. */
-  tipos: { tipo: "pilares" | "vigas" | "losas" | "punzonamiento" | "muros" | "zapatas" | "zapatasCorridas" | "vigasCimentacion"; partes: readonly ParteInforme[] }[];
+  tipos: { tipo: "pilares" | "vigas" | "losas" | "punzonamiento" | "muros" | "zapatas" | "zapatasCorridas" | "vigasCimentacion" | "encepados"; partes: readonly ParteInforme[] }[];
   avisos: readonly string[];
 }
 
@@ -99,7 +100,7 @@ export interface DatosInforme {
   comprobaciones?: ComprobacionesInforme | "pendiente";
 }
 
-const NOMBRE_TIPO: Record<ComprobacionesInforme["tipos"][number]["tipo"], string> = { pilares: "Pilares (tramos)", vigas: "Vigas (vanos)", losas: "Losas", punzonamiento: "Punzonamiento (uniones)", muros: "Muros", zapatas: "Zapatas", zapatasCorridas: "Zapatas corridas", vigasCimentacion: "Vigas de cimentación" };
+const NOMBRE_TIPO: Record<ComprobacionesInforme["tipos"][number]["tipo"], string> = { pilares: "Pilares (tramos)", encepados: "Encepados de micropilotes", vigas: "Vigas (vanos)", losas: "Losas", punzonamiento: "Punzonamiento (uniones)", muros: "Muros", zapatas: "Zapatas", zapatasCorridas: "Zapatas corridas", vigasCimentacion: "Vigas de cimentación" };
 
 type EstadoParte = "no se comprueba" | "sin armado" | "no cumple" | "cumple, con algo sin comprobar" | "cumple";
 
@@ -229,6 +230,15 @@ export function documentoInforme(d: DatosInforme): Bloque[] {
         const c = v.caras;
         const conHuecos = c.caras.some((x) => x.casos.some((k) => k.cpi));
         parrafo(`qb = ${num(v.qb, 3)} kN/m² (${v.qbOrigen === "zona" ? `zona ${v.zona}` : v.qbOrigen === "dada" ? "escrita" : "simplificada"}), aspereza ${v.aspereza}, rasante a ${num(v.rasante)} m. Presión de los faldones y las fachadas por zonas (Anejo D.3): qe·cpe, positiva contra la cara y negativa hacia fuera. En cada zona, con el coeficiente de 10 m² y el de 1 m²; cada pieza lleva el de su área de influencia. La resultante cuenta además, en los aleros, la presión de la fachada de debajo.${conHuecos ? " Con los grandes huecos abiertos, a cada zona se le resta la presión interior, cpi." : c.caras.some((x) => !x.abierta) ? " Edificio cerrado, sin presión interior." : ""}${c.caras.some((x) => x.abierta) ? " En los porches, lo que suman las dos caras del tablero: positiva hacia abajo." : ""}`);
+        b.push({
+          tipo: "tabla",
+          cabecera: ["Caras", "Qué ha tomado el programa", "Por qué", "Artículo", "Supuesto por revisar"],
+          numericas: [],
+          filas: [
+            ...gruposDecisiones(c.caras).flatMap((g) => g.decisiones.map((x) => [g.ids.join(", "), x.que, x.porque, x.norma ?? "—", x.revisar ? "sí" : "—"])),
+            ...c.motivos.map((x) => [`Los ${v.casos.length} casos`, x.que, x.porque, x.norma ?? "—", "—"]),
+          ],
+        });
         b.push({
           tipo: "tabla",
           cabecera: ["Cara", "Casos", "h (m)", "qe (kN/m²)", "Tabla", "Zonas: cpe (10 m² / 1 m²) → kN/m²", "Resultante Fx / Fy / Fz (kN)"],

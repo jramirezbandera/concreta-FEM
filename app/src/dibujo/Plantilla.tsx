@@ -7,6 +7,7 @@
  *
  * La ayuda de la herramienta y su error van en el aviso del lienzo, no aquí: el panel es la plantilla.
  */
+import { NUMEROS_MICROPILOTES, type NumeroMicropilotes } from "../../../src/comprobaciones/armadoEncepados.ts";
 import { Check, Copy, FileImage, Flame, FlipHorizontal2, Move, Plus, RotateCw, Table2 } from "lucide-react";
 import { createContext, Fragment, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { comoUna, describirSeccion, type UsoSeccion } from "../../../src/editor/gestores.ts";
@@ -30,7 +31,7 @@ import { cargaEnFaldones } from "../../../src/editor/cargasPieza.ts";
 import { crearFachadas, proponerFachadas } from "../../../src/editor/fachadas.ts";
 import { crearFaldones, proponerFaldones } from "../../../src/editor/faldones.ts";
 import { leerLuces, operacionReticula } from "../../../src/editor/dibujo/reticula.ts";
-import { IcAbacos, IcZapata, IcVigaCimentacion, IcApoyo, IcApoyoLineal, IcBarra, IcEjes, IcEmpuje, IcEnBarra, IcFachada, IcFaldon, IcHueco, IcLineal, IcLosa, IcLosaCimentacion, IcZapataCorrida, IcMuro, IcPilar, IcPuntual, IcSuperficie, IcViga, type Icono } from "../armazon/iconos.tsx";
+import { IcAbacos, IcEncepado, IcZapata, IcVigaCimentacion, IcApoyo, IcApoyoLineal, IcBarra, IcEjes, IcEmpuje, IcEnBarra, IcFachada, IcFaldon, IcHueco, IcLineal, IcLosa, IcLosaCimentacion, IcZapataCorrida, IcMuro, IcPilar, IcPuntual, IcSuperficie, IcViga, type Icono } from "../armazon/iconos.tsx";
 import { Ayuda } from "../componentes/Ayuda.tsx";
 import { Cabecera, Seccion } from "../componentes/comunes.tsx";
 import { abrirGestor, EDITAR, esDelGestor, NUEVA, OpcionesGestor } from "../editor/referencia.tsx";
@@ -73,6 +74,7 @@ const TITULO: Record<Herramienta, string> = {
   zapata: "Zapata",
   vigaCimentacion: "Viga de cimentación",
   zapataCorrida: "Zapata corrida",
+  encepado: "Encepado",
   zonaIncendio: "Zona de incendio",
   muro: "Muro",
   apoyo: "Apoyo",
@@ -83,7 +85,7 @@ const TITULO: Record<Herramienta, string> = {
   barra: "Carga por elemento",
   empuje: "Empuje",
 };
-const ICONO = { ejes: IcEjes, pilar: IcPilar, viga: IcViga, barraNiveles: IcBarra, forjado: IcLosa, losaCimentacion: IcLosaCimentacion, hueco: IcHueco, faldon: IcFaldon, fachada: IcFachada, abaco: IcAbacos, zapata: IcZapata, vigaCimentacion: IcVigaCimentacion, zapataCorrida: IcZapataCorrida, zonaIncendio: Flame, muro: IcMuro, apoyo: IcApoyo, apoyoLineal: IcApoyoLineal, puntual: IcPuntual, lineal: IcLineal, superficie: IcSuperficie, barra: IcEnBarra, empuje: IcEmpuje } as const;
+const ICONO = { ejes: IcEjes, pilar: IcPilar, viga: IcViga, barraNiveles: IcBarra, forjado: IcLosa, losaCimentacion: IcLosaCimentacion, hueco: IcHueco, faldon: IcFaldon, fachada: IcFachada, abaco: IcAbacos, zapata: IcZapata, vigaCimentacion: IcVigaCimentacion, zapataCorrida: IcZapataCorrida, encepado: IcEncepado, zonaIncendio: Flame, muro: IcMuro, apoyo: IcApoyo, apoyoLineal: IcApoyoLineal, puntual: IcPuntual, lineal: IcLineal, superficie: IcSuperficie, barra: IcEnBarra, empuje: IcEmpuje } as const;
 const TABLA: Record<Herramienta, NombreTabla> = {
   ejes: "ejes",
   pilar: "pilares",
@@ -98,6 +100,7 @@ const TABLA: Record<Herramienta, NombreTabla> = {
   zapata: "pilares",
   vigaCimentacion: "pilares",
   zapataCorrida: "muros",
+  encepado: "pilares",
   zonaIncendio: "plantas",
   muro: "muros",
   apoyo: "apoyos",
@@ -443,6 +446,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
 
       {h === "zapata" && <PlantillaZapataForm t={t} setPlantillas={setPlantillas} />}
       {h === "vigaCimentacion" && <PlantillaVigaCimentacionForm t={t} setPlantillas={setPlantillas} />}
+      {h === "encepado" && <PlantillaEncepadoForm t={t} setPlantillas={setPlantillas} />}
       {h === "zapataCorrida" && <PlantillaZapataCorridaForm t={t} setPlantillas={setPlantillas} />}
       {h === "faldon" && <PlantillaFaldon modelo={m} editar={editar} />}
       {h === "fachada" && <PlantillaFachada modelo={m} editar={editar} />}
@@ -1386,6 +1390,41 @@ function PlantillaZapataCorridaForm({ t, setPlantillas }: { t: Plantillas; setPl
               <NumeroCampo etiqueta="h" unidad="m" valor={medidas.h} onCambio={(v) => medida("h", v)} ayuda="El canto de la zapata." />
             </>
           )}
+        </div>
+      </Seccion>
+    </>
+  );
+}
+
+/** EP3: la plantilla de la herramienta Encepado: cuántos micropilotes, si se quieren dar. */
+function PlantillaEncepadoForm({ t, setPlantillas }: { t: Plantillas; setPlantillas: (p: Plantillas) => void }) {
+  const n = t.encepado?.n;
+  const poner = (x: { n?: NumeroMicropilotes | undefined; medianera?: boolean }) => {
+    const r = { ...t.encepado, ...x };
+    setPlantillas({ ...t, encepado: { ...(r.n !== undefined ? { n: r.n } : {}), ...(r.medianera ? { medianera: true } : {}) } });
+  };
+  return (
+    <>
+      <p className="nota">En un pilar o en un muro (corrido, bajo todo él). Si tiene zapata, la sustituye. No cambia el cálculo.</p>
+      <Seccion titulo="Plantilla" valor="para los siguientes">
+        <div className="py-1">
+          <Segmentado
+            etiqueta="bajo un pilar"
+            valor={n === undefined ? "" : String(n)}
+            opciones={[["", "Auto"], ...NUMEROS_MICROPILOTES.map((x) => [String(x), String(x)] as const)]}
+            onCambio={(v) => poner({ n: v === "" ? undefined : (Number(v) as NumeroMicropilotes) })}
+            ayuda={n === undefined ? "Auto: cuántos, a qué distancia y con qué canto lo propone Comprobación." : n === 2 ? "Con dos hace falta una viga de cimentación de lado, que se lleve su momento." : "La separación y el canto los propone Comprobación."}
+          />
+          <Segmentado
+            etiqueta="bajo un muro"
+            valor={t.encepado?.medianera ? "medianera" : "centrado"}
+            opciones={[
+              ["centrado", "Centrado"],
+              ["medianera", "Medianera"],
+            ]}
+            onCambio={(v) => poner({ medianera: v === "medianera" })}
+            ayuda={t.encepado?.medianera ? "El clic, junto a la cara de la medianera: el encepado no pasa de ella." : "Cuántos y en cuántas filas lo propone Comprobación."}
+          />
         </div>
       </Seccion>
     </>

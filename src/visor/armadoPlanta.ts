@@ -31,7 +31,7 @@ import { cotasPlantas } from "../compilador/cotas.ts";
 import type { Vec2 } from "../compilador/fisico.ts";
 import { puntoEnRegion, type Region } from "../compilador/poligonos.ts";
 import { ARMADURAS_FORJADO, sumarBarras, textoBarras, textoBarrasForjado, textoBarrasPilar, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type CercosViga } from "../comprobaciones/armado.ts";
-import { alzadoVano, cercosDibujados, cotasRefuerzo, nerviosDeRefuerzo, puntosCercos, puntosCercosMetro, refuerzosDibujados, seccionPilarArmada, type RefuerzoDibujado } from "../comprobaciones/dibujoArmado.ts";
+import { alzadoVano, cercosDibujados, cotasRefuerzo, nerviosDeRefuerzo, puntosCercos, puntosCercosMetro, referenciasRefuerzo, refuerzosDibujados, seccionPilarArmada } from "../comprobaciones/dibujoArmado.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { abacosDePilares, alDia, barrasEnPlanta, vistaComprobacion, claseAprovechamiento, COLOR_APROVECHAMIENTO, TEXTO_CLASE, trozo, viguetasEnPlanta, type ClaseAprovechamiento, type FichaComprobacion, type TipoComprobacion } from "./comprobaciones.ts";
 import { CLASE_CERCOS, type Diagramas3D } from "./diagramas3d.ts";
@@ -87,34 +87,7 @@ function dentroDe(anillo: readonly Vec2[], regiones: readonly Region[]): Vec2[][
   return r;
 }
 
-/** Holgura en transversal con la que un pilar es referencia de un refuerzo (su punto, junto a su ancho), m. */
-const HOLGURA_PILAR = 0.3;
-
-/**
- * Las referencias para acotar un refuerzo, en su s: los pilares de la planta que caen en su ancho (con
- * una holgura) y los ejes de las vigas que lo cruzan (a menos de 20° de la perpendicular a sus barras).
- */
-export function referenciasRefuerzo(x: Pick<RefuerzoDibujado, "d" | "n" | "t">, pilares: readonly Vec2[], vigas: readonly (readonly Vec2[])[]): number[] {
-  const st = (p: Vec2): [number, number] => [p[0] * x.d[0] + p[1] * x.d[1], p[0] * x.n[0] + p[1] * x.n[1]];
-  const refs: number[] = [];
-  for (const p of pilares) {
-    const [s, t] = st(p);
-    if (t >= x.t[0] - HOLGURA_PILAR && t <= x.t[1] + HOLGURA_PILAR) refs.push(s);
-  }
-  const tm = (x.t[0] + x.t[1]) / 2;
-  for (const puntos of vigas)
-    for (let i = 0; i + 1 < puntos.length; i++) {
-      const [[sa, ta], [sb, tb]] = [st(puntos[i]!), st(puntos[i + 1]!)];
-      const largo = Math.hypot(sb - sa, tb - ta);
-      // Que cruce las barras (casi perpendicular) y pase por el ancho del refuerzo
-      if (largo < 1e-9 || Math.abs(sb - sa) > 0.342 * largo || Math.max(ta, tb) < x.t[0] + 1e-6 || Math.min(ta, tb) > x.t[1] - 1e-6) continue;
-      const t = Math.min(Math.max(tm, Math.min(ta, tb)), Math.max(ta, tb));
-      refs.push(sa + ((t - ta) / (tb - ta)) * (sb - sa));
-    }
-  return refs;
-}
-
-const NOMBRE_VISTA: Record<TipoComprobacion, string> = { pilares: "los tramos de pilar que llegan a la planta", vigas: "los vanos de las vigas de la planta", losas: "las losas de la planta", punzonamiento: "el punzonamiento de las losas de la planta", muros: "los muros de la planta", zapatas: "las zapatas de los pilares y los muros que arrancan de la planta" };
+const NOMBRE_VISTA: Record<TipoComprobacion, string> = { pilares: "los tramos de pilar que llegan a la planta", vigas: "los vanos de las vigas de la planta", losas: "las losas de la planta", punzonamiento: "el punzonamiento de las losas de la planta", muros: "los muros de la planta", zapatas: "las zapatas de los pilares y los muros que arrancan de la planta", encepados: "los encepados de los pilares que arrancan de la planta" };
 const NOMBRE_ARMADURA = { "x-inf": "X inferior", "x-sup": "X superior", "y-inf": "Y inferior", "y-sup": "Y superior" } as const;
 
 /**
@@ -125,7 +98,7 @@ const NOMBRE_ARMADURA = { "x-inf": "X inferior", "x-sup": "X superior", "y-inf":
  */
 export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobacion, armado: ArmadoProyecto | undefined, d: DatosVista, cara: CaraDibujada = "todas", reticula = true, base = false): Resultado<Escena> {
   // CO5: las zapatas, del color de su aprovechamiento y con sus parrillas barra a barra
-  if (tipo === "zapatas") return vistaComprobacion(s, planta, tipo, armado, d, { barras: true });
+  if (tipo === "zapatas" || tipo === "encepados") return vistaComprobacion(s, planta, tipo, armado, d, { barras: true });
   // MU5: los muros, del color de su aprovechamiento, con sus cercos de borde y sus horquillas (las parrillas, en su alzado del banco)
   if (tipo === "muros") return vistaComprobacion(s, planta, tipo, armado, d, { barras: true });
   const r = alDia(s, tipo, armado);

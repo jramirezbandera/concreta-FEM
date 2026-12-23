@@ -28,6 +28,7 @@
  * Puro: sin IO, sin React ni DOM.
  */
 import type { PlantillaAbaco } from "./abaco.ts";
+import type { PlantillaEncepado } from "./encepado.ts";
 import type { PlantillaZapata } from "./zapata.ts";
 import type { PlantillaZapataCorrida } from "./zapataCorrida.ts";
 import type { PlantillaZonaIncendio } from "./zonaIncendio.ts";
@@ -106,6 +107,8 @@ export interface Plantillas {
   abaco?: PlantillaAbaco;
   /** CO5 (`zapata.ts`): la Zapata de un pilar. */
   zapata?: PlantillaZapata;
+  /** EP3 (`encepado.ts`): el Encepado de micropilotes de un pilar. */
+  encepado?: PlantillaEncepado;
   /** CO5-j (`vigaCimentacion.ts`): la Viga de cimentación entre dos pilares. */
   vigaCimentacion?: PlantillaVigaCimentacion;
   /** MU5 (`zapataCorrida.ts`): la Zapata corrida de un muro. */

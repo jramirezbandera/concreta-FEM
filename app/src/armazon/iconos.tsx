@@ -116,6 +116,14 @@ export const IcLosaCimentacion = icono(
     <path d="M4 21h2M9 21h2M14 21h2M19 21h2" strokeWidth={1} />
   </>,
 );
+/** EP3: el encepado, en alzado: el pilar sobre su bloque y los micropilotes debajo. */
+export const IcEncepado = icono(
+  <>
+    <path d="M10 2h4v7h-4z" fill="currentColor" fillOpacity={0.35} />
+    <path d="M4 9h16v5H4z" />
+    <path d="M7 14v8M12 14v8M17 14v8" strokeWidth={2} />
+  </>,
+);
 /** CO5-j: la viga de cimentación, en alzado: dos zapatas con sus pilares y la viga entre ellas. */
 export const IcVigaCimentacion = icono(
   <>

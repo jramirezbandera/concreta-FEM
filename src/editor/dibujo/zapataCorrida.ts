@@ -25,8 +25,8 @@ export interface PlantillaZapataCorrida {
   medidas?: { vuelo: number; h: number };
 }
 
-/** Los muros que arrancan en la planta de la vista (los que pueden llevar aquí su zapata corrida). */
-function arrancan(ctx: ContextoHerramienta): Muro[] {
+/** Los muros que arrancan en la planta de la vista (los que pueden llevar aquí su zapata corrida o su encepado). */
+export function murosQueArrancan(ctx: ContextoHerramienta): Muro[] {
   return new PlantaFisica(ctx.modelo, ctx.planta)
     .muros()
     .filter((x) => !x.llega && x.m.desde === ctx.planta)
@@ -34,9 +34,9 @@ function arrancan(ctx: ContextoHerramienta): Muro[] {
 }
 
 /** El muro que arranca en la planta bajo q (en su huella, o a menos de `radio` de ella). */
-function muroEn(ctx: ContextoHerramienta, q: Vec2, radio: number): Muro | null {
+export function muroEn(ctx: ContextoHerramienta, q: Vec2, radio: number): Muro | null {
   let mejor: { w: Muro; d: number } | null = null;
-  for (const w of arrancan(ctx))
+  for (const w of murosQueArrancan(ctx))
     for (const a of huellaMuro(w.puntos, w.espesor)) {
       const d = puntoEnPoligono(q, a) ? 0 : distanciaABorde(q, a);
       if (d <= radio && (!mejor || d < mejor.d)) mejor = { w, d };
@@ -60,7 +60,7 @@ export function corridaNueva(t: PlantillaZapataCorrida, lindero: CaraMuro | null
 
 /** Por qué en esta planta no se ponen zapatas corridas (null si arranca algún muro). */
 function sinMuros(ctx: ContextoHerramienta): string | null {
-  if (arrancan(ctx).length) return null;
+  if (murosQueArrancan(ctx).length) return null;
   const bases = [...new Set((ctx.modelo.muros ?? []).filter((w) => muroCimentado(ctx.modelo, w)).map((w) => w.desde))];
   return `En ${ctx.planta} no arranca ningún muro: las zapatas corridas van en la planta donde arranca el muro${bases.length ? ` (${bases.join(", ")})` : ""}.`;
 }
@@ -74,8 +74,8 @@ export function pasoZapataCorrida(e: EstadoHerramienta, ev: Evento, ctx: Context
     const [x0, y0, x1, y1] = ev.caja;
     const dentro = (q: readonly number[]) => q[0]! >= Math.min(x0, x1) && q[0]! <= Math.max(x0, x1) && q[1]! >= Math.min(y0, y1) && q[1]! <= Math.max(y0, y1);
     const nuevas: Record<string, ZapataCorrida> = {};
-    for (const w of arrancan(ctx)) {
-      if (!muroCimentado(m, w) || armado?.zapatasCorridas?.[w.id] || !w.puntos.some(dentro)) continue;
+    for (const w of murosQueArrancan(ctx)) {
+      if (!muroCimentado(m, w) || armado?.zapatasCorridas?.[w.id] || armado?.encepadosCorridos?.[w.id] || !w.puntos.some(dentro)) continue;
       nuevas[w.id] = corridaNueva(t, null);
     }
     const ids = Object.keys(nuevas);
@@ -90,6 +90,7 @@ export function pasoZapataCorrida(e: EstadoHerramienta, ev: Evento, ctx: Context
   const motivo = motivoSinCorrida(m, w);
   if (motivo) return { estado: e, error: motivo };
   if (armado?.zapatasCorridas?.[w.id]) return { estado: e, error: `${w.id} ya tiene zapata corrida: elíjala (con Elegir) para cambiarla.` };
+  if (armado?.encepadosCorridos?.[w.id]) return { estado: e, error: `${w.id} va sobre un encepado corrido de micropilotes: elíjalo (con Elegir) y quítelo para darle zapata.` };
   const z = corridaNueva(t, (t.tipo ?? "centrada") === "medianera" ? caraDeClic(w, q) : null);
   return { estado: ESTADO_INICIAL, hecho: { operacion: operacionCorridas(armado, { [w.id]: z }), etiqueta: `Zapata corrida de ${w.id}`, elegir: [] } };
 }
@@ -98,7 +99,7 @@ export function borradorZapataCorrida(_e: EstadoHerramienta, cursor: Vec2 | null
   const q = crudo ?? cursor;
   if (!q) return;
   const w = muroEn(ctx, q, radio);
-  if (!w || ctx.armado?.zapatasCorridas?.[w.id] || !muroCimentado(ctx.modelo, w)) return;
+  if (!w || ctx.armado?.zapatasCorridas?.[w.id] || ctx.armado?.encepadosCorridos?.[w.id] || !muroCimentado(ctx.modelo, w)) return;
   const t = plantilla(ctx);
   const nueva = corridaNueva(t, (t.tipo ?? "centrada") === "medianera" ? caraDeClic(w, q) : null);
   // Cortada en su junta con las de los muros que ya la tienen (§15)

@@ -19,9 +19,11 @@ import { puntosBarra } from "../../compilador/barras.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import { ejePilar, ejeSeccion, medidasSeccion } from "../../compilador/puntoFijo.ts";
 import { conMedidas, contornoDibujo, geometriaZapata, idZapata, type Zapata } from "../../editor/zapatas.ts";
+import { conMedidasEncepado, dibujoEncepado, idEncepado, type Encepado, type EncepadosDibujo } from "../../editor/encepados.ts";
 import { conMedidasCombinada, geometriaCombinada, idCombinada, type ZapataCombinada } from "../../editor/combinadas.ts";
 import { idVigaCimentacion, vigasCimentacionDibujo, type VigaCimentacion } from "../../editor/vigasCimentacion.ts";
 import type { ZonaIncendio } from "../../comprobaciones/incendio/datos.ts";
+import { dibujosCorridos, idEncepadoCorrido } from "../../editor/encepadosCorridos.ts";
 import { contornoCorrida, cortesCorridas, idZapataCorrida, muroCimentado, type ZapataCorrida } from "../../editor/zapatasCorridas.ts";
 import { puntoEnPoligono, puntoEnRegion, recorteRegionConvexo, trozosSegmento, type Region } from "../../compilador/poligonos.ts";
 import type { CargaFisica, Losa, ModeloFisico, Muro, PanoUnidireccional, Pilar, Seccion, Vec2 } from "../../compilador/fisico.ts";
@@ -747,6 +749,8 @@ export interface ExtraModelo {
   zapatasCombinadas?: Readonly<Record<string, ZapataCombinada>>;
   /** MU5: y las zapatas corridas de los muros (`armado.zapatasCorridas`). */
   zapatasCorridas?: Readonly<Record<string, ZapataCorrida>>;
+  /** EP3: y los encepados de micropilotes (`armado.encepados`). */
+  encepados?: EncepadosDibujo;
   /** IN: y las zonas de incendio de la obra (`obra.incendio.zonas`). */
   zonasIncendio?: readonly ZonaIncendio[];
 }
@@ -766,7 +770,7 @@ const COLOR_INCENDIO = "#c2410c";
 export function vistaModelo(f: ModeloFisico, planta: string, d: DatosVista, o: ExtraModelo = {}): Escena {
   const pl = new PlantaFisica(f, planta);
   const fondo = fondoModelo(pl, { atenuado: false, cotas: true });
-  const z = o.zapatas || o.vigasCimentacion || o.zapatasCombinadas || o.zapatasCorridas ? capaZapatas(f, planta, o.zapatas ?? {}, o.vigasCimentacion, o.zapatasCombinadas, o.zapatasCorridas) : null;
+  const z = o.zapatas || o.vigasCimentacion || o.zapatasCombinadas || o.zapatasCorridas || o.encepados ? capaZapatas(f, planta, o.zapatas ?? {}, o.vigasCimentacion, o.zapatasCombinadas, o.zapatasCorridas, o.encepados) : null;
   // Debajo de todo lo demás: el pilar y los ejes se ven encima de su zapata
   const inc = capaIncendio(planta, o.zonasIncendio);
   const primitivas = z || inc.length ? [...(z?.primitivas ?? []), ...fondo.primitivas, ...inc] : fondo.primitivas;
@@ -786,7 +790,7 @@ export function vistaModelo(f: ModeloFisico, planta: string, d: DatosVista, o: E
  * su contorno (con sus linderos, girado con el pilar; sin medidas, uno provisional de trazo fino), un
  * rótulo con sus medidas y, si las lleva, sus vigas centradoras hasta el eje del pilar interior.
  */
-export function capaZapatas(f: ModeloFisico, planta: string, zapatas: Readonly<Record<string, Zapata>>, vigas?: Readonly<Record<string, VigaCimentacion>>, combinadas?: Readonly<Record<string, ZapataCombinada>>, corridas?: Readonly<Record<string, ZapataCorrida>>): { primitivas: Primitiva[]; leyenda: EntradaLeyenda[]; notas: string[] } {
+export function capaZapatas(f: ModeloFisico, planta: string, zapatas: Readonly<Record<string, Zapata>>, vigas?: Readonly<Record<string, VigaCimentacion>>, combinadas?: Readonly<Record<string, ZapataCombinada>>, corridas?: Readonly<Record<string, ZapataCorrida>>, enc?: EncepadosDibujo): { primitivas: Primitiva[]; leyenda: EntradaLeyenda[]; notas: string[] } {
   const P: Primitiva[] = [];
   const usados = new Set<Estilo>();
   let provisionales = 0;
@@ -806,6 +810,43 @@ export function capaZapatas(f: ModeloFisico, planta: string, zapatas: Readonly<R
     const abajo: Vec2 = [(Math.min(...xs) + Math.max(...xs)) / 2, Math.min(...ys)];
     const t = conMedidas(z) ? `${rotulo(z.B)} × ${rotulo(z.L)} × ${rotulo(z.h)}` : "sin medidas";
     P.push({ tipo: "texto", p: abajo, texto: t, tamano: 11, prioridad: 30, dy: 12, ancla: "medio", clase: "id", objeto });
+  }
+  // EP3: los encepados, con sus micropilotes a escala, su id de selección (`<pilar>/E`) y su rótulo
+  let sinMedidas = 0;
+  for (const id of Object.keys(enc?.encepados ?? {}).sort()) {
+    const e = enc!.encepados[id]!;
+    const g = geometriaZapata(f, id);
+    if (!g || g.planta !== planta) continue;
+    const d = dibujoEncepado(g, e, enc!);
+    const objeto = idEncepado(id);
+    const estilo: Estilo = d.provisional ? "zapata-provisional" : "zapata";
+    usados.add(estilo);
+    if (d.provisional) sinMedidas++;
+    else usados.add("micropilote");
+    P.push({ tipo: "poligono", anillos: [d.contorno], estilo, objeto });
+    for (const c of d.micropilotes) P.push({ tipo: "poligono", anillos: [Array.from({ length: 24 }, (_, i): Vec2 => [c[0] + d.radio * Math.cos((i * Math.PI) / 12), c[1] + d.radio * Math.sin((i * Math.PI) / 12)])], estilo: "micropilote", objeto });
+    const [xs, ys] = [d.contorno.map((q) => q[0]), d.contorno.map((q) => q[1])];
+    const t = conMedidasEncepado(e) ? `${e.n} micropilotes · h ${rotulo(e.h)}` : e.n !== undefined ? `${e.n} micropilotes · sin medidas` : "encepado sin medidas";
+    P.push({ tipo: "texto", p: [(Math.min(...xs) + Math.max(...xs)) / 2, Math.min(...ys)], texto: t, tamano: 11, prioridad: 30, dy: 12, ancla: "medio", clase: "id", objeto });
+  }
+  // EP4: los encepados corridos de los muros (`<muro>/EC`), unidos en sus encuentros, con sus micropilotes
+  let encepadosDeMuro = 0;
+  for (const [id, d] of dibujosCorridos(f, enc)) {
+    if (d.muro.desde !== planta || !d.planta.anillos.length) continue;
+    const e = enc!.corridos![id]!;
+    const objeto = idEncepadoCorrido(id);
+    const estilo: Estilo = d.provisional ? "zapata-provisional" : "zapata";
+    usados.add(estilo);
+    if (d.provisional) sinMedidas++;
+    else usados.add("micropilote");
+    encepadosDeMuro++;
+    P.push({ tipo: "poligono", anillos: d.planta.anillos, estilo, objeto });
+    for (const c of d.micropilotes) P.push({ tipo: "poligono", anillos: [Array.from({ length: 24 }, (_, i): Vec2 => [c[0] + d.radio * Math.cos((i * Math.PI) / 12), c[1] + d.radio * Math.sin((i * Math.PI) / 12)])], estilo: "micropilote", objeto });
+    const a0 = d.planta.trozos[0];
+    if (!a0) continue;
+    const [p0, p1] = [a0[0]!, a0[1]!];
+    const t = d.micropilotes.length ? `${id} · ${d.micropilotes.length} micropilotes${e.h !== undefined ? ` · h ${rotulo(e.h)}` : ""}` : `${id} · encepado sin medidas`;
+    P.push({ tipo: "texto", p: [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2], texto: t, tamano: 11, prioridad: 30, ancla: "medio", dy: -10, clase: "id", fondo: true, giro: giroTexto([p1[0] - p0[0], p1[1] - p0[1]]), objeto });
   }
   // ZC: las combinadas, con su id de selección (`<id>/ZC`) y su rótulo
   for (const id of Object.keys(combinadas ?? {}).sort()) {
@@ -853,7 +894,7 @@ export function capaZapatas(f: ModeloFisico, planta: string, zapatas: Readonly<R
   // centradora, con el trazo de siempre; la de atado, fino). Una centradora sin viga en el proyecto elige su zapata
   const vigasP: Primitiva[] = [];
   let sinSeccion = 0;
-  for (const v of vigasCimentacionDibujo(f, { zapatas: zapatas as Record<string, Zapata>, ...(vigas ? { vigasCimentacion: vigas as Record<string, VigaCimentacion> } : {}) })) {
+  for (const v of vigasCimentacionDibujo(f, { zapatas: zapatas as Record<string, Zapata>, ...(vigas ? { vigasCimentacion: vigas as Record<string, VigaCimentacion> } : {}), ...(enc ? { encepados: enc.encepados as Record<string, Encepado>, ...(enc.micropilote ? { micropilote: enc.micropilote } : {}) } : {}) }, enc?.perforacion)) {
     if (v.planta !== planta) continue;
     const objeto = v.id !== undefined ? idVigaCimentacion(v.id) : idZapata(v.de);
     const eje: Estilo = v.centradora ? "centradora" : "viga-cimentacion-provisional";
@@ -874,16 +915,18 @@ export function capaZapatas(f: ModeloFisico, planta: string, zapatas: Readonly<R
   // Debajo de las zapatas: la viga llega a su cara
   P.unshift(...vigasP);
   const leyenda: EntradaLeyenda[] = [];
-  if (usados.has("zapata")) leyenda.push({ estilo: "zapata", texto: combinadas && Object.keys(combinadas).length ? "Zapata del pilar (B × L × h, m) o combinada (L × B × h); no entra en el cálculo: el pilar va empotrado en su base" : "Zapata del pilar (B × L × h, m); no entra en el cálculo: el pilar va empotrado en su base" });
+  if (usados.has("micropilote")) leyenda.push({ estilo: "micropilote", texto: encepadosDeMuro ? "Encepado con sus micropilotes (Ø de perforación, a escala; h, el canto, m); no entra en el cálculo: el pilar o el muro van apoyados en su base" : "Encepado del pilar con sus micropilotes (Ø de perforación, a escala; h, el canto, m); no entra en el cálculo: el pilar va empotrado en su base" });
+  const hayZapata = P.some((p) => p.tipo === "poligono" && p.estilo === "zapata" && !p.objeto?.endsWith("/E") && !p.objeto?.endsWith("/EC"));
+  if (hayZapata) leyenda.push({ estilo: "zapata", texto: combinadas && Object.keys(combinadas).length ? "Zapata del pilar (B × L × h, m) o combinada (L × B × h); no entra en el cálculo: el pilar va empotrado en su base" : "Zapata del pilar (B × L × h, m); no entra en el cálculo: el pilar va empotrado en su base" });
   if (corridasConMedidas) leyenda.push({ estilo: "zapata", texto: "Zapata corrida del muro (ancho × canto del primer tramo, m); no entra en el cálculo: el muro va empotrado en su base" });
-  if (usados.has("zapata-provisional")) leyenda.push({ estilo: "zapata-provisional", texto: "Zapata sin medidas (las propone Comprobación); el contorno es provisional" });
+  if (usados.has("zapata-provisional")) leyenda.push({ estilo: "zapata-provisional", texto: sinMedidas ? "Zapata o encepado sin medidas (las propone Comprobación); el contorno es provisional" : "Zapata sin medidas (las propone Comprobación); el contorno es provisional" });
   if (usados.has("centradora")) leyenda.push({ estilo: "centradora", texto: "Viga centradora de la zapata, al pilar interior" });
   if (usados.has("viga-cimentacion")) leyenda.push({ estilo: "viga-cimentacion", texto: "Viga de cimentación (centradora o de atado), con su ancho; no entra en el cálculo" });
   if (usados.has("viga-cimentacion-provisional")) leyenda.push({ estilo: "viga-cimentacion-provisional", texto: "Viga de atado, por su eje; sin sección (la propone Comprobación), con un ancho provisional" });
   return {
     primitivas: P,
     leyenda,
-    notas: [...(provisionales ? [`${provisionales} zapata${provisionales > 1 ? "s" : ""} sin medidas: su contorno es provisional.`] : []), ...(sinSeccion ? [`${sinSeccion} viga${sinSeccion > 1 ? "s" : ""} de cimentación sin sección: su ancho es provisional.`] : [])],
+    notas: [...(sinMedidas ? [`${sinMedidas === 1 ? "Un encepado" : `${sinMedidas} encepados`} sin medidas: su contorno es provisional.`] : []), ...(provisionales ? [`${provisionales} zapata${provisionales > 1 ? "s" : ""} sin medidas: su contorno es provisional.`] : []), ...(sinSeccion ? [`${sinSeccion} viga${sinSeccion > 1 ? "s" : ""} de cimentación sin sección: su ancho es provisional.`] : [])],
   };
 }
 

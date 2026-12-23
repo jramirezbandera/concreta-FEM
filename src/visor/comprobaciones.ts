@@ -57,6 +57,14 @@ import type { DatosDespiece } from "../comprobaciones/despieceVigas.ts";
 import type { BaseDespieceCorrida, DatosDespieceCorrida, DatosDespieceMuro, GeometriaDespieceMuro } from "../comprobaciones/despieceMuros.ts";
 import { armadoMuroDibujado, leyendaArmadoMuros, notasArmadoMuros, plantaArmadoMuro, sinUsarMuros } from "./armadoMuros.ts";
 import { datosDespieceCorrida, datosDespieceMuro } from "./datosDespiece.ts";
+import { armadoPropuestoEncepados, avisosConjunto, pasosEncepados, type EncepadoComprobado } from "../comprobaciones/encepados.ts";
+import { tirantesEncepado } from "../comprobaciones/dibujoEncepado.ts";
+import { textoMicropilote, type CapaTerreno, type Encepado, type MicropiloteProyecto } from "../comprobaciones/armadoEncepados.ts";
+import { capacidadMicropilote, faltaTerreno, obraMicropilotes } from "../comprobaciones/micropilotes.ts";
+import { idEncepado } from "../editor/encepados.ts";
+import { idEncepadoCorrido } from "../editor/encepadosCorridos.ts";
+import { idsEnEncepado, puertasDe, type EncepadoCorrido } from "../comprobaciones/armadoEncepadoCorrido.ts";
+import { avisoEmpujeCorridos, type CorridoComprobado } from "../comprobaciones/encepadosCorridos.ts";
 import { datosDespiece, porticoDe, type Portico } from "../comprobaciones/porticos.ts";
 import type { Consultas } from "../compilador/consultas.ts";
 import type { ModeloFisico, Muro, Vec2 } from "../compilador/fisico.ts";
@@ -68,7 +76,7 @@ import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { EleccionCombinaciones, Sesion } from "./sesion.ts";
 
 /** MU5: los muros, antes que las zapatas (el arranque de un muro con zapata corrida excéntrica lleva su armado). */
-export const TIPOS_COMPROBACION = ["pilares", "vigas", "losas", "punzonamiento", "muros", "zapatas"] as const;
+export const TIPOS_COMPROBACION = ["pilares", "vigas", "losas", "punzonamiento", "muros", "zapatas", "encepados"] as const;
 export type TipoComprobacion = (typeof TIPOS_COMPROBACION)[number];
 
 /**
@@ -79,6 +87,8 @@ export type TipoComprobacion = (typeof TIPOS_COMPROBACION)[number];
 export interface ObraZapatas {
   terreno?: DatosTerreno;
   hormigon?: string;
+  /** Fase EP: los micropilotes de la obra (`obra.micropilotes`). */
+  micropilotes?: ObraProyecto["micropilotes"];
   /** Fase MD: la clase de servicio de la madera y su flecha (`obra.madera`), para pilares, vigas y barras. */
   madera?: ObraProyecto["madera"];
   /** Fase IN: las resistencias al fuego y las protecciones de la obra (`obra.incendio`). */
@@ -100,12 +110,12 @@ export function ponerObraZapatas(s: Sesion, o: ObraZapatas | undefined): void {
 
 /** La obra que se da a `comprobarZapatas`: los datos de armado, el terreno y el hormigón. */
 function obraDeDatos(datos: DatosArmado | undefined, o: ObraZapatas): ObraProyecto {
-  return { ...(datos ? { armado: datos } : {}), ...(o.terreno ? { terreno: o.terreno } : {}), ...(o.hormigon ? { materiales: { zapatas: o.hormigon } } : {}) };
+  return { ...(datos ? { armado: datos } : {}), ...(o.terreno ? { terreno: o.terreno } : {}), ...(o.hormigon ? { materiales: { zapatas: o.hormigon } } : {}), ...(o.micropilotes ? { micropilotes: o.micropilotes } : {}) };
 }
 
 /** Los datos de la obra de los que depende lo comprobado de un tipo, en texto (la clave de la caché). */
 const obraClaveDe = (datos: DatosArmado | undefined, o: ObraZapatas, tipo: TipoComprobacion) =>
-  tipo === "zapatas" ? JSON.stringify([datos ?? null, o.terreno ?? null, o.hormigon ?? null]) : tipo === "pilares" || tipo === "vigas" ? JSON.stringify([datos ?? null, o.madera ?? null, o.incendio ?? null]) : tipo === "losas" || tipo === "muros" ? JSON.stringify([datos ?? null, o.incendio ?? null]) : JSON.stringify(datos ?? null);
+  tipo === "zapatas" ? JSON.stringify([datos ?? null, o.terreno ?? null, o.hormigon ?? null]) : tipo === "encepados" ? JSON.stringify([datos ?? null, o.terreno ?? null, o.hormigon ?? null, o.micropilotes ?? null]) : tipo === "pilares" || tipo === "vigas" ? JSON.stringify([datos ?? null, o.madera ?? null, o.incendio ?? null]) : tipo === "losas" || tipo === "muros" ? JSON.stringify([datos ?? null, o.incendio ?? null]) : JSON.stringify(datos ?? null);
 /** ZT y ZT2: la zapata va en el cálculo, sobre el terreno: la presión de sus muelles. */
 function datosTerreno(t: { balasto: number; maxima: number; media: number; minima: number; comb: string } | undefined, donde: string): DatoFicha[] {
   if (!t) return [];
@@ -122,7 +132,7 @@ const obraClave = (s: Sesion, tipo: TipoComprobacion) => obraClaveDe(s.datosArma
 
 /** Lo de la obra con lo que se comprueban las zapatas, de un proyecto (`obra.terreno` y `obra.materiales.zapatas`). */
 export function obraZapatasDeObra(ob: ObraProyecto | undefined): ObraZapatas {
-  return { ...(ob?.terreno ? { terreno: ob.terreno } : {}), ...(ob?.materiales?.zapatas ? { hormigon: ob.materiales.zapatas } : {}), ...(ob?.madera ? { madera: ob.madera } : {}), ...(ob?.incendio ? { incendio: ob.incendio } : {}) };
+  return { ...(ob?.terreno ? { terreno: ob.terreno } : {}), ...(ob?.materiales?.zapatas ? { hormigon: ob.materiales.zapatas } : {}), ...(ob?.micropilotes ? { micropilotes: ob.micropilotes } : {}), ...(ob?.madera ? { madera: ob.madera } : {}), ...(ob?.incendio ? { incendio: ob.incendio } : {}) };
 }
 
 /** De los contextos de MD e IN, el del incendio: lo que usan las losas y los muros. */
@@ -213,6 +223,11 @@ export type ArmadoParte =
   | { tipo: "zapataCombinada"; armado?: ZapataCombinada; id: string }
   /** MU5: un muro de hormigón, con su armado (`armado.muros`). */
   | { tipo: "muros"; armado?: ArmadoMuro; /** D1: lo que le toca como pantalla en automático; sólo si el sismo pide esas reglas. */ pantalla?: { automatica: boolean; motivo: string } }
+  /** EP3: el encepado de micropilotes de un pilar (`armado.encepados`), y el micropilote de toda la obra (`armado.micropilote`); con el tope dado, sólo su placa. */
+  | { tipo: "encepado"; armado?: Encepado }
+  /** EP4: el encepado corrido de un muro (`armado.encepadosCorridos`). */
+  | { tipo: "encepadoCorrido"; armado?: EncepadoCorrido; muro: string }
+  | { tipo: "micropilote"; armado?: MicropiloteProyecto; conTope?: true }
   /** MU5: la zapata corrida de un muro (en la pestaña de las zapatas), por el id del muro (`armado.zapatasCorridas`). */
   | { tipo: "zapataCorrida"; armado?: ZapataCorrida; muro: string };
 
@@ -251,6 +266,22 @@ export type GeometriaParte =
    * contorno en planta (m, globales).
    */
   | { tipo: "zapataCombinada"; pilares: { pilar: string; s: number; t: number; ax: number; ay: number }[]; angulo: number; centro?: number; contorno?: Vec2[]; tierras?: number }
+  /**
+   * EP3: un encepado: su pilar en los ejes de su sección (m) y, completo, su contorno y sus micropilotes en
+   * planta (m, globales) con la mayor y la menor de sus reacciones (kN); el micropilote de la obra y lo que
+   * resiste cada uno.
+   */
+  | { tipo: "encepado"; pilar?: { cx: number; cy: number; circular: boolean }; giro: number; contorno?: Vec2[]; micropilotes?: { punto: Vec2; maxima: number; minima: number }[]; perforacion: number; micropilote?: MicropiloteProyecto; resiste?: { compresion: number; traccion: number | null } }
+  /**
+   * EP4: un encepado corrido: el muro y sus puertas, su contorno de una pieza (con los de los muros que se
+   * juntan con él), su ancho y sus bordes respecto al eje del muro, y cada micropilote con su estación.
+   */
+  | { tipo: "encepadoCorrido"; puntos: Vec2[]; espesor: number; puertas: [number, number][]; anillos: Vec2[][]; seccion?: { y0: number; y1: number; filas: number[] }; micropilotes?: { punto: Vec2; s: number; maxima: number; minima: number }[]; comparte?: string[]; perforacion: number; micropilote?: MicropiloteProyecto; resiste?: { compresion: number; traccion: number | null } }
+  /**
+   * EP3: el micropilote de la obra: su perforación (mm), la cota de su cabeza (la cara inferior del encepado
+   * más alto) y la de la base de los pilares, el terreno por capas desde su cota y el nivel freático (m).
+   */
+  | { tipo: "micropilote"; perforacion: number; cabeza?: number; base?: number; cota: number; nivelFreatico?: number; capas: CapaTerreno[]; tope?: { compresion: number; traccion?: number } }
   /**
    * MU5: el muro desarrollado (m): su espesor, su largo a lo largo del eje, la cota absoluta de su base
    * (la de los refuerzos y las franjas), su alto, las cotas de las plantas sobre su base, sus tramos y sus
@@ -313,7 +344,7 @@ function cacheDe(q: Consultas): Record<TipoComprobacion, Cache> {
   let c = CACHES.get(q);
   if (!c) {
     const vacia = (): Cache => ({ piezas: new Map(), diagnosticos: [] });
-    CACHES.set(q, (c = { pilares: vacia(), vigas: vacia(), losas: vacia(), punzonamiento: vacia(), muros: vacia(), zapatas: vacia() }));
+    CACHES.set(q, (c = { pilares: vacia(), vigas: vacia(), losas: vacia(), punzonamiento: vacia(), muros: vacia(), zapatas: vacia(), encepados: vacia() }));
   }
   return c;
 }
@@ -341,6 +372,8 @@ function piezasDe(q: Consultas, tipo: TipoComprobacion): string[] {
   if (tipo === "losas") return (f.losas ?? []).map((x) => x.id).filter(delFichero);
   // MU5: los muros, todos (los que no son de hormigón lo dicen en su ficha)
   if (tipo === "muros") return (f.muros ?? []).map((x) => x.id);
+  // EP3: cualquier pilar que pueda llevar encepado (los que lo llevan, en el armado); EP4: y cualquier muro
+  if (tipo === "encepados") return [...pilaresConZapata(q), ...murosConCorrida(q)];
   // CO5: los que tienen reacción en su base (no los apeados ni los que nacen en una losa de cimentación);
   // ZT: y los que se apoyan en su zapata, que va en el cálculo; MU5: y los muros con base, por su zapata corrida
   if (tipo === "zapatas") {
@@ -366,6 +399,8 @@ function armadoDe(tipo: TipoComprobacion, id: string, a: ArmadoProyecto | undefi
     // MU5: la zapata corrida de un muro, con el armado del muro (su arranque, MU-j); un pilar al que llega
     // una centradora de una corrida, con todas las corridas (su descarga entra en la zapata del pilar)
     const corridas = a?.zapatasCorridas ?? {};
+    // EP4: un muro sobre un encepado corrido no lleva zapata
+    if (a?.encepadosCorridos && Object.hasOwn(a.encepadosCorridos, id)) return "EC";
     if (Object.hasOwn(corridas, id) || (a?.muros && Object.hasOwn(a.muros, id))) return `ZK|${texto(corridas[id])}|${texto(a?.muros?.[id])}`;
     const deCorrida = Object.values(corridas).some((z) => !!z?.centradoras && Object.hasOwn(z.centradoras, id)) ? `|ZK:${texto(corridas)}` : "";
     // CO5-j: un pilar con una viga de cimentación (centradora o de atado) depende de todas las zapatas y
@@ -374,7 +409,19 @@ function armadoDe(tipo: TipoComprobacion, id: string, a: ArmadoProyecto | undefi
     // ZC: un pilar de una zapata combinada depende de ella entera
     const zc = Object.entries(a?.zapatasCombinadas ?? {}).find(([, z]) => z.pilares.includes(id));
     const suya = zc ? `|ZC:${zc[0]}:${texto(zc[1])}` : "";
+    // EP: un pilar con encepado no tiene zapata que comprobar
+    if (a?.encepados && Object.hasOwn(a.encepados, id)) return `E|${texto(a?.vigasCimentacion)}`;
     return (tocado ? `${texto(a?.zapatas)}|${texto(a?.vigasCimentacion)}${suya}` : `${texto(a?.zapatas?.[id])}${suya}`) + deCorrida;
+  }
+  if (tipo === "encepados") {
+    // EP4: el de un muro, con los de los demás (los que se juntan con él) y el armado del muro (su arranque)
+    if (a?.encepadosCorridos && Object.hasOwn(a.encepadosCorridos, id)) return [texto(a.encepadosCorridos), texto(a.micropilote), texto(a.muros?.[id])].join("|");
+    const e = a?.encepados?.[id];
+    if (!e) return "";
+    // Con una viga de cimentación, también los del otro lado (su cara y su momento de lado); la descarga de la centradora de una zapata, dicha
+    const otros = [...new Set(Object.values(a?.vigasCimentacion ?? {}).flatMap((v) => (v.de === id ? [v.a] : v.a === id ? [v.de] : [])))].sort();
+    const centradora = Object.entries(a?.zapatas ?? {}).filter(([, z]) => z?.centradoras?.includes(id)).map(([p]) => p);
+    return [texto(e), texto(a?.micropilote), ...(otros.length ? [texto(a?.vigasCimentacion), ...otros.map((p) => `${p}:${texto(a?.encepados?.[p])}:${texto(a?.zapatas?.[p])}`)] : []), ...centradora].join("|");
   }
   // El punzonamiento, con la armadura de flexión de las losas (cualquiera: no se sabe aquí cuál es la suya)
   return `${texto(a?.punzonamiento?.[id])}|${texto(a?.placas?.[id])}|${texto(a?.forjados)}`;
@@ -482,13 +529,162 @@ function plantaComprobada(w: Muro | undefined, c: CorridaComprobada, cortes: Cor
 
 const NOMBRE_ARMADURA: Record<string, string> = { "x-inf": "X inferior", "x-sup": "X superior", "y-inf": "Y inferior", "y-sup": "Y superior" };
 
+/** EP3: el id de la fila del micropilote de la obra (no es de ningún pilar). */
+export const PIEZA_MICROPILOTE = "Micropilote";
+
+/** EP3: la ficha de un encepado. */
+function fichaEncepado(q: Consultas, e: EncepadoComprobado, perforacion: number, micropilote: MicropiloteProyecto | undefined): Omit<FichaComprobacion, "recubrimiento"> {
+  const D = demandasZapata(q, e.pilar);
+  const dz = D.valido ? D.valor : undefined;
+  const filas = (e.filas ?? []).map((f) => filaComun(f, lugarZapata(f)));
+  const kN = (x: number) => numeroFijo(x, 1);
+  const datos: DatoFicha[] = [{ nombre: "Hormigón", valor: e.hormigon }];
+  if (e.lados) datos.push({ nombre: "En planta", valor: `${numeroFijo(e.lados[0], 2)} × ${numeroFijo(e.lados[1], 2)} m` });
+  if (e.maxima) datos.push({ nombre: "Micropilote más cargado", valor: `${kN(e.maxima.valor)} kN (${e.maxima.comb})` });
+  if (e.minima) datos.push({ nombre: e.minima.valor < 0 ? "Micropilote que más tira" : "Micropilote menos cargado", valor: `${kN(Math.abs(e.minima.valor))} kN (${e.minima.comb})` });
+  if (e.resiste) datos.push({ nombre: "Resiste cada uno", valor: `${kN(e.resiste.compresion)} kN a compresión${e.resiste.traccion === null ? "" : `, ${kN(e.resiste.traccion)} kN a tracción`}` });
+  if (e.deLado) datos.push({ nombre: "Momento de lado", valor: `${kN(e.deLado.momento)} kN·m, a ${e.deLado.vigas.length ? e.deLado.vigas.join(" y ") : "ninguna viga"}` });
+  return {
+    clave: e.pilar,
+    pieza: e.pilar,
+    objeto: idEncepado(e.pilar),
+    parte: `encepado de ${e.pilar}`,
+    planta: e.planta,
+    origen: e.origen === "sin-encepado" ? "sin-armado" : e.origen,
+    ...(e.texto ? { texto: e.texto } : {}),
+    cumple: e.cumple,
+    aprovechamiento: e.aprovechamiento,
+    ...(e.manda ? { manda: filaComun(e.manda, lugarZapata(e.manda)) } : {}),
+    fallan: fallan(filas),
+    pendientes: e.pendientes.map((x) => x.motivo),
+    filas,
+    armado: { tipo: "encepado", ...(e.encepado ? { armado: e.encepado } : {}) },
+    datos,
+    geometria: { tipo: "encepado", ...(dz ? { pilar: { cx: dz.cx, cy: dz.cy, circular: dz.circular } } : {}), giro: dz?.giro ?? 0, ...(e.contorno?.length ? { contorno: e.contorno } : {}), ...(e.micropilotes?.length ? { micropilotes: e.micropilotes } : {}), perforacion, ...(micropilote ? { micropilote } : {}), ...(e.resiste ? { resiste: e.resiste } : {}) },
+  };
+}
+
+/** EP4: la ficha del encepado corrido de un muro. */
+function fichaEncepadoCorrido(q: Consultas, c: CorridoComprobado, perforacion: number, micropilote: MicropiloteProyecto | undefined): Omit<FichaComprobacion, "recubrimiento"> {
+  const w = q.fisico.muros?.find((x) => x.id === c.muro);
+  const filas = (c.filas ?? []).map((f) => filaComun(f, lugarZapata(f)));
+  const kN = (x: number) => numeroFijo(x, 1);
+  const datos: DatoFicha[] = [{ nombre: "Hormigón", valor: c.hormigon }];
+  if (c.ancho !== undefined) datos.push({ nombre: "Ancho", valor: c.ancho, unidad: "m" });
+  if (c.maxima) datos.push({ nombre: "Micropilote más cargado", valor: `${kN(c.maxima.valor)} kN (${c.maxima.comb})` });
+  if (c.minima) datos.push({ nombre: c.minima.valor < 0 ? "Micropilote que más tira" : "Micropilote menos cargado", valor: `${kN(Math.abs(c.minima.valor))} kN (${c.minima.comb})` });
+  if (c.resiste) datos.push({ nombre: "Resiste cada uno", valor: `${kN(c.resiste.compresion)} kN a compresión${c.resiste.traccion === null ? "" : `, ${kN(c.resiste.traccion)} kN a tracción`}` });
+  if (c.solera) datos.push({ nombre: `Empuje a la solera (${c.solera.comb})`, valor: c.solera.valor, unidad: "kN/m" });
+  if (c.tirante) datos.push({ nombre: `Tirante en el forjado (${c.tirante.comb})`, valor: c.tirante.valor, unidad: "kN/m" });
+  if (c.pilares.length) datos.push({ nombre: "Pilares que arrancan en el muro", valor: c.pilares.join(", ") });
+  if (c.comparte?.length) datos.push({ nombre: "Comparte micropilote con", valor: c.comparte.join(", ") });
+  if (c.nota) datos.push({ nombre: "Por qué no va en una fila", valor: c.nota });
+  return {
+    clave: `EC:${c.muro}`,
+    pieza: c.muro,
+    objeto: idEncepadoCorrido(c.muro),
+    parte: `encepado corrido de ${c.muro}`,
+    planta: c.planta,
+    origen: c.origen === "sin-encepado" ? "sin-armado" : c.origen,
+    ...(c.texto ? { texto: c.texto } : {}),
+    cumple: c.cumple,
+    aprovechamiento: c.aprovechamiento,
+    ...(c.manda ? { manda: filaComun(c.manda, lugarZapata(c.manda)) } : {}),
+    fallan: fallan(filas),
+    pendientes: c.pendientes.map((x) => x.motivo),
+    filas,
+    armado: { tipo: "encepadoCorrido", ...(c.encepado ? { armado: c.encepado } : {}), muro: c.muro },
+    datos,
+    geometria: {
+      tipo: "encepadoCorrido",
+      puntos: (w?.puntos ?? []).map((p): Vec2 => [p[0], p[1]]),
+      espesor: w?.espesor ?? 0,
+      puertas: w ? puertasDe(w) : [],
+      anillos: c.contorno ?? [],
+      ...(c.seccion ? { seccion: c.seccion } : {}),
+      ...(c.micropilotes?.length ? { micropilotes: c.micropilotes } : {}),
+      ...(c.comparte?.length ? { comparte: c.comparte } : {}),
+      perforacion,
+      ...(micropilote ? { micropilote } : {}),
+      ...(c.resiste ? { resiste: c.resiste } : {}),
+    },
+  };
+}
+
+/** De quién es una ficha de encepado: «encepado de P1» o «encepado corrido de M1». */
+const esDeEncepado = (f: FichaComprobacion): boolean => f.geometria.tipo === "encepado" || f.geometria.tipo === "encepadoCorrido";
+
+/**
+ * EP3: la fila del micropilote de la obra: con la peor de cada una de sus comprobaciones entre todos los
+ * encepados, y dónde. Sale de sus fichas: no vuelve a comprobar nada.
+ */
+function fichaMicropilote(q: Consultas, a: ArmadoProyecto | undefined, obra: ObraProyecto, datos: DatosArmado | undefined, fichas: readonly FichaComprobacion[]): FichaComprobacion {
+  const O = obraMicropilotes(obra);
+  const m = a?.micropilote;
+  const tope = O.datos.tope;
+  const falta = faltaTerreno(O);
+  const completo = !!m && m.placa !== undefined && (!!tope || (m.tubo !== undefined && m.longitud !== undefined));
+  const peores = new Map<string, FilaModulo>();
+  const suyos = fichas.filter(esDeEncepado);
+  for (const f of suyos)
+    for (const x of f.filas) {
+      if (!/^(micropilote-|horizontal$|placa-espesor$)/.test(x.id)) continue;
+      const u = (y: FilaModulo) => (y.estado === "fail" ? 1e9 : 0) + (y.aprovechamiento ?? (y.estado === "fail" ? 1e9 : 0)) - (y.informativa ? 1 : 0);
+      const p = peores.get(x.id);
+      if (!p || u(x) > u(p)) peores.set(x.id, { ...x, lugar: [f.parte ?? `encepado de ${f.pieza}`, x.lugar].filter(Boolean).join(" · ") });
+    }
+  const filas = [...peores.values()];
+  // La cabeza: la cara inferior del encepado más alto (con menos terreno encima no resiste más)
+  const cotas = cotasPlantas(q.fisico.plantas);
+  const bases = suyos.flatMap((f) => {
+    const z = cotas[q.fisico.plantas.findIndex((p) => p.id === f.planta)];
+    return typeof z === "number" ? [{ z, h: f.armado.tipo === "encepado" || f.armado.tipo === "encepadoCorrido" ? f.armado.armado?.h : undefined }] : [];
+  });
+  const cabezas = bases.flatMap((b) => (b.h !== undefined ? [b.z - b.h] : []));
+  const cabeza = cabezas.length ? Math.max(...cabezas) : undefined;
+  const cap = !falta && completo && cabeza !== undefined ? capacidadMicropilote(O, m?.tubo, m?.longitud, cabeza) : null;
+  const d: DatoFicha[] = [];
+  const kN = (x: number) => `${numeroFijo(x, 1)} kN`;
+  if (cap && !("motivo" in cap)) {
+    d.push({ nombre: "Resiste a compresión", valor: `${kN(cap.compresion)}: manda ${cap.manda.compresion}` });
+    if (cap.traccion !== null) d.push({ nombre: "Resiste a tracción", valor: `${kN(cap.traccion)}: manda ${cap.manda.traccion}` });
+    if (cap.detalle) {
+      d.push({ nombre: "Hundimiento por el fuste (límite / 1,65)", valor: kN(cap.detalle.hundimiento) });
+      d.push({ nombre: "Tope estructural", valor: `${kN(cap.detalle.estructural)}, con un coeficiente de pandeo de ${numeroFijo(cap.detalle.pandeo, 2)}` });
+    }
+  }
+  const nums = suyos.reduce((s, f) => s + (f.origen === "sin-armado" ? 0 : f.armado.tipo === "encepado" ? (f.armado.armado?.n ?? 0) : f.geometria.tipo === "encepadoCorrido" ? (f.geometria.micropilotes?.length ?? 0) : 0), 0);
+  if (nums) d.push({ nombre: "En la obra", valor: `${nums} micropilotes${m?.longitud !== undefined && !tope ? `, ${numeroFijo(nums * m.longitud, 0)} m` : ""}` });
+  if (!tope) d.push({ nombre: "Acero del tubo y lechada", valor: `${numeroFijo(O.datos.acero, 0)} MPa y ${numeroFijo(O.datos.lechada, 0)} MPa` });
+  const conCociente = filas.filter((f) => !f.informativa);
+  const manda = conCociente.reduce<FilaModulo | undefined>((x, f) => (!x || (f.estado === "fail" ? 1 : 0) > (x.estado === "fail" ? 1 : 0) || (f.estado === x.estado && (f.aprovechamiento ?? 1e9) > (x.aprovechamiento ?? 1e9)) ? f : x), undefined);
+  const pendientes = [...(falta ? [falta] : []), ...(!falta && !completo ? [`falta ${tope ? "la placa de su cabeza" : "su tubo, su longitud o la placa de su cabeza"}: «Proponer» lo pone`] : []), ...(cap && "motivo" in cap ? [cap.motivo] : [])];
+  return {
+    clave: PIEZA_MICROPILOTE,
+    pieza: PIEZA_MICROPILOTE,
+    parte: "de toda la obra",
+    origen: completo ? "proyecto" : "sin-armado",
+    ...(m ? { texto: textoMicropilote(m, O.datos.perforacion) } : {}),
+    cumple: !pendientes.length && filas.length > 0 && filas.every((f) => f.estado !== "fail"),
+    aprovechamiento: manda?.aprovechamiento ?? null,
+    ...(manda ? { manda } : {}),
+    fallan: fallan(filas),
+    pendientes,
+    filas,
+    armado: { tipo: "micropilote", ...(m ? { armado: m } : {}), ...(tope ? { conTope: true as const } : {}) },
+    datos: d,
+    geometria: { tipo: "micropilote", perforacion: O.datos.perforacion, ...(cabeza !== undefined ? { cabeza } : {}), ...(bases.length ? { base: Math.max(...bases.map((b) => b.z)) } : {}), cota: O.cota, ...(O.nivelFreatico !== null ? { nivelFreatico: O.nivelFreatico } : {}), capas: [...(O.capas ?? [])], ...(tope ? { tope: { compresion: tope.compresion, ...(tope.traccion !== undefined ? { traccion: tope.traccion } : {}) } } : {}) },
+    recubrimiento: datos?.recubrimientoZapatas ?? DATOS_ARMADO.recubrimientoZapatas,
+  };
+}
+
 /** Comprueba las piezas `ids` de un tipo con el armado dado y da sus fichas, por pieza. Por pasos: avisa tras cada pieza (`pasos.ts`). */
 function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly string[], a: ArmadoProyecto | undefined, datos: DatosArmado | undefined, obra?: ObraProyecto): Generator<Paso, Resultado<{ fichas: Map<string, FichaComprobacion[]>; diagnosticos: Diagnostico[] }>> {
   const fichas = new Map<string, FichaComprobacion[]>(ids.map((id) => [id, []]));
-  const recubrimiento = tipo === "zapatas" ? (datos?.recubrimientoZapatas ?? DATOS_ARMADO.recubrimientoZapatas) : (datos?.recubrimiento ?? DATOS_ARMADO.recubrimiento);
+  const recubrimiento = tipo === "zapatas" || tipo === "encepados" ? (datos?.recubrimientoZapatas ?? DATOS_ARMADO.recubrimientoZapatas) : (datos?.recubrimiento ?? DATOS_ARMADO.recubrimiento);
   const a_ = (id: string, f: Omit<FichaComprobacion, "recubrimiento">) => (fichas.get(id) ?? fichas.set(id, []).get(id)!).push({ ...f, recubrimiento });
   if (tipo === "zapatas") {
-    const r = yield* pasosZapatas(q, a?.zapatas, obra, { ids, filas: true, ...(a?.vigasCimentacion ? { vigas: a.vigasCimentacion } : {}), ...(a?.zapatasCombinadas ? { combinadas: a.zapatasCombinadas } : {}), ...(a?.zapatasCorridas ? { corridas: a.zapatasCorridas } : {}), ...(a?.muros ? { armadoMuros: a.muros } : {}) });
+    const r = yield* pasosZapatas(q, a?.zapatas, obra, { ids, filas: true, ...(idsEnEncepado(a).length ? { enEncepado: idsEnEncepado(a) } : {}), ...(a?.vigasCimentacion ? { vigas: a.vigasCimentacion } : {}), ...(a?.zapatasCombinadas ? { combinadas: a.zapatasCombinadas } : {}), ...(a?.zapatasCorridas ? { corridas: a.zapatasCorridas } : {}), ...(a?.muros ? { armadoMuros: a.muros } : {}) });
     if (!r.valido) return r;
     // MU5: cada zapata corrida, con su muro (en la pestaña de las zapatas)
     for (const c of r.valor.corridas ?? []) {
@@ -670,6 +866,54 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
           geometria: { tipo: "vigasCimentacion", ...(vg?.b !== undefined && vg.h !== undefined ? { seccion: { b: vg.b * 1000, h: vg.h * 1000 } } : {}), luz: v.libre, apoyos: [v.de, v.a], clase: v.tipo, eje: v.eje, caras: v.caras, portico: { portico: pv, despiece: datosDespiece(pv, datosAtado(datos)) } },
         });
       }
+    }
+    return { valido: true, valor: { fichas, diagnosticos: r.diagnosticos } };
+  }
+  if (tipo === "encepados") {
+    const suyos = ids.filter((id) => a?.encepados?.[id] || a?.encepadosCorridos?.[id]);
+    if (!suyos.length) return { valido: true, valor: { fichas, diagnosticos: [] } };
+    const r = yield* pasosEncepados(q, a, obra, { ids: suyos, filas: true });
+    if (!r.valido) return r;
+    const O = obraMicropilotes(obra);
+    for (const e of r.valor.encepados) a_(e.pilar, fichaEncepado(q, e, O.datos.perforacion, a?.micropilote));
+    for (const c of r.valor.corridos ?? []) a_(c.muro, fichaEncepadoCorrido(q, c, O.datos.perforacion, a?.micropilote));
+    for (const v of r.valor.vigas ?? []) {
+      // Con el encepado de su `de` (o de su `a`, si aquél va sobre zapata)
+      const duena = a?.encepados?.[v.de] ? v.de : v.a;
+      if (!suyos.includes(duena)) continue;
+      const filas = (v.filas ?? []).map((f) => filaComun(f));
+      const suManda = filas.find((f) => f.id === v.manda?.id);
+      const vg = v.viga;
+      const con = vg?.b !== undefined && vg.h !== undefined ? { b: vg.b * 1000, h: vg.h * 1000 } : undefined;
+      const libre = Math.max(0, v.luz - v.caras[0] - v.caras[1]);
+      const pv = porticoVigaCimentacion({ clave: `VC:${v.de}>${v.a}`, id: v.id, de: v.de, a: v.a, planta: v.planta, luz: v.luz, caras: v.caras, fuera: v.fuera, seccion: con ?? { b: ANCHO_PROVISIONAL * 1000, h: CANTO_PROVISIONAL * 1000 }, fck: v.fck });
+      a_(duena, {
+        clave: `VC:${v.de}>${v.a}`,
+        pieza: v.id,
+        objeto: idVigaCimentacion(v.id),
+        parte: `viga de cimentación ${v.de}–${v.a}`,
+        planta: v.planta,
+        ...(con ? { seccion: `${numeroFijo(con.b / 1000, 2)} × ${numeroFijo(con.h / 1000, 2)}` } : {}),
+        origen: v.origen === "sin-viga" ? "sin-armado" : v.origen,
+        ...(v.texto ? { texto: v.texto } : {}),
+        cumple: v.cumple,
+        aprovechamiento: v.aprovechamiento,
+        ...(suManda ? { manda: suManda } : {}),
+        fallan: fallan(filas),
+        pendientes: v.pendientes.map((x) => x.motivo),
+        filas,
+        armado: { tipo: "vigasCimentacion", ...(vg ? { armado: vg } : {}), id: v.id, de: v.de, a: v.a },
+        datos: [
+          { nombre: "Tipo", valor: v.momento ? "lleva el momento de lado de un encepado de dos" : "de atado" },
+          { nombre: "Hormigón", valor: v.hormigon },
+          { nombre: "Luz entre ejes", valor: v.luz, unidad: "m" },
+          { nombre: "Luz entre caras", valor: libre, unidad: "m" },
+          ...(v.cortante !== undefined ? [{ nombre: "Cortante de cálculo", valor: v.cortante, unidad: "kN" }] : []),
+          ...(v.momento !== undefined ? [{ nombre: "Momento en la cara del encepado", valor: v.momento, unidad: "kN·m" }] : []),
+          v.axil ? { nombre: `Axil de atado (${v.axil.comb}, base de ${v.axil.pilar})`, valor: v.axil.valor, unidad: "kN" } : { nombre: "Axil de atado", valor: "sin sismo: sólo sus mínimos" },
+        ],
+        geometria: { tipo: "vigasCimentacion", ...(con ? { seccion: con } : {}), luz: libre, apoyos: [v.de, v.a], clase: "atado", eje: v.eje, caras: v.caras, portico: { portico: pv, despiece: datosDespiece(pv, datosAtado(datos)) } },
+      });
     }
     return { valido: true, valor: { fichas, diagnosticos: r.diagnosticos } };
   }
@@ -968,7 +1212,7 @@ export function alDia(s: Sesion, tipo: TipoComprobacion, armado: ArmadoProyecto 
  * (`Atendedor`).
  */
 export function claveAlDia(s: Sesion, tipo: TipoComprobacion, armado: ArmadoProyecto | undefined): string {
-  const suyo = tipo === "pilares" ? [armado?.pilares, armado?.acero, armado?.madera, armado?.incendio] : tipo === "vigas" ? [armado?.vigas, armado?.acero, armado?.madera, armado?.incendio] : tipo === "losas" ? [armado?.forjados, armado?.incendio] : tipo === "muros" ? [armado?.muros, armado?.incendio] : tipo === "zapatas" ? [armado?.zapatas, armado?.vigasCimentacion, armado?.zapatasCombinadas, armado?.zapatasCorridas, armado?.muros] : [armado?.punzonamiento, armado?.placas, armado?.forjados];
+  const suyo = tipo === "pilares" ? [armado?.pilares, armado?.acero, armado?.madera, armado?.incendio] : tipo === "vigas" ? [armado?.vigas, armado?.acero, armado?.madera, armado?.incendio] : tipo === "losas" ? [armado?.forjados, armado?.incendio] : tipo === "muros" ? [armado?.muros, armado?.incendio] : tipo === "zapatas" ? [armado?.zapatas, armado?.vigasCimentacion, armado?.zapatasCombinadas, armado?.zapatasCorridas, armado?.muros] : tipo === "encepados" ? [armado?.encepados, armado?.encepadosCorridos, armado?.micropilote, armado?.vigasCimentacion, armado?.zapatas, armado?.muros] : [armado?.punzonamiento, armado?.placas, armado?.forjados];
   return `${tipo}|${texto(suyo)}|${obraClave(s, tipo)}`;
 }
 
@@ -1005,7 +1249,7 @@ function* pasosAlDiaQ(q: Consultas, tipo: TipoComprobacion, armado: ArmadoProyec
   const faltan = ids.filter((id) => cache.piezas.get(id)?.con !== con(id));
   let comprobadas = 0;
   if (faltan.length) {
-    const r = yield* pasosComprobar(q, tipo, faltan, armado, datos, tipo === "zapatas" ? obraDeDatos(datos, oz) : { ...(oz.madera ? { madera: oz.madera } : {}), ...(oz.incendio ? { incendio: oz.incendio } : {}) });
+    const r = yield* pasosComprobar(q, tipo, faltan, armado, datos, tipo === "zapatas" || tipo === "encepados" ? obraDeDatos(datos, oz) : { ...(oz.madera ? { madera: oz.madera } : {}), ...(oz.incendio ? { incendio: oz.incendio } : {}) });
     if (!r.valido) return r;
     for (const id of faltan) {
       const fichas = r.valor.fichas.get(id) ?? [];
@@ -1014,14 +1258,17 @@ function* pasosAlDiaQ(q: Consultas, tipo: TipoComprobacion, armado: ArmadoProyec
     }
     // Los avisos que cuentan piezas («3 de 12 tramos sin armado») son de la llamada: se dan sólo los
     // de una llamada con todas; de una parcial, los demás que no estaban
-    const cuenta = (d: Diagnostico) => d.codigo === "comprobacion/sin-armado" || d.codigo === "comprobacion/sin-zapata" || d.codigo === "comprobacion/zapatas-hormigon-por-defecto" || d.codigo === "comprobacion/zapatas-solapadas" || d.codigo === "comprobacion/sin-viga-cimentacion" || d.codigo === "comprobacion/zapatas-sin-atar";
+    const cuenta = (d: Diagnostico) => d.codigo === "comprobacion/sin-armado" || d.codigo === "comprobacion/sin-zapata" || d.codigo === "comprobacion/zapatas-hormigon-por-defecto" || d.codigo === "comprobacion/zapatas-solapadas" || d.codigo === "comprobacion/sin-viga-cimentacion" || d.codigo === "comprobacion/zapatas-sin-atar" || CUENTAN_ENCEPADOS.has(d.codigo);
     if (faltan.length === ids.length) cache.diagnosticos = r.valor.diagnosticos;
     else {
       const vistos = new Set(cache.diagnosticos.map((d) => `${d.codigo}|${d.mensaje}`));
       cache.diagnosticos = [...cache.diagnosticos.filter((d) => !cuenta(d)), ...r.valor.diagnosticos.filter((d) => !cuenta(d) && !vistos.has(`${d.codigo}|${d.mensaje}`))];
     }
   }
-  return { valido: true, valor: { fichas: ids.flatMap((id) => cache.piezas.get(id)?.fichas ?? []), diagnosticos: cache.diagnosticos, comprobadas } };
+  const fichas = ids.flatMap((id) => cache.piezas.get(id)?.fichas ?? []);
+  // EP3: delante de los encepados, su micropilote (el de todos)
+  if (tipo === "encepados" && fichas.length) fichas.unshift(fichaMicropilote(q, armado, obraDeDatos(datos, oz), datos, fichas));
+  return { valido: true, valor: { fichas, diagnosticos: cache.diagnosticos, comprobadas } };
 }
 
 // ─── Para el informe de revisión (CO6) ──────────────────────────────────────────────────────────
@@ -1033,7 +1280,7 @@ function* pasosAlDiaQ(q: Consultas, tipo: TipoComprobacion, armado: ArmadoProyec
 export function conArmadoComprobable(a: ArmadoProyecto | undefined, f?: ModeloFisico, oz?: ObraZapatas): boolean {
   if (f?.materiales.some((m) => m.tipo === "madera") || hayIncendio({ ...(oz?.incendio ? { obra: oz.incendio } : {}), ...(a?.incendio ? { piezas: a.incendio } : {}) })) return true;
   const algo = (x: object | undefined) => !!x && Object.keys(x).length > 0;
-  return !!a && (algo(a.pilares) || algo(a.vigas) || algo(a.forjados) || algo(a.punzonamiento) || algo(a.zapatas) || algo(a.vigasCimentacion) || algo(a.zapatasCombinadas) || algo(a.muros) || algo(a.zapatasCorridas));
+  return !!a && (algo(a.pilares) || algo(a.vigas) || algo(a.forjados) || algo(a.punzonamiento) || algo(a.zapatas) || algo(a.vigasCimentacion) || algo(a.zapatasCombinadas) || algo(a.muros) || algo(a.zapatasCorridas) || algo(a.encepados) || algo(a.encepadosCorridos));
 }
 
 /**
@@ -1074,12 +1321,13 @@ export function* pasosInforme(q: Consultas, armado: ArmadoProyecto | undefined, 
     // CO5-j: las vigas de cimentación van con las zapatas en la tabla; en el informe, aparte; MU5: las corridas, también
     const deViga = (f: FichaComprobacion) => f.geometria.tipo === "vigasCimentacion";
     const deCorrida = (f: FichaComprobacion) => f.geometria.tipo === "zapataCorrida";
-    const partes = r.valor.fichas.filter((f) => !deViga(f) && !deCorrida(f)).map(parteDe);
+    // EP3: en los encepados, las vigas que les llegan van con ellos y el micropilote no es una pieza
+    const partes = r.valor.fichas.filter((f) => (tipo === "encepados" ? f.clave !== PIEZA_MICROPILOTE : !deViga(f) && !deCorrida(f))).map(parteDe);
     if (partes.length) tipos.push({ tipo, partes });
     const corridas = r.valor.fichas.filter(deCorrida).map(parteDe);
     if (corridas.length) tipos.push({ tipo: "zapatasCorridas", partes: corridas });
     const vigas = r.valor.fichas.filter(deViga).map(parteDe);
-    if (vigas.length) tipos.push({ tipo: "vigasCimentacion", partes: vigas });
+    if (vigas.length && tipo !== "encepados") tipos.push({ tipo: "vigasCimentacion", partes: vigas });
     for (const d of r.valor.diagnosticos) if (d.severidad !== "info") avisos.push(d.mensaje);
   }
   return { tipos, avisos };
@@ -1211,15 +1459,16 @@ export function datosComprobaciones(s: Sesion, tipo: TipoComprobacion, armado: A
   const r = alDia(s, tipo, armado);
   if (!r.valido) return r;
   const partes = r.valor.fichas.map(sinFilas);
-  const sinArmado = partes.filter((p) => p.origen === "sin-armado").length;
-  const diagnosticos = [...r.valor.diagnosticos.filter((d) => d.codigo !== "comprobacion/sin-armado"), ...(tipo === "zapatas" ? diagnosticosZapatas(s, r.valor.fichas, armado) : [])];
-  const comprobadas = partes.filter((p) => p.origen !== "no-aplica");
+  const sinArmado = partes.filter((p) => p.origen === "sin-armado" && p.clave !== PIEZA_MICROPILOTE).length;
+  const diagnosticos = [...r.valor.diagnosticos.filter((d) => d.codigo !== "comprobacion/sin-armado" && !CUENTAN_ENCEPADOS.has(d.codigo)), ...(tipo === "zapatas" ? diagnosticosZapatas(s, r.valor.fichas, armado) : tipo === "encepados" ? diagnosticosEncepados(s, r.valor.fichas, armado) : [])];
+  // El micropilote de la obra no es un encepado: no cuenta
+  const comprobadas = partes.filter((p) => p.origen !== "no-aplica" && p.clave !== PIEZA_MICROPILOTE);
   return {
     valido: true,
     valor: {
       tipo,
       partes,
-      resumen: { piezas: new Set(comprobadas.map((p) => p.pieza)).size, partes: comprobadas.length, cumplen: comprobadas.filter((p) => p.cumple).length, noCumplen: comprobadas.filter((p) => !p.cumple).length, sinArmado, noAplica: partes.length - comprobadas.length },
+      resumen: { piezas: new Set(comprobadas.map((p) => p.pieza)).size, partes: comprobadas.length, cumplen: comprobadas.filter((p) => p.cumple).length, noCumplen: comprobadas.filter((p) => !p.cumple).length, sinArmado, noAplica: partes.filter((p) => p.origen === "no-aplica").length },
       datos: { ...DATOS_ARMADO, ...s.datosArmado },
       diagnosticos,
       comprobadas: r.valor.comprobadas,
@@ -1246,7 +1495,7 @@ function diagnosticosZapatas(s: Sesion, fichas: readonly FichaComprobacion[], ar
   const sinViga = todas.filter((f) => f.geometria.tipo === "vigasCimentacion" && f.origen === "sin-armado");
   if (sinViga.length)
     r.push({ codigo: "comprobacion/sin-viga-cimentacion", severidad: "aviso", mensaje: `${sinViga.length === 1 ? "Una viga de cimentación no tiene" : `${sinViga.length} vigas de cimentación no tienen`} sección o armado (${sinViga.map((f) => f.pieza).join(", ")}): no se comprueban. «Proponer armado» las propone.`, ids: sinViga.map((f) => f.objeto ?? f.pieza) });
-  const atado = s.q ? diagnosticoAtado(s.q, armado?.zapatas, armado?.vigasCimentacion) : null;
+  const atado = s.q ? diagnosticoAtado(s.q, armado?.zapatas, armado?.vigasCimentacion, new Set(idsEnEncepado(armado))) : null;
   if (atado) r.push(atado);
   // Dos zapatas que se pisan: no son aisladas
   const contornos = todas.flatMap((f) => ((f.geometria.tipo === "zapatas" || f.geometria.tipo === "zapataCombinada") && f.geometria.contorno ? [{ pilar: f.pieza, c: f.geometria.contorno }] : []));
@@ -1262,6 +1511,17 @@ function diagnosticosZapatas(s: Sesion, fichas: readonly FichaComprobacion[], ar
   return r;
 }
 
+/** EP3: los avisos que cuentan encepados: salen de todas las fichas (`diagnosticosEncepados`), no de cada llamada. */
+const CUENTAN_ENCEPADOS = new Set(["comprobacion/encepados-hormigon-por-defecto", "comprobacion/encepados-solapados", "comprobacion/encepados-sin-atar", "comprobacion/encepados-corridos-empuje"]);
+
+/** EP3: los avisos de todos los encepados, desde sus fichas (como `diagnosticosZapatas`). */
+function diagnosticosEncepados(s: Sesion, fichas: readonly FichaComprobacion[], armado: ArmadoProyecto | undefined): Diagnostico[] {
+  if (!s.q || (!armado?.encepados && !armado?.encepadosCorridos)) return [];
+  const suyos = fichas.filter((f) => f.geometria.tipo === "encepado");
+  const empuje = avisoEmpujeCorridos(fichas.flatMap((f) => (f.armado.tipo === "encepadoCorrido" && f.origen !== "sin-armado" && f.manda?.id === "horizontal" && !f.armado.armado?.solera ? [f.armado.muro] : [])));
+  return [...(empuje ? [empuje] : []), ...avisosConjunto(s.q, armado, obraDeDatos(s.datosArmado, obraZapatasDe(s)), suyos.map((f) => ({ pilar: f.pieza, ...(f.geometria.tipo === "encepado" && f.geometria.contorno ? { contorno: f.geometria.contorno as [number, number][] } : {}) })))];
+}
+
 /** La ficha de una parte (pedido `comprobacion`): todas sus filas. */
 /** Las comprobaciones que dependen de los esfuerzos, de cada tipo (`AGOTAMIENTO` de su módulo); las demás son reglas de armado. */
 const DE_ESFUERZOS: Record<TipoComprobacion, readonly RegExp[]> = {
@@ -1271,6 +1531,7 @@ const DE_ESFUERZOS: Record<TipoComprobacion, readonly RegExp[]> = {
   punzonamiento: [AG_PUNZONAMIENTO],
   muros: [AG_MUROS],
   zapatas: [AG_ZAPATAS, AG_CORRIDAS, AG_VIGAS],
+  encepados: [/^(micropilote-|horizontal$|momento-lado$|strut-|node-column$|tie-steel|anchorage|top-steel|stirrups-v|traccion-|largo-|arranque-muro$)/, AG_VIGAS],
 };
 const conReglas = (tipo: TipoComprobacion, f: FichaComprobacion): FichaComprobacion => ({
   ...f,
@@ -1369,6 +1630,12 @@ export function* pasosArmar(s: Sesion, p: PedidoArmar): Generator<ProgresoTarea,
     const todas = new Set(piezasDe(q, tipo));
     // ZC: una combinada del proyecto, por su id, con las zapatas
     if (tipo === "zapatas") for (const id of Object.keys(previo?.zapatasCombinadas ?? {})) todas.add(id);
+    // EP3: los pilares con encepado no llevan zapata; y en los encepados, sólo ellos (y su micropilote)
+    if (tipo === "zapatas") for (const id of idsEnEncepado(previo)) todas.delete(id);
+    if (tipo === "encepados") {
+      for (const id of [...todas]) if (!previo?.encepados?.[id] && !previo?.encepadosCorridos?.[id]) todas.delete(id);
+      if (todas.size) todas.add(PIEZA_MICROPILOTE);
+    }
     return p.ids?.length ? p.ids.filter((id) => todas.has(id)) : [...todas];
   };
   const solo = p.soloSinArmado ? { soloSinArmado: true } : {};
@@ -1385,7 +1652,7 @@ export function* pasosArmar(s: Sesion, p: PedidoArmar): Generator<ProgresoTarea,
   /** Los bloques vacíos no se escriben. */
   const limpio = (a: ArmadoProyecto): ArmadoProyecto => {
     const r = { ...a };
-    for (const k of ["pilares", "vigas", "forjados", "punzonamiento", "placas", "muros", "zapatas", "vigasCimentacion", "zapatasCombinadas", "zapatasCorridas"] as const) if (r[k] && !Object.keys(r[k]!).length) delete r[k];
+    for (const k of ["pilares", "vigas", "forjados", "punzonamiento", "placas", "muros", "zapatas", "vigasCimentacion", "zapatasCombinadas", "zapatasCorridas", "encepados", "encepadosCorridos"] as const) if (r[k] && !Object.keys(r[k]!).length) delete r[k];
     return r;
   };
   /**
@@ -1455,6 +1722,8 @@ export function* pasosArmar(s: Sesion, p: PedidoArmar): Generator<ProgresoTarea,
           pasosZapatas(q, previo?.zapatas, obraDeDatos(s.datosArmado, obraZapatasDe(s)), {
             ids: pedidas,
             proponer: true,
+            // EP: los pilares con encepado no llevan zapata
+            ...(idsEnEncepado(previo).length ? { enEncepado: idsEnEncepado(previo) } : {}),
             ...(previo?.vigasCimentacion ? { vigas: previo.vigasCimentacion } : {}),
             ...(p.soloSinArmado ? { conservar: true } : {}),
             ...(p.ids?.length && !p.viga ? { conservarVigas: true } : {}),
@@ -1500,6 +1769,34 @@ export function* pasosArmar(s: Sesion, p: PedidoArmar): Generator<ProgresoTarea,
       }
       resumen.zapatas = { partes: (p.viga ? 0 : ids.length) + nVigas, propuestas, sinPropuesta: sin.length, ...(conservadas ? { conservadas } : {}) };
       for (const x of sin) sinPropuesta.push({ tipo: "zapatas", ...x });
+    } else if (tipo === "encepados") {
+      // EP3: el micropilote de la obra, los encepados y las vigas de cimentación que les llegan. Con el
+      // micropilote pedido, todos: dependen de él. Con `viga`, sólo esa viga
+      const parcial = !!p.ids?.length && !p.ids.includes(PIEZA_MICROPILOTE);
+      const mios = p.viga ? p.viga.filter((id) => previo?.encepados?.[id]) : ids.filter((id) => id !== PIEZA_MICROPILOTE);
+      const soloViga = p.viga ? Object.entries(previo?.vigasCimentacion ?? {}).find(([, v]) => p.viga!.includes(v.de) && p.viga!.includes(v.a))?.[0] : undefined;
+      const r = yield* deTipo(
+        pasosEncepados(q, { ...previo, ...(armado.zapatas ? { zapatas: armado.zapatas } : {}), ...(armado.vigasCimentacion ? { vigasCimentacion: armado.vigasCimentacion } : {}), ...(armado.muros ? { muros: armado.muros } : {}) }, obraDeDatos(s.datosArmado, obraZapatasDe(s)), {
+          ...(parcial || p.viga ? { ids: mios } : {}),
+          proponer: true,
+          ...(p.soloSinArmado ? { conservar: true } : {}),
+          ...(soloViga !== undefined ? { soloViga } : {}),
+        }),
+        tipo,
+        k + 1,
+        partes,
+      );
+      if (!r.valido) return r;
+      Object.assign(armado, armadoPropuestoEncepados(r.valor, armado));
+      diagnosticos.push(...r.diagnosticos);
+      const [es, vs] = [p.viga ? [] : r.valor.encepados, (r.valor.vigas ?? []).filter((v) => !p.viga || v.id === soloViga)];
+      const cs = p.viga ? [] : (r.valor.corridos ?? []);
+      const todo = [...es.map((e) => ({ clave: e.pilar, origen: e.origen, pendientes: e.pendientes })), ...cs.map((c) => ({ clave: `EC:${c.muro}`, origen: c.origen, pendientes: c.pendientes })), ...vs.map((v) => ({ clave: `VC:${v.de}>${v.a}`, origen: v.origen, pendientes: v.pendientes }))];
+      // Lo propuesto que no llega (una viga sin su encepado, una descarga que no se cuenta), también se dice
+      const sin = todo.filter((x) => x.origen === "sin-encepado" || x.origen === "sin-viga");
+      const conservados = todo.filter((x) => x.origen === "proyecto").length;
+      resumen.encepados = { partes: todo.length, propuestas: todo.length - sin.length - conservados, sinPropuesta: sin.length, ...(conservados ? { conservadas: conservados } : {}) };
+      for (const x of sin) sinPropuesta.push({ tipo: "encepados", clave: x.clave, motivo: x.pendientes[x.pendientes.length - 1]?.motivo ?? "sin propuesta" });
     } else {
       // Con el armado de las losas que queda: el que se acaba de proponer o el del proyecto
       const r = yield* deTipo(pasosPunzonamientos(q, armado.forjados, previo?.punzonamiento, datos, { ids, proponer: true, ...(previo?.placas ? { placas: previo.placas } : {}) }), tipo, k + 1, partes);
@@ -1605,7 +1902,7 @@ export function abacosDePilares(P: Primitiva[], pilares: readonly { id: string; 
   }
 }
 
-const NOMBRE_VISTA: Record<TipoComprobacion, string> = { pilares: "los tramos de pilar que llegan a la planta", vigas: "los vanos de las vigas de la planta", losas: "las losas de la planta", punzonamiento: "el punzonamiento de las losas de la planta junto a cada pilar", muros: "los muros de la planta", zapatas: "las zapatas de los pilares y los muros que arrancan de la planta" };
+const NOMBRE_VISTA: Record<TipoComprobacion, string> = { pilares: "los tramos de pilar que llegan a la planta", vigas: "los vanos de las vigas de la planta", losas: "las losas de la planta", punzonamiento: "el punzonamiento de las losas de la planta junto a cada pilar", muros: "los muros de la planta", zapatas: "las zapatas de los pilares y los muros que arrancan de la planta", encepados: "los encepados de los pilares que arrancan de la planta" };
 
 /**
  * Las barras de una parrilla de zapata en planta: una línea por barra, de borde a borde menos el
@@ -1688,12 +1985,13 @@ export function vistaComprobacion(s: Sesion, planta: string, tipo: TipoComprobac
   const partes = r.valor.fichas.map(sinFilas);
   const notasTipo: string[] = [];
   const usadoMuros = sinUsarMuros();
-  if (tipo === "zapatas") {
+  if (tipo === "zapatas" || tipo === "encepados") {
     // Las zapatas, debajo de lo de la planta (el pilar que arranca, encima); sin dimensiones, el pilar en gris
     const pilares = new Map(pl.pilares().map((x) => [x.p.id, x]));
     const debajo: Primitiva[] = [];
     let sinDimensiones = 0;
     let conBarras = false;
+    let conTirantes = false;
     for (const f of r.valor.fichas) {
       if (f.planta !== planta || f.geometria.tipo !== "zapatas") continue;
       const g = f.geometria;
@@ -1727,6 +2025,73 @@ export function vistaComprobacion(s: Sesion, planta: string, tipo: TipoComprobac
         textos.push({ tipo: "texto", p: c, texto: `${f.pieza} sin zapata`, tamano: 11, ancla: "medio", dy: -12, fondo: true, prioridad: 40, objeto: f.pieza });
       }
     }
+    // EP3: los encepados, con sus micropilotes y, con el armado, sus tirantes; sin armar, el pilar en gris
+    let sinArmar = 0;
+    for (const f of r.valor.fichas) {
+      if (f.planta !== planta || f.geometria.tipo !== "encepado") continue;
+      const g = f.geometria;
+      const clase = claseAprovechamiento(f);
+      const objeto = f.objeto ?? f.pieza;
+      const h = (() => {
+        const x = pilares.get(f.pieza);
+        return x && huellaSeccion(x.p, x.seccion);
+      })();
+      const c: Vec2 | null = !h ? null : "anillo" in h ? [h.anillo.reduce((a, q) => a + q[0], 0) / h.anillo.length, h.anillo.reduce((a, q) => a + q[1], 0) / h.anillo.length] : h.centro;
+      if (!g.contorno) {
+        sinArmar++;
+        if (!h || !c) continue;
+        usadas.add(clase);
+        P.push({ tipo: "poligono", anillos: ["anillo" in h ? h.anillo : circuloPilar(h.centro, h.radio)], estilo: "contorno", relleno: COLOR_APROVECHAMIENTO[clase], objeto });
+        textos.push({ tipo: "texto", p: c, texto: `${f.pieza} sin armar`, tamano: 11, ancla: "medio", dy: -12, fondo: true, prioridad: 40, objeto });
+        continue;
+      }
+      usadas.add(clase);
+      debajo.push({ tipo: "poligono", anillos: [g.contorno], estilo: "contorno", relleno: COLOR_APROVECHAMIENTO[clase], objeto });
+      for (const m of g.micropilotes ?? []) debajo.push({ tipo: "poligono", anillos: [circuloPilar(m.punto, g.perforacion / 2000, 24)], estilo: "micropilote", objeto });
+      const e = f.armado.tipo === "encepado" ? f.armado.armado : undefined;
+      if (op.barras && e && g.micropilotes)
+        for (const l of tirantesEncepado(e, g.micropilotes.map((m) => m.punto as [number, number]), g.contorno as [number, number][], g.perforacion, f.recubrimiento)) {
+          conTirantes = true;
+          debajo.push({ tipo: "linea", puntos: l, estilo: "armado-inferior", objeto });
+        }
+      const [xs, ys] = [g.contorno.map((q) => q[0]), g.contorno.map((q) => q[1])];
+      const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
+      const arriba: Vec2 = [(x0 + x1) / 2, Math.max(...ys)];
+      textos.push({ tipo: "texto", p: arriba, texto: `${f.pieza} ${valor(f)}`, tamano: 11, ancla: "medio", dy: -4, fondo: true, prioridad: clase === "no-cumple" ? 60 : 50, objeto });
+      if (e?.n !== undefined) textos.push({ tipo: "texto", p: [arriba[0], Math.min(...ys)], texto: `${e.n} micropilotes${e.h !== undefined ? ` · h ${numeroFijo(e.h, 2)}` : ""}`, tamano: 11, ancla: "medio", dy: 13, largo: 1.6 * (x1 - x0), fondo: true, prioridad: 30, clase: "dato", objeto });
+      if (f.aprovechamiento !== null) extremos.push({ que: `aprovechamiento del encepado de ${f.pieza}${f.manda ? ` (${f.manda.descripcion})` : ""}`, valor: f.aprovechamiento, unidad: "", objeto, punto: arriba, ...(f.manda?.comb ? { comb: f.manda.comb } : {}) });
+    }
+    // EP4: los corridos, bajo su muro; sin armar, el muro en gris
+    const murosPlanta = new Map(pl.muros().map((x) => [x.m.id, x.m]));
+    let corridosSin = 0;
+    for (const f of r.valor.fichas) {
+      if (f.planta !== planta || f.geometria.tipo !== "encepadoCorrido") continue;
+      const g = f.geometria;
+      const clase = claseAprovechamiento(f);
+      const objeto = f.objeto ?? f.pieza;
+      const w = murosPlanta.get(f.pieza);
+      usadas.add(clase);
+      if (!g.anillos.length) {
+        corridosSin++;
+        if (w) for (const q of huellaMuro(w.puntos, w.espesor)) P.push({ tipo: "poligono", anillos: [q], estilo: "contorno", relleno: COLOR_APROVECHAMIENTO[clase], objeto });
+        continue;
+      }
+      debajo.push({ tipo: "poligono", anillos: g.anillos, estilo: "contorno", relleno: COLOR_APROVECHAMIENTO[clase], objeto });
+      for (const m of g.micropilotes ?? []) debajo.push({ tipo: "poligono", anillos: [circuloPilar(m.punto, g.perforacion / 2000, 24)], estilo: "micropilote", objeto });
+      // El rótulo, por fuera de los micropilotes, a lo largo del tramo más largo (a igual largo, el más horizontal)
+      const tramos = g.puntos.slice(1).map((q, i) => ({ a: g.puntos[i]!, v: [q[0] - g.puntos[i]![0], q[1] - g.puntos[i]![1]] as Vec2, L: Math.hypot(q[0] - g.puntos[i]![0], q[1] - g.puntos[i]![1]) }));
+      const { a, v, L } = tramos.reduce((x, y) => (y.L > x.L + 1e-6 || (y.L > x.L - 1e-6 && Math.abs(y.v[1]) < Math.abs(x.v[1]) - 1e-6) ? y : x));
+      const dir: Vec2 = v[0] < -1e-9 || (Math.abs(v[0]) <= 1e-9 && v[1] < 0) ? [-v[0] / L, -v[1] / L] : [v[0] / L, v[1] / L];
+      const fuera = Math.max(Math.abs(g.seccion?.y0 ?? 0), Math.abs(g.seccion?.y1 ?? 0));
+      const c: Vec2 = [a[0] + v[0] / 2 - dir[1] * fuera, a[1] + v[1] / 2 + dir[0] * fuera];
+      const h = f.armado.tipo === "encepadoCorrido" ? f.armado.armado?.h : undefined;
+      textos.push({ tipo: "texto", p: c, texto: `${f.pieza} ${valor(f)}`, tamano: 11, ancla: "medio", dy: -4, fondo: true, prioridad: clase === "no-cumple" ? 60 : 50, giro: giroTexto(dir), objeto });
+      if (g.micropilotes?.length) textos.push({ tipo: "texto", p: c, texto: `${g.micropilotes.length} micropilotes${h !== undefined ? ` · h ${numeroFijo(h, 2)}` : ""}`, tamano: 11, ancla: "medio", dy: -19, largo: L, fondo: true, prioridad: 30, clase: "dato", giro: giroTexto(dir), objeto });
+      if (f.aprovechamiento !== null) extremos.push({ que: `aprovechamiento del encepado corrido de ${f.pieza}${f.manda ? ` (${f.manda.descripcion})` : ""}`, valor: f.aprovechamiento, unidad: "", objeto, punto: c, ...(f.manda?.comb ? { comb: f.manda.comb } : {}) });
+    }
+    if (corridosSin) notasTipo.push(`${corridosSin === 1 ? "Un encepado corrido está" : `${corridosSin} encepados corridos están`} sin armar: va su muro en gris.`);
+    if (sinArmar) notasTipo.push(`${sinArmar === 1 ? "Un encepado está" : `${sinArmar} encepados están`} sin armar: va su pilar en gris.`);
+    if (conTirantes) notasTipo.push("Los tirantes de abajo, barra a barra, en azul; los micropilotes, con su Ø de perforación.");
     // ZC: las combinadas, como las aisladas (por su id de selección)
     for (const f of r.valor.fichas) {
       if (f.planta !== planta || f.geometria.tipo !== "zapataCombinada") continue;
@@ -1809,7 +2174,7 @@ export function vistaComprobacion(s: Sesion, planta: string, tipo: TipoComprobac
       textos.push({ tipo: "texto", p: medio, texto: `${f.pieza} ${valor(f)}`, tamano: 11, ancla: "medio", dy: 4, fondo: true, prioridad: clase === "no-cumple" ? 58 : 45, giro: giroTexto(dir), objeto });
       if (f.aprovechamiento !== null) extremos.push({ que: `aprovechamiento de la ${f.parte}${f.manda ? ` (${f.manda.descripcion})` : ""}`, valor: f.aprovechamiento, unidad: "", objeto, punto: medio, ...(f.manda?.comb ? { comb: f.manda.comb } : {}) });
     }
-    if (bandas.length) notasTipo.push("Las vigas de cimentación (centradoras y de atado), de cara a cara de las zapatas, del color de su aprovechamiento; sin sección, con un ancho provisional.");
+    if (bandas.length) notasTipo.push(tipo === "encepados" ? "Las vigas de cimentación que llegan a un encepado, de cara a cara, del color de su aprovechamiento; sin sección, con un ancho provisional." : "Las vigas de cimentación (centradoras y de atado), de cara a cara de las zapatas, del color de su aprovechamiento; sin sección, con un ancho provisional.");
     P.unshift(...bandas, ...debajo);
     if (sinDimensiones) notasTipo.push(`${sinDimensiones === 1 ? "Un pilar no tiene" : `${sinDimensiones} pilares no tienen`} zapata con dimensiones y parrilla: va en gris, sin dibujarla.`);
     if (conBarras) notasTipo.push("Las parrillas de las zapatas, barra a barra: la inferior en azul y la superior en rojo.");
@@ -1912,7 +2277,7 @@ export function vistaComprobacion(s: Sesion, planta: string, tipo: TipoComprobac
       notas: [
         "Rótulo: el aprovechamiento de la comprobación que manda (la que no cumple, si la hay; si no, la de agotamiento más alta). Todas, en la ficha de cada pieza.",
         ...notasTipo,
-        ...(ninguna ? [tipo === "pilares" ? "Ningún tramo de pilar tiene la cabeza en esta planta." : tipo === "vigas" ? "No hay vigas en esta planta." : tipo === "losas" ? "No hay losas macizas ni reticulares en esta planta." : tipo === "zapatas" ? "Ningún pilar arranca de esta planta con zapata: van en la planta de la base de cada pilar." : "Ninguna losa de esta planta pasa carga a un pilar por su huella."] : []),
+        ...(ninguna ? [tipo === "pilares" ? "Ningún tramo de pilar tiene la cabeza en esta planta." : tipo === "vigas" ? "No hay vigas en esta planta." : tipo === "losas" ? "No hay losas macizas ni reticulares en esta planta." : tipo === "zapatas" || tipo === "encepados" ? `Ningún pilar ni ningún muro arranca de esta planta con ${tipo === "zapatas" ? "zapata" : "encepado"}: van en la planta de su base.` : "Ninguna losa de esta planta pasa carga a un pilar por su huella."] : []),
       ],
       extremos: extremos.sort((a, b) => b.valor - a.valor),
       caja: caja(pl),

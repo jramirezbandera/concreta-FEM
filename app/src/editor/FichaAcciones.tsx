@@ -21,6 +21,7 @@ import type { AccionesEdificio, ImperfeccionEdificio, NieveEdificio, SegundoOrde
 import { fraccionInclinacion, INCLINACION_MAXIMA } from "../../../src/compilador/imperfeccion.ts";
 import { MULTIPLICADOR_MAXIMO, MULTIPLICADOR_POR_DEFECTO, opcionesSegundoOrden } from "../../../src/compilador/segundoOrden.ts";
 import { leerNumero } from "../../../src/editor/celdas.ts";
+import { DecisionesViento } from "./Decisiones.tsx";
 import { TablaCaras } from "./VientoCara.tsx";
 import { ASPEREZAS, ORDEN_ASPEREZAS, ZONAS_EOLICAS, type GradoAspereza, type ZonaEolica } from "../../../src/normas/cteViento.ts";
 import { provinciaPorIne } from "../../../src/normas/provincias.ts";
@@ -778,6 +779,7 @@ function ResumenViento({ d, aplicado }: { d: DatosViento | null; aplicado: boole
             <Cifra n="Altura" v={`${fmt(v.altura, 2)} m`} t="De la rasante a la planta más alta con viento" />
           </dl>
           {v.caras && <TablaCaras v={v} />}
+          <DecisionesViento v={v} />
           {v.caras && v.x.plantas.length + v.y.plantas.length > 0 && <h4 className="acc-titulo">Forjados</h4>}
           {(!v.caras || v.x.plantas.length + v.y.plantas.length > 0) && <>
           <table className="tb">

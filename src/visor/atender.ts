@@ -9,7 +9,7 @@ import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { DatosArmado as DatosArmadoObra } from "../comprobaciones/armado.ts";
 import { agotar } from "../comprobaciones/pasos.ts";
 import type { Consultas } from "../compilador/consultas.ts";
-import { claveAlDia, datosComprobacion, datosComprobaciones, datosPortico, esfuerzosPortico, esfuerzosTramoPilar, faltanAlDia, pasosAlDia, pasosArmar, pasosInforme, ponerObraZapatas, type ObraZapatas, type ProgresoTarea, type TipoComprobacion } from "./comprobaciones.ts";
+import { claveAlDia, datosComprobacion, datosComprobaciones, datosPortico, esfuerzosPortico, esfuerzosTramoPilar, faltanAlDia, pasosAlDia, pasosArmar, pasosInforme, obraZapatasDe, ponerObraZapatas, type ObraZapatas, type ProgresoTarea, type TipoComprobacion } from "./comprobaciones.ts";
 import type { OpcionesCompilacion, ModeloFisico } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { datosDesplomes, datosLosas, datosObjeto, datosPilar, datosPilares, datosVigas, armadoRevisionDe, datosRevision, datosViga, desplazamientos, estacionViga, geometria3D, piezasPlanta, reaccionesPorCaso, type Resultado, valorEnPunto } from "./datos.ts";
@@ -18,8 +18,11 @@ import { clasesSolido } from "./comprobacionVistas.ts";
 import { armadoLosas3D } from "./armadoLosas3d.ts";
 import { datosArmado, datosFranja } from "./franjas.ts";
 import { datosFranjaMuro, datosMuros3D, datosMuro, datosMuros } from "./muros.ts";
+import { motivosBorrador } from "../planos/estado.ts";
+import { datosPlanos, ficheroPlanos } from "./planos.ts";
 import type { Pedido, Respuestas } from "./protocolo.ts";
 import { Sesion } from "./sesion.ts";
+import { encepadosDibujo } from "../editor/encepados.ts";
 
 export type Contestacion = { ok: true; valor: unknown } | { ok: false; diagnosticos: Diagnostico[] };
 
@@ -93,7 +96,7 @@ export class Atendedor {
       case "punzonamiento-3d":
         return this.conAlDia(s, p.datos, "punzonamiento", p.armado, undefined, () => de(punzonamiento3D(s, p.armado)));
       case "comprobacion-solido":
-        return this.conAlDia(s, p.datos, p.de, p.armado, p.obraZapatas, () => de(clasesSolido(s, p.de, p.armado, s.solido(p.casetones !== false, p.armado?.zapatas, p.armado?.vigasCimentacion, p.armado?.zapatasCombinadas, p.armado?.zapatasCorridas), { barras: p.dibujo === "armado" })));
+        return this.conAlDia(s, p.datos, p.de, p.armado, p.obraZapatas, () => de(clasesSolido(s, p.de, p.armado, s.solido(p.casetones !== false, p.armado?.zapatas, p.armado?.vigasCimentacion, p.armado?.zapatasCombinadas, p.armado?.zapatasCorridas, encepadosDibujo(p.armado, p.obraZapatas ?? obraZapatasDe(s))), { barras: p.dibujo === "armado" })));
       case "alzado": {
         const c = p.comprobacion;
         if (!c) return null;
@@ -114,6 +117,8 @@ export class Atendedor {
         return this.armar(s, p);
       case "revision-armado":
         return this.revisionArmado(s, p);
+      case "planos-estado":
+        return this.estadoPlanos(s, p);
       case "probar-secciones":
         return this.probar(s, p);
       default:
@@ -169,6 +174,20 @@ export class Atendedor {
     for (;;) {
       const r = g.next();
       if (r.done) return bien("revision-armado", null);
+      yield r.value;
+      if (this.obsoleta(s, q)) return OBSOLETA;
+    }
+  }
+
+  /** PL: lo que falta por comprobar para que las láminas no salgan como borrador, por pasos (la misma caché). */
+  private *estadoPlanos(s: Sesion, p: Extract<Pedido, { tipo: "planos-estado" }>): Generator<ProgresoTarea, Contestacion> {
+    const q = s.q;
+    const a = armadoRevisionDe(s, p);
+    if (!q) return bien("planos-estado", motivosBorrador(s.proyecto.modelo, a.armado, "sin-resultados"));
+    const g = pasosInforme(q, a.armado, a.datos, a.obraZapatas);
+    for (;;) {
+      const r = g.next();
+      if (r.done) return bien("planos-estado", motivosBorrador(s.proyecto.modelo, a.armado, r.value));
       yield r.value;
       if (this.obsoleta(s, q)) return OBSOLETA;
     }
@@ -247,7 +266,7 @@ export class Atendedor {
         return r.valido ? bien("escena", r.valor) : { ok: false, diagnosticos: r.diagnosticos };
       }
       case "alzado": {
-        const r = s.alzado(p.plano, p.diagramas, p.reacciones, p.cargas, p.deformada, p.comprobacion, { ...(p.pilares ? { pilares: p.pilares } : {}), ...(p.muros ? { muros: p.muros } : {}), ...(p.zapatas ? { zapatas: p.zapatas } : {}), ...(p.vigasCimentacion ? { vigasCimentacion: p.vigasCimentacion } : {}), ...(p.zapatasCombinadas ? { zapatasCombinadas: p.zapatasCombinadas } : {}), ...(p.zapatasCorridas ? { zapatasCorridas: p.zapatasCorridas } : {}) });
+        const r = s.alzado(p.plano, p.diagramas, p.reacciones, p.cargas, p.deformada, p.comprobacion, { ...(p.pilares ? { pilares: p.pilares } : {}), ...(p.muros ? { muros: p.muros } : {}), ...(p.zapatas ? { zapatas: p.zapatas } : {}), ...(p.vigasCimentacion ? { vigasCimentacion: p.vigasCimentacion } : {}), ...(p.zapatasCombinadas ? { zapatasCombinadas: p.zapatasCombinadas } : {}), ...(p.zapatasCorridas ? { zapatasCorridas: p.zapatasCorridas } : {}), ...(p.encepados ? { encepados: p.encepados } : {}) });
         return r.valido ? bien("alzado", r.valor) : { ok: false, diagnosticos: r.diagnosticos };
       }
       case "objetivo":
@@ -259,7 +278,7 @@ export class Atendedor {
       case "alambrico":
         return bien("alambrico", s.alambrico());
       case "solido":
-        return bien("solido", s.solido(p.casetones !== false, p.zapatas, p.vigasCimentacion, p.zapatasCombinadas, p.zapatasCorridas));
+        return bien("solido", s.solido(p.casetones !== false, p.zapatas, p.vigasCimentacion, p.zapatasCombinadas, p.zapatasCorridas, p.encepados));
       case "objeto":
         return de(datosObjeto(s, p.id));
       case "losas":
@@ -355,6 +374,11 @@ export class Atendedor {
         return de(esfuerzosPortico(s, p.viga, p.combinaciones));
       case "esfuerzos-pilar":
         return de(esfuerzosTramoPilar(s, p.pilar, p.planta));
+      case "planos":
+        return bien("planos", datosPlanos(s, p));
+      case "planos-fichero":
+        return de(await ficheroPlanos(s, p));
+      case "planos-estado":
       case "comprobaciones":
       case "comprobacion":
       case "punzonamiento-3d":

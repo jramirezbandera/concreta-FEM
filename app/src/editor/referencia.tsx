@@ -31,6 +31,8 @@ export interface PedidoGestor {
   inicio?: boolean;
   /** Lo que se rellena: «la sección de P3», «la plantilla de Pilar». */
   para?: string;
+  /** «Datos de la obra»: la parte en la que se abre. */
+  parte?: string;
   /** La ficha de acciones: la pestaña, y con `activar`, con el viento o el sismo ya marcado. */
   pestana?: "viento" | "nieve" | "sismo";
   activar?: boolean;

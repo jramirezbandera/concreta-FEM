@@ -52,6 +52,7 @@ import { contornoDesde, puntoEnPoligono, recuadroEn, recuadrosPlanta } from "./r
 import { operacionVigasBorde, proponerVigasBorde } from "../vigasBorde.ts";
 import { proponerAbacosLuces, unirComoCompilador } from "../abacos.ts";
 import { ayudaAbaco, borradorAbaco, pasoAbaco } from "./abaco.ts";
+import { ayudaEncepado, borradorEncepado, pasoEncepado } from "./encepado.ts";
 import { ayudaZapata, borradorZapata, pasoZapata } from "./zapata.ts";
 import { ayudaVigaCimentacion, borradorVigaCimentacion, pasoVigaCimentacion } from "./vigaCimentacion.ts";
 import { ayudaZapataCorrida, borradorZapataCorrida, pasoZapataCorrida } from "./zapataCorrida.ts";
@@ -62,7 +63,7 @@ import { huecoDesdeAlzado, muroEnAlzado } from "../muros.ts";
 import type { DatosAlzado } from "./enganches.ts";
 
 /** `losaCimentacion` es la herramienta Forjado con el tipo «cimentación» y su propia plantilla: para quien dibuja es una cimentación, junto a las zapatas (interfaz v5). */
-export const PIEZAS = ["forjado", "losaCimentacion", "hueco", "abaco", "muro", "apoyo", "apoyoLineal", "zapata", "vigaCimentacion", "zapataCorrida", "zonaIncendio", "faldon", "fachada"] as const;
+export const PIEZAS = ["forjado", "losaCimentacion", "hueco", "abaco", "muro", "apoyo", "apoyoLineal", "zapata", "encepado", "vigaCimentacion", "zapataCorrida", "zonaIncendio", "faldon", "fachada"] as const;
 export type NombrePieza = (typeof PIEZAS)[number];
 export const esPieza = (h: string): h is NombrePieza => (PIEZAS as readonly string[]).includes(h);
 
@@ -746,6 +747,8 @@ export function pasoPieza(h: NombrePieza, e: EstadoHerramienta, ev: Evento, ctx:
       return pasoAbaco(e, ev, ctx);
     case "zapata":
       return pasoZapata(e, ev, ctx);
+    case "encepado":
+      return pasoEncepado(e, ev, ctx);
     case "vigaCimentacion":
       return pasoVigaCimentacion(e, ev, ctx);
     case "zapataCorrida":
@@ -834,6 +837,7 @@ export function borradorPieza(h: NombrePieza, e: EstadoHerramienta, cursor: Vec2
     } else borradorPolilinea(e, cursor, r, true);
   } else if (h === "abaco") borradorAbaco(e, cursor, ctx, r, crudo);
   else if (h === "zapata") borradorZapata(e, cursor, ctx, r, crudo, ctx.radio ?? 0);
+  else if (h === "encepado") borradorEncepado(e, cursor, ctx, r, crudo, ctx.radio ?? 0);
   else if (h === "vigaCimentacion") borradorVigaCimentacion(e, cursor, ctx, r, crudo, ctx.radio ?? 0);
   else if (h === "zapataCorrida") borradorZapataCorrida(e, cursor, ctx, r, crudo, ctx.radio ?? 0);
   else if (h === "zonaIncendio") borradorZonaIncendio(e, cursor, r);
@@ -871,6 +875,8 @@ export function ayudaPieza(h: NombrePieza, e: EstadoHerramienta, t: Plantillas, 
       return ayudaAbaco(e, t.abaco?.modo);
     case "zapata":
       return ayudaZapata(t.zapata);
+    case "encepado":
+      return ayudaEncepado(t.encepado);
     case "vigaCimentacion":
       return ayudaVigaCimentacion(e, t.vigaCimentacion);
     case "zapataCorrida":

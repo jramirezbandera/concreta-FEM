@@ -201,12 +201,25 @@ describe("los casetones en planta (el fondo del armado dibujado)", () => {
     });
   }
 
-  it("lo macizo que se le pasa (una viga, un pilar) quita los casetones que toca", () => {
+  it("junto a lo macizo (una viga) quedan las bovedillas que caben enteras; con un casetón recuperable, ninguna", () => {
     const l = modelo().losas![0]!;
-    const todos = casetonesLosa(l);
+    const area = (cs: Vec2[][][]) => cs.reduce((s, a) => s + Math.abs(areaConSigno(a[0]!)), 0);
+    // Una celda entera, y una viga que le monta un ancho t por la izquierda, en toda su altura
+    const celda = casetonesLosa(l).find((a) => a.length === 1 && Math.abs(Math.abs(areaConSigno(a[0]!)) - C * C) < 1e-9)![0]!;
+    const [x0, y0] = [Math.min(...celda.map((q) => q[0])), Math.min(...celda.map((q) => q[1]))];
+    const suyos = (cs: Vec2[][][]) => cs.filter((a) => a[0]!.every((q) => q[0] > x0 - 1e-6 && q[0] < x0 + C + 1e-6 && q[1] > y0 - 1e-6 && q[1] < y0 + C + 1e-6));
+    for (const [t, caben] of [[0.1 * C, 2], [C / 3, 2], [0.5 * C, 1], [0.9 * C, 0]] as const) {
+      const de = suyos(casetonesLosa(l, [rect(x0 - 0.05, y0 - 0.01, x0 + t, y0 + C + 0.01)]));
+      expect(de.length, `${t}`).toBe(caben ? 1 : 0);
+      expect(area(de)).toBeCloseTo((caben * C * C) / 3, 9);
+    }
+    const entero = { ...l, reticular: { ...l.reticular!, caseton: "recuperable" } } as Losa;
+    expect(suyos(casetonesLosa(entero, [rect(x0 - 0.05, y0 - 0.01, x0 + 0.1 * C, y0 + C + 0.01)]))).toEqual([]);
+    // Un pilar en medio: una bovedilla a cada lado
+    expect(suyos(casetonesLosa(l, [rect(x0 + 0.4 * C, y0 + 0.4 * C, x0 + 0.6 * C, y0 + 0.6 * C)])).length).toBe(2);
     const viga: Vec2[] = rect(2.9, 0, 3.1, 5);
     const sin = casetonesLosa(l, [viga]);
-    expect(sin.length).toBeLessThan(todos.length);
+    expect(area(sin)).toBeLessThan(area(casetonesLosa(l)));
     for (const anillos of sin) for (const q of anillos[0]!) expect(q[0] <= 2.9 + 1e-9 || q[0] >= 3.1 - 1e-9).toBe(true);
     expect(casetonesLosa({ ...l, reticular: undefined } as Losa)).toEqual([]);
   });

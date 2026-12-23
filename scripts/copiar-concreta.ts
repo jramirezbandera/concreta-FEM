@@ -82,6 +82,11 @@ const ENTRADAS: readonly string[] = [
   // IN3, el acero en incendio: la tabla D.1 del anejo D
   "src/lib/incendio/anejoD.ts",
   "src/test/incendio/anejoD.test.ts",
+  // EP, encepados de micropilotes (`docs/fem3d/encepados.md`): el encepado y el micropilote en su terreno
+  "src/lib/calculations/pileCap.ts",
+  "src/lib/calculations/micropiles.ts",
+  "src/test/calc/pileCap.test.ts",
+  "src/test/calc/micropiles.test.ts",
 ];
 
 /**

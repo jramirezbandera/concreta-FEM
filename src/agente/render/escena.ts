@@ -23,6 +23,8 @@ export type Estilo =
   /** CO5: la zapata de un pilar, en la planta donde arranca; sin medidas, con un contorno provisional. */
   | "zapata"
   | "zapata-provisional"
+  /** EP3: un micropilote bajo su encepado: en planta, su perforación; en el alzado, su fuste. */
+  | "micropilote"
   /** CO5: la viga centradora de una zapata de medianera o de esquina, al pilar interior. */
   | "centradora"
   /** CO5-j: una viga de cimentación (centradora o de atado), de cara a cara de las zapatas; sin sección, con un ancho provisional. */

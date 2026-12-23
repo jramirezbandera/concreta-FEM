@@ -111,6 +111,15 @@ export function CampoBarras({ c, nombre, valor, onCambio, vacio }: { c: CampoArm
         <option value="no">No</option>
       </select>
     );
+  if (c.clase === "filas")
+    return (
+      <select className="sel denso" data-vacio={valor === "" || undefined} aria-label={nombre} value={valor} onChange={(e) => onCambio(c.ruta, e.target.value, true)}>
+        {valor === "" && <option value="">—</option>}
+        <option value="1">Una fila</option>
+        <option value="tresbolillo">Tresbolillo</option>
+        <option value="2">Dos filas</option>
+      </select>
+    );
   if (c.clase === "diametro")
     return (
       <select className="sel denso campo-diametro" data-vacio={valor === "" || undefined} aria-label={nombre} value={valor} onChange={(e) => onCambio(c.ruta, e.target.value, true)}>

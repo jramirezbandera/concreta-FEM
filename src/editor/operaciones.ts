@@ -21,6 +21,7 @@
  * Puro: sin IO, sin React ni DOM.
  */
 import { comprobarArmado, limpiarArmado, seguirAcero, seguirLosas, seguirMuros, seguirPilares, seguirVigas, seguirZapatas, type ArmadoProyecto } from "../agente/armaduraBase.ts";
+import { comprobarPlanos, limpiarPlanos, type PlanosProyecto } from "../planos/datos.ts";
 import { comprobarObra, limpiarObra, seguirIncendioObra, seguirMateriales, type ObraProyecto } from "../agente/obra.ts";
 import { comprobarProyecto, type PlantillaDxf, type Proyecto, type VistaGuardada } from "../agente/proyecto.ts";
 import type { AccionesEdificio, ModeloFisico, OpcionesCompilacion } from "../compilador/fisico.ts";
@@ -57,6 +58,8 @@ export type Operacion =
   | { op: "acciones"; acciones: AccionesEdificio | null }
   /** DO: los datos de la obra (uso y materiales por defecto), enteros; null o vacíos, ninguno. No entran en la huella. Los materiales, del modelo. */
   | { op: "obra"; obra: ObraProyecto | null }
+  /** PL: los datos de los planos (`planos`); null, ninguno. */
+  | { op: "planos"; planos: PlanosProyecto | null }
   /** Varias operaciones como una sola: o entran todas o ninguna (y se deshacen de una vez). */
   | { op: "lote"; operaciones: readonly Operacion[] };
 
@@ -90,7 +93,7 @@ export const nombreColeccion = (c: Coleccion): string => NOMBRES[c];
 
 const conLista = (m: ModeloFisico, c: Coleccion, l: readonly Objeto[]): ModeloFisico => ({ ...m, [c]: l }) as ModeloFisico;
 
-type DatosProyecto = Partial<Pick<Proyecto, "nombre" | "descripcion" | "vistas" | "armado" | "plantillas" | "obra">>;
+type DatosProyecto = Partial<Pick<Proyecto, "nombre" | "descripcion" | "vistas" | "armado" | "plantillas" | "obra" | "planos">>;
 type Paso = { ok: true; modelo: ModeloFisico; proyecto?: DatosProyecto } | { ok: false; errores: Diagnostico[]; usos?: Uso[] };
 
 /** Las referencias de `o` que no apuntan a un objeto de su colección. */
@@ -357,6 +360,13 @@ function paso(m: ModeloFisico, o: Operacion, datos: DatosProyecto, opciones: Opc
       const { obra: _o, ...resto } = datos;
       return { ok: true, modelo: m, proyecto: obra ? { ...resto, obra } : resto };
     }
+    case "planos": {
+      const planos = limpiarPlanos(o.planos);
+      const errores = comprobarPlanos(planos);
+      if (errores.length) return { ok: false, errores };
+      const { planos: _p, ...resto } = datos;
+      return { ok: true, modelo: m, proyecto: planos ? { ...resto, planos } : resto };
+    }
     case "datos":
       return { ok: true, modelo: m, proyecto: { ...datos, ...("nombre" in o ? { nombre: o.nombre } : {}), ...("descripcion" in o ? { descripcion: o.descripcion } : {}) } };
     case "vistas": {
@@ -404,7 +414,7 @@ function paso(m: ModeloFisico, o: Operacion, datos: DatosProyecto, opciones: Opc
 
 /** Aplica una operación. El proyecto que sale pasa el esquema; si no, no se aplica. */
 export function aplicar(p: Proyecto, o: Operacion): Aplicacion {
-  const s = paso(p.modelo, o, { nombre: p.nombre, descripcion: p.descripcion, vistas: p.vistas, armado: p.armado, plantillas: p.plantillas, obra: p.obra }, p.opciones ?? {});
+  const s = paso(p.modelo, o, { nombre: p.nombre, descripcion: p.descripcion, vistas: p.vistas, armado: p.armado, plantillas: p.plantillas, obra: p.obra, planos: p.planos }, p.opciones ?? {});
   if (!s.ok) return s.usos ? { ok: false, errores: s.errores, usos: s.usos } : { ok: false, errores: s.errores };
   const q: Proyecto = { ...p, modelo: s.modelo };
   if (s.proyecto) {
@@ -423,6 +433,8 @@ export function aplicar(p: Proyecto, o: Operacion): Aplicacion {
     else delete q.armado;
     if (s.proyecto.obra) q.obra = s.proyecto.obra;
     else delete q.obra;
+    if (s.proyecto.planos) q.planos = s.proyecto.planos;
+    else delete q.planos;
     const ts = s.proyecto.plantillas;
     if (ts !== p.plantillas) {
       if (!ts?.length) delete q.plantillas;

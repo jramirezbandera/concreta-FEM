@@ -3,8 +3,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { calcularViento } from "../../../src/compilador/viento.ts";
 import { casaConPorche } from "../../../src/pruebas/cubiertasViento.ts";
+import { recibidasPieza } from "../../../src/editor/cargasPieza.ts";
 import { ContextoVisor } from "../contexto.ts";
 import { HuecosFachada, PorcheFaldon, VientoCara } from "../editor/VientoCara.tsx";
+import { PropiedadesCargas, ResumenCaso } from "../pantallas/CargasPieza.tsx";
 
 beforeAll(() => {
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
@@ -60,5 +62,51 @@ describe("el viento de una cara", () => {
     fireEvent.click(screen.getByRole("radiogroup", { name: "Caso" }).querySelectorAll("button")[1]!);
     expect(b.container.textContent).toContain("con el viento dentro");
     expect(b.container.textContent).toContain("Con los huecos abiertos, dentro hay presión: cpi = 0,7");
+  });
+
+  it("VC4: la ficha dice qué ha tomado y por qué, con lo supuesto marcado", async () => {
+    const m = casaConPorche({ zona: "A", aspereza: "IV" });
+    const v = calcularViento(m)!;
+    const datos = { definido: true, viento: v.viento, errores: v.errores, avisos: v.avisos };
+    const visor = { proyecto: { cliente: { pedir: () => Promise.resolve({ ok: true, valor: datos, ms: 1 }) }, estado: { huella: "h" } } };
+    const { container } = render(
+      <ContextoVisor.Provider value={visor as never}>
+        <VientoCara id={m.faldones!.find((f) => f.abierta)!.id} fila={{}} escribir={() => {}} />
+      </ContextoVisor.Provider>,
+    );
+    const d = (await screen.findByText("Debajo, lo más desfavorable")).closest("details")!;
+    expect(d.textContent).toContain("supuesto");
+    expect(d.textContent).toContain("No está escrito cuánto hay cerrado debajo");
+    expect(container.querySelectorAll(".decisiones details").length).toBeGreaterThanOrEqual(5);
+  });
+
+  it("VC4: en Cargas, el caso dice lo que lleva y cada par, lo que recibe", async () => {
+    const m = casaConPorche({ zona: "A", aspereza: "IV" });
+    const v = calcularViento(m)!;
+    const datos = { definido: true, viento: v.viento, errores: v.errores, avisos: v.avisos };
+    const setSeleccion = vi.fn();
+    const casos = [...m.casos, ...v.viento!.casos.map((id) => ({ id, accion: "W", programa: "viento" }))];
+    const visor = { planta: "N1", setSeleccion, irA() {}, proyecto: { cliente: { pedir: () => Promise.resolve({ ok: true, valor: datos, ms: 1 }) }, estado: { huella: "h", casos, resumen: null }, edicion: { proyecto: { modelo: m } } } };
+    const a = render(
+      <ContextoVisor.Provider value={visor as never}>
+        <ResumenCaso caso="W+X1" />
+      </ContextoVisor.Provider>,
+    );
+    expect(await screen.findByText("Empuja hacia +X")).toBeTruthy();
+    expect(screen.getByText(`Por qué hay ${v.viento!.casos.length} casos de viento`)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: m.faldones![0]!.id }));
+    expect(setSeleccion).toHaveBeenLastCalledWith(m.faldones![0]!.id);
+    a.unmount();
+    const par = m.barras!.find((b) => recibidasPieza(m, b.id, "W+X1").length)!.id;
+    const F = recibidasPieza(m, par, "W+X1");
+    const b = render(
+      <ContextoVisor.Provider value={visor as never}>
+        <PropiedadesCargas id={par} caso="W+X1" plantillas={{ pilar: {}, viga: {} } as never} setPlantillas={() => {}} editar={() => null} />
+      </ContextoVisor.Provider>,
+    );
+    expect(b.container.querySelectorAll("[data-recibe]")).toHaveLength(F.length);
+    expect(b.container.querySelectorAll("[data-recibe] tbody tr")).toHaveLength(F.reduce((s, x) => s + x.tramos.length, 0));
+    // A un caso del programa no se le añaden cargas
+    expect(screen.queryByText(/^Añadir en/)).toBeNull();
   });
 });

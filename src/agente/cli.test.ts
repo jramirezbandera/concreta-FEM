@@ -369,6 +369,9 @@ describe("VC3: porches y grandes huecos", () => {
     expect(a).toContain("D.10, la resultante a d/4");
     expect(a).toContain("En los porches, los coeficientes suman las dos caras del tablero");
     expect(a).toContain("FA1: la obstrucción más desfavorable");
+    // VC4: qué ha tomado y por qué, con lo supuesto marcado
+    expect(a).toContain("Supuesto por revisar");
+    expect(a).toMatch(/FA1 \| Debajo, lo más desfavorable \|[^\n]*\| sí \|/);
     expect(a).not.toContain("Edificio cerrado");
     expect(fem(["fachadas", escribir(p)]).json).toMatchObject({ propuestas: [] });
     expect(fem(["faldones", escribir(p)]).json).toMatchObject({ yaEstan: [{ id: "FA1", abierta: true }] });

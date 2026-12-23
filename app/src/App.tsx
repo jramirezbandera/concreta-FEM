@@ -34,6 +34,7 @@ import { cota, fmt, plural } from "./fmt.ts";
 import type { EstadoSesion } from "../../src/visor/sesion.ts";
 import { Inicio, abrirDesdeUrl } from "./Inicio.tsx";
 import { ModoComprobacion } from "./pantallas/Comprobacion.tsx";
+import { EspacioDocumentos } from "./pantallas/Documentos.tsx";
 import { EspacioRevision } from "./pantallas/Revision.tsx";
 import { confirmarCampo, useProyecto, type ACarpeta, type ProyectoAbierto } from "./sesion/useProyecto.ts";
 import { claveEstadoApp, FICHERO_APP, textoEstadoApp } from "../../src/agente/estadoApp.ts";
@@ -51,6 +52,8 @@ const ESPACIOS: { id: Espacio; nombre: string; calculo: boolean; pestana?: false
   { id: "cargas", nombre: "Cargas", calculo: false },
   { id: "resultados", nombre: "Resultados", calculo: true },
   { id: "comprobacion", nombre: "Comprobación", calculo: true },
+  // PL: sin el cálculo también hay planos (salen como borrador)
+  { id: "documentos", nombre: "Documentos", calculo: false },
   { id: "revision", nombre: "Informe de revisión", calculo: true, pestana: false },
 ];
 
@@ -436,7 +439,7 @@ export function App() {
   // Órdenes de la paleta
   const ordenes = useMemo<Orden[]>(() => {
     const r: Orden[] = [];
-    for (const x of ESPACIOS) r.push({ id: `esp-${x.id}`, grupo: "Espacio", nombre: x.nombre, ...(x.id === "comprobacion" ? { claves: "comprobar armar armado barras cercos aprovechamiento pilares vigas losas punzonamiento despiece" } : {}), hacer: () => irA(x.id), deshabilitada: x.calculo && !e?.calculado });
+    for (const x of ESPACIOS) r.push({ id: `esp-${x.id}`, grupo: "Espacio", nombre: x.nombre, ...(x.id === "comprobacion" ? { claves: "comprobar armar armado barras cercos aprovechamiento pilares vigas losas punzonamiento despiece" } : x.id === "documentos" ? { claves: "planos laminas DXF PDF replanteo exportar cajetin" } : {}), hacer: () => irA(x.id), deshabilitada: x.calculo && !e?.calculado });
     for (const m of MODOS) r.push({ id: `modo-${m.id}`, grupo: "Resultados", nombre: m.nombre, claves: m.claves, hacer: () => irA("resultados", m.id), deshabilitada: !e?.calculado });
     for (const p of e?.plantas ?? []) r.push({ id: `planta-${p.id}`, grupo: "Planta", nombre: `${p.id} ${cota(p.cota)}${p.nombre ? ` · ${p.nombre}` : ""}`, hacer: () => setPlanta(p.id) });
     if (ed) for (const t of TABLAS) r.push({ id: `tabla-${t}`, grupo: "Tabla", nombre: DEF_TABLAS[t].titulo, hacer: () => pedirTabla(t) });
@@ -750,7 +753,7 @@ export function App() {
               }}
             />
           )}
-          {recienCalculado && espacioValido !== "resultados" && espacioValido !== "comprobacion" && espacioValido !== "revision" && e?.calculado && (
+          {recienCalculado && espacioValido !== "resultados" && espacioValido !== "comprobacion" && espacioValido !== "documentos" && espacioValido !== "revision" && e?.calculado && (
             // Flotando sobre la vista: como banda, empujaba el dibujo 39 px al aparecer y otra vez al irse
             <div className="aviso-flota aviso-calculado" role="status">
               <span className="min-w-0 flex-1">
@@ -818,6 +821,8 @@ export function App() {
               <EsperaCalculo p={proyecto} donde={espacioValido === "revision" ? "Revisión" : "Resultados"} onModelo={() => irA("modelo")} />
             ) : espacioValido === "resultados" ? (
               <EspacioResultados />
+            ) : espacioValido === "documentos" ? (
+              <EspacioDocumentos />
             ) : espacioValido === "revision" ? (
               <EspacioRevision />
             ) : (

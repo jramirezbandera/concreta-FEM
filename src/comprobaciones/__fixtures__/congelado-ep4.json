@@ -1,0 +1,1176 @@
+{
+ "con-pilar": {
+  "micropilote": "perforación Ø180 · tubo Ø60,3 × 5,5 · 9 m · placa de 200",
+  "micropilotes": 12,
+  "corridos": [
+   {
+    "muro": "M",
+    "texto": "12 micropilotes · al tresbolillo a 0,90 m como mucho, filas a 0,50 · canto 0,55 · inf. 8Ø12 · sup. 8Ø12 · transv. 3Ø12 en cada uno · cØ10/250 de 4 ramas · caras Ø12/200",
+    "cumple": true,
+    "nota": null,
+    "pendientes": [],
+    "maxima": 300.2415504027083,
+    "minima": 4.26813134947342,
+    "filas": [
+     {
+      "id": "micropilote-compresion",
+      "estado": "warn",
+      "aprovechamiento": 0.9669503229393305
+     },
+     {
+      "id": "horizontal",
+      "estado": "ok",
+      "aprovechamiento": 0.8550143128640996
+     },
+     {
+      "id": "separacion-micropilotes",
+      "estado": "ok",
+      "aprovechamiento": 0.8718572905786451
+     },
+     {
+      "id": "cap-depth",
+      "estado": "ok",
+      "aprovechamiento": 0.7672727272727272
+     },
+     {
+      "id": "rigidity",
+      "estado": "ok",
+      "aprovechamiento": 0.09090909090909091
+     },
+     {
+      "id": "strut-angle",
+      "estado": "ok",
+      "aprovechamiento": 0.3957809678159341
+     },
+     {
+      "id": "strut-capacity",
+      "estado": "warn",
+      "aprovechamiento": 0.982947645818396
+     },
+     {
+      "id": "tie-steel",
+      "estado": "ok",
+      "aprovechamiento": 0.941024009805318
+     },
+     {
+      "id": "transversal-libre",
+      "estado": "ok",
+      "aprovechamiento": 0.20491803278688525
+     },
+     {
+      "id": "largo-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.7824381603777583
+     },
+     {
+      "id": "largo-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.5677849481530023
+     },
+     {
+      "id": "largo-cercos",
+      "estado": "ok",
+      "aprovechamiento": 0.6470570017734382
+     },
+     {
+      "id": "largo-biela",
+      "estado": "ok",
+      "aprovechamiento": 0.19129110664638743
+     },
+     {
+      "id": "minima-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.9395225464190983
+     },
+     {
+      "id": "minima-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.9395225464190983
+     },
+     {
+      "id": "stirrups-v",
+      "estado": "ok",
+      "aprovechamiento": 0.8757961783439491
+     },
+     {
+      "id": "face-steel-h",
+      "estado": "ok",
+      "aprovechamiento": 0.9725906277630415
+     },
+     {
+      "id": "separacion-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.5085714285714286
+     },
+     {
+      "id": "libre-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.17784552845528454
+     },
+     {
+      "id": "separacion-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.5085714285714286
+     },
+     {
+      "id": "libre-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.17784552845528454
+     },
+     {
+      "id": "separacion-cercos",
+      "estado": "ok",
+      "aprovechamiento": 0.8333333333333334
+     },
+     {
+      "id": "separacion-ramas",
+      "estado": "ok",
+      "aprovechamiento": 0.9917355371900827
+     },
+     {
+      "id": "separacion-caras",
+      "estado": "ok",
+      "aprovechamiento": 0.6666666666666666
+     },
+     {
+      "id": "anclaje-transversal",
+      "estado": "ok",
+      "aprovechamiento": 0.43194771307896873
+     },
+     {
+      "id": "anclaje-largo",
+      "estado": "ok",
+      "aprovechamiento": 0.4590188014101058
+     }
+    ]
+   }
+  ]
+ },
+ "nucleo-u": {
+  "micropilote": "perforación Ø180 · tubo Ø127 × 9 · 13 m · placa de 300",
+  "micropilotes": 12,
+  "corridos": [
+   {
+    "muro": "U",
+    "texto": "12 micropilotes · al tresbolillo a 1,10 m como mucho, filas a 0,75 · canto 0,55 · inf. 12Ø16 · sup. 7Ø20 · transv. 8Ø12 (arriba 8) en cada uno · cØ12/300 de 6 ramas · caras Ø12/200",
+    "cumple": true,
+    "nota": null,
+    "pendientes": [],
+    "maxima": 451.57681867625973,
+    "minima": -196.8304074205253,
+    "filas": [
+     {
+      "id": "micropilote-compresion",
+      "estado": "warn",
+      "aprovechamiento": 0.9506704084396727
+     },
+     {
+      "id": "micropilote-traccion",
+      "estado": "ok",
+      "aprovechamiento": 0.6790252382206567
+     },
+     {
+      "id": "horizontal",
+      "estado": "warn",
+      "aprovechamiento": 0.9704965877945714
+     },
+     {
+      "id": "separacion-micropilotes",
+      "estado": "ok",
+      "aprovechamiento": 0.9459029062228055
+     },
+     {
+      "id": "cap-depth",
+      "estado": "ok",
+      "aprovechamiento": 0.7745454545454545
+     },
+     {
+      "id": "rigidity",
+      "estado": "ok",
+      "aprovechamiento": 0.22727272727272727
+     },
+     {
+      "id": "strut-angle",
+      "estado": "ok",
+      "aprovechamiento": 0.5031775592856351
+     },
+     {
+      "id": "strut-capacity",
+      "estado": "ok",
+      "aprovechamiento": 0.880092682770583
+     },
+     {
+      "id": "tie-steel",
+      "estado": "warn",
+      "aprovechamiento": 0.9517066724083653
+     },
+     {
+      "id": "traccion-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.41482380035381333
+     },
+     {
+      "id": "traccion-cercos",
+      "estado": "ok",
+      "aprovechamiento": 0.3955277056115371
+     },
+     {
+      "id": "transversal-libre",
+      "estado": "ok",
+      "aprovechamiento": 0.9510869565217391
+     },
+     {
+      "id": "largo-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.9307929344116563
+     },
+     {
+      "id": "largo-superior",
+      "estado": "warn",
+      "aprovechamiento": 0.9787224722594183
+     },
+     {
+      "id": "largo-cercos",
+      "estado": "warn",
+      "aprovechamiento": 0.974415947852682
+     },
+     {
+      "id": "largo-biela",
+      "estado": "ok",
+      "aprovechamiento": 0.3899308944894531
+     },
+     {
+      "id": "minima-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.42565058843030007
+     },
+     {
+      "id": "minima-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.46702737110120945
+     },
+     {
+      "id": "stirrups-v",
+      "estado": "ok",
+      "aprovechamiento": 0.48629531388152086
+     },
+     {
+      "id": "face-steel-h",
+      "estado": "ok",
+      "aprovechamiento": 0.9725906277630415
+     },
+     {
+      "id": "separacion-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.396969696969697
+     },
+     {
+      "id": "libre-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.24250440917107582
+     },
+     {
+      "id": "separacion-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.7255555555555555
+     },
+     {
+      "id": "libre-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.12647554806070826
+     },
+     {
+      "id": "separacion-cercos",
+      "estado": "ok",
+      "aprovechamiento": 1
+     },
+     {
+      "id": "separacion-ramas",
+      "estado": "ok",
+      "aprovechamiento": 0.7397489539748954
+     },
+     {
+      "id": "separacion-caras",
+      "estado": "ok",
+      "aprovechamiento": 0.6666666666666666
+     },
+     {
+      "id": "anclaje-transversal",
+      "estado": "ok",
+      "aprovechamiento": 0.43685125606288805
+     },
+     {
+      "id": "anclaje-largo",
+      "estado": "ok",
+      "aprovechamiento": 0.7650313356835097
+     }
+    ]
+   }
+  ]
+ },
+ "medianera": {
+  "micropilote": "perforación Ø180 · tubo Ø73 × 6 · 9 m · placa de 200",
+  "micropilotes": 8,
+  "corridos": [
+   {
+    "muro": "M",
+    "texto": "8 micropilotes · al tresbolillo a 1,20 m como mucho, filas a 0,50 · canto 0,50 · inf. 8Ø12 · sup. 8Ø12 · transv. 2Ø16 (arriba 2) en cada uno · cØ10/300 de 6 ramas · caras Ø10/150",
+    "cumple": true,
+    "nota": null,
+    "pendientes": [],
+    "maxima": 291.9931158834379,
+    "minima": -82.2189416910617,
+    "filas": [
+     {
+      "id": "micropilote-compresion",
+      "estado": "ok",
+      "aprovechamiento": 0.946654861404058
+     },
+     {
+      "id": "micropilote-traccion",
+      "estado": "ok",
+      "aprovechamiento": 0.43577401873258825
+     },
+     {
+      "id": "horizontal",
+      "estado": "ok",
+      "aprovechamiento": 0.9074001154850286
+     },
+     {
+      "id": "separacion-micropilotes",
+      "estado": "ok",
+      "aprovechamiento": 0.6207044164517761
+     },
+     {
+      "id": "cap-depth",
+      "estado": "ok",
+      "aprovechamiento": 0.844
+     },
+     {
+      "id": "rigidity",
+      "estado": "ok",
+      "aprovechamiento": 0.54
+     },
+     {
+      "id": "strut-angle",
+      "estado": "ok",
+      "aprovechamiento": 0.8592655298555226
+     },
+     {
+      "id": "strut-capacity",
+      "estado": "ok",
+      "aprovechamiento": 0.888867964385181
+     },
+     {
+      "id": "tie-steel",
+      "estado": "ok",
+      "aprovechamiento": 0.5684152521730187
+     },
+     {
+      "id": "traccion-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.8559379218357274
+     },
+     {
+      "id": "traccion-cercos",
+      "estado": "ok",
+      "aprovechamiento": 0.2618437633473302
+     },
+     {
+      "id": "transversal-libre",
+      "estado": "ok",
+      "aprovechamiento": 0.10080645161290322
+     },
+     {
+      "id": "largo-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.4365274077869113
+     },
+     {
+      "id": "largo-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.3844858310560055
+     },
+     {
+      "id": "largo-cercos",
+      "estado": "ok",
+      "aprovechamiento": 0.3199022347703567
+     },
+     {
+      "id": "largo-biela",
+      "estado": "ok",
+      "aprovechamiento": 0.10881015762954939
+     },
+     {
+      "id": "minima-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.8947833775419983
+     },
+     {
+      "id": "minima-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.8947833775419983
+     },
+     {
+      "id": "stirrups-v",
+      "estado": "ok",
+      "aprovechamiento": 0.6369426751592356
+     },
+     {
+      "id": "face-steel-h",
+      "estado": "ok",
+      "aprovechamiento": 0.9554140127388534
+     },
+     {
+      "id": "separacion-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.5085714285714286
+     },
+     {
+      "id": "libre-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.17784552845528454
+     },
+     {
+      "id": "separacion-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.5085714285714286
+     },
+     {
+      "id": "libre-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.17784552845528454
+     },
+     {
+      "id": "separacion-cercos",
+      "estado": "ok",
+      "aprovechamiento": 1
+     },
+     {
+      "id": "separacion-ramas",
+      "estado": "ok",
+      "aprovechamiento": 0.663594470046083
+     },
+     {
+      "id": "separacion-caras",
+      "estado": "ok",
+      "aprovechamiento": 0.5
+     },
+     {
+      "id": "anclaje-transversal",
+      "estado": "ok",
+      "aprovechamiento": 0.3730933969839705
+     },
+     {
+      "id": "anclaje-largo",
+      "estado": "ok",
+      "aprovechamiento": 0.4922810333963454
+     }
+    ]
+   }
+  ]
+ },
+ "medianera-articulada": {
+  "micropilote": "perforación Ø180 · tubo Ø88,9 × 6 · 6 m · placa de 200",
+  "micropilotes": 6,
+  "corridos": [
+   {
+    "muro": "M",
+    "texto": "6 micropilotes · una fila a 1,90 m como mucho · canto 0,50 · inf. 5Ø12 · sup. 5Ø12 · cØ10/300 de 4 ramas · caras Ø10/150",
+    "cumple": true,
+    "nota": null,
+    "pendientes": [],
+    "maxima": 144.4216024926214,
+    "minima": 40.69943062341504,
+    "filas": [
+     {
+      "id": "micropilote-compresion",
+      "estado": "ok",
+      "aprovechamiento": 0.780368923412001
+     },
+     {
+      "id": "horizontal",
+      "estado": "ok",
+      "aprovechamiento": 0.871757210657105
+     },
+     {
+      "id": "separacion-micropilotes",
+      "estado": "ok",
+      "aprovechamiento": 0.48701298701298706
+     },
+     {
+      "id": "arranque-muro",
+      "estado": "ok",
+      "aprovechamiento": 0.24278744055784923
+     },
+     {
+      "id": "cap-depth",
+      "estado": "ok",
+      "aprovechamiento": 0.844
+     },
+     {
+      "id": "strut-capacity",
+      "estado": "ok",
+      "aprovechamiento": 0.4003703772804984
+     },
+     {
+      "id": "largo-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.3287891797067701
+     },
+     {
+      "id": "largo-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.2662987110107144
+     },
+     {
+      "id": "largo-cercos",
+      "estado": "ok",
+      "aprovechamiento": 0.25581431199376853
+     },
+     {
+      "id": "largo-biela",
+      "estado": "ok",
+      "aprovechamiento": 0.09220768718606417
+     },
+     {
+      "id": "minima-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.8351311523725318
+     },
+     {
+      "id": "minima-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.8351311523725318
+     },
+     {
+      "id": "stirrups-v",
+      "estado": "ok",
+      "aprovechamiento": 0.9554140127388534
+     },
+     {
+      "id": "face-steel-h",
+      "estado": "ok",
+      "aprovechamiento": 0.9554140127388534
+     },
+     {
+      "id": "separacion-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.47333333333333333
+     },
+     {
+      "id": "libre-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.19230769230769232
+     },
+     {
+      "id": "separacion-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.47333333333333333
+     },
+     {
+      "id": "libre-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.19230769230769232
+     },
+     {
+      "id": "separacion-cercos",
+      "estado": "ok",
+      "aprovechamiento": 1
+     },
+     {
+      "id": "separacion-ramas",
+      "estado": "ok",
+      "aprovechamiento": 0.593958013312852
+     },
+     {
+      "id": "separacion-caras",
+      "estado": "ok",
+      "aprovechamiento": 0.5
+     },
+     {
+      "id": "anclaje-largo",
+      "estado": "ok",
+      "aprovechamiento": 0.4922810333963454
+     },
+     {
+      "id": "tirante-forjado",
+      "estado": "neutral",
+      "aprovechamiento": 0
+     }
+    ]
+   }
+  ]
+ },
+ "dos-muros-solera": {
+  "micropilote": "perforación Ø180 · tubo Ø60,3 × 5,5 · 6 m · placa de 200",
+  "micropilotes": 8,
+  "corridos": [
+   {
+    "muro": "M1",
+    "texto": "5 micropilotes · una fila a 2,50 m como mucho · canto 0,50 · inf. 5Ø12 · sup. 5Ø12 · cØ10/300 de 4 ramas · caras Ø10/150",
+    "cumple": true,
+    "nota": null,
+    "pendientes": [],
+    "maxima": 158.23897246712204,
+    "minima": 44.26695262874035,
+    "filas": [
+     {
+      "id": "micropilote-compresion",
+      "estado": "ok",
+      "aprovechamiento": 0.8550298186332493
+     },
+     {
+      "id": "horizontal",
+      "estado": "ok",
+      "aprovechamiento": 0.25979294352879817
+     },
+     {
+      "id": "separacion-micropilotes",
+      "estado": "ok",
+      "aprovechamiento": 0.3821656050955415
+     },
+     {
+      "id": "arranque-muro",
+      "estado": "ok",
+      "aprovechamiento": 0.07213712984229452
+     },
+     {
+      "id": "cap-depth",
+      "estado": "ok",
+      "aprovechamiento": 0.844
+     },
+     {
+      "id": "strut-capacity",
+      "estado": "ok",
+      "aprovechamiento": 0.4386753505963685
+     },
+     {
+      "id": "largo-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.5101127265473003
+     },
+     {
+      "id": "largo-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.3800391143370585
+     },
+     {
+      "id": "largo-cercos",
+      "estado": "ok",
+      "aprovechamiento": 0.2806725985481871
+     },
+     {
+      "id": "largo-biela",
+      "estado": "ok",
+      "aprovechamiento": 0.10116780006140326
+     },
+     {
+      "id": "minima-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.8351311523725318
+     },
+     {
+      "id": "minima-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.8351311523725318
+     },
+     {
+      "id": "stirrups-v",
+      "estado": "ok",
+      "aprovechamiento": 0.9554140127388534
+     },
+     {
+      "id": "face-steel-h",
+      "estado": "ok",
+      "aprovechamiento": 0.9554140127388534
+     },
+     {
+      "id": "separacion-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.47333333333333333
+     },
+     {
+      "id": "libre-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.19230769230769232
+     },
+     {
+      "id": "separacion-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.47333333333333333
+     },
+     {
+      "id": "libre-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.19230769230769232
+     },
+     {
+      "id": "separacion-cercos",
+      "estado": "ok",
+      "aprovechamiento": 1
+     },
+     {
+      "id": "separacion-ramas",
+      "estado": "ok",
+      "aprovechamiento": 0.593958013312852
+     },
+     {
+      "id": "separacion-caras",
+      "estado": "ok",
+      "aprovechamiento": 0.5
+     },
+     {
+      "id": "anclaje-largo",
+      "estado": "ok",
+      "aprovechamiento": 0.4922810333963454
+     },
+     {
+      "id": "solera",
+      "estado": "neutral",
+      "aprovechamiento": 0
+     },
+     {
+      "id": "tirante-forjado",
+      "estado": "neutral",
+      "aprovechamiento": 0
+     }
+    ]
+   },
+   {
+    "muro": "M2",
+    "texto": "3 micropilotes · una fila a 2,50 m como mucho · canto 0,50 · inf. 5Ø12 · sup. 5Ø12 · cØ10/300 de 4 ramas · caras Ø10/150",
+    "cumple": true,
+    "nota": null,
+    "pendientes": [],
+    "maxima": 155.68895450068618,
+    "minima": 51.507840367863125,
+    "filas": [
+     {
+      "id": "micropilote-compresion",
+      "estado": "ok",
+      "aprovechamiento": 0.8412510297207632
+     },
+     {
+      "id": "horizontal",
+      "estado": "ok",
+      "aprovechamiento": 0.4370107064987485
+     },
+     {
+      "id": "separacion-micropilotes",
+      "estado": "ok",
+      "aprovechamiento": 0.38461538461538464
+     },
+     {
+      "id": "arranque-muro",
+      "estado": "ok",
+      "aprovechamiento": 0.08100734987996956
+     },
+     {
+      "id": "cap-depth",
+      "estado": "ok",
+      "aprovechamiento": 0.844
+     },
+     {
+      "id": "strut-capacity",
+      "estado": "ok",
+      "aprovechamiento": 0.43160610584576997
+     },
+     {
+      "id": "largo-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.44840355952444594
+     },
+     {
+      "id": "largo-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.39796900760866705
+     },
+     {
+      "id": "largo-cercos",
+      "estado": "ok",
+      "aprovechamiento": 0.30799458246577166
+     },
+     {
+      "id": "largo-biela",
+      "estado": "ok",
+      "aprovechamiento": 0.11101594705028901
+     },
+     {
+      "id": "minima-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.8351311523725318
+     },
+     {
+      "id": "minima-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.8351311523725318
+     },
+     {
+      "id": "stirrups-v",
+      "estado": "ok",
+      "aprovechamiento": 0.9554140127388534
+     },
+     {
+      "id": "face-steel-h",
+      "estado": "ok",
+      "aprovechamiento": 0.9554140127388534
+     },
+     {
+      "id": "separacion-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.47333333333333333
+     },
+     {
+      "id": "libre-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.19230769230769232
+     },
+     {
+      "id": "separacion-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.47333333333333333
+     },
+     {
+      "id": "libre-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.19230769230769232
+     },
+     {
+      "id": "separacion-cercos",
+      "estado": "ok",
+      "aprovechamiento": 1
+     },
+     {
+      "id": "separacion-ramas",
+      "estado": "ok",
+      "aprovechamiento": 0.593958013312852
+     },
+     {
+      "id": "separacion-caras",
+      "estado": "ok",
+      "aprovechamiento": 0.5
+     },
+     {
+      "id": "anclaje-largo",
+      "estado": "ok",
+      "aprovechamiento": 0.4922810333963454
+     },
+     {
+      "id": "solera",
+      "estado": "neutral",
+      "aprovechamiento": 0
+     },
+     {
+      "id": "tirante-forjado",
+      "estado": "neutral",
+      "aprovechamiento": 0
+     }
+    ]
+   }
+  ]
+ },
+ "en-t": {
+  "micropilote": "perforación Ø180 · tubo Ø73 × 6 · 9 m · placa de 200",
+  "micropilotes": 8,
+  "corridos": [
+   {
+    "muro": "M",
+    "texto": "6 micropilotes · al tresbolillo a 2,50 m como mucho, filas a 0,40 · canto 0,50 · inf. 7Ø12 · sup. 7Ø12 · transv. 2Ø12 (arriba 2) en cada uno · cØ10/300 de 6 ramas · caras Ø10/150",
+    "cumple": true,
+    "nota": null,
+    "pendientes": [],
+    "maxima": 214.59199505647624,
+    "minima": -21.83216845368671,
+    "filas": [
+     {
+      "id": "micropilote-compresion",
+      "estado": "ok",
+      "aprovechamiento": 0.6957169340242358
+     },
+     {
+      "id": "micropilote-traccion",
+      "estado": "ok",
+      "aprovechamiento": 0.11571411148124984
+     },
+     {
+      "id": "horizontal",
+      "estado": "ok",
+      "aprovechamiento": 0.7984441032051837
+     },
+     {
+      "id": "separacion-micropilotes",
+      "estado": "ok",
+      "aprovechamiento": 0.7195568893921924
+     },
+     {
+      "id": "cap-depth",
+      "estado": "ok",
+      "aprovechamiento": 0.844
+     },
+     {
+      "id": "rigidity",
+      "estado": "ok",
+      "aprovechamiento": 0.05000000000000002
+     },
+     {
+      "id": "strut-angle",
+      "estado": "ok",
+      "aprovechamiento": 0.37176652966673457
+     },
+     {
+      "id": "strut-capacity",
+      "estado": "ok",
+      "aprovechamiento": 0.6632030570622028
+     },
+     {
+      "id": "tie-steel",
+      "estado": "ok",
+      "aprovechamiento": 0.8036413661657729
+     },
+     {
+      "id": "traccion-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.08176089549782381
+     },
+     {
+      "id": "traccion-cercos",
+      "estado": "ok",
+      "aprovechamiento": 0.06952919889709144
+     },
+     {
+      "id": "transversal-libre",
+      "estado": "ok",
+      "aprovechamiento": 0.09765625
+     },
+     {
+      "id": "largo-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.49677422088095263
+     },
+     {
+      "id": "largo-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.49567442450030225
+     },
+     {
+      "id": "largo-cercos",
+      "estado": "ok",
+      "aprovechamiento": 0.33085730047723977
+     },
+     {
+      "id": "largo-biela",
+      "estado": "ok",
+      "aprovechamiento": 0.11738768793039249
+     },
+     {
+      "id": "minima-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.9373921098059032
+     },
+     {
+      "id": "minima-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.9373921098059032
+     },
+     {
+      "id": "stirrups-v",
+      "estado": "ok",
+      "aprovechamiento": 0.6369426751592356
+     },
+     {
+      "id": "face-steel-h",
+      "estado": "ok",
+      "aprovechamiento": 0.9554140127388534
+     },
+     {
+      "id": "separacion-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.5377777777777778
+     },
+     {
+      "id": "libre-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.16741071428571427
+     },
+     {
+      "id": "separacion-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.5377777777777778
+     },
+     {
+      "id": "libre-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.16741071428571427
+     },
+     {
+      "id": "separacion-cercos",
+      "estado": "ok",
+      "aprovechamiento": 1
+     },
+     {
+      "id": "separacion-ramas",
+      "estado": "ok",
+      "aprovechamiento": 0.6021505376344086
+     },
+     {
+      "id": "separacion-caras",
+      "estado": "ok",
+      "aprovechamiento": 0.5
+     },
+     {
+      "id": "anclaje-transversal",
+      "estado": "ok",
+      "aprovechamiento": 0.39561740221613745
+     },
+     {
+      "id": "anclaje-largo",
+      "estado": "ok",
+      "aprovechamiento": 0.4922810333963454
+     }
+    ]
+   },
+   {
+    "muro": "MT",
+    "texto": "2 micropilotes · al tresbolillo a 2,50 m como mucho, filas a 0,40 · canto 0,50 · inf. 8Ø12 · sup. 8Ø12 · transv. 3Ø12 en cada uno · cØ10/300 de 6 ramas · caras Ø10/150",
+    "cumple": true,
+    "nota": null,
+    "pendientes": [],
+    "maxima": 277.90492347771124,
+    "minima": 126.9256251671727,
+    "filas": [
+     {
+      "id": "micropilote-compresion",
+      "estado": "ok",
+      "aprovechamiento": 0.9009803057251466
+     },
+     {
+      "id": "horizontal",
+      "estado": "ok",
+      "aprovechamiento": 0.6666551620945219
+     },
+     {
+      "id": "separacion-micropilotes",
+      "estado": "ok",
+      "aprovechamiento": 0.38626965196845353
+     },
+     {
+      "id": "cap-depth",
+      "estado": "ok",
+      "aprovechamiento": 0.844
+     },
+     {
+      "id": "rigidity",
+      "estado": "ok",
+      "aprovechamiento": 0.05000000000000002
+     },
+     {
+      "id": "strut-angle",
+      "estado": "ok",
+      "aprovechamiento": 0.37176652966673457
+     },
+     {
+      "id": "strut-capacity",
+      "estado": "ok",
+      "aprovechamiento": 0.858873579019337
+     },
+     {
+      "id": "tie-steel",
+      "estado": "ok",
+      "aprovechamiento": 0.6938310763768082
+     },
+     {
+      "id": "transversal-libre",
+      "estado": "ok",
+      "aprovechamiento": 0.20491803278688525
+     },
+     {
+      "id": "largo-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.9343617655281728
+     },
+     {
+      "id": "largo-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.8909932020938376
+     },
+     {
+      "id": "largo-cercos",
+      "estado": "ok",
+      "aprovechamiento": 0.7795504289109564
+     },
+     {
+      "id": "largo-biela",
+      "estado": "ok",
+      "aprovechamiento": 0.2728146085478858
+     },
+     {
+      "id": "minima-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.8202180960801652
+     },
+     {
+      "id": "minima-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.8202180960801652
+     },
+     {
+      "id": "stirrups-v",
+      "estado": "ok",
+      "aprovechamiento": 0.6369426751592356
+     },
+     {
+      "id": "face-steel-h",
+      "estado": "ok",
+      "aprovechamiento": 0.9554140127388534
+     },
+     {
+      "id": "separacion-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.46095238095238095
+     },
+     {
+      "id": "libre-inferior",
+      "estado": "ok",
+      "aprovechamiento": 0.1979638009049774
+     },
+     {
+      "id": "separacion-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.46095238095238095
+     },
+     {
+      "id": "libre-superior",
+      "estado": "ok",
+      "aprovechamiento": 0.1979638009049774
+     },
+     {
+      "id": "separacion-cercos",
+      "estado": "ok",
+      "aprovechamiento": 1
+     },
+     {
+      "id": "separacion-ramas",
+      "estado": "ok",
+      "aprovechamiento": 0.6021505376344086
+     },
+     {
+      "id": "separacion-caras",
+      "estado": "ok",
+      "aprovechamiento": 0.5
+     },
+     {
+      "id": "anclaje-transversal",
+      "estado": "ok",
+      "aprovechamiento": 0.3415598792812738
+     },
+     {
+      "id": "anclaje-largo",
+      "estado": "ok",
+      "aprovechamiento": 0.4922810333963454
+     }
+    ]
+   }
+  ]
+ }
+}

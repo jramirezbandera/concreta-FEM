@@ -25,8 +25,10 @@
  * Puro: sin IO.
  */
 import { contornoDibujo, geometriaZapata, idZapata, type Zapata } from "../../editor/zapatas.ts";
+import { dibujoEncepado, idEncepado, LARGO_DIBUJADO, type Encepado, type EncepadosDibujo } from "../../editor/encepados.ts";
 import { geometriaCombinada, idCombinada, type ZapataCombinada } from "../../editor/combinadas.ts";
 import { CANTO_PROVISIONAL, cortePlano, extremosBanda, idVigaCimentacion, vigasCimentacionDibujo, type VigaCimentacion } from "../../editor/vigasCimentacion.ts";
+import { dibujosCorridos, idEncepadoCorrido } from "../../editor/encepadosCorridos.ts";
 import { CANTO_PROVISIONAL as CANTO_PROVISIONAL_CORRIDA, contornoCorrida, cortesCorridas, idZapataCorrida, muroCimentado, type ZapataCorrida } from "../../editor/zapatasCorridas.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import { idHueco } from "../../editor/muros.ts";
@@ -138,6 +140,8 @@ export interface OpcionesAlzado {
   zapatasCombinadas?: Readonly<Record<string, ZapataCombinada>>;
   /** MU5: y las zapatas corridas de los muros (`armado.zapatasCorridas`): lo que el plano corta de cada tramo. */
   zapatasCorridas?: Readonly<Record<string, ZapataCorrida>>;
+  /** EP3: y los encepados de micropilotes (`armado.encepados`). */
+  encepados?: EncepadosDibujo;
 }
 
 /**
@@ -196,7 +200,7 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
   };
   // CO5-j: las vigas de cimentación, con la cara de arriba en la cota de la base de sus pilares (la de las zapatas)
   if (fisico && (o.vigasCimentacion || o.zapatas))
-    for (const v of vigasCimentacionDibujo(f, { ...(o.zapatas ? { zapatas: o.zapatas as Record<string, Zapata> } : {}), ...(o.vigasCimentacion ? { vigasCimentacion: o.vigasCimentacion as Record<string, VigaCimentacion> } : {}) })) {
+    for (const v of vigasCimentacionDibujo(f, { ...(o.zapatas ? { zapatas: o.zapatas as Record<string, Zapata> } : {}), ...(o.vigasCimentacion ? { vigasCimentacion: o.vigasCimentacion as Record<string, VigaCimentacion> } : {}), ...(o.encepados ? { encepados: o.encepados.encepados as Record<string, Encepado>, ...(o.encepados.micropilote ? { micropilote: o.encepados.micropilote } : {}) } : {}) }, o.encepados?.perforacion)) {
       const ex = extremosBanda(v);
       const zb = cotaDe(v.planta);
       if (!ex || zb === null) continue;
@@ -240,6 +244,33 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
       const cortes = Math.min(...ws) < 0 && Math.max(...ws) > 0 ? intervalosRecta(c.anillos, plano.desde, dir) : [];
       for (const [x0, x1] of cortes.length ? cortes : [[Math.min(...us), Math.max(...us)] as [number, number]]) poner({ tipo: "poligono", anillos: [rect(x0, x1, zb - h, zb)], estilo: c.provisional ? "zapata-provisional" : "zapata", objeto: idZapataCorrida(id) });
     }
+  // EP4: los encepados corridos, igual, con los micropilotes que el plano ve (los primeros metros)
+  if (fisico)
+    for (const [id, d] of dibujosCorridos(f, o.encepados)) {
+      const zb = cotaDe(d.muro.desde);
+      const todos = d.planta.anillos.flat();
+      if (zb === null || !todos.length) continue;
+      const ws = todos.map((q) => w(q));
+      if (Math.min(...ws) > prof || Math.max(...ws) < -prof) continue;
+      const us = todos.map((q) => u(q));
+      const corta = Math.min(...ws) < 0 && Math.max(...ws) > 0;
+      const cortes = corta ? intervalosRecta(d.planta.anillos, plano.desde, dir) : [];
+      const trozos = cortes.length ? cortes : [[Math.min(...us), Math.max(...us)] as [number, number]];
+      const objeto = idEncepadoCorrido(id);
+      const pie = zb - d.h;
+      const vistos = new Set<number>();
+      for (const c of d.micropilotes) {
+        const uc = Math.round(u(c) * 1000) / 1000;
+        // Los del encepado que se ve: a menos de su ancho del plano, y bajo lo cortado
+        if (vistos.has(uc) || Math.abs(w(c)) > Math.max(prof, 1) || !trozos.some(([a, b]) => uc >= a - 1e-6 && uc <= b + 1e-6)) continue;
+        vistos.add(uc);
+        poner({ tipo: "poligono", anillos: [rect(uc - d.radio, uc + d.radio, pie - d.largo, pie)], estilo: "micropilote", objeto });
+        if (d.cortados) poner({ tipo: "linea", puntos: [[uc - 2 * d.radio, pie - d.largo + d.radio], [uc - d.radio / 2, pie - d.largo - d.radio / 2], [uc + d.radio / 2, pie - d.largo + d.radio / 2], [uc + 2 * d.radio, pie - d.largo - d.radio]], estilo: "micropilote", objeto });
+      }
+      for (const [a, b] of trozos) poner({ tipo: "poligono", anillos: [rect(a, b, pie, zb)], estilo: d.provisional ? "zapata-provisional" : "zapata", objeto });
+      const L = o.encepados!.micropilote?.longitud;
+      if (vistos.size && L !== undefined) poner({ tipo: "texto", p: [(trozos[0]![0] + trozos[0]![1]) / 2, pie - d.largo], texto: `L ${rotulo(L)} m`, tamano: 11, ancla: "medio", dy: 14, prioridad: 25, clase: "id", objeto });
+    }
   for (const p of fisico ? porId(f.pilares ?? []) : []) {
     const q: Vec2 = [p.x, p.y];
     if (Math.abs(w(q)) > prof) continue;
@@ -276,7 +307,26 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
     // CO5: con su zapata, la zapata (de su canto; sin medidas, 0,5 m y de trazo fino) en vez del símbolo del arranque
     const zap = o.zapatas?.[p.id];
     const gz = zap ? geometriaZapata(f, p.id) : null;
-    if (zap && gz && zb !== null && zb !== undefined) {
+    const enc = o.encepados?.encepados[p.id];
+    const ge = enc ? geometriaZapata(f, p.id) : null;
+    if (enc && ge && zb !== null && zb !== undefined) {
+      // EP3: su encepado con los micropilotes (los primeros metros: la longitud, en el rótulo)
+      const d = dibujoEncepado(ge, enc, o.encepados!);
+      const us = d.contorno.map((x) => u(x));
+      const pie = zb - d.h;
+      const vistos = new Set<number>();
+      for (const c of d.micropilotes) {
+        const uc = Math.round(u(c) * 1000) / 1000;
+        if (vistos.has(uc)) continue;
+        vistos.add(uc);
+        poner({ tipo: "poligono", anillos: [rect(uc - d.radio, uc + d.radio, pie - d.largo, pie)], estilo: "micropilote", objeto: idEncepado(p.id) });
+        // Cortado: la marca de rotura
+        if (d.cortados) poner({ tipo: "linea", puntos: [[uc - 2 * d.radio, pie - d.largo + d.radio], [uc - d.radio / 2, pie - d.largo - d.radio / 2], [uc + d.radio / 2, pie - d.largo + d.radio / 2], [uc + 2 * d.radio, pie - d.largo - d.radio]], estilo: "micropilote", objeto: idEncepado(p.id) });
+      }
+      poner({ tipo: "poligono", anillos: [rect(Math.min(...us), Math.max(...us), pie, zb)], estilo: d.provisional ? "zapata-provisional" : "zapata", objeto: idEncepado(p.id) });
+      const L = o.encepados!.micropilote?.longitud;
+      if (d.micropilotes.length && L !== undefined) poner({ tipo: "texto", p: [(Math.min(...us) + Math.max(...us)) / 2, pie - d.largo], texto: `L ${rotulo(L)} m`, tamano: 11, ancla: "medio", dy: 14, prioridad: 25, clase: "id", objeto: idEncepado(p.id) });
+    } else if (zap && gz && zb !== null && zb !== undefined) {
       const c = contornoDibujo(gz, zap);
       const us = c.contorno.map((x) => u(x));
       const h = zap.h ?? 0.5;
@@ -622,7 +672,8 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
     if (usados.has(e)) leyenda.push({ estilo: e, texto: t });
   };
   entrada("pilar-alzado", "Pilar, con el ancho que se ve desde el plano");
-  entrada("zapata", "Zapata del pilar, con su canto (no entra en el cálculo: el pilar va empotrado en su base)");
+  entrada("micropilote", `Micropilotes bajo su encepado, con su Ø de perforación; se dibujan ${LARGO_DIBUJADO} m como mucho: la longitud (L), en su rótulo`);
+  entrada("zapata", `${o.encepados ? "Zapata o encepado" : "Zapata"} del pilar, con su canto (no entra en el cálculo: el pilar va empotrado en su base)`);
   entrada("zapata-provisional", "Zapata sin medidas (las propone Comprobación)");
   entrada("viga-cimentacion", "Viga de cimentación (centradora o de atado), con su canto; no entra en el cálculo");
   entrada("viga-cimentacion-provisional", "Viga de cimentación sin sección (la propone Comprobación)");

@@ -37,9 +37,9 @@ const RUTAS_CERCOS = ["cercos", "cercosInicio", "cercosFin", "cercosPie", "cerco
 const es = (activo: string | null, rutas: readonly string[]) => (activo !== null && rutas.includes(activo)) || undefined;
 
 /** Lo que resalta un trazo y la armadura que es (`data-ruta`): un clic en él lleva a su campo. */
-const ru = (activo: string | null, rutas: readonly string[]) => ({ "data-activo": es(activo, rutas), "data-ruta": rutas.join(" ") });
+export const ru = (activo: string | null, rutas: readonly string[]) => ({ "data-activo": es(activo, rutas), "data-ruta": rutas.join(" ") });
 /** Lo mismo, para una entrada de la leyenda. */
-const en = (activo: string | null, rutas: readonly string[]) => ({ activo: es(activo, rutas), ruta: rutas.join(" ") });
+export const en = (activo: string | null, rutas: readonly string[]) => ({ activo: es(activo, rutas), ruta: rutas.join(" ") });
 
 /**
  * La armadura que hay bajo un punto de la pantalla, por sus rutas («superiorInicio»…): una línea tiene
@@ -102,7 +102,7 @@ function Seccion({ s, w, h, x0 = 0, y0 = 0, activo, titulo, cotaY = true }: { s:
 }
 
 /** Una entrada de la leyenda del croquis: el punto de su grupo y su texto. */
-function Entrada({ grupo, children, activo, ruta }: { ruta?: string;  grupo: GrupoBarras | "cercos" | "placa" | "borde" | "horquillas"; children: ReactNode; activo?: boolean | undefined }) {
+export function Entrada({ grupo, children, activo, ruta }: { ruta?: string;  grupo: GrupoBarras | "cercos" | "placa" | "borde" | "horquillas"; children: ReactNode; activo?: boolean | undefined }) {
   return (
     <span className="ca-entrada" data-activo={activo} data-ruta={ruta}>
       <i data-grupo={grupo} />

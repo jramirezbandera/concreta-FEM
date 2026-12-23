@@ -149,13 +149,13 @@ export const AUTOGUARDADO_MS = 400;
 /**
  * Lo del proyecto que el worker no usa: no entra en la huella ni en el cálculo, y la app lo lee del
  * proyecto que se edita. La armadura base (AB, va en cada pedido), las plantillas DXF (V2c-4: se
- * leen y dibujan en el hilo principal) y las vistas guardadas (I3: las listas leen las editadas); y,
+ * leen y dibujan en el hilo principal), los datos de los planos (PL: van en su pedido) y las vistas guardadas (I3: las listas leen las editadas); y,
  * de la obra, sus datos de armado, la madera y el incendio (`obra.armado`, `obra.madera` y
  * `obra.incendio`: van con cada pedido de comprobación y no cambian el cálculo).
  * Antes, apagar una capa del DXF reabría el proyecto en un worker nuevo: el dibujo se quedaba sin su
  * versión, la barra pasaba por «Compilando…» y, en Resultados, se perdían los resultados.
  */
-const FUERA_DEL_WORKER: ReadonlySet<string> = new Set(["armado", "plantillas", "vistas"]);
+const FUERA_DEL_WORKER: ReadonlySet<string> = new Set(["armado", "planos", "plantillas", "vistas"]);
 
 /** ¿Difieren dos proyectos sólo en lo que el worker no usa? (el editor copia sólo lo que cambia: basta comparar referencias) */
 export function soloFueraDelWorker(a: Proyecto | null, b: Proyecto): boolean {
@@ -174,11 +174,13 @@ export function soloFueraDelWorker(a: Proyecto | null, b: Proyecto): boolean {
   return true;
 }
 
-/** La obra sin lo que va en cada pedido (los datos de armado, la madera y el incendio): lo que el worker lee del proyecto. */
+/** La obra sin lo que va en cada pedido (los datos de armado, la madera, el incendio y los micropilotes): lo que el worker lee del proyecto. */
 function obraDelWorker(o: unknown): unknown {
   if (!o || typeof o !== "object") return {};
-  const { armado: _a, madera: _m, incendio: _i, ...resto } = o as Record<string, unknown>;
-  return resto;
+  const { armado: _a, madera: _m, incendio: _i, micropilotes: _p, terreno, ...resto } = o as Record<string, unknown>;
+  // EP3: las capas del terreno son sólo de los micropilotes, que van con cada pedido
+  const { capas: _c, cota: _z, nivelFreatico: _n, ...suelo } = (terreno ?? {}) as Record<string, unknown>;
+  return { ...resto, ...(Object.keys(suelo).length ? { terreno: suelo } : {}) };
 }
 
 /** AB: el nombre de antes (sólo la armadura base). */

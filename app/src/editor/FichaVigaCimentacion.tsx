@@ -56,7 +56,9 @@ export function FichaVigasCimentacion({ ids }: { ids: string[] }) {
     );
   const id = vigas[0]!;
   const v = armado!.vigasCimentacion![id]!;
-  const g = geometriaVigaCimentacion(m, armado, id);
+  const g = geometriaVigaCimentacion(m, armado, id, ed.proyecto.obra?.micropilotes?.perforacion);
+  // EP3: con un encepado en un extremo, se comprueba en su pestaña y puede llevarse su momento de lado
+  const conEncepado = [v.de, v.a].filter((p) => armado?.encepados?.[p]);
   const sentido = sentidoCentradora(armado, v);
   const centradora = sentido !== null;
   const cambiar = (c: Partial<VigaCimentacion>, etiqueta: string) => {
@@ -87,7 +89,7 @@ export function FichaVigasCimentacion({ ids }: { ids: string[] }) {
         tipo={centradora ? "Viga centradora" : "Viga de atado"}
         titulo={id}
         mono
-        detalle={g ? `En ${g.planta}, entre ${v.de} y ${v.a}: ${fmt(g.luz, 2)} m entre ejes${g.libre > 0 ? ` y ${fmt(g.libre, 2)} m entre caras de zapata` : ""}. No entra en el cálculo.` : `${v.de} y ${v.a} no arrancan en la misma planta: la viga no se comprueba.`}
+        detalle={g ? `En ${g.planta}, entre ${v.de} y ${v.a}: ${fmt(g.luz, 2)} m entre ejes${g.libre > 0 ? ` y ${fmt(g.libre, 2)} m entre caras` : ""}. No entra en el cálculo.` : `${v.de} y ${v.a} no arrancan en la misma planta: la viga no se comprueba.`}
       />
       <Seccion titulo="Tipo" valor={centradora ? `centradora de ${v.de}` : "de atado"}>
         <div className="py-1">
@@ -103,7 +105,7 @@ export function FichaVigasCimentacion({ ids }: { ids: string[] }) {
               ))}
             </select>
           </label>
-          <p className="nota">{sentido ? `Lleva al pilar ${sentido[1]} la excentricidad de la zapata de ${sentido[0]}; la zapata de ${sentido[1]} se comprueba también con lo que la viga le descarga.` : "Une las dos zapatas. Con sismo, lleva el axil de atado: la mayor fuerza horizontal de la base de sus pilares."}</p>
+          <p className="nota">{sentido ? `Lleva al pilar ${sentido[1]} la excentricidad de la zapata de ${sentido[0]}; la zapata de ${sentido[1]} se comprueba también con lo que la viga le descarga.` : conEncepado.length ? `Une las dos cimentaciones. Si el encepado de ${conEncepado.join(" o de ")} es de dos micropilotes, se lleva su momento de lado. Con sismo, lleva también el axil de atado.` : "Une las dos zapatas. Con sismo, lleva el axil de atado: la mayor fuerza horizontal de la base de sus pilares."}</p>
         </div>
       </Seccion>
       <Seccion titulo="Sección" valor={v.b !== undefined && v.h !== undefined ? `${fmt(v.b, 2)} × ${fmt(v.h, 2)} m` : "la propone Comprobación"}>
@@ -125,7 +127,7 @@ export function FichaVigasCimentacion({ ids }: { ids: string[] }) {
         </div>
       </Seccion>
       <Seccion titulo="Armado" valor={v.armado ? "en Comprobación" : "sin armar"}>
-        <p className="nota">{v.armado ? `${textoArmadoViga(v.armado)}. ` : "Sin armado. "}Se propone y se cambia en Comprobación · Zapatas.</p>
+        <p className="nota">{v.armado ? `${textoArmadoViga(v.armado)}. ` : "Sin armado. "}Se propone y se cambia en Comprobación · {conEncepado.length ? "Encepados" : "Zapatas"}.</p>
       </Seccion>
       <div className="flex gap-2 px-3.5 py-2">{quitar}</div>
       {error && <p className="msj fail">{error}</p>}

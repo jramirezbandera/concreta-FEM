@@ -307,4 +307,20 @@
 .viento-mano { display: grid; gap: 4px 8px; padding: 4px 0 8px; }
 .viento-mano[data-todos] { grid-template-columns: 1fr 1fr; }
 .viento-zonas :is(th, td) { padding-inline: 4px; }
+/* VC4: lo que ha tomado el programa y por qué, una línea por decisión */
+.decisiones { padding: 4px 0 8px; font-size: 12px; }
+.decisiones > details { border-bottom: 1px solid var(--color-border-sub); }
+.decisiones summary { display: flex; align-items: center; min-height: 28px; padding: 4px 0; color: var(--color-text-primary); }
+.decisiones summary > span { flex: 1; min-width: 0; }
+.decisiones summary > em { margin-left: 8px; padding: 0 6px; border-radius: 999px; font-style: normal; font-size: 11px; line-height: 18px; background: var(--color-tint-warn); color: var(--color-state-warn-text); }
+.decisiones p { margin: 0 0 8px 16px; line-height: 1.45; color: var(--color-text-secondary); }
+.decisiones small { font-size: 11px; color: var(--color-text-tertiary); }
+.decisiones-grupos { font-size: 12px; }
+.decisiones-grupos > details > summary { min-height: 28px; padding: 4px 0; color: var(--color-text-secondary); }
+.decisiones-grupos > details > summary > b { font-weight: 600; color: var(--color-text-primary); }
+.decisiones-grupos > details > summary > i { font-style: normal; color: var(--color-state-warn-text); }
+.decisiones-grupos .decisiones { padding-left: 16px; }
+.tb tr:has(+ .viento-tabla) td { border-bottom: 0; }
+.tb .viento-tabla td { padding-top: 0; font: 400 11px var(--font-sans); color: var(--color-text-secondary); white-space: nowrap; }
+.tb .viento-tabla td:first-child { text-align: left; white-space: normal; }
 .cq-pieza:is(:hover, :focus-visible) .cq-pieza-eje { stroke: var(--color-text-primary); stroke-width: 3.2; }

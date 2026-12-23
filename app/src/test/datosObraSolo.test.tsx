@@ -18,14 +18,14 @@ const M = { ...A, materiales: [...A.materiales, { id: "C24", tipo: "madera" as c
 const BASE: Proyecto = { esquema: VERSION_ESQUEMA, modelo: M, obra: { incendio: { resistencia: 60 } } };
 
 /** Abre el diálogo, cambia un campo y aplica: la obra que queda. */
-function cambiando(id: string, valor: string): Proyecto["obra"] {
-  let fin = BASE;
+function cambiando(id: string, valor: string, BASE_: Proyecto = BASE): Proyecto["obra"] {
+  let fin = BASE_;
   const editar = (op: Operacion) => {
-    const r = aplicar(BASE, op);
+    const r = aplicar(BASE_, op);
     if (r.ok) fin = r.proyecto;
     return r.ok ? { ok: true } : { ok: false, errores: r.errores };
   };
-  const proyecto = { edicion: { proyecto: BASE, editar } } as unknown as ProyectoAbierto;
+  const proyecto = { edicion: { proyecto: BASE_, editar } } as unknown as ProyectoAbierto;
   render(
     <ContextoVisor.Provider value={{ proyecto } as never}>
       <DatosObra pedido={{ coleccion: "obra" } as never} />
@@ -46,6 +46,11 @@ it.each<[string, string, object]>([
   ["o-rec-zap", "60", { armado: { recubrimientoZapatas: 60 }, incendio: INC }],
   ["o-rec-tie", "45", { armado: { recubrimientoTierras: 45 }, incendio: INC }],
   ["o-servicio", "2", { madera: { claseServicio: 2 }, incendio: INC }],
+  ["o-mic-perf", "200", { micropilotes: { perforacion: 200 }, incendio: INC }],
+  ["o-mic-tubo", "88.9x9", { micropilotes: { tubo: { de: 88.9, e: 9 } }, incendio: INC }],
+  ["o-mic-iny", "IU", { micropilotes: { inyeccion: "IU" }, incendio: INC }],
+  ["o-mic-nf", "3,5", { terreno: { nivelFreatico: 3.5 }, incendio: INC }],
+  ["o-mic-vida", "100", { micropilotes: { vida: 100 }, incendio: INC }],
   ["o-inc-r", "120", { incendio: { resistencia: 120 } }],
   [`o-inc-${P}`, "30", { incendio: { ...INC, plantas: { [P]: 30 } } }],
   ["o-inc-aridos", "calizos", { incendio: { ...INC, aridos: "calizos" } }],
@@ -53,4 +58,13 @@ it.each<[string, string, object]>([
   ["o-inc-sector", "no", { incendio: { ...INC, sectorPorPlanta: false } }],
 ])("%s = %s", (id, valor, obra) => {
   expect(cambiando(id, valor)).toEqual(obra);
+});
+
+it("el terreno que no está en el diálogo se queda (las capas de los micropilotes y el balasto)", () => {
+  const terreno = { capas: [{ espesor: 12, tipo: "granular" as const, rflim: 0.1, nspt: 20 }], cota: 0, nivelFreatico: 3, balasto: 20000, rozamiento: 0.4 };
+  const base: Proyecto = { ...BASE, obra: { terreno, micropilotes: { perforacion: 180 } } };
+  expect(cambiando("o-ter-tensionAdmisible", "150", base)).toEqual({ terreno: { ...terreno, tensionAdmisible: 150 }, micropilotes: { perforacion: 180 } });
+  cleanup();
+  const { rozamiento: _r, ...resto } = terreno;
+  expect(cambiando("o-ter-rozamiento", "", base)).toEqual({ terreno: resto, micropilotes: { perforacion: 180 } });
 });

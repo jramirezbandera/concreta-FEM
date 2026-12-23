@@ -9,25 +9,30 @@
  * - **Nada elegido:** las cargas del caso activo en la planta, por tipo, y lo que recibe cada planta.
  */
 import { Pencil, Plus, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import type { CargaFisica, ModeloFisico } from "../../../src/compilador/fisico.ts";
 import { componentes, valorCarga, valorCargaVariable } from "../../../src/agente/render/modelo.ts";
 import { cargasCoincidentes } from "../../../src/agente/render/coincidentes.ts";
-import { cargaEnPieza, cargasPieza, resumenCaso, type CargasPieza as Datos, type TipoPieza } from "../../../src/editor/cargasPieza.ts";
+import { cargaEnPieza, cargasPieza, recibidasPieza, resumenCaso, type CargasPieza as Datos, type TipoPieza } from "../../../src/editor/cargasPieza.ts";
 import { cargasEnPesoPropio, casoCargasMuertas } from "../../../src/editor/casos.ts";
 import type { Plantillas } from "../../../src/editor/dibujo/herramientas.ts";
 import type { Operacion } from "../../../src/editor/operaciones.ts";
 import type { Vec3 } from "../../../src/motor/modelo.ts";
 import { resumenObjeto } from "../../../src/editor/resumenObjeto.ts";
-import { IcCasos, IcFaldon, IcForjado, IcMuro, IcPilar, IcViga } from "../armazon/iconos.tsx";
+import { explicarCasoViento } from "../../../src/compilador/viento.ts";
+import { cpeNeto } from "../../../src/compilador/vientoCaras.ts";
+import { Decisiones } from "../editor/Decisiones.tsx";
+import { CasoDeCara } from "../editor/VientoCara.tsx";
+import { usePedido } from "../sesion/usePedido.ts";
+import { IcBarra, IcCasos, IcFaldon, IcForjado, IcMuro, IcPilar, IcViga } from "../armazon/iconos.tsx";
 import { Cabecera, Seccion } from "../componentes/comunes.tsx";
 import { useVisor } from "../contexto.ts";
 import { CampoCarga, NumeroCampo, Segmentado } from "../dibujo/Plantilla.tsx";
 import { cota, fmt } from "../fmt.ts";
 import { PasarACargasMuertas } from "./PesoPropio.tsx";
 
-const ICONO: Record<TipoPieza, typeof IcForjado> = { losa: IcForjado, pano: IcForjado, faldon: IcFaldon, viga: IcViga, pilar: IcPilar, muro: IcMuro };
-const NOMBRE: Record<TipoPieza, string> = { losa: "Forjado", pano: "Forjado", faldon: "Faldón", viga: "Viga", pilar: "Pilar", muro: "Muro" };
+const ICONO: Record<TipoPieza, typeof IcForjado> = { losa: IcForjado, pano: IcForjado, faldon: IcFaldon, viga: IcViga, pilar: IcPilar, barra: IcBarra, muro: IcMuro };
+const NOMBRE: Record<TipoPieza, string> = { losa: "Forjado", pano: "Forjado", faldon: "Faldón", viga: "Viga", pilar: "Pilar", barra: "Barra", muro: "Muro" };
 const NOMBRE_CARGA: Record<CargaFisica["tipo"], string> = { superficie: "Superficie", lineal: "Lineal", borde: "Borde", puntual: "Puntual", viga: "En viga", pilar: "En pilar", barra: "En barra", empuje: "Empuje" };
 
 const num = (x: number) => fmt(x, 2);
@@ -86,7 +91,9 @@ export function PropiedadesCargas({ id, caso, plantillas: t, setPlantillas, edit
           <X size={16} />
         </button>
       </Cabecera>
-      <Anadir d={d} caso={caso} t={t} setPlantillas={setPlantillas} editar={editar} />
+      <Recibido id={id} caso={caso} tipo={d.tipo} />
+      {/* A un caso del programa no se le añaden cargas */}
+      {!e.casos.find((x) => x.id === caso)?.programa && <Anadir d={d} caso={caso} t={t} setPlantillas={setPlantillas} editar={editar} />}
       {/* El peso propio, aparte de lo que mete el usuario: lo calcula el programa y se cambia en Modelo */}
       {d.pesoPropio && (
         <Seccion titulo="Peso propio · lo calcula el programa" valor={d.pesoPropio.caso ? `en ${d.pesoPropio.caso}` : "sin caso"}>
@@ -138,8 +145,122 @@ export function PropiedadesCargas({ id, caso, plantillas: t, setPlantillas, edit
         );
       })}
       <p className="nota">
-        kN hacia abajo (H: la horizontal). Es lo dibujado: con la unión por las caras, lo que cae en el ancho de una viga lo lleva la viga.
+        kN hacia abajo (H: la horizontal).{d.tipo === "losa" || d.tipo === "pano" || d.tipo === "viga" ? " Es lo dibujado: con la unión por las caras, lo que cae en el ancho de una viga lo lleva la viga." : ""}
       </p>
+    </>
+  );
+}
+
+/** Lo que le llega sin estar escrito en ella: de los faldones y las fachadas a una pieza; el viento, a un faldón. */
+function Recibido({ id, caso, tipo }: { id: string; caso: string; tipo: TipoPieza }) {
+  const { proyecto, setSeleccion } = useVisor();
+  const m = proyecto.edicion!.proyecto.modelo;
+  const programa = proyecto.estado!.casos.find((x) => x.id === caso)?.programa;
+  const rs = useMemo(() => (tipo === "viga" || tipo === "pilar" || tipo === "barra" ? recibidasPieza(m, id, caso) : []), [m, id, caso, tipo]);
+  const d = usePedido(tipo === "faldon" && programa === "viento" ? proyecto.cliente : null, { tipo: "viento" }).datos;
+  const v = d?.definido ? d.viento : null;
+  const i = v?.caras?.variantes.findIndex((x) => x.casos.includes(caso)) ?? -1;
+  const cara = v?.caras?.caras.find((x) => x.id === id);
+  if (cara && i >= 0)
+    return (
+      <Seccion titulo={`Viento · ${caso}`} valor={`${resultante(cara.casos[i]!.F)} kN`}>
+        <div className="px-3.5">
+          <CasoDeCara cara={cara} caso={cara.casos[i]!} sentido={v!.caras!.variantes[i]!.sentido} qb={v!.qb} />
+          <Decisiones ds={cara.decisiones} />
+        </div>
+      </Seccion>
+    );
+  if (!rs.length) return null;
+  const total = rs.reduce((s, r) => [s[0]! + r.F[0], s[1]! + r.F[1], s[2]! + r.F[2]], [0, 0, 0]);
+  return (
+    <Seccion titulo={`Recibe en ${caso}`} valor={`${resultante(total)} kN`}>
+      {rs.map((r) => (
+        <div key={r.carga ?? r.cara} data-recibe={r.cara}>
+          <p className="nota">
+            {r.carga ? `La carga ${r.carga} de` : "El viento de"}{" "}
+            <button type="button" className="btn mono" style={{ height: 24, padding: "0 6px", fontSize: 11 }} onClick={() => setSeleccion(r.carga ?? r.cara)} title={`Elegir ${r.carga ?? r.cara}`}>
+              {r.cara}
+            </button>{" "}
+            {r.influencia === undefined ? "" : `, con el coeficiente de ${fmt(r.influencia, 1)} m²`}: {resultante(r.F)} kN.
+          </p>
+          <table className="tb">
+            <thead>
+              <tr>
+                <th style={{ textAlign: "left" }} title="Desde el primer extremo de la pieza">Tramo, m</th>
+                <th style={{ textAlign: "left" }}>kN por metro</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.tramos.map((t, k) => (
+                <tr key={k}>
+                  <td style={{ textAlign: "left" }}>
+                    {fmt(t.desde, 2)} a {fmt(t.hasta, 2)}
+                  </td>
+                  <td style={{ textAlign: "left" }}>{valorCargaVariable(t.q, t.qb, "", { num })}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </Seccion>
+  );
+}
+
+/** El viento del programa en el caso activo: qué lleva, lo que pone en cada cara y por qué hay tantos casos. */
+function VientoDelCaso({ caso }: { caso: string }) {
+  const { proyecto, setSeleccion } = useVisor();
+  const d = usePedido(proyecto.cliente, { tipo: "viento" }).datos;
+  const v = d?.definido ? d.viento : null;
+  if (!v) return null;
+  const i = v.caras?.variantes.findIndex((x) => x.casos.includes(caso)) ?? -1;
+  return (
+    <>
+      <Seccion titulo="Qué lleva este caso" valor="lo pone el programa">
+        <div className="px-3.5">
+          <Decisiones ds={explicarCasoViento(v, caso)} />
+        </div>
+      </Seccion>
+      {i >= 0 && (
+        <Seccion titulo="En cada cara">
+          <table className="tb" data-caras>
+            <tbody>
+              {v.caras!.caras.map((x) => {
+                const k = x.casos[i]!;
+                const qs = k.zonas.map((z) => cpeNeto(z, k) * x.qe);
+                const [a, b] = [Math.min(...qs), Math.max(...qs)];
+                return (
+                  <Fragment key={x.id}>
+                    <tr>
+                      <td className="txt">
+                        <button type="button" className="btn mono" style={{ height: 24, padding: "0 6px", fontSize: 11 }} onClick={() => setSeleccion(x.id)} title={`Elegir ${x.id}: sus zonas y su cuenta`}>
+                          {x.id}
+                        </button>
+                      </td>
+                      <td>
+                        {fmt(a, 2)}
+                        {b - a > 0.005 ? ` a ${fmt(b, 2)}` : ""}
+                        {" kN/m²"}
+                      </td>
+                    </tr>
+                    <tr className="viento-tabla">
+                      <td>{k.aMano ? "Coeficiente a mano" : `Tabla ${k.tabla}`}</td>
+                      <td>{x.tipo === "fachada" ? `H ${fmt(Math.hypot(k.F[0], k.F[1]), 1)}` : resultante(k.F)} kN</td>
+                    </tr>
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+          <p className="nota">Positivo, contra la cara; negativo, tira de ella (H, en horizontal). Para cambiar un coeficiente, elija la cara en Modelo.</p>
+          <div className="px-3.5">
+            <details>
+              <summary>Por qué hay {v.casos.length} casos de viento</summary>
+              <Decisiones ds={v.caras!.motivos} />
+            </details>
+          </div>
+        </Seccion>
+      )}
     </>
   );
 }
@@ -165,6 +286,10 @@ function geometria(m: ModeloFisico, d: Datos): string {
       const p = m.pilares!.find((x) => x.id === d.id)!;
       return `${p.desde} → ${p.hasta} · ${p.seccion}`;
     }
+    case "barra": {
+      const b = m.barras!.find((x) => x.id === d.id)!;
+      return `${b.inicio.planta}${b.fin.planta === b.inicio.planta ? "" : ` → ${b.fin.planta}`} · ${b.seccion}`;
+    }
     case "muro": {
       const w = m.muros!.find((x) => x.id === d.id)!;
       return `${w.desde} → ${w.hasta} · ${fmt(w.espesor, 2)} m`;
@@ -188,7 +313,7 @@ function Anadir({ d, caso, t, setPlantillas, editar }: { d: Datos; caso: string;
     setError(typeof r === "string" ? r : editar(r.operacion, r.etiqueta));
   };
   const forjado = d.tipo === "losa" || d.tipo === "pano" || d.tipo === "faldon";
-  const barra = d.tipo === "viga" || d.tipo === "pilar";
+  const barra = d.tipo === "viga" || d.tipo === "pilar" || d.tipo === "barra";
   return (
     <Seccion titulo={`Añadir en ${caso || "—"}`} valor={forjado ? "en todo él" : d.tipo === "muro" ? "en todo él" : "en toda la pieza"}>
       <div className="py-1">
@@ -264,13 +389,12 @@ export function ResumenCaso({ caso, setCaso }: { caso: string; setCaso?: (c: str
   return (
     <>
       <Cabecera icono={IcCasos} tipo="Caso activo · nada elegido" titulo={caso || "—"} mono detalle={c ? [c.nombre, c.accion ?? "sin acción", c.pesoPropio ? "con peso propio" : null].filter(Boolean).join(" · ") : undefined} />
-      {c?.programa && (
+      {c?.programa === "viento" && <VientoDelCaso caso={caso} />}
+      {c?.programa && !(c.programa === "viento" && (m?.faldones?.length || m?.fachadas?.length)) && (
         <Seccion titulo="Lo pone el programa">
           <p className="nota">
             {c.programa === "viento"
-              ? m?.faldones?.length || m?.fachadas?.length
-                ? "Las cargas salen de «Viento». Para cambiar el coeficiente de una cara, elija su faldón o su fachada en Modelo."
-                : "Las cargas salen de los datos de «Viento»."
+              ? "Las cargas salen de los datos de «Viento»."
               : c.programa === "sismo"
                 ? "Las fuerzas salen de los datos de «Sismo»."
                 : "Las fuerzas salen de la inclinación de la estructura: se cambia en «Viento», pestaña «Segundo orden»."}

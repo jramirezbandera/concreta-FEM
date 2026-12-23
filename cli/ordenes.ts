@@ -19,6 +19,12 @@ import { leerProyecto, VERSION_ESQUEMA, type Proyecto } from "../src/agente/proy
 import { balastoCalculo, diagnosticoAjeno, modeloCalculo, type CimentacionModelo } from "../src/agente/cimentacionCalculo.ts";
 import { BALASTO_CALCULO } from "../src/agente/armaduraBase.ts";
 import { conCimentacion } from "../src/comprobaciones/enCalculo.ts";
+import { comprobarPlanos } from "../src/planos/datos.ts";
+import { dxfLaminas } from "../src/planos/dxf.ts";
+import { motivosBorrador } from "../src/planos/estado.ts";
+import { ESCALAS, FORMATOS } from "../src/planos/formato.ts";
+import { juegoPlanos } from "../src/planos/juego.ts";
+import { pdfLaminas } from "../src/planos/pdf.ts";
 import { desempaquetarResultados, empaquetarResultados, type CabeceraResultados } from "../src/agente/resultados.ts";
 import { revisar, type Revision } from "../src/agente/revision.ts";
 import { comprobacionesInforme, obraZapatasDeObra } from "../src/visor/comprobaciones.ts";
@@ -40,6 +46,8 @@ import { armadoPropuestoVigas, comprobarVigas } from "../src/comprobaciones/viga
 import { armadoPropuestoLosas, comprobarLosas } from "../src/comprobaciones/losas.ts";
 import { armadoPropuestoMuros, comprobarMuros } from "../src/comprobaciones/muros.ts";
 import { armadoPropuestoPunzonamiento, comprobarPunzonamientos, placasPropuestas } from "../src/comprobaciones/punzonamiento.ts";
+import { idsEnEncepado } from "../src/comprobaciones/armadoEncepadoCorrido.ts";
+import { armadoPropuestoEncepados, comprobarEncepados } from "../src/comprobaciones/encepados.ts";
 import { armadoPropuestoCombinadas, armadoPropuestoZapatasCorridas, armadoPropuestoVigasCimentacion, armadoPropuestoZapatas, comprobarZapatas } from "../src/comprobaciones/zapatas.ts";
 import { DATOS_ARMADO } from "../src/comprobaciones/armado.ts";
 import { crearFaldones, fichaFaldon, proponerFaldones } from "../src/editor/faldones.ts";
@@ -88,7 +96,7 @@ export interface Argumentos {
   banderas: Map<string, string[]>;
 }
 
-const BANDERAS_CON_VALOR = new Set(["modelo", "situacion", "combinacion", "caso", "planta", "tipo", "top", "objeto", "losa", "muro", "cifras", "vista", "escala", "armadura", "envolvente", "salida", "capa-pilares", "capa-losas", "capa-ejes", "unidades", "planta-losas", "material", "espesor", "lado-maximo", "nombre", "tolerancia", "ancho", "canto", "balastos"]);
+const BANDERAS_CON_VALOR = new Set(["modelo", "situacion", "combinacion", "caso", "planta", "tipo", "top", "objeto", "losa", "muro", "cifras", "vista", "escala", "armadura", "envolvente", "salida", "capa-pilares", "capa-losas", "capa-ejes", "unidades", "planta-losas", "material", "espesor", "lado-maximo", "nombre", "tolerancia", "ancho", "canto", "balastos", "formato"]);
 const BANDERAS_SIN_VALOR = new Set(["exacto", "casos", "recalcular", "todos", "estaciones", "ayuda", "escribir"]);
 
 export function analizarArgumentos(argv: readonly string[]): Argumentos | { error: string } {
@@ -125,6 +133,10 @@ const AYUDA = `fem — Concreta FEM 3D desde la línea de órdenes (docs/fem3d/a
       --escala de los mapas (uz…v23, f11…f12): completa (por defecto), sin-picos o mín:máx:paso («-40:20:5», «::5»)
       --envolvente de los mapas con varias combinaciones: en cada nudo, la mayor o la menor (sin ella, la combinación de mayor |valor| de la planta)
   fem revisar <proyecto.json> [--recalcular]   sensatez e informe de revisión (A3)
+  fem planos <proyecto.json> [--planta P]… [--formato A3|A2|A1|A0] [--escala 50|100|200] [--salida carpeta] [--recalcular]
+      los planos del proyecto, ya montados, en un DXF (con una presentación por lámina) y un PDF, en la carpeta «planos» junto a él
+      (el de antes queda como .bak): el replanteo de cada planta. Sin formato ni escala, los elige según lo que ocupa la planta mayor.
+      Una lámina con piezas sin armar, sin comprobar o que no cumplen sale con «BORRADOR»; el cajetín, de «planos» en el proyecto
   fem importar-dxf <plano.dxf|plano.dwg> [--salida proyecto.json] [--capa-pilares C] [--capa-losas C] [--capa-ejes C]
       [--planta id:cota]… [--planta-losas id] [--material HA-30] [--espesor 0.30] [--unidades m|cm|mm] [--nombre N]
       sin --salida, sólo dice lo que reconoce (y las capas); con ella, escribe el proyecto (nunca encima de otro)
@@ -141,7 +153,7 @@ const AYUDA = `fem — Concreta FEM 3D desde la línea de órdenes (docs/fem3d/a
   fem vigas-borde <proyecto.json> [--losa L]… [--ancho 0.30] [--canto <el de la losa>] [--escribir]
       los zunchos de los bordes libres de cada losa, como «Vigas de borde» del editor (por el eje de los pilares del lado o enrasados por fuera);
       sólo propone: con --escribir, los pone y reescribe el proyecto (deja el de antes en <proyecto>.json.bak)
-  fem comprobar <proyecto.json> [pieza…] [--tipo pilares|vigas|viguetas|barras|losas|muros|punzonamiento|zapatas] [--top N] [--todos] [--recalcular]
+  fem comprobar <proyecto.json> [pieza…] [--tipo pilares|vigas|viguetas|barras|losas|muros|punzonamiento|zapatas|encepados] [--top N] [--todos] [--recalcular]
       los pilares, las vigas, las losas, su punzonamiento y las zapatas de los pilares con el armado del proyecto (armado.pilares,
       armado.vigas, armado.forjados, armado.punzonamiento, armado.zapatas con sus vigas centradoras y de atado en
       armado.vigasCimentacion, las combinadas en armado.zapatasCombinadas, las corridas de los muros en armado.zapatasCorridas, y
@@ -149,7 +161,7 @@ const AYUDA = `fem — Concreta FEM 3D desde la línea de órdenes (docs/fem3d/a
       vano de viga, por losa, por unión de pilar y losa y por zapata, si cumple, su aprovechamiento y la fila y la combinación que
       mandan; con una o más piezas, todas sus filas. Una pieza sin armado no cumple (por defecto lista los --top peores tramos y los
       --top peores vanos, 10; con --todos, todos)
-  fem armar <proyecto.json> [pieza…] [--tipo pilares|vigas|losas|muros|punzonamiento|zapatas] [--top N] [--todos] [--escribir] [--recalcular]
+  fem armar <proyecto.json> [pieza…] [--tipo pilares|vigas|losas|muros|punzonamiento|zapatas|encepados] [--top N] [--todos] [--escribir] [--recalcular]
       propone el armado de cada tramo de pilar, de cada vano de viga, de cada losa y su punzonamiento, y la zapata de cada pilar (lado,
       canto y parrillas, con su posición del proyecto; las aisladas que se pisan con sus pilares alineados, unidas en una combinada):
       lo primero de las tablas con lo que no falla ninguna comprobación (en las vigas, corridas y refuerzos, también de otro
@@ -385,7 +397,7 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
       // AB: la armadura base, fuera del modelo (no impide compilar, pero es un error del fichero)
       const armado = comprobarArmado(l.proyecto.armado, l.proyecto.modelo);
       // DO: los materiales por defecto de la obra, también fuera del modelo
-      const obra = comprobarObra(l.proyecto.obra, l.proyecto.modelo);
+      const obra = [...comprobarObra(l.proyecto.obra, l.proyecto.modelo), ...comprobarPlanos(l.proyecto.planos)];
       const ok = c.valido && !hayErrores(c.diagnosticos) && !armado.length && !obra.length;
       const json: Record<string, unknown> = { orden, ok, huella: c.huella, ...listaDiagnosticos([...c.diagnosticos, ...armado, ...obra, ...previa]) };
       if (orden === "compilar" && c.valido) {
@@ -594,6 +606,48 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
         },
       };
     }
+    case "planos": {
+      const l = leer(orden, a.posicionales[0]);
+      if ("codigo" in l) return l;
+      const errores = comprobarPlanos(l.proyecto.planos);
+      if (errores.length) return { codigo: CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos(errores) } };
+      const [formato, escala] = [a.banderas.get("formato")?.[0]?.toUpperCase(), a.banderas.get("escala")?.[0]];
+      if (formato !== undefined && !(formato in FORMATOS)) return mal(`--formato es ${Object.keys(FORMATOS).join(", ")}, no «${formato}».`);
+      if (escala !== undefined && !(ESCALAS as readonly number[]).includes(Number(escala))) return mal(`--escala de los planos es ${ESCALAS.join(", ")} (1:…), no «${escala}».`);
+      const plantas = a.banderas.get("planta") ?? [];
+      const falta = plantas.find((x) => !l.proyecto.modelo.plantas.some((y) => y.id === x));
+      if (falta !== undefined) return mal(`No hay ninguna planta «${falta}» (plantas: ${l.proyecto.modelo.plantas.map((x) => x.id).join(", ")}).`);
+      // Lo que falta por calcular o por comprobar no impide dibujar: la lámina sale como borrador
+      const r = await calculado(orden, l, a.banderas.has("recalcular"));
+      const consultas = "codigo" in r ? undefined : consultasDe(l, r);
+      const comprobado = !consultas ? ("sin-resultados" as const) : comprobacionesInforme(consultas, l.proyecto.armado, l.proyecto.obra?.armado, obraZapatasDeObra(l.proyecto.obra));
+      const planos = { ...l.proyecto.planos, ...(formato ? { formato: formato as keyof typeof FORMATOS } : {}), ...(escala ? { escala: Number(escala) as 50 | 100 | 200 } : {}) };
+      const j = juegoPlanos({ ...l.proyecto, planos }, { borrador: motivosBorrador(l.proyecto.modelo, l.proyecto.armado, comprobado), ...(consultas ? { consultas } : {}) });
+      const laminas = plantas.length ? j.laminas.filter((x) => (x.plantas ?? [x.planta]).some((y) => y !== undefined && plantas.includes(y))) : j.laminas;
+      if (!laminas.length) return { codigo: CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos([{ codigo: "planos/sin-laminas", severidad: "error", mensaje: "No hay nada que dibujar: ninguna de esas plantas tiene piezas." }]) } };
+      const carpeta = a.banderas.get("salida")?.[0] ? resolve(a.banderas.get("salida")![0]!) : join(dirname(l.ruta), "planos");
+      mkdirSync(carpeta, { recursive: true });
+      const nombre = `${basename(l.ruta).replace(/\.json$/i, "")}-planos`;
+      const { regularTtf, negritaTtf } = await import("../src/planos/fuentes/arimoTtf.ts");
+      const ficheros = { dxf: join(carpeta, `${nombre}.dxf`), pdf: join(carpeta, `${nombre}.pdf`) };
+      // Un DXF se retoca a mano: el de antes no se pierde
+      for (const f of Object.values(ficheros)) if (existsSync(f)) renameSync(f, `${f}.bak`);
+      writeFileSync(ficheros.dxf, dxfLaminas(laminas, planos.plumas ? { plumas: planos.plumas } : {}));
+      writeFileSync(ficheros.pdf, pdfLaminas(laminas, { regularTtf, negritaTtf }, l.proyecto.nombre ?? ""));
+      return {
+        codigo: CODIGO.bien,
+        json: {
+          orden,
+          ok: true,
+          ficheros: { dxf: rel(ficheros.dxf), pdf: rel(ficheros.pdf) },
+          formato: j.formato,
+          escala: `1:${j.escala}`,
+          laminas: laminas.map((x) => ({ numero: x.numero, titulo: x.titulo, ...(x.borrador.length ? { borrador: x.borrador } : {}), ...(x.avisos.length ? { avisos: x.avisos } : {}) })),
+          ...(j.avisos.length ? { avisos: j.avisos } : {}),
+          ...("codigo" in r ? { diagnosticos: r.json.diagnosticos } : {}),
+        },
+      };
+    }
     case "importar-dxf":
       return importarDxfOrden(a, mal);
     case "perfil": {
@@ -797,7 +851,7 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
   const top = a.banderas.get("top")?.[0];
   if (top !== undefined && !(Number.isInteger(Number(top)) && Number(top) > 0)) return mal("--top tiene que ser un entero positivo");
   const tipo = a.banderas.get("tipo")?.[0];
-  if (tipo !== undefined && tipo !== "pilares" && tipo !== "vigas" && tipo !== "viguetas" && tipo !== "barras" && tipo !== "losas" && tipo !== "muros" && tipo !== "punzonamiento" && tipo !== "zapatas") return mal("--tipo tiene que ser pilares, vigas, viguetas, barras, losas, muros, punzonamiento o zapatas");
+  if (tipo !== undefined && tipo !== "pilares" && tipo !== "vigas" && tipo !== "viguetas" && tipo !== "barras" && tipo !== "losas" && tipo !== "muros" && tipo !== "punzonamiento" && tipo !== "zapatas" && tipo !== "encepados") return mal("--tipo tiene que ser pilares, vigas, viguetas, barras, losas, muros, punzonamiento, zapatas o encepados");
   const errores = [...comprobarArmado(l.proyecto.armado, l.proyecto.modelo), ...comprobarObra(l.proyecto.obra, l.proyecto.modelo)].filter((d) => d.severidad === "error");
   if (errores.length) return { codigo: CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos(errores) } };
   // Cada pieza dada, un pilar, una viga o una losa
@@ -863,10 +917,16 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
   }
   const rz = conPunzonamiento ? comprobarPunzonamientos(q, forjados, l.proyecto.armado?.punzonamiento, datos, { ...(idsPilares.length ? { ids: idsPilares } : {}), proponer: armar, filas, ...(l.proyecto.armado?.placas ? { placas: l.proyecto.armado.placas } : {}) }) : null;
   if (rz && !rz.valido) return mala(rz.diagnosticos);
+  const enEncepado = idsEnEncepado(l.proyecto.armado);
   // MU4: el arranque de un muro con zapata corrida excéntrica, con su armado: al armar, el que se propone
   const armadoDeMuros = armar && rm?.valido ? armadoPropuestoMuros(rm.valor, l.proyecto.armado?.muros) : l.proyecto.armado?.muros;
-  const rf = conZapatas ? comprobarZapatas(q, l.proyecto.armado?.zapatas, l.proyecto.obra, { ...(idsZapatas.length ? { ids: idsZapatas } : {}), proponer: armar, filas, ...(l.proyecto.armado?.vigasCimentacion ? { vigas: l.proyecto.armado.vigasCimentacion } : {}), ...(l.proyecto.armado?.zapatasCombinadas ? { combinadas: l.proyecto.armado.zapatasCombinadas } : {}), ...(l.proyecto.armado?.zapatasCorridas ? { corridas: l.proyecto.armado.zapatasCorridas } : {}), ...(armadoDeMuros ? { armadoMuros: armadoDeMuros } : {}) }) : null;
+  const rf = conZapatas ? comprobarZapatas(q, l.proyecto.armado?.zapatas, l.proyecto.obra, { ...(enEncepado.length ? { enEncepado } : {}), ...(idsZapatas.length ? { ids: idsZapatas } : {}), proponer: armar, filas, ...(l.proyecto.armado?.vigasCimentacion ? { vigas: l.proyecto.armado.vigasCimentacion } : {}), ...(l.proyecto.armado?.zapatasCombinadas ? { combinadas: l.proyecto.armado.zapatasCombinadas } : {}), ...(l.proyecto.armado?.zapatasCorridas ? { corridas: l.proyecto.armado.zapatasCorridas } : {}), ...(armadoDeMuros ? { armadoMuros: armadoDeMuros } : {}) }) : null;
   if (rf && !rf.valido) return mala(rf.diagnosticos);
+  // EP: los encepados de micropilotes. Con --tipo encepados y ninguno escrito, al armar, los de todos los pilares y muros sin zapata
+  const idsEncepados = [...idsPilares, ...idsMuros];
+  const re = (tipo === "encepados" || (tipo === undefined && enEncepado.length > 0)) && (!ids.length || idsEncepados.length > 0) ? comprobarEncepados(q, { ...l.proyecto.armado, ...(armadoDeMuros ? { muros: armadoDeMuros } : {}) }, l.proyecto.obra, { ...(idsEncepados.length ? { ids: idsEncepados } : {}), proponer: armar, filas, ...(tipo === "encepados" ? { todos: true } : {}) }) : null;
+  if (re && !re.valido) return mala(re.diagnosticos);
+  const conEncepados = re?.valido && (re.valor.encepados.length || re.valor.corridos?.length) ? re.valor : null;
   // Sin piezas dadas y sin --todos: los peores tramos y los peores vanos (los que no cumplen, primero)
   const limite = ids.length || a.banderas.has("todos") ? Infinity : Number(top ?? TOP_POR_DEFECTO);
   const peso = (t: { cumple: boolean; aprovechamiento: number | null }) => (t.cumple ? 0 : 1e9) + (t.aprovechamiento ?? 1e6);
@@ -895,7 +955,7 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
     ok: true,
     huella: r.compilacion.huella,
     datos: { ...DATOS_ARMADO, ...datos },
-    resumen: { ...(rp?.valido ? { pilares: rp.valor.resumen } : {}), ...(rv?.valido ? { vigas: rv.valor.resumen } : {}), ...(rg?.valido ? { viguetas: rg.valor.resumen } : {}), ...(rb?.valido ? { barras: rb.valor.resumen } : {}), ...(rl?.valido ? { losas: rl.valor.resumen } : {}), ...(rm?.valido ? { muros: rm.valor.resumen } : {}), ...(rz?.valido ? { punzonamiento: rz.valor.resumen } : {}), ...(rf?.valido ? { zapatas: rf.valor.resumen } : {}), ...(rf?.valido && rf.valor.resumenVigas ? { vigasCimentacion: rf.valor.resumenVigas } : {}), ...(rf?.valido && rf.valor.resumenCombinadas ? { zapatasCombinadas: rf.valor.resumenCombinadas } : {}), ...(rf?.valido && rf.valor.resumenCorridas ? { zapatasCorridas: rf.valor.resumenCorridas } : {}), segundos: (performance.now() - t0) / 1000 },
+    resumen: { ...(rp?.valido ? { pilares: rp.valor.resumen } : {}), ...(rv?.valido ? { vigas: rv.valor.resumen } : {}), ...(rg?.valido ? { viguetas: rg.valor.resumen } : {}), ...(rb?.valido ? { barras: rb.valor.resumen } : {}), ...(rl?.valido ? { losas: rl.valor.resumen } : {}), ...(rm?.valido ? { muros: rm.valor.resumen } : {}), ...(rz?.valido ? { punzonamiento: rz.valor.resumen } : {}), ...(rf?.valido ? { zapatas: rf.valor.resumen } : {}), ...(rf?.valido && rf.valor.resumenVigas ? { vigasCimentacion: rf.valor.resumenVigas } : {}), ...(rf?.valido && rf.valor.resumenCombinadas ? { zapatasCombinadas: rf.valor.resumenCombinadas } : {}), ...(rf?.valido && rf.valor.resumenCorridas ? { zapatasCorridas: rf.valor.resumenCorridas } : {}), ...(conEncepados ? { encepados: conEncepados.resumen } : {}), segundos: (performance.now() - t0) / 1000 },
     ...(incendio.length ? { incendio: resumenIncendio(incendio) } : {}),
     ...(Object.keys(sinListar).length ? { sinListar } : {}),
     ...(pilares ? { pilares: pilares.lista } : {}),
@@ -920,7 +980,9 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
     ...(rf?.valido && rf.valor.combinadas ? { zapatasCombinadas: rf.valor.combinadas } : {}),
     // MU4: las zapatas corridas de los muros con base
     ...(rf?.valido && rf.valor.corridas ? { zapatasCorridas: rf.valor.corridas } : {}),
-    ...listaDiagnosticos([...l.avisos, ...(rp?.diagnosticos ?? []), ...(rv?.diagnosticos ?? []), ...(rg?.diagnosticos ?? []), ...(rb?.diagnosticos ?? []), ...(rl?.diagnosticos ?? []), ...(rm?.diagnosticos ?? []), ...(rz?.diagnosticos ?? []), ...(rf?.diagnosticos ?? [])]),
+    // EP: el micropilote de la obra, los encepados y las vigas de cimentación que les llegan
+    ...(conEncepados ? { ...(conEncepados.micropilote ? { micropilote: conEncepados.micropilote } : {}), encepados: conEncepados.encepados, ...(conEncepados.corridos?.length ? { encepadosCorridos: conEncepados.corridos } : {}), ...(conEncepados.vigas ? { vigasEncepados: conEncepados.vigas } : {}) } : {}),
+    ...listaDiagnosticos([...l.avisos, ...(rp?.diagnosticos ?? []), ...(rv?.diagnosticos ?? []), ...(rg?.diagnosticos ?? []), ...(rb?.diagnosticos ?? []), ...(rl?.diagnosticos ?? []), ...(rm?.diagnosticos ?? []), ...(rz?.diagnosticos ?? []), ...(rf?.diagnosticos ?? []), ...(re?.diagnosticos ?? [])]),
   };
   if (!armar) return { codigo: CODIGO.bien, json };
   if (!a.banderas.has("escribir")) return { codigo: CODIGO.bien, json: { ...json, escrito: false } };
@@ -936,6 +998,7 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
     ...(rf?.valido && rf.valor.combinadas ? { zapatasCombinadas: armadoPropuestoCombinadas(rf.valor, l.proyecto.armado?.zapatasCombinadas) } : {}),
     ...(rf?.valido && rf.valor.corridas ? { zapatasCorridas: armadoPropuestoZapatasCorridas(rf.valor, l.proyecto.armado?.zapatasCorridas) } : {}),
   };
+  if (conEncepados) Object.assign(armado, armadoPropuestoEncepados(conEncepados, armado));
   const ap = aplicar(l.proyecto, { op: "armado", armado });
   if (!ap.ok) return { codigo: CODIGO.errores, json: { ...json, ok: false, escrito: false, ...listaDiagnosticos(ap.errores) } };
   writeFileSync(`${l.ruta}.bak`, readFileSync(l.ruta));
@@ -993,7 +1056,7 @@ async function balastosOrden(a: Argumentos, mal: (m: string) => Salida): Promise
     const r = await calculado(orden, l, a.banderas.has("recalcular"), proteger);
     if ("codigo" in r) return r;
     const q = consultasDe(l, r);
-    const rf = comprobarZapatas(q, armado?.zapatas, l.proyecto.obra, { filas: true, ...(ids.length ? { ids } : {}), ...(armado?.vigasCimentacion ? { vigas: armado.vigasCimentacion } : {}), ...(armado?.zapatasCombinadas ? { combinadas: armado.zapatasCombinadas } : {}), ...(armado?.zapatasCorridas ? { corridas: armado.zapatasCorridas } : {}) });
+    const rf = comprobarZapatas(q, armado?.zapatas, l.proyecto.obra, { filas: true, ...(idsEnEncepado(armado).length ? { enEncepado: idsEnEncepado(armado) } : {}), ...(ids.length ? { ids } : {}), ...(armado?.vigasCimentacion ? { vigas: armado.vigasCimentacion } : {}), ...(armado?.zapatasCombinadas ? { combinadas: armado.zapatasCombinadas } : {}), ...(armado?.zapatasCorridas ? { corridas: armado.zapatasCorridas } : {}) });
     if (!rf.valido) return { codigo: CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos(rf.diagnosticos) } };
     for (const z of rf.valor.zapatas) {
       const x = zapatas.get(z.pilar) ?? {};

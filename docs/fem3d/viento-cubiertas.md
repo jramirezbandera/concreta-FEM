@@ -1,6 +1,6 @@
 # VC: las cargas de una cubierta de barras, y su viento
 
-> **Fecha:** 2026-12-23. **Estado:** decidido el mismo día (§6); VC1 (§7), VC2 (§8) y VC3 (§9), hechos.
+> **Fecha:** 2026-12-23. **Estado:** decidido el mismo día (§6); VC1 (§7), VC2 (§8), VC3 (§9) y VC4 (§10), hechos.
 >
 > **Origen:** el usuario, el 2026-12-23: el viento de una cubierta sin diafragma no se puede repartir solo; tiene que ser seguro, cierto y cómodo, según la norma, y que se vean y se puedan revisar las cargas.
 
@@ -234,3 +234,20 @@ Por sentido, los de VC2; los mismos con los huecos abiertos; y los descentrados 
 - **VC3-d:** los signos de los porches, con los de la cubierta y sin cruzar.
 
 **No hace:** las cubiertas a tres aguas o con quiebros; las paredes libres; el viento sobre los pilares y vigas de un porche; el rozamiento; lo que la presión de dentro hace sobre el suelo o los forjados; y el viento sobre un muro que cierra la cubierta.
+
+## 10. VC4: qué ha puesto el programa y por qué (2026-12-23)
+
+Pedido por el usuario al ver VC3: que se sepa por qué se ha puesto cada cosa, qué cargas son y qué modelo se ha tomado. El cálculo no cambia ni un bit.
+
+- **Las decisiones** (`src/compilador/motivosViento.ts`): las escribe el propio cálculo donde las toma, con sus datos, así que no pueden decir otra cosa que lo calculado. Cada una lleva lo que ha tomado, el motivo y el artículo: qué cubierta es y con qué tabla, a qué altura, si el edificio va cerrado, el alero, el porche.
+- **«Supuesto»:** marca lo que nadie ha dicho o lo que no sale de la norma española. Son el edificio cerrado, lo que hay debajo de un porche, su resultante, el alero por debajo y el viento que falta en los pilares de un porche. Al escribir el dato, deja de estarlo.
+- **Dónde se ve:**
+  - en la ficha del faldón y de la fachada, bajo sus zonas, una línea por decisión que se abre;
+  - en «Viento», por cubiertas y fachadas, con los supuestos de cada una y por qué hay tantos casos;
+  - en Cargas, con un caso de viento activo: qué lleva, qué tabla y cuántos kN pone en cada cara. Un clic en la cara da sus zonas y su cuenta;
+  - en el informe de `fem revisar`, una tabla con todas.
+- **Lo que recibe cada pieza** (`recibidasPieza`): en Cargas, una viga, un pilar o una barra dice lo que le llega de cada faldón y de cada fachada, tramo a tramo y en kN por metro. Vale para el viento y para las cargas por m² del usuario. Las barras no tenían ficha de cargas y ahora la tienen.
+- **Corregido de paso:** el resumen de un caso decía «sin cargas» si sólo las había en barras.
+- **Validación:** `motivosViento.test.ts`, en nueve cubiertas: la tabla que se nombra es la que se usa, la presión de dentro se explica si y sólo si está, dos casos no dicen lo mismo, y lo que reciben todas las piezas suma lo del cálculo (1e-9).
+
+**No hace:** explicar así el sismo ni la nieve, que siguen con sus resúmenes.

@@ -6,6 +6,8 @@
  * Abrir otro proyecto, o el mismo cambiado, es crear otro worker: así cancelar es `terminate`, una
  * respuesta tardía de la sesión anterior no puede llegar, y la memoria de la anterior se libera.
  */
+import type { MotivosBorrador } from "../planos/estado.ts";
+import type { DatosPlanos, FicheroPlanos, PedidoPlanos } from "./planos.ts";
 import type { DatosProbar, PedidoProbar } from "./probarSeccion.ts";
 import type { EscalaMapa } from "../agente/render/isovalores.ts";
 import type { Campo, Envolvente } from "../agente/render/resultados.ts";
@@ -26,6 +28,7 @@ import type { Cargas3D } from "./cargas3d.ts";
 import type { DatosArmado, DatosFranja } from "./franjas.ts";
 import type { DatosArmado as DatosArmadoObra, VigaCimentacion, Zapata, ZapataCombinada } from "../comprobaciones/armado.ts";
 import type { ZapataCorrida } from "../comprobaciones/armadoCorridas.ts";
+import type { EncepadosDibujo } from "../editor/encepados.ts";
 import type { Armadura, FiltroArmado } from "../agente/render/armado.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { CaraDibujada } from "./armadoPlanta.ts";
@@ -66,7 +69,7 @@ export type Pedido =
   /** El 3D sólido: las secciones extruidas, con sus aristas (I3). */
   /** `casetones: false`: los reticulares, sin sus casetones (como una maciza de su canto). */
   /** CO5: `zapatas`, las del proyecto (`armado.zapatas`, en el pedido como el armado). */
-  | { tipo: "solido"; casetones?: false; zapatas?: Record<string, Zapata>; /** CO5-j: y sus vigas de cimentación. */ vigasCimentacion?: Record<string, VigaCimentacion>; /** ZC: y sus zapatas combinadas. */ zapatasCombinadas?: Record<string, ZapataCombinada>; /** MU5: y las zapatas corridas de los muros. */ zapatasCorridas?: Record<string, ZapataCorrida> }
+  | { tipo: "solido"; casetones?: false; zapatas?: Record<string, Zapata>; /** CO5-j: y sus vigas de cimentación. */ vigasCimentacion?: Record<string, VigaCimentacion>; /** ZC: y sus zapatas combinadas. */ zapatasCombinadas?: Record<string, ZapataCombinada>; /** MU5: y las zapatas corridas de los muros. */ zapatasCorridas?: Record<string, ZapataCorrida>; /** EP3: y los encepados de micropilotes. */ encepados?: EncepadosDibujo }
   | { tipo: "objeto"; id: string }
   | { tipo: "losas"; planta: string; campo: Campo; combinaciones: EleccionCombinaciones; escala?: EscalaMapa; malla?: boolean; envolvente?: Envolvente }
   | { tipo: "valor-punto"; planta: string; campo: Campo; combinaciones: EleccionCombinaciones; x: number; y: number; escala?: EscalaMapa; envolvente?: Envolvente }
@@ -137,7 +140,14 @@ export type Pedido =
   | { tipo: "esfuerzos-pilar"; pilar: string; planta: string }
   /** §8.59: otras secciones en una pieza de acero o de madera, con los esfuerzos del cálculo. */
   | ({ tipo: "probar-secciones"; obraZapatas?: ObraZapatas } & PedidoProbar)
-  | ({ tipo: "armar" } & PedidoArmar);
+  | ({ tipo: "armar" } & PedidoArmar)
+  /**
+   * PL: los planos. `planos`, la lista de láminas y el dibujo de la que se mira (`ver`); `planos-fichero`, el DXF o el
+   * PDF; y `planos-estado` (una tarea), por qué no es definitiva la de cada planta, con lo que se comprueba.
+   */
+  | ({ tipo: "planos"; ver?: string; /** Si hay resultados: al acabar el cálculo es otro pedido. */ calculado?: boolean } & PedidoPlanos)
+  | ({ tipo: "planos-fichero"; formato: "dxf" | "pdf"; ids?: string[] } & PedidoPlanos)
+  | ({ tipo: "planos-estado"; /** Si hay resultados: al acabar el cálculo es otro pedido. */ calculado?: boolean } & ArmadoRevision);
 
 /** Lo que devuelve cada pedido cuando sale bien. */
 export interface Respuestas {
@@ -198,6 +208,9 @@ export interface Respuestas {
   "esfuerzos-portico": DatosEsfuerzosArmado;
   "esfuerzos-pilar": DatosEsfuerzosArmado;
   "probar-secciones": DatosProbar;
+  planos: DatosPlanos;
+  "planos-fichero": FicheroPlanos;
+  "planos-estado": MotivosBorrador;
   armar: DatosArmar;
 }
 

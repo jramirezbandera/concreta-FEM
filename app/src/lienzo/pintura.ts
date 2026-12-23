@@ -16,6 +16,7 @@ const OSCURO: Partial<Record<Estilo, Pintura>> = {
   "abaco-borde": { stroke: "#7da682", sw: 1 },
   zapata: { fill: "#2c2619", stroke: "#b8a37a", sw: 1.2, dash: "6 3" },
   "zapata-provisional": { fill: "#221e16", stroke: "#8a7b5e", sw: 1, dash: "2 3" },
+  micropilote: { fill: "#14110b", stroke: "#d8c295", sw: 1.4 },
   centradora: { stroke: "#b8a37a", sw: 2.4, dash: "10 3 2 3" },
   "viga-cimentacion": { fill: "#352e1e", stroke: "#b8a37a", sw: 1.2, dash: "6 3" },
   "viga-cimentacion-provisional": { fill: "#221e16", stroke: "#8a7b5e", sw: 1, dash: "2 3" },

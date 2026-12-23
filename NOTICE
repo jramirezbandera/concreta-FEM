@@ -232,3 +232,15 @@ texto del anejo.
 El texto del Anejo 1 (la edición de la NCSE-02 del Ministerio de Fomento, que no se versiona) es el
 oráculo: src/normas/__fixtures__/ncse02-anejo1.json es su lista de municipios con su ab y su K, leída
 con validacion/vs4/anejo1.py, y la prueba la compara con los datos, municipio a municipio.
+
+--------------------------------------------------------------------------------
+Planos (fase PL), en src/planos/.
+
+fflate 0.8.2 — https://github.com/101arrowz/fflate
+Licencia MIT. Copyright (c) 2023 Arjun Barrett. Dependencia (package.json, versión exacta), para
+comprimir los PDF.
+
+Arimo (Regular y Bold) — https://github.com/googlefonts/arimo
+SIL Open Font License 1.1 (admitida el 2026-10-11 sólo para fuentes). Copyright 2026 The Arimo
+Project Authors. En src/planos/fuentes/, un subconjunto de sus caracteres hecho con
+scripts/fuente-planos.py, con su licencia en Arimo-OFL.txt; se incrusta en los PDF.

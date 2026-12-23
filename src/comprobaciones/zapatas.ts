@@ -191,6 +191,8 @@ export interface OpcionesZapatas {
   unir?: boolean;
   /** MU4: las zapatas corridas del proyecto (`armado.zapatasCorridas`), por muro. */
   corridas?: Record<string, ZapataCorrida>;
+  /** Fase EP: los pilares y los muros sobre micropilotes (`idsEnEncepado`): no llevan zapata, y sus vigas se comprueban con los encepados. */
+  enEncepado?: readonly string[];
   /** MU4: el armado de los muros (`armado.muros`): el arranque del muro con el par de una corrida excéntrica (MU-j). */
   armadoMuros?: Record<string, ArmadoMuro>;
 }
@@ -302,11 +304,12 @@ export function comprobarZapatas(q: Consultas, zapatas: Record<string, Zapata> |
 export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | undefined, obra: ObraProyecto | undefined, op: OpcionesZapatas = {}): Generator<Paso, Respuesta<ComprobacionZapatas>> {
   // MU4: las zapatas corridas de los muros, antes: los pilares que arrancan en un muro van en la suya, y sus
   // centradoras descargan en los pilares interiores
-  const rc = yield* pasosCorridas(q, op.corridas, obra, { ...(op.ids ? { ids: op.ids } : {}), proponer: !!op.proponer && !op.soloViga, ...(op.filas ? { filas: true } : {}), ...(op.conservar ? { conservar: true } : {}), ...(op.armadoMuros ? { armadoMuros: op.armadoMuros } : {}) });
+  const rc = yield* pasosCorridas(q, op.corridas, obra, { ...(op.ids ? { ids: op.ids } : {}), ...(op.enEncepado ? { enEncepado: op.enEncepado } : {}), proponer: !!op.proponer && !op.soloViga, ...(op.filas ? { filas: true } : {}), ...(op.conservar ? { conservar: true } : {}), ...(op.armadoMuros ? { armadoMuros: op.armadoMuros } : {}) });
   if (!rc.valido) return rc;
   const enMuro = rc.valor.pilaresEnMuros;
   const deCorridas = rc.valor.corridas.length ? { corridas: rc.valor.corridas, resumenCorridas: rc.valor.resumen } : {};
-  const todos = pilaresConZapata(q).filter((id) => !enMuro.has(id));
+  const enEncepado = new Set(op.enEncepado ?? []);
+  const todos = pilaresConZapata(q).filter((id) => !enMuro.has(id) && !enEncepado.has(id));
   // ZC-e: un pilar con combinada no lleva aislada
   const enCombinada = new Set(Object.values(op.combinadas ?? {}).flatMap((z) => z?.pilares ?? []));
   const ids = (op.ids ? todos.filter((id) => op.ids!.includes(id)) : todos).filter((id) => !enCombinada.has(id));
@@ -613,7 +616,7 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
       if (mutua) mutua.mutua = true;
       else pares.push({ ...(v ? { id: v[0], previa: v[1] } : {}), de: e, a: i, tipo: "centradora" });
     }
-  for (const id of Object.keys(op.vigas ?? {}).sort()) if (!centradoras.has(id)) pares.push({ id, de: op.vigas![id]!.de, a: op.vigas![id]!.a, tipo: "atado", previa: op.vigas![id]! });
+  for (const id of Object.keys(op.vigas ?? {}).sort()) if (!centradoras.has(id) && !enEncepado.has(op.vigas![id]!.de) && !enEncepado.has(op.vigas![id]!.a)) pares.push({ id, de: op.vigas![id]!.de, a: op.vigas![id]!.a, tipo: "atado", previa: op.vigas![id]! });
   for (const par of pares) {
     if (op.ids && !pedidos.has(par.de) && !pedidos.has(par.a)) continue;
     // Fase ZT: la viga del modelo, si va en el cálculo
@@ -754,7 +757,7 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
     diagnosticos.push({ codigo: "comprobacion/vigas-cimentacion-hipotesis", severidad: "info", mensaje: "Las vigas de cimentación no están en el modelo de cálculo: las centradoras llevan el cortante y el momento con los que el módulo de zapatas equilibra la zapata excéntrica, y todas, el axil de atado de la NCSE-02 §4.3.2 (la mayor fuerza horizontal de la base de sus pilares en las combinaciones sísmicas). La zapata del pilar interior se comprueba con su carga entera y, además, con lo que la centradora le descarga. No se comprueban su peso, las cargas sobre ellas ni el pandeo (van contra el terreno)." });
   // NCSE-02 §4.3.2: con sismo, cada zapata, atada en dos direcciones
   if (!op.ids) {
-    const d = diagnosticoAtado(q, zapatas, op.vigas);
+    const d = diagnosticoAtado(q, zapatas, op.vigas, enEncepado);
     if (d) diagnosticos.push(d);
   }
   // Dos zapatas que se pisan: no son aisladas
@@ -784,8 +787,8 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
  * sísmicas), cada zapata se ata a las contiguas en dos direcciones. El aviso con las que no lo están
  * (por las vigas del proyecto y las centradoras de las zapatas), o null.
  */
-export function diagnosticoAtado(q: Consultas, zapatas: Record<string, Zapata> | undefined, vigas: Record<string, VigaCimentacion> | undefined): Diagnostico | null {
-  const todos = pilaresConZapata(q);
+export function diagnosticoAtado(q: Consultas, zapatas: Record<string, Zapata> | undefined, vigas: Record<string, VigaCimentacion> | undefined, sin: ReadonlySet<string> = new Set()): Diagnostico | null {
+  const todos = pilaresConZapata(q).filter((id) => !sin.has(id));
   const puntos = new Map<string, readonly number[]>();
   let conSismo = false;
   for (const id of todos) {

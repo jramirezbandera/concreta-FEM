@@ -61,6 +61,9 @@ export const soloCodigos = (dentro: string): boolean => {
 /** Las órdenes de la CLI que tienen su sitio en la app. */
 const ORDENES: [RegExp, string][] = [
   [/,? con «fem consultar pieza»/g, ", en Resultados · Diagramas"],
+  [/«fem armar» (l[oae]s?) propone/g, "«Proponer» $1 pone"],
+  [/propóngalo con «?fem armar»?/g, "pulse «Proponer»"],
+  [/«fem armar»/g, "«Proponer»"],
   [/«fem validar» los da todos/g, "Diagnósticos los da todos"],
   [/\s*\((?:de |con |en )?«fem [^»]*»\)/g, ""],
   [/,? (?:de|con|en) «fem [^»]*»/g, ""],
@@ -96,7 +99,7 @@ export function textoApp(t: string): string {
   let r = conTildes(t);
   for (const [a, b] of ORDENES) r = r.replace(a, b);
   // Dónde va en el fichero: «(armado.zapatas)»
-  r = r.replace(/\s*\(`?armado(\.[\w<>-]+)+`?\)/g, "");
+  r = r.replace(/\s*\(`?(armado|obra)(\.[\w<>-]+)+`?\)/g, "");
   r = r.replace(/\s*\(([^()]*)\)/g, (todo, dentro: string) => {
     if (soloCodigos(dentro)) return "";
     // «(D2; P1, P2)»: sólo el código del principio

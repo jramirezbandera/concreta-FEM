@@ -9,6 +9,8 @@
  * Puro: sin IO.
  */
 import { erroresArmado, erroresArmadoForjado, erroresArmadoViga, erroresPlaca, erroresPunzonamiento, erroresVigaCimentacion, erroresZapata, erroresZapataCombinada, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraPunzonamiento, type PlacaPunzonamiento, type VigaCimentacion, type Zapata, type ZapataCombinada } from "../comprobaciones/armado.ts";
+import { erroresEncepado, erroresMicropilote, type Encepado, type MicropiloteProyecto } from "../comprobaciones/armadoEncepados.ts";
+import { erroresEncepadoCorrido, type EncepadoCorrido } from "../comprobaciones/armadoEncepadoCorrido.ts";
 import { erroresDatosAcero, type DatosAcero } from "../comprobaciones/acero/datos.ts";
 import { erroresDatosIncendio, type DatosIncendio } from "../comprobaciones/incendio/datos.ts";
 import { erroresDatosMadera, type DatosMadera } from "../comprobaciones/madera/datos.ts";
@@ -73,6 +75,21 @@ export interface ArmadoProyecto {
    * y sus parrillas. Un pilar con combinada no lleva aislada.
    */
   zapatasCombinadas?: Record<string, ZapataCombinada>;
+  /**
+   * Fase EP: el micropilote de toda la obra: su tubo, su longitud y la placa de su cabeza. El terreno, en
+   * `obra.terreno.capas` (o su tope, en `obra.micropilotes`).
+   */
+  micropilote?: MicropiloteProyecto;
+  /**
+   * Fase EP: el encepado de micropilotes de cada pilar (su id) que lo lleva: cuántos, a qué separación,
+   * su canto y su armado. Un pilar con encepado no lleva zapata.
+   */
+  encepados?: Record<string, Encepado>;
+  /**
+   * Fase EP4: el encepado corrido de cada muro (su id) que va sobre micropilotes: en cuántas filas, a qué
+   * separación, su canto y su armado. Un muro con encepado corrido no lleva zapata corrida.
+   */
+  encepadosCorridos?: Record<string, EncepadoCorrido>;
   /**
    * CO5-j: las vigas de cimentación (su id, «VC1»…): las centradoras (las que alguna zapata tiene en
    * sus `centradoras`) y las de atado entre zapatas, con su sección y su armado.
@@ -250,6 +267,21 @@ export function comprobarArmado(a: ArmadoProyecto | undefined, m: ModeloFisico):
       if (!mat || mat.tipo !== "hormigon") r.push({ codigo: "armado/zapata-combinada", severidad: "error", mensaje: `La zapata combinada ${id} es de «${z.material}», que no es un hormigón del modelo.`, ids: [id, z.material] });
     }
   }
+  // EP: el micropilote de la obra y los encepados, de pilares que llegan a la cimentación y sin zapata
+  if (a.micropilote !== undefined) for (const e of erroresMicropilote(a.micropilote)) r.push({ codigo: "armado/micropilote", severidad: "error", mensaje: `El micropilote de la obra no vale: ${e}.` });
+  for (const [id, e] of Object.entries(a.encepados ?? {})) {
+    const p = pilarDe.get(id);
+    if (!p) {
+      r.push({ codigo: "armado/pilar", severidad: "error", mensaje: `Hay un encepado de «${id}», que no es un pilar del modelo.`, ids: [id] });
+      continue;
+    }
+    if (p.base === "ninguno") r.push({ codigo: "armado/encepado", severidad: "error", mensaje: `El pilar ${id} lleva encepado, pero nace sobre otra pieza (base «ninguno»): no llega a la cimentación.`, ids: [id] });
+    for (const x of erroresEncepado(e)) r.push({ codigo: "armado/encepado", severidad: "error", mensaje: `El encepado del pilar ${id} no vale: ${x}.`, ids: [id] });
+    if (a.zapatas?.[id]) r.push({ codigo: "armado/encepado", severidad: "error", mensaje: `El pilar ${id} tiene zapata y encepado: uno de los dos sobra.`, ids: [id] });
+    const zc = enCombinada.get(id);
+    if (zc) r.push({ codigo: "armado/encepado", severidad: "error", mensaje: `El pilar ${id} tiene encepado y va también en la zapata combinada ${zc}: uno de los dos sobra.`, ids: [id, zc] });
+    if (e && typeof e === "object" && e.material !== undefined && materiales.get(e.material)?.tipo !== "hormigon") r.push({ codigo: "armado/encepado", severidad: "error", mensaje: `El encepado del pilar ${id} es de «${e.material}», que no es un hormigón del modelo.`, ids: [id, e.material] });
+  }
   // Fase ZT: el balasto de la cimentación en el cálculo (sin él, se avisa al aplicarla: no es un error)
   const ce = a.cimentacionEnCalculo as unknown;
   if (ce !== undefined) {
@@ -304,6 +336,18 @@ export function comprobarArmado(a: ArmadoProyecto | undefined, m: ModeloFisico):
     }
     if (materiales.get(muro.material)?.tipo !== "hormigon") r.push({ codigo: "armado/muro", severidad: "error", mensaje: `El muro ${id} lleva armado y no es de hormigón (${muro.material}).`, ids: [id] });
     for (const e of erroresArmadoMuro(w)) r.push({ codigo: "armado/barras", severidad: "error", mensaje: `El armado del muro ${id} no vale: ${e}.`, ids: [id] });
+  }
+  // EP4: los encepados corridos, de muros con base y sin zapata corrida
+  for (const [id, e] of Object.entries(a.encepadosCorridos ?? {})) {
+    const muro = deMuro.get(id);
+    if (!muro) {
+      r.push({ codigo: "armado/encepado-corrido", severidad: "error", mensaje: `Hay un encepado corrido de «${id}», que no es un muro del modelo.`, ids: [id] });
+      continue;
+    }
+    if (muro.base === "ninguno") r.push({ codigo: "armado/encepado-corrido", severidad: "error", mensaje: `El muro ${id} lleva encepado corrido, pero nace sobre otra pieza (base «ninguno»): no llega a la cimentación.`, ids: [id] });
+    for (const x of erroresEncepadoCorrido(e)) r.push({ codigo: "armado/encepado-corrido", severidad: "error", mensaje: `El encepado corrido del muro ${id} no vale: ${x}.`, ids: [id] });
+    if (a.zapatasCorridas?.[id]) r.push({ codigo: "armado/encepado-corrido", severidad: "error", mensaje: `El muro ${id} tiene zapata corrida y encepado corrido: uno de los dos sobra.`, ids: [id] });
+    if (e && typeof e === "object" && e.material !== undefined && materiales.get(e.material)?.tipo !== "hormigon") r.push({ codigo: "armado/encepado-corrido", severidad: "error", mensaje: `El encepado corrido del muro ${id} es de «${e.material}», que no es un hormigón del modelo.`, ids: [id] });
   }
   // MU4: las zapatas corridas, de muros con base; sus centradoras, a pilares del modelo que llegan a la cimentación
   for (const [id, z] of Object.entries(a.zapatasCorridas ?? {})) {
@@ -370,6 +414,11 @@ export function limpiarArmado(a: ArmadoProyecto | undefined): ArmadoProyecto | u
   for (const id of Object.keys(a.punzonamiento ?? {}).sort()) if (Object.keys(a.punzonamiento![id] ?? {}).length) punzonamiento[id] = a.punzonamiento![id]!;
   const zapatas: Record<string, Zapata> = {};
   for (const id of Object.keys(a.zapatas ?? {}).sort()) zapatas[id] = a.zapatas![id]!;
+  // EP: un encepado sin nada escrito vale (el pilar va sobre micropilotes: lo demás lo propone el programa)
+  const encepados: Record<string, Encepado> = {};
+  for (const id of Object.keys(a.encepados ?? {}).sort()) encepados[id] = a.encepados![id]!;
+  const encepadosCorridos: Record<string, EncepadoCorrido> = {};
+  for (const id of Object.keys(a.encepadosCorridos ?? {}).sort()) encepadosCorridos[id] = a.encepadosCorridos![id]!;
   const vigasCimentacion: Record<string, VigaCimentacion> = {};
   for (const id of Object.keys(a.vigasCimentacion ?? {}).sort()) vigasCimentacion[id] = a.vigasCimentacion![id]!;
   const zapatasCombinadas: Record<string, ZapataCombinada> = {};
@@ -392,6 +441,9 @@ export function limpiarArmado(a: ArmadoProyecto | undefined): ArmadoProyecto | u
     ...(Object.keys(punzonamiento).length ? { punzonamiento } : {}),
     ...(Object.keys(placas).length ? { placas } : {}),
     ...(Object.keys(zapatas).length ? { zapatas } : {}),
+    ...(a.micropilote && Object.keys(a.micropilote).length ? { micropilote: a.micropilote } : {}),
+    ...(Object.keys(encepados).length ? { encepados } : {}),
+    ...(Object.keys(encepadosCorridos).length ? { encepadosCorridos } : {}),
     ...(Object.keys(vigasCimentacion).length ? { vigasCimentacion } : {}),
     ...(Object.keys(zapatasCombinadas).length ? { zapatasCombinadas } : {}),
     ...(Object.keys(acero).length ? { acero } : {}),
@@ -491,7 +543,7 @@ export function seguirAcero(a: ArmadoProyecto | undefined, renombres: ReadonlyMa
 
 /** MU3: lo mismo con el armado de los muros: el renombrado, con su nuevo id; el borrado, fuera. */
 export function seguirMuros(a: ArmadoProyecto | undefined, renombres: ReadonlyMap<string, string>, antes: ModeloFisico, despues: ModeloFisico): ArmadoProyecto | undefined {
-  if (!a?.muros && !a?.zapatasCorridas) return a;
+  if (!a?.muros && !a?.zapatasCorridas && !a?.encepadosCorridos) return a;
   const eran = new Set((antes.muros ?? []).map((w) => w.id));
   const son = new Set((despues.muros ?? []).map((w) => w.id));
   let cambia = false;
@@ -511,7 +563,9 @@ export function seguirMuros(a: ArmadoProyecto | undefined, renombres: ReadonlyMa
   const muros = seguir(a.muros);
   // MU4: su zapata corrida, con él
   const zapatasCorridas = seguir(a.zapatasCorridas);
-  return cambia ? limpiarArmado({ ...a, muros, zapatasCorridas }) : a;
+  // EP4: y su encepado corrido
+  const encepadosCorridos = seguir(a.encepadosCorridos);
+  return cambia ? limpiarArmado({ ...a, muros, zapatasCorridas, encepadosCorridos }) : a;
 }
 
 /** Lo mismo con el armado de las vigas: la renombrada, con su nuevo id; la borrada, fuera. */
@@ -539,7 +593,7 @@ export function seguirVigas(a: ArmadoProyecto | undefined, renombres: ReadonlyMa
  * y el hormigón, al nuevo id de su material (sin él, si se borró: va el de la obra).
  */
 export function seguirZapatas(a: ArmadoProyecto | undefined, renombres: ReadonlyMap<string, string>, antes: ModeloFisico, despues: ModeloFisico): ArmadoProyecto | undefined {
-  if (!a?.zapatas && !a?.vigasCimentacion && !a?.zapatasCombinadas && !a?.zapatasCorridas) return a;
+  if (!a?.zapatas && !a?.encepados && !a?.encepadosCorridos && !a?.vigasCimentacion && !a?.zapatasCombinadas && !a?.zapatasCorridas) return a;
   const eran = new Set((antes.pilares ?? []).map((p) => p.id));
   const son = new Set((despues.pilares ?? []).map((p) => p.id));
   const eranMat = new Set(antes.materiales.map((x) => x.id));
@@ -606,6 +660,21 @@ export function seguirZapatas(a: ArmadoProyecto | undefined, renombres: Readonly
     }
     zapatas[n] = w;
   }
+  // EP: los encepados, con el nuevo id de su pilar (sin los de uno borrado) y de su hormigón
+  const encepados: Record<string, Encepado> = {};
+  for (const [id, e] of Object.entries(a.encepados ?? {})) {
+    const n = pilar(id);
+    if (n !== id) cambia = true;
+    if (n === null) continue;
+    let w = e;
+    if (e && typeof e === "object" && e.material !== undefined && eranMat.has(e.material)) {
+      const nm = renombres.get(e.material) ?? e.material;
+      const { material: _m, ...resto } = e;
+      if (nm !== e.material || !sonMat.has(nm)) cambia = true;
+      w = sonMat.has(nm) ? { ...e, material: nm } : resto;
+    }
+    encepados[n] = w;
+  }
   // ZC: las combinadas, con sus pilares renombrados; sin los borrados (con menos de dos, fuera) y con su material
   const zapatasCombinadas: Record<string, ZapataCombinada> = {};
   for (const [id, z] of Object.entries(a.zapatasCombinadas ?? {})) {
@@ -646,5 +715,5 @@ export function seguirZapatas(a: ArmadoProyecto | undefined, renombres: Readonly
     const { centradoras: _c, ...resto } = z;
     zapatasCorridas[id] = Object.keys(centradoras).length ? { ...resto, centradoras } : resto;
   }
-  return cambia ? limpiarArmado({ ...a, zapatas, vigasCimentacion, zapatasCombinadas, ...(a.zapatasCorridas ? { zapatasCorridas } : {}) }) : a;
+  return cambia ? limpiarArmado({ ...a, zapatas, ...(a.encepados ? { encepados } : {}), vigasCimentacion, zapatasCombinadas, ...(a.zapatasCorridas ? { zapatasCorridas } : {}) }) : a;
 }

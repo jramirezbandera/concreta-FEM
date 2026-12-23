@@ -1617,6 +1617,41 @@
   - **Probar otra sección** en acero y madera, en el banco de Comprobación: cada candidata con los esfuerzos del último cálculo, en una pieza o en todas las iguales, y «Usar y recalcular». `src/visor/probarSeccion.ts` y `src/comprobaciones/otraSeccion.ts`: **las demandas de acero y madera no pueden depender de la sección.**
   - **Sin textos de armado** en acero y madera; el pórtico, también en Resultados · Vigas; las zapatas se eligen en el 3D.
   - **Confirmada por el usuario:** MD4-b, una viga bajo viguetas arde por las cuatro caras. **Por confirmar:** MD4-a y MD4-c. Los bancos de Chrome no se han pasado.
+- **2026-12-23: EP1 hecho, el encepado de micropilotes de un pilar, por `fem`** (`docs/fem3d/encepados.md` §7; plan y decisiones EP-a…EP-i, tomadas por el usuario). Los pilotes, fuera. El cálculo no cambia: la base sigue empotrada.
+  - **Los datos:** el terreno por capas con la resistencia límite por fuste (`obra.terreno.capas`) o el tope de un micropilote (`obra.micropilotes.tope`), sin valores por defecto; `armado.micropilote`, uno para toda la obra, y `armado.encepados.<pilar>`.
+  - **`fem armar --tipo encepados`** propone el tubo, la longitud y cada encepado de 3, 4 o 6; de dos, sólo con una viga de cimentación de lado que se lleve su momento.
+  - **La norma:** el DB SE-C deja fuera los micropilotes (5.1.1(3)d); van con la Guía de Fomento, que no se ha podido leer en su texto. Todo, con cargas mayoradas.
+  - **EP1-1, sin corregir en Concreta:** `micropiles.ts` cuenta hasta un 1,6 % de hundimiento de más en los cambios de capa. Aquí se hace exacto.
+  - **Por confirmar por el usuario:** EP1-a…EP1-e. **Quedan:** EP2 (los tipos) y EP5 (en el cálculo).
+- **2026-12-23: EP3 hecho, los encepados de micropilotes en la app** (`docs/fem3d/encepados.md` §8). El cálculo y lo que propone `fem armar` no cambian.
+  - **Modelo:** la herramienta «Encepado» y su ficha (`<pilar>/E`), con el dibujo en planta, alzado y 3D. El terreno por capas y los micropilotes, en Datos de la obra, parte «Micropilotes».
+  - **Comprobación · Encepados,** sólo si la obra los lleva: el micropilote de toda la obra delante, los encepados y sus vigas, el banco con su dibujo y la propuesta. Sin el terreno no propone nada y lleva a Datos de la obra.
+  - **Validación:** el worker frente a `fem`, pruebas de DOM, y a mano el pórtico y el edificio de 80 pilares (unos 30 s). Los bancos de Chrome no se han pasado.
+  - **Por confirmar por el usuario:** EP3-a…EP3-c.
+- **2026-12-23: EP4 hecho, el encepado corrido de los muros,** en `fem` y en la app (`docs/fem3d/encepados.md` §9). El cálculo no cambia: el muro sigue con su base continua.
+  - **El dato:** `armado.encepadosCorridos.<muro>` (`{}` basta). En una fila si la base del muro va articulada y al tresbolillo si va empotrada; uno en cada esquina, extremo y jamba, y bajo cada pilar. `solera: true` quita el empuje a los micropilotes, sólo si lo dice el usuario.
+  - **Una fila necesita el armado del muro:** el par vuelve a su arranque. En los muros con sótano o sismo suele mandar la fuerza horizontal.
+  - **La app:** la herramienta «Encepado» vale en pilares y muros; ficha `<muro>/EC` y fila `EC:<muro>` en Comprobación.
+  - **Validación:** oráculo en Python, referencia congelada (`congelado-ep4.test.ts`) y tres ejemplos a mano. De los bancos de Chrome, sólo se ha pasado co6.
+  - **Por confirmar por el usuario:** EP4-a…EP4-f. **No hace:** los encepados sueltos bajo un muro, dos muros que se cruzan, ni su dibujo en los planos.
+- **2026-12-23: PL1 hecho, la pestaña «Documentos» con los planos de replanteo** (`docs/fem3d/planos.md` §8; el plan entero, PL1…PL8, en §4). El cálculo y las comprobaciones no cambian.
+  - **Un solo dibujo para todo** (`src/planos/`, puro): modelo y armado → dibujo en metros → lámina en mm → DXF, PDF y pantalla. **Los planos no calculan nada;** si falta un dato, se añade en su despiece, no en el plano.
+  - **DXF 2018** a tamaño real, con una presentación a escala por lámina, cotas de verdad y capas `EST-…`; **PDF** con escritor propio (fflate) y la letra Arimo incrustada, que mide lo que Arial.
+  - **«BORRADOR»** cruzado si algo de la planta está sin calcular, sin armar, sin comprobar o no cumple. Lo que no cabe o no se dibuja se avisa.
+  - **`planos` en el proyecto** (cajetín, formato, escala, tabla de plumas), fuera de la huella. `fem planos`, también en el MCP y en la skill.
+  - **Validación:** los pilares a 1e-6 m en los ocho ejemplos, ningún rótulo pisado, ezdxf sin errores y trazado en ZWCAD. De los bancos de Chrome, sólo se ha pasado i1 (bien).
+  - **Decididas por el usuario PL-a…PL-d** (A2 a 1:50, cuatro láminas de refuerzos por planta, los cuadros generales en la suya, la nota del periodo de validación al pie). **Falta** su puerta de uso.
+- **2026-12-23: PL2 hecho, los planos de los pórticos** (`docs/fem3d/planos.md` §9). El cálculo, las comprobaciones y el despiece no cambian.
+  - **`src/planos/porticos.ts` y `laminasPorticos.ts`:** numerados por planta, los iguales una vez, partidos por un apoyo si no caben y repartidos en láminas a 1:50, con las secciones a 1:20. El número va en el replanteo, delante del nombre de cada viga.
+  - **En los reticulares** (del usuario), las bovedillas sueltas donde no cabe el casetón entero (`casetonesLosa`, también en Comprobación; sólo dibujo) y el ábaco sin contorno: es donde faltan casetones.
+  - **Sólo con el modelo calculado** (`juegoPlanos` recibe las `Consultas`); lo que no se dibuja se avisa.
+  - **Validación:** el acero de los rótulos es el del despiece, barra a barra; ezdxf, ZWCAD y obras grandes. Los bancos de Chrome no se han pasado.
+  - **PL2-1, para el usuario:** una viga que va por dentro de un muro no lo tiene por apoyo (cuatro del núcleo de los ejemplos, con vanos de 12 y 18 m). Es de antes; el plano lo avisa.
+- **2026-12-23: PL3 hecho, los planos del armado de los forjados** (`docs/fem3d/planos.md` §10). El cálculo, las comprobaciones y lo propuesto no cambian.
+  - **`src/comprobaciones/despieceLosas.ts`:** las barras de cada refuerzo con su largo, sus patillas y sus solapes. `src/planos/forjados.ts` las dibuja sobre el replanteo, y `laminasForjados.ts` las reparte: inferiores, superiores (por direcciones, si son muchos) y cercos con punzonamiento.
+  - **La armadura base no se dibuja:** va en su cuadro. Los forjados de viguetas no llevan plano.
+  - **PL3-1, para el usuario:** las Ø20 y Ø25 superiores que acaban en un borde no caben ancladas en el canto. El plano lo avisa; la comprobación no lo mira.
+  - **Por confirmar por el usuario:** PL3-a…PL3-f (cómo acaban las barras). Los bancos de Chrome no se han pasado.
 - **2026-12-23: el cuadro de pilares, y editar desde él** (a petición del usuario; `comprobaciones.md` §8.60). En Comprobación · Pilares, «Ver: Vistas | Cuadro»: los pilares en columnas y las plantas en filas, cada tramo con su sección armada a la misma escala y su aprovechamiento. El cálculo y lo propuesto no cambian.
   - **Se eligen varios** (arrastrando, Mayús, Ctrl o la cabecera) y la tira de arriba escribe en todos, en un paso de deshacer; también Igualar, Copiar, Pegar, Proponer, Soltar y Quitar. Los pilares iguales van juntos por defecto.
   - **Al cambiar una sección el cuadro sigue a la vista:** `ModoComprobacion` ya no se desmonta sin cálculo (`espera`).
@@ -1640,7 +1675,12 @@
   - **Corregido, de VC1:** las limatesas torcían la dirección del tablero.
   - **Validación:** 796 casillas contra el texto oficial y el reparto por fuerza bruta (`vientoVC3.test.ts`).
   - **Por confirmar por el usuario:** VC3-a…VC3-d. Los bancos de Chrome no se han pasado.
+- **2026-12-23: VC4 hecho, el viento dice qué ha puesto y por qué** (a petición del usuario; `docs/fem3d/viento-cubiertas.md` §10). El cálculo no cambia.
+  - **`src/compilador/motivosViento.ts`:** cada decisión con su motivo y su artículo, escrita donde se toma. Lo que el programa supone sin que nadie se lo diga va marcado como «supuesto».
+  - **Se ve** en las fichas del faldón y la fachada, en «Viento», en el caso activo de Cargas y en el informe. Las barras, las vigas y los pilares dicen lo que reciben de cada faldón y fachada (`recibidasPieza`).
+  - **Una decisión nueva del viento se explica ahí,** o el usuario no la ve. Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
+  - **lo siguiente de los planos:** PL4, el cuadro de pilares y la cimentación (`planos.md` §4), y la puerta de uso de PL1 a PL3;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);
   - **pendiente (el usuario, 2026-12-23): repartir la propuesta de armado entre varios workers,** sólo en sobremesa (`optimizacion.md` §4). Antes de hacerlo, medir lo que gana y la memoria en el edificio de 7 plantas;
   - **decidido el 2026-10-14:** se acepta el coste de F3 (la esquina fina se queda) y se aparca la rigidez de F2-9 hasta volver a tocar el mallador (`fase-f2.md` §4);

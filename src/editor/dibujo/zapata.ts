@@ -21,12 +21,12 @@ import { ESTADO_INICIAL, type Borrador, type ContextoHerramienta, type EstadoHer
 export type { PlantillaZapata };
 
 /** Los pilares que arrancan en la planta de la vista (los que pueden llevar aquí su zapata). */
-function arrancan(ctx: ContextoHerramienta) {
+export function arrancan(ctx: ContextoHerramienta) {
   return new PlantaFisica(ctx.modelo, ctx.planta).pilares().filter((x) => !x.llega && x.p.desde === ctx.planta);
 }
 
 /** El pilar que arranca en la planta bajo q (en su huella, o con su eje a menos de `radio`). */
-function pilarEn(ctx: ContextoHerramienta, q: Vec2, radio: number): { id: string; g: GeometriaZapata | null } | null {
+export function pilarEn(ctx: ContextoHerramienta, q: Vec2, radio: number): { id: string; g: GeometriaZapata | null } | null {
   let mejor: { id: string; g: GeometriaZapata | null; d: number } | null = null;
   for (const { p, seccion } of arrancan(ctx)) {
     const h = huellaSeccion(p, seccion);
@@ -42,11 +42,11 @@ function pilarEn(ctx: ContextoHerramienta, q: Vec2, radio: number): { id: string
 
 const plantilla = (ctx: ContextoHerramienta): PlantillaZapata => ctx.plantillas.zapata ?? {};
 
-/** Por qué en esta planta no se ponen zapatas (null si arranca algún pilar). */
-function sinPilares(ctx: ContextoHerramienta): string | null {
+/** Por qué en esta planta no se ponen zapatas ni encepados (null si arranca algún pilar). */
+export function sinPilares(ctx: ContextoHerramienta, que = "las zapatas"): string | null {
   if (arrancan(ctx).length) return null;
   const bases = [...new Set((ctx.modelo.pilares ?? []).filter((p) => pilarCimentado(ctx.modelo, p)).map((p) => p.desde))];
-  return `En ${ctx.planta} no arranca ningún pilar: las zapatas van en la planta donde arrancan${bases.length ? ` (${bases.join(", ")})` : ""}.`;
+  return `En ${ctx.planta} no arranca ningún pilar: ${que} van en la planta donde arrancan${bases.length ? ` (${bases.join(", ")})` : ""}.`;
 }
 
 export function pasoZapata(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta): Paso {
@@ -59,7 +59,7 @@ export function pasoZapata(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerram
     const nuevas: Record<string, ReturnType<typeof zapataNueva>> = {};
     for (const { p } of arrancan(ctx)) {
       const g = geometriaZapata(m, p.id);
-      if (!g || !pilarCimentado(m, p) || armado?.zapatas?.[p.id] || enCombinada(armado, p.id)) continue;
+      if (!g || !pilarCimentado(m, p) || armado?.zapatas?.[p.id] || armado?.encepados?.[p.id] || enCombinada(armado, p.id)) continue;
       if (g.punto[0] < Math.min(x0, x1) || g.punto[0] > Math.max(x0, x1) || g.punto[1] < Math.min(y0, y1) || g.punto[1] > Math.max(y0, y1)) continue;
       nuevas[p.id] = zapataNueva(g, t, null);
     }
@@ -77,6 +77,7 @@ export function pasoZapata(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerram
   if (motivo) return { estado: e, error: motivo };
   if (!x.g) return { estado: e, error: `La sección de la base de ${x.id} no es rectangular, circular ni un perfil de acero: su zapata no se comprueba.` };
   if (armado?.zapatas?.[x.id]) return { estado: e, error: `${x.id} ya tiene zapata: elíjala (con Elegir) para cambiarla.` };
+  if (armado?.encepados?.[x.id]) return { estado: e, error: `${x.id} va sobre un encepado de micropilotes: elíjalo (con Elegir) y quítelo para darle zapata.` };
   const zc = enCombinada(armado, x.id);
   if (zc) return { estado: e, error: `${x.id} está en la zapata combinada ${zc}: sepárela (con Elegir) para darle una aislada.` };
   const z = zapataNueva(x.g, t, q);
@@ -87,7 +88,7 @@ export function borradorZapata(_e: EstadoHerramienta, cursor: Vec2 | null, ctx: 
   const q = crudo ?? cursor;
   if (!q) return;
   const x = pilarEn(ctx, q, radio);
-  if (!x?.g || ctx.armado?.zapatas?.[x.id] || enCombinada(ctx.armado, x.id)) return;
+  if (!x?.g || ctx.armado?.zapatas?.[x.id] || ctx.armado?.encepados?.[x.id] || enCombinada(ctx.armado, x.id)) return;
   const p = (ctx.modelo.pilares ?? []).find((y) => y.id === x.id);
   if (!p || !pilarCimentado(ctx.modelo, p)) return;
   r.anillos.push(contornoDibujo(x.g, zapataNueva(x.g, plantilla(ctx), q)).contorno);

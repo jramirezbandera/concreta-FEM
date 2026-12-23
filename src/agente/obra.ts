@@ -11,6 +11,7 @@
  * Puro: sin IO.
  */
 import type { CategoriaUso } from "../combinaciones/psi.ts";
+import { erroresCapas, erroresMicropilotesObra, type CapaTerreno, type MicropilotesObra } from "../comprobaciones/armadoEncepados.ts";
 import { EXPOSICIONES, FLECHAS_ACTIVAS, type DatosArmado } from "../comprobaciones/armado.ts";
 import { erroresIncendioObra, type IncendioObra } from "../comprobaciones/incendio/datos.ts";
 import { erroresMaderaObra, type MaderaObra } from "../comprobaciones/madera/datos.ts";
@@ -51,6 +52,15 @@ export interface DatosTerreno {
   tierras?: number;
   /** Fase ZC: módulo de balasto, kN/m³ (si una zapata combinada es rígida frente al terreno); sin él, 120·tensionAdmisible. */
   balasto?: number;
+  /**
+   * Fase EP: las capas del terreno, de arriba abajo desde `cota`, con la resistencia límite por fuste
+   * del estudio geotécnico: con ellas se sabe lo que resiste un micropilote. No tienen valor por defecto.
+   */
+  capas?: CapaTerreno[];
+  /** Fase EP: la cota de la cara de arriba de la primera capa, m; sin ella, 0. */
+  cota?: number;
+  /** Fase EP: la profundidad del nivel freático desde `cota`, m. */
+  nivelFreatico?: number;
 }
 
 /** Lo del terreno que tiene valor por defecto. */
@@ -66,6 +76,11 @@ export interface ObraProyecto {
   armado?: DatosArmado;
   /** CO5: el terreno bajo las zapatas. */
   terreno?: DatosTerreno;
+  /**
+   * Fase EP: los micropilotes de la obra: su perforación, su acero, su lechada y su inyección; o, en
+   * lugar del terreno por capas, lo que resiste cada uno (`tope`).
+   */
+  micropilotes?: MicropilotesObra;
   /** MD: lo común a las piezas de madera (la clase de servicio). */
   madera?: MaderaObra;
   /**
@@ -122,6 +137,11 @@ export function comprobarObra(o: ObraProyecto | undefined, m: ModeloFisico): Dia
   terreno(t?.rozamiento, "El coeficiente de rozamiento (rozamiento)", 0.1, 1.5, "");
   terreno(t?.tierras, "El espesor de las tierras sobre las zapatas (tierras)", 0, 10, " m");
   terreno(t?.balasto, "El módulo de balasto (balasto)", 500, 1000000, " kN/m³");
+  // EP: las capas y los micropilotes
+  terreno(t?.cota, "La cota de la primera capa (cota)", -1000, 1000, " m");
+  terreno(t?.nivelFreatico, "La profundidad del nivel freático (nivelFreatico)", 0, 200, " m");
+  for (const e of erroresCapas(t?.capas)) r.push({ codigo: "obra/terreno", severidad: "error", mensaje: `Del terreno de la obra, ${e}.` });
+  for (const e of erroresMicropilotesObra(o?.micropilotes)) r.push({ codigo: "obra/micropilotes", severidad: "error", mensaje: `De los micropilotes de la obra: ${e}.` });
   return r;
 }
 

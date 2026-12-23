@@ -132,24 +132,33 @@ export const HERRAMIENTAS: Herramienta[] = [
   },
   { name: "revisar", description: "Sensatez e informe de revisión (Markdown y HTML) de esta huella. Ningún resultado se da por bueno sin él.", inputSchema: obj({ proyecto: PROYECTO, recalcular: { type: "boolean" } }, ["proyecto"]) },
   {
+    name: "planos",
+    description:
+      "Los planos del proyecto, ya montados, en un DXF (una presentación por lámina) y un PDF, en la carpeta «planos» junto a él: el replanteo de cada planta, los refuerzos, los cercos y el punzonamiento de los forjados armados y los pórticos de las vigas armadas. Dice cada lámina, por qué sale como borrador (piezas sin armar, sin comprobar o que no cumplen) y sus avisos. Los datos del cajetín van en «planos» del proyecto.",
+    inputSchema: obj(
+      { proyecto: PROYECTO, planta: { type: "array", items: { type: "string" }, description: "Sólo las láminas de esas plantas." }, formato: { type: "string", enum: ["A3", "A2", "A1", "A0"] }, escala: { type: "integer", enum: [50, 100, 200] }, salida: ruta("Carpeta de los ficheros, absoluta."), recalcular: { type: "boolean" } },
+      ["proyecto"],
+    ),
+  },
+  {
     name: "comprobar",
     description:
-      "Comprueba los pilares, las vigas y las losas (macizas y reticulares) de hormigón con el armado del proyecto (armado.pilares, armado.vigas, armado.forjados): por tramo de pilar, por vano de viga y por losa, si cumple, su aprovechamiento y la fila y la combinación que mandan. Con «piezas» (ids de pilares, de vigas o de losas), todas las filas de ésas; «tipo», sólo pilares, vigas, losas, muros, punzonamiento o zapatas. Una pieza sin armado no cumple. Los muros de hormigón (armado.muros), por sus franjas de 1 m: flexocompresión, pandeo entre forjados, cortante fuera del plano, fisuración, mínimos y el cortante en el plano de cada machón. El punzonamiento de cada losa junto a cada pilar (lo que la losa le pasa por su huella, con β de la fórmula general) sale en «punzonamiento», con la armadura de armado.punzonamiento si la lleva; con un pilar en «piezas», también el suyo. Las zapatas aisladas de los pilares (armado.zapatas, con el terreno en obra.terreno: la tensión admisible es obligatoria) salen en «zapatas»: presión, vuelco y deslizamiento con las combinaciones GEO, y flexión, cortante, punzonamiento y anclajes con las de ELU. Con ellas, en «vigasCimentacion», las vigas centradoras (las de zapata.centradoras) y las de atado de armado.vigasCimentacion: flexión, cortante, fisuración y el axil de atado de la NCSE-02 §4.3.2. Las zapatas corridas de los muros (armado.zapatasCorridas.<muro>: un vuelo a cada lado, 0 en el del lindero) salen en «zapatasCorridas», por metro con lo que el muro da en su base: terreno, vuelos, arranque del muro en medianería y sus vigas centradoras; un muro que encierra un recinto (un núcleo) puede llevar una zapata común a todo él (comun: { vuelo }), como sólido rígido; con un muro en «piezas», también la suya.",
+      "Comprueba los pilares, las vigas y las losas (macizas y reticulares) de hormigón con el armado del proyecto (armado.pilares, armado.vigas, armado.forjados): por tramo de pilar, por vano de viga y por losa, si cumple, su aprovechamiento y la fila y la combinación que mandan. Los encepados de micropilotes (armado.encepados, con el micropilote de la obra en armado.micropilote y el terreno por capas en obra.terreno.capas) salen en «encepados», y los corridos de los muros (armado.encepadosCorridos.<muro>) en «encepadosCorridos». Con «piezas» (ids de pilares, de vigas o de losas), todas las filas de ésas; «tipo», sólo pilares, vigas, losas, muros, punzonamiento o zapatas. Una pieza sin armado no cumple. Los muros de hormigón (armado.muros), por sus franjas de 1 m: flexocompresión, pandeo entre forjados, cortante fuera del plano, fisuración, mínimos y el cortante en el plano de cada machón. El punzonamiento de cada losa junto a cada pilar (lo que la losa le pasa por su huella, con β de la fórmula general) sale en «punzonamiento», con la armadura de armado.punzonamiento si la lleva; con un pilar en «piezas», también el suyo. Las zapatas aisladas de los pilares (armado.zapatas, con el terreno en obra.terreno: la tensión admisible es obligatoria) salen en «zapatas»: presión, vuelco y deslizamiento con las combinaciones GEO, y flexión, cortante, punzonamiento y anclajes con las de ELU. Con ellas, en «vigasCimentacion», las vigas centradoras (las de zapata.centradoras) y las de atado de armado.vigasCimentacion: flexión, cortante, fisuración y el axil de atado de la NCSE-02 §4.3.2. Las zapatas corridas de los muros (armado.zapatasCorridas.<muro>: un vuelo a cada lado, 0 en el del lindero) salen en «zapatasCorridas», por metro con lo que el muro da en su base: terreno, vuelos, arranque del muro en medianería y sus vigas centradoras; un muro que encierra un recinto (un núcleo) puede llevar una zapata común a todo él (comun: { vuelo }), como sólido rígido; con un muro en «piezas», también la suya.",
     inputSchema: obj(
-      { proyecto: PROYECTO, piezas: { type: "array", items: { type: "string" } }, pilares: { type: "array", items: { type: "string" } }, tipo: { enum: ["pilares", "vigas", "viguetas", "barras", "losas", "muros", "punzonamiento", "zapatas"] }, top: { type: "integer" }, todos: { type: "boolean" }, recalcular: { type: "boolean" } },
+      { proyecto: PROYECTO, piezas: { type: "array", items: { type: "string" } }, pilares: { type: "array", items: { type: "string" } }, tipo: { enum: ["pilares", "vigas", "viguetas", "barras", "losas", "muros", "punzonamiento", "zapatas", "encepados"] }, top: { type: "integer" }, todos: { type: "boolean" }, recalcular: { type: "boolean" } },
       ["proyecto"],
     ),
   },
   {
     name: "armar",
     description:
-      "Propone el armado de cada tramo de pilar, de cada vano de viga y de cada losa (su armadura base, sus refuerzos por zonas y, en un reticular, la parrilla de los ábacos y los cercos de los nervios): el primero de las tablas (de menos a más acero) con el que no falla ninguna comprobación. Propone también la armadura de punzonamiento (cercos por perímetros) donde la losa no basta sin ella, con el armado de losas propuesto, y la zapata de cada pilar (lado, canto y parrillas; su posición —linderos, vigas centradoras— es la del proyecto). En los muros, la parrilla base de cada cara y refuerzos donde no basta. Sólo propone; con «escribir», lo guarda en armado.pilares, armado.vigas, armado.forjados, armado.muros, armado.punzonamiento y armado.zapatas (deja el proyecto de antes en .bak). No cambia la huella ni recalcula (salvo las zapatas con la cimentación en el cálculo: sus medidas van en el modelo que se calcula). «piezas» y «tipo», como en comprobar.",
+      "Propone el armado de cada tramo de pilar, de cada vano de viga y de cada losa (su armadura base, sus refuerzos por zonas y, en un reticular, la parrilla de los ábacos y los cercos de los nervios): el primero de las tablas (de menos a más acero) con el que no falla ninguna comprobación. Con «tipo» encepados propone el micropilote de la obra, el encepado de cada pilar y el corrido de cada muro (los de armado.encepados y armado.encepadosCorridos o, si no hay ninguno, todos los que no tienen zapata). Propone también la armadura de punzonamiento (cercos por perímetros) donde la losa no basta sin ella, con el armado de losas propuesto, y la zapata de cada pilar (lado, canto y parrillas; su posición —linderos, vigas centradoras— es la del proyecto). En los muros, la parrilla base de cada cara y refuerzos donde no basta. Sólo propone; con «escribir», lo guarda en armado.pilares, armado.vigas, armado.forjados, armado.muros, armado.punzonamiento y armado.zapatas (deja el proyecto de antes en .bak). No cambia la huella ni recalcula (salvo las zapatas con la cimentación en el cálculo: sus medidas van en el modelo que se calcula). «piezas» y «tipo», como en comprobar.",
     inputSchema: obj(
       {
         proyecto: PROYECTO,
         piezas: { type: "array", items: { type: "string" } },
         pilares: { type: "array", items: { type: "string" } },
-        tipo: { enum: ["pilares", "vigas", "losas", "muros", "punzonamiento", "zapatas"] },
+        tipo: { enum: ["pilares", "vigas", "losas", "muros", "punzonamiento", "zapatas", "encepados"] },
         top: { type: "integer" },
         todos: { type: "boolean" },
         escribir: { type: "boolean" },
@@ -396,6 +405,7 @@ export async function llamar(nombre: string, a: Record<string, unknown> = {}): P
     case "resumen":
     case "calcular":
     case "revisar":
+    case "planos":
     case "seleccion":
     case "comprobar":
     case "armar":

@@ -38,6 +38,7 @@ export const ESTILOS: Record<Estilo, Pintura> = {
   "abaco-borde": { stroke: "#58745a", sw: 1 },
   zapata: { fill: "#ece6da", stroke: "#7c6a4c", sw: 1.2, dash: "6 3" },
   "zapata-provisional": { fill: "#f4f1ea", stroke: "#a8987a", sw: 1, dash: "2 3" },
+  micropilote: { fill: "#ffffff", stroke: "#5b4a2c", sw: 1.4 },
   centradora: { stroke: "#7c6a4c", sw: 2.4, dash: "10 3 2 3" },
   "viga-cimentacion": { fill: "#e3dccb", stroke: "#7c6a4c", sw: 1.2, dash: "6 3" },
   "viga-cimentacion-provisional": { fill: "#f4f1ea", stroke: "#a8987a", sw: 1, dash: "2 3" },

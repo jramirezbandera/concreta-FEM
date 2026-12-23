@@ -1,0 +1,32 @@
+La reacción que admite la biela (kN por micropilote, sin momento): Ø180, separados 0,75 m, pilar de 40 x 40, HA-30
+  2 micropilotes, sin placa       h 700:    220   h 800:    224   h 950:    227   h 1100:    227
+  2 micropilotes, placa de 200   h 700:    357   h 800:    365   h 950:    371   h 1100:    373
+  2 micropilotes, placa de 250   h 700:    568   h 800:    582   h 950:    594   h 1100:    600
+  2 micropilotes, placa de 300   h 700:    827   h 800:    847   h 950:    866   h 1100:    877
+  3 micropilotes, sin placa       h 700:    217   h 800:    224   h 950:    230   h 1100:    233
+  3 micropilotes, placa de 200   h 700:    347   h 800:    359   h 950:    370   h 1100:    377
+  3 micropilotes, placa de 250   h 700:    549   h 800:    568   h 950:    587   h 1100:    599
+  3 micropilotes, placa de 300   h 700:    796   h 800:    824   h 950:    853   h 1100:    870
+  4 micropilotes, sin placa       h 700:    197   h 800:    207   h 950:    216   h 1100:    222
+  4 micropilotes, placa de 200   h 700:    317   h 800:    333   h 950:    349   h 1100:    360
+  4 micropilotes, placa de 250   h 700:    502   h 800:    528   h 950:    555   h 1100:    573
+  4 micropilotes, placa de 300   h 700:    728   h 800:    767   h 950:    807   h 1100:    833
+  6 micropilotes, sin placa       h 700:    145   h 800:    159   h 950:    174   h 1100:    186
+  6 micropilotes, placa de 200   h 700:    235   h 800:    257   h 950:    284   h 1100:    303
+  6 micropilotes, placa de 250   h 700:    375   h 800:    410   h 950:    453   h 1100:    485
+  6 micropilotes, placa de 300   h 700:    545   h 800:    597   h 950:    659   h 1100:    707
+
+Un micropilote de Ø180 en el terreno de ejemplo del módulo (cabeza a 1 m), en compresión: hundimiento por longitud, kN
+  L 8:     87   L 10:    128   L 12:    225   L 14:    384   L 16:    465   L 18:    522   L 20:    577
+
+Tope estructural y fuerza horizontal en la cabeza que admite (sin momento), por tubo
+  Ø60,3 × 5,5 mm   compresión    414 kN   tracción (acero)    380 kN   H   12.2 kN   Lef 0.28 m   Mc,Rd 3.6 kN·m
+  Ø73,0 × 6 mm     compresión    475 kN   tracción (acero)    513 kN   H   25.8 kN   Lef 0.34 m   Mc,Rd 6.0 kN·m
+  Ø88,9 × 6 mm     compresión    532 kN   tracción (acero)    636 kN   H   39.1 kN   Lef 0.40 m   Mc,Rd 9.2 kN·m
+  Ø88,9 × 9 mm     compresión    679 kN   tracción (acero)    953 kN   H   60.1 kN   Lef 0.43 m   Mc,Rd 13.3 kN·m
+  Ø101,6 × 7 mm    compresión    636 kN   tracción (acero)    861 kN   H   59.1 kN   Lef 0.46 m   Mc,Rd 14.2 kN·m
+  Ø101,6 × 9 mm    compresión    750 kN   tracción (acero)   1106 kN   H   74.6 kN   Lef 0.48 m   Mc,Rd 17.9 kN·m
+  Ø114,3 × 7 mm    compresión    690 kN   tracción (acero)    977 kN   H   71.4 kN   Lef 0.50 m   Mc,Rd 18.3 kN·m
+  Ø114,3 × 9 mm    compresión    821 kN   tracción (acero)   1258 kN   H   89.4 kN   Lef 0.53 m   Mc,Rd 23.1 kN·m
+  Ø127,0 × 9 mm    compresión    891 kN   tracción (acero)   1411 kN   H  104.6 kN   Lef 0.58 m   Mc,Rd 29.0 kN·m
+  Ø139,7 × 9 mm    compresión    962 kN   tracción (acero)   1563 kN   H  120.2 kN   Lef 0.63 m   Mc,Rd 35.7 kN·m

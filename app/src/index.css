@@ -632,6 +632,7 @@ input.sel.en-sitio:not(:focus) { text-overflow: ellipsis; }
 /* Diálogos: cabecera con su título y la X, cuerpo con aire y pie sobre la superficie */
 @keyframes fondo-entra { from { opacity: 0; } }
 @keyframes caja-entra { from { opacity: 0; transform: translateY(6px) scale(.985); } }
+@keyframes aparecer { from { visibility: hidden; } to { visibility: visible; } }
 /* UI2-19: los diálogos cuelgan de una misma altura, no centrados: centrados, el título saltaba de
    sitio de un gestor a otro (medían de 414 a 528 px). Los que ocupan casi toda la pantalla (figura,
    armado, capas), centrados */
@@ -1405,6 +1406,28 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 /* CO5: el pilar sobre su zapata y el lindero (el borde enrasado con su cara) */
 .croquis .ca-pilar { fill: color-mix(in srgb, var(--color-text-secondary) 55%, transparent); }
 .ca-lindero { stroke: var(--color-text-primary); stroke-width: 3; stroke-linecap: square; }
+.cq-micropilote { fill: color-mix(in srgb, var(--color-accent) 26%, var(--color-bg-surface)); stroke: var(--color-text-primary); stroke-width: 1.2; }
+.cq-micropilote[data-activo] { stroke: var(--color-accent); stroke-width: 2.4; }
+.croquis text.ca-dato-micropilote { fill: var(--color-text-primary); font-weight: 600; }
+.cq-tubo { fill: none; stroke: var(--color-text-primary); }
+.cq-tubo[data-activo] { stroke: var(--color-accent); }
+.cq-placa { fill: color-mix(in srgb, var(--color-text-tertiary) 18%, transparent); stroke: var(--color-text-secondary); stroke-width: 1; stroke-dasharray: 4 3; }
+.cq-placa[data-activo] { stroke: var(--color-accent); stroke-width: 2; }
+.cq-capa { stroke: var(--color-text-tertiary); stroke-width: .8; fill: color-mix(in srgb, #c9a35a 24%, var(--color-bg-surface)); }
+.cq-capa[data-tipo="cohesivo"] { fill: color-mix(in srgb, #8a6f58 30%, var(--color-bg-surface)); }
+.cq-agua { stroke: #2f86c9; stroke-width: 1.4; stroke-dasharray: 7 4; }
+.cq-agua-marca { fill: #2f86c9; }
+.terreno-capas { margin-bottom: 12px; }
+.terreno-tabla { width: 100%; table-layout: fixed; }
+.terreno-tabla th small { display: block; font-weight: 400; color: var(--color-text-tertiary); }
+.terreno-tabla th:nth-child(1) { width: 20%; }
+.terreno-tabla th:nth-child(2) { width: 17%; }
+.terreno-tabla th:last-child { width: 32px; }
+.terreno-tabla td, .terreno-tabla td:first-child { padding: 2px; }
+.terreno-tabla th:first-child, .terreno-tabla th.txt { padding-left: 4px; text-align: left; }
+.terreno-datos { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 16px; align-items: start; }
+.terreno-datos:not(:has(.terreno-dibujo)) { grid-template-columns: minmax(0, 1fr); }
+.terreno-dibujo { margin: 0; }
 .ca-critico { fill: none; stroke: var(--color-text-tertiary); stroke-width: 1; stroke-dasharray: 5 3; }
 .croquis text.ca-titulo { fill: var(--color-text-primary); font-family: var(--font-sans, inherit); }
 .croquis text.ca-falta { fill: var(--color-text-tertiary); font-style: italic; }
@@ -1661,7 +1684,8 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
   .banco-armado:not([data-tipo="vigas"]) { height: 100%; min-height: 0; grid-template-rows: auto auto minmax(0, 1fr); }
   .banco-armado:not([data-tipo="vigas"]) > .banco-dibujo, .banco-armado:not([data-tipo="vigas"]) .banco-form, .banco-armado:not([data-tipo="vigas"]) .banco-comprobaciones { max-height: 100%; overflow-y: auto; }
   /* La sección y el alzado del pilar, enteros en el alto del banco: el ancho sale del alto que queda (cabecera y pie, fuera) */
-  .banco-armado[data-tipo="pilares"] { container-type: size; }
+  .banco-armado[data-tipo="pilares"], .banco-armado[data-tipo="encepados"] { container-type: size; }
+  .banco-dibujo .croquis[data-croquis-armado="encepado"] svg, .banco-dibujo .croquis[data-croquis-armado="micropilote"] svg { width: min(100%, max(480px, calc((100cqh - 90px) * 1.8))); margin: 0 auto; }
   .banco-dibujo .croquis[data-croquis-armado="pilar"] svg { width: min(100%, max(560px, calc((100cqh - 130px) * var(--ratio)))); margin: 0 auto; }
   /* En una losa, el armado y sus comprobaciones se desplazan juntos */
   .banco-armado[data-tipo="losas"] > .banco-lado { max-height: 100%; overflow-y: auto; }
@@ -1882,3 +1906,12 @@ select.sel { font-family: var(--font-sans); }
   backdrop-filter: blur(6px); font-size: 13px; color: var(--color-text-secondary);
 }
 .revision-cab ~ article [id] { scroll-margin-top: 56px; }
+
+/* PL: una lámina en Documentos: la hoja, siempre blanca, sobre un fondo gris; se arrastra y se acerca con la rueda */
+.hoja-plano { position: absolute; inset: 0; overflow: hidden; background: var(--color-bg-elevated); cursor: grab; touch-action: none; user-select: none; }
+.hoja-plano:active { cursor: grabbing; }
+.hoja-plano:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+.hoja-plano > svg { display: block; width: 100%; height: 100%; }
+.aviso-lamina { position: absolute; left: 50%; bottom: 16px; z-index: 5; transform: translateX(-50%); margin: 0; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--color-border-main); background: var(--color-bg-primary); font-size: 12px; color: var(--color-text-primary); animation: aparecer .01s .3s both; }
+.punto-borrador { width: 8px; height: 8px; border-radius: 999px; background: var(--color-state-warn); }
+.fila-lamina { grid-template-columns: 40px minmax(0, 1fr) auto; }

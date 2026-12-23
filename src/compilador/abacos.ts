@@ -211,11 +211,28 @@ export function reticulaLosa(l: Losa): ReticulaLosa | null {
   return { d, n, x: ejesNervios(Math.min(...ls), Math.max(...ls), ret.intereje, c, P && S(P)), y: ejesNervios(Math.min(...lt), Math.max(...lt), ret.intereje, c, P && T(P)) };
 }
 
+/** En los ejes de la retícula: [x0, y0, x1, y1]. */
+type Rect = readonly [number, number, number, number];
+
+/**
+ * Las bovedillas que forman un casetón, una al lado de otra: tres si se queda en obra (la pieza
+ * corriente), las de la ficha si el relleno se da por piezas, y una si es recuperable (no se parte).
+ */
+function piezasCaseton(ret: NonNullable<Losa["reticular"]>): number {
+  if (ret.caseton === "recuperable") return 1;
+  const n = ret.relleno?.piezasM2 === undefined ? 3 : Math.round(ret.relleno.piezasM2 * ret.intereje ** 2);
+  return n >= 1 && n <= 4 ? n : 3;
+}
+
+/** Lo que una bovedilla puede montar en lo macizo y seguir cabiendo, m: el redondeo de un dibujo, no una holgura de obra. */
+const HOLGURA_PIEZA = 1e-3;
+
 /**
  * Los casetones de un reticular en planta (la retícula del sólido): cada celda de `reticulaCasetones`
- * recortada con la losa (contorno menos huecos), sin las que tocan un ábaco o un `macizo` (la huella
- * de una viga, de un pilar): ahí no hay casetón entero. Cada uno, en sus anillos (uno, o el contorno
- * recortado y el de un hueco que entra en él: relleno par-impar). Para dibujar la retícula de fondo.
+ * recortada con la losa (contorno menos huecos). La que toca un ábaco o un `macizo` (la huella de una
+ * viga, de un pilar) lleva sólo las bovedillas que caben enteras, puestas en la dirección en que caben
+ * más. Cada uno, en sus anillos (uno, o el contorno recortado y el de un hueco que entra en él: relleno
+ * par-impar). Es sólo dibujo: el peso y la rigidez del aligerado no dependen de él.
  */
 export function casetonesLosa(l: Losa, macizos: readonly (readonly Vec2[])[] = []): Vec2[][][] {
   const ret = l.reticular;
@@ -242,30 +259,55 @@ export function casetonesLosa(l: Losa, macizos: readonly (readonly Vec2[])[] = [
   };
   const ms = [...((ret.abacos ?? []) as Vec2[][]), ...macizos].filter((m) => m.length >= 3).map(local);
   const bordes = [l.contorno as Vec2[], ...huecos].map(local);
-  /** ¿Toca el polígono q (en los ejes de la retícula) a la celda [x, x + c] × [y, y + c]? */
-  const toca = (m: { q: Vec2[]; caja: readonly [number, number, number, number] }, x: number, y: number, soloBorde: boolean): boolean => {
-    if (m.caja[0] >= x + c || m.caja[1] <= x || m.caja[2] >= y + c || m.caja[3] <= y) return false;
-    const esquinas: Vec2[] = [[x, y], [x + c, y], [x + c, y + c], [x, y + c]];
-    if (m.q.some((v) => v[0] > x && v[0] < x + c && v[1] > y && v[1] < y + c)) return true;
-    if (!soloBorde && (esquinas.some((e) => puntoEnPoligono(e, m.q)) || puntoEnPoligono([x + c / 2, y + c / 2], m.q))) return true;
+  /** ¿Toca el polígono q (en los ejes de la retícula) al rectángulo [x, x1] × [y, y1]? */
+  const toca = (m: { q: Vec2[]; caja: readonly [number, number, number, number] }, [x, y, x1, y1]: Rect, soloBorde: boolean): boolean => {
+    if (m.caja[0] >= x1 || m.caja[1] <= x || m.caja[2] >= y1 || m.caja[3] <= y) return false;
+    const esquinas: Vec2[] = [[x, y], [x1, y], [x1, y1], [x, y1]];
+    if (m.q.some((v) => v[0] > x && v[0] < x1 && v[1] > y && v[1] < y1)) return true;
+    if (!soloBorde && (esquinas.some((e) => puntoEnPoligono(e, m.q)) || puntoEnPoligono([(x + x1) / 2, (y + y1) / 2], m.q))) return true;
     for (let i = 0, j = m.q.length - 1; i < m.q.length; j = i++) for (let k = 0; k < 4; k++) if (distanciaEntreSegmentos(m.q[j]!, m.q[i]!, esquinas[k]!, esquinas[(k + 1) % 4]!) === 0) return true;
     return false;
   };
+  const cabe = ([x, y, x1, y1]: Rect) => !ms.some((m) => toca(m, [x + HOLGURA_PIEZA, y + HOLGURA_PIEZA, x1 - HOLGURA_PIEZA, y1 - HOLGURA_PIEZA], false));
+  const piezas = piezasCaseton(ret);
+  /** Lo que cabe de una celda: ella o, si algo macizo la toca, sus bovedillas libres (las seguidas, juntas). */
+  const loQueCabe = (x: number, y: number): Rect[] => {
+    const celda: Rect = [x, y, x + c, y + c];
+    if (cabe(celda)) return [celda];
+    let mejor: { n: number; grupos: Rect[] } = { n: 0, grupos: [] };
+    for (const enX of piezas > 1 ? [true, false] : []) {
+      const grupos: Rect[] = [];
+      let [n, antes] = [0, -2];
+      for (let p = 0; p < piezas; p++) {
+        const [a, b] = [(p * c) / piezas, ((p + 1) * c) / piezas];
+        const z: Rect = enX ? [x + a, y, x + b, y + c] : [x, y + a, x + c, y + b];
+        if (!cabe(z)) continue;
+        if (antes === p - 1) {
+          const u = grupos[grupos.length - 1]!;
+          grupos[grupos.length - 1] = [u[0], u[1], z[2], z[3]];
+        } else grupos.push(z);
+        antes = p;
+        n++;
+      }
+      if (n > mejor.n || (n === mejor.n && grupos.length < mejor.grupos.length)) mejor = { n, grupos };
+    }
+    return mejor.grupos;
+  };
   const r: Vec2[][][] = [];
   for (let j = j0; j <= j1; j++)
-    for (let i = i0; i <= i1; i++) {
-      const [x, y] = [ax + i * s, ay + j * s];
-      if (ms.some((m) => toca(m, x, y, false))) continue;
-      const celda = [g(x, y), g(x + c, y), g(x + c, y + c), g(x, y + c)];
-      // Entera dentro de la losa, tal cual; cortada por un borde, lo que queda dentro
-      if (!bordes.some((b) => toca(b, x, y, true))) {
-        if (puntoEnRegion(g(x + c / 2, y + c / 2), R)) r.push([celda]);
-      } else {
-        // Los anillos de lo recortado (el contorno y, si entra un hueco, el suyo: relleno par-impar)
-        const as = (recorteRegionConvexo(R, celda) ?? []).filter((a) => Math.abs(areaConSigno(a)) > 1e-4);
-        if (as.length) r.push(as);
+    for (let i = i0; i <= i1; i++)
+      for (const z of loQueCabe(ax + i * s, ay + j * s)) {
+        const [x, y, x1, y1] = z;
+        const celda = [g(x, y), g(x1, y), g(x1, y1), g(x, y1)];
+        // Entera dentro de la losa, tal cual; cortada por un borde, lo que queda dentro
+        if (!bordes.some((b) => toca(b, z, true))) {
+          if (puntoEnRegion(g((x + x1) / 2, (y + y1) / 2), R)) r.push([celda]);
+        } else {
+          // Los anillos de lo recortado (el contorno y, si entra un hueco, el suyo: relleno par-impar)
+          const as = (recorteRegionConvexo(R, celda) ?? []).filter((a) => Math.abs(areaConSigno(a)) > 1e-4);
+          if (as.length) r.push(as);
+        }
       }
-    }
   return r;
 }
 

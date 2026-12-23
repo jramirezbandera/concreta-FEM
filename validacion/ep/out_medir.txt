@@ -1,0 +1,97 @@
+Micropilote de Ø200 mm (perforación), separados 0.75 m. Topes supuestos de cálculo: 400 y 700 kN.
+
+== ejemplo: 4 pilares con base, 0 muros
+  A1     N   117…255   M   85 H   37   400 kN → 2 (-18…213; a las vigas 79 kN·m)   700 kN → 2 (-18…213; a las vigas 79 kN·m)
+  A2     N   117…255   M   85 H   37   400 kN → 2 (-18…213; a las vigas 79 kN·m)   700 kN → 2 (-18…213; a las vigas 79 kN·m)
+  B1     N   100…227   M   80 H   31   400 kN → 2 (-21…196; a las vigas 73 kN·m)   700 kN → 2 (-21…196; a las vigas 73 kN·m)
+  B2     N   100…227   M   80 H   31   400 kN → 2 (-21…196; a las vigas 73 kN·m)   700 kN → 2 (-21…196; a las vigas 73 kN·m)
+  tope 400: 2: 4 · 3: 0 · 4: 0 · 6: 0 · más de 6: 0 (de 4 mirados)
+  tope 700: 2: 4 · 3: 0 · 4: 0 · 6: 0 · más de 6: 0 (de 4 mirados)
+  con 700: alguno a tracción en 4; H por micropilote, máx 18.4 kN; sin grupo 0
+  módulo de encepados (h = 0,80, placa de 250): no pasan 0 de 4: 
+
+== vivienda: 23 pilares con base, 0 muros
+  P1     N    -8…12    M   48 H   16   400 kN → 2 (-28…63; a las vigas 39 kN·m)   700 kN → 2 (-28…63; a las vigas 39 kN·m)
+  P10    N    69…130   M   53 H   20   400 kN → 2 (5…113; a las vigas 41 kN·m)   700 kN → 2 (5…113; a las vigas 41 kN·m)
+  P11    N   159…309   M   39 H   14   400 kN → 2 (72…178; a las vigas 33 kN·m)   700 kN → 2 (72…178; a las vigas 33 kN·m)
+  P12    N   101…197   M   49 H   20   400 kN → 2 (23…139; a las vigas 44 kN·m)   700 kN → 2 (23…139; a las vigas 44 kN·m)
+  P13    N   134…262   M   36 H   12   400 kN → 2 (60…154; a las vigas 32 kN·m)   700 kN → 2 (60…154; a las vigas 32 kN·m)
+  P14    N    50…94    M   35 H   12   400 kN → 2 (8…87; a las vigas 31 kN·m)   700 kN → 2 (8…87; a las vigas 31 kN·m)
+  P15    N    63…124   M   48 H   20   400 kN → 2 (8…107; a las vigas 42 kN·m)   700 kN → 2 (8…107; a las vigas 42 kN·m)
+  P16    N    76…146   M   39 H   13   400 kN → 2 (21…108; a las vigas 33 kN·m)   700 kN → 2 (21…108; a las vigas 33 kN·m)
+  P17    N    81…152   M   53 H   19   400 kN → 2 (17…128; a las vigas 45 kN·m)   700 kN → 2 (17…128; a las vigas 45 kN·m)
+  P18    N    63…122   M   36 H   13   400 kN → 2 (17…96; a las vigas 31 kN·m)   700 kN → 2 (17…96; a las vigas 31 kN·m)
+  P19    N    59…115   M   56 H   23   400 kN → 2 (-6…115; a las vigas 42 kN·m)   700 kN → 2 (-6…115; a las vigas 42 kN·m)
+  P2     N   105…202   M   57 H   21   400 kN → 2 (19…147; a las vigas 41 kN·m)   700 kN → 2 (19…147; a las vigas 41 kN·m)
+  tope 400: 2: 23 · 3: 0 · 4: 0 · 6: 0 · más de 6: 0 (de 23 mirados)
+  tope 700: 2: 23 · 3: 0 · 4: 0 · 6: 0 · más de 6: 0 (de 23 mirados)
+  con 700: alguno a tracción en 6; H por micropilote, máx 12.4 kN; sin grupo 0
+  módulo de encepados (h = 0,80, placa de 250): no pasan 1 de 23: N ≤ 0 en una combinación (1)
+
+== viviendas: 3 pilares con base, 1 muros
+  P7     N   402…805   M    9 H    5   400 kN → 3 (140…289)   700 kN → 2 (214…428; a las vigas 8 kN·m)
+  P8     N   406…810   M    9 H    5   400 kN → 3 (139…292)   700 kN → 2 (217…428; a las vigas 9 kN·m)
+  P9     N   402…805   M    9 H    5   400 kN → 3 (138…288)   700 kN → 2 (214…428; a las vigas 8 kN·m)
+  tope 400: 2: 0 · 3: 3 · 4: 0 · 6: 0 · más de 6: 0 (de 3 mirados)
+  tope 700: 2: 3 · 3: 0 · 4: 0 · 6: 0 · más de 6: 0 (de 3 mirados)
+  con 700: alguno a tracción en 0; H por micropilote, máx 2.7 kN; sin grupo 0
+  módulo de encepados (h = 0,80, placa de 250): no pasan 0 de 3: 
+  muro M1 T1 (16.0 m): por metro, N 38…156 (media 138), M hasta 60 (media 52), H 49; e = M/N 0.38 m. Separación, una fila sin M: 2.51 / 4.39 m; dos filas a 0.75: 2.68 / 4.69 m
+  muro M1 T2 (10.0 m): por metro, N 36…159 (media 121), M hasta 61 (media 51), H 49; e = M/N 0.42 m. Separación, una fila sin M: 2.81 / 4.92 m; dos filas a 0.75: 2.88 / 5.05 m
+  muro M1 T3 (16.0 m): por metro, N 39…148 (media 132), M hasta 61 (media 54), H 49; e = M/N 0.41 m. Separación, una fila sin M: 2.61 / 4.56 m; dos filas a 0.75: 2.68 / 4.70 m
+  muro M1 T4 (10.0 m): por metro, N 36…159 (media 121), M hasta 61 (media 51), H 49; e = M/N 0.42 m. Separación, una fila sin M: 2.81 / 4.92 m; dos filas a 0.75: 2.89 / 5.05 m
+
+== muestrario: 2 pilares con base, 2 muros
+  P6     N   611…1304  M    9 H    5   400 kN → 4 (161…344)   700 kN → 2 (321…674; a las vigas 8 kN·m)
+  P7     N   480…1031  M   25 H   13   400 kN → 3 (154…381)   700 kN → 2 (247…556; a las vigas 20 kN·m)
+  tope 400: 2: 0 · 3: 1 · 4: 1 · 6: 0 · más de 6: 0 (de 2 mirados)
+  tope 700: 2: 2 · 3: 0 · 4: 0 · 6: 0 · más de 6: 0 (de 2 mirados)
+  con 700: alguno a tracción en 0; H por micropilote, máx 6.4 kN; sin grupo 0
+  módulo de encepados (h = 0,80, placa de 250): no pasan 1 de 2: strut-capacity (1)
+  muro M1 T1 (18.0 m): por metro, N -14…187 (media 152), M hasta 42 (media 36), H 53; e = M/N 0.24 m. Separación, una fila sin M: 2.30 / 4.03 m; dos filas a 0.75: 2.97 / 5.20 m
+  muro M1 T2 (11.0 m): por metro, N -73…182 (media 132), M hasta 44 (media 33), H 55; e = M/N 0.25 m. Separación, una fila sin M: 2.61 / 4.56 m; dos filas a 0.75: 3.31 / 5.80 m
+  muro M1 T3 (18.0 m): por metro, N -70…179 (media 127), M hasta 44 (media 36), H 54; e = M/N 0.28 m. Separación, una fila sin M: 2.69 / 4.71 m; dos filas a 0.75: 3.26 / 5.71 m
+  muro M1 T4 (11.0 m): por metro, N -17…190 (media 147), M hasta 42 (media 32), H 53; e = M/N 0.22 m. Separación, una fila sin M: 2.37 / 4.15 m; dos filas a 0.75: 3.13 / 5.49 m
+  muro M2 T1 (3.0 m): por metro, N -317…529 (media 385), M hasta 13 (media 6), H 10; e = M/N 0.02 m. Separación, una fila sin M: 0.98 / 1.72 m; dos filas a 0.75: 1.89 / 3.31 m
+  muro M2 T2 (3.0 m): por metro, N -284…445 (media 178), M hasta 16 (media 6), H 13; e = M/N 0.03 m. Separación, una fila sin M: 2.01 / 3.51 m; dos filas a 0.75: 3.72 / 6.50 m
+  muro M2 T3 (3.0 m): por metro, N -155…329 (media 280), M hasta 9 (media 6), H 7; e = M/N 0.02 m. Separación, una fila sin M: 1.32 / 2.32 m; dos filas a 0.75: 2.52 / 4.42 m
+
+== nucleo: 12 pilares con base, 1 muros
+  P0-0   N    65…145   M   82 H   42   400 kN → 2 (15…156; a las vigas 68 kN·m)   700 kN → 2 (15…156; a las vigas 68 kN·m)
+  P0-10  N   117…273   M  119 H   61   400 kN → 2 (68…173; a las vigas 118 kN·m)   700 kN → 2 (68…173; a las vigas 118 kN·m)
+  P0-15  N    65…145   M   82 H   42   400 kN → 2 (15…156; a las vigas 68 kN·m)   700 kN → 2 (15…156; a las vigas 68 kN·m)
+  P0-5   N   117…273   M  119 H   61   400 kN → 2 (68…172; a las vigas 118 kN·m)   700 kN → 2 (68…172; a las vigas 118 kN·m)
+  P12-0  N   119…277   M   91 H   46   400 kN → 2 (65…184; a las vigas 89 kN·m)   700 kN → 2 (65…184; a las vigas 89 kN·m)
+  P12-15 N   119…277   M   91 H   46   400 kN → 2 (65…184; a las vigas 89 kN·m)   700 kN → 2 (65…184; a las vigas 89 kN·m)
+  P18-0  N    65…145   M   82 H   42   400 kN → 2 (15…156; a las vigas 68 kN·m)   700 kN → 2 (15…156; a las vigas 68 kN·m)
+  P18-10 N   117…273   M  119 H   61   400 kN → 2 (68…172; a las vigas 118 kN·m)   700 kN → 2 (68…172; a las vigas 118 kN·m)
+  P18-15 N    65…145   M   82 H   42   400 kN → 2 (15…156; a las vigas 68 kN·m)   700 kN → 2 (15…156; a las vigas 68 kN·m)
+  P18-5  N   117…273   M  119 H   61   400 kN → 2 (68…172; a las vigas 118 kN·m)   700 kN → 2 (68…172; a las vigas 118 kN·m)
+  P6-0   N   119…277   M   91 H   46   400 kN → 2 (65…184; a las vigas 90 kN·m)   700 kN → 2 (65…184; a las vigas 90 kN·m)
+  P6-15  N   119…277   M   91 H   46   400 kN → 2 (65…184; a las vigas 89 kN·m)   700 kN → 2 (65…184; a las vigas 89 kN·m)
+  tope 400: 2: 12 · 3: 0 · 4: 0 · 6: 0 · más de 6: 0 (de 12 mirados)
+  tope 700: 2: 12 · 3: 0 · 4: 0 · 6: 0 · más de 6: 0 (de 12 mirados)
+  con 700: alguno a tracción en 0; H por micropilote, máx 30.3 kN; sin grupo 0
+  módulo de encepados (h = 0,80, placa de 250): no pasan 0 de 12: 
+  muro NUCLEO T1 (6.0 m): por metro, N -8…120 (media 87), M hasta 19 (media 8), H 12; e = M/N 0.09 m. Separación, una fila sin M: 3.70 / 6.47 m; dos filas a 0.75: 6.19 / 10.84 m
+  muro NUCLEO T2 (5.0 m): por metro, N -5…124 (media 103), M hasta 20 (media 11), H 13; e = M/N 0.11 m. Separación, una fila sin M: 3.21 / 5.62 m; dos filas a 0.75: 5.18 / 9.07 m
+  muro NUCLEO T3 (6.0 m): por metro, N -4…116 (media 89), M hasta 17 (media 9), H 10; e = M/N 0.10 m. Separación, una fila sin M: 3.60 / 6.31 m; dos filas a 0.75: 5.96 / 10.42 m
+  muro NUCLEO T4 (5.0 m): por metro, N -6…124 (media 103), M hasta 20 (media 11), H 13; e = M/N 0.11 m. Separación, una fila sin M: 3.21 / 5.62 m; dos filas a 0.75: 5.18 / 9.07 m
+
+== edificio: 80 pilares con base, 0 muros
+  P-x0-y0 N   238…1038  M  320 H  141   400 kN → 6 (-106…342)   700 kN → 4 (-212…555)
+  P-x0-y15 N   841…1785  M  339 H  171   400 kN → más de 6   700 kN → 4 (-59…654)
+  P-x0-y25 N   837…1797  M  346 H  174   400 kN → más de 6   700 kN → 4 (-50…648)
+  P-x0-y35 N   244…1046  M  315 H  139   400 kN → 6 (-103…341)   700 kN → 4 (-206…552)
+  P-x12-y0 N   729…1879  M  325 H  160   400 kN → más de 6   700 kN → 4 (-89…689)
+  P-x12-y15 N  1654…3433  M  310 H  156   400 kN → más de 6   700 kN → 6 (202…602)
+  P-x12-y25 N  1669…3364  M  314 H  157   400 kN → más de 6   700 kN → 6 (206…588)
+  P-x12-y35 N   745…1835  M  319 H  156   400 kN → más de 6   700 kN → 4 (-79…685)
+  P-x18-y0 N   735…1859  M  309 H  153   400 kN → más de 6   700 kN → 4 (-76…681)
+  P-x18-y15 N  1726…3500  M  292 H  147   400 kN → más de 6   700 kN → 6 (218…615)
+  P-x18-y25 N  1675…3373  M  295 H  147   400 kN → más de 6   700 kN → 6 (211…589)
+  P-x18-y35 N   747…1838  M  306 H  151   400 kN → más de 6   700 kN → 4 (-69…676)
+  tope 400: 2: 0 · 3: 0 · 4: 0 · 6: 6 · más de 6: 34 (de 40 mirados)
+  tope 700: 2: 0 · 3: 0 · 4: 22 · 6: 18 · más de 6: 0 (de 40 mirados)
+  con 700: alguno a tracción en 24; H por micropilote, máx 43.5 kN; sin grupo 0
+  módulo de encepados (h = 0,80, placa de 250): no pasan 36 de 40: strut-capacity (36)

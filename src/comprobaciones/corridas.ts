@@ -1770,6 +1770,8 @@ export interface ComprobacionCorridas {
 }
 
 export interface OpcionesCorridas {
+  /** EP4: los muros con encepado corrido: no llevan zapata (sus pilares siguen siendo suyos). */
+  enEncepado?: readonly string[];
   /** Sólo los de estos muros. */
   ids?: readonly string[];
   proponer?: boolean;
@@ -1934,7 +1936,7 @@ export function* pasosCorridas(q: Consultas, corridas: Record<string, ZapataCorr
     // Los pilares que arrancan en él se saben siempre (no llevan aislada); lo demás, si se pide o si descarga en un pilar
     const pe = q.pilaresEnBaseMuro(muro);
     if (pe.valido) for (const x of pe.valor) valor.pilaresEnMuros.set(x.pilar, muro);
-    if (!pedido && !Object.keys(previa?.centradoras ?? {}).length) continue;
+    if (op.enEncepado?.includes(muro) || (!pedido && !Object.keys(previa?.centradoras ?? {}).length)) continue;
     const dr = demandasCorrida(q, muro);
     if (!dr.valido) return dr;
     const D = dr.valor;

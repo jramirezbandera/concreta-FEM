@@ -386,6 +386,33 @@ export function cotasRefuerzo(s: readonly [number, number], referencias: readonl
   return { dentro: [], fuera: [antes !== null && s[0] - antes > 0.005 ? antes : null, despues !== null && despues - s[1] > 0.005 ? despues : null] };
 }
 
+/** Holgura en transversal con la que un pilar es referencia de un refuerzo (su punto, junto a su ancho), m. */
+const HOLGURA_PILAR = 0.3;
+
+/**
+ * Las referencias para acotar un refuerzo, en su s: los pilares de la planta que caen en su ancho (con
+ * una holgura) y los ejes de las vigas que lo cruzan (a menos de 20° de la perpendicular a sus barras).
+ */
+export function referenciasRefuerzo(x: Pick<RefuerzoDibujado, "d" | "n" | "t">, pilares: readonly Vec2[], vigas: readonly (readonly Vec2[])[]): number[] {
+  const st = (p: Vec2): [number, number] => [p[0] * x.d[0] + p[1] * x.d[1], p[0] * x.n[0] + p[1] * x.n[1]];
+  const refs: number[] = [];
+  for (const p of pilares) {
+    const [s, t] = st(p);
+    if (t >= x.t[0] - HOLGURA_PILAR && t <= x.t[1] + HOLGURA_PILAR) refs.push(s);
+  }
+  const tm = (x.t[0] + x.t[1]) / 2;
+  for (const puntos of vigas)
+    for (let i = 0; i + 1 < puntos.length; i++) {
+      const [[sa, ta], [sb, tb]] = [st(puntos[i]!), st(puntos[i + 1]!)];
+      const largo = Math.hypot(sb - sa, tb - ta);
+      // Que cruce las barras (casi perpendicular) y pase por el ancho del refuerzo
+      if (largo < 1e-9 || Math.abs(sb - sa) > 0.342 * largo || Math.max(ta, tb) < x.t[0] + 1e-6 || Math.min(ta, tb) > x.t[1] - 1e-6) continue;
+      const t = Math.min(Math.max(tm, Math.min(ta, tb)), Math.max(ta, tb));
+      refs.push(sa + ((t - ta) / (tb - ta)) * (sb - sa));
+    }
+  return refs;
+}
+
 export interface CercosDibujados {
   indice: number;
   direccion: "x" | "y";

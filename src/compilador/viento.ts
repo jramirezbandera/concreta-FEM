@@ -43,6 +43,7 @@ import { cotaPlano, planoDeLosa, type PlanoLosa } from "./inclinacion.ts";
 import type { AccionCaso, CargaFisica, CasoFisico, ModeloFisico, Seccion, Vec2, VientoEdificio } from "./fisico.ts";
 import { momentosRegion, puntoEnRegion, trozosSegmento, type Region } from "./poligonos.ts";
 import { distanciaARegion } from "./topologia.ts";
+import { motivosCasos, partesCaso, partesForjados, type Decision } from "./motivosViento.ts";
 import { calcularVientoCaras, SENTIDOS, type CaraViento, type Sentido, type VarianteViento } from "./vientoCaras.ts";
 import { medidasSeccion } from "./puntoFijo.ts";
 import {
@@ -120,7 +121,7 @@ export interface VientoCalculado {
   /** Los casos que genera, en su orden. */
   casos: string[];
   /** VC: el viento por zonas de los faldones y de las fachadas, si los hay. `casos[i]` de una cara es el de `variantes[i]`. */
-  caras?: { variantes: { sentido: Sentido; nombre: string; casos: string[] }[]; caras: CaraViento[]; plantas: string[] };
+  caras?: { variantes: { sentido: Sentido; nombre: string; partes: readonly Decision[]; casos: string[] }[]; motivos: Decision[]; caras: CaraViento[]; plantas: string[] };
 }
 
 /** Un caso del programa: su sentido, su excentricidad (en los forjados) y su reparto en las caras (VC). */
@@ -399,7 +400,7 @@ export function calcularViento(m: ModeloFisico): CalculoViento | null {
   });
   if (sinDiafragma.length)
     err("viento/planta-sin-diafragma", `Las plantas ${sinDiafragma.join(", ")} reciben viento y no tienen el diafragma rígido ni fachadas que lo recojan. Créelas en Modelo, con «Fachada», o ponga el diafragma rígido si el forjado lo es.`, sinDiafragma);
-  const deCaras = caras?.variantes.map((va) => ({ sentido: va.sentido, nombre: va.nombre, casos: casosDe(va, (va.eje === 0 ? x : y).plantas.length > 0).map((c) => c.id) }));
+  const deCaras = caras?.variantes.map((va) => ({ sentido: va.sentido, nombre: va.nombre, partes: va.partes, casos: casosDe(va, (va.eje === 0 ? x : y).plantas.length > 0).map((c) => c.id) }));
   const casos = deCaras ? deCaras.flatMap((c) => c.casos) : CASOS_VIENTO.map((c) => c.id);
   if (deCaras) {
     const suyos = new Set(casos);
@@ -411,7 +412,21 @@ export function calcularViento(m: ModeloFisico): CalculoViento | null {
   const provincia = oz?.tipo === "provincia" ? { ine: oz.provincia.ine, nombre: oz.provincia.nombre, ...(oz.provincia.frontera ? { frontera: oz.provincia.frontera.eolica } : {}) } : undefined;
   if (provincia?.frontera && v.qb === undefined)
     avisos.push({ codigo: "viento/zona-frontera", mensaje: `La zona eólica ${zona} es la de la capital de ${provincia.nombre}, y la figura D.1 parte la provincia: ${provincia.frontera} Si la obra cae al otro lado de la línea, escriba la zona.` });
-  return { viento: { zona, zonaOrigen: oz?.tipo === "provincia" ? "provincia" : "escrita", ...(provincia ? { provincia } : {}), qb, qbOrigen, aspereza: v.aspereza, rasante, altura, x, y, casos, ...(caras && deCaras ? { caras: { variantes: deCaras, caras: caras.caras, plantas: [...caras.plantas] } } : {}) }, errores, avisos };
+  return { viento: { zona, zonaOrigen: oz?.tipo === "provincia" ? "provincia" : "escrita", ...(provincia ? { provincia } : {}), qb, qbOrigen, aspereza: v.aspereza, rasante, altura, x, y, casos, ...(caras && deCaras ? { caras: { variantes: deCaras, motivos: motivosCasos({ ...caras.motivos, forjados: x.plantas.length + y.plantas.length > 0 }), caras: caras.caras, plantas: [...caras.plantas] } } : {}) }, errores, avisos };
+}
+
+/** Lo que lleva un caso del viento del programa, con su motivo (VC4); vacía si no es suyo. */
+export function explicarCasoViento(v: VientoCalculado, caso: string): Decision[] {
+  const va = v.caras?.variantes.find((x) => x.casos.includes(caso));
+  if (va) {
+    const d = va.sentido[1] === "X" ? v.x : v.y;
+    // Con forjados, dos casos por reparto: con +e y con −e, en ese orden
+    return [...va.partes, ...(va.casos.length > 1 ? partesForjados(d, va.casos[0] === caso ? 1 : -1) : [])];
+  }
+  const c = v.caras ? undefined : CASOS_VIENTO.find((x) => x.id === caso);
+  if (!c) return [];
+  const d = c.eje === 0 ? v.x : v.y;
+  return [...partesCaso({ sentido: `${c.signo > 0 ? "+" : "-"}${d.eje}` }), ...partesForjados(d, c.exc)];
 }
 
 /** Los casos de un reparto en las caras: uno o, si hay forjados con viento en su dirección, con +e y con −e. */

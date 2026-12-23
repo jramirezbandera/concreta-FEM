@@ -299,8 +299,8 @@ export function origenUrl(url: string): Origen {
 }
 
 /** Guardar sin carpeta (un proyecto arrastrado, o en Firefox y Safari): se descarga el fichero. */
-export function descargar(texto: string, nombre: string): void {
-  const url = URL.createObjectURL(new Blob([texto], { type: "application/json" }));
+export function descargar(texto: string | Uint8Array<ArrayBuffer>, nombre: string, tipo = "application/json"): void {
+  const url = URL.createObjectURL(new Blob([texto], { type: tipo }));
   const a = document.createElement("a");
   a.href = url;
   a.download = nombre;

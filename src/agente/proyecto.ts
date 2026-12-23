@@ -9,6 +9,7 @@
 import type { ModeloFisico, OpcionesCompilacion } from "../compilador/fisico.ts";
 import type { ArmadoProyecto } from "./armaduraBase.ts";
 import type { ObraProyecto } from "./obra.ts";
+import type { PlanosProyecto } from "../planos/datos.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { validarEsquema, type EsquemaRaiz } from "../compilador/esquema.ts";
 import esquemaProyecto from "./proyecto.schema.json" with { type: "json" };
@@ -50,6 +51,11 @@ export interface Proyecto {
    * defecto de cada tipo de elemento. Sólo para lo que se crea: no entran en la huella ni en el cálculo.
    */
   obra?: ObraProyecto;
+  /**
+   * PL: los planos (`docs/fem3d/planos.md`): los datos de su cajetín y, si no se dejan al programa, su
+   * formato y su escala. No entran en la huella ni en el cálculo.
+   */
+  planos?: PlanosProyecto;
 }
 
 /**

@@ -15,6 +15,7 @@ import { fmt } from "../fmt.ts";
 import { usePedido } from "../sesion/usePedido.ts";
 import { textoApp } from "../fmt.ts";
 import { useLetra } from "./CroquisForjado.tsx";
+import { Decisiones } from "./Decisiones.tsx";
 
 const W = 262;
 const M = 18;
@@ -94,7 +95,6 @@ export function VientoCara({ id, fila, escribir }: { id: string; fila: Readonly<
     caso.cpi && "con el viento dentro",
     cara.abierta && media !== 0 && (caso.tabla.includes("d/4") ? "con la resultante a un cuarto del borde de barlovento" : caso.tabla.includes("un solo") && "sólo en este faldón"),
   ].filter(Boolean);
-  // Un porche y lo escrito a mano no dependen del área de la pieza
   const conArea = caso.zonas.some((z) => z.cpe1 !== z.cpe10);
   return (
     <>
@@ -121,6 +121,20 @@ export function VientoCara({ id, fila, escribir }: { id: string; fila: Readonly<
         {elegida.casos.length > 4 ? `${signo(elegida.casos[0]!)} a ${signo(elegida.casos.at(-1)!)}` : elegida.casos.map(signo).join(", ")}
         {suyas.length > 1 ? `: ${que.join(", ")}` : ""}
       </p>
+      <CasoDeCara cara={cara} caso={caso} sentido={sentido} qb={d.viento!.qb} />
+      <Decisiones ds={cara.decisiones} />
+      <CoeficienteAMano sentido={sentido} fila={fila} escribir={escribir} />
+      {conArea && <PorPieza cara={cara} />}
+    </>
+  );
+}
+
+/** Un caso en una cara: sus zonas dibujadas, la tabla de coeficientes y la cuenta. */
+export function CasoDeCara({ cara, caso, sentido, qb }: { cara: CaraViento; caso: CaraViento["casos"][number]; sentido: Sentido; qb: number }) {
+  // Un porche y lo escrito a mano no dependen del área de la pieza
+  const conArea = caso.zonas.some((z) => z.cpe1 !== z.cpe10);
+  return (
+    <>
       <Zonas cara={cara} caso={caso} sentido={sentido} />
       <table className="tb viento-zonas">
         <thead>
@@ -147,10 +161,8 @@ export function VientoCara({ id, fila, escribir }: { id: string; fila: Readonly<
         </tbody>
       </table>
       <p className="nota">
-        qe = qb · ce = {fmt(d.viento!.qb, 2)} · {fmt(cara.ce, 2)} = {fmt(cara.qe, 2)} kN/m², a {fmt(cara.h, 2)} m de altura{caso.aMano ? "" : `. Tabla ${caso.tabla}`}.{caso.cpi ? ` Con los huecos abiertos, dentro hay ${caso.cpi > 0 ? "presión" : "succión"}: cpi = ${fmt(caso.cpi, 2)}, que se resta.` : ""} En total, {resultante(caso.F)}.
+        qe = qb · ce = {fmt(qb, 2)} · {fmt(cara.ce, 2)} = {fmt(cara.qe, 2)} kN/m², a {fmt(cara.h, 2)} m de altura{caso.aMano ? "" : `. Tabla ${caso.tabla}`}.{caso.cpi ? ` Con los huecos abiertos, dentro hay ${caso.cpi > 0 ? "presión" : "succión"}: cpi = ${fmt(caso.cpi, 2)}, que se resta.` : ""} En total, {resultante(caso.F)}.
       </p>
-      <CoeficienteAMano sentido={sentido} fila={fila} escribir={escribir} />
-      {conArea && <PorPieza cara={cara} />}
     </>
   );
 }

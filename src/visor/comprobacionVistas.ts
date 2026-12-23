@@ -17,6 +17,7 @@
  * Los aprovechamientos son los de las fichas (`alDia`, lo mismo que la tabla y la planta). Puro: sin IO.
  */
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
+import { LARGO_DIBUJADO } from "../editor/encepados.ts";
 import { cantoSeccion, intervalosRecta, PROFUNDIDAD_ALZADO, SENO_PARALELO, vistaAlzado, type OpcionesAlzado, type PlanoAlzado } from "../agente/render/alzado.ts";
 import { cajaDe, numeroFijo, type EntradaLeyenda, type Escena, type ExtremoRotulado, type Primitiva } from "../agente/render/escena.ts";
 import { anchoViga, ejeSeccion, porId, type DatosVista } from "../agente/render/modelo.ts";
@@ -48,7 +49,7 @@ const rect = (u0: number, u1: number, z0: number, z1: number): Vec2[] => [
 
 const valor = (p: FichaComprobacion) => (p.aprovechamiento === null ? "—" : numeroFijo(p.aprovechamiento, 2));
 
-const NOMBRE: Record<TipoComprobacion, string> = { pilares: "los tramos de pilar", vigas: "los vanos de las vigas", losas: "las losas", punzonamiento: "el punzonamiento junto a cada pilar", muros: "los muros", zapatas: "las zapatas" };
+const NOMBRE: Record<TipoComprobacion, string> = { pilares: "los tramos de pilar", vigas: "los vanos de las vigas", losas: "las losas", punzonamiento: "el punzonamiento junto a cada pilar", muros: "los muros", zapatas: "las zapatas", encepados: "los encepados" };
 
 /** Lo que una ficha dice de sí misma en un extremo rotulado. */
 const extremo = (p: FichaComprobacion, punto: Vec2): ExtremoRotulado => ({
@@ -282,7 +283,7 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
       textos.push({ tipo: "texto", p: donde, texto: `${p.pieza} ${valor(p)}`, tamano: 11, ancla: "medio", dy: 4, fondo: true, prioridad: clase === "no-cumple" ? 60 : 50, objeto: p.pieza });
       if (p.aprovechamiento !== null) extremos.push(extremo(p, donde));
     }
-  } else if (tipo === "zapatas") {
+  } else if (tipo === "zapatas" || tipo === "encepados") {
     // CO5: la zapata debajo de la base de su pilar (la cota de su planta es su cara superior), cortada por el plano
     for (const p of fichas) {
       const g = p.geometria.tipo === "zapatas" ? p.geometria : undefined;
@@ -294,6 +295,43 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
       const us = g.contorno.map(uu);
       const [a, b] = [Math.min(...us), Math.max(...us)];
       anotar(p, [rect(a, b, z - h, z)], [(a + b) / 2, z - h / 2], `${p.pieza} ${valor(p)}`);
+    }
+    // EP3: el encepado, con los primeros metros de sus micropilotes
+    for (const p of fichas) {
+      const g = p.geometria.tipo === "encepado" ? p.geometria : undefined;
+      const h = p.armado.tipo === "encepado" ? p.armado.armado?.h : undefined;
+      const z = cotaDe(p.planta);
+      if (!g?.contorno || h === undefined || z === null) continue;
+      const ws = g.contorno.map(ww);
+      if (Math.min(...ws) > prof || Math.max(...ws) < -prof) continue;
+      const us = g.contorno.map(uu);
+      const [a, b] = [Math.min(...us), Math.max(...us)];
+      const largo = Math.min(LARGO_DIBUJADO, g.micropilote?.longitud ?? LARGO_DIBUJADO);
+      for (const m of g.micropilotes ?? []) P.push({ tipo: "poligono", anillos: [rect(uu(m.punto) - g.perforacion / 2000, uu(m.punto) + g.perforacion / 2000, z - h - largo, z - h)], estilo: "micropilote", objeto: p.objeto ?? p.pieza });
+      anotar(p, [rect(a, b, z - h, z)], [(a + b) / 2, z - h / 2], `${p.pieza} ${valor(p)}`);
+    }
+    // EP4: los corridos: lo que el plano corta de cada uno, o su proyección si está cerca sin cortarlo
+    for (const p of fichas) {
+      const g = p.geometria.tipo === "encepadoCorrido" ? p.geometria : undefined;
+      const h = p.armado.tipo === "encepadoCorrido" ? p.armado.armado?.h : undefined;
+      const z = cotaDe(p.planta);
+      if (!g?.anillos.length || h === undefined || z === null) continue;
+      const todos = g.anillos.flat();
+      const ws = todos.map(ww);
+      if (Math.min(...ws) > prof || Math.max(...ws) < -prof) continue;
+      const us = todos.map(uu);
+      const cortes = Math.min(...ws) < 0 && Math.max(...ws) > 0 ? intervalosRecta(g.anillos, plano.desde, dir) : [];
+      const trozos = cortes.length ? cortes : [[Math.min(...us), Math.max(...us)] as [number, number]];
+      const largo = Math.min(LARGO_DIBUJADO, g.micropilote?.longitud ?? LARGO_DIBUJADO);
+      const vistos = new Set<number>();
+      for (const m of g.micropilotes ?? []) {
+        const a = Math.round(uu(m.punto) * 1000) / 1000;
+        if (vistos.has(a) || Math.abs(ww(m.punto)) > Math.max(prof, 1) || !trozos.some(([x, y]) => a >= x - 1e-6 && a <= y + 1e-6)) continue;
+        vistos.add(a);
+        P.push({ tipo: "poligono", anillos: [rect(a - g.perforacion / 2000, a + g.perforacion / 2000, z - h - largo, z - h)], estilo: "micropilote", objeto: p.objeto ?? p.pieza });
+      }
+      const mayor = trozos.reduce((m, x) => (x[1] - x[0] > m[1] - m[0] ? x : m));
+      anotar(p, trozos.map(([a, b]) => rect(a, b, z - h, z)), [(mayor[0] + mayor[1]) / 2, z - h / 2], `${p.pieza} ${valor(p)}`);
     }
     // ZC: las combinadas, igual (con su canto)
     for (const p of fichas) {
@@ -366,7 +404,7 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
       tituloLeyenda: "Aprovechamiento (la comprobación que manda)",
       notas: [
         "Rótulo: el aprovechamiento de la comprobación que manda (la que no cumple, si la hay; si no, la de agotamiento más alta). Todas, en la ficha de cada pieza.",
-        ...(tipo === "vigas" ? ["Cada vano, entre las caras de sus apoyos; las barras, enteras."] : tipo === "zapatas" ? ["Cada zapata, bajo la base de su pilar o de su muro, con su canto; las vigas de cimentación, entre ellas."] : tipo === "muros" ? ["Cada muro del plano, de su base a su cabeza, con sus huecos; los que lo cruzan, cortados."] : tipo === "punzonamiento" ? ["De cada unión, la losa cortada a 2·d de las caras del pilar (el perímetro crítico, visto en el plano)."] : []),
+        ...(tipo === "vigas" ? ["Cada vano, entre las caras de sus apoyos; las barras, enteras."] : tipo === "encepados" ? [`Cada encepado, bajo la base de su pilar o de su muro, con ${LARGO_DIBUJADO} m como mucho de sus micropilotes; las vigas de cimentación, entre ellos.`] : tipo === "zapatas" ? ["Cada zapata, bajo la base de su pilar o de su muro, con su canto; las vigas de cimentación, entre ellas."] : tipo === "muros" ? ["Cada muro del plano, de su base a su cabeza, con sus huecos; los que lo cruzan, cortados."] : tipo === "punzonamiento" ? ["De cada unión, la losa cortada a 2·d de las caras del pilar (el perímetro crítico, visto en el plano)."] : []),
         ...notasArmadoMuros(usadoMuros),
         ...(!usadas.size ? [`El plano no ve ninguna parte de ${NOMBRE[tipo]}.`] : []),
         ...base.notas,
@@ -404,8 +442,8 @@ export function clasesSolido(s: Sesion, tipo: Exclude<TipoComprobacion, "punzona
     usadas.add(c);
     return 1 + CLASES.indexOf(c);
   };
-  const tipoSolido = tipo === "pilares" ? "pilar" : tipo === "vigas" ? "viga" : tipo === "zapatas" ? "zapata" : tipo === "muros" ? "muro" : "losa";
-  if (tipo === "zapatas") {
+  const tipoSolido = tipo === "pilares" ? "pilar" : tipo === "vigas" ? "viga" : tipo === "zapatas" || tipo === "encepados" ? "zapata" : tipo === "muros" ? "muro" : "losa";
+  if (tipo === "zapatas" || tipo === "encepados") {
     // CO5: el prisma de cada zapata (`<pilar>/Z`, el de `piezasZapatas`), por su pilar
     // CO5-j: y el de cada viga de cimentación, por su id de selección
     const por = new Map(r.valor.fichas.map((p) => [p.objeto ?? idZapata(p.pieza), de(p)]));
@@ -485,7 +523,7 @@ export function clasesSolido(s: Sesion, tipo: Exclude<TipoComprobacion, "punzona
       leyenda: [...leyendaClases(usadas), ...leyendaArmadoMuros(usadoMuros)],
       tituloLeyenda: "Aprovechamiento (la comprobación que manda)",
       notas: [
-        `Cada ${tipo === "pilares" ? "tramo de pilar" : tipo === "vigas" ? "vano de viga" : tipo === "zapatas" ? "zapata" : tipo === "muros" ? "muro" : "losa"}, del color del aprovechamiento de la comprobación que manda; lo demás, en gris. Los valores, en la planta y en la tabla.`,
+        `Cada ${tipo === "pilares" ? "tramo de pilar" : tipo === "vigas" ? "vano de viga" : tipo === "zapatas" ? "zapata" : tipo === "encepados" ? "encepado" : tipo === "muros" ? "muro" : "losa"}, del color del aprovechamiento de la comprobación que manda; lo demás, en gris. Los valores, en la planta y en la tabla.`,
         ...(tipo === "vigas" ? ["Lo de sobre un apoyo, con el vano más cercano."] : tipo === "zapatas" ? ["Una zapata sin medidas, con su contorno provisional y 0,5 m de canto."] : []),
         ...notasArmadoMuros(usadoMuros),
       ],

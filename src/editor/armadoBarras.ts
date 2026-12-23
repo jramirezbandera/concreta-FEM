@@ -17,7 +17,7 @@ export interface CampoArmado {
   ruta: string;
   etiqueta: string;
   /** Un sí o un no (vacío, automático), un número de barras, un diámetro (mm, de la serie), una medida en mm o, en una zapata, en m. */
-  clase: "n" | "diametro" | "mm" | "m" | "siNo";
+  clase: "n" | "diametro" | "mm" | "m" | "siNo" | "filas";
   /** Puede quedar vacío aunque su grupo esté. */
   opcional?: boolean;
   /** Lo que vale vacío (las ramas de un cerco: 2): se enseña en gris en el campo. */
@@ -240,6 +240,46 @@ export function gruposArmado(p: ArmadoParte): GrupoArmado[] {
       barras("superior", "Superior, a lo largo", true),
     ];
   }
+  if (p.tipo === "encepado") {
+    // EP3: cuántos micropilotes y cómo, el canto y las cinco armaduras (el giro, el hormigón y las tierras, en Modelo)
+    const rejilla = (ruta: string, titulo: string): GrupoArmado => ({ titulo, ruta, campos: [{ ruta: `${ruta}.diametro`, etiqueta: "Ø", clase: "diametro" }, { ruta: `${ruta}.separacion`, etiqueta: "cada (mm)", clase: "mm" }] });
+    const n = p.armado?.n;
+    const banda = n === 2 ? "barras" : "por banda";
+    return [
+      { titulo: "Micropilotes", ruta: "", campos: [{ ruta: "n", etiqueta: "número (2, 3, 4 o 6)", clase: "n" }, { ruta: "separacion", etiqueta: "separación (m)", clase: "m" }, ...(n === 6 ? [{ ruta: "separacionX", etiqueta: "entre columnas (m)", clase: "m" as const, opcional: true, defecto: "la de las filas" }] : [])] },
+      { titulo: "Canto", ruta: "", campos: [{ ruta: "h", etiqueta: "h (m)", clase: "m" }] },
+      { titulo: "Tirantes, abajo", ruta: "inferior", campos: [{ ruta: "inferior.nx", etiqueta: banda, clase: "n" }, ...(n === 4 || n === 6 ? [{ ruta: "inferior.ny", etiqueta: "en la otra dirección", clase: "n" as const, opcional: true, defecto: "las mismas" }] : []), { ruta: "inferior.diametro", etiqueta: "Ø", clase: "diametro" }] },
+      { titulo: "Superior", ruta: "superior", campos: [{ ruta: "superior.n", etiqueta: banda, clase: "n" }, { ruta: "superior.diametro", etiqueta: "Ø", clase: "diametro" }] },
+      cercos("cercos", "Cercos de cada banda"),
+      rejilla("caras", "Horizontales en las caras"),
+      rejilla("malla", "Malla de arriba y de abajo"),
+    ];
+  }
+  if (p.tipo === "encepadoCorrido") {
+    // EP4: cómo van los micropilotes bajo el muro, el canto y su armado (el lindero, la solera, el hormigón y las tierras, en Modelo)
+    const largas = (ruta: "inferior" | "superior", titulo: string): GrupoArmado => ({ titulo, ruta, campos: [{ ruta: `${ruta}.n`, etiqueta: "barras", clase: "n" }, { ruta: `${ruta}.diametro`, etiqueta: "Ø", clase: "diametro" }] });
+    const enDos = p.armado?.filas !== 1;
+    const aTraves = enDos || !!p.armado?.transversal || !!p.armado?.lindero;
+    return [
+      { titulo: "Micropilotes", ruta: "", campos: [{ ruta: "filas", etiqueta: "cómo van", clase: "filas" }, { ruta: "separacion", etiqueta: "a no más de (m)", clase: "m" }, ...(enDos ? [{ ruta: "entreFilas", etiqueta: "entre filas (m)", clase: "m" as const }] : [])] },
+      { titulo: "Canto", ruta: "", campos: [{ ruta: "h", etiqueta: "h (m)", clase: "m" }] },
+      largas("inferior", "A lo largo, abajo"),
+      largas("superior", "A lo largo, arriba"),
+      ...(aTraves ? [{ titulo: "A través, sobre cada micropilote", ruta: "transversal", ...(enDos ? {} : { opcional: true }), campos: [{ ruta: "transversal.n", etiqueta: "abajo", clase: "n" as const }, { ruta: "transversal.superior", etiqueta: "arriba", clase: "n" as const, opcional: true, defecto: "0" }, { ruta: "transversal.diametro", etiqueta: "Ø", clase: "diametro" as const }] }] : []),
+      cercos("cercos", "Cercos"),
+      { titulo: "Horizontales en las caras", ruta: "caras", campos: [{ ruta: "caras.diametro", etiqueta: "Ø", clase: "diametro" }, { ruta: "caras.separacion", etiqueta: "cada (mm)", clase: "mm" }] },
+    ];
+  }
+  if (p.tipo === "micropilote")
+    return [
+      ...(p.conTope
+        ? []
+        : ([
+            { titulo: "Tubo", ruta: "tubo", campos: [{ ruta: "tubo.de", etiqueta: "Ø exterior (mm)", clase: "mm" }, { ruta: "tubo.e", etiqueta: "espesor (mm)", clase: "mm" }] },
+            { titulo: "Longitud", ruta: "", campos: [{ ruta: "longitud", etiqueta: "bajo el encepado (m)", clase: "m" }] },
+          ] as GrupoArmado[])),
+      { titulo: "Placa de cabeza", ruta: "", campos: [{ ruta: "placa", etiqueta: "lado (mm)", clase: "mm" }] },
+    ];
   if (p.tipo === "vigasCimentacion")
     // CO5-j: la sección y el armado corrido de la viga (los pilares que une y si es centradora, en Modelo)
     return [
@@ -306,7 +346,7 @@ export function borradorArmado(armado: unknown, grupos: readonly GrupoArmado[]):
   for (const g of grupos)
     for (const c of g.campos) {
       const v = leerRuta(armado, c.ruta);
-      b[c.ruta] = typeof v === "number" ? String(v).replace(".", ",") : typeof v === "boolean" ? (v ? "si" : "no") : "";
+      b[c.ruta] = typeof v === "number" ? String(v).replace(".", ",") : typeof v === "boolean" ? (v ? "si" : "no") : v === "tresbolillo" ? v : "";
     }
   return b;
 }
@@ -336,6 +376,10 @@ export function armadoDeBorrador(previo: unknown, grupos: readonly GrupoArmado[]
         escribirRuta(a, c.ruta, t === "si");
         continue;
       }
+      if (c.clase === "filas" && t === "tresbolillo") {
+        escribirRuta(a, c.ruta, t);
+        continue;
+      }
       const v = Number(t.replace(",", "."));
       if (!Number.isFinite(v)) return { ok: false, error: `«${t}» no es un número («${c.etiqueta}» en «${g.titulo}»).` };
       escribirRuta(a, c.ruta, v);
@@ -360,6 +404,10 @@ export function armadoParcial(previo: unknown, grupos: readonly GrupoArmado[], b
     for (const [i, c] of g.campos.entries()) {
       if (c.clase === "siNo") {
         escribirRuta(a, c.ruta, textos[i] ? textos[i] === "si" : undefined);
+        continue;
+      }
+      if (c.clase === "filas" && textos[i] === "tresbolillo") {
+        escribirRuta(a, c.ruta, textos[i]);
         continue;
       }
       const v = textos[i] === "" ? NaN : Number(textos[i]!.replace(",", "."));
@@ -399,7 +447,7 @@ export function ponerArmado(previo: ArmadoProyecto | undefined, tipo: TipoCompro
     const b = (a.forjados ??= {}) as Record<string, unknown>;
     if (valor) b[p.pieza] = valor;
     else delete b[p.pieza];
-  } else if (tipo === "zapatas" && p.armado?.tipo === "vigasCimentacion") {
+  } else if ((tipo === "zapatas" || tipo === "encepados") && p.armado?.tipo === "vigasCimentacion") {
     // CO5-j: la viga entera (su sección y su armado); quitarla deja los pilares que une y su hormigón, que son de Modelo.
     // Una centradora que aún no estaba en el proyecto entra con el primer id libre
     const b = (a.vigasCimentacion ??= {}) as unknown as Record<string, Record<string, unknown>>;
@@ -409,6 +457,21 @@ export function ponerArmado(previo: ArmadoProyecto | undefined, tipo: TipoCompro
     const posicion = { de: previa?.de ?? p.armado.de, a: previa?.a ?? p.armado.a, ...(previa?.material !== undefined ? { material: previa.material } : {}) };
     if (valor) b[id] = { ...valor, ...posicion };
     else if (previa) b[id] = posicion;
+  } else if (tipo === "encepados") {
+    if (p.armado?.tipo === "micropilote") {
+      if (valor && Object.keys(valor).length) a.micropilote = valor as never;
+      else delete a.micropilote;
+    } else if (p.armado?.tipo === "encepadoCorrido") {
+      // EP4: igual, con su lindero, su solera, su hormigón y sus tierras; una transversal vaciada, fuera
+      const b = (a.encepadosCorridos ??= {}) as unknown as Record<string, Record<string, unknown>>;
+      const previa = b[p.pieza] ?? {};
+      b[p.pieza] = Object.fromEntries(Object.entries((valor as Record<string, unknown> | null) ?? previa).filter(([k, v]) => (valor ? !(v && typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length) : POSICION_ENCEPADO_CORRIDO.includes(k))));
+    } else {
+      // EP3: quitar el armado deja el encepado (es de Modelo) con su giro, su hormigón y sus tierras
+      const b = (a.encepados ??= {}) as unknown as Record<string, Record<string, unknown>>;
+      const previa = b[p.pieza] ?? {};
+      b[p.pieza] = valor ? (valor as Record<string, unknown>) : Object.fromEntries(Object.entries(previa).filter(([k]) => POSICION_ENCEPADO.includes(k)));
+    }
   } else if (tipo === "muros") {
     // MU5: el armado del muro entero
     const b = (a.muros ??= {}) as Record<string, unknown>;
@@ -454,6 +517,12 @@ export function ponerArmado(previo: ArmadoProyecto | undefined, tipo: TipoCompro
   return a;
 }
 
+/** EP3: lo de un encepado que no es su armado: su giro, su hormigón y sus tierras (se editan en Modelo). */
+export const POSICION_ENCEPADO: readonly string[] = ["giro", "material", "tierras"];
+
+/** EP4: lo de un encepado corrido que no es su armado (se edita en Modelo). */
+export const POSICION_ENCEPADO_CORRIDO: readonly string[] = ["lindero", "solera", "material", "tierras"];
+
 /** MU5: lo de una zapata corrida que no es su armado: su lindero, su reparto, sus centradoras, su hormigón y sus tierras (se editan en Modelo; quitar el armado los deja). */
 export const POSICION_CORRIDA: readonly string[] = ["lindero", "reparto", "centradoras", "material", "tierras"];
 
@@ -481,6 +550,9 @@ export function leerArmado(a: ArmadoProyecto | undefined, tipo: TipoComprobacion
     // CO2-m: la superior de los apoyos, como corridas más refuerzo (la misma sección), que es como se edita
     return v ? (conRefuerzos(v) as unknown as Record<string, unknown>) : undefined;
   }
+  if (p.armado?.tipo === "micropilote") return (a?.micropilote ?? undefined) as Record<string, unknown> | undefined;
+  if (p.armado?.tipo === "encepado") return de("encepados", p.pieza);
+  if (p.armado?.tipo === "encepadoCorrido") return de("encepadosCorridos", p.pieza);
   if (p.armado?.tipo === "vigasCimentacion") return p.armado.id !== undefined ? de("vigasCimentacion", p.armado.id) : undefined;
   if (p.armado?.tipo === "zapataCorrida") return de("zapatasCorridas", p.pieza);
   if (p.armado?.tipo === "zapataCombinada") return p.armado.id !== undefined ? de("zapatasCombinadas", p.armado.id) : undefined;

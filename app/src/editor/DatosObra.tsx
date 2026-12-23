@@ -17,6 +17,7 @@
  *    el revestimiento por tipo de pieza) y MD: la clase de servicio de la madera (`obra.madera`). Fuera
  *    del cálculo: sólo en la comprobación.
  * 5. Acciones, plantas y casos: resúmenes con su acceso (las fichas y gestores que ya existen).
+ * 5b. EP3: los micropilotes: el terreno por capas o lo que resiste cada uno, y con qué se hacen.
  * 6. Normas: una línea, sin elegir.
  *
  * V5: a la izquierda, un índice con lo que hay puesto en cada parte y lo que le falta.
@@ -27,7 +28,7 @@
  */
 import { Flame, MapPin } from "lucide-react";
 import { useMemo, useState } from "react";
-import { IcCasos, IcMateriales, IcObra, IcZapata } from "../armazon/iconos.tsx";
+import { IcCasos, IcEncepado, IcMateriales, IcObra, IcZapata } from "../armazon/iconos.tsx";
 import { PaginaConIndice, Parte, type ParteIndice } from "./Indice.tsx";
 import { DATOS_TERRENO, FAMILIA_OBRA, NOMBRE_TIPO_OBRA, TIPOS_OBRA, type DatosTerreno, type ObraProyecto, type TipoObra } from "../../../src/agente/obra.ts";
 import { DATOS_ARMADO } from "../../../src/comprobaciones/armado.ts";
@@ -50,6 +51,8 @@ import { borradorProteccion, leerProteccion, OPCIONES_R, TEXTO_SERVICIO, type Bo
 import type { IncendioObra, Resistencia, TipoIncendio } from "../../../src/comprobaciones/incendio/datos.ts";
 import { CLASE_SERVICIO_DEFECTO, CLASES_SERVICIO, type ClaseServicio } from "../../../src/comprobaciones/madera/datos.ts";
 import { CampoRevestimiento } from "./Proteccion.tsx";
+import { ParteMicropilotes } from "./ParteMicropilotes.tsx";
+import { borradorMicropilotes, leerMicropilotes } from "../../../src/editor/micropilotesDatos.ts";
 
 const AYUDA = {
   nombre: "El nombre de la obra: sale en la barra de título, en «Mis proyectos» y en el informe. No cambia el cálculo.",
@@ -99,6 +102,8 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
     const t = p.obra?.terreno ?? {};
     return Object.fromEntries(CAMPOS_TERRENO.map((c) => [c.k, textoNumero(t[c.k])])) as Record<keyof DatosTerreno, string>;
   });
+  // EP3: el terreno por capas (o lo que resiste cada uno) y los micropilotes
+  const [micro, setMicro] = useState(() => borradorMicropilotes(p.obra));
   const [recTierras, setRecTierras] = useState(textoNumero(p.obra?.armado?.recubrimientoTierras));
   const [recZapatas, setRecZapatas] = useState(textoNumero(p.obra?.armado?.recubrimientoZapatas));
   const [rigidas, setRigidas] = useState(p.obra?.armado?.zapatasRigidas ?? DATOS_ARMADO.zapatasRigidas);
@@ -155,11 +160,22 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
     const obra: ObraProyecto = { ...p.obra, ...(uso ? { uso } : {}) };
     if (!uso) delete obra.uso;
     // CO5: el terreno y el recubrimiento de las zapatas (lo que no es un número lo dice el pie)
-    const t: DatosTerreno = {};
+    // Lo del terreno que no está en este diálogo (las capas de los micropilotes, el balasto de las combinadas), como estaba
+    const t: DatosTerreno = { ...p.obra?.terreno };
     for (const c of CAMPOS_TERRENO) {
       const v = leerNumero(terreno[c.k]);
       if (v !== undefined && !Number.isFinite(v)) return { error: `${c.nombre}: «${terreno[c.k]}» no es un número.` };
       if (v !== undefined) t[c.k] = v;
+      else delete t[c.k];
+    }
+    // EP3: sin tocarlo, como estaba en el fichero
+    if (JSON.stringify(micro) !== JSON.stringify(borradorMicropilotes(p.obra))) {
+      const r = leerMicropilotes(micro, t);
+      if (!r.ok) return { error: `Micropilotes. ${r.error}` };
+      for (const k of ["capas", "cota", "nivelFreatico"] as const) delete t[k];
+      Object.assign(t, r.terreno);
+      if (r.micropilotes) obra.micropilotes = r.micropilotes;
+      else delete obra.micropilotes;
     }
     if (Object.keys(t).length) obra.terreno = t;
     else delete obra.terreno;
@@ -227,7 +243,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
       ops.push(...r.operaciones);
     }
     return { operaciones: ops, vacio: ops.length === 0 };
-  }, [emp.valor, nombre, descripcion, uso, materiales, existentes, aCambiar, conViento, conSismo, terreno, recTierras, recZapatas, rigidas, enCalculo, balasto, a, p, m, servicio, rObra, rPlantas, zonas, porPlanta, revest, aridos, inc]);
+  }, [emp.valor, nombre, descripcion, uso, materiales, existentes, aCambiar, conViento, conSismo, terreno, micro, recTierras, recZapatas, rigidas, enCalculo, balasto, a, p, m, servicio, rObra, rPlantas, zonas, porPlanta, revest, aridos, inc]);
 
   /** Aplica lo escrito; true si se pudo (o no había nada). */
   const escribir = (): boolean => {
@@ -286,11 +302,13 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
   const rs = [...Object.values(rPlantas), ...zonas.map((z) => String(z.resistencia))].filter((r) => r && r !== "0" && r !== rObra);
   const conR = [...new Set([...(rObra && rObra !== "0" ? [rObra] : []), ...rs])].map((r) => `R ${r}`);
   const conMadera = m.materiales.some((x) => x.tipo === "madera") || !!servicio;
+  const conEncepados = Object.keys(p.armado?.encepados ?? {}).length > 0;
   const partes: ParteIndice[] = [
     { id: "proyecto", titulo: "Proyecto", icono: IcObra, estado: nombre.trim() ? (uso ? `${nombre.trim()} · uso ${uso}` : nombre.trim()) : "Sin nombre", tono: nombre.trim() ? "ok" : "falta" },
     { id: "emplazamiento", titulo: "Emplazamiento", icono: MapPin, estado: !lugar ? "Falta el municipio" : emp.altitud.trim() ? `${lugar} · ${emp.altitud.trim()} m` : `${lugar} · falta la altitud`, tono: lugar && emp.altitud.trim() ? "ok" : "falta" },
     { id: "materiales", titulo: "Materiales", icono: IcMateriales, estado: matsPuestos.length ? matsPuestos.join(" · ") : "El más usado de cada tipo", tono: matsPuestos.length ? "ok" : "no" },
     { id: "cimentacion", titulo: "Terreno y zapatas", icono: IcZapata, estado: sinBalasto ? "Falta el balasto" : tension ? `${fmt(tension, 0)} kPa${enCalculo ? " · en el cálculo" : ""}` : "Falta la tensión admisible", tono: tension && !sinBalasto ? "ok" : "falta" },
+    { id: "micropilotes", titulo: "Micropilotes", icono: IcEncepado, estado: micro.modo === "tope" && micro.tope.compresion.trim() ? `${micro.tope.compresion.trim()} kN cada uno` : micro.modo === "capas" && micro.capas.length ? plural(micro.capas.length, "capa de terreno", "capas de terreno") : conEncepados ? "Falta el terreno por capas" : "Sin datos", tono: (micro.modo === "tope" ? micro.tope.compresion.trim() : micro.capas.length) ? "ok" : conEncepados ? "falta" : "no" },
     { id: "incendio", titulo: "Incendio", icono: Flame, estado: conR.length ? conR.join(" · ") : "No se comprueba", tono: conR.length ? "ok" : "no" },
     { id: "acciones", titulo: "Acciones y casos", icono: IcCasos, estado: deAcciones ? deAcciones[0]!.toUpperCase() + deAcciones.slice(1) : "Sin viento ni sismo", tono: deAcciones ? "ok" : "no" },
   ];
@@ -331,7 +349,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
         </>
       }
     >
-      <PaginaConIndice etiqueta="Partes de los datos de la obra" partes={partes}>
+      <PaginaConIndice etiqueta="Partes de los datos de la obra" partes={partes} inicial={pedido.parte}>
       {inicio && <p className="nota">Lo que decide la obra: dónde está, de qué uso es y sus materiales. Todo se puede cambiar después desde «Obra», en la barra de Modelo.</p>}
       <Parte id="proyecto" titulo="Proyecto">
         <div className="acc-form">
@@ -556,6 +574,8 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
         {enCalculo && leerNumero(balasto) === undefined && <p className="msj warn mt-2" data-sin-balasto>Escriba el balasto: sin él, las zapatas no entran en el cálculo.</p>}
         {!leerNumero(terreno.tensionAdmisible) && <p className="msj warn mt-2">Sin la tensión admisible, las zapatas no se comprueban ni se proponen.</p>}
       </Parte>
+
+      <ParteMicropilotes b={micro} onCambio={setMicro} />
 
       <Parte id="acciones" titulo="Acciones, plantas y casos" texto="Un resumen de lo que hay, con el acceso a su ficha.">
         <div className="resumenes">
