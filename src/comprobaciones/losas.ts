@@ -82,7 +82,7 @@ export interface OpcionesLosas {
 }
 
 const finito = (x: number) => (Number.isFinite(x) ? x : null);
-const AGOTAMIENTO = /\/(bending|cracking|shear|shear-max)$/;
+export const AGOTAMIENTO = /\/(bending|cracking|shear|shear-max)$/;
 
 function fila(f: FilaLosa, a: ArmadoForjado): FilaResumenLosa {
   const armado = f.refuerzos.length ? f.refuerzos.map((i) => `R${i + 1} ${textoBarrasForjado(a.refuerzos![i]!.barras)}`).join(" + ") : f.seccion === "abaco" ? "ábacos" : "base";

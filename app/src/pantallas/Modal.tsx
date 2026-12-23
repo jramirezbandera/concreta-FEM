@@ -16,6 +16,8 @@ import { Situacion } from "../armazon/Situacion.tsx";
 import { usePaneles } from "../armazon/paneles.ts";
 import { IcModal } from "../armazon/iconos.tsx";
 import { Cabecera, Seccion, AvisoDesactualizado } from "../componentes/comunes.tsx";
+import { Cifras, ComoSeLee, PerfilPlantas } from "./DibujosResultado.tsx";
+import { Plegado } from "../componentes/Plegado.tsx";
 import { Vacio } from "../componentes/Vacio.tsx";
 import { abrirGestor } from "../editor/referencia.tsx";
 import { BarraModos } from "../espacios/BarraModos.tsx";
@@ -28,6 +30,37 @@ import { conMalla, Fuente3DModelo, FuenteEscena, planoAlzado, ZonaVistas } from 
 import { Espectro } from "../editor/Espectro.tsx";
 
 const pct = (x: number) => `${fmt(100 * x, 1)} %`;
+
+/** Lo que hace sobre todo un modo, en palabras: hacia dónde lleva más masa. */
+function queMueve(masa: readonly number[]): string {
+  const i = masa.indexOf(Math.max(...masa));
+  if (!(masa[i]! > 0)) return "Sin masa que mover";
+  return ["Se mueve en X", "Se mueve en Y", "Gira en planta"][i]!;
+}
+
+/** El modo es sobre todo de giro: su forma se lee en el giro, no en el centro de masas. */
+const giraMas = (masa: readonly number[]): boolean => masa[2]! > Math.max(masa[0]!, masa[1]!);
+
+/** La masa efectiva de un modo en cada dirección y, con la marca, la acumulada hasta él. */
+function MasaModo({ m }: { m: { masaEfectiva: readonly number[]; acumulada: readonly number[] } }) {
+  return (
+    <div className="rs-barras" role="group" aria-label="Masa efectiva del modo">
+      {["En X", "En Y", "En giro"].map((nombre, i) => (
+        <div key={nombre}>
+          <span>{nombre}</span>
+          <span className="rs-barra" aria-hidden="true">
+            <i style={{ width: `${(100 * m.masaEfectiva[i]!).toFixed(1)}%` }} />
+            {m.acumulada[i] !== undefined && <em style={{ left: `${(100 * Math.min(1, m.acumulada[i]!)).toFixed(1)}%` }} />}
+          </span>
+          <span className="v">
+            {pct(m.masaEfectiva[i]!)}
+            {m.acumulada[i] !== undefined && <small>suman {pct(m.acumulada[i]!)}</small>}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function ModoModal() {
   const { proyecto } = useVisor();
@@ -238,66 +271,58 @@ export function ModoModal() {
 
   const propiedades = (
     <>
-      <Cabecera icono={IcModal} tipo="Modal" titulo={m ? `Modo ${m.modo}` : "Masas y modos"} detalle={<>Las masas salen de las cargas (G entero, Q por la fracción del art. 3.2 de la NCSE-02) y los modos, de la condensación exacta a los diafragmas rígidos: todos, tres por planta con masa.</>} />
+      <Cabecera icono={IcModal} tipo={m ? `Modo ${m.modo} de ${n}` : "Modal"} titulo={m ? queMueve(m.masaEfectiva) : "Masas y modos"} detalle={m ? "Cómo vibra el edificio en este modo y cuánta masa se mueve con él." : "Los modos de vibración, de las masas de las cargas."} />
       {sinSismo ? sinSismoAviso : modal.diagnosticos && <p className="msj fail">{modal.diagnosticos.map((y) => textoApp(y.mensaje)).join(" ")}</p>}
-      {m && (
-        <Seccion titulo={`Modo ${m.modo}`}>
-          <div className="fila">
-            <span>Periodo</span>
-            <span className="v">{fmt(m.T, 3)} s</span>
-          </div>
-          <div className="fila">
-            <span>Frecuencia</span>
-            <span className="v">{fmt(m.f, 3)} Hz</span>
-          </div>
-          <div className="fila">
-            <span>Masa efectiva X · Y · giro</span>
-            <span className="v">
-              {pct(m.masaEfectiva[0])} · {pct(m.masaEfectiva[1])} · {pct(m.masaEfectiva[2])}
-            </span>
-          </div>
-          <table className="tb">
-            <thead>
-              <tr>
-                <th>Planta</th>
-                <th>ux</th>
-                <th>uy</th>
-                <th>rz</th>
-              </tr>
-            </thead>
-            <tbody>
-              {md!.plantas.map((p, k) => (
-                <tr key={p.planta}>
-                  <td>{p.planta}</td>
-                  <td>{fmt(m.forma[k]![0], 3)}</td>
-                  <td>{fmt(m.forma[k]![1], 3)}</td>
-                  <td>{fmt(m.forma[k]![2], 4)}</td>
+      {m && md && (
+        <>
+          <Cifras
+            cifras={[
+              { nombre: "Periodo", valor: fmt(m.T, 3), unidad: "s" },
+              { nombre: "Frecuencia", valor: fmt(m.f, 2), unidad: "Hz" },
+            ]}
+          />
+          {giraMas(m.masaEfectiva) ? (
+            <PerfilPlantas plantas={md.plantas.map((p, k) => ({ planta: p.planta, z: p.cota, ux: m.forma[k]![2]! }))} z0={Math.min(0, ...zs)} nombres={["giro de cada planta"]} unidad="rad/m" nombre={`Giro de las plantas en el modo ${m.modo}`} />
+          ) : (
+            <PerfilPlantas plantas={md.plantas.map((p, k) => ({ planta: p.planta, z: p.cota, ux: m.forma[k]![0]!, uy: m.forma[k]![1]! }))} z0={Math.min(0, ...zs)} nombres={["en X", "en Y"]} unidad="la mayor, 1" nombre={`Forma del modo ${m.modo} por plantas`} />
+          )}
+          <Seccion titulo="Masa que mueve" valor="la marca, con los anteriores">
+            <MasaModo m={m} />
+          </Seccion>
+          <Plegado titulo="La forma, planta a planta" valor="ux, uy y giro">
+            <table className="tb">
+              <thead>
+                <tr>
+                  <th>Planta</th>
+                  <th>ux</th>
+                  <th>uy</th>
+                  <th>rz</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="nota">La forma en el centro de masas de cada planta, con la mayor traslación igual a 1 (rz en rad/m).</p>
-        </Seccion>
+              </thead>
+              <tbody>
+                {md.plantas.map((p, k) => (
+                  <tr key={p.planta}>
+                    <td>{p.planta}</td>
+                    <td>{fmt(m.forma[k]![0], 3)}</td>
+                    <td>{fmt(m.forma[k]![1], 3)}</td>
+                    <td>{fmt(m.forma[k]![2], 4)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="nota">En el centro de masas de cada planta, con la mayor traslación igual a 1 (rz en rad/m).</p>
+          </Plegado>
+        </>
       )}
       {md && (
-        <Seccion titulo="Masas" valor={`${fmt(md.masas.plantas, 1)} t vibran`}>
-          <div className="fila">
-            <span>Peso sísmico</span>
-            <span className="v">{fmt(md.peso, 0)} kN</span>
-          </div>
-          <div className="fila">
-            <span>Al terreno · repartida por cota</span>
-            <span className="v">
-              {fmt(md.masas.terreno, 1)} · {fmt(md.masas.repartida, 1)} t
-            </span>
-          </div>
+        <Plegado titulo="Masas" valor={`${fmt(md.masas.plantas, 1)} t · ${fmt(md.peso, 0)} kN`}>
           <table className="tb">
             <thead>
               <tr>
                 <th>Planta</th>
                 <th>Masa t</th>
-                <th>CM x · y m</th>
-                <th>r giro m</th>
+                <th>Centro x · y m</th>
+                <th>Radio de giro m</th>
               </tr>
             </thead>
             <tbody>
@@ -316,7 +341,10 @@ export function ModoModal() {
               ))}
             </tbody>
           </table>
-        </Seccion>
+          <p className="nota">
+            Las masas salen de las cargas: las permanentes enteras y las de uso con la fracción del art. 3.2 de la NCSE-02. {fmt(md.masas.terreno, 1)} t van directas al terreno y {fmt(md.masas.repartida, 1)} t, de nudos entre plantas, se reparten por su cota.
+          </p>
+        </Plegado>
       )}
       {s && (
         <Seccion titulo="Sismo del programa" valor="espectros de respuesta">
@@ -336,7 +364,9 @@ export function ModoModal() {
           </div>
           {s.direcciones.some((d) => d.thetaMaxima >= 0.1) && <p className="msj warn">θ llega a {fmt(Math.max(...s.direcciones.map((d) => d.thetaMaxima)), 2)}: hay que considerar los efectos de segundo orden (art. 3.8){so?.amplificar ? ": el cálculo los considera con el γz de cada hipótesis horizontal (Segundo orden global, abajo), que no es el método de la norma sismorresistente." : ", y el segundo orden global del cálculo está desactivado: las combinaciones son de primer orden."}</p>}
           {sismo.datos?.curva && sismo.datos.espectro && <Espectro curva={sismo.datos.curva} periodos={sismo.datos.periodos} TA={sismo.datos.espectro.emplazamiento.TA} TB={sismo.datos.espectro.emplazamiento.TB} ac={sismo.datos.espectro.emplazamiento.ac} />}
-          <p className="nota">El emplazamiento y la curva, en Cargas · Sismo. Los casos EX±e y EY±e entran en las combinaciones de la situación sísmica de todas las pantallas.</p>
+          <ComoSeLee>
+            <p>El cortante en la base de cada dirección, con todos los modos combinados, y su parte del peso. El emplazamiento se cambia en Cargas · Sismo. Los casos EX±e y EY±e entran en las combinaciones de la situación sísmica de todas las pantallas.</p>
+          </ComoSeLee>
         </Seccion>
       )}
       {so && so.hipotesis.length > 0 && (
@@ -354,11 +384,13 @@ export function ModoModal() {
               {textoApp(d.mensaje)}
             </p>
           ))}
-          <p className="nota">
+          <ComoSeLee>
+            <p>
             Coeficiente de estabilidad global de cada hipótesis horizontal, γz = 1 / (1 − Q), con los desplazamientos del cálculo multiplicados por {fmt(so.multiplicador, 1)}.{" "}
             {so.amplificar ? "En cada combinación, el factor de la hipótesis va multiplicado por su γz (esfuerzos y desplazamientos de todas las pantallas), y los pilares se comprueban con β = 1." : "Desactivado: las combinaciones son de primer orden; una estructura traslacional pide β > 1 en los pilares."}{" "}
             Se cambia en Cargas · Viento y sismo · Segundo orden.
-          </p>
+            </p>
+          </ComoSeLee>
         </Seccion>
       )}
     </>

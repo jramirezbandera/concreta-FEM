@@ -363,6 +363,21 @@ export function puntoEnPolilinea(p: readonly Vec2[], s: number): { p: Vec2; d: V
 }
 
 /**
+ * Dónde rotular una polilínea: el centro del tramo que pasa por su mitad. La mitad justa cae en una
+ * esquina en un muro cerrado, y el rótulo la tapaba.
+ */
+export function centroTramo(p: readonly Vec2[]): { p: Vec2; d: Vec2 } {
+  let resto = longitud(p) / 2;
+  for (let i = 1; i < p.length; i++) {
+    const l = longitud([p[i - 1]!, p[i]!]);
+    if (l === 0) continue;
+    if (resto <= l + 1e-9 || i === p.length - 1) return puntoEnPolilinea([p[i - 1]!, p[i]!], l / 2);
+    resto -= l;
+  }
+  return puntoEnPolilinea(p, 0);
+}
+
+/**
  * Banda de anchura `ancho` a lo largo de una polilínea: un cuadrilátero por tramo (los tramos se
  * solapan en las esquinas, que se rellenan igual).
  */

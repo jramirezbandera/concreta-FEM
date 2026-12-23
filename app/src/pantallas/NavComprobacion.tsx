@@ -6,15 +6,11 @@
  * hasta elegir uno (en un edificio grande, pedirlas todas cuesta minutos).
  */
 import { useEffect, useRef } from "react";
+import { cuentasEstado, textoCuentas, type EstadoParte } from "./estadoParte.ts";
 import type { ParteComprobada, TipoComprobacion } from "../../../src/visor/comprobaciones.ts";
 import type { Icono } from "../armazon/iconos.tsx";
 import { Seccion } from "../componentes/comunes.tsx";
 import { fmt } from "../fmt.ts";
-
-export interface EstadoParte {
-  texto: string;
-  tono: "ok" | "fail" | "neu" | "warn";
-}
 
 export function NavComprobacion({
   tipo,
@@ -61,9 +57,9 @@ export function NavComprobacion({
       </Seccion>
     );
 
-  // Como el resumen de Propiedades: lo que tiene armado y no cumple
-  const fallan = partes.filter((p) => !p.cumple && p.origen !== "sin-armado" && p.origen !== "no-aplica").length;
-  const valor = cargando && !partes.length ? "…" : fallan ? `${partes.length} · ${fallan} no ${fallan === 1 ? "cumple" : "cumplen"}` : partes.length;
+  // Como el resumen de Propiedades: lo que no cumple y, aparte, lo que no se ha podido comprobar
+  const pide = textoCuentas(cuentasEstado(partes));
+  const valor = cargando && !partes.length ? "…" : pide ? `${partes.length} · ${pide}` : partes.length;
   return (
     <Seccion titulo={tipos.find((t) => t.id === tipo)?.nombre ?? ""} valor={valor}>
       <div ref={lista} role="listbox" aria-label={`Los ${nombres[1]}, con su aprovechamiento`}>
@@ -105,4 +101,4 @@ export function NavComprobacion({
 }
 
 /** «vano 1 · P1 – P2» → «vano 1»: en el navegador no cabe más (lo entero, en la pista y en la tabla). */
-const corta = (parte: string) => (/^vano /.test(parte) ? parte.split(" · ")[0]! : parte);
+export const corta = (parte: string) => (/^vano /.test(parte) ? parte.split(" · ")[0]! : parte);

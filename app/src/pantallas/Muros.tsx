@@ -24,6 +24,8 @@ import { usePaneles } from "../armazon/paneles.ts";
 import { IcMuro } from "../armazon/iconos.tsx";
 import { Aviso, AvisoDesactualizado, Cabecera, ComboCombinaciones, filaElegible, Seccion, TablaCombinaciones, TITULO_COMBINACIONES } from "../componentes/comunes.tsx";
 import { TablaEnColumnas } from "../componentes/TablaEnColumnas.tsx";
+import { Barras, Cifras, ComoSeLee, DibujoFranjaMuro } from "./DibujosResultado.tsx";
+import { Plegado } from "../componentes/Plegado.tsx";
 import { Vacio } from "../componentes/Vacio.tsx";
 import { BarraModos } from "../espacios/BarraModos.tsx";
 import { useVisor } from "../contexto.ts";
@@ -393,6 +395,8 @@ function DetalleFranja({ id, eleccion }: { id: string; eleccion: EleccionCombina
   const ejeL = f.direccion === "vertical" ? "z m" : "s m";
   return (
     <Seccion titulo={`Franja ${f.franja}`} valor={`${f.direccion === "vertical" ? "vertical" : "horizontal"} · ${fmt(f.ancho, 2)} m`}>
+      <DibujoFranjaMuro f={f} />
+      <Plegado titulo="Estación a estación" valor={plural(f.estaciones.length, "estación", "estaciones")}>
       <table className="tb" aria-label={`Estaciones de ${f.franja}`}>
         <thead>
           <tr>
@@ -418,7 +422,7 @@ function DetalleFranja({ id, eleccion }: { id: string; eleccion: EleccionCombina
           ))}
         </tbody>
       </table>
-      <p className="nota">{NOTA_CARAS}</p>
+      </Plegado>
     </Seccion>
   );
 }
@@ -573,25 +577,22 @@ export function ModoMuros() {
   );
 
   const filas = plantaMuros.datos?.filas ?? [];
+  const suMuro = filas.find((f) => f.id === id) ?? null;
+  const suNombre = campo ? CORTO_CAMPO_MURO[campo] : NOMBRES_MAGNITUD_MURO[magnitud as MagnitudMuro];
   const propiedades = (
     <>
-      <Cabecera icono={IcMuro} tipo={`Muros · ${planta ?? "—"}`} titulo={id ?? plural(filas.length, "muro")} mono={!!id} detalle={id ? (modoAlzado === "ejes" ? "En el alzado de su eje (o desarrollado, en la cabecera del alzado); sus franjas, machones y base, abajo." : "Desarrollado en el alzado; sus franjas, machones y base, abajo.") : "Elija un muro para verlo en el alzado."} />
-      <Seccion titulo={`Muros en ${planta ?? "—"}`} valor={filas.length}>
-        {filas.map((f) => (
-          <div key={f.id} className={`fila clic ${f.id === id ? "font-medium" : ""}`} {...filaElegible(() => setSeleccion(f.id), f.id === id)}>
-            <span>
-              {f.id}
-              <small>
-                {" "}
-                {fmt(f.espesor * 100, 0)} cm · {fmt(f.largo, 2)} m · de {f.desde} a {f.hasta}
-              </small>
-            </span>
-            <span className="v">{f.maximo ? `${fmt(f.maximo.v, 1)} ${u}` : "—"}</span>
-          </div>
-        ))}
-        <p className="nota">{campo ? `El extremo de cada muro en ${CORTO_CAMPO_MURO[campo]} (${QUE_CAMPO_MURO[campo]}). Ejes del muro: 1 a lo largo desde su primer punto, 2 hacia arriba y 3 a su derecha; un momento positivo tracciona la cara izquierda.` : `El mayor de cada muro en «${NOMBRES_MAGNITUD_MURO[magnitud as MagnitudMuro].toLowerCase()}». ${NOTA_CARAS}`}</p>
-      </Seccion>
+      <Cabecera icono={IcMuro} tipo={id ? "Muro" : `Muros · ${planta ?? "—"}`} titulo={id ?? plural(filas.length, "muro")} mono={!!id} detalle={suMuro ? `${fmt(suMuro.espesor * 100, 0)} cm · ${fmt(suMuro.largo, 2)} m de largo · de ${suMuro.desde} a ${suMuro.hasta}` : id ? undefined : "Elija uno en la planta para verlo de frente."} />
+      {suMuro?.maximo && <Cifras cifras={[{ nombre: suNombre, valor: fmt(suMuro.maximo.v, 1), unidad: u, pie: suMuro.maximo.comb }]} />}
       {franja && <DetalleFranja id={franja} eleccion={eleccion} />}
+      {filas.length > 0 && (
+        <Seccion titulo={`Muros en ${planta ?? "—"}`} valor={u}>
+          <Barras etiqueta={suNombre} filas={filas.map((f) => ({ clave: f.id, nombre: f.id, alPulsar: () => setSeleccion(f.id), pista: `${fmt(f.espesor * 100, 0)} cm · ${fmt(f.largo, 2)} m · de ${f.desde} a ${f.hasta}`, v: Math.abs(f.maximo?.v ?? 0), texto: f.maximo ? fmt(f.maximo.v, 1) : "—", on: f.id === id }))} />
+        </Seccion>
+      )}
+      <ComoSeLee>
+        <p>{campo ? `${QUE_CAMPO_MURO[campo]}. Ejes del muro: 1 a lo largo desde su primer punto, 2 hacia arriba y 3 a su derecha; un momento positivo tracciona la cara izquierda.` : NOTA_CARAS}</p>
+        <p>Las franjas, los machones y la base del muro, en las pestañas de abajo.</p>
+      </ComoSeLee>
     </>
   );
 

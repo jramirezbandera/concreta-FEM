@@ -1631,7 +1631,7 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .cq-guia { stroke: var(--color-text-tertiary); stroke-width: 1; }
 
 /* El banco de armado (Comprobación, panel de abajo): arriba, la pieza y los botones; debajo, a lo ancho, su dibujo, su armado y sus comprobaciones */
-.banco-armado { display: grid; grid-template-columns: minmax(0, 1.5fr) 300px minmax(0, 1fr); grid-template-areas: "cab cab cab" "avisos avisos avisos" "dibujo form comp"; grid-template-rows: auto auto 1fr; align-items: start; min-height: 100%; }
+.banco-armado { display: grid; grid-template-columns: minmax(0, 1.5fr) 320px minmax(0, 1fr); grid-template-areas: "cab cab cab" "avisos avisos avisos" "dibujo form comp"; grid-template-rows: auto auto 1fr; align-items: start; min-height: 100%; }
 .banco-armado[data-tipo="punzonamiento"] { grid-template-columns: 340px 300px minmax(0, 1fr); }
 /* Una losa: el dibujo a la izquierda y, a su derecha y a todo lo ancho, el armado (la base y los refuerzos, uno al lado del otro) y debajo sus comprobaciones, que en una columna estrecha no cabían */
 .banco-lado { display: contents; }
@@ -1647,6 +1647,8 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .banco-dibujo { grid-area: dibujo; min-width: 0; padding: 4px 0 8px; }
 .banco-dibujo > .croquis { margin: 6px auto 8px; max-width: 760px; }
 .banco-dibujo > .croquis[data-croquis-armado="pilar"] { max-width: 980px; }
+.croquis-sin-pie figcaption { display: none; }
+.regla-armado { font-family: var(--font-sans); color: var(--color-text-tertiary); }
 .banco-form { grid-area: form; min-width: 0; align-self: stretch; padding-bottom: 6px; border-left: 1px solid var(--color-border-sub); }
 .banco-comprobaciones { grid-area: comp; min-width: 0; align-self: stretch; padding-bottom: 8px; border-left: 1px solid var(--color-border-sub); }
 .banco-armado[data-tipo="vigas"] .banco-comprobaciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); align-items: start; border-left: 0; border-top: 1px solid var(--color-border-sub); }
@@ -1658,11 +1660,15 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 @media (min-width: 1501px) {
   .banco-armado:not([data-tipo="vigas"]) { height: 100%; min-height: 0; grid-template-rows: auto auto minmax(0, 1fr); }
   .banco-armado:not([data-tipo="vigas"]) > .banco-dibujo, .banco-armado:not([data-tipo="vigas"]) .banco-form, .banco-armado:not([data-tipo="vigas"]) .banco-comprobaciones { max-height: 100%; overflow-y: auto; }
+  /* La sección y el alzado del pilar, enteros en el alto del banco: el ancho sale del alto que queda (cabecera y pie, fuera) */
+  .banco-armado[data-tipo="pilares"] { container-type: size; }
+  .banco-dibujo > .croquis[data-croquis-armado="pilar"] svg { width: min(100%, max(560px, calc((100cqh - 130px) * var(--ratio)))); margin: 0 auto; }
   /* En una losa, el armado y sus comprobaciones se desplazan juntos */
   .banco-armado[data-tipo="losas"] > .banco-lado { max-height: 100%; overflow-y: auto; }
   .banco-armado[data-tipo="losas"] .banco-form, .banco-armado[data-tipo="losas"] .banco-comprobaciones { max-height: none; overflow-y: visible; }
 }
 @media (max-width: 1500px) {
+  .banco-dibujo > .croquis[data-croquis-armado="pilar"] svg { width: min(100%, 640px); margin: 0 auto; }
   .banco-armado, .banco-armado[data-tipo="punzonamiento"] { grid-template-columns: minmax(0, 1fr) 300px; grid-template-areas: "cab cab" "avisos avisos" "dibujo form" "comp comp"; grid-template-rows: auto; }
   .banco-armado[data-tipo="losas"] { grid-template-columns: 300px minmax(0, 1fr); grid-template-areas: "cab cab" "avisos avisos" "dibujo lado"; grid-template-rows: auto; }
   .banco-comprobaciones { border-left: 0; border-top: 1px solid var(--color-border-sub); }

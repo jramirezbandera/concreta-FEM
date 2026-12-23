@@ -1,0 +1,95 @@
+/*
+ * Los paneles de Resultados y la ficha de Comprobación (interfaz v5): el dibujo de lo elegido, las cifras
+ * grandes y las barras contra un límite. Sólo tokens y las escalas de la auditoría 2.
+ */
+
+/* Una sola cifra: su nombre entero, en las líneas que haga falta */
+.rs-cifra:only-child > span:first-child { white-space: normal; }
+
+/* Las cifras de lo elegido: una fila de dos o tres, cada una con su nombre, su valor y de dónde sale */
+.rs-cifras { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; margin: 10px 14px; border: 1px solid var(--color-border-sub); border-radius: 8px; background: var(--color-bg-primary); }
+.rs-cifra { display: flex; flex-direction: column; min-width: 0; padding: 8px 10px; }
+.rs-cifra + .rs-cifra { border-left: 1px solid var(--color-border-sub); }
+button.rs-cifra { text-align: left; cursor: pointer; }
+button.rs-cifra:hover { background: var(--color-bg-elevated); }
+.rs-cifra > span:first-child { font-size: 11px; color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rs-cifra > span:first-child::first-letter { text-transform: uppercase; }
+.rs-cifra > b { font: 500 18px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--color-text-primary); white-space: nowrap; }
+.rs-cifra > b small { font-size: 11px; font-weight: 400; color: var(--color-text-tertiary); }
+.rs-cifra[data-tono="max"] > b { color: var(--color-env-max); }
+.rs-cifra[data-tono="min"] > b { color: var(--color-env-min); }
+.rs-cifra[data-tono="warn"] > b { color: var(--color-state-warn-text); }
+.rs-cifra[data-tono="fail"] > b { color: var(--color-state-fail-text); }
+.rs-cifra > small { font-size: 11px; line-height: 1.35; color: var(--color-text-tertiary); overflow-wrap: anywhere; }
+
+/* Una lista de filas con su barra contra un límite: el nombre, la barra con la marca del límite y el valor */
+.rs-barras { display: grid; grid-template-columns: max-content minmax(40px, 1fr) max-content; gap: 6px 10px; align-items: center; margin: 8px 14px 10px; font-size: 12px; }
+.rs-barras > div { display: contents; }
+.rs-barras span:first-child { color: var(--color-text-secondary); white-space: nowrap; }
+.rs-barras > div[data-on] span:first-child { color: var(--color-accent-text); font-weight: 500; }
+.rs-barras span:first-child small { display: block; font-size: 11px; color: var(--color-text-tertiary); }
+.rs-barra { position: relative; height: 8px; border-radius: 4px; background: var(--color-border-sub); }
+.rs-barra > i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--color-accent); }
+.rs-barra[data-tono="ok"] > i { background: #16a34a; }
+.rs-barra[data-tono="warn"] > i { background: #d97706; }
+.rs-barra[data-tono="fail"] > i { background: #dc2626; }
+.rs-barra[data-tono="neu"] > i { background: var(--color-text-tertiary); }
+.rs-barra > em { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--color-text-primary); }
+.rs-barras .v { font: 12px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--color-text-primary); text-align: right; white-space: nowrap; }
+.rs-barras .v small { display: block; font-size: 11px; color: var(--color-text-tertiary); }
+
+.rs-elige { font: 500 12px var(--font-mono); color: var(--color-accent-text); cursor: pointer; }
+.rs-elige > i { font: 11px var(--font-sans); color: var(--color-text-tertiary); }
+.rs-elige:hover { text-decoration: underline; }
+
+/* Cuántas partes en cada estado */
+.rs-estados { margin: 8px 14px 10px; }
+.rs-estados-barra { display: flex; gap: 2px; height: 10px; border-radius: 6px; overflow: hidden; }
+.rs-estados-barra > i { flex: 1 1 0; min-width: 4px; }
+.rs-estados [data-tono="ok"] { --rs-tono: #16a34a; }
+.rs-estados [data-tono="warn"] { --rs-tono: #d97706; }
+.rs-estados [data-tono="fail"] { --rs-tono: #dc2626; }
+.rs-estados [data-tono="neu"] { --rs-tono: var(--color-border-strong); }
+.rs-estados-barra > i { background: var(--rs-tono); }
+.rs-estados dl { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; font-size: 12px; }
+.rs-estados dl > div { display: inline-flex; align-items: baseline; gap: 6px; }
+.rs-estados dl > div::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--rs-tono); }
+.rs-estados dt { color: var(--color-text-secondary); }
+.rs-estados dd { margin: 0; font: 500 13px var(--font-mono); color: var(--color-text-primary); }
+
+/* Las seis componentes de una reacción, en dos filas de tres */
+.rs-seis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 14px 10px; border: 1px solid var(--color-border-sub); border-radius: 8px; background: var(--color-bg-primary); }
+.rs-seis > div { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; padding: 6px 10px; border-left: 1px solid var(--color-border-sub); }
+.rs-seis > div:nth-child(3n + 1) { border-left: 0; }
+.rs-seis > div:nth-child(n + 4) { border-top: 1px solid var(--color-border-sub); }
+.rs-seis dt { font: 500 11px var(--font-mono); color: var(--color-text-secondary); }
+.rs-seis dd { margin: 0; font: 13px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--color-text-primary); }
+.rs-seis > p { grid-column: 1 / -1; margin: 0; padding: 4px 10px; border-top: 1px solid var(--color-border-sub); font-size: 11px; color: var(--color-text-tertiary); }
+
+/* Lo que explica, plegado, y un selector de dos o tres dentro de un panel */
+.rs-lee { padding: 0 14px 10px; }
+.rs-lee .mas-cuerpo { font-size: 12px; line-height: 1.45; color: var(--color-text-secondary); }
+.rs-lee .mas-cuerpo p + p { margin-top: 6px; }
+.rs-selector { padding: 6px 14px 8px; }
+
+/* Los dibujos */
+.croquis .rs-suave { fill: var(--color-text-tertiary); }
+.croquis .rs-fuerte { fill: var(--color-text-primary); font-weight: 500; }
+.croquis .rs-max { fill: var(--color-env-max); font-weight: 500; }
+.croquis .rs-min { fill: var(--color-env-min); font-weight: 500; }
+.rs-linea-max, .rs-linea-min { fill: none; stroke-width: 1.4; stroke-linejoin: round; }
+.rs-linea-max { stroke: var(--color-env-max); }
+.rs-linea-min { stroke: var(--color-env-min); }
+.rs-area-max { fill: var(--color-env-max); fill-opacity: .16; }
+.rs-area-min { fill: var(--color-env-min); fill-opacity: .16; }
+.rs-cero { stroke: var(--color-text-secondary); stroke-width: 1; }
+.rs-planta { stroke: var(--color-border-main); stroke-width: 1; }
+.rs-pieza { fill: color-mix(in srgb, var(--color-text-tertiary) 40%, transparent); stroke: var(--color-text-secondary); stroke-width: 1; }
+.rs-pieza[data-on] { fill: color-mix(in srgb, var(--color-accent) 40%, transparent); stroke: var(--color-accent); }
+.rs-fuerza { fill: none; stroke: var(--color-accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.rs-punta { fill: var(--color-accent); }
+.rs-terreno { stroke: var(--color-text-tertiary); stroke-width: 1; }
+.rs-uy { fill: none; stroke: var(--color-uy); stroke-width: 1.6; stroke-dasharray: 5 3; }
+.rs-ux { fill: none; stroke: var(--color-accent); stroke-width: 1.8; }
+.croquis .rs-t-ux { fill: var(--color-accent-text); font-weight: 500; }
+.croquis .rs-t-uy { fill: var(--color-uy); font-weight: 500; }

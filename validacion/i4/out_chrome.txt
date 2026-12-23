@@ -1,8 +1,8 @@
 GPU de Chrome: ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Ti (0x00002803) Direct3D11 vs_5_0 ps_5_0, D3D11)
 
 ## Diagramas en el 3D: My de todas las barras
-     hasta verlos: 1966 ms
-     tareas largas al cargarlos: 1 (la mayor, 52 ms)
+     hasta verlos: 1877 ms
+     tareas largas al cargarlos: 0
 BIEN  triángulos de los diagramas: 561452 = Node 561452
 BIEN  orbitar el 3D con los diagramas: mediana 9.7 ms, p95 10.4 ms entre fotogramas (120)
      tareas largas al orbitar: 0
@@ -28,25 +28,25 @@ BIEN  sonda de My: «VX-y30-N7 · s = 51,47 m | My máx. 86,6 kN·m · 1,4·(G +
 ## Pilares por colores: N
      tareas largas al cargarlos: 0
 BIEN  tramos de pilar: 560 = Node 560
-BIEN  orbitar el 3D con los pilares: mediana 9.6 ms, p95 10.4 ms entre fotogramas (120)
+BIEN  orbitar el 3D con los pilares: mediana 9.7 ms, p95 10.3 ms entre fotogramas (120)
      tareas largas al orbitar: 0
 BIEN  sonda de un tramo: «P-x12-y5 · de C a N1 | N −4588,1 kN · 1,4·(G + Q) (en la base) | P40x40»
      tareas largas al pasar el ratón: 0
 
 ## Reacciones
 BIEN  segmentos de las flechas: 800 = Node 800
-BIEN  orbitar el 3D con las reacciones: mediana 9.7 ms, p95 10.4 ms entre fotogramas (120)
+BIEN  orbitar el 3D con las reacciones: mediana 9.6 ms, p95 10.4 ms entre fotogramas (120)
      tareas largas al orbitar: 0
 BIEN  sonda de una flecha: «P-x6-y5 · pilar · G | Fz 2299,3 kN · Fx −6,8 · Fy 6,0 | Mx −2,2 · My −2,5 · Mz 0,0 kN·m»
      tareas largas al pasar el ratón: 0
 
 ## Deformada animada
-BIEN  orbitar el 3D con la deformada animada: mediana 9.7 ms, p95 10.4 ms entre fotogramas (120)
+BIEN  orbitar el 3D con la deformada animada: mediana 9.6 ms, p95 10.3 ms entre fotogramas (120)
      tareas largas animando y orbitando: 0
 
 ## Muros: F22 del núcleo
 BIEN  triángulos de las bandas de los muros: 3072 = Node 3072
-BIEN  orbitar el 3D con los muros: mediana 9.7 ms, p95 10.4 ms entre fotogramas (120)
+BIEN  orbitar el 3D con los muros: mediana 9.5 ms, p95 10.3 ms entre fotogramas (120)
      tareas largas al orbitar: 0
 
 TODO BIEN

@@ -38,6 +38,8 @@ import { conMalla, Fuente2D, Fuente3DModelo, FuenteEscena, planoAlzado, useSonda
 import { COLUMNAS_BARRA, COLUMNAS_VANO, FILAS_BARRA, FILAS_VANO, NOTA_EXTREMOS, TablaExtremos } from "./Extremos.tsx";
 import { NOTA_TERNAS, TablaTernas } from "./Ternas.tsx";
 import { useEleccion } from "./useEleccion.ts";
+import { Plegado } from "../componentes/Plegado.tsx";
+import { Cifras, ComoSeLee } from "./DibujosResultado.tsx";
 import { Vacio } from "../componentes/Vacio.tsx";
 
 /** Los diagramas de las vigas de una planta, en una vista: un clic elige la viga o la vigueta. */
@@ -125,45 +127,26 @@ export function lineasEstacion(pieza: string, d: DatosEstacion, esfuerzo: Esfuer
 
 function Estacion({ d, unidad }: { d: DatosEstacion; unidad: string }) {
   if (d.rigida) return <p className="nota">s = {fmt(d.s, 2)} m cae dentro de un apoyo (zona rígida): no hay esfuerzos de la barra.</p>;
+  // Con los decimales que se enseñan: un salto que no se ve no se repite por los dos lados
+  const leido = (x: DatosEstacion["izquierda"]) => (x ? [fmt(x.max.v, 2), x.max.comb, fmt(x.min.v, 2), x.min.comb].join("|") : "");
+  const iguales = leido(d.izquierda) === leido(d.derecha);
+  const pista = (x: { comb: string; etiqueta: string }) => (x.etiqueta !== x.comb ? `${x.comb}: ${coma(x.etiqueta)}` : undefined);
   const lado = (t: string, x: DatosEstacion["izquierda"]) =>
     x && (
-      <>
-        <tr>
-          <td className="et">{t} máx.</td>
-          <td data-estacion={x.max.v}>
-            {fmt(x.max.v, 2)}
-            {/* La expresión entera, en su pista: en Propiedades eran párrafos de seis líneas */}
-            <small title={x.max.etiqueta !== x.max.comb ? `${x.max.comb}: ${coma(x.max.etiqueta)}` : undefined}>{x.max.comb}</small>
-          </td>
-        </tr>
-        <tr>
-          <td className="et">{t} mín.</td>
-          <td>
-            {fmt(x.min.v, 2)}
-            {/* La expresión entera, en su pista: en Propiedades eran párrafos de seis líneas */}
-            <small title={x.min.etiqueta !== x.min.comb ? `${x.min.comb}: ${coma(x.min.etiqueta)}` : undefined}>{x.min.comb}</small>
-          </td>
-        </tr>
-      </>
+      <Cifras
+        key={t}
+        cifras={[
+          { nombre: `Máximo${t}`, valor: fmt(x.max.v, 2), unidad, pie: x.max.comb, pista: pista(x.max), tono: "max", dato: { "data-estacion": x.max.v } },
+          { nombre: `Mínimo${t}`, valor: fmt(x.min.v, 2), unidad, pie: x.min.comb, pista: pista(x.min), tono: "min" },
+        ]}
+      />
     );
-  const iguales = JSON.stringify(d.izquierda) === JSON.stringify(d.derecha);
+  if (iguales || !d.izquierda || !d.derecha) return <>{lado("", d.derecha ?? d.izquierda)}</>;
   return (
-    <table className="tb">
-      <thead>
-        <tr>
-          <th>s = {fmt(d.s, 2)} m</th>
-          <th>{unidad}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {iguales ? lado("", d.derecha) : (
-          <>
-            {lado("Izq.", d.izquierda)}
-            {lado("Der.", d.derecha)}
-          </>
-        )}
-      </tbody>
-    </table>
+    <>
+      {lado(", a la izquierda", d.izquierda)}
+      {lado(", a la derecha", d.derecha)}
+    </>
   );
 }
 
@@ -172,7 +155,8 @@ function CuadroPilar({ filas }: { filas: FilaPilar[] | null }) {
   if (!filas) return <p className="nota">…</p>;
   // Las ternas concomitantes de cada tramo, como en Pilares (UI-10)
   return (
-    <Seccion titulo="Tramos" valor="ternas concomitantes">
+    <>
+      <Plegado titulo="Esfuerzos en cabeza y pie" valor="N, My y Mz a la vez">
       <TablaTernas
         compacta
         filas={filas}
@@ -186,8 +170,11 @@ function CuadroPilar({ filas }: { filas: FilaPilar[] | null }) {
           </>
         )}
       />
-      <p className="nota">{NOTA_TERNAS}</p>
-    </Seccion>
+      </Plegado>
+      <ComoSeLee>
+        <p>{NOTA_TERNAS}</p>
+      </ComoSeLee>
+    </>
   );
 }
 
@@ -347,12 +334,14 @@ export function ModoDiagramas() {
                 </>
               }
             />
-            <Seccion titulo="En la estación">{est.datos ? <Estacion d={est.datos} unidad={unidad} /> : <p className="nota">…</p>}</Seccion>
+            <Seccion titulo={`${esfuerzo} en el cursor`} valor={est.datos ? `s = ${fmt(est.datos.s, 2)} m` : undefined}>{est.datos ? <Estacion d={est.datos} unidad={unidad} /> : <p className="nota">…</p>}</Seccion>
             {v.tipo === "pilar" && <CuadroPilar filas={cuadro.datos?.filas ?? null} />}
             {v.tipo === "barra" && v.extremos && (
               <Seccion titulo="Extremos a lo largo de la barra">
                 <TablaExtremos grupos={[{ extremos: v.extremos }]} filas={FILAS_BARRA} columnas={COLUMNAS_BARRA} />
-                <p className="nota">{NOTA_EXTREMOS}</p>
+                <ComoSeLee>
+                  <p>{NOTA_EXTREMOS}</p>
+                </ComoSeLee>
               </Seccion>
             )}
             {v.tipo !== "pilar" && v.tipo !== "barra" && (
@@ -375,7 +364,9 @@ export function ModoDiagramas() {
                   filas={FILAS_VANO}
                   columnas={COLUMNAS_VANO}
                 />
-                <p className="nota">Máximos exactos del diagrama combinado dentro de cada vano, de cara a cara de sus apoyos. {NOTA_EXTREMOS}</p>
+                <ComoSeLee>
+                  <p>Máximos exactos del diagrama combinado dentro de cada vano, de cara a cara de sus apoyos. {NOTA_EXTREMOS}</p>
+                </ComoSeLee>
               </Seccion>
             )}
           </>

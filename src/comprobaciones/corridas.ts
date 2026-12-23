@@ -1755,7 +1755,7 @@ export interface OpcionesCorridas {
   caraPilar?(pilar: string): number;
 }
 
-const AGOTAMIENTO = /:(presion|vuelco|vuelco-u|vuelco-n|deslizamiento|levantamiento|solido-presion|solido-vuelco|tirante-vuelo|flexion-vuelo|cortante-vuelo|interior-superior|interior-cortante|tirante-|flexion-|cortante-|traccion-superior|arranque-muro|hueco-|largo-|equilibrio)|^centradora-/;
+export const AGOTAMIENTO = /:(presion|vuelco|vuelco-u|vuelco-n|deslizamiento|levantamiento|solido-presion|solido-vuelco|tirante-vuelo|flexion-vuelo|cortante-vuelo|interior-superior|interior-cortante|tirante-|flexion-|cortante-|traccion-superior|arranque-muro|hueco-|largo-|equilibrio)|^centradora-/;
 const finito = (x: number) => (Number.isFinite(x) ? x : null);
 const resumida = (f: FilaCorrida): FilaResumenCorrida => ({ id: f.id, descripcion: f.descripcion, articulo: f.articulo, aprovechamiento: finito(f.aprovechamiento), estado: f.estado, ...(f.comb ? { comb: f.comb } : {}), ...(f.valor ? { valor: f.valor } : {}), ...(f.limite ? { limite: f.limite } : {}), ...(f.informativa ? { informativa: true as const } : {}) });
 

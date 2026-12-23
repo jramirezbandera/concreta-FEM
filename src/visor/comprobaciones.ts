@@ -20,20 +20,20 @@ import { cimentacionDe, esGenerado } from "../comprobaciones/enCalculo.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { ComprobacionesInforme } from "../agente/informe.ts";
 import { DATOS_ARMADO, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraPunzonamiento, type DatosArmado, type PlacaPunzonamiento } from "../comprobaciones/armado.ts";
-import { armadoPropuestoLosas, pasosLosas } from "../comprobaciones/losas.ts";
+import { AGOTAMIENTO as AG_LOSAS, armadoPropuestoLosas, pasosLosas } from "../comprobaciones/losas.ts";
 import { agotar, type Paso } from "../comprobaciones/pasos.ts";
 import { pasosBarras } from "../comprobaciones/barras.ts";
-import { armadoPropuesto, pasosPilares } from "../comprobaciones/pilares.ts";
+import { AGOTAMIENTO as AG_PILARES, armadoPropuesto, pasosPilares } from "../comprobaciones/pilares.ts";
 import { solapesPilar } from "../comprobaciones/armar/pilares.ts";
 import { reglasSismo, zonaSismoPilar } from "../comprobaciones/sismoArmado.ts";
 import { SITUACIONES_ELU } from "../comprobaciones/demandas/pilares.ts";
 import { datosViga, filasPilarQ, type Esfuerzo } from "./datos.ts";
 import type { Extremo, TramoEnvolvente } from "../agente/consultas.ts";
-import { armadoPropuestoPunzonamiento, pasosPunzonamientos, placasPropuestas } from "../comprobaciones/punzonamiento.ts";
-import { armadoPropuestoVigas, pasosVigas } from "../comprobaciones/vigas.ts";
-import { armadoPropuestoCombinadas, armadoPropuestoVigasCimentacion, armadoPropuestoZapatas, armadoPropuestoZapatasCorridas, contornoZapata, diagnosticoAtado, pasosZapatas } from "../comprobaciones/zapatas.ts";
-import { armadoPropuestoMuros, pasosMuros } from "../comprobaciones/muros.ts";
-import { murosConCorrida, type CorridaComprobada } from "../comprobaciones/corridas.ts";
+import { AGOTAMIENTO as AG_PUNZONAMIENTO, armadoPropuestoPunzonamiento, pasosPunzonamientos, placasPropuestas } from "../comprobaciones/punzonamiento.ts";
+import { AGOTAMIENTO as AG_VIGAS, armadoPropuestoVigas, pasosVigas } from "../comprobaciones/vigas.ts";
+import { AGOTAMIENTO as AG_ZAPATAS, armadoPropuestoCombinadas, armadoPropuestoVigasCimentacion, armadoPropuestoZapatas, armadoPropuestoZapatasCorridas, contornoZapata, diagnosticoAtado, pasosZapatas } from "../comprobaciones/zapatas.ts";
+import { AGOTAMIENTO as AG_MUROS, armadoPropuestoMuros, pasosMuros } from "../comprobaciones/muros.ts";
+import { AGOTAMIENTO as AG_CORRIDAS, murosConCorrida, type CorridaComprobada } from "../comprobaciones/corridas.ts";
 import type { ArmadoMuro } from "../comprobaciones/armadoMuros.ts";
 import type { ZapataCorrida } from "../comprobaciones/armadoCorridas.ts";
 import { alzadoMuro } from "../editor/muros.ts";
@@ -56,7 +56,7 @@ import { datosDespieceCorrida, datosDespieceMuro } from "./datosDespiece.ts";
 import { datosDespiece, porticoDe, type Portico } from "../comprobaciones/porticos.ts";
 import type { Consultas } from "../compilador/consultas.ts";
 import type { ModeloFisico, Muro, Vec2 } from "../compilador/fisico.ts";
-import { bandaPolilinea, longitud, numeroFijo, puntoEnPolilinea, type EntradaLeyenda, type Escena, type ExtremoRotulado, type Primitiva } from "../agente/render/escena.ts";
+import { bandaPolilinea, centroTramo, numeroFijo, type EntradaLeyenda, type Escena, type ExtremoRotulado, type Primitiva } from "../agente/render/escena.ts";
 import { anchoViga, anillosPilar, esPerfil, fondoModelo, giroTexto, huellaMuro, huellaSeccion, PlantaFisica, type DatosVista } from "../agente/render/modelo.ts";
 import { cabecera, caja, circuloPilar } from "../agente/render/resultados.ts";
 import { momentosInterseccion, puntoEnPoligono } from "../compilador/poligonos.ts";
@@ -137,6 +137,8 @@ export interface FilaModulo {
   pesimos?: true;
   /** No comprueba nada: da un dato. */
   informativa?: true;
+  /** Una regla de armado (cuantías, separaciones, diámetros): cumple o no; no compite con las de esfuerzos. Sólo en la ficha pedida. */
+  regla?: true;
 }
 
 /** Una fila de la tabla: un tramo de pilar, un vano de viga, una losa o una unión de pilar y losa. */
@@ -1189,11 +1191,26 @@ function diagnosticosZapatas(s: Sesion, fichas: readonly FichaComprobacion[], ar
 }
 
 /** La ficha de una parte (pedido `comprobacion`): todas sus filas. */
+/** Las comprobaciones que dependen de los esfuerzos, de cada tipo (`AGOTAMIENTO` de su módulo); las demás son reglas de armado. */
+const DE_ESFUERZOS: Record<TipoComprobacion, readonly RegExp[]> = {
+  pilares: [AG_PILARES],
+  vigas: [AG_VIGAS],
+  losas: [AG_LOSAS],
+  punzonamiento: [AG_PUNZONAMIENTO],
+  muros: [AG_MUROS],
+  zapatas: [AG_ZAPATAS, AG_CORRIDAS, AG_VIGAS],
+};
+const conReglas = (tipo: TipoComprobacion, f: FichaComprobacion): FichaComprobacion => ({
+  ...f,
+  filas: f.filas.map((x) => (x.informativa || DE_ESFUERZOS[tipo].some((r) => r.test(x.id)) ? x : { ...x, regla: true as const })),
+});
+
 export function datosComprobacion(s: Sesion, tipo: TipoComprobacion, clave: string, armado: ArmadoProyecto | undefined): Resultado<FichaComprobacion> {
   const r = alDia(s, tipo, armado);
   if (!r.valido) return r;
-  const f = r.valor.fichas.find((x) => x.clave === clave);
-  if (!f) return no("visor/comprobacion", `No hay ninguna comprobación «${clave}» en ${tipo}.`);
+  const guardada = r.valor.fichas.find((x) => x.clave === clave);
+  if (!guardada) return no("visor/comprobacion", `No hay ninguna comprobación «${clave}» en ${tipo}.`);
+  const f = conReglas(tipo, guardada);
   // §16: el despiece de un muro, con la zapata corrida que tenga ahora (la ficha guardada no depende de ella)
   if (f.geometria.tipo === "muros" && s.q) {
     const dm = datosDespieceMuro(s.q.fisico, f.clave, armado?.zapatasCorridas, s.datosArmado);
@@ -1591,7 +1608,9 @@ export function vistaComprobacion(s: Sesion, planta: string, tipo: TipoComprobac
         const arriba = g.contorno.reduce((m, q) => (q[1] > m[1] ? q : m), g.contorno[0]!);
         const c: Vec2 = [g.contorno.reduce((a, q) => a + q[0], 0) / 4, arriba[1]];
         textos.push({ tipo: "texto", p: c, texto: `${f.pieza} ${valor(f)}`, tamano: 11, ancla: "medio", dy: -4, fondo: true, prioridad: clase === "no-cumple" ? 60 : 50, objeto: f.pieza });
-        if (f.texto) textos.push({ tipo: "texto", p: c, texto: f.texto.split(" · ")[0]!, tamano: 11, ancla: "medio", dy: 10, fondo: true, prioridad: 30, clase: "dato", objeto: f.pieza });
+        // Las medidas, bajo la zapata (dentro tapaban el pilar y la parrilla) y sólo si caben en su ancho: de lejos se pisaban con las vecinas
+        const xs = g.contorno.map((q) => q[0]);
+        if (f.texto) textos.push({ tipo: "texto", p: [c[0], Math.min(...g.contorno.map((q) => q[1]))], texto: f.texto.split(" · ")[0]!, tamano: 11, ancla: "medio", dy: 13, largo: 1.6 * (Math.max(...xs) - Math.min(...xs)), fondo: true, prioridad: 30, clase: "dato", objeto: f.pieza });
         if (f.aprovechamiento !== null) extremos.push({ que: `aprovechamiento de la zapata de ${f.clave}${f.manda ? ` (${f.manda.descripcion})` : ""}`, valor: f.aprovechamiento, unidad: "", objeto: f.pieza, punto: c, ...(f.manda?.comb ? { comb: f.manda.comb } : {}) });
       } else {
         sinDimensiones++;
@@ -1658,7 +1677,7 @@ export function vistaComprobacion(s: Sesion, planta: string, tipo: TipoComprobac
       usadas.add(clase);
       // De una pieza: el contorno (y el hueco de dentro, de un muro cerrado) en un solo polígono
       debajo.push({ tipo: "poligono", anillos, estilo: "contorno", relleno: COLOR_APROVECHAMIENTO[clase], objeto });
-      const { p: c, d: dir } = w ? puntoEnPolilinea(w.puntos, longitud(w.puntos) / 2) : { p: anillos[0]![0]!, d: [1, 0] as Vec2 };
+      const { p: c, d: dir } = w ? centroTramo(w.puntos) : { p: anillos[0]![0]!, d: [1, 0] as Vec2 };
       textos.push({ tipo: "texto", p: c, texto: `${f.pieza} ${valor(f)}`, tamano: 11, ancla: "medio", dy: -4, fondo: true, prioridad: clase === "no-cumple" ? 60 : 50, giro: giroTexto(dir), objeto });
       if (f.aprovechamiento !== null) extremos.push({ que: `aprovechamiento de la zapata corrida de ${f.pieza}${f.manda ? ` (${f.manda.descripcion})` : ""}`, valor: f.aprovechamiento, unidad: "", objeto, punto: c, ...(f.manda?.comb ? { comb: f.manda.comb } : {}) });
     }
@@ -1715,7 +1734,7 @@ export function vistaComprobacion(s: Sesion, planta: string, tipo: TipoComprobac
     for (const { m } of pl.muros()) {
       const p = fichas.get(m.id);
       if (!p) continue;
-      const { p: c, d: dir } = puntoEnPolilinea(m.puntos, longitud(m.puntos) / 2);
+      const { p: c, d: dir } = centroTramo(m.puntos);
       anotar(p, huellaMuro(m.puntos, m.espesor), c, `${m.id} ${valor(p)}`, giroTexto(dir));
     }
     // D1: los cercos de borde y las horquillas, encima de todos los muros

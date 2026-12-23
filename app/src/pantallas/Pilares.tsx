@@ -31,6 +31,8 @@ import { BarraVistas } from "../vistas/BarraVistas.tsx";
 import { useVistas, vistasDe, type EstadoVista } from "../vistas/estado.ts";
 import { queCombinaciones, useSonda } from "../vistas/sonda.ts";
 import { Fuente2D, Fuente3DModelo, FuenteEscena, planoAlzado, useSondaObjetivo, ZonaVistas, type SondaObjetivo } from "../vistas/Zona.tsx";
+import { Plegado } from "../componentes/Plegado.tsx";
+import { AlzadoEnvolventes, Barras, Cifras, ComoSeLee } from "./DibujosResultado.tsx";
 import { LIMITE_NU, NOTA_TERNAS, TablaTernas } from "./Ternas.tsx";
 import { useEleccion } from "./useEleccion.ts";
 
@@ -95,30 +97,41 @@ function compresion(f: FilaPilar): { v: number; comb: string } | null {
   return !b || (a && a.v <= b.v) ? a : b;
 }
 
-function GraficoAxil({ filas }: { filas: FilaPilar[] }) {
-  const ns = filas.map((f) => -(compresion(f)?.v ?? 0));
-  const max = Math.max(1, ...ns);
+/** Los tramos de un pilar, de arriba abajo: su sección, su mayor compresión y su ν frente al aviso. */
+function TramosPilar({ filas, planta }: { filas: readonly FilaPilar[]; planta: string | null }) {
+  const conNu = filas.filter((f) => f.nu);
+  // Sin hormigón no hay ν: la barra es la compresión, sin límite
+  const nmax = Math.max(1, ...filas.map((f) => -(compresion(f)?.v ?? 0)));
   return (
-    <svg width="100%" height={filas.length * 18 + 8} viewBox={`0 0 300 ${filas.length * 18 + 8}`} role="img" aria-label="Compresión máxima por tramo">
-      {filas.map((f, i) => {
-        const w = (Math.max(0, ns[i]!) / max) * 200;
+    <Barras
+      etiqueta="Compresión máxima por tramo"
+      {...(conNu.length ? { limite: LIMITE_NU } : { tope: nmax })}
+      filas={filas.map((f) => {
+        const n = compresion(f);
         const pasa = (f.nu?.nu ?? 0) > LIMITE_NU;
-        return (
-          <g key={i} transform={`translate(0 ${4 + i * 18})`}>
-            <text x={44} y={11} fontSize={11} textAnchor="end" fontFamily="var(--font-mono)" fill="var(--color-text-secondary)">
-              {f.planta}
-            </text>
-            <rect x={50} y={2} width={w} height={11} fill={pasa ? "var(--color-tint-warn)" : "var(--color-bg-elevated)"} stroke={pasa ? "var(--color-state-warn)" : "var(--color-border-main)"} />
-            <text x={54 + w} y={11} fontSize={11} fontFamily="var(--font-mono)" fill="var(--color-text-primary)">
+        return {
+          clave: f.planta,
+          nombre: (
+            <>
+              Bajo {f.planta}
+              <small>
+                {f.tramo.seccion} · {fmt(f.tramo.longitud, 2)} m
+              </small>
+            </>
+          ),
+          v: conNu.length ? (f.nu?.nu ?? 0) : -(n?.v ?? 0),
+          tono: pasa ? ("warn" as const) : ("neu" as const),
+          on: f.planta === planta,
+          texto: (
+            <>
               {/* R-21: con un decimal, como el rótulo de la planta y las ternas */}
-              {fmt(ns[i]!, 1)}
-              {/* C-22: el aviso de ν, también escrito (no sólo el color de la barra) */}
-              {pasa ? ` · ν > ${fmt(LIMITE_NU, 2)}` : ""}
-            </text>
-          </g>
-        );
+              {fmt(n?.v ?? 0, 1)} kN
+              <small className={pasa ? "text-state-warn" : undefined}>{f.nu ? `ν ${fmt(f.nu.nu, 2)}${pasa ? " !" : ""}` : "acero"}</small>
+            </>
+          ),
+        };
       })}
-    </svg>
+    />
   );
 }
 
@@ -166,6 +179,11 @@ export function ModoPilares() {
   const obj = usePedido(proyecto.cliente, seleccion && !filas.some((f) => f.pilar === seleccion) ? { tipo: "objeto", id: seleccion } : null);
   const id = filas.some((f) => f.pilar === seleccion) || (obj.datos?.id === seleccion && obj.datos.tipo === "pilar") ? seleccion : null;
   const pilar = usePedido(proyecto.cliente, id ? { tipo: "pilar", id, combinaciones: eleccion } : null);
+  // Sus envolventes a lo largo de la altura, para el dibujo de Propiedades (las de Diagramas)
+  const eN = usePedido(proyecto.cliente, id ? { tipo: "viga", id, esfuerzo: "N", combinaciones: eleccion } : null);
+  const eMy = usePedido(proyecto.cliente, id ? { tipo: "viga", id, esfuerzo: "My", combinaciones: eleccion } : null);
+  const eMz = usePedido(proyecto.cliente, id ? { tipo: "viga", id, esfuerzo: "Mz", combinaciones: eleccion } : null);
+  const suya = <T extends { id: string }>(x: T | null | undefined) => (x?.id === id ? x : null);
   const pasan = filas.filter((f) => (f.nu?.nu ?? 0) > LIMITE_NU).length;
   // VC5: el tramo bajo el cursor en la planta y el alzado, con las líneas de la sonda del 3D (sus valores, los del 3D)
   // Los tramos del 3D se piden la primera vez que se para el cursor y se guardan mientras no cambie lo que se ve
@@ -242,37 +260,77 @@ export function ModoPilares() {
     </Seccion>
   );
 
+  const tramos = pilar.datos?.filas ?? [];
+  const secciones = [...new Set(tramos.map((f) => f.tramo.seccion))];
+  // El tramo que se resume: el de la planta que se mira o, si no llega a ella, el de más compresión
+  const peorDe = (fs: readonly FilaPilar[]) => fs.reduce<FilaPilar | null>((a, f) => ((compresion(f)?.v ?? 0) < (a ? (compresion(a)?.v ?? 0) : Infinity) ? f : a), null);
+  const suTramo = tramos.find((f) => f.planta === planta) ?? peorDe(tramos);
+  const peorPlanta = peorDe(filas);
+  const cifras = (f: FilaPilar, deQuien?: string) => {
+    const n = compresion(f);
+    const pasa = (f.nu?.nu ?? 0) > LIMITE_NU;
+    return (
+      <Cifras
+        cifras={[
+          { nombre: deQuien ?? `Compresión bajo ${f.planta}`, valor: fmt(n?.v ?? 0, 1), unidad: "kN", ...(n ? { pie: `${deQuien ? `${f.pilar} · ` : ""}${n.comb}` } : {}) },
+          ...(f.nu ? [{ nombre: "Axil reducido ν", valor: fmt(f.nu.nu, 2), pie: pasa ? `más de ${fmt(LIMITE_NU, 2)}: alto` : `aviso a partir de ${fmt(LIMITE_NU, 2)}`, ...(pasa ? { tono: "warn" as const } : {}) }] : []),
+        ]}
+      />
+    );
+  };
+  const lee = (
+    <ComoSeLee>
+      <p>N negativo comprime. ν = Nd/(Ac·fcd), con fcd = fck/1,5: dice cuánto se carga el hormigón y sólo da un orden de magnitud. La comprobación de norma está en Comprobación.</p>
+      <p>{NOTA_TERNAS}</p>
+    </ComoSeLee>
+  );
   const propiedades = (
     <>
-      <Cabecera icono={IcPilares} tipo={`Pilares · bajo ${planta ?? "—"}`} titulo={id ?? plural(filas.length, "tramo")} mono={!!id} detalle={id ? "Todos sus tramos, abajo." : "Elija un pilar para ver todos sus tramos."} />
-      <Seccion titulo={`Tramos bajo ${planta}`} valor={filas.length}>
-        <div className="fila">
-          <span>ν &gt; {fmt(LIMITE_NU, 2)}</span>
-          <span className={`v ${pasan ? "text-state-warn" : ""}`}>{pasan}</span>
-        </div>
-        <p className="nota">ν = Nd/(Ac·fcd), fcd = fck/1,5, en los tramos de hormigón: un orden de magnitud. La comprobación de norma, en Comprobación. El cuadro de la planta, abajo.</p>
-      </Seccion>
-      {id && pilar.datos && (
-            <Seccion titulo={`Pilar ${id}`} valor={plural(pilar.datos.filas.length, "tramo")}>
-              {!filas.some((f) => f.pilar === id) && <p className="nota">No llega a {planta}: su cuadro completo, aquí.</p>}
-              <GraficoAxil filas={pilar.datos.filas} />
-              <TablaTernas
-                compacta
-                filas={pilar.datos.filas}
-                cabecera="Tramo"
-                titulo={(f) => (
-                  <>
-                    Tramo bajo {f.planta}
-                    <small>
-                      {f.tramo.seccion} · {fmt(f.tramo.longitud, 2)} m · {fmt(f.giro, 0)}°
-                    </small>
-                  </>
-                )}
-                activa={(f) => f.planta === planta}
-              />
-              <p className="nota">{NOTA_TERNAS} Ejes de la sección: giro desde +X.</p>
-            </Seccion>
+      <Cabecera
+        icono={IcPilares}
+        tipo={id ? "Pilar" : `Pilares · bajo ${planta ?? "—"}`}
+        titulo={id ?? plural(filas.length, "tramo")}
+        mono={!!id}
+        detalle={id ? (tramos.length ? `${plural(tramos.length, "tramo")} · ${secciones.length > 3 ? `${secciones.length} secciones` : secciones.join(", ")} · giro ${fmt(tramos[0]!.giro, 0)}°` : "…") : "Elija un pilar en la vista o en la tabla."}
+      />
+      {id && suTramo ? (
+        <>
+          {cifras(suTramo)}
+          {!filas.some((f) => f.pilar === id) && <p className="nota">No llega a {planta}.</p>}
+          <AlzadoEnvolventes d={{ N: suya(eN.datos), My: suya(eMy.datos), Mz: suya(eMz.datos) }} filas={tramos} tramo={planta} />
+          <Seccion titulo="Tramos" valor={tramos.some((f) => f.nu) ? `ν, con la marca en ${fmt(LIMITE_NU, 2)}` : "compresión"}>
+            <TramosPilar filas={tramos} planta={planta} />
+          </Seccion>
+          <Plegado titulo="Esfuerzos en cabeza y pie" valor="N, My y Mz a la vez">
+            <TablaTernas
+              compacta
+              filas={tramos}
+              cabecera="Tramo"
+              titulo={(f) => (
+                <>
+                  Tramo bajo {f.planta}
+                  <small>
+                    {f.tramo.seccion} · {fmt(f.tramo.longitud, 2)} m
+                  </small>
+                </>
+              )}
+              activa={(f) => f.planta === planta}
+            />
+          </Plegado>
+        </>
+      ) : (
+        !id && (
+          <>
+            {peorPlanta && cifras(peorPlanta, "Mayor compresión")}
+            {pasan > 0 && (
+              <p className="msj warn">
+                {plural(pasan, "tramo")} con ν de más de {fmt(LIMITE_NU, 2)}.
+              </p>
+            )}
+          </>
+        )
       )}
+      {lee}
     </>
   );
 

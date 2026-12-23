@@ -30,6 +30,7 @@ import { IcBanda } from "../armazon/iconos.tsx";
 import { Aviso, Cabecera, ComboCombinaciones, filaElegible, ListaDiagnosticos, Seccion, AvisoDesactualizado } from "../componentes/comunes.tsx";
 import { escalaDe, SeccionEscala, type EscalaElegida } from "../componentes/escala.tsx";
 import { BarraModos, OtrosModos } from "../espacios/BarraModos.tsx";
+import { ComoSeLee } from "./DibujosResultado.tsx";
 import { useVisor } from "../contexto.ts";
 import { fmt } from "../fmt.ts";
 import { sinObsoleto, usePedido } from "../sesion/usePedido.ts";
@@ -301,7 +302,9 @@ function DetalleFranja({ d, varias, base }: { d: DatosFranja; varias: boolean; b
             ))}
           </tbody>
         </table>
-        <p className="nota">Exactas, por fuerzas nodales, del lado de la flecha. Momento medio por metro de la franja; mx &gt; 0 tracciona la cara inferior. Con un borde rígido detrás (una viga, una huella), my y mxy se toman a la distancia que se indica, un canto de la losa: pegados a él, el torsor tiene una capa límite que la malla no resuelve.</p>
+        <ComoSeLee>
+          <p>Exactas, por fuerzas nodales, del lado de la flecha. Momento medio por metro de la franja; mx &gt; 0 tracciona la cara inferior. Con un borde rígido detrás (una viga, una huella), my y mxy se toman a la distancia que se indica, un canto de la losa: pegados a él, el torsor tiene una capa límite que la malla no resuelve.</p>
+        </ComoSeLee>
       </Seccion>
       <Seccion titulo="Todas las estaciones" valor={d.estaciones.length}>
         {!todas ? (
@@ -484,7 +487,10 @@ function SeccionBase({ planta, armadura }: { planta: string | null; armadura: Ar
           {losas.map(fila)}
         </tbody>
       </table>
-      <p className="nota">El momento que cubre la armadura base de cada losa. Vacía, la de «Todas» (en gris). Con base, el mapa contornea las zonas de refuerzo (lo que la supera); para ver sólo eso, el filtro «desde la base». Se guarda en el proyecto, fuera del cálculo: cambiarla no recalcula.</p>
+      <p className="nota">El momento que ya cubre la armadura de toda la losa: el mapa marca lo que pasa de él, que es lo que hay que reforzar.</p>
+      <ComoSeLee etiqueta="Más…">
+        <p>Vacía en una losa, vale la de «Todas» (en gris). Para ver sólo los refuerzos, el filtro «desde la base». Se guarda en el proyecto y no recalcula.</p>
+      </ComoSeLee>
     </Seccion>
   );
 }
@@ -828,7 +834,7 @@ export function ModoArmado() {
 
   const propiedades = (
     <>
-      <Cabecera icono={IcBanda} tipo={`Armado · ${planta ?? "—"}`} titulo={`${NOMBRE_CORTO[armadura]} · ${U}`} detalle="Demanda de Wood–Armer por metro de franja: el momento de dimensionado." />
+      <Cabecera icono={IcBanda} tipo={`Armado · ${planta ?? "—"}`} titulo={`${NOMBRE_CORTO[armadura]} · ${U}`} detalle="El momento que tiene que resistir esta armadura, por metro de ancho." />
       <Seccion titulo="Valor en el punto">
         <ValorPunto punto={puntoValido} armadura={armadura} varias={varias} />
       </Seccion>
@@ -837,16 +843,14 @@ export function ModoArmado() {
       {zona && <DetalleZona z={zona} varias={varias} />}
       {detalle ? <DetalleFranja d={detalle} varias={varias} base={baseFranja(detalle.franja.losa)} /> : elegida && rf.cargando ? <p className="nota">Cortando la franja…</p> : null}
       {!zona && !detalle && <SeccionBase planta={planta} armadura={armadura} />}
-      <Seccion titulo="Qué se dibuja">
-        <p className="nota">
-          Momento de dimensionado de Wood–Armer por metro de la franja ({U}), por combinación con los momentos medios de su ancho, en la dirección de la franja. En las caras de los pilares y en las líneas de apoyo, exacto (por fuerzas nodales); entre ellas, cada 0,25 m, por campos. Cada estación colorea su tramo de la franja, hasta la mitad de sus vecinas.
-        </p>
-        {(zona || detalle) && (
-          <button type="button" className="btn mx-3.5 my-1.5" onClick={() => setSeleccion(null)}>
-            Armadura base…
-          </button>
-        )}
-      </Seccion>
+      {(zona || detalle) && (
+        <button type="button" className="btn mx-3.5 my-2" onClick={() => setSeleccion(null)}>
+          Armadura base…
+        </button>
+      )}
+      <ComoSeLee>
+        <p>Cada franja de un metro (o de un nervio) lleva el momento de dimensionado de Wood–Armer de su ancho, en su dirección. En las caras de los pilares y en las líneas de apoyo es exacto; entre ellas, cada 0,25 m, por campos. Cada valor colorea su tramo de la franja, hasta la mitad de sus vecinos.</p>
+      </ComoSeLee>
     </>
   );
 

@@ -8,7 +8,6 @@
  */
 import { useMemo, useState } from "react";
 import type { EleccionCombinaciones } from "../../../src/visor/sesion.ts";
-import type { DatosDesplomes } from "../../../src/visor/datos.ts";
 import { Campo, Chip, Disposicion, Separador } from "../armazon/Disposicion.tsx";
 import { Situacion } from "../armazon/Situacion.tsx";
 import { usePaneles } from "../armazon/paneles.ts";
@@ -16,69 +15,13 @@ import { IcDeformada } from "../armazon/iconos.tsx";
 import { Cabecera, ComboCombinaciones, Seccion, TablaCombinaciones, TITULO_COMBINACIONES, AvisoDesactualizado } from "../componentes/comunes.tsx";
 import { BarraModos } from "../espacios/BarraModos.tsx";
 import { useVisor } from "../contexto.ts";
-import { cota, fmt, fraccion, mm, coma } from "../fmt.ts";
+import { fmt, fraccion, mm, coma } from "../fmt.ts";
 import { usePedido } from "../sesion/usePedido.ts";
 import { BarraVistas } from "../vistas/BarraVistas.tsx";
 import type { EstadoVista } from "../vistas/estado.ts";
 import { conMalla, Fuente3DModelo, FuenteEscena, planoAlzado, ZonaVistas } from "../vistas/Zona.tsx";
 import { Vacio } from "../componentes/Vacio.tsx";
-
-function Perfil({ d, cotas }: { d: DatosDesplomes; cotas: Map<string, number | null> }) {
-  const pts = d.plantas.filter((p) => p.maestro && cotas.get(p.planta) !== null).map((p) => ({ z: cotas.get(p.planta)!, ux: p.maestro!.ux.v * 1000, uy: Math.abs(p.maestro!.uy.v * 1000) }));
-  if (pts.length < 1) return <Vacio titulo="Sin diafragmas rígidos">No hay maestro por planta.</Vacio>;
-  // UI2-2: márgenes para los rótulos (las cotas a la izquierda, los valores a los dos lados y arriba)
-  // y el perfil desde el arranque, que no se mueve: antes eran dos puntos sueltos arriba del todo.
-  const [W, H, ml, mr, mt, mb] = [300, 200, 46, 12, 18, 24];
-  const hueco = 38;
-  const zs = pts.map((p) => p.z);
-  const todas = [...cotas.values()].filter((z): z is number => z !== null);
-  const [z0, z1] = [Math.min(0, ...zs, ...todas), Math.max(...zs)];
-  const umax = Math.max(1e-9, ...pts.flatMap((p) => [Math.abs(p.ux), p.uy]));
-  const X = (u: number) => ml + hueco + ((u + umax) / (2 * umax)) * (W - ml - mr - 2 * hueco);
-  const Y = (z: number) => H - mb - ((z - z0) / Math.max(1e-9, z1 - z0)) * (H - mb - mt);
-  const orden = [...pts].sort((a, b) => a.z - b.z);
-  const linea = (k: "ux" | "uy") => `M${X(0).toFixed(1)} ${Y(z0).toFixed(1)}` + orden.map((p) => `L${X(p[k]).toFixed(1)} ${Y(p.z).toFixed(1)}`).join("");
-  return (
-    <svg width="100%" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Perfil del desplazamiento del maestro por planta">
-      <line x1={X(0)} x2={X(0)} y1={mt - 8} y2={H - mb} stroke="var(--color-border-main)" />
-      <path d={linea("ux")} fill="none" stroke="var(--color-accent)" strokeWidth={1.6} />
-      <path d={linea("uy")} fill="none" stroke="var(--color-uy)" strokeWidth={1.6} strokeDasharray="5 3" />
-      {pts.map((p, i) => (
-        <g key={i}>
-          <circle cx={X(p.ux)} cy={Y(p.z)} r={2.5} fill="var(--color-accent)" />
-          <circle cx={X(p.uy)} cy={Y(p.z)} r={2.5} fill="var(--color-uy)" />
-          <text x={4} y={Y(p.z) + 3} fontSize={11} fontFamily="var(--font-mono)" fill="var(--color-text-muted)">
-            {cota(p.z)}
-          </text>
-        </g>
-      ))}
-      {/* UI-20: el desplazamiento de la planta de arriba, rotulado en cada curva, y el 0 */}
-      {(() => {
-        const a = pts.reduce((x, p) => (p.z > x.z ? p : x), pts[0]!);
-        const r = (u: number, color: string, dy: number) => (
-          <text x={X(u) + (u >= 0 ? 5 : -5)} y={Y(a.z) + dy} fontSize={11} textAnchor={u >= 0 ? "start" : "end"} fontFamily="var(--font-mono)" fill={color} className="halo">
-            {fmt(u, 2)}
-          </text>
-        );
-        return (
-          <>
-            {r(a.ux, "var(--color-accent)", -5)}
-            {r(a.uy, "var(--color-uy)", 12)}
-          </>
-        );
-      })()}
-      <text x={X(0)} y={H - 6} fontSize={11} textAnchor="middle" fontFamily="var(--font-mono)" fill="var(--color-text-muted)">
-        0
-      </text>
-      <text x={W - 2} y={H - 6} fontSize={11} textAnchor="end" fontFamily="var(--font-mono)" fill="var(--color-text-muted)">
-        {fmt(umax, 2)} mm
-      </text>
-      <text x={X(-umax)} y={H - 6} fontSize={11} textAnchor="middle" fontFamily="var(--font-mono)" fill="var(--color-text-muted)">
-        {fmt(-umax, 2)}
-      </text>
-    </svg>
-  );
-}
+import { Barras, Cifras, ComoSeLee, PerfilPlantas } from "./DibujosResultado.tsx";
 
 export function ModoDeformada() {
   const { proyecto, planta } = useVisor();
@@ -221,39 +164,44 @@ export function ModoDeformada() {
     <p className="nota">…</p>
   );
 
+  const conDesplome = x?.plantas.filter((p) => p.desplome) ?? [];
+  const peor = conDesplome.reduce<(typeof conDesplome)[number] | null>((m, p) => (!m || p.desplome!.v > m.desplome!.v ? p : m), null);
+  // El centro de cada diafragma, en mm (ux con su signo; uy, en valor absoluto como su columna de la tabla)
+  const maestros = (x?.plantas ?? []).flatMap((p) => (p.maestro && cotas.get(p.planta) != null ? [{ planta: p.planta, z: cotas.get(p.planta)!, ux: p.maestro.ux.v * 1000, uy: Math.abs(p.maestro.uy.v * 1000) }] : []));
+  const z0 = Math.min(0, ...zs);
   const propiedades = (
     <>
-      <Cabecera
-        icono={IcDeformada}
-        tipo="Deformada"
-        titulo="Desplomes"
-        detalle={
-          <>
-            Por defecto, la ELS característica (si los casos llevan su acción; si no, cada caso). Para el viento solo, elija su caso.
-          </>
-        }
-      />
+      <Cabecera icono={IcDeformada} tipo="Deformada" titulo="Desplomes" detalle={x ? `Lo que se desplaza cada planta respecto a la de abajo, en ${x.combinaciones.descripcion === "casos" ? "cada caso" : x.combinaciones.descripcion}.` : "…"} />
       {d.diagnosticos && <p className="msj fail">{d.diagnosticos.map((y) => y.mensaje).join(" ")}</p>}
       {x && (
         <>
-          <Seccion titulo="Desplome relativo" valor={`límite ${fraccion(x.limiteRelativo)}`}>
-            <div className="fila">
-              <span>Plantas que lo pasan</span>
-              <span className={`v ${pasan ? "text-state-warn" : ""}`}>{pasan}</span>
-            </div>
-            <p className="nota">La tabla por planta, abajo.</p>
+          {peor && (
+            <Cifras
+              cifras={[
+                { nombre: "Mayor desplome", valor: fraccion(peor.desplome!.v), pie: `${peor.desplome!.pieza ? `${peor.desplome!.pieza} · ` : ""}bajo ${peor.planta} · ${peor.desplome!.comb}`, ...(peor.desplome!.v > x.limiteRelativo ? { tono: "warn" as const } : {}) },
+                { nombre: "Límite", valor: fraccion(x.limiteRelativo), pie: pasan ? `lo ${pasan === 1 ? "pasa 1 planta" : `pasan ${pasan} plantas`}` : "ninguna planta lo pasa" },
+              ]}
+            />
+          )}
+          {conDesplome.length > 0 && (
+            <Seccion titulo="Desplome por planta" valor="la marca, el límite">
+              <Barras
+                etiqueta="Desplome relativo de cada planta"
+                limite={x.limiteRelativo}
+                filas={conDesplome.map((p) => ({ clave: p.planta, nombre: p.planta, v: p.desplome!.v, texto: fraccion(p.desplome!.v), tono: p.desplome!.v > x.limiteRelativo ? "warn" : "ok" }))}
+              />
+            </Seccion>
+          )}
+          <Seccion titulo="Desplazamiento de cada planta" valor="mm">
+            {maestros.length ? (
+              <PerfilPlantas plantas={maestros} z0={z0} nombres={["en X", "en Y (valor absoluto)"]} nombre="Desplazamiento del centro de cada planta" />
+            ) : (
+              <Vacio titulo="Sin diafragmas rígidos">Ninguna planta se mueve como un solo bloque: no hay un desplazamiento por planta.</Vacio>
+            )}
           </Seccion>
-          <Seccion titulo="Perfil del maestro">
-            <Perfil d={x} cotas={cotas} />
-            <div className="flex gap-4 px-3.5 pb-2 text-[12px] text-text-secondary">
-              <span className="flex items-center gap-1">
-                <i className="inline-block h-[2px] w-4 bg-accent" /> ux
-              </span>
-              <span className="flex items-center gap-1">
-                <i className="inline-block h-[2px] w-4" style={{ background: "var(--color-uy)" }} /> |uy|
-              </span>
-            </div>
-          </Seccion>
+          <ComoSeLee>
+            <p>El desplome es el desplazamiento horizontal entre la cabeza y el pie de un pilar, dividido por su altura. Por defecto, en la ELS característica; para el viento solo, elija su caso arriba.</p>
+          </ComoSeLee>
         </>
       )}
     </>

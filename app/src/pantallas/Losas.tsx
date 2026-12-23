@@ -32,6 +32,7 @@ import { IcLosas } from "../armazon/iconos.tsx";
 import { Aviso, Cabecera, ComboCombinaciones, Equilibrio, Seccion, TablaCombinaciones, TITULO_COMBINACIONES, AvisoDesactualizado } from "../componentes/comunes.tsx";
 import { escalaDe, SeccionEscala, type EscalaElegida } from "../componentes/escala.tsx";
 import { BarraModos, OtrosModos } from "../espacios/BarraModos.tsx";
+import { Cifras, ComoSeLee } from "./DibujosResultado.tsx";
 import { useVisor } from "../contexto.ts";
 import { fmt, mm, textoApp, coma } from "../fmt.ts";
 import { sinObsoleto, usePedido } from "../sesion/usePedido.ts";
@@ -145,6 +146,20 @@ const CAMPOS: { id: Campo; nombre: string; dec: number }[] = (
     ["sigma", "σ terreno"],
   ] as const
 ).map(([id, nombre]) => ({ id, nombre, dec: DECIMALES_CAMPO[id] }));
+
+/** Qué es cada campo, en una línea (la cabecera de Propiedades). */
+const QUE_CAMPO: Record<Campo, string> = {
+  uz: "Flecha: lo que baja la losa",
+  m11: "Momento en la dirección 1 de la losa",
+  m22: "Momento en la dirección 2 de la losa",
+  m12: "Momento torsor de la losa",
+  v13: "Cortante en la dirección 1",
+  v23: "Cortante en la dirección 2",
+  f11: "Fuerza en el plano de la losa, en la dirección 1",
+  f22: "Fuerza en el plano de la losa, en la dirección 2",
+  f12: "Rasante en el plano de la losa",
+  sigma: "Presión sobre el terreno",
+};
 
 /** LC2: una distorsión angular como se lee, «1/850». */
 const textoDistorsion = (v: number): string => (v > 0 ? `1/${fmt(Math.round(1 / v), 0)}` : "0");
@@ -381,35 +396,39 @@ export function ModoLosas() {
           x && !sinLosas ? (
             x.envolvente ? (
               <>
-                Se dibuja la <b className="font-medium">{textoEnv}</b> de las {x.combinaciones.nombres.length} combinaciones de {x.combinaciones.descripcion}: en cada nudo, la de {x.envolvente === "max" ? "mayor" : "menor"} valor.
+                {QUE_CAMPO[campo]}. La <b className="font-medium">{textoEnv}</b> de {x.combinaciones.nombres.length} combinaciones de {x.combinaciones.descripcion}.
               </>
             ) : (
               <>
-                Se dibuja <b className="mono font-medium">{x.dibujada?.nombre ?? "—"}</b>.
+                {QUE_CAMPO[campo]}. En <b className="mono font-medium">{x.dibujada?.nombre ?? "—"}</b>.
               </>
             )
-          ) : undefined
+          ) : (
+            QUE_CAMPO[campo]
+          )
         }
       />
       {/* UI-23: lo de este panel es de la planta; el 3D puede estar enseñando los muros o todas las plantas */}
       {superficies !== "losas" && vistas.vistas[vistas.activa]?.tipo === "3d" && (
         <p className="nota">El 3D dibuja {SUPERFICIES.find((y) => y.id === superficies)!.nombre.toLowerCase()}; lo de aquí abajo es de las losas de {planta ?? "la planta"}.</p>
       )}
-      {/* VS-o: con el sismo del programa, el mapa es de cada variable por separado */}
-      {x?.combinaciones.sismo && (
-        <p className="nota" data-aviso="sismo-no-simultaneo">
-          Con el sismo del programa, cada valor sale de combinar los modos en esa variable y en ese punto, con el signo del modo dominante: el mapa es la envolvente de {CAMPOS.find((c) => c.id === campo)!.nombre}, no un estado de la losa, y los valores de dos puntos o de dos magnitudes no son simultáneos. El armado (Wood–Armer) prueba los signos del sismo de mx, my y mxy por separado y se queda con el peor.
-        </p>
-      )}
       {sinLosas && <p className="nota">{x!.plantasConLosas.length ? `${planta} no tiene losas: elija arriba otra planta.` : "La obra no tiene losas. Elija otra consulta en la barra."}</p>}
-      {x && !sinLosas && <p className="nota">{campo === "sigma" ? "σ = k·asiento en los nudos de las losas de cimentación (k, su balasto), positiva en compresión; donde es negativa la losa despega (rayado). Por defecto, en la ELS característica, la de la tensión admisible." : "uz en los nudos; momentos y cortantes suavizados entre láminas, en los ejes de cada losa."} Las bandas no interpolan el color: el número de un punto, con un clic.</p>}
-        {!sinLosas && <SeccionEscala
-          key={campo}
-          mapa={x?.escena.mapa}
-          unidad={unidad}
-          elegida={elegida}
-          onCambio={(e) => setEscalas((m) => ({ ...m, [campo]: e }))}
-        />}
+      {/* Los extremos del mapa, primero: un clic marca su punto (los de la planta; el 3D de todas rotula los de todo el edificio) */}
+      {x && !sinLosas && (x.escena.extremos.length ? (
+        <Cifras
+          cifras={x.escena.extremos.map((ex) => ({
+            nombre: ex.que,
+            valor: textoValor(campo, ex.valor, dec, "").trimEnd(),
+            unidad: ex.unidad,
+            dato: { "data-extremo": ex.valor },
+            pie: [ex.objeto, ex.comb].filter(Boolean).join(" · "),
+            pista: ex.punto ? `Marcar el punto: (${fmt(ex.punto[0], 2)}; ${fmt(ex.punto[1], 2)}) m` : undefined,
+            ...(ex.punto ? { alPulsar: () => setPunto({ p: ex.punto!, v: { valor: ex.valor, unidad: ex.unidad, losa: ex.objeto ?? "", lamina: -1, comb: ex.comb ?? "" }, planta: planta!, clave }) } : {}),
+          }))}
+        />
+      ) : (
+        <p className="nota">{textoApp(x.escena.notas.join(" "))}</p>
+      ))}
         {/* Sin losas en la planta no hay mapa en el que hacer clic */}
         {!sinLosas && <Seccion titulo="Valor en el punto">
           {puntoValido ? (
@@ -441,24 +460,6 @@ export function ModoLosas() {
         </Seccion>}
         {x && (
           <>
-            {/* Con nombre: el 3D de todas las plantas rotula otros extremos, los de todo el edificio */}
-            {!sinLosas && <Seccion titulo={`Extremos de ${planta ?? "la planta"}`} valor={x.envolvente ? textoEnv : x.dibujada?.nombre}>
-              {x.escena.extremos.map((ex, i) => (
-                <button key={i} type="button" className="lista-fila" style={{ gridTemplateColumns: "1fr auto", height: "auto", padding: "6px 14px" }} onClick={() => ex.punto && setPunto({ p: ex.punto, v: ex.punto ? { valor: ex.valor, unidad: ex.unidad, losa: ex.objeto ?? "", lamina: -1, comb: ex.comb ?? "" } : null, planta: planta!, clave })} title="Marcar el punto">
-                  <span>
-                    <span className="block text-text-primary">{ex.que}</span>
-                    <span className="mono text-[11px] text-text-muted">
-                      {ex.objeto} · {ex.punto ? `(${fmt(ex.punto[0], 2)}; ${fmt(ex.punto[1], 2)})` : ""}
-                      {x.envolvente && ex.comb ? ` · ${ex.comb}` : ""}
-                    </span>
-                  </span>
-                  <span className="mono text-[13px] text-text-primary" data-extremo={ex.valor}>
-                    {textoValor(campo, ex.valor, dec, ex.unidad)}
-                  </span>
-                </button>
-              ))}
-              {!x.escena.extremos.length && <p className="nota">{textoApp(x.escena.notas.join(" "))}</p>}
-            </Seccion>}
             {campo === "sigma" && x.terreno && x.terreno.length > 0 && <TerrenoPlanta t={x.terreno} combinaciones={x.combinaciones.descripcion} />}
             {/* R-34: las flechas, sólo con uz (con M11 o V13 empujaban lo que se lee) */}
             {campo === "uz" && (!sinLosas || x.flechas.length > 0) && (
@@ -498,6 +499,23 @@ export function ModoLosas() {
             </Seccion>
             )}
           </>
+        )}
+        {!sinLosas && <SeccionEscala
+          key={campo}
+          mapa={x?.escena.mapa}
+          unidad={unidad}
+          elegida={elegida}
+          onCambio={(e) => setEscalas((m) => ({ ...m, [campo]: e }))}
+        />}
+        {!sinLosas && (
+          <ComoSeLee>
+            <p>{campo === "sigma" ? "σ = k·asiento, con el balasto k de cada losa: positiva comprime el terreno y, donde es negativa, la losa despega (rayado). Por defecto, en la ELS característica, que es la de la tensión admisible." : campo === "uz" ? "Lo que baja o sube cada punto. Hacia abajo, positivo." : "En los ejes de cada losa, suavizado entre elementos."} El mapa no degrada los colores: cada banda va de un número a otro.</p>
+            {x?.combinaciones.sismo && (
+              <p data-aviso="sismo-no-simultaneo">
+                Con el sismo del programa, cada valor sale de combinar los modos en esa variable y en ese punto, con el signo del modo dominante: el mapa es la envolvente de {CAMPOS.find((c) => c.id === campo)!.nombre}, no un estado de la losa, y los valores de dos puntos o de dos magnitudes no son simultáneos. El armado (Wood–Armer) prueba los signos del sismo de mx, my y mxy por separado y se queda con el peor.
+              </p>
+            )}
+          </ComoSeLee>
         )}
         <Equilibrio estado={e} />
     </>

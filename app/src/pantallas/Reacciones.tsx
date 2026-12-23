@@ -35,6 +35,7 @@ import { useVistas } from "../vistas/estado.ts";
 import { usePlantaConDatos } from "../vistas/plantaConDatos.ts";
 import { useSonda } from "../vistas/sonda.ts";
 import { conMalla, Fuente2D, Fuente3DModelo, planoAlzado, useSondaObjetivo, ZonaVistas, type SondaObjetivo } from "../vistas/Zona.tsx";
+import { Barras, Cifras, ComoSeLee, DibujoReaccion } from "./DibujosResultado.tsx";
 import { useEleccion } from "./useEleccion.ts";
 
 const ESCALAS = ["0.25", "0.5", "1", "2", "4"] as const;
@@ -65,7 +66,7 @@ function TablaPorCaso({ d, seleccion, onObjeto }: { d: ReaccionesCasos; seleccio
   const i = INDICE[comp];
   const u = COMPONENTES.find((c) => c.id === comp)!.unidad;
   return (
-    <Seccion titulo="Reacciones por caso" valor={`${plural(d.objetos.length, "objeto")} · ${plural(d.casos.length, "caso")}`}>
+    <Seccion titulo="Reacciones por caso" valor={`${comp} en ${u} · ${plural(d.objetos.length, "objeto")} · ${plural(d.casos.length, "caso")}`}>
       <div className="flex px-3.5 py-1.5">
         <Segmentado etiqueta="Componente" opciones={COMPONENTES} valor={comp} onCambio={setComp} />
       </div>
@@ -75,7 +76,7 @@ function TablaPorCaso({ d, seleccion, onObjeto }: { d: ReaccionesCasos; seleccio
             <th>Objeto</th>
             {d.casos.map((c) => (
               <th key={c.id} title={c.nombre}>
-                {comp} {c.id} {u}
+                {c.id}
               </th>
             ))}
           </tr>
@@ -116,14 +117,14 @@ function TablaMurosPorMetro({ d, seleccion, onObjeto }: { d: ReaccionesCasos; se
   const filas = d.objetos.flatMap((o) => (o.porMetro ?? []).map((t) => ({ id: o.id, planta: o.planta, ...t })));
   if (!filas.length) return null;
   return (
-    <Seccion titulo="Muros: reacción vertical por metro de la base" valor={plural(filas.length, "tramo")}>
+    <Seccion titulo="Muros: reacción vertical por metro de la base" valor={`kN/m · ${plural(filas.length, "tramo")}`}>
       <table className="tb" aria-label="Reacción por metro de la base de los muros">
         <thead>
           <tr>
             <th>Muro · tramo</th>
             {d.casos.map((c) => (
               <th key={c.id} title={c.nombre}>
-                {c.id} kN/m
+                {c.id}
               </th>
             ))}
           </tr>
@@ -148,6 +149,60 @@ function TablaMurosPorMetro({ d, seleccion, onObjeto }: { d: ReaccionesCasos; se
         </tbody>
       </table>
       <p className="nota">En cada caso, la ventana de 1 m de la base con más compresión y, debajo, la media del tramo (Fz entre su largo); &gt; 0, el muro comprime su cimentación. Junto a las esquinas y los huecos la base no reparte uniforme: la zapata corrida va con la ventana.</p>
+    </Seccion>
+  );
+}
+
+/** Las seis componentes de una reacción, a la vista. */
+function SeisComponentes({ R }: { R: readonly number[] }) {
+  return (
+    <dl className="rs-seis" aria-label="Componentes de la reacción">
+      {(["Fx", "Fy", "Fz", "Mx", "My", "Mz"] as const).map((k, i) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>{fmt(R[i], 1)}</dd>
+        </div>
+      ))}
+      <p>Fuerzas en kN y momentos en kN·m, en ejes globales.</p>
+    </dl>
+  );
+}
+
+/** La reacción de un objeto en cada caso, sin mayorar: las fuerzas o los momentos (las seis no caben a lo ancho). */
+function PorCaso({ d, R }: { d: ReaccionesCasos; R: readonly (readonly number[])[] }) {
+  const [que, setQue] = useState<"F" | "M">("F");
+  const i0 = que === "F" ? 0 : 3;
+  return (
+    <Seccion titulo="Por caso" valor="sin mayorar">
+      <div className="rs-selector">
+        <div className="seg seg-ancho" role="group" aria-label="Componentes">
+          {([["F", "Fuerzas, kN"], ["M", "Momentos, kN·m"]] as const).map(([id, nombre]) => (
+            <button key={id} type="button" data-on={que === id} aria-pressed={que === id} onClick={() => setQue(id)}>
+              {nombre}
+            </button>
+          ))}
+        </div>
+      </div>
+      <table className="tb">
+        <thead>
+          <tr>
+            <th>Caso</th>
+            {(que === "F" ? ["Fx", "Fy", "Fz"] : ["Mx", "My", "Mz"]).map((k) => (
+              <th key={k}>{k}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {d.casos.map((c, k) => (
+            <tr key={c.id}>
+              <td title={c.nombre}>{c.id}</td>
+              {[0, 1, 2].map((j) => (
+                <td key={j}>{fmt(R[k]![i0 + j], 1)}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </Seccion>
   );
 }
@@ -352,70 +407,36 @@ export function ModoReacciones() {
     <p className="nota">…</p>
   );
 
+  // Sin nada elegido, los apoyos que más llevan, de mayor a menor
+  const mayores = [...(d?.objetos ?? [])].sort((a, b) => Math.abs(b.R[2]!) - Math.abs(a.R[2]!)).slice(0, 8);
   const propiedades = (
     <>
       {elegido ? (
         <>
-        <Cabecera icono={IcReacciones} tipo={`Reacción · ${elegido.tipo}`} titulo={elegido.id} mono detalle={`${elegido.comb} · planta ${elegido.planta} · en (${fmt(elegido.punto[0], 2)}; ${fmt(elegido.punto[1], 2)}; ${fmt(elegido.punto[2], 2)}) m`} />
-        <Seccion titulo="Reacción" valor={elegido.comb}>
-          <table className="tb">
-            <tbody>
-              {(["Fx", "Fy", "Fz", "Mx", "My", "Mz"] as const).map((k, i) => (
-                <tr key={k}>
-                  <td>{k}</td>
-                  <td>
-                    {fmt(elegido.R[i], 2)}
-                    <small>{i < 3 ? "kN" : "kN·m"}</small>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Seccion>
-        {elegidoCasos && porCaso && (
-          <Seccion titulo="Por caso" valor="sin mayorar">
-            <table className="tb">
-              <thead>
-                <tr>
-                  <th>Caso</th>
-                  <th>Fx kN</th>
-                  <th>Fy kN</th>
-                  <th>Fz kN</th>
-                  <th>Mx kN·m</th>
-                  <th>My kN·m</th>
-                  <th>Mz kN·m</th>
-                </tr>
-              </thead>
-              <tbody>
-                {porCaso.casos.map((c, k) => (
-                  <tr key={c.id}>
-                    <td title={c.nombre}>{c.id}</td>
-                    {elegidoCasos.R[k]!.map((v, i) => (
-                      <td key={i}>{fmt(v, 1)}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Seccion>
-        )}
+          <Cabecera icono={IcReacciones} tipo={`Reacción · ${elegido.tipo}`} titulo={elegido.id} mono detalle={`En ${elegido.planta} · ${elegido.comb}`} />
+          <DibujoReaccion R={elegido.R} />
+          <SeisComponentes R={elegido.R} />
+          {elegidoCasos && porCaso && <PorCaso d={porCaso} R={elegidoCasos.R} />}
         </>
       ) : (
-        <Cabecera icono={IcReacciones} tipo="Reacciones" titulo="Nada elegido" detalle="Elija un pilar, un muro o un apoyo (en una vista o en la tabla) para ver su reacción. En el 3D, bajo el cursor, la de cada flecha." />
+        <>
+          <Cabecera icono={IcReacciones} tipo="Reacciones" titulo={d ? plural(d.objetos.length, "apoyo") : "…"} detalle="Elija uno en la vista o en la tabla." />
+          {d && d.extremos.length > 0 && <Cifras cifras={d.extremos.map((x) => ({ nombre: x.que === "mayor hacia arriba" ? "El que más lleva" : "El que más tira", valor: fmt(x.valor, 1), unidad: "kN", pie: `${x.id} · ${x.comb}`, alPulsar: () => setSeleccion(x.id), pista: `Elegir ${x.id}`, ...(x.que === "mayor hacia arriba" ? {} : { tono: "warn" as const }) }))} />}
+          {mayores.length > 1 && (
+            <Seccion titulo="Los que más llevan" valor="Fz, kN">
+              <Barras etiqueta="Fz de los apoyos que más llevan" filas={mayores.map((o) => ({ clave: o.id, nombre: o.id, alPulsar: () => setSeleccion(o.id), pista: `${o.tipo} · ${o.planta}`, v: Math.abs(o.R[2]!), texto: fmt(o.R[2], 1), tono: o.R[2]! < 0 ? "warn" : undefined }))} />
+            </Seccion>
+          )}
+        </>
       )}
-      {d && d.extremos.length > 0 && (
-        <Seccion titulo="Extremos">
-          {d.extremos.map((x) => (
-            <div key={x.que} className="fila">
-              <span>{x.que}</span>
-              <span className="v">
-                {fmt(x.valor, 1)} kN · {x.id}
-                <small> · {x.comb}</small>
-              </span>
-            </div>
-          ))}
-        </Seccion>
-      )}
+      <ComoSeLee>
+        <p>Es la fuerza del apoyo sobre la estructura: Fz positiva la sostiene. La carga que llega a la cimentación es la misma cambiada de signo.</p>
+        {elegido && (
+          <p>
+            Resultante en el centro de sus nudos, en ({fmt(elegido.punto[0], 2)}; {fmt(elegido.punto[1], 2)}; {fmt(elegido.punto[2], 2)}) m.
+          </p>
+        )}
+      </ComoSeLee>
       <Equilibrio estado={e} />
     </>
   );

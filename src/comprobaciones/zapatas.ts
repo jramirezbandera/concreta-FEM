@@ -280,7 +280,7 @@ const fila = (f: FilaZapata): FilaResumenZapata => ({
 });
 
 /** Las filas de agotamiento (las demás son reglas de armado: se cumplen o no). */
-const AGOTAMIENTO = /^(bearing|overturn-|sliding|biela-tirante-|flexion-|cortante-|punzonamiento|armado-sup-|traccion-sup-|transversal-|rigidez-|despegue-)/;
+export const AGOTAMIENTO = /^(bearing|overturn-|sliding|biela-tirante-|flexion-|cortante-|punzonamiento|armado-sup-|traccion-sup-|transversal-|rigidez-|despegue-)/;
 
 /** La fila que manda: la que falla, si falla alguna; si no, la de agotamiento de mayor aprovechamiento. */
 function manda(c: { filas: readonly FilaZapata[] }): FilaZapata | undefined {

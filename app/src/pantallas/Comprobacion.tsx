@@ -24,10 +24,11 @@
  * llaman a lo que da la orden de comprobar del agente. El armado va en cada pedido.
  */
 import { TablaEnColumnas } from "../componentes/TablaEnColumnas.tsx";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ArmadoProyecto } from "../../../src/agente/armaduraBase.ts";
 import type { TramoEnvolvente } from "../../../src/agente/consultas.ts";
 import { reticulaLosa } from "../../../src/compilador/abacos.ts";
+import { textoBarrasForjado } from "../../../src/comprobaciones/armado.ts";
 import type { ArmadoForjado, ArmadoVanoViga, CercosForjado, DatosArmado, RefuerzoForjado } from "../../../src/comprobaciones/armado.ts";
 import { armadoDeBorrador, armadoParcial, borradorArmado, DIAMETROS_BARRA, elementoDeId, gruposArmado, idElemento, ponerArmado, sinElemento, type GrupoArmado } from "../../../src/editor/armadoBarras.ts";
 import { conElemento, conZona } from "../../../src/editor/refuerzosPlanta.ts";
@@ -37,7 +38,10 @@ import { CLASES } from "../../../src/visor/comprobacionVistas.ts";
 import type { TipoElegible } from "../../../src/visor/protocolo.ts";
 import { ALTO_DOCK_MINIMIZADO, altoMedioDock, Chip, Disposicion, Herramienta, Segmentado, Separador } from "../armazon/Disposicion.tsx";
 import { Situacion } from "../armazon/Situacion.tsx";
-import { NavComprobacion } from "./NavComprobacion.tsx";
+import { corta, NavComprobacion } from "./NavComprobacion.tsx";
+import { cuentasEstado, estadoDe, textoCuentas } from "./estadoParte.ts";
+import { Barras, BarraEstados, Cifras, ComoSeLee } from "./DibujosResultado.tsx";
+import { Plegado } from "../componentes/Plegado.tsx";
 import { usePaneles } from "../armazon/paneles.ts";
 import { IcAbacos, IcComprobacion, IcLosas, IcMuro, IcPilares, IcViga, IcZapata, type Icono } from "../armazon/iconos.tsx";
 import { AvanceTarea, useTareas } from "../componentes/AvanceTareas.tsx";
@@ -262,24 +266,13 @@ function Comprobacion3D({ tipo, armado, datos, obraZapatas, barras }: { /** D1: 
   return <Fuente3DModelo elegibles={ELEGIBLES[tipo]} clases={clases} zapatas={armado?.zapatas ?? {}} vigasCimentacion={armado?.vigasCimentacion ?? {}} zapatasCombinadas={armado?.zapatasCombinadas ?? {}} zapatasCorridas={armado?.zapatasCorridas ?? {}} />;
 }
 
-function estadoDe(p: ParteComprobada): {
-  texto: string;
-  tono: "ok" | "fail" | "neu" | "warn";
-} {
-  if (p.origen === "no-aplica") return { texto: "No se comprueba", tono: "neu" };
-  if (p.origen === "sin-armado") return { texto: "Sin armado", tono: "neu" };
-  if (p.cumple) return { texto: "Cumple", tono: "ok" };
-  if (!p.fallan && p.pendientes.length) return { texto: "Sin comprobar", tono: "warn" };
-  return { texto: "No cumple", tono: "fail" };
-}
-
 const lugarDe = (f: FilaModulo) => [f.lugar, f.s !== undefined ? `s = ${fmt(f.s, 2)} m` : undefined, f.comb ? `${f.comb}${f.pesimos ? " ±" : ""}` : undefined].filter(Boolean).join(" · ");
 
 /** Lo que resalta un grupo en el croquis: la ruta de su objeto en el armado (o la de su primer campo, si van en la raíz). */
 const rutaGrupo = (g: GrupoArmado) => g.ruta || g.campos[0]!.ruta;
 
 /** El croquis del armado de una parte: el del borrador (lo que se está escribiendo), a escala. */
-function Croquis({ ficha, armado, activo, grande, esfuerzos }: { ficha: FichaComprobacion; armado: Record<string, unknown> | undefined; activo: string | null; grande?: boolean; esfuerzos?: DatosEsfuerzosArmado | null }) {
+function Croquis({ ficha, armado, activo, grande, esfuerzos, sinDespiece }: { /** En Propiedades: sólo el dibujo. */ sinDespiece?: boolean; ficha: FichaComprobacion; armado: Record<string, unknown> | undefined; activo: string | null; grande?: boolean; esfuerzos?: DatosEsfuerzosArmado | null }) {
   const g = ficha.geometria;
   const rec = ficha.recubrimiento;
   if (g.tipo === "pilares") return <CroquisPilar seccion={g.seccion} armado={armado} recubrimiento={rec} activo={activo} libre={g.libre} solapes={g.solapes} zonaSismo={g.zonaSismo} esfuerzos={esfuerzos} {...(grande ? { grande } : {})} />;
@@ -291,15 +284,15 @@ function Croquis({ ficha, armado, activo, grande, esfuerzos }: { ficha: FichaCom
   if (g.tipo === "muros")
     return (
       <>
-        <CroquisMuro g={g} armado={armado} recubrimiento={rec} activo={activo} pantalla={ficha.armado.tipo === "muros" && !!ficha.armado.pantalla && ((armado as Partial<ArmadoMuro> | undefined)?.pantalla ?? ficha.armado.pantalla.automatica)} />
-        {g.despiece && <CuadroDespiece d={despieceMuro(g.despiece.geometria, armado as Partial<ArmadoMuro> | undefined, g.despiece.datos)} activo={activo} vacio="Sin parrillas no hay despiece: «Proponer» pone las de las tablas." />}
+        <CroquisMuro soloAlzado={!!sinDespiece} g={g} armado={armado} recubrimiento={rec} activo={activo} pantalla={ficha.armado.tipo === "muros" && !!ficha.armado.pantalla && ((armado as Partial<ArmadoMuro> | undefined)?.pantalla ?? ficha.armado.pantalla.automatica)} />
+        {!sinDespiece && g.despiece && <CuadroDespiece d={despieceMuro(g.despiece.geometria, armado as Partial<ArmadoMuro> | undefined, g.despiece.datos)} activo={activo} vacio="Sin parrillas no hay despiece: «Proponer» pone las de las tablas." />}
       </>
     );
   if (g.tipo === "zapataCorrida")
     return (
       <>
         <CroquisCorrida g={g} armado={armado} recubrimiento={rec} activo={activo} />
-        {g.despiece && <CuadroDespiece d={despieceCorrida(geometriaCorrida(g.despiece.base, armado as Partial<ZapataCorrida> | undefined), armado as Partial<ZapataCorrida> | undefined, g.despiece.datos)} activo={activo} vacio="Sin canto ni parrilla no hay despiece: «Proponer» los pone." />}
+        {!sinDespiece && g.despiece && <CuadroDespiece d={despieceCorrida(geometriaCorrida(g.despiece.base, armado as Partial<ZapataCorrida> | undefined), armado as Partial<ZapataCorrida> | undefined, g.despiece.datos)} activo={activo} vacio="Sin canto ni parrilla no hay despiece: «Proponer» los pone." />}
       </>
     );
   if (g.tipo === "vigasCimentacion") {
@@ -338,7 +331,7 @@ function CamposGrupo({ g, borrador, onCambio }: { g: GrupoArmado; borrador: Read
                 ))}
               </select>
             ) : (
-              <input className="sel denso text-right" style={{ width: c.clase === "mm" ? 62 : c.clase === "m" ? 56 : 48 }} inputMode="decimal" aria-label={nombre} placeholder={c.defecto} title={c.defecto ? `Vacío, ${c.defecto}` : undefined} value={borrador[c.ruta] ?? ""} onChange={(e) => onCambio(c.ruta, e.target.value)} />
+              <input className="sel denso text-right" style={{ width: c.clase === "mm" ? 62 : 48 }} inputMode="decimal" aria-label={nombre} placeholder={c.defecto} title={c.defecto ? `Vacío, ${c.defecto}` : undefined} value={borrador[c.ruta] ?? ""} onChange={(e) => onCambio(c.ruta, e.target.value)} />
             )}
           </label>
         );
@@ -565,10 +558,13 @@ const MAX_RESUMEN = 6;
  * el banco (`ancha`), con dónde y con qué combinación en sus columnas y el aprovechamiento dibujado.
  */
 function TablaFilas({ ficha, ancha, resumen }: { ficha: FichaComprobacion; ancha?: boolean; /** UI2-29: en Propiedades, sólo la que manda y las que no cumplen o avisan (todas, en el banco). */ resumen?: boolean }) {
-  // Las que no cumplen, primero; después, por aprovechamiento; al final, los datos
-  const peso = (x: FilaModulo) => (x.informativa ? -1 : x.estado === "fail" ? 1e9 : 0) + (x.aprovechamiento ?? 0);
+  // La que manda, por algo más que su id: en un muro o una losa, la misma comprobación sale en cada franja
+  const manda = ficha.filas.find((x) => x.id === ficha.manda?.id && x.lugar === ficha.manda.lugar && x.s === ficha.manda.s && x.comb === ficha.manda.comb) ?? ficha.filas.find((x) => x.id === ficha.manda?.id);
+  // Las que no cumplen, primero; luego la que manda y las demás con esfuerzos, por aprovechamiento; las
+  // reglas de armado (cuantías, separaciones), detrás, que a 1,00 tapaban a la que manda; al final, los datos
+  const peso = (x: FilaModulo) => (x.informativa ? -1e9 : x.estado === "fail" ? 1e9 : x === manda ? 1e6 : x.regla ? 0 : 1e3) + Math.min(999, x.aprovechamiento ?? 0);
   const todas = [...ficha.filas].sort((a, b) => peso(b) - peso(a));
-  const filas = resumen ? todas.filter((f) => ficha.manda?.id === f.id || (!f.informativa && f.estado !== "ok")).slice(0, MAX_RESUMEN) : todas;
+  const filas = resumen ? todas.filter((f) => f === manda || (!f.informativa && f.estado !== "ok")).slice(0, MAX_RESUMEN) : todas;
   if (!filas.length) return null;
   const valor = (f: FilaModulo) => (f.informativa ? "dato" : f.aprovechamiento === null ? (f.estado === "fail" ? "no" : "sí") : aprov(f.aprovechamiento));
   const tabla = (
@@ -583,7 +579,7 @@ function TablaFilas({ ficha, ancha, resumen }: { ficha: FichaComprobacion; ancha
       </thead>
       <tbody>
         {filas.map((f, i) => (
-          <tr key={`${f.id}#${i}`} data-manda={ficha.manda?.id === f.id || undefined}>
+          <tr key={`${f.id}#${i}`} data-manda={f === manda || undefined}>
             <td className="txt et">
               {textoApp(f.descripcion)}
               <small>{ancha ? f.articulo : [f.articulo, lugarDe(f)].filter(Boolean).join(" · ")}</small>
@@ -595,8 +591,8 @@ function TablaFilas({ ficha, ancha, resumen }: { ficha: FichaComprobacion; ancha
             )}
             {ancha && (
               <td className="txt mono">
-                {f.comb ?? "—"}
-                {f.pesimos ? " ±" : ""}
+                {f.regla ? <span className="regla-armado">regla de armado</span> : (f.comb ?? "—")}
+                {f.pesimos && !f.regla ? " ±" : ""}
               </td>
             )}
             <td className={f.estado === "fail" ? "f" : f.estado === "warn" ? "w" : undefined}>
@@ -833,7 +829,7 @@ function BancoArmado({
           {ficha.aprovechamiento !== null ? ` · ${aprov(ficha.aprovechamiento)}` : ""}
         </span>
         {ficha.seccion && <small className="text-text-tertiary">Sección {ficha.seccion}</small>}
-        {!noAplica && <span className="banco-texto mono">{ficha.texto ?? (ficha.origen === "sin-armadura" ? "Sin armadura de punzonamiento" : "Sin armado")}</span>}
+        {!noAplica && <span className="banco-texto mono">{(ficha.armado.tipo === "losas" && ficha.armado.armado ? textoLosa(ficha.armado.armado) : ficha.texto) ?? (ficha.origen === "sin-armadura" ? "Sin armadura de punzonamiento" : "Sin armado")}</span>}
         {editable && (
           <span className="banco-botones">
             {cambiado && <small className="text-state-warn">Cambios sin aplicar</small>}
@@ -950,13 +946,69 @@ function BancoArmado({
   );
 }
 
+/**
+ * Lo de dentro, en una tarea aparte tras el primer fotograma: el croquis de un muro son cientos de líneas,
+ * y con el del banco en la misma tarea pasaba de 50 ms (banco mu5).
+ */
+function TrasPintar({ children }: { children: ReactNode }) {
+  const [ver, setVer] = useState(false);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => startTransition(() => setVer(true)));
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return ver ? <>{children}</> : null;
+}
+
+/** En la cabecera del banco, lo que no está en su tabla de la base: cuántos refuerzos y cercos. */
+const textoLosa = (a: ArmadoForjado): string => [plural(a.refuerzos?.length ?? 0, "refuerzo"), ...(a.cercos?.length ? [`${plural(a.cercos.length, "zona")} de cercos`] : []), ...(a.baseFija ? ["base fija"] : [])].join(" · ");
+
+/** El armado de una losa, en una tabla: la base (y la de los ábacos) por dirección y cara, y cuántos refuerzos. */
+function ArmadoLosa({ a }: { a: ArmadoForjado }) {
+  const n = a.refuerzos?.length ?? 0;
+  const c = a.cercos?.length ?? 0;
+  const filas = (de: ArmadoForjado["base"], nombre: string) =>
+    (["x", "y"] as const).map((d) => (
+      <tr key={nombre + d}>
+        <td className="et">
+          {nombre} {d.toUpperCase()}
+        </td>
+        {(["inf", "sup"] as const).map((k) => {
+          const b = de[`${d}-${k}`];
+          return <td key={k}>{b ? textoBarrasForjado(b) : "—"}</td>;
+        })}
+      </tr>
+    ));
+  return (
+    <>
+      <table className="tb" aria-label="Armado de la losa">
+        <thead>
+          <tr>
+            <th />
+            <th>Inferior</th>
+            <th>Superior</th>
+          </tr>
+        </thead>
+        <tbody>
+          {filas(a.base, "Base")}
+          {a.abacos && filas(a.abacos, "Ábacos")}
+        </tbody>
+      </table>
+      <p className="nota">
+        {n ? `${plural(n, "refuerzo")}` : "Sin refuerzos"}
+        {c ? ` y ${plural(c, "zona")} de cercos` : ""}
+        {n || c ? ", en la planta." : "."}
+      </p>
+    </>
+  );
+}
+
 /** La ficha de una parte, en Propiedades: su estado, su armado en una línea, sus datos y todas las filas del módulo. El armado se edita abajo, en el banco. */
 function Ficha({ tipo, ficha, cargando, editar }: { tipo: TipoComprobacion; ficha: FichaComprobacion; cargando: boolean; editar: () => void }) {
   const e = estadoDe(ficha);
   if (ficha.origen === "no-aplica")
     return (
       <>
-        <Cabecera icono={IcComprobacion} tipo={nombreTipo(tipo, ficha)} titulo={`${ficha.pieza} · ${ficha.parte}`} mono>
+        <Cabecera icono={TIPOS.find((t) => t.id === tipo)!.icono} tipo={nombreTipo(tipo, ficha)} titulo={ficha.pieza} mono detalle={ficha.parte}>
           <span className="pill neu" data-estado-ficha>
             {e.texto}
           </span>
@@ -965,6 +1017,7 @@ function Ficha({ tipo, ficha, cargando, editar }: { tipo: TipoComprobacion; fich
           <p className="nota" style={{ color: "var(--color-text-primary)" }}>
             {textoApp(ficha.pendientes[0] ?? "")}.
           </p>
+          <Croquis ficha={ficha} armado={undefined} activo={null} />
           <Hipotesis ficha={ficha} />
         </Seccion>
         {ficha.datos.length > 0 && (
@@ -976,36 +1029,60 @@ function Ficha({ tipo, ficha, cargando, editar }: { tipo: TipoComprobacion; fich
         )}
       </>
     );
+  const armado = ficha.armado.armado as Record<string, unknown> | undefined;
+  const deAcero = ficha.origen === "acero";
+  const dibujo = !deAcero && !(ficha.origen === "sin-armado");
   return (
     <>
-      <Cabecera icono={IcComprobacion} tipo={nombreTipo(tipo, ficha)} titulo={`${ficha.pieza} · ${ficha.parte}`} mono detalle={ficha.seccion ? `Sección ${ficha.seccion}` : undefined}>
+      <Cabecera icono={TIPOS.find((t) => t.id === tipo)!.icono} tipo={nombreTipo(tipo, ficha)} titulo={ficha.pieza} mono detalle={[ficha.parte, ficha.seccion].filter(Boolean).join(" · ")}>
         <span className={`pill ${e.tono}`} data-estado-ficha>
           {e.texto}
         </span>
       </Cabecera>
-      <Seccion titulo={ficha.origen === "acero" ? "Perfil" : "Armado"} valor={ficha.origen === "sin-armado" && tipo !== "punzonamiento" ? "sin armado" : ficha.origen === "sin-armadura" ? "sin armadura de punzonamiento" : undefined}>
-        {ficha.texto && (
-          <p className="nota mono" style={{ color: "var(--color-text-primary)" }}>
-            {ficha.texto}
-          </p>
+      {ficha.aprovechamiento !== null && (
+        <Cifras
+          cifras={[
+            {
+              nombre: ficha.manda ? textoApp(ficha.manda.descripcion) : "Aprovechamiento",
+              valor: aprov(ficha.aprovechamiento),
+              pie: ficha.manda ? lugarDe(ficha.manda) : undefined,
+              pista: `La comprobación que manda${ficha.manda ? ` (${ficha.manda.articulo})` : ""}: 1,00 es el límite`,
+              ...(e.tono === "fail" ? { tono: "fail" as const } : ficha.aprovechamiento > 0.9 ? { tono: "warn" as const } : {}),
+            },
+          ]}
+        />
+      )}
+      {ficha.pendientes.map((x) => (
+        <p key={x} className="msj warn">
+          Sin comprobar: {textoApp(x)}
+        </p>
+      ))}
+      <Seccion titulo={deAcero ? "Perfil" : "Armado"} valor={ficha.origen === "sin-armado" && tipo !== "punzonamiento" ? "sin armado" : ficha.origen === "sin-armadura" ? "sin armadura de punzonamiento" : undefined}>
+        {/* El croquis ya dice sus barras en su pie; el de una losa las lleva en la tabla */}
+        {dibujo && (
+          <TrasPintar>
+            <div className={tipo === "losas" ? "croquis-sin-pie" : undefined}>
+              <Croquis ficha={ficha} armado={armado} activo={null} sinDespiece />
+            </div>
+          </TrasPintar>
+        )}
+        {ficha.armado.tipo === "losas" && ficha.armado.armado ? (
+          <ArmadoLosa a={ficha.armado.armado} />
+        ) : (
+          ficha.texto && !dibujo && (
+            <p className="nota mono" style={{ color: "var(--color-text-primary)" }}>
+              {ficha.texto}
+            </p>
+          )
         )}
         <div className="px-3.5 pb-2 pt-1">
-          <button type="button" className="btn" onClick={editar} title={ficha.origen === "acero" ? "Abajo, en «Armado»: las longitudes entre arriostramientos y los coeficientes de pandeo de la pieza" : "Abajo, en «Armado»: el dibujo de la pieza a escala y su armado para cambiarlo"}>
-            {ficha.origen === "acero" ? "Pandeo y arriostramientos" : "Editar el armado"}
+          <button type="button" className="btn" onClick={editar} title={deAcero ? "Abajo, en «Armado»: las longitudes entre arriostramientos y los coeficientes de pandeo de la pieza" : "Abajo, en «Armado»: el dibujo de la pieza a escala y su armado para cambiarlo"}>
+            {deAcero ? "Pandeo y arriostramientos" : "Editar el armado"}
           </button>
         </div>
       </Seccion>
-      {ficha.pendientes.length > 0 && (
-        <Seccion titulo="Sin comprobar" valor={ficha.pendientes.length}>
-          {ficha.pendientes.map((x) => (
-            <p key={x} className="msj warn">
-              {textoApp(x)}
-            </p>
-          ))}
-        </Seccion>
-      )}
       {/* UI2-29: aquí sólo la que manda y las que no cumplen; todas, con dónde y con qué combinación, en el banco de abajo */}
-      <Seccion titulo="Comprobaciones" valor={cargando ? "…" : ficha.fallan ? `${ficha.fallan} no cumplen` : `${ficha.filas.length}`}>
+      <Seccion titulo="Comprobaciones" valor={cargando ? "…" : ficha.fallan ? `${ficha.fallan} no ${ficha.fallan === 1 ? "cumple" : "cumplen"}` : `${ficha.filas.length}`}>
         <TablaFilas ficha={ficha} resumen />
         <div className="px-3.5 pb-2 pt-1">
           <button type="button" className="enlace" onClick={editar} title="Abajo, en «Armado»: todas las comprobaciones con dónde y con qué combinación, junto al dibujo de la pieza">
@@ -1014,16 +1091,16 @@ function Ficha({ tipo, ficha, cargando, editar }: { tipo: TipoComprobacion; fich
         </div>
       </Seccion>
       {ficha.hipotesis?.length ? (
-        <Seccion titulo="Hipótesis de partida">
+        <Plegado titulo="Hipótesis de partida" valor={plural(ficha.hipotesis.length, "hipótesis", "hipótesis")}>
           <Hipotesis ficha={ficha} />
-        </Seccion>
+        </Plegado>
       ) : null}
       {ficha.datos.length > 0 && (
-        <Seccion titulo="Datos">
+        <Plegado titulo="Datos de la comprobación" valor={ficha.datos.slice(0, 2).map((d) => d.nombre).join(", ") + (ficha.datos.length > 2 ? "…" : "")}>
           {ficha.datos.map((d) => (
             <Fila key={d.nombre} k={d.nombre} v={typeof d.valor === "number" ? `${fmt(d.valor, Number.isInteger(d.valor) ? 0 : 2)}${d.unidad ? ` ${d.unidad}` : ""}` : d.valor} />
           ))}
-        </Seccion>
+        </Plegado>
       )}
     </>
   );
@@ -1462,6 +1539,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
   // falta en toda la obra, una vez por cálculo (deshecho, no vuelve solo: están los botones)
   const huella = proyecto.estado?.huella ?? "";
   const faltan = d?.resumen.sinArmado ?? 0;
+  const cuentas = cuentasEstado(d?.partes ?? []);
   const propon = useRef(proponer);
   propon.current = proponer;
   useEffect(() => {
@@ -1672,12 +1750,13 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
         <span data-resumen-comprobacion>
           {cimentacion ? (
             // La pestaña lleva también las vigas de cimentación, y sin la tensión del terreno no hay nada comprobado: «0 de 4 zapatas cumplen» decía que fallaban
-            `${cuentaCimentacion(d.partes)}${d.resumen.partes > d.resumen.sinArmado ? ` · ${d.resumen.cumplen} ${d.resumen.cumplen === 1 ? "cumple" : "cumplen"}${d.resumen.noCumplen > d.resumen.sinArmado ? ` · ${d.resumen.noCumplen - d.resumen.sinArmado} no` : ""}` : ""}`
+            `${cuentaCimentacion(d.partes)}${d.resumen.partes > d.resumen.sinArmado ? ` · ${d.resumen.cumplen} ${d.resumen.cumplen === 1 ? "cumple" : "cumplen"}` : ""}`
           ) : (
             <>
               {d.resumen.cumplen} de {plural(d.resumen.partes, uno, varios)} cumplen
             </>
           )}
+          {textoCuentas(cuentas) ? ` · ${textoCuentas(cuentas)}` : ""}
           {d.resumen.sinArmado ? (cimentacion && sinTension ? ` · ${plural(d.resumen.sinArmado, "pendiente")} de los datos del terreno` : ` · ${d.resumen.sinArmado} sin armado`) : ""}
           {d.resumen.noAplica ? ` · ${d.resumen.noAplica} no se comprueban` : ""}
           {r.cargando ? " · comprobando…" : ""}
@@ -1837,6 +1916,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
     />
   );
 
+  const justas = [...(d?.partes ?? [])].filter((p) => p.aprovechamiento !== null && Number.isFinite(p.aprovechamiento)).sort((a, b) => b.aprovechamiento! - a.aprovechamiento!).slice(0, 6);
   const propiedades = !modo ? (
     <>
       <Cabecera icono={IcComprobacion} tipo="Comprobación" titulo="Elija una pieza" detalle="En la planta, en el alzado o en el 3D" />
@@ -1846,18 +1926,42 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
       <Ficha key={`${tipo}/${ficha.clave}`} tipo={tipo} ficha={ficha} cargando={f.cargando} editar={() => pan.abrirPestana("armado")} />
     ) : (
       <>
-        <Cabecera icono={IcComprobacion} tipo="Comprobación" titulo={TIPOS.find((t) => t.id === tipo)!.nombre} detalle={TIPOS.find((t) => t.id === tipo)!.title} />
+        <Cabecera icono={TIPOS.find((t) => t.id === tipo)!.icono} tipo="Comprobación" titulo={TIPOS.find((t) => t.id === tipo)!.nombre} detalle={TIPOS.find((t) => t.id === tipo)!.title} />
         {d && (
-          <Seccion titulo="Resumen">
-            <Fila k={cimentacion ? "Piezas" : `${varios[0]!.toUpperCase()}${varios.slice(1)}`} v={cimentacion ? cuentaCimentacion(d.partes) : d.resumen.partes} />
-            <Fila k="Cumplen" v={d.resumen.cumplen} />
-            <Fila k="No cumplen" v={d.resumen.noCumplen - d.resumen.sinArmado} clase={d.resumen.noCumplen - d.resumen.sinArmado ? "text-state-fail" : ""} />
-            <Fila k={cimentacion && sinTension ? "Pendientes de datos del terreno" : "Sin armado"} v={d.resumen.sinArmado} />
+          <Seccion titulo="Estado" valor={cimentacion ? cuentaCimentacion(d.partes) : plural(d.resumen.partes, uno, varios)}>
+            <BarraEstados
+              partes={[
+                { nombre: "Cumplen", n: cuentas.cumplen, tono: "ok" },
+                { nombre: "No cumplen", n: cuentas.noCumplen, tono: "fail" },
+                { nombre: "Sin comprobar", n: cuentas.sinComprobar, tono: "warn" },
+                { nombre: cimentacion && sinTension ? "Faltan datos del terreno" : "Sin armado", n: cuentas.sinArmado, tono: "neu" },
+                { nombre: "No se comprueban", n: cuentas.noAplica, tono: "neu" },
+              ]}
+            />
           </Seccion>
         )}
-        <p className="nota">
-          {elegida ? "Comprobando…" : `Elija ${uno === "losa" || uno === "zapata" ? `una ${uno}` : `un ${uno === "unión" ? "pilar" : uno}`} en la tabla o en una vista para ver su armado y todas sus comprobaciones.`} El armado viene propuesto: el primero de las tablas con el que todo cumple. Se cambia abajo, en «Armado», y «Proponer armado» lo vuelve a pedir.
-        </p>
+        {justas.length > 0 && (
+          <Seccion titulo="Las más justas" valor="la marca, el límite">
+            <Barras
+              etiqueta="Aprovechamiento de las más justas"
+              limite={1}
+              filas={justas.map((p) => ({
+                clave: p.clave,
+                // Con varias partes de la misma pieza, cuál es (el vano, el tramo, la losa)
+                nombre: tipo === "losas" || tipo === "muros" || tipo === "zapatas" ? p.pieza : <>{p.pieza} <i>{corta(p.parte)}</i></>,
+                alPulsar: () => elegir(p),
+                pista: `${p.parte}${p.manda ? `: ${textoApp(p.manda.descripcion)}` : ""}`,
+                v: p.aprovechamiento!,
+                texto: aprov(p.aprovechamiento),
+                tono: estadoDe(p).tono === "fail" ? "fail" : p.aprovechamiento! > 0.9 ? "warn" : "ok",
+              }))}
+            />
+          </Seccion>
+        )}
+        <p className="nota">{elegida ? "Comprobando…" : `Elija ${uno === "losa" || uno === "zapata" ? `una ${uno}` : `un ${uno === "unión" ? "pilar" : uno}`} en la vista o en la tabla.`}</p>
+        <ComoSeLee etiqueta="De dónde sale el armado">
+          <p>Viene propuesto: el primero de las tablas con el que todo cumple. Se cambia abajo, en «Armado», y «Proponer armado» lo vuelve a pedir.</p>
+        </ComoSeLee>
       </>
     );
 
@@ -1982,7 +2086,7 @@ export function ModoComprobacion({ automatico = true }: { /** §8.14: proponer s
           {
             id: "tabla",
             titulo: "Comprobaciones",
-            insignia: modo && d ? (d.resumen.noCumplen ? `${d.resumen.noCumplen} ✕` : "✓") : undefined,
+            insignia: modo && d ? (cuentas.noCumplen ? `${cuentas.noCumplen} ✕` : cuentas.sinComprobar ? `${cuentas.sinComprobar} ?` : cuentas.sinArmado ? "…" : "✓") : undefined,
             contenido: tabla,
           },
           { id: "armado", titulo: tipo === "vigas" ? "Armado · pórtico" : "Armado", contenido: banco },

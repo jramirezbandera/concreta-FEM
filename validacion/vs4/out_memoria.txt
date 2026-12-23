@@ -1,38 +1,38 @@
-# VS4: la memoria de la app en Chrome con el sismo del programa (2026-12-21; edificio objetivo de losas, 7 plantas)
+# VS4: la memoria de la app en Chrome con el sismo del programa (2026-12-23; edificio objetivo de losas, 7 plantas)
 
 Tras recoger la basura en cada destino. «Worker»: el montón de JavaScript del worker de sesión (los resultados y las consultas); «página», el del hilo principal; «otros», los demás workers. «Proceso mayor», la memoria privada del renderer de la pestaña, y «todos», la de los procesos de este Chrome (cuántos). El tiempo de cada paso, desde la navegación (abrir y calcular) o desde el clic, sólo como información.
 
 Edificio | Paso | s | Worker MiB | Página MiB | Otros MiB | Proceso mayor MiB | Todos MiB
 ---|---|---|---|---|---|---|---
-sin | abrir y calcular | 8.9 | 288 | 11 | 0 | 755 | 1215 (13)
-sin | Resultados · Modal | 0.2 | 290 | 26 | 0 | 742 | 1267 (13)
-sin | Resultados · Losas, M11 | 0.4 | 325 | 16 | 0 | 786 | 1379 (15)
-sin | Resultados · Armado | 2.7 | 610 | 13 | 0 | 1130 | 1701 (13)
-sin | Resultados · Losas, M11, planta de debajo | 0.6 | 609 | 18 | 0 | 1149 | 1722 (13)
-sin | Resultados · Armado, planta de debajo | 1.0 | 646 | 14 | 0 | 1179 | 1718 (12)
-sin | Resultados · Pilares | 0.2 | 665 | 14 | 0 | 1194 | 1728 (12)
-con | abrir y calcular | 12.4 | 661 | 11 | 0 | 1208 | 1639 (9)
-con | Resultados · Modal | 0.3 | 663 | 28 | 0 | 1228 | 1666 (8)
-con | Resultados · Losas, M11 | 1.3 | 716 | 16 | 0 | 1279 | 1765 (8)
-con | Resultados · Armado | 4.5 | 1161 | 14 | 0 | 1857 | 2309 (8)
-con | Resultados · Losas, M11, planta de debajo | 1.2 | 1147 | 18 | 0 | 1883 | 2362 (8)
-con | Resultados · Armado, planta de debajo | 3.3 | 1252 | 14 | 0 | 1932 | 2369 (8)
-con | Resultados · Pilares | 3.3 | 1290 | 14 | 0 | 1955 | 2397 (8)
+sin | abrir y calcular | 8.7 | 288 | 12 | 0 | 737 | 1237 (13)
+sin | Resultados · Modal | 0.2 | 290 | 26 | 0 | 720 | 1264 (13)
+sin | Resultados · Losas, M11 | 0.4 | 325 | 16 | 0 | 752 | 1309 (13)
+sin | Resultados · Armado | 2.7 | 611 | 14 | 0 | 1156 | 1708 (13)
+sin | Resultados · Losas, M11, planta de debajo | 0.6 | 610 | 18 | 0 | 1155 | 1698 (13)
+sin | Resultados · Armado, planta de debajo | 1.1 | 647 | 14 | 0 | 1184 | 1691 (12)
+sin | Resultados · Pilares | 0.2 | 666 | 14 | 0 | 1199 | 1710 (12)
+con | abrir y calcular | 12.2 | 661 | 12 | 0 | 1228 | 1649 (9)
+con | Resultados · Modal | 0.3 | 663 | 28 | 0 | 1256 | 1716 (8)
+con | Resultados · Losas, M11 | 1.2 | 717 | 18 | 0 | 1304 | 1766 (8)
+con | Resultados · Armado | 4.5 | 1161 | 14 | 0 | 1857 | 2289 (8)
+con | Resultados · Losas, M11, planta de debajo | 1.2 | 1148 | 19 | 0 | 1889 | 2321 (8)
+con | Resultados · Armado, planta de debajo | 3.3 | 1252 | 15 | 0 | 1939 | 2359 (8)
+con | Resultados · Pilares | 3.3 | 1291 | 15 | 0 | 1960 | 2392 (8)
 
 
 ## Edificio sin sismo
-sin | abrir y calcular | 8.9 | 288 | 11 | 0 | 755 | 1215 (13)   [página 11, worker-B9CD4N37.js 288]
-sin | Resultados · Modal | 0.2 | 290 | 26 | 0 | 742 | 1267 (13)   [página 26, worker-B9CD4N37.js 290]
-sin | Resultados · Losas, M11 | 0.4 | 325 | 16 | 0 | 786 | 1379 (15)   [página 16, worker-B9CD4N37.js 325]
-sin | Resultados · Armado | 2.7 | 610 | 13 | 0 | 1130 | 1701 (13)   [página 13, worker-B9CD4N37.js 610]
-sin | Resultados · Losas, M11, planta de debajo | 0.6 | 609 | 18 | 0 | 1149 | 1722 (13)   [página 18, worker-B9CD4N37.js 609]
-sin | Resultados · Armado, planta de debajo | 1.0 | 646 | 14 | 0 | 1179 | 1718 (12)   [página 14, worker-B9CD4N37.js 646]
-sin | Resultados · Pilares | 0.2 | 665 | 14 | 0 | 1194 | 1728 (12)   [página 14, worker-B9CD4N37.js 665]
+sin | abrir y calcular | 8.7 | 288 | 12 | 0 | 737 | 1237 (13)   [página 12, worker-Cbvqvo8A.js 288]
+sin | Resultados · Modal | 0.2 | 290 | 26 | 0 | 720 | 1264 (13)   [página 26, worker-Cbvqvo8A.js 290]
+sin | Resultados · Losas, M11 | 0.4 | 325 | 16 | 0 | 752 | 1309 (13)   [página 16, worker-Cbvqvo8A.js 325]
+sin | Resultados · Armado | 2.7 | 611 | 14 | 0 | 1156 | 1708 (13)   [página 14, worker-Cbvqvo8A.js 611]
+sin | Resultados · Losas, M11, planta de debajo | 0.6 | 610 | 18 | 0 | 1155 | 1698 (13)   [página 18, worker-Cbvqvo8A.js 610]
+sin | Resultados · Armado, planta de debajo | 1.1 | 647 | 14 | 0 | 1184 | 1691 (12)   [página 14, worker-Cbvqvo8A.js 647]
+sin | Resultados · Pilares | 0.2 | 666 | 14 | 0 | 1199 | 1710 (12)   [página 14, worker-Cbvqvo8A.js 666]
 ## Edificio con sismo
-con | abrir y calcular | 12.4 | 661 | 11 | 0 | 1208 | 1639 (9)   [página 11, worker-B9CD4N37.js 661]
-con | Resultados · Modal | 0.3 | 663 | 28 | 0 | 1228 | 1666 (8)   [página 28, worker-B9CD4N37.js 663]
-con | Resultados · Losas, M11 | 1.3 | 716 | 16 | 0 | 1279 | 1765 (8)   [página 16, worker-B9CD4N37.js 716]
-con | Resultados · Armado | 4.5 | 1161 | 14 | 0 | 1857 | 2309 (8)   [página 14, worker-B9CD4N37.js 1161]
-con | Resultados · Losas, M11, planta de debajo | 1.2 | 1147 | 18 | 0 | 1883 | 2362 (8)   [página 18, worker-B9CD4N37.js 1147]
-con | Resultados · Armado, planta de debajo | 3.3 | 1252 | 14 | 0 | 1932 | 2369 (8)   [página 14, worker-B9CD4N37.js 1252]
-con | Resultados · Pilares | 3.3 | 1290 | 14 | 0 | 1955 | 2397 (8)   [página 14, worker-B9CD4N37.js 1290]
+con | abrir y calcular | 12.2 | 661 | 12 | 0 | 1228 | 1649 (9)   [página 12, worker-Cbvqvo8A.js 661]
+con | Resultados · Modal | 0.3 | 663 | 28 | 0 | 1256 | 1716 (8)   [página 28, worker-Cbvqvo8A.js 663]
+con | Resultados · Losas, M11 | 1.2 | 717 | 18 | 0 | 1304 | 1766 (8)   [página 18, worker-Cbvqvo8A.js 717]
+con | Resultados · Armado | 4.5 | 1161 | 14 | 0 | 1857 | 2289 (8)   [página 14, worker-Cbvqvo8A.js 1161]
+con | Resultados · Losas, M11, planta de debajo | 1.2 | 1148 | 19 | 0 | 1889 | 2321 (8)   [página 19, worker-Cbvqvo8A.js 1148]
+con | Resultados · Armado, planta de debajo | 3.3 | 1252 | 15 | 0 | 1939 | 2359 (8)   [página 15, worker-Cbvqvo8A.js 1252]
+con | Resultados · Pilares | 3.3 | 1291 | 15 | 0 | 1960 | 2392 (8)   [página 15, worker-Cbvqvo8A.js 1291]

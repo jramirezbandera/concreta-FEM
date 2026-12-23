@@ -109,7 +109,7 @@ export interface OpcionesPunzonamiento {
 }
 
 const finito = (x: number) => (Number.isFinite(x) ? x : null);
-const AGOTAMIENTO = /\/(punz-ved-(max|vrdc|vrdcs)|placa-(espesor|presion))$/;
+export const AGOTAMIENTO = /\/(punz-ved-(max|vrdc|vrdcs)|placa-(espesor|presion))$/;
 
 const fila = (f: FilaPunzonamiento): FilaResumenPunzonamiento => ({ id: f.id, cara: f.cara, descripcion: f.descripcion, articulo: f.articulo, aprovechamiento: finito(f.aprovechamiento), estado: f.estado, ...(f.comb ? { comb: f.comb } : {}) });
 

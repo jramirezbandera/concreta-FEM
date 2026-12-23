@@ -73,7 +73,7 @@ export interface OpcionesMuros {
 }
 
 const finito = (x: number) => (Number.isFinite(x) ? x : null);
-const AGOTAMIENTO = /\/(flexion|pandeo|cortante|fisuracion)$/;
+export const AGOTAMIENTO = /\/(flexion|pandeo|cortante|fisuracion)$/;
 
 function resumenFila(f: FilaMuro): FilaResumenMuro {
   return {

@@ -27,6 +27,8 @@ import { useVistas, vistasDe } from "../vistas/estado.ts";
 import { queCombinaciones } from "../vistas/sonda.ts";
 import { conMalla, FuenteEscena, planoAlzado, ZonaVistas } from "../vistas/Zona.tsx";
 import { COLUMNAS_VANO, FILAS_VANO, NOTA_EXTREMOS, TablaExtremos, TablaVigas } from "./Extremos.tsx";
+import { Plegado } from "../componentes/Plegado.tsx";
+import { AlzadoViga, Cifras, ComoSeLee, type Cifra } from "./DibujosResultado.tsx";
 import { ESFUERZOS, PlantaDiagramas, sondaBarra, TresDDiagramas } from "./Vigas.tsx";
 
 /** Los esfuerzos que se dibujan en planta: los de las comprobaciones de las vigas. */
@@ -69,8 +71,10 @@ export function ModoVigas() {
   const enPlanta = filas.find((f) => f.viga === seleccion) ?? null;
   const obj = usePedido(proyecto.cliente, seleccion && !enPlanta ? { tipo: "objeto", id: seleccion } : null);
   const id = enPlanta ? seleccion : obj.datos?.id === seleccion && obj.datos.tipo === "viga" ? seleccion : null;
-  const otra = usePedido(proyecto.cliente, id && !enPlanta ? { tipo: "viga", id, esfuerzo: "My", combinaciones: eleccion } : null);
-  const vanos = enPlanta?.vanos ?? (otra.datos?.id === id ? otra.datos.vanos : null);
+  // Su envolvente, para el dibujo de Propiedades (la de Diagramas), y con ella sus vanos si es de otra planta
+  const env = usePedido(proyecto.cliente, id ? { tipo: "viga", id, esfuerzo, combinaciones: eleccion } : null);
+  const viga = env.datos?.id === id ? env.datos : null;
+  const vanos = enPlanta?.vanos ?? viga?.vanos ?? null;
   const vista = { vista: "vigas", esfuerzo, combinaciones: eleccion } satisfies VistaPlanta;
   const combinaciones = d.datos ? { descripcion: d.datos.combinaciones.descripcion, n: d.datos.combinaciones.nombres.length } : undefined;
   const nVanos = filas.reduce((t, f) => t + f.vanos.length, 0);
@@ -123,12 +127,31 @@ export function ModoVigas() {
     </Seccion>
   );
 
+  const def = ESFUERZOS.find((x) => x.id === esfuerzo)!;
+  /** Los extremos del esfuerzo que se mira en unos vanos: el mayor de cada uno, con dónde y con qué combinación. */
+  const cifras = (de: readonly { viga: string; vanos: NonNullable<typeof vanos> }[], conViga: boolean): Cifra[] =>
+    FILAS_VANO.filter((f) => f.k.replace(/[+-]$/, "") === esfuerzo).flatMap((f) => {
+      const xs = de.flatMap((v) => v.vanos.flatMap((va, i) => (va.extremos[f.k] ? [{ x: va.extremos[f.k]!, viga: v.viga, i, n: v.vanos.length }] : [])));
+      if (!xs.length) return [];
+      const m = xs.reduce((a, y) => ((f.k.endsWith("-") ? y.x.v < a.x.v : f.k.endsWith("+") ? y.x.v > a.x.v : Math.abs(y.x.v) > Math.abs(a.x.v)) ? y : a));
+      const sitio = conViga ? `${m.viga}${m.n > 1 ? `, vano ${m.i + 1}` : ""}` : m.n > 1 ? `vano ${m.i + 1}` : `a ${fmt(m.x.s ?? 0, 2)} m`;
+      return [{ nombre: f.nombre, valor: fmt(m.x.v, 1), unidad: def.unidad, pie: `${sitio} · ${m.x.comb}`, pista: f.title, ...(f.k === "My+" ? { tono: "max" as const } : f.k === "My-" ? { tono: "min" as const } : {}) }];
+    });
+  const suyas = id && vanos ? cifras([{ viga: id, vanos }], false) : cifras(filas, true);
+  const luz = vanos?.reduce((t, va) => t + va.hasta - va.desde, 0) ?? 0;
   const propiedades = (
     <>
-      <Cabecera icono={IcViga} tipo={`Vigas · ${planta ?? "—"}`} titulo={id ?? plural(filas.length, "viga")} mono={!!id} detalle={id ? "Sus vanos, abajo." : "Elija una viga para ver sus vanos."} />
+      <Cabecera
+        icono={IcViga}
+        tipo={id ? "Viga" : `Vigas · ${planta ?? "—"}`}
+        titulo={id ?? plural(filas.length, "viga")}
+        mono={!!id}
+        detalle={id ? (vanos ? `${enPlanta ? `${enPlanta.seccion} · ` : ""}${vanos.length === 1 ? `1 vano de ${fmt(luz, 2)} m · ${vanos[0]!.apoyos.map((a) => a ?? "libre").join(" – ")}` : `${vanos.length} vanos`}${enPlanta ? "" : ` · no es de ${planta}`}` : "…") : "Elija una viga en la vista o en la tabla."}
+      />
+      {suyas.length > 0 && <Cifras cifras={suyas} />}
+      {id && viga && <AlzadoViga v={viga} unidad={def.unidad} abajo={def.abajo} />}
       {id && vanos && (
-        <Seccion titulo={`Viga ${id}`} valor={plural(vanos.length, "vano")}>
-          {!enPlanta && <p className="nota">No es de {planta}: sus vanos, aquí.</p>}
+        <Plegado titulo="Esfuerzos de cada vano" valor="My, Vz y T a la vez">
           <TablaExtremos
             grupos={vanos.map((va, i) => ({
               titulo: (
@@ -145,9 +168,12 @@ export function ModoVigas() {
             filas={FILAS_VANO}
             columnas={COLUMNAS_VANO}
           />
-          <p className="nota">El alzado de la viga con su envolvente y el cursor por estaciones, en Diagramas.</p>
-        </Seccion>
+        </Plegado>
       )}
+      <ComoSeLee>
+        <p>Los extremos son los exactos de cada vano, medidos de cara a cara de sus apoyos. En Diagramas, el valor en cualquier punto.</p>
+        <p>{NOTA_EXTREMOS}</p>
+      </ComoSeLee>
     </>
   );
 

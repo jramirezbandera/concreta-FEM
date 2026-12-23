@@ -169,7 +169,7 @@ describe("V1 · DOM", () => {
     // La pestaña de entrada: un caso por columna (Fz), con la suma de cada caso
     await waitFor(() => expect(document.querySelectorAll("[data-reaccion-caso]").length).toBe(pc.valor.objetos.length * pc.valor.casos.length));
     const porCaso = within(seccion("Reacciones por caso")).getAllByRole("row");
-    expect([...within(porCaso[0]!).getAllByRole("columnheader")].map((x) => x.textContent)).toEqual(["Objeto", ...pc.valor.casos.map((c) => `Fz ${c.id} kN`)]);
+    expect([...within(porCaso[0]!).getAllByRole("columnheader")].map((x) => x.textContent)).toEqual(["Objeto", ...pc.valor.casos.map((c) => c.id)]);
     pc.valor.objetos.forEach((o, i) => expect(within(porCaso[i + 1]!).getAllByRole("cell").slice(1).map((x) => x.textContent)).toEqual(o.R.map((r) => fmt(r[2], 1))));
     expect(within(porCaso.at(-1)!).getAllByRole("cell").map((x) => x.textContent)).toEqual(["Suma", ...pc.valor.totales.map((t) => fmt(t[2], 1))]);
     // Cada caso suelto, lo mismo que el 3D en ese caso

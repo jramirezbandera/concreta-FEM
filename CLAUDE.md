@@ -1548,7 +1548,7 @@
   - **V5-8:** Resultados abre en una planta con datos (`plantaConDatos.ts`), y las burbujas de los ejes se quedan pegadas al borde de lo visible (`pegarBurbujas`).
   - **V5-7 y V5-9, en parte:** el informe sin notación de programador (cambia su sha256) y la paleta por grupos. **Corregido:** un ejemplo que se volvía a abrir salía «sin armado» en Comprobación.
   - **El 3D se encuadra por las ocho esquinas de la caja** (`cenir`, `vista3d.ts`): la esquina más cercana se salía por debajo. Pasan los bancos de Chrome y la PWA.
-  - **Sin rehacer:** los paneles de cada modo de Resultados, el banco de armado y las tablas del panel inferior.
+  - **V5-8 y V5-9, los paneles de Resultados y Comprobación** (el mismo día): cada modo empieza por sus cifras y el dibujo de lo elegido (`app/src/pantallas/DibujosResultado.tsx`), con las tablas y las explicaciones plegadas. En Comprobación, **«sin comprobar» se cuenta aparte de «no cumple»** (`estadoParte.ts`); la ficha lleva la comprobación que manda y el croquis, y en el banco las reglas de armado van detrás de las comprobaciones con esfuerzos (`regla`).
 - **Siguiente paso:**
   - **decidido el 2026-10-14:** se acepta el coste de F3 (la esquina fina se queda) y se aparca la rigidez de F2-9 hasta volver a tocar el mallador (`fase-f2.md` §4);
   - **hecha el 2026-10-19:** la fase HR (C2-d a todos los pilares, F2-9), con su oráculo externo y la regresión de precisión local (`fase-hr.md`);
