@@ -290,6 +290,25 @@ class Suma {
     this.v = new Float64Array(6 * nc);
     this.O = O;
   }
+  /** `agregar` con F y m en g desde `a` (los seis de un nudo de un elemento) y X en `xyz` desde `n`, en todos los casos. */
+  agregarNudo(gs: readonly Float64Array[], a: number, xyz: ArrayLike<number>, n: number): void {
+    const { v, O } = this;
+    const x = xyz[n]! - O[0]!;
+    const y = xyz[n + 1]! - O[1]!;
+    const z = xyz[n + 2]! - O[2]!;
+    for (let k = 0; k < gs.length; k++) {
+      const g = gs[k]!;
+      const o = 6 * k;
+      const [fx, fy, fz] = [g[a]!, g[a + 1]!, g[a + 2]!];
+      v[o]! += fx;
+      v[o + 1]! += fy;
+      v[o + 2]! += fz;
+      v[o + 3]! += g[a + 3]! + y * fz - z * fy;
+      v[o + 4]! += g[a + 4]! + z * fx - x * fz;
+      v[o + 5]! += g[a + 5]! + x * fy - y * fx;
+    }
+  }
+
   /** Fuerza F y momento m aplicados en X, con signo s. */
   agregar(k: number, X: ArrayLike<number>, F: ArrayLike<number>, m: ArrayLike<number>, s = 1): void {
     const o = 6 * k;
@@ -617,12 +636,12 @@ export class Cortes {
         if (enCorte.some(([v]) => !cp.dentro(X(v)))) bordes.push(e.id);
         const propia = corte.porLamina ? new Suma(nc, O) : null;
         const deNudo = corte.porLamina ? enCorte.map(() => new Suma(nc, O)) : null;
-        this.guardado(casos).lamina(e.indice).forEach((g, k) => {
-          enCorte.forEach(([v, a], i) => {
-            suma.agregar(k, X(v), g.subarray(6 * a, 6 * a + 3), g.subarray(6 * a + 3, 6 * a + 6));
-            propia?.agregar(k, X(v), g.subarray(6 * a, 6 * a + 3), g.subarray(6 * a + 3, 6 * a + 6));
-            deNudo?.[i]!.agregar(k, X(v), g.subarray(6 * a, 6 * a + 3), g.subarray(6 * a + 3, 6 * a + 6));
-          });
+        // Cada suma, caso a caso en su sitio: de nudo en nudo, en el mismo orden que antes en cada caso
+        const gs = this.guardado(casos).lamina(e.indice);
+        enCorte.forEach(([v, a], i) => {
+          suma.agregarNudo(gs, 6 * a, xyz, 3 * v);
+          propia?.agregarNudo(gs, 6 * a, xyz, 3 * v);
+          deNudo?.[i]!.agregarNudo(gs, 6 * a, xyz, 3 * v);
         });
         if (propia) {
           const ys = enCorte.map(([v]) => cp.coordenadas(X(v))[1]);

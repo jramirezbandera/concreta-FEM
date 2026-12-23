@@ -1,0 +1,12 @@
+  const punzEn = (a: number) => {
+    const A_ded = areaComun(a, apoyoX, apoyoY);
+    const VEd_red = Math.max(0, R_elu - sigma_Ed_uniform * A_ded);
+    const beta = betaEn(a);
+    // (6.51): vEd = VEd,red/(u·d) + k·MEd/(W·d). El término del momento NO se
+    // reduce con el terreno: (β − 1)·VEd. En borde y esquina β es un mínimo
+    // forfatario de reparto, que sí acompaña al cortante neto.
+    const V_ef = punchingPosition === 'interior' ? VEd_red + (beta - 1) * R_elu : beta * VEd_red;
+    const vEd = V_ef / (perimetro(a) * dm) / 1000;      // MPa
+    const vRd = vRdc_punch * (2 * dm) / a;              // MPa, (6.50)
+    return { a, vEd, vRd, util: vEd / vRd };
+  };

@@ -95,12 +95,139 @@ export function convexo(p: readonly Vec2[]): boolean {
 /**
  * El área equivalente de una zapata de piezas convexas que no se solapan, con la carga en `p`: la parte
  * simétrica respecto a `p`, A' = área(P ∩ (2p − P)). 0 si `p` cae fuera.
+ *
+ * Es la suma de las áreas de `interseccionConvexos` de cada pieza con la simétrica de cada otra, con las
+ * mismas cuentas en el mismo orden, sin crear los polígonos (al proponer se pide con cada carga de cada
+ * vuelo) y sin mirar las parejas cuyas cajas quedan separadas.
  */
 export function areaEquivalente(piezas: readonly (readonly Vec2[])[], p: Vec2): number {
-  const simetricas = piezas.map((x) => x.map((y): Vec2 => [2 * p[0] - y[0], 2 * p[1] - y[1]]));
   let A = 0;
-  for (const x of piezas) for (const y of simetricas) A += areaMomento(interseccionConvexos(x, y)).A;
+  for (const x of piezas) for (const y of piezas) A += areaConSimetrica(x, y, p);
   return A;
+}
+
+/**
+ * El área equivalente de unas piezas con muchas cargas, cuando sólo interesa la peor. Al mover la carga
+ * un vector δ, la simétrica de cada pieza se traslada 2δ y barre como mucho 2·|δ| por su anchura, que no
+ * pasa de medio perímetro: A' no baja más de 2·|δ|·Σ perímetros/2 desde la de una carga ya calculada
+ * (`pasa`). En la esquina de una zapata corrida, de 2 000 cargas se calculan unas 100.
+ */
+export class AreasEquivalentes {
+  private readonly piezas: readonly (readonly Vec2[])[];
+  /** Lo que baja el área como mucho por metro que se mueve la carga, m. */
+  private readonly pendiente: number;
+  /** x, y y área de las ya calculadas, seguidas. */
+  private hechas = new Float64Array(3 * 64);
+  private n = 0;
+
+  constructor(piezas: readonly (readonly Vec2[])[]) {
+    this.piezas = piezas;
+    let perimetro = 0;
+    for (const q of piezas) q.forEach((a, i) => (perimetro += Math.hypot(q[(i + 1) % q.length]![0] - a[0], q[(i + 1) % q.length]![1] - a[1])));
+    this.pendiente = perimetro * (1 + 1e-9);
+  }
+
+  /** `areaEquivalente(piezas, p)`, que queda para acotar las de las demás. */
+  area(p: Vec2): number {
+    const A = areaEquivalente(this.piezas, p);
+    if (this.hechas.length < 3 * this.n + 3) {
+      const mas = new Float64Array(2 * this.hechas.length);
+      mas.set(this.hechas);
+      this.hechas = mas;
+    }
+    this.hechas.set([p[0], p[1], A], 3 * this.n++);
+    return A;
+  }
+
+  /** Si el área con la carga en `p` es seguro mayor que `minima` (> 0), sin calcularla; false si no se sabe. */
+  pasa(p: Vec2, minima: number): boolean {
+    const { hechas, pendiente } = this;
+    // Desde la última: las cargas de una combinación van seguidas y juntas
+    for (let i = this.n - 1; i >= 0; i--) {
+      const libre = hechas[3 * i + 2]! - minima;
+      if (!(libre > 0)) continue;
+      const [dx, dy] = [p[0] - hechas[3 * i]!, p[1] - hechas[3 * i + 1]!];
+      const radio = libre / pendiente;
+      if (dx * dx + dy * dy < radio * radio) return true;
+    }
+    return false;
+  }
+}
+
+/** Dos polígonos de trabajo de `areaConSimetrica` (x, y seguidos); crecen si hace falta. */
+let trabajo: [Float64Array, Float64Array] = [new Float64Array(64), new Float64Array(64)];
+/** Más separadas que esto, dos piezas no se cortan (el redondeo de recortar queda muy por debajo), m. */
+const SEPARADAS = 1e-6;
+
+/** El área de `x` ∩ (2p − `y`). */
+function areaConSimetrica(x: readonly Vec2[], y: readonly Vec2[], p: Vec2): number {
+  const [px, py] = [2 * p[0], 2 * p[1]];
+  const m = y.length;
+  let [ax0, ax1, ay0, ay1] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const v of x) {
+    if (v[0] < ax0) ax0 = v[0];
+    if (v[0] > ax1) ax1 = v[0];
+    if (v[1] < ay0) ay0 = v[1];
+    if (v[1] > ay1) ay1 = v[1];
+  }
+  let [bx0, bx1, by0, by1] = [Infinity, -Infinity, Infinity, -Infinity];
+  let firmada = 0;
+  for (let i = 0; i < m; i++) {
+    const [a, b] = [y[i]!, y[i + 1 < m ? i + 1 : 0]!];
+    const [u0, v0, u1, v1] = [px - a[0], py - a[1], px - b[0], py - b[1]];
+    if (u0 < bx0) bx0 = u0;
+    if (u0 > bx1) bx1 = u0;
+    if (v0 < by0) by0 = v0;
+    if (v0 > by1) by1 = v0;
+    firmada += u0 * v1 - u1 * v0;
+  }
+  if (bx0 > ax1 + SEPARADAS || ax0 > bx1 + SEPARADAS || by0 > ay1 + SEPARADAS || ay0 > by1 + SEPARADAS) return 0;
+  const alReves = firmada / 2 < 0;
+  // Cada recorte añade un vértice como mucho a un convexo (y dos a uno que no lo sea del todo)
+  const largo = 4 * (x.length + 2 * m + 4);
+  if (trabajo[0].length < largo) trabajo = [new Float64Array(largo), new Float64Array(largo)];
+  let [r, s] = trabajo;
+  let n = x.length;
+  for (let i = 0; i < n; i++) {
+    r[2 * i] = x[i]![0];
+    r[2 * i + 1] = x[i]![1];
+  }
+  // Los lados de la simétrica en sentido antihorario: lo de la izquierda de cada uno
+  for (let i = 0; i < m && n >= 3; i++) {
+    const a = y[alReves ? m - 1 - i : i]!;
+    const j = i + 1 < m ? i + 1 : 0;
+    const b = y[alReves ? m - 1 - j : j]!;
+    const [ox, oy, qx, qy] = [px - a[0], py - a[1], px - b[0], py - b[1]];
+    const [nx, ny] = [-(qy - oy), qx - ox];
+    let k = 0;
+    let da = (r[0]! - ox) * nx + (r[1]! - oy) * ny;
+    const primero = da;
+    for (let e = 0; e < n; e++) {
+      const f = e + 1 < n ? e + 1 : 0;
+      const [cx, cy, dx, dy] = [r[2 * e]!, r[2 * e + 1]!, r[2 * f]!, r[2 * f + 1]!];
+      const db = f === 0 ? primero : (dx - ox) * nx + (dy - oy) * ny;
+      if (da >= 0) {
+        s[2 * k] = cx;
+        s[2 * k + 1] = cy;
+        k++;
+      }
+      if (da >= 0 !== db >= 0) {
+        const t = da / (da - db);
+        s[2 * k] = cx + t * (dx - cx);
+        s[2 * k + 1] = cy + t * (dy - cy);
+        k++;
+      }
+      da = db;
+    }
+    [r, s, n] = [s, r, k];
+  }
+  if (n < 3) return 0;
+  let A = 0;
+  for (let i = 0; i < n; i++) {
+    const j = i + 1 < n ? i + 1 : 0;
+    A += r[2 * i]! * r[2 * j + 1]! - r[2 * j]! * r[2 * i + 1]!;
+  }
+  return ((A < 0 ? -1 : 1) * A) / 2;
 }
 
 /** Un tramo del muro, con lo que de él hace falta aquí (`TramoCorrida`). */

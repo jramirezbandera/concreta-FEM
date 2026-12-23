@@ -60,6 +60,7 @@
  * Unidades del armado: mm y MPa.
  */
 import { computeAxis, type BarGroup, type PRDiagram } from "../concreta/lib/calculations/rcColumns.ts";
+import { seccionNM } from "../seccionNM.ts";
 import { getBarArea } from "../concreta/data/rebar.ts";
 import { calcRCBeam, calcRcShear, fisuracionRC, type SectionInputs } from "../concreta/lib/calculations/rcBeams.ts";
 import type { RCBeamInputs } from "../concreta/data/defaults.ts";
@@ -159,6 +160,21 @@ export function capacidadFranja(s: { b: number; h: number; fck: number; fyk: num
   if (NEd_kN <= -NtRd) return { MRd: 0, NtRd, NRdMax, mode: "nt-max" };
   const { MRd_Nmm } = computeAxis(NEd_kN * 1000, s.h, s.b, bars, fcd, fyd, pr, NRdMax * 1000);
   return { MRd: MRd_Nmm / 1e6, NtRd, NRdMax, mode: "ok" };
+}
+
+/**
+ * Un MRd (kN·m) que el de `capacidadFranja` con ese N no baja de él, sin resolver la sección, y su NtRd (kN);
+ * 0 si no se sabe (`SeccionNM.momentoMinimo`). Para no resolver los pares (M, N) que no pueden ser el peor.
+ */
+export function minimoFranja(s: Parameters<typeof capacidadFranja>[0], NEd_kN: number): { MRd: number; NtRd: number } {
+  const mat = getConcrete(s.fck);
+  const fyd = getFyd(s.fyk);
+  const AsTot = s.AsTens + s.AsComp;
+  const NRdMax = (mat.fcd * (s.b * s.h - AsTot) + Math.min(fyd, 400) * AsTot) / 1000;
+  const NtRd = (AsTot * fyd) / 1000;
+  if (NEd_kN >= NRdMax || NEd_kN <= -NtRd) return { MRd: 0, NtRd };
+  const sec = seccionNM(s.h, s.b, [{ y: s.yComp, area: s.AsComp }, { y: s.yTens, area: s.AsTens }], mat.fcd, fyd, { epsC2: mat.eps_c2, epsCu: mat.eps_cu, nExp: mat.n }, NRdMax * 1000);
+  return { MRd: sec.momentoMinimo(NEd_kN * 1000) / 1e6, NtRd };
 }
 
 /**
@@ -446,23 +462,33 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
   const sinEstaciones = (a.refuerzos ?? []).map((_, i) => i).filter((i) => !usados.has(i));
 
   /** MRd(N) de un grupo (con N > 0 compresión, kN por metro), guardado por N. */
-  const capacidades = new Map<Grupo, Map<number, CapacidadFranja>>();
-  const capacidad = (g: Grupo, N: number) => {
-    let m = capacidades.get(g);
-    if (!m) capacidades.set(g, (m = new Map()));
-    let c = m.get(N);
-    if (!c) {
-      llamadas++;
+  const capacidades = new Map<Grupo, { seccion: Parameters<typeof capacidadFranja>[0]; porN: Map<number, CapacidadFranja> }>();
+  const seccionDe = (g: Grupo) => {
+    let x = capacidades.get(g);
+    if (!x) {
       const [dt, dc] = [g.tension.diametro, g.comp.diametro];
       // Las áreas, con la tabulada de su mayor diámetro (la de `beamMNCapacity`)
       const As = (x: Cara) => (x.As / AREA(x.diametro)) * getBarArea(x.diametro);
-      c = capacidadFranja({ b: 1000, h: t, fck, fyk: a.fyk, yComp: rc[otra(g.cara)] + cerco(g.direccion, otra(g.cara)) + dc / 2, AsComp: As(g.comp), yTens: t - rc[g.cara] - cerco(g.direccion, g.cara) - dt / 2, AsTens: As(g.tension) }, N);
-      m.set(N, c);
+      const seccion = { b: 1000, h: t, fck, fyk: a.fyk, yComp: rc[otra(g.cara)] + cerco(g.direccion, otra(g.cara)) + dc / 2, AsComp: As(g.comp), yTens: t - rc[g.cara] - cerco(g.direccion, g.cara) - dt / 2, AsTens: As(g.tension) };
+      capacidades.set(g, (x = { seccion, porN: new Map() }));
     }
-    return c;
+    return x;
   };
-  const eta = (g: Grupo, m: number, N: number, Md = m) => {
-    const c = capacidad(g, N);
+  /**
+   * El aprovechamiento M/MRd(N) de un par. Con `aBatir`, el del peor hasta ahora: null si el par no puede
+   * pasar de él (una cota de MRd(N) por debajo ya no llega), sin resolver la sección.
+   */
+  const eta = (g: Grupo, N: number, Md: number, aBatir?: number) => {
+    const { seccion, porN } = seccionDe(g);
+    let c = porN.get(N);
+    if (!c) {
+      if (aBatir !== undefined && Md >= 0) {
+        const { MRd } = minimoFranja(seccion, N);
+        if (MRd > 0 && Md * (1 + 1e-9) <= aBatir * MRd) return null;
+      }
+      llamadas++;
+      porN.set(N, (c = capacidadFranja(seccion, N)));
+    }
     if (c.mode !== "ok" || !(c.MRd > 0)) return { util: Infinity, MRd: 0, modo: c.mode };
     return { util: Md / c.MRd, MRd: c.MRd, modo: c.mode };
   };
@@ -475,7 +501,8 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
     for (const { franja, e } of g.estaciones)
       for (const p of e[g.cara]) {
         if (!(p.m > 1e-9) && p.n > -1e-9 && p.n < 1e-9) continue;
-        const x = eta(g, p.m, -p.n);
+        const x = eta(g, -p.n, p.m, peor?.util);
+        if (!x) continue;
         if (!peor || x.util > peor.util) peor = { ...x, p, franja, e };
       }
     if (!peor) continue;
@@ -527,7 +554,8 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
               const e2 = lambda > lim ? ((Kphi * fyd) / (ES * 0.45 * dUtil)) * (Lk * Lk) / 10 : 0;
               const e1 = Math.max((p.m * 1000) / N, Math.max(t / 30, 20));
               const Md = (N * (e1 + Lk / 400 + e2)) / 1000;
-              const x = eta(g, Md, N);
+              const x = eta(g, N, Md, peor?.util);
+              if (!x) continue;
               if (!peor || x.util > peor.util) peor = { util: x.util, MRd: x.MRd, Md, N, p, e, g, e2, lim };
             }
           }

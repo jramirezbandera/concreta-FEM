@@ -1567,6 +1567,14 @@
   - **El sólido:** la viga rectangular de hormigón pasa por el nudo, y el pilar y el muro llegan hasta su cara de abajo; bajo una losa inclinada, su cabeza sigue lo que tiene encima. Antes el pilar iba dentro de la viga (sus caras, a rayas) y asomaba por la cubierta.
   - **La ficha del muro:** la planta con sus tramos, el alzado del elegido y el empuje en sección, en lugar del muro desarrollado entero.
   - Pruebas: `solido.test.ts`, `inclinada*.test.ts` y `app/src/test/fichaMuro.test.tsx`.
+- **2026-12-23: optimización de Comprobación, con los mismos resultados** (a petición del usuario; `docs/fem3d/optimizacion.md`). Las contestaciones del worker en seis modelos tienen las mismas huellas que antes (`validacion/co6/tiempos.ts`) y las referencias congeladas no cambian. Los bancos de Chrome no se han pasado.
+  - **Cómo:** o las mismas cuentas sin repetirlas, o una cota rigurosa de que las que no se hacen no pueden mandar, con su prueba bit a bit.
+    - La sección N–M (`src/comprobaciones/seccionNM.ts`): la fibra neutra de Concreta con ~10 evaluaciones en vez de 80, y una cota del momento resistente que descarta pares en muros y losas.
+    - Zapatas: parches nuevos de la copia de Concreta (el punzonamiento sólo integra los perímetros que pueden mandar, y `soloTerreno`). Corridas: `AreasEquivalentes`.
+    - Vigas: apoyos, vanos y tramos una vez por viga, y cada diagrama leído entero (`leerDiagrama`).
+  - **Quien lea `Consultas.viga` o `EsfuerzosPiezas.tramos` no los cambia:** ahora se comparten.
+  - **Medido:** proponer el armado de toda la obra baja un 66 % en la retícula con núcleo y un 47–48 % en la vivienda y las pareadas; en el edificio de 7 plantas, los pilares y las zapatas a menos de la mitad, las vigas un 25 % y las losas un 9 %.
+  - **Lo que queda:** abrir y calcular no tienen un punto caliente. Bajar más pide repartir la propuesta entre varios workers, a costa de memoria: **pendiente de hacer** (decisión del usuario, 2026-12-23; §4).
 - **2026-12-23: MD1 e IN1 hechos, la madera y su resistencia al fuego** (`madera.md` §6, `incendio.md` §7). Sin madera ni R escritas, los números de antes.
   - **El material** `{ tipo: "madera", clase: "GL24h" }` en pilares, vigas, barras y viguetas (sección rectangular). Sin los modificadores D4, sin diafragma rígido por defecto en una planta con sólo forjados de madera, y con las viguetas apoyadas en sus extremos.
   - **Las comprobaciones** (`src/comprobaciones/madera/`), propias y en los dos ejes: ELU, las tres flechas del DB SE con fluencia y γM = 1,0 con el sismo. `armado.madera` lleva los β, las sujeciones y la clase de servicio de cada pieza.
@@ -1586,6 +1594,7 @@
   - **Por confirmar por el usuario:** IN2-a…IN2-e. **No hace:** el espesor EI ni los unidireccionales de hormigón. Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
   - **lo siguiente de la madera y el incendio:** IN3 (el acero) y MD3 (las cubiertas de barras);
+  - **pendiente (el usuario, 2026-12-23): repartir la propuesta de armado entre varios workers,** sólo en sobremesa (`optimizacion.md` §4). Antes de hacerlo, medir lo que gana y la memoria en el edificio de 7 plantas;
   - **decidido el 2026-10-14:** se acepta el coste de F3 (la esquina fina se queda) y se aparca la rigidez de F2-9 hasta volver a tocar el mallador (`fase-f2.md` §4);
   - **hecha el 2026-10-19:** la fase HR (C2-d a todos los pilares, F2-9), con su oráculo externo y la regresión de precisión local (`fase-hr.md`);
   - **hecho el 2026-10-19:** el diagnóstico del `my` de la cubierta de la vivienda (0,82) y de P5 (`fase-lv.md` §2.1): lo que queda es del modelo de CYPE y tiene que mirarlo el usuario;

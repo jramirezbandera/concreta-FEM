@@ -591,7 +591,7 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
     const k = validas ? claveTerna(inp) : "";
     const hit = validas ? guardados!.get(k) : undefined;
     if (hit) return hit;
-    const r = llamar(inp, comb);
+    const r = llamar({ ...inp, soloTerreno: true }, comb);
     if (!r) return null;
     const x: Terreno = { checks: r.checks.filter((f) => quiere(f.id)), qb: r.qb, Rd: r.Rd_slide, Beq: r.B_eq, Leq: r.L_eq, sigma_max: r.sigma_max, sigma_min: r.sigma_min, distributionType: r.distributionType, loaded_area_fraction: r.loaded_area_fraction, dN: [r.vigaX?.dN_sls ?? null, r.vigaY?.dN_sls ?? null] };
     if (validas) guardados!.set(k, x);

@@ -1,0 +1,16 @@
+  let xLo = 1e-3;
+  let xHi = 2 * depth;
+  for (let g = 0; g < 24 && calcNM(xHi, width, depth, bars, fcd, fyd, pr).NRd < NEd_N; g++) {
+    xHi *= 2;
+  }
+  for (let i = 0; i < 80; i++) {
+    const xMid = (xLo + xHi) / 2;
+    if (calcNM(xMid, width, depth, bars, fcd, fyd, pr).NRd < NEd_N) {
+      xLo = xMid;
+    } else {
+      xHi = xMid;
+    }
+  }
+  const x_star = (xLo + xHi) / 2;
+  const { MRd } = calcNM(x_star, width, depth, bars, fcd, fyd, pr);
+  return { MRd_Nmm: MRd, x_star, ndMaxFailed: false };

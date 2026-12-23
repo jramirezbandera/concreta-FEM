@@ -1463,6 +1463,37 @@ export class CamposLaminas implements IntegradorCampos {
     const lote = this.loteDe(casos);
     const usadas = new Set<number>();
     const v = new Float64Array(8);
+    // Dónde lee cada punto (los del corte y los extremos libres): sus funciones de forma y el sitio de
+    // las cuatro plazas de su lámina, que son los mismos en todos los casos
+    const np = ns + extremos.length;
+    const formas = new Float64Array(4 * np);
+    const sitiosF = new Int32Array(4 * np);
+    const sitiosM = new Int32Array(4 * np);
+    for (let j = 0; j < np; j++) {
+      const x = j < ns ? null : extremos[j - ns]!;
+      const k = x ? x.k : m.laminas[j]!;
+      formas.set(funcionesForma(x ? x.nat[0] : natural[2 * j]!, x ? x.nat[1] : natural[2 * j + 1]!, this.formaPunto), 4 * j);
+      for (let a = 0; a < 4; a++) {
+        const p = this.flexion.plazas[4 * k + a]!;
+        if (p < 0) throw new Error(`CamposLaminas: la lámina ${this.modelo.laminas![k]!.id} no está en ninguna región (es rígida)`);
+        sitiosF[4 * j + a] = lote.flexion.sitio(p);
+        sitiosM[4 * j + a] = lote.membrana.sitio(this.membrana.plazas[4 * k + a]!);
+        if (nc > 0 && this.flexion.plan(p).degradado) usadas.add(p);
+      }
+    }
+    // (después de pedir las plazas: al hacerlas, los vectores pueden cambiar)
+    const [VF, VM, C] = [lote.flexion.V, lote.membrana.V, lote.flexion.C];
+    /** Los ocho valores del punto j con el caso kc, en `v`: la interpolación bilineal de los de las plazas de su lámina. */
+    const enPunto = (j: number, kc: number) => {
+      v.fill(0);
+      for (let a = 4 * j; a < 4 * j + 4; a++) {
+        const N = formas[a]!;
+        const om = (sitiosM[a]! * C + kc) * 3;
+        for (let q = 0; q < 3; q++) v[q]! += N * VM[om + q]!;
+        const of = (sitiosF[a]! * C + kc) * 5;
+        for (let q = 0; q < 5; q++) v[3 + q]! += N * VF[of + q]!;
+      }
+    };
     casos.forEach((_r, kc) => {
       const val = new Float64Array(8 * ns);
       const pts = m.puntos;
@@ -1472,7 +1503,7 @@ export class CamposLaminas implements IntegradorCampos {
         const k = m.laminas[j]!;
         const R = this.flexion.triedro(k);
         const RM = this.membrana.triedro(k);
-        this.enRegionesLote(lote, kc, k, natural[2 * j]!, natural[2 * j + 1]!, v, kc === 0 ? usadas : null);
+        enPunto(j, kc);
         const nx = marco[5 * j]!;
         const ny = marco[5 * j + 1]!;
         const tx = marco[5 * j + 2]!;
@@ -1513,8 +1544,9 @@ export class CamposLaminas implements IntegradorCampos {
         val[8 * j + 7] = sg * (v[6]! * tx + v[7]! * ty);
       }
       // Fuerza de borde de Kirchhoff en los extremos libres: ±Mxy·n
-      for (const e of extremos) {
-        this.enRegionesLote(lote, kc, e.k, e.nat[0], e.nat[1], v, kc === 0 ? usadas : null);
+      for (let i = 0; i < extremos.length; i++) {
+        const e = extremos[i]!;
+        enPunto(ns + i, kc);
         const fk = e.w * e.s * mxyFranja(v, e.marco);
         agregar(6 * kc, e.P, e.n.map((c) => fk * c), [0, 0, 0], 1);
       }
@@ -1532,30 +1564,7 @@ export class CamposLaminas implements IntegradorCampos {
     return { suma, muestras: m };
   }
 
-  /**
-   * `EvaluadorCampos.enRegiones` del caso c del lote, en `out` (8): la interpolación bilineal de los
-   * valores de las plazas de la lámina k, con las mismas cuentas. `usadas`: donde se apuntan las
-   * plazas degradadas de flexión por las que pasa (las que cuenta `usadasDegradadas`).
-   */
-  private enRegionesLote(lote: { flexion: PlazasCasos; membrana: PlazasCasos }, c: number, k: number, xi: number, eta: number, out: Float64Array, usadas: Set<number> | null): void {
-    const N = funcionesForma(xi, eta);
-    const pf = this.flexion.plazas;
-    const pm = this.membrana.plazas;
-    const { flexion, membrana } = lote;
-    const C = flexion.C;
-    out.fill(0);
-    for (let a = 0; a < 4; a++) {
-      const p = pf[4 * k + a]!;
-      if (p < 0) throw new Error(`CamposLaminas: la lámina ${this.modelo.laminas![k]!.id} no está en ninguna región (es rígida)`);
-      const om = (membrana.sitio(pm[4 * k + a]!) * C + c) * 3;
-      const VM = membrana.V;
-      for (let q = 0; q < 3; q++) out[q]! += N[a]! * VM[om + q]!;
-      const of = (flexion.sitio(p) * C + c) * 5;
-      const VF = flexion.V;
-      for (let q = 0; q < 5; q++) out[3 + q]! += N[a]! * VF[of + q]!;
-      if (usadas && this.flexion.plan(p).degradado) usadas.add(p);
-    }
-  }
+  private readonly formaPunto = new Float64Array(4);
 
   // Acceso para el evaluador
   /** @internal */ _lamina(k: number): LaminaPreparada | undefined {

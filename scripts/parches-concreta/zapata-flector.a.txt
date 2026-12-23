@@ -1,0 +1,63 @@
+  const largo = dir === 'x' ? B : L;
+  const ancho = dir === 'x' ? L : B;
+  // Parche de Concreta FEM, por velocidad: si en toda la zapata el terreno empuja más que el peso, no hay
+  // tracción arriba (todos los p de abajo son ≥ 0)
+  if (plano.a - (Math.abs(plano.bx) * B) / 2 - (Math.abs(plano.by) * L) / 2 > qPeso * (1 + 1e-9)) return 0;
+  const n = 160, m = 60;
+  const dt = largo / n, dw = ancho / m;
+  // p(t): resultante por unidad de longitud a lo largo de `dir` (kN/m). Sólo en los vuelos, que es donde
+  // se usa; lo que no depende de t, una vez. Las mismas cuentas en el mismo orden.
+  const t = flectorT, p = flectorP, fijo = flectorFijo;
+  for (let j = 0; j < m; j++) {
+    const wj = -ancho / 2 + (j + 0.5) * dw;
+    fijo[j] = dir === 'x' ? plano.by * wj : plano.a + plano.bx * wj;
+  }
+  const desdePos = Math.min(caraPos, largo / 2), hastaNeg = Math.max(caraNeg, -largo / 2);
+  let menosPos = false, menosNeg = false;
+  for (let i = 0; i < n; i++) {
+    const ti = -largo / 2 + (i + 0.5) * dt;
+    t[i] = ti;
+    if (!(ti > desdePos) && !(ti < hastaNeg)) continue;
+    let s = 0;
+    if (dir === 'x') {
+      const base = plano.a + plano.bx * ti;
+      for (let j = 0; j < m; j++) {
+        const q = base + fijo[j];
+        s += (q > 0 ? q : 0) * dw;
+      }
+    } else {
+      const suma = plano.by * ti;
+      for (let j = 0; j < m; j++) {
+        const q = fijo[j] + suma;
+        s += (q > 0 ? q : 0) * dw;
+      }
+    }
+    p[i] = s - qPeso * ancho;
+    if (p[i] < 0) {
+      if (ti > desdePos) menosPos = true;
+      if (ti < hastaNeg) menosNeg = true;
+    }
+  }
+  let peor = 0;
+  // Vuelo positivo: secciones t0 ∈ [caraPos, largo/2]. Sin ningún p < 0 en él, M ≥ 0 en todas.
+  if (menosPos)
+    for (let k = 0; k <= 40; k++) {
+      const t0 = caraPos + ((largo / 2 - caraPos) * k) / 40;
+      let M = 0;
+      let i = n;
+      while (i > 0 && t[i - 1] > t0) i--;
+      for (; i < n; i++) M += p[i] * (t[i] - t0) * dt;
+      if (-M > peor) peor = -M;
+    }
+  // Vuelo negativo: secciones t0 ∈ [−largo/2, caraNeg].
+  if (menosNeg)
+    for (let k = 0; k <= 40; k++) {
+      const t0 = -largo / 2 + ((caraNeg + largo / 2) * k) / 40;
+      let M = 0;
+      for (let i = 0; i < n && t[i] < t0; i++) M += p[i] * (t0 - t[i]) * dt;
+      if (-M > peor) peor = -M;
+    }
+  return peor / ancho;
+}
+/** Los puntos de `flectorSuperior` (parche de Concreta FEM). */
+const flectorT = new Float64Array(160), flectorP = new Float64Array(160), flectorFijo = new Float64Array(60);

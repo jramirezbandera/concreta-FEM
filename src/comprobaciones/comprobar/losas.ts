@@ -86,7 +86,7 @@ import { forjadosDefaults, type ForjadosInputs } from "../concreta/data/defaults
 import { ARMADURAS_FORJADO, areaBarra, cercosPorMetro, cuantiaGeometrica, DATOS_ARMADO, FACTOR_MINIMA_REDUCIDA, ramasDe, type ArmadoForjado, type ArmaduraForjado, type BarrasForjado, type CercosForjado, type DatosArmado, type Exposicion, type RefuerzoForjado } from "../armado.ts";
 import { armaduraDe, COMPRESION_RELEVANTE, direccionArmadura, type DemandasLosa, type EstacionLosa, type SeccionLosa } from "../demandas/losas.ts";
 import type { PuntoMN } from "../demandas/muros.ts";
-import { capacidadFranja } from "./muros.ts";
+import { capacidadFranja, minimoFranja } from "./muros.ts";
 import { cantoCapas, estadoCapas, mayorDiametro, separacionCapa, type Capa } from "../capas.ts";
 
 /** El armado de una losa con los datos de la obra: lo que se le da a la comprobación. */
@@ -420,6 +420,11 @@ function flexionAxil(h: number, fck: number, fyk: number, res: ForjadosResult, c
       let peor: { util: number; MRd: number; p: PuntoMN; e: EstacionLosa } | null = null;
       for (const e of estaciones)
         for (const p of pares(e)) {
+          // El que no puede pasar del peor (con una cota de MRd(N) por debajo), sin resolver la sección
+          if (peor && p.m >= 0 && !hechas.has(p.n)) {
+            const c = minimoFranja(seccion, -p.n);
+            if (c.MRd > 0 && p.m * (1 + 1e-9) <= peor.util * c.MRd && p.n * (1 + 1e-9) <= peor.util * c.NtRd) continue;
+          }
           const x = util(p);
           if (!peor || x.util > peor.util) peor = { ...x, p, e };
         }

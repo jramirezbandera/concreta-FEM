@@ -1,0 +1,4 @@
+  // Parche de Concreta FEM, por velocidad: la misma bisección, con los mismos bits, integrando la sección
+  // sólo en los pasos que lo necesitan (`seccionNM.ts`)
+  const { x, M } = seccionNM(depth, width, bars, fcd, fyd, pr, NRd_max).equilibrio(NEd_N);
+  return { MRd_Nmm: M, x_star: x, ndMaxFailed: false };

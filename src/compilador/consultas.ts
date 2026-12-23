@@ -40,7 +40,8 @@ import { DiagramaBarra } from "../elementos/cargasBarra.ts";
 import { CamposLaminas } from "../motor/campos.ts";
 import { CasosEfimeros } from "../motor/casosEfimeros.ts";
 import { Cortes } from "../motor/cortes.ts";
-import { DiagramaCompuesto, EspectralBarra, esfuerzosPartidos, type DiagramaLeible, type EsfuerzosPartidos } from "../motor/diagramaCompuesto.ts";
+import { mismosCortes } from "../elementos/tramos.ts";
+import { DiagramaCompuesto, EspectralBarra, esfuerzosPartidos, leerDiagrama, nuevaLectura, type DiagramaLeible, type EsfuerzosPartidos } from "../motor/diagramaCompuesto.ts";
 import { Diagnosticos, type Diagnostico } from "../motor/diagnosticos.ts";
 import { combinarModos, modeloConModos, Superposicion, type CasoEspectral, type PartesCombinacion } from "../motor/espectral.ts";
 import type { ModeloAnalitico, ModoVibracion, ResultadoCaso, ResultadoModal, Vec3 } from "../motor/modelo.ts";
@@ -792,8 +793,18 @@ export class Consultas {
     return null;
   }
 
-  /** Apoyos y vanos de una viga o una vigueta (`<paño>:v<n>`). */
+  /** Lo que se lee de cada diagrama en `vanoZonas` (de trabajo). */
+  private readonly lectura = nuevaLectura();
+
+  /** Apoyos y vanos de una viga o una vigueta (`<paño>:v<n>`). No dependen de la combinación: se hacen una vez y quien los lee no los cambia. */
   viga(id: string): Respuesta<PiezaVanos> {
+    let r = this.vigasVistas.get(id);
+    if (!r) this.vigasVistas.set(id, (r = this.calcularViga(id)));
+    return r;
+  }
+  private readonly vigasVistas = new Map<string, Respuesta<PiezaVanos>>();
+
+  private calcularViga(id: string): Respuesta<PiezaVanos> {
     const barras = this.mapeo.piezas[id];
     const tipo = barras?.length ? this.mapeo.barras[barras[0]!]!.tipo : undefined;
     if (!barras || (tipo !== "viga" && tipo !== "vigueta")) return this.noExiste("La viga", id);
@@ -844,7 +855,7 @@ export class Consultas {
     // La combinación partida, una vez por combinación y no por barra (quien recorre las barras pasa los
     // mismos vectores de factores): se reconoce por ser el mismo vector con los mismos números
     let u = typeof f === "object" ? this.combinacionesVistas.get(f) : undefined;
-    if (!u || u.copia.length !== f.length || u.copia.some((v, k) => v !== f[k])) {
+    if (!u || !mismosCortes(u.copia, f)) {
       const partes = this.sup.partes(f);
       u = { copia: Float64Array.from(f), partes, clave: partes.espectrales.length ? partes.lineal.join(",") : "" };
       if (typeof f === "object") this.combinacionesVistas.set(f, u);
@@ -1033,33 +1044,86 @@ export class Consultas {
     const partido = (d: Donde): ExtremoDiagrama => ({ s: d.s, valor: d.valor, partes: d.D ? esfuerzosPartidos(d.D, d.x, d.lado) : { estatica: new Float64Array(6), sismo: new Float64Array(6) } });
     const zonas: EsfuerzosVano[] = [];
     const trabajo: EsfuerzosPartidos = { estatica: new Float64Array(6), sismo: new Float64Array(6) };
-    for (let z = 0; z + 1 < limites.length; z++) {
-      const [za, zb] = [limites[z]!, limites[z + 1]!];
-      const inicio = this.seccion(id, factores, za, 1, diagrama)!;
-      const fin = this.seccion(id, factores, zb, -1, diagrama)!;
-      const nuevo = (valor: number): Donde => ({ s: za, valor, D: null, x: 0, lado: 1 });
-      const ext = { maxMy: nuevo(-Infinity), minMy: nuevo(Infinity), maxVz: nuevo(-Infinity), minVz: nuevo(Infinity), maxT: nuevo(-Infinity), minT: nuevo(Infinity) };
-      for (const t of ts) {
-        const [a, b] = [Math.max(za, t.s0) - t.s0, Math.min(zb, t.s1) - t.s0];
-        if (!(b > a)) continue;
-        const D = diagrama(t.barra);
-        const xs = [a, b, ...D.estaciones().filter((x) => x > a && x < b)];
-        for (const x of xs)
-          for (const lado of [-1, 1] as const) {
-            if ((x === a && lado < 0) || (x === b && lado > 0)) continue;
-            const e = D.esfuerzosEn(x, lado);
-            const s = t.s0 + x;
-            const aqui = (valor: number): Donde => ({ s, valor, D, x, lado });
-            if (e[4]! > ext.maxMy.valor) ext.maxMy = aqui(e[4]!);
-            if (e[4]! < ext.minMy.valor) ext.minMy = aqui(e[4]!);
-            if (e[2]! > ext.maxVz.valor) ext.maxVz = aqui(e[2]!);
-            if (e[2]! < ext.minVz.valor) ext.minVz = aqui(e[2]!);
-            if (e[3]! > ext.maxT.valor) ext.maxT = aqui(e[3]!);
-            if (e[3]! < ext.minT.valor) ext.minT = aqui(e[3]!);
-            cada?.(z, s, e, () => esfuerzosPartidos(D, x, lado, trabajo));
-          }
+    // El punto que se mira (un extremo de la zona, o la estación k de lo leído), y cómo partir allí sus esfuerzos
+    const e = new Float64Array(6);
+    const R = this.lectura;
+    let [Da, xa, la, ka] = [null as DiagramaLeible | null, 0, 1 as -1 | 1, -1];
+    const partes = (): EsfuerzosPartidos => {
+      if (ka < 0) return esfuerzosPartidos(Da!, xa, la, trabajo);
+      if (!R.conSismo) return { estatica: Float64Array.from(e), sismo: new Float64Array(6) };
+      const j = la < 0 ? 0 : 1;
+      for (let c = 0; c < 6; c++) {
+        trabajo.estatica[c] = R.estatica[j][6 * ka + c]!;
+        trabajo.sismo[c] = R.sismo[j][6 * ka + c]!;
       }
-      zonas.push({ inicio, fin, maxMy: partido(ext.maxMy), minMy: partido(ext.minMy), maxVz: partido(ext.maxVz), minVz: partido(ext.minVz), maxT: partido(ext.maxT), minT: partido(ext.minT) });
+      return trabajo;
+    };
+    const extremos = limites.slice(1).map((_, z) => {
+      const nuevo = (valor: number): Donde => ({ s: limites[z]!, valor, D: null, x: 0, lado: 1 });
+      return { maxMy: nuevo(-Infinity), minMy: nuevo(Infinity), maxVz: nuevo(-Infinity), minVz: nuevo(Infinity), maxT: nuevo(-Infinity), minT: nuevo(Infinity) };
+    });
+    const poner = (d: Donde, valor: number, s: number) => {
+      d.valor = valor;
+      d.s = s;
+      d.D = Da;
+      d.x = xa;
+      d.lado = la;
+    };
+    const ver = (z: number, s: number) => {
+      const ext = extremos[z]!;
+      const [Vz, T, My] = [e[2]!, e[3]!, e[4]!];
+      if (My > ext.maxMy.valor) poner(ext.maxMy, My, s);
+      if (My < ext.minMy.valor) poner(ext.minMy, My, s);
+      if (Vz > ext.maxVz.valor) poner(ext.maxVz, Vz, s);
+      if (Vz < ext.minVz.valor) poner(ext.minVz, Vz, s);
+      if (T > ext.maxT.valor) poner(ext.maxT, T, s);
+      if (T < ext.minT.valor) poner(ext.minT, T, s);
+      cada?.(z, s, e, partes);
+    };
+    // Tramo a tramo, leído entero una vez, y de él lo de cada zona (cada una ve sus puntos en el mismo orden)
+    for (const t of ts) {
+      let leido = false;
+      for (let z = 0; z + 1 < limites.length; z++) {
+        const [a, b] = [Math.max(limites[z]!, t.s0) - t.s0, Math.min(limites[z + 1]!, t.s1) - t.s0];
+        if (!(b > a)) continue;
+        Da = diagrama(t.barra);
+        if (!leido) leerDiagrama(Da, R);
+        leido = true;
+        // a, por la derecha, y b, por la izquierda
+        ka = -1;
+        [xa, la] = [a, 1];
+        e.set(Da.esfuerzosEn(a, 1));
+        ver(z, t.s0 + a);
+        [xa, la] = [b, -1];
+        e.set(Da.esfuerzosEn(b, -1));
+        ver(z, t.s0 + b);
+        // Las estaciones de dentro, por los dos lados
+        const { xs } = R;
+        for (let k = 0; k < xs.length; k++) {
+          const x = xs[k]!;
+          if (!(x > a && x < b)) continue;
+          [xa, ka] = [x, k];
+          for (let j = 0; j < 2; j++) {
+            la = j === 0 ? -1 : 1;
+            const v = R.e[j]!;
+            for (let c = 0; c < 6; c++) e[c] = v[6 * k + c]!;
+            ver(z, t.s0 + x);
+          }
+        }
+      }
+    }
+    for (let z = 0; z + 1 < limites.length; z++) {
+      const ext = extremos[z]!;
+      zonas.push({
+        inicio: this.seccion(id, factores, limites[z]!, 1, diagrama)!,
+        fin: this.seccion(id, factores, limites[z + 1]!, -1, diagrama)!,
+        maxMy: partido(ext.maxMy),
+        minMy: partido(ext.minMy),
+        maxVz: partido(ext.maxVz),
+        minVz: partido(ext.minVz),
+        maxT: partido(ext.maxT),
+        minT: partido(ext.minT),
+      });
     }
     return { valido: true, valor: zonas, diagnosticos: [] };
   }

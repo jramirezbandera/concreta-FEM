@@ -286,7 +286,7 @@ export function flechaDeVano(q: Consultas, id: string, va: Pick<VanoPieza, "desd
     const u = (x: number) => {
       let t = Ds[0]!;
       for (const y of Ds) if (x >= y.s0 - 1e-9) t = y;
-      return t.D.desplazamientosEn(Math.min(t.D.L, Math.max(0, x - t.s0)))[2]!;
+      return t.D.desplazamientoEn(2, Math.min(t.D.L, Math.max(0, x - t.s0)));
     };
     const [ua, ub] = [u(va.desde), u(va.hasta)];
     const rel = s.map((x) => (voladizo === "fin" ? ua : voladizo === "inicio" ? ub : ua + ((ub - ua) * (x - va.desde)) / L) - u(x));
@@ -434,7 +434,7 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
           if (k === 0) Ma = D.esfuerzosEn(a, 1)[4]!;
           if (k === suyos.length - 1) Mb = D.esfuerzosEn(b, -1)[4]!;
           const cortes = [a, ...D.estaciones().filter((y) => y > a + 1e-9 && y < b - 1e-9), b];
-          for (let j = 0; j + 1 < cortes.length; j++) trozos.push({ x0: t.s0 + cortes[j]!, x1: t.s0 + cortes[j + 1]!, M: (x) => D.esfuerzosEn(x - t.s0, 1)[4]! });
+          for (let j = 0; j + 1 < cortes.length; j++) trozos.push({ x0: t.s0 + cortes[j]!, x1: t.s0 + cortes[j + 1]!, M: (x) => D.esfuerzoEn(4, x - t.s0, 1) });
         });
         const m = momentosEmpotramiento(trozos, xa, xb, Ma, Mb);
         if (!m) continue;

@@ -1,0 +1,43 @@
+  const punzCon = (a: number, A_ded: number) => {
+    const VEd_red = Math.max(0, R_elu - sigma_Ed_uniform * A_ded);
+    const beta = betaEn(a);
+    // (6.51): vEd = VEd,red/(u·d) + k·MEd/(W·d). El término del momento NO se
+    // reduce con el terreno: (β − 1)·VEd. En borde y esquina β es un mínimo
+    // forfatario de reparto, que sí acompaña al cortante neto.
+    const V_ef = punchingPosition === 'interior' ? VEd_red + (beta - 1) * R_elu : beta * VEd_red;
+    const vEd = V_ef / (perimetro(a) * dm) / 1000;      // MPa
+    const vRd = vRdc_punch * (2 * dm) / a;              // MPa, (6.50)
+    return { a, vEd, vRd, util: vEd / vRd };
+  };
+  const punzEn = (a: number) => punzCon(a, areaComun(a, apoyoX, apoyoY));
+  // Parche de Concreta FEM, por velocidad: una cota inferior de `areaComun` sin sus 256 puntos (la integral
+  // exacta de cada esquina menos el error de los puntos medios de una función decreciente, Δθ/2·F(θ0)), y
+  // con ella una superior del aprovechamiento de cada perímetro
+  const cotaArea = (a: number): number => {
+    const x0 = Math.max(apoyoX[0], caraXneg - a), x1 = Math.min(apoyoX[1], caraXpos + a);
+    if (!(x1 > x0) || !(apoyoY[1] > apoyoY[0])) return 0;
+    const c1 = apoyoY[1] - caraYpos, c0 = caraYneg - apoyoY[0];
+    const G = (u: number) => (u * Math.sqrt(Math.max(0, a * a - u * u)) + a * a * Math.asin(Math.min(1, u / a))) / 2;
+    // ∫ mín(c, √(a² − u²)) du entre u0 y u1
+    const P = (c: number, u0: number, u1: number, G0: number, G1: number) => {
+      if (c >= a) return G1 - G0;
+      if (c <= 0) return c * (u1 - u0);
+      const uc = Math.sqrt(a * a - c * c);
+      if (uc <= u0) return G1 - G0;
+      if (uc >= u1) return c * (u1 - u0);
+      return c * (uc - u0) + G1 - G(uc);
+    };
+    const esquina = (t0: number, t1: number) => {
+      const u0 = Math.min(a, t0), u1 = Math.min(a, t1);
+      if (!(u1 > u0)) return 0;
+      const G0 = G(u0), G1 = G(u1);
+      const I = (u1 - u0) * hc + P(c1, u0, u1, G0, G1) + P(c0, u0, u1, G0, G1);
+      const g0 = Math.sqrt(Math.max(0, a * a - u0 * u0));
+      const error = ((Math.PI / 2 / 256 / 2) * (hc + 2 * g0)) * g0;
+      return Math.max(0, I - error);
+    };
+    const m0 = Math.max(x0, caraXneg), m1 = Math.min(x1, caraXpos);
+    const alto = Math.max(0, Math.min(apoyoY[1], caraYpos + a) - Math.max(apoyoY[0], caraYneg - a));
+    return (esquina(Math.max(0, caraXneg - Math.min(x1, caraXneg)), caraXneg - x0) + (m1 > m0 ? (m1 - m0) * alto : 0)
+      + esquina(Math.max(0, Math.max(x0, caraXpos) - caraXpos), x1 - caraXpos)) * (1 - 1e-9);
+  };

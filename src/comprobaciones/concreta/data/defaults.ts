@@ -924,6 +924,8 @@ export interface IsolatedFootingInputs {
   s_sup_x:            number;  // mm
   phi_sup_y:          number;  // mm
   s_sup_y:            number;  // mm
+  /** Sólo se van a leer la presión, la excentricidad, el vuelco, el deslizamiento y las vigas: ni el punzonamiento ni la armadura superior se calculan, y sus filas no valen. */
+  soloTerreno?:       boolean;
 }
 
 export type TipoZapata = 'centrada' | 'medianera' | 'esquina';

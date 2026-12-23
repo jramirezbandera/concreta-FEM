@@ -1,0 +1,5 @@
+  let punz = punzEn(a_max_punch);
+  for (let k = 1; k < 80; k++) {
+    const p = punzEn((a_max_punch * k) / 80);
+    if (p.util > punz.util) punz = p;
+  }

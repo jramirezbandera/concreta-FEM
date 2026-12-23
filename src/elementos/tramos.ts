@@ -127,11 +127,56 @@ export class Tramos {
       let g = fs[k]!;
       if (g.cortes !== cortes && !mismosCortes(g.cortes, cortes)) g = g.refinadaComo(cortes);
       const [gc, gs] = [g.c, g.saltos];
-      for (let i = 0; i < c.length; i++) c[i]! += a * gc[i]!;
-      for (let i = 0; i < s.length; i++) s[i]! += a * gs[i]!;
+      // Los coeficientes por encima de su grado son 0 y no cambian la suma (un cortante es de grado 1 o 2, y
+      // un axil sin cargas, de grado 0); con un factor que no es finito, como siempre
+      const grado = Number.isFinite(a) ? g.grado() : NC - 1;
+      if (grado === NC - 1) for (let i = 0; i < c.length; i++) c[i]! += a * gc[i]!;
+      else for (let p = 0; p <= grado; p++) for (let i = p; i < c.length; i += NC) c[i]! += a * gc[i]!;
+      if (g.tieneSaltos() || !Number.isFinite(a)) for (let i = 0; i < s.length; i++) s[i]! += a * gs[i]!;
       inicial += a * g.inicial;
     }
     return new Tramos(cortes, c, s, inicial);
+  }
+
+  /** El mayor grado con algún coeficiente que no es 0 (−1 si todos lo son). Quien hace una función no la cambia después. */
+  private grado(): number {
+    if (this.gradoC !== null) return this.gradoC;
+    let g = NC - 1;
+    for (; g >= 0; g--) {
+      let nulo = true;
+      for (let i = g; i < this.c.length && nulo; i += NC) nulo = this.c[i] === 0;
+      if (!nulo) break;
+    }
+    return (this.gradoC = g);
+  }
+  private gradoC: number | null = null;
+  private tieneSaltos(): boolean {
+    return (this.saltosC ??= this.saltos.some((v) => v !== 0));
+  }
+  private saltosC: boolean | null = null;
+
+  /**
+   * Los valores en los `n` primeros puntos de `xs` (en orden creciente) por la izquierda y por la
+   * derecha, los de `en(x, −1)` y `en(x, 1)`, en `izq[o + paso·i]` y `der[o + paso·i]`: el tramo de cada
+   * punto se sigue desde el del anterior en vez de buscarse.
+   */
+  leer(xs: readonly number[], n: number, izq: Float64Array, der: Float64Array, o: number, paso: number): void {
+    const cs = this.cortes;
+    const m = cs.length - 1;
+    let k = 0;
+    for (let i = 0; i < n; i++) {
+      const x = xs[i]!;
+      const d = o + paso * i;
+      // el último k con cs[k] < x, y el último con cs[k] ≤ x
+      while (k < m - 1 && cs[k + 1]! < x) k++;
+      const a = x <= cs[0]! ? this.inicial : this.poli(k, x - cs[k]!);
+      izq[d] = a;
+      if (x >= cs[m]!) der[d] = this.poli(m - 1, cs[m]! - cs[m - 1]!) + this.saltos[m]!;
+      else {
+        const kd = k < m - 1 && cs[k + 1] === x ? k + 1 : k;
+        der[d] = kd === k && x > cs[0]! ? a : this.poli(kd, x - cs[kd]!);
+      }
+    }
   }
 
   /** f + a·g, con los mismos cortes. */

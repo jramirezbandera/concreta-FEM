@@ -104,13 +104,19 @@ export class EsfuerzosPiezas {
     for (let k = this.ligeros; k < casos.length; k++) if (modelo.casos[k]?.barras?.length) throw new Error(`EsfuerzosPiezas: el caso ${modelo.casos[k]!.id} lleva cargas en las barras y no puede ser ligero`);
   }
 
-  /** Tramos flexibles de una pieza, en orden. */
-  tramos(pieza: string): TramoFlexible[] {
-    return (this.mapeo.piezas[pieza] ?? []).map((b) => {
-      const m = this.mapeo.barras[b]!;
-      return { barra: b, s0: m.s[1], s1: m.s[2], tramo: m.tramo, ...(m.trozo !== undefined ? { trozo: m.trozo } : {}) };
-    });
+  /** Tramos flexibles de una pieza, en orden (los mismos cada vez que se piden: no se cambian). */
+  tramos(pieza: string): readonly TramoFlexible[] {
+    let ts = this.tramosVistos.get(pieza);
+    if (!ts) {
+      ts = (this.mapeo.piezas[pieza] ?? []).map((b) => {
+        const m = this.mapeo.barras[b]!;
+        return { barra: b, s0: m.s[1], s1: m.s[2], tramo: m.tramo, ...(m.trozo !== undefined ? { trozo: m.trozo } : {}) };
+      });
+      this.tramosVistos.set(pieza, ts);
+    }
+    return ts;
   }
+  private readonly tramosVistos = new Map<string, readonly TramoFlexible[]>();
 
   /** Diagrama de la barra `b` en el caso `k` (con los pares de la losa repartidos si `suavizado`). */
   diagrama(b: number, k: number): DiagramaBarra {

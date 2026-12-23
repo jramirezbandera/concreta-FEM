@@ -175,6 +175,8 @@ function cercosDetalle(s: number, sMax: number, zona: number, maxLongDiam: numbe
   return { sMax, sDens, zona, densSolape: maxLongDiam > 14, sZona: s <= sDens ? s : Math.floor(sDens / 5) * 5 };
 }
 
+import { seccionNM } from '../../../seccionNM.ts';
+
 /** One rebar layer of the fiber model. Exported for reuse by the FEM 2D beam
  *  M+N check (rcBeamMN.ts) — the primitives accept ARBITRARY (asymmetric)
  *  layouts; only buildSectionModel is coupled to the symmetric column cage. */
@@ -311,22 +313,10 @@ export function computeAxis(
   if (NEd_N >= NRd_max) {
     return { MRd_Nmm: 0, x_star: depth, ndMaxFailed: true };
   }
-  let xLo = 1e-3;
-  let xHi = 2 * depth;
-  for (let g = 0; g < 24 && calcNM(xHi, width, depth, bars, fcd, fyd, pr).NRd < NEd_N; g++) {
-    xHi *= 2;
-  }
-  for (let i = 0; i < 80; i++) {
-    const xMid = (xLo + xHi) / 2;
-    if (calcNM(xMid, width, depth, bars, fcd, fyd, pr).NRd < NEd_N) {
-      xLo = xMid;
-    } else {
-      xHi = xMid;
-    }
-  }
-  const x_star = (xLo + xHi) / 2;
-  const { MRd } = calcNM(x_star, width, depth, bars, fcd, fyd, pr);
-  return { MRd_Nmm: MRd, x_star, ndMaxFailed: false };
+  // Parche de Concreta FEM, por velocidad: la misma bisección, con los mismos bits, integrando la sección
+  // sólo en los pasos que lo necesitan (`seccionNM.ts`)
+  const { x, M } = seccionNM(depth, width, bars, fcd, fyd, pr, NRd_max).equilibrio(NEd_N);
+  return { MRd_Nmm: M, x_star: x, ndMaxFailed: false };
 }
 
 /** Interpolate biaxial exponent a from NEd/NRd_max (CE Anejo 19 §5.8.9(4)). */

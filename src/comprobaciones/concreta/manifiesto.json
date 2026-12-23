@@ -19,7 +19,7 @@
     {
       "origen": "src/data/defaults.ts",
       "destino": "src/comprobaciones/concreta/data/defaults.ts",
-      "sha256": "80e101d9f1cecb7039087ca062c6ec33cc79d3517a5e848250005432ac5c245b",
+      "sha256": "61cddb9691627e5bd0298b1f428a2f348e52b57389ce8298f2560b997417fa20",
       "sha256Origen": "281682e5c788a6809900399003b4607a9b3a3aaa7af1045228a58741d14b0c02"
     },
     {
@@ -109,7 +109,7 @@
     {
       "origen": "src/lib/calculations/isolatedFooting.ts",
       "destino": "src/comprobaciones/concreta/lib/calculations/isolatedFooting.ts",
-      "sha256": "aabf62754ba4b9911db416a4b97e97fe3a99d3f6b74babc667a6fbcacbde8ce5",
+      "sha256": "8a26258d524d60e2f77202a79843a5e9e98f5f601861ca68a7b15a931ee2f0d2",
       "sha256Origen": "0f697c56e1ef0f996b6a8ae2f388fdbea02bab5599c9140ebb0c0ffc4836b3d3"
     },
     {
@@ -157,7 +157,7 @@
     {
       "origen": "src/lib/calculations/rcColumns.ts",
       "destino": "src/comprobaciones/concreta/lib/calculations/rcColumns.ts",
-      "sha256": "51142316f10058d9450f8aecd285be96cbcfa128f30b368841f281c310eaded1",
+      "sha256": "75cc6fb9cf56f32bafa2ff187bc9e41a9806e2f6c86186fe3f149f321f2209b9",
       "sha256Origen": "72bfc6bf9785fcd6b58023a54961786f0f4faffe62dd24a4c5e1debec1a1e612"
     },
     {
@@ -465,6 +465,38 @@
     {
       "fichero": "src/lib/calculations/rcBeams.ts",
       "motivo": "entrada opcional: los γ de los materiales (CO-e, SM-1), para la situación sísmica; sin ellos, los mismos bits"
+    },
+    {
+      "fichero": "src/lib/calculations/isolatedFooting.ts",
+      "motivo": "velocidad: el flector que tracciona la cara superior, sólo donde el terreno no puede con el peso; mismos bits"
+    },
+    {
+      "fichero": "src/lib/calculations/isolatedFooting.ts",
+      "motivo": "velocidad: una cota del aprovechamiento de cada perímetro de punzonamiento (`cotaArea`)"
+    },
+    {
+      "fichero": "src/lib/calculations/isolatedFooting.ts",
+      "motivo": "velocidad: el perímetro crítico, integrando sólo los que pueden serlo; mismos bits"
+    },
+    {
+      "fichero": "src/lib/calculations/isolatedFooting.ts",
+      "motivo": "velocidad: dónde se guardan las cotas"
+    },
+    {
+      "fichero": "src/data/defaults.ts",
+      "motivo": "entrada opcional, por velocidad: sólo lo del terreno (sin el punzonamiento ni la armadura superior, cuyas filas entonces no valen); sin ella, los mismos bits"
+    },
+    {
+      "fichero": "src/lib/calculations/isolatedFooting.ts",
+      "motivo": "entrada opcional: la armadura superior no se calcula con `soloTerreno`"
+    },
+    {
+      "fichero": "src/lib/calculations/rcColumns.ts",
+      "motivo": "velocidad: la bisección del axil (`computeAxis`), con las integraciones justas (`src/comprobaciones/seccionNM.ts`); mismos bits"
+    },
+    {
+      "fichero": "src/lib/calculations/rcColumns.ts",
+      "motivo": "velocidad: la importación de `seccionNM`"
     }
   ],
   "sustituciones": [

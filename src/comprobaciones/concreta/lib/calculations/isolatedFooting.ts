@@ -533,39 +533,67 @@ function flectorSuperior(
 ): number {
   const largo = dir === 'x' ? B : L;
   const ancho = dir === 'x' ? L : B;
+  // Parche de Concreta FEM, por velocidad: si en toda la zapata el terreno empuja más que el peso, no hay
+  // tracción arriba (todos los p de abajo son ≥ 0)
+  if (plano.a - (Math.abs(plano.bx) * B) / 2 - (Math.abs(plano.by) * L) / 2 > qPeso * (1 + 1e-9)) return 0;
   const n = 160, m = 60;
   const dt = largo / n, dw = ancho / m;
-  // p(t): resultante por unidad de longitud a lo largo de `dir` (kN/m).
-  const t: number[] = [], p: number[] = [];
+  // p(t): resultante por unidad de longitud a lo largo de `dir` (kN/m). Sólo en los vuelos, que es donde
+  // se usa; lo que no depende de t, una vez. Las mismas cuentas en el mismo orden.
+  const t = flectorT, p = flectorP, fijo = flectorFijo;
+  for (let j = 0; j < m; j++) {
+    const wj = -ancho / 2 + (j + 0.5) * dw;
+    fijo[j] = dir === 'x' ? plano.by * wj : plano.a + plano.bx * wj;
+  }
+  const desdePos = Math.min(caraPos, largo / 2), hastaNeg = Math.max(caraNeg, -largo / 2);
+  let menosPos = false, menosNeg = false;
   for (let i = 0; i < n; i++) {
     const ti = -largo / 2 + (i + 0.5) * dt;
+    t[i] = ti;
+    if (!(ti > desdePos) && !(ti < hastaNeg)) continue;
     let s = 0;
-    for (let j = 0; j < m; j++) {
-      const wj = -ancho / 2 + (j + 0.5) * dw;
-      const x = dir === 'x' ? ti : wj;
-      const y = dir === 'x' ? wj : ti;
-      s += Math.max(0, plano.a + plano.bx * x + plano.by * y) * dw;
+    if (dir === 'x') {
+      const base = plano.a + plano.bx * ti;
+      for (let j = 0; j < m; j++) {
+        const q = base + fijo[j];
+        s += (q > 0 ? q : 0) * dw;
+      }
+    } else {
+      const suma = plano.by * ti;
+      for (let j = 0; j < m; j++) {
+        const q = fijo[j] + suma;
+        s += (q > 0 ? q : 0) * dw;
+      }
     }
-    t.push(ti);
-    p.push(s - qPeso * ancho);
+    p[i] = s - qPeso * ancho;
+    if (p[i] < 0) {
+      if (ti > desdePos) menosPos = true;
+      if (ti < hastaNeg) menosNeg = true;
+    }
   }
   let peor = 0;
-  // Vuelo positivo: secciones t0 ∈ [caraPos, largo/2].
-  for (let k = 0; k <= 40; k++) {
-    const t0 = caraPos + ((largo / 2 - caraPos) * k) / 40;
-    let M = 0;
-    for (let i = 0; i < n; i++) if (t[i] > t0) M += p[i] * (t[i] - t0) * dt;
-    if (-M > peor) peor = -M;
-  }
+  // Vuelo positivo: secciones t0 ∈ [caraPos, largo/2]. Sin ningún p < 0 en él, M ≥ 0 en todas.
+  if (menosPos)
+    for (let k = 0; k <= 40; k++) {
+      const t0 = caraPos + ((largo / 2 - caraPos) * k) / 40;
+      let M = 0;
+      let i = n;
+      while (i > 0 && t[i - 1] > t0) i--;
+      for (; i < n; i++) M += p[i] * (t[i] - t0) * dt;
+      if (-M > peor) peor = -M;
+    }
   // Vuelo negativo: secciones t0 ∈ [−largo/2, caraNeg].
-  for (let k = 0; k <= 40; k++) {
-    const t0 = -largo / 2 + ((caraNeg + largo / 2) * k) / 40;
-    let M = 0;
-    for (let i = 0; i < n; i++) if (t[i] < t0) M += p[i] * (t0 - t[i]) * dt;
-    if (-M > peor) peor = -M;
-  }
+  if (menosNeg)
+    for (let k = 0; k <= 40; k++) {
+      const t0 = -largo / 2 + ((caraNeg + largo / 2) * k) / 40;
+      let M = 0;
+      for (let i = 0; i < n && t[i] < t0; i++) M += p[i] * (t0 - t[i]) * dt;
+      if (-M > peor) peor = -M;
+    }
   return peor / ancho;
 }
+/** Los puntos de `flectorSuperior` (parche de Concreta FEM). */
+const flectorT = new Float64Array(160), flectorP = new Float64Array(160), flectorFijo = new Float64Array(60);
 
 // ── Vuelos con un bloque de presión uniforme (Meyerhof) ─────────────────────
 // Coordenada local t desde la cara del pilar hacia el borde: el bloque cubre
@@ -666,6 +694,8 @@ function puntosTramo(caraXneg: number, caraXpos: number, cara: number, s: 1 | -1
   puntosCuenta++;
   return p;
 }
+
+const cotasPunz = new Float64Array(80);
 
 export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFootingResult {
   // ── Validation ────────────────────────────────────────────────────────────
@@ -901,7 +931,7 @@ export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFooting
   // con viga el terreno apoya entero en esa dirección.
   const qPeso = GAMMA_G_DESF * (GAMMA_C_RC * h + inp.gamma_soil_kN_m3 * Math.max(Df - h, 0));   // kPa
   const V_sup = R_elu + GAMMA_G_DESF * W_tot;
-  const plano = planoPresiones(V_sup, mE.My / V_sup, mE.Mx / V_sup, B, L);
+  const plano = inp.soloTerreno ? null : planoPresiones(V_sup, mE.My / V_sup, mE.Mx / V_sup, B, L);
   const MEd_sup_x = plano && !vigas.x ? flectorSuperior(plano, qPeso, 'x', B, L, caraXneg, caraXpos) : 0;
   const MEd_sup_y = plano && !vigas.y ? flectorSuperior(plano, qPeso, 'y', B, L, caraYneg, caraYpos) : 0;
   // La parrilla superior la pide el flector que el hormigón en masa NO
@@ -1033,8 +1063,7 @@ export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFooting
   // entrega su descarga ΔN = R − N en el nudo del pilar (sin vigas, R = N).
   const apoyoX: [number, number] = [Math.max(-B / 2, blqX[0]), Math.min(B / 2, blqX[1])];
   const apoyoY: [number, number] = [Math.max(-L / 2, blqY[0]), Math.min(L / 2, blqY[1])];
-  const punzEn = (a: number) => {
-    const A_ded = areaComun(a, apoyoX, apoyoY);
+  const punzCon = (a: number, A_ded: number) => {
     const VEd_red = Math.max(0, R_elu - sigma_Ed_uniform * A_ded);
     const beta = betaEn(a);
     // (6.51): vEd = VEd,red/(u·d) + k·MEd/(W·d). El término del momento NO se
@@ -1045,6 +1074,38 @@ export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFooting
     const vRd = vRdc_punch * (2 * dm) / a;              // MPa, (6.50)
     return { a, vEd, vRd, util: vEd / vRd };
   };
+  const punzEn = (a: number) => punzCon(a, areaComun(a, apoyoX, apoyoY));
+  // Parche de Concreta FEM, por velocidad: una cota inferior de `areaComun` sin sus 256 puntos (la integral
+  // exacta de cada esquina menos el error de los puntos medios de una función decreciente, Δθ/2·F(θ0)), y
+  // con ella una superior del aprovechamiento de cada perímetro
+  const cotaArea = (a: number): number => {
+    const x0 = Math.max(apoyoX[0], caraXneg - a), x1 = Math.min(apoyoX[1], caraXpos + a);
+    if (!(x1 > x0) || !(apoyoY[1] > apoyoY[0])) return 0;
+    const c1 = apoyoY[1] - caraYpos, c0 = caraYneg - apoyoY[0];
+    const G = (u: number) => (u * Math.sqrt(Math.max(0, a * a - u * u)) + a * a * Math.asin(Math.min(1, u / a))) / 2;
+    // ∫ mín(c, √(a² − u²)) du entre u0 y u1
+    const P = (c: number, u0: number, u1: number, G0: number, G1: number) => {
+      if (c >= a) return G1 - G0;
+      if (c <= 0) return c * (u1 - u0);
+      const uc = Math.sqrt(a * a - c * c);
+      if (uc <= u0) return G1 - G0;
+      if (uc >= u1) return c * (u1 - u0);
+      return c * (uc - u0) + G1 - G(uc);
+    };
+    const esquina = (t0: number, t1: number) => {
+      const u0 = Math.min(a, t0), u1 = Math.min(a, t1);
+      if (!(u1 > u0)) return 0;
+      const G0 = G(u0), G1 = G(u1);
+      const I = (u1 - u0) * hc + P(c1, u0, u1, G0, G1) + P(c0, u0, u1, G0, G1);
+      const g0 = Math.sqrt(Math.max(0, a * a - u0 * u0));
+      const error = ((Math.PI / 2 / 256 / 2) * (hc + 2 * g0)) * g0;
+      return Math.max(0, I - error);
+    };
+    const m0 = Math.max(x0, caraXneg), m1 = Math.min(x1, caraXpos);
+    const alto = Math.max(0, Math.min(apoyoY[1], caraYpos + a) - Math.max(apoyoY[0], caraYneg - a));
+    return (esquina(Math.max(0, caraXneg - Math.min(x1, caraXneg)), caraXneg - x0) + (m1 > m0 ? (m1 - m0) * alto : 0)
+      + esquina(Math.max(0, Math.max(x0, caraXpos) - caraXpos), x1 - caraXpos)) * (1 - 1e-9);
+  };
   // El perímetro tiene que caber en la zapata: más allá del borde libre más
   // cercano deja de ser un perímetro cerrado y lo que queda es cortante de viga
   // ancha, que tiene su propia comprobación.
@@ -1054,11 +1115,25 @@ export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFooting
     ...(punchingPosition === 'esquina' ? [] : [vYneg.len]),
   ];
   const a_max_punch = Math.min(2 * dm, ...vuelosLibres);
-  let punz = punzEn(a_max_punch);
-  for (let k = 1; k < 80; k++) {
-    const p = punzEn((a_max_punch * k) / 80);
-    if (p.util > punz.util) punz = p;
+  // El de más aprovechamiento de los 80 (el primero, a igualdad). Con la cota, sólo se integran los que
+  // pueden serlo: los demás quedan por debajo de uno ya integrado
+  const N_PERIMETROS = 80;
+  const aDe = (k: number) => (k === 0 ? a_max_punch : (a_max_punch * k) / 80);
+  const cotas = cotasPunz;
+  let mayor = 0;
+  for (let k = 0; k < N_PERIMETROS; k++) {
+    const a = aDe(k);
+    cotas[k] = inp.soloTerreno ? 0 : a > 0 ? punzCon(a, cotaArea(a)).util * (1 + 1e-9) : NaN;
+    if (cotas[k] > cotas[mayor]) mayor = k;
   }
+  const delMayor = inp.soloTerreno ? { a: a_max_punch, vEd: 0, vRd: 1, util: 0 } : punzEn(aDe(mayor));
+  let punz: typeof delMayor | null = null;
+  for (let k = 0; k < N_PERIMETROS; k++) {
+    if (k !== mayor && (inp.soloTerreno || cotas[k] < delMayor.util)) continue;
+    const p = k === mayor ? delMayor : punzEn(aDe(k));
+    if (!punz || p.util > punz.util) punz = p;
+  }
+  if (!punz) punz = delMayor;
   const vEd_punch = punz.vEd;
   const vRd_punch = punz.vRd;
   const a_punch = punz.a * 1000;                        // mm

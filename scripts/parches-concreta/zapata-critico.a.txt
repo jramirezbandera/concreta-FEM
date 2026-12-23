@@ -1,0 +1,19 @@
+  // El de más aprovechamiento de los 80 (el primero, a igualdad). Con la cota, sólo se integran los que
+  // pueden serlo: los demás quedan por debajo de uno ya integrado
+  const N_PERIMETROS = 80;
+  const aDe = (k: number) => (k === 0 ? a_max_punch : (a_max_punch * k) / 80);
+  const cotas = cotasPunz;
+  let mayor = 0;
+  for (let k = 0; k < N_PERIMETROS; k++) {
+    const a = aDe(k);
+    cotas[k] = inp.soloTerreno ? 0 : a > 0 ? punzCon(a, cotaArea(a)).util * (1 + 1e-9) : NaN;
+    if (cotas[k] > cotas[mayor]) mayor = k;
+  }
+  const delMayor = inp.soloTerreno ? { a: a_max_punch, vEd: 0, vRd: 1, util: 0 } : punzEn(aDe(mayor));
+  let punz: typeof delMayor | null = null;
+  for (let k = 0; k < N_PERIMETROS; k++) {
+    if (k !== mayor && (inp.soloTerreno || cotas[k] < delMayor.util)) continue;
+    const p = k === mayor ? delMayor : punzEn(aDe(k));
+    if (!punz || p.util > punz.util) punz = p;
+  }
+  if (!punz) punz = delMayor;

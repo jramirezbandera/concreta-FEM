@@ -1,0 +1,35 @@
+  const largo = dir === 'x' ? B : L;
+  const ancho = dir === 'x' ? L : B;
+  const n = 160, m = 60;
+  const dt = largo / n, dw = ancho / m;
+  // p(t): resultante por unidad de longitud a lo largo de `dir` (kN/m).
+  const t: number[] = [], p: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const ti = -largo / 2 + (i + 0.5) * dt;
+    let s = 0;
+    for (let j = 0; j < m; j++) {
+      const wj = -ancho / 2 + (j + 0.5) * dw;
+      const x = dir === 'x' ? ti : wj;
+      const y = dir === 'x' ? wj : ti;
+      s += Math.max(0, plano.a + plano.bx * x + plano.by * y) * dw;
+    }
+    t.push(ti);
+    p.push(s - qPeso * ancho);
+  }
+  let peor = 0;
+  // Vuelo positivo: secciones t0 ∈ [caraPos, largo/2].
+  for (let k = 0; k <= 40; k++) {
+    const t0 = caraPos + ((largo / 2 - caraPos) * k) / 40;
+    let M = 0;
+    for (let i = 0; i < n; i++) if (t[i] > t0) M += p[i] * (t[i] - t0) * dt;
+    if (-M > peor) peor = -M;
+  }
+  // Vuelo negativo: secciones t0 ∈ [−largo/2, caraNeg].
+  for (let k = 0; k <= 40; k++) {
+    const t0 = -largo / 2 + ((caraNeg + largo / 2) * k) / 40;
+    let M = 0;
+    for (let i = 0; i < n; i++) if (t[i] < t0) M += p[i] * (t0 - t[i]) * dt;
+    if (-M > peor) peor = -M;
+  }
+  return peor / ancho;
+}

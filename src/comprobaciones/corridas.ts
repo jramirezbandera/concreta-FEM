@@ -56,7 +56,7 @@ import { CANTOS, tablaBarrasZapata, tablaDe } from "./armar/zapatas.ts";
 import { areaPorMetro, cortanteResistente, momentoResistente } from "./combinadas.ts";
 import { capacidadFranja } from "./comprobar/muros.ts";
 import { comprobarComun, geometriaComun, proponerComun } from "./corridaComun.ts";
-import { areaEquivalente, bloquesEsquina } from "./esquinasCorrida.ts";
+import { AreasEquivalentes, bloquesEsquina } from "./esquinasCorrida.ts";
 import { bloqueJunta, contactosMuros, type ContactoMuros, type MuroCorrida, type MuroEje } from "./juntasMuros.ts";
 import { ANGULO_CENTRADORA, datosZapata, limiteDe, valorDe, type CentradoraZapata, type DatosZapata, type EsfuerzoCentradora } from "./comprobar/zapatas.ts";
 import { SITUACIONES_ELU } from "./demandas/pilares.ts";
@@ -1004,6 +1004,9 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
     if (op.tramo !== undefined && op.tramo !== t.tramo) continue;
     const i = t.tramo;
     const T = `T${i + 1}`;
+    // Los ids de sus filas, hechos una vez: `gana` se pregunta con cada carga de cada ventana
+    const ID = { vuelco: `${T}:vuelco`, presion: `${T}:presion`, deslizamiento: `${T}:deslizamiento`, traccion: `${T}:traccion-superior`, equilibrio: `${T}:equilibrio`, arranque: `${T}:arranque-muro` };
+    const IDS = { izquierda: { tirante: `${T}:tirante-izquierda`, flexion: `${T}:flexion-izquierda`, cortante: `${T}:cortante-izquierda` }, derecha: { tirante: `${T}:tirante-derecha`, flexion: `${T}:flexion-derecha`, cortante: `${T}:cortante-derecha` } };
     const sec = secciones[i]!;
     const modo = modos[i]!;
     if (!t.valido) {
@@ -1047,16 +1050,16 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
           } else {
             const e = (c.M + momW) / Nt - sec.yc;
             qb = Math.abs(e) < sec.B / 2 ? Nt / (sec.B - 2 * Math.abs(e)) : Infinity;
-            if (gana(`${T}:vuelco`, (4 * Math.abs(e)) / sec.B, sujeta)) fila({ id: `${T}:vuelco`, descripcion: `Vuelco (${donde})${sujeta ? ": un forjado sujeta el muro" : ""}`, articulo: "CTE DB SE-C 4.4.1", aprovechamiento: (4 * Math.abs(e)) / sec.B, comb: c.comb, grupo: "vuelos", tramo: i, valor: `e = ${m2(Math.abs(e))} m`, limite: `B/4 = ${m2(sec.B / 4)} m`, ...(sujeta ? { informativa: true as const, estado: "neutral" as const } : {}) });
+            if (gana(ID.vuelco, (4 * Math.abs(e)) / sec.B, sujeta)) fila({ id: `${T}:vuelco`, descripcion: `Vuelco (${donde})${sujeta ? ": un forjado sujeta el muro" : ""}`, articulo: "CTE DB SE-C 4.4.1", aprovechamiento: (4 * Math.abs(e)) / sec.B, comb: c.comb, grupo: "vuelos", tramo: i, valor: `e = ${m2(Math.abs(e))} m`, limite: `B/4 = ${m2(sec.B / 4)} m`, ...(sujeta ? { informativa: true as const, estado: "neutral" as const } : {}) });
           }
           if (!deEsquina) {
-            if (gana(`${T}:presion`, qb / adm, false)) fila({ id: `${T}:presion`, descripcion: `Presión sobre el terreno (${donde}, ${uniforme ? "uniforme" : "sobre el ancho equivalente B − 2e"})`, articulo: "CTE DB SE-C 4.3.1.3", aprovechamiento: qb / adm, comb: c.comb, grupo: "vuelos", tramo: i, valor: `${m1(qb)} kPa`, limite: `${m1(adm)} kPa` });
+            if (gana(ID.presion, qb / adm, false)) fila({ id: `${T}:presion`, descripcion: `Presión sobre el terreno (${donde}, ${uniforme ? "uniforme" : "sobre el ancho equivalente B − 2e"})`, articulo: "CTE DB SE-C 4.3.1.3", aprovechamiento: qb / adm, comb: c.comb, grupo: "vuelos", tramo: i, valor: `${m1(qb)} kPa`, limite: `${m1(adm)} kPa` });
             if (Number.isFinite(qb) && (!presion || qb / adm > presion.qb / presion.tensionAdmisible)) presion = { qb, tensionAdmisible: adm, comb: c.comb, tramo: i, desde: w.desde };
           }
           const informa = sujeta && modo !== "uniforme";
           // R5 (F14): γR de la situación (CTE DB SE-C, tabla 2.1: 1,5; con sismo, 1,1)
           const gR = coeficientesTerreno(c.situacion);
-          if (gana(`${T}:deslizamiento`, (gR.deslizamiento * Hd) / (d.rozamiento * Nt), informa)) fila({ id: `${T}:deslizamiento`, descripcion: `Deslizamiento (${donde})${modo === "uniforme" ? ", con el tirante de la zapata excéntrica" : informa ? ": un forjado sujeta el muro" : ""}`, articulo: "CTE DB SE-C 4.4.1 (tabla 2.1)", aprovechamiento: (gR.deslizamiento * Hd) / (d.rozamiento * Nt), comb: c.comb, grupo: "vuelos", tramo: i, valor: `H = ${m1(Hd)} kN/m`, limite: `μ·N/${gR.textoDeslizamiento} = ${m1((d.rozamiento * Nt) / gR.deslizamiento)} kN/m`, ...(informa ? { informativa: true as const, estado: "neutral" as const } : {}) });
+          if (gana(ID.deslizamiento, (gR.deslizamiento * Hd) / (d.rozamiento * Nt), informa)) fila({ id: `${T}:deslizamiento`, descripcion: `Deslizamiento (${donde})${modo === "uniforme" ? ", con el tirante de la zapata excéntrica" : informa ? ": un forjado sujeta el muro" : ""}`, articulo: "CTE DB SE-C 4.4.1 (tabla 2.1)", aprovechamiento: (gR.deslizamiento * Hd) / (d.rozamiento * Nt), comb: c.comb, grupo: "vuelos", tramo: i, valor: `H = ${m1(Hd)} kN/m`, limite: `μ·N/${gR.textoDeslizamiento} = ${m1((d.rozamiento * Nt) / gR.deslizamiento)} kN/m`, ...(informa ? { informativa: true as const, estado: "neutral" as const } : {}) });
       };
       for (const c of D.cargas(v, h, D.geo)) {
         llamadas++;
@@ -1082,7 +1085,7 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
             const g = c.situacion === "ELU-PT" ? 1.35 : 1;
             const Ms = (g * (PESO_HORMIGON_CORRIDA * h + d.pesoEspecifico * tierras[lado]) * vuelo * vuelo) / 2;
             const Mcr = (((0.7 * conc.fctm) / 1.5) * 1000 * h * h) / 6;
-            if (gana(`${T}:traccion-superior`, Ms / Mcr, false)) fila({ id: `${T}:traccion-superior`, descripcion: `Cara superior del vuelo que cuelga del muro que tira (${m2(vuelo)} m; ${donde}): sin armadura superior`, articulo: "CE Anejo 19 §12.6.1", aprovechamiento: Ms / Mcr, comb: c.comb, grupo: "canto", tramo: i, valor: `MEd = ${m1(Ms)} kN·m/m`, limite: `fctd·h²/6 = ${m1(Mcr)} kN·m/m` });
+            if (gana(ID.traccion, Ms / Mcr, false)) fila({ id: `${T}:traccion-superior`, descripcion: `Cara superior del vuelo que cuelga del muro que tira (${m2(vuelo)} m; ${donde}): sin armadura superior`, articulo: "CE Anejo 19 §12.6.1", aprovechamiento: Ms / Mcr, comb: c.comb, grupo: "canto", tramo: i, valor: `MEd = ${m1(Ms)} kN·m/m`, limite: `fctd·h²/6 = ${m1(Mcr)} kN·m/m` });
           }
           continue;
         }
@@ -1092,7 +1095,7 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
         // vuelque: entonces, del lado seguro, la presión total (sin descontar el peso) arma los vuelos
         if (p.vuelca) p = presionCorrida(sec, c.N + W, c.M + momW, uniforme);
         if (p.vuelca) {
-          if (gana(`${T}:equilibrio`, Infinity, false)) fila({ id: `${T}:equilibrio`, descripcion: `La resultante de cálculo cae fuera de la zapata (${donde})`, articulo: "CTE DB SE-C 4.4.1", aprovechamiento: Infinity, comb: c.comb, grupo: "vuelos", tramo: i });
+          if (gana(ID.equilibrio, Infinity, false)) fila({ id: `${T}:equilibrio`, descripcion: `La resultante de cálculo cae fuera de la zapata (${donde})`, articulo: "CTE DB SE-C 4.4.1", aprovechamiento: Infinity, comb: c.comb, grupo: "vuelos", tramo: i });
           continue;
         }
         for (const lado of ["izquierda", "derecha"] as const) {
@@ -1108,7 +1111,7 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
             const Td = Math.max(0, (F * (x1 - 0.25 * sec.t)) / (0.85 * (dt / 1000)));
             const u = (Td * 1000) / (AsT * fyd);
             utilT = Math.max(utilT, u);
-            if (gana(`${T}:tirante-${lado}`, u, false)) fila({ id: `${T}:tirante-${lado}`, descripcion: `Armadura transversal del vuelo ${lado === "izquierda" ? "izquierdo" : "derecho"} (biela y tirante; ${donde})`, articulo: "CE Anejo 19 §6.5 (EHE-08 58.4.1.1)", aprovechamiento: u, comb: c.comb, grupo: "transversal", tramo: i, valor: `Td = ${m1(Td)} kN/m`, limite: `As·fyd = ${m1((AsT * fyd) / 1000)} kN/m` });
+            if (gana(IDS[lado].tirante, u, false)) fila({ id: `${T}:tirante-${lado}`, descripcion: `Armadura transversal del vuelo ${lado === "izquierda" ? "izquierdo" : "derecho"} (biela y tirante; ${donde})`, articulo: "CE Anejo 19 §6.5 (EHE-08 58.4.1.1)", aprovechamiento: u, comb: c.comb, grupo: "transversal", tramo: i, valor: `Td = ${m1(Td)} kN/m`, limite: `As·fyd = ${m1((AsT * fyd) / 1000)} kN/m` });
           } else {
             const ref = sg * 0.35 * sec.t;
             const { F, S } = entre(ref, borde);
@@ -1116,11 +1119,11 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
             const r = momentoResistente(AsT, 1000, dt, conc.fcd, fyd);
             const u = r.sobrearmada ? Infinity : Md / Math.max(r.MRd, 1e-9);
             if (Number.isFinite(u)) utilT = Math.max(utilT, u);
-            if (gana(`${T}:flexion-${lado}`, u, false)) fila({ id: `${T}:flexion-${lado}`, descripcion: `Flexión del vuelo ${lado === "izquierda" ? "izquierdo" : "derecho"} (a 0,15·t dentro de la cara; ${donde})`, articulo: "CE Anejo 19 §6.1 (EHE-08 58.4.2.1.1)", aprovechamiento: u, comb: c.comb, grupo: r.sobrearmada ? "canto" : "transversal", tramo: i, valor: `MEd = ${m1(Md)} kN·m/m`, limite: `MRd = ${m1(r.MRd)} kN·m/m` });
+            if (gana(IDS[lado].flexion, u, false)) fila({ id: `${T}:flexion-${lado}`, descripcion: `Flexión del vuelo ${lado === "izquierda" ? "izquierdo" : "derecho"} (a 0,15·t dentro de la cara; ${donde})`, articulo: "CE Anejo 19 §6.1 (EHE-08 58.4.2.1.1)", aprovechamiento: u, comb: c.comb, grupo: r.sobrearmada ? "canto" : "transversal", tramo: i, valor: `MEd = ${m1(Md)} kN·m/m`, limite: `MRd = ${m1(r.MRd)} kN·m/m` });
             if (vuelo > dt / 1000) {
               const Vd = entre(sg * (sec.t / 2 + dt / 1000), borde).F;
               const VRd = cortanteResistente(1000, dt, AsT / (1000 * dt), d.fck);
-              if (gana(`${T}:cortante-${lado}`, Vd / VRd, false)) fila({ id: `${T}:cortante-${lado}`, descripcion: `Cortante del vuelo ${lado === "izquierda" ? "izquierdo" : "derecho"}, a un canto útil de la cara (${donde})`, articulo: "CE Anejo 19 §6.2.2", aprovechamiento: Vd / VRd, comb: c.comb, grupo: "canto", tramo: i, valor: `VEd = ${m1(Vd)} kN/m`, limite: `VRd,c = ${m1(VRd)} kN/m` });
+              if (gana(IDS[lado].cortante, Vd / VRd, false)) fila({ id: `${T}:cortante-${lado}`, descripcion: `Cortante del vuelo ${lado === "izquierda" ? "izquierdo" : "derecho"}, a un canto útil de la cara (${donde})`, articulo: "CE Anejo 19 §6.2.2", aprovechamiento: Vd / VRd, comb: c.comb, grupo: "canto", tramo: i, valor: `VEd = ${m1(Vd)} kN/m`, limite: `VRd,c = ${m1(VRd)} kN/m` });
             }
           }
         }
@@ -1131,7 +1134,7 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
           if (L > 1e-9) {
             const Ms = (1.35 * (PESO_HORMIGON_CORRIDA * h + d.pesoEspecifico * tierras[p.lado]) * L * L) / 2;
             const Mcr = (((0.7 * conc.fctm) / 1.5) * 1000 * h * h) / 6;
-            if (gana(`${T}:traccion-superior`, Ms / Mcr, false)) fila({ id: `${T}:traccion-superior`, descripcion: `Cara superior del vuelo que despega (${m2(L)} m; ${donde}): sin armadura superior`, articulo: "CE Anejo 19 §12.6.1", aprovechamiento: Ms / Mcr, comb: c.comb, grupo: "canto", tramo: i, valor: `MEd = ${m1(Ms)} kN·m/m`, limite: `fctd·h²/6 = ${m1(Mcr)} kN·m/m` });
+            if (gana(ID.traccion, Ms / Mcr, false)) fila({ id: `${T}:traccion-superior`, descripcion: `Cara superior del vuelo que despega (${m2(L)} m; ${donde}): sin armadura superior`, articulo: "CE Anejo 19 §12.6.1", aprovechamiento: Ms / Mcr, comb: c.comb, grupo: "canto", tramo: i, valor: `MEd = ${m1(Ms)} kN·m/m`, limite: `fctd·h²/6 = ${m1(Mcr)} kN·m/m` });
           }
         }
         // MU-j: el arranque del muro con el par de la zapata excéntrica
@@ -1145,7 +1148,7 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
           else if (Math.abs(m) > 1e-9) {
             const [ten, com] = m > 0 ? [a.izquierda, a.derecha] : [a.derecha, a.izquierda];
             const cap = capacidadFranja({ b: 1000, h: sec.t * 1000, fck: a.fck, fyk: a.fyk, yComp: com.c, AsComp: com.As, yTens: sec.t * 1000 - ten.c, AsTens: ten.As }, c.N);
-            if (gana(`${T}:arranque-muro`, cap.mode === "ok" ? Math.abs(m) / Math.max(cap.MRd, 1e-9) : Infinity, false)) fila({ id: `${T}:arranque-muro`, descripcion: `Arranque del muro con el par de la zapata excéntrica (tracciona su cara ${m > 0 ? "izquierda" : "derecha"}; ${donde})`, articulo: "CE Anejo 19 §6.1", aprovechamiento: cap.mode === "ok" ? Math.abs(m) / Math.max(cap.MRd, 1e-9) : Infinity, comb: c.comb, grupo: "muro", tramo: i, valor: `MEd = ${m1(Math.abs(m))} kN·m/m, N = ${m1(c.N)} kN/m`, limite: `MRd = ${m1(cap.MRd)} kN·m/m` });
+            if (gana(ID.arranque, cap.mode === "ok" ? Math.abs(m) / Math.max(cap.MRd, 1e-9) : Infinity, false)) fila({ id: `${T}:arranque-muro`, descripcion: `Arranque del muro con el par de la zapata excéntrica (tracciona su cara ${m > 0 ? "izquierda" : "derecha"}; ${donde})`, articulo: "CE Anejo 19 §6.1", aprovechamiento: cap.mode === "ok" ? Math.abs(m) / Math.max(cap.MRd, 1e-9) : Infinity, comb: c.comb, grupo: "muro", tramo: i, valor: `MEd = ${m1(Math.abs(m))} kN·m/m, N = ${m1(c.N)} kN/m`, limite: `MRd = ${m1(cap.MRd)} kN·m/m` });
           }
         }
       }
@@ -1502,6 +1505,7 @@ function terrenoBloque(b: BloqueTerreno, geo: readonly CombinacionCorrida[], blo
   let peor: NonNullable<ComprobacionCorrida["presion"]> | undefined;
   let llamadas = 0;
   let fila: FilaCorrida | undefined;
+  const areas = new AreasEquivalentes(piezas);
   for (const c of bloques(v, geo)) {
     llamadas++;
     // El muro tira del bloque: lo ven las ventanas y el tramo entero como sólido rígido
@@ -1512,7 +1516,9 @@ function terrenoBloque(b: BloqueTerreno, geo: readonly CombinacionCorrida[], blo
     if (b.uniforme) qb = Nt / A;
     else {
       const p: [number, number] = [G[0] + (c.Mx + SW[0]) / Nt, G[1] + (c.My + SW[1]) / Nt];
-      const Ae = areaEquivalente(piezas, p);
+      // Con un área mayor que ésta no llega a la peor: no hace falta calcularla
+      if (peor && areas.pasa(p, (Nt / (adm * (peor.qb / peor.tensionAdmisible))) * (1 + 1e-9) + 1e-6)) continue;
+      const Ae = areas.area(p);
       qb = Ae > 1e-9 ? Nt / Ae : Infinity;
     }
     const u = qb / adm;
@@ -1551,17 +1557,22 @@ export function proponerCorrida(D: DemandasCorrida, previa: ZapataCorrida | unde
   if (d.tensionAdmisible === undefined) return { zapata: null, comprobacion: null, probados: 0, motivo: "sin la tensión admisible del terreno no se propone" };
   if (D.tramos.some((t) => !t.valido)) return { zapata: null, comprobacion: null, probados: 0, motivo: "algún tramo del muro no tiene perfil de la base" };
   if (previa?.comun) return proponerComun(D, previa, d);
-  const igual = buscarCorrida(D, previa, d, E, false);
-  if (previa?.lindero || !igual.zapata || igual.motivo) return igual;
+  // Lo que el terreno da con cada vuelo, de una búsqueda a la otra (la distinta vuelve a pasar por los iguales)
+  const terrenos: Terrenos = new Map();
+  const igual = buscarCorrida(D, previa, d, E, false, 0, terrenos);
+  if (previa?.lindero || !igual.zapata || igual.motivo || vuelosFijos(previa)) return igual;
   // Con menos canto que el de los iguales tampoco valdría (no sería rígida o no cumpliría): desde él
-  const distinta = buscarCorrida(D, previa, d, E, true, igual.zapata.h);
+  const distinta = buscarCorrida(D, previa, d, E, true, igual.zapata.h, terrenos);
   const probados = igual.probados + distinta.probados;
   const volumen = (z: CorridaCompleta) => D.tramos.reduce((a, t) => a + (D.espesor + vuelosDeTramo(z, t.tramo).izquierda! + vuelosDeTramo(z, t.tramo).derecha!) * t.largo * z.h, 0);
   if (distinta.zapata && !distinta.motivo && volumen(distinta.zapata) <= (1 - AHORRO_ASIMETRICA) * volumen(igual.zapata)) return { ...distinta, probados };
   return { ...igual, probados };
 }
 
-function buscarCorrida(D: DemandasCorrida, previa: ZapataCorrida | undefined, d: DatosZapata, E: EntornoCorrida, asimetrica: boolean, desde = 0): PropuestaCorrida {
+/** Las filas del terreno de un tramo ya comprobadas, por el canto, el tramo y sus dos vuelos: de lo demás de la zapata no dependen. */
+type Terrenos = Map<string, readonly FilaCorrida[]>;
+
+function buscarCorrida(D: DemandasCorrida, previa: ZapataCorrida | undefined, d: DatosZapata, E: EntornoCorrida, asimetrica: boolean, desde = 0, terrenos: Terrenos = new Map()): PropuestaCorrida {
   const base: ZapataCorrida = { ...(previa?.lindero ? { lindero: previa.lindero } : {}), ...(previa?.reparto ? { reparto: previa.reparto } : {}), ...(previa?.centradoras ? { centradoras: previa.centradoras } : {}), ...(previa?.material !== undefined ? { material: previa.material } : {}), ...(previa?.tierras !== undefined ? { tierras: previa.tierras } : {}) };
   // Lo que ha puesto el usuario: una tabla de un solo puesto; y sus vuelos, los que ha dado
   const todas = tablaBarrasZapata();
@@ -1595,7 +1606,10 @@ function buscarCorrida(D: DemandasCorrida, previa: ZapataCorrida | undefined, d:
       }
       const terreno = (ki: number, kd: number) => {
         probados++;
-        return comprobarCorrida(D, con(h, D.tramos.map(() => [m(ki), m(kd)] as const), minima), d, E, { soloTerreno: true, tramo: t.tramo }).filas;
+        const clave = `${h}|${t.tramo}|${ki}|${kd}`;
+        let filas = terrenos.get(clave);
+        if (!filas) terrenos.set(clave, (filas = comprobarCorrida(D, con(h, D.tramos.map(() => [m(ki), m(kd)] as const), minima), d, E, { soloTerreno: true, tramo: t.tramo }).filas));
+        return filas;
       };
       const fallan = (k: number) => terreno(k, k).filter((f) => f.estado === "fail");
       const vale = (k: number) => !fallan(k).length;

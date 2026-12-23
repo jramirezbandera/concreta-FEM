@@ -75,7 +75,7 @@ function entradas(n: number): IsolatedFootingInputs[] {
 describe("los parches de velocidad del módulo de zapatas", () => {
   it("dan los mismos bits que el módulo de Concreta", async () => {
     const original = await sinParches();
-    const lista = entradas(150);
+    const lista = entradas(Number(process.env.ZAPATAS ?? 150));
     let punzonamiento = 0;
     for (const inp of lista) {
       const esperado = bits(original(inp));
@@ -86,5 +86,15 @@ describe("los parches de velocidad del módulo de zapatas", () => {
     }
     // Que de verdad pasen por el punzonamiento (la parte parcheada)
     expect(punzonamiento).toBeGreaterThan(lista.length / 2);
+  });
+
+  it("con `soloTerreno`, lo del terreno y las vigas es lo del módulo entero", async () => {
+    const original = await sinParches();
+    const TERRENO = /^(bearing|excentricidad-|overturn-|sliding)/;
+    const delTerreno = (r: ReturnType<typeof calcIsolatedFooting>) => {
+      const { checks, qb, Rd_slide, B_eq, L_eq, sigma_max, sigma_min, distributionType, loaded_area_fraction, vigaX, vigaY, error } = r;
+      return bits({ checks: checks.filter((c) => TERRENO.test(c.id)), qb, Rd_slide, B_eq, L_eq, sigma_max, sigma_min, distributionType, loaded_area_fraction, vigaX, vigaY, error });
+    };
+    for (const inp of entradas(60)) expect(delTerreno(calcIsolatedFooting({ ...inp, soloTerreno: true }))).toBe(delTerreno(original(inp)));
   });
 });

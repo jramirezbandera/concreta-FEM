@@ -201,6 +201,9 @@ export class FuerzasNodales {
     return this.cargasCaso(k).nodales;
   }
 
+  /** Los desplazamientos de los nudos de un elemento (de trabajo; ninguno tiene más de 4 nudos). */
+  private readonly uElemento = new Float64Array(24);
+
   /**
    * g = k·u − f_eq de un elemento del motor con las cargas del caso k (6 por nudo); con k = null,
    * sólo k·u. `K`: su rigidez global, si ya se tiene.
@@ -209,10 +212,12 @@ export class FuerzasNodales {
     const m = 6 * e.nudos.length;
     const Ke = K ?? rigidezGlobal(this.modelo, e);
     const g = new Float64Array(m);
+    const ue = this.uElemento;
+    for (let n = 0; n < e.nudos.length; n++) for (let q = 0; q < 6; q++) ue[6 * n + q] = u[6 * e.nudos[n]! + q]!;
     for (let a = 0; a < m; a++) {
       let s = 0;
       const fila = m * a;
-      for (let b = 0; b < m; b++) s += Ke[fila + b]! * u[6 * e.nudos[(b / 6) | 0]! + (b % 6)]!;
+      for (let b = 0; b < m; b++) s += Ke[fila + b]! * ue[b]!;
       g[a] = s;
     }
     if (k === null) return g;

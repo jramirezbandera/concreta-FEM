@@ -65,3 +65,13 @@ Lo que queda: las demandas de las losas (los cortes de sus franjas con los 21 mo
 124–200 s     losas, ~16 s cada una
 203 s         punzonamiento y fin: 560 tramos, 1 428 vanos, 7 losas y 440 uniones, escritos en un paso
 Después, cambiar de pestaña: vigas 0,48 s · losas 0,06 s · punzonamiento 0,41 s · pilares 0,14 s.
+
+── 2026-12-23, tras `docs/fem3d/optimizacion.md` (el antes, el commit 79a43efa; la máquina, cargada por otras sesiones)
+Las huellas de todas las contestaciones, las de antes. Pasadas distintas: los segundos no se comparan entre columnas
+(en la segunda, calcular tardó 38–48 s, y en la primera, 27); a la vez, en `optimizacion.md` §1.
+                      antes        después
+armar pilares       119,56 s      43,93 s   cdbd9f5c02dd784b
+armar vigas         173,12 s     184,76 s   0452ec0cc1691719   (a la vez, 24 vigas: 16,0 → 11,8 s)
+armar losas         114,36 s     134,19 s   925c6a1a9783895a   (a la vez, una losa: 24,7 → 22,4 s)
+armar punzonamiento   5,79 s       6,19 s   fe1924f220443d96
+armar zapatas        94,07 s      26,22 s   8b9577e3d0207c4f

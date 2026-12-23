@@ -754,7 +754,7 @@ function comprobarUna(D: DemandasCombinada, z: CombinadaCompleta, d: DatosZapata
       }
       const sigma = cb.situacion === "GEO-SIS" ? (d.tensionAdmisibleSismo ?? d.tensionAdmisible) : d.tensionAdmisible;
       // En el módulo: ex = My/N según su x (nuestro largo) y ey = −Mx/N (`cargaModulo` de una centrada)
-      const inp: IsolatedFootingInputs = { ...e0, sigma_adm: sigma, N: t.N, Mx: -t.Mx, My: t.My, H: 0 };
+      const inp: IsolatedFootingInputs = { ...e0, sigma_adm: sigma, N: t.N, Mx: -t.Mx, My: t.My, H: 0, soloTerreno: true };
       llamadas++;
       const r = calcIsolatedFooting(inp);
       if (r.error) {

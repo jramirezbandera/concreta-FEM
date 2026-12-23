@@ -23,7 +23,7 @@
  * parábola por la muestra y sus dos vecinas. El máximo que se lee es un valor del diagrama, no una
  * extrapolación; lo que le puede faltar al de verdad es de cuarto orden en el paso (L/10).
  */
-import type { DiagramaBarra } from "../elementos/cargasBarra.ts";
+import { DiagramaBarra } from "../elementos/cargasBarra.ts";
 import { valorEspectral, type CasoEspectral } from "./espectral.ts";
 
 /** Lo que se lee de un diagrama, sea de una combinación lineal o de una con casos espectrales. */
@@ -405,6 +405,56 @@ export class DiagramaCompuesto implements DiagramaLeible {
     }
   }
 
+  /** El desplazamiento local c en x: `desplazamientosEn(x)[c]`, sin los otros de la parte estática. */
+  desplazamientoEn(c: number, x: number): number {
+    let r = this.lineal.desplazamientoEn(c, x);
+    for (const p of this.partes) r += p.factor * p.espectral.desplazamientosEn(x)[c]!;
+    return r;
+  }
+
+  /** `leerDiagrama`: por índice en la rejilla, sin buscar cada punto por su x en un mapa. */
+  leer(en: LecturaDiagrama): void {
+    const R = this.rejilla();
+    const xs = this.estaciones();
+    const { orden } = R;
+    const { L, partes } = this;
+    const n = xs.length;
+    prepararLectura(en, xs, true);
+    const { e, estatica, sismo } = en;
+    const t = new Float64Array(6);
+    let i = 0;
+    for (let k = 0; k < n; k++) {
+      const x = xs[k]!;
+      while (i < orden.length && orden[i]! < x) i++;
+      const enRejilla = i < orden.length && orden[i] === x;
+      for (let j = 0; j < 2; j++) {
+        const l = x <= 0 ? 1 : x >= L ? -1 : j === 0 ? -1 : 1;
+        const s = l > 0 ? 0 : 1;
+        const est = enRejilla ? R.est[s][i]! : this.lineal.esfuerzosEn(x, l);
+        const [ej, Sj, Aj] = [e[j]!, estatica[j]!, sismo[j]!];
+        const b = 6 * k;
+        for (let c = 0; c < 6; c++) {
+          ej[b + c] = Sj[b + c] = est[c]!;
+          Aj[b + c] = 0;
+        }
+        for (let p = 0; p < partes.length; p++) {
+          const f = partes[p]!.factor;
+          let ep: Float64Array;
+          if (enRejilla) ep = R.esp[p]![s][i]!;
+          else {
+            partes[p]!.espectral.calcular(x, l, t);
+            ep = t;
+          }
+          for (let c = 0; c < 6; c++) {
+            const v = f * ep[c]!;
+            ej[b + c]! += v;
+            Aj[b + c]! += Math.abs(v);
+          }
+        }
+      }
+    }
+  }
+
   esfuerzosEn(x: number, lado: -1 | 1 = 1): number[] {
     const l = x <= 0 ? 1 : x >= this.L ? -1 : lado;
     const r = this.estatico(x, l).slice();
@@ -535,6 +585,52 @@ export function recorrerDiagrama(D: DiagramaLeible, ver: (x: number, lado: -1 | 
       if ((x === 0 && lado < 0) || (x === D.L && lado > 0)) continue;
       ver(x, lado, D.esfuerzosEn(x, lado));
     }
+}
+
+/**
+ * Un diagrama leído entero: sus estaciones y, por la izquierda (0) y por la derecha (1) de cada una (en 0 y
+ * en L, el lado que vale), sus seis esfuerzos seguidos (6·k + c); con el sismo, también partidos, los de
+ * `esfuerzosPartidos` (sin él, la parte estática son los esfuerzos y `conSismo` es false). Los vectores se
+ * reutilizan de una lectura a la siguiente y pueden ser más largos que lo leído.
+ */
+export interface LecturaDiagrama {
+  xs: readonly number[];
+  conSismo: boolean;
+  e: [Float64Array, Float64Array];
+  estatica: [Float64Array, Float64Array];
+  sismo: [Float64Array, Float64Array];
+}
+export const nuevaLectura = (): LecturaDiagrama => {
+  const nada = (): [Float64Array, Float64Array] => [new Float64Array(0), new Float64Array(0)];
+  return { xs: [], conSismo: false, e: nada(), estatica: nada(), sismo: nada() };
+};
+function prepararLectura(en: LecturaDiagrama, xs: readonly number[], conSismo: boolean): void {
+  en.xs = xs;
+  en.conSismo = conSismo;
+  for (const v of conSismo ? [en.e, en.estatica, en.sismo] : [en.e])
+    if (v[0].length < 6 * xs.length) for (const j of [0, 1] as const) v[j] = new Float64Array(12 * xs.length);
+}
+
+/** Los esfuerzos de un diagrama en sus estaciones, con los mismos números que `esfuerzosEn` y `esfuerzosPartidos`, de una vez, en `en`. */
+export function leerDiagrama(D: DiagramaLeible, en: LecturaDiagrama): void {
+  if (D instanceof DiagramaCompuesto) return D.leer(en);
+  const xs = D.estaciones();
+  prepararLectura(en, xs, false);
+  const n = xs.length;
+  const [izq, der] = en.e;
+  if (!(D instanceof DiagramaBarra)) {
+    xs.forEach((x, k) => {
+      izq.set(D.esfuerzosEn(x, -1), 6 * k);
+      der.set(D.esfuerzosEn(x, 1), 6 * k);
+    });
+    return;
+  }
+  for (let c = 0; c < 6; c++) D.esfuerzos[c]!.leer(xs, n, izq, der, c, 6);
+  // En 0 vale lo de la derecha, y en L, lo de la izquierda
+  for (let k = 0; k < n; k++) {
+    if (xs[k]! <= 0) izq.set(der.subarray(6 * k, 6 * k + 6), 6 * k);
+    else if (xs[k]! >= D.L) der.set(izq.subarray(6 * k, 6 * k + 6), 6 * k);
+  }
 }
 
 /** [N, Vy, Vz, T, My, Mz] partidos en su parte estática y la amplitud del sismo de cada uno (VS-o). */

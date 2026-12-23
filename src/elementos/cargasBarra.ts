@@ -153,6 +153,9 @@ export class DiagramaBarra {
   readonly esfuerzos: Tramos[];
   /** Los desplazamientos, o cómo hacerlos (los de una combinación, cuando se piden). */
   private desp: Tramos[] | (() => Tramos[]);
+  /** En una combinación, cómo hacer uno solo, y los ya hechos así. */
+  private unDesp: ((c: number) => Tramos) | null = null;
+  private readonly unoHecho: (Tramos | undefined)[] = [];
   /**
    * Pares repartidos uniformes sumados a [T, My, Mz] (`conPares`): la pendiente que añaden. Con
    * ellos, dMy/dx = −Vz + p[1] y dMz/dx = −Vy + p[2], y los extremos interiores se mueven.
@@ -218,6 +221,13 @@ export class DiagramaBarra {
     return this.desplazamientos.map((t) => t.en(x, x >= this.L ? -1 : 1));
   }
 
+  /** El desplazamiento c en x: `desplazamientosEn(x)[c]`, sin hacer los otros cinco. */
+  desplazamientoEn(c: number, x: number): number {
+    const lado = x >= this.L ? -1 : 1;
+    if (this.unDesp && typeof this.desp === "function") return (this.unoHecho[c] ??= this.unDesp(c)).en(x, lado);
+    return this.desplazamientos[c]!.en(x, lado);
+  }
+
   /** a·this + Σ bᵢ·otrosᵢ (combinación lineal de casos de la misma barra). */
   static combinar(diagramas: readonly DiagramaBarra[], factores: readonly number[]): DiagramaBarra {
     const d0 = diagramas[0]!;
@@ -241,13 +251,20 @@ export class DiagramaBarra {
     });
     // Los desplazamientos de la combinación, cuando se pidan (las mismas cuentas): quien busca los extremos
     // de los esfuerzos en muchas combinaciones no los lee, y eran la mitad de lo que costaba combinar
-    return new DiagramaBarra(
+    const D = new DiagramaBarra(
       d0.L,
       cortes,
       sumar((d) => d.esfuerzos),
       () => sumar((d) => d.desplazamientos),
       pares,
     );
+    D.unDesp = (c) =>
+      Tramos.combinacion(
+        cortes,
+        diagramas.map((d) => d.desplazamientos[c]!),
+        factores,
+      );
+    return D;
   }
 
   /**
