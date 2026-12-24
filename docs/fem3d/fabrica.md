@@ -135,7 +135,7 @@ Fisuración no lineal, fábrica armada, sótanos y muros con empuje, capuchinos,
 
 ## 9. Después, la escalera
 
-Lo hablado con el usuario el 2026-12-24, para que no se pierda. Su plan se escribe cuando toque.
+**Su plan está en `docs/fem3d/escaleras.md`,** y manda sobre esto. Lo hablado con el usuario el 2026-12-24:
 
 - **Un objeto que va de una planta a otra,** con sus tramos repetidos; no uno por planta. Rectas, en L y en U, con sus mesetas. Fuera: compensadas, caracol y autoportantes.
 - **Se calcula aparte,** con el mismo motor, y pasa sus reacciones al edificio caso a caso. Así su masa cuenta en el sismo. Su rigidez no: aviso si el edificio es de pórticos.
@@ -226,7 +226,7 @@ La zapata de los muros de fábrica, su dibujo y sus planos. El cálculo no cambi
 - **FA3-3:** una corrida sin propuesta perdía el motivo.
 - **FA3-4:** «Por material», en el 3D, no tenía color para la madera.
 
-**Decisiones de Claude, por confirmar por el usuario:** FA3-a, el vuelo a 0,25·t de la EHE-08, que ya no está en vigor pero es el único texto que lo dice; FA3-b, la medianera de fábrica, sólo con centradoras.
+**Decisiones de Claude, confirmadas por el usuario el 2026-12-25:** FA3-a, el vuelo a 0,25·t de la EHE-08, que ya no está en vigor pero es el único texto que lo dice; FA3-b, la medianera de fábrica, sólo con centradoras.
 
 **No hace:** el armado de las centradoras de una corrida no se cambia desde la app (se propone), los dinteles no se dibujan ni se calculan, y no hay detalles constructivos de fábrica.
 

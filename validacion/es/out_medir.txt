@@ -1,0 +1,28 @@
+Escalera de ida y vuelta: tramos de 1.1 × 2.24 m que suben 1,50, ojo de 0,20, meseta de 1.1, losa de 16 cm. G + Q = 71.9 kN
+Como dos vigas de los forjados al muro del fondo: el muro recibe 34.7 kN (14.5 kN/m) y el momento es 13.9 kN·m/m
+
+lo horizontal  rellano    h      muro del fondo   lados    abajo Fx  Fz      arriba Fx  Fz      flecha del rellano   M máx, tramo 1
+desliza        fondo    0.30     34.7 (100 %)      0.0      0.0     18.6      0.0     18.6    -1.75 mm     14.0
+desliza        fondo    0.15     34.7 (100 %)      0.0     -0.0     18.6      0.0     18.6    -1.75 mm     14.1
+sujeta         fondo    0.30      7.9 ( 23 %)      0.0     29.8     32.0    -29.8     32.0    -0.62 mm      7.1
+sujeta         fondo    0.15      8.0 ( 23 %)      0.0     29.7     32.0    -29.7     32.0    -0.63 mm      7.2
+desliza        tres     0.30     10.8 ( 31 %)     38.5     -0.0     11.4      0.0     11.4    -0.47 mm      6.3
+desliza        tres     0.15     10.8 ( 31 %)     38.4     -0.0     11.4      0.0     11.4    -0.49 mm      6.4
+sujeta         tres     0.30      4.3 ( 13 %)     26.9     14.7     20.3    -14.7     20.3    -0.27 mm      4.5
+sujeta         tres     0.15      4.1 ( 12 %)     26.9     14.9     20.5    -14.9     20.5    -0.27 mm      4.6
+sujeta         nada     0.30      0.0 (  0 %)      0.0     38.6     36.0    -38.6     36.0    -0.86 mm      6.1
+sujeta         nada     0.15      0.0 (  0 %)      0.0     38.6     36.0    -38.6     36.0    -0.88 mm      6.2
+
+Edificio de pórticos de 3 plantas y 15 × 10 m, con 300, 200 y 100 kN por planta (de arriba abajo) según X (a lo largo de los tramos) y según Y
+medio    aire    X: desplazamiento    12.37 →    12.22 mm · cortante en los pilares de la base    600.0 →    595.3 kN · pie de la escalera F = (-5; -2; -4) kN
+medio    aire    Y: desplazamiento    12.79 →    10.21 mm · cortante en los pilares de la base    600.0 →    479.1 kN · pie de la escalera F = (-1; -121; -2) kN
+medio    murete  X: desplazamiento    12.37 →    10.92 mm · cortante en los pilares de la base    600.0 →    529.0 kN · pie de la escalera F = (-71; 2; -36) kN
+medio    murete  Y: desplazamiento    12.79 →     9.65 mm · cortante en los pilares de la base    600.0 →    460.8 kN · pie de la escalera F = (-2; -139; -5) kN
+medio    recta   X: desplazamiento    13.23 →     8.20 mm · cortante en los pilares de la base    600.0 →    256.8 kN · pie de la escalera F = (-343; 9; -244) kN
+medio    recta   Y: desplazamiento    13.48 →     9.93 mm · cortante en los pilares de la base    600.0 →    468.3 kN · pie de la escalera F = (25; -132; 18) kN
+esquina  aire    X: desplazamiento    12.38 →    12.25 mm · cortante en los pilares de la base    600.0 →    596.3 kN · pie de la escalera F = (-4; -2; -3) kN
+esquina  aire    Y: desplazamiento    12.78 →    11.81 mm · cortante en los pilares de la base    600.0 →    488.3 kN · pie de la escalera F = (-1; -112; -2) kN
+esquina  murete  X: desplazamiento    12.38 →    10.86 mm · cortante en los pilares de la base    600.0 →    529.2 kN · pie de la escalera F = (-71; -1; -35) kN
+esquina  murete  Y: desplazamiento    12.78 →    11.79 mm · cortante en los pilares de la base    600.0 →    474.0 kN · pie de la escalera F = (-5; -126; -6) kN
+esquina  recta   X: desplazamiento    13.30 →     8.48 mm · cortante en los pilares de la base    600.0 →    259.7 kN · pie de la escalera F = (-340; -15; -242) kN
+esquina  recta   Y: desplazamiento    13.61 →    12.66 mm · cortante en los pilares de la base    600.0 →    480.2 kN · pie de la escalera F = (-0; -120; -0) kN

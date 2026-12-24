@@ -1758,7 +1758,7 @@
   - **La zapata corrida** no puede pedirle ningún momento al muro: una medianera de fábrica necesita vigas centradoras, que ya se eligen en su ficha.
   - **Las centradoras de las corridas se dibujan** en las vistas y en los planos, también las de los muros de hormigón: antes no salían ni se avisaba (`centradorasCorridas`).
   - **Aviso `comprobacion/fabrica-entrega`:** forjado por un solo lado y sin escribir cuánto entra en el muro.
-  - **FA4, los casetones, aparcado por el usuario;** lo siguiente es la escalera básica (§9). **Por confirmar:** FA3-a y FA3-b. Los bancos de Chrome no se han pasado.
+  - **FA4, los casetones, aparcado por el usuario;** lo siguiente es la escalera básica (§9). **FA3-a y FA3-b, confirmadas por el usuario el 2026-12-25.** Los bancos de Chrome no se han pasado.
 - **2026-12-24: una carga lineal hasta el borde de una losa inclinada no compilaba** (de la prueba de uso; `auditoria-4.md` §11). La pendiente de su línea se mide ahora una vez por recta dibujada, no lado a lado. Prueba: `inclinacion.test.ts`.
 - **2026-12-24: CP, las cargas por plantas** (de la prueba de uso; `docs/fem3d/cargas-planta.md`). En Cargas, «Por plantas»: las cargas muertas y el uso de cada planta, de una vez en todos sus forjados.
   - **Sin ningún dato nuevo en el proyecto:** escribe una carga de superficie por forjado y caso, y lo que enseña sale de las que hay (`src/editor/cargasPlanta.ts`). Lo demás (zonas, lineales, otros casos) no se toca.
@@ -1782,6 +1782,9 @@
   - **El armado,** en `armado.chapas.<paño>`: puntales al hormigonar, malla y negativos. Con el Anejo 30 §9 del Código.
   - **No hace** el reparto de un tabique a lo largo de los nervios (va entero a una franja), el fuego, los conectores ni los planos.
   - **Por confirmar por el usuario:** UN4-a…UN4-h. Los bancos de Chrome no se han pasado.
+- **2026-12-25: plan de la fase ES, las escaleras en versión básica** (`docs/fem3d/escaleras.md`). **ES-a…ES-g, aprobadas por el usuario el mismo día;** ES4 (el sismo) va al final, tras probar ES3 en una obra.
+  - **Medido** (`validacion/es/`): metida en la malla del edificio, la escalera le quita al murete del rellano tres cuartas partes de su carga; como viga quebrada que desliza, la cuenta de siempre es exacta.
+  - **Cuenta en el sismo:** una recta se lleva el 57 % de la fuerza en un edificio de pórticos; una de ida y vuelta, del 1 al 23 %. La NCSE-02 (4.2.4) pide meterla en el modelo o que no participe.
 - **Siguiente paso:**
   - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);
