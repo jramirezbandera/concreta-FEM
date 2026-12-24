@@ -16,6 +16,7 @@
  * Unidades kN y m (D1); fck en MPa; pesos específicos en kN/m³. Puro: sin IO.
  */
 import { desnivelesVigasFisico } from "../compilador/desniveles.ts";
+import { seccionDePano } from "../compilador/vigueta.ts";
 import { resolverAbacos, TOLERANCIA_ABACOS } from "../compilador/abacos.ts";
 import { compilar } from "../compilador/compilar.ts";
 import { direccionEjes } from "../compilador/ejes.ts";
@@ -384,7 +385,7 @@ function datos(f: ModeloFisico): Registro[] {
   for (const x of f.panos ?? []) {
     if (x.pp === undefined) continue;
     // MD: un forjado de viguetas de madera, sin capa de hormigón, pesa la cuarta parte
-    const r = seccionDeMadera(f, x.seccion) ? U.ppPanoMadera : U.ppPano;
+    const r = x.seccion !== undefined && seccionDeMadera(f, x.seccion) ? U.ppPanoMadera : U.ppPano;
     pp.peor(salida(x.pp, r), `${x.id}: pp = ${num(x.pp)} kN/m²`);
     if (fuera(x.pp, r)) pp.aviso(`El paño ${x.id} tiene pp = ${num(x.pp)} kN/m² (${rango(r, "kN/m²")}).`, [x.id], { pp: x.pp });
   }
@@ -666,7 +667,7 @@ export function ppLosa(l: Losa, m: Material): { pp: number; ppAbaco: number } {
 
 /** El pp de un paño (kN/m²), como el compilador: el escrito o el de su vigueta en T y su bovedilla (`pesoForjado.ts`). */
 export function ppDePano(f: ModeloFisico, p: PanoUnidireccional): number | undefined {
-  const s = f.secciones.find((x) => x.id === p.seccion);
+  const s = seccionDePano(f, p);
   return ppPano(p, s, s && f.materiales.find((x) => x.id === s.material));
 }
 
@@ -686,8 +687,8 @@ export function pesoLibre(f: ModeloFisico, planta: string, q: Vec2, h: number, g
   }
   if (l) return gamma * (h - Math.min(h, l.espesor));
   const pn = (f.panos ?? []).find((x) => x.planta === planta && puntoEnRegion(q, regionDe(x)));
-  const s = pn && f.secciones.find((x) => x.id === pn.seccion);
-  const hv = s ? cantoSeccion(s) : null;
+  const s = pn && seccionDePano(f, pn);
+  const hv = s ? (cantoSeccion(s) ?? 0) + (pn!.capa ?? 0) : null;
   return hv ? solido(hv, ppDePano(f, pn!) ?? 0) : gamma * h;
 }
 
@@ -767,8 +768,8 @@ export function pesoPropioEsperado(f: ModeloFisico, P: Plantas, eps = 0.05, tole
         x.solapes += (A - Aab) * forjado(l.espesor, pp, l.desnivel ?? 0) + Aab * forjado(l.espesor, ppAbaco, l.desnivel ?? 0);
       }
       for (const pn of panosEn(v.planta)) {
-        const h = seccion.get(pn.seccion);
-        const hv = h ? cantoSeccion(h) : null;
+        const h = seccionDePano(f, pn);
+        const hv = h ? (cantoSeccion(h) ?? 0) + (pn.capa ?? 0) : null;
         if (hv) x.solapes += momentosInterseccion(regionDe(pn), huella).A * forjado(hv, ppDePano(f, pn) ?? 0, pn.desnivel ?? 0);
       }
       // A-9: por el eje de un muro que le llega desde abajo, sólo lo que sobresale de él

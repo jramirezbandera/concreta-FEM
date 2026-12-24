@@ -247,3 +247,11 @@ Arimo (Regular y Bold) — https://github.com/googlefonts/arimo
 SIL Open Font License 1.1 (admitida el 2026-10-11 sólo para fuentes). Copyright 2026 The Arimo
 Project Authors. En src/planos/fuentes/, un subconjunto de sus caracteres hecho con
 scripts/fuente-planos.py, con su licencia en Arimo-OFL.txt; se incrusta en los PDF.
+
+--------------------------------------------------------------------------------
+Chapas colaborantes (fase UN4), en src/secciones/chapas.ts.
+
+Las medidas y las características de los perfiles MT-60, MT-76 y MT-100 son de la ficha técnica del
+fabricante (Hiansa, "Forjados colaborantes", REV. 01, enero de 2020). Las constantes m y k y el centro
+de gravedad no son suyos: están deducidos de sus tablas. En validacion/un/tablas-chapas.json, una muestra
+de esas tablas, para la prueba. La ficha no se versiona.

@@ -14,6 +14,7 @@ import { comprobarPunzonamientos } from "../comprobaciones/punzonamiento.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import type { Consultas } from "../compilador/consultas.ts";
 import { esFabrica, textoFabrica } from "../compilador/fabrica.ts";
+import { materialDePano } from "../compilador/vigueta.ts";
 import type { Material, ModeloFisico } from "../compilador/fisico.ts";
 import { mPorMm, type Caja, type Dibujo, type Lamina, type Primitiva, type Vec2, type Ventana } from "./dibujo.ts";
 import { ESCALAS, hoja, marcoYCajetin, ponerCuadros, rectangulo, type Cuadro, type Disposicion, type FilaCuadro, type Formato, type Papel } from "./formato.ts";
@@ -300,8 +301,8 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
   if (reparto.fuera.length) avisos.push(`Pórticos con un vano más largo que la hoja, sin dibujar. ${lista(reparto.fuera.flatMap((g) => [g.primero, ...g.iguales]))}.`);
   const sinArmar = (f.losas ?? []).filter((l) => !p.armado?.forjados?.[l.id]).map((l) => l.id);
   if (sinArmar.length) avisos.push(`Forjados sin armado, sin dibujar: ${sinArmar.join(", ")}.`);
-  const deVigueta = (f.panos ?? []).filter((x) => f.materiales.find((m) => m.id === f.secciones.find((s) => s.id === x.seccion)?.material)?.tipo === "hormigon").map((x) => x.id);
-  if (deVigueta.length) avisos.push(`Los forjados de viguetas no llevan plano de armado, porque el programa no lo calcula: ${deVigueta.join(", ")}.`);
+  const deVigueta = (f.panos ?? []).filter((x) => materialDePano(f, x)?.tipo === "hormigon").map((x) => x.id);
+  if (deVigueta.length) avisos.push(`Los forjados de viguetas y de chapa colaborante no llevan todavía plano de armado: el de ${deVigueta.join(", ")} está en Comprobación.`);
   if (conPunzonamiento.size && !o.consultas) avisos.push("Los cercos de punzonamiento salen con el modelo calculado.");
   if (punz && !punz.valido) avisos.push("Los cercos de punzonamiento no se dibujan: su comprobación da un error.");
   avisos.push(...(cimentacion?.avisos ?? []), ...muros.avisos, ...(pilares?.avisos ?? []), ...deDetalles.avisos);
@@ -398,7 +399,7 @@ function cuadrosPlanta(p: ProyectoPlanos, planta: string, cota: number | null, r
     ...dato("Planta", nombrePlanta(f, planta)),
     ...dato(losaC || hayZ ? "Cota de la cara superior" : "Cota del forjado", cota === null ? "" : `${conSigno(cota)} m`),
     ...inclinados(f, planta).map((x) => ({ tipo: "dato" as const, nombre: `${x.id}, inclinado`, valor: `${textoPendiente(x.pendiente)}; de ${conSigno(x.z[0])} a ${conSigno(x.z[1])} m` })),
-    ...dato("Forjados", unicos([...losas.map((l) => l.material), ...panos.map((l) => sec(l.seccion))])),
+    ...dato("Forjados", unicos([...losas.map((l) => l.material), ...panos.map((l) => materialDePano(f, l)?.id)])),
     ...dato("Vigas", unicos(vigas.map((v) => sec(v.seccion)))),
     ...dato("Pilares", unicos(pilares.map((x) => (x.encima ?? x.debajo)?.material))),
     ...dato("Muros", unicos(muros.map((m) => m.material))),

@@ -16,9 +16,9 @@ export function plantasDeMadera(m: Pick<ModeloFisico, "materiales" | "secciones"
   if (!maderas.size) return r;
   const secciones = new Set((m.secciones ?? []).filter((s) => maderas.has(s.material)).map((s) => s.id));
   const losas = new Set((m.losas ?? []).map((l) => l.planta));
-  const todas = (piezas: readonly { planta: string; seccion: string }[]): Map<string, boolean> => {
+  const todas = (piezas: readonly { planta: string; seccion?: string }[]): Map<string, boolean> => {
     const q = new Map<string, boolean>();
-    for (const p of piezas) q.set(p.planta, (q.get(p.planta) ?? true) && secciones.has(p.seccion));
+    for (const p of piezas) q.set(p.planta, (q.get(p.planta) ?? true) && p.seccion !== undefined && secciones.has(p.seccion));
     return q;
   };
   const panos = todas(m.panos ?? []);

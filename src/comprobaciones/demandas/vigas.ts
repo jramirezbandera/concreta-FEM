@@ -20,6 +20,7 @@
 import { conjuntoCombinaciones, type ConjuntoCombinaciones } from "../../agente/combinaciones.ts";
 import { esfuerzosPesimosViga } from "../../agente/consultas.ts";
 import type { Consultas, ExtremoDiagrama, Respuesta, VanoPieza } from "../../compilador/consultas.ts";
+import { seccionDePano } from "../../compilador/vigueta.ts";
 import { forjadosALosLados } from "../../compilador/desniveles.ts";
 import type { Material, ModeloFisico, Seccion, Viga } from "../../compilador/fisico.ts";
 import { fuerzaCuelgue, N_SUSPENSION } from "../../compilador/suspension.ts";
@@ -173,6 +174,19 @@ export function demandasViga(q: Consultas, id: string, situaciones: readonly Sit
 }
 
 /**
+ * UN2: las demandas de una vigueta de un paño («F1:v3») con la sección y el material de sus viguetas: las de
+ * una viga, sin lo que es de las vigas (la torsión de equilibrio que se busca en el modelo, el momento
+ * mínimo de los pórticos, lo que cuelga de una peraltada y las reglas de armado del sismo).
+ */
+export function demandasVigueta(q: Consultas, id: string, seccion: Seccion, material: Material): Respuesta<DemandasViga> {
+  let m = GUARDADAS.get(q);
+  if (!m) GUARDADAS.set(q, (m = new Map()));
+  let r = m.get(id);
+  if (!r) m.set(id, (r = calcularDemandasViga(q, id, SITUACIONES_ELU, undefined, { seccion, material })));
+  return r;
+}
+
+/**
  * En qué apoyos del vano continúa la viga al otro lado ([inicio, fin]): otro vano del mismo pórtico
  * (de esta viga o de la que la sigue) que se apoya en él. En un apoyo extremo, no: allí el momento es
  * el que da la rigidez de lo que sujeta a la viga.
@@ -232,8 +246,9 @@ function sobresale(f: ModeloFisico, viga: Viga, seccion: Seccion): boolean {
   const cantos = forjadosALosLados(f, viga).flatMap((id) => {
     const losa = f.losas?.find((x) => x.id === id);
     if (losa) return [losa.espesor];
-    const s = f.secciones.find((y) => y.id === f.panos?.find((x) => x.id === id)?.seccion);
-    return s ? [formaSeccion(s)?.h ?? 0] : [];
+    const p = f.panos?.find((x) => x.id === id);
+    const s = p && seccionDePano(f, p);
+    return s ? [(formaSeccion(s)?.h ?? 0) + (p.capa ?? 0)] : [];
   });
   return !cantos.length || cantos.some((t) => h > t + 1e-6);
 }
@@ -325,16 +340,16 @@ function demandasConOtra(q: Consultas, o: OrigenSeccion, id: string, situaciones
   return { ...r, valor: { ...r.valor, seccion, material, vanos } };
 }
 
-function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Situacion[], rango?: readonly [number, number]): Respuesta<DemandasViga> {
-  const o = rango ? undefined : origenSeccion(q);
+function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Situacion[], rango?: readonly [number, number], vigueta?: { seccion: Seccion; material: Material }): Respuesta<DemandasViga> {
+  const o = rango || vigueta ? undefined : origenSeccion(q);
   if (o) return demandasConOtra(q, o, id, situaciones);
-  const viga = q.fisico.vigas?.find((v) => v.id === id);
-  if (!viga) return error("consulta/no-existe", `La viga «${id}» no existe en el modelo.`, [id]);
+  const viga = vigueta ? undefined : q.fisico.vigas?.find((v) => v.id === id);
+  if (!viga && !vigueta) return error("consulta/no-existe", `La viga «${id}» no existe en el modelo.`, [id]);
   const v = q.viga(id);
   if (!v.valido) return v;
-  const seccion = q.fisico.secciones.find((x) => x.id === viga.seccion);
-  const material = seccion && q.fisico.materiales.find((m) => m.id === seccion.material);
-  if (!seccion || !material) return error("comprobacion/sin-seccion", `La viga ${id} no tiene la sección ${viga.seccion} o su material.`, [id]);
+  const seccion = vigueta?.seccion ?? q.fisico.secciones.find((x) => x.id === viga?.seccion);
+  const material = vigueta?.material ?? (seccion && q.fisico.materiales.find((m) => m.id === seccion.material));
+  if (!seccion || !material) return error("comprobacion/sin-seccion", `La viga ${id} no tiene la sección ${viga?.seccion} o su material.`, [id]);
   const elu = conjuntoCombinaciones(q, { tipo: "situaciones", situaciones: [...situaciones] });
   if (!elu.valido) return elu;
   const diagnosticos: Diagnostico[] = [...v.diagnosticos, ...elu.diagnosticos];
@@ -346,8 +361,8 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
   const cp = conjunto("ELS-CP");
   const car = conjunto("ELS-C");
 
-  const peraltada = !rango && sobresale(q.fisico, viga, seccion);
-  const reglas = material.tipo === "hormigon" ? reglasSismo(q) : undefined;
+  const peraltada = !rango && !!viga && sobresale(q.fisico, viga, seccion);
+  const reglas = viga && material.tipo === "hormigon" ? reglasSismo(q) : undefined;
   const esSoporte = (x: string | null | undefined) => !!x && ((q.fisico.pilares ?? []).some((p) => p.id === x) || (q.fisico.muros ?? []).some((m) => m.id === x));
   const vanos: DemandasVano[] = [];
   vano: for (let i = 0; i < v.valor.vanos.length; i++) {
@@ -358,11 +373,11 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
     const zonas: DemandasZona[] = [];
     type Parcial = { positivo?: ExtremoViga; negativo?: ExtremoViga; cortante?: ExtremoViga; torsion?: ExtremoViga; cpPositivo?: ExtremoViga; cpNegativo?: ExtremoViga; desde: number; hasta: number };
     const parciales: Parcial[] = ZONAS.map(() => ({ desde: 0, hasta: 0 }));
-    const aplicada = va.torsionEquilibrio ? null : torsionDeEquilibrio(q, id, rango ? rango[0] : va.desde, rango ? rango[1] : va.hasta, rango ? [false, false] : [!va.apoyoInicio, !va.apoyoFin]);
+    const aplicada = va.torsionEquilibrio || vigueta ? null : torsionDeEquilibrio(q, id, rango ? rango[0] : va.desde, rango ? rango[1] : va.hasta, rango ? [false, false] : [!va.apoyoInicio, !va.apoyoFin]);
     // La torsión se arma si es de equilibrio o si pasa de la de fisuración (con margen, desde la mitad): entonces
     // hacen falta todos los puntos; si no se sabe hasta ver el mayor torsor, en una segunda pasada
     const tc = seccion.forma === "rectangular" && material.tipo === "hormigon" ? torsionRC({ b: 1000 * seccion.b, h: 1000 * seccion.h, fck: material.fck, fyk: 500, cPrima: 50 }) : null;
-    const escalera = va.torsionEquilibrio || aplicada !== null || !tc;
+    const escalera = va.torsionEquilibrio || aplicada !== null || (!tc && !vigueta);
     const nuevos = (todos: boolean) => ZONAS.map(() => new RecogerInteraccion(material.tipo === "acero", v.valor.axilSinValor, todos));
     let recoger = nuevos(escalera);
     const combinacion = (kc: number) => {
@@ -433,7 +448,7 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
     // ─── El momento de empotramiento perfecto en las caras con continuidad (CO2-j) ─────────────
     const empotramiento: [ExtremoViga | null, ExtremoViga | null] = [null, null];
     // Sólo entre dos apoyos: en un voladizo el momento del apoyo es el de la estática
-    const sigue: [boolean, boolean] = !rango && va.apoyoInicio && va.apoyoFin ? continuidad(q, id, i) : [false, false];
+    const sigue: [boolean, boolean] = !rango && !vigueta && va.apoyoInicio && va.apoyoFin ? continuidad(q, id, i) : [false, false];
     if (sigue[0] || sigue[1]) {
       const todos = q.esfuerzosPiezas.tramos(id);
       const suyos = todos.filter((t) => t.s1 > va.desde + 1e-9 && t.s0 < va.hasta - 1e-9).sort((a, b) => a.s0 - b.s0);
@@ -465,7 +480,7 @@ function calcularDemandasViga(q: Consultas, id: string, situaciones: readonly Si
       }
     }
 
-    if (!escalera && parciales.some((p) => p.torsion!.valor > 0.5 * tc.TRdC)) {
+    if (!escalera && tc && parciales.some((p) => p.torsion!.valor > 0.5 * tc.TRdC)) {
       recoger = nuevos(true);
       for (let kc = 0; kc < elu.valor.factores.length; kc++) combinacion(kc);
     }

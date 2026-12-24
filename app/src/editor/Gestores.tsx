@@ -300,7 +300,10 @@ function GestorSecciones({ pedido }: { pedido: PedidoGestor }) {
     const t = tipoObraDeSeccion(uso, FAMILIA_FORMA[forma]);
     return t ? ed.proyecto.obra?.materiales?.[t] : undefined;
   };
-  const nuevaPropuesta = (forma: FormaSeccion = formaPropuesta(uso)): FormSeccion => formDe(seccionPropuesta(forma, uso, materialPropuesto(m, FAMILIA_FORMA[forma], deObra(forma))), "");
+  // UN: con la familia dada (unas viguetas metálicas o de madera, una barra), un perfil o una escuadría de ella
+  const familia = !uso ? pedido.familia : undefined;
+  const nuevaPropuesta = (forma: FormaSeccion = familia === "acero" ? "I" : formaPropuesta(uso)): FormSeccion =>
+    familia === "madera" && forma === "rectangular" ? formDe({ ...seccionPropuesta(forma, uso, materialPropuesto(m, "madera")), b: 0.1, h: 0.2 } as DatosSeccion, "") : formDe(seccionPropuesta(forma, uso, materialPropuesto(m, FAMILIA_FORMA[forma], deObra(forma))), "");
   const inicial = pedido.nueva ? null : (m.secciones.find((s) => s.id === pedido.id) ?? m.secciones[0] ?? null);
   const [elegida, setElegida] = useState<string | null>(inicial?.id ?? null);
   const [form, setForm] = useState<FormSeccion>(() => (inicial ? formDe(sinId(inicial), inicial.id) : nuevaPropuesta()));

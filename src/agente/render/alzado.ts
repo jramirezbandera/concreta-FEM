@@ -32,6 +32,7 @@ import { dibujosCorridos, idEncepadoCorrido } from "../../editor/encepadosCorrid
 import { CANTO_PROVISIONAL as CANTO_PROVISIONAL_CORRIDA, contornoCorrida, cortesCorridas, idZapataCorrida, muroCimentado, type ZapataCorrida } from "../../editor/zapatasCorridas.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import { idHueco } from "../../editor/muros.ts";
+import { cantoDePano, seccionDePano } from "../../compilador/vigueta.ts";
 import { desnivelesVigasFisico } from "../../compilador/desniveles.ts";
 import { dibujoRampa, type CompiladoDibujo } from "../../compilador/dibujoRampa.ts";
 import { murosDeFabrica } from "../../compilador/fabrica.ts";
@@ -406,7 +407,7 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
   // Fase DN: cada forjado, con la cara superior en la cota de su planta más su desnivel, que se rotula
   const cortes: { id: string; anillos: Vec2[][]; espesor: number; planta: string; estilo: Estilo; desnivel: number }[] = [
     ...porId(f.losas ?? []).map((l) => ({ id: l.id, anillos: [l.contorno as Vec2[], ...((l.huecos ?? []) as Vec2[][])], espesor: l.espesor, planta: l.planta, estilo: "losa-cortada" as const, desnivel: l.desnivel ?? 0 })),
-    ...porId(f.panos ?? []).map((p) => ({ id: p.id, anillos: [p.contorno as Vec2[], ...((p.huecos ?? []) as Vec2[][])], espesor: cantoSeccion(seccion(p.seccion)) || 0.3, planta: p.planta, estilo: "pano-cortado" as const, desnivel: p.desnivel ?? 0 })),
+    ...porId(f.panos ?? []).map((p) => ({ id: p.id, anillos: [p.contorno as Vec2[], ...((p.huecos ?? []) as Vec2[][])], espesor: cantoDePano(f, p) || cantoSeccion(seccionDePano(f, p)) || 0.3, planta: p.planta, estilo: "pano-cortado" as const, desnivel: p.desnivel ?? 0 })),
   ];
   for (const c of fisico ? cortes : []) {
     const zp = cotaDe(c.planta);

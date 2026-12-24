@@ -1533,7 +1533,7 @@ function ResumenPlanta() {
           {r.vigas && <Fila k="Vigas" v={`${r.vigas.n} · ${fmt(r.vigas.m, 1)} m`} />}
           {r.muros && <Fila k="Muros" v={`${r.muros.n} · ${fmt(r.muros.m, 1)} m`} />}
           {r.losas?.map((l) => <Fila key={l.id} k={`Forjado ${l.id}`} v={`${l.tipo} · ${fmt(l.m2, 1)} m² · ${fmt(l.espesor, 2)} m`} />)}
-          {r.panos?.map((l) => <Fila key={l.id} k={`Forjado ${l.id}`} v={`unidireccional · ${fmt(l.m2, 1)} m² · ${fmt(l.direccion, 0)}° · ${fmt(l.intereje, 2)} m`} />)}
+          {r.panos?.map((l) => <Fila key={l.id} k={`Forjado ${l.id}`} v={l.chapa ? `chapa ${l.chapa} · ${fmt(l.m2, 1)} m² · ${fmt(l.direccion, 0)}°` : `unidireccional · ${fmt(l.m2, 1)} m² · ${fmt(l.direccion, 0)}° · ${fmt(l.intereje, 2)} m`} />)}
         </Seccion>
       )}
       {r && (

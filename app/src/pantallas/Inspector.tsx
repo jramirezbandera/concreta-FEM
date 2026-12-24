@@ -35,7 +35,7 @@ export function etiquetaTipo(o: { tipo: string; datos: Record<string, unknown> }
 export const UNO_DE_TABLA: Partial<Record<NombreTabla, string>> = {
   forjados: "forjado", ejes: "eje", plantas: "planta", pilares: "pilar", vigas: "viga", barras: "barra", faldones: "faldón", fachadas: "fachada", muros: "muro", apoyos: "apoyo", apoyosLineales: "apoyo lineal", cargas: "carga", casos: "caso", secciones: "sección", materiales: "material",
 };
-const tipoLocal = (tabla: NombreTabla, datos: Record<string, unknown>): string => tabla === "forjados" ? ("seccion" in datos && !("material" in datos) ? "paño" : "losa") : (UNO_DE_TABLA[tabla] ?? "objeto");
+const tipoLocal = (tabla: NombreTabla, datos: Record<string, unknown>): string => tabla === "forjados" ? ("espesor" in datos ? "losa" : "paño") : (UNO_DE_TABLA[tabla] ?? "objeto");
 
 /** El icono de cada tipo de objeto, el de su herramienta en la barra. */
 const ICONO_TIPO: Record<string, Parameters<typeof Cabecera>[0]["icono"]> = {

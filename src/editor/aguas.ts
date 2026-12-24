@@ -21,6 +21,7 @@
  */
 import { limpiarArmado, type ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { CargaFisica, Losa, ModeloFisico, PanoUnidireccional, Seccion, Vec2 } from "../compilador/fisico.ts";
+import { seccionDePano } from "../compilador/vigueta.ts";
 import { areaConSigno, defectoPoligono, distanciaASegmento, momentosInterseccion, puntoEnPoligono, recorteRegionConvexo } from "../compilador/poligonos.ts";
 import type { Operacion } from "./operaciones.ts";
 import { inclinar, leerPlanoForjado, type AlturaPlano } from "./pendiente.ts";
@@ -562,7 +563,7 @@ export function partirEnAguas(m: ModeloFisico, armado: ArmadoProyecto | undefine
 
 /** La sección de esas vigas: 30 cm por el canto del forjado, de su hormigón (una que ya haya, o nueva). */
 function seccionViga(m: ModeloFisico, x: Forjado): { seccion: Seccion; nueva: boolean } | null {
-  const vigueta = x.coleccion === "panos" ? m.secciones.find((s) => s.id === x.f.seccion) : undefined;
+  const vigueta = x.coleccion === "panos" ? seccionDePano(m, x.f) : undefined;
   const material = x.coleccion === "losas" ? x.f.material : vigueta?.material;
   const h = x.coleccion === "losas" ? x.f.espesor : vigueta && "h" in vigueta ? vigueta.h : undefined;
   if (!h || m.materiales.find((y) => y.id === material)?.tipo !== "hormigon") return null;

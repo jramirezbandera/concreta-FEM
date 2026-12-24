@@ -144,6 +144,16 @@ export function rellenoTema(color: string, tema: Theme): string {
   return t;
 }
 
+/**
+ * El borde de una pieza pintada por su clase (cumple, no cumple…): su mismo color, algo más oscuro que el
+ * relleno. Con el del estilo, casi blanco en el tema oscuro, en un edificio grande las vigas y las viguetas
+ * eran sólo borde y no se veía cuáles no cumplían.
+ */
+export function bordeTema(color: string, tema: Theme): string {
+  if (tema === "dark" || !/^#[0-9a-f]{6}$/i.test(color)) return color;
+  return `#${[1, 3, 5].map((i) => Math.round(0.7 * parseInt(color.slice(i, i + 2), 16)).toString(16).padStart(2, "0")).join("")}`;
+}
+
 /** Atributos SVG (de React) de una pintura; `relleno` sustituye al del estilo. */
 export function atributos(p: Pintura, relleno?: string): Record<string, string | number> {
   const fill = relleno ?? p.fill;

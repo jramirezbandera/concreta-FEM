@@ -39,13 +39,15 @@
  */
 import { huellaMuro, PlantaFisica } from "../../agente/render/modelo.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
+import { materialDePano, seccionDePano, viguetaNoValida } from "../../compilador/vigueta.ts";
+import type { ChapaEscrita } from "../chapas.ts";
 import { BOVEDILLA_POR_DEFECTO, CASETON_POR_DEFECTO, desglosePano, pesoReticular, type Bovedilla, type Caseton, type DesglosePeso } from "../../compilador/pesoForjado.ts";
 import { materialElastico } from "../../compilador/secciones.ts";
 import type { ApoyoFisico, ApoyoLineal, HuecoMuro, Losa, ModeloFisico, Muro, PanoUnidireccional, Vec2 } from "../../compilador/fisico.ts";
 import type { Seis } from "../../motor/modelo.ts";
 import type { Operacion } from "../operaciones.ts";
 import type { Objeto } from "../referencias.ts";
-import { idNuevo, type TipoForjado } from "../tablas.ts";
+import { CHAPA_TIPICA, idNuevo, type TipoForjado, type TipologiaVigueta } from "../tablas.ts";
 import { unitario } from "./enganches.ts";
 import { ESTADO_INICIAL, igual, plantasPilar, seccionValida, type Alinear, type Borrador, type ContextoHerramienta, type EstadoHerramienta, type Evento, type Paso, type Plantillas } from "./herramientas.ts";
 import { contornoDesde, puntoEnPoligono, recuadroEn, recuadrosPlanta } from "./recuadros.ts";
@@ -92,8 +94,16 @@ export interface PlantillaForjado {
   capa?: number;
   /** Reticular: el casetón, para el peso propio (por defecto, `CASETON_POR_DEFECTO`). */
   caseton?: Caseton;
-  /** Unidireccional: la sección de la vigueta. */
+  /** Unidireccional (UN): de qué son las viguetas. Sin decirlo, las de su `seccion` o, sin ella, de hormigón. */
+  vigueta?: TipologiaVigueta;
+  /** Viguetas de hormigón: el canto de la bovedilla, m (el nervio, la capa y el material, en sus campos). */
+  cantoBovedilla?: number;
+  /** Chapa colaborante (UN4): el perfil y su espesor; el canto va en `espesor`. */
+  chapa?: ChapaEscrita;
+  /** Viguetas metálicas y de madera: su sección (también, una T de hormigón de los proyectos de antes). */
   seccion?: string;
+  /** Viguetas metálicas y de madera: pasan de un vano al siguiente (por defecto, no: cada vano se apoya en sus vigas). */
+  continuas?: boolean;
   /** Unidireccional: la bovedilla, para el peso propio (por defecto, `BOVEDILLA_POR_DEFECTO`). */
   bovedilla?: Bovedilla;
   /** Maciza y reticular: las vigas de borde en los lados libres (por defecto, sí). */
@@ -112,6 +122,37 @@ export interface PlantillaForjado {
   tensionAdmisible?: number;
 }
 
+/** De qué son las viguetas de la plantilla. */
+export function tipologiaPlantilla(m: ModeloFisico, t: PlantillaForjado): TipologiaVigueta {
+  if (t.vigueta) return t.vigueta;
+  const s = m.secciones.find((x) => x.id === t.seccion);
+  const mat = s && m.materiales.find((x) => x.id === s.material)?.tipo;
+  return mat === "acero" ? "metalica" : mat === "madera" ? "madera" : "hormigon";
+}
+
+/** Lo que dice de sus viguetas el paño de la plantilla; undefined si falta algo. */
+export function viguetaPlantilla(m: ModeloFisico, t: PlantillaForjado): Pick<PanoUnidireccional, "intereje" | "vigueta" | "chapa" | "seccion" | "capa" | "continuas"> | undefined {
+  const tp = tipologiaPlantilla(m, t);
+  if (tp === "chapa") {
+    if (!t.chapa || !(t.espesor! > 0) || !materialValido(m, t.material)) return undefined;
+    // Sin viguetas: el intereje es el ancho de las franjas en que se calcula
+    return { intereje: CHAPA_TIPICA.intereje, chapa: { ...t.chapa, canto: t.espesor!, material: t.material! }, ...(t.continuas ? { continuas: true } : {}) };
+  }
+  if (!(t.intereje! > 0)) return undefined;
+  if (tp === "hormigon" && !t.seccion) {
+    const [ancho, bovedilla, capa] = [t.nervio, t.cantoBovedilla, t.capa];
+    if (!(ancho! > 0 && bovedilla! > 0 && capa! > 0) || !materialValido(m, t.material)) return undefined;
+    return { intereje: t.intereje!, vigueta: { ancho: ancho!, bovedilla: bovedilla!, capa: capa!, material: t.material! } };
+  }
+  if (!seccionValida(m, t.seccion)) return undefined;
+  return {
+    intereje: t.intereje!,
+    seccion: t.seccion!,
+    ...(tp === "metalica" ? { ...(t.capa !== undefined ? { capa: t.capa } : {}), ...(t.continuas ? {} : { continuas: false }) } : {}),
+    ...(tp === "madera" && t.continuas ? { continuas: true } : {}),
+  };
+}
+
 /**
  * El pp que tomará un forjado de la plantilla sin pp escrito (`pesoForjado.ts`), para enseñarlo;
  * undefined si no sale (falta un dato, casetón "perdido" o una vigueta que no es una T).
@@ -119,9 +160,10 @@ export interface PlantillaForjado {
 export function pesoPlantillaForjado(m: ModeloFisico, t: PlantillaForjado): DesglosePeso | undefined {
   const tipo = t.tipo ?? "maciza";
   if (tipo === "unidireccional") {
-    const v = m.secciones.find((x) => x.id === t.seccion);
-    if (!v || !(t.intereje! > 0)) return undefined;
-    return desglosePano({ id: "", planta: "", contorno: [], direccion: 0, intereje: t.intereje!, seccion: v.id, ...(t.bovedilla ? { bovedilla: t.bovedilla } : {}) }, v, m.materiales.find((x) => x.id === v.material));
+    const v = viguetaPlantilla(m, t);
+    if (!v) return undefined;
+    const p: PanoUnidireccional = { id: "·", planta: "", contorno: [], direccion: 0, ...v, ...(t.bovedilla ? { bovedilla: t.bovedilla } : {}) };
+    return desglosePano(p, seccionDePano(m, p), materialDePano(m, p));
   }
   const mat = m.materiales.find((x) => x.id === t.material);
   const h = t.espesor;
@@ -310,8 +352,24 @@ export function faltaForjado(m: ModeloFisico, t: PlantillaForjado): string | nul
   const positivo = (v: number | undefined) => v !== undefined && v > 0;
   const tipo = t.tipo ?? "maciza";
   if (tipo === "unidireccional") {
+    const tp = tipologiaPlantilla(m, t);
+    if (tp === "chapa") {
+      if (!t.chapa) return "Elija en Propiedades la chapa.";
+      if (!positivo(t.espesor)) return "Escriba en Propiedades el canto del forjado.";
+      const v = viguetaPlantilla(m, t);
+      if (!v) return "Elija en Propiedades el hormigón del forjado (o cree uno).";
+      const mal = viguetaNoValida({ id: "·", planta: "", contorno: [], direccion: 0, ...v }, (id) => m.materiales.find((x) => x.id === id));
+      return mal && `${mal[0]!.toUpperCase()}${mal.slice(1)}.`;
+    }
     if (!positivo(t.intereje)) return "Escriba en Propiedades el intereje de las viguetas.";
-    if (!seccionValida(m, t.seccion)) return "Elija en Propiedades la sección de la vigueta (o cree una).";
+    if (tp === "hormigon" && !t.seccion) {
+      if (!positivo(t.nervio) || !positivo(t.cantoBovedilla) || !positivo(t.capa)) return "Escriba en Propiedades el nervio, el canto de la bovedilla y la capa.";
+      if (t.nervio! >= t.intereje!) return "El nervio tiene que ser más estrecho que el intereje.";
+      if (!materialValido(m, t.material)) return "Elija en Propiedades el hormigón del forjado (o cree uno).";
+      return null;
+    }
+    if (!seccionValida(m, t.seccion)) return `Elija en Propiedades ${tp === "metalica" ? "el perfil" : "la sección"} de la vigueta (o cree ${tp === "metalica" ? "uno" : "una"}).`;
+    if (tp === "madera" && t.pp === undefined) return "Con viguetas de madera, escriba en Propiedades el peso propio del forjado (con su tablero).";
     return null;
   }
   if (!positivo(t.espesor)) return `Escriba en Propiedades el canto ${tipo === "cimentacion" ? "de la losa" : "del forjado"}.`;
@@ -367,16 +425,14 @@ function forjadoSinCargas(ctx: ContextoHerramienta, contorno: Vec2[], direccion?
       planta: ctx.planta,
       contorno,
       direccion: t.direccion ?? 0,
-      intereje: t.intereje!,
-      seccion: t.seccion!,
+      ...viguetaPlantilla(m, t)!,
       ...(t.desnivel ? { desnivel: t.desnivel } : {}),
       ...(plano ? { plano } : {}),
       ...(t.pp !== undefined ? { pp: t.pp } : {}),
       ...(t.bovedilla && t.bovedilla !== BOVEDILLA_POR_DEFECTO ? { bovedilla: t.bovedilla } : {}),
     };
-    const v = m.secciones.find((x) => x.id === t.seccion);
-    if (t.pp === undefined && !desglosePano(pano, v, v && m.materiales.find((x) => x.id === v.material)))
-      return "La vigueta no es una T más estrecha que el intereje: escriba en Propiedades el peso propio del forjado (con las bovedillas).";
+    if (t.pp === undefined && !desglosePano(pano, seccionDePano(m, pano), materialDePano(m, pano)))
+      return "Con esa vigueta el peso no sale solo: escriba en Propiedades el peso propio del forjado (con las bovedillas).";
     return hecho(crear("panos", pano), `Forjado ${id} (unidireccional)`);
   }
   let reticular: Losa["reticular"];

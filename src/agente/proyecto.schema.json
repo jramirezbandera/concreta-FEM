@@ -307,6 +307,36 @@
       "additionalProperties": false,
       "description": "Apoyo lineal (C2): todos los nudos de la malla sobre una polilínea de una losa o del eje de un muro (C3)."
     },
+    "ArmadoChapa": {
+      "type": "object",
+      "properties": {
+        "puntales": {
+          "type": "number",
+          "description": "Filas de puntales por vano mientras fragua el hormigón: 0, 1 (a media luz) o 2 (a los tercios)."
+        },
+        "malla": {
+          "$ref": "#/$defs/BarrasCada",
+          "description": "La malla de arriba, en las dos direcciones y en todo el forjado."
+        },
+        "negativos": {
+          "$ref": "#/$defs/BarrasCada",
+          "description": "Barras de arriba sobre cada apoyo, a lo largo de los nervios, en 0,3 veces la luz a cada lado (y en todo un voladizo): se suman a la malla."
+        },
+        "fijas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Lo que ha puesto el usuario («puntales», «malla», «negativos»): «Proponer» lo conserva."
+        }
+      },
+      "required": [
+        "puntales",
+        "malla"
+      ],
+      "additionalProperties": false,
+      "description": "UN4: lo que se decide de un forjado de chapa colaborante además de la chapa (que está en el modelo, con su\nespesor y su canto): los puntales del hormigonado y las armaduras de arriba, las mismas en todo el forjado."
+    },
     "ArmadoDintel": {
       "type": "object",
       "properties": {
@@ -528,6 +558,20 @@
             "$ref": "#/$defs/ArmadoForjado"
           },
           "description": "CO3: el armado en barras de cada losa maciza o reticular (su id): la base de cada cara y\ndirección, la parrilla de los ábacos y los refuerzos."
+        },
+        "viguetas": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ArmadoViguetas"
+          },
+          "description": "UN2: el armado de las viguetas de hormigón de cada forjado unidireccional (su id), el mismo en todas:\nlas barras inferiores, los negativos sobre los apoyos y, si hacen falta, el montaje y los cercos."
+        },
+        "chapas": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ArmadoChapa"
+          },
+          "description": "UN4: lo de cada forjado de chapa colaborante (su id) que no es la chapa: los puntales por vano al\nhormigonar, la malla de arriba y los negativos sobre los apoyos."
         },
         "punzonamiento": {
           "type": "object",
@@ -765,6 +809,39 @@
       "additionalProperties": false,
       "description": "El armado de un vano de viga (CO2). Cada cara lleva sus barras corridas y, donde haga falta, un\nrefuerzo que se suma a ellas, con su propio diámetro (CO2-m, §8.57).\n\nEl vano va en tres zonas: el cuarto de su luz junto a cada apoyo (`inicio` y `fin`, en el sentido\nde la viga) y el centro. La armadura inferior y la superior son corridas en todo el vano. A la de\ncada zona se le suma su refuerzo (`refuerzoInicio` y `refuerzoFin`, arriba; `refuerzoInferior`, abajo\nen el centro). La superior de un apoyo se puede dar también entera (`superiorInicio`, `superiorFin`:\nel total de esa zona, sin las corridas), pero no las dos cosas. Los cercos de los apoyos pueden ser otros."
     },
+    "ArmadoViguetas": {
+      "type": "object",
+      "properties": {
+        "inferior": {
+          "$ref": "#/$defs/BarrasCara",
+          "description": "Inferior, de apoyo a apoyo: la de la vigueta, si es prefabricada."
+        },
+        "negativos": {
+          "$ref": "#/$defs/BarrasCara",
+          "description": "Los negativos: superior sobre cada apoyo, en el cuarto de la luz de cada vano (y en todo un voladizo)."
+        },
+        "montaje": {
+          "$ref": "#/$defs/BarrasCara",
+          "description": "Superior de montaje, corrida: se suma a los negativos. Sólo hace falta si el centro de un vano tracciona por arriba."
+        },
+        "cercos": {
+          "$ref": "#/$defs/Cercos",
+          "description": "Cercos de dos ramas (o la celosía de la vigueta), en toda su longitud; sin ellos, el nervio resiste el cortante solo."
+        },
+        "fijas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Lo que ha puesto el usuario («inferior», «negativos», «montaje», «cercos»): «Proponer» lo conserva."
+        }
+      },
+      "required": [
+        "inferior"
+      ],
+      "additionalProperties": false,
+      "description": "UN2: el armado de las viguetas de hormigón de un forjado unidireccional, el mismo en todas y en todos sus\nvanos. Barras por vigueta (por nervio)."
+    },
     "ArmaduraForjado": {
       "enum": [
         "x-inf",
@@ -918,6 +995,23 @@
       ],
       "additionalProperties": false,
       "description": "Barra entre dos puntos del edificio (fase BN, `docs/fem3d/barras.md`): inclinada, horizontal (los\ndos extremos en la misma planta) o vertical. Cada extremo se une a lo que encuentra en su planta\ncomo un apoyo puntual: un pilar, un nudo, una viga, una losa o un muro; y si ahí no hay nada, a la\nbarra que pasa por ese punto, que descansa en ella (MD3). Dos barras que sólo se cruzan no se unen.\nUna pieza horizontal entre pilares, lleve o no forjado, es una viga y no una barra."
+    },
+    "BarrasCada": {
+      "type": "object",
+      "properties": {
+        "diametro": {
+          "type": "number"
+        },
+        "separacion": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "diametro",
+        "separacion"
+      ],
+      "additionalProperties": false,
+      "description": "Una parrilla o unas barras sueltas: Ø y separación, mm."
     },
     "BarrasCara": {
       "type": "object",
@@ -1579,6 +1673,43 @@
       ],
       "additionalProperties": false,
       "description": "Los cercos de una viga: con sus ramas verticales (por defecto, 2)."
+    },
+    "ChapaColaborante": {
+      "type": "object",
+      "properties": {
+        "perfil": {
+          "type": "string",
+          "description": "El perfil: uno del catálogo («MT-60», `src/secciones/chapas.ts`) o, con `ficha`, el nombre de otro."
+        },
+        "espesor": {
+          "type": "number",
+          "description": "Espesor de la chapa, **mm** (como en las fichas): 0,75; 0,8; 1; 1,2…"
+        },
+        "canto": {
+          "type": "number",
+          "description": "Canto total del forjado, m: la chapa y el hormigón encima."
+        },
+        "material": {
+          "type": "string",
+          "description": "Un hormigón del modelo."
+        },
+        "fyp": {
+          "type": "number",
+          "description": "Límite elástico del acero de la chapa, N/mm² (S220GD, 220; S280GD, 280; S350GD, 350). Por defecto, el de la ficha."
+        },
+        "ficha": {
+          "$ref": "#/$defs/FichaChapa",
+          "description": "Los datos de una chapa que no está en el catálogo, de la ficha de su fabricante, para este espesor."
+        }
+      },
+      "required": [
+        "perfil",
+        "espesor",
+        "canto",
+        "material"
+      ],
+      "additionalProperties": false,
+      "description": "La chapa de un forjado colaborante (UN4): cuál es, su espesor y el canto del forjado con el hormigón."
     },
     "Cimentacion": {
       "type": "object",
@@ -2563,6 +2694,81 @@
       ],
       "additionalProperties": false,
       "description": "Faldón de una cubierta de barras (fase VC, `docs/fem3d/viento-cubiertas.md`): recoge las cargas por m²\n(la teja, la nieve, el viento) y las pasa a las piezas en que apoya el tablero. Es sólo una superficie de\ncarga: no pesa, no da rigidez y no arriostra. Su plano es el de los ejes de esas piezas."
+    },
+    "FichaChapa": {
+      "type": "object",
+      "properties": {
+        "fuente": {
+          "type": "string",
+          "description": "De dónde salen: «Fabricante, ficha, fecha»."
+        },
+        "alto": {
+          "type": "number",
+          "description": "Alto del perfil, mm."
+        },
+        "paso": {
+          "type": "number",
+          "description": "Paso entre nervios, mm."
+        },
+        "nervio": {
+          "type": "number",
+          "description": "El menor ancho del nervio de hormigón, mm: el del valle, en un perfil abierto."
+        },
+        "hueco": {
+          "type": "number",
+          "description": "Lo que la chapa le quita de grueso al hormigón, mm: el canto menos el volumen de hormigón por m²."
+        },
+        "centro": {
+          "type": "number",
+          "description": "Centro de gravedad de la chapa desde su cara de abajo, mm."
+        },
+        "peso": {
+          "type": "number",
+          "description": "Peso de la chapa, kg/m²."
+        },
+        "inercia": {
+          "type": "number",
+          "description": "Inercia, cm⁴/m."
+        },
+        "modulo": {
+          "type": "number",
+          "description": "El menor módulo resistente eficaz, cm³/m."
+        },
+        "area": {
+          "type": "number",
+          "description": "Área útil, mm²/m."
+        },
+        "fyp": {
+          "type": "number",
+          "description": "Límite elástico, N/mm²."
+        },
+        "m": {
+          "type": "number",
+          "description": "Los coeficientes m y k del rasante, de los ensayos (N/mm²; CE Anejo 30 §9.7.3). Sin ellos, el rasante queda sin comprobar."
+        },
+        "k": {
+          "type": "number"
+        },
+        "deducidos": {
+          "type": "boolean",
+          "description": "m, k y el centro de gravedad no los publica el fabricante: se han deducido de sus tablas de carga."
+        }
+      },
+      "required": [
+        "fuente",
+        "alto",
+        "paso",
+        "nervio",
+        "hueco",
+        "centro",
+        "peso",
+        "inercia",
+        "modulo",
+        "area",
+        "fyp"
+      ],
+      "additionalProperties": false,
+      "description": "Los datos de una chapa nervada de un espesor, por metro de ancho y en las unidades de las fichas."
     },
     "FiltroGuardado": {
       "type": "object",
@@ -4622,15 +4828,27 @@
         },
         "intereje": {
           "type": "number",
-          "description": "Distancia entre ejes de viguetas, m."
+          "description": "Distancia entre ejes de viguetas, m; en una chapa colaborante, el ancho de las franjas en que se calcula (1 m)."
+        },
+        "vigueta": {
+          "$ref": "#/$defs/ViguetaHormigon",
+          "description": "Vigueta de hormigón (fase UN), por las medidas del forjado: la sección en T, el canto y el peso\nsalen de ellas. O `vigueta` o `chapa` o `seccion`, sólo una."
+        },
+        "chapa": {
+          "$ref": "#/$defs/ChapaColaborante",
+          "description": "Chapa colaborante (fase UN4): la chapa nervada que hace de encofrado y de armadura inferior de una losa\nmixta. La `direccion` es la de sus nervios, y `intereje`, el ancho de las franjas en que se calcula (lo\ncorriente, 1 m). El canto y el peso salen de ella."
         },
         "seccion": {
           "type": "string",
-          "description": "Sección de una vigueta: la T bruta (bf = intereje) u otra. No pesa: el peso es el `pp`."
+          "description": "Vigueta de una sección del modelo: un perfil metálico, una escuadría de madera u otra (una T de\nhormigón vale también: bf = intereje). No pesa: el peso es el `pp`."
+        },
+        "capa": {
+          "type": "number",
+          "description": "Sólo con viguetas metálicas: espesor de la capa de hormigón encima del perfil, m (0, sin capa). Con\nella el `pp` sale solo (perfil, bovedilla y capa) y cuenta en el canto del forjado. No es una losa\nmixta: no da rigidez ni resistencia al perfil."
         },
         "pp": {
           "type": "number",
-          "description": "Peso propio del forjado, kN/m² (H24), con las bovedillas. Sin él, con una vigueta en T, sale de\nla sección y de la `bovedilla` (`pesoForjado.ts`); con otra sección es obligatorio."
+          "description": "Peso propio del forjado, kN/m² (H24), con las bovedillas. Sin él, con una vigueta en T, sale de\nla sección y de la `bovedilla` (`pesoForjado.ts`); con una metálica, de ella, la bovedilla y la\n`capa`; con otra sección es obligatorio."
         },
         "ppProcedencia": {
           "$ref": "#/$defs/Procedencia",
@@ -4678,7 +4896,7 @@
         },
         "continuas": {
           "type": "boolean",
-          "description": "Sólo con viguetas de madera: true, cada vigueta sigue de un vano al siguiente (en el paño o en el de al\nlado, si también es continuo) y tiene momento negativo en el apoyo. Por defecto, no: articulada en\ntodos sus apoyos, vano a vano. La que sale en voladizo pasa siempre sobre su último apoyo."
+          "description": "Sólo con viguetas de madera o metálicas: true, cada vigueta sigue de un vano al siguiente (en el paño\no en el de al lado, si también es continuo) y tiene momento negativo en el apoyo; false, articulada en\ntodos sus apoyos, vano a vano. Por defecto, las de madera van articuladas y las metálicas, continuas\n(la herramienta Forjado las escribe con false). La que sale en voladizo pasa siempre sobre su último\napoyo. Las de hormigón son siempre continuas. Una chapa colaborante va por defecto vano a vano (CE Anejo\n30 §9.4.2(5)); con true es una losa continua, con negativos en sus apoyos."
         },
         "bovedilla": {
           "enum": [
@@ -4698,8 +4916,7 @@
         "planta",
         "contorno",
         "direccion",
-        "intereje",
-        "seccion"
+        "intereje"
       ],
       "additionalProperties": false,
       "description": "Paño de forjado unidireccional (C4, D2): viguetas como barras según `direccion`, cada\n`intereje`, dentro de su contorno (sin sus huecos). Vale también para placas alveolares y chapa\ncolaborante (barras unidireccionales con su intereje, H46). Su contorno va a ejes (C2-c): sobre\nlos ejes de las vigas y los muros en los que se apoya."
@@ -6165,6 +6382,35 @@
       ],
       "additionalProperties": false,
       "description": "Una viga de cimentación entre las zapatas de dos pilares, fuera del modelo como ellas (CO-j): el\ncálculo no la ve. Es **centradora** si la zapata de uno de sus pilares la tiene en sus\n`centradoras` (va del pilar de medianera o de esquina al interior, y se lleva la excentricidad de\nesa zapata); si no, es **de atado** (riostra): sólo lleva el axil de la NCSE-02 §4.3.2.\n\n`b` y `h`, m (las dos o ninguna); el armado, el de un vano de viga, corrido de zapata a zapata (sin\nrefuerzos de apoyo). Sin sección o sin armado no se da por comprobada; `fem armar` los propone."
+    },
+    "ViguetaHormigon": {
+      "type": "object",
+      "properties": {
+        "ancho": {
+          "type": "number",
+          "description": "Ancho del nervio (el alma de la T), menor que el intereje."
+        },
+        "bovedilla": {
+          "type": "number",
+          "description": "Canto de la bovedilla: lo que el nervio baja por debajo de la capa."
+        },
+        "capa": {
+          "type": "number",
+          "description": "Espesor de la capa de compresión."
+        },
+        "material": {
+          "type": "string",
+          "description": "Un hormigón del modelo."
+        }
+      },
+      "required": [
+        "ancho",
+        "bovedilla",
+        "capa",
+        "material"
+      ],
+      "additionalProperties": false,
+      "description": "Una vigueta de hormigón por las medidas de su forjado, m: un «25+5» lleva una bovedilla de 0,25 y una capa de 0,05."
     },
     "VistaGuardada": {
       "type": "object",

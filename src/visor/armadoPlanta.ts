@@ -31,10 +31,10 @@ import { casetonesLosa, nerviosLosa, reticulaLosa } from "../compilador/abacos.t
 import { cotasPlantas } from "../compilador/cotas.ts";
 import type { Vec2 } from "../compilador/fisico.ts";
 import { puntoEnRegion, type Region } from "../compilador/poligonos.ts";
-import { ARMADURAS_FORJADO, sumarBarras, textoBarras, textoBarrasForjado, textoBarrasPilar, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type CercosViga } from "../comprobaciones/armado.ts";
+import { ARMADURAS_FORJADO, sumarBarras, textoArmadoChapa, textoBarras, textoBarrasForjado, textoBarrasPilar, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type CercosViga } from "../comprobaciones/armado.ts";
 import { alzadoVano, cercosDibujados, cotasRefuerzo, nerviosDeRefuerzo, puntosCercos, puntosCercosMetro, referenciasRefuerzo, refuerzosDibujados, seccionPilarArmada } from "../comprobaciones/dibujoArmado.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
-import { abacosDePilares, alDia, barrasEnPlanta, vistaComprobacion, claseAprovechamiento, COLOR_APROVECHAMIENTO, TEXTO_CLASE, trozo, viguetasEnPlanta, type ClaseAprovechamiento, type FichaComprobacion, type TipoComprobacion } from "./comprobaciones.ts";
+import { abacosDePilares, alDia, anillosBanda, barrasEnPlanta, vistaComprobacion, claseAprovechamiento, COLOR_APROVECHAMIENTO, TEXTO_CLASE, trozo, viguetasEnPlanta, type ClaseAprovechamiento, type FichaComprobacion, type TipoComprobacion } from "./comprobaciones.ts";
 import { CLASE_CERCOS, type Diagramas3D } from "./diagramas3d.ts";
 import type { Sesion } from "./sesion.ts";
 
@@ -115,6 +115,14 @@ export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobac
   /** Fases AE y MD: una pieza de acero o de madera se rotula con su sección («HEB 200», «160 × 160»), sin el material. */
   const sinBarras = (p: FichaComprobacion) => p.origen === "acero" || p.origen === "madera";
   const perfilDe = (p: FichaComprobacion) => (p.texto ?? p.origen).split(" · ")[0]!;
+  /** Las viguetas de un forjado: el perfil o la escuadría o, en las de hormigón, sus barras. */
+  const textoViguetas = (p: FichaComprobacion): string => {
+    if (sinBarras(p)) return perfilDe(p);
+    if (p.armado.tipo === "chapas") return p.armado.armado ? `${(p.seccion ?? "").split(" · ")[0]} · ${textoArmadoChapa(p.armado.armado)}` : (p.seccion ?? "sin armado");
+    const a = p.armado.tipo === "viguetas" ? p.armado.armado : undefined;
+    if (!a) return p.origen === "sin-armado" ? "sin armado" : "no se comprueba";
+    return `${a.inferior.n}Ø${a.inferior.diametro}${a.negativos ? ` · neg. ${a.negativos.n}Ø${a.negativos.diametro}` : ""}${a.montaje ? ` · sup. ${a.montaje.n}Ø${a.montaje.diametro}` : ""}`;
+  };
   const anotar = (p: FichaComprobacion, punto: Vec2) => {
     usadas.add(claseAprovechamiento(p));
     if (p.aprovechamiento !== null) extremos.push({ que: `aprovechamiento de ${p.clave}${p.manda ? ` (${p.manda.descripcion})` : ""}`, valor: p.aprovechamiento, unidad: "", objeto: p.pieza, punto, ...(p.manda?.comb ? { comb: p.manda.comb } : {}) });
@@ -231,12 +239,12 @@ export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobac
     }
   } else if (tipo === "vigas") {
     const vigas = new Map(pl.enPlanta(pl.f.vigas).map((v) => [v.id, v]));
-    // MD2: las viguetas de madera, debajo de las vigas, con la escuadría y el intereje del forjado
+    // MD2 y UN2: las viguetas, debajo de las vigas, con su sección o su armado
     for (const x of viguetasEnPlanta(s.q!, planta, fichas)) {
       dibujadas++;
-      for (const a of x.bandas) P.push({ tipo: "poligono", anillos: [a], estilo: "contorno", relleno: relleno(x.p), objeto: x.p.pieza });
+      for (const a of x.bandas) P.push({ tipo: "poligono", anillos: anillosBanda(a), estilo: "contorno", relleno: relleno(x.p), objeto: x.p.pieza });
       anotar(x.p, x.punto);
-      textos.push({ tipo: "texto", p: x.punto, texto: `${x.p.pieza} · ${perfilDe(x.p)}`, tamano: 11, ancla: "medio", dy: 4, fondo: true, prioridad: 45, objeto: x.p.pieza });
+      textos.push({ tipo: "texto", p: x.punto, texto: `${x.p.pieza} · ${textoViguetas(x.p)}`, tamano: 11, ancla: "medio", dy: 4, fondo: true, prioridad: 45, objeto: x.p.pieza });
     }
     // Las barras (pares, correas, diagonales), igual, con su sección
     for (const x of barrasEnPlanta(pl.f, planta, fichas)) {

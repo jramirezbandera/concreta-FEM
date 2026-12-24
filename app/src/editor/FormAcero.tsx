@@ -13,7 +13,7 @@ export function FormAcero({ pieza }: { pieza: string }) {
   const { proyecto } = useVisor();
   const ed = proyecto.edicion;
   const m = ed?.proyecto.modelo;
-  const clase = m?.vigas?.some((v) => v.id === pieza) ? "viga" : m?.barras?.some((b) => b.id === pieza) ? "barra" : "pilar";
+  const clase = m?.vigas?.some((v) => v.id === pieza) ? "viga" : m?.barras?.some((b) => b.id === pieza) ? "barra" : m?.panos?.some((x) => x.id === pieza) ? "viguetas" : "pilar";
   const suyo = ed?.proyecto.armado?.acero?.[pieza];
   const clave = JSON.stringify(suyo ?? null);
   const delProyecto = useMemo(() => borradorAcero(suyo), [clave]); // eslint-disable-line react-hooks/exhaustive-deps -- por su contenido
@@ -23,7 +23,7 @@ export function FormAcero({ pieza }: { pieza: string }) {
     setBorrador(delProyecto);
     setError(null);
   });
-  const campos = camposAcero(clase);
+  const campos = camposAcero(clase === "viguetas" ? "viga" : clase);
   const cambiado = campos.some((c) => (borrador[c.clave] ?? "").trim() !== delProyecto[c.clave]);
   const escribir = (datos: ReturnType<typeof leerAcero>) => {
     if (!ed) return setError("El proyecto no se puede editar.");
@@ -33,7 +33,7 @@ export function FormAcero({ pieza }: { pieza: string }) {
   };
   return (
     <div className="px-3.5 pb-1" data-form-acero>
-      <h4>{clase === "viga" ? "Arriostramientos y pandeo" : "Pandeo"}</h4>
+      <h4>{clase === "viga" || clase === "viguetas" ? "Arriostramientos y pandeo" : "Pandeo"}</h4>
       <div className="mt-1 flex flex-col gap-1.5">
         {campos.map((c) => (
           <label key={c.clave} className="flex items-center justify-between gap-2 text-[12px] text-text-secondary" title={c.ayuda}>
@@ -69,6 +69,8 @@ export function FormAcero({ pieza }: { pieza: string }) {
       <p className="nota" style={{ marginInline: 0 }}>
         {clase === "viga"
           ? "Vacío, el programa decide: el ala superior va sujeta en continuo si el vano tiene un forjado encima y, si no, vuelca con la luz del vano; la inferior, con la luz. Las vigas que acometen a media luz no se cuentan solas: escriba la distancia entre ellas."
+          : clase === "viguetas"
+            ? "Vale para todas las viguetas del forjado. Vacío, con una capa de hormigón encima el ala superior va sujeta en continuo; sin ella, vuelca con la luz. La inferior, con la luz."
           : clase === "barra"
             ? "Vacío, el programa mira dónde la sujetan las piezas que llegan a ella en cada plano: las longitudes que ha tomado, en «Hipótesis de partida». Un β escrito multiplica la longitud entera."
             : "La pieza se comprueba con su longitud entre nudos (β = 1): los esfuerzos llevan ya el segundo orden global y la imperfección. Escriba otro β si la pieza no pandea así."}

@@ -287,7 +287,7 @@ function esperado(f: ModeloFisico, p: PiezaSolida, compilado: CompiladoSolido | 
   }
   if (p.tipo === "pano") {
     const x = f.panos!.find((y) => y.id === p.id)!;
-    const s = sec(x.seccion);
+    const s = sec(x.seccion!);
     if (!compilado) return { nominal: formaSeccion(s)!.h * areaRegion(x), quitado: 0 };
     let L = 0;
     // El macizo: la región menos lo que cubre la banda de un intereje de cada vigueta (no se solapan)

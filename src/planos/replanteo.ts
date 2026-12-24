@@ -16,6 +16,7 @@ import { ejesVistos, rotuloCota, DISPERSION_EJE } from "../agente/render/ejes.ts
 import { anchoViga, anillosPilar, ejeSeccion, etiquetaLosa, etiquetaPano, huellaMuro, huellaSeccion, huellasVigasPlanta, PlantaFisica, porId } from "../agente/render/modelo.ts";
 import { puntoEnPolilinea, puntoInterior } from "../agente/render/escena.ts";
 import { textoZapata, textoZapataCombinada } from "../comprobaciones/armado.ts";
+import { seccionDePano } from "../compilador/vigueta.ts";
 import { casetonesLosa } from "../compilador/abacos.ts";
 import { ejesDe } from "../compilador/ejes.ts";
 import { murosDeFabrica } from "../compilador/fabrica.ts";
@@ -647,7 +648,7 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
       const anillos = [l.contorno as Vec2[], ...((l.huecos ?? []) as Vec2[][])];
       // Su nombre y, siempre, lo que es (el canto, o el canto y el intereje)
       const { nombre, ...sin } = l;
-      const [id, ...resto] = ("seccion" in sin ? etiquetaPano(sin, f.secciones.find((s) => s.id === sin.seccion)) : etiquetaLosa(sin)).split(" · ");
+      const [id, ...resto] = ("espesor" in sin ? etiquetaLosa(sin) : etiquetaPano(sin, seccionDePano(f, sin))).split(" · ");
       const lineas = [{ texto: nombre ?? id!, h: LETRA.forjado, negrita: true }, ...(resto.length ? [{ texto: resto.join(" · "), h: LETRA.pieza }] : [])];
       const c = cajaDe(l.contorno);
       const g = puntoInterior(anillos);
@@ -663,7 +664,7 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
         }
       sitios.sort((a, b) => a.coste! - b.coste!);
       poner(sitios.length ? sitios : [{ textos: bloque(g, lineas, k, { h: "centro" }) }], `del forjado ${l.id}`);
-      if (!("seccion" in l)) {
+      if ("espesor" in l) {
         if (l.reticular) return;
         // Las dos aspas de una losa maciza, según sus dos direcciones de armado, junto al rótulo
         for (const R of [9, 6.5]) {

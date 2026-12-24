@@ -29,6 +29,7 @@ import type { ResultadoCompilacion } from "../compilador/compilar.ts";
 import type { Consultas, ExtremoDiagrama, SegundoOrdenConsulta } from "../compilador/consultas.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import { inclinacionFisico } from "../compilador/inclinacion.ts";
+import { nombreChapa } from "../compilador/vigueta.ts";
 import { DELTA_MUESTRAS } from "../compilador/esfuerzosFranjas.ts";
 import type { EmplazamientoEdificio, ModeloFisico, Vec2 } from "../compilador/fisico.ts";
 import type { ObraProyecto } from "./obra.ts";
@@ -117,7 +118,7 @@ export interface ResumenPlanta {
   /** `desnivel` (m), sólo si el forjado lo tiene (fase DN). */
   /** Fase LI: de una losa inclinada, `pendiente` (0,3 es el 30 %), `rampa` si baja a la planta de debajo y `m2Reales` (su superficie; `m2` es en planta). */
   losas?: { id: string; m2: number; espesor: number; tipo: "maciza" | "reticular"; desnivel?: number; pendiente?: number; rampa?: true; m2Reales?: number }[];
-  panos?: { id: string; m2: number; direccion: number; intereje: number; desnivel?: number; pendiente?: number; rampa?: true; m2Reales?: number }[];
+  panos?: { id: string; m2: number; direccion: number; intereje: number; /** UN4: de chapa colaborante, su chapa y su canto (el intereje es el de las franjas de cálculo). */ chapa?: string; desnivel?: number; pendiente?: number; rampa?: true; m2Reales?: number }[];
   /** Tramos de muro que llegan a la planta: número y longitud en planta. */
   muros?: { n: number; m: number };
   /** Carga vertical por caso (−ΣFz de lo que recibe la planta, kN; el peso propio incluido). */
@@ -211,7 +212,7 @@ export function resumen(p: Proyecto, c: Extract<ResultadoCompilacion, { valido: 
     const losas = (f.losas ?? []).filter((l) => l.planta === pl.id);
     if (losas.length) r.losas = losas.map((l) => ({ id: l.id, m2: area(l.contorno) - (l.huecos ?? []).reduce((s, h) => s + area(h), 0), espesor: l.espesor, tipo: l.reticular ? "reticular" : "maciza", ...(l.desnivel ? { desnivel: l.desnivel } : {}), ...inclinada(l.id, area(l.contorno) - (l.huecos ?? []).reduce((s, h) => s + area(h), 0)) }));
     const panos = (f.panos ?? []).filter((x) => x.planta === pl.id);
-    if (panos.length) r.panos = panos.map((x) => ({ id: x.id, m2: area(x.contorno) - (x.huecos ?? []).reduce((s, h) => s + area(h), 0), direccion: x.direccion, intereje: x.intereje, ...(x.desnivel ? { desnivel: x.desnivel } : {}), ...inclinada(x.id, area(x.contorno) - (x.huecos ?? []).reduce((s, h) => s + area(h), 0)) }));
+    if (panos.length) r.panos = panos.map((x) => ({ id: x.id, m2: area(x.contorno) - (x.huecos ?? []).reduce((s, h) => s + area(h), 0), direccion: x.direccion, intereje: x.intereje, ...(x.chapa ? { chapa: nombreChapa(x.chapa) } : {}), ...(x.desnivel ? { desnivel: x.desnivel } : {}), ...inclinada(x.id, area(x.contorno) - (x.huecos ?? []).reduce((s, h) => s + area(h), 0)) }));
     const muros = (f.muros ?? []).filter((m) => i >= k.get(m.hasta)! && i < k.get(m.desde)!);
     if (muros.length) r.muros = { n: muros.length, m: muros.reduce((s, m) => s + longitud(m.puntos), 0) };
     const sub = porPlanta.get(pl.id)!;

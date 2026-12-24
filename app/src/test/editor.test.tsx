@@ -510,16 +510,21 @@ describe("Forjados: cambiar el tipo en la tabla", () => {
     escribirEnFila("forjados", "L2", { tipo: "unidireccional" });
     const fila = () => hoja("forjados").querySelector('tr[data-id="L2"]')!;
     const celda = (clave: string) => fila().querySelectorAll("td")[DEF_TABLAS.forjados.columnas.findIndex((c) => c.clave === clave) + 1]!;
-    // Pendiente: se ve como queda (sin canto ni nervio, la vigueta y la dirección por poner) y el modelo no cambia
+    // Pendiente: se ve como queda (UN: el canto pasa a bovedilla y capa; falta la dirección de las viguetas) y el modelo no cambia
     expect(fila().getAttribute("data-pendiente")).toBe("true");
     expect(celda("tipo").textContent).toContain("unidireccional");
     expect(celda("espesor").textContent).toBe("");
-    expect(celda("seccion").className).toContain("falta");
-    expect(celda("nervio").className).toContain("na");
+    expect(celda("cantoBovedilla").textContent).toBe("0,25");
+    expect(celda("direccion").className).toContain("falta");
+    expect(celda("abacos").className).toContain("na");
     expect(screen.getByText(/L2: falta/)).toBeTruthy();
     expect(container.querySelector("[data-huella]")?.getAttribute("data-huella")).toBe(huella(p));
 
-    escribirEnFila("forjados", "L2", { direccion: "90", pp: "3,5", seccion: "VT-70" });
+    // Con la dirección ya tiene lo que necesita: pasa a los paños, por sus medidas
+    escribirEnFila("forjados", "L2", { direccion: "90" });
+    expect(screen.getByText(/L2 es ahora unidireccional/)).toBeTruthy();
+    // Y con la sección de una vigueta, las medidas se vacían
+    escribirEnFila("forjados", "L2", { pp: "3,5", seccion: "VT-70" });
     const { escribirFila } = await import("../../../src/editor/edicion.ts");
     const f = DEF_TABLAS.forjados.fila(p.modelo.losas!.find((x) => x.id === "L2")! as never, (await import("../../../src/editor/tablas.ts")).contexto(p.modelo));
     const r = escribirFila(p, "forjados", "L2", { ...f, tipo: "unidireccional", espesor: "", material: "", pp: "3,5", direccion: "90", nervio: "", capa: "", caseton: "", abacos: "", multiplicadores: "", seccion: "VT-70" });
@@ -528,7 +533,6 @@ describe("Forjados: cambiar el tipo en la tabla", () => {
     expect(r.proyecto.modelo.panos!.map((x) => x.id)).toEqual(["F1", "L2"]);
     await waitFor(() => expect(container.querySelector("[data-huella]")?.getAttribute("data-huella")).toBe(huella(r.proyecto)), { timeout: 30_000 });
     expect(fila().getAttribute("data-pendiente")).toBe("false");
-    expect(screen.getByText(/L2 es ahora unidireccional/)).toBeTruthy();
   }, 120_000);
 });
 

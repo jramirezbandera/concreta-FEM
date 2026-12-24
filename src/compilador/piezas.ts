@@ -522,7 +522,7 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
     for (let q = 0; q + 1 < v.cadena.length; q++)
       for (const e of [0, 1] as const) {
         const [x, otro] = [v.cadena[q + e]!, v.cadena[q + 1 - e]!];
-        const l: Lado = { v: iv, q, vuela: otro.apoyo === "libre", continua: pc.seccion.material !== "madera" || !!pc.pano.continuas };
+        const l: Lado = { v: iv, q, vuela: otro.apoyo === "libre", continua: pc.pano.continuas ?? pc.seccion.material !== "madera" };
         const ls = enNudo.get(x.nudo);
         if (ls) ls.push(l);
         else enNudo.set(x.nudo, [l]);
@@ -566,8 +566,9 @@ export function construirPiezas(ctx: Contexto, topo: Topologia, losas: Losas, di
         continue;
       }
       n++;
-      const deMadera = pc.seccion.material === "madera";
-      const [ai, aj] = [deMadera && na.apoyo !== "libre" && articulada(iv, q, na.nudo), deMadera && nb.apoyo !== "libre" && articulada(iv, q, nb.nudo)];
+      // UN: las metálicas y las chapas colaborantes, si se dice que no son continuas
+      const vanoAVano = pc.seccion.material === "madera" || ((pc.seccion.material === "acero" || !!pc.pano.chapa) && pc.pano.continuas === false);
+      const [ai, aj] = [vanoAVano && na.apoyo !== "libre" && articulada(iv, q, na.nudo), vanoAVano && nb.apoyo !== "libre" && articulada(iv, q, nb.nudo)];
       // C4-c (E2-3): sin torsión entre dos apoyos; un voladizo la conserva
       const sinT = na.apoyo !== "libre" && nb.apoyo !== "libre";
       const libI: Seis<boolean> | null = sinT || ai ? [false, false, false, sinT, ai, ai] : null;

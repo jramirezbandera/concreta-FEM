@@ -37,7 +37,7 @@ import { wkMax } from "../concreta/data/factors.ts";
 import { dec } from "../concreta/lib/units/format.ts";
 import type { RCBeamInputs } from "../concreta/data/defaults.ts";
 import { gruposDe, inferiorDeZona, ramasDe, superiorDeZona, type ArmadoViga, type BarrasSeccion, type CercosViga } from "../armado.ts";
-import type { DemandasVano, DemandasViga, DemandasZona, ExtremoViga, ZonaViga } from "../demandas/vigas.ts";
+import type { DemandasVano, DemandasViga, DemandasZona, ExtremoViga, FlechaVano, ZonaViga } from "../demandas/vigas.ts";
 import { filasSismoViga, motivoVigaDuctil, MU_ALTA } from "../sismoArmado.ts";
 import { losQueMandan, TRACCION_MINIMA, type InteraccionZona } from "../demandas/interaccion.ts";
 import { resistencias } from "./gammas.ts";
@@ -285,9 +285,13 @@ export function flechaVano(g: GeometriaViga, a: ArmadoViga, v: DemandasVano): Fl
   const cercos = zona ? armaduraZona(a, zona).cercos : a.cercos;
   const d = g.h - a.recubrimiento - cercos.diametro - barras.diametro / 2;
   const As = barras.n * getBarArea(barras.diametro);
-  const factor = (M: number, phiEf: number) => crackedDeflectionFactor({ b: g.b, h: g.h, fck: g.fck, As, d, Mcp: M, phiEf });
+  return flechaConFactor(f, a.phiEf, (M, phiEf) => crackedDeflectionFactor({ b: g.b, h: g.h, fck: g.fck, As, d, Mcp: M, phiEf }));
+}
+
+/** La flecha de `flechaVano` con el factor de sección fisurada que se dé (el de una sección en T, en las viguetas): de un momento (kN·m) y un φef. */
+export function flechaConFactor(f: FlechaVano, fluencia: number, factor: (M: number, phiEf: number) => { k: number; zeta: number }): FlechaComprobada {
   const mayor = (l: readonly { momento: number }[]) => l.reduce((m, x) => Math.max(m, x.momento), 0);
-  const dif = factor(mayor(f.cuasipermanente), Math.max(0, a.phiEf));
+  const dif = factor(mayor(f.cuasipermanente), Math.max(0, fluencia));
   const kInst = factor(mayor(f.caracteristica), 0).k;
   const kPp = f.pesoPropio ? factor(f.pesoPropio.momento, 0).k : 0;
   let total = { valor: 0, s: f.s[0]!, comb: f.cuasipermanente[0]?.comb ?? "" };

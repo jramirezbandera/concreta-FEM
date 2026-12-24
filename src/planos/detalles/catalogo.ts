@@ -3,7 +3,8 @@
  * familia y cuándo toca en una obra. Los que tocan salen solos en los planos, y el proyecto guarda sólo
  * los que el usuario quita o añade (`planos.detalles`). Puro: mira el modelo y el armado, sin calcular.
  */
-import type { Losa, Muro, Pilar, Seccion, Viga } from "../../compilador/fisico.ts";
+import type { Losa, Muro, PanoUnidireccional, Pilar, Seccion, Viga } from "../../compilador/fisico.ts";
+import { cantoDePano } from "../../compilador/vigueta.ts";
 import { pilaresEnLosa } from "../../compilador/abacos.ts";
 import { desnivelesVigasFisico } from "../../compilador/desniveles.ts";
 import { distanciaASegmento, distanciaEntreSegmentos, puntoEnRegion, type Region } from "../../compilador/poligonos.ts";
@@ -224,7 +225,7 @@ function motivosDetalles(p: ProyectoPlanos): Map<string, string> {
     }
   }
   // Los forjados de una planta que se tocan: con distinta cota, o un reticular con una maciza
-  const canto = (x: { espesor?: number; seccion?: string }) => x.espesor ?? medidasSeccion(seccion.get(x.seccion ?? ""))?.h ?? 0.3;
+  const canto = (x: Losa | PanoUnidireccional) => ("espesor" in x ? x.espesor : (cantoDePano(f, x) ?? 0.3));
   for (const [, xs] of forjados)
     xs.forEach((a, i) =>
       xs.slice(i + 1).forEach((b) => {

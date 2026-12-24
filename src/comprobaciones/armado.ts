@@ -404,6 +404,92 @@ export function erroresArmadoViga(t: ArmadoVanoViga): string[] {
   return r;
 }
 
+// ─── Viguetas de hormigón (UN2) ─────────────────────────────────────────────────────────────────
+
+/**
+ * UN2: el armado de las viguetas de hormigón de un forjado unidireccional, el mismo en todas y en todos sus
+ * vanos. Barras por vigueta (por nervio).
+ */
+export interface ArmadoViguetas {
+  /** Inferior, de apoyo a apoyo: la de la vigueta, si es prefabricada. */
+  inferior: BarrasCara;
+  /** Los negativos: superior sobre cada apoyo, en el cuarto de la luz de cada vano (y en todo un voladizo). */
+  negativos?: BarrasCara;
+  /** Superior de montaje, corrida: se suma a los negativos. Sólo hace falta si el centro de un vano tracciona por arriba. */
+  montaje?: BarrasCara;
+  /** Cercos de dos ramas (o la celosía de la vigueta), en toda su longitud; sin ellos, el nervio resiste el cortante solo. */
+  cercos?: Cercos;
+  /** Lo que ha puesto el usuario («inferior», «negativos», «montaje», «cercos»): «Proponer» lo conserva. */
+  fijas?: string[];
+}
+
+/** «2Ø12 · negativos 1Ø16 · cØ6/150». */
+export function textoArmadoViguetas(a: ArmadoViguetas): string {
+  return [`${a.inferior.n}Ø${a.inferior.diametro}`, a.negativos ? `negativos ${a.negativos.n}Ø${a.negativos.diametro}` : null, a.montaje ? `montaje ${a.montaje.n}Ø${a.montaje.diametro}` : null, a.cercos ? `cØ${a.cercos.diametro}/${a.cercos.separacion}` : null].filter(Boolean).join(" · ");
+}
+
+/** Lo que no vale del armado de unas viguetas, en palabras; vacío si es un dato admisible. */
+export function erroresArmadoViguetas(a: ArmadoViguetas): string[] {
+  if (!a || typeof a !== "object") return ["tiene que ser { inferior, negativos?, montaje?, cercos? }"];
+  const r: string[] = erroresFijas(a);
+  if (!a.inferior) r.push("falta la armadura inferior");
+  for (const [b, que] of [[a.inferior, "la armadura inferior"], [a.negativos, "los negativos"], [a.montaje, "el montaje"]] as const) {
+    if (!b) continue;
+    if (!(Number.isInteger(b.n) && b.n >= 1)) r.push(`${que}: ${String(b.n)} barras no vale (un entero ≥ 1)`);
+    if (!DIAMETROS.includes(b.diametro)) r.push(`${que}: Ø${String(b.diametro)} no es un diámetro de barra (${DIAMETROS.join(", ")})`);
+  }
+  if (a.cercos) {
+    if (!DIAMETROS.includes(a.cercos.diametro)) r.push(`los cercos: Ø${String(a.cercos.diametro)} no es un diámetro de barra (${DIAMETROS.join(", ")})`);
+    if (!(Number.isFinite(a.cercos.separacion) && a.cercos.separacion > 0)) r.push(`los cercos: la separación ${String(a.cercos.separacion)} no vale (mm, > 0)`);
+  }
+  return r;
+}
+
+// ─── Chapa colaborante (UN4) ────────────────────────────────────────────────────────────────────
+
+/** Una parrilla o unas barras sueltas: Ø y separación, mm. */
+export interface BarrasCada {
+  diametro: number;
+  separacion: number;
+}
+
+/**
+ * UN4: lo que se decide de un forjado de chapa colaborante además de la chapa (que está en el modelo, con su
+ * espesor y su canto): los puntales del hormigonado y las armaduras de arriba, las mismas en todo el forjado.
+ */
+export interface ArmadoChapa {
+  /** Filas de puntales por vano mientras fragua el hormigón: 0, 1 (a media luz) o 2 (a los tercios). */
+  puntales: number;
+  /** La malla de arriba, en las dos direcciones y en todo el forjado. */
+  malla: BarrasCada;
+  /** Barras de arriba sobre cada apoyo, a lo largo de los nervios, en 0,3 veces la luz a cada lado (y en todo un voladizo): se suman a la malla. */
+  negativos?: BarrasCada;
+  /** Lo que ha puesto el usuario («puntales», «malla», «negativos»): «Proponer» lo conserva. */
+  fijas?: string[];
+}
+
+/** «1 puntal por vano · malla Ø6/200 · negativos Ø10/200». */
+export function textoArmadoChapa(a: ArmadoChapa): string {
+  return [a.puntales ? `${a.puntales} ${a.puntales === 1 ? "puntal" : "puntales"} por vano` : "sin puntales", `malla Ø${a.malla.diametro}/${a.malla.separacion}`, a.negativos ? `negativos Ø${a.negativos.diametro}/${a.negativos.separacion}` : null].filter(Boolean).join(" · ");
+}
+
+/** Los diámetros de una malla electrosoldada, mm: también los de 4 y 5, que no son de barra suelta. */
+export const DIAMETROS_MALLA = [4, 5, ...DIAMETROS];
+
+/** Lo que no vale del armado de una chapa colaborante, en palabras; vacío si es un dato admisible. */
+export function erroresArmadoChapa(a: ArmadoChapa): string[] {
+  if (!a || typeof a !== "object") return ["tiene que ser { puntales, malla, negativos? }"];
+  const r: string[] = erroresFijas(a);
+  if (!(Number.isInteger(a.puntales) && a.puntales >= 0 && a.puntales <= 4)) r.push(`los puntales por vano: ${String(a.puntales)} no vale (un entero de 0 a 4)`);
+  if (!a.malla) r.push("falta la malla");
+  for (const [b, que, vale] of [[a.malla, "la malla", DIAMETROS_MALLA], [a.negativos, "los negativos", DIAMETROS]] as const) {
+    if (!b) continue;
+    if (!vale.includes(b.diametro)) r.push(`${que}: Ø${String(b.diametro)} no es un diámetro (${vale.join(", ")})`);
+    if (!(Number.isFinite(b.separacion) && b.separacion > 0)) r.push(`${que}: la separación ${String(b.separacion)} no vale (mm, > 0)`);
+  }
+  return r;
+}
+
 // ─── Forjados (CO3) ─────────────────────────────────────────────────────────────────────────────
 
 /** Las cuatro armaduras de una losa: X (su dirección 1) o Y (la 2), inferior o superior (las de `agente/armaduraBase.ts`). */

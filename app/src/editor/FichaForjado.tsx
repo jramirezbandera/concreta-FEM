@@ -25,7 +25,7 @@ import { longitudCaracteristica } from "../../../src/compilador/cimentacion.ts";
 import { MALLA_CIMENTACION } from "../../../src/compilador/fisico.ts";
 import { materialElastico } from "../../../src/compilador/secciones.ts";
 import { fraccionAbacos, MULTIPLICADORES, rigidezAligerado, textoMultiplicadores, type RigidezAligerado } from "../../../src/editor/ficha.ts";
-import { desglosePesoFila, leerBalasto, leerProcedencia, ppObligatorio, type Contexto } from "../../../src/editor/tablas.ts";
+import { desglosePesoFila, leerBalasto, leerProcedencia, ppObligatorio, tipologiaFila, type Contexto } from "../../../src/editor/tablas.ts";
 import { leerNumero, type Fila } from "../../../src/editor/celdas.ts";
 import type { MultiplicadoresLamina } from "../../../src/elementos/lamina.ts";
 import { Grupo } from "../componentes/Grupo.tsx";
@@ -204,8 +204,8 @@ export function PesoForjado({ id, fila, ctx, escribir }: Props) {
     if (!ppObligatorio(fila, ctx)) return null;
     return (
       <p className="nota">
-        {tipo === "reticular" ? "Con un casetón perdido de otro material" : "Con una vigueta que no es una T más estrecha que el intereje"} el peso propio no sale solo: escríbalo
-        {tipo === "unidireccional" ? ", con las bovedillas" : ", o dé el relleno de su ficha"}.
+        {tipo === "reticular" ? "Con un casetón perdido de otro material" : tipologiaFila(fila, ctx) === "madera" ? "Con viguetas de madera" : tipologiaFila(fila, ctx) === "metalica" ? "Con viguetas metálicas sin su capa de hormigón (0 si no llevan)" : "Con esa vigueta"} el peso propio no sale solo: escríbalo
+        {tipo === "unidireccional" ? (tipologiaFila(fila, ctx) === "madera" ? ", con el tablero" : ", con las bovedillas") : ", o dé el relleno de su ficha"}.
       </p>
     );
   }
@@ -225,7 +225,7 @@ export function PesoForjado({ id, fila, ctx, escribir }: Props) {
       ) : (
         <>
           <p>
-            Peso propio{tipo === "reticular" ? " de lo aligerado" : ""}: hormigón {n(d.gamma)} kN/m³ × {n(d.hormigon)} m³/m² + {relleno} = <b>{n(d.pp, 2)} kN/m²</b>
+            Peso propio{tipo === "reticular" ? " de lo aligerado" : ""}: {d.perfiles ? `perfiles ${n(d.perfiles, 2)} + ` : ""}hormigón {n(d.gamma)} kN/m³ × {n(d.hormigon)} m³/m² + {d.chapa !== undefined ? `chapa ${n(d.chapa, 2)}` : relleno} = <b>{n(d.pp, 2)} kN/m²</b>
             {tipo === "reticular" ? `; los ábacos, macizos: ${n(d.gamma)} × canto.` : "."}
           </p>
           {d.metodo === "estimado" && d.pesoHueco > 0 && !conEscrito && (

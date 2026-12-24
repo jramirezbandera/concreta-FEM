@@ -21,7 +21,9 @@ import type { PlantillaCargas } from "../../../src/editor/dibujo/cargas.ts";
 import { casoCargasMuertas } from "../../../src/editor/casos.ts";
 import { nieveObra } from "../../../src/compilador/nieve.ts";
 import type { Operacion } from "../../../src/editor/operaciones.ts";
-import { leerBalasto, type NombreTabla } from "../../../src/editor/tablas.ts";
+import { leerChapa } from "../../../src/editor/chapas.ts";
+import { CHAPA_TIPICA, leerBalasto, VIGUETA_TIPICA, type NombreTabla } from "../../../src/editor/tablas.ts";
+import { materialDePano, seccionDePano } from "../../../src/compilador/vigueta.ts";
 import { LONGITUD_MAXIMA } from "../../../src/editor/celdas.ts";
 import { esEditar, type NombreEditar, type PlantillaEditar } from "../../../src/editor/dibujo/editar.ts";
 import { esPlantillaDxf, type NombrePlantillaDxf } from "../../../src/editor/dibujo/herramientaPlantilla.ts";
@@ -146,11 +148,45 @@ function materialPorDefecto(m: ModeloFisico, xs: readonly { material: string }[]
  */
 function forjadoEfectivo(m: ModeloFisico, t: PlantillaForjado, obra?: ObraProyecto): PlantillaForjado {
   const tipo = t.tipo ?? "maciza";
-  const valida = (s: string | undefined) => (s && m.secciones.some((x) => x.id === s) ? s : undefined);
   const materialValido = (s: string | undefined) => (s && m.materiales.some((x) => x.id === s) ? s : undefined);
   if (tipo === "unidireccional") {
     const u = m.panos?.at(-1);
-    return { ...t, tipo, intereje: t.intereje ?? u?.intereje ?? 0.7, seccion: valida(t.seccion) ?? valida(u?.seccion) ?? m.secciones.find((s) => s.forma === "T")?.id, bovedilla: t.bovedilla ?? u?.bovedilla, direccion: t.direccion ?? u?.direccion };
+    // UN: del último, si es de las mismas viguetas; una T dada con su sección, por sus medidas
+    const deFamilia = (tp: "acero" | "madera") => (s: string | undefined) => (s && m.materiales.find((x) => x.id === m.secciones.find((y) => y.id === s)?.material)?.tipo === tp ? s : undefined);
+    const su = u && seccionDePano(m, u);
+    const tipoU = u && materialDePano(m, u)?.tipo;
+    const vigueta = t.vigueta ?? (u?.chapa ? "chapa" : tipoU === "acero" ? "metalica" : tipoU === "madera" ? "madera" : "hormigon");
+    const comun = { ...t, tipo, vigueta, bovedilla: t.bovedilla ?? u?.bovedilla, direccion: t.direccion ?? u?.direccion };
+    if (vigueta === "chapa") {
+      const deU = u?.chapa && (({ canto: _c, material: _m, ...x }) => x)(u.chapa);
+      const de = leerChapa(CHAPA_TIPICA.chapa);
+      return {
+        ...comun,
+        seccion: undefined,
+        chapa: t.chapa ?? deU ?? (typeof de === "object" ? de : undefined),
+        espesor: t.espesor ?? u?.chapa?.canto ?? CHAPA_TIPICA.canto,
+        continuas: t.continuas ?? (u?.chapa ? u.continuas : undefined),
+        material: materialValido(t.material) ?? materialValido(obra?.materiales?.forjados) ?? materialValido(u?.chapa?.material) ?? materialPorDefecto(m, m.losas ?? []),
+      };
+    }
+    if (vigueta === "hormigon") {
+      const T = su?.forma === "T" && tipoU === "hormigon" && !u?.chapa ? su : undefined;
+      const mu = T && m.materiales.find((x) => x.id === T.material)?.id;
+      const V = VIGUETA_TIPICA;
+      return {
+        ...comun,
+        seccion: undefined,
+        intereje: t.intereje ?? (T ? u!.intereje : V.intereje),
+        nervio: t.nervio ?? T?.bw ?? V.nervio,
+        cantoBovedilla: t.cantoBovedilla ?? (T ? Math.round((T.h - T.hf) * 1e9) / 1e9 : V.bovedilla),
+        capa: t.capa ?? T?.hf ?? V.capa,
+        material: materialValido(t.material) ?? materialValido(obra?.materiales?.forjados) ?? mu ?? materialPorDefecto(m, m.losas ?? []),
+      };
+    }
+    const igual = (vigueta === "metalica") === (tipoU === "acero") && (vigueta === "madera") === (tipoU === "madera") ? u : undefined;
+    const suya = deFamilia(vigueta === "metalica" ? "acero" : "madera");
+    const seccion = suya(t.seccion) ?? suya(igual?.seccion) ?? m.secciones.find((s) => suya(s.id))?.id;
+    return { ...comun, seccion, intereje: t.intereje ?? igual?.intereje ?? VIGUETA_TIPICA.intereje, continuas: t.continuas ?? igual?.continuas, ...(vigueta === "metalica" ? { capa: t.capa ?? igual?.capa ?? VIGUETA_TIPICA.capa } : {}) };
   }
   const losas = (m.losas ?? []).filter((l) => (l.cimentacion ? "cimentacion" : l.reticular ? "reticular" : "maciza") === tipo);
   const u = losas.at(-1);
@@ -190,7 +226,7 @@ export function plantillasEfectivas(m: ModeloFisico | null, t: Plantillas, caso?
 }
 
 const ALINEAR: { v: Alinear; texto: string; ayuda: string }[] = [
-  { v: "eje", texto: "Eje", ayuda: "Eje a eje, por el punto fijo de los pilares." },
+  { v: "eje", texto: "Eje", ayuda: "El eje de la viga, por donde se hace clic." },
   { v: "izquierda", texto: "Cara izq.", ayuda: "La cara izquierda de la viga (según el sentido del dibujo) va en la del pilar en los tramos que nacen o acaban en uno, y en la línea dibujada en los demás." },
   { v: "derecha", texto: "Cara der.", ayuda: "La cara derecha de la viga (según el sentido del dibujo) va en la del pilar en los tramos que nacen o acaban en uno, y en la línea dibujada en los demás." },
 ];
@@ -742,15 +778,17 @@ export function NumeroCampo({ etiqueta, unidad, valor, onCambio, ayuda, falta, c
  * secciones en el proyecto, sólo crearla. Crear una sección es un paso de deshacer; la plantilla no
  * es del modelo, así que elegirla no lo es.
  */
-export function CampoSeccion({ modelo: m, valor, tipo, editar, onCambio, etiqueta = "sección" }: { modelo: ModeloFisico; valor: string | undefined; tipo: "P" | "V" | "B" | "vigueta"; editar: Props["editar"]; onCambio: (s: string) => void; etiqueta?: string }) {
-  const ninguna = !m.secciones.length;
+/** `familia` (UN, las viguetas): sólo las secciones de ese material, y la nueva, de él. */
+export function CampoSeccion({ modelo: m, valor, tipo, editar, onCambio, etiqueta = "sección", familia }: { modelo: ModeloFisico; valor: string | undefined; tipo: "P" | "V" | "B" | "vigueta"; editar: Props["editar"]; onCambio: (s: string) => void; etiqueta?: string; familia?: "acero" | "madera" }) {
+  const secciones = familia ? m.secciones.filter((s) => m.materiales.find((x) => x.id === s.material)?.tipo === familia) : m.secciones;
+  const ninguna = !secciones.length;
   // Una barra (BN): lo habitual es un perfil de acero, como en la tabla Barras
-  const uso: UsoSeccion | null = tipo === "P" ? "pilar" : tipo === "V" ? "viga" : tipo === "B" ? null : "vigueta";
+  const uso: UsoSeccion | null = tipo === "P" ? "pilar" : tipo === "V" ? "viga" : tipo === "B" || familia ? null : "vigueta";
   const abrir = (eleccion: string) =>
     abrirGestor({
       coleccion: "secciones",
       ...(eleccion === EDITAR && valor ? { id: valor } : { nueva: true }),
-      ...(uso ? { uso } : { familia: "acero" as const }),
+      ...(uso ? { uso } : { familia: familia ?? ("acero" as const) }),
       para: `la plantilla de ${tipo === "P" ? "Pilar" : tipo === "V" ? "Viga" : tipo === "B" ? "Barra" : "Forjado"}`,
       alElegir: (id, crear) => {
         if (crear.length) {
@@ -770,13 +808,13 @@ export function CampoSeccion({ modelo: m, valor, tipo, editar, onCambio, etiquet
       {ninguna ? (
         <button type="button" className="btn btn-p" data-falta-campo onClick={() => abrir(NUEVA)}>
           <Plus size={14} />
-          Nueva sección…
+          {familia === "acero" ? "Nuevo perfil…" : "Nueva sección…"}
         </button>
       ) : (
         <div className="flex min-w-0 gap-1">
           <select className="sel min-w-0 flex-1" value={valor ?? ""} data-error={!valor || undefined} data-falta-campo={!valor || undefined} aria-label="Sección" onChange={(x) => (esDelGestor(x.target.value) ? abrir(x.target.value) : onCambio(x.target.value))}>
             {!valor && <option value="">(ninguna)</option>}
-            {m.secciones.map((s) => (
+            {secciones.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.id}
               </option>
@@ -788,7 +826,7 @@ export function CampoSeccion({ modelo: m, valor, tipo, editar, onCambio, etiquet
           </button>
         </div>
       )}
-      <p>{ninguna ? "Ninguna en el proyecto: créela con su tipo y medidas." : elegida ? describirSeccion(elegida) : ""}</p>
+      <p>{ninguna ? familia === "acero" ? "Ninguno en el proyecto: elíjalo del catálogo." : familia ? "Ninguna de madera en el proyecto: créela con sus medidas." : "Ninguna en el proyecto: créela con su tipo y medidas." : elegida ? describirSeccion(elegida) : ""}</p>
     </div>
   );
 }

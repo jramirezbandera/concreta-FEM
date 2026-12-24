@@ -3,7 +3,7 @@
  * tarjetas, y dónde queda respecto a la cota de su planta. La sección acotada es de `CroquisForjado.tsx`.
  */
 import type { ReactNode } from "react";
-import type { TipoForjado } from "../../../src/editor/tablas.ts";
+import type { TipoForjado, TipologiaVigueta } from "../../../src/editor/tablas.ts";
 import { Grupo } from "../componentes/Grupo.tsx";
 import { fmt } from "../fmt.ts";
 import { useLetra } from "./CroquisForjado.tsx";
@@ -44,6 +44,55 @@ export function TiposForjado({ valor, onCambio }: { valor: TipoForjado; onCambio
       {TIPOS.map((t) => (
         <button key={t.tipo} type="button" role="radio" aria-checked={valor === t.tipo} title={t.que} onClick={() => valor !== t.tipo && onCambio(t.tipo)}>
           <LosaMini tipo={t.tipo} />
+          {t.nombre}
+        </button>
+      ))}
+    </Grupo>
+  );
+}
+
+/** La sección de un forjado de viguetas en pequeño: dos viguetas con lo que llevan entre ellas y encima. */
+function ViguetaMini({ tipo }: { tipo: TipologiaVigueta }) {
+  const I = (x: number) => `M${x - 5} 12h10M${x - 5} 28h10M${x} 12v16`;
+  return (
+    <svg className="losa-mini" viewBox="0 0 64 34" width={64} height={34} aria-hidden="true">
+      {tipo === "hormigon" && <path d="M2 6h60v6H52v16h-6V12H18v16h-6V12H2z" className="lm-lado" />}
+      {tipo === "metalica" && (
+        <>
+          <path d="M2 6h60v5H2z" className="lm-lado" />
+          <path d={I(15) + I(49)} className="lm-perfil" />
+        </>
+      )}
+      {tipo === "chapa" && (
+        <>
+          <path d="M2 7h60v10h-8l-4 9H38l-4-9h-4l-4 9H14l-4-9H2z" className="lm-lado" />
+          <path d="M2 17h8l4 9h12l4-9h4l4 9h12l4-9h8" className="lm-perfil" />
+        </>
+      )}
+      {tipo === "madera" && (
+        <>
+          <path d="M2 6h60v4H2z" className="lm-cara" />
+          <path d="M11 10h8v18h-8zM45 10h8v18h-8z" className="lm-madera" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+const TIPOLOGIAS: readonly { tipo: TipologiaVigueta; nombre: string; que: string }[] = [
+  { tipo: "hormigon", nombre: "Hormigón", que: "Viguetas de hormigón: por el nervio, la bovedilla y la capa; la sección en T la saca el programa" },
+  { tipo: "metalica", nombre: "Metálicas", que: "Viguetas metálicas: por su perfil, con la capa de hormigón que lleven encima" },
+  { tipo: "chapa", nombre: "Chapa", que: "Losa sobre chapa colaborante: por el perfil de la chapa y el canto del forjado" },
+  { tipo: "madera", nombre: "Madera", que: "Viguetas de madera: por su escuadría, sin bovedillas" },
+];
+
+/** De qué son las viguetas de un unidireccional, en tarjetas. */
+export function TipologiasVigueta({ valor, onCambio }: { valor: TipologiaVigueta | null; onCambio: (t: TipologiaVigueta) => void }) {
+  return (
+    <Grupo rol="radiogroup" etiqueta="De qué es" className="v5-simbolos tipos-forjado de-dos">
+      {TIPOLOGIAS.map((t) => (
+        <button key={t.tipo} type="button" role="radio" aria-checked={valor === t.tipo} title={t.que} onClick={() => valor !== t.tipo && onCambio(t.tipo)}>
+          <ViguetaMini tipo={t.tipo} />
           {t.nombre}
         </button>
       ))}
@@ -131,16 +180,16 @@ export const AbacoMini = () => (
 );
 
 /** De qué sale el peso propio: lo que pone el hormigón y lo que pone el relleno, en una barra. */
-export function BarraPeso({ hormigon, relleno, pieza }: { hormigon: number; relleno: number; pieza: string }) {
-  const total = hormigon + relleno;
+export function BarraPeso({ hormigon, relleno, pieza, perfiles = 0 }: { hormigon: number; relleno: number; pieza: string; perfiles?: number }) {
+  const total = hormigon + relleno + perfiles;
   if (!(total > 0)) return null;
   return (
     <div className="barra-peso">
       <span className="barra-peso-barra" aria-hidden="true">
-        <i style={{ width: `${(100 * hormigon) / total}%` }} />
+        <i style={{ width: `${(100 * (hormigon + perfiles)) / total}%` }} />
       </span>
       <span>
-        Sale solo: hormigón {fmt(hormigon, 2)}
+        Sale solo: {perfiles > 0 && `perfiles ${fmt(perfiles, 2)} + `}hormigón {fmt(hormigon, 2)}
         {relleno > 0 && ` + ${pieza} ${fmt(relleno, 2)}`}
       </span>
     </div>

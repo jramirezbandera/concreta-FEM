@@ -120,7 +120,7 @@ const fila = (f: FilaViga): FilaResumenViga => ({
 });
 
 /** Las filas de agotamiento (dependen de la demanda); las demás son reglas de armado: cumplen o no. */
-export const AGOTAMIENTO = /(bending|shear|shear-max|cracking|flexotraccion|torsion-biela|torsion-cercos|torsion-longitudinal|suspension|interaction|torsion|traccion|NRd|MzRd|Nby|Nbz|int1|int2|cortante-y)$|^flecha-|^vuelco|^(flexion|flexocompresion|pandeo-[yz]|cortante-z|cortante-torsion)$/;
+export const AGOTAMIENTO = /(bending|shear|shear-max|cracking|flexotraccion|torsion-biela|torsion-cercos|torsion-longitudinal|suspension|interaction|torsion|traccion|NRd|MzRd|Nby|Nbz|int1|int2|cortante-y|rasante)$|^flecha-|^obra\/|^cortante\/|^vuelco|^(flexion|flexocompresion|pandeo-[yz]|cortante-z|cortante-torsion)$/;
 
 /** La fila que manda: la que falla, si falla alguna; si no, la de agotamiento de mayor aprovechamiento. */
 function manda(c: ComprobacionVano): FilaViga | undefined {

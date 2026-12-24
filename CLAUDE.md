@@ -1764,6 +1764,24 @@
   - **Sin ningún dato nuevo en el proyecto:** escribe una carga de superficie por forjado y caso, y lo que enseña sale de las que hay (`src/editor/cargasPlanta.ts`). Lo demás (zonas, lineales, otros casos) no se toca.
   - **Un forjado dibujado después** lleva lo que ya llevan todos los de su planta (casilla en Forjado), y la revisión avisa del que se queda sin cargas (`sensatez/forjado-sin-carga`).
   - **Por confirmar por el usuario:** CP-a…CP-e. Los bancos de Chrome no se han pasado.
+- **2026-12-24: UN1 hecho, los forjados unidireccionales por su tipología** (pedido por el usuario: crear antes una sección en T liaba; `docs/fem3d/unidireccionales.md`). El cálculo no cambia.
+  - **De hormigón, por sus medidas:** `vigueta: { ancho, bovedilla, capa, material }` en el paño, y la T sale sola. **Quien lea `pano.seccion` tiene que usar `seccionDePano`:** ya no siempre está.
+  - **Metálicas, por su perfil,** con `capa` (pesa, no colabora) y `continuas: false`; sin escribirlo son continuas, como antes.
+  - Placa alveolar, UN3: hace falta una ficha real.
+  - **Por confirmar por el usuario:** UN-a…UN-c. Los bancos de Chrome no se han pasado.
+- **2026-12-24: UN2 hecho, las viguetas de hormigón y las metálicas, comprobadas, y las de hormigón, armadas** (`docs/fem3d/unidireccionales.md` §5). El cálculo no cambia.
+  - **Un armado por forjado,** en `armado.viguetas.<paño>` (barras por vigueta, fuera de la huella): inferior, negativos, montaje y cercos. Las metálicas, como vigas de acero, con sus datos en `armado.acero.<paño>`.
+  - **Una sección rectangular de hormigón** en un paño (una placa) sale «No se comprueba», con su aviso: es lo de UN3.
+  - **En la planta de Comprobación,** el borde de cada pieza va del color de su clase: en un edificio grande el borde blanco lo tapaba.
+  - **La vigueta de un borde sin zuncho se tuerce** y deja el forjado «sin comprobar»: el arreglo es poner el zuncho.
+  - **No hace** la malla de la capa, el macizado junto a los apoyos, el fuego ni los planos.
+  - **Por confirmar por el usuario:** UN2-a…UN2-g. Los bancos de Chrome no se han pasado.
+- **2026-12-24: UN4 hecho, los forjados de chapa colaborante** (`docs/fem3d/unidireccionales.md` §6), con la ficha de Hiansa que pasó el usuario. Sin ellos, el cálculo no cambia.
+  - **`chapa: { perfil, espesor, canto, material }`** en el paño, por franjas de 1 m y vano a vano. El catálogo, en `src/secciones/chapas.ts`; otra chapa lleva su `ficha`.
+  - **La ficha no da m ni k del rasante:** se han deducido de sus tablas, que reproducen, y la app lo dice. **Siempre se avisa de que manda la ficha del fabricante** (`AVISO_FABRICANTE`; pedido por el usuario).
+  - **El armado,** en `armado.chapas.<paño>`: puntales al hormigonar, malla y negativos. Con el Anejo 30 §9 del Código.
+  - **No hace** el reparto de un tabique a lo largo de los nervios (va entero a una franja), el fuego, los conectores ni los planos.
+  - **Por confirmar por el usuario:** UN4-a…UN4-h. Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
   - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);

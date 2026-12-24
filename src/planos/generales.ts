@@ -17,6 +17,8 @@ import { getGammaM, TIMBER_GRADES } from "../comprobaciones/concreta/data/timber
 import { CLASE_SERVICIO_DEFECTO } from "../comprobaciones/madera/datos.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import { emplazamientoDe, provinciaEmplazamiento } from "../compilador/emplazamiento.ts";
+import { materialDePano } from "../compilador/vigueta.ts";
+import { AVISO_FABRICANTE } from "../secciones/chapas.ts";
 import type { CargaFisica } from "../compilador/fisico.ts";
 import { esFabrica, murosDeFabrica } from "../compilador/fabrica.ts";
 import { FABRICA_DEFECTO } from "../comprobaciones/fabrica/datos.ts";
@@ -52,7 +54,7 @@ export function hormigonesObra(p: ProyectoPlanos): Map<ElementoHormigon, { id: s
     cimentacion: [...losas.filter((l) => l.cimentacion).map((l) => l.material), ...propios.map((z) => z.material ?? p.obra?.materiales?.zapatas ?? "HA-25")],
     muros: (f.muros ?? []).map((m) => m.material),
     pilares: (f.pilares ?? []).flatMap((x) => [...(x.tramos ?? []).map((t) => deSeccion(t.seccion)), deSeccion(x.seccion)]),
-    forjados: [...losas.filter((l) => !l.cimentacion).map((l) => l.material), ...(f.panos ?? []).map((x) => deSeccion(x.seccion)), ...(f.vigas ?? []).map((v) => deSeccion(v.seccion))],
+    forjados: [...losas.filter((l) => !l.cimentacion).map((l) => l.material), ...(f.panos ?? []).map((x) => materialDePano(f, x)?.id), ...(f.vigas ?? []).map((v) => deSeccion(v.seccion))],
   };
   const r = new Map<ElementoHormigon, { id: string; fck: number }[]>();
   for (const e of ELEMENTOS_HORMIGON) {
@@ -263,6 +265,7 @@ function tablaCargas(p: ProyectoPlanos, nombre: (planta: string) => string): Tab
     notas: [
       ...(usos.length ? [`Sobrecargas de uso: ${usos.join("; ")}.`] : []),
       "Las lineales: cerramientos, petos y tabiques sobre vigas y forjados. El peso propio de vigas, pilares y muros va aparte.",
+      ...((f.panos ?? []).some((x) => x.chapa) ? [`Forjados de chapa colaborante. ${AVISO_FABRICANTE}.`] : []),
       ...(zonas ? ["«En zonas»: sólo en una parte del forjado."] : []),
       ...(inclinadas ? ["En los forjados inclinados, el uso y la nieve van por metro cuadrado en planta, y lo demás, por metro cuadrado de forjado."] : []),
     ],

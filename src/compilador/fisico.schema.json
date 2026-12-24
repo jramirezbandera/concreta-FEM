@@ -701,6 +701,36 @@
       ],
       "additionalProperties": false
     },
+    "ChapaColaborante": {
+      "type": "object",
+      "properties": {
+        "perfil": {
+          "type": "string"
+        },
+        "espesor": {
+          "type": "number"
+        },
+        "canto": {
+          "type": "number"
+        },
+        "material": {
+          "type": "string"
+        },
+        "fyp": {
+          "type": "number"
+        },
+        "ficha": {
+          "$ref": "#/$defs/FichaChapa"
+        }
+      },
+      "required": [
+        "perfil",
+        "espesor",
+        "canto",
+        "material"
+      ],
+      "additionalProperties": false
+    },
     "Cimentacion": {
       "type": "object",
       "properties": {
@@ -1004,6 +1034,67 @@
         "planta",
         "contorno",
         "apoya"
+      ],
+      "additionalProperties": false
+    },
+    "FichaChapa": {
+      "type": "object",
+      "properties": {
+        "fuente": {
+          "type": "string"
+        },
+        "alto": {
+          "type": "number"
+        },
+        "paso": {
+          "type": "number"
+        },
+        "nervio": {
+          "type": "number"
+        },
+        "hueco": {
+          "type": "number"
+        },
+        "centro": {
+          "type": "number"
+        },
+        "peso": {
+          "type": "number"
+        },
+        "inercia": {
+          "type": "number"
+        },
+        "modulo": {
+          "type": "number"
+        },
+        "area": {
+          "type": "number"
+        },
+        "fyp": {
+          "type": "number"
+        },
+        "m": {
+          "type": "number"
+        },
+        "k": {
+          "type": "number"
+        },
+        "deducidos": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "fuente",
+        "alto",
+        "paso",
+        "nervio",
+        "hueco",
+        "centro",
+        "peso",
+        "inercia",
+        "modulo",
+        "area",
+        "fyp"
       ],
       "additionalProperties": false
     },
@@ -1751,8 +1842,17 @@
         "intereje": {
           "type": "number"
         },
+        "vigueta": {
+          "$ref": "#/$defs/ViguetaHormigon"
+        },
+        "chapa": {
+          "$ref": "#/$defs/ChapaColaborante"
+        },
         "seccion": {
           "type": "string"
+        },
+        "capa": {
+          "type": "number"
         },
         "pp": {
           "type": "number"
@@ -1817,8 +1917,7 @@
         "planta",
         "contorno",
         "direccion",
-        "intereje",
-        "seccion"
+        "intereje"
       ],
       "additionalProperties": false
     },
@@ -2717,6 +2816,30 @@
         "planta",
         "puntos",
         "seccion"
+      ],
+      "additionalProperties": false
+    },
+    "ViguetaHormigon": {
+      "type": "object",
+      "properties": {
+        "ancho": {
+          "type": "number"
+        },
+        "bovedilla": {
+          "type": "number"
+        },
+        "capa": {
+          "type": "number"
+        },
+        "material": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ancho",
+        "bovedilla",
+        "capa",
+        "material"
       ],
       "additionalProperties": false
     }

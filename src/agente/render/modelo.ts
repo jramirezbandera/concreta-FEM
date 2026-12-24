@@ -13,6 +13,7 @@
 import { murosDeFabrica } from "../../compilador/fabrica.ts";
 import { planoDeLosa } from "../../compilador/inclinacion.ts";
 import { sinSembrar } from "../../compilador/vientoForjados.ts";
+import { seccionDePano } from "../../compilador/vigueta.ts";
 import { idAbaco, nerviosLosa, resolverAbacos } from "../../compilador/abacos.ts";
 import { idHueco } from "../../editor/muros.ts";
 import { tramosBorde } from "../../compilador/bordes.ts";
@@ -333,7 +334,7 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
     const [x0, y0, x1, y1] = cajaDe(p.contorno);
     const paso = Math.max(p.intereje, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 12 / p.intereje) * p.intereje);
     for (const [a, b] of rayado(anillos, d, paso)) P.push({ tipo: "linea", puntos: [a, b], estilo: est("pano-viguetas"), objeto: p.id });
-    texto(rotuloForjado(anillos, ejesVigas), etiquetaPano(p, f.secciones?.find((x) => x.id === p.seccion)), 60, { negrita: true, ancla: "medio", fondo: true, tamano: 13 });
+    texto(rotuloForjado(anillos, ejesVigas), etiquetaPano(p, seccionDePano(f, p)), 60, { negrita: true, ancla: "medio", fondo: true, tamano: 13 });
   }
 
   // VC: los faldones de una cubierta de barras, sin relleno (debajo puede haber un forjado), con una flecha
@@ -580,7 +581,7 @@ const circulo = (c: Vec2, r: number, n = 32): Vec2[] => Array.from({ length: n }
  * cuenta un cuarto, porque el rótulo es ancho y bajo: lo que tapa es una viga que va a lo largo de él.
  * No depende del orden de las listas.
  */
-function rotuloForjado(anillos: readonly (readonly Vec2[])[], vigas: readonly (readonly Vec2[])[]): Vec2 {
+export function rotuloForjado(anillos: readonly (readonly Vec2[])[], vigas: readonly (readonly Vec2[])[]): Vec2 {
   const g = puntoInterior(anillos);
   const [x0, y0, x1, y1] = cajaDe(anillos[0]!);
   const [w, h] = [x1 - x0, y1 - y0];
@@ -642,7 +643,7 @@ export function textoPendiente(l: Losa): string {
 
 export function etiquetaPano(p: PanoUnidireccional, s: Seccion | undefined): string {
   const cm = (x: number) => rotulo(x * 100);
-  const base = p.nombre ? p.nombre : s?.forma === "T" ? `${p.id} · ${cm(s.h - s.hf)}+${cm(s.hf)}/${cm(p.intereje)}` : `${p.id} · viguetas/${cm(p.intereje)}`;
+  const base = p.nombre ? p.nombre : p.chapa ? `${p.id} · ${p.chapa.perfil}/${cm(p.chapa.canto)}` : s?.forma === "T" ? `${p.id} · ${cm(s.h - s.hf)}+${cm(s.hf)}/${cm(p.intereje)}` : s && p.capa ? `${p.id} · ${s.id}+${cm(p.capa)}/${cm(p.intereje)}` : `${p.id} · viguetas/${cm(p.intereje)}`;
   return base + textoDesnivel(p.desnivel);
 }
 

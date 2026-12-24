@@ -28,6 +28,7 @@ import { erroresNieve } from "./nieve.ts";
 import { conPuntoFijo, ejePilar, medidasForma, PUNTOS_FIJOS } from "./puntoFijo.ts";
 import { huellaPilar } from "./geometria2d.ts";
 import { FRACCION_MINIMA_BANDA, type ApoyoFisico, type ApoyoLineal, type Banda, type Barra, type CargaFisica, type CasoFisico, type Fachada, type Faldon, type Losa, type Material, type ModeloFisico, type Muro, type OpcionesResueltas, type PanoUnidireccional, type Pilar, type Planta, type Seccion, type Vec2, type Viga } from "./fisico.ts";
+import { resolverViguetas, textoVigueta, viguetaNoValida } from "./vigueta.ts";
 import { BOVEDILLAS, CASETONES, desglosePano, pesoReticular, textoOrigenPp } from "./pesoForjado.ts";
 import { areaConSigno, areaInterseccionRegiones, defectoPoligono, distanciaEntreSegmentos, puntoEnPoligono, type Region } from "./poligonos.ts";
 import { direccionEje1 } from "./losas.ts";
@@ -82,6 +83,8 @@ export interface PanoCompilado {
   /** Planta (índice). */
   k: number;
   seccion: SeccionCompilada;
+  /** UN: su vigueta, en unas palabras, para las hipótesis («de hormigón de 25+5 con nervio de 12 cm», «de IPE160»). */
+  textoVigueta: string;
   /** Dirección de las viguetas (unitaria, exacta en los múltiplos de 90°) y su normal (d girada 90°). */
   d: Vec2;
   n: Vec2;
@@ -417,7 +420,8 @@ export function fisicoResuelto(fisico: ModeloFisico, op: Pick<OpcionesResueltas,
   // VS1: los casos y las cargas del viento del programa, al final de las listas
   // IG: detrás, los casos de la imperfección geométrica global
   // LC-c: los pilares y muros sin base escrita que arrancan en una losa de cimentación, apoyados en ella
-  return resolverCimentacion(resolverImperfeccion(resolverViento(resolverFaldones(resolverBordes(resolverAbacos(fisico, op.tamanoMalla / 2, op.epsGeom).modelo, op.epsSnap).modelo).modelo).modelo).modelo, op.epsSnap);
+  // UN: la T de los forjados de vigueta de hormigón dados por sus medidas
+  return resolverCimentacion(resolverImperfeccion(resolverViento(resolverFaldones(resolverBordes(resolverAbacos(resolverViguetas(fisico), op.tamanoMalla / 2, op.epsGeom).modelo, op.epsSnap).modelo).modelo).modelo).modelo, op.epsSnap);
 }
 
 export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagnosticos): Contexto | null {
@@ -1054,7 +1058,10 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
   const panosC: PanoCompilado[] = [];
   for (const p of panos) {
     const okP = usaPlanta(p.id, p.planta);
-    usaSeccion(p.id, p.seccion);
+    // UN: la de hormigón llega ya con su T como sección; si no, es que sus medidas no valen
+    const malVigueta = viguetaNoValida(p, (id) => material.get(id));
+    if (malVigueta) mal(p.id, malVigueta);
+    else usaSeccion(p.id, p.seccion);
     const okDir = num(p.direccion);
     if (p.desnivel !== undefined && !num(p.desnivel)) mal(p.id, "el desnivel tiene que ser un número (m; negativo, más bajo que la cota de la planta)");
     if (p.plano !== undefined) {
@@ -1066,7 +1073,10 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     const okBov = p.bovedilla === undefined || (BOVEDILLAS as readonly unknown[]).includes(p.bovedilla);
     const matV = typeof p.seccion === "string" ? material.get(seccionFisica.get(p.seccion)?.material ?? "") : undefined;
     if (p.continuas !== undefined && typeof p.continuas !== "boolean") mal(p.id, "continuas tiene que ser true o false");
-    else if (p.continuas !== undefined && matV && matV.tipo !== "madera") mal(p.id, "continuas sólo vale con viguetas de madera: las demás son siempre continuas");
+    else if (p.continuas !== undefined && matV && matV.tipo !== "madera" && matV.tipo !== "acero" && !p.chapa) mal(p.id, "continuas sólo vale con viguetas de madera o metálicas y con chapa colaborante: las demás son siempre continuas");
+    const okCapa = p.capa === undefined || malVigueta !== null || (num(p.capa) && p.capa >= 0);
+    if (!okCapa) mal(p.id, "la capa de hormigón tiene que ser un número ≥ 0 (m)");
+    else if (p.capa !== undefined && !malVigueta && matV && matV.tipo !== "acero") mal(p.id, "capa sólo vale con viguetas metálicas: la de una vigueta de hormigón va en sus medidas (vigueta.capa)");
     if (!okBov) mal(p.id, `la bovedilla tiene que ser ${BOVEDILLAS.map((x) => `«${x}»`).join(", ")}`);
     const malRelleno = p.relleno === undefined ? null : rellenoNoValido(p.relleno);
     if (malRelleno) mal(p.id, malRelleno);
@@ -1079,13 +1089,15 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     }
     // Sin pp, el de su vigueta en T y su bovedilla (`pesoForjado.ts`)
     const sv = typeof p.seccion === "string" ? seccionFisica.get(p.seccion) : undefined;
-    const dp = p.pp === undefined && okBov && !malRelleno && num(p.intereje) ? desglosePano(p, sv, sv && materiales.find((x) => x.id === sv.material)) : undefined;
+    const dp = p.pp === undefined && okBov && okCapa && !malVigueta && !malRelleno && num(p.intereje) ? desglosePano(p, sv, sv && materiales.find((x) => x.id === sv.material)) : undefined;
     const pp = p.pp !== undefined ? p.pp : dp?.pp;
     const okPp = num(pp) && pp >= 0;
     if (!okDir) mal(p.id, "la dirección de las viguetas tiene que ser un número (grados)");
     if (!okS) mal(p.id, `el intereje tiene que ser un número mayor que 2·ε_snap (${2 * op.epsSnap} m)`);
+    // Sin una vigueta que valga no hay de dónde sacar el peso: ya está dicho
+    if (malVigueta && p.pp === undefined) continue;
     if (!okPp)
-      mal(p.id, p.pp === undefined ? "falta el peso propio pp (kN/m², con las bovedillas): sólo sale solo con una vigueta en T (sección forma \"T\") más estrecha que el intereje" : "el peso propio pp tiene que ser un número ≥ 0 (kN/m²): incluye las bovedillas, que la sección de la vigueta no conoce");
+      mal(p.id, p.pp === undefined ? "falta el peso propio pp (kN/m², con las bovedillas): sólo sale solo con una vigueta de hormigón más estrecha que el intereje, con una chapa colaborante o con una metálica con su capa" : "el peso propio pp tiene que ser un número ≥ 0 (kN/m²): incluye las bovedillas, que la sección de la vigueta no conoce");
     else if (p.pp === 0) diag.aviso("forjado/pp-nulo", `${p.id}: tiene escrito pp = 0, así que no pesa. Si su peso va en otra carga, está bien; si no, quite pp y el programa lo calcula.`, [p.id]);
     const dc = poligonoNoValido(p.contorno);
     if (dc) {
@@ -1098,9 +1110,9 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     }
     const huecos = (p.huecos ?? []) as readonly (readonly Vec2[])[];
     if (!huecosValidos(p.id, p.contorno, huecos, mal)) continue;
-    if (!okP || !okDir || !okS || !okPp || !okBov || typeof p.seccion !== "string" || !seccionFisica.has(p.seccion)) continue;
+    if (!okP || !okDir || !okS || !okPp || !okBov || !okCapa || typeof p.seccion !== "string" || !seccionFisica.has(p.seccion)) continue;
     const d = direccionGrados(p.direccion);
-    panosC.push({ pano: { ...p, pp: pp! }, origenPp: textoOrigenPp({ pp: p.pp, ppProcedencia: p.ppProcedencia, tipo: "unidireccional", caseton: p.bovedilla ?? "hormigon" }, dp), region: { contorno: p.contorno, huecos }, k: planta.get(p.planta)!, seccion: null as unknown as SeccionCompilada, d, n: [-d[1], d[0]] });
+    panosC.push({ pano: { ...p, pp: pp! }, origenPp: textoOrigenPp({ pp: p.pp, ppProcedencia: p.ppProcedencia, tipo: "unidireccional", caseton: p.bovedilla ?? "hormigon" }, dp), region: { contorno: p.contorno, huecos }, k: planta.get(p.planta)!, seccion: null as unknown as SeccionCompilada, textoVigueta: textoVigueta(p, sv!), d, n: [-d[1], d[0]] });
   }
   // Paños solapados entre sí o con una losa de su planta
   for (let i = 0; i < panosC.length; i++) {
@@ -1390,7 +1402,11 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
       inclinacion.alcance(planta.get(v.planta)!, h?.tipo === "rectangulo" ? h.b : 0.3);
     }
   }
-  for (const p of panosC) p.seccion = compiladas.get(p.pano.seccion)!;
+  // UN: la capa sobre unas viguetas metálicas cuenta en el canto del forjado
+  for (const p of panosC) {
+    const s = compiladas.get(p.pano.seccion!)!;
+    p.seccion = p.pano.capa ? { ...s, canto: s.canto + p.pano.capa } : s;
+  }
   // MD3: el eje de cada barra y sus extremos: el que tiene dz es de la planta a cuya cota queda (a ≤ ε_snap)
   // o va a media altura. Y los pasos de las que descansan en lo que cruzan
   const ejesBarras = new Map<string, EjeBarraC>();

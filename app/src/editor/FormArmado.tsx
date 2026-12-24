@@ -124,7 +124,7 @@ export function CampoBarras({ c, nombre, valor, onCambio, vacio }: { c: CampoArm
     return (
       <select className="sel denso campo-diametro" data-vacio={valor === "" || undefined} aria-label={nombre} value={valor} onChange={(e) => onCambio(c.ruta, e.target.value, true)}>
         <option value="">{gris ?? "—"}</option>
-        {DIAMETROS_BARRA.map((d) => (
+        {(c.diametros ?? DIAMETROS_BARRA).map((d) => (
           <option key={d} value={String(d)}>
             {d}
           </option>

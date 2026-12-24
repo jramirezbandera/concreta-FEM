@@ -10,6 +10,8 @@ import { flushSync } from "react-dom";
 import type { Seccion, Vec2 } from "../../../src/compilador/fisico.ts";
 import type { CroquisForjado } from "../../../src/editor/ficha.ts";
 import { describirSeccion } from "../../../src/editor/gestores.ts";
+import { lineaChapa } from "../../../src/secciones/chapas.ts";
+import { formaSeccion } from "../../../src/secciones/forma.ts";
 import { fmt } from "../fmt.ts";
 
 /** m → cm, con un decimal si lo tiene («72», «12,5»). */
@@ -146,7 +148,7 @@ export function PlantaForjado({ c, activo, onCampo }: Props) {
           <path d={`M${fx} ${fy}l${(-7 * Math.cos(a - 0.4)).toFixed(2)} ${(-7 * Math.sin(a - 0.4)).toFixed(2)}M${fx} ${fy}l${(-7 * Math.cos(a + 0.4)).toFixed(2)} ${(-7 * Math.sin(a + 0.4)).toFixed(2)}`} />
           <circle cx={cx} cy={cy} r={2} />
           <text x={fx + 6 * Math.cos(a)} y={fy + 6 * Math.sin(a) + 3.5} textAnchor={Math.cos(a) < -0.3 ? "end" : Math.cos(a) > 0.3 ? "start" : "middle"}>
-            {NOMBRE_DIRECCION[c.tipo]} {fmt(c.direccion, Number.isInteger(c.direccion) ? 0 : 1)}°
+            {c.chapa ? "nervios" : NOMBRE_DIRECCION[c.tipo]} {fmt(c.direccion, Number.isInteger(c.direccion) ? 0 : 1)}°
           </text>
         </g>
         <g className="cq-ejes" transform={`translate(8 ${H - 8})`}>
@@ -325,7 +327,8 @@ export function SeccionForjado({ c, activo, onCampo, breve }: Props & { breve?: 
       </figure>
     );
   }
-  return <SeccionUnidireccional c={c} prop={prop} breve={breve} />;
+  if (c.chapa) return <SeccionChapa c={c} chapa={c.chapa} prop={prop} />;
+  return <SeccionUnidireccional c={c} prop={prop} />;
 }
 
 /** Una capa de hormigón con sus nervios, cortada por los dos lados: sin línea en el corte. */
@@ -350,21 +353,58 @@ function formaVigueta(v: Seccion): { b: number; h: number; d: (X: (x: number) =>
     const [b, h] = [v.b!, v.h!];
     return { b, h, d: (X, Y, e) => `M${X(e - b / 2)} ${Y(0)}H${X(e + b / 2)}V${Y(h)}H${X(e - b / 2)}Z` };
   }
-  return null;
+  // Un perfil, con su forma (la del dibujo en planta y en 3D)
+  const f = formaSeccion(v);
+  if (!f || f.sinForma) return null;
+  return { b: f.b, h: f.h, d: (X, Y, e) => [f.poligono, ...(f.hueco ? [f.hueco] : [])].map((p) => `${p.map((q, i) => `${i ? "L" : "M"}${X(e + q[0])} ${Y(f.h / 2 - q[1])}`).join("")}Z`).join("") };
 }
 
-function SeccionUnidireccional({ c, prop, breve }: { c: CroquisForjado; prop: Pick<Props, "activo" | "onCampo">; breve?: boolean }) {
+/** UN4: la losa sobre su chapa, con el canto, el alto del perfil y el paso de la ficha. */
+function SeccionChapa({ c, chapa, prop }: { c: CroquisForjado; chapa: NonNullable<CroquisForjado["chapa"]>; prop: Pick<Props, "activo" | "onCampo"> }) {
+  const [svg, letra] = useLetra(WS);
+  const f = chapa.ficha;
+  const h = Math.max(c.canto ? c.canto * 1000 : 0, f.alto + 1);
+  const k = Math.min((WS - 60) / (2.5 * f.paso), 64 / h);
+  const ancho = (WS - 60) / k;
+  const [x0, y0] = [30, 14];
+  const X = (x: number) => x0 + x * k;
+  const Y = (y: number) => y0 + (h - y) * k;
+  const linea = lineaChapa(f, ancho).map(([x, y]) => `${X(x)} ${Y(y)}`);
+  const alto = Y(0) + 24;
+  return (
+    <figure className="croquis">
+      <svg ref={svg} style={letra} viewBox={`0 0 ${WS} ${alto}`} width={WS} height={alto} role="img" aria-label="Sección del forjado de chapa colaborante">
+        <g className="cq-hormigon" {...parte("material", prop)}>
+          <path d={`M${linea.join("L")}L${X(ancho)} ${Y(h)}L${X(0)} ${Y(h)}Z`} />
+        </g>
+        <path d={`M${linea.join("L")}`} className="cq-chapa" {...parte("chapa", prop)} />
+        {[0, ancho].map((x) => <Rotura key={x} x={X(x)} y0={Y(h)} y1={Y(0)} />)}
+        <Cota campo="espesor" titulo="canto" valor={c.canto} a={Y(h)} b={Y(0)} linea={X(0) - 10} vertical lado={-1} prop={prop} />
+        <Cota campo="chapa" titulo="" valor={f.alto / 1000} a={Y(f.alto)} b={Y(0)} linea={X(ancho) + 8} vertical lado={1} prop={prop} />
+        <Cota campo="chapa" titulo="paso" valor={f.paso / 1000} a={X(f.paso / 2)} b={X(1.5 * f.paso)} linea={Y(0) + 7} lado={1} prop={prop} />
+      </svg>
+      <figcaption>
+        {c.canto ? `${chapa.perfil} de ${fmt(chapa.espesor, 2)} mm con ${cm(c.canto - f.alto / 1000)} cm de hormigón encima.` : "Falta el canto del forjado."}
+      </figcaption>
+    </figure>
+  );
+}
+
+function SeccionUnidireccional({ c, prop }: { c: CroquisForjado; prop: Pick<Props, "activo" | "onCampo"> }) {
   const [svg, letra] = useLetra(WS);
   const v = c.vigueta;
   const forma = v ? formaVigueta(v) : null;
   const s = c.intereje ?? Math.max(forma?.b ?? 0, 0.7);
-  const h = forma?.h ?? 0.3;
+  // UN: la capa de hormigón sobre unas viguetas metálicas, encima del perfil
+  const capa = c.metalica ? (c.capa ?? 0) : 0;
+  const hv = forma?.h ?? TIPICO.canto;
+  const h = hv + capa;
   const k = Math.min((WS - 60) / (2 * s), 70 / h);
   const [x0, y0] = [30, 28];
   const X = (x: number) => x0 + x * k;
   const Y = (y: number) => y0 + y * k;
   const ejes = [s / 2, (3 * s) / 2];
-  const altoSvg = Y(h) + 12;
+  const altoSvg = Y(h) + (c.porMedidas ? 26 : 12);
   // Las alas se tocan: es una capa corrida, sin juntas, que sigue a los dos lados
   const corrida = v?.forma === "T" && Math.abs(v.bf - s) < 1e-6 ? v : null;
   return (
@@ -377,15 +417,26 @@ function SeccionUnidireccional({ c, prop, breve }: { c: CroquisForjado; prop: Pi
             [s / 2 + v.bw / 2, (3 * s) / 2 - v.bw / 2],
             [(3 * s) / 2 + v.bw / 2, 2 * s],
           ].map(([a, b], i) => <rect key={`b${i}`} x={X(a!)} y={Y(v.hf)} width={(b! - a!) * k} height={(h - v.hf) * k} className="cq-caseton" data-perdido {...parte("bovedilla", prop)} />)}
+        {c.metalica && forma && !c.madera && (
+          <>
+            <rect x={X(0)} y={Y(capa)} width={2 * s * k} height={hv * k} className="cq-caseton" data-perdido {...parte("bovedilla", prop)} />
+            {capa > 0 && (
+              <g className="cq-hormigon" data-activo={prop.activo === "capa" || undefined}>
+                <rect x={X(0)} y={Y(0)} width={2 * s * k} height={capa * k} />
+              </g>
+            )}
+            {[0, 2 * s].map((x) => <Rotura key={`r${x}`} x={X(x)} y0={Y(0)} y1={Y(h)} />)}
+          </>
+        )}
         {corrida && (
-          <g className="cq-hormigon" {...parte("seccion", prop)}>
+          <g className="cq-hormigon" {...(c.porMedidas ? { "data-activo": prop.activo === "material" || undefined } : parte("seccion", prop))}>
             <CapaConNervios X={X} Y={Y} ancho={2 * s} ejes={ejes} bw={corrida.bw} hf={corrida.hf} h={h} />
           </g>
         )}
         {corrida && [0, 2 * s].map((x) => <Rotura key={`r${x}`} x={X(x)} y0={Y(0)} y1={Y(h)} />)}
         {!corrida && ejes.map((e) =>
           forma ? (
-            <path key={e} d={forma.d(X, Y, e)} className={c.madera ? "cq-madera" : "cq-hormigon"} {...parte("seccion", prop)} data-activo={prop.activo === "seccion" || undefined} />
+            <path key={e} d={forma.d(X, (y) => Y(y + capa), e)} className={c.madera ? "cq-madera" : c.metalica ? "cq-acero" : "cq-hormigon"} {...parte("seccion", prop)} data-activo={prop.activo === "seccion" || undefined} />
           ) : (
             <rect key={e} x={X(e) - 8} y={Y(0)} width={16} height={h * k} className="cq-falta" {...parte("seccion", prop)} />
           ),
@@ -394,10 +445,31 @@ function SeccionUnidireccional({ c, prop, breve }: { c: CroquisForjado; prop: Pi
           <line key={`e${e}`} x1={X(e)} y1={Y(0) - 16} x2={X(e)} y2={Y(h) + 4} className="cq-eje" />
         ))}
         <Cota campo="intereje" titulo="intereje" valor={c.intereje} a={X(ejes[0]!)} b={X(ejes[1]!)} linea={Y(0) - 10} lado={-1} prop={prop} />
-        {forma && <Cota campo="seccion" titulo="canto" valor={h} a={Y(0)} b={Y(h)} linea={X(0) - 10} vertical lado={-1} prop={prop} />}
+        {corrida && c.porMedidas ? (
+          <>
+            <rect x={X(0)} y={Y(0)} width={2 * s * k} height={corrida.hf * k} className="cq-zona" data-activo={prop.activo === "capa" || undefined} />
+            {ejes.map((e) => (
+              <rect key={`z${e}`} x={X(e - corrida.bw / 2)} y={Y(corrida.hf)} width={corrida.bw * k} height={(h - corrida.hf) * k} className="cq-zona" data-activo={prop.activo === "nervio" || undefined} />
+            ))}
+            <Cota campo="cantoBovedilla" titulo="bov." valor={h - corrida.hf} a={Y(corrida.hf)} b={Y(h)} linea={X(0) - 10} vertical lado={-1} prop={prop} />
+            <Cota campo="capa" titulo="capa" valor={corrida.hf} a={Y(0)} b={Y(corrida.hf)} linea={X(2 * s) + 8} vertical lado={1} rotulo={{ x: X(2 * s) + 6, y: Y(0) - 14 }} prop={prop} />
+            <Cota campo="nervio" titulo="nervio" valor={corrida.bw} a={X(ejes[1]! - corrida.bw / 2)} b={X(ejes[1]! + corrida.bw / 2)} linea={Y(h) + 7} lado={1} prop={prop} />
+          </>
+        ) : (
+          forma && <Cota campo="seccion" titulo={c.metalica ? "perfil" : "canto"} valor={hv} a={Y(capa)} b={Y(h)} linea={X(0) - 10} vertical lado={-1} prop={prop} />
+        )}
+        {c.metalica && forma && capa > 0 && <Cota campo="capa" titulo="capa" valor={capa} a={Y(0)} b={Y(capa)} linea={X(2 * s) + 8} vertical lado={1} rotulo={{ x: X(2 * s) + 6, y: Y(0) - 14 }} prop={prop} />}
       </svg>
-      <figcaption hidden={breve && !!v}>
-        {v ? `Vigueta ${v.id}: ${describirSeccion(v)}.` : "Falta la vigueta: elija su sección."} {v?.forma === "T" ? "El peso sale de ella y de la bovedilla (en «Peso propio»), o del pp escrito." : "El peso es el pp del forjado, con todo lo que lleva."}
+      <figcaption>
+        {c.porMedidas
+          ? corrida
+            ? `Forjado ${cm(corrida.h - corrida.hf)}+${cm(corrida.hf)}: canto de ${cm(corrida.h)} cm.`
+            : "Faltan medidas del forjado."
+          : !v
+            ? `Falta ${c.metalica ? "el perfil" : "la vigueta: elija su sección"}.`
+            : c.metalica
+              ? `${v.id}${capa ? ` + ${cm(capa)} de capa: canto de ${cm(h)} cm. El perfil trabaja solo; la capa sólo pesa` : ", sin capa de hormigón"}.`
+              : `Vigueta ${v.id}: ${describirSeccion(v)}.`}
       </figcaption>
     </figure>
   );

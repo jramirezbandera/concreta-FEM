@@ -1,0 +1,140 @@
+{
+ "descripcion": "Oráculo de las viguetas de hormigón (validacion/un/oraculo_viguetas.py)",
+ "casos": [
+  {
+   "id": "25+5-n12-i70-L5",
+   "h": 300,
+   "hf": 50,
+   "bw": 120,
+   "bf": 700,
+   "luz": 4600,
+   "fck": 25,
+   "recubrimiento": 30,
+   "inferior": [
+    2,
+    12
+   ],
+   "superior": [
+    1,
+    16
+   ],
+   "q": 5.0,
+   "bEff": 644.0,
+   "MRdPositivo": 25.50019088872978,
+   "MRdNegativo": 20.94020415830677,
+   "flechaElastica": 1.7573165651955927,
+   "flechaDiferida": 11.086508228124549,
+   "flechaInstantanea": 9.239960312726545,
+   "VRdcPositivo": 18.58277605038154,
+   "VRdcNegativo": 17.808495045693064
+  },
+  {
+   "id": "30+5-n15-i70-L6.5",
+   "h": 350,
+   "hf": 50,
+   "bw": 150,
+   "bf": 700,
+   "luz": 6100,
+   "fck": 30,
+   "recubrimiento": 30,
+   "inferior": [
+    2,
+    16
+   ],
+   "superior": [
+    2,
+    12
+   ],
+   "q": 5.5,
+   "bEff": 700,
+   "MRdPositivo": 53.42704877584991,
+   "MRdNegativo": 29.22389458438415,
+   "flechaElastica": 3.186351793780754,
+   "flechaDiferida": 16.36850925503862,
+   "flechaInstantanea": 13.267716977257525,
+   "VRdcPositivo": 29.87211180440908,
+   "VRdcNegativo": 24.72902908254404
+  },
+  {
+   "id": "20+4-n10-i60-L3.5",
+   "h": 240,
+   "hf": 40,
+   "bw": 100,
+   "bf": 600,
+   "luz": 3200,
+   "fck": 25,
+   "recubrimiento": 25,
+   "inferior": [
+    2,
+    10
+   ],
+   "superior": [
+    1,
+    12
+   ],
+   "q": 4.0,
+   "bEff": 448.0,
+   "MRdPositivo": 14.02106753792087,
+   "MRdNegativo": 9.53163782603745,
+   "flechaElastica": 0.7644994003676803,
+   "flechaDiferida": 4.497387873327346,
+   "flechaInstantanea": 3.4647276439656403,
+   "VRdcPositivo": 13.216375880247558,
+   "VRdcNegativo": 11.821886397420291
+  },
+  {
+   "id": "25+5-n16-i80-L6",
+   "h": 300,
+   "hf": 50,
+   "bw": 160,
+   "bf": 800,
+   "luz": 5600,
+   "fck": 25,
+   "recubrimiento": 30,
+   "inferior": [
+    3,
+    16
+   ],
+   "superior": [
+    2,
+    16
+   ],
+   "q": 6.0,
+   "bEff": 783.9999999999999,
+   "MRdPositivo": 66.00608369122375,
+   "MRdNegativo": 39.91703612040132,
+   "flechaElastica": 3.6614789820543003,
+   "flechaDiferida": 14.046306702087746,
+   "flechaInstantanea": 11.085982107074601,
+   "VRdcPositivo": 31.114306756541243,
+   "VRdcNegativo": 27.180850556327066
+  },
+  {
+   "id": "25+5-n12-i70-L5.2-capa",
+   "h": 300,
+   "hf": 50,
+   "bw": 120,
+   "bf": 700,
+   "luz": 4900,
+   "fck": 30,
+   "recubrimiento": 30,
+   "inferior": [
+    2,
+    12
+   ],
+   "superior": [
+    2,
+    16
+   ],
+   "q": 4.5,
+   "bEff": 686.0,
+   "MRdPositivo": 25.600985126208066,
+   "MRdNegativo": 39.26257872166408,
+   "flechaElastica": 1.951931661749909,
+   "flechaDiferida": 12.227898593169733,
+   "flechaInstantanea": 10.112118755525195,
+   "VRdcPositivo": 19.74714620913934,
+   "VRdcNegativo": 23.843186749924016
+  }
+ ]
+}

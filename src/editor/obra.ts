@@ -42,7 +42,8 @@ const piezasConSeccion = (m: ModeloFisico): ConSeccion[] => [
   ...(m.pilares ?? []).map((o) => ({ coleccion: "pilares" as const, o: o as unknown as Objeto })),
   ...(m.vigas ?? []).map((o) => ({ coleccion: "vigas" as const, o: o as unknown as Objeto })),
   ...(m.barras ?? []).map((o) => ({ coleccion: "barras" as const, o: o as unknown as Objeto })),
-  ...(m.panos ?? []).map((o) => ({ coleccion: "panos" as const, o: o as unknown as Objeto })),
+  // UN: el de vigueta de hormigón dado por sus medidas lleva el material en él, como una losa
+  ...(m.panos ?? []).filter((o) => o.seccion !== undefined).map((o) => ({ coleccion: "panos" as const, o: o as unknown as Objeto })),
 ];
 
 /** Las secciones que usa una pieza (la suya y, en un pilar, las de sus tramos). */
@@ -81,7 +82,10 @@ export function piezasACambiar(m: ModeloFisico, tipo: TipoObra, nuevo: string): 
   const secciones = new Map(m.secciones.map((s) => [s.id, s] as const));
   const r: string[] = [];
   const otro = (mat: string) => mat !== nuevo && familiaDe(m, mat) === familia;
-  if (tipo === "forjados") for (const l of m.losas ?? []) if (otro(l.material)) r.push(l.id);
+  if (tipo === "forjados") {
+    for (const l of m.losas ?? []) if (otro(l.material)) r.push(l.id);
+    for (const x of m.panos ?? []) if ((x.vigueta && otro(x.vigueta.material)) || (x.chapa && otro(x.chapa.material))) r.push(x.id);
+  }
   if (tipo === "muros") for (const w of m.muros ?? []) if (otro(w.material)) r.push(w.id);
   for (const p of piezasConSeccion(m))
     if (seccionesDe(p).some((id) => { const s = secciones.get(id); return deTipo(m, tipo, p.coleccion, s) && otro(s!.material); })) r.push(p.o.id);
@@ -141,7 +145,11 @@ function pasarAMaterial(m0: ModeloFisico, tipo: TipoObra, nuevo: string): { oper
   const otro = (mat: string) => mat !== nuevo && familiaDe(m0, mat) === familia;
   const afectadas = new Set(piezasACambiar(m0, tipo, nuevo));
   // Losas y muros: el material va en el objeto
-  if (tipo === "forjados") for (const l of m0.losas ?? []) if (otro(l.material)) cambiar("losas", l.id, { ...(l as unknown as Objeto), material: nuevo });
+  if (tipo === "forjados") {
+    for (const l of m0.losas ?? []) if (otro(l.material)) cambiar("losas", l.id, { ...(l as unknown as Objeto), material: nuevo });
+    for (const x of m0.panos ?? []) if (x.vigueta && otro(x.vigueta.material)) cambiar("panos", x.id, { ...(x as unknown as Objeto), vigueta: { ...x.vigueta, material: nuevo } });
+      else if (x.chapa && otro(x.chapa.material)) cambiar("panos", x.id, { ...(x as unknown as Objeto), chapa: { ...x.chapa, material: nuevo } });
+  }
   if (tipo === "muros") for (const w of m0.muros ?? []) if (otro(w.material)) cambiar("muros", w.id, { ...(w as unknown as Objeto), material: nuevo });
   // Las secciones de las piezas del tipo: cambia de material si sólo la usan piezas del tipo; si no, una copia
   const secciones = new Map(m0.secciones.map((s) => [s.id, s] as const));

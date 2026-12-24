@@ -118,7 +118,7 @@ describe("el peso propio que sale solo", () => {
   it("un paño sin pp con una vigueta que no es una T no compila, y lo dice", () => {
     const r = compilar(unidireccional({ seccion: "R" }));
     expect(r.valido).toBe(false);
-    expect(r.diagnosticos.find((d) => d.codigo === "fisico/valor-no-valido" && !!d.ids?.includes("F"))?.mensaje).toMatch(/vigueta en T/);
+    expect(r.diagnosticos.find((d) => d.codigo === "fisico/valor-no-valido" && !!d.ids?.includes("F"))?.mensaje).toMatch(/falta el peso propio pp/);
     expect(compilar(unidireccional({ seccion: "R", pp: 3 })).valido).toBe(true);
     const f = unidireccional({ bovedilla: "de corcho" as "ceramica" });
     expect(compilar(f).valido).toBe(false);

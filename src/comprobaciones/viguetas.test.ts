@@ -5,7 +5,7 @@
  *    (la primera, que lleva también la franja hasta el borde libre: 1,5 interejes);
  *  - la misma vigueta puesta como viga suelta con su carga: las mismas filas;
  *  - la carga compartida, lo escrito, el vano continuo, la R por zonas y girar 90°;
- *  - las viguetas de hormigón no están, y los datos de un paño siguen a su paño.
+ *  - las viguetas de hormigón (`viguetasUN2.test.ts`), y los datos de un paño, que siguen a su paño.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -177,12 +177,12 @@ describe("lo demás", () => {
     for (const x of a.p.filas!) if (x.aprovechamiento! > 1e-6) expect(relativo(b.fila(x.id)!.aprovechamiento!, x.aprovechamiento!), x.id).toBeLessThan(1e-6);
   });
 
-  it("las viguetas de hormigón no están; pedir una es un error", () => {
+  it("las de hormigón, sin armado en el proyecto, no cumplen; pedir algo que no es un forjado es un error", () => {
     const f = sobreMuros();
     const h: ModeloFisico = { ...f, secciones: [{ id: "V", material: "HA", forma: "T", h: 0.3, bf: S, hf: 0.05, bw: 0.12 }] };
     const q = consultasDe(h);
-    expect(comprobarViguetas(q)).toMatchObject({ valido: true, valor: { panos: [] } });
-    expect(comprobarViguetas(q, { ids: ["F1"] }).valido).toBe(false);
+    expect(comprobarViguetas(q)).toMatchObject({ valido: true, valor: { panos: [{ pano: "F1", origen: "sin-armado", cumple: false }] } });
+    expect(comprobarViguetas(q, { ids: ["M1"] }).valido).toBe(false);
   });
 
   it("lo escrito de un paño vale, sigue al paño al renombrarlo y se va con él; ksys, sólo en viguetas", () => {

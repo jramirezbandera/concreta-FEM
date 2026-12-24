@@ -43,7 +43,7 @@ import { contextosDe } from "../src/comprobaciones/madera/comprobar.ts";
 import { contextoFabrica } from "../src/comprobaciones/fabrica/datos.ts";
 import { resumenIncendio } from "../src/comprobaciones/incendio/resultado.ts";
 import { comprobarBarras } from "../src/comprobaciones/barras.ts";
-import { comprobarViguetas, panosDeMadera } from "../src/comprobaciones/viguetas.ts";
+import { armadoPropuestoChapas, armadoPropuestoViguetas, comprobarViguetas, panosDeViguetas } from "../src/comprobaciones/viguetas.ts";
 import { armadoPropuestoVigas, comprobarVigas } from "../src/comprobaciones/vigas.ts";
 import { armadoPropuestoLosas, comprobarLosas } from "../src/comprobaciones/losas.ts";
 import { armadoPropuestoMuros, comprobarMuros } from "../src/comprobaciones/muros.ts";
@@ -161,11 +161,11 @@ const AYUDA = `fem — Concreta FEM 3D desde la línea de órdenes (docs/fem3d/a
       armado.vigas, armado.forjados, armado.punzonamiento, armado.zapatas con sus vigas centradoras y de atado en
       armado.vigasCimentacion, las combinadas en armado.zapatasCombinadas, las corridas de los muros en armado.zapatasCorridas, y
       el terreno en obra.terreno): por tramo de pilar, por
-      vano de viga, por losa, por unión de pilar y losa y por zapata, si cumple, su aprovechamiento y la fila y la combinación que
+      vano de viga, por forjado de viguetas (las de hormigón, con armado.viguetas; los de chapa colaborante, con armado.chapas), por losa, por unión de pilar y losa y por zapata, si cumple, su aprovechamiento y la fila y la combinación que
       mandan; con una o más piezas, todas sus filas. Una pieza sin armado no cumple (por defecto lista los --top peores tramos y los
       --top peores vanos, 10; con --todos, todos)
-  fem armar <proyecto.json> [pieza…] [--tipo pilares|vigas|losas|muros|punzonamiento|zapatas|encepados] [--top N] [--todos] [--escribir] [--recalcular]
-      propone el armado de cada tramo de pilar, de cada vano de viga, de cada losa y su punzonamiento, y la zapata de cada pilar (lado,
+  fem armar <proyecto.json> [pieza…] [--tipo pilares|vigas|viguetas|losas|muros|punzonamiento|zapatas|encepados] [--top N] [--todos] [--escribir] [--recalcular]
+      propone el armado de cada tramo de pilar, de cada vano de viga, de las viguetas de hormigón de cada forjado (en uno de chapa colaborante, sus puntales, su malla y sus negativos), de cada losa y su punzonamiento, y la zapata de cada pilar (lado,
       canto y parrillas, con su posición del proyecto; las aisladas que se pisan con sus pilares alineados, unidas en una combinada):
       lo primero de las tablas con lo que no falla ninguna comprobación (en las vigas, corridas y refuerzos, también de otro
       diámetro, donde así llevan menos acero); sólo propone:
@@ -854,7 +854,7 @@ function alinearOrden(a: Argumentos, mal: (m: string) => Salida): Salida {
  * `fem comprobar` y `fem armar` (CO1 a CO5, `docs/fem3d/comprobaciones.md` §4.6): los pilares, las
  * vigas, las losas (macizas y reticulares), su punzonamiento junto a los pilares y las zapatas de los
  * pilares, con el armado del proyecto o con el que se propone de las tablas. `armar` sólo propone; con
- * `--escribir`, guarda lo propuesto en `armado.pilares`, `armado.vigas`, `armado.forjados`,
+ * `--escribir`, guarda lo propuesto en `armado.pilares`, `armado.vigas`, `armado.viguetas`, `armado.chapas`, `armado.forjados`,
  * `armado.punzonamiento` y `armado.zapatas` (fuera de la huella: no recalcula, salvo las medidas de
  * las zapatas con la cimentación en el cálculo, fase ZT), deja el fichero de
  * antes en `.bak` y escribe el formato canónico.
@@ -880,13 +880,13 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
   const sonLosas = new Set((modelo.losas ?? []).map((x) => x.id));
   const sonBarras = new Set((modelo.barras ?? []).map((x) => x.id));
   const sonMuros = new Set((modelo.muros ?? []).map((x) => x.id));
-  // MD2: los forjados de viguetas de madera, por el id del paño
-  const sonPanos = new Set(panosDeMadera(modelo).map((x) => x.pano.id));
+  // MD2 y UN2: los forjados de viguetas, por el id del paño
+  const sonPanos = new Set(panosDeViguetas(modelo).map((x) => x.pano.id));
   // ZC: una zapata combinada del proyecto, por su id
   const sonCombinadas = new Set(Object.keys(l.proyecto.armado?.zapatasCombinadas ?? {}));
   const ajenas = ids.filter((id) => !sonPilares.has(id) && !sonVigas.has(id) && !sonLosas.has(id) && !sonBarras.has(id) && !sonMuros.has(id) && !sonPanos.has(id) && !sonCombinadas.has(id));
   if (ajenas.length)
-    return { codigo: CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos([{ codigo: "consulta/no-existe", severidad: "error", mensaje: `No hay ningún pilar, ninguna viga, ninguna barra, ninguna losa, ningún muro ni ningún forjado de viguetas de madera ${ajenas.map((x) => `«${x}»`).join(", ")} en el modelo.`, ids: ajenas }]) } };
+    return { codigo: CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos([{ codigo: "consulta/no-existe", severidad: "error", mensaje: `No hay ningún pilar, ninguna viga, ninguna barra, ninguna losa, ningún muro ni ningún forjado de viguetas ${ajenas.map((x) => `«${x}»`).join(", ")} en el modelo.`, ids: ajenas }]) } };
   const idsPilares = ids.filter((id) => sonPilares.has(id));
   const idsVigas = ids.filter((id) => sonVigas.has(id));
   const idsLosas = ids.filter((id) => sonLosas.has(id));
@@ -923,7 +923,7 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
   if (rv && !rv.valido) return mala(rv.diagnosticos);
   const rb = conBarras ? comprobarBarras(q, { ...(idsBarras.length ? { ids: idsBarras } : {}), filas, ...acero, ...(datos?.flechaActiva !== undefined ? { flechaActiva: datos.flechaActiva } : {}) }) : null;
   if (rb && !rb.valido) return mala(rb.diagnosticos);
-  const rg = conViguetas ? comprobarViguetas(q, { ...(idsPanos.length ? { ids: idsPanos } : {}), filas, ...contextosDe(l.proyecto.obra, l.proyecto.armado), ...(datos?.flechaActiva !== undefined ? { flechaActiva: datos.flechaActiva } : {}) }) : null;
+  const rg = conViguetas ? comprobarViguetas(q, { ...(idsPanos.length ? { ids: idsPanos } : {}), proponer: armar, filas, ...(l.proyecto.armado?.acero ? { acero: l.proyecto.armado.acero } : {}), ...(l.proyecto.armado?.viguetas ? { armado: l.proyecto.armado.viguetas } : {}), ...(l.proyecto.armado?.chapas ? { chapas: l.proyecto.armado.chapas } : {}), ...(datos ? { datos } : {}), ...contextosDe(l.proyecto.obra, l.proyecto.armado), ...(datos?.flechaActiva !== undefined ? { flechaActiva: datos.flechaActiva } : {}) }) : null;
   if (rg && !rg.valido) return mala(rg.diagnosticos);
   const rl = conLosas ? comprobarLosas(q, l.proyecto.armado?.forjados, datos, { ...(idsLosas.length ? { ids: idsLosas } : {}), proponer: armar, filas, ...(fuego ? { incendio: fuego } : {}), ...(l.proyecto.armado ? { bases: l.proyecto.armado } : {}) }) : null;
   if (rl && !rl.valido) return mala(rl.diagnosticos);
@@ -981,7 +981,7 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
     ...(Object.keys(sinListar).length ? { sinListar } : {}),
     ...(pilares ? { pilares: pilares.lista } : {}),
     ...(vigas ? { vigas: vigas.lista } : {}),
-    // MD2: los forjados de viguetas de madera, cada uno con la vigueta y la fila que mandan
+    // MD2 y UN2: los forjados de viguetas, cada uno con la vigueta y la fila que mandan
     ...(rg?.valido ? { viguetas: rg.valor.panos } : {}),
     // AE: las barras entre niveles (diagonales, tornapuntas), todas: cada una, con la fila que manda
     ...(rb?.valido ? { barras: rb.valor.barras } : {}),
@@ -1011,6 +1011,7 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
     ...l.proyecto.armado,
     ...(rp?.valido ? { pilares: armadoPropuesto(rp.valor, l.proyecto.armado?.pilares) } : {}),
     ...(rv?.valido ? { vigas: armadoPropuestoVigas(rv.valor, l.proyecto.armado?.vigas) } : {}),
+    ...(rg?.valido ? { viguetas: armadoPropuestoViguetas(rg.valor, l.proyecto.armado?.viguetas), chapas: armadoPropuestoChapas(rg.valor, l.proyecto.armado?.chapas) } : {}),
     ...(rl?.valido ? { forjados: armadoPropuestoLosas(rl.valor, l.proyecto.armado?.forjados) } : {}),
     ...(rm?.valido ? { muros: armadoPropuestoMuros(rm.valor, l.proyecto.armado?.muros) } : {}),
     ...(rz?.valido ? { punzonamiento: armadoPropuestoPunzonamiento(rz.valor, l.proyecto.armado?.punzonamiento), placas: placasPropuestas(rz.valor, l.proyecto.armado?.placas) } : {}),

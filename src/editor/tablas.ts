@@ -22,7 +22,10 @@ import { losaCimentacionMuro, losaCimentacionPilar } from "../compilador/cimenta
 import { resolverOpciones } from "../compilador/fisico.ts";
 import { PIEZAS_FABRICA } from "../normas/cteFabrica.ts";
 import { PUNTOS_FIJOS } from "../compilador/puntoFijo.ts";
-import { BOVEDILLA_POR_DEFECTO, BOVEDILLAS, CASETON_POR_DEFECTO, CASETONES, pesoReticular, pesoUnidireccional, viguetaPesable, type Bovedilla, type Caseton, type DesglosePeso } from "../compilador/pesoForjado.ts";
+import { seccionVigueta } from "../compilador/vigueta.ts";
+import { CHAPAS, espesoresChapa, perfilChapa } from "../secciones/chapas.ts";
+import { leerChapa, textoChapa } from "./chapas.ts";
+import { BOVEDILLA_POR_DEFECTO, BOVEDILLAS, CASETON_POR_DEFECTO, CASETONES, pesoReticular, pesoUnidireccional, desglosePano, viguetaPesable, type Bovedilla, type Caseton, type DesglosePeso } from "../compilador/pesoForjado.ts";
 import { describirCaso } from "./casos.ts";
 import { conCambiosCota, moverCota, type CambioCota } from "./plantas.ts";
 import { describirMaterial, describirSeccion } from "./gestores.ts";
@@ -120,7 +123,8 @@ export interface DefTabla {
    */
   obligatoria?(clave: string, f: Fila, ctx: Contexto): boolean;
   /**
-   * La fila con `valor` escrito en `clave`. Por defecto, sólo esa celda; en Forjados, cambiar el tipo
+   * La fila con `valor` escrito en `clave`. Por defecto, sólo esa celda; en Forjados, cambiar el tipo (o
+   * poner o quitar la sección de la vigueta)
    * vacía lo que deja de aplicar y el pp (que es otro en cada tipo), para no arrastrar un dato que ya
    * no significa lo mismo.
    */
@@ -814,7 +818,7 @@ const PROPIAS: Readonly<Record<TipoForjado, readonly string[]>> = {
   maciza: ["espesor", "material", "plano"],
   cimentacion: ["espesor", "material", "balasto", "horizontal", "tension"],
   reticular: ["espesor", "material", "plano", "intereje", ...DEL_RETICULAR, "relleno"],
-  unidireccional: ["plano", "intereje", "seccion", "continuas", "bovedilla", "relleno"],
+  unidireccional: ["plano", "intereje", "nervio", "cantoBovedilla", "capa", "material", "seccion", "chapa", "continuas", "bovedilla", "relleno"],
 };
 
 /**
@@ -869,7 +873,65 @@ export const TEXTO_CASETON: Readonly<Record<Caseton, string>> = {
 export const TEXTO_BOVEDILLA: Readonly<Record<Bovedilla, string>> = { hormigon: "de hormigón", ceramica: "cerámica", poliestireno: "de poliestireno" };
 const opcionesCaseton = (): readonly Opcion[] => [{ valor: "", texto: `(${TEXTO_CASETON[CASETON_POR_DEFECTO]})` }, ...CASETONES.map((valor) => ({ valor, texto: TEXTO_CASETON[valor] }))];
 const opcionesBovedilla = (): readonly Opcion[] => [{ valor: "", texto: `(${TEXTO_BOVEDILLA[BOVEDILLA_POR_DEFECTO]})` }, ...BOVEDILLAS.map((valor) => ({ valor, texto: TEXTO_BOVEDILLA[valor] }))];
+
+/**
+ * UN: de qué son las viguetas de un unidireccional. De hormigón, por sus medidas (la T sale de ellas);
+ * metálicas o de madera, por su sección del modelo; de chapa colaborante, por su chapa y su canto (UN4).
+ * «seccion» es una de hormigón dada con su sección
+ * (los proyectos de antes) y «otra», una de un material general.
+ */
+export type TipologiaVigueta = "hormigon" | "metalica" | "madera" | "chapa";
+/** Un forjado de chapa colaborante de partida: la primera del catálogo, con 12 cm de canto, en franjas de cálculo de 1 m. */
+export const CHAPA_TIPICA = { chapa: textoChapa({ perfil: CHAPAS[0]!.id, espesor: 0.75 }), canto: 0.12, intereje: 1 } as const;
+/** Las medidas de partida de un forjado de vigueta de hormigón, m: 25+5 a 70 con nervio de 12. */
+export const VIGUETA_TIPICA = { intereje: 0.7, nervio: 0.12, bovedilla: 0.25, capa: 0.05 } as const;
+
+export function tipologiaFila(f: Fila, ctx: Contexto): TipologiaVigueta | "seccion" | "otra" {
+  if ((f.chapa ?? "").trim()) return "chapa";
+  if (!(f.seccion ?? "").trim()) return "hormigon";
+  const t = materialSeccion(ctx, f.seccion);
+  return t === "acero" ? "metalica" : t === "madera" ? "madera" : t === "hormigon" ? "seccion" : "otra";
+}
+
+/** Lo que cambia en una fila al pasar a chapa colaborante: su canto (el corriente o, si es poco para ella, el menor suyo) y franjas de 1 m. */
+export function aChapa(chapa: string, material: string | undefined): Record<string, string> {
+  const c = leerChapa(chapa);
+  const minimo = (typeof c === "object" && perfilChapa(c.perfil)?.cantoMinimo) || 0;
+  return { chapa, espesor: textoNumero(Math.max(CHAPA_TIPICA.canto, minimo)), intereje: textoNumero(CHAPA_TIPICA.intereje), material: material ?? "", seccion: "", nervio: "", cantoBovedilla: "", capa: "", bovedilla: "", relleno: "", procedencia: "", pp: "", continuas: "" };
+}
+
+/** Las secciones que puede llevar la vigueta de la fila: si ya es metálica o de madera, las de su material. */
+function opcionesVigueta(ctx: Contexto, f?: Fila): Opcion[] {
+  const todas = secciones_("ninguna: por sus medidas")(ctx);
+  const tp = f && tipoFila(f) === "unidireccional" ? tipologiaFila(f, ctx) : "hormigon";
+  // Una de hormigón con su sección, sólo las de hormigón (y vacía: por sus medidas)
+  if (tp === "seccion") return todas.filter((o) => !o.valor || materialSeccion(ctx, o.valor) === "hormigon");
+  if (tp !== "metalica" && tp !== "madera") return todas;
+  const suyas = todas.filter((o) => o.valor && materialSeccion(ctx, o.valor) === (tp === "metalica" ? "acero" : "madera"));
+  return suyas;
+}
+
+/** Si las viguetas pasan de un vano al siguiente: lo que admite y lo que vale vacío, según su material. */
+function opcionesContinuas(ctx: Contexto, f?: Fila): Opcion[] {
+  if (f && tipologiaFila(f, ctx) === "metalica")
+    return [
+      { valor: "no", texto: "no: apoyadas vano a vano" },
+      { valor: "", texto: "(sí: de un vano al siguiente)" },
+    ];
+  if (f && tipologiaFila(f, ctx) === "chapa") return [{ valor: "", texto: "(no: vano a vano)" }, { valor: "sí", texto: "sí: losa continua, con negativos" }];
+  return [{ valor: "", texto: "(no: articuladas en cada apoyo)" }, { valor: "sí" }, ...(f ? [] : [{ valor: "no" }])];
+}
+
+/** Las chapas del catálogo con sus espesores y, si la de la fila es otra, ella. */
+function opcionesChapa(_ctx: Contexto, f?: Fila): Opcion[] {
+  const suya = (f?.chapa ?? "").trim();
+  const todas = CHAPAS.flatMap((c) => espesoresChapa(c.id).map((espesor) => ({ valor: textoChapa({ perfil: c.id, espesor }), texto: `${c.id} de ${textoNumero(espesor)} mm (${c.fabricante})` })));
+  return [{ valor: "", texto: "(ninguna)" }, ...todas, ...(suya && !todas.some((o) => o.valor === suya) ? [{ valor: suya, texto: suya.replace(/\s*\{.*$/, "") }] : [])];
+}
+
 const DE_ALGUNO = new Set(Object.values(PROPIAS).flat());
+/** Con chapa colaborante, el canto del forjado va en su columna. */
+const conChapa = (f: Fila) => tipoFila(f) === "unidireccional" && !!(f.chapa ?? "").trim();
 
 /** El tipo de un forjado del modelo. */
 export function tipoForjado(o: Objeto, ctx: Contexto): TipoForjado {
@@ -917,14 +979,32 @@ function casetonFila(f: Fila): Caseton | undefined {
   return (CASETONES as readonly string[]).includes(c) ? (c as Caseton) : undefined;
 }
 
-/** La sección de la vigueta de una fila, si está en el modelo. */
-const viguetaFila = (f: Fila, ctx: Contexto): Seccion | undefined => ctx.modelo.secciones.find((x) => x.id === (f.seccion ?? "").trim());
+/** El paño de una fila con chapa colaborante, para sacar su sección y su peso; undefined si le falta algo. */
+function panoChapaFila(f: Fila): PanoUnidireccional | undefined {
+  const c = leerChapa(f.chapa ?? "");
+  const [canto, intereje] = [numeroDe(f, "espesor"), numeroDe(f, "intereje")];
+  if (typeof c === "string" || !canto || !intereje) return undefined;
+  return { id: (f.id ?? "").trim() || "·", planta: "", contorno: [], direccion: 0, intereje, chapa: { ...c, canto, material: (f.material ?? "").trim() } };
+}
+
+/** La sección de la vigueta de una fila: la suya, si está en el modelo, o la T de sus medidas. */
+export function viguetaFila(f: Fila, ctx: Contexto): Seccion | undefined {
+  if ((f.chapa ?? "").trim()) {
+    const p = panoChapaFila(f);
+    return p && seccionVigueta(p);
+  }
+  const id = (f.seccion ?? "").trim();
+  if (id) return ctx.modelo.secciones.find((x) => x.id === id);
+  const [intereje, ancho, bovedilla, capa] = [numeroDe(f, "intereje"), numeroDe(f, "nervio"), numeroDe(f, "cantoBovedilla"), numeroDe(f, "capa")];
+  if (!intereje || !ancho || !bovedilla || !capa) return undefined;
+  return seccionVigueta({ id: (f.id ?? "").trim() || "·", intereje, vigueta: { ancho, bovedilla, capa, material: (f.material ?? "").trim() } });
+}
 
 /**
  * Cómo sale el pp de una fila de Forjados sin pp escrito, como en el compilador (`pesoForjado.ts`):
  * γ·canto en una maciza, el hormigón y el casetón en lo aligerado de un reticular (los ábacos, γ·canto)
- * y la vigueta en T y la bovedilla en un unidireccional. undefined si falta un dato, con un casetón
- * "perdido" o con una vigueta que no es una T.
+ * y la vigueta en T y la bovedilla en un unidireccional (con viguetas metálicas y su capa, los perfiles,
+ * la capa y la bovedilla). undefined si falta un dato, con un casetón "perdido" o con otra vigueta.
  */
 export function desglosePesoFila(f: Fila, ctx: Contexto): DesglosePeso | undefined {
   const tipo = tipoFila(f);
@@ -936,6 +1016,10 @@ export function desglosePesoFila(f: Fila, ctx: Contexto): DesglosePeso | undefin
     const mat = v && ctx.modelo.materiales.find((x) => x.id === v.material);
     const s = numeroDe(f, "intereje");
     const b = (f.bovedilla ?? "").trim().toLowerCase() || BOVEDILLA_POR_DEFECTO;
+    const capa = numeroDe(f, "capa");
+    if (conChapa(f)) return v && mat && desglosePano(panoChapaFila(f)!, v, mat);
+    if (v && mat?.tipo === "acero" && s && capa !== undefined && (BOVEDILLAS as readonly string[]).includes(b))
+      return desglosePano({ id: "", planta: "", contorno: [], direccion: 0, intereje: s, seccion: v.id, capa, bovedilla: b as Bovedilla, ...(relleno ? { relleno } : {}) }, v, mat);
     if (!v || v.forma !== "T" || !mat || !s || !viguetaPesable(v, s) || !(BOVEDILLAS as readonly string[]).includes(b)) return undefined;
     return pesoUnidireccional(v, s, gammaMaterial(mat), b as Bovedilla, relleno);
   }
@@ -956,7 +1040,7 @@ function conProcedenciaRelleno(r: { pesoAparente: number } | { pesoPieza: number
   return p && typeof p !== "string" ? { ...r, procedencia: p } : r;
 }
 
-/** El pp es obligatorio: un reticular con casetón "perdido" de otro material, o un unidireccional con una vigueta que no es una T. */
+/** El pp es obligatorio: un reticular con casetón "perdido" de otro material, o un unidireccional con una vigueta que no es una T ni metálica con su capa. */
 export function ppObligatorio(f: Fila, ctx: Contexto): boolean {
   const tipo = tipoFila(f);
   // Con un relleno dado, un casetón «perdido» ya pesa
@@ -964,6 +1048,8 @@ export function ppObligatorio(f: Fila, ctx: Contexto): boolean {
   if (tipo !== "unidireccional") return false;
   const v = viguetaFila(f, ctx);
   const s = numeroDe(f, "intereje");
+  if (conChapa(f)) return false;
+  if (v && tipologiaFila(f, ctx) === "metalica" && numeroDe(f, "capa") !== undefined) return false;
   return !!v && (v.forma !== "T" || (!!s && !viguetaPesable(v, s)));
 }
 
@@ -973,7 +1059,7 @@ function ppPorDefecto(f: Fila, ctx: Contexto): string | undefined {
   const tipo = tipoFila(f);
   const d = desglosePesoFila(f, ctx);
   const conRelleno = !!(f.relleno ?? "").trim();
-  const que = tipo === "maciza" || tipo === "cimentacion" ? "γ·canto" : tipo === "reticular" ? (casetonFila(f) === "recuperable" ? "hormigón" : conRelleno ? "hormigón + relleno" : "hormigón + casetón") : conRelleno ? "vigueta + relleno" : "vigueta + bovedilla";
+  const que = conChapa(f) ? "hormigón + chapa" : tipo === "maciza" || tipo === "cimentacion" ? "γ·canto" : tipo === "reticular" ? (casetonFila(f) === "recuperable" ? "hormigón" : conRelleno ? "hormigón + relleno" : "hormigón + casetón") : `${tipologiaFila(f, ctx) === "metalica" ? "perfiles + capa" : "vigueta"} + ${conRelleno ? "relleno" : "bovedilla"}`;
   return d ? `${textoNumero(Math.round(d.pp * 100) / 100)} = ${que}` : que;
 }
 
@@ -999,7 +1085,7 @@ const forjados: DefTabla = {
     { clave: "tipo", titulo: "tipo", ayuda: "maciza (por defecto), reticular, unidireccional o cimentación (una losa maciza sobre el terreno, con su balasto); cambiarlo cambia las columnas que tocan", opciones: fijas(TIPOS_FORJADO) },
     { clave: "contorno", titulo: "contorno", unidad: "m", ayuda: "a ejes de las vigas y los muros en que se apoya: «x y; x y; …» (al menos 3, sin repetir el primero)" },
     { clave: "huecos", titulo: "huecos", unidad: "m", ayuda: "polígonos separados por «|»", defecto: () => "ninguno" },
-    { clave: "espesor", titulo: "canto", unidad: "m", ayuda: "maciza y reticular: el canto total; vacío en un unidireccional (lo da la sección de la vigueta)" },
+    { clave: "espesor", titulo: "canto", unidad: "m", ayuda: "maciza y reticular: el canto total; vacío en un unidireccional (sale de la bovedilla y la capa, o de su perfil)" },
     {
       clave: "desnivel",
       titulo: "desnivel",
@@ -1017,14 +1103,14 @@ const forjados: DefTabla = {
         "de una cubierta inclinada o una rampa; vacío, horizontal. Lo fácil es darlo en Propiedades («Cota y pendiente»), con un clic en su lado bajo, o con la herramienta «Inclinar». Escrito: dos puntos de la línea de máxima pendiente, o tres cualesquiera, cada uno «x y dz» (dz, m sobre la cota de la planta) separados por «;». Un faldón que sube 1,80 m en 6 m: «0 0; 6 0 1,8». Un punto sobre la cota de otra planta: «0 0 @N1»",
       defecto: (f) => (tipoFila(f) !== "cimentacion" ? "horizontal" : undefined),
     },
-    { clave: "material", titulo: "material", ayuda: "maciza y reticular; vacío en un unidireccional", opciones: materiales_("ninguno: unidireccional"), referencia: "materiales" },
+    { clave: "material", titulo: "material", ayuda: "el hormigón de una losa o de unas viguetas de hormigón; vacío con viguetas metálicas o de madera (el de su sección)", opciones: materiales_("ninguno: el de la vigueta"), referencia: "materiales" },
     {
       clave: "pp",
       titulo: "pp",
       nombre: "Peso propio",
       unidad: "kN/m²",
       ayuda:
-        "peso propio. Vacío, sale solo: γ·canto en una maciza; en un reticular, el hormigón de nervios y capa más el casetón en el hueco (los ábacos, γ·canto); en un unidireccional, la vigueta en T y la capa más la bovedilla. Lo escrito manda (en un reticular, es el de la zona aligerada: los ábacos pesan γ·canto). Obligatorio con un casetón «perdido de otro material» o una vigueta que no es una T",
+        "peso propio. Vacío, sale solo: γ·canto en una maciza; en un reticular, el hormigón de nervios y capa más el casetón en el hueco (los ábacos, γ·canto); en un unidireccional de hormigón, el nervio y la capa más la bovedilla; con viguetas metálicas y su capa, los perfiles, la capa y la bovedilla. Lo escrito manda (en un reticular, es el de la zona aligerada: los ábacos pesan γ·canto). Obligatorio con un casetón «perdido de otro material», con viguetas metálicas sin capa escrita y con las de madera",
       defecto: ppPorDefecto,
     },
     {
@@ -1044,8 +1130,9 @@ const forjados: DefTabla = {
     { clave: "horizontal", titulo: "horizontal", unidad: "kN/m³", ayuda: "cimentación: lo horizontal. Vacío o «coartado» (por defecto): ux y uy coartados en todos sus nudos. Un número: el balasto horizontal kh (rozamiento, empuje pasivo), con muelles en ux y uy; no con el sismo del programa", defecto: (f) => (tipoFila(f) === "cimentacion" ? "coartado" : undefined) },
     { clave: "tension", titulo: "σ admisible", unidad: "kN/m²", ayuda: "cimentación (opcional): la tensión admisible del terreno. Sólo para avisar si la σ máxima de la ELS característica la pasa; la comprobación geotécnica es aparte", defecto: (f) => (tipoFila(f) === "cimentacion" ? "sin aviso" : undefined) },
     { clave: "intereje", titulo: "intereje", unidad: "m", ayuda: "reticular: entre ejes de nervios; unidireccional: entre ejes de viguetas; vacío en una maciza" },
-    { clave: "nervio", titulo: "nervio", unidad: "m", ayuda: "reticular: ancho del nervio (bw)" },
-    { clave: "capa", titulo: "capa", unidad: "m", ayuda: "reticular: espesor de la capa de compresión (hf)" },
+    { clave: "nervio", titulo: "nervio", unidad: "m", ayuda: "reticular y viguetas de hormigón: ancho del nervio (bw)" },
+    { clave: "cantoBovedilla", titulo: "canto bov.", nombre: "Canto de bovedilla", unidad: "m", ayuda: "viguetas de hormigón: el alto de la bovedilla. Con la capa hace el canto del forjado: 25 de bovedilla y 5 de capa es un 25+5" },
+    { clave: "capa", titulo: "capa", unidad: "m", ayuda: "reticular y viguetas de hormigón: espesor de la capa de compresión (hf). Viguetas metálicas: la capa de hormigón que llevan encima, que cuenta en el peso y en el canto; el perfil trabaja solo (0, sin capa)" },
     { clave: "paso", titulo: "punto de paso", unidad: "m", ayuda: "reticular: un punto «x y» por el que pasan los ejes de un nervio de cada dirección. Vacío, la retícula va centrada en el forjado. En la planta, con el forjado elegido, se mueve arrastrando el círculo con cruz de su cruce de nervios. Sólo cambia dónde se dibujan los nervios y los casetones y adónde redondean los ábacos según las luces, no el cálculo", defecto: (f) => (tipoFila(f) === "reticular" ? "centrado" : undefined) },
     { clave: "caseton", titulo: "casetón", ayuda: "reticular: de qué es el casetón, para el peso propio. Perdido de hormigón (por defecto), cerámico o de poliestireno, recuperable o perdido de otro material (entonces se escribe el pp)", opciones: opcionesCaseton },
     { clave: "abacos", titulo: "ábacos", nombre: "Ábacos dibujados", unidad: "m", ayuda: "reticular: los ábacos con su propia medida, uno a uno (polígonos separados por «|»). Mandan sobre la medida igual para todos. Los que se tocan o casi se unen en un rectángulo", defecto: () => "ninguno" },
@@ -1056,8 +1143,9 @@ const forjados: DefTabla = {
       ayuda: `reticular: la rigidez del aligerado frente a la losa maciza del mismo canto. Vacío, la calculada con los nervios. Si escribe alguno, «m11=0,32 m22=0,27 …» (${MULT.join(", ")}, cada uno en (0, 100]), mandan todos los suyos: los que no escriba valen 1 (la maciza), van con el ν del hormigón y los ábacos, macizos`,
       defecto: () => "los calculados",
     },
-    { clave: "seccion", titulo: "vigueta", ayuda: "unidireccional: sección de una vigueta (la T bruta u otra). Con una T, el peso propio sale de ella y de la bovedilla", opciones: secciones_("ninguna: losa"), referencia: "secciones" },
-    { clave: "continuas", titulo: "continuas", nombre: "Viguetas continuas", ayuda: "sólo con viguetas de madera: «sí», cada vigueta pasa de un vano al siguiente y tiene momento negativo en el apoyo. Vacío, articulada en todos sus apoyos, vano a vano", opciones: fijas(["sí"], "no: articuladas en cada apoyo") },
+    { clave: "chapa", titulo: "chapa", nombre: "Chapa colaborante", ayuda: "unidireccional de chapa colaborante: el perfil y el espesor en mm («MT-60 0,75») y, si no es el de la ficha, su acero («MT-60 0,75 S280»). El canto del forjado va en su columna y el intereje es el ancho de las franjas en que se calcula, 1 m. Otra chapa, con los datos de su ficha, desde Propiedades", opciones: opcionesChapa },
+    { clave: "seccion", titulo: "vigueta", ayuda: "unidireccional: el perfil de unas viguetas metálicas o la escuadría de unas de madera. Vacía en unas de hormigón: su sección en T sale del intereje, el nervio, la bovedilla y la capa", opciones: opcionesVigueta, referencia: "secciones" },
+    { clave: "continuas", titulo: "continuas", nombre: "Viguetas continuas", ayuda: "viguetas metálicas y de madera. «no», cada vano se apoya en sus vigas, articulado; «sí», la vigueta pasa de un vano al siguiente y tiene momento negativo en el apoyo. Vacío: las de madera, no; las metálicas, sí. Las de hormigón son siempre continuas. Una chapa colaborante, vacío, va vano a vano; con «sí» es una losa continua, con negativos en sus apoyos", opciones: opcionesContinuas },
     { clave: "bovedilla", titulo: "bovedilla", ayuda: "unidireccional: de qué es la bovedilla, para el peso propio. De hormigón (por defecto), cerámica o de poliestireno", opciones: opcionesBovedilla },
     {
       clave: "relleno",
@@ -1083,15 +1171,16 @@ const forjados: DefTabla = {
         tipo,
         contorno: textoPuntos(p.contorno),
         huecos: p.huecos?.length ? textoPoligonos(p.huecos) : "",
-        espesor: "",
+        espesor: n(p.chapa?.canto),
         desnivel: n(p.desnivel),
         plano: p.plano ? textoPlano(p.plano) : "",
-        material: "",
+        material: s(p.chapa?.material ?? p.vigueta?.material),
         pp: n(p.pp),
         direccion: n(p.direccion),
         intereje: n(p.intereje),
-        nervio: "",
-        capa: "",
+        nervio: n(p.vigueta?.ancho),
+        cantoBovedilla: n(p.vigueta?.bovedilla),
+        capa: n(p.vigueta?.capa ?? p.capa),
         paso: "",
         caseton: "",
         abacos: "",
@@ -1100,8 +1189,9 @@ const forjados: DefTabla = {
         balasto: "",
         horizontal: "",
         tension: "",
-        seccion: p.seccion,
-        continuas: p.continuas ? "sí" : "",
+        seccion: s(p.seccion),
+        chapa: p.chapa ? textoChapa(p.chapa) : "",
+        continuas: p.continuas === undefined ? "" : p.continuas ? "sí" : "no",
         bovedilla: s(p.bovedilla),
         relleno: textoRelleno(p.relleno),
         procedencia: textoProcedenciaFila(p.pp !== undefined ? p.ppProcedencia : p.relleno?.procedencia),
@@ -1124,6 +1214,7 @@ const forjados: DefTabla = {
       direccion: n(l.eje1),
       intereje: n(r?.intereje),
       nervio: n(r?.nervio),
+      cantoBovedilla: "",
       capa: n(r?.capa),
       paso: r?.paso ? textoPuntos([r.paso]) : "",
       caseton: s(r?.caseton),
@@ -1134,6 +1225,7 @@ const forjados: DefTabla = {
       horizontal: textoHorizontal(l.cimentacion?.horizontal),
       tension: n(l.cimentacion?.tensionAdmisible),
       seccion: "",
+      chapa: "",
       continuas: "",
       bovedilla: "",
       relleno: textoRelleno(r?.relleno),
@@ -1157,7 +1249,26 @@ const forjados: DefTabla = {
     const relleno = rl && typeof rl === "object" ? (!conPp && typeof pr === "object" ? { ...rl, procedencia: pr } : rl) : undefined;
     if (tipo !== "cimentacion") L.vacias(DE_CIMENTACION, tipo === "unidireccional" ? "a un unidireccional" : `a una losa ${tipo}`);
     if (tipo === "unidireccional") {
-      L.vacias(["espesor", "material", ...DEL_RETICULAR], "a un unidireccional");
+      const tc = L.texto("chapa");
+      L.vacias([...(tc === undefined ? ["espesor"] : []), ...DEL_RETICULAR.filter((c) => c !== "nervio" && c !== "capa")], "a un unidireccional");
+      // UN4: de chapa colaborante, con su canto y su hormigón
+      const lc = tc === undefined ? undefined : leerChapa(tc);
+      if (typeof lc === "string") L.errores.push({ columna: "chapa", mensaje: lc });
+      const chapa = typeof lc === "object" ? { ...lc, canto: L.longitud("espesor", { obligatorio: true, max: 0.5 }), material: L.texto("material", { obligatorio: true }) } : undefined;
+      if (tc !== undefined) L.vacias(["seccion", "nervio", "cantoBovedilla", "capa", "bovedilla", "relleno"], "a una chapa colaborante (el canto, en su columna)");
+      // UN: por sus medidas (hormigón) o por su sección (metálicas, de madera)
+      const seccion = tc !== undefined ? undefined : L.texto("seccion");
+      const vigueta =
+        seccion !== undefined || tc !== undefined
+          ? undefined
+          : {
+              ancho: L.longitud("nervio", { obligatorio: true, max: LONGITUD_MAXIMA.nervio }),
+              bovedilla: L.longitud("cantoBovedilla", { obligatorio: true, max: LONGITUD_MAXIMA.nervio }),
+              capa: L.longitud("capa", { obligatorio: true, max: LONGITUD_MAXIMA.nervio }),
+              material: L.texto("material", { obligatorio: true }),
+            };
+      if (seccion !== undefined) L.vacias(["nervio", "cantoBovedilla", "material"], "a unas viguetas con su sección (sus medidas y su material van en ella)");
+      const continuas = L.opcion("continuas", ["sí", "no"] as const);
       // LI5: el plano de un paño de viguetas inclinado
       const tplU = L.texto("plano");
       const planoU = tplU === undefined ? undefined : leerPlano(tplU);
@@ -1167,12 +1278,15 @@ const forjados: DefTabla = {
         plano: typeof planoU === "object" ? planoU : undefined,
         direccion: L.numero("direccion", { obligatorio: true }),
         intereje: L.longitud("intereje", { obligatorio: true, max: LONGITUD_MAXIMA.intereje }),
-        seccion: L.texto("seccion", { obligatorio: true }),
+        vigueta,
+        chapa,
+        seccion,
+        capa: seccion === undefined ? undefined : L.numero("capa", { min: 0, max: LONGITUD_MAXIMA.nervio }),
         pp: L.numero("pp", { min: 0 }),
         ppProcedencia,
-        continuas: L.opcion("continuas", ["sí"] as const) ? true : undefined,
-        bovedilla: L.opcion("bovedilla", BOVEDILLAS),
-        relleno,
+        continuas: continuas === undefined ? undefined : continuas === "sí",
+        bovedilla: tc !== undefined ? undefined : L.opcion("bovedilla", BOVEDILLAS),
+        relleno: tc !== undefined ? undefined : relleno,
       });
       return r.ok ? { ...r, coleccion: "panos" } : r;
     }
@@ -1180,7 +1294,7 @@ const forjados: DefTabla = {
       L.errores.push({ columna: "tipo", mensaje: `«${f.tipo}» no es un tipo de forjado: ${TIPOS_FORJADO.join(", ")}` });
       return { ok: false, errores: L.errores };
     }
-    L.vacias(["seccion", "bovedilla", "continuas"], `a una losa ${tipo}`);
+    L.vacias(["seccion", "chapa", "cantoBovedilla", "bovedilla", "continuas"], `a una losa ${tipo}`);
     let reticular: Losa["reticular"];
     let cimentacion: Losa["cimentacion"];
     if (tipo === "maciza" || tipo === "cimentacion") L.vacias(["intereje", ...DEL_RETICULAR, "relleno"], tipo === "maciza" ? "a una losa maciza" : "a una losa de cimentación");
@@ -1218,14 +1332,46 @@ const forjados: DefTabla = {
   plantas: (o) => [o.planta as string],
   aplica(clave, f) {
     const propias = PROPIAS[tipoFila(f) as TipoForjado];
-    return !propias || !DE_ALGUNO.has(clave) || propias.includes(clave);
+    return !propias || !DE_ALGUNO.has(clave) || propias.includes(clave) || (clave === "espesor" && conChapa(f));
   },
-  // Unas viguetas de madera no llevan bovedillas; las de hormigón son siempre continuas
-  sobra: (clave, ctx, f) => !!f && tipoFila(f) === "unidireccional" && (clave === "continuas" ? materialSeccion(ctx, f.seccion) !== "madera" : (clave === "bovedilla" || clave === "relleno") && materialSeccion(ctx, f.seccion) === "madera"),
+  // UN: lo que no es de sus viguetas. De madera, sin bovedillas; de hormigón, sin sección y siempre continuas
+  sobra(clave, ctx, f) {
+    if (!f || tipoFila(f) !== "unidireccional") return false;
+    const tp = tipologiaFila(f, ctx);
+    if (clave === "chapa") return tp !== "chapa";
+    if (tp === "chapa") return ["seccion", "nervio", "cantoBovedilla", "capa", "bovedilla", "relleno"].includes(clave);
+    if (clave === "seccion") return tp === "hormigon";
+    if (clave === "nervio" || clave === "cantoBovedilla" || clave === "material") return tp !== "hormigon";
+    if (clave === "capa") return tp !== "hormigon" && tp !== "metalica";
+    if (clave === "continuas") return tp !== "metalica" && tp !== "madera";
+    return (clave === "bovedilla" || clave === "relleno") && tp === "madera";
+  },
   obligatoria: (clave, f, ctx) => clave === "pp" && ppObligatorio(f, ctx),
   conValor(f, clave, valor) {
     const r: Record<string, string> = { ...f, [clave]: valor };
+    if (clave === "chapa" && tipoFila(f) === "unidireccional") {
+      // UN4: con chapa, sólo lo suyo; sin ella, unas viguetas de hormigón corrientes
+      const [antes, ahora] = [!!(f.chapa ?? "").trim(), !!valor.trim()];
+      if (ahora && !antes) return { ...r, ...aChapa(valor, r.material) };
+      if (!ahora && antes) return { ...r, espesor: "", intereje: textoNumero(VIGUETA_TIPICA.intereje), nervio: textoNumero(VIGUETA_TIPICA.nervio), cantoBovedilla: textoNumero(VIGUETA_TIPICA.bovedilla), capa: textoNumero(VIGUETA_TIPICA.capa), continuas: "" };
+      return r;
+    }
+    if (clave === "seccion" && tipoFila(f) === "unidireccional") {
+      // UN: con su sección, las medidas sobran; sin ella, unas de hormigón corrientes
+      const [antes, ahora] = [!!(f.seccion ?? "").trim(), !!valor.trim()];
+      if (ahora && !antes) for (const k of ["nervio", "cantoBovedilla", "capa", "material"]) r[k] = "";
+      if (!ahora && antes) Object.assign(r, { nervio: textoNumero(VIGUETA_TIPICA.nervio), cantoBovedilla: textoNumero(VIGUETA_TIPICA.bovedilla), capa: textoNumero(VIGUETA_TIPICA.capa), continuas: "" });
+      return r;
+    }
     if (clave !== "tipo" || tipoFila(r) === tipoFila(f)) return r;
+    // UN: a unas viguetas de hormigón, con lo que se sabe de la losa y, si no, con unas medidas corrientes; y al revés
+    const [h, hf, hb] = [numeroDe(f, "espesor"), numeroDe(f, "capa"), numeroDe(f, "cantoBovedilla")];
+    const m9 = (v: number) => textoNumero(Math.round(v * 1e9) / 1e9);
+    if (tipoFila(r) === "unidireccional") {
+      const capa = hf ?? VIGUETA_TIPICA.capa;
+      r.cantoBovedilla = m9(tipoFila(f) === "reticular" && h && h > capa ? h - capa : VIGUETA_TIPICA.bovedilla);
+      for (const [k, v] of [["intereje", VIGUETA_TIPICA.intereje], ["nervio", VIGUETA_TIPICA.nervio], ["capa", capa]] as const) if (!(r[k] ?? "").trim()) r[k] = m9(v);
+    } else if (tipoFila(f) === "unidireccional" && !(r.espesor ?? "").trim() && hb && hf) r.espesor = m9(hb + hf);
     for (const k of DE_ALGUNO) if (forjados.aplica!(k, f) && !forjados.aplica!(k, r)) r[k] = "";
     r.pp = "";
     return r;

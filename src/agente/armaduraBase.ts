@@ -8,7 +8,7 @@
  *
  * Puro: sin IO.
  */
-import { deIdPunta, idPunta, erroresArmado, erroresArmadoForjado, erroresArmadoViga, erroresPlaca, erroresPunzonamiento, erroresVigaCimentacion, erroresZapata, erroresZapataCombinada, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraPunzonamiento, type PlacaPunzonamiento, type VigaCimentacion, type Zapata, type ZapataCombinada } from "../comprobaciones/armado.ts";
+import { deIdPunta, idPunta, erroresArmado, erroresArmadoForjado, erroresArmadoChapa, erroresArmadoViguetas, type ArmadoChapa, type ArmadoViguetas, erroresArmadoViga, erroresPlaca, erroresPunzonamiento, erroresVigaCimentacion, erroresZapata, erroresZapataCombinada, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraPunzonamiento, type PlacaPunzonamiento, type VigaCimentacion, type Zapata, type ZapataCombinada } from "../comprobaciones/armado.ts";
 import { erroresEncepado, erroresMicropilote, type Encepado, type MicropiloteProyecto } from "../comprobaciones/armadoEncepados.ts";
 import { erroresEncepadoCorrido, type EncepadoCorrido } from "../comprobaciones/armadoEncepadoCorrido.ts";
 import { erroresDatosAcero, type DatosAcero } from "../comprobaciones/acero/datos.ts";
@@ -57,6 +57,16 @@ export interface ArmadoProyecto {
    * dirección, la parrilla de los ábacos y los refuerzos.
    */
   forjados?: Record<string, ArmadoForjado>;
+  /**
+   * UN2: el armado de las viguetas de hormigón de cada forjado unidireccional (su id), el mismo en todas:
+   * las barras inferiores, los negativos sobre los apoyos y, si hacen falta, el montaje y los cercos.
+   */
+  viguetas?: Record<string, ArmadoViguetas>;
+  /**
+   * UN4: lo de cada forjado de chapa colaborante (su id) que no es la chapa: los puntales por vano al
+   * hormigonar, la malla de arriba y los negativos sobre los apoyos.
+   */
+  chapas?: Record<string, ArmadoChapa>;
   /**
    * CO4: la armadura de punzonamiento de la losa junto a cada pilar (su id), por la planta de la
    * losa. Sin ella, la losa se comprueba ahí sin armadura de punzonamiento.
@@ -335,7 +345,7 @@ export function comprobarArmado(a: ArmadoProyecto | undefined, m: ModeloFisico):
   // MD2: los de la madera y el incendio, también de un forjado de viguetas (por su id, para todas ellas)
   const panos = new Set((m.panos ?? []).map((x) => x.id));
   for (const [id, d] of Object.entries(a.acero ?? {})) {
-    if (!lineales.has(id)) r.push({ codigo: "armado/acero", severidad: "error", mensaje: `Hay datos de acero de «${id}», que no es un pilar, una viga ni una barra del modelo.`, ids: [id] });
+    if (!lineales.has(id) && !panos.has(id)) r.push({ codigo: "armado/acero", severidad: "error", mensaje: `Hay datos de acero de «${id}», que no es un pilar, una viga, una barra ni un forjado de viguetas del modelo.`, ids: [id] });
     for (const e of erroresDatosAcero(d)) r.push({ codigo: "armado/acero", severidad: "error", mensaje: `Los datos de acero de ${id} no valen: ${e}.`, ids: [id] });
   }
   for (const [id, d] of Object.entries(a.madera ?? {})) {
@@ -353,6 +363,15 @@ export function comprobarArmado(a: ArmadoProyecto | undefined, m: ModeloFisico):
     if (!lineales.has(id) && !panos.has(id) && !esLosa && !(m.muros ?? []).some((w) => w.id === id)) r.push({ codigo: "armado/incendio", severidad: "error", mensaje: `Hay datos de incendio de «${id}», que no es un pilar, una viga, una barra, un forjado ni un muro del modelo.`, ids: [id] });
     if (d?.relacionLuces !== undefined && !esLosa) r.push({ codigo: "armado/incendio", severidad: "error", mensaje: `La relación de luces es de una losa, y «${id}» no lo es.`, ids: [id] });
     for (const e of erroresDatosIncendio(d)) r.push({ codigo: "armado/incendio", severidad: "error", mensaje: `Los datos de incendio de ${id} no valen: ${e}.`, ids: [id] });
+  }
+  for (const [id, d] of Object.entries(a.viguetas ?? {})) {
+    if (!panos.has(id)) r.push({ codigo: "armado/viguetas", severidad: "error", mensaje: `Hay un armado de viguetas de «${id}», que no es un forjado unidireccional del modelo.`, ids: [id] });
+    for (const e of erroresArmadoViguetas(d)) r.push({ codigo: "armado/barras", severidad: "error", mensaje: `El armado de las viguetas de ${id} no vale: ${e}.`, ids: [id] });
+  }
+  const conChapa = new Set((m.panos ?? []).filter((x) => x.chapa).map((x) => x.id));
+  for (const [id, d] of Object.entries(a.chapas ?? {})) {
+    if (!conChapa.has(id)) r.push({ codigo: "armado/chapa", severidad: "error", mensaje: `Hay puntales y armaduras de chapa colaborante de «${id}», que no es un forjado de chapa del modelo.`, ids: [id] });
+    for (const e of erroresArmadoChapa(d)) r.push({ codigo: "armado/barras", severidad: "error", mensaje: `Lo del forjado de chapa ${id} no vale: ${e}.`, ids: [id] });
   }
   const deMuro = new Map((m.muros ?? []).map((w) => [w.id, w]));
   for (const [id, w] of Object.entries(a.muros ?? {})) {
@@ -435,6 +454,10 @@ export function limpiarArmado(a: ArmadoProyecto | undefined): ArmadoProyecto | u
   for (const id of Object.keys(a.vigas ?? {}).sort()) if (a.vigas![id]!.some((v) => v !== null)) vigas[id] = a.vigas![id]!;
   const forjados: Record<string, ArmadoForjado> = {};
   for (const id of Object.keys(a.forjados ?? {}).sort()) forjados[id] = a.forjados![id]!;
+  const viguetas: Record<string, ArmadoViguetas> = {};
+  for (const id of Object.keys(a.viguetas ?? {}).sort()) viguetas[id] = a.viguetas![id]!;
+  const chapas: Record<string, ArmadoChapa> = {};
+  for (const id of Object.keys(a.chapas ?? {}).sort()) chapas[id] = a.chapas![id]!;
   const placas: Record<string, Record<string, PlacaPunzonamiento>> = {};
   for (const id of Object.keys(a.placas ?? {}).sort()) if (Object.keys(a.placas![id] ?? {}).length) placas[id] = a.placas![id]!;
   const punzonamiento: Record<string, Record<string, ArmaduraPunzonamiento>> = {};
@@ -467,6 +490,8 @@ export function limpiarArmado(a: ArmadoProyecto | undefined): ArmadoProyecto | u
     ...(Object.keys(pilares).length ? { pilares } : {}),
     ...(Object.keys(vigas).length ? { vigas } : {}),
     ...(Object.keys(forjados).length ? { forjados } : {}),
+    ...(Object.keys(viguetas).length ? { viguetas } : {}),
+    ...(Object.keys(chapas).length ? { chapas } : {}),
     ...(Object.keys(punzonamiento).length ? { punzonamiento } : {}),
     ...(Object.keys(placas).length ? { placas } : {}),
     ...(Object.keys(nudosResueltos).length ? { nudosResueltos } : {}),
@@ -556,9 +581,9 @@ export function seguirPilares(a: ArmadoProyecto | undefined, renombres: Readonly
   return cambia ? limpiarArmado({ ...a, ...(pilares ? { pilares } : {}), ...(punzonamiento ? { punzonamiento } : {}), ...(placas ? { placas } : {}), ...(nudosResueltos ? { nudosResueltos } : {}) }) : a;
 }
 
-/** Lo mismo con los datos de las piezas de acero, los de las de madera, los de los muros de fábrica y los de incendio (pilares, vigas, barras, forjados y muros): la renombrada, con su nuevo id; la borrada, fuera. */
+/** Lo mismo con los datos de las piezas de acero, los de las de madera, los de los muros de fábrica, los de incendio y el armado de las viguetas (pilares, vigas, barras, forjados y muros): la renombrada, con su nuevo id; la borrada, fuera. */
 export function seguirAcero(a: ArmadoProyecto | undefined, renombres: ReadonlyMap<string, string>, antes: ModeloFisico, despues: ModeloFisico): ArmadoProyecto | undefined {
-  if (!a?.acero && !a?.madera && !a?.fabrica && !a?.incendio) return a;
+  if (!a?.acero && !a?.madera && !a?.fabrica && !a?.incendio && !a?.viguetas && !a?.chapas) return a;
   const ids = (m: ModeloFisico) => new Set([...(m.pilares ?? []), ...(m.vigas ?? []), ...(m.barras ?? []), ...(m.panos ?? []), ...(m.losas ?? []), ...(m.muros ?? [])].map((x) => x.id));
   const [eran, son] = [ids(antes), ids(despues)];
   let cambia = false;
@@ -575,8 +600,17 @@ export function seguirAcero(a: ArmadoProyecto | undefined, renombres: ReadonlyMa
     }
     return r;
   };
-  const [acero, madera, fabrica, incendio] = [seguir(a.acero), seguir(a.madera), seguir(a.fabrica), seguir(a.incendio)];
-  return cambia ? limpiarArmado({ ...a, acero, madera, fabrica, incendio }) : a;
+  // (un forjado que deja de ser de chapa pierde lo de su chapa: no valdría)
+  const deChapa = (m: ModeloFisico) => new Set((m.panos ?? []).filter((x) => x.chapa).map((x) => x.id));
+  const [conAntes, conDespues] = [deChapa(antes), deChapa(despues)];
+  const chapas = seguir(a.chapas);
+  for (const id of Object.keys(chapas)) {
+    if (conDespues.has(id) || (!conAntes.has(id) && ![...renombres.values()].includes(id))) continue;
+    delete chapas[id];
+    cambia = true;
+  }
+  const [acero, madera, fabrica, incendio, viguetas] = [seguir(a.acero), seguir(a.madera), seguir(a.fabrica), seguir(a.incendio), seguir(a.viguetas)];
+  return cambia ? limpiarArmado({ ...a, acero, madera, fabrica, incendio, viguetas, chapas }) : a;
 }
 
 /** MU3: lo mismo con el armado de los muros: el renombrado, con su nuevo id; el borrado, fuera. */

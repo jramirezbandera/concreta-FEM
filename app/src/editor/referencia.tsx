@@ -108,11 +108,11 @@ export function contextoCampo(tabla: NombreTabla, clave: string, fila: Readonly<
 }
 
 /** El pedido de un desplegable de referencia cuando se elige una de sus dos líneas. */
-export function pedidoCampo(o: { coleccion: ColeccionGestor; eleccion: string; valor: string; tabla: NombreTabla; clave: string; fila: Readonly<Record<string, string>>; para: string; alElegir: PedidoGestor["alElegir"] }): PedidoGestor {
+export function pedidoCampo(o: { coleccion: ColeccionGestor; eleccion: string; valor: string; tabla: NombreTabla; clave: string; fila: Readonly<Record<string, string>>; familia?: FamiliaMaterial; para: string; alElegir: PedidoGestor["alElegir"] }): PedidoGestor {
   return {
     coleccion: o.coleccion,
     ...(o.eleccion === EDITAR && o.valor ? { id: o.valor } : { nueva: true }),
-    ...contextoCampo(o.tabla, o.clave, o.fila, o.coleccion),
+    ...(o.familia ? { familia: o.familia } : contextoCampo(o.tabla, o.clave, o.fila, o.coleccion)),
     para: o.para,
     alElegir: o.alElegir,
   };

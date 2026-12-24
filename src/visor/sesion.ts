@@ -59,7 +59,6 @@ import { idPunta } from "../comprobaciones/armado.ts";
 import type { TipoElegible } from "./protocolo.ts";
 import { pilarDeEncepado, type EncepadosDibujo } from "../editor/encepados.ts";
 import { pilarDeZapata } from "../editor/zapatas.ts";
-import { panosDeMadera } from "../comprobaciones/viguetas.ts";
 import { isovalores3D, valorEnLamina, type Isovalores3D, type SuperficiesMapa } from "./isovalores3d.ts";
 import { pilares3D, type MagnitudPilares, type Pilares3D } from "./pilares3d.ts";
 import { reacciones3D, type Reacciones3D } from "./reacciones3d.ts";
@@ -1169,8 +1168,7 @@ export class Sesion {
       // CO4-9: las puntas de los muros («M2:inicio»)
       else if (t === "punta") for (const x of m.muros ?? []) ids.add(idPunta(x.id, "inicio")).add(idPunta(x.id, "fin"));
       else if (t === "vigaCimentacion") continue;
-      // MD2: sólo los que se comprueban, los de viguetas de madera
-      else if (t === "pano") for (const x of panosDeMadera(m)) ids.add(x.pano.id);
+      else if (t === "pano") for (const x of m.panos ?? []) ids.add(x.id);
       else for (const x of m.losas ?? []) losas.add(x.id);
     }
     return (o) => {

@@ -31,6 +31,7 @@ import { puntoEnRegion, type Region } from "./poligonos.ts";
 import { formaSeccion } from "../secciones/forma.ts";
 import type { SeccionCompilada } from "./secciones.ts";
 import { ejeTramo, seccionTramo } from "./topologia.ts";
+import { seccionDePano } from "./vigueta.ts";
 import { direccionGrados, type Contexto, type LosaCompilada, type PanoCompilado } from "./validar.ts";
 
 /** Un forjado de una planta (losa o paño), con su desnivel y su canto. */
@@ -393,7 +394,7 @@ export function desnivelesVigasFisico(f: ModeloFisico, eps = 0.05, bajoForjado?:
   return desnivelesVigas(
     [
       ...(f.losas ?? []).map((l) => ({ id: l.id, planta: l.planta, region: region(l), desnivel: l.desnivel ?? 0, canto: l.espesor, ...cosDe(l) })),
-      ...(f.panos ?? []).map((p) => ({ id: p.id, planta: p.planta, region: region(p), desnivel: p.desnivel ?? 0, canto: cantoFisico(seccion.get(p.seccion)) ?? 0, ...cosDe(p), ...(madera.has(p.seccion) ? { viguetas: direccionGrados(p.direccion) } : {}) })),
+      ...(f.panos ?? []).map((p) => ({ id: p.id, planta: p.planta, region: region(p), desnivel: p.desnivel ?? 0, canto: (cantoFisico(seccionDePano(f, p)) ?? 0) + (p.capa ?? 0), ...cosDe(p), ...(p.seccion !== undefined && madera.has(p.seccion) ? { viguetas: direccionGrados(p.direccion) } : {}) })),
     ],
     (f.vigas ?? []).map((v) => ({ id: v.id, planta: v.planta, puntos: v.puntos, semiancho: ancho(seccion.get(v.seccion)) / 2, ...(v.posicion === "peraltada" ? { peraltada: cantoFisico(seccion.get(v.seccion)) ?? 0 } : {}), ...bajoDe(v, madera.has(v.seccion)) })),
     eps,

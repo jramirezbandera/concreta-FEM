@@ -1349,6 +1349,13 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .croquis .cq-ejes text { font-size: var(--cq-letra, 11px); fill: var(--color-text-tertiary); }
 .cq-hormigon { fill: color-mix(in srgb, var(--color-text-tertiary) 30%, transparent); stroke: var(--color-text-secondary); stroke-width: 1.2; stroke-linejoin: round; }
 .cq-hormigon[data-activo] { stroke: var(--color-accent); stroke-width: 2; }
+/* Chapa colaborante (UN4): la chapa, su vano al hormigonar y sus puntales */
+.cq-chapa { fill: none; stroke: var(--color-accent); stroke-width: 2; stroke-linejoin: round; }
+.datos-chapa { grid-column: 1 / -1; display: grid; gap: 8px; min-width: 0; }
+.cq-apoyo-vano { fill: var(--color-text-tertiary); stroke: none; }
+.cq-puntal { fill: none; stroke: var(--color-text-secondary); stroke-width: 1.6; }
+.cq-acero { fill: var(--color-text-secondary); stroke: var(--color-text-secondary); stroke-width: .8; }
+.cq-acero[data-activo] { fill: var(--color-accent); stroke: var(--color-accent); }
 .cq-zona { fill: transparent; pointer-events: none; }
 .cq-zona[data-activo] { fill: color-mix(in srgb, var(--color-accent) 30%, transparent); }
 .cq-caseton { fill: none; stroke: var(--color-border-strong); stroke-width: .8; stroke-dasharray: 3 2; }

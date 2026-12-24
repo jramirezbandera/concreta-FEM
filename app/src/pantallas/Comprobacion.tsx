@@ -31,7 +31,7 @@ import type { ObraProyecto } from "../../../src/agente/obra.ts";
 import type { TramoEnvolvente } from "../../../src/agente/consultas.ts";
 import { reticulaLosa } from "../../../src/compilador/abacos.ts";
 import { conRefuerzos, deIdPunta, textoBarrasForjado } from "../../../src/comprobaciones/armado.ts";
-import type { ArmadoForjado, ArmadoVanoViga, CercosForjado, DatosArmado, RefuerzoForjado } from "../../../src/comprobaciones/armado.ts";
+import type { ArmadoChapa, ArmadoForjado, ArmadoVanoViga, ArmadoViguetas, CercosForjado, DatosArmado, RefuerzoForjado } from "../../../src/comprobaciones/armado.ts";
 import { armadoParcial, elementoDeId, fijar, gruposArmado, gruposFijos, idElemento, leerArmado, ponerArmado, ponerEnVanos, sinElemento, soltarTodo, type DestinoVano } from "../../../src/editor/armadoBarras.ts";
 import type { Operacion } from "../../../src/editor/operaciones.ts";
 import { conElemento, conZona } from "../../../src/editor/refuerzosPlanta.ts";
@@ -73,14 +73,14 @@ import { despieceCorrida, despieceMuro, geometriaCorrida } from "../../../src/co
 import type { ArmadoMuro } from "../../../src/comprobaciones/armadoMuros.ts";
 import type { ZapataCorrida } from "../../../src/comprobaciones/armadoCorridas.ts";
 import { FormAcero } from "../editor/FormAcero.tsx";
+import { CroquisViguetas } from "../editor/CroquisViguetas.tsx";
+import { CroquisChapa } from "../editor/CroquisChapa.tsx";
 import { CroquisFabrica } from "../editor/CroquisFabrica.tsx";
 import { FormFabrica } from "../editor/FormFabrica.tsx";
 import { DibujoSeccion } from "../editor/Gestores.tsx";
 import { BandaProbar, ProbarSeccion, recalculando, useProbar, type ConQueProbar } from "../editor/ProbarSeccion.tsx";
 import { FormIncendio, FormMadera } from "../editor/FormMadera.tsx";
 import type { ResultadoIncendio } from "../../../src/comprobaciones/incendio/resultado.ts";
-import { seccionDeMadera } from "../../../src/editor/madera.ts";
-import type { ModeloFisico } from "../../../src/compilador/fisico.ts";
 import { COLUMNAS_VANO, FILAS_VANO, TablaExtremos } from "./Extremos.tsx";
 import { EXTREMOS_TRAMO, TERNAS, TITULO_PESIMOS } from "./Ternas.tsx";
 import { Dialogo } from "../editor/Dialogos.tsx";
@@ -161,11 +161,11 @@ const NOMBRE_TIPO: Record<TipoComprobacion, string> = {
 };
 
 /** CO5-j: una viga de cimentación va en la pestaña de las zapatas, con su nombre. */
-const nombreTipo = (tipo: TipoComprobacion, f: FichaComprobacion): string => (f.armado.tipo === "micropilote" ? "Micropilote" : f.armado.tipo === "vigasCimentacion" ? "Viga de cimentación" : f.armado.tipo === "zapataCombinada" ? "Zapata combinada" : f.armado.tipo === "zapataCorrida" ? "Zapata corrida" : f.armado.tipo === "encepadoCorrido" ? "Encepado corrido" : esBarra(f) ? "Barra" : esViguetas(f) ? "Viguetas de madera" : NOMBRE_TIPO[tipo]);
+const nombreTipo = (tipo: TipoComprobacion, f: FichaComprobacion): string => (f.armado.tipo === "micropilote" ? "Micropilote" : f.armado.tipo === "vigasCimentacion" ? "Viga de cimentación" : f.armado.tipo === "zapataCombinada" ? "Zapata combinada" : f.armado.tipo === "zapataCorrida" ? "Zapata corrida" : f.armado.tipo === "encepadoCorrido" ? "Encepado corrido" : esBarra(f) ? "Barra" : f.armado.tipo === "chapas" ? "Chapa colaborante" : esViguetas(f) ? (f.origen === "madera" ? "Viguetas de madera" : f.origen === "acero" ? "Viguetas metálicas" : f.origen === "no-aplica" ? "Viguetas" : "Viguetas de hormigón") : NOMBRE_TIPO[tipo]);
 /** Fase AE: una barra entre dos niveles, que va en la pestaña de las vigas sin pórtico ni vanos. */
 const esBarra = (p: { parte: string }): boolean => p.parte.startsWith("barra ");
-/** MD2: las viguetas de un forjado de madera, también en la de las vigas, en una sola fila. */
-const esViguetas = (p: { parte: string }): boolean => p.parte.startsWith("viguetas ");
+/** MD2 y UN2: las viguetas de un forjado, también en la de las vigas, en una sola fila. */
+const esViguetas = (p: { parte: string }): boolean => /^(viguetas|chapa colaborante) /.test(p.parte);
 /** Lo que de la pestaña de las vigas no tiene pórtico. */
 const sinPortico = (p: { parte: string }): boolean => esBarra(p) || esViguetas(p);
 
@@ -179,7 +179,7 @@ function armadoDe(tipo: TipoComprobacion, a: ArmadoProyecto | undefined): Armado
     tipo === "pilares"
       ? { ...(a.pilares ? { pilares: a.pilares } : {}), ...dePerfiles(a) }
       : tipo === "vigas"
-        ? { ...(a.vigas ? { vigas: a.vigas } : {}), ...dePerfiles(a) }
+        ? { ...(a.vigas ? { vigas: a.vigas } : {}), ...(a.viguetas ? { viguetas: a.viguetas } : {}), ...(a.chapas ? { chapas: a.chapas } : {}), ...dePerfiles(a) }
         : tipo === "losas"
           ? a.forjados
             ? { forjados: a.forjados }
@@ -264,17 +264,17 @@ const ELEGIBLES: Record<TipoComprobacion, TipoElegible[]> = { pilares: ["pilar"]
 const ELEGIBLES_TODO: TipoElegible[] = ["pilar", "viga", "losa", "muro", "pano", "barra"];
 
 /**
- * El tipo de comprobación de lo elegido en una vista: un pilar, sus tramos; una viga, sus vanos; una barra, ella; un forjado de viguetas de madera, sus viguetas; una
+ * El tipo de comprobación de lo elegido en una vista: un pilar, sus tramos; una viga, sus vanos; una barra, ella; un forjado de viguetas, sus viguetas; una
  * losa, o un refuerzo, unos cercos o un ábaco suyos («L1/R3»), la losa; la unión de un pilar con la losa
  * de una planta («P1/N2», del 3D del punzonamiento), su punzonamiento; un muro, el muro; su zapata
  * corrida («M1/ZK»), las zapatas; un encepado («P1/E», «M1/EC»), los encepados. Lo demás (cargas…), ninguno.
  */
-export function tipoDeElegido(id: string | undefined, m: { pilares?: readonly { id: string }[]; vigas?: readonly { id: string }[]; barras?: readonly { id: string }[]; losas?: readonly { id: string }[]; muros?: readonly { id: string }[]; panos?: ModeloFisico["panos"]; secciones?: ModeloFisico["secciones"]; materiales?: ModeloFisico["materiales"] } | undefined): TipoComprobacion | null {
+export function tipoDeElegido(id: string | undefined, m: { pilares?: readonly { id: string }[]; vigas?: readonly { id: string }[]; barras?: readonly { id: string }[]; losas?: readonly { id: string }[]; muros?: readonly { id: string }[]; panos?: readonly { id: string }[] } | undefined): TipoComprobacion | null {
   if (!id || !m) return null;
   if (m.pilares?.some((p) => p.id === id)) return "pilares";
   if (m.vigas?.some((v) => v.id === id) || m.barras?.some((b) => b.id === id)) return "vigas";
-  // MD2: un forjado de viguetas de madera
-  if (m.panos?.some((x) => x.id === id && !!m.materiales && seccionDeMadera({ secciones: m.secciones ?? [], materiales: m.materiales }, x.seccion))) return "vigas";
+  // MD2 y UN: un forjado de viguetas
+  if (m.panos?.some((x) => x.id === id)) return "vigas";
   if (m.muros?.some((w) => w.id === id)) return "muros";
   // CO4-9: la punta de un muro («M2:inicio»), y su unión con la losa de una planta («M2:inicio/PL1»)
   const punta = deIdPunta(id.split("/")[0]!);
@@ -363,6 +363,10 @@ function Croquis({ ficha, armado, activo, grande, esfuerzos, sinDespiece }: { /*
   const g = ficha.geometria;
   const rec = ficha.recubrimiento;
   if (g.tipo === "pilares") return <CroquisPilar seccion={g.seccion} armado={armado} recubrimiento={rec} activo={activo} libre={g.libre} solapes={g.solapes} zonaSismo={g.zonaSismo} esfuerzos={esfuerzos} {...(grande ? { grande } : {})} />;
+  if (g.tipo === "viguetas") return <CroquisViguetas g={g} armado={armado as Partial<ArmadoViguetas> | undefined} recubrimiento={rec} activo={activo} {...(grande ? { grande } : {})} />;
+  if (g.tipo === "chapas") return <CroquisChapa g={g} armado={armado as Partial<ArmadoChapa> | undefined} recubrimiento={rec} activo={activo} {...(grande ? { grande } : {})} />;
+  // Unas viguetas de otro material que no se comprueba no tienen un vano que dibujar
+  if (g.tipo === "vigas" && !(g.luz > 0)) return null;
   if (g.tipo === "vigas") return <CroquisViga g={g} armado={armado} recubrimiento={rec} activo={activo} {...(grande ? { grande } : {})} />;
   if (g.tipo === "losas") return <CroquisLosa g={g} armado={armado} recubrimiento={rec} activo={activo} />;
   if (g.tipo === "zapatas") return <CroquisZapata g={g} armado={armado} recubrimiento={rec} activo={activo} />;
@@ -2385,7 +2389,7 @@ export function ModoComprobacion({
             insignia: modo && d ? (cuentas.noCumplen ? `${cuentas.noCumplen} ✕` : cuentas.sinComprobar ? `${cuentas.sinComprobar} ?` : cuentas.sinArmado ? "…" : "✓") : undefined,
             contenido: tabla,
           },
-          { id: "armado", titulo: elegida?.origen === "acero" || elegida?.origen === "madera" ? (portico ? "Pórtico" : "Sección") : tipo === "vigas" ? (sinArmado ? "Pórtico" : "Armado · pórtico") : sinArmado ? "Sección" : "Armado", contenido: banco },
+          { id: "armado", titulo: elegida && esViguetas(elegida) && elegida.origen !== "acero" && elegida.origen !== "madera" ? "Armado" : elegida?.origen === "acero" || elegida?.origen === "madera" ? (portico ? "Pórtico" : "Sección") : tipo === "vigas" ? (sinArmado ? "Pórtico" : "Armado · pórtico") : sinArmado ? "Sección" : "Armado", contenido: banco },
           ...(conNudos && !sinArmado
             ? [{ id: "nudos", titulo: "Nudos", insignia: pn.datos?.nudos.length ? pn.datos.avisos.length || "✓" : undefined, contenido: pn.diagnosticos ? <p className="msj fail">{pn.diagnosticos.map((x) => textoApp(x.mensaje)).join(" ")}</p> : !pn.datos && avances ? <>{avances}<p className="nota">Los nudos se revisan con las vigas comprobadas: en un edificio grande, la primera vez tarda.</p></> : <PanelNudos datos={pn.datos} cargando={pn.cargando} clave={nudo} elegir={elegirNudo} ver3D={verNudo} resolver={ed ? resolverNudo : undefined} /> }]
             : []),

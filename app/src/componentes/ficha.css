@@ -171,6 +171,7 @@
 /* Los vínculos: la base, lo que sujeta un apoyo y las uniones */
 .v5-vinculo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .v5-simbolos { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 6px; }
+.v5-simbolos.de-dos { grid-template-columns: 1fr 1fr; }
 .v5-simbolos > button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 8px 4px 6px; border: 1px solid var(--color-border-main); border-radius: 8px; background: none; font-size: 12px; color: var(--color-text-secondary); cursor: pointer; }
 .v5-simbolos > button:hover { border-color: var(--color-border-strong); color: var(--color-text-primary); }
 .v5-simbolos > button[aria-checked="true"] { border-color: var(--color-accent); background: var(--color-tint-accent); color: var(--color-accent-text); }
@@ -238,6 +239,8 @@
 .losa-mini { display: block; }
 .lm-cara { fill: color-mix(in srgb, var(--color-text-tertiary) 18%, var(--color-bg-primary)); stroke: currentColor; stroke-width: 1; stroke-linejoin: round; }
 .lm-lado { fill: color-mix(in srgb, var(--color-text-tertiary) 45%, var(--color-bg-primary)); stroke: currentColor; stroke-width: 1; stroke-linejoin: round; }
+.lm-perfil { fill: none; stroke: currentColor; stroke-width: 2; }
+.lm-madera { fill: color-mix(in srgb, var(--color-state-warn) 45%, var(--color-bg-primary)); stroke: currentColor; stroke-width: 1; }
 .lm-nervio { fill: none; stroke: currentColor; stroke-width: 1; opacity: .75; }
 .croquis.croquis-viga { padding: 0; }
 .cq-viga { fill: color-mix(in srgb, var(--color-accent) 22%, var(--color-bg-surface)); stroke: var(--color-accent); stroke-width: 1.6; stroke-linejoin: round; }
@@ -254,6 +257,7 @@
 .plantilla-forjado .croquis { margin: 4px 14px 6px; }
 .plantilla-forjado .croquis figcaption { padding-bottom: 8px; }
 .campos-tres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.campos-tres.de-dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .plantilla-v5 .campos-tres > .campo, .anadido .campo { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; padding: 0; }
 .plantilla-v5 .py-1 > .campo.campo-ancho { grid-column: 1 / -1; }
 .plantilla-v5 .form-sub { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; padding: 2px 0 8px; }

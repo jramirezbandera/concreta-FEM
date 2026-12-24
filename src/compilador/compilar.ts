@@ -24,6 +24,8 @@ import { anchoUnion } from "./anchosVigas.ts";
 import { construirCimentacion, hipotesisCimentacion, hipotesisTerrenoMuros, hipotesisTerrenoVigas } from "./cimentacion.ts";
 import { resolverBordes } from "./bordes.ts";
 import { hipotesisFabrica, MULTIPLICADORES_FABRICA, sinArriostrar } from "./fabrica.ts";
+import { AVISO_FABRICANTE } from "../secciones/chapas.ts";
+import { resolverViguetas } from "./vigueta.ts";
 import { hipotesisFaldones, resolverFaldones } from "./faldones.ts";
 import { avisarEscalones, avisarPeraltadas } from "./desniveles.ts";
 import { esHipotesisHorizontal, hipotesisSegundoOrden } from "./segundoOrden.ts";
@@ -203,7 +205,8 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
 
   camposDesconocidos(fisico, opciones, diag);
   // MA2: los ábacos en los pilares y los que se tocan, unidos, antes de validar
-  const abacos = resolverAbacos(fisico, op.tamanoMalla / 2, op.epsGeom);
+  // UN: antes, la T de los forjados de vigueta de hormigón dados por sus medidas
+  const abacos = resolverAbacos(resolverViguetas(fisico), op.tamanoMalla / 2, op.epsGeom);
   avisarAbacosUnidos(abacos.porLosa, op.tamanoMalla / 2, diag);
   // MA4: las cargas de borde, en lineales por los tramos del borde que las llevan
   // VC: las cargas por m² de los faldones, en sus barras y vigas
@@ -1276,12 +1279,13 @@ function hipotesis(ctx: Contexto, op: OpcionesResueltas, piezas: Piezas, losas: 
   }
   if (panos.viguetas.length) {
     const lista = ctx.panos
-      .map((p, i) => `${p.pano.id}: ${panos.porPano[i]!.length} viguetas de ${p.pano.seccion} cada ${coma(p.pano.intereje)} m a ${coma(Number((((Math.atan2(panos.marcos[i]!.d[1], panos.marcos[i]!.d[0]) * 180) / Math.PI + 180) % 180).toFixed(2)))}°, pp ${coma(p.pano.pp)} kN/m²`)
+      .map((p, i) => `${p.pano.id}: ${panos.porPano[i]!.length} viguetas ${p.textoVigueta} cada ${coma(p.pano.intereje)} m a ${coma(Number((((Math.atan2(panos.marcos[i]!.d[1], panos.marcos[i]!.d[0]) * 180) / Math.PI + 180) % 180).toFixed(2)))}°, pp ${coma(p.pano.pp)} kN/m²`)
       .join("; ");
     h.push(
-      `Forjados unidireccionales como viguetas-barra (D2; ${lista}). Las viguetas de los paños contiguos con la misma dirección e intereje siguen las mismas rectas, centradas en su ancho, y son continuas sobre sus apoyos comunes (C4-a). Cada vigueta va de apoyo a apoyo (vigas, muros, pilares y bordes de losa), sin nudos intermedios y con la torsión liberada en un extremo; las de un voladizo la conservan (C4-c, E2-3).${ctx.panos.some((p) => p.seccion.material === "madera") ? " Las de madera van articuladas en todos sus apoyos, vano a vano, sin momento negativo (MD-i), salvo en los paños que las llevan continuas y sobre el apoyo del que salen en voladizo." : ""}`,
+      `Forjados unidireccionales como viguetas-barra (D2; ${lista}). Las viguetas de los paños contiguos con la misma dirección e intereje siguen las mismas rectas, centradas en su ancho, y son continuas sobre sus apoyos comunes (C4-a). Cada vigueta va de apoyo a apoyo (vigas, muros, pilares y bordes de losa), sin nudos intermedios y con la torsión liberada en un extremo; las de un voladizo la conservan (C4-c, E2-3).${ctx.panos.some((p) => p.seccion.material === "madera") ? " Las de madera van articuladas en todos sus apoyos, vano a vano, sin momento negativo (MD-i), salvo en los paños que las llevan continuas y sobre el apoyo del que salen en voladizo." : ""}${ctx.panos.some((p) => p.seccion.material === "acero" && p.pano.continuas === false) ? ` Las metálicas de ${ctx.panos.filter((p) => p.seccion.material === "acero" && p.pano.continuas === false).map((p) => p.pano.id).join(", ")} van articuladas en todos sus apoyos, vano a vano.` : ""}${ctx.panos.some((p) => p.pano.chapa && p.pano.continuas === false) ? ` Las franjas de chapa colaborante de ${ctx.panos.filter((p) => p.pano.chapa && p.pano.continuas === false).map((p) => p.pano.id).join(", ")} van articuladas en sus apoyos, vano a vano (CE Anejo 30 §9.4.2(5)).` : ""}`,
     );
     h.push(
+      ...(ctx.panos.some((p) => p.pano.chapa) ? [`Forjados de chapa colaborante (${ctx.panos.filter((p) => p.pano.chapa).map((p) => p.pano.id).join(", ")}). ${AVISO_FABRICANTE}.`] : []),
       "Cargas de los paños (su pp, de superficie, lineales y puntuales): a las viguetas por la regla de la palanca en la dirección transversal, y a las vigas y los muros paralelos a ellas en sus lados la franja entre la última vigueta y la viga o el muro; la franja junto a un borde sin viga ni muro va a la última vigueta con su momento de transporte (C4-e). Las vigas bajo un paño pesan sólo lo que su ancho no pesa ya como paño: γ·h por su área menos el pp del paño, con el canto de la vigueta como canto del forjado (C2-g, AU-4).",
     );
     if (panos.voladizos) {

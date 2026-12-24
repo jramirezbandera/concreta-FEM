@@ -38,7 +38,9 @@ describe("Forjados: una tabla para losas, reticulares y unidireccionales", () =>
     expect(errores(proyecto, { ...fila(proyecto, "L1"), seccion: "VT-70" })).toEqual(["seccion"]);
     expect(errores(proyecto, { ...fila(proyecto, "L1"), nervio: "0,12" })).toEqual(["nervio"]);
     expect(errores(proyecto, { ...fila(proyecto, "F1"), espesor: "0,3", material: "HA-30" })).toEqual(["espesor", "material"]);
-    expect(errores(proyecto, { ...fila(proyecto, "F1"), seccion: "" })).toEqual(["seccion"]);
+    // UN: sin la sección de la vigueta, las medidas de una de hormigón; con ella, no
+    expect(errores(proyecto, { ...fila(proyecto, "F1"), seccion: "" })).toEqual(["nervio", "cantoBovedilla", "capa", "material"]);
+    expect(errores(proyecto, { ...fila(proyecto, "F1"), nervio: "0,12", cantoBovedilla: "0,25" })).toEqual(["nervio", "cantoBovedilla"]);
     expect(errores(proyecto, { ...fila(proyecto, "L2"), intereje: "" })).toEqual(["intereje"]);
     expect(errores(proyecto, { ...fila(proyecto, "L1"), tipo: "alveolar" })).toEqual(["tipo"]);
     // Vacío es maciza
@@ -48,10 +50,13 @@ describe("Forjados: una tabla para losas, reticulares y unidireccionales", () =>
 
   it("al cambiar el tipo se vacía lo que deja de aplicar y el pp; lo que sigue aplicando se queda", () => {
     const r = filaConValor(forjados, fila(proyecto, "L2"), "tipo", "unidireccional");
-    expect([r.espesor, r.material, r.nervio, r.capa, r.abacos, r.pp]).toEqual(["", "", "", "", "", ""]);
+    // UN: el nervio, la capa y el hormigón siguen; la bovedilla, el canto menos la capa
+    expect([r.espesor, r.caseton, r.abacos, r.pp]).toEqual(["", "", "", ""]);
+    expect([r.material, r.nervio, r.cantoBovedilla, r.capa]).toEqual(["HA-30", "0,12", "0,25", "0,05"]);
     expect(r.intereje).toBe("0,8");
     expect(r.contorno).toBe(fila(proyecto, "L2").contorno);
-    expect(forjados.aplica!("nervio", r)).toBe(false);
+    expect(forjados.aplica!("nervio", r)).toBe(true);
+    expect(forjados.aplica!("abacos", r)).toBe(false);
     expect(forjados.aplica!("seccion", r)).toBe(true);
     // Escribir otra columna no vacía nada: un dato que no aplica se queda y da error
     const s = filaConValor(forjados, fila(proyecto, "L1"), "seccion", "VT-70");

@@ -10,6 +10,7 @@
  */
 import { cantoSeccion } from "../agente/sensatez.ts";
 import type { Losa, ModeloFisico, PanoUnidireccional, Vec2 } from "../compilador/fisico.ts";
+import { seccionDePano } from "../compilador/vigueta.ts";
 import { distanciaEntreSegmentos } from "../compilador/poligonos.ts";
 import type { Operacion } from "./operaciones.ts";
 import type { Objeto } from "./referencias.ts";
@@ -27,8 +28,9 @@ function forjado(m: ModeloFisico, id: string): ForjadoE | null {
   if (l) return { coleccion: "losas", objeto: l, canto: l.espesor };
   const p = (m.panos ?? []).find((x) => x.id === id);
   if (!p) return null;
-  const s = m.secciones.find((x) => x.id === p.seccion);
-  return { coleccion: "panos", objeto: p, canto: s ? cantoSeccion(s) : null };
+  const s = seccionDePano(m, p);
+  const h = s ? cantoSeccion(s) : null;
+  return { coleccion: "panos", objeto: p, canto: h === null ? null : h + (p.capa ?? 0) };
 }
 
 const redondo = (v: number) => Math.round(v * 1e9) / 1e9 + 0;

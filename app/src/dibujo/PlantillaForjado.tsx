@@ -7,23 +7,27 @@ import { useMemo, useRef, useState } from "react";
 import type { ModeloFisico } from "../../../src/compilador/fisico.ts";
 import { BOVEDILLA_POR_DEFECTO, BOVEDILLAS, CASETON_POR_DEFECTO, CASETONES, type Bovedilla, type Caseton } from "../../../src/compilador/pesoForjado.ts";
 import { volumenReticular } from "../../../src/compilador/reticular.ts";
-import { ANCHO_ZUNCHO, pesoPlantillaForjado, type PlantillaForjado } from "../../../src/editor/dibujo/piezas.ts";
+import { seccionDePano } from "../../../src/compilador/vigueta.ts";
+import { ANCHO_ZUNCHO, pesoPlantillaForjado, tipologiaPlantilla, viguetaPlantilla, type PlantillaForjado } from "../../../src/editor/dibujo/piezas.ts";
 import { cargasComunes } from "../../../src/editor/cargasPlanta.ts";
 import type { CroquisForjado } from "../../../src/editor/ficha.ts";
 import type { Operacion } from "../../../src/editor/operaciones.ts";
 import { LONGITUD_MAXIMA } from "../../../src/editor/celdas.ts";
-import { TEXTO_BOVEDILLA, TEXTO_CASETON } from "../../../src/editor/tablas.ts";
+import { leerChapa, textoChapa } from "../../../src/editor/chapas.ts";
+import { contexto, DEF_TABLAS, TEXTO_BOVEDILLA, TEXTO_CASETON } from "../../../src/editor/tablas.ts";
+import { fichaDeChapa } from "../../../src/secciones/chapas.ts";
 import { Ayuda } from "../componentes/Ayuda.tsx";
 import { Seccion } from "../componentes/comunes.tsx";
 import { NombreCampo } from "../componentes/NombreCampo.tsx";
 import { Plegado } from "../componentes/Plegado.tsx";
+import { DatosChapa } from "../editor/ChapaPanel.tsx";
 import { SeccionForjado } from "../editor/CroquisForjado.tsx";
-import { AbacoMini, Anadido, BarraPeso, CargaMini, CotaEsquema, TiposForjado, ZunchoMini } from "../editor/DibujosForjado.tsx";
+import { AbacoMini, Anadido, BarraPeso, CargaMini, CotaEsquema, TipologiasVigueta, TiposForjado, ZunchoMini } from "../editor/DibujosForjado.tsx";
 import { fmt } from "../fmt.ts";
 import { CampoBalasto, CampoMaterial, CampoSeccion, NumeroCampo, Segmentado } from "./Plantilla.tsx";
 
 /** Lo más que puede medir cada longitud, m (las de la tabla). */
-const MAXIMO_FORJADO: Partial<Record<"espesor" | "desnivel" | "pendiente" | "pp" | "direccion" | "intereje" | "nervio" | "capa", number>> = { pendiente: 100, espesor: LONGITUD_MAXIMA.espesor, intereje: LONGITUD_MAXIMA.intereje, nervio: LONGITUD_MAXIMA.nervio, capa: LONGITUD_MAXIMA.nervio };
+const MAXIMO_FORJADO: Partial<Record<"espesor" | "desnivel" | "pendiente" | "pp" | "direccion" | "intereje" | "nervio" | "capa" | "cantoBovedilla", number>> = { cantoBovedilla: LONGITUD_MAXIMA.nervio, pendiente: 100, espesor: LONGITUD_MAXIMA.espesor, intereje: LONGITUD_MAXIMA.intereje, nervio: LONGITUD_MAXIMA.nervio, capa: LONGITUD_MAXIMA.nervio };
 
 interface Props {
   modelo: ModeloFisico;
@@ -34,14 +38,16 @@ interface Props {
 }
 
 /** El campo de la plantilla (su `aria-label`) de cada parte del dibujo de la sección. */
-const CAMPO: Readonly<Record<string, string>> = { espesor: "canto", intereje: "intereje", nervio: "nervio", capa: "capa", caseton: "Casetón", material: "Material", seccion: "Sección", bovedilla: "Bovedilla", balasto: "balasto" };
+const CAMPO: Readonly<Record<string, string>> = { espesor: "canto", intereje: "intereje", nervio: "nervio", cantoBovedilla: "canto de bovedilla", capa: "capa", caseton: "Casetón", material: "Material", seccion: "Sección", chapa: "Chapa", bovedilla: "Bovedilla", balasto: "balasto" };
 const CLAVE = Object.fromEntries(Object.entries(CAMPO).map(([k, v]) => [v, k]));
 
 /** La sección que se dibuja, de lo que hay escrito en la plantilla. */
 function croquis(m: ModeloFisico, t: PlantillaForjado): CroquisForjado {
   const tipo = t.tipo ?? "maciza";
   const { espesor: h, intereje: s, nervio: bw, capa: hf } = t;
-  const vigueta = tipo === "unidireccional" ? m.secciones.find((x) => x.id === t.seccion) : undefined;
+  const tp = tipo === "unidireccional" ? tipologiaPlantilla(m, t) : null;
+  const v = tp ? viguetaPlantilla(m, t) : undefined;
+  const vigueta = v && seccionDePano(m, { id: "·", ...v });
   return {
     tipo,
     contorno: null,
@@ -56,6 +62,8 @@ function croquis(m: ModeloFisico, t: PlantillaForjado): CroquisForjado {
     capa: hf,
     caseton: t.caseton === "recuperable" ? "recuperable" : "perdido",
     ...(vigueta ? { vigueta } : {}),
+    ...(tp === "chapa" && t.chapa && fichaDeChapa(t.chapa) ? { chapa: { perfil: t.chapa.perfil, espesor: t.chapa.espesor, ficha: fichaDeChapa(t.chapa)! } } : {}),
+    ...(tp === "hormigon" && !t.seccion ? { porMedidas: true as const } : tp === "metalica" ? { metalica: true as const } : tp === "madera" ? { madera: true as const } : {}),
     ...(tipo === "reticular" && h && s && bw && hf && bw < s && hf < h ? { volumen: volumenReticular({ h, hf, bw, s }) } : {}),
     ...(t.balasto ? { balasto: t.balasto } : {}),
   };
@@ -77,9 +85,10 @@ export function PlantillaForjadoPanel({ modelo: m, planta, t, poner, editar }: P
   const caja = useRef<HTMLDivElement>(null);
   // El pp vacío sale solo; si no puede salir (casetón de otro material, vigueta que no es una T), falta
   const peso = pesoPlantillaForjado(m, t);
-  const faltaPp = t.pp === undefined && (tipo === "reticular" ? t.caseton === "perdido" : tipo === "unidireccional" && !!m.secciones.find((x) => x.id === t.seccion) && !peso);
+  const viguetas = tipologiaPlantilla(m, t);
+  const faltaPp = t.pp === undefined && (tipo === "reticular" ? t.caseton === "perdido" : tipo === "unidireccional" && !!viguetaPlantilla(m, t) && !peso);
   const vacioPp = peso ? String(Math.round(peso.pp * 100) / 100).replace(".", ",") : "sale solo";
-  const num = (k: "espesor" | "desnivel" | "pendiente" | "pp" | "direccion" | "intereje" | "nervio" | "capa", etiqueta: string, unidad: string, ayuda?: string) => <NumeroCampo key={`${tipo}-${k}`} etiqueta={etiqueta} unidad={unidad} valor={t[k]} onCambio={(v) => poner({ [k]: v })} ayuda={ayuda} cero={k === "pp"} vacio={k === "pp" ? vacioPp : "0"} falta={k === "pp" && faltaPp} max={MAXIMO_FORJADO[k]} />;
+  const num = (k: "espesor" | "desnivel" | "pendiente" | "pp" | "direccion" | "intereje" | "nervio" | "capa" | "cantoBovedilla", etiqueta: string, unidad: string, ayuda?: string) => <NumeroCampo key={`${tipo}-${k}`} etiqueta={etiqueta} unidad={unidad} valor={t[k]} onCambio={(v) => poner({ [k]: v })} ayuda={ayuda} cero={k === "pp" || (k === "capa" && viguetas === "metalica" && tipo === "unidireccional")} vacio={k === "pp" ? vacioPp : "0"} falta={k === "pp" && faltaPp} max={MAXIMO_FORJADO[k]} />;
   const enRecuadro = (t.modo ?? "recuadro") === "recuadro";
   const zunchos = t.zunchos !== false;
   const abacos = t.abacos !== false;
@@ -111,12 +120,86 @@ export function PlantillaForjadoPanel({ modelo: m, planta, t, poner, editar }: P
       </Seccion>
 
       <Seccion titulo="Sección" valor="cotas en cm">
+        {/* UN: de qué son las viguetas; cada una pide lo suyo */}
+        {tipo === "unidireccional" && (
+          <div className="py-1">
+          <TipologiasVigueta
+            valor={viguetas}
+            onCambio={(x) => poner({ modo: t.modo, tipo, vigueta: x, bovedilla: t.bovedilla, zunchos: t.zunchos, anchoZuncho: t.anchoZuncho, abacos: t.abacos, cargasPlanta: t.cargasPlanta, desnivel: t.desnivel, pendiente: t.pendiente, direccion: t.direccion, nombre: t.nombre }, true)}
+          />
+          </div>
+        )}
         <SeccionForjado c={croquis(m, t)} activo={activo} onCampo={irA} breve />
         <div className="py-1">
           {tipo === "unidireccional" ? (
             <>
-              <CampoSeccion modelo={m} valor={t.seccion} tipo="vigueta" etiqueta="vigueta" editar={editar} onCambio={(seccion) => poner({ seccion })} />
-              {num("intereje", "intereje", "m", "Entre ejes de viguetas.")}
+              {viguetas === "chapa" ? (
+                <>
+                  <label className="campo campo-ancho">
+                    <span>
+                      <Ayuda texto="El perfil y su espesor. Otra chapa, con los datos de su ficha, en «Datos de la chapa».">
+                        <span className="campo-nombre">chapa</span>
+                      </Ayuda>
+                    </span>
+                    <select
+                      className="sel"
+                      aria-label="Chapa"
+                      value={t.chapa ? textoChapa(t.chapa) : ""}
+                      onChange={(x) => {
+                        const c = leerChapa(x.target.value);
+                        if (typeof c === "object") poner({ chapa: c });
+                      }}
+                    >
+                      {DEF_TABLAS.forjados.columnas
+                        .find((c) => c.clave === "chapa")!
+                        .opciones!(contexto(m), { tipo: "unidireccional", chapa: t.chapa ? textoChapa(t.chapa) : "" })
+                        .filter((o) => o.valor)
+                        .map((o) => (
+                          <option key={o.valor} value={o.valor}>
+                            {o.texto ?? o.valor}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <div className="campos-tres de-dos">
+                    {num("espesor", "canto", "m", "El canto total del forjado, con la chapa.")}
+                    <CampoMaterial modelo={m} valor={t.material} para="la plantilla de Forjado" editar={editar} onCambio={(material) => poner({ material })} />
+                  </div>
+                  <label className="chk">
+                    <input type="checkbox" checked={!!t.continuas} onChange={(x) => poner({ continuas: x.target.checked })} />
+                    <Ayuda texto="Marcado: la losa pasa de un vano al siguiente, con armadura de negativos sobre las vigas. Sin marcar, cada vano se calcula apoyado en sus vigas, que es lo habitual.">
+                      <span>Losa continua entre vanos</span>
+                    </Ayuda>
+                  </label>
+                  {t.chapa && <DatosChapa c={t.chapa} onCambio={(chapa) => poner({ chapa })} />}
+                </>
+              ) : viguetas === "hormigon" ? (
+                <>
+                  <div className="campos-tres de-dos">
+                    {num("cantoBovedilla", "canto de bovedilla", "m", "El alto de la bovedilla. Con la capa hace el canto del forjado: 25 y 5 es un 25+5.")}
+                    {num("capa", "capa", "m", "Capa de compresión.")}
+                  </div>
+                  <div className="campos-tres de-dos">
+                    {num("intereje", "intereje", "m", "Entre ejes de viguetas.")}
+                    {num("nervio", "nervio", "m", "Ancho del nervio.")}
+                  </div>
+                  <CampoMaterial modelo={m} valor={t.material} para="la plantilla de Forjado" editar={editar} onCambio={(material) => poner({ material })} />
+                </>
+              ) : (
+                <>
+                  <CampoSeccion modelo={m} valor={t.seccion} tipo="vigueta" familia={viguetas === "metalica" ? "acero" : "madera"} etiqueta={viguetas === "metalica" ? "perfil" : "vigueta"} editar={editar} onCambio={(seccion) => poner({ seccion })} />
+                  <div className="campos-tres de-dos">
+                    {num("intereje", "intereje", "m", "Entre ejes de viguetas.")}
+                    {viguetas === "metalica" && num("capa", "capa", "m", "La capa de hormigón sobre los perfiles: cuenta en el peso y en el canto. El perfil trabaja solo. 0, sin capa.")}
+                  </div>
+                  <label className="chk">
+                    <input type="checkbox" checked={!!t.continuas} onChange={(x) => poner({ continuas: x.target.checked })} />
+                    <Ayuda texto="Marcado: cada vigueta pasa de un vano al siguiente y tiene momento negativo en el apoyo. Sin marcar, cada vano se apoya en sus vigas, articulado.">
+                      <span>Continuas entre vanos</span>
+                    </Ayuda>
+                  </label>
+                </>
+              )}
             </>
           ) : (
             <>
@@ -147,10 +230,10 @@ export function PlantillaForjadoPanel({ modelo: m, planta, t, poner, editar }: P
               </select>
             </label>
           )}
-          {tipo === "unidireccional" && (
+          {tipo === "unidireccional" && viguetas !== "madera" && viguetas !== "chapa" && (
             <label className="campo campo-ancho">
               <span>
-                <Ayuda texto="De qué es la bovedilla: con ella y una vigueta en T sale el peso propio (vigueta y capa más la bovedilla en el hueco).">
+                <Ayuda texto="De qué es la bovedilla o el entrevigado: con ella sale el peso propio (viguetas y capa más la bovedilla en el hueco).">
                   <span className="campo-nombre">bovedilla</span>
                 </Ayuda>
               </span>
@@ -171,16 +254,16 @@ export function PlantillaForjadoPanel({ modelo: m, planta, t, poner, editar }: P
               ? "Vacío: γ·canto."
               : tipo === "reticular"
                 ? "Vacío, sale solo: el hormigón de nervios y capa más el casetón (los ábacos, γ·canto). Lo escrito manda: es el de la zona aligerada (los ábacos, γ·canto)."
-                : "Vacío, sale solo con una vigueta en T: vigueta y capa más la bovedilla. Lo escrito manda.",
+                : viguetas === "madera" ? "Con viguetas de madera no sale solo: el de las viguetas, el tablero y lo que lleve." : viguetas === "chapa" ? "Vacío, sale solo: el hormigón y la chapa. Lo escrito manda." : "Vacío, sale solo: viguetas y capa más la bovedilla. Lo escrito manda.",
           )}
           {t.pp !== undefined ? (
             <p className="nota-peso">Manda el escrito. Vacío, sale de la sección.</p>
-          ) : peso && peso.relleno === 0 ? (
+          ) : peso && peso.relleno === 0 && peso.chapa === undefined ? (
             <p className="nota-peso">
               Sale solo: {n(peso.gamma)} kN/m³ × {n(peso.hormigon)} m
             </p>
           ) : (
-            peso && <BarraPeso hormigon={peso.gamma * peso.hormigon} relleno={peso.relleno} pieza={tipo === "reticular" ? "casetón" : "bovedilla"} />
+            peso && <BarraPeso hormigon={peso.gamma * peso.hormigon} perfiles={peso.perfiles} relleno={peso.chapa ?? peso.relleno} pieza={peso.chapa !== undefined ? "chapa" : tipo === "reticular" ? "casetón" : "bovedilla"} />
           )}
         </div>
       </Seccion>

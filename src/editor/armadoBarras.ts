@@ -9,7 +9,7 @@
  */
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { ArmadoParte, TipoComprobacion } from "../visor/comprobaciones.ts";
-import { ARMADURAS_FORJADO, cercosPorMetro, conRefuerzos, type ArmadoVanoViga } from "../comprobaciones/armado.ts";
+import { ARMADURAS_FORJADO, cercosPorMetro, conRefuerzos, DIAMETROS_MALLA, type ArmadoVanoViga } from "../comprobaciones/armado.ts";
 import { escribirRuta, leerRuta } from "../comprobaciones/fijas.ts";
 
 export interface CampoArmado {
@@ -22,6 +22,8 @@ export interface CampoArmado {
   opcional?: boolean;
   /** Lo que vale vacío (las ramas de un cerco: 2): se enseña en gris en el campo. */
   defecto?: string;
+  /** Los diámetros del desplegable, si no son los de las barras. */
+  diametros?: readonly number[];
 }
 
 export interface GrupoArmado {
@@ -73,6 +75,9 @@ const cercos = (ruta: string, titulo: string, opcional = false, ramas = true): G
   ],
 });
 
+/** Un grupo con otros diámetros en su desplegable (los de las mallas). */
+const conDiametros = (g: GrupoArmado, diametros: readonly number[]): GrupoArmado => ({ ...g, campos: g.campos.map((c) => (c.clase === "diametro" ? { ...c, diametros } : c)) });
+
 const ARMADURAS = [
   ["x-inf", "X inferior"],
   ["x-sup", "X superior"],
@@ -106,6 +111,19 @@ export function gruposArmado(p: ArmadoParte): GrupoArmado[] {
       INTERIORES,
     ];
   }
+  if (p.tipo === "chapas")
+    return [
+      { titulo: "Puntales al hormigonar", ruta: "", campos: [{ ruta: "puntales", etiqueta: "por vano", clase: "n" }], ayuda: "0, ninguno; 1, a media luz; 2, a los tercios. Se quitan con el hormigón fraguado." },
+      { ...conDiametros(cercos("malla", "Malla de arriba", false, false), DIAMETROS_MALLA), ayuda: "En las dos direcciones y en todo el forjado." },
+      { ...cercos("negativos", "Negativos, sobre los apoyos", true, false), ayuda: "A lo largo de los nervios, 0,3 veces la luz a cada lado. Se suman a la malla." },
+    ];
+  if (p.tipo === "viguetas")
+    return [
+      barras("inferior", "Inferior, de apoyo a apoyo", false, "por vigueta"),
+      barras("negativos", "Negativos, sobre los apoyos", true, "por vigueta"),
+      { ...barras("montaje", "Montaje superior, corrido", true, "por vigueta"), ayuda: "Se suma a los negativos. Sólo hace falta si el centro de un vano tracciona por arriba." },
+      { ...cercos("cercos", "Cercos o celosía", true, false), ayuda: "En toda la vigueta, de dos ramas. Vacío, el nervio resiste solo el cortante." },
+    ];
   if (p.tipo === "vigas")
     return [
       barras("inferior", "Inferior, en todo el vano"),
@@ -456,7 +474,16 @@ export function ponerArmado(previo: ArmadoProyecto | undefined, tipo: TipoCompro
     porPlanta("punzonamiento", Object.keys(cercos).length ? cercos : null);
     porPlanta("placas", placa ?? null);
   }
-  else if (tipo === "losas") {
+  else if (tipo === "vigas" && p.armado?.tipo === "viguetas") {
+    // UN2: el de las viguetas de un forjado, entero
+    const b = (a.viguetas ??= {}) as Record<string, unknown>;
+    if (valor) b[p.pieza] = valor;
+    else delete b[p.pieza];
+  } else if (tipo === "vigas" && p.armado?.tipo === "chapas") {
+    const b = (a.chapas ??= {}) as Record<string, unknown>;
+    if (valor) b[p.pieza] = valor;
+    else delete b[p.pieza];
+  } else if (tipo === "losas") {
     const b = (a.forjados ??= {}) as Record<string, unknown>;
     if (valor) b[p.pieza] = valor;
     else delete b[p.pieza];
@@ -526,7 +553,7 @@ export function ponerArmado(previo: ArmadoProyecto | undefined, tipo: TipoCompro
     while (lista.length && lista[lista.length - 1] === null) lista.pop();
     if (!lista.length) delete b[p.pieza];
   }
-  for (const k of ["pilares", "vigas", "forjados", "punzonamiento", "placas", "muros", "zapatas", "vigasCimentacion", "zapatasCombinadas", "zapatasCorridas"] as const) if (a[k] && !Object.keys(a[k]!).length) delete a[k];
+  for (const k of ["pilares", "vigas", "viguetas", "chapas", "forjados", "punzonamiento", "placas", "muros", "zapatas", "vigasCimentacion", "zapatasCombinadas", "zapatasCorridas"] as const) if (a[k] && !Object.keys(a[k]!).length) delete a[k];
   return a;
 }
 
@@ -558,6 +585,8 @@ export function leerArmado(a: ArmadoProyecto | undefined, tipo: TipoComprobacion
   }
   if (tipo === "losas") return de("forjados", p.pieza);
   if (tipo === "muros") return de("muros", p.pieza);
+  if (tipo === "vigas" && p.armado?.tipo === "viguetas") return de("viguetas", p.pieza);
+  if (tipo === "vigas" && p.armado?.tipo === "chapas") return de("chapas", p.pieza);
   if (tipo === "vigas") {
     const v = (b.vigas?.[p.pieza] as unknown as (ArmadoVanoViga | null)[] | undefined)?.[Number(p.clave.slice(p.pieza.length + 1))];
     // CO2-m: la superior de los apoyos, como corridas más refuerzo (la misma sección), que es como se edita
@@ -647,7 +676,7 @@ export function soltarTodo<T extends object>(armado: T, grupos: readonly GrupoAr
 }
 
 /** De qué grupo toma un campo vacío su valor al empezar a escribir un grupo opcional. */
-const REFERENCIA: Readonly<Record<string, string>> = { superiorInicio: "superior", superiorFin: "superior", refuerzoInicio: "superior", refuerzoFin: "superior", refuerzoInferior: "inferior", cercosInicio: "cercos", cercosFin: "cercos", cercosPie: "cercos", cercosCabeza: "cercos", "superior.x": "inferior.x", "superior.y": "inferior.y", superior: "inferior.x", cercosBorde: "cercosBorde", caraB: "caraH", caraH: "caraB" };
+const REFERENCIA: Readonly<Record<string, string>> = { superiorInicio: "superior", superiorFin: "superior", refuerzoInicio: "superior", refuerzoFin: "superior", refuerzoInferior: "inferior", negativos: "inferior", montaje: "negativos", cercosInicio: "cercos", cercosFin: "cercos", cercosPie: "cercos", cercosCabeza: "cercos", "superior.x": "inferior.x", "superior.y": "inferior.y", superior: "inferior.x", cercosBorde: "cercosBorde", caraB: "caraH", caraH: "caraB" };
 /** Los refuerzos de un vano: empiezan con una barra, no con tantas como las corridas. */
 const REFUERZOS_VANO = new Set(["refuerzoInicio", "refuerzoFin", "refuerzoInferior"]);
 /** Las dos maneras de dar la superior de un apoyo: su refuerzo o entera. */

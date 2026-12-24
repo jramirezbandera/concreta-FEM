@@ -30,7 +30,8 @@
  */
 import type { Losa, Material, PanoUnidireccional, Procedencia, Relleno, Seccion } from "./fisico.ts";
 import { volumenReticular, type GeometriaReticular } from "./reticular.ts";
-import { materialElastico } from "./secciones.ts";
+import { fichaDeChapa } from "../secciones/chapas.ts";
+import { compilarSeccion, materialElastico } from "./secciones.ts";
 
 /** Casetón de un reticular: "perdido" es el de un material sin decir (el pp es obligatorio, C4-i). */
 export const CASETONES = ["hormigon", "ceramica", "poliestireno", "recuperable", "perdido"] as const;
@@ -74,7 +75,11 @@ export interface DesglosePeso {
   /** Con piezas: su peso (kg) y cuántas por m². */
   piezas?: { pesoPieza: number; piezasM2: number };
   procedencia?: Procedencia;
-  /** γ·hormigón + relleno, kN/m². */
+  /** Viguetas metálicas: lo que pesan los perfiles, kN/m² (el hormigón es la capa). */
+  perfiles?: number;
+  /** Chapa colaborante: lo que pesa la chapa, kN/m². */
+  chapa?: number;
+  /** γ·hormigón + relleno (+ perfiles o chapa), kN/m². */
   pp: number;
 }
 
@@ -154,8 +159,36 @@ export function ppLosa(l: Losa, gamma: number): { pp: number; ppAbaco: number } 
   return d && { pp: d.pp, ppAbaco: maciza };
 }
 
-/** Cómo sale el pp de un paño sin `pp`: de su vigueta en T, con su material, y su bovedilla. undefined si no es una T que valga. */
+/** Peso específico del hormigón de la capa de un forjado de viguetas metálicas, kN/m³ (el de un hormigón armado). */
+export const GAMMA_CAPA = 25;
+
+/** El pp de un forjado de viguetas metálicas con su capa: los perfiles, la capa y la bovedilla en el canto del perfil. */
+function pesoMetalico(p: PanoUnidireccional, s: Seccion, m: Material): DesglosePeso | undefined {
+  const c = compilarSeccion(s, m, false);
+  const hueco = c.canto - c.barra.A / p.intereje;
+  if (!(p.capa! >= 0) || !(c.canto > 0) || !(hueco >= 0)) return undefined;
+  const d = desglose(p.capa!, GAMMA_CAPA, hueco, PESO_BOVEDILLA[p.bovedilla ?? BOVEDILLA_POR_DEFECTO], p.relleno);
+  const perfiles = c.peso / p.intereje;
+  return { ...d, perfiles, pp: d.pp + perfiles };
+}
+
+/** El pp de un forjado de chapa colaborante: el hormigón que cabe sobre ella y la chapa. */
+function pesoChapa(p: PanoUnidireccional, m: Material): DesglosePeso | undefined {
+  const f = fichaDeChapa(p.chapa!);
+  const hormigon = f && p.chapa!.canto - f.hueco / 1000;
+  if (!f || !(hormigon! > 0)) return undefined;
+  const d = desglose(hormigon!, materialElastico(m).peso, 0, 0);
+  const chapa = f.peso * G_KN_POR_KG;
+  return { ...d, chapa, pp: d.pp + chapa };
+}
+
+/**
+ * Cómo sale el pp de un paño sin `pp`: el de una chapa colaborante, del hormigón y de la chapa; si no, de su vigueta en T, con su material, y su bovedilla; en uno de
+ * viguetas metálicas con su `capa`, de los perfiles, la bovedilla y la capa. undefined si no sale.
+ */
 export function desglosePano(p: PanoUnidireccional, s: Seccion | undefined, m: Material | undefined): DesglosePeso | undefined {
+  if (p.chapa) return m && pesoChapa(p, m);
+  if (s && m?.tipo === "acero" && p.capa !== undefined) return pesoMetalico(p, s, m);
   if (!s || s.forma !== "T" || !m || !viguetaPesable(s, p.intereje)) return undefined;
   return pesoUnidireccional(s, p.intereje, materialElastico(m).peso, p.bovedilla, p.relleno);
 }
@@ -184,6 +217,7 @@ const NOMBRE_RELLENO: Record<string, string> = { hormigon: "de hormigón", ceram
 export function textoOrigenPp(o: { pp?: number; ppProcedencia?: Procedencia; tipo: "reticular" | "unidireccional"; caseton?: string }, d: DesglosePeso | undefined): string {
   if (o.pp !== undefined) return `escrito, ${coma(o.pp)} kN/m²${o.ppProcedencia ? ` (${textoProcedencia(o.ppProcedencia)})` : ""}${o.tipo === "reticular" ? ", en la zona aligerada" : ""}`;
   if (!d) return "sin peso propio";
+  if (d.chapa !== undefined) return `calculado, ${coma(d.pp)} kN/m²: γ·hormigón ${coma(d.gamma)} × ${coma(d.hormigon, 4)} m³/m² + chapa ${coma(d.chapa)} kN/m²`;
   const pieza = o.tipo === "reticular" ? "casetón" : "bovedilla";
   const rel =
     d.metodo === "estimado"
@@ -191,5 +225,5 @@ export function textoOrigenPp(o: { pp?: number; ppProcedencia?: Procedencia; tip
       : d.metodo === "aparente"
         ? `relleno dado, ${coma(d.pesoHueco)} kN/m³ aparente equivalente${d.procedencia ? ` (${textoProcedencia(d.procedencia)})` : ""}`
         : `relleno dado por piezas, ${coma(d.piezas!.pesoPieza)} kg × ${coma(d.piezas!.piezasM2)} /m²${d.procedencia ? ` (${textoProcedencia(d.procedencia)})` : ""}`;
-  return `calculado, ${coma(d.pp)} kN/m²: γ·hormigón ${coma(d.gamma)} × ${coma(d.hormigon, 4)} m³/m² + ${rel} = ${coma(d.relleno)} kN/m²`;
+  return `calculado, ${coma(d.pp)} kN/m²: ${d.perfiles !== undefined ? `perfiles ${coma(d.perfiles)} kN/m² + ` : ""}γ·hormigón ${coma(d.gamma)} × ${coma(d.hormigon, 4)} m³/m² + ${rel} = ${coma(d.relleno)} kN/m²`;
 }

@@ -12,8 +12,11 @@
  */
 import { flexionUniforme, multiplicadoresReticular, volumenReticular } from "../compilador/reticular.ts";
 import { materialElastico } from "../compilador/secciones.ts";
-import type { Seccion, Vec2, Viga } from "../compilador/fisico.ts";
+import type { FichaChapa, Seccion, Vec2, Viga } from "../compilador/fisico.ts";
+import { fichaDeChapa } from "../secciones/chapas.ts";
+import { leerChapa } from "./chapas.ts";
 import { desnivelesVigasFisico, forjadosALosLados } from "../compilador/desniveles.ts";
+import { seccionDePano } from "../compilador/vigueta.ts";
 import { formaSeccion } from "../secciones/forma.ts";
 import type { MultiplicadoresLamina } from "../elementos/lamina.ts";
 import { Lector, leerNumero, textoClaves, type Fila } from "./celdas.ts";
@@ -22,7 +25,7 @@ import { cotasPlantas } from "../compilador/cotas.ts";
 import { abacosDe } from "../compilador/abacos.ts";
 import { momentosInterseccion, momentosRegion } from "../compilador/poligonos.ts";
 import type { ModeloFisico } from "../compilador/fisico.ts";
-import { leerBalasto, leerTramos, TIPOS_FORJADO, type Contexto, type DefTabla, type TipoForjado } from "./tablas.ts";
+import { leerBalasto, leerTramos, tipologiaFila, TIPOS_FORJADO, viguetaFila, type Contexto, type DefTabla, type TipoForjado } from "./tablas.ts";
 
 export interface EstadoCampo {
   obligatorio: boolean;
@@ -69,6 +72,11 @@ export interface CroquisForjado {
   vigueta?: Seccion;
   /** La vigueta es de madera. */
   madera?: true;
+  /** UN: la vigueta es de hormigón y se da por sus medidas (se acotan); o es metálica, con su `capa` encima. */
+  porMedidas?: true;
+  metalica?: true;
+  /** UN4: de chapa colaborante, con lo que se dibuja de ella. */
+  chapa?: { perfil: string; espesor: number; ficha: FichaChapa };
   /** Reticular: hormigón por m² de lo aligerado, m³/m² (`volumenReticular`). */
   volumen?: number;
   /** Losa de cimentación: el balasto vertical, kN/m³. */
@@ -126,9 +134,22 @@ export function croquisForjado(f: Fila, ctx: Contexto): CroquisForjado {
     if (typeof k === "number") r.balasto = k;
   }
   if (tipo === "unidireccional") {
-    const v = ctx.modelo.secciones.find((x) => x.id === (f.seccion ?? "").trim());
+    const v = viguetaFila(f, ctx);
     if (v) r.vigueta = v;
-    if (v && ctx.modelo.materiales.find((x) => x.id === v.material)?.tipo === "madera") r.madera = true;
+    const tp = tipologiaFila(f, ctx);
+    if (tp === "chapa") {
+      const c = leerChapa(f.chapa!);
+      const ficha = typeof c === "object" ? fichaDeChapa(c) : undefined;
+      if (typeof c === "object" && ficha) r.chapa = { perfil: c.perfil, espesor: c.espesor, ficha };
+      if (h) r.canto = h;
+    }
+    if (tp === "madera") r.madera = true;
+    if (tp === "metalica") r.metalica = true;
+    if (tp === "hormigon") {
+      r.porMedidas = true;
+      if (bw) r.nervio = bw;
+    }
+    if (hf) r.capa = hf;
   }
   return r;
 }
@@ -193,15 +214,16 @@ export function croquisViga(f: Fila, ctx: Contexto): CroquisViga {
     const l = m.losas?.find((x) => x.id === id);
     if (l) return { id: l.id, tipo: l.cimentacion ? "cimentacion" : l.reticular ? "reticular" : "maciza", canto: l.espesor, desnivel: l.desnivel ?? 0, ...(l.reticular ? { capa: l.reticular.capa } : {}), ...(l.plano ? { inclinado: true as const } : {}) };
     const p = m.panos?.find((x) => x.id === id);
-    const s = p && m.secciones.find((x) => x.id === p.seccion);
-    const canto = s && formaSeccion(s)?.h;
+    const s = p && seccionDePano(m, p);
+    const canto = p && s && (formaSeccion(s)?.h ?? 0) + (p.capa ?? 0);
     const forma = s && formaSeccion(s);
     const [q0, q1] = [puntos[0]!, puntos[puntos.length - 1]!];
     const largo = Math.hypot(q1[0] - q0[0], q1[1] - q0[1]);
     const rad = p ? (p.direccion * Math.PI) / 180 : 0;
     const paralelas = largo > 0 && Math.abs((q1[0] - q0[0]) * Math.sin(rad) - (q1[1] - q0[1]) * Math.cos(rad)) / largo < 0.17;
-    const viguetas = p && s && forma ? { viguetas: { b: s.forma === "T" ? s.bw : forma.b, intereje: p.intereje, madera: m.materiales.find((x) => x.id === s.material)?.tipo === "madera", paralelas } } : {};
-    return p && canto ? { ...viguetas, id: p.id, tipo: "unidireccional", canto, desnivel: p.desnivel ?? 0, ...(s.forma === "T" ? { capa: s.hf } : {}), ...(p.plano ? { inclinado: true as const } : {}) } : null;
+    // (una chapa colaborante es una losa: sin viguetas que dibujar)
+    const viguetas = p && s && forma && !p.chapa ? { viguetas: { b: s.forma === "T" ? s.bw : forma.b, intereje: p.intereje, madera: m.materiales.find((x) => x.id === s.material)?.tipo === "madera", paralelas } } : {};
+    return p && canto ? { ...viguetas, id: p.id, tipo: "unidireccional", canto, desnivel: p.desnivel ?? 0, ...(s.forma === "T" && !p.chapa ? { capa: s.hf } : p.capa ? { capa: p.capa } : {}), ...(p.plano ? { inclinado: true as const } : {}) } : null;
   }) as CroquisViga["lados"];
   if (r.lados.some((l) => l?.inclinado)) r.admitePeraltada = false;
   return r;

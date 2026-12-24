@@ -3,6 +3,7 @@
  * HA-30 · de PB a CUB (6,20 m)». Sale del modelo, sin calcular nada.
  */
 import { cotasPlantas } from "../compilador/cotas.ts";
+import { nombreChapa } from "../compilador/vigueta.ts";
 import { geometriaFachada } from "../compilador/fachadas.ts";
 import { geometriaFaldon } from "../compilador/faldones.ts";
 import type { ApoyoFisico, ApoyoLineal, Barra, CargaFisica, Fachada, Faldon, Losa, ModeloFisico, Muro, PanoUnidireccional, Pilar, Vec2, Viga } from "../compilador/fisico.ts";
@@ -59,7 +60,7 @@ export function resumenObjeto(m: ModeloFisico, tabla: NombreTabla, o: { id: stri
     case "forjados": {
       const f = o as unknown as Partial<Losa> & Partial<PanoUnidireccional> & { planta: string; contorno: Vec2[] };
       const a = area(f.contorno) - (f.huecos ?? []).reduce((s, h) => s + area(h as Vec2[]), 0);
-      const que = f.espesor !== undefined ? `canto ${num(f.espesor * 100, 1)} cm · ${f.material}` : f.seccion ? seccion(f.seccion) : "";
+      const que = f.espesor !== undefined ? `canto ${num(f.espesor * 100, 1)} cm · ${f.material}` : f.chapa ? `chapa ${nombreChapa(f.chapa)} · ${f.chapa.material}` : f.vigueta ? `viguetas de ${num(f.vigueta.bovedilla * 100, 1)}+${num(f.vigueta.capa * 100, 1)} cada ${num((f.intereje ?? 0) * 100, 1)} cm · ${f.vigueta.material}` : f.seccion ? seccion(f.seccion) : "";
       return [que, `${num(a, 1)} m²`, `en ${f.planta}`].filter(Boolean).join(" · ");
     }
     case "faldones": {

@@ -74,7 +74,9 @@ describe("estadoCampos", () => {
     expect(obligatorios(fila("L2"))).toEqual(["planta", "contorno", "espesor", "material", "pp", "intereje", "nervio", "capa"]);
     for (const caseton of ["", "hormigon", "ceramica", "poliestireno", "recuperable"])
       expect(obligatorios({ ...fila("L2"), caseton }), caseton).toEqual(["planta", "contorno", "espesor", "material", "intereje", "nervio", "capa"]);
-    expect(obligatorios(fila("F1"))).toEqual(["planta", "contorno", "direccion", "intereje", "seccion"]);
+    // UN: con la sección de su vigueta; o, sin ella, con las medidas de una de hormigón
+    expect(obligatorios(fila("F1"))).toEqual(["planta", "contorno", "direccion", "intereje"]);
+    expect(obligatorios({ ...fila("F1"), seccion: "" })).toEqual(["planta", "contorno", "material", "direccion", "intereje", "nervio", "cantoBovedilla", "capa"]);
   });
 
   it("el pp por defecto es el que pesa la losa sin él", () => {

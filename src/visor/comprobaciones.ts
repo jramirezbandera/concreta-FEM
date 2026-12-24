@@ -19,11 +19,11 @@
 import { cimentacionDe, esGenerado } from "../comprobaciones/enCalculo.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { ComprobacionesInforme } from "../agente/informe.ts";
-import { DATOS_ARMADO, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraPunzonamiento, type DatosArmado, type PlacaPunzonamiento } from "../comprobaciones/armado.ts";
+import { DATOS_ARMADO, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoChapa, type ArmadoVanoViga, type ArmadoViguetas, type ArmaduraPunzonamiento, type DatosArmado, type PlacaPunzonamiento } from "../comprobaciones/armado.ts";
 import { AGOTAMIENTO as AG_LOSAS, armadoPropuestoLosas, pasosLosas } from "../comprobaciones/losas.ts";
 import { agotar, type Paso } from "../comprobaciones/pasos.ts";
 import { pasosBarras } from "../comprobaciones/barras.ts";
-import { ejeVigueta, panosDeMadera, pasosViguetas, viguetasDe } from "../comprobaciones/viguetas.ts";
+import { armadoPropuestoChapas, armadoPropuestoViguetas, ejeVigueta, panosDeViguetas, pasosViguetas, viguetasDe } from "../comprobaciones/viguetas.ts";
 import { hayIncendio } from "../comprobaciones/incendio/exigencia.ts";
 import type { ResultadoIncendio } from "../comprobaciones/incendio/resultado.ts";
 import { contextosDe } from "../comprobaciones/madera/comprobar.ts";
@@ -72,9 +72,10 @@ import { idsEnEncepado, puertasDe, type EncepadoCorrido } from "../comprobacione
 import { avisoEmpujeCorridos, type CorridoComprobado } from "../comprobaciones/encepadosCorridos.ts";
 import { datosDespiece, porticoDe, type Portico } from "../comprobaciones/porticos.ts";
 import type { Consultas } from "../compilador/consultas.ts";
-import type { ModeloFisico, Muro, Vec2 } from "../compilador/fisico.ts";
+import type { FichaChapa, ModeloFisico, Muro, Vec2 } from "../compilador/fisico.ts";
+import { fichaDeChapa } from "../secciones/chapas.ts";
 import { bandaPolilinea, centroTramo, numeroFijo, type EntradaLeyenda, type Escena, type ExtremoRotulado, type Primitiva } from "../agente/render/escena.ts";
-import { anchoViga, anillosPilar, esPerfil, fondoModelo, giroTexto, huellaMuro, huellaSeccion, PlantaFisica, type DatosVista } from "../agente/render/modelo.ts";
+import { anchoViga, anillosPilar, esPerfil, fondoModelo, giroTexto, huellaMuro, huellaSeccion, PlantaFisica, rotuloForjado, type DatosVista } from "../agente/render/modelo.ts";
 import { cabecera, caja, circuloPilar } from "../agente/render/resultados.ts";
 import { momentosInterseccion, puntoEnPoligono } from "../compilador/poligonos.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
@@ -229,6 +230,10 @@ export type ArmadoUnion = Partial<ArmaduraPunzonamiento> & { placa?: PlacaPunzon
 export type ArmadoParte =
   | { tipo: "pilares"; armado?: ArmadoTramoPilar; circular?: true }
   | { tipo: "vigas"; armado?: ArmadoVanoViga }
+  /** UN2: las viguetas de hormigón de un forjado (en la pestaña de las vigas), por su id (`armado.viguetas`). */
+  | { tipo: "viguetas"; armado?: ArmadoViguetas }
+  /** UN4: los puntales, la malla y los negativos de un forjado de chapa colaborante (`armado.chapas`). */
+  | { tipo: "chapas"; armado?: ArmadoChapa }
   | { tipo: "losas"; armado?: ArmadoForjado; reticular?: true }
   /** En un pilar de acero (`acero`), los cercos y la placa (`armado.placas`) juntos, y cada cosa puede faltar. */
   | { tipo: "punzonamiento"; armado?: ArmadoUnion; acero?: true }
@@ -266,6 +271,10 @@ export type GeometriaParte =
       zonaSismo?: number;
     }
   | { tipo: "vigas"; seccion?: { b: number; h: number }; luz: number; apoyos: [string | null, string | null] }
+  /** UN2: la T de unas viguetas de hormigón (mm) y su mayor luz (m). */
+  | { tipo: "viguetas"; seccion: { bf: number; hf: number; bw: number; h: number }; luz: number }
+  /** UN4: la chapa colaborante de un forjado (mm) y su mayor luz (m). */
+  | { tipo: "chapas"; h: number; perfil: string; espesor: number; ficha: FichaChapa; luz: number }
   | { tipo: "losas"; espesor: number; reticular?: { intereje: number; nervio: number; capa: number }; /** Es una losa de cimentación (CO3-k: admite la armadura mínima reducida). */ cimentacion?: true }
   | { tipo: "punzonamiento"; seccion?: { b: number; h: number } | { D: number }; d?: number; perimetros?: number; alcance?: number; posicion?: string; /** CO4-9: la unión es la punta de un muro. */ punta?: PuntaDibujada }
   /**
@@ -386,8 +395,8 @@ function piezasDe(q: Consultas, tipo: TipoComprobacion): string[] {
   // ZT: sin lo que la cimentación en el cálculo ha metido (sus zapatas y sus vigas se comprueban como tales)
   const delFichero = (id: string) => !esGenerado(q, id);
   // AE: las barras entre dos niveles (diagonales, tornapuntas) van con las vigas, detrás de ellas
-  // MD2: y los forjados de viguetas de madera, uno por paño
-  if (tipo === "vigas") return [...(f.vigas ?? []).map((x) => x.id), ...panosDeMadera(f).map((x) => x.pano.id), ...(f.barras ?? []).map((x) => x.id)].filter(delFichero);
+  // MD2: y los forjados de viguetas, uno por paño (UN2: con el armado de los de hormigón)
+  if (tipo === "vigas") return [...(f.vigas ?? []).map((x) => x.id), ...(f.panos ?? []).map((x) => x.id), ...(f.barras ?? []).map((x) => x.id)].filter(delFichero);
   if (tipo === "losas") return (f.losas ?? []).map((x) => x.id).filter(delFichero);
   // MU5: los muros, todos (los que no son de hormigón lo dicen en su ficha)
   if (tipo === "muros") return (f.muros ?? []).map((x) => x.id);
@@ -413,7 +422,7 @@ function armadoDe(tipo: TipoComprobacion, id: string, a: ArmadoProyecto | undefi
   // AE: con los datos de pandeo y de arriostramiento de la pieza, si es de acero
   // MD e IN: y los de la madera y los del incendio
   if (tipo === "pilares") return `${texto(a?.pilares?.[id])}|${texto(a?.acero?.[id])}|${texto(a?.madera?.[id])}|${texto(a?.incendio?.[id])}`;
-  if (tipo === "vigas") return `${texto(a?.vigas?.[id])}|${texto(a?.acero?.[id])}|${texto(a?.madera?.[id])}|${texto(a?.incendio?.[id])}`;
+  if (tipo === "vigas") return `${texto(a?.vigas?.[id])}|${texto(a?.viguetas?.[id])}|${texto(a?.chapas?.[id])}|${texto(a?.acero?.[id])}|${texto(a?.madera?.[id])}|${texto(a?.incendio?.[id])}`;
   if (tipo === "losas") return `${texto(a?.forjados?.[id])}|${texto(a?.incendio?.[id])}`;
   if (tipo === "muros") return `${texto(a?.muros?.[id])}|${texto(a?.incendio?.[id])}|${texto(a?.fabrica?.[id])}`;
   if (tipo === "zapatas") {
@@ -1029,23 +1038,26 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
   if (tipo === "vigas") {
     const sonBarras = new Set((q.fisico.barras ?? []).map((x) => x.id));
     const sonPanos = new Set((q.fisico.panos ?? []).map((x) => x.id));
-    const [deVigas, deBarras, dePanos] = [ids.filter((id) => !sonBarras.has(id) && !sonPanos.has(id)), ids.filter((id) => sonBarras.has(id)), ids.filter((id) => sonPanos.has(id))];
+    const deViguetas = new Map(panosDeViguetas(q.fisico).map((x) => [x.pano.id, x]));
+    const [deVigas, deBarras, dePanos] = [ids.filter((id) => !sonBarras.has(id) && !sonPanos.has(id)), ids.filter((id) => sonBarras.has(id)), ids.filter((id) => deViguetas.has(id))];
     const diagnosticos: Diagnostico[] = [];
-    // MD2: las viguetas de cada forjado de madera, en una ficha: de cada comprobación, la peor de todas
+    // MD2 y UN2: las viguetas de cada forjado, en una ficha: de cada comprobación, la peor de todas
     if (dePanos.length) {
-      const rp = yield* pasosViguetas(q, { ids: dePanos, filas: true, ...contextosDe(obra, a), ...(datos?.flechaActiva !== undefined ? { flechaActiva: datos.flechaActiva } : {}) });
+      const rp = yield* pasosViguetas(q, { ids: dePanos, filas: true, ...(a?.acero ? { acero: a.acero } : {}), ...(a?.viguetas ? { armado: a.viguetas } : {}), ...(a?.chapas ? { chapas: a.chapas } : {}), ...(datos ? { datos } : {}), ...contextosDe(obra, a), ...(datos?.flechaActiva !== undefined ? { flechaActiva: datos.flechaActiva } : {}) });
       if (!rp.valido) return rp;
       diagnosticos.push(...rp.diagnosticos);
       for (const p of rp.valor.panos) {
-        const lugar = (f: { vigueta: string; vano: number }) => `${f.vigueta}${p.vanos > p.viguetas ? `, vano ${f.vano + 1}` : ""}`;
+        const lugar = (f: { vigueta: string; vano: number }) => (f.vigueta ? `${f.vigueta}${p.vanos > p.viguetas ? `, vano ${f.vano + 1}` : ""}` : undefined);
+        const T = deViguetas.get(p.pano)!;
+        const deHormigon = p.origen === "proyecto" || p.origen === "propuesto" || p.origen === "sin-armado";
         const filas = (p.filas ?? []).map((f) => filaComun(f, lugar(f)));
         a_(p.pano, {
           clave: `${p.pano}/viguetas`,
           pieza: p.pano,
-          parte: `viguetas de ${p.planta} (${p.viguetas})`,
+          parte: p.chapa ? `chapa colaborante de ${p.planta}` : `viguetas de ${p.planta} (${p.viguetas})`,
           planta: p.planta,
           seccion: p.seccion,
-          origen: "madera",
+          origen: p.origen,
           ...(p.texto ? { texto: p.texto } : {}),
           cumple: p.cumple,
           aprovechamiento: p.aprovechamiento,
@@ -1054,14 +1066,18 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
           pendientes: p.pendientes.map((x) => x.motivo),
           filas,
           ...(p.incendio ? { incendio: p.incendio } : {}),
-          armado: { tipo },
+          armado: p.chapa ? { tipo: "chapas", ...(p.chapa.armado ? { armado: p.chapa.armado } : {}) } : deHormigon ? { tipo: "viguetas", ...(p.armado ? { armado: p.armado } : {}) } : { tipo },
           datos: [
-            { nombre: "Viguetas", valor: p.viguetas },
-            { nombre: "Intereje", valor: p.intereje, unidad: "m" },
+            ...(p.chapa
+              ? [{ nombre: "Chapa", valor: p.seccion }]
+              : [
+                  { nombre: "Viguetas", valor: p.viguetas },
+                  { nombre: "Intereje", valor: p.intereje, unidad: "m" },
+                ]),
             { nombre: "Luz mayor", valor: p.luz, unidad: "m" },
             { nombre: "Combinaciones de ELU", valor: p.combinaciones },
           ],
-          geometria: { tipo, luz: p.luz, apoyos: [null, null] },
+          geometria: p.chapa ? { tipo: "chapas", h: 1000 * p.chapa.canto, perfil: p.chapa.perfil, espesor: p.chapa.espesor, ficha: fichaDeChapa(T.pano.chapa!)!, luz: p.luz } : deHormigon && T.seccion.forma === "T" ? { tipo: "viguetas", seccion: { bf: 1000 * T.seccion.bf, hf: 1000 * T.seccion.hf, bw: 1000 * T.seccion.bw, h: 1000 * T.seccion.h }, luz: p.luz } : { tipo, luz: p.luz, apoyos: [null, null] },
         });
       }
     }
@@ -1244,7 +1260,7 @@ export function alDia(s: Sesion, tipo: TipoComprobacion, armado: ArmadoProyecto 
  * (`Atendedor`).
  */
 export function claveAlDia(s: Sesion, tipo: TipoComprobacion, armado: ArmadoProyecto | undefined): string {
-  const suyo = tipo === "pilares" ? [armado?.pilares, armado?.acero, armado?.madera, armado?.incendio] : tipo === "vigas" ? [armado?.vigas, armado?.acero, armado?.madera, armado?.incendio] : tipo === "losas" ? [armado?.forjados, armado?.incendio] : tipo === "muros" ? [armado?.muros, armado?.incendio, armado?.fabrica] : tipo === "zapatas" ? [armado?.zapatas, armado?.vigasCimentacion, armado?.zapatasCombinadas, armado?.zapatasCorridas, armado?.muros] : tipo === "encepados" ? [armado?.encepados, armado?.encepadosCorridos, armado?.micropilote, armado?.vigasCimentacion, armado?.zapatas, armado?.muros] : [armado?.punzonamiento, armado?.placas, armado?.forjados];
+  const suyo = tipo === "pilares" ? [armado?.pilares, armado?.acero, armado?.madera, armado?.incendio] : tipo === "vigas" ? [armado?.vigas, armado?.viguetas, armado?.chapas, armado?.acero, armado?.madera, armado?.incendio] : tipo === "losas" ? [armado?.forjados, armado?.incendio] : tipo === "muros" ? [armado?.muros, armado?.incendio, armado?.fabrica] : tipo === "zapatas" ? [armado?.zapatas, armado?.vigasCimentacion, armado?.zapatasCombinadas, armado?.zapatasCorridas, armado?.muros] : tipo === "encepados" ? [armado?.encepados, armado?.encepadosCorridos, armado?.micropilote, armado?.vigasCimentacion, armado?.zapatas, armado?.muros] : [armado?.punzonamiento, armado?.placas, armado?.forjados];
   return `${tipo}|${texto(suyo)}|${obraClave(s, tipo)}`;
 }
 
@@ -1312,7 +1328,7 @@ function* pasosAlDiaQ(q: Consultas, tipo: TipoComprobacion, armado: ArmadoProyec
 export function conArmadoComprobable(a: ArmadoProyecto | undefined, f?: ModeloFisico, oz?: ObraZapatas): boolean {
   if (f?.materiales.some((m) => m.tipo === "madera") || (f && murosDeFabrica(f).size) || hayIncendio({ ...(oz?.incendio ? { obra: oz.incendio } : {}), ...(a?.incendio ? { piezas: a.incendio } : {}) })) return true;
   const algo = (x: object | undefined) => !!x && Object.keys(x).length > 0;
-  return !!a && (algo(a.pilares) || algo(a.vigas) || algo(a.forjados) || algo(a.punzonamiento) || algo(a.zapatas) || algo(a.vigasCimentacion) || algo(a.zapatasCombinadas) || algo(a.muros) || algo(a.zapatasCorridas) || algo(a.encepados) || algo(a.encepadosCorridos));
+  return !!a && (algo(a.pilares) || algo(a.vigas) || algo(a.viguetas) || algo(a.chapas) || algo(a.forjados) || algo(a.punzonamiento) || algo(a.zapatas) || algo(a.vigasCimentacion) || algo(a.zapatasCombinadas) || algo(a.muros) || algo(a.zapatasCorridas) || algo(a.encepados) || algo(a.encepadosCorridos));
 }
 
 /**
@@ -1685,7 +1701,7 @@ export function* pasosArmar(s: Sesion, p: PedidoArmar): Generator<ProgresoTarea,
   /** Los bloques vacíos no se escriben. */
   const limpio = (a: ArmadoProyecto): ArmadoProyecto => {
     const r = { ...a };
-    for (const k of ["pilares", "vigas", "forjados", "punzonamiento", "placas", "muros", "zapatas", "vigasCimentacion", "zapatasCombinadas", "zapatasCorridas", "encepados", "encepadosCorridos"] as const) if (r[k] && !Object.keys(r[k]!).length) delete r[k];
+    for (const k of ["pilares", "vigas", "viguetas", "chapas", "forjados", "punzonamiento", "placas", "muros", "zapatas", "vigasCimentacion", "zapatasCombinadas", "zapatasCorridas", "encepados", "encepadosCorridos"] as const) if (r[k] && !Object.keys(r[k]!).length) delete r[k];
     return r;
   };
   /**
@@ -1709,10 +1725,37 @@ export function* pasosArmar(s: Sesion, p: PedidoArmar): Generator<ProgresoTarea,
       diagnosticos.push(...r.diagnosticos);
       anotar("pilares", r.valor.pilares.flatMap((x) => x.tramos.map((t) => ({ clave: `${x.pilar}/${t.planta}`, origen: t.origen, pendientes: t.pendientes.map((y) => y.motivo) }))));
     } else if (tipo === "vigas") {
+      // UN2: las viguetas de hormigón de cada forjado, con las vigas en la tabla
+      const conArmado = new Set(panosDeViguetas(q.fisico).filter((x) => x.material.tipo === "hormigon" && x.seccion.forma === "T").map((x) => x.pano.id));
+      const dePanos = ids.filter((id) => conArmado.has(id));
+      const vig = { partes: 0, propuestas: 0, sinPropuesta: 0, conservadas: 0 };
+      if (dePanos.length) {
+        const rg = yield* deTipo(pasosViguetas(q, { ids: dePanos, proponer: true, ...solo, ...(previo?.viguetas ? { armado: previo.viguetas } : {}), ...(previo?.chapas ? { chapas: previo.chapas } : {}), ...(datos ? { datos } : {}), ...(datos?.flechaActiva !== undefined ? { flechaActiva: datos.flechaActiva } : {}) }), tipo, k + 1, partes);
+        if (!rg.valido) return rg;
+        armado.viguetas = armadoPropuestoViguetas(rg.valor, previo?.viguetas);
+        armado.chapas = armadoPropuestoChapas(rg.valor, previo?.chapas);
+        for (const x of rg.valor.panos) {
+          vig.partes++;
+          if (x.origen === "propuesto") vig.propuestas++;
+          else if (x.origen === "proyecto") vig.conservadas++;
+          else {
+            vig.sinPropuesta++;
+            sinPropuesta.push({ tipo, clave: `${x.pano}/viguetas`, motivo: x.pendientes[0]?.motivo ?? "sin propuesta" });
+          }
+          if (x.aviso) sinPropuesta.push({ tipo, clave: `${x.pano}/viguetas`, motivo: x.aviso });
+        }
+      }
+      const sumar = () => {
+        if (!vig.partes) return;
+        const r = resumen.vigas ?? { partes: 0, propuestas: 0, sinPropuesta: 0 };
+        const conservadas = (r.conservadas ?? 0) + vig.conservadas;
+        resumen.vigas = { partes: r.partes + vig.partes, propuestas: r.propuestas + vig.propuestas, sinPropuesta: r.sinPropuesta + vig.sinPropuesta, ...(conservadas ? { conservadas } : {}) };
+      };
       // AE: las barras van con las vigas en la tabla, pero no llevan armado: no se les propone nada (MD2: ni a las viguetas de madera)
       const sonBarras = new Set([...(q.fisico.barras ?? []), ...(q.fisico.panos ?? [])].map((x) => x.id));
       const deVigas = ids.filter((id) => !sonBarras.has(id));
       if (!deVigas.length) {
+        sumar();
         yield* hecho(tipo, k + 1);
         continue;
       }
@@ -1721,6 +1764,7 @@ export function* pasosArmar(s: Sesion, p: PedidoArmar): Generator<ProgresoTarea,
       armado.vigas = armadoPropuestoVigas(r.valor, previo?.vigas);
       diagnosticos.push(...r.diagnosticos);
       anotar("vigas", r.valor.vigas.flatMap((x) => x.vanos.map((v) => ({ clave: `${x.viga}/${v.vano}`, origen: v.origen, pendientes: v.pendientes.map((y) => y.motivo) }))));
+      sumar();
       // Lo que ha puesto el usuario y se queda corto: el vano se propone con ello, y se dice
       for (const x of r.valor.vigas) for (const v of x.vanos) if (v.aviso) sinPropuesta.push({ tipo: "vigas", clave: `${x.viga}/${v.vano}`, motivo: v.aviso });
     } else if (tipo === "losas") {
@@ -1881,7 +1925,7 @@ export const TEXTO_CLASE: Record<ClaseAprovechamiento, string> = {
   alto: `Cumple con más de ${numeroFijo(APROVECHAMIENTO_ALTO, 2)} o sin comprobar del todo`,
   "no-cumple": "No cumple",
   "sin-armado": "Sin armado",
-  "no-aplica": "No se comprueba: dentro del ancho de sus vigas",
+  "no-aplica": "No se comprueba",
 };
 
 /** El trozo de una polilínea entre dos estaciones a lo largo de ella (m). */
@@ -1970,18 +2014,23 @@ function barrasZapata(contorno: readonly Vec2[], z: Zapata, cara: "inferior" | "
   return lineas;
 }
 
-/** MD2: las viguetas de los forjados de madera de una planta, cada una con su ancho, y dónde rotular el forjado. */
-export function viguetasEnPlanta<P extends ParteComprobada>(q: Consultas, planta: string, partes: readonly P[]): { p: P; bandas: Vec2[][]; punto: Vec2 }[] {
+/** Lo que se pinta de una parte en planta: un anillo o un contorno con sus huecos. */
+export type Banda = Vec2[] | { region: Vec2[][] };
+export const anillosBanda = (b: Banda): Vec2[][] => (Array.isArray(b) ? [b] : b.region);
+
+/** MD2 y UN2: las viguetas de los forjados de una planta, cada una con su ancho, y dónde rotular el forjado. */
+export function viguetasEnPlanta<P extends ParteComprobada>(q: Consultas, planta: string, partes: readonly P[]): { p: P; bandas: Banda[]; punto: Vec2 }[] {
   const porId = new Map(partes.map((p) => [p.pieza, p]));
-  return panosDeMadera(q.fisico).flatMap(({ pano, seccion }) => {
+  return panosDeViguetas(q.fisico).flatMap(({ pano, seccion }) => {
     const p = porId.get(pano.id);
     if (!p || pano.planta !== planta) return [];
     const ejes = viguetasDe(q, pano.id).map((v) => ejeVigueta(q, v)).filter((e) => e.length === 2);
     if (!ejes.length) return [];
-    // El rótulo, entre las dos viguetas del medio, para que no caiga encima de ninguna
-    const [a, b] = [ejes[Math.floor((ejes.length - 1) / 2)]!, ejes[Math.min(ejes.length - 1, Math.floor((ejes.length - 1) / 2) + 1)]!];
-    const media = (i: 0 | 1) => (a[0]![i] + a[1]![i] + b[0]![i] + b[1]![i]) / 4;
-    return [{ p, bandas: ejes.flatMap((e) => bandaPolilinea(e, Math.max(anchoViga(seccion), 0.05))), punto: [media(0), media(1)] as Vec2 }];
+    // El rótulo, donde el del modelo: lejos de las vigas, que llevan el suyo
+    const vigas = (q.fisico.vigas ?? []).filter((v) => v.planta === planta).map((v) => v.puntos as Vec2[]);
+    // Una chapa colaborante es una losa: el forjado entero, sin sus huecos
+    const bandas: Banda[] = pano.chapa ? [{ region: [pano.contorno as Vec2[], ...((pano.huecos ?? []) as Vec2[][])] }] : ejes.flatMap((e) => bandaPolilinea(e, Math.max(anchoViga(seccion), 0.05)));
+    return [{ p, bandas, punto: rotuloForjado([pano.contorno as Vec2[], ...((pano.huecos ?? []) as Vec2[][])], vigas) }];
   });
 }
 
@@ -2012,10 +2061,10 @@ export function vistaComprobacion(s: Sesion, planta: string, tipo: TipoComprobac
   const extremos: ExtremoRotulado[] = [];
   const usadas = new Set<ClaseAprovechamiento>();
   const valor = (p: ParteComprobada) => (p.aprovechamiento === null ? "—" : numeroFijo(p.aprovechamiento, 2));
-  const anotar = (p: ParteComprobada, anillos: Vec2[][], donde: Vec2, rotulo: string, giro?: number) => {
+  const anotar = (p: ParteComprobada, anillos: readonly Banda[], donde: Vec2, rotulo: string, giro?: number) => {
     const clase = claseAprovechamiento(p);
     usadas.add(clase);
-    for (const a of anillos) P.push({ tipo: "poligono", anillos: [a], estilo: "contorno", relleno: COLOR_APROVECHAMIENTO[clase], objeto: p.pieza });
+    for (const a of anillos) P.push({ tipo: "poligono", anillos: anillosBanda(a), estilo: "contorno", relleno: COLOR_APROVECHAMIENTO[clase], objeto: p.pieza });
     textos.push({ tipo: "texto", p: donde, texto: rotulo, tamano: 11, ancla: "medio", dy: 4, fondo: true, prioridad: clase === "no-cumple" ? 60 : 50, ...(giro !== undefined ? { giro } : {}), objeto: p.pieza });
     if (p.aprovechamiento !== null) extremos.push({ que: `aprovechamiento de ${p.clave}${p.manda ? ` (${p.manda.descripcion})` : ""}`, valor: p.aprovechamiento, unidad: "", objeto: p.pieza, punto: donde, ...(p.manda?.comb ? { comb: p.manda.comb } : {}) });
   };

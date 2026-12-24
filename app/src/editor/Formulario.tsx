@@ -18,7 +18,7 @@ import { comoUna } from "../../../src/editor/gestores.ts";
 import { indiceIds } from "../../../src/editor/referencias.ts";
 import { leerPlanos } from "../../../src/editor/aguas.ts";
 import { columnasComunes, operacionVarios, type ColumnaComun } from "../../../src/editor/varios.ts";
-import { desglosePesoFila, DEF_TABLAS, conActual, contexto, filaConValor, objetosTabla, tablaDeColeccion, type Columna, type NombreTabla } from "../../../src/editor/tablas.ts";
+import { desglosePesoFila, DEF_TABLAS, conActual, contexto, filaConValor, objetosTabla, tablaDeColeccion, tipologiaFila, type Columna, type NombreTabla } from "../../../src/editor/tablas.ts";
 import type { Fila } from "../../../src/editor/celdas.ts";
 import type { Contexto } from "../../../src/editor/tablas.ts";
 import { Ayuda } from "../componentes/Ayuda.tsx";
@@ -41,6 +41,7 @@ import { BaseVinculo, CoartadosFicha, UnionesEsquema } from "./Vinculos.tsx";
 import type { PuntoFijo } from "../../../src/compilador/fisico.ts";
 import { abrirGestor, ARTICULO, esDelGestor, OpcionesGestor, pedidoCampo } from "./referencia.tsx";
 import { esSimbolo, fmt } from "../fmt.ts";
+import { ChapaDeFila, TipologiaViguetaPanel } from "./TipologiaVigueta.tsx";
 import { useAlCambiar } from "./useAlCambiar.ts";
 import { Plegado } from "../componentes/Plegado.tsx";
 import { PendienteVarios } from "./AguasForjado.tsx";
@@ -86,7 +87,7 @@ const CPE = ["cpe+X", "cpe-X", "cpe+Y", "cpe-Y"] as const;
 const GRUPOS: Partial<Record<NombreTabla, readonly (readonly [string, readonly string[]])[]>> = {
   forjados: [
     [GENERAL, ["id", "nombre", "planta", "tipo"]],
-    ["Sección", ["espesor", "material", "intereje", "nervio", "capa", "caseton", "seccion", "continuas", "bovedilla"]],
+    ["Sección", ["chapa", "espesor", "material", "intereje", "nervio", "cantoBovedilla", "capa", "caseton", "seccion", "continuas", "bovedilla"]],
     ["Terreno", ["balasto", "horizontal", "tension"]],
     ["Geometría en planta", ["direccion", "paso", "abacosPilares"]],
     ["Peso propio", ["pp", "relleno", "procedencia"]],
@@ -165,6 +166,7 @@ const GRUPOS: Partial<Record<NombreTabla, readonly (readonly [string, readonly s
 
 /** El nombre de un campo según la fila, si no es su título de la tabla («sobre» de una carga de viga es «viga»). */
 const TITULO_EN: Partial<Record<NombreTabla, (clave: string, f: Fila) => string | undefined>> = {
+  forjados: (clave, f) => ((f.chapa ?? "").trim() && clave === "espesor" ? "canto del forjado" : (f.chapa ?? "").trim() && clave === "continuas" ? "losa continua" : clave === "seccion" && (f.capa ?? "").trim() ? "perfil" : undefined),
   cargas: (clave, f) => {
     const tipo = (f.tipo ?? "").trim().toLowerCase();
     if (clave === "sobre") return ({ viga: "viga", pilar: "pilar", empuje: "muro", superficie: "forjado" } as Record<string, string>)[tipo];
@@ -211,7 +213,13 @@ const CROQUIS: Partial<Record<NombreTabla, Record<string, ComponentType<PropsCro
         {(fila.abacosPilares ?? "").trim() && <FijarAbacos losa={id} />}
       </>
     ),
-    Sección: ({ fila, ctx, activo, onCampo }) => <SeccionForjado c={croquisForjado(fila, ctx)} activo={activo} onCampo={onCampo} />,
+    Sección: ({ id, fila, ctx, activo, onCampo, escribirVarios }) => (
+      <>
+        {(fila.tipo ?? "").trim() === "unidireccional" && <TipologiaViguetaPanel id={id} fila={fila} ctx={ctx} escribirVarios={escribirVarios} />}
+        <SeccionForjado c={croquisForjado(fila, ctx)} activo={activo} onCampo={onCampo} />
+        {(fila.tipo ?? "").trim() === "unidireccional" && <ChapaDeFila fila={fila} escribirVarios={escribirVarios} />}
+      </>
+    ),
     [COTA_FORJADO]: (p) => <PendienteForjado {...p} />,
     "Peso propio": PesoForjado,
     Terreno: TerrenoForjado,
@@ -465,6 +473,8 @@ export function FormularioObjeto({
         tabla,
         clave,
         fila: actual,
+        // UN: la de unas viguetas metálicas o de madera, de su material
+        ...(tabla === "forjados" && clave === "seccion" ? { familia: ({ metalica: "acero", madera: "madera" } as const)[tipologiaFila(actual, ctx) as "metalica" | "madera"] } : {}),
         para: `${col.titulo === "vigueta" ? "la vigueta" : ARTICULO[col.referencia!]} de ${id}`,
         alElegir: (nuevo, crear) => {
           // «Usar» la que ya tiene no es un paso de deshacer
@@ -503,7 +513,8 @@ export function FormularioObjeto({
         <Grupos
           tabla={tabla}
           // Lo que no aplica al tipo (Forjados) no se enseña si está vacío
-          cosas={def.columnas.filter((c) => !(def.aplica && !(borrador[c.clave] ?? fila[c.clave]) && !def.aplica(c.clave, actual)) && !(def.sobra?.(c.clave, ctx, actual) && !(borrador[c.clave] ?? fila[c.clave])))}
+          // UN4: el intereje de una chapa colaborante es sólo el ancho de las franjas de cálculo: está en la tabla
+          cosas={def.columnas.filter((c) => !(tabla === "forjados" && c.clave === "intereje" && (actual.chapa ?? "").trim()) && !(def.aplica && !(borrador[c.clave] ?? fila[c.clave]) && !def.aplica(c.clave, actual)) && !(def.sobra?.(c.clave, ctx, actual) && !(borrador[c.clave] ?? fila[c.clave])))}
           clave={(c) => c.clave}
           plegados={Object.fromEntries(Object.entries(PLEGADOS_EN[tabla] ?? {}).map(([g, valor]) => [g, valor(actual, ctx)]))}
           abrir={!!ABRIR_AVANZADAS[tabla]?.(actual)}

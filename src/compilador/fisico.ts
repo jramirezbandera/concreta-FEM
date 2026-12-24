@@ -625,13 +625,34 @@ export interface PanoUnidireccional {
   huecos?: readonly (readonly Vec2[])[];
   /** Dirección de las viguetas en planta, en grados desde +X. */
   direccion: number;
-  /** Distancia entre ejes de viguetas, m. */
+  /** Distancia entre ejes de viguetas, m; en una chapa colaborante, el ancho de las franjas en que se calcula (1 m). */
   intereje: number;
-  /** Sección de una vigueta: la T bruta (bf = intereje) u otra. No pesa: el peso es el `pp`. */
-  seccion: string;
+  /**
+   * Vigueta de hormigón (fase UN), por las medidas del forjado: la sección en T, el canto y el peso
+   * salen de ellas. O `vigueta` o `chapa` o `seccion`, sólo una.
+   */
+  vigueta?: ViguetaHormigon;
+  /**
+   * Chapa colaborante (fase UN4): la chapa nervada que hace de encofrado y de armadura inferior de una losa
+   * mixta. La `direccion` es la de sus nervios, y `intereje`, el ancho de las franjas en que se calcula (lo
+   * corriente, 1 m). El canto y el peso salen de ella.
+   */
+  chapa?: ChapaColaborante;
+  /**
+   * Vigueta de una sección del modelo: un perfil metálico, una escuadría de madera u otra (una T de
+   * hormigón vale también: bf = intereje). No pesa: el peso es el `pp`.
+   */
+  seccion?: string;
+  /**
+   * Sólo con viguetas metálicas: espesor de la capa de hormigón encima del perfil, m (0, sin capa). Con
+   * ella el `pp` sale solo (perfil, bovedilla y capa) y cuenta en el canto del forjado. No es una losa
+   * mixta: no da rigidez ni resistencia al perfil.
+   */
+  capa?: number;
   /**
    * Peso propio del forjado, kN/m² (H24), con las bovedillas. Sin él, con una vigueta en T, sale de
-   * la sección y de la `bovedilla` (`pesoForjado.ts`); con otra sección es obligatorio.
+   * la sección y de la `bovedilla` (`pesoForjado.ts`); con una metálica, de ella, la bovedilla y la
+   * `capa`; con otra sección es obligatorio.
    */
   pp?: number;
   /** De dónde sale el `pp` escrito: sólo se informa, no cambia el cálculo. */
@@ -654,15 +675,77 @@ export interface PanoUnidireccional {
    */
   plano?: Losa["plano"];
   /**
-   * Sólo con viguetas de madera: true, cada vigueta sigue de un vano al siguiente (en el paño o en el de al
-   * lado, si también es continuo) y tiene momento negativo en el apoyo. Por defecto, no: articulada en
-   * todos sus apoyos, vano a vano. La que sale en voladizo pasa siempre sobre su último apoyo.
+   * Sólo con viguetas de madera o metálicas: true, cada vigueta sigue de un vano al siguiente (en el paño
+   * o en el de al lado, si también es continuo) y tiene momento negativo en el apoyo; false, articulada en
+   * todos sus apoyos, vano a vano. Por defecto, las de madera van articuladas y las metálicas, continuas
+   * (la herramienta Forjado las escribe con false). La que sale en voladizo pasa siempre sobre su último
+   * apoyo. Las de hormigón son siempre continuas. Una chapa colaborante va por defecto vano a vano (CE Anejo
+   * 30 §9.4.2(5)); con true es una losa continua, con negativos en sus apoyos.
    */
   continuas?: boolean;
   /** Bovedilla, para el peso sin `pp`. Por defecto, "hormigon". */
   bovedilla?: "hormigon" | "ceramica" | "poliestireno";
   /** El relleno entre viguetas dado por el usuario: sustituye al estimado de la `bovedilla`. Un `pp` escrito manda. */
   relleno?: Relleno;
+}
+
+/** Una vigueta de hormigón por las medidas de su forjado, m: un «25+5» lleva una bovedilla de 0,25 y una capa de 0,05. */
+export interface ViguetaHormigon {
+  /** Ancho del nervio (el alma de la T), menor que el intereje. */
+  ancho: number;
+  /** Canto de la bovedilla: lo que el nervio baja por debajo de la capa. */
+  bovedilla: number;
+  /** Espesor de la capa de compresión. */
+  capa: number;
+  /** Un hormigón del modelo. */
+  material: string;
+}
+
+/** La chapa de un forjado colaborante (UN4): cuál es, su espesor y el canto del forjado con el hormigón. */
+export interface ChapaColaborante {
+  /** El perfil: uno del catálogo («MT-60», `src/secciones/chapas.ts`) o, con `ficha`, el nombre de otro. */
+  perfil: string;
+  /** Espesor de la chapa, **mm** (como en las fichas): 0,75; 0,8; 1; 1,2… */
+  espesor: number;
+  /** Canto total del forjado, m: la chapa y el hormigón encima. */
+  canto: number;
+  /** Un hormigón del modelo. */
+  material: string;
+  /** Límite elástico del acero de la chapa, N/mm² (S220GD, 220; S280GD, 280; S350GD, 350). Por defecto, el de la ficha. */
+  fyp?: number;
+  /** Los datos de una chapa que no está en el catálogo, de la ficha de su fabricante, para este espesor. */
+  ficha?: FichaChapa;
+}
+
+/** Los datos de una chapa nervada de un espesor, por metro de ancho y en las unidades de las fichas. */
+export interface FichaChapa {
+  /** De dónde salen: «Fabricante, ficha, fecha». */
+  fuente: string;
+  /** Alto del perfil, mm. */
+  alto: number;
+  /** Paso entre nervios, mm. */
+  paso: number;
+  /** El menor ancho del nervio de hormigón, mm: el del valle, en un perfil abierto. */
+  nervio: number;
+  /** Lo que la chapa le quita de grueso al hormigón, mm: el canto menos el volumen de hormigón por m². */
+  hueco: number;
+  /** Centro de gravedad de la chapa desde su cara de abajo, mm. */
+  centro: number;
+  /** Peso de la chapa, kg/m². */
+  peso: number;
+  /** Inercia, cm⁴/m. */
+  inercia: number;
+  /** El menor módulo resistente eficaz, cm³/m. */
+  modulo: number;
+  /** Área útil, mm²/m. */
+  area: number;
+  /** Límite elástico, N/mm². */
+  fyp: number;
+  /** Los coeficientes m y k del rasante, de los ensayos (N/mm²; CE Anejo 30 §9.7.3). Sin ellos, el rasante queda sin comprobar. */
+  m?: number;
+  k?: number;
+  /** m, k y el centro de gravedad no los publica el fabricante: se han deducido de sus tablas de carga. */
+  deducidos?: boolean;
 }
 
 /**
