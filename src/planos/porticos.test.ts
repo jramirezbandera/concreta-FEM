@@ -230,8 +230,8 @@ describe("PL2 · las láminas", () => {
       const de = j.laminas.filter((l) => l.tipo === "porticos");
       expect(de.length).toBeGreaterThan(0);
       expect(j.laminas.map((l) => l.numero)).toEqual(j.laminas.map((_, i) => `E-${String(i + 1).padStart(2, "0")}`));
-      // Las de pórticos, detrás de los replanteos
-      expect(j.laminas.slice(-de.length)).toEqual(de);
+      // Las de pórticos, detrás de los replanteos; sólo siguen los detalles
+      expect(j.laminas.filter((l) => l.tipo !== "detalles").slice(-de.length)).toEqual(de);
       expect(j.laminas.every((l) => l.formato === j.laminas[0]!.formato)).toBe(true);
       const titulos = de.flatMap((l) => l.ventanas.flatMap((v) => textos(v.dibujo.primitivas)));
       const grupos = agruparPorticos(xs);

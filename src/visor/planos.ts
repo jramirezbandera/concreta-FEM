@@ -5,6 +5,8 @@
  */
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { ObraProyecto } from "../agente/obra.ts";
+import { rotulosLamina, type RotuloLamina } from "../planos/ajustes.ts";
+import type { CajetinPropio } from "../planos/cajetin.ts";
 import type { PlanosProyecto } from "../planos/datos.ts";
 import type { Lamina, PorticoLamina } from "../planos/dibujo.ts";
 import { dxfLaminas } from "../planos/dxf.ts";
@@ -21,6 +23,8 @@ export interface PedidoPlanos {
   armado?: ArmadoProyecto;
   obra?: ObraProyecto;
   planos?: PlanosProyecto;
+  /** El cajetín propio, que se guarda en el navegador. */
+  cajetin?: CajetinPropio;
   /** Por qué no es definitiva cada lámina (`planos-estado`). */
   borrador?: MotivosBorrador;
 }
@@ -46,8 +50,12 @@ export interface DatosPlanos {
   escala: number;
   automatico: boolean;
   avisos: string[];
+  /** Las quitadas a mano. */
+  quitadas: { id: string; titulo: string }[];
+  /** El banco de detalles constructivos: los que tocan en la obra y los que van. */
+  detalles: Juego["detalles"];
   /** La que se mira, dibujada: la pedida o, si ya no está, la primera. Va con la lista para no esperar detrás del cálculo. */
-  vista: { id: string; svg: string; /** Lo que se puede pinchar en ella. */ zonas: ZonaPlano[]; /** Sus pórticos. */ porticos: PorticoLamina[] } | null;
+  vista: { id: string; svg: string; /** Lo que se puede pinchar en ella. */ zonas: ZonaPlano[]; /** Sus pórticos. */ porticos: PorticoLamina[]; /** Los que se pueden mover. */ rotulos: RotuloLamina[] } | null;
 }
 
 export interface FicheroPlanos {
@@ -57,13 +65,13 @@ export interface FicheroPlanos {
 const JUEGOS = new WeakMap<Sesion, { clave: string; q: Sesion["q"]; juego: Juego }>();
 
 function juegoDe(s: Sesion, p: PedidoPlanos): Juego {
-  const clave = JSON.stringify([p.nombre, p.armado, p.obra, p.planos, p.borrador]);
+  const clave = JSON.stringify([p.nombre, p.armado, p.obra, p.planos, p.borrador, p.cajetin]);
   const ya = JUEGOS.get(s);
   // (con resultados nuevos, otro: los pórticos salen de sus consultas)
   if (ya?.clave === clave && ya.q === s.q) return ya.juego;
   const juego = juegoPlanos(
     { modelo: s.proyecto.modelo, ...(p.nombre ? { nombre: p.nombre } : {}), ...(p.armado ? { armado: p.armado } : {}), ...(p.obra ? { obra: p.obra } : {}), ...(p.planos ? { planos: p.planos } : {}) },
-    { ...(p.borrador ? { borrador: p.borrador } : {}), ...(s.q ? { consultas: s.q } : {}) },
+    { ...(p.borrador ? { borrador: p.borrador } : {}), ...(p.cajetin ? { cajetin: p.cajetin } : {}), ...(s.q ? { consultas: s.q } : {}) },
   );
   JUEGOS.set(s, { clave, q: s.q, juego });
   return juego;
@@ -72,7 +80,7 @@ function juegoDe(s: Sesion, p: PedidoPlanos): Juego {
 export function datosPlanos(s: Sesion, p: PedidoPlanos & { ver?: string }): DatosPlanos {
   const j = juegoDe(s, p);
   const l = j.laminas.find((x) => x.id === p.ver) ?? j.laminas[0];
-  return { laminas: j.laminas.map(({ ventanas: _v, papel: _p, porticos: _q, ...l }) => l), formato: j.formato, escala: j.escala, automatico: j.automatico, avisos: j.avisos, vista: l ? { id: l.id, svg: svgLamina(l), zonas: zonasLamina(l), porticos: l.porticos ?? [] } : null };
+  return { laminas: j.laminas.map(({ ventanas: _v, papel: _p, porticos: _q, ...l }) => l), formato: j.formato, escala: j.escala, automatico: j.automatico, avisos: j.avisos, quitadas: j.quitadas, detalles: j.detalles, vista: l ? { id: l.id, svg: svgLamina(l), zonas: zonasLamina(l), porticos: l.porticos ?? [], rotulos: rotulosLamina(l) } : null };
 }
 
 const no = (mensaje: string): Resultado<never> => ({ valido: false, diagnosticos: [{ codigo: "visor/planos", severidad: "error", mensaje }] });

@@ -14,7 +14,7 @@ import { cuadroEsquema } from "./muros.ts";
 import { repartirPorticos } from "./laminasPorticos.ts";
 import { agruparPorticos, ESCALA_PORTICOS, ESCALA_SECCIONES, type GrupoPorticos } from "./porticos.ts";
 import { claveAtado, claveCorrida } from "./estado.ts";
-import type { Cuadro, FilaCuadro, Formato } from "./formato.ts";
+import type { Cuadro, FilaCuadro, Papel } from "./formato.ts";
 import { cuadroDespiece } from "./formas.ts";
 import type { ProyectoPlanos } from "./juego.ts";
 import { cuadroAcero, type LaminaSuelta } from "./laminasPilares.ts";
@@ -25,7 +25,7 @@ type Pieza = { tipo: "zapata"; z: ZapataPlano } | { tipo: "corrida"; s: SeccionC
 
 const dato = (nombre: string, valor: string): FilaCuadro => ({ tipo: "dato", nombre, valor });
 
-export function laminasCimentacion(p: ProyectoPlanos, q: Consultas, formato: Formato, material: (id: string) => string, nombre: (planta: string) => string): { laminas: LaminaSuelta[]; avisos: string[] } {
+export function laminasCimentacion(p: ProyectoPlanos, q: Consultas, formato: Papel, material: (id: string) => string, nombre: (planta: string) => string): { laminas: LaminaSuelta[]; avisos: string[] } {
   const f = p.modelo;
   const pilares = new Map(pilaresDespiezados(q, f, p.armado, p.obra).map((x) => [x.id, x]));
   const zs = zapatasPlano(f, p.armado, p.obra, pilares);
@@ -71,7 +71,7 @@ export function laminasCimentacion(p: ProyectoPlanos, q: Consultas, formato: For
 }
 
 /** Las vigas de cimentación, como los pórticos. */
-function laminasVigas(p: ProyectoPlanos, vs: ReturnType<typeof vigasCimentacionPlano>, formato: Formato, material: (id: string) => string, nombre: (planta: string) => string, avisos: string[]): LaminaSuelta[] {
+function laminasVigas(p: ProyectoPlanos, vs: ReturnType<typeof vigasCimentacionPlano>, formato: Papel, material: (id: string) => string, nombre: (planta: string) => string, avisos: string[]): LaminaSuelta[] {
   if (!vs.vigas.length) return [];
   const d = { ...DATOS_ARMADO, ...p.obra?.armado };
   const ids = (gs: readonly GrupoPorticos[]) => gs.flatMap((g) => [g.primero, ...g.iguales].map((x) => x.portico.id));

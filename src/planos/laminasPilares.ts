@@ -4,7 +4,7 @@ import { pesoBarra } from "../comprobaciones/despieceVigas.ts";
 import type { Consultas } from "../compilador/consultas.ts";
 import type { Lamina, Primitiva, Ventana } from "./dibujo.ts";
 import { clavePilar } from "./estado.ts";
-import { hoja, rectangulo, type Cuadro, type FilaCuadro, type Formato } from "./formato.ts";
+import { hoja, rectangulo, type Cuadro, type FilaCuadro, type Papel } from "./formato.ts";
 import type { ProyectoPlanos } from "./juego.ts";
 import { agruparPilares, ESCALAS_PILARES, hojasPilares, pilaresDespiezados, type GrupoPilares } from "./pilares.ts";
 
@@ -42,7 +42,7 @@ export function cuadroAcero(titulo: string, kg: ReadonlyMap<number, number>): Cu
   };
 }
 
-export function laminasPilares(p: ProyectoPlanos, q: Consultas, formato: Formato, material: (id: string) => string, nombre: (planta: string) => string): { laminas: LaminaSuelta[]; avisos: string[] } {
+export function laminasPilares(p: ProyectoPlanos, q: Consultas, formato: Papel, material: (id: string) => string, nombre: (planta: string) => string): { laminas: LaminaSuelta[]; avisos: string[] } {
   const f = p.modelo;
   const d = { ...DATOS_ARMADO, ...p.obra?.armado };
   const todos = pilaresDespiezados(q, f, p.armado, p.obra);

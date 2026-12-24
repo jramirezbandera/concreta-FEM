@@ -9,6 +9,7 @@ import { compilar } from "../compilador/compilar.ts";
 import { Consultas } from "../compilador/consultas.ts";
 import { dxfLaminas } from "./dxf.ts";
 import { negritaTtf, regularTtf } from "./fuentes/arimoTtf.ts";
+import { cajetinDePrueba } from "../pruebas/cajetinDePrueba.ts";
 import { juegoPlanos } from "./juego.ts";
 import { pdfLaminas } from "./pdf.ts";
 
@@ -36,9 +37,9 @@ it("escribe el DXF y el PDF de los escritores junto al proyecto, y el de antes q
   const p = JSON.parse(readFileSync(join(dir, "obra.json"), "utf8")) as Proyecto;
   const a = fem();
   expect(a.codigo).toBe(0);
-  // Sin armar, todas son un borrador
+  // Sin armar, todas menos los datos generales son un borrador
   const j = juegoPlanos(p, { consultas: consultas(p), borrador: { "*": ["No hay nada armado ni comprobado."] } });
-  expect(a.json.laminas.map((l) => [l.numero, l.titulo, l.borrador])).toEqual(j.laminas.map((l) => [l.numero, l.titulo, l.borrador]));
+  expect(a.json.laminas.map((l) => [l.numero, l.titulo, l.borrador ?? []])).toEqual(j.laminas.map((l) => [l.numero, l.titulo, l.borrador]));
   const [dxf, pdf] = [join(dir, "planos", "obra-planos.dxf"), join(dir, "planos", "obra-planos.pdf")];
   expect(readFileSync(dxf, "utf8")).toBe(dxfLaminas(j.laminas));
   expect(readFileSync(pdf).equals(Buffer.from(pdfLaminas(j.laminas, { regularTtf, negritaTtf }, p.nombre ?? "")))).toBe(true);
@@ -81,6 +82,18 @@ it("con las vigas y las losas armadas salen sus pórticos y sus refuerzos, y con
   const una = JSON.parse(spawnSync("node", [join(RAIZ, "cli", "fem.ts"), "planos", ruta, "--planta", planta], { encoding: "utf8", cwd: dir, maxBuffer: 1 << 26 }).stdout) as typeof json;
   expect(una.laminas.some((l) => l.titulo.startsWith("Pórticos: "))).toBe(true);
   expect(una.laminas.length).toBeLessThan(json.laminas.length);
+});
+
+it("con --cajetin, el del DXF; y si no vale, se dice por qué", () => {
+  writeFileSync(join(dir, "suyo.dxf"), cajetinDePrueba(1));
+  writeFileSync(join(dir, "malo.dxf"), "0\nEOF\n");
+  expect(fem("--cajetin", join(dir, "suyo.dxf")).codigo).toBe(0);
+  expect(readFileSync(join(dir, "planos", "obra-planos.dxf"), "utf8")).toContain("FORMATO A2");
+  for (const f of ["malo.dxf", "no-esta.dxf"]) {
+    const r = fem("--cajetin", join(dir, f));
+    expect(r.codigo).not.toBe(0);
+    expect(JSON.stringify(r.json)).toContain("planos/cajetin");
+  }
 });
 
 it("una planta, un formato o una escala que no son se dicen", () => {

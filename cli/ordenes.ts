@@ -19,6 +19,7 @@ import { leerProyecto, VERSION_ESQUEMA, type Proyecto } from "../src/agente/proy
 import { balastoCalculo, diagnosticoAjeno, modeloCalculo, type CimentacionModelo } from "../src/agente/cimentacionCalculo.ts";
 import { BALASTO_CALCULO } from "../src/agente/armaduraBase.ts";
 import { conCimentacion } from "../src/comprobaciones/enCalculo.ts";
+import { leerCajetin } from "../src/planos/cajetin.ts";
 import { comprobarPlanos } from "../src/planos/datos.ts";
 import { dxfLaminas } from "../src/planos/dxf.ts";
 import { motivosBorrador } from "../src/planos/estado.ts";
@@ -96,7 +97,7 @@ export interface Argumentos {
   banderas: Map<string, string[]>;
 }
 
-const BANDERAS_CON_VALOR = new Set(["modelo", "situacion", "combinacion", "caso", "planta", "tipo", "top", "objeto", "losa", "muro", "cifras", "vista", "escala", "armadura", "envolvente", "salida", "capa-pilares", "capa-losas", "capa-ejes", "unidades", "planta-losas", "material", "espesor", "lado-maximo", "nombre", "tolerancia", "ancho", "canto", "balastos", "formato"]);
+const BANDERAS_CON_VALOR = new Set(["modelo", "situacion", "combinacion", "caso", "planta", "tipo", "top", "objeto", "losa", "muro", "cifras", "vista", "escala", "armadura", "envolvente", "salida", "capa-pilares", "capa-losas", "capa-ejes", "unidades", "planta-losas", "material", "espesor", "lado-maximo", "nombre", "tolerancia", "ancho", "canto", "balastos", "formato", "cajetin"]);
 const BANDERAS_SIN_VALOR = new Set(["exacto", "casos", "recalcular", "todos", "estaciones", "ayuda", "escribir"]);
 
 export function analizarArgumentos(argv: readonly string[]): Argumentos | { error: string } {
@@ -133,10 +134,11 @@ const AYUDA = `fem — Concreta FEM 3D desde la línea de órdenes (docs/fem3d/a
       --escala de los mapas (uz…v23, f11…f12): completa (por defecto), sin-picos o mín:máx:paso («-40:20:5», «::5»)
       --envolvente de los mapas con varias combinaciones: en cada nudo, la mayor o la menor (sin ella, la combinación de mayor |valor| de la planta)
   fem revisar <proyecto.json> [--recalcular]   sensatez e informe de revisión (A3)
-  fem planos <proyecto.json> [--planta P]… [--formato A3|A2|A1|A0] [--escala 50|100|200] [--salida carpeta] [--recalcular]
+  fem planos <proyecto.json> [--planta P]… [--formato A3|A2|A1|A0] [--escala 50|100|200] [--cajetin suyo.dxf] [--salida carpeta] [--recalcular]
       los planos del proyecto, ya montados, en un DXF (con una presentación por lámina) y un PDF, en la carpeta «planos» junto a él
       (el de antes queda como .bak): el replanteo de cada planta, la cimentación, los muros, el cuadro de pilares, el armado de los forjados y los pórticos. Sin formato ni escala, los elige según lo que ocupa la planta mayor.
-      Una lámina con piezas sin armar, sin comprobar o que no cumplen sale con «BORRADOR»; el cajetín, de «planos» en el proyecto
+      Una lámina con piezas sin armar, sin comprobar o que no cumplen sale con «BORRADOR»; los datos del cajetín, de «planos» en el proyecto
+      --cajetin: el bloque con atributos (PROYECTO1, PLANO1, NUMERO, ESCALA…) de un DXF, en lugar del cajetín del programa
   fem importar-dxf <plano.dxf|plano.dwg> [--salida proyecto.json] [--capa-pilares C] [--capa-losas C] [--capa-ejes C]
       [--planta id:cota]… [--planta-losas id] [--material HA-30] [--espesor 0.30] [--unidades m|cm|mm] [--nombre N]
       sin --salida, sólo dice lo que reconoce (y las capas); con ella, escribe el proyecto (nunca encima de otro)
@@ -610,6 +612,15 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
       const l = leer(orden, a.posicionales[0]);
       if ("codigo" in l) return l;
       const errores = comprobarPlanos(l.proyecto.planos);
+      const suyo = a.banderas.get("cajetin")?.[0];
+      let propio: ReturnType<typeof leerCajetin> | null = null;
+      if (suyo !== undefined) {
+        try {
+          propio = leerCajetin(new Uint8Array(readFileSync(resolve(suyo))));
+        } catch (e) {
+          return { codigo: CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos([{ codigo: "planos/cajetin", severidad: "error", mensaje: `El cajetín «${suyo}» no se puede usar: ${e instanceof Error ? e.message : String(e)}` }]) } };
+        }
+      }
       if (errores.length) return { codigo: CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos(errores) } };
       const [formato, escala] = [a.banderas.get("formato")?.[0]?.toUpperCase(), a.banderas.get("escala")?.[0]];
       if (formato !== undefined && !(formato in FORMATOS)) return mal(`--formato es ${Object.keys(FORMATOS).join(", ")}, no «${formato}».`);
@@ -622,7 +633,7 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
       const consultas = "codigo" in r ? undefined : consultasDe(l, r);
       const comprobado = !consultas ? ("sin-resultados" as const) : comprobacionesInforme(consultas, l.proyecto.armado, l.proyecto.obra?.armado, obraZapatasDeObra(l.proyecto.obra));
       const planos = { ...l.proyecto.planos, ...(formato ? { formato: formato as keyof typeof FORMATOS } : {}), ...(escala ? { escala: Number(escala) as 50 | 100 | 200 } : {}) };
-      const j = juegoPlanos({ ...l.proyecto, planos }, { borrador: motivosBorrador(l.proyecto.modelo, l.proyecto.armado, comprobado), ...(consultas ? { consultas } : {}) });
+      const j = juegoPlanos({ ...l.proyecto, planos }, { borrador: motivosBorrador(l.proyecto.modelo, l.proyecto.armado, comprobado), ...(consultas ? { consultas } : {}), ...(propio ? { cajetin: propio.cajetin } : {}) });
       const laminas = plantas.length ? j.laminas.filter((x) => (x.plantas ?? [x.planta]).some((y) => y !== undefined && plantas.includes(y))) : j.laminas;
       if (!laminas.length) return { codigo: CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos([{ codigo: "planos/sin-laminas", severidad: "error", mensaje: "No hay nada que dibujar: ninguna de esas plantas tiene piezas." }]) } };
       const carpeta = a.banderas.get("salida")?.[0] ? resolve(a.banderas.get("salida")![0]!) : join(dirname(l.ruta), "planos");
@@ -644,6 +655,13 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
           escala: `1:${j.escala}`,
           laminas: laminas.map((x) => ({ numero: x.numero, titulo: x.titulo, ...(x.borrador.length ? { borrador: x.borrador } : {}), ...(x.avisos.length ? { avisos: x.avisos } : {}) })),
           ...(j.avisos.length ? { avisos: j.avisos } : {}),
+          ...(j.quitadas.length ? { quitadas: j.quitadas } : {}),
+          // Los que van, con las piezas por las que tocan, y los que se pueden añadir
+          detalles: {
+            puestos: j.detalles.filter((x) => x.puesto).map(({ id, nombre, motivo, lamina }) => ({ id, nombre, ...(motivo ? { motivo } : {}), ...(lamina ? { lamina: lamina.numero } : {}) })),
+            otros: j.detalles.filter((x) => !x.puesto).map(({ id, nombre }) => ({ id, nombre })),
+          },
+          ...(propio ? { cajetin: { bloque: propio.cajetin.nombre, ...(propio.avisos.length ? { avisos: propio.avisos } : {}) } } : {}),
           ...("codigo" in r ? { diagnosticos: r.json.diagnosticos } : {}),
         },
       };

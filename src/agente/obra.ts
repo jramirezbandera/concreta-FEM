@@ -17,6 +17,7 @@ import { erroresIncendioObra, type IncendioObra } from "../comprobaciones/incend
 import { erroresMaderaObra, type MaderaObra } from "../comprobaciones/madera/datos.ts";
 import type { Material, ModeloFisico } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
+import { erroresHormigonObra, type HormigonObra } from "../planos/datosHormigon.ts";
 
 /** Los tipos de elemento con material por defecto (DO-h): las vigas van con los forjados. Las zapatas (CO5) no están en el modelo: su hormigón es el de sus comprobaciones. */
 export const TIPOS_OBRA = ["forjados", "pilares", "muros", "perfiles", "zapatas"] as const;
@@ -74,6 +75,8 @@ export interface ObraProyecto {
   materiales?: MaterialesObra;
   /** CO: lo común a las armaduras de la obra: acero, recubrimiento y fluencia. Lo que falta, por defecto. */
   armado?: DatosArmado;
+  /** PL5: lo que hay que decir del hormigón para pedirlo (consistencia, árido, exposición, control), para el cuadro de los planos. No cambia nada del cálculo. */
+  hormigon?: HormigonObra;
   /** CO5: el terreno bajo las zapatas. */
   terreno?: DatosTerreno;
   /**
@@ -123,6 +126,7 @@ export function comprobarObra(o: ObraProyecto | undefined, m: ModeloFisico): Dia
     r.push({ codigo: "obra/armado", severidad: "error", mensaje: `La armadura mínima reducida de las losas de cimentación (minimaReducidaCimentacion) es true o false, y es ${String(a.minimaReducidaCimentacion)}.` });
   if (a?.flechaActiva !== undefined && !(FLECHAS_ACTIVAS as readonly number[]).includes(a.flechaActiva))
     r.push({ codigo: "obra/armado", severidad: "error", mensaje: `El límite de la flecha activa de la obra (flechaActiva) tiene que ser ${FLECHAS_ACTIVAS.join(", ")} (L/…), y es ${String(a.flechaActiva)}.` });
+  for (const e of erroresHormigonObra(o?.hormigon)) r.push({ codigo: "obra/hormigon", severidad: "error", mensaje: `Del hormigón de la obra: ${e}.` });
   for (const e of erroresMaderaObra(o?.madera)) r.push({ codigo: "obra/madera", severidad: "error", mensaje: `${e[0]!.toUpperCase()}${e.slice(1)}.` });
   for (const e of erroresIncendioObra(o?.incendio, m.plantas.map((x) => x.id))) r.push({ codigo: "obra/incendio", severidad: "error", ...e });
   // CO5: el terreno
@@ -156,7 +160,7 @@ export function limpiarObra(o: ObraProyecto | null | undefined): ObraProyecto | 
   // Una clave que no es un tipo se queda, para que la rechace el esquema
   for (const [k, v] of Object.entries(o.materiales ?? {})) if (!(TIPOS_OBRA as readonly string[]).includes(k) && v !== undefined) (materiales as Record<string, string>)[k] = v;
   const { uso: _u, materiales: _m, ...resto } = o;
-  for (const k of ["madera", "incendio"] as const) if (resto[k] && !Object.values(resto[k]!).some((v) => v !== undefined)) delete resto[k];
+  for (const k of ["madera", "incendio", "hormigon"] as const) if (resto[k] && !Object.values(resto[k]!).some((v) => v !== undefined)) delete resto[k];
   const r: ObraProyecto = { ...(o.uso ? { uso: o.uso } : {}), ...(Object.keys(materiales).length ? { materiales } : {}), ...resto };
   return Object.keys(r).length ? r : undefined;
 }

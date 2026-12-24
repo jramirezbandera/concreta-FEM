@@ -257,6 +257,36 @@
       "sha256Origen": "39c1ab44ec2f92691a1e8995a6e3248c11519b3478d1caaba229b7eff9513a8e"
     },
     {
+      "origen": "src/lib/materiales/anclajes.ts",
+      "destino": "src/comprobaciones/concreta/lib/materiales/anclajes.ts",
+      "sha256": "c64a61a643e6a5847569a79f90e2ddc236c4ea83f7295598ab8c99d0fef8f825",
+      "sha256Origen": "9d9ceebd454dd154ee9594b0e4b397225a0576759dc35be276cee8a994c6f45f"
+    },
+    {
+      "origen": "src/lib/materiales/derive.ts",
+      "destino": "src/comprobaciones/concreta/lib/materiales/derive.ts",
+      "sha256": "196db2f65f49c112af2d902290f6bfeb681dca01ad8ebc2f803dd5c1f3bbb984",
+      "sha256Origen": "cd7a9e00c241a60b299fe1777d07593649326b8ff0c95f5bcdfca39b536f6d3b"
+    },
+    {
+      "origen": "src/lib/materiales/tablasCE.ts",
+      "destino": "src/comprobaciones/concreta/lib/materiales/tablasCE.ts",
+      "sha256": "7dbf486d00de5a5a9e87fbbe73d71cbe39a0dc46a0bc06eb6e647b2138360c5c",
+      "sha256Origen": "fec230ba896c304a8b60b2ce2c338e3dc6127cf076458b0b282f25ce1c0cb0fe"
+    },
+    {
+      "origen": "src/lib/materiales/tablasMadera.ts",
+      "destino": "src/comprobaciones/concreta/lib/materiales/tablasMadera.ts",
+      "sha256": "95f98c3978b07c25adc35a2c72963796bd806bab7e1d3766b52b78adad1730f8",
+      "sha256Origen": "ef8d1de2a4d760fed65739eb39645f104f7377c12473a12c233da44d8aa8ef60"
+    },
+    {
+      "origen": "src/lib/materiales/types.ts",
+      "destino": "src/comprobaciones/concreta/lib/materiales/types.ts",
+      "sha256": "8955a6ae2718d87712edc524cf786c260ac1cd49db149fee7e1decbcc384d3c4",
+      "sha256Origen": "8955a6ae2718d87712edc524cf786c260ac1cd49db149fee7e1decbcc384d3c4"
+    },
+    {
       "origen": "src/lib/sections/catalog.ts",
       "destino": "src/comprobaciones/concreta/lib/sections/catalog.ts",
       "sha256": "34ccad7d79894a2c7d2d825630a64fd73b928c59c079f751e20d52c57ecc9cdd",
@@ -471,6 +501,18 @@
       "destino": "src/comprobaciones/concreta/test/incendio/anejoD.test.ts",
       "sha256": "ba6b79b314dcab82049c95094cc0e3dad23a075b29b9ef14f09d926a8ea625cd",
       "sha256Origen": "52a3351d84690db8245b58fac65a51b7d34ca99f8335abb08ef47e790e891dfe"
+    },
+    {
+      "origen": "src/test/materiales/derive.test.ts",
+      "destino": "src/comprobaciones/concreta/test/materiales/derive.test.ts",
+      "sha256": "aa8d2580bae0c817936eb45480bb726498ec48902ca5fea830816b0300350468",
+      "sha256Origen": "e90806b2d4cfd23d3448a88af7174d40e10f665bcd401232fe3b4ffc95b5b7b5"
+    },
+    {
+      "origen": "src/test/materiales/tablasCE.test.ts",
+      "destino": "src/comprobaciones/concreta/test/materiales/tablasCE.test.ts",
+      "sha256": "36afb8cd626f1cabbebec9c587c4f935ca180316bdfdb7c2adf4f081b9265ed5",
+      "sha256Origen": "f2bd6b112a0201bac7500dda67e730795fba62058e5107f40628463910a2e1f6"
     },
     {
       "origen": "src/test/steel-beams/viga.ts",

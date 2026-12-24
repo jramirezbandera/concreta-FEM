@@ -6,7 +6,7 @@
  */
 import type { Ventana } from "./dibujo.ts";
 import { cajaPrimitivas, mPorMm } from "./dibujo.ts";
-import { hoja, ponerCuadros, type Cuadro, type Formato } from "./formato.ts";
+import { hoja, ponerCuadros, type Cuadro, type Papel } from "./formato.ts";
 import { dibujoPortico, dibujoSecciones, letraSeccion, partirPortico, seccionesDe, type GrupoPorticos, type ParteDibujo, type SeccionPlano } from "./porticos.ts";
 
 /** Entre dos pórticos, y del dibujo al marco, mm. */
@@ -47,7 +47,7 @@ export interface RepartoPorticos {
   fuera: GrupoPorticos[];
 }
 
-export function repartirPorticos(grupos: readonly GrupoPorticos[], formato: Formato, cuadros: (grupos: readonly GrupoPorticos[], partidos: boolean) => Cuadro[], recubrimiento: number, nombre: (planta: string) => string): RepartoPorticos {
+export function repartirPorticos(grupos: readonly GrupoPorticos[], formato: Papel, cuadros: (grupos: readonly GrupoPorticos[], partidos: boolean) => Cuadro[], recubrimiento: number, nombre: (planta: string) => string): RepartoPorticos {
   const h = hoja(formato, "columna");
   const [X, Y] = [h.dibujo[0] + AIRE, h.dibujo[1] + AIRE];
   const [W, Hh] = [h.dibujo[2] - 2 * AIRE, h.dibujo[3] - 2 * AIRE];

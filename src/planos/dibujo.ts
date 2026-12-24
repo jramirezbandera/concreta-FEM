@@ -108,6 +108,8 @@ export interface TextoPlano {
   anclaH?: AnclaH;
   anclaV?: AnclaV;
   negrita?: boolean;
+  /** El nombre de su rótulo, para moverlo a mano (`ajustes.ts`). */
+  rotulo?: string;
 }
 
 export interface CotaPlano {
@@ -172,7 +174,7 @@ export interface PorticoLamina {
 export interface Lamina {
   id: string;
   /** El apartado del juego al que pertenece. */
-  tipo: "replanteo" | "forjados" | "porticos" | "pilares" | "cimentacion" | "muros";
+  tipo: "generales" | "replanteo" | "forjados" | "porticos" | "pilares" | "cimentacion" | "muros" | "detalles";
   /** La planta que dibuja (la primera, si son varias) y todas las suyas. */
   planta?: string;
   plantas?: string[];

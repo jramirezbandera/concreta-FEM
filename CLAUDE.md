@@ -1694,9 +1694,14 @@
 - **2026-12-24: los cercos interiores de los pilares** (PL4-2; `comprobaciones.md` §8.61). Ninguna barra a más de 150 mm de otra sujeta (CE A19 §9.5.3(6)). El cálculo no cambia.
   - **Los pone el programa** (`src/comprobaciones/interiores.ts`), en Comprobación y en los planos, con su acero. `interiores` en el armado del tramo los cambia, y entonces se comprueban.
   - **No cuentan en el cortante.** **Por confirmar por el usuario:** CI-a…CI-c. Los bancos de Chrome no se han pasado.
+- **2026-12-24: PL5 hecho** (`docs/fem3d/planos.md` §14 y §15). El cálculo y las comprobaciones no cambian.
+  - **La primera lámina, los datos generales:** materiales, anclajes, cargas, acciones, coeficientes, normas y el índice. Lo del hormigón que sólo va en los planos, en `obra.hormigon`.
+  - **El cajetín propio,** de un DXF (no de un DWG): se queda en el navegador, nunca en el proyecto ni en el repositorio.
+  - **Los retoques a mano** (rótulos movidos y láminas quitadas), en `planos`, por la pieza que nombran.
+  - **El banco de detalles constructivos** (`src/planos/detalles/`): 42 genéricos, en las últimas láminas. Los que tocan según el modelo salen solos, con sus piezas, y se quitan o se añaden en Documentos; `planos.detalles` guarda sólo lo que se aparta. Un id de detalle no cambia nunca.
+  - Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
-  - **lo siguiente de los planos:** PL5 (`planos.md` §4) y la puerta de uso de PL1 a PL4;
-  - **apuntado por el usuario el 2026-12-24: un banco de detalles constructivos precargado** (`planos.md` §11), genéricos y dibujados con `src/planos/`; los que tocan según la obra salen solos en los planos (decidido) y el usuario quita o añade. Se sacan del DWG de recursos del usuario, que el programa no carga. Va en PL5; falta que el usuario repase la lista de la primera tanda;
+  - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);
   - **pendiente (el usuario, 2026-12-23): repartir la propuesta de armado entre varios workers,** sólo en sobremesa (`optimizacion.md` §4). Antes de hacerlo, medir lo que gana y la memoria en el edificio de 7 plantas;
   - **decidido el 2026-10-14:** se acepta el coste de F3 (la esquina fina se queda) y se aparca la rigidez de F2-9 hasta volver a tocar el mallador (`fase-f2.md` §4);

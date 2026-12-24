@@ -87,6 +87,12 @@ const ENTRADAS: readonly string[] = [
   "src/lib/calculations/micropiles.ts",
   "src/test/calc/pileCap.test.ts",
   "src/test/calc/micropiles.test.ts",
+  // PL5, los cuadros de los planos (`docs/fem3d/planos.md` §14): la tipificación y la dosificación de cada
+  // hormigón, su recubrimiento por durabilidad y las tablas de anclajes y solapes
+  "src/lib/materiales/derive.ts",
+  "src/lib/materiales/anclajes.ts",
+  "src/test/materiales/derive.test.ts",
+  "src/test/materiales/tablasCE.test.ts",
 ];
 
 /**

@@ -12,6 +12,8 @@ export interface DatosCajetin {
   tecnico?: string;
   colegiado?: string;
   expediente?: string;
+  /** Qué es el documento («Proyecto de ejecución»): sólo lo llevan los cajetines propios con un atributo TIPO. */
+  documento?: string;
   /** Como se quiere leer: «Diciembre 2026». */
   fecha?: string;
 }
@@ -23,18 +25,26 @@ export interface PlanosProyecto extends DatosCajetin {
   escala?: 50 | 100 | 200;
   /** La tabla de plumas (.ctb) de las presentaciones del DXF, por su nombre; sin ella, la de blanco y negro. */
   plumas?: string;
+  /** Las láminas que no se quieren, por su id. */
+  quitadas?: string[];
+  /** Los rótulos movidos a mano: cuánto, en mm de papel [derecha, arriba]. */
+  movidos?: Record<string, [number, number]>;
+  /** Los detalles constructivos que se apartan de lo que toca según el modelo: los que no se quieren y los que se añaden, por su id. */
+  detalles?: { quitados?: string[]; anadidos?: string[] };
 }
 
 /** Los campos de texto, en su orden. */
-export const CAMPOS_CAJETIN = ["promotor", "situacion", "tecnico", "colegiado", "expediente", "fecha"] as const satisfies readonly (keyof DatosCajetin)[];
+export const CAMPOS_CAJETIN = ["promotor", "situacion", "tecnico", "colegiado", "expediente", "documento", "fecha"] as const satisfies readonly (keyof DatosCajetin)[];
 
 /** `planos` sin los textos en blanco; undefined si no queda nada. */
 export function limpiarPlanos(p: PlanosProyecto | null | undefined): PlanosProyecto | undefined {
   if (!p) return undefined;
   const r: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(p)) {
-    const x = typeof v === "string" ? v.trim() : v;
-    if (x !== undefined && x !== null && x !== "") r[k] = x;
+    let x: unknown = typeof v === "string" ? v.trim() : v;
+    if (k === "detalles" && x && typeof x === "object") x = Object.fromEntries(Object.entries(x).filter(([, y]) => Array.isArray(y) && y.length));
+    const vacio = Array.isArray(x) ? !x.length : typeof x === "object" && x !== null && !Object.keys(x).length;
+    if (x !== undefined && x !== null && x !== "" && !vacio) r[k] = x;
   }
   return Object.keys(r).length ? (r as PlanosProyecto) : undefined;
 }

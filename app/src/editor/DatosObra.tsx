@@ -45,6 +45,7 @@ import { provinciaPorIne } from "../../../src/normas/provincias.ts";
 import { useVisor } from "../contexto.ts";
 import { fmt, plural, textoApp } from "../fmt.ts";
 import { Dialogo } from "./Dialogos.tsx";
+import { borradorHormigon, CamposHormigon, HORMIGON_POR_DEFECTO, leerHormigon, resumenHormigon } from "./HormigonObra.tsx";
 import { CampoEmplazamiento, Etiqueta, useEmplazamiento } from "./Emplazamiento.tsx";
 import { abrirGestor, cerrarGestor, type PedidoGestor } from "./referencia.tsx";
 import { borradorProteccion, leerProteccion, OPCIONES_R, TEXTO_SERVICIO, type BorradorProteccion } from "../../../src/editor/maderaDatos.ts";
@@ -119,6 +120,8 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
   const [porPlanta, setPorPlanta] = useState(inc?.sectorPorPlanta === undefined ? "" : inc.sectorPorPlanta ? "si" : "no");
   const [revest, setRevest] = useState<Record<TipoIncendio, BorradorProteccion>>(() => ({ pilares: borradorProteccion(inc?.proteccion?.pilares), vigas: borradorProteccion(inc?.proteccion?.vigas), barras: borradorProteccion(inc?.proteccion?.barras), viguetas: borradorProteccion(inc?.proteccion?.viguetas), losas: borradorProteccion(inc?.proteccion?.losas), muros: borradorProteccion(inc?.proteccion?.muros) }));
   const [aridos, setAridos] = useState<string>(inc?.aridos ?? "");
+  // PL5: lo del hormigón que sólo sale en los planos
+  const [horm, setHorm] = useState(() => borradorHormigon(p.obra?.hormigon));
   const [error, setError] = useState<string | null>(null);
 
   const elegibles = useMemo(() => materialesElegibles(m), [m]);
@@ -217,6 +220,10 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
     }
     if (Object.keys(nuevo).length) obra.incendio = nuevo;
     else delete obra.incendio;
+    const hor = leerHormigon(horm);
+    if ("error" in hor) return hor;
+    if (hor.valor) obra.hormigon = hor.valor;
+    else delete obra.hormigon;
     // ZT: la cimentación en el cálculo, en el armado del proyecto (sin balasto no se escribe: no hay valor por defecto)
     const kb = leerNumero(balasto);
     const antes = p.armado?.cimentacionEnCalculo;
@@ -243,7 +250,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
       ops.push(...r.operaciones);
     }
     return { operaciones: ops, vacio: ops.length === 0 };
-  }, [emp.valor, nombre, descripcion, uso, materiales, existentes, aCambiar, conViento, conSismo, terreno, micro, recTierras, recZapatas, rigidas, enCalculo, balasto, a, p, m, servicio, rObra, rPlantas, zonas, porPlanta, revest, aridos, inc]);
+  }, [emp.valor, nombre, descripcion, uso, materiales, existentes, aCambiar, conViento, conSismo, terreno, micro, recTierras, recZapatas, rigidas, enCalculo, balasto, a, p, m, servicio, rObra, rPlantas, zonas, porPlanta, revest, aridos, inc, horm]);
 
   /** Aplica lo escrito; true si se pudo (o no había nada). */
   const escribir = (): boolean => {
@@ -307,6 +314,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
     { id: "proyecto", titulo: "Proyecto", icono: IcObra, estado: nombre.trim() ? (uso ? `${nombre.trim()} · uso ${uso}` : nombre.trim()) : "Sin nombre", tono: nombre.trim() ? "ok" : "falta" },
     { id: "emplazamiento", titulo: "Emplazamiento", icono: MapPin, estado: !lugar ? "Falta el municipio" : emp.altitud.trim() ? `${lugar} · ${emp.altitud.trim()} m` : `${lugar} · falta la altitud`, tono: lugar && emp.altitud.trim() ? "ok" : "falta" },
     { id: "materiales", titulo: "Materiales", icono: IcMateriales, estado: matsPuestos.length ? matsPuestos.join(" · ") : "El más usado de cada tipo", tono: matsPuestos.length ? "ok" : "no" },
+    { id: "hormigon", titulo: "Hormigón en los planos", icono: IcMateriales, estado: "error" in leerHormigon(horm) ? "Hay algo que no vale" : resumenHormigon(horm), tono: resumenHormigon(horm) === HORMIGON_POR_DEFECTO ? "no" : "ok" },
     { id: "cimentacion", titulo: "Terreno y zapatas", icono: IcZapata, estado: sinBalasto ? "Falta el balasto" : tension ? `${fmt(tension, 0)} kPa${enCalculo ? " · en el cálculo" : ""}` : "Falta la tensión admisible", tono: tension && !sinBalasto ? "ok" : "falta" },
     { id: "micropilotes", titulo: "Micropilotes", icono: IcEncepado, estado: micro.modo === "tope" && micro.tope.compresion.trim() ? `${micro.tope.compresion.trim()} kN cada uno` : micro.modo === "capas" && micro.capas.length ? plural(micro.capas.length, "capa de terreno", "capas de terreno") : conEncepados ? "Falta el terreno por capas" : "Sin datos", tono: (micro.modo === "tope" ? micro.tope.compresion.trim() : micro.capas.length) ? "ok" : conEncepados ? "falta" : "no" },
     { id: "incendio", titulo: "Incendio", icono: Flame, estado: conR.length ? conR.join(" · ") : "No se comprueba", tono: conR.length ? "ok" : "no" },
@@ -439,6 +447,10 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
             Materiales…
           </button>
         </p>
+      </Parte>
+
+      <Parte id="hormigon" titulo="Hormigón en los planos" texto="Lo que hace falta para pedir el hormigón. Sale en el cuadro de materiales y no cambia el cálculo.">
+        <CamposHormigon h={horm} porDefecto={p.obra?.armado?.exposicion ?? DATOS_ARMADO.exposicion} onCambio={setHorm} />
       </Parte>
 
       <Parte id="incendio" titulo="Incendio" texto="La resistencia al fuego que se pide a la estructura. Se comprueba aparte y no cambia el cálculo. En el acero da el aislamiento que necesita cada perfil.">

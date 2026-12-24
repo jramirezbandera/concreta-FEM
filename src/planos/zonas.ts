@@ -82,7 +82,7 @@ function distancia(l: readonly number[], x: number, y: number): number {
 }
 
 /** ¿Está el punto en un cuadrilátero convexo? */
-function enCaja(c: readonly number[], x: number, y: number): boolean {
+export function enCaja(c: readonly number[], x: number, y: number): boolean {
   let s = 0;
   for (let i = 0; i < c.length; i += 2) {
     const j = (i + 2) % c.length;

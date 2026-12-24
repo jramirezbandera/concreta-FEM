@@ -51,7 +51,8 @@ describe.each(EJEMPLOS)("PL1 · el replanteo de «%s»", (nombre) => {
     expect(j.laminas.length).toBeGreaterThan(0);
     expect(j.laminas.map((l) => l.numero)).toEqual(j.laminas.map((_, i) => `E-${String(i + 1).padStart(2, "0")}`));
     for (const l of j.laminas) {
-      expect(l.avisos, `${nombre} ${l.numero}`).toEqual([]);
+      // (la de datos generales dice lo que se ha supuesto del hormigón)
+      expect(l.avisos.filter((a) => !a.startsWith("Del hormigón se han supuesto")), `${nombre} ${l.numero}`).toEqual([]);
       const ts = enPapel(l).flatMap((g) => g.primitivas.flatMap((q) => (q.tipo === "texto" && q.capa !== "borrador" ? [{ q, e: esquinasTexto(q, 1) }] : [])));
       for (const { q, e } of ts) {
         expect(sinGlifo(q.texto), q.texto).toEqual([]);
@@ -69,7 +70,8 @@ describe.each(EJEMPLOS)("PL1 · el replanteo de «%s»", (nombre) => {
 
   it("cada cota dice lo que mide", () => {
     let n = 0;
-    for (const l of j.laminas)
+    // (las de los detalles no miden: dicen qué longitud es)
+    for (const l of j.laminas.filter((x) => x.tipo !== "detalles"))
       for (const v of l.ventanas)
         for (const c of v.dibujo.primitivas) {
           if (c.tipo !== "cota") continue;
@@ -98,6 +100,7 @@ describe.each(EJEMPLOS)("PL1 · el replanteo de «%s»", (nombre) => {
     expect(papeles.length).toBe(j.laminas.length);
     j.laminas.forEach((l, i) => {
       const [v] = l.ventanas;
+      if (!v) return;
       const [dx, dy] = corridos.get(v!.dibujo)!;
       const papel = centrosCerrados(papeles[i]!);
       for (const { id, c } of centros(p, l.planta!)) {
@@ -163,7 +166,7 @@ describe("PL1 · las hojas", () => {
   it("un encepado sin medidas se dice en la lámina donde arranca su pilar", () => {
     const x = p.modelo.pilares![0]!;
     const j = juegoPlanos({ ...p, armado: { encepados: { [x.id]: { n: 4 } } } as unknown as NonNullable<Proyecto["armado"]> });
-    for (const l of j.laminas) expect(l.avisos).toEqual(l.planta === x.desde ? [`El encepado de ${x.id} no tiene medidas y no se dibuja.`] : []);
+    for (const l of j.laminas.filter((y) => y.tipo !== "generales")) expect(l.avisos).toEqual(l.planta === x.desde ? [`El encepado de ${x.id} no tiene medidas y no se dibuja.`] : []);
   });
 
   it("sin nada que dibujar no hay láminas", () => {
@@ -179,7 +182,8 @@ describe("PL1 · las hojas", () => {
       expect(l.borrador).toEqual(l.planta === planta ? ["No cumplen: P1."] : []);
       expect(svgLamina(l).includes("BORRADOR")).toBe(l.planta === planta);
     }
-    expect(juegoPlanos(p, { borrador: { "*": ["x"] } }).laminas.every(sello)).toBe(true);
+    // Los datos generales y los detalles no salen del cálculo
+    for (const l of juegoPlanos(p, { borrador: { "*": ["x"] } }).laminas) expect(sello(l), l.numero).toBe(l.tipo !== "generales" && l.tipo !== "detalles");
   });
 
   it("los datos del cajetín salen en todas las láminas", () => {
@@ -237,7 +241,7 @@ describe("los símbolos del replanteo", () => {
 
   it("un muro que acaba va con línea continua y su propio rayado", () => {
     expect("linea" in CAPAS.murosFin || "linea" in CAPAS.pilaresFin).toBe(false);
-    const l = juegoPlanos(leer("viviendas")).laminas[1]!;
+    const l = juegoPlanos(leer("viviendas")).laminas.filter((x) => x.tipo === "replanteo")[1]!;
     const de = (id: string) => l.ventanas[0]!.dibujo.primitivas.filter((q) => q.de?.tipo === "pieza" && q.de.id === id);
     expect(de("M1").some((q) => q.tipo === "linea" && q.capa === "murosFin")).toBe(true);
     expect(de("M1").flatMap((q) => (q.tipo === "rayado" ? [q.angulo] : [])).every((a) => a === 135)).toBe(true);

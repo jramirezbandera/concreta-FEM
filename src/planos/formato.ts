@@ -5,6 +5,7 @@
  *
  * Todo en mm de papel. Puro: sin IO.
  */
+import { dibujarCajetin, type CajetinPropio } from "./cajetin.ts";
 import type { DatosCajetin } from "./datos.ts";
 import { anchoTexto, type Capa, type Primitiva, type Vec2 } from "./dibujo.ts";
 
@@ -16,8 +17,8 @@ export const ESCALAS = [50, 100, 200] as const;
 const MARGEN = { izquierda: 20, otros: 10 } as const;
 /** El ancho de la columna (y de cada columna de la franja) y el alto de la franja y del cajetín, mm. */
 export const COLUMNA = 90;
-const FRANJA = 74;
-const CAJETIN = 74;
+const FRANJA_NEUTRA = 74;
+const CAJETIN_NEUTRO = 74;
 
 /** Dónde van los cuadros: en una columna a la derecha, en una franja abajo o, sin dibujo, en toda la hoja. */
 export type Disposicion = "columna" | "franja" | "cuadros";
@@ -34,14 +35,20 @@ export interface Hoja {
   cajetin: [number, number, number, number];
 }
 
-export function hoja(f: Formato, d: Disposicion): Hoja {
-  const [ancho, alto] = FORMATOS[f];
+/** Un formato y, con un cajetín propio, lo que mide, mm. */
+export type Papel = Formato | { formato: Formato; cajetin?: Vec2 };
+
+export function hoja(f: Papel, d: Disposicion): Hoja {
+  const { formato, cajetin: [CW, CAJETIN] = [COLUMNA, CAJETIN_NEUTRO] } = typeof f === "string" ? { formato: f } : f;
+  const [ancho, alto] = FORMATOS[formato];
+  // El propio puede ser más ancho que la columna de los cuadros, y más alto que la franja
+  const [LADO, FRANJA] = [Math.max(COLUMNA, CW), Math.max(FRANJA_NEUTRA, CAJETIN)];
   const [x, y, w, h] = [MARGEN.izquierda, MARGEN.otros, ancho - MARGEN.izquierda - MARGEN.otros, alto - 2 * MARGEN.otros];
-  const base = { ancho, alto, marco: [x, y, w, h] as [number, number, number, number], cajetin: [x + w - COLUMNA, y, COLUMNA, CAJETIN] as [number, number, number, number] };
-  if (d === "columna") return { ...base, dibujo: [x, y, w - COLUMNA, h], columnas: [[x + w - COLUMNA, y + CAJETIN, COLUMNA, h - CAJETIN]] };
-  const n = Math.floor((w - COLUMNA) / COLUMNA);
-  if (d === "cuadros") return { ...base, dibujo: [x, y, 0, h], columnas: Array.from({ length: n + 1 }, (_, i) => (i < n ? [x + i * COLUMNA, y, COLUMNA, h] : [x + w - COLUMNA, y + CAJETIN, COLUMNA, h - CAJETIN]) as [number, number, number, number]) };
-  return { ...base, dibujo: [x, y + FRANJA, w, h - FRANJA], columnas: Array.from({ length: n }, (_, i) => [x + w - COLUMNA * (n + 1 - i), y, COLUMNA, FRANJA] as [number, number, number, number]) };
+  const base = { ancho, alto, marco: [x, y, w, h] as [number, number, number, number], cajetin: [x + w - CW, y, CW, CAJETIN] as [number, number, number, number] };
+  if (d === "columna") return { ...base, dibujo: [x, y, w - LADO, h], columnas: [[x + w - LADO, y + CAJETIN, COLUMNA, h - CAJETIN]] };
+  const n = Math.floor((w - (d === "cuadros" ? LADO : CW)) / COLUMNA);
+  if (d === "cuadros") return { ...base, dibujo: [x, y, 0, h], columnas: Array.from({ length: n + 1 }, (_, i) => (i < n ? [x + i * COLUMNA, y, COLUMNA, h] : [x + w - LADO, y + CAJETIN, COLUMNA, h - CAJETIN]) as [number, number, number, number]) };
+  return { ...base, dibujo: [x, y + FRANJA, w, h - FRANJA], columnas: Array.from({ length: n }, (_, i) => [x + w - CW - COLUMNA * (n - i), y, COLUMNA, FRANJA] as [number, number, number, number]) };
 }
 
 export const rectangulo = ([x, y, w, h]: readonly number[]): Vec2[] => [[x!, y!], [x! + w!, y!], [x! + w!, y! + h!], [x!, y! + h!]];
@@ -162,7 +169,7 @@ export function ponerCuadros(cuadros: readonly Cuadro[], columnas: readonly (rea
 
 // ─── El marco y el cajetín ──────────────────────────────────────────────────────────────────
 
-export function marcoYCajetin(h: Hoja, c: DatosCajetin & { obra: string; titulo: string; numero: string; escala: string; formato: string; borrador: boolean; nota?: string }): Primitiva[] {
+export function marcoYCajetin(h: Hoja, c: DatosCajetin & { obra: string; titulo: string; numero: string; escala: string; formato: string; borrador: boolean; nota?: string }, propio?: CajetinPropio): Primitiva[] {
   const P: Primitiva[] = [{ tipo: "linea", capa: "marco", puntos: rectangulo(h.marco), cerrada: true }];
   const linea = (a: Vec2, b: Vec2, capa: Capa = "marcoFino") => P.push({ tipo: "linea", capa, puntos: [a, b] });
   const [dx, dy, dw, dh] = h.dibujo;
@@ -172,6 +179,20 @@ export function marcoYCajetin(h: Hoja, c: DatosCajetin & { obra: string; titulo:
   } else if (dw < h.marco[2]) linea([dx + dw, dy], [dx + dw, dy + dh]);
   else linea([dx, dy], [dx + dw, dy]);
   const [x, y, w, a] = h.cajetin;
+  const sello = () => {
+    if (!c.borrador) return;
+    // En diagonal sobre el dibujo, en gris y debajo de todo
+    const ancho = dw || h.marco[2];
+    const giro = (Math.atan2(dh, ancho) * 180) / Math.PI;
+    P.unshift({ tipo: "texto", capa: "borrador", p: [dx + ancho / 2, dy + dh / 2], texto: "BORRADOR", h: Math.min(dh / 9, ancho / 16), giro, anclaH: "centro", anclaV: "medio", negrita: true });
+  };
+  if (propio) {
+    P.push(...dibujarCajetin(propio, [x, y], c, !c.borrador));
+    // La nota, fuera del marco: el cajetín es suyo
+    if (c.nota) P.push({ tipo: "texto", capa: "texto", p: [h.marco[0], h.marco[1] - 3.5], texto: c.nota, h: 1.5 });
+    sello();
+    return P;
+  }
   P.push({ tipo: "linea", capa: "marco", puntos: rectangulo(h.cajetin), cerrada: true });
   const m = 2.5;
   let Y = y + a;
@@ -208,11 +229,6 @@ export function marcoYCajetin(h: Hoja, c: DatosCajetin & { obra: string; titulo:
   fila(15, [[62, "PLANO", c.titulo, { h: 2.8, negrita: true }], [w - 62, "LÁMINA", c.numero, { h: 4.5, negrita: true }]]);
   fila(9.5, [[26, "ESCALA", `${c.escala} (${c.formato})`], [32, "EXPEDIENTE", c.expediente ?? ""], [w - 58, "FECHA", c.fecha ?? ""]]);
   if (c.nota) P.push({ tipo: "texto", capa: "texto", p: [x + m, y + 2.6], texto: c.nota, h: 1.5 });
-  if (c.borrador) {
-    // En diagonal sobre el dibujo, en gris y debajo de todo
-    const ancho = dw || h.marco[2];
-    const giro = (Math.atan2(dh, ancho) * 180) / Math.PI;
-    P.unshift({ tipo: "texto", capa: "borrador", p: [dx + ancho / 2, dy + dh / 2], texto: "BORRADOR", h: Math.min(dh / 9, ancho / 16), giro, anclaH: "centro", anclaV: "medio", negrita: true });
-  }
+  sello();
   return P;
 }

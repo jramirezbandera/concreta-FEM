@@ -263,6 +263,8 @@ details > summary:focus-visible { outline: 2px solid var(--color-accent); outlin
 .vacio { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 8px 14px 12px; font-size: 12px; line-height: 1.4; }
 .vacio-titulo { font-weight: 500; color: var(--color-text-secondary); }
 .vacio-como { color: var(--color-text-tertiary); }
+.cajetin-propio { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 14px 10px; font-size: 12px; color: var(--color-text-secondary); }
+.cajetin-propio > span { flex: 1; overflow-wrap: anywhere; }
 .nota { margin: 8px 14px 10px; font-size: 12px; line-height: 1.45; color: var(--color-text-secondary); }
 /*
  * UI2-15: un aviso dentro de un panel o de un diálogo (un error, una advertencia, algo hecho o una
@@ -1916,6 +1918,7 @@ select.sel { font-family: var(--font-sans); }
 .hoja-plano:active { cursor: grabbing; }
 .hoja-plano:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 .hoja-plano[data-sobre] { cursor: pointer; }
+.hoja-plano[data-mover][data-sobre] { cursor: move; }
 .hoja-plano > div, .hoja-plano > div > svg, .hoja-plano > .resaltes { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
 /* Lo que se puede cambiar en la lámina, al pasar por encima y elegido: la hoja es siempre blanca, también en oscuro */
 .resaltes { pointer-events: none; }
@@ -1923,6 +1926,7 @@ select.sel { font-family: var(--font-sans); }
 .resaltes .linea { fill: none; stroke: #2563eb; stroke-width: 7; }
 .resaltes .texto { fill: #2563eb; stroke: none; }
 .resaltes .sobre { opacity: .22; }
+.resaltes .rotulo { fill: #2563eb; fill-opacity: .18; stroke: #2563eb; stroke-width: 1.5; }
 .resaltes .elegido { opacity: .4; }
 .editor-barra p.editor-barra-que { padding: 8px 12px; color: var(--color-text-primary); }
 .aviso-lamina { position: absolute; left: 50%; bottom: 16px; z-index: 5; transform: translateX(-50%); margin: 0; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--color-border-main); background: var(--color-bg-primary); font-size: 12px; color: var(--color-text-primary); animation: aparecer .01s .3s both; }
@@ -1930,4 +1934,12 @@ select.sel { font-family: var(--font-sans); }
 /* El nombre entero, el de la lámina y el de su apartado, en las líneas que haga falta */
 .grupo-laminas .sec { height: auto; min-height: 36px; padding-block: 8px; line-height: 1.3; }
 .grupo-laminas .sec > span:first-child { flex-shrink: 1; max-width: none; white-space: normal; overflow: visible; }
+.fila-lamina.quitada { color: var(--color-text-secondary); }
+/* El banco de detalles constructivos, por familias */
+.nota-detalles { margin: 0 0 6px; font-size: 12px; color: var(--color-text-secondary); }
+.familia-detalles summary { display: flex; align-items: center; gap: 6px; min-height: 28px; font-size: 13px; }
+.familia-detalles .cuantos { margin-left: auto; font-size: 12px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.fila-detalle { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 4px 0 4px 16px; font-size: 13px; line-height: 1.3; }
+.fila-detalle label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; cursor: pointer; }
+.fila-detalle small { display: block; font-size: 11px; color: var(--color-text-secondary); }
 .fila-lamina { grid-template-columns: 40px minmax(0, 1fr) auto; height: auto; min-height: 28px; padding-block: 6px; line-height: 1.3; }

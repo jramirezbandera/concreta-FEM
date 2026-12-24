@@ -4,7 +4,7 @@ import type { PosicionDespiece } from "../comprobaciones/despieceMuros.ts";
 import { claveMuro } from "./estado.ts";
 import { enEstantes } from "./estantes.ts";
 import { cuadroDespiece } from "./formas.ts";
-import type { Cuadro, FilaCuadro, Formato } from "./formato.ts";
+import type { Cuadro, FilaCuadro, Papel } from "./formato.ts";
 import { colocarEnHojas, huecoDibujo } from "./hojas.ts";
 import type { ProyectoPlanos } from "./juego.ts";
 import { cuadroAcero, type LaminaSuelta } from "./laminasPilares.ts";
@@ -26,7 +26,7 @@ function posiciones(m: MuroPlano): PosicionDespiece[] {
   });
 }
 
-export function laminasMuros(p: ProyectoPlanos, formato: Formato, material: (id: string) => string, nombre: (planta: string) => string): { laminas: LaminaSuelta[]; avisos: string[] } {
+export function laminasMuros(p: ProyectoPlanos, formato: Papel, material: (id: string) => string, nombre: (planta: string) => string): { laminas: LaminaSuelta[]; avisos: string[] } {
   const f = p.modelo;
   const { muros, sin } = murosPlano(f, p.armado, p.obra);
   const avisos = sin.length ? [`Muros sin armado, sin dibujar: ${sin.join(", ")}.`] : [];

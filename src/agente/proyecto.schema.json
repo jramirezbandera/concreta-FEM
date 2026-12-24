@@ -1656,6 +1656,32 @@
       "additionalProperties": false,
       "description": "Fase ZT: el terreno bajo una viga."
     },
+    "ClaseExposicion": {
+      "enum": [
+        "X0",
+        "XA1",
+        "XA2",
+        "XA3",
+        "XC1",
+        "XC2",
+        "XC3",
+        "XC4",
+        "XD1",
+        "XD2",
+        "XD3",
+        "XF1",
+        "XF2",
+        "XF3",
+        "XF4",
+        "XM1",
+        "XM2",
+        "XM3",
+        "XS1",
+        "XS2",
+        "XS3"
+      ],
+      "description": "CE tabla 27.1.a. Designación de la clase de exposición."
+    },
     "ClaseServicio": {
       "enum": [
         1,
@@ -2553,6 +2579,108 @@
       "additionalProperties": false,
       "description": "Los filtros de un 3D guardado (I3): rango de plantas, tipos que no se ven, aislados, ocultos y caja de sección (m)."
     },
+    "HormigonObra": {
+      "type": "object",
+      "properties": {
+        "consistencia": {
+          "type": "object",
+          "properties": {
+            "pilares": {
+              "enum": [
+                "blanda",
+                "fluida",
+                "liquida",
+                "plastica",
+                "seca"
+              ]
+            },
+            "cimentacion": {
+              "enum": [
+                "blanda",
+                "fluida",
+                "liquida",
+                "plastica",
+                "seca"
+              ]
+            },
+            "muros": {
+              "enum": [
+                "blanda",
+                "fluida",
+                "liquida",
+                "plastica",
+                "seca"
+              ]
+            },
+            "forjados": {
+              "enum": [
+                "blanda",
+                "fluida",
+                "liquida",
+                "plastica",
+                "seca"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "description": "La consistencia de cada uno. Por defecto, fluida en pilares, vigas y forjados (CE 33.5) y blanda en lo demás."
+        },
+        "exposicion": {
+          "type": "object",
+          "properties": {
+            "pilares": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ClaseExposicion"
+              }
+            },
+            "cimentacion": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ClaseExposicion"
+              }
+            },
+            "muros": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ClaseExposicion"
+              }
+            },
+            "forjados": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ClaseExposicion"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "description": "Las clases de exposición de cada uno. Por defecto, la de las armaduras de la obra."
+        },
+        "arido": {
+          "type": "number",
+          "description": "Tamaño máximo del árido, mm. Por defecto, 20."
+        },
+        "cemento": {
+          "$ref": "#/$defs/TipoCemento",
+          "description": "El tipo de cemento. Sin él, el cuadro no lo dice."
+        },
+        "control": {
+          "enum": [
+            "intenso",
+            "normal"
+          ],
+          "description": "El control de la ejecución (CE tabla 43.4.1): con el intenso, el margen del recubrimiento es de 5 mm en vez de 10. Por defecto, normal."
+        },
+        "vidaUtil": {
+          "enum": [
+            100,
+            50
+          ],
+          "description": "La vida útil de proyecto, años. Por defecto, 50."
+        }
+      },
+      "additionalProperties": false
+    },
     "HorquillasMuro": {
       "type": "object",
       "properties": {
@@ -2659,6 +2787,137 @@
           "type": "object",
           "properties": {
             "pilares": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "yeso"
+                    },
+                    "clase": {
+                      "enum": [
+                        "A",
+                        "F",
+                        "H"
+                      ]
+                    },
+                    "espesor": {
+                      "type": "number"
+                    },
+                    "fallo": {
+                      "type": "number"
+                    },
+                    "juntasAbiertas": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "espesor"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Placa de yeso: el espesor es el de todas sus capas, mm. `fallo`: el tiempo que aguanta sin caerse, min (sólo la F, el del fabricante; sin él, se cae cuando la madera empieza a quemarse)."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "tablero"
+                    },
+                    "clase": {
+                      "enum": [
+                        "contrachapado",
+                        "madera"
+                      ]
+                    },
+                    "espesor": {
+                      "type": "number"
+                    },
+                    "densidad": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "espesor"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Tablero de madera: el espesor es el de todas sus capas, mm; la densidad característica, kg/m³ (por defecto, 450)."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "guarnecido"
+                    },
+                    "espesor": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "espesor"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Guarnecido de yeso o mortero de yeso, sólo en el hormigón: su espesor, mm, vale 1,8 veces como recubrimiento (DB SI C.2.4(2))."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "aislamiento"
+                    },
+                    "dLambda": {
+                      "type": "number"
+                    },
+                    "forma": {
+                      "enum": [
+                        "cajon",
+                        "contorno"
+                      ]
+                    },
+                    "producto": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "dLambda"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Un producto con su coeficiente de aislamiento d/λp declarado, m²K/W, sólo en el acero (DB SI D.2.1): si sigue el contorno del perfil (por defecto: pintura, mortero proyectado) o va en cajón (placas)."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "const": "ensayo"
+                    },
+                    "resistencia": {
+                      "enum": [
+                        0,
+                        120,
+                        180,
+                        240,
+                        30,
+                        60,
+                        90
+                      ]
+                    },
+                    "referencia": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "resistencia"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Un sistema ensayado: la R que da a esta pieza y de dónde sale. Vale en cualquier material."
+                }
+              ]
+            },
+            "muros": {
               "anyOf": [
                 {
                   "type": "object",
@@ -3183,137 +3442,6 @@
               ]
             },
             "losas": {
-              "anyOf": [
-                {
-                  "type": "object",
-                  "properties": {
-                    "tipo": {
-                      "const": "yeso"
-                    },
-                    "clase": {
-                      "enum": [
-                        "A",
-                        "F",
-                        "H"
-                      ]
-                    },
-                    "espesor": {
-                      "type": "number"
-                    },
-                    "fallo": {
-                      "type": "number"
-                    },
-                    "juntasAbiertas": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "tipo",
-                    "espesor"
-                  ],
-                  "additionalProperties": false,
-                  "description": "Placa de yeso: el espesor es el de todas sus capas, mm. `fallo`: el tiempo que aguanta sin caerse, min (sólo la F, el del fabricante; sin él, se cae cuando la madera empieza a quemarse)."
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "tipo": {
-                      "const": "tablero"
-                    },
-                    "clase": {
-                      "enum": [
-                        "contrachapado",
-                        "madera"
-                      ]
-                    },
-                    "espesor": {
-                      "type": "number"
-                    },
-                    "densidad": {
-                      "type": "number"
-                    }
-                  },
-                  "required": [
-                    "tipo",
-                    "espesor"
-                  ],
-                  "additionalProperties": false,
-                  "description": "Tablero de madera: el espesor es el de todas sus capas, mm; la densidad característica, kg/m³ (por defecto, 450)."
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "tipo": {
-                      "const": "guarnecido"
-                    },
-                    "espesor": {
-                      "type": "number"
-                    }
-                  },
-                  "required": [
-                    "tipo",
-                    "espesor"
-                  ],
-                  "additionalProperties": false,
-                  "description": "Guarnecido de yeso o mortero de yeso, sólo en el hormigón: su espesor, mm, vale 1,8 veces como recubrimiento (DB SI C.2.4(2))."
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "tipo": {
-                      "const": "aislamiento"
-                    },
-                    "dLambda": {
-                      "type": "number"
-                    },
-                    "forma": {
-                      "enum": [
-                        "cajon",
-                        "contorno"
-                      ]
-                    },
-                    "producto": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "tipo",
-                    "dLambda"
-                  ],
-                  "additionalProperties": false,
-                  "description": "Un producto con su coeficiente de aislamiento d/λp declarado, m²K/W, sólo en el acero (DB SI D.2.1): si sigue el contorno del perfil (por defecto: pintura, mortero proyectado) o va en cajón (placas)."
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "tipo": {
-                      "const": "ensayo"
-                    },
-                    "resistencia": {
-                      "enum": [
-                        0,
-                        120,
-                        180,
-                        240,
-                        30,
-                        60,
-                        90
-                      ]
-                    },
-                    "referencia": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "tipo",
-                    "resistencia"
-                  ],
-                  "additionalProperties": false,
-                  "description": "Un sistema ensayado: la R que da a esta pieza y de dónde sale. Vale en cualquier material."
-                }
-              ]
-            },
-            "muros": {
               "anyOf": [
                 {
                   "type": "object",
@@ -4209,6 +4337,10 @@
           "$ref": "#/$defs/DatosArmado",
           "description": "CO: lo común a las armaduras de la obra: acero, recubrimiento y fluencia. Lo que falta, por defecto."
         },
+        "hormigon": {
+          "$ref": "#/$defs/HormigonObra",
+          "description": "PL5: lo que hay que decir del hormigón para pedirlo (consistencia, árido, exposición, control), para el cuadro de los planos. No cambia nada del cálculo."
+        },
         "terreno": {
           "$ref": "#/$defs/DatosTerreno",
           "description": "CO5: el terreno bajo las zapatas."
@@ -4753,6 +4885,50 @@
           "type": "string",
           "description": "La tabla de plumas (.ctb) de las presentaciones del DXF, por su nombre; sin ella, la de blanco y negro."
         },
+        "quitadas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Las láminas que no se quieren, por su id."
+        },
+        "movidos": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "description": "Los rótulos movidos a mano: cuánto, en mm de papel [derecha, arriba]."
+        },
+        "detalles": {
+          "type": "object",
+          "properties": {
+            "quitados": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "anadidos": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "description": "Los detalles constructivos que se apartan de lo que toca según el modelo: los que no se quieren y los que se añaden, por su id."
+        },
         "promotor": {
           "type": "string"
         },
@@ -4767,6 +4943,10 @@
         },
         "expediente": {
           "type": "string"
+        },
+        "documento": {
+          "type": "string",
+          "description": "Qué es el documento («Proyecto de ejecución»): sólo lo llevan los cajetines propios con un atributo TIPO."
         },
         "fecha": {
           "type": "string",
@@ -5596,6 +5776,23 @@
         "W"
       ],
       "description": "G permanente · Q uso · S nieve · W viento · T temperatura · E sismo · A accidental · N nocional."
+    },
+    "TipoCemento": {
+      "enum": [
+        "CEM I",
+        "CEM II/A-D",
+        "CEM II/A-P",
+        "CEM II/A-S",
+        "CEM II/A-V",
+        "CEM II/B-P",
+        "CEM II/B-S",
+        "CEM II/B-V",
+        "CEM III/A",
+        "CEM III/B",
+        "CEM IV",
+        "CEM V"
+      ],
+      "description": "Designaciones de cemento que las tablas de recubrimiento del CE distinguen.\nNo es el catálogo completo de la UNE-EN 197-1: es el conjunto mínimo que\ncambia una respuesta numérica en las tablas 44.2.1.1.a/b, 44.3 y 44.4."
     },
     "TipoPlanta": {
       "enum": [

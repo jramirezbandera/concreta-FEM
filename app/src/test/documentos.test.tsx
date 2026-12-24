@@ -22,6 +22,8 @@ import type { EstadoSesion } from "../../../src/visor/sesion.ts";
 import { ContextoPaneles, useAlmacenPaneles } from "../armazon/paneles.ts";
 import { ContextoVisor } from "../contexto.ts";
 import { agruparLaminas, EspacioDocumentos, olvidarLamina } from "../pantallas/Documentos.tsx";
+import { cajetinDePrueba } from "../../../src/pruebas/cajetinDePrueba.ts";
+import { cajetinGuardado, olvidarCajetin } from "../sesion/cajetin.ts";
 import type { ClienteSesion } from "../sesion/cliente.ts";
 import type { Edicion, ProyectoAbierto } from "../sesion/useProyecto.ts";
 
@@ -134,9 +136,9 @@ describe("PL · la pestaña Documentos", () => {
     fireEvent.click(document.querySelectorAll(".fila-lamina")[1]!);
     const hoja = await screen.findByRole("img", { name: new RegExp(`Lámina ${j.laminas[1]!.numero}`) });
     expect(hoja.querySelector("svg")!.textContent).toContain(j.laminas[1]!.numero);
-    // Sin calcular, todas son un borrador y se dice por qué
+    // Sin calcular, todas menos los datos generales y los detalles son un borrador y se dice por qué
     await screen.findByText("El modelo no está calculado.");
-    expect(screen.getAllByRole("img", { name: "Borrador" }).length).toBe(j.laminas.length);
+    expect(screen.getAllByRole("img", { name: "Borrador" }).length).toBe(j.laminas.filter((l) => l.tipo !== "generales" && l.tipo !== "detalles").length);
   });
 
   it("con el modelo calculado y su armado, los forjados y los pórticos van en su apartado", async () => {
@@ -259,7 +261,7 @@ describe("PL · la pestaña Documentos", () => {
       await waitFor(() => expect(rotulo(zs, /^\d+Ø12c\/15 L=/)).toBeTruthy());
       pinchar(zs, rotulo(zs, /^\d+Ø12c\/15 L=/)!);
       fireEvent.change(await screen.findByRole("combobox", { name: "Qué se cambia" }), { target: { value: "Parrilla inferior, según x (paralelas a B)" } });
-      fireEvent.click(screen.getByRole("checkbox"));
+      fireEvent.click(document.querySelector(".editor-barra input[type=checkbox]")!);
       fireEvent.change(screen.getByRole("combobox", { name: /según x.*Ø/ }), { target: { value: "16" } });
       expect(Object.values(ultimo.armado!.zapatas!).filter((x) => x.inferior!.x!.diametro === 16)).toHaveLength(1);
       await waitFor(() => expect(rotulo(zs, /^\d+Ø16c\/15 L=/)).toBeTruthy());
@@ -288,6 +290,96 @@ describe("PL · la pestaña Documentos", () => {
     const [nUna, una] = await pulsar("DXF de esta lámina");
     expect(nUna).toMatch(/ - E-01\.dxf$/);
     expect(new TextDecoder().decode(una)).toBe(dxfLaminas(j.laminas.slice(0, 1)));
+  });
+
+  it("quitar una lámina la deja en «Quitadas», y se vuelve a poner", async () => {
+    render(<Pantalla cl={cliente()} />);
+    const filas = () => [...document.querySelectorAll<HTMLElement>(".fila-lamina:not(.quitada)")].map((x) => x.querySelector("[title]")!.getAttribute("title"));
+    await waitFor(() => expect(filas().length).toBeGreaterThan(2));
+    const antes = filas();
+    fireEvent.click(document.querySelectorAll(".fila-lamina")[1]!);
+    await screen.findByRole("img", { name: /Lámina E-02/ });
+    fireEvent.click(screen.getByRole("button", { name: "Quitar esta lámina" }));
+    await waitFor(() => expect(filas()).toEqual(antes.filter((_, i) => i !== 1)));
+    expect(ultimo.planos?.quitadas).toHaveLength(1);
+    fireEvent.click(document.querySelector(".quitada")!);
+    await waitFor(() => expect(filas()).toEqual(antes));
+    expect(ultimo.planos).toBeUndefined();
+  });
+
+  it("un detalle constructivo se quita y otro se añade con su casilla", async () => {
+    render(<Pantalla cl={cliente()} />);
+    const casilla = async (n: RegExp) => (await screen.findByRole("checkbox", { name: n, hidden: true })) as HTMLInputElement;
+    const quitar = (await screen.findAllByRole("checkbox", { hidden: true })).find((x) => (x as HTMLInputElement).checked && x.closest(".fila-detalle")) as HTMLInputElement;
+    const nombre = quitar.closest("label")!.querySelector("span")!.firstChild!.textContent!;
+    // Dice por qué toca y en qué lámina está
+    expect(quitar.closest("label")!.querySelector("small")!.textContent).not.toBe("");
+    expect(quitar.closest(".fila-detalle")!.querySelector("button")!.textContent).toMatch(/^E-\d+$/);
+    fireEvent.click(quitar);
+    await waitFor(() => expect(ultimo.planos?.detalles?.quitados).toHaveLength(1));
+    const otra = async () => casilla(new RegExp(`^${nombre}`));
+    await waitFor(async () => expect((await otra()).checked).toBe(false));
+    fireEvent.click(await casilla(/^Arranque de escalera/));
+    await waitFor(() => expect(ultimo.planos?.detalles?.anadidos).toEqual(["escalera-arranque"]));
+    await waitFor(async () => expect((await casilla(/^Arranque de escalera/)).checked).toBe(true));
+    // Y vuelta: no queda nada escrito
+    fireEvent.click(await casilla(/^Arranque de escalera/));
+    await waitFor(() => expect(ultimo.planos?.detalles?.anadidos).toBeUndefined());
+    await waitFor(async () => expect((await casilla(/^Arranque de escalera/)).checked).toBe(false));
+    fireEvent.click(await otra());
+    await waitFor(() => expect(ultimo.planos).toBeUndefined());
+  });
+
+  it("un rótulo se arrastra, se queda movido y con doble clic vuelve a su sitio", async () => {
+    Element.prototype.setPointerCapture ??= () => {};
+    const captura = vi.spyOn(Element.prototype as { hasPointerCapture: (n: number) => boolean }, "hasPointerCapture");
+    render(<Pantalla cl={cliente()} />);
+    await waitFor(() => expect(document.querySelectorAll(".fila-lamina").length).toBeGreaterThan(2));
+    fireEvent.click(document.querySelectorAll(".fila-lamina")[2]!);
+    const hoja = await screen.findByRole("img", { name: /Lámina E-03/ });
+    const id = PROYECTO.modelo.pilares![0]!.id;
+    const sitio = () => /translate\(([-\d.]+) ([-\d.]+)\)/.exec([...hoja.querySelectorAll("text")].find((x) => x.textContent === id)!.getAttribute("transform")!)!.slice(1).map(Number) as [number, number];
+    await waitFor(() => expect(sitio()).toBeTruthy());
+    const [x, y] = sitio();
+    const arrastrar = (dx: number, dy: number) => {
+      captura.mockReturnValue(true);
+      fireEvent.pointerDown(hoja, { clientX: x + 0.5, clientY: y - 0.5, button: 0, pointerId: 1 });
+      fireEvent.pointerMove(hoja, { clientX: x + 0.5 + dx, clientY: y - 0.5 + dy, pointerId: 1 });
+      fireEvent.pointerUp(hoja, { clientX: x + 0.5 + dx, clientY: y - 0.5 + dy, button: 0, pointerId: 1 });
+      captura.mockReturnValue(false);
+    };
+    fireEvent.click(screen.getByRole("button", { name: /Mover rótulos/ }));
+    arrastrar(10, 6);
+    await waitFor(() => expect(sitio()[0]).toBeCloseTo(x + 10, 1));
+    expect(sitio()[1]).toBeCloseTo(y + 6, 1);
+    expect(Object.values(ultimo.planos!.movidos!)).toEqual([[10, -6]]);
+    fireEvent.doubleClick(hoja, { clientX: x + 10.5, clientY: y + 5.5 });
+    await waitFor(() => expect(sitio()[0]).toBeCloseTo(x, 1));
+    expect(ultimo.planos).toBeUndefined();
+    captura.mockRestore();
+  });
+
+  it("el cajetín propio se carga de un DXF, se queda en el navegador y se quita", async () => {
+    render(<Pantalla cl={cliente()} />);
+    const hoja = await screen.findByRole("img", { name: /Lámina E-01/ });
+    const cargar = (bytes: Uint8Array) => {
+      const f = new File([], "suyo.dxf");
+      Object.defineProperty(f, "arrayBuffer", { value: async () => bytes.buffer });
+      fireEvent.change(screen.getByLabelText("Fichero del cajetín"), { target: { files: [f] } });
+    };
+    cargar(new TextEncoder().encode("0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n"));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/ningún bloque de cajetín/);
+    cargar(cajetinDePrueba(1));
+    await waitFor(() => expect(hoja.querySelector("svg")!.textContent).toContain("FORMATO A2"));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("Con el suyo, de suyo.dxf")).toBeTruthy();
+    // En el navegador, no en el proyecto
+    expect(ultimo).toEqual(PROYECTO);
+    olvidarCajetin();
+    expect(cajetinGuardado()?.cajetin.ancho).toBe(140);
+    fireEvent.click(screen.getByRole("button", { name: "Quitar" }));
+    await waitFor(() => expect(hoja.querySelector("svg")!.textContent).not.toContain("FORMATO A2"));
+    expect(localStorage.getItem("fem.cajetin")).toBeNull();
   });
 
   it("no se descarga nada hasta saber si es un borrador", async () => {

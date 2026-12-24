@@ -103,7 +103,7 @@ armado y modelo → dibujo (m, con su escala) → lámina (mm de papel) → DXF 
 ### 3.5 El formato y el cajetín
 
 - **De serie, un formato neutro** (A3, A2, A1 y A0) con los datos de la obra y del técnico.
-- **El propio:** se carga un DXF o DWG con el cajetín y sus atributos (`PROYECTO1`, `PLANO1`, `NUMERO`, `ESCALA`…), como el del estudio. Se guarda en el navegador para todas las obras y no va en el proyecto ni en el repositorio.
+- **El propio:** se carga un DXF con el cajetín y sus atributos (`PROYECTO1`, `PLANO1`, `NUMERO`, `ESCALA`…), como el del estudio. Se guarda en el navegador para todas las obras y no va en el proyecto ni en el repositorio.
 - **Las capas, a la tabla de plumas de cada uno.** De serie, la de `ESTUDIO.ctb` (rojo 0,10 mm, amarillo 0,20, verde 0,30, cian 0,05, azul 0,40, blanco 0,13).
 - **Los detalles tipo** entran igual: láminas propias que se añaden al juego. El programa no se inventa detalles constructivos que no comprueba.
 
@@ -200,7 +200,7 @@ Tiempos en Bun, como información: el juego del cine, 1,2 s; su DXF, 0,3 s (8,4 
 
 - Una planta en tres o más zonas en una dirección: la de en medio no lleva las burbujas de los ejes que la cruzan.
 - Los vértices intermedios del contorno de una losa no se acotan, y un pilar girado sólo va en el cuadro de coordenadas.
-- El cajetín propio, mover los rótulos a mano y aceptar un borrador pieza a pieza (PL5).
+- Aceptar un borrador pieza a pieza.
 
 ## 9. PL2, hecho (2026-12-23)
 
@@ -306,7 +306,7 @@ Las láminas del armado de los forjados, entre los replanteos y los pórticos. E
 
 ## 11. Ideas del usuario, por decidir (2026-12-23 y 2026-12-24)
 
-Las tres las ha planteado el usuario, con la de editar desde el plano (§12, hecha). No están empezadas; se deciden con él antes.
+Las ha planteado el usuario, con la de editar desde el plano (§12, hecha). Las dos primeras no están empezadas; se deciden con él antes.
 
 - **Notas encima del plano.** Textos, recuadros, flechas y zonas sombreadas, puestos con el ratón o por la IA (`fem` y el MCP).
   - Se guardan en `planos`, aparte del dibujo, así que siguen ahí al rehacer la lámina. Salen en el PDF y en el DXF, en su propia capa.
@@ -315,7 +315,7 @@ Las tres las ha planteado el usuario, con la de editar desde el plano (§12, hec
 - **Alzados por el eje que se elija.** Para el acero, la madera y las naves (PL8), donde los pórticos no se dibujan como los de hormigón: perfiles, sin despiece de barras.
   - Se elige un eje de replanteo o se marca una línea en planta, también en diagonal, y sale el alzado de lo que hay en ese plano, con sus perfiles y sus cotas.
   - Los alzados elegidos se guardan en `planos`, y cada uno es una lámina. Se parte del alzado que ya dibuja la app.
-- **Un banco de detalles constructivos, precargado en el programa** (2026-12-24). Detalles genéricos que vienen de serie, como en otros programas de estructuras: según lo que haya en la obra se ponen en los planos, o se eligen de la lista. Concreta los «detalles tipo» de §3.5 y las láminas de detalles de PL5.
+- **Un banco de detalles constructivos, precargado en el programa** (2026-12-24; la primera tanda, hecha el mismo día, §15). Detalles genéricos que vienen de serie, como en otros programas de estructuras: según lo que haya en la obra se ponen en los planos, o se eligen de la lista. Concreta los «detalles tipo» de §3.5 y las láminas de detalles de PL5.
   - **De dónde salen.** El usuario tiene un DWG de recursos con un banco ya ordenado, con un centenar de rótulos en siete familias: escaleras, cimentación directa, cimentación profunda, contención, forjados (con las reformas aparte), pilares de hormigón y piscinas. El resto del fichero son láminas de obras terminadas. Es la fuente para elegirlos y redibujarlos; el programa no lo carga.
   - **Cómo se propone:**
     - cada detalle se dibuja una vez con las primitivas de `src/planos/`, así que sale igual en pantalla, PDF y DXF, con las capas, las plumas y la letra de los demás planos;
@@ -323,7 +323,7 @@ Las tres las ha planteado el usuario, con la de editar desde el plano (§12, hec
     - lleva su nombre, su familia, su escala y **cuándo toca**. Las condiciones salen de lo que el modelo ya sabe;
     - **los que tocan salen solos en el juego** (decidido por el usuario el 2026-12-24), con su motivo, y se quitan con un clic; los demás se añaden de la lista. El proyecto guarda sólo lo que el usuario quita o añade, así que si la obra cambia, los detalles la siguen;
     - se reparten en láminas de detalles con lo que ya coloca los pórticos y las zapatas.
-  - **La primera tanda que se propone,** para que el usuario la tache o la complete:
+  - **La primera tanda,** aceptada por el usuario:
 
     | Familia | Detalle | Cuándo toca |
     |---|---|---|
@@ -345,7 +345,7 @@ Las tres las ha planteado el usuario, con la de editar desde el plano (§12, hec
   - **Lo que no puede pasar:**
     - que un detalle contradiga lo calculado o el Código Estructural: cada uno se repasa con la norma antes de entrar (el DWG cita todavía la EHE-08 en parte), y donde el programa ya dibuja la pieza con sus datos (zapatas, encepados, pórticos, pilares, muros), el detalle sólo enseña lo que ese plano no dice;
     - que entre un dibujo de otro. El repositorio es público, y lo precargado también: sólo valen los que son del usuario o los que se dibujen de nuevo, nunca los copiados de la biblioteca de un programa o de un fabricante.
-  - **Por decidir con el usuario:** la lista de la primera tanda, y si más adelante se admiten también los propios de cada despacho.
+  - **Por decidir con el usuario:** si más adelante se admiten también los propios de cada despacho.
   - **Su sitio:** PL5, sin esperar al cajetín propio: no necesita leer ningún DWG. Lo largo es dibujarlos y repasarlos, unos cuarenta.
 
 ## 12. Editar desde el plano, hecho (2026-12-23)
@@ -417,3 +417,80 @@ El cuadro de pilares y la cimentación. El cálculo, las comprobaciones y lo pro
 
 - El acero de los encepados: se dibujan, sin despiece ni kilos, y la lámina lo dice.
 - La placa de anclaje de los pilares de acero.
+
+## 14. PL5, hecho (2026-12-24)
+
+El cálculo y las comprobaciones no cambian. Los detalles constructivos, en §15.
+
+### 14.1 Los datos generales de la obra
+
+La primera lámina del juego: sus cuadros y el índice de láminas (`generales.ts`, `tablas.ts`).
+
+- **Hormigón,** por elemento: tipificación, relación a/c y cemento mínimo, recubrimiento y fcd. La resistencia es la del modelo y el recubrimiento, el de las comprobaciones.
+  - **Avisa** si la exposición pide más resistencia o más recubrimiento.
+  - Consistencia, árido, exposición, cemento, control y vida útil van en `obra.hormigon` («Datos de la obra», «Hormigón en los planos»). Lo que no se escribe se supone, y la lámina avisa para que se confirme.
+- **Aceros y madera, anclajes y solapes, cargas de cada planta, acciones y terreno, coeficientes y normas.** Todo del modelo. Sin viento o sin sismo, lo dice.
+- **De Concreta,** sin tocar: las tablas de dosificación, recubrimiento y anclajes (`lib/materiales/`).
+
+### 14.2 El cajetín propio
+
+- **Se carga de un DXF** en Documentos («Usar el mío…») o con `fem planos --cajetin`. Vale el bloque con más atributos conocidos (`PROYECTO1`, `PLANO1`, `NUMERO`, `ESCALA`…); si hay varios, el que está puesto en el dibujo.
+- **Se queda en el navegador,** para todas las obras. No va en el proyecto.
+- **Lo que no cabe en su casilla encoge.** Un atributo que el programa no conoce sale con su valor, y se avisa.
+- **Un «BORRADOR» no lleva la firma,** si está en un bloque que se llama así.
+- **La letra es la del programa,** la única que lleva el PDF.
+- **No lee un DWG** (cambia §3.5): el lector no da los atributos ni los rellenos de un bloque. Hay que guardarlo como DXF.
+
+### 14.3 Los retoques a mano
+
+Se guardan en `planos`, y siguen ahí al rehacer la lámina (`ajustes.ts`).
+
+- **Mover un rótulo:** con «Mover rótulos» se arrastra. Va por la pieza que nombra, así que la sigue si la obra cambia. A más de 7 mm lleva una línea hasta su sitio, y con doble clic vuelve a él.
+- **Quitar una lámina:** las demás se numeran seguidas, también en el índice y en las referencias. Se vuelve a poner desde «Quitadas».
+
+### 14.4 Los criterios
+
+- **Los cuadros,** contra cuentas y tablas escritas aparte (`generales.test.ts`).
+- **El cajetín,** con un DXF escrito en la prueba, en mm, en cm y en m (`cajetin.test.ts`), y en local con la plantilla del estudio.
+- **Los retoques** (`ajustes.test.ts`, `documentos.test.tsx`).
+- **Ocho ejemplos, siete obras armadas y dos grandes** (43 y 26 láminas), con los dos cajetines: ningún texto pisado ni fuera de la hoja, y ningún dibujo debajo del cajetín.
+- **Los bancos de Chrome no se han pasado.**
+
+### 14.5 Lo que no hace
+
+- Mover una vista, un pórtico o un cuadro, ni pasarlos de lámina.
+- Mover una cota.
+- Aceptar un borrador pieza a pieza.
+
+## 15. El banco de detalles constructivos, hecho (2026-12-24)
+
+Los 42 detalles de la primera tanda (§11), dibujados de nuevo con las capas, las plumas y la letra de los demás planos. El cálculo, las comprobaciones y las demás láminas no cambian.
+
+### 15.1 Qué hay
+
+- **Los que tocan salen solos,** en las últimas láminas y en el índice. Cada uno dice por qué piezas toca («P6 y P7»). Mira el modelo y el armado, así que salen también sin calcular.
+- **En Documentos, «Detalles constructivos»:** la lista por familias. Una casilla quita o añade cada uno, y su número lleva a la lámina en la que está.
+- **El proyecto guarda sólo lo que se aparta de lo que toca** (`planos.detalles`, `quitados` y `anadidos`). Si la obra cambia, los detalles la siguen.
+- **Nunca salen solos,** porque el modelo no lo dice: los de escaleras, el foso de ascensor, la losa de arriostramiento, las zapatas a distinto nivel y el hueco en una viga.
+- **`fem planos`** da los que van y los que se pueden añadir (`detalles`).
+- **El código** (`src/planos/detalles/`): `lapiz.ts`, con qué se dibuja (los rótulos se colocan solos, en una columna a cada lado); un fichero por familia; `catalogo.ts`, cuándo toca cada uno; `laminas.ts`, el reparto en hojas.
+
+### 15.2 Las reglas de un detalle
+
+- **Genérico y sin escala:** ni diámetros ni separaciones de una obra; las longitudes, por su nombre (lb, ls). La lámina dice que, si un detalle y un plano no coinciden, manda el plano.
+- **Un id no cambia nunca:** está escrito en los proyectos.
+- **De acuerdo con el programa:** los pilares se doblan o llevan esperas con PL4-d, y las esquinas de los muros llevan la pieza en L de su despiece.
+- **De acuerdo con el Código Estructural:** los números que citan el Anejo 19 (solapes, cercos, ganchos, separaciones, punzonamiento, bordes de losa) están leídos de su texto. **Dos no están en él y se han escrito de memoria:** la separación de los separadores (50 Ø, 1 m abajo y 50 cm arriba) y el gancho a 135° con 10 Ø en zona sísmica.
+- **Los pernos y las soldaduras de las placas, y las escaleras,** no los calcula el programa, y el detalle lo dice.
+
+### 15.3 Los criterios
+
+- `detalles.test.ts`: ningún texto pisa a otro ni lo cruza la línea de un rótulo; ninguno lleva un armado concreto; cuándo toca cada uno, en modelos hechos a mano; quitar, añadir y volver deja los planos como estaban; los 42 caben en cualquier hoja.
+- En los ejemplos salen de 0 a 20 detalles, en 3 láminas como mucho. En una obra grande, 20 en 3 láminas, sin textos pisados. Decidir cuáles tocan y dibujarlos cuesta menos de 30 ms.
+- El DXF con los 42 no da ningún error en ezdxf. **No se ha abierto en un programa de CAD ni se han pasado los bancos de Chrome.**
+
+### 15.4 Lo que no hace
+
+- Tomar datos de la obra (el canto, el hormigón): son iguales en todas.
+- Detalles propios del despacho.
+- Las piscinas, las reformas, los forjados de viguetas, la madera y las cruces de punzonamiento.
