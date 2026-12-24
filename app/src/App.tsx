@@ -451,6 +451,7 @@ export function App() {
       r.push({ id: "gestor-materiales", grupo: "Modelo", nombre: "Materiales… (gestor)", hacer: () => abrirGestor({ coleccion: "materiales" }) });
       r.push({ id: "gestor-nuevo-material", grupo: "Modelo", nombre: "Nuevo material…", hacer: () => abrirGestor({ coleccion: "materiales", nueva: true }) });
       r.push({ id: "gestor-casos", grupo: "Cargas", nombre: "Casos de carga… (gestor)", hacer: () => abrirGestor({ coleccion: "casos" }) });
+      r.push({ id: "cargas-plantas", grupo: "Cargas", nombre: "Cargas por plantas… (muertas y uso, en todos los forjados)", claves: "sobrecarga solado tabiqueria superficie", hacer: () => abrirGestor({ coleccion: "cargasPlantas" }) });
       r.push({ id: "gestor-hipotesis", grupo: "Cargas", nombre: "Nuevo caso… / Casos típicos…", claves: "hipótesis", hacer: () => abrirGestor({ coleccion: "casos", nueva: true }) });
       r.push({ id: "vigas-borde", grupo: "Modelo", nombre: "Vigas de borde… (los zunchos de un forjado ya dibujado)", hacer: () => setVigasBorde(true) });
       r.push({ id: "alinear", grupo: "Modelo", nombre: "Alinear… (pilares y vértices casi alineados)", claves: "descuadres ajustar", hacer: () => setAlinear(true) });

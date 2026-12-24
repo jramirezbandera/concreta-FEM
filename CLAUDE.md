@@ -1740,6 +1740,10 @@
   - **Los nombres de los casos cambian** en esos modelos (`W+Y1+e`…).
   - **VC5-a, confirmada por el usuario:** si la forma de la cubierta no está en las tablas, cada agua como si estuviera sola. **Por confirmar:** VC5-b y VC5-c. Los bancos de Chrome no se han pasado.
 - **2026-12-24: una carga lineal hasta el borde de una losa inclinada no compilaba** (de la prueba de uso; `auditoria-4.md` §11). La pendiente de su línea se mide ahora una vez por recta dibujada, no lado a lado. Prueba: `inclinacion.test.ts`.
+- **2026-12-24: CP, las cargas por plantas** (de la prueba de uso; `docs/fem3d/cargas-planta.md`). En Cargas, «Por plantas»: las cargas muertas y el uso de cada planta, de una vez en todos sus forjados.
+  - **Sin ningún dato nuevo en el proyecto:** escribe una carga de superficie por forjado y caso, y lo que enseña sale de las que hay (`src/editor/cargasPlanta.ts`). Lo demás (zonas, lineales, otros casos) no se toca.
+  - **Un forjado dibujado después** lleva lo que ya llevan todos los de su planta (casilla en Forjado), y la revisión avisa del que se queda sin cargas (`sensatez/forjado-sin-carga`).
+  - **Por confirmar por el usuario:** CP-a…CP-e. Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
   - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);

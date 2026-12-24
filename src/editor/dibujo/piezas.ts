@@ -63,6 +63,7 @@ import { anguloTramo, lado, ladoCercano, planoDesdeAlero, segunTramo } from "../
 import { ayudaFachada, borradorFachada, pasoFachada } from "./fachada.ts";
 import { huecoDesdeAlzado, muroEnAlzado } from "../muros.ts";
 import type { DatosAlzado } from "./enganches.ts";
+import { cargasComunes, cargasForjadoNuevo } from "../cargasPlanta.ts";
 
 /** `losaCimentacion` es la herramienta Forjado con el tipo «cimentación» y su propia plantilla: para quien dibuja es una cimentación, junto a las zapatas (interfaz v5). */
 export const PIEZAS = ["forjado", "losaCimentacion", "hueco", "abaco", "muro", "apoyo", "apoyoLineal", "zapata", "encepado", "vigaCimentacion", "zapataCorrida", "zonaIncendio", "faldon", "fachada", "inclinar"] as const;
@@ -101,6 +102,8 @@ export interface PlantillaForjado {
   anchoZuncho?: number;
   /** Reticular: un ábaco según las luces en cada pilar que llega al forjado (por defecto, sí; AC-e). */
   abacos?: boolean;
+  /** CP: las cargas muertas y el uso que llevan ya todos los forjados de la planta (por defecto, sí). */
+  cargasPlanta?: boolean;
   /** Cimentación (LC2): el balasto vertical, kN/m³ (obligatorio). */
   balasto?: number;
   /** Cimentación: el balasto horizontal kh, kN/m³; sin él, lo horizontal coartado (por defecto). */
@@ -321,8 +324,25 @@ export function faltaForjado(m: ModeloFisico, t: PlantillaForjado): string | nul
   return null;
 }
 
-/** El forjado de la plantilla con ese contorno (y la dirección `direccion`, si se da), o por qué no. */
+/** El forjado de la plantilla con ese contorno y, en el mismo paso, las cargas que ya llevan todos los de su planta (CP). */
 function forjadoCon(ctx: ContextoHerramienta, contorno: Vec2[], direccion?: number, plano?: Losa["plano"]): Paso | string {
+  const r = forjadoSinCargas(ctx, contorno, direccion, plano);
+  const t = ctx.plantillas.forjado ?? {};
+  if (typeof r === "string" || !r.hecho || t.cargasPlanta === false || t.tipo === "cimentacion") return r;
+  const comunes = cargasComunes(ctx.modelo, ctx.planta);
+  if (!comunes) return r;
+  const op = r.hecho.operacion;
+  const ops = op.op === "lote" ? op.operaciones : [op];
+  const nuevo = ops[0]!;
+  if (nuevo.op !== "crear" || (nuevo.coleccion !== "losas" && nuevo.coleccion !== "panos")) return r;
+  const m2: ModeloFisico = { ...ctx.modelo, [nuevo.coleccion]: [...((ctx.modelo[nuevo.coleccion] as readonly unknown[] | undefined) ?? []), nuevo.objeto] };
+  const cargas = cargasForjadoNuevo(m2, ctx.planta, nuevo.objeto.id, comunes);
+  if (!cargas.length) return r;
+  return { ...r, hecho: { ...r.hecho, operacion: { op: "lote", operaciones: [...ops, ...cargas] }, etiqueta: `${r.hecho.etiqueta}, con las cargas de la planta` } };
+}
+
+/** El forjado de la plantilla con ese contorno (y la dirección `direccion`, si se da), o por qué no. */
+function forjadoSinCargas(ctx: ContextoHerramienta, contorno: Vec2[], direccion?: number, plano?: Losa["plano"]): Paso | string {
   const m = ctx.modelo;
   const t0 = { ...(ctx.plantillas.forjado ?? {}), ...(direccion !== undefined ? { direccion } : {}) };
   // Inclinado: la cota va en los puntos del plano (con el desnivel del alero), no en `desnivel`

@@ -263,6 +263,8 @@ export const IcEnBarra = icono(
   </>,
 );
 export const IcCasos = icono(<path d="M4 6h16M4 12h10M4 18h13" />);
+/** Las cargas de cada planta: dos forjados con las suyas encima. */
+export const IcPorPlantas = icono(<path d="M3 9h18M3 20h18M5 9v11M19 9v11M8 2.5v4M12 2.5v4M16 2.5v4M6.8 5.2 8 6.5l1.2-1.3M10.8 5.2 12 6.5l1.2-1.3M14.8 5.2 16 6.5l1.2-1.3M8 13v4M12 13v4M16 13v4M6.8 15.7 8 17l1.2-1.3M10.8 15.7 12 17l1.2-1.3M14.8 15.7 16 17l1.2-1.3" />);
 export const IcCombinaciones = icono(<path d="M6 4v16M18 4v16M6 12h12M6 7l12 10" />);
 /** Losas (los mapas): un recuadro con sus isolíneas (el ojo decía «visibilidad», UI-52). */
 export const IcLosas = icono(

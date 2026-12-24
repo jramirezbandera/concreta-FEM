@@ -185,6 +185,9 @@ Código de Concreta (concreta-v2), del mismo autor; copiado por decisión V-a
   src/normas/cteNieve.ts (las tablas E.2 y 3.8 del DB SE-AE, el factor de exposición, μ del
     faldón y sk por zona y altitud; sin los faldones, las limahoyas, la acumulación ni el hielo)  ←
     src/lib/acciones/tablasAE.ts, nieve.ts e interp.ts (commit f6afb7d)
+  src/normas/cteCargasPlanta.ts (la sobrecarga uniforme de la tabla 3.1 del DB SE-AE y, de la
+    tabla C.5, los solados y las cubiertas, con la tabiquería del art. 2.1-3)  ←
+    src/lib/acciones/tablasCargas.ts (commit 5e5331f8)
   src/normas/datos/ncse02.hazard.json y ncse02.hazard.manifest.json (los datos, abajo)  ←
     src/features/seismic-ncse02/ (commit f6afb7d), byte a byte
 Copyright (c) Javier Ramírez Bandera. El lienzo 2D que se copió para V1 (transform.ts,

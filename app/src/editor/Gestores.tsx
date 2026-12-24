@@ -50,6 +50,7 @@ import { CLASES_MADERA, esClaseMadera, type ClaseMadera } from "../../../src/sec
 import { tipoObraDeSeccion } from "../../../src/editor/obra.ts";
 import { DatosObra } from "./DatosObra.tsx";
 import { FichaAcciones } from "./FichaAcciones.tsx";
+import { CargasPlantas } from "./CargasPlantas.tsx";
 import { GestorCasos } from "./GestorCasos.tsx";
 import { GestorPlantas } from "./GestorPlantas.tsx";
 import { cerrarGestor, useGestor, type PedidoGestor } from "./referencia.tsx";
@@ -75,6 +76,8 @@ export function GestorAbierto() {
       return <GestorPlantas key={n} pedido={pedido} />;
     case "obra":
       return <DatosObra key={n} pedido={pedido} />;
+    case "cargasPlantas":
+      return <CargasPlantas key={n} />;
     case "acciones":
       return <FichaAcciones key={n} pestana={pedido.pestana ?? "viento"} activar={pedido.activar} onCerrar={() => cerrarGestor()} />;
   }

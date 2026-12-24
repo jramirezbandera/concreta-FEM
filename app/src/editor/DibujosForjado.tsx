@@ -113,6 +113,14 @@ export const ZunchoMini = () => (
   </svg>
 );
 
+/** Un forjado con su carga encima. */
+export const CargaMini = () => (
+  <svg viewBox="0 0 40 32" width={40} height={32}>
+    <rect x={3} y={21} width={34} height={5} className="lm-cara" />
+    <path d="M3 8H37M8 8V19M16 8V19M24 8V19M32 8V19M6 16.5 8 19l2-2.5M14 16.5 16 19l2-2.5M22 16.5 24 19l2-2.5M30 16.5 32 19l2-2.5" fill="none" stroke="var(--color-accent)" strokeWidth={1.25} />
+  </svg>
+);
+
 /** Un pilar con su macizo, entre nervios. */
 export const AbacoMini = () => (
   <svg viewBox="0 0 40 32" width={40} height={32}>

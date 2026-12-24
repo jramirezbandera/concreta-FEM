@@ -15,8 +15,8 @@ import type { NombreTabla } from "../../../src/editor/tablas.ts";
 export type ColeccionGestor = "secciones" | "materiales" | "casos" | "plantas";
 
 export interface PedidoGestor {
-  /** DO: también «Datos de la obra» y la ficha de acciones, que van por el mismo pedido. */
-  coleccion: ColeccionGestor | "obra" | "acciones";
+  /** DO: también «Datos de la obra», la ficha de acciones y las cargas por plantas, que van por el mismo pedido. */
+  coleccion: ColeccionGestor | "obra" | "acciones" | "cargasPlantas";
   /** Abrir con ésta elegida («Editar…»). */
   id?: string;
   /** Abrir en «Nueva». */

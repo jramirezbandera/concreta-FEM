@@ -454,6 +454,8 @@ function cargas(f: ModeloFisico): Registro[] {
     else vistas.set(k, c.id);
   }
 
+  const sinCarga = forjadosSinCarga(f);
+
   const arriba = new Registro("sensatez/carga-hacia-arriba", "Cargas verticales hacia arriba", "en un caso G, Q o S, o sin acción");
   const caso = new Map(f.casos.map((c) => [c.id, c]));
   for (const c of f.cargas ?? []) {
@@ -465,7 +467,40 @@ function cargas(f: ModeloFisico): Registro[] {
     arriba.aplica();
     if (vs.some((v) => v > 0)) arriba.aviso(`La carga ${c.id} del caso ${c.caso} va hacia arriba (componente vertical ${num(Math.max(...vs))} > 0; Z es hacia arriba): ¿falta el signo?`, [c.id, c.caso]);
   }
-  return [sinPP, mezcla, vacio, dup, arriba];
+  return [sinPP, mezcla, vacio, dup, sinCarga, arriba];
+}
+
+/**
+ * Un forjado sin cargas muertas o sin sobrecarga de uso en una planta en la que los demás la llevan (CP): el que se
+ * dibujó después de poner las cargas. Cuentan las de superficie de todos los casos de la misma acción (un garaje y
+ * unas viviendas en la misma planta van en dos casos de uso), también las de una zona que lo toca. No mira las losas
+ * de cimentación ni el uso de una cubierta de 40° o más, que no lo lleva.
+ */
+function forjadosSinCarga(f: ModeloFisico): Registro {
+  const r = new Registro("sensatez/forjado-sin-carga", "Forjados sin la carga de su planta", "un forjado sin cargas muertas o sin uso en una planta en la que la llevan al menos la mitad");
+  const superficies = (f.cargas ?? []).filter((c) => c.tipo === "superficie" && c.q[2] !== 0) as Extract<CargaFisica, { tipo: "superficie" }>[];
+  if (!superficies.length) return r;
+  const inc = inclinacionFisico(f);
+  const forjados = [...(f.losas ?? []).filter((l) => !l.cimentacion), ...(f.panos ?? [])];
+  for (const [t, que] of [
+    ["G", "cargas muertas"],
+    ["Q", "sobrecarga de uso"],
+  ] as const) {
+    const casos = new Set(f.casos.filter((c) => !c.pesoPropio && tipoCaso(c) === t).map((c) => c.id));
+    const suyas = superficies.filter((c) => casos.has(c.caso));
+    if (!suyas.length) continue;
+    for (const p of f.plantas) {
+      const xs = forjados.filter((x) => x.planta === p.id && !(t === "Q" && (inc.plano(x.id)?.pendiente ?? 0) >= Math.tan((40 * Math.PI) / 180) - 1e-9));
+      const aqui = suyas.filter((c) => c.planta === p.id);
+      if (xs.length < 2 || !aqui.length) continue;
+      r.aplica();
+      const lleva = (x: (typeof xs)[number]) => aqui.some((c) => (c.losa ?? c.pano ?? (c.zona && !c.faldon ? x.id : "")) === x.id && (!c.zona || Math.abs(momentosInterseccion(regionDe(x), c.zona).A) > 0));
+      const sin = xs.filter((x) => !lleva(x)).map((x) => x.id);
+      if (sin.length && sin.length <= xs.length / 2)
+        r.aviso(`En la planta ${p.id}, ${sin.length === 1 ? `el forjado ${sin[0]} no lleva` : `los forjados ${sin.slice(0, 6).join(", ")}${sin.length > 6 ? "…" : ""} no llevan`} ${que}, y los demás sí: ¿falta?`, sin, { planta: p.id, accion: t });
+    }
+  }
+  return r;
 }
 
 /**

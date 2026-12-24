@@ -3,11 +3,12 @@
  * escala, sigue a lo que se escribe y lleva a cada campo; lo que el programa pone con el forjado
  * (zunchos, ábacos) dice qué es; y lo que casi nunca se toca va plegado, con lo que vale en su título.
  */
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { ModeloFisico } from "../../../src/compilador/fisico.ts";
 import { BOVEDILLA_POR_DEFECTO, BOVEDILLAS, CASETON_POR_DEFECTO, CASETONES, type Bovedilla, type Caseton } from "../../../src/compilador/pesoForjado.ts";
 import { volumenReticular } from "../../../src/compilador/reticular.ts";
 import { ANCHO_ZUNCHO, pesoPlantillaForjado, type PlantillaForjado } from "../../../src/editor/dibujo/piezas.ts";
+import { cargasComunes } from "../../../src/editor/cargasPlanta.ts";
 import type { CroquisForjado } from "../../../src/editor/ficha.ts";
 import type { Operacion } from "../../../src/editor/operaciones.ts";
 import { LONGITUD_MAXIMA } from "../../../src/editor/celdas.ts";
@@ -17,7 +18,7 @@ import { Seccion } from "../componentes/comunes.tsx";
 import { NombreCampo } from "../componentes/NombreCampo.tsx";
 import { Plegado } from "../componentes/Plegado.tsx";
 import { SeccionForjado } from "../editor/CroquisForjado.tsx";
-import { AbacoMini, Anadido, BarraPeso, CotaEsquema, TiposForjado, ZunchoMini } from "../editor/DibujosForjado.tsx";
+import { AbacoMini, Anadido, BarraPeso, CargaMini, CotaEsquema, TiposForjado, ZunchoMini } from "../editor/DibujosForjado.tsx";
 import { fmt } from "../fmt.ts";
 import { CampoBalasto, CampoMaterial, CampoSeccion, NumeroCampo, Segmentado } from "./Plantilla.tsx";
 
@@ -82,6 +83,8 @@ export function PlantillaForjadoPanel({ modelo: m, planta, t, poner, editar }: P
   const enRecuadro = (t.modo ?? "recuadro") === "recuadro";
   const zunchos = t.zunchos !== false;
   const abacos = t.abacos !== false;
+  // CP: lo que llevan ya todos los forjados de la planta va también en el nuevo
+  const cargas = useMemo(() => (planta && !cimentacion ? cargasComunes(m, planta) : null), [m, planta, cimentacion]);
   /** El campo en que está el foco o el ratón, para resaltarlo en la sección. */
   const mirar = (e: { target: EventTarget }) => {
     const c = (e.target as HTMLElement).closest?.(".campo")?.querySelector("input, select")?.getAttribute("aria-label");
@@ -93,7 +96,7 @@ export function PlantillaForjadoPanel({ modelo: m, planta, t, poner, editar }: P
       <Seccion titulo="Plantilla" valor={cimentacion ? "para las siguientes" : "para los siguientes"}>
         <div className="py-1">
           {/* La de cimentación tiene su herramienta, junto a las zapatas */}
-          {!cimentacion && <TiposForjado valor={tipo} onCambio={(x) => poner({ modo: t.modo, tipo: x, zunchos: t.zunchos, anchoZuncho: t.anchoZuncho, abacos: t.abacos, desnivel: t.desnivel, pendiente: t.pendiente }, true)} />}
+          {!cimentacion && <TiposForjado valor={tipo} onCambio={(x) => poner({ modo: t.modo, tipo: x, zunchos: t.zunchos, anchoZuncho: t.anchoZuncho, abacos: t.abacos, cargasPlanta: t.cargasPlanta, desnivel: t.desnivel, pendiente: t.pendiente }, true)} />}
           <Segmentado
             etiqueta="contorno"
             valor={t.modo ?? "recuadro"}
@@ -192,16 +195,16 @@ export function PlantillaForjadoPanel({ modelo: m, planta, t, poner, editar }: P
         </Seccion>
       )}
 
-      {(tipo === "maciza" || tipo === "reticular") && (
+      {(tipo === "maciza" || tipo === "reticular" || cargas) && (
         <Seccion titulo="Se pone con el forjado">
           <div className="anadidos">
-            <Anadido dibujo={<ZunchoMini />} on={zunchos} que="Viga de borde en los lados libres.">
+            {tipo !== "unidireccional" && <Anadido dibujo={<ZunchoMini />} on={zunchos} que="Viga de borde en los lados libres.">
               <label className="chk">
                 <input type="checkbox" checked={zunchos} onChange={(x) => poner({ zunchos: x.target.checked })} />
                 <span>Con zunchos</span>
               </label>
               {zunchos && <NumeroCampo etiqueta="ancho zuncho" unidad="m" valor={t.anchoZuncho} onCambio={(anchoZuncho) => poner({ anchoZuncho })} vacio={String(ANCHO_ZUNCHO).replace(".", ",")} ayuda="Un zuncho del canto del forjado en cada lado que no va sobre una viga, un muro, un apoyo lineal u otro forjado: su eje, por el de los pilares del lado (o enrasado por fuera). El forjado no se recorta: lo que cae en el ancho del zuncho y entre su cara y el borde va a la viga. Cerrado por vigas, no pone ninguno." />}
-            </Anadido>
+            </Anadido>}
             {tipo === "reticular" && (
               <Anadido dibujo={<AbacoMini />} on={abacos} que="Macizo en cada pilar, según las luces.">
                 <label className="chk">
@@ -209,6 +212,14 @@ export function PlantillaForjadoPanel({ modelo: m, planta, t, poner, editar }: P
                   <Ayuda texto="Un ábaco macizo en cada pilar que llega al forjado: desde el eje del pilar, el 15 % de la luz de cada lado y en cada dirección de los nervios (hacia un borde sin vano, hasta el borde), redondeado a casetones enteros. Los que se tocan se unen. Después se retocan uno a uno con la herramienta Ábaco.">
                     <span>Con ábacos</span>
                   </Ayuda>
+                </label>
+              </Anadido>
+            )}
+            {cargas && (
+              <Anadido dibujo={<CargaMini />} on={t.cargasPlanta !== false} que={`Las que llevan ya todos los de ${planta}: ${[cargas.cm !== null && `muertas ${n(cargas.cm)}`, cargas.uso && `uso ${n(cargas.uso.q)}`].filter(Boolean).join(" y ")} kN/m².`}>
+                <label className="chk">
+                  <input type="checkbox" checked={t.cargasPlanta !== false} onChange={(x) => poner({ cargasPlanta: x.target.checked })} />
+                  <span>Con las cargas de la planta</span>
                 </label>
               </Anadido>
             )}
