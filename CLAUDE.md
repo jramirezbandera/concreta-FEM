@@ -1739,6 +1739,7 @@
   - **Una zona de viento lleva `sinSembrar`:** no entra en la malla de la losa. No es un campo del modelo: la pone el programa.
   - **Los nombres de los casos cambian** en esos modelos (`W+Y1+e`…).
   - **VC5-a, confirmada por el usuario:** si la forma de la cubierta no está en las tablas, cada agua como si estuviera sola. **Por confirmar:** VC5-b y VC5-c. Los bancos de Chrome no se han pasado.
+- **2026-12-24: una carga lineal hasta el borde de una losa inclinada no compilaba** (de la prueba de uso; `auditoria-4.md` §11). La pendiente de su línea se mide ahora una vez por recta dibujada, no lado a lado. Prueba: `inclinacion.test.ts`.
 - **Siguiente paso:**
   - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);

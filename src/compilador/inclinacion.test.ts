@@ -637,3 +637,40 @@ describe("LI1: las cargas de una barra con un extremo en una losa inclinada, por
     }
   });
 });
+
+describe("una carga lineal que llega al borde de una losa inclinada", () => {
+  // Un pórtico con viguetas horizontales hasta y = 5 y, desde ahí, un faldón al 30 % (de la prueba de uso «casa 1»)
+  const PEND = 0.3;
+  const modelo = (puntos: [number, number][]): ModeloFisico => {
+    const viga = (id: string, a: [number, number], b: [number, number], seccion = "S30") => ({ id, planta: "N1", puntos: [a, b] as [[number, number], [number, number]], seccion });
+    return {
+      plantas: [{ id: "N1", altura: null }, { id: "Cim", altura: 3 }],
+      materiales: [{ id: "HA-30", tipo: "hormigon", fck: 30 }],
+      secciones: [
+        { id: "S30", material: "HA-30", forma: "rectangular", b: 0.3, h: 0.3 },
+        { id: "S12", material: "HA-30", forma: "rectangular", b: 0.12, h: 0.3 },
+      ],
+      pilares: ([[0, 0], [5, 0], [0, 5], [5, 5], [0, 10], [5, 10]] as const).map(([x, y], i) => ({ id: `P${i + 1}`, x, y, desde: "Cim", hasta: "N1", seccion: "S30" })),
+      vigas: [viga("V1", [0, 0], [5, 0]), viga("V2", [0, 5], [5, 5]), viga("V3", [0, 10], [5, 10]), viga("V4", [0, 0], [0, 10]), viga("V5", [5, 0], [5, 10]), viga("V6", [1.05, 0], [1.05, 5], "S12"), viga("V7", [2.5, 0], [2.5, 5], "S12")],
+      losas: [{ id: "L1", planta: "N1", contorno: [[0, 5], [5, 5], [5, 10], [0, 10]], espesor: 0.25, material: "HA-30", plano: [{ x: 0, y: 5 }, { x: 0, y: 10, dz: 5 * PEND }] }],
+      casos: [{ id: "CM", nombre: "Cargas muertas" }],
+      cargas: [{ tipo: "lineal", id: "q", caso: "CM", planta: "N1", puntos, q: [0, 0, -2] }],
+    } as ModeloFisico;
+  };
+  const total = (puntos: [number, number][]) => {
+    const r = valido(compilar(modelo(puntos), OP));
+    return reaccion(r.modelo, resuelto(r)[0]!);
+  };
+  const real = Math.hypot(1, PEND);
+
+  it.each([
+    ["por una vigueta horizontal, hasta la viga del borde", [[1.05, 0], [1.05, 5]], 5],
+    ["la misma, dibujada al revés", [[1.05, 5], [1.05, 0]], 5],
+    ["sigue por el faldón", [[1.05, 0], [1.05, 8]], 5 + 3 * real],
+    ["sigue por el faldón, con un quiebro en el borde", [[1.05, 0], [1.05, 5], [1.05, 8]], 5 + 3 * real],
+    ["por la viga del borde, a través de la pendiente", [[0, 5], [5, 5]], 5],
+    ["por la viga del lado, de la parte horizontal a la inclinada", [[0, 0], [0, 10]], 5 + 5 * real],
+  ] as [string, [number, number][], number][])("%s: compila y pesa lo que mide", (_, puntos, metros) => {
+    expect(Math.abs(total(puntos) / (2 * metros) - 1)).toBeLessThan(1e-9);
+  });
+});

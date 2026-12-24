@@ -277,6 +277,7 @@ Las cargas lineales, las de `borde` (petos) y las de viga sobre una losa, un pa�
 - **Cambia el resultado** de los modelos que ya tenían esas cargas sobre algo inclinado: suben por 1/cos de la pendiente de su línea (+4,4 % al 30 %). Ninguna referencia congelada las tiene: todas salen idénticas.
 - La hipótesis del cálculo y la skill lo dicen. Prueba: `auditoria4.test.ts`.
 - **Queda (leve):** una carga de viga en ejes locales no gira con la viga inclinada: va vertical, ahora con su total por metro real (del lado seguro en vertical; falta la componente horizontal).
+- **Corregido el 2026-12-24 (de la prueba de uso «casa 1»):** una carga lineal sobre una vigueta horizontal que acaba en la viga del borde de un faldón no compilaba (`cargas/perdidas`, 4,6e-5). La pendiente se medía lado a lado del arreglo, y el plano de una losa sigue un poco fuera de ella (`alcance`, para la viga de borde enrasada por fuera): el lado que acababa ahí salía inclinado, con dos factores distintos en la carga física y en la analítica. Ahora se mide una vez por recta dibujada, con `trozosPeso`, y las dos toman el mismo factor. Prueba: `inclinacion.test.ts`.
 
 ## 12. Segunda pasada: lo que quedó sin mirar en §7 (2026-12-11)
 

@@ -1100,19 +1100,51 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
       // A4-11: por metro real: en una losa o un paño inclinados, cada tramo con lo que crece (1/cos de su pendiente)
       const kl = ctx.planta.get(carga.planta)!;
       const incL = inc?.enPlanta(kl) ? inc : null;
-      const sube = (x: number, y: number) => incL!.subida(kl, x, y)?.dz ?? 0;
+      // La pendiente se mide una vez por recta dibujada, con sus trozos (`trozosPeso`, como el peso de una viga),
+      // y no lado a lado del arreglo: el plano de una losa sigue un poco fuera de ella (`alcance`), y un lado que
+      // acaba junto a su borde salía inclinado aunque la viga que lleva la carga sea horizontal
+      const rectasL = incL
+        ? carga.puntos.slice(1).flatMap((B, i) => {
+            const A = carga.puntos[i]!;
+            const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+            if (!(L > 0)) return [];
+            const e = [(B[0] - A[0]) / L, (B[1] - A[1]) / L] as const;
+            return [{ A, e, L, trozos: incL.trozosPeso(kl, A, e, 0, L) }];
+          })
+        : [];
+      /** Un lado (o un trozo suyo), partido donde cambia de plano: [A, B, factor]. */
+      const partes = (A: Vec2, B: Vec2): [Vec2, Vec2, number][] => {
+        const l = Math.hypot(B[0] - A[0], B[1] - A[1]);
+        if (!rectasL.length || !(l > 0)) return [[A, B, 1]];
+        // La recta dibujada de la que es el lado: la más cercana a sus dos extremos
+        const lejos = (r: (typeof rectasL)[number], X: Vec2) => {
+          const s = Math.min(r.L, Math.max(0, (X[0] - r.A[0]) * r.e[0] + (X[1] - r.A[1]) * r.e[1]));
+          return Math.hypot(X[0] - r.A[0] - s * r.e[0], X[1] - r.A[1] - s * r.e[1]);
+        };
+        let r = rectasL[0]!;
+        let d = Infinity;
+        for (const x of rectasL) {
+          const dx = Math.max(lejos(x, A), lejos(x, B));
+          if (dx < d) [r, d] = [x, dx];
+        }
+        const s = (X: Vec2) => (X[0] - r.A[0]) * r.e[0] + (X[1] - r.A[1]) * r.e[1];
+        const [sa, sb] = [s(A), s(B)];
+        // Los cambios de plano dentro del lado (no los que caen en sus extremos, a ε_geom)
+        const tol = Math.min(ctx.op.epsGeom, l / 4);
+        const cortes = r.trozos.slice(1).map(([s0]) => (s0 - sa) / (sb - sa)).filter((x) => x * l > tol && (1 - x) * l > tol).sort((x, y) => x - y);
+        const en = (x: number): Vec2 => (x === 0 ? A : x === 1 ? B : [A[0] + x * (B[0] - A[0]), A[1] + x * (B[1] - A[1])]);
+        const xs = [0, ...cortes, 1];
+        return xs.slice(1).map((x1, i) => {
+          const m = sa + ((xs[i]! + x1) / 2) * (sb - sa);
+          return [en(xs[i]!), en(x1), (r.trozos.find((z) => m <= z[1]) ?? r.trozos.at(-1)!)[2]];
+        });
+      };
+      /** Lo que mide de verdad cada metro en planta de una arista de la malla. */
       const realDe = (A: readonly number[], B: readonly number[]) => {
         if (!incL) return 1;
-        const L = Math.hypot(B[0]! - A[0]!, B[1]! - A[1]!);
-        return L > 0 ? Math.hypot(L, sube(B[0]!, B[1]!) - sube(A[0]!, A[1]!)) / L : 1;
-      };
-      /** Un lado, partido donde cambia de plano: [A, B, factor]. */
-      const partes = (A: Vec2, B: Vec2): [Vec2, Vec2, number][] => {
-        if (!incL) return [[A, B, 1]];
-        const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
-        if (!(L > 0)) return [[A, B, 1]];
-        const e = [(B[0] - A[0]) / L, (B[1] - A[1]) / L];
-        return incL.trozosPeso(kl, A, e, 0, L).map(([s0, s1, f]) => [[A[0] + s0 * e[0]!, A[1] + s0 * e[1]!], [A[0] + s1 * e[0]!, A[1] + s1 * e[1]!], f]);
+        const [P, Q]: [Vec2, Vec2] = [[A[0]!, A[1]!], [B[0]!, B[1]!]];
+        const L = Math.hypot(Q[0] - P[0], Q[1] - P[1]);
+        return L > 0 ? partes(P, Q).reduce((s, [X, Y, f]) => s + f * Math.hypot(Y[0] - X[0], Y[1] - X[1]), 0) / L : 1;
       };
       for (const [a, b] of losas.lineas.get(carga.id) ?? []) {
         const [Xa, Xb] = [Xn(a), Xn(b)];
@@ -1121,7 +1153,7 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
         nodal(c, b, por(carga.q, L / 2), [0, 0, 0]);
       }
       // Fase LV: los lados en el ancho de una viga, a la viga
-      for (const x of losas.lineasAncho.get(carga.id) ?? []) ladoAViga(c, x.ancho, x.A, x.B, incL ? por(carga.q, realDe(x.A, x.B)) : carga.q);
+      for (const x of losas.lineasAncho.get(carga.id) ?? []) for (const [A, B, f] of partes(x.A, x.B)) ladoAViga(c, x.ancho, A, B, f === 1 ? carga.q : por(carga.q, f));
       // C4-e: los lados que no van sobre la malla ni sobre un muro, a los paños; en una planta sin
       // losas ni muros, toda la polilínea. Lo que no cubran se perdería: error
       const unida = losas.lineasUnidas.get(carga.id);
