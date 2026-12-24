@@ -74,3 +74,11 @@ it("el terreno que no está en el diálogo se queda (las capas de los micropilot
   const { rozamiento: _r, ...resto } = terreno;
   expect(cambiando("o-ter-rozamiento", "", base)).toEqual({ terreno: resto, micropilotes: { perforacion: 180 } });
 });
+
+it.each<[string, string, object]>([
+  ["o-control", "I", { control: "I" }],
+  ["o-ejecucion", "A", { ejecucion: "A" }],
+])("FA2: con un material de fábrica, cambiar sólo %s lo guarda", (id, valor, fabrica) => {
+  const base = { ...BASE, modelo: { ...BASE.modelo, materiales: [...BASE.modelo.materiales, { id: "LP", tipo: "fabrica", pieza: "perforado", fk: 4 }] } } as Proyecto;
+  expect(cambiando(id, valor, base)?.fabrica).toEqual(fabrica);
+});

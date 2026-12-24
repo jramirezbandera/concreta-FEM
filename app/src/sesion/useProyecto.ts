@@ -174,10 +174,10 @@ export function soloFueraDelWorker(a: Proyecto | null, b: Proyecto): boolean {
   return true;
 }
 
-/** La obra sin lo que va en cada pedido (los datos de armado, la madera, el incendio, los micropilotes y el hormigón de los planos): lo que el worker lee del proyecto. */
+/** La obra sin lo que va en cada pedido (los datos de armado, la madera, la fábrica, el incendio, los micropilotes y el hormigón de los planos): lo que el worker lee del proyecto. */
 function obraDelWorker(o: unknown): unknown {
   if (!o || typeof o !== "object") return {};
-  const { armado: _a, madera: _m, incendio: _i, micropilotes: _p, hormigon: _h, terreno, ...resto } = o as Record<string, unknown>;
+  const { armado: _a, madera: _m, fabrica: _f, incendio: _i, micropilotes: _p, hormigon: _h, terreno, ...resto } = o as Record<string, unknown>;
   // EP3: las capas del terreno son sólo de los micropilotes, que van con cada pedido
   const { capas: _c, cota: _z, nivelFreatico: _n, ...suelo } = (terreno ?? {}) as Record<string, unknown>;
   return { ...resto, ...(Object.keys(suelo).length ? { terreno: suelo } : {}) };

@@ -1276,6 +1276,44 @@
               "type": "string"
             },
             "tipo": {
+              "const": "fabrica"
+            },
+            "pieza": {
+              "enum": [
+                "bloque-aligerado",
+                "bloque-hueco",
+                "macizo",
+                "macizo-junta-delgada",
+                "perforado"
+              ]
+            },
+            "fb": {
+              "type": "number"
+            },
+            "fm": {
+              "type": "number"
+            },
+            "fk": {
+              "type": "number"
+            },
+            "peso": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "tipo",
+            "pieza"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "tipo": {
               "const": "general"
             },
             "E": {

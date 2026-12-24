@@ -19,11 +19,12 @@ import { conjuntoCombinaciones, seleccionPorDefecto, type ConjuntoCombinaciones 
 import type { Resumen } from "./consultas.ts";
 import { DiagramaBarra } from "../elementos/cargasBarra.ts";
 import type { Consultas } from "../compilador/consultas.ts";
-import type { ModeloFisico, OpcionesCompilacion, Pilar } from "../compilador/fisico.ts";
+import { murosDeFabrica } from "../compilador/fabrica.ts";
+import type { ModeloFisico, Muro, OpcionesCompilacion, Pilar, Seccion } from "../compilador/fisico.ts";
 import { forjadosCubierta } from "../compilador/vientoForjados.ts";
 import { bajadaTributaria, type TramoTributario } from "./tributaria.ts";
 import { avisosTerreno, terreno, type TerrenoLosa } from "./terreno.ts";
-import { ACCIONES_NO_GRAVITATORIAS, anchoSeccion, areaSeccion, cantoSeccion, num, Plantas, Registro, separacion, tipoCaso, UMBRALES, type Comprobacion } from "./sensatez.ts";
+import { ACCIONES_NO_GRAVITATORIAS, anchoSeccion, areaSeccion, cantoSeccion, num, Plantas, Registro, separacion, tipoCaso, tramos, UMBRALES, type Comprobacion } from "./sensatez.ts";
 
 /** Puntos de más (uniformes) en el muestreo de la deformada de cada tramo flexible. */
 export const MUESTRAS = 16;
@@ -68,6 +69,45 @@ export function gravedad(q: Consultas, casos: readonly string[], factor: number)
   });
   const nombre = `${factor === 1 ? "" : `${String(factor).replace(".", ",")}·`}(${casos.join(" + ")})`;
   return { descripcion: `gravedad ${nombre}`, nombres: [nombre], etiquetas: [nombre], factores: [f] };
+}
+
+/** El ancho de una viga de cualquier forma, m: lo que un muro encuentra debajo. */
+const anchoViga = (s: Seccion | undefined): number => (!s ? 0 : s.forma === "I" || s.forma === "perfil" ? s.perfil.b * 1e-3 : s.forma === "T" ? s.bw : s.forma === "circular" ? s.D : (anchoSeccion(s) ?? 0.3));
+
+/** Paso de las muestras a lo largo de un muro, m. */
+const PASO_MURO = 0.05;
+
+/** Los trozos [s0, s1] del eje de un muro, m desde su primer punto, que en la planta de su base no tienen debajo una viga ni otro muro. */
+export function sinNadaDebajo(f: ModeloFisico, w: Muro): [number, number][] {
+  const r: [number, number][] = [];
+  const ids = f.plantas.map((p) => p.id);
+  const kb = ids.indexOf(w.desde);
+  const seccion = new Map(f.secciones.map((x) => [x.id, x]));
+  const ejes = [
+    ...(f.vigas ?? []).filter((v) => v.planta === w.desde).map((v) => ({ puntos: v.puntos, medio: anchoViga(seccion.get(v.seccion)) / 2 })),
+    ...(f.muros ?? []).filter((m) => m.id !== w.id && ids.indexOf(m.hasta) <= kb && ids.indexOf(m.desde) > kb).map((m) => ({ puntos: m.puntos, medio: m.espesor / 2 })),
+  ].flatMap((e) => tramos(e.puntos).map((t) => ({ ...t, medio: e.medio })));
+  const tapado = (x: number, y: number) =>
+    ejes.some((t) => {
+      const [dx, dy] = [x - t.A[0], y - t.A[1]];
+      const s = Math.max(0, Math.min(t.L, dx * t.u[0] + dy * t.u[1]));
+      return Math.hypot(dx - s * t.u[0], dy - s * t.u[1]) <= t.medio + 1e-6;
+    });
+  let s0 = 0;
+  for (const t of tramos(w.puntos)) {
+    const n = Math.max(1, Math.round(t.L / PASO_MURO));
+    for (let i = 0; i < n; i++) {
+      const s = ((i + 0.5) * t.L) / n;
+      if (tapado(t.A[0] + s * t.u[0], t.A[1] + s * t.u[1])) continue;
+      const [a, b] = [s0 + (i * t.L) / n, s0 + ((i + 1) * t.L) / n];
+      const u = r[r.length - 1];
+      if (u && a - u[1] < 1e-9) u[1] = b;
+      else r.push([a, b]);
+    }
+    s0 += t.L;
+  }
+  // Un hueco entre dos vigas que se cruzan, o un pico en la punta, no es un muro sobre el forjado
+  return r.filter(([a, b]) => b - a > 0.3);
 }
 
 function conjunto(q: Consultas, seleccion: Parameters<typeof conjuntoCombinaciones>[1]): ConjuntoCombinaciones | null {
@@ -372,6 +412,31 @@ export function sensatezResultados(q: Consultas, res: Resumen, opciones?: Opcion
       );
   }
 
+  // ─── Muros de fábrica apeados en un forjado (fase FA, FA-e) ─────────────────────────────────────
+  // La carga por metro es de la «gravedad» con factor 1: la que ve la losa, sin mayorar
+  const apeados = [...murosDeFabrica(f)].map((id) => f.muros!.find((w) => w.id === id)!).filter((w) => w.base === "ninguno");
+  const sobreLosa = new Registro("sensatez/fabrica-sobre-losa", "Muros de fábrica que arrancan de un forjado", "sin una viga ni un muro debajo en algún tramo");
+  for (const w of apeados) {
+    sobreLosa.aplica();
+    const sueltos = sinNadaDebajo(f, w);
+    if (!sueltos.length) continue;
+    const pb = q.perfilBaseMuro(w.id);
+    const g = gravedad(q, grav, 1);
+    let peor = 0;
+    if (pb.valido)
+      for (const t of pb.valor)
+        t.porMetro.forEach((v, j) => {
+          const s = (t.intervalo[j]![0] + t.intervalo[j]![1]) / 2;
+          if (sueltos.some(([a, b]) => s >= a && s <= b)) peor = Math.max(peor, -q.combinar(v, 6, g.factores[0]!)[0]!);
+        });
+    const largo = sueltos.reduce((x, [a, b]) => x + b - a, 0);
+    sobreLosa.aviso(
+      `El muro de fábrica ${w.id} arranca del forjado de ${w.desde} sin una viga ni un muro debajo en ${num(largo)} m${peor > 0 ? `, y le deja hasta ${num(peor)} kN/m sin mayorar (${g.descripcion})` : ""}. El cálculo ya lleva esa carga al forjado; lo normal es ponerle una viga debajo: un forjado que flecta agrieta la fábrica.`,
+      [w.id],
+      { largo, ...(peor > 0 ? { cargaPorMetro: peor } : {}) },
+    );
+  }
+
   // ─── Losas de cimentación (fase LC): el despegue y la tensión admisible ──────────────────────
   const cimentadas = (f.losas ?? []).filter((l) => l.cimentacion);
   const cjTerreno = cjFlechas ?? conjunto(q, { tipo: "casos" });
@@ -390,7 +455,7 @@ export function sensatezResultados(q: Consultas, res: Resumen, opciones?: Opcion
   }
 
   return {
-    comprobaciones: [trib, ev, el, fl, de, ax, ...(traccion.length ? [ct] : []), ...(conFaldones ? [lev] : []), ...(cimentadas.length ? [dsp, ten] : [])].map((r) => r.c),
+    comprobaciones: [trib, ev, el, fl, de, ax, ...(traccion.length ? [ct] : []), ...(conFaldones ? [lev] : []), ...(apeados.length ? [sobreLosa] : []), ...(cimentadas.length ? [dsp, ten] : [])].map((r) => r.c),
     gravedad: grav,
     combinaciones: { flechas: cjFlechas?.descripcion ?? "ninguna", desplomes: cjDesplome?.descripcion ?? "ninguna", axil: cjAxil?.descripcion ?? "ninguna" },
     tributaria: comparados,

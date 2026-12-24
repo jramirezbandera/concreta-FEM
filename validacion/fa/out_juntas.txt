@@ -1,0 +1,66 @@
+1. El edificio de medir.ts: 3 plantas, muro de 240 mm (fk = 4) y pilares de 30 × 30
+
+== Muro interior ==
+variante             N(ELU)/m P1 base   M(ELU)/m P2 cabeza   V muro con viento Y (P1 / P2 / P3), %   |M| pilar P10-0 con G / viento X / viento Y   desplome Y en cubierta, mm
+continuo                262.2              0.00                96 /   96 /   94                     11.31 /  13.65 /   0.88                    0.205
+continuo, m ×0,1        262.2              0.00                96 /   96 /   94                     11.31 /  20.08 /   0.88                    0.205
+junta                   261.8             -0.00                 0 /    0 /    0                     11.43 /  18.45 /  19.54                    4.406
+junta, m ×0,1           261.8             -0.00                 0 /    0 /    0                     11.43 /  21.28 /  19.54                    4.406
+
+== Muro extremo ==
+variante             N(ELU)/m P1 base   M(ELU)/m P2 cabeza   V muro con viento Y (P1 / P2 / P3), %   |M| pilar P10-0 con G / viento X / viento Y   desplome Y en cubierta, mm
+continuo                132.3             -7.81                53 /   52 /   54                     11.85 /  13.26 /  12.76                    2.627
+continuo, m ×0,1        126.3             -1.86                51 /   49 /   50                     10.48 /  17.74 /  13.34                    2.775
+junta                   127.6             -0.00                 0 /    0 /    0                     10.30 /  16.54 /  16.50                    2.996
+junta, m ×0,1           124.8              0.00                 0 /    0 /    0                     10.15 /  18.49 /  16.60                    2.880
+
+2. Un casetón de 3 × 4 m y 2,60 m de alto en la cubierta de un edificio de 2 plantas; muros de 120 y 240 mm; viento de 10 kN en su techo
+
+== 120 mm, continuo, m ×0,1: el techo se mueve  0.571 mm (viento X) y  0.707 mm (viento Y)
+machón     L     N(G)   N(ELU)/m  σd N/mm² |  viento X: V    e/L (0,8G+1,5W)  |  viento Y: V    e/L (0,8G+1,5W)
+M:TECHO:T1:M1  3.00      0.4       1.3     0.010  |      5.05          —          |      0.14          —
+M:TECHO:T2:M1  4.00     41.6      15.6     0.130  |      0.14      0.217          |      5.15      0.267
+M:TECHO:T3:M1  3.00     22.4      10.8     0.090  |      4.84      0.398          |      0.15      0.276
+M:TECHO:T4:M1  4.00     62.2      22.6     0.188  |      0.14      0.089          |      4.78      0.140
+
+== 120 mm, junta, m ×0,1: el techo se mueve  0.978 mm (viento X) y  0.735 mm (viento Y)
+machón     L     N(G)   N(ELU)/m  σd N/mm² |  viento X: V    e/L (0,8G+1,5W)  |  viento Y: V    e/L (0,8G+1,5W)
+M:TECHO:T1:M1  3.00      0.2       1.2     0.010  |      2.00          —          |      0.06          —
+M:TECHO:T2:M1  4.00     42.4      15.9     0.132  |      3.95      0.387          |      4.88      0.241
+M:TECHO:T3:M1  3.00     21.9      10.6     0.089  |      7.88      0.625          |      0.05      0.265
+M:TECHO:T4:M1  4.00     62.1      22.5     0.188  |      3.95      0.177          |      5.05      0.151
+
+== 240 mm, continuo, m ×0,1: el techo se mueve  0.552 mm (viento X) y  0.692 mm (viento Y)
+machón     L     N(G)   N(ELU)/m  σd N/mm² |  viento X: V    e/L (0,8G+1,5W)  |  viento Y: V    e/L (0,8G+1,5W)
+M:TECHO:T1:M1  3.00     -3.2      -0.5    -0.002  |      4.87          —          |      0.17          —
+M:TECHO:T2:M1  4.00     69.9      25.3     0.105  |      0.16      0.144          |      5.05      0.190
+M:TECHO:T3:M1  3.00     24.8      11.7     0.049  |      4.64      0.462          |      0.19      0.336
+M:TECHO:T4:M1  4.00     98.8      35.0     0.146  |      0.18      0.070          |      4.63      0.107
+
+== 240 mm, junta, m ×0,1: el techo se mueve  0.665 mm (viento X) y  0.707 mm (viento Y)
+machón     L     N(G)   N(ELU)/m  σd N/mm² |  viento X: V    e/L (0,8G+1,5W)  |  viento Y: V    e/L (0,8G+1,5W)
+M:TECHO:T1:M1  3.00     -3.3      -0.6    -0.002  |      3.82          —          |      0.00          —
+M:TECHO:T2:M1  4.00     70.4      25.5     0.106  |      1.28      0.173          |      4.81      0.179
+M:TECHO:T3:M1  3.00     24.5      11.6     0.048  |      5.66      0.533          |      0.03      0.326
+M:TECHO:T4:M1  4.00     98.7      35.0     0.146  |      1.27      0.080          |      4.87      0.112
+
+3. El mismo casetón de 120 mm, con las permanentes: lo que baja por cada paño y lo que flecta la losa debajo
+variante                                  N(G) de cada paño, kN (T1 / T2 / T3 / T4)      flecha bajo el centro de T1 / T3, mm
+m ×0,1                                       0.4 /    41.6 /    22.4 /    62.2           1.310 /  1.400
+m ×0,1 y f11 ×0,01                           2.6 /    41.0 /    22.9 /    60.1           1.362 /  1.471
+m ×0,1, f11 y f12 ×0,01                     19.8 /    39.4 /    24.0 /    43.4           1.811 /  1.985
+todo ×0,001 (el muro, sólo como peso)       27.1 /    36.2 /    27.1 /    36.2           1.888 /  2.097
+
+4. Sin junta, el muro como columnas verticales sueltas (m ×0,1, f11 y f12 reducidos): lo que le queda de viento Y
+== Muro interior ==
+f11 y f12     V muro (P1 / P2 / P3), %     |M| pilar P10-0 con viento Y     N(ELU)/m P1 base   e/t en P1, P2 y P3 (cabeza, ELU)
+×1           95.5 /  95.6 /  94.2              0.88                       262.2           0.000 /  0.000 /  0.000
+×0.01        22.6 /  31.8 /  48.8             15.04                       262.3           0.000 /  0.000 /  0.000
+×0.001        2.9 /   4.5 /   8.2             18.96                       262.3           0.000 /  0.000 /  0.000
+×0.0001       0.3 /   0.5 /   0.9             19.48                       262.3           0.000 /  0.000 /  0.000
+== Muro extremo ==
+f11 y f12     V muro (P1 / P2 / P3), %     |M| pilar P10-0 con viento Y     N(ELU)/m P1 base   e/t en P1, P2 y P3 (cabeza, ELU)
+×1           50.9 /  49.2 /  49.8             13.34                       126.3           0.043 /  0.113 /  0.300
+×0.01        24.7 /  29.6 /  38.3             12.97                       126.3           0.043 /  0.113 /  0.300
+×0.001        4.5 /   6.3 /  10.9             15.70                       126.3           0.043 /  0.113 /  0.300
+×0.0001       0.5 /   0.7 /   1.3             16.47                       126.3           0.043 /  0.113 /  0.300

@@ -134,7 +134,7 @@ function materialApoyo(f: Consultas["fisico"], a: ApoyoPieza, planta: string): A
   const id = p ? (p.tramos?.find((t) => t.planta === planta)?.seccion ?? p.seccion) : a.tipo === "viga" ? f.vigas?.find((x) => x.id === a.objeto)?.seccion : undefined;
   const s = f.secciones.find((x) => x.id === id);
   const t = f.materiales.find((x) => x.id === s?.material)?.tipo;
-  return t === "hormigon" ? undefined : t;
+  return t === "hormigon" || t === "fabrica" ? undefined : t;
 }
 
 const CACHE = new WeakMap<Consultas, Portico[]>();
@@ -156,7 +156,7 @@ export function porticosDe(q: Consultas): Portico[] {
     const m = s && f.materiales.find((x) => x.id === s.material);
     const geometria = s && m && m.tipo === "hormigon" && s.forma === "rectangular" ? { b: 1000 * s.b, h: 1000 * s.h, fck: m.fck } : undefined;
     const h = s ? formaSeccion(s)?.h : undefined;
-    const tipoM = m && m.tipo !== "hormigon" ? m.tipo : undefined;
+    const tipoM = m && m.tipo !== "hormigon" && m.tipo !== "fabrica" ? m.tipo : undefined;
     const material = { ...(h ? { canto: 1000 * h } : {}), ...(tipoM ? { material: tipoM } : {}), ...(s && (s.forma === "I" || (s.forma === "perfil" && (s.serie === "UPN" || s.serie === "2UPN"))) ? { alas: s.perfil.tf } : {}) };
     // Las estaciones de una viga inclinada van en su largo real, y las de sus puntos salen en planta
     const cuesta = inclinada(q, v.id);

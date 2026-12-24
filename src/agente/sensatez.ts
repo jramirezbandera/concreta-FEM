@@ -36,6 +36,7 @@ import { volumenReticular } from "../compilador/reticular.ts";
 import type { TipoAccion } from "../combinaciones/generador.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { Vec3 } from "../motor/modelo.ts";
+import { fkFabrica } from "../normas/cteFabrica.ts";
 import { cargasPorPlanta, type Resumen } from "./consultas.ts";
 import { modeloEscrito } from "./modeloEscrito.ts";
 import { proponerFaldones } from "../editor/faldones.ts";
@@ -46,6 +47,8 @@ import { casiAlineados as gruposCasiAlineados, distancia, textoGrupo, TOLERANCIA
 export const UMBRALES = {
   /** Altura de planta, m; en la más baja (los arranques), sólo el máximo. */
   altura: [2.2, 8],
+  /** fk de una fábrica, N/mm² (la tabla 4.4 del DB SE-F va de 1 a 10). */
+  fkFabrica: [0.5, 15],
   /** Espesor de losa o muro, m. */
   espesor: [0.08, 2],
   /** b, h o D de una sección, m (en una T, h y bf). */
@@ -350,6 +353,13 @@ function datos(f: ModeloFisico): Registro[] {
     if (m.tipo === "general") {
       mat.peor(salida(m.E, U.E), `${m.id}: E = ${num(m.E)} kN/m²`);
       if (fuera(m.E, U.E)) mat.aviso(`El material ${m.id} tiene E = ${num(m.E)} kN/m² (${rango(U.E, "kN/m²")}): ¿está en MPa?`, [m.id], { E: m.E });
+    }
+    if (m.tipo === "fabrica") {
+      const fk = fkFabrica(m);
+      if (fk !== null) {
+        mat.peor(salida(fk, U.fkFabrica), `${m.id}: fk = ${num(fk)} N/mm²`);
+        if (fuera(fk, U.fkFabrica)) mat.aviso(`La fábrica ${m.id} tiene fk = ${num(fk)} N/mm² (${rango(U.fkFabrica, "N/mm²")}): ¿está en kN/m² o en kg/cm²?`, [m.id], { fk });
+      }
     }
     // Un peso 0 es un modelo sin peso propio, deliberado (lo dice «sin peso propio» si hace falta)
     const g = gammaMaterial(m);

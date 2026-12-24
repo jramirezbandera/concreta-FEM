@@ -23,6 +23,7 @@ import { avisarAbacosUnidos, errorPilaresSinAbaco, resolverAbacos } from "./abac
 import { anchoUnion } from "./anchosVigas.ts";
 import { construirCimentacion, hipotesisCimentacion, hipotesisTerrenoMuros, hipotesisTerrenoVigas } from "./cimentacion.ts";
 import { resolverBordes } from "./bordes.ts";
+import { hipotesisFabrica, MULTIPLICADORES_FABRICA, sinArriostrar } from "./fabrica.ts";
 import { hipotesisFaldones, resolverFaldones } from "./faldones.ts";
 import { avisarEscalones, avisarPeraltadas } from "./desniveles.ts";
 import { esHipotesisHorizontal, hipotesisSegundoOrden } from "./segundoOrden.ts";
@@ -383,7 +384,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
     const mw = ctx.muros[lm.w]!;
     const k = (cuenta.get(mw.muro.id) ?? 0) + 1;
     cuenta.set(mw.muro.id, k);
-    laminas.push({ id: `${mw.muro.id}:${k}`, nudos: lm.nudos.map((n) => nuevo[n]!) as unknown as LaminaAnalitica["nudos"], material: mw.material, eje1: [lm.eje1[0], lm.eje1[1], 0] });
+    laminas.push({ id: `${mw.muro.id}:${k}`, nudos: lm.nudos.map((n) => nuevo[n]!) as unknown as LaminaAnalitica["nudos"], material: mw.material, eje1: [lm.eje1[0], lm.eje1[1], 0], ...(mw.fabrica ? { multiplicadores: MULTIPLICADORES_FABRICA } : {}) });
   }
 
   // Barras con offsets (del nudo al extremo del tramo flexible)
@@ -684,6 +685,26 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
     if (diag.hayErrores) return fallo();
   }
 
+  // FA: lo que apoya en un muro de fábrica no puede depender de él para no moverse de lado
+  const deFabrica = ctx.muros.filter((w) => w.fabrica).map((w) => w.muro.id);
+  if (deFabrica.length) {
+    const sueltos = sinArriostrar(modelo, (i) => {
+      const lm = losas.muros[i - losas.laminas.length];
+      return lm && ctx.muros[lm.w]!.fabrica ? ctx.muros[lm.w]!.muro.id : null;
+    });
+    if (sueltos.length) {
+      const ids = [...new Set(sueltos.map((x) => x.muro))].sort();
+      const plantas = ctx.plantas.map((p) => p.id).filter((p) => sueltos.some((x) => mapNudos[x.nudo]?.planta === p));
+      diag.error(
+        "muro/fabrica-sin-arriostrar",
+        `Lo que apoya en ${ids.length === 1 ? "el muro de fábrica" : "los muros de fábrica"} ${ids.join(", ")}${plantas.length ? ` (${plantas.length === 1 ? "planta" : "plantas"} ${plantas.join(", ")})` : ""} no está sujeto de lado por nada más: sin la fábrica, el viento o el sismo lo moverían. El programa no cuenta con los muros de fábrica para arriostrar. Haga que suban pilares o muros de hormigón hasta ahí o, si es un casetón, quítelo del modelo y ponga su peso y su viento como cargas.`,
+        ids,
+        { plantas },
+      );
+      return fallo();
+    }
+  }
+
   // MD3: los giros que nadie sujeta en los nudos de las barras (una cumbre articulada, una hilera que rueda)
   const giros = girosLibres(modelo, piezas.barras.flatMap((b, i) => (b.tipo === "barra" ? [i] : [])));
   if (giros.length) modelo = { ...modelo, muelles: [...(modelo.muelles ?? []), ...giros.map((g) => g.muelle)] };
@@ -795,6 +816,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
       ...hipotesis(ctx, op, piezas, losas, panos, modificadoresDe, equilibrio, barras.some((b) => b.offsets), cargas.alDiafragma.filter((id) => !delViento.has(id)), planas),
       ...[hipotesisCimentacion(ctx, cimentacion.porLosa), hipotesisTerrenoVigas(cimentacion.porViga), hipotesisTerrenoMuros(ctx, cimentacion.porMuro)].filter((h): h is string => h !== null),
       ...[hipotesisInclinacion(ctx, [...new Set(topo.tramos.filter((tv) => tv.rampa !== undefined).map((tv) => tv.viga.id))], [...new Set([...piezas.cambiosPilar.keys()].map((c) => c.slice(0, c.lastIndexOf("@"))))], [...piezas.cabezasRampa.keys()])].filter((h): h is string => h !== null),
+      ...(deFabrica.length ? [hipotesisFabrica(deFabrica)] : []),
       ...[hipotesisFaldones(fisico)].filter((h): h is string => h !== null),
       ...(viento.calculo?.viento ? [hipotesisViento(viento.calculo.viento, fisico)] : []),
       ...(sismo ? [hipotesisSismo(sismo, enNudos?.motivo)] : []),

@@ -3,6 +3,7 @@
  * `seccion3D()`), el peso por metro, el canto y la huella en planta de un pilar.
  */
 import type { SeccionBarra } from "../elementos/barra.ts";
+import { fabricaElastica } from "../normas/cteFabrica.ts";
 import { maderaElastica } from "../secciones/madera.ts";
 import { acero, circular, hormigon, perfilI, perfilSerie, rectangular, seccionT, type Material as MaterialElastico } from "../secciones/seccion3D.ts";
 import type { Material, Seccion } from "./fisico.ts";
@@ -20,8 +21,8 @@ export interface SeccionCompilada {
   huella: FormaHuella | null;
   /** Ancho del alma (bw de una T, tw de una I, b, D), m; 0 si no se conoce (C4-a.1: la vigueta que toca una viga paralela). */
   alma: number;
-  /** Tipo de material (para los modificadores por material, D4). */
-  material: Material["tipo"];
+  /** Tipo de material (para los modificadores por material, D4). La fábrica sólo va en muros (`validar`). */
+  material: Exclude<Material["tipo"], "fabrica">;
   /** Forma de la sección física (C2-g: sólo las rectangulares de hormigón solapan su peso con la losa). */
   forma: Seccion["forma"];
 }
@@ -34,6 +35,10 @@ export function materialElastico(m: Material): { elastico: MaterialElastico; pes
       return { elastico: acero(m.E ?? 210000), peso: m.peso ?? 78.5 };
     case "madera": {
       const { E, G, peso } = maderaElastica(m.clase);
+      return { elastico: { E, G }, peso: m.peso ?? peso };
+    }
+    case "fabrica": {
+      const { E, G, peso } = fabricaElastica(m);
       return { elastico: { E, G }, peso: m.peso ?? peso };
     }
     case "general":
@@ -86,5 +91,5 @@ export function compilarSeccion(s: Seccion, m: Material, cortante: boolean): Sec
     delete barra.Avz;
   }
   const alma = s.forma === "T" ? s.bw : s.forma === "I" || s.forma === "perfil" ? s.perfil.tw * 1e-3 : s.forma === "circular" ? s.D : (s.b ?? 0);
-  return { barra, peso: peso * barra.A, canto, huella, alma, material: m.tipo, forma: s.forma };
+  return { barra, peso: peso * barra.A, canto, huella, alma, material: m.tipo === "fabrica" ? "general" : m.tipo, forma: s.forma };
 }

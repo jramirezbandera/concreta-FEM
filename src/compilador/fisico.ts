@@ -50,6 +50,7 @@ import type { Psi, PsiNombrado } from "../combinaciones/psi.ts";
 import type { ModificadoresBarra } from "../elementos/barra.ts";
 import type { MultiplicadoresLamina } from "../elementos/lamina.ts";
 import type { Seis, Vec3 } from "../motor/modelo.ts";
+import type { PiezaFabrica } from "../normas/cteFabrica.ts";
 import type { ClaseMadera } from "../secciones/madera.ts";
 import type { PerfilCatalogo, SerieSeccionOtra } from "../secciones/seccion3D.ts";
 
@@ -108,6 +109,24 @@ export type Material =
       /** Clase resistente: conífera aserrada (C14 a C50), frondosa (D18 a D80) o laminada encolada homogénea (GL24h a GL32h). */
       clase: ClaseMadera;
       /** Peso específico, kN/m³. Por defecto, el de la densidad media de su clase. */
+      peso?: number;
+    }
+  | {
+      id: string;
+      /**
+       * Fábrica (fase FA), sólo para muros de carga. fk es la escrita o, sin ella, la de la tabla 4.4 del DB SE-F
+       * con la pieza, fb y fm. El muro baja las cargas verticales como columnas sueltas: no cuenta para el
+       * viento ni para el sismo.
+       */
+      tipo: "fabrica";
+      pieza: PiezaFabrica;
+      /** Resistencia normalizada a compresión de las piezas, N/mm²: 5, 10, 15, 20 o 25. */
+      fb?: number;
+      /** Resistencia a compresión del mortero, N/mm²: con cada fb, los de la tabla 4.4 (2,5 o 3,5; 5 o 7,5; 7,5 o 10; 10 o 15; 15). */
+      fm?: number;
+      /** Resistencia característica a compresión de la fábrica, N/mm²: manda sobre la de la tabla. */
+      fk?: number;
+      /** Peso específico, kN/m³. Por defecto, uno corriente de su pieza (18 macizo, 15 perforado, 14 bloque aligerado, 12 bloque hueco). */
       peso?: number;
     }
   | {
@@ -732,7 +751,7 @@ export interface Muro {
   hasta: string;
   /** Espesor, m. */
   espesor: number;
-  /** Material: hormigón o general. */
+  /** Material: hormigón, fábrica (fase FA) o general. */
   material: string;
   /**
    * Vínculo de la base (C3-f). Por defecto, "empotrado" (todos los nudos de la base). "ninguno": el

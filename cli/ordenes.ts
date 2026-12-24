@@ -40,6 +40,7 @@ import { esDwg, leerDwg } from "../src/dwg/lector.ts";
 import { serializar } from "../src/editor/serializar.ts";
 import { armadoPropuesto, comprobarPilares } from "../src/comprobaciones/pilares.ts";
 import { contextosDe } from "../src/comprobaciones/madera/comprobar.ts";
+import { contextoFabrica } from "../src/comprobaciones/fabrica/datos.ts";
 import { resumenIncendio } from "../src/comprobaciones/incendio/resultado.ts";
 import { comprobarBarras } from "../src/comprobaciones/barras.ts";
 import { comprobarViguetas, panosDeMadera } from "../src/comprobaciones/viguetas.ts";
@@ -926,7 +927,7 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
   if (rg && !rg.valido) return mala(rg.diagnosticos);
   const rl = conLosas ? comprobarLosas(q, l.proyecto.armado?.forjados, datos, { ...(idsLosas.length ? { ids: idsLosas } : {}), proponer: armar, filas, ...(fuego ? { incendio: fuego } : {}), ...(l.proyecto.armado ? { bases: l.proyecto.armado } : {}) }) : null;
   if (rl && !rl.valido) return mala(rl.diagnosticos);
-  const rm = conMuros ? comprobarMuros(q, l.proyecto.armado?.muros, datos, { ...(idsMuros.length ? { ids: idsMuros } : {}), proponer: armar, filas, ...(fuego ? { incendio: fuego } : {}) }) : null;
+  const rm = conMuros ? comprobarMuros(q, l.proyecto.armado?.muros, datos, { ...contextoFabrica(l.proyecto.obra, l.proyecto.armado), ...(idsMuros.length ? { ids: idsMuros } : {}), proponer: armar, filas, ...(fuego ? { incendio: fuego } : {}) }) : null;
   if (rm && !rm.valido) return mala(rm.diagnosticos);
   // El punzonamiento, con el armado de las losas: al armar, el que se propone (el de todas: hace falta el de las losas de los pilares dados)
   let forjados = l.proyecto.armado?.forjados;

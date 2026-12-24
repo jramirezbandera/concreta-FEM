@@ -55,7 +55,7 @@ export interface ParteInforme {
   /** «N1 → N2», «vano 1 · P1 – P2», «maciza», «N2 · L1», «centrada». */
   parte: string;
   pieza: string;
-  origen: "proyecto" | "propuesto" | "sin-armado" | "sin-armadura" | "no-aplica" | "acero" | "madera";
+  origen: "proyecto" | "propuesto" | "sin-armado" | "sin-armadura" | "no-aplica" | "acero" | "madera" | "fabrica";
   texto?: string;
   cumple: boolean;
   aprovechamiento: number | null;
@@ -102,12 +102,13 @@ export interface DatosInforme {
 
 const NOMBRE_TIPO: Record<ComprobacionesInforme["tipos"][number]["tipo"], string> = { pilares: "Pilares (tramos)", encepados: "Encepados de micropilotes", vigas: "Vigas (vanos)", losas: "Losas", punzonamiento: "Punzonamiento (uniones)", muros: "Muros", zapatas: "Zapatas", zapatasCorridas: "Zapatas corridas", vigasCimentacion: "Vigas de cimentación" };
 
-type EstadoParte = "no se comprueba" | "sin armado" | "no cumple" | "cumple, con algo sin comprobar" | "cumple";
+type EstadoParte = "sin comprobar" | "no se comprueba" | "sin armado" | "no cumple" | "cumple, con algo sin comprobar" | "cumple";
 
 /** El estado de una parte en palabras (el de la tabla de Comprobación). */
 export function estadoParte(x: ParteInforme): EstadoParte {
   if (x.origen === "no-aplica") return "no se comprueba";
   if (x.origen === "sin-armado") return "sin armado";
+  if (x.origen === "fabrica" && !x.cumple && x.aprovechamiento === null) return "sin comprobar";
   if (!x.cumple) return "no cumple";
   return x.pendientes.length ? "cumple, con algo sin comprobar" : "cumple";
 }
@@ -525,14 +526,14 @@ function seccionComprobaciones(c: ComprobacionesInforme, b: Bloque[]): void {
       String(n("cumple") + n("cumple, con algo sin comprobar")),
       String(n("no cumple")),
       String(n("sin armado")),
-      String(n("cumple, con algo sin comprobar")),
+      String(n("cumple, con algo sin comprobar") + n("sin comprobar")),
       String(n("no se comprueba")),
       peor ? `${num(peor.aprovechamiento!, 3)} (${peor.pieza}, ${peor.parte}${peor.manda ? `: ${peor.manda.descripcion}` : ""})` : "—",
     ];
   };
   b.push({ tipo: "tabla", cabecera: ["Tipo", "Partes", "Cumplen", "No cumplen", "Sin armado", "Con algo sin comprobar", "No se comprueban", "Peor aprovechamiento"], numericas: [1, 2, 3, 4, 5, 6], filas: c.tipos.map(fila) });
   // Lo que no cumple, primero; luego lo que no tiene armado y lo que tiene algo sin comprobar
-  const orden: Record<EstadoParte, number> = { "no cumple": 0, "sin armado": 1, "cumple, con algo sin comprobar": 2, "no se comprueba": 3, cumple: 4 };
+  const orden: Record<EstadoParte, number> = { "no cumple": 0, "sin comprobar": 1, "sin armado": 2, "cumple, con algo sin comprobar": 3, "no se comprueba": 4, cumple: 5 };
   const malas = c.tipos
     .flatMap((t, i) => t.partes.map((x, j) => ({ t: t.tipo, x, i, j, e: estadoParte(x) })))
     .filter((y) => y.e !== "cumple" && y.e !== "no se comprueba")

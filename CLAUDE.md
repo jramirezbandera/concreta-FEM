@@ -1739,6 +1739,21 @@
   - **Una zona de viento lleva `sinSembrar`:** no entra en la malla de la losa. No es un campo del modelo: la pone el programa.
   - **Los nombres de los casos cambian** en esos modelos (`W+Y1+e`…).
   - **VC5-a, confirmada por el usuario:** si la forma de la cubierta no está en las tablas, cada agua como si estuviera sola. **Por confirmar:** VC5-b y VC5-c. Los bancos de Chrome no se han pasado.
+- **2026-12-24: plan de la fase FA, los muros de carga de fábrica en versión básica** (`docs/fem3d/fabrica.md`; pedido por el usuario, antes que las escaleras). **FA-a…FA-i, decididas por el usuario el mismo día como se recomendaban:** los casetones (FA4) se deciden al final.
+  - **Medido** (`validacion/fa/`): escrito hoy con el material «general», el muro se lleva hasta el 96 % del viento y el hormigón queda del lado inseguro. Como columnas verticales sueltas (f11 y f12 ×0,0001), menos del 1,5 %, sin tocar el motor.
+  - **Sin análisis no lineal:** la falta de tracción va en la comprobación, con el Φ del DB SE-F y no el de Concreta, que da de más (el encargo para arreglarlo allí, en `docs/concreta-fallo-fabrica.md`).
+  - **La NCSE-02 (4.4.1)** no admite mezclar soluciones portantes con ac ≥ 0,08 g ni muros interiores de menos de 12 cm: medio pie no vale.
+  - **Las escaleras,** lo hablado, en su §9: aparte, con sus reacciones al edificio.
+- **2026-12-24: FA1 hecho, los muros de carga de fábrica en el cálculo** (`docs/fem3d/fabrica.md` §11). Sin ellos, los mismos bits.
+  - **Material** `fabrica`, sólo para muros (tabla 4.4 del DB SE-F o `fk`). El muro baja las cargas verticales como columnas sueltas (`src/compilador/fabrica.ts`): no se lleva viento ni sismo ni empotra los forjados.
+  - **Nada puede arriostrarse con ella:** error `muro/fabrica-sin-arriostrar`. Un casetón de fábrica se mete como cargas.
+  - Sale con `origen: "fabrica"`. **Cualquier sitio que liste muros tiene que contar con ellos.**
+  - **Corregido de paso:** un muro apeado que empieza a media viga, con losa a los lados, no compilaba.
+- **2026-12-24: FA2 hecho, los muros de fábrica se comprueban** (`docs/fem3d/fabrica.md` §12). El cálculo no cambia.
+  - **DB SE-F** (`src/comprobaciones/fabrica/`): compresión con las excentricidades de la norma, esbeltez, espesor y apoyos de vigas, por ventanas de 1 m. Con el sismo del programa, los límites de la NCSE-02 (4.4). Si falla, qué fk o qué espesor haría falta.
+  - **Queda «sin comprobar»** el viento contra un muro de fachada, el que tira y el fuego.
+  - **Los datos,** fuera de la huella: `obra.fabrica` (control y ejecución) y `armado.fabrica.<muro>` (`entrega`, `interior`).
+  - **Por confirmar por el usuario:** FA2-a…FA2-e. **Sigue** FA3 (zapata, dibujo y planos). Los bancos de Chrome no se han pasado.
 - **2026-12-24: una carga lineal hasta el borde de una losa inclinada no compilaba** (de la prueba de uso; `auditoria-4.md` §11). La pendiente de su línea se mide ahora una vez por recta dibujada, no lado a lado. Prueba: `inclinacion.test.ts`.
 - **2026-12-24: CP, las cargas por plantas** (de la prueba de uso; `docs/fem3d/cargas-planta.md`). En Cargas, «Por plantas»: las cargas muertas y el uso de cada planta, de una vez en todos sus forjados.
   - **Sin ningún dato nuevo en el proyecto:** escribe una carga de superficie por forjado y caso, y lo que enseña sale de las que hay (`src/editor/cargasPlanta.ts`). Lo demás (zonas, lineales, otros casos) no se toca.

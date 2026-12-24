@@ -27,6 +27,9 @@ import { ejeVigueta, panosDeMadera, pasosViguetas, viguetasDe } from "../comprob
 import { hayIncendio } from "../comprobaciones/incendio/exigencia.ts";
 import type { ResultadoIncendio } from "../comprobaciones/incendio/resultado.ts";
 import { contextosDe } from "../comprobaciones/madera/comprobar.ts";
+import type { SeccionFabrica } from "../comprobaciones/fabrica/comprobar.ts";
+import { contextoFabrica } from "../comprobaciones/fabrica/datos.ts";
+import { murosDeFabrica } from "../compilador/fabrica.ts";
 import { AGOTAMIENTO as AG_PILARES, armadoPropuesto, pasosPilares } from "../comprobaciones/pilares.ts";
 import { solapesPilar } from "../comprobaciones/armar/pilares.ts";
 import { reglasSismo, zonaSismoPilar } from "../comprobaciones/sismoArmado.ts";
@@ -93,6 +96,8 @@ export interface ObraZapatas {
   micropilotes?: ObraProyecto["micropilotes"];
   /** Fase MD: la clase de servicio de la madera y su flecha (`obra.madera`), para pilares, vigas y barras. */
   madera?: ObraProyecto["madera"];
+  /** Fase FA: el control y la ejecución de los muros de fábrica (`obra.fabrica`). */
+  fabrica?: ObraProyecto["fabrica"];
   /** Fase IN: las resistencias al fuego y las protecciones de la obra (`obra.incendio`). */
   incendio?: ObraProyecto["incendio"];
 }
@@ -115,9 +120,21 @@ function obraDeDatos(datos: DatosArmado | undefined, o: ObraZapatas): ObraProyec
   return { ...(datos ? { armado: datos } : {}), ...(o.terreno ? { terreno: o.terreno } : {}), ...(o.hormigon ? { materiales: { zapatas: o.hormigon } } : {}), ...(o.micropilotes ? { micropilotes: o.micropilotes } : {}) };
 }
 
+/** FA2: lo que se supone al comprobar un muro de fábrica (`comprobaciones/fabrica/comprobar.ts`). */
+const HIPOTESIS_FABRICA = [
+  "Cada forjado carga el muro a un cuarto de su espesor del eje, por su lado; la excentricidad sale de la diferencia entre los dos lados, con uno cargado del todo y el otro sólo con la carga permanente si es peor.",
+  "El muro va articulado en su pie: a media altura queda la mitad del momento de la cabeza.",
+  "La excentricidad en la cabeza no pasa de 0,4 veces el espesor: más allá el muro reacciona por capacidad y puede abrirse una fisura en la cara contraria.",
+  "La altura de pandeo es la libre entre forjados. Los muros transversales no se cuentan.",
+  "La carga se mide en ventanas de 1 m, con el peso del muro.",
+];
+
+/** Lo de la obra que se da a las comprobaciones de los pilares, las vigas, las losas y los muros. */
+const obraDePiezas = (o: ObraZapatas): ObraProyecto => ({ ...(o.madera ? { madera: o.madera } : {}), ...(o.fabrica ? { fabrica: o.fabrica } : {}), ...(o.incendio ? { incendio: o.incendio } : {}) });
+
 /** Los datos de la obra de los que depende lo comprobado de un tipo, en texto (la clave de la caché). */
 const obraClaveDe = (datos: DatosArmado | undefined, o: ObraZapatas, tipo: TipoComprobacion) =>
-  tipo === "zapatas" ? JSON.stringify([datos ?? null, o.terreno ?? null, o.hormigon ?? null]) : tipo === "encepados" ? JSON.stringify([datos ?? null, o.terreno ?? null, o.hormigon ?? null, o.micropilotes ?? null]) : tipo === "pilares" || tipo === "vigas" ? JSON.stringify([datos ?? null, o.madera ?? null, o.incendio ?? null]) : tipo === "losas" || tipo === "muros" ? JSON.stringify([datos ?? null, o.incendio ?? null]) : JSON.stringify(datos ?? null);
+  tipo === "zapatas" ? JSON.stringify([datos ?? null, o.terreno ?? null, o.hormigon ?? null]) : tipo === "encepados" ? JSON.stringify([datos ?? null, o.terreno ?? null, o.hormigon ?? null, o.micropilotes ?? null]) : tipo === "pilares" || tipo === "vigas" ? JSON.stringify([datos ?? null, o.madera ?? null, o.incendio ?? null]) : tipo === "losas" ? JSON.stringify([datos ?? null, o.incendio ?? null]) : tipo === "muros" ? JSON.stringify([datos ?? null, o.incendio ?? null, o.fabrica ?? null]) : JSON.stringify(datos ?? null);
 /** ZT y ZT2: la zapata va en el cálculo, sobre el terreno: la presión de sus muelles. */
 function datosTerreno(t: { balasto: number; maxima: number; media: number; minima: number; comb: string } | undefined, donde: string): DatoFicha[] {
   if (!t) return [];
@@ -134,7 +151,7 @@ const obraClave = (s: Sesion, tipo: TipoComprobacion) => obraClaveDe(s.datosArma
 
 /** Lo de la obra con lo que se comprueban las zapatas, de un proyecto (`obra.terreno` y `obra.materiales.zapatas`). */
 export function obraZapatasDeObra(ob: ObraProyecto | undefined): ObraZapatas {
-  return { ...(ob?.terreno ? { terreno: ob.terreno } : {}), ...(ob?.materiales?.zapatas ? { hormigon: ob.materiales.zapatas } : {}), ...(ob?.micropilotes ? { micropilotes: ob.micropilotes } : {}), ...(ob?.madera ? { madera: ob.madera } : {}), ...(ob?.incendio ? { incendio: ob.incendio } : {}) };
+  return { ...(ob?.terreno ? { terreno: ob.terreno } : {}), ...(ob?.materiales?.zapatas ? { hormigon: ob.materiales.zapatas } : {}), ...(ob?.micropilotes ? { micropilotes: ob.micropilotes } : {}), ...(ob?.madera ? { madera: ob.madera } : {}), ...(ob?.fabrica ? { fabrica: ob.fabrica } : {}), ...(ob?.incendio ? { incendio: ob.incendio } : {}) };
 }
 
 /** De los contextos de MD e IN, el del incendio: lo que usan las losas y los muros. */
@@ -180,7 +197,7 @@ export interface ParteComprobada {
    * llevar). `no-aplica`: un pilar que atraviesa la losa sin unión por su huella (dentro del ancho de
    * sus vigas): no tiene punzonamiento que comprobar, y `pendientes` dice por qué.
    */
-  origen: "proyecto" | "propuesto" | "sin-armado" | "sin-armadura" | "no-aplica" | "acero" | "madera";
+  origen: "proyecto" | "propuesto" | "sin-armado" | "sin-armadura" | "no-aplica" | "acero" | "madera" | "fabrica";
   /** «4Ø16 + 4Ø12 (caras b) · cØ6/140». */
   texto?: string;
   cumple: boolean;
@@ -289,7 +306,7 @@ export type GeometriaParte =
    * (la de los refuerzos y las franjas), su alto, las cotas de las plantas sobre su base, sus tramos y sus
    * huecos (alturas sobre la base).
    */
-  | { tipo: "muros"; espesor: number; largo: number; zBase: number; alto: number; plantas: { id: string; z: number }[]; tramos: [number, number][]; huecos: { id: string; desde: number; hasta: number; z0: number; z1: number }[]; /** §16: lo que su despiece necesita además del armado. */ despiece?: { geometria: GeometriaDespieceMuro; datos: DatosDespieceMuro; /** §17: su eje en planta y el eje de replanteo de cada tramo. */ puntos?: Vec2[]; ejes?: (string | null)[] } }
+  | { tipo: "muros"; /** FA2: de un muro de fábrica, su fk y la sección que manda. */ fabrica?: { fk: number; seccion?: SeccionFabrica }; espesor: number; largo: number; zBase: number; alto: number; plantas: { id: string; z: number }[]; tramos: [number, number][]; huecos: { id: string; desde: number; hasta: number; z0: number; z1: number }[]; /** §16: lo que su despiece necesita además del armado. */ despiece?: { geometria: GeometriaDespieceMuro; datos: DatosDespieceMuro; /** §17: su eje en planta y el eje de replanteo de cada tramo. */ puntos?: Vec2[]; ejes?: (string | null)[] } }
   /**
    * MU5: la zapata corrida de un muro: el espesor del muro (m), su lindero, cada tramo con su largo, su
    * ancho, sus vuelos, cómo se equilibra y su contorno en planta (m, globales), o la zapata común.
@@ -398,7 +415,7 @@ function armadoDe(tipo: TipoComprobacion, id: string, a: ArmadoProyecto | undefi
   if (tipo === "pilares") return `${texto(a?.pilares?.[id])}|${texto(a?.acero?.[id])}|${texto(a?.madera?.[id])}|${texto(a?.incendio?.[id])}`;
   if (tipo === "vigas") return `${texto(a?.vigas?.[id])}|${texto(a?.acero?.[id])}|${texto(a?.madera?.[id])}|${texto(a?.incendio?.[id])}`;
   if (tipo === "losas") return `${texto(a?.forjados?.[id])}|${texto(a?.incendio?.[id])}`;
-  if (tipo === "muros") return `${texto(a?.muros?.[id])}|${texto(a?.incendio?.[id])}`;
+  if (tipo === "muros") return `${texto(a?.muros?.[id])}|${texto(a?.incendio?.[id])}|${texto(a?.fabrica?.[id])}`;
   if (tipo === "zapatas") {
     // MU5: la zapata corrida de un muro, con el armado del muro (su arranque, MU-j); un pilar al que llega
     // una centradora de una corrida, con todas las corridas (su descarga entra en la zapata del pilar)
@@ -922,7 +939,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
     return { valido: true, valor: { fichas, diagnosticos: r.diagnosticos } };
   }
   if (tipo === "muros") {
-    const r = yield* pasosMuros(q, a?.muros, datos, { ids, filas: true, ...soloIncendio(contextosDe(obra, a)) });
+    const r = yield* pasosMuros(q, a?.muros, datos, { ids, filas: true, ...soloIncendio(contextosDe(obra, a)), ...contextoFabrica(obra, a) });
     if (!r.valido) return r;
     const cotas = cotasPlantas(q.fisico.plantas);
     const lugarMuro = (f: { franja?: string; l?: number; cara?: string; valor?: string; limite?: string }) => [f.franja, f.l !== undefined ? `a ${numeroFijo(f.l, 2)} m` : undefined, f.cara ? `cara ${f.cara}` : undefined].filter(Boolean).join(" · ") || lugarZapata(f);
@@ -932,11 +949,21 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
       const kb = q.fisico.plantas.findIndex((x) => x.id === m.desde);
       const d: DatoFicha[] = [
         { nombre: "Espesor", valor: m.espesor, unidad: "m" },
-        { nombre: "Combinaciones de ELU", valor: m.combinaciones },
-        { nombre: "Estaciones comprobadas", valor: m.estaciones },
+        ...(m.fabrica
+          ? [
+              { nombre: "Resistencia característica (fk)", valor: m.fabrica.hipotesis.fk, unidad: "N/mm²" },
+              { nombre: "Coeficiente de seguridad (γM)", valor: `${numeroFijo(m.fabrica.hipotesis.gamma, 1)} (control ${m.fabrica.hipotesis.control}, ejecución ${m.fabrica.hipotesis.ejecucion}); con sismo, ${numeroFijo(m.fabrica.hipotesis.gammaExtraordinaria, 1)}` },
+              ...(m.fabrica.seccion ? [{ nombre: "Altura de cálculo", valor: m.fabrica.seccion.hd / 1000, unidad: "m" }, { nombre: "Excentricidad que manda", valor: m.fabrica.seccion.e, unidad: "mm" }] : []),
+              { nombre: "Combinaciones de ELU", valor: m.combinaciones },
+              { nombre: "Ventanas de 1 m comprobadas", valor: m.estaciones },
+            ]
+          : [
+              { nombre: "Combinaciones de ELU", valor: m.combinaciones },
+              { nombre: "Estaciones comprobadas", valor: m.estaciones },
+            ]),
       ];
       if (m.pantalla) d.push({ nombre: "Pantalla frente al sismo", valor: `${m.pantalla.comprobada ? "sí" : "no"}${m.pantalla.comprobada === m.pantalla.automatica ? `. ${m.pantalla.motivo}` : `, por decisión suya (en automático, ${m.pantalla.automatica ? "sí" : "no"})`}` });
-      if (m.motivo) d.push({ nombre: "Por qué no hay propuesta", valor: m.motivo });
+      if (m.motivo) d.push({ nombre: m.fabrica ? "Qué haría falta" : "Por qué no hay propuesta", valor: m.motivo });
       a_(m.muro, {
         clave: m.muro,
         pieza: m.muro,
@@ -954,8 +981,10 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
         filas,
         armado: { tipo, ...(m.armado ? { armado: m.armado } : {}), ...(m.pantalla ? { pantalla: { automatica: m.pantalla.automatica, motivo: m.pantalla.motivo } } : {}) },
         datos: d,
+        ...(m.fabrica ? { hipotesis: HIPOTESIS_FABRICA } : {}),
         geometria: {
           tipo,
+          ...(m.fabrica ? { fabrica: { fk: m.fabrica.hipotesis.fk, ...(m.fabrica.seccion ? { seccion: m.fabrica.seccion } : {}) } } : {}),
           espesor: m.espesor,
           largo: al?.largo ?? 0,
           zBase: (kb >= 0 ? cotas[kb] : null) ?? 0,
@@ -1194,7 +1223,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
 
 /** Las fichas de unas piezas con las consultas dadas, sin la caché (`probarSeccion.ts`): la pasada `hecho` de `total`. */
 export function* pasosFichas(q: Consultas, tipo: "pilares" | "vigas", ids: readonly string[], armado: ArmadoProyecto | undefined, datos: DatosArmado | undefined, oz: ObraZapatas, hecho: number, total: number): Generator<Paso, Resultado<FichaComprobacion[]>> {
-  const g = pasosComprobar(q, tipo, ids, armado, datos, { ...(oz.madera ? { madera: oz.madera } : {}), ...(oz.incendio ? { incendio: oz.incendio } : {}) });
+  const g = pasosComprobar(q, tipo, ids, armado, datos, obraDePiezas(oz));
   for (;;) {
     const r = g.next();
     if (r.done) return r.value.valido ? { valido: true, valor: ids.flatMap((id) => (r.value as { valor: { fichas: Map<string, FichaComprobacion[]> } }).valor.fichas.get(id) ?? []).map((f) => conReglas(tipo, f)) } : r.value;
@@ -1215,7 +1244,7 @@ export function alDia(s: Sesion, tipo: TipoComprobacion, armado: ArmadoProyecto 
  * (`Atendedor`).
  */
 export function claveAlDia(s: Sesion, tipo: TipoComprobacion, armado: ArmadoProyecto | undefined): string {
-  const suyo = tipo === "pilares" ? [armado?.pilares, armado?.acero, armado?.madera, armado?.incendio] : tipo === "vigas" ? [armado?.vigas, armado?.acero, armado?.madera, armado?.incendio] : tipo === "losas" ? [armado?.forjados, armado?.incendio] : tipo === "muros" ? [armado?.muros, armado?.incendio] : tipo === "zapatas" ? [armado?.zapatas, armado?.vigasCimentacion, armado?.zapatasCombinadas, armado?.zapatasCorridas, armado?.muros] : tipo === "encepados" ? [armado?.encepados, armado?.encepadosCorridos, armado?.micropilote, armado?.vigasCimentacion, armado?.zapatas, armado?.muros] : [armado?.punzonamiento, armado?.placas, armado?.forjados];
+  const suyo = tipo === "pilares" ? [armado?.pilares, armado?.acero, armado?.madera, armado?.incendio] : tipo === "vigas" ? [armado?.vigas, armado?.acero, armado?.madera, armado?.incendio] : tipo === "losas" ? [armado?.forjados, armado?.incendio] : tipo === "muros" ? [armado?.muros, armado?.incendio, armado?.fabrica] : tipo === "zapatas" ? [armado?.zapatas, armado?.vigasCimentacion, armado?.zapatasCombinadas, armado?.zapatasCorridas, armado?.muros] : tipo === "encepados" ? [armado?.encepados, armado?.encepadosCorridos, armado?.micropilote, armado?.vigasCimentacion, armado?.zapatas, armado?.muros] : [armado?.punzonamiento, armado?.placas, armado?.forjados];
   return `${tipo}|${texto(suyo)}|${obraClave(s, tipo)}`;
 }
 
@@ -1252,7 +1281,7 @@ function* pasosAlDiaQ(q: Consultas, tipo: TipoComprobacion, armado: ArmadoProyec
   const faltan = ids.filter((id) => cache.piezas.get(id)?.con !== con(id));
   let comprobadas = 0;
   if (faltan.length) {
-    const r = yield* pasosComprobar(q, tipo, faltan, armado, datos, tipo === "zapatas" || tipo === "encepados" ? obraDeDatos(datos, oz) : { ...(oz.madera ? { madera: oz.madera } : {}), ...(oz.incendio ? { incendio: oz.incendio } : {}) });
+    const r = yield* pasosComprobar(q, tipo, faltan, armado, datos, tipo === "zapatas" || tipo === "encepados" ? obraDeDatos(datos, oz) : obraDePiezas(oz));
     if (!r.valido) return r;
     for (const id of faltan) {
       const fichas = r.valor.fichas.get(id) ?? [];
@@ -1277,11 +1306,11 @@ function* pasosAlDiaQ(q: Consultas, tipo: TipoComprobacion, armado: ArmadoProyec
 // ─── Para el informe de revisión (CO6) ──────────────────────────────────────────────────────────
 
 /**
- * Si el proyecto da algún armado en barras o alguna zapata, tiene piezas de madera o pide alguna resistencia
+ * Si el proyecto da algún armado en barras o alguna zapata, tiene piezas de madera o muros de fábrica, o pide alguna resistencia
  * al fuego: sin ello, el informe no lleva las comprobaciones.
  */
 export function conArmadoComprobable(a: ArmadoProyecto | undefined, f?: ModeloFisico, oz?: ObraZapatas): boolean {
-  if (f?.materiales.some((m) => m.tipo === "madera") || hayIncendio({ ...(oz?.incendio ? { obra: oz.incendio } : {}), ...(a?.incendio ? { piezas: a.incendio } : {}) })) return true;
+  if (f?.materiales.some((m) => m.tipo === "madera") || (f && murosDeFabrica(f).size) || hayIncendio({ ...(oz?.incendio ? { obra: oz.incendio } : {}), ...(a?.incendio ? { piezas: a.incendio } : {}) })) return true;
   const algo = (x: object | undefined) => !!x && Object.keys(x).length > 0;
   return !!a && (algo(a.pilares) || algo(a.vigas) || algo(a.forjados) || algo(a.punzonamiento) || algo(a.zapatas) || algo(a.vigasCimentacion) || algo(a.zapatasCombinadas) || algo(a.muros) || algo(a.zapatasCorridas) || algo(a.encepados) || algo(a.encepadosCorridos));
 }
@@ -1538,7 +1567,8 @@ const DE_ESFUERZOS: Record<TipoComprobacion, readonly RegExp[]> = {
 };
 const conReglas = (tipo: TipoComprobacion, f: FichaComprobacion): FichaComprobacion => ({
   ...f,
-  filas: f.filas.map((x) => (x.informativa || DE_ESFUERZOS[tipo].some((r) => r.test(x.id)) ? x : { ...x, regla: true as const })),
+  // Un muro de fábrica no lleva armado: ninguna de sus filas es una regla de armado
+  filas: f.filas.map((x) => (x.informativa || f.origen === "fabrica" || DE_ESFUERZOS[tipo].some((r) => r.test(x.id)) ? x : { ...x, regla: true as const })),
 });
 
 export function datosComprobacion(s: Sesion, tipo: TipoComprobacion, clave: string, armado: ArmadoProyecto | undefined): Resultado<FichaComprobacion> {

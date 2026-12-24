@@ -30,6 +30,7 @@
  * (`segundoOrden.ts`; el F_H,0Ed del CE A19 H.2 es el «del viento, las imperfecciones, etc.»).
  */
 import { cotasPlantas } from "./cotas.ts";
+import { murosDeFabrica } from "./fabrica.ts";
 import type { CasoFisico, ImperfeccionEdificio, ModeloFisico } from "./fisico.ts";
 
 /** θ₀ del CE A19 §5.2(5). */
@@ -99,12 +100,16 @@ export function erroresImperfeccion(d: ImperfeccionEdificio | undefined): Proble
   return [];
 }
 
-/** Pilares y muros de cada tramo entre plantas (el k va de la planta k a la k + 1), y la altura que cubren. */
+/**
+ * Pilares y muros de cada tramo entre plantas (el k va de la planta k a la k + 1), y la altura que cubren.
+ * Los muros de fábrica no cuentan (fase FA): no contribuyen a la fuerza horizontal.
+ */
 function elementosVerticales(m: ModeloFisico): { elementos: number; planta: string; altura: number } | null {
   const indice = new Map(m.plantas.map((p, k) => [p.id, k]));
   const n = m.plantas.length;
   const cuenta = new Array<number>(Math.max(0, n - 1)).fill(0);
-  for (const p of [...(m.pilares ?? []), ...(m.muros ?? [])]) {
+  const deFabrica = murosDeFabrica(m);
+  for (const p of [...(m.pilares ?? []), ...(m.muros ?? []).filter((w) => !deFabrica.has(w.id))]) {
     const [kc, kb] = [indice.get(p.hasta), indice.get(p.desde)];
     if (kc === undefined || kb === undefined) continue;
     for (let k = Math.max(0, kc); k < Math.min(n - 1, kb); k++) cuenta[k]!++;

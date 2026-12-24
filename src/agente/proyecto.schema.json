@@ -612,6 +612,13 @@
           },
           "description": "MD: lo mismo de cada pieza de madera (un pilar, una viga, una barra o, para sus viguetas, un paño, por su id): los β de su pandeo,\nla distancia entre los puntos que sujetan de lado cada borde y su clase de servicio, si no es la de la obra."
         },
+        "fabrica": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/DatosFabricaMuro"
+          },
+          "description": "FA: lo mismo de cada muro de fábrica (su id): lo que entran en él los forjados y las vigas, y si da al interior."
+        },
         "incendio": {
           "type": "object",
           "additionalProperties": {
@@ -1788,6 +1795,21 @@
       "additionalProperties": false,
       "description": "Lo común a todas las piezas de hormigón de la obra (`obra.armado`). Lo que falta, `DATOS_ARMADO`."
     },
+    "DatosFabricaMuro": {
+      "type": "object",
+      "properties": {
+        "entrega": {
+          "type": "number",
+          "description": "Lo que entran en el muro los forjados y las vigas que apoyan en él, mm. Por defecto se supone que el\nforjado cubre todo el espesor y que las vigas entran la mitad; con ella escrita, el forjado de hormigón\nque entra al menos 2/3 del espesor y 85 mm baja la altura de pandeo a 0,75 veces la libre (5.2.4(5))."
+        },
+        "interior": {
+          "type": "boolean",
+          "description": "El muro da al interior del edificio aunque sólo le llegue forjado por un lado: no le da el viento y su espesor mínimo con sismo es el de un muro interior."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Lo que la comprobación necesita saber de un muro de fábrica y no está en el modelo (por el id del muro)."
+    },
     "DatosIncendio": {
       "type": "object",
       "properties": {
@@ -2395,6 +2417,28 @@
       ],
       "additionalProperties": false,
       "description": "Extremo de una barra (fase BN): un punto en planta de una planta, a su cota o a `dz` de ella (MD3)."
+    },
+    "FabricaObra": {
+      "type": "object",
+      "properties": {
+        "control": {
+          "enum": [
+            "I",
+            "II"
+          ],
+          "description": "Categoría del control de fabricación de las piezas (DB SE-F 8.1.1): I, si el fabricante garantiza la resistencia, o II (por defecto)."
+        },
+        "ejecucion": {
+          "enum": [
+            "A",
+            "B",
+            "C"
+          ],
+          "description": "Categoría de la ejecución (DB SE-F 8.2.1): A, B (por defecto) o C."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Lo común a la fábrica de la obra (`obra.fabrica`)."
     },
     "Fachada": {
       "type": "object",
@@ -3866,6 +3910,49 @@
               "type": "string"
             },
             "tipo": {
+              "const": "fabrica",
+              "description": "Fábrica (fase FA), sólo para muros de carga. fk es la escrita o, sin ella, la de la tabla 4.4 del DB SE-F\ncon la pieza, fb y fm. El muro baja las cargas verticales como columnas sueltas: no cuenta para el\nviento ni para el sismo."
+            },
+            "pieza": {
+              "enum": [
+                "bloque-aligerado",
+                "bloque-hueco",
+                "macizo",
+                "macizo-junta-delgada",
+                "perforado"
+              ]
+            },
+            "fb": {
+              "type": "number",
+              "description": "Resistencia normalizada a compresión de las piezas, N/mm²: 5, 10, 15, 20 o 25."
+            },
+            "fm": {
+              "type": "number",
+              "description": "Resistencia a compresión del mortero, N/mm²: con cada fb, los de la tabla 4.4 (2,5 o 3,5; 5 o 7,5; 7,5 o 10; 10 o 15; 15)."
+            },
+            "fk": {
+              "type": "number",
+              "description": "Resistencia característica a compresión de la fábrica, N/mm²: manda sobre la de la tabla."
+            },
+            "peso": {
+              "type": "number",
+              "description": "Peso específico, kN/m³. Por defecto, uno corriente de su pieza (18 macizo, 15 perforado, 14 bloque aligerado, 12 bloque hueco)."
+            }
+          },
+          "required": [
+            "id",
+            "tipo",
+            "pieza"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "tipo": {
               "const": "general"
             },
             "E": {
@@ -4265,7 +4352,7 @@
         },
         "material": {
           "type": "string",
-          "description": "Material: hormigón o general."
+          "description": "Material: hormigón, fábrica (fase FA) o general."
         },
         "base": {
           "enum": [
@@ -4376,6 +4463,10 @@
         "madera": {
           "$ref": "#/$defs/MaderaObra",
           "description": "MD: lo común a las piezas de madera (la clase de servicio)."
+        },
+        "fabrica": {
+          "$ref": "#/$defs/FabricaObra",
+          "description": "FA: lo común a los muros de fábrica: el control de fabricación de sus piezas y la categoría de su ejecución, que dan su γM."
         },
         "incendio": {
           "$ref": "#/$defs/IncendioObra",

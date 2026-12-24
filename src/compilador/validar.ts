@@ -17,6 +17,7 @@ import { cimentacionMuroNoValida, cimentacionNoValida, cimentacionVigaNoValida, 
 import { ladosAbacos, resolverAbacos } from "./abacos.ts";
 import { problemaBorde, resolverBordes } from "./bordes.ts";
 import { cargasFaldon, geometriaFaldon, repartirFaldon, resolverFaldones } from "./faldones.ts";
+import { defectoFabrica } from "../normas/cteFabrica.ts";
 import { geometriaFachada, repartirFachada } from "./fachadas.ts";
 import { erroresSegundoOrden } from "./segundoOrden.ts";
 import { calcularSismo } from "./sismo.ts";
@@ -131,6 +132,8 @@ export interface MuroCompilado {
   huecos: { tramo: number; desde: number; hasta: number; z0: number; z1: number }[];
   /** Fase ZT2: con `cimentacion.seccion`, la sección de su zapata en cada tramo. */
   zapata?: SeccionCompilada[];
+  /** Fase FA: de fábrica, así que entra en el cálculo como columnas sueltas (`fabrica.ts`). */
+  fabrica?: true;
 }
 
 /** El modelo físico ya comprobado, con sus índices. Las listas de objetos van ordenadas por `id`. */
@@ -616,7 +619,11 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     } else if (m.tipo === "general") {
       if (!pos(r.E) || !pos(r.G)) mal(m.id, "E y G tienen que ser números > 0 (kN/m²)");
       if (!(num(r.peso) && (r.peso as number) >= 0)) mal(m.id, "el peso específico tiene que ser un número ≥ 0 (kN/m³)");
-    } else mal((m as { id: string }).id, "el tipo de material tiene que ser hormigon, acero, madera o general");
+    } else if (m.tipo === "fabrica") {
+      const defecto = defectoFabrica(r);
+      if (defecto) mal(m.id, defecto);
+      if (r.peso !== undefined && !(num(r.peso) && (r.peso as number) >= 0)) mal(m.id, "el peso específico tiene que ser ≥ 0");
+    } else mal((m as { id: string }).id, "el tipo de material tiene que ser hormigon, acero, madera, fabrica o general");
   }
 
   // Secciones
@@ -625,6 +632,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     seccionFisica.set(s.id, s);
     const r = s as unknown as Record<string, unknown>;
     if (typeof r.material !== "string" || !material.has(r.material)) diag.error("fisico/referencia", `${s.id}: el material «${String(r.material)}» no existe.`, [s.id]);
+    else if (material.get(r.material)!.tipo === "fabrica") mal(s.id, "la fábrica sólo vale para muros: una sección de pilar, viga o barra no puede llevarla");
     switch (s.forma) {
       case "rectangular":
         if (!pos(r.b) || !pos(r.h)) mal(s.id, "b y h tienen que ser números > 0 (m)");
@@ -881,6 +889,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
       if (d) mal(c.id, d);
     } else if (c.tipo === "empuje") {
       if (typeof r.muro !== "string" || !muros.some((m) => m.id === r.muro)) diag.error("fisico/referencia", `${c.id}: el muro «${String(r.muro)}» no existe.`, [c.id]);
+      if (material.get(muros.find((m) => m.id === r.muro)?.material ?? "")?.tipo === "fabrica") mal(c.id, `el muro ${String(r.muro)} es de fábrica, y el programa no cuenta con ella para cargas horizontales: un muro que contiene tierras tiene que ser de hormigón`);
       if (c.lado !== "izquierdo" && c.lado !== "derecho") mal(c.id, "el lado tiene que ser izquierdo o derecho");
       if (![c.z0, c.z1, c.p0, c.p1].every(num)) mal(c.id, "z0, z1, p0 y p1 tienen que ser números (m y kN/m²)");
       else if (!(c.z1 > c.z0)) mal(c.id, "z1 tiene que ser mayor que z0");
@@ -918,7 +927,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     if (ec) mal(l.id, ec);
     const m = typeof l.material === "string" ? material.get(l.material) : undefined;
     if (!m) diag.error("fisico/referencia", `${l.id}: el material «${String(l.material)}» no existe.`, [l.id]);
-    else if (m.tipo === "acero" || m.tipo === "madera") mal(l.id, "el material de una losa tiene que ser hormigón o general");
+    else if (m.tipo !== "hormigon" && m.tipo !== "general") mal(l.id, "el material de una losa tiene que ser hormigón o general");
     const dc = poligonoNoValido(l.contorno);
     if (dc) {
       mal(l.id, `el contorno ${dc}`);
@@ -1159,7 +1168,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     if (w.base !== undefined && w.base !== "empotrado" && w.base !== "articulado" && w.base !== "ninguno") mal(w.id, "la base tiene que ser empotrado, articulado o ninguno");
     const m = typeof w.material === "string" ? material.get(w.material) : undefined;
     if (!m) diag.error("fisico/referencia", `${w.id}: el material «${String(w.material)}» no existe.`, [w.id]);
-    else if (m.tipo === "acero" || m.tipo === "madera") mal(w.id, "el material de un muro tiene que ser hormigón o general");
+    else if (m.tipo === "acero" || m.tipo === "madera") mal(w.id, "el material de un muro tiene que ser hormigón, fábrica o general");
     const dp = polilineaNoValida(w.puntos);
     if (dp) {
       mal(w.id, dp);
@@ -1228,14 +1237,15 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
             mal(w.id, `los huecos ${i + 1} y ${j + 1} se solapan`);
         }
     }
-    if (!m || (m.tipo !== "hormigon" && m.tipo !== "general") || !pos(w.espesor) || !okD || !okH) continue;
+    if (!m || (m.tipo !== "hormigon" && m.tipo !== "general" && m.tipo !== "fabrica") || !pos(w.espesor) || !okD || !okH) continue;
+    if (m.tipo === "fabrica" && defectoFabrica(m as unknown as Record<string, unknown>)) continue;
     const { elastico, peso } = materialElastico(m);
     const nu = elastico.E / (2 * elastico.G) - 1;
     if (!(nu > -1 && nu < 0.5)) {
       mal(w.id, `el material ${m.id} da ν = ${nu.toPrecision(4)} (con E y G), fuera de (−1, 0,5)`);
       continue;
     }
-    murosC.push({ muro: w, material: { E: elastico.E, nu, t: w.espesor }, gamma: peso, kb: planta.get(w.desde)!, kh: planta.get(w.hasta)!, s0, largo, huecos, ...(sz && !ec ? { zapata: sz.anchos.map((b) => compilarSeccion({ id: `${w.id}:zapata`, material: sz.material, forma: "rectangular", b, h: sz.canto }, material.get(sz.material)!, op.cortante)) } : {}) });
+    murosC.push({ muro: w, material: { E: elastico.E, nu, t: w.espesor }, ...(m.tipo === "fabrica" ? { fabrica: true as const } : {}), gamma: peso, kb: planta.get(w.desde)!, kh: planta.get(w.hasta)!, s0, largo, huecos, ...(sz && !ec ? { zapata: sz.anchos.map((b) => compilarSeccion({ id: `${w.id}:zapata`, material: sz.material, forma: "rectangular", b, h: sz.canto }, material.get(sz.material)!, op.cortante)) } : {}) });
   }
   // Muros solapados: tramos casi colineales que comparten una planta (de forjado a forjado)
   for (let i = 0; i < murosC.length; i++)

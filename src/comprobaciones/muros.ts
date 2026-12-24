@@ -9,6 +9,9 @@ import type { Consultas, Respuesta } from "../compilador/consultas.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { DATOS_ARMADO, type DatosArmado } from "./armado.ts";
 import { textoArmadoMuro, type ArmadoMuro, type CaraMuro, type DireccionMuro } from "./armadoMuros.ts";
+import { esFabrica, textoFabrica } from "../compilador/fabrica.ts";
+import { comprobarFabrica, type FilaFabrica, type HipotesisFabrica, type SeccionFabrica } from "./fabrica/comprobar.ts";
+import type { ContextoFabrica } from "./fabrica/datos.ts";
 import { proponerMuro } from "./armar/muros.ts";
 import { armadoMuroObra, comprobarMuro, type ComprobacionMuro, type FilaMuro } from "./comprobar/muros.ts";
 import { carasTierras, demandasMuro } from "./demandas/muros.ts";
@@ -42,7 +45,8 @@ export interface MuroComprobado {
   desde: string;
   hasta: string;
   espesor: number;
-  origen: "proyecto" | "propuesto" | "sin-armado";
+  /** «fabrica»: un muro de carga de fábrica, que no lleva armado. */
+  origen: "proyecto" | "propuesto" | "sin-armado" | "fabrica";
   armado?: ArmadoMuro;
   texto?: string;
   cumple: boolean;
@@ -59,7 +63,9 @@ export interface MuroComprobado {
   sinRefuerzo?: { franja: string; l: number; cara: CaraMuro; motivo: string }[];
   /** D1: si se comprueba como pantalla (NCSE-02, art. 4.5.5), lo que le toca en automático y por qué; sólo si el sismo pide esas reglas. */
   pantalla?: { comprobada: boolean; automatica: boolean; motivo: string };
-  /** R4 (F26): por qué lo propuesto no puede cumplir (la base no cabe en el espesor). */
+  /** FA: de un muro de fábrica, con qué se ha comprobado y su sección que manda. */
+  fabrica?: { hipotesis: HipotesisFabrica; seccion?: SeccionFabrica };
+  /** R4 (F26): por qué lo propuesto no puede cumplir (la base no cabe en el espesor); de un muro de fábrica que falla, qué haría falta. */
   motivo?: string;
   /** IN: su resistencia al fuego, si se le pide alguna. Aparte de `cumple`. */
   incendio?: ResultadoIncendio;
@@ -67,7 +73,8 @@ export interface MuroComprobado {
 
 export interface ComprobacionMuros {
   muros: MuroComprobado[];
-  resumen: { muros: number; cumplen: number; noCumplen: number; sinArmado: number; llamadas: number };
+  /** `fabrica`: cuántos de los muros son de fábrica (fase FA). */
+  resumen: { muros: number; cumplen: number; noCumplen: number; sinArmado: number; llamadas: number; fabrica?: number };
 }
 
 export interface OpcionesMuros {
@@ -75,10 +82,14 @@ export interface OpcionesMuros {
   proponer?: boolean;
   soloSinArmado?: boolean;
   filas?: boolean;
+  /** Fase FA: el control y la ejecución de la fábrica, y los datos de cada muro. */
+  fabrica?: ContextoFabrica;
   /** Fase IN: la resistencia al fuego (`obra.incendio` y `armado.incendio`). Sin ninguna escrita, no se comprueba. */
   incendio?: ContextoIncendio;
 }
 
+/** La mayor fk de la tabla 4.4 del DB SE-F: por encima, no se propone cambiar la fábrica. */
+const FK_CORRIENTE = 10;
 const finito = (x: number) => (Number.isFinite(x) ? x : null);
 export const AGOTAMIENTO = /\/(flexion|pandeo|cortante|fisuracion)$/;
 
@@ -119,13 +130,55 @@ export function* pasosMuros(q: Consultas, armado: ArmadoMuros | undefined, datos
   const vistos = new Set<string>();
   const sinReglas: { id: string; porque: string }[] = [];
   const muros: MuroComprobado[] = [];
-  const resumen = { muros: 0, cumplen: 0, noCumplen: 0, sinArmado: 0, llamadas: 0 };
+  const resumen: ComprobacionMuros["resumen"] = { muros: 0, cumplen: 0, noCumplen: 0, sinArmado: 0, llamadas: 0 };
   const fase = op.proponer ? "armado de las tablas" : "comprobación";
   for (let i = 0; i < ids.length; i++) {
     const id = ids[i]!;
     if (i > 0) yield { fase, hecho: i, total: ids.length, pieza: ids[i - 1]! };
     const muro = todos.find((m) => m.id === id);
     if (!muro) return { valido: false, diagnosticos: [{ codigo: "consulta/no-existe", severidad: "error", mensaje: `No hay ningún muro «${id}» en el modelo.`, ids: [id] }] };
+    const mat = q.fisico.materiales.find((m) => m.id === muro.material);
+    if (esFabrica(mat)) {
+      const fuegoExigido = exigenciaMuro(q.fisico, op.incendio, id);
+      const r = comprobarFabrica(q, muro, mat, op.fabrica?.obra, op.fabrica?.muros?.[id]);
+      if (!r.valido) return r;
+      const v = r.valor;
+      for (const x of v.diagnosticos) {
+        const clave = `${x.codigo}|${x.mensaje}`;
+        if (!vistos.has(clave)) (vistos.add(clave), diagnosticos.push(x));
+      }
+      const pendientes = [...v.pendientes, ...(fuegoExigido ? [{ motivo: `No se comprueba la resistencia al fuego de ${id} (R ${fuegoExigido.resistencia}): las tablas de la fábrica no están en el programa.` }] : [])];
+      const cumple = v.cumple && !pendientes.length;
+      const mandaF = v.filas.reduce<FilaFabrica | undefined>((m, x) => (!m || x.aprovechamiento > m.aprovechamiento ? x : m), undefined);
+      const falta = v.harianFalta;
+      muros.push({
+        muro: id,
+        desde: muro.desde,
+        hasta: muro.hasta,
+        espesor: muro.espesor,
+        origen: "fabrica",
+        texto: textoFabrica(mat),
+        cumple,
+        aprovechamiento: finito(v.aprovechamiento),
+        ...(mandaF ? { manda: { ...mandaF, aprovechamiento: finito(mandaF.aprovechamiento) } } : {}),
+        fallan: v.filas.filter((x) => x.estado === "fail").length,
+        pendientes,
+        combinaciones: v.combinaciones,
+        estaciones: v.ventanas,
+        ...(op.filas ? { filas: v.filas.map((x) => ({ ...x, aprovechamiento: finito(x.aprovechamiento) })) } : {}),
+        ...(falta
+          ? {
+              motivo: `Haría falta ${falta.fk > FK_CORRIENTE || v.filas.some((x) => x.id.startsWith("esbeltez/") && x.estado === "fail") ? "" : `una fábrica de fk ${falta.fk.toFixed(1).replace(".", ",")} N/mm² como poco con este espesor, o `}${falta.espesor ? `un muro de unos ${falta.espesor} mm con esta fábrica` : "algo más que un muro de 490 mm con esta fábrica"}.`,
+            }
+          : {}),
+        fabrica: { hipotesis: v.hipotesis, ...(v.seccion ? { seccion: v.seccion } : {}) },
+      });
+      resumen.muros++;
+      if (cumple) resumen.cumplen++;
+      else resumen.noCumplen++;
+      resumen.fabrica = (resumen.fabrica ?? 0) + 1;
+      continue;
+    }
     const d = demandasMuro(q, id);
     if (!d.valido) return d;
     for (const x of d.diagnosticos) {
@@ -178,10 +231,10 @@ export function* pasosMuros(q: Consultas, armado: ArmadoMuros | undefined, datos
       ...fuego(a),
     });
   }
-  if (muros.length) diagnosticos.push(...avisosSismo(q));
+  if (muros.some((m) => m.origen !== "fabrica")) diagnosticos.push(...avisosSismo(q));
   if (sinReglas.length)
     diagnosticos.push({ codigo: "comprobacion/sismo-muro-tierras", severidad: "aviso", mensaje: `Sin comprobar como ${sinReglas.length === 1 ? "pantalla" : "pantallas"} de rigidización: ${sinReglas.map((x) => `${x.id} (${x.porque})`).join("; ")}. Se ${sinReglas.length === 1 ? "comprueba" : "comprueban"} con sus esfuerzos del sismo, pero no con las reglas de armado de la NCSE-02 para las pantallas (art. 4.5.5: espesor, mallas a 15 cm y cercos de borde). Si alguno se lleva buena parte del sismo, márquelo como pantalla en su armado.`, ids: sinReglas.map((x) => x.id) });
-  const conTierras = ids.filter((id) => carasTierras(q.fisico, id).length);
+  const conTierras = ids.filter((id) => carasTierras(q.fisico, id).length && muros.some((m) => m.muro === id && m.origen !== "fabrica"));
   if (datos?.recubrimientoTierras === undefined && conTierras.length)
     diagnosticos.push({ codigo: "comprobacion/recubrimiento-tierras", severidad: "aviso", mensaje: `${conTierras.length === 1 ? "El muro" : "Los muros"} ${conTierras.join(", ")} ${conTierras.length === 1 ? "tiene" : "tienen"} una cara contra el terreno y la obra no da su recubrimiento: va con el de las demás, ${datos?.recubrimiento ?? DATOS_ARMADO.recubrimiento} mm. Escríbalo en los datos de la obra (recubrimientoTierras), según la clase de exposición y si se hormigona contra el terreno.`, ids: conTierras });
   if (ids.length) yield { fase, hecho: ids.length, total: ids.length, pieza: ids.at(-1)! };

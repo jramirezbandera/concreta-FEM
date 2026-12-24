@@ -12,6 +12,7 @@
  */
 import type { Material, ModeloFisico, Seccion } from "../compilador/fisico.ts";
 import { compilarSeccion, materialElastico, type SeccionCompilada } from "../compilador/secciones.ts";
+import { fkFabrica, NOMBRE_PIEZA_FABRICA } from "../normas/cteFabrica.ts";
 import { entradaAcero, entradaDeSeccion } from "../secciones/catalogoAcero.ts";
 import { enCatalogo } from "../secciones/perfiles.ts";
 import type { Operacion } from "./operaciones.ts";
@@ -38,6 +39,9 @@ export const MATERIALES_TIPICOS: readonly Material[] = [
   ...["S235", "S275", "S355"].map((id): Material => ({ id, tipo: "acero" })),
   // MD: la aserrada de conífera y la laminada más corrientes
   ...(["C18", "C24", "C30", "GL24h", "GL28h", "GL30h"] as const).map((id): Material => ({ id, tipo: "madera", clase: id })),
+  // FA: el ladrillo perforado y el bloque aligerado de un muro de carga, con mortero de 5 N/mm²
+  { id: "LP-fk4", tipo: "fabrica", pieza: "perforado", fb: 10, fm: 5 },
+  { id: "BA-fk3", tipo: "fabrica", pieza: "bloque-aligerado", fb: 10, fm: 5 },
 ];
 const TIPICO_FAMILIA: Record<FamiliaMaterial, string> = { hormigon: "HA-30", acero: "S275", madera: "C24" };
 
@@ -107,6 +111,10 @@ export function describirMaterial(m: Material): string {
       return m.E === undefined ? "acero" : `acero, E ${coma(m.E)} MPa`;
     case "madera":
       return `madera ${m.clase.startsWith("GL") ? "laminada" : "aserrada"}, ${m.clase}`;
+    case "fabrica": {
+      const fk = fkFabrica(m);
+      return `fábrica, ${NOMBRE_PIEZA_FABRICA[m.pieza]}${fk === null ? "" : `, fk ${coma(fk)}`}`;
+    }
     case "general":
       return `general, E ${coma(m.E)} kN/m²`;
   }

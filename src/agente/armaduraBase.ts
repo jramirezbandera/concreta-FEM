@@ -14,6 +14,8 @@ import { erroresEncepadoCorrido, type EncepadoCorrido } from "../comprobaciones/
 import { erroresDatosAcero, type DatosAcero } from "../comprobaciones/acero/datos.ts";
 import { erroresDatosIncendio, type DatosIncendio } from "../comprobaciones/incendio/datos.ts";
 import { erroresDatosMadera, type DatosMadera } from "../comprobaciones/madera/datos.ts";
+import { erroresDatosFabrica, type DatosFabricaMuro } from "../comprobaciones/fabrica/datos.ts";
+import { esFabrica } from "../compilador/fabrica.ts";
 import { erroresArmadoMuro, type ArmadoMuro } from "../comprobaciones/armadoMuros.ts";
 import { erroresZapataCorrida, type CentradoraCorrida, type ZapataCorrida } from "../comprobaciones/armadoCorridas.ts";
 import type { ModeloFisico } from "../compilador/fisico.ts";
@@ -113,6 +115,8 @@ export interface ArmadoProyecto {
    * la distancia entre los puntos que sujetan de lado cada borde y su clase de servicio, si no es la de la obra.
    */
   madera?: Record<string, DatosMadera>;
+  /** FA: lo mismo de cada muro de fábrica (su id): lo que entran en él los forjados y las vigas, y si da al interior. */
+  fabrica?: Record<string, DatosFabricaMuro>;
   /**
    * IN: lo que una pieza (por su id) lleva distinto frente al fuego: su resistencia exigida, sus caras
    * expuestas y su revestimiento. Lo común, en `obra.incendio`.
@@ -339,6 +343,11 @@ export function comprobarArmado(a: ArmadoProyecto | undefined, m: ModeloFisico):
     if (d?.cargaCompartida !== undefined && !panos.has(id)) r.push({ codigo: "armado/madera", severidad: "error", mensaje: `La carga compartida (ksys) es de las viguetas de un forjado, y «${id}» no lo es.`, ids: [id] });
     for (const e of erroresDatosMadera(d)) r.push({ codigo: "armado/madera", severidad: "error", mensaje: `Los datos de madera de ${id} no valen: ${e}.`, ids: [id] });
   }
+  for (const [id, d] of Object.entries(a.fabrica ?? {})) {
+    const w = (m.muros ?? []).find((x) => x.id === id);
+    if (!w || !esFabrica(materiales.get(w.material))) r.push({ codigo: "armado/fabrica", severidad: "error", mensaje: `Hay datos de fábrica de «${id}», que no es un muro de fábrica del modelo.`, ids: [id] });
+    for (const e of erroresDatosFabrica(d, w ? 1000 * w.espesor : undefined)) r.push({ codigo: "armado/fabrica", severidad: "error", mensaje: `Los datos de fábrica de ${id} no valen: ${e}.`, ids: [id] });
+  }
   for (const [id, d] of Object.entries(a.incendio ?? {})) {
     const esLosa = (m.losas ?? []).some((l) => l.id === id);
     if (!lineales.has(id) && !panos.has(id) && !esLosa && !(m.muros ?? []).some((w) => w.id === id)) r.push({ codigo: "armado/incendio", severidad: "error", mensaje: `Hay datos de incendio de «${id}», que no es un pilar, una viga, una barra, un forjado ni un muro del modelo.`, ids: [id] });
@@ -446,7 +455,7 @@ export function limpiarArmado(a: ArmadoProyecto | undefined): ArmadoProyecto | u
   const acero: Record<string, DatosAcero> = {};
   for (const id of Object.keys(a.acero ?? {}).sort()) if (a.acero![id] && Object.keys(a.acero![id]!).length) acero[id] = a.acero![id]!;
   const conDatos = <T extends object>(de: Record<string, T> | undefined): Record<string, T> => Object.fromEntries(Object.keys(de ?? {}).sort().flatMap((id) => (de![id] && Object.keys(de![id]!).length ? [[id, de![id]!]] : [])));
-  const [madera, incendio] = [conDatos(a.madera), conDatos(a.incendio)];
+  const [madera, fabrica, incendio] = [conDatos(a.madera), conDatos(a.fabrica), conDatos(a.incendio)];
   const muros: Record<string, ArmadoMuro> = {};
   for (const id of Object.keys(a.muros ?? {}).sort()) muros[id] = a.muros![id]!;
   const zapatasCorridas: Record<string, ZapataCorrida> = {};
@@ -469,6 +478,7 @@ export function limpiarArmado(a: ArmadoProyecto | undefined): ArmadoProyecto | u
     ...(Object.keys(zapatasCombinadas).length ? { zapatasCombinadas } : {}),
     ...(Object.keys(acero).length ? { acero } : {}),
     ...(Object.keys(madera).length ? { madera } : {}),
+    ...(Object.keys(fabrica).length ? { fabrica } : {}),
     ...(Object.keys(incendio).length ? { incendio } : {}),
     ...(Object.keys(muros).length ? { muros } : {}),
     ...(Object.keys(zapatasCorridas).length ? { zapatasCorridas } : {}),
@@ -546,9 +556,9 @@ export function seguirPilares(a: ArmadoProyecto | undefined, renombres: Readonly
   return cambia ? limpiarArmado({ ...a, ...(pilares ? { pilares } : {}), ...(punzonamiento ? { punzonamiento } : {}), ...(placas ? { placas } : {}), ...(nudosResueltos ? { nudosResueltos } : {}) }) : a;
 }
 
-/** Lo mismo con los datos de las piezas de acero, los de las de madera y los de incendio (pilares, vigas, barras, forjados y muros): la renombrada, con su nuevo id; la borrada, fuera. */
+/** Lo mismo con los datos de las piezas de acero, los de las de madera, los de los muros de fábrica y los de incendio (pilares, vigas, barras, forjados y muros): la renombrada, con su nuevo id; la borrada, fuera. */
 export function seguirAcero(a: ArmadoProyecto | undefined, renombres: ReadonlyMap<string, string>, antes: ModeloFisico, despues: ModeloFisico): ArmadoProyecto | undefined {
-  if (!a?.acero && !a?.madera && !a?.incendio) return a;
+  if (!a?.acero && !a?.madera && !a?.fabrica && !a?.incendio) return a;
   const ids = (m: ModeloFisico) => new Set([...(m.pilares ?? []), ...(m.vigas ?? []), ...(m.barras ?? []), ...(m.panos ?? []), ...(m.losas ?? []), ...(m.muros ?? [])].map((x) => x.id));
   const [eran, son] = [ids(antes), ids(despues)];
   let cambia = false;
@@ -565,8 +575,8 @@ export function seguirAcero(a: ArmadoProyecto | undefined, renombres: ReadonlyMa
     }
     return r;
   };
-  const [acero, madera, incendio] = [seguir(a.acero), seguir(a.madera), seguir(a.incendio)];
-  return cambia ? limpiarArmado({ ...a, acero, madera, incendio }) : a;
+  const [acero, madera, fabrica, incendio] = [seguir(a.acero), seguir(a.madera), seguir(a.fabrica), seguir(a.incendio)];
+  return cambia ? limpiarArmado({ ...a, acero, madera, fabrica, incendio }) : a;
 }
 
 /** MU3: lo mismo con el armado de los muros: el renombrado, con su nuevo id; el borrado, fuera. */

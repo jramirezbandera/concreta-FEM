@@ -1,0 +1,10 @@
+
+== Muro interior ==
+flexión ×0.1: T 0.8556 / 0.7943 / 0.5598 s · γz IMP-X(G) 1.0892, IMP-Y(G) 1.0769, IMP-X(Q) 1.0906, IMP-Y(Q) 1.0737, W+X+e 1.0901, W+X-e 1.0901, W-X+e 1.0901, W-X-e 1.0901, W+Y+e 1.0734, W+Y-e 1.0734, W-Y+e 1.0734, W-Y-e 1.0734, EX+e 1.1176, EY+e 1.0959, EY-e 1.0959, EX-e 1.1176 · imperfección, u del muro 0.66 mm y del resto 0.54 mm
+flexión ×0.01: T 0.9078 / 0.7943 / 0.5668 s · γz IMP-X(G) 1.0963, IMP-Y(G) 1.0769, IMP-X(Q) 1.1018, IMP-Y(Q) 1.0737, W+X+e 1.1014, W+X-e 1.1014, W-X+e 1.1014, W-X-e 1.1014, W+Y+e 1.0734, W+Y-e 1.0734, W-Y+e 1.0734, W-Y-e 1.0734, EX+e 1.1338, EY+e 1.0959, EY-e 1.0959, EX-e 1.1338 · imperfección, u del muro 0.66 mm y del resto 0.61 mm
+flexión ×0.001: T 0.9139 / 0.7943 / 0.5675 s · γz IMP-X(G) 1.1025, IMP-Y(G) 1.0769, IMP-X(Q) 1.1031, IMP-Y(Q) 1.0737, W+X+e 1.1027, W+X-e 1.1027, W-X+e 1.1027, W-X-e 1.1027, W+Y+e 1.0734, W+Y-e 1.0734, W-Y+e 1.0734, W-Y-e 1.0734, EX+e 1.1357, EY+e 1.0959, EY-e 1.0959, EX-e 1.1357 · imperfección, u del muro 0.95 mm y del resto 0.61 mm
+
+== Muro extremo ==
+flexión ×0.1: T 0.9609 / 0.7416 / 0.5651 s · γz IMP-X(G) 1.0665, IMP-Y(G) 1.0914, IMP-X(Q) 1.0678, IMP-Y(Q) 1.0857, W+X+e 1.0673, W+X-e 1.0673, W-X+e 1.0673, W-X-e 1.0673, W+Y+e 1.0810, W+Y-e 1.0896, W-Y+e 1.0810, W-Y-e 1.0896, EX+e 1.0864, EY+e 1.1117, EY-e 1.1257, EX-e 1.0864 · imperfección, u del muro 0.96 mm y del resto 0.81 mm
+flexión ×0.01: T 0.9706 / 0.7683 / 0.5689 s · γz IMP-X(G) 1.0685, IMP-Y(G) 1.0921, IMP-X(Q) 1.0725, IMP-Y(Q) 1.0863, W+X+e 1.0721, W+X-e 1.0721, W-X+e 1.0721, W-X-e 1.0721, W+Y+e 1.0815, W+Y-e 1.0903, W-Y+e 1.0815, W-Y-e 1.0903, EX+e 1.0930, EY+e 1.1112, EY-e 1.1257, EX-e 1.0930 · imperfección, u del muro 0.97 mm y del resto 0.83 mm
+flexión ×0.001: T 0.9717 / 0.7714 / 0.5694 s · γz IMP-X(G) 1.0737, IMP-Y(G) 1.0922, IMP-X(Q) 1.0731, IMP-Y(Q) 1.0864, W+X+e 1.0727, W+X-e 1.0727, W-X+e 1.0727, W-X-e 1.0727, W+Y+e 1.0816, W+Y-e 1.0904, W-Y+e 1.0816, W-Y-e 1.0904, EX+e 1.0938, EY+e 1.1112, EY-e 1.1256, EX-e 1.0938 · imperfección, u del muro 0.97 mm y del resto 0.83 mm

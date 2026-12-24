@@ -50,6 +50,8 @@ import { CampoEmplazamiento, Etiqueta, useEmplazamiento } from "./Emplazamiento.
 import { abrirGestor, cerrarGestor, type PedidoGestor } from "./referencia.tsx";
 import { borradorProteccion, leerProteccion, OPCIONES_R, TEXTO_SERVICIO, type BorradorProteccion } from "../../../src/editor/maderaDatos.ts";
 import type { IncendioObra, Resistencia, TipoIncendio } from "../../../src/comprobaciones/incendio/datos.ts";
+import type { FabricaObra } from "../../../src/comprobaciones/fabrica/datos.ts";
+import { CONTROLES_FABRICA, EJECUCIONES_FABRICA, type ControlFabrica, type EjecucionFabrica } from "../../../src/normas/cteFabricaCalculo.ts";
 import { CLASE_SERVICIO_DEFECTO, CLASES_SERVICIO, type ClaseServicio } from "../../../src/comprobaciones/madera/datos.ts";
 import { CampoRevestimiento } from "./Proteccion.tsx";
 import { ParteMicropilotes } from "./ParteMicropilotes.tsx";
@@ -114,6 +116,9 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
   // MD e IN: la clase de servicio de la madera y la resistencia al fuego (sin ninguna R, no se comprueba)
   const inc = p.obra?.incendio;
   const [servicio, setServicio] = useState(p.obra?.madera?.claseServicio ? String(p.obra.madera.claseServicio) : "");
+  // FA: el control y la ejecución de la fábrica, que dan su γM
+  const [control, setControl] = useState<string>(p.obra?.fabrica?.control ?? "");
+  const [ejecucion, setEjecucion] = useState<string>(p.obra?.fabrica?.ejecucion ?? "");
   const [rObra, setRObra] = useState(inc?.resistencia === undefined ? "" : String(inc.resistencia));
   const [rPlantas, setRPlantas] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(inc?.plantas ?? {}).map(([k, v]) => [k, String(v)])));
   const [zonas, setZonas] = useState(() => [...(inc?.zonas ?? [])]);
@@ -206,6 +211,9 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
       if (Object.keys(resto).length) obra.madera = resto;
       else delete obra.madera;
     }
+    const fabrica: FabricaObra = { ...(control ? { control: control as ControlFabrica } : {}), ...(ejecucion ? { ejecucion: ejecucion as EjecucionFabrica } : {}) };
+    if (Object.keys(fabrica).length) obra.fabrica = fabrica;
+    else delete obra.fabrica;
     const nuevo: IncendioObra = {};
     if (rObra) nuevo.resistencia = Number(rObra) as Resistencia;
     const dePlantas = Object.entries(rPlantas).filter(([, r]) => r !== "");
@@ -250,7 +258,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
       ops.push(...r.operaciones);
     }
     return { operaciones: ops, vacio: ops.length === 0 };
-  }, [emp.valor, nombre, descripcion, uso, materiales, existentes, aCambiar, conViento, conSismo, terreno, micro, recTierras, recZapatas, rigidas, enCalculo, balasto, a, p, m, servicio, rObra, rPlantas, zonas, porPlanta, revest, aridos, inc, horm]);
+  }, [emp.valor, nombre, descripcion, uso, materiales, existentes, aCambiar, conViento, conSismo, terreno, micro, recTierras, recZapatas, rigidas, enCalculo, balasto, a, p, m, servicio, control, ejecucion, rObra, rPlantas, zonas, porPlanta, revest, aridos, inc, horm]);
 
   /** Aplica lo escrito; true si se pudo (o no había nada). */
   const escribir = (): boolean => {
@@ -309,6 +317,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
   const rs = [...Object.values(rPlantas), ...zonas.map((z) => String(z.resistencia))].filter((r) => r && r !== "0" && r !== rObra);
   const conR = [...new Set([...(rObra && rObra !== "0" ? [rObra] : []), ...rs])].map((r) => `R ${r}`);
   const conMadera = m.materiales.some((x) => x.tipo === "madera") || !!servicio;
+  const conFabrica = m.materiales.some((x) => x.tipo === "fabrica") || !!control || !!ejecucion;
   const conEncepados = Object.keys(p.armado?.encepados ?? {}).length > 0;
   const partes: ParteIndice[] = [
     { id: "proyecto", titulo: "Proyecto", icono: IcObra, estado: nombre.trim() ? (uso ? `${nombre.trim()} · uso ${uso}` : nombre.trim()) : "Sin nombre", tono: nombre.trim() ? "ok" : "falta" },
@@ -436,6 +445,32 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
               {CLASES_SERVICIO.map((c) => (
                 <option key={c} value={c}>
                   {TEXTO_SERVICIO[c]}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {conFabrica && (
+          <div className="acc-form mt-2">
+            <Etiqueta htmlFor="o-control" ayuda="La categoría del control de fabricación de las piezas (DB SE-F 8.1.1): I si el fabricante declara y garantiza su resistencia; II si no. Con la ejecución da el coeficiente de seguridad de la fábrica.">
+              Control de las piezas de fábrica
+            </Etiqueta>
+            <select id="o-control" className="sel" value={control} onChange={(x) => setControl(x.target.value)}>
+              <option value="">II (por defecto)</option>
+              {CONTROLES_FABRICA.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+            <Etiqueta htmlFor="o-ejecucion" ayuda="La categoría de la ejecución (DB SE-F 8.2.1): A pide además ensayos previos de la fábrica; B, piezas y mortero especificados e inspección diaria; C, si no se cumple algo de la B. También da la excentricidad por ejecución.">
+              Ejecución de la fábrica
+            </Etiqueta>
+            <select id="o-ejecucion" className="sel" value={ejecucion} onChange={(x) => setEjecucion(x.target.value)}>
+              <option value="">B (por defecto)</option>
+              {EJECUCIONES_FABRICA.map((c) => (
+                <option key={c} value={c}>
+                  {c}
                 </option>
               ))}
             </select>

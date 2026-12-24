@@ -73,6 +73,8 @@ import { despieceCorrida, despieceMuro, geometriaCorrida } from "../../../src/co
 import type { ArmadoMuro } from "../../../src/comprobaciones/armadoMuros.ts";
 import type { ZapataCorrida } from "../../../src/comprobaciones/armadoCorridas.ts";
 import { FormAcero } from "../editor/FormAcero.tsx";
+import { CroquisFabrica } from "../editor/CroquisFabrica.tsx";
+import { FormFabrica } from "../editor/FormFabrica.tsx";
 import { DibujoSeccion } from "../editor/Gestores.tsx";
 import { BandaProbar, ProbarSeccion, recalculando, useProbar, type ConQueProbar } from "../editor/ProbarSeccion.tsx";
 import { FormIncendio, FormMadera } from "../editor/FormMadera.tsx";
@@ -120,7 +122,7 @@ const TIPOS: { id: TipoComprobacion; nombre: string; title: string; icono: Icono
     id: "muros",
     nombre: "Muros",
     icono: IcMuro,
-    title: "Cada muro de hormigón: flexocompresión y fisuración por franjas, pandeo, cortante, machones y dinteles",
+    title: "Cada muro de hormigón: flexocompresión y fisuración por franjas, pandeo, cortante, machones y dinteles. Los de fábrica: compresión con su esbeltez, apoyos y reglas del sismo",
   },
   {
     id: "zapatas",
@@ -184,7 +186,7 @@ function armadoDe(tipo: TipoComprobacion, a: ArmadoProyecto | undefined): Armado
             : {}
           : tipo === "muros"
             ? // §16: con las corridas, para las esperas de su despiece (no cambian lo que se comprueba)
-              { ...(a.muros ? { muros: a.muros } : {}), ...(a.muros && a.zapatasCorridas ? { zapatasCorridas: a.zapatasCorridas } : {}) }
+              { ...(a.muros ? { muros: a.muros } : {}), ...(a.muros && a.zapatasCorridas ? { zapatasCorridas: a.zapatasCorridas } : {}), ...(a.incendio ? { incendio: a.incendio } : {}), ...(a.fabrica ? { fabrica: a.fabrica } : {}) }
           : tipo === "zapatas"
             ? // MU5: con las corridas, y el armado de los muros (el arranque, que comprueba la corrida)
               { ...(a.zapatas ? { zapatas: a.zapatas } : {}), ...(a.vigasCimentacion ? { vigasCimentacion: a.vigasCimentacion } : {}), ...(a.zapatasCombinadas ? { zapatasCombinadas: a.zapatasCombinadas } : {}), ...(a.zapatasCorridas ? { zapatasCorridas: a.zapatasCorridas } : {}), ...(a.muros && a.zapatasCorridas ? { muros: a.muros } : {}), ...(a.encepados ? { encepados: a.encepados } : {}), ...(a.encepadosCorridos ? { encepadosCorridos: a.encepadosCorridos } : {}) }
@@ -759,7 +761,8 @@ function BancoArmado({
   // AE: un perfil de acero no lleva armado: en su lugar, sus datos de pandeo y de arriostramiento
   // MD: ni uno de madera
   const deMadera = ficha.origen === "madera";
-  const deAcero = ficha.origen === "acero" || deMadera;
+  const deFabrica = ficha.origen === "fabrica";
+  const deAcero = ficha.origen === "acero" || deMadera || deFabrica;
   const editable = !noAplica && !sinLosa && !deAcero;
   // CO3-k: en una losa de cimentación, la armadura mínima reducida de la obra (un dato de la obra, no de la losa)
   const deCimentacion = ficha.geometria.tipo === "losas" && !!ficha.geometria.cimentacion;
@@ -821,7 +824,9 @@ function BancoArmado({
         {portico}
         {/* (la sección de una pieza de acero o de madera, a la derecha, con su nombre) */}
         {!portico &&
-          (sinLosa || deAcero ? null : (
+          (deFabrica ? (
+            ficha.geometria.tipo === "muros" && ficha.geometria.fabrica?.seccion && <CroquisFabrica s={ficha.geometria.fabrica.seccion} fk={ficha.geometria.fabrica.fk} />
+          ) : sinLosa || deAcero ? null : (
             // Un clic en una barra, un cerco o su entrada de la leyenda lleva a su campo
             <div className="banco-croquis" data-editable={editable || undefined} onClick={editable ? (x) => llevar(rutasEn(x.currentTarget, x.clientX, x.clientY)) : undefined}>
               <Croquis ficha={ficha} armado={dibujado} activo={activo} grande {...(esfuerzos && tipo === "pilares" ? { esfuerzos } : {})} />
@@ -838,6 +843,18 @@ function BancoArmado({
           </p>
         ) : sinLosa ? (
           <p className="nota">La losa no tiene armado: el punzonamiento depende de su armadura de flexión. Ármela en Losas.</p>
+        ) : deFabrica ? (
+          <>
+            <p className="nota" data-fabrica style={{ color: "var(--color-text-primary)" }}>
+              {ficha.texto}. Un muro de fábrica no lleva armado: su espesor se cambia en Modelo; su resistencia, en el material; y el control y la ejecución, en los datos de la obra.
+            </p>
+            {ficha.datos.filter((d) => d.nombre === "Qué haría falta").map((d) => (
+              <p key={d.nombre} className="msj warn mx-3.5 mb-2" data-haria-falta>
+                {d.valor}
+              </p>
+            ))}
+            <FormFabrica muro={ficha.pieza} />
+          </>
         ) : deAcero ? (
           <>
             <ProbarSeccion p={prob} tipo={tipo} nombre={ficha.texto?.split(" · ")[0] ?? ficha.seccion ?? ""} dibujo={deMadera ? <CroquisMadera ficha={ficha} /> : prob?.actual ? <DibujoSeccion datos={prob.elegida?.datos ?? prob.actual.datos} /> : null} />
@@ -1062,7 +1079,8 @@ function Ficha({ tipo, ficha, cargando, editar }: { tipo: TipoComprobacion; fich
     );
   const armado = ficha.armado.armado as Record<string, unknown> | undefined;
   const deMadera = ficha.origen === "madera";
-  const deAcero = ficha.origen === "acero" || deMadera;
+  const deFabrica = ficha.origen === "fabrica";
+  const deAcero = ficha.origen === "acero" || deMadera || deFabrica;
   const dibujo = !deAcero && !(ficha.origen === "sin-armado");
   return (
     <>
@@ -1089,7 +1107,7 @@ function Ficha({ tipo, ficha, cargando, editar }: { tipo: TipoComprobacion; fich
           Sin comprobar: {textoApp(x)}
         </p>
       ))}
-      <Seccion titulo={deMadera ? "Sección" : deAcero ? "Perfil" : "Armado"} valor={ficha.origen === "sin-armado" && tipo !== "punzonamiento" ? "sin armado" : ficha.origen === "sin-armadura" ? "sin armadura de punzonamiento" : undefined}>
+      <Seccion titulo={deFabrica ? "Fábrica" : deMadera ? "Sección" : deAcero ? "Perfil" : "Armado"} valor={ficha.origen === "sin-armado" && tipo !== "punzonamiento" ? "sin armado" : ficha.origen === "sin-armadura" ? "sin armadura de punzonamiento" : undefined}>
         {/* El croquis ya dice sus barras en su pie; el de una losa las lleva en la tabla */}
         {dibujo && (
           <TrasPintar>
@@ -1109,8 +1127,8 @@ function Ficha({ tipo, ficha, cargando, editar }: { tipo: TipoComprobacion; fich
           )
         )}
         <div className="px-3.5 pb-2 pt-1">
-          <button type="button" className="btn" onClick={editar} title={deAcero ? "En el panel de abajo: probar otra sección, las longitudes entre arriostramientos y los coeficientes de pandeo de la pieza" : "Abajo, en «Armado»: el dibujo de la pieza a escala y su armado para cambiarlo"}>
-            {deMadera ? "Sección, pandeo e incendio" : deAcero ? "Sección y pandeo" : "Editar el armado"}
+          <button type="button" className="btn" onClick={editar} title={deFabrica ? "En el panel de abajo: la entrega de los forjados, si da al interior y todas sus comprobaciones" : deAcero ? "En el panel de abajo: probar otra sección, las longitudes entre arriostramientos y los coeficientes de pandeo de la pieza" : "Abajo, en «Armado»: el dibujo de la pieza a escala y su armado para cambiarlo"}>
+            {deFabrica ? "Apoyo y comprobaciones" : deMadera ? "Sección, pandeo e incendio" : deAcero ? "Sección y pandeo" : "Editar el armado"}
           </button>
         </div>
       </Seccion>
@@ -1287,7 +1305,7 @@ export function ModoComprobacion({
   const entero = ed?.proyecto.armado;
   // El armado con el que se comprueba y se dibuja: con una propuesta en marcha, lo propuesto hasta ahora
   const vigente = enCurso?.armado ?? entero;
-  const armado = useMemo(() => armadoDe(tipo, vigente), [tipo, vigente?.pilares, vigente?.vigas, vigente?.forjados, vigente?.punzonamiento, vigente?.placas, vigente?.zapatas, vigente?.vigasCimentacion, vigente?.zapatasCombinadas, vigente?.encepados, vigente?.encepadosCorridos, vigente?.micropilote, vigente?.muros, vigente?.zapatasCorridas, vigente?.acero, vigente?.madera, vigente?.incendio]); // eslint-disable-line react-hooks/exhaustive-deps -- sólo los bloques del tipo
+  const armado = useMemo(() => armadoDe(tipo, vigente), [tipo, vigente?.pilares, vigente?.vigas, vigente?.forjados, vigente?.punzonamiento, vigente?.placas, vigente?.zapatas, vigente?.vigasCimentacion, vigente?.zapatasCombinadas, vigente?.encepados, vigente?.encepadosCorridos, vigente?.micropilote, vigente?.muros, vigente?.zapatasCorridas, vigente?.acero, vigente?.madera, vigente?.fabrica, vigente?.incendio]); // eslint-disable-line react-hooks/exhaustive-deps -- sólo los bloques del tipo
   const activo = !proyecto.desactualizado && !espera;
   useEffect(() => {
     if (activo) return void window.setTimeout(() => (recalculando.si = false), 0);
@@ -1313,7 +1331,7 @@ export function ModoComprobacion({
   const r = usePedido(proyecto.cliente, activo && !proponiendose ? { tipo: "comprobaciones", de: tipo, ...(armado ? { armado } : {}), datos: datosObra, obraZapatas } : null);
   const d = r.datos && r.datos.tipo === tipo ? r.datos : null;
   // (con todas las piezas de acero o de madera no hay armado que dibujar)
-  const sinArmado = !!d && d.partes.length > 0 && d.partes.every((p) => p.origen === "acero" || p.origen === "madera" || p.origen === "no-aplica") && tipo !== "punzonamiento";
+  const sinArmado = !!d && d.partes.length > 0 && d.partes.every((p) => p.origen === "acero" || p.origen === "madera" || p.origen === "fabrica" || p.origen === "no-aplica") && tipo !== "punzonamiento";
   const en3D = vistas.vistas.slice(0, vistasDe(vistas.disposicion)).some((v) => v.tipo === "3d");
   // El armado en 3D: las barras de la pestaña o las de toda la obra
   const [todaLaObra, setTodaLaObra] = useState(false);

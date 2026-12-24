@@ -58,6 +58,7 @@ import { huellaPilar } from "./geometria2d.ts";
 import type { Mapeo } from "./mapeo.ts";
 import { diafragmaDe } from "./piezas.ts";
 import { suspensionViga, type SuspensionViga } from "./suspension.ts";
+import { cargasFabrica, type CargasFabrica } from "./cargasFabrica.ts";
 import { IndicePunzonamiento, losaEnHuella, N_PUNTA, N_TRANSMITIDO, transmitidoPilar, transmitidoPunta, type ExtremoMuro, type TransmitidoPilar, type TransmitidoPunta } from "./punzonamiento.ts";
 import { EsfuerzosPiezas, type TramoFlexible } from "./resultados.ts";
 import { amplificar, calcularSegundoOrden, coeficientes, diagnosticosSegundoOrden, maximos, opcionesSegundoOrden, type CoeficienteHipotesis, type MaximoHipotesis, type SegundoOrdenCalculado } from "./segundoOrden.ts";
@@ -394,6 +395,7 @@ export class Consultas {
   private cortesC?: Cortes;
   private efimerosC?: CasosEfimeros;
   private murosC?: EsfuerzosMuros;
+  private readonly fabricaC = new Map<string, CargasFabrica>();
   private franjasMurosC?: EsfuerzosFranjasMuros;
   private punzC?: IndicePunzonamiento;
   private readonly transmitidos = new Map<string, TransmitidoPilar | null>();
@@ -1378,6 +1380,20 @@ export class Consultas {
     }
     const valor = tramosMalla(m, M, this.mapeo, this.ctx.op.epsSnap).flatMap((t, i) => t.nudos.filter((x) => sujetos.has(x.n)).map((x) => ({ tramo: i, s: x.s, z: x.z })));
     return { valido: true, valor, diagnosticos: [] };
+  }
+
+  /**
+   * FA2: lo que pide la comprobación de un muro de fábrica (DB SE-F), por caso base: el axil de cada machón
+   * en su base y en su cabeza, lo que cada forjado deja en el muro por cada lado y las piezas que apoyan en él.
+   */
+  cargasFabrica(muro: string): Respuesta<CargasFabrica> {
+    const guardada = this.fabricaC.get(muro);
+    if (guardada) return { valido: true, valor: guardada, diagnosticos: [] };
+    const m = this.muros().machones(muro);
+    const r = m && cargasFabrica(this.ctx, this.modelo, this.mapeo, this.cortes.fuerzas, this.casos, muro, m);
+    if (!r) return this.noExiste("El muro", muro);
+    this.fabricaC.set(muro, r);
+    return { valido: true, valor: r, diagnosticos: [] };
   }
 
   /** Las franjas de armado de un muro, verticales y horizontales de cada tramo (MU2). */

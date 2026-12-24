@@ -1229,8 +1229,11 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
    * pilar del tramo (C1-a), con la huella del pilar; si no, a un nudo del eje (uno de la cadena a
    * ≤ ε_snap, o uno nuevo en la media de las proyecciones a ≤ ε_snap entre sí, que parte la viga).
    * Devuelve los enlaces con maestro en el eje y los nudos de los ejes que entran en el diafragma.
+   * `embebidos`: los nudos de la malla o de los muros sobre el eje de un tramo, que lo partirán después.
+   * Un muro apeado que empieza a media viga tiene el suyo donde acaba el ancho: sin contarlo, el eje se
+   * quedaba con dos nudos en el mismo punto (fase FA; antes, sólo valía un muro de pilar a pilar).
    */
-  const unirCaras = (e: PlantaL, m: Extract<ResultadoMalla, { ok: true }>, nudoT: readonly number[], esclavoDe: Map<number, string>, huellasPlanta: HuellaL[], nudosMuros: ReadonlySet<number>): { enlaces: Losas["enlacesVigas"]; ejes: number[] } => {
+  const unirCaras = (e: PlantaL, m: Extract<ResultadoMalla, { ok: true }>, nudoT: readonly number[], esclavoDe: Map<number, string>, huellasPlanta: HuellaL[], nudosMuros: ReadonlySet<number>, embebidos: (tv: TramoViga) => readonly number[]): { enlaces: Losas["enlacesVigas"]; ejes: number[] } => {
     const { a, k } = e;
     // Ni los nudos de los muros (la losa se une a ellos por su eje, C3) ni los de los ejes de las vigas
     const enEje = new Set(e.anchos.flatMap(({ a: x }) => x.tramo.cadena.map((c) => c.nudo)));
@@ -1297,6 +1300,8 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     for (const tv of [...porTramo.keys()].sort((x, y) => x.id - y.id)) {
       const lista = porTramo.get(tv)!.sort((x, y) => x.sigma - y.sigma || x.n - y.n);
       const nuevos: number[] = [];
+      // Uno del borde del ancho donde la viga llega a un muro no: es de los que van al eje
+      const propios = embebidos(tv).filter((n) => !cand.has(n)).map((n) => ({ n, sigma: (topo.nudos[n]!.x - tv.t.A[0]) * tv.t.u[0] + (topo.nudos[n]!.y - tv.t.A[1]) * tv.t.u[1] }));
       for (let i = 0; i < lista.length; ) {
         let j = i + 1;
         while (j < lista.length && lista[j]!.sigma - lista[j - 1]!.sigma <= juntas) j++;
@@ -1308,6 +1313,13 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
         for (const c of tv.cadena) {
           const d = Math.abs(c.sigma - sg);
           if (d <= juntas && d < dm) [maestro, dm] = [c.nudo, d];
+        }
+        if (maestro < 0) {
+          for (const x of propios) {
+            const d = Math.abs(x.sigma - sg);
+            if (d <= juntas && d < dm) [maestro, dm] = [x.n, d];
+          }
+          if (maestro >= 0 && !nuevos.includes(maestro)) nuevos.push(maestro);
         }
         if (maestro < 0) {
           const { A, u } = tv.t;
@@ -1602,7 +1614,14 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
       huellasPlanta.push({ pilar, k, maestro: n, esclavos, espesor, bajo, encima });
     }
     // Fase LV: las piezas en el ancho de las vigas y la unión de la losa a sus caras
-    const caras = e.anchos.length && m ? unirCaras(e, m, nudoT, esclavoDe, huellasPlanta, nudosMuros) : { enlaces: [], ejes: [] };
+    const ladosDe = (pred: (t: Trazo) => boolean) => lados.filter((l) => l.trazos.some((t) => pred(a.trazos[t]!)));
+    /** Los nudos de la malla o de los muros sobre el eje de un tramo de viga, sin los de una huella. */
+    const sobreEje = (tv: TramoViga): number[] => {
+      const v = new Set<number>();
+      for (const l of ladosDe((t) => t.tipo === "viga" && t.ref === tv.id)) for (const n of ladoNodos.get(`${l.a},${l.b}`) ?? []) if (!esclavoDe.has(n)) v.add(n);
+      return [...v];
+    };
+    const caras = e.anchos.length && m ? unirCaras(e, m, nudoT, esclavoDe, huellasPlanta, nudosMuros, sobreEje) : { enlaces: [], ejes: [] };
     for (const h of huellasPlanta) for (const n of h.esclavos) esclavosTodos.add(n);
     for (const x of caras.enlaces) for (const n of x.esclavos) esclavosTodos.add(n);
     r.enlacesVigas.push(...caras.enlaces);
@@ -1644,12 +1663,9 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
       }
 
     // Vigas embebidas (C2-e, C3-e): se parten en los nudos de la malla o de los muros sobre su eje
-    const ladosDe = (pred: (t: Trazo) => boolean) => lados.filter((l) => l.trazos.some((t) => pred(a.trazos[t]!)));
     for (const tv of e.tramosK) {
-      const nuevos = new Set<number>();
-      for (const l of ladosDe((t) => t.tipo === "viga" && t.ref === tv.id)) for (const n of ladoNodos.get(`${l.a},${l.b}`) ?? []) if (!esclavoDe.has(n)) nuevos.add(n);
       const antes = new Set([tv.ini, tv.fin, ...tv.partes]);
-      const add = [...nuevos].filter((n) => !antes.has(n));
+      const add = sobreEje(tv).filter((n) => !antes.has(n));
       if (!add.length) continue;
       tv.partes.push(...add);
       ordenarCadena(ctx, topo.nudos, tv, diag);

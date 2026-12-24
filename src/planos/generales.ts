@@ -18,6 +18,7 @@ import { CLASE_SERVICIO_DEFECTO } from "../comprobaciones/madera/datos.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import { emplazamientoDe, provinciaEmplazamiento } from "../compilador/emplazamiento.ts";
 import type { CargaFisica } from "../compilador/fisico.ts";
+import { murosDeFabrica } from "../compilador/fabrica.ts";
 import { nieveObra } from "../compilador/nieve.ts";
 import { calcularSismo } from "../compilador/sismo.ts";
 import { calcularViento } from "../compilador/viento.ts";
@@ -325,6 +326,7 @@ function tablaNormas(p: ProyectoPlanos): Tabla {
     ...(hormigonesObra(p).size ? [["Hormigón", "Código Estructural (RD 470/2021), Anejo 19"] as [string, string]] : []),
     ...(tipos.has("acero") ? [["Acero", "Código Estructural (RD 470/2021), Anejo 22"] as [string, string]] : []),
     ...(tipos.has("madera") ? [["Madera", "CTE DB SE-M"] as [string, string]] : []),
+    ...(murosDeFabrica(f).size ? [["Fábrica", "CTE DB SE-F"] as [string, string]] : []),
     ...(cimenta ? [["Cimentación", "CTE DB SE-C"] as [string, string]] : []),
     ...(calcularSismo(f)?.espectro ? [["Sismo", "NCSE-02 (RD 997/2002)"] as [string, string]] : []),
     ...(p.obra?.incendio?.resistencia ? [["Incendio", "CTE DB SI, sección SI 6"] as [string, string]] : []),

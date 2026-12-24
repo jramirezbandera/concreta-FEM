@@ -1,0 +1,10 @@
+
+== Muro interior de 240 mm, viento perpendicular a él ==
+flexión ×0.1: P3 base 19.57 % cabeza 19.57 % · M(G) cabeza 0.000 kN·m/m | P2 base 11.36 % cabeza 11.36 % · M(G) cabeza 0.000 kN·m/m | P1 base 6.29 % cabeza 6.29 % · M(G) cabeza -0.000 kN·m/m · pilar P0-0, base, My(WX) 1.967 · ux máx 5.104 mm
+flexión ×0.01: P3 base 2.43 % cabeza 2.43 % · M(G) cabeza 0.000 kN·m/m | P2 base 1.34 % cabeza 1.34 % · M(G) cabeza 0.000 kN·m/m | P1 base 0.70 % cabeza 0.70 % · M(G) cabeza -0.000 kN·m/m · pilar P0-0, base, My(WX) 2.514 · ux máx 5.755 mm
+flexión ×0.001: P3 base 0.25 % cabeza 0.25 % · M(G) cabeza 0.000 kN·m/m | P2 base 0.14 % cabeza 0.14 % · M(G) cabeza 0.000 kN·m/m | P1 base 0.07 % cabeza 0.07 % · M(G) cabeza -0.000 kN·m/m · pilar P0-0, base, My(WX) 2.586 · ux máx 5.834 mm
+
+== Muro extremo de 240 mm, viento perpendicular a él ==
+flexión ×0.1: P3 base 12.42 % cabeza 12.42 % · M(G) cabeza -1.095 kN·m/m | P2 base 7.12 % cabeza 7.12 % · M(G) cabeza -1.062 kN·m/m | P1 base 4.71 % cabeza 4.71 % · M(G) cabeza -0.666 kN·m/m · pilar P0-0, base, My(WX) ? · ux máx 3.817 mm
+flexión ×0.01: P3 base 1.50 % cabeza 1.50 % · M(G) cabeza -0.128 kN·m/m | P2 base 0.83 % cabeza 0.83 % · M(G) cabeza -0.124 kN·m/m | P1 base 0.52 % cabeza 0.52 % · M(G) cabeza -0.076 kN·m/m · pilar P0-0, base, My(WX) ? · ux máx 4.100 mm
+flexión ×0.001: P3 base 0.15 % cabeza 0.15 % · M(G) cabeza -0.013 kN·m/m | P2 base 0.08 % cabeza 0.08 % · M(G) cabeza -0.013 kN·m/m | P1 base 0.05 % cabeza 0.05 % · M(G) cabeza -0.008 kN·m/m · pilar P0-0, base, My(WX) ? · ux máx 4.134 mm
