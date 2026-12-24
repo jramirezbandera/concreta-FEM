@@ -172,7 +172,7 @@ export function ModoModal() {
           );
 
   const tablaModos = md ? (
-    <Seccion titulo="Modos de vibración" valor={`${md.numeroDeModos}, tres por planta con masa`}>
+    <Seccion titulo="Modos de vibración" valor={`${md.numeroDeModos}, ${md.masaEn === "nudos" ? "los que mueven masa" : "tres por planta con masa"}`}>
       <table className="tb">
         <thead>
           <tr>
@@ -212,7 +212,8 @@ export function ModoModal() {
           })}
         </tbody>
       </table>
-      <p className="nota">Masa efectiva de cada modo, entre la que vibra (la de las plantas con diafragma rígido), en X, en Y y en el giro alrededor del centro de masas; Σ, la acumulada. Un clic en un modo lo enseña en el 3D.{s ? " V base: el cortante en la base del modo con el espectro, con su signo; el combinado, en Propiedades." : ""}</p>
+      <p className="nota">Masa efectiva de cada modo, entre la que vibra{md.masaEn === "plantas" ? " (la de las plantas con diafragma rígido)" : ""}, en X, en Y y en el giro alrededor del centro de masas; Σ, la acumulada. Un clic en un modo lo enseña en el 3D.{s ? " V base: el cortante en la base del modo con el espectro, con su signo; el combinado, en Propiedades." : ""}</p>
+      {md.masaResidual && <p className="nota">Hay forjados sin diafragma rígido, así que la masa está en los nudos y sólo se calculan los modos que la mueven. La que les falta ({pct(md.masaResidual[0])} según X y {pct(md.masaResidual[1])} según Y) entra en el sismo como una respuesta más, con la mayor aceleración del espectro.</p>}
     </Seccion>
   ) : sinSismo ? (
     sinSismoAviso
@@ -342,7 +343,7 @@ export function ModoModal() {
             </tbody>
           </table>
           <p className="nota">
-            Las masas salen de las cargas: las permanentes enteras y las de uso con la fracción del art. 3.2 de la NCSE-02. {fmt(md.masas.terreno, 1)} t van directas al terreno y {fmt(md.masas.repartida, 1)} t, de nudos entre plantas, se reparten por su cota.
+            Las masas salen de las cargas: las permanentes enteras y las de uso con la fracción del art. 3.2 de la NCSE-02. {fmt(md.masas.terreno, 1)} t van directas al terreno y {fmt(md.masas.repartida, 1)} t, de nudos entre plantas, {md.masaEn === "nudos" ? "vibran en su sitio y aquí se cuentan en la planta más cercana" : "se reparten por su cota"}.
           </p>
         </Plegado>
       )}

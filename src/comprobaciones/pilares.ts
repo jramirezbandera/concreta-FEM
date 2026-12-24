@@ -60,8 +60,6 @@ export interface TramoComprobado {
   /** La fila que falla, si falla alguna; si no, la de agotamiento (flexión, axil, cortante) de mayor aprovechamiento. */
   manda?: FilaResumen;
   pendientes: Pendiente[];
-  /** Lo que hay que saber de sus esfuerzos, sin efecto en si cumple (`ComprobacionTramo.notas`). */
-  notas?: string[];
   /** Todas las filas, si se piden. */
   filas?: FilaResumen[];
   /** Con una propuesta: su posición en la tabla y los armados probados. */
@@ -143,7 +141,6 @@ function componer(base: Pick<TramoComprobado, "planta" | "plantaBase" | "seccion
     aprovechamiento: m ? finito(m.aprovechamiento) : null,
     ...(m ? { manda: fila(m) } : {}),
     pendientes: c?.pendientes ?? [],
-    ...(c?.notas ? { notas: c.notas } : {}),
     ...(filas && c ? { filas: c.filas.map(fila) } : {}),
     ...extra,
   };

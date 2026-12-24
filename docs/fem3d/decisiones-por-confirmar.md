@@ -119,7 +119,7 @@ El Anejo 1 da 0,04 g a Mediona y 0,05 g a Sant Joan de Mediona, que es el mismo 
 | LI5-a, b, c, e | Tracción n + \|nxy\|; compresión sin contar, y pendiente por encima del 10 %; momento equivalente en nervios; pares de la misma combinación | Del lado seguro |
 | LI5-f, g, h | Intereje en planta; vigueta sin girar; peso de la viga algo mayor | Efecto pequeño |
 | LI7, LI8, LI9 | Unión por el eje; margen de 0,10 m; los campos `nivel`, `cambioSeccion` y `nivelCabeza` para corregir la regla | Siempre se puede llevar la contraria |
-| A4-5 | Pilares bajo una cubierta inclinada suelta, pendientes frente al sismo. **Las vigas y la losa de esa cubierta siguen sin sismo y sólo con el aviso general** | Provisional, hasta VS6 |
+| A4-5 | Pilares bajo una cubierta inclinada suelta, pendientes frente al sismo. **Las vigas y la losa de esa cubierta siguen sin sismo y sólo con el aviso general** | Provisional. **Resuelto con VS6 el 2026-12-24:** ya les llega a todos |
 | A4-28, F23 | La losa horizontal que recibe un empuje con diafragma rígido, pendiente; el viento y el sismo no la dejan pendiente | El diafragma esconde esa tracción |
 | F26 | Que quepa la parrilla, con el mayor diámetro de cada capa | Prudente |
 

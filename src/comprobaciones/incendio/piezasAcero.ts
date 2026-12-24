@@ -113,9 +113,7 @@ export function incendioTramoAcero(q: Consultas, pilar: string, t: DemandasTramo
   const di = demandasPilarIncendio(q, pilar);
   const ti = di.valido ? di.valor.tramos[k] : undefined;
   if (!ti) return sinComprobar(e, "no hay combinaciones de incendio");
-  // En incendio no hay sismo: lo que le falte de él no cuenta aquí
-  const sinMarca = ({ sinSismo: _, trozos, ...x }: DemandasTramo): DemandasTramo => ({ ...x, ...(trozos ? { trozos: trozos.map(sinMarca) } : {}) });
-  const c = comprobarTramoAcero(sinMarca(ti), datos, true);
+  const c = comprobarTramoAcero(ti, datos, true);
   const p = pendienteDe(c);
   if (p) return sinComprobar(e, p);
   return conSector(q, inc, e, incendioAcero(t.seccion, e, inc.piezas?.[pilar]?.caras ?? CARAS, prot, cargaDe(c.filas)));

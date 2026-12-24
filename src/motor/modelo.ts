@@ -301,6 +301,19 @@ export interface DefinicionModal {
   nodales?: readonly { nudo: number; m: number }[];
   /** Aceleración de la gravedad, m/s². Por defecto, `GRAVEDAD`. */
   g?: number;
+  /**
+   * Fase VS6 (cabecera de `modalNudos.ts`): la masa se queda en sus nudos, en lugar de ir a los tres
+   * GDL de cada diafragma rígido. Para los modelos con forjados sin diafragma, inclinados o cubiertas
+   * de barras. Sin él, la condensación de siempre.
+   */
+  nudos?: {
+    /** Los niveles en que se agrupan los nudos para dar masas, fuerzas y cortantes: su cota y, si lo tiene, su diafragma (índice en `restricciones`). */
+    niveles: readonly { id: string; z: number; diafragma?: number }[];
+    /** El nivel de cada nudo del modelo; −1, el más cercano por su cota. */
+    nivel: ArrayLike<number>;
+    /** Se dan todos los modos que mueven masa y tienen un periodo mayor que éste, s. Por defecto, los que hacen falta para mover el 95 %. */
+    periodoMinimo?: number;
+  };
 }
 
 export interface ModeloAnalitico {
@@ -315,12 +328,15 @@ export interface ModeloAnalitico {
   modal?: DefinicionModal;
 }
 
-/** Masa de un diafragma rígido (VS2): la de sus nudos y la que le llega de los de fuera. */
+/**
+ * Masa de un diafragma rígido (VS2): la de sus nudos y la que le llega de los de fuera. Con la masa en
+ * los nudos (VS6), la de un nivel, tenga o no diafragma.
+ */
 export interface DiafragmaModal {
-  /** Índice en `restricciones` e id de la restricción. */
+  /** Índice en `restricciones` e id de la restricción (VS6: −1 si el nivel no tiene diafragma, y el id del nivel). */
   restriccion: number;
   id: string;
-  /** Nudo maestro y su cota, m. */
+  /** Nudo maestro (−1 sin diafragma) y su cota, m (sin diafragma, la de su centro de masas). */
   maestro: number;
   z: number;
   /** Masa, t. */
@@ -331,7 +347,16 @@ export interface DiafragmaModal {
   J: number;
   /** De `masa`, la de los nudos que no son del diafragma y se le asignan por su cota, t. */
   repartida: number;
+  /** VS6: la caja en planta de sus nudos con masa, [xmín, ymín, xmáx, ymáx]. */
+  caja?: [number, number, number, number];
 }
+
+/**
+ * VS6: una respuesta estática que acompaña a los modos cuando no se dan todos. "residual", la de la masa
+ * que no mueven los modos en X (eje 0) o en Y (1); "giro", la de un par unidad en un nivel (el torsor de
+ * la excentricidad accidental se escribe con ellas).
+ */
+export type ComplementoModal = { tipo: "residual"; eje: 0 | 1 } | { tipo: "giro"; nivel: number };
 
 /**
  * Un modo de vibración, normalizado a la masa (φᵀ·M·φ = 1). Las direcciones son X, Y y el giro
@@ -367,6 +392,13 @@ export interface ModoVibracion {
   equilibrio: { fuerzas: number; momentos: number };
   /** SO: la resultante de sus fuerzas de inercia y su trabajo P·δ con cada caso del modelo (`CargasCaso`). */
   cargas: CargasCaso;
+  /**
+   * VS6: con la masa en los nudos, sus fuerzas de inercia [Fx, Fy] en cada nudo de
+   * `ResultadoModal.nudosMasa` (2 por nudo); `fuerzas` son entonces sus resultantes por nivel.
+   */
+  inercia?: Float64Array;
+  /** VS6: no es un modo, sino una respuesta estática que los completa. */
+  complemento?: ComplementoModal;
 }
 
 /**
@@ -406,8 +438,14 @@ export interface ResultadoModal {
   /** Centro de masas de todos los diafragmas, m: el eje del giro de `participacion`. */
   cm: [number, number];
   diafragmas: DiafragmaModal[];
-  /** Todos los modos del modelo condensado, del periodo mayor al menor. */
+  /** Todos los modos del modelo condensado, del periodo mayor al menor (VS6: los que mueven masa; lo demás, en `complementos`). */
   modos: ModoVibracion[];
+  /** VS6, con la masa en los nudos: lo que completa a los modos (`respuestasModales` da los dos juntos). */
+  complementos?: ModoVibracion[];
+  /** VS6: los nudos con masa que se mueve, en el orden de `ModoVibracion.inercia`. */
+  nudosMasa?: Uint32Array;
+  /** VS6: fracción de la masa que no mueven los modos dados, en X y en Y (la de las respuestas residuales). */
+  residual?: [number, number];
   /** GDL dinámicos (los de los maestros con masa) y el mayor error hacia atrás de sus soluciones unitarias. */
   gdl: number;
   residuo: number;

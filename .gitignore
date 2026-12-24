@@ -75,3 +75,6 @@ validacion/so/opensees-modelos.json
 
 # El encargo de los modelos de CYPECAD (documento del estudio) y lo que se entregue de cada uno
 ejemplos/sombra cypecad/
+
+# VS6: los modelos del oráculo de la masa en los nudos (validacion/vs6/modelos-oraculo.ts)
+validacion/vs6/opensees-*.json

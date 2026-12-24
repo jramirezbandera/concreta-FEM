@@ -43,7 +43,7 @@ import { Cortes } from "../motor/cortes.ts";
 import { mismosCortes } from "../elementos/tramos.ts";
 import { DiagramaCompuesto, EspectralBarra, esfuerzosPartidos, leerDiagrama, nuevaLectura, type DiagramaLeible, type EsfuerzosPartidos } from "../motor/diagramaCompuesto.ts";
 import { Diagnosticos, type Diagnostico } from "../motor/diagnosticos.ts";
-import { combinarModos, modeloConModos, Superposicion, type CasoEspectral, type PartesCombinacion } from "../motor/espectral.ts";
+import { combinarModos, modeloConModos, respuestasModales, Superposicion, type CasoEspectral, type PartesCombinacion } from "../motor/espectral.ts";
 import type { ModeloAnalitico, ModoVibracion, ResultadoCaso, ResultadoModal, Vec3 } from "../motor/modelo.ts";
 import { alineacionesLosa, semiextension } from "./bandas.ts";
 import { EsfuerzosBandas, type EstacionResultado, type LineaReparto } from "./esfuerzosBandas.ts";
@@ -57,7 +57,6 @@ import { puntosTramo } from "./terrenoMuros.ts";
 import { huellaPilar } from "./geometria2d.ts";
 import type { Mapeo } from "./mapeo.ts";
 import { diafragmaDe } from "./piezas.ts";
-import { inclinadosDe, sismoInclinadas, type SismoInclinadas } from "./sismoInclinadas.ts";
 import { suspensionViga, type SuspensionViga } from "./suspension.ts";
 import { IndicePunzonamiento, losaEnHuella, N_TRANSMITIDO, transmitidoPilar, type TransmitidoPilar } from "./punzonamiento.ts";
 import { EsfuerzosPiezas, type TramoFlexible } from "./resultados.ts";
@@ -124,10 +123,6 @@ export interface TramoPilar {
    * con su longitud entre nudos. Se comprueban uno a uno. Sin él, el tramo es un solo trozo.
    */
   trozos?: TrozoPilar[];
-  /** A4-5: la cabeza sujeta un forjado inclinado que no va unido a un diafragma y hay sismo del programa: no le llega su acción. */
-  sinSismo?: true;
-  /** A4-5: la cabeza sujeta uno que sí va unido (un graderío): su sismo es aproximado (`sismoInclinadas.ts`). */
-  sismoAproximado?: true;
 }
 
 /** Un trozo de un tramo de pilar (`TramoPilar.trozos`). */
@@ -255,6 +250,8 @@ export interface ModosConsulta {
   cm: [number, number];
   plantas: PlantaModal[];
   modos: readonly ModoVibracion[];
+  /** VS6, con la masa en los nudos: fracción de la masa que no mueven estos modos, en X y en Y (entra como una respuesta estática). */
+  residual?: [number, number];
 }
 
 /** Un nivel (las plantas de una cota) en el sismo de una dirección (VS3). */
@@ -298,6 +295,8 @@ export interface DireccionSismo {
   coeficiente: number;
   /** Por modo: periodo (s), αᵢ del art. 3.6.2.2, aceleración (m/s²), fracción de masa en la dirección y cortante en la base (kN, con signo). */
   modos: { periodo: number; alfa: number; aceleracion: number; masaEfectiva: number; basal: number }[];
+  /** VS6, con la masa en los nudos: la que no mueven los modos (fracción), su aceleración (la mayor del espectro, m/s²) y su cortante en la base, kN. */
+  residual?: { masa: number; aceleracion: number; basal: number };
   /** De arriba abajo. */
   niveles: NivelSismo[];
   /** El mayor desplazamiento combinado (por μ), m, y la mayor θ. */
@@ -435,7 +434,7 @@ export class Consultas {
           calcularSismo(fisico)?.espectro ?? null,
           md,
           casos.length,
-          (k) => compilado.mapeo.restricciones[md.diafragmas[k]!.restriccion]!.planta,
+          (k) => this.plantaDeNivel(md.diafragmas[k]!),
           (planta) => dimensionesPlanta(fisico, ctx.planta.get(planta)!),
         )
       : null;
@@ -506,17 +505,9 @@ export class Consultas {
 
   // ─── Pilares ────────────────────────────────────────────────────────────────────────────────
 
-  /**
-   * A4-5: con el sismo del programa, la masa de una cubierta inclinada suelta (fuera del diafragma, LI-a)
-   * vibra con el diafragma más cercano y sus fuerzas van a él: un tramo de pilar cuya cabeza la sujeta se
-   * queda sin acción sísmica. Bajo un forjado inclinado unido a su diafragma, no (`sismoInclinadas.ts`).
-   */
-  private deSismo: SismoInclinadas | null = null;
-  private sismoEnCabeza(ultima: number): { sinSismo?: true; sismoAproximado?: true } {
-    if (!this.sismoCalculado) return {};
-    this.deSismo ??= sismoInclinadas(this.modelo, this.mapeo, ...inclinadosDe(this.ctx));
-    const c = this.deSismo.cabeza(this.modelo.barras![ultima]!.nudos[1]);
-    return c === "suelta" ? { sinSismo: true } : c === "unida" ? { sismoAproximado: true } : {};
+  /** La planta de un nivel del análisis modal: la de su diafragma o, con la masa en los nudos (VS6), la que le da nombre. */
+  plantaDeNivel(n: { restriccion: number; id: string }): string {
+    return n.restriccion >= 0 ? this.mapeo.restricciones[n.restriccion]!.planta : n.id;
   }
 
   /**
@@ -629,7 +620,6 @@ export class Consultas {
         ...(curvo ? { curvo } : {}),
         ...(ts.length > 1 ? { partido: true as const } : {}),
         ...(trozos.length > 1 ? { trozos } : {}),
-        ...this.sismoEnCabeza(b.barra),
       });
     }
     return { valido: true, valor: r, diagnosticos: [] };
@@ -1823,8 +1813,8 @@ export class Consultas {
         [],
       );
     }
-    const plantas = md.diafragmas.map((df): PlantaModal => ({ planta: this.mapeo.restricciones[df.restriccion]!.planta, cota: df.z, masa: df.masa, cm: df.cm, J: df.J, repartida: df.repartida }));
-    return { valido: true, valor: { g: md.g, masas: md.masas, cm: md.cm, plantas, modos: md.modos }, diagnosticos: [] };
+    const plantas = md.diafragmas.map((df): PlantaModal => ({ planta: this.plantaDeNivel(df), cota: df.z, masa: df.masa, cm: df.cm, J: df.J, repartida: df.repartida }));
+    return { valido: true, valor: { g: md.g, masas: md.masas, cm: md.cm, plantas, modos: md.modos, ...(md.residual ? { residual: md.residual } : {}) }, diagnosticos: [] };
   }
 
   /**
@@ -1837,11 +1827,16 @@ export class Consultas {
   private basesNiveles(niveles: readonly { diafragmas: readonly number[] }[]): number[][] {
     const md = this.modal!;
     const nivelDe = new Map<number, number>();
+    // VS6: con la masa en los nudos, el nivel de un nudo que no es de un diafragma es el de su planta
+    const nivelPlanta = new Map<string, number>();
     const enlace = new Map<number, number>();
     for (const r of this.modelo.restricciones ?? []) if (r.tipo === "enlace-rigido") for (const e of r.esclavos) enlace.set(e, r.maestro);
     niveles.forEach((nv, i) => {
       for (const k of nv.diafragmas) {
-        const r = this.modelo.restricciones![md.diafragmas[k]!.restriccion]!;
+        const df = md.diafragmas[k]!;
+        nivelPlanta.set(this.plantaDeNivel(df), i);
+        if (df.restriccion < 0) continue;
+        const r = this.modelo.restricciones![df.restriccion]!;
         nivelDe.set(r.maestro, i);
         for (const e of r.esclavos) nivelDe.set(e, i);
       }
@@ -1859,7 +1854,8 @@ export class Consultas {
       const [ka, kb] = [this.ctx.planta.get(p.hasta)!, this.ctx.planta.get(p.desde)!];
       let arriba: number | undefined;
       for (let k = ka; k <= kb; k++) {
-        const v = nivelNudo(this.mapeo.nudosPilar[`${p.id}@${this.ctx.plantas[k]!.id}`]);
+        const nudo = this.mapeo.nudosPilar[`${p.id}@${this.ctx.plantas[k]!.id}`];
+        const v = nivelNudo(nudo) ?? (md.nudosMasa && nudo !== undefined ? nivelPlanta.get(this.ctx.plantas[k]!.id) : undefined);
         if (v === undefined) continue;
         if (arriba !== undefined && v !== arriba) bases[arriba]!.add(v);
         arriba = v;
@@ -1894,14 +1890,15 @@ export class Consultas {
     const { espectro } = sc;
     const em = espectro.emplazamiento;
     const z0 = this.ctx.cotas[this.ctx.plantas.length - 1]!;
-    const plantaDe = (k: number) => this.mapeo.restricciones[md.diafragmas[k]!.restriccion]!.planta;
+    const plantaDe = (k: number) => this.plantaDeNivel(md.diafragmas[k]!);
     const diags: Diagnostico[] = [...sc.diagnosticos];
     const bases = this.basesNiveles(sc.respuestas[0].niveles);
     const direcciones = ([0, 1] as const).map((eje): DireccionSismo => {
       const r = sc.respuestas[eje];
       const peso = md.masas.diafragmas * md.g;
       let encima = 0;
-      const x = new Float64Array(md.modos.length);
+      const x = new Float64Array(r.coeficientes.length);
+      const iResidual = respuestasModales(md).findIndex((m) => m.complemento?.tipo === "residual" && m.complemento.eje === eje);
       const niveles = r.niveles.map((n, i): NivelSismo => {
         encima += n.masa;
         // A2-24: la θ con el nivel de debajo y con cada otra base de la que le llega un tramo de pilar
@@ -1960,6 +1957,7 @@ export class Consultas {
         peso,
         coeficiente: peso > 0 ? r.basal / peso : 0,
         modos: md.modos.map((m, i) => ({ periodo: m.periodo, alfa: r.aceleraciones[i]! / (em.ac * md.g), aceleracion: r.aceleraciones[i]!, masaEfectiva: r.masaEfectiva[i]!, basal: r.basalModos[i]! })),
+        ...(iResidual >= 0 ? { residual: { masa: r.masaEfectiva[iResidual]!, aceleracion: r.aceleraciones[iResidual]!, basal: r.basalModos[iResidual]! } } : {}),
         niveles,
         desplazamientoMaximo: Math.max(0, ...niveles.map((n) => n.desplazamiento)),
         thetaMaxima: Math.max(0, ...niveles.map((n) => n.theta)),

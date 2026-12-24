@@ -27,7 +27,7 @@ import { hipotesisFaldones, resolverFaldones } from "./faldones.ts";
 import { avisarEscalones, avisarPeraltadas } from "./desniveles.ts";
 import { esHipotesisHorizontal, hipotesisSegundoOrden } from "./segundoOrden.ts";
 import { calcularSismo, CASOS_SISMO, hipotesisEspectro, hipotesisSismo } from "./sismo.ts";
-import { inclinadosDe, sismoInclinadas } from "./sismoInclinadas.ts";
+import { masaEnNudos } from "./masaEnNudos.ts";
 import { avisosNieve, hipotesisNieve } from "./nieve.ts";
 import { hipotesisViento, resolverViento } from "./viento.ts";
 import { excesoDelModelo } from "./accionesCaso.ts";
@@ -234,22 +234,6 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
   for (const a of calculoSismo?.avisos ?? []) diag.aviso(a.codigo, a.mensaje, a.ids);
   // La nieve: el ψ de sus casos frente a la altitud de la obra (sus cargas las pone el usuario)
   for (const a of avisosNieve(resuelto)) diag.aviso(a.codigo, a.mensaje, a.ids);
-  if (sismo) {
-    // VS-h: una planta con forjado y sin diafragma rígido tiene masa que no va a ningún diafragma
-    // Fase LC: la planta de una losa de cimentación tampoco (sus nudos van coartados al terreno)
-    const conCimentacion = new Set(ctx.losas.filter((l) => l.losa.cimentacion !== undefined).map((l) => l.losa.planta));
-    const sueltas = ctx.plantas
-      .filter((p, k) => k !== ctx.plantaBaja && !conCimentacion.has(p.id) && diafragmaDe(ctx, k) !== "rigido" && (ctx.losas.some((l) => l.losa.planta === p.id) || ctx.panos.some((x) => x.pano.planta === p.id) || ctx.vigas.some((v) => v.planta === p.id)))
-      .map((p) => p.id);
-    if (sueltas.length) {
-      diag.error(
-        "sismo/planta-sin-diafragma",
-        `${sueltas.length === 1 ? `La planta ${sueltas[0]} tiene` : `Las plantas ${sueltas.join(", ")} tienen`} forjado y no ${sueltas.length === 1 ? "tiene" : "tienen"} diafragma rígido: los modos del sismo se calculan con tres grados de libertad por planta, y su masa no iría a ninguna. Póngale el diafragma rígido o quite el sismo de las acciones.`,
-        sueltas,
-      );
-      return fallo();
-    }
-  }
   avisarApoyosBandas(ctx, diag);
   const topo = construirTopologia(ctx, diag);
   marca("topologia");
@@ -787,9 +771,8 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
     }
   }
   marca("mapeo");
-  // LI3 (LI-f): el viento y el sismo del programa con una cubierta inclinada, que no tiene diafragma (LI-a)
+  // LI3 (LI-f): el viento del programa con una cubierta inclinada, que no tiene diafragma (LI-a)
   {
-    const conFaldones = ctx.plantas.filter((p) => ctx.losas.some((l) => l.plano && !l.rampa && l.losa.planta === p.id) || ctx.panos.some((x) => x.plano && x.pano.planta === p.id)).map((p) => p.id);
     const plantasViento = [...new Set(ctx.cargas.flatMap((c) => (cargas.enFaldones.includes(c.id) && "planta" in c ? [c.planta] : [])))];
     if (plantasViento.length)
       diag.info(
@@ -797,34 +780,10 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
         `El viento del programa de ${plantasViento.length === 1 ? `la planta ${plantasViento[0]}` : `las plantas ${plantasViento.join(", ")}`}, de cubierta inclinada y sin diafragma rígido (LI-a), no va en un punto: se reparte entre los nudos de sus losas inclinadas, con la misma resultante y el mismo momento respecto a la vertical. Su banda de fachada cuenta lo que sube la cubierta sobre la cota de la planta.`,
         plantasViento,
       );
-    if (sismo && conFaldones.length) {
-      if (!(modelo.restricciones ?? []).some((r) => r.tipo === "diafragma")) {
-        diag.error(
-          "sismo/sin-diafragma",
-          `El sismo del programa calcula los modos con tres grados de libertad por diafragma rígido, y este modelo no tiene ninguno: los nudos de una cubierta inclinada (${conFaldones.join(", ")}) quedan fuera del diafragma de su planta (LI-a), para no esconder sus empujes. Hasta que haya plantas semirrígidas, el sismo de un edificio cuya única planta es una cubierta inclinada va con casos escritos a mano; quite el sismo de las acciones.`,
-          conFaldones,
-        );
-        return fallo();
-      }
-      const deSismo = sismoInclinadas(modelo, mapeo, ...inclinadosDe(ctx));
-      const unidas = ctx.losas.filter((l) => l.plano && !l.rampa && !deSismo.losaSuelta(l.losa.id));
-      const sueltas = ctx.plantas.filter((p) => ctx.losas.some((l) => l.plano && !l.rampa && l.losa.planta === p.id && !unidas.includes(l)) || ctx.panos.some((x) => x.plano && x.pano.planta === p.id)).map((p) => p.id);
-      if (unidas.length) {
-        const ids = unidas.map((l) => l.losa.id);
-        diag.info(
-          "sismo/forjado-inclinado-unido",
-          `${ids.length === 1 ? `El forjado inclinado ${ids[0]} baja` : `Los forjados inclinados ${ids.join(", ")} bajan`} desde el diafragma rígido al que ${ids.length === 1 ? "se une" : "se unen"} por un lado y se ${ids.length === 1 ? "mueve" : "mueven"} con él: en el sismo del programa, su masa se reparte por cota entre los diafragmas de encima y de debajo, y los pilares que ${ids.length === 1 ? "lo" : "los"} sujetan reciben su acción sísmica por esa unión. Es una aproximación: frente a la masa repartida por el forjado, los momentos de esos pilares pueden salir en torno a un 10 % cortos.`,
-          ids,
-        );
-      }
-      if (sueltas.length)
-        diag.aviso(
-          "sismo/cubierta-inclinada",
-          `${sueltas.length === 1 ? `La planta ${sueltas[0]} tiene` : `Las plantas ${sueltas.join(", ")} tienen`} un forjado inclinado (una cubierta) fuera del diafragma rígido (LI-a) y sin unir a ninguno a su altura: en el sismo del programa, su masa vibra con el diafragma más cercano por cota (se reparte entre los dos entre los que queda) y las fuerzas del sismo van a ese diafragma, no a la cubierta. Es una aproximación del lado inseguro para todo lo que queda por encima de ese diafragma: la losa y las vigas de la cubierta y los pilares que la sujetan se quedan casi sin acción sísmica (esos pilares salen como no comprobados frente al sismo), y el momento de vuelco y el desplazamiento de la cubierta salen bajos. El cortante y los momentos de las plantas de debajo quedan del lado seguro.`,
-          sueltas,
-        );
-    }
   }
+  // VS6: con algún forjado sin diafragma rígido, la masa del sismo se queda en los nudos
+  const enNudos = sismo ? masaEnNudos(ctx, modelo, mapeo, (i) => (i < orden.length ? topo.nudos[orden[i]!]! : undefined)) : null;
+  if (enNudos) modelo = { ...modelo, modal: { ...modelo.modal, nudos: { ...enNudos.nudos, ...(espectro ? { periodoMinimo: espectro.emplazamiento.TA } : {}) } } };
   return {
     valido: true,
     modelo,
@@ -838,8 +797,8 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
       ...[hipotesisInclinacion(ctx, [...new Set(topo.tramos.filter((tv) => tv.rampa !== undefined).map((tv) => tv.viga.id))], [...new Set([...piezas.cambiosPilar.keys()].map((c) => c.slice(0, c.lastIndexOf("@"))))], [...piezas.cabezasRampa.keys()])].filter((h): h is string => h !== null),
       ...[hipotesisFaldones(fisico)].filter((h): h is string => h !== null),
       ...(viento.calculo?.viento ? [hipotesisViento(viento.calculo.viento, fisico)] : []),
-      ...(sismo ? [hipotesisSismo(sismo)] : []),
-      ...(espectro ? [hipotesisEspectro(espectro)] : []),
+      ...(sismo ? [hipotesisSismo(sismo, enNudos?.motivo)] : []),
+      ...(espectro ? [hipotesisEspectro(espectro, enNudos !== null)] : []),
       ...[hipotesisNieve(resuelto)].filter((h): h is string => h !== null),
       ...(imperfeccion.calculo.imperfeccion ? [hipotesisImperfeccion(imperfeccion.calculo.imperfeccion)] : []),
       // SO: el segundo orden global, con las hipótesis horizontales (las del sismo del programa las añaden las consultas)

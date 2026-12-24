@@ -273,7 +273,7 @@ export function documentoInforme(d: DatosInforme): Bloque[] {
     if (pg.modos) {
       const m = pg.modos;
       titulo(3, "Masas y modos de vibración (NCSE-02)");
-      parrafo(`Masa que vibra: ${num(m.masas.plantas)} t (peso sísmico ${kN(m.peso)} kN); al terreno, ${num(m.masas.terreno)} t; repartida por su cota, ${num(m.masas.repartida)} t. ${m.numeroDeModos} modos (tres por planta con masa).`);
+      parrafo(`Masa que vibra: ${num(m.masas.plantas)} t (peso sísmico ${kN(m.peso)} kN); al terreno, ${num(m.masas.terreno)} t; repartida por su cota, ${num(m.masas.repartida)} t. ${m.masaResidual ? `La masa está en los nudos, porque hay forjados sin diafragma rígido: ${m.numeroDeModos} modos, que mueven el ${pct(1 - m.masaResidual[0])} de ella según X y el ${pct(1 - m.masaResidual[1])} según Y; el resto entra como una respuesta estática con la mayor aceleración del espectro.` : `${m.numeroDeModos} modos (tres por planta con masa).`}`);
       b.push({ tipo: "tabla", cabecera: ["Planta", "Cota (m)", "Masa (t)", "CM x (m)", "CM y (m)", "Radio de giro (m)"], numericas: [1, 2, 3, 4, 5], filas: m.plantas.map((p) => [p.planta, num(p.cota), num(p.masa), num(p.cm[0]), num(p.cm[1]), num(p.radioDeGiro)]) });
       b.push({
         tipo: "tabla",

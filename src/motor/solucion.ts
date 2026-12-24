@@ -82,8 +82,15 @@ export interface OpcionesResolver {
    * refinan (o no) como sin él y salen con los mismos bits.
    */
   grupos?: readonly number[];
+  /**
+   * VS6: se llama con los casos ya resueltos y la factorización viva, para resolver más lados con ella
+   * (los del análisis modal con la masa en los nudos, que dependen de las soluciones anteriores).
+   */
+  despues?: (resolverMas: (B: Float64Array, nrhs: number, refinar: boolean) => { X: Float64Array; residuo: number }) => void;
 }
 
+/** Lados que `despues` resuelve de una vez, como mucho (para la memoria). */
+const LADOS_DESPUES = 16;
 const MAX_PIVOTES_NULOS = 64;
 const MAX_MODOS = 24;
 
@@ -190,7 +197,7 @@ export function resolver(
     let memoria: Solucion["memoria"];
     if (factorizador instanceof FactorizadorNucleo) {
       marcar("analisis");
-      const requerida = factorizador.memoriaRequerida(nrhs).total;
+      const requerida = factorizador.memoriaRequerida(opciones.despues ? Math.max(nrhs, LADOS_DESPUES) : nrhs).total;
       memoria = { requerida, picoEstimado: Math.max(memoriaNucleo(), memoriaEnUsoNucleo() + MARGEN_FRAGMENTACION * requerida + MARGEN_FIJO) };
       if (opciones.limiteMemoria !== undefined && memoria.picoEstimado > opciones.limiteMemoria) {
         throw new ErrorLimiteMemoria(memoria.picoEstimado, opciones.limiteMemoria);
@@ -311,6 +318,43 @@ export function resolver(
       }
       pasos = Math.max(pasos, pasosGrupo);
       a = b;
+    }
+    if (opciones.despues) {
+      const f = factor;
+      opciones.despues((b, k, refinar) => {
+        const x = f.resolver(b, k);
+        if (!refinar) return { X: x, residuo: 0 };
+        let peor = 0;
+        for (let c = 0; c < k; c++) {
+          const [xc, bc] = [x.subarray(n * c, n * (c + 1)), b.subarray(n * c, n * (c + 1))];
+          const r = new Float64Array(n);
+          const medir = (): number => {
+            productoSimetrico(patron, valores, xc, y);
+            productoSimetricoAbsoluto(patron, valores, xc, ya);
+            let w = 0;
+            for (let i = 0; i < n; i++) {
+              r[i] = bc[i]! - y[i]!;
+              const den = ya[i]! + Math.abs(bc[i]!);
+              if (den > 0) w = Math.max(w, Math.abs(r[i]!) / den);
+            }
+            return w;
+          };
+          let w = medir();
+          for (let paso = 0; paso < 3 && w > RESIDUO_SUFICIENTE; paso++) {
+            const antes = xc.slice();
+            const d = f.resolver(r, 1);
+            for (let i = 0; i < n; i++) xc[i]! += d[i]!;
+            const nuevo = medir();
+            if (nuevo > w) xc.set(antes);
+            const sigue = nuevo <= w / 2;
+            w = Math.min(w, nuevo);
+            if (!sigue) break;
+          }
+          peor = Math.max(peor, w);
+        }
+        return { X: x, residuo: peor };
+      });
+      marcar("modal");
     }
     const nnzL = factor.nnzL;
     factor.liberar();

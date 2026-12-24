@@ -121,7 +121,7 @@ Cuatro piezas, todas en código puro:
 - **A cada diafragma:** la masa m, el centro de masas (CM) y la inercia de giro J respecto al CM, sumando sus nudos.
   - El nudo maestro no tiene por qué estar en el CM, así que la M de cada planta es el bloque 3×3 entero, con los términos de acoplamiento.
 - **Lo que cae fuera de los diafragmas** (filas intermedias de muros, nudos de barras, la planta más baja) se reparte entre el diafragma de arriba y el de abajo por la cota. Lo que cae en un nudo con apoyo no cuenta: va al terreno.
-- **Una planta con masa y sin diafragma** (`"ninguno"`) que no sea la de los apoyos es error (`sismo/planta-sin-diafragma`) hasta VS6 (VS-h). Que no se pierda en silencio.
+- **Una planta con masa y sin diafragma** (`"ninguno"`) que no sea la de los apoyos es error (`sismo/planta-sin-diafragma`) hasta VS6 (VS-h). Que no se pierda en silencio. **Con VS6 (§15), la masa se queda en los nudos.**
 - **El CM de cada planta** sale en las consultas: hoy no está en ninguna parte, y es la referencia de la excentricidad.
 
 ### 3.3 Modos (VS2)
@@ -230,7 +230,7 @@ VS1 y VS2 son independientes. Por VS-m, VS1 va primero y sola; VS2 sólo a la ve
 
 - **El caso compuesto toca todas las consultas.** Si una se queda sin pasarlo, sale el SRSS mal o un caso modal sumado como estático, en silencio. Por eso el criterio 6 de VS3 y el test que lo busca.
 - **La concomitancia de los pilares** (H31) con un signo por dirección era aproximada y podía quedar del lado inseguro. No es lo que hace CYPECAD (lleva los modos hasta el dimensionado, con los efectos pésimos de cada comprobación); se corrigió con VS-o (§13.4).
-- **Plantas semirrígidas** (`"ninguno"`) con masa: hasta VS6, error.
+- **Plantas semirrígidas** (`"ninguno"`) con masa: resuelto con VS6 (§15).
 - **La norma puede cambiar** (NCSR-23). Por eso el espectro y las fracciones de masa quedan en un módulo de norma aparte (`src/normas/ncse02.ts`), como en Concreta.
 
 ## 8. Decisiones del usuario (2026-11-06)
@@ -250,7 +250,7 @@ Las recomendaciones de Claude, aceptadas por el usuario. Lo que cambia frente a 
 - **VS-e, la combinación de los modos:** en cada variable (3.6.2.4). Las fuerzas de planta como un caso estático dejan la torsión ambigua, y aquí manda la precisión.
 - **VS-f, la regla:** SRSS con los modos a menos del 10 % sumados en valor absoluto, por defecto; la CQC con Ω como opción. Cuál se queda por defecto lo decide VS5: si el CYPECAD del usuario usa la CQC, hay que poder comparar con lo mismo. La norma la admite: es la «expresión general» de su comentario C.3.6.2.4 (§2). **Decidido por el usuario el 2026-11-08: la CQC por defecto** (`regla ?? "cqc"` en `src/compilador/sismo.ts`; también en la ficha de la app y en la skill). Por qué: es lo que usa CYPECAD; en un edificio simétrico no depende de cómo gire la malla los dos modos de igual periodo (con la del articulado, en el ejemplo 11 con h = 0,75, los cortantes de los pilares se separaban un 9,7 %, §14); y la norma la da como la expresión general. Lo que cuesta: con dos modos a un 5–10 % de periodo, la del articulado los suma en valor absoluto y da más (la vivienda, un 6,5 % más de cortante en la base según X, VS3-7). Los proyectos con la regla escrita siguen con la suya; el motor mantiene `"srss"` como valor por defecto de `reglaModal`, porque el compilador se la da siempre.
 - **VS-g, el signo:** el del modo de más masa en la dirección, uno para todas las variables. El ± lo da el generador. **Matizada por VS-o (2026-11-08, §13.4):** el signo vale para leer una variable; no mantiene la concomitancia entre variables.
-- **VS-h, plantas sin diafragma con masa:** error hasta VS6.
+- **VS-h, plantas sin diafragma con masa:** error hasta VS6; hecho el 2026-12-24 (§15).
 - **VS-i, la excentricidad accidental:** torsor estático ±F_k·L/20; VS3 mide cuánto se separa de mover el CM.
 - **VS-j, el método simplificado:** sólo como comprobación de sensatez.
 - **VS-k, segundo orden:** sólo el aviso con θ.
@@ -779,3 +779,77 @@ CYPECAD casi no ve lo que asoma, y lo que ve depende de dónde caen los nervios.
 - un 7 % menos en P5: aquí es CYPECAD el que va del lado seguro.
 
 **Decidido por el usuario (2026-11-08):** HR se queda como está, sin opción que imite a CYPECAD. Para confirmarlo en CYPECAD bastaría correr 12 cm (media barra) el punto de paso de los nervios del segundo ejemplo y recalcular: si cambian el periodo y los axiles de P1 y P5, es el emparrillado. La comparación del pilar girado (PF-b) necesita un modelo suyo.
+
+## 15. VS6 hecho (2026-12-24): el sismo sin diafragma rígido
+
+Pedido por el usuario. Hasta hoy, una planta con forjado y sin diafragma daba error (`sismo/planta-sin-diafragma`), y la masa de una cubierta inclinada iba al diafragma más cercano, así que sus pilares salían «sin comprobar» frente al sismo o con una nota (auditoría 4, A4-5). Todo eso desaparece.
+
+### 15.1. Cuándo
+
+`src/compilador/masaEnNudos.ts`. La masa se queda en los nudos si hay:
+
+- una planta con losas, paños o vigas y sin diafragma rígido, que no sea la más baja ni la de una losa de cimentación;
+- un forjado inclinado o una rampa;
+- barras con algún nudo fuera de los diafragmas (una cubierta de madera o de acero);
+- ningún diafragma en el modelo.
+
+Si no, el cálculo es el de VS2, con los mismos bits. Lo que ya se repartía por cota en un edificio con diafragmas (las filas de un muro, un pilar de doble altura, una pérgola) sigue igual y no activa lo nuevo.
+
+La hipótesis del cálculo dice si la masa está en los nudos y por qué. No hay avisos ni pendientes: los pilares bajo una cubierta inclinada se comprueban como los demás.
+
+### 15.2. Cómo
+
+`src/motor/modalNudos.ts`, sobre la misma factorización del cálculo:
+
+- **Los modos.** Se busca C·y = λ·y, con C = √m·K⁻¹·√m y λ = 1/ω², en un espacio de Krylov por bloques que arranca del movimiento del suelo (X, Y y giro). Así salen los modos que mueven masa; los que no la mueven no aparecen ni hacen falta.
+- **Cuántos.** Todos los de periodo mayor que TA y los que hagan falta para mover el 95 % de la masa en cada dirección, con un tope de 40. Se dan los que mueven al menos el 1 ‰ de la masa.
+- **La masa que falta** no se pierde. Entra como una respuesta más, estática, con la mayor ordenada del espectro. Por encima del 10 %, el aviso `modal/masa-residual`.
+- **La excentricidad accidental** es el mismo par por planta. En un diafragma va a su maestro; sin él, se reparte entre los nudos como la inercia de un giro de la planta.
+- **Cada modo es un caso base,** como en VS3, así que las combinaciones, los signos pésimos, el segundo orden y las comprobaciones no cambian.
+- **Los niveles** son las plantas. Sólo sirven para dar masas, cortantes, θ y excentricidad. Lo que queda entre plantas se cuenta en la más cercana, pero vibra en su sitio.
+- **Sólo hay inercia horizontal,** como en VS2.
+
+### 15.3. Validación
+
+- **OpenSeesPy y LAPACK,** que calculan todos los modos sin Krylov, sin truncar y sin masa residual (`validacion/vs6/oraculo_nudos.py`, `oraculo-vs6.test.ts`, `out_opensees.txt`):
+
+| Modelo | Cortante en la base X / Y | Desplazamientos |
+|---|---|---|
+| Pórtico de 3 plantas sin diafragmas | 0,00 / +0,06 % | ≤ 0,06 % |
+| Losas y vigas, semirrígido | −0,04 / −0,04 % | +0,6…+0,8 % |
+| Graderío | −0,03 / −0,06 % | +0,4…+0,8 % |
+| Cubierta al 30 % con vigas | −0,04 / −0,02 % | +0,6…+0,8 % |
+| Cubierta al 30 %, una sola planta | 0,00 / 0,00 % | +0,6…+1,0 % |
+
+- **Lo que queda en los desplazamientos es de los elementos** de lámina, no de los modos: en una losa plana sin vigas baja del 3,7 al 0,3 % al refinar de 1 a 0,375 m (`out_malla.txt`).
+- **La inercia vertical que se desprecia** cambia el cortante en la base entre −0,1 y −1,5 %, y los desplazamientos, 0,3 % como mucho: sin ella se queda del lado seguro.
+- **La planta semirrígida frente a la del diafragma:** periodos a ≤ 2 % y cortantes a ≤ 3 % con losas de 25. En el edificio de losas de 7 plantas, el cortante en la base a ≤ 0,06 %.
+- **Con diafragma en todas las plantas,** el camino nuevo da los periodos de VS2 a 1e-9.
+- **La suma de los modos y la masa residual** es la respuesta a una aceleración uniforme de la masa donde está, en los pilares de un graderío y de una cubierta (1e-6). Es la medida con la que A4-5 encontraba un 7–11 % de menos en el graderío.
+- **Cada modo está en equilibrio** a 1e-9.
+
+Pruebas: `modalNudos.test.ts`, `oraculo-vs6.test.ts` y `masaEnNudos.test.ts`.
+
+### 15.4. Coste
+
+`validacion/vs6/out_banco.txt`. El análisis modal no añade ecuaciones; quitar el diafragma, sí, y eso es del modelo:
+
+| Edificio de 7 plantas | Ecuaciones con diafragma | Sin él | Memoria del núcleo |
+|---|---|---|---|
+| Losas | 149 814 | 299 586 | de 203 a 644 MiB |
+| Unidireccional | 19 845 | 39 648 | de 23 a 59 MiB |
+
+El de losas, todo semirrígido, no cabe en el perfil móvil. Los modos que se dan son 18 y 21.
+
+### 15.5. Lo que no hace
+
+- **El viento del programa** en una planta horizontal sin diafragma sigue siendo un error (`viento/planta-sin-diafragma`), salvo con fachadas (fase VC).
+- **La losa de cimentación** con `kh` y sismo, tampoco (`cimentacion/kh-con-sismo`).
+- **La inercia vertical** y la componente vertical del sismo.
+
+### 15.6. Decisiones de Claude, confirmadas por el usuario el 2026-12-24
+
+- **VS6-a:** la masa pasa a los nudos sola, sin una opción que lo pida ni que lo quite.
+- **VS6-b:** el 95 % de la masa y todos los modos de más de TA; lo que falta, con la mayor ordenada del espectro.
+- **VS6-c:** en una planta sin diafragma, el par de la excentricidad se reparte como la inercia de un giro.
+- **VS6-d:** sin inercia vertical. Medido en cubiertas al 30 % y en un graderío; en grandes voladizos o luces muy largas, el sismo vertical se mira aparte.

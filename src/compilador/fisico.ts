@@ -1003,8 +1003,8 @@ export interface EmplazamientoEdificio {
 
 /**
  * Sismo de la NCSE-02 (fase VS). Con VS2, sus masas y sus modos de vibración: basta `"sismo": {}`
- * para que el cálculo dé la masa, el centro de masas y la inercia de giro de cada planta con
- * diafragma rígido, y los periodos y las formas de todos sus modos (`fem consultar modos`).
+ * para que el cálculo dé la masa, el centro de masas y la inercia de giro de cada planta, y los
+ * periodos y las formas de sus modos (`fem consultar modos`).
  *
  * Con VS3, y con la aceleración básica `ab` del emplazamiento, el análisis por espectros de respuesta
  * (art. 3.6.2, el método de referencia): cuatro casos del programa, `EX+e`, `EX-e`, `EY+e` y `EY-e`
@@ -1028,8 +1028,11 @@ export interface EmplazamientoEdificio {
  * - S, 0,5 si la nieve permanece más de 30 días al año (`nievePermanente`) y 0 si no;
  * - W, T, E, A y N, 0.
  *
- * Un caso Q o S sin ψ por su nombre, o sin acción, necesita su fracción en `masas`. Todas las plantas
- * con forjado, salvo la más baja, tienen que tener diafragma rígido.
+ * Un caso Q o S sin ψ por su nombre, o sin acción, necesita su fracción en `masas`.
+ *
+ * VS6: con diafragma rígido en todas las plantas, la masa va a ellos y hay tres modos por planta. Si
+ * alguna no lo tiene, hay forjados inclinados o hay barras fuera de ellos (una cubierta de madera o de
+ * acero), la masa se queda en los nudos y cada forjado se mueve según su propia rigidez.
  */
 export interface SismoEdificio {
   /**

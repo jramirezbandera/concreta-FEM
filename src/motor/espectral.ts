@@ -28,6 +28,11 @@
  *   CYPECAD (VS3-d, `viento-sismo.md` §14);
  * - en los desplazamientos, el valor del caso espectral va multiplicado por μ (3.6.2.2).
  *
+ * **Con la masa en los nudos** (VS6, `modalNudos.ts`) no se dan todos los modos, y los completan unas
+ * respuestas estáticas (`ResultadoModal.complementos`), que son casos base como los demás: la de la masa
+ * que falta en cada dirección entra en la combinación como un modo más, con la mayor ordenada del
+ * espectro; las de un par unidad en cada nivel no llevan coeficiente (cᵢ = 0) y escriben el torsor.
+ *
  * **Quién resuelve.** Nadie aplica factores a mano: quien tiene un valor por caso base llama a
  * `Superposicion`. Lo que es lineal se hace antes, por caso base (el esfuerzo de una barra, un corte,
  * la media de un campo en una franja, la diferencia de dos desplazamientos), y la combinación de los
@@ -37,7 +42,7 @@
  *
  * Puro: sin la norma (la aceleración de cada modo entra como una función) y sin el modelo físico.
  */
-import type { CasoCarga, ModeloAnalitico, ResultadoCaso, ResultadoModal } from "./modelo.ts";
+import type { CasoCarga, ModeloAnalitico, ModoVibracion, ResultadoCaso, ResultadoModal } from "./modelo.ts";
 
 /** Fracción del periodo mayor por debajo de la cual dos modos son próximos (3.6.2.4: «menos del 10 %»). */
 export const PROXIMIDAD_PERIODOS = 0.1;
@@ -116,6 +121,8 @@ export interface DireccionEspectral {
    * ductilidad y el amortiguamiento (en la NCSE-02, αᵢ·ac de 3.6.2.2).
    */
   aceleracion: (T: number) => number;
+  /** VS6: la mayor aceleración del espectro, m/s², para la masa que no mueven los modos. Por defecto, la mayor de las de los modos y la de T = 0. */
+  aceleracionMaxima?: number;
   /** μ: los desplazamientos son μ veces los del espectro reducido (3.6.2.2). Por defecto, 1. */
   ductilidad?: number;
   regla?: OpcionesRegla;
@@ -152,10 +159,13 @@ export interface NivelEspectral {
   modos: Float64Array;
 }
 
+/** Los modos y, detrás, lo que los completa (VS6): un caso base por cada uno. Los arrays «por modo» de la respuesta van en este orden. */
+export const respuestasModales = (modal: ResultadoModal): readonly ModoVibracion[] => (modal.complementos?.length ? [...modal.modos, ...modal.complementos] : modal.modos);
+
 export interface RespuestaEspectral {
   direccion: readonly [number, number];
   ductilidad: number;
-  /** Por modo: la aceleración de cálculo Sa(Tᵢ), m/s², y cᵢ = Γᵢ·Sa/ωᵢ². */
+  /** Por modo (`respuestasModales`): la aceleración de cálculo Sa(Tᵢ), m/s², y cᵢ = Γᵢ·Sa/ωᵢ². */
   aceleraciones: Float64Array;
   coeficientes: Float64Array;
   regla: ReglaModal;
@@ -185,7 +195,8 @@ const TOL_NIVEL = 1e-6;
 
 /** La respuesta espectral del edificio (sus modos) en una dirección. */
 export function respuestaEspectral(modal: ResultadoModal, d: DireccionEspectral): RespuestaEspectral {
-  const { modos, diafragmas } = modal;
+  const { diafragmas } = modal;
+  const modos = respuestasModales(modal);
   const nm = modos.length;
   const nd = diafragmas.length;
   const [dx, dy] = d.direccion;
@@ -197,7 +208,8 @@ export function respuestaEspectral(modal: ResultadoModal, d: DireccionEspectral)
   for (let i = 0; i < nm; i++) {
     const m = modos[i]!;
     const gamma = dx * m.participacion[0] + dy * m.participacion[1];
-    aceleraciones[i] = d.aceleracion(m.periodo);
+    if (m.complemento) aceleraciones[i] = m.complemento.tipo === "residual" ? (d.aceleracionMaxima ?? Math.max(d.aceleracion(0), ...modal.modos.map((x) => d.aceleracion(x.periodo)))) : 0;
+    else aceleraciones[i] = d.aceleracion(m.periodo);
     coeficientes[i] = (gamma * aceleraciones[i]!) / m.omega2;
     masaEfectiva[i] = gamma * gamma;
     gamma2 += gamma * gamma;
@@ -205,7 +217,7 @@ export function respuestaEspectral(modal: ResultadoModal, d: DireccionEspectral)
   let dominante = 0;
   for (let i = 0; i < nm; i++) {
     if (gamma2 > 0) masaEfectiva[i]! /= gamma2;
-    if (masaEfectiva[i]! > masaEfectiva[dominante]!) dominante = i;
+    if (!modos[i]!.complemento && masaEfectiva[i]! > masaEfectiva[dominante]!) dominante = i;
   }
   const regla = reglaModal(
     modos.map((m) => m.periodo),
@@ -282,7 +294,17 @@ export function respuestaEspectral(modal: ResultadoModal, d: DireccionEspectral)
       escala = Math.max(escala, Math.abs(pares[k]!));
     }
     torsor = new Float64Array(nm);
-    if (escala > 0) {
+    if (modal.complementos) {
+      // VS6: cada par, con la respuesta a un par unidad de su nivel
+      const conPar = new Uint8Array(nd);
+      modos.forEach((m, i) => {
+        if (m.complemento?.tipo !== "giro") return;
+        torsor![i] = pares![m.complemento.nivel]!;
+        conPar[m.complemento.nivel] = 1;
+      });
+      // Un nivel sin inercia de giro (un solo nudo) no tiene par que repartir
+      for (let k = 0; k < nd; k++) if (!conPar[k]) pares[k] = 0;
+    } else if (escala > 0) {
       for (let i = 0; i < nm; i++) {
         let s = 0;
         for (let k = 0; k < nd; k++) s += modos[i]!.forma[3 * k + 2]! * pares[k]!;
@@ -682,9 +704,15 @@ export const idCasoModal = (i: number): string => `modo-${i + 1}`;
 export function casosModales(modal: ResultadoModal): { casos: CasoCarga[]; resultados: ResultadoCaso[] } {
   const casos: CasoCarga[] = [];
   const resultados: ResultadoCaso[] = [];
-  modal.modos.forEach((m, i) => {
+  respuestasModales(modal).forEach((m, i) => {
     const nodales: { nudo: number; f: readonly [number, number, number, number, number, number] }[] = [];
-    modal.diafragmas.forEach((df, k) => {
+    if (m.inercia)
+      modal.nudosMasa!.forEach((nudo, j) => {
+        const [fx, fy] = [m.inercia![2 * j]!, m.inercia![2 * j + 1]!];
+        if (fx !== 0 || fy !== 0) nodales.push({ nudo, f: [fx, fy, 0, 0, 0, 0] });
+      });
+    if (m.complemento?.tipo === "giro" && modal.diafragmas[m.complemento.nivel]!.maestro >= 0) nodales.push({ nudo: modal.diafragmas[m.complemento.nivel]!.maestro, f: [0, 0, 0, 0, 0, 1] });
+    if (!m.inercia) modal.diafragmas.forEach((df, k) => {
       const [fx, fy, mz] = [m.fuerzas[3 * k]!, m.fuerzas[3 * k + 1]!, m.fuerzas[3 * k + 2]!];
       if (fx !== 0 || fy !== 0 || mz !== 0) nodales.push({ nudo: df.maestro, f: [fx, fy, 0, 0, 0, mz] });
     });

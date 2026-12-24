@@ -75,7 +75,7 @@ export function fisicoConPrograma(f: ModeloFisico, q: Consultas | null): ModeloF
     md.diafragmas.forEach((df, k) => {
       const F = r.fuerzas[k]!;
       if (!F) return;
-      const planta = q!.mapeo.restricciones[df.restriccion]!.planta;
+      const planta = q!.plantaDeNivel(df);
       const e = c.exc * (sc.excentricidades[c.eje][k] ?? 0);
       const [x, y] = c.eje === 0 ? [df.cm[0], df.cm[1] + e] : [df.cm[0] + e, df.cm[1]];
       cargas.push({ tipo: "puntual", id: idCargaSismo(c.id, planta), caso: c.id, planta, x, y, F: c.eje === 0 ? [F, 0, 0] : [0, F, 0] });
@@ -207,7 +207,8 @@ export function datosModal(f: ModeloFisico, q: Consultas | null): DatosModal {
 
 /**
  * La forma de un modo (1, el de mayor periodo) como una deformada: ux, uy, uz de cada nudo con la
- * mayor traslación de los centros de masas igual a 1 m (la escala de la animación la pone la app).
+ * mayor traslación de los centros de masas igual a 1 m (la escala de la animación la pone la app). Con la
+ * masa en los nudos (VS6), la mayor de los nudos con masa: un modo puede ser de una sola cubierta.
  */
 export function formaModo(q: Consultas, modo: number): DatosDeformada | null {
   const md = q.modal;
@@ -215,6 +216,7 @@ export function formaModo(q: Consultas, modo: number): DatosDeformada | null {
   if (!md || !m) return null;
   let t = 0;
   for (let k = 0; k < md.diafragmas.length; k++) t = Math.max(t, Math.abs(m.forma[3 * k]!), Math.abs(m.forma[3 * k + 1]!));
+  for (const i of md.nudosMasa ?? []) t = Math.max(t, Math.hypot(m.u[6 * i]!, m.u[6 * i + 1]!));
   let u = 0;
   const n = m.u.length / 6;
   if (t <= 0) for (let i = 0; i < n; i++) u = Math.max(u, Math.abs(m.u[6 * i]!), Math.abs(m.u[6 * i + 1]!), Math.abs(m.u[6 * i + 2]!));

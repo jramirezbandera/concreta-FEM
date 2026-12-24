@@ -329,6 +329,8 @@ Scripts y salidas en `auditoria-4/e/`; pruebas en `src/comprobaciones/auditoria4
 
 ## 14. A4-5, el graderío que se daba por cubierta suelta (2026-12-15)
 
+**Sustituido el 2026-12-24 por VS6** (`viento-sismo.md` §15): la masa de un forjado inclinado vibra en sus nudos, y ya no hay pilares sin comprobar ni nota.
+
 De la prueba de uso con un edificio real (cinco niveles, con graderíos inclinados que bajan desde el forjado de N2): 67 tramos de pilar salían «sin comprobar» frente al sismo («sujeta una cubierta inclinada sin diafragma rígido»). La regla de §9 miraba sólo si la cabeza del tramo estaba fuera de los diafragmas en una planta con algún forjado inclinado. Marcaba también pilares que pasan por la planta sin sujetar nada.
 
 - **Medido en ese modelo:** la inercia de una aceleración uniforme, repartida por los nudos (casos derivados de los pesos) o llevada a los diafragmas como hace el modal. En los 67 tramos, momento del programa entre el real: mediana 1,03 (X) y 1,01 (Y), percentil 10 de 0,99; en los que no llevaban el aviso, 1,00. Los peores por debajo, 0,64 y 0,83, en momentos pequeños (8 y 3 kN·m). El aviso era falso.

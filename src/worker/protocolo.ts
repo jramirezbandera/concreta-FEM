@@ -44,6 +44,6 @@ export function transferibles(r: ResultadoCalculo): ArrayBuffer[] {
     for (const a of [c.u, c.reacciones, c.esfuerzosBarras, c.esfuerzosLaminas]) buffers.add(a.buffer as ArrayBuffer);
   }
   // VS2 y VS3: los vectores de cada modo (también los de su caso)
-  if (r.valido && r.modal) for (const m of r.modal.modos) for (const a of [m.forma, m.fuerzas, m.u, m.reacciones, m.esfuerzosBarras, m.esfuerzosLaminas]) buffers.add(a.buffer as ArrayBuffer);
+  if (r.valido && r.modal) for (const m of [...r.modal.modos, ...(r.modal.complementos ?? [])]) for (const a of [m.forma, m.fuerzas, m.u, m.reacciones, m.esfuerzosBarras, m.esfuerzosLaminas, ...(m.inercia ? [m.inercia] : [])]) buffers.add(a.buffer as ArrayBuffer);
   return [...buffers];
 }

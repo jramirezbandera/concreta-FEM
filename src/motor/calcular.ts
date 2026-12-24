@@ -17,7 +17,8 @@
  * 9. Con `modelo.modal` (VS2, `modal.ts`): las masas de cada diafragma salen de las cargas en la
  *    fase 4; los GDL de sus maestros llevan una carga unidad cada uno, como lados de más del mismo
  *    sistema (la misma factorización), y de esas soluciones salen los modos, cada uno con su
- *    equilibrio.
+ *    equilibrio. Con la masa en los nudos (`modal.nudos`, VS6, `modalNudos.ts`), los modos salen de una
+ *    iteración sobre la misma factorización, tras resolver los casos.
  *
  * El motor es puro: sin IO, sin DOM. El solver "nucleo" necesita `iniciarNucleo()` antes.
  */
@@ -30,6 +31,7 @@ import { desequilibrioCargas, equilibrio, sumaResultantes } from "./equilibrio.t
 import { desplazamientosFisicos, fuerzasIndependientes, numerar, TipoGdl, type Numeracion } from "./gdl.ts";
 import { cargasDeLaminasDelCaso, resultantesEnCentroides, type LaminaPreparada } from "./laminas.ts";
 import { definicionModal, modosCondensados, prepararModal, type PlanModal } from "./modal.ts";
+import { LADOS_POR_BLOQUE, modosNudos, prepararModalNudos, type FormaNudos, type PlanNudos } from "./modalNudos.ts";
 import { NOMBRES_GDL, type CargasCaso, type CasoCarga, type EstadisticasCalculo, type ModeloAnalitico, type ModoVibracion, type ResultadoCalculo, type ResultadoCaso, type ResultadoModal } from "./modelo.ts";
 import { ErrorSinMemoria } from "../nucleo/index.ts";
 import { ErrorLimiteMemoria, resolver, RESIDUO_INADMISIBLE, RESIDUO_OBJETIVO, type TipoSolver } from "./solucion.ts";
@@ -287,8 +289,13 @@ function calcularModelo(modelo: ModeloAnalitico, opciones: OpcionesCalculo): Res
   if (diag.hayErrores) return fallo();
   // VS2: la masa, a los diafragmas, y una carga unidad en cada GDL dinámico (los lados nc … nc + nm − 1)
   let plan: PlanModal | null = null;
-  if (masa) {
-    for (const m of modelo.modal!.nodales ?? []) masa[m.nudo]! += m.m;
+  let planNudos: PlanNudos | null = null;
+  if (masa) for (const m of modelo.modal!.nodales ?? []) masa[m.nudo]! += m.m;
+  if (masa && modelo.modal!.nudos) {
+    // VS6: la masa se queda en los nudos, y los modos se buscan tras resolver los casos
+    planNudos = prepararModalNudos(modelo, geo, num, masa, defModal!.g, diag);
+    if (!planNudos || diag.hayErrores) return fallo();
+  } else if (masa) {
     plan = prepararModal(modelo, geo, num, masa, defModal!.g, diag);
     if (!plan || diag.hayErrores) return fallo();
     const conCasos = B;
@@ -334,6 +341,8 @@ function calcularModelo(modelo: ModeloAnalitico, opciones: OpcionesCalculo): Res
   // 6. Factorización y resolución
   const alProgreso = opciones.alProgreso;
   let sol: ReturnType<typeof resolver> | null = null;
+  /** VS6: los modos y sus complementos, con la solución (en ecuaciones) de sus fuerzas de inercia. */
+  let deNudos: { formas: FormaNudos[]; modos: number; residual: [number, number]; X: Float64Array[]; residuo: number } | null = null;
   try {
     sol =
       n > 0
@@ -341,6 +350,29 @@ function calcularModelo(modelo: ModeloAnalitico, opciones: OpcionesCalculo): Res
             limiteMemoria: opciones.limites?.memoriaNucleo,
             // VS2: los lados del modal se refinan aparte, para que los casos salgan como sin él
             ...(nm ? { grupos: [nc, nm] } : {}),
+            ...(planNudos
+              ? {
+                  despues: (resolverMas) => {
+                    const m = modosNudos(planNudos, geo, num, resolverMas, diag);
+                    if (!m) return;
+                    const formas = [...m.modos, ...m.complementos];
+                    const X: Float64Array[] = [];
+                    let residuo = 0;
+                    for (let i = 0; i < formas.length; i += LADOS_POR_BLOQUE) {
+                      const bloque = formas.slice(i, i + LADOS_POR_BLOQUE);
+                      const Bm = new Float64Array(n * bloque.length);
+                      bloque.forEach((fm, j) => {
+                        const b = fuerzasIndependientes(num, fuerzasNudos(planNudos, fm, P));
+                        for (let e = 0; e < n; e++) Bm[n * j + e] = b[num.gdlDeEcuacion[e]!]!;
+                      });
+                      const s = resolverMas(Bm, bloque.length, true);
+                      residuo = Math.max(residuo, s.residuo);
+                      bloque.forEach((_, j) => X.push(s.X.slice(n * j, n * (j + 1))));
+                    }
+                    deNudos = { formas, modos: m.modos.length, residual: m.residual, X, residuo };
+                  },
+                }
+              : {}),
             alProgreso: alProgreso && ((fase, ms) => alProgreso(`solucion.${fase}`, ms)),
           })
         : null;
@@ -415,17 +447,17 @@ function calcularModelo(modelo: ModeloAnalitico, opciones: OpcionesCalculo): Res
   const magnitud = new Float64Array(P);
   /**
    * Reacciones de los apoyos y de los muelles a tierra con los desplazamientos û (por GDL físico
-   * independiente) y u: R = (K'·û − Tᵀ·f) en los GDL coartados, con Tᵀ·f del caso k (nada con
-   * k < 0: un modo, que sólo carga GDL libres). Deja en `magnitud` la suma de |términos| de cada
+   * independiente) y u: R = (K'·û − Tᵀ·f) en los GDL coartados, con `cargadas` su Tᵀ·f en ellos (null
+   * si no los carga: un modo condensado, que sólo carga GDL libres). Deja en `magnitud` la suma de |términos| de cada
    * reacción, la escala de su redondeo.
    */
-  const reaccionesDe = (uI: Float64Array, u: Float64Array, k: number): Float64Array => {
+  const reaccionesDe = (uI: Float64Array, u: Float64Array, cargadas: Float64Array | null): Float64Array => {
     const reacciones = new Float64Array(P);
     magnitud.fill(0);
-    if (k >= 0) {
+    if (cargadas) {
       for (let i = 0; i < nCoart; i++) {
         const p = num.coartados[i]!;
-        const b = bCoartados[nCoart * k + i]!;
+        const b = cargadas[i]!;
         reacciones[p] = -b;
         magnitud[p] = Math.abs(b);
       }
@@ -469,7 +501,7 @@ function calcularModelo(modelo: ModeloAnalitico, opciones: OpcionesCalculo): Res
     const uI = impuestosDelCaso(caso, P); // û por GDL físico independiente
     if (sol?.X) for (let j = 0; j < n; j++) uI[num.gdlDeEcuacion[j]!] = sol.X[n * k + j]!;
     const u = desplazamientosFisicos(num, uI);
-    const reacciones = reaccionesDe(uI, u, k);
+    const reacciones = reaccionesDe(uI, u, bCoartados.subarray(nCoart * k, nCoart * (k + 1)));
     const extra = sumaResultantes(deBarras[k]!.resultante, deLaminas[k]!.resultante);
     const fNodales = nodalesDe(k);
     const eq = equilibrio(geo, fNodales, reacciones, magnitud, extra);
@@ -540,6 +572,108 @@ function calcularModelo(modelo: ModeloAnalitico, opciones: OpcionesCalculo): Res
   if (diag.hayErrores) {
     return { valido: false, casosNoValidos: equilibrioRoto ? resultados : undefined, diagnosticos: diag.lista, estadisticas };
   }
+  /**
+   * VS3: un modo como un caso: la respuesta estática a sus fuerzas nodales `f`, con û en `uI` y la
+   * resultante de `f` (F, zF y lo que cae en los apoyos). Los esfuerzos de las láminas se rellenan después.
+   */
+  const recuperarModo = (uI: Float64Array, f: Float64Array, cargadas: Float64Array | null, resultante: ResultanteSO) => {
+    const u = desplazamientosFisicos(num, uI);
+    const reacciones = reaccionesDe(uI, u, cargadas);
+    const eq = equilibrio(geo, f, reacciones, magnitud);
+    // Los esfuerzos de sus barras (no lleva cargas de barra) y, después, los de sus láminas
+    const esfuerzosBarras = new Float64Array(12 * (modelo.barras?.length ?? 0));
+    for (const e of elementos) {
+      if (!e.barra) continue;
+      const ul = desplazamientosLocales(e.barra, u, e.nudos[0]!, e.nudos[1]!);
+      esfuerzosDeExtremo(fuerzasLocales(e.barra, ul), undefined, esfuerzosBarras, 12 * e.indice);
+    }
+    const esfuerzosLaminas = new Float64Array(8 * (modelo.laminas?.length ?? 0));
+    const bien = u.every(Number.isFinite) && reacciones.every(Number.isFinite) && esfuerzosBarras.every(Number.isFinite) && eq.fuerzas <= TOL_EQUILIBRIO && eq.momentos <= TOL_EQUILIBRIO;
+    return { u, reacciones, esfuerzosBarras, esfuerzosLaminas, equilibrio: eq, cargas: cargasCaso(resultante, u), bien };
+  };
+  /** Los esfuerzos de las láminas de los modos y las comprobaciones de todos. null si alguno no vale. */
+  const cerrarModos = (modos: ModoVibracion[], rotos: number[], residuo: number): boolean => {
+    if (modelo.laminas?.length && modos.length) {
+      resultantesEnCentroides(
+        elementos.filter((e) => e.lamina),
+        modos.map((m) => m.u),
+        modos.map((m) => m.esfuerzosLaminas),
+      );
+      modos.forEach((m, im) => {
+        if (!m.esfuerzosLaminas.every(Number.isFinite) && !rotos.includes(im + 1)) rotos.push(im + 1);
+      });
+    }
+    if (rotos.length) {
+      diag.error(
+        "modal/equilibrio",
+        `${rotos.length === 1 ? `El modo ${rotos[0]} no cumple` : `Los modos ${listaIds(rotos.map(String))} no cumplen`} el equilibrio entre sus fuerzas de inercia y sus reacciones (tolerancia ${TOL_EQUILIBRIO}): el análisis modal no es válido.`,
+        undefined,
+        { modos: rotos },
+      );
+      return false;
+    }
+    if (!(residuo <= RESIDUO_INADMISIBLE)) {
+      diag.error("solver/residuo", `Las soluciones unitarias del análisis modal quedan con un error hacia atrás de ${residuo.toExponential(2)} tras el refinamiento (inadmisible por encima de ${RESIDUO_INADMISIBLE}): el análisis modal no es válido.`, undefined, { residuo });
+      return false;
+    }
+    if (residuo > RESIDUO_OBJETIVO) {
+      diag.aviso("solver/residuo", `Las soluciones unitarias del análisis modal quedan con un error hacia atrás de ${residuo.toExponential(2)} tras el refinamiento (objetivo ${RESIDUO_OBJETIVO}).`, undefined, { residuo });
+    }
+    return true;
+  };
+
+  // 9b. VS6: los modos con la masa en los nudos
+  if (planNudos) {
+    const mn = deNudos as { formas: FormaNudos[]; modos: number; residual: [number, number]; X: Float64Array[]; residuo: number } | null;
+    if (!mn) {
+      diag.error("modal/sin-ecuaciones", "El análisis modal no se puede hacer: el modelo no tiene ecuaciones.");
+      return { valido: false, diagnosticos: diag.lista, estadisticas };
+    }
+    const pn = planNudos;
+    const rotos: number[] = [];
+    const todos = mn.formas.map((fm, im): ModoVibracion => {
+      const f = fuerzasNudos(pn, fm, P);
+      const b = fuerzasIndependientes(num, f);
+      const uI = new Float64Array(P);
+      for (let e = 0; e < n; e++) uI[num.gdlDeEcuacion[e]!] = mn.X[im]![e]!;
+      const resultante: ResultanteSO = { F: [0, 0, 0], zF: [0, 0], Fapoyos: [0, 0], zFapoyos: [0, 0] };
+      for (let v = 0; v < nn; v++) {
+        for (const c of [0, 1] as const) {
+          resultante.F[c] += f[6 * v + c]!;
+          resultante.zF[c] += geo.xyz[3 * v + 2]! * f[6 * v + c]!;
+        }
+      }
+      const { bien, ...r } = recuperarModo(uI, f, Float64Array.from(num.coartados, (p) => b[p]!), resultante);
+      if (!bien) rotos.push(im + 1);
+      const { forma, fuerzas } = porNiveles(pn, fm, r.u, geo);
+      return {
+        omega2: fm.omega2,
+        periodo: (2 * Math.PI) / Math.sqrt(fm.omega2),
+        forma,
+        fuerzas,
+        participacion: fm.participacion,
+        masaEfectiva: fm.masaEfectiva,
+        ...r,
+        inercia: fm.inercia,
+        ...(fm.complemento ? { complemento: fm.complemento } : {}),
+      };
+    });
+    if (!cerrarModos(todos, rotos, mn.residuo)) return { valido: false, diagnosticos: diag.lista, estadisticas };
+    const modal: ResultadoModal = {
+      g: pn.g,
+      masas: pn.masas,
+      cm: pn.cm,
+      diafragmas: pn.niveles,
+      modos: todos.slice(0, mn.modos),
+      complementos: todos.slice(mn.modos),
+      nudosMasa: pn.nudos,
+      residual: mn.residual,
+      gdl: pn.de.length,
+      residuo: mn.residuo,
+    };
+    marcar("modal");
+    return { valido: true, casos: resultados, diagnosticos: diag.lista, estadisticas, modal };
+  }
   if (!plan) return { valido: true, casos: resultados, diagnosticos: diag.lista, estadisticas };
 
   // 9. Modos (VS2): la flexibilidad en los GDL dinámicos, el problema propio y la forma de cada modo
@@ -582,26 +716,6 @@ function calcularModelo(modelo: ModeloAnalitico, opciones: OpcionesCalculo): Res
     }
     uI.fill(0);
     for (let e = 0; e < n; e++) uI[num.gdlDeEcuacion[e]!] = uE[e]!;
-    const u = desplazamientosFisicos(num, uI);
-    const reacciones = reaccionesDe(uI, u, -1);
-    const eq = equilibrio(geo, fNodal, reacciones, magnitud);
-    // VS3: el modo como un caso: los esfuerzos de sus barras (no lleva cargas de barra) y, después, los de sus láminas
-    const esfuerzosBarras = new Float64Array(12 * (modelo.barras?.length ?? 0));
-    for (const e of elementos) {
-      if (!e.barra) continue;
-      const ul = desplazamientosLocales(e.barra, u, e.nudos[0]!, e.nudos[1]!);
-      esfuerzosDeExtremo(fuerzasLocales(e.barra, ul), undefined, esfuerzosBarras, 12 * e.indice);
-    }
-    const esfuerzosLaminas = new Float64Array(8 * (modelo.laminas?.length ?? 0));
-    if (!u.every(Number.isFinite) || !reacciones.every(Number.isFinite) || !esfuerzosBarras.every(Number.isFinite) || !(eq.fuerzas <= TOL_EQUILIBRIO && eq.momentos <= TOL_EQUILIBRIO)) rotos.push(im + 1);
-    const forma = new Float64Array(3 * nDiaf);
-    elPlan.diafragmas.forEach((df, d) => {
-      const m = df.maestro;
-      const rz = u[6 * m + 5]!;
-      forma[3 * d] = u[6 * m]! - (df.cm[1] - geo.xyz[3 * m + 1]!) * rz;
-      forma[3 * d + 1] = u[6 * m + 1]! + (df.cm[0] - geo.xyz[3 * m]!) * rz;
-      forma[3 * d + 2] = rz;
-    });
     // SO: la resultante de las fuerzas de inercia (sobre los maestros, a su cota) y el trabajo P·δ con la forma del modo
     const F: [number, number, number] = [0, 0, 0];
     const zF: [number, number] = [0, 0];
@@ -612,39 +726,72 @@ function calcularModelo(modelo: ModeloAnalitico, opciones: OpcionesCalculo): Res
       zF[0] += z * fuerzas[3 * d]!;
       zF[1] += z * fuerzas[3 * d + 1]!;
     });
-    modos.push({ omega2: md.omega2, periodo: (2 * Math.PI) / Math.sqrt(md.omega2), forma, fuerzas, participacion: md.participacion, masaEfectiva: md.masaEfectiva, u, reacciones, esfuerzosBarras, esfuerzosLaminas, equilibrio: eq, cargas: cargasCaso({ F, zF, Fapoyos: [0, 0], zFapoyos: [0, 0] }, u) });
-  });
-  if (modelo.laminas?.length && modos.length) {
-    resultantesEnCentroides(
-      elementos.filter((e) => e.lamina),
-      modos.map((m) => m.u),
-      modos.map((m) => m.esfuerzosLaminas),
-    );
-    modos.forEach((m, im) => {
-      if (!m.esfuerzosLaminas.every(Number.isFinite) && !rotos.includes(im + 1)) rotos.push(im + 1);
+    const { bien, ...caso } = recuperarModo(uI, fNodal, null, { F, zF, Fapoyos: [0, 0], zFapoyos: [0, 0] });
+    if (!bien) rotos.push(im + 1);
+    const { u } = caso;
+    const forma = new Float64Array(3 * nDiaf);
+    elPlan.diafragmas.forEach((df, d) => {
+      const m = df.maestro;
+      const rz = u[6 * m + 5]!;
+      forma[3 * d] = u[6 * m]! - (df.cm[1] - geo.xyz[3 * m + 1]!) * rz;
+      forma[3 * d + 1] = u[6 * m + 1]! + (df.cm[0] - geo.xyz[3 * m]!) * rz;
+      forma[3 * d + 2] = rz;
     });
-  }
-  if (rotos.length) {
-    diag.error(
-      "modal/equilibrio",
-      `${rotos.length === 1 ? `El modo ${rotos[0]} no cumple` : `Los modos ${listaIds(rotos.map(String))} no cumplen`} el equilibrio entre sus fuerzas de inercia y sus reacciones (tolerancia ${TOL_EQUILIBRIO}): el análisis modal no es válido.`,
-      undefined,
-      { modos: rotos },
-    );
-    return { valido: false, diagnosticos: diag.lista, estadisticas };
-  }
+    modos.push({ omega2: md.omega2, periodo: (2 * Math.PI) / Math.sqrt(md.omega2), forma, fuerzas, participacion: md.participacion, masaEfectiva: md.masaEfectiva, ...caso });
+  });
   let residuo = 0;
   for (let j = 0; j < nm; j++) residuo = Math.max(residuo, sol!.residuos[nc + j]!);
-  if (!(residuo <= RESIDUO_INADMISIBLE)) {
-    diag.error("solver/residuo", `Las soluciones unitarias del análisis modal quedan con un error hacia atrás de ${residuo.toExponential(2)} tras el refinamiento (inadmisible por encima de ${RESIDUO_INADMISIBLE}): el análisis modal no es válido.`, undefined, { residuo });
-    return { valido: false, diagnosticos: diag.lista, estadisticas };
-  }
-  if (residuo > RESIDUO_OBJETIVO) {
-    diag.aviso("solver/residuo", `Las soluciones unitarias del análisis modal quedan con un error hacia atrás de ${residuo.toExponential(2)} tras el refinamiento (objetivo ${RESIDUO_OBJETIVO}).`, undefined, { residuo });
-  }
+  if (!cerrarModos(modos, rotos, residuo)) return { valido: false, diagnosticos: diag.lista, estadisticas };
   const modal: ResultadoModal = { g: plan.g, masas: plan.masas, cm: plan.cm, diafragmas: plan.diafragmas, modos, gdl: nm, residuo };
   marcar("modal");
   return { valido: true, casos: resultados, diagnosticos: diag.lista, estadisticas, modal };
+}
+
+/** VS6: las fuerzas nodales de un modo o de un complemento, 6 por nudo. */
+function fuerzasNudos(plan: PlanNudos, fm: FormaNudos, P: number): Float64Array {
+  const f = new Float64Array(P);
+  plan.nudos.forEach((v, j) => {
+    f[6 * v] = fm.inercia[2 * j]!;
+    f[6 * v + 1] = fm.inercia[2 * j + 1]!;
+  });
+  if (fm.parEnMaestro && fm.complemento?.tipo === "giro") f[6 * plan.niveles[fm.complemento.nivel]!.maestro + 5]! += fm.parEnMaestro;
+  return f;
+}
+
+/**
+ * VS6: la forma y las fuerzas de un modo por niveles: [ux, uy, rz] en su centro de masas (el movimiento de
+ * su diafragma o, sin él, el de sólido rígido que mejor sigue a su masa) y la resultante de sus fuerzas,
+ * con el momento respecto al maestro o, sin él, al centro de masas.
+ */
+function porNiveles(plan: PlanNudos, fm: FormaNudos, u: Float64Array, geo: Geometria): { forma: Float64Array; fuerzas: Float64Array } {
+  const nk = plan.niveles.length;
+  const forma = new Float64Array(3 * nk);
+  const fuerzas = new Float64Array(3 * nk);
+  const { xyz } = geo;
+  plan.nudos.forEach((v, j) => {
+    const k = plan.nivel[j]!;
+    const nv = plan.niveles[k]!;
+    const [fx, fy] = [fm.inercia[2 * j]!, fm.inercia[2 * j + 1]!];
+    const [xr, yr] = nv.maestro >= 0 ? [xyz[3 * nv.maestro]!, xyz[3 * nv.maestro + 1]!] : nv.cm;
+    fuerzas[3 * k]! += fx;
+    fuerzas[3 * k + 1]! += fy;
+    fuerzas[3 * k + 2]! += (xyz[3 * v]! - xr) * fy - (xyz[3 * v + 1]! - yr) * fx;
+    if (nv.maestro >= 0) return;
+    const m = plan.masa[j]!;
+    const [dx, dy] = [xyz[3 * v]! - nv.cm[0], xyz[3 * v + 1]! - nv.cm[1]];
+    forma[3 * k]! += (m * u[6 * v]!) / nv.masa;
+    forma[3 * k + 1]! += (m * u[6 * v + 1]!) / nv.masa;
+    if (nv.J > 0) forma[3 * k + 2]! += (m * (dx * u[6 * v + 1]! - dy * u[6 * v]!)) / nv.J;
+  });
+  plan.niveles.forEach((nv, k) => {
+    if (nv.maestro < 0) return;
+    const rz = u[6 * nv.maestro + 5]!;
+    forma[3 * k] = u[6 * nv.maestro]! - (nv.cm[1] - xyz[3 * nv.maestro + 1]!) * rz;
+    forma[3 * k + 1] = u[6 * nv.maestro + 1]! + (nv.cm[0] - xyz[3 * nv.maestro]!) * rz;
+    forma[3 * k + 2] = rz;
+  });
+  if (fm.parEnMaestro && fm.complemento?.tipo === "giro") fuerzas[3 * fm.complemento.nivel + 2]! += fm.parEnMaestro;
+  return { forma, fuerzas };
 }
 
 /** Cargas nodales del caso (ya comprobadas), 6 por nudo, sumadas en el orden del caso. */

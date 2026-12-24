@@ -1,0 +1,7 @@
+# VS6: el coste de la masa en los nudos en los edificios objetivo de 7 plantas
+
+edificio | ecuaciones | modos (y complementos) | vectores de Krylov | masa residual X / Y | memoria del núcleo, MiB (pico estimado) | por respuesta en los resultados, MiB | cálculo, s | de ello, modal, s | T1, s | V X / V Y, kN
+losas | 149814 | 21 (0) | 21 | 0.00 % / 0.00 % | 203 (273) | 13 | 11.0 | 1.9 | 0.8401 | 21329 / 14550
+losas, semirrígido | 299586 | 18 (9) | 173418 | 0.05 % / 0.37 % | 644 (852) | 13 | 42.9 | 3.6 | 0.8402 | 21329 / 14558
+unidireccional | 19845 | 21 (0) | 21 | 0.00 % / 0.00 % | 23 (701) | 2 | 1.9 | 0.6 | 0.8182 | 17288 / 11845
+unidireccional, semirrígido | 39648 | 21 (9) | 13216 | 3.19 % / 2.26 % | 59 (701) | 2 | 8.0 | 0.5 | 0.8191 | 17292 / 11851

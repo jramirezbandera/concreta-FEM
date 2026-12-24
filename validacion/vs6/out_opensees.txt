@@ -1,0 +1,13 @@
+# VS6: la masa en los nudos, el motor frente a OpenSeesPy 3.8 + LAPACK (todos los modos)
+
+Cortante en la base (kN) y desplazamiento horizontal de unos nudos, por espectros (NCSE-02, CQC). El motor, con los modos que mueven el 95 % de la masa y la respuesta residual; las láminas de OpenSees son ASDShellQ4.
+
+modelo | nudos con masa | modos motor / OpenSees | masa residual X, Y | V X motor / OpenSees (dif.) | V Y motor / OpenSees (dif.) | desplazamientos: de … a …
+portico-3x3x2, sin diafragmas | 63 | 27 / 126 | 0.05 %, 2.17 % | 1157.74 / 1157.74 (+0.00 %) | 755.73 / 755.31 (+0.06 %) | -0.02 % … +0.06 %
+losas y vigas, semirrígido | 1074 | 5 / 1502 | 0.00 %, 0.00 % | 616.70 / 616.95 (-0.04 %) | 411.34 / 411.51 (-0.04 %) | +0.58 % … +0.77 %
+graderio | 1074 | 4 / 462 | 1.80 %, 0.10 % | 598.69 / 598.89 (-0.03 %) | 386.61 / 386.85 (-0.06 %) | +0.44 % … +0.82 %
+graderio, con la masa también en Z (OpenSees frente a OpenSees) | | | | -0.22 % | -0.12 % | -0.12 % … +0.05 %
+cubierta al 30 % con vigas | 1074 | 6 / 870 | 0.00 %, 0.00 % | 598.87 / 599.11 (-0.04 %) | 407.40 / 407.46 (-0.02 %) | +0.59 % … +0.81 %
+cubierta al 30 % con vigas, con la masa también en Z (OpenSees frente a OpenSees) | | | | -0.30 % | -0.06 % | -0.21 % … -0.00 %
+cubierta al 30 %, una planta | 807 | 3 / 1565 | 0.03 %, 0.01 % | 309.14 / 309.14 (+0.00 %) | 206.13 / 206.13 (+0.00 %) | +0.64 % … +1.03 %
+cubierta al 30 %, una planta, con la masa también en Z (OpenSees frente a OpenSees) | | | | -1.50 % | -0.11 % | -0.33 % … +0.03 %

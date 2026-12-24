@@ -223,7 +223,7 @@ describe("LI5: los errores de un paño inclinado", () => {
 });
 
 describe("LI5: el viento y el sismo del programa con la cubierta de viguetas", () => {
-  it("con un forjado debajo, compila y calcula con el aviso del sismo; la banda del viento sube con la cubierta", () => {
+  it("con un forjado debajo, compila y calcula, con la masa en los nudos; la banda del viento sube con la cubierta", () => {
     const g0 = cubiertaConAcciones(0.3, true, 2);
     const v = cubiertaViguetas({ p: 0.3 });
     const con = (base: ModeloFisico, panos: ModeloFisico["panos"]) =>
@@ -235,7 +235,7 @@ describe("LI5: el viento y el sismo del programa con la cubierta de viguetas", (
         cargas: base.cargas!.map((c) => ("losa" in c && c.losa !== "F1" ? (({ losa, ...x }) => ({ ...x, pano: losa }))(c as typeof c & { losa: string }) : c)),
       }) as ModeloFisico;
     const r = valido(compilar(con(g0, v.panos)));
-    expect(r.diagnosticos.some((d) => d.codigo === "sismo/cubierta-inclinada")).toBe(true);
+    expect(r.modelo.modal!.nudos).toBeDefined();
     const res = calcular(r.modelo);
     expect(res.valido).toBe(true);
     // La misma con los paños horizontales lleva menos viento: la banda de la cubierta no sube

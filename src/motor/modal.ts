@@ -36,6 +36,9 @@
  * combinación de las soluciones unitarias con f, y se comprueba con el equilibrio de f contra sus
  * reacciones (regla de oro 2). Los modos salen normalizados a la masa: φᵀ·M·φ = yᵀ·y = 1.
  *
+ * **Con la masa en los nudos** (VS6: forjados sin diafragma rígido, inclinados y cubiertas de barras), los
+ * modos salen de `modalNudos.ts`, y no de aquí.
+ *
  * Un GDL de un maestro sin masa (un diafragma sin cargas, o el giro de uno con toda la masa en un
  * punto) no es dinámico: sigue a los demás, y la condensación sigue siendo exacta. Un GDL de un
  * maestro coartado no se mueve: su masa no cuenta.

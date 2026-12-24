@@ -348,7 +348,7 @@ Lo medido en la cubierta a dos aguas al 30 % frente a la misma horizontal, con e
 - El axil de una estación es el de su franja (o el de la ventana del pilar); no hay Nxy ni el axil transversal.
 - La franja de una rampa sólo tiene estaciones exactas en sus costuras y en los pilares cuya cara sigue la malla.
 - **El 3D del armado y el diagrama de la franja** de la app dibujan la losa inclinada en la cota de su planta, y el axil no se ve en la app (LI4).
-- **El sismo de un edificio de una planta con cubierta inclinada,** y el exacto de cualquier cubierta inclinada: VS6.
+- **El sismo de un edificio de una planta con cubierta inclinada,** y el exacto de cualquier cubierta inclinada: VS6. **Hecho el 2026-12-24** (`viento-sismo.md` §15).
 - El viento sobre la cubierta va con el coeficiente eólico global del edificio (cp − cs), no con los de cubierta del Anejo D.
 - Las pruebas de `app/` y los bancos de Chrome no se han pasado.
 

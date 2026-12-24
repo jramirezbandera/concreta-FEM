@@ -146,24 +146,26 @@ describe("A4-4: el muro que sube bajo un faldón no sale «cumple»", () => {
   });
 });
 
-describe("A4-5: con el sismo del programa, los pilares bajo la cubierta inclinada no están comprobados", () => {
-  it("el tramo bajo la cubierta lleva `sinSismo`; el de debajo y los de la cubierta horizontal, no", () => {
-    const inclinada = resolver(cubiertaConAcciones(0.3, true, 2));
-    expect(inclinada.c.diagnosticos.find((d) => d.codigo === "sismo/cubierta-inclinada")!.mensaje).toMatch(/casi sin acción sísmica/);
-    const tramos = (q: Consultas, id: string) => {
-      const r = q.pilar(id);
-      if (!r.valido) throw new Error("sin pilar");
-      return r.valor;
+describe("A4-5 y VS6: con el sismo del programa, a los pilares bajo la cubierta inclinada les llega su acción", () => {
+  it("sin avisos ni pendientes, y del orden de la de la cubierta horizontal, con diafragma", () => {
+    const de = (p: number) => {
+      const { q, c } = resolver(cubiertaConAcciones(p, true, 2));
+      expect(c.diagnosticos.filter((d) => d.codigo.startsWith("sismo/"))).toEqual([]);
+      const base = q.fisico.casos.length - 4; // EX+e, el primero de los cuatro del sismo
+      const f = new Float64Array(q.fisico.casos.length);
+      f[base] = 1;
+      return ["P1", "P4", "P7"].map((id) => {
+        const r = q.pilar(id);
+        if (!r.valido) throw new Error("sin pilar");
+        const v = q.combinar(r.valor.at(-1)!.base.esfuerzos, 6, f);
+        return Math.abs(v[1]!) + Math.abs(v[2]!);
+      });
     };
-    for (const id of ["P1", "P5"]) {
-      const ts = tramos(inclinada.q, id);
-      expect(ts.map((t) => t.sinSismo === true)).toEqual([false, true]);
-    }
-    const d = demandasPilar(inclinada.q, "P5");
-    if (!d.valido) throw new Error("sin demandas");
-    expect(d.valor.tramos.map((t) => t.sinSismo === true)).toEqual([false, true]);
-    const plana = resolver(cubiertaConAcciones(0, true, 2));
-    expect(tramos(plana.q, "P5").some((t) => t.sinSismo)).toBe(false);
+    const [inclinada, plana] = [de(0.05), de(0)];
+    inclinada.forEach((v, i) => {
+      expect(v).toBeGreaterThan(0.6 * plana[i]!);
+      expect(v).toBeLessThan(1.6 * plana[i]!);
+    });
   });
 });
 

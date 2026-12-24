@@ -201,13 +201,15 @@ describe("VS2: el modelo analítico con las masas del sismo", () => {
     expect(c.modelo.modal).toEqual({ masas: [{ caso: "G", fraccion: 1 }, { caso: "Q", fraccion: 0.5 }] });
   });
 
-  it("errores: un caso sin su fracción, y una planta con forjado y sin diafragma rígido (VS-h)", () => {
+  it("un caso sin su fracción, error; una planta con forjado y sin diafragma rígido, con la masa en los nudos (VS6)", () => {
     const f = edificioObjetivoLosas(2, 3, 2);
     const errores = (m: ModeloFisico) => compilar(m).diagnosticos.filter((d) => d.severidad === "error").map((d) => d.codigo);
     // Q y los horizontales no tienen acción: sin sus fracciones no se puede
     expect(errores({ ...f, acciones: { sismo: {} } })).toEqual(f.casos.filter((c) => !c.pesoPropio).map(() => "sismo/caso-sin-fraccion"));
     const sinDiafragma = conSismo({ ...f, plantas: f.plantas.map((p) => (p.id === "N1" ? { ...p, diafragma: "ninguno" as const } : p)) });
-    expect(errores(sinDiafragma)).toEqual(["sismo/planta-sin-diafragma"]);
+    const c = compilar(sinDiafragma);
+    expect(c.valido && c.modelo.modal!.nudos!.niveles.find((n) => n.id === "N1")!.diafragma).toBe(undefined);
+    expect(c.valido && c.modelo.modal!.nudos!.niveles.find((n) => n.id === "N2")!.diafragma).toBeGreaterThanOrEqual(0);
     // sin el sismo, esa planta sin diafragma compila como siempre
     expect(errores({ ...sinDiafragma, acciones: {} })).toEqual([]);
   });

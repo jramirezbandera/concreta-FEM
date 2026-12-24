@@ -102,17 +102,11 @@ export interface ComprobacionTramo {
   /** El mayor de las filas (0 sin ninguna; infinito si alguna falla sin cociente). */
   aprovechamiento: number;
   pendientes: Pendiente[];
-  /** Lo que hay que saber del cálculo de sus esfuerzos, sin efecto en si cumple. */
-  notas?: string[];
   /** Ninguna fila falla y nada queda pendiente. */
   cumple: boolean;
   /** Llamadas al módulo. */
   llamadas: number;
 }
-
-/** A4-5: la nota de un tramo bajo un forjado inclinado unido a un diafragma (no deja nada pendiente). */
-export const NOTA_SISMO_APROXIMADO = "Sujeta un forjado inclinado: su acción sísmica es aproximada y sus momentos pueden quedar en torno a un 10 % cortos. Conviene dejarle ese margen si manda el sismo.";
-export const notasTramo = (t: DemandasTramo): { notas?: string[] } => (t.sismoAproximado ? { notas: [NOTA_SISMO_APROXIMADO] } : {});
 
 export interface ComprobacionPilar {
   pilar: string;
@@ -564,7 +558,6 @@ export function fundirTrozos(t: DemandasTramo, cs: readonly ComprobacionTramo[])
     filas: lista,
     aprovechamiento: cs.reduce((m, c) => Math.max(m, c.aprovechamiento), 0),
     pendientes: [...pendientes.values()],
-    ...notasTramo(t),
     cumple: cs.every((c) => c.cumple),
     llamadas: cs.reduce((m, c) => m + c.llamadas, 0),
   };
@@ -611,7 +604,6 @@ export function comprobarTramo(t: DemandasTramo, a: ArmadoPilar, betaUno = true,
     }
   };
   if (!betaUno) pendiente("β = 1 no vale: el segundo orden global está desactivado y la estructura es traslacional");
-  if (t.sinSismo) pendiente("sujeta una cubierta inclinada que no va unida a ningún diafragma rígido a su altura: el sismo del programa lleva la masa y las fuerzas de esa cubierta al forjado de debajo, así que a este tramo no le llega su acción sísmica y no está comprobado frente al sismo");
   const geo = geometriaPilar(t);
   const envs = new Map<Gammas | undefined, Envolventes | { error: string }>();
   let traccionada: { d: Demanda; extremo: Extremo; env: Envolventes } | undefined;
@@ -787,7 +779,6 @@ export function comprobarTramo(t: DemandasTramo, a: ArmadoPilar, betaUno = true,
     filas: lista,
     aprovechamiento,
     pendientes: [...pendientes.values()],
-    ...notasTramo(t),
     cumple: pendientes.size === 0 && lista.every((f) => f.estado !== "fail"),
     llamadas,
   };

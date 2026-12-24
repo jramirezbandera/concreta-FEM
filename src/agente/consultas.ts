@@ -1003,9 +1003,14 @@ export interface ModosAgente {
   /** Aceleración de la gravedad con la que el peso de las cargas pasa a masa, m/s². */
   g: number;
   /**
-   * Masas, t: la de todas las cargas que cuentan (`total`), la que queda en las plantas con diafragma
-   * rígido y vibra (`plantas`), la que va al terreno (apoyos) y, de la de las plantas, la de los nudos
-   * que no son de ningún diafragma y se les asigna por su cota (`repartida`).
+   * Dónde vibra la masa: en el diafragma rígido de cada planta, con tres modos por planta (`plantas`), o
+   * en los nudos (`nudos`), si hay plantas sin diafragma, forjados inclinados o cubiertas de barras.
+   */
+  masaEn: "plantas" | "nudos";
+  /**
+   * Masas, t: la de todas las cargas que cuentan (`total`), la que vibra (`plantas`), la que va al
+   * terreno (apoyos) y, de la de las plantas, la de los nudos que no son de ninguna y se les asigna por
+   * su cota (`repartida`; con la masa en los nudos, sólo para dar las masas por planta).
    */
   masas: { total: number; plantas: number; terreno: number; repartida: number };
   /** Peso que vibra, kN: `masas.plantas`·g. */
@@ -1014,7 +1019,7 @@ export interface ModosAgente {
   centroDeMasas: [number, number];
   /** De abajo arriba: masa (t), peso (kN), centro de masas (m), inercia de giro respecto a él (t·m²) y su radio de giro (m). */
   plantas: { planta: string; cota: number; masa: number; peso: number; cm: [number, number]; J: number; radioDeGiro: number }[];
-  /** Modos del modelo (tres por planta con masa); se listan los de mayor periodo. */
+  /** Modos del modelo (tres por planta con masa o, con ella en los nudos, los que mueven masa); se listan los de mayor periodo. */
   numeroDeModos: number;
   modos: {
     modo: number;
@@ -1030,6 +1035,11 @@ export interface ModosAgente {
   }[];
   /** Modos que no se listan (los de menor periodo). */
   omitidos?: number;
+  /**
+   * Con la masa en los nudos: la fracción que no mueven los modos calculados, en X y en Y. No se pierde:
+   * entra en el sismo como una respuesta más, con la mayor aceleración del espectro.
+   */
+  masaResidual?: [number, number];
 }
 
 /** Masas por planta y modos de vibración (`fem consultar modos`): los `top` de mayor periodo, o todos. */
@@ -1060,6 +1070,7 @@ export function modos(q: Consultas, o: Pick<OpcionesConsulta, "top" | "todos"> =
   });
   return si({
     g: md.g,
+    masaEn: md.residual ? "nudos" : "plantas",
     masas: { total: md.masas.total, plantas: md.masas.diafragmas, terreno: md.masas.terreno, repartida: md.masas.repartida },
     peso: md.masas.diafragmas * md.g,
     centroDeMasas: md.cm,
@@ -1067,6 +1078,7 @@ export function modos(q: Consultas, o: Pick<OpcionesConsulta, "top" | "todos"> =
     numeroDeModos: md.modos.length,
     modos: lista,
     ...(n < md.modos.length ? { omitidos: md.modos.length - n } : {}),
+    ...(md.residual ? { masaResidual: md.residual } : {}),
   });
 }
 
@@ -1103,6 +1115,8 @@ export interface SismoAgente {
     /** Los modos que más cortante dan en la base: periodo, αᵢ (art. 3.6.2.2), fracción de masa en la dirección y su cortante en la base (kN, con signo). */
     modos: { modo: number; T: number; alfa: number; masaEfectiva: number; cortanteBasal: number }[];
     modosOmitidos?: number;
+    /** Con la masa en los nudos: la que no mueven los modos (fracción), con la mayor aceleración del espectro (m/s²), y su cortante en la base, kN. */
+    masaResidual?: { fraccion: number; aceleracion: number; cortanteBasal: number };
     /** Se ha tomado α = 2,5 por encima de TB (art. 2.4: C > 1,8 y el periodo fundamental mayor que TB). */
     mesetaLarga?: true;
     /** El cortante en la base del método simplificado (art. 3.7), para contrastar: no se calcula con él. */
@@ -1142,6 +1156,7 @@ export function sismo(q: Consultas, o: Pick<OpcionesConsulta, "top" | "todos"> =
           plantas: d.niveles,
           modos: orden.slice(0, n),
           ...(n < orden.length ? { modosOmitidos: orden.length - n } : {}),
+          ...(d.residual ? { masaResidual: { fraccion: d.residual.masa, aceleracion: d.residual.aceleracion, cortanteBasal: d.residual.basal } } : {}),
           ...(d.mesetaLarga ? { mesetaLarga: true as const } : {}),
           simplificado: d.simplificado.map((s) => ({
             periodo: s.origen === "modal" ? ("el del modo dominante" as const) : ("el aproximado del art. 3.7.2.2" as const),

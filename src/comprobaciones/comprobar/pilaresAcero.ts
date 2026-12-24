@@ -31,7 +31,7 @@ import { dec } from "../concreta/lib/units/format.ts";
 import type { SteelColumnInputs } from "../concreta/data/defaults.ts";
 import { areaCortanteY, GAMMA_M0, limiteElastico, perfilAcero, tensionTorsion, type DatosAcero, type PerfilAcero } from "../acero/perfil.ts";
 import type { Demanda, DemandasTramo } from "../demandas/pilares.ts";
-import { fundirTrozos, notasTramo, type ComprobacionTramo, type Extremo, type FilaPilar, type Pendiente } from "./pilares.ts";
+import { fundirTrozos, type ComprobacionTramo, type Extremo, type FilaPilar, type Pendiente } from "./pilares.ts";
 
 /** Por debajo de esto (kN, kN·m), un esfuerzo es cero. */
 const MINIMO = 1e-6;
@@ -157,7 +157,7 @@ export function comprobarDemandaAcero(r: FilasAcero, p: PerfilAcero, Ly: number,
 }
 
 /** Cierra las filas de una pieza. */
-export function cerrarAcero(r: FilasAcero, base: Pick<ComprobacionTramo, "planta" | "plantaBase" | "seccion" | "notas">): ComprobacionTramo {
+export function cerrarAcero(r: FilasAcero, base: Pick<ComprobacionTramo, "planta" | "plantaBase" | "seccion">): ComprobacionTramo {
   const filas = [...r.filas.values()];
   const pendientes = [...r.pendientes.values()];
   return {
@@ -190,14 +190,13 @@ export function comprobarTramoAcero(t: DemandasTramo, datos: DatosAcero | undefi
   // LI8: sujeto a media altura, trozo a trozo
   if (t.trozos) return fundirTrozos(t, t.trozos.map((x) => comprobarTramoAcero(x, datos, betaUno)));
   const r = new FilasAcero();
-  const base = { planta: t.planta, plantaBase: t.plantaBase, seccion: t.seccion.id, ...notasTramo(t) };
+  const base = { planta: t.planta, plantaBase: t.plantaBase, seccion: t.seccion.id };
   const p = perfilAcero(t.seccion, t.material);
   if ("motivo" in p) {
     r.pendiente(p.motivo);
     return cerrarAcero(r, base);
   }
-  // A4-14, A4-5: lo que no se comprueba, a pendientes (como en los pilares de hormigón)
-  if (t.sinSismo) r.pendiente("sujeta una cubierta inclinada que no va unida a ningún diafragma rígido a su altura: el sismo del programa lleva la masa y las fuerzas de esa cubierta al forjado de debajo, así que a este tramo no le llega su acción sísmica y no está comprobado frente al sismo");
+  // A4-14: lo que no se comprueba, a pendientes (como en los pilares de hormigón)
   const b = betas(r, datos, betaUno);
   if (!b) return cerrarAcero(r, base);
   const secciones: [Extremo, Demanda[]][] = [

@@ -1,0 +1,11 @@
+# VS6: DKMQ24 frente a ASDShellQ4 en la planta semirrígida, por malla (desplazamiento medio con una aceleración uniforme, motor / OpenSees − 1)
+
+modelo | nudos | según X | según Y
+sin vigas, h = 1 | 300 | +3.71 % | +2.91 %
+sin vigas, h = 0.75 | 440 | +2.69 % | +1.94 %
+sin vigas, h = 0.5 | 816 | +1.42 % | +0.92 %
+sin vigas, h = 0.375 | 1539 | +0.28 % | +0.28 %
+con vigas, h = 1 | 546 | +0.49 % | +0.48 %
+con vigas, h = 0.75 | 698 | +0.41 % | +0.41 %
+con vigas, h = 0.5 | 1098 | +0.31 % | +0.31 %
+con vigas, h = 0.375 | 1526 | +0.24 % | +0.24 %

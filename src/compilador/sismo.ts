@@ -347,8 +347,8 @@ function espectroDe(s: SismoEdificio, casos: readonly CasoFisico[], m: ModeloFis
 
 const coma = (x: number, d = 4): string => String(Number(x.toFixed(d))).replace(".", ",");
 
-/** La hipótesis del cálculo con las masas del sismo. */
-export function hipotesisSismo(s: MasasSismo): string {
+/** La hipótesis del cálculo con las masas del sismo. `enNudos` (VS6): por qué la masa se queda en los nudos. */
+export function hipotesisSismo(s: MasasSismo, enNudos?: string): string {
   const cuentan = s.casos.filter((c) => c.fraccion > 0);
   const no = s.casos.filter((c) => c.fraccion === 0).map((c) => c.caso);
   const fuera = cuentan.filter((c) => c.origen === "uso" && (USOS_FUERA_DE_LA_NORMA as readonly string[]).includes(c.motivo));
@@ -357,13 +357,15 @@ export function hipotesisSismo(s: MasasSismo): string {
     `Cuentan: ${cuentan.length ? cuentan.map((c) => `${c.caso} ×${coma(c.fraccion)} (${c.motivo})`).join("; ") : "ningún caso"}${no.length ? `. No cuentan: ${no.join(", ")}` : ""}. ` +
     (s.nievePorDefecto ? "La permanencia de la nieve se toma de su ψ (por encima de 1 000 m, más de 30 días al año); se cambia con «nievePermanente». " : "") +
     (fuera.length ? `La fracción de ${fuera.map((c) => `${c.caso} (${c.motivo})`).join(" y ")} no está en la norma: se toma 0,6 en la categoría E y 0 en la G. ` : "") +
-    `La masa de cada nudo va al diafragma rígido de su planta, con su centro de masas y su inercia de giro; la de los nudos que no son de ningún diafragma (las filas intermedias de los muros, la planta más baja) se reparte por su cota entre el nivel de arriba y el de abajo, y la que les toca a los apoyos va al terreno. ` +
-    `Sólo tiene inercia horizontal (tres grados de libertad por planta, art. 3.6.2.1), y los modos salen de la rigidez condensada a esos grados de libertad, que con toda la masa en ellos es exacta: todos los modos, con el 100 % de la masa.`
+    (enNudos !== undefined
+      ? `La masa se queda en los nudos (${enNudos}): donde hay diafragma rígido se mueve con él, y lo demás, según su propia rigidez. La de los apoyos va al terreno. Sólo tiene inercia horizontal. Se toman los modos que mueven masa hasta reunir al menos el 95 % en cada dirección; la que falta entra como una respuesta más, con la mayor aceleración del espectro.`
+      : `La masa de cada nudo va al diafragma rígido de su planta, con su centro de masas y su inercia de giro; la de los nudos que no son de ningún diafragma (las filas intermedias de los muros, la planta más baja) se reparte por su cota entre el nivel de arriba y el de abajo, y la que les toca a los apoyos va al terreno. ` +
+    `Sólo tiene inercia horizontal (tres grados de libertad por planta, art. 3.6.2.1), y los modos salen de la rigidez condensada a esos grados de libertad, que con toda la masa en ellos es exacta: todos los modos, con el 100 % de la masa.`)
   );
 }
 
 /** La hipótesis del cálculo con el espectro y los casos del sismo (VS3). */
-export function hipotesisEspectro(e: EspectroSismo): string {
+export function hipotesisEspectro(e: EspectroSismo, enNudos = false): string {
   const em = e.emplazamiento;
   const una = e.mu[0] === e.mu[1];
   return (
@@ -376,7 +378,7 @@ export function hipotesisEspectro(e: EspectroSismo): string {
       : "con la raíz de la suma de los cuadrados, sumando antes en valor absoluto los de cada par de modos con periodos a menos del 10 %. ") +
     `El signo de cada resultado es el del modo de más masa en esa dirección, el mismo para todos, y el ± lo ponen las combinaciones, con el 30 % de la otra dirección (art. 3.4). Los desplazamientos del sismo van multiplicados por μ. ` +
     (e.excentricidad > 0
-      ? `Excentricidad accidental (art. 3.2): un par en cada planta, el de su fuerza equivalente (la combinación de las fuerzas de la planta en cada modo) por el ${coma(100 * e.excentricidad, 2)} % de la dimensión de la planta perpendicular al sismo, a un lado (+e) y al otro (−e); es un caso estático, sumado al de los modos.`
+      ? `Excentricidad accidental (art. 3.2): un par en cada planta, el de su fuerza equivalente (la combinación de las fuerzas de la planta en cada modo) por el ${coma(100 * e.excentricidad, 2)} % de la dimensión de la planta perpendicular al sismo, a un lado (+e) y al otro (−e); es un caso estático, sumado al de los modos.${enNudos ? " En las plantas sin diafragma rígido, ese par se reparte entre los nudos como la inercia de un giro de la planta." : ""}`
       : "Sin excentricidad accidental (escrita 0).")
   );
 }
@@ -429,13 +431,15 @@ export function sismoDelCalculo(espectro: EspectroSismo | null, modal: Resultado
   const em = espectro.emplazamiento;
   const diagnosticos: Diagnostico[] = [];
   const { casos: casosBase, resultados: resultadosBase } = casosModales(modal);
-  const nm = modal.modos.length;
+  const nm = resultadosBase.length;
   const modos = Int32Array.from({ length: nm }, (_, i) => nEstaticos + i);
   const excentricidades: [Float64Array, Float64Array] = [new Float64Array(modal.diafragmas.length), new Float64Array(modal.diafragmas.length)];
   const sinDimension: string[] = [];
   modal.diafragmas.forEach((_, k) => {
     const planta = plantaDe(k);
-    const dim = dimensiones(planta);
+    // VS6: una planta sin losas ni paños (una cubierta de barras), por la caja de sus nudos con masa
+    const caja = modal.diafragmas[k]!.caja;
+    const dim = dimensiones(planta) ?? (caja ? ([caja[2] - caja[0], caja[3] - caja[1]] as const) : null);
     if (!dim) {
       if (espectro.excentricidad > 0 && modal.diafragmas[k]!.masa > 0) sinDimension.push(planta);
       return;
@@ -462,6 +466,7 @@ export function sismoDelCalculo(espectro: EspectroSismo | null, modal: Resultado
     return respuestaEspectral(modal, {
       direccion,
       aceleracion,
+      aceleracionMaxima: Math.max(1, 2.5 * beta) * em.ac * modal.g,
       ductilidad: espectro.mu[eje],
       regla: { tipo: espectro.regla, zeta: espectro.omega / 100 },
       ...(espectro.excentricidad > 0 ? { excentricidades: excentricidades[eje] } : {}),

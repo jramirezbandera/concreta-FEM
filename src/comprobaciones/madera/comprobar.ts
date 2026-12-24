@@ -27,7 +27,7 @@ import { conjuntoCombinaciones, type ConjuntoCombinaciones } from "../../agente/
 import type { Consultas, Respuesta } from "../../compilador/consultas.ts";
 import type { Material, Seccion } from "../../compilador/fisico.ts";
 import type { ComprobacionTramo, Extremo, FilaPilar, Pendiente } from "../comprobar/pilares.ts";
-import { fundirTrozos, notasTramo } from "../comprobar/pilares.ts";
+import { fundirTrozos } from "../comprobar/pilares.ts";
 import type { ComprobacionVano, FilaViga, PendienteViga } from "../comprobar/vigas.ts";
 import { SITUACIONES_ELU, type Demanda, type DemandasTramo } from "../demandas/pilares.ts";
 import { vigasBajoForjado } from "../../compilador/desniveles.ts";
@@ -54,14 +54,13 @@ export function motivoBetas(d: DatosMadera | undefined, betaUno: boolean): strin
   return !betaUno && (d?.betaY === undefined || d?.betaZ === undefined) ? "β = 1 no vale: el segundo orden global está desactivado y la estructura es traslacional (actívelo o escriba los β de la pieza)" : null;
 }
 
-const SIN_SISMO = "sujeta una cubierta inclinada que no va unida a ningún diafragma rígido a su altura: el sismo del programa lleva la masa y las fuerzas de esa cubierta al forjado de debajo, así que a este tramo no le llega su acción sísmica y no está comprobado frente al sismo";
 
 // ─── Pilares y barras ───────────────────────────────────────────────────────────────────────────
 
 type Lugar = Extremo;
 type Secciones = readonly (readonly [Extremo, readonly Demanda[]])[];
 
-function cerrar(base: Pick<ComprobacionTramo, "planta" | "plantaBase" | "seccion" | "notas">, filas: FilaPilar[], pendientes: Pendiente[], llamadas: number): ComprobacionTramo {
+function cerrar(base: Pick<ComprobacionTramo, "planta" | "plantaBase" | "seccion">, filas: FilaPilar[], pendientes: Pendiente[], llamadas: number): ComprobacionTramo {
   return {
     ...base,
     filas,
@@ -121,13 +120,13 @@ const seccionesTramo = (t: DemandasTramo): Secciones => [
 /** Comprueba un tramo de un pilar de madera. */
 export function comprobarTramoMadera(q: Consultas, pilar: string, t: DemandasTramo, ctx: ContextoMadera | undefined, betaUno: boolean): ComprobacionTramo {
   if (t.trozos) return fundirTrozos(t, t.trozos.map((x) => comprobarTramoMadera(q, pilar, x, ctx, betaUno)));
-  const base = { planta: t.planta, plantaBase: t.plantaBase, seccion: t.seccion.id, ...notasTramo(t) };
+  const base = { planta: t.planta, plantaBase: t.plantaBase, seccion: t.seccion.id };
   const p = piezaMadera(t.seccion, t.material);
   if ("motivo" in p) return cerrar(base, [], [{ motivo: p.motivo, demandas: 0 }], 0);
   const mal = motivoBetas(ctx?.piezas?.[pilar], betaUno);
   if (mal) return cerrar(base, [], [{ motivo: mal, demandas: 0 }], 0);
   const r = filasPieza(q, pilar, p, t.longitud, seccionesTramo(t), ctx);
-  return cerrar(base, r.filas, t.sinSismo ? [{ motivo: SIN_SISMO, demandas: 0 }] : [], r.llamadas);
+  return cerrar(base, r.filas, [], r.llamadas);
 }
 
 /** Comprueba una barra de madera entre dos nudos; `secciones`, sus demandas. */

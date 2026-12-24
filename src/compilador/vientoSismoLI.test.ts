@@ -4,8 +4,7 @@
  * - el viento: la banda de la planta cuenta lo que sube la cubierta; la fuerza se reparte entre los
  *   nudos de los faldones con su resultante y su momento respecto a la vertical;
  * - una puntual horizontal del usuario en un faldón lleva su punto a la malla;
- * - el sismo: sin ningún diafragma, error; con un forjado horizontal debajo, aviso, y la masa de la
- *   cubierta vibra con él.
+ * - el sismo (VS6): la masa de la cubierta vibra en sus nudos (`masaEnNudos.test.ts`).
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -91,26 +90,19 @@ describe("LI3: el viento del programa con una cubierta inclinada", () => {
   });
 });
 
-describe("LI3: el sismo del programa con una cubierta inclinada", () => {
-  it("sin ningún diafragma (una sola planta, toda inclinada), error", () => {
-    const r = compilar(cubiertaConAcciones(0.3, false, 1), OP);
-    expect(r.valido).toBe(false);
-    expect(r.diagnosticos.some((d) => d.codigo === "sismo/sin-diafragma" && d.severidad === "error")).toBe(true);
-    // la horizontal, sin él
-    expect(compilar(cubiertaConAcciones(0, false, 1), OP).diagnosticos.some((d) => d.codigo.startsWith("sismo/"))).toBe(false);
-  });
-
-  it("con un forjado horizontal debajo: aviso, un diafragma, y toda la masa vibra con él", () => {
+describe("LI3 y VS6: el sismo del programa con una cubierta inclinada", () => {
+  it("con un forjado horizontal debajo: la masa de la cubierta vibra en su sitio, sin avisos", () => {
     const r = valido(compilar(cubiertaConAcciones(0.3, true, 2), OP));
-    expect(r.diagnosticos.some((d) => d.codigo === "sismo/cubierta-inclinada" && d.severidad === "aviso")).toBe(true);
+    expect(r.diagnosticos.filter((d) => d.codigo.startsWith("sismo/"))).toEqual([]);
     const res = calcular(r.modelo);
     if (!res.valido) throw new Error("el cálculo no es válido");
     const m = res.modal!;
-    expect(m.diafragmas.length).toBe(1);
-    // La masa de fuera del diafragma (la cubierta y la mitad alta de sus pilares) va a él
-    expect(m.diafragmas[0]!.repartida).toBeGreaterThan(0.4 * m.diafragmas[0]!.masa);
+    // Los dos niveles: la cubierta, sin diafragma y con su cota media, y el forjado
+    expect(m.diafragmas.map((d) => d.id).sort()).toEqual(["N1", "N2"]);
+    const cub = m.diafragmas.find((d) => d.id === "N2")!;
+    expect(cub.z).toBeGreaterThan(6.3);
+    expect(cub.masa).toBeGreaterThan(0.4 * m.masas.diafragmas);
     expect(m.masas.diafragmas).toBeGreaterThan(0.95 * m.masas.total);
-    expect(m.modos.length).toBe(3);
-    for (const x of m.modos) expect(x.periodo).toBeGreaterThan(0.1);
+    for (const x of m.modos) expect(Math.max(x.equilibrio.fuerzas, x.equilibrio.momentos)).toBeLessThan(1e-9);
   });
 });
