@@ -304,9 +304,9 @@ Las láminas del armado de los forjados, entre los replanteos y los pórticos. E
 - Una barra que pasa de un faldón a otro no lleva su doblez: lo dice una nota.
 - Si la planta va en dos zonas, cada armadura va en las dos, aunque en una no haya barras.
 
-## 11. Ideas del usuario, por decidir (2026-12-23)
+## 11. Ideas del usuario, por decidir (2026-12-23 y 2026-12-24)
 
-Las dos las ha planteado el usuario, con la de editar desde el plano (§12, hecha). No están empezadas; se deciden con él antes.
+Las tres las ha planteado el usuario, con la de editar desde el plano (§12, hecha). No están empezadas; se deciden con él antes.
 
 - **Notas encima del plano.** Textos, recuadros, flechas y zonas sombreadas, puestos con el ratón o por la IA (`fem` y el MCP).
   - Se guardan en `planos`, aparte del dibujo, así que siguen ahí al rehacer la lámina. Salen en el PDF y en el DXF, en su propia capa.
@@ -315,6 +315,38 @@ Las dos las ha planteado el usuario, con la de editar desde el plano (§12, hech
 - **Alzados por el eje que se elija.** Para el acero, la madera y las naves (PL8), donde los pórticos no se dibujan como los de hormigón: perfiles, sin despiece de barras.
   - Se elige un eje de replanteo o se marca una línea en planta, también en diagonal, y sale el alzado de lo que hay en ese plano, con sus perfiles y sus cotas.
   - Los alzados elegidos se guardan en `planos`, y cada uno es una lámina. Se parte del alzado que ya dibuja la app.
+- **Un banco de detalles constructivos, precargado en el programa** (2026-12-24). Detalles genéricos que vienen de serie, como en otros programas de estructuras: según lo que haya en la obra se ponen en los planos, o se eligen de la lista. Concreta los «detalles tipo» de §3.5 y las láminas de detalles de PL5.
+  - **De dónde salen.** El usuario tiene un DWG de recursos con un banco ya ordenado, con un centenar de rótulos en siete familias: escaleras, cimentación directa, cimentación profunda, contención, forjados (con las reformas aparte), pilares de hormigón y piscinas. El resto del fichero son láminas de obras terminadas. Es la fuente para elegirlos y redibujarlos; el programa no lo carga.
+  - **Cómo se propone:**
+    - cada detalle se dibuja una vez con las primitivas de `src/planos/`, así que sale igual en pantalla, PDF y DXF, con las capas, las plumas y la letra de los demás planos;
+    - **genérico:** sin medidas ni materiales de una obra («según cuadro de pilares», «longitud de solape»). Lo que en el DWG lleva un número propio de una obra se quita o se toma de la obra (el canto, el hormigón, el solape);
+    - lleva su nombre, su familia, su escala y **cuándo toca**. Las condiciones salen de lo que el modelo ya sabe;
+    - **los que tocan salen solos en el juego** (decidido por el usuario el 2026-12-24), con su motivo, y se quitan con un clic; los demás se añaden de la lista. El proyecto guarda sólo lo que el usuario quita o añade, así que si la obra cambia, los detalles la siguen;
+    - se reparten en láminas de detalles con lo que ya coloca los pórticos y las zapatas.
+  - **La primera tanda que se propone,** para que el usuario la tache o la complete:
+
+    | Familia | Detalle | Cuándo toca |
+    |---|---|---|
+    | Pilares | arranque, tramo intermedio y coronación, interior y de fachada; doblado de cercos | hay pilares de hormigón |
+    | Pilares | arranque en un muro; pilar semiembebido en un muro | un pilar arranca en un muro o va dentro de él |
+    | Reticular | sección tipo, armaduras en los nervios, borde del forjado | hay un reticular |
+    | Reticular | ábaco central, de borde y de esquina; cercos de los nervios a la salida del ábaco | hay de cada uno |
+    | Losa maciza | sección tipo y borde | hay una losa maciza |
+    | Forjados | hueco en una losa y en un reticular | hay huecos |
+    | Forjados | salto de cota menor y mayor que el canto; paso de reticular a losa maciza | hay desniveles o dos forjados que se tocan |
+    | Vigas | desnivel por arriba y por abajo; cambio de canto; hueco en una viga | según las vigas (el hueco, a mano) |
+    | Cimentación | zapata de borde e interior con sus vigas; centradora; zapatas a distinto nivel; losa de arriostramiento; foso de ascensor | según la cimentación (los tres últimos, a mano) |
+    | Cimentación | conexión del micropilote con el encepado | hay encepados |
+    | Muros | encuentro en esquina y en te; junta entre el alzado y el cimiento | hay muros |
+    | Acero | placa de anclaje y pernos; pilar de acero sobre un muro | hay pilares de acero |
+    | Escaleras | arranque, entrega, rellano y sección de la losa | a mano: no están en el modelo |
+
+    Las piscinas y las reformas, en otra tanda.
+  - **Lo que no puede pasar:**
+    - que un detalle contradiga lo calculado o el Código Estructural: cada uno se repasa con la norma antes de entrar (el DWG cita todavía la EHE-08 en parte), y donde el programa ya dibuja la pieza con sus datos (zapatas, encepados, pórticos, pilares, muros), el detalle sólo enseña lo que ese plano no dice;
+    - que entre un dibujo de otro. El repositorio es público, y lo precargado también: sólo valen los que son del usuario o los que se dibujen de nuevo, nunca los copiados de la biblioteca de un programa o de un fabricante.
+  - **Por decidir con el usuario:** la lista de la primera tanda, y si más adelante se admiten también los propios de cada despacho.
+  - **Su sitio:** PL5, sin esperar al cajetín propio: no necesita leer ningún DWG. Lo largo es dibujarlos y repasarlos, unos cuarenta.
 
 ## 12. Editar desde el plano, hecho (2026-12-23)
 

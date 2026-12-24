@@ -1693,6 +1693,7 @@
   - **Por confirmar por el usuario:** PL4-a…PL4-e. Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
   - **lo siguiente de los planos:** PL4-2 (los cercos interiores de los pilares), PL5 (`planos.md` §4) y la puerta de uso de PL1 a PL4;
+  - **apuntado por el usuario el 2026-12-24: un banco de detalles constructivos precargado** (`planos.md` §11), genéricos y dibujados con `src/planos/`; los que tocan según la obra salen solos en los planos (decidido) y el usuario quita o añade. Se sacan del DWG de recursos del usuario, que el programa no carga. Va en PL5; falta que el usuario repase la lista de la primera tanda;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);
   - **pendiente (el usuario, 2026-12-23): repartir la propuesta de armado entre varios workers,** sólo en sobremesa (`optimizacion.md` §4). Antes de hacerlo, medir lo que gana y la memoria en el edificio de 7 plantas;
   - **decidido el 2026-10-14:** se acepta el coste de F3 (la esquina fina se queda) y se aparca la rigidez de F2-9 hasta volver a tocar el mallador (`fase-f2.md` §4);
