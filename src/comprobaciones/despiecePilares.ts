@@ -18,13 +18,14 @@
  *  - **Las esperas del arranque,** de la parrilla de la cimentación (su canto menos su recubrimiento) al
  *    solape por encima de ella, con la misma patilla que las de los muros.
  *  - **Los cercos,** los del tramo libre, con las zonas de la comprobación (`alzadoPilar`). Los del nudo y
- *    los de montaje de las esperas no se cuentan.
+ *    los de montaje de las esperas no se cuentan. Con cada uno van sus interiores (`interiores.ts`).
  *
  * Los largos de anclajes, solapes y patillas, al alza a 5 cm; el de cada barra, al cm.
  */
 import type { ArmadoTramoPilar, Cercos } from "./armado.ts";
 import { alzadoPilar } from "./dibujoArmado.ts";
 import { alModulo, conPatillas, patillaMinima, type FormaBarra } from "./despieceMuros.ts";
+import { desarrolloPieza, interioresPilar } from "./interiores.ts";
 import { ANCLAJE_CON_PATILLA, BARRA_MAXIMA, desarrolloCerco, pesoBarra } from "./despieceVigas.ts";
 
 /** Lo más que se dobla una barra en un cambio de sección, en partes del canto en que se dobla. */
@@ -83,6 +84,8 @@ export interface CercosTramo {
   cercos: Cercos;
   /** El desarrollo de cada uno con sus ganchos, m. */
   desarrollo: number;
+  /** Lo que acompaña a cada cerco: los interiores y las horquillas, cuántos en cada nivel y su desarrollo, m. */
+  interiores?: { tipo: "cerco" | "horquilla"; n: number; desarrollo: number }[];
 }
 
 export interface DespieceTramo {
@@ -207,13 +210,28 @@ export function despiecePilar(tramos: readonly TramoDespiece[], arranque: Arranq
     const al = alzadoPilar(t.seccion, t.libre, t.armado, t.solapes, t.zonaSismo);
     const desarrollo = (c: Cercos) =>
       cm("D" in t.seccion! ? (Math.PI * Math.max(t.seccion.D - 2 * recubrimiento - c.diametro, 0) + 2 * Math.max(10 * c.diametro, 70)) / 1000 : desarrolloCerco(t.seccion!, c, recubrimiento));
-    for (const z of [...al.zonas].reverse()) if (z.cercos && z.posiciones.length) r.cercos.push({ zona: z.zona, largo: z.hasta - z.desde, n: z.posiciones.length, cercos: z.cercos, desarrollo: desarrollo(z.cercos) });
+    // (dónde van las barras lo dice el cerco del centro, como en la comprobación; su largo, el Ø de cada zona)
+    const piezas = interioresPilar(t.seccion, t.armado, recubrimiento)?.piezas ?? [];
+    const deDentro = (c: Cercos) => {
+      const xs: NonNullable<CercosTramo["interiores"]> = [];
+      for (const p of piezas) {
+        const l = cm(desarrolloPieza(p, t.seccion as { b: number; h: number }, c.diametro, recubrimiento));
+        const ya = xs.find((x) => x.tipo === p.tipo && x.desarrollo === l);
+        if (ya) ya.n++;
+        else xs.push({ tipo: p.tipo, n: 1, desarrollo: l });
+      }
+      return xs.length ? { interiores: xs } : {};
+    };
+    for (const z of [...al.zonas].reverse()) if (z.cercos && z.posiciones.length) r.cercos.push({ zona: z.zona, largo: z.hasta - z.desde, n: z.posiciones.length, cercos: z.cercos, desarrollo: desarrollo(z.cercos), ...deDentro(z.cercos) });
   });
 
   // ─── El acero ───
   const por = new Map<number, number>();
   const pesa = (n: number, o: number, l: number) => por.set(o, (por.get(o) ?? 0) + n * l * pesoBarra(o));
   for (const b of [...esperas, ...rs.flatMap((r) => [...r.barras, ...r.esperas])]) pesa(b.n, b.diametro, b.largo);
-  for (const c of rs.flatMap((r) => r.cercos)) pesa(c.n, c.cercos.diametro, c.desarrollo);
+  for (const c of rs.flatMap((r) => r.cercos)) {
+    pesa(c.n, c.cercos.diametro, c.desarrollo);
+    for (const x of c.interiores ?? []) pesa(c.n * x.n, c.cercos.diametro, x.desarrollo);
+  }
   return { tramos: rs, esperas: junta(esperas), acero: [...por].sort((a, b) => a[0] - b[0]).map(([diametro, kg]) => ({ diametro, kg })), avisos: [...new Set(avisos)] };
 }

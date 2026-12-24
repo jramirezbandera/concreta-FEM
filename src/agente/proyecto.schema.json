@@ -661,6 +661,19 @@
         "cercosCabeza": {
           "$ref": "#/$defs/Cercos"
         },
+        "interiores": {
+          "type": "object",
+          "properties": {
+            "caraB": {
+              "type": "number"
+            },
+            "caraH": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Los cercos interiores: cuántas de las intermedias de cada cara b y de cada cara h sujetan, repartidas\npor la cara. Sin escribirlo, las menos con las que ninguna barra queda a más de 150 mm de una sujeta\n(CE A19 §9.5.3(6), `interiores.ts`). Un número escrito se comprueba."
+        },
         "fijas": {
           "type": "array",
           "items": {

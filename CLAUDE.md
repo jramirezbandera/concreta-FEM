@@ -1687,12 +1687,15 @@
   - **El cuadro de pilares, las zapatas, los encepados, las vigas de cimentación y los muros,** cada uno con sus barras y su acero, y editables con un clic. El despiece, en `despiecePilares.ts` y `despieceZapatas.ts`.
   - **Replanteo** (del usuario): lo que acaba en la planta va con línea continua y otro rayado, no a trazos, y las losas macizas llevan sus dos aspas.
   - **Corregido (PL4-1):** el despiece de los refuerzos de un muro con la base a otra cota que 0, también en Comprobación.
-  - **PL4-2, para el usuario:** las barras de pilar a más de 150 mm de una sujeta piden otro cerco u horquilla (CE A19 §9.5.3(6)); no se comprueba, ni se propone, ni se dibuja.
+  - **PL4-2, hecho después** (abajo): los cercos interiores de los pilares.
   - **Las vigas inclinadas** (`planos.md` §9.5): el pilar, acotado en planta, y la pendiente a la vista. **Corregido** en `porticosDe`: las vigas seguidas de un faldón se sumaban con su largo en planta.
   - **Los dibujos del armado en Propiedades** caben ya en su recuadro (`CroquisArmado.tsx`).
   - **Por confirmar por el usuario:** PL4-a…PL4-e. Los bancos de Chrome no se han pasado.
+- **2026-12-24: los cercos interiores de los pilares** (PL4-2; `comprobaciones.md` §8.61). Ninguna barra a más de 150 mm de otra sujeta (CE A19 §9.5.3(6)). El cálculo no cambia.
+  - **Los pone el programa** (`src/comprobaciones/interiores.ts`), en Comprobación y en los planos, con su acero. `interiores` en el armado del tramo los cambia, y entonces se comprueban.
+  - **No cuentan en el cortante.** **Por confirmar por el usuario:** CI-a…CI-c. Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
-  - **lo siguiente de los planos:** PL4-2 (los cercos interiores de los pilares), PL5 (`planos.md` §4) y la puerta de uso de PL1 a PL4;
+  - **lo siguiente de los planos:** PL5 (`planos.md` §4) y la puerta de uso de PL1 a PL4;
   - **apuntado por el usuario el 2026-12-24: un banco de detalles constructivos precargado** (`planos.md` §11), genéricos y dibujados con `src/planos/`; los que tocan según la obra salen solos en los planos (decidido) y el usuario quita o añade. Se sacan del DWG de recursos del usuario, que el programa no carga. Va en PL5; falta que el usuario repase la lista de la primera tanda;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);
   - **pendiente (el usuario, 2026-12-23): repartir la propuesta de armado entre varios workers,** sólo en sobremesa (`optimizacion.md` §4). Antes de hacerlo, medir lo que gana y la memoria en el edificio de 7 plantas;

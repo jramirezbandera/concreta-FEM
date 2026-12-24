@@ -44,7 +44,7 @@ const LADO = 88;
 const DIBUJO = 66;
 
 /** El título corto de cada grupo en la tira. */
-const CORTO: Readonly<Record<string, string>> = { esquinas: "Esquinas", caraB: "Cada cara b", caraH: "Cada cara h", anillo: "Anillo", cercos: "Cercos", cercosPie: "Al pie", cercosCabeza: "En cabeza" };
+const CORTO: Readonly<Record<string, string>> = { esquinas: "Esquinas", caraB: "Cada cara b", caraH: "Cada cara h", anillo: "Anillo", cercos: "Cercos", cercosPie: "Al pie", cercosCabeza: "En cabeza", interiores: "Sujetas" };
 const rutaDe = (g: GrupoArmado) => g.ruta || g.campos[0]!.ruta;
 
 interface Props {
@@ -107,6 +107,9 @@ function DibujoSeccion({ c, seccion, k, recubrimiento }: { c: CasillaCuadro; sec
     <svg width={ANCHO - 16} height={DIBUJO} aria-hidden>
       {s.forma === "circular" ? <circle cx={cx} cy={cy} r={(s.ancho * k) / 2} className="cq-hormigon" /> : caja(s.ancho, s.alto, "cq-hormigon")}
       {s.cerco && (s.forma === "circular" ? <circle cx={cx} cy={cy} r={(s.cerco.ancho * k) / 2} className="ca-cerco" style={{ strokeWidth: grueso }} /> : caja(s.cerco.ancho, s.cerco.alto, "ca-cerco", 2, grueso))}
+      {s.interiores?.map((x, i) => (
+        <path key={`i${i}`} d={`M${x.puntos.map(([u, v]) => `${(cx + u * k).toFixed(2)} ${(cy - v * k).toFixed(2)}`).join("L")}${x.cerrada ? "Z" : ""}`} className="ca-cerco" style={{ strokeWidth: grueso }} />
+      ))}
       {s.barras.map((b, i) => (
         <circle key={i} cx={cx + b.x * k} cy={cy - b.y * k} r={Math.max((b.diametro * k) / 2, 1.8)} className="ca-barra" data-grupo={b.grupo} />
       ))}
@@ -155,7 +158,7 @@ function CampoTira({ g, i, valor, onEscribir }: { g: GrupoArmado; i: number; val
         e.stopPropagation();
       }}
     >
-      {c.clase === "diametro" ? <i>Ø</i> : campo === "separacion" ? <i>/</i> : null}
+      {c.clase === "diametro" ? <i>Ø</i> : campo === "separacion" ? <i>/</i> : c.ruta.startsWith("interiores.") ? <i>{campo === "caraB" ? "b" : "h"}</i> : null}
       <CampoBarras c={c} nombre={`${g.titulo}: ${c.etiqueta}`} valor={borrador ?? (varios ? "" : valor)} vacio={varios ? "varios" : undefined} onCambio={(ruta, v, ya) => (ya ? onEscribir(ruta, v) : setBorrador(v))} />
     </label>
   );

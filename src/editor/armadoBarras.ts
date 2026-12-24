@@ -80,6 +80,18 @@ const ARMADURAS = [
   ["y-sup", "Y superior"],
 ] as const;
 
+/** Los cercos interiores de un pilar (§8.61): vacío, los que pide la norma. */
+const INTERIORES: GrupoArmado = {
+  titulo: "Cercos interiores",
+  ruta: "interiores",
+  opcional: true,
+  ayuda: "Cuántas intermedias de cada cara sujetan. Vacío, las que piden los 150 mm de la norma.",
+  campos: [
+    { ruta: "interiores.caraB", etiqueta: "sujetas, cara b", clase: "n", opcional: true, defecto: "auto" },
+    { ruta: "interiores.caraH", etiqueta: "sujetas, cara h", clase: "n", opcional: true, defecto: "auto" },
+  ],
+};
+
 /** Los grupos de campos del armado de una parte, según lo que es. */
 export function gruposArmado(p: ArmadoParte): GrupoArmado[] {
   if (p.tipo === "pilares") {
@@ -91,6 +103,7 @@ export function gruposArmado(p: ArmadoParte): GrupoArmado[] {
       barras("caraB", "Intermedias en cada cara b", true, "por cara"),
       barras("caraH", "Intermedias en cada cara h", true, "por cara"),
       ...zonas,
+      INTERIORES,
     ];
   }
   if (p.tipo === "vigas")

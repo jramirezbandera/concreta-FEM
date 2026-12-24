@@ -113,6 +113,7 @@ function cuadros(p: ProyectoPlanos, gs: readonly GrupoPilares[], d: typeof DATOS
     ...(ds.some((b) => b.que === "acaba") ? ["Las barras que «acaban aquí» no siguen en el tramo de encima: terminan en el forjado con su patilla."] : []),
     ...(ds.some((b) => b.que === "doblada") ? ["Las barras «dobladas» se desvían dentro del forjado hasta la sección de encima, con una pendiente de 1/6 como mucho."] : []),
     "Cercos: el largo de cada zona en cm, cuántos y a qué separación, entre la cara superior del forjado de abajo y la inferior de la viga o del forjado de arriba. L, el desarrollo de cada uno con sus ganchos (estimado).",
+    ...(gs.some((g) => g.primero.despiece.tramos.some((t) => t.cercos.some((c) => c.interiores))) ? ["Los cercos interiores y las horquillas con «+» van en cada cerco del tramo, con su mismo diámetro."] : []),
     "Los cercos dentro de los nudos y los de montaje de las esperas no están contados.",
   ];
   return [

@@ -91,6 +91,10 @@ export function ponerFijas(a: ArmadoTramoPilar, u: ArmadoTramoPilar | undefined 
     if (u[k] === undefined) delete r[k];
     else (r as unknown as Record<string, unknown>)[k] = u[k];
   }
+  // Los cercos interiores (de una cara o de las dos), sólo los que ha escrito él: los demás salen solos
+  const interiores = Object.fromEntries((["caraB", "caraH"] as const).flatMap((k) => (esFija(u, `interiores.${k}`) || esFija(u, "interiores")) && u.interiores?.[k] !== undefined ? [[k, u.interiores[k]!]] : []));
+  if (Object.keys(interiores).length) r.interiores = interiores;
+  else delete r.interiores;
   // Una zona que el usuario ha dejado sin cercos propios lleva los del centro
   const centro = esFija(u, "cercos") ? u.cercos : a.cercos;
   const [pie, cabeza] = (["cercosPie", "cercosCabeza"] as const).map((k) => (esFija(u, k) ? (u[k] ?? centro) : (a[k] ?? a.cercos)));

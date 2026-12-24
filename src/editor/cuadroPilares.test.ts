@@ -87,7 +87,7 @@ describe("editar desde el cuadro", () => {
   it("los valores comunes, y «varios» donde no coinciden; con un circular, sus campos además", () => {
     const v = valoresComunes(armado, [a, b]);
     expect(v).toMatchObject({ esquinas: VARIOS, "caraH.n": VARIOS, "caraB.n": "", "cercos.diametro": "6", "cercos.separacion": VARIOS });
-    expect(gruposElegidos([a, c]).map((g) => g.ruta || g.campos[0]!.ruta)).toEqual(["esquinas", "caraB", "caraH", "anillo", "cercos", "cercosPie", "cercosCabeza"]);
+    expect(gruposElegidos([a, c]).map((g) => g.ruta || g.campos[0]!.ruta)).toEqual(["esquinas", "caraB", "caraH", "interiores", "anillo", "cercos", "cercosPie", "cercosCabeza"]);
     // Las esquinas son sólo del rectangular: el circular no las hace «varios»
     expect(valoresComunes(armado, [a, c])).toMatchObject({ esquinas: "16", "anillo.n": "8" });
     expect(gruposElegidos([t("P4", "PB", null)])).toEqual([]);

@@ -13,6 +13,7 @@ import { areaDe, barrasDe, ramasDe, sumarBarras, textoBarras, textoBarrasForjado
 import { textoHorquillas, type ArmadoMuro } from "../../../src/comprobaciones/armadoMuros.ts";
 import { cercosDeBorde, posicionesHorquillas } from "../../../src/comprobaciones/despieceMuros.ts";
 import type { ZapataCorrida } from "../../../src/comprobaciones/armadoCorridas.ts";
+import { interioresPilar, textoInteriores } from "../../../src/comprobaciones/interiores.ts";
 import { alzadoPilar, alzadoVano, seccionPilarArmada, seccionVigaArmada, ZONAS_VANO, type AlzadoPilar, type GrupoBarras, type SeccionArmada, type ZonaVano } from "../../../src/comprobaciones/dibujoArmado.ts";
 import type { DatosEsfuerzosArmado, GeometriaParte, PuntoEsfuerzo } from "../../../src/visor/comprobaciones.ts";
 import { fmt } from "../fmt.ts";
@@ -79,6 +80,9 @@ function Seccion({ s, w, h, x0 = 0, y0 = 0, activo, titulo, cotaY = true }: { s:
           <rect x={X(-c.ancho / 2)} y={Y(c.alto / 2)} width={c.ancho * k} height={c.alto * k} rx={Math.min(2 * c.diametro * k, 6)} className="ca-cerco" {...ru(activo, RUTAS_CERCOS)} style={{ strokeWidth: Math.max(c.diametro * k, 1.1) }} />
         ))}
       {c && s.ramas.map((x, i) => <line key={i} x1={X(x)} x2={X(x)} y1={Y(c.alto / 2)} y2={Y(-c.alto / 2)} className="ca-cerco" {...ru(activo, RUTAS_CERCOS)} style={{ strokeWidth: Math.max(c.diametro * k, 1.1) }} />)}
+      {c && s.interiores?.map((x, i) => (
+        <path key={`i${i}`} d={`M${x.puntos.map(([u, v]) => `${X(u).toFixed(2)} ${Y(v).toFixed(2)}`).join("L")}${x.cerrada ? "Z" : ""}`} className="ca-cerco" {...ru(activo, ["interiores", ...RUTAS_CERCOS])} style={{ strokeWidth: Math.max(c.diametro * k, 1.1) }} />
+      ))}
       {s.barras.map((q, i) => (
         <circle key={i} cx={X(q.x)} cy={Y(q.y)} r={Math.max((q.diametro * k) / 2, 2.2)} className="ca-barra" data-grupo={q.grupo} {...ru(activo, q.ruta ? [q.ruta] : RUTA_GRUPO[q.grupo])} />
       ))}
@@ -281,6 +285,7 @@ export function CroquisPilar({
   const As = completo ? areaDe(armado as ArmadoTramoPilar) : 0;
   const Ac = "D" in seccion ? (Math.PI * seccion.D ** 2) / 4 : seccion.b * seccion.h;
   const a = armado ?? {};
+  const dentro = textoInteriores(a.cercos?.diametro ? (interioresPilar(seccion, a, recubrimiento)?.piezas ?? []) : []);
   return (
     <figure className="croquis" data-croquis-armado="pilar">
       {/* `--ratio`: en el banco, el ancho sale del alto que queda, para que quepa entero (index.css) */}
@@ -304,6 +309,7 @@ export function CroquisPilar({
             {al && !grande ? `${al.cercos} cercos en ${fmt(al.libre, 2)} m libres` : `cercos ${textoCercosPilar(a as ArmadoTramoPilar)}${al ? ` · ${al.cercos} en el tramo` : ""}`}
           </Entrada>
         ) : null}
+        {dentro && <Entrada grupo="cercos" {...en(activo, ["interiores"])}>{dentro} en cada nivel</Entrada>}
         {curvas.length > 0 && <span className="ca-dato">Esfuerzos: la banda entre el mínimo y el máximo de {esfuerzos!.combinaciones}, a la altura del tramo, con la línea del cero; arriba, los de la cabeza y abajo, los del pie.</span>}
         {completo && (
           <span className="ca-dato" data-as>

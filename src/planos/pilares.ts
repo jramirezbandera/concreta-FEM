@@ -194,6 +194,13 @@ function casillaDe(g: GrupoPilares, cabeza: string, f: ModeloFisico, recubrimien
     else lineas.push(...d.cercos.map((c) => `${c.zona === "pie" ? "Pie" : c.zona === "cabeza" ? "Cabeza" : "Centro"} ${cent(c.largo)}: ${c.n} ${textoCercos(c.cercos)}`));
     const ls = [...new Set(d.cercos.map((c) => cent(c.desarrollo)))];
     if (ls.length) lineas.push(`Cerco L=${ls.join(" y ")}`);
+    // Lo que va con cada cerco: igual en todas las zonas salvo, si cambia su Ø, el largo
+    const dentro = new Map<string, Set<string>>();
+    for (const x of d.cercos.flatMap((c) => c.interiores ?? [])) {
+      const k = `+ ${x.n} ${x.tipo === "cerco" ? `cerco${x.n > 1 ? "s" : ""} interior${x.n > 1 ? "es" : ""}` : `horquilla${x.n > 1 ? "s" : ""}`}`;
+      dentro.set(k, (dentro.get(k) ?? new Set()).add(cent(x.desarrollo)));
+    }
+    for (const [k, l] of dentro) lineas.push(`${k} L=${[...l].join(" y ")}`);
   }
   return { t: { ...t, seccion: textoSeccion(s) }, sec, lineas };
 }
@@ -311,5 +318,6 @@ function dibujaSeccion(P: Primitiva[], c: Casilla, f: ModeloFisico, pilar: strin
     if (sec.forma === "circular") P.push({ tipo: "circulo", capa: "cercos", c: [cx, cy], r: sec.cerco.ancho / 2000 });
     else P.push({ tipo: "linea", capa: "cercos", puntos: rectangulo([...m(-sec.cerco.ancho / 2, -sec.cerco.alto / 2), sec.cerco.ancho / 1000, sec.cerco.alto / 1000]), cerrada: true });
   }
+  for (const x of sec.interiores ?? []) P.push({ tipo: "linea", capa: "cercos", puntos: x.puntos.map(([u, v]) => m(u, v)), ...(x.cerrada ? { cerrada: true } : {}) });
   for (const z of sec.barras) P.push({ tipo: "relleno", capa: "armadura", anillos: [Array.from({ length: 16 }, (_, j) => m(z.x + (z.diametro / 2) * Math.cos((j * Math.PI) / 8), z.y + (z.diametro / 2) * Math.sin((j * Math.PI) / 8)))] });
 }

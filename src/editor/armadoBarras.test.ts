@@ -35,6 +35,20 @@ describe("§8.55: el armado, sin «Aplicar»", () => {
     expect(leerArmado(undefined, "losas", { pieza: "L1", clave: "L1" })).toBeUndefined();
   });
 
+  it("los cercos interiores de un pilar: vacío, automático; cada cara por su lado", () => {
+    const gs = gruposArmado({ tipo: "pilares" });
+    const b = borradorArmado(pilar, gs);
+    expect([b["interiores.caraB"] ?? "", b["interiores.caraH"] ?? ""]).toEqual(["", ""]);
+    const x = armadoDeBorrador(pilar, gs, vaciarSinPrimero(gs, completar(gs, { ...b, "interiores.caraH": "2" }, "interiores.caraH")));
+    if (!x.ok) throw new Error(x.error);
+    expect(x.armado).toEqual({ ...pilar, interiores: { caraH: 2 } });
+    expect(fijarCambios(pilar, x.armado as object, gs)).toMatchObject({ fijas: ["interiores"] });
+    const y = armadoDeBorrador(x.armado, gs, { ...borradorArmado(x.armado, gs), "interiores.caraH": "" });
+    if (!y.ok) throw new Error(y.error);
+    expect(y.armado).toEqual(pilar);
+    expect(gruposArmado({ tipo: "pilares", circular: true }).some((g) => g.ruta === "interiores")).toBe(false);
+  });
+
   it("lo que cambia queda del usuario, y sólo eso; se suelta uno a uno o todo", () => {
     const antes = vano(2);
     const b = { ...borradorArmado(antes, VIGAS), "inferior.n": "4" };

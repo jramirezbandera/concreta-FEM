@@ -79,7 +79,7 @@ const barrasDe = (a: ArmadoTramoPilar | undefined) => JSON.stringify(a ? [a.esqu
 export const huellaArmado = (a: ArmadoTramoPilar | undefined): string => {
   if (!a) return "";
   const c = (x: { diametro: number; separacion: number } | undefined) => (x ? [x.diametro, x.separacion] : 0);
-  return `${barrasDe(a)}${JSON.stringify([c(a.cercos), c(a.cercosPie ?? a.cercos), c(a.cercosCabeza ?? a.cercos)])}`;
+  return `${barrasDe(a)}${JSON.stringify([c(a.cercos), c(a.cercosPie ?? a.cercos), c(a.cercosCabeza ?? a.cercos), ...(a.interiores ? [[a.interiores.caraB ?? null, a.interiores.caraH ?? null]] : [])])}`;
 };
 
 /** Los tramos de un pilar, de la cabeza a la base (como las plantas del modelo): uno por planta. */

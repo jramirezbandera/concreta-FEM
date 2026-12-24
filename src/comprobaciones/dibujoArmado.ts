@@ -12,6 +12,7 @@
  * alzado de un vano y las losas, en m.
  */
 import type { Vec2 } from "../compilador/fisico.ts";
+import { ejePieza, interioresPilar } from "./interiores.ts";
 import { cercosPorMetro, ramasDe, REFUERZO_DE, sumarBarras, textoBarrasForjado, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraForjado, type BarrasCara, type BarrasSeccion, type Cercos, type CercosViga } from "./armado.ts";
 
 /** A qué grupo del armado pertenece una barra dibujada (el de su campo en el formulario). */
@@ -38,6 +39,8 @@ export interface SeccionArmada {
   cerco: { diametro: number; ancho: number; alto: number } | null;
   /** Las ramas interiores de los cercos de una viga con más de dos: la x de cada una, mm. */
   ramas: number[];
+  /** Los cercos interiores y las horquillas de un pilar: el eje de cada pieza, mm. */
+  interiores?: { puntos: [number, number][]; cerrada: boolean }[];
   barras: BarraSeccion[];
   /** Lo que el dibujo enseña que no va bien (barras que se tocan), en palabras. */
   avisos: string[];
@@ -96,7 +99,8 @@ export function seccionPilarArmada(g: { b: number; h: number } | { D: number }, 
   const ch = a?.caraH;
   if (ch && entero(ch.n) && ch.n > 0 && positivo(ch.diametro)) for (const sy of [-1, 1]) for (const x of entre(-xe, xe, ch.n)) barras.push({ x, y: sy * (b / 2 - hasta(ch.diametro)), diametro: ch.diametro, grupo: "caraH" });
   if (demasiadoJuntas(barras)) avisos.push("Hay barras a menos de su separación mínima (la mayor de Ø y 20 mm).");
-  return { forma: "rectangular", ancho: h, alto: b, cotas: { x: "h", y: "b" }, cerco: oc ? { diametro: oc, ancho: h - 2 * recubrimiento - oc, alto: b - 2 * recubrimiento - oc } : null, ramas: [], barras, avisos };
+  const dentro = oc ? (interioresPilar(g, a, recubrimiento)?.piezas ?? []) : [];
+  return { forma: "rectangular", ancho: h, alto: b, cotas: { x: "h", y: "b" }, cerco: oc ? { diametro: oc, ancho: h - 2 * recubrimiento - oc, alto: b - 2 * recubrimiento - oc } : null, ramas: [], ...(dentro.length ? { interiores: dentro.map((p) => ejePieza(p, g, oc, recubrimiento)) } : {}), barras, avisos };
 }
 
 /** Las tres zonas de un vano de viga (CO2-a): el cuarto de la luz junto a cada apoyo y el centro. */

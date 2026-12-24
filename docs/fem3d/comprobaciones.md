@@ -2092,3 +2092,22 @@ Pedido por el usuario: lo que quedaba de la lista de mejoras visuales (CO6-f). L
 - **Validación:** `src/editor/cuadroPilares.test.ts`, `app/src/test/comprobacion.test.tsx` y, a mano en la app, la vivienda, el edificio de 7 plantas (80 pilares en 24 columnas) y un edificio real de 144 pilares de hormigón y de acero (102 columnas); también en oscuro y a 1366 × 768. Pasan los bancos de Chrome de Comprobación (co6) y del armazón (i1).
 
 **No hecho:** el largo de las barras, las esperas y el desarrollo del cerco (van con el plano, PL4), e imprimirlo.
+
+### 8.61 Los cercos interiores de los pilares (2026-12-24, PL4-2)
+
+El armado de un pilar sólo tenía el cerco de fuera. La norma dice (CE Anejo 19 §9.5.3(6), leído en el BOE): «Toda barra o grupos de barras longitudinales colocadas en una esquina deben estar sujetas mediante una armadura transversal. Ninguna barra de la zona de compresión debe estar a una distancia superior a 150 mm de otra que se encuentre sujeta». El cálculo no cambia.
+
+- **Los pone el programa.** Sin escribir nada, cada pilar rectangular lleva los menos que cumplen, simétricos y repartidos por la cara. Cada pieza une dos barras enfrentadas: una sola, con una horquilla; dos, con un cerco cerrado. Van en todos los niveles de cercos, con su mismo Ø. Un armado de antes los gana solo, sin volver a proponer.
+- **El dato:** `interiores: { caraB?, caraH? }` en el armado del tramo, cuántas intermedias de cada cara van sujetas. Escrito, es del usuario: se comprueba (fila `cercos-interiores`) y «Proponer» lo respeta. Vacío, la fila es informativa.
+- **No cuentan en el cortante, en la torsión ni en el confinamiento:** del lado seguro. Un pilar circular no los lleva: su cerco sujeta todas las barras.
+- **Dónde se ve:** el croquis y el formulario del banco («Cercos interiores»), el cuadro de pilares («Sujetas»), la planta de Comprobación y el cuadro de los planos («+ 2 horquillas L=49»), con su acero.
+- **Dónde está:** `src/comprobaciones/interiores.ts` (la regla, las piezas y su desarrollo).
+- **Medido:** no los pide un 30 × 30; sí un 40 × 40 con una barra en el centro de la cara (queda a 154 mm de la esquina). En un edificio real de 140 tramos los llevan 95.
+- **Validación:** `interiores.test.ts` (fuerza bruta sobre todas las maneras simétricas, y dos secciones a mano), y las de comprobar, despiece y formulario. La referencia de CO1 gana 35 filas informativas y no cambia nada más.
+
+**Por confirmar por el usuario:**
+- **CI-a:** la distancia, entre ejes de barras y a lo largo de la cara.
+- **CI-b:** en todas las barras del pilar, sin mirar cuáles están comprimidas.
+- **CI-c:** simétricos aunque baste con una horquilla a un lado.
+
+**No hecho:** cercos en rombo, y contar sus ramas en el cortante.

@@ -54,6 +54,7 @@ import { solapesPilar } from "../solapes.ts";
 import { entradaPilar, geometriaPilar, ND_MINIMO, type EntradaPilar, type GeometriaPilar } from "./entradaPilar.ts";
 import { momentoEsviado, superficieGuardada, type SuperficieEsviada } from "./flexionEsviada.ts";
 import { GAMMAS_SISMO, resistencias, TEXTO_GAMMAS_SISMO, type Gammas } from "./gammas.ts";
+import { ALCANCE_SUJETA, interioresPilar, textoInteriores } from "../interiores.ts";
 import { filasSismoCercosPilar, filasSismoPilar, MAYORACION_CORTANTE, zonaSismoPilar } from "../sismoArmado.ts";
 import { combinaCortantes, filasTorsorPilar, TORSOR_NULO, type CortantePilar } from "./torsionPilar.ts";
 
@@ -459,6 +460,33 @@ const conZonaDensa = (filas: CheckRow[]): CheckRow[] => filas.map((f) => (f.id =
 const deCercos = (f: CheckRow) => f.id === "stirrup-diam" || f.id === "stirrup-spacing" || f.id === "stirrup-densification";
 
 const medidasPilar = (geo: GeometriaPilar): { b: number; h: number } | { D: number } => (geo.sectionType === "circular" ? { D: geo.D! } : { b: geo.b, h: geo.h });
+/**
+ * PL4-2: ninguna barra a más de 150 mm de otra sujeta (CE A19 §9.5.3(6)). Los cercos interiores que
+ * pone el programa cumplen por cómo se eligen: van como dato. Los que ha escrito el usuario se comprueban.
+ */
+function filasInteriores(s: { b: number; h: number } | { D: number }, a: ArmadoPilar): CheckRow[] {
+  const r = interioresPilar(s, a, a.recubrimiento);
+  if (!r) return [];
+  const caras = [["caraB", "b"], ["caraH", "h"]] as const;
+  const escrita = caras.some(([k]) => r.caras[k].n && r.caras[k].escrita);
+  if (!escrita && !r.piezas.length) return [];
+  const d = Math.max(r.caras.caraB.distancia, r.caras.caraH.distancia);
+  const u = d / ALCANCE_SUJETA;
+  const con = textoInteriores(r.piezas);
+  return [
+    {
+      id: "cercos-interiores",
+      description: "Barras a más de 150 mm de otra sujeta por los cercos",
+      valueStr: `${d.toFixed(0)} mm${con ? `, con ${con} en cada nivel de cercos` : ", sin cercos interiores"}`,
+      limitStr: `≤ ${ALCANCE_SUJETA} mm`,
+      utilization: escrita ? u : NaN,
+      status: u > 1 + 1e-9 ? "fail" : "ok",
+      ...(escrita ? {} : { neutral: true }),
+      article: "CE Anejo 19 §9.5.3(6)",
+    },
+  ];
+}
+
 /** D1: por cuánto va el cortante de un tramo. */
 const mayoracion = (t: DemandasTramo) => (t.sismo ? MAYORACION_CORTANTE : 1);
 
@@ -668,15 +696,16 @@ export function comprobarTramo(t: DemandasTramo, a: ArmadoPilar, betaUno = true,
     else longitudinal(r.MEd_tot_y, r.MEd_tot_z);
     return bien;
   };
-  // D1: las reglas de armado de la NCSE-02 (no dependen de la demanda; van con la primera)
-  if (t.sismo && !("motivo" in geo)) {
+  // Las reglas que no dependen de la demanda, con la primera: los cercos interiores y (D1) las de la NCSE-02
+  if (!("motivo" in geo)) {
     const primera = [["base", t.base], ["cabeza", t.cabeza], ...(t.centro ? [["centro", t.centro] as const] : [])] as const;
     const con = primera.find(([, x]) => x.demandas.length);
     const d0 = con?.[1].demandas[0] ?? t.interior?.[0];
     if (d0) {
       const m = medidasPilar(geo);
-      anotar(filasSismoPilar(t.sismo, m, total, total.recubrimiento), d0, con?.[0] ?? "base");
-      for (const x of ["base", "cabeza"] as const) anotar(filasSismoCercosPilar(t.sismo, m, total, cercosEnPilar(total, x)), d0, x);
+      anotar(filasInteriores(m, total), d0, con?.[0] ?? "base");
+      if (t.sismo) anotar(filasSismoPilar(t.sismo, m, total, total.recubrimiento), d0, con?.[0] ?? "base");
+      if (t.sismo) for (const x of ["base", "cabeza"] as const) anotar(filasSismoCercosPilar(t.sismo, m, total, cercosEnPilar(total, x)), d0, x);
     }
   }
   recorrido: for (const [extremo, ext] of [["base", t.base], ...(t.centro ? [["centro", t.centro] as const] : []), ["cabeza", t.cabeza]] as const) {

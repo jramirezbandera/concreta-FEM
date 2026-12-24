@@ -24,6 +24,8 @@ import { iniciarNucleo } from "../../nucleo/index.ts";
 import { getConcrete } from "../concreta/data/materials.ts";
 import { calcRCColumn, computeAxis, type BarGroup, type PRDiagram } from "../concreta/lib/calculations/rcColumns.ts";
 import { demandasPilar, type DemandasPilar } from "../demandas/pilares.ts";
+import type { ArmadoTramoPilar } from "../armado.ts";
+import { proponerTramo } from "../armar/pilares.ts";
 import { comprobarPilar, comprobarTramo, type ArmadoPilar } from "./pilares.ts";
 
 beforeAll(async () => {
@@ -51,6 +53,27 @@ const ARMADO_GIRADO: ArmadoPilar = { ...ARMADO, caraB: ARMADO.caraH!, caraH: ARM
 const CIRCULAR: ArmadoPilar = { recubrimiento: 30, fyk: 500, cercos: { diametro: 8, separacion: 150 }, anillo: { n: 10, diametro: 16 } };
 
 describe("CO1: comprobar un pilar con un armado dado", () => {
+  it("PL4-2: los cercos interiores que pone el programa son un dato; los escritos se comprueban, y al proponer se respetan", () => {
+    const d = demandas(edificio(), "P1");
+    const t = d.tramos[0]!;
+    // 40 × 40 con 3Ø12 en cada cara b: 400 − 76 − 16 = 308 entre esquinas, paso 77: la del medio, a 154
+    const a: ArmadoPilar = { ...ARMADO, caraB: { n: 3, diametro: 12 } };
+    const fila = (x: ArmadoPilar) => comprobarTramo(t, x).filas.find((f) => f.id === "cercos-interiores");
+    expect(fila(ARMADO)).toBeUndefined();
+    expect(fila(a)).toMatchObject({ informativa: true, estado: "ok" });
+    const mal = fila({ ...a, interiores: { caraB: 0 } })!;
+    expect(mal.estado).toBe("fail");
+    expect(mal.aprovechamiento).toBeCloseTo(154 / 150, 9);
+    expect(comprobarTramo(t, { ...a, interiores: { caraB: 0 } }).cumple).toBe(false);
+    expect(fila({ ...a, interiores: { caraB: 1 } })).toMatchObject({ estado: "ok" });
+    // Lo demás no cambia: sus ramas no cuentan en el cortante
+    const sin = (x: ArmadoPilar) => comprobarTramo(t, x).filas.filter((f) => f.id !== "cercos-interiores");
+    expect(sin({ ...a, interiores: { caraB: 3 } })).toEqual(sin(a));
+    const previo: ArmadoTramoPilar = { esquinas: 16, cercos: { diametro: 8, separacion: 150 }, interiores: { caraH: 2 }, fijas: ["interiores"] };
+    expect(proponerTramo(t, undefined, true, previo).armado?.interiores).toEqual({ caraH: 2 });
+    expect(proponerTramo(t, undefined, true, { ...previo, fijas: [] }).armado?.interiores).toBeUndefined();
+  });
+
   it("CO1-f: tres secciones, cada una con los cercos de su zona; el centro, con su cortante y sin la fila de la zona densificada", () => {
     const d = demandas(edificio(), "P1");
     const t = d.tramos[0]!;

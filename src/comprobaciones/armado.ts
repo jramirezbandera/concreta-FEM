@@ -40,6 +40,12 @@ export interface ArmadoTramoPilar {
   /** CO1-f: los de la zona junto al pie y junto a la cabeza del tramo (`zonasCercosPilar`), si son otros. */
   cercosPie?: Cercos;
   cercosCabeza?: Cercos;
+  /**
+   * Los cercos interiores: cuántas de las intermedias de cada cara b y de cada cara h sujetan, repartidas
+   * por la cara. Sin escribirlo, las menos con las que ninguna barra queda a más de 150 mm de una sujeta
+   * (CE A19 §9.5.3(6), `interiores.ts`). Un número escrito se comprueba.
+   */
+  interiores?: { caraB?: number; caraH?: number };
   /** Las rutas de lo que ha puesto el usuario (`fijas.ts`): «Proponer» lo conserva y propone lo demás con ello. */
   fijas?: string[];
 }
@@ -192,6 +198,10 @@ export function erroresArmado(t: ArmadoTramoPilar): string[] {
     cara(t.caraH, "las caras h", 0);
   }
   if (!t.cercos) r.push("faltan los cercos");
+  for (const [k, que] of [["caraB", "caras b"], ["caraH", "caras h"]] as const) {
+    const n = t.interiores?.[k];
+    if (n !== undefined && !(Number.isInteger(n) && n >= 0)) r.push(`las barras sujetas en las ${que}: ${String(n)} no vale (un entero ≥ 0)`);
+  }
   for (const [c, que] of [[t.cercos, "los cercos"], [t.cercosPie, "los cercos del pie"], [t.cercosCabeza, "los cercos de la cabeza"]] as const) {
     if (!c) continue;
     diam(c.diametro, que);

@@ -34,6 +34,18 @@ describe("PL4: el despiece de un pilar", () => {
     for (const a of d.acero) expect(a.kg).toBeCloseTo(kg.get(a.diametro)!, 9);
   });
 
+  it("los cercos interiores, con cada cerco y en el acero", () => {
+    // 60 × 30 con 3Ø16 en cada cara larga: una horquilla de 0,392 → 0,39 m en cada nivel
+    const a: ArmadoTramoPilar = { esquinas: 16, caraH: { n: 3, diametro: 16 }, cercos: { diametro: 8, separacion: 150 } };
+    const con = (x: Partial<ArmadoTramoPilar>) => despiecePilar([tramo("P1/N1", { seccion: { b: 300, h: 600 }, armado: { ...a, ...x } })], ZAPATA, 30);
+    const [solo, sin] = [con({}), con({ interiores: { caraH: 0 } })];
+    for (const c of solo.tramos[0]!.cercos) expect(c.interiores).toEqual([{ tipo: "horquilla", n: 1, desarrollo: 0.39 }]);
+    expect(sin.tramos[0]!.cercos.every((c) => c.interiores === undefined)).toBe(true);
+    const de8 = (d: typeof solo) => d.acero.find((x) => x.diametro === 8)!.kg;
+    const n = solo.tramos[0]!.cercos.reduce((s, c) => s + c.n, 0);
+    expect(de8(solo) - de8(sin)).toBeCloseTo(n * 0.39 * pesoBarra(8), 9);
+  });
+
   it("con menos barras arriba, las que sobran acaban; con más, arrancan ancladas", () => {
     const tres = { ...ARMADO, caraB: { n: 3, diametro: 12 } };
     const menos = despiecePilar([tramo("a", { armado: tres }), tramo("b")], ZAPATA, 30).tramos[0]!;

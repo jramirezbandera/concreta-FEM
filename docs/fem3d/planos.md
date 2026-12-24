@@ -411,7 +411,7 @@ El cuadro de pilares y la cimentación. El cálculo, las comprobaciones y lo pro
 ### 13.5 Hallazgos
 
 - **PL4-1, corregido:** el despiece de los refuerzos de un muro salía mal si su base no estaba en la cota 0 (`zBase`), también en Comprobación.
-- **PL4-2, sin hacer, para el usuario:** el armado de los pilares sólo tiene el cerco de fuera. El CE pide sujetar toda barra comprimida a más de 150 mm de una ya sujeta (Anejo 19 §9.5.3(6)), y eso ni se comprueba, ni se propone, ni se dibuja.
+- **PL4-2, hecho el 2026-12-24:** los cercos interiores de los pilares, que pide el CE cuando una barra queda a más de 150 mm de una sujeta (Anejo 19 §9.5.3(6)). Se comprueban, se ponen solos y salen en el cuadro con su largo (`comprobaciones.md` §8.61).
 
 ### 13.6 Lo que no hace
 
