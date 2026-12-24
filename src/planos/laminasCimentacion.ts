@@ -13,7 +13,7 @@ import { detalleEncepado, detalleEncepadoMuro, encepadosPlano, type EncepadoMuro
 import { cuadroEsquema } from "./muros.ts";
 import { repartirPorticos } from "./laminasPorticos.ts";
 import { agruparPorticos, ESCALA_PORTICOS, ESCALA_SECCIONES, type GrupoPorticos } from "./porticos.ts";
-import { claveAtado, claveCorrida } from "./estado.ts";
+import { claveCorrida } from "./estado.ts";
 import type { Cuadro, FilaCuadro, Papel } from "./formato.ts";
 import { cuadroDespiece } from "./formas.ts";
 import type { ProyectoPlanos } from "./juego.ts";
@@ -75,7 +75,7 @@ function laminasVigas(p: ProyectoPlanos, vs: ReturnType<typeof vigasCimentacionP
   if (!vs.vigas.length) return [];
   const d = { ...DATOS_ARMADO, ...p.obra?.armado };
   const ids = (gs: readonly GrupoPorticos[]) => gs.flatMap((g) => [g.primero, ...g.iguales].map((x) => x.portico.id));
-  const suHormigon = (gs: readonly GrupoPorticos[]) => [...new Set(ids(gs).map((id) => p.armado?.vigasCimentacion?.[id]?.material ?? p.obra?.materiales?.zapatas ?? "HA-25"))].map((m) => (p.modelo.materiales.some((x) => x.id === m) ? material(m) : m)).sort().join(", ");
+  const suHormigon = (gs: readonly GrupoPorticos[]) => [...new Set(ids(gs).map((id) => vs.datos.get(id)!.material))].map((m) => (p.modelo.materiales.some((x) => x.id === m) ? material(m) : m)).sort().join(", ");
   const r = repartirPorticos(
     agruparPorticos(vs.vigas),
     formato,
@@ -85,7 +85,7 @@ function laminasVigas(p: ProyectoPlanos, vs: ReturnType<typeof vigasCimentacionP
       return [
         { titulo: "Datos de las vigas de cimentación", filas: [dato("Hormigón", suHormigon(gs)), dato("Acero de armar", textoGrado(d.fyk)), dato("Recubrimiento", `${d.recubrimientoZapatas} mm`), dato("Exposición", d.exposicion)] },
         cuadroAcero("Acero de esta lámina", kg),
-        { titulo: "Notas", filas: [`Alzados, a 1:${ESCALA_PORTICOS}; secciones, a 1:${ESCALA_SECCIONES}. Las luces entre ejes, en m; lo demás, en cm.`, "Los apoyos son las zapatas o los encepados de sus dos pilares, y las barras se anclan en ellos.", "En cada barra, L es su largo total, con sus patillas. Los cercos, con el desarrollo de cada uno (estimado).", "Las que son iguales se dibujan una vez."].map((texto) => ({ tipo: "nota", texto })) },
+        { titulo: "Notas", filas: [`Alzados, a 1:${ESCALA_PORTICOS}; secciones, a 1:${ESCALA_SECCIONES}. Las luces entre ejes, en m; lo demás, en cm.`, "Los apoyos son las zapatas o los encepados de sus extremos, y las barras se anclan en ellos.", "En cada barra, L es su largo total, con sus patillas. Los cercos, con el desarrollo de cada uno (estimado).", "Las que son iguales se dibujan una vez."].map((texto) => ({ tipo: "nota", texto })) },
       ];
     },
     d.recubrimientoZapatas,
@@ -94,7 +94,13 @@ function laminasVigas(p: ProyectoPlanos, vs: ReturnType<typeof vigasCimentacionP
   for (const g of r.fuera) avisos.push(`La ${g.primero.titulo!.toLowerCase()} no cabe en la hoja a 1:${ESCALA_PORTICOS}, y no se dibuja.`);
   return r.hojas.map((h, i): LaminaSuelta => {
     // Al pincharlas se cambia su armado, no el de un vano de un pórtico
-    for (const v of h.ventanas) for (const q of v.dibujo.primitivas) if (q.de?.tipo === "barra") q.de = { tipo: "armado", de: "zapatas", partes: vs.partes.get(q.de.portico)! };
+    for (const v of h.ventanas)
+      for (const q of v.dibujo.primitivas) {
+        if (q.de?.tipo !== "barra") continue;
+        const partes = vs.partes.get(q.de.portico);
+        if (partes) q.de = { tipo: "armado", de: "zapatas", partes };
+        else delete q.de;
+      }
     return {
       id: `vigas-cimentacion-${i + 1}`,
       tipo: "cimentacion",
@@ -103,7 +109,7 @@ function laminasVigas(p: ProyectoPlanos, vs: ReturnType<typeof vigasCimentacionP
       ventanas: h.ventanas,
       cuadros: h.cuadros,
       avisos: h.grupos.flatMap((g) => g.primero.despiece.avisos.map((a) => `${g.primero.titulo}: ${a}`)),
-      piezas: ids(h.grupos).map(claveAtado),
+      piezas: [...new Set(ids(h.grupos).map((id) => vs.datos.get(id)!.pieza))],
       llena: true,
     };
   });

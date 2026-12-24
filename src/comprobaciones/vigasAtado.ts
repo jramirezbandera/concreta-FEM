@@ -122,7 +122,7 @@ export interface ComprobacionVigaCimentacion {
 export function porticoVigaCimentacion(v: { clave: string; id: string; de: string; a: string; planta: string; luz: number; caras: readonly [number, number]; fuera: readonly [number, number]; seccion?: { b: number; h: number }; fck: number }): Portico {
   const [desde, hasta] = [v.caras[0], v.luz - v.caras[1]];
   // Una zapata sin dimensiones: el apoyo, 15 cm a cada lado del eje del pilar
-  const fuera = (x: number) => Math.max(x, 0.15);
+  const fuera = (x: number) => (x > 1e-9 ? x : 0.15);
   return {
     id: v.id,
     planta: v.planta,

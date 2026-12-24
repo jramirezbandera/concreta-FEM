@@ -10,6 +10,7 @@
  *
  * Puro: sin IO.
  */
+import { murosDeFabrica } from "../../compilador/fabrica.ts";
 import { planoDeLosa } from "../../compilador/inclinacion.ts";
 import { sinSembrar } from "../../compilador/vientoForjados.ts";
 import { idAbaco, nerviosLosa, resolverAbacos } from "../../compilador/abacos.ts";
@@ -22,7 +23,7 @@ import { ejePilar, ejeSeccion, medidasSeccion } from "../../compilador/puntoFijo
 import { conMedidas, contornoDibujo, geometriaZapata, idZapata, type Zapata } from "../../editor/zapatas.ts";
 import { conMedidasEncepado, dibujoEncepado, idEncepado, type Encepado, type EncepadosDibujo } from "../../editor/encepados.ts";
 import { conMedidasCombinada, geometriaCombinada, idCombinada, type ZapataCombinada } from "../../editor/combinadas.ts";
-import { idVigaCimentacion, vigasCimentacionDibujo, type VigaCimentacion } from "../../editor/vigasCimentacion.ts";
+import { objetoVigaCimentacion, vigasCimentacionDibujo, type VigaCimentacion } from "../../editor/vigasCimentacion.ts";
 import type { ZonaIncendio } from "../../comprobaciones/incendio/datos.ts";
 import { dibujosCorridos, idEncepadoCorrido } from "../../editor/encepadosCorridos.ts";
 import { contornoCorrida, cortesCorridas, idZapataCorrida, muroCimentado, type ZapataCorrida } from "../../editor/zapatasCorridas.ts";
@@ -420,8 +421,9 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
   }
 
   // Muros: los que llegan, rellenos; los que arrancan, en contorno; los huecos del piso de debajo
+  const deFabrica = murosDeFabrica(pl.f);
   for (const { m, llega } of pl.muros()) {
-    for (const q of huellaMuro(m.puntos, m.espesor)) P.push({ tipo: "poligono", anillos: [q], estilo: est(llega ? "muro-llega" : "muro-arranca"), objeto: m.id });
+    for (const q of huellaMuro(m.puntos, m.espesor)) P.push({ tipo: "poligono", anillos: [q], estilo: est(`${deFabrica.has(m.id) ? "fabrica" : "muro"}-${llega ? "llega" : "arranca"}` as const), objeto: m.id });
     // MU1: cada hueco, su objeto (`<muro>/H<n>`), para elegirlo
     if (llega) for (const { i, eje } of huecosEnPiso(pl, m)) for (const q of huellaMuro(eje, m.espesor)) P.push({ tipo: "poligono", anillos: [q], estilo: est("muro-hueco"), objeto: idHueco(m.id, i) });
     // El rótulo, en el centro del tramo más largo (el centro de la polilínea de un núcleo cerrado cae en una esquina)
@@ -435,7 +437,7 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
     }
     const { p, d } = puntoEnPolilinea(m.puntos, m.puntos.length > 1 ? sm : longitud(m.puntos) / 2);
     const al = alLado(p, d, m.espesor);
-    texto(al.p, `${m.id} · muro ${rotulo(m.espesor * 100)}`, 40, al.opciones);
+    texto(al.p, `${m.id} · ${deFabrica.has(m.id) ? "fábrica" : "muro"} ${rotulo(m.espesor * 100)}`, 40, al.opciones);
   }
 
   // Pilares
@@ -498,6 +500,8 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
   entrada("pilar-arranca", "Pilar que arranca aquí hacia arriba");
   entrada("muro-llega", "Muro que llega desde abajo");
   entrada("muro-arranca", "Muro que arranca aquí hacia arriba");
+  entrada("fabrica-llega", "Muro de carga de fábrica que llega desde abajo");
+  entrada("fabrica-arranca", "Muro de carga de fábrica que arranca aquí hacia arriba");
   entrada("muro-hueco", "Hueco del muro en el piso de debajo");
   entrada("banda", "Banda de dimensionado");
   leyenda.push(...apoyos.leyenda, ...ejes.leyenda);
@@ -895,9 +899,9 @@ export function capaZapatas(f: ModeloFisico, planta: string, zapatas: Readonly<R
   // centradora, con el trazo de siempre; la de atado, fino). Una centradora sin viga en el proyecto elige su zapata
   const vigasP: Primitiva[] = [];
   let sinSeccion = 0;
-  for (const v of vigasCimentacionDibujo(f, { zapatas: zapatas as Record<string, Zapata>, ...(vigas ? { vigasCimentacion: vigas as Record<string, VigaCimentacion> } : {}), ...(enc ? { encepados: enc.encepados as Record<string, Encepado>, ...(enc.micropilote ? { micropilote: enc.micropilote } : {}) } : {}) }, enc?.perforacion)) {
+  for (const v of vigasCimentacionDibujo(f, { zapatas: zapatas as Record<string, Zapata>, ...(corridas ? { zapatasCorridas: corridas as Record<string, ZapataCorrida> } : {}), ...(vigas ? { vigasCimentacion: vigas as Record<string, VigaCimentacion> } : {}), ...(enc ? { encepados: enc.encepados as Record<string, Encepado>, ...(enc.micropilote ? { micropilote: enc.micropilote } : {}) } : {}) }, enc?.perforacion)) {
     if (v.planta !== planta) continue;
-    const objeto = v.id !== undefined ? idVigaCimentacion(v.id) : idZapata(v.de);
+    const objeto = objetoVigaCimentacion(v);
     const eje: Estilo = v.centradora ? "centradora" : "viga-cimentacion-provisional";
     const e: Estilo = v.provisional ? "viga-cimentacion-provisional" : "viga-cimentacion";
     usados.add(eje);
@@ -907,10 +911,10 @@ export function capaZapatas(f: ModeloFisico, planta: string, zapatas: Readonly<R
       if (v.provisional) sinSeccion++;
       vigasP.push({ tipo: "poligono", anillos: [v.banda], estilo: e, objeto });
     }
-    if (v.id !== undefined) {
+    if (v.id !== undefined || v.corrida) {
       const medio: Vec2 = [(v.eje[0][0] + v.eje[1][0]) / 2, (v.eje[0][1] + v.eje[1][1]) / 2];
-      const vg = vigas?.[v.id];
-      vigasP.push({ tipo: "texto", p: medio, texto: vg?.b !== undefined && vg.h !== undefined ? `${v.id} · ${rotulo(vg.b)} × ${rotulo(vg.h)}` : v.id, tamano: 11, prioridad: 28, ancla: "medio", clase: "id", fondo: true, objeto });
+      const nombre = v.id ?? `${v.de}–${v.a}`;
+      vigasP.push({ tipo: "texto", p: medio, texto: !v.provisional && v.h !== undefined ? `${nombre} · ${rotulo(v.b)} × ${rotulo(v.h)}` : nombre, tamano: 11, prioridad: 28, ancla: "medio", clase: "id", fondo: true, objeto });
     }
   }
   // Debajo de las zapatas: la viga llega a su cara

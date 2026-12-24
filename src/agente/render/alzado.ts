@@ -27,13 +27,14 @@
 import { contornoDibujo, geometriaZapata, idZapata, type Zapata } from "../../editor/zapatas.ts";
 import { dibujoEncepado, idEncepado, LARGO_DIBUJADO, type Encepado, type EncepadosDibujo } from "../../editor/encepados.ts";
 import { geometriaCombinada, idCombinada, type ZapataCombinada } from "../../editor/combinadas.ts";
-import { CANTO_PROVISIONAL, cortePlano, extremosBanda, idVigaCimentacion, vigasCimentacionDibujo, type VigaCimentacion } from "../../editor/vigasCimentacion.ts";
+import { CANTO_PROVISIONAL, cortePlano, extremosBanda, objetoVigaCimentacion, vigasCimentacionDibujo, type VigaCimentacion } from "../../editor/vigasCimentacion.ts";
 import { dibujosCorridos, idEncepadoCorrido } from "../../editor/encepadosCorridos.ts";
 import { CANTO_PROVISIONAL as CANTO_PROVISIONAL_CORRIDA, contornoCorrida, cortesCorridas, idZapataCorrida, muroCimentado, type ZapataCorrida } from "../../editor/zapatasCorridas.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import { idHueco } from "../../editor/muros.ts";
 import { desnivelesVigasFisico } from "../../compilador/desniveles.ts";
 import { dibujoRampa, type CompiladoDibujo } from "../../compilador/dibujoRampa.ts";
+import { murosDeFabrica } from "../../compilador/fabrica.ts";
 import { inclinacionFisico } from "../../compilador/inclinacion.ts";
 import { ejesDe } from "../../compilador/ejes.ts";
 import type { ModeloFisico, Pilar, Seccion, Vec2 } from "../../compilador/fisico.ts";
@@ -199,15 +200,15 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
     return [Math.min(...us), Math.max(...us)];
   };
   // CO5-j: las vigas de cimentación, con la cara de arriba en la cota de la base de sus pilares (la de las zapatas)
-  if (fisico && (o.vigasCimentacion || o.zapatas))
-    for (const v of vigasCimentacionDibujo(f, { ...(o.zapatas ? { zapatas: o.zapatas as Record<string, Zapata> } : {}), ...(o.vigasCimentacion ? { vigasCimentacion: o.vigasCimentacion as Record<string, VigaCimentacion> } : {}), ...(o.encepados ? { encepados: o.encepados.encepados as Record<string, Encepado>, ...(o.encepados.micropilote ? { micropilote: o.encepados.micropilote } : {}) } : {}) }, o.encepados?.perforacion)) {
+  if (fisico && (o.vigasCimentacion || o.zapatas || o.zapatasCorridas))
+    for (const v of vigasCimentacionDibujo(f, { ...(o.zapatasCorridas ? { zapatasCorridas: o.zapatasCorridas as Record<string, ZapataCorrida> } : {}), ...(o.zapatas ? { zapatas: o.zapatas as Record<string, Zapata> } : {}), ...(o.vigasCimentacion ? { vigasCimentacion: o.vigasCimentacion as Record<string, VigaCimentacion> } : {}), ...(o.encepados ? { encepados: o.encepados.encepados as Record<string, Encepado>, ...(o.encepados.micropilote ? { micropilote: o.encepados.micropilote } : {}) } : {}) }, o.encepados?.perforacion)) {
       const ex = extremosBanda(v);
       const zb = cotaDe(v.planta);
       if (!ex || zb === null) continue;
       const c = cortePlano(ex[0], ex[1], v.b, (q) => u(q as Vec2), (q) => w(q as Vec2), prof);
       if (!c) continue;
-      const h = (v.id !== undefined ? o.vigasCimentacion?.[v.id]?.h : undefined) ?? CANTO_PROVISIONAL;
-      poner({ tipo: "poligono", anillos: [rect(c[0], c[1], zb - h, zb)], estilo: v.provisional ? "viga-cimentacion-provisional" : "viga-cimentacion", objeto: v.id !== undefined ? idVigaCimentacion(v.id) : idZapata(v.de) });
+      const h = v.h ?? CANTO_PROVISIONAL;
+      poner({ tipo: "poligono", anillos: [rect(c[0], c[1], zb - h, zb)], estilo: v.provisional ? "viga-cimentacion-provisional" : "viga-cimentacion", objeto: objetoVigaCimentacion(v) });
     }
   // ZC: las zapatas combinadas, bajo la base de sus pilares, cortadas por el plano
   const enCombinada = new Set<string>();
@@ -349,6 +350,7 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
   }
 
   // ─── Muros ────────────────────────────────────────────────────────────────────────────────────
+  const deFabrica = murosDeFabrica(f);
   for (const m of fisico ? porId(f.muros ?? []) : []) {
     const zb = cotaDe(m.desde);
     const zc = cotaDe(m.hasta);
@@ -378,7 +380,7 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
           if (modo === "alambrico") {
             const r = anillos[0]!;
             poner({ tipo: "linea", puntos: [...r, r[0]!], estilo: "muro-alambrico", objeto: m.id });
-          } else poner({ tipo: "poligono", anillos, estilo: "muro-alzado", objeto: m.id });
+          } else poner({ tipo: "poligono", anillos, estilo: deFabrica.has(m.id) ? "fabrica-alzado" : "muro-alzado", objeto: m.id });
           // MU1: cada hueco, su objeto (`<muro>/H<n>`), para elegirlo
           for (const h of huecos) {
             if (modo === "alambrico") poner({ tipo: "linea", puntos: [...h.r, h.r[0]!], estilo: "muro-alambrico", objeto: idHueco(m.id, h.i) });
@@ -678,6 +680,7 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
   entrada("viga-cimentacion", "Viga de cimentación (centradora o de atado), con su canto; no entra en el cálculo");
   entrada("viga-cimentacion-provisional", "Viga de cimentación sin sección (la propone Comprobación)");
   entrada("muro-alzado", "Muro paralelo al plano, con sus huecos");
+  entrada("fabrica-alzado", "Muro de carga de fábrica paralelo al plano, con sus huecos");
   entrada("muro-hueco", "Hueco del muro");
   entrada("viga-alzado", "Viga paralela al plano, con su canto y la cara superior en la planta");
   entrada("seccion-cortada", "Viga o muro que cruza el plano, cortado");

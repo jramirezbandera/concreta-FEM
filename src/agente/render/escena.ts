@@ -51,6 +51,10 @@ export type Estilo =
   | "pilar-llega"
   | "pilar-arranca"
   | "muro-llega"
+  /** FA3: los mismos, de fábrica. */
+  | "fabrica-llega"
+  | "fabrica-arranca"
+  | "fabrica-alzado"
   | "muro-arranca"
   | "muro-hueco"
   | "apoyo"

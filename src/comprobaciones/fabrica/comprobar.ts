@@ -371,6 +371,14 @@ export function comprobarFabrica(q: Consultas, muro: Muro, material: Extract<Mat
   const conViento = q.fisico.casos.some((x) => x.accion?.tipo === "W");
   if (exterior && conViento)
     pendientes.push({ motivo: `A ${muro.id} le llega forjado por un solo lado: si da al exterior, falta comprobarlo con el viento que le empuja de cara, y el programa todavía no lo hace. Si da al interior (un hueco de escalera), dígalo en sus datos.` });
+  // FA3: de extremo y sin entrega escrita, lo supuesto queda del lado inseguro si el forjado se retranquea para forrarlo
+  if (datos?.entrega === undefined && c.plantas.some((p) => p.lados.some(([i, d]) => i !== d)))
+    diagnosticos.push({
+      codigo: "comprobacion/fabrica-entrega",
+      severidad: "aviso",
+      mensaje: `A ${muro.id} le llega forjado por un solo lado y no se ha dicho cuánto entra en él: se supone que lo cubre entero. Si se retranquea para forrar el canto con ladrillo, el muro va más descentrado y resiste menos: escriba la entrega.`,
+      ids: [muro.id],
+    });
   if (muro.huecos?.length)
     diagnosticos.push({ codigo: "comprobacion/fabrica-dinteles", severidad: "info", mensaje: `Los dinteles de los huecos de ${muro.id} no se comprueban: en el cálculo, el hueco lo salva el forjado o la viga que tiene encima.`, ids: [muro.id] });
 

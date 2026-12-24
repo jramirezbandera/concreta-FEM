@@ -18,7 +18,10 @@ import { CLASE_SERVICIO_DEFECTO } from "../comprobaciones/madera/datos.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import { emplazamientoDe, provinciaEmplazamiento } from "../compilador/emplazamiento.ts";
 import type { CargaFisica } from "../compilador/fisico.ts";
-import { murosDeFabrica } from "../compilador/fabrica.ts";
+import { esFabrica, murosDeFabrica } from "../compilador/fabrica.ts";
+import { FABRICA_DEFECTO } from "../comprobaciones/fabrica/datos.ts";
+import { fkFabrica, NOMBRE_PIEZA_FABRICA } from "../normas/cteFabrica.ts";
+import { gammaFabrica } from "../normas/cteFabricaCalculo.ts";
 import { nieveObra } from "../compilador/nieve.ts";
 import { calcularSismo } from "../compilador/sismo.ts";
 import { calcularViento } from "../compilador/viento.ts";
@@ -142,6 +145,33 @@ function tablaAceros(p: ProyectoPlanos): Tabla | null {
   }
   const [conAcero, conMadera] = [filas.some((x) => x[0] !== "Madera"), filas.some((x) => x[0] === "Madera")];
   return filas.length ? { titulo: conAcero && conMadera ? "Aceros y madera" : conMadera ? "Madera" : "Aceros", columnas: [{ titulo: "Uso", ancho: 26 }, { titulo: "Designación", ancho: 30 }, { titulo: "Resistencia", ancho: 48 }, { titulo: "Coeficientes", ancho: 60 }], filas } : null;
+}
+
+/** FA3: los muros de carga de fábrica: sus piezas, su mortero y lo que se exige a su ejecución. */
+function tablaFabrica(p: ProyectoPlanos, avisos: string[]): Tabla | null {
+  const f = p.modelo;
+  const suyos = murosDeFabrica(f);
+  const usados = f.materiales.filter(esFabrica).filter((m) => (f.muros ?? []).some((w) => suyos.has(w.id) && w.material === m.id));
+  if (!usados.length) return null;
+  const control = p.obra?.fabrica?.control ?? FABRICA_DEFECTO.control;
+  const ejecucion = p.obra?.fabrica?.ejecucion ?? FABRICA_DEFECTO.ejecucion;
+  if (!p.obra?.fabrica?.control || !p.obra.fabrica.ejecucion) avisos.push(`De la fábrica se han supuesto el control ${control} de las piezas y la ejecución ${ejecucion}, o uno de los dos: confírmelo en Datos de la obra.`);
+  return {
+    titulo: "Muros de carga de fábrica",
+    columnas: [{ titulo: "Material", ancho: 30 }, { titulo: "Pieza", ancho: 52 }, { titulo: "fb N/mm²", ancho: 20, centro: true }, { titulo: "Mortero", ancho: 20, centro: true }, { titulo: "fk N/mm²", ancho: 20, centro: true }, { titulo: "Muros (espesor, cm)", ancho: 56 }],
+    filas: usados.map((m) => [
+      m.id,
+      NOMBRE_PIEZA_FABRICA[m.pieza].replace(/^./, (x) => x.toUpperCase()),
+      m.fb === undefined ? "—" : num(m.fb),
+      m.fm === undefined ? "—" : `M ${num(m.fm)}`,
+      num(fkFabrica(m)!),
+      (f.muros ?? []).filter((w) => w.material === m.id).map((w) => `${w.id} (${num(100 * w.espesor)})`).sort((a, b) => a.localeCompare(b, "es", { numeric: true })).join(", "),
+    ]),
+    notas: [
+      `Control de fabricación de las piezas, categoría ${control}; ejecución, categoría ${ejecucion}: γM = ${num(gammaFabrica(control, ejecucion))} (DB SE-F, tabla 4.8).`,
+      "Los muros de fábrica llevan cargas verticales y no arriostran la estructura. Los dinteles de sus huecos no están calculados.",
+    ],
+  };
 }
 
 const DIAMETROS_TABLA = [8, 10, 12, 16, 20, 25, 32];
@@ -338,6 +368,6 @@ function tablaNormas(p: ProyectoPlanos): Tabla {
 export function tablasGenerales(p: ProyectoPlanos, nombre: (planta: string) => string): { tablas: Tabla[]; avisos: string[] } {
   const avisos: string[] = [];
   const hormigon = tablaHormigon(p, avisos);
-  const tablas = [hormigon, tablaAceros(p), tablaDeAnclajes(p), tablaCargas(p, nombre), tablaAcciones(p), tablaCoeficientes(p), tablaNormas(p)].filter((t): t is Tabla => !!t);
+  const tablas = [hormigon, tablaAceros(p), tablaFabrica(p, avisos), tablaDeAnclajes(p), tablaCargas(p, nombre), tablaAcciones(p), tablaCoeficientes(p), tablaNormas(p)].filter((t): t is Tabla => !!t);
   return { tablas, avisos: unicos(avisos) };
 }

@@ -18,6 +18,7 @@ import { puntoEnPolilinea, puntoInterior } from "../agente/render/escena.ts";
 import { textoZapata, textoZapataCombinada } from "../comprobaciones/armado.ts";
 import { casetonesLosa } from "../compilador/abacos.ts";
 import { ejesDe } from "../compilador/ejes.ts";
+import { murosDeFabrica } from "../compilador/fabrica.ts";
 import type { EjeReplanteo, ModeloFisico, Muro, Pilar, Seccion } from "../compilador/fisico.ts";
 import { inclinacionFisico } from "../compilador/inclinacion.ts";
 import { puntoEnPoligono, puntoEnRegion, trozosSegmento } from "../compilador/poligonos.ts";
@@ -75,7 +76,7 @@ export interface FondoPlanta {
   /** Los ejes de replanteo, de burbuja a burbuja. */
   ejes: readonly Vec2[][];
 }
-export type Simbolo = "pilar" | "pilar-acaba" | "pilar-cambia" | "muro" | "muro-acaba" | "viga" | "portico" | "hueco" | "caseton" | "cm" | "aprox" | "zapata" | "zapata-acotada" | "encepado" | "barra" | "borde" | "propuestos" | "viguetas" | "maciza" | "pendiente";
+export type Simbolo = "pilar" | "pilar-acaba" | "pilar-cambia" | "muro" | "muro-acaba" | "fabrica" | "fabrica-acaba" | "viga" | "portico" | "hueco" | "caseton" | "cm" | "aprox" | "zapata" | "zapata-acotada" | "encepado" | "barra" | "borde" | "propuestos" | "viguetas" | "maciza" | "pendiente";
 
 const coma = (x: number, d = 2) => {
   const t = x.toFixed(d);
@@ -285,10 +286,16 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
   }
 
   // ─── Muros ───
+  const deFabrica = murosDeFabrica(modelo);
   for (const { m, encima } of muros) {
     marcar({ tipo: "pieza", id: m.id }, () => {
-      simbolos.add(encima ? "muro" : "muro-acaba");
+      simbolos.add(deFabrica.has(m.id) ? (encima ? "fabrica" : "fabrica-acaba") : encima ? "muro" : "muro-acaba");
       const qs = huellasM.get(m.id)!;
+      // La dirección de cada trozo de su huella, en grados
+      const direcciones = m.puntos.slice(1).flatMap((b, i) => {
+        const a = m.puntos[i]!;
+        return Math.hypot(b[0] - a[0], b[1] - a[1]) > 0 ? [(Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI] : [];
+      });
       // Las puertas y ventanas del piso que arranca aquí (o, si el muro acaba, del de debajo)
       const vanos = huecosDeMuro(modelo, m, planta, encima).map(([s0, s1]) => {
         const lado = (s: number, atras: boolean): [Vec2, Vec2] => {
@@ -311,7 +318,9 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
         }
         // El rayado, sin los huecos (par-impar)
         const suyos = vanos.filter((v) => puntoEnPoligono([(v[0]![0] + v[2]![0]) / 2, (v[0]![1] + v[2]![1]) / 2], q));
-        P.push({ tipo: "rayado", capa: "rayado", anillos: [q, ...suyos], ...(encima ? { angulo: 45, paso: 1.5 } : RAYADO_ACABA) });
+        // La fábrica, a través del muro, como las juntas de sus piezas
+        const juntas = { angulo: direcciones[i]! + 90, paso: encima ? PASO_FABRICA : 2 * PASO_FABRICA };
+        P.push({ tipo: "rayado", capa: "rayado", anillos: [q, ...suyos], ...(deFabrica.has(m.id) ? juntas : encima ? { angulo: 45, paso: 1.5 } : RAYADO_ACABA) });
       });
       for (const v of vanos) {
         linea(capa, [v[0]!, v[1]!]);
@@ -826,7 +835,7 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
       }
     poner(sitios, `de la zapata «${texto}»`);
   }
-  for (const v of vigasC) aLoLargo(v.eje, v.b, `${v.id ?? `${v.de}–${v.a}`} ${cm(v.b)}×${vigaCanto(armado, v.id)}`, `de la viga de cimentación ${v.id ?? ""}`);
+  for (const v of vigasC) aLoLargo(v.eje, v.b, `${v.id ?? `${v.de}–${v.a}`} ${cm(v.b)}×${v.h === undefined ? "?" : cm(v.h)}`, `de la viga de cimentación ${v.id ?? `${v.de}–${v.a}`}`);
 
   // ─── Los casetones, los últimos: se quitan los que tocan un texto ───
   if (casetones.length) {
@@ -854,13 +863,10 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
   return { dibujo: { id: `replanteo-${planta}`, primitivas, escala, caja: cajaPrimitivas(primitivas, k) }, simbolos, avisos, arrancan };
 }
 
-const vigaCanto = (armado: ArmadoProyecto | undefined, id: string | undefined): string => {
-  const h = id === undefined ? undefined : armado?.vigasCimentacion?.[id]?.h;
-  return h === undefined ? "?" : cm(h);
-};
-
 /** Cómo se rayan un muro o un pilar que acaban en la planta: al revés que los que siguen y más abierto. */
 export const RAYADO_ACABA = { angulo: 135, paso: 3 } as const;
+/** FA3: lo que separa las juntas con las que se raya un muro de fábrica, mm de papel (el doble en uno que acaba). */
+export const PASO_FABRICA = 2.2;
 
 /** Las dos aspas de una losa maciza: dos flechas dobles en cruz, de medio largo R y con la punta de `punta`. */
 export function aspas(q: Vec2, grados: number, R: number, punta: number): Vec2[][] {

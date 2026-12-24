@@ -28,6 +28,7 @@
  * cuenta una vez.
  */
 import { losaCimentacionMuro, losaCimentacionPilar } from "../compilador/cimentacion.ts";
+import { esFabrica } from "../compilador/fabrica.ts";
 import { MALLA_CIMENTACION, resolverOpciones, type Losa, type Material, type ModeloFisico, type Muro, type OpcionesCompilacion, type Pilar, type Seccion, type Vec2, type Viga } from "../compilador/fisico.ts";
 import { plantasDeMadera } from "../compilador/diafragma.ts";
 import { ejeSeccion } from "../compilador/puntoFijo.ts";
@@ -374,7 +375,9 @@ export function modeloCalculo(p: ProyectoCimentacion, balasto?: number | null): 
       murosFuera.solapadas.push(`${w.id} (${lista(x.solapa)})`);
       continue;
     }
-    muros.set(w.id, { ...w, cimentacion: { balasto: k, piezas: x.piezas, ...(x.rigida ? { rigida: true as const } : w.base === "articulado" ? {} : { seccion: seccionDeCorrida(w, z) }) } });
+    // Un muro de fábrica no reparte a lo largo aunque su base sea articulada: lo hace su zapata, con su barra
+    const deFabrica = esFabrica(m.materiales.find((y) => y.id === w.material));
+    muros.set(w.id, { ...w, ...(deFabrica && w.base === "articulado" ? { base: "empotrado" as const } : {}), cimentacion: { balasto: k, piezas: x.piezas, ...(x.rigida ? { rigida: true as const } : w.base === "articulado" && !deFabrica ? {} : { seccion: seccionDeCorrida(w, z) }) } });
     enModelo.set(w.id, x.solapa);
     for (const y of x.piezas) {
       piezasMuro.push({ muro: w.id, planta: w.desde, poligono: y.poligono });

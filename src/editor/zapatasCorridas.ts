@@ -21,6 +21,7 @@ import { losaCimentacionMuro } from "../compilador/cimentacion.ts";
 import type { ModeloFisico, Muro, Vec2 } from "../compilador/fisico.ts";
 import { erroresZapataCorrida, textoZapataCorrida, vuelosDeTramo, type ZapataCorrida } from "../comprobaciones/armadoCorridas.ts";
 import type { CaraMuro } from "../comprobaciones/armadoMuros.ts";
+import { salidaCentradora } from "../comprobaciones/corridasEnCalculo.ts";
 import { cortesMuros, type MuroCorrida } from "../comprobaciones/juntasMuros.ts";
 import { plantaCorrida, type CortesCorrida, type PlantaCorrida } from "../comprobaciones/plantaCorrida.ts";
 import type { Operacion } from "./operaciones.ts";
@@ -58,6 +59,22 @@ export function motivoSinCorrida(m: ModeloFisico, w: Muro, eps = EPS): string | 
   if (w.base === "ninguno") return `${w.id} nace sobre otra pieza (su base es «ninguno»): no llega a la cimentación.`;
   if (w.base === undefined && losaCimentacionMuro(m, w, eps)) return `${w.id} arranca en una losa de cimentación: se apoya en ella.`;
   return null;
+}
+
+/**
+ * Los pilares a los que puede ir una viga centradora de la zapata corrida de un muro, del más cercano al más
+ * lejano: los que llegan a la cimentación en su planta, frente a alguno de sus tramos, por el lado al que
+ * vuela la zapata (con lindero, el contrario) y a más de 1 m del eje.
+ */
+export function pilaresParaCentradora(m: ModeloFisico, w: Muro, z: Pick<ZapataCorrida, "lindero">): { id: string; luz: number }[] {
+  return (m.pilares ?? [])
+    .flatMap((p) => {
+      if (p.desde !== w.desde || p.base === "ninguno") return [];
+      const s = salidaCentradora(w, [p.x, p.y]);
+      if (!s || s.luz < 1 || (z.lindero && s.lado !== (z.lindero === "izquierda" ? 1 : -1))) return [];
+      return [{ id: p.id, luz: s.luz }];
+    })
+    .sort((a, b) => a.luz - b.luz || a.id.localeCompare(b.id, "es", { numeric: true }));
 }
 
 /** Los vuelos y el canto de una zapata corrida sin medidas, para verla en el dibujo (m). */
@@ -123,7 +140,7 @@ export function contornoCorrida(w: Muro, z: ZapataCorrida, cortes: CortesCorrida
 }
 
 /** Los vuelos de cada tramo del eje para dibujar la zapata (sin medidas, los provisionales), y si falta alguno. */
-function vuelosDibujo(w: Muro, z: ZapataCorrida): { vuelos: [number, number][]; falta: boolean } {
+export function vuelosDibujo(w: Muro, z: ZapataCorrida): { vuelos: [number, number][]; falta: boolean } {
   let falta = false;
   const vuelos = tramosEje(w).map((_, i): [number, number] => {
     const v = vuelosDeTramo(z, i);

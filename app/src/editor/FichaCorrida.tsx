@@ -11,8 +11,9 @@ import { useState } from "react";
 import { textoBarrasZapata } from "../../../src/comprobaciones/armado.ts";
 import type { RepartoCorrida } from "../../../src/comprobaciones/armadoCorridas.ts";
 import { balastoCalculo } from "../../../src/agente/cimentacionCalculo.ts";
+import { esFabrica } from "../../../src/compilador/fabrica.ts";
 import type { CaraMuro } from "../../../src/comprobaciones/armadoMuros.ts";
-import { corridaCambiada, leerIdZapataCorrida, motivoSinCorrida, operacionCorridas, textoZapataCorrida, type ZapataCorrida } from "../../../src/editor/zapatasCorridas.ts";
+import { corridaCambiada, leerIdZapataCorrida, motivoSinCorrida, operacionCorridas, pilaresParaCentradora, textoZapataCorrida, type ZapataCorrida } from "../../../src/editor/zapatasCorridas.ts";
 import { IcZapata } from "../armazon/iconos.tsx";
 import { Cabecera, Seccion } from "../componentes/comunes.tsx";
 import { useVisor } from "../contexto.ts";
@@ -39,6 +40,10 @@ export function FichaCorrida({ id: idSel }: { id: string }) {
     setError(a.ok ? null : a.errores.map((e) => textoApp(e.mensaje)).join(" "));
   };
   const lindero = z.lindero ?? "ninguno";
+  const deFabrica = esFabrica(m.materiales.find((x) => x.id === w.material));
+  const centradoras = Object.keys(z.centradoras ?? {}).sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
+  const libres = pilaresParaCentradora(m, w, z).filter((p) => !centradoras.includes(p.id));
+  const ponerCentradoras = (ids: readonly string[], etiqueta: string) => editar({ centradoras: ids.length ? Object.fromEntries(ids.map((p) => [p, z.centradoras?.[p] ?? {}])) : undefined }, etiqueta);
   const porTramos = Object.keys(z.tramos ?? {}).length;
   const hormigones = m.materiales.filter((x) => x.tipo === "hormigon");
   const dePorObra = obra?.materiales?.zapatas;
@@ -56,10 +61,21 @@ export function FichaCorrida({ id: idSel }: { id: string }) {
               ["izquierda", "Cara izquierda"],
               ["derecha", "Cara derecha"],
             ]}
-            onCambio={(v: "ninguno" | CaraMuro) => editar({ lindero: v === "ninguno" ? undefined : v, ...(v === "ninguno" ? { reparto: undefined } : {}) }, `Lindero de la zapata corrida de ${muro}`)}
+            onCambio={(v: "ninguno" | CaraMuro) => {
+              // Las centradoras que se quedan al otro lado, fuera
+              const valen = new Set(pilaresParaCentradora(m, w, v === "ninguno" ? {} : { lindero: v }).map((p) => p.id));
+              const quedan = centradoras.filter((p) => valen.has(p));
+              editar(
+                { lindero: v === "ninguno" ? undefined : v, ...(v === "ninguno" ? { reparto: undefined } : {}), ...(quedan.length < centradoras.length ? { centradoras: quedan.length ? Object.fromEntries(quedan.map((p) => [p, z.centradoras![p]!])) : undefined } : {}) },
+                `Lindero de la zapata corrida de ${muro}`,
+              );
+            }}
             ayuda="Con lindero (la medianera), esa cara del muro está en el borde de la zapata y no vuela. La izquierda y la derecha, según el sentido en que se dibujó el muro."
           />
-          {lindero !== "ninguno" && !Object.keys(z.centradoras ?? {}).length && (
+          {lindero !== "ninguno" && !centradoras.length && deFabrica && (
+            <p className="msj warn">El muro es de fábrica y no puede tomar en su base el par de una zapata excéntrica: póngale vigas centradoras.</p>
+          )}
+          {lindero !== "ninguno" && !centradoras.length && !deFabrica && (
             <Segmentado
               etiqueta="reparto"
               valor={z.reparto ?? "uniforme"}
@@ -71,7 +87,41 @@ export function FichaCorrida({ id: idSel }: { id: string }) {
               ayuda="Uniforme: la excentricidad la toman el muro y el forjado de encima (un par en el arranque del muro y un tirante). Lineal: la zapata sola, con la presión en trapecio o triángulo."
             />
           )}
-          {Object.keys(z.centradoras ?? {}).length > 0 && <p className="nota">Con vigas centradoras a {Object.keys(z.centradoras!).join(", ")}: la excentricidad la toman ellas.</p>}
+          {!z.comun && (lindero !== "ninguno" || centradoras.length > 0) && (
+            <>
+              {centradoras.map((p) => (
+                <div key={p} className="campo">
+                  <span>Viga centradora</span>
+                  <span className="flex items-center justify-between">
+                    A {p}
+                    <button type="button" className="btn" aria-label={`Quitar la centradora a ${p}`} onClick={() => ponerCentradoras(centradoras.filter((x) => x !== p), `Quitar la centradora de ${muro} a ${p}`)}>
+                      <Trash2 size={14} aria-hidden="true" />
+                    </button>
+                  </span>
+                </div>
+              ))}
+              {libres.length > 0 ? (
+                <label className="campo">
+                  <span>{centradoras.length ? "Otra viga centradora" : "Viga centradora"}</span>
+                  <select
+                    className="sel w-full"
+                    value=""
+                    onChange={(x) => x.target.value && ponerCentradoras([...centradoras, x.target.value], `Centradora de ${muro} a ${x.target.value}`)}
+                    title="Va de la zapata del muro a la de un pilar interior y toma el par de la excéntrica. Su armado lo propone Comprobación."
+                  >
+                    <option value="">Ninguna</option>
+                    {libres.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        A {p.id} · {fmt(p.luz, 2)} m
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                !centradoras.length && <p className="nota">No hay ningún pilar con cimentación frente al muro por el lado al que vuela la zapata.</p>
+              )}
+            </>
+          )}
         </div>
       </Seccion>
       {z.comun ? (

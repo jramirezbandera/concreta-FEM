@@ -1753,7 +1753,12 @@
   - **DB SE-F** (`src/comprobaciones/fabrica/`): compresión con las excentricidades de la norma, esbeltez, espesor y apoyos de vigas, por ventanas de 1 m. Con el sismo del programa, los límites de la NCSE-02 (4.4). Si falla, qué fk o qué espesor haría falta.
   - **Queda «sin comprobar»** el viento contra un muro de fachada, el que tira y el fuego.
   - **Los datos,** fuera de la huella: `obra.fabrica` (control y ejecución) y `armado.fabrica.<muro>` (`entrega`, `interior`).
-  - **Por confirmar por el usuario:** FA2-a…FA2-e. **Sigue** FA3 (zapata, dibujo y planos). Los bancos de Chrome no se han pasado.
+  - **FA2-a…FA2-e, confirmadas por el usuario el mismo día.** Los bancos de Chrome no se han pasado.
+- **2026-12-24: FA3 hecho, la zapata, el dibujo y los planos de la fábrica** (`docs/fem3d/fabrica.md` §13). El cálculo no cambia.
+  - **La zapata corrida** no puede pedirle ningún momento al muro: una medianera de fábrica necesita vigas centradoras, que ya se eligen en su ficha.
+  - **Las centradoras de las corridas se dibujan** en las vistas y en los planos, también las de los muros de hormigón: antes no salían ni se avisaba (`centradorasCorridas`).
+  - **Aviso `comprobacion/fabrica-entrega`:** forjado por un solo lado y sin escribir cuánto entra en el muro.
+  - **FA4, los casetones, aparcado por el usuario;** lo siguiente es la escalera básica (§9). **Por confirmar:** FA3-a y FA3-b. Los bancos de Chrome no se han pasado.
 - **2026-12-24: una carga lineal hasta el borde de una losa inclinada no compilaba** (de la prueba de uso; `auditoria-4.md` §11). La pendiente de su línea se mide ahora una vez por recta dibujada, no lado a lado. Prueba: `inclinacion.test.ts`.
 - **2026-12-24: CP, las cargas por plantas** (de la prueba de uso; `docs/fem3d/cargas-planta.md`). En Cargas, «Por plantas»: las cargas muertas y el uso de cada planta, de una vez en todos sus forjados.
   - **Sin ningún dato nuevo en el proyecto:** escribe una carga de superficie por forjado y caso, y lo que enseña sale de las que hay (`src/editor/cargasPlanta.ts`). Lo demás (zonas, lineales, otros casos) no se toca.

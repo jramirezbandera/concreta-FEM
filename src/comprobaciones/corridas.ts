@@ -39,11 +39,17 @@
  * tramos, con lo que dan y su peso, uniforme o sobre su área equivalente (la parte simétrica respecto
  * a la carga). Lo demás de esas ventanas (vuelco, deslizamiento, el hormigón), por metro como siempre.
  *
+ * **Un muro de fábrica** (fase FA, `docs/fem3d/fabrica.md` §13) no lleva esperas ni toma un par en su base, así
+ * que su zapata sólo puede ir con reparto lineal o con centradoras; la flexión de un vuelo flexible se mira a
+ * 0,25·t dentro de la cara, y no a 0,15·t (EHE-08 58.4.2.1.1); y si tira en alguna ventana no hay sólido
+ * rígido que valga, porque no reparte a lo largo.
+ *
  * Lo que no se comprueba no sale como «cumple»: va a `pendientes`.
  */
 import { conMarcas, motivoConFijas } from "./fijas.ts";
 import type { Consultas, Respuesta } from "../compilador/consultas.ts";
 import type { Situacion } from "../combinaciones/generador.ts";
+import { esFabrica } from "../compilador/fabrica.ts";
 import type { Material, Muro } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { ObraProyecto } from "../agente/obra.ts";
@@ -146,6 +152,8 @@ export interface DemandasCorrida {
   /** m. */
   espesor: number;
   material: Material | undefined;
+  /** Fase FA: el muro es de fábrica: sin esperas, no toma un par en su base ni reparte a lo largo. */
+  fabrica?: true;
   /** Cota de la base, m. */
   z: number;
   tramos: TramoCorrida[];
@@ -487,9 +495,10 @@ function calcularDemandas(q: Consultas, muro: string): Respuesta<DemandasCorrida
     }
     return r;
   };
+  const material = q.fisico.materiales.find((x) => x.id === w.material);
   return {
     valido: true,
-    valor: { muro, planta: w.desde, espesor: w.espesor, material: q.fisico.materiales.find((x) => x.id === w.material), z: pb.valor[0]?.z ?? NaN, tramos, pilares: [...new Set(pe.valor.map((x) => x.pilar))], ...listas, ...(tm?.valido ? { enCalculo: { articulado: tm.valor.articulado, comun: tm.valor.comun, largo: tm.valor.comun ? [] : seccionesLargo(q, w, pb.valor, tramos, (v) => partes(v, 4, listas.elu)) } } : {}), cargas, enteras, partes, escalar, bloques, nb },
+    valor: { muro, planta: w.desde, espesor: w.espesor, material, ...(esFabrica(material) ? { fabrica: true as const } : {}), z: pb.valor[0]?.z ?? NaN, tramos, pilares: [...new Set(pe.valor.map((x) => x.pilar))], ...listas, ...(tm?.valido ? { enCalculo: { articulado: tm.valor.articulado, comun: tm.valor.comun, largo: tm.valor.comun ? [] : seccionesLargo(q, w, pb.valor, tramos, (v) => partes(v, 4, listas.elu)) } } : {}), cargas, enteras, partes, escalar, bloques, nb },
     diagnosticos,
   };
 }
@@ -849,9 +858,12 @@ const sinReparto = (z: ZapataCorrida): ZapataCorrida => {
   return { ...resto, reparto: "lineal" };
 };
 
-/** El modo de cada tramo: con centradoras en él, por ellas; si no, el reparto escrito o, por defecto, uniforme con lindero y lineal sin él. */
-export function modosCorrida(z: ZapataCorrida, tramos: number, conCentradora: (tramo: number) => boolean): ModoCorrida[] {
-  return Array.from({ length: tramos }, (_, i) => (conCentradora(i) ? "centradoras" : (z.reparto ?? (z.lindero ? "uniforme" : "lineal"))));
+/** Fase FA: por qué un muro de fábrica no lleva una zapata común. */
+const MOTIVO_COMUN_FABRICA = "la zapata común cuenta con que los tramos del muro trabajan juntos como una caja, y éste es de fábrica: hace falta una zapata por tramo o una losa de cimentación";
+
+/** El modo de cada tramo: con centradoras en él, por ellas; si no, el reparto escrito o, por defecto, uniforme con lindero y lineal sin él o en un muro de fábrica, que no toma el par. */
+export function modosCorrida(z: ZapataCorrida, tramos: number, conCentradora: (tramo: number) => boolean, fabrica = false): ModoCorrida[] {
+  return Array.from({ length: tramos }, (_, i) => (conCentradora(i) ? "centradoras" : (z.reparto ?? (z.lindero && !fabrica ? "uniforme" : "lineal"))));
 }
 
 /** Las cargas de las centradoras de una corrida en cada tramo (por caso base, lo que añaden a su trozo) y el modo de cada tramo. */
@@ -862,7 +874,7 @@ export function centradorasDeCorrida(D: DemandasCorrida, z: CorridaCompleta, E: 
     return seccionCorrida(D.espesor, v.izquierda!, v.derecha!, z.h);
   });
   const reparto = repartoCentradoras(D, z, secciones, E, () => {});
-  const modos = modosCorrida(z, D.tramos.length, (i) => reparto.some((c) => c.tramo === i));
+  const modos = modosCorrida(z, D.tramos.length, (i) => reparto.some((c) => c.tramo === i), D.fabrica);
   const cargas = new Map<number, CargaCentradora[]>();
   for (const t of D.tramos) {
     if (!t.valido) continue;
@@ -892,7 +904,11 @@ function ejeDe(D: DemandasCorrida): [number, number][] {
 export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: DatosZapata, E: EntornoCorrida, op: OpcionesComprobarCorrida = {}): ComprobacionCorrida {
   const suyas = z.centradoras ?? {};
   if (D.enCalculo && !z.comun) z = sinReparto(z) as CorridaCompleta;
-  if (z.comun) return comprobarComun(D, z, d, op.soloTerreno ? { soloTerreno: true } : {});
+  if (z.comun) {
+    const c = comprobarComun(D, z, d, op.soloTerreno ? { soloTerreno: true } : {});
+    // Una zapata común cuenta con que el muro trabaja como una caja, y la fábrica no
+    return D.fabrica ? { ...c, cumple: false, pendientes: [...c.pendientes, { motivo: MOTIVO_COMUN_FABRICA }] } : c;
+  }
   const filas = new Map<string, FilaCorrida>();
   const pendientes: ComprobacionCorrida["pendientes"] = [];
   // Lo más que el muro tira de su zapata en cada tramo (N ≤ 0 en una ventana): no se comprueba
@@ -926,7 +942,10 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
     return seccionCorrida(D.espesor, v.izquierda!, v.derecha!, h);
   });
   const reparto = repartoCentradoras(D, z, secciones, E, pendiente);
-  const modos = modosCorrida(z, D.tramos.length, (i) => reparto.some((c) => c.tramo === i));
+  const modos = modosCorrida(z, D.tramos.length, (i) => reparto.some((c) => c.tramo === i), D.fabrica);
+  if (D.fabrica && modos.includes("uniforme")) pendiente("el muro es de fábrica y no puede tomar en su base el par de la zapata excéntrica (reparto uniforme): hace falta reparto lineal o vigas centradoras");
+  // Lo que la sección de la flexión de un vuelo flexible entra desde la cara (EHE-08 58.4.2.1.1)
+  const S1 = D.fabrica ? 0.25 : 0.15;
   const conc = getConcrete(d.fck);
   const fyd = getFyd(d.fyk);
   const tr = z.inferior.transversal;
@@ -1113,13 +1132,13 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
             utilT = Math.max(utilT, u);
             if (gana(IDS[lado].tirante, u, false)) fila({ id: `${T}:tirante-${lado}`, descripcion: `Armadura transversal del vuelo ${lado === "izquierda" ? "izquierdo" : "derecho"} (biela y tirante; ${donde})`, articulo: "CE Anejo 19 §6.5 (EHE-08 58.4.1.1)", aprovechamiento: u, comb: c.comb, grupo: "transversal", tramo: i, valor: `Td = ${m1(Td)} kN/m`, limite: `As·fyd = ${m1((AsT * fyd) / 1000)} kN/m` });
           } else {
-            const ref = sg * 0.35 * sec.t;
+            const ref = sg * (0.5 - S1) * sec.t;
             const { F, S } = entre(ref, borde);
             const Md = Math.abs(S - ref * F);
             const r = momentoResistente(AsT, 1000, dt, conc.fcd, fyd);
             const u = r.sobrearmada ? Infinity : Md / Math.max(r.MRd, 1e-9);
             if (Number.isFinite(u)) utilT = Math.max(utilT, u);
-            if (gana(IDS[lado].flexion, u, false)) fila({ id: `${T}:flexion-${lado}`, descripcion: `Flexión del vuelo ${lado === "izquierda" ? "izquierdo" : "derecho"} (a 0,15·t dentro de la cara; ${donde})`, articulo: "CE Anejo 19 §6.1 (EHE-08 58.4.2.1.1)", aprovechamiento: u, comb: c.comb, grupo: r.sobrearmada ? "canto" : "transversal", tramo: i, valor: `MEd = ${m1(Md)} kN·m/m`, limite: `MRd = ${m1(r.MRd)} kN·m/m` });
+            if (gana(IDS[lado].flexion, u, false)) fila({ id: `${T}:flexion-${lado}`, descripcion: `Flexión del vuelo ${lado === "izquierda" ? "izquierdo" : "derecho"} (a ${m2(S1)}·t dentro de la cara; ${donde})`, articulo: "CE Anejo 19 §6.1 (EHE-08 58.4.2.1.1)", aprovechamiento: u, comb: c.comb, grupo: r.sobrearmada ? "canto" : "transversal", tramo: i, valor: `MEd = ${m1(Md)} kN·m/m`, limite: `MRd = ${m1(r.MRd)} kN·m/m` });
             if (vuelo > dt / 1000) {
               const Vd = entre(sg * (sec.t / 2 + dt / 1000), borde).F;
               const VRd = cortanteResistente(1000, dt, AsT / (1000 * dt), d.fck);
@@ -1144,6 +1163,7 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
           const Td = Math.abs(c.N * sec.yc - c.M) / (Hs + h);
           if (!tirante || Td > tirante.valor) tirante = { valor: Td, comb: c.comb, tramo: i };
           const a = E.arranque(i, centro);
+          if (D.fabrica) continue;
           if (!a) pendiente(`el muro no tiene armado (armado.muros.${D.muro}): su arranque con el par de la zapata excéntrica no se comprueba`);
           else if (Math.abs(m) > 1e-9) {
             const [ten, com] = m > 0 ? [a.izquierda, a.derecha] : [a.derecha, a.izquierda];
@@ -1154,7 +1174,10 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
       }
     }
     // ── MU4-g: el tramo entero como sólido rígido, si el muro tira en alguna ventana ──
-    if (tirones.has(i) && d.tensionAdmisible !== undefined) {
+    if (tirones.has(i) && D.fabrica) {
+      const x = tirones.get(i)!;
+      pendiente(`el muro es de fábrica y tira de su zapata (${f1(-x.N)} kN/m en ${x.donde}): ni resiste esa tracción ni reparte a lo largo`, x.comb);
+    } else if (tirones.has(i) && d.tensionAdmisible !== undefined) {
       const L = t.largo;
       const [Wt, momWt] = [W * L, momW * L];
       const donde = `${T} entero, ${m2(L)} m`;
@@ -1412,7 +1435,7 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
     if (tirante) fila({ id: "tirante-forjado", descripcion: `El forjado que sujeta el muro, como tirante del par de la zapata excéntrica (tramo ${tirante.tramo + 1}): no se comprueba aquí`, articulo: "—", aprovechamiento: 0, estado: "neutral", informativa: true, grupo: "muro", comb: tirante.comb, valor: `T = ${m1(tirante.valor)} kN/m` });
   }
   // Con el muro tirando, sus esperas tienen que anclar esa tracción en la zapata: no se comprueba aquí
-  for (const [i, x] of [...tirones].sort((p, q) => p[0] - q[0]))
+  for (const [i, x] of D.fabrica ? [] : [...tirones].sort((p, q) => p[0] - q[0]))
     fila({ id: `T${i + 1}:arranque-traccion`, descripcion: `El muro tira de su zapata (hasta ${f1(-x.N)} kN/m en ${x.donde}): se comprueba el tramo entero como sólido rígido (el muro reparte a lo largo); el anclaje de sus esperas en la zapata no se comprueba aquí`, articulo: "CE Anejo 19 §8.4", aprovechamiento: 0, estado: "neutral", informativa: true, grupo: "muro", comb: x.comb, tramo: i, valor: `T = ${f1(-x.N)} kN/m` });
   const lista = [...filas.values()];
   const cumple = !pendientes.length && lista.length > 0 && !lista.some((f) => f.estado === "fail") && centradoras.every((c) => c.cumple);
@@ -1556,7 +1579,7 @@ export const AHORRO_ASIMETRICA = 0.05;
 export function proponerCorrida(D: DemandasCorrida, previa: ZapataCorrida | undefined, d: DatosZapata, E: EntornoCorrida): PropuestaCorrida {
   if (d.tensionAdmisible === undefined) return { zapata: null, comprobacion: null, probados: 0, motivo: "sin la tensión admisible del terreno no se propone" };
   if (D.tramos.some((t) => !t.valido)) return { zapata: null, comprobacion: null, probados: 0, motivo: "algún tramo del muro no tiene perfil de la base" };
-  if (previa?.comun) return proponerComun(D, previa, d);
+  if (previa?.comun) return D.fabrica ? { zapata: null, comprobacion: null, probados: 0, motivo: MOTIVO_COMUN_FABRICA } : proponerComun(D, previa, d);
   // Lo que el terreno da con cada vuelo, de una búsqueda a la otra (la distinta vuelve a pasar por los iguales)
   const terrenos: Terrenos = new Map();
   const igual = buscarCorrida(D, previa, d, E, false, 0, terrenos);
@@ -1712,6 +1735,8 @@ function buscarCorrida(D: DemandasCorrida, previa: ZapataCorrida | undefined, d:
     const muro = falla(fin, "muro");
     return { zapata: { ...z, ...(centradoras ? { centradoras } : {}) }, comprobacion: fin, probados, ...(muro ? { motivo: "el arranque del muro no resiste el par de la zapata excéntrica: más armadura vertical en su base, vigas centradoras o reparto lineal" } : {}) };
   }
+  // En una medianera la fábrica no puede llevar el par, así que sin centradoras casi nunca sale
+  if (D.fabrica && base.lindero && !base.centradoras) motivo += "; el muro es de fábrica y no toma el par de la zapata excéntrica: póngale vigas centradoras a unos pilares interiores";
   return { zapata: null, comprobacion: ultimo, probados, motivo: motivoConFijas(motivo, previa) };
 }
 
@@ -1909,7 +1934,7 @@ export function* pasosCorridas(q: Consultas, corridas: Record<string, ZapataCorr
     // Un muro que encierra un recinto (un núcleo) y que tira de su zapata en alguna ventana: sus
     // tramos trabajan juntos. Se propone también una zapata común a todo él, y se queda si tramo a
     // tramo no hay propuesta o si gasta menos hormigón
-    const recinto = geometriaComun(D, 0);
+    const recinto = D.fabrica ? null : geometriaComun(D, 0);
     if (!previa?.comun && !previa?.lindero && !previa?.centradoras && !previa?.reparto && !previa?.tramos && !vuelosFijos(previa) && recinto && recinto.luz <= LUZ_COMUN_PROPUESTA && (!p.zapata || p.comprobacion?.filas.some((f) => /^T\d+:(levantamiento|solido-)/.test(f.id)))) {
       const pc = proponerComun(D, previa, d);
       const volumen = (z: ZapataCorrida) => {
@@ -1991,7 +2016,7 @@ export function* pasosCorridas(q: Consultas, corridas: Record<string, ZapataCorr
     const { muro, pedido, D, c, zapata, origen, probados, motivos } = x;
     const base = { muro, planta: D.planta, hormigon: x.hormigon, pilares: D.pilares };
     if (origen === "sin-zapata" && !c) {
-      valor.corridas.push({ ...base, origen: "sin-zapata", ...(x.previa ? { zapata: x.previa } : {}), cumple: false, aprovechamiento: null, fallan: 0, pendientes: [{ motivo: x.previa ? "la zapata corrida del proyecto no tiene sus vuelos, su canto o su parrilla" : "el muro no tiene zapata corrida en el proyecto (armado.zapatasCorridas)" }] });
+      valor.corridas.push({ ...base, origen: "sin-zapata", ...(x.previa ? { zapata: x.previa } : {}), cumple: false, aprovechamiento: null, fallan: 0, pendientes: x.motivos.length ? x.motivos : [{ motivo: x.previa ? "la zapata corrida del proyecto no tiene sus vuelos, su canto o su parrilla" : "el muro no tiene zapata corrida en el proyecto (armado.zapatasCorridas)" }] });
       continue;
     }
     if (origen === "propuesto" && zapata && c && !c.rigida) flexibles.push(muro);

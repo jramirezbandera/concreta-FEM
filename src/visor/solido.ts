@@ -1788,11 +1788,11 @@ export function piezasZapatas(f: ModeloFisico, zapatas: Readonly<Record<string, 
   // CO5-j: las vigas de cimentación, de cara a cara de las zapatas, con la cara de arriba en la misma cota
   // (sin sección, 0,40 × 0,50 provisional). Su id, el de selección (`<id>/VC`; una centradora sin viga en el
   // proyecto, `<de>–<a>/VC`, el de su fila en Comprobación)
-  for (const v of vigasCimentacionDibujo(f, { zapatas: zapatas as Record<string, Zapata>, ...(vigas ? { vigasCimentacion: vigas as Record<string, VigaCimentacion> } : {}), ...(enc ? { encepados: enc.encepados as Record<string, Encepado>, ...(enc.micropilote ? { micropilote: enc.micropilote } : {}) } : {}) }, enc?.perforacion)) {
+  for (const v of vigasCimentacionDibujo(f, { zapatas: zapatas as Record<string, Zapata>, ...(corridas ? { zapatasCorridas: corridas as Record<string, ZapataCorrida> } : {}), ...(vigas ? { vigasCimentacion: vigas as Record<string, VigaCimentacion> } : {}), ...(enc ? { encepados: enc.encepados as Record<string, Encepado>, ...(enc.micropilote ? { micropilote: enc.micropilote } : {}) } : {}) }, enc?.perforacion)) {
     const k = indice.get(v.planta);
     const z1 = k === undefined ? null : (cotas[k] ?? null);
     if (k === undefined || z1 === null || v.banda.length !== 4) continue;
-    const z0 = z1 - ((v.id !== undefined ? vigas?.[v.id]?.h : undefined) ?? CANTO_PROVISIONAL);
+    const z0 = z1 - (v.h ?? CANTO_PROVISIONAL);
     const abajo = v.banda.map(([x, y]) => [x, y, z0] as Vec3);
     const arriba = v.banda.map(([x, y]) => [x, y, z1] as Vec3);
     const caras: Cara[] = [{ p: [...arriba] }, { p: [...abajo].reverse() }];
@@ -1800,7 +1800,10 @@ export function piezasZapatas(f: ModeloFisico, zapatas: Readonly<Record<string, 
       const j = (i + 1) % 4;
       caras.push({ p: [abajo[i]!, abajo[j]!, arriba[j]!, arriba[i]!] });
     }
-    r.push({ id: idVigaCimentacion(v.id ?? `${v.de}–${v.a}`), tipo: "zapata", planta: k, material: "hormigon", seccion: null, caras });
+    // La centradora de una zapata corrida es de ella: se elige y se colorea con ella
+    const suya = v.corrida ? r.find((x) => x.id === idZapataCorrida(v.de)) : undefined;
+    if (suya) suya.caras.push(...caras);
+    else r.push({ id: idVigaCimentacion(v.id ?? `${v.de}–${v.a}`), tipo: "zapata", planta: k, material: "hormigon", seccion: null, caras });
   }
   return r;
 }

@@ -13,6 +13,7 @@ import { DATOS_ARMADO, textoBarrasForjado } from "../comprobaciones/armado.ts";
 import { comprobarPunzonamientos } from "../comprobaciones/punzonamiento.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import type { Consultas } from "../compilador/consultas.ts";
+import { esFabrica, textoFabrica } from "../compilador/fabrica.ts";
 import type { Material, ModeloFisico } from "../compilador/fisico.ts";
 import { mPorMm, type Caja, type Dibujo, type Lamina, type Primitiva, type Vec2, type Ventana } from "./dibujo.ts";
 import { ESCALAS, hoja, marcoYCajetin, ponerCuadros, rectangulo, type Cuadro, type Disposicion, type FilaCuadro, type Formato, type Papel } from "./formato.ts";
@@ -32,7 +33,7 @@ import { BARRA_MAXIMA } from "../comprobaciones/despieceVigas.ts";
 import { agruparPorticos, ESCALA_PORTICOS, ESCALA_SECCIONES, numerarPorticos, textoBarra, vigasPorMuro, type GrupoPorticos, type PorticoNumerado, porticoLamina } from "./porticos.ts";
 import { ponerTablas, type Tabla } from "./tablas.ts";
 import { inclinacionFisico } from "../compilador/inclinacion.ts";
-import { aspas, RAYADO_ACABA, conSigno, pilaresDePlanta, plantaConObra, replanteo, textoPendiente, type Replanteo, type Simbolo } from "./replanteo.ts";
+import { aspas, PASO_FABRICA, RAYADO_ACABA, conSigno, pilaresDePlanta, plantaConObra, replanteo, textoPendiente, type Replanteo, type Simbolo } from "./replanteo.ts";
 
 export interface ProyectoPlanos {
   nombre?: string;
@@ -375,7 +376,7 @@ function inclinados(f: ModeloFisico, planta: string): { id: string; pendiente: n
   });
 }
 
-const textoMaterial = (m: Material | undefined): string => (!m ? "" : m.tipo === "hormigon" && !m.id.includes(String(m.fck)) ? `${m.id} (fck ${m.fck} N/mm²)` : m.id);
+const textoMaterial = (m: Material | undefined): string => (!m ? "" : esFabrica(m) ? `${m.id} (${textoFabrica(m)})` : m.tipo === "hormigon" && !m.id.includes(String(m.fck)) ? `${m.id} (fck ${m.fck} N/mm²)` : m.id);
 
 function cuadrosPlanta(p: ProyectoPlanos, planta: string, cota: number | null, r: Replanteo, escala: number, propuestos: boolean): Cuadro[] {
   const f = p.modelo;
@@ -414,12 +415,15 @@ function cuadrosPlanta(p: ProyectoPlanos, planta: string, cota: number | null, r
   const caja = (capa: Extract<Primitiva, { tipo: "linea" }>["capa"], x = 2.5, y = 0, w = 5, h = 5) => linea(capa, rectangulo([x, y, w, h]), true);
   const rayado = (x: number, y: number, w: number, h: number): Primitiva => ({ tipo: "rayado", capa: "rayado", anillos: [rectangulo([x, y, w, h])], angulo: 45, paso: 1 });
   const acaba = (x: number, y: number, w: number, h: number): Primitiva => ({ tipo: "rayado", capa: "rayado", anillos: [rectangulo([x, y, w, h])], ...RAYADO_ACABA });
+  const juntas = (paso: number): Primitiva => ({ tipo: "rayado", capa: "rayado", anillos: [rectangulo([0, 1, 10, 3])], angulo: 90, paso });
   const S: [Simbolo, Primitiva[], string][] = [
     ["pilar", [caja("pilares"), rayado(2.5, 0, 5, 5)], "Pilar que sigue o arranca en esta planta"],
     ["pilar-cambia", [caja("pilares", 3.2, 0.7, 3.6, 3.6), rayado(3.2, 0.7, 3.6, 3.6), caja("pilaresDebajo")], "Pilar que cambia de sección: a trazos, la de debajo"],
     ["pilar-acaba", [caja("pilaresFin"), acaba(2.5, 0, 5, 5)], "Pilar que acaba en esta planta"],
     ["muro", [caja("muros", 0, 1, 10, 3), rayado(0, 1, 10, 3)], "Muro de hormigón, con su espesor (e), en cm"],
     ["muro-acaba", [caja("murosFin", 0, 1, 10, 3), acaba(0, 1, 10, 3)], "Muro que acaba en esta planta"],
+    ["fabrica", [caja("muros", 0, 1, 10, 3), juntas(PASO_FABRICA)], "Muro de carga de fábrica, con su espesor (e), en cm"],
+    ["fabrica-acaba", [caja("murosFin", 0, 1, 10, 3), juntas(2 * PASO_FABRICA)], "Muro de fábrica que acaba en esta planta"],
     ["viga", [linea("vigas", [[0, 4], [10, 4]]), linea("vigas", [[0, 1], [10, 1]])], "Viga: ancho × canto, en cm"],
     ["portico", [caja("simbolos", 2.5, 0.2, 5, 4.6), { tipo: "texto", capa: "texto", p: [5, 2.5], texto: "3", h: 2.5, anclaH: "centro", anclaV: "medio", negrita: true }], "Número del pórtico, delante del nombre de su viga"],
     ["barra", [linea("barras", [[0, 2.5], [10, 2.5]])], "Barra, en proyección"],

@@ -357,7 +357,7 @@ export function comprobarCorrido(D: DemandasCorrida, e: EncepadoCorridoCompleto,
     for (const x of R.arranques) {
       const a = E.arranque(x.tramo, x.s);
       if (!a) {
-        pendientes.push({ motivo: `el muro no tiene armado (armado.muros.${D.muro}): no se comprueba su arranque con el par de una fila de micropilotes (su desviación en obra${p.filas[0] ? ", la excentricidad de la medianera" : ""} y el empuje)` });
+        pendientes.push({ motivo: D.fabrica ? "el muro es de fábrica y no puede tomar en su arranque el par de una fila de micropilotes: hacen falta dos filas (al tresbolillo)" : `el muro no tiene armado (armado.muros.${D.muro}): no se comprueba su arranque con el par de una fila de micropilotes (su desviación en obra${p.filas[0] ? ", la excentricidad de la medianera" : ""} y el empuje)` });
         break;
       }
       // Con poco axil la sección resiste menos: basta con los pares que otro no cubre

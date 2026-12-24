@@ -23,7 +23,9 @@ import { erroresVigaCimentacion, salida, textoVigaCimentacion, vigaEntre, type V
 import type { Operacion } from "./operaciones.ts";
 import { DATOS_MICROPILOTES } from "../comprobaciones/armadoEncepados.ts";
 import { dibujoEncepado } from "./encepados.ts";
-import { contornoDibujo, geometriaZapata, motivoSinZapata, pilarCimentado } from "./zapatas.ts";
+import { contornoDibujo, geometriaZapata, idZapata, motivoSinZapata, pilarCimentado } from "./zapatas.ts";
+import { idZapataCorrida, muroCimentado, vuelosDibujo } from "./zapatasCorridas.ts";
+import { salidaCentradora } from "../comprobaciones/corridasEnCalculo.ts";
 
 export { textoVigaCimentacion, vigaEntre };
 export type { VigaCimentacion };
@@ -92,8 +94,10 @@ export const nombreVigaCimentacion = (armado: ArmadoProyecto | undefined, v: Pic
 export interface GeometriaVigaCimentacion {
   /** El id del proyecto; sin él, una centradora que una zapata declara y no tiene viga. */
   id?: string;
+  /** De un pilar o, si es la centradora de una zapata corrida (`corrida`), de su muro. */
   de: string;
   a: string;
+  corrida?: true;
   centradora: boolean;
   /** La planta de la base de sus pilares (la cara superior de las zapatas). */
   planta: string;
@@ -109,8 +113,65 @@ export interface GeometriaVigaCimentacion {
   banda: Vec2[];
   /** El ancho dibujado, m; `provisional`, si la viga no tiene sección. */
   b: number;
+  /** Su canto, si lo tiene escrito, m. */
+  h?: number;
   provisional: boolean;
 }
+
+/** Del eje de un pilar a la cara de su zapata, o de su encepado (con la perforación de la obra, si se da), en una dirección, m. */
+function caraCimentacion(armado: ArmadoProyecto | undefined, g: NonNullable<ReturnType<typeof geometriaZapata>>, pilar: string, dir: [number, number], perforacion: number): number {
+  const [z, e] = [armado?.zapatas?.[pilar], armado?.encepados?.[pilar]];
+  if (e) return salida(dibujoEncepado(g, e, { perforacion, ...(armado!.micropilote ? { micropilote: armado!.micropilote } : {}) }).contorno, g.punto, dir);
+  return z ? salida(contornoDibujo(g, z).contorno, g.punto, dir) : 0;
+}
+
+/**
+ * MU4: las centradoras de la zapata corrida de un muro, perpendiculares a él, del eje del muro al del pilar
+ * interior (van en `armado.zapatasCorridas.<muro>.centradoras`, con su sección y su armado; no son de
+ * `vigasCimentacion`). Sin ellas dibujadas, el plano enseñaba una zapata excéntrica sin nada que la equilibre.
+ */
+export function centradorasCorridas(m: ModeloFisico, armado: ArmadoProyecto | undefined, perforacion: number = DATOS_MICROPILOTES.perforacion): GeometriaVigaCimentacion[] {
+  const r: GeometriaVigaCimentacion[] = [];
+  for (const id of Object.keys(armado?.zapatasCorridas ?? {}).sort()) {
+    const z = armado!.zapatasCorridas![id]!;
+    const w = (m.muros ?? []).find((x) => x.id === id);
+    if (!w || z.comun || !z.centradoras || !muroCimentado(m, w)) continue;
+    const { vuelos } = vuelosDibujo(w, z);
+    for (const a of Object.keys(z.centradoras).sort()) {
+      const ga = geometriaZapata(m, a);
+      const s = ga && ga.planta === w.desde ? salidaCentradora(w, ga.punto) : null;
+      if (!ga || !s || !(s.luz > 1e-6)) continue;
+      const v = z.centradoras[a]!;
+      const d: [number, number] = [(ga.punto[0] - s.S[0]) / s.luz, (ga.punto[1] - s.S[1]) / s.luz];
+      const [izquierda, derecha] = vuelos[s.tramo]!;
+      const haciaViga = w.espesor / 2 + (s.lado > 0 ? derecha : izquierda);
+      const haciaFuera = w.espesor / 2 + (s.lado > 0 ? izquierda : derecha);
+      const s1 = s.luz - caraCimentacion(armado, ga, a, [-d[0], -d[1]], perforacion);
+      const b = v.b ?? ANCHO_PROVISIONAL;
+      const en = (x: number, k: 1 | -1): Vec2 => [s.S[0] + d[0] * x - (k * d[1] * b) / 2, s.S[1] + d[1] * x + (k * d[0] * b) / 2];
+      r.push({
+        de: id,
+        a,
+        corrida: true,
+        centradora: true,
+        planta: w.desde,
+        eje: [s.S, ga.punto],
+        luz: s.luz,
+        libre: Math.max(0, s1 - haciaViga),
+        caras: [haciaViga, s.luz - s1],
+        fuera: [haciaFuera, caraCimentacion(armado, ga, a, d, perforacion)],
+        banda: s1 > haciaViga + 1e-6 ? [en(haciaViga, -1), en(s1, -1), en(s1, 1), en(haciaViga, 1)] : [],
+        b,
+        ...(v.h !== undefined ? { h: v.h } : {}),
+        provisional: v.b === undefined,
+      });
+    }
+  }
+  return r;
+}
+
+/** Lo que se elige al pinchar una viga de cimentación dibujada: ella o, si no está en el proyecto como tal, la zapata de la que es centradora. */
+export const objetoVigaCimentacion = (v: Pick<GeometriaVigaCimentacion, "id" | "de" | "corrida">): string => (v.id !== undefined ? idVigaCimentacion(v.id) : v.corrida ? idZapataCorrida(v.de) : idZapata(v.de));
 
 /** La geometría de una viga entre dos pilares, con las zapatas del proyecto (null si alguno no tiene base o no están en la misma planta). */
 export function geometriaEntre(m: ModeloFisico, armado: ArmadoProyecto | undefined, v: Pick<VigaCimentacion, "de" | "a" | "b">, id?: string, perforacion: number = DATOS_MICROPILOTES.perforacion): GeometriaVigaCimentacion | null {
@@ -120,12 +181,7 @@ export function geometriaEntre(m: ModeloFisico, armado: ArmadoProyecto | undefin
   const luz = Math.hypot(q[0] - p[0], q[1] - p[1]);
   if (!(luz > 1e-6)) return null;
   const d: [number, number] = [(q[0] - p[0]) / luz, (q[1] - p[1]) / luz];
-  const cara = (g: typeof gd, pilar: string, dir: [number, number]): number => {
-    const [z, e] = [armado?.zapatas?.[pilar], armado?.encepados?.[pilar]];
-    // EP: o hasta la cara de su encepado (con la perforación de la obra, si se da)
-    if (e) return salida(dibujoEncepado(g, e, { perforacion, ...(armado!.micropilote ? { micropilote: armado!.micropilote } : {}) }).contorno, g.punto, dir);
-    return z ? salida(contornoDibujo(g, z).contorno, g.punto, dir) : 0;
-  };
+  const cara = (g: typeof gd, pilar: string, dir: [number, number]): number => caraCimentacion(armado, g, pilar, dir, perforacion);
   const [s0, s1] = [cara(gd, v.de, d), luz - cara(ga, v.a, [-d[0], -d[1]])];
   const b = v.b ?? ANCHO_PROVISIONAL;
   const n: Vec2 = [(-d[1] * b) / 2, (d[0] * b) / 2];
@@ -155,14 +211,15 @@ export function geometriaVigaCimentacion(m: ModeloFisico, armado: ArmadoProyecto
 
 /**
  * Las vigas de cimentación que se dibujan: las del proyecto y, sin id, las centradoras que una zapata
- * declara y aún no tienen viga (se comprueban igual: su sección y su armado los propone Comprobación).
+ * declara y aún no tienen viga (se comprueban igual: su sección y su armado los propone Comprobación), y las
+ * de las zapatas corridas de los muros.
  */
 export function vigasCimentacionDibujo(m: ModeloFisico, armado: ArmadoProyecto | undefined, perforacion?: number): GeometriaVigaCimentacion[] {
   const r: GeometriaVigaCimentacion[] = [];
   const vigas = armado?.vigasCimentacion ?? {};
   for (const id of Object.keys(vigas).sort()) {
     const g = geometriaEntre(m, armado, vigas[id]!, id, perforacion);
-    if (g) r.push(g);
+    if (g) r.push(vigas[id]!.h !== undefined ? { ...g, h: vigas[id]!.h } : g);
   }
   for (const e of Object.keys(armado?.zapatas ?? {}).sort())
     for (const i of armado!.zapatas![e]?.centradoras ?? []) {
@@ -170,6 +227,7 @@ export function vigasCimentacionDibujo(m: ModeloFisico, armado: ArmadoProyecto |
       const g = geometriaEntre(m, armado, { de: e, a: i }, undefined, perforacion);
       if (g) r.push(g);
     }
+  r.push(...centradorasCorridas(m, armado, perforacion));
   return r;
 }
 

@@ -1,6 +1,6 @@
 # Fase FA: muros de carga de fábrica, en versión básica
 
-2026-12-24. **FA1 y FA2, hechos** (§11 y §12); quedan FA3 y, si se decide, FA4. Decisiones FA-a…FA-i tomadas por el usuario el mismo día, todas como se recomendaban (§6).
+2026-12-24. **FA1, FA2 y FA3, hechos** (§11 a §13). FA4 (los casetones), aparcado por el usuario. Decisiones FA-a…FA-i tomadas por el usuario el mismo día, todas como se recomendaban (§6).
 
 ## 1. Qué se pide
 
@@ -181,7 +181,7 @@ Los muros de fábrica se comprueban con el DB SE-F y, con el sismo del programa,
 - **Los datos,** que no recalculan: `obra.fabrica` (control y ejecución; por defecto II y B, con aviso) y `armado.fabrica.<muro>` (`entrega` e `interior`). Van en la obra y no en el material, como decía §5.1, porque cambiar el material obliga a recalcular.
 - **En la app:** la ficha con la sección que manda y su excentricidad dibujada, sus dos datos, y el control y la ejecución en Datos de la obra. También en `fem comprobar`, el informe y la guía del agente.
 
-**Decisiones de Claude al construirlo, por confirmar por el usuario:**
+**Decisiones de Claude al construirlo, confirmadas por el usuario el mismo día:**
 
 - **FA2-a, el momento.** Todo el que mete un forjado baja por el muro de debajo, articulado en su pie: a media altura queda la mitad. La norma deja cualquier reparto en equilibrio (5.2.1(5)), y éste es el peor para la cabeza.
 - **FA2-b, el reparto de la sobrecarga.** Un lado con toda la carga y el otro sólo con la permanente, si es peor.
@@ -198,3 +198,36 @@ Los muros de fábrica se comprueban con el DB SE-F y, con el sismo del programa,
 **Validación:** `src/comprobaciones/fabrica/fabrica.test.ts`. El cálculo aparte en Python (`validacion/fa/oraculo_fabrica.py`) rehace la tabla 4.8, 14 casos sueltos y tres edificios enteros, a 1e-8 o mejor. Además, la estática, el giro de 90° y las reglas del sismo a mano.
 
 **Criterios:** pasan ya del 1 al 9. El 10 es del usuario. Los bancos de Chrome no se han pasado.
+
+## 13. FA3, hecho (2026-12-24)
+
+La zapata de los muros de fábrica, su dibujo y sus planos. El cálculo no cambia, y sin muros de fábrica, sólo lo que dice «De paso».
+
+**La zapata corrida** (`corridas.ts`) es la de los muros de hormigón, con cuatro diferencias:
+
+- **El muro no toma ningún momento en su base,** porque no lleva armadura ni esperas. En una medianera, el reparto uniforme le pediría ese par: no se propone y, escrito, queda sin comprobar. Lo que la equilibra son **vigas centradoras** a los pilares interiores.
+- **El vuelo de una zapata flexible** se arma en la sección a 0,25·t dentro de la cara del muro, y no a 0,15·t (EHE-08, 58.4.2.1.1). El Código Estructural no lo dice.
+- **Si el muro tira de ella,** o si se pide una zapata común, queda sin comprobar.
+- **Con las zapatas en el cálculo,** la del muro va siempre con su barra a lo largo, porque la fábrica no reparte la carga entre sus trozos. Un encepado corrido necesita dos filas de micropilotes.
+
+**El aviso de la entrega** (`comprobacion/fabrica-entrega`): a un muro le llega forjado por un solo lado y no se ha escrito cuánto entra en él. El programa supone que lo cubre entero, que es lo favorable.
+
+**En la app:**
+
+- la ficha de la zapata corrida deja elegir y quitar sus vigas centradoras, de cualquier muro. Antes sólo se podían escribir en el fichero;
+- la fábrica va de color ladrillo en la planta, el alzado y el 3D, con su rótulo.
+
+**En los planos:** el muro se raya a través, como sus juntas; su zapata va sin esperas; y los datos generales llevan la tabla de la fábrica (pieza, fb, mortero, fk, control, ejecución y γM).
+
+**De paso, también en los muros de hormigón:**
+
+- **FA3-1:** las vigas centradoras de una zapata corrida no se dibujaban en ningún sitio, ni avisaban los planos. Ahora salen en la planta, el alzado, el 3D, el replanteo y la lámina de vigas de cimentación, con su despiece.
+- **FA3-2:** en una zapata de medianera, las barras de su centradora salían en el plano hasta 3 cm más largas que la zapata.
+- **FA3-3:** una corrida sin propuesta perdía el motivo.
+- **FA3-4:** «Por material», en el 3D, no tenía color para la madera.
+
+**Decisiones de Claude, por confirmar por el usuario:** FA3-a, el vuelo a 0,25·t de la EHE-08, que ya no está en vigor pero es el único texto que lo dice; FA3-b, la medianera de fábrica, sólo con centradoras.
+
+**No hace:** el armado de las centradoras de una corrida no se cambia desde la app (se propone), los dinteles no se dibujan ni se calculan, y no hay detalles constructivos de fábrica.
+
+**Validación:** `src/comprobaciones/fabrica/zapataFabrica.test.ts` y `app/src/test/fichaCorridaFabrica.test.tsx`. A mano, un edificio de tres plantas con una medianera y un muro interior de ladrillo, y el plano del edificio de 80 pilares con muros de ladrillo. Los bancos de Chrome no se han pasado.
