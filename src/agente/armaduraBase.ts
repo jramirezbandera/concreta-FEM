@@ -8,7 +8,7 @@
  *
  * Puro: sin IO.
  */
-import { erroresArmado, erroresArmadoForjado, erroresArmadoViga, erroresPlaca, erroresPunzonamiento, erroresVigaCimentacion, erroresZapata, erroresZapataCombinada, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraPunzonamiento, type PlacaPunzonamiento, type VigaCimentacion, type Zapata, type ZapataCombinada } from "../comprobaciones/armado.ts";
+import { deIdPunta, idPunta, erroresArmado, erroresArmadoForjado, erroresArmadoViga, erroresPlaca, erroresPunzonamiento, erroresVigaCimentacion, erroresZapata, erroresZapataCombinada, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraPunzonamiento, type PlacaPunzonamiento, type VigaCimentacion, type Zapata, type ZapataCombinada } from "../comprobaciones/armado.ts";
 import { erroresEncepado, erroresMicropilote, type Encepado, type MicropiloteProyecto } from "../comprobaciones/armadoEncepados.ts";
 import { erroresEncepadoCorrido, type EncepadoCorrido } from "../comprobaciones/armadoEncepadoCorrido.ts";
 import { erroresDatosAcero, type DatosAcero } from "../comprobaciones/acero/datos.ts";
@@ -65,6 +65,12 @@ export interface ArmadoProyecto {
    * losa: el área cargada de su punzonamiento. Sin ella, esa unión queda pendiente.
    */
   placas?: Record<string, Record<string, PlacaPunzonamiento>>;
+  /**
+   * Los nudos en que las barras no caben que el ingeniero da por resueltos a su manera (segunda capa,
+   * barras agrupadas…), por pilar (su id) y planta: ya no avisan. Lo pone él, en la app; no cambia
+   * ninguna comprobación.
+   */
+  nudosResueltos?: Record<string, Record<string, NudoResuelto>>;
   /**
    * CO5: la zapata aislada de cada pilar (su id) que la lleva: su posición (linderos, vigas
    * centradoras), sus dimensiones y sus parrillas. El terreno, en `obra.terreno`.
@@ -141,6 +147,12 @@ export interface ArmadoProyecto {
   cimentacionEnCalculo?: CimentacionEnCalculo;
 }
 
+/** Un nudo dado por resuelto. */
+export interface NudoResuelto {
+  /** Las barras que tenía al darlo por resuelto, como las escribe el programa: si cambian, vuelve a avisar. */
+  barras: string;
+}
+
 /** Fase ZT: la opción de meter la cimentación en el cálculo. */
 export interface CimentacionEnCalculo {
   /** Módulo de balasto vertical del terreno, kN/m³ (de la placa de 30 × 30 corregido al tamaño de la zapata: lo decide el ingeniero). */
@@ -205,8 +217,10 @@ export function comprobarArmado(a: ArmadoProyecto | undefined, m: ModeloFisico):
     });
   }
   for (const [id, porPlanta] of Object.entries(a.punzonamiento ?? {})) {
-    if (!pilares.has(id)) {
-      r.push({ codigo: "armado/pilar", severidad: "error", mensaje: `Hay una armadura de punzonamiento de «${id}», que no es un pilar del modelo.`, ids: [id] });
+    // CO4-9: también la de la punta de un muro («M2:inicio», «M2:fin»)
+    const punta = deIdPunta(id);
+    if (!pilares.has(id) && !(punta && (m.muros ?? []).some((w) => w.id === punta.muro))) {
+      r.push({ codigo: "armado/pilar", severidad: "error", mensaje: `Hay una armadura de punzonamiento de «${id}», que no es un pilar del modelo ni la punta de un muro («M2:inicio» o «M2:fin»).`, ids: [id] });
       continue;
     }
     for (const [planta, t] of Object.entries(porPlanta ?? {})) {
@@ -223,6 +237,10 @@ export function comprobarArmado(a: ArmadoProyecto | undefined, m: ModeloFisico):
       if (!plantas.has(planta)) r.push({ codigo: "armado/planta", severidad: "error", mensaje: `La placa del pilar ${id} está en «${planta}», que no es una planta del modelo (va por la planta de la losa).`, ids: [id] });
       for (const e of erroresPlaca(t)) r.push({ codigo: "armado/placa", severidad: "error", mensaje: `La placa del pilar ${id} en ${planta} no vale: ${e}.`, ids: [id], detalles: { planta } });
     }
+  }
+  for (const [id, porPlanta] of Object.entries(a.nudosResueltos ?? {})) {
+    if (!pilares.has(id)) r.push({ codigo: "armado/pilar", severidad: "error", mensaje: `Hay un nudo resuelto de «${id}», que no es un pilar del modelo.`, ids: [id] });
+    else for (const planta of Object.keys(porPlanta ?? {})) if (!plantas.has(planta)) r.push({ codigo: "armado/planta", severidad: "error", mensaje: `El nudo resuelto del pilar ${id} está en «${planta}», que no es una planta del modelo.`, ids: [id] });
   }
   const materiales = new Map(m.materiales.map((x) => [x.id, x]));
   const pilarDe = new Map((m.pilares ?? []).map((p) => [p.id, p]));
@@ -412,6 +430,8 @@ export function limpiarArmado(a: ArmadoProyecto | undefined): ArmadoProyecto | u
   for (const id of Object.keys(a.placas ?? {}).sort()) if (Object.keys(a.placas![id] ?? {}).length) placas[id] = a.placas![id]!;
   const punzonamiento: Record<string, Record<string, ArmaduraPunzonamiento>> = {};
   for (const id of Object.keys(a.punzonamiento ?? {}).sort()) if (Object.keys(a.punzonamiento![id] ?? {}).length) punzonamiento[id] = a.punzonamiento![id]!;
+  const nudosResueltos: Record<string, Record<string, NudoResuelto>> = {};
+  for (const id of Object.keys(a.nudosResueltos ?? {}).sort()) if (Object.keys(a.nudosResueltos![id] ?? {}).length) nudosResueltos[id] = a.nudosResueltos![id]!;
   const zapatas: Record<string, Zapata> = {};
   for (const id of Object.keys(a.zapatas ?? {}).sort()) zapatas[id] = a.zapatas![id]!;
   // EP: un encepado sin nada escrito vale (el pilar va sobre micropilotes: lo demás lo propone el programa)
@@ -440,6 +460,7 @@ export function limpiarArmado(a: ArmadoProyecto | undefined): ArmadoProyecto | u
     ...(Object.keys(forjados).length ? { forjados } : {}),
     ...(Object.keys(punzonamiento).length ? { punzonamiento } : {}),
     ...(Object.keys(placas).length ? { placas } : {}),
+    ...(Object.keys(nudosResueltos).length ? { nudosResueltos } : {}),
     ...(Object.keys(zapatas).length ? { zapatas } : {}),
     ...(a.micropilote && Object.keys(a.micropilote).length ? { micropilote: a.micropilote } : {}),
     ...(Object.keys(encepados).length ? { encepados } : {}),
@@ -483,18 +504,25 @@ export function seguirLosas(a: ArmadoProyecto | undefined, renombres: ReadonlyMa
  * los tramos, con el nuevo id de su planta (sin los de una planta borrada).
  */
 export function seguirPilares(a: ArmadoProyecto | undefined, renombres: ReadonlyMap<string, string>, antes: ModeloFisico, despues: ModeloFisico): ArmadoProyecto | undefined {
-  if (!a?.pilares && !a?.punzonamiento && !a?.placas) return a;
-  const eran = new Set((antes.pilares ?? []).map((p) => p.id));
-  const son = new Set((despues.pilares ?? []).map((p) => p.id));
+  if (!a?.pilares && !a?.punzonamiento && !a?.placas && !a?.nudosResueltos) return a;
+  // CO4-9: con las puntas de los muros («M2:inicio»), que siguen a su muro
+  const conPuntas = (x: ModeloFisico) => new Set([...(x.pilares ?? []).map((p) => p.id), ...(x.muros ?? []).flatMap((m) => [idPunta(m.id, "inicio"), idPunta(m.id, "fin")])]);
+  const eran = conPuntas(antes);
+  const son = conPuntas(despues);
+  const nuevoId = (id: string): string => {
+    const p = deIdPunta(id);
+    const muro = p && renombres.get(p.muro);
+    return renombres.get(id) ?? (muro ? idPunta(muro, p.extremo) : id);
+  };
   const eranPlantas = new Set(antes.plantas.map((p) => p.id));
   const sonPlantas = new Set(despues.plantas.map((p) => p.id));
   let cambia = false;
-  /** Un bloque por pilar y planta (el armado de sus tramos, o la armadura de punzonamiento, CO4, o la placa, PA). */
+  /** Un bloque por pilar y planta (el armado de sus tramos, o la armadura de punzonamiento, CO4, la placa, PA, o el nudo resuelto). */
   const seguir = <T,>(de: Record<string, Record<string, T>> | undefined): Record<string, Record<string, T>> | undefined => {
     if (!de) return undefined;
     const r: Record<string, Record<string, T>> = {};
     for (const [id, tramos] of Object.entries(de)) {
-      const n = eran.has(id) ? (renombres.get(id) ?? id) : id;
+      const n = eran.has(id) ? nuevoId(id) : id;
       if (n !== id) cambia = true;
       if (eran.has(id) && !son.has(n)) {
         cambia = true;
@@ -514,8 +542,8 @@ export function seguirPilares(a: ArmadoProyecto | undefined, renombres: Readonly
     }
     return r;
   };
-  const [pilares, punzonamiento, placas] = [seguir(a.pilares), seguir(a.punzonamiento), seguir(a.placas)];
-  return cambia ? limpiarArmado({ ...a, ...(pilares ? { pilares } : {}), ...(punzonamiento ? { punzonamiento } : {}), ...(placas ? { placas } : {}) }) : a;
+  const [pilares, punzonamiento, placas, nudosResueltos] = [seguir(a.pilares), seguir(a.punzonamiento), seguir(a.placas), seguir(a.nudosResueltos)];
+  return cambia ? limpiarArmado({ ...a, ...(pilares ? { pilares } : {}), ...(punzonamiento ? { punzonamiento } : {}), ...(placas ? { placas } : {}), ...(nudosResueltos ? { nudosResueltos } : {}) }) : a;
 }
 
 /** Lo mismo con los datos de las piezas de acero, los de las de madera y los de incendio (pilares, vigas, barras, forjados y muros): la renombrada, con su nuevo id; la borrada, fuera. */

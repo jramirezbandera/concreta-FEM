@@ -3,6 +3,7 @@
  * worker, y el banco con el alzado desarrollado del muro y su formulario) y la zapata corrida como una
  * fila de «Zapatas» (su croquis y su formulario). Con la medianera de MU4 (`validacion/mu`).
  */
+import { CroquisPunzonamiento } from "../editor/CroquisArmado.tsx";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { useState } from "react";
@@ -10,6 +11,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { beforeAll, describe, expect, it } from "vitest";
 import { medianera, OBRA_CORRIDA } from "../../../validacion/mu/modelosCorrida.ts";
 import { VERSION_ESQUEMA, type Proyecto } from "../../../src/agente/proyecto.ts";
+import { carasMuro } from "../../../src/comprobaciones/carasMuro.ts";
 import { sha256 } from "../../../src/compilador/huella.ts";
 import { aplicar, type Operacion } from "../../../src/editor/operaciones.ts";
 import { iniciarNucleo } from "../../../src/nucleo/index.ts";
@@ -164,6 +166,18 @@ describe("MU5 · DOM: muros y zapatas corridas", () => {
     expect(tipoDeElegido("M", m)).toBe("muros");
     expect(tipoDeElegido("M/ZK", m)).toBe("zapatas");
     expect(tipoDeElegido("N/ZK", m)).toBeNull();
+    // CO4-9: su punta y la unión de ella con la losa de una planta
+    expect(tipoDeElegido("M:inicio", m)).toBe("punzonamiento");
+    expect(tipoDeElegido("M:fin/N1", m)).toBe("punzonamiento");
+    expect(tipoDeElegido("N:fin", m)).toBeNull();
+  });
+
+  it("el croquis de la punta de un muro: el muro, el perímetro crítico abierto y sus cercos", () => {
+    const g = { tipo: "punzonamiento" as const, d: 208, perimetros: 2, alcance: 254, posicion: "borde", punta: { muro: "M", punto: [2, 3] as [number, number], u: [0, 1] as [number, number], espesor: 0.25, lado: 0.25 } };
+    const { container } = render(<CroquisPunzonamiento g={g} armado={{ diametro: 8, ramas: 2, separacion: 150 }} activo={null} />);
+    expect(container.querySelectorAll("path.ca-critico")).toHaveLength(1);
+    expect(container.querySelectorAll("path.ca-cerco")).toHaveLength(2);
+    expect(container.textContent).toMatch(/Punta de muro: cuentan el frente y 25 cm de cada cara/);
   });
 
   it("«Muros»: «Todo» propone su armado; la tabla es la del worker, y el banco dibuja el alzado y lo cambia", async () => {
@@ -180,21 +194,31 @@ describe("MU5 · DOM: muros y zapatas corridas", () => {
     // El banco: el alzado desarrollado con sus barras y el formulario de la parrilla
     fireEvent.doubleClick(filasTabla()[0]!);
     await waitFor(() => expect(document.querySelector('[data-banco-armado] [data-croquis-armado="muros"]')).toBeTruthy(), { timeout: 60_000 });
-    const verticales = () => document.querySelectorAll('[data-croquis-armado="muros"] line.ca-linea[data-grupo="inferior"]').length;
+    const verticales = () => document.querySelectorAll('[data-despiece-muro] .dm-barras[data-grupo="vertical"] line:not(.dm-toque)').length;
+    // Las caras, por su nombre (el del forjado o el de las tierras), no por el lado en que se dibujó
+    const nombre = carasMuro(medianera(), medianera().muros![0]!).izquierda;
+    fireEvent.click(screen.getByRole("radio", { name: new RegExp(`^${nombre}$`, "i") }));
     const antes = verticales();
     expect(antes).toBeGreaterThan(0);
-    const sep = screen.getByLabelText("Vertical, cara izquierda: cada (mm)") as HTMLInputElement;
+    const sep = screen.getByLabelText(`Vertical, cara ${nombre}: cada (mm)`) as HTMLInputElement;
     expect(sep.value).toBe(String(muros.M!.vertical.izquierda.separacion));
     // §16: bajo el croquis, su despiece; sin zapata corrida, sin esperas, y lo dice
-    const nDespiece = (que: string) => [...document.querySelectorAll("[data-cuadro-despiece] tbody tr")].filter((tr) => tr.querySelectorAll("td")[1]?.textContent?.startsWith(que)).reduce((t, tr) => t + Number(tr.querySelectorAll("td")[4]!.textContent), 0);
-    const nAntes = nDespiece("vertical, cara izquierda");
+    const filasDespiece = () => [...document.querySelectorAll("[data-despiece-muro] tr.dm-fila")];
+    const nDespiece = (papel: string) => filasDespiece().filter((tr) => tr.getAttribute("data-posicion") === papel).reduce((t, tr) => t + Number(tr.querySelectorAll("td")[5]!.textContent), 0);
+    const nAntes = nDespiece("vertical");
     expect(nAntes).toBeGreaterThan(0);
     expect(nDespiece("espera")).toBe(0);
     expect(document.querySelector("[data-aviso-despiece]")?.textContent).toContain("esperas");
+    // §17: cada fila de la tabla tiene su número en el alzado, sobre una de sus barras; elegirla las resalta
+    const marcas = () => [...document.querySelectorAll("[data-marca]")].map((m) => m.getAttribute("data-marca"));
+    expect(marcas()).toEqual(filasDespiece().map((tr) => tr.querySelector("td")!.textContent));
+    fireEvent.click(filasDespiece()[0]!);
+    expect(document.querySelectorAll(".dm-barras[data-on]")).toHaveLength(1);
+    expect(document.querySelector(".dm-marca[data-on]")!.getAttribute("data-marca")).toBe(marcas()[0]);
     fireEvent.change(sep, { target: { value: "100" } });
     await waitFor(() => expect(verticales()).toBeGreaterThan(antes));
     // El despiece sigue a lo que se escribe; al salir del campo se guarda, con su candado (§8.55)
-    expect(nDespiece("vertical, cara izquierda")).toBeGreaterThan(nAntes);
+    expect(nDespiece("vertical")).toBeGreaterThan(nAntes);
     fireEvent.blur(sep);
     expect(reg.ediciones.length).toBe(2);
     expect(reg.proyecto.armado!.muros!.M!.vertical.izquierda.separacion).toBe(100);

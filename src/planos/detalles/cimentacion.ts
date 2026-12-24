@@ -114,16 +114,18 @@ export function foso(id: string, titulo: string): DetalleDibujado {
     // La vertical de cada cara, desde la losa del foso hasta la de arriba
     l.barra([[x(-0.3), 0.075], [x(0.2), 0.075], [x(0.2), h - 0.05], [x(0.75), h - 0.05]]);
     l.barra([[x(-0.3), 0.115], [x(0.045), 0.115], [x(0.045), h - 0.08], [x(0.5), h - 0.08]]);
-    l.barra([[s * 2.1, h - 0.155], [x(0.075), h - 0.155]]);
+    // La de abajo de la losa cruza el murete y dobla en la cara opuesta
+    l.barra([[s * 2.1, h - 0.155], [x(0.1), h - 0.155], [x(0.1), h - 0.42]]);
     l.puntos(cada(0.4, 1.1, 0.23).flatMap((y): Vec2[] => [[x(0.175), y], [x(0.07), y]]), 10);
   }
   l.barra([[-B - 0.19, 0.045], [B + 0.19, 0.045]]);
-  l.barra([[-B - 0.19, f - 0.045], [B + 0.19, f - 0.045]]);
+  l.barra([[-B - 0.165, 0.1], [-B - 0.165, f - 0.045], [B + 0.165, f - 0.045], [B + 0.165, 0.1]]);
   l.fila([-0.95, f - 0.07], [0.95, f - 0.07], 9, 10);
   l.texto("Foso", [0, 0.85], { negrita: true });
   l.nota("der", "Las verticales doblan y se solapan con la losa de arriba", [B + 0.6, h - 0.05]);
+  l.nota("der", "La inferior de la losa de arriba cruza el murete y dobla en la cara opuesta", [B + 0.5, h - 0.155]);
   l.nota("der", "Verticales y horizontales en las dos caras", [B + 0.2, 0.7]);
-  l.nota("der", "Las barras de la losa del foso llegan hasta la cara de fuera", [B + 0.1, 0.045]);
+  l.nota("der", "Las barras de la losa del foso cruzan hasta la cara de fuera; las de arriba, con patilla", [B + 0.1, 0.045]);
   l.nota("izq", "Junta con cordón hidrófilo, si hay agua en el terreno", [-B - 0.12, f]);
   l.nota("izq", "Impermeabilización por fuera", [-B - t, 0.8]);
   return l.dibujo(id, titulo, ["Las medidas y la carga del foso, las del fabricante del ascensor.", "Las zapatas de al lado, a la cota del fondo del foso o con el criterio de las zapatas a distinto nivel."]);

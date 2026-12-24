@@ -1,8 +1,9 @@
 /**
  * LI3 (LI-f, `docs/fem3d/losas-inclinadas.md` §10): el viento y el sismo del programa con una cubierta
  * inclinada, cuyos nudos quedan fuera del diafragma rígido (LI-a).
- * - el viento: la banda de la planta cuenta lo que sube la cubierta; la fuerza se reparte entre los
- *   nudos de los faldones con su resultante y su momento respecto a la vertical;
+ * - el viento: la banda de la planta cuenta las paredes que suben con la cubierta (los hastiales); la fuerza
+ *   se reparte entre los nudos de los faldones con su resultante y su momento respecto a la vertical. La
+ *   presión de los faldones, por zonas, en `vientoForjados.test.ts`;
  * - una puntual horizontal del usuario en un faldón lleva su punto a la malla;
  * - el sismo (VS6): la masa de la cubierta vibra en sus nudos (`masaEnNudos.test.ts`).
  */
@@ -25,14 +26,14 @@ const OP = { tamanoMalla: 0.75 };
 const sinSismo = (f: ModeloFisico): ModeloFisico => ({ ...f, acciones: { ...f.acciones, sismo: undefined } }) as ModeloFisico;
 
 describe("LI3: el viento del programa con una cubierta inclinada", () => {
-  it("la banda de la cubierta cuenta lo que sube: el rectángulo visto de frente y el triángulo del hastial", () => {
+  it("la banda de la cubierta cuenta los hastiales; de frente, el faldón no, que lleva ya su presión", () => {
     const [h, i] = [calcularViento(cubiertaConAcciones(0, false, 2))!.viento!, calcularViento(cubiertaConAcciones(0.3, false, 2))!.viento!];
     const area = (v: typeof h, d: "x" | "y", id: string) => v[d].plantas.find((p) => p.planta === id)!.area;
     const ancho = 2 * L + 2 * e;
     // Horizontal: media planta bajo la cubierta
     expect(area(h, "x", "N2")).toBeCloseTo(1.5 * ancho, 9);
-    // Según X se ve la cumbrera entera (1,80 m sobre la planta); según Y, los dos triángulos de los faldones
-    expect(area(i, "x", "N2")).toBeCloseTo((1.5 + 0.3 * L) * ancho, 9);
+    // Según X, de frente a los faldones, sólo la fachada; según Y, los dos triángulos de los hastiales
+    expect(area(i, "x", "N2")).toBeCloseTo(1.5 * ancho, 9);
     // (con el vuelo del alero, que baja 4,5 cm de la cota de la planta)
     expect(area(i, "y", "N2")).toBeCloseTo(1.5 * ancho + 0.3 * (L * L - e * e), 9);
     // La planta de debajo no cambia, y la altura del edificio es la de la cumbrera
@@ -49,7 +50,7 @@ describe("LI3: el viento del programa con una cubierta inclinada", () => {
       const res = calcular(r.modelo);
       if (!res.valido) throw new Error("el cálculo no es válido");
       const cubre = plantas === 2 ? "N2" : "N1";
-      for (const [id, dir, eje, sg, exc] of [["W+X+e", "x", 0, 1, 1], ["W-Y-e", "y", 1, -1, -1]] as const) {
+      for (const [id, dir, eje, sg, exc] of [["W+X1+e", "x", 0, 1, 1], ["W-Y-e", "y", 1, -1, -1]] as const) {
         const kc = r.modelo.casos.findIndex((c) => c.id === id);
         const caso = r.modelo.casos[kc]!;
         // Las cargas nodales del caso en los nudos de la cubierta (sobre la cota de su planta o en ella)
@@ -71,9 +72,12 @@ describe("LI3: el viento del programa con una cubierta inclinada", () => {
         const centro = v[dir].plantas.find((p) => p.planta === cubre)!.centro + exc * v[dir].e;
         const esperado = eje === 0 ? -centro * sg * F : centro * sg * F;
         expect(Math.abs(mz - esperado)).toBeLessThan(1e-8 * F * L);
-        // y las reacciones del cálculo cierran con todo el viento
+        // y las reacciones del cálculo cierran con todo el viento, con lo que empuja la presión de los faldones
+        const i = v.caras!.variantes.findIndex((x) => x.casos.includes(id));
+        const faldones = v.caras!.caras.reduce((t, x) => t + x.casos[i]!.F[eje], 0);
+        expect(eje === 0 ? faldones : 1).toBeGreaterThan(0);
         const R = (r.modelo.apoyos ?? []).reduce((t, a) => t + res.casos[kc]!.reacciones[6 * a.nudo + eje]!, 0);
-        expect(Math.abs(R + sg * v[dir].F)).toBeLessThan(1e-8 * v[dir].F);
+        expect(Math.abs(R + sg * v[dir].F + faldones)).toBeLessThan(1e-8 * v[dir].F);
       }
     }
   });

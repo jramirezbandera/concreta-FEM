@@ -11,6 +11,7 @@
  * Puro: sin IO.
  */
 import { planoDeLosa } from "../../compilador/inclinacion.ts";
+import { sinSembrar } from "../../compilador/vientoForjados.ts";
 import { idAbaco, nerviosLosa, resolverAbacos } from "../../compilador/abacos.ts";
 import { idHueco } from "../../editor/muros.ts";
 import { tramosBorde } from "../../compilador/bordes.ts";
@@ -1041,7 +1042,8 @@ export function vistaCargas(f: ModeloFisico, planta: string, caso: string, d: Da
   function dibujarCarga(g: CargaFisica): void {
     switch (g.tipo) {
       case "superficie": {
-        if (g.planta !== planta) return;
+        // Las del viento en un forjado inclinado, por sus zonas (`zonas`), que son las recortadas con él
+        if (g.planta !== planta || (sinSembrar(g) && zonas.length)) return;
         const sobre = g.losa ? losas.get(g.losa) : g.pano ? panos.get(g.pano) : g.faldon ? faldones.get(g.faldon) : undefined;
         const anillos: Vec2[][] | null = g.zona ? [g.zona as Vec2[]] : sobre ? [sobre.contorno as Vec2[], ...((sobre.huecos ?? []) as Vec2[][])] : null;
         if (!anillos) {

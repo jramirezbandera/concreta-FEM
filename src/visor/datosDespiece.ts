@@ -4,6 +4,7 @@
  * (`juntasMuros.ts`), la zapata de debajo y los anclajes de cada diámetro. Lo da la ficha de Comprobación,
  * y la app despieza con lo que se está escribiendo.
  */
+import { ejeDeTramo } from "../agente/render/ejes.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import type { ModeloFisico, Vec2 } from "../compilador/fisico.ts";
 import { DATOS_ARMADO, DIAMETROS, type DatosArmado } from "../comprobaciones/armado.ts";
@@ -12,6 +13,7 @@ import { getFyd } from "../comprobaciones/concreta/data/materials.ts";
 import { carasTierras } from "../comprobaciones/demandas/muros.ts";
 import { computeAnchorage, fctmAdherencia } from "../comprobaciones/concreta/lib/calculations/rcSlabs.ts";
 import type { BaseDespieceCorrida, DatosDespieceCorrida, DatosDespieceMuro, GeometriaDespieceMuro } from "../comprobaciones/despieceMuros.ts";
+import { carasMuro } from "../comprobaciones/carasMuro.ts";
 import { contactosMuros, type ContactoMuros, type ExtremoMuro } from "../comprobaciones/juntasMuros.ts";
 import { alzadoMuro } from "../editor/muros.ts";
 import { muroCimentado, VUELO_PROVISIONAL } from "../editor/zapatasCorridas.ts";
@@ -85,7 +87,7 @@ const hastaV = (puntos: readonly Vec2[], e: ExtremoMuro, V: Vec2): number => {
 };
 
 /** El despiece de un muro: su geometría y sus datos (null si el muro no está o no tiene alto). */
-export function datosDespieceMuro(f: ModeloFisico, muro: string, corridas: Readonly<Record<string, ZapataCorrida>> | undefined, d: DatosArmado | undefined): { geometria: GeometriaDespieceMuro; datos: DatosDespieceMuro } | null {
+export function datosDespieceMuro(f: ModeloFisico, muro: string, corridas: Readonly<Record<string, ZapataCorrida>> | undefined, d: DatosArmado | undefined): { geometria: GeometriaDespieceMuro; datos: DatosDespieceMuro; puntos: Vec2[]; ejes: (string | null)[] } | null {
   const w = f.muros?.find((x) => x.id === muro);
   const al = w ? alzadoMuro(f, muro) : null;
   if (!w || !al || al.alto === null) return null;
@@ -93,9 +95,17 @@ export function datosDespieceMuro(f: ModeloFisico, muro: string, corridas: Reado
   const ts = tramosEje(w.puntos);
   const cerrado = cerradoEje(w.puntos, ts);
   const extremos: GeometriaDespieceMuro["extremos"] = { inicio: null, fin: null };
+  const esquinas: NonNullable<GeometriaDespieceMuro["esquinas"]> = {};
   for (const j of juntasDe(f, muro)) {
     const o = f.muros!.find((x) => x.id === j.otro)!;
-    if (j.extremo) extremos[j.extremo] = Math.max(extremos[j.extremo] ?? 0, hastaV(w.puntos, j.extremo, j.c.V) + o.espesor / 2);
+    if (!j.extremo) continue;
+    extremos[j.extremo] = Math.max(extremos[j.extremo] ?? 0, hastaV(w.puntos, j.extremo, j.c.V) + o.espesor / 2);
+    if (j.c.tipo !== "esquina" || esquinas[j.extremo]) continue;
+    // El giro al pasar de uno a otro, en el sentido de este muro; la pieza de la esquina se cuenta en el primero de los dos
+    const [yo, el] = [extremo(w.puntos, j.extremo), extremo(o.puntos, j.c.a.muro === muro ? j.c.b.extremo : j.c.a.extremo)];
+    if (!yo || !el) continue;
+    const menos = (u: Vec2): Vec2 => [-u[0], -u[1]];
+    esquinas[j.extremo] = { giro: j.extremo === "fin" ? giro(yo.fuera, menos(el.fuera)) : giro(el.fuera, menos(yo.fuera)), pieza: j.c.a.muro === muro, otro: j.otro };
   }
   const z = corridas?.[muro];
   const zapata = z?.h !== undefined && muroCimentado(f, w) && !z.comun ? { h: z.h, recubrimiento: (d?.recubrimientoZapatas ?? DATOS_ARMADO.recubrimientoZapatas) / 1000 } : z?.comun && z.h !== undefined ? { h: z.h, recubrimiento: (d?.recubrimientoZapatas ?? DATOS_ARMADO.recubrimientoZapatas) / 1000 } : null;
@@ -107,6 +117,9 @@ export function datosDespieceMuro(f: ModeloFisico, muro: string, corridas: Reado
   const anclajes: Record<number, [number, number]> = {};
   for (const o of DIAMETROS) anclajes[o] = [computeAnchorage(o, fctm, fyd, "inf", 1000 * w.espesor).lb_rqd / 1000, computeAnchorage(o, fctm, fyd, "sup", 1000 * w.espesor).lb_rqd / 1000];
   return {
+    // Su planta y el eje de replanteo de cada tramo, para decir cuál es cuál
+    puntos: w.puntos.map((q): Vec2 => [q[0], q[1]]),
+    ejes: ts.map((x) => ejeDeTramo(f, x.A, [x.A[0] + x.u[0] * x.largo, x.A[1] + x.u[1] * x.largo], w.espesor)?.nombre ?? null),
     geometria: {
       muro,
       espesor: w.espesor,
@@ -118,6 +131,8 @@ export function datosDespieceMuro(f: ModeloFisico, muro: string, corridas: Reado
       quiebros: quiebros(w.puntos),
       ...(cerrado ? { cerrado } : {}),
       extremos,
+      ...(esquinas.inicio || esquinas.fin ? { esquinas } : {}),
+      caras: { ...carasMuro(f, w) },
       zapata,
     },
     datos: { recubrimiento, ...(caras !== 2 * recubrimiento ? { recubrimientoCaras: caras } : {}), anclajes },
@@ -138,13 +153,16 @@ export function datosDespieceCorrida(f: ModeloFisico, muro: string, corridas: Re
     const zo = corridas?.[j.otro];
     if (!j.extremo || !zo || zo.comun || !muroCimentado(f, o)) continue;
     const tso = tramosEje(o.puntos);
-    // Hasta el borde de fuera de la zapata del otro: en una esquina, el mayor de sus dos vuelos en su
-    // extremo; en una te, el del lado contrario al que llega
+    // Hasta el borde de fuera de la zapata del otro: en una esquina, su vuelo del lado de fuera del
+    // quiebro; en una te, el del lado contrario al que llega
     let lejos: number;
     if (j.c.tipo === "esquina") {
       const ext = j.c.a.muro === j.otro ? j.c.a.extremo : j.c.b.extremo;
       const v = vuelosDeTramo(zo, ext === "inicio" ? 0 : tso.length - 1);
-      lejos = o.espesor / 2 + Math.max(v.izquierda ?? VUELO_PROVISIONAL, v.derecha ?? VUELO_PROVISIONAL);
+      const [x, y] = [extremo(w.puntos, j.extremo)!.fuera, extremo(o.puntos, ext)!.fuera];
+      // Siguiendo por el otro (hacia donde no mira su punta): a la izquierda, la de fuera es la derecha de la marcha
+      const izquierda = x[0] * -y[1] - x[1] * -y[0] > 0;
+      lejos = o.espesor / 2 + ((izquierda === (ext === "inicio") ? v.derecha : v.izquierda) ?? VUELO_PROVISIONAL);
     } else if (j.c.tipo === "te") {
       const k = tso.findIndex((_, i) => i === (j.c as Extract<ContactoMuros, { tipo: "te" }>).pasa.tramo);
       const t = tso[Math.max(0, k)]!;

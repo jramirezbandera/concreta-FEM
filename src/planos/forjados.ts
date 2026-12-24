@@ -13,6 +13,7 @@ import type { ArmaduraForjado, DatosArmado } from "../comprobaciones/armado.ts";
 import { PATILLA_MINIMA } from "../comprobaciones/despieceVigas.ts";
 import { despieceLosa, type DespieceLosa, type EntornoLosa, type LineaRefuerzo, type RefuerzoDespiezado } from "../comprobaciones/despieceLosas.ts";
 import { cercosDibujados, cotasRefuerzo, puntosCercos, puntosCercosMetro, referenciasRefuerzo, type CercosDibujados } from "../comprobaciones/dibujoArmado.ts";
+import { contornoPunta, huellaPunta } from "../comprobaciones/dibujoPunta.ts";
 import type { PunzonamientoComprobado } from "../comprobaciones/punzonamiento.ts";
 import { nerviosLosa, reticulaLosa } from "../compilador/abacos.ts";
 import type { Losa, ModeloFisico } from "../compilador/fisico.ts";
@@ -389,7 +390,7 @@ export function dibujoCercos(f: ModeloFisico, armado: ArmadoProyecto | undefined
     const anillos = regiones.flatMap((R) => [R.contorno, ...R.huecos]);
     const dentro = (q: Vec2) => regiones.some((R) => puntoEnRegion(q, R));
     for (const p of punzonamiento) {
-      const huella = c.pilares.get(p.pilar)?.[0];
+      const huella = p.punta ? huellaPunta(p.punta) : c.pilares.get(p.pilar)?.[0];
       if (!p.armadura || !p.perimetros || !p.alcance || !huella) continue;
       const { diametro, ramas, separacion } = p.armadura;
       const suyo = (dibujar: () => void) => () => c.marcar({ tipo: "punzonamiento", pilar: p.pilar, planta }, dibujar);
@@ -397,8 +398,10 @@ export function dibujoCercos(f: ModeloFisico, armado: ArmadoProyecto | undefined
       const caja = p.placa ? huellaPlaca(f, p.pilar, p.placa) : huella;
       suyo(() => {
         for (let i = 0; i < p.perimetros!; i++) {
-          const q = separado(caja, (primero + i * separacion) / 1000);
-          for (let j = 0; j < q.length; j++) for (const [a, b] of trozosSegmento(q[j]!, q[(j + 1) % q.length]!, anillos, dentro)) c.linea("cercos", [a, b], false, 0.3);
+          const r = (primero + i * separacion) / 1000;
+          const q = p.punta ? contornoPunta(p.punta, r) : separado(caja, r);
+          // (el de la punta de un muro, abierto hacia él)
+          for (let j = 0; j < q.length - (p.punta ? 1 : 0); j++) for (const [a, b] of trozosSegmento(q[j]!, q[(j + 1) % q.length]!, anillos, dentro)) c.linea("cercos", [a, b], false, 0.3);
         }
       })();
       const texto = `${p.pilar}: ${p.perimetros} perímetros cØ${diametro}c/${mmACm(separacion)}, ${ramas} ramas por cara, el 1.º a ${mmACm(primero)}`;

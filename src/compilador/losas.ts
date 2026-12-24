@@ -50,12 +50,13 @@ import { anchoMasCercano, anchosPlanta, anchoUnion, sigmaEnAncho, tirasBorde, ty
 import { estacionesBanda, ladoEstacion } from "./estaciones.ts";
 import { carasFranjas, ejesArmado, segmentosCara, type CaraFranja } from "./franjas.ts";
 import { estacionesComunes, huellasVigas, mallarMuros, planMuros, unificarEstaciones, type HuellaViga, type LaminaMuro, type MallaMuros, type PlanMuros, type PlantaMuros, type TrazoMuro } from "./muros.ts";
-import { areaConSigno, distanciaABorde, momentosRegion, nudoEnHuella, puntoEnPoligono, type Region } from "./poligonos.ts";
+import { areaConSigno, distanciaABorde, momentosRegion, nudoEnHuella, puntoEnPoligono, recortarConvexo, type Region } from "./poligonos.ts";
 import { cuerdaEnTramo, distanciaARegion, ordenarCadena, seccionTramo, type NudoT, type Topologia, type TramoViga } from "./topologia.ts";
 import { cotaPlano, TOL_COSTURA } from "./inclinacion.ts";
 import type { PanosU } from "./unidireccional.ts";
 import { diafragmaDe } from "./piezas.ts";
 import type { Contexto } from "./validar.ts";
+import { sinSembrar, type CargaZona } from "./vientoForjados.ts";
 import { nombreExtremo } from "./nudosBarras.ts";
 import { pilarEnRampa } from "./vigasRampa.ts";
 
@@ -141,6 +142,10 @@ export interface Losas {
   lineasUnidas: Map<string, Vec2[]>;
   /** Por carga de superficie: las láminas que cubre. */
   superficies: Map<string, number[]>;
+  /** Por zona de viento (`sinSembrar`, que no está en la malla): la parte de cada lámina que cae en ella, en el orden de `superficies`. */
+  partesSuperficie: Map<string, number[]>;
+  /** Lo mismo con las piezas de los anchos, en el orden de `superficiesAncho`. */
+  partesAncho: Map<string, number[]>;
   /** Zona unida de cada carga de superficie con zona. */
   zonasUnidas: Map<string, Vec2[]>;
   /** Nudo de cada carga puntual que cae en una losa. */
@@ -530,6 +535,8 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     lineasFuera: new Map(),
     lineasUnidas: new Map(),
     superficies: new Map(),
+    partesSuperficie: new Map(),
+    partesAncho: new Map(),
     zonasUnidas: new Map(),
     puntos: new Map(),
     regiones: ctx.losas.map((l) => l.region),
@@ -613,6 +620,37 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
   };
   const esRampa = (id: string | undefined) => id !== undefined && ctx.losas[indiceLosa.get(id) ?? -1]?.rampa === true;
   const laminasSinOrden: (LaminaL & { c: Vec2 })[] = [];
+  /** Las láminas y las piezas de los anchos que pisa una zona de viento, con la parte de cada una que cae en ella: la zona no está en la malla. */
+  const partirZona = (c: CargaZona, li: number | undefined, m: Extract<ResultadoMalla, { ok: true }>, losaDeMallar: readonly number[]) => {
+    const zona = areaConSigno(c.zona) < 0 ? [...c.zona].reverse() : c.zona;
+    const [x0, y0, x1, y1] = [Math.min(...zona.map((p) => p[0])), Math.min(...zona.map((p) => p[1])), Math.max(...zona.map((p) => p[0])), Math.max(...zona.map((p) => p[1]))];
+    const parte = (p: Vec2[]): number => {
+      if (p.every((q) => q[0] <= x0) || p.every((q) => q[0] >= x1) || p.every((q) => q[1] <= y0) || p.every((q) => q[1] >= y1)) return 0;
+      const A = areaConSigno(p);
+      const r = recortarConvexo(p, zona);
+      const f = r.length >= 3 ? areaConSigno(r) / A : 0;
+      return f > 1e-12 ? Math.min(1, f) : 0;
+    };
+    const base = r.laminas.length + laminasSinOrden.length - m.quads.length;
+    const en: [number, number][] = [];
+    m.quads.forEach((q, i) => {
+      if (losaDeMallar[q.losa] !== li) return;
+      const f = parte(q.nudos.map((n): Vec2 => [m.nudos[n]!.x, m.nudos[n]!.y]));
+      if (f > 0) en.push([base + i, f]);
+    });
+    r.superficies.set(c.id, en.map((x) => x[0]));
+    r.partesSuperficie.set(c.id, en.map((x) => x[1]));
+    const baseA = r.piezasAncho.length - m.piezasAncho.length;
+    const enA: [number, number][] = [];
+    m.piezasAncho.forEach((pa, j) => {
+      const f = losaDeMallar[pa.losa] === li ? parte([...pa.v]) : 0;
+      if (f > 0) enA.push([baseA + j, f]);
+    });
+    if (enA.length) {
+      r.superficiesAncho.set(c.id, enA.map((x) => x[0]));
+      r.partesAncho.set(c.id, enA.map((x) => x[1]));
+    }
+  };
 
   // 1. C2-c y C3-b, y el arreglo plano de cada planta
   for (const k of plantas) {
@@ -984,7 +1022,7 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     const trazoCarga = new Map<string, Trazo>();
     for (const c of cargas) {
       // LI2: una zona llega a una rampa sólo si la carga nombra su losa
-      if (c.tipo === "superficie" && c.planta === idPlanta && c.zona && (rampa === null ? !esRampa(c.losa) : c.losa === ctx.losas[rampa]!.losa.id)) {
+      if (c.tipo === "superficie" && !sinSembrar(c) && c.planta === idPlanta && c.zona && (rampa === null ? !esRampa(c.losa) : c.losa === ctx.losas[rampa]!.losa.id)) {
         const t = a.trazo(c.id, "zona", -1, c.zona, true);
         if (t) trazoCarga.set(c.id, t);
         else diag.error("carga/degenerada", `La zona de la carga ${c.id} se queda sin área al unir sus vértices a lo cercano.`, [c.id]);
@@ -1760,6 +1798,10 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
         if (c.tipo !== "superficie" || c.planta !== idPlanta || c.pano !== undefined) continue;
         // LI2: a una rampa, las que nombran su losa y las de toda la planta (sin zona ni losa)
         if (e.rampa !== null && !(c.losa === ctx.losas[e.rampa]!.losa.id || (c.losa === undefined && !c.zona))) continue;
+        if (sinSembrar(c)) {
+          if (e.rampa === null) partirZona(c, indiceLosa.get(c.losa!), m, losaDeMallar);
+          continue;
+        }
         const zona = r.zonasUnidas.get(c.id);
         const li = c.losa !== undefined ? indiceLosa.get(c.losa) : undefined;
         const piezas = new Set<number>();
@@ -1950,7 +1992,12 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
     const { nudos, losa, k, abaco } = laminasSinOrden[i]!;
     return { nudos, losa, k, ...(abaco ? { abaco } : {}) };
   });
-  for (const [id, l] of r.superficies) r.superficies.set(id, l.map((i) => nuevo[i]!).sort((x, y) => x - y));
+  for (const [id, l] of r.superficies) {
+    const partes = r.partesSuperficie.get(id);
+    const o = l.map((i, j) => [nuevo[i]!, partes?.[j] ?? 1] as const).sort((x, y) => x[0] - y[0]);
+    r.superficies.set(id, o.map((x) => x[0]));
+    if (partes) r.partesSuperficie.set(id, o.map((x) => x[1]));
+  }
   r.malla.nudos = topo.nudos.length - nudosAntes;
   r.malla.laminas = r.laminas.length;
   return r;

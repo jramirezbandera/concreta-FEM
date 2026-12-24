@@ -364,7 +364,7 @@ describe("CO6 · DOM: Comprobación", () => {
     await waitFor(() => expect(document.querySelector("[data-banco-armado]")).toBeTruthy());
     // Sin recalcular: las comprobaciones y la planta por colores (CO6-d), con el armado nuevo
     const tras = reg.pedidos.slice(antes);
-    expect(tras.every((p) => ["comprobaciones", "comprobacion", "escena", "elegir", "esfuerzos-pilar"].includes(p.tipo)), tras.map((p) => p.tipo).join()).toBe(true);
+    expect(tras.every((p) => ["comprobaciones", "nudos", "comprobacion", "escena", "elegir", "esfuerzos-pilar"].includes(p.tipo)), tras.map((p) => p.tipo).join()).toBe(true);
     expect(tras.some((p) => p.tipo === "escena" && p.vista.vista === "comprobacion" && p.vista.armado?.pilares?.[pieza]?.[planta!]?.cercos.separacion === 400)).toBe(true);
     const otra = await pedir<DatosComprobaciones>({ tipo: "comprobaciones", de: "pilares", armado: armado() });
     expect(otra.comprobadas).toBe(0);

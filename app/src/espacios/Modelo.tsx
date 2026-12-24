@@ -35,7 +35,7 @@ import { indiceIds } from "../../../src/editor/referencias.ts";
 import { Chip, Desplegable, Disposicion, GrupoBarra, GrupoPlegable, Herramienta, Hueco, Campo, Separador, type Pestana } from "../armazon/Disposicion.tsx";
 import { FichaAcciones } from "../editor/FichaAcciones.tsx";
 import { IcNieve, IcSismo, IcViento } from "../armazon/iconos.tsx";
-import { IcAPlantas, IcApoyo, IcApoyoLineal, IcBarra, IcCarga, IcCasos, IcCombinaciones, IcEjes, IcEmpuje, IcEnBarra, IcEncepado, IcCubierta, IcFachada, IcFaldon, IcAbacos, IcHueco, IcLineal, IcLosa, IcLosaCimentacion, IcZapataCorrida, IcMateriales, IcMuro, IcObra, IcPilar, IcPlanta, IcPlantas, IcPuntual, IcSecciones, IcSuperficie, IcViga, IcZapata, IcVigaCimentacion, type Icono } from "../armazon/iconos.tsx";
+import { IcAPlantas, IcApoyo, IcApoyoLineal, IcBarra, IcCarga, IcCasos, IcCombinaciones, IcEjes, IcEmpuje, IcEnBarra, IcEncepado, IcCubierta, IcFachada, IcFaldon, IcAbacos, IcHueco, IcInclinar, IcLineal, IcLosa, IcLosaCimentacion, IcZapataCorrida, IcMateriales, IcMuro, IcObra, IcPilar, IcPlanta, IcPlantas, IcPuntual, IcSecciones, IcSuperficie, IcViga, IcZapata, IcVigaCimentacion, type Icono } from "../armazon/iconos.tsx";
 import { usePaneles } from "../armazon/paneles.ts";
 import { eleccionLista } from "../armazon/eleccionLista.ts";
 import { Aviso, Cabecera, Equilibrio, Fila, ListaDiagnosticos, Seccion, AvisoDesactualizado } from "../componentes/comunes.tsx";
@@ -666,6 +666,7 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
           <Herramienta icono={IcLosa} nombre="Forjado" activa={foto.herramienta === "forjado"} onClick={() => elegirHerramienta("forjado")} title="Forjado: un clic dentro de un recuadro cerrado, o un polígono. Esc vuelve a Elegir" />
           <Herramienta icono={IcHueco} nombre="Hueco" activa={foto.herramienta === "hueco"} onClick={() => elegirHerramienta("hueco")} title="Hueco: un rectángulo o un polígono; en un muro, dos clics por su eje. Esc vuelve a Elegir" />
           <Herramienta icono={IcAbacos} nombre="Ábaco" activa={foto.herramienta === "abaco"} onClick={() => elegirHerramienta("abaco")} title="Ábaco: un clic en un pilar de un reticular, o un rectángulo. Esc vuelve a Elegir" />
+          <Herramienta icono={IcInclinar} nombre="Inclinar" activa={foto.herramienta === "inclinar"} onClick={() => elegirHerramienta("inclinar")} title="Inclinar: un clic en un forjado, junto al lado que queda abajo. Una cubierta o una rampa. Esc vuelve a Elegir" />
           {/* VC: sólo si el modelo tiene una cubierta de barras sin forjado; en los demás no hay nada que hacer con ella */}
           {(cubierta || enCubierta) && (
             <Herramienta
@@ -770,14 +771,17 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
           : {}),
         // VC1: una herramienta de dibujo que no va en esta vista lo dice (en el alzado dibujan Barra, Hueco y, en
         // Cargas, Puntual, Lineal y Por elemento, y editan Mover y Copiar; en el 3D, esas tres cargas)
+        // LI: en Modelo, Inclinar también va en el 3D
+        ...(ed && !cargas ? { tresD: () => <Fuente3DModelo dibujo={ctrl.adaptador3D()} /> } : {}),
         ...(ed && dibujando
           ? {
               herramientaFuera: (t: TipoVista) => {
                 const h = foto.herramienta;
                 const carga3D = cargas && (h === "puntual" || h === "lineal" || h === "barra");
                 const enAlzado = h === "barraNiveles" || h === "hueco" || h === "mover" || h === "copiar";
-                if (t === "planta" || carga3D || (t === "alzado" && !cargas && enAlzado)) return null;
+                if (t === "planta" || carga3D || (t === "3d" && !cargas && h === "inclinar") || (t === "alzado" && !cargas && enAlzado)) return null;
                 if (enAlzado && !cargas) return `${h === "barraNiveles" ? "Barra dibuja" : h === "hueco" ? "Hueco dibuja" : h === "mover" ? "Mover va" : "Copiar va"} en planta y en alzado; aquí, un clic elige`;
+                if (h === "inclinar") return "Inclinar va en planta y en el 3D; aquí, un clic elige";
                 return h === "girar" || h === "simetria" ? "Esta herramienta va en planta; aquí, un clic elige" : "Esta herramienta dibuja en planta; aquí, un clic elige";
               },
             }
@@ -897,7 +901,7 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
                 <span className="chip aviso-herr" data-acento="true" role="status" title={foto.ayuda}>
                   {/* Lo que falta en la plantilla se pide aquí desde el principio, no tras un clic que no coloca nada */}
                   {foto.falta ? foto.falta !== foto.error && <strong className="font-semibold text-state-warn-text" data-falta-plantilla>{foto.falta}{foto.puntos > 0 && ` ${foto.puntos === 1 ? "El punto puesto se conserva" : `Los ${foto.puntos} puntos puestos se conservan`}.`}</strong> : <>{foto.listo && <strong className="font-semibold text-state-ok-text">Listo. </strong>}{primeraFrase(foto.ayuda)}</>}
-                  {!foto.falta && !foto.error && !foto.campo && !/x; y|u; z/.test(foto.ayuda) && !(esEditar(foto.herramienta) && !foto.transformando) && <span className="text-text-tertiary"> O teclee las coordenadas.</span>}
+                  {!foto.falta && !foto.error && !foto.campo && !/x; y|u; z/.test(foto.ayuda) && foto.herramienta !== "inclinar" && !(esEditar(foto.herramienta) && !foto.transformando) && <span className="text-text-tertiary"> O teclee las coordenadas.</span>}
                   {foto.error && <strong className="font-semibold text-state-fail"> {foto.error}</strong>}
                   {!foto.error && foto.aviso && <span className="text-state-warn"> {foto.aviso}</span>}
                   {foto.terminable && (

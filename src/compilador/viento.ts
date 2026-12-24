@@ -44,6 +44,7 @@ import type { AccionCaso, CargaFisica, CasoFisico, ModeloFisico, Seccion, Vec2, 
 import { momentosRegion, puntoEnRegion, trozosSegmento, type Region } from "./poligonos.ts";
 import { distanciaARegion } from "./topologia.ts";
 import { motivosCasos, partesCaso, partesForjados, type Decision } from "./motivosViento.ts";
+import { forjadosCubierta } from "./vientoForjados.ts";
 import { calcularVientoCaras, SENTIDOS, type CaraViento, type Sentido, type VarianteViento } from "./vientoCaras.ts";
 import { medidasSeccion } from "./puntoFijo.ts";
 import {
@@ -255,7 +256,7 @@ export function calcularViento(m: ModeloFisico): CalculoViento | null {
     dadas.set(f.planta, f);
   }
   // Los casos y las cargas que genera no pueden estar ya en el modelo (los de las caras, al final)
-  const conCaras = !!(m.faldones?.length || m.fachadas?.length);
+  const conCaras = !!(m.faldones?.length || m.fachadas?.length) || forjadosCubierta(m, typeof v.rasante === "number" ? v.rasante : 0).length > 0;
   const reservados = new Set(conCaras ? [] : CASOS_VIENTO.map((c) => c.id));
   const repetidos = m.casos.filter((c) => reservados.has(c.id)).map((c) => c.id);
   if (repetidos.length) err("viento/caso-existente", `Los casos ${repetidos.join(", ")} son los del viento del programa: hay que renombrarlos o quitar el viento de las acciones.`, repetidos);
@@ -309,20 +310,50 @@ export function calcularViento(m: ModeloFisico): CalculoViento | null {
     return conGeometria.length ? [a, b] : [0, 0];
   };
   // LI3 (LI-f): las losas inclinadas de cada planta (no las rampas, que bajan), para la altura real de
-  // su cubierta: lo que sube sobre la cota de la planta es fachada de su banda
-  const faldones = new Map<number, { contorno: readonly Vec2[]; plano: PlanoLosa }[]>();
+  // su cubierta: lo que sube sobre la cota de la planta es fachada de su banda. Con su viento por zonas (`zonas`,
+  // viento-cubiertas.md §12), sólo las paredes: el empuje del faldón va ya en su presión
+  const faldones = new Map<number, { contorno: readonly Vec2[]; plano: PlanoLosa; zonas: boolean }[]>();
   for (const l of [...(m.losas ?? []), ...(m.panos ?? [])]) {
     const k = indice.get(l.planta);
     if (l.plano === undefined || k === undefined || !Array.isArray(l.contorno)) continue;
     const pl = planoDeLosa(l, (id) => (indice.has(id) ? (cotas[indice.get(id)!] ?? Number.NaN) : undefined));
     if (!pl || "error" in pl) continue;
     if (!faldones.has(k)) faldones.set(k, []);
-    faldones.get(k)!.push({ contorno: l.contorno, plano: pl });
+    faldones.get(k)!.push({ contorno: l.contorno, plano: pl, zonas: caras?.forjados.has(l.id) === true });
   }
+  /**
+   * La pared que sube sobre la planta k bajo sus faldones con zonas en la recta w: en cada extremo suyo, lo que está por
+   * encima de la planta (el hastial, el lado alto de un agua) o, si sigue otro faldón, el salto hasta él. La mayor de
+   * todas, así que la de un solo lado cuenta en los dos sentidos del viento.
+   */
+  const paredes = (k: number, t: 0 | 1, w: number): number => {
+    const s = (1 - t) as 0 | 1;
+    const tramos: { zonas: boolean; u: [number, number]; z: [number, number] }[] = [];
+    for (const f of faldones.get(k) ?? []) {
+      const c = f.contorno;
+      const us: number[] = [];
+      c.forEach((A, i) => {
+        const B = c[(i + 1) % c.length]!;
+        if (A[t] > w !== B[t] > w) us.push(A[s] + ((w - A[t]) / (B[t] - A[t])) * (B[s] - A[s]));
+      });
+      us.sort((x, y) => x - y);
+      const z = (u: number) => (t === 0 ? cotaPlano(f.plano, w, u) : cotaPlano(f.plano, u, w)) - cotas[k]!;
+      for (let i = 0; i + 1 < us.length; i += 2) tramos.push({ zonas: f.zonas, u: [us[i]!, us[i + 1]!], z: [z(us[i]!), z(us[i + 1]!)] });
+    }
+    let r = 0;
+    for (const a of tramos)
+      if (a.zonas)
+        for (const i of [0, 1] as const) {
+          const v = tramos.find((b) => b !== a && Math.abs(b.u[1 - i]! - a.u[i]) < 0.05);
+          r = Math.max(r, a.z[i] - (v ? v.z[1 - i]! : 0));
+        }
+    return r;
+  };
   /** Lo que sube la cubierta de la planta k sobre su cota en la coordenada w del ancho (eje t), m: el punto más alto de sus faldones en esa recta. */
   const subida = (k: number, t: 0 | 1, w: number): number => {
-    let r = 0;
+    let r = paredes(k, t, w);
     for (const f of faldones.get(k) ?? []) {
+      if (f.zonas) continue;
       const c = f.contorno;
       for (let i = 0; i < c.length; i++) {
         const [A, B] = [c[i]!, c[(i + 1) % c.length]!];
@@ -598,7 +629,8 @@ function hipotesisCaras(v: VientoCalculado, { faldones = [], fachadas = [] }: Pi
   const c = v.caras!;
   const de = (t: CaraViento["tipo"]) => c.caras.filter((x) => x.tipo === t).map((x) => x.id);
   const mano = c.caras.flatMap((x) => [...new Set(c.variantes.flatMap((va, i) => (x.casos[i]!.aMano ? [`${x.id} con ${va.sentido} (${coma(x.casos[i]!.zonas[0]!.cpe10)})`] : [])))]);
-  const cerrados = c.caras.filter((x) => x.tipo === "faldon" && !x.abierta).map((x) => x.id);
+  const cerrados = c.caras.filter((x) => x.tipo === "faldon" && !x.abierta && !x.forjado).map((x) => x.id);
+  const forjados = c.caras.filter((x) => x.forjado).map((x) => x.id);
   const porches = c.caras.filter((x) => x.abierta).map((x) => x.id);
   const phi = (id: string) => ((o) => (o === undefined ? "la obstrucción más desfavorable" : `φ = ${coma(o)} o menos`))(faldones.find((f) => f.id === id)?.obstruccion);
   const tablas = [...new Set(c.caras.flatMap((x) => x.casos.flatMap((k) => /^D\.\d+/.exec(k.tabla)?.[0] ?? [])))].sort((a, b) => Number(a.slice(2)) - Number(b.slice(2)));
@@ -607,15 +639,18 @@ function hipotesisCaras(v: VientoCalculado, { faldones = [], fachadas = [] }: Pi
   const cpis = c.variantes.flatMap((va, i) => ((k) => (k?.casos[i]!.cpi ? [`${coma(k.casos[i]!.cpi!)} con ${va.sentido}`] : []))(c.caras.find((x) => x.tipo === "fachada" && x.casos[i]!.cpi))).filter((x, i, o) => o.indexOf(x) === i);
   const alturas = [...new Set(c.caras.map((x) => `${coma(x.h)} m (qe = ${coma(x.qe, 3)} kN/m²)`))];
   return (
-    `El de ${[cerrados.length && `los faldones ${cerrados.join(", ")}`, de("fachada").length && `las fachadas ${de("fachada").join(", ")}`, porches.length && `los porches ${porches.join(", ")}`].filter(Boolean).join(" y de ")} va por zonas, con los coeficientes del Anejo D.3${tablas.length ? ` (tablas ${tablas.join(", ")})` : ""} y la presión a la altura de coronación, ${alturas.join(", ")}. ` +
+    `El de ${[forjados.length && `los forjados inclinados ${forjados.join(", ")}`, cerrados.length && `los faldones ${cerrados.join(", ")}`, de("fachada").length && `las fachadas ${de("fachada").join(", ")}`, porches.length && `los porches ${porches.join(", ")}`].filter(Boolean).join(" y de ")} va por zonas, con los coeficientes del Anejo D.3${tablas.length ? ` (tablas ${tablas.join(", ")})` : ""} y la presión a la altura de coronación, ${alturas.join(", ")}. ` +
     (porches.length
       ? `En los porches, los coeficientes suman las dos caras del tablero, hacia arriba y hacia abajo, con ${porches.map((id) => `${id}: ${phi(id)}`).join("; ")}; además, a un agua, la resultante a un cuarto del borde de barlovento, con el coeficiente de fuerza de la UNE-EN 1991-1-4 (tabla 7.6), y a dos aguas, el viento en un solo faldón. No cuenta el viento sobre sus pilares y vigas. `
+      : "") +
+    (forjados.length
+      ? `En los forjados inclinados la presión va perpendicular al faldón, por zonas, con el coeficiente de lo que recoge una vigueta (o el de 10 m² en una losa); su empuje horizontal sale de ella, y en la fuerza de la planta sólo cuentan las paredes. ${cerrados.length || de("fachada").length ? "" : "Donde la tabla da succión y presión van las dos, en casos distintos. Los aleros llevan por debajo la presión de la fachada que tienen al lado (UNE-EN 1991-1-4, 7.2.1(3)). El edificio se supone cerrado: sin la presión interior de los grandes huecos (art. 3.3.5-3). "}`
       : "") +
     (!cerrados.length && !de("fachada").length ? "" : `Cada pieza lleva el coeficiente de su área de influencia (el ancho que recoge por su menor vano). Donde la tabla da succión y presión van las dos, en casos distintos y sin mezclarlas en un faldón. Los aleros llevan por debajo la presión de la fachada que tienen al lado (UNE-EN 1991-1-4, 7.2.1(3)). ` +
     (interior.length
       ? `Con los grandes huecos de ${interior.join(", ")} entra el viento (art. 3.3.5): cpi = ${cpis.join("; ")}, igual en todas las caras de dentro y a la presión de coronación. Los casos van con los huecos abiertos y cerrados. No se cuenta lo que esa presión hace sobre el suelo o los forjados. `
       : `El edificio se supone cerrado: sin la presión interior de los grandes huecos (art. 3.3.5-3). `)) +
-    `El tablero y las paredes no arriostran.` +
+    (cerrados.length || porches.length || de("fachada").length ? `El tablero y las paredes no arriostran.` : "") +
     (mano.length ? ` Coeficientes escritos a mano, en lugar de los de la norma: ${mano.join("; ")}.` : "")
   );
 }

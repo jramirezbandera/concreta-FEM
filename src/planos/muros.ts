@@ -1,25 +1,35 @@
 /**
  * Fase PL, PL4 (`docs/fem3d/planos.md` §13): los muros de hormigón. Cada tramo, en alzado y visto desde su
- * cara derecha, con sus plantas, sus huecos, sus parrillas y sus refuerzos; y una sección de cada muro con
- * sus dos caras. Las barras, una a una, en su cuadro de despiece (`despieceMuros.ts`).
+ * cara derecha, con sus plantas, sus huecos y una barra de cada posición, con su número encima; debajo, el
+ * despiece de ese tramo, con las barras que son suyas (`docs/fem3d/muros.md` §17). Y una sección de cada
+ * muro con sus dos caras.
  */
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { ObraProyecto } from "../agente/obra.ts";
 import { DATOS_ARMADO } from "../comprobaciones/armado.ts";
 import { textoHorquillas, type ArmadoMuro, type BarrasMuro, type CaraMuro } from "../comprobaciones/armadoMuros.ts";
+import { colocarMarcas, deCara, deLasDos, dondeVa, posicionesTramo, separacionDe, type BarraAlzado, type PosicionAlzado } from "../comprobaciones/alzadoDespiece.ts";
+import { caraCorta, CARAS_POR_DEFECTO, carasMuro } from "../comprobaciones/carasMuro.ts";
 import { cercosDeBorde, despieceMuro, type Despiece, type GeometriaDespieceMuro } from "../comprobaciones/despieceMuros.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import type { ModeloFisico, Muro } from "../compilador/fisico.ts";
 import { datosDespieceMuro } from "../visor/datosDespiece.ts";
 import { anchoTexto, type OrigenPlano, type Primitiva, type Vec2 } from "./dibujo.ts";
-import type { Cuadro } from "./formato.ts";
+import { celdasDespiece } from "./formas.ts";
+import { COLUMNA, type Cuadro } from "./formato.ts";
 import { cortaCaja, Lienzo } from "./lienzo.ts";
 import { conSigno } from "./replanteo.ts";
 import { bandaMuro, comoNumeros, type Detalle } from "./zapatas.ts";
 
-export const ESCALA_MUROS = 50;
+/** Las escalas de los alzados: la primera a la que el muro cabe en la hoja a lo alto. */
+export const ESCALAS_MUROS = [50, 75, 100] as const;
+/** Lo que llevan un alzado y su rótulo además del muro, a lo alto, mm. */
+const FUERA_ALZADO = 32;
+export const escalaMuro = (m: MuroPlano, alto: number): number => ESCALAS_MUROS.find((e) => ((m.g.alto + (m.g.zapata?.h ?? 0)) * 1000) / e + FUERA_ALZADO <= alto) ?? ESCALAS_MUROS[ESCALAS_MUROS.length - 1]!;
 /** Lo que se dibuja a la izquierda de un alzado (los nombres de las plantas), mm. */
 export const MARGEN_ALZADO = 27;
+/** El círculo del número de una barra, mm. */
+const R_MARCA = 1.9;
 
 export interface MuroPlano {
   muro: Muro;
@@ -30,6 +40,8 @@ export interface MuroPlano {
   tramos: [number, number][];
   zBase: number;
   recubrimiento: number;
+  /** El eje de replanteo de cada tramo, si lo tiene. */
+  ejes: (string | null)[];
 }
 
 /** Un trozo de un tramo que cabe en la hoja. */
@@ -40,10 +52,10 @@ export interface TrozoMuro {
   hasta: number;
   parte: number;
   de: number;
+  escala: number;
 }
 
 const H = { titulo: 3.2, medidas: 2.2, texto: 1.8 } as const;
-const cent = (x: number) => String(Math.round(x * 100 + 1e-6));
 const mmACm = (x: number) => (x / 10).toFixed(1).replace(/\.0$/, "").replace(".", ",");
 const metros = (x: number) => x.toFixed(2).replace(".", ",");
 const textoMuro = (b: BarrasMuro) => `Ø${b.diametro}c/${mmACm(b.separacion)}`;
@@ -68,31 +80,77 @@ export function murosPlano(f: ModeloFisico, armado: ArmadoProyecto | undefined, 
       if (L > 1e-9) tramos.push([s, s + L]);
       s += L;
     }
-    muros.push({ muro: w, g: d.geometria, armado: a, despiece: despieceMuro(d.geometria, a, d.datos), tramos, zBase: cotas[f.plantas.findIndex((p) => p.id === w.desde)] ?? 0, recubrimiento: obra?.armado?.recubrimiento ?? DATOS_ARMADO.recubrimiento });
+    muros.push({ muro: w, g: d.geometria, armado: a, despiece: despieceMuro(d.geometria, a, d.datos), tramos, zBase: cotas[f.plantas.findIndex((p) => p.id === w.desde)] ?? 0, recubrimiento: obra?.armado?.recubrimiento ?? DATOS_ARMADO.recubrimiento, ejes: d.ejes });
   }
   return { muros, sin };
 }
 
 /** Los tramos de un muro, partidos en los que caben en `ancho` mm. */
-export function trozosMuro(m: MuroPlano, ancho: number): TrozoMuro[] {
-  const util = ((ancho - MARGEN_ALZADO - 10) * ESCALA_MUROS) / 1000;
+export function trozosMuro(m: MuroPlano, ancho: number, escala: number): TrozoMuro[] {
+  const util = ((ancho - MARGEN_ALZADO - 10) * escala) / 1000;
   return m.tramos.flatMap(([a, b], i) => {
     const n = Math.max(1, Math.ceil((b - a) / util - 1e-9));
-    return Array.from({ length: n }, (_, k): TrozoMuro => ({ m, tramo: i + 1, desde: a + ((b - a) * k) / n, hasta: a + ((b - a) * (k + 1)) / n, parte: k + 1, de: n }));
+    return Array.from({ length: n }, (_, k): TrozoMuro => ({ m, tramo: i + 1, desde: a + ((b - a) * k) / n, hasta: a + ((b - a) * (k + 1)) / n, parte: k + 1, de: n, escala }));
   });
 }
 
-export function detalleTrozo(q: TrozoMuro, nombre: (planta: string) => string): Detalle {
+/** Con más posiciones que éstas en un trozo, un alzado por cara: juntas no se leen. */
+const MUCHAS = 22;
+export const porCaras = (q: TrozoMuro, trozos: readonly TrozoMuro[]): boolean => posicionesTrozo(q, trozos).length > MUCHAS;
+
+/** Las que van en un alzado: todas o las de una cara. Lo que abraza las dos (dinteles, cercos), sólo en el de la derecha. */
+const deAlzado = (ps: readonly PosicionAlzado[], cara: CaraMuro | null) => ps.filter((x) => !cara || (deLasDos(x) ? cara === "derecha" : deCara(x, cara)));
+
+/** Las posiciones de un trozo, con las barras que son suyas; las demás de la esquina de al lado, con las que se cuentan allí. */
+function posicionesTrozo(q: TrozoMuro, trozos: readonly TrozoMuro[]): PosicionAlzado[] {
+  const { g, despiece } = q.m;
+  return posicionesTramo(despiece, { largo: g.largo, ...(g.cerrado ? { cerrado: true } : {}), tramos: trozos.map((x) => [x.desde, x.hasta] as const) }, trozos.indexOf(q));
+}
+
+const origenMuro = (muro: string, ruta: string): OrigenPlano => ({ tipo: "armado", de: "muros", partes: [{ pieza: muro, clave: muro }], ruta });
+/** El refuerzo del que sale una posición, si sale de uno. */
+const refuerzoDe = (origen: string, a: ArmadoMuro) => a.refuerzos?.[Number(/^refuerzos\.(\d+)$/.exec(origen)?.[1] ?? -1)];
+const rutaDe = (origen: string) => (origen.startsWith("refuerzos.") ? `${origen}.barras` : origen);
+
+/** El despiece de un trozo, en `columnas`: las barras que se cuentan en él. Da hasta dónde llega. */
+function despieceTrozo(l: Lienzo, q: TrozoMuro, ps: readonly PosicionAlzado[], v: number, columnas: number): number {
+  const L = q.hasta - q.desde;
+  const suyas = ps.filter((x) => x.n > 0).map((x) => {
+    const s = separacionDe(x.p, q.m.armado);
+    const r = refuerzoDe(x.p.origen, q.m.armado);
+    if (r) {
+      // Un refuerzo no va en toda la pared: dónde está su recuadro, a lo largo y a lo alto
+      const [s0, s1] = [Math.max(r.s[0] - q.desde, 0), Math.min(r.s[1] - q.desde, L)];
+      const [z0, z1] = [Math.max(r.z[0] - q.m.zBase, 0), Math.min(r.z[1] - q.m.zBase, q.m.g.alto)];
+      return { ...x.p, n: x.n, que: `refuerzo ${r.direccion}, cara ${(q.m.g.caras ?? CARAS_POR_DEFECTO)[r.cara]}, cada ${mmACm(r.barras.separacion)} cm. Sólo de ${metros(s0)} a ${metros(s1)} m del principio y de ${metros(z0)} a ${metros(z1)} m de altura` };
+    }
+    return { ...x.p, n: x.n, que: `${x.p.que}${s === null || /cada/.test(x.p.que) ? "" : `, cada ${mmACm(s)} cm`}. ${dondeVa(x, L)}` };
+  });
+  return celdasDespiece(l, suyas, 0, v, columnas, (p) => origenMuro(q.m.g.muro, rutaDe(p.origen)));
+}
+
+/** El despiece de un trozo en un dibujo suyo: cuando con su alzado no cabe en la hoja. */
+export function detalleDespiece(q: TrozoMuro, trozos: readonly TrozoMuro[], cara: CaraMuro | null = null): Detalle {
+  const l = new Lienzo(q.escala);
+  l.texto(`Despiece del ${tituloTrozo(q, cara).replace(/^M/, "m")}`, 0, 0, H.titulo, { negrita: true });
+  despieceTrozo(l, q, deAlzado(posicionesTrozo(q, trozos), cara), H.titulo + 3, 2);
+  return l.dibujo(`muro-${q.m.g.muro}-${q.tramo}-${q.parte}${cara ? `-${cara}` : ""}-despiece`);
+}
+
+const tituloTrozo = (q: TrozoMuro, cara: CaraMuro | null) => `Muro ${q.m.g.muro}${q.m.tramos.length > 1 ? `, tramo ${q.tramo}` : ""}${q.m.ejes[q.tramo - 1] ? ` (eje ${q.m.ejes[q.tramo - 1]})` : ""}${q.de > 1 ? `, parte ${q.parte} de ${q.de}` : ""}${cara ? `: cara ${(q.m.g.caras ?? CARAS_POR_DEFECTO)[cara]}` : ""}`;
+
+export function detalleTrozo(q: TrozoMuro, trozos: readonly TrozoMuro[], nombre: (planta: string) => string, conDespiece = true, cara: CaraMuro | null = null): Detalle {
   const { m } = q;
   const { g, armado: a } = m;
-  const l = new Lienzo(ESCALA_MUROS);
+  const l = new Lienzo(q.escala);
   const [S0, S1] = [q.desde, q.hasta];
   const [t0, t1] = m.tramos[q.tramo - 1]!;
   const X = (s: number) => MARGEN_ALZADO + l.mm(s - S0);
   const W = l.mm(S1 - S0);
-  const de = (ruta: string): OrigenPlano => ({ tipo: "armado", de: "muros", partes: [{ pieza: g.muro, clave: g.muro }], ruta });
-  l.texto(`Muro ${g.muro}${m.tramos.length > 1 ? `, tramo ${q.tramo}` : ""}${q.de > 1 ? ` (parte ${q.parte} de ${q.de})` : ""}`, 0, 0, H.titulo, { negrita: true });
-  l.texto(`Espesor ${metros(g.espesor)} m. Visto desde su cara derecha`, 0, H.titulo + 1.4, H.medidas);
+  const de = (origen: string): OrigenPlano => origenMuro(g.muro, rutaDe(origen));
+  const caras = g.caras ?? CARAS_POR_DEFECTO;
+  l.texto(tituloTrozo(q, cara), 0, 0, H.titulo, { negrita: true });
+  l.texto(`Espesor ${metros(g.espesor)} m. Visto desde la cara ${caras.derecha}`, 0, H.titulo + 1.4, H.medidas);
   const V0 = H.titulo + H.medidas + 9 + l.mm(g.alto);
   const Y = (z: number) => V0 - l.mm(z);
   // ─── El muro, sus plantas y sus huecos ───
@@ -116,116 +174,123 @@ export function detalleTrozo(q: TrozoMuro, nombre: (planta: string) => string): 
     l.linea("huecos", [[u0, v1], [u1, v0]]);
     // Lo que mide, dentro y arriba, donde no llegan las diagonales; si no cabe, encima
     const t = `${metros(h.hasta - h.desde)} × ${metros(h.z1 - h.z0)}`;
-    const cabe = u1 - u0 > anchoTexto(t, H.texto) + 7 && v1 - v0 > 10;
+    const cabe = u1 - u0 > anchoTexto(t, H.texto) + 3 && v1 - v0 > 10;
     l.texto(t, (u0 + u1) / 2, cabe ? v0 + 1 : v0 - 0.8, H.texto, { h: "centro", ...(cabe ? {} : { v: "base" as const }) });
   }
-  // ─── Las parrillas: una barra de cada una ───
-  const lejos = (s: number, xs: readonly { desde: number; hasta: number }[], m_: number) => xs.every((h) => s < h.desde - m_ || s > h.hasta + m_);
-  const enRefuerzo = (a.refuerzos ?? []).map((r) => ({ desde: r.s[0], hasta: r.s[1] }));
-  const libreS = (s: number) => lejos(s, huecos, 0.15);
-  const L = S1 - S0;
-  // Lo que ocupa el rótulo de cada dintel con armado propio
-  const textoDintel = (h: (typeof huecos)[number]) => {
-    const i = g.huecos.indexOf(h);
-    const d = a.dinteles?.[`${g.muro}:H${i + 1}`];
-    return d && `Dintel ${i + 1}: inf. ${d.inferior.n}Ø${d.inferior.diametro}, sup. ${d.superior.n}Ø${d.superior.diametro}, cØ${d.cercos.diametro}c/${mmACm(d.cercos.separacion)}`;
-  };
-  const enDintel = huecos.flatMap((h) => {
-    const t = textoDintel(h);
-    const w = t ? (anchoTexto(t, H.texto) / 2 + 2) * l.k : 0;
-    return t ? [{ desde: (h.desde + h.hasta) / 2 - w, hasta: (h.desde + h.hasta) / 2 + w, z: h.z1 }] : [];
-  });
-  const elegir = (xs: readonly number[], usados: readonly number[], separa: number) => {
-    const lejosDeOtras = (x: number) => usados.every((u) => Math.abs(u - x) > separa);
-    const buenas = [(x: number) => lejos(x, enRefuerzo, 0.12) && lejos(x, enDintel, 0) && lejosDeOtras(x), (x: number) => lejos(x, enDintel, 0) && lejosDeOtras(x), lejosDeOtras, () => true];
-    for (const vale of buenas) {
-      const x = xs.find((y) => libreS(y) && vale(y));
-      if (x !== undefined) return x;
-    }
-    return xs[0]!;
-  };
-  const fr = (a0: number, b0: number, ts: readonly number[]) => ts.map((t) => a0 + t * (b0 - a0));
-  const usadosS: number[] = [];
-  const [pz0, pz1] = [g.plantas[0]!.z, g.plantas[1]?.z ?? g.alto];
-  CARAS.forEach((cara) => {
-    const b = a.vertical[cara];
-    const s = elegir(fr(S0, S1, Array.from({ length: 44 }, (_, i) => 0.07 + i * 0.02)), usadosS, 5 * l.k);
-    usadosS.push(s);
-    l.marcar(de(`vertical.${cara}`), () => {
-      for (let k = 0; k + 1 < g.plantas.length; k++) {
-        const [p0, p1] = [g.plantas[k]!, g.plantas[k + 1]!];
-        const suyas = m.despiece.posiciones.filter((p) => p.origen === `vertical.${cara}` && p.papel === "vertical" && p.que.endsWith(`${p0.id} → ${p1.id}`));
-        const x = suyas.reduce<(typeof suyas)[number] | undefined>((y, p) => (!y || p.n > y.n ? p : y), undefined);
-        if (!x) continue;
-        const ultima = k + 2 === g.plantas.length;
-        const pat = ultima && x.forma.tramos.length > 1 ? Math.min(...x.forma.tramos) : 0;
-        const recto = Math.max(...x.forma.tramos);
-        const u = X(s) + (k % 2) * 0.8;
-        l.linea("armadura", [[u, Y(p0.z)], [u, Y(p0.z + recto)], ...(pat ? [[u + l.mm(pat), Y(p0.z + recto)] as [number, number]] : [])]);
-        const t = `${cara === "izquierda" ? "Izq." : "Dcha."} ${textoMuro(b)} L=${cent(x.largo)}`;
-        const semi = anchoTexto(t, H.texto) / 2 + 0.8;
-        // A la altura de su planta en que no pisa el rótulo de un dintel ni una horizontal
-        const estorban = [...enDintel.filter((d) => u > X(d.desde) - 1 && u - 3 < X(d.hasta) + 1).map((d) => [Y(d.z) - 6.4, Y(d.z) - 1] as const), ...(k ? [] : [0.12, 0.26].map((q) => [Y(pz0 + q * (pz1 - pz0)) - 0.3, Y(pz0 + q * (pz1 - pz0)) + 0.3] as const))];
-        const alturas = [k ? 0.5 : 0.66, 0.6, 0.7, 0.5, 0.75, 0.8, 0.4, 0.3, 0.2].map((q) => Y(p0.z + q * (p1.z - p0.z)));
-        const v = alturas.find((y) => y - semi > Y(p1.z) && y + semi < Y(p0.z) && estorban.every(([a0, a1]) => y + semi < a0 || y - semi > a1)) ?? alturas[0]!;
-        l.texto(t, u - 0.8, v, H.texto, { h: "centro", v: "base", giro: 90 });
-      }
-    });
-  });
-  const usadosZ: number[] = [];
-  CARAS.forEach((cara) => {
-    const b = a.horizontal[cara];
-    const z = pz0 + (cara === "izquierda" ? 0.12 : 0.26) * (pz1 - pz0);
-    usadosZ.push(z);
-    // Se corta en los huecos que encuentra
-    const cortan = huecos.filter((h) => z > h.z0 && z < h.z1).sort((x, y) => x.desde - y.desde);
-    const puntos = [S0, ...cortan.flatMap((h) => [Math.max(h.desde, S0), Math.min(h.hasta, S1)]), S1];
-    const medio = (anchoTexto(`Dcha. ${textoMuro(b)}`, H.texto) / 2 + 1) * l.k;
-    const cabe = (s: number) => s - medio > S0 && s + medio < S1 && lejos(s, cortan, medio) && usadosS.every((u) => s + medio < u - 3.4 * l.k || s - medio > u + 1.4 * l.k);
-    const candidatos = [0.62, ...Array.from({ length: 45 }, (_, i) => 0.06 + i * 0.02)].map((t) => S0 + L * t);
-    const rotulo = candidatos.find((s) => cabe(s) && lejos(s, enRefuerzo, medio)) ?? candidatos.find(cabe);
-    l.marcar(de(`horizontal.${cara}`), () => {
-      for (let i = 0; i < puntos.length; i += 2) if (puntos[i + 1]! - puntos[i]! > 0.1) l.linea("armadura", [[X(puntos[i]!) + 1, Y(z)], [X(puntos[i + 1]!) - 1, Y(z)]]);
-      // Si no cabe en ningún sitio, fuera, en su punta
-      const t = `${cara === "izquierda" ? "Izq." : "Dcha."} ${textoMuro(b)}`;
-      if (rotulo !== undefined) l.texto(t, X(rotulo), Y(z) - 0.8, H.texto, { h: "centro", v: "base" });
-      else l.texto(t, X(S0) - 1.2, Y(z), H.texto, { h: "derecha", v: "medio" });
-    });
-  });
-  const puestosR: [number, number][] = [];
-  // ─── Los refuerzos, los dinteles y los cercos de borde ───
-  (a.refuerzos ?? []).forEach((r, i) => {
+  // ─── Una barra de cada posición, con su número encima ───
+  type Caja = [number, number, number, number];
+  const ps = deAlzado(posicionesTrozo(q, trozos), cara);
+  /** El recuadro de cada refuerzo en el papel, por el número de su barra. */
+  const zonas = new Map<number, Caja>();
+  for (const x of ps) {
+    const r = refuerzoDe(x.p.origen, a);
+    if (!r) continue;
     const [s0, s1] = [Math.max(r.s[0], S0), Math.min(r.s[1], S1)];
     const [z0, z1] = [Math.max(r.z[0] - m.zBase, 0), Math.min(r.z[1] - m.zBase, g.alto)];
-    if (!(s1 - s0 > 1e-6 && z1 - z0 > 1e-6)) return;
-    l.marcar(de(`refuerzos.${i}.barras`), () => {
-      // El de la cara de atrás (la izquierda), un poco metido: dos en el mismo sitio se ven los dos
-      const e = r.cara === "izquierda" ? 0.9 : 0;
-      l.rect("armaduraOtra", X(s0) + e, Y(z1) + e, l.mm(s1 - s0) - 2 * e, l.mm(z1 - z0) - 2 * e);
-      const t = anchoTexto(`R${i + 1}`, H.texto, true);
-      const libre = (u: number, v: number) => usadosS.every((s) => u + t / 2 + 0.6 < X(s) - 3 || u - t / 2 - 0.6 > X(s) + 1.2) && usadosZ.every((z) => v + 1.6 < Y(z) - 3 || v - 1.6 > Y(z)) && g.plantas.every((p) => Math.abs(Y(p.z) - v) > 1.8) && huecos.every((h) => u + t / 2 < X(h.desde) || u - t / 2 > X(h.hasta) || v + 1.2 < Y(h.z1) - 7 || v - 1.2 > Y(h.z0)) && puestosR.every(([a0, b0]) => Math.abs(a0 - u) > t + 1 || Math.abs(b0 - v) > 3);
-      const sitios = [0.5, 0.3, 0.7, 0.15, 0.85, 0.4, 0.6, 0.93, 0.07].flatMap((y) => [0.5, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88].map((x): [number, number] => [X(s0 + x * (s1 - s0)), Y(z1 - y * (z1 - z0))]));
-      const [u, v] = sitios.find(([x, y]) => libre(x, y)) ?? sitios[0]!;
-      puestosR.push([u, v]);
-      l.texto(`R${i + 1}`, u, v, H.texto, { h: "centro", v: "medio", negrita: true });
-    });
-  });
-  huecos.forEach((h) => {
-    const id = `${g.muro}:H${g.huecos.indexOf(h) + 1}`;
-    const texto = textoDintel(h);
-    if (!texto) return;
-    l.marcar(de(`dinteles.${id}.inferior`), () => {
-      const u = [X(h.desde) - 6, X(h.hasta) + 6] as const;
-      l.linea("armadura", [[u[0], Y(h.z1) - 1.4], [u[1], Y(h.z1) - 1.4]]);
-      l.texto(texto, (u[0] + u[1]) / 2, Y(h.z1) - 4.2, H.texto, { h: "centro", v: "base" });
-    });
-  });
-  if (a.cercosBorde && a.cercosBorde.separacion > 0) {
+    // El de la cara de atrás (la izquierda), un poco metido: dos en el mismo sitio se ven los dos
+    const e = r.cara === "izquierda" ? 0.9 : 0;
+    if (s1 - s0 > 1e-6 && z1 - z0 > 1e-6) zonas.set(x.p.marca, [X(s0) + e, X(s1) - e, Y(z1) + e, Y(z0) - e]), l.marcar(de(x.p.origen), () => l.rect("armaduraOtra", X(s0) + e, Y(z1) + e, l.mm(s1 - s0) - 2 * e, l.mm(z1 - z0) - 2 * e));
+  }
+  if (a.cercosBorde && a.cercosBorde.separacion > 0 && cara !== "izquierda") {
     const { bordes } = cercosDeBorde(g, a.cercosBorde.separacion);
     l.marcar(de("cercosBorde"), () => {
       for (const b of bordes) for (const z of b.filas) if (b.hasta > S0 && b.desde < S1) l.linea("cercos", [[X(Math.max(b.desde, S0)), Y(z)], [X(Math.min(b.hasta, S1)), Y(z)]]);
     });
   }
+  // Lo que ya está escrito dentro del alzado: lo que mide cada hueco cuando no cabe dentro de él
+  const escrito = huecos.map((h): Caja => {
+    const [u, medio] = [(X(Math.max(h.desde, S0)) + X(Math.min(h.hasta, S1))) / 2, anchoTexto(`${metros(h.hasta - h.desde)} × ${metros(h.z1 - h.z0)}`, H.texto) / 2 + 0.5];
+    return [u - medio, u + medio, Y(h.z1) - 3.4, Y(h.z1) + 3.4];
+  });
+  const Uen = (s: number) => X(s + S0);
+  const marcas = colocarMarcas(ps, {
+    radio: (R_MARCA + 0.3) * l.k,
+    huecos: huecos.map((h) => ({ ...h, desde: h.desde - S0, hasta: h.hasta - S0 })),
+    ocupado: [
+      ...escrito.map(([u0, u1, v0, v1]) => [(u0 - MARGEN_ALZADO) * l.k, (u1 - MARGEN_ALZADO) * l.k, (V0 - v1) * l.k, (V0 - v0) * l.k] as const),
+      // Ni sobre la línea de una planta ni sobre el borde de un refuerzo
+      ...g.plantas.map((p) => [0, S1 - S0, p.z, p.z] as const),
+      ...(a.refuerzos ?? []).filter((r) => !cara || r.cara === cara).flatMap((r) => {
+        const [s0, s1, z0, z1] = [r.s[0] - S0, r.s[1] - S0, r.z[0] - m.zBase, r.z[1] - m.zBase];
+        return [[s0, s1, z0, z0], [s0, s1, z1, z1], [s0, s0, z0, z1], [s1, s1, z0, z1]] as const;
+      }),
+    ],
+  });
+  const segmento = (b: BarraAlzado): [[number, number], [number, number]] => (b.eje === "z" ? [[Uen(b.en), Y(b.desde)], [Uen(b.en), Y(b.hasta)]] : [[Uen(b.desde), Y(b.en)], [Uen(b.hasta), Y(b.en)]]);
+  const cajas: Caja[] = [...escrito, ...marcas.map((x): Caja => [Uen(x.en[0]) - R_MARCA, Uen(x.en[0]) + R_MARCA, Y(x.en[1]) - R_MARCA, Y(x.en[1]) + R_MARCA])];
+  // Una línea de planta se lee mal con un texto encima
+  const niveles: [[number, number], [number, number]][] = g.plantas.map((p) => [[X(S0), Y(p.z)], [X(S1), Y(p.z)]]);
+  // Ni sobre el borde de un refuerzo
+  for (const [u0, u1, v0, v1] of zonas.values()) niveles.push([[u0, v0], [u1, v0]], [[u0, v1], [u1, v1]], [[u0, v0], [u0, v1]], [[u1, v0], [u1, v1]]);
+  const libre = (k: Caja, suya: number) =>
+    k[0] > X(S0) + 0.3 && k[1] < X(S1) - 0.3 && k[2] > Y(g.alto) + 0.3 && k[3] < Y(0) - 0.3 &&
+    cajas.every((y) => k[1] < y[0] || k[0] > y[1] || k[3] < y[2] || k[2] > y[3]) &&
+    [...marcas.filter((_, i) => i !== suya).map((x) => segmento(x.barra)), ...niveles].every(([p, z]) => !cortaCaja(p, z, k)) &&
+    huecos.every((h) => k[1] < X(h.desde) || k[0] > X(h.hasta) || k[3] < Y(h.z1) || k[2] > Y(h.z0));
+  // Qué es cada recuadro a trazos, dentro de él o pegado a él: es lo primero que se pregunta quien lo ve
+  for (const x of marcas) {
+    const [zona, y] = [zonas.get(x.marca), ps.find((k) => k.p.marca === x.marca)!];
+    if (!zona) continue;
+    const r = refuerzoDe(y.p.origen, a)!;
+    const [z0, z1, w0, w1] = zona;
+    const corto = `${x.marca}: refuerzo ${textoMuro(r.barras)}`;
+    const sitios = (t: string, lejos: boolean) => {
+      const w = anchoTexto(t, H.texto);
+      const cada = (u0: number, u1: number) => (u1 < u0 ? [] : [...Array.from({ length: Math.floor((u1 - u0) / 2) + 1 }, (_, k) => u0 + 2 * k), u1]);
+      const en = (filas: number[], us: number[]) => filas.flatMap((v) => us.map((u) => ({ t, k: [u, u + w, v, v + 2.5] as Caja })));
+      const [dentro, fuera] = [[w0 + 0.5, w1 - 3], [w1 + 0.5, w0 - 3]];
+      // Sin sitio a su lado, unas filas más allá: el número dice de cuál es
+      if (lejos) return en(Array.from({ length: 12 }, (_, k) => [w0 - 3 - 2.6 * (k + 1), w1 + 0.5 + 2.6 * (k + 1)]).flat(), cada(z0 + 0.8, Math.max(z0 + 0.8, z1 - w / 2)));
+      // Dentro; por debajo o por encima, sin pasarse de sus lados; al lado; y por debajo o por encima, asomando
+      return [...en(dentro, cada(z0 + 0.8, z1 - w - 0.8)), ...en(fuera, cada(z0 + 0.8, Math.max(z0 + 0.8, z1 - w))), ...en(dentro, [z1 + 2, z0 - w - 2]), ...en(fuera, cada(z0 - w / 2, z1 - w / 2))];
+    };
+    const sitio = [...sitios(`${corto}, cara ${caras[r.cara]}`, false), ...sitios(corto, false), ...sitios(corto, true), ...sitios(`${x.marca}: refuerzo`, true)].find((s) => libre(s.k, -1));
+    if (!sitio) continue;
+    cajas.push(sitio.k);
+    l.marcar(de(y.p.origen), () => l.texto(sitio.t, sitio.k[0], sitio.k[3] - 0.5, H.texto, { v: "base" }));
+  }
+  marcas.forEach((x, i) => {
+    const { p } = ps.find((y) => y.p.marca === x.marca)!;
+    const [u, v] = [Uen(x.en[0]), Y(x.en[1])];
+    l.marcar(de(p.origen), () => {
+      const [p0, p1] = segmento(x.barra);
+      const pie = x.barra.eje === "z";
+      const capa = p.papel === "cercos" ? "cercos" : "armadura";
+      // La barra se corta en el círculo, para que se lea el número
+      const trozo = (y0: [number, number], y1: [number, number]) => {
+        if (Math.hypot(y1[0] - y0[0], y1[1] - y0[1]) > 0.2) l.linea(capa, [y0, y1]);
+      };
+      if (pie) (p0[1] > v + R_MARCA && trozo(p0, [u, v + R_MARCA])), (p1[1] < v - R_MARCA && trozo([u, v - R_MARCA], p1));
+      else (p0[0] < u - R_MARCA && trozo(p0, [u - R_MARCA, v])), (p1[0] > u + R_MARCA && trozo([u + R_MARCA, v], p1));
+      l.circulo("simbolos", u, v, R_MARCA);
+      l.texto(String(p.marca), u, v, H.texto, { h: "centro", v: "medio", negrita: true });
+      // La que se cuenta en otro tramo no está en este despiece: de cuál es
+      const suyo = ps.find((y) => y.p.marca === x.marca)!.n ? null : trozos.find((y) => posicionesTrozo(y, trozos).some((k) => k.p.marca === x.marca && k.n > 0));
+      if (suyo) {
+        const t = `del tramo ${suyo.tramo}`;
+        const w = anchoTexto(t, H.texto);
+        const k = [v + R_MARCA + 0.4, v - R_MARCA - 2.9].flatMap((y) => [u - w / 2, X(S1) - w - 0.8, X(S0) + 0.8].map((q): Caja => [q, q + w, y, y + 2.5])).find((y) => Math.abs((y[0] + y[1]) / 2 - u) < w && libre(y, i));
+        if (k) cajas.push(k), l.texto(t, k[0], k[3] - 0.5, H.texto, { v: "base" });
+      }
+      // Y lo que es, junto a ella, si cabe sin pisar nada: lo demás lo dice el despiece
+      if (p.papel !== "vertical" && p.papel !== "horizontal") return;
+      const s = separacionDe(p, a);
+      const cara = x.barra.cara;
+      const t = `${cara ? `${caraCorta(caras[cara])} ` : ""}Ø${p.diametro}${s ? `c/${mmACm(s)}` : ""}`;
+      const w = anchoTexto(t, H.texto);
+      for (const d of [1, -1]) {
+        const c0 = R_MARCA + 0.8;
+        const k: Caja = pie ? (d > 0 ? [u - 2.9, u - 0.4, v - c0 - w, v - c0] : [u - 2.9, u - 0.4, v + c0, v + c0 + w]) : d > 0 ? [u + c0, u + c0 + w, v - 2.9, v - 0.4] : [u - c0 - w, u - c0, v - 2.9, v - 0.4];
+        const [largo0, largo1] = pie ? [p1[1], p0[1]] : [p0[0], p1[0]];
+        const enBarra = pie ? k[2] > largo0 && k[3] < largo1 : k[0] > largo0 && k[1] < largo1;
+        if (!enBarra || !libre(k, i)) continue;
+        cajas.push(k);
+        if (pie) l.texto(t, u - 0.8, (k[2] + k[3]) / 2, H.texto, { h: "centro", v: "base", giro: 90 });
+        else l.texto(t, (k[0] + k[1]) / 2, v - 0.8, H.texto, { h: "centro", v: "base" });
+        break;
+      }
+    });
+  });
   // ─── Sus cotas y con qué sigue ───
   const D = Y(-(hz ?? 0));
   const cadena = (xs: readonly number[], v: number) => {
@@ -251,7 +316,8 @@ export function detalleTrozo(q: TrozoMuro, nombre: (planta: string) => string): 
     const x = l.P[i]!;
     if (x.tipo === "texto" && !x.texto) l.P.splice(i, 1);
   }
-  return l.dibujo(`muro-${g.muro}-${q.tramo}-${q.parte}`);
+  if (conDespiece) despieceTrozo(l, q, ps, v + H.texto + 5, Math.max(2, Math.floor((X(S1) + 12) / COLUMNA)));
+  return l.dibujo(`muro-${g.muro}-${q.tramo}-${q.parte}${cara ? `-${cara}` : ""}`);
 }
 
 /** Un metro de muro cortado en horizontal, con las barras de sus dos caras. */
@@ -283,10 +349,13 @@ export function seccionMuro(m: MuroPlano): Detalle {
       for (const u of [0.28, 0.72]) l.linea("cercos", [[x0 + L * u + 1.4, v0 + r], [x0 + L * u, v0 + r], [x0 + L * u, v0 + t - r], [x0 + L * u + 1.4, v0 + t - r]]);
     });
   l.cota([x0, v0], [x0, v0 + t], [x0 - 4.4, v0], metros(g.espesor));
-  const texto = (cara: CaraMuro) => `Cara ${cara}: horizontal ${textoMuro(a.horizontal[cara])}, vertical ${textoMuro(a.vertical[cara])}`;
+  const texto = (cara: CaraMuro) => `Cara ${(g.caras ?? CARAS_POR_DEFECTO)[cara]}: horizontal ${textoMuro(a.horizontal[cara])}, vertical ${textoMuro(a.vertical[cara])}`;
   l.texto(texto("izquierda"), x0, v0 - 1.4, H.texto, { v: "base" });
   l.texto(texto("derecha"), x0, v0 + t + 1.6, H.texto);
   if (a.horquillas) l.texto(`Horquillas ${textoHorquillas(a.horquillas)}`, x0, v0 + t + 4.5, H.texto);
+  // Lo que va repartido por todo el muro, sin un sitio en los alzados: las horquillas
+  const sueltas = m.despiece.posiciones.filter((p) => !p.sitios?.length).map((p) => ({ ...p, que: `${p.que}. En todo el muro` }));
+  if (sueltas.length) celdasDespiece(l, sueltas, 0, v0 + t + 9, 1, (p) => origenMuro(g.muro, rutaDe(p.origen)));
   return l.dibujo(`muro-${g.muro}-seccion`);
 }
 
@@ -343,9 +412,14 @@ export function cuadroEsquema(f: ModeloFisico, ids: readonly string[]): Cuadro {
       const s1 = d / 2 + Math.min(3.5, d / 4);
       P.push({ tipo: "linea", capa: "simbolos", puntos: [en(s0, t), en(s1, t)] }, { tipo: "linea", capa: "simbolos", puntos: [en(s1 - 1.2, t + 0.5), en(s1, t), en(s1 - 1.2, t - 0.5)] });
       if (d >= 20) {
-        for (const [letra, lado] of [["I", 1], ["D", -1]] as const) colocar(letra, [0.16, 0.25, 0.8].map((s) => en(d * s, lado * (grueso + 1.7))));
+        const caras = carasMuro(f, w);
+        for (const [cara, lado] of [["izquierda", 1], ["derecha", -1]] as const) {
+          const letra = caraCorta(caras[cara]);
+          const aparta = grueso + 1.2 + (Math.abs(u[1]) * anchoTexto(letra, 1.8)) / 2 + Math.abs(u[0]) * 0.8;
+          colocar(letra, [0.16, 0.25, 0.8].map((s) => en(d * s, lado * aparta)));
+        }
       }
     }
   }
-  return { titulo: "Esquema de los muros", filas: [{ tipo: "dibujo", dibujo: P, alto: (y1 - y0) * e + 2 * MY }, { tipo: "nota", texto: "La flecha es el sentido de cada tramo (T1, T2…): a su izquierda queda la cara izquierda (I) y a su derecha, la derecha (D)." }] };
+  return { titulo: "Esquema de los muros", filas: [{ tipo: "dibujo", dibujo: P, alto: (y1 - y0) * e + 2 * MY }, { tipo: "nota", texto: "La flecha es el sentido de cada tramo: su alzado empieza por la izquierda en el origen de la flecha." }] };
 }

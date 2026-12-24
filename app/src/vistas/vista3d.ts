@@ -73,6 +73,7 @@ import type { Alambrico } from "../../../src/visor/alambrico.ts";
 import { pintarUnion, sitiosUniones, unionEn, type Uniones } from "./uniones.ts";
 import type { Solido } from "../../../src/visor/solido.ts";
 import type { Geometria3D } from "../../../src/visor/datos.ts";
+import type { Armaduras3D } from "../../../src/visor/armaduras3d.ts";
 import { CLASE_BASE, CLASE_CERCO, CLASE_CERCOS, CLASE_FALTA, CLASE_HORQUILLA, SIN_OBJETO, type Diagramas3D } from "../../../src/visor/diagramas3d.ts";
 import type { MallaIsovalores } from "../../../src/visor/isovalores3d.ts";
 import { SIN_BANDA, type Pilares3D } from "../../../src/visor/pilares3d.ts";
@@ -81,7 +82,8 @@ import { CLASES_CARGA, COLOR_CARGA, type Cargas3D } from "../../../src/visor/car
 import type { ExtremoDeformada } from "../../../src/visor/datos.ts";
 import { pintura, rellenoTema } from "../lienzo/pintura.ts";
 import { CAJA_VACIA, Degradado, Suelo3D } from "./fondo.ts";
-import { fuente, textoConHalo, Vista, type Colores, type Entorno } from "./motor.ts";
+import { fuente, textoConHalo, Vista, type Colores, type Entorno, type Rect } from "./motor.ts";
+import { MATERIAL_ARMADURAS, mallaArmaduras } from "./armaduras.ts";
 import { MATERIALES_3D } from "./renderer.ts";
 import type { ModoMedir } from "../../../src/visor/medir.ts";
 import { engancharSegmentos3D, limpio3D, medir3D, sobreEjes, type Enganche3D, type Proyector, type TipoEnganche3D } from "../../../src/visor/medir3d.ts";
@@ -245,6 +247,8 @@ const MARGEN_3D = { lado: 28, arriba: 56, abajo: 60 };
 const CATEGORIAS = ["#8fb3d9", "#e3a972", "#9cc59b", "#d98f8f", "#b39ddb", "#d4c27a", "#80cbc4", "#c9a6a0", "#a9b4c2", "#e6b0c8"];
 /** Opacidad del translúcido. */
 const OPACIDAD_TRANSLUCIDO = 0.35;
+/** La del hormigón con sus barras dentro: que se vean también las del fondo. */
+const OPACIDAD_CON_ARMADURAS = 0.14;
 /** Lado de un asa de la caja de sección (px) y lo que hay que acercarse para cogerla. */
 const ASA = { lado: 9, radio: 10 };
 /** Una caja de sección no puede quedar más estrecha (m). */
@@ -304,6 +308,8 @@ const MAT = {
   aristas: new LineBasicMaterial({ transparent: true, opacity: 0.55 }),
   /** La caja de sección. */
   caja: new LineBasicMaterial({ transparent: true, opacity: 0.9, depthTest: false }),
+  /** Las barras del armado. */
+  armaduras: MATERIAL_ARMADURAS,
 };
 /**
  * Las aristas del sólido, un poco hacia la cámara (2·10⁻⁴ de su distancia: 1,6 cm a 80 m) para que
@@ -372,6 +378,10 @@ export class Vista3D extends Vista {
   private diag: Diagramas3D | null = null;
   private iso: MallaIsovalores | null = null;
   private objsDiag: (Mesh | LineSegments2)[] = [];
+  /** El armado, y los tramos de barra que se ven con los filtros. */
+  private arm: Armaduras3D | null = null;
+  private armVis = new Uint32Array(0);
+  private objArm: Mesh | null = null;
   /** §8.20: las líneas de los diagramas que llevan objeto (los refuerzos de las losas), para elegirlas. */
   private diagElegible: { segmentos: Float32Array; objeto: Uint32Array } | null = null;
   private objsIso: (Mesh | LineSegments)[] = [];
@@ -638,6 +648,20 @@ export class Vista3D extends Vista {
     this.enTarea("diagramas", () => this.construirDiagramas());
   }
 
+  /** Mirando el armado de cerca, un clic abre el panel de abajo y encoge la vista: la cámara no se mueve. */
+  override mantener(_antes: Rect): boolean {
+    return !!this.arm && this.encuadrada && !this.ajustada;
+  }
+
+  /** Las barras del armado, dentro del hormigón translúcido; null las quita. */
+  ponerArmaduras(a: Armaduras3D | null): void {
+    if (a === this.arm) return;
+    this.arm = a;
+    if (a) this.fijarOrigen(a.origen);
+    this.visibilidad();
+    this.enTarea("armaduras", () => this.construirArmaduras());
+  }
+
   /** Los isovalores de las losas (I4); null los quita. */
   ponerIsovalores(i: MallaIsovalores | null): void {
     if (i === this.iso) return;
@@ -669,6 +693,7 @@ export class Vista3D extends Vista {
     this.elegidos = ids;
     this.construirElegidos();
     if (this.diag?.objetos) this.construirDiagramas();
+    if (this.arm) this.construirArmaduras();
     if (this.carg) this.construirCargas(false);
     if (this.malla) this.colores();
     this.entorno.pintar();
@@ -690,7 +715,9 @@ export class Vista3D extends Vista {
 
   private visibilidad(): void {
     const m = this.modoPintado;
-    if (this.lineas) this.lineas.visible = m === "alambrico" || m === "translucido";
+    // Con las barras del armado, el hormigón lleva sus aristas y no sus ejes, que irían por medio de ellas
+    const barras = !!this.arm && m === "translucido";
+    if (this.lineas) this.lineas.visible = m === "alambrico" || (m === "translucido" && !barras);
     for (const o of [this.laminas, this.barras]) if (o) o.visible = m === "analitico";
     if (this.originales) this.originales.visible = m === "analitico" && this.verOriginal;
     if (this.lineasOriginal) this.lineasOriginal.visible = m === "analitico" && !!this.u && this.verOriginal;
@@ -698,9 +725,9 @@ export class Vista3D extends Vista {
       this.malla.visible = m === "solido" || m === "translucido";
       this.malla.material = m === "translucido" ? MAT.translucido : MAT.solido;
     }
-    if (this.bordes) this.bordes.visible = m === "solido";
+    if (this.bordes) this.bordes.visible = m === "solido" || barras;
     // En sólido, lo elegido va en las caras; los ejes gruesos, en los demás modos
-    if (this.lineasElegidas) this.lineasElegidas.visible = m !== "solido";
+    if (this.lineasElegidas) this.lineasElegidas.visible = m !== "solido" && !barras;
   }
 
   // ─── Sólido y filtros (I3) ──────────────────────────────────────────────────────────────────
@@ -803,6 +830,7 @@ export class Vista3D extends Vista {
     this.filtrarAnalitico();
     if (this.carg) this.construirCargas(false);
     if (this.diag?.deMuros) this.construirDiagramas();
+    if (this.arm) this.construirArmaduras();
     this.colores();
     this.visibilidad();
     this.entorno.pintar();
@@ -1114,6 +1142,40 @@ export class Vista3D extends Vista {
       }
     } else this.diagElegible = null;
     this.entorno.pintar();
+  }
+
+  private construirArmaduras(): void {
+    if (this.objArm) {
+      this.escena3.remove(this.objArm);
+      this.objArm.geometry.dispose();
+      this.objArm = null;
+    }
+    const a = this.arm;
+    if (a) {
+      const ve = this.objetoVisible();
+      const vo = a.piezas.map((p) => ve(p.id, p.que));
+      const [p0, p1] = this.rangoPlantas(a.plantas);
+      const n = a.diametro.length;
+      const r = new Uint32Array(n);
+      let k = 0;
+      for (let i = 0; i < n; i++) if (vo[a.pieza[i]!] && a.planta[i]! >= p0 && a.planta[i]! <= p1) r[k++] = i;
+      this.armVis = r.slice(0, k);
+      if (k) this.objArm = this.situar(mallaArmaduras(a, this.armVis, this.elegidos, this.entorno.tema(), this.entorno.colores().seleccion), a.origen);
+    } else this.armVis = new Uint32Array(0);
+    this.entorno.pintar();
+  }
+
+  /** Lo que se elige de la barra bajo un píxel (su pieza, o su refuerzo); null si ninguna. */
+  armaduraEn(x: number, y: number): string | null {
+    const a = this.arm;
+    if (!a) return null;
+    const tipos = this.tiposElegibles;
+    const h = this.segmentoEn(a.segmentos, a.origen, x, y, RADIO_CLIC, this.armVis, (i, t) => {
+      if (tipos && !tipos.has(a.piezas[a.pieza[i]!]!.que)) return false;
+      const q = (j: number) => a.segmentos[6 * i + j]! + t * (a.segmentos[6 * i + 3 + j]! - a.segmentos[6 * i + j]!) + a.origen[j]!;
+      return this.enCaja(q(0), q(1), q(2));
+    });
+    return h ? a.objetos[a.objeto[h.i]!]! : null;
   }
 
   /** D1: de un array con seis valores por línea, los de las que se ven: las de un muro se van con él y con su planta. */
@@ -1485,12 +1547,18 @@ export class Vista3D extends Vista {
     this.suelo.objeto.visible = true;
   }
 
+  /** ¿Tiene ya dónde poner la cámara? */
+  get lista(): boolean {
+    return !!this.origen;
+  }
+
   /**
    * Las ocho esquinas de la caja, enteras dentro de la vista y entre lo que flota arriba y abajo. (Con la
    * esfera de la caja, la esquina más cercana a la cámara se salía por debajo en un edificio grande.)
    */
-  encuadrar(direccion?: readonly [number, number, number]): void {
-    const c = this.caja();
+  encuadrar(direccion?: readonly [number, number, number], sobre?: CajaSeccion): void {
+    const o = this.origen;
+    const c: [Vector3, Vector3] | null = sobre && o ? [new Vector3(sobre[0] - o[0], sobre[1] - o[1], sobre[2] - o[2]), new Vector3(sobre[3] - o[0], sobre[4] - o[1], sobre[5] - o[2])] : this.caja();
     if (!c) return;
     const centro = c[0].clone().add(c[1]).multiplyScalar(0.5);
     const radio = Math.max(1, c[0].distanceTo(c[1]) / 2);
@@ -1501,7 +1569,8 @@ export class Vista3D extends Vista {
     this.T.copy(centro);
     this.C.copy(centro).addScaledVector(d, D);
     this.encuadrada = true;
-    this.ajustada = true;
+    // (sobre una caja no se vuelve a encuadrar solo al llegar lo demás)
+    this.ajustada = !sobre;
     if (this.rect.w > 1 && this.rect.h > 1) this.cenir(c, centro, d, D);
     this.camaraCambiada();
   }
@@ -1680,6 +1749,13 @@ export class Vista3D extends Vista {
     ];
   }
 
+  /** El punto del modelo de la cara del sólido que se ve bajo un píxel (null sin nada debajo o sin sólido). */
+  puntoCaraEn(x: number, y: number): [number, number, number] | null {
+    const r = this.modoPintado === "solido" || this.modoPintado === "translucido" ? this.rayo(x, y, [0, 0, 0]) : null;
+    const corte = r && this.solidoEn(x, y);
+    return corte ? [r[0][0]! + corte.t * r[1][0]!, r[0][1]! + corte.t * r[1][1]!, r[0][2]! + corte.t * r[1][2]!] : null;
+  }
+
   /** El objeto del sólido que se ve bajo un píxel: el triángulo visible más cercano que corta su rayo dentro de la caja. */
   objetoSolidoEn(x: number, y: number): string | null {
     return this.solidoEn(x, y, this.tiposElegibles)?.id ?? null;
@@ -1771,7 +1847,7 @@ export class Vista3D extends Vista {
    */
   objetoEn(x: number, y: number): string | null {
     const m = this.modoPintado;
-    if (m === "solido" && this.sol) return this.objetoSolidoEn(x, y);
+    if ((m === "solido" || (m === "translucido" && this.arm)) && this.sol) return this.objetoSolidoEn(x, y);
     const arista = this.aristaEn(x, y);
     return arista ?? (m === "translucido" && this.sol ? this.objetoSolidoEn(x, y) : null);
   }
@@ -1817,7 +1893,7 @@ export class Vista3D extends Vista {
       if (m) return this.uniones.alClic(m);
     }
     // Las cargas y el armado dibujado, antes que las piezas que los llevan
-    const o = this.cargaEn(x, y) ?? this.diagramaEn(x, y) ?? this.objetoEn(x, y);
+    const o = this.cargaEn(x, y) ?? this.diagramaEn(x, y) ?? this.armaduraEn(x, y) ?? this.objetoEn(x, y);
     this.eventos.elegir?.(o ? [o] : [], ctrl, doble);
   }
 
@@ -1970,15 +2046,18 @@ export class Vista3D extends Vista {
 
   /**
    * El segmento (de a pares de puntos, relativos a `origen` de sus datos) más cercano al cursor a
-   * menos de `radio` px: su índice y el parámetro t (0 en a, 1 en b) del punto más cercano.
+   * menos de `radio` px: su índice y el parámetro t (0 en a, 1 en b) del punto más cercano. De los de
+   * `solo`, si se dan, y que pasen `vale`.
    */
-  private segmentoEn(seg: Float32Array, origen: readonly number[], x: number, y: number, radio: number): { i: number; t: number } | null {
+  private segmentoEn(seg: Float32Array, origen: readonly number[], x: number, y: number, radio: number, solo?: Uint32Array, vale?: (i: number, t: number) => boolean): { i: number; t: number } | null {
     const o = this.origen;
     if (!o) return null;
     const pr = this.proyector();
     const d = [origen[0]! - o[0], origen[1]! - o[1], origen[2]! - o[2]];
     let mejor: { i: number; t: number; d: number; z: number } | null = null;
-    for (let i = 0; 6 * i < seg.length; i++) {
+    const n = solo?.length ?? seg.length / 6;
+    for (let k = 0; k < n; k++) {
+      const i = solo ? solo[k]! : k;
       const a = pr(seg[6 * i]! + d[0]!, seg[6 * i + 1]! + d[1]!, seg[6 * i + 2]! + d[2]!);
       const b = pr(seg[6 * i + 3]! + d[0]!, seg[6 * i + 4]! + d[1]!, seg[6 * i + 5]! + d[2]!);
       if (!a || !b) continue;
@@ -1987,7 +2066,7 @@ export class Vista3D extends Vista {
       const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)) : 0;
       const dd = Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy);
       const z = a[2] + t * (b[2] - a[2]);
-      if (dd <= radio && (!mejor || dd < mejor.d - 0.5 || (dd < mejor.d + 0.5 && z < mejor.z))) mejor = { i, t, d: dd, z };
+      if (dd <= radio && (!mejor || dd < mejor.d - 0.5 || (dd < mejor.d + 0.5 && z < mejor.z)) && (!vale || vale(i, t))) mejor = { i, t, d: dd, z };
     }
     return mejor && { i: mejor.i, t: mejor.t };
   }
@@ -2470,9 +2549,10 @@ export class Vista3D extends Vista {
       if (this.carg) this.construirCargas(false);
       if (this.iso) this.construirIsovalores();
       if (this.pil) this.construirPilares();
+      if (this.arm) this.construirArmaduras();
     }
     this.degradado.pintar(r, this.entorno.colores().fondo, this.entorno.tema());
-    if (!this.alamb && !this.geo && !this.diag && !this.iso && !this.pil && !this.reac && !this.carg && !this.sol) return;
+    if (!this.alamb && !this.geo && !this.diag && !this.iso && !this.pil && !this.reac && !this.carg && !this.sol && !this.arm) return;
     this.actualizarCamaras();
     this.actualizarSuelo();
     // La caja de sección de esta vista (los planos son de todos los materiales del 3D)
@@ -2487,6 +2567,10 @@ export class Vista3D extends Vista {
     MAT.reacciones.resolution.set(w, h);
     MAT.cargas.resolution.set(w, h);
     MAT.original.resolution.set(w, h);
+    MAT.translucido.opacity = this.arm ? OPACIDAD_CON_ARMADURAS : OPACIDAD_TRANSLUCIDO;
+    MAT.aristas.opacity = this.arm ? 0.22 : 0.55;
+    MATERIAL_ARMADURAS.uniforms.uAlto!.value = h;
+    (MATERIAL_ARMADURAS.uniforms.uFondo!.value as Color).set(this.entorno.colores().fondo);
     // Los colores de los rellenos, los del tema de esta vista (las vistas comparten los materiales)
     const t = this.entorno.tema();
     MAT.positivo.color.set(pintura("diagrama-positivo", t).fill ?? "#dc2626");
@@ -2718,7 +2802,7 @@ export class Vista3D extends Vista {
   }
 
   /** Para el banco de Chrome: lo que dibuja y lo elegido. */
-  async depuracion(): Promise<{ tipo: "3d"; segmentos: number; elegidos: string[]; modo: Modo3D; pintado: Modo3D; proyeccion: Proyeccion; diagramas: number; isovalores: number; pilares: number; reacciones: number; cargas: number; cargasVisibles: number; sonda: string[] | null; objetivo: Objetivo3D | null; animada: boolean; solido: { triangulos: number; aristas: number } | null; color: Color3D; filtro: FiltroVista }> {
+  async depuracion(): Promise<{ tipo: "3d"; segmentos: number; elegidos: string[]; modo: Modo3D; pintado: Modo3D; proyeccion: Proyeccion; diagramas: number; isovalores: number; pilares: number; reacciones: number; cargas: number; cargasVisibles: number; armaduras: { barras: number; tramos: number; visibles: number } | null; sonda: string[] | null; objetivo: Objetivo3D | null; animada: boolean; solido: { triangulos: number; aristas: number } | null; color: Color3D; filtro: FiltroVista }> {
     const d = this.diag;
     return {
       tipo: "3d",
@@ -2736,6 +2820,7 @@ export class Vista3D extends Vista {
       reacciones: (this.reac?.segmentos.length ?? 0) / 6,
       cargas: (this.carg?.segmentos.length ?? 0) / 6,
       cargasVisibles: (this.cargVis?.segmentos.length ?? 0) / 6,
+      armaduras: this.arm ? { barras: this.arm.barras, tramos: this.arm.diametro.length, visibles: this.armVis.length } : null,
       sonda: this.sonda?.lineas ?? null,
       objetivo: this.objetivo,
       animada: this.animar,
@@ -2777,6 +2862,8 @@ export class Vista3D extends Vista {
     clearTimeout(this.pausaSonda);
     this.quitarAnalitico();
     this.quitar(this.objsDiag);
+    if (this.objArm) this.quitar([this.objArm]);
+    this.objArm = null;
     this.quitar(this.objsIso);
     this.quitar(this.objsPil);
     this.quitar(this.objsReac);

@@ -34,6 +34,7 @@ import { distanciaPoligono } from "../../compilador/punzonamiento.ts";
 import type { Diagnostico } from "../../motor/diagnosticos.ts";
 import { perfilPlaca, type PerfilPlaca } from "../placas.ts";
 import { SITUACIONES_ELU } from "./pilares.ts";
+import type { PuntaMuro } from "./puntasMuro.ts";
 
 /** Diferencia entre los rayos de una cara (m) a partir de la que el borde no es paralelo a ella. */
 export const TOLERANCIA_OBLICUO = 0.05;
@@ -104,6 +105,12 @@ export interface DemandaPunzonamiento {
   vigasPlanas: string[];
   vigas: string[];
   combos: ComboPunzonamiento[];
+  /**
+   * CO4-9: la unión es la punta libre de un muro (`demandas/puntasMuro.ts`), y `pilar`, su id
+   * (`<muro>:inicio` o `<muro>:fin`). `acumulado`: por nudo del muro desde la punta (s, m), lo que el
+   * forjado le deja hasta él en cada combinación (sin momentos).
+   */
+  punta?: PuntaMuro & { acumulado: { s: number; combos: ComboPunzonamiento[] }[] };
 }
 
 /**
@@ -127,6 +134,8 @@ export interface SinUnionPunzonamiento {
   vigas: string[];
   /** Por qué no se comprueba, en palabras. */
   motivo: string;
+  /** CO4-9: es la punta de un muro. */
+  punta?: PuntaMuro;
 }
 
 export interface DemandasPunzonamiento {

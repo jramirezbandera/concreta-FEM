@@ -777,7 +777,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
     if (plantasViento.length)
       diag.info(
         "viento/cubierta-inclinada",
-        `El viento del programa de ${plantasViento.length === 1 ? `la planta ${plantasViento[0]}` : `las plantas ${plantasViento.join(", ")}`}, de cubierta inclinada y sin diafragma rígido (LI-a), no va en un punto: se reparte entre los nudos de sus losas inclinadas, con la misma resultante y el mismo momento respecto a la vertical. Su banda de fachada cuenta lo que sube la cubierta sobre la cota de la planta.`,
+        `El empuje horizontal del viento del programa en ${plantasViento.length === 1 ? `la planta ${plantasViento[0]}` : `las plantas ${plantasViento.join(", ")}`}, de cubierta inclinada y sin diafragma rígido (LI-a), no va en un punto: se reparte entre los nudos de sus losas inclinadas, con la misma resultante y el mismo momento respecto a la vertical. La presión y la succión de la cubierta van aparte, por zonas.`,
         plantasViento,
       );
   }

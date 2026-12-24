@@ -13,6 +13,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { conRefuerzos, type ArmadoVanoViga } from "../../../src/comprobaciones/armado.ts";
+import { carasMuro, CARAS_POR_DEFECTO, conNombresDeCaras } from "../../../src/comprobaciones/carasMuro.ts";
 import { copiarGrupo, elementoDeId, estaFijo, fijar, gruposArmado, leerArmado, ponerArmado, ponerEnVanos, sinElemento, type DestinoVano, type ParteArmada } from "../../../src/editor/armadoBarras.ts";
 import { resumenObjeto } from "../../../src/editor/resumenObjeto.ts";
 import { idCombinada } from "../../../src/editor/combinadas.ts";
@@ -315,7 +316,10 @@ function DeArmado({ de, sitio, planta, conQue, onCerrar }: Comun & { de: OrigenA
   const [solo, setSolo] = useState(false);
   const partes = de.partes.flatMap((p) => parteDe(armado, de, p) ?? []);
   const primera = partes[0];
-  const grupos = useMemo(() => (primera ? gruposArmado(primera.armadoParte) : []), [JSON.stringify(primera?.armadoParte ?? null)]); // eslint-disable-line react-hooks/exhaustive-deps -- por su contenido
+  // Las caras de un muro, por el nombre que llevan en el plano
+  const muro = de.de === "muros" && primera ? ed?.proyecto.modelo.muros?.find((w) => w.id === primera.parte.pieza) : undefined;
+  const caras = muro ? carasMuro(ed!.proyecto.modelo, muro) : CARAS_POR_DEFECTO;
+  const grupos = useMemo(() => (primera ? gruposArmado(primera.armadoParte).map((x) => ({ ...x, titulo: conNombresDeCaras(x.titulo, caras) })) : []), [caras.izquierda, caras.derecha, JSON.stringify(primera?.armadoParte ?? null)]); // eslint-disable-line react-hooks/exhaustive-deps -- por su contenido
   const inicial = grupos.findIndex((g) => de.ruta !== undefined && g.ruta === de.ruta);
   const [elegido, setElegido] = useState<string | null>(null);
   const g = grupos.find((x) => x.titulo === elegido) ?? grupos[Math.max(0, inicial)];

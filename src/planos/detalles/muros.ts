@@ -49,7 +49,9 @@ export function alzadoCimiento(id: string, titulo: string): DetalleDibujado {
   l.barra([[-0.55, 0.17], [-0.55, 0.055], [0.55, 0.055], [0.55, 0.17]]);
   l.fila([-0.49, 0.078], [0.49, 0.078], 7, 12);
   for (const s of [-1, 1]) {
-    l.barra([[s * 0.33, 0.1], [s * 0.085, 0.1], [s * 0.085, 1.12]]);
+    // La patilla cruza por debajo del muro hacia el otro lado, una por encima de la otra
+    const y = s > 0 ? 0.1 : 0.126;
+    l.barra([[-s * 0.33, y], [s * 0.085, y], [s * 0.085, 1.12]]);
     l.barra([[s * 0.106, 0.52], [s * 0.106, 1.65]]);
     l.puntos(cada(0.62, 1.55, 0.19).map((y): Vec2 => [s * 0.066, y]), 10);
   }
@@ -61,6 +63,6 @@ export function alzadoCimiento(id: string, titulo: string): DetalleDibujado {
   l.nota("der", "Cordón hidrófilo en el centro de la junta, si hay agua en el terreno", [0.02, 0.501]);
   l.nota("der", "Hormigón de limpieza, 10 cm", [0.65, -0.05]);
   l.nota("izq", "Junta rugosa, limpia y humedecida", [-0.13, 0.5]);
-  l.nota("izq", "Las esperas se apoyan en la parrilla con su patilla", [-0.25, 0.1]);
-  return l.dibujo(id, titulo, ["Con más de un cordón seguido, se solapan de lado, sin dejar hueco entre las puntas.", "ls: solape del cuadro de datos generales."]);
+  l.nota("izq", "Las esperas se apoyan en la parrilla y su patilla cruza al otro lado del muro", [-0.25, 0.1]);
+  return l.dibujo(id, titulo, ["Si la zapata no tiene vuelo a un lado y la patilla cruzada no cabe, esa espera la lleva hacia el suyo.", "Con más de un cordón seguido, se solapan de lado, sin dejar hueco entre las puntas.", "ls: solape del cuadro de datos generales."]);
 }

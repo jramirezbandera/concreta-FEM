@@ -903,3 +903,12 @@ export function salida(c: readonly (readonly [number, number])[], p: readonly nu
   }
   return Number.isFinite(t) ? t : 0;
 }
+
+/** El id de una punta en las comprobaciones: `<muro>:inicio` o `<muro>:fin`, por el orden en que está dibujado. */
+export const idPunta = (muro: string, extremo: "inicio" | "fin"): string => `${muro}:${extremo}`;
+
+/** El muro y el extremo de un id de punta; null si no lo es. */
+export function deIdPunta(id: string): { muro: string; extremo: "inicio" | "fin" } | null {
+  const m = /^(.+):(inicio|fin)$/.exec(id);
+  return m ? { muro: m[1]!, extremo: m[2] as "inicio" | "fin" } : null;
+}

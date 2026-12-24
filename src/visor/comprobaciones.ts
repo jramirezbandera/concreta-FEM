@@ -33,7 +33,9 @@ import { reglasSismo, zonaSismoPilar } from "../comprobaciones/sismoArmado.ts";
 import { SITUACIONES_ELU } from "../comprobaciones/demandas/pilares.ts";
 import { datosViga, filasPilarQ, type Esfuerzo } from "./datos.ts";
 import type { Extremo, TramoEnvolvente } from "../agente/consultas.ts";
-import { AGOTAMIENTO as AG_PUNZONAMIENTO, armadoPropuestoPunzonamiento, pasosPunzonamientos, placasPropuestas } from "../comprobaciones/punzonamiento.ts";
+import { idsPuntas } from "../comprobaciones/demandas/puntasMuro.ts";
+import { centroPunta, huellaPunta } from "../comprobaciones/dibujoPunta.ts";
+import { AGOTAMIENTO as AG_PUNZONAMIENTO, armadoPropuestoPunzonamiento, pasosPunzonamientos, placasPropuestas, type PuntaDibujada } from "../comprobaciones/punzonamiento.ts";
 import { AGOTAMIENTO as AG_VIGAS, armadoPropuestoVigas, pasosVigas } from "../comprobaciones/vigas.ts";
 import { AGOTAMIENTO as AG_ZAPATAS, armadoPropuestoCombinadas, armadoPropuestoVigasCimentacion, armadoPropuestoZapatas, armadoPropuestoZapatasCorridas, contornoZapata, diagnosticoAtado, pasosZapatas } from "../comprobaciones/zapatas.ts";
 import { AGOTAMIENTO as AG_MUROS, armadoPropuestoMuros, pasosMuros } from "../comprobaciones/muros.ts";
@@ -248,7 +250,7 @@ export type GeometriaParte =
     }
   | { tipo: "vigas"; seccion?: { b: number; h: number }; luz: number; apoyos: [string | null, string | null] }
   | { tipo: "losas"; espesor: number; reticular?: { intereje: number; nervio: number; capa: number }; /** Es una losa de cimentación (CO3-k: admite la armadura mínima reducida). */ cimentacion?: true }
-  | { tipo: "punzonamiento"; seccion?: { b: number; h: number } | { D: number }; d?: number; perimetros?: number; alcance?: number; posicion?: string }
+  | { tipo: "punzonamiento"; seccion?: { b: number; h: number } | { D: number }; d?: number; perimetros?: number; alcance?: number; posicion?: string; /** CO4-9: la unión es la punta de un muro. */ punta?: PuntaDibujada }
   /**
    * CO5: el pilar en los ejes de la zapata (x según su canto, mm; circular, su diámetro), sus linderos y
    * sus vigas centradoras (los del proyecto: se editan en Modelo) y, con dimensiones, su contorno en
@@ -287,7 +289,7 @@ export type GeometriaParte =
    * (la de los refuerzos y las franjas), su alto, las cotas de las plantas sobre su base, sus tramos y sus
    * huecos (alturas sobre la base).
    */
-  | { tipo: "muros"; espesor: number; largo: number; zBase: number; alto: number; plantas: { id: string; z: number }[]; tramos: [number, number][]; huecos: { id: string; desde: number; hasta: number; z0: number; z1: number }[]; /** §16: lo que su despiece necesita además del armado. */ despiece?: { geometria: GeometriaDespieceMuro; datos: DatosDespieceMuro } }
+  | { tipo: "muros"; espesor: number; largo: number; zBase: number; alto: number; plantas: { id: string; z: number }[]; tramos: [number, number][]; huecos: { id: string; desde: number; hasta: number; z0: number; z1: number }[]; /** §16: lo que su despiece necesita además del armado. */ despiece?: { geometria: GeometriaDespieceMuro; datos: DatosDespieceMuro; /** §17: su eje en planta y el eje de replanteo de cada tramo. */ puntos?: Vec2[]; ejes?: (string | null)[] } }
   /**
    * MU5: la zapata corrida de un muro: el espesor del muro (m), su lindero, cada tramo con su largo, su
    * ancho, sus vuelos, cómo se equilibra y su contorno en planta (m, globales), o la zapata común.
@@ -384,6 +386,8 @@ function piezasDe(q: Consultas, tipo: TipoComprobacion): string[] {
     const ya = new Set(conReaccion);
     return [...conReaccion, ...pilaresConZapata(q).filter((id) => !ya.has(id)), ...muros];
   }
+  // CO4-9: las uniones de los pilares y, detrás, las de las puntas libres de los muros
+  if (tipo === "punzonamiento") return [...(f.pilares ?? []).map((x) => x.id), ...idsPuntas(q)];
   return (f.pilares ?? []).map((x) => x.id);
 }
 
@@ -1135,19 +1139,19 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
     const d: DatoFicha[] = [];
     if (p.posicion) d.push({ nombre: "Posición", valor: p.posicion });
     if (p.cara) d.push({ nombre: "Cara que manda", valor: p.cara });
-    if (p.VEd !== undefined) d.push({ nombre: p.vigasPlanas.length ? "VEd (lo que la losa y sus vigas planas pasan al pilar)" : "VEd (lo que la losa pasa al pilar)", valor: p.VEd, unidad: "kN" });
+    if (p.VEd !== undefined) d.push({ nombre: p.punta ? "VEd (lo que la losa deja en la punta del muro)" : p.vigasPlanas.length ? "VEd (lo que la losa y sus vigas planas pasan al pilar)" : "VEd (lo que la losa pasa al pilar)", valor: p.VEd, unidad: "kN" });
     if (p.porVigasPlanas !== undefined) d.push({ nombre: "De ella, por las vigas planas", valor: p.porVigasPlanas, unidad: "kN" });
     if (p.beta !== undefined) d.push({ nombre: "β", valor: p.beta });
     if (p.u1 !== undefined) d.push({ nombre: "u1 eficaz", valor: p.u1, unidad: "mm" });
     if (p.d !== undefined) d.push({ nombre: "d", valor: p.d, unidad: "mm" });
     if (p.sinArmadura !== null) d.push({ nombre: "vEd / vRd,c (sin armadura)", valor: p.sinArmadura });
     if (p.perimetros !== undefined) d.push({ nombre: "Perímetros de cercos", valor: p.perimetros });
-    if (p.alcance !== undefined) d.push({ nombre: "Hasta, desde la cara del pilar", valor: p.alcance, unidad: "mm" });
+    if (p.alcance !== undefined) d.push({ nombre: p.punta ? "Hasta, desde la cara del muro" : "Hasta, desde la cara del pilar", valor: p.alcance, unidad: "mm" });
     if (p.vigas.length) d.push({ nombre: "Vigas que le llegan", valor: p.vigas.join(", ") });
     a_(p.pilar, {
       clave: `${p.pilar}/${p.planta}`,
       pieza: p.pilar,
-      parte: `${p.planta} · ${p.losa}`,
+      parte: `${p.planta} · ${p.losa}${p.punta ? " · punta de muro" : ""}`,
       planta: p.planta,
       origen: p.origen,
       ...(p.texto ? { texto: p.texto } : {}),
@@ -1159,7 +1163,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
       filas,
       armado: { tipo, ...(p.armadura || p.placa ? { armado: { ...p.armadura, ...(p.placa ? { placa: p.placa } : {}) } } : {}), ...(deAcero(q, p.pilar) ? { acero: true as const } : {}) },
       datos: d,
-      geometria: { tipo, ...(p.porPlaca && p.placa ? { seccion: { b: p.placa.b, h: p.placa.a } } : seccionEnPlanta(q, p.pilar, p.planta) ? { seccion: seccionEnPlanta(q, p.pilar, p.planta)! } : {}), ...(p.d !== undefined ? { d: p.d } : {}), ...(p.perimetros !== undefined ? { perimetros: p.perimetros } : {}), ...(p.alcance !== undefined ? { alcance: p.alcance } : {}), ...(p.posicion ? { posicion: p.posicion } : {}) },
+      geometria: { tipo, ...(p.porPlaca && p.placa ? { seccion: { b: p.placa.b, h: p.placa.a } } : seccionEnPlanta(q, p.pilar, p.planta) ? { seccion: seccionEnPlanta(q, p.pilar, p.planta)! } : {}), ...(p.d !== undefined ? { d: p.d } : {}), ...(p.perimetros !== undefined ? { perimetros: p.perimetros } : {}), ...(p.alcance !== undefined ? { alcance: p.alcance } : {}), ...(p.posicion ? { posicion: p.posicion } : {}), ...(p.punta ? { punta: p.punta } : {}) },
       ...(p.hipotesis ? { hipotesis: p.hipotesis } : {}),
     });
   }
@@ -1168,7 +1172,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
     a_(s.pilar, {
       clave: `${s.pilar}/${s.planta}`,
       pieza: s.pilar,
-      parte: `${s.planta} · ${s.losa}`,
+      parte: `${s.planta} · ${s.losa}${s.punta ? " · punta de muro" : ""}`,
       planta: s.planta,
       origen: "no-aplica",
       texto: "no se comprueba",
@@ -1179,8 +1183,8 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
       filas: [],
       armado: { tipo },
       datos: [...(s.vigas.length ? [{ nombre: "Dentro del ancho de", valor: s.vigas.join(", ") }] : []), { nombre: "d (para dibujar el perímetro)", valor: s.d, unidad: "mm" }],
-      geometria: { tipo, ...(seccionEnPlanta(q, s.pilar, s.planta) ? { seccion: seccionEnPlanta(q, s.pilar, s.planta)! } : {}), d: s.d, posicion: "no se comprueba" },
-      hipotesis: [`El perímetro crítico se dibuja a puntos, a 2·d de la cara del pilar, sólo como referencia: d ≈ ${Math.round(s.d)} mm, el canto útil de la armadura superior de la losa junto al pilar (sin armado, el canto menos el recubrimiento y un Ø12).`],
+      geometria: { tipo, ...(seccionEnPlanta(q, s.pilar, s.planta) ? { seccion: seccionEnPlanta(q, s.pilar, s.planta)! } : {}), d: s.d, posicion: "no se comprueba", ...(s.punta ? { punta: s.punta } : {}) },
+      hipotesis: s.punta ? [] : [`El perímetro crítico se dibuja a puntos, a 2·d de la cara del pilar, sólo como referencia: d ≈ ${Math.round(s.d)} mm, el canto útil de la armadura superior de la losa junto al pilar (sin armado, el canto menos el recubrimiento y un Ø12).`],
     });
   // Cada pilar, de arriba abajo (el orden de las plantas)
   const orden = new Map(q.fisico.plantas.map((x, i) => [x.id, i]));
@@ -1868,6 +1872,9 @@ export function trozo(p: readonly Vec2[], s0: number, s1: number): Vec2[] {
   return r;
 }
 
+/** CO4-9: la punta de muro de una unión del punzonamiento. */
+const puntaDe = (p: FichaComprobacion | undefined): PuntaDibujada | undefined => (p?.geometria.tipo === "punzonamiento" ? p.geometria.punta : undefined);
+
 /**
  * En el punzonamiento, un clic en un ábaco es un clic en su pilar: lo que el fondo dibuja de cada
  * ábaco (`<losa>/A<n>`) que contiene el centro de uno de `pilares` pasa a llevar su id.
@@ -1896,12 +1903,13 @@ export function abacosDePilares(P: Primitiva[], pilares: readonly { id: string; 
   if (!de.size) return;
   for (let i = 0; i < P.length; i++) {
     const x = P[i]!;
-    const id = "objeto" in x && x.objeto ? de.get(x.objeto) : undefined;
+    // (los trozos de su contorno, no: pasan por encima de la punta de un muro y se llevaban su clic)
+    const id = x.tipo !== "linea" && "objeto" in x && x.objeto ? de.get(x.objeto) : undefined;
     if (id) P[i] = { ...x, objeto: id } as Primitiva;
   }
 }
 
-const NOMBRE_VISTA: Record<TipoComprobacion, string> = { pilares: "los tramos de pilar que llegan a la planta", vigas: "los vanos de las vigas de la planta", losas: "las losas de la planta", punzonamiento: "el punzonamiento de las losas de la planta junto a cada pilar", muros: "los muros de la planta", zapatas: "las zapatas de los pilares y los muros que arrancan de la planta", encepados: "los encepados de los pilares que arrancan de la planta" };
+const NOMBRE_VISTA: Record<TipoComprobacion, string> = { pilares: "los tramos de pilar que llegan a la planta", vigas: "los vanos de las vigas de la planta", losas: "las losas de la planta", punzonamiento: "el punzonamiento de las losas de la planta junto a cada pilar y en las puntas de los muros", muros: "los muros de la planta", zapatas: "las zapatas de los pilares y los muros que arrancan de la planta", encepados: "los encepados de los pilares que arrancan de la planta" };
 
 /**
  * Las barras de una parrilla de zapata en planta: una línea por barra, de borde a borde menos el
@@ -2183,6 +2191,13 @@ export function vistaComprobacion(s: Sesion, planta: string, tipo: TipoComprobac
     const centros: { id: string; c: Vec2 }[] = [];
     for (const p of partes) {
       if (p.planta !== planta) continue;
+      const pt = puntaDe(r.valor.fichas.find((x) => x.clave === p.clave));
+      if (pt) {
+        const c = centroPunta(pt);
+        anotar(p, [huellaPunta(pt)], [c[0], c[1] + pt.espesor / 2], p.origen === "no-aplica" ? `${p.pieza} · no se comprueba` : `${p.pieza} ${valor(p)}`);
+        centros.push({ id: p.pieza, c });
+        continue;
+      }
       const x = pilares.get(p.pieza);
       const h = x && huellaSeccion(x.p, x.seccion);
       if (!h) continue;

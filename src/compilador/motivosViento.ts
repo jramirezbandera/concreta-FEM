@@ -54,19 +54,31 @@ const interior = (huecos: readonly { id: string; area: number }[]): Decision =>
     ? { que: "Con el viento dentro y sin él", porque: `${lista(huecos.map((x) => `${x.id} tiene ${coma(x.area, 1)} m² de grandes huecos`))}. Van los casos con los huecos abiertos y con los huecos cerrados: no se sabe cuál es peor.`, norma: "3.3.5-3 y 4" }
     : { que: "Edificio cerrado", porque: "Ninguna fachada tiene escritos grandes huecos, así que dentro no hay presión. Si hay un portón o un frente que pueda quedar abierto, escríbalo en su fachada.", norma: "3.3.5-3", revisar: true };
 
-export function decisionesCubierta(c: DeCara & { forma: FormaCubierta; pendiente: number; girada: number; alero: boolean; dosSignos: boolean; huecos: readonly { id: string; area: number }[] }): Decision[] {
+const CERRADO_FORJADO: Decision = { que: "Edificio cerrado", porque: "Dentro no se cuenta presión. Si hay un portón o un frente que pueda quedar abierto, el viento que entra empuja la cubierta hacia arriba: añádalo a mano en un caso de viento. Un porche, sin paredes, lleva otros coeficientes que en un forjado no se ponen.", norma: "3.3.5-3", revisar: true };
+
+export function decisionesCubierta(c: DeCara & { forma: FormaCubierta; pendiente: number; girada: number; alero: boolean; dosSignos: boolean; huecos: readonly { id: string; area: number }[]; forjado?: { tipo: "losa" | "pano"; area: number; sola: boolean } }): Decision[] {
   const f = c.forma === "otra" ? null : FORMA[c.forma];
   const todo = c.aMano.length === 4;
   return [
-    f
+    c.forjado?.sola
+      ? { que: `Cada agua, como si estuviera sola${c.con.length ? `, con ${lista(c.con)}` : ""}`, porque: `La cubierta no es de una, de dos ni de cuatro aguas, y la norma no da otra. Una cubierta a un agua es la que más tira. ${coma(c.pendiente, 1)}° de pendiente.`, norma: "tabla D.5", revisar: true as const }
+      : f
       ? { que: `${f.que}${c.con.length ? `, con ${lista(c.con)}` : ""}`, porque: `${f.porque}${c.forma === "plana" ? "" : ` ${coma(Math.abs(c.pendiente), 1)}° de pendiente.`}`, norma: `tabla ${f.tabla}` }
       : { que: "Cubierta sin tabla en la norma", porque: "No es plana, ni a una, dos o cuatro aguas: sólo vale lo escrito a mano." },
     ...(todo || c.girada <= 2 ? [] : [{ que: `Cubierta girada ${coma(c.girada, 0)}°`, porque: "Con cada sentido del viento, el caso de la tabla que le cae más cerca; las zonas van con la cubierta.", norma: "D.3-2" }]),
     presion(c, "La coronación de la cubierta sobre la rasante"),
-    ...(todo ? [] : [interior(c.huecos)]),
+    ...(todo ? [] : [c.forjado && !c.huecos.length ? CERRADO_FORJADO : interior(c.huecos)]),
     ...(c.dosSignos && !todo ? [{ que: "Con succión y con presión", porque: "A esta pendiente la tabla da las dos. Va cada una en su caso, sin mezclarlas en un faldón.", norma: "D.3-2" }] : []),
     ...(c.alero && !todo ? [{ que: "El alero, también por debajo", porque: "Lleva la presión de la fachada que tiene al lado. La norma española no lo dice; se usa la europea.", norma: "UNE-EN 1991-1-4, 7.2.1(3)", revisar: true as const }] : []),
-    ...(todo ? [] : [{ que: "Cada pieza, con su coeficiente", porque: "Cuanto menos tablero recoge una pieza, más viento por m². El área es el ancho que recoge por su menor vano.", norma: "D.3-3 y 4" }]),
+    ...(c.forjado
+      ? [
+          c.forjado.tipo === "pano"
+            ? { que: `Viguetas de ${coma(c.forjado.area, 1)} m²`, porque: "Cuanto menos forjado recoge una vigueta, más viento por m². El área es el intereje por su menor vano; las vigas que las recogen llevan lo mismo, del lado de la seguridad.", norma: "D.3-3 y 4" }
+            : { que: "Losa, con los coeficientes de 10 m²", porque: "Reparte la carga en más de 10 m², y con esa área la tabla da ya su menor valor.", norma: "D.3-3 y 4" },
+          { que: "El empuje de lado, sin repetirlo", porque: "Sale de esta misma presión, que va perpendicular al faldón. En la fuerza de su planta cuentan sólo las paredes: las fachadas y lo que sube el hastial." },
+        ]
+      : []),
+    ...(todo || c.forjado ? [] : [{ que: "Cada pieza, con su coeficiente", porque: "Cuanto menos tablero recoge una pieza, más viento por m². El área es el ancho que recoge por su menor vano.", norma: "D.3-3 y 4" }]),
     ...aMano(c),
   ];
 }

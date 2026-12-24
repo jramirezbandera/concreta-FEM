@@ -176,6 +176,12 @@ export interface EstacionFranja {
    */
   anchoCortante?: number;
   /**
+   * CO4-8: en una estación de paso cuya recta corta un muro que llega a la planta, m: `anchoEnLosa` sin
+   * lo que cae en el espesor del muro. Ahí la losa descansa en él: lo que pasa por ese ancho entra en
+   * el muro, no lo lleva la losa.
+   */
+  anchoSinMuros?: number;
+  /**
    * Fase LI: sólo en una losa inclinada, el axil medio por caso (nc), kN/m, tracción positiva: el N del
    * corte de la estación (perpendicular a la losa) entre su ancho en losa.
    */
@@ -1468,6 +1474,29 @@ export class EsfuerzosFranjas {
       }
       return null;
     };
+    // CO4-8: la planta de los muros que llegan a la de la losa, un rectángulo por tramo (en su eje ± e/2)
+    const espesores: Vec2[][] = l.rampa
+      ? []
+      : this.ctx.muros
+          .filter((m) => kp >= m.kh && kp <= m.kb)
+          .flatMap((m) =>
+            m.muro.puntos.slice(1).flatMap((B, j): Vec2[][] => {
+              const A = m.muro.puntos[j]!;
+              const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+              if (!(L > EPS)) return [];
+              const [x, y] = [(-(B[1] - A[1]) / L) * (m.muro.espesor / 2), ((B[0] - A[0]) / L) * (m.muro.espesor / 2)];
+              // Con su punta incluida: una recta por ella lo corta, se mire del lado que se mire
+              const [u, v] = [((B[0] - A[0]) / L) * 20 * EPS, ((B[1] - A[1]) / L) * 20 * EPS];
+              const [a, b]: [Vec2, Vec2] = [[A[0] - u, A[1] - v], [B[0] + u, B[1] + v]];
+              return [[[a[0] + x, a[1] + y], [b[0] + x, b[1] + y], [b[0] - x, b[1] - y], [a[0] - x, a[1] - y]]];
+            }),
+          );
+    /** Ancho de losa de la recta s entre t0 y t1 que cae en el espesor de un muro (en su borde, el mayor de los dos lados). */
+    const enMuro = (s: number, t0: number, t1: number): number => {
+      if (!espesores.length) return 0;
+      const ancho = (r: readonly (readonly [number, number])[]) => r.reduce((a, [p, q]) => a + Math.max(0, Math.min(q, t1) - Math.max(p, t0)), 0);
+      return Math.max(...[-1, 1].map((o) => ancho(tramosLosa(s + o * 10 * EPS)) - ancho(tramosRectaLosa(l.region, [...polisAncho, ...espesores], d, n, s + o * 10 * EPS))));
+    };
     for (let j = 1; j <= nPasos; j++) {
       const s = S0 + j * PASO_ESTACIONES;
       const quien = fr.map((f, i) => s > f.s0 + EPS && s < f.s1 - EPS && !enApoyo(i, s) && !cercaDeExacta(i, s));
@@ -1482,7 +1511,10 @@ export class EsfuerzosFranjas {
           p = { ...p, m: Float64Array.from(p.m) };
           for (let kc = 0; kc < nc; kc++) p.m[3 * kc]! *= q[kc]!;
         }
-        est[i]!.push(estacion(i, s, "paso", 0, p, cam.r[i]!, "campos", [], cam.valido ? [] : cam.diag));
+        const e = estacion(i, s, "paso", 0, p, cam.r[i]!, "campos", [], cam.valido ? [] : cam.diag);
+        const m = enMuro(s, fr[i]!.t0, fr[i]!.t1);
+        if (m > EPS) e.anchoSinMuros = Math.max(0, e.anchoEnLosa - m * kn);
+        est[i]!.push(e);
       });
     }
 

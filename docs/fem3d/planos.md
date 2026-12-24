@@ -381,7 +381,7 @@ El cuadro de pilares y la cimentación. El cálculo, las comprobaciones y lo pro
 
 - **Cuadro de pilares** (`pilares.ts`, `laminasPilares.ts`): los pilares en columnas, los iguales juntos, y las plantas en filas. En cada tramo, su sección a 1:10 o 1:20, sus barras con su largo, el solape y los cercos por zonas; abajo, las esperas. Los de acero, con su perfil.
 - **Cimentación: detalles** (`zapatas.ts`, `encepados.ts`, `laminasCimentacion.ts`), a 1:50: la planta y la sección de cada zapata aislada, combinada, corrida o común y de cada encepado; las iguales, una vez. Las vigas centradoras y de atado, como los pórticos (`vigasCimentacion.ts`).
-- **Muros** (`muros.ts`, `laminasMuros.ts`): el alzado de cada tramo con sus huecos, sus parrillas, sus refuerzos, sus dinteles y sus cercos de borde; la sección, las formas de sus barras y un esquema en planta que dice cuál es cada tramo y cuáles son sus caras.
+- **Muros** (`muros.ts`, `laminasMuros.ts`): el alzado de cada tramo con sus huecos, sus parrillas, sus refuerzos, sus dinteles y sus cercos de borde; la sección, las formas de sus barras y un esquema en planta que dice cuál es cada tramo y cuáles son sus caras. Desde el 2026-12-24, con las barras numeradas y el despiece de cada tramo junto a su alzado (`muros.md` §17).
 - **El acero de cada lámina,** por diámetros.
 - **Se edita con un clic** (§12): un tramo de pilar, una zapata, un muro o un encepado. El cambio va a todos los iguales, o sólo a uno.
 - **El despiece sale de `src/comprobaciones/despiecePilares.ts` y `despieceZapatas.ts`,** puros y nuevos, y del de los muros, que ya estaba (MU5-g).
@@ -479,6 +479,8 @@ Los 42 detalles de la primera tanda (§11), dibujados de nuevo con las capas, la
 
 - **Genérico y sin escala:** ni diámetros ni separaciones de una obra; las longitudes, por su nombre (lb, ls). La lámina dice que, si un detalle y un plano no coinciden, manda el plano.
 - **Un id no cambia nunca:** está escrito en los proyectos.
+- **Ninguna barra dobla siguiendo un rincón** (revisado por el usuario el 2026-12-24): traccionada, empuja hacia el vacío y hace saltar el recubrimiento. Cruza hasta la cara opuesta y dobla allí. Corregidos con ella los dos saltos de cota y el foso de ascensor; la vigila `detalles.test.ts`.
+- **Las esperas de un muro, con la patilla cruzada** por debajo de él (decisión del usuario, el mismo día): igual en el detalle, en la sección de la zapata corrida y en el armado en 3D (`muros.md` §17).
 - **De acuerdo con el programa:** los pilares se doblan o llevan esperas con PL4-d, y las esquinas de los muros llevan la pieza en L de su despiece.
 - **De acuerdo con el Código Estructural:** los números que citan el Anejo 19 (solapes, cercos, ganchos, separaciones, punzonamiento, bordes de losa) están leídos de su texto. **Dos no están en él y se han escrito de memoria:** la separación de los separadores (50 Ø, 1 m abajo y 50 cm arriba) y el gancho a 135° con 10 Ø en zona sísmica.
 - **Los pernos y las soldaduras de las placas, y las escaleras,** no los calcula el programa, y el detalle lo dice.

@@ -151,13 +151,13 @@ export function PropiedadesCargas({ id, caso, plantillas: t, setPlantillas, edit
   );
 }
 
-/** Lo que le llega sin estar escrito en ella: de los faldones y las fachadas a una pieza; el viento, a un faldón. */
+/** Lo que le llega sin estar escrito en ella: de los faldones y las fachadas a una pieza; el viento, a un faldón o a un forjado inclinado. */
 function Recibido({ id, caso, tipo }: { id: string; caso: string; tipo: TipoPieza }) {
   const { proyecto, setSeleccion } = useVisor();
   const m = proyecto.edicion!.proyecto.modelo;
   const programa = proyecto.estado!.casos.find((x) => x.id === caso)?.programa;
   const rs = useMemo(() => (tipo === "viga" || tipo === "pilar" || tipo === "barra" ? recibidasPieza(m, id, caso) : []), [m, id, caso, tipo]);
-  const d = usePedido(tipo === "faldon" && programa === "viento" ? proyecto.cliente : null, { tipo: "viento" }).datos;
+  const d = usePedido((tipo === "faldon" || tipo === "losa" || tipo === "pano") && programa === "viento" ? proyecto.cliente : null, { tipo: "viento" }).datos;
   const v = d?.definido ? d.viento : null;
   const i = v?.caras?.variantes.findIndex((x) => x.casos.includes(caso)) ?? -1;
   const cara = v?.caras?.caras.find((x) => x.id === id);
@@ -252,7 +252,7 @@ function VientoDelCaso({ caso }: { caso: string }) {
               })}
             </tbody>
           </table>
-          <p className="nota">Positivo, contra la cara; negativo, tira de ella (H, en horizontal). Para cambiar un coeficiente, elija la cara en Modelo.</p>
+          <p className="nota">Positivo, contra la cara; negativo, tira de ella (H, en horizontal).{v.caras!.caras.some((x) => !x.forjado) ? " Para cambiar un coeficiente, elija la cara en Modelo." : ""}</p>
           <div className="px-3.5">
             <details>
               <summary>Por qué hay {v.casos.length} casos de viento</summary>

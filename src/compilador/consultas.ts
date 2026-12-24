@@ -58,7 +58,7 @@ import { huellaPilar } from "./geometria2d.ts";
 import type { Mapeo } from "./mapeo.ts";
 import { diafragmaDe } from "./piezas.ts";
 import { suspensionViga, type SuspensionViga } from "./suspension.ts";
-import { IndicePunzonamiento, losaEnHuella, N_TRANSMITIDO, transmitidoPilar, type TransmitidoPilar } from "./punzonamiento.ts";
+import { IndicePunzonamiento, losaEnHuella, N_PUNTA, N_TRANSMITIDO, transmitidoPilar, transmitidoPunta, type ExtremoMuro, type TransmitidoPilar, type TransmitidoPunta } from "./punzonamiento.ts";
 import { EsfuerzosPiezas, type TramoFlexible } from "./resultados.ts";
 import { amplificar, calcularSegundoOrden, coeficientes, diagnosticosSegundoOrden, maximos, opcionesSegundoOrden, type CoeficienteHipotesis, type MaximoHipotesis, type SegundoOrdenCalculado } from "./segundoOrden.ts";
 import { calcularSismo, sismoDelCalculo, tieneEspectro, type EspectroSismo, type SismoCalculado } from "./sismo.ts";
@@ -1175,6 +1175,24 @@ export class Consultas {
     if (!t.valor) return { valido: true, valor: null, diagnosticos: [] };
     const porBase = t.valor.porBase;
     return { valido: true, valor: combinaciones.map((f) => this.sup.partir(porBase, N_TRANSMITIDO, f)), diagnosticos: [] };
+  }
+
+  /**
+   * CO4-9: lo que el forjado deja en un muro junto a su punta libre, en la planta de una losa, nudo a
+   * nudo desde la punta y acumulado (`transmitidoPunta`), en cada combinación: la parte estática de
+   * [Fz, Fz de las vigas planas] (kN, sobre el muro) y, con el sismo del programa, su amplitud. null si
+   * el muro o la losa no son de hormigón en láminas o no se tocan.
+   */
+  punzonamientoPunta(muro: string, extremo: ExtremoMuro, losa: string, alcance: number, combinaciones: readonly ArrayLike<number>[]): Respuesta<(Omit<TransmitidoPunta, "acumulado"> & { acumulado: { s: number; combos: { estatica: Float64Array; sismo: Float64Array }[] }[] }) | null> {
+    if (!this.ctx.muroDe.has(muro)) return this.noExiste("El muro", muro);
+    if (!this.ctx.losaDe.has(losa)) return this.noExiste("La losa", losa);
+    for (const f of combinaciones) {
+      const mal = this.factoresMal<never>(f, muro);
+      if (mal) return mal;
+    }
+    const t = transmitidoPunta(this.ctx, { modelo: this.modelo, mapeo: this.mapeo }, this.cortes.fuerzas, this.casos, (this.punzC ??= new IndicePunzonamiento(this.modelo)), muro, extremo, losa, alcance);
+    if (!t) return { valido: true, valor: null, diagnosticos: [] };
+    return { valido: true, valor: { ...t, acumulado: t.acumulado.map((x) => ({ s: x.s, combos: combinaciones.map((f) => this.sup.partir(x.porBase, N_PUNTA, f)) })) }, diagnosticos: [] };
   }
 
   /**

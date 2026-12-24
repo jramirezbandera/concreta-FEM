@@ -4,20 +4,25 @@
  * lleven (`armado.punzonamiento`) o la que se propone de la tabla. Lo que usan `fem comprobar` y
  * `fem armar`, con los pilares, las vigas y las losas.
  *
+ * También en las puntas libres de los muros (CO4-9, §8.63), como si cada una fuera un pilar: su `pilar`
+ * es el id de la punta (`<muro>:inicio`, `<muro>:fin`), que es también el de su armadura.
+ *
  * Una losa sin armado no se da por comprobada: la resistencia a punzonamiento depende de su armadura
  * de flexión.
  */
 import { cimentacionDe, esGenerado } from "./enCalculo.ts";
 import type { Consultas, Respuesta } from "../compilador/consultas.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
-import { DATOS_ARMADO, textoPlaca, textoPunzonamiento, type ArmadoForjado, type ArmaduraPunzonamiento, type DatosArmado, type PlacaPunzonamiento } from "./armado.ts";
+import { DATOS_ARMADO, deIdPunta, textoPlaca, textoPunzonamiento, type ArmadoForjado, type ArmaduraPunzonamiento, type DatosArmado, type PlacaPunzonamiento } from "./armado.ts";
 import { conFijas } from "./fijas.ts";
 import { proponerPunzonamiento } from "./armar/punzonamiento.ts";
 import { armadoPunzonamiento, comprobarPunzonamiento, flexion, type CasoPunzonamiento, type CaraPunzonamiento, type ComprobacionPunzonamiento, type FilaPunzonamiento } from "./comprobar/punzonamiento.ts";
 import { demandasPunzonamiento, type DemandaPunzonamiento, type DemandasPunzonamiento, type SinUnionPunzonamiento } from "./demandas/punzonamiento.ts";
+import { demandasPuntas, idsPuntas, nombrePunta, type PuntaMuro } from "./demandas/puntasMuro.ts";
 import { agotar, type Paso } from "./pasos.ts";
+import { ladosPunta } from "./comprobar/puntaMuro.ts";
 
-/** La armadura de punzonamiento del proyecto: por pilar y por la planta de la losa. */
+/** La armadura de punzonamiento del proyecto: por pilar (o punta de muro) y por la planta de la losa. */
 export type ArmadoPunzonamientos = Record<string, Record<string, ArmaduraPunzonamiento>>;
 
 /** Las placas de los pilares de acero del proyecto (fase PA): por pilar y por la planta de la losa. */
@@ -34,8 +39,22 @@ export interface FilaResumenPunzonamiento {
   comb?: string;
 }
 
+/** La punta de un muro, para dibujarla: dónde está, hacia dónde va el muro, su espesor y lo que cuenta a lo largo de él (m). */
+export interface PuntaDibujada {
+  muro: string;
+  punto: [number, number];
+  u: [number, number];
+  espesor: number;
+  lado: number;
+}
+
+const puntaDibujada = (p: PuntaMuro, lado: number): PuntaDibujada => ({ muro: p.muro, punto: [p.p[0], p.p[1]], u: [p.u[0], p.u[1]], espesor: p.espesor, lado });
+
 export interface PunzonamientoComprobado {
+  /** El pilar o, en la punta de un muro, su id (`<muro>:inicio`, `<muro>:fin`). */
   pilar: string;
+  /** CO4-9: la unión es la punta de un muro. */
+  punta?: PuntaDibujada;
   planta: string;
   losa: string;
   /** De dónde sale la armadura de punzonamiento: del proyecto, de la tabla, no lleva, o la losa no tiene armado. */
@@ -83,6 +102,7 @@ export interface PunzonamientoComprobado {
 /** Un pilar que atraviesa una losa sin unión con ella ni vigas planas: no se comprueba (`SinUnionPunzonamiento`). */
 export interface PunzonamientoSinUnion {
   pilar: string;
+  punta?: PuntaDibujada;
   planta: string;
   losa: string;
   vigas: string[];
@@ -99,7 +119,7 @@ export interface ComprobacionPunzonamientos {
 }
 
 export interface OpcionesPunzonamiento {
-  /** Sólo estos pilares (por defecto, todos). */
+  /** Sólo estos pilares, puntas de muro (`<muro>:inicio`, `<muro>:fin`) o las de estos muros (por defecto, todos). */
   ids?: readonly string[];
   /** Proponer de la tabla en vez de usar la armadura del proyecto. */
   proponer?: boolean;
@@ -133,7 +153,34 @@ const GUARDADAS = new WeakMap<Consultas, Map<string, Respuesta<DemandasPunzonami
  * `demandasPunzonamiento(q, ids)`, pilar a pilar y avisando tras cada uno: las mismas demandas, en el
  * mismo orden (el de los pilares del modelo). Lo que tarda es lo que la losa pasa a cada pilar.
  */
-function* demandasPorPilar(q: Consultas, ids: readonly string[] | undefined): Generator<Paso, Respuesta<DemandasPunzonamiento>> {
+function* demandasPorPilar(q: Consultas, pedidos: readonly string[] | undefined): Generator<Paso, Respuesta<DemandasPunzonamiento>> {
+  // CO4-9: las puntas de muro, detrás de los pilares
+  const muros = new Set((q.fisico.muros ?? []).map((m) => m.id));
+  const esDeMuro = (id: string) => muros.has(id) || (deIdPunta(id) !== null && muros.has(deIdPunta(id)!.muro));
+  const hayPuntas = muros.size > 0 && (!pedidos?.length || pedidos.some(esDeMuro));
+  const ids = pedidos?.filter((id) => !esDeMuro(id));
+  const pilares = pedidos?.length && !ids!.length ? ({ valido: true, valor: { demandas: [], sinUnion: [], combinaciones: 0 }, diagnosticos: [] } satisfies Respuesta<DemandasPunzonamiento>) : yield* demandasDePilares(q, ids);
+  if (!pilares.valido || !hayPuntas) return pilares;
+  const dePuntas = new Set(pedidos ?? []);
+  const puntas = idsPuntas(q).filter((id) => !dePuntas.size || dePuntas.has(id) || dePuntas.has(deIdPunta(id)!.muro));
+  let m = GUARDADAS.get(q);
+  if (!m) GUARDADAS.set(q, (m = new Map()));
+  const junto = { demandas: [...pilares.valor.demandas], sinUnion: [...pilares.valor.sinUnion], combinaciones: pilares.valor.combinaciones };
+  let diagnosticos = pilares.diagnosticos;
+  for (let i = 0; i < puntas.length; i++) {
+    let r = m.get(puntas[i]!);
+    if (!r) m.set(puntas[i]!, (r = demandasPuntas(q, [puntas[i]!])));
+    if (!r.valido) return r;
+    junto.demandas.push(...r.valor.demandas);
+    junto.sinUnion.push(...r.valor.sinUnion);
+    junto.combinaciones = Math.max(junto.combinaciones, r.valor.combinaciones);
+    if (!diagnosticos.length) diagnosticos = r.diagnosticos;
+    yield { fase: "lo que la losa pasa a cada punta de muro", hecho: i + 1, total: puntas.length, pieza: puntas[i]! };
+  }
+  return { valido: true, valor: junto, diagnosticos };
+}
+
+function* demandasDePilares(q: Consultas, ids: readonly string[] | undefined): Generator<Paso, Respuesta<DemandasPunzonamiento>> {
   const todos = (q.fisico.pilares ?? []).map((p) => p.id);
   const elegidos = ids?.length ? new Set(ids) : null;
   const lista = elegidos ? todos.filter((id) => elegidos.has(id)) : todos;
@@ -173,9 +220,10 @@ export function* pasosPunzonamientos(q: Consultas, forjados: Record<string, Arma
   const sinEfecto: string[] = [];
   const sinCarga: SinUnionPunzonamiento[] = [];
   for (const D of d.valor.demandas) {
-    const base = { pilar: D.pilar, planta: D.planta, losa: D.losa, vigasPlanas: D.vigasPlanas, vigas: D.vigas };
-    if (D.vigas.length) conVigas.add(D.pilar);
-    if (D.vigasPlanas.length) conPlanas.add(D.pilar);
+    const punta = D.punta && puntaDibujada(D.punta, ladosPunta(D.punta.espesor, D.punta.largo, (0.85 * D.espesor)).lado);
+    const base = { pilar: D.pilar, ...(punta ? { punta } : {}), planta: D.planta, losa: D.losa, vigasPlanas: D.vigasPlanas, vigas: D.vigas };
+    if (D.vigas.length && !D.punta) conVigas.add(D.pilar);
+    if (D.vigasPlanas.length && !D.punta) conPlanas.add(D.pilar);
     if (D.cimentacion) cimentacion.add(D.losa);
     const losa = forjados?.[D.losa];
     if (!losa) {
@@ -208,13 +256,14 @@ export function* pasosPunzonamientos(q: Consultas, forjados: Record<string, Arma
     if (!c.casos.length && !c.pendientes.length) {
       const x = D.areas.inferior ?? D.areas.superior;
       if (D.vigas.length && x) {
-        const motivo = `la losa ${D.losa} no le pasa carga a ${D.pilar} por su huella, así que no hay punzonamiento que comprobar. Lo que le llega es el cortante de ${D.vigas.length === 1 ? "la viga" : "las vigas"} ${D.vigas.join(", ")}, de más canto que la losa, que se comprueba con ${D.vigas.length === 1 ? "ella" : "ellas"} (Vigas)`;
-        sinCarga.push({ pilar: D.pilar, planta: D.planta, losa: D.losa, espesor: D.espesor, reticular: D.reticular, ejes: D.ejes, area: x, vigas: D.vigas, motivo });
+        const motivo = `la losa ${D.losa} no le pasa carga a ${D.punta ? nombrePunta(D.punta.muro, D.punta.p) : `${D.pilar} por su huella`}, así que no hay punzonamiento que comprobar. Lo que le llega es el cortante de ${D.vigas.length === 1 ? "la viga" : "las vigas"} ${D.vigas.join(", ")}, de más canto que la losa, que se comprueba con ${D.vigas.length === 1 ? "ella" : "ellas"} (Vigas)`;
+        sinCarga.push({ pilar: D.pilar, planta: D.planta, losa: D.losa, espesor: D.espesor, reticular: D.reticular, ejes: D.ejes, area: x, vigas: D.vigas, motivo, ...(D.punta ? { punta: D.punta } : {}) });
       }
       continue;
     }
     const m = manda(c);
     const caso = c.casos.find((x) => x.cara === m?.cara) ?? c.casos[0];
+    if (punta && caso) punta.lado = ladosPunta(D.punta!.espesor, D.punta!.largo, caso.d / 1000).lado;
     if (op.filas) extra = { ...extra, hipotesis: hipotesis(D, caso, armadura, datos, placa) };
     pilares.push({
       ...base,
@@ -244,7 +293,7 @@ export function* pasosPunzonamientos(q: Consultas, forjados: Record<string, Arma
   }
   if (sinEfecto.length) diagnosticos.push({ codigo: "comprobacion/placa-sin-efecto", severidad: "aviso", mensaje: `Hay una placa en ${sinEfecto.join(", ")}, donde el pilar no es de acero: no cuenta (el área cargada es la sección del pilar).` });
   if (resumen.sinArmadoLosa)
-    diagnosticos.push({ codigo: "comprobacion/sin-armado", severidad: "aviso", mensaje: `El punzonamiento de ${resumen.sinArmadoLosa} de ${resumen.uniones} uniones de pilar y losa no se comprueba: su losa no tiene armado en el proyecto (armado.forjados); «fem armar» propone uno.` });
+    diagnosticos.push({ codigo: "comprobacion/sin-armado", severidad: "aviso", mensaje: `El punzonamiento de ${resumen.sinArmadoLosa} de ${resumen.uniones} uniones de pilar (o punta de muro) y losa no se comprueba: su losa no tiene armado en el proyecto (armado.forjados); «fem armar» propone uno.` });
   if (conVigas.size || conPlanas.size) {
     const todos = [...new Set([...conVigas, ...conPlanas])].sort();
     diagnosticos.push({
@@ -261,7 +310,7 @@ export function* pasosPunzonamientos(q: Consultas, forjados: Record<string, Arma
     const losa = forjados?.[s.losa];
     const f = losa ? flexion(s, armadoPunzonamiento(losa, undefined, datos), "superior", s.area) : null;
     const dUtil = f && !("motivo" in f) && f.d > 0 ? f.d : Math.max(1000 * s.espesor - rec - 12, 0.5 * 1000 * s.espesor);
-    return { pilar: s.pilar, planta: s.planta, losa: s.losa, vigas: s.vigas, motivo: s.motivo, d: dUtil };
+    return { pilar: s.pilar, ...(s.punta ? { punta: puntaDibujada(s.punta, ladosPunta(s.punta.espesor, s.punta.largo, dUtil / 1000).lado) } : {}), planta: s.planta, losa: s.losa, vigas: s.vigas, motivo: s.motivo, d: dUtil };
   });
   return { valido: true, valor: { pilares, sinUnion, resumen }, diagnosticos };
 }
@@ -283,6 +332,7 @@ const dos = (x: number) => x.toFixed(2).replace(".", ",");
  * que no se comprueba aquí. Los números son los de la comprobación (la cara que manda).
  */
 function hipotesis(D: DemandaPunzonamiento, caso: CasoPunzonamiento | undefined, cercos: ArmaduraPunzonamiento | undefined, datos: DatosArmado | undefined, placa?: PlacaPunzonamiento): string[] {
+  if (D.punta) return hipotesisPunta(D, caso, cercos, datos);
   const r: string[] = [];
   const lista = (v: readonly string[]) => `${v.length === 1 ? "la viga" : "las vigas"} ${v.join(", ")}`;
   r.push(`Demanda: lo que la losa ${D.losa}${D.vigasPlanas.length ? ` y ${D.vigasPlanas.length === 1 ? "la viga plana" : "las vigas planas"} ${D.vigasPlanas.join(", ")} pasan` : " pasa"} al pilar (la fuerza vertical y los dos momentos), en cada combinación de ELU; manda la de mayor β·VEd${caso ? ` (${caso.comb}: VEd = ${dos(caso.VEd)} kN)` : ""}.${D.vigasPlanas.length ? ` Las vigas planas tienen el canto de la losa y el perímetro crítico las cruza: su carga cuenta, y sus cercos, no.` : ""}${D.vigas.length ? ` Lo que le llega por ${lista(D.vigas)}, de más canto que la losa, no cuenta: es su cortante, que se comprueba con ${D.vigas.length === 1 ? "ella" : "ellas"}.` : ""}`);
@@ -306,6 +356,25 @@ function hipotesis(D: DemandaPunzonamiento, caso: CasoPunzonamiento | undefined,
   const vRdc = caso.resultado.vRdc;
   const vEd = caso.resultado.vEd;
   r.push(cercos ? `Con cercos: ${textoPunzonamiento(cercos)}; mandan vRd,cs (≤ 1,5·vRd,c) y vRd,max en la cara del pilar.` : vEd <= vRdc ? `Sin armadura de punzonamiento: vEd = ${dos(vEd)} MPa ≤ vRd,c = ${dos(vRdc)} MPa, así que no hace falta.` : `Sin armadura de punzonamiento no basta: vEd = ${dos(vEd)} MPa > vRd,c = ${dos(vRdc)} MPa.`);
+  return r;
+}
+
+/** Las de la punta de un muro (CO4-9). */
+function hipotesisPunta(D: DemandaPunzonamiento, caso: CasoPunzonamiento | undefined, cercos: ArmaduraPunzonamiento | undefined, datos: DatosArmado | undefined): string[] {
+  const P = D.punta!;
+  const r: string[] = [];
+  const lado = caso && ladosPunta(P.espesor, P.largo, caso.d / 1000);
+  r.push(`Demanda: lo que la losa ${D.losa}${D.vigasPlanas.length ? ` y las vigas planas ${D.vigasPlanas.join(", ")} dejan` : " deja"} en el muro ${P.muro} desde su punta${lado ? ` hasta ${mm(1000 * lado.lado)} mm de ella` : ""}, en cada combinación de ELU${caso ? ` (${caso.comb}: VEd = ${dos(caso.VEd)} kN)` : ""}. Casi todo entra por la misma punta.${D.vigas.length ? ` Lo que llega por ${D.vigas.length === 1 ? "la viga" : "las vigas"} ${D.vigas.join(", ")}, de más canto que la losa, no cuenta: es su cortante, que se comprueba en Vigas.` : ""}`);
+  r.push("El Código Estructural no dice cómo se comprueba la punta de un muro. Se aplica su método (CE A19 §6.4) con las reglas del anejo nacional alemán de la EN 1992-1-1, la norma de la que sale el Anejo 19: qué trozo de muro cuenta y el valor de β.");
+  if (!caso || !lado) return r;
+  r.push(`Área cargada: el frente del muro (${mm(1000 * lado.frente)} mm, como mucho 3·d) y ${mm(1000 * lado.lado)} mm a cada cara, el menor de su espesor y 3·d menos medio frente.`);
+  r.push(`Canto útil d = ${mm(caso.d)} mm: el canto de la losa (${mm(1000 * D.espesor)} mm) menos el recubrimiento (${mm(datos?.recubrimiento ?? DATOS_ARMADO.recubrimiento)} mm) y las barras de la cara ${caso.cara}, media de las dos direcciones.`);
+  r.push(`Perímetro crítico a 2·d = ${mm(2 * caso.d)} mm, abierto hacia el muro: ${mm(caso.u1Eficaz)} mm${caso.posicion === "esquina" ? ", con losa sólo por un lado del muro (por el otro, un borde o un hueco)" : ""}, sin lo que cae fuera de la losa o tapa un hueco a menos de 6·d.`);
+  r.push(`β = ${dos(caso.beta)}, fijo: ${caso.beta > 1.4 ? "el de un pilar de esquina, porque el muro sólo tiene losa por un lado" : "el de la punta de un muro"}.`);
+  r.push(`Armadura de flexión que cuenta: la de la cara ${caso.cara}, media en el ancho del área más 3·d a cada lado (CE A19 §6.4.4(1)): ${mm(caso.as[0])} mm²/m según X y ${mm(caso.as[1])} mm²/m según Y.`);
+  if (D.reticular) r.push("En un reticular el perímetro crítico tiene que caber en el ábaco (y uout, si hace falta armadura).");
+  const { vRdc, vEd } = caso.resultado;
+  r.push(cercos ? `Con cercos: ${textoPunzonamiento(cercos)}, alrededor de la punta.` : vEd <= vRdc ? `Sin armadura de punzonamiento: vEd = ${dos(vEd)} MPa ≤ vRd,c = ${dos(vRdc)} MPa, así que no hace falta.` : `Sin armadura de punzonamiento no basta: vEd = ${dos(vEd)} MPa > vRd,c = ${dos(vRdc)} MPa.`);
   return r;
 }
 

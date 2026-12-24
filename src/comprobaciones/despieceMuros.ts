@@ -17,18 +17,26 @@
  *    patilla de 10 Ø.
  *  - **Esperas,** con la zapata corrida debajo: de su parrilla (el canto menos su recubrimiento) a su
  *    solape por encima de la base, con una patilla sobre la parrilla: 0,7·lb menos lo recto en la
- *    zapata si no cabe recta, y al menos 10 Ø. Una por vertical de la base (no bajo una puerta).
- *  - **Horizontales,** una fila a su separación de la base a la cabeza (menos el recubrimiento), de una
- *    punta a la otra: en un extremo libre, hasta el recubrimiento; en una junta con otro muro, hasta su
- *    cara de fuera menos el recubrimiento; en un hueco, hasta su borde menos el recubrimiento. Cada
- *    punta, con una patilla de 10 Ø hacia dentro. En los quiebros del muro, dobladas: la de la cara de
- *    dentro del quiebro, más corta (Δ = e·tan(φ/2) a cada lado, con e lo que va de su eje al de la
- *    barra). Con más de 12 m, se empalman con el solape de la horizontal (α6·lb con la adherencia de
- *    la cara superior), en piezas iguales.
+ *    zapata si no cabe recta, y al menos 10 Ø. Una por vertical de la base (no bajo una puerta). La
+ *    patilla cruza por debajo del muro hacia la otra cara (decisión del usuario, 2026-12-24): `cruzaEspera`.
+ *  - **Horizontales,** una fila a su separación de la base a la cabeza (menos el recubrimiento), **tramo a
+ *    tramo** (decisión del usuario, 2026-12-24: `muros.md` §17), de una punta a la otra: en un extremo
+ *    libre, hasta el recubrimiento; en una junta en te, hasta la cara de fuera del otro muro menos el
+ *    recubrimiento; en un hueco, hasta su borde menos el recubrimiento. Esas puntas, con una patilla de
+ *    10 Ø hacia dentro. Con más de 12 m, se empalman con el solape de la horizontal (α6·lb con la
+ *    adherencia de la cara superior), en piezas iguales.
+ *  - **Esquinas** (un quiebro de 30° o más, o dos muros que se juntan por sus extremos): la horizontal de
+ *    la cara de fuera llega recta y se solapa con una **pieza de esquina** en L, con un solape en cada
+ *    lado; la de la cara de dentro no se dobla en la esquina (al abrirse, empujaría el recubrimiento):
+ *    cruza hasta la cara de fuera del otro tramo y se ancla en ella con patilla (0,7·lb menos lo recto,
+ *    y al menos 10 Ø). La L se corta donde se acaba su lado (un hueco, un tramo corto). En un quiebro
+ *    menor (un muro curvo dibujado por tramos), la barra se dobla y sigue, como antes.
  *  - **Refuerzos:** sus barras, a su separación en su rectángulo, cada una con su anclaje (lb) más allá
  *    de él, sin salir del muro (lo que llega a un borde se acaba como la horizontal o la vertical).
  *  - **Dinteles con armado propio:** sus barras de abajo y de arriba, del ancho del hueco más su anclaje
  *    en cada machón; sus cercos, a su separación desde 5 cm de cada borde.
+ *  - **Cada barra lleva su sitio** (`sitios`): su cara, su estación o su altura y de dónde a dónde va. Con
+ *    ellos, el alzado enseña a qué barra corresponde cada número, y el recuento sale tramo a tramo.
  *  - **Horquillas:** las del armado por los m² del muro sin sus huecos, de una cara a la otra con un
  *    gancho de 10 Ø en cada una.
  *
@@ -61,7 +69,24 @@ export interface FormaBarra {
   giros: number[];
 }
 
-export type PapelBarra = "espera" | "vertical" | "horizontal" | "refuerzo" | "dintel" | "cercos" | "horquillas" | "transversal" | "longitudinal" | "superior";
+/**
+ * Dónde va una barra de un muro, en su alzado desarrollado (s, a lo largo del eje; z, sobre la base), m.
+ * Sólo lo recto, sin patillas. La pieza de una esquina va de un lado al otro de su estación: en un muro
+ * cerrado puede salirse de [0, largo], y es la vuelta anterior o la siguiente.
+ */
+export interface SitioBarra {
+  /** Sin ella, abraza las dos caras (un cerco) o es de un dintel. */
+  cara?: CaraMuro;
+  /** "z", de pie en la estación `en`; "s", tumbada a la altura `en`. */
+  eje: "s" | "z";
+  en: number;
+  desde: number;
+  hasta: number;
+  /** Su patilla en cada punta, [desde, hasta], m (sin ellas, recta): para dibujarla en el espacio. */
+  patillas?: [number, number];
+}
+
+export type PapelBarra = "espera" | "vertical" | "horizontal" | "esquina" | "refuerzo" | "dintel" | "cercos" | "horquillas" | "transversal" | "longitudinal" | "superior";
 
 export interface PosicionDespiece {
   /** Desde 1, en el orden del despiece. */
@@ -76,6 +101,8 @@ export interface PosicionDespiece {
   largo: number;
   /** De qué campo del armado sale («vertical.izquierda», «refuerzos.2», «inferior.transversal»…). */
   origen: string;
+  /** Dónde va cada una de las n (en los muros; las horquillas, sin sitio: el dato es cuántas por m²). */
+  sitios?: SitioBarra[];
 }
 
 export interface Despiece {
@@ -106,6 +133,13 @@ export interface GeometriaDespieceMuro {
   cerrado?: boolean;
   /** En cada extremo, lo que hay más allá de él hasta la cara de fuera del muro con el que se junta, m (null: libre). */
   extremos: { inicio: number | null; fin: number | null };
+  /**
+   * En los extremos que hacen esquina con el de otro muro: el giro al pasar de uno a otro en el sentido
+   * de éste (rad, + a la izquierda) y si la pieza de la esquina se cuenta aquí (la lleva uno de los dos).
+   */
+  esquinas?: { inicio?: { giro: number; pieza: boolean; otro: string }; fin?: { giro: number; pieza: boolean; otro: string } };
+  /** Cómo se llama cada cara, detrás de «cara» («interior», «de tierras»…; `carasMuro.ts`). Por defecto, izquierda y derecha. */
+  caras?: { izquierda: string; derecha: string };
   /** La zapata corrida bajo él, para las esperas: su canto y su recubrimiento, m. Sin ella, no hay esperas. */
   zapata?: { h: number; recubrimiento: number } | null;
 }
@@ -162,6 +196,13 @@ export function conPatillas(recto: number, p0: number, p1: number): FormaBarra {
   return { tramos, giros };
 }
 
+/**
+ * Si la patilla del pie de una espera cruza por debajo del muro hacia el lado de la otra cara, que es donde
+ * su tracción se equilibra con la biela de la zapata. Si no cabe antes del borde (el vuelo de ese lado, muy
+ * corto), va hacia el suyo. Todo en m: el recubrimiento, el del muro y el de la zapata.
+ */
+export const cruzaEspera = (patilla: number, espesor: number, vueloOtro: number, recubrimiento: { muro: number; zapata: number }): boolean => patilla <= espesor - recubrimiento.muro + vueloOtro - recubrimiento.zapata + 1e-9;
+
 const largoForma = (f: FormaBarra) => cm(f.tramos.reduce((t, x) => t + x, 0));
 const firma = (f: FormaBarra) => `${f.tramos.map((x) => x.toFixed(3)).join(",")}|${f.giros.map((x) => x.toFixed(4)).join(",")}`;
 
@@ -184,11 +225,15 @@ export class Posiciones {
   private indice = new Map<string, number>();
   poner(p: Omit<PosicionDespiece, "marca" | "largo">): void {
     if (!(p.n > 0)) return;
-    const f = canonica({ tramos: p.forma.tramos.map((x) => Math.max(0, x)), giros: p.forma.giros });
+    // Cada tramo, al centímetro: el largo de la barra es lo que suman los que se rotulan
+    const f = canonica({ tramos: p.forma.tramos.map((x) => cm(Math.max(0, x))), giros: p.forma.giros });
     const k = `${p.papel}|${p.que}|${p.diametro}|${p.origen}|${firma(f)}`;
     const i = this.indice.get(k);
-    if (i !== undefined) this.lista[i]!.n += p.n;
-    else {
+    if (i !== undefined) {
+      const x = this.lista[i]!;
+      x.n += p.n;
+      if (p.sitios) x.sitios = [...(x.sitios ?? []), ...p.sitios];
+    } else {
       this.indice.set(k, this.lista.length);
       this.lista.push({ ...p, forma: f, largo: largoForma(f) });
     }
@@ -209,7 +254,7 @@ export class Posiciones {
  */
 function formaALoLargo(a: number, b: number, e: number, quiebros: readonly { s: number; giro: number }[], L: number, cerrado: boolean): FormaBarra {
   const qs: { s: number; giro: number }[] = [];
-  for (const vuelta of cerrado ? [0, L] : [0]) for (const q of quiebros) if (q.s + vuelta > a + 1e-9 && q.s + vuelta < b - 1e-9) qs.push({ s: q.s + vuelta, giro: q.giro });
+  for (const vuelta of cerrado ? [-L, 0, L] : [0]) for (const q of quiebros) if (q.s + vuelta > a + 1e-9 && q.s + vuelta < b - 1e-9) qs.push({ s: q.s + vuelta, giro: q.giro });
   qs.sort((x, y) => x.s - y.s);
   const cortes = [a, ...qs.map((q) => q.s), b];
   const tramos = cortes.slice(1).map((x, i) => x - cortes[i]!);
@@ -222,8 +267,39 @@ function formaALoLargo(a: number, b: number, e: number, quiebros: readonly { s: 
   return { tramos, giros: qs.map((q) => q.giro) };
 }
 
-/** El largo a lo largo de la cara de una barra entre a y b (con lo que cambia en los quiebros). */
-const largoALoLargo = (a: number, b: number, e: number, g: GeometriaDespieceMuro) => formaALoLargo(a, b, e, g.quiebros, g.largo, !!g.cerrado).tramos.reduce((t, x) => t + x, 0);
+const suma = (xs: readonly number[]) => xs.reduce((t, x) => t + x, 0);
+
+/** Desde este giro, un quiebro del muro es una esquina: sus horizontales no se doblan, se resuelve con piezas. */
+export const GIRO_ESQUINA = Math.PI / 6;
+
+/** Una punta de un lado del muro: dónde acaba la barra por esta cara, su patilla y, si es una esquina, cuál. */
+interface PuntaLado {
+  hasta: number;
+  patilla: number;
+  /** La esquina que esta barra tiene por fuera: ahí se solapa con su pieza. */
+  esquina?: number;
+}
+
+export interface EsquinaMuro {
+  /** Su estación (en un muro cerrado, la que lo cierra es 0). */
+  s: number;
+  giro: number;
+  /** En un extremo, con el de otro muro: cuál, y si la pieza se cuenta en éste. */
+  otro?: string;
+  pieza: boolean;
+}
+
+/** Las esquinas de un muro, en su orden: los quiebros de `GIRO_ESQUINA` o más y los extremos que se juntan con el de otro muro. */
+export function esquinasMuro(g: Pick<GeometriaDespieceMuro, "largo" | "quiebros" | "cerrado" | "esquinas">): EsquinaMuro[] {
+  const es = (giro: number) => Math.abs(giro) >= GIRO_ESQUINA - 1e-6;
+  const r: EsquinaMuro[] = g.quiebros.filter((q) => es(q.giro)).map((q) => ({ s: g.cerrado && q.s > g.largo - 1e-9 ? q.s - g.largo : q.s, giro: q.giro, pieza: true }));
+  if (!g.cerrado) {
+    const [i, f] = [g.esquinas?.inicio, g.esquinas?.fin];
+    if (i && es(i.giro)) r.push({ s: 0, giro: i.giro, pieza: i.pieza, otro: i.otro });
+    if (f && es(f.giro)) r.push({ s: g.largo, giro: f.giro, pieza: f.pieza, otro: f.otro });
+  }
+  return r.sort((a, b) => a.s - b.s);
+}
 
 /**
  * Parte en piezas de no más de 12 m una barra a lo largo de [a, b] con patillas p0 y p1, que se solapan
@@ -253,7 +329,7 @@ export function despieceMuro(g: GeometriaDespieceMuro, a: Partial<ArmadoMuro> | 
   const lb = (o: number, k: 0 | 1) => datos.anclajes[o]?.[k] ?? ((k === 0 ? 40 : 60) * o) / 1000;
   const solape = (o: number, k: 0 | 1) => alModulo(ALFA_SOLAPE * lb(o, k));
   const valida = (b: BarrasMuro | undefined): b is BarrasMuro => !!b && b.diametro > 0 && b.separacion > 0;
-  const nombre = (c: CaraMuro) => (c === "izquierda" ? "cara izquierda" : "cara derecha");
+  const nombre = (c: CaraMuro) => `cara ${g.caras?.[c] ?? c}`;
   // Los límites de una barra a lo largo: en un extremo libre, el recubrimiento; en una junta, la cara de fuera del otro muro
   const [s0, s1] = g.cerrado ? [0, L] : [g.extremos.inicio === null ? rec : -g.extremos.inicio + rec, g.extremos.fin === null ? L - rec : L + g.extremos.fin - rec];
   const plantas = g.plantas.length >= 2 ? g.plantas : [{ id: "base", z: 0 }, { id: "cabeza", z: H }];
@@ -287,8 +363,8 @@ export function despieceMuro(g: GeometriaDespieceMuro, a: Partial<ArmadoMuro> | 
       const recto = g.zapata.h - g.zapata.recubrimiento;
       const lbo = lb(o, 0);
       const pata = lbo > recto ? Math.max(alModulo(ANCLAJE_CON_PATILLA * lbo - recto), pm) : pm;
-      const n = ss.filter((s) => !huecosEnS(s).some((h) => h.z0 <= 0.01)).length;
-      P.poner({ papel: "espera", que: `espera, ${nombre(cara)}`, n, diametro: o, forma: conPatillas(recto + sp, pata, 0), origen: `vertical.${cara}` });
+      const van = ss.filter((s) => !huecosEnS(s).some((h) => h.z0 <= 0.01));
+      P.poner({ papel: "espera", que: `espera, ${nombre(cara)}`, n: van.length, diametro: o, forma: conPatillas(recto + sp, pata, 0), origen: `vertical.${cara}`, sitios: van.map((s) => ({ cara, eje: "z", en: s, desde: -recto, hasta: sp, patillas: [pata, 0] })) });
     } else if (cara === "izquierda") avisos.push("Sin la zapata corrida (o sin su canto), las esperas del muro no se despiezan.");
     for (let k = 0; k + 1 < plantas.length; k++) {
       const [zA, zB] = [plantas[k]!.z, plantas[k + 1]!.z];
@@ -300,13 +376,29 @@ export function despieceMuro(g: GeometriaDespieceMuro, a: Partial<ArmadoMuro> | 
         for (const y of menos(zA, zFin, quita)) {
           const p0 = y.ca ? pm : 0;
           const p1 = y.cb || (ultima && y.b >= zFin - 1e-9) ? pm : 0;
-          P.poner({ papel: "vertical", que, n: 1, diametro: o, forma: conPatillas(y.b - y.a, p0, p1), origen: `vertical.${cara}` });
+          P.poner({ papel: "vertical", que, n: 1, diametro: o, forma: conPatillas(y.b - y.a, p0, p1), origen: `vertical.${cara}`, sitios: [{ cara, eje: "z", en: s, desde: y.a, hasta: y.b, patillas: [p0, p1] }] });
         }
       }
     }
   }
 
-  // ── Horizontales ──
+  // ── Horizontales y piezas de esquina ──
+  // El muro, en lados: de esquina a esquina (en un muro cerrado, el último da la vuelta hasta la primera)
+  const esquinas = esquinasMuro(g);
+  const agudas = new Set(esquinas.map((q) => q.s));
+  const suaves = g.quiebros.filter((q) => Math.abs(q.giro) < GIRO_ESQUINA - 1e-6);
+  const cortes = g.cerrado ? esquinas.map((q) => q.s) : [...new Set([0, ...agudas, L])].sort((x, y) => x - y);
+  const lados: [number, number][] = g.cerrado ? cortes.map((x, i) => [x, i + 1 < cortes.length ? cortes[i + 1]! : cortes[0]! + L]) : cortes.slice(1).map((x, i) => [cortes[i]!, x]);
+  const esquinaEn = (s: number) => esquinas.findIndex((q) => Math.abs(q.s - s) < 1e-9 || (!!g.cerrado && Math.abs(q.s + L - s) < 1e-9));
+  /** Hasta dónde llega una barra por esta cara en una esquina, m más allá (+) o más acá (−) de su estación, y su patilla. */
+  const enEsquina = (q: EsquinaMuro, e: number, o: number): { mas: number; patilla: number; fuera: boolean } => {
+    const [E, f] = [Math.abs(e), Math.abs(q.giro)];
+    if (e * q.giro < 0) return { mas: E * Math.tan(f / 2), patilla: 0, fuera: true };
+    // Por dentro: hasta la cara de fuera del otro lado, y ahí la patilla que le falta para anclarse
+    const recto = (E + t / 2) / Math.sin(f);
+    return { mas: E / Math.tan(f / 2), patilla: Math.max(alModulo(ANCLAJE_CON_PATILLA * lb(o, 1) - recto), patillaMinima(o)), fuera: false };
+  };
+  const cortos = new Set<number>();
   for (const cara of ["izquierda", "derecha"] as const) {
     const b = a.horizontal?.[cara];
     if (!valida(b)) continue;
@@ -314,26 +406,78 @@ export function despieceMuro(g: GeometriaDespieceMuro, a: Partial<ArmadoMuro> | 
     const e = (cara === "izquierda" ? 1 : -1) * (t / 2 - rec - o / 2000);
     const sp = solape(o, 1);
     const pm = patillaMinima(o);
+    const que = `horizontal, ${nombre(cara)}`;
+    const barra = (x0: number, x1: number, p0: number, p1: number, z: number) => {
+      const f = formaALoLargo(x0, x1, e, suaves, L, !!g.cerrado);
+      if (p0 > 0) f.tramos.unshift(p0), f.giros.unshift(-R);
+      if (p1 > 0) f.tramos.push(p1), f.giros.push(-R);
+      P.poner({ papel: "horizontal", que, n: 1, diametro: o, forma: f, origen: `horizontal.${cara}`, sitios: [{ cara, eje: "s", en: z, desde: x0, hasta: x1, patillas: [p0, p1] }] });
+    };
+    const mide = (x0: number, x1: number) => suma(formaALoLargo(x0, x1, e, suaves, L, !!g.cerrado).tramos);
+    const punta = (s: number, sentido: 1 | -1): PuntaLado => {
+      const k = esquinaEn(s);
+      if (k < 0) return { hasta: sentido > 0 ? s1 : s0, patilla: pm };
+      const q = esquinas[k]!;
+      const x = enEsquina(q, e, o);
+      // En una esquina con otro muro, hasta su cara de fuera (su espesor puede ser otro)
+      const hasta = q.otro !== undefined ? (sentido > 0 ? s1 : s0) : s + sentido * x.mas;
+      return { hasta, patilla: x.patilla, ...(x.fuera ? { esquina: k } : {}) };
+    };
     for (const z of repartir(rec, H - rec, b.separacion / 1000)) {
       const quita = huecosEnZ(z).map((h) => [h.desde - rec, h.hasta + rec] as [number, number]);
-      // En un muro cerrado, la vuelta entera; con huecos, de uno al siguiente dando la vuelta (desde el final del primero)
-      const base = quita.length ? Math.min(...quita.map((q) => q[1])) : 0;
-      const trozos = !g.cerrado
-        ? menos(s0, s1, quita).map((y) => ({ ...y, cerrada: false }))
-        : !quita.length
-          ? [{ a: 0, b: L, ca: false, cb: false, cerrada: true }]
-          : menos(base, base + L, [...quita, ...quita.map((q) => [q[0] + L, q[1] + L] as [number, number]), ...quita.map((q) => [q[0] - L, q[1] - L] as [number, number])]).map((y) => ({ ...y, ca: true, cb: true, cerrada: false }));
-      for (const y of trozos) {
-        const ps = piezas(y.a, y.b, y.cerrada ? 0 : pm, y.cerrada ? 0 : pm, sp, (x0, x1) => largoALoLargo(x0, x1, e, g), y.cerrada);
-        for (const p of ps) {
-          const f = formaALoLargo(p.a, p.b, e, g.quiebros, L, !!g.cerrado);
-          if (p.p0 > 0) f.tramos.unshift(p.p0), f.giros.unshift(-R);
-          if (p.p1 > 0) f.tramos.push(p.p1), f.giros.push(-R);
-          P.poner({ papel: "horizontal", que: `horizontal, ${nombre(cara)}`, n: 1, diametro: o, forma: f, origen: `horizontal.${cara}` });
+      const vueltas = g.cerrado ? [...quita, ...quita.map((q) => [q[0] + L, q[1] + L] as [number, number]), ...quita.map((q) => [q[0] - L, q[1] - L] as [number, number])] : quita;
+      if (!lados.length) {
+        // Un muro cerrado sin esquinas (una curva): la vuelta entera; con huecos, de uno al siguiente
+        const base = quita.length ? Math.min(...quita.map((q) => q[1])) : 0;
+        const trozos = quita.length ? menos(base, base + L, vueltas).map((y) => ({ ...y, cerrada: false })) : [{ a: 0, b: L, cerrada: true }];
+        for (const y of trozos) for (const p of piezas(y.a, y.b, y.cerrada ? 0 : pm, y.cerrada ? 0 : pm, sp, mide, y.cerrada)) barra(p.a, p.b, p.p0, p.p1, z);
+        continue;
+      }
+      // Lo que cada pieza de esquina de esta fila tiene a cada lado: [antes de ella, después]
+      const brazos = new Map<number, { antes?: { largo: number; patilla: number }; despues?: { largo: number; patilla: number } }>();
+      const rectas: { a: number; b: number; p0: number; p1: number; e0: number | undefined; e1: number | undefined; cubierta: boolean }[] = [];
+      for (const [A, B] of lados) {
+        const [u, v] = [punta(A, -1), punta(B, 1)];
+        const trozos = menos(u.hasta, v.hasta, vueltas);
+        for (const y of trozos) {
+          const largo = y.b - y.a;
+          const [e0, e1] = [y.ca ? undefined : u.esquina, y.cb ? undefined : v.esquina];
+          const [p0, p1] = [y.ca ? pm : u.patilla, y.cb ? pm : v.patilla];
+          // Un trozo más corto que un solape, contra una sola pieza: lo cubre ella, con la patilla de su punta
+          const cubierto = largo <= sp + 1e-9 && (e0 === undefined) !== (e1 === undefined);
+          if (e0 !== undefined) brazos.set(e0, { ...brazos.get(e0), despues: { largo: Math.min(sp, largo), patilla: cubierto ? p1 : 0 } });
+          if (e1 !== undefined) brazos.set(e1, { ...brazos.get(e1), antes: { largo: Math.min(sp, largo), patilla: cubierto ? p0 : 0 } });
+          if (largo < sp - 1e-9 && e0 !== undefined && e1 !== undefined) cortos.add(A);
+          rectas.push({ a: y.a, b: y.b, p0, p1, e0, e1, cubierta: cubierto });
         }
+      }
+      // Las piezas: en L, con los dos brazos; en la esquina con otro muro, el suyo mide un solape
+      const puestas = new Set<number>();
+      esquinas.forEach((q, k) => {
+        const w = brazos.get(k);
+        if (!w) return;
+        if (q.otro !== undefined) q.s < 1e-9 ? (w.antes ??= { largo: sp, patilla: 0 }) : (w.despues ??= { largo: sp, patilla: 0 });
+        // Sin uno de los dos (un hueco en la esquina), no hay pieza: la barra acaba con su patilla
+        if (!w.antes || !w.despues) return;
+        puestas.add(k);
+        if (!q.pieza) return;
+        const giro = q.giro;
+        const f: FormaBarra = { tramos: [w.antes.largo, w.despues.largo], giros: [giro] };
+        const hacia = -Math.sign(e) * R;
+        if (w.antes.patilla > 0) f.tramos.unshift(w.antes.patilla), f.giros.unshift(hacia);
+        if (w.despues.patilla > 0) f.tramos.push(w.despues.patilla), f.giros.push(hacia);
+        const mas = enEsquina(q, e, o).mas;
+        P.poner({ papel: "esquina", que: `esquina, ${nombre(cara)}`, n: 1, diametro: o, forma: f, origen: `horizontal.${cara}`, sitios: [{ cara, eje: "s", en: z, desde: q.s + mas - w.antes.largo, hasta: q.s - mas + w.despues.largo, patillas: [w.antes.patilla, w.despues.patilla] }] });
+      });
+      for (const y of rectas) {
+        if (y.cubierta && puestas.has((y.e0 ?? y.e1)!)) continue;
+        const p0 = y.e0 !== undefined && !puestas.has(y.e0) ? pm : y.p0;
+        const p1 = y.e1 !== undefined && !puestas.has(y.e1) ? pm : y.p1;
+        for (const p of piezas(y.a, y.b, p0, p1, sp, mide)) barra(p.a, p.b, p.p0, p.p1, z);
       }
     }
   }
+  if (cortos.size) avisos.push(`${cortos.size === 1 ? "Hay un tramo del muro" : `Hay ${cortos.size} tramos del muro`} de menos largo que un solape: las piezas de sus dos esquinas no se solapan enteras. Dóblelas de una pieza en obra.`);
 
   // ── Refuerzos ──
   (a.refuerzos ?? []).forEach((dado, i) => {
@@ -348,18 +492,31 @@ export function despieceMuro(g: GeometriaDespieceMuro, a: Partial<ArmadoMuro> | 
       let base = false;
       const [z0, z1] = [Math.max(r.z[0] - l, 0), Math.min(r.z[1] + l, H - rec)];
       if (r.z[0] - l < 0) base = true;
-      const n = repartir(Math.max(r.s[0], rec), Math.min(r.s[1], L - rec), r.barras.separacion / 1000).length;
-      P.poner({ papel: "refuerzo", que, n, diametro: o, forma: conPatillas(z1 - z0, 0, z1 >= H - rec - 1e-9 ? pm : 0), origen: `refuerzos.${i}` });
+      const van = repartir(Math.max(r.s[0], rec), Math.min(r.s[1], L - rec), r.barras.separacion / 1000);
+      P.poner({ papel: "refuerzo", que, n: van.length, diametro: o, forma: conPatillas(z1 - z0, 0, z1 >= H - rec - 1e-9 ? pm : 0), origen: `refuerzos.${i}`, sitios: van.map((s) => ({ cara: r.cara, eje: "z", en: s, desde: z0, hasta: z1, patillas: [0, z1 >= H - rec - 1e-9 ? pm : 0] })) });
       if (base) avisos.push(`El refuerzo ${i + 1} llega a la base del muro: sus esperas en la zapata no se despiezan.`);
     } else {
       const l = lb(o, 1);
       const e = (r.cara === "izquierda" ? 1 : -1) * (t / 2 - rec - o / 2000);
-      const [x0, x1] = [Math.max(r.s[0] - l, s0), Math.min(r.s[1] + l, s1)];
-      const f = formaALoLargo(x0, x1, e, g.quiebros, L, !!g.cerrado);
-      if (x0 <= s0 + 1e-9 && !g.cerrado) f.tramos.unshift(pm), f.giros.unshift(-R);
-      if (x1 >= s1 - 1e-9 && !g.cerrado) f.tramos.push(pm), f.giros.push(-R);
-      const n = repartir(Math.max(r.z[0], rec), Math.min(r.z[1], H - rec), r.barras.separacion / 1000).length;
-      P.poner({ papel: "refuerzo", que, n, diametro: o, forma: f, origen: `refuerzos.${i}` });
+      const van = repartir(Math.max(r.z[0], rec), Math.min(r.z[1], H - rec), r.barras.separacion / 1000);
+      const [x0, x1] = g.cerrado ? [r.s[0] - l, r.s[1] + l] : [Math.max(r.s[0] - l, s0), Math.min(r.s[1] + l, s1)];
+      // Por fuera de una esquina, dobla con ella; por dentro, se corta y se ancla en la cara de enfrente
+      const vueltas = g.cerrado ? [-L, 0, L] : [0];
+      const dentro = esquinas.filter((q) => q.otro === undefined && e * q.giro > 0).flatMap((q) => vueltas.map((v) => ({ q, s: q.s + v }))).filter((x) => x.s > x0 + 1e-9 && x.s < x1 - 1e-9).sort((x, y) => x.s - y.s);
+      const dobla = g.quiebros.filter((q) => !(Math.abs(q.giro) >= GIRO_ESQUINA - 1e-6 && e * q.giro > 0));
+      const limites = [x0, ...dentro.map((x) => x.s), x1];
+      for (let k = 0; k + 1 < limites.length; k++) {
+        // Lo que sólo es anclaje al otro lado de la esquina sobra: ya está anclada en ella
+        if (dentro.length && Math.min(limites[k + 1]!, r.s[1]) - Math.max(limites[k]!, r.s[0]) <= 1e-6) continue;
+        const [q0, q1] = [k > 0 ? enEsquina(dentro[k - 1]!.q, e, o) : null, k < dentro.length ? enEsquina(dentro[k]!.q, e, o) : null];
+        const [y0, y1] = [limites[k]! - (q0?.mas ?? 0), limites[k + 1]! + (q1?.mas ?? 0)];
+        const f = formaALoLargo(y0, y1, e, dobla, L, !!g.cerrado);
+        const p0 = q0 ? q0.patilla : y0 <= s0 + 1e-9 && !g.cerrado ? pm : 0;
+        const p1 = q1 ? q1.patilla : y1 >= s1 - 1e-9 && !g.cerrado ? pm : 0;
+        if (p0 > 0) f.tramos.unshift(p0), f.giros.unshift(-R);
+        if (p1 > 0) f.tramos.push(p1), f.giros.push(-R);
+        P.poner({ papel: "refuerzo", que, n: van.length, diametro: o, forma: f, origen: `refuerzos.${i}`, sitios: van.map((z) => ({ cara: r.cara, eje: "s", en: z, desde: y0, hasta: y1, patillas: [p0, p1] })) });
+      }
     }
     if (g.huecos.some((h) => Math.min(h.hasta, r.s[1]) > Math.max(h.desde, r.s[0]) && Math.min(h.z1, r.z[1]) > Math.max(h.z0, r.z[0]))) avisos.push(`El refuerzo ${i + 1} pisa un hueco: sus barras se despiezan como si no estuviera.`);
   });
@@ -375,14 +532,18 @@ export function despieceMuro(g: GeometriaDespieceMuro, a: Partial<ArmadoMuro> | 
     for (const [k, b] of [["inferior", d.inferior], ["superior", d.superior]] as const) {
       if (!(b && b.n > 0 && b.diametro > 0)) continue;
       const l = lb(b.diametro, 1);
-      const [x0, x1] = [Math.max(h.desde - l, s0), Math.min(h.hasta + l, s1)];
-      P.poner({ papel: "dintel", que: `${que}, ${k}`, n: b.n, diametro: b.diametro, forma: conPatillas(x1 - x0, x0 <= s0 + 1e-9 ? patillaMinima(b.diametro) : 0, x1 >= s1 - 1e-9 ? patillaMinima(b.diametro) : 0), origen: `dinteles.${id}.${k}` });
+      // Sin pasar de la esquina de su tramo: ahí, hasta la cara de fuera del otro
+      const medio = (h.desde + h.hasta) / 2;
+      const lado = lados.flatMap(([A, B]) => (g.cerrado ? [[A, B], [A - L, B - L]] : [[A, B]])).find(([A, B]) => medio > A! && medio < B!) ?? [0, L];
+      const [t0, t1] = [esquinaEn(lado[0]!) >= 0 || (g.cerrado && lados.length) ? lado[0]! - t / 2 + rec : s0, esquinaEn(lado[1]!) >= 0 || (g.cerrado && lados.length) ? lado[1]! + t / 2 - rec : s1];
+      const [x0, x1] = [Math.max(h.desde - l, t0), Math.min(h.hasta + l, t1)];
+      P.poner({ papel: "dintel", que: `${que}, ${k}`, n: b.n, diametro: b.diametro, forma: conPatillas(x1 - x0, x0 <= t0 + 1e-9 ? patillaMinima(b.diametro) : 0, x1 >= t1 - 1e-9 ? patillaMinima(b.diametro) : 0), origen: `dinteles.${id}.${k}`, sitios: Array.from({ length: b.n }, () => ({ eje: "s", en: k === "inferior" ? h.z1 + rec : zTecho - rec, desde: x0, hasta: x1, patillas: [x0 <= t0 + 1e-9 ? patillaMinima(b.diametro) : 0, x1 >= t1 - 1e-9 ? patillaMinima(b.diametro) : 0] })) });
     }
     const c = d.cercos;
     if (c && c.diametro > 0 && c.separacion > 0) {
-      const n = repartir(h.desde + 0.05, h.hasta - 0.05, c.separacion / 1000).length;
+      const van = repartir(h.desde + 0.05, h.hasta - 0.05, c.separacion / 1000);
       const desarrollo = desarrolloCerco({ b: t * 1000, h: (zTecho - h.z1) * 1000 }, c, datos.recubrimiento);
-      P.poner({ papel: "cercos", que: `${que}, cercos cada ${c.separacion} mm`, n, diametro: c.diametro, forma: { tramos: [desarrollo], giros: [] }, origen: `dinteles.${id}.cercos` });
+      P.poner({ papel: "cercos", que: `${que}, cercos cada ${c.separacion} mm`, n: van.length, diametro: c.diametro, forma: { tramos: [desarrollo], giros: [] }, origen: `dinteles.${id}.cercos`, sitios: van.map((s) => ({ eje: "z", en: s, desde: h.z1 + rec, hasta: zTecho - rec })) });
     }
   });
 
@@ -398,12 +559,13 @@ export function despieceMuro(g: GeometriaDespieceMuro, a: Partial<ArmadoMuro> | 
   if (cb && cb.diametro > 0 && cb.separacion > 0) {
     const { bordes, sinCubrir } = cercosDeBorde(g, cb.separacion);
     if (sinCubrir.length) avisos.push(`${motivoHuecosBorde(sinCubrir)}.`);
-    const grupos = new Map<number, { n: number; b: number }>();
+    const grupos = new Map<number, { n: number; b: number; sitios: SitioBarra[] }>();
     for (const x of bordes) {
       const b = Math.max(x.hasta - x.desde, 2 * rec + 0.1);
-      grupos.set(cm(b), { n: (grupos.get(cm(b))?.n ?? 0) + x.filas.length, b });
+      const y = grupos.get(cm(b));
+      grupos.set(cm(b), { n: (y?.n ?? 0) + x.filas.length, b, sitios: [...(y?.sitios ?? []), ...x.filas.map((z): SitioBarra => ({ eje: "s", en: z, desde: x.desde, hasta: x.hasta }))] });
     }
-    for (const { n, b } of grupos.values()) P.poner({ papel: "cercos", que: `cercos de borde de ${f2(b)} m, cada ${cb.separacion} mm`, n, diametro: cb.diametro, forma: { tramos: [desarrolloCerco({ b: t * 1000, h: b * 1000 }, cb, datos.recubrimiento)], giros: [] }, origen: "cercosBorde" });
+    for (const { n, b, sitios } of grupos.values()) P.poner({ sitios, papel: "cercos", que: `cercos de borde de ${f2(b)} m, cada ${cb.separacion} mm`, n, diametro: cb.diametro, forma: { tramos: [desarrolloCerco({ b: t * 1000, h: b * 1000 }, cb, datos.recubrimiento)], giros: [] }, origen: "cercosBorde" });
   }
   return P.fin(avisos);
 }
@@ -460,6 +622,22 @@ export interface DatosDespieceCorrida {
   anclajes: Readonly<Record<number, number>>;
 }
 
+/**
+ * Lo que una barra a lo largo sigue más allá del vértice de cada punta de un tramo, m: en un quiebro,
+ * hasta la cara de fuera de la zapata del tramo de al lado; en una junta con otro muro, lo que dé ésta;
+ * null en un extremo libre.
+ */
+export function sigueCorrida(g: GeometriaDespieceCorrida, i: number): [number | null, number | null] {
+  const m = g.tramos.length;
+  const cerrado = !!g.cerrado && m > 2;
+  // A la izquierda (giro > 0) la cara de fuera es la derecha
+  const otro = (j: number, giro: number | undefined) => {
+    const x = g.tramos[(j + m) % m]!;
+    return g.espesor / 2 + (giro === undefined || Math.abs(giro) < 1e-9 ? Math.max(x.vi, x.vd) : giro > 0 ? x.vd : x.vi);
+  };
+  return [i > 0 || cerrado ? otro(i - 1, g.giros[(i - 1 + m) % m]) : g.extremos.inicio, i < m - 1 || cerrado ? otro(i + 1, g.giros[i]) : g.extremos.fin];
+}
+
 /** El despiece de una zapata corrida con su armado. */
 export function despieceCorrida(g: GeometriaDespieceCorrida, z: Partial<ZapataCorrida> | undefined, datos: DatosDespieceCorrida): Despiece {
   const P = new Posiciones();
@@ -502,19 +680,11 @@ export function despieceCorrida(g: GeometriaDespieceCorrida, z: Partial<ZapataCo
   }
 
   const m = g.tramos.length;
-  const cerrado = !!g.cerrado && m > 2;
-  // Lo que la zapata sigue más allá del vértice de cada tramo, a cada punta: en un quiebro, el ancho de
-  // fuera del tramo de al lado (lo que la longitudinal cruza); en una junta, lo que dé; libre, nada
-  const otro = (i: number) => {
-    const x = g.tramos[(i + m) % m]!;
-    return t / 2 + Math.max(x.vi, x.vd);
-  };
   g.tramos.forEach((x, i) => {
     const B = t + x.vi + x.vd;
-    const inicioLibre = !cerrado && i === 0 && g.extremos.inicio === null;
-    const finLibre = !cerrado && i === m - 1 && g.extremos.fin === null;
-    const masInicio = i > 0 || cerrado ? otro(i - 1) : (g.extremos.inicio ?? 0);
-    const masFin = i < m - 1 || cerrado ? otro(i + 1) : (g.extremos.fin ?? 0);
+    const [antes, despues] = sigueCorrida(g, i);
+    const [inicioLibre, finLibre] = [antes === null, despues === null];
+    const [masInicio, masFin] = [antes ?? 0, despues ?? 0];
     const que = m > 1 ? `, tramo ${i + 1}` : "";
     if (valida(tr)) {
       const n = repartir(inicioLibre ? rec : 0, x.largo - (finLibre ? rec : 0), tr.separacion / 1000).length;

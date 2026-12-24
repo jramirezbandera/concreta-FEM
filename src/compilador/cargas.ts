@@ -47,6 +47,7 @@ import { RepartoPano, trozosEnPanos, type BordePano, type EmisorPano, type Nudos
 import { distanciaARegion } from "./topologia.ts";
 import { Inclinacion } from "./inclinacion.ts";
 import type { Contexto, MuroCompilado } from "./validar.ts";
+import { sinSembrar, type CargaZona } from "./vientoForjados.ts";
 
 /**
  * C3-g y A2-58: la parte del canto de la losa que ocupa el muro que llega a ella, [desde abajo (su
@@ -927,6 +928,34 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
     }
   }
 
+  /**
+   * Una zona de viento en una losa (`sinSembrar`): cada lámina lleva la carga por la parte de ella que cae en la zona,
+   * y cada pieza del ancho de una viga, lo mismo a su viga. La fuerza es la de la zona, exacta (se comprueba).
+   */
+  const zonaDeViento = (c: number, carga: CargaZona) => {
+    const i = ctx.losas.findIndex((l) => l.losa.id === carga.losa);
+    const q = medidaReal(carga) ? conMedida(carga.q, crece(i)) : carga.q;
+    const zc = cota(carga.planta);
+    let A = 0;
+    const sumar = (p: readonly Vec2[], f: number) => {
+      const m = momentosRegion({ contorno: alCentro(p), huecos: [] });
+      sumarSuperficie(fisicas[c]!, { A: m.A * f, Sx: m.Sx * f, Sy: m.Sy * f }, zc, q);
+      A += m.A * f;
+    };
+    const [partes, partesA] = [losas.partesSuperficie.get(carga.id) ?? [], losas.partesAncho.get(carga.id) ?? []];
+    (losas.superficies.get(carga.id) ?? []).forEach((l, j) => {
+      lamina(c, l, por(q, partes[j]!));
+      sumar(losas.laminas[l]!.nudos.map((n): Vec2 => [topo.nudos[n]!.x, topo.nudos[n]!.y]), partes[j]!);
+    });
+    (losas.superficiesAncho.get(carga.id) ?? []).forEach((j, n) => {
+      const pa = losas.piezasAncho[j]!;
+      piezaAViga(c, pa.ancho, pa.v, por(q, partesA[n]!));
+      sumar(pa.v, partesA[n]!);
+    });
+    const exacta = interseccionEnCentro(losas.regiones[i]!, carga.zona).A;
+    if (Math.abs(A - exacta) > 1e-6 * Math.max(1, exacta)) diag.error("viento/zona-sin-malla", `El viento de la zona ${carga.id} no cae entero en la malla de la losa ${carga.losa}: ${A.toFixed(4)} m² de ${exacta.toFixed(4)}.`, [carga.losa!]);
+  };
+
   for (const carga of ctx.cargas) {
     const c = ctx.caso.get(carga.caso)!;
     if (carga.tipo === "puntual") {
@@ -1026,6 +1055,10 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
       // C2-h: por lámina entera; la resultante física, sobre la losa (o la zona ∩ las losas) unida
       const real = inc !== null && medidaReal(carga);
       const qEn = (losa: number) => (real ? conMedida(carga.q, crece(losa)) : carga.q);
+      if (sinSembrar(carga) && carga.losa !== undefined) {
+        zonaDeViento(c, carga);
+        continue;
+      }
       for (const l of losas.superficies.get(carga.id) ?? []) lamina(c, l, qEn(losas.laminas[l]!.losa));
       for (const j of losas.superficiesAncho.get(carga.id) ?? []) piezaAViga(c, losas.piezasAncho[j]!.ancho, losas.piezasAncho[j]!.v, qEn(losas.piezasAncho[j]!.losa));
       const zona = losas.zonasUnidas.get(carga.id) ?? (carga.zona && panosDe(carga.planta).length ? carga.zona.map((x) => [x[0], x[1]] as Vec2) : undefined);
@@ -1055,7 +1088,7 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
       const Az = zona ? Math.abs(areaConSigno(zona)) : A;
       const conPanos = ctx.panos.some((p) => p.pano.planta === carga.planta);
       if (!(A > umbral)) diag.error("carga/fuera-de-losa", `La carga ${carga.id} no cae sobre ninguna losa${conPanos ? " ni ningún paño" : ""} de la planta ${carga.planta}.`, [carga.id]);
-      else if (Az - A > 1e-6 * Az)
+      else if (Az - A > 1e-6 * Az && !sinSembrar(carga))
         diag.aviso(
           "carga/zona-fuera-de-losa",
           `${(Az - A).toFixed(3)} m² de la zona de la carga ${carga.id} caen fuera de las losas${conPanos ? " y los paños" : ""}${carga.losa ? ` (o de la losa ${carga.losa})` : carga.pano ? ` (o del paño ${carga.pano})` : ""} y no son carga (C2-h).`,

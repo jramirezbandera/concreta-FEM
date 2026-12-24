@@ -34,6 +34,9 @@ export interface PilarDespiezado {
   arranque: ArranquePilar | null;
   /** Alguno de sus tramos tiene armado. */
   armado: boolean;
+  /** Los tramos que se despiezan, de abajo arriba, y a qué cotas: la de su base y la de la cara de su nudo de abajo, m (para el 3D). */
+  datos: TramoDespiece[];
+  cotas: { base: number; pie: number }[];
 }
 
 export interface GrupoPilares {
@@ -107,6 +110,7 @@ export function pilaresDespiezados(q: Consultas, f: ModeloFisico, armado: Armado
       const [cs, sn] = [Math.cos(g), Math.sin(g)];
       return ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([u, v]) => ["D" in m ? c[0] + (u * h) / 2 : c[0] + (u * h * cs) / 2 - (v * b * sn) / 2, "D" in m ? c[1] : c[1] + (u * h * sn) / 2 + (v * b * cs) / 2]);
     };
+    const suCota: { base: number; pie: number }[] = [];
     const datos = deAbajo.map((t, i): TramoDespiece => {
       const suyos = flexibles.filter((x) => plantas[x.tramo] === t.cabeza);
       const [a, b] = [suyos[0], suyos[suyos.length - 1]];
@@ -115,6 +119,8 @@ export function pilaresDespiezados(q: Consultas, f: ModeloFisico, armado: Armado
       const fila = cotas.find((x) => x.cabeza === t.cabeza);
       // De nudo a nudo: en un tramo cuya cabeza está en una cubierta inclinada, la suya
       const altura = a && b ? z(q.modelo.barras![b.barra]!.nudos[1]) - z(q.modelo.barras![a.barra]!.nudos[0]) : (fila?.zCabeza ?? 0) - (fila?.zBase ?? 0);
+      const base = a ? z(q.modelo.barras![a.barra]!.nudos[0]) : (fila?.zBase ?? 0);
+      suCota.push({ base, pie: base + (a ? a.s0 - q.mapeo.barras[a.barra]!.s[0] : 0) });
       const mat = f.materiales.find((m) => m.id === seccion(t)?.material);
       const [solapes, anclajes] = largos(mat?.tipo === "hormigon" ? mat.fck : 25);
       const arriba = deAbajo[i + 1];
@@ -124,7 +130,7 @@ export function pilaresDespiezados(q: Consultas, f: ModeloFisico, armado: Armado
       return { clave: t.clave, ...(t.medidas ? { seccion: t.medidas } : {}), ...(t.armado ? { armado: t.armado } : {}), altura, libre, solapes, anclajes, ...(zonaSismo !== undefined ? { zonaSismo } : {}), ...(desplaza > 1e-4 ? { desplaza } : {}) };
     });
     const arranque = arranqueDe(f, p, armado, obra);
-    return { id: p.id, tramos, despiece: despiecePilar(datos, arranque, d.recubrimiento), arranque, armado: tramos.some((t) => t.armado) };
+    return { id: p.id, tramos, despiece: despiecePilar(datos, arranque, d.recubrimiento), arranque, armado: tramos.some((t) => t.armado), datos, cotas: suCota };
   });
 }
 

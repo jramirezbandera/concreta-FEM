@@ -23,6 +23,11 @@
  *    largo de la franja, o junto al borde. No trabaja como una losa ancha sino con la viga; en la
  *    vivienda, 8 cm de losa en la esquina de dos vigas que se cruzan en P4 daban 22,5 kN repartidos en
  *    ellos, 281 kN/m. Se avisa (`comprobacion/cortante-astilla`).
+ *  - CO4-8 (2026-12-24): lo que cae en el espesor de un muro tampoco cuenta como ancho de losa
+ *    (`anchoSinMuros`). En la punta de un núcleo junto a su hueco, una estación de paso con 32 cm de
+ *    losa, 25 de ellos sobre el muro, daba 177 kN/m, que crecían al afinar la malla (328 con h = 0,375):
+ *    es la reacción del muro. Lo que la punta recibe es de su punzonamiento (CO4-9, `puntasMuro.ts`); en
+ *    un reticular, si ahí va aligerado, se avisa (`comprobacion/punta-de-muro`).
  * El de una estación de apoyo (la cara de una viga, de un muro o un apoyo lineal) se comprueba
  * siempre, también junto a un pilar: lo que pasa por ella va a la viga o al apoyo, no a la huella del
  * pilar, y el punzonamiento no lo ve (CO4-4). Es exacto (por fuerzas nodales).
@@ -48,6 +53,7 @@ import type { ArmaduraForjado } from "../armado.ts";
 import { agotar, type Paso } from "../pasos.ts";
 import { frontera, type PuntoMN } from "./muros.ts";
 import { SITUACIONES_ELU } from "./pilares.ts";
+import { pilaresDePlanta, puntasMuros } from "./puntasMuro.ts";
 
 /** Distancia a la cara de un pilar, en cantos de la losa, hasta la que el cortante es del punzonamiento (el perímetro crítico, a 2·d). */
 export const CANTOS_PUNZONAMIENTO = 2;
@@ -169,30 +175,6 @@ export const armaduraDe = (k: 1 | 2, cara: "inferior" | "superior"): ArmaduraFor
 
 const error = (codigo: string, mensaje: string, ids: string[]): { valido: false; diagnosticos: Diagnostico[] } => ({ valido: false, diagnosticos: [{ codigo, severidad: "error", mensaje, ids }] });
 
-/**
- * Los pilares que llegan a la planta de una losa: su punto en planta y el radio que lo envuelve (media
- * diagonal de su mayor sección; con un punto fijo que no es el centro, la diagonal entera).
- */
-function pilaresDePlanta(q: Consultas, planta: string): { id: string; p: Vec2; r: number }[] {
-  const orden = new Map(q.fisico.plantas.map((x, i) => [x.id, i]));
-  const k = orden.get(planta);
-  if (k === undefined) return [];
-  const r: { id: string; p: Vec2; r: number }[] = [];
-  for (const p of q.fisico.pilares ?? []) {
-    // Las plantas van de arriba abajo: el pilar va de `desde` (abajo) a `hasta` (arriba)
-    const [a, b] = [orden.get(p.hasta), orden.get(p.desde)];
-    if (a === undefined || b === undefined || k < a || k > b) continue;
-    let diagonal = 0;
-    for (const id of [p.seccion, ...(p.tramos ?? []).map((t) => t.seccion)]) {
-      const sc = q.fisico.secciones.find((x) => x.id === id);
-      if (sc?.forma === "rectangular") diagonal = Math.max(diagonal, Math.hypot(sc.b, sc.h));
-      else if (sc?.forma === "circular") diagonal = Math.max(diagonal, sc.D);
-    }
-    r.push({ id: p.id, p: [p.x, p.y], r: p.fijo && p.fijo !== "centro" ? diagonal : diagonal / 2 });
-  }
-  return r;
-}
-
 /** Las demandas ya hechas, por consultas y losa (como las de los pilares: no dependen del armado). */
 const GUARDADAS = new WeakMap<Consultas, Map<string, Respuesta<DemandasLosa>>>();
 
@@ -305,9 +287,10 @@ function* calcularDemandasLosa(q: Consultas, id: string): Generator<Paso, Respue
         const seccion: SeccionLosa = losa.reticular ? ((e.fraccionAbaco ?? 0) >= FRACCION_ABACO ? "abaco" : "nervio") : "maciza";
         const punzonamiento = e.ventana !== undefined || (e.tipo !== "apoyo" && cerca.some((x) => Math.hypot(e.s - x.s, Math.max(0, f.t0 - x.t, x.t - f.t1)) < x.r - 1e-9));
         const anchoV = e.anchoCortante ?? e.anchoEnLosa;
+        const libre = e.anchoSinMuros ?? e.anchoEnLosa;
         // (con un pilar enrasado delante, lo que queda de la franja junto a él es también del punzonamiento)
-        const astilla = !punzonamiento && e.anchoCortante === undefined && e.anchoEnLosa < losa.espesor - 1e-9;
-        if (astilla) astillas.push(`${f.id} s = ${e.s.toFixed(2)} (${Math.round(100 * e.anchoEnLosa)} cm)`);
+        const astilla = !punzonamiento && e.anchoCortante === undefined && libre < losa.espesor - 1e-9;
+        if (astilla) astillas.push(`${f.id} s = ${e.s.toFixed(2)} (${Math.round(100 * libre)} cm)`);
         const sinCortante = punzonamiento || (e.anchoCortante !== undefined && anchoV < losa.espesor - 1e-9) ? "pilar" : astilla ? "astilla" : null;
         estaciones.push({
           franja: f.id,
@@ -342,7 +325,17 @@ function* calcularDemandasLosa(q: Consultas, id: string): Generator<Paso, Respue
   }
   if (astillas.length) {
     const lista = astillas.length > 6 ? `${astillas.slice(0, 6).join("; ")} y ${astillas.length - 6} más` : astillas.join("; ");
-    diagnosticos.push({ codigo: "comprobacion/cortante-astilla", severidad: "aviso", mensaje: `${astillas.length} estaciones de las franjas de la losa ${id} tienen menos de un canto de losa en su ancho (${lista}): es una astilla junto a una viga o un borde, que trabaja con la viga, y su cortante no se comprueba como el de una losa.`, ids: [id] });
+    diagnosticos.push({ codigo: "comprobacion/cortante-astilla", severidad: "aviso", mensaje: `${astillas.length} estaciones de las franjas de la losa ${id} tienen menos de un canto de losa en su ancho (${lista}): es una astilla junto a una viga, un muro o un borde, que trabaja con ellos, y su cortante no se comprueba como el de una losa.`, ids: [id] });
+  }
+  const ps = puntasMuros(q, id).filter((x) => !x.maciza);
+  if (ps.length) {
+    const c = (v: number) => v.toFixed(2);
+    diagnosticos.push({
+      codigo: "comprobacion/punta-de-muro",
+      severidad: "aviso",
+      mensaje: `${ps.length > 1 ? "En las puntas de muro" : "En la punta del muro"} ${ps.map((x) => `${x.muro} en (${c(x.p[0])}; ${c(x.p[1])})`).join(", ")}, el forjado ${id} concentra su carga como en un pilar, y ahí va aligerado: conviene macizarlo con un ábaco (herramienta Ábaco, «Rectángulo»). Sin él, su punzonamiento no se puede comprobar.`,
+      ids: [id, ...new Set(ps.map((x) => x.muro))],
+    });
   }
   const sinValor = direcciones[0]!.sinValor + direcciones[1]!.sinValor;
   if (sinValor) diagnosticos.push({ codigo: "comprobacion/estaciones-sin-valor", severidad: "aviso", mensaje: `${sinValor} estaciones de las franjas de la losa ${id} no tienen valor (su corte no sigue la malla) y no se comprueban: revise ahí el armado.`, ids: [id] });

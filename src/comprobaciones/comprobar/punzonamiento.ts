@@ -52,6 +52,8 @@
  *    comprueba la placa sola: si no basta, pendiente, con el perímetro que hace falta (su reparto no lo
  *    comprueba nadie).
  *
+ *  - **La punta de un muro** (CO4-9): su área, su perímetro, su β y su demanda, en `puntaMuro.ts`.
+ *
  * Los cercos y la armadura de las vigas planas que cruzan el perímetro no se cuentan (del lado seguro).
  *
  * Lo que no se comprueba no sale nunca como «cumple»: va a `pendientes`.
@@ -60,11 +62,12 @@ import { punchingDefaults, type PunchingInputs, type PunchingPosition } from "..
 import { getBarArea } from "../concreta/data/rebar.ts";
 import { calcPunching, sidesForPosition, type PunchingResult } from "../concreta/lib/calculations/punching.ts";
 import { distanciaDePerimetro, filasDeCercos, perimetroADistancia, type AreaCargada as AreaModulo } from "../concreta/lib/calculations/punchingGeometria.ts";
-import type { CheckRow, CheckStatus } from "../concreta/lib/calculations/types.ts";
+import { toStatus, type CheckRow, type CheckStatus } from "../concreta/lib/calculations/types.ts";
 import type { Vec2 } from "../../compilador/fisico.ts";
 import { puntoEnPoligono } from "../../compilador/poligonos.ts";
 import { areaBarrasForjado, DATOS_ARMADO, type ArmadoForjado, type ArmaduraForjado, type ArmaduraPunzonamiento, type DatosArmado, type PlacaPunzonamiento } from "../armado.ts";
 import { areaConPlaca, type AreaCargada, type DemandaPunzonamiento } from "../demandas/punzonamiento.ts";
+import { areaYDemandasPunta, geometriaPunta } from "./puntaMuro.ts";
 import { espesorNecesario, placaApoyada, placaNoVale, presionPlaca, vueloPlaca } from "../placas.ts";
 
 /** Por debajo de esto (kN), el forjado no carga al pilar: no hay punzonamiento que comprobar. */
@@ -183,7 +186,7 @@ export const w1Interior = (c1: number, c2: number, d: number): number => (c1 * c
 export const w1Borde = (c1: number, c2: number, d: number): number => (c2 * c2) / 4 + c1 * c2 + 4 * c1 * d + 8 * d * d + Math.PI * d * c2;
 
 /** La geometría de una cara: lo que se le da al módulo y lo que hace falta para β. */
-interface Geometria {
+export interface Geometria {
   posicion: PunchingPosition;
   circular: boolean;
   cx: number;
@@ -200,7 +203,7 @@ interface Geometria {
 }
 
 /** Los sectores (desde el centro del área) que tapan los huecos a menos de `alcance`: [desde, hasta] en radianes, hasta ≥ desde. */
-function sectoresHuecos(a: AreaCargada, h: number, b: number, circular: boolean, huecos: readonly (readonly Vec2[])[], alcance: number): [number, number][] | { motivo: string } {
+export function sectoresHuecos(a: AreaCargada, h: number, b: number, circular: boolean, huecos: readonly (readonly Vec2[])[], alcance: number): [number, number][] | { motivo: string } {
   const local = (p: Vec2): Vec2 => [punto([p[0] - a.c[0], p[1] - a.c[1]], a.ez), punto([p[0] - a.c[0], p[1] - a.c[1]], a.ey)];
   const aRect = (p: Vec2) => Math.hypot(Math.max(0, Math.abs(p[0]) - h / 2), Math.max(0, Math.abs(p[1]) - b / 2));
   const aSegmento = (p: Vec2, s0: Vec2, s1: Vec2) => {
@@ -393,7 +396,7 @@ export function flexion(D: Pick<DemandaPunzonamiento, "espesor" | "reticular" | 
     as.push(A);
     bandas.push(2 * semi);
   });
-  if (!(as[0]! > 0 && as[1]! > 0 && Number.isFinite(as[0]! + as[1]!))) return { motivo: `la losa no tiene armadura ${cara} en las dos direcciones junto al pilar` };
+  if (!(as[0]! > 0 && as[1]! > 0 && Number.isFinite(as[0]! + as[1]!))) return { motivo: `la losa no tiene armadura ${cara} en las dos direcciones junto ${"punta" in D && D.punta ? "a la punta del muro" : "al pilar"}` };
   return { as: [as[0]!, as[1]!], diametro: Math.max(diam[0]!, diam[1]!), d: dUtil, bandas: [bandas[0]!, bandas[1]!] };
 }
 
@@ -471,10 +474,16 @@ export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzona
     // Con el sismo del programa, una combinación carga las dos caras si su amplitud pasa de la parte
     // estática (V = ±Fz + aFz, F09): cuenta en cada cara por su extremo de ese lado.
     const signo = cara === "superior" ? -1 : 1;
-    const suyas = D.combos.filter((c) => signo * c.Fz + c.aFz >= V_MINIMO);
-    if (!suyas.length) continue;
-    const suya = cara === "superior" ? (D.areas.inferior ?? D.areas.superior) : (D.areas.superior ?? D.areas.inferior);
+    let suya = cara === "superior" ? (D.areas.inferior ?? D.areas.superior) : (D.areas.superior ?? D.areas.inferior);
     if (!suya) continue;
+    let combos = D.combos;
+    if (D.punta) {
+      // En la punta de un muro, el largo que cuenta depende del canto útil (si no lo hay, abajo se dice por qué)
+      const f = flexion(D, a, cara, suya);
+      if (!("motivo" in f) && f.d > 0) ({ area: suya, combos } = areaYDemandasPunta(D, f.d / 1000));
+    }
+    const suyas = combos.filter((c) => signo * c.Fz + c.aFz >= V_MINIMO);
+    if (!suyas.length) continue;
     // Fase PA: un pilar de acero carga por su placa
     const perfil = suya.perfil;
     const placa = perfil ? a.placa : undefined;
@@ -506,10 +515,11 @@ export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzona
       continue;
     }
     if (D.reticular && !area.abaco) {
-      pendiente("el pilar no está en un ábaco del reticular");
+      pendiente(D.punta ? "va en la zona aligerada del reticular: hay que macizarla con un ábaco (en Modelo, la herramienta Ábaco, «Rectángulo»)" : "el pilar no está en un ábaco del reticular");
       continue;
     }
-    const g = geometria(D, area, f.d / 1000);
+    const gp = D.punta ? geometriaPunta(D, area, f.d / 1000) : null;
+    const g = gp ?? geometria(D, area, f.d / 1000);
     if ("motivo" in g) {
       pendiente(g.motivo);
       continue;
@@ -525,7 +535,7 @@ export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzona
       // E = V·e, con e = (−My/Fz, Mx/Fz)
       const E: Vec2 = [-My * signo, Mx * signo];
       const aE: Vec2 = [c.aMy + Math.abs(dx) * c.aFz, c.aMx + Math.abs(dy) * c.aFz];
-      const Vef = cortanteEficaz(g, f.d, V, E, aE, area.ez, area.ey);
+      const Vef = gp && "beta" in gp ? gp.beta * V : cortanteEficaz(g, f.d, V, E, aE, area.ez, area.ey);
       if (!mejor || Vef > mejor.Vef) mejor = { Vef, V, planas: signo * c.FzVigasPlanas, comb: c.nombre };
       if (apoyada) {
         const segun = (u: Vec2): Vec2 => [punto(E, u), Math.abs(u[0]) * aE[0] + Math.abs(u[1]) * aE[1]];
@@ -570,6 +580,13 @@ export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzona
       pendiente(`el módulo de punzonamiento rechaza la entrada: ${r.error}`);
       continue;
     }
+    // En la punta de un muro, la tensión en su cara va con el perímetro que tiene losa delante
+    if (gp && "u0" in gp) {
+      const v0 = (mejor.Vef * 1000) / (gp.u0 * f.d);
+      const x = r.checks.find((y) => y.id === "punz-ved-max")!;
+      Object.assign(x, { utilization: v0 / r.vRdmax, status: toStatus(v0 / r.vRdmax), description: "vEd,0 ≤ vRd,max (en u0, cara del muro)" });
+      r.vEd0 = v0;
+    }
     const caso: CasoPunzonamiento = { cara, tramo: area.tramo, posicion: g.posicion, circular: g.circular, cx: g.cx, cy: g.cy, d: f.d, u1: g.u1, u1Eficaz: g.u1Eficaz, beta, betaModulo, VEd: mejor.V, vigasPlanas: mejor.planas, comb: mejor.comb, as: f.as, resultado: r, entrada, ...(presion ? { presionPlaca: presion.p } : {}) };
     for (const x of r.checks) {
       if (x.neutral || x.status === "neutral") continue;
@@ -601,7 +618,7 @@ export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzona
       const hasta = 1000 * Math.min(...area.abaco.filter((_, i) => !g.libre[i]));
       const propia = (id: string, descripcion: string, necesita: number, grupo: GrupoPunzonamiento) => {
         const u = necesita / hasta;
-        filas.push({ id: `${cara}/${id}`, cara, descripcion: `${descripcion}: ${necesita.toFixed(0)} mm ≤ ${hasta.toFixed(0)} mm (de la cara ${placa ? "de la placa" : "del pilar"} al borde del ábaco)`, articulo: "CE Anejo 19 §6.4.2", aprovechamiento: hasta > 0 ? u : Infinity, estado: hasta > 0 && u <= 1 ? "ok" : "fail", grupo });
+        filas.push({ id: `${cara}/${id}`, cara, descripcion: `${descripcion}: ${necesita.toFixed(0)} mm ≤ ${hasta.toFixed(0)} mm (de la cara ${D.punta ? "del muro" : placa ? "de la placa" : "del pilar"} al borde del ábaco)`, articulo: "CE Anejo 19 §6.4.2", aprovechamiento: hasta > 0 ? u : Infinity, estado: hasta > 0 && u <= 1 ? "ok" : "fail", grupo });
       };
       propia("abaco-u1", "El perímetro crítico (a 2·d) cabe en el ábaco", 2 * f.d, "seccion");
       if (a.cercos || r.vEd > r.vRdc) propia("abaco-uout", "El perímetro uout, a partir del que no hace falta armadura de punzonamiento, cabe en el ábaco", aOut, "seccion");

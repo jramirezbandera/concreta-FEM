@@ -3,6 +3,7 @@
  * de este modelo, no hay nada armado o alguna de sus piezas no cumple o está sin comprobar. Sale de las
  * mismas comprobaciones que el informe de revisión (`ComprobacionesInforme`).
  */
+import { deIdPunta } from "../comprobaciones/armado.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { ComprobacionesInforme } from "../agente/informe.ts";
 import type { ModeloFisico } from "../compilador/fisico.ts";
@@ -29,7 +30,9 @@ export function motivosBorrador(f: ModeloFisico, armado: ArmadoProyecto | undefi
   const orden = f.plantas.map((p) => p.id);
   const entre = (x: { desde: string; hasta: string }) => orden.slice(orden.indexOf(x.hasta), orden.indexOf(x.desde) + 1);
   const pilar = (id: string) => (f.pilares ?? []).find((p) => p.id === id);
-  const plantasDe = (tipo: string, pieza: string): string[] => {
+  const plantasDe = (tipo: string, de: string): string[] => {
+    // CO4-9: la punta de un muro, las de su muro
+    const pieza = tipo === "punzonamiento" ? (deIdPunta(de)?.muro ?? de) : de;
     if (tipo === "zapatas" || tipo === "vigasCimentacion" || tipo === "encepados") {
       const p = pilar(pieza) ?? pilar(armado?.vigasCimentacion?.[pieza]?.de ?? "") ?? pilar(armado?.zapatasCombinadas?.[pieza]?.pilares[0] ?? "");
       // EP4: el encepado corrido de un muro, en la planta de su base

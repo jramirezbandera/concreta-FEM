@@ -8,9 +8,12 @@
  * Dónde va cada barra lo dice `src/comprobaciones/dibujoArmado.ts`, con el recubrimiento de las
  * comprobaciones; aquí sólo se pinta.
  */
+import { contornoPunta } from "../../../src/comprobaciones/dibujoPunta.ts";
+import type { PuntaDibujada } from "../../../src/comprobaciones/punzonamiento.ts";
 import type { CSSProperties, ReactNode } from "react";
 import { areaDe, barrasDe, ramasDe, sumarBarras, textoBarras, textoBarrasForjado, textoCercosPilar, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraForjado, type ArmaduraPunzonamiento, type PlacaPunzonamiento, type BarrasForjado, type BarrasZapata, type CercosViga, type Zapata, type ZapataCombinada } from "../../../src/comprobaciones/armado.ts";
 import { textoHorquillas, type ArmadoMuro } from "../../../src/comprobaciones/armadoMuros.ts";
+import { CARAS_POR_DEFECTO } from "../../../src/comprobaciones/carasMuro.ts";
 import { cercosDeBorde, posicionesHorquillas } from "../../../src/comprobaciones/despieceMuros.ts";
 import type { ZapataCorrida } from "../../../src/comprobaciones/armadoCorridas.ts";
 import { interioresPilar, textoInteriores } from "../../../src/comprobaciones/interiores.ts";
@@ -571,6 +574,7 @@ export function CroquisLosa({ g, armado, recubrimiento, activo }: { g: Extract<G
 export function CroquisPunzonamiento({ g, armado, activo }: { g: Extract<GeometriaParte, { tipo: "punzonamiento" }>; armado: (Partial<ArmaduraPunzonamiento> & { placa?: Partial<PlacaPunzonamiento> }) | undefined; activo: string | null }) {
   const [W, H] = [300, 220];
   const [svg, letra] = useLetra(W);
+  if (g.punta && g.d) return <CroquisPuntaMuro g={g} punta={g.punta} d={g.d} armado={armado} activo={activo} />;
   const sc = g.seccion;
   if (!sc || !g.d) return null;
   const d = g.d;
@@ -610,6 +614,47 @@ export function CroquisPunzonamiento({ g, armado, activo }: { g: Extract<Geometr
           </Entrada>
         ) : null}
         {!interior && <span className="ca-dato">Pilar de {g.posicion}: los perímetros se cortan en el borde de la losa (aquí, enteros).</span>}
+      </figcaption>
+    </figure>
+  );
+}
+
+/** CO4-9: la punta de un muro en planta, con el muro hacia la derecha: su área cargada, el perímetro crítico y los de cercos, abiertos hacia él. */
+function CroquisPuntaMuro({ g, punta, d, armado, activo }: { g: Extract<GeometriaParte, { tipo: "punzonamiento" }>; punta: PuntaDibujada; d: number; armado: Partial<ArmaduraPunzonamiento> | undefined; activo: string | null }) {
+  const [W, H] = [300, 220];
+  const [svg, letra] = useLetra(W);
+  // En sus ejes: la punta en el origen y el muro según +x (mm)
+  const p: PuntaDibujada = { ...punta, punto: [0, 0], u: [1, 0] };
+  const sr = armado?.separacion;
+  const n = g.perimetros ?? 0;
+  const radios = sr && n ? Array.from({ length: n }, (_, i) => (g.alcance ?? 0) - (n - 1 - i) * sr).filter((r) => r > 0) : [];
+  const fuera = Math.max(2 * d, g.alcance ?? 0);
+  const [b, lado] = [1000 * punta.espesor, 1000 * punta.lado];
+  const muro = lado + 0.6 * fuera;
+  const k = Math.min((W - 30) / (fuera + muro), (H - 34) / (b + 2 * fuera));
+  const [x0, y0] = [15 + fuera * k, H / 2 - 6];
+  const camino = (q: readonly (readonly [number, number])[]) => q.map(([x, y], i) => `${i ? "L" : "M"}${(x0 + 1000 * x * k).toFixed(1)} ${(y0 - 1000 * y * k).toFixed(1)}`).join("");
+  return (
+    <figure className="croquis" data-croquis-armado="punzonamiento">
+      <svg ref={svg} style={letra} viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label="Planta de la punta del muro con el perímetro crítico y los perímetros de cercos">
+        <path d={camino(contornoPunta(p, (2 * d) / 1000))} className="ca-critico" fill="none" />
+        {radios.map((r, i) => (
+          <path key={i} d={camino(contornoPunta(p, r / 1000))} fill="none" className="ca-cerco" {...ru(activo, ["diametro", "ramas", "separacion"])} />
+        ))}
+        <rect x={x0} y={y0 - (b / 2) * k} width={muro * k} height={b * k} className="cq-hormigon" />
+        <text x={W / 2} y={y0 + (b / 2 + fuera) * k + 14} textAnchor="middle">
+          perímetro crítico, a 2·d = {cm(2 * d)}
+        </text>
+      </svg>
+      <figcaption>
+        {radios.length > 0 && armado?.diametro ? (
+          <Entrada grupo="cercos" {...en(activo, ["diametro", "ramas", "separacion"])}>
+            {radios.length} perímetros de cercos Ø{armado.diametro}, cada {sr} mm, hasta {cm(g.alcance ?? 0)} cm de la cara
+          </Entrada>
+        ) : (
+          <span className="ca-dato">Sin armadura de punzonamiento.</span>
+        )}
+        <span className="ca-dato">Punta de muro: cuentan el frente y {cm(lado)} cm de cada cara; los perímetros se cortan en los bordes y los huecos de la losa (aquí, enteros).</span>
       </figcaption>
     </figure>
   );
@@ -848,21 +893,23 @@ const textoParrilla = (b: Partial<BarrasZapata> | undefined) => (conBarras(b) ? 
  * y sus horquillas. Con cercos de borde (o si es pantalla y le faltan), sus bandas en el alzado y la
  * sección del extremo del muro. Las bandas y cada cerco son los del despiece (`cercosDeBorde`).
  */
-export function CroquisMuro({ g, armado, recubrimiento, activo, pantalla = false, soloAlzado = false }: { /** En Propiedades: el alzado a todo el ancho, sin las secciones (están en el banco). */ soloAlzado?: boolean; /** Se comprueba como pantalla frente al sismo: pide cercos de borde. */ pantalla?: boolean; g: Extract<GeometriaParte, { tipo: "muros" }>; armado: Partial<ArmadoMuro> | undefined; recubrimiento: number; activo: string | null }) {
+export function CroquisMuro({ g, armado, recubrimiento, activo, pantalla = false, parte = "todo" }: { /** En Propiedades, el alzado a todo el ancho; en el banco con su despiece (que ya lleva el alzado), sólo las secciones. */ parte?: "todo" | "alzado" | "seccion"; /** Se comprueba como pantalla frente al sismo: pide cercos de borde. */ pantalla?: boolean; g: Extract<GeometriaParte, { tipo: "muros" }>; armado: Partial<ArmadoMuro> | undefined; recubrimiento: number; activo: string | null }) {
   const cb = conBarras(armado?.cercosBorde) ? armado.cercosBorde : null;
   const hq = armado?.horquillas && armado.horquillas.diametro > 0 && armado.horquillas.porM2 > 0 ? armado.horquillas : null;
   const { bordes, sinCubrir } = cb || pantalla ? cercosDeBorde({ largo: g.largo, alto: g.alto, huecos: g.huecos, quiebros: g.despiece?.geometria.quiebros ?? g.tramos.slice(1).map(([s]) => ({ s })) }, cb?.separacion ?? 0) : { bordes: [], sinCubrir: [] };
   // El borde que se detalla: el más ancho
   const borde = bordes.reduce<(typeof bordes)[number] | null>((m, x) => (!m || x.hasta - x.desde > m.hasta - m.desde + 1e-9 ? x : m), null);
-  const W = soloAlzado ? 330 : 560;
+  const [soloAlzado, soloSeccion] = [parte === "alzado", parte === "seccion"];
+  const nombres = g.despiece?.geometria.caras ?? CARAS_POR_DEFECTO;
+  const W = soloAlzado || soloSeccion ? 330 : 560;
   // Un muro largo y bajo sólo pide el alto que ocupa a escala, no un cuadro con el dibujo en medio
-  const H = soloAlzado ? Math.round(Math.max(96, Math.min(200, 270 * (g.alto / Math.max(g.largo, 1e-9)) + 76))) : borde ? 304 : Math.round(Math.max(150, Math.min(250, 320 * (g.alto / Math.max(g.largo, 1e-9)) + 80)));
+  const H = soloAlzado ? Math.round(Math.max(96, Math.min(200, 270 * (g.alto / Math.max(g.largo, 1e-9)) + 76))) : borde ? 304 : soloSeccion ? 150 : Math.round(Math.max(150, Math.min(250, 320 * (g.alto / Math.max(g.largo, 1e-9)) + 80)));
   const [svg, letra] = useLetra(W);
   const cara: "izquierda" | "derecha" = activo?.endsWith(".derecha") ? "derecha" : "izquierda";
   const [L, A] = [g.largo * 1000, g.alto * 1000];
   if (!(L > 0 && A > 0)) return <div className="croquis croquis-vacio">El muro no tiene largo o alto: no se dibuja.</div>;
   // El alzado, a la izquierda
-  const [wa, ha] = soloAlzado ? [320, H - 8] : [370, H - 36];
+  const [wa, ha] = soloAlzado ? [320, H - 8] : soloSeccion ? [-10, H - 36] : [370, H - 36];
   // Lo que piden la cota del alto, a un lado, y los nombres de las plantas, al otro
   const margen = soloAlzado ? 36 : 30;
   const k = Math.min((wa - 20 - margen - (margen - 30)) / L, (ha - 40) / A);
@@ -929,8 +976,9 @@ export function CroquisMuro({ g, armado, recubrimiento, activo, pantalla = false
   return (
     <figure className="croquis" data-croquis-armado="muros">
       <svg ref={svg} style={letra} viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label="Alzado desarrollado del muro y sección con sus parrillas">
+        {!soloSeccion && (<g>
         <text x={wa / 2 + 5} y={11} textAnchor="middle" className="ca-titulo">
-          {soloAlzado ? "Alzado" : "Alzado desarrollado"} · cara {cara}
+          {soloAlzado ? "Alzado" : "Alzado desarrollado"} · cara {nombres[cara]}
         </text>
         <rect x={X(0)} y={Y(A)} width={L * k} height={A * k} className="cq-hormigon" />
         {lineas}
@@ -982,6 +1030,7 @@ export function CroquisMuro({ g, armado, recubrimiento, activo, pantalla = false
             {fmt(g.alto, 2)} m
           </text>
         </g>
+        </g>)}
         {borde && !soloAlzado && (
           <g data-seccion-borde>
             <text x={x0s + ws / 2} y={11} textAnchor="middle" className="ca-titulo">
@@ -1014,13 +1063,13 @@ export function CroquisMuro({ g, armado, recubrimiento, activo, pantalla = false
           Sección de 1 m
         </text>
         <text x={sx} y={SY(0) - 6} className="ca-dato">
-          izquierda
+          {nombres.izquierda}
         </text>
         <rect x={SX(0)} y={SY(0)} width={M * ks} height={t * ks} className="cq-hormigon" />
         {seccion}
         {hq && horquillas.map((x) => <path key={`hq${x}`} d={`M${SX(x) + 4} ${SY(rec) + 3}L${SX(x)} ${SY(rec)}V${SY(t - rec)}l4 -3`} className="ca-horquilla-seccion" style={{ strokeWidth: activaHq ? 2.6 : 1.4 }} data-activo={activaHq} data-ruta="horquillas" />)}
         <text x={sx} y={SY(t) + 14} className="ca-dato">
-          derecha
+          {nombres.derecha}
         </text>
         <g className="cq-cota">
           <path d={`M${SX(M) + 6} ${SY(0)}h8M${SX(M) + 6} ${SY(t)}h8M${SX(M) + 10} ${SY(0)}V${SY(t)}`} />
@@ -1032,10 +1081,10 @@ export function CroquisMuro({ g, armado, recubrimiento, activo, pantalla = false
       </svg>
       <figcaption>
         <Entrada grupo="inferior" {...en(activo, ["vertical.izquierda", "vertical.derecha"])}>
-          Vertical: izq. {textoParrilla(armado?.vertical?.izquierda)}, der. {textoParrilla(armado?.vertical?.derecha)}
+          Vertical: {nombres.izquierda} {textoParrilla(armado?.vertical?.izquierda)}, {nombres.derecha} {textoParrilla(armado?.vertical?.derecha)}
         </Entrada>
         <Entrada grupo="superior" {...en(activo, ["horizontal.izquierda", "horizontal.derecha"])}>
-          Horizontal: izq. {textoParrilla(armado?.horizontal?.izquierda)}, der. {textoParrilla(armado?.horizontal?.derecha)}
+          Horizontal: {nombres.izquierda} {textoParrilla(armado?.horizontal?.izquierda)}, {nombres.derecha} {textoParrilla(armado?.horizontal?.derecha)}
         </Entrada>
         {cb && borde && (
           <Entrada grupo="borde" activo={activoBorde} ruta="cercosBorde">
@@ -1054,7 +1103,7 @@ export function CroquisMuro({ g, armado, recubrimiento, activo, pantalla = false
             {sinCubrir.length > 0 && ` Junto a ${sinCubrir.length > 1 ? "los huecos" : "el hueco"} ${sinCubrir.map((i) => g.huecos[i]!.id).join(", ")}, compruébelos aparte.`}
           </span>
         )}
-        {refuerzos.length > 0 && <span className="ca-dato">{refuerzos.length === 1 ? "Un refuerzo" : `${refuerzos.length} refuerzos`} (los de la cara {cara}, en discontinua).</span>}
+        {refuerzos.length > 0 && !soloSeccion && <span className="ca-dato">{refuerzos.length === 1 ? "Un refuerzo" : `${refuerzos.length} refuerzos`} (los de la cara {nombres[cara]}, en discontinua).</span>}
         <span className="ca-dato">Recubrimiento {rec} mm; la horizontal, por fuera.</span>
       </figcaption>
     </figure>

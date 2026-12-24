@@ -262,15 +262,16 @@ export function saltoMenor(id: string, titulo: string): DetalleDibujado {
   l.corte([[-1.2, d], [-b, d], [-b, 0], [1.2, 0], [1.2, H2], [b, H2], [b, H2 + d], [-1.2, H2 + d]], [3, 7]);
   l.cerco(-b + 0.035, 0.035, b - 0.035, H2 + d - 0.035);
   l.puntos([-1, 0, 1].flatMap((s): Vec2[] => [[s * (b - 0.052), 0.052], [s * (b - 0.052), H2 + d - 0.052]]), 16);
-  l.barra([[-1.2, H2 + d - 0.028], [b - 0.05, H2 + d - 0.028], [b - 0.05, 0.1]]);
+  // Las que doblan, de cara a cara de la viga
+  l.barra([[-1.2, H2 + d - 0.028], [b - 0.05, H2 + d - 0.028], [b - 0.05, 0.05]]);
   l.barra([[1.2, H2 - 0.03], [-0.72, H2 - 0.03]]);
   l.barra([[-1.2, d + 0.03], [0.62, d + 0.03]]);
-  l.barra([[1.2, 0.028], [-b + 0.05, 0.028], [-b + 0.05, 0.24]]);
+  l.barra([[1.2, 0.028], [-b + 0.05, 0.028], [-b + 0.05, H2 + d - 0.05]]);
   l.cota([-0.72, H2 + d], [-b, H2 + d], 5, "ls");
-  l.nota("izq", "La superior del forjado alto dobla dentro de la viga", [-0.95, H2 + d - 0.028]);
+  l.nota("izq", "La superior del forjado alto dobla en la cara opuesta de la viga, hasta abajo", [-0.95, H2 + d - 0.028]);
   l.nota("izq", "La inferior del alto sigue recta y se ancla en el bajo", [-0.95, d + 0.03]);
   l.nota("der", "La superior del bajo entra recta en el alto, con su solape", [0.95, H2 - 0.03]);
-  l.nota("der", "La inferior del bajo, con patilla en la viga", [0.95, 0.028]);
+  l.nota("der", "La inferior del bajo dobla en la cara opuesta, hasta arriba", [0.95, 0.028]);
   return l.dibujo(id, titulo, ["Vale mientras las barras de un forjado quepan rectas en el otro. Si no, como el salto mayor que el canto."]);
 }
 
@@ -281,16 +282,22 @@ export function saltoMayor(id: string, titulo: string): DetalleDibujado {
   l.cerco(-b + 0.035, 0.035, b - 0.035, H2 + d - 0.035);
   l.puntos([-1, 0, 1].flatMap((s): Vec2[] => [[s * (b - 0.052), 0.052], [s * (b - 0.052), H2 + d - 0.052]]), 16);
   l.puntos([-1, 1].flatMap((s): Vec2[] => [[s * (b - 0.048), 0.24], [s * (b - 0.048), 0.43]]), 12);
-  l.barra([[-1.1, H2 + d - 0.028], [b - 0.055, H2 + d - 0.028], [b - 0.055, H2 + d - 0.36]]);
-  l.barra([[-1.1, d + 0.03], [b - 0.07, d + 0.03]]);
-  l.barra([[1.1, H2 - 0.03], [-b + 0.055, H2 - 0.03], [-b + 0.055, H2 + 0.12]]);
-  l.barra([[1.1, 0.028], [-b + 0.07, 0.028]]);
-  l.nota("izq", "La superior del alto dobla en la cara opuesta de la viga", [-0.85, H2 + d - 0.028]);
-  l.nota("izq", "La inferior entra en la viga y se ancla", [-0.85, d + 0.03]);
+  // Las de fuera cruzan la viga, la recorren de cara a cara y entran en el otro forjado; las de dentro cruzan
+  // y doblan en la cara opuesta. Ninguna dobla en el rincón: traccionada, empujaría hacia el vacío
+  const T = H2 + d;
+  l.barra([[-1.1, T - 0.028], [b - 0.055, T - 0.028], [b - 0.055, 0.054], [0.72, 0.054]]);
+  l.barra([[1.1, 0.028], [-b + 0.055, 0.028], [-b + 0.055, T - 0.054], [-0.72, T - 0.054]]);
+  l.barra([[-1.1, d + 0.03], [b - 0.082, d + 0.03], [b - 0.082, d - 0.14]]);
+  l.barra([[1.1, H2 - 0.03], [-b + 0.082, H2 - 0.03], [-b + 0.082, H2 + 0.14]]);
+  l.cota([-0.72, T], [-b, T], 5, "ls");
+  l.cota([b, 0], [0.72, 0], -5, "ls");
+  l.nota("izq", "La superior del alto baja por la cara opuesta de la viga y se solapa con la inferior del bajo", [-0.95, T - 0.028]);
+  l.nota("izq", "La inferior del alto cruza la viga y dobla en la cara opuesta", [-0.85, d + 0.03]);
   l.nota("izq", "Armadura de piel, si la viga la lleva", [-b + 0.048, 0.24]);
   l.nota("der", "Cercos de la viga, cerrados: recogen la torsión", [b - 0.035, 0.55]);
-  l.nota("der", "La superior del bajo dobla en la cara opuesta", [0.85, H2 - 0.03]);
-  return l.dibujo(id, titulo, ["El forjado bajo cuelga de la viga: sus cercos llevan también esa carga (CE A19 §6.2.1(9)).", "Los dos forjados no se dan continuidad: cada uno se ancla en la viga."]);
+  l.nota("der", "La superior del bajo cruza la viga y dobla en la cara opuesta", [0.85, H2 - 0.03]);
+  l.nota("der", "La inferior del bajo sube por la cara opuesta y se solapa con la superior del alto", [0.95, 0.028]);
+  return l.dibujo(id, titulo, ["Ninguna barra dobla siguiendo el rincón: al traccionarse, empujaría hacia el vacío y lo haría saltar. ls: solape del cuadro de datos generales.", "El forjado bajo cuelga de la viga: sus cercos llevan también esa carga (CE A19 §6.2.1(9))."]);
 }
 
 export function reticularMaciza(id: string, titulo: string): DetalleDibujado {

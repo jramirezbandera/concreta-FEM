@@ -15,7 +15,7 @@ import { proyectoNuevo } from "../plantilla.ts";
 import { serializar } from "../serializar.ts";
 import { apuntar, indiceEnganches, RADIO_ENGANCHE } from "./enganches.ts";
 import { ESTADO_INICIAL, ayuda, borrador, paso, type ContextoHerramienta, type EstadoHerramienta, type Evento, type Plantillas } from "./herramientas.ts";
-import { planoDesdeAlero } from "./piezas.ts";
+import { planoDesdeAlero } from "../pendiente.ts";
 
 const SECCIONES = [
   { id: "P30", material: "HA-30", forma: "rectangular", b: 0.3, h: 0.3 },

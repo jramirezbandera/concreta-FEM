@@ -3,8 +3,8 @@
  * escala, con lo que mide cada tramo en cm. Es la de `CuadroDespiece` de la app, en mm de papel. Puro.
  */
 import type { FormaBarra, PosicionDespiece } from "../comprobaciones/despieceMuros.ts";
-import { anchoTexto, type Primitiva, type Vec2 } from "./dibujo.ts";
-import { cortaCaja } from "./lienzo.ts";
+import { anchoTexto, type OrigenPlano, type Primitiva, type Vec2 } from "./dibujo.ts";
+import { cortaCaja, type Lienzo } from "./lienzo.ts";
 import { COLUMNA, renglones, type Cuadro, type FilaCuadro } from "./formato.ts";
 
 const TEXTO = 1.8;
@@ -107,6 +107,23 @@ export function filaDespiece(p: PosicionDespiece): FilaCuadro {
     alto,
     dibujo: [texto(String(p.marca), 0, alto - 1, true), ...forma, ...(cerco ? [texto("cerco (desarrollo)", 8, alto - 1)] : []), texto(`${p.n}Ø${p.diametro} L=${cent(p.largo)}`, X, alto - 1, true), ...que.map((t, i) => texto(t, X, alto - 1 - (i + 1) * 2.8))],
   };
+}
+
+/** Las mismas celdas, en columnas bajo un dibujo: desde (u, v) de su lienzo, mm. Da hasta dónde llegan. */
+export function celdasDespiece(l: Lienzo, ps: readonly PosicionDespiece[], u: number, v: number, columnas: number, de: (p: PosicionDespiece) => OrigenPlano): number {
+  const filas = ps.map(filaDespiece) as Extract<FilaCuadro, { tipo: "dibujo" }>[];
+  for (let i = 0; i < filas.length; i += columnas) {
+    const alto = Math.max(...filas.slice(i, i + columnas).map((f) => f.alto));
+    filas.slice(i, i + columnas).forEach((f, j) =>
+      l.marcar(de(ps[i + j]!), () => {
+        const en = (q: Vec2): Vec2 => l.en(u + j * COLUMNA + q[0], v + f.alto - q[1]);
+        for (const q of f.dibujo) if (q.tipo === "linea") l.P.push({ ...q, puntos: q.puntos.map(en) });
+        else if (q.tipo === "texto") l.P.push({ ...q, p: en(q.p) });
+      }),
+    );
+    v += alto + 1.2;
+  }
+  return v;
 }
 
 export const cuadroDespiece = (titulo: string, ps: readonly PosicionDespiece[]): Cuadro => ({ titulo, filas: ps.map(filaDespiece) });

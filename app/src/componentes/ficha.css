@@ -323,4 +323,16 @@
 .tb tr:has(+ .viento-tabla) td { border-bottom: 0; }
 .tb .viento-tabla td { padding-top: 0; font: 400 11px var(--font-sans); color: var(--color-text-secondary); white-space: nowrap; }
 .tb .viento-tabla td:first-child { text-align: left; white-space: normal; }
+/* El lado bajo de un forjado inclinado: se elige sobre su planta */
+.cq-lado { cursor: pointer; outline: none; }
+.cq-lado-eje { fill: none; stroke: transparent; stroke-width: 4.5; stroke-linecap: round; }
+.cq-lado:is(:hover, :focus-visible) .cq-lado-eje { stroke: color-mix(in srgb, var(--color-accent) 55%, transparent); }
+.cq-lado[data-bajo] .cq-lado-eje { stroke: var(--color-accent); }
+.croquis .cq-lima { stroke: var(--color-accent); stroke-width: 1.6; fill: none; }
+.cq-marca-clic { fill: var(--color-accent); stroke: var(--color-bg-surface); stroke-width: 1.5; }
+.croquis .cq-lado text { fill: var(--color-accent-text); font-family: var(--font-sans); }
+.pendiente-forjado { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pendiente-forjado > * { margin: 0; }
+.pendiente-forjado .nota { padding-inline: 0; }
+.pendiente-forjado .campos-tres > .campo { grid-column: auto; }
 .cq-pieza:is(:hover, :focus-visible) .cq-pieza-eje { stroke: var(--color-text-primary); stroke-width: 3.2; }

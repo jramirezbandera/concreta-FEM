@@ -2111,3 +2111,50 @@ El armado de un pilar sólo tenía el cerco de fuera. La norma dice (CE Anejo 19
 - **CI-c:** simétricos aunque baste con una horquilla a un lado.
 
 **No hecho:** cercos en rombo, y contar sus ramas en el cortante.
+
+### 8.62 CO4-8: las losas en las puntas de los muros (2026-12-24)
+
+De la prueba de uso con el muestrario: su reticular L2 no cumplía a cortante (6,92) y la propuesta decía «Barras no caben en el nervio». El modelo analítico y los momentos de las franjas no cambian.
+
+- **Lo que pasaba:** la punta del núcleo M2 (16,40; 7,00) está al final de la viga V3 y junto al hueco de la escalera. Una estación de paso caía en ella: de los 32 cm de losa que le quedaban en su franja, 25 eran el espesor del muro. Su cortante (177 kN/m) es la reacción del muro, no lo que lleva un nervio. No converge: 247 kN/m con h = 0,5 y 328 con 0,375.
+- **El ancho de una estación de paso no cuenta el espesor de los muros** (`EstacionFranja.anchoSinMuros`). Si lo que queda no llega a un canto, es una astilla (CO4-7) y no lleva cortante. La cara de la viga o del muro se sigue comprobando.
+- **Aviso `comprobacion/punta-de-muro`** (`puntasMuros`): las puntas libres de los muros que sostienen un reticular y caen sin ábaco: que conviene macizarlas.
+- **El motivo de lo que se queda sin cercos o sin refuerzo** es lo que de verdad lo impide (`Impedimento`, `armar/losas.ts`): primero la biela y el cortante, con su valor y su sitio; que las barras no quepan, sólo si no falla otra cosa. Antes era lo del último de la tabla, que es el que menos sitio deja. Y lo que sigue igual en la segunda pasada de cercos se dice una vez.
+- **El ejemplo de la app** lleva macizadas las dos puntas: dos ábacos de 1,60 × 1,60 m, unidos con los de P7 y P8.
+- **Validación:** `puntasMuro.test.ts`.
+
+El punzonamiento de las puntas, decidido por el usuario el mismo día, en §8.63.
+
+**Visto de paso, sin tocar:**
+- entre las dos caras de una viga no debería haber estaciones de paso, pero la condición que lo hace en `esfuerzosFranjas.ts` no se cumple nunca (`caras.length === 2`, con cuatro puntos). Sólo se nota en las franjas que la viga tapa en parte, y sobran comprobaciones, no faltan;
+- en un nervio con losa en sólo parte de su franja, el cortante y el momento medios se cargan en todo el intereje: del lado seguro.
+
+### 8.63 CO4-9: el punzonamiento en las puntas de los muros (2026-12-24)
+
+Decidido por el usuario tras CO4-8. Cada punta libre de un muro que sostiene una losa se comprueba y se arma como un pilar. Los pilares no cambian (referencia de CO4, idéntica).
+
+**Medido antes** (el núcleo M2 del muestrario): casi toda la carga entra por el nudo de la punta. En el reticular son 72, 72, 72 y 67 kN con h = 0,75, 0,5, 0,375 y 0,25, y en los 50 cm siguientes, pocos kN más o menos. En las esquinas del mismo muro, 12–18 kN.
+
+**La norma.** El Código Estructural no dice cómo se comprueba. Se aplica su método (Anejo 19 §6.4) con las reglas del anejo nacional alemán de la EN 1992-1-1:
+- **el área cargada:** de frente, b₁ = mín(b; 3d), y por cada cara del muro, a₁/2 con a₁ = mín(a; 2b; 6d − b₁) (figura NA.6.12.1). El perímetro crítico es una «U» abierta hacia el muro: b₁ + a₁ + 2πd;
+- **β = 1,35** (§6.4.3(6)); con losa por un solo lado del muro (corre por un borde o por un hueco), 1,5, el de un pilar de esquina.
+
+Estas reglas salen de un manual de cálculo que las cita, no del texto del anejo: **hay que contrastarlas con él.**
+
+**La demanda** (`transmitidoPunta`, `Consultas.punzonamientoPunta`): lo que la losa y las vigas planas dejan en los nudos del muro desde la punta hasta a₁/2, por fuerzas nodales; el mayor acumulado, con el primer nudo de más allá. Con el sismo, parte estática y amplitud, como en los pilares.
+
+**El perímetro** (`comprobar/puntaMuro.ts`) se recorta en los bordes y en los huecos como el de un pilar. Al módulo se le da el pilar de borde o de esquina de ese mismo perímetro; vRd,max va con la cara que tiene losa delante.
+
+**Qué sale:**
+- **un ábaco en un reticular:** sin él queda «sin comprobar», y se dice que hay que macizarla;
+- **una punta en el mismo borde de la losa** no se comprueba, con su motivo: la losa no la rodea;
+- **el dato:** la armadura va en `armado.punzonamiento` con el id de la punta, `<muro>:inicio` o `<muro>:fin` (el orden en que se dibujó), y sigue al muro al renombrarlo o borrarlo;
+- **dónde se ve:** `fem comprobar` y `fem armar` (con el muro detrás, sus puntas), la pestaña Punzonamiento (tabla, ficha, planta, alzado y 3D), el informe y los planos de cercos.
+
+**Resultado en el muestrario de la app:** las cuatro uniones cumplen; M2:inicio, con cercos Ø8 2R/150 en las dos plantas. Con h = 0,3 en vez de 0,75, el VEd cambia entre −2 y −9 %.
+
+**Validación** (`puntasMuro.test.ts`, `src/visor/puntasMuro.test.ts`): a lo largo de un muro que sostiene él solo una losa, la suma es la carga de la losa a 1e-6 kN; el perímetro, vEd, vRd,c y la tensión en la cara, a mano; el borde, el hueco y el giro de 90°. No hay un oráculo externo.
+
+**Confirmadas por el usuario el 2026-12-24:** CO4-9a, las reglas alemanas; CO4-9b, β = 1,5 con losa por un solo lado; CO4-9c, lo que llega por una viga de más canto que la losa no cuenta (como en los pilares).
+
+**No se comprueba:** las esquinas de los muros, los muros que nacen en una losa y la punta de un muro circular o con curvas cortas, que se mira con su primer tramo recto.

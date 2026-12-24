@@ -1694,18 +1694,51 @@
 - **2026-12-24: los cercos interiores de los pilares** (PL4-2; `comprobaciones.md` §8.61). Ninguna barra a más de 150 mm de otra sujeta (CE A19 §9.5.3(6)). El cálculo no cambia.
   - **Los pone el programa** (`src/comprobaciones/interiores.ts`), en Comprobación y en los planos, con su acero. `interiores` en el armado del tramo los cambia, y entonces se comprueban.
   - **No cuentan en el cortante.** **Por confirmar por el usuario:** CI-a…CI-c. Los bancos de Chrome no se han pasado.
+- **2026-12-24: el despiece de los muros, por tramos y con números** (de la prueba de uso; `muros.md` §17). El cálculo y lo propuesto no cambian.
+  - **Cada barra tiene su sitio en el alzado** (`alzadoDespiece.ts`), con su número, en Comprobación y en las láminas; el despiece va por tramo, junto a su alzado.
+  - **Las caras se llaman interior, exterior o de tierras** (`carasMuro.ts`); los datos siguen con izquierda y derecha.
+  - **Las esquinas (cambia MU5-g, decidido por el usuario):** horizontales rectas y una pieza en L por fuera, en lugar de doblar la barra.
+  - **Las esperas, con la patilla cruzada** por debajo del muro si cabe (decidido por el usuario; `cruzaEspera`).
+- **2026-12-24: el armado en 3D** (pedido por el usuario; `docs/fem3d/armado-3d.md`). En Comprobación, las barras de la pestaña o de toda la obra dentro del hormigón translúcido, y un clic en una elige su pieza. El cálculo y las comprobaciones no cambian.
+  - **Sale del mismo despiece que los planos** (`src/visor/armaduras/`, puro; pedido `armaduras-3d`). Si a una barra le falta un dato para colocarla, se añade en su despiece.
+  - **No se dibujan** los cercos del nudo, los encepados ni la armadura de punzonamiento, y la leyenda lo dice.
+  - **Corregido (A3D-1):** la longitudinal de una zapata corrida de vuelos distintos se salía en las esquinas. **Abierto (A3D-2):** la patilla de una superior gruesa puede no caber en una viga plana.
+- **2026-12-24: los nudos, si las barras caben** (pedido por el usuario; `docs/fem3d/nudos.md`). En Comprobación, con Pilares o Vigas, la pestaña «Nudos»: la tabla, el nudo desde arriba y «Ver en 3D». El cálculo, las comprobaciones y lo propuesto no cambian.
+  - **Busca si hay alguna colocación** (`src/comprobaciones/nudos.ts`, puro), apartando las barras dentro de sus cercos; no dice si se tocan donde las pone el despiece. Donde se cruzan dos vigas, dice cuál pasa por dentro y si con ese canto deja de cumplir.
+  - **Las barras salen del armado en 3D** (`src/visor/armaduras/nudos.ts`): una longitudinal de viga lleva `viga` en su `Barra3D`.
+  - **No mira** los cercos del nudo, las vigas en muros o en otras vigas, las losas ni la biela.
+  - **Sólo avisa, sin bloquear** (ND-d, decidida por el usuario el mismo día): sale en «Avisos» con las salidas (otras barras, segunda capa, agrupar), y se arregla a mano. «Ya resuelto» lo quita (`armado.nudosResueltos`) hasta que cambien sus barras; es del ingeniero. **Por confirmar:** ND-a…ND-c.
 - **2026-12-24: PL5 hecho** (`docs/fem3d/planos.md` §14 y §15). El cálculo y las comprobaciones no cambian.
   - **La primera lámina, los datos generales:** materiales, anclajes, cargas, acciones, coeficientes, normas y el índice. Lo del hormigón que sólo va en los planos, en `obra.hormigon`.
   - **El cajetín propio,** de un DXF (no de un DWG): se queda en el navegador, nunca en el proyecto ni en el repositorio.
   - **Los retoques a mano** (rótulos movidos y láminas quitadas), en `planos`, por la pieza que nombran.
-  - **El banco de detalles constructivos** (`src/planos/detalles/`): 42 genéricos, en las últimas láminas. Los que tocan según el modelo salen solos, con sus piezas, y se quitan o se añaden en Documentos; `planos.detalles` guarda sólo lo que se aparta. Un id de detalle no cambia nunca.
+  - **El banco de detalles constructivos** (`src/planos/detalles/`): 42 genéricos, en las últimas láminas. Los que tocan según el modelo salen solos, con sus piezas, y se quitan o se añaden en Documentos; `planos.detalles` guarda sólo lo que se aparta. Un id de detalle no cambia nunca. **Ninguna barra dobla siguiendo un rincón:** cruza hasta la cara opuesta (lo vigila `detalles.test.ts`).
   - Los bancos de Chrome no se han pasado.
+- **2026-12-24: inclinar un forjado sin escribir puntos** (de la prueba de uso; `losas-inclinadas.md` §20). El cálculo y el fichero no cambian.
+  - **«Cota y pendiente» en Propiedades:** un clic en el lado bajo sobre su dibujo, y las alturas o la pendiente. Si otro faldón llega a otra altura, se iguala con un clic.
+  - **La herramienta «Inclinar»,** en planta y en el 3D: un clic junto al lado que queda abajo (por pendiente, por altura, en rampa u horizontal).
+  - **Un forjado se parte solo en sus faldones** (§21; `src/editor/aguas.ts`), a dos aguas o con uno por cada lado, también en una planta en L, con sus cargas, ábacos, huecos y vigas en cumbreras y limas. Elegidos juntos, su pendiente se cambia a la vez. Una cubierta de varios forjados contiguos hay que dibujarla antes como uno solo.
+  - Los bancos de Chrome no se han pasado.
+- **2026-12-24: CO4-8, las losas en las puntas de los muros** (de la prueba de uso con el muestrario; `comprobaciones.md` §8.62). El modelo y los momentos no cambian.
+  - **El espesor de un muro no cuenta como ancho de losa** en las estaciones de paso (`anchoSinMuros`): en la punta de un núcleo, la reacción del muro se comprobaba como el cortante de un nervio (6,92).
+  - **Aviso `comprobacion/punta-de-muro`:** en un reticular, que conviene macizarlas con un ábaco.
+  - **El motivo de una zona sin cercos o sin refuerzo** es lo que lo impide (la biela, el cortante), no lo del último de la tabla.
+  - El muestrario de la app lleva macizadas las dos puntas. Los bancos de Chrome no se han pasado.
+- **2026-12-24: CO4-9, el punzonamiento en las puntas de los muros** (decidido por el usuario; `comprobaciones.md` §8.63). Los pilares no cambian.
+  - **Cada punta libre es una unión más** del punzonamiento, con el id `<muro>:inicio` o `<muro>:fin` (`idPunta`, `deIdPunta`), también en `armado.punzonamiento`. **Un sitio que busque un pilar por ese id no lo encuentra:** ahí va `punta`.
+  - **La norma no da regla:** se usan las del anejo alemán de la EN 1992-1-1, confirmadas por el usuario el mismo día y leídas en un manual que las cita: **falta contrastarlas con el anejo.** CO4-9a…CO4-9c, confirmadas.
+  - **En un reticular sin ábaco** queda «sin comprobar». Las esquinas de los muros no se miran. Los bancos de Chrome no se han pasado.
 - **2026-12-24: VS6 hecha, el sismo del programa sin diafragma rígido** (pedido por el usuario; `docs/fem3d/viento-sismo.md` §15). Con diafragma en todas las plantas, los modos de VS2 con los mismos bits.
   - **La masa se queda en los nudos** (`src/compilador/masaEnNudos.ts`, `src/motor/modalNudos.ts`) si hay plantas sin diafragma, forjados inclinados, rampas o cubiertas de barras. Lo que no mueven los modos entra como una respuesta estática con la mayor ordenada del espectro.
   - **Los pilares bajo una cubierta inclinada se comprueban frente al sismo:** desaparecen `sinSismo`, `sismoAproximado` y `sismoInclinadas.ts` (A4-5).
   - **Un modo sin diafragma no tiene maestro** (`restriccion` = −1): la planta de un nivel, con `Consultas.plantaDeNivel`, y las respuestas del espectro, con `respuestasModales`, no con `modal.modos`.
   - **Validación:** OpenSeesPy con todos los modos (cortante en la base a ≤ 0,06 %; desplazamientos a ≤ 1 %, de los elementos).
   - **VS6-a…VS6-d, confirmadas por el usuario el mismo día.** **No hace:** el viento del programa en una planta horizontal sin diafragma ni la inercia vertical. Los bancos de Chrome no se han pasado.
+- **2026-12-24: el viento de cubierta en los forjados inclinados** (de la prueba de uso con la casa de madera; `docs/fem3d/viento-cubiertas.md` §12). Antes sólo llevaban el empuje horizontal, sin presión ni succión. Sin forjados inclinados o sin el viento del programa, todo igual.
+  - **Las losas y los paños con 5° o más** que no tienen otro forjado encima llevan las zonas de las tablas de VC, solas (`src/compilador/vientoForjados.ts`). En la fuerza de la planta cuentan ya sólo las paredes.
+  - **Una zona de viento lleva `sinSembrar`:** no entra en la malla de la losa. No es un campo del modelo: la pone el programa.
+  - **Los nombres de los casos cambian** en esos modelos (`W+Y1+e`…).
+  - **VC5-a, confirmada por el usuario:** si la forma de la cubierta no está en las tablas, cada agua como si estuviera sola. **Por confirmar:** VC5-b y VC5-c. Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
   - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);
@@ -1732,7 +1765,7 @@
     - **Para integrarse:** `acciones.viento` y `acciones.sismo` siguen los campos de `PubVientoNieve` y `PubSismo` de Concreta, cuyo sismo arranca con `metodo: "programa"`: el programa es este motor (§1);
   - **orden decidido el 2026-11-08** (el usuario: los desniveles de paño y la losa de cimentación son necesarios en los proyectos normales; DN hecha el 2026-11-14, LC1 el mismo día): tras la puerta de uso, **DN** (desniveles de paño, `niveles.md` §3; DN-a…DN-c por decidir, recomendada la (a)) → **LC** (losa de cimentación sobre balasto, lineal y con aviso de despegue, `cimentacion-y-arriostramientos.md` §2; **CB-a y CB-b decididas el 2026-11-14:** lo horizontal coartado por defecto, con `{ kh }` como opción, y muelles por nudo, midiendo antes con Westergaard y Hetényi en h = 0,75 frente a un 2 %) → **CO** (comprobaciones y armado de pilares, vigas, losas con punzonamiento y zapatas, con los módulos de Concreta copiados a un commit fijo). El contrato del extractor de CO lee las combinaciones por `Consultas` y no da por hecha la superposición, para no cerrar el paso al cálculo no lineal. Para la sombra hacen falta modelos de CYPECAD del usuario con un desnivel y con una losa de cimentación;
   - **lo siguiente de CO:** CO7, la sombra con CYPECAD (hacen falta los listados de armado del usuario);
-  - **mejoras visuales del armado, en el orden que eligió el usuario (2026-11-22):** hechos los refuerzos de las losas (§8.12), el despiece de las vigas por pórtico (§8.13) y, de la prueba de uso, el espacio Comprobación con el banco de armado, los pilares por zonas, los esfuerzos con el armado (§8.14) y el cuadro de pilares (§8.60); siguen el color por aprovechamiento y las barras en el 3D, y los planos;
+  - **mejoras visuales del armado, en el orden que eligió el usuario (2026-11-22):** hechos los refuerzos de las losas (§8.12), el despiece de las vigas por pórtico (§8.13) y, de la prueba de uso, el espacio Comprobación con el banco de armado, los pilares por zonas, los esfuerzos con el armado (§8.14) y el cuadro de pilares (§8.60); y las barras en el 3D (`armado-3d.md`);
   - **hecho el 2026-12-17, el cortante del pilar circular (CO1-b):** con las definiciones del CE aplicadas al círculo, en lugar del cuadrado inscrito (`comprobaciones.md` §8.42);
   - **apuntado por el usuario el 2026-12-05: la placa de anclaje de los pilares de acero.** Hoy su zapata va por la caja h × b del perfil (`ladosPilarZapata`, del lado seguro). Falta escribir la placa (y comprobarla) y que la zapata la tome como área cargada; el alcance se decide al empezar;
   - **apuntado por el usuario el 2026-12-05, al confirmar AE: desarrollar la traslacionalidad en el acero.** Hoy el pandeo va con β = 1 entre nudos porque los esfuerzos llevan el γz y la imperfección (AE-a), y con el segundo orden desactivado y la estructura traslacional la pieza queda pendiente hasta que se escriba su β. Falta que el programa dé el β de cada pieza según la estructura sea traslacional o no en cada dirección (`acero.md` §5); el alcance y el método se deciden al empezar;

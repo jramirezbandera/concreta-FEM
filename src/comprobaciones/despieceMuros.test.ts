@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { pesoBarra } from "./despieceVigas.ts";
-import { despieceCorrida, despieceMuro, type Despiece, type GeometriaDespieceMuro, type PosicionDespiece } from "./despieceMuros.ts";
+import { cruzaEspera, despieceCorrida, despieceMuro, type Despiece, type GeometriaDespieceMuro, type PosicionDespiece } from "./despieceMuros.ts";
 import type { ArmadoMuro } from "./armadoMuros.ts";
 
 const ANCLAJES = { 10: [0.35, 0.5], 12: [0.4, 0.55], 16: [0.55, 0.75] } as const;
@@ -80,6 +80,15 @@ describe("MU5: el despiece del muro", () => {
     expect(suma(d, "vertical")).toBe(62);
   });
 
+  it("la patilla de las esperas cruza por debajo del muro si cabe antes del borde de la zapata", () => {
+    const rec = { muro: 0.04, zapata: 0.05 };
+    // Muro de 30: con vuelo caben 0,30 − 0,04 + 0,40 − 0,05 = 0,61; contra el lindero, 0,21
+    expect(cruzaEspera(0.61, 0.3, 0.4, rec)).toBe(true);
+    expect(cruzaEspera(0.62, 0.3, 0.4, rec)).toBe(false);
+    expect(cruzaEspera(0.21, 0.3, 0, rec)).toBe(true);
+    expect(cruzaEspera(0.25, 0.3, 0, rec)).toBe(false);
+  });
+
   it("dos plantas: la vertical de abajo sube su solape por encima del forjado; sin zapata, no hay esperas y se dice", () => {
     const g: GeometriaDespieceMuro = { ...recto(6, 6), plantas: [{ id: "N0", z: 0 }, { id: "N1", z: 3 }, { id: "N2", z: 6 }], zapata: null };
     const d = despieceMuro(g, ARMADO, DATOS);
@@ -101,16 +110,22 @@ describe("MU5: el despiece del muro", () => {
     expect(h[0]!.largo).toBeLessThanOrEqual(12);
   });
 
-  it("un muro en L: la horizontal de la cara de dentro del quiebro es 2·e más corta, y la de fuera 2·e más larga", () => {
+  it("un muro en L: rectas por tramo; las de dentro cruzan y se anclan, y las de fuera se solapan con una pieza en L", () => {
     const g: GeometriaDespieceMuro = { ...recto(10), quiebros: [{ s: 5, giro: Math.PI / 2 }] };
     const d = despieceMuro(g, ARMADO, DATOS);
     const e = 0.15 - 0.03 - 0.005;
     const [izq] = de(d, "horizontal", /izquierda/);
     const [der] = de(d, "horizontal", /derecha/);
-    expect(izq!.largo).toBeCloseTo(9.94 - 2 * e + 0.2, 2);
-    expect(der!.largo).toBeCloseTo(9.94 + 2 * e + 0.2, 2);
-    // Doblada en el quiebro: tres tramos rectos (las dos patillas y los dos lados) con sus giros
-    expect(izq!.forma.tramos).toHaveLength(4);
+    // De la punta libre (3 cm) a la cara de fuera del otro tramo, con patilla de 10 cm en las dos puntas
+    expect(izq!.largo).toBeCloseTo(5 - 0.03 + e + 0.2, 1);
+    expect(izq!.forma.tramos).toHaveLength(3);
+    // La de fuera, igual de larga y sin patilla en la esquina
+    expect(der!.largo).toBeCloseTo(5 - 0.03 + e + 0.1, 1);
+    expect(der!.forma.tramos).toHaveLength(2);
+    // La pieza: un solape (1,5 · 0,50) por lado, una por cada fila de una cara
+    const [l] = de(d, "esquina");
+    expect(l!.forma.tramos).toEqual([0.75, 0.75]);
+    expect(l!.n).toBe(suma(d, "horizontal", /derecha/) / 2);
   });
 
   it("una junta con otro muro: las horizontales llegan a su cara de fuera", () => {
@@ -134,13 +149,15 @@ describe("MU5: el despiece del muro", () => {
     expect(h.map((p) => p.largo).sort((a, b) => a - b)).toEqual([1.94 + 0.2, 2.94 + 0.2, 5.94 + 0.2].map((x) => Math.round(x * 100) / 100));
   });
 
-  it("un muro cerrado (un núcleo de 4 × 4): las horizontales dan la vuelta con un solape más", () => {
+  it("un muro cerrado (un núcleo de 4 × 4): cuatro rectas por fila y cara, y cuatro piezas en L por fuera", () => {
     const g: GeometriaDespieceMuro = { ...recto(16), cerrado: true, quiebros: [4, 8, 12, 16].map((s) => ({ s, giro: Math.PI / 2 })), extremos: { inicio: null, fin: null } };
     const d = despieceMuro(g, ARMADO, DATOS);
     const e = 0.15 - 0.03 - 0.005;
-    // Por la cara de dentro (la izquierda, girando a la izquierda): 16 − 8·e de vuelta, en dos piezas con dos solapes
-    const total = de(d, "horizontal", /izquierda/).reduce((t, p) => t + p.n * p.largo, 0);
-    expect(total / 16).toBeCloseTo(16 - 8 * e + 2 * 0.75, 1);
+    const total = (papel: "horizontal" | "esquina", que?: RegExp) => de(d, papel, que).reduce((t, p) => t + p.n * p.largo, 0) / 16;
+    // Por dentro (la izquierda, girando a la izquierda): cada una, de cara de fuera a cara de fuera y con sus dos patillas
+    expect(total("horizontal", /izquierda/)).toBeCloseTo(4 * (4 + 2 * e + 0.2), 1);
+    expect(total("horizontal", /derecha/)).toBeCloseTo(4 * (4 + 2 * e), 1);
+    expect(total("esquina")).toBeCloseTo(4 * 1.5, 2);
     expect(de(d, "horizontal").every((p) => p.largo <= 12)).toBe(true);
   });
 

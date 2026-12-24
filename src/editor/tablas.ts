@@ -1000,7 +1000,7 @@ const forjados: DefTabla = {
       nombre: "Plano inclinado",
       unidad: "m",
       ayuda:
-        "una cubierta inclinada o una rampa: dos puntos de la línea de máxima pendiente, o tres puntos cualesquiera, cada uno «x y dz» (dz, lo que sube su cara superior sobre la cota de la planta; sin él, en la cota), separados por «;». Un punto en otra planta, con «@»: «0 0 @N1». Ejemplo, un faldón que sube 1,80 m en 6 m: «0 0; 6 0 1,8». Una rampa (sólo una losa, no un unidireccional) baja hasta la cota de la planta de debajo. El contorno sigue siendo su proyección en planta, y la dirección (eje 1) va según la pendiente o según la horizontal",
+        "de una cubierta inclinada o una rampa; vacío, horizontal. Lo fácil es darlo en Propiedades («Cota y pendiente»), con un clic en su lado bajo, o con la herramienta «Inclinar». Escrito: dos puntos de la línea de máxima pendiente, o tres cualesquiera, cada uno «x y dz» (dz, m sobre la cota de la planta) separados por «;». Un faldón que sube 1,80 m en 6 m: «0 0; 6 0 1,8». Un punto sobre la cota de otra planta: «0 0 @N1»",
       defecto: (f) => (tipoFila(f) !== "cimentacion" ? "horizontal" : undefined),
     },
     { clave: "material", titulo: "material", ayuda: "maciza y reticular; vacío en un unidireccional", opciones: materiales_("ninguno: unidireccional"), referencia: "materiales" },

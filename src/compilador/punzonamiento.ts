@@ -23,10 +23,14 @@
  * Componentes, sobre el pilar y respecto a su nudo, en ejes globales: [Fz, Mx, My] del forjado (la losa
  * y las vigas planas) y, de ellas, [Fz, Mx, My] de las vigas planas, como información (kN, kN·m). Con
  * las cargas de gravedad, Fz < 0 (el forjado cuelga del pilar).
+ *
+ * **Las puntas de los muros** (CO4-9, §8.63): `transmitidoPunta` da lo que el forjado deja en un muro
+ * desde su punta libre, nudo a nudo, acumulado a lo largo de él.
  */
 import type { FuerzasNodales } from "../motor/fuerzasNodales.ts";
 import type { ModeloAnalitico, ResultadoCaso } from "../motor/modelo.ts";
 import type { Vec2 } from "./fisico.ts";
+import { tramosMalla } from "./esfuerzosMuros.ts";
 import type { Mapeo } from "./mapeo.ts";
 import { puntoEnPoligono } from "./poligonos.ts";
 import type { Contexto } from "./validar.ts";
@@ -66,6 +70,9 @@ export class IndicePunzonamiento {
   private readonly laminasDe = new Map<number, number[]>();
   private readonly barrasDe = new Map<number, number[]>();
 
+  /** Los enlaces rígidos de cada nudo, sea maestro o esclavo (sólo si se piden, `unidos`). */
+  private enlacesDe?: Map<number, number[]>;
+
   private readonly modelo: ModeloAnalitico;
 
   constructor(modelo: ModeloAnalitico) {
@@ -99,6 +106,35 @@ export class IndicePunzonamiento {
             vistos.add(s);
             pila.push(s);
           }
+    }
+    return [...vistos].sort((a, b) => a - b);
+  }
+
+  /** El nudo y todos los unidos a él por enlaces rígidos, de maestro a esclavo y al revés. */
+  unidos(nudo: number): number[] {
+    if (!this.enlacesDe) {
+      this.enlacesDe = new Map();
+      (this.modelo.restricciones ?? []).forEach((r, i) => {
+        if (r.tipo !== "enlace-rigido") return;
+        for (const v of [r.maestro, ...r.esclavos]) {
+          const l = this.enlacesDe!.get(v);
+          if (l) l.push(i);
+          else this.enlacesDe!.set(v, [i]);
+        }
+      });
+    }
+    const vistos = new Set<number>([nudo]);
+    const pila = [nudo];
+    while (pila.length) {
+      const v = pila.pop()!;
+      for (const ir of this.enlacesDe.get(v) ?? []) {
+        const r = this.modelo.restricciones![ir]!;
+        for (const s of [r.maestro, ...r.esclavos])
+          if (!vistos.has(s)) {
+            vistos.add(s);
+            pila.push(s);
+          }
+      }
     }
     return [...vistos].sort((a, b) => a - b);
   }
@@ -239,4 +275,105 @@ export function transmitidoPilar(
     vigas: [...otras].sort(),
     porBase,
   };
+}
+
+/** Los dos extremos de un muro abierto, por el orden en que está dibujado. */
+export type ExtremoMuro = "inicio" | "fin";
+
+/** Valores por caso base y nudo de `TransmitidoPunta.acumulado`: la Fz de la losa y las vigas planas, y la de las vigas planas. */
+export const N_PUNTA = 2;
+
+export interface TransmitidoPunta {
+  muro: string;
+  extremo: ExtremoMuro;
+  planta: string;
+  /** La punta en planta y la dirección del muro desde ella hacia dentro. */
+  punto: Vec2;
+  u: Vec2;
+  /** Lo que mide el tramo del muro de la punta, m. */
+  largo: number;
+  /** Las vigas planas que llegan a los nudos dados (cuentan) y las demás (no). */
+  vigasPlanas: string[];
+  vigas: string[];
+  /**
+   * Nudo a nudo del muro desde la punta, hasta `alcance`: su distancia (m) y, por caso base, la suma de
+   * lo que el forjado deja en el muro desde la punta hasta él (él incluido): [Fz, Fz de las vigas planas],
+   * kN; con las cargas de gravedad, < 0.
+   */
+  acumulado: { s: number; porBase: Float64Array }[];
+}
+
+/**
+ * CO4-9: lo que la losa y las vigas planas dejan en un muro junto a su punta libre, en la planta: la suma
+ * de las fuerzas nodales de sus láminas (y barras) en los nudos del muro de la cota de la planta y en
+ * los unidos a ellos por enlaces rígidos (las caras de las vigas que llegan), acumulada desde la punta.
+ * `acumulado` vacío: ninguna losa ni viga plana llega ahí al muro.
+ *
+ * Casi todo entra en el nudo de la punta: es la concentración que en un pilar da el punzonamiento. En el
+ * muestrario, de 67 a 72 kN en una punta con h entre 0,25 y 0,75, y en el medio metro siguiente, ±6.
+ */
+export function transmitidoPunta(
+  ctx: Contexto,
+  compilado: { modelo: ModeloAnalitico; mapeo: Mapeo },
+  fuerzas: FuerzasNodales,
+  casos: readonly ResultadoCaso[],
+  indice: IndicePunzonamiento,
+  muro: string,
+  extremo: ExtremoMuro,
+  losa: string,
+  alcance: number,
+): TransmitidoPunta | null {
+  const { modelo, mapeo } = compilado;
+  const m = ctx.muroDe.get(muro);
+  const lc = ctx.losaDe.get(losa);
+  if (!m || !lc) return null;
+  const tramos = tramosMalla(m, modelo, mapeo, ctx.op.epsSnap);
+  const t = extremo === "inicio" ? tramos[0] : tramos[tramos.length - 1];
+  if (!t) return null;
+  const fin: Vec2 = [t.A[0] + t.largo * t.u[0], t.A[1] + t.largo * t.u[1]];
+  const punto = extremo === "inicio" ? t.A : fin;
+  const u: Vec2 = extremo === "inicio" ? t.u : [-t.u[0], -t.u[1]];
+  const planta = lc.losa.planta;
+  const deLosa = (l: number) => {
+    const id = mapeo.laminas?.[l]?.losa;
+    return id !== undefined && ctx.losaDe.get(id)?.losa.planta === planta;
+  };
+  const z0 = ctx.cotas[ctx.planta.get(planta)!]!;
+  // Los nudos del muro a la cota de la planta (o en los que la toca una losa suya, si va inclinada), desde la punta
+  const nudos = t.nudos
+    .filter((x) => Math.abs(x.z - z0) <= 1e-6 || indice.laminas([x.n]).some(deLosa))
+    .map((x) => ({ n: x.n, s: Math.max(0, extremo === "inicio" ? x.s - t.s0 : t.s0 + t.largo - x.s) }))
+    .sort((a, b) => a.s - b.s || a.n - b.n);
+  const planas = new Set<string>();
+  const otras = new Set<string>();
+  const esPlana = (b: number): boolean => {
+    const mb = mapeo.barras[b]!;
+    if (mb.tipo !== "viga" || mb.auxiliar) return false;
+    const v = ctx.vigaDe.get(mb.pieza);
+    const sc = v && ctx.secciones.get(v.seccion);
+    const plana = !!v && !!sc && v.insercion !== "superior" && sc.material === "hormigon" && sc.forma === "rectangular" && sc.canto <= lc.losa.espesor + TOL_CANTO;
+    (plana ? planas : otras).add(mb.pieza);
+    return plana;
+  };
+  const vistos = new Set<number>();
+  const total = new Float64Array(N_PUNTA * casos.length);
+  const acumulado: TransmitidoPunta["acumulado"] = [];
+  let algo = false;
+  for (const x of nudos) {
+    // (el primero más allá del alcance también, para no quedarse corto entre dos nudos)
+    if (acumulado.length && acumulado[acumulado.length - 1]!.s >= alcance) break;
+    const S = indice.unidos(x.n).filter((v) => !vistos.has(v));
+    for (const v of S) vistos.add(v);
+    const pos = new Set(S);
+    const sumar = (ns: readonly number[], g: readonly Float64Array[], desde: readonly number[]) => {
+      algo = true;
+      ns.forEach((v, a) => {
+        if (pos.has(v)) for (let k = 0; k < casos.length; k++) for (const j of desde) total[N_PUNTA * k + j]! -= g[k]![6 * a + 2]!;
+      });
+    };
+    for (const l of indice.laminas(S)) if (deLosa(l)) sumar(modelo.laminas![l]!.nudos, fuerzas.laminaCasos(l, casos), [0]);
+    for (const b of indice.barras(S)) if (esPlana(b)) sumar(modelo.barras![b]!.nudos, fuerzas.barraCasos(b, casos), [0, 1]);
+    acumulado.push({ s: x.s, porBase: Float64Array.from(total) });
+  }
+  return { muro, extremo, planta, punto: [punto[0], punto[1]], u, largo: t.largo, vigasPlanas: [...planas].sort(), vigas: [...otras].sort(), acumulado: algo ? acumulado : [] };
 }

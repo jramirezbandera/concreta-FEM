@@ -902,7 +902,9 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
   const conLosas = (tipo === undefined || tipo === "losas") && (!ids.length || idsLosas.length > 0);
   // MU3: los muros de hormigón
   const conMuros = (tipo === undefined || tipo === "muros") && sonMuros.size > 0 && (!ids.length || idsMuros.length > 0);
-  const conPunzonamiento = (tipo === undefined || tipo === "punzonamiento") && (!ids.length || idsPilares.length > 0);
+  // CO4-9: con un muro dado, el de sus puntas
+  const idsPunzonamiento = [...idsPilares, ...idsMuros];
+  const conPunzonamiento = (tipo === undefined || tipo === "punzonamiento") && (!ids.length || idsPunzonamiento.length > 0);
   const conZapatas = (tipo === undefined || tipo === "zapatas") && (!ids.length || idsZapatas.length > 0);
   const r = await calculado(orden, l, a.banderas.has("recalcular"));
   if ("codigo" in r) return r;
@@ -933,7 +935,7 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
     if (!todas.valido) return mala(todas.diagnosticos);
     forjados = armadoPropuestoLosas(todas.valor, forjados);
   }
-  const rz = conPunzonamiento ? comprobarPunzonamientos(q, forjados, l.proyecto.armado?.punzonamiento, datos, { ...(idsPilares.length ? { ids: idsPilares } : {}), proponer: armar, filas, ...(l.proyecto.armado?.placas ? { placas: l.proyecto.armado.placas } : {}) }) : null;
+  const rz = conPunzonamiento ? comprobarPunzonamientos(q, forjados, l.proyecto.armado?.punzonamiento, datos, { ...(idsPunzonamiento.length ? { ids: idsPunzonamiento } : {}), proponer: armar, filas, ...(l.proyecto.armado?.placas ? { placas: l.proyecto.armado.placas } : {}) }) : null;
   if (rz && !rz.valido) return mala(rz.diagnosticos);
   const enEncepado = idsEnEncepado(l.proyecto.armado);
   // MU4: el arranque de un muro con zapata corrida excéntrica, con su armado: al armar, el que se propone
@@ -986,7 +988,7 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
     ...(rl?.valido ? { losas: rl.valor.losas } : {}),
     // MU3: los muros, todos, cada uno con la fila que manda (todas sus filas, si se pide el muro)
     ...(rm?.valido ? { muros: rm.valor.muros } : {}),
-    // El punzonamiento, todas las uniones de pilar y losa (son pocas): cada una, con la fila que manda
+    // El punzonamiento, todas las uniones de pilar (o punta de muro, «M2:inicio») y losa (son pocas): cada una, con la fila que manda
     ...(rz?.valido ? { punzonamiento: rz.valor.pilares } : {}),
     // Los pilares que atraviesan una losa sin unión por su huella (dentro del ancho de sus vigas): no se comprueban, y por qué
     ...(rz?.valido && rz.valor.sinUnion.length ? { punzonamientoSinComprobar: rz.valor.sinUnion.map(({ pilar, planta, losa, vigas, motivo }) => ({ pilar, planta, losa, vigas, motivo })) } : {}),

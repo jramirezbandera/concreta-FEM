@@ -71,6 +71,14 @@ export const IcLosa = icono(
     <path d="M3 13v3h13l5-6V7M16 13v3" />
   </>,
 );
+/** Inclinar un forjado: una losa que sube sobre su horizontal, con el ángulo. */
+export const IcInclinar = icono(
+  <>
+    <path d="M3 19h18" />
+    <path d="M3 19L20 6v4L8.2 19" />
+    <path d="M14 19a11 11 0 0 0-1.6-3.4" />
+  </>,
+);
 export const IcApoyo = icono(
   <>
     <path d="M12 5l6 10H6z" />

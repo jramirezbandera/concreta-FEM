@@ -20,6 +20,7 @@ import type { Resumen } from "./consultas.ts";
 import { DiagramaBarra } from "../elementos/cargasBarra.ts";
 import type { Consultas } from "../compilador/consultas.ts";
 import type { ModeloFisico, OpcionesCompilacion, Pilar } from "../compilador/fisico.ts";
+import { forjadosCubierta } from "../compilador/vientoForjados.ts";
 import { bajadaTributaria, type TramoTributario } from "./tributaria.ts";
 import { avisosTerreno, terreno, type TerrenoLosa } from "./terreno.ts";
 import { ACCIONES_NO_GRAVITATORIAS, anchoSeccion, areaSeccion, cantoSeccion, num, Plantas, Registro, separacion, tipoCaso, UMBRALES, type Comprobacion } from "./sensatez.ts";
@@ -345,7 +346,7 @@ export function sensatezResultados(q: Consultas, res: Resumen, opciones?: Opcion
 
   // ─── Lo que levanta el viento de una cubierta (fase VC) ─────────────────────────────────────────
   // El programa no comprueba las uniones: dice de qué apoyos tira la cubierta y con cuánto
-  const conFaldones = f.casos.some((c) => c.accion?.tipo === "W") && !!f.faldones?.length && !!cjAxil;
+  const conFaldones = f.casos.some((c) => c.accion?.tipo === "W") && (!!f.faldones?.length || forjadosCubierta(f).length > 0) && !!cjAxil;
   const lev = new Registro("sensatez/levantamiento", "Apoyos de los que tira la cubierta", `Fz < 0 en alguna combinación (${cjAxil?.descripcion ?? "ninguna"})`);
   if (conFaldones) {
     lev.aplica();

@@ -549,6 +549,16 @@
           },
           "description": "PA: la placa de cada pilar de acero (su id) en cada losa a la que se une, por la planta de la\nlosa: el área cargada de su punzonamiento. Sin ella, esa unión queda pendiente."
         },
+        "nudosResueltos": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/NudoResuelto"
+            }
+          },
+          "description": "Los nudos en que las barras no caben que el ingeniero da por resueltos a su manera (segunda capa,\nbarras agrupadas…), por pilar (su id) y planta: ya no avisan. Lo pone él, en la app; no cambia\nninguna comprobación."
+        },
         "zapatas": {
           "type": "object",
           "additionalProperties": {
@@ -4321,6 +4331,20 @@
       },
       "additionalProperties": false,
       "description": "Lo que se fuerza de la nieve del emplazamiento (DB SE-AE art. 3.5 y Anejo E)."
+    },
+    "NudoResuelto": {
+      "type": "object",
+      "properties": {
+        "barras": {
+          "type": "string",
+          "description": "Las barras que tenía al darlo por resuelto, como las escribe el programa: si cambian, vuelve a avisar."
+        }
+      },
+      "required": [
+        "barras"
+      ],
+      "additionalProperties": false,
+      "description": "Un nudo dado por resuelto."
     },
     "ObraProyecto": {
       "type": "object",

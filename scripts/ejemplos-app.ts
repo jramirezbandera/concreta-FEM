@@ -22,6 +22,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ejemploMadera } from "./ejemplo-madera.ts";
+import { crearAbaco } from "../src/editor/abacos.ts";
 import { aplicar } from "../src/editor/operaciones.ts";
 import { CATALOGO_ACERO, esSerieI } from "../src/secciones/catalogoAcero.ts";
 import { serializar } from "../src/editor/serializar.ts";
@@ -92,6 +93,14 @@ const EJEMPLOS: Record<string, { de: string; poner: (p: J) => void }> = {
       // El muro del sótano, con la base articulada (MU4-i): lo sujeta el forjado de arriba, y con la
       // base empotrada el momento del empuje le dobla el ancho a su zapata corrida
       for (const mu of m.muros ?? []) if (mu.id === "M1") mu.base = "articulado";
+      // El reticular, macizado en las dos puntas del núcleo (CO4-8): dos ábacos de 1,60 × 1,60 centrados en
+      // ellas, puestos como con la herramienta Ábaco (se unen con los de P7 y P8, que solapan)
+      for (const [x, y] of [[13.4, 7], [16.4, 7]] as const) {
+        const r = crearAbaco(m, "L2", [[x - 0.8, y - 0.8], [x + 0.8, y - 0.8], [x + 0.8, y + 0.8], [x - 0.8, y + 0.8]]);
+        if (!r.ok) throw new Error(r.mensaje);
+        const o = r.operacion as J;
+        m.losas = m.losas.map((l: J) => (l.id === o.id ? o.objeto : l));
+      }
       m.acciones = {
         emplazamiento: { ine: "18087", municipio: "Granada", altitud: 680 },
         viento: { aspereza: "IV" },

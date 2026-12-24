@@ -4,13 +4,13 @@ import { describe, expect, it } from "vitest";
 import type { ArmadoProyecto } from "../../agente/armaduraBase.ts";
 import type { Losa, ModeloFisico, Vec2 } from "../../compilador/fisico.ts";
 import { limpiarPlanos } from "../datos.ts";
-import { esquinasTexto, mPorMm } from "../dibujo.ts";
+import { esquinasTexto, mPorMm, type Dibujo } from "../dibujo.ts";
 import { dxfLaminas } from "../dxf.ts";
 import { juegoPlanos, type ProyectoPlanos } from "../juego.ts";
 import { sePisan } from "../rotulos.ts";
 import { cambiarDetalle, DETALLES, FAMILIAS, listaDetalles } from "./catalogo.ts";
 import { laminasDetalles } from "./laminas.ts";
-import { cajasTextos } from "./lapiz.ts";
+import { cajasTextos, Lapiz } from "./lapiz.ts";
 
 const ejemplo = (n: string) => JSON.parse(readFileSync(`ejemplos/app/${n}.json`, "utf8")) as ProyectoPlanos;
 const tocan = (p: ProyectoPlanos) => Object.fromEntries(listaDetalles(p).flatMap((x) => (x.motivo ? [[x.id, x.motivo]] : [])));
@@ -68,6 +68,59 @@ describe("los dibujos", () => {
       const { dibujo } = x.dibujar(x.id, x.nombre);
       const ts = dibujo.primitivas.flatMap((p) => (p.tipo === "texto" && p.h < 2 && p.h > 1.7 ? [{ t: p.texto, e: esquinasTexto(p, mPorMm(dibujo.escala)) }] : []));
       for (const p of dibujo.primitivas) if (p.tipo === "linea" && p.capa === "simbolos" && p.puntos.length === 3) for (const q of ts) for (let i = 0; i < 2; i++) expect(corta(p.puntos[i]! as Vec2, p.puntos[i + 1]! as Vec2, q.e), `${x.id}: «${q.t}»`).toBe(false);
+    }
+  });
+});
+
+describe("ninguna barra empuja hacia el vacío", () => {
+  /** Los rincones del hormigón cortado (sus vértices entrantes). */
+  const rincones = (d: Dibujo) =>
+    d.primitivas.flatMap((p) => {
+      if (p.tipo !== "rayado") return [];
+      const a = p.anillos[0]!;
+      const area = a.reduce((s, q, i) => s + q[0] * a[(i + 1) % a.length]![1] - a[(i + 1) % a.length]![0] * q[1], 0);
+      return a.filter((q, i) => {
+        const [u, v] = [a[(i + a.length - 1) % a.length]!, a[(i + 1) % a.length]!];
+        return ((q[0] - u[0]) * (v[1] - q[1]) - (q[1] - u[1]) * (v[0] - q[0])) * area < -1e-6;
+      });
+    });
+  /** Las barras que doblan a menos de `r` m de un rincón, rodeándolo. */
+  const rodean = (d: Dibujo, r: number) =>
+    rincones(d).flatMap((q) =>
+      d.primitivas.filter((p) => {
+        if (p.tipo !== "linea" || (p.capa !== "armadura" && p.capa !== "reparto")) return false;
+        let giro = 0;
+        for (let i = 1; i + 1 < p.puntos.length; i++) {
+          const [a, b, c] = [p.puntos[i - 1]!, p.puntos[i]!, p.puntos[i + 1]!];
+          if (Math.hypot(b[0] - q[0], b[1] - q[1]) > r) continue;
+          // Con el rincón por dentro del doblez: por fuera, la barra empuja hacia el hormigón
+          const [la, lc] = [Math.hypot(a[0] - b[0], a[1] - b[1]), Math.hypot(c[0] - b[0], c[1] - b[1])];
+          if (((a[0] - b[0]) / la + (c[0] - b[0]) / lc) * (q[0] - b[0]) + ((a[1] - b[1]) / la + (c[1] - b[1]) / lc) * (q[1] - b[1]) <= 0) continue;
+          giro += Math.atan2((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]), (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]));
+        }
+        return Math.abs(giro) > 0.35;
+      }),
+    );
+  it("en ningún detalle dobla una barra siguiendo un rincón", () => {
+    // La prueba ve lo que busca: una barra que rodea el rincón de una L
+    const l = new Lapiz(20);
+    l.corte([[0, 0], [1, 0], [1, 0.3], [0.3, 0.3], [0.3, 1], [0, 1]]);
+    l.barra([[1, 0.265], [0.265, 0.265], [0.265, 1]]);
+    expect(rodean(l.dibujo("x", "x").dibujo, 0.09)).toHaveLength(1);
+    let n = 0;
+    for (const x of DETALLES) {
+      const { dibujo } = x.dibujar(x.id, x.nombre);
+      n += rincones(dibujo).length;
+      expect(rodean(dibujo, 0.09), x.id).toEqual([]);
+    }
+    expect(n).toBeGreaterThan(20);
+  });
+
+  it("en un salto de cota, las que doblan recorren la viga de cara a cara", () => {
+    for (const [id, alto] of [["salto-menor", 0.42], ["salto-mayor", 0.67]] as const) {
+      const { dibujo } = DETALLES.find((x) => x.id === id)!.dibujar(id, id);
+      const largas = dibujo.primitivas.filter((p) => p.tipo === "linea" && p.capa === "armadura" && p.puntos.some((a, i) => i > 0 && Math.abs(a[0] - p.puntos[i - 1]![0]) < 1e-9 && Math.abs(a[1] - p.puntos[i - 1]![1]) > 0.6 * alto));
+      expect(largas, id).toHaveLength(2);
     }
   });
 });

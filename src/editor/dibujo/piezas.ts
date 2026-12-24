@@ -58,12 +58,14 @@ import { ayudaVigaCimentacion, borradorVigaCimentacion, pasoVigaCimentacion } fr
 import { ayudaZapataCorrida, borradorZapataCorrida, pasoZapataCorrida } from "./zapataCorrida.ts";
 import { ayudaZonaIncendio, borradorZonaIncendio, pasoZonaIncendio } from "./zonaIncendio.ts";
 import { ayudaFaldon, borradorFaldon, pasoFaldon } from "./faldon.ts";
+import { ayudaInclinar, borradorInclinar, flechaSube, pasoInclinar } from "./inclinar.ts";
+import { anguloTramo, lado, ladoCercano, planoDesdeAlero, segunTramo } from "../pendiente.ts";
 import { ayudaFachada, borradorFachada, pasoFachada } from "./fachada.ts";
 import { huecoDesdeAlzado, muroEnAlzado } from "../muros.ts";
 import type { DatosAlzado } from "./enganches.ts";
 
 /** `losaCimentacion` es la herramienta Forjado con el tipo «cimentación» y su propia plantilla: para quien dibuja es una cimentación, junto a las zapatas (interfaz v5). */
-export const PIEZAS = ["forjado", "losaCimentacion", "hueco", "abaco", "muro", "apoyo", "apoyoLineal", "zapata", "encepado", "vigaCimentacion", "zapataCorrida", "zonaIncendio", "faldon", "fachada"] as const;
+export const PIEZAS = ["forjado", "losaCimentacion", "hueco", "abaco", "muro", "apoyo", "apoyoLineal", "zapata", "encepado", "vigaCimentacion", "zapataCorrida", "zonaIncendio", "faldon", "fachada", "inclinar"] as const;
 export type NombrePieza = (typeof PIEZAS)[number];
 export const esPieza = (h: string): h is NombrePieza => (PIEZAS as readonly string[]).includes(h);
 
@@ -399,13 +401,6 @@ function recuadroPara(ctx: ContextoHerramienta, q: Vec2): Vec2[] | string {
   return contornoDesde(r.anillo, q);
 }
 
-/** La dirección de ab, ° desde +X en [0, 180), a 1e-6° (exacta en los tramos según X o Y). */
-export function anguloTramo(a: Vec2, b: Vec2): number {
-  const g = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
-  const r = Math.round((((g % 180) + 180) % 180) * 1e6) / 1e6;
-  return r === 180 ? 0 : r + 0;
-}
-
 /** ¿Todos los lados del contorno van según `direccion` o a 90° de ella? */
 function contornoAlineado(contorno: readonly Vec2[], direccion: number): boolean {
   for (let i = 0, j = contorno.length - 1; i < contorno.length; j = i++) {
@@ -462,45 +457,7 @@ function pendienteForjado(ctx: ContextoHerramienta): number {
 }
 
 /** El lado del contorno más cercano a q: el alero que se elegiría con un clic ahí. */
-export function ladoAlero(contorno: readonly Vec2[], q: Vec2): [Vec2, Vec2] {
-  let mejor: { s: [Vec2, Vec2]; d: number } | null = null;
-  for (let i = 0, j = contorno.length - 1; i < contorno.length; j = i++) {
-    const d = distTramo(q, contorno[j]!, contorno[i]!).d;
-    if (!mejor || d < mejor.d) mejor = { s: [contorno[j]!, contorno[i]!], d };
-  }
-  return mejor!.s;
-}
-
-/**
- * El plano de un forjado que sube desde el alero ab, en perpendicular a él, con la pendiente p (en
- * tanto por uno), desde la cota de la planta más `dz0`; y hasta dónde llega (h, la distancia del
- * vértice más alejado a la recta del alero). Con el alero según X o según Y, dos puntos de la línea de
- * máxima pendiente con los números del contorno; si no, el alero y el vértice más alejado (tres puntos).
- */
-export function planoDesdeAlero(contorno: readonly Vec2[], a: Vec2, b: Vec2, p: number, dz0 = 0): { plano: NonNullable<Losa["plano"]>; h: number; arriba: Vec2 } {
-  const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  let n: Vec2 = a[1] === b[1] ? [0, 1] : a[0] === b[0] ? [1, 0] : [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
-  let h = 0;
-  let v: Vec2 = a;
-  for (const q of contorno) {
-    const d = (q[0] - a[0]) * n[0] + (q[1] - a[1]) * n[1];
-    if (Math.abs(d) > Math.abs(h)) [h, v] = [d, q];
-  }
-  if (h < 0) [n, h] = [[-n[0], -n[1]], -h];
-  const r = (x: number) => Math.round(x * 1e9) / 1e9 + 0;
-  const z = (x: number) => (r(x) ? { dz: r(x) } : {});
-  if (n[0] === 0 || n[1] === 0) {
-    const arriba: Vec2 = [r(a[0] + n[0] * h), r(a[1] + n[1] * h)];
-    return { plano: [{ x: a[0], y: a[1], ...z(dz0) }, { x: arriba[0], y: arriba[1], ...z(dz0 + p * h) }], h, arriba };
-  }
-  return { plano: [{ x: a[0], y: a[1], ...z(dz0) }, { x: b[0], y: b[1], ...z(dz0) }, { x: v[0], y: v[1], ...z(dz0 + p * h) }], h, arriba: v };
-}
-
-/** ¿Va `direccion` según el tramo ab o a 90° de él? */
-function segunTramo(direccion: number, a: Vec2, b: Vec2): boolean {
-  const d = (((anguloTramo(a, b) - direccion) % 90) + 90) % 90;
-  return Math.min(d, 90 - d) <= 1e-6;
-}
+const ladoAlero = (contorno: readonly Vec2[], q: Vec2): [Vec2, Vec2] => lado(contorno, ladoCercano(contorno, q));
 
 /** El forjado inclinado con el alero ab (y la dirección elegida antes, si la hay), o por qué no. */
 function forjadoConAlero(ctx: ContextoHerramienta, contorno: Vec2[], a: Vec2, b: Vec2, elegida?: number): Paso | string {
@@ -759,6 +716,8 @@ export function pasoPieza(h: NombrePieza, e: EstadoHerramienta, ev: Evento, ctx:
       return pasoFaldon(e, ev, ctx);
     case "fachada":
       return pasoFachada(e, ev, ctx);
+    case "inclinar":
+      return pasoInclinar(e, ev, ctx);
     case "muro":
       return pasoPolilinea(e, ev, { min: 2, cerrable: true, que: "Un muro", terminar: (ps, cerrada) => comoPaso(e, muroCon(ctx, ps, cerrada)) });
     case "apoyo":
@@ -808,17 +767,7 @@ export function borradorPieza(h: NombrePieza, e: EstadoHerramienta, cursor: Vec2
       const q = crudo ?? cursor;
       if (q) {
         const [a, b] = ladoAlero(contorno, q);
-        const { arriba } = planoDesdeAlero(contorno, a, b, 1);
-        r.lineas.push([a, b]);
-        const m0: Vec2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-        const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        const n: Vec2 = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
-        const h = (arriba[0] - a[0]) * n[0] + (arriba[1] - a[1]) * n[1];
-        const [u, k]: [Vec2, number] = [h < 0 ? [-n[0], -n[1]] : n, Math.abs(h) * 0.8];
-        const punta: Vec2 = [m0[0] + u[0] * k, m0[1] + u[1] * k];
-        const ala = Math.min(k * 0.15, 0.6);
-        r.lineas.push([m0, punta]);
-        r.lineas.push([[punta[0] - u[0] * ala - u[1] * ala * 0.6, punta[1] - u[1] * ala + u[0] * ala * 0.6], punta, [punta[0] - u[0] * ala + u[1] * ala * 0.6, punta[1] - u[1] * ala - u[0] * ala * 0.6]]);
+        r.lineas.push([a, b], ...flechaSube(contorno, a, b));
       }
     } else if ((ctx.plantillas.forjado?.modo ?? "recuadro") === "recuadro") {
       const q = crudo ?? cursor;
@@ -843,6 +792,7 @@ export function borradorPieza(h: NombrePieza, e: EstadoHerramienta, cursor: Vec2
   else if (h === "zonaIncendio") borradorZonaIncendio(e, cursor, r);
   else if (h === "faldon") borradorFaldon(ctx, r, crudo);
   else if (h === "fachada") borradorFachada(ctx, r, crudo);
+  else if (h === "inclinar") borradorInclinar(ctx, r, crudo);
   else if (h === "muro") {
     const ps = borradorPolilinea(e, cursor, r, false);
     const t = ctx.plantillas.muro ?? {};
@@ -883,6 +833,8 @@ export function ayudaPieza(h: NombrePieza, e: EstadoHerramienta, t: Plantillas, 
       return ayudaZapataCorrida(t.zapataCorrida);
     case "zonaIncendio":
       return ayudaZonaIncendio(e);
+    case "inclinar":
+      return ayudaInclinar(t.inclinar);
     case "faldon":
       return ayudaFaldon();
     case "fachada":

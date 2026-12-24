@@ -10,6 +10,7 @@ import { cpeNeto, SENTIDOS, type CaraViento, type Sentido } from "../../../src/c
 import type { VientoCalculado } from "../../../src/compilador/viento.ts";
 import { leerNumero } from "../../../src/editor/celdas.ts";
 import { Grupo } from "../componentes/Grupo.tsx";
+import { Plegado } from "../componentes/Plegado.tsx";
 import { useVisor } from "../contexto.ts";
 import { fmt } from "../fmt.ts";
 import { usePedido } from "../sesion/usePedido.ts";
@@ -56,7 +57,21 @@ export function HuecosFachada({ fila, escribir }: Escribir) {
   );
 }
 
-export function VientoCara({ id, fila, escribir }: { id: string; fila: Readonly<Record<string, string>>; escribir: (clave: string, valor: string) => void }) {
+/** El viento de un forjado inclinado, plegado: el programa lo pone y aquí se ve de dónde sale. */
+export function VientoForjado({ id }: { id: string }) {
+  const { proyecto } = useVisor();
+  const d = usePedido(proyecto.cliente, { tipo: "viento" }).datos;
+  const cara = d?.definido ? d.viento?.caras?.caras.find((c) => c.id === id) : undefined;
+  const qs = cara ? cara.casos.flatMap((k) => k.zonas.map((z) => cpeNeto(z, k) * cara.qe)) : [];
+  return (
+    <Plegado titulo="Viento" valor={!d ? "…" : !d.definido ? "sin viento del programa" : cara ? `de ${fmt(Math.min(...qs), 2)} a ${fmt(Math.max(...qs), 2)} kN/m²` : "no recibe"}>
+      <VientoCara id={id} fila={{}} />
+    </Plegado>
+  );
+}
+
+/** Sin `escribir`, en un forjado: sin coeficientes a mano. */
+export function VientoCara({ id, fila, escribir }: { id: string; fila: Readonly<Record<string, string>>; escribir?: (clave: string, valor: string) => void }) {
   const { proyecto } = useVisor();
   const [sentido, setSentido] = useState<Sentido>("+X");
   const [n, setN] = useState(0);
@@ -74,7 +89,11 @@ export function VientoCara({ id, fila, escribir }: { id: string; fila: Readonly<
             {textoApp(e.mensaje)}
           </p>
         ))}
-        <CoeficienteAMano sentido={sentido} fila={fila} escribir={escribir} todos />
+        {escribir ? (
+          <CoeficienteAMano sentido={sentido} fila={fila} escribir={escribir} todos />
+        ) : (
+          !d.errores.length && <p className="nota">No recibe viento como cubierta: baja hasta la planta de debajo, tiene otro forjado encima, menos de 5° de pendiente o queda bajo la rasante. Con menos de 5° la norma admite no contar la succión (DB SE-AE, 3.3.4); si el forjado es ligero, póngala a mano en un caso de viento.</p>
+        )}
       </>
     );
   // Los casos que dan lo mismo en esta cara, juntos: en una fachada, todos los de un sentido
@@ -123,7 +142,7 @@ export function VientoCara({ id, fila, escribir }: { id: string; fila: Readonly<
       </p>
       <CasoDeCara cara={cara} caso={caso} sentido={sentido} qb={d.viento!.qb} />
       <Decisiones ds={cara.decisiones} />
-      <CoeficienteAMano sentido={sentido} fila={fila} escribir={escribir} />
+      {escribir && <CoeficienteAMano sentido={sentido} fila={fila} escribir={escribir} />}
       {conArea && <PorPieza cara={cara} />}
     </>
   );
@@ -140,7 +159,7 @@ export function CasoDeCara({ cara, caso, sentido, qb }: { cara: CaraViento; caso
         <thead>
           <tr>
             <th title="La letra de la zona en la figura del anejo D del DB SE-AE">Zona</th>
-            <th title={cara.abierta ? "Lo que suman las dos caras del tablero: positivo, hacia abajo" : "Coeficiente de presión exterior de una pieza que recoge 10 m² o más"}>{conArea ? "cpe 10" : cara.abierta ? "cp" : "cpe"}</th>
+            <th title={cara.abierta ? "Lo que suman las dos caras del tablero: positivo, hacia abajo" : cara.forjado ? "Coeficiente de presión exterior, con el área que recoge este forjado" : "Coeficiente de presión exterior de una pieza que recoge 10 m² o más"}>{conArea ? "cpe 10" : cara.abierta ? "cp" : "cpe"}</th>
             <th title={caso.cpi ? "qe · (cpe − cpi)" : "qe · cpe. Positiva, empuja contra la cara; negativa, tira de ella"}>kN/m²</th>
             {conArea && <th title="El de una pieza que recoge 1 m² o menos. Entre los dos, cada pieza lleva el de su área">cpe 1</th>}
             {conArea && <th title="Con 1 m² o menos">kN/m²</th>}
@@ -269,7 +288,7 @@ function Zonas({ cara, caso, sentido }: { cara: CaraViento; caso: CaraViento["ca
           </g>
         )}
       </svg>
-      <figcaption>{cara.tipo === "faldon" ? "En planta. " : "De frente. "}{cara.abierta ? "En rojo, hacia abajo; en azul, hacia arriba. En kN/m²." : "En rojo, presión; en azul, succión. En kN/m², con 10 m² o más."}</figcaption>
+      <figcaption>{cara.tipo === "faldon" ? "En planta. " : "De frente. "}{cara.abierta ? "En rojo, hacia abajo; en azul, hacia arriba. En kN/m²." : `En rojo, presión; en azul, succión. En kN/m²${cara.forjado ? "" : ", con 10 m² o más"}.`}</figcaption>
     </figure>
   );
 }
@@ -286,7 +305,7 @@ export function TablaCaras({ v }: { v: VientoCalculado }) {
   };
   return (
     <>
-      <h4 className="acc-titulo">Faldones y fachadas, en kN/m²</h4>
+      <h4 className="acc-titulo">{[c.caras.some((x) => x.tipo === "faldon") && "Cubierta", c.caras.some((x) => x.tipo === "fachada") && "fachadas"].filter(Boolean).join(" y ").replace(/^f/, "F")}, en kN/m²</h4>
       <table className="tb">
         <thead>
           <tr>
@@ -316,7 +335,7 @@ export function TablaCaras({ v }: { v: VientoCalculado }) {
       <p className="nota acc-nota">
         {v.casos.length} casos{c.variantes.some((x) => x.nombre) ? ", con succión y con presión donde la norma da las dos" : ""}. Positivo empuja contra la cara y negativo tira de ella. Las zonas de cada una, en su ficha.{" "}
         {c.caras.some((x) => x.casos.some((k) => k.aMano)) ? "* Coeficiente a mano. " : ""}
-        {c.caras.some((x) => x.casos.some((k) => k.cpi)) ? "Con los grandes huecos abiertos y cerrados." : c.caras.some((x) => !x.abierta) ? "Edificio cerrado: si tiene grandes huecos, escríbalos en sus fachadas." : ""}
+        {c.caras.some((x) => x.casos.some((k) => k.cpi)) ? "Con los grandes huecos abiertos y cerrados." : c.caras.some((x) => !x.abierta) ? "Edificio cerrado" + (c.caras.some((x) => x.tipo === "fachada") ? ": si tiene grandes huecos, escríbalos en sus fachadas." : ", sin presión dentro.") : ""}
         {c.caras.some((x) => x.abierta) ? " En los porches, lo que suman las dos caras: positivo, hacia abajo." : ""}
       </p>
     </>

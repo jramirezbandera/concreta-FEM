@@ -7,9 +7,10 @@ import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { ObraProyecto } from "../agente/obra.ts";
 import { DATOS_ARMADO, DIAMETROS, type ParrillaZapata } from "../comprobaciones/armado.ts";
 import { vuelosDeTramo } from "../comprobaciones/armadoCorridas.ts";
+import { caraCorta, carasMuro, type NombresCaras } from "../comprobaciones/carasMuro.ts";
 import { getFyd } from "../comprobaciones/concreta/data/materials.ts";
 import { computeAnchorage, fctmAdherencia } from "../comprobaciones/concreta/lib/calculations/rcSlabs.ts";
-import { despieceCorrida, despieceMuro, geometriaCorrida, type Despiece, type PosicionDespiece } from "../comprobaciones/despieceMuros.ts";
+import { cruzaEspera, despieceCorrida, despieceMuro, geometriaCorrida, type Despiece, type PosicionDespiece } from "../comprobaciones/despieceMuros.ts";
 import type { BarrasTramo } from "../comprobaciones/despiecePilares.ts";
 import { despieceZapata } from "../comprobaciones/despieceZapatas.ts";
 import type { ModeloFisico, Muro } from "../compilador/fisico.ts";
@@ -54,6 +55,8 @@ export interface ZapataPlano {
   despiece: Despiece;
   /** Sus ejes no son los de la planta: el giro de x, grados. */
   giro: number;
+  /** Dónde está su (0, 0) en la planta, m (la de la primera, si hay varias iguales). */
+  origen: Vec2;
   avisos: string[];
   piezas: string[];
   de: OrigenPlano;
@@ -100,6 +103,7 @@ export function zapatasPlano(f: ModeloFisico, armado: ArmadoProyecto | undefined
     const [c, s] = [Math.cos((g * Math.PI) / 180), Math.sin((g * Math.PI) / 180)];
     return (q) => [c * q[0]! - s * q[1]!, s * q[0]! + c * q[1]!];
   };
+  const mas = (a: readonly number[], b: Vec2): Vec2 => [a[0]! + b[0], a[1]! + b[1]];
   for (const id of Object.keys(armado?.zapatas ?? {}).sort(comoNumeros)) {
     const z = armado!.zapatas![id]!;
     const g = geometriaZapata(f, id);
@@ -111,7 +115,7 @@ export function zapatasPlano(f: ModeloFisico, armado: ArmadoProyecto | undefined
     const aLocal = giro(-g.giro);
     const c = contornoDibujo(g, z).contorno.map((q) => aLocal([q[0] - g.punto[0], q[1] - g.punto[1]]));
     const [x0, y0] = [Math.min(...c.map((q) => q[0])), Math.min(...c.map((q) => q[1]))];
-    poner({ ids: [id], que: "Zapata", x: z.B, y: z.L, h: z.h, giro: g.giro, encima: [{ nombre: id, anillos: [rect(g.cx, g.cy, g.circular, (q) => [q[0] - x0, q[1] - y0])], eje: [-x0, -y0], esperas: pilares.get(id)?.despiece.esperas ?? [] }], parrillas: { inferior: z.inferior, ...(z.superior ? { superior: z.superior } : {}) }, material: z.material, piezas: [claveZapata(id)], de: { tipo: "armado", de: "zapatas", partes: [{ pieza: id, clave: id }] } });
+    poner({ ids: [id], que: "Zapata", x: z.B, y: z.L, h: z.h, giro: g.giro, origen: mas(g.punto, giro(g.giro)([x0, y0])), encima: [{ nombre: id, anillos: [rect(g.cx, g.cy, g.circular, (q) => [q[0] - x0, q[1] - y0])], eje: [-x0, -y0], esperas: pilares.get(id)?.despiece.esperas ?? [] }], parrillas: { inferior: z.inferior, ...(z.superior ? { superior: z.superior } : {}) }, material: z.material, piezas: [claveZapata(id)], de: { tipo: "armado", de: "zapatas", partes: [{ pieza: id, clave: id }] } });
   }
   for (const id of Object.keys(armado?.zapatasCombinadas ?? {}).sort(comoNumeros)) {
     const z = armado!.zapatasCombinadas![id]!;
@@ -131,7 +135,7 @@ export function zapatasPlano(f: ModeloFisico, armado: ArmadoProyecto | undefined
       const suyo = giro(q.giro - g.eje.angulo);
       return { nombre: p, anillos: [rect(q.cx, q.cy, q.circular, (v) => { const w = suyo(v); return [w[0] + e[0] - x0, w[1] + e[1] - y0]; })], eje: [e[0] - x0, e[1] - y0] as Vec2, esperas: pilares.get(p)?.despiece.esperas ?? [] };
     });
-    poner({ ids: [id], que: "Zapata combinada", x: g.L, y: g.B, h: z.h!, giro: g.eje.angulo, encima, parrillas: { inferior: z.inferior, ...(z.superior ? { superior: { x: z.superior } } : {}) }, material: z.material, piezas: [claveZapata(id)], de: { tipo: "armado", de: "zapatas", partes: [{ pieza: id, clave: `ZC:${id}` }] } });
+    poner({ ids: [id], que: "Zapata combinada", x: g.L, y: g.B, h: z.h!, giro: g.eje.angulo, origen: mas(g.eje.origen, giro(g.eje.angulo)([x0, y0])), encima, parrillas: { inferior: z.inferior, ...(z.superior ? { superior: { x: z.superior } } : {}) }, material: z.material, piezas: [claveZapata(id)], de: { tipo: "armado", de: "zapatas", partes: [{ pieza: id, clave: `ZC:${id}` }] } });
   }
   for (const id of Object.keys(armado?.zapatasCorridas ?? {}).sort(comoNumeros)) {
     const z = armado!.zapatasCorridas![id]!;
@@ -168,7 +172,7 @@ export function zapatasPlano(f: ModeloFisico, armado: ArmadoProyecto | undefined
       const dir = Math.abs(recto - (X - 0.1)) < Math.abs(recto - (Y - 0.1)) || p.papel === "longitudinal" ? "x" : "y";
       return [{ cara: p.papel === "superior" ? "superior" : "inferior", dir: suDir(p.papel === "transversal" ? "y" : dir), p, separacion: (p.papel === "superior" ? z.superior! : p.papel === "longitudinal" ? inf.longitudinal : inf.transversal).separacion }];
     });
-    zapatas.push({ ids: [id], que: "Zapata común del muro", x: alReves ? Y : X, y: alReves ? X : Y, h: z.h!, giro: g, encima: [{ nombre: id, anillos: banda.map((b) => b.map(L)), eje: null, esperas: [] }], barras, despiece, avisos: despiece.avisos, piezas: [claveCorrida(id)], de: { tipo: "armado", de: "zapatas", partes: [{ pieza: id, clave: `ZK:${id}` }] } });
+    zapatas.push({ ids: [id], que: "Zapata común del muro", x: alReves ? Y : X, y: alReves ? X : Y, h: z.h!, giro: g, origen: giro(g)([x0, y0]), encima: [{ nombre: id, anillos: banda.map((b) => b.map(L)), eje: null, esperas: [] }], barras, despiece, avisos: despiece.avisos, piezas: [claveCorrida(id)], de: { tipo: "armado", de: "zapatas", partes: [{ pieza: id, clave: `ZK:${id}` }] } });
   }
   return { zapatas, sin };
 }
@@ -391,6 +395,8 @@ export interface SeccionCorrida {
   superior?: { diametro: number; separacion: number; n: number };
   /** Las esperas del muro, por su cara. */
   esperas: { cara: "izquierda" | "derecha"; p: PosicionDespiece; separacion: number }[];
+  /** Cómo se llaman sus caras: la de tierras, la interior… */
+  caras: NombresCaras;
   origen: OrigenPlano;
 }
 
@@ -434,7 +440,7 @@ export function corridasPlano(f: ModeloFisico, armado: ArmadoProyecto | undefine
       const B = w.espesor + vi + vd;
       const cuantas = (s: number) => Math.ceil((B - 2 * (des.datos.recubrimiento / 1000)) / (s / 1000) - 1e-9) + 1;
       const lg = z.inferior.longitudinal;
-      de.push({ muro: id, tramos: [i + 1], de: n, t: w.espesor, vi, vd, h: z.h, ...(suya ? { transversal: { p: suya, separacion: z.inferior.transversal.separacion } } : {}), longitudinal: { ...lg, n: cuantas(lg.separacion) }, ...(z.superior ? { superior: { ...z.superior, n: cuantas(z.superior.separacion) } } : {}), esperas, origen: { tipo: "armado", de: "zapatas", partes: [{ pieza: id, clave: `ZK:${id}` }] } });
+      de.push({ muro: id, caras: carasMuro(f, w), tramos: [i + 1], de: n, t: w.espesor, vi, vd, h: z.h, ...(suya ? { transversal: { p: suya, separacion: z.inferior.transversal.separacion } } : {}), longitudinal: { ...lg, n: cuantas(lg.separacion) }, ...(z.superior ? { superior: { ...z.superior, n: cuantas(z.superior.separacion) } } : {}), esperas, origen: { tipo: "armado", de: "zapatas", partes: [{ pieza: id, clave: `ZK:${id}` }] } });
     }
     corridas.push({ muro: id, secciones: de, despiece });
   }
@@ -463,14 +469,17 @@ export function detalleCorrida(s: SeccionCorrida, escala: number): Detalle {
   l.linea("muros", [[m1, S0], [m1, S0 - alto]]);
   l.rotura(m0, m1, S0 - alto);
   if (s.vi > 0.02 || s.vd > 0.02) {
-    l.texto("izquierda", m0 - 1.2, S0 - alto + 0.6, H.texto, { h: "derecha" });
-    l.texto("derecha", m1 + 1.2, S0 - alto + 0.6, H.texto);
+    l.texto(caraCorta(s.caras.izquierda), m0 - 1.2, S0 - alto + 0.6, H.texto, { h: "derecha" });
+    l.texto(caraCorta(s.caras.derecha), m1 + 1.2, S0 - alto + 0.6, H.texto);
   }
   for (const e of s.esperas) {
     const izq = e.cara === "izquierda";
     const u = izq ? m0 + Math.max(l.mm(0.04), 0.8) : m1 - Math.max(l.mm(0.04), 0.8);
     const [recto, pat] = [Math.max(...e.p.forma.tramos), e.p.forma.tramos.length > 1 ? Math.min(...e.p.forma.tramos) : 0];
-    l.linea("armadura", [...(pat ? [[u + (izq ? -1 : 1) * l.mm(pat), S0 + h - rec - 1.6] as [number, number]] : []), [u, S0 + h - rec - 1.6], [u, Math.max(S0 - alto + 1.5, S0 + h - rec - l.mm(recto))]]);
+    // Al pie, hacia el lado de la otra cara si cabe: al cruzarse, una por encima de la otra
+    const cruza = cruzaEspera(pat, s.t, izq ? s.vd : s.vi, { muro: 0.04, zapata: 0.05 });
+    const pie = S0 + h - rec - (izq ? 1.6 : 2.4);
+    l.linea("armadura", [...(pat ? [[u + (izq === cruza ? 1 : -1) * l.mm(pat), pie] as [number, number]] : []), [u, pie], [u, Math.max(S0 - alto + 1.5, S0 + h - rec - l.mm(recto))]]);
   }
   l.marcar(s.origen, () => {
     if (s.transversal) {

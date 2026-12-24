@@ -639,6 +639,31 @@ De lo que dejó MU5 (§13). El banco de armado de un muro y el de su zapata corr
 - `app/src/test/murosComprobacion.test.tsx`: el cuadro, bajo el croquis del muro y de la corrida, sigue a lo que se escribe.
 - A mano en la app con el núcleo de los ejemplos: 29 posiciones y 978 kg en el muro (esperas, verticales y horizontales en U por el núcleo cerrado, refuerzos y el dintel con sus cercos), y la corrida en sus cuatro tramos, 316 kg.
 
-**No está:** el despiece en `fem` (sólo en la app), horquillas en U en lugar de patillas en los extremos libres y en los bordes de los huecos (como se arman muchas veces), las barras numeradas en el croquis del alzado, la zapata corrida de un muro que no tiene parrilla escrita (sin ella no hay despiece, y se dice), y los planos.
+**No está:** el despiece en `fem` (sólo en la app), horquillas en U en lugar de patillas en los extremos libres y en los bordes de los huecos (como se arman muchas veces), la zapata corrida de un muro que no tiene parrilla escrita (sin ella no hay despiece, y se dice), y los planos.
 
 **Decisiones de Claude, confirmadas por el usuario el 2026-12-21 (MU5-g):** las reglas de arriba; en particular, el solape de las verticales y de las horizontales con α6 = 1,5 (el de los pilares), las patillas de 10 Ø en las puntas, las esperas una por vertical, las horizontales hasta la cara de fuera del otro muro en una junta y las piezas de 12 m.
+
+## 17. El despiece de los muros, por tramos y con números (2026-12-24)
+
+De la prueba de uso: el despiece de §16 daba las barras de todo el muro en una lista, y ni en la app ni en los planos se sabía a qué zona iba cada una. El cálculo, las comprobaciones y lo propuesto no cambian; sí el acero del despiece, porque cambia cómo se arman las esquinas.
+
+- **Cada barra tiene su sitio** (`sitios` en `PosicionDespiece`): dónde está en el alzado y de qué cara es. Las horquillas, repartidas por todo el muro, no lo llevan. `alzadoDespiece.ts` reparte las barras por tramos y coloca los números (`posicionesTramo`, `colocarMarcas`).
+- **La app** (`app/src/editor/DespieceMuro.tsx`): se elige el tramo y la cara; el alzado dibuja sus barras con su número, y la tabla de debajo da las de ese tramo, con dónde van. Elegir una fila la resalta en el dibujo, y al revés. La lista de todo el muro queda plegada.
+- **Las láminas** (`src/planos/muros.ts`): cada alzado lleva una barra de cada posición con su número, y debajo el despiece de ese tramo. Con más de 22 posiciones, un alzado por cara. Un muro que no cabe a 1:50 va a 1:75 o a 1:100.
+- **Los nombres de las caras** (`carasMuro.ts`): «de tierras» si recibe un empuje; «interior» y «exterior» en un muro cerrado, en un núcleo en U o si sólo hay forjado a un lado; si no, izquierda y derecha. Sólo son nombres: `armado.muros` sigue con izquierda y derecha.
+
+**Las esquinas (cambia MU5-g; decidido por el usuario).** En un quiebro de 30° o más, y en la esquina de dos muros, las horizontales ya no se doblan:
+
+- las de la cara de fuera acaban rectas y se solapan con una pieza en L, con un solape por lado;
+- las de la cara de dentro cruzan hasta la cara de fuera del otro tramo y se anclan con patilla;
+- la pieza se cuenta en el tramo que llega a la esquina. Si un hueco no deja sitio a su lado, acaba ahí con patilla y hace de barra.
+
+El núcleo de los ejemplos pasa de 978 a 1 044 kg.
+
+**Validación:** `alzadoDespiece.test.ts` (los sitios, el reparto y las esquinas, con cuentas a mano), `despieceMuros.test.ts` con la regla nueva y `sueltas.test.ts`: en los ejemplos, los metros de cada diámetro que suman los alzados de las láminas son los del despiece. Miradas las láminas del núcleo, las viviendas, el muestrario y un núcleo de siete plantas.
+
+**Queda:** en la esquina de dos muros, la pieza lleva el diámetro y la separación del primero; los extremos libres y los bordes de los huecos siguen con patilla y no con horquilla en U.
+
+**Las patillas de las esperas, cruzadas** (decisión del usuario, 2026-12-24; `cruzaEspera`): cada una pasa por debajo del muro hacia el lado de la otra cara, una por encima de la otra. Con empuje de tierras, la tracción de la espera se equilibra así con la compresión de la zapata. Si no cabe antes del borde (un lindero pegado al muro), va hacia su lado. No cambian su largo, el acero ni las comprobaciones.
+
+**Los refuerzos, dichos en el dibujo** (de la prueba de uso, 2026-12-24: «eso de R4, R5 no se sabe a qué corresponde»): cada recuadro a trazos lleva su número y lo que es («14: refuerzo Ø10c/15, cara interior»), dentro o pegado a él; el despiece dice de dónde a dónde va, a lo largo y a lo alto; y una nota, por qué está. La barra que asoma de otro tramo dice de cuál. En la app, lo mismo bajo el alzado.

@@ -42,12 +42,13 @@
  * las puntuales y las lineales, en el nivel de una planta; Por elemento, en una viga, un pilar o una
  * barra del plano, entera o un tramo. Y en el 3D (`adaptador3D`): un clic en un punto del modelo en el
  * nivel de una planta (un nudo de pilar, un vértice o el centro de una viga, el extremo de una barra)
- * o en una pieza, entera.
+ * o en una pieza, entera. En Modelo, Inclinar también va en el 3D: un clic en la cara de un forjado, junto
+ * al lado que queda abajo.
  */
 import { nombreAbaco } from "../../../src/editor/abacos.ts";
 import type { ArmadoProyecto } from "../../../src/agente/armaduraBase.ts";
 import type { ObraProyecto } from "../../../src/agente/obra.ts";
-import type { ModeloFisico, Vec2 } from "../../../src/compilador/fisico.ts";
+import type { Losa, ModeloFisico, Vec2 } from "../../../src/compilador/fisico.ts";
 import { apuntar, bajoCursor, FUENTES_ENGANCHE, indiceEnganches, RADIO_ENGANCHE, rotuloEnganche, TIPOS_ENGANCHE, type Apunte, type FuenteEnganche, type IndiceEnganches, type Silueta, type TipoEnganche } from "../../../src/editor/dibujo/enganches.ts";
 import type { IndicePlantilla } from "../../../src/editor/dibujo/plantilla.ts";
 import { colocar, cotasEn, LADOS, nombreCota, referenciasCotas, type CotaTemporal, type Lado, type ReferenciasCotas } from "../../../src/editor/dibujo/cotas.ts";
@@ -61,6 +62,9 @@ import { cursorBarra, textoPunto } from "../../../src/editor/dibujo/barra.ts";
 import { piezaEnAlzado, puntoModeloAlzado } from "../../../src/editor/dibujo/alzado.ts";
 import type { DatosAlzado, Enganche, PuntoModelo } from "../../../src/editor/dibujo/enganches.ts";
 import { planoDeEje } from "../../../src/agente/render/alzado.ts";
+import { flechaSube, forjadoInclinable, propuestaInclinar } from "../../../src/editor/dibujo/inclinar.ts";
+import { cotasPorId, forjadoEn3D } from "../../../src/editor/pendiente.ts";
+import { cotaPlano, inclinacionFisico, planoDeLosa, type InclinacionFisico } from "../../../src/compilador/inclinacion.ts";
 import { esEditar, medidaEditar } from "../../../src/editor/dibujo/editar.ts";
 import { asas, moverAsa, type Asa } from "../../../src/editor/transformar.ts";
 import { leerEntrada, resolverEntrada } from "../../../src/editor/dibujo/teclado.ts";
@@ -148,6 +152,8 @@ interface Punto3D {
 }
 /** Las herramientas de las cargas que van también en un alzado y en el 3D. */
 const CARGAS_ALZADO: ReadonlySet<NombreHerramienta> = new Set(["puntual", "lineal", "barra"]);
+/** ¿Va la herramienta en el 3D? Esas cargas e Inclinar (LI: un clic en la cara de un forjado). */
+export const vaEn3D = (h: NombreHerramienta) => CARGAS_ALZADO.has(h) || h === "inclinar";
 /** ¿Va la herramienta en un alzado? Barra, Hueco (MU1: el de un muro paralelo), las de editar y esas cargas. */
 const vaEnAlzado = (h: NombreHerramienta) => h === "barraNiveles" || h === "hueco" || esEditar(h) || CARGAS_ALZADO.has(h);
 
@@ -179,7 +185,9 @@ export class ControladorDibujo {
   /** El 3D: su adaptador, los puntos que enganchan (por modelo) y el punto o la pieza bajo el cursor. */
   private a3d: Dibujo3D | null = null;
   private puntos3D: { modelo: ModeloFisico; lista: Punto3D[] } | null = null;
-  private bajo3D: { punto?: Punto3D; pieza?: string } | null = null;
+  private bajo3D: { punto?: Punto3D; pieza?: string; cara?: { id: string; q: Vec2 } } | null = null;
+  /** LI: los forjados inclinados del modelo, para el 3D (se rehace con él). */
+  private inclinados: { modelo: ModeloFisico; inc: InclinacionFisico } | null = null;
   private cursor3D: [number, number] | null = null;
   private cursorQ: Vec2 | null = null;
   private radio = 0;
@@ -314,7 +322,7 @@ export class ControladorDibujo {
     this.herramienta = h;
     this.estado = ESTADO_INICIAL;
     // Sólo Barra, Mover y Copiar (y las demás de editar, que lo dicen) van en un alzado: las demás empiezan sin lugar hasta que el cursor entre en una planta
-    if ((!vaEnAlzado(h) && esAlzado(this.planta)) || (this.planta === TRESD && !CARGAS_ALZADO.has(h))) [this.planta, this.cursorQ] = [null, null];
+    if ((!vaEnAlzado(h) && esAlzado(this.planta)) || (this.planta === TRESD && !vaEn3D(h))) [this.planta, this.cursorQ] = [null, null];
     this.apunte = null;
     this.estirado = null;
     this.ladoPilar = null;
@@ -591,7 +599,7 @@ export class ControladorDibujo {
    */
   adaptador3D(): Dibujo3D {
     if (this.a3d) return this.a3d;
-    const activa = () => CARGAS_ALZADO.has(this.herramienta);
+    const activa = () => vaEn3D(this.herramienta);
     const entrar = () => {
       if (this.planta === TRESD) return;
       if (this.estado.puntos.length) this.estado = ESTADO_INICIAL;
@@ -606,7 +614,7 @@ export class ControladorDibujo {
         const antes = this.bajo3D;
         this.bajo3D = this.buscar3D(x, y, v);
         const cambia = antes?.punto !== this.bajo3D?.punto || antes?.pieza !== this.bajo3D?.pieza;
-        return cambia || !!this.estado.puntos.length || this.herramienta === "barra";
+        return cambia || !!this.estado.puntos.length || this.herramienta === "barra" || this.herramienta === "inclinar";
       },
       salir: () => {
         [this.bajo3D, this.cursor3D] = [null, null];
@@ -619,6 +627,11 @@ export class ControladorDibujo {
         }
         this.bajo3D = this.buscar3D(x, y, v);
         const b = this.bajo3D;
+        if (this.herramienta === "inclinar") {
+          if (!b?.cara) this.cambiar({ error: "Haga clic en un forjado, junto al lado que queda abajo (con el 3D en sólido)." });
+          else this.evento({ tipo: "punto", p: b.cara.q, cursor: b.cara.q, pieza: b.cara.id });
+          return true;
+        }
         if (this.herramienta === "barra") {
           if (!b?.pieza) {
             this.cambiar({ error: "Haga clic en una viga, un pilar o una barra." });
@@ -668,9 +681,15 @@ export class ControladorDibujo {
   }
 
   /** Lo que hay bajo (x, y) en el 3D: con Por elemento, la pieza; si no, el punto más cercano en pantalla (los de la planta del primer punto de una lineal). */
-  private buscar3D(x: number, y: number, v: Vista3D): { punto?: Punto3D; pieza?: string } | null {
+  private buscar3D(x: number, y: number, v: Vista3D): { punto?: Punto3D; pieza?: string; cara?: { id: string; q: Vec2 } } | null {
     const m = this.modelo;
     if (!m) return null;
+    if (this.herramienta === "inclinar") {
+      const p = v.puntoCaraEn(x, y);
+      if (this.inclinados?.modelo !== m) this.inclinados = { modelo: m, inc: inclinacionFisico(m) };
+      const id = p && forjadoEn3D(m, p, this.inclinados.inc);
+      return id ? { cara: { id, q: [p[0], p[1]] } } : null;
+    }
     if (this.herramienta === "barra") {
       const id = v.objetoEn(x, y);
       const es = !!id && (m.vigas?.some((p) => p.id === id) || m.pilares?.some((p) => p.id === id) || m.barras?.some((p) => p.id === id));
@@ -689,8 +708,55 @@ export class ControladorDibujo {
     return mejor ? { punto: mejor } : null;
   }
 
+  /** Inclinar en el 3D: el forjado como quedaría, su lado bajo y la flecha hacia donde sube. */
+  private pintarInclinar3D(ctx: CanvasRenderingContext2D, v: Vista3D, c: Colores): void {
+    const m = this.modelo;
+    const b = this.bajo3D?.cara;
+    const x = m && b ? propuestaInclinar(m, b.id, b.q, this.plantillas.inclinar ?? {}) : null;
+    if (!m || !b || !x) return;
+    const f = forjadoInclinable(m, x.id)!;
+    const cotas = cotasPorId(m);
+    const z0 = (cotas.get(f.planta) ?? 0) + f.desnivel;
+    const cota = (plano: Losa["plano"] | null): ((q: Vec2) => number) => {
+      const pl = plano ? planoDeLosa({ planta: f.planta, plano }, (id) => cotas.get(id)) : null;
+      return (q) => (pl && !("error" in pl) ? cotaPlano(pl, q[0], q[1]) : z0);
+    };
+    let z = cota(typeof x.r === "object" && x.r.ok ? x.r.plano : null);
+    const linea = (ps: readonly Vec2[], ancho: number, cerrada = false) => {
+      ctx.lineWidth = ancho;
+      ctx.beginPath();
+      ps.forEach((q, i) => {
+        const s = v.aPantalla(q[0], q[1], z(q));
+        if (s) (i ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1]));
+      });
+      if (cerrada) ctx.closePath();
+      ctx.stroke();
+    };
+    ctx.save();
+    ctx.strokeStyle = c.acento;
+    ctx.lineJoin = "round";
+    if (x.faldones)
+      for (const q of x.faldones) {
+        z = cota(q.plano);
+        linea(q.contorno, 2, true);
+        for (const l of flechaSube(q.contorno, q.a, q.b)) linea(l, 2);
+      }
+    else linea(x.contorno, 2, true);
+    if (x.r !== "horizontal" && !x.faldones) {
+      linea([x.a, x.b], 5);
+      for (const l of flechaSube(x.contorno, x.a, x.b)) linea(l, 2);
+    }
+    if (this.cursor3D) {
+      ctx.font = fuente(12, false);
+      const t = x.r === "horizontal" ? `${x.id} · horizontal` : x.r.ok ? `${x.id} · ${String(Math.round(1000 * x.r.pendiente) / 10).replace(".", ",")} %` : x.id;
+      textoConHalo(ctx, t, this.cursor3D[0] + 14, this.cursor3D[1] - 12, c.texto, c.fondo);
+    }
+    ctx.restore();
+  }
+
   /** El marcador del punto bajo el cursor (con dónde caería), la lineal en curso y la pieza de Por elemento. */
   private pintar3D(ctx: CanvasRenderingContext2D, v: Vista3D, c: Colores): void {
+    if (this.herramienta === "inclinar") return this.pintarInclinar3D(ctx, v, c);
     const m = this.modelo;
     if (!m) return;
     const cotas = cotasPlantas(m.plantas);

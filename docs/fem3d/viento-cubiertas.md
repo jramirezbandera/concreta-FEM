@@ -1,6 +1,6 @@
 # VC: las cargas de una cubierta de barras, y su viento
 
-> **Fecha:** 2026-12-23. **Estado:** decidido el mismo día (§6); VC1 (§7), VC2 (§8), VC3 (§9), VC4 (§10) y la herramienta única (§11), hechos.
+> **Fecha:** 2026-12-23. **Estado:** decidido el mismo día (§6); VC1 (§7), VC2 (§8), VC3 (§9), VC4 (§10) la herramienta única (§11) y los forjados inclinados (§12), hechos.
 >
 > **Origen:** el usuario, el 2026-12-23: el viento de una cubierta sin diafragma no se puede repartir solo; tiene que ser seguro, cierto y cómodo, según la norma, y que se vean y se puedan revisar las cargas.
 
@@ -262,3 +262,35 @@ De la prueba de uso: «Faldón» y «Fachada» salían sueltas en la barra, tamb
 - **Los avisos** mandan a «Cubierta ligera». El de una planta sin diafragma propone primero el diafragma rígido, que es lo que falta casi siempre en un edificio con forjados.
 - **Sin resolver:** una cubierta ligera de vigas horizontales (sin pares inclinados dibujados con «Barra») no se ve sola; sus faldones se escriben en la tabla.
 - **Validación:** `app/src/test/cubiertaLigera.test.tsx` (ninguno de los ejemplos la enseña; una de pares, sí, hasta que no falta nada) y a mano en la app.
+
+## 12. Los forjados inclinados, con el viento de cubierta (2026-12-24)
+
+De la prueba de uso con la casa de madera: «Cubierta ligera» no sale porque sus faldones son forjados de viguetas, no barras sueltas. Al mirarlo se vio que esos faldones no llevaban el viento perpendicular, ni presión ni succión: sólo el empuje horizontal de la planta, contado hasta la cumbrera. La app no lo decía. El usuario decidió añadirlo.
+
+- **Sin dibujar nada:** las losas y los paños inclinados que hacen de cubierta reciben la presión por zonas de las mismas tablas (D.5 a un agua, D.6 a dos, D.7 a cuatro), con los aleros y los casos de succión y de presión de §8.
+- **Cuáles** (`src/compilador/vientoForjados.ts`): con 5° de pendiente o más, sin otro forjado o faldón encima que tape la mitad, y que no sean rampas. Por debajo de 5° la cubierta es plana y la norma admite no contar la succión (DB SE-AE, 3.3.4); si el forjado es ligero, se pone a mano.
+- **Una forma que no está en las tablas** (tres aguas, una planta en L): cada agua, como si estuviera sola (la D.5, que es la que más tira). Sale como supuesto por revisar; no es un error, porque estos modelos ya compilaban.
+- **El área de influencia:** en un paño, el intereje por el menor vano de la vigueta; en una losa, los 10 m². Las vigas llevan lo que les pasan las viguetas, con el coeficiente de éstas: del lado de la seguridad.
+- **El empuje horizontal, una sola vez** (`viento.ts`): el del faldón sale de su presión. En la fuerza de la planta cuentan ya sólo las paredes: la fachada, el hastial y el lado alto de un agua. En una cubierta a un agua, esa pared cuenta entera en los dos sentidos.
+- **La malla no cambia:** las zonas no se siembran. Cada lámina lleva la parte de la zona que le cae dentro, con la fuerza exacta (se comprueba al compilar); el momento, con el error de repartir uniforme dentro de cada lámina. En las viguetas es exacto en todo.
+- **Se ve** en las zonas de la planta y en la ficha del forjado, en Cargas y en Modelo («Viento»), con sus motivos; y en el informe. El aviso de los apoyos de los que tira el viento sale también con estas cubiertas.
+
+**Cambian los modelos con una cubierta de forjado inclinado y el viento del programa,** y sólo ésos:
+
+| | Antes | Ahora |
+|---|---|---|
+| Casa de madera: casos de viento | 8 | 20 |
+| Tirón hacia arriba en los pilares de esquina (ELU) | 16,2 kN, sin avisar | 10,7 kN, con aviso |
+| Viviendas pareadas: Fz mínima del pilar que menos carga (P7) | 401,6 kN | 384,2 kN |
+
+En la casa de madera el tirón de las esquinas baja porque el faldón empuja menos en horizontal con las tablas de cubierta que como una fachada hasta la cumbrera. Todo sigue cumpliendo, y ninguna pieza sube su aprovechamiento.
+
+**Validación** (`vientoForjados.test.ts`): la resultante y los momentos de cada caso frente a una suma punto a punto con las tablas y los aleros escritos aparte; la resultante en el modelo que se calcula y las reacciones, a 1e-7 kN; la malla de la losa, la misma con zonas y sin ellas; las paredes de una, dos y cuatro aguas y de un escalón; qué es cubierta y qué no; el giro de 90°.
+
+**Por confirmar por el usuario:**
+
+- **VC5-a:** en una forma que no está en las tablas, cada agua como si estuviera sola. **Confirmada por el usuario el 2026-12-24.**
+- **VC5-b:** no poner la succión en los forjados de menos de 5°.
+- **VC5-c:** la pared alta de una cubierta a un agua, entera en los dos sentidos.
+
+**No hace:** la presión interior si no hay fachadas dibujadas con sus huecos, coeficientes a mano en un forjado, ni un porche de forjado inclinado (iría con el viento por debajo). Los bancos de Chrome no se han pasado.

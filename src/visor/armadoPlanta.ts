@@ -20,6 +20,7 @@
  * El color de cada pieza sigue siendo el de su aprovechamiento. Dónde va cada barra lo dice
  * `comprobaciones/dibujoArmado.ts`; los números (aprovechamientos) son los de las fichas.
  */
+import { centroPunta, contornoPunta, huellaPunta } from "../comprobaciones/dibujoPunta.ts";
 import { baseDibujada } from "./armadoBase.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import { recorteTramos, regionesLosas, trozosEnLosa } from "../agente/render/armado.ts";
@@ -64,13 +65,13 @@ function contornoA(c: Vec2, ez: Vec2, ey: Vec2, a: number, b: number, r: number)
   return P;
 }
 
-/** Un anillo cerrado, en los trozos que caen dentro de alguna región (a tramos de 5 cm como mucho). */
-function dentroDe(anillo: readonly Vec2[], regiones: readonly Region[]): Vec2[][] {
+/** Un anillo cerrado (o, con `abierta`, una polilínea), en los trozos que caen dentro de alguna región (a tramos de 5 cm como mucho). */
+function dentroDe(anillo: readonly Vec2[], regiones: readonly Region[], abierta = false): Vec2[][] {
   const en = (q: Vec2) => regiones.some((r) => puntoEnRegion(q, r));
   const r: Vec2[][] = [];
   let actual: Vec2[] | null = null;
   const n = anillo.length;
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < (abierta ? n - 1 : n); i++) {
     const [a, b] = [anillo[i]!, anillo[(i + 1) % n]!];
     const pasos = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.05));
     for (let k = 0; k < pasos; k++) {
@@ -128,10 +129,30 @@ export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobac
     const pilares = new Map(pl.pilares().map((x) => [x.p.id, x]));
     const regiones = [...regionesLosas(pl.enPlanta(pl.f.losas)).values()];
     let conCercos = false;
+    let conPuntas = false;
     let sinComprobar = false;
     const centros: { id: string; c: Vec2 }[] = [];
     for (const p of fichas) {
       if (p.planta !== planta) continue;
+      // CO4-9: la punta de un muro, con su perímetro abierto hacia el muro
+      const gp = p.geometria.tipo === "punzonamiento" ? p.geometria : undefined;
+      if (gp?.punta) {
+        const pt = gp.punta;
+        const c = centroPunta(pt);
+        const noAplica = p.origen === "no-aplica";
+        dibujadas++;
+        conPuntas = true;
+        centros.push({ id: p.pieza, c });
+        P.push({ tipo: "poligono", anillos: [huellaPunta(pt)], estilo: "contorno", relleno: relleno(p), objeto: p.pieza });
+        anotar(p, c);
+        if (gp.d && !noAplica) for (const t of dentroDe(contornoPunta(pt, (2 * gp.d) / 1000), regiones, true)) P.push({ tipo: "linea", puntos: t, estilo: "armado-critico", objeto: p.pieza });
+        for (const r of radiosCercos(p)) {
+          conCercos = true;
+          for (const t of dentroDe(contornoPunta(pt, r), regiones, true)) P.push({ tipo: "linea", puntos: t, estilo: "armado-cerco", objeto: p.pieza });
+        }
+        textos.push({ tipo: "texto", p: [c[0], c[1] + pt.espesor / 2], texto: noAplica ? `${p.pieza} · no se comprueba` : `${p.pieza} · ${valor(p)}`, tamano: 11, ancla: "medio", dy: -4, fondo: true, prioridad: claseAprovechamiento(p) === "no-cumple" ? 60 : noAplica ? 35 : 50, objeto: p.pieza });
+        continue;
+      }
       const x = pilares.get(p.pieza);
       const h = x && huellaSeccion(x.p, x.seccion);
       if (!x || !h) continue;
@@ -201,8 +222,9 @@ export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobac
       leyenda.push({ estilo: "armado-barra", texto: "Barras del tramo que llega a la planta, a escala en su huella" }, { estilo: "armado-cerco", texto: "Cerco" });
       notas.push("Rótulo: el pilar y las barras de su tramo (los cercos, en su armado, abajo); debajo, el aprovechamiento de la comprobación que manda. Las barras se ven al acercarse.");
     } else {
-      leyenda.push({ estilo: "armado-critico", texto: "Perímetro crítico, a 2·d de la cara del pilar (en uno de acero, de su placa)" });
+      leyenda.push({ estilo: "armado-critico", texto: "Perímetro crítico, a 2·d de la cara del pilar (en uno de acero, de su placa) o del muro" });
       if (conCercos) leyenda.push({ estilo: "armado-cerco", texto: "Perímetros de cercos (radiales)" });
+      if (conPuntas) notas.push("En la punta de un muro, el perímetro crítico se abre hacia el muro: cuenta el frente y un trozo corto de cada cara. Su armadura, en la tabla.");
       if (sinComprobar) leyenda.push({ estilo: "armado-critico-sin", texto: "Perímetro crítico de referencia de un pilar que no se comprueba" });
       notas.push("Rótulo: el pilar, su armadura de punzonamiento y el aprovechamiento de la comprobación que manda. Los perímetros se cortan en el borde de las losas.");
       if (sinComprobar) notas.push("«No se comprueba»: el pilar queda dentro del ancho de sus vigas y la losa no le pasa nada por su huella; lo que le llega es el cortante de las vigas. Su perímetro crítico, a puntos, sólo como referencia.");
@@ -419,7 +441,7 @@ export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobac
     valido: true,
     valor: {
       titulo: d.nombre ?? "Proyecto",
-      cabecera: cabecera(pl, `Vista: armado de ${NOMBRE_VISTA[tipo]}`, d),
+      cabecera: cabecera(pl, `Vista: armado de ${NOMBRE_VISTA[tipo]}`.replace("de el ", "del "), d),
       primitivas: [...P, ...textos],
       leyenda,
       tituloLeyenda: soloPerfiles ? "Aprovechamiento" : "Armado en barras",
@@ -428,6 +450,15 @@ export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobac
       caja: caja(pl),
     },
   };
+}
+
+/** Las distancias a la cara (m) de los perímetros de cercos de una unión. */
+function radiosCercos(p: FichaComprobacion): number[] {
+  const g = p.geometria.tipo === "punzonamiento" ? p.geometria : undefined;
+  const sr = p.armado.tipo === "punzonamiento" ? p.armado.armado?.separacion : undefined;
+  const n = g?.perimetros ?? 0;
+  if (!sr || !n || !g?.alcance) return [];
+  return Array.from({ length: n }, (_, i) => (g.alcance! - (n - 1 - i) * sr) / 1000).filter((r) => r > 0);
 }
 
 /** Lo que se levanta sobre la cara de la losa lo dibujado del punzonamiento en el 3D, m (para que no lo tape el sólido). */
@@ -468,21 +499,22 @@ export function punzonamiento3D(s: Sesion, armado: ArmadoProyecto | undefined): 
       const h = x && huellaSeccion(x.p, x.seccion);
       const gm = p.geometria.tipo === "punzonamiento" ? p.geometria : undefined;
       const sc = gm?.seccion;
-      if (!x || !h || !gm?.d || !sc) continue;
-      const c = "anillo" in h ? medio(h.anillo) : h.centro;
+      const pt = gm?.punta;
+      if (pt ? !gm?.d || p.origen === "no-aplica" : !x || !h || !gm?.d || !sc) continue;
+      const c = pt ? centroPunta(pt) : "anillo" in h! ? medio(h.anillo) : h!.centro;
       // La cara de arriba de la losa en la que cae el pilar (con su desnivel)
-      const losa = losas.find((l) => puntoEnRegion(c, { contorno: l.contorno, huecos: l.huecos ?? [] }));
+      const losa = losas.find((l) => (pt ? p.parte.includes(` · ${l.id} · `) : puntoEnRegion(c, { contorno: l.contorno, huecos: l.huecos ?? [] })));
       const zz = cota + (losa?.desnivel ?? 0) + SOBRE_LOSA - origen[2];
-      const g = ((x.p.giro ?? 0) * Math.PI) / 180;
+      const g = ((x?.p.giro ?? 0) * Math.PI) / 180;
       const ez: Vec2 = [Math.cos(g), Math.sin(g)];
       const ey: Vec2 = [Math.sin(g), -Math.cos(g)];
-      const [a, b] = "D" in sc ? [0, 0] : [sc.h / 2000, sc.b / 2000];
-      const r0 = "D" in sc ? sc.D / 2000 : 0;
+      const [a, b] = !sc || "D" in sc ? [0, 0] : [sc.h / 2000, sc.b / 2000];
+      const r0 = sc && "D" in sc ? sc.D / 2000 : 0;
       const cl = claseAprovechamiento(p);
       const n0 = lineas.length;
       const io = objetos.length;
       const anillo = (dist: number, col: [number, number, number], c2: number) => {
-        for (const t of dentroDe(contornoA(c, ez, ey, a, b, r0 + dist), regiones))
+        for (const t of pt ? dentroDe(contornoPunta(pt, dist), regiones, true) : dentroDe(contornoA(c, ez, ey, a, b, r0 + dist), regiones))
           for (let i = 0; i + 1 < t.length; i++) {
             lineas.push(t[i]![0] - origen[0], t[i]![1] - origen[1], zz, t[i + 1]![0] - origen[0], t[i + 1]![1] - origen[1], zz);
             objeto.push(io);
@@ -490,12 +522,12 @@ export function punzonamiento3D(s: Sesion, armado: ArmadoProyecto | undefined): 
             color.push(...col);
           }
       };
-      anillo((2 * gm.d) / 1000, rgb(COLOR_APROVECHAMIENTO[cl]), 0);
+      anillo((2 * gm!.d!) / 1000, rgb(COLOR_APROVECHAMIENTO[cl]), 0);
       const arm = p.armado.tipo === "punzonamiento" ? p.armado.armado : undefined;
-      const n = gm.perimetros ?? 0;
-      if (arm?.separacion && n && gm.alcance)
+      const n = gm!.perimetros ?? 0;
+      if (arm?.separacion && n && gm!.alcance)
         for (let i = 0; i < n; i++) {
-          const ri = (gm.alcance - (n - 1 - i) * arm.separacion) / 1000;
+          const ri = (gm!.alcance - (n - 1 - i) * arm.separacion) / 1000;
           if (ri > 0) {
             anillo(ri, [0, 0, 0], CLASE_CERCOS);
             conCercos = true;
@@ -534,7 +566,7 @@ export function punzonamiento3D(s: Sesion, armado: ArmadoProyecto | undefined): 
       conjunto: { descripcion: "El armado del proyecto", n: 0 },
       leyenda,
       notas: objetos.length
-        ? ["De cada unión de un pilar con una losa: su perímetro crítico, a 2·d de la cara del pilar, sobre la losa y del color de su aprovechamiento, y sus perímetros de cercos, con las ramas repartidas a lo largo de cada uno (en radial, no en cruz) y cortados en el borde de las losas. Un clic en uno elige la unión."]
+        ? ["De cada unión de un pilar (o de la punta de un muro) con una losa: su perímetro crítico, a 2·d de su cara, sobre la losa y del color de su aprovechamiento, y sus perímetros de cercos, con las ramas repartidas a lo largo de cada uno (en radial, no en cruz) y cortados en el borde de las losas. Un clic en uno elige la unión."]
         : ["Ninguna losa pasa carga a un pilar por su huella."],
     },
   };

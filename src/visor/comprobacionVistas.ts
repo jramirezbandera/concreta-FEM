@@ -28,6 +28,8 @@ import type { Vec2 } from "../compilador/fisico.ts";
 import { idZapata } from "../editor/zapatas.ts";
 import { ANCHO_PROVISIONAL, CANTO_PROVISIONAL, cortePlano } from "../editor/vigasCimentacion.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
+import { huellaPunta } from "../comprobaciones/dibujoPunta.ts";
+import type { PuntaDibujada } from "../comprobaciones/punzonamiento.ts";
 import { anchoPilarEnPlano } from "./alzadoResultados.ts";
 import { alzadoArmadoMuro, armadoMuroDibujado, armadoMuros3D, leyendaArmadoMuros, notasArmadoMuros, sinUsarMuros, type TramoVisto } from "./armadoMuros.ts";
 import type { Diagramas3D } from "./diagramas3d.ts";
@@ -379,9 +381,14 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
     }
   } else {
     // La unión: la losa de la planta cortada, de 2·d antes de la cara del pilar a 2·d después
+    const anchoPunta = (pt: PuntaDibujada): [number, number] | null => {
+      const q = huellaPunta(pt);
+      const ws = q.map(ww);
+      return Math.min(...ws) > prof || Math.max(...ws) < -prof ? null : [Math.min(...q.map(uu)), Math.max(...q.map(uu))];
+    };
     for (const p of fichas) {
       const gm = p.geometria.tipo === "punzonamiento" ? p.geometria : undefined;
-      const ancho = anchoPilar(p.pieza, p.planta ?? "");
+      const ancho = gm?.punta ? anchoPunta(gm.punta) : anchoPilar(p.pieza, p.planta ?? "");
       if (!ancho || !p.planta) continue;
       const dd = gm?.d ? (2 * gm.d) / 1000 : 0;
       const [a0, b0] = [ancho[0] - dd, ancho[1] + dd];

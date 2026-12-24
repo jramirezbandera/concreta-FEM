@@ -61,7 +61,8 @@ describe("los ejemplos de la app, al día", () => {
       if (!r.valido) throw new Error(r.diagnosticos.map((d) => d.mensaje).join(" "));
       const q = new Consultas(l.proyecto.modelo, c, r.casos, l.proyecto.opciones ?? {}, r.modal);
       const ids = q.fisico.casos.map((x) => x.id);
-      for (const x of ["W+X+e", "W-Y-e", "EX+e", "EY-e", "IMP-X(G)"]) expect(ids, x).toContain(x);
+      // En las viviendas, la cubierta inclinada lleva succión y presión en casos distintos
+      for (const x of ["W+X+e", k === "viviendas" ? "W-Y1-e" : "W-Y-e", "EX+e", "EY-e", "IMP-X(G)"]) expect(ids, x).toContain(x);
       const s = q.sismo();
       expect(s.valido).toBe(true);
       if (s.valido) for (const d of s.valor.direcciones) expect(d.basal).toBeGreaterThan(0);
@@ -81,7 +82,7 @@ describe("los ejemplos de la app, al día", () => {
     const r = calcular(c.modelo);
     if (!r.valido) throw new Error(r.diagnosticos.map((d) => d.mensaje).join(" "));
     const q = new Consultas(f, c, r.casos, opciones ?? {}, r.modal);
-    for (const x of ["W+X+e", "W-Y-e", "IMP-X(G)"]) expect(q.fisico.casos.map((y) => y.id), x).toContain(x);
+    for (const x of ["W+X+e", "W-Y1-e", "IMP-X(G)"]) expect(q.fisico.casos.map((y) => y.id), x).toContain(x);
     // Las diagonales de la cubierta: sin ellas, el desplome era de 1/68
     const combs = q.combinaciones();
     if (!combs.valido) throw new Error("sin combinaciones");

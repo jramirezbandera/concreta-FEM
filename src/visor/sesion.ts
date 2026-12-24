@@ -55,6 +55,7 @@ import { hayRampas } from "../compilador/dibujoRampa.ts";
 import { piezasSolido, piezasZapatas, solido, solidoDePiezas, type Solido } from "./solido.ts";
 import { diagramas3D, type Diagramas3D, type Esfuerzo3D, type PiezasDiagrama } from "./diagramas3d.ts";
 import { visibleConFiltro, type FiltroObjetos, elegir, elegirVentana, prepararEscena, resaltar, type Eleccion, type EscenaPreparada } from "./escena.ts";
+import { idPunta } from "../comprobaciones/armado.ts";
 import type { TipoElegible } from "./protocolo.ts";
 import { pilarDeEncepado, type EncepadosDibujo } from "../editor/encepados.ts";
 import { pilarDeZapata } from "../editor/zapatas.ts";
@@ -1165,6 +1166,8 @@ export class Sesion {
       else if (t === "viga") for (const x of m.vigas ?? []) ids.add(x.id);
       else if (t === "barra") for (const x of m.barras ?? []) ids.add(x.id);
       else if (t === "muro") for (const x of m.muros ?? []) ids.add(x.id);
+      // CO4-9: las puntas de los muros («M2:inicio»)
+      else if (t === "punta") for (const x of m.muros ?? []) ids.add(idPunta(x.id, "inicio")).add(idPunta(x.id, "fin"));
       else if (t === "vigaCimentacion") continue;
       // MD2: sólo los que se comprueban, los de viguetas de madera
       else if (t === "pano") for (const x of panosDeMadera(m)) ids.add(x.pano.id);

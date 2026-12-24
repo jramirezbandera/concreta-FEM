@@ -349,7 +349,7 @@ Lo medido en la cubierta a dos aguas al 30 % frente a la misma horizontal, con e
 - La franja de una rampa sólo tiene estaciones exactas en sus costuras y en los pilares cuya cara sigue la malla.
 - **El 3D del armado y el diagrama de la franja** de la app dibujan la losa inclinada en la cota de su planta, y el axil no se ve en la app (LI4).
 - **El sismo de un edificio de una planta con cubierta inclinada,** y el exacto de cualquier cubierta inclinada: VS6. **Hecho el 2026-12-24** (`viento-sismo.md` §15).
-- El viento sobre la cubierta va con el coeficiente eólico global del edificio (cp − cs), no con los de cubierta del Anejo D.
+- El viento sobre la cubierta va con el coeficiente eólico global del edificio (cp − cs), no con los de cubierta del Anejo D. **Hecho el 2026-12-24** (`viento-cubiertas.md` §12): los faldones llevan su presión por zonas, y la banda de fachada de §10.4 cuenta ya sólo las paredes.
 - Las pruebas de `app/` y los bancos de Chrome no se han pasado.
 
 ## 11. LI4, hecho (2026-12-07): la app, el editor y la skill
@@ -719,3 +719,62 @@ Pedido por el usuario al ver en el cine pilares con el hormigón dibujado hasta 
 - **Lo que no cambia:** el 3D de pilares por colores y su alzado (Resultados) siguen de cota a cota de planta; las figuras de `fem render` en alzado usan la compilación cuando ya la tienen (diagramas, reacciones, deformada), y la del modelo sin calcular, no.
 - **Validación:** `src/visor/graderio.test.ts` (10 pruebas): el cambio en la grada en los tres dibujos, `cambioSeccion: "planta"`, la rampa en el nudo de debajo, la cabeza y la barra de LI9, la sesión, la caja, y una cubierta de faldones idéntica con compilación y sin ella.
 
+## 20. La pendiente sin escribir puntos (2026-12-24)
+
+De la prueba de uso: «lo de los planos inclinados sigue siendo muy difícil para el usuario meterlos». En un forjado ya dibujado sólo se podía escribir el texto de `plano` («0 0; 6 0 1,8»), con coordenadas y su `dz`. El campo del fichero y el cálculo no cambian; cambia cómo se da.
+
+### 20.1 Cómo se da ahora
+
+- **El lado bajo y dos alturas** (`src/editor/pendiente.ts`, puro). El plano sube desde un lado del contorno, en perpendicular, hasta el vértice más alejado. `inclinar` da las celdas de la fila (el plano, el desnivel vacío y, en una losa que no iba según ese lado, su dirección) y `leerPlanoForjado` hace el camino de vuelta desde cualquier plano escrito.
+- **Propiedades · «Cota y pendiente»** (`app/src/editor/PendienteForjado.tsx`): «Horizontal | Inclinado | Rampa». Se hace clic en el lado bajo sobre la planta del forjado, y quedan tres campos que van juntos: lado bajo, lado alto y pendiente. Debajo, el perfil con sus alturas. En una rampa la pendiente sale de las dos plantas. Los puntos siguen ahí, plegados.
+- **Dos faldones a distinta altura en la cumbrera** (`losa/planos-no-casan`): la ficha lo dice y lo iguala con un clic (`vecinosQueNoCasan`).
+- **La herramienta «Inclinar»** (`src/editor/dibujo/inclinar.ts`), en Forjados: un clic en un forjado, junto al lado que queda abajo, en planta o en el 3D. Por pendiente, por la altura del lado alto (dos aguas de distinto fondo), en rampa o de vuelta a horizontal. Antes del clic se ve cómo quedaría; en el 3D, ya inclinado.
+
+### 20.2 Lo que hay que saber
+
+- Al pulsar «Inclinado» no se escribe nada hasta elegir el lado: el programa no lo elige por el ingeniero. El 30 % que propone se ve y se cambia.
+- Cambiar el lado bajo o su altura conserva la pendiente; cambiar el lado alto, no.
+- La dirección de unas viguetas no se toca: si no van según la pendiente ni a 90°, se dice.
+- Un plano de tres puntos sin ningún lado horizontal abajo se lee, pero sólo se cambia por sus puntos o eligiendo un lado bajo.
+- En el 3D hace falta el sólido (o el translúcido): el clic es en una cara.
+
+### 20.3 Validación
+
+`src/editor/pendiente.test.ts` (ida y vuelta también girado, dos aguas que compilan, rampa, lo que no se puede, el 3D) y `app/src/test/pendienteForjado.test.tsx`; pasan las pruebas de `src/editor` y de `app/`. A mano en la app: el muestrario y el graderío de un edificio real. Los bancos de Chrome no se han pasado.
+
+### 20.4 Lo que no está
+
+Partir un forjado en sus faldones: hecho después, §21.
+
+## 21. Partir un forjado en sus faldones (2026-12-24)
+
+A petición del usuario, tras §20: un forjado se parte solo a dos aguas o con un faldón por cada lado. El cálculo y el fichero no cambian: salen tantos forjados como faldones, cada uno con su `plano`.
+
+### 21.1 Cómo se da
+
+- **La herramienta «Inclinar»,** con Pendiente o Altura, tiene «Aguas: Una | Dos | Una por lado». Un clic parte el forjado, en planta o en el 3D, y antes del clic se ven los faldones con su flecha. A dos aguas, el clic va junto a un alero.
+- **Propiedades · «Cota y pendiente» · «Aguas»** (`app/src/editor/AguasForjado.tsx`): lo mismo sobre su dibujo, con «Partir en n faldones». Con «Un faldón por lado», un clic en un lado lo deja de hastial (tres aguas).
+- Se da la pendiente o la altura de la cumbrera y, a dos aguas, a cuánto está del alero (por defecto, a medio fondo; si no, cada agua sale con su pendiente).
+- **Después,** con los faldones elegidos (quedan elegidos al partir), la pendiente, los aleros y la cumbrera se cambian en todos a la vez sin que dejen de casar (`cambiarPlanos`).
+
+### 21.2 La geometría (`src/editor/aguas.ts`, puro)
+
+- **Dos aguas:** el contorno, cortado por la paralela al alero. Vale para cualquier contorno si el alero es un lado de fuera.
+- **Un faldón por alero:** todos con la misma pendiente y los aleros a la misma altura, así que las limas son bisectrices. En un contorno convexo, con los aleros que se quieran. Con entrantes (una planta en L), sólo con los lados a escuadra y todos aleros: el faldón de un punto es el del alero que da su menor distancia en la norma del cuadrado, que pone las limahoyas a 45° en los rincones.
+- **Un hueco sobre una cumbrera o una lima** recorta los faldones que toca y pasa a ser parte de su contorno. Los demás van con el suyo.
+
+### 21.3 Lo que cuelga del forjado
+
+- El primer faldón conserva el id. Las cargas de superficie que lo nombran van a cada faldón (las de zona, a los que toca) y las de borde, sin las cumbreras ni las limas (`excepto` con `{ junto }`).
+- Los ábacos se cortan por los faldones. La armadura base, el incendio y la madera pasan a todos; los refuerzos en barras eran del forjado entero y se quitan, con un aviso.
+- **Vigas en las cumbreras y las limas,** por defecto y sólo donde no hay ya una viga o un muro: 30 cm por el canto del forjado, de su hormigón. Un forjado de madera no las lleva y se dice.
+
+### 21.4 Validación
+
+`src/editor/aguas.test.ts`: áreas y cotas en las limas, plantas a escuadra al azar punto a punto frente al mayor cuadrado inscrito, giro, hastiales, huecos, ΣFz de las cargas antes y después, reticular con sus ábacos, viguetas y la herramienta. `app/src/test/aguasForjado.test.tsx`, la ficha. Los forjados de cubierta de los ejemplos que no tienen otro al lado, partidos de las tres maneras, compilan. A mano, el pórtico y la vivienda (seis faldones, calculada). Los bancos de Chrome no se han pasado.
+
+### 21.5 Lo que no está
+
+- Una cubierta hecha con varios forjados contiguos no se parte entera: cada uno va por su cuenta y sus planos no casarían (`losa/planos-no-casan`). Hay que dibujarla como un solo forjado.
+- Aleros a distinta altura o aguas de distinta pendiente, salvo a dos aguas; plantas con entrantes que no van a escuadra; volver a unir los faldones (sólo deshaciendo).
+- Las vigas de las limas acaban donde se encuentran, haya o no un pilar debajo: si hace falta, lo pone el ingeniero.

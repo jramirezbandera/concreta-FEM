@@ -109,3 +109,24 @@ describe("armadura base (AB, criterio 5)", () => {
     expect(JSON.stringify(limpiarArmado({ losas: { b: { "x-inf": 1 }, a: { "y-sup": 2 }, c: {} } }))).toBe('{"losas":{"a":{"y-sup":2},"b":{"x-inf":1}}}');
   });
 });
+
+describe("los nudos dados por resueltos (`docs/fem3d/nudos.md` §6)", () => {
+  const { proyecto: p } = leerEjemplo("edificio");
+  const pilar = p.modelo.pilares![0]!.id;
+  const planta = p.modelo.plantas[0]!.id;
+  const armado = { nudosResueltos: { [pilar]: { [planta]: { barras: "arriba 5Ø16 (caben 4) · pilar 8Ø12" } } } };
+  it("se guardan sin cambiar la huella, se leen igual y siguen a su pilar", () => {
+    const con = aplicado(p, { op: "armado", armado });
+    expect(huella(con)).toBe(huella(p));
+    expect(leerProyecto(serializar(con))).toMatchObject({ valido: true, proyecto: { armado } });
+    const otro = aplicado(con, { op: "cambiar", coleccion: "pilares", id: pilar, objeto: { ...p.modelo.pilares![0]!, id: "Z9" } } as Operacion);
+    expect(otro.armado).toEqual({ nudosResueltos: { Z9: armado.nudosResueltos[pilar] } });
+  });
+  it("se validan y no dejan bloques vacíos", () => {
+    const codigos = (nudosResueltos: object) => comprobarArmado({ nudosResueltos } as never, p.modelo).map((d) => d.codigo);
+    expect(codigos(armado.nudosResueltos)).toEqual([]);
+    expect(codigos({ X: { [planta]: { barras: "" } } })).toEqual(["armado/pilar"]);
+    expect(codigos({ [pilar]: { X: { barras: "" } } })).toEqual(["armado/planta"]);
+    expect(limpiarArmado({ nudosResueltos: { [pilar]: {} } })).toBeUndefined();
+  });
+});

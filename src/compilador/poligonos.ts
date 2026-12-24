@@ -235,7 +235,7 @@ export function defectoPoligono(p: readonly Vec2[], eps: number): string | null 
 }
 
 /** Recorta el polígono convexo `s` (antihorario) por el convexo `c` (antihorario). */
-function recortarConvexo(s: Vec2[], c: readonly Vec2[]): Vec2[] {
+export function recortarConvexo(s: Vec2[], c: readonly Vec2[]): Vec2[] {
   let salida = s;
   for (let i = 0, n = c.length; i < n && salida.length; i++) {
     const a = c[i]!;

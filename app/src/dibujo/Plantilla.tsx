@@ -29,7 +29,7 @@ import { seccionBarra, type PlantillaBarra } from "../../../src/editor/dibujo/ba
 import { LADO_ABACO } from "../../../src/editor/dibujo/abaco.ts";
 import { cargaEnFaldones } from "../../../src/editor/cargasPieza.ts";
 import { leerLuces, operacionReticula } from "../../../src/editor/dibujo/reticula.ts";
-import { IcAbacos, IcEncepado, IcZapata, IcVigaCimentacion, IcApoyo, IcApoyoLineal, IcBarra, IcEjes, IcEmpuje, IcEnBarra, IcCubierta, IcHueco, IcLineal, IcLosa, IcLosaCimentacion, IcZapataCorrida, IcMuro, IcPilar, IcPuntual, IcSuperficie, IcViga, type Icono } from "../armazon/iconos.tsx";
+import { IcAbacos, IcEncepado, IcZapata, IcVigaCimentacion, IcApoyo, IcApoyoLineal, IcBarra, IcEjes, IcEmpuje, IcEnBarra, IcCubierta, IcHueco, IcInclinar, IcLineal, IcLosa, IcLosaCimentacion, IcZapataCorrida, IcMuro, IcPilar, IcPuntual, IcSuperficie, IcViga, type Icono } from "../armazon/iconos.tsx";
 import { Ayuda } from "../componentes/Ayuda.tsx";
 import { Cabecera, Seccion } from "../componentes/comunes.tsx";
 import { abrirGestor, EDITAR, esDelGestor, NUEVA, OpcionesGestor } from "../editor/referencia.tsx";
@@ -47,6 +47,7 @@ import { ControlCoartados } from "../editor/Vinculos.tsx";
 import type { ControladorDibujo, Instantanea } from "./controlador.ts";
 import { Grupo } from "../componentes/Grupo.tsx";
 import { PlantillaCubierta } from "./PlantillaCubierta.tsx";
+import { PlantillaInclinarPanel } from "./PlantillaInclinar.tsx";
 import { PlantillaForjadoPanel } from "./PlantillaForjado.tsx";
 import { Vacio } from "../componentes/Vacio.tsx";
 
@@ -71,6 +72,7 @@ const TITULO: Record<Herramienta, string> = {
   faldon: "Cubierta ligera",
   fachada: "Cubierta ligera",
   abaco: "Ábaco",
+  inclinar: "Inclinar",
   zapata: "Zapata",
   vigaCimentacion: "Viga de cimentación",
   zapataCorrida: "Zapata corrida",
@@ -85,7 +87,7 @@ const TITULO: Record<Herramienta, string> = {
   barra: "Carga por elemento",
   empuje: "Empuje",
 };
-const ICONO = { ejes: IcEjes, pilar: IcPilar, viga: IcViga, barraNiveles: IcBarra, forjado: IcLosa, losaCimentacion: IcLosaCimentacion, hueco: IcHueco, faldon: IcCubierta, fachada: IcCubierta, abaco: IcAbacos, zapata: IcZapata, vigaCimentacion: IcVigaCimentacion, zapataCorrida: IcZapataCorrida, encepado: IcEncepado, zonaIncendio: Flame, muro: IcMuro, apoyo: IcApoyo, apoyoLineal: IcApoyoLineal, puntual: IcPuntual, lineal: IcLineal, superficie: IcSuperficie, barra: IcEnBarra, empuje: IcEmpuje } as const;
+const ICONO = { ejes: IcEjes, pilar: IcPilar, viga: IcViga, barraNiveles: IcBarra, forjado: IcLosa, losaCimentacion: IcLosaCimentacion, hueco: IcHueco, faldon: IcCubierta, fachada: IcCubierta, abaco: IcAbacos, inclinar: IcInclinar, zapata: IcZapata, vigaCimentacion: IcVigaCimentacion, zapataCorrida: IcZapataCorrida, encepado: IcEncepado, zonaIncendio: Flame, muro: IcMuro, apoyo: IcApoyo, apoyoLineal: IcApoyoLineal, puntual: IcPuntual, lineal: IcLineal, superficie: IcSuperficie, barra: IcEnBarra, empuje: IcEmpuje } as const;
 const TABLA: Record<Herramienta, NombreTabla> = {
   ejes: "ejes",
   pilar: "pilares",
@@ -97,6 +99,7 @@ const TABLA: Record<Herramienta, NombreTabla> = {
   faldon: "faldones",
   fachada: "fachadas",
   abaco: "forjados",
+  inclinar: "forjados",
   zapata: "pilares",
   vigaCimentacion: "pilares",
   zapataCorrida: "muros",
@@ -278,7 +281,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
       // Intro y Esc devuelven las teclas al dibujo (en un campo, las de la herramienta no cuentan)
       onKeyDown={(x) => (x.key === "Enter" || x.key === "Escape") && x.target instanceof HTMLInputElement && x.target.blur()}
     >
-      <Cabecera icono={Icono} tipo={`Dibujar${planta ? ` en ${planta}` : ""}`} titulo={TITULO[h]}>
+      <Cabecera icono={Icono} tipo={h === "inclinar" ? "Editar un forjado" : `Dibujar${planta ? ` en ${planta}` : ""}`} titulo={TITULO[h]}>
         <button type="button" className="btn" title={`Abrir la tabla de ${TABLA[h]}`} onClick={() => abrirTabla(TABLA[h])}>
           <Table2 size={14} />
           Tabla
@@ -444,6 +447,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
         </>
       )}
 
+      {h === "inclinar" && <PlantillaInclinarPanel t={t.inclinar ?? {}} modelo={m} planta={planta} poner={(c) => setPlantillas({ ...t, inclinar: { ...t.inclinar, ...c } })} />}
       {h === "zapata" && <PlantillaZapataForm t={t} setPlantillas={setPlantillas} />}
       {h === "vigaCimentacion" && <PlantillaVigaCimentacionForm t={t} setPlantillas={setPlantillas} />}
       {h === "encepado" && <PlantillaEncepadoForm t={t} setPlantillas={setPlantillas} />}

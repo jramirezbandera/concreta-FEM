@@ -16,6 +16,7 @@ import type { EntradaLeyenda, Estilo, Vec2 } from "../../../src/agente/render/es
 import type { ModoAlzado } from "../../../src/agente/render/alzado.ts";
 import type { Alambrico } from "../../../src/visor/alambrico.ts";
 import type { Geometria3D } from "../../../src/visor/datos.ts";
+import type { Armaduras3D } from "../../../src/visor/armaduras3d.ts";
 import type { Diagramas3D } from "../../../src/visor/diagramas3d.ts";
 import type { MallaIsovalores } from "../../../src/visor/isovalores3d.ts";
 import type { Pilares3D } from "../../../src/visor/pilares3d.ts";
@@ -43,7 +44,7 @@ import { encepadosDibujo, type EncepadosDibujo } from "../../../src/editor/encep
 import { Motor, type Herramienta, type Vista } from "./motor.ts";
 import { Vista2D, type Dibujo2D, type Eventos2D, type Marca, type Margenes } from "./vista2d.ts";
 import type { GeometriaPlantilla } from "../plantilla/plantillas.ts";
-import { TIPOS_FILTRO, Vista3D, type Color3D, type Dibujo3D, type Eventos3D, type FiltroVista, type Modo3D, type Objetivo3D, type Sonda, type TipoFiltro } from "./vista3d.ts";
+import { TIPOS_FILTRO, Vista3D, type CajaSeccion, type Color3D, type Dibujo3D, type Eventos3D, type FiltroVista, type Modo3D, type Objetivo3D, type Sonda, type TipoFiltro } from "./vista3d.ts";
 import { textoApp } from "../fmt.ts";
 
 // ─── La celda y su contexto ─────────────────────────────────────────────────────────────────────
@@ -95,6 +96,18 @@ export function encuadrarCajaActiva(caja: readonly [number, number, number, numb
   v.encuadrar([x0 - m, y0 - m, x1 + m, y1 + m]);
 }
 
+/** Los nudos: lleva la vista activa, en cuanto sea un 3D con el modelo puesto, a una caja del modelo (m), mirada desde la esquina de delante. */
+export function mirarCaja3D(caja: CajaSeccion): void {
+  const hasta = performance.now() + 4000;
+  const intenta = (): void => {
+    const v = motorVisible?.motor.vista(motorVisible.activa());
+    if (v instanceof Vista3D && v.lista) return v.encuadrar([-0.55, -0.7, 0.62], caja);
+    if (performance.now() < hasta) window.setTimeout(intenta, 60);
+  };
+  // (la vista pasa a 3D al pintar React)
+  window.setTimeout(intenta, 0);
+}
+
 /** Para el banco de Chrome: el motor y sus vistas. */
 declare global {
   interface Window {
@@ -111,6 +124,8 @@ export interface FuentesVistas {
   alzado?: (v: EstadoVista, i: number) => ReactNode;
   /** Lo que va en la cabecera de una planta, tras la planta (qué se dibuja). */
   cabeceraPlanta?: (v: EstadoVista, i: number) => ReactNode;
+  /** El 3D lleva las barras del armado dentro del hormigón: el sólido, que las taparía, pasa a translúcido. */
+  barras3D?: boolean;
   /** Lo mismo en un 3D y en un alzado (I4: qué resultado se ve). */
   cabecera3D?: (v: EstadoVista, i: number) => ReactNode;
   /** La cabecera de un 3D del modelo, sin resultados (Cargas): con ella, el sólido se puede seguir eligiendo. */
@@ -465,13 +480,13 @@ function CeldaVista({ i, v, motor, fuentes, activa, varias }: { i: number; v: Es
           <>
             <Desplegable
               etiqueta="Modo del 3D"
-              valor={modo3dVisto(v.modo3d, !!fuentes.cabecera3D)}
+              valor={modo3dVisto(v.modo3d, !!fuentes.cabecera3D, fuentes.barras3D)}
               onCambio={(m) => poner(i, { modo3d: m })}
               opciones={MODOS_3D.map((m) => ({
                 id: m.id,
                 nombre: m.nombre,
-                disabled: (m.id === "analitico" && !e.compila) || (m.id === "solido" && !!fuentes.cabecera3D),
-                title: m.id === "analitico" && !e.compila ? (e.compilando ? "Compilando…" : "El modelo no compila") : m.id === "solido" && fuentes.cabecera3D ? "En Resultados, el sólido taparía los resultados: el translúcido lo deja ver detrás" : m.title,
+                disabled: (m.id === "analitico" && !e.compila) || (m.id === "solido" && (!!fuentes.cabecera3D || !!fuentes.barras3D)),
+                title: m.id === "analitico" && !e.compila ? (e.compilando ? "Compilando…" : "El modelo no compila") : m.id === "solido" && fuentes.barras3D ? "El sólido taparía las barras: el translúcido las deja ver" : m.id === "solido" && fuentes.cabecera3D ? "En Resultados, el sólido taparía los resultados: el translúcido lo deja ver detrás" : m.title,
               }))}
             />
             <SelectorPlanta estado={e} planta={planta} onPlanta={(p) => poner(i, { planta3d: p })} ninguna={fuentes.cabecera3D ? "Todas las plantas" : "Sin resaltar"} />
@@ -614,10 +629,11 @@ function CeldaVista({ i, v, motor, fuentes, activa, varias }: { i: number; v: Es
 
 /**
  * El modo con que se pinta un 3D: en Resultados (las vistas con cabecera de resultados), el sólido
- * pasa a alámbrico, como en SAP2000 y ETABS; el translúcido, si se pide, da el contexto detrás.
+ * pasa a alámbrico, como en SAP2000 y ETABS; el translúcido, si se pide, da el contexto detrás. Con las
+ * barras del armado (`barras`), el sólido pasa a translúcido.
  */
-export function modo3dVisto(modo: Modo3D, resultados: boolean): Modo3D {
-  return resultados && modo === "solido" ? "alambrico" : modo;
+export function modo3dVisto(modo: Modo3D, resultados: boolean, barras = false): Modo3D {
+  return modo !== "solido" ? modo : barras ? "translucido" : resultados ? "alambrico" : modo;
 }
 
 const NOMBRE_TIPO: Record<TipoVista, string> = { planta: "Planta", alzado: "Alzado", "3d": "3D" };
@@ -1027,6 +1043,8 @@ export function plantaVista(v: EstadoVista, calculado: boolean): VistaPlanta {
 
 /** Lo que añade un 3D con resultados (I4): diagramas, isovalores, pilares o reacciones, su leyenda, su estado y lo que hay bajo el cursor. */
 export interface Resultados3D {
+  /** Las barras del armado, dentro del hormigón translúcido. */
+  armaduras?: Armaduras3D | null;
   diagramas?: Diagramas3D | null;
   isovalores?: MallaIsovalores | null;
   pilares?: Pilares3D | null;
@@ -1069,7 +1087,7 @@ interface PropsFuente3D extends Resultados3D {
 }
 
 /** Un 3D en la vista de la celda. */
-export function Fuente3D({ dibujo = null, alambrico, solido = null, analitico = null, deformada = null, modo, eventos, cargando = false, aviso, diagramas = null, isovalores = null, pilares = null, reacciones = null, cargas = null, leyenda = null, alPasar, sonda = null, elegibles, clases = null }: PropsFuente3D) {
+export function Fuente3D({ dibujo = null, alambrico, solido = null, analitico = null, deformada = null, modo, eventos, cargando = false, aviso, armaduras = null, diagramas = null, isovalores = null, pilares = null, reacciones = null, cargas = null, leyenda = null, alPasar, sonda = null, elegibles, clases = null }: PropsFuente3D) {
   const { vista, v, varias, i } = useCelda();
   const { poner } = useVistas();
   const x = vista instanceof Vista3D ? vista : null;
@@ -1080,6 +1098,7 @@ export function Fuente3D({ dibujo = null, alambrico, solido = null, analitico = 
   useEffect(() => x?.ponerColor(v.color3d ?? "tipo"), [x, v.color3d]);
   const filtro = useRef(v.filtro);
   filtro.current = v.filtro;
+  useEffect(() => x?.ponerArmaduras(armaduras), [x, armaduras]);
   useEffect(() => x?.ponerDiagramas(diagramas), [x, diagramas]);
   useEffect(() => x?.ponerIsovalores(isovalores), [x, isovalores]);
   useEffect(() => x?.ponerPilares(pilares), [x, pilares]);
@@ -1127,7 +1146,7 @@ export function Fuente3DModelo({ deformada, modo, resultados, cargas, casetones,
   const e = proyecto.estado!;
   const alamb = usePedido(proyecto.cliente, { tipo: "alambrico" });
   // Con resultados, el sólido taparía lo pintado: pasa a alámbrico (`modo3dVisto`)
-  const modoEf: Modo3D = modo ?? modo3dVisto(v.modo3d, !!resultados);
+  const modoEf: Modo3D = modo ?? modo3dVisto(v.modo3d, !!resultados, resultados?.armaduras !== undefined);
   const quiereSolido = modoEf === "solido" || modoEf === "translucido";
   // CO5: con las zapatas del proyecto (fuera del modelo, en el pedido como el armado). Con las clases de
   // Comprobación, las mismas que su pedido: van triángulo a triángulo con este sólido

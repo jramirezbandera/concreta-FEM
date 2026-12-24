@@ -1,11 +1,13 @@
 /** VC3 (`docs/fem3d/viento-cubiertas.md` §9): el porche y los grandes huecos en las fichas, y el viento de una cara. */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { calcularViento } from "../../../src/compilador/viento.ts";
 import { casaConPorche } from "../../../src/pruebas/cubiertasViento.ts";
 import { recibidasPieza } from "../../../src/editor/cargasPieza.ts";
 import { ContextoVisor } from "../contexto.ts";
-import { HuecosFachada, PorcheFaldon, VientoCara } from "../editor/VientoCara.tsx";
+import { HuecosFachada, PorcheFaldon, VientoCara, VientoForjado } from "../editor/VientoCara.tsx";
 import { PropiedadesCargas, ResumenCaso } from "../pantallas/CargasPieza.tsx";
 
 beforeAll(() => {
@@ -62,6 +64,28 @@ describe("el viento de una cara", () => {
     fireEvent.click(screen.getByRole("radiogroup", { name: "Caso" }).querySelectorAll("button")[1]!);
     expect(b.container.textContent).toContain("con el viento dentro");
     expect(b.container.textContent).toContain("Con los huecos abiertos, dentro hay presión: cpi = 0,7");
+  });
+
+  it("un forjado inclinado enseña sus zonas y sus motivos, sin coeficientes a mano; uno horizontal dice por qué no", async () => {
+    const m = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "..", "ejemplos", "app", "madera.json"), "utf8")).modelo;
+    const v = calcularViento(m)!;
+    const datos = { definido: true, viento: v.viento, errores: v.errores, avisos: v.avisos };
+    const visor = { proyecto: { cliente: { pedir: () => Promise.resolve({ ok: true, valor: datos, ms: 1 }) }, estado: { huella: "h" } } };
+    const montar = (id: string) =>
+      render(
+        <ContextoVisor.Provider value={visor as never}>
+          <VientoForjado id={id} />
+        </ContextoVisor.Provider>,
+      );
+    const a = montar("C1");
+    await screen.findByText(/Cubierta a dos aguas/);
+    expect(a.container.querySelector("summary")!.dataset.valor).toMatch(/^de −1,68 a 0,33 kN\/m²$/);
+    expect(a.container.textContent).toContain("Viguetas de 2,2 m²");
+    expect(screen.queryByLabelText(/Coeficiente a mano/)).toBeNull();
+    a.unmount();
+    const b = montar("F1");
+    await screen.findByText(/No recibe viento como cubierta/);
+    expect(b.container.querySelector("summary")!.dataset.valor).toBe("no recibe");
   });
 
   it("VC4: la ficha dice qué ha tomado y por qué, con lo supuesto marcado", async () => {

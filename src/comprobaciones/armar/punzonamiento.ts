@@ -93,7 +93,9 @@ function proponerCercos(D: DemandaPunzonamiento, sin: ArmadoPunzonamiento, c0: C
   const fallan = c0.filas.filter((f) => f.estado === "fail");
   if (c0.pendientes.length) return { armadura: null, comprobacion: c0, probados: 0, motivo: c0.pendientes.map((p) => p.motivo).join("; ") };
   const ajenas = fallan.filter((f) => f.grupo !== "cercos");
-  const texto = (g: string) => (g === "placa" ? "no basta la placa del pilar de acero: hay que cambiar sus lados, su espesor o su cruceta" : g === "losa" ? "falta armadura de flexión en la losa junto al pilar (cuantía mínima)" : "no basta la sección: hay que aumentar el canto de la losa, el pilar o el ábaco");
+  const soporte = D.punta ? "espesor del muro" : "pilar";
+  const junto = D.punta ? "a la punta del muro" : "al pilar";
+  const texto = (g: string) => (g === "placa" ? "no basta la placa del pilar de acero: hay que cambiar sus lados, su espesor o su cruceta" : g === "losa" ? `falta armadura de flexión en la losa junto ${junto} (cuantía mínima)` : "no basta la sección: hay que aumentar el canto de la losa, el ${soporte} o el ábaco");
   // (el ábaco puede fallar sólo por uout: con cercos sigue fallando, y se dice abajo)
   const fijas = ajenas.filter((f) => !f.id.endsWith("/abaco-uout"));
   if (fijas.length) return { armadura: null, comprobacion: c0, probados: 0, motivo: [...new Set(fijas.map((f) => texto(f.grupo)))].join("; ") };
@@ -110,6 +112,6 @@ function proponerCercos(D: DemandaPunzonamiento, sin: ArmadoPunzonamiento, c0: C
   const quedan = ultima.filas.filter((f) => f.estado === "fail");
   const motivo = quedan.some((f) => f.id.endsWith("/abaco-uout"))
     ? "con armadura de punzonamiento, el perímetro a partir del que ya no hace falta se sale del ábaco: hay que agrandar el ábaco"
-    : "ninguna armadura de la tabla basta (con cercos, la resistencia no pasa de 1,5 veces la de la losa sin ellos): hay que aumentar el canto de la losa, el pilar, el ábaco o la armadura de flexión";
+    : `ninguna armadura de la tabla basta (con cercos, la resistencia no pasa de 1,5 veces la de la losa sin ellos): hay que aumentar el canto de la losa, el ${soporte}, el ábaco o la armadura de flexión`;
   return { armadura: null, comprobacion: c0, probados, motivo };
 }

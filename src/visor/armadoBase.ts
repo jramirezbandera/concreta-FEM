@@ -41,7 +41,7 @@ export interface BaseDibujada {
 type Region = Parameters<typeof trozosEnLosa>[0];
 
 /** La armadura base de una losa, por armaduras: las de la cara pedida («cercos», ninguna). */
-export function baseDibujada(l: Losa, a: Pick<ArmadoForjado, "base"> | undefined, region: Region, cara: "inferior" | "superior" | "cercos" | "todas" = "todas"): BaseDibujada[] {
+export function baseDibujada(l: Losa, a: Pick<ArmadoForjado, "base"> | undefined, region: Region, cara: "inferior" | "superior" | "cercos" | "todas" = "todas", maximas = BARRAS_BASE_MAXIMAS): BaseDibujada[] {
   const r: BaseDibujada[] = [];
   if (!a?.base || cara === "cercos" || l.contorno.length < 3) return r;
   const nervios = l.reticular ? nerviosLosa(l) : [];
@@ -68,7 +68,7 @@ export function baseDibujada(l: Losa, a: Pick<ArmadoForjado, "base"> | undefined
       const ts = l.contorno.map((q) => q[0] * n[0] + q[1] * n[1]);
       const [s0, s1, t0, t1] = [Math.min(...ss), Math.max(...ss), Math.min(...ts), Math.max(...ts)];
       const m = Math.max(1, Math.floor((t1 - t0) / sep + 1e-9));
-      una = Math.max(1, Math.ceil(m / BARRAS_BASE_MAXIMAS));
+      una = Math.max(1, Math.ceil(m / maximas));
       const primera = (t0 + t1) / 2 - ((m - 1) * sep) / 2;
       const en = (s: number, t: number): Vec2 => [s * d[0] + t * n[0], s * d[1] + t * n[1]];
       for (let i = 0; i < m; i += una) {

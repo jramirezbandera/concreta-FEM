@@ -8,7 +8,7 @@ import type { Despiece, FormaBarra, PosicionDespiece } from "../../../src/compro
 import { fmt } from "../fmt.ts";
 
 /** La forma de una barra, en un recuadro de w × h px: sus tramos con su largo en cm. */
-function Forma({ f, papel }: { f: FormaBarra; papel: PosicionDespiece["papel"] }) {
+export function Forma({ f, papel }: { f: FormaBarra; papel: PosicionDespiece["papel"] }) {
   if (papel === "cercos") return <span className="txt">cerco, {fmt(f.tramos[0]! * 100, 0)} cm de desarrollo</span>;
   // La dirección de cada tramo, girando a la izquierda (arriba en el dibujo) con cada giro; el más largo, en horizontal
   const mayor = f.tramos.indexOf(Math.max(...f.tramos));

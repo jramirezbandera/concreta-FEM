@@ -28,6 +28,7 @@
  * Puro: sin IO, sin React ni DOM.
  */
 import type { PlantillaAbaco } from "./abaco.ts";
+import type { PlantillaInclinar } from "./inclinar.ts";
 import type { PlantillaEncepado } from "./encepado.ts";
 import type { PlantillaZapata } from "./zapata.ts";
 import type { PlantillaZapataCorrida } from "./zapataCorrida.ts";
@@ -115,6 +116,8 @@ export interface Plantillas {
   zapataCorrida?: PlantillaZapataCorrida;
   /** IN (`zonaIncendio.ts`): la Zona de incendio. */
   zonaIncendio?: PlantillaZonaIncendio;
+  /** LI (`inclinar.ts`): Inclinar un forjado que ya está. */
+  inclinar?: PlantillaInclinar;
 }
 
 /** Un punto de lo que se dibuja; `pilar`, si se enganchó a uno. */

@@ -11,10 +11,6 @@ import { describe, expect, it } from "vitest";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { ComprobacionesInforme } from "../agente/informe.ts";
 import type { Proyecto } from "../agente/proyecto.ts";
-import { compilar } from "../compilador/compilar.ts";
-import { Consultas } from "../compilador/consultas.ts";
-import type { ModeloFisico } from "../compilador/fisico.ts";
-import { cotasPlantas } from "../compilador/cotas.ts";
 import { copiarGrupo, gruposArmado } from "../editor/armadoBarras.ts";
 import { geometriaZapata } from "../editor/zapatas.ts";
 import { enPapel, esquinasTexto, mPorMm, partesCota, type Lamina } from "./dibujo.ts";
@@ -22,50 +18,13 @@ import { motivosBorrador } from "./estado.ts";
 import { juegoPlanos, type ProyectoPlanos } from "./juego.ts";
 import { murosPlano } from "./muros.ts";
 import { pilaresDespiezados } from "./pilares.ts";
+import { armadoDePrueba as armadoDe, consultasDePrueba as consultas } from "../pruebas/armadoDePrueba.ts";
 import { sePisan } from "./rotulos.ts";
 import { zonasLamina } from "./zonas.ts";
 
 const RAIZ = join(import.meta.dirname, "..", "..");
 const leer = (n: string) => JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto;
-const consultas = (m: ModeloFisico, opciones?: Proyecto["opciones"]) => {
-  const c = compilar(m, opciones);
-  if (!c.valido) throw new Error(c.diagnosticos.map((d) => d.mensaje).join("\n"));
-  return new Consultas(m, c, new Array(c.modelo.casos.length) as never, opciones ?? {});
-};
 const b = (diametro: number, separacion: number) => ({ diametro, separacion });
-
-/** Un armado para todos los pilares, los muros y su cimentación: lo que se dibuja no depende de que cumpla. */
-function armadoDe(f: ModeloFisico): ArmadoProyecto {
-  const plantas = f.plantas.map((p) => p.id);
-  const cotas = cotasPlantas(f.plantas);
-  const hormigon = (s: string) => {
-    const x = f.secciones.find((y) => y.id === s);
-    return x && x.forma === "rectangular" && f.materiales.find((m) => m.id === x.material)?.tipo === "hormigon";
-  };
-  const pilares: Record<string, object> = {};
-  for (const p of f.pilares ?? []) if (hormigon(p.seccion)) pilares[p.id] = Object.fromEntries(plantas.slice(plantas.indexOf(p.hasta), plantas.indexOf(p.desde)).map((c, i) => [c, { esquinas: 16, caraB: { n: 1 + (i % 2), diametro: 12 }, caraH: { n: 1, diametro: 12 }, cercos: b(8, 150), ...(i ? { cercosPie: b(8, 100) } : {}) }]));
-  const muros: Record<string, object> = {};
-  for (const w of f.muros ?? []) {
-    const z = cotas[plantas.indexOf(w.desde)]!;
-    muros[w.id] = {
-      vertical: { izquierda: b(10, 200), derecha: b(12, 200) },
-      horizontal: { izquierda: b(10, 150), derecha: b(10, 200) },
-      refuerzos: [{ direccion: "vertical", cara: "izquierda", s: [0, 1], z: [z, z + 1.2], barras: b(12, 200) }, { direccion: "vertical", cara: "derecha", s: [0.2, 1.2], z: [z + 0.4, z + 1.5], barras: b(16, 200) }],
-      horquillas: { diametro: 6, porM2: 4 },
-      dinteles: Object.fromEntries((w.huecos ?? []).map((_, i) => [`${w.id}:H${i + 1}`, { inferior: { n: 2, diametro: 16 }, superior: { n: 2, diametro: 12 }, cercos: b(8, 150) }])),
-    };
-  }
-  const ultima = plantas[plantas.length - 1]!;
-  const enMuro = (x: number, y: number) => (f.muros ?? []).some((w) => w.puntos.slice(1).some((q, i) => {
-    const a = w.puntos[i]!;
-    const [dx, dy] = [q[0]! - a[0]!, q[1]! - a[1]!];
-    const t = Math.min(1, Math.max(0, ((x - a[0]!) * dx + (y - a[1]!) * dy) / (dx * dx + dy * dy)));
-    return Math.hypot(x - a[0]! - t * dx, y - a[1]! - t * dy) < 0.5;
-  }));
-  const zapatas = Object.fromEntries((f.pilares ?? []).filter((p) => p.desde === ultima && geometriaZapata(f, p.id) && !enMuro(p.x, p.y)).map((p, i) => [p.id, { B: 2 + 0.25 * (i % 3), L: 2, h: 0.5, inferior: { x: b(16, 200), y: b(16, 225) } }]));
-  const zapatasCorridas = Object.fromEntries((f.muros ?? []).map((w) => [w.id, { vueloIzquierda: 0.6, vueloDerecha: 0.4, h: 0.5, inferior: { transversal: b(12, 200), longitudinal: b(12, 250) } }]));
-  return { pilares, muros, zapatas, zapatasCorridas } as unknown as ArmadoProyecto;
-}
 
 /** Ningún texto pisa a otro ni se sale de la hoja. */
 function seLee(l: Lamina): void {
@@ -109,6 +68,27 @@ describe.each(["vivienda", "viviendas", "muestrario", "nucleo", "edificio"])("PL
     expect(new Set(de("cimentacion").map((x) => x.clave))).toEqual(new Set([...Object.keys(proyecto.armado!.zapatas!), ...Object.keys(proyecto.armado!.zapatasCorridas!).map((m) => `ZK:${m}`)]));
     expect(new Set(de("muros").map((x) => x.pieza))).toEqual(new Set(Object.keys(proyecto.armado!.muros!)));
     for (const m of murosPlano(p.modelo, proyecto.armado, p.obra).muros) m.tramos.forEach((_x, i) => expect(ls.flatMap(textos).some((t) => t.startsWith(`Muro ${m.g.muro}${m.tramos.length > 1 ? `, tramo ${i + 1}` : ""}`))).toBe(true));
+  });
+
+  it("las barras de los alzados de los muros son las de sus despieces: ni una de más ni de menos", () => {
+    const suma = new Map<string, number>();
+    for (const l of ls.filter((x) => x.tipo === "muros"))
+      for (const v of l.ventanas) for (const t of v.dibujo.primitivas) {
+        const m = t.tipo === "texto" ? /^(\d+)Ø(\d+) L=([\d,]+)$/.exec(t.texto) : null;
+        if (m) suma.set(m[2]!, (suma.get(m[2]!) ?? 0) + Number(m[1]) * Number(m[3]!.replace(",", ".")));
+      }
+    const debe = new Map<string, number>();
+    for (const m of murosPlano(p.modelo, proyecto.armado, p.obra).muros) for (const x of m.despiece.posiciones) debe.set(String(x.diametro), (debe.get(String(x.diametro)) ?? 0) + x.n * Math.round(x.largo * 100));
+    expect([...suma.keys()].sort()).toEqual([...debe.keys()].sort());
+    for (const [d, n] of debe) expect(Math.abs(suma.get(d)! - n), `Ø${d}`).toBeLessThanOrEqual(1);
+  });
+
+  it("cada refuerzo de un muro dice en su alzado lo que es", () => {
+    const ts = ls.filter((l) => l.tipo === "muros").flatMap(textos);
+    for (const m of murosPlano(p.modelo, proyecto.armado, p.obra).muros)
+      for (const x of m.despiece.posiciones.filter((y) => y.papel === "refuerzo")) expect(ts.some((t) => t.startsWith(`${x.marca}: refuerzo`)), `${m.g.muro}: ${x.marca}`).toBe(true);
+    // Sin el número del refuerzo, que no es el de su barra
+    expect(ts.filter((t) => /refuerzo \d/i.test(t))).toEqual([]);
   });
 
   it("el acero del cuadro de pilares es el de sus despieces", () => {

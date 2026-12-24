@@ -124,7 +124,7 @@ function cuadros(p: ProyectoPlanos, suyas: readonly Pieza[], corridas: readonly 
     ...(zapatas ? ["En la planta, una barra de cada dirección y, en perpendicular, el ancho en que se reparten; sus patillas, abatidas. Las de x van debajo.", "Las que tienen las mismas medidas y el mismo armado se dibujan una vez."] : []),
     ...(encepados ? ["Los tirantes de un encepado van sobre los micropilotes, hasta sus caras, y suben por ellas para anclarse. Su acero no está en el cuadro."] : []),
     ...(encepados ? [] : ["Las esperas van desde la parrilla hasta su solape con las barras de arriba."]),
-    ...(suyas.some((x) => x.tipo === "corrida") ? ["Las zapatas de los muros, en sección y vistas en el sentido del muro: su izquierda y su derecha, y sus tramos, en el esquema de los muros."] : []),
+    ...(suyas.some((x) => x.tipo === "corrida") ? ["Las zapatas de los muros, en sección y vistas en el sentido del muro: sus caras y sus tramos, en el esquema de los muros."] : []),
     `${encepados && !zapatas ? "Los encepados" : "Las zapatas"} apoyan sobre una capa de hormigón de limpieza, que no se dibuja.`,
   ];
   return [

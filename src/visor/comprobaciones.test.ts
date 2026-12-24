@@ -605,6 +605,11 @@ describe("CO6: las comprobaciones en el worker", () => {
     const [sup, inf] = [zs(1), zs(0)];
     if (sup.length && inf.length) expect(Math.min(...sup)).toBeGreaterThan(Math.min(...inf));
     // Con una sola cara, sólo la suya
+    // El armado en 3D: con sus barras, los mismos refuerzos se eligen
+    const b = await pedir<import("./armaduras3d.ts").Armaduras3D>({ tipo: "armaduras-3d", de: ["losas"], armado: a });
+    expect(b.barras).toBeGreaterThan(0);
+    expect(b.piezas.every((x) => x.que === "losa")).toBe(true);
+    for (const o of b.objetos.filter((x) => /\/R\d+$/.test(x))) expect(d.objetos).toContain(o);
     const soloInf = await pedir<import("./diagramas3d.ts").Diagramas3D>({ tipo: "armado-losas-3d", planta: null, armado: a, cara: "inferior" });
     expect([...soloInf.signoLinea].every((x) => x === 0)).toBe(true);
   });
@@ -627,6 +632,61 @@ describe("CO6: las comprobaciones en el worker", () => {
     // Cada línea, horizontal; y las de una planta, por encima de las de las plantas de debajo
     for (let i = 0; i < n; i++) expect(d.lineas[6 * i + 2]).toBe(d.lineas[6 * i + 5]);
     expect(d.leyenda.length).toBeGreaterThan(0);
+  });
+
+  it("los nudos: cada pilar con vigas en su planta, y la flexión de la que pasa por dentro sale de su comprobación", async () => {
+    const a = propuesto.armado;
+    const r = await pedir<import("./nudos.ts").DatosNudos>({ tipo: "nudos", armado: a, obra: OBRA });
+    expect(r.nudos.length).toBeGreaterThan(0);
+    expect(new Set(r.nudos.map((n) => n.clave)).size).toBe(r.nudos.length);
+    const fichas = new Map((await tabla("vigas", a)).partes.map((p) => [p.clave, p]));
+    let bajan = 0;
+    for (const n of r.nudos) {
+      expect(modelo.pilares!.some((p) => p.id === n.pilar)).toBe(true);
+      expect(n.contorno.length).toBeGreaterThan(3);
+      for (const c of n.capas) {
+        if (c.baja > 0.5) expect(c.bajo.length).toBeGreaterThan(0);
+        if (!c.perdida) continue;
+        bajan++;
+        expect(fichas.has(c.perdida.clave)).toBe(true);
+        expect(c.perdida.despues).toBeGreaterThan(c.perdida.antes);
+        expect(c.perdida.despues).toBeLessThan(1.35 * c.perdida.antes);
+      }
+      expect(n.notas.some((x) => x.mal)).toBe(n.estado !== "cabe");
+    }
+    expect(bajan).toBeGreaterThan(0);
+    // Un aviso por nudo con algo que resolver, nunca un error
+    expect(r.avisos.map((x) => x.ids![0])).toEqual(r.nudos.filter((n) => n.estado !== "cabe").map((n) => n.pilar));
+    expect(r.avisos.every((x) => x.severidad === "aviso")).toBe(true);
+    // Las barras colocadas en el 3D: las mismas, y en rojo sólo las de los nudos en que no caben
+    const de = ["pilares", "vigas"] as const;
+    const [sin, con] = [await pedir<import("./armaduras3d.ts").Armaduras3D>({ tipo: "armaduras-3d", de: [...de], armado: a, obra: OBRA }), await pedir<import("./armaduras3d.ts").Armaduras3D>({ tipo: "armaduras-3d", de: [...de], armado: a, obra: OBRA, nudos: {} })];
+    expect(con.barras).toBe(sin.barras);
+    expect(con.leyenda.some((x) => x.texto === "No cabe en el nudo")).toBe(r.nudos.some((n) => n.estado === "no-cabe"));
+    // Sin armado, nada que revisar
+    const nada = await pedir<import("./nudos.ts").DatosNudos>({ tipo: "nudos" });
+    expect(nada).toMatchObject({ nudos: [], sinArmado: true });
+  });
+
+  it("un nudo dado por resuelto deja de avisar, y vuelve a avisar si cambian sus barras", async () => {
+    // Una viga con muchas barras arriba: no caben entre las del pilar
+    const viga = Object.keys(propuesto.armado.vigas!)[0]!;
+    const con = (n: number): ArmadoProyecto => ({ ...propuesto.armado, vigas: { ...propuesto.armado.vigas, [viga]: propuesto.armado.vigas![viga]!.map((v) => v && { ...v, superior: { n, diametro: 20 }, superiorInicio: { n, diametro: 20 }, superiorFin: { n, diametro: 20 } }) } });
+    const ver = (a: ArmadoProyecto) => pedir<import("./nudos.ts").DatosNudos>({ tipo: "nudos", armado: a, obra: OBRA });
+    const r = await ver(con(8));
+    const n = r.nudos.find((x) => x.estado === "no-cabe")!;
+    expect(n.resuelto).toBeNull();
+    expect(n.barras).toMatch(/arriba 8Ø20 \(caben \d\).*pilar \d+Ø/);
+    const nudosResueltos = { [n.pilar]: { [n.planta]: { barras: n.barras } } };
+    const suyos = (d: typeof r) => d.nudos.find((x) => x.clave === n.clave)!;
+    const dado = await ver({ ...con(8), nudosResueltos });
+    expect(suyos(dado)).toMatchObject({ estado: "no-cabe", resuelto: "si" });
+    expect(dado.avisos).toHaveLength(r.avisos.length - 1);
+    const otra = await ver({ ...con(9), nudosResueltos });
+    expect(suyos(otra).resuelto).toBe("cambiado");
+    expect(otra.avisos.some((x) => x.mensaje.includes("Estaba dado por resuelto"))).toBe(true);
+    // La tabla de vigas no cambia por darlo por resuelto
+    expect((await tabla("vigas", { ...con(8), nudosResueltos })).partes).toEqual((await tabla("vigas", con(8))).partes);
   });
 
   it("sin resultados no hay comprobaciones", async () => {

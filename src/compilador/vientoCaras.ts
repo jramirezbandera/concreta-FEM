@@ -21,6 +21,10 @@
  *   sentido que se resta a lo de fuera en todas las caras del recinto. Los casos, con ella y sin ella: el portón puede
  *   estar cerrado. Sin huecos, el edificio está cerrado.
  *
+ * - **Los forjados inclinados** (§12, `vientoForjados.ts`): las losas y los paños de viguetas que hacen de cubierta llevan
+ *   las mismas zonas, como cargas de superficie en vez de en unas barras. Sus paredes van en el viento de los forjados.
+ *   Si la cubierta no es de una, dos ni cuatro aguas, cada agua va como si estuviera sola (la D.5).
+ *
  * Presión positiva: contra la cara, hacia dentro. Puro: sin IO.
  */
 import type { Vec3 } from "../motor/modelo.ts";
@@ -29,10 +33,11 @@ import { CF_UN_AGUA, coeficiente, coeficienteFachada, coeficienteMarquesina, cpe
 import { puntosBarra } from "./barras.ts";
 import { cotasPlantas } from "./cotas.ts";
 import { contornoCubierta, faldonesDe, geometriaFachada, juntos, PIE, plantaRigida, repartirFachada, sinFachada, type GeometriaFachada } from "./fachadas.ts";
-import { cargasDeReparto, geometriaFaldon, repartirFaldon, type CampoFaldon, type CargaPieza, type GeometriaFaldon, type TramoFaldon } from "./faldones.ts";
-import type { CpeAMano, ModeloFisico, Vec2 } from "./fisico.ts";
+import { cargasDeReparto, geometriaFaldon, repartirFaldon, type CampoFaldon, type GeometriaFaldon, type TramoFaldon } from "./faldones.ts";
+import type { CargaFisica, CpeAMano, ModeloFisico, Vec2 } from "./fisico.ts";
 import { decisionesCubierta, decisionesFachada, decisionesPorche, motivosCasos, partesCaso, type Decision, type FormaCubierta } from "./motivosViento.ts";
-import { puntoEnPoligono, recorteRegionConvexo } from "./poligonos.ts";
+import { momentosInterseccion, puntoEnPoligono, recorteRegionConvexo } from "./poligonos.ts";
+import { forjadosCubierta, type CargaZona, type ForjadoCubierta } from "./vientoForjados.ts";
 
 export interface ProblemaCara {
   codigo: string;
@@ -51,7 +56,7 @@ export const SENTIDOS: readonly { id: Sentido; eje: 0 | 1; signo: 1 | -1 }[] = [
 /** Una zona de una cara en un caso. */
 export interface ZonaCara {
   zona: string;
-  /** cpe con A ≥ 10 m² y con A ≤ 1 m². */
+  /** cpe con A ≥ 10 m² y con A ≤ 1 m²; en un forjado, los dos el suyo. */
   cpe10: number;
   cpe1: number;
   /** m² reales. */
@@ -89,6 +94,8 @@ export interface CaraViento {
   pendiente?: number;
   /** Un porche: los coeficientes suman las dos caras del tablero. */
   abierta?: true;
+  /** Un forjado inclinado, losa o paño: no lleva coeficientes a mano. */
+  forjado?: "losa" | "pano";
   /** El área de influencia con la que se toma el cpe de cada pieza, m². */
   influencia: Readonly<Record<string, number>>;
   /** Los faldones de su cubierta, con él; en una fachada, sólo ella. */
@@ -113,7 +120,7 @@ export interface VarianteViento {
   /** Lo que lleva, con su motivo (VC4). */
   partes: readonly Decision[];
   /** Cargas en las piezas; su id y su caso, sin poner: `cargas(caso)`. */
-  cargas(caso: string): CargaPieza[];
+  cargas(caso: string): CargaFisica[];
   /** Lo que las fachadas pasan a un forjado con diafragma por su pie: kN y su momento respecto al origen, kN·m. */
   pies: readonly { planta: string; F: Vec2; Mz: number }[];
 }
@@ -125,6 +132,8 @@ export interface VientoCaras {
   caras: CaraViento[];
   /** Las plantas sin diafragma rígido cuyo viento recogen las fachadas: no van en el viento de los forjados. */
   plantas: ReadonlySet<string>;
+  /** Los forjados inclinados con su viento por zonas: en el de los forjados, de su cubierta sólo cuentan las paredes. */
+  forjados: ReadonlySet<string>;
   /** La coronación más alta sobre la rasante, m. */
   coronacion: number;
   errores: ProblemaCara[];
@@ -145,6 +154,20 @@ const uni = (a: Vec2): Vec2 => {
   const l = Math.hypot(a[0], a[1]);
   return Math.abs(a[0]) < 1e-9 * l ? [0, Math.sign(a[1])] : Math.abs(a[1]) < 1e-9 * l ? [Math.sign(a[0]), 0] : [a[0] / l, a[1] / l];
 };
+
+/** El rectángulo que envuelve a un contorno, partido por unas rectas en celdas convexas. */
+function celdasPorLineas(contorno: readonly Vec2[], lineas: readonly (readonly [Vec2, Vec2])[]): Vec2[][] {
+  const [x, y] = [extension(contorno, [1, 0]), extension(contorno, [0, 1])];
+  let r: Vec2[][] = [[[x[0] - 1, y[0] - 1], [x[1] + 1, y[0] - 1], [x[1] + 1, y[1] + 1], [x[0] - 1, y[1] + 1]]];
+  for (const [p, q] of lineas) {
+    const [kx, ky] = [-(q[1] - p[1]), q[0] - p[0]];
+    const l = Math.hypot(kx, ky);
+    if (!(l > 0)) continue;
+    const c = (kx * p[0] + ky * p[1]) / l;
+    r = r.flatMap((z) => [aEsteLado(z, [kx / l, ky / l, c]), aEsteLado(z, [-kx / l, -ky / l, -c])].filter((s) => s.length));
+  }
+  return r;
+}
 
 /** El eje, X o Y, del que está más cerca una dirección. A 45° justos, uno para cada una de dos perpendiculares. */
 function ejeCercano(v: Vec2): 0 | 1 {
@@ -222,11 +245,18 @@ function aEsteLado(p: readonly Vec2[], [kx, ky, c]: readonly [number, number, nu
 
 /** Las zonas dibujadas en un contorno: cada una, sin lo que ya es de las de antes. */
 function contornosZonas(contorno: readonly Vec2[], E: Ejes, rs: readonly Rect[]): Map<string, Vec2[][]> {
+  const r = new Map<string, Vec2[][]>();
+  for (const c of celdasZonas(contorno, E, rs)) r.set(c.zona, [...(r.get(c.zona) ?? []), ...c.contornos]);
+  return r;
+}
+
+/** Lo mismo en celdas convexas, que pasan del contorno: lo de dentro, en `contornos`. */
+function celdasZonas(contorno: readonly Vec2[], E: Ejes, rs: readonly Rect[]): { zona: string; celda: Vec2[]; contornos: Vec2[][] }[] {
   // Del rectángulo que lo envuelve se va quitando cada zona, que es convexa: lo que sobra, en trozos convexos
   const ps = contorno.map((q) => enEjes(E, q));
   const [x, y] = [extension(ps, [1, 0]), extension(ps, [0, 1])];
   let quedan: Vec2[][] = [[[x[0] - 1, y[0] - 1], [x[1] + 1, y[0] - 1], [x[1] + 1, y[1] + 1], [x[0] - 1, y[1] + 1]]];
-  const r = new Map<string, Vec2[][]>();
+  const r: { zona: string; celda: Vec2[]; contornos: Vec2[][] }[] = [];
   for (const z of rs) {
     const ls = limites(z);
     const siguen: Vec2[][] = [];
@@ -236,8 +266,9 @@ function contornosZonas(contorno: readonly Vec2[], E: Ejes, rs: readonly Rect[])
         siguen.push(p);
         continue;
       }
-      const suyos = recortar(contorno, dentro.map((q) => deEjes(E, q)));
-      if (suyos.length) r.set(z.zona, [...(r.get(z.zona) ?? []), ...suyos]);
+      const celda = dentro.map((q) => deEjes(E, q));
+      const suyos = recortar(contorno, celda);
+      if (suyos.length) r.push({ zona: z.zona, celda, contornos: suyos });
       let resto: Vec2[] = [...p];
       for (const l of ls) {
         const fuera = aEsteLado(resto, [-l[0], -l[1], -l[2]]);
@@ -686,7 +717,9 @@ export function calcularVientoCaras(m: ModeloFisico, v: { qb: number; aspereza: 
 function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; rasante: number }): VientoCaras | null {
   const fs = m.faldones ?? [];
   const fa = m.fachadas ?? [];
-  if (!fs.length && !fa.length) return null;
+  const forjados = forjadosCubierta(m, v.rasante);
+  if (!fs.length && !fa.length && !forjados.length) return null;
+  const conZonas = new Set<string>();
   const errores: ProblemaCara[] = [];
   const avisos: ProblemaCara[] = [];
   const ejes = ejesPiezas(m);
@@ -694,7 +727,8 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
   for (const f of fs) for (const s of Object.keys(f.cpe ?? {})) if (amano(f.cpe, s as Sentido) === null || !SENTIDOS.some((x) => x.id === s)) errores.push({ codigo: "viento/cpe", mensaje: `El faldón ${f.id}: su coeficiente de viento «${s}» tiene que ser un número, en +X, -X, +Y o -Y.`, ids: [f.id] });
   for (const f of fa) for (const s of Object.keys(f.cpe ?? {})) if (amano(f.cpe, s as Sentido) === null || !SENTIDOS.some((x) => x.id === s)) errores.push({ codigo: "viento/cpe", mensaje: `La fachada ${f.id}: su coeficiente de viento «${s}» tiene que ser un número, en +X, -X, +Y o -Y.`, ids: [f.id] });
 
-  type Parte = { tramos: TramoFaldon[]; F: Vec3; id: string };
+  /** `superficies`, en un forjado: `k`, el coeficiente de cada celda, y `area`, lo que tiene del forjado en planta. */
+  type Parte = { tramos: TramoFaldon[]; F: Vec3; id: string; superficies?: { base: Pick<CargaZona, "planta" | "losa" | "pano">; celdas: { celda: Vec2[]; k: number; area: number }[] } };
   /** Lo que distingue a los casos de un sentido: los signos, si entra el viento en el edificio y el reparto en los porches. */
   interface RepartoViento {
     barlovento: Signo;
@@ -730,17 +764,18 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
     const h = g.fachada.huecos;
     if (h !== undefined && !(h >= 0 && h <= g.pared.area * 1.02)) errores.push({ codigo: "viento/huecos", mensaje: `La fachada ${g.fachada.id} mide ${coma(g.pared.area, 1)} m²: sus grandes huecos no pueden sumar ${coma(h, 1)}.`, ids: [g.fachada.id] });
   }
-  if (errores.length) return { variantes: [], motivos: { signos: false, interior: [], porches: false }, caras: [], plantas, coronacion, errores, avisos };
+  if (errores.length) return { variantes: [], motivos: { signos: false, interior: [], porches: false }, caras: [], plantas, forjados: conZonas, coronacion, errores, avisos };
 
-  for (const planta of new Set([...fs, ...fa].map((x) => x.planta))) {
+  for (const planta of new Set([...fs, ...fa, ...forjados.map((x) => x.g.faldon)].map((x) => x.planta))) {
     const k = m.plantas.findIndex((p) => p.id === planta);
     const todos = faldonesDe(m, planta);
     const [gs, porches] = [todos.filter((g) => !g.faldon.abierta), todos.filter((g) => g.faldon.abierta)];
     // Sólo con porches, nada recoge el viento por delante: sus pilares, como mucho
-    if (porches.length && !gs.length && !plantaRigida(m, planta)) plantas.add(planta);
+    const inclinados = forjados.filter((x) => x.g.faldon.planta === planta);
+    if (porches.length && !gs.length && !inclinados.length && !plantaRigida(m, planta)) plantas.add(planta);
     const suyas = [...geometrias.values()].filter((g) => g.fachada.planta === planta);
-    const altos = [...(gs.length || suyas.length ? gs : porches).flatMap((g) => g.faldon.contorno.map((q) => g.plano[0] * q[0] + g.plano[1] * q[1] + g.plano[2])), ...suyas.flatMap((g) => g.pared.faldon.contorno.map((q) => q[1]))];
-    const recinto = recintoDe(m, k, suyas, gs.flatMap((g) => [...g.faldon.contorno]));
+    const altos = [...(gs.length || suyas.length || inclinados.length ? [...gs, ...inclinados.map((x) => x.g)] : porches).flatMap((g) => g.faldon.contorno.map((q) => g.plano[0] * q[0] + g.plano[1] * q[1] + g.plano[2])), ...suyas.flatMap((g) => g.pared.faldon.contorno.map((q) => q[1]))];
+    const recinto = recintoDe(m, k, suyas, [...gs, ...inclinados.map((x) => x.g)].flatMap((g) => [...g.faldon.contorno]));
     const hPlanta = Math.max(...altos) - v.rasante;
     if (!(hPlanta > 0)) {
       errores.push({ codigo: "viento/bajo-rasante", mensaje: `La cubierta y las fachadas de ${planta} están por debajo de la rasante: no reciben viento.`, ids: [planta] });
@@ -838,6 +873,22 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
       for (const a of c.aguas) for (const g of a.faldones) ponerFaldon(g, ids, h, ce, c.forma === "limahoya" ? -g.pendiente : g.pendiente, (w) => zonasAgua(c, a, w, h), alerosDe, (b, dosSignos) => decisionesCubierta({ ...b, forma: c.forma, pendiente: g.pendiente, girada: giro(c), alero: tieneAlero(g), dosSignos, huecos: conHuecos.map((x) => ({ id: x.fachada.id, area: x.fachada.huecos! })) }));
     }
 
+    // Los forjados inclinados: si la forma no está en las tablas, cada agua por su cuenta
+    for (const c0 of cubiertas(inclinados.map((x) => x.g))) {
+      const todosC = c0.aguas.flatMap((a) => a.faldones.map((f) => f.faldon.id));
+      for (const c of c0.forma === "otra" ? c0.aguas.map((a): Cubierta => ({ aguas: [a], forma: "un-agua", puntos: a.faldones.flatMap((f) => [...f.faldon.contorno]) })) : [c0]) {
+        const h = Math.max(...c.aguas.flatMap((a) => a.faldones.flatMap((f) => f.faldon.contorno.map((q) => f.plano[0] * q[0] + f.plano[1] * q[1] + f.plano[2])))) - v.rasante;
+        if (!(h > 0)) continue;
+        const ce = coeficienteExposicion(h, v.aspereza);
+        for (const a of c.aguas)
+          for (const g of a.faldones) {
+            const f = inclinados.find((x) => x.g === g)!;
+            conZonas.add(g.faldon.id);
+            ponerFaldon(g, todosC, h, ce, c.forma === "limahoya" ? -g.pendiente : g.pendiente, (w) => zonasAgua(c, a, w, h), alerosDe, (b, dosSignos) => decisionesCubierta({ ...b, forma: c.forma, pendiente: g.pendiente, girada: giro(c), alero: tieneAlero(g), dosSignos, huecos: conHuecos.map((x) => ({ id: x.fachada.id, area: x.fachada.huecos! })), forjado: { tipo: f.tipo, area: f.influencia, sola: c0.forma === "otra" } }), f);
+          }
+      }
+    }
+
     for (const c of cubiertas(porches)) {
       const suyos = c.aguas.flatMap((a) => a.faldones);
       const ids = suyos.map((f) => f.faldon.id);
@@ -869,20 +920,20 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
     }
 
     /** Una cara de cubierta con sus zonas. `aleros`, lo que le da por debajo; un porche no lo lleva: ya va en sus coeficientes. */
-    function ponerFaldon(g: GeometriaFaldon, conjunto: readonly string[], h: number, ce: number, alfa: number, zonas: (w: (typeof SENTIDOS)[number], r: RepartoViento) => ZonasFaldon, aleros: typeof alerosDe | null, decide: (b: { con: string[]; aMano: Sentido[]; h: number; qb: number; ce: number; qe: number }, dosSignos: boolean) => Decision[]): void {
+    function ponerFaldon(g: GeometriaFaldon, conjunto: readonly string[], h: number, ce: number, alfa: number, zonas: (w: (typeof SENTIDOS)[number], r: RepartoViento) => ZonasFaldon, aleros: typeof alerosDe | null, decide: (b: { con: string[]; aMano: Sentido[]; h: number; qb: number; ce: number; qe: number }, dosSignos: boolean) => Decision[], forjado?: ForjadoCubierta): void {
       // El viento también da en las claraboyas, que lo pasan a su marco
       const ciego = { ...g, region: { contorno: g.faldon.contorno, huecos: [] } };
-      const u = repartirFaldon(ciego);
+      const u = forjado ? { ok: true as const, tramos: [] as TramoFaldon[] } : repartirFaldon(ciego);
       if (!u.ok) {
         errores.push(u.problema);
         return;
       }
-      const influencia = areasInfluencia(ejes, u.tramos, g.crece, false);
+      const influencia = forjado ? { [g.faldon.id]: forjado.influencia } : areasInfluencia(ejes, u.tramos, g.crece, false);
       const qe = v.qb * ce;
       const F: Vec3 = [-g.normal[0] * qe * g.crece, -g.normal[1] * qe * g.crece, -g.normal[2] * qe * g.crece];
       const total = area(g.faldon.contorno) * g.crece;
       caras.push({
-        datos: { id: g.faldon.id, tipo: "faldon", planta, h, ce, qe, area: total, pendiente: alfa, ...(aleros ? {} : { abierta: true as const }), conjunto, influencia },
+        datos: { id: g.faldon.id, tipo: "faldon", planta, h, ce, qe, area: total, pendiente: alfa, ...(aleros ? {} : { abierta: true as const }), ...(forjado ? { forjado: forjado.tipo } : {}), conjunto, influencia },
         decide: (dosSignos) => decide({ con: conjunto.filter((x) => x !== g.faldon.id), aMano: escritos(g.faldon.cpe), h, qb: v.qb, ce, qe }, dosSignos),
         enCaso(w, r1) {
           const mano = amano(g.faldon.cpe, w.id);
@@ -892,6 +943,25 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
           const alero = aleros?.get(w.id);
           // La de dentro va con la presión de la planta, que puede ser más alta que esta cubierta
           const cpi = aleros && r1.interior ? ((cpiDe.get(w.id) ?? 0) * ceF) / ce : 0;
+          // En un forjado hay un área para todo él: su coeficiente, y no los dos de la tabla
+          const extremos = (zona: string): Extremos => (forjado ? ((c) => [c, c] as const)(cpeArea(de(zona), forjado.influencia)) : de(zona));
+          const cara = {
+            zonas: [...contornosZonas(g.faldon.contorno, z.E, z.rects)].map(([zona, contornos]) => ({ zona, cpe10: extremos(zona)[0], cpe1: extremos(zona)[1], area: contornos.reduce((s, p) => s + area(p), 0) * g.crece, contornos })),
+            aMano: false,
+            ...(cpi ? { cpi } : {}),
+            tabla: z.nombre,
+          };
+          if (forjado) {
+            // Las zonas y, aparte, lo de debajo: el alero o la presión de dentro
+            const A = influencia[g.faldon.id]!;
+            const medio = (p: readonly Vec2[]): Vec2 => [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length];
+            const debajo = (alero && (cpi || tieneAlero(g)) ? celdasPorLineas(g.faldon.contorno, unicas(alero.lineas)) : []).map((celda) => ((P) => ({ celda, k: -alero!.valor(P, A) - (cpi && alero!.dentro(P) ? cpi : 0) }))(medio(celda)));
+            const celdas = [...celdasZonas(g.faldon.contorno, z.E, z.rects).map((c) => ({ celda: c.celda, k: cpeArea(de(c.zona), A) })), ...debajo]
+              .filter((c) => c.k !== 0)
+              .map((c) => ({ ...c, area: momentosInterseccion(g.region, c.celda).A }))
+              .filter((c) => c.area > 1e-6);
+            return { cara, parte: { id: g.faldon.id, F, tramos: [], superficies: { base: { planta, ...(forjado.tipo === "losa" ? { losa: g.faldon.id } : { pano: g.faldon.id }) }, celdas } } };
+          }
           const lineas: [Vec2, Vec2][] = [...rectasZonas(z.E, z.rects), ...(alero?.lineas ?? [])];
           const campo: CampoFaldon = {
             lineas: unicas(lineas),
@@ -903,15 +973,7 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
           };
           const r = repartirFaldon(ciego, campo);
           if (!r.ok) return null;
-          return {
-            cara: {
-              zonas: [...contornosZonas(g.faldon.contorno, z.E, z.rects)].map(([zona, contornos]) => ({ zona, cpe10: de(zona)[0], cpe1: de(zona)[1], area: contornos.reduce((s, p) => s + area(p), 0) * g.crece, contornos })),
-              aMano: false,
-              ...(cpi ? { cpi } : {}),
-              tabla: z.nombre,
-            },
-            parte: { id: g.faldon.id, F, tramos: r.tramos },
-          };
+          return { cara, parte: { id: g.faldon.id, F, tramos: r.tramos } };
         },
       });
     }
@@ -980,7 +1042,7 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
   const faltan = fachadasQueFaltan(m, v.rasante, plantas);
   errores.push(...faltan.errores);
   avisos.push(...faltan.avisos);
-  if (errores.length) return { variantes: [], motivos: { signos: false, interior: [], porches: false }, caras: [], plantas, coronacion, errores, avisos };
+  if (errores.length) return { variantes: [], motivos: { signos: false, interior: [], porches: false }, caras: [], plantas, forjados: conZonas, coronacion, errores, avisos };
 
   // Los casos: los signos de barlovento y de sotavento, con el viento dentro o no, y los porches, en todo el tablero y
   // descentrados; sin los que dan lo mismo
@@ -1005,7 +1067,7 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
       const malo = partes.findIndex((p) => p === null);
       if (malo >= 0) {
         errores.push({ codigo: "viento/reparto", mensaje: `El viento de ${caras[malo]!.datos.id} no se puede repartir en sus piezas.`, ids: [caras[malo]!.datos.id] });
-        return { variantes: [], motivos: { signos: false, interior: [], porches: false }, caras: [], plantas, coronacion, errores, avisos };
+        return { variantes: [], motivos: { signos: false, interior: [], porches: false }, caras: [], plantas, forjados: conZonas, coronacion, errores, avisos };
       }
       const buenas = partes as NonNullable<(typeof partes)[number]>[];
       const huella = JSON.stringify(buenas.map((p) => [p.cara.cpi ?? 0, p.cara.zonas.map((z) => [z.zona, z.cpe10, z.cpe1])]));
@@ -1043,7 +1105,7 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
           pies.set(p.pie.planta, a ? { planta: a.planta, F: [a.F[0] + p.pie.F[0], a.F[1] + p.pie.F[1]], Mz: a.Mz + p.pie.Mz } : p.pie);
         }
       x.partes.forEach((p, j) => {
-        const R = p.parte.tramos.reduce((s, t) => s + ((t.qa + t.qb) / 2) * (t.hasta - t.desde), 0);
+        const R = p.parte.superficies ? p.parte.superficies.celdas.reduce((s, c) => s + c.k * c.area, 0) : p.parte.tramos.reduce((s, t) => s + ((t.qa + t.qb) / 2) * (t.hasta - t.desde), 0);
         casosCara[j]!.push({ ...p.cara, F: [p.parte.F[0] * R || 0, p.parte.F[1] * R || 0, p.parte.F[2] * R || 0] });
       });
       variantes.push({
@@ -1059,12 +1121,17 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
           ...(cpi ? { interior: { huecos, cpi } } : conInterior ? { cerrado: huecos } : {}),
           ...(conPorche ? { porche: { signo: x.barlovento, forma: x.porche } } : {}),
         }),
-        cargas: (caso) => x.partes.flatMap((p) => cargasDeReparto(`${caso}@${p.parte.id}`, caso, p.parte.tramos, p.parte.F)),
+        cargas: (caso) =>
+          x.partes.flatMap(({ parte: p }): CargaFisica[] =>
+            p.superficies
+              ? p.superficies.celdas.map(({ celda, k }, j): CargaZona => ({ tipo: "superficie", id: `${caso}@${p.id}:${j + 1}`, caso, ...p.superficies!.base, q: [p.F[0] * k || 0, p.F[1] * k || 0, p.F[2] * k || 0], medida: "proyeccion", zona: celda, sinSembrar: true }))
+              : cargasDeReparto(`${caso}@${p.id}`, caso, p.tramos, p.F),
+          ),
         pies: [...pies.values()],
       });
     });
   }
-  return { variantes, motivos: { signos: porSigno, interior: conInterior ? huecos : [], porches: conPorche }, caras: caras.map((c, i) => ({ ...c.datos, decisiones: c.decide(dosSignos[i]!), casos: casosCara[i]! })), plantas, coronacion, errores, avisos };
+  return { variantes, motivos: { signos: porSigno, interior: conInterior ? huecos : [], porches: conPorche }, caras: caras.map((c, i) => ({ ...c.datos, decisiones: c.decide(dosSignos[i]!), casos: casosCara[i]! })), plantas, forjados: conZonas, coronacion, errores, avisos };
 }
 
 /** Sin las rectas repetidas. */

@@ -16,6 +16,7 @@ import { moverPilar } from "../../../src/editor/estirar.ts";
 import { croquisForjado, croquisViga, estadoCampos, type EstadoCampo } from "../../../src/editor/ficha.ts";
 import { comoUna } from "../../../src/editor/gestores.ts";
 import { indiceIds } from "../../../src/editor/referencias.ts";
+import { leerPlanos } from "../../../src/editor/aguas.ts";
 import { columnasComunes, operacionVarios, type ColumnaComun } from "../../../src/editor/varios.ts";
 import { desglosePesoFila, DEF_TABLAS, conActual, contexto, filaConValor, objetosTabla, tablaDeColeccion, type Columna, type NombreTabla } from "../../../src/editor/tablas.ts";
 import type { Fila } from "../../../src/editor/celdas.ts";
@@ -27,10 +28,10 @@ import { useVisor } from "../contexto.ts";
 import { PlantaForjado, SeccionForjado } from "./CroquisForjado.tsx";
 import { FachadaPanel } from "./FichaFachada.tsx";
 import { FaldonPanel } from "./FichaFaldon.tsx";
-import { HuecosFachada, PorcheFaldon, VientoCara } from "./VientoCara.tsx";
+import { HuecosFachada, PorcheFaldon, VientoCara, VientoForjado } from "./VientoCara.tsx";
 import { EjeViga, PosicionViga, SeccionViga } from "./CroquisViga.tsx";
 import { ValorCarga } from "./FichaCarga.tsx";
-import { ArmadoBaseForjado, CotaForjado, FijarAbacos, PesoForjado, RigidezAligeradoPanel, TerrenoForjado } from "./FichaForjado.tsx";
+import { ArmadoBaseForjado, FijarAbacos, PesoForjado, RigidezAligeradoPanel, TerrenoForjado } from "./FichaForjado.tsx";
 import { TramosPilarPanel } from "./FichaPilar.tsx";
 import { AlzadoMuroPanel } from "./FichaMuro.tsx";
 import { ElegirAccion } from "./ElegirAccion.tsx";
@@ -40,10 +41,10 @@ import { BaseVinculo, CoartadosFicha, UnionesEsquema } from "./Vinculos.tsx";
 import type { PuntoFijo } from "../../../src/compilador/fisico.ts";
 import { abrirGestor, ARTICULO, esDelGestor, OpcionesGestor, pedidoCampo } from "./referencia.tsx";
 import { esSimbolo, fmt } from "../fmt.ts";
-import { leerNumero } from "../../../src/editor/celdas.ts";
 import { useAlCambiar } from "./useAlCambiar.ts";
 import { Plegado } from "../componentes/Plegado.tsx";
-import { CotaEsquema } from "./DibujosForjado.tsx";
+import { PendienteVarios } from "./AguasForjado.tsx";
+import { PendienteForjado, resumenPendiente } from "./PendienteForjado.tsx";
 
 /** El grupo que va plegado: lo que casi nunca hace falta (2026-10-28, cargas). */
 const AVANZADAS = "Opciones avanzadas";
@@ -51,6 +52,8 @@ const AVANZADAS = "Opciones avanzadas";
 const COORDENADAS = "Coordenadas";
 /** Lo que sólo cuenta si una rampa cruza la pieza (LI7 a LI9). */
 const RAMPA = "Con una rampa";
+/** El de un forjado con su desnivel o su plano inclinado, que se da sobre su dibujo (`PendienteForjado.tsx`). */
+const COTA_FORJADO = "Cota y pendiente";
 /** El primer grupo, sin título: la cabecera ya dice qué es. */
 const GENERAL = "General";
 const PLEGADOS: ReadonlySet<string> = new Set([AVANZADAS, COORDENADAS, RAMPA]);
@@ -63,9 +66,11 @@ const PLEGADOS_EN: Partial<Record<NombreTabla, Readonly<Record<string, (f: Fila,
       const d = desglosePesoFila(f, ctx);
       return d ? `${fmt(d.pp, 2)} kN/m²` : "falta";
     },
-    Cota: (f) => {
+    [COTA_FORJADO]: (f, ctx) => {
+      const inclinado = resumenPendiente(f, ctx);
+      if (inclinado) return inclinado;
       const d = (f.desnivel ?? "").trim();
-      return [d && d !== "0" ? `${d.replace("-", "−")} m` : "en la cota", (f.plano ?? "").trim() ? "inclinado" : ""].filter(Boolean).join(" · ");
+      return `${d && d !== "0" ? `${d.replace("-", "−")} m` : "en la cota"}${(f.tipo ?? "").trim() === "cimentacion" ? "" : " · horizontal"}`;
     },
     "Rigidez del aligerado": (f) => ((f.multiplicadores ?? "").trim() ? "la mía" : "calculada"),
   },
@@ -85,7 +90,7 @@ const GRUPOS: Partial<Record<NombreTabla, readonly (readonly [string, readonly s
     ["Terreno", ["balasto", "horizontal", "tension"]],
     ["Geometría en planta", ["direccion", "paso", "abacosPilares"]],
     ["Peso propio", ["pp", "relleno", "procedencia"]],
-    ["Cota", ["desnivel", "plano"]],
+    [COTA_FORJADO, ["desnivel", "plano"]],
     ["Rigidez del aligerado", ["multiplicadores"]],
     [COORDENADAS, ["contorno", "huecos", "abacos"]],
   ],
@@ -207,15 +212,7 @@ const CROQUIS: Partial<Record<NombreTabla, Record<string, ComponentType<PropsCro
       </>
     ),
     Sección: ({ fila, ctx, activo, onCampo }) => <SeccionForjado c={croquisForjado(fila, ctx)} activo={activo} onCampo={onCampo} />,
-    Cota: (p) => {
-      const d = leerNumero(p.fila.desnivel ?? "");
-      return (
-        <>
-          {!(p.fila.plano ?? "").trim() && <CotaEsquema planta={p.fila.planta} desnivel={typeof d === "number" ? d : 0} />}
-          <CotaForjado {...p} />
-        </>
-      );
-    },
+    [COTA_FORJADO]: (p) => <PendienteForjado {...p} />,
     "Peso propio": PesoForjado,
     Terreno: TerrenoForjado,
     "Rigidez del aligerado": ({ rigidezReticular, ...p }) => <RigidezAligeradoPanel {...p} rigidez={rigidezReticular} />,
@@ -253,7 +250,7 @@ function PuntoFijoFicha({ fila, ctx, escribir, errores }: PropsCroquis) {
 }
 
 /** Los campos que no se enseñan como campo: los lleva el croquis de su grupo (los multiplicadores; el valor de una carga). */
-const EN_CROQUIS: Partial<Record<NombreTabla, ReadonlySet<string>>> = { faldones: new Set(["abierta", "obstruccion", ...CPE]), fachadas: new Set(["trabaja", "huecos", ...CPE]), forjados: new Set(["multiplicadores"]), pilares: new Set(["tramos", "fijo", "base"]), vigas: new Set(["posicion", "insercion"]), apoyos: new Set(["coartados"]), apoyosLineales: new Set(["coartados"]), muros: new Set(["huecos", "base"]), cargas: new Set(["q", "qb", "F", "M"]), casos: new Set(["tipo"]) };
+const EN_CROQUIS: Partial<Record<NombreTabla, ReadonlySet<string>>> = { faldones: new Set(["abierta", "obstruccion", ...CPE]), fachadas: new Set(["trabaja", "huecos", ...CPE]), forjados: new Set(["multiplicadores", "plano"]), pilares: new Set(["tramos", "fijo", "base"]), vigas: new Set(["posicion", "insercion"]), apoyos: new Set(["coartados"]), apoyosLineales: new Set(["coartados"]), muros: new Set(["huecos", "base"]), cargas: new Set(["q", "qb", "F", "M"]), casos: new Set(["tipo"]) };
 
 /** UI2-11: el nombre de obra del campo, si la columna lo tiene («Libre en la base» por «lib. base»). */
 const nombreCampo = (c: Columna) => c.nombre ?? c.titulo;
@@ -531,6 +528,8 @@ export function FormularioObjeto({
           }}
           campo={(c) => {
               if (EN_CROQUIS[tabla]?.has(c.clave)) return null;
+              // Inclinado, la cota va en las alturas de sus lados
+              if (tabla === "forjados" && c.clave === "desnivel" && (actual.plano ?? "").trim() && !(actual.desnivel ?? "").trim()) return null;
               const valor = borrador[c.clave] ?? fila[c.clave] ?? "";
               const err = errores[c.clave];
               const opciones = c.opciones && !c.calculada ? c.opciones(ctx, actual) : null;
@@ -608,6 +607,7 @@ export function FormularioObjeto({
           }}
         />
         {tabla === "forjados" && !diferido && objeto && <ArmadoBaseForjado losa={id} fila={actual} />}
+        {tabla === "forjados" && !diferido && objeto && (actual.plano ?? "").trim() && <VientoForjado id={id} />}
         <p className="nota form-leyenda">
           <b className="campo-oblig">*</b> obligatorio. Un campo vacío dice en gris lo que vale.
         </p>
@@ -637,7 +637,11 @@ export function FormularioVarios({ ids, tabla }: { ids: readonly string[]; tabla
   const ctx = useMemo(() => contexto(m), [m]);
   const claveIds = ids.join(" ");
   // eslint-disable-next-line react-hooks/exhaustive-deps -- por su contenido: la lista llega nueva en cada render
-  const cols = useMemo(() => columnasComunes(m, tabla, ids), [m, tabla, claveIds]);
+  const cols = useMemo(() => {
+    const r = columnasComunes(m, tabla, ids);
+    // Unos faldones: sus alturas, juntas y con su dibujo de números, no los puntos de cada plano
+    return tabla === "forjados" && leerPlanos(m, ids) ? r.filter((c) => c.columna.clave !== "plano" && c.columna.clave !== "desnivel") : r;
+  }, [m, tabla, claveIds]);
   const [borrador, setBorrador] = useState<Record<string, string>>({});
   const [errores, setErrores] = useState<Record<string, string>>({});
 
@@ -686,6 +690,7 @@ export function FormularioVarios({ ids, tabla }: { ids: readonly string[]; tabla
     <Seccion titulo={`Datos · ${ids.length} ${def.titulo.toLowerCase()}`}>
       <div className="form-datos" data-estilo="panel">
         <p className="nota">Lo que escriba va a los {ids.length}; «varios» es que no lo tienen igual.</p>
+        {tabla === "forjados" && <PendienteVarios ids={ids} />}
         <Grupos
           tabla={tabla}
           cosas={cols}

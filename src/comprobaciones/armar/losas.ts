@@ -77,7 +77,7 @@ import { ARMADURAS_FORJADO, areaBarra, areaBarrasForjado, DATOS_ARMADO, type Arm
 import { esFija, fijaDe } from "../fijas.ts";
 import { getFyd } from "../concreta/data/materials.ts";
 import { computeAnchorage, fctmAdherencia } from "../concreta/lib/calculations/rcSlabs.ts";
-import { armadoLosa, comprobarLosa, cubre, cubreCercos, estacionesQueFallan, estacionesSinCortante, type ComprobacionLosa } from "../comprobar/losas.ts";
+import { armadoLosa, comprobarLosa, cubre, cubreCercos, estacionesQueFallan, estacionesSinCortante, type ComprobacionLosa, type FilaLosa } from "../comprobar/losas.ts";
 import { direccionArmadura, type DemandasLosa, type EstacionLosa, type SeccionLosa } from "../demandas/losas.ts";
 
 /** Los diámetros de los refuerzos de una losa (también Ø8). */
@@ -257,6 +257,40 @@ export function despiece<E>(piezas: readonly PiezaDespiece<E>[], alarga: (p: Pie
   return ps.map((pieza, i) => ({ caja: cs[i]!, pieza }));
 }
 
+/** Las reglas de que las barras quepan: con los últimos de una tabla fallan siempre, y no son lo que lo impide. */
+const NO_CABEN = /bar-spacing-impossible$|\/capas$|\/libre$/;
+
+/**
+ * Por qué no vale nada de una tabla: de lo que falla con cada uno, lo que de verdad lo impide. Primero la
+ * biela y el cortante; después, las demás; que las barras no quepan, sólo si no falla otra cosa con
+ * ninguno. Antes se daba lo del último probado, que es el que menos sitio deja a las barras.
+ */
+class Impedimento {
+  private nivel = -1;
+  private fila: FilaLosa | null = null;
+  private otro = "";
+  anotar(filas: readonly FilaLosa[], pendiente?: string): void {
+    if (pendiente !== undefined) {
+      if (this.nivel <= 0) [this.nivel, this.fila, this.otro] = [0, null, pendiente];
+      return;
+    }
+    for (const f of filas) {
+      const nivel = f.id.endsWith("/shear-max") ? 3 : esCortante(f) ? 2 : NO_CABEN.test(f.id) ? 0 : 1;
+      if (nivel > this.nivel || (nivel === this.nivel && (!this.fila || f.aprovechamiento < this.fila.aprovechamiento))) [this.nivel, this.fila] = [nivel, f];
+    }
+  }
+  /** «que»: lo que no vale (`ningunos cercos de la tabla`); «arreglo»: lo que hay que hacer. */
+  texto(que: string, arreglo: string): string {
+    const f = this.fila;
+    if (!f) return `${que} cumplen ${this.otro}: la sección no basta`;
+    const donde = f.franja !== undefined && f.s !== undefined ? `, en la franja ${f.franja}, s = ${f.s.toFixed(2)} m` : "";
+    const cuanto = Number.isFinite(f.aprovechamiento) ? ` (${f.aprovechamiento.toFixed(2)}${donde})` : donde;
+    if (this.nivel === 3) return `${que} bastan: el cortante pasa de lo que resiste la biela de hormigón${cuanto}; ${arreglo}`;
+    if (this.nivel === 2) return `${que} bastan para el cortante${cuanto}; ${arreglo}`;
+    return `${que} cumplen «${f.descripcion}»${cuanto}: la sección no basta`;
+  }
+}
+
 export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesProponerLosa = {}): PropuestaLosa {
   if (d.material.tipo !== "hormigon") return { armado: null, comprobacion: null, probados: 0, sinRefuerzo: [], motivo: `el material ${d.material.id} no es hormigón` };
   const parrillas = tablaParrillas();
@@ -404,6 +438,8 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
   const pasoCercos = (conFlexion: boolean) => {
     for (const k of [1, 2] as const) {
       const eje = k === 1 ? ("x" as const) : ("y" as const);
+      // Lo que quedó sin cercos en la pasada anterior se vuelve a mirar ahora: si sigue, se dice una vez
+      if (conFlexion) for (let i = sinRefuerzo.length - 1; i >= 0; i--) if (sinRefuerzo[i]!.zona.startsWith(`${d.losa}:${eje}:C@`)) sinRefuerzo.splice(i, 1);
       const fallan = estacionesSinCortante(d, armadoLosa(a, datos), k);
       if (!fallan.length) continue;
       // Las zonas de la dirección se rehacen con todo lo que ha pedido cercos, para unirlas con las de antes
@@ -415,22 +451,22 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
         const cubiertas = d.direcciones[k - 1]!.estaciones.filter((e) => cubreCercos(c, e));
         cercos.push(c);
         let vale = false;
-        let motivo = "";
+        const impide = new Impedimento();
         for (const x of tabla) {
           c.cercos = x;
           const r = probar({ direccion: k, estaciones: cubiertas });
           // Con los cercos no puede fallar el cortante ni ninguna regla de la base (que sus barras sigan cabiendo)
-          const f = r.filas.find((y) => y.estado === "fail" && (conFlexion || y.armadura === undefined || !DEMANDA.test(y.id)) && y.grupo !== "cortante");
+          const fs = r.filas.filter((y) => y.estado === "fail" && (conFlexion || y.armadura === undefined || !DEMANDA.test(y.id)) && y.grupo !== "cortante");
           const pe = r.pendientes[0];
-          if (!f && !pe) {
+          if (!fs.length && !pe) {
             vale = true;
             break;
           }
-          motivo = pe?.motivo ?? `«${f!.descripcion}»`;
+          impide.anotar(fs, pe?.motivo);
         }
         if (!vale) {
           cercos.pop();
-          sinRefuerzo.push({ zona: `${d.losa}:${eje}:C${conFlexion ? "b" : ""}@${rect.s[0].toFixed(2)},${rect.t[0].toFixed(2)}`, motivo: `ningunos cercos de la tabla cumplen ${motivo}: la sección no basta` });
+          sinRefuerzo.push({ zona: `${d.losa}:${eje}:C${conFlexion ? "b" : ""}@${rect.s[0].toFixed(2)},${rect.t[0].toFixed(2)}`, motivo: impide.texto("ningunos cercos de la tabla", "hay que macizar la zona con un ábaco o subir el canto") });
         }
       }
     }
@@ -455,14 +491,14 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
     const r: RefuerzoForjado = { armadura: arm, s: rect.s, t: rect.t, barras: parrillas[0]!, ...(en ? { en } : {}) };
     const cubiertas = d.direcciones[k - 1]!.estaciones.filter((e) => cubre(r, e));
     refuerzos.push(r);
-    let motivo = "";
+    const impide = new Impedimento();
     let flexion: BarrasForjado | null = null;
     for (const b of en === "nervios" ? nervios : parrillas) {
       r.barras = b;
       const c = probar({ direccion: k, estaciones: cubiertas });
       const p = c.pendientes[0];
       if (p) {
-        motivo = p.motivo;
+        impide.anotar([], p.motivo);
         continue;
       }
       const fs = c.filas.filter((x) => x.armadura === arm && x.estado === "fail" && x.grupo !== "seccion");
@@ -470,7 +506,7 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
       if (!f && !flexion) flexion = b;
       if (!fs.length && (b === flexion || b.diametro <= DIAMETRO_MAXIMO_CORTANTE)) return r;
       // Cumple, pero sólo por el cortante y con más de Ø16: eso es de los cercos
-      if (fs.length) motivo = `«${(f ?? fs[0])!.descripcion}»`;
+      impide.anotar(f ? fs.filter((x) => !esCortante(x)) : fs);
     }
     if (flexion) {
       // El cortante no se arregla con un refuerzo razonable: ¿lo pide la flexión?
@@ -482,7 +518,7 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
       return r;
     }
     refuerzos.pop();
-    sinRefuerzo.push({ armadura: arm, zona, ...(en ? { en } : {}), motivo: `ningún refuerzo de la tabla cumple ${motivo}: la sección no basta` });
+    sinRefuerzo.push({ armadura: arm, zona, ...(en ? { en } : {}), motivo: impide.texto("los refuerzos de la tabla no", "hay que subir el canto") });
     return null;
   };
   for (const arm of ARMADURAS_FORJADO) {
@@ -576,21 +612,21 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
       const antes = new Set(probar({ direccion: k, estaciones: cubiertas }).filas.filter((f) => f.estado === "fail" && !esCortante(f)).map(clave));
       cercos.push(c);
       let vale = false;
-      let motivo = "";
+      const impide = new Impedimento();
       for (const x of tablaLosa) {
         c.cercos = x;
         const r = probar({ direccion: k, estaciones: cubiertas });
-        const f = r.filas.find((y) => y.estado === "fail" && !antes.has(clave(y)));
+        const fs = r.filas.filter((y) => y.estado === "fail" && !antes.has(clave(y)));
         const pe = r.pendientes[0];
-        if (!f && !pe) {
+        if (!fs.length && !pe) {
           vale = true;
           break;
         }
-        motivo = pe?.motivo ?? `«${f!.descripcion}»`;
+        impide.anotar(fs, pe?.motivo);
       }
       if (!vale) {
         cercos.pop();
-        sinRefuerzo.push({ zona: `${d.losa}:${eje}:C${reticular ? "a" : "m"}@${rect.s[0].toFixed(2)},${rect.t[0].toFixed(2)}`, ...(reticular ? { en: "abacos" as const } : {}), motivo: `ningunos cercos de la tabla cumplen ${motivo}: la sección no basta` });
+        sinRefuerzo.push({ zona: `${d.losa}:${eje}:C${reticular ? "a" : "m"}@${rect.s[0].toFixed(2)},${rect.t[0].toFixed(2)}`, ...(reticular ? { en: "abacos" as const } : {}), motivo: impide.texto("ningunos cercos de la tabla", "hay que subir el canto") });
       }
     }
   }
