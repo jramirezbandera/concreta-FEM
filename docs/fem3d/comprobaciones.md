@@ -2158,3 +2158,29 @@ Estas reglas salen de un manual de cálculo que las cita, no del texto del anejo
 **Confirmadas por el usuario el 2026-12-24:** CO4-9a, las reglas alemanas; CO4-9b, β = 1,5 con losa por un solo lado; CO4-9c, lo que llega por una viga de más canto que la losa no cuenta (como en los pilares).
 
 **No se comprueba:** las esquinas de los muros, los muros que nacen en una losa y la punta de un muro circular o con curvas cortas, que se mira con su primer tramo recto.
+
+### 8.64 CO2-o: la flexión lateral de las vigas de hormigón, y las zapatas en el 3D (2026-12-25)
+
+De la prueba de uso «casa 1»: un porche con un faldón al 30 % cuyo empuje recogen las vigas del borde, flectando de lado entre pilares (V5: 11,6 kN·m de lado con 42,1 de flexión vertical). Quedaban «sin comprobar» (CO2-h).
+
+**La flexión lateral** (`comprobar/vigaLateral.ts`), desde el mismo umbral (el 10 % del momento que fisura de lado o de VRd,c):
+- **flexión esviada** (`<zona>/<cara>-esviada`), con la sección exacta de SM-1 hecha para los dos signos de My, porque una viga no lleva la misma armadura arriba que abajo (`superficieDosSignos`). La compresión no se cuenta a favor;
+- **cortante en las dos direcciones** (`<zona>/cortante-esviado`), con la interacción cuadrática de los pilares (CO1-c). De lado: el ancho como canto, la barra de esquina de arriba y la de abajo, y las dos ramas horizontales del cerco. La tracción baja lo que resiste el hormigón (0,15·σcp);
+- **la torsión,** si se arma, con el momento que gasta lo mismo que los dos juntos y el cortante de las dos direcciones, en los cercos frente a los cercos de cada una y en la biela frente a cada VRd,máx, con los mayores laterales de la zona;
+- **el incendio** toma también su aprovechamiento (μfi y la superior corrida de los apoyos);
+- **las demandas** guardan, por la cara que tracciona My, los puntos (N⁺, |My|, |Mz|) y (N⁺, |Vy|, |Vz|) que ningún otro cubre (`InteraccionZona.lateral` y `cortantes`).
+
+**No se comprueba:** la fisuración y la flecha de lado; lo dice el aviso `comprobacion/viga-flexion-lateral`.
+
+**Validación:** siete secciones frente a una integración por fibras en Python (`validacion/co/oraculo_viga_esviada.py`), entre −1,5 % y +0,3 %; con armadura simétrica, la de los pilares; y `vigaLateral.test.ts`.
+
+**Auditoría, el mismo día** (pedida por el usuario):
+- **La flexión esviada, bien:** 240 secciones al azar (ancho, canto, armado mezclado, tracción y los dos signos de My), entre −0,6 % y +0,5 % de la integración por fibras; y en 14 400 pares al azar, ningún punto descartado gasta más que el que lo cubre.
+- **Corregido, del lado inseguro** (en «casa 1» no cambiaba nada):
+  - el cortante no descontaba la tracción en VRd,c;
+  - se descartaba una combinación con tracción, o la que tracciona la otra cara, si otra tenía más cortante;
+  - con torsión, en una viga alta el cortante lateral se pasaba a los cercos con lo que resiste el hormigón (0,57 en vez de 1,06 en una de 30 × 90), y a la biela, con los cercos.
+
+**CO2-o, confirmada por el usuario el 2026-12-25.** Sustituye a la parte lateral de CO2-h.
+
+**Las zapatas de ese modelo:** sólo 4 de los 12 pilares tenían propuesta porque la tensión admisible estaba a 20 kPa (0,2 kg/cm²). Por debajo de 50 kPa se avisa de la unidad (`avisoTension`, `comprobacion/tension-admisible-baja`), en Datos de la obra y en Comprobación, y el motivo de cada zapata la dice. Zapata, Zapata corrida y Encepado van también en el 3D: un clic en el pilar o en el muro (en una medianera, en la cara del lindero) o una ventana (`cimentacion3d.test.ts`).

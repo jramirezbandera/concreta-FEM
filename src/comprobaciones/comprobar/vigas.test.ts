@@ -344,14 +344,22 @@ describe("CO2: lo que una viga no puede comprobar va a pendientes", () => {
     expect(motivos(te)).toEqual(["la sección t (T) no es rectangular"]);
   });
 
-  it("sin ELS no hay fisuración ni flecha; con flexión lateral o compresión de pilar, tampoco se da por buena", () => {
+  it("sin ELS no hay fisuración ni flecha; con compresión de pilar, tampoco se da por buena; la flexión lateral se comprueba (CO2-o)", () => {
     const sinEls = comprobarVano(viga(), vano({ cp: false }), armadoViga(ARMADO));
     expect(sinEls.filas.some((f) => f.id.endsWith("cracking"))).toBe(false);
     expect(sinEls.filas.some((f) => f.id === "centro/inf-bending")).toBe(true);
     expect(motivos(sinEls)).toContain("sin combinaciones de ELS (casos sin su acción): la fisuración no se comprueba");
     expect(sinEls.cumple).toBe(false);
-    expect(motivos(comprobarVano(viga(), vano({ Mz: 20 }), armadoViga(ARMADO)))).toContain("la viga tiene flexión lateral (Mz, Vy) que el módulo de vigas no comprueba");
-    expect(motivos(comprobarVano(viga(), vano({ Vy: 30 }), armadoViga(ARMADO)))).toContain("la viga tiene flexión lateral (Mz, Vy) que el módulo de vigas no comprueba");
+    const uso = (c: ComprobacionVano, id: string) => c.filas.filter((f) => f.id.endsWith(id)).reduce((m, f) => Math.max(m, f.aprovechamiento), 0);
+    const [m0, m1, m2] = [0, 20, 60].map((Mz) => comprobarVano(viga(), vano({ Mz }), armadoViga(ARMADO)));
+    expect(motivos(m1!)).toEqual(motivos(m0!));
+    expect(uso(m0!, "-esviada")).toBe(0);
+    expect(uso(m1!, "-esviada")).toBeGreaterThan(0);
+    expect(uso(m2!, "-esviada")).toBeGreaterThan(uso(m1!, "-esviada"));
+    expect(m2!.cumple).toBe(false);
+    const [v1, v2] = [30, 400].map((Vy) => comprobarVano(viga(), vano({ Vy }), armadoViga(ARMADO)));
+    expect(uso(v1!, "cortante-esviado")).toBeGreaterThan(uso(m0!, "/shear"));
+    expect(v2!.filas.find((f) => f.id.endsWith("cortante-esviado"))!.estado).toBe("fail");
     // 0,1·fcd·Ac = 0,1·16,7·150 000 = 250,5 kN: con el axil sin valor (diafragma rígido) no se mira
     const comprimida = vano({ N: -300 });
     expect(motivos(comprobarVano(viga(), comprimida, armadoViga(ARMADO))).some((m) => m.includes("compresión"))).toBe(false);

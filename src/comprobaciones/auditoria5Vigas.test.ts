@@ -86,14 +86,18 @@ describe("F07 y F08: el axil y la flexión lateral de las demás combinaciones",
     }
   });
 
-  it("una fuerza lateral que no manda en My ni en Vz se comprueba (acero) o queda pendiente (hormigón)", () => {
+  it("una fuerza lateral que no manda en My ni en Vz se comprueba, en acero y en hormigón (CO2-o)", () => {
     const casos = [G, viento("Y")];
     const cargas: { caso: string; F: V3 }[] = [{ caso: "G", F: [0, 0, -2] }, { caso: "W", F: [0, 8, 0] }];
     const a = comprobado(voladizo(casos, cargas, true), true);
     expect(fallan(a)).toContain("axil/MzRd");
     const h = comprobado(voladizo(casos, cargas));
-    expect(h.cumple).toBe(false);
-    expect(h.pendientes.some((x) => /lateral/.test(x.motivo))).toBe(true);
+    expect(h.pendientes.some((x) => /lateral/.test(x.motivo))).toBe(false);
+    expect(h.filas!.some((x) => /-esviada$/.test(x.id) && x.aprovechamiento > 0.1)).toBe(true);
+    // Con cinco veces más, no cumple, y lo dice esa fila
+    const h5 = comprobado(voladizo(casos, [cargas[0]!, { caso: "W", F: [0, 40, 0] }]));
+    expect(h5.cumple).toBe(false);
+    expect(fallan(h5).some((x) => /-esviada$/.test(x))).toBe(true);
   });
 
   it("con My = 0 la tracción se comprueba igual, y el resultado es continuo con una flexión mínima", () => {

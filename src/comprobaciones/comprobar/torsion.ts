@@ -83,6 +83,8 @@ export interface EstadoTorsion {
   /** kN·m y kN, en valor absoluto. */
   TEd: number;
   VEd: number;
+  /** El cortante que gasta la biela, si no es `VEd`: con cortante lateral, los dos juntos frente a su VRd,máx. */
+  VEdBiela?: number;
   /** El momento de esa demanda, kN·m, en valor absoluto, y el resistente de su cara traccionada. */
   MEd: number;
   MRd: number;
@@ -122,7 +124,7 @@ export function filasTorsion(t: TorsionRC, s: SeccionTorsion, e: EstadoTorsion):
   const fila = (id: string, description: string, u: number, value: string, limit: string, article: string, regla = false): void => {
     filas.push({ id, description, value, limit, utilization: u, status: regla ? detailingStatus(u) : toStatus(u), article });
   };
-  const biela = e.TEd / t.TRdMax + (e.VRdMax > 0 ? e.VEd / e.VRdMax : Infinity);
+  const biela = e.TEd / t.TRdMax + (e.VRdMax > 0 ? (e.VEdBiela ?? e.VEd) / e.VRdMax : Infinity);
   fila("torsion-biela", "Torsion con cortante: TEd/TRd,max + VEd/VRd,max <= 1", biela, Number.isFinite(biela) ? dec(biela, 3) : "—", "≤ 1,0", "CE Anejo 19 §6.3.2(4)");
 
   const z = 0.9 * e.d;

@@ -198,7 +198,7 @@ export type Evento =
   | { tipo: "anular" }
   | { tipo: "retroceso" }
   /** Una ventana, m: [x0, y0, x1, y1]. */
-  | { tipo: "ventana"; caja: readonly [number, number, number, number] }
+  | { tipo: "ventana"; caja: readonly [number, number, number, number]; /** En el 3D: las piezas de la ventana (la caja no cuenta). */ piezas?: readonly string[] }
   /** V2c-3: lo elegido para transformar (un clic sin Ctrl con la herramienta esperando elección, o al activarla). */
   | { tipo: "elegidos"; ids: readonly string[] };
 

@@ -38,6 +38,7 @@
  * Lo que ha puesto el usuario (`fijas.ts`: un lado, el canto, una parrilla) es una tabla de un solo
  * puesto: no se mueve, y se busca lo demás con ello.
  */
+import { TENSION_BAJA } from "../../agente/obra.ts";
 import { areaBarra, type BarrasZapata, type Zapata } from "../armado.ts";
 import { conMarcas, fijaDe, motivoConFijas } from "../fijas.ts";
 import { comprobarZapata, type ComprobacionZapata, type DatosZapata, type GrupoZapata, type OtroPilar, type ZapataCompleta } from "../comprobar/zapatas.ts";
@@ -186,11 +187,11 @@ export function buscarZapata(D: DemandasZapata, previa: Zapata | undefined, d: D
       continue;
     }
     const g = PRIORIDAD.find((x) => c.filas.some((f) => f.estado === "fail" && f.grupo === x))!;
-    if (vuelta > 2000) return { zapata: null, comprobacion: c, probados, motivo: sin(sinPropuesta(g)) };
+    if (vuelta > 2000) return { zapata: null, comprobacion: c, probados, motivo: sin(sinPropuesta(g, d)) };
     if (g === "planta") {
       // Centrada: los dos lados a la vez. Rectangular: el mejor de subir B o subir L
       const opciones: Estado[] = (suelta ? [{ ...e, [aLoLargo]: e[aLoLargo] + 1 }, { ...e, [aLoLargo === "bx" ? "by" : "bx"]: e[aLoLargo === "bx" ? "by" : "bx"] + 1 }] : [{ ...e, bx: e.bx + 1, by: e.by + 1 }]).filter(admisible);
-      if (!opciones.length) return { zapata: null, comprobacion: c, probados, motivo: sin(sinPropuesta(g)) };
+      if (!opciones.length) return { zapata: null, comprobacion: c, probados, motivo: sin(sinPropuesta(g, d)) };
       let mejor: { e: Estado; c: ComprobacionZapata; puntos: [number, number] } | null = null;
       for (const o of opciones) {
         const x = probar(o, true);
@@ -209,7 +210,7 @@ export function buscarZapata(D: DemandasZapata, previa: Zapata | undefined, d: D
       // A3-19: agotada una parrilla, antes de rendirse, más canto (con él baja el acero que hace falta)
       // y la parrilla, otra vez desde la menor: una esquina grande sin centradoras quedaba «sin propuesta»
       // con una rígida que cumplía
-      if (k === "canto" || e.canto + 1 >= largo.canto) return { zapata: null, comprobacion: c, probados, motivo: sin(sinPropuesta(g)) };
+      if (k === "canto" || e.canto + 1 >= largo.canto) return { zapata: null, comprobacion: c, probados, motivo: sin(sinPropuesta(g, d)) };
       e.canto++;
       e[k] = minimo[k];
       c = probar(e, true);
@@ -241,8 +242,8 @@ export function buscarZapata(D: DemandasZapata, previa: Zapata | undefined, d: D
   return { zapata: conMarcas(zapata(e), previa), comprobacion: c, probados };
 }
 
-function sinPropuesta(g: GrupoZapata): string {
-  if (g === "planta") return "ninguna zapata de la tabla basta para el terreno (presión, vuelco o deslizamiento): hace falta una combinada, una viga centradora o una losa";
+function sinPropuesta(g: GrupoZapata, d: DatosZapata): string {
+  if (g === "planta") return `ninguna zapata de la tabla basta para el terreno${d.tensionAdmisible !== undefined ? `, a ${String(d.tensionAdmisible).replace(".", ",")} kPa` : ""} (presión, vuelco o deslizamiento): ${d.tensionAdmisible !== undefined && d.tensionAdmisible < TENSION_BAJA ? "compruebe la tensión admisible, que es muy baja, o " : ""}hace falta una combinada, una viga centradora o una losa`;
   if (g === "canto") return "ningún canto de la tabla basta (punzonamiento, cortante o flexión)";
   return "ninguna parrilla de la tabla basta";
 }

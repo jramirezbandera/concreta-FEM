@@ -151,7 +151,7 @@ export function incendioVanoHormigon(q: Consultas, d: DemandasViga, v: DemandasV
   const tipo = plana && !escritas ? "losaUnaDireccion" : arriba ? "vigaTodasCaras" : "vigaTresCaras";
   const concentrada = conCargaConcentrada(q.fisico, d.viga, v.desde, v.hasta);
   const cerco = Math.min(...[a.cercos, a.cercosInicio, a.cercosFin].flatMap((x) => (x ? [x.diametro] : [])));
-  const util = (zona: string, cara: "inf" | "sup", filas = /-(bending|flexotraccion)$/) => c?.filas.reduce((m, f) => (f.zona === zona && f.id.startsWith(`${zona}/${cara}-`) && filas.test(f.id) ? Math.max(m, f.aprovechamiento) : m), 0) ?? 0;
+  const util = (zona: string, cara: "inf" | "sup", filas = /-(bending|flexotraccion|esviada)$/) => c?.filas.reduce((m, f) => (f.zona === zona && f.id.startsWith(`${zona}/${cara}-`) && filas.test(f.id) ? Math.max(m, f.aprovechamiento) : m), 0) ?? 0;
   // Desde R 90, la superior corrida: un cuarto de la necesaria en los apoyos, hasta el tercio de la luz
   const corrida = a.superior.n * areaBarra(a.superior.diametro);
   let sinNegativos: string | undefined;
@@ -165,7 +165,7 @@ export function incendioVanoHormigon(q: Consultas, d: DemandasViga, v: DemandasV
     const elu = cara === "inf" ? z.positivo.valor : -z.negativo.valor;
     // El resistente de la zona, del momento de ELU y su aprovechamiento
     const u = util(z.zona, cara, /-bending$/);
-    const conAxil = util(z.zona, cara, /-flexotraccion$/);
+    const conAxil = util(z.zona, cara, /-(flexotraccion|esviada)$/);
     const mufi = Math.max(u > 0 && Number.isFinite(u) && elu > 0 ? ((Mfi[z.zona]?.[cara] ?? 0) * u) / (RESISTENTE_EN_FRIO * elu) : 0, Number.isFinite(conAxil) ? (PARTE_ELU * conAxil) / RESISTENTE_EN_FRIO : 1);
     return {
       tipo,

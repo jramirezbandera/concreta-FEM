@@ -27,7 +27,7 @@ import { TablaEnColumnas } from "../componentes/TablaEnColumnas.tsx";
 import { Lock } from "lucide-react";
 import { startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ArmadoProyecto } from "../../../src/agente/armaduraBase.ts";
-import type { ObraProyecto } from "../../../src/agente/obra.ts";
+import { avisoTension, type ObraProyecto } from "../../../src/agente/obra.ts";
 import type { TramoEnvolvente } from "../../../src/agente/consultas.ts";
 import { reticulaLosa } from "../../../src/compilador/abacos.ts";
 import { conRefuerzos, deIdPunta, textoBarrasForjado } from "../../../src/comprobaciones/armado.ts";
@@ -1966,6 +1966,14 @@ export function ModoComprobacion({
       {tipo === "zapatas" && sinTension && (
         <div className="msj warn" data-sin-tension>
           Falta la tensión admisible del terreno (del estudio geotécnico): sin ella, las zapatas no se comprueban frente al terreno ni se proponen.{" "}
+          <button type="button" className="btn" style={{ height: 24 }} onClick={() => abrirGestor({ coleccion: "obra" })} title="Datos de la obra: el terreno">
+            Datos de la obra
+          </button>
+        </div>
+      )}
+      {tipo === "zapatas" && avisoTension(obraZapatas.terreno?.tensionAdmisible) && (
+        <div className="msj warn" data-tension-baja>
+          {avisoTension(obraZapatas.terreno?.tensionAdmisible)}{" "}
           <button type="button" className="btn" style={{ height: 24 }} onClick={() => abrirGestor({ coleccion: "obra" })} title="Datos de la obra: el terreno">
             Datos de la obra
           </button>

@@ -30,7 +30,7 @@ import { Flame, MapPin } from "lucide-react";
 import { useMemo, useState } from "react";
 import { IcCasos, IcEncepado, IcMateriales, IcObra, IcZapata } from "../armazon/iconos.tsx";
 import { PaginaConIndice, Parte, type ParteIndice } from "./Indice.tsx";
-import { DATOS_TERRENO, FAMILIA_OBRA, NOMBRE_TIPO_OBRA, TIPOS_OBRA, type DatosTerreno, type ObraProyecto, type TipoObra } from "../../../src/agente/obra.ts";
+import { avisoTension, DATOS_TERRENO, FAMILIA_OBRA, NOMBRE_TIPO_OBRA, TIPOS_OBRA, type DatosTerreno, type ObraProyecto, type TipoObra } from "../../../src/agente/obra.ts";
 import { DATOS_ARMADO } from "../../../src/comprobaciones/armado.ts";
 import { BALASTO_CALCULO, type ArmadoProyecto } from "../../../src/agente/armaduraBase.ts";
 import type { CategoriaUso } from "../../../src/combinaciones/psi.ts";
@@ -619,6 +619,14 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
           )}
         </div>
         {enCalculo && leerNumero(balasto) === undefined && <p className="msj warn mt-2" data-sin-balasto>Escriba el balasto: sin él, las zapatas no entran en el cálculo.</p>}
+        {avisoTension(tension) && (
+          <p className="msj warn mt-2" data-tension-baja>
+            {avisoTension(tension)}{" "}
+            <button type="button" className="btn" style={{ height: 24 }} onClick={() => setTerreno((v) => ({ ...v, tensionAdmisible: textoNumero(10 * tension!) }))}>
+              Poner {textoNumero(10 * tension!)} kPa
+            </button>
+          </p>
+        )}
         {!leerNumero(terreno.tensionAdmisible) && <p className="msj warn mt-2">Sin la tensión admisible, las zapatas no se comprueban ni se proponen.</p>}
       </Parte>
 

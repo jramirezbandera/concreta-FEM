@@ -41,6 +41,8 @@ import type { DemandasVano, DemandasViga, DemandasZona, ExtremoViga, FlechaVano,
 import { filasSismoViga, motivoVigaDuctil, MU_ALTA } from "../sismoArmado.ts";
 import { losQueMandan, TRACCION_MINIMA, type InteraccionZona } from "../demandas/interaccion.ts";
 import { resistencias } from "./gammas.ts";
+import { bajaTraccion, cortanteLateral, superficieViga, usoLateral } from "./vigaLateral.ts";
+import { combinaCortantes } from "./torsionPilar.ts";
 import { filaSuspension } from "./suspension.ts";
 import { filaTorsionCompatibilidad, filasTorsion, torsionRC } from "./torsion.ts";
 
@@ -323,6 +325,8 @@ export function interaccionZona(z: DemandasZona): InteraccionZona {
     compresion: mayor((e) => -e[0]!),
     mz: mayor((e) => Math.abs(e[5]!)),
     vy: mayor((e) => Math.abs(e[1]!)),
+    lateral: todos.filter((x) => x.esfuerzos[5] !== 0),
+    cortantes: todos.filter((x) => x.esfuerzos[1] !== 0),
   };
 }
 
@@ -491,12 +495,56 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
         anotar(`${z.zona}/suspension`, fila, grupoCercos, `${nombre}: ${fila.description}`, z.zona, { valor: x.fuerza, s: x.s, comb: x.comb, esfuerzos: [], ...(x.pesimos ? { pesimos: true as const } : {}) });
       }
 
-    // ─── Lo que el módulo no comprueba: compresión de pilar y flexión lateral ───────────────────
+    // ─── La compresión de pilar, que el módulo no comprueba, y la flexión lateral (CO2-o) ─────────
     if (!d.axilSinValor && (inter.compresion?.valor ?? 0) > (COMPRESION_RELEVANTE * mat.fcd * g.b * g.h) / 1000)
       pendiente(`la viga lleva una compresión de más del ${Math.round(100 * COMPRESION_RELEVANTE)} % de fcd·Ac: trabaja como un pilar y el módulo de vigas no la comprueba`);
+    let lateral = false;
     const fisuraLateral = (mat.fctm * g.h * g.b * g.b) / 6e6;
     if ((inter.mz?.valor ?? 0) > Math.max(1, LATERAL_RELEVANTE * fisuraLateral) || (inter.vy?.valor ?? 0) > Math.max(1, LATERAL_RELEVANTE * Math.min(r.vano.VRdc, r.apoyo.VRdc)))
-      pendiente("la viga tiene flexión lateral (Mz, Vy) que el módulo de vigas no comprueba");
+      lateral = true;
+
+    const zona = { inferior, superior, cercos };
+    const deLado = lateral ? cortanteLateral(g, a, zona) : null;
+    const superficie = lateral ? superficieViga(g, a, zona) : null;
+    /** El cortante vertical que resiste la sección de una demanda, con su tracción. */
+    const VRdZ = (My: number, N: number) => {
+      const sec = My >= 0 ? r.vano : r.apoyo;
+      return Math.max(sec.VRdc - bajaTraccion(g, N, g.b, sec.d), Math.min(sec.VRds, sec.VRdmax));
+    };
+    if (deLado && superficie) {
+      for (const x of inter.lateral) {
+        const [N, , , , My, Mz] = x.esfuerzos as [number, number, number, number, number, number];
+        const axil = d.axilSinValor ? 0 : N;
+        const m = usoLateral(superficie, axil, My, Mz);
+        const c = caras[My >= 0 ? 0 : 1]!;
+        const descripcion = "Flexión esviada, con la sección exacta: MEd ≤ MRd en la dirección del momento";
+        anotar(
+          `${z.zona}/${c.cara}-esviada`,
+          { id: "esviada", description: descripcion, value: `${dec(m.M, 1)} kN·m (Mz = ${dec(Math.abs(Mz), 1)}${axil > TRACCION_MINIMA ? `, N = ${dec(axil, 1)} kN` : ""})`, limit: `${dec(m.MRd, 1)} kN·m`, utilization: m.u, status: toStatus(m.u), article: "CE Anejo 19 §6.1" },
+          c.grupo,
+          `${nombre}, ${c.texto}: ${descripcion}`,
+          z.zona,
+          x,
+        );
+      }
+      for (const x of inter.cortantes) {
+        const [N, Vy, Vz, , My] = x.esfuerzos as [number, number, number, number, number, number];
+        const axil = d.axilSinValor ? 0 : N;
+        const VRdY = axil > 0 ? cortanteLateral(g, a, zona, axil).resiste : deLado.resiste;
+        const biela = makeCheck("cortante-lateral-biela", "Biela comprimida del cortante lateral: VEd,y ≤ VRd,máx", Math.abs(Vy), deLado.VRdmax, `${dec(Math.abs(Vy), 1)} kN`, `${dec(deLado.VRdmax, 1)} kN`, "CE Anejo 19 §6.2.3(3)");
+        anotar(`${z.zona}/${biela.id}`, biela, "seccion", `${nombre}: ${biela.description}`, z.zona, x);
+        const u = combinaCortantes([VRdY > 0 ? Math.abs(Vy) / VRdY : Infinity, Vz === 0 ? 0 : Math.abs(Vz) / VRdZ(My, axil)]);
+        const descripcion = "Cortante en las dos direcciones: √((VEdy/VRdy)² + (VEdz/VRdz)²) ≤ 1";
+        anotar(
+          `${z.zona}/cortante-esviado`,
+          { id: "cortante-esviado", description: descripcion, value: `${Number.isFinite(u) ? dec(u, 3) : "—"} (Vy = ${dec(Math.abs(Vy), 1)} kN)`, limit: "≤ 1,0", utilization: u, status: toStatus(u), article: "CE Anejo 19 §6.2 (interacción cuadrática)" },
+          grupoCercos,
+          `${nombre}: ${descripcion}`,
+          z.zona,
+          x,
+        );
+      }
+    }
 
     // ─── Torsión (CO-h) ────────────────────────────────────────────────────────────────────────
     if (z.torsion.valor > MOMENTO_MINIMO) {
@@ -525,11 +573,19 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
           const traccionAbajo = My >= 0;
           const sec: RCBeamSectionResult = traccionAbajo ? r.vano : r.apoyo;
           const tira = !d.axilSinValor && N > TRACCION_MINIMA ? conTraccion(caras[traccionAbajo ? 0 : 1]!, N) : null;
+          const MRd = tira ? (tira.mode === "ok" ? tira.MRd : 0) : sec.MRd;
+          // Con flexión lateral, el momento y los cortantes verticales que gastan lo mismo que los dos juntos: el de
+          // los cercos, frente a los cercos de cada dirección, y el de la biela, frente a cada VRd,máx. Con los
+          // mayores laterales de la zona (los puntos de la torsión no los guardan; del lado seguro)
+          const uM = superficie ? usoLateral(superficie, d.axilSinValor ? 0 : N, My, inter.mz?.valor ?? 0).u : 0;
+          const Vy = inter.vy?.valor ?? 0;
+          const VEd = deLado ? Math.hypot(Vz, (Vy * sec.VRds) / deLado.VRds) : Math.abs(Vz);
           for (const fila of filasTorsion(t, seccion, {
             TEd: Math.abs(T),
-            VEd: Math.abs(Vz),
-            MEd: Math.abs(My),
-            MRd: tira ? (tira.mode === "ok" ? tira.MRd : 0) : sec.MRd,
+            VEd,
+            ...(deLado ? { VEdBiela: Math.hypot(Vz, (Vy * sec.VRdmax) / deLado.VRdmax) } : {}),
+            MEd: superficie && MRd > 0 ? Math.max(Math.abs(My), uM * MRd) : Math.abs(My),
+            MRd,
             VRdMax: sec.VRdmax,
             VRdC: sec.VRdc,
             d: sec.d,

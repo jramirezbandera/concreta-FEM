@@ -68,6 +68,11 @@ describe("CO5: las zapatas de un proyecto", () => {
     expect(s.valor.resumen).toMatchObject({ zapatas: 9, cumplen: 0 });
     expect(s.valor.zapatas.every((z) => z.origen === "sin-zapata" && z.pendientes[0]!.motivo.includes("tensión admisible"))).toBe(true);
     expect(s.diagnosticos.map((d) => d.codigo)).toEqual(["comprobacion/sin-tension-admisible", "comprobacion/zapatas-por-defecto", "comprobacion/zapatas-hormigon-por-defecto"]);
+    // Una tensión de otra unidad (20 t/m² escritos como 20 kPa): se dice, también en el motivo de cada zapata
+    const u = comprobarZapatas(q, undefined, { ...OBRA, terreno: { ...OBRA.terreno, tensionAdmisible: 20 } }, { proponer: true });
+    if (!u.valido) throw new Error("zapatas");
+    expect(u.diagnosticos.find((d) => d.codigo === "comprobacion/tension-admisible-baja")?.mensaje).toMatch(/20 kPa son 0,2 kg\/cm².*20 t\/m² \(2 kg\/cm²\), son 200 kPa/);
+    expect(u.valor.zapatas.find((z) => z.origen === "sin-zapata")!.pendientes[0]!.motivo).toMatch(/a 20 kPa .*compruebe la tensión admisible/);
     // Sin zapatas en el proyecto, comprobar no las da por buenas
     const c = comprobarZapatas(q, undefined, OBRA);
     if (!c.valido) throw new Error("zapatas");

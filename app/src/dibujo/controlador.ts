@@ -43,9 +43,11 @@
  * barra del plano, entera o un tramo. Y en el 3D (`adaptador3D`): un clic en un punto del modelo en el
  * nivel de una planta (un nudo de pilar, un vértice o el centro de una viga, el extremo de una barra)
  * o en una pieza, entera. En Modelo, Inclinar también va en el 3D: un clic en la cara de un forjado, junto
- * al lado que queda abajo.
+ * al lado que queda abajo. Y Zapata, Zapata corrida y Encepado: un clic en el pilar o en el muro (en una
+ * medianera, en la cara del lindero), o una ventana para varios.
  */
 import { nombreAbaco } from "../../../src/editor/abacos.ts";
+import { geometriaZapata, pilarDeZapata } from "../../../src/editor/zapatas.ts";
 import type { ArmadoProyecto } from "../../../src/agente/armaduraBase.ts";
 import type { ObraProyecto } from "../../../src/agente/obra.ts";
 import type { Losa, ModeloFisico, Vec2 } from "../../../src/compilador/fisico.ts";
@@ -141,6 +143,8 @@ const esAlzado = (lugar: string | null) => !!lugar?.startsWith(ALZADO);
 const TRESD = "\u0000tresd";
 /** Lo que se engancha en el 3D, px. */
 const RADIO_3D = 10;
+/** Lo que la cara de una pieza en el 3D puede quedar fuera de su huella en el arranque (una sección mayor arriba), m. */
+const RADIO_CARA = 0.05;
 /** Los tipos de enganche de una planta que valen en el 3D: los puntos de las piezas. */
 const TIPOS_3D: ReadonlySet<TipoEnganche> = new Set(["centro", "extremo", "vertice", "medio", "cruce", "fijo", "esquina"]);
 /** Un punto del modelo que engancha en el 3D, con su cota. */
@@ -152,8 +156,12 @@ interface Punto3D {
 }
 /** Las herramientas de las cargas que van también en un alzado y en el 3D. */
 const CARGAS_ALZADO: ReadonlySet<NombreHerramienta> = new Set(["puntual", "lineal", "barra"]);
-/** ¿Va la herramienta en el 3D? Esas cargas e Inclinar (LI: un clic en la cara de un forjado). */
-export const vaEn3D = (h: NombreHerramienta) => CARGAS_ALZADO.has(h) || h === "inclinar";
+/** Las de la cimentación de un pilar o de un muro: en el 3D, un clic en la pieza. */
+const CIMENTACION_3D: ReadonlySet<NombreHerramienta> = new Set(["zapata", "zapataCorrida", "encepado"]);
+/** Las herramientas de Modelo que van también en el 3D: Inclinar (LI: un clic en la cara de un forjado) y las de cimentación. */
+export const modeloEn3D = (h: NombreHerramienta) => h === "inclinar" || CIMENTACION_3D.has(h);
+/** ¿Va la herramienta en el 3D? Esas y las cargas. */
+export const vaEn3D = (h: NombreHerramienta) => CARGAS_ALZADO.has(h) || modeloEn3D(h);
 /** ¿Va la herramienta en un alzado? Barra, Hueco (MU1: el de un muro paralelo), las de editar y esas cargas. */
 const vaEnAlzado = (h: NombreHerramienta) => h === "barraNiveles" || h === "hueco" || esEditar(h) || CARGAS_ALZADO.has(h);
 
@@ -185,7 +193,7 @@ export class ControladorDibujo {
   /** El 3D: su adaptador, los puntos que enganchan (por modelo) y el punto o la pieza bajo el cursor. */
   private a3d: Dibujo3D | null = null;
   private puntos3D: { modelo: ModeloFisico; lista: Punto3D[] } | null = null;
-  private bajo3D: { punto?: Punto3D; pieza?: string; cara?: { id: string; q: Vec2 } } | null = null;
+  private bajo3D: { punto?: Punto3D; pieza?: string; /** El punto de la cara de la pieza bajo el cursor (en sólido). */ q?: Vec2; cara?: { id: string; q: Vec2 } } | null = null;
   /** LI: los forjados inclinados del modelo, para el 3D (se rehace con él). */
   private inclinados: { modelo: ModeloFisico; inc: InclinacionFisico } | null = null;
   private cursor3D: [number, number] | null = null;
@@ -614,7 +622,7 @@ export class ControladorDibujo {
         const antes = this.bajo3D;
         this.bajo3D = this.buscar3D(x, y, v);
         const cambia = antes?.punto !== this.bajo3D?.punto || antes?.pieza !== this.bajo3D?.pieza;
-        return cambia || !!this.estado.puntos.length || this.herramienta === "barra" || this.herramienta === "inclinar";
+        return cambia || !!this.estado.puntos.length || this.herramienta === "barra" || this.herramienta === "inclinar" || (CIMENTACION_3D.has(this.herramienta) && !!this.bajo3D);
       },
       salir: () => {
         [this.bajo3D, this.cursor3D] = [null, null];
@@ -632,6 +640,13 @@ export class ControladorDibujo {
           else this.evento({ tipo: "punto", p: b.cara.q, cursor: b.cara.q, pieza: b.cara.id });
           return true;
         }
+        if (CIMENTACION_3D.has(this.herramienta)) {
+          const p = this.plantillas;
+          const lado = this.herramienta === "zapata" ? (p.zapata?.tipo ?? "centrada") !== "centrada" : this.herramienta === "zapataCorrida" ? p.zapataCorrida?.tipo === "medianera" : !!p.encepado?.medianera && !!this.modelo?.muros?.some((w) => w.id === b?.pieza);
+          if (b?.pieza && lado && !b.q) this.cambiar({ error: "El lado del lindero es la cara en la que se hace clic: ponga el 3D en sólido o hágalo en planta." });
+          else this.evento({ tipo: "punto", p: b?.q ?? [0, 0], cursor: b?.q ?? [0, 0], pieza: b?.pieza ?? "" });
+          return true;
+        }
         if (this.herramienta === "barra") {
           if (!b?.pieza) {
             this.cambiar({ error: "Haga clic en una viga, un pilar o una barra." });
@@ -645,6 +660,12 @@ export class ControladorDibujo {
           }
           this.evento({ tipo: "punto", p: b.punto.modelo.p, modelo: b.punto.modelo });
         }
+        return true;
+      },
+      ventana: (ids) => {
+        if (!CIMENTACION_3D.has(this.herramienta)) return false;
+        entrar();
+        this.evento({ tipo: "ventana", caja: [0, 0, 0, 0], piezas: ids });
         return true;
       },
       derecho: () => this.derecho(),
@@ -681,7 +702,7 @@ export class ControladorDibujo {
   }
 
   /** Lo que hay bajo (x, y) en el 3D: con Por elemento, la pieza; si no, el punto más cercano en pantalla (los de la planta del primer punto de una lineal). */
-  private buscar3D(x: number, y: number, v: Vista3D): { punto?: Punto3D; pieza?: string; cara?: { id: string; q: Vec2 } } | null {
+  private buscar3D(x: number, y: number, v: Vista3D): { punto?: Punto3D; pieza?: string; q?: Vec2; cara?: { id: string; q: Vec2 } } | null {
     const m = this.modelo;
     if (!m) return null;
     if (this.herramienta === "inclinar") {
@@ -689,6 +710,15 @@ export class ControladorDibujo {
       if (this.inclinados?.modelo !== m) this.inclinados = { modelo: m, inc: inclinacionFisico(m) };
       const id = p && forjadoEn3D(m, p, this.inclinados.inc);
       return id ? { cara: { id, q: [p[0], p[1]] } } : null;
+    }
+    if (CIMENTACION_3D.has(this.herramienta)) {
+      const o = v.objetoEn(x, y);
+      // Una zapata ya puesta vale por su pilar (dirá que ya la tiene)
+      const id = o && (pilarDeZapata(o) ?? o);
+      const es = !!id && ((this.herramienta !== "zapataCorrida" && m.pilares?.some((p) => p.id === id)) || (this.herramienta !== "zapata" && m.muros?.some((w) => w.id === id)));
+      if (!es) return null;
+      const q = v.puntoCaraEn(x, y);
+      return { pieza: id!, ...(q ? { q: [q[0], q[1]] as Vec2 } : {}) };
     }
     if (this.herramienta === "barra") {
       const id = v.objetoEn(x, y);
@@ -754,9 +784,42 @@ export class ControladorDibujo {
     ctx.restore();
   }
 
+  /** Zapata, Zapata corrida y Encepado en el 3D: lo que se pondría, en la planta donde arranca la pieza, y su nombre. */
+  private pintarCimentacion3D(ctx: CanvasRenderingContext2D, v: Vista3D, c: Colores): void {
+    const m = this.modelo;
+    const b = this.bajo3D;
+    if (!m || !b?.pieza) return;
+    const pilar = m.pilares?.find((p) => p.id === b.pieza);
+    const planta = (pilar ?? m.muros?.find((w) => w.id === b.pieza))?.desde;
+    const ix = typeof planta === "string" ? this.indice(planta) : null;
+    const z = cotasPlantas(m.plantas)[m.plantas.findIndex((p) => p.id === planta)];
+    const q = b.q ?? (pilar && geometriaZapata(m, pilar.id)?.punto);
+    ctx.save();
+    if (ix && q && z !== null && z !== undefined) {
+      ctx.strokeStyle = c.acento;
+      ctx.lineWidth = 2;
+      ctx.lineJoin = "round";
+      const r = borrador(this.herramienta, ESTADO_INICIAL, q, { modelo: m, planta: planta as string, indice: ix, plantillas: this.plantillas, armado: this.armado, obra: this.obra, radio: RADIO_CARA }, q);
+      for (const a of r.anillos) {
+        const s = a.map((k) => v.aPantalla(k[0], k[1], z));
+        if (s.some((k) => !k)) continue;
+        ctx.beginPath();
+        s.forEach((k, i) => (i ? ctx.lineTo(k![0], k![1]) : ctx.moveTo(k![0], k![1])));
+        ctx.closePath();
+        ctx.stroke();
+      }
+    }
+    if (this.cursor3D) {
+      ctx.font = fuente(12, false);
+      textoConHalo(ctx, b.pieza, this.cursor3D[0] + 14, this.cursor3D[1] - 12, c.texto, c.fondo);
+    }
+    ctx.restore();
+  }
+
   /** El marcador del punto bajo el cursor (con dónde caería), la lineal en curso y la pieza de Por elemento. */
   private pintar3D(ctx: CanvasRenderingContext2D, v: Vista3D, c: Colores): void {
     if (this.herramienta === "inclinar") return this.pintarInclinar3D(ctx, v, c);
+    if (CIMENTACION_3D.has(this.herramienta)) return this.pintarCimentacion3D(ctx, v, c);
     const m = this.modelo;
     if (!m) return;
     const cotas = cotasPlantas(m.plantas);

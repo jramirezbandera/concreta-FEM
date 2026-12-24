@@ -1785,6 +1785,9 @@
 - **2026-12-25: plan de la fase ES, las escaleras en versión básica** (`docs/fem3d/escaleras.md`). **ES-a…ES-g, aprobadas por el usuario el mismo día;** ES4 (el sismo) va al final, tras probar ES3 en una obra.
   - **Medido** (`validacion/es/`): metida en la malla del edificio, la escalera le quita al murete del rellano tres cuartas partes de su carga; como viga quebrada que desliza, la cuenta de siempre es exacta.
   - **Cuenta en el sismo:** una recta se lleva el 57 % de la fuerza en un edificio de pórticos; una de ida y vuelta, del 1 al 23 %. La NCSE-02 (4.2.4) pide meterla en el modelo o que no participe.
+- **2026-12-25: la flexión lateral de las vigas, y las zapatas en el 3D** (de la prueba de uso; `comprobaciones.md` §8.64). El cálculo no cambia.
+  - **CO2-o:** una viga de hormigón a la que empuja un forjado inclinado ya no queda «sin comprobar»: flexión esviada con la sección exacta y cortante en las dos direcciones (`comprobar/vigaLateral.ts`). La fisuración y la flecha de lado, no. Auditada y confirmada por el usuario.
+  - **Zapata, Zapata corrida y Encepado,** también en el 3D (clic o ventana). Una tensión admisible de menos de 50 kPa avisa de la unidad (`avisoTension`).
 - **Siguiente paso:**
   - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);

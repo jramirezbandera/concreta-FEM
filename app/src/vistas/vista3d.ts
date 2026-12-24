@@ -149,6 +149,8 @@ export interface Dibujo3D {
   salir(): void;
   /** Un clic; devuelve si lo ha usado (si no, elige). */
   clic(x: number, y: number, doble: boolean, v: Vista3D): boolean;
+  /** Las piezas de una ventana; devuelve si las ha usado (si no, las elige). */
+  ventana?(ids: string[]): boolean;
   derecho(): boolean;
   pintar(ctx: CanvasRenderingContext2D, v: Vista3D, c: Colores): void;
 }
@@ -1957,6 +1959,7 @@ export class Vista3D extends Vista {
       }
       for (const [k, v] of ec) if (v) ids.push(cg.objetos[k]!.id);
     }
+    if (this.dibujo?.activa() && this.dibujo.ventana?.(ids)) return this.entorno.pintar();
     this.eventos.elegir?.(ids, ctrl, false);
   }
 

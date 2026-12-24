@@ -57,7 +57,7 @@ import { Fuente3DModelo, FuenteEscena, planoAlzado, plantaVista, repintarVistas,
 import type { Dibujo3D } from "../vistas/vista3d.ts";
 import { usePedido } from "../sesion/usePedido.ts";
 import type { NombreHerramienta, Plantillas } from "../../../src/editor/dibujo/herramientas.ts";
-import { ControladorDibujo } from "../dibujo/controlador.ts";
+import { ControladorDibujo, modeloEn3D } from "../dibujo/controlador.ts";
 import { BarraEnganches } from "../dibujo/Enganches.tsx";
 import { esEditar } from "../../../src/editor/dibujo/editar.ts";
 import { CampoTeclado, IcCopiar, IcGirar, IcMover, IcPlantillaDxf, IcSimetria, PlantillaDibujo, plantillasEfectivas } from "../dibujo/Plantilla.tsx";
@@ -780,9 +780,9 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
                 const h = foto.herramienta;
                 const carga3D = cargas && (h === "puntual" || h === "lineal" || h === "barra");
                 const enAlzado = h === "barraNiveles" || h === "hueco" || h === "mover" || h === "copiar";
-                if (t === "planta" || carga3D || (t === "3d" && !cargas && h === "inclinar") || (t === "alzado" && !cargas && enAlzado)) return null;
+                if (t === "planta" || carga3D || (t === "3d" && !cargas && modeloEn3D(h)) || (t === "alzado" && !cargas && enAlzado)) return null;
                 if (enAlzado && !cargas) return `${h === "barraNiveles" ? "Barra dibuja" : h === "hueco" ? "Hueco dibuja" : h === "mover" ? "Mover va" : "Copiar va"} en planta y en alzado; aquí, un clic elige`;
-                if (h === "inclinar") return "Inclinar va en planta y en el 3D; aquí, un clic elige";
+                if (modeloEn3D(h)) return "Esta herramienta va en planta y en el 3D; aquí, un clic elige";
                 return h === "girar" || h === "simetria" ? "Esta herramienta va en planta; aquí, un clic elige" : "Esta herramienta dibuja en planta; aquí, un clic elige";
               },
             }

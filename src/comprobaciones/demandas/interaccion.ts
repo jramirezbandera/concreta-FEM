@@ -10,7 +10,8 @@
  *
  *  - **Hormigón,** por cara: la tracción N⁺, |Vz|, |T| y el momento que tracciona esa cara, con su signo.
  *    Con tracción, también los puntos que traccionan la otra: el axil solo puede agotar la cara con menos
- *    armadura. Aparte, la mayor compresión, el mayor |Mz| y el mayor |Vy|, que no tienen interacción.
+ *    armadura. Aparte, la mayor compresión, el mayor |Mz| y el mayor |Vy|. Con flexión lateral (CO2-o), los
+ *    puntos de N⁺, My de cada cara y |Mz|, y los de N⁺, |Vy| y |Vz|, también por cara.
  *  - **Acero,** con tracción y con compresión por separado: |N|, |Vy|, |Vz|, |My| y |Mz|. Sin el torsor, que
  *    se comprueba solo, y con los valores absolutos, porque el vuelco de cada ala va aparte, con sus leyes.
  */
@@ -21,6 +22,8 @@ import type { ExtremoViga } from "./vigas.ts";
 export const HOLGURA_CUBRE = 1e-4;
 /** Tracción (kN) desde la que la flexión se comprueba con su axil. */
 export const TRACCION_MINIMA = 1;
+/** Momento (kN·m) o cortante (kN) laterales por debajo de los que una viga de hormigón no tiene flexión lateral. */
+export const LATERAL_MINIMO = 1;
 /** Torsor (kN·m) por debajo del cual un punto no tiene torsión. */
 export const TORSOR_MINIMO = 1e-6;
 
@@ -72,6 +75,9 @@ export interface InteraccionZona {
   compresion: ExtremoViga | null;
   mz: ExtremoViga | null;
   vy: ExtremoViga | null;
+  /** CO2-o: los puntos con flexión lateral que pueden mandar en la flexión esviada, y los de los dos cortantes. */
+  lateral: ExtremoViga[];
+  cortantes: ExtremoViga[];
 }
 
 /**
@@ -86,6 +92,11 @@ export class RecogerInteraccion {
   private readonly sup = new Frontera();
   private readonly traccion = new Frontera();
   private readonly comprimida = new Frontera();
+  private readonly lateralInf = new Frontera();
+  private readonly lateralSup = new Frontera();
+  private readonly cortantesInf = new Frontera();
+  private readonly cortantesSup = new Frontera();
+  private readonly k3 = new Float64Array(3);
   private compresion: ExtremoViga | null = null;
   private mz: ExtremoViga | null = null;
   private vy: ExtremoViga | null = null;
@@ -123,7 +134,7 @@ export class RecogerInteraccion {
     if (!this.sinAxil && C > (this.compresion?.valor ?? 0)) this.compresion = { valor: C, s, comb, esfuerzos: esfuerzosPesimos(p, { 0: -1 }), pesimos: true };
   }
 
-  /** Sin escalera: anota lo peor del punto; false si además hay que mirarlo entero (tira, o es el mayor en N, Mz o Vy). */
+  /** Sin escalera: anota lo peor del punto; false si además hay que mirarlo entero (tira, tiene flexión lateral, o es el mayor en N, Mz o Vy). */
   private soloPeor(s: number, comb: string, S: ArrayLike<number>, A: ArrayLike<number> | null): boolean {
     const p = this.peor;
     const a = (c: number) => (A ? A[c]! : 0);
@@ -140,7 +151,8 @@ export class RecogerInteraccion {
     p.sup = Math.max(p.sup, a(4) - S[4]!);
     const N = this.sinAxil ? 0 : S[0]!;
     if (!this.sinAxil && (N + a(0) > TRACCION_MINIMA || a(0) - N > (this.compresion?.valor ?? 0))) return false;
-    return Math.abs(S[5]!) + a(5) <= (this.mz?.valor ?? 0) && Math.abs(S[1]!) + a(1) <= (this.vy?.valor ?? 0);
+    const [Mz, Vy] = [Math.abs(S[5]!) + a(5), Math.abs(S[1]!) + a(1)];
+    return Mz <= Math.min(LATERAL_MINIMO, this.mz?.valor ?? 0) && Vy <= Math.min(LATERAL_MINIMO, this.vy?.valor ?? 0);
   }
 
   private uno(s: number, comb: string, e: ArrayLike<number>, pesimos: boolean, cara: "inferior" | "superior" | null): void {
@@ -161,6 +173,21 @@ export class RecogerInteraccion {
     const [Vy, Mz] = [Math.abs(e[1]!), Math.abs(e[5]!)];
     if (Mz > (this.mz?.valor ?? 0)) this.mz = { ...hacer(), valor: Mz };
     if (Vy > (this.vy?.valor ?? 0)) this.vy = { ...hacer(), valor: Vy };
+    if (Mz > LATERAL_MINIMO) {
+      const q = this.k3;
+      q[0] = Math.max(0, N);
+      q[1] = Math.abs(My);
+      q[2] = Mz;
+      (My >= 0 ? this.lateralInf : this.lateralSup).poner(q, hacer);
+    }
+    if (Vy > LATERAL_MINIMO) {
+      // Por la cara que tracciona: el cortante vertical resiste con su armadura, y la tracción baja el hormigón
+      const q = this.k3;
+      q[0] = Math.max(0, N);
+      q[1] = Vy;
+      q[2] = Math.abs(e[2]!);
+      (My >= 0 ? this.cortantesInf : this.cortantesSup).poner(q, hacer);
+    }
     const tira = N > TRACCION_MINIMA;
     const k = this.k4;
     k[0] = tira ? N : 0;
@@ -185,7 +212,7 @@ export class RecogerInteraccion {
       this.inf.poner(Float64Array.of(0, p.Vz, p.T, p.inf), () => punto(p.inf));
       this.sup.poner(Float64Array.of(0, p.Vz, p.T, p.sup), () => punto(-p.sup));
     }
-    return { inferior: this.inf.puntos, superior: this.sup.puntos, acero: [...this.traccion.puntos, ...this.comprimida.puntos], compresion: this.compresion, mz: this.mz, vy: this.vy };
+    return { inferior: this.inf.puntos, superior: this.sup.puntos, acero: [...this.traccion.puntos, ...this.comprimida.puntos], compresion: this.compresion, mz: this.mz, vy: this.vy, lateral: [...this.lateralInf.puntos, ...this.lateralSup.puntos], cortantes: [...this.cortantesInf.puntos, ...this.cortantesSup.puntos] };
   }
 }
 

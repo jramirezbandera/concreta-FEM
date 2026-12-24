@@ -5,6 +5,8 @@
  *   En una medianera, el lindero es la cara del pilar más cercana al clic; en una de esquina, las dos
  *   del cuadrante del clic (`linderosDeClic`).
  * - **Una ventana**, una zapata centrada en cada pilar de dentro que no la tenga.
+ * - **En el 3D**, el clic y la ventana dan las piezas (`pieza`, `piezas`): la zapata va en la planta donde
+ *   arranca cada pilar, sin depender de la planta de la vista.
  * - Las medidas, si la plantilla las da; si no, la zapata queda sin medidas y las propone
  *   Comprobación (se dibuja con un contorno provisional).
  *
@@ -13,7 +15,7 @@
  * Puro: sin IO.
  */
 import { huellaSeccion, PlantaFisica } from "../../agente/render/modelo.ts";
-import type { Vec2 } from "../../compilador/fisico.ts";
+import type { Pilar, Vec2 } from "../../compilador/fisico.ts";
 import { distanciaABorde, puntoEnPoligono } from "../../compilador/poligonos.ts";
 import { contornoDibujo, geometriaZapata, motivoSinZapata, nombreZapata, operacionZapatas, pilarCimentado, zapataNueva, type GeometriaZapata, type PlantillaZapata } from "../zapatas.ts";
 import { ESTADO_INICIAL, type Borrador, type ContextoHerramienta, type EstadoHerramienta, type Evento, type Paso } from "./herramientas.ts";
@@ -23,6 +25,24 @@ export type { PlantillaZapata };
 /** Los pilares que arrancan en la planta de la vista (los que pueden llevar aquí su zapata). */
 export function arrancan(ctx: ContextoHerramienta) {
   return new PlantaFisica(ctx.modelo, ctx.planta).pilares().filter((x) => !x.llega && x.p.desde === ctx.planta);
+}
+
+/** Los pilares de una ventana: en el 3D, los suyos; en planta, los que arrancan en ella con el eje dentro. */
+export function pilaresVentana(ctx: ContextoHerramienta, ev: Extract<Evento, { tipo: "ventana" }>): { p: Pilar; g: GeometriaZapata }[] {
+  const lista = ev.piezas ? (ctx.modelo.pilares ?? []).filter((p) => ev.piezas!.includes(p.id)) : arrancan(ctx).map((x) => x.p);
+  const [x0, y0, x1, y1] = ev.caja;
+  return lista.flatMap((p) => {
+    const g = geometriaZapata(ctx.modelo, p.id);
+    if (!g) return [];
+    const dentro = !!ev.piezas || (g.punto[0] >= Math.min(x0, x1) && g.punto[0] <= Math.max(x0, x1) && g.punto[1] >= Math.min(y0, y1) && g.punto[1] <= Math.max(y0, y1));
+    return dentro ? [{ p, g }] : [];
+  });
+}
+
+/** El pilar de un clic: en el 3D, la pieza que da; en planta, el que hay debajo. */
+export function pilarDeClic(ctx: ContextoHerramienta, ev: Extract<Evento, { tipo: "punto" }>): { id: string; g: GeometriaZapata | null } | null {
+  if (ev.pieza === undefined) return pilarEn(ctx, ev.cursor ?? ev.p, ev.radio ?? 0);
+  return (ctx.modelo.pilares ?? []).some((p) => p.id === ev.pieza) ? { id: ev.pieza, g: geometriaZapata(ctx.modelo, ev.pieza) } : null;
 }
 
 /** El pilar que arranca en la planta bajo q (en su huella, o con su eje a menos de `radio`). */
@@ -55,23 +75,20 @@ export function pasoZapata(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerram
   const armado = ctx.armado;
   if (ev.tipo === "ventana") {
     if ((t.tipo ?? "centrada") !== "centrada") return { estado: e, error: "Con una ventana sólo se ponen zapatas centradas: una medianera o una de esquina, de una en una (el clic dice el lado del lindero)." };
-    const [x0, y0, x1, y1] = ev.caja;
     const nuevas: Record<string, ReturnType<typeof zapataNueva>> = {};
-    for (const { p } of arrancan(ctx)) {
-      const g = geometriaZapata(m, p.id);
-      if (!g || !pilarCimentado(m, p) || armado?.zapatas?.[p.id] || armado?.encepados?.[p.id] || enCombinada(armado, p.id)) continue;
-      if (g.punto[0] < Math.min(x0, x1) || g.punto[0] > Math.max(x0, x1) || g.punto[1] < Math.min(y0, y1) || g.punto[1] > Math.max(y0, y1)) continue;
+    for (const { p, g } of pilaresVentana(ctx, ev)) {
+      if (!pilarCimentado(m, p) || armado?.zapatas?.[p.id] || armado?.encepados?.[p.id] || enCombinada(armado, p.id)) continue;
       nuevas[p.id] = zapataNueva(g, t, null);
     }
     const ids = Object.keys(nuevas);
-    if (!ids.length) return { estado: e, error: sinPilares(ctx) ?? "En la ventana no hay ningún pilar sin zapata que llegue a la cimentación." };
+    if (!ids.length) return { estado: e, error: (ev.piezas ? null : sinPilares(ctx)) ?? "En la ventana no hay ningún pilar sin zapata que llegue a la cimentación (de derecha a izquierda, la ventana coge también lo que sólo toca)." };
     return { estado: ESTADO_INICIAL, hecho: { operacion: operacionZapatas(armado, nuevas), etiqueta: ids.length > 1 ? `${ids.length} zapatas` : `Zapata de ${ids[0]}`, elegir: [] } };
   }
   if (ev.tipo === "retroceso") return { estado: ESTADO_INICIAL };
   if (ev.tipo !== "punto") return { estado: e };
   const q = ev.cursor ?? ev.p;
-  const x = pilarEn(ctx, q, ev.radio ?? 0);
-  if (!x) return { estado: e, error: sinPilares(ctx) ?? "Un clic en un pilar que arranque en esta planta (o una ventana para varios)." };
+  const x = pilarDeClic(ctx, ev);
+  if (!x) return { estado: e, error: ev.pieza !== undefined ? "Haga clic en un pilar." : sinPilares(ctx) ?? "Un clic en un pilar que arranque en esta planta (o una ventana para varios)." };
   const p = (m.pilares ?? []).find((y) => y.id === x.id)!;
   const motivo = motivoSinZapata(m, p);
   if (motivo) return { estado: e, error: motivo };

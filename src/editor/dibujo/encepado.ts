@@ -13,11 +13,10 @@ import type { Vec2 } from "../../compilador/fisico.ts";
 import { DATOS_MICROPILOTES } from "../../comprobaciones/armadoEncepados.ts";
 import { dibujoEncepado, encepadoNuevo, motivoSinEncepado, operacionEncepados, type Encepado, type PlantillaEncepado } from "../encepados.ts";
 import { dibujosCorridos, encepadoCorridoNuevo, motivoSinEncepadoCorrido, operacionEncepadosCorridos, type EncepadoCorrido } from "../encepadosCorridos.ts";
-import { geometriaZapata } from "../zapatas.ts";
 import { caraDeClic } from "../zapatasCorridas.ts";
 import { ESTADO_INICIAL, type Borrador, type ContextoHerramienta, type EstadoHerramienta, type Evento, type Paso } from "./herramientas.ts";
-import { arrancan, pilarEn, sinPilares } from "./zapata.ts";
-import { murosQueArrancan, muroEn } from "./zapataCorrida.ts";
+import { pilarDeClic, pilarEn, pilaresVentana, sinPilares } from "./zapata.ts";
+import { muroDeClic, murosQueArrancan, murosVentana, muroEn } from "./zapataCorrida.ts";
 
 export type { PlantillaEncepado };
 
@@ -27,34 +26,28 @@ export function pasoEncepado(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerr
   const armado = ctx.armado;
   const t = plantilla(ctx);
   if (ev.tipo === "ventana") {
-    const [x0, y0, x1, y1] = ev.caja;
     const nuevos: Record<string, Encepado> = {};
-    for (const { p } of arrancan(ctx)) {
-      const g = geometriaZapata(ctx.modelo, p.id);
-      if (!g || motivoSinEncepado(ctx.modelo, armado, p)) continue;
-      if (g.punto[0] < Math.min(x0, x1) || g.punto[0] > Math.max(x0, x1) || g.punto[1] < Math.min(y0, y1) || g.punto[1] > Math.max(y0, y1)) continue;
-      nuevos[p.id] = encepadoNuevo(t);
-    }
+    for (const { p } of pilaresVentana(ctx, ev)) if (!motivoSinEncepado(ctx.modelo, armado, p)) nuevos[p.id] = encepadoNuevo(t);
     const corridos: Record<string, EncepadoCorrido> = {};
     if (!t.medianera)
-      for (const w of murosQueArrancan(ctx)) if (!motivoSinEncepadoCorrido(ctx.modelo, armado, w) && w.puntos.some((q) => q[0] >= Math.min(x0, x1) && q[0] <= Math.max(x0, x1) && q[1] >= Math.min(y0, y1) && q[1] <= Math.max(y0, y1))) corridos[w.id] = encepadoCorridoNuevo(null);
+      for (const w of murosVentana(ctx, ev)) if (!motivoSinEncepadoCorrido(ctx.modelo, armado, w)) corridos[w.id] = encepadoCorridoNuevo(null);
     const [ids, muros] = [Object.keys(nuevos), Object.keys(corridos)];
-    if (!ids.length && !muros.length) return { estado: e, error: t.medianera ? "Con una ventana, los encepados corridos van centrados: los de una medianera, de uno en uno (el clic dice la cara del lindero)." : murosQueArrancan(ctx).length ? "En la ventana no hay ningún pilar ni ningún muro sin encepado que llegue a la cimentación." : (sinPilares(ctx, "los encepados") ?? "En la ventana no hay ningún pilar sin encepado que llegue a la cimentación.") };
+    if (!ids.length && !muros.length) return { estado: e, error: t.medianera ? "Con una ventana, los encepados corridos van centrados: los de una medianera, de uno en uno (el clic dice la cara del lindero)." : ev.piezas || murosQueArrancan(ctx).length ? "En la ventana no hay ningún pilar ni ningún muro sin encepado que llegue a la cimentación (de derecha a izquierda, la ventana coge también lo que sólo toca)." : (sinPilares(ctx, "los encepados") ?? "En la ventana no hay ningún pilar sin encepado que llegue a la cimentación.") };
     const a1 = operacionEncepados(armado, nuevos) as { op: "armado"; armado: NonNullable<typeof armado> | null };
     const etiqueta = ids.length + muros.length > 1 ? `${ids.length + muros.length} encepados` : ids.length ? `Encepado de ${ids[0]}` : `Encepado corrido de ${muros[0]}`;
     return { estado: ESTADO_INICIAL, hecho: { operacion: muros.length ? operacionEncepadosCorridos(a1.armado ?? undefined, corridos) : a1, etiqueta, elegir: [] } };
   }
   if (ev.tipo === "retroceso") return { estado: ESTADO_INICIAL };
   if (ev.tipo !== "punto") return { estado: e };
-  const x = pilarEn(ctx, ev.cursor ?? ev.p, ev.radio ?? 0);
+  const x = pilarDeClic(ctx, ev);
   // EP4: en un muro, su encepado corrido
-  const w = x ? null : muroEn(ctx, ev.cursor ?? ev.p, ev.radio ?? 0);
+  const w = x ? null : muroDeClic(ctx, ev);
   if (w) {
     const motivo = motivoSinEncepadoCorrido(ctx.modelo, armado, w);
     if (motivo) return { estado: e, error: motivo };
     return { estado: ESTADO_INICIAL, hecho: { operacion: operacionEncepadosCorridos(armado, { [w.id]: encepadoCorridoNuevo(t.medianera ? caraDeClic(w, ev.cursor ?? ev.p) : null) }), etiqueta: `Encepado corrido de ${w.id}${armado?.zapatasCorridas?.[w.id] ? ", en lugar de su zapata" : ""}`, elegir: [] } };
   }
-  if (!x) return { estado: e, error: murosQueArrancan(ctx).length ? "Un clic en un pilar o en un muro que arranque en esta planta (o una ventana para varios)." : sinPilares(ctx, "los encepados") ?? "Un clic en un pilar que arranque en esta planta (o una ventana para varios)." };
+  if (!x) return { estado: e, error: ev.pieza !== undefined ? "Haga clic en un pilar o en un muro." : murosQueArrancan(ctx).length ? "Un clic en un pilar o en un muro que arranque en esta planta (o una ventana para varios)." : sinPilares(ctx, "los encepados") ?? "Un clic en un pilar que arranque en esta planta (o una ventana para varios)." };
   const motivo = motivoSinEncepado(ctx.modelo, armado, (ctx.modelo.pilares ?? []).find((y) => y.id === x.id)!);
   if (motivo) return { estado: e, error: motivo };
   return { estado: ESTADO_INICIAL, hecho: { operacion: operacionEncepados(armado, { [x.id]: encepadoNuevo(t) }), etiqueta: `Encepado de ${x.id}${armado?.zapatas?.[x.id] ? ", en lugar de su zapata" : ""}`, elegir: [] } };

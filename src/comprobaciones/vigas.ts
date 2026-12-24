@@ -120,7 +120,7 @@ const fila = (f: FilaViga): FilaResumenViga => ({
 });
 
 /** Las filas de agotamiento (dependen de la demanda); las demás son reglas de armado: cumplen o no. */
-export const AGOTAMIENTO = /(bending|shear|shear-max|cracking|flexotraccion|torsion-biela|torsion-cercos|torsion-longitudinal|suspension|interaction|torsion|traccion|NRd|MzRd|Nby|Nbz|int1|int2|cortante-y|rasante)$|^flecha-|^obra\/|^cortante\/|^vuelco|^(flexion|flexocompresion|pandeo-[yz]|cortante-z|cortante-torsion)$/;
+export const AGOTAMIENTO = /(bending|shear|shear-max|cracking|flexotraccion|esviada|cortante-esviado|cortante-lateral-biela|torsion-biela|torsion-cercos|torsion-longitudinal|suspension|interaction|torsion|traccion|NRd|MzRd|Nby|Nbz|int1|int2|cortante-y|rasante)$|^flecha-|^obra\/|^cortante\/|^vuelco|^(flexion|flexocompresion|pandeo-[yz]|cortante-z|cortante-torsion)$/;
 
 /** La fila que manda: la que falla, si falla alguna; si no, la de agotamiento de mayor aprovechamiento. */
 function manda(c: ComprobacionVano): FilaViga | undefined {
@@ -283,7 +283,9 @@ export function* pasosVigas(q: Consultas, armado: ArmadoVigas | undefined, datos
     }
   }
 
+  const deLado = new Set<string>();
   for (const g of porViga) {
+    for (const x of g.vanos) if ("d" in x && x.c?.filas.some((f) => f.id.endsWith("-esviada") || f.id.endsWith("/cortante-esviado"))) deLado.add(g.id);
     const vanos: VanoComprobado[] = g.vanos.map((x) => {
       if (!("d" in x)) return x;
       const m = x.c ? manda(x.c) : undefined;
@@ -333,6 +335,15 @@ export function* pasosVigas(q: Consultas, armado: ArmadoVigas | undefined, datos
       severidad: "aviso",
       mensaje: `Las vigas se comprueban con ${porDefecto.join(" y ")}, por defecto: confírmalo o escríbelo en obra.armado (exposicion: XC1 en interiores secos, con 0,4 mm; flechaActiva: 500 con tabiques frágiles, 300 sin tabiquería).`,
     });
+  if (deLado.size) {
+    const ids = [...deLado];
+    diagnosticos.push({
+      codigo: "comprobacion/viga-flexion-lateral",
+      severidad: "info",
+      mensaje: `${ids.length === 1 ? `La viga ${ids[0]} trabaja` : `Las vigas ${ids.join(", ")} trabajan`} también de lado (las empuja un forjado inclinado o una carga horizontal, sin un forjado rígido que la lleve): se comprueban con la flexión y el cortante de las dos direcciones a la vez. La fisuración y la flecha, sólo con la flexión vertical.`,
+      ids,
+    });
+  }
   if (deHormigon > 0) diagnosticos.push(...avisosSismo(q));
   if (resumen.sinArmado && !op.proponer)
     diagnosticos.push({ codigo: "comprobacion/sin-armado", severidad: "aviso", mensaje: `${resumen.sinArmado} de ${resumen.vanos} vanos de viga no tienen armado en el proyecto (armado.vigas) y no se dan por comprobados; «fem armar» propone uno.` });

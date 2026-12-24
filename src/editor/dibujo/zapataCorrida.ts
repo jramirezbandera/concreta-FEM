@@ -44,6 +44,19 @@ export function muroEn(ctx: ContextoHerramienta, q: Vec2, radio: number): Muro |
   return mejor?.w ?? null;
 }
 
+/** El muro de un clic: en el 3D, la pieza que da; en planta, el que hay debajo. */
+export function muroDeClic(ctx: ContextoHerramienta, ev: Extract<Evento, { tipo: "punto" }>): Muro | null {
+  if (ev.pieza === undefined) return muroEn(ctx, ev.cursor ?? ev.p, ev.radio ?? 0);
+  return (ctx.modelo.muros ?? []).find((w) => w.id === ev.pieza) ?? null;
+}
+
+/** Los muros de una ventana: en el 3D, los suyos; en planta, los que arrancan en ella con algún punto dentro. */
+export function murosVentana(ctx: ContextoHerramienta, ev: Extract<Evento, { tipo: "ventana" }>): Muro[] {
+  if (ev.piezas) return (ctx.modelo.muros ?? []).filter((w) => ev.piezas!.includes(w.id));
+  const [x0, y0, x1, y1] = ev.caja;
+  return murosQueArrancan(ctx).filter((w) => w.puntos.some((q) => q[0] >= Math.min(x0, x1) && q[0] <= Math.max(x0, x1) && q[1] >= Math.min(y0, y1) && q[1] <= Math.max(y0, y1)));
+}
+
 const plantilla = (ctx: ContextoHerramienta): PlantillaZapataCorrida => ctx.plantillas.zapataCorrida ?? {};
 
 /** La zapata corrida nueva de un muro: con el lindero de la cara del clic (medianera) y las medidas de la plantilla. */
@@ -71,22 +84,20 @@ export function pasoZapataCorrida(e: EstadoHerramienta, ev: Evento, ctx: Context
   const armado = ctx.armado;
   if (ev.tipo === "ventana") {
     if ((t.tipo ?? "centrada") !== "centrada") return { estado: e, error: "Con una ventana sólo se ponen zapatas corridas centradas: las de medianera, de una en una (el clic dice la cara del lindero)." };
-    const [x0, y0, x1, y1] = ev.caja;
-    const dentro = (q: readonly number[]) => q[0]! >= Math.min(x0, x1) && q[0]! <= Math.max(x0, x1) && q[1]! >= Math.min(y0, y1) && q[1]! <= Math.max(y0, y1);
     const nuevas: Record<string, ZapataCorrida> = {};
-    for (const w of murosQueArrancan(ctx)) {
-      if (!muroCimentado(m, w) || armado?.zapatasCorridas?.[w.id] || armado?.encepadosCorridos?.[w.id] || !w.puntos.some(dentro)) continue;
+    for (const w of murosVentana(ctx, ev)) {
+      if (!muroCimentado(m, w) || armado?.zapatasCorridas?.[w.id] || armado?.encepadosCorridos?.[w.id]) continue;
       nuevas[w.id] = corridaNueva(t, null);
     }
     const ids = Object.keys(nuevas);
-    if (!ids.length) return { estado: e, error: sinMuros(ctx) ?? "En la ventana no hay ningún muro sin zapata corrida que llegue a la cimentación." };
+    if (!ids.length) return { estado: e, error: (ev.piezas ? null : sinMuros(ctx)) ?? "En la ventana no hay ningún muro sin zapata corrida que llegue a la cimentación (de derecha a izquierda, la ventana coge también lo que sólo toca)." };
     return { estado: ESTADO_INICIAL, hecho: { operacion: operacionCorridas(armado, nuevas), etiqueta: ids.length > 1 ? `${ids.length} zapatas corridas` : `Zapata corrida de ${ids[0]}`, elegir: [] } };
   }
   if (ev.tipo === "retroceso") return { estado: ESTADO_INICIAL };
   if (ev.tipo !== "punto") return { estado: e };
   const q = ev.cursor ?? ev.p;
-  const w = muroEn(ctx, q, ev.radio ?? 0);
-  if (!w) return { estado: e, error: sinMuros(ctx) ?? "Un clic en un muro que arranque en esta planta (o una ventana para varios)." };
+  const w = muroDeClic(ctx, ev);
+  if (!w) return { estado: e, error: ev.pieza !== undefined ? "Haga clic en un muro." : sinMuros(ctx) ?? "Un clic en un muro que arranque en esta planta (o una ventana para varios)." };
   const motivo = motivoSinCorrida(m, w);
   if (motivo) return { estado: e, error: motivo };
   if (armado?.zapatasCorridas?.[w.id]) return { estado: e, error: `${w.id} ya tiene zapata corrida: elíjala (con Elegir) para cambiarla.` };

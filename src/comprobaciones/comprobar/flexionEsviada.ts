@@ -67,8 +67,11 @@ function tension(eps: number, s: SeccionEsviada): number {
   return s.fcd * (1 - Math.pow(1 - eps / s.epsC2, s.nExp));
 }
 
-/** La superficie de agotamiento de la sección, en el cuadrante de My ≥ 0 y Mz ≥ 0. */
-export function superficieEsviada(s: SeccionEsviada): SuperficieEsviada {
+/**
+ * La superficie de agotamiento de la sección, en el cuadrante de My ≥ 0 y Mz ≥ 0. Con `libre`, sin recortar
+ * al cuadrante: la de una armadura que no es simétrica según el canto, que `superficieDosSignos` junta.
+ */
+export function superficieEsviada(s: SeccionEsviada, libre = false): SuperficieEsviada {
   const { b, h } = s;
   let As = 0;
   for (const x of s.barras) As += x.area;
@@ -133,7 +136,7 @@ export function superficieEsviada(s: SeccionEsviada): SuperficieEsviada {
         Mz += F * a.w;
       }
       // En los dos ejes, el otro momento es cero por simetría (sin el redondeo, que sacaría el rayo del cuadrante)
-      puntos.push([N / 1e3, i === DIRECCIONES - 1 ? 0 : Math.max(0, My / 1e6), i === 0 ? 0 : Math.max(0, Mz / 1e6)]);
+      puntos.push([N / 1e3, libre ? My / 1e6 : i === DIRECCIONES - 1 ? 0 : Math.max(0, My / 1e6), i === 0 ? 0 : Math.max(0, Mz / 1e6)]);
     }
     puntos.push([NRdMax, 0, 0]);
     puntos.sort((p, q) => p[0] - q[0]);
@@ -147,7 +150,10 @@ export function superficieEsviada(s: SeccionEsviada): SuperficieEsviada {
  * null si la sección no equilibra ese axil. Sin momento, null también: no hay dirección.
  */
 export function momentoEsviado(sup: SuperficieEsviada, N: number, My: number, Mz: number): number | null {
-  const [my, mz] = [Math.abs(My), Math.abs(Mz)];
+  return corteEnDireccion(sup, N, Math.abs(My), Math.abs(Mz));
+}
+
+function corteEnDireccion(sup: SuperficieEsviada, N: number, my: number, mz: number): number | null {
   const M = Math.hypot(my, mz);
   if (!(M > 0) || N <= -sup.NtRd || N >= sup.NRdMax) return null;
   let previo: [number, number] | null = null;
@@ -173,6 +179,22 @@ export function momentoEsviado(sup: SuperficieEsviada, N: number, My: number, Mz
     previo = p;
   }
   return null;
+}
+
+/**
+ * La superficie de una sección con la armadura simétrica sólo según el ancho (una viga), para los dos signos
+ * de My y Mz ≥ 0: la mitad que comprime la cara de v > 0 y, detrás, la de la sección volteada.
+ */
+export function superficieDosSignos(s: SeccionEsviada): SuperficieEsviada {
+  const a = superficieEsviada(s, true);
+  const b = superficieEsviada({ ...s, barras: s.barras.map((x) => ({ ...x, v: -x.v })) }, true);
+  const vuelta = b.curvas.map((c) => c.map((x, i) => (i % 3 === 1 ? -x : x))).reverse();
+  return { ...a, curvas: [...a.curvas, ...vuelta] };
+}
+
+/** Como `momentoEsviado`, con el signo de My, sobre una superficie de `superficieDosSignos`. */
+export function momentoConSigno(sup: SuperficieEsviada, N: number, My: number, Mz: number): number | null {
+  return corteEnDireccion(sup, N, My, Math.abs(Mz));
 }
 
 const GUARDADAS = new Map<string, SuperficieEsviada>();

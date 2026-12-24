@@ -15,7 +15,7 @@ import type { Consultas, Respuesta } from "../compilador/consultas.ts";
 import { momentosInterseccion } from "../compilador/poligonos.ts";
 import type { Vec2 } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
-import type { ObraProyecto } from "../agente/obra.ts";
+import { avisoTension, type ObraProyecto } from "../agente/obra.ts";
 import { contornoZapata, DATOS_ARMADO, salida, textoVigaCimentacion, textoZapata, textoZapataCombinada, tipoZapata, vigaEntre, type VigaCimentacion, type Zapata, type ZapataCombinada } from "./armado.ts";
 import { combinadaCompleta, comprobarCombinada, conDescargasCombinada, contornoCombinada, demandasCombinada, ejeCombinada, gruposSolapados, ordenarAlineados, proponerCombinada, type ComprobacionCombinada, type PilarCombinada } from "./combinadas.ts";
 import { conFijas } from "./fijas.ts";
@@ -737,6 +737,8 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
   // Avisos
   if (terreno?.tensionAdmisible === undefined)
     diagnosticos.push({ codigo: "comprobacion/sin-tension-admisible", severidad: "aviso", mensaje: "Sin la tensión admisible del terreno (obra.terreno.tensionAdmisible, del estudio geotécnico), las zapatas no se comprueban frente al terreno (presión, vuelco y deslizamiento) ni se proponen." });
+  const baja = avisoTension(terreno?.tensionAdmisible);
+  if (baja) diagnosticos.push({ codigo: "comprobacion/tension-admisible-baja", severidad: "aviso", mensaje: baja });
   const faltan = [
     ...(terreno?.pesoEspecifico === undefined ? ["el peso específico de las tierras (18 kN/m³)"] : []),
     ...(terreno?.rozamiento === undefined ? ["el rozamiento con el terreno (0,5)"] : []),

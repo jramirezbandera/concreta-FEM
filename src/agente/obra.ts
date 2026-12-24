@@ -102,6 +102,16 @@ export const FAMILIA_OBRA: Record<TipoObra, Material["tipo"]> = { forjados: "hor
 /** El nombre de cada tipo en un texto. */
 export const NOMBRE_TIPO_OBRA: Record<TipoObra, string> = { forjados: "forjados y vigas", pilares: "pilares", muros: "muros", perfiles: "perfiles de acero", zapatas: "zapatas" };
 
+/** Por debajo de esta tensión admisible, kPa, el valor es casi seguro una unidad equivocada (un terreno blando anda por 75–100). */
+export const TENSION_BAJA = 50;
+
+/** Lo que conviene saber de una tensión admisible muy baja (null si es corriente): cuánto es en kg/cm² y lo que sería si venía en t/m². */
+export function avisoTension(kPa: number | undefined): string | null {
+  if (kPa === undefined || !(kPa > 0) || kPa >= TENSION_BAJA) return null;
+  const t = (v: number, d: number) => String(Number(v.toFixed(d))).replace(".", ",");
+  return `Una tensión admisible de ${t(kPa, 1)} kPa son ${t(kPa / 100, 2)} kg/cm², muy poco para cimentar con zapatas. Si el estudio geotécnico da ${t(kPa, 1)} t/m² (${t(kPa / 10, 1)} kg/cm²), son ${t(10 * kPa, 0)} kPa.`;
+}
+
 /** Los materiales que no existen en el modelo. */
 export function comprobarObra(o: ObraProyecto | undefined, m: ModeloFisico): Diagnostico[] {
   const r: Diagnostico[] = [];
