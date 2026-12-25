@@ -1856,7 +1856,7 @@
   - **En un forjado de viguetas o de chapa,** las herramientas Escalera y Hueco ponen las vigas que recogen las viguetas cortadas, del material del forjado (`src/editor/brochales.ts`), y siguen a la escalera. La carga de la escalera va a la viga en que apoya: el borde de un paño ya no sujeta nada.
   - **De madera o metálica, ligera:** la que lleva `peso` (`esLigera`). Carga el edificio y no se comprueba. **Quien lea `q.escaleras` o `m.escaleras` para comprobar, armar o hacer planos tiene que saltárselas.**
   - **Avisos nuevos:** un forjado que atraviesa la escalera y una llegada sin suelo.
-  - **Por confirmar por el usuario:** ES5-a…ES5-c. Los bancos de Chrome no se han pasado.
+  - **ES5-a…ES5-c, confirmadas por el usuario el mismo día.** Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
   - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);

@@ -373,7 +373,7 @@ Decidido por el usuario: no se restringe ningún tipo de escalera en ningún edi
 
 **Validación:** `src/compilador/escaleraLigera.test.ts` (lo que carga, a mano a 1e-9, y en las reacciones a 1e-6; el dibujo; los datos que no valen; la herramienta y la tabla). Mirado en la app con la casa de madera. Los bancos de Chrome no se han pasado.
 
-**Por confirmar por el usuario:**
+**Confirmadas por el usuario el mismo día:**
 - **ES5-a:** las secciones con que empiezan los brochales.
 - **ES5-b:** el peso con que empieza una ligera: 0,5 kN/m² de madera y 1,0 metálica. Son estimaciones, no de norma.
 - **ES5-c:** la junta propuesta en una de hormigón con estructura de madera o de acero.
