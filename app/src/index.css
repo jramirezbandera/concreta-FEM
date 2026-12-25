@@ -1356,6 +1356,9 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .cq-puntal { fill: none; stroke: var(--color-text-secondary); stroke-width: 1.6; }
 .cq-acero { fill: var(--color-text-secondary); stroke: var(--color-text-secondary); stroke-width: .8; }
 .cq-acero[data-activo] { fill: var(--color-accent); stroke: var(--color-accent); }
+.cq-apoyo-escalera { stroke: var(--color-accent); stroke-width: 3; }
+.cq-subida { fill: none; stroke: var(--color-text-primary); stroke-width: 1.4; stroke-linejoin: round; }
+.cq-subida-pie { fill: var(--color-text-primary); }
 .cq-barra-escalera { stroke: var(--color-accent); stroke-width: 1.6; }
 .cq-barra-escalera[data-cara="superior"] { stroke: var(--color-state-fail); }
 .cq-barra-escalera[data-activo] { stroke-width: 3; }

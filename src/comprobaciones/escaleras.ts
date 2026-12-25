@@ -213,10 +213,10 @@ export function demandasEscalera(q: Consultas, e: EscaleraCalculada): Respuesta<
       flechas.push(...flechasDe(v, elu.valor.length ? cpl : [], carl, material, E.canto).map((x) => ({ ...x, planta: p.arriba, franja: f.id })));
     }
     // Sujeta en los dos forjados: el tiro del tramo de arriba con el momento de un tramo de forjado a rellano
-    const H = tiroSujeta(p, E);
+    const H = tiroSujeta(p);
     if (H.some((x) => x > 0)) {
       const t = p.franjas[0]!.viga.trozos[0]!;
-      const R = Math.max(...E.tabicas.map((n) => (n - 1) * E.huella));
+      const R = Math.max(...p.escalera.tabicas.map((n) => (n - 1) * E.huella));
       for (const c of elu.valor) {
         const x = { m: (MOMENTO_SUJETA * suma(c.f, t.q) * R * R) / 8, tiro: (suma(c.f, H) * t.k) / E.ancho, comb: c.nombre, planta: p.arriba };
         if (!sujeta || x.m + x.tiro * E.canto > sujeta.m + sujeta.tiro * E.canto) sujeta = x;

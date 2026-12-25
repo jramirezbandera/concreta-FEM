@@ -49,6 +49,7 @@ import { ORDENADA_DIAGRAMA } from "./diagramas.ts";
 import { cajaDe, momento2D, R_MOMENTO, rotulo, type EntradaLeyenda, type Escena, type Estilo, type Primitiva } from "./escena.ts";
 import { ejeSeccion, giroTexto, NOTA_VALOR_CARGA, porId, valorCarga, valorCargaVariable, valorPuntual, type DatosVista } from "./modelo.ts";
 import { flecha2D } from "./reacciones.ts";
+import { cargasEscaleras, textoCargaEscalera, type CargaDeEscalera } from "./cargasEscalera.ts";
 
 export type V3 = [number, number, number];
 
@@ -109,6 +110,8 @@ export interface GeometriaCarga {
   lineas: LineaCarga[];
   puntos: PuntoCarga[];
   presiones: PresionCarga[];
+  /** ES: la de una escalera, que pone el programa: se elige con ella. Su rótulo y las plantas a las que sube. */
+  escalera?: { texto: string; plantas: string[] };
 }
 
 /** La presión de un empuje a una cota (nula fuera de [z0, z1]). */
@@ -121,8 +124,26 @@ export function presionEn(pr: Pick<PresionCarga, "z0" | "z1" | "p0" | "p1">, z: 
 const mas = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const por = (a: readonly number[], k: number): V3 => [a[0]! * k, a[1]! * k, a[2]! * k];
 
-/** Las cargas de un caso situadas en el espacio, por id, y lo que no se puede situar. */
-export function geometriaCargas(f: ModeloFisico, caso: string): { cargas: GeometriaCarga[]; notas: string[] } {
+/** Las de las escaleras en un caso, una por escalera, como una carga de superficie con el id de la escalera. */
+function geometriaEscaleras(f: ModeloFisico, caso: string): GeometriaCarga[] {
+  const r = new Map<string, CargaDeEscalera[]>();
+  for (const x of cargasEscaleras(f, caso)) r.set(x.escalera, [...(r.get(x.escalera) ?? []), x]);
+  return [...r].map(([id, xs]) => {
+    const trozos = xs.flatMap((x) => x.trozos);
+    return {
+      carga: { tipo: "superficie", id, caso, planta: xs[0]!.planta, q: [0, 0, -Math.max(...trozos.map((x) => x.q))] },
+      clase: "superficie",
+      regiones: xs.flatMap((x) => x.trozos.map((t): RegionCarga => ({ P: [t.contorno], capas: null, z: x.z1, q: [0, 0, -t.q], plano: t.plano }))),
+      lineas: [],
+      puntos: [],
+      presiones: [],
+      escalera: { texto: `${id}: ${textoCargaEscalera(trozos)}`, plantas: xs.map((x) => x.planta) },
+    };
+  });
+}
+
+/** Las cargas de un caso situadas en el espacio, por id, y lo que no se puede situar; con `escaleras`, también lo que llevan ellas. */
+export function geometriaCargas(f: ModeloFisico, caso: string, o: { escaleras?: boolean } = {}): { cargas: GeometriaCarga[]; notas: string[] } {
   const plantas = f.plantas ?? [];
   const cotas = cotasPlantas(plantas);
   const indice = new Map(plantas.map((p, i) => [p.id, i]));
@@ -336,6 +357,7 @@ export function geometriaCargas(f: ModeloFisico, caso: string): { cargas: Geomet
     }
     r.push(x);
   }
+  if (o.escaleras) r.push(...geometriaEscaleras(f, caso));
   return { cargas: r, notas };
 }
 
@@ -411,7 +433,7 @@ export function vistaAlzadoCargas(f: ModeloFisico, plano: PlanoAlzado, caso: str
   const w = (q: readonly number[]) => (q[0]! - plano.desde[0]) * nor[0] + (q[1]! - plano.desde[1]) * nor[1];
   /** Una carga en el plano: su componente según el alzado y la vertical. */
   const enPlano = (q: readonly number[]): Vec2 => [q[0]! * dir[0] + q[1]! * dir[1], q[2]!];
-  const geo = geometriaCargas(f, caso);
+  const geo = geometriaCargas(f, caso, { escaleras: true });
 
   const bloques: Bloque[] = [];
   /** Las cargas que sólo tienen componente normal al plano, donde van. */
@@ -583,11 +605,12 @@ export function vistaAlzadoCargas(f: ModeloFisico, plano: PlanoAlzado, caso: str
   for (const x of paralelos) anclar(x.g.id, x.p, [0, 0], 0);
 
   const textos = new Map(geo.cargas.map((x) => [x.carga.id, x.carga]));
-  const juntas = cargasCoincidentes(f, geo.cargas.map((x) => x.carga));
+  const juntas = cargasCoincidentes(f, geo.cargas.filter((x) => !x.escalera).map((x) => x.carga));
+  const deEscalera = new Map(geo.cargas.flatMap((x) => (x.escalera ? [[x.carga, x.escalera.texto] as const] : [])));
   for (const [id, r] of rotulos) {
     const g = textos.get(id)!;
     const dibujada = bloques.some((b) => b.g === g) || cruces.some((x) => x.g === g && Math.hypot(...x.v) > 0) || puntuales.some((x) => x.g === g && (Math.hypot(...x.v) > 0 || x.giro !== 0 || Math.hypot(...x.M) > 0));
-    const texto = paralelos.some((x) => x.g === g) && !dibujada ? `${id}: empuje normal al plano, ${rotulo(g.tipo === "empuje" ? g.p0 : 0)} a ${rotulo(g.tipo === "empuje" ? g.p1 : 0)} kN/m²` : `${textoCargaJunta(g, juntas)}${!dibujada && normales.some((x) => x.g === g) ? ", normal al plano" : ""}`;
+    const texto = paralelos.some((x) => x.g === g) && !dibujada ? `${id}: empuje normal al plano, ${rotulo(g.tipo === "empuje" ? g.p0 : 0)} a ${rotulo(g.tipo === "empuje" ? g.p1 : 0)} kN/m²` : `${deEscalera.get(g) ?? textoCargaJunta(g, juntas)}${!dibujada && normales.some((x) => x.g === g) ? ", normal al plano" : ""}`;
     // Más allá de la cola, en el sentido de la ordenada; a lo largo del bloque si lo hay
     let extra: Partial<Extract<Primitiva, { tipo: "texto" }>>;
     if (r.t) {

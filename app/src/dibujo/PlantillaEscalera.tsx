@@ -2,14 +2,14 @@
 import { useMemo } from "react";
 import { avisosMedidas } from "../../../src/compilador/escaleras.ts";
 import type { BordeEscalera, Escalera, ModeloFisico } from "../../../src/compilador/fisico.ts";
-import { nivelesEscalera } from "../../../src/compilador/plantaEscalera.ts";
+import { escaleraDelPiso, nivelesEscalera } from "../../../src/compilador/plantaEscalera.ts";
 import type { Plantillas } from "../../../src/editor/dibujo/herramientas.ts";
 import { datosEscalera, ESCALERA_DEFECTO as D, fabricas, type PlantillaEscalera } from "../../../src/editor/escaleras.ts";
 import type { Operacion } from "../../../src/editor/operaciones.ts";
 import { Seccion } from "../componentes/comunes.tsx";
 import { Mas } from "../componentes/Mas.tsx";
 import { NombreCampo } from "../componentes/NombreCampo.tsx";
-import { SeccionEscaleraCroquis } from "../editor/CroquisEscalera.tsx";
+import { PeldanosPorPlanta, SeccionEscaleraCroquis } from "../editor/CroquisEscalera.tsx";
 import { CampoMaterial, NumeroCampo, Segmentado } from "./Plantilla.tsx";
 
 interface Props {
@@ -26,8 +26,9 @@ export function PlantillaEscaleraForm({ modelo: m, planta, t, setPlantillas, edi
   const datos = useMemo(() => datosEscalera(m, planta ?? m.plantas[0]?.id ?? "", p), [m, planta, p]);
   const e = "e" in datos ? (datos.e as Escalera) : null;
   const niveles = e ? nivelesEscalera(m, e) : [];
-  const altos = niveles.slice(1).map((x, i) => x.z - niveles[i]!.z);
-  const avisos = e && altos.length ? avisosMedidas(e, altos) : [];
+  const pisos = e ? niveles.slice(1).map((x, i) => ({ arriba: x.id, alto: x.z - niveles[i]!.z, e: escaleraDelPiso(e, x.id) })) : [];
+  const alta = pisos.length ? pisos.reduce((a, b) => (b.alto > a.alto ? b : a)) : null;
+  const avisos = e && alta ? avisosMedidas(e, pisos.map((x) => ({ alto: x.alto, escalera: x.e }))) : [];
   const forma = p.forma ?? D.forma;
   const apoyo = p.apoyo ?? "murete";
   const conRellano = e ? e.tabicas.length === 2 : forma !== "recta";
@@ -52,17 +53,18 @@ export function PlantillaEscaleraForm({ modelo: m, planta, t, setPlantillas, edi
               <option value="">{`${e?.hasta ?? planta ?? "—"} · la de la vista`}</option>
               {opciones}
             </select>
-            {niveles.length > 2 && <p>Se repite igual en {niveles.length - 1} plantas.</p>}
+            {niveles.length > 2 && <p>{e?.pisos ? `Sube ${niveles.length - 1} plantas de distinta altura.` : `Se repite igual en ${niveles.length - 1} plantas.`}</p>}
           </label>
         </div>
       </Seccion>
       <Seccion titulo="Medidas">
-        {e && altos.length > 0 && <SeccionEscaleraCroquis e={e} alto={Math.max(...altos)} />}
+        {alta && <SeccionEscaleraCroquis e={alta.e} alto={alta.alto} />}
+        <PeldanosPorPlanta pisos={pisos} />
         <div className="py-1">
           <NumeroCampo etiqueta="ancho" unidad="m" valor={p.ancho ?? D.ancho} onCambio={(ancho) => poner({ ancho })} max={6} />
           {forma === "U" && <NumeroCampo etiqueta="ojo" unidad="m" valor={p.ojo ?? D.ojo} cero onCambio={(ojo) => poner({ ojo })} max={6} ayuda="La separación entre los dos tramos." />}
           <NumeroCampo etiqueta="huella" unidad="m" valor={p.huella ?? D.huella} onCambio={(huella) => poner({ huella })} max={1} />
-          <CampoTabicas valor={e?.tabicas ?? p.tabicas ?? []} escrito={!!p.tabicas} dos={conRellano} onCambio={(tabicas) => poner({ tabicas })} />
+          <CampoTabicas valor={e?.tabicas ?? p.tabicas ?? []} escrito={!!p.tabicas} dos={conRellano} varias={!!e?.pisos} onCambio={(tabicas) => poner({ tabicas })} />
           {forma === "recta" && (
             <label className="chk">
               <input type="checkbox" checked={conRellano} onChange={(x) => poner({ partida: x.target.checked || undefined, tabicas: undefined })} />
@@ -99,7 +101,13 @@ export function PlantillaEscaleraForm({ modelo: m, planta, t, setPlantillas, edi
                 <p className="nota">El murete arranca donde arranca la escalera y sube de rellano en rellano. No sujeta nada más del edificio.</p>
               </>
             )}
-            {apoyo === "muro" && <Lista nombre="Muros" ids={(m.muros ?? []).map((x) => x.id)} valor={p.muros ?? []} vacio="El modelo no tiene muros." onCambio={(muros) => poner({ muros })} />}
+            {!p.apoyo && !!m.muros?.length && <p className="nota">Si el rellano queda junto a un muro del modelo, apoya en él.</p>}
+            {apoyo === "muro" && (
+              <>
+                <Lista nombre="Muros" ids={(m.muros ?? []).map((x) => x.id)} valor={p.muros ?? []} vacio="El modelo no tiene muros." onCambio={(muros) => poner({ muros })} />
+                {!!m.muros?.length && !p.muros?.length && <p className="nota">Sin marcar ninguno, los que toque el rellano.</p>}
+              </>
+            )}
             {apoyo === "viga" && (
               <>
                 {[0, 1].map((i) => (
@@ -155,7 +163,7 @@ export function PlantillaEscaleraForm({ modelo: m, planta, t, setPlantillas, edi
   );
 }
 
-function CampoTabicas({ valor, escrito, dos, onCambio }: { valor: readonly number[]; escrito: boolean; dos: boolean; onCambio: (v: number[] | undefined) => void }) {
+function CampoTabicas({ valor, escrito, dos, varias, onCambio }: { varias: boolean; valor: readonly number[]; escrito: boolean; dos: boolean; onCambio: (v: number[] | undefined) => void }) {
   const poner = (i: number, s: string) => {
     const n = Math.round(Number(s));
     if (!(n >= 2 && n <= 60)) return;
@@ -172,7 +180,7 @@ function CampoTabicas({ valor, escrito, dos, onCambio }: { valor: readonly numbe
         ))}
         {escrito && <button type="button" className="btn" title="Repartir: según la altura de la planta" onClick={() => onCambio(undefined)}>Repartir</button>}
       </span>
-      <p>{escrito ? "Las tabicas de cada tramo." : "Repartidos según la altura: tabicas de 17,5 cm como mucho."}</p>
+      <p>{escrito ? `Las tabicas de cada tramo${varias ? ", en la planta más alta" : ""}.` : "Repartidos según la altura de cada planta: tabicas de 17,5 cm como mucho."}</p>
     </div>
   );
 }

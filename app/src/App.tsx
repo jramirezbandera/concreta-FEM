@@ -64,6 +64,7 @@ const MODOS: { id: ModoResultados; nombre: string; claves: string }[] = [
   { id: "vigas", nombre: "Vigas", claves: "cuadro vanos momento cortante torsor My Vz T extremos" },
   { id: "pilares", nombre: "Pilares", claves: "axil N ternas cabeza pie cuadro" },
   { id: "muros", nombre: "Muros", claves: "franjas machones dinteles base muro sotano empuje desarrollado" },
+  { id: "escaleras", nombre: "Escaleras", claves: "escalera rellano murete momento flecha reaccion" },
   { id: "armado", nombre: "Armado de losas", claves: "franjas Wood-Armer refuerzo armadura base" },
   { id: "deformada", nombre: "Deformada y desplomes", claves: "deriva desplome viento sismo" },
   { id: "modal", nombre: "Modal: masas, modos y sismo", claves: "modos vibracion periodo masa sismo espectro cortante" },

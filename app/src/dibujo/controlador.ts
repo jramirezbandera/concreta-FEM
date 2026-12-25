@@ -995,7 +995,7 @@ export class ControladorDibujo {
     if (!a) return null;
     // M-22: con mayúscula inicial, como los demás avisos de la herramienta
     // AC: en un ábaco rectangular, el vértice va con el opuesto fijo y el lado, en paralelo
-    const que = a.ruta[0] === "abaco" ? (a.ruta[1] === "lado" ? `Un lado del ábaco ${nombreAbaco(a.id)}` : `Una esquina del ábaco ${nombreAbaco(a.id)}`) : a.ruta[0] === "reticular" ? `El punto de paso de los nervios de ${a.id}` : a.coleccion === "pilares" ? `${a.id} (su punto fijo)` : a.ruta[0] === "x" ? a.id : `Un vértice de ${a.id}`;
+    const que = a.ruta[0] === "abaco" ? (a.ruta[1] === "lado" ? `Un lado del ábaco ${nombreAbaco(a.id)}` : `Una esquina del ábaco ${nombreAbaco(a.id)}`) : a.ruta[0] === "reticular" ? `El punto de paso de los nervios de ${a.id}` : a.ruta[0] === "escalera" ? (a.ruta[1] === "esquina" ? `${a.id}, entera` : a.ruta[1] === "fondo" ? `El fondo del rellano de ${a.id}` : `El costado de ${a.id}`) : a.coleccion === "pilares" ? `${a.id} (su punto fijo)` : a.ruta[0] === "x" ? a.id : `Un vértice de ${a.id}`;
     return `${que}: el punto nuevo (clic, o «x; y», «@dx; dy» e Intro)${a.coleccion === "pilares" ? "; con Ctrl, sin sus vigas" : ""}. Esc lo suelta.`;
   }
 
@@ -1017,7 +1017,7 @@ export class ControladorDibujo {
       this.cambiar({ error: r.mensaje });
       return r.mensaje;
     }
-    const etiqueta = a.ruta[0] === "abaco" ? `Cambiar el ábaco ${nombreAbaco(a.id)}` : a.ruta[0] === "reticular" ? `Mover los nervios de ${a.id}` : `Mover ${a.coleccion === "pilares" || a.ruta[0] === "x" ? a.id : `un vértice de ${a.id}`}${solo && a.coleccion === "pilares" ? ", sin sus vigas" : ""}`;
+    const etiqueta = a.ruta[0] === "abaco" ? `Cambiar el ábaco ${nombreAbaco(a.id)}` : a.ruta[0] === "reticular" ? `Mover los nervios de ${a.id}` : a.ruta[0] === "escalera" ? (a.ruta[1] === "esquina" ? `Mover ${a.id}` : a.ruta[1] === "fondo" ? `Cambiar el rellano de ${a.id}` : `Cambiar el ancho de ${a.id}`) : `Mover ${a.coleccion === "pilares" || a.ruta[0] === "x" ? a.id : `un vértice de ${a.id}`}${solo && a.coleccion === "pilares" ? ", sin sus vigas" : ""}`;
     const error = this.aplicar({ operacion: r.operacion, etiqueta, ...(r.elegidos ? { elegir: r.elegidos } : {}) });
     if (error) {
       this.cambiar({ error });

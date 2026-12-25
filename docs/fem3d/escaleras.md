@@ -234,3 +234,23 @@ Los cuatro detalles constructivos de escalera salen ya solos si hay alguna (el d
 - **ES3-c:** el hueco, justo el de la escalera, con zunchos de 30 cm.
 
 Queda la puerta de uso en una obra (criterio 9) y, después, ES4. Los bancos de Chrome no se han pasado.
+
+### 12.6 De la primera prueba de uso (2026-12-25)
+
+- **El hueco sigue a su escalera,** con sus zunchos y en todas las plantas, al moverla, girarla, copiarla o cambiar sus medidas en Propiedades (`conHuecos`). Sólo el que es justo el suyo; si no cabe o es otro, se queda y se avisa.
+- **Se engancha a ella** (esquinas, bordes y sus medios) y tiene puntos para arrastrarla: las esquinas la llevan entera, el fondo cambia el rellano y el costado, el ancho.
+- **Entre pantallas:** si el rellano queda junto a un muro que sube con ella y no se ha elegido apoyo, apoya en él; los lados del hueco que van junto a un muro llegan a su eje y no llevan zuncho (antes iba uno dentro del muro, que lo movía 3 cm). Puede arrancar y llegar a la cara de un muro. Su unión al muro (las esperas) no se despieza.
+- **El dibujo de medidas** es el de cada forma: la planta con la subida y el apoyo, y la sección; la de ida y vuelta, volviendo.
+- **Falta** la escalera en C, de tres tramos con dos rellanos en las esquinas.
+
+## 13. Alturas distintas, forjados a otra cota, cargas y resultados (2026-12-25)
+
+De la prueba de uso con una casa con cubierta inclinada.
+
+- **Cada planta, con sus peldaños** (`pisos`: `{ planta, tabicas }`). Antes llevaban todas los mismos, y con alturas distintas salían tabicas distintas. La herramienta los reparte según lo que sube cada una (`repartirPisos`), y Propiedades ofrece «Repartir los peldaños» si se cambian las alturas después.
+  - De ida y vuelta, lo que ocupa no cambia: donde hay menos peldaños, el rellano es más largo. Así el hueco, el murete y la viga del rellano caen en el mismo sitio.
+  - En una L, o con el rellano en el quiebro o en los lados, el primer tramo es igual en todas y cambia la llegada. Un murete que no cae sobre el de abajo es el error `escalera/murete-desalineado`.
+- **La cota de cada borde es la de la cara de arriba de su forjado** (`pisosEscalera`), con su desnivel o su pendiente; antes, la nominal de la planta. En un forjado inclinado, el borde tiene que ir a nivel (3 cm); si no, el error `escalera/forjado-inclinado` dice las dos cotas. A nivel, se calcula y se avisa: suele ser que la escalera acaba en la planta de abajo.
+- **Las cargas se ven** en planta, alzado y 3D (`cargasEscalera.ts`): lo de cada tramo y cada rellano en el caso activo, con las barandillas repartidas. Las pone el programa y se eligen con la escalera.
+- **Resultados · Escaleras** (`src/visor/escaleras.ts`), sólo si la obra tiene: los momentos sobre la sección desarrollada, el cortante, la flecha elástica y lo que deja en cada apoyo, por metro.
+- **Pruebas:** `src/visor/escaleras.test.ts`. Con las plantas iguales y los forjados en su cota, los números de antes.

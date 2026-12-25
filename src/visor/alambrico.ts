@@ -18,7 +18,7 @@ import { desnivelesVigasFisico } from "../compilador/desniveles.ts";
 import { dibujoRampa, type CompiladoDibujo } from "../compilador/dibujoRampa.ts";
 import { inclinacionFisico } from "../compilador/inclinacion.ts";
 import type { ModeloFisico, Vec2 } from "../compilador/fisico.ts";
-import { nivelesEscalera, plantaEscalera, sePuedeDibujar } from "../compilador/plantaEscalera.ts";
+import { pisosEscalera, plantaEscalera, sePuedeDibujar } from "../compilador/plantaEscalera.ts";
 import { ejeSeccion } from "../compilador/puntoFijo.ts";
 import { espesorLosaEn, LADO_APOYO_3D } from "./solido.ts";
 
@@ -190,15 +190,14 @@ export function alambrico(f: ModeloFisico, compilado?: CompiladoDibujo | null): 
   // ES3: las escaleras, por la cara de arriba de sus losas: los tramos, inclinados, y los rellanos
   for (const e of porId(f.escaleras)) {
     if (!sePuedeDibujar(e)) continue;
-    const p = plantaEscalera(e);
-    const ns = nivelesEscalera(f, e);
-    const nt = e.tabicas.reduce((a, b) => a + b, 0);
-    if (ns.length > 1) nuevo(e.id, "escalera");
-    for (let j = 1; j < ns.length; j++) {
-      const i = indice.get(ns[j]!.id)!;
-      const t = (ns[j]!.z - ns[j - 1]!.z) / nt;
-      let z = ns[j - 1]!.z;
-      const zr = z + e.tabicas[0]! * t;
+    const pisos = pisosEscalera(f, e);
+    if (pisos.length) nuevo(e.id, "escalera");
+    for (const s of pisos) {
+      const p = plantaEscalera(s.e);
+      const i = indice.get(s.arriba)!;
+      const t = (s.z1 - s.z0) / s.e.tabicas.reduce((a, b) => a + b, 0);
+      let z = s.z0;
+      const zr = z + s.e.tabicas[0]! * t;
       p.subidas.forEach((x) => {
         const fin = z + x.tabicas * t;
         const q = (s: number, v: number, c: number): [number, number, number] => [x.origen[0] + s * x.d[0] - v * x.d[1], x.origen[1] + s * x.d[1] + v * x.d[0], c];

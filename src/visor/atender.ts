@@ -12,6 +12,7 @@ import type { Consultas } from "../compilador/consultas.ts";
 import { claveAlDia, datosComprobacion, datosComprobaciones, datosPortico, esfuerzosPortico, esfuerzosTramoPilar, faltanAlDia, pasosAlDia, pasosArmar, pasosInforme, obraZapatasDe, ponerObraZapatas, type ObraZapatas, type ProgresoTarea, type TipoComprobacion } from "./comprobaciones.ts";
 import type { OpcionesCompilacion, ModeloFisico } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
+import { datosEscaleras } from "./escaleras.ts";
 import { datosDesplomes, datosLosas, datosObjeto, datosPilar, datosPilares, datosVigas, armadoRevisionDe, datosRevision, datosViga, desplazamientos, estacionViga, geometria3D, piezasPlanta, reaccionesPorCaso, type Resultado, valorEnPunto } from "./datos.ts";
 import { punzonamiento3D } from "./punzonamiento3d.ts";
 import { clasesSolido } from "./comprobacionVistas.ts";
@@ -303,6 +304,8 @@ export class Atendedor {
         return de(datosPilar(s, p.id, p.combinaciones));
       case "vigas":
         return de(datosVigas(s, p.planta, p.combinaciones));
+      case "escaleras":
+        return de(datosEscaleras(s, p.combinaciones));
       case "armado":
         return de(datosArmado(s, p.planta, p.combinaciones, p.armadura, { ...(p.escala ? { escala: p.escala } : {}), ...(p.armado ? { armado: p.armado } : {}), ...(p.soloExceso !== undefined ? { soloExceso: p.soloExceso } : {}), ...(p.filtro ? { filtro: p.filtro } : {}) }));
       case "armado3d":

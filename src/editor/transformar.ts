@@ -42,6 +42,9 @@ import { reestacionar } from "./estaciones.ts";
 import { moverPilar } from "./estirar.ts";
 import type { Operacion } from "./operaciones.ts";
 import { puntoPasoNervios, TOLERANCIA_ABACOS } from "../compilador/abacos.ts";
+import { escalerasEnPlanta } from "../agente/render/escalera.ts";
+import { escaleraEnPlanta } from "../compilador/plantaEscalera.ts";
+import { asasEscalera, conHuecos, huecosDeCopias, moverAsaEscalera, type AsaEscalera } from "./escaleras.ts";
 import { asasAbaco, cambiarAbacos, leerIdAbaco, moverAsaAbaco, type ResultadoAbacos } from "./abacos.ts";
 import { conValor, indiceIds, lista, type Coleccion, type Objeto } from "./referencias.ts";
 import { idCarga, idNuevo } from "./tablas.ts";
@@ -95,7 +98,8 @@ function subirPlantas(m: ModeloFisico, c: Coleccion, o: Objeto, k: number): Obje
   if (c === "pilares" || c === "muros" || c === "escaleras") {
     n.desde = subir(n.desde as string);
     n.hasta = subir(n.hasta as string);
-    if (Array.isArray(n.tramos)) n.tramos = (n.tramos as { planta: string }[]).map((t) => ({ ...t, planta: subir(t.planta) }));
+    // (los pisos, de una escalera)
+    for (const k of ["tramos", "pisos"]) if (Array.isArray(n[k])) n[k] = (n[k] as { planta: string }[]).map((t) => ({ ...t, planta: subir(t.planta) }));
   }
   // LI: los puntos del plano de una losa inclinada que nombran su planta, con ella
   if ((c === "losas" || c === "panos") && Array.isArray(n.plano)) n.plano = (n.plano as { planta?: string }[]).map((q) => (q.planta === undefined ? q : { ...q, planta: subir(q.planta) }));
@@ -626,7 +630,9 @@ function mover(m: ModeloFisico, tr: Transformador, todas: { c: Coleccion; o: Obj
     if (cara.size) avisos.push(`${plural(cara, "llega a un pilar que se mueve sin acabar en su punto fijo (alineada a una cara) y no lo sigue", "llegan a un pilar que se mueve sin acabar en su punto fijo (alineadas a una cara) y no lo siguen")}.`);
   }
   if (!ops.length) return { ok: false, mensaje: "La transformación no cambia nada." };
-  return { ok: true, operacion: ops.length === 1 ? ops[0]! : { op: "lote", operaciones: ops }, avisos, nuevos: [] };
+  // El hueco de una escalera la sigue
+  const r = conHuecos(m, ops.length === 1 ? ops[0]! : { op: "lote", operaciones: ops });
+  return { ok: true, operacion: r.operacion, avisos: [...avisos, ...r.avisos], nuevos: [] };
 }
 
 function copiar(m: ModeloFisico, tr: Transformador, todas: { c: Coleccion; o: Objeto }[], elegidos: ReadonlySet<string>, o: OpcionesTransformar, avisos: string[]): ResultadoTransformar {
@@ -653,6 +659,7 @@ function copiar(m: ModeloFisico, tr: Transformador, todas: { c: Coleccion; o: Ob
   /** Las copias de cada objeto, por planta (la de su copia, o "" sin planta). */
   const copias = new Map<string, Map<string, string>>();
   let error: string | null = null;
+  const escaleras: [Escalera, Escalera][] = [];
   const crear = (c: Coleccion, x: Objeto, planta: string | null) => {
     let n = transformado(m, tr, c, x, avisos);
     // La copia en su sitio (desplazamiento nulo en su planta) caería encima
@@ -689,6 +696,7 @@ function copiar(m: ModeloFisico, tr: Transformador, todas: { c: Coleccion; o: Ob
       if (r.aviso) avisos.push(`${id}: ${r.aviso}`);
     }
     ops.push({ op: "crear", coleccion: c, objeto: n });
+    if (c === "escaleras") escaleras.push([x, n] as unknown as [Escalera, Escalera]);
     nuevos.push(id);
     const k = copias.get(x.id) ?? new Map<string, string>();
     k.set(planta ?? "", id);
@@ -736,6 +744,11 @@ function copiar(m: ModeloFisico, tr: Transformador, todas: { c: Coleccion; o: Ob
   if (error) return { ok: false, mensaje: error };
   if (saltados.length) avisos.push(`${listaIds(saltados)} no se ${saltados.length > 1 ? "copian" : "copia"}: la copia caería encima (destino en el punto base y en su planta).`);
   if (!ops.length) return { ok: false, mensaje: tr.identidad ? "El destino es el punto base: la copia caería encima de lo copiado." : "No hay nada que copiar." };
+  if (escaleras.length) {
+    const r = huecosDeCopias(m, ops, escaleras);
+    ops.push(...r.ops);
+    avisos.push(...r.avisos);
+  }
   return { ok: true, operacion: ops.length === 1 ? ops[0]! : { op: "lote", operaciones: ops }, avisos, nuevos };
 }
 
@@ -745,7 +758,7 @@ function copiar(m: ModeloFisico, tr: Transformador, todas: { c: Coleccion; o: Ob
 export interface Asa {
   id: string;
   coleccion: Coleccion;
-  /** La ruta del punto en el objeto: ["x"] (pilar, apoyo, puntual), ["puntos", i], ["contorno", i], ["huecos", j, i], ["reticular", "paso"] (el punto de paso de los nervios), ["abaco", tipo, k], ["zona", i], ["desde"], ["hasta"]. */
+  /** La ruta del punto en el objeto: ["x"] (pilar, apoyo, puntual), ["puntos", i], ["contorno", i], ["huecos", j, i], ["reticular", "paso"] (el punto de paso de los nervios), ["abaco", tipo, k], ["escalera", tipo, k?], ["zona", i], ["desde"], ["hasta"]. */
   ruta: readonly (string | number)[];
   p: Vec2;
 }
@@ -805,6 +818,9 @@ export function asas(m: ModeloFisico, ids: readonly string[], planta: string): A
           if (p) add(["reticular", "paso"], p);
         }
         break;
+      case "escaleras":
+        if (escalerasEnPlanta(m, planta).some((e) => e.id === id)) for (const a of asasEscalera(escaleraEnPlanta(m, o as unknown as Escalera, planta))) add(["escalera", a.tipo, ...("k" in a ? [a.k] : [])], a.p);
+        break;
       case "bandas":
         if (enPlanta) (["desde", "hasta"] as const).forEach((k) => add([k], o[k] as Vec2));
         break;
@@ -843,6 +859,12 @@ export function moverAsa(m: ModeloFisico, a: Asa, q: Vec2, conVigas = true, tole
     return r.ok ? { ok: true, operacion: r.operacion, avisos: r.avisos, nuevos: [] } : r;
   }
   const o = lista(m, a.coleccion)[x.indice]!;
+  if (a.ruta[0] === "escalera") {
+    const n = moverAsaEscalera(o as unknown as Escalera, a.ruta[1] as AsaEscalera["tipo"], a.p, q);
+    if ("error" in n) return { ok: false, mensaje: n.error };
+    const r = conHuecos(m, { op: "cambiar", coleccion: "escaleras", id: a.id, objeto: n as unknown as Objeto });
+    return { ok: true, operacion: r.operacion, avisos: r.avisos, nuevos: [] };
+  }
   if (a.ruta[0] === "reticular" && a.ruta[1] === "paso") {
     const ret = (o as unknown as Losa).reticular;
     if (!ret) return { ok: false, mensaje: `${a.id} no es un reticular.` };

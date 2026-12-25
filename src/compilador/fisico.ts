@@ -984,6 +984,12 @@ export interface Escalera {
   huella: number;
   /** Las tabicas de cada tramo, de abajo arriba: su alto es la altura de la planta entre todas. */
   tabicas: readonly number[];
+  /**
+   * Las de la subida a una planta, si no son ésas (plantas de distinta altura). El fondo del rellano no se mueve: con
+   * menos peldaños antes de él, el rellano es más largo. En L, o si apoya en el quiebro o en los lados, el que no se
+   * mueve es el arranque, y cambia dónde llega.
+   */
+  pisos?: readonly { planta: string; tabicas: readonly number[] }[];
   /** Largo del rellano en el sentido del primer tramo, m. Por defecto, el ancho; en L es siempre el ancho. */
   meseta?: number;
   /** Separación entre los dos tramos de una U, m. Por defecto, 0. */

@@ -9,12 +9,13 @@ import { calcularEscalera } from "../../compilador/escaleras.ts";
 import type { Escalera, ModeloFisico, Vec2 } from "../../compilador/fisico.ts";
 import { lineasRellano, plantaEscalera, volumenesEscalera } from "../../compilador/plantaEscalera.ts";
 import { areaConSigno as area } from "../../compilador/poligonos.ts";
-import { repartirTabicas, type PlantillaEscalera } from "../escaleras.ts";
+import { conHuecos, repartirTabicas, type PlantillaEscalera } from "../escaleras.ts";
 import { aplicar } from "../operaciones.ts";
 import { proyectoNuevo } from "../plantilla.ts";
 import { serializar } from "../serializar.ts";
 import { contexto, DEF_TABLAS, filaConValor } from "../tablas.ts";
-import { indiceEnganches } from "./enganches.ts";
+import { asas, moverAsa, transformar } from "../transformar.ts";
+import { apuntar, indiceEnganches } from "./enganches.ts";
 import { ESTADO_INICIAL, borrador, paso, type ContextoHerramienta, type EstadoHerramienta, type Paso } from "./herramientas.ts";
 
 const rect = (x0: number, x1: number, y0: number, y1: number): Vec2[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -160,5 +161,136 @@ describe("la tabla", () => {
     expect(filaConValor(def, f, "apoyo", "viga")).toMatchObject({ espesor: "", b: "0,25", h: "0,35" });
     expect(def.objeto({ ...f, derecho: "2 kN" }, contexto(m)).ok).toBe(false);
     expect(serializar(hecho(m, dibujar(m, {}, [[1.5, 1.5], [3, 1.5], [2, 3]]))).includes("escaleras")).toBe(true);
+  });
+});
+
+describe("cambiarla después de ponerla", () => {
+  const puesta = (t: PlantillaEscalera = {}, mas: Partial<ModeloFisico> = {}) => {
+    const m = modelo(mas);
+    return hecho(m, dibujar(m, t, [[1.5, 1.5], [3, 1.5], [2, 3]]));
+  };
+  const con = (p: Proyecto, r: ReturnType<typeof transformar>): Proyecto => {
+    if (!r.ok) throw new Error(r.mensaje);
+    const a = aplicar(p, r.operacion);
+    if (!a.ok) throw new Error(JSON.stringify(a.errores));
+    return a.proyecto;
+  };
+  const caja = (h: readonly Vec2[]) => [Math.min(...h.map((q) => q[0])), Math.max(...h.map((q) => q[0])), Math.min(...h.map((q) => q[1])), Math.max(...h.map((q) => q[1]))];
+  const hueco = (p: Proyecto, k = 0) => caja(p.modelo.losas![k]!.huecos![0]! as Vec2[]);
+  const zunchos = (p: Proyecto) => p.modelo.vigas!.filter((v) => v.id.startsWith("Z-"));
+  const huella = (p: Proyecto, k = 0) => caja(plantaEscalera(p.modelo.escaleras![k]!).huella);
+
+  it("al moverla la siguen su hueco y sus zunchos en todas las plantas, y al volver queda byte a byte como estaba", () => {
+    const p = puesta();
+    const n = con(p, transformar(p.modelo, ["ES1"], { tipo: "mover", de: [0, 0], a: [0.7, 0.5] }));
+    for (const k of [0, 1]) expect(hueco(n, k)).toEqual(huella(n));
+    expect(zunchos(n).map((v) => v.id)).toEqual(zunchos(p).map((v) => v.id));
+    expect(zunchos(n)[0]!.puntos[0]![0] - zunchos(p)[0]!.puntos[0]![0]).toBeCloseTo(0.7, 9);
+    expect(compilar(n.modelo).valido).toBe(true);
+    expect(serializar(con(n, transformar(n.modelo, ["ES1"], { tipo: "mover", de: [0, 0], a: [-0.7, -0.5] })))).toBe(serializar(p));
+  });
+
+  it("con el forjado y las vigas elegidos también, cada cosa se mueve una sola vez", () => {
+    const p = puesta();
+    const todo = [...p.modelo.pilares!, ...p.modelo.vigas!, ...p.modelo.losas!, ...p.modelo.escaleras!].map((x) => x.id);
+    const n = con(p, transformar(p.modelo, todo, { tipo: "mover", de: [0, 0], a: [1, 2] }));
+    for (const k of [0, 1]) expect(hueco(n, k)).toEqual(huella(n));
+    expect(n.modelo.vigas!.length).toBe(p.modelo.vigas!.length);
+  });
+
+  it("si no cabe, el hueco se queda y se dice; el que no es suyo no se toca", () => {
+    const p = puesta();
+    const r = transformar(p.modelo, ["ES1"], { tipo: "mover", de: [0, 0], a: [-1.5, 0] });
+    expect(r.ok && r.avisos.join()).toMatch(/no sigue a ES1/);
+    expect(hueco(con(p, r))).toEqual(hueco(p));
+    const a = puesta({}, { losas: modelo().losas!.map((l) => ({ ...l, huecos: [rect(1.5, 5.2, 1.5, 4)] })) });
+    const s = transformar(a.modelo, ["ES1"], { tipo: "mover", de: [0, 0], a: [1, 0] });
+    expect(s.ok && s.avisos.join()).toMatch(/se sale del hueco/);
+    expect(hueco(con(a, s))).toEqual(hueco(a));
+  });
+
+  it("copiada, abre su hueco; girada, también la sigue", () => {
+    const p = puesta({}, { losas: modelo().losas!.map((l) => ({ ...l, contorno: rect(0, 7, 0, 12) })) });
+    const c = con(p, transformar(p.modelo, ["ES1"], { tipo: "mover", de: [0, 0], a: [0, 5] }, { copiar: true }));
+    expect(c.modelo.escaleras!.length).toBe(2);
+    expect(c.modelo.losas!.map((l) => l.huecos!.length)).toEqual([2, 2]);
+    const g = con(p, transformar(p.modelo, ["ES1"], { tipo: "girar", centro: [3.5, 3.5], angulo: 90 }));
+    hueco(g).forEach((x, i) => expect(x).toBeCloseTo(huella(g)[i]!, 9));
+  });
+
+  it("con sus puntos: una esquina la mueve entera; el fondo cambia el rellano y el costado, el ancho", () => {
+    const p = puesta();
+    const as = asas(p.modelo, ["ES1"], "P1");
+    expect(as.map((a) => a.ruta[1])).toEqual(["esquina", "esquina", "esquina", "esquina", "fondo", "costado"]);
+    const llevar = (k: number, d: Vec2) => con(p, moverAsa(p.modelo, as[k]!, [as[k]!.p[0] + d[0], as[k]!.p[1] + d[1]]));
+    expect(huella(llevar(0, [0.2, 0.1])).map((x, i) => x - huella(p)[i]!).map((x) => Math.round(x * 1e9) / 1e9)).toEqual([0.2, 0.2, 0.1, 0.1]);
+    const f = llevar(4, [0.3, 0.05]);
+    expect(f.modelo.escaleras![0]!.meseta).toBeCloseTo(1.3, 9);
+    const w = llevar(5, [0.5, 0.4]);
+    expect(w.modelo.escaleras![0]!.ancho).toBeCloseTo(1.2, 9);
+    for (const n of [f, w]) hueco(n).forEach((x, i) => expect(x).toBeCloseTo(huella(n)[i]!, 9));
+    // El borde de fuera del primer tramo no se mueve
+    expect(huella(w)[2]).toBeCloseTo(huella(p)[2]!, 9);
+    const chica = moverAsa(p.modelo, as[4]!, [as[4]!.p[0] - 0.9, as[4]!.p[1]]);
+    expect(!chica.ok && chica.mensaje).toMatch(/30 cm/);
+  });
+
+  it("al cambiar una medida en su ficha, el hueco se ajusta", () => {
+    const p = puesta();
+    const r = conHuecos(p.modelo, { op: "cambiar", coleccion: "escaleras", id: "ES1", objeto: { ...p.modelo.escaleras![0]!, ancho: 1.1 } as never });
+    const n = aplicar(p, r.operacion);
+    if (!n.ok) throw new Error("no");
+    hueco(n.proyecto).forEach((x, i) => expect(x).toBeCloseTo(huella(n.proyecto)[i]!, 9));
+  });
+
+  it("los enganches cogen sus esquinas y sus bordes en cada planta por la que pasa", () => {
+    const p = puesta({ hueco: false });
+    const s = plantaEscalera(p.modelo.escaleras![0]!);
+    for (const planta of ["P0", "P1", "P2"]) {
+      const ix = indiceEnganches(p.modelo, planta);
+      for (const q of [...s.huella, ...s.rellano!]) {
+        const a = apuntar(ix, [q[0] + 0.03, q[1] - 0.02], 0.08);
+        expect(a.p).toEqual(q);
+      }
+      expect(ix.rectas.filter((x) => x.objeto === "ES1").length).toBeGreaterThan(6);
+    }
+  });
+});
+
+describe("en un núcleo de pantallas", () => {
+  // Interior de 2,40 × 4,64 m, muros de 25 y puerta abajo; la escalera, tras la meseta de planta
+  const muro = { id: "M1", puntos: [[2, 0.5], [4.65, 0.5], [4.65, 5.39], [2, 5.39], [2, 0.5]], desde: "P0", hasta: "P2", espesor: 0.25, material: "HA-30", base: "empotrado", huecos: [{ desde: 0.8, hasta: 1.8, z0: 0, z1: 2.1 }, { desde: 0.8, hasta: 1.8, z0: 3, z1: 5.1 }] };
+  const nucleo = (losas = modelo().losas) => modelo({ muros: [muro] as never, losas });
+  const clics: Vec2[] = [[4.525, 1.825], [4.525, 3], [3, 2.5]];
+  const t: PlantillaEscalera = { ancho: 1.15, ojo: 0.1, meseta: 1.2 };
+
+  it("sin elegir nada, apoya en las pantallas y su hueco va por sus ejes, con un zuncho sólo en el arranque", () => {
+    const m = nucleo();
+    const r = dibujar(m, t, clics);
+    const p = hecho(m, r);
+    expect(p.modelo.escaleras![0]!.rellano).toEqual({ en: "fondo", apoyo: "muro", muros: ["M1"] });
+    expect(p.modelo.materiales.length).toBe(1);
+    expect(r.hecho!.avisos!.join()).toMatch(/junto a M1 y apoya en él/);
+    for (const l of p.modelo.losas!) expect(new Set(l.huecos![0]!.map((q) => q.join()))).toEqual(new Set(["2,1.825", "4.65,1.825", "4.65,5.39", "2,5.39"]));
+    expect(p.modelo.vigas!.filter((v) => v.id.startsWith("Z-")).length).toBe(2);
+    const k = compilar(p.modelo);
+    expect(k.valido).toBe(true);
+    expect(k.diagnosticos.filter((d) => /ajuste|borde-en-muro/.test(d.codigo))).toEqual([]);
+  });
+  it("con el murete elegido, se respeta; con los muros sin marcar y lejos de ellos, se dice", () => {
+    const m = nucleo();
+    expect(hecho(m, dibujar(m, { ...t, apoyo: "murete" }, clics)).modelo.escaleras![0]!.rellano!.apoyo).toBe("murete");
+    expect(dibujar(m, { ...t, apoyo: "muro" }, [[6, 1], [6, 2], [5, 1.5]]).error).toMatch(/no queda junto a un muro/);
+  });
+  it("arranca y llega a la cara de una pantalla: su carga va al eje", () => {
+    const todo = rect(2, 4.65, 0.5, 5.39);
+    const m = nucleo(modelo().losas!.map((l) => ({ ...l, huecos: [todo] })));
+    const p = hecho(m, dibujar(m, { ...t, meseta: 2.4 }, [[4.525, 0.625], [4.525, 2], [3, 1.5]]));
+    const c = calcularEscalera(p.modelo, p.modelo.escaleras![0]!);
+    if (!c.ok) throw new Error(c.problemas.map((x) => x.mensaje).join());
+    const llegada = c.valor.cargas.filter((x) => x.tipo === "lineal" && x.puntos.every((q) => q[1] === 0.5));
+    expect(llegada.length).toBeGreaterThan(0);
+    const k = compilar(p.modelo);
+    expect(k.diagnosticos.filter((d) => d.severidad === "error").map((d) => d.mensaje)).toEqual([]);
   });
 });

@@ -49,7 +49,7 @@ export interface ObjetoCarga3D {
   plantas: string[];
   /** La pieza que carga (losa, paño, viga, pilar o muro) y su tipo, para los filtros del 3D; una lineal o una puntual, ninguna. */
   pieza: string | null;
-  tipoPieza: "losa" | "pano" | "viga" | "pilar" | "barra" | "muro" | null;
+  tipoPieza: "losa" | "pano" | "viga" | "pilar" | "barra" | "muro" | "escalera" | null;
 }
 
 export interface Cargas3D {
@@ -75,8 +75,8 @@ export interface Cargas3D {
 }
 
 export function cargas3D(f: ModeloFisico, origen: [number, number, number], caso: string, escala = 1): Cargas3D {
-  const geo = geometriaCargas(f, caso);
-  const juntas = cargasCoincidentes(f, geo.cargas.map((x) => x.carga));
+  const geo = geometriaCargas(f, caso, { escaleras: true });
+  const juntas = cargasCoincidentes(f, geo.cargas.filter((x) => !x.escalera).map((x) => x.carga));
   const indice = new Map(f.plantas.map((p, i) => [p.id, i]));
   /** Las plantas de las cabezas de los tramos de una pieza vertical (las plantas van de arriba abajo). */
   const tramos = (desde: string, hasta: string) => f.plantas.slice(indice.get(hasta) ?? 0, indice.get(desde) ?? 0).map((p) => p.id);
@@ -324,8 +324,8 @@ export function cargas3D(f: ModeloFisico, origen: [number, number, number], caso
       });
     }
 
-    const [pieza, tipoPieza] = piezaDe(g);
-    if (rot.p) objetos.push({ id: g.id, tipo: g.tipo, texto: textoCargaJunta(g, juntas), punto: rot.p, peso: (juntas.get(g.id)?.[0] ?? g) === g ? peso * (juntas.get(g.id)?.length ?? 1) : 0, plantas: plantasDe(g), pieza, tipoPieza });
+    const [pieza, tipoPieza] = x.escalera ? ([g.id, "escalera"] as const) : piezaDe(g);
+    if (rot.p) objetos.push({ id: g.id, tipo: g.tipo, texto: x.escalera?.texto ?? textoCargaJunta(g, juntas), punto: rot.p, peso: (juntas.get(g.id)?.[0] ?? g) === g ? peso * (juntas.get(g.id)?.length ?? 1) : 0, plantas: x.escalera?.plantas ?? plantasDe(g), pieza, tipoPieza });
   }
 
   const c = f.casos.find((x) => x.id === caso);

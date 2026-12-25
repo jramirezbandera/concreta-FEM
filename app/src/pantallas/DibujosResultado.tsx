@@ -128,7 +128,7 @@ export function BarraEstados({ partes }: { partes: readonly { nombre: string; n:
 
 const W = 330;
 
-function Dibujo({ alto, nombre, children, pie }: { alto: number; nombre: string; children: ReactNode; pie?: ReactNode }) {
+export function Dibujo({ alto, nombre, children, pie }: { alto: number; nombre: string; children: ReactNode; pie?: ReactNode }) {
   const [svg, letra] = useLetra(W);
   return (
     <figure className="croquis" data-dibujo-resultado="">
@@ -140,8 +140,8 @@ function Dibujo({ alto, nombre, children, pie }: { alto: number; nombre: string;
   );
 }
 
-type P = readonly [number, number];
-const ruta = (ps: readonly P[]) => ps.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
+export type P = readonly [number, number];
+export const ruta = (ps: readonly P[]) => ps.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
 
 /** Los tramos seguidos de una envolvente (se corta donde hay una zona rígida). */
 function trozos(d: Pick<DatosViga, "envolvente" | "flexibles">): DatosViga["envolvente"][] {

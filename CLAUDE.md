@@ -1808,6 +1808,8 @@
   - **La pestaña «Escaleras» de Comprobación** y su plano, con el mismo despiece (`src/comprobaciones/despieceEscaleras.ts`). Los detalles de escalera salen ya solos.
   - **El arranque desde el borde de un hueco** no es el del cimiento: la losa llega al canto del forjado y las esperas entran en él (`apoyoArranque`), así que las plantas de en medio llevan su propio dibujo.
   - **En un forjado de viguetas** las vigas del hueco las dibuja el usuario.
+  - **El hueco y sus zunchos siguen a la escalera** al cambiarla (`conHuecos`, `src/editor/escaleras.ts`): quien cambie una escalera desde un sitio nuevo tiene que pasar por ahí. Entre pantallas apoya sola en ellas (§12.6).
+  - **Cada subida tiene sus peldaños y sus cotas** (§13; `pisosEscalera`, `escaleraDelPiso`): quien dibuje o calcule una escalera las toma de ahí, no de `plantaEscalera(e)` ni de la cota de la planta. **Resultados · Escaleras** y sus cargas, a la vista.
   - **Sigue** la puerta de uso en una obra; ES4 (el sismo), después. **ES3-a…ES3-c, confirmadas por el usuario el mismo día;** las esperas, según el canto del forjado. Los bancos de Chrome no se han pasado.
 - **2026-12-25: CO2-p, las vigas estrechas con una sola barra por cara** (de la prueba de uso: una pérgola de 12 × 30; `comprobaciones.md` §8.69). Una arriba y otra abajo, con ganchos de una rama (`ramas: 1`) en vez de cercos. El cálculo no cambia.
   - **Se propone sólo donde no caben dos.** No vale en vigas de más de 15 cm ni para armar una torsión.

@@ -54,7 +54,7 @@ export interface Combinaciones {
   sismo?: true;
 }
 
-const resumenConjunto = (c: ConjuntoCombinaciones, sup?: Superposicion): Combinaciones => ({
+export const resumenConjunto = (c: ConjuntoCombinaciones, sup?: Superposicion): Combinaciones => ({
   descripcion: c.descripcion,
   nombres: c.nombres,
   etiquetas: c.etiquetas,

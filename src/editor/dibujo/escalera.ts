@@ -8,7 +8,7 @@
  */
 import type { Escalera, Vec2 } from "../../compilador/fisico.ts";
 import { plantaEscalera } from "../../compilador/plantaEscalera.ts";
-import { crearEscalera, datosEscalera, situarEscalera } from "../escaleras.ts";
+import { conPeldanos, crearEscalera, datosEscalera, murosDelRellano, opcionesPeldanos, situarEscalera } from "../escaleras.ts";
 import { ESTADO_INICIAL, igual, type Borrador, type ContextoHerramienta, type EstadoHerramienta, type Evento, type Paso } from "./herramientas.ts";
 
 export function pasoEscalera(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta): Paso {
@@ -22,8 +22,10 @@ export function pasoEscalera(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerr
   if (ultimo && igual(ultimo, ev.p)) return { estado: e };
   if (e.puntos.length < 2) return { estado: { puntos: [...e.puntos, { p: ev.p }] } };
   // El lado se elige con el ratón, sin enganche: basta con estar a un lado
-  const s = situarEscalera(d.e, e.puntos[0]!.p, e.puntos[1]!.p, ev.cursor ?? ev.p, ctx.indice.direccion);
-  if (!s) return { estado: ESTADO_INICIAL };
+  const s0 = situarEscalera(d.e, e.puntos[0]!.p, e.puntos[1]!.p, ev.cursor ?? ev.p, ctx.indice.direccion);
+  if (!s0) return { estado: ESTADO_INICIAL };
+  const s = conPeldanos(ctx.modelo, s0, opcionesPeldanos(t));
+  if (s.rellano?.apoyo === "muro" && !s.rellano.muros.length && !murosDelRellano(ctx.modelo, { id: "", ...s } as Escalera)) return { estado: e, error: "El rellano no queda junto a un muro que suba con la escalera. Muévala o cambie en Propiedades en qué apoya." };
   const r = crearEscalera(ctx.modelo, s, t, d.materiales);
   return { estado: ESTADO_INICIAL, hecho: { operacion: r.operacion, etiqueta: r.etiqueta, elegir: [r.id], ...(r.avisos.length ? { avisos: r.avisos } : {}) } };
 }
@@ -52,8 +54,9 @@ export function borradorEscalera(e: EstadoHerramienta, cursor: Vec2 | null, ctx:
     r.lineas.push([a, cursor]);
     return;
   }
-  const s = situarEscalera(d.e, a, b, q, ctx.indice.direccion);
-  if (!s) return;
+  const s0 = situarEscalera(d.e, a, b, q, ctx.indice.direccion);
+  if (!s0) return;
+  const s = conPeldanos(ctx.modelo, s0, opcionesPeldanos(ctx.plantillas.escalera ?? {}));
   const x = lineasEscalera({ id: "", ...s } as Escalera);
   r.anillos.push(...x.anillos);
   r.lineas.push(...x.lineas);

@@ -1650,7 +1650,7 @@ const escaleras: DefTabla = {
     id,
     nombre,
     { clave: "desde", titulo: "desde", ayuda: "la planta de la que arranca", opciones: opcionesPlantas, referencia: "plantas" },
-    { clave: "hasta", titulo: "hasta", ayuda: "la planta a la que llega; se repite igual en las de en medio", opciones: opcionesPlantas, referencia: "plantas" },
+    { clave: "hasta", titulo: "hasta", ayuda: "la planta a la que llega, pasando por las de en medio", opciones: opcionesPlantas, referencia: "plantas" },
     { clave: "forma", titulo: "forma", opciones: () => [{ valor: "recta" }, { valor: "L", texto: "en L" }, { valor: "U", texto: "de ida y vuelta" }] },
     { clave: "giro", titulo: "giro", nombre: "Gira a la", ayuda: "hacia dónde gira subiendo", opciones: fijas(["izquierda", "derecha"]) },
     { clave: "x", titulo: "x", unidad: "m", ayuda: "el medio de su primera tabica" },
@@ -1660,6 +1660,7 @@ const escaleras: DefTabla = {
     { clave: "ojo", titulo: "ojo", unidad: "m", ayuda: "la separación entre los dos tramos", defecto: () => "0" },
     { clave: "meseta", titulo: "rellano", nombre: "Largo del rellano", unidad: "m", ayuda: "en el sentido del primer tramo", defecto: () => "el ancho" },
     { clave: "tabicas", titulo: "tabicas", nombre: "Tabicas por tramo", ayuda: "las de cada tramo, de abajo arriba: «9 + 9», o «16» en una recta sin rellano. Su alto sale de la altura de la planta" },
+    { clave: "pisos", titulo: "otras plantas", nombre: "Tabicas de otras plantas", ayuda: "las de la subida a una planta de otra altura: «N2: 12 + 12; N3: 10 + 10». Las demás, las de arriba", defecto: () => "las mismas" },
     { clave: "huella", titulo: "huella", unidad: "m" },
     { clave: "canto", titulo: "canto", nombre: "Canto de la losa", unidad: "m", ayuda: "el grueso de la losa, en perpendicular a ella, sin los peldaños" },
     { clave: "material", titulo: "material", nombre: "Hormigón", opciones: materiales_(), referencia: "materiales" },
@@ -1685,7 +1686,7 @@ const escaleras: DefTabla = {
     const r = e.rellano;
     return {
       id: e.id, nombre: s(e.nombre), desde: e.desde, hasta: e.hasta, forma: e.forma, giro: s(e.giro), x: n(e.inicio[0]), y: n(e.inicio[1]), direccion: n(e.direccion),
-      ancho: n(e.ancho), ojo: n(e.ojo), meseta: n(e.meseta), tabicas: e.tabicas.join(" + "), huella: n(e.huella), canto: n(e.canto), material: e.material,
+      ancho: n(e.ancho), ojo: n(e.ojo), meseta: n(e.meseta), tabicas: e.tabicas.join(" + "), pisos: (e.pisos ?? []).map((x) => `${x.planta}: ${x.tabicas.join(" + ")}`).join("; "), huella: n(e.huella), canto: n(e.canto), material: e.material,
       apoyo: s(r?.apoyo), en: s(r?.en), espesor: r?.apoyo === "murete" ? n(r.espesor) : "", materialMurete: r?.apoyo === "murete" ? r.material : "", pie: r?.apoyo === "murete" ? s(r.pie) : "",
       sobre: r?.apoyo === "muro" ? r.muros.join(", ") : r?.apoyo === "viga" ? r.pilares.join(", ") : "", b: r?.apoyo === "viga" ? n(r.b) : "", h: r?.apoyo === "viga" ? n(r.h) : "",
       solado: n(e.solado), uso: n(e.uso), izquierdo: textoBorde(e.bordes?.izquierdo), derecho: textoBorde(e.bordes?.derecho), muertas: s(e.casos?.muertas), casoUso: s(e.casos?.uso),
@@ -1698,6 +1699,12 @@ const escaleras: DefTabla = {
     const forma = L.opcion("forma", ["recta", "L", "U"] as const, { obligatorio: true });
     const tabicas = (L.texto("tabicas", { obligatorio: true }) ?? "").split(/[+\s]+/).filter(Boolean).map(Number);
     if (tabicas.length > 2 || tabicas.some((x) => !Number.isInteger(x) || x < 2)) L.errores.push({ columna: "tabicas", mensaje: "son una o dos cantidades: «16», o «9 + 9» con rellano" });
+    const pisos = (L.texto("pisos") ?? "").split(";").map((x) => x.trim()).filter(Boolean).map((x) => {
+      const y = /^(.+?)\s*:\s*([\d+\s]+)$/.exec(x);
+      const suyas = (y?.[2] ?? "").split(/[+\s]+/).filter(Boolean).map(Number);
+      if (!y || suyas.length !== tabicas.length || suyas.some((n) => n < 2)) L.errores.push({ columna: "pisos", mensaje: `«${x}» no se entiende: es la planta a la que sube y sus tabicas, «N2: ${tabicas.length === 1 ? "20" : "12 + 12"}»` });
+      return { planta: y?.[1] ?? "", tabicas: suyas };
+    });
     const apoyo = L.opcion("apoyo", ["murete", "muro", "viga"] as const);
     const en = L.opcion("en", ["fondo", "arranque", "lados"] as const) ?? "fondo";
     const sobre = () => (L.texto("sobre", { obligatorio: true }) ?? "").split(/[,;\s]+/).filter(Boolean);
@@ -1708,7 +1715,7 @@ const escaleras: DefTabla = {
     return resultado(L, {
       id: L.texto("id") ?? "", nombre: L.texto("nombre"), desde: L.texto("desde", { obligatorio: true }), hasta: L.texto("hasta", { obligatorio: true }), forma,
       inicio: [L.numero("x", { obligatorio: true }), L.numero("y", { obligatorio: true })], direccion: L.numero("direccion", { obligatorio: true }), giro: L.opcion("giro", ["izquierda", "derecha"] as const, { obligatorio: forma === "L" || forma === "U" }),
-      ancho: largo("ancho", 10), huella: largo("huella", 1), tabicas, meseta: largo("meseta", 10, false), ojo: L.numero("ojo", { min: 0, max: 10 }), canto: largo("canto", 1), material: L.texto("material", { obligatorio: true }),
+      ancho: largo("ancho", 10), huella: largo("huella", 1), tabicas, pisos: pisos.length ? pisos : undefined, meseta: largo("meseta", 10, false), ojo: L.numero("ojo", { min: 0, max: 10 }), canto: largo("canto", 1), material: L.texto("material", { obligatorio: true }),
       rellano, solado: L.numero("solado", { obligatorio: true, min: 0 }), uso: L.numero("uso", { obligatorio: true, min: 0 }),
       bordes: izquierdo || derecho ? limpio({ izquierdo, derecho }) : undefined, casos: muertas || uso ? limpio({ muertas, uso }) : undefined, deslizante: L.booleano("deslizante"), restringida: L.booleano("restringida"),
     });

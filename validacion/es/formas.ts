@@ -10,6 +10,7 @@ import { compilar } from "../../src/compilador/compilar.ts";
 import { Consultas } from "../../src/compilador/consultas.ts";
 import { calcularEscalera, tiroSujeta } from "../../src/compilador/escaleras.ts";
 import type { ApoyoLineal, CargaFisica, Escalera, Losa, ModeloFisico, Vec2 } from "../../src/compilador/fisico.ts";
+import { plantaEscalera } from "../../src/compilador/plantaEscalera.ts";
 import { estacionesViga, momento } from "../../src/compilador/vigaQuebrada.ts";
 import { calcular } from "../../src/motor/calcular.ts";
 import { iniciarNucleo } from "../../src/nucleo/index.ts";
@@ -51,26 +52,27 @@ export function compararFormas(sujeta = false, deArriba: Comparacion[] = []): Co
     if (!r.ok) throw new Error(r.problemas.map((p) => p.mensaje).join("\n"));
     const x = r.valor;
     const p = x.pisos[0]!;
+    const px = plantaEscalera(e);
     const todos = p.franjas.flatMap((g) => g.apoyos.map((a, i) => ({ ...a, franja: g.id, R: suma(g.reacciones.map((y) => y[i]!)) * g.ancho }))).filter((a) => a.tipo !== "otra");
     const [abajo, arriba] = [todos.find((a) => a.tipo === "abajo")!, todos.find((a) => a.tipo === "arriba")!];
     // Los tramos llegan al rellano por su lado más cercano
-    const centro = medio(x.rellano![0]!, x.rellano![2]!);
+    const centro = medio(px.rellano![0]!, px.rellano![2]!);
     const pie = (t: Vec2[], a: Vec2): Vec2 => {
       const ms = t.map((q, i) => medio(q, t[(i + 1) % 4]!)).filter((q) => Math.hypot(q[0] - a[0], q[1] - a[1]) > 1.5);
       return ms.sort((u, v) => Math.hypot(u[0] - centro[0], u[1] - centro[1]) - Math.hypot(v[0] - centro[0], v[1] - centro[1]))[0]!;
     };
     const [ma, mb] = [medio(...abajo.linea), medio(...arriba.linea)];
-    const [ra, rb] = [pie(x.tramos[0]!, ma), pie(x.tramos[1]!, mb)];
+    const [ra, rb] = [pie(px.tramos[0]!, ma), pie(px.tramos[1]!, mb)];
     const pt = (q: Vec2, planta?: string) => ({ x: q[0], y: q[1], ...(planta ? { planta } : {}) });
     const losas: Losa[] = [
-      { id: "T1", planta: "R", material: "H", espesor: T, contorno: x.tramos[0]!, plano: [pt(ra), pt(ma, "B")] },
-      { id: "M", planta: "R", material: "H", espesor: T, contorno: x.rellano! },
-      { id: "T2", planta: "A", material: "H", espesor: T, contorno: x.tramos[1]!, eje1: e.forma === "L" ? 90 : 0, plano: [pt(mb), pt(rb, "R")] },
+      { id: "T1", planta: "R", material: "H", espesor: T, contorno: px.tramos[0]!, plano: [pt(ra), pt(ma, "B")] },
+      { id: "M", planta: "R", material: "H", espesor: T, contorno: px.rellano! },
+      { id: "T2", planta: "A", material: "H", espesor: T, contorno: px.tramos[1]!, eje1: e.forma === "L" ? 90 : 0, plano: [pt(mb), pt(rb, "R")] },
     ];
     const kMalla = Math.hypot(1, 1.5 / 2.24);
     const area = (q: Vec2[]) => Math.abs(q.reduce((s, a, i) => s + a[0] * q[(i + 1) % 4]![1] - q[(i + 1) % 4]![0] * a[1], 0)) / 2;
     const qt = suma(p.franjas[0]!.viga.trozos[0]!.q);
-    const qm = (suma(p.total) - qt * (area(x.tramos[0]!) + area(x.tramos[1]!))) / area(x.rellano!);
+    const qm = (suma(p.total) - qt * (area(px.tramos[0]!) + area(px.tramos[1]!))) / area(px.rellano!);
     const sup = (losa: string, planta: string, q: number, plano: boolean): CargaFisica => ({ tipo: "superficie", id: `c${losa}`, caso: "G", planta, losa, q: [0, 0, -q], ...(plano ? { medida: "proyeccion" as const } : {}) });
     const uz = [false, false, true, false, false, false] as unknown as ApoyoLineal["coartados"];
     const fijo = [true, true, true, false, false, false] as unknown as ApoyoLineal["coartados"];
@@ -109,7 +111,7 @@ export function compararFormas(sujeta = false, deArriba: Comparacion[] = []): Co
       // Lo que tira la llegada, a lo largo de su tramo, frente a la celosía de los dos tramos (`tiroSujeta`)
       const y = q.reacciones("arriba");
       const H = y.valido ? Math.abs((y.valor as unknown as { resultante: ArrayLike<number> }).resultante[e.forma === "L" ? 1 : 0]!) : NaN;
-      salida.push({ caso: nombre, que: "tiro horizontal, kN", viga: suma(tiroSujeta(p, e)), malla: H });
+      salida.push({ caso: nombre, que: "tiro horizontal, kN", viga: suma(tiroSujeta(p)), malla: H });
       salida.push({ caso: nombre, que: "momento, el mayor", viga: Mviga(g1), malla: Math.max(M("T1", 1, "inferior"), M("T2", 1, "inferior"), M("M", 1, "inferior")) });
       salida.push({ caso: nombre, que: "momento de arriba, tramo", viga: suma(p.franjas[0]!.viga.trozos[0]!.q) * 2.24 ** 2 / 8, malla: Math.max(M("T1", 1, "superior"), M("T2", 1, "superior")) });
       continue;

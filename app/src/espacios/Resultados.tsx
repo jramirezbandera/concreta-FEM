@@ -9,6 +9,7 @@ import { ModoReacciones } from "../pantallas/Reacciones.tsx";
 import { ModoDiagramas } from "../pantallas/Vigas.tsx";
 import { ModoModal } from "../pantallas/Modal.tsx";
 import { ModoMuros } from "../pantallas/Muros.tsx";
+import { ModoEscaleras } from "../pantallas/Escaleras.tsx";
 
 export function EspacioResultados() {
   const { modo } = useVisor();
@@ -20,5 +21,6 @@ export function EspacioResultados() {
   if (modo === "reacciones") return <ModoReacciones />;
   if (modo === "modal") return <ModoModal />;
   if (modo === "muros") return <ModoMuros />;
+  if (modo === "escaleras") return <ModoEscaleras />;
   return <ModoDeformada />;
 }

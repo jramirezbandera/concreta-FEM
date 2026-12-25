@@ -2732,6 +2732,29 @@
           },
           "description": "Las tabicas de cada tramo, de abajo arriba: su alto es la altura de la planta entre todas."
         },
+        "pisos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "planta": {
+                "type": "string"
+              },
+              "tabicas": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            },
+            "required": [
+              "planta",
+              "tabicas"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Las de la subida a una planta, si no son ésas (plantas de distinta altura). El fondo del rellano no se mueve: con\nmenos peldaños antes de él, el rellano es más largo. En L, o si apoya en el quiebro o en los lados, el que no se\nmueve es el arranque, y cambia dónde llega."
+        },
         "meseta": {
           "type": "number",
           "description": "Largo del rellano en el sentido del primer tramo, m. Por defecto, el ancho; en L es siempre el ancho."

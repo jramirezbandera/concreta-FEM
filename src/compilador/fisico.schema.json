@@ -1060,6 +1060,28 @@
             "type": "number"
           }
         },
+        "pisos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "planta": {
+                "type": "string"
+              },
+              "tabicas": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            },
+            "required": [
+              "planta",
+              "tabicas"
+            ],
+            "additionalProperties": false
+          }
+        },
         "meseta": {
           "type": "number"
         },

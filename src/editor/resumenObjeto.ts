@@ -5,7 +5,7 @@
 import { cotasPlantas } from "../compilador/cotas.ts";
 import { nombreChapa } from "../compilador/vigueta.ts";
 import { geometriaFachada } from "../compilador/fachadas.ts";
-import { nivelesEscalera } from "../compilador/plantaEscalera.ts";
+import { pisosEscalera } from "../compilador/plantaEscalera.ts";
 import { geometriaFaldon } from "../compilador/faldones.ts";
 import type { ApoyoFisico, ApoyoLineal, Barra, CargaFisica, Escalera, Fachada, Faldon, Losa, ModeloFisico, Muro, PanoUnidireccional, Pilar, Vec2, Viga } from "../compilador/fisico.ts";
 import type { NombreTabla } from "./tablas.ts";
@@ -66,11 +66,13 @@ export function resumenObjeto(m: ModeloFisico, tabla: NombreTabla, o: { id: stri
     }
     case "escaleras": {
       const e = o as unknown as Escalera;
-      const ns = nivelesEscalera(m, e);
       const nt = e.tabicas.reduce((a, b) => a + b, 0);
-      const altos = [...new Set(ns.slice(1).map((x, i) => num((100 * (x.z - ns[i]!.z)) / nt, 1)))];
+      // «18 tabicas de 16,7» o, con plantas distintas, «24 tabicas de 16,7 y 18 de 17»
+      const pisos = [...new Set(pisosEscalera(m, e).map((x) => { const n = x.e.tabicas.reduce((a, b) => a + b, 0); return `${n}|${num((100 * (x.z1 - x.z0)) / n, 1)}`; }))].map((x) => x.split("|"));
+      const iguales = new Set(pisos.map((x) => x[0])).size < 2;
+      const tabicas = iguales ? `${pisos[0]?.[0] ?? nt} tabicas${pisos.length ? ` de ${pisos.map((x) => x[1]).join(" y ")}` : ""}` : pisos.map((x, i) => `${x[0]}${i ? "" : " tabicas"} de ${x[1]}`).join(" y ");
       const forma = { recta: "Recta", L: "En L", U: "De ida y vuelta" }[e.forma];
-      return `${forma} · ${nt} tabicas${altos.length ? ` de ${altos.join(" y ")}` : ""} y huella de ${num(e.huella * 100, 1)} cm · ${num(e.ancho)} m de ancho · ${entre(e.desde, e.hasta)}`;
+      return `${forma} · ${tabicas} y huella de ${num(e.huella * 100, 1)} cm · ${num(e.ancho)} m de ancho · ${entre(e.desde, e.hasta)}`;
     }
     case "faldones": {
       const f = o as unknown as Faldon;

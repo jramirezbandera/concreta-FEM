@@ -69,7 +69,7 @@ import { capacidadMicropilote, faltaTerreno, obraMicropilotes } from "../comprob
 import { apoyoArranque, type PisoADespiezar } from "../comprobaciones/despieceEscaleras.ts";
 import { armadoPropuestoEscaleras, comprobarEscaleras, type FilaEscalera } from "../comprobaciones/escaleras.ts";
 import { primitivasEscalera, centroEscalera, escalerasEnPlanta } from "../agente/render/escalera.ts";
-import { plantaEscalera } from "../compilador/plantaEscalera.ts";
+import { escaleraEnPlanta, plantaEscalera } from "../compilador/plantaEscalera.ts";
 import { idEncepado } from "../editor/encepados.ts";
 import { idEncepadoCorrido } from "../editor/encepadosCorridos.ts";
 import { idsEnEncepado, puertasDe, type EncepadoCorrido } from "../comprobaciones/armadoEncepadoCorrido.ts";
@@ -991,7 +991,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
           ...(E.rellano ? [{ nombre: "El rellano apoya", valor: E.rellano.apoyo === "murete" ? `en un murete de ${numeroFijo(100 * E.rellano.espesor, 0)} cm` : E.rellano.apoyo === "muro" ? `en ${E.rellano.muros.join(", ")}` : `en una viga entre ${E.rellano.pilares.join(" y ")}` }] : []),
         ],
         hipotesis: ["Se calcula aparte del edificio, por franjas de 1 m que apoyan sin empuje en los forjados y en el rellano. Su carga sí va en el edificio.", "Lleva el mismo armado en todas sus plantas."],
-        geometria: { tipo, escalera: E, pisos: c.pisos.map((y) => ({ abajo: y.abajo, arriba: y.arriba, alto: y.altura, apoyo: apoyoArranque(q.fisico, E, y.abajo) })), fck: m?.tipo === "hormigon" ? m.fck : 25, fyk: datos?.fyk ?? DATOS_ARMADO.fyk },
+        geometria: { tipo, escalera: E, pisos: c.pisos.map((y) => ({ abajo: y.abajo, arriba: y.arriba, alto: y.altura, escalera: y.escalera, apoyo: apoyoArranque(q.fisico, y.escalera, y.abajo) })), fck: m?.tipo === "hormigon" ? m.fck : 25, fyk: datos?.fyk ?? DATOS_ARMADO.fyk },
       });
     }
     return { valido: true, valor: { fichas, diagnosticos: r.diagnosticos } };
@@ -2374,8 +2374,8 @@ export function vistaComprobacion(s: Sesion, planta: string, tipo: TipoComprobac
     for (const e of escalerasEnPlanta(pl.f, planta)) {
       const p = fichas.get(e.id);
       if (!p) continue;
-      const g = plantaEscalera(e);
-      anotar(p, [...g.tramos, ...(g.rellano ? [g.rellano] : [])], centroEscalera(e), `${e.id} ${valor(p)}`);
+      const g = plantaEscalera(escaleraEnPlanta(pl.f, e, planta));
+      anotar(p, [...g.tramos, ...(g.rellano ? [g.rellano] : [])], centroEscalera(escaleraEnPlanta(pl.f, e, planta)), `${e.id} ${valor(p)}`);
       P.push(...primitivasEscalera(pl.f, e, planta, { estilo: (x) => x, rotulos: false }).filter((x) => x.tipo === "linea"));
     }
   } else if (tipo === "vigas") {

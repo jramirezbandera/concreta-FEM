@@ -17,6 +17,7 @@ import { seccionDePano } from "../../compilador/vigueta.ts";
 import { idAbaco, nerviosLosa, resolverAbacos } from "../../compilador/abacos.ts";
 import { idHueco } from "../../editor/muros.ts";
 import { tramosBorde } from "../../compilador/bordes.ts";
+import { escaleraEnPlanta } from "../../compilador/plantaEscalera.ts";
 import { centroEscalera, escalerasEnPlanta, primitivasEscalera } from "./escalera.ts";
 import { geometriaFaldon } from "../../compilador/faldones.ts";
 import { puntosBarra } from "../../compilador/barras.ts";
@@ -38,6 +39,7 @@ import { areaSeccion, gammaMaterial, ppDePano, ppLosa } from "../sensatez.ts";
 
 export { espesorLosaEn };
 import { cargasCoincidentes, sumaCargas } from "./coincidentes.ts";
+import { cargasEscaleras, textoCargaEscalera } from "./cargasEscalera.ts";
 import { capaEjes, conSigno } from "./ejes.ts";
 import { bandaPolilinea, cajaDe, dentro, longitud, momento2D, puntoEnPolilinea, puntoInterior, puntosDe, rayado, rotulo, type EntradaLeyenda, type Escena, type Estilo, type Primitiva } from "./escena.ts";
 
@@ -1172,6 +1174,15 @@ export function vistaCargas(f: ModeloFisico, planta: string, caso: string, d: Da
   // El peso propio, que calcula el programa: debajo de las cargas del usuario y sin objeto (no se elige ni se edita)
   if (c?.pesoPropio) for (const x of pesoPropioPlanta(pl)) poner(x);
   let n = 0;
+  // ES: lo que llevan las escaleras que llegan a la planta (en la de arranque, la que sale), que se elige con ellas
+  for (const x of cargasEscaleras(f, caso)) {
+    if (x.planta !== planta && x.desde !== planta) continue;
+    n++;
+    for (const t of x.trozos) poner({ tipo: "poligono", anillos: [t.contorno], estilo: c?.pesoPropio ? "peso-propio" : "carga-superficie", objeto: x.escalera });
+    const p = puntoInterior([(x.trozos.find((t) => t.rellano) ?? x.trozos[0]!).contorno]);
+    poner({ tipo: "texto", p, texto: `${c?.pesoPropio ? "pp " : ""}${textoCargaEscalera(x.trozos)}`, tamano: c?.pesoPropio ? 11 : 12, prioridad: c?.pesoPropio ? 30 : 70, fondo: true, ancla: "medio", clase: "dato", objeto: x.escalera });
+    poner({ tipo: "texto", p, texto: x.escalera, tamano: 11, prioridad: 40, ancla: "medio", clase: "id", objeto: x.escalera, dy: 14 });
+  }
   const delCaso = porId((f.cargas ?? []).filter((x) => x.caso === caso));
   const juntas = cargasCoincidentes(f, delCaso);
   for (const g of delCaso) {
@@ -1261,13 +1272,13 @@ export function vistaCargas(f: ModeloFisico, planta: string, caso: string, d: Da
   };
   entrada("zona-viento-presion", "Zona del faldón con presión del viento: su letra en el anejo D del DB SE-AE y la presión con el coeficiente de 10 m²; cada pieza lleva la de su área");
   entrada("zona-viento-succion", "Zona del faldón con succión (negativa: tira hacia fuera)");
-  entrada("carga-superficie", "Carga de superficie (kN/m²), sobre su zona, su losa o su paño. Las que ocupan lo mismo se rotulan con su suma; las que se solapan en parte se suman donde se pisan");
+  entrada("carga-superficie", "Carga de superficie (kN/m²), sobre su zona, su losa o su paño; la de una escalera, la de sus datos. Las que ocupan lo mismo se rotulan con su suma; las que se solapan en parte se suman donde se pisan");
   entrada("carga-lineal", "Carga lineal (kN/m)");
   entrada("carga-puntual", "Carga puntual (kN): círculo con punto si va hacia abajo, con aspa si va hacia arriba, flecha si es horizontal. Su momento (kN·m): Mz, un arco en su sentido (antihorario, positivo); (Mx, My), una flecha de doble punta (regla de la mano derecha)");
   entrada("carga-pieza", "Carga en una viga, un pilar que llega a la planta o un muro (kN/m o kN/m²)");
   entrada("peso-propio", "Peso propio de los forjados (kN/m²) y de las vigas (kN/m), calculado por el programa: se cambia en Modelo (el pp del forjado, su sección o su material)");
   if (!c) notas.push(`El caso «${caso}» no existe.`);
-  else if (c.pesoPropio) notas.push("Este caso lleva el peso propio de la estructura, que calcula el programa: en gris, el de los forjados y las vigas (el de pilares y muros también cuenta, sin dibujar). Las cargas del usuario van mejor en un caso de cargas muertas.");
+  else if (c.pesoPropio) notas.push("Este caso lleva el peso propio de la estructura, que calcula el programa: en gris, el de los forjados, las vigas y las escaleras (el de pilares y muros también cuenta, sin dibujar). Las cargas del usuario van mejor en un caso de cargas muertas.");
   notas.push(NOTA_VALOR_CARGA);
   const enBarras = delCaso.filter((g) => g.tipo === "barra" && (f.barras ?? []).some((b) => b.id === g.barra && (b.inicio.planta === planta || b.fin.planta === planta))).length;
   if (enBarras) notas.push(`Las cargas de las barras (${enBarras}) se ven en el 3D y en el alzado.`);
@@ -1341,7 +1352,7 @@ export function situar(pl: PlantaFisica, id: string): Vec2 | null {
   const fc = pl.enPlanta(f.fachadas).find((x) => x.id === id);
   if (fc) return [(fc.puntos[0][0] + fc.puntos[1][0]) / 2, (fc.puntos[0][1] + fc.puntos[1][1]) / 2];
   const es = escalerasEnPlanta(f, pl.id).find((x) => x.id === id);
-  if (es) return centroEscalera(es);
+  if (es) return centroEscalera(escaleraEnPlanta(f, es, pl.id));
   const a = pl.enPlanta(f.apoyos).find((x) => x.id === id);
   if (a) return [a.x, a.y];
   const al = pl.enPlanta(f.apoyosLineales).find((x) => x.id === id);

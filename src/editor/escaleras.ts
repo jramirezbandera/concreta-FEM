@@ -5,9 +5,9 @@
  *
  * Puro: sin IO.
  */
-import { calcularEscalera, LIMITES_SUA } from "../compilador/escaleras.ts";
+import { alEjeDe, calcularEscalera, LIMITES_SUA, llegaMuro } from "../compilador/escaleras.ts";
 import type { ApoyoRellano, BordeEscalera, Escalera, Losa, Material, ModeloFisico, PanoUnidireccional, Vec2 } from "../compilador/fisico.ts";
-import { nivelesEscalera, plantaEscalera } from "../compilador/plantaEscalera.ts";
+import { escaleraDelPiso, lineasRellano, nivelesEscalera, pisosEscalera, plantaEscalera, quietoElArranque, sePuedeDibujar } from "../compilador/plantaEscalera.ts";
 import { distanciaABorde, puntoEnPoligono } from "../compilador/poligonos.ts";
 import type { ObraProyecto } from "../agente/obra.ts";
 import { materialPorId, materialPropuesto, MATERIALES_TIPICOS } from "./gestores.ts";
@@ -88,6 +88,43 @@ export function repartirTabicas(altura: number, forma: Escalera["forma"], o: { m
   return [a, Math.max(2, par - a)];
 }
 
+/**
+ * Los peldaños de cada subida, con sus alturas (m) de abajo arriba: `tabicas`, los de la más alta (`dadas`, o repartidos), y
+ * en `pisos`, los de las que necesitan otros para que la tabica quede igual que en ésa, como mucho.
+ */
+export function repartirPisos(e: Pick<Escalera, "forma" | "rellano">, altos: readonly { arriba: string; alto: number }[], o: { max?: number; partida?: boolean; dadas?: readonly number[] } = {}): Pick<Escalera, "tabicas" | "pisos"> {
+  const mayor = Math.max(...altos.map((x) => x.alto));
+  const max = o.max ?? TABICA_MAXIMA;
+  let tabicas = o.dadas ?? repartirTabicas(mayor, e.forma, { max, ...(o.partida ? { partida: true } : {}) });
+  const total = tabicas.reduce((a, b) => a + b, 0);
+  const cuantas = (alto: number) => Math.max(2 * tabicas.length, Math.ceil(alto / (o.dadas ? mayor / total : max) - 1e-9));
+  const menor = Math.min(...altos.map((x) => cuantas(x.alto)));
+  const quieto = tabicas.length > 1 && quietoElArranque(e);
+  // Con el primer tramo igual en todas, el segundo tiene que quedarse con tres por lo menos en la más baja
+  if (quieto && !o.dadas && menor < total) tabicas = [Math.max(3, Math.min(tabicas[0]!, menor - 3)), total - Math.max(3, Math.min(tabicas[0]!, menor - 3))];
+  const pisos = altos.flatMap(({ arriba, alto }) => {
+    const n = cuantas(alto);
+    const suyas = tabicas.length < 2 ? [n] : quieto ? [tabicas[0]!, Math.max(2, n - tabicas[0]!)] : n >= total ? [...tabicas] : ((k) => [k, Math.max(2, (e.forma === "U" ? 2 * k : n) - k)])(Math.ceil(n / 2));
+    return suyas.join() === tabicas.join() ? [] : [{ planta: arriba, tabicas: suyas }];
+  });
+  return { tabicas: [...tabicas], ...(pisos.length ? { pisos } : {}) };
+}
+
+/** Una escalera con sus peldaños repartidos según lo que sube de verdad en cada planta, de forjado a forjado. */
+export function conPeldanos<T extends Omit<Escalera, "id">>(m: ModeloFisico, e: T, o: { max?: number; dadas?: readonly number[] } = {}): T {
+  let r = e;
+  // Los peldaños cambian dónde llega, y dónde llega puede cambiar lo que sube
+  for (let i = 0; i < 3; i++) {
+    const altos = pisosEscalera(m, { id: "", ...r } as Escalera).map((x) => ({ arriba: x.arriba, alto: x.z1 - x.z0 }));
+    if (!altos.length || altos.some((x) => !(x.alto > 0.3))) return e;
+    const { pisos: _, ...resto } = r;
+    const n = { ...resto, ...repartirPisos(r, altos, { ...o, partida: r.tabicas.length > 1 }) } as T;
+    if (JSON.stringify([n.tabicas, n.pisos]) === JSON.stringify([r.tabicas, r.pisos])) return n;
+    r = n;
+  }
+  return r;
+}
+
 /** Lo que sale de la plantilla sin lo que dan los clics (dónde y hacia dónde); o qué le falta. */
 export function datosEscalera(m: ModeloFisico, planta: string, t: PlantillaEscalera, obra?: ObraProyecto): { e: Omit<Escalera, "id" | "inicio" | "direccion" | "giro">; materiales: Material[] } | { error: string } {
   const pl = plantasEscalera(m, planta, t);
@@ -96,8 +133,9 @@ export function datosEscalera(m: ModeloFisico, planta: string, t: PlantillaEscal
   if (ns.length < 2) return { error: `Falta la altura de alguna planta entre ${pl.desde} y ${pl.hasta}.` };
   const D = ESCALERA_DEFECTO;
   const forma = t.forma ?? D.forma;
-  const altura = Math.max(...ns.slice(1).map((x, i) => x.z - ns[i]!.z));
-  const tabicas = t.tabicas ?? repartirTabicas(altura, forma, { max: t.restringida ? LIMITES_SUA.restringida.tabicaMax : TABICA_MAXIMA, ...(t.partida ? { partida: true } : {}) });
+  const altos = ns.slice(1).map((x, i) => ({ arriba: x.id, alto: x.z - ns[i]!.z }));
+  const en0 = forma === "L" ? "fondo" : (t.en ?? "fondo");
+  const { tabicas, pisos } = repartirPisos({ forma, rellano: { en: en0 } as ApoyoRellano }, altos, opcionesPeldanos(t));
   const idMaterial = materialPorId(m, t.material ?? "") ? t.material! : materialPropuesto(m, "hormigon", obra?.materiales?.forjados);
   const nuevos: Material[] = [];
   const usar = (id: string) => {
@@ -116,7 +154,8 @@ export function datosEscalera(m: ModeloFisico, planta: string, t: PlantillaEscal
       rellano = { en, apoyo, espesor: t.espesor ?? D.espesor, material: id };
     } else if (apoyo === "muro") {
       const muros = (t.muros ?? []).filter((x) => m.muros?.some((w) => w.id === x));
-      if (!muros.length) return { error: "Elija en Propiedades el muro en que apoya el rellano." };
+      // Sin elegirlos, los que toque el rellano (`murosDelRellano`, al ponerla)
+      if (!muros.length && !m.muros?.length) return { error: "El modelo no tiene muros en que apoyar el rellano." };
       rellano = { en, apoyo, muros };
     } else {
       const ps = (t.pilares ?? []).filter((x) => m.pilares?.some((w) => w.id === x));
@@ -128,7 +167,7 @@ export function datosEscalera(m: ModeloFisico, planta: string, t: PlantillaEscal
   return {
     materiales: nuevos,
     e: {
-      desde: pl.desde, hasta: pl.hasta, forma, ancho: t.ancho ?? D.ancho, huella: t.huella ?? D.huella, tabicas: [...tabicas],
+      desde: pl.desde, hasta: pl.hasta, forma, ancho: t.ancho ?? D.ancho, huella: t.huella ?? D.huella, tabicas: [...tabicas], ...(pisos ? { pisos } : {}),
       ...(tabicas.length === 2 && forma !== "L" && t.meseta ? { meseta: t.meseta } : {}),
       ...(forma === "U" && (t.ojo ?? D.ojo) > 0 ? { ojo: t.ojo ?? D.ojo } : {}),
       canto: t.canto ?? D.canto, material: idMaterial, ...(rellano ? { rellano } : {}), solado: t.solado ?? D.solado, uso: t.uso ?? D.uso,
@@ -137,6 +176,9 @@ export function datosEscalera(m: ModeloFisico, planta: string, t: PlantillaEscal
     },
   };
 }
+
+/** Con qué se reparten los peldaños según la plantilla. */
+export const opcionesPeldanos = (t: PlantillaEscalera): { max: number; partida?: boolean; dadas?: readonly number[] } => ({ max: t.restringida ? LIMITES_SUA.restringida.tabicaMax : TABICA_MAXIMA, ...(t.partida ? { partida: true } : {}), ...(t.tabicas ? { dadas: t.tabicas } : {}) });
 
 const r9 = (x: number) => Math.round(x * 1e9) / 1e9 + 0;
 
@@ -166,9 +208,42 @@ function con(m: ModeloFisico, ops: readonly Operacion[]): ModeloFisico {
     if (o.op === "lote") o.operaciones.forEach(poner);
     else if (o.op === "crear") r[o.coleccion] = [...(r[o.coleccion] ?? []), o.objeto];
     else if (o.op === "cambiar") r[o.coleccion] = (r[o.coleccion] ?? []).map((x) => (x.id === o.id ? o.objeto : x));
+    else if (o.op === "borrar") for (const k of ["vigas", "cargas"]) if (r[k]) r[k] = r[k].filter((x) => !o.ids.includes(x.id));
   };
   ops.forEach(poner);
   return r as unknown as ModeloFisico;
+}
+
+/** La escalera de cada una de sus subidas. */
+const subidas = (m: ModeloFisico, e: Escalera): Escalera[] => (e.pisos ? nivelesEscalera(m, e).slice(1).map((x) => escaleraDelPiso(e, x.id)) : [e]);
+/** Lo que ocupa la que llega a una planta: el hueco que necesita en su forjado. */
+const huellaEn = (e: Escalera, planta: string): Vec2[] => plantaEscalera(escaleraDelPiso(e, planta)).huella;
+
+/** Los muros junto a los que va el rellano por todos los bordes en que apoya; null si alguno se queda sin muro. */
+export function murosDelRellano(m: ModeloFisico, e: Escalera): string[] | null {
+  if (!e.rellano) return null;
+  const r = subidas(m, e).flatMap((x) => lineasRellano(x)).map((l) => (m.muros ?? []).find((w) => llegaMuro(m, w, e.desde, e.hasta) && alEjeDe(w, l))?.id);
+  return r.length && r.every((x) => x !== undefined) ? [...new Set(r as string[])] : null;
+}
+
+/**
+ * El contorno de un hueco, con los lados que van junto a un muro de la planta llevados a su eje: el forjado se une al
+ * muro por el eje, y un borde por su cara lo dejaría suelto (`losa/borde-en-muro`) o con un zuncho dentro del muro.
+ */
+function aEjesDeMuros(m: ModeloFisico, planta: string, huella: readonly Vec2[]): Vec2[] {
+  const n = huella.length;
+  const lados = huella.map((a, i) => {
+    const b = huella[(i + 1) % n]!;
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const w = (m.muros ?? []).filter((x) => llegaMuro(m, x, planta, planta)).map((x) => alEjeDe(x, [a, b])).find((x) => x !== null);
+    const nn: Vec2 = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
+    return { a, b, nn, d: w ? (w[0][0] - a[0]) * nn[0] + (w[0][1] - a[1]) * nn[1] : 0 };
+  });
+  // Cada vértice, corrido lo que se corren sus dos lados (que se cortan a escuadra)
+  return huella.map((p, i) => {
+    const [u, v] = [lados[(i + n - 1) % n]!, lados[i]!];
+    return [r9(p[0] + u.d * u.nn[0] + v.d * v.nn[0]), r9(p[1] + u.d * u.nn[1] + v.d * v.nn[1])];
+  });
 }
 
 /** El hueco de la escalera en los forjados de una planta: las operaciones, o por qué no se abre (null, si ya está abierto o no hay forjado). */
@@ -186,7 +261,7 @@ function abrirHueco(m: ModeloFisico, planta: string, huella: readonly Vec2[], zu
   const huecos = (f.huecos ?? []) as Vec2[][];
   if (huecos.some((h) => huella.every((p) => dentro(p, h)))) return null;
   if (huella.some((p) => distanciaABorde(p, f.contorno as Vec2[]) <= T) || huecos.some((h) => huella.some((p) => dentro(p, h)) || h.some((p) => dentro(p, huella)))) return { aviso: `En ${planta} no se ha abierto el hueco: tocaría el borde u otro hueco de ${f.id}. Dibújelo con Hueco.` };
-  const nuevo = { ...f, huecos: [...huecos, huella.map((p): Vec2 => [r9(p[0]), r9(p[1])])] };
+  const nuevo = { ...f, huecos: [...huecos, aEjesDeMuros(m, planta, huella)] };
   const ops: Operacion[] = [{ op: "cambiar", coleccion, id: f.id, objeto: nuevo as unknown as Objeto }];
   if (coleccion === "losas" && zunchos && !("cimentacion" in f && f.cimentacion)) {
     const m2 = con(m, ops);
@@ -207,14 +282,21 @@ export interface EscaleraNueva {
 /** La operación que pone la escalera, con su hueco en cada forjado al que llega y los materiales que le falten al modelo. */
 export function crearEscalera(m: ModeloFisico, sin: Omit<Escalera, "id">, t: PlantillaEscalera, materiales: readonly Material[] = []): EscaleraNueva {
   const id = idNuevo(m, "ES");
-  const e = { id, ...sin } as Escalera;
-  const ops: Operacion[] = materiales.map((x) => ({ op: "crear", coleccion: "materiales", objeto: x as unknown as Objeto }));
+  let e = { id, ...sin } as Escalera;
   const avisos: string[] = [];
+  // Sin haber elegido en qué apoya el rellano, o con los muros sin decir: en los que toca
+  const junto = !t.apoyo || (e.rellano?.apoyo === "muro" && !e.rellano.muros.length) ? murosDelRellano(m, e) : null;
+  if (junto && e.rellano) {
+    const de = e.rellano.apoyo === "murete" ? e.rellano.material : null;
+    e = { ...e, rellano: { en: e.rellano.en, apoyo: "muro", muros: junto } };
+    materiales = materiales.filter((x) => x.id !== de);
+    if (!t.apoyo) avisos.push(`El rellano queda junto a ${junto.join(" y ")} y apoya en él. Se cambia en Propiedades.`);
+  }
+  const ops: Operacion[] = materiales.map((x) => ({ op: "crear", coleccion: "materiales", objeto: x as unknown as Objeto }));
   let abiertos = 0;
   if (t.hueco !== false) {
-    const { huella } = plantaEscalera(e);
     for (const n of nivelesEscalera(m, e).slice(1)) {
-      const r = abrirHueco(con(m, ops), n.id, huella, t.zunchos !== false);
+      const r = abrirHueco(con(m, ops), n.id, huellaEn(e, n.id), t.zunchos !== false);
       if (r && "aviso" in r) avisos.push(r.aviso);
       else if (r) {
         ops.push(...r.ops);
@@ -227,4 +309,165 @@ export function crearEscalera(m: ModeloFisico, sin: Omit<Escalera, "id">, t: Pla
   const c = calcularEscalera(con(m, ops), e);
   avisos.push(...(c.ok ? c.valor.avisos : c.problemas).map((x) => x.mensaje));
   return { id, operacion: { op: "lote", operaciones: ops }, etiqueta: `Escalera ${id}${abiertos ? ` y su hueco en ${abiertos} ${abiertos === 1 ? "forjado" : "forjados"}` : ""}`, avisos };
+}
+
+// ─── El hueco sigue a su escalera ───────────────────────────────────────────────────────────────
+
+const mismoAnillo = (a: readonly Vec2[], b: readonly Vec2[]) => a.length === b.length && a.every((p) => b.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6));
+const mismaLinea = (a: readonly Vec2[], b: readonly Vec2[]) => a.length === b.length && (a.every((p, i) => Math.hypot(p[0] - b[i]![0], p[1] - b[i]![1]) < 1e-6) || a.every((p, i) => Math.hypot(p[0] - b[b.length - 1 - i]![0], p[1] - b[b.length - 1 - i]![1]) < 1e-6));
+
+interface HuecoPropio {
+  coleccion: "losas" | "panos";
+  f: Losa | PanoUnidireccional;
+  /** Cuál de sus huecos es. */
+  k: number;
+  /** Los zunchos que le puso la herramienta y siguen donde los puso. */
+  zunchos: string[];
+}
+
+/** El hueco de una planta que es justo el de la escalera (el que abre la herramienta), con sus zunchos; null si no hay. */
+function huecoPropio(m: ModeloFisico, e: Escalera, planta: string): HuecoPropio | null {
+  const huella = huellaEn(e, planta);
+  const anillos = [aEjesDeMuros(m, planta, huella), huella];
+  for (const coleccion of ["losas", "panos"] as const)
+    for (const f of (m[coleccion] ?? []) as (Losa | PanoUnidireccional)[]) {
+      if (f.planta !== planta) continue;
+      const k = (f.huecos ?? []).findIndex((h) => anillos.some((a) => mismoAnillo(h as Vec2[], a)));
+      if (k < 0) continue;
+      const zunchos: string[] = [];
+      if (coleccion === "losas") {
+        // Los que pondría la herramienta si no estuvieran: los que hay junto al hueco y casan con ellos
+        const h = f.huecos![k] as Vec2[];
+        const cerca = (m.vigas ?? []).filter((v) => v.planta === planta && v.puntos.every((p) => distanciaABorde(p as Vec2, h) < 0.6));
+        const sin = { ...m, vigas: (m.vigas ?? []).filter((v) => !cerca.includes(v)) };
+        const p = proponerVigasBorde(sin, f.id, 0.3, (f as Losa).espesor, undefined, new Set([k + 1]));
+        if (!("error" in p)) for (const x of p.vigas) zunchos.push(...cerca.filter((v) => mismaLinea(v.puntos as Vec2[], x.puntos)).map((v) => v.id));
+      }
+      return { coleccion, f, k, zunchos };
+    }
+  return null;
+}
+
+/**
+ * Lo que hay que añadir a un cambio para que los huecos de una escalera la sigan, con sus zunchos: `m`, antes del
+ * cambio; `n`, con él puesto; `movidos`, lo que ya cambia en él. Sólo los que son justo los suyos: uno dibujado de
+ * otra manera no se toca, y se avisa si la escalera se sale de él.
+ */
+function seguirHuecos(m: ModeloFisico, n: ModeloFisico, a: Escalera, b: Escalera, movidos: ReadonlySet<string>): { ops: Operacion[]; avisos: string[] } {
+  const [na, nb] = [a, b].map((e) => nivelesEscalera(m, e).slice(1).map((x) => x.id)) as [string[], string[]];
+  const ops: Operacion[] = [];
+  const avisos: string[] = [];
+  if (na.join() === nb.join() && na.every((p) => mismoAnillo(huellaEn(a, p), huellaEn(b, p)))) return { ops, avisos };
+  const suyos = new Map(na.map((p) => [p, huecoPropio(m, a, p)]));
+  const alguno = [...suyos.values()].filter((x) => x !== null);
+  for (const p of new Set([...na, ...nb])) {
+    const h = suyos.get(p) ?? null;
+    if (h && movidos.has(h.f.id)) continue;
+    if (!h) {
+      // En una planta a la que antes no llegaba, como en las demás
+      if (!na.includes(p) && alguno.length) {
+        const r = abrirHueco(con(n, ops), p, huellaEn(b, p), alguno.some((x) => x.zunchos.length > 0));
+        if (r && "aviso" in r) avisos.push(r.aviso);
+        else if (r) ops.push(...r.ops);
+      }
+      continue;
+    }
+    const zunchos = h.zunchos.filter((z) => !movidos.has(z));
+    const antes = con(n, ops);
+    const f = ((antes[h.coleccion] ?? []) as (Losa | PanoUnidireccional)[]).find((x) => x.id === h.f.id)!;
+    const cerrado = { ...f, huecos: (f.huecos ?? []).filter((_, i) => i !== h.k) } as Losa | PanoUnidireccional;
+    const base = con(antes, [{ op: "cambiar", coleccion: h.coleccion, id: f.id, objeto: cerrado as unknown as Objeto }, { op: "borrar", ids: zunchos }]);
+    const r = nb.includes(p) ? abrirHueco(base, p, huellaEn(b, p), zunchos.length > 0) : null;
+    if (r && "aviso" in r) {
+      avisos.push(`El hueco de ${f.id} no sigue a ${b.id} en ${p}: la escalera no cae entera dentro del forjado, o toca su borde u otro hueco.`);
+      continue;
+    }
+    const nuevas = (r?.ops ?? []).filter((o): o is Extract<Operacion, { op: "crear" }> => o.op === "crear");
+    const cambio = r?.ops.find((o) => o.op === "cambiar");
+    const huecos = [...(cerrado.huecos ?? [])];
+    // En su sitio de la lista, para que ir y volver deje lo mismo
+    if (cambio?.op === "cambiar") huecos.splice(h.k, 0, (cambio.objeto.huecos as Vec2[][]).at(-1)!);
+    const { huecos: _h, ...sinHuecos } = f;
+    ops.push({ op: "cambiar", coleccion: h.coleccion, id: f.id, objeto: (huecos.length ? { ...f, huecos } : sinHuecos) as unknown as Objeto });
+    const vigas = nuevas.filter((o) => o.coleccion === "vigas");
+    ops.push(...nuevas.filter((o) => o.coleccion !== "vigas" && vigas.length > zunchos.length));
+    // Los de antes, en su sitio nuevo, con su sección y su nombre
+    vigas.forEach((o, i) => {
+      const v = m.vigas?.find((x) => x.id === zunchos[i]);
+      ops.push(v ? { op: "cambiar", coleccion: "vigas", id: v.id, objeto: { ...v, puntos: o.objeto.puntos } as unknown as Objeto } : o);
+    });
+    if (zunchos.length > vigas.length) ops.push({ op: "borrar", ids: zunchos.slice(vigas.length), dependientes: "borrar" });
+  }
+  if (!alguno.length && na.length) {
+    const dentro = (p: Vec2, an: readonly Vec2[]) => puntoEnPoligono(p, an as Vec2[]) || distanciaABorde(p, an as Vec2[]) <= 0.02;
+    const cabia = [...(m.losas ?? []), ...(m.panos ?? [])].filter((f) => na.includes(f.planta) && !movidos.has(f.id) && (f.huecos ?? []).some((h) => huellaEn(a, f.planta).every((p) => dentro(p, h as Vec2[])) && !huellaEn(b, f.planta).every((p) => dentro(p, h as Vec2[]))));
+    if (cabia.length) avisos.push(`${b.id} se sale del hueco de ${cabia.map((f) => f.id).join(", ")}, que no se mueve porque no es justo el suyo.`);
+  }
+  return { ops, avisos };
+}
+
+/** Un cambio con lo que arrastra en los huecos de las escaleras que cambia. Sin ninguna, el mismo. */
+export function conHuecos(m: ModeloFisico, op: Operacion): { operacion: Operacion; avisos: string[] } {
+  const sueltas = (o: Operacion): Operacion[] => (o.op === "lote" ? o.operaciones.flatMap(sueltas) : [o]);
+  const todas = sueltas(op);
+  const cambios = todas.filter((o): o is Extract<Operacion, { op: "cambiar" }> => o.op === "cambiar" && o.coleccion === "escaleras");
+  if (!cambios.length) return { operacion: op, avisos: [] };
+  const movidos = new Set(todas.flatMap((o) => (o.op === "cambiar" ? [o.id] : [])));
+  const [mas, avisos]: [Operacion[], string[]] = [[], []];
+  for (const c of cambios) {
+    const [a, b] = [m.escaleras?.find((x) => x.id === c.id), c.objeto as unknown as Escalera];
+    if (!a || !sePuedeDibujar(a) || !sePuedeDibujar(b)) continue;
+    const r = seguirHuecos(m, con(m, [...todas, ...mas]), a, b, movidos);
+    mas.push(...r.ops);
+    avisos.push(...r.avisos);
+  }
+  return { operacion: mas.length ? { op: "lote", operaciones: [...todas, ...mas] } : op, avisos };
+}
+
+/** Los huecos de unas escaleras copiadas (cada una, con la original), si la original tenía los suyos: lo que hay que añadir a `ops`. */
+export function huecosDeCopias(m: ModeloFisico, ops: readonly Operacion[], copias: readonly (readonly [Escalera, Escalera])[]): { ops: Operacion[]; avisos: string[] } {
+  const [mas, avisos]: [Operacion[], string[]] = [[], []];
+  for (const [a, b] of copias) {
+    if (!sePuedeDibujar(a) || !sePuedeDibujar(b)) continue;
+    const suyos = nivelesEscalera(m, a).slice(1).flatMap((x) => huecoPropio(m, a, x.id) ?? []);
+    if (!suyos.length) continue;
+    for (const x of nivelesEscalera(m, b).slice(1)) {
+      const r = abrirHueco(con(m, [...ops, ...mas]), x.id, huellaEn(b, x.id), suyos.some((y) => y.zunchos.length > 0));
+      if (r && "aviso" in r) avisos.push(r.aviso);
+      else if (r) mas.push(...r.ops);
+    }
+  }
+  return { ops: mas, avisos };
+}
+
+// ─── Los puntos para cambiarla en la planta ─────────────────────────────────────────────────────
+
+export type AsaEscalera = { tipo: "esquina"; k: number; p: Vec2 } | { tipo: "fondo" | "costado"; p: Vec2 };
+
+/** Las esquinas de una escalera, que la llevan entera, y los medios del fondo del rellano (en una de ida y vuelta) y del costado del lado del giro, que cambian su rellano y su ancho. */
+export function asasEscalera(e: Escalera): AsaEscalera[] {
+  if (!sePuedeDibujar(e)) return [];
+  const { huella, G, R, meseta, ojo } = plantaEscalera(e);
+  const b = e.ancho;
+  const r: AsaEscalera[] = huella.map((p, k) => ({ tipo: "esquina", k, p }));
+  if (e.forma === "U") r.push({ tipo: "fondo", p: G(R[0] + meseta, (b + ojo) / 2) });
+  r.push({ tipo: "costado", p: G(R[0] / 2, e.forma === "U" ? 1.5 * b + ojo : b / 2) });
+  return r;
+}
+
+/** La escalera con uno de sus puntos llevado a q. */
+export function moverAsaEscalera(e: Escalera, tipo: AsaEscalera["tipo"], p: Vec2, q: Vec2): Escalera | { error: string } {
+  if (tipo === "esquina") return { ...e, inicio: [r9(e.inicio[0] + q[0] - p[0]), r9(e.inicio[1] + q[1] - p[1])] };
+  const { G, meseta, ojo } = plantaEscalera(e);
+  const [O, U, V] = [G(0, 0), G(1, 0), G(0, 1)];
+  const en = (A: Vec2) => (q[0] - p[0]) * (A[0] - O[0]) + (q[1] - p[1]) * (A[1] - O[1]);
+  if (tipo === "fondo") {
+    const n = r9(meseta + en(U));
+    return n >= 0.3 ? { ...e, meseta: n } : { error: "El rellano se quedaría en menos de 30 cm." };
+  }
+  // El borde de fuera del primer tramo no se mueve; en una de ida y vuelta, los dos tramos se reparten el cambio
+  const n = r9(e.ancho + en(V) / (e.forma === "U" ? 2 : 1));
+  if (!(n >= 0.4)) return { error: `La escalera se quedaría en menos de 40 cm de ancho${ojo ? " por tramo" : ""}.` };
+  const s = (n - e.ancho) / 2;
+  return { ...e, ancho: n, inicio: [r9(e.inicio[0] + s * (V[0] - O[0])), r9(e.inicio[1] + s * (V[1] - O[1]))] };
 }

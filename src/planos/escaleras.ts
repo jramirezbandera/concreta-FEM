@@ -8,7 +8,7 @@ import type { ObraProyecto } from "../agente/obra.ts";
 import type { ArmadoEscalera } from "../comprobaciones/armado.ts";
 import { apoyoArranque, bajoLosa, datosDespieceEscalera, despieceEscalera, type BarraCorte, type CorteEscalera, type PisoDespiezado } from "../comprobaciones/despieceEscaleras.ts";
 import type { Escalera, ModeloFisico } from "../compilador/fisico.ts";
-import { nivelesEscalera, plantaEscalera, sePuedeDibujar } from "../compilador/plantaEscalera.ts";
+import { pisosEscalera, plantaEscalera, sePuedeDibujar } from "../compilador/plantaEscalera.ts";
 import { anchoTexto, type OrigenPlano, type Vec2 } from "./dibujo.ts";
 import { celdasDespiece } from "./formas.ts";
 import { COLUMNA } from "./formato.ts";
@@ -39,18 +39,18 @@ export function escalerasPlano(f: ModeloFisico, armado: ArmadoProyecto | undefin
   const sin: string[] = [];
   for (const e of f.escaleras ?? []) {
     const a = armado?.escaleras?.[e.id];
-    const ns = nivelesEscalera(f, e);
-    if (!a || !sePuedeDibujar(e) || ns.length < 2) {
+    const subidas = sePuedeDibujar(e) ? pisosEscalera(f, e) : [];
+    if (!a || !subidas.length) {
       sin.push(e.id);
       continue;
     }
     const m = f.materiales.find((x) => x.id === e.material);
-    const pisos = ns.slice(1).map((x, i) => ({ abajo: ns[i]!.id, arriba: x.id, alto: x.z - ns[i]!.z, apoyo: apoyoArranque(f, e, ns[i]!.id) }));
+    const pisos = subidas.map((x) => ({ abajo: x.abajo, arriba: x.arriba, alto: x.z1 - x.z0, escalera: x.e, apoyo: apoyoArranque(f, x.e, x.abajo) }));
     const d = despieceEscalera(e, pisos, a, datosDespieceEscalera(e, m?.tipo === "hormigon" ? m.fck : 25, obra?.armado as Parameters<typeof datosDespieceEscalera>[2]));
     d.pisos.forEach((piso, i) => {
       const entre = piso.entre.map((x) => x.split(" → ") as [string, string]);
       const nombre = `${e.nombre ?? e.id}${d.pisos.length > 1 ? ` (${entre[0]![0]} a ${entre[entre.length - 1]![1]})` : ""}`;
-      escaleras.push({ e, armado: a, piso, nombre, entre, avisos: i ? [] : d.despiece.avisos, de: { tipo: "armado", de: "escaleras", partes: [{ pieza: e.id, clave: e.id }] } });
+      escaleras.push({ e: piso.escalera, armado: a, piso, nombre, entre, avisos: i ? [] : d.despiece.avisos, de: { tipo: "armado", de: "escaleras", partes: [{ pieza: e.id, clave: e.id }] } });
     });
   }
   return { escaleras, sin };

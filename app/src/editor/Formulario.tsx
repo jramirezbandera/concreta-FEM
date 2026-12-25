@@ -12,6 +12,7 @@
  */
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ComponentType, type ReactNode } from "react";
 import { operacionFila } from "../../../src/editor/edicion.ts";
+import { conHuecos } from "../../../src/editor/escaleras.ts";
 import { moverPilar } from "../../../src/editor/estirar.ts";
 import { croquisForjado, croquisViga, estadoCampos, type EstadoCampo } from "../../../src/editor/ficha.ts";
 import { comoUna } from "../../../src/editor/gestores.ts";
@@ -125,7 +126,7 @@ const GRUPOS: Partial<Record<NombreTabla, readonly (readonly [string, readonly s
   ],
   escaleras: [
     [GENERAL, ["id", "nombre"]],
-    ["Medidas", ["desde", "hasta", "forma", "giro", "ancho", "ojo", "meseta", "tabicas", "huella", "canto", "material"]],
+    ["Medidas", ["desde", "hasta", "forma", "giro", "ancho", "ojo", "meseta", "tabicas", "pisos", "huella", "canto", "material"]],
     ["Apoyo del rellano", ["apoyo", "en", "espesor", "materialMurete", "pie", "sobre", "b", "h"]],
     ["Cargas", ["solado", "uso", "izquierdo", "derecho", "muertas", "casoUso"]],
     ["Uso y sismo", ["restringida", "deslizante"]],
@@ -242,7 +243,7 @@ const CROQUIS: Partial<Record<NombreTabla, Record<string, ComponentType<PropsCro
     "Eje de cálculo": ({ fila, ctx, escribir, errores }) => <EjeViga c={croquisViga(fila, ctx)} escribir={escribir} error={errores.insercion} />,
   },
   barras: { Uniones: UnionesEsquema },
-  escaleras: { Medidas: ({ id, ctx }) => <SeccionEscaleraPanel id={id} modelo={ctx.modelo} /> },
+  escaleras: { Medidas: ({ id, ctx, escribirVarios }) => <SeccionEscaleraPanel id={id} modelo={ctx.modelo} escribirVarios={escribirVarios} /> },
   faldones: { [APOYOS_FALDON]: (p) => <FaldonPanel {...p} />, [VIENTO_CARA]: (p) => <><PorcheFaldon {...p} /><VientoCara {...p} /></> },
   fachadas: { [APOYOS_FALDON]: (p) => <FachadaPanel {...p} />, [VIENTO_CARA]: (p) => <><HuecosFachada {...p} /><VientoCara {...p} /></> },
   apoyos: { "Lo que sujeta": CoartadosFicha },
@@ -428,6 +429,12 @@ export function FormularioObjeto({
         operacion = mv.operacion;
         avisos = [mv.vigas.length ? `Lo siguen ${mv.vigas.join(", ")}.` : "No lo sigue ninguna viga.", ...mv.avisos];
       }
+    }
+    // El hueco de una escalera sigue a sus medidas
+    if (tabla === "escaleras") {
+      const c = conHuecos(m, operacion);
+      operacion = c.operacion;
+      avisos = c.avisos;
     }
     const r = ed.editar(operacion, `${id} · ${claves.map((k) => `${titulo(k)} = ${cambios[k] || "(vacío)"}`).join(", ")}`);
     if (!r.ok) {

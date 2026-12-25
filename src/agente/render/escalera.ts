@@ -8,7 +8,7 @@
  *   suben de frente, como un rectángulo. Lo que el plano corta, oscuro.
  */
 import type { Escalera, ModeloFisico, Vec2 } from "../../compilador/fisico.ts";
-import { lineasRellano, nivelesEscalera, plantaEscalera, sePuedeDibujar, volumenesEscalera, type VolumenEscalera } from "../../compilador/plantaEscalera.ts";
+import { escaleraEnPlanta, lineasRellano, pisosEscalera, plantaEscalera, sePuedeDibujar, volumenesEscalera, type VolumenEscalera } from "../../compilador/plantaEscalera.ts";
 import { rotulo, type Estilo, type Primitiva } from "./escena.ts";
 
 /** Las escaleras que se ven en una planta: las que arrancan en ella, la cruzan o llegan a ella. */
@@ -18,13 +18,13 @@ export function escalerasEnPlanta(f: Pick<ModeloFisico, "plantas" | "escaleras">
   return (f.escaleras ?? []).filter((e) => sePuedeDibujar(e) && i(e.hasta) >= 0 && k >= i(e.hasta) && k <= i(e.desde));
 }
 
-/** «18 × 16,7 / 28»: las tabicas, su alto en la planta (el de la que sube desde ella o, en la última, el de la que llega) y la huella, cm. */
+/** «18 × 16,7 / 28»: las tabicas de la que llega a la planta (en la de arranque, la que sale), su alto y la huella, cm. */
 export function textoPeldanos(f: Pick<ModeloFisico, "plantas">, e: Escalera, planta: string): string {
-  const ns = nivelesEscalera(f, e);
-  const n = e.tabicas.reduce((a, b) => a + b, 0);
-  const k = Math.max(0, Math.min(ns.findIndex((x) => x.id === planta), ns.length - 2));
+  const ps = pisosEscalera(f, e);
+  const p = ps.find((x) => x.arriba === planta) ?? ps[0];
+  const n = (p?.e ?? e).tabicas.reduce((a, b) => a + b, 0);
   const cm = (x: number) => rotulo(Math.round(1000 * x) / 10, 3).replace(".", ",");
-  return ns.length < 2 ? `${n} tabicas` : `${n} × ${cm((ns[k + 1]!.z - ns[k]!.z) / n)} / ${cm(e.huella)}`;
+  return !p ? `${n} tabicas` : `${n} × ${cm((p.z1 - p.z0) / n)} / ${cm(e.huella)}`;
 }
 
 /** El medio del rellano o, sin él, el del tramo. */
@@ -39,7 +39,8 @@ export interface OpcionesEscalera {
   rotulos: boolean;
 }
 
-export function primitivasEscalera(f: ModeloFisico, e: Escalera, planta: string, o: OpcionesEscalera): Primitiva[] {
+export function primitivasEscalera(f: ModeloFisico, entera: Escalera, planta: string, o: OpcionesEscalera): Primitiva[] {
+  const e = escaleraEnPlanta(f, entera, planta);
   const P: Primitiva[] = [];
   const objeto = e.id;
   const p = plantaEscalera(e);
@@ -73,7 +74,7 @@ export function primitivasEscalera(f: ModeloFisico, e: Escalera, planta: string,
     const [xs, ys] = [p.huella.map((q) => q[0]), p.huella.map((q) => q[1])];
     const largo = Math.max(...xs) - Math.min(...xs);
     const comun = { tipo: "texto", p: centroEscalera(e), prioridad: 55, clase: "id", ancla: "medio", fondo: true, objeto } as const;
-    P.push({ ...comun, texto: e.nombre ?? e.id, tamano: 12, negrita: true }, { ...comun, texto: textoPeldanos(f, e, planta), tamano: 11, dy: 14, prioridad: 40, largo: Math.max(largo, 0.6 * (Math.max(...ys) - Math.min(...ys))) });
+    P.push({ ...comun, texto: e.nombre ?? e.id, tamano: 12, negrita: true }, { ...comun, texto: textoPeldanos(f, entera, planta), tamano: 11, dy: 14, prioridad: 40, largo: Math.max(largo, 0.6 * (Math.max(...ys) - Math.min(...ys))) });
   }
   return P;
 }

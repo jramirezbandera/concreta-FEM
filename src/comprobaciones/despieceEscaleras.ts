@@ -43,6 +43,8 @@ export interface PisoADespiezar {
   abajo: string;
   arriba: string;
   alto: number;
+  /** La escalera de esa subida, si sus peldaños no son los de todas (`escaleraDelPiso`). */
+  escalera?: Escalera;
   apoyo?: ApoyoArranque | null;
 }
 
@@ -67,7 +69,9 @@ export function apoyoArranque(m: ModeloFisico, e: Escalera, planta: string): Apo
     if (v.planta !== planta || s?.forma !== "rectangular") continue;
     if (detras.every((q) => v.puntos.some((p, i) => i > 0 && distanciaASegmento(q, v.puntos[i - 1]! as Vec2, p as Vec2) <= s.b / 2 + 1e-6))) return { canto: s.h, borde: true };
   }
-  return null;
+  // Entre pantallas, con el hueco por el eje del muro: el forjado sigue al otro lado de él
+  const mas = forjado(en(-0.35));
+  return mas ? { canto: mas, borde: true } : null;
 }
 
 export type PapelEscalera = "inferior" | "superior" | "espera" | "entrega";
@@ -105,6 +109,7 @@ export interface CorteEscalera {
 export interface PisoDespiezado {
   /** «PB → N1», cada una igual a las demás. */
   entre: string[];
+  escalera: Escalera;
   /** Sus barras del despiece (con las de todas sus plantas). */
   posiciones: PosicionDespiece[];
   alto: number;
@@ -153,12 +158,13 @@ export function bajoLosa(c: Pick<CorteEscalera, "hormigon">, x: number): number 
 }
 
 export function despieceEscalera(e: Escalera, pisos: readonly PisoADespiezar[], a: ArmadoEscalera, datos: DatosDespieceEscalera): DespieceEscalera {
-  // Las plantas con la misma altura y el mismo arranque llevan las mismas barras
-  const grupos = new Map<string, { entre: string[]; alto: number; apoyo: ApoyoArranque | null }>();
+  // Las plantas con la misma altura, los mismos peldaños y el mismo arranque llevan las mismas barras
+  const grupos = new Map<string, { entre: string[]; escalera: Escalera; alto: number; apoyo: ApoyoArranque | null }>();
   for (const p of pisos) {
     const apoyo = p.apoyo ?? null;
-    const k = `${p.alto.toFixed(3)} ${apoyo ? `${apoyo.borde} ${apoyo.canto.toFixed(3)}` : ""}`;
-    const g = grupos.get(k) ?? { entre: [], alto: p.alto, apoyo };
+    const x = p.escalera ?? e;
+    const k = `${p.alto.toFixed(3)} ${x.tabicas.join("+")} ${(x.meseta ?? 0).toFixed(3)} ${apoyo ? `${apoyo.borde} ${apoyo.canto.toFixed(3)}` : ""}`;
+    const g = grupos.get(k) ?? { entre: [], escalera: x, alto: p.alto, apoyo };
     g.entre.push(`${p.abajo} → ${p.arriba}`);
     grupos.set(k, g);
   }
@@ -166,12 +172,12 @@ export function despieceEscalera(e: Escalera, pisos: readonly PisoADespiezar[], 
   const avisos: string[] = [];
   const r: (Omit<PisoDespiezado, "posiciones"> & { de: string })[] = [];
   for (const g of grupos.values()) {
-    const { cortes, tabica } = cortesPiso(e, g.alto, g.apoyo, a, datos, avisos);
+    const { cortes, tabica } = cortesPiso(g.escalera, g.alto, g.apoyo, a, datos, avisos);
     const veces = g.entre.length;
     const coletilla = grupos.size > 1 ? ` (${g.entre.join(", ")})` : "";
     for (const c of cortes) for (const b of c.barras) b.marca = P.poner({ papel: PAPEL[b.papel], que: `${b.que}${coletilla}`, n: b.n * veces, diametro: b.diametro, forma: formaDe(b.puntos), origen: b.origen });
-    for (const x of repartoPiso(e, a, datos, tabica)) P.poner({ ...x, que: `${x.que}${coletilla}`, n: x.n * veces });
-    r.push({ entre: g.entre, alto: g.alto, tabica, cortes, de: coletilla });
+    for (const x of repartoPiso(g.escalera, a, datos, tabica)) P.poner({ ...x, que: `${x.que}${coletilla}`, n: x.n * veces });
+    r.push({ entre: g.entre, escalera: g.escalera, alto: g.alto, tabica, cortes, de: coletilla });
   }
   const despiece = P.fin(avisos);
   for (const p of despiece.posiciones) if (p.largo > BARRA_MAXIMA + 1e-9) despiece.avisos.push(`La barra ${p.marca} pasa de ${BARRA_MAXIMA} m: hay que solaparla en obra.`);

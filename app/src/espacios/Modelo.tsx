@@ -695,6 +695,10 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
           <Herramienta icono={IcVigaCimentacion} nombre="Viga de cimentación" corto="Viga" activa={foto.herramienta === "vigaCimentacion"} onClick={() => elegirHerramienta("vigaCimentacion")} title="Viga de cimentación: un clic en cada uno de los dos pilares, en la planta donde arrancan; centradora si une una zapata de medianera o de esquina, o de atado. Esc vuelve a Elegir" />
           </GrupoBarra>
           <Separador />
+          <GrupoBarra nombre="Zonas">
+          <Herramienta icono={Flame} nombre="Zona de incendio" corto="Incendio" activa={foto.herramienta === "zonaIncendio"} onClick={() => elegirHerramienta("zonaIncendio")} title="Zona de incendio: el contorno de una parte de la planta con otra resistencia al fuego. Las de la obra y las plantas, en Obra. Esc vuelve a Elegir" />
+          </GrupoBarra>
+          <Separador />
           <GrupoBarra nombre="Editar">
           <GrupoPlegable icono={IcMover} nombre="Editar" activa={editando}>
           <Herramienta icono={IcMover} nombre="Mover" activa={foto.herramienta === "mover"} onClick={() => elegirHerramienta("mover")} title="Mover lo elegido: punto base y destino (con las vigas que acaban en sus pilares). Esc vuelve a Elegir" />
@@ -706,8 +710,6 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
           <Herramienta icono={IcBorrar} nombre="Borrar" activa={eligiendo === "borrar"} onClick={() => usar("borrar")} title={enTablas.length ? `Borrar ${enTablas.length > 1 ? `${enTablas.length} objetos` : enTablas[0]}` : eligiendo === "borrar" ? "Dejar de elegir (Esc)" : "Borrar: elija después lo que quiere borrar"} />
           <Herramienta icono={IcRenumerar} nombre="Renumerar" onClick={() => setDialogo("renumerar")} title="Ids cortos: P1, P2… por filas de arriba abajo y de izquierda a derecha" />
           <Herramienta icono={IcAlinear} nombre="Alinear" onClick={() => setDialogo("alinear")} title="Alinear: lleva a su recta los pilares y vértices que no coinciden por menos de 3 cm" />
-          <Separador />
-          <Herramienta icono={Flame} nombre="Zona de incendio" activa={foto.herramienta === "zonaIncendio"} onClick={() => elegirHerramienta("zonaIncendio")} title="Zona de incendio: el contorno de una parte de la planta con otra resistencia al fuego. Las de la obra y las plantas, en Obra. Esc vuelve a Elegir" />
           </GrupoPlegable>
           </GrupoBarra>
         </>

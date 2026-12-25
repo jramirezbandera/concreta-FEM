@@ -3,7 +3,7 @@
  * (puntos y rectas del modelo físico) y el punto al que se engancha el cursor.
  *
  * - Prioridad, de más a menos (`NIVEL`): punto fijo, centro y esquinas de los pilares; extremos y
- *   vértices de vigas, muros, apoyos lineales, contornos y huecos de losas y paños, y de los ejes;
+ *   vértices de vigas, muros, apoyos lineales, contornos y huecos de losas y paños, escaleras, y de los ejes;
  *   cruces de los ejes de replanteo entre sí y con vigas y muros; puntos medios; la cara de un pilar;
  *   el pie de la perpendicular desde el último punto; el punto más cercano de una recta. El origen de
  *   coordenadas (sólo en planta), detrás de los cruces y delante de los puntos medios. Dentro de un
@@ -40,6 +40,8 @@ import type { Barra, ModeloFisico, Vec2 } from "../../compilador/fisico.ts";
 import type { Vec3 } from "../../motor/modelo.ts";
 import { conPuntoFijo } from "../../compilador/puntoFijo.ts";
 import { ejesVistos, RADIO_BURBUJA } from "../../agente/render/ejes.ts";
+import { escaleraEnPlanta, plantaEscalera } from "../../compilador/plantaEscalera.ts";
+import { escalerasEnPlanta } from "../../agente/render/escalera.ts";
 import { anchoViga, ejeSeccion, huellaMuro, huellaSeccion, huellasVigasPlanta, PlantaFisica } from "../../agente/render/modelo.ts";
 import { cerca, redondear, tipoPunto, type IndicePlantilla } from "./plantilla.ts";
 
@@ -362,6 +364,20 @@ export function indiceEnganches(m: ModeloFisico, planta: string): IndiceEnganche
       const huecos = l.huecos ?? [];
       siluetasLosas.push({ id: l.id, tipo, cerrados: anillos as Vec2[][], abiertos: [], distancia: (q) => (puntoEnPoligono(q, l.contorno) && !huecos.some((h) => puntoEnPoligono(q, h)) ? 0 : Infinity) });
     }
+
+  // Escaleras: las esquinas de sus tramos y de su rellano, y sus bordes (el arranque y la llegada, entre ellos)
+  for (const e of escalerasEnPlanta(m, planta)) {
+    const p = plantaEscalera(escaleraEnPlanta(m, e, planta));
+    const puestos = new Set<string>();
+    const clave = (q: Vec2) => `${q[0].toFixed(6)} ${q[1].toFixed(6)}`;
+    for (const anillo of [p.huella, ...p.tramos, ...(p.rellano ? [p.rellano] : [])]) {
+      for (const q of anillo) if (!puestos.has(clave(q))) puestos.add(clave(q)) && punto(q, "vertice", e.id);
+      for (const [a, b] of segmentos(anillo, true)) {
+        const k = [clave(a), clave(b)].sort().join();
+        if (!puestos.has(k)) puestos.add(k) && rectas.push({ a, b, objeto: e.id, secundaria: true });
+      }
+    }
+  }
 
   // El origen de coordenadas, que está dibujado en la vista: sin nada más en la planta, un clic en él se quedaba a unos cm
   punto([0, 0], "origen", "", { rotulo: "Origen (0,00; 0,00)" });

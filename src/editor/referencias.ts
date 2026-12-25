@@ -96,6 +96,7 @@ export function referenciasDe(coleccion: Coleccion, o: Objeto): Referencia[] {
         if (Array.isArray(a.muros)) a.muros.forEach((x, i) => r.push(...ref("muros", x, "rellano", "muros", i)));
         if (Array.isArray(a.pilares)) a.pilares.forEach((x, i) => r.push(...ref("pilares", x, "rellano", "pilares", i)));
       }
+      if (Array.isArray(o.pisos)) (o.pisos as Record<string, unknown>[]).forEach((x, i) => r.push(...ref("plantas", x.planta, "pisos", i, "planta").map((y) => ({ ...y, elemento: { lista: "pisos", indice: i } }))));
       const k = o.casos as Record<string, unknown> | undefined;
       if (k) r.push(...ref("casos", k.muertas, "casos", "muertas"), ...ref("casos", k.uso, "casos", "uso"));
       break;

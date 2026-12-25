@@ -270,12 +270,13 @@ function borrar(m: ModeloFisico, o: Extract<Operacion, { op: "borrar" }>): Paso 
       .map((x) => {
         const q = quitar.get(x.id);
         if (!q) return x;
-        // Los elementos que se quitan: los `tramos` de un pilar o las piezas en que apoya un faldón. Uno que se
+        // Los elementos que se quitan: los `tramos` de un pilar, los `pisos` de una escalera o las piezas en que apoya un faldón. Uno que se
         // queda con menos de dos no se borra: el validador dice que le faltan
         if (c === "faldones" || c === "fachadas") return { ...x, apoya: (x.apoya as unknown[]).filter((_, i) => !q.has(i)) } as Objeto;
-        const tramos = (x.tramos as unknown[]).filter((_, i) => !q.has(i));
-        const { tramos: _t, ...resto } = x;
-        return (tramos.length ? { ...resto, tramos } : resto) as Objeto;
+        const clave = c === "escaleras" ? "pisos" : "tramos";
+        const suyos = (x[clave] as unknown[]).filter((_, i) => !q.has(i));
+        const { [clave]: _t, ...resto } = x;
+        return (suyos.length ? { ...resto, [clave]: suyos } : resto) as Objeto;
       });
     r = conLista(r, c, n);
   }
