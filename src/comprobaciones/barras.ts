@@ -308,7 +308,7 @@ export function* pasosBarras(q: Consultas, op: OpcionesBarras = {}): Generator<P
       let ri: ResultadoIncendio | undefined;
       if (esMadera(material)) {
         const di = demandasBarra(q, id, true);
-        ri = di.valido ? incendioBarraMadera(id, seccion, material, b.valor.longitud, [...di.valor.inicio, ...di.valor.centro, ...di.valor.interior, ...di.valor.fin], op.madera, op.incendio!, e, pandeo) : sinComprobar(e, "no hay combinaciones de incendio");
+        ri = di.valido ? incendioBarraMadera(id, seccion, material, b.valor.longitud, ([["inicio", di.valor.inicio], ["centro", di.valor.centro], ["centro", di.valor.interior], ["fin", di.valor.fin]] as const).flatMap(([lugar, ds]) => ds.map((y) => ({ ...y, lugar }))), op.madera, op.incendio!, e, pandeo) : sinComprobar(e, "no hay combinaciones de incendio");
       } else if (esAcero(material)) {
         const di = demandasBarra(q, id, true);
         ri = di.valido ? incendioBarraAcero(q, id, seccion, material, comprobarBarraAcero(seccion, material, b.valor, { ...di.valor, betaUno: true }, op.acero?.[id], true, pandeo), [...di.valor.inicio, ...di.valor.centro, ...di.valor.interior, ...di.valor.fin], b.valor.soloTraccion, op.acero?.[id], op.incendio!, e) : sinComprobar(e, "no hay combinaciones de incendio");

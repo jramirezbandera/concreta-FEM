@@ -28,6 +28,7 @@ import type { ArmadoParte, ParteComprobada, TipoComprobacion } from "../../../sr
 import type { Pedido } from "../../../src/visor/protocolo.ts";
 import { useVisor } from "../contexto.ts";
 import { fmt, textoApp } from "../fmt.ts";
+import { mandaDe } from "../../../src/visor/incendioParte.ts";
 import { estadoDe } from "../pantallas/estadoParte.ts";
 import { usePedido } from "../sesion/usePedido.ts";
 import { EditorBarra, type EstadoEditor } from "./EditorBarra.tsx";
@@ -77,7 +78,7 @@ function useEstado(de: TipoComprobacion, clave: string, conQue: ConQueComprobar)
   const r = usePedido(proyecto.cliente, proyecto.estado?.calculado ? { tipo: "comprobacion", de, clave, ...conQue } : null);
   if (r.cargando) return { texto: "Comprobando…", tono: "neu", aprovechamiento: null };
   const p: ParteComprobada | null = r.datos && r.datos.clave === clave ? r.datos : null;
-  return p ? { ...estadoDe(p), aprovechamiento: p.aprovechamiento } : undefined;
+  return p ? { ...estadoDe(p), aprovechamiento: mandaDe(p).aprovechamiento } : undefined;
 }
 
 /** Escribe el armado de la obra en un paso de deshacer, y da lo que no vale. */

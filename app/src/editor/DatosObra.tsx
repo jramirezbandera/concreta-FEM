@@ -488,7 +488,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
         <CamposHormigon h={horm} porDefecto={p.obra?.armado?.exposicion ?? DATOS_ARMADO.exposicion} onCambio={setHorm} />
       </Parte>
 
-      <Parte id="incendio" titulo="Incendio" texto="La resistencia al fuego que se pide a la estructura. Se comprueba aparte y no cambia el cálculo. En el acero da el aislamiento que necesita cada perfil.">
+      <Parte id="incendio" titulo="Incendio" texto="La resistencia al fuego que se pide a la estructura. No cambia el cálculo: sale en Comprobación, con lo demás de cada pieza. En el acero da el aislamiento que necesita cada perfil.">
         <div className="acc-form" data-incendio-obra>
           <Etiqueta htmlFor="o-inc-r" ayuda="La R de la tabla 3.1 del DB SI 6, según el uso y la altura de evacuación. Vacía, el incendio no se comprueba.">
             Toda la obra

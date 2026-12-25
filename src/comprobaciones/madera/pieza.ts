@@ -12,6 +12,7 @@ import type { Material, Seccion } from "../../compilador/fisico.ts";
 import type { Duracion, Situacion } from "../../combinaciones/generador.ts";
 import { CLASE_SERVICIO_DEFECTO, type ClaseServicio, type DatosMaderaProyecto, type MaderaObra } from "./datos.ts";
 import { FILAS_MADERA, type SeccionPreparada } from "./seccion.ts";
+import type { Proteccion } from "../incendio/datos.ts";
 import { apuntar } from "../origenFila.ts";
 import { SITUACIONES_ELU } from "../demandas/pilares.ts";
 
@@ -121,6 +122,18 @@ export interface OrigenMadera {
   que: "madera";
   sec: SeccionPreparada;
   w: PeorFila<unknown>;
+  /** En incendio: cómo se llega a la sección que queda. */
+  fuego?: Quemado;
+}
+
+/** Lo que se quema de una sección: la entera (mm), los minutos, cuántas caras pierde de ancho y de canto, y el revestimiento que cuenta. */
+export interface Quemado {
+  b: number;
+  h: number;
+  t: number;
+  caras: [number, number];
+  proteccion: Proteccion | null;
+  betaN: number;
 }
 
 const ART = (a: string) => `CTE DB SE-M ${a}`;

@@ -1848,6 +1848,10 @@
   - **`app/src/inicio/`:** el sólido sin compilar, hecho en un worker, y un contexto WebGL propio (no el de `vistas/renderer.ts`).
 - **2026-12-25: el recuadro azul del foco, sólo con el teclado** (pedido por el usuario; `app/src/componentes/foco.ts`). En una hoja de estilo, la marca de un control va con `:focus-visible:where([data-teclado] *)`, no con `:focus-visible` solo; lo vigila `estilos.test.ts`.
 - **2026-12-25: las zonas de incendio, editables** (de la prueba de uso; `docs/fem3d/incendio.md` §10). Se eligen por su rótulo o su contorno (`<zona>/ZI`), tienen ficha y vértices, y Supr las quita. El cálculo no cambia. Los bancos de Chrome no se han pasado.
+- **2026-12-25: las comprobaciones de incendio, con las demás** (de la prueba de uso; `docs/fem3d/incendio.md` §11). Cada una es una fila más de la pieza, en la tabla y en la hoja en PDF, con su desarrollo. El cálculo y los resultados no cambian.
+  - **En la madera pueden mandar:** quien enseñe el aprovechamiento o la que manda de una pieza los toma de `mandaDe` (`src/visor/incendioParte.ts`), no de `p.aprovechamiento` ni `p.manda`, que son los de la estructura.
+  - **La que cumple y no llega a su R** sale como «Necesita protección», en ámbar, y no cuenta entre las que cumplen.
+  - Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
   - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);

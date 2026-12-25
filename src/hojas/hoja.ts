@@ -11,6 +11,7 @@ import { conNombresDeCaras } from "../comprobaciones/carasMuro.ts";
 import type { BloqueJustificacion, DibujoAgotamiento, DibujoSeccion, Justificacion, PasoJustificacion, Solicitacion } from "../comprobaciones/justificar/index.ts";
 import { enPapel, type Capa, type Lamina, type Primitiva, type Vec2 } from "../planos/dibujo.ts";
 import type { FichaComprobacion, FilaModulo, TipoComprobacion } from "../visor/comprobaciones.ts";
+import { mandaDe, necesitaProteccion } from "../visor/incendioParte.ts";
 import { fmt, textoApp } from "../visor/textos.ts";
 import { A4, componer, Flujo, LETRA, type EstiloTexto } from "./flujo.ts";
 
@@ -67,8 +68,14 @@ class Hoja extends Flujo {
     this.y += 3.6;
     const titulo = componer(this.texto(`${f.pieza} · ${f.parte}`), ancho, 3.4, true);
     this.y += this.escribir(titulo, 0, this.y, ancho, { h: 3.4, negrita: true, entre: 1.6 }) + 1.6;
-    const estado = f.origen === "no-aplica" ? "No se comprueba" : f.fallan > 0 ? "No cumple" : f.cumple ? "Cumple" : "Sin comprobar del todo";
-    this.parrafo(`${estado}${f.aprovechamiento !== null ? ` · aprovechamiento ${fmt(f.aprovechamiento, 2)}` : ""}`, { negrita: true, h: 2.3, ancho });
+    const estado = f.origen === "no-aplica" ? "No se comprueba" : f.fallan > 0 ? "No cumple" : necesitaProteccion(f) ? "Necesita protección frente al fuego" : f.cumple ? "Cumple" : "Sin comprobar del todo";
+    const { aprovechamiento, manda } = mandaDe(f);
+    this.parrafo(`${estado}${aprovechamiento !== null ? ` · aprovechamiento ${fmt(aprovechamiento, 2)}${manda?.incendio ? " (manda el incendio)" : ""}` : ""}`, { negrita: true, h: 2.3, ancho });
+    if (f.incendio) {
+      const i = f.incendio;
+      this.parrafo(this.texto(`Incendio, R ${i.exigida}${i.origen === "obra" ? "" : i.origen === "pieza" ? " (la de la pieza)" : ` (${i.origen} ${i.nombre ?? ""})`}: ${i.texto}.`), { ancho });
+      for (const a of i.avisos ?? []) this.parrafo(this.texto(a), { ...GRIS, ancho });
+    }
     if (f.seccion) this.parrafo(`Sección ${f.seccion}`, { ancho });
     if (f.texto) this.parrafo(this.texto(f.texto), { ancho });
     this.y += 0.8;
@@ -87,7 +94,6 @@ class Hoja extends Flujo {
       for (const t of l) this.parrafo(`– ${this.texto(t)}`, { x: 2 });
       this.y += 1;
     }
-    if (f.incendio?.estado) this.parrafo("La resistencia al fuego se comprueba aparte y no está en esta hoja.", GRIS);
   }
 
   private seccion({ s, w, h, k, nombre }: SeccionPuesta, x: number, y: number): number {

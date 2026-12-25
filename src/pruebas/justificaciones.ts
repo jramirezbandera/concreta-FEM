@@ -29,14 +29,14 @@ const SIN_ESFUERZOS: Partial<Record<TipoJustificado, RegExp>> = {
  * Justifica todas las filas de unos tipos y dice las que no llegan a su número, las que no tienen desarrollo y las que
  * salen de una combinación sin decir qué pone cada hipótesis.
  */
-export async function justificarTodas({ fichas, justificar }: Pick<Awaited<ReturnType<typeof abrirArmado>>, "fichas" | "justificar">, tipos: readonly TipoJustificado[], o: { desglose?: (de: TipoJustificado, f: FichaComprobacion, fila: FilaModulo) => boolean } = {}) {
+export async function justificarTodas({ fichas, justificar }: Pick<Awaited<ReturnType<typeof abrirArmado>>, "fichas" | "justificar">, tipos: readonly TipoJustificado[], o: { desglose?: (de: TipoJustificado, f: FichaComprobacion, fila: FilaModulo) => boolean; solo?: (fila: FilaModulo) => boolean } = {}) {
   const malas: string[] = [];
   const cuenta: Record<string, number> = {};
   const vistas = new Set<string>();
   let conSismo = 0;
   for (const de of tipos)
     for (const f of await fichas(de))
-      for (const fila of f.filas) {
+      for (const fila of o.solo ? f.filas.filter(o.solo) : f.filas) {
         const clase = f.origen === "acero" || f.origen === "madera" || f.origen === "fabrica" ? `${de}:${f.origen}` : f.armado.tipo === de ? de : `${de}:${f.armado.tipo}`;
         cuenta[clase] = (cuenta[clase] ?? 0) + 1;
         vistas.add(`${clase}/${fila.id}`);

@@ -17,9 +17,16 @@ describe("los estados de lo comprobado", () => {
     const partes = [parte({ cumple: true }), parte({ fallan: 2, pendientes: ["algo"] }), parte({ pendientes: ["la tracción"] }), parte({ origen: "sin-armado" }), parte({ origen: "no-aplica", pendientes: ["dentro de la viga"] })];
     expect(partes.map((p) => estadoDe(p).texto)).toEqual(["Cumple", "No cumple", "Sin comprobar", "Sin armado", "No se comprueba"]);
     const c = cuentasEstado(partes);
-    expect(c).toEqual({ cumplen: 1, noCumplen: 1, sinComprobar: 1, sinArmado: 1, noAplica: 1 });
+    expect(c).toEqual({ cumplen: 1, noCumplen: 1, sinComprobar: 1, sinProteger: 0, sinArmado: 1, noAplica: 1 });
     expect(textoCuentas(c)).toBe("1 no cumple · 1 sin comprobar");
     expect(textoCuentas(cuentasEstado([parte({ cumple: true })]))).toBe("");
+  });
+
+  it("la que cumple y no llega a su resistencia al fuego va aparte de las dos; si no cumple, eso va delante", () => {
+    const incendio = { exigida: 60, origen: "obra", estado: "necesita-proteccion", texto: "" } as const;
+    const partes = [parte({ cumple: true, incendio }), parte({ fallan: 1, incendio }), parte({ cumple: true, incendio: { ...incendio, estado: "protegida" } })];
+    expect(partes.map((p) => estadoDe(p).texto)).toEqual(["Necesita protección", "No cumple", "Cumple"]);
+    expect(textoCuentas(cuentasEstado(partes))).toBe("1 no cumple · 1 sin proteger");
   });
 
   it("la barra sólo enseña los estados que hay", () => {

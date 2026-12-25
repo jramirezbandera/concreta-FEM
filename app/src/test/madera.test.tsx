@@ -14,6 +14,7 @@ import { aplicar, type Operacion } from "../../../src/editor/operaciones.ts";
 import { iniciarNucleo } from "../../../src/nucleo/index.ts";
 import { Atendedor } from "../../../src/visor/atender.ts";
 import type { DatosComprobaciones } from "../../../src/visor/comprobaciones.ts";
+import { mandaDe } from "../../../src/visor/incendioParte.ts";
 import type { Pedido } from "../../../src/visor/protocolo.ts";
 import type { EstadoSesion } from "../../../src/visor/sesion.ts";
 import { ContextoPaneles, useAlmacenPaneles } from "../armazon/paneles.ts";
@@ -161,7 +162,7 @@ const incendioDe = (tr: HTMLElement) => within(tr).getAllByRole("cell").at(-2)!.
 const NOMBRE = { cumple: "Llega sola", protegida: "Protegida", "necesita-proteccion": "Proteger", "sin-comprobar": "Sin comprobar" } as const;
 
 describe("MD1 e IN1 · DOM", () => {
-  it("la columna del incendio es la del worker y no cambia el estado de la pieza", async () => {
+  it("la columna del incendio es la del worker y la que no llega sale como «Necesita protección», no como que no cumple", async () => {
     const reg = montar(false, "Pilares");
     await waitFor(() => expect(filasTabla().length).toBeGreaterThan(0), { timeout: 20_000 });
     const pd = reg.pedidos.find((p) => p.tipo === "comprobaciones")!;
@@ -172,9 +173,21 @@ describe("MD1 e IN1 · DOM", () => {
       const p = d.partes[i]!;
       expect(incendioDe(tr)).toContain(NOMBRE[p.incendio!.estado]);
       expect(incendioDe(tr)).toContain(`R ${p.incendio!.exigida}`);
-      expect(within(tr).getAllByRole("cell").at(-1)!.textContent).toBe(p.cumple ? "Cumple" : "No cumple");
+      expect(within(tr).getAllByRole("cell").at(-1)!.textContent).toBe(!p.cumple ? "No cumple" : p.incendio!.estado === "necesita-proteccion" ? "Necesita protección" : "Cumple");
     });
-    expect(screen.getByText("Necesitan protección")).toBeTruthy();
+    expect(screen.getAllByText("Necesitan protección").length).toBeGreaterThan(0);
+    // Donde el incendio es lo más justo, manda en la tabla; y en el banco sale delante, con su R, y con las de en frío detrás
+    const i = d.partes.findIndex((p) => mandaDe(p).manda?.incendio);
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(filasTabla()[i]!.textContent).toContain(`Incendio, R ${d.partes[i]!.incendio!.exigida}: `);
+    fireEvent.click(filasTabla()[i]!);
+    const fuego = await waitFor(() => {
+      const xs = [...document.querySelectorAll<HTMLElement>("tr[data-incendio-fila]")];
+      expect(xs.length).toBeGreaterThan(0);
+      return xs;
+    }, { timeout: 20_000 });
+    expect(fuego[0]!.hasAttribute("data-manda")).toBe(true);
+    expect(fuego[0]!.textContent).toContain(mandaDe(d.partes[i]!).manda!.comb ?? "");
     reg.desmontar();
   }, 120_000);
 

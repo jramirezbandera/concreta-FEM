@@ -56,6 +56,12 @@ export function combinacionDe(q: Consultas, comb: string): Combinacion | null {
   return r.valido ? (r.valor.find((c) => c.id === comb) ?? null) : null;
 }
 
+/** Una de la situación de incendio (`combinacionesIncendio`): tienen sus propios números, que pueden repetir los de las accidentales. */
+export function combinacionIncendioDe(q: Consultas, comb: string): Combinacion | null {
+  const r = q.combinaciones({ situaciones: ["ELU-ACC"], incendio: true });
+  return r.valido ? (r.valor.find((c) => c.id === comb) ?? null) : null;
+}
+
 /** Por debajo de esto (kN, kN·m) dos cifras son la misma. */
 const RUIDO = 1e-6;
 const iguales = (a: number, b: number, escala: number) => Math.abs(a - b) <= RUIDO + 1e-9 * escala;
@@ -102,8 +108,8 @@ export function desglosar(q: Consultas, c: Combinacion, columnas: readonly numbe
  * El desglose en una estación de una viga (m a lo largo de ella). En un salto del diagrama, o entre dos barras,
  * el lado que da los esfuerzos de la comprobación.
  */
-export function solicitacionPieza(q: Consultas, id: string, comb: string, s: number, columnas: readonly number[], esfuerzos: readonly number[], donde: string): Solicitacion {
-  const c = combinacionDe(q, comb);
+export function solicitacionPieza(q: Consultas, id: string, comb: string | Combinacion, s: number, columnas: readonly number[], esfuerzos: readonly number[], donde: string): Solicitacion {
+  const c = typeof comb === "string" ? combinacionDe(q, comb) : comb;
   if (!c) throw new NoCuadra(`no está la combinación ${comb}`);
   let fallo: unknown;
   for (const t of q.esfuerzosPiezas.tramos(id)) {
@@ -119,5 +125,5 @@ export function solicitacionPieza(q: Consultas, id: string, comb: string, s: num
       }
     }
   }
-  throw fallo ?? new NoCuadra(`en s = ${s} de ${id} no salen los esfuerzos de ${comb}`);
+  throw fallo ?? new NoCuadra(`en s = ${s} de ${id} no salen los esfuerzos de ${c.id}`);
 }

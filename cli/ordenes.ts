@@ -45,6 +45,7 @@ import { armadoPropuesto, comprobarPilares } from "../src/comprobaciones/pilares
 import { contextosDe } from "../src/comprobaciones/madera/comprobar.ts";
 import { contextoFabrica } from "../src/comprobaciones/fabrica/datos.ts";
 import { resumenIncendio } from "../src/comprobaciones/incendio/resultado.ts";
+import { filasDeIncendio } from "../src/comprobaciones/incendio/filas.ts";
 import { comprobarBarras } from "../src/comprobaciones/barras.ts";
 import { armadoPropuestoEscaleras, comprobarEscaleras } from "../src/comprobaciones/escaleras.ts";
 import { armadoPropuestoChapas, armadoPropuestoViguetas, comprobarViguetas, panosDeViguetas } from "../src/comprobaciones/viguetas.ts";
@@ -1093,6 +1094,8 @@ async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: 
     ...(rl?.valido ? rl.valor.losas.map((t) => ({ pieza: t.losa, r: t.incendio })) : []),
     ...(rm?.valido ? rm.valor.muros.map((t) => ({ pieza: t.muro, r: t.incendio })) : []),
   ].flatMap((x) => (x.r ? [{ pieza: x.pieza, r: x.r }] : []));
+  // Con las filas de una pieza, también las de su incendio
+  if (filas) for (const { r: x } of incendio) if (filasDeIncendio(x).length) Object.assign(x, { filas: filasDeIncendio(x) });
   // (`omitidos` es de los diagnósticos, `listaDiagnosticos`)
   const sinListar = { ...(pilares?.omitidos ? { pilares: pilares.omitidos } : {}), ...(vigas?.omitidos ? { vigas: vigas.omitidos } : {}) };
   const json: Record<string, unknown> = {

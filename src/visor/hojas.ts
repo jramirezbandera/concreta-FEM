@@ -16,7 +16,9 @@ export type AlcanceHoja = "mandan" | "todas";
  * La clase de una fila: la misma comprobación en otra zona de la viga, en otro tramo del muro, en otro machón o en
  * otro dintel es la misma. Una regla de armado, también la de la otra cara y la otra dirección.
  */
-export function claseFila(f: Pick<FilaModulo, "id" | "regla">): string {
+export function claseFila(f: Pick<FilaModulo, "id" | "regla" | "incendio">): string {
+  // Las de incendio, una sola clase: de ellas va la que manda
+  if (f.incendio) return "incendio";
   const id = f.id
     .replace(/^(machon|dintel)\/[^/]+\//, "$1/")
     .replace(/(^|\/)(inicio|centro|fin)\//, "$1")
@@ -37,9 +39,11 @@ export function filasDeHoja(filas: readonly FilaModulo[], alcance: AlcanceHoja):
   const falla = (f: FilaModulo) => f.estado === "fail" && !f.informativa;
   const elegidas = alcance === "todas" ? [...filas] : filas.filter((f) => falla(f) || mayor.get(claseFila(f)) === f);
   // Las que no cumplen, primero; luego las de esfuerzos por aprovechamiento; detrás, las reglas y los datos
-  const orden = (f: FilaModulo) => (falla(f) ? 0 : f.informativa ? 3 : f.regla ? 2 : 1);
+  const orden = (f: FilaModulo) => (falla(f) ? 0 : f.informativa ? 3 : f.regla && !f.incendio ? 2 : 1);
   const tabla = elegidas.sort((a, b) => orden(a) - orden(b) || (b.aprovechamiento ?? 1e9) - (a.aprovechamiento ?? 1e9));
-  return { tabla, desarrollar: tabla.filter((f) => orden(f) < 2) };
+  // Las de incendio con esfuerzos llevan todas la misma sección quemada: basta con el desarrollo de la peor
+  const repetida = (f: FilaModulo) => alcance !== "todas" && !!f.incendio && !f.regla && mayor.get("incendio") !== f;
+  return { tabla, desarrollar: tabla.filter((f) => orden(f) < 2 && !repetida(f)) };
 }
 
 export interface PiezaHoja {

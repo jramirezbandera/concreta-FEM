@@ -15,6 +15,8 @@
 import { TABLA_C3, resistenciaHormigon, entradaHormigonInicial, type ClaseR, type TipoHormigon } from "../concreta/lib/incendio/anejoC.ts";
 import { textoProteccion, type Proteccion } from "./datos.ts";
 import type { Exigencia } from "./exigencia.ts";
+import { conFilas, pideTabla, type FilaFuego, type PideTabla } from "./filas.ts";
+import { apuntar } from "../origenFila.ts";
 import { deExigencia, porEnsayo, type ResultadoIncendio } from "./resultado.ts";
 
 /** Un milímetro de mortero de yeso vale 1,8 de hormigón (C.2.4(2)); aplicado en un techo, hasta R 120. */
@@ -62,6 +64,9 @@ interface Prueba {
   cumple: boolean;
   motivo: string;
   tabla: string;
+  /** Con lo que se ha mirado: un reticular con casetones resistentes puede ir por la de las losas. */
+  tipo: TipoHormigon;
+  mortero: number;
   /** La distancia al eje con todas sus correcciones, mm. */
   eje: number;
 }
@@ -69,9 +74,12 @@ interface Prueba {
 const dec = (x: number, n = 0) => x.toFixed(n).replace(/\.0+$/, "").replace(".", ",");
 const ARTICULO: Record<string, string> = { "C.2": "C.2.2", "C.3": "C.2.3.1", "C.4": "C.2.3.3", "C.5": "C.2.3.4" };
 
+/** La viga no llega al ancho de la columna 3 de la tabla C.3: sus barras de esquina pierden 10 mm (llamada 1 de la tabla C.1). */
+const esEstrecha = (s: SeccionFuego, clase: ClaseR): boolean => (s.tipo === "vigaTresCaras" || s.tipo === "vigaTodasCaras") && s.b < TABLA_C3[clase].opciones[1]!.b;
+
 /** am de una clase, mm, sin la corrección por μfi: la media de las barras (C.1), con el revestimiento. */
 export function distanciaEje(s: SeccionFuego, clase: ClaseR, mortero = 0): number {
-  const estrecha = (s.tipo === "vigaTresCaras" || s.tipo === "vigaTodasCaras") && s.b < TABLA_C3[clase].opciones[1]!.b;
+  const estrecha = esEstrecha(s, clase);
   let [suma, area] = [0, 0];
   for (const x of s.barras) {
     suma += x.As * (x.eje + EQUIVALENCIA_YESO * mortero - (estrecha ? 10 * (x.esquina ?? 0) : 0));
@@ -90,7 +98,7 @@ export function clasesHormigon(s: SeccionFuego, mortero = 0): Prueba[] {
     const p = r.pruebas.find((x) => x.clase === clase)!;
     const tabla = tipo === "forjadoBidireccional" ? "C.5" : tipo.startsWith("losa") ? "C.4" : tipo.startsWith("viga") ? "C.3" : "C.2";
     // Lo que hay, siempre a la vista: con la clase que pasa, la tabla sólo dice lo que pide
-    return { clase, cumple: p.cumple, tabla, eje: p.am ?? eje, motivo: p.cumple ? `${p.motivo}; hay ${dec(s.b)} / ${dec(p.am ?? eje, 1)} mm` : p.motivo.includes(`tabla ${tabla}`) ? p.motivo : `tabla ${tabla}: ${p.motivo}` };
+    return { clase, cumple: p.cumple, tipo, mortero: m, tabla, eje: p.am ?? eje, motivo: p.cumple ? `${p.motivo}; hay ${dec(s.b)} / ${dec(p.am ?? eje, 1)} mm` : p.motivo.includes(`tabla ${tabla}`) ? p.motivo : `tabla ${tabla}: ${p.motivo}` };
   };
   return ([30, 60, 90, 120, 180, 240] as const).map((clase) => {
     // En un techo, por encima de R 120 el mortero sólo cuenta con un ensayo (C.2.4(2))
@@ -106,6 +114,41 @@ export function clasesHormigon(s: SeccionFuego, mortero = 0): Prueba[] {
 }
 
 const llegaDe = (ps: readonly Prueba[]) => ps.reduce((m, p) => (p.cumple ? Math.max(m, p.clase) : m), 0);
+
+/** De qué sale una fila de las tablas del anejo C (`justificar/incendio.ts`). */
+export interface OrigenTablaC {
+  que: "fuego-hormigon";
+  fila: "ancho" | "area" | "eje" | "negativos";
+  s: SeccionFuego;
+  clase: ClaseR;
+  mortero: number;
+  /** La distancia al eje con todas sus correcciones, mm, y la penalización de las esquinas que lleva dentro. */
+  eje: number;
+  estrecha: boolean;
+  pide: PideTabla;
+}
+
+/** Lo que la tabla pide a la sección que manda, frente a lo que tiene. */
+function filasTabla(s: SeccionFuego, p: Prueba, R: number): FilaFuego[] {
+  const pide = pideTabla(p.tipo, p.clase, { b: s.b, ...(s.h !== undefined ? { h: s.h } : {}), am: p.eje, ...(s.relacionLuces !== undefined ? { relacionLuces: s.relacionLuces } : {}), calizo: !!s.aridoCalizo });
+  const filas: FilaFuego[] = [];
+  const poner = (fila: OrigenTablaC["fila"], que: string, articulo: string, hay: number, minimo: number, unidad: string, escribir = (x: number) => dec(x, 1)) => {
+    const f: FilaFuego = { id: `incendio/${fila}`, descripcion: `Incendio, R ${R}: ${que}`, articulo, aprovechamiento: hay > 0 ? minimo / hay : null, estado: hay >= minimo ? "ok" : "fail", valor: `${escribir(hay)} ${unidad}`, limite: `≥ ${escribir(minimo)} ${unidad}`, regla: true };
+    apuntar(f, { que: "fuego-hormigon", fila, s, clase: p.clase, mortero: p.mortero, eje: p.eje, estrecha: esEstrecha(s, p.clase), pide } satisfies OrigenTablaC);
+    filas.push(f);
+  };
+  const articulo = `CTE DB SI anejo C, tabla ${pide.tabla}`;
+  poner("eje", "distancia de las barras a la cara que da al fuego", articulo, p.eje, pide.am, "mm");
+  if (pide.b !== undefined) poner("ancho", NOMBRE_ANCHO[p.tipo] ?? "ancho de la sección", articulo, s.b, pide.b, "mm");
+  if (pide.area !== undefined) poner("area", "área de la sección, con las cuatro caras al fuego", "CTE DB SI anejo C, C.2.3.2", (s.b * (s.h ?? 0)) / 100, pide.area / 100, "cm²", (x) => dec(x));
+  if (p.clase >= R_NEGATIVOS && s.sinNegativos) {
+    const f: FilaFuego = { id: "incendio/negativos", descripcion: `Incendio, R ${R}: ${s.sinNegativos}`, articulo: `CTE DB SI anejo C, ${ARTICULO[pide.tabla]}`, aprovechamiento: null, estado: "fail", regla: true };
+    apuntar(f, { que: "fuego-hormigon", fila: "negativos", s, clase: p.clase, mortero: p.mortero, eje: p.eje, estrecha: false, pide } satisfies OrigenTablaC);
+    filas.push(f);
+  }
+  return filas;
+}
+const NOMBRE_ANCHO: Partial<Record<TipoHormigon, string>> = { soporte: "lado menor del pilar", muroUnaCara: "espesor del muro", muroDosCaras: "espesor del muro", vigaTresCaras: "ancho de la viga", vigaTodasCaras: "ancho de la viga", forjadoBidireccional: "ancho del nervio" };
 
 /** El incendio de una pieza de hormigón: el peor de sus secciones (las zonas de un vano, las dos caras de un muro). */
 export function incendioHormigon(secciones: readonly SeccionFuego[], e: Exigencia, prot: Proteccion | null): ResultadoIncendio {
@@ -148,7 +191,7 @@ export function incendioHormigon(secciones: readonly SeccionFuego[], e: Exigenci
     if (negativos) falta.push(`${falta.length ? "además, " : ""}hace falta más armadura superior corrida: ${negativos}`);
     texto = `${hasta}: ${falta.join("; ")}`;
   }
-  return {
+  const r: ResultadoIncendio = {
     ...deExigencia(e),
     estado: cumple ? (sola >= e.resistencia ? "cumple" : "protegida") : "necesita-proteccion",
     llega: x.llega,
@@ -158,4 +201,5 @@ export function incendioHormigon(secciones: readonly SeccionFuego[], e: Exigenci
     tabla: { b: x.s.b, eje: Math.round(10 * p.eje) / 10, ...(x.s.mufi !== undefined ? { mufi: Math.round(1000 * x.s.mufi) / 1000 } : {}) },
     ...(avisos.length ? { avisos } : {}),
   };
+  return conFilas(r, filasTabla(x.s, p, e.resistencia));
 }

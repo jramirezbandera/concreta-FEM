@@ -82,7 +82,7 @@ export interface Justificacion {
 
 const metros = (s: number) => `s = ${s.toFixed(2).replace(".", ",")} m`;
 
-function conError(f: () => Justificacion | null): Respuesta<Justificacion> {
+export function conError(f: () => Justificacion | null): Respuesta<Justificacion> {
   try {
     return { valido: true, valor: f() ?? { bloques: [], sinDesarrollo: true }, diagnosticos: [] };
   } catch (e) {

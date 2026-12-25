@@ -4,7 +4,9 @@
  * `flechasMadera`, que son los que comprueban.
  */
 import type { OrigenFlechaMadera } from "../madera/comprobar.ts";
-import type { OrigenMadera } from "../madera/pieza.ts";
+import type { OrigenMadera, Quemado } from "../madera/pieza.ts";
+import { carbonizado, D0, retrasoDe } from "../incendio/carbonizacion.ts";
+import { textoProteccion } from "../incendio/datos.ts";
 import { FILAS_MADERA, KCR, KM, kForma, moduloTorsion, type FilaMadera } from "../madera/seccion.ts";
 import { RUIDO_FLECHA, type DesarrolloAcero } from "./acero.ts";
 import { Desarrollo } from "./desarrollo.ts";
@@ -27,6 +29,52 @@ const COLUMNAS: Record<FilaMadera, number[]> = {
   torsion: [3],
   "cortante-torsion": [1, 2, 3],
 };
+
+const SI = "CTE DB SI anejo E, ";
+
+/** Cuánta madera se quema y qué sección queda (`../incendio/carbonizacion.ts`); `queda`, la de la comprobación. */
+export function quemado(d: Desarrollo, f: Quemado, queda: { b: number; h: number }): void {
+  const [prot, r] = [f.proteccion, f.proteccion && retrasoDe(f.proteccion)];
+  d.bloque(`Lo que se quema en ${f.t} minutos`, { nota: r ? `Con ${textoProteccion(prot!)}: la madera no empieza a quemarse hasta t_{ch}, y cuando el revestimiento se cae se quema al doble hasta recuperar lo que se había librado o llegar a 25 mm.` : "Sin revestimiento, la madera se quema desde el principio." });
+  d.dato("t", "t", f.t, "min", { que: "La resistencia que se pide" });
+  d.dato("bn", "β_{n}", f.betaN, "mm/min", { que: "Lo que se quema por minuto", articulo: "CTE DB SI anejo E (EN 1995-1-2, tabla 3.1)" });
+  if (r && prot && prot.tipo !== "ensayo") {
+    if (prot.tipo === "yeso") {
+      d.dato("hp", "h_{p}", prot.espesor, "mm", { que: "Espesor de las placas" });
+      d.paso("tch", "t_{ch}", `max(0, 2.8*hp - ${prot.juntasAbiertas ? 23 : 14})`, "min", { que: "Cuándo empieza a quemarse", articulo: `${SI}E.2.3.2.2`, modulo: r.tch });
+      if (r.tf > r.tch) {
+        d.dato("tf", "t_{f}", r.tf, "min", { que: "Cuándo se cae la placa, según el fabricante" });
+        d.paso("k2", "k_{2}", "max(0, 1 - 0.018*hp)", "", { que: "Mientras la placa sigue puesta se quema más despacio", modulo: r.k2 });
+      }
+    } else if (prot.tipo === "tablero") {
+      d.dato("hp", "h_{p}", prot.espesor, "mm", { que: "Espesor del tablero" });
+      d.dato("rho", "ρ_{k}", prot.densidad ?? 450, "kg/m³");
+      d.paso("b0t", "β_{0}", `${prot.clase === "contrachapado" ? 1 : 0.9}*sqrt(450/rho)*max(sqrt(20/hp), 1)`, "mm/min", { que: "Lo que se quema el tablero por minuto" });
+      d.paso("tch", "t_{ch}", "hp/b0t", "min", { que: "Cuándo empieza a quemarse la pieza", articulo: `${SI}E.2.3.2.2`, modulo: r.tch });
+    }
+    if (r.tf <= r.tch) d.paso("tf", "t_{f}", "tch", "min", { que: "El revestimiento se cae entonces" });
+  }
+  const dn = carbonizado(f.betaN, f.t, r);
+  const op = { que: "Lo quemado de cada cara que da al fuego", articulo: `${SI}${r ? "E.2.3.2" : "E.2.1"}`, modulo: dn };
+  if (!r) d.paso("dn", "d_{char,n}", "bn*t", "mm", op);
+  else if (f.t <= r.tch) d.dato("dn", "d_{char,n}", 0, "mm", { que: "Todavía no ha empezado a quemarse" });
+  else if (f.t <= r.tf) d.paso("dn", "d_{char,n}", "k2*bn*(t - tch)", "mm", op);
+  else {
+    if (r.tf > r.tch) d.paso("d1", "d_{1}", "k2*bn*(tf - tch)", "mm", { que: "Lo quemado hasta que se cae la placa" });
+    else d.dato("d1", "d_{1}", 0, "mm", { que: "Lo quemado hasta que se cae el revestimiento" });
+    d.paso("ta", "t_{a}", "min(tf + max(0, 25 - d1)/(2*bn), max(tf, 2*tf - d1/bn))", "min", { que: "Hasta cuándo se quema al doble" });
+    d.paso("dn", "d_{char,n}", "min(bn*t, d1 + 2*bn*(min(t, ta) - tf) + bn*max(0, t - ta))", "mm", op);
+  }
+  d.paso("k0", "k_{0}", r && r.tch > 20 ? "min(1, t/tch)" : "min(1, t/20)", "", { articulo: `${SI}E.2.1` });
+  d.paso("def", "d_{ef}", `dn + k0*${D0}`, "mm", { que: `Con los ${D0} mm que ya no resisten`, articulo: `${SI}E.2.1` });
+  const lado = (id: "b" | "h", nombre: string, entero: number, n: number, q: number) => {
+    d.dato(`${id}0`, id, entero, "mm", { que: id === "b" ? "Ancho entero" : "Canto entero" });
+    const que = n === 2 ? "Se quema por las dos caras" : n === 1 ? "Se quema por una cara" : "Ninguna de sus dos caras da al fuego";
+    d.paso(id, nombre, n === 2 ? `${id}0 - 2*def` : n === 1 ? `${id}0 - def` : `${id}0`, "mm", { que, modulo: q });
+  };
+  lado("b", "b_{ef}", f.b, f.caras[0], queda.b);
+  lado("h", "h_{ef}", f.h, f.caras[1], queda.h);
+}
 
 export function desarrolloMadera(o: OrigenMadera): DesarrolloAcero {
   const { sec, w } = o;
@@ -51,19 +99,26 @@ export function desarrolloMadera(o: OrigenMadera): DesarrolloAcero {
     if (id !== "cortante-z" && id !== "cortante-y") d.dato("T", "T_{Ed}", Math.abs(T), "kN·m");
   }
 
+  if (o.fuego) {
+    quemado(d, o.fuego, x);
+    d.bloque("Lo que resiste en el incendio", { nota: "La sección que queda se comprueba como en frío, sin coeficientes de seguridad ni de duración de la carga." });
+    d.dato("kfi", "k_{fi}", x.kfi!, "", { que: g.type === "glulam" ? "Madera laminada" : "Madera maciza", articulo: `${SI}E.2.1` });
+  } else {
   d.bloque("Sección y material");
   d.dato("b", "b", x.b, "mm", { que: "Ancho" });
   d.dato("h", "h", x.h, "mm", { que: "Canto" });
   d.dato("km", "k_{mod}", w.factor?.kmod ?? 1, "", { que: `Con la carga de menor duración de la combinación${w.factor ? `, ${DURACION[w.factor.duracion]}` : ""}`, articulo: `${M}tabla 2.4` });
   d.dato("gM", "γ_{M}", w.factor?.gammaM ?? 1, "", { articulo: `${M}tabla 2.3`, ...(w.factor?.gammaM === 1 ? { nota: "1 en las situaciones extraordinarias y con el sismo" } : {}) });
+  }
   if (x.ksys) d.dato("ks", "k_{sys}", x.ksys, "", { que: "Las piezas trabajan unidas por el tablero", articulo: `${M}2.2.1.2(4)` });
-  const f = `${x.ksys ? "ks*" : ""}km`;
+  const f = `${x.ksys ? "ks*" : ""}${o.fuego ? "kfi" : "km"}`;
   const resistencia = (idf: string, nombre: string, fk: number, que: string, kh?: number) => {
     d.dato(`${idf}k`, `f_{${nombre},k}`, fk, "N/mm²", { que });
     if (kh !== undefined && kh !== 1) {
       d.dato(`kh${idf}`, "k_{h}", kh, "", { que: "Una pieza pequeña resiste algo más a flexión", articulo: `${M}2.2.1.2(2)` });
       return d.paso(idf, `f_{${nombre},d}`, `${f}*kh${idf}*${idf}k/gM`, "N/mm²");
     }
+    if (o.fuego) return d.paso(idf, `f_{${nombre},d,fi}`, `${f}*${idf}k`, "N/mm²", { articulo: `${SI}E.2.1` });
     return d.paso(idf, `f_{${nombre},d}`, `${f}*${idf}k/gM`, "N/mm²", { articulo: `${M}(2.6)` });
   };
   const flexionY = () => {

@@ -35,6 +35,7 @@ import { anchoPilarEnPlano } from "./alzadoResultados.ts";
 import { alzadoArmadoMuro, armadoMuroDibujado, armadoMuros3D, leyendaArmadoMuros, notasArmadoMuros, sinUsarMuros, type TramoVisto } from "./armadoMuros.ts";
 import type { Diagramas3D } from "./diagramas3d.ts";
 import { alDia, claseAprovechamiento, COLOR_APROVECHAMIENTO, TEXTO_CLASE, type ClaseAprovechamiento, type FichaComprobacion, type TipoComprobacion } from "./comprobaciones.ts";
+import { extremoDe, mandaDe } from "./incendioParte.ts";
 import type { Sesion } from "./sesion.ts";
 import type { Solido } from "./solido.ts";
 
@@ -50,19 +51,12 @@ const rect = (u0: number, u1: number, z0: number, z1: number): Vec2[] => [
   [u0, z1],
 ];
 
-const valor = (p: FichaComprobacion) => (p.aprovechamiento === null ? "—" : numeroFijo(p.aprovechamiento, 2));
+const valor = (p: FichaComprobacion) => {
+  const u = mandaDe(p).aprovechamiento;
+  return u === null ? "—" : numeroFijo(u, 2);
+};
 
 const NOMBRE: Record<TipoComprobacion, string> = { pilares: "los tramos de pilar", vigas: "los vanos de las vigas", losas: "las losas", punzonamiento: "el punzonamiento junto a cada pilar", muros: "los muros", escaleras: "las escaleras", zapatas: "las zapatas", encepados: "los encepados" };
-
-/** Lo que una ficha dice de sí misma en un extremo rotulado. */
-const extremo = (p: FichaComprobacion, punto: Vec2): ExtremoRotulado => ({
-  que: `aprovechamiento de ${p.clave}${p.manda ? ` (${p.manda.descripcion})` : ""}`,
-  valor: p.aprovechamiento!,
-  unidad: "",
-  objeto: p.pieza,
-  punto,
-  ...(p.manda?.comb ? { comb: p.manda.comb } : {}),
-});
 
 /**
  * La leyenda de las clases usadas, como la de la planta.
@@ -111,7 +105,7 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
       nuevos.push(...a);
     }
     textos.push({ tipo: "texto", p: donde, texto: rotulo, tamano: 11, ancla: "medio", dy: 4, fondo: true, prioridad: clase === "no-cumple" ? 60 : 50, objeto: p.pieza });
-    if (p.aprovechamiento !== null) extremos.push(extremo(p, donde));
+    extremos.push(...extremoDe(p, donde));
   };
   // El ancho que el plano ve de la huella de un pilar en un tramo (u), o null
   const anchoPilar = (id: string, cabeza: string) => anchoPilarEnPlano(f, plano, id, cabeza);
@@ -292,7 +286,7 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
       const us = mayor[0]!.map((q) => q[0]);
       const donde: Vec2 = [(Math.min(...us) + Math.max(...us)) / 2, (zb + zc) / 2];
       textos.push({ tipo: "texto", p: donde, texto: `${p.pieza} ${valor(p)}`, tamano: 11, ancla: "medio", dy: 4, fondo: true, prioridad: clase === "no-cumple" ? 60 : 50, objeto: p.pieza });
-      if (p.aprovechamiento !== null) extremos.push(extremo(p, donde));
+      extremos.push(...extremoDe(p, donde));
     }
   } else if (tipo === "zapatas" || tipo === "encepados") {
     // CO5: la zapata debajo de la base de su pilar (la cota de su planta es su cara superior), cortada por el plano

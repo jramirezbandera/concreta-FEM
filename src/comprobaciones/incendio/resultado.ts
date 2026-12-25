@@ -10,6 +10,8 @@ import type { Consultas, Respuesta } from "../../compilador/consultas.ts";
 import type { Material } from "../../compilador/fisico.ts";
 import { textoProteccion, type Proteccion, type Resistencia, type TipoIncendio } from "./datos.ts";
 import type { ContextoIncendio, Exigencia } from "./exigencia.ts";
+import { conFilas } from "./filas.ts";
+import { apuntar } from "../origenFila.ts";
 
 export interface FilaIncendio {
   id: string;
@@ -80,10 +82,20 @@ export const deExigencia = (e: Exigencia): Pick<ResultadoIncendio, "exigida" | "
 
 export const sinComprobar = (e: Exigencia, motivo: string): ResultadoIncendio => ({ ...deExigencia(e), estado: "sin-comprobar", texto: `sin comprobar a incendio: ${motivo}`, motivo });
 
+/** De qué sale la fila de un sistema ensayado (`justificar/incendio.ts`). */
+export interface OrigenEnsayo {
+  que: "fuego-ensayo";
+  sistema: string;
+  pide: number;
+  da: number;
+}
+
 /** Una pieza cuyo revestimiento está ensayado: no se calcula nada, manda el ensayo. */
 export function porEnsayo(e: Exigencia, p: Extract<Proteccion, { tipo: "ensayo" }>): ResultadoIncendio {
   const llega = p.resistencia >= e.resistencia;
-  return { ...deExigencia(e), estado: llega ? "protegida" : "necesita-proteccion", llega: p.resistencia, proteccion: textoProteccion(p), texto: llega ? `protegida según ensayo: R ${p.resistencia}` : `su sistema ensayado sólo da R ${p.resistencia}` };
+  const fila = { id: "incendio/ensayo", descripcion: `Incendio, R ${e.resistencia}: lo que da el sistema ensayado`, articulo: "CTE DB SI 6, 6.1", aprovechamiento: e.resistencia / p.resistencia, estado: llega ? ("ok" as const) : ("fail" as const), valor: `R ${p.resistencia}`, limite: `≥ R ${e.resistencia}`, regla: true as const };
+  apuntar(fila, { que: "fuego-ensayo", sistema: textoProteccion(p), pide: e.resistencia, da: p.resistencia } satisfies OrigenEnsayo);
+  return conFilas({ ...deExigencia(e), estado: llega ? "protegida" : "necesita-proteccion", llega: p.resistencia, proteccion: textoProteccion(p), texto: llega ? `protegida según ensayo: R ${p.resistencia}` : `su sistema ensayado sólo da R ${p.resistencia}` }, [fila]);
 }
 
 /**

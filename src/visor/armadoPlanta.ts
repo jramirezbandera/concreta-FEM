@@ -34,6 +34,7 @@ import { ARMADURAS_FORJADO, sumarBarras, textoArmadoChapa, textoBarras, textoBar
 import { alzadoVano, cercosDibujados, cotasRefuerzo, nerviosDeRefuerzo, puntosCercos, puntosCercosMetro, referenciasRefuerzo, refuerzosDibujados, seccionPilarArmada } from "../comprobaciones/dibujoArmado.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { abacosDePilares, alDia, anillosBanda, barrasEnPlanta, vistaComprobacion, claseAprovechamiento, COLOR_APROVECHAMIENTO, TEXTO_CLASE, trozo, viguetasEnPlanta, type ClaseAprovechamiento, type FichaComprobacion, type TipoComprobacion } from "./comprobaciones.ts";
+import { extremoDe, mandaDe } from "./incendioParte.ts";
 import type { Sesion } from "./sesion.ts";
 
 type Resultado<T> = { valido: true; valor: T } | { valido: false; diagnosticos: Diagnostico[] };
@@ -111,7 +112,10 @@ export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobac
   const leyenda: EntradaLeyenda[] = [];
   const notas: string[] = [];
   const usadas = new Set<ClaseAprovechamiento>();
-  const valor = (p: FichaComprobacion) => (p.aprovechamiento === null ? "—" : numeroFijo(p.aprovechamiento, 2));
+  const valor = (p: FichaComprobacion) => {
+    const u = mandaDe(p).aprovechamiento;
+    return u === null ? "—" : numeroFijo(u, 2);
+  };
   /** Fases AE y MD: una pieza de acero o de madera se rotula con su sección («HEB 200», «160 × 160»), sin el material. */
   const sinBarras = (p: FichaComprobacion) => p.origen === "acero" || p.origen === "madera";
   const perfilDe = (p: FichaComprobacion) => (p.texto ?? p.origen).split(" · ")[0]!;
@@ -125,7 +129,7 @@ export function vistaArmadoBarras(s: Sesion, planta: string, tipo: TipoComprobac
   };
   const anotar = (p: FichaComprobacion, punto: Vec2) => {
     usadas.add(claseAprovechamiento(p));
-    if (p.aprovechamiento !== null) extremos.push({ que: `aprovechamiento de ${p.clave}${p.manda ? ` (${p.manda.descripcion})` : ""}`, valor: p.aprovechamiento, unidad: "", objeto: p.pieza, punto, ...(p.manda?.comb ? { comb: p.manda.comb } : {}) });
+    extremos.push(...extremoDe(p, punto));
   };
   const relleno = (p: FichaComprobacion) => COLOR_APROVECHAMIENTO[claseAprovechamiento(p)];
   const fichas = r.valor.fichas;

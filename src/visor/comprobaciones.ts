@@ -26,6 +26,10 @@ import { pasosBarras } from "../comprobaciones/barras.ts";
 import { armadoPropuestoChapas, armadoPropuestoViguetas, ejeVigueta, panosDeViguetas, pasosViguetas, viguetasDe } from "../comprobaciones/viguetas.ts";
 import { hayIncendio } from "../comprobaciones/incendio/exigencia.ts";
 import type { ResultadoIncendio } from "../comprobaciones/incendio/resultado.ts";
+import { filasDeIncendio, type FilaFuego } from "../comprobaciones/incendio/filas.ts";
+import { justificarIncendio } from "../comprobaciones/justificar/incendio.ts";
+import { apuntar, origenDe } from "../comprobaciones/origenFila.ts";
+import { extremoDe, mandaDe, necesitaProteccion } from "./incendioParte.ts";
 import { contextosDe } from "../comprobaciones/madera/comprobar.ts";
 import type { SeccionFabrica } from "../comprobaciones/fabrica/comprobar.ts";
 import { contextoFabrica } from "../comprobaciones/fabrica/datos.ts";
@@ -200,6 +204,8 @@ export interface FilaModulo {
   trozo?: number;
   /** Una regla de armado (cuantías, separaciones, diámetros): cumple o no; no compite con las de esfuerzos. Sólo en la ficha pedida. */
   regla?: true;
+  /** Es una comprobación de incendio, con la R que se le pide a la pieza: no cuenta en el «cumple» de la estructura. */
+  incendio?: true;
 }
 
 /** Una fila de la tabla: un tramo de pilar, un vano de viga, una losa o una unión de pilar y losa. */
@@ -503,6 +509,12 @@ const filaComun = (f: FilaDe, lugar?: string): FilaModulo => ({
   ...(f.informativa ? { informativa: true as const } : {}),
   ...(f.trozo ? { trozo: f.trozo } : {}),
 });
+/** Una fila de incendio, con su origen: su justificación sale de él (`justificar/incendio.ts`). */
+const filaIncendio = (f: FilaFuego): FilaModulo => {
+  const r: FilaModulo = { ...filaComun(f, f.lugar), ...(f.regla ? { regla: true as const } : {}), incendio: true };
+  apuntar(r, origenDe(f));
+  return r;
+};
 const fallan = (filas: readonly FilaModulo[]) => filas.filter((f) => f.estado === "fail" && !f.informativa).length;
 
 /** La sección de un pilar o de una viga, en mm, si es rectangular o circular. */
@@ -742,7 +754,8 @@ function fichaMicropilote(q: Consultas, a: ArmadoProyecto | undefined, obra: Obr
 function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly string[], a: ArmadoProyecto | undefined, datos: DatosArmado | undefined, obra?: ObraProyecto): Generator<Paso, Resultado<{ fichas: Map<string, FichaComprobacion[]>; diagnosticos: Diagnostico[] }>> {
   const fichas = new Map<string, FichaComprobacion[]>(ids.map((id) => [id, []]));
   const recubrimiento = tipo === "zapatas" || tipo === "encepados" ? (datos?.recubrimientoZapatas ?? DATOS_ARMADO.recubrimientoZapatas) : (datos?.recubrimiento ?? DATOS_ARMADO.recubrimiento);
-  const a_ = (id: string, f: Omit<FichaComprobacion, "recubrimiento">) => (fichas.get(id) ?? fichas.set(id, []).get(id)!).push({ ...f, recubrimiento });
+  // Las de incendio, detrás de las demás (`fallan` y el orden de las otras no las cuentan)
+  const a_ = (id: string, f: Omit<FichaComprobacion, "recubrimiento">) => (fichas.get(id) ?? fichas.set(id, []).get(id)!).push({ ...f, ...(f.incendio ? { filas: [...f.filas, ...filasDeIncendio(f.incendio).map(filaIncendio)] } : {}), recubrimiento });
   if (tipo === "zapatas") {
     const r = yield* pasosZapatas(q, a?.zapatas, obra, { ids, filas: true, ...conQueZapatas(a) });
     if (!r.valido) return r;
@@ -1650,7 +1663,7 @@ const DE_ESFUERZOS: Record<TipoComprobacion, readonly RegExp[]> = {
 const conReglas = (tipo: TipoComprobacion, f: FichaComprobacion): FichaComprobacion => ({
   ...f,
   // Un muro de fábrica no lleva armado: ninguna de sus filas es una regla de armado
-  filas: f.filas.map((x) => (x.informativa || f.origen === "fabrica" || DE_ESFUERZOS[tipo].some((r) => r.test(x.id)) || (tipo === "escaleras" && AG_VIGAS.test(x.id.replace(/^viga\//, ""))) ? x : { ...x, regla: true as const })),
+  filas: f.filas.map((x) => (x.informativa || x.incendio || f.origen === "fabrica" || DE_ESFUERZOS[tipo].some((r) => r.test(x.id)) || (tipo === "escaleras" && AG_VIGAS.test(x.id.replace(/^viga\//, ""))) ? x : { ...x, regla: true as const })),
 });
 
 /** La ficha de una parte (pedido `comprobacion`): todas sus filas. */
@@ -1694,6 +1707,10 @@ export function datosJustificacion(s: Sesion | ComprobacionSuelta, tipo: TipoCom
   if (!s.q || !fila) return no("visor/justificacion", "Esa comprobación ha cambiado: vuelva a elegirla.");
   const { pieza } = f.valor;
   const con = (j: Justificacion): Resultado<DatosJustificacion> => ({ valido: true, valor: { ...j, clave, fila } });
+  if (fila.incendio) {
+    const r = justificarIncendio(s.q, pieza, f.valor.planta, fila);
+    return r.valido ? con(r.valor) : r;
+  }
   const madera = contextosDe(obraDeDatos(s.datosArmado, obraZapatasDe(s)), armado).madera;
   const piezas = { ...(armado?.acero ? { acero: armado.acero } : {}), ...(madera ? { madera } : {}) };
   if (tipo === "vigas" && s.q.fisico.vigas?.some((v) => v.id === pieza)) {
@@ -2086,19 +2103,19 @@ export const COLOR_APROVECHAMIENTO: Record<ClaseAprovechamiento, string> = { cum
 /**
  * La clase de una parte: sin armado, gris; no cumple (alguna fila falla), rojo; cumple con el
  * aprovechamiento por encima de `APROVECHAMIENTO_ALTO`, o sin comprobar del todo (lo que queda
- * pendiente, sin que nada falle), ámbar; el resto, verde.
+ * pendiente, sin que nada falle) o sin llegar a su resistencia al fuego, ámbar; el resto, verde.
  */
 export function claseAprovechamiento(p: ParteComprobada): ClaseAprovechamiento {
   if (p.origen === "no-aplica") return "no-aplica";
   if (p.origen === "sin-armado") return "sin-armado";
   if (!p.cumple) return !p.fallan && p.pendientes.length ? "alto" : "no-cumple";
-  return (p.aprovechamiento ?? 0) > APROVECHAMIENTO_ALTO ? "alto" : "cumple";
+  return necesitaProteccion(p) || (mandaDe(p).aprovechamiento ?? 0) > APROVECHAMIENTO_ALTO ? "alto" : "cumple";
 }
 
 /** Los textos de la leyenda (sin «, » ni « (»: la de la app los corta ahí). */
 export const TEXTO_CLASE: Record<ClaseAprovechamiento, string> = {
   cumple: `Cumple con ${numeroFijo(APROVECHAMIENTO_ALTO, 2)} o menos`,
-  alto: `Cumple con más de ${numeroFijo(APROVECHAMIENTO_ALTO, 2)} o sin comprobar del todo`,
+  alto: `Cumple con más de ${numeroFijo(APROVECHAMIENTO_ALTO, 2)} o le falta algo por comprobar o proteger`,
   "no-cumple": "No cumple",
   "sin-armado": "Sin armado",
   "no-aplica": "No se comprueba",
@@ -2236,13 +2253,16 @@ export function vistaComprobacion(s: Sesion, planta: string, tipo: TipoComprobac
   const textos: Primitiva[] = [];
   const extremos: ExtremoRotulado[] = [];
   const usadas = new Set<ClaseAprovechamiento>();
-  const valor = (p: ParteComprobada) => (p.aprovechamiento === null ? "—" : numeroFijo(p.aprovechamiento, 2));
+  const valor = (p: ParteComprobada) => {
+    const u = mandaDe(p).aprovechamiento;
+    return u === null ? "—" : numeroFijo(u, 2);
+  };
   const anotar = (p: ParteComprobada, anillos: readonly Banda[], donde: Vec2, rotulo: string, giro?: number) => {
     const clase = claseAprovechamiento(p);
     usadas.add(clase);
     for (const a of anillos) P.push({ tipo: "poligono", anillos: anillosBanda(a), estilo: "contorno", relleno: COLOR_APROVECHAMIENTO[clase], objeto: p.pieza });
     textos.push({ tipo: "texto", p: donde, texto: rotulo, tamano: 11, ancla: "medio", dy: 4, fondo: true, prioridad: clase === "no-cumple" ? 60 : 50, ...(giro !== undefined ? { giro } : {}), objeto: p.pieza });
-    if (p.aprovechamiento !== null) extremos.push({ que: `aprovechamiento de ${p.clave}${p.manda ? ` (${p.manda.descripcion})` : ""}`, valor: p.aprovechamiento, unidad: "", objeto: p.pieza, punto: donde, ...(p.manda?.comb ? { comb: p.manda.comb } : {}) });
+    extremos.push(...extremoDe(p, donde));
   };
   const partes = r.valor.fichas.map(sinFilas);
   const notasTipo: string[] = [];
@@ -2525,7 +2545,7 @@ export function vistaComprobacion(s: Sesion, planta: string, tipo: TipoComprobac
       usadas.add(clase);
       coloreadas.set(l.id, { tipo: "poligono", anillos, estilo: "contorno", relleno: COLOR_APROVECHAMIENTO[clase], objeto: p.pieza });
       textos.push({ tipo: "texto", p: c, texto: `${p.pieza} ${valor(p)}`, tamano: 11, ancla: "medio", fondo: true, prioridad: 60, objeto: p.pieza });
-      if (p.aprovechamiento !== null) extremos.push({ que: `aprovechamiento de ${p.clave}${p.manda ? ` (${p.manda.descripcion})` : ""}`, valor: p.aprovechamiento, unidad: "", objeto: p.pieza, punto: c, ...(p.manda?.comb ? { comb: p.manda.comb } : {}) });
+      extremos.push(...extremoDe(p, c));
     }
     // Cada losa coloreada, donde el fondo dibuja la suya y sus ábacos (lo que lleva su id): así las
     // vigas, los pilares y los muros quedan encima

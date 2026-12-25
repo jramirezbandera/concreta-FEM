@@ -506,12 +506,12 @@ function incendioPano(q: Consultas, pano: PanoUnidireccional, seccion: Seccion, 
       const va = pv.valor.vanos[i]!;
       const L = va.hasta - va.desde;
       const demandas: DemandaIncendio[] = [];
-      const r = recorrerVano(q, v, i, cj.valor, pv.valor.axilSinValor, (_z, x) => demandas.push({ ...x, esfuerzos: Array.from(x.esfuerzos) }));
+      const r = recorrerVano(q, v, i, cj.valor, pv.valor.axilSinValor, (_z, x) => demandas.push({ ...x, esfuerzos: Array.from(x.esfuerzos), pieza: v, lugar: `${v}${pv.valor.vanos.length > 1 ? `, vano ${i + 1}` : ""}` }));
       if (!r.valido) {
         if (r.diagnosticos.some((x) => x.codigo === SIN_TRAMO)) continue;
         return sinComprobar(e, "sus esfuerzos no se pueden leer");
       }
-      const ri = { ...incendioMadera(p, e, caras, prot, longitudes(L, datos, L, L), demandas), vigueta: v };
+      const ri = Object.assign(incendioMadera(p, e, caras, prot, longitudes(L, datos, L, L), demandas), { vigueta: v });
       if (!peor || peorIncendio(peor, ri)) peor = ri;
     }
   }

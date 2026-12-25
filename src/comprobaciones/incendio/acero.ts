@@ -22,10 +22,12 @@
  */
 import type { Seccion } from "../../compilador/fisico.ts";
 import { CLASES_R, type ClaseR } from "../concreta/lib/incendio/anejoC.ts";
-import { bandaDeMufi, coeficienteD1, MUFI_MAX_D1 } from "../concreta/lib/incendio/anejoD.ts";
+import { bandaDeMufi, coeficienteD1, filaDeMasividad, MUFI_MAX_D1 } from "../concreta/lib/incendio/anejoD.ts";
 import { dec } from "../concreta/lib/units/format.ts";
 import { CARAS, textoProteccion, type CaraPieza, type Proteccion } from "./datos.ts";
 import type { Exigencia } from "./exigencia.ts";
+import { conFilas, type FilaFuego } from "./filas.ts";
+import { apuntar } from "../origenFila.ts";
 import { deExigencia, porEnsayo, sinComprobar, type ResultadoIncendio } from "./resultado.ts";
 
 /** Conductividad de la placa de yeso, W/(m·K): la alta de la familia (0,21 a 0,32), como en el módulo de incendio de Concreta. */
@@ -111,6 +113,35 @@ function llegaCon(amv: number, banda: 0 | 1 | 2, dLambda: number, hasta = Infini
 
 const coef = (x: number) => `d/λp ≥ ${dec(x, 2)} m²K/W`;
 
+/** De qué sale la fila de la tabla D.1 (`justificar/incendio.ts`). */
+export interface OrigenTablaD {
+  que: "fuego-acero";
+  /** El perímetro que da al fuego, mm, y el área, cm². */
+  perimetro: number;
+  A: number;
+  masividad: number;
+  /** La fila de la tabla en la que se entra, m⁻¹. */
+  entrada: number;
+  forma: FormaRevestimiento;
+  clase: ClaseR;
+  carga: CargaAcero;
+  banda: 0 | 1 | 2;
+  pide: number;
+  /** El revestimiento que cuenta, con su espesor si es una placa (mm), y los minutos que aguanta si no llega a la R. */
+  aporta: number;
+  revestimiento?: string;
+  placa?: number;
+  seCae?: number;
+}
+
+/** El aislamiento que pide la tabla frente al que hay. */
+function filaTablaD(s: Seccion, caras: readonly CaraPieza[], R: number, o: Omit<OrigenTablaD, "que" | "perimetro" | "A" | "entrada">): FilaFuego {
+  const llega = o.pide <= o.aporta + 1e-9 && o.seCae === undefined;
+  const f: FilaFuego = { id: "incendio/aislamiento", descripcion: `Incendio, R ${R}: aislamiento del perfil`, articulo: "CTE DB SI anejo D, tabla D.1", aprovechamiento: o.pide === 0 ? 0 : o.aporta > 0 && o.seCae === undefined ? o.pide / o.aporta : null, estado: llega ? "ok" : "fail", valor: o.aporta > 0 ? `d/λp = ${dec(o.aporta, 2)} m²K/W` : "sin revestir", limite: o.pide > 0 ? `≥ ${dec(o.pide, 2)} m²K/W` : "no le hace falta", ...(o.carga.comb ? { comb: o.carga.comb } : {}), ...(o.carga.s !== undefined ? { s: o.carga.s } : {}), regla: true };
+  apuntar(f, { que: "fuego-acero", perimetro: perimetroExpuesto(s, o.forma, caras)!, A: s.forma === "I" || s.forma === "perfil" ? s.perfil.A : 0, entrada: filaDeMasividad(o.masividad) ?? MASIVIDAD_MAXIMA, ...o } satisfies OrigenTablaD);
+  return f;
+}
+
 /** El incendio de una pieza de acero que puede ir por la tabla D.1. */
 export function incendioAcero(s: Seccion, e: Exigencia, caras: readonly CaraPieza[], prot: Proteccion | null, carga: CargaAcero): ResultadoIncendio {
   if (prot?.tipo === "ensayo") return porEnsayo(e, prot);
@@ -136,6 +167,7 @@ export function incendioAcero(s: Seccion, e: Exigencia, caras: readonly CaraPiez
     ...(avisos.length ? { avisos } : {}),
     acero: { masividad: amv, forma: a.forma, mufi: Math.round(1000 * carga.mufi) / 1000, dLambda: necesario, aporta: Math.round(1000 * a.dLambda) / 1000 },
   };
+  const deRevestimiento = a.dLambda > 0 ? { revestimiento: textoProteccion(prot!), ...(prot!.tipo === "yeso" ? { placa: prot!.espesor } : {}) } : {};
   const deLaCarga = carga.descripcion ? `, por ${carga.descripcion}` : "";
   const manda = (x: number, m: number, f: FormaRevestimiento) => ({
     id: "tabla",
@@ -148,7 +180,8 @@ export function incendioAcero(s: Seccion, e: Exigencia, caras: readonly CaraPiez
 
   if (llega >= e.resistencia) {
     const sola = desnudo >= e.resistencia;
-    return { ...comun, estado: sola ? "cumple" : "protegida", llega, texto: sola ? `llega sola a R ${desnudo}` : `con ${textoProteccion(prot!)} llega a R ${llega}`, manda: sola ? manda(0, contorno, "contorno") : manda(necesario!, amv, a.forma) };
+    const fila = sola ? { masividad: contorno, forma: "contorno" as const, pide: 0, aporta: 0 } : { masividad: amv, forma: a.forma, pide: necesario!, aporta: a.dLambda, ...deRevestimiento };
+    return conFilas({ ...comun, estado: sola ? "cumple" : "protegida", llega, texto: sola ? `llega sola a R ${desnudo}` : `con ${textoProteccion(prot!)} llega a R ${llega}`, manda: sola ? manda(0, contorno, "contorno") : manda(necesario!, amv, a.forma) }, [filaTablaD(s, caras, e.resistencia, { clase, carga, banda: indice, ...fila })]);
   }
   // Lo que hace falta: con placas en cajón y siguiendo el contorno, que cambia la masividad
   const [enCajon, porContorno] = [pide(clase, cajon, indice), pide(clase, contorno, indice)];
@@ -160,11 +193,12 @@ export function incendioAcero(s: Seccion, e: Exigencia, caras: readonly CaraPiez
   }
   const hasta = `${a.dLambda > 0 ? `con ${textoProteccion(prot!)} ` : ""}${llega ? `llega a R ${llega}` : "no llega ni a R 30"}`;
   const [x, m, f] = enCajon ? ([enCajon, cajon, "cajon"] as const) : ([porContorno!, contorno, "contorno"] as const);
-  return {
+  const fila = a.dLambda > 0 && necesario ? { masividad: amv, forma: a.forma, pide: necesario, aporta: a.dLambda, ...deRevestimiento, ...(seCae ? { seCae: a.hasta! } : {}) } : { masividad: m, forma: f, pide: x, aporta: 0 };
+  return conFilas({
     ...comun,
     estado: "necesita-proteccion",
     llega,
     texto: `${hasta}: necesita ${a.dLambda > 0 ? (seCae ? "otro" : "más") : "un"} revestimiento, con ${pedido}`,
     manda: a.dLambda > 0 && necesario ? manda(necesario, amv, a.forma) : manda(x, m, f),
-  };
+  }, [filaTablaD(s, caras, e.resistencia, { clase, carga, banda: indice, ...fila })]);
 }

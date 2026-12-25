@@ -32,6 +32,7 @@ import { Candado, CampoBarras } from "../editor/FormArmado.tsx";
 import { abrirGestor, esDelGestor, NUEVA, OpcionesGestor } from "../editor/referencia.tsx";
 import { fmt, plural } from "../fmt.ts";
 import { formaSeccion } from "../../../src/secciones/forma.ts";
+import { mandaDe } from "../../../src/visor/incendioParte.ts";
 import { estadoDe } from "./estadoParte.ts";
 import "./cuadroPilares.css";
 
@@ -127,7 +128,7 @@ function peor(c: CasillaCuadro, de: ReadonlyMap<string, ParteComprobada>): Parte
     if (!r) r = p;
     else {
       const d = PESO[estadoDe(p).tono] - PESO[estadoDe(r).tono];
-      if (d > 0 || (d === 0 && (p.aprovechamiento ?? -1) > (r.aprovechamiento ?? -1))) r = p;
+      if (d > 0 || (d === 0 && (mandaDe(p).aprovechamiento ?? -1) > (mandaDe(r).aprovechamiento ?? -1))) r = p;
     }
   }
   return r;
@@ -288,7 +289,7 @@ export function CuadroPilares({ modelo, armado, delProyecto, datos, partes, desa
     setSel(new Set(clavesEn(ancla, [i, j])));
   };
   const elegirTira = (claves: string[], sumar: boolean, a: [number, number]) => {
-    const principal = claves.includes(clave ?? "") ? clave : (claves.reduce<ParteComprobada | null>((r, x) => (de.get(x) && (!r || (de.get(x)!.aprovechamiento ?? -1) > (r.aprovechamiento ?? -1)) ? de.get(x)! : r), null)?.clave ?? claves[0] ?? null);
+    const principal = claves.includes(clave ?? "") ? clave : (claves.reduce<ParteComprobada | null>((r, x) => (de.get(x) && (!r || (mandaDe(de.get(x)!).aprovechamiento ?? -1) > (mandaDe(r).aprovechamiento ?? -1)) ? de.get(x)! : r), null)?.clave ?? claves[0] ?? null);
     setAncla(a);
     elegir(sumar ? [...sel, ...claves] : claves, principal);
   };
@@ -559,7 +560,7 @@ export function CuadroPilares({ modelo, armado, delProyecto, datos, partes, desa
                   >
                     <div className="cp-estado">
                       {conFijas(a) && <Lock size={11} strokeWidth={2.2} aria-label="Con armadura fijada por usted" />}
-                      <b>{p?.aprovechamiento != null ? fmt(p.aprovechamiento, 2) : p && e!.tono !== "ok" ? "—" : ""}</b>
+                      <b>{p && mandaDe(p).aprovechamiento !== null ? fmt(mandaDe(p).aprovechamiento!, 2) : p && e!.tono !== "ok" ? "—" : ""}</b>
                     </div>
                     <DibujoSeccion c={c} seccion={seccionDe.get(c.seccion)} k={k} recubrimiento={recubrimiento} />
                     <span className="cp-medidas" data-cambia={c.cambia.seccion || undefined} title={c.cambia.seccion ? "Cambia de sección respecto al tramo de debajo" : undefined}>

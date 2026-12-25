@@ -8,6 +8,7 @@
 import { useEffect, useRef } from "react";
 import { cuentasEstado, textoCuentas, type EstadoParte } from "./estadoParte.ts";
 import type { ParteComprobada, TipoComprobacion } from "../../../src/visor/comprobaciones.ts";
+import { mandaDe } from "../../../src/visor/incendioParte.ts";
 import type { Icono } from "../armazon/iconos.tsx";
 import { Seccion } from "../componentes/comunes.tsx";
 import { fmt } from "../fmt.ts";
@@ -68,7 +69,7 @@ export function NavComprobacion({
       <div ref={lista} role="listbox" aria-label={`Los ${nombres[1]}, con su aprovechamiento`}>
         {partes.map((p) => {
           const e = estado(p);
-          const a = p.aprovechamiento;
+          const a = mandaDe(p).aprovechamiento;
           return (
             <button
               key={p.clave}

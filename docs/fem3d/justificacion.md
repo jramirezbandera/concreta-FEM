@@ -241,7 +241,7 @@ el worker por su lado, y al desplegar una fila decía que había cambiado. Se pi
   una sección;
 - en una escalera, el momento mínimo de arriba en los apoyos, que no es el de esa sección (el desarrollo lo dice), y lo del sismo.
 
-**No hecho:** los bancos de Chrome y el incendio, que va aparte del «cumple». Una sección a prueba tampoco lo enseña hasta que se usa.
+**No hecho:** los bancos de Chrome. El incendio, desde el 2026-12-25 (`incendio.md` §11). Una sección a prueba tampoco lo enseña hasta que se usa.
 
 ## 11. JU6, la hoja de la pieza, hecho el 2026-12-25
 
@@ -270,6 +270,6 @@ calma, imprimirla o llevarla de anejo.
 - **Validación** (`src/hojas/`): en hormigón, acero, madera, losas, punzonamiento, muros, zapatas, corridas, encepados y
   escaleras, cada paso está escrito con su valor, nada se sale de los márgenes ni se pisa y el PDF sale con los mismos
   bytes cada vez; la CLI, el pedido del worker y el botón, con sus pruebas. Mirada a mano en vigas, pilares, muros y losas.
-- **No hace:** la hoja de toda una pestaña de una vez desde la app (con `fem justificar`, dando las piezas), el
-  incendio, ni el dibujo de la armadura de losas, muros y zapatas.
+- **No hace:** la hoja de toda una pestaña de una vez desde la app (con `fem justificar`, dando las piezas) ni
+  el dibujo de la armadura de losas, muros y zapatas.
 - **JU6-a, confirmada por el usuario el mismo día:** por defecto va sólo la que manda de cada clase.

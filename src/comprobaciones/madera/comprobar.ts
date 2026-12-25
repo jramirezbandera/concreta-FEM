@@ -36,6 +36,7 @@ import { FRACCIONES_ZONAS, ZONAS, type DemandasVano, type DemandasViga, type Fle
 import { CARAS, type CaraPieza, type TipoIncendio } from "../incendio/datos.ts";
 import { exigenciaDe, type ContextoIncendio, type Exigencia, type TramoPieza } from "../incendio/exigencia.ts";
 import { combinacionesIncendio, proteccionDe, sinComprobar, type ResultadoIncendio } from "../incendio/resultado.ts";
+import { conFilas, filasDeIncendio, peoresFilas } from "../incendio/filas.ts";
 import { incendioMadera, type DemandaIncendio } from "./incendio.ts";
 import type { DatosMadera } from "./datos.ts";
 import { claseServicioDe, factoresMadera, filaMadera, piezaMadera, RecogerMadera, type ContextoMadera, type PiezaMadera } from "./pieza.ts";
@@ -147,14 +148,15 @@ export function comprobarBarraMadera(q: Consultas, id: string, seccion: Seccion,
 function incendioRecta(id: string, tipo: TipoIncendio, p: PiezaMadera, e: Exigencia, trozos: readonly { L: number; demandas: readonly DemandaIncendio[]; longitudes?: ReturnType<typeof longitudes> }[], ctx: ContextoMadera | undefined, inc: ContextoIncendio): ResultadoIncendio {
   const caras = inc.piezas?.[id]?.caras ?? CARAS;
   const rs = trozos.map((x) => incendioMadera(p, e, caras, proteccionDe(inc, id, tipo), x.longitudes ?? longitudes(x.L, ctx?.piezas?.[id], x.L, x.L), x.demandas));
-  return rs.reduce((a, b) => ((b.llega ?? 0) < (a.llega ?? 0) || ((b.llega ?? 0) === (a.llega ?? 0) && (b.manda?.aprovechamiento ?? 0) > (a.manda?.aprovechamiento ?? 0)) ? b : a));
+  const r = rs.reduce((a, b) => ((b.llega ?? 0) < (a.llega ?? 0) || ((b.llega ?? 0) === (a.llega ?? 0) && (b.manda?.aprovechamiento ?? 0) > (a.manda?.aprovechamiento ?? 0)) ? b : a));
+  return rs.length > 1 ? conFilas(r, peoresFilas(rs.map(filasDeIncendio))) : r;
 }
 
 /** El incendio de un tramo de pilar de madera; `t`, sus demandas en las combinaciones de incendio. */
 export function incendioTramoMadera(pilar: string, t: DemandasTramo, ctx: ContextoMadera | undefined, inc: ContextoIncendio, e: Exigencia): ResultadoIncendio {
   const p = piezaMadera(t.seccion, t.material);
   if ("motivo" in p) return sinComprobar(e, p.motivo);
-  const trozos = (t.trozos ?? [t]).map((x) => ({ L: x.longitud, demandas: seccionesTramo(x).flatMap(([, d]) => d) }));
+  const trozos = (t.trozos ?? [t]).map((x, i) => ({ L: x.longitud, demandas: seccionesTramo(x).flatMap(([lugar, d]) => d.map((y) => ({ ...y, lugar, ...(t.trozos ? { trozo: i + 1 } : {}) }))) }));
   return incendioRecta(pilar, "pilares", p, e, trozos, ctx, inc);
 }
 
@@ -328,7 +330,7 @@ export function incendioVanoMadera(q: Consultas, d: DemandasViga, v: DemandasVan
   const cj = combinacionesIncendio(q);
   if (!cj.valido) return sinComprobar(e, `no hay combinaciones de incendio (${cj.diagnosticos.map((x) => x.mensaje).join(" ")})`);
   const demandas: DemandaIncendio[] = [];
-  const r = recorrerVano(q, d.viga, v.indice, cj.valor, d.axilSinValor, (_z, x) => demandas.push({ ...x, esfuerzos: Array.from(x.esfuerzos) }));
+  const r = recorrerVano(q, d.viga, v.indice, cj.valor, d.axilSinValor, (lugar, x) => demandas.push({ ...x, esfuerzos: Array.from(x.esfuerzos), lugar }));
   if (!r.valido) return sinComprobar(e, "sus esfuerzos no se pueden leer");
   const L = v.hasta - v.desde;
   const datos = ctx?.piezas?.[d.viga];

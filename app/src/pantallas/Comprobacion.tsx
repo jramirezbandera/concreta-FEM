@@ -51,6 +51,7 @@ import { HojaPieza } from "./HojaPieza.tsx";
 import { JustificacionFila, Justificar, type ConQueJustificar } from "./Justificacion.tsx";
 import { PanelNudos } from "./Nudos.tsx";
 import type { NudoVista } from "../../../src/visor/nudos.ts";
+import { mandaDe } from "../../../src/visor/incendioParte.ts";
 import { cuentasEstado, estadoDe, textoCuentas } from "./estadoParte.ts";
 import { Barras, BarraEstados, Cifras, ComoSeLee } from "./DibujosResultado.tsx";
 import { Plegado } from "../componentes/Plegado.tsx";
@@ -521,10 +522,11 @@ const MAX_RESUMEN = 6;
  */
 function TablaFilas({ ficha, ancha, resumen }: { ficha: FichaComprobacion; ancha?: boolean; /** UI2-29: en Propiedades, sólo la que manda y las que no cumplen o avisan (todas, en el banco). */ resumen?: boolean }) {
   // La que manda, por algo más que su id: en un muro o una losa, la misma comprobación sale en cada franja
-  const manda = ficha.filas.find((x) => x.id === ficha.manda?.id && x.lugar === ficha.manda.lugar && x.s === ficha.manda.s && x.comb === ficha.manda.comb) ?? ficha.filas.find((x) => x.id === ficha.manda?.id);
+  const suya = mandaDe(ficha).manda;
+  const manda = ficha.filas.find((x) => x.id === suya?.id && x.lugar === suya.lugar && x.s === suya.s && x.comb === suya.comb) ?? ficha.filas.find((x) => x.id === suya?.id);
   // Las que no cumplen, primero; luego la que manda y las demás con esfuerzos, por aprovechamiento; las
   // reglas de armado (cuantías, separaciones), detrás, que a 1,00 tapaban a la que manda; al final, los datos
-  const peso = (x: FilaModulo) => (x.informativa ? -1e9 : x.estado === "fail" ? 1e9 : x === manda ? 1e6 : x.regla ? 0 : 1e3) + Math.min(999, x.aprovechamiento ?? 0);
+  const peso = (x: FilaModulo) => (x.informativa ? -1e9 : x.estado === "fail" ? 1e9 : x === manda ? 1e6 : x.regla ? (x.incendio ? 500 : 0) : 1e3) + Math.min(499, x.aprovechamiento ?? 0);
   const todas = [...ficha.filas].sort((a, b) => peso(b) - peso(a));
   const filas = resumen ? todas.filter((f) => f === manda || (!f.informativa && f.estado !== "ok")).slice(0, MAX_RESUMEN) : todas;
   const [abiertas, setAbiertas] = useState<ReadonlySet<string>>(new Set());
@@ -559,7 +561,7 @@ function TablaFilas({ ficha, ancha, resumen }: { ficha: FichaComprobacion; ancha
           const alternar = () => setAbiertas((x) => new Set(abierta ? [...x].filter((y) => y !== clave) : [...x, clave]));
           return (
           <Fragment key={`${f.id}#${i}`}>
-          <tr data-manda={f === manda || undefined} data-abierta={abierta || undefined} className="clic" onClick={alternar}>
+          <tr data-manda={f === manda || undefined} data-incendio-fila={f.incendio} data-abierta={abierta || undefined} className="clic" onClick={alternar}>
             <td className="txt et">
               <button type="button" className="ju-abrir" aria-expanded={abierta} title={abierta ? "Plegar el desarrollo" : "Ver de dónde sale"} onClick={(e) => (e.stopPropagation(), alternar())}>
                 <ChevronRight size={14} aria-hidden />
@@ -578,7 +580,7 @@ function TablaFilas({ ficha, ancha, resumen }: { ficha: FichaComprobacion; ancha
             )}
             {ancha && (
               <td className="txt mono">
-                {f.regla ? <span className="regla-armado">regla de armado</span> : (f.comb ?? "—")}
+                {f.regla && !f.incendio ? <span className="regla-armado">regla de armado</span> : (f.comb ?? "—")}
                 {f.pesimos && !f.regla ? " ±" : ""}
               </td>
             )}
@@ -891,6 +893,7 @@ function BancoArmado({
     alQuitar();
   };
   const e = estadoDe(ficha);
+  const total = mandaDe(ficha);
   const sinLosa = tipo === "punzonamiento" && ficha.origen === "sin-armado";
   const noAplica = ficha.origen === "no-aplica";
   // AE: un perfil de acero no lleva armado: en su lugar, sus datos de pandeo y de arriostramiento
@@ -921,7 +924,7 @@ function BancoArmado({
         </TituloBanco>
         <span className={`pill ${e.tono}`}>
           {e.texto}
-          {ficha.aprovechamiento !== null ? ` · ${aprov(ficha.aprovechamiento)}` : ""}
+          {total.aprovechamiento !== null ? ` · ${aprov(total.aprovechamiento)}` : ""}
         </span>
         {ficha.seccion && <small className="text-text-tertiary">Sección {ficha.seccion}</small>}
         {!noAplica && <span className="banco-texto mono">{(ficha.armado.tipo === "losas" && ficha.armado.armado ? textoLosa(ficha.armado.armado) : ficha.texto) ?? (ficha.origen === "sin-armadura" ? "Sin armadura de punzonamiento" : "Sin armado")}</span>}
@@ -1038,7 +1041,7 @@ function BancoArmado({
         {ficha.filas.length > 0 && (
           <div>
             <h4>
-              Comprobaciones{ficha.manda ? <small> · manda: {textoApp(ficha.manda.descripcion)}</small> : null}
+              Comprobaciones{total.manda ? <small> · manda: {textoApp(total.manda.descripcion)}</small> : null}
             </h4>
             {ficha.pendientes.length > 0 &&
               !noAplica &&
@@ -1143,19 +1146,13 @@ function ArmadoLosa({ a }: { a: ArmadoForjado }) {
 const NOMBRE_INCENDIO: Record<ResultadoIncendio["estado"], string> = { cumple: "Llega sola", protegida: "Protegida", "necesita-proteccion": "Proteger", "sin-comprobar": "Sin comprobar" };
 const tonoIncendio = (r: ResultadoIncendio) => (r.estado === "cumple" || r.estado === "protegida" ? "ok" : "warn");
 
-/** Fase IN: qué da de sí la pieza en un incendio. Aparte de su estado: necesitar protección no es no cumplir. */
+/** Fase IN: qué da de sí la pieza en un incendio, en una frase. Sus comprobaciones, con sus números, van en la tabla con las demás. */
 function Incendio({ r }: { r: ResultadoIncendio }) {
   const tono = tonoIncendio(r);
   const de = r.origen === "obra" ? "toda la obra" : r.origen === "pieza" ? "esta pieza" : `la ${r.origen} ${r.nombre ?? ""}`;
   return (
     <div className={`msj ${tono}`} data-incendio={r.estado}>
       <strong className="font-medium">Incendio, R {r.exigida}</strong> <small>({de})</small>: {textoApp(r.texto)}.
-      {r.manda && r.manda.aprovechamiento !== null && r.manda.aprovechamiento < 10 && (
-        <small className="block">
-          A los {r.exigida} min: {textoApp(r.manda.descripcion)}, {aprov(r.manda.aprovechamiento)} ({r.manda.comb}).
-        </small>
-      )}
-      {r.manda?.id === "tabla" && <small className="block">{textoApp(r.manda.descripcion)}.</small>}
       {r.proteccion && r.estado !== "protegida" && <small className="block">Con {r.proteccion}.</small>}
       {r.avisos?.map((a) => (
         <small key={a} className="block">
@@ -1223,6 +1220,7 @@ function Ficha({ tipo, ficha, cargando, editar }: { tipo: TipoComprobacion; fich
   const deFabrica = ficha.origen === "fabrica";
   const deAcero = ficha.origen === "acero" || deMadera || deFabrica;
   const dibujo = !deAcero && !(ficha.origen === "sin-armado");
+  const total = mandaDe(ficha);
   return (
     <>
       <Cabecera icono={TIPOS.find((t) => t.id === tipo)!.icono} tipo={nombreTipo(tipo, ficha)} titulo={ficha.pieza} mono detalle={[ficha.parte, ficha.seccion].filter(Boolean).join(" · ")}>
@@ -1230,15 +1228,15 @@ function Ficha({ tipo, ficha, cargando, editar }: { tipo: TipoComprobacion; fich
           {e.texto}
         </span>
       </Cabecera>
-      {ficha.aprovechamiento !== null && (
+      {(total.aprovechamiento !== null || total.manda?.incendio) && (
         <Cifras
           cifras={[
             {
-              nombre: ficha.manda ? textoApp(ficha.manda.descripcion) : "Aprovechamiento",
-              valor: aprov(ficha.aprovechamiento),
-              pie: ficha.manda ? lugarDe(ficha.manda) : undefined,
-              pista: `La comprobación que manda${ficha.manda ? ` (${ficha.manda.articulo})` : ""}: 1,00 es el límite`,
-              ...(e.tono === "fail" ? { tono: "fail" as const } : ficha.aprovechamiento > 0.9 ? { tono: "warn" as const } : {}),
+              nombre: total.manda ? textoApp(total.manda.descripcion) : "Aprovechamiento",
+              valor: aprov(total.aprovechamiento),
+              pie: total.manda ? lugarDe(total.manda) : undefined,
+              pista: `La comprobación que manda${total.manda ? ` (${total.manda.articulo})` : ""}: 1,00 es el límite`,
+              ...(e.tono === "fail" ? { tono: "fail" as const } : (total.aprovechamiento ?? 1) > 0.9 ? { tono: "warn" as const } : {}),
             },
           ]}
         />
@@ -1914,12 +1912,12 @@ export function ModoComprobacion({
     if (ya) setSustituir(ya);
     else proponerTodo();
   };
-  // IN-b: con alguna R pedida, el incendio en su columna, aparte del estado
+  // IN-b: con alguna R pedida, hasta dónde llega cada una, en su columna
   const conIncendio = !!d?.partes.some((p) => p.incendio);
   const partes = useMemo(() => {
     if (!d) return [];
     if (!peores) return d.partes;
-    const peso = (p: ParteComprobada) => (p.cumple ? 0 : 1e9) + (p.aprovechamiento ?? 1e6);
+    const peso = (p: ParteComprobada) => (p.cumple ? 0 : 1e9) + (mandaDe(p).aprovechamiento ?? 1e6);
     return [...d.partes].sort((a, b) => peso(b) - peso(a));
   }, [d, peores]);
 
@@ -2154,10 +2152,10 @@ export function ModoComprobacion({
         <span data-resumen-comprobacion>
           {cimentacion ? (
             // La pestaña lleva también las vigas de cimentación, y sin la tensión del terreno no hay nada comprobado: «0 de 4 zapatas cumplen» decía que fallaban
-            `${cuentaCimentacion(d.partes, uno)}${d.resumen.partes > d.resumen.sinArmado ? ` · ${d.resumen.cumplen} ${d.resumen.cumplen === 1 ? "cumple" : "cumplen"}` : ""}`
+            `${cuentaCimentacion(d.partes, uno)}${d.resumen.partes > d.resumen.sinArmado ? ` · ${d.resumen.cumplen - cuentas.sinProteger} ${d.resumen.cumplen - cuentas.sinProteger === 1 ? "cumple" : "cumplen"}` : ""}`
           ) : (
             <>
-              {d.resumen.cumplen} de {plural(d.resumen.partes, uno, varios)} cumplen
+              {d.resumen.cumplen - cuentas.sinProteger} de {plural(d.resumen.partes, uno, varios)} cumplen
             </>
           )}
           {textoCuentas(cuentas) ? ` · ${textoCuentas(cuentas)}` : ""}
@@ -2218,6 +2216,7 @@ export function ModoComprobacion({
               <tbody>
                 {partes.map((p) => {
                   const e = estadoDe(p);
+                  const { aprovechamiento, manda } = mandaDe(p);
                   return (
                     <tr
                       key={p.clave}
@@ -2235,10 +2234,10 @@ export function ModoComprobacion({
                       {tipo !== "punzonamiento" && <td className="izq">{(tipo === "losas" || cimentacion ? p.planta : p.seccion) ?? "—"}</td>}
                       {/* «no se comprueba» ya lo dice su estado */}
                       <td className="txt">{p.origen === "no-aplica" ? "—" : (p.texto ?? "—")}</td>
-                      <td className={e.tono === "fail" ? "f" : undefined}>{aprov(p.aprovechamiento)}</td>
-                      <td className="txt manda" title={!p.manda && p.origen === "no-aplica" && p.pendientes[0] ? textoApp(p.pendientes[0]) : undefined}>
-                        {p.manda ? textoApp(p.manda.descripcion) : p.pendientes[0] ? (p.origen === "no-aplica" ? motivoCorto(textoApp(p.pendientes[0])) : textoApp(p.pendientes[0])) : "—"}
-                        {p.manda && <small>{lugarDe(p.manda)}</small>}
+                      <td className={e.tono === "fail" ? "f" : e.tono === "warn" ? "w" : undefined}>{aprov(aprovechamiento)}</td>
+                      <td className="txt manda" title={!manda && p.origen === "no-aplica" && p.pendientes[0] ? textoApp(p.pendientes[0]) : undefined}>
+                        {manda ? textoApp(manda.descripcion) : p.pendientes[0] ? (p.origen === "no-aplica" ? motivoCorto(textoApp(p.pendientes[0])) : textoApp(p.pendientes[0])) : "—"}
+                        {manda && <small>{lugarDe(manda)}</small>}
                       </td>
                       {conIncendio && (
                         <td className="txt" title={p.incendio ? textoApp(p.incendio.texto) : undefined}>
@@ -2294,7 +2293,7 @@ export function ModoComprobacion({
   };
   const estadosPortico = useMemo(() => {
     const r: Record<string, EstadoVano> = {};
-    if (tipo === "vigas") for (const x of d?.partes ?? []) r[x.clave] = { ...estadoDe(x), aprovechamiento: x.aprovechamiento };
+    if (tipo === "vigas") for (const x of d?.partes ?? []) r[x.clave] = { ...estadoDe(x), aprovechamiento: mandaDe(x).aprovechamiento };
     return r;
   }, [d, tipo]);
   const panelPortico = tipo !== "vigas" || !elegida || sinPortico(elegida) ? null : pp.diagnosticos ? (
@@ -2327,7 +2326,7 @@ export function ModoComprobacion({
       <DespiecePortico
         datos={gCim.portico}
         armados={{ [ficha.clave]: armadoCim }}
-        estados={{ [ficha.clave]: { ...estadoDe(ficha), aprovechamiento: ficha.aprovechamiento } }}
+        estados={{ [ficha.clave]: { ...estadoDe(ficha), aprovechamiento: mandaDe(ficha).aprovechamiento } }}
         elegida={ficha.clave}
         activo={activoFicha?.startsWith("armado.") ? activoFicha.slice(7) : activoFicha}
       />
@@ -2409,7 +2408,7 @@ export function ModoComprobacion({
     />
   );
 
-  const justas = [...(d?.partes ?? [])].filter((p) => p.aprovechamiento !== null && Number.isFinite(p.aprovechamiento)).sort((a, b) => b.aprovechamiento! - a.aprovechamiento!).slice(0, 6);
+  const justas = (d?.partes ?? []).map((p) => ({ ...p, ...mandaDe(p), entera: p })).filter((p) => p.aprovechamiento !== null && Number.isFinite(p.aprovechamiento)).sort((a, b) => b.aprovechamiento! - a.aprovechamiento!).slice(0, 6);
   const propiedades = !modo ? (
     <>
       <Cabecera icono={IcComprobacion} tipo="Comprobación" titulo="Elija una pieza" detalle="En la planta, en el alzado o en el 3D" />
@@ -2427,6 +2426,7 @@ export function ModoComprobacion({
                 { nombre: "Cumplen", n: cuentas.cumplen, tono: "ok" },
                 { nombre: "No cumplen", n: cuentas.noCumplen, tono: "fail" },
                 { nombre: "Sin comprobar", n: cuentas.sinComprobar, tono: "warn" },
+                { nombre: "Necesitan protección", n: cuentas.sinProteger, tono: "warn" },
                 { nombre: faltanDatos ? "Faltan datos del terreno" : "Sin armado", n: cuentas.sinArmado, tono: "neu" },
                 { nombre: "No se comprueban", n: cuentas.noAplica, tono: "neu" },
               ]}
@@ -2434,7 +2434,7 @@ export function ModoComprobacion({
           </Seccion>
         )}
         {conIncendio && (
-          <Seccion titulo="Incendio" valor="aparte del estado">
+          <Seccion titulo="Incendio">
             <BarraEstados
               partes={(["cumple", "protegida", "necesita-proteccion", "sin-comprobar"] as const).map((e) => ({
                 nombre: { cumple: "Llegan solas", protegida: "Protegidas", "necesita-proteccion": "Necesitan protección", "sin-comprobar": "Sin comprobar" }[e],
@@ -2453,11 +2453,11 @@ export function ModoComprobacion({
                 clave: p.clave,
                 // Con varias partes de la misma pieza, cuál es (el vano, el tramo, la losa)
                 nombre: tipo === "losas" || tipo === "muros" || tipo === "escaleras" || cimentacion ? p.pieza : <>{p.pieza} <i>{corta(p.parte)}</i></>,
-                alPulsar: () => elegir(p),
+                alPulsar: () => elegir(p.entera),
                 pista: `${p.parte}${p.manda ? `: ${textoApp(p.manda.descripcion)}` : ""}`,
                 v: p.aprovechamiento!,
                 texto: aprov(p.aprovechamiento),
-                tono: estadoDe(p).tono === "fail" ? "fail" : p.aprovechamiento! > 0.9 ? "warn" : "ok",
+                tono: estadoDe(p.entera).tono === "fail" ? "fail" : p.aprovechamiento! > 0.9 ? "warn" : "ok",
               }))}
             />
           </Seccion>
@@ -2668,7 +2668,7 @@ export function ModoComprobacion({
           {
             id: "tabla",
             titulo: "Comprobaciones",
-            insignia: modo && d ? (cuentas.noCumplen ? `${cuentas.noCumplen} ✕` : cuentas.sinComprobar ? `${cuentas.sinComprobar} ?` : cuentas.sinArmado ? "…" : "✓") : undefined,
+            insignia: modo && d ? (cuentas.noCumplen ? `${cuentas.noCumplen} ✕` : cuentas.sinComprobar ? `${cuentas.sinComprobar} ?` : cuentas.sinProteger ? `${cuentas.sinProteger} !` : cuentas.sinArmado ? "…" : "✓") : undefined,
             contenido: tabla,
           },
           { id: "armado", titulo: elegida && esViguetas(elegida) && elegida.origen !== "acero" && elegida.origen !== "madera" ? "Armado" : elegida?.origen === "acero" || elegida?.origen === "madera" ? (portico ? "Pórtico" : "Sección") : tipo === "vigas" ? (sinArmado ? "Pórtico" : "Armado · pórtico") : sinArmado ? "Sección" : "Armado", contenido: banco },
