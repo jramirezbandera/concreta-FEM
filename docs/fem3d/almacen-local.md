@@ -59,6 +59,14 @@ AL-a cambia V-d (`visor.md` §5) en la web: el `proyecto.json` del disco deja de
 - **Ejemplos del repositorio:** se abren sin guardar, como hoy. «Guardar en mis proyectos» los copia al navegador y sigue en la misma pestaña, sin perder el deshacer.
 - **En el disco, para trabajar con el agente:** «Abrir una carpeta…» (Chrome y Edge), discreto.
 
+**Rediseñada el 2026-12-25** (a petición del usuario: «es bastante placeholder»). Cada proyecto se reconoce por el dibujo de su estructura, no por un icono igual para todos:
+
+- **A la izquierda,** lo que se puede hacer: proyecto nuevo, importar, abrir una carpeta y, abajo, el agente (sus pasos, en un diálogo), el tema y dónde se guardan los proyectos.
+- **El último proyecto, en grande:** su estructura con las cotas de sus plantas y sus datos (municipio, altura, piezas, materiales).
+- **Los demás y los ejemplos,** con su miniatura. Exportar, versiones, duplicar y borrar, en el menú «⋯» de cada uno. A partir de 12, «Ver los N restantes».
+- **Cómo:** `app/src/inicio/`. `estampa.ts` (puro) saca del `proyecto.json` el sólido de la app sin compilar y sin casetones; lo hace un worker, primero el de la portada y después del más corto al más largo; `pintor.ts` lo pinta con un contexto WebGL propio que se suelta al salir. Nada se guarda: se rehace en cada visita (hasta ~1,7 s en un edificio de 144 pilares, sin parar la pantalla).
+- **Prueba:** `app/src/test/estampa.test.ts` (cada ejemplo cabe entero en su hueco, las cotas no se pisan y las piezas son las del fichero).
+
 ## 4. AL2: PWA
 
 - **Como Concreta** (`concreta-v2/vite.config.ts` y `src/components/pwa/`): `vite-plugin-pwa` (MIT, con Workbox, MIT) con `registerType: "prompt"` e `injectRegister: false`, y el registro desde React. Así la integración no cambia de mecanismo. Sustituye al service worker propio que se proponía al principio.

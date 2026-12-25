@@ -214,6 +214,10 @@ body {
   line-height: 1.35;
 }
 
+/* La marca del foco, sólo con el teclado (componentes/foco.ts): con el ratón, ningún recuadro, tampoco
+   el del navegador. Los campos de texto no entran: dicen dónde se escribe */
+:root:not([data-teclado]) :focus-visible:not(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="button"]), textarea, [contenteditable="true"]) { outline: none; }
+
 /* UI2-38: todas las casillas y radios con el color de acento (no sólo los de .chk, .opcion y .ficha) */
 input[type="checkbox"], input[type="radio"] { accent-color: var(--color-accent); }
 
@@ -228,7 +232,7 @@ details:not(.mas) > summary::before {
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center / 12px no-repeat;
 }
 details[open]:not(.mas) > summary::before { transform: rotate(90deg); }
-details > summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 2px; }
+details > summary:focus-visible:where([data-teclado] *) { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 2px; }
 /* El mismo chevrón en un botón que despliega (Propiedades con varios tipos elegidos) */
 .btn > .giro { transition: transform .15s; }
 .btn[aria-expanded="true"] > .giro { transform: rotate(90deg); }
@@ -314,9 +318,9 @@ details > summary:focus-visible { outline: 2px solid var(--color-accent); outlin
 }
 .btn:hover:not(:disabled) { background: var(--color-bg-surface); border-color: var(--color-border-strong); }
 .btn:active:not(:disabled) { background: var(--color-bg-elevated); }
-.btn:focus-visible { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-ring); }
+.btn:focus-visible:where([data-teclado] *) { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-ring); }
 /* C-21: un label.btn con su input de fichero dentro (sr-only): el foco es del input */
-.btn:has(> input:focus-visible) { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-ring); }
+.btn:has(> input:focus-visible:where([data-teclado] *)) { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-ring); }
 .btn:disabled { opacity: .45; cursor: default; box-shadow: none; }
 .btn > svg { flex-shrink: 0; color: var(--color-text-secondary); }
 .btn-p { background: var(--color-btn-primary-bg); border-color: var(--color-btn-primary-bg); color: var(--color-btn-primary-fg); box-shadow: var(--shadow-xs), inset 0 1px 0 rgb(255 255 255 / .12); }
@@ -370,7 +374,7 @@ html[data-theme="dark"] .seg > button[data-on="true"] { background: var(--color-
 /* Un texto de varias líneas crece con lo escrito (los 28 px de un campo lo dejaban en una línea cortada) */
 textarea.sel { height: auto; min-height: 64px; max-height: 200px; padding: 6px 8px; line-height: 1.5; resize: vertical; field-sizing: content; }
 input.sel:hover, textarea.sel:hover, .campo input:hover:not(:read-only), .campo select:hover { border-color: var(--color-border-strong); }
-input.sel:focus, textarea.sel:focus, .campo input:focus:not(:read-only), .campo select:focus-visible { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-ring); }
+input.sel:focus, textarea.sel:focus, .campo input:focus:not(:read-only), .campo select:focus-visible:where([data-teclado] *) { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-ring); }
 .sel[data-error="true"], .campo input[data-error="true"], .campo select[data-error="true"] { border-color: var(--color-state-fail); box-shadow: 0 0 0 3px var(--color-tint-fail); }
 /* Campos con la etiqueta al lado en un diálogo: la etiqueta, como la de un `.campo` */
 .campos-lado { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 16px; }
@@ -386,7 +390,7 @@ input.sel:focus, textarea.sel:focus, .campo input:focus:not(:read-only), .campo 
 /* La píldora del estado como botón de su menú («Calculado ▾», en la barra superior) */
 .pill-menu { border: 0; cursor: pointer; gap: 4px; padding-right: 6px; }
 .pill-menu:hover, .pill-menu[aria-expanded="true"] { filter: brightness(1.08) saturate(1.15); }
-.pill-menu:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--color-accent); }
+.pill-menu:focus-visible:where([data-teclado] *) { outline: none; box-shadow: 0 0 0 2px var(--color-accent); }
 .pill.ok { background: var(--color-tint-ok); color: var(--color-state-ok-text); }
 .pill.warn { background: var(--color-tint-warn); color: var(--color-state-warn-text); }
 .pill.fail { background: var(--color-tint-fail); color: var(--color-state-fail-text); }
@@ -431,7 +435,7 @@ input.sel:focus, textarea.sel:focus, .campo input:focus:not(:read-only), .campo 
 .tb tr.clic { cursor: pointer; }
 .tb tr.clic:hover td { background: var(--color-bg-elevated); }
 /* C-19: las filas que se eligen con el teclado */
-.tb tr.clic:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+.tb tr.clic:focus-visible:where([data-teclado] *) { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 .tb td.w { color: var(--color-state-warn); font-weight: 500; }
 .tb td.f { color: var(--color-state-fail); font-weight: 500; }
 
@@ -721,7 +725,7 @@ input.sel.en-sitio:not(:focus) { text-overflow: ellipsis; }
   font: 12px var(--font-sans); color: var(--color-text-tertiary); cursor: pointer; white-space: nowrap;
 }
 .btn-buscar:hover { border-color: var(--color-border-main); color: var(--color-text-secondary); }
-.btn-buscar:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.btn-buscar:focus-visible:where([data-teclado] *) { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 .btn-buscar-texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .btn-buscar-atajo { flex-shrink: 0; }
 /* En un portátil no cabe «Buscar u ordenar…» y salía «Bus…»: allí, «Buscar…» */
@@ -764,7 +768,7 @@ input.sel.en-sitio:not(:focus) { text-overflow: ellipsis; }
 }
 .menu-flotante > button:not(.herr):hover { background: var(--color-bg-elevated); }
 .menu-flotante > button[data-on="true"] { background: var(--color-tint-accent); color: var(--color-accent-text); }
-.menu-flotante > button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-ring); }
+.menu-flotante > button:focus-visible:where([data-teclado] *) { outline: none; box-shadow: 0 0 0 3px var(--color-ring); }
 .menu-flotante .herr { flex-direction: row; justify-content: flex-start; gap: 10px; width: 100%; min-width: 0; height: 32px; margin: 0; padding: 0 10px; font-size: 13px; }
 .menu-flotante .herr-sep { display: block; width: auto; height: 1px; margin: 4px 6px; }
 .menu-flotante .kbd { margin-left: 12px; }
@@ -823,7 +827,7 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .herr-seg[data-ids="true"] button { font-family: var(--font-mono); }
 .herr-seg button:disabled { opacity: .45; cursor: default; }
 /* UI2-18: el foco del teclado, el mismo anillo en todos los segmentados y filas, y un botón pulsado */
-.seg > button:focus-visible, .chip.seg-chip > button:focus-visible, .ib-chip:focus-visible, .lista-fila:focus-visible, .leyenda-cab:focus-visible, .pestanas-lista button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+.seg > button:focus-visible:where([data-teclado] *), .chip.seg-chip > button:focus-visible:where([data-teclado] *), .ib-chip:focus-visible:where([data-teclado] *), .lista-fila:focus-visible:where([data-teclado] *), .leyenda-cab:focus-visible:where([data-teclado] *), .pestanas-lista button:focus-visible:where([data-teclado] *) { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 /* Un interruptor encendido (no un segmentado, que es uno de varios: .seg): el mismo tinte en botones, chips y fichas */
 .btn[aria-pressed="true"] { background: var(--color-tint-accent); border-color: color-mix(in srgb, var(--color-accent) 40%, var(--color-border-main)); color: var(--color-accent-text); }
 /* El tipo de la vista activa, sólo con iconos (también está en el chip de cada vista) */
@@ -920,7 +924,7 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
   transition: border-color .12s, background-color .12s, transform .12s;
 }
 .dib-pf-sec > button:hover { border-color: var(--color-accent); transform: scale(1.15); }
-.dib-pf-sec > button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-ring); }
+.dib-pf-sec > button:focus-visible:where([data-teclado] *) { outline: none; box-shadow: 0 0 0 3px var(--color-ring); }
 .dib-pf-sec > button[aria-checked="true"] { border-color: var(--color-accent); background: var(--color-accent); box-shadow: 0 0 0 3px var(--color-tint-accent); }
 .fichas { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 14px 12px; }
 .dib-gdl { display: flex; gap: 2px; }
@@ -931,7 +935,7 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 }
 .fichas > button:hover, .dib-gdl > button:hover { border-color: var(--color-border-strong); color: var(--color-text-primary); }
 .fichas > button[aria-pressed="true"], .dib-gdl > button[aria-pressed="true"] { border-color: transparent; background: var(--color-tint-accent); color: var(--color-accent-text); }
-.fichas > button:focus-visible, .dib-gdl > button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-ring); }
+.fichas > button:focus-visible:where([data-teclado] *), .dib-gdl > button:focus-visible:where([data-teclado] *) { outline: none; box-shadow: 0 0 0 3px var(--color-ring); }
 .dib-gdl > button { flex: 1; padding: 0; font-family: var(--font-mono); }
 /* Fichas de ids (lo elegido): en mono y con el color del texto, porque no se encienden */
 .fichas.ids > button { font: 12px var(--font-mono); color: var(--color-text-secondary); border-radius: 6px; }
@@ -973,7 +977,7 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .chip.sel { position: relative; flex-shrink: 0; gap: 4px; padding: 0 6px 0 10px; cursor: pointer; }
 .chip.sel:hover { border-color: var(--color-border-strong, var(--color-text-disabled)); }
 .chip.sel .sel-chip { appearance: none; -webkit-appearance: none; field-sizing: content; padding: 0 20px 0 0; height: 28px; }
-.chip.sel .sel-chip:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 4px; }
+.chip.sel .sel-chip:focus-visible:where([data-teclado] *) { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 4px; }
 .chip.sel .sel-flecha { position: absolute; right: 6px; pointer-events: none; color: var(--color-text-secondary); }
 .chip.planta-sel { padding: 0 2px; gap: 0; }
 .planta-sel-campo { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 0 0 0 6px; }
@@ -1002,7 +1006,7 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .dock-max[aria-pressed="true"] { color: var(--color-accent); }
 .dock-asa { position: absolute; top: -4px; left: 0; right: 0; z-index: 5; height: 8px; cursor: ns-resize; }
 /* C-20: el asa con el foco (↑ y ↓ cambian la altura) */
-.dock-asa:focus-visible { outline: none; background: var(--color-accent); }
+.dock-asa:focus-visible:where([data-teclado] *) { outline: none; background: var(--color-accent); }
 .dock-tabs { display: flex; align-items: stretch; gap: 2px; height: 36px; flex-shrink: 0; padding: 0 8px 0 6px; overflow-x: auto; scrollbar-width: none; }
 .dock-tabs > .ib { align-self: center; color: var(--color-text-tertiary); }
 .dock[data-abierto="true"] .dock-tabs { border-bottom: 1px solid var(--color-border-sub); }
@@ -1037,7 +1041,7 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 }
 .arbol-fila:hover { background: var(--color-bg-elevated); }
 .arbol-fila[data-on="true"] { background: var(--color-tint-accent); color: var(--color-accent); }
-.arbol-fila:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+.arbol-fila:focus-visible:where([data-teclado] *) { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 .arbol-fila .n { margin-left: auto; padding-left: 6px; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--color-text-tertiary); white-space: nowrap; }
 .arbol-fila[data-on="true"] .n { color: color-mix(in srgb, var(--color-accent) 70%, var(--color-text-tertiary)); }
 .arbol-fila .giro { flex-shrink: 0; color: var(--color-text-tertiary); transition: transform .15s; }
@@ -1086,7 +1090,7 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
   /* El texto elegido, en una línea: lo que no cabe se corta (el nativo hace lo mismo) */
   select.sel { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; cursor: pointer; white-space: nowrap; overflow: hidden; }
   select.sel:hover { border-color: var(--color-border-strong); }
-  select.sel:focus-visible, select.sel:open { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-ring); }
+  select.sel:focus-visible:where([data-teclado] *), select.sel:open { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-ring); }
   select.sel::picker-icon {
     content: ""; width: 12px; height: 12px; margin-left: auto; flex-shrink: 0;
     background-color: var(--color-text-tertiary); transition: rotate .15s;
@@ -1188,7 +1192,7 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .sit-toque { fill: transparent; }
 .sit-banda { fill: transparent; transition: fill .12s; }
 .sit-nivel:hover .sit-banda { fill: color-mix(in srgb, var(--color-text-tertiary) 12%, transparent); }
-.sit-nivel:focus-visible .sit-banda { stroke: var(--color-accent); stroke-width: 1.2; }
+.sit-nivel:focus-visible:where([data-teclado] *) .sit-banda { stroke: var(--color-accent); stroke-width: 1.2; }
 .sit-nivel[data-activa] .sit-banda { fill: color-mix(in srgb, var(--color-accent) 13%, transparent); }
 .sit-nivel[data-otra] .sit-banda { fill: color-mix(in srgb, var(--color-accent) 5%, transparent); }
 .sit-tierra { fill: color-mix(in srgb, var(--color-text-tertiary) 15%, transparent); }
@@ -1216,8 +1220,8 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .sit-eje[data-oculto] .sit-eje-linea { stroke: transparent; }
 .sit-burbuja { fill: var(--color-bg-primary); stroke: var(--color-text-tertiary); stroke-width: .8; }
 .sit-burbuja-txt { font: 600 7px var(--font-mono); fill: var(--color-text-secondary); text-anchor: middle; pointer-events: none; }
-.sit-eje:hover .sit-eje-linea, .sit-eje:focus-visible .sit-eje-linea { stroke: var(--color-text-primary); stroke-dasharray: none; }
-.sit-eje:hover .sit-burbuja, .sit-eje:focus-visible .sit-burbuja { stroke: var(--color-text-primary); }
+.sit-eje:hover .sit-eje-linea, .sit-eje:focus-visible:where([data-teclado] *) .sit-eje-linea { stroke: var(--color-text-primary); stroke-dasharray: none; }
+.sit-eje:hover .sit-burbuja, .sit-eje:focus-visible:where([data-teclado] *) .sit-burbuja { stroke: var(--color-text-primary); }
 .sit-eje[data-otro] .sit-eje-linea { stroke: color-mix(in srgb, var(--color-accent) 55%, transparent); }
 .sit-eje[data-otro] .sit-burbuja { stroke: color-mix(in srgb, var(--color-accent) 55%, transparent); }
 .sit-eje[data-activo] .sit-eje-linea { stroke: var(--color-accent); stroke-width: 1.6; stroke-dasharray: none; }
@@ -1292,7 +1296,7 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .mas > summary:hover { text-decoration: underline; }
 .mas[open] > summary { color: var(--color-text-tertiary); }
 .mas-cuerpo { margin-top: 4px; }
-.campo-q:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-ring); border-color: var(--color-accent); }
+.campo-q:focus-visible:where([data-teclado] *) { outline: none; box-shadow: 0 0 0 3px var(--color-ring); border-color: var(--color-accent); }
 /* Más fácil de coger con el ratón que sus 13 px */
 .campo-q::after { content: ""; position: absolute; inset: -4px; }
 .campo-q:hover, .campo-q[data-abierta] { border-color: var(--color-accent); background: var(--color-tint-accent); color: var(--color-accent); }
@@ -1523,8 +1527,8 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .despiece-alzado { position: relative; }
 .dp-barra[role="button"], .dp-tramo-cercos[role="button"] { cursor: pointer; outline: none; }
 .dp-barra .dp-en-sitio { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.dp-barra[role="button"]:hover .dp-linea, .dp-barra[role="button"]:focus-visible .dp-linea { stroke-width: 3.6; }
-.dp-barra[role="button"]:hover .cq-clic, .dp-barra[role="button"]:focus-visible .cq-clic, .dp-tramo-cercos[role="button"]:hover .cq-clic, .dp-tramo-cercos[role="button"]:focus-visible .cq-clic { fill: color-mix(in srgb, var(--color-accent) 10%, transparent); }
+.dp-barra[role="button"]:hover .dp-linea, .dp-barra[role="button"]:focus-visible:where([data-teclado] *) .dp-linea { stroke-width: 3.6; }
+.dp-barra[role="button"]:hover .cq-clic, .dp-barra[role="button"]:focus-visible:where([data-teclado] *) .cq-clic, .dp-tramo-cercos[role="button"]:hover .cq-clic, .dp-tramo-cercos[role="button"]:focus-visible:where([data-teclado] *) .cq-clic { fill: color-mix(in srgb, var(--color-accent) 10%, transparent); }
 .dp-tramo-cercos .cq-clic, .dp-barra .cq-clic { stroke: none !important; }
 .dp-barra .dp-marca[data-fija] { fill: var(--color-accent); stroke: var(--color-accent); }
 .despiece .dp-barra[data-fija] text.dp-marca-numero { fill: #fff; font-weight: 700; }
@@ -1546,7 +1550,7 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .editor-barra footer label { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-primary); }
 /* El candado de una armadura: puesto, es del usuario */
 .candado { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 4px; color: var(--color-text-tertiary); opacity: .55; }
-.candado:hover, .candado:focus-visible { background: var(--color-bg-elevated); opacity: 1; }
+.candado:hover, .candado:focus-visible:where([data-teclado] *) { background: var(--color-bg-elevated); opacity: 1; }
 .candado[aria-pressed="true"] { color: var(--color-accent); opacity: 1; }
 .banco-fijadas { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; color: var(--color-text-secondary); }
 .banco-fijadas > svg { color: var(--color-accent); }
@@ -2000,7 +2004,7 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 
 /* UI-56: el foco de teclado de la barra, los segmentados, las pestañas y los espacios, con el anillo
    de la app (era el negro del navegador) */
-.herr:focus-visible, .herr-seg button:focus-visible, .dock-tab:focus-visible, .espacios > button:focus-visible, .ib:focus-visible, .ges-lista > button:focus-visible {
+.herr:focus-visible:where([data-teclado] *), .herr-seg button:focus-visible:where([data-teclado] *), .dock-tab:focus-visible:where([data-teclado] *), .espacios > button:focus-visible:where([data-teclado] *), .ib:focus-visible:where([data-teclado] *), .ges-lista > button:focus-visible:where([data-teclado] *) {
   outline: none; box-shadow: 0 0 0 2px var(--color-accent);
 }
 
@@ -2098,7 +2102,7 @@ select.sel { font-family: var(--font-sans); }
 /* PL: una lámina en Documentos: la hoja, siempre blanca, sobre un fondo gris; se arrastra y se acerca con la rueda */
 .hoja-plano { position: absolute; inset: 0; overflow: hidden; background: var(--color-bg-elevated); cursor: grab; touch-action: none; user-select: none; }
 .hoja-plano:active { cursor: grabbing; }
-.hoja-plano:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+.hoja-plano:focus-visible:where([data-teclado] *) { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 .hoja-plano[data-sobre] { cursor: pointer; }
 .hoja-plano[data-mover][data-sobre] { cursor: move; }
 .hoja-plano > div, .hoja-plano > div > svg, .hoja-plano > .resaltes { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }

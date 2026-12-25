@@ -1844,6 +1844,9 @@
   - **El alzado de un muro** lleva la parrilla de cada cara con su flecha de lado a lado y los refuerzos en su recuadro, con su ancho y su rótulo (`src/planos/alzadoMuro.ts`). El banco de armado de la app enseña el mismo.
   - **`planos.despiece`** (por defecto, no) añade las tablas de barras y de acero. **Un despiece nuevo va detrás de esa opción** y, en la app, plegado.
   - Los bancos de Chrome no se han pasado.
+- **2026-12-25: la pantalla de inicio, rediseñada** (pedido por el usuario; `docs/fem3d/almacen-local.md` §3.5). El último proyecto en grande con las cotas de sus plantas, y los demás y los ejemplos por el dibujo de su estructura. El cálculo no cambia.
+  - **`app/src/inicio/`:** el sólido sin compilar, hecho en un worker, y un contexto WebGL propio (no el de `vistas/renderer.ts`).
+- **2026-12-25: el recuadro azul del foco, sólo con el teclado** (pedido por el usuario; `app/src/componentes/foco.ts`). En una hoja de estilo, la marca de un control va con `:focus-visible:where([data-teclado] *)`, no con `:focus-visible` solo; lo vigila `estilos.test.ts`.
 - **2026-12-25: las zonas de incendio, editables** (de la prueba de uso; `docs/fem3d/incendio.md` §10). Se eligen por su rótulo o su contorno (`<zona>/ZI`), tienen ficha y vértices, y Supr las quita. El cálculo no cambia. Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
   - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario;

@@ -115,7 +115,7 @@ export function Pistas() {
     const foco = (e: FocusEvent) => {
       const el = conTitulo(e.target);
       // Sólo con el teclado: tras un clic, el globo estorba
-      if (el && e.target instanceof Element && e.target.matches(":focus-visible")) tomar(el, true);
+      if (el && e.target instanceof Element && e.target.matches(":focus-visible") && document.documentElement.dataset.teclado !== undefined) tomar(el, true);
     };
     const sinFoco = () => {
       if (actual && !actual.matches(":hover")) soltar();

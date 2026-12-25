@@ -217,7 +217,7 @@ describe("criterio 2 y la pantalla de inicio", () => {
         <App />
       </ThemeProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: /ejemplo sencillo/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Pórtico de dos plantas/ }));
     await waitFor(() => expect(container.querySelector("[data-huella]")).toBeTruthy(), { timeout: 30_000 });
     expect(await listar()).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: /Guardar en mis proyectos/ }));
@@ -235,13 +235,15 @@ describe("criterio 2 y la pantalla de inicio", () => {
       </ThemeProvider>,
     );
     const nombre = (await ficha(a.id))!.nombre;
-    await waitFor(() => expect(screen.getByRole("button", { name: nombre })).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: `Duplicar ${nombre}` }));
-    await waitFor(() => expect(screen.getByRole("button", { name: `${nombre} (copia)` })).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: `Borrar ${nombre} (copia)` }));
+    await waitFor(() => expect(screen.getByRole("button", { name: `Abrir ${nombre}` })).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: `Acciones de ${nombre}` }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Duplicar" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: `Abrir ${nombre} (copia)` })).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: `Acciones de ${nombre} (copia)` }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Borrar…" }));
     expect(screen.getByText(/No se puede deshacer/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Borrar" }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: `${nombre} (copia)` })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: `Abrir ${nombre} (copia)` })).toBeNull());
     expect((await listar()).map((x) => x.id)).toEqual([a.id]);
   }, 120_000);
 });

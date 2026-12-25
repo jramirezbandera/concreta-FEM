@@ -27,7 +27,7 @@
 
 /* La rejilla: la cabecera y las plantas se quedan fijas al desplazarse */
 .cp-caja { flex: 1; min-height: 0; overflow: auto; outline: none; user-select: none; }
-.cp-caja:focus-visible { box-shadow: inset 0 0 0 2px var(--color-ring); }
+.cp-caja:focus-visible:where([data-teclado] *) { box-shadow: inset 0 0 0 2px var(--color-ring); }
 .cp-cabeza { position: sticky; top: 0; z-index: 3; border-bottom: 1px solid var(--color-border-strong); background: var(--color-bg-surface); }
 .cp-esquina { position: sticky; left: 0; z-index: 2; display: flex; flex-direction: column; justify-content: center; height: 100%; padding: 0 8px; border-right: 1px solid var(--color-border-strong); background: var(--color-bg-surface); font-size: 12px; color: var(--color-text-secondary); }
 .cp-esquina small { font-size: 11px; color: var(--color-text-tertiary); }

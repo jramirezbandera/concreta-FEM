@@ -13,6 +13,8 @@ import { describe, expect, it } from "vitest";
 const APP = join(import.meta.dirname, "..", "..", "app", "src");
 /** px: pie y notas, texto secundario, base (I-h), títulos de panel y títulos de diálogo. */
 export const LETRA = [11, 12, 13, 15, 18];
+/** px: el nombre del último proyecto en la portada del inicio; en ninguna otra hoja. */
+const LETRA_PORTADA = { hoja: "inicio.css", px: 28 };
 /** px: marcas, insignias y teclas, controles, lo que flota, diálogos; y la píldora. */
 export const RADIO = [0, 2, 4, 6, 8, 12, 999];
 /**
@@ -58,7 +60,7 @@ describe("escalas de la interfaz", () => {
           if (DIBUJO.test(linea.split("{")[0]!)) return;
           for (const m of linea.matchAll(/font-size:\s*([\d.]+)px|font:\s*(?:normal |italic )?(?:\d00 )?([\d.]+)px/g)) {
             const v = Number(m[1] ?? m[2]);
-            if (!LETRA.includes(v)) fuera.push(`${donde(p, i)} → ${v}px`);
+            if (!LETRA.includes(v) && !(v === LETRA_PORTADA.px && p.endsWith(LETRA_PORTADA.hoja))) fuera.push(`${donde(p, i)} → ${v}px`);
           }
         });
     }
@@ -75,6 +77,19 @@ describe("escalas de la interfaz", () => {
             const v = Number(m[1] ?? m[2]);
             if (!LETRA.includes(v)) fuera.push(`${donde(p, i)} → ${v}px`);
           }
+        });
+    }
+    expect(fuera).toEqual([]);
+  });
+
+  it("la marca del foco de un control sale sólo con el teclado (componentes/foco.ts)", () => {
+    const fuera: string[] = [];
+    for (const p of hojas) {
+      readFileSync(p, "utf8")
+        .split("\n")
+        .forEach((linea, i) => {
+          if (/^\s*(\/?\*|:root:not\(\[data-teclado\]\))/.test(linea)) return;
+          for (const _ of linea.matchAll(/(?<!option):focus-visible(?!:where\(\[data-teclado\] \*\))/g)) fuera.push(donde(p, i));
         });
     }
     expect(fuera).toEqual([]);

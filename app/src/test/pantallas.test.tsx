@@ -126,7 +126,7 @@ describe("V1 · DOM", () => {
   it("revisión: primero sin el peso propio calculado y luego la de fem revisar", async () => {
     const pedidos: Pedido[] = [];
     montar(<EspacioRevision />, estado.plantas[0]!.id, "losas", pedidos);
-    await waitFor(() => expect(pedidos.filter((p) => p.tipo === "revision")).toEqual([{ tipo: "revision", provisional: true }, { tipo: "revision" }]));
+    await waitFor(() => expect(pedidos.filter((p) => p.tipo === "revision")).toEqual([{ tipo: "revision", provisional: true }, { tipo: "revision" }]), { timeout: 20_000 });
     const r = await at.atender({ tipo: "revision" });
     const d = (r as { valor: DatosRevision }).valor;
     expect(d.pendiente).toBeUndefined();

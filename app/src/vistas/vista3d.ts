@@ -190,7 +190,7 @@ interface Paleta3D {
   original: string;
 }
 
-const PALETAS: Record<"light" | "dark", Paleta3D> = {
+export const PALETAS: Record<"light" | "dark", Paleta3D> = {
   light: { hormigon: "#c4c9d0", acero: "#8ea7c2", general: "#cdbf9c", madera: "#d0a56c", fabrica: "#c4846a", caseton: "#e6dcc6", solido: { pilar: "#8d9fb5", viga: "#bba98b", losa: "#d4d8dd", pano: "#cbbd97", muro: "#a7b3a0", escalera: "#c9b7a6", barra: "#7b9cc4", zapata: "#b8ab92" }, apoyo: "#0f766e", arista: "#1f2937", pilar: "#1e293b", viga: "#475569", barra: "#0369a1", losa: "#8794a3", pano: "#97835c", muro: "#64748b", activa: "#0369a1", laminaLosa: "#c9d6e3", laminaMuro: "#9aa5b1", vigueta: "#a08a5e", original: "#94a3b8" },
   dark: { hormigon: "#8b939e", acero: "#6d88a6", general: "#9b8c6a", madera: "#a07b49", fabrica: "#9c6049", caseton: "#a99d84", solido: { pilar: "#6a7d94", viga: "#93805f", losa: "#858c96", pano: "#a08f63", muro: "#77846f", escalera: "#8f7f70", barra: "#5c7fa8", zapata: "#857a64" }, apoyo: "#2dd4bf", arista: "#0b0f14", pilar: "#d4d6db", viga: "#9aa3ae", barra: "#38bdf8", losa: "#6b7686", pano: "#b49a68", muro: "#8a94a1", activa: "#38bdf8", laminaLosa: "#33414f", laminaMuro: "#5b6573", vigueta: "#b49a68", original: "#5b6575" },
 };

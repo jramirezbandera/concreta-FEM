@@ -1,0 +1,127 @@
+/*
+ * La pantalla de inicio (Inicio.tsx): a la izquierda, lo que se puede hacer; a la derecha, los
+ * proyectos por su dibujo. Los fondos de los dibujos son los del lienzo de la app.
+ */
+.inicio { display: grid; grid-template-columns: 264px minmax(0, 1fr); height: 100%; background: var(--color-bg-primary); }
+
+/* ── La barra lateral ─────────────────────────────────────────────────────────── */
+.ini-lateral { display: flex; flex-direction: column; gap: 20px; min-height: 0; overflow-y: auto; padding: 20px 16px 16px; border-right: 1px solid var(--color-border-sub); background: var(--color-bg-surface); }
+.ini-marca { display: flex; align-items: center; gap: 10px; padding: 0 8px; }
+.ini-marca img { width: 28px; height: 28px; }
+.ini-marca h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.ini-marca h1 span { font-weight: 400; color: var(--color-text-secondary); }
+.ini-acciones { display: flex; flex-direction: column; gap: 2px; }
+.ini-nuevo { height: 36px; margin-bottom: 8px; border-radius: 8px; }
+.ini-accion {
+  display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 8px;
+  border: 0; border-radius: 6px; background: none; text-align: left; cursor: pointer;
+  font: 13px var(--font-sans); color: var(--color-text-primary);
+}
+.ini-accion svg { flex-shrink: 0; color: var(--color-text-secondary); }
+.ini-accion:hover { background: var(--color-bg-elevated); }
+.ini-accion:focus-visible:where([data-teclado] *), .ini-accion:has(input:focus-visible:where([data-teclado] *)) { outline: none; box-shadow: 0 0 0 3px var(--color-ring); }
+.ini-accion:disabled, .ini-accion[data-off="true"] { opacity: .45; pointer-events: none; }
+.ini-form { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; padding: 12px; border: 1px solid var(--color-border-main); border-radius: 8px; background: var(--color-bg-primary); }
+.ini-form label { font-size: 12px; font-weight: 500; color: var(--color-text-secondary); }
+.ini-form .sel { width: 100%; }
+.ini-form p { margin: 0; font-size: 12px; line-height: 1.45; color: var(--color-text-secondary); }
+.ini-form > span { display: flex; gap: 6px; margin-top: 4px; }
+.ini-form .btn-p { flex: 1; }
+.ini-error { display: flex; align-items: flex-start; gap: 6px; margin: 0; overflow-wrap: anywhere; }
+.ini-error > span { flex: 1; }
+.ini-pie { display: flex; flex-direction: column; gap: 2px; margin-top: auto; }
+.ini-pie p { margin: 8px 8px 0; padding-top: 10px; border-top: 1px solid var(--color-border-sub); font-size: 12px; line-height: 1.45; color: var(--color-text-muted); }
+.ini-pie .ini-aviso { display: flex; gap: 6px; color: var(--color-state-warn-text); }
+.ini-aviso svg { flex-shrink: 0; margin-top: 2px; }
+
+/* ── Los proyectos ────────────────────────────────────────────────────────────── */
+.ini-hoja { min-width: 0; overflow-y: auto; padding: 20px 24px 32px; }
+.ini-hoja > section { max-width: 1680px; margin: 0 auto; }
+.ini-titulo { display: flex; align-items: center; gap: 8px; min-height: 28px; margin: 24px 0 10px; }
+.ini-hoja > section:first-child > .ini-titulo:first-child { margin-top: 0; }
+.ini-titulo h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.005em; }
+.ini-cuenta { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--color-text-muted); }
+.ini-buscar { position: relative; margin-left: auto; }
+.ini-buscar svg { position: absolute; left: 8px; top: 7px; color: var(--color-text-muted); pointer-events: none; }
+.ini-buscar .sel { width: 220px; max-width: 100%; }
+.ini-nada { margin: 0; font-size: 13px; color: var(--color-text-secondary); }
+.ini-todos { margin-top: 16px; }
+.ini-primera { max-width: 560px; padding: 24px 0 4px; }
+.ini-primera h2 { margin: 0 0 6px; font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+.ini-primera p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--color-text-secondary); }
+
+/* El dibujo de una estructura: el lienzo y, encima, sus cotas */
+.ini-lamina { position: relative; display: block; overflow: hidden; background: var(--color-bg-canvas); }
+.ini-lamina canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .25s ease-out; }
+.ini-lamina[data-lista="true"] canvas { opacity: 1; }
+.ini-vacia { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; color: var(--color-text-muted); }
+.ini-niveles { position: absolute; inset: 0; pointer-events: none; }
+.ini-niveles path { fill: none; stroke: var(--color-text-tertiary); stroke-width: 1; }
+.ini-niveles .ini-nivel-punta { fill: var(--color-text-tertiary); stroke: none; }
+.ini-niveles text { font: 11px var(--font-mono); fill: var(--color-text-secondary); }
+.ini-niveles .ini-nivel-id { fill: var(--color-text-muted); }
+
+/* El último proyecto */
+/* El alto, el de la ventana; si los datos no caben, crece con ellos */
+.ini-portada { position: relative; min-height: clamp(300px, 46vh, 480px); border: 1px solid var(--color-border-main); border-radius: 8px; background: var(--color-bg-canvas); overflow: hidden; transition: border-color .12s; }
+.ini-portada-abrir { position: absolute; inset: 0 0 0 340px; padding: 0; border: 0; background: none; cursor: pointer; }
+.ini-portada-abrir .ini-lamina { height: 100%; }
+.ini-portada:has(.ini-portada-abrir:hover) { border-color: var(--color-accent); }
+.ini-portada-abrir:focus-visible:where([data-teclado] *) { outline: 2px solid var(--color-accent); outline-offset: -4px; border-radius: 8px; }
+.ini-portada-datos { position: relative; box-sizing: border-box; display: flex; flex-direction: column; width: 340px; min-height: inherit; padding: 24px; border-right: 1px solid var(--color-border-sub); background: var(--color-bg-primary); }
+.ini-portada-antes { margin: 0 0 4px; font-size: 12px; color: var(--color-text-muted); }
+.ini-portada h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin: 0; overflow: hidden; overflow-wrap: anywhere; font-size: 28px; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; }
+.ini-portada dl { margin: 16px 0; font-size: 13px; line-height: 1.4; }
+.ini-portada dl > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; padding: 6px 0; border-top: 1px solid var(--color-border-sub); }
+.ini-portada dt { color: var(--color-text-muted); }
+.ini-portada dd { margin: 0; font-variant-numeric: tabular-nums; color: var(--color-text-primary); }
+.ini-portada-pie { display: flex; align-items: center; gap: 6px; margin-top: auto; }
+.ini-portada-pie .btn { height: 32px; padding: 0 14px; }
+
+/* Los demás, y los ejemplos */
+.ini-fichas { display: grid; grid-template-columns: repeat(auto-fill, minmax(244px, 1fr)); gap: 20px 16px; margin: 0; padding: 0; list-style: none; }
+/* Sin proyectos, los ejemplos son la pantalla: grandes, de cuatro en cuatro */
+.ini-fichas.ini-solas { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 20px; }
+.ini-ficha { position: relative; min-width: 0; }
+.ini-ficha-abrir { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; font: 13px/1.4 var(--font-sans); color: var(--color-text-primary); }
+.ini-ficha-abrir .ini-lamina { width: 100%; aspect-ratio: 16 / 10; margin-bottom: 8px; border: 1px solid var(--color-border-main); border-radius: 8px; transition: border-color .12s; }
+.ini-ficha-abrir:hover .ini-lamina { border-color: var(--color-accent); }
+.ini-ficha-abrir:focus-visible:where([data-teclado] *) { outline: none; }
+.ini-ficha-abrir:focus-visible:where([data-teclado] *) .ini-lamina { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-ring); }
+.ini-ficha-abrir:disabled, .ini-portada-abrir:disabled { cursor: default; opacity: .6; }
+.ini-ficha-nombre { overflow: hidden; padding-right: 32px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.ini-ficha-nota { overflow: hidden; font-size: 12px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-muted); }
+.ini-ficha-detalle { white-space: normal; }
+/* A la altura del nombre, siempre a la vista: exportar es la única copia fuera del navegador */
+.ini-ficha-menu { position: absolute; right: 0; bottom: 32px; }
+.menu-flotante > .ini-borrar:not(.herr) { color: var(--color-state-fail-text); }
+
+/* ── Lo que flota ─────────────────────────────────────────────────────────────── */
+.ini-abriendo { left: 50%; z-index: 30; margin: 0; padding: 10px 16px; transform: translateX(-50%); }
+.ini-soltar { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: var(--color-velo-suave); pointer-events: none; }
+.ini-soltar > div { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 32px; border: 2px dashed var(--color-accent); border-radius: 12px; background: var(--color-bg-primary); font-size: 12px; color: var(--color-text-secondary); box-shadow: var(--shadow-pop); }
+.ini-soltar svg { color: var(--color-accent); }
+.ini-soltar strong { font-size: 15px; font-weight: 600; color: var(--color-text-primary); }
+.ini-ficheros { margin: 0; padding: 0; list-style: none; }
+.ini-ficheros button { width: 100%; height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: none; text-align: left; font: 13px var(--font-sans); color: var(--color-text-primary); cursor: pointer; }
+.ini-ficheros button:hover { background: var(--color-bg-elevated); }
+.ini-ficheros button:focus-visible:where([data-teclado] *) { outline: none; box-shadow: 0 0 0 3px var(--color-ring); }
+.ini-pasos { display: flex; flex-direction: column; gap: 10px; margin: 14px 0; padding-left: 20px; list-style: decimal; }
+.ini-pasos strong { font-weight: 600; }
+.ini-nota { font-size: 12px; color: var(--color-text-muted); }
+
+/* ── Ventanas estrechas: la barra, arriba ─────────────────────────────────────── */
+@media (max-width: 1100px) {
+  .ini-fichas.ini-solas { grid-template-columns: repeat(auto-fill, minmax(244px, 1fr)); }
+  .ini-portada-datos { width: 290px; }
+  .ini-portada-abrir { left: 290px; }
+}
+@media (max-width: 860px) {
+  .inicio { display: block; overflow-y: auto; }
+  .ini-lateral { border-right: 0; border-bottom: 1px solid var(--color-border-sub); overflow: visible; }
+  .ini-hoja { overflow: visible; padding: 16px 16px 32px; }
+  .ini-portada { min-height: 0; }
+  .ini-portada-abrir { position: relative; inset: auto; display: block; width: 100%; height: 240px; }
+  .ini-portada-datos { width: auto; padding: 16px; border-right: 0; border-top: 1px solid var(--color-border-sub); }
+  .ini-fichas, .ini-fichas.ini-solas { grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); }
+}
