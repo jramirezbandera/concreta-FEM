@@ -716,6 +716,37 @@ describe("§8.60 · DOM: el cuadro de pilares", () => {
     reg.desmontar();
   }, 180_000);
 
+  it("de un pilar a otro, Propiedades no pasa por el resumen: el nombre y el aprovechamiento nuevos, al momento, y lo de antes atenuado hasta que llega", async () => {
+    const r = await pedir<{ armado: Proyecto["armado"] }>({ tipo: "armar", tipos: ["pilares"] });
+    const reg = await abrir(montar(false, "Pilares", undefined, { ...inicial, armado: r.armado! }));
+    const d = await pedir<DatosComprobaciones>({ tipo: "comprobaciones", de: "pilares", armado: r.armado! });
+    const [a, b] = [d.partes[0]!, d.partes.find((p) => p.pieza !== d.partes[0]!.pieza)!];
+    const cuerpo = () => document.querySelector<HTMLElement>(".ficha-cuerpo");
+    fireEvent.pointerDown(casilla(a.clave), { button: 0 });
+    await waitFor(() => expect(cuerpo()?.dataset.ficha).toBe(a.clave));
+    await waitFor(() => expect(cuerpo()!.querySelector("svg")).not.toBeNull());
+    // En ningún pintado aparece el resumen del tipo ni se vacía el panel
+    let resumen = 0;
+    let vacio = 0;
+    const mirar = new MutationObserver(() => {
+      if (screen.queryByText("Las más justas")) resumen++;
+      if (!cuerpo()?.querySelector("svg")) vacio++;
+    });
+    mirar.observe(document.body, { childList: true, subtree: true });
+    fireEvent.pointerDown(casilla(b.clave), { button: 0 });
+    // Ya, sin esperar al worker
+    const panel = document.querySelector("[data-estado-ficha]")!.closest("aside, section, div:has(> .ficha-cuerpo)")!;
+    expect(panel.textContent).toContain(b.pieza);
+    expect(panel.textContent).toContain(fmt(b.aprovechamiento!, 2));
+    expect(cuerpo()!.dataset).toMatchObject({ ficha: a.clave, llegando: "true" });
+    expect(cuerpo()!.hasAttribute("inert")).toBe(true);
+    await waitFor(() => expect(cuerpo()!.dataset.ficha).toBe(b.clave));
+    expect(cuerpo()!.dataset.llegando).toBeUndefined();
+    mirar.disconnect();
+    expect({ resumen, vacio }).toEqual({ resumen: 0, vacio: 0 });
+    reg.desmontar();
+  }, 120_000);
+
   it("al cambiar una sección, el cuadro sigue con lo elegido y sin aprovechamientos; las vistas, no", async () => {
     const r = await pedir<{ armado: Proyecto["armado"] }>({ tipo: "armar", tipos: ["pilares"] });
     const reg = await abrir(montar(false, "Pilares", undefined, { ...inicial, armado: r.armado! }));

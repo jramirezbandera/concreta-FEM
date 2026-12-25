@@ -189,7 +189,16 @@ const NOMBRE_TIPO: Record<TipoComprobacion, string> = {
 };
 
 /** CO5-j: una viga de cimentación va en la pestaña de las zapatas, con su nombre. */
-const nombreTipo = (tipo: TipoComprobacion, f: FichaComprobacion): string => (f.armado.tipo === "micropilote" ? "Micropilote" : f.armado.tipo === "vigasCimentacion" ? "Viga de cimentación" : f.armado.tipo === "zapataCombinada" ? "Zapata combinada" : f.armado.tipo === "zapataCorrida" ? "Zapata corrida" : f.armado.tipo === "encepadoCorrido" ? "Encepado corrido" : esBarra(f) ? "Barra" : f.armado.tipo === "chapas" ? "Chapa colaborante" : esViguetas(f) ? (f.origen === "madera" ? "Viguetas de madera" : f.origen === "acero" ? "Viguetas metálicas" : f.origen === "no-aplica" ? "Viguetas" : "Viguetas de hormigón") : NOMBRE_TIPO[tipo]);
+/** Lo que es una parte, por su clave y su nombre: la tabla la da antes que su ficha. */
+const nombreTipo = (tipo: TipoComprobacion, p: ParteComprobada): string => {
+  if (p.clave === PIEZA_MICROPILOTE) return "Micropilote";
+  const deCimentacion = { "VC:": "Viga de cimentación", "ZC:": "Zapata combinada", "ZK:": "Zapata corrida", "EC:": "Encepado corrido" }[p.clave.slice(0, 3)];
+  if (deCimentacion) return deCimentacion;
+  if (esBarra(p)) return "Barra";
+  if (p.parte.startsWith("chapa colaborante ")) return "Chapa colaborante";
+  if (esViguetas(p)) return p.origen === "madera" ? "Viguetas de madera" : p.origen === "acero" ? "Viguetas metálicas" : p.origen === "no-aplica" ? "Viguetas" : "Viguetas de hormigón";
+  return NOMBRE_TIPO[tipo];
+};
 /** Fase AE: una barra entre dos niveles, que va en la pestaña de las vigas sin pórtico ni vanos. */
 const esBarra = (p: { parte: string }): boolean => p.parte.startsWith("barra ");
 /** MD2 y UN2: las viguetas de un forjado, también en la de las vigas, en una sola fila. */
@@ -1188,17 +1197,61 @@ function CroquisMadera({ ficha }: { ficha: FichaComprobacion }) {
   );
 }
 
-/** La ficha de una parte, en Propiedades: su estado, su armado en una línea, sus datos y todas las filas del módulo. El armado se edita abajo, en el banco. */
-function Ficha({ tipo, ficha, cargando, editar }: { tipo: TipoComprobacion; ficha: FichaComprobacion; cargando: boolean; editar: () => void }) {
-  const e = estadoDe(ficha);
+/**
+ * La ficha de una parte, en Propiedades: su estado, su armado en una línea, sus datos y todas las filas del
+ * módulo. El armado se edita abajo, en el banco.
+ *
+ * Al pasar de una pieza a otra, la cabecera y el aprovechamiento de la nueva salen de la tabla, al momento;
+ * lo que hay que pedir (`ficha`, null hasta que llega) deja a la vista lo de la anterior, atenuado y sin
+ * poderse pulsar. Vaciarlo, o volver al resumen del tipo, hacía parpadear el panel en cada clic.
+ */
+function Ficha({ tipo, parte, ficha, anterior, cargando, editar }: { tipo: TipoComprobacion; parte: ParteComprobada; ficha: FichaComprobacion | null; anterior: FichaComprobacion | null; cargando: boolean; editar: () => void }) {
+  const suya = ficha ?? parte;
+  const e = estadoDe(suya);
+  const total = mandaDe(suya);
+  const noAplica = suya.origen === "no-aplica";
+  const cuerpo = ficha ?? anterior;
+  return (
+    <>
+      <Cabecera icono={TIPOS.find((t) => t.id === tipo)!.icono} tipo={nombreTipo(tipo, suya)} titulo={suya.pieza} mono detalle={noAplica ? suya.parte : [suya.parte, suya.seccion].filter(Boolean).join(" · ")}>
+        <span className={`pill ${e.tono}`} data-estado-ficha>
+          {e.texto}
+        </span>
+      </Cabecera>
+      {!noAplica && (total.aprovechamiento !== null || total.manda?.incendio) && (
+        <Cifras
+          cifras={[
+            {
+              nombre: total.manda ? textoApp(total.manda.descripcion) : "Aprovechamiento",
+              valor: aprov(total.aprovechamiento),
+              pie: total.manda ? lugarDe(total.manda) : undefined,
+              pista: `La comprobación que manda${total.manda ? ` (${total.manda.articulo})` : ""}: 1,00 es el límite`,
+              ...(e.tono === "fail" ? { tono: "fail" as const } : (total.aprovechamiento ?? 1) > 0.9 ? { tono: "warn" as const } : {}),
+            },
+          ]}
+        />
+      )}
+      {!noAplica &&
+        suya.pendientes.map((x) => (
+          <p key={x} className="msj warn">
+            Sin comprobar: {textoApp(x)}
+          </p>
+        ))}
+      {cuerpo ? (
+        <div className="ficha-cuerpo" data-ficha={cuerpo.clave} data-llegando={!ficha || undefined} aria-busy={!ficha || undefined} inert={!ficha}>
+          <CuerpoFicha tipo={tipo} ficha={cuerpo} cargando={cargando} editar={editar} />
+        </div>
+      ) : (
+        <p className="nota">Comprobando…</p>
+      )}
+    </>
+  );
+}
+
+function CuerpoFicha({ tipo, ficha, cargando, editar }: { tipo: TipoComprobacion; ficha: FichaComprobacion; cargando: boolean; editar: () => void }) {
   if (ficha.origen === "no-aplica")
     return (
       <>
-        <Cabecera icono={TIPOS.find((t) => t.id === tipo)!.icono} tipo={nombreTipo(tipo, ficha)} titulo={ficha.pieza} mono detalle={ficha.parte}>
-          <span className="pill neu" data-estado-ficha>
-            {e.texto}
-          </span>
-        </Cabecera>
         <Seccion titulo="Por qué no se comprueba">
           <p className="nota" style={{ color: "var(--color-text-primary)" }}>
             {textoApp(ficha.pendientes[0] ?? "")}.
@@ -1220,36 +1273,13 @@ function Ficha({ tipo, ficha, cargando, editar }: { tipo: TipoComprobacion; fich
   const deFabrica = ficha.origen === "fabrica";
   const deAcero = ficha.origen === "acero" || deMadera || deFabrica;
   const dibujo = !deAcero && !(ficha.origen === "sin-armado");
-  const total = mandaDe(ficha);
   return (
     <>
-      <Cabecera icono={TIPOS.find((t) => t.id === tipo)!.icono} tipo={nombreTipo(tipo, ficha)} titulo={ficha.pieza} mono detalle={[ficha.parte, ficha.seccion].filter(Boolean).join(" · ")}>
-        <span className={`pill ${e.tono}`} data-estado-ficha>
-          {e.texto}
-        </span>
-      </Cabecera>
-      {(total.aprovechamiento !== null || total.manda?.incendio) && (
-        <Cifras
-          cifras={[
-            {
-              nombre: total.manda ? textoApp(total.manda.descripcion) : "Aprovechamiento",
-              valor: aprov(total.aprovechamiento),
-              pie: total.manda ? lugarDe(total.manda) : undefined,
-              pista: `La comprobación que manda${total.manda ? ` (${total.manda.articulo})` : ""}: 1,00 es el límite`,
-              ...(e.tono === "fail" ? { tono: "fail" as const } : (total.aprovechamiento ?? 1) > 0.9 ? { tono: "warn" as const } : {}),
-            },
-          ]}
-        />
-      )}
-      {ficha.pendientes.map((x) => (
-        <p key={x} className="msj warn">
-          Sin comprobar: {textoApp(x)}
-        </p>
-      ))}
       <Seccion titulo={deFabrica ? "Fábrica" : deMadera ? "Sección" : deAcero ? "Perfil" : "Armado"} valor={ficha.origen === "sin-armado" && tipo !== "punzonamiento" ? "sin armado" : ficha.origen === "sin-armadura" ? "sin armadura de punzonamiento" : undefined}>
         {/* El croquis ya dice sus barras en su pie; el de una losa las lleva en la tabla */}
         {dibujo && (
-          <TrasPintar>
+          // (de un pilar a otro, el dibujo cambia en su sitio; el de un muro, que es grande, se vuelve a dejar para después)
+          <TrasPintar key={ficha.geometria.tipo === "muros" ? ficha.clave : ""}>
             <div className={tipo === "losas" ? "croquis-sin-pie" : undefined}>
               <Croquis ficha={ficha} armado={armado} activo={null} sinDespiece />
             </div>
@@ -1280,7 +1310,7 @@ function Ficha({ tipo, ficha, cargando, editar }: { tipo: TipoComprobacion; fich
       )}
       {/* UI2-29: aquí sólo la que manda y las que no cumplen; todas, con dónde y con qué combinación, en el banco de abajo */}
       <Seccion titulo="Comprobaciones" valor={cargando ? "…" : ficha.fallan ? `${ficha.fallan} no ${ficha.fallan === 1 ? "cumple" : "cumplen"}` : `${ficha.filas.length}`}>
-        <TablaFilas ficha={ficha} resumen />
+        <TablaFilas key={ficha.clave} ficha={ficha} resumen />
         <div className="px-3.5 pb-2 pt-1">
           <button type="button" className="enlace" onClick={editar} title="En el panel de abajo: todas las comprobaciones con dónde y con qué combinación, junto al dibujo de la pieza">
             Ver las {ficha.filas.length} {deAcero ? "con sus esfuerzos" : "en «Armado»"}
@@ -1539,6 +1569,9 @@ export function ModoComprobacion({
   );
   const esfuerzos = (tipo === "vigas" || tipo === "pilares") && elegida ? (pe.datos ?? null) : null;
   const [escrito, setEscrito] = useState<{ clave: string; armado: Record<string, unknown> | undefined } | null>(null);
+  // Mientras llega, la de la pieza de antes (del mismo tipo)
+  const deAntes = !fichaLlegada && elegida && f.cargando && f.datos && d?.partes.some((p) => p.clave === f.datos!.clave) ? f.datos : null;
+  const fichaAnterior = useMemo(() => deAntes && fichaConCaras(deAntes), [deAntes]);
   const [activoFicha, setActivoFicha] = useState<string | null>(null);
   /** Las rutas de la barra pinchada en las secciones de un vano: el banco lleva a su campo. */
   const [irARutas, setIrARutas] = useState<string[] | null>(null);
@@ -2414,8 +2447,8 @@ export function ModoComprobacion({
       <Cabecera icono={IcComprobacion} tipo="Comprobación" titulo="Elija una pieza" detalle="En la planta, en el alzado o en el 3D" />
       <p className="nota">Un clic en un pilar, una viga o una losa abre su comprobación. Con un tipo elegido en la barra sólo se eligen sus piezas; otro clic en él lo suelta.</p>
     </>
-  ) : elegida && ficha ? (
-      <Ficha key={`${tipo}/${ficha.clave}`} tipo={tipo} ficha={ficha} cargando={f.cargando} editar={() => pan.abrirPestana("armado")} />
+  ) : elegida && !f.diagnosticos ? (
+      <Ficha key={tipo} tipo={tipo} parte={elegida} ficha={ficha} anterior={fichaAnterior} cargando={f.cargando} editar={() => pan.abrirPestana("armado")} />
     ) : (
       <>
         <Cabecera icono={TIPOS.find((t) => t.id === tipo)!.icono} tipo="Comprobación" titulo={TIPOS.find((t) => t.id === tipo)!.nombre} detalle={TIPOS.find((t) => t.id === tipo)!.title} />
@@ -2462,7 +2495,7 @@ export function ModoComprobacion({
             />
           </Seccion>
         )}
-        <p className="nota">{elegida ? "Comprobando…" : `Elija ${uno === "losa" || uno === "zapata" || uno === "escalera" ? `una ${uno}` : `un ${uno === "unión" ? "pilar o la punta de un muro" : uno}`} en la vista o en la tabla.`}</p>
+        <p className="nota">{elegida ? f.diagnosticos?.map((x) => textoApp(x.mensaje)).join(" ") : `Elija ${uno === "losa" || uno === "zapata" || uno === "escalera" ? `una ${uno}` : `un ${uno === "unión" ? "pilar o la punta de un muro" : uno}`} en la vista o en la tabla.`}</p>
         <ComoSeLee etiqueta="De dónde sale el armado">
           <p>Viene propuesto: el primero de las tablas con el que todo cumple. Se cambia abajo, en «Armado», y «Proponer armado» lo vuelve a pedir.</p>
         </ComoSeLee>

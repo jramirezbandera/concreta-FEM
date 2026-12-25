@@ -1586,6 +1586,8 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .banco-croquis[data-editable] [data-ruta] { cursor: pointer; }
 .banco-croquis[data-editable] .ca-entrada[data-ruta]:hover { text-decoration: underline; }
 .despiece-secciones svg [data-ruta] { cursor: pointer; }
+/* Lo de la pieza de antes, mientras llega lo de la nueva: si llega enseguida, ni se nota */
+.ficha-cuerpo[data-llegando] { opacity: .35; transition: opacity .15s .12s; }
 .banco-comprobaciones[data-cargando] { opacity: .6; transition: opacity .2s .25s; }
 /* MU5 §16: el cuadro de despiece del muro y de su zapata corrida, bajo su croquis */
 .despiece-cuadro { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; overflow-x: auto; }

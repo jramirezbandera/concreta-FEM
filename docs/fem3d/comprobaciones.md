@@ -2097,6 +2097,8 @@ Pedido por el usuario: lo que quedaba de la lista de mejoras visuales (CO6-f). L
 
 **No hecho:** el largo de las barras, las esperas y el desarrollo del cerco (van con el plano, PL4), e imprimirlo.
 
+**De una pieza a otra, sin parpadeo (2026-12-25, de la prueba de uso).** Al cambiar de pilar, Propiedades volvía un momento al resumen del tipo («Las más justas») hasta que llegaba la ficha. Ahora el nombre, el estado y el aprovechamiento salen de la tabla en el acto, y el dibujo y las comprobaciones de la pieza anterior se quedan atenuados, sin poderse pulsar, hasta que llegan los suyos (`Ficha`, en `Comprobacion.tsx`). Vale para todas las pestañas.
+
 ### 8.61 Los cercos interiores de los pilares (2026-12-24, PL4-2)
 
 El armado de un pilar sólo tenía el cerco de fuera. La norma dice (CE Anejo 19 §9.5.3(6), leído en el BOE): «Toda barra o grupos de barras longitudinales colocadas en una esquina deben estar sujetas mediante una armadura transversal. Ninguna barra de la zona de compresión debe estar a una distancia superior a 150 mm de otra que se encuentre sujeta». El cálculo no cambia.
