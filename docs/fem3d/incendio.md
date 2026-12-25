@@ -200,7 +200,7 @@ De la prueba de uso: en una pieza con R 90, el incendio sólo salía en un recua
   - el acero, el aislamiento;
   - un sistema ensayado, su R.
 - **En la madera pueden mandar** (`src/visor/incendioParte.ts`): si una va más justa que las de en frío, es la que sale en la lista, en la cabecera, en los colores de la planta y en la hoja. Si no queda sección, manda siempre. En el hormigón y el acero no compiten: el cociente de una tabla es de medidas, no de esfuerzos.
-- **Una pieza que cumple y no llega a su R** sale como «Necesita protección», en ámbar, y se cuenta aparte. Sigue sin ser un «no cumple» (IN-b).
+- **Una pieza que cumple y no llega a su R** sale como «Necesita protección», en ámbar, y se cuenta aparte. Sigue sin ser un «no cumple» (IN-b): **confirmado por el usuario el mismo día.**
 - **Se despliegan** como las demás (`justificar/incendio.ts`): lo que se quema en esos minutos con la placa puesta, la comprobación con lo que queda y de qué hipótesis sale. Se comparan con el número de la comprobación (JU).
 - **En la hoja en PDF,** la R que se pide y hasta dónde llega en la cabecera, sus filas en la tabla y el desarrollo de la que manda.
 - **`fem comprobar <pieza>`** da también esas `filas` dentro de `incendio`. `cumple`, `aprovechamiento` y `manda` siguen siendo los de la estructura.
