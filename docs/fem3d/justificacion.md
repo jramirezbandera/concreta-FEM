@@ -219,7 +219,8 @@ El cálculo y las comprobaciones no cambian.
 - **Toda la cimentación:** las combinadas, las corridas (con sus esquinas, sus juntas y la común), las centradoras y las
   de atado, y los encepados de micropilotes, sueltos y corridos. La ficha del micropilote de la obra lleva al encepado
   donde manda.
-- **Las escaleras:** la losa, el murete y la viga del rellano.
+- **Las escaleras:** la losa, el murete, la viga del rellano y, si va unida a los forjados, lo que se lleva del sismo
+  (ES4), con lo de las cargas y lo del sismo por separado.
 
 **Cómo:** quien comprueba apunta con qué ha sacado cada fila (`src/comprobaciones/origenFila.ts`, fuera de la fila: no
 cambia ningún resultado), y `justificar/` vuelve a comprobar la pieza, busca la fila y la desarrolla. Así una regla de
@@ -238,6 +239,6 @@ el worker por su lado, y al desplegar una fila decía que había cambiado. Se pi
 
 - en una corrida, lo que junta un tramo entero o dos (el vuelco como sólido, las esquinas): suma ventanas, no sale de
   una sección;
-- en una escalera, el momento mínimo de arriba en los apoyos, que no es el de esa sección; el desarrollo lo dice.
+- en una escalera, el momento mínimo de arriba en los apoyos, que no es el de esa sección (el desarrollo lo dice), y lo del sismo.
 
 **No hecho:** los bancos de Chrome y el incendio, que va aparte del «cumple». Una sección a prueba tampoco lo enseña hasta que se usa.

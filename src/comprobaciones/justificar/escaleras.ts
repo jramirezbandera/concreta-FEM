@@ -9,8 +9,11 @@ import { areaCada } from "../comprobar/chapas.ts";
 import { CUANTIA_REPARTO, type FilaEscalera, type OrigenEscalera } from "../escaleras.ts";
 import type { BarrasCada } from "../armado.ts";
 import type { FilaFabrica, OrigenFabrica } from "../fabrica/comprobar.ts";
+import type { OrigenSismoEscalera } from "../escalerasSismo.ts";
+import { getConcrete, getFyd } from "../concreta/data/materials.ts";
 import { origenDe } from "../origenFila.ts";
-import { Desarrollo } from "./desarrollo.ts";
+import { Desarrollo, NoCuadra } from "./desarrollo.ts";
+import { bloqueAgotamiento } from "./seccionAgotada.ts";
 import { desarrolloFabrica } from "./fabrica.ts";
 import { desarrolloLosa, type DesarrolloLosa } from "./losas.ts";
 import { desarrolloViga, flechaFisurada } from "./vigas.ts";
@@ -77,8 +80,9 @@ export interface DesarrolloEscalera {
 
 export function desarrolloEscalera(fila: FilaEscalera): DesarrolloEscalera | null {
   if (fila.id.startsWith("murete/")) return desarrolloFabrica(fila as unknown as FilaFabrica);
-  const o = origenDe<OrigenEscalera>(fila);
+  const o = origenDe<OrigenEscalera | OrigenSismoEscalera>(fila);
   if (!o) return null;
+  if (o.que === "sismo") return sismo(o);
   if (o.que === "losa") {
     const r = desarrolloLosa(o.D, o.a, o.n);
     return r && { ...r, cara: /sup/.test(fila.id) ? "superior" : "inferior" };
@@ -130,4 +134,66 @@ export function desarrolloEscalera(fila: FilaEscalera): DesarrolloEscalera | nul
       d.paso("u2", "η_{todas}", "N*1000/((As + Ac)*fyd)");
       return { d, u: d.paso("u", "η", "max(u1, u2)", "", { ...uso, articulo: `${A}§6.1` }) };
   }
+}
+
+/** ES4: la losa de una escalera unida a los forjados, con lo que el sismo le echa en su peor corte. */
+function sismo(o: OrigenSismoEscalera): { d: Desarrollo; u: number; limita?: string } {
+  const d = new Desarrollo();
+  const { c, h, fck } = o;
+  const m = getConcrete(fck);
+  const barras = (id: string, sub: string, b: BarrasCada, que: string) => d.paso(id, `A_{s${sub}}`, `pi*${b.diametro}^2/4*1000/${b.separacion}`, "mm²/m", { que: `${que}, Ø${b.diametro}/${b.separacion}`, modulo: areaCada(b) });
+  const nota = "Unida a los forjados, la escalera se lleva parte del sismo. Las cargas y el sismo se suman con el signo peor.";
+  if (o.fila === "cortante") {
+    d.bloque("Lo que se le pide", { nota });
+    d.dato("Vc", "V_{cargas}", c.V, "kN/m", { que: "De las cargas que acompañan al sismo" });
+    d.dato("Vs", "V_{sismo}", c.v, "kN/m", { que: "Del sismo, con todos sus modos" });
+    d.paso("V", "V_{Ed}", "Vc + Vs", "kN/m");
+    d.dato("n", "n", c.n, "kN/m", { que: "Lo que el sismo tira de la losa" });
+    d.bloque("Lo que aguanta sin cercos");
+    d.dato("h", "h", h, "mm", { que: "Canto" });
+    d.dato("d", "d", o.tira.d, "mm", { que: "Canto útil" });
+    d.dato("fck", "f_{ck}", fck, "N/mm²", { que: "Hormigón" });
+    barras("As", "", o.tira.b, "Las barras que traccionan");
+    d.paso("k", "k", "min(1 + sqrt(200/d), 2)", "", { que: "Por el canto", articulo: `${A}§6.2.2(1)` });
+    d.paso("rho", "ρ_{l}", "min(As/(1000*d), 0.02)", "", { que: "Cuantía" });
+    d.paso("v1", "v_{1}", "0.18/1.5*k*(100*rho*fck)^(1/3)", "N/mm²");
+    d.paso("v2", "v_{mín}", "0.051/1.5*k^1.5*sqrt(fck)", "N/mm²", { que: "Lo que aguanta como mínimo", articulo: `${A}(6.3N)` });
+    d.paso("VR", "V_{Rd,c}", "max(0, max(v1, v2)*d - 0.15*n/h*d)", "kN/m", { que: "El tiro le quita resistencia", articulo: `${A}§6.2.2(1)`, modulo: o.VRd });
+    d.bloque("Comparación");
+    return { d, u: o.VRd > 0 ? d.paso("u", "η", "V/VR", "", uso) : Infinity };
+  }
+  const { abajo, tira, otra, n, r } = o;
+  d.bloque("Momento", { nota });
+  d.dato("Mc", "M_{cargas}", abajo ? c.inferior : c.superior, "kN·m/m", { que: `De las cargas que acompañan al sismo, en la cara de ${abajo ? "abajo" : "arriba"}${abajo ? "" : "; en un forjado, al menos un cuarto del del vano"}` });
+  d.dato("Ms", "M_{sismo}", c.m, "kN·m/m", { que: "Del sismo, con lo que retuerce la losa" });
+  d.paso("M", "M_{Ed}", "Mc + Ms", "kN·m/m");
+  d.bloque("Lo que el sismo tira o aprieta", { nota: "En el plano de la losa trabaja como una viga muy ancha: las barras de todo su ancho se reparten el tiro y el momento." });
+  d.dato("n", "n", c.n, "kN/m", { que: "Axil medio del corte" });
+  d.dato("mz", "m_{z}", c.mz, "kN/m", { que: "Momento en el plano de la losa, entre el cuadrado de su ancho" });
+  d.dato("n12", "n_{12}", c.n12, "kN/m", { que: "Rasante" });
+  d.dato("h", "h", h, "mm", { que: "Canto" });
+  d.dato("fcd", "f_{cd}", m.fcd, "N/mm²", { que: `Hormigón de f_{ck} = ${fck} N/mm², con γ_{c} = 1,5` });
+  d.paso("F", "F_{c}", "0.8*fcd*h", "kN/m", { que: "Lo que resiste comprimido el hormigón" });
+  if (!Number.isFinite(n)) {
+    d.paso("dm", "2·m_{z}", "2*mz", "kN/m", { que: "Pasa de lo que resiste el hormigón: ninguna armadura basta" });
+    return { d, u: Infinity };
+  }
+  d.paso("a", "N_{Ed}", "max(n + n12, (n + 2*mz)/(1 - 2*mz/F))", "kN/m", { que: n < 0 ? "Tiro por metro" : "Apretón por metro", articulo: `${A}§6.1`, modulo: Math.abs(n) });
+  d.bloque("Sección de 1 m de losa");
+  barras("As", "", tira.b, `Las barras de ${abajo ? "abajo" : "arriba"}`);
+  d.dato("d", "d", tira.d, "mm", { que: "Su canto útil" });
+  barras("Ao", ",otra", otra.b, `Las de ${abajo ? "arriba" : "abajo"}`);
+  d.dato("do", "d_{otra}", otra.d, "mm", { que: "Su canto útil, desde la cara contraria" });
+  d.paso("fyd", "f_{yd}", `${o.fyk}/1.15`, "N/mm²", { que: "Acero", modulo: getFyd(o.fyk) });
+  if (n < 0) d.paso("NRt", "N_{Rt}", "(As + Ao)*fyd/1000", "kN/m", { que: "El tiro que agota solo todas las barras", modulo: r!.NtRd });
+  if (r!.mode !== "ok" || !(r!.MRd > 0)) {
+    d.bloque("Agotamiento de la sección", { nota: `${n < 0 ? "El tiro" : "El apretón"} solo ya agota la sección: no queda momento que resistir.` });
+    return { d, u: Infinity };
+  }
+  const R = bloqueAgotamiento(d, { b: 1000, h, fcd: m.fcd, fyd: getFyd(o.fyk), epsC2: m.eps_c2, epsCu: m.eps_cu, nExp: m.n, barras: [{ v: h / 2 - tira.d, w: 0, area: areaCada(tira.b) }, { v: otra.d - h / 2, w: 0, area: areaCada(otra.b) }] }, n, 1, 0, { por: "/m", nombres: [abajo ? "Las de abajo" : "Las de arriba", abajo ? "Las de arriba" : "Las de abajo"], dibujo: false });
+  if (Math.abs(R - r!.MRd) > 2e-3 * R + 0.01) throw new NoCuadra(`el momento de la sección es ${R} y la comprobación toma ${r!.MRd}`);
+  d.dato("MR", "M_{Rd}", r!.MRd, "kN·m/m", { que: "El de la comprobación" });
+  d.bloque("Comparación");
+  const u = d.paso("u", "η", n < 0 ? "max(M/MR, a/NRt)" : "M/MR", "", uso);
+  return { d, u, limita: n < 0 && d.valor("a") / d.valor("NRt") > d.valor("M") / r!.MRd ? "el tiro solo, en todas las barras" : "la flexión con su axil" };
 }

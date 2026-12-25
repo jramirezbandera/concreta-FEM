@@ -5,6 +5,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { consultasDe } from "../../../validacion/ae/congelar.ts";
 import type { Escalera, ModeloFisico, Vec2 } from "../../compilador/fisico.ts";
 import { iniciarNucleo } from "../../nucleo/index.ts";
+import { conDato } from "../../../validacion/es/sismo.ts";
 import { comprobarEscaleras } from "../escaleras.ts";
 import type { FabricaObra } from "../fabrica/datos.ts";
 import { justificarEscalera } from "./index.ts";
@@ -34,7 +35,7 @@ function edificio(e: Escalera, hueco = rect(1, 4.24, 1, 3.1), mas: Record<string
     ...mas,
   } as unknown as ModeloFisico;
 }
-const SISMO = { acciones: { sismo: { ab: 0.12, K: 1, terreno: "II", mu: 2 } } };
+const SISMO = { acciones: { sismo: { ab: 0.12, K: 1, terreno: "II", mu: 2, escaleras: true } } };
 const VIGA = { en: "fondo", apoyo: "viga", pilares: ["E1", "E2"], b: 0.25, h: 0.3 };
 const CASOS: [string, () => ModeloFisico, FabricaObra?][] = [
   ["en U, con murete", () => edificio(U)],
@@ -43,6 +44,8 @@ const CASOS: [string, () => ModeloFisico, FabricaObra?][] = [
   ["en U, con viga entre pilares", () => edificio({ ...U, rellano: VIGA } as unknown as Escalera, undefined, {}, [["E1", 4.24, 0.7], ["E2", 4.24, 3.4]])],
   ["en L", () => edificio(con({ forma: "L", tabicas: [10, 8], canto: 0.18, uso: 6 }), [[1, 1], [4.52, 1], [4.52, 3.96], [3.52, 3.96], [3.52, 2], [1, 2]]), { control: "II", ejecucion: "C" }],
   ["en C, con murete de bloque", () => edificio(con({ forma: "C", ojo: undefined, tabicas: [6, 6, 6], uso: 12 }), rect(1, 3.4, 1, 4.4), {}, [], { pieza: "bloque-hueco", fk: 3 })],
+  ["en U, unida a los forjados, con sismo", () => conDato("murete", "medio")],
+  ["en U entre lados, con más sismo", () => edificio(con({ deslizante: false, canto: 0.2 }, "lados"), undefined, SISMO)],
   ["recta, de un tramo", () => edificio({ ...U, forma: "recta", tabicas: [18], rellano: undefined, giro: undefined, huella: 0.25, canto: 0.2, bordes: {} } as unknown as Escalera, rect(1, 5.25, 1, 2))],
 ];
 const vistas = new Set<string>();
@@ -74,7 +77,7 @@ it.each(CASOS)("%s", (_, modelo, fabrica) => {
 }, 240_000);
 afterAll(() => {
   if (casos < CASOS.length) return;
-  for (const id of ["losa/reparto", "losa/reparto-separacion", "losa/sujeta", "losa/flecha-total", "losa/flecha-activa", "murete/compresion/cabeza", "murete/compresion/centro", "murete/compresion/pie", "murete/esbeltez", "murete/espesor", "murete/sismo/espesor", "murete/sismo/altura"]) expect(vistas.has(id), `${id} · ${[...vistas].join(" ")}`).toBe(true);
+  for (const id of ["losa/sismo-inferior", "losa/sismo-superior", "losa/sismo-cortante", "losa/sismo-rellano-inferior", "losa/reparto", "losa/reparto-separacion", "losa/sujeta", "losa/flecha-total", "losa/flecha-activa", "murete/compresion/cabeza", "murete/compresion/centro", "murete/compresion/pie", "murete/esbeltez", "murete/espesor", "murete/sismo/espesor", "murete/sismo/altura"]) expect(vistas.has(id), `${id} · ${[...vistas].join(" ")}`).toBe(true);
   expect([...vistas].some((x) => x.startsWith("viga/"))).toBe(true);
   for (const id of ["losa/x-inf/bending", "losa/x/shear", "losa/y-inf/bending", "murete/compresion/pie", "viga/centro/inf-bending", "viga/inicio/shear"]) expect(desglosadas.has(id), id).toBe(true);
 });

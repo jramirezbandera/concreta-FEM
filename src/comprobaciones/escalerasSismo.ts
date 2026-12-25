@@ -26,6 +26,7 @@ import { vrdcCara } from "./comprobar/losas.ts";
 import { capacidadFranja } from "./comprobar/muros.ts";
 import { getConcrete } from "./concreta/data/materials.ts";
 import type { Combinacion, FilaEscalera, GrupoEscalera } from "./escaleras.ts";
+import { apuntar } from "./origenFila.ts";
 
 /** Un corte de un tramo o de un rellano, con lo de las cargas de la situación sísmica y lo del sismo. Por metro de ancho. */
 export interface CorteSismo {
@@ -257,6 +258,12 @@ export function sismoDeEscalera(q: Consultas, e: EscaleraCalculada): SismoEscale
   return { cortes: sinCubiertos(cortes), murete, combinaciones, levanta };
 }
 
+/** JU5: con qué se ha sacado una fila (`justificar/escaleras.ts`): su corte, las barras de la cara que tracciona y las de la otra, con su canto útil. mm y kN/m. */
+export type OrigenSismoEscalera = { que: "sismo"; c: CorteSismo; h: number; fck: number; fyk: number; tira: { b: BarrasCada; d: number } } & (
+  | { fila: "flexion"; abajo: boolean; otra: { b: BarrasCada; d: number }; /** < 0, tira. */ n: number; r: ReturnType<typeof capacidadFranja> | null }
+  | { fila: "cortante"; VRd: number }
+);
+
 /** Las filas del sismo de la losa con un armado, y lo que no se puede dar por comprobado. */
 export function filasSismoEscalera(s: SismoEscalera, canto: number, material: Extract<Material, { tipo: "hormigon" }>, a: ArmadoEscalera, datos?: DatosArmado): { filas: FilaEscalera[]; pendientes: string[] } {
   const k = { ...DATOS_ARMADO, ...datos };
@@ -271,10 +278,11 @@ export function filasSismoEscalera(s: SismoEscalera, canto: number, material: Ex
   };
   const n1 = (x: number) => x.toFixed(1).replace(".", ",");
   const peor = new Map<string, FilaEscalera>();
-  const poner = (f: Omit<FilaEscalera, "aprovechamiento" | "estado" | "planta" | "franja" | "x" | "comb">, u: number, c: CorteSismo) => {
+  const poner = (f: Omit<FilaEscalera, "aprovechamiento" | "estado" | "planta" | "franja" | "x" | "comb">, u: number, c: CorteSismo, origen: OrigenSismoEscalera) => {
     const antes = peor.get(f.id);
     if (antes && (antes.aprovechamiento === null || u <= antes.aprovechamiento)) return;
     const fila: FilaEscalera = { ...f, aprovechamiento: Number.isFinite(u) ? u : null, estado: estadoCapas(u), planta: c.planta, franja: c.franja, x: c.x, comb: c.comb };
+    apuntar(fila, origen);
     peor.set(f.id, fila);
   };
   let apriete = 0;
@@ -288,14 +296,14 @@ export function filasSismoEscalera(s: SismoEscalera, canto: number, material: Ex
       for (const n of [-axil, axil]) {
         const r = Number.isFinite(n) ? capacidadFranja(seccion, n) : { mode: "nd-max", MRd: 0, NtRd: 0 };
         const u = r.mode === "ok" && r.MRd > 0 ? Math.max(M / r.MRd, n < 0 ? -n / r.NtRd : 0) : Infinity;
-        poner({ id: `losa/sismo-${c.barras === "principal" ? "" : "rellano-"}${abajo ? "inferior" : "superior"}`, descripcion: `Con el sismo, unida a los forjados: flexión con su ${n < 0 ? "tiro" : "apretón"} en las barras de ${abajo ? "abajo" : "arriba"}, ${que}`, articulo: "CE Anejo 19 §6.1; NCSE-02 4.2.4", valor: Number.isFinite(n) ? `M = ${n1(M)} kN·m/m con N = ${n1(Math.abs(n))} kN/m` : `M = ${n1(M)} kN·m/m, y en su plano más de lo que resiste el hormigón`, limite: `${n1(r.MRd)} kN·m/m`, grupo: tira.grupo }, u, c);
+        poner({ id: `losa/sismo-${c.barras === "principal" ? "" : "rellano-"}${abajo ? "inferior" : "superior"}`, descripcion: `Con el sismo, unida a los forjados: flexión con su ${n < 0 ? "tiro" : "apretón"} en las barras de ${abajo ? "abajo" : "arriba"}, ${que}`, articulo: "CE Anejo 19 §6.1; NCSE-02 4.2.4", valor: Number.isFinite(n) ? `M = ${n1(M)} kN·m/m con N = ${n1(Math.abs(n))} kN/m` : `M = ${n1(M)} kN·m/m, y en su plano más de lo que resiste el hormigón`, limite: `${n1(r.MRd)} kN·m/m`, grupo: tira.grupo }, u, c, { que: "sismo", fila: "flexion", c, h, fck: material.fck, fyk: k.fyk, abajo, tira, otra, n, r: r.mode === "nd-max" && !Number.isFinite(n) ? null : (r as ReturnType<typeof capacidadFranja>) });
       }
     }
     // El cortante sin cercos, con lo que le quita el tiro (CE Anejo 19 §6.2.2)
     const debil = c.inferior + c.m >= c.superior + c.m ? inf : sup;
     const VRd = Math.max(0, vrdcCara({ As: areaCada(debil.b), d: debil.d }, 1000, material.fck) - 0.15 * (c.n / h) * debil.d);
     const V = c.V + c.v;
-    poner({ id: "losa/sismo-cortante", descripcion: "Con el sismo, unida a los forjados: cortante sin cercos, con el tiro", articulo: "CE Anejo 19 §6.2.2; NCSE-02 4.2.4", valor: `${n1(V)} kN/m`, limite: `${n1(VRd)} kN/m`, grupo: "seccion" }, VRd > 0 ? V / VRd : Infinity, c);
+    poner({ id: "losa/sismo-cortante", descripcion: "Con el sismo, unida a los forjados: cortante sin cercos, con el tiro", articulo: "CE Anejo 19 §6.2.2; NCSE-02 4.2.4", valor: `${n1(V)} kN/m`, limite: `${n1(VRd)} kN/m`, grupo: "seccion" }, VRd > 0 ? V / VRd : Infinity, c, { que: "sismo", fila: "cortante", c, h, fck: material.fck, fyk: k.fyk, tira: debil, VRd });
   }
   const pendientes = apriete > COMPRESION_ESCALERA * fcd * h ? [`el sismo la aprieta entre los forjados con ${Math.round(apriete)} kN/m, más de una décima parte de lo que resiste su hormigón: trabaja como un puntal, y su pandeo no se comprueba`] : [];
   return { filas: [...peor.values()], pendientes };
