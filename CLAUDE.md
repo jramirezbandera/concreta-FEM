@@ -1783,6 +1783,7 @@
   - **El armado,** en `armado.chapas.<paño>`: puntales al hormigonar, malla y negativos. Con el Anejo 30 §9 del Código.
   - **No hace** el reparto de un tabique a lo largo de los nervios (va entero a una franja), el fuego, los conectores ni los planos.
   - **Por confirmar por el usuario:** UN4-a…UN4-h. Los bancos de Chrome no se han pasado.
+- **2026-12-24: la herramienta Viga corta en todo pilar que el eje de la viga pisa,** no sólo en los que lo atraviesa por su punto fijo (de la prueba de uso: en un perímetro de cuatro clics, unas vigas salían en tramos y otras no). El eje no se mueve.
 - **2026-12-25: plan de la fase ES, las escaleras en versión básica** (`docs/fem3d/escaleras.md`). **ES-a…ES-g, aprobadas por el usuario el mismo día;** ES4 (el sismo) va al final, tras probar ES3 en una obra.
   - **Medido** (`validacion/es/`): metida en la malla del edificio, la escalera le quita al murete del rellano tres cuartas partes de su carga; como viga quebrada que desliza, la cuenta de siempre es exacta.
   - **Cuenta en el sismo:** una recta se lleva el 57 % de la fuerza en un edificio de pórticos; una de ida y vuelta, del 1 al 23 %. La NCSE-02 (4.2.4) pide meterla en el modelo o que no participe.

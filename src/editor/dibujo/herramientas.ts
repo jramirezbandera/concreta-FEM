@@ -38,7 +38,7 @@ import type { ObraProyecto } from "../../agente/obra.ts";
 import type { PlantillaVigaCimentacion } from "../vigasCimentacion.ts";
 import type { ArmadoProyecto } from "../../agente/armaduraBase.ts";
 import { rotuloCota } from "../../agente/render/ejes.ts";
-import { anchoViga, huellaSeccion, PlantaFisica } from "../../agente/render/modelo.ts";
+import { anchoViga, ejeSeccion, huellaSeccion, PlantaFisica } from "../../agente/render/modelo.ts";
 import { direccionEjes, ejesDe, letraEje, proponerEjes } from "../../compilador/ejes.ts";
 import type { EjeReplanteo, ModeloFisico, Pilar, PuntoFijo, Vec2, Viga } from "../../compilador/fisico.ts";
 import type { Operacion } from "../operaciones.ts";
@@ -76,7 +76,7 @@ export interface PlantillaViga {
   alinear?: Alinear;
   /**
    * Una viga por tramo (por defecto, sí; de la prueba de uso): lo dibujado se corta en cada clic y en
-   * cada pilar que la línea atraviesa por su punto fijo. Con false, una sola viga con todos los
+   * cada pilar que la viga atraviesa, pase o no por su punto fijo. Con false, una sola viga con todos los
    * tramos, como antes. Para el cálculo da lo mismo (el compilador parte la viga en los pilares
    * igual): en la retícula con núcleo de A2 partida así, las mismas reacciones totales y el mismo
    * peso, y cada apoyo a ≤ 1,1e-5 de su Fz (la malla junto a los cortes cambia un poco).
@@ -412,7 +412,7 @@ function enHuella(pl: PlantaFisica, id: string, q: Vec2): boolean {
 
 /**
  * Dónde se corta lo dibujado en una viga por tramo: los índices de todos los puntos interiores, los
- * pinchados y los pilares que atraviesa (con `conPilaresDelTramo` ya aplicado), así que cada clic y
+ * pinchados y los pilares que atraviesa (con `puntosPorVanos` ya aplicado), así que cada clic y
  * cada pilar empiezan una viga (de la prueba de uso: una viga larga de varios tramos da unos
  * resultados ilegibles). Un trozo que queda entero dentro de la huella de un pilar (dibujado hasta la
  * cara de fuera del pilar de borde, o un clic en la huella junto a su punto fijo) no es un tramo: sin
@@ -442,6 +442,51 @@ function puntosViga(ctx: ContextoHerramienta, puntos: readonly PuntoDibujo[]): V
   if (!t.alinear || t.alinear === "eje" || puntos.length < 2) return puntos.map((x) => x.p);
   const b = anchoViga(ctx.modelo.secciones.find((x) => x.id === t.seccion));
   return alinearACara(ctx.modelo, ctx.planta, puntos, t.alinear, b);
+}
+
+/**
+ * Los puntos de una viga por tramos, con los pilares que atraviesa: `dibujados`, en la línea que se
+ * dibuja, y `eje`, los de la viga (con `alinear`), uno a uno. Primero los que la línea atraviesa por
+ * su punto fijo, con el punto exacto del pilar (`conPilaresDelTramo`); después, sobre el eje ya
+ * colocado, los demás: los que tienen en su huella el pie de la perpendicular desde el centro de su
+ * sección, y ahí se cortan. Son los de fachada con el punto fijo en la cara de fuera, dibujados por los
+ * centros de los de esquina (de la prueba de uso: salían vigas de varios vanos). El eje no se mueve.
+ */
+export function puntosPorVanos(ctx: ContextoHerramienta, puntos: readonly PuntoDibujo[]): { dibujados: PuntoDibujo[]; eje: Vec2[] } {
+  const ps = conPilaresDelTramo(ctx.modelo, ctx.planta, puntos);
+  const qs = puntosViga(ctx, ps);
+  const pl = new PlantaFisica(ctx.modelo, ctx.planta);
+  const pilares = pl.pilares().map(({ p, seccion }) => ({ id: p.id, c: ejeSeccion(p, seccion) }));
+  if (!pilares.length || ps.length < 2) return { dibujados: ps, eje: qs };
+  const dibujados: PuntoDibujo[] = [ps[0]!];
+  const eje: Vec2[] = [qs[0]!];
+  for (let k = 1; k < ps.length; k++) {
+    const [a, b] = [qs[k - 1]!, qs[k]!];
+    const extremos = [ps[k - 1]!, ps[k]!];
+    const dentro: { t: number; id: string; c: Vec2; q: Vec2 }[] = [];
+    for (const { id, c } of pilares) {
+      const { t, q } = pie(c, a, b);
+      if (!(t > 0 && t < 1) || !enHuella(pl, id, q)) continue;
+      // Un extremo del tramo en ese pilar ya corta en él
+      if (extremos.some((x) => x.pilar === id || enHuella(pl, id, x.p)) || enHuella(pl, id, a) || enHuella(pl, id, b)) continue;
+      dentro.push({ t, id, c, q });
+    }
+    dentro.sort((x, y) => x.t - y.t);
+    for (const { id, c, q } of dentro) {
+      dibujados.push({ p: pie(c, ps[k - 1]!.p, ps[k]!.p).q, pilar: id });
+      eje.push(q);
+    }
+    dibujados.push(ps[k]!);
+    eje.push(b);
+  }
+  return { dibujados, eje };
+}
+
+/** El pie de la perpendicular desde c a la recta ab (exacto en una según X o según Y) y su parámetro. */
+function pie(c: Vec2, a: Vec2, b: Vec2): { t: number; q: Vec2 } {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const t = ((c[0] - a[0]) * dx + (c[1] - a[1]) * dy) / (dx * dx + dy * dy);
+  return { t, q: dy === 0 ? [c[0], a[1]] : dx === 0 ? [a[0], c[1]] : [a[0] + t * dx, a[1] + t * dy] };
 }
 
 // ─── El paso de cada herramienta ────────────────────────────────────────────────────────────────
@@ -550,9 +595,8 @@ function pasoViga(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta): P
         const viga: Viga = { id, planta: ctx.planta, puntos: puntosViga(ctx, e.puntos), seccion: s!, ...unionesPorMadera(ctx.modelo, s), ...posicion };
         return { estado: ESTADO_INICIAL, hecho: { operacion: { op: "crear", coleccion: "vigas", objeto: viga as unknown as Objeto }, etiqueta: `Viga ${id}` } };
       }
-      // Una viga por tramo: se corta en cada clic y en cada pilar interior (alineada a una cara, con los mismos vértices)
-      const ps = conPilaresDelTramo(ctx.modelo, ctx.planta, e.puntos);
-      const qs = puntosViga(ctx, ps);
+      // Una viga por tramo: se corta en cada clic y en cada pilar que atraviesa (alineada a una cara, con los mismos vértices)
+      const { dibujados: ps, eje: qs } = puntosPorVanos(ctx, e.puntos);
       const ocupados = new Set<string>();
       const ops: Operacion[] = [];
       let i0 = 0;
@@ -605,7 +649,7 @@ export function borrador(h: NombreHerramienta, e: EstadoHerramienta, cursor: Vec
     r.lineas.push(ps.map((x) => x.p));
     const t = ctx.plantillas.viga;
     // Por vanos: los puntos son también los pilares que atraviesa (donde se cortará)
-    if (t.porVanos !== false && ps.length > 1) r.puntos = conPilaresDelTramo(ctx.modelo, ctx.planta, ps).map((x) => x.p);
+    if (t.porVanos !== false && ps.length > 1) r.puntos = puntosPorVanos(ctx, ps).dibujados.map((x) => x.p);
     if (t.alinear && t.alinear !== "eje" && ps.length > 1) r.lineas.push(puntosViga(ctx, ps));
   }
   if (esPieza(h)) borradorPieza(h, e, cursor, ctx, r, crudo);
