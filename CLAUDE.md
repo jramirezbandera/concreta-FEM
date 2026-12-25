@@ -1817,7 +1817,7 @@
   - **La escalera** lleva sus filas `losa/sismo-…` (`src/comprobaciones/escalerasSismo.ts`) y se arma con ellas.
   - **Contrastado** con la escalera mallada en el edificio: la fuerza que se lleva, a menos de 1,5 puntos.
   - **Sigue «sin comprobar»,** si se pide, con el rellano en una viga entre pilares.
-  - **Por confirmar por el usuario:** ES4-a…ES4-c. Los bancos de Chrome no se han pasado.
+  - **ES4-a…ES4-c, confirmadas por el usuario el mismo día.** Los bancos de Chrome no se han pasado.
 - **2026-12-25: CO2-p, las vigas estrechas con una sola barra por cara** (de la prueba de uso: una pérgola de 12 × 30; `comprobaciones.md` §8.69). Una arriba y otra abajo, con ganchos de una rama (`ramas: 1`) en vez de cercos. El cálculo no cambia.
   - **Se propone sólo donde no caben dos.** No vale en vigas de más de 15 cm ni para armar una torsión.
   - **Quien lea `cerco` de `seccionVigaArmada`** tiene que mirar `gancho`: entonces no es un rectángulo cerrado.
@@ -1834,7 +1834,7 @@
   - **«Hoja en PDF»** en el banco de armado de Comprobación y `fem justificar` (también en el MCP; con `--pasos`, el desarrollo en la respuesta): la tabla de sus comprobaciones y el desarrollo de la que manda de cada clase, o de todas.
   - **`src/hojas/`** (puro) la compone y el PDF es el de los planos. Un carácter que su letra no tiene es un error: se cambia en `SIN_LETRA` (`flujo.ts`).
   - **Quien añada una comprobación que dependa de los esfuerzos** la pone en `DE_ESFUERZOS` (`src/visor/comprobaciones.ts`): si no, sale como regla de armado y no se desarrolla.
-  - **Por confirmar por el usuario:** JU6-a, que por defecto vaya sólo la que manda de cada clase. Los bancos de Chrome no se han pasado.
+  - **JU6-a, confirmada por el usuario el mismo día:** por defecto va sólo la que manda de cada clase. Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
   - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);

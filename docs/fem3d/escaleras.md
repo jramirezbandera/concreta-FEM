@@ -331,4 +331,4 @@ El desplazamiento de la cabeza, a menos del 2 % en la recta y del 9 % en la de i
 - **Coste:** se calcula dos veces. En el edificio de 7 plantas con una escalera, 64 s por la terminal y los resultados pasan de unos 730 MB a 1 085.
 - Los bancos de Chrome no se han pasado. Mirado a mano en la app con un edificio de tres plantas.
 
-**Por confirmar por el usuario:** ES4-a, el murete sólo sujeta en vertical; ES4-b, el momento en el plano se reparte entre todas las barras; ES4-c, el límite del 10 % al apretón.
+**Confirmadas por el usuario el mismo día:** ES4-a, el murete sólo sujeta en vertical; ES4-b, el momento en el plano se reparte entre todas las barras; ES4-c, el límite del 10 % al apretón.

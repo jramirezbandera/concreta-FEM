@@ -272,4 +272,4 @@ calma, imprimirla o llevarla de anejo.
   bytes cada vez; la CLI, el pedido del worker y el botón, con sus pruebas. Mirada a mano en vigas, pilares, muros y losas.
 - **No hace:** la hoja de toda una pestaña de una vez desde la app (con `fem justificar`, dando las piezas), el
   incendio, ni el dibujo de la armadura de losas, muros y zapatas.
-- **Por confirmar por el usuario:** JU6-a, que por defecto vaya sólo la que manda de cada clase.
+- **JU6-a, confirmada por el usuario el mismo día:** por defecto va sólo la que manda de cada clase.
