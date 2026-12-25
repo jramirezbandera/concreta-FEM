@@ -39,6 +39,9 @@ export interface PlantaEscalera {
 /** Si cada rellano gira en una esquina, cuadrado y sujeto por sus dos bordes de fuera: en L y en C. */
 export const enEsquina = (forma: Escalera["forma"]): boolean => forma === "L" || forma === "C";
 
+/** Si es de madera o metálica: carga el edificio y no se comprueba (`docs/fem3d/escaleras.md` §17). Sólo ellas llevan su peso escrito. */
+export const esLigera = (e: Pick<Escalera, "peso">): boolean => e.peso !== undefined;
+
 /** Lo que mide un rellano en el sentido del primer tramo, m; 0 sin rellano. */
 export const largoRellano = (e: Pick<Escalera, "tabicas" | "forma" | "meseta" | "ancho">): number => (e.tabicas.length < 2 ? 0 : enEsquina(e.forma) ? e.ancho : (e.meseta ?? e.ancho));
 
@@ -219,7 +222,7 @@ export function nivelesEscalera(m: Pick<ModeloFisico, "plantas">, e: Pick<Escale
  * ancho (la mitad a cada lado). z, en la cota de la obra.
  */
 export interface VolumenEscalera {
-  que: "tramo" | "rellano" | "murete" | "viga";
+  que: "tramo" | "rellano" | "murete" | "viga" | "zanca" | "peldano" | "pie";
   /** El forjado al que sube ese trozo. */
   planta: string;
   origen: Vec2;
@@ -234,7 +237,8 @@ export function volumenesEscalera(m: ConForjados & Pick<ModeloFisico, "pilares">
   const r: VolumenEscalera[] = [];
   const rectangulo = (s0: number, s1: number, z0: number, z1: number): Vec2[] => [[s0, z0], [s1, z0], [s1, z1], [s0, z1]];
   const apoyo = e0.rellano;
-  const murete = e0.tabicas.length > 1 && apoyo?.apoyo === "murete" && apoyo.espesor > 0 ? apoyo : null;
+  const ligera = esLigera(e0);
+  const murete = e0.tabicas.length > 1 && ((apoyo?.apoyo === "murete" && apoyo.espesor > 0) || apoyo?.apoyo === "pies") ? apoyo : null;
   const pie = murete?.pie ? nivelesEscalera(m, { desde: murete.pie, hasta: e0.hasta })[0]?.z : undefined;
   /** Hasta dónde llega el murete de cada rellano. */
   const base: number[] = [];
@@ -248,6 +252,11 @@ export function volumenesEscalera(m: ConForjados & Pick<ModeloFisico, "pilares">
     const g = e.canto * Math.hypot(1, t / e.huella);
     let z = abajo.z;
     p.subidas.forEach((x) => {
+      if (ligera) {
+        r.push(...tramoLigero(e, x, arriba.id, z, t, g));
+        z += x.tabicas * t;
+        return;
+      }
       const perfil: Vec2[] = [[0, z - g], [x.largo, z + (x.tabicas - 1) * t - g]];
       for (let i = x.tabicas - 1; i > 0; i--) perfil.push([i * e.huella, z + i * t], [(i - 1) * e.huella, z + i * t]);
       r.push({ que: "tramo", planta: arriba.id, origen: x.origen, d: x.d, ancho: e.ancho, perfil });
@@ -258,11 +267,36 @@ export function volumenesEscalera(m: ConForjados & Pick<ModeloFisico, "pilares">
       zr += e.tabicas[j]! * t;
       const d = p.subidas[0]!.d;
       const medio: Vec2 = [(q[0]![0] + q[3]![0]) / 2, (q[0]![1] + q[3]![1]) / 2];
-      r.push({ que: "rellano", planta: arriba.id, origen: medio, d, ancho: Math.hypot(q[3]![0] - q[0]![0], q[3]![1] - q[0]![1]), perfil: rectangulo(0, p.meseta, zr - e.canto, zr) });
+      const ancho = Math.hypot(q[3]![0] - q[0]![0], q[3]![1] - q[0]![1]);
+      if (!ligera) r.push({ que: "rellano", planta: arriba.id, origen: medio, d, ancho, perfil: rectangulo(0, p.meseta, zr - e.canto, zr) });
+      else {
+        // El tablero, sobre un bastidor
+        const [zt, zb, w] = [zr - TABLERO, zr - e.canto, ZANCA];
+        const comun = { que: "rellano", planta: arriba.id, d } as const;
+        r.push({ ...comun, origen: medio, ancho, perfil: rectangulo(0, p.meseta, zt, zr) });
+        if (zt > zb) {
+          for (const s of [0, p.meseta - w]) r.push({ ...comun, origen: medio, ancho, perfil: rectangulo(s, s + w, zb, zt) });
+          for (const v of [-1, 1]) r.push({ ...comun, origen: [medio[0] - (v * (ancho - w) * d[1]) / 2, medio[1] + (v * (ancho - w) * d[0]) / 2], ancho: w, perfil: rectangulo(w, p.meseta - w, zb, zt) });
+        }
+      }
       if (!murete) return;
       const b0 = (base[j] ??= pie ?? pisoBajo!);
+      const puestos: Vec2[] = [];
       for (const [a, b] of lineas[j]!) {
         const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (murete.apoyo === "pies") {
+          // Uno en cada punta del borde, metido en el rellano
+          const u: Vec2 = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+          const centro: Vec2 = [medio[0] + (p.meseta / 2) * d[0], medio[1] + (p.meseta / 2) * d[1]];
+          const lado = u[0] * (centro[1] - a[1]) - u[1] * (centro[0] - a[0]) >= 0 ? 1 : -1;
+          for (const s of [PIE_DERECHO / 2, L - PIE_DERECHO / 2]) {
+            const c: Vec2 = [a[0] + s * u[0] - (lado * PIE_DERECHO * u[1]) / 2, a[1] + s * u[1] + (lado * PIE_DERECHO * u[0]) / 2];
+            if (!(zr - e.canto > b0) || puestos.some((y) => Math.hypot(y[0] - c[0], y[1] - c[1]) < 2 * PIE_DERECHO)) continue;
+            puestos.push(c);
+            r.push({ que: "pie", planta: arriba.id, origen: [c[0] - (PIE_DERECHO / 2) * u[0], c[1] - (PIE_DERECHO / 2) * u[1]], d: u, ancho: PIE_DERECHO, perfil: rectangulo(0, PIE_DERECHO, b0, zr - e.canto) });
+          }
+          continue;
+        }
         if (zr - e.canto > b0) r.push({ que: "murete", planta: arriba.id, origen: a, d: [(b[0] - a[0]) / L, (b[1] - a[1]) / L], ancho: murete.espesor, perfil: rectangulo(0, L, b0, zr - e.canto) });
       }
       base[j] = Math.max(b0, zr - e.canto);
@@ -276,6 +310,37 @@ export function volumenesEscalera(m: ConForjados & Pick<ModeloFisico, "pilares">
       }
     }
   }
+  return r;
+}
+
+/** Una escalera ligera, dibujada: grueso de las zancas, del tablero de los peldaños y los rellanos, y lado de los pies derechos, m. */
+const ZANCA = 0.05;
+const TABLERO = 0.04;
+const PIE_DERECHO = 0.1;
+
+/** El alzado de una zanca de un tramo de `n` tabicas de `t` y `largo` en planta, que arranca en la cota `z`, y sus peldaños; `g`, su canto en vertical. */
+export function perfilLigero(huella: number, largo: number, n: number, z: number, t: number, g: number): { zanca: Vec2[]; peldanos: Vec2[][] } {
+  const k = t / huella;
+  // Por arriba, la línea de las narices; por abajo, sin bajar de donde arranca
+  const s0 = Math.max(0, (g - t) / k);
+  const abajo: Vec2[] = s0 > 0 ? (s0 < largo ? [[0, z], [s0, z]] : [[0, z]]) : [[0, z + t - g]];
+  const peldanos: Vec2[][] = [];
+  for (let i = 1; i < n; i++) {
+    const [a, b, c] = [(i - 1) * huella, i * huella, z + i * t];
+    peldanos.push([[a, c - TABLERO], [b, c - TABLERO], [b, c], [a, c]]);
+  }
+  return { zanca: [...abajo, [largo, Math.max(z, z + t + largo * k - g)], [largo, z + t + largo * k], [0, z + t]], peldanos };
+}
+
+/** Un tramo de una ligera, desde la cota `z`, con tabicas de `t`: dos zancas de `g` en vertical y los peldaños entre ellas. */
+function tramoLigero(e: Escalera, x: SubidaEscalera, planta: string, z: number, t: number, g: number): VolumenEscalera[] {
+  const r: VolumenEscalera[] = [];
+  const { zanca, peldanos } = perfilLigero(e.huella, x.largo, x.tabicas, z, t, g);
+  for (const v of [-1, 1]) {
+    const m = (v * (e.ancho - ZANCA)) / 2;
+    r.push({ que: "zanca", planta, origen: [x.origen[0] - m * x.d[1], x.origen[1] + m * x.d[0]], d: x.d, ancho: ZANCA, perfil: zanca });
+  }
+  for (const perfil of peldanos) r.push({ que: "peldano", planta, origen: x.origen, d: x.d, ancho: Math.max(0.05, e.ancho - 2 * ZANCA), perfil });
   return r;
 }
 

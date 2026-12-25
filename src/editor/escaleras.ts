@@ -13,12 +13,16 @@ import type { ObraProyecto } from "../agente/obra.ts";
 import { materialPorId, materialPropuesto, MATERIALES_TIPICOS } from "./gestores.ts";
 import type { Operacion } from "./operaciones.ts";
 import type { Objeto } from "./referencias.ts";
-import { abrirConBrochales, aEscuadra, brochalesDe } from "./brochales.ts";
+import { abrirConBrochales, aEscuadra, brochalesDe, familiaDePano } from "./brochales.ts";
 import { idNuevo } from "./tablas.ts";
 import { operacionVigasBorde, proponerVigasBorde } from "./vigasBorde.ts";
 
 /** Lo de Propiedades con la herramienta activa. Lo que falta, por defecto (`conDefecto`). */
 export interface PlantillaEscalera {
+  /** De qué es; por defecto, `tipoPropuesto`. De madera y metálica, ligeras: no se comprueban (`escaleras.md` §17). */
+  tipo?: TipoEscalera;
+  /** Una ligera: lo que pesan su estructura y sus peldaños, kN/m² en planta. */
+  peso?: number;
   forma?: Escalera["forma"];
   desde?: string;
   hasta?: string;
@@ -46,6 +50,7 @@ export interface PlantillaEscalera {
   uso?: number;
   izquierdo?: BordeEscalera;
   derecho?: BordeEscalera;
+  /** Por defecto, `proponeDeslizar`. */
   deslizante?: boolean;
   restringida?: boolean;
   /** Abrir el hueco en los forjados que cruza (por defecto, sí) y ponerle zunchos (por defecto, sí). */
@@ -57,6 +62,32 @@ export interface PlantillaEscalera {
 export const TABICA_MAXIMA = LIMITES_SUA.general.tabicaPublico;
 /** Los anchos y demás medidas con que empieza la herramienta. */
 export const ESCALERA_DEFECTO = { forma: "U", ancho: 1, ojo: 0.1, huella: 0.28, canto: 0.16, solado: 1, uso: 3, espesor: 0.12, b: 0.25, h: 0.35 } as const;
+export type TipoEscalera = "hormigon" | "madera" | "acero";
+/**
+ * Una ligera: el canto de sus zancas, m, y lo que pesa, kN/m² en planta. Son estimaciones para empezar, no de norma: dos zancas de 5 × 25 cm con
+ * peldaños de tabla, y dos UPN 200 con peldaños de chapa. Manda lo que diga quien la fabrica.
+ */
+export const LIGERA_DEFECTO = { canto: 0.25, peso: { madera: 0.5, acero: 1 }, solado: 0 } as const;
+
+/** De qué son los forjados de una planta: `hormigon` si hay una losa o un paño de hormigón. */
+function forjadosDe(m: ModeloFisico, planta: string): Set<string> {
+  return new Set([...(m.losas ?? []).filter((l) => l.planta === planta).map(() => "hormigon"), ...(m.panos ?? []).filter((p) => p.planta === planta).map((p) => familiaDePano(m, p) as string)]);
+}
+
+/** De qué se propone una escalera que llega a esa planta: de madera si lo son todos sus forjados; si no, de hormigón. */
+export function tipoPropuesto(m: ModeloFisico, hasta: string): TipoEscalera {
+  const f = forjadosDe(m, hasta);
+  return f.size === 1 && f.has("madera") ? "madera" : "hormigon";
+}
+
+/** Si a una escalera de hormigón se le propone la junta en su llegada: la estructura o los forjados a los que llega son de madera o de acero, y no tienen con qué sujetarla. */
+export function proponeDeslizar(m: ModeloFisico, hasta: string): boolean {
+  const f = forjadosDe(m, hasta);
+  if (f.size && !f.has("hormigon")) return true;
+  const de = (m.pilares ?? []).map((p) => m.materiales.find((x) => x.id === m.secciones.find((s) => s.id === p.seccion)?.material)?.tipo);
+  return de.length > 0 && de.every((x) => x === "acero" || x === "madera");
+}
+
 /** El material del murete si el modelo no tiene ninguna fábrica: el típico de ladrillo. */
 export const MURETE_DEFECTO = "LP-fk4";
 
@@ -155,20 +186,23 @@ export function datosEscalera(m: ModeloFisico, planta: string, t: PlantillaEscal
   const altos = ns.slice(1).map((x, i) => ({ arriba: x.id, alto: x.z - ns[i]!.z }));
   const en0 = enEsquina(forma) ? "fondo" : (t.en ?? "fondo");
   const { tabicas, pisos } = repartirPisos({ forma, rellano: { en: en0 } as ApoyoRellano }, altos, opcionesPeldanos(t));
-  const idMaterial = materialPorId(m, t.material ?? "") ? t.material! : materialPropuesto(m, "hormigon", obra?.materiales?.forjados);
+  const tipo = t.tipo ?? tipoPropuesto(m, pl.hasta);
+  const ligera = tipo !== "hormigon";
+  // El elegido, si es de los suyos: al cambiar de tipo se propone otro
+  const idMaterial = materialPorId(m, t.material ?? "")?.material.tipo === tipo || (!ligera && materialPorId(m, t.material ?? "")) ? t.material! : materialPropuesto(m, tipo, ligera ? undefined : obra?.materiales?.forjados);
   const nuevos: Material[] = [];
   const usar = (id: string) => {
     const x = materialPorId(m, id);
     if (x?.nuevo && !nuevos.some((y) => y.id === id)) nuevos.push(x.material);
     return x?.material;
   };
-  if (usar(idMaterial)?.tipo !== "hormigon") return { error: "Elija en Propiedades el hormigón de la escalera." };
+  if (usar(idMaterial)?.tipo !== tipo) return { error: `Elija en Propiedades ${ligera ? "el material" : "el hormigón"} de la escalera.` };
   let rellano: ApoyoRellano | undefined;
   if (tabicas.length > 1) {
     const en = en0;
-    // Una viga no puede ir por los dos bordes de fuera de una esquina
-    const apoyo = t.apoyo === "viga" && enEsquina(forma) ? "murete" : (t.apoyo ?? "murete");
-    if (apoyo === "murete") {
+    const apoyo = apoyoDe(t, forma, ligera);
+    if (apoyo === "pies") rellano = { en, apoyo };
+    else if (apoyo === "murete") {
       const id = t.materialMurete && materialPorId(m, t.materialMurete) ? t.materialMurete : (fabricas(m)[0]?.material.id ?? MURETE_DEFECTO);
       if (!usar(id)) return { error: "Elija en Propiedades el material del murete." };
       rellano = { en, apoyo, espesor: t.espesor ?? D.espesor, material: id };
@@ -190,11 +224,19 @@ export function datosEscalera(m: ModeloFisico, planta: string, t: PlantillaEscal
       desde: pl.desde, hasta: pl.hasta, forma, ancho: t.ancho ?? D.ancho, huella: t.huella ?? D.huella, tabicas: [...tabicas], ...(pisos ? { pisos } : {}),
       ...(tabicas.length === 2 && !enEsquina(forma) && t.meseta ? { meseta: t.meseta } : {}),
       ...(forma === "U" && (t.ojo ?? D.ojo) > 0 ? { ojo: t.ojo ?? D.ojo } : {}),
-      canto: t.canto ?? D.canto, material: idMaterial, ...(rellano ? { rellano } : {}), solado: t.solado ?? D.solado, uso: t.uso ?? D.uso,
+      canto: t.canto ?? (ligera ? LIGERA_DEFECTO.canto : D.canto), material: idMaterial, ...(tipo !== "hormigon" ? { peso: t.peso ?? LIGERA_DEFECTO.peso[tipo] } : {}), ...(rellano ? { rellano } : {}), solado: t.solado ?? (ligera ? LIGERA_DEFECTO.solado : D.solado), uso: t.uso ?? D.uso,
       ...(Object.keys(bordes).length ? { bordes } : {}),
-      ...(t.deslizante ? { deslizante: true } : {}), ...(t.restringida ? { restringida: true } : {}),
+      ...(!ligera && (t.deslizante ?? proponeDeslizar(m, pl.hasta)) ? { deslizante: true } : {}), ...(t.restringida ? { restringida: true } : {}),
     },
   };
+}
+
+/** En qué apoya el rellano: lo elegido, si vale en esa escalera; si no, un murete o, en una ligera, pies derechos. */
+export function apoyoDe(t: PlantillaEscalera, forma: Escalera["forma"], ligera: boolean): ApoyoRellano["apoyo"] {
+  const porDefecto = ligera ? "pies" : "murete";
+  // Una viga no puede ir por los dos bordes de fuera de una esquina
+  if (t.apoyo === undefined || (t.apoyo === "viga" && enEsquina(forma)) || (t.apoyo === "pies" && !ligera)) return porDefecto;
+  return t.apoyo;
 }
 
 /** Con qué se reparten los peldaños según la plantilla. */

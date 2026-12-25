@@ -73,7 +73,7 @@ import { capacidadMicropilote, faltaTerreno, obraMicropilotes } from "../comprob
 import { apoyoArranque, type PisoADespiezar } from "../comprobaciones/despieceEscaleras.ts";
 import { armadoPropuestoEscaleras, comprobarEscaleras, type FilaEscalera } from "../comprobaciones/escaleras.ts";
 import { primitivasEscalera, centroEscalera, escalerasEnPlanta } from "../agente/render/escalera.ts";
-import { escaleraEnPlanta, plantaEscalera } from "../compilador/plantaEscalera.ts";
+import { escaleraEnPlanta, esLigera, plantaEscalera } from "../compilador/plantaEscalera.ts";
 import { idEncepado } from "../editor/encepados.ts";
 import { idEncepadoCorrido } from "../editor/encepadosCorridos.ts";
 import { idsEnEncepado, puertasDe, type EncepadoCorrido } from "../comprobaciones/armadoEncepadoCorrido.ts";
@@ -1005,7 +1005,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
         pieza: x.escalera,
         parte: `${x.desde} → ${x.hasta}`,
         planta: x.hasta,
-        seccion: `losa de ${numeroFijo(100 * E.canto, 0)} cm`,
+        seccion: esLigera(E) ? E.material : `losa de ${numeroFijo(100 * E.canto, 0)} cm`,
         origen: x.origen,
         ...(x.texto ? { texto: x.texto } : {}),
         cumple: x.cumple,
@@ -1017,9 +1017,9 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
         armado: { tipo, ...(x.armado ? { armado: x.armado } : {}), ...(E.rellano?.en === "lados" ? { lados: true as const } : {}), ...(E.rellano?.apoyo === "viga" ? { viga: true as const } : {}) },
         datos: [
           { nombre: "Peldaños", valor: `${E.tabicas.join(" + ")} tabicas de ${numeroFijo((100 * alto) / E.tabicas.reduce((s, y) => s + y, 0), 1)} cm y huella de ${numeroFijo(100 * E.huella, 0)} cm` },
-          ...(E.rellano ? [{ nombre: "El rellano apoya", valor: E.rellano.apoyo === "murete" ? `en un murete de ${numeroFijo(100 * E.rellano.espesor, 0)} cm` : E.rellano.apoyo === "muro" ? `en ${E.rellano.muros.join(", ")}` : `en una viga entre ${E.rellano.pilares.join(" y ")}` }] : []),
+          ...(E.rellano ? [{ nombre: "El rellano apoya", valor: E.rellano.apoyo === "murete" ? `en un murete de ${numeroFijo(100 * E.rellano.espesor, 0)} cm` : E.rellano.apoyo === "muro" ? `en ${E.rellano.muros.join(", ")}` : E.rellano.apoyo === "pies" ? "en pies derechos" : `en una viga entre ${E.rellano.pilares.join(" y ")}` }] : []),
         ],
-        hipotesis: ["Se calcula aparte del edificio, por franjas de 1 m que apoyan sin empuje en los forjados y en el rellano. Su carga sí va en el edificio.", "Lleva el mismo armado en todas sus plantas."],
+        hipotesis: esLigera(E) ? [`Carga el edificio con ${numeroFijo(E.peso!, 2)} kN/m² de peso propio, más su solado y su uso.`] : ["Se calcula aparte del edificio, por franjas de 1 m que apoyan sin empuje en los forjados y en el rellano. Su carga sí va en el edificio.", "Lleva el mismo armado en todas sus plantas."],
         geometria: { tipo, escalera: E, pisos: c.pisos.map((y) => ({ abajo: y.abajo, arriba: y.arriba, alto: y.altura, escalera: y.escalera, apoyo: apoyoArranque(q.fisico, y.escalera, y.abajo) })), fck: m?.tipo === "hormigon" ? m.fck : 25, fyk: datos?.fyk ?? DATOS_ARMADO.fyk },
       });
     }

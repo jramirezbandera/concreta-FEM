@@ -6,7 +6,7 @@
 import type { CSSProperties, RefObject } from "react";
 import type { Escalera, ModeloFisico, Vec2 } from "../../../src/compilador/fisico.ts";
 import { LIMITES_SUA } from "../../../src/compilador/escaleras.ts";
-import { escaleraDelPiso, lineasRellano, pisosEscalera, plantaEscalera, sePuedeDibujar } from "../../../src/compilador/plantaEscalera.ts";
+import { escaleraDelPiso, esLigera, lineasRellano, largoRellano, perfilLigero, pisosEscalera, plantaEscalera, sePuedeDibujar } from "../../../src/compilador/plantaEscalera.ts";
 import { seccionEscalera } from "../../../src/compilador/seccionEscalera.ts";
 import { conPeldanos } from "../../../src/editor/escaleras.ts";
 import { fmt } from "../fmt.ts";
@@ -23,7 +23,7 @@ export function SeccionEscaleraCroquis({ e, alto }: { e: Escalera | SinSitio; al
   return (
     <figure className="croquis" data-croquis-escalera={e.forma}>
       <Planta e={e} medir={ref} letra={letra} />
-      <Seccion e={e} alto={alto} letra={letra} />
+      {esLigera(e) ? <SeccionLigera e={e} alto={alto} letra={letra} /> : <Seccion e={e} alto={alto} letra={letra} />}
     </figure>
   );
 }
@@ -132,6 +132,70 @@ function Seccion({ e, alto, letra }: { e: Escalera | SinSitio; alto: number; let
       </text>
       <text x={W / 2} y={H - 5} textAnchor="middle">
         losa {cm(s.canto)} cm{e.forma === "L" || e.forma === "C" ? " · desarrollada" : ""}
+      </text>
+    </svg>
+  );
+}
+
+/** La sección de una ligera: sus zancas y sus peldaños; en una de ida y vuelta, el segundo tramo volviendo. */
+function SeccionLigera({ e, alto, letra }: { e: Escalera | SinSitio; alto: number; letra: CSSProperties }) {
+  const t = alto / e.tabicas.reduce((a, b) => a + b, 0);
+  const g = e.canto * Math.hypot(1, t / e.huella);
+  const meseta = largoRellano(e);
+  const vuelve = e.forma === "U";
+  let [x, z] = [0, 0];
+  const tramos: { zanca: Vec2[]; peldanos: Vec2[][] }[] = [];
+  const rellanos: [number, number, number][] = [];
+  e.tabicas.forEach((n, i) => {
+    const largo = (n - 1) * e.huella;
+    const x0 = x;
+    const s = vuelve && i === 1 ? -1 : 1;
+    const p = perfilLigero(e.huella, largo, n, z, t, g);
+    const pon = (q: Vec2): Vec2 => [x0 + s * q[0], q[1]];
+    tramos.push({ zanca: p.zanca.map(pon), peldanos: p.peldanos.map((q) => q.map(pon)) });
+    z += n * t;
+    x += s * largo;
+    if (i < e.tabicas.length - 1) {
+      rellanos.push([x, x + meseta, z]);
+      if (!vuelve) x += meseta;
+    }
+  });
+  const xs = [...tramos.flatMap((y) => y.zanca.map((q) => q[0])), ...rellanos.flatMap((y) => [y[0], y[1]])];
+  const [a, b] = [Math.min(...xs) - 0.45, Math.max(...xs) + (vuelve ? 0.1 : 0.45)];
+  const k = Math.min((W - MARGEN.izq - MARGEN.der) / (b - a), 150 / (alto + 0.35));
+  const H = (alto + 0.35) * k + MARGEN.arriba + MARGEN.abajo;
+  const ox = MARGEN.izq + (W - MARGEN.izq - MARGEN.der - (b - a) * k) / 2;
+  const X = (u: number) => ox + (u - a) * k;
+  const Y = (v: number) => MARGEN.arriba + (alto - v) * k;
+  const d = (ps: readonly Vec2[]) => `M${ps.map((q) => `${X(q[0]).toFixed(1)} ${Y(q[1]).toFixed(1)}`).join("L")}Z`;
+  const r = e.rellano;
+  const xc = X(a) - 6;
+  const caja = (x0: number, x1: number, z0: number, z1: number): Vec2[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+  return (
+    <svg style={letra} viewBox={`0 0 ${W} ${H.toFixed(0)}`} role="img" aria-label={`Sección de la escalera: ${e.tabicas.join(" + ")} peldaños de ${cm(t)} × ${cm(e.huella)} cm, zancas de ${cm(e.canto)} cm`}>
+      {r && r.en !== "lados" && (r.apoyo === "murete" || r.apoyo === "pies") && rellanos.map(([x0, x1, zr], i) => {
+        const w = r.apoyo === "murete" ? r.espesor : 0.1;
+        const c = r.en === "arranque" ? x0 + w / 2 : x1 - w / 2;
+        return <path key={i} className="cq-borde" d={d(caja(c - w / 2, c + w / 2, 0, zr - e.canto))} />;
+      })}
+      {tramos.map((y, i) => (
+        <g key={i} opacity={vuelve && i ? 0.55 : 1}>
+          <path className="cq-madera" d={d(y.zanca)} />
+          {y.peldanos.map((q, j) => <path key={j} className="cq-corte" d={d(q)} />)}
+        </g>
+      ))}
+      {rellanos.map(([x0, x1, zr], i) => <path key={i} className="cq-hormigon" d={d(caja(x0, x1, zr - e.canto, zr))} />)}
+      {r?.apoyo === "viga" && rellanos[0] && <path className="cq-hormigon" d={d(caja((r.en === "arranque" ? rellanos[0][0] : rellanos[0][1]) - r.b / 2, (r.en === "arranque" ? rellanos[0][0] : rellanos[0][1]) + r.b / 2, rellanos[0][2] - r.h, rellanos[0][2]))} />}
+      <path className="cq-corte" d={`M${X(a)} ${Y(0)}H${X(0.25)}M${X(x)} ${Y(alto)}H${X(vuelve ? a : b)}`} />
+      <path className="cq-cota" d={`M${xc} ${Y(0)}V${Y(alto)}M${xc - 3} ${Y(0)}h6M${xc - 3} ${Y(alto)}h6`} />
+      <text x={xc - 3} y={(Y(0) + Y(alto)) / 2} textAnchor="middle" transform={`rotate(-90 ${xc - 3} ${(Y(0) + Y(alto)) / 2})`} dy={-3}>
+        {fmt(alto, 2)} m
+      </text>
+      <text x={W / 2} y={H - 18} textAnchor="middle">
+        {e.tabicas.join(" + ")} tabicas de {cm(t)} × {cm(e.huella)}
+      </text>
+      <text x={W / 2} y={H - 5} textAnchor="middle">
+        zancas {cm(e.canto)} cm{e.forma === "L" || e.forma === "C" ? " · desarrollada" : ""}
       </text>
     </svg>
   );

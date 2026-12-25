@@ -8,7 +8,7 @@ import type { ObraProyecto } from "../agente/obra.ts";
 import type { ArmadoEscalera } from "../comprobaciones/armado.ts";
 import { apoyoArranque, apoyoEnCorte, bajoLosa, datosDespieceEscalera, despieceEscalera, type BarraCorte, type CorteEscalera, type PisoDespiezado } from "../comprobaciones/despieceEscaleras.ts";
 import type { Escalera, ModeloFisico } from "../compilador/fisico.ts";
-import { pisosEscalera, plantaEscalera, sePuedeDibujar } from "../compilador/plantaEscalera.ts";
+import { esLigera, pisosEscalera, plantaEscalera, sePuedeDibujar } from "../compilador/plantaEscalera.ts";
 import { anchoTexto, type OrigenPlano, type Vec2 } from "./dibujo.ts";
 import { celdasDespiece } from "./formas.ts";
 import { COLUMNA } from "./formato.ts";
@@ -38,6 +38,8 @@ export function escalerasPlano(f: ModeloFisico, armado: ArmadoProyecto | undefin
   const escaleras: EscaleraPlano[] = [];
   const sin: string[] = [];
   for (const e of f.escaleras ?? []) {
+    // Una ligera la dibuja y la calcula quien la fabrica
+    if (esLigera(e)) continue;
     const a = armado?.escaleras?.[e.id];
     const subidas = sePuedeDibujar(e) ? pisosEscalera(f, e) : [];
     if (!a || !subidas.length) {
@@ -135,7 +137,7 @@ function dibujarPlanta(l: Lienzo, e: Escalera, v0: number): { ancho: number; alt
   const abajo = v0 + l.mm(y1 - y0) + 10;
   const r = e.rellano;
   const quien = e.forma === "C" ? "Cada rellano" : "El rellano";
-  const apoya = !r ? null : r.apoyo === "murete" ? `${quien} apoya en un murete de ${cm(r.espesor)} cm` : r.apoyo === "muro" ? `${quien} apoya en ${r.muros.join(", ")}` : `El rellano apoya en una viga de ${cm(r.b)} × ${cm(r.h)} cm`;
+  const apoya = !r ? null : r.apoyo === "murete" ? `${quien} apoya en un murete de ${cm(r.espesor)} cm` : r.apoyo === "muro" ? `${quien} apoya en ${r.muros.join(", ")}` : r.apoyo === "viga" ? `El rellano apoya en una viga de ${cm(r.b)} × ${cm(r.h)} cm` : null;
   if (apoya) l.texto(apoya, 0, abajo, H.texto);
   return { ancho: Math.max(IZQ + l.mm(x1 - x0), apoya ? anchoTexto(apoya, H.texto) : 0), alto: l.mm(y1 - y0) + (apoya ? 13 : 9) };
 }

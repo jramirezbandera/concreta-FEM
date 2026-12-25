@@ -216,6 +216,31 @@ describe("siguen a la escalera", () => {
   });
 });
 
+describe("la herramienta Hueco", () => {
+  const hueco = (m: ModeloFisico, a: Vec2, b: Vec2, t = {}) => {
+    const c = { modelo: m, planta: "P1", indice: indiceEnganches(m, "P1"), plantillas: { pilar: {}, viga: {}, hueco: t } };
+    const p = paso("hueco", ESTADO_INICIAL, { tipo: "punto", p: a, cursor: a }, c);
+    return paso("hueco", p.estado, { tipo: "punto", p: b, cursor: b }, c);
+  };
+  it.each<Tipo>(["madera", "acero", "hormigon", "chapa"])("en %s pone los brochales, y llega hasta la viga del borde", (tipo) => {
+    const m = modelo(tipo);
+    const r = con(m, hueco(m, [3, 2], [5, 4]));
+    expect(brochales(r)).toHaveLength(4);
+    sano(r);
+    const borde = con(m, hueco(m, [3, 4], [5, 6]));
+    expect(brochales(borde)).toHaveLength(3);
+    expect(Math.max(...borde.panos![0]!.huecos![0]!.map((q) => q[1]))).toBe(6);
+    sano(borde);
+  });
+  it("sin ellos, el hueco dibujado, sin tocar el borde", () => {
+    const m = modelo("madera");
+    const r = con(m, hueco(m, [3, 2], [5, 4], { zunchos: false }));
+    expect(brochales(r)).toEqual([]);
+    expect(Math.abs(areaConSigno(r.panos![0]!.huecos![0]! as Vec2[]))).toBeCloseTo(4, 9);
+    expect(hueco(m, [3, 4], [5, 6], { zunchos: false }).error).toMatch(/sin tocar su borde/);
+  });
+});
+
 describe("lo que se avisa", () => {
   it("un forjado que atraviesa la escalera, sea del tipo que sea", () => {
     const m = modelo("madera");

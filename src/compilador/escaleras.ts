@@ -1,5 +1,6 @@
 /**
- * Fase ES (`docs/fem3d/escaleras.md`): las escaleras de hormigón de tramos rectos.
+ * Fase ES (`docs/fem3d/escaleras.md`): las escaleras de tramos rectos. Las de hormigón se calculan y se comprueban;
+ * una ligera (§17, de madera o metálica) sólo pasa al edificio lo que pesa y lo que lleva, con el mismo reparto.
  *
  * No entran en la malla (ES-b): cada planta que suben se calcula aparte, como franjas de 1 m que son vigas
  * quebradas y deslizan en los forjados (ES-c), que es la cuenta de siempre y da el momento y el apoyo del
@@ -22,7 +23,7 @@ import type { BordeEscalera, CargaFisica, Escalera, ModeloFisico, Muro, Vec2 } f
 import { areaConSigno, areaInterseccionRegiones, distanciaABorde, distanciaASegmento, puntoEnRegion } from "./poligonos.ts";
 import { materialElastico } from "./secciones.ts";
 import { inclinacionFisico } from "./inclinacion.ts";
-import { enEsquina, lineasPorRellano, pisosEscalera, plantaEscalera, TRAMOS } from "./plantaEscalera.ts";
+import { enEsquina, esLigera, lineasPorRellano, pisosEscalera, plantaEscalera, TRAMOS } from "./plantaEscalera.ts";
 import { tieneEspectro } from "./sismo.ts";
 import { vigaQuebrada, type TrozoViga, type VigaQuebrada } from "./vigaQuebrada.ts";
 
@@ -92,7 +93,7 @@ export interface PisoEscalera {
   total: number[];
 }
 
-/** Lo que baja por un trozo del murete, kN/m por caso, en su pie (con su peso). */
+/** Lo que baja por un trozo del murete (o de los pies derechos de una ligera), kN/m por caso, en su pie (con su peso). */
 export interface MureteEscalera {
   linea: [Vec2, Vec2];
   porMetro: number[];
@@ -135,7 +136,7 @@ function datosNoValidos(m: ModeloFisico, e: Escalera): string[] {
   if (!(e.forma in TRAMOS)) r.push("la forma tiene que ser recta, L, U o C");
   if (!esPunto(e.inicio)) r.push("el arranque (inicio) tiene que ser un punto [x, y]");
   if (!num(e.direccion)) r.push("la dirección tiene que ser un número (grados)");
-  for (const [k, que] of [["ancho", "el ancho"], ["huella", "la huella"], ["canto", "el canto de la losa"]] as const) if (!pos(e[k])) r.push(`${que} tiene que ser un número > 0 (m)`);
+  for (const [k, que] of [["ancho", "el ancho"], ["huella", "la huella"], ["canto", esLigera(e) ? "el canto de las zancas" : "el canto de la losa"]] as const) if (!pos(e[k])) r.push(`${que} tiene que ser un número > 0 (m)`);
   for (const [k, que] of [["solado", "el solado"], ["uso", "la sobrecarga de uso"]] as const) if (!(num(e[k]) && e[k] >= 0)) r.push(`${que} tiene que ser un número ≥ 0 (kN/m²)`);
   if (e.meseta !== undefined && !pos(e.meseta)) r.push("la meseta tiene que ser un número > 0 (m)");
   if (e.ojo !== undefined && !(num(e.ojo) && e.ojo >= 0)) r.push("el ojo tiene que ser un número ≥ 0 (m)");
@@ -157,7 +158,10 @@ function datosNoValidos(m: ModeloFisico, e: Escalera): string[] {
   if (e.forma !== "recta" && e.giro !== "izquierda" && e.giro !== "derecha") r.push(`en una escalera en ${e.forma} hay que decir hacia dónde gira subiendo: izquierda o derecha`);
   const mat = m.materiales.find((x) => x.id === e.material);
   if (!mat) r.push(`el material «${String(e.material)}» no existe`);
-  else if (mat.tipo !== "hormigon") r.push("el material de una escalera tiene que ser hormigón");
+  else if (mat.tipo === "madera" || mat.tipo === "acero") {
+    if (!pos(e.peso)) r.push(`es ${mat.tipo === "madera" ? "de madera" : "metálica"}: falta lo que pesan su estructura y sus peldaños (peso, kN/m² en planta), un número > 0`);
+  } else if (mat.tipo !== "hormigon") r.push("el material de una escalera tiene que ser hormigón, madera o acero");
+  else if (e.peso !== undefined) r.push("una escalera de hormigón la pesa el programa: el peso sólo se escribe en una de madera o metálica");
   for (const lado of ["izquierdo", "derecho"] as const) {
     const b = e.bordes?.[lado] as BordeEscalera | undefined;
     if (b === undefined) continue;
@@ -179,6 +183,8 @@ function datosNoValidos(m: ModeloFisico, e: Escalera): string[] {
       const mm = m.materiales.find((x) => x.id === a.material);
       if (!mm) r.push(`el material del murete «${String(a.material)}» no existe`);
       else if (mm.tipo !== "fabrica" && mm.tipo !== "hormigon") r.push("el murete tiene que ser de fábrica o de hormigón");
+    } else if (a.apoyo === "pies") {
+      if (!esLigera(e)) r.push("el rellano de una escalera de hormigón no apoya en pies derechos: en un murete, en un muro o en una viga");
     } else if (a.apoyo === "muro") {
       if (!Array.isArray(a.muros) || !a.muros.length) r.push("hay que decir en qué muros apoya el rellano");
       else for (const id of a.muros) if (!(m.muros ?? []).some((w) => w.id === id)) r.push(`el muro «${String(id)}», en que apoya el rellano, no existe`);
@@ -187,7 +193,7 @@ function datosNoValidos(m: ModeloFisico, e: Escalera): string[] {
       if (!Array.isArray(a.pilares) || a.pilares.length !== 2 || a.pilares[0] === a.pilares[1]) r.push("la viga del rellano va entre dos pilares distintos");
       else for (const id of a.pilares) if (!(m.pilares ?? []).some((p) => p.id === id)) r.push(`el pilar «${String(id)}», de la viga del rellano, no existe`);
       if (enEsquina(e.forma) || a.en === "lados") r.push(`la viga del rellano va en su fondo o en su arranque, y no en una escalera en ${e.forma === "C" ? "C" : "L"}`);
-    } else r.push("el rellano apoya en un murete, en un muro o en una viga");
+    } else r.push(`el rellano apoya en un murete, en un muro${esLigera(e) ? ", en pies derechos" : ""} o en una viga`);
   }
   return r;
 }
@@ -382,7 +388,8 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
   const v1 = b / 2;
 
   // ── Las cargas por m² en planta ──
-  const gamma = materialElastico(m.materiales.find((x) => x.id === e.material)!).peso;
+  const ligera = esLigera(e);
+  const gamma = ligera ? 0 : materialElastico(m.materiales.find((x) => x.id === e.material)!).peso;
   const subidas = pisosEscalera(m, e);
   for (const x of subidas) {
     if (!(x.z1 > x.z0 + 0.3)) return { ok: false, problemas: [mal("escalera/plantas", `entre ${x.abajo} y ${x.arriba} hay menos de 30 cm de altura donde arranca y donde llega`, [x.arriba])] };
@@ -419,12 +426,12 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
     /** Lo que pesa un borde, kN por metro en planta. */
     const borde = (x: BordeEscalera | undefined) => (x === undefined ? 0 : x.tipo === "barandilla" ? x.peso : x.peso * (x.altura ?? altoLibre));
     const [wi, wd] = [borde(e.bordes?.izquierdo), borde(e.bordes?.derecho)];
-    const qTramo = [gamma * (e.canto * kt + tabica / 2), e.solado + (wi + wd) / b, e.uso];
+    const qTramo = [ligera ? e.peso! : gamma * (e.canto * kt + tabica / 2), e.solado + (wi + wd) / b, e.uso];
     // En el rellano (en C, en cada uno), sus bordes repartidos en él: el de fuera del giro lo rodea y el de dentro, sólo el ojo
     const [wFuera, wDentro] = sg > 0 ? [wd, wi] : [wi, wd];
     const areaRellano = !n2 ? 0 : e.forma === "U" ? mes * (2 * b + ojo) : mes * b;
     const bordesRellano = !n2 ? 0 : e.forma === "recta" ? mes * (wi + wd) : e.forma === "U" ? (2 * mes + 2 * b + ojo) * wFuera + ojo * wDentro : 2 * b * wFuera;
-    const qRellano = n2 ? [gamma * e.canto, e.solado + bordesRellano / areaRellano, e.uso] : [0, 0, 0];
+    const qRellano = n2 ? [ligera ? e.peso! : gamma * e.canto, e.solado + bordesRellano / areaRellano, e.uso] : [0, 0, 0];
     const por = (q: readonly number[], f: number) => q.map((x) => x * f);
     const trozo = (x0: number, x1: number, q: readonly number[], kk: number): TrozoViga => ({ x0, x1, k: kk, q });
 
@@ -514,12 +521,12 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
           return;
         }
         const rel = e.rellano!;
-        if (rel.apoyo === "murete") {
+        if (rel.apoyo === "murete" || rel.apoyo === "pies") {
           const clave = `${f.id}${i}`;
           const x = enMurete.get(clave) ?? { linea: ap.linea, rellano: ap.rellano ?? 0, porRellano: [], mayor: [] };
           if (x.linea.some((p, j) => Math.hypot(p[0] - ap.linea[j]![0], p[1] - ap.linea[j]![1]) > 1e-3)) {
             if (!problemas.some((y) => y.codigo === "escalera/murete-desalineado"))
-              problemas.push(mal("escalera/murete-desalineado", `con los peldaños de la subida a ${arriba.id}, el rellano no cae sobre el murete de las de abajo. Ponga en ${e.forma === "C" ? "sus dos primeros tramos" : "su primer tramo"} tantos como en las demás${enEsquina(e.forma) ? "" : ", o apoye el rellano en el fondo"}`, [arriba.id]));
+              problemas.push(mal("escalera/murete-desalineado", `con los peldaños de la subida a ${arriba.id}, el rellano no cae sobre ${rel.apoyo === "pies" ? "los pies derechos" : "el murete"} de las de abajo. Ponga en ${e.forma === "C" ? "sus dos primeros tramos" : "su primer tramo"} tantos como en las demás${enEsquina(e.forma) ? "" : ", o apoye el rellano en el fondo"}`, [arriba.id]));
             return;
           }
           x.porRellano.push(q);
@@ -584,32 +591,33 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
 
   // ── El murete: baja a su pie lo de todos los rellanos y su peso ──
   const murete: MureteEscalera[] = [];
-  if (e.rellano?.apoyo === "murete" && enMurete.size) {
+  if ((e.rellano?.apoyo === "murete" || e.rellano?.apoyo === "pies") && enMurete.size) {
     const rel = e.rellano;
+    const pies = rel.apoyo === "pies";
     const pie = rel.pie ?? e.desde;
     const ip = m.plantas.findIndex((p) => p.id === pie);
     if (ip < 0) problemas.push(mal("escalera/plantas", `la planta «${String(rel.pie)}», del pie del murete, no existe`));
-    else if (ip < m.plantas.findIndex((p) => p.id === e.desde)) problemas.push(mal("escalera/plantas", `el murete arranca de ${pie}, por encima de ${e.desde}, de donde arranca la escalera`));
+    else if (ip < m.plantas.findIndex((p) => p.id === e.desde)) problemas.push(mal("escalera/plantas", `${pies ? "los pies derechos arrancan" : "el murete arranca"} de ${pie}, por encima de ${e.desde}, de donde arranca la escalera`));
     else {
       const zp = cotasPlantas(m.plantas)[ip];
       if (zp === null || zp === undefined) problemas.push(mal("escalera/plantas", `falta la altura de alguna planta entre ${pie} y ${e.desde}`));
       else {
-        const gammaM = materialElastico(m.materiales.find((x) => x.id === rel.material)!).peso;
+        const gammaM = rel.apoyo === "pies" ? 0 : materialElastico(m.materiales.find((x) => x.id === rel.material)!).peso;
         const ultima = ip === m.plantas.length - 1;
         for (const [clave, x] of enMurete) {
           const alto = pisos[pisos.length - 1]!.zRellanos[x.rellano]! - e.canto - zp;
-          const w = rel.espesor * alto * gammaM;
+          const w = rel.apoyo === "pies" ? 0 : rel.espesor * alto * gammaM;
           const porMetro = casos.map((_, i) => x.porRellano.reduce((s, q) => s + q[i]!, 0) + (i === 0 ? w : 0));
           const apoya = apoyaEnPlanta(m, pie, x.linea);
           if (!apoya && !ultima) {
-            problemas.push(mal("escalera/sin-apoyo", `el pie del murete del rellano, en la planta ${pie}, no da con un forjado, una viga ni un muro. Súbalo de más abajo (pie) o lleve el forjado hasta él`, [pie]));
+            problemas.push(mal("escalera/sin-apoyo", `${pies ? "los pies derechos del rellano, en la planta" : "el pie del murete del rellano, en la planta"} ${pie}, no ${pies ? "dan" : "da"} con un forjado, una viga ni un muro. ${pies ? "Arránquelos" : "Súbalo"} de más abajo (pie) o lleve el forjado hasta ${pies ? "ellos" : "él"}`, [pie]));
             break;
           }
           if (apoya) {
             const [l, le] = [x.linea, apoya.linea].map(([p, q]) => Math.hypot(q[0] - p[0], q[1] - p[1])) as [number, number];
             lineal(`murete:${clave}`, pie, apoya.linea, le === l ? porMetro : porMetro.map((y) => (y * l) / le), apoya.viga);
             if (!apoya.cimentacion && !avisos.some((y) => y.codigo === "escalera/murete-apeado"))
-              avisos.push(mal("escalera/murete-apeado", `el murete del rellano nace sobre el forjado de ${pie}, con ${cifra(porMetro.reduce((s, y) => s + y, 0), 1)} kN/m entre peso, cargas muertas y uso. Lo normal es llevarlo a la cimentación o ponerle una viga debajo`, [pie]));
+              avisos.push(mal("escalera/murete-apeado", `${pies ? "los pies derechos del rellano nacen" : "el murete del rellano nace"} sobre el forjado de ${pie}, con ${cifra(porMetro.reduce((s, y) => s + y, 0), 1)} kN/m entre peso, cargas muertas y uso. Lo normal es ${pies ? "llevarlos a la cimentación o ponerles" : "llevarlo a la cimentación o ponerle"} una viga debajo`, [pie]));
           }
           murete.push({ linea: x.linea, porMetro, porRellano: x.porRellano, mayorPorRellano: x.mayor, cotas: pisos.map((p) => p.zRellanos[x.rellano]!), zPie: zp, largo: Math.hypot(x.linea[1][0] - x.linea[0][0], x.linea[1][1] - x.linea[0][1]), altura: alto, pie, terreno: !apoya });
         }
@@ -620,7 +628,7 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
   avisos.push(...avisosHueco(m, subidas, mal));
   avisos.push(...avisosSUA(e, pisos, mal));
   // ES4: si se pide, entra en el cálculo del sismo (`escaleraSismo.ts`, y si no puede, lo dice la compilación)
-  if (haySismo(m) && !e.deslizante && !(tieneEspectro(m) && escalerasPedidas(m)))
+  if (haySismo(m) && !ligera && !e.deslizante && !(tieneEspectro(m) && escalerasPedidas(m)))
     avisos.push(mal("escalera/sismo", AVISO_SIN_SISMO));
   return { ok: true, valor: { escalera: e, pisos, murete, casos, cargas, arranque: pieTerreno, avisos } };
 }
@@ -763,6 +771,8 @@ export function resolverEscaleras(m: ModeloFisico): { modelo: ModeloFisico; calc
 /** Lo que el cálculo supone de las escaleras, para las hipótesis; null si no hay. */
 export function hipotesisEscaleras(calculadas: readonly EscaleraCalculada[]): string | null {
   if (!calculadas.length) return null;
+  const ligeras = calculadas.filter((x) => esLigera(x.escalera));
+  const deLigeras = ligeras.length ? ` ${ligeras.map((x) => x.escalera.id).join(", ")} ${ligeras.length === 1 ? "es una escalera ligera (de madera o metálica): sólo carga" : "son escaleras ligeras (de madera o metálicas): sólo cargan"} el edificio, con el peso escrito, y ${ligeras.length === 1 ? "no se comprueba" : "no se comprueban"}.` : "";
   const una = calculadas.length === 1;
-  return `${una ? "La escalera" : "Las escaleras"} ${calculadas.map((x) => x.escalera.id).join(", ")} no ${una ? "está" : "están"} en la malla: ${una ? "se calcula" : "se calculan"} aparte, como franjas de 1 m que apoyan sin empuje en los forjados y en su rellano, y sus reacciones pasan al edificio como cargas en los casos ${[...new Set(calculadas.flatMap((x) => x.casos))].join(", ")}. ${calculadas.some((x) => x.murete.some((w) => w.terreno)) ? "En el sismo, el peso de los rellanos que baja por un murete al terreno cuenta como masa en las plantas que une la escalera. " : ""}Frente a esas cargas no ${una ? "rigidiza" : "rigidizan"} el edificio.`;
+  return `${una ? "La escalera" : "Las escaleras"} ${calculadas.map((x) => x.escalera.id).join(", ")} no ${una ? "está" : "están"} en la malla: ${una ? "se calcula" : "se calculan"} aparte, como franjas de 1 m que apoyan sin empuje en los forjados y en su rellano, y sus reacciones pasan al edificio como cargas en los casos ${[...new Set(calculadas.flatMap((x) => x.casos))].join(", ")}. ${calculadas.some((x) => x.murete.some((w) => w.terreno)) ? "En el sismo, el peso de los rellanos que baja por un murete al terreno cuenta como masa en las plantas que une la escalera. " : ""}Frente a esas cargas no ${una ? "rigidiza" : "rigidizan"} el edificio.${deLigeras}`;
 }

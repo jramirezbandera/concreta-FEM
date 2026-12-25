@@ -352,6 +352,29 @@
               ]
             },
             "apoyo": {
+              "const": "pies"
+            },
+            "pie": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "en",
+            "apoyo"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "en": {
+              "enum": [
+                "arranque",
+                "fondo",
+                "lados"
+              ]
+            },
+            "apoyo": {
               "const": "muro"
             },
             "muros": {
@@ -2766,11 +2789,15 @@
         },
         "canto": {
           "type": "number",
-          "description": "Grueso de la losa, m, en perpendicular a ella."
+          "description": "Grueso de la losa, m, en perpendicular a ella; en una ligera, el canto de las zancas, sólo para dibujarla."
         },
         "material": {
           "type": "string",
-          "description": "Material: hormigón."
+          "description": "Hormigón, y el programa la calcula y la arma; o madera o acero, y es una escalera ligera: carga el edificio con\nsu `peso` y no se comprueba (la calcula quien la fabrica)."
+        },
+        "peso": {
+          "type": "number",
+          "description": "Sólo en una ligera, y obligatorio: lo que pesan su estructura y sus peldaños, kN/m² en planta, en los tramos y en los rellanos."
         },
         "rellano": {
           "$ref": "#/$defs/ApoyoRellano",

@@ -277,6 +277,29 @@
               ]
             },
             "apoyo": {
+              "const": "pies"
+            },
+            "pie": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "en",
+            "apoyo"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "en": {
+              "enum": [
+                "arranque",
+                "fondo",
+                "lados"
+              ]
+            },
+            "apoyo": {
               "const": "muro"
             },
             "muros": {
@@ -1094,6 +1117,9 @@
         },
         "material": {
           "type": "string"
+        },
+        "peso": {
+          "type": "number"
         },
         "rellano": {
           "$ref": "#/$defs/ApoyoRellano"

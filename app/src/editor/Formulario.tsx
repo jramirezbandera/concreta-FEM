@@ -126,7 +126,7 @@ const GRUPOS: Partial<Record<NombreTabla, readonly (readonly [string, readonly s
   ],
   escaleras: [
     [GENERAL, ["id", "nombre"]],
-    ["Medidas", ["desde", "hasta", "forma", "giro", "ancho", "ojo", "meseta", "tabicas", "pisos", "huella", "canto", "material"]],
+    ["Medidas", ["tipo", "desde", "hasta", "forma", "giro", "ancho", "ojo", "meseta", "tabicas", "pisos", "huella", "canto", "material", "peso"]],
     ["Apoyo del rellano", ["apoyo", "en", "espesor", "materialMurete", "pie", "sobre", "b", "h"]],
     ["Cargas", ["solado", "uso", "izquierdo", "derecho", "muertas", "casoUso"]],
     ["Uso y sismo", ["restringida", "deslizante"]],

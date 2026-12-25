@@ -341,3 +341,41 @@ El desplazamiento de la cabeza, a menos del 2 % en la recta y del 9 % en la de i
 - **Avisos con cifras:** lo que tira y empuja el arranque, lo que recibe el borde de los forjados y lo que tiene que abrir la junta si desliza.
 
 **Confirmadas por el usuario el mismo día:** ES4-a, el murete sólo sujeta en vertical; ES4-b, el momento en el plano se reparte entre todas las barras; ES4-c, el límite del 10 % al apretón.
+
+## 16. El hueco en un forjado de viguetas o de chapa (2026-12-25)
+
+De la prueba de uso con la casa de madera: la escalera se ponía sin abrir hueco ni avisar, y no se sabía en qué apoyaba.
+
+- **La herramienta parte el forjado y pone los brochales** (`src/editor/brochales.ts`): las vigas que recogen las viguetas cortadas. También la herramienta Hueco. De serie, salvo que se quite «Con vigas en los lados del hueco».
+  - Los largueros van según las viguetas, hasta la primera viga o muro. Los cabeceros, entre ellos.
+  - Donde el lado ya da a una viga, a un muro o al borde del forjado, el hueco llega a su eje y no se pone otra.
+  - Articulados en los extremos, salvo los de hormigón. Se comprueban como cualquier viga.
+- **De qué son,** para empezar: en madera, el doble de ancho que la vigueta y su mismo canto; en viguetas metálicas, el primer perfil de su serie con el doble de módulo resistente; en chapa, la menor viga de acero de la planta (sin ninguna, IPE 200); en hormigón, un zuncho de 30 cm por el canto. Hay que mirarlos en Comprobación.
+- **Siguen a la escalera** al cambiarla, moverla o copiarla, con la sección que se les haya puesto.
+- **La carga de la escalera va a la viga** en que apoya. El borde de un forjado de viguetas ya no cuenta como apoyo: ahí acaban en el aire.
+- **Avisos nuevos,** también en el informe: `escalera/sin-hueco` (un forjado, del tipo que sea, la atraviesa) y `escalera/llegada-sin-suelo` (no hay forjado delante del último peldaño).
+- **El hueco de un paño puede llegar a su contorno.** Antes era un error.
+- **No hace:** los brochales de un hueco con una esquina hacia dentro (una L o una C) si el forjado no es de hormigón, ni los de un hueco girado; lo dice, y las vigas las dibuja el usuario.
+
+**Validación:** `src/editor/brochales.test.ts`, en los cuatro tipos de forjado: dónde quedan, que compila sin viguetas en el aire, que la carga de la escalera llega entera a las reacciones y que mover y volver deja lo mismo.
+
+## 17. La escalera ligera: de madera o metálica (2026-12-25)
+
+Decidido por el usuario: no se restringe ningún tipo de escalera en ningún edificio, y las de madera y las metálicas sólo se meten como carga.
+
+- **En el modelo:** la misma `escaleras`, con `material` de madera o de acero y su **`peso`** (kN/m² en planta: la estructura y los peldaños), obligatorio. Una de hormigón no lo lleva. `canto` es el de las zancas, sólo para dibujarla.
+- **Qué hace:** abre el hueco, y pasa al edificio su peso, su solado, sus barandillas y su uso, con el mismo reparto que una de hormigón. En una C ese reparto sale de una losa: es aproximado.
+- **El rellano** apoya, además, en pies derechos (`apoyo: "pies"`): sin peso aparte y sin rigidizar nada.
+- **No se comprueba.** En Comprobación sale «No se comprueba»; no lleva armado, planos ni detalles. Un aviso (`comprobacion/escalera-ligera`) dice que la calcula quien la fabrica, y otro, lo que llega al terreno.
+- **En el sismo** no participa. Su masa sí cuenta.
+- **Por defecto,** de madera si todos los forjados a los que llega lo son; si no, de hormigón.
+- **Una de hormigón en una estructura de madera o de acero** se propone con junta en su llegada (`deslizante`).
+
+**Validación:** `src/compilador/escaleraLigera.test.ts` (lo que carga, a mano a 1e-9, y en las reacciones a 1e-6; el dibujo; los datos que no valen; la herramienta y la tabla). Mirado en la app con la casa de madera. Los bancos de Chrome no se han pasado.
+
+**Por confirmar por el usuario:**
+- **ES5-a:** las secciones con que empiezan los brochales.
+- **ES5-b:** el peso con que empieza una ligera: 0,5 kN/m² de madera y 1,0 metálica. Son estimaciones, no de norma.
+- **ES5-c:** la junta propuesta en una de hormigón con estructura de madera o de acero.
+
+**No hace:** las zancas, los peldaños ni las uniones; una carga por pie derecho (baja repartida en la línea del rellano).

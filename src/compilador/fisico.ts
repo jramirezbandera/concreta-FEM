@@ -1000,10 +1000,15 @@ export interface Escalera {
   meseta?: number;
   /** Separación entre los dos tramos de una U, m. Por defecto, 0. */
   ojo?: number;
-  /** Grueso de la losa, m, en perpendicular a ella. */
+  /** Grueso de la losa, m, en perpendicular a ella; en una ligera, el canto de las zancas, sólo para dibujarla. */
   canto: number;
-  /** Material: hormigón. */
+  /**
+   * Hormigón, y el programa la calcula y la arma; o madera o acero, y es una escalera ligera: carga el edificio con
+   * su `peso` y no se comprueba (la calcula quien la fabrica).
+   */
   material: string;
+  /** Sólo en una ligera, y obligatorio: lo que pesan su estructura y sus peldaños, kN/m² en planta, en los tramos y en los rellanos. */
+  peso?: number;
   /** En qué apoya el rellano (en C, los dos). Obligatorio en L, en U y en C; en una recta de dos tramos, sin él la losa va de forjado a forjado. */
   rellano?: ApoyoRellano;
   /** Solado y revestimientos, kN/m² en planta. Los peldaños los pesa el programa. */
@@ -1036,9 +1041,11 @@ export type ApoyoRellano = { en: "fondo" | "arranque" | "lados" } & (
       material: string;
       pie?: string;
     }
+  /** Sólo en una ligera: pies derechos bajo ese borde, desde la planta `pie` (por defecto, la de arranque). Su peso va en el de la escalera. */
+  | { apoyo: "pies"; pie?: string }
   /** Muros del modelo, que llegan a la planta de encima del rellano. */
   | { apoyo: "muro"; muros: readonly string[] }
-  /** Una viga entre dos pilares a la altura del rellano: lleva a cada uno su parte. */
+  /** Una viga entre dos pilares a la altura del rellano: lleva a cada uno su parte (en una ligera, su peso va en el de la escalera). */
   | { apoyo: "viga"; pilares: readonly [string, string]; b: number; h: number }
 );
 

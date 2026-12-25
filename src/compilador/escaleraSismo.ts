@@ -25,7 +25,7 @@
 import type { Apoyo, BarraAnalitica, ElementosAnadidos, LaminaAnalitica, ModeloAnalitico, NudoAnalitico, Restriccion } from "../motor/modelo.ts";
 import { alEjeDe, type EscaleraCalculada } from "./escaleras.ts";
 import type { ModeloFisico, Vec2 } from "./fisico.ts";
-import { lineasPorRellano, plantaEscalera } from "./plantaEscalera.ts";
+import { esLigera, lineasPorRellano, plantaEscalera } from "./plantaEscalera.ts";
 import { materialElastico } from "./secciones.ts";
 
 /** Láminas en el ancho de un tramo. */
@@ -75,8 +75,8 @@ type P3 = [number, number, number];
 /** Dos nudos de una escalera a menos de esto son el mismo, m. */
 const TOL = 1e-5;
 
-/** Las escaleras que cuentan en el sismo: las que no deslizan. */
-export const unidas = (calculadas: readonly EscaleraCalculada[]): EscaleraCalculada[] => calculadas.filter((x) => !x.escalera.deslizante);
+/** Las escaleras que cuentan en el sismo: las de hormigón que no deslizan. Una ligera no lo rigidiza. */
+export const unidas = (calculadas: readonly EscaleraCalculada[]): EscaleraCalculada[] => calculadas.filter((x) => !x.escalera.deslizante && !esLigera(x.escalera));
 
 /**
  * Los elementos de las escaleras unidas a los forjados de `m`, detrás de los de `modelo`. `h`, el tamaño de su malla (hasta
@@ -277,15 +277,15 @@ export function masaRellanos(calculadas: readonly EscaleraCalculada[], modelo: M
     }
   };
   for (const c of calculadas) {
-    const f = c.casos.map(fraccion);
+    const enMasa = c.casos.map(fraccion);
     const porPiso = c.pisos.map(() => 0);
     for (const w of c.murete) {
       if (!w.terreno) continue;
       const propio = Math.max(0, w.porMetro[0]! - w.porRellano.reduce((s, r) => s + r[0]!, 0));
       w.porRellano.forEach((r, i) => {
-        porPiso[i]! += w.largo * r.reduce((s, x, k) => s + f[k]! * x, 0);
+        porPiso[i]! += w.largo * r.reduce((s, x, k) => s + enMasa[k]! * x, 0);
         // El murete, de rellano a rellano: la mitad de cada trozo, al de arriba, y la otra, al de abajo o al terreno
-        const trozo = (f[0]! * propio * w.largo * (w.cotas[i]! - (i ? w.cotas[i - 1]! : w.zPie))) / (w.cotas.at(-1)! - w.zPie);
+        const trozo = (enMasa[0]! * propio * w.largo * (w.cotas[i]! - (i ? w.cotas[i - 1]! : w.zPie))) / (w.cotas.at(-1)! - w.zPie);
         porPiso[i]! += trozo / 2;
         if (i) porPiso[i - 1]! += trozo / 2;
       });

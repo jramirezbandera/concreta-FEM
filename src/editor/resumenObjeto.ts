@@ -72,7 +72,8 @@ export function resumenObjeto(m: ModeloFisico, tabla: NombreTabla, o: { id: stri
       const iguales = new Set(pisos.map((x) => x[0])).size < 2;
       const tabicas = iguales ? `${pisos[0]?.[0] ?? nt} tabicas${pisos.length ? ` de ${pisos.map((x) => x[1]).join(" y ")}` : ""}` : pisos.map((x, i) => `${x[0]}${i ? "" : " tabicas"} de ${x[1]}`).join(" y ");
       const forma = { recta: "Recta", L: "En L", U: "De ida y vuelta", C: "En C" }[e.forma];
-      return `${forma} · ${tabicas} y huella de ${num(e.huella * 100, 1)} cm · ${num(e.ancho)} m de ancho · ${entre(e.desde, e.hasta)}`;
+      const ligera = e.peso === undefined ? "" : m.materiales.find((x) => x.id === e.material)?.tipo === "acero" ? " metálica" : " de madera";
+      return `${forma}${ligera} · ${tabicas} y huella de ${num(e.huella * 100, 1)} cm · ${num(e.ancho)} m de ancho · ${entre(e.desde, e.hasta)}`;
     }
     case "faldones": {
       const f = o as unknown as Faldon;

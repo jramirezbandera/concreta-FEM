@@ -6,6 +6,7 @@
 import type { Losa, Muro, PanoUnidireccional, Pilar, Seccion, Viga } from "../../compilador/fisico.ts";
 import { cantoDePano } from "../../compilador/vigueta.ts";
 import { pilaresEnLosa } from "../../compilador/abacos.ts";
+import { esLigera } from "../../compilador/plantaEscalera.ts";
 import { desnivelesVigasFisico } from "../../compilador/desniveles.ts";
 import { distanciaASegmento, distanciaEntreSegmentos, puntoEnRegion, type Region } from "../../compilador/poligonos.ts";
 import { ejeSeccion, medidasSeccion } from "../../compilador/puntoFijo.ts";
@@ -271,6 +272,7 @@ function motivosDetalles(p: ProyectoPlanos): Map<string, string> {
 
   // ─── Las escaleras ───
   for (const e of f.escaleras ?? []) {
+    if (esLigera(e)) continue;
     for (const id of ["escalera-arranque", "escalera-seccion"]) toca(id, e.id);
     // Con la junta que la deja deslizar, la entrega no lleva barras que la crucen: es otro detalle
     if (!e.deslizante) toca("escalera-entrega", e.id);

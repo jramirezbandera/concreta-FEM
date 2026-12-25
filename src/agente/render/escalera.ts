@@ -52,6 +52,15 @@ export function primitivasEscalera(f: ModeloFisico, entera: Escalera, planta: st
   if (r?.apoyo === "murete" && r.espesor > 0) {
     const fabrica = f.materiales?.find((m) => m.id === r.material)?.tipo === "fabrica";
     for (const [a, b] of lineasRellano(e, p)) P.push({ tipo: "poligono", anillos: [banda(a, b, r.espesor)], estilo: o.estilo(fabrica ? "fabrica-llega" : "muro-llega"), objeto });
+  } else if (r?.apoyo === "pies") {
+    const pies = volumenesEscalera(f, entera).filter((v) => v.que === "pie");
+    for (const v of pies) {
+      // Los de una subida: los demás van encima
+      if (v.planta !== pies[0]!.planta) continue;
+      const w = v.ancho / 2;
+      const en = (s: number, t: number): Vec2 => [v.origen[0] + s * v.d[0] - t * v.d[1], v.origen[1] + s * v.d[1] + t * v.d[0]];
+      P.push({ tipo: "poligono", anillos: [[en(0, -w), en(v.ancho, -w), en(v.ancho, w), en(0, w)]], estilo: o.estilo("pilar-llega"), objeto });
+    }
   } else if (r?.apoyo === "viga") {
     const [A, B] = (r.pilares ?? []).map((id) => f.pilares?.find((y) => y.id === id));
     if (A && B && r.b > 0) P.push({ tipo: "poligono", anillos: [banda([A.x, A.y], [B.x, B.y], r.b)], estilo: o.estilo("viga"), objeto });
@@ -106,7 +115,7 @@ export function alzadoEscalera(f: ModeloFisico, e: Escalera, u: (p: Vec2) => num
     const anillo: Vec2[] = Math.abs(du) > 0.996 ? v.perfil.map((q): Vec2 => [u0 + q[0] * du, q[1]]) : [[Math.min(...us), Math.min(...zs)], [Math.max(...us), Math.min(...zs)], [Math.max(...us), Math.max(...zs)], [Math.min(...us), Math.max(...zs)]];
     const corta = w0 < -1e-6 && w1 > 1e-6;
     (corta ? cortado : detras).push({ tipo: "poligono", anillos: [anillo], estilo: estiloAlzado(f, e, v, corta), objeto: e.id });
-    if (!rotuloEn && v.que === "tramo") rotuloEn = [(Math.min(...us) + Math.max(...us)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2];
+    if (!rotuloEn && (v.que === "tramo" || v.que === "zanca")) rotuloEn = [(Math.min(...us) + Math.max(...us)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2];
   }
   return [...detras, ...cortado, ...(rotuloEn ? [{ tipo: "texto", p: rotuloEn, texto: e.nombre ?? e.id, tamano: 11, ancla: "medio", fondo: true, prioridad: 40, clase: "id", objeto: e.id } as Primitiva] : [])];
 }

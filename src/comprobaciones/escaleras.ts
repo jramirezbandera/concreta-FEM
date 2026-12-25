@@ -26,7 +26,8 @@
 import { conjuntoCombinaciones } from "../agente/combinaciones.ts";
 import type { Consultas, Respuesta } from "../compilador/consultas.ts";
 import { AVISO_SIN_SISMO, empotradoEnQuiebro, escalerasPedidas, haySismo, tiroSujeta, type EscaleraCalculada, type MureteEscalera } from "../compilador/escaleras.ts";
-import type { Material, Seccion, Vec2 } from "../compilador/fisico.ts";
+import type { Escalera, Material, Seccion, Vec2 } from "../compilador/fisico.ts";
+import { esLigera } from "../compilador/plantaEscalera.ts";
 import { materialElastico } from "../compilador/secciones.ts";
 import { estacionesViga, cortante, flechasUnidad, momento, type VigaQuebrada } from "../compilador/vigaQuebrada.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
@@ -104,7 +105,8 @@ export interface EscaleraComprobada {
   escalera: string;
   desde: string;
   hasta: string;
-  origen: "proyecto" | "propuesto" | "sin-armado";
+  /** `no-aplica`: una ligera, de madera o metálica (`docs/fem3d/escaleras.md` §17). */
+  origen: "proyecto" | "propuesto" | "sin-armado" | "no-aplica";
   armado?: ArmadoEscalera;
   texto?: string;
   cumple: boolean;
@@ -118,7 +120,7 @@ export interface EscaleraComprobada {
 
 export interface ComprobacionEscaleras {
   escaleras: EscaleraComprobada[];
-  resumen: { escaleras: number; cumplen: number; noCumplen: number; sinArmado: number; pendientes: number };
+  resumen: { escaleras: number; cumplen: number; noCumplen: number; sinArmado: number; pendientes: number; /** Las ligeras: ni cumplen ni no cumplen. */ noSeComprueban?: number };
 }
 
 export interface OpcionesEscaleras {
@@ -640,6 +642,12 @@ function avisosSismo(d: DemandasEscalera, filas: readonly FilaEscalera[]): Diagn
   ];
 }
 
+/** Por qué no se comprueba una ligera. */
+function motivoLigera(q: Consultas, e: Escalera): string {
+  const tipo = q.fisico.materiales.find((x) => x.id === e.material)?.tipo;
+  return `No se comprueba: es ${tipo === "acero" ? "metálica" : "de madera"}, y sus zancas, sus peldaños y sus uniones los calcula quien la fabrica. Aquí carga el edificio con su peso y su uso`;
+}
+
 /** Por qué una escalera unida a los forjados no está comprobada frente al sismo. */
 function motivoSinSismo(q: Consultas, id: string): string {
   const motivo = q.mapeo.escalerasSismo?.fuera.find((x) => x.escalera === id)?.motivo;
@@ -680,11 +688,25 @@ export function comprobarEscaleras(q: Consultas, armado: Record<string, ArmadoEs
   const ajena = op.ids?.find((id) => !todas.some((x) => x.escalera.id === id));
   if (ajena !== undefined) return { valido: false, diagnosticos: [{ codigo: "consulta/no-existe", severidad: "error", mensaje: `«${ajena}» no es una escalera del modelo.`, ids: [ajena] }] };
   const escaleras: EscaleraComprobada[] = [];
-  const resumen = { escaleras: 0, cumplen: 0, noCumplen: 0, sinArmado: 0, pendientes: 0 };
+  const resumen: ComprobacionEscaleras["resumen"] = { escaleras: 0, cumplen: 0, noCumplen: 0, sinArmado: 0, pendientes: 0 };
   const diagnosticos: Diagnostico[] = [];
   const alTerreno: string[] = [];
   for (const e of op.ids?.length ? todas.filter((x) => op.ids!.includes(x.escalera.id)) : todas) {
     const E = e.escalera;
+    if (esLigera(E)) {
+      const c = combinaciones(q, e, SITUACIONES_ELU);
+      const deELU = c.valido ? c.valor : [];
+      escaleras.push({ escalera: E.id, desde: E.desde, hasta: E.hasta, origen: "no-aplica", cumple: false, aprovechamiento: null, pendientes: [{ motivo: motivoLigera(q, E) }], ...(op.filas ? { filas: [] } : {}) });
+      resumen.escaleras++;
+      resumen.noSeComprueban = (resumen.noSeComprueban ?? 0) + 1;
+      const pie = [
+        ...(e.arranque ? [`el arranque, ${n1(mayorDe(deELU, e.arranque.porMetro).v)} kN/m mayorados`] : []),
+        // De unos pies derechos, lo que baja por todos los del rellano
+        ...(e.murete.some((w) => w.terreno) ? [E.rellano?.apoyo === "pies" ? `los pies derechos, ${n1(e.murete.reduce((t, w) => t + w.largo * mayorDe(deELU, w.porMetro).v, 0))} kN mayorados entre todos` : `el murete, ${n1(Math.max(...e.murete.map((w) => mayorDe(deELU, w.porMetro).v)))} kN/m mayorados`] : []),
+      ];
+      if (deELU.length && pie.length) alTerreno.push(`${E.id} (${pie.join("; ")})`);
+      continue;
+    }
     const dr = demandasEscalera(q, e);
     if (!dr.valido) return dr;
     const d = dr.valor;
@@ -719,7 +741,9 @@ export function comprobarEscaleras(q: Consultas, armado: Record<string, ArmadoEs
     if (pie.length) alTerreno.push(`${E.id} (${pie.map((x) => `${x.que}, ${n1(x.v)} kN/m mayorados`).join("; ")}${conSismo})`);
   }
   if (alTerreno.length) diagnosticos.push({ codigo: "comprobacion/escalera-cimiento", severidad: "aviso", mensaje: `Lo que llega al terreno de las escaleras necesita su zapata, y el programa no la comprueba: ${alTerreno.join("; ")}.`, ids: escaleras.map((x) => x.escalera) });
-  if (op.incendio && escaleras.length) diagnosticos.push({ codigo: "comprobacion/escalera-incendio", severidad: "aviso", mensaje: "La resistencia al fuego de las escaleras no se comprueba.", ids: escaleras.map((x) => x.escalera) });
+  const ligeras = escaleras.filter((x) => x.origen === "no-aplica").map((x) => x.escalera);
+  if (ligeras.length) diagnosticos.push({ codigo: "comprobacion/escalera-ligera", severidad: "aviso", mensaje: `${ligeras.length === 1 ? `La escalera ${ligeras[0]}, de madera o metálica, no se comprueba: sus zancas, sus peldaños y sus uniones los tiene` : `Las escaleras ${ligeras.join(", ")}, de madera o metálicas, no se comprueban: sus zancas, sus peldaños y sus uniones los tiene`} que calcular quien ${ligeras.length === 1 ? "la fabrica" : "las fabrica"}.`, ids: ligeras });
+  if (op.incendio && escaleras.length > ligeras.length) diagnosticos.push({ codigo: "comprobacion/escalera-incendio", severidad: "aviso", mensaje: "La resistencia al fuego de las escaleras no se comprueba.", ids: escaleras.map((x) => x.escalera).filter((id) => !ligeras.includes(id)) });
   return { valido: true, valor: { escaleras, resumen }, diagnosticos };
 }
 

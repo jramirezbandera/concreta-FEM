@@ -5,16 +5,31 @@
 import { useMemo } from "react";
 import type { ArmadoEscalera, BarrasCada } from "../../../src/comprobaciones/armado.ts";
 import { apoyoEnCorte, bajoLosa, datosDespieceEscalera, despieceEscalera, type CorteEscalera } from "../../../src/comprobaciones/despieceEscaleras.ts";
+import { esLigera } from "../../../src/compilador/plantaEscalera.ts";
 import type { GeometriaParte } from "../../../src/visor/comprobaciones.ts";
 import { fmt } from "../fmt.ts";
 import { ru } from "./CroquisArmado.tsx";
+import { SeccionEscaleraCroquis } from "./CroquisEscalera.tsx";
 import { useLetra } from "./CroquisForjado.tsx";
 import { CuadroDespiece, DespiecePlegado } from "./CuadroDespiece.tsx";
 
 type G = Extract<GeometriaParte, { tipo: "escaleras" }>;
 const vale = (b: Partial<BarrasCada> | undefined): b is BarrasCada => !!b && typeof b.diametro === "number" && b.diametro > 0 && typeof b.separacion === "number" && b.separacion >= 40;
 
-export function CroquisEscaleraArmada({ g, armado, datos, activo, sinDespiece }: { g: G; armado: Partial<ArmadoEscalera> | undefined; datos: { recubrimiento: number }; activo: string | null; sinDespiece?: boolean }) {
+type Props = { g: G; armado: Partial<ArmadoEscalera> | undefined; datos: { recubrimiento: number }; activo: string | null; sinDespiece?: boolean };
+
+export function CroquisEscaleraArmada(p: Props) {
+  // Una ligera no lleva armado: su planta y su sección
+  if (!esLigera(p.g.escalera)) return <Armada {...p} />;
+  const alta = p.g.pisos.reduce((a, b) => (b.alto > a.alto ? b : a));
+  return (
+    <div className="mx-auto max-w-xs">
+      <SeccionEscaleraCroquis e={alta.escalera ?? p.g.escalera} alto={alta.alto} />
+    </div>
+  );
+}
+
+function Armada({ g, armado, datos, activo, sinDespiece }: Props) {
   const { inferior, superior, reparto, rellano } = armado ?? {};
   const completo = vale(inferior) && vale(superior) && vale(reparto);
   const d = useMemo(() => {

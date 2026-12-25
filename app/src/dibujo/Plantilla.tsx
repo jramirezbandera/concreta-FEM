@@ -221,6 +221,7 @@ export function plantillasEfectivas(m: ModeloFisico | null, t: Plantillas, caso?
     barraNiveles: { ...t.barraNiveles, seccion: valida(t.barraNiveles?.seccion) ?? seccionBarra(m), fin: t.barraNiveles?.fin && m.plantas.some((x) => x.id === t.barraNiveles!.fin) ? t.barraNiveles.fin : undefined },
     forjado: forjadoEfectivo(m, t.forjado ?? {}, obra),
     losaCimentacion: forjadoEfectivo(m, plantillaLosaCimentacion(t.losaCimentacion), obra),
+    // El de una ligera lo propone `datosEscalera`, que no se queda con uno que no es de su tipo
     escalera: { ...t.escalera, material: t.escalera?.material && m.materiales.some((x) => x.id === t.escalera!.material) ? t.escalera.material : materialPropuesto(m, "hormigon", obra?.materiales?.forjados) },
     hueco: { ...t.hueco, z0: t.hueco?.z0 ?? HUECO_MURO.z0, z1: t.hueco?.z1 ?? HUECO_MURO.z1 },
     muro: { ...t.muro, espesor: t.muro?.espesor ?? muro?.espesor ?? 0.25, material: materialMuro },
@@ -872,12 +873,12 @@ export function Segmentado<T extends string>({ etiqueta, valor, opciones, onCamb
 }
 
 /** El material de la plantilla, con «Nuevo material…» y «Editar…» (GE). */
-export function CampoMaterial({ modelo: m, valor, para, editar, onCambio }: { modelo: ModeloFisico; valor: string | undefined; para: string; editar: Props["editar"]; onCambio: (s: string) => void }) {
+export function CampoMaterial({ modelo: m, valor, para, familia, editar, onCambio }: { modelo: ModeloFisico; valor: string | undefined; para: string; /** Sólo los de esa familia (y el propuesto, si aún no está en el proyecto). */ familia?: "hormigon" | "madera" | "acero"; editar: Props["editar"]; onCambio: (s: string) => void }) {
   const abrir = (eleccion: string) =>
     abrirGestor({
       coleccion: "materiales",
       ...(eleccion === EDITAR && valor ? { id: valor } : { nueva: true }),
-      familia: "hormigon",
+      familia: familia ?? "hormigon",
       para,
       alElegir: (id, crear) => {
         if (crear.length) {
@@ -893,7 +894,8 @@ export function CampoMaterial({ modelo: m, valor, para, editar, onCambio }: { mo
       <span><NombreCampo texto="material" /></span>
       <select className="sel" value={valor ?? ""} aria-label="Material" data-error={!valor} onChange={(x) => (esDelGestor(x.target.value) ? abrir(x.target.value) : onCambio(x.target.value))}>
         {!valor && <option value="">(ninguno)</option>}
-        {m.materiales.map((x) => (
+        {familia && valor && !m.materiales.some((x) => x.id === valor) && <option value={valor}>{`${valor} (nuevo)`}</option>}
+        {m.materiales.filter((x) => !familia || x.tipo === familia).map((x) => (
           <option key={x.id} value={x.id}>
             {x.id}
           </option>

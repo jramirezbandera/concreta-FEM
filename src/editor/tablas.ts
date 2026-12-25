@@ -1638,9 +1638,11 @@ function leerBorde(L: Lector, c: string): BordeEscalera | undefined {
   }
   return x[1]!.toLowerCase() === "barandilla" ? { tipo: "barandilla", peso } : { tipo: "cerramiento", peso, ...(altura !== undefined ? { altura } : {}) };
 }
+/** Los cantos con que empieza cada tipo, m (los de la herramienta). */
+const [LIGERA_CANTO, LOSA_CANTO] = [0.25, 0.16];
 const dosTramos = (f: Fila) => (f.tabicas ?? "").split(/[+\s]+/).filter(Boolean).length > 1;
 const casosDeTipo = (tipo: "G" | "Q") => (ctx: Contexto): Opcion[] => [{ valor: "", texto: "(el primero)" }, ...ctx.modelo.casos.filter((c) => c.accion?.tipo === tipo && !c.pesoPropio).map((c) => ({ valor: c.id, texto: c.nombre ? `${c.id} · ${c.nombre}` : c.id }))];
-const APOYO_RELLANO: Readonly<Record<string, readonly string[]>> = { murete: ["espesor", "materialMurete", "pie"], muro: ["sobre"], viga: ["sobre", "b", "h"] };
+const APOYO_RELLANO: Readonly<Record<string, readonly string[]>> = { pies: ["pie"], murete: ["espesor", "materialMurete", "pie"], muro: ["sobre"], viga: ["sobre", "b", "h"] };
 
 const escaleras: DefTabla = {
   nombre: "escaleras",
@@ -1663,13 +1665,15 @@ const escaleras: DefTabla = {
     { clave: "tabicas", titulo: "tabicas", nombre: "Tabicas por tramo", ayuda: "las de cada tramo, de abajo arriba: «9 + 9», «6 + 6 + 6» en C, o «16» en una recta sin rellano. Su alto sale de la altura de la planta" },
     { clave: "pisos", titulo: "otras plantas", nombre: "Tabicas de otras plantas", ayuda: "las de la subida a una planta de otra altura: «N2: 12 + 12; N3: 10 + 10». Las demás, las de arriba", defecto: () => "las mismas" },
     { clave: "huella", titulo: "huella", unidad: "m" },
-    { clave: "canto", titulo: "canto", nombre: "Canto de la losa", unidad: "m", ayuda: "el grueso de la losa, en perpendicular a ella, sin los peldaños" },
-    { clave: "material", titulo: "material", nombre: "Hormigón", opciones: materiales_(), referencia: "materiales" },
-    { clave: "apoyo", titulo: "apoyo", nombre: "El rellano apoya en", ayuda: "un murete que es de la escalera, muros del modelo o una viga entre dos pilares. Una recta puede ir sin él, de forjado a forjado", opciones: fijas(["murete", "muro", "viga"], "nada") },
+    { clave: "tipo", titulo: "tipo", nombre: "Tipo", ayuda: "de hormigón, y el programa la calcula y la arma; o ligera, de madera o metálica: carga el edificio con su peso, y la calcula quien la fabrica", opciones: () => [{ valor: "hormigón", texto: "de hormigón" }, { valor: "ligera", texto: "ligera (madera o metálica)" }] },
+    { clave: "canto", titulo: "canto", nombre: "Canto", unidad: "m", ayuda: "el grueso de la losa, en perpendicular a ella, sin los peldaños; en una ligera, el canto de las zancas" },
+    { clave: "peso", titulo: "peso", nombre: "Peso propio", unidad: "kN/m²", ayuda: "de una ligera: lo que pesan su estructura y sus peldaños, en planta. Lo da quien la fabrica" },
+    { clave: "material", titulo: "material", nombre: "Material", opciones: materiales_(), referencia: "materiales" },
+    { clave: "apoyo", titulo: "apoyo", nombre: "El rellano apoya en", ayuda: "un murete que es de la escalera, muros del modelo o una viga entre dos pilares; una ligera, también en pies derechos. Una recta puede ir sin él, de forjado a forjado", opciones: (_ctx, f) => [{ valor: "", texto: "(nada)" }, ...(f && (f.tipo ?? "") !== "ligera" ? [] : [{ valor: "pies", texto: "pies derechos" }]), { valor: "murete" }, { valor: "muro" }, { valor: "viga" }] },
     { clave: "en", titulo: "dónde", nombre: "Por dónde", ayuda: "por el fondo (en L y en C, los dos lados de fuera de cada rellano), por la arista en que acaba el primer tramo o por sus dos lados", opciones: () => [{ valor: "", texto: "(el fondo)" }, { valor: "fondo", texto: "el fondo" }, { valor: "arranque", texto: "la arista de los tramos" }, { valor: "lados", texto: "los dos lados" }], defecto: () => "el fondo" },
     { clave: "espesor", titulo: "e. murete", nombre: "Espesor del murete", unidad: "m" },
     { clave: "materialMurete", titulo: "mat. murete", nombre: "Material del murete", opciones: materiales_(), referencia: "materiales" },
-    { clave: "pie", titulo: "pie", nombre: "El murete nace en", ayuda: "la planta de su pie. Por encima de la cimentación, su carga va al forjado", opciones: (ctx) => [{ valor: "", texto: "(la de arranque)" }, ...opcionesPlantas(ctx)], referencia: "plantas" },
+    { clave: "pie", titulo: "pie", nombre: "Nace en", ayuda: "la planta del pie del murete o de los pies derechos. Por encima de la cimentación, su carga va al forjado", opciones: (ctx) => [{ valor: "", texto: "(la de arranque)" }, ...opcionesPlantas(ctx)], referencia: "plantas" },
     { clave: "sobre", titulo: "sobre", nombre: "Muros o pilares", ayuda: "los muros en que apoya el rellano, o los dos pilares entre los que va su viga, separados por comas" },
     { clave: "b", titulo: "b viga", nombre: "Ancho de la viga", unidad: "m" },
     { clave: "h", titulo: "h viga", nombre: "Canto de la viga", unidad: "m" },
@@ -1687,8 +1691,8 @@ const escaleras: DefTabla = {
     const r = e.rellano;
     return {
       id: e.id, nombre: s(e.nombre), desde: e.desde, hasta: e.hasta, forma: e.forma, giro: s(e.giro), x: n(e.inicio[0]), y: n(e.inicio[1]), direccion: n(e.direccion),
-      ancho: n(e.ancho), ojo: n(e.ojo), meseta: n(e.meseta), tabicas: e.tabicas.join(" + "), pisos: (e.pisos ?? []).map((x) => `${x.planta}: ${x.tabicas.join(" + ")}`).join("; "), huella: n(e.huella), canto: n(e.canto), material: e.material,
-      apoyo: s(r?.apoyo), en: s(r?.en), espesor: r?.apoyo === "murete" ? n(r.espesor) : "", materialMurete: r?.apoyo === "murete" ? r.material : "", pie: r?.apoyo === "murete" ? s(r.pie) : "",
+      ancho: n(e.ancho), ojo: n(e.ojo), meseta: n(e.meseta), tabicas: e.tabicas.join(" + "), pisos: (e.pisos ?? []).map((x) => `${x.planta}: ${x.tabicas.join(" + ")}`).join("; "), huella: n(e.huella), tipo: e.peso !== undefined ? "ligera" : "hormigón", canto: n(e.canto), peso: n(e.peso), material: e.material,
+      apoyo: s(r?.apoyo), en: s(r?.en), espesor: r?.apoyo === "murete" ? n(r.espesor) : "", materialMurete: r?.apoyo === "murete" ? r.material : "", pie: r?.apoyo === "murete" || r?.apoyo === "pies" ? s(r.pie) : "",
       sobre: r?.apoyo === "muro" ? r.muros.join(", ") : r?.apoyo === "viga" ? r.pilares.join(", ") : "", b: r?.apoyo === "viga" ? n(r.b) : "", h: r?.apoyo === "viga" ? n(r.h) : "",
       solado: n(e.solado), uso: n(e.uso), izquierdo: textoBorde(e.bordes?.izquierdo), derecho: textoBorde(e.bordes?.derecho), muertas: s(e.casos?.muertas), casoUso: s(e.casos?.uso),
       deslizante: e.deslizante === undefined ? "" : e.deslizante ? "sí" : "no", restringida: e.restringida === undefined ? "" : e.restringida ? "sí" : "no",
@@ -1706,17 +1710,18 @@ const escaleras: DefTabla = {
       if (!y || suyas.length !== tabicas.length || suyas.some((n) => n < 2)) L.errores.push({ columna: "pisos", mensaje: `«${x}» no se entiende: es la planta a la que sube y sus tabicas, «N2: ${tabicas.length === 1 ? "20" : tabicas.length === 3 ? "8 + 8 + 8" : "12 + 12"}»` });
       return { planta: y?.[1] ?? "", tabicas: suyas };
     });
-    const apoyo = L.opcion("apoyo", ["murete", "muro", "viga"] as const);
+    const apoyo = L.opcion("apoyo", ["pies", "murete", "muro", "viga"] as const);
+    const ligera = (L.opcion("tipo", ["hormigón", "ligera"] as const) ?? ((f.peso ?? "").trim() ? "ligera" : "hormigón")) === "ligera";
     const en = L.opcion("en", ["fondo", "arranque", "lados"] as const) ?? "fondo";
     const sobre = () => (L.texto("sobre", { obligatorio: true }) ?? "").split(/[,;\s]+/).filter(Boolean);
-    const rellano = !apoyo ? undefined : apoyo === "murete" ? limpio({ en, apoyo, espesor: largo("espesor", 1), material: L.texto("materialMurete", { obligatorio: true }), pie: L.texto("pie") }) : apoyo === "muro" ? { en, apoyo, muros: sobre() } : { en, apoyo, pilares: sobre(), b: largo("b", 2), h: largo("h", 2) };
+    const rellano = !apoyo ? undefined : apoyo === "pies" ? limpio({ en, apoyo, pie: L.texto("pie") }) : apoyo === "murete" ? limpio({ en, apoyo, espesor: largo("espesor", 1), material: L.texto("materialMurete", { obligatorio: true }), pie: L.texto("pie") }) : apoyo === "muro" ? { en, apoyo, muros: sobre() } : { en, apoyo, pilares: sobre(), b: largo("b", 2), h: largo("h", 2) };
     if (apoyo === "viga" && sobre().length !== 2) L.errores.push({ columna: "sobre", mensaje: "son dos pilares, separados por una coma" });
     const [izquierdo, derecho] = [leerBorde(L, "izquierdo"), leerBorde(L, "derecho")];
     const [muertas, uso] = [L.texto("muertas"), L.texto("casoUso")];
     return resultado(L, {
       id: L.texto("id") ?? "", nombre: L.texto("nombre"), desde: L.texto("desde", { obligatorio: true }), hasta: L.texto("hasta", { obligatorio: true }), forma,
       inicio: [L.numero("x", { obligatorio: true }), L.numero("y", { obligatorio: true })], direccion: L.numero("direccion", { obligatorio: true }), giro: L.opcion("giro", ["izquierda", "derecha"] as const, { obligatorio: forma !== undefined && forma !== "recta" }),
-      ancho: largo("ancho", 10), huella: largo("huella", 1), tabicas, pisos: pisos.length ? pisos : undefined, meseta: largo("meseta", 10, false), ojo: L.numero("ojo", { min: 0, max: 10 }), canto: largo("canto", 1), material: L.texto("material", { obligatorio: true }),
+      ancho: largo("ancho", 10), huella: largo("huella", 1), tabicas, pisos: pisos.length ? pisos : undefined, meseta: largo("meseta", 10, false), ojo: L.numero("ojo", { min: 0, max: 10 }), canto: largo("canto", 1), material: L.texto("material", { obligatorio: true }), peso: ligera ? L.numero("peso", { obligatorio: true, min: 0 }) : undefined,
       rellano, solado: L.numero("solado", { obligatorio: true, min: 0 }), uso: L.numero("uso", { obligatorio: true, min: 0 }),
       bordes: izquierdo || derecho ? limpio({ izquierdo, derecho }) : undefined, casos: muertas || uso ? limpio({ muertas, uso }) : undefined, deslizante: L.booleano("deslizante"), restringida: L.booleano("restringida"),
     });
@@ -1728,13 +1733,23 @@ const escaleras: DefTabla = {
     if (clave === "ojo") return forma === "U";
     if (clave === "meseta") return forma !== "L" && forma !== "C" && dosTramos(f);
     if (clave === "apoyo") return dosTramos(f);
+    if (clave === "peso") return f.tipo === "ligera" || !!(f.peso ?? "").trim();
+    if (clave === "deslizante") return f.tipo !== "ligera";
     if (clave === "en") return dosTramos(f) && !!apoyo && forma !== "L" && forma !== "C";
     if (["espesor", "materialMurete", "pie", "sobre", "b", "h"].includes(clave)) return dosTramos(f) && (APOYO_RELLANO[apoyo] ?? []).includes(clave);
     return true;
   },
   conValor(f, clave, valor) {
     const r: Record<string, string> = { ...f, [clave]: valor };
-    // Lo que deja de aplicar no se arrastra
+    // Lo que deja de aplicar no se arrastra; el material es otro, y lo elige quien la cambia
+    if (clave === "tipo" && valor !== (f.tipo ?? "hormigón")) {
+      r.material = "";
+      if (valor === "ligera") [r.peso, r.deslizante, r.canto] = ["", "", n(LIGERA_CANTO)];
+      else {
+        [r.peso, r.canto] = ["", n(LOSA_CANTO)];
+        if (f.apoyo === "pies") [r.apoyo, r.espesor, r.pie] = ["murete", "0,12", f.pie ?? ""];
+      }
+    }
     if (clave === "forma" || clave === "apoyo" || clave === "tabicas") {
       if (clave === "apoyo") r.sobre = "";
       if (clave === "forma" && (valor === "L" || valor === "C")) r.en = "";

@@ -5,6 +5,7 @@
  */
 import { useState } from "react";
 import { seccionEscalera } from "../../../src/compilador/seccionEscalera.ts";
+import { esLigera } from "../../../src/compilador/plantaEscalera.ts";
 import type { EscaleraResultado, PisoResultado, TramoEscalera } from "../../../src/visor/escaleras.ts";
 import type { EleccionCombinaciones } from "../../../src/visor/sesion.ts";
 import { Chip, Disposicion, Separador } from "../armazon/Disposicion.tsx";
@@ -100,23 +101,28 @@ function mayor(x: EscaleraResultado, de: (t: TramoEscalera) => { v: number; comb
   return r;
 }
 
+/** Una ligera (de madera o metálica) sólo carga: sus momentos son cosa de quien la fabrica. */
+const deLigera = (x: EscaleraResultado): boolean => x.pisos.some((p) => esLigera(p.escalera));
+
 function Resultado({ x }: { x: EscaleraResultado }) {
+  const ligera = deLigera(x);
   const [abajo, arriba, flecha] = [mayor(x, (t) => t.Mpos), mayor(x, (t) => t.Mneg, true), mayor(x, (t) => t.flecha && { v: t.flecha.mm, comb: t.flecha.comb })];
   const cifra = (nombre: string, y: Extremo | null, unidad: string, tono?: Cifra["tono"]): Cifra[] => (y ? [{ nombre, valor: fmt(Math.abs(y.v), 1), unidad, pie: `${y.donde} · ${y.comb}`, ...(tono ? { tono } : {}) }] : []);
   return (
     <>
-      <Cifras cifras={[...cifra("Momento abajo", abajo, "kN·m/m", "max"), ...(arriba && arriba.v < -0.05 ? cifra("Momento arriba", arriba, "kN·m/m", "min") : []), ...cifra("Flecha", flecha, "mm")]} />
+      {ligera && <p className="nota">Es ligera: aquí va lo que deja en sus apoyos. No se comprueba.</p>}
+      {!ligera && <Cifras cifras={[...cifra("Momento abajo", abajo, "kN·m/m", "max"), ...(arriba && arriba.v < -0.05 ? cifra("Momento arriba", arriba, "kN·m/m", "min") : []), ...cifra("Flecha", flecha, "mm")]} />}
       {x.pisos.map((p, i) => {
         const dentro = <Piso p={p} />;
         // La primera, abierta; las que son iguales que ella se ven en la tabla
         return x.pisos.length === 1 ? <div key={p.a}>{dentro}</div> : i === 0 ? <Seccion key={p.a} titulo={`De ${p.de} a ${p.a}`}>{dentro}</Seccion> : <Plegado key={p.a} titulo={`De ${p.de} a ${p.a}`} valor={`${p.escalera.tabicas.join(" + ")} tabicas de ${fmt(100 * p.tabica, 1)}`}>{dentro}</Plegado>;
       })}
       {(x.murete.length > 0 || x.arranque) && (
-        <Seccion titulo="Al terreno y al murete" valor="kN por metro">
+        <Seccion titulo={x.pisos[0]!.escalera.rellano?.apoyo === "pies" ? "Al terreno y a los pies derechos" : "Al terreno y al murete"} valor="kN por metro">
           <table className="tb">
             <tbody>
               {x.arranque && <FilaApoyo nombre="Arranque, al terreno" v={x.arranque.max.v} comb={x.arranque.max.comb} />}
-              {x.murete.map((m, i) => <FilaApoyo key={i} nombre={`Pie del murete${x.murete.length > 1 ? ` ${i + 1}` : ""}, en ${m.pie}`} v={m.max.v} comb={m.max.comb} />)}
+              {x.murete.map((m, i) => <FilaApoyo key={i} nombre={`${x.pisos[0]!.escalera.rellano?.apoyo === "pies" ? "Pies derechos" : "Pie del murete"}${x.murete.length > 1 ? ` ${i + 1}` : ""}, en ${m.pie}`} v={m.max.v} comb={m.max.comb} />)}
             </tbody>
           </table>
         </Seccion>
@@ -142,7 +148,7 @@ const DE_APOYO: Record<string, string> = { arranque: "Arranque", llegada: "Llega
 function Piso({ p }: { p: PisoResultado }) {
   return (
     <>
-      <Momentos p={p} />
+      {!esLigera(p.escalera) && <Momentos p={p} />}
       <table className="tb">
         <thead>
           <tr>
@@ -229,8 +235,8 @@ function Cuadro({ todas, elegida, onElegir }: { todas: readonly EscaleraResultad
                     </small>
                   </td>
                   <td className="txt">{t.nombre}</td>
-                  <td title={t.Mpos.comb}>{fmt(t.Mpos.v, 1)}</td>
-                  <td title={t.Mneg.comb}>{t.Mneg.v < -0.05 ? fmt(t.Mneg.v, 1) : "—"}</td>
+                  <td title={t.Mpos.comb}>{deLigera(x) ? "—" : fmt(t.Mpos.v, 1)}</td>
+                  <td title={t.Mneg.comb}>{!deLigera(x) && t.Mneg.v < -0.05 ? fmt(t.Mneg.v, 1) : "—"}</td>
                   <td title={t.V.comb}>{fmt(t.V.v, 1)}</td>
                   <td title={t.flecha?.comb}>{t.flecha ? fmt(t.flecha.mm, 1) : "—"}</td>
                   <td>{t.flecha && t.flecha.mm > 0.01 ? fmt((1000 * t.flecha.luz) / t.flecha.mm, 0) : "—"}</td>
