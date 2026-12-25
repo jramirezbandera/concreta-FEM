@@ -12,7 +12,7 @@
 import type { CargaFisica, ModeloFisico } from "../compilador/fisico.ts";
 
 /** Las listas con id del modelo físico, en el orden de `validar.ts`. */
-export const COLECCIONES = ["plantas", "materiales", "secciones", "pilares", "vigas", "barras", "apoyos", "casos", "cargas", "losas", "apoyosLineales", "bandas", "muros", "panos", "faldones", "fachadas", "ejes"] as const;
+export const COLECCIONES = ["plantas", "materiales", "secciones", "pilares", "vigas", "barras", "apoyos", "casos", "cargas", "losas", "apoyosLineales", "bandas", "muros", "panos", "faldones", "fachadas", "escaleras", "ejes"] as const;
 export type Coleccion = (typeof COLECCIONES)[number];
 
 export type Objeto = { readonly id: string } & Record<string, unknown>;
@@ -88,6 +88,18 @@ export function referenciasDe(coleccion: Coleccion, o: Objeto): Referencia[] {
       r.push(...ref("plantas", o.planta, "planta"), ...ref("plantas", o.desde, "desde"));
       if (Array.isArray(o.apoya)) o.apoya.forEach((x, i) => r.push(...ref("barras", x, "apoya", i).map((y) => ({ ...y, oEn: ["vigas", "pilares"] as const, elemento: { lista: "apoya", indice: i } }))));
       break;
+    case "escaleras": {
+      r.push(...ref("plantas", o.desde, "desde"), ...ref("plantas", o.hasta, "hasta"), ...ref("materiales", o.material, "material"));
+      const a = o.rellano as Record<string, unknown> | undefined;
+      if (a) {
+        r.push(...ref("materiales", a.material, "rellano", "material"), ...ref("plantas", a.pie, "rellano", "pie"));
+        if (Array.isArray(a.muros)) a.muros.forEach((x, i) => r.push(...ref("muros", x, "rellano", "muros", i)));
+        if (Array.isArray(a.pilares)) a.pilares.forEach((x, i) => r.push(...ref("pilares", x, "rellano", "pilares", i)));
+      }
+      const k = o.casos as Record<string, unknown> | undefined;
+      if (k) r.push(...ref("casos", k.muertas, "casos", "muertas"), ...ref("casos", k.uso, "casos", "uso"));
+      break;
+    }
     case "muros":
       r.push(...ref("plantas", o.desde, "desde"), ...ref("plantas", o.hasta, "hasta"), ...ref("materiales", o.material, "material"));
       break;

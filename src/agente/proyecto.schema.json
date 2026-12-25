@@ -307,6 +307,113 @@
       "additionalProperties": false,
       "description": "Apoyo lineal (C2): todos los nudos de la malla sobre una polilínea de una losa o del eje de un muro (C3)."
     },
+    "ApoyoRellano": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "en": {
+              "enum": [
+                "arranque",
+                "fondo",
+                "lados"
+              ]
+            },
+            "apoyo": {
+              "const": "murete",
+              "description": "Un muro de fábrica o de hormigón que es de la escalera: sube de rellano a rellano desde la planta `pie` (por defecto, la de arranque)."
+            },
+            "espesor": {
+              "type": "number"
+            },
+            "material": {
+              "type": "string"
+            },
+            "pie": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "en",
+            "apoyo",
+            "espesor",
+            "material"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "en": {
+              "enum": [
+                "arranque",
+                "fondo",
+                "lados"
+              ]
+            },
+            "apoyo": {
+              "const": "muro"
+            },
+            "muros": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "en",
+            "apoyo",
+            "muros"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "en": {
+              "enum": [
+                "arranque",
+                "fondo",
+                "lados"
+              ]
+            },
+            "apoyo": {
+              "const": "viga"
+            },
+            "pilares": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "b": {
+              "type": "number"
+            },
+            "h": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "en",
+            "apoyo",
+            "pilares",
+            "b",
+            "h"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "description": "En qué apoya el rellano de una escalera. `en`: \"fondo\" (el borde opuesto al primer tramo; en L, los dos de\nfuera), \"arranque\" (la arista en que acaba el primer tramo) o \"lados\" (los dos bordes laterales, y el\nrellano salva el ancho entre ellos). En L, sólo \"fondo\"."
+    },
     "ArmadoChapa": {
       "type": "object",
       "properties": {
@@ -1124,6 +1231,46 @@
       },
       "additionalProperties": false,
       "description": "El momento que cubre la armadura base de cada armadura, kN·m/m (≥ 0). La que no se da, no hay."
+    },
+    "BordeEscalera": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "tipo": {
+              "const": "barandilla"
+            },
+            "peso": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "tipo",
+            "peso"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tipo": {
+              "const": "cerramiento"
+            },
+            "peso": {
+              "type": "number"
+            },
+            "altura": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "tipo",
+            "peso"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "description": "Un borde de una escalera: una barandilla, por metro en planta, o un cerramiento, por m² de alzado y con su altura (sin ella, hasta el tramo de encima)."
     },
     "CapaTerreno": {
       "type": "object",
@@ -2485,6 +2632,140 @@
         }
       },
       "additionalProperties": false
+    },
+    "Escalera": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nombre": {
+          "type": "string"
+        },
+        "desde": {
+          "type": "string"
+        },
+        "hasta": {
+          "type": "string"
+        },
+        "forma": {
+          "enum": [
+            "L",
+            "U",
+            "recta"
+          ],
+          "description": "\"recta\" (uno o dos tramos seguidos), \"L\" o \"U\" (dos tramos, con el rellano en el giro)."
+        },
+        "inicio": {
+          "$ref": "#/$defs/Vec2",
+          "description": "Arranque del primer tramo en planta, m: el medio de su borde, en la primera tabica."
+        },
+        "direccion": {
+          "type": "number",
+          "description": "Hacia dónde sube el primer tramo, en grados desde +X."
+        },
+        "giro": {
+          "enum": [
+            "derecha",
+            "izquierda"
+          ],
+          "description": "Hacia dónde gira subiendo, en L o en U."
+        },
+        "ancho": {
+          "type": "number",
+          "description": "Ancho de cada tramo, m."
+        },
+        "huella": {
+          "type": "number",
+          "description": "Huella, m."
+        },
+        "tabicas": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "Las tabicas de cada tramo, de abajo arriba: su alto es la altura de la planta entre todas."
+        },
+        "meseta": {
+          "type": "number",
+          "description": "Largo del rellano en el sentido del primer tramo, m. Por defecto, el ancho; en L es siempre el ancho."
+        },
+        "ojo": {
+          "type": "number",
+          "description": "Separación entre los dos tramos de una U, m. Por defecto, 0."
+        },
+        "canto": {
+          "type": "number",
+          "description": "Grueso de la losa, m, en perpendicular a ella."
+        },
+        "material": {
+          "type": "string",
+          "description": "Material: hormigón."
+        },
+        "rellano": {
+          "$ref": "#/$defs/ApoyoRellano",
+          "description": "En qué apoya el rellano. Obligatorio en L y en U; en una recta de dos tramos, sin él la losa va de forjado a forjado."
+        },
+        "solado": {
+          "type": "number",
+          "description": "Solado y revestimientos, kN/m² en planta. Los peldaños los pesa el programa."
+        },
+        "uso": {
+          "type": "number",
+          "description": "Sobrecarga de uso, kN/m² en planta, con el incremento de las escaleras ya sumado (DB SE-AE 3.1.1: 1 kN/m² en las categorías A y B)."
+        },
+        "bordes": {
+          "type": "object",
+          "properties": {
+            "izquierdo": {
+              "$ref": "#/$defs/BordeEscalera"
+            },
+            "derecho": {
+              "$ref": "#/$defs/BordeEscalera"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Lo que lleva cada borde, a la izquierda y a la derecha subiendo, en los tramos y en los rellanos."
+        },
+        "casos": {
+          "type": "object",
+          "properties": {
+            "muertas": {
+              "type": "string"
+            },
+            "uso": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Los casos de las cargas muertas y del uso. Por defecto, el primer caso permanente que no es el del peso propio y el primero de uso."
+        },
+        "deslizante": {
+          "type": "boolean",
+          "description": "La llegada a cada forjado lleva una junta que la deja deslizar: la escalera no participa frente al sismo."
+        },
+        "restringida": {
+          "type": "boolean",
+          "description": "Escalera de uso restringido (dentro de una vivienda): sus peldaños, con los límites del DB SUA 1, 4.1."
+        }
+      },
+      "required": [
+        "id",
+        "desde",
+        "hasta",
+        "forma",
+        "inicio",
+        "direccion",
+        "ancho",
+        "huella",
+        "tabicas",
+        "canto",
+        "material",
+        "solado",
+        "uso"
+      ],
+      "additionalProperties": false,
+      "description": "Escalera de hormigón de tramos rectos (fase ES, `docs/fem3d/escaleras.md`), que va de la planta\n`desde` a la `hasta` y se repite en las intermedias (menos en las de tipo \"escalon\"). No entra en la\nmalla: se calcula aparte, como vigas quebradas que deslizan en los forjados, y el programa pasa sus\nreacciones al edificio como cargas en los casos del peso propio, de las cargas muertas y del uso."
     },
     "ExceptoBorde": {
       "anyOf": [
@@ -4394,6 +4675,13 @@
             "$ref": "#/$defs/Fachada"
           },
           "description": "VC: fachadas de lo que no tiene diafragma rígido arriba, que pasan el viento a las piezas en que apoyan."
+        },
+        "escaleras": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Escalera"
+          },
+          "description": "ES: escaleras de hormigón, que se calculan aparte y pasan sus reacciones al edificio."
         },
         "casos": {
           "type": "array",

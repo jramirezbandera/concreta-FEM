@@ -160,6 +160,7 @@ function vertices(m: ModeloFisico, f: (id: string, p: Vec2) => void): void {
     for (const h of l.huecos ?? []) lista(l.id, h);
   }
   for (const x of m.fachadas ?? []) lista(x.id, x.puntos);
+  for (const x of m.escaleras ?? []) f(x.id, x.inicio);
   for (const b of m.bandas ?? []) lista(b.id, [b.desde, b.hasta]);
   for (const c of m.cargas ?? []) {
     if (c.tipo === "puntual") f(c.id, [c.x, c.y]);
@@ -344,6 +345,11 @@ export function estirar(m: ModeloFisico, e: Estiramiento, valor: number): Result
   for (const x of m.fachadas ?? []) {
     const puntos = linea(x.puntos);
     if (puntos.some((p, i) => p !== x.puntos[i])) cambiar("fachadas", x, { ...x, puntos });
+  }
+  // ES: una escalera se mueve entera con su arranque: sus tramos no se alargan
+  for (const x of m.escaleras ?? []) {
+    const inicio = tr.punto(x.inicio);
+    if (inicio[0] !== x.inicio[0] || inicio[1] !== x.inicio[1]) cambiar("escaleras", x, { ...x, inicio });
   }
   for (const b of m.bandas ?? []) {
     const ps = linea([b.desde, b.hasta] as const);

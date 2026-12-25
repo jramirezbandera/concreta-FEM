@@ -40,12 +40,13 @@ import type { ConjuntoCombinaciones, Proposito } from "./combinaciones.ts";
 import type { Proyecto } from "./proyecto.ts";
 import type { ArmadoProyecto } from "./armaduraBase.ts";
 import { ARMADURAS, losasDe, refuerzosDe, type Armadura, type ZonaRefuerzo } from "./refuerzos.ts";
+import { escaleras } from "./escaleras.ts";
 import { terreno } from "./terreno.ts";
 import { basePorMetro, basePorMetroCombinada, esFranjaMuro, franjaDeMuro, muro, type BasePorMetroComb } from "./muros.ts";
 
 export type Respuesta<T> = { valido: true; valor: T; diagnosticos: Diagnostico[] } | { valido: false; diagnosticos: Diagnostico[] };
 
-export const CONSULTAS = ["envolventes", "flechas", "deriva", "reacciones", "terreno", "pieza", "banda", "franjas", "franja", "muro", "refuerzos", "modos", "sismo", "segundo-orden", "combinaciones"] as const;
+export const CONSULTAS = ["envolventes", "flechas", "deriva", "reacciones", "terreno", "escaleras", "pieza", "banda", "franjas", "franja", "muro", "refuerzos", "modos", "sismo", "segundo-orden", "combinaciones"] as const;
 export type NombreConsulta = (typeof CONSULTAS)[number];
 
 /** Elementos de una lista que se dan por defecto (los mayores); `todos` los da todos. */
@@ -228,7 +229,7 @@ export function resumen(p: Proyecto, c: Extract<ResultadoCompilacion, { valido: 
   const avisos: Record<string, number> = {};
   for (const d of c.diagnosticos) if (d.severidad !== "error") avisos[d.codigo] = (avisos[d.codigo] ?? 0) + 1;
   const objetos: Record<string, number> = {};
-  for (const clave of ["plantas", "pilares", "vigas", "losas", "panos", "faldones", "fachadas", "muros", "apoyos", "apoyosLineales", "bandas", "casos", "cargas"] as const) {
+  for (const clave of ["plantas", "pilares", "vigas", "losas", "panos", "faldones", "fachadas", "escaleras", "muros", "apoyos", "apoyosLineales", "bandas", "casos", "cargas"] as const) {
     const n = (f[clave] as readonly unknown[] | undefined)?.length ?? 0;
     if (n) objetos[clave] = n;
   }
@@ -1213,6 +1214,8 @@ const PROPOSITO: Record<NombreConsulta, Proposito> = {
   reacciones: "lineal",
   // LC: la tensión en el terreno, en la ELS característica (como la tensión admisible)
   terreno: "reacciones",
+  // ES: los esfuerzos y las reacciones de las escaleras, en ELU
+  escaleras: "esfuerzos",
   pieza: "esfuerzos",
   banda: "esfuerzos",
   franjas: "esfuerzos",
@@ -1246,6 +1249,8 @@ export function consultar(q: Consultas, consulta: NombreConsulta, o: OpcionesCon
       return reacciones(q, conjunto, { ...o, porMetro: true });
     case "terreno":
       return terreno(q, conjunto, { losa: o.losa });
+    case "escaleras":
+      return escaleras(q, conjunto, { ...(o.id ? { id: o.id } : {}) });
     case "pieza":
       return pieza(q, conjunto, o.id, o);
     case "banda":

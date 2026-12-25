@@ -1,0 +1,584 @@
+/**
+ * Fase ES (`docs/fem3d/escaleras.md`): las escaleras de hormigón de tramos rectos.
+ *
+ * No entran en la malla (ES-b): cada planta que suben se calcula aparte, como franjas de 1 m que son vigas
+ * quebradas y deslizan en los forjados (ES-c), que es la cuenta de siempre y da el momento y el apoyo del
+ * rellano mayores. Al edificio pasan sus reacciones, caso a caso, como cargas (`resolverEscaleras`):
+ *
+ * - en el borde de cada forjado, una carga lineal; en el terreno, ninguna (la dan las consultas);
+ * - en un murete de la escalera, todo baja por él hasta su pie, con su peso;
+ * - en un muro del modelo, una carga lineal en la planta de encima del rellano: el tramo de muro de más
+ *   arriba del rellano la lleva también, del lado seguro;
+ * - en una viga entre dos pilares, su parte a cada pilar, a la altura del rellano.
+ *
+ * El peso propio va al caso que lo lleva; el solado y los bordes, al de las cargas muertas, y el uso, al suyo.
+ *
+ * Ejes de la escalera: u, hacia donde sube el primer tramo, y v, a la izquierda; el origen, en `inicio`.
+ *
+ * Puro: sin IO.
+ */
+import { cotasPlantas } from "./cotas.ts";
+import type { BordeEscalera, CargaFisica, Escalera, ModeloFisico, Muro, Vec2 } from "./fisico.ts";
+import { distanciaABorde, distanciaASegmento, puntoEnRegion } from "./poligonos.ts";
+import { materialElastico } from "./secciones.ts";
+import { vigaQuebrada, type TrozoViga, type VigaQuebrada } from "./vigaQuebrada.ts";
+
+/** Los casos en que se reparten sus cargas, en este orden. */
+export const CASOS_ESCALERA = ["peso", "muertas", "uso"] as const;
+/** Lo que puede separarse un borde de la escalera del forjado, la viga o el muro en que apoya, m. */
+export const HOLGURA_APOYO = 0.05;
+/** Lo que puede separarse el rellano del eje del muro del modelo en que apoya, además de medio espesor, m. */
+const HOLGURA_MURO = 0.15;
+
+export interface ProblemaEscalera {
+  codigo: string;
+  mensaje: string;
+  ids: string[];
+}
+
+/** Un apoyo de una franja. */
+export interface ApoyoFranja {
+  x: number;
+  tipo: "abajo" | "arriba" | "rellano" | "lado" | "otra";
+  /** Dónde está en planta: el segmento que ocupa. */
+  linea: [Vec2, Vec2];
+}
+
+/** Una franja de 1 m de una planta de la escalera. */
+export interface FranjaEscalera {
+  /** "1" y "2", los tramos (en una recta sin apoyo en medio, "1" es la losa entera); "rellano", la que salva el ancho entre sus lados. */
+  id: "1" | "2" | "rellano";
+  /** Lo que mide de ancho lo que representa, m. */
+  ancho: number;
+  viga: VigaQuebrada;
+  apoyos: ApoyoFranja[];
+  /**
+   * Lo que pasa a cada apoyo, kN por metro de ancho: [caso][apoyo]. Son las reacciones de su viga, menos en los
+   * tramos de una L y en los de un rellano que va de lado a lado: ahí la viga llega hasta el apoyo o hasta el
+   * centro del rellano (el momento mayor, del lado seguro), pero el rellano, sujeto junto al tramo, se lleva más
+   * que ella. Se reparte como si el tramo acabase en el rellano (medido con la malla: `validacion/es/formas.ts`).
+   */
+  reacciones: number[][];
+}
+
+/** Lo que sube de un forjado al siguiente. */
+export interface PisoEscalera {
+  abajo: string;
+  arriba: string;
+  /** Cotas de los dos forjados y del rellano, m. */
+  z0: number;
+  z1: number;
+  zRellano: number | null;
+  altura: number;
+  /** Alto de cada tabica, m. */
+  tabica: number;
+  franjas: FranjaEscalera[];
+  /** Lo que pesa y carga entera, kN por caso. */
+  total: number[];
+}
+
+/** Lo que baja por un trozo del murete, kN/m por caso, en su pie (con su peso). */
+export interface MureteEscalera {
+  linea: [Vec2, Vec2];
+  porMetro: number[];
+  /** Sin el peso del murete: lo que cada rellano, de abajo arriba, le deja, kN/m por caso. */
+  porRellano: number[][];
+  altura: number;
+  pie: string;
+  /** Su pie va al terreno, y no a un forjado. */
+  terreno: boolean;
+}
+
+export interface EscaleraCalculada {
+  escalera: Escalera;
+  /** Sus contornos en planta (iguales en todas las plantas): los tramos y el rellano. */
+  tramos: Vec2[][];
+  rellano: Vec2[] | null;
+  pisos: PisoEscalera[];
+  murete: MureteEscalera[];
+  /** Los ids de los casos: del peso propio, de las cargas muertas y del uso. */
+  casos: [string, string, string];
+  cargas: CargaFisica[];
+  /** Lo que va al terreno en el arranque, kN/m por caso, si no hay forjado en él. */
+  arranque: { linea: [Vec2, Vec2]; porMetro: number[] } | null;
+  avisos: ProblemaEscalera[];
+}
+
+const num = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+const pos = (x: unknown): x is number => num(x) && x > 0;
+const esPunto = (q: unknown): q is Vec2 => Array.isArray(q) && q.length === 2 && q.every(num);
+const cifra = (x: number, d = 2) => x.toFixed(d).replace(".", ",");
+
+/** Lo que no vale de los datos de una escalera, sin mirar en qué apoya. */
+function datosNoValidos(m: ModeloFisico, e: Escalera): string[] {
+  const r: string[] = [];
+  // Resuelta desaparece del modelo, y el validador no vería el id repetido
+  if (typeof e.id !== "string" || Object.values(m).filter(Array.isArray).flat().filter((x: { id?: unknown } | null) => x?.id === e.id).length > 1) r.push("su id está repetido");
+  if (e.forma !== "recta" && e.forma !== "L" && e.forma !== "U") r.push("la forma tiene que ser recta, L o U");
+  if (!esPunto(e.inicio)) r.push("el arranque (inicio) tiene que ser un punto [x, y]");
+  if (!num(e.direccion)) r.push("la dirección tiene que ser un número (grados)");
+  for (const [k, que] of [["ancho", "el ancho"], ["huella", "la huella"], ["canto", "el canto de la losa"]] as const) if (!pos(e[k])) r.push(`${que} tiene que ser un número > 0 (m)`);
+  for (const [k, que] of [["solado", "el solado"], ["uso", "la sobrecarga de uso"]] as const) if (!(num(e[k]) && e[k] >= 0)) r.push(`${que} tiene que ser un número ≥ 0 (kN/m²)`);
+  if (e.meseta !== undefined && !pos(e.meseta)) r.push("la meseta tiene que ser un número > 0 (m)");
+  if (e.ojo !== undefined && !(num(e.ojo) && e.ojo >= 0)) r.push("el ojo tiene que ser un número ≥ 0 (m)");
+  const max = e.forma === "recta" ? [1, 2] : [2];
+  if (!Array.isArray(e.tabicas) || !max.includes(e.tabicas.length)) r.push(e.forma === "recta" ? "una escalera recta lleva uno o dos tramos: tabicas, con una o dos cantidades" : `una escalera en ${e.forma} lleva dos tramos: tabicas, con dos cantidades`);
+  else if (!e.tabicas.every((n) => Number.isInteger(n) && n >= 2 && n <= 60)) r.push("las tabicas de cada tramo tienen que ser un entero entre 2 y 60");
+  if (e.forma !== "recta" && e.giro !== "izquierda" && e.giro !== "derecha") r.push(`en una escalera en ${e.forma} hay que decir hacia dónde gira subiendo: izquierda o derecha`);
+  const mat = m.materiales.find((x) => x.id === e.material);
+  if (!mat) r.push(`el material «${String(e.material)}» no existe`);
+  else if (mat.tipo !== "hormigon") r.push("el material de una escalera tiene que ser hormigón");
+  for (const lado of ["izquierdo", "derecho"] as const) {
+    const b = e.bordes?.[lado] as BordeEscalera | undefined;
+    if (b === undefined) continue;
+    if (b.tipo !== "barandilla" && b.tipo !== "cerramiento") r.push(`el borde ${lado} tiene que ser una barandilla o un cerramiento`);
+    else if (!(num(b.peso) && b.peso >= 0)) r.push(`el peso del borde ${lado} tiene que ser un número ≥ 0`);
+    else if (b.tipo === "cerramiento" && b.altura !== undefined && !pos(b.altura)) r.push(`la altura del cerramiento ${lado} tiene que ser un número > 0 (m)`);
+  }
+  const a = e.rellano;
+  const dos = Array.isArray(e.tabicas) && e.tabicas.length === 2;
+  if (a === undefined) {
+    if (e.forma === "L" || e.forma === "U") r.push(`el rellano de una escalera en ${e.forma} tiene que apoyar en algo (rellano): un murete, un muro o una viga. Una escalera con el rellano al aire no la calcula el programa`);
+  } else if (!dos) r.push("una escalera de un solo tramo no tiene rellano");
+  else {
+    if (a.en !== "fondo" && a.en !== "arranque" && a.en !== "lados") r.push("el rellano apoya en el fondo, en el arranque o en los lados");
+    else if (e.forma === "L" && a.en !== "fondo") r.push("el rellano de una escalera en L apoya en el fondo (sus dos bordes de fuera)");
+    if (a.apoyo === "murete") {
+      if (!pos(a.espesor)) r.push("el espesor del murete tiene que ser un número > 0 (m)");
+      const mm = m.materiales.find((x) => x.id === a.material);
+      if (!mm) r.push(`el material del murete «${String(a.material)}» no existe`);
+      else if (mm.tipo !== "fabrica" && mm.tipo !== "hormigon") r.push("el murete tiene que ser de fábrica o de hormigón");
+    } else if (a.apoyo === "muro") {
+      if (!Array.isArray(a.muros) || !a.muros.length) r.push("hay que decir en qué muros apoya el rellano");
+      else for (const id of a.muros) if (!(m.muros ?? []).some((w) => w.id === id)) r.push(`el muro «${String(id)}», en que apoya el rellano, no existe`);
+    } else if (a.apoyo === "viga") {
+      if (!pos(a.b) || !pos(a.h)) r.push("la viga del rellano necesita su ancho y su canto (m)");
+      if (!Array.isArray(a.pilares) || a.pilares.length !== 2 || a.pilares[0] === a.pilares[1]) r.push("la viga del rellano va entre dos pilares distintos");
+      else for (const id of a.pilares) if (!(m.pilares ?? []).some((p) => p.id === id)) r.push(`el pilar «${String(id)}», de la viga del rellano, no existe`);
+      if (e.forma === "L" || a.en === "lados") r.push("la viga del rellano va en su fondo o en su arranque, y no en una escalera en L");
+    } else r.push("el rellano apoya en un murete, en un muro o en una viga");
+  }
+  return r;
+}
+
+/** Las plantas entre las que sube, de abajo arriba, con su cota; o por qué no se puede. */
+function plantasDe(m: ModeloFisico, e: Escalera): { plantas: { id: string; z: number }[] } | { error: string } {
+  const i = m.plantas.findIndex((p) => p.id === e.desde);
+  const j = m.plantas.findIndex((p) => p.id === e.hasta);
+  if (i < 0 || j < 0) return { error: `la planta «${String(i < 0 ? e.desde : e.hasta)}» no existe` };
+  if (j >= i) return { error: `sube de ${e.desde} a ${e.hasta}, y ${e.hasta} no está por encima` };
+  const cotas = cotasPlantas(m.plantas);
+  const r: { id: string; z: number }[] = [];
+  for (let k = i; k >= j; k--) {
+    if (k !== i && k !== j && m.plantas[k]!.tipo === "escalon") continue;
+    const z = cotas[k];
+    if (z === null || z === undefined) return { error: `falta la altura de alguna planta entre ${e.desde} y ${e.hasta}` };
+    if (r.length && !(z > r[r.length - 1]!.z + 0.3)) return { error: `las plantas ${r[r.length - 1]!.id} y ${m.plantas[k]!.id} están a menos de 30 cm` };
+    r.push({ id: m.plantas[k]!.id, z });
+  }
+  return { plantas: r };
+}
+
+/** Los casos del peso propio, de las cargas muertas y del uso; o qué falta. */
+function casosDe(m: ModeloFisico, e: Escalera): { casos: [string, string, string] } | { error: string } {
+  const peso = m.casos.find((c) => c.pesoPropio);
+  if (!peso) return { error: "ningún caso lleva el peso propio" };
+  for (const id of [e.casos?.muertas, e.casos?.uso]) if (id !== undefined && !m.casos.some((c) => c.id === id)) return { error: `el caso «${String(id)}» no existe` };
+  const muertas = e.casos?.muertas ?? (m.casos.find((c) => !c.pesoPropio && c.accion?.tipo === "G") ?? peso).id;
+  let uso = e.casos?.uso;
+  if (uso === undefined) {
+    const deUso = m.casos.filter((c) => c.accion?.tipo === "Q" && c.accion.psi !== "uso-G1" && c.accion.psi !== "uso-G2");
+    if (!deUso.length) return { error: "no hay ningún caso de sobrecarga de uso: añádalo o diga cuál es en los casos de la escalera" };
+    uso = deUso[0]!.id;
+  }
+  return { casos: [peso.id, muertas, uso] };
+}
+
+/**
+ * Dónde apoya en una planta un segmento del borde de la escalera; null si no da con nada.
+ * - En un forjado (losa o paño), en su borde o dentro, o en el eje de un muro: ahí mismo.
+ * - Si no, en una viga, sobre su ancho: en su eje. Es la que recibe un hueco dibujado por los ejes de sus
+ *   zunchos, con la escalera hasta su cara; el par de esa media anchura no se cuenta.
+ */
+function apoyaEnPlanta(m: ModeloFisico, planta: string, linea: readonly [Vec2, Vec2]): { linea: [Vec2, Vec2]; cimentacion: boolean } | null {
+  const [a, b] = linea;
+  const en = (t: number): Vec2 => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+  const puntos = [0.02, 0.5, 0.98].map(en);
+  let cimentacion = false;
+  const k = m.plantas.findIndex((p) => p.id === planta);
+  const enForjado = (q: Vec2): boolean => {
+    for (const l of [...(m.losas ?? []), ...(m.panos ?? [])]) {
+      if (l.planta !== planta || l.plano) continue;
+      const anillos = [l.contorno, ...(l.huecos ?? [])] as Vec2[][];
+      if (!puntoEnRegion(q, { contorno: anillos[0]!, huecos: anillos.slice(1) }) && !anillos.some((x) => distanciaABorde(q, x) <= HOLGURA_APOYO)) continue;
+      if ("cimentacion" in l && l.cimentacion) cimentacion = true;
+      return true;
+    }
+    return (m.muros ?? []).some((w) => {
+      const [i, j] = [m.plantas.findIndex((p) => p.id === w.desde), m.plantas.findIndex((p) => p.id === w.hasta)];
+      return k <= i && k >= j && w.puntos.some((p, n) => n > 0 && distanciaASegmento(q, w.puntos[n - 1]! as Vec2, p as Vec2) <= HOLGURA_APOYO);
+    });
+  };
+  if (puntos.every(enForjado)) return { linea: [a, b], cimentacion };
+  for (const v of m.vigas ?? []) {
+    if (v.planta !== planta) continue;
+    const s = m.secciones.find((x) => x.id === v.seccion);
+    const medio = s && "b" in s && typeof s.b === "number" ? s.b / 2 : 0;
+    for (let i = 1; i < v.puntos.length; i++) {
+      const [A, B] = [v.puntos[i - 1]! as Vec2, v.puntos[i]! as Vec2];
+      if (!puntos.every((q) => distanciaASegmento(q, A, B) <= medio + 1e-6)) continue;
+      const d: Vec2 = [B[0] - A[0], B[1] - A[1]];
+      const eje = (q: Vec2): Vec2 => {
+        const t = Math.min(1, Math.max(0, ((q[0] - A[0]) * d[0] + (q[1] - A[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2)));
+        return [A[0] + t * d[0], A[1] + t * d[1]];
+      };
+      const [p, q] = [eje(a), eje(b)];
+      // A través de la viga no hay largo en que repartirla
+      if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.5 * Math.hypot(b[0] - a[0], b[1] - a[1])) return { linea: [p, q], cimentacion: false };
+    }
+  }
+  return null;
+}
+
+/** Un segmento paralelo a un tramo de un muro y junto a él, llevado a su eje; null si no lo es. */
+function alEjeDe(w: Muro, [a, b]: readonly [Vec2, Vec2]): [Vec2, Vec2] | null {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  for (let i = 1; i < w.puntos.length; i++) {
+    const [A, B] = [w.puntos[i - 1]!, w.puntos[i]!];
+    const l = Math.hypot(B[0] - A[0], B[1] - A[1]);
+    if (!(l > 0)) continue;
+    const u: Vec2 = [(B[0] - A[0]) / l, (B[1] - A[1]) / l];
+    if (Math.abs((b[0] - a[0]) * u[1] - (b[1] - a[1]) * u[0]) > 0.05 * L) continue;
+    const s = (q: Vec2) => (q[0] - A[0]) * u[0] + (q[1] - A[1]) * u[1];
+    const d = (q: Vec2) => Math.abs((q[0] - A[0]) * u[1] - (q[1] - A[1]) * u[0]);
+    if (Math.max(d(a), d(b)) > w.espesor / 2 + HOLGURA_MURO) continue;
+    // El rellano puede pasarse del muro en lo que mide un tabique; se queda dentro
+    const [sa, sb] = [s(a), s(b)].map((x) => Math.min(l, Math.max(0, x))) as [number, number];
+    if (Math.abs(sa - s(a)) > HOLGURA_MURO + w.espesor / 2 || Math.abs(sb - s(b)) > HOLGURA_MURO + w.espesor / 2 || Math.abs(sb - sa) < 0.5 * L) continue;
+    return [[A[0] + sa * u[0], A[1] + sa * u[1]], [A[0] + sb * u[0], A[1] + sb * u[1]]];
+  }
+  return null;
+}
+
+/** La escalera entera: su geometría, sus franjas en cada planta y las cargas que pasa al edificio; o por qué no se puede. */
+export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valor: EscaleraCalculada } | { ok: false; problemas: ProblemaEscalera[] } {
+  const mal = (codigo: string, mensaje: string, ids: string[] = []): ProblemaEscalera => ({ codigo, mensaje: `Escalera ${e.id}: ${mensaje}.`, ids: [e.id, ...ids] });
+  const datos = datosNoValidos(m, e);
+  if (datos.length) return { ok: false, problemas: datos.map((x) => mal("escalera/no-valida", x)) };
+  const pl = plantasDe(m, e);
+  if ("error" in pl) return { ok: false, problemas: [mal("escalera/plantas", pl.error)] };
+  const cs = casosDe(m, e);
+  if ("error" in cs) return { ok: false, problemas: [mal("escalera/casos", cs.error)] };
+  const problemas: ProblemaEscalera[] = [];
+  const avisos: ProblemaEscalera[] = [];
+
+  // ── La planta ──
+  const a = (e.direccion * Math.PI) / 180;
+  const limpio = (x: number) => (Math.abs(x) < 1e-12 ? 0 : Math.abs(Math.abs(x) - 1) < 1e-12 ? Math.sign(x) : x);
+  const [cos, sin] = [limpio(Math.cos(a)), limpio(Math.sin(a))];
+  const sg = e.giro === "derecha" ? -1 : 1;
+  /** De los ejes de la escalera (v, hacia donde gira) a la planta. */
+  const G = (u: number, v: number): Vec2 => [e.inicio[0] + u * cos - sg * v * sin, e.inicio[1] + u * sin + sg * v * cos];
+  const rect = (u0: number, u1: number, v0: number, v1: number): Vec2[] => [G(u0, v0), G(u1, v0), G(u1, v1), G(u0, v1)];
+  const b = e.ancho;
+  const [n1, n2] = [e.tabicas[0]!, e.tabicas[1] ?? 0];
+  const [R1, R2] = [(n1 - 1) * e.huella, n2 ? (n2 - 1) * e.huella : 0];
+  const mes = n2 ? (e.forma === "L" ? b : (e.meseta ?? b)) : 0;
+  const ojo = e.forma === "U" ? (e.ojo ?? 0) : 0;
+  const en = e.rellano?.en ?? null;
+  const v1 = b / 2;
+  const [vFuera, vU] = [-v1, v1 + b + ojo];
+  const tramos: Vec2[][] = [rect(0, R1, vFuera, v1)];
+  let rellano: Vec2[] | null = null;
+  /** Del segundo tramo: el borde de llegada. */
+  let llegada: [Vec2, Vec2] = [G(R1, vFuera), G(R1, v1)];
+  if (n2) {
+    if (e.forma === "recta") {
+      tramos.push(rect(R1 + mes, R1 + mes + R2, vFuera, v1));
+      rellano = rect(R1, R1 + mes, vFuera, v1);
+      llegada = [G(R1 + mes + R2, vFuera), G(R1 + mes + R2, v1)];
+    } else if (e.forma === "U") {
+      tramos.push(rect(R1 - R2, R1, v1 + ojo, vU));
+      rellano = rect(R1, R1 + mes, vFuera, vU);
+      llegada = [G(R1 - R2, v1 + ojo), G(R1 - R2, vU)];
+    } else {
+      tramos.push(rect(R1, R1 + b, v1, v1 + R2));
+      rellano = rect(R1, R1 + b, vFuera, v1);
+      llegada = [G(R1, v1 + R2), G(R1 + b, v1 + R2)];
+    }
+  }
+  const arranque: [Vec2, Vec2] = [G(0, vFuera), G(0, v1)];
+
+  // ── Las cargas por m² en planta ──
+  const gamma = materialElastico(m.materiales.find((x) => x.id === e.material)!).peso;
+  const niveles = pl.plantas;
+  const pisos: PisoEscalera[] = [];
+  const cargas: CargaFisica[] = [];
+  const casos = cs.casos;
+  /** Una carga lineal hacia abajo por caso (las nulas no se ponen); los casos que coinciden, sumados. */
+  const lineal = (id: string, planta: string, puntos: [Vec2, Vec2], porMetro: readonly number[]) => {
+    const q = new Map<string, number>();
+    porMetro.forEach((x, i) => q.set(casos[i]!, (q.get(casos[i]!) ?? 0) + x));
+    for (const [caso, x] of q) if (Math.abs(x) > 1e-12) cargas.push({ tipo: "lineal", id: `${e.id}:${id}:${caso}`, caso, planta, puntos, q: [0, 0, -x] });
+  };
+  const enMurete = new Map<string, { linea: [Vec2, Vec2]; porRellano: number[][] }>();
+  let pieTerreno: EscaleraCalculada["arranque"] = null;
+
+  for (let k = 1; k < niveles.length; k++) {
+    const [abajo, arriba] = [niveles[k - 1]!, niveles[k]!];
+    const altura = arriba.z - abajo.z;
+    const tabica = altura / (n1 + n2);
+    const kt = Math.hypot(1, tabica / e.huella);
+    const altoLibre = Math.max(0, altura - e.canto * kt);
+    /** Lo que pesa un borde, kN por metro en planta. */
+    const borde = (x: BordeEscalera | undefined) => (x === undefined ? 0 : x.tipo === "barandilla" ? x.peso : x.peso * (x.altura ?? altoLibre));
+    const [wi, wd] = [borde(e.bordes?.izquierdo), borde(e.bordes?.derecho)];
+    const qTramo = [gamma * (e.canto * kt + tabica / 2), e.solado + (wi + wd) / b, e.uso];
+    // En el rellano, sus bordes repartidos en él: el de fuera del giro lo rodea y el de dentro, sólo el ojo
+    const [wFuera, wDentro] = sg > 0 ? [wd, wi] : [wi, wd];
+    const areaRellano = !n2 ? 0 : e.forma === "U" ? mes * (2 * b + ojo) : mes * b;
+    const bordesRellano = !n2 ? 0 : e.forma === "recta" ? mes * (wi + wd) : e.forma === "U" ? (2 * mes + 2 * b + ojo) * wFuera + ojo * wDentro : 2 * b * wFuera;
+    const qRellano = n2 ? [gamma * e.canto, e.solado + bordesRellano / areaRellano, e.uso] : [0, 0, 0];
+    const por = (q: readonly number[], f: number) => q.map((x) => x * f);
+    const trozo = (x0: number, x1: number, q: readonly number[], kk: number): TrozoViga => ({ x0, x1, k: kk, q });
+
+    // ── Las franjas ──
+    const franjas: FranjaEscalera[] = [];
+    const franja = (id: FranjaEscalera["id"], ancho: number, largo: number, trozos: TrozoViga[], apoyos: ApoyoFranja[], reacciones?: number[][]) => {
+      const viga = vigaQuebrada(largo, apoyos.map((x) => x.x), trozos);
+      const f = { id, ancho, viga, apoyos, reacciones: reacciones ?? viga.reacciones };
+      franjas.push(f);
+      return f;
+    };
+    /** Medio tramo a cada lado, y al rellano, además, su parte (`qr` en `lr` metros). */
+    const alBorde = (R: number, qr: readonly number[], lr: number) => qTramo.map((q, i) => [(q * R) / 2, (q * R) / 2 + qr[i]! * lr]);
+    const A: ApoyoFranja = { x: 0, tipo: "abajo", linea: arranque };
+    const LL = (x: number): ApoyoFranja => ({ x, tipo: "arriba", linea: llegada });
+    if (!n2) franja("1", b, R1, [trozo(0, R1, qTramo, kt)], [A, LL(R1)]);
+    else if (en === "lados") {
+      // Cada tramo, hasta el centro del rellano; el rellano salva el ancho con su carga y la de los tramos
+      const [f1, f2] = [
+        franja("1", b, R1 + mes / 2, [trozo(0, R1, qTramo, kt), trozo(R1, R1 + mes / 2, [0, 0, 0], 1)], [A, { x: R1 + mes / 2, tipo: "otra", linea: [G(R1 + mes / 2, vFuera), G(R1 + mes / 2, v1)] }], alBorde(R1, qRellano, 0)),
+        franja("2", b, R2 + mes / 2, [trozo(0, R2, qTramo, kt), trozo(R2, R2 + mes / 2, [0, 0, 0], 1)], [LL(0), { x: R2 + mes / 2, tipo: "otra", linea: e.forma === "U" ? [G(R1 + mes / 2, v1 + ojo), G(R1 + mes / 2, vU)] : [G(R1 + mes / 2, vFuera), G(R1 + mes / 2, v1)] }], alBorde(R2, qRellano, 0)),
+      ];
+      const largo = e.forma === "U" ? 2 * b + ojo : b;
+      const [r1, r2] = [f1, f2].map((f) => f.reacciones.map((r) => r[1]! / mes)) as [number[], number[]];
+      const mas = (...qs: number[][]) => qRellano.map((x, i) => x + qs.reduce((s, q) => s + q[i]!, 0));
+      const lado = (v: number): [Vec2, Vec2] => [G(R1, v), G(R1 + mes, v)];
+      const trozos = e.forma === "U" ? [trozo(0, b, mas(r1), 1), ...(ojo > 0 ? [trozo(b, b + ojo, qRellano, 1)] : []), trozo(b + ojo, largo, mas(r2), 1)] : [trozo(0, b, mas(r1, r2), 1)];
+      franja("rellano", mes, largo, trozos, [{ x: 0, tipo: "lado", linea: lado(vFuera) }, { x: largo, tipo: "lado", linea: lado(vFuera + largo) }]);
+    } else if (e.forma === "recta") {
+      const L = R1 + mes + R2;
+      const x = en === "arranque" ? R1 : R1 + mes;
+      franja("1", b, L, [trozo(0, R1, qTramo, kt), trozo(R1, R1 + mes, qRellano, 1), trozo(R1 + mes, L, qTramo, kt)], [A, ...(en ? [{ x, tipo: "rellano" as const, linea: [G(x, vFuera), G(x, v1)] as [Vec2, Vec2] }] : []), LL(L)]);
+    } else {
+      // Cada tramo con su parte del rellano: la mitad del ancho con el ojo en una U; la mitad de la carga en una L
+      const parte = e.forma === "U" ? (b + ojo / 2) / b : 0.5;
+      const x = (R: number) => (en === "arranque" ? R : R + mes);
+      const enL = (R: number) => (e.forma === "L" ? alBorde(R, por(qRellano, parte), mes) : undefined);
+      const linea1: [Vec2, Vec2] = e.forma === "U" ? [G(x(R1), vFuera), G(x(R1), v1 + ojo / 2)] : [G(R1 + b, vFuera), G(R1 + b, v1)];
+      const linea2: [Vec2, Vec2] = e.forma === "U" ? [G(x(R1), v1 + ojo / 2), G(x(R1), vU)] : [G(R1, vFuera), G(R1 + b, vFuera)];
+      franja("1", b, R1 + mes, [trozo(0, R1, qTramo, kt), trozo(R1, R1 + mes, por(qRellano, parte), 1)], [A, { x: x(R1), tipo: "rellano", linea: linea1 }], enL(R1));
+      franja("2", b, R2 + mes, [trozo(0, R2, qTramo, kt), trozo(R2, R2 + mes, por(qRellano, parte), 1)], [LL(0), { x: x(R2), tipo: "rellano", linea: linea2 }], enL(R2));
+    }
+    const areaTramos = b * (R1 + R2);
+    const zRellano = n2 ? abajo.z + n1 * tabica : null;
+    const total = qTramo.map((q, i) => q * areaTramos + qRellano[i]! * areaRellano);
+    pisos.push({ abajo: abajo.id, arriba: arriba.id, z0: abajo.z, z1: arriba.z, zRellano, altura, tabica, franjas, total });
+
+    // ── Lo que pasa a cada apoyo ──
+    const aViga: { linea: [Vec2, Vec2]; F: number[] }[] = [];
+    for (const f of franjas)
+      f.apoyos.forEach((ap, i) => {
+        if (ap.tipo === "otra") return;
+        const l = Math.hypot(ap.linea[1][0] - ap.linea[0][0], ap.linea[1][1] - ap.linea[0][1]);
+        /** Por metro del apoyo. */
+        const q = f.reacciones.map((r) => (r[i]! * f.ancho) / l);
+        const id = `${arriba.id}:${f.id}${ap.tipo === "lado" ? (i ? "b" : "a") : ""}`;
+        if (ap.tipo === "abajo" || ap.tipo === "arriba") {
+          const planta = ap.tipo === "abajo" ? abajo : arriba;
+          const sobre = apoyaEnPlanta(m, planta.id, ap.linea);
+          if (sobre) {
+            const le = Math.hypot(sobre.linea[1][0] - sobre.linea[0][0], sobre.linea[1][1] - sobre.linea[0][1]);
+            return lineal(`${id}:${ap.tipo}`, planta.id, sobre.linea, le === l ? q : por(q, l / le));
+          }
+          if (ap.tipo === "abajo" && planta.id === m.plantas[m.plantas.length - 1]!.id) return void (pieTerreno = { linea: ap.linea, porMetro: q });
+          const [p0, p1] = ap.linea.map((p) => `(${cifra(p[0])}; ${cifra(p[1])})`);
+          problemas.push(mal("escalera/sin-apoyo", `el borde en que ${ap.tipo === "abajo" ? "arranca" : "llega"} en la planta ${planta.id}, de ${p0} a ${p1}, no da con un forjado, una viga ni un muro. Lleve hasta él el borde del hueco`, [planta.id]));
+          return;
+        }
+        const rel = e.rellano!;
+        if (rel.apoyo === "murete") {
+          const clave = `${f.id}${i}`;
+          const x = enMurete.get(clave) ?? { linea: ap.linea, porRellano: [] };
+          x.porRellano.push(q);
+          enMurete.set(clave, x);
+        } else if (rel.apoyo === "muro") {
+          for (const idm of rel.muros) {
+            const w = (m.muros ?? []).find((y) => y.id === idm)!;
+            const eje = alEjeDe(w, ap.linea);
+            if (!eje) continue;
+            const iw = (p: string) => m.plantas.findIndex((y) => y.id === p);
+            if (!(iw(w.hasta) <= iw(arriba.id) && iw(w.desde) >= iw(abajo.id))) {
+              problemas.push(mal("escalera/muro-corto", `el muro ${w.id} no va de ${abajo.id} a ${arriba.id}, y el rellano que hay entre ellas apoya en él`, [w.id]));
+              return;
+            }
+            const le = Math.hypot(eje[1][0] - eje[0][0], eje[1][1] - eje[0][1]);
+            return lineal(`${id}:rellano`, arriba.id, eje, por(q, l / le));
+          }
+          problemas.push(mal("escalera/sin-apoyo", `el rellano entre ${abajo.id} y ${arriba.id} no da con ${rel.muros.length > 1 ? "ninguno de los muros" : "el muro"} ${rel.muros.join(", ")}: su borde tiene que ir junto a él y paralelo`, [...rel.muros]));
+        } else aViga.push({ linea: ap.linea, F: por(q, l) });
+      });
+
+    // La viga del rellano: con su peso, a sus dos pilares por estática
+    if (aViga.length && e.rellano?.apoyo === "viga") {
+      const rel = e.rellano;
+      const ps = rel.pilares.map((id) => (m.pilares ?? []).find((p) => p.id === id)!);
+      const [P, Q] = ps.map((p): Vec2 => [p.x, p.y]) as [Vec2, Vec2];
+      const L2 = (Q[0] - P[0]) ** 2 + (Q[1] - P[1]) ** 2;
+      const iP = (id: string) => m.plantas.findIndex((y) => y.id === id);
+      const corto = ps.find((p) => !(iP(p.hasta) <= iP(arriba.id) && iP(p.desde) >= iP(abajo.id)));
+      const R = [[0, 0, 0], [0, 0, 0]];
+      let fuera = !(L2 > 0.01);
+      for (const x of aViga) {
+        const c: Vec2 = [(x.linea[0][0] + x.linea[1][0]) / 2, (x.linea[0][1] + x.linea[1][1]) / 2];
+        const t = ((c[0] - P[0]) * (Q[0] - P[0]) + (c[1] - P[1]) * (Q[1] - P[1])) / L2;
+        if (!(t > 0 && t < 1) || distanciaASegmento(c, P, Q) > rel.b / 2 + HOLGURA_MURO) fuera = true;
+        x.F.forEach((F, i) => {
+          R[0]![i]! += F * (1 - t);
+          R[1]![i]! += F * t;
+        });
+      }
+      const propio = (gamma * rel.b * rel.h * Math.sqrt(L2)) / 2;
+      R[0]![0]! += propio;
+      R[1]![0]! += propio;
+      if (corto) problemas.push(mal("escalera/pilar-corto", `el pilar ${corto.id} no va de ${abajo.id} a ${arriba.id}, y la viga del rellano que hay entre ellas apoya en él`, [corto.id]));
+      else if (fuera) problemas.push(mal("escalera/sin-apoyo", `el rellano no da con la viga entre ${rel.pilares.join(" y ")}: tiene que pasar bajo el borde en que apoya`, [...rel.pilares]));
+      else
+        ps.forEach((p, i) => {
+          // Una carga puntual en el pilar, a la altura del rellano: repartida en 10 cm
+          const s = zRellano! - e.canto / 2 - niveles0(m, p.desde);
+          const q = new Map<string, number>();
+          R[i]!.forEach((x, j) => q.set(casos[j]!, (q.get(casos[j]!) ?? 0) + x));
+          for (const [caso, x] of q) if (Math.abs(x) > 1e-12) cargas.push({ tipo: "pilar", id: `${e.id}:${arriba.id}:${p.id}:${caso}`, caso, pilar: p.id, ejes: "global", q: [0, 0, -x / 0.1], desde: s - 0.05, hasta: s + 0.05 });
+        });
+    }
+  }
+
+  // ── El murete: baja a su pie lo de todos los rellanos y su peso ──
+  const murete: MureteEscalera[] = [];
+  if (e.rellano?.apoyo === "murete" && enMurete.size) {
+    const rel = e.rellano;
+    const pie = rel.pie ?? e.desde;
+    const ip = m.plantas.findIndex((p) => p.id === pie);
+    if (ip < 0) problemas.push(mal("escalera/plantas", `la planta «${String(rel.pie)}», del pie del murete, no existe`));
+    else if (ip < m.plantas.findIndex((p) => p.id === e.desde)) problemas.push(mal("escalera/plantas", `el murete arranca de ${pie}, por encima de ${e.desde}, de donde arranca la escalera`));
+    else {
+      const zp = cotasPlantas(m.plantas)[ip];
+      if (zp === null || zp === undefined) problemas.push(mal("escalera/plantas", `falta la altura de alguna planta entre ${pie} y ${e.desde}`));
+      else {
+        const alto = pisos[pisos.length - 1]!.zRellano! - e.canto - zp;
+        const w = rel.espesor * alto * materialElastico(m.materiales.find((x) => x.id === rel.material)!).peso;
+        const ultima = ip === m.plantas.length - 1;
+        for (const [clave, x] of enMurete) {
+          const porMetro = casos.map((_, i) => x.porRellano.reduce((s, q) => s + q[i]!, 0) + (i === 0 ? w : 0));
+          const apoya = apoyaEnPlanta(m, pie, x.linea);
+          if (!apoya && !ultima) {
+            problemas.push(mal("escalera/sin-apoyo", `el pie del murete del rellano, en la planta ${pie}, no da con un forjado, una viga ni un muro. Súbalo de más abajo (pie) o lleve el forjado hasta él`, [pie]));
+            break;
+          }
+          if (apoya) {
+            const [l, le] = [x.linea, apoya.linea].map(([p, q]) => Math.hypot(q[0] - p[0], q[1] - p[1])) as [number, number];
+            lineal(`murete:${clave}`, pie, apoya.linea, le === l ? porMetro : porMetro.map((y) => (y * l) / le));
+            if (!apoya.cimentacion && !avisos.some((y) => y.codigo === "escalera/murete-apeado"))
+              avisos.push(mal("escalera/murete-apeado", `el murete del rellano nace sobre el forjado de ${pie}, con ${cifra(porMetro.reduce((s, y) => s + y, 0), 1)} kN/m entre peso, cargas muertas y uso. Lo normal es llevarlo a la cimentación o ponerle una viga debajo`, [pie]));
+          }
+          murete.push({ linea: x.linea, porMetro, porRellano: x.porRellano, altura: alto, pie, terreno: !apoya });
+        }
+      }
+    }
+  }
+  if (problemas.length) return { ok: false, problemas };
+  avisos.push(...avisosSUA(e, pisos, mes, mal));
+  // ES-d: frente al sismo, sólo se puede dejar fuera del modelo lo que se construye para no participar
+  if (m.acciones?.sismo !== undefined && !e.deslizante)
+    avisos.push(mal("escalera/sismo", "va unida a los forjados y el cálculo del sismo no cuenta con ella. Una escalera puede llevarse buena parte de la fuerza, sobre todo si es recta (NCSE-02, 4.2.4): queda sin comprobar frente al sismo. Si en la obra lleva una junta que la deja deslizar en su llegada, dígalo en sus datos"));
+  return { ok: true, valor: { escalera: e, tramos, rellano, pisos, murete, casos, cargas, arranque: pieTerreno, avisos } };
+}
+
+const niveles0 = (m: ModeloFisico, planta: string): number => cotasPlantas(m.plantas)[m.plantas.findIndex((p) => p.id === planta)] ?? 0;
+
+/** Los límites del DB SUA 1 (4.1 y 4.2; edición leída el 2026-12-25), en m. */
+export const LIMITES_SUA = {
+  general: { huella: 0.28, tabicaMin: 0.13, tabicaMax: 0.185, tabicaPublico: 0.175, regla: [0.54, 0.7] as const, tramoMax: 3.2, tramoPublico: 2.25, tabicasMin: 3, meseta: 1, ancho: 0.8 },
+  restringida: { huella: 0.22, tabicaMax: 0.2, ancho: 0.8 },
+} as const;
+
+/** ES-g: lo que no cumple del DB SUA, como avisos. */
+function avisosSUA(e: Escalera, pisos: readonly PisoEscalera[], meseta: number, mal: (codigo: string, mensaje: string, ids?: string[]) => ProblemaEscalera): ProblemaEscalera[] {
+  const que = new Set<string>();
+  const cm = (x: number) => `${cifra(100 * x, 1).replace(/,0$/, "")} cm`;
+  const L = LIMITES_SUA.general;
+  const T = 1e-6;
+  if (e.ancho < 0.8 - T) que.add(`el ancho, de ${cm(e.ancho)}, no llega a 80 cm`);
+  if (e.restringida) {
+    const r = LIMITES_SUA.restringida;
+    if (e.huella < r.huella - T) que.add(`la huella, de ${cm(e.huella)}, no llega a ${cm(r.huella)}`);
+    for (const p of pisos) if (p.tabica > r.tabicaMax + T) que.add(`la tabica, de ${cm(p.tabica)} entre ${p.abajo} y ${p.arriba}, pasa de ${cm(r.tabicaMax)}`);
+  } else {
+    if (e.huella < L.huella - T) que.add(`la huella, de ${cm(e.huella)}, no llega a ${cm(L.huella)}`);
+    if (e.tabicas.some((n) => n < L.tabicasMin)) que.add(`un tramo tiene menos de ${L.tabicasMin} peldaños`);
+    if (meseta && meseta < Math.max(L.meseta, e.forma === "recta" ? 0 : e.ancho) - T) que.add(`el rellano, de ${cm(meseta)}, es más corto que ${e.forma === "recta" || e.ancho < L.meseta ? "1 m" : "el ancho de la escalera"}`);
+    for (const p of pisos) {
+      const donde = `entre ${p.abajo} y ${p.arriba}`;
+      if (p.tabica > L.tabicaMax + T) que.add(`la tabica, de ${cm(p.tabica)} ${donde}, pasa de ${cm(L.tabicaMax)}`);
+      if (p.tabica < L.tabicaMin - T) que.add(`la tabica, de ${cm(p.tabica)} ${donde}, no llega a ${cm(L.tabicaMin)}`);
+      const s = 2 * p.tabica + e.huella;
+      if (s < L.regla[0] - T || s > L.regla[1] + T) que.add(`dos tabicas y una huella suman ${cm(s)} ${donde}, fuera de 54 a 70 cm`);
+      const h = Math.max(...e.tabicas) * p.tabica;
+      if (h > L.tramoMax + T) que.add(`un tramo sube ${cifra(h)} m ${donde}, más de ${cifra(L.tramoMax)}`);
+    }
+  }
+  return que.size ? [mal("escalera/sua", `no cumple el DB SUA 1 (${e.restringida ? "4.1, uso restringido" : "4.2, uso general"}): ${[...que].join("; ")}`)] : [];
+}
+
+/** Hasta ES2: lo que el programa no hace de una escalera. */
+export const MENSAJE_SIN_COMPROBAR = "Las escaleras están calculadas y su carga va en el edificio, pero ni su losa, ni el murete o la viga del rellano, ni su arranque en el terreno se comprueban: hay que armarlos aparte.";
+
+/** ¿Hay escaleras que resolver? */
+const hay = (m: ModeloFisico): boolean => typeof m === "object" && m !== null && Array.isArray(m.escaleras) && m.escaleras.length > 0;
+
+/**
+ * El modelo sin escaleras y con lo que pasan al edificio como cargas suyas, al final de la lista; las que no
+ * se pueden calcular se quedan para el validador. Sin escaleras, el mismo objeto.
+ */
+export function resolverEscaleras(m: ModeloFisico): { modelo: ModeloFisico; calculadas: EscaleraCalculada[]; origen: Map<string, string> } {
+  const calculadas: EscaleraCalculada[] = [];
+  const origen = new Map<string, string>();
+  if (!hay(m)) return { modelo: m, calculadas, origen };
+  try {
+    const quedan: Escalera[] = [];
+    const nuevas: CargaFisica[] = [];
+    for (const e of [...m.escaleras!].sort((x, y) => (x.id < y.id ? -1 : 1))) {
+      const r = calcularEscalera(m, e);
+      if (!r.ok) {
+        quedan.push(e);
+        continue;
+      }
+      calculadas.push(r.valor);
+      nuevas.push(...r.valor.cargas);
+      for (const c of r.valor.cargas) origen.set(c.id, e.id);
+    }
+    const { escaleras: _, ...resto } = m;
+    return { modelo: { ...resto, ...(quedan.length ? { escaleras: quedan } : {}), cargas: [...(m.cargas ?? []), ...nuevas] }, calculadas, origen };
+  } catch {
+    return { modelo: m, calculadas: [], origen: new Map() };
+  }
+}
+
+/** Lo que el cálculo supone de las escaleras, para las hipótesis; null si no hay. */
+export function hipotesisEscaleras(calculadas: readonly EscaleraCalculada[]): string | null {
+  if (!calculadas.length) return null;
+  const una = calculadas.length === 1;
+  return `${una ? "La escalera" : "Las escaleras"} ${calculadas.map((x) => x.escalera.id).join(", ")} no ${una ? "está" : "están"} en la malla: ${una ? "se calcula" : "se calculan"} aparte, como franjas de 1 m que apoyan sin empuje en los forjados y en su rellano, y sus reacciones pasan al edificio como cargas en los casos ${[...new Set(calculadas.flatMap((x) => x.casos))].join(", ")}. No ${una ? "rigidiza" : "rigidizan"} el edificio.`;
+}

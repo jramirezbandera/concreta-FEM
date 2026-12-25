@@ -16,6 +16,7 @@ import { cotaPlano, Inclinacion, planoDeLosa, TOL_COSTURA, TOL_EJE1_INCLINADA, t
 import { cimentacionMuroNoValida, cimentacionNoValida, cimentacionVigaNoValida, erroresCimentacion, resolverCimentacion } from "./cimentacion.ts";
 import { ladosAbacos, resolverAbacos } from "./abacos.ts";
 import { problemaBorde, resolverBordes } from "./bordes.ts";
+import { calcularEscalera, resolverEscaleras } from "./escaleras.ts";
 import { cargasFaldon, geometriaFaldon, repartirFaldon, resolverFaldones } from "./faldones.ts";
 import { defectoFabrica } from "../normas/cteFabrica.ts";
 import { geometriaFachada, repartirFachada } from "./fachadas.ts";
@@ -27,7 +28,7 @@ import { erroresEmplazamiento } from "./emplazamiento.ts";
 import { erroresNieve } from "./nieve.ts";
 import { conPuntoFijo, ejePilar, medidasForma, PUNTOS_FIJOS } from "./puntoFijo.ts";
 import { huellaPilar } from "./geometria2d.ts";
-import { FRACCION_MINIMA_BANDA, type ApoyoFisico, type ApoyoLineal, type Banda, type Barra, type CargaFisica, type CasoFisico, type Fachada, type Faldon, type Losa, type Material, type ModeloFisico, type Muro, type OpcionesResueltas, type PanoUnidireccional, type Pilar, type Planta, type Seccion, type Vec2, type Viga } from "./fisico.ts";
+import { FRACCION_MINIMA_BANDA, type ApoyoFisico, type ApoyoLineal, type Banda, type Barra, type CargaFisica, type CasoFisico, type Escalera, type Fachada, type Faldon, type Losa, type Material, type ModeloFisico, type Muro, type OpcionesResueltas, type PanoUnidireccional, type Pilar, type Planta, type Seccion, type Vec2, type Viga } from "./fisico.ts";
 import { resolverViguetas, textoVigueta, viguetaNoValida } from "./vigueta.ts";
 import { BOVEDILLAS, CASETONES, desglosePano, pesoReticular, textoOrigenPp } from "./pesoForjado.ts";
 import { areaConSigno, areaInterseccionRegiones, defectoPoligono, distanciaEntreSegmentos, puntoEnPoligono, type Region } from "./poligonos.ts";
@@ -330,7 +331,7 @@ function ranura(p: readonly Vec2[], eps: number): { i: number; j: number; d: num
 
 const cm = (d: number) => `${(d * 100).toFixed(1)} cm`;
 
-const LISTAS = ["plantas", "materiales", "secciones", "pilares", "vigas", "barras", "apoyos", "losas", "apoyosLineales", "bandas", "muros", "panos", "faldones", "fachadas", "casos", "cargas", "ejes"] as const;
+const LISTAS = ["plantas", "materiales", "secciones", "pilares", "vigas", "barras", "apoyos", "losas", "apoyosLineales", "bandas", "muros", "panos", "faldones", "fachadas", "escaleras", "casos", "cargas", "ejes"] as const;
 const ACCIONES = ["emplazamiento", "viento", "sismo", "nieve", "segundoOrden"] as const;
 
 /**
@@ -421,7 +422,8 @@ export function fisicoResuelto(fisico: ModeloFisico, op: Pick<OpcionesResueltas,
   // IG: detrás, los casos de la imperfección geométrica global
   // LC-c: los pilares y muros sin base escrita que arrancan en una losa de cimentación, apoyados en ella
   // UN: la T de los forjados de vigueta de hormigón dados por sus medidas
-  return resolverCimentacion(resolverImperfeccion(resolverViento(resolverFaldones(resolverBordes(resolverAbacos(resolverViguetas(fisico), op.tamanoMalla / 2, op.epsGeom).modelo, op.epsSnap).modelo).modelo).modelo).modelo, op.epsSnap);
+  // ES: las escaleras, en las cargas que pasan al edificio
+  return resolverCimentacion(resolverImperfeccion(resolverViento(resolverFaldones(resolverEscaleras(resolverBordes(resolverAbacos(resolverViguetas(fisico), op.tamanoMalla / 2, op.epsGeom).modelo, op.epsSnap).modelo).modelo).modelo).modelo).modelo, op.epsSnap);
 }
 
 export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagnosticos): Contexto | null {
@@ -562,6 +564,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
   const panos = (lista("panos", false) as unknown as PanoUnidireccional[]).sort(porId);
   const faldones = (lista("faldones", false) as unknown as Faldon[]).sort(porId);
   const fachadas = (lista("fachadas", false) as unknown as Fachada[]).sort(porId);
+  const escaleras = (lista("escaleras", false) as unknown as Escalera[]).sort(porId);
   if (diag.hayErrores) return null;
 
   // Ids únicos en todo el modelo
@@ -583,6 +586,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     ["panos", panos],
     ["faldones", faldones],
     ["fachadas", fachadas],
+    ["escaleras", escaleras],
   ] as const) {
     for (const o of objs) {
       const antes = vistos.get(o.id);
@@ -846,6 +850,11 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     const g = geometriaFachada(fisico, x);
     const r = g.ok ? repartirFachada(g.valor) : g;
     if (!r.ok) diag.error(r.problema.codigo, r.problema.mensaje, r.problema.ids);
+  }
+  // ES: las que se pueden calcular llegan en sus cargas (`resolverEscaleras`); éstas, no: por qué
+  for (const e of escaleras) {
+    const r = calcularEscalera(fisico, e);
+    if (!r.ok) for (const p of r.problemas) diag.error(p.codigo, p.mensaje, p.ids);
   }
   for (const c of cargas) {
     const r = c as unknown as Record<string, unknown>;

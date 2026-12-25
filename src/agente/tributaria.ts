@@ -23,6 +23,7 @@
  */
 import { resolverAbacos } from "../compilador/abacos.ts";
 import { resolverBordes } from "../compilador/bordes.ts";
+import { resolverEscaleras } from "../compilador/escaleras.ts";
 import { resolverFaldones } from "../compilador/faldones.ts";
 import type { CargaFisica, Losa, ModeloFisico, PanoUnidireccional, Vec2 } from "../compilador/fisico.ts";
 import { momentosInterseccion, type Momentos, type Region } from "../compilador/poligonos.ts";
@@ -252,7 +253,8 @@ export interface TramoTributario {
 export function bajadaTributaria(f: ModeloFisico, casos: ReadonlySet<string>, epsSnap = 0.05): TramoTributario[] {
   // MA2: con los ábacos que usa el compilador (los de los pilares y los unidos)
   // VC: las cargas de los faldones, en sus barras y vigas
-  f = resolverFaldones(resolverBordes(resolverAbacos(f).modelo, epsSnap).modelo).modelo;
+  // ES: las escaleras, en sus reacciones
+  f = resolverFaldones(resolverEscaleras(resolverBordes(resolverAbacos(f).modelo, epsSnap).modelo).modelo).modelo;
   const P = new Plantas(f);
   const material = new Map(f.materiales.map((m) => [m.id, m]));
   const seccion = new Map(f.secciones.map((s) => [s.id, s]));

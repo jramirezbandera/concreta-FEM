@@ -40,6 +40,7 @@ import type { Vec3 } from "../motor/modelo.ts";
 import { fkFabrica } from "../normas/cteFabrica.ts";
 import { cargasPorPlanta, type Resumen } from "./consultas.ts";
 import { modeloEscrito } from "./modeloEscrito.ts";
+import { resolverEscaleras } from "../compilador/escaleras.ts";
 import { proponerFaldones } from "../editor/faldones.ts";
 import { seccionDeMadera } from "../editor/madera.ts";
 import { casiAlineados as gruposCasiAlineados, distancia, textoGrupo, TOLERANCIA_ALINEAR } from "../editor/alinear.ts";
@@ -448,7 +449,8 @@ function cargas(f: ModeloFisico): Registro[] {
   }
 
   const vacio = new Registro("sensatez/caso-vacio", "Casos vacíos", "un caso sin cargas ni peso propio");
-  const usados = new Set((f.cargas ?? []).map((c) => c.caso));
+  // ES: con lo que pasan las escaleras al edificio
+  const usados = new Set([...(f.cargas ?? []).map((c) => c.caso), ...resolverEscaleras(f).calculadas.flatMap((x) => x.cargas.map((c) => c.caso))]);
   for (const c of f.casos) {
     vacio.aplica();
     // IG: una nocional con su inclinación no lleva cargas: las pone el programa
@@ -911,7 +913,8 @@ export function pesoPropioCalculado(f: ModeloFisico, opciones: OpcionesCompilaci
   // iría al nudo de la planta de abajo, y el esperado cuenta el tramo entero en la de su cabeza
   // Sin las acciones del programa (VS): no cambian el peso ni la malla, y sus casos no están aquí (las
   // masas del sismo nombran casos que se quitan)
-  const { acciones: _a, ...sinAcciones } = f;
+  // Sin las escaleras (ES): su peso son cargas, no piezas del modelo, y el esperado no lo cuenta
+  const { acciones: _a, escaleras: _e, ...sinAcciones } = f;
   const c = compilar({ ...sinAcciones, casos: [caso], cargas: [] }, { ...opciones, zonaRigidaBase: false });
   if (!c.valido) return null;
   const ids = f.plantas.map((p) => p.id);

@@ -1788,6 +1788,12 @@
 - **2026-12-25: la flexión lateral de las vigas, y las zapatas en el 3D** (de la prueba de uso; `comprobaciones.md` §8.64). El cálculo no cambia.
   - **CO2-o:** una viga de hormigón a la que empuja un forjado inclinado ya no queda «sin comprobar»: flexión esviada con la sección exacta y cortante en las dos direcciones (`comprobar/vigaLateral.ts`). La fisuración y la flecha de lado, no. Auditada y confirmada por el usuario.
   - **Zapata, Zapata corrida y Encepado,** también en el 3D (clic o ventana). Una tensión admisible de menos de 50 kPa avisa de la unidad (`avisoTension`).
+- **2026-12-25: ES1 hecho, las escaleras de hormigón en el cálculo, por `fem`** (`docs/fem3d/escaleras.md` §10). Sin ellas, los mismos bits.
+  - **`escaleras`** en el modelo: rectas, en L y en U, con el rellano en un murete suyo, en un muro o en una viga. Se calculan aparte, como vigas que deslizan (`src/compilador/escaleras.ts`), y pasan sus reacciones al edificio como cargas. `fem consultar escaleras`.
+  - **Quien lea `modelo.cargas` no ve las suyas:** salen de `resolverEscaleras`, y en las consultas, de `Consultas.escaleras`.
+  - **No se comprueban, no se arman ni se dibujan todavía** (aviso `escalera/sin-comprobar`): es lo de ES2 y ES3.
+  - **ES1-1:** en la L y con el rellano entre dos lados, la viga de siempre le daba al murete hasta un 28 % de menos; se corrigió con la malla.
+  - **Por confirmar por el usuario:** ES1-a…ES1-c.
 - **Siguiente paso:**
   - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);

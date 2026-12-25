@@ -233,6 +233,111 @@
       ],
       "additionalProperties": false
     },
+    "ApoyoRellano": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "en": {
+              "enum": [
+                "arranque",
+                "fondo",
+                "lados"
+              ]
+            },
+            "apoyo": {
+              "const": "murete"
+            },
+            "espesor": {
+              "type": "number"
+            },
+            "material": {
+              "type": "string"
+            },
+            "pie": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "en",
+            "apoyo",
+            "espesor",
+            "material"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "en": {
+              "enum": [
+                "arranque",
+                "fondo",
+                "lados"
+              ]
+            },
+            "apoyo": {
+              "const": "muro"
+            },
+            "muros": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "en",
+            "apoyo",
+            "muros"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "en": {
+              "enum": [
+                "arranque",
+                "fondo",
+                "lados"
+              ]
+            },
+            "apoyo": {
+              "const": "viga"
+            },
+            "pilares": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "b": {
+              "type": "number"
+            },
+            "h": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "en",
+            "apoyo",
+            "pilares",
+            "b",
+            "h"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
     "Banda": {
       "type": "object",
       "properties": {
@@ -337,6 +442,45 @@
         "seccion"
       ],
       "additionalProperties": false
+    },
+    "BordeEscalera": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "tipo": {
+              "const": "barandilla"
+            },
+            "peso": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "tipo",
+            "peso"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tipo": {
+              "const": "cerramiento"
+            },
+            "peso": {
+              "type": "number"
+            },
+            "altura": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "tipo",
+            "peso"
+          ],
+          "additionalProperties": false
+        }
+      ]
     },
     "CargaFisica": {
       "anyOf": [
@@ -868,6 +1012,121 @@
           "type": "number"
         }
       },
+      "additionalProperties": false
+    },
+    "Escalera": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nombre": {
+          "type": "string"
+        },
+        "desde": {
+          "type": "string"
+        },
+        "hasta": {
+          "type": "string"
+        },
+        "forma": {
+          "enum": [
+            "L",
+            "U",
+            "recta"
+          ]
+        },
+        "inicio": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "direccion": {
+          "type": "number"
+        },
+        "giro": {
+          "enum": [
+            "derecha",
+            "izquierda"
+          ]
+        },
+        "ancho": {
+          "type": "number"
+        },
+        "huella": {
+          "type": "number"
+        },
+        "tabicas": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "meseta": {
+          "type": "number"
+        },
+        "ojo": {
+          "type": "number"
+        },
+        "canto": {
+          "type": "number"
+        },
+        "material": {
+          "type": "string"
+        },
+        "rellano": {
+          "$ref": "#/$defs/ApoyoRellano"
+        },
+        "solado": {
+          "type": "number"
+        },
+        "uso": {
+          "type": "number"
+        },
+        "bordes": {
+          "type": "object",
+          "properties": {
+            "izquierdo": {
+              "$ref": "#/$defs/BordeEscalera"
+            },
+            "derecho": {
+              "$ref": "#/$defs/BordeEscalera"
+            }
+          },
+          "additionalProperties": false
+        },
+        "casos": {
+          "type": "object",
+          "properties": {
+            "muertas": {
+              "type": "string"
+            },
+            "uso": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "deslizante": {
+          "type": "boolean"
+        },
+        "restringida": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "desde",
+        "hasta",
+        "forma",
+        "inicio",
+        "direccion",
+        "ancho",
+        "huella",
+        "tabicas",
+        "canto",
+        "material",
+        "solado",
+        "uso"
+      ],
       "additionalProperties": false
     },
     "ExceptoBorde": {
@@ -1513,6 +1772,12 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/Fachada"
+          }
+        },
+        "escaleras": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Escalera"
           }
         },
         "casos": {

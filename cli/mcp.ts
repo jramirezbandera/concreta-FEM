@@ -94,12 +94,12 @@ export const HERRAMIENTAS: Herramienta[] = [
   { name: "calcular", description: "Calcula (o reutiliza los resultados de la misma huella en .fem/).", inputSchema: obj({ proyecto: PROYECTO, recalcular: { type: "boolean" } }, ["proyecto"]) },
   {
     name: "consultar",
-    description: "Resultados acotados: envolventes, flechas, deriva, reacciones, terreno (losas de cimentación), pieza <id>, franjas, franja <id>, refuerzos, banda <id>, combinaciones.",
+    description: "Resultados acotados: envolventes, flechas, deriva, reacciones, terreno (losas de cimentación), escaleras [id], pieza <id>, franjas, franja <id>, refuerzos, banda <id>, combinaciones.",
     inputSchema: obj(
       {
         proyecto: PROYECTO,
         consulta: { type: "string", enum: [...CONSULTAS] },
-        id: { type: "string", description: "El de pieza, franja o banda." },
+        id: { type: "string", description: "El de pieza, franja, banda o escalera." },
         planta: { type: "string" },
         tipo: { type: "string", enum: ["pilar", "viga", "vigueta", "barra"] },
         objeto: { type: "string" },

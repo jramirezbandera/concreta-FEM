@@ -65,6 +65,7 @@ import { amplificar, calcularSegundoOrden, coeficientes, diagnosticosSegundoOrde
 import { calcularSismo, sismoDelCalculo, tieneEspectro, type EspectroSismo, type SismoCalculado } from "./sismo.ts";
 import { validar, type Contexto, type LosaCompilada, type MuroCompilado } from "./validar.ts";
 import { dimensionesPlanta, resolverViento } from "./viento.ts";
+import { resolverEscaleras, type EscaleraCalculada } from "./escaleras.ts";
 import { calcularImperfeccion, resolverImperfeccion, type ImperfeccionCalculada } from "./imperfeccion.ts";
 import { Recientes } from "../motor/recientes.ts";
 import { DESPLAZAMIENTO_SIN_SEGUNDO_ORDEN, LIMITE_SEGUNDO_ORDEN, periodoFundamental, simplificado } from "../normas/ncse02.ts";
@@ -373,6 +374,11 @@ const seccionPilarEn = (p: Pilar, planta: string): string => p.tramos?.find((t) 
 export class Consultas {
   /** El modelo físico, con los casos del programa: `fisico.casos` son los casos lógicos (cabecera). */
   readonly fisico: ModeloFisico;
+  private escalerasC: EscaleraCalculada[] | undefined;
+  /** ES: las escaleras del modelo, calculadas aparte (`escaleras.ts`). */
+  get escaleras(): readonly EscaleraCalculada[] {
+    return (this.escalerasC ??= resolverEscaleras(this.fisico).calculadas);
+  }
   /** El modelo analítico; con el sismo del programa, con un caso por modo detrás de los suyos. */
   readonly modelo: ModeloAnalitico;
   /** El modelo analítico tal como se compiló (sin los casos de los modos): con él se sabe si otra compilación es la de estas consultas. */

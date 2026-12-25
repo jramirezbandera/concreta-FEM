@@ -34,7 +34,7 @@
 import { huellaSeccion, PlantaFisica } from "../agente/render/modelo.ts";
 import { direccionEjes, ejesDe, letraEje } from "../compilador/ejes.ts";
 import { puntosBarra } from "../compilador/barras.ts";
-import type { ApoyoFisico, Barra, CargaFisica, Losa, ModeloFisico, Pilar, PuntoFijo, Vec2, Viga } from "../compilador/fisico.ts";
+import type { ApoyoFisico, Barra, CargaFisica, Escalera, Losa, ModeloFisico, Pilar, PuntoFijo, Vec2, Viga } from "../compilador/fisico.ts";
 import { distanciaABorde, puntoEnPoligono } from "../compilador/poligonos.ts";
 import type { Seis, Vec3 } from "../motor/modelo.ts";
 import { limpio } from "./dibujo/cotas.ts";
@@ -92,7 +92,7 @@ function subirPlantas(m: ModeloFisico, c: Coleccion, o: Objeto, k: number): Obje
   };
   const n: Record<string, unknown> = { ...o };
   if (typeof n.planta === "string") n.planta = subir(n.planta);
-  if (c === "pilares" || c === "muros") {
+  if (c === "pilares" || c === "muros" || c === "escaleras") {
     n.desde = subir(n.desde as string);
     n.hasta = subir(n.hasta as string);
     if (Array.isArray(n.tramos)) n.tramos = (n.tramos as { planta: string }[]).map((t) => ({ ...t, planta: subir(t.planta) }));
@@ -115,10 +115,10 @@ function subirPlantas(m: ModeloFisico, c: Coleccion, o: Objeto, k: number): Obje
 export type ResultadoTransformar = { ok: true; operacion: Operacion; avisos: string[]; nuevos: string[]; elegidos?: string[] } | { ok: false; mensaje: string };
 
 /** Lo que se transforma (lo demás no tiene geometría). */
-const GEOMETRICAS: ReadonlySet<Coleccion> = new Set(["pilares", "vigas", "barras", "apoyos", "cargas", "losas", "apoyosLineales", "bandas", "muros", "panos", "faldones", "fachadas", "ejes"]);
+const GEOMETRICAS: ReadonlySet<Coleccion> = new Set(["pilares", "vigas", "barras", "apoyos", "cargas", "losas", "apoyosLineales", "bandas", "muros", "panos", "faldones", "fachadas", "escaleras", "ejes"]);
 
 /** El prefijo del id de una copia, como en las tablas (los paños, «F», como Renumerar). */
-const PREFIJO: Partial<Record<Coleccion, string>> = { pilares: "P", vigas: "V", apoyos: "A", cargas: "Q", losas: "L", apoyosLineales: "AL", bandas: "B", muros: "M", panos: "F", faldones: "FA", fachadas: "FC", ejes: "E" };
+const PREFIJO: Partial<Record<Coleccion, string>> = { pilares: "P", vigas: "V", apoyos: "A", cargas: "Q", losas: "L", apoyosLineales: "AL", bandas: "B", muros: "M", panos: "F", faldones: "FA", fachadas: "FC", escaleras: "ES", ejes: "E" };
 
 const igual = (a: Vec2, b: Vec2) => a[0] === b[0] && a[1] === b[1];
 
@@ -458,6 +458,16 @@ function transformado(m: ModeloFisico, tr: Transformador, c: Coleccion, o: Objet
       const ps = linea(o.puntos as Vec2[]);
       // Con el edificio a la izquierda: reflejada, se recorre al revés
       return { ...o, puntos: tr.invierte ? [...ps].reverse() : ps, ...cpeTransformado(tr, o, avisos) };
+    }
+    case "escaleras": {
+      const e = o as unknown as Escalera;
+      const r: Record<string, unknown> = { ...o, inicio: tr.punto(e.inicio), ...(gira ? { direccion: normalAngulo(tr.direccion(e.direccion), 360) } : {}) };
+      // Reflejada, gira hacia el otro lado y cambia de manos lo de sus bordes
+      if (tr.invierte) {
+        if (e.giro) r.giro = e.giro === "izquierda" ? "derecha" : "izquierda";
+        if (e.bordes) r.bordes = { ...(e.bordes.derecho ? { izquierdo: e.bordes.derecho } : {}), ...(e.bordes.izquierdo ? { derecho: e.bordes.izquierdo } : {}) };
+      }
+      return r as Objeto;
     }
     case "bandas":
     case "ejes":

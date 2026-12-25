@@ -87,6 +87,7 @@ const NOMBRES: Record<Coleccion, string> = {
   panos: "paño",
   faldones: "faldón",
   fachadas: "fachada",
+  escaleras: "escalera",
   ejes: "eje",
 };
 export const nombreColeccion = (c: Coleccion): string => NOMBRES[c];

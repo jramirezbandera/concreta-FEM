@@ -80,6 +80,7 @@ const LISTAS = [
   ["panos", "paño"],
   ["faldones", "faldón"],
   ["fachadas", "fachada"],
+  ["escaleras", "escalera"],
   ["muros", "muro"],
   ["apoyos", "apoyo"],
   ["apoyosLineales", "apoyo lineal"],

@@ -959,6 +959,77 @@ export interface Fachada {
   huecos?: number;
 }
 
+/**
+ * Escalera de hormigón de tramos rectos (fase ES, `docs/fem3d/escaleras.md`), que va de la planta
+ * `desde` a la `hasta` y se repite en las intermedias (menos en las de tipo "escalon"). No entra en la
+ * malla: se calcula aparte, como vigas quebradas que deslizan en los forjados, y el programa pasa sus
+ * reacciones al edificio como cargas en los casos del peso propio, de las cargas muertas y del uso.
+ */
+export interface Escalera {
+  id: string;
+  nombre?: string;
+  desde: string;
+  hasta: string;
+  /** "recta" (uno o dos tramos seguidos), "L" o "U" (dos tramos, con el rellano en el giro). */
+  forma: "recta" | "L" | "U";
+  /** Arranque del primer tramo en planta, m: el medio de su borde, en la primera tabica. */
+  inicio: Vec2;
+  /** Hacia dónde sube el primer tramo, en grados desde +X. */
+  direccion: number;
+  /** Hacia dónde gira subiendo, en L o en U. */
+  giro?: "izquierda" | "derecha";
+  /** Ancho de cada tramo, m. */
+  ancho: number;
+  /** Huella, m. */
+  huella: number;
+  /** Las tabicas de cada tramo, de abajo arriba: su alto es la altura de la planta entre todas. */
+  tabicas: readonly number[];
+  /** Largo del rellano en el sentido del primer tramo, m. Por defecto, el ancho; en L es siempre el ancho. */
+  meseta?: number;
+  /** Separación entre los dos tramos de una U, m. Por defecto, 0. */
+  ojo?: number;
+  /** Grueso de la losa, m, en perpendicular a ella. */
+  canto: number;
+  /** Material: hormigón. */
+  material: string;
+  /** En qué apoya el rellano. Obligatorio en L y en U; en una recta de dos tramos, sin él la losa va de forjado a forjado. */
+  rellano?: ApoyoRellano;
+  /** Solado y revestimientos, kN/m² en planta. Los peldaños los pesa el programa. */
+  solado: number;
+  /** Sobrecarga de uso, kN/m² en planta, con el incremento de las escaleras ya sumado (DB SE-AE 3.1.1: 1 kN/m² en las categorías A y B). */
+  uso: number;
+  /** Lo que lleva cada borde, a la izquierda y a la derecha subiendo, en los tramos y en los rellanos. */
+  bordes?: { izquierdo?: BordeEscalera; derecho?: BordeEscalera };
+  /** Los casos de las cargas muertas y del uso. Por defecto, el primer caso permanente que no es el del peso propio y el primero de uso. */
+  casos?: { muertas?: string; uso?: string };
+  /** La llegada a cada forjado lleva una junta que la deja deslizar: la escalera no participa frente al sismo. */
+  deslizante?: boolean;
+  /** Escalera de uso restringido (dentro de una vivienda): sus peldaños, con los límites del DB SUA 1, 4.1. */
+  restringida?: boolean;
+}
+
+/** Un borde de una escalera: una barandilla, por metro en planta, o un cerramiento, por m² de alzado y con su altura (sin ella, hasta el tramo de encima). */
+export type BordeEscalera = { tipo: "barandilla"; peso: number } | { tipo: "cerramiento"; peso: number; altura?: number };
+
+/**
+ * En qué apoya el rellano de una escalera. `en`: "fondo" (el borde opuesto al primer tramo; en L, los dos de
+ * fuera), "arranque" (la arista en que acaba el primer tramo) o "lados" (los dos bordes laterales, y el
+ * rellano salva el ancho entre ellos). En L, sólo "fondo".
+ */
+export type ApoyoRellano = { en: "fondo" | "arranque" | "lados" } & (
+  | {
+      /** Un muro de fábrica o de hormigón que es de la escalera: sube de rellano a rellano desde la planta `pie` (por defecto, la de arranque). */
+      apoyo: "murete";
+      espesor: number;
+      material: string;
+      pie?: string;
+    }
+  /** Muros del modelo, que llegan a la planta de encima del rellano. */
+  | { apoyo: "muro"; muros: readonly string[] }
+  /** Una viga entre dos pilares a la altura del rellano: lleva a cada uno su parte. */
+  | { apoyo: "viga"; pilares: readonly [string, string]; b: number; h: number }
+);
+
 export interface ModeloFisico {
   plantas: readonly Planta[];
   materiales: readonly Material[];
@@ -978,6 +1049,8 @@ export interface ModeloFisico {
   faldones?: readonly Faldon[];
   /** VC: fachadas de lo que no tiene diafragma rígido arriba, que pasan el viento a las piezas en que apoyan. */
   fachadas?: readonly Fachada[];
+  /** ES: escaleras de hormigón, que se calculan aparte y pasan sus reacciones al edificio. */
+  escaleras?: readonly Escalera[];
   casos: readonly CasoFisico[];
   cargas?: readonly CargaFisica[];
   /** I2: ejes de replanteo, sólo para el dibujo. No entran en el cálculo ni en la huella. */

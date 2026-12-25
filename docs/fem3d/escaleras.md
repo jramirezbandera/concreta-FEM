@@ -114,6 +114,40 @@ Flexión, cortante, fisuración y flecha de la losa, con las comprobaciones de l
 
 ## 9. Lo que no está comprobado
 
-- La L y los rellanos apoyados en los muros laterales no se han medido como vigas; los laterales, sólo con la malla.
 - Lo que se lleva la escalera es de un solo edificio de pórticos. Con pantallas será mucho menos.
 - El murete recibe unos 20 kN/m mayorados por planta en este ejemplo, más su peso. Lo que aguanta medio pie está en `fabrica.md` §4, con carga centrada.
+
+## 10. ES1, hecho (2026-12-25)
+
+La escalera es un dato del modelo (`escaleras`, `Escalera` en `src/compilador/fisico.ts`), se calcula aparte y sus reacciones van al edificio. **Falta todo lo demás:** no se comprueba, no se arma y no se dibuja; lo dice el aviso `escalera/sin-comprobar`. Sin escaleras, el modelo es el mismo objeto.
+
+- **`src/compilador/escaleras.ts`:** la geometría, las cargas y a dónde va cada reacción; `resolverEscaleras` las pone como cargas lineales del modelo antes de compilar, como los faldones. Las que no se pueden calcular se quedan, y `validar` dice por qué.
+- **`src/compilador/vigaQuebrada.ts`:** la viga, de dos o tres apoyos, exacta.
+- **Las cargas:** la losa y los peldaños los pesa el programa, en el caso del peso propio; el solado y los bordes, en el de las cargas muertas, y el uso, en el suyo. Un cerramiento sin altura llega hasta el tramo de encima.
+- **A dónde van:**
+  - al borde de cada forjado, o al eje de la viga si el hueco está dibujado por los ejes (sin el par de esa media anchura);
+  - un murete baja lo de todos los rellanos y su peso hasta su pie; en el terreno, sólo se da en la consulta;
+  - en un muro del modelo, la carga entra en la planta de encima del rellano, y así la lleva también el medio tramo de muro que hay entre los dos;
+  - una viga entre dos pilares da a cada uno su parte, a la altura del rellano.
+- **Frente al sismo** (ES-d): sin `deslizante`, el aviso `escalera/sismo`. Su masa sí cuenta.
+- **DB SUA 1:** las medidas que no cumplen, en el aviso `escalera/sua` (ES-g).
+- **`fem consultar escaleras`** (también en el MCP), la guía del agente y las operaciones del editor (mover, girar, reflejar, estirar, renombrar, borrar).
+
+### 10.1 Frente a la malla
+
+`validacion/es/formas.ts` compara la viga con la misma escalera en la malla, en las ocho combinaciones de forma y apoyo (`out_formas.txt`):
+
+- **Con el rellano apoyado en una línea a través** (el fondo, el quiebro o ninguna): reacciones a menos del 0,5 % y momentos a menos del 2 %.
+- **ES1-1, en la L y con el rellano entre lados, la viga no vale para las reacciones:** el rellano, sujeto junto al tramo, se lleva más de lo que ella dice. El murete recibía de un 17 a un 28 % de menos, del lado inseguro. Ahora el tramo reparte como si acabase en el rellano: el de la L queda a +0,5 % y el de los lados, a −6 % (en U) y −12 % (recta). El momento se sigue tomando de la viga larga: del 40 al 120 % de más.
+
+### 10.2 Lo que queda para ES2
+
+- Comprobar el murete entre lados con lo que le falta: como si el tramo estuviera empotrado en el rellano le llega 5/8 de su carga, por encima de lo medido.
+- La armadura de arriba en el quiebro de la L y del rellano entre lados: la viga no da ahí momento negativo, y la malla sí.
+- El criterio 4: contrastar los límites del SUA y las cargas del SE-AE con el texto oficial en una prueba.
+
+### 10.3 Por confirmar por el usuario
+
+- **ES1-a:** la carga de uso se escribe entera, con el incremento de las escaleras ya sumado; el programa no la pone sola.
+- **ES1-b:** en un muro del modelo, la carga del rellano entra en la planta de encima.
+- **ES1-c:** en la L y entre lados, el momento de la viga larga y el reparto con el tramo acabado en el rellano.
