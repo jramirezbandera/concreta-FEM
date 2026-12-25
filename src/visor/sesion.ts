@@ -100,7 +100,8 @@ export type VistaResultadosPlanta = (
   /** `escala`: la del mapa (`EscalaMapa`); sin ella, la completa. */
   /** `envolvente`: con varias combinaciones, el mapa de su envolvente en cada nudo (UI-1); sin ella, la que gobierna en la planta. */
   | { vista: "campo"; campo: Campo; combinaciones: EleccionCombinaciones; escala?: EscalaMapa; envolvente?: Envolvente }
-  | { vista: "vigas"; esfuerzo: EsfuerzoPlanta; combinaciones: EleccionCombinaciones }
+  /** `de: "barras"`: los de las barras entre dos niveles que llegan a la planta, y no los de sus vigas. */
+  | { vista: "vigas"; esfuerzo: EsfuerzoPlanta; combinaciones: EleccionCombinaciones; de?: "barras" }
   | { vista: "pilares-n"; combinaciones: EleccionCombinaciones }
   /** Fase F: la demanda de Wood–Armer de una armadura de las franjas de la planta. */
   /** AB: la armadura base va en el pedido (la del proyecto que se edita), así que cambiarla no reabre la sesión. */
@@ -124,6 +125,8 @@ export interface DiagramasAlzado {
   combinaciones: EleccionCombinaciones;
   /** Por la que se multiplica la escala automática. */
   escala?: number;
+  /** Sólo los de las barras entre dos niveles (Resultados · Barras). */
+  de?: "barras";
 }
 
 /** Las reacciones de los objetos del plano de un alzado (I4). */
@@ -824,7 +827,7 @@ export class Sesion {
         } else {
           const conj = this.conjunto(v.combinaciones, v.vista === "campo" ? propositoCampo(v.campo) : "esfuerzos");
           if (!conj.valido) return conj;
-          e = v.vista === "campo" ? vistaCampo(rr, planta, v.campo, conj.valor, d, v.escala, v.envolvente) : v.vista === "vigas" ? vistaDiagramas(rr, planta, v.esfuerzo, conj.valor, d) : v.vista === "armado" ? this.vistaArmado(rr, planta, v, conj.valor, d) : vistaAxiles(rr, planta, conj.valor, d);
+          e = v.vista === "campo" ? vistaCampo(rr, planta, v.campo, conj.valor, d, v.escala, v.envolvente) : v.vista === "vigas" ? vistaDiagramas(rr, planta, v.esfuerzo, conj.valor, d, v.de === "barras") : v.vista === "armado" ? this.vistaArmado(rr, planta, v, conj.valor, d) : vistaAxiles(rr, planta, conj.valor, d);
         }
       }
     }
@@ -865,7 +868,7 @@ export class Sesion {
       if (!rr) return { valido: false, diagnosticos: [{ codigo: "visor/sin-resultados", severidad: "error", mensaje: "Los diagramas necesitan el cálculo." }] };
       const conj = this.conjunto(diagramas.combinaciones, "esfuerzos");
       if (!conj.valido) return conj;
-      e = vistaAlzadoDiagramas(rr, plano, diagramas.esfuerzo, conj.valor, d, diagramas.escala, modo);
+      e = vistaAlzadoDiagramas(rr, plano, diagramas.esfuerzo, conj.valor, d, diagramas.escala, modo, diagramas.de === "barras");
     } else if (reacciones) {
       const rr = this.rr;
       if (!rr) return { valido: false, diagnosticos: [{ codigo: "visor/sin-resultados", severidad: "error", mensaje: "Las reacciones necesitan el cálculo." }] };

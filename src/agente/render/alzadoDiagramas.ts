@@ -62,7 +62,7 @@ export function enPlano(e: EsfuerzoPlano, tr: TramoEspacio, n: V3): { comp: [num
   }
 }
 
-export function vistaAlzadoDiagramas(r: ResultadosRender, plano: PlanoAlzado, esfuerzo: EsfuerzoPlano, conjunto: ConjuntoCombinaciones, d: DatosVista, escala = 1, modo: ModoAlzado = "solido"): Escena {
+export function vistaAlzadoDiagramas(r: ResultadosRender, plano: PlanoAlzado, esfuerzo: EsfuerzoPlano, conjunto: ConjuntoCombinaciones, d: DatosVista, escala = 1, modo: ModoAlzado = "solido", soloBarras = false): Escena {
   const base = vistaAlzado(r.q.fisico, plano, d, { modo, analitico: { modelo: r.q.modelo, mapeo: r.q.mapeo } });
   const prof = plano.profundidad ?? PROFUNDIDAD_ALZADO;
   const L = Math.hypot(plano.hasta[0] - plano.desde[0], plano.hasta[1] - plano.desde[1]);
@@ -82,6 +82,7 @@ export function vistaAlzadoDiagramas(r: ResultadosRender, plano: PlanoAlzado, es
   const sinAxil = new Set<string>();
   for (const id of piezasConDiagrama(r))
     for (const tr of tramosEspacio(r, id, canonico)) {
+      if (soloBarras && tr.tipo !== "barra") continue;
       if (Math.abs(w(tr.a)) > prof || Math.abs(w(tr.b)) > prof || Math.abs(pe(tr.e1, n)) > SENO_PARALELO) continue;
       if (esfuerzo === "N" && axilSinValor(r, tr)) {
         sinAxil.add(id);
@@ -156,8 +157,8 @@ export function vistaAlzadoDiagramas(r: ResultadosRender, plano: PlanoAlzado, es
   }
 
   const leyenda: EntradaLeyenda[] = [
-    ...(hayPos || !vistos.length ? [{ estilo: "diagrama-positivo" as const, texto: esfuerzo === "M" ? "M > 0, del lado de las tracciones (el momento de vano de las vigas)" : `${esfuerzo} > 0, hacia arriba (hacia u creciente en los pilares)` }] : []),
-    ...(hayNeg ? [{ estilo: "diagrama-negativo" as const, texto: esfuerzo === "M" ? "M < 0, del lado de las tracciones" : `${esfuerzo} < 0` }] : []),
+    ...(hayPos || !vistos.length ? [{ estilo: "diagrama-positivo" as const, texto: esfuerzo === "M" ? "M > 0, del lado de las tracciones (el momento de vano de las vigas)" : esfuerzo === "N" ? "N > 0 es tracción, hacia arriba (hacia u creciente en los pilares)" : `${esfuerzo === "T" ? "Torsor T" : esfuerzo} > 0, hacia arriba (hacia u creciente en los pilares)` }] : []),
+    ...(hayNeg ? [{ estilo: "diagrama-negativo" as const, texto: esfuerzo === "M" ? "M < 0, del lado de las tracciones" : esfuerzo === "N" ? "N < 0 es compresión" : `${esfuerzo === "T" ? "Torsor T" : esfuerzo} < 0` }] : []),
     ...base.leyenda,
   ];
   const ordenados = [...extremos].sort((a, b) => Math.abs(b.valor) - Math.abs(a.valor));
@@ -166,7 +167,7 @@ export function vistaAlzadoDiagramas(r: ResultadosRender, plano: PlanoAlzado, es
     esfuerzo === "M" ? "M es el momento de eje normal al plano: en las vigas del plano, su My; en los pilares, su My o su Mz según su giro." : esfuerzo === "V" ? "V es el cortante en el plano, normal a la barra: en las vigas del plano, su Vz." : "Con el convenio de las barras (cabecera del motor).",
     `Escala: ${rotulo(maxAbs)} ${unidad} = ${rotulo(m)} m. Se dibujan las barras con sus dos extremos a menos de ${rotulo(prof)} m del plano y paralelas a él (${vistos.length} tramos).`,
     ...(sinAxil.size ? [`${sinAxil.size} vigas en el plano de un diafragma rígido, sin N: su axil no tiene valor (C1-d).`] : []),
-    ...(ordenados.length ? [`Mayor |${esfuerzo}|: ${rotulo(ordenados[0]!.valor)} ${unidad} en ${ordenados[0]!.objeto}.`] : [vistos.length ? `Las barras del plano no tienen ${esfuerzo} en él.` : "No hay barras en el plano."]),
+    ...(ordenados.length ? [`Mayor |${esfuerzo}|: ${rotulo(ordenados[0]!.valor)} ${unidad} en ${ordenados[0]!.objeto}.`] : [vistos.length ? `Las barras del plano no tienen ${esfuerzo} en él.` : soloBarras ? "Ninguna barra entre dos niveles está en el plano." : "No hay barras en el plano."]),
     ...base.notas,
   ];
   return {

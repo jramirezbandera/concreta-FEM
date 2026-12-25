@@ -257,10 +257,13 @@ export function AlzadoEnvolventes({ d, filas, tramo }: { d: Record<"N" | "My" | 
 
 /** Los extremos que se rotulan de cada esfuerzo en un vano (los de `fem consultar pieza`). */
 const EXTREMOS_DE: Partial<Record<string, readonly string[]>> = { My: ["My+", "My-"], Vz: ["Vz"], T: ["T"] };
+/** Los de una barra entre dos niveles, que no tiene vanos. */
+const EXTREMOS_DE_BARRA: Partial<Record<string, readonly string[]>> = { N: ["N+", "N-"], My: ["My"], Mz: ["Mz"], Vy: ["Vy"], Vz: ["Vz"] };
 
 /**
  * Una viga de lado con sus apoyos y la envolvente del esfuerzo que se mira (la del panel de Diagramas), y
- * en cada vano sus extremos rotulados. Los momentos positivos, hacia abajo.
+ * en cada vano sus extremos rotulados; una barra entre dos niveles, de su inicio a su fin, con la planta de
+ * cada uno. Los momentos positivos, hacia abajo.
  */
 export function AlzadoViga({ v, unidad, abajo }: { v: DatosViga; unidad: string; abajo: boolean }) {
   const [ml, mr, mt, h] = [14, 14, 18, 92];
@@ -274,8 +277,11 @@ export function AlzadoViga({ v, unidad, abajo }: { v: DatosViga; unidad: string;
   const y0 = abajo ? mt - min * k : mt + max * k;
   const Y = (x: number) => (abajo ? y0 + x * k : y0 - x * k);
   const puestas: { x0: number; x1: number; y: number }[] = [];
-  const rotulos = v.vanos
-    .flatMap((va, i) => (EXTREMOS_DE[v.esfuerzo] ?? []).map((c) => ({ i, c, x: va.extremos[c] })))
+  const tramos = v.tipo === "barra" && v.extremos ? [v.extremos] : v.vanos.map((va) => va.extremos);
+  const de = v.tipo === "barra" ? EXTREMOS_DE_BARRA : EXTREMOS_DE;
+  const sitios = v.tipo === "barra" ? (v.plantas ?? []).map((p) => ({ s: p.s, objeto: p.planta })) : v.apoyos;
+  const rotulos = tramos
+    .flatMap((ex, i) => (de[v.esfuerzo] ?? []).map((c) => ({ i, c, x: ex[c] })))
     .filter((r) => r.x && r.x.s !== undefined && Math.abs(r.x.v) > 0.02 * Math.max(max, -min))
     .sort((a, b) => Math.abs(b.x!.v) - Math.abs(a.x!.v))
     .flatMap((r) => {
@@ -290,7 +296,7 @@ export function AlzadoViga({ v, unidad, abajo }: { v: DatosViga; unidad: string;
     });
   let ultimo = -Infinity;
   return (
-    <Dibujo alto={H} nombre={`Envolvente de ${v.esfuerzo} de ${v.id}`} pie={<>Envolvente de {v.esfuerzo} en {unidad}{abajo ? ", los positivos hacia abajo (traccionan la cara inferior)" : ""}.</>}>
+    <Dibujo alto={H} nombre={`Envolvente de ${v.esfuerzo} de ${v.id}`} pie={<>Envolvente de {v.esfuerzo} en {unidad}{abajo ? ", los positivos hacia abajo (traccionan la cara inferior)" : v.esfuerzo === "N" ? ": tracción hacia arriba, compresión hacia abajo" : ""}.</>}>
       {trozos(v).map((t, j) => {
         const [M, m] = [t.map((p): P => [X(p.s), Y(p.max)]), t.map((p): P => [X(p.s), Y(p.min)])];
         const cierre = (ps: readonly P[]) => `${ruta(ps)}L${ps[ps.length - 1]![0].toFixed(1)} ${y0.toFixed(1)}L${ps[0]![0].toFixed(1)} ${y0.toFixed(1)}Z`;
@@ -304,7 +310,7 @@ export function AlzadoViga({ v, unidad, abajo }: { v: DatosViga; unidad: string;
         );
       })}
       <rect x={X(0)} y={y0 - 1.5} width={X(L) - X(0)} height={3} className="rs-pieza" />
-      {v.apoyos.map((a, i) => {
+      {sitios.map((a, i) => {
         const x = X(a.s);
         const cabe = x - ultimo > a.objeto.length * 7 + 6;
         if (cabe) ultimo = x;

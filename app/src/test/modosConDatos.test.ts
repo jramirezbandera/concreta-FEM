@@ -10,6 +10,8 @@ describe("los modos de Resultados con algo que enseñar", () => {
     expect(modosConDatos(e([{ losas: [{ id: "L1" }], vigas: { n: 1 }, pilares: { P30: 4 } }]))).toEqual(["losas", "vigas", "pilares", "reacciones"]);
     expect(modosConDatos(e([{ pilares: { P30: 1 } }, {}]))[0]).toBe("pilares");
     expect(modosConDatos(e([{}]))).toEqual(["reacciones"]);
+    // Una obra sólo de barras entre dos niveles abre en ellas
+    expect(modosConDatos(e([{}]), true)[0]).toBe("barras");
     expect(modosConDatos(null)).toEqual(["reacciones"]);
   });
   it("una zapata metida en el cálculo no es un forjado", () => {

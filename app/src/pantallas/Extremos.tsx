@@ -51,6 +51,7 @@ export const FILAS_BARRA: readonly FilaExtremo[] = [
 ];
 export const COLUMNAS_BARRA: readonly ColumnaExtremo[] = [
   { c: 0, nombre: "N kN" },
+  { c: 1, nombre: "Vy kN" },
   { c: 2, nombre: "Vz kN" },
   { c: 4, nombre: "My kN·m" },
   { c: 5, nombre: "Mz kN·m" },

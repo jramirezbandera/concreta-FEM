@@ -23,6 +23,7 @@
  * Puro: sin IO.
  */
 import { esGenerado } from "../../comprobaciones/enCalculo.ts";
+import { plantaAltaBarra } from "../../compilador/barras.ts";
 import type { ResultadoCompilacion } from "../../compilador/compilar.ts";
 import type { Consultas } from "../../compilador/consultas.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
@@ -1024,7 +1025,7 @@ const LEYENDA_PLANTA: Record<EsfuerzoPlanta, [string, string]> = {
   Vz: ["arriba en las piezas en X y a la izquierda en las piezas en Y", "al otro lado (como en el alzado)"],
   Mz: ["del lado de las tracciones (Mz > 0 tracciona la cara −y, a la derecha del eje x de la barra), en su plano", "del lado de las tracciones"],
   Vy: ["hacia +y (a la izquierda de la pieza leída en X o en Y crecientes), en su plano", "hacia −y"],
-  N: ["tracción, arriba en las piezas en X y a la izquierda en las piezas en Y", "compresión, al otro lado"],
+  N: ["arriba en las piezas en X y a la izquierda en las piezas en Y", "al otro lado"],
   T: ["arriba en las piezas en X y a la izquierda en las piezas en Y", "al otro lado"],
 };
 const NOTA_PLANTA: Record<EsfuerzoPlanta, string> = {
@@ -1036,21 +1037,25 @@ const NOTA_PLANTA: Record<EsfuerzoPlanta, string> = {
   T: "T: torsor de la pieza, con el convenio de las barras; abatido, como Vz.",
 };
 
-export function vistaDiagramas(r: ResultadosRender, planta: string, esfuerzo: EsfuerzoPlanta, conjunto: ConjuntoCombinaciones, d: DatosVista): Escena {
+/** `barras`: los de las barras entre dos niveles que llegan a la planta desde abajo (o van en ella), en proyección, en lugar de los de sus vigas y viguetas. */
+export function vistaDiagramas(r: ResultadosRender, planta: string, esfuerzo: EsfuerzoPlanta, conjunto: ConjuntoCombinaciones, d: DatosVista, barras = false): Escena {
   const pl = new PlantaFisica(r.q.fisico, planta);
   const c = r.c;
   const q = r.q;
   const comp = COMPONENTE_ESFUERZO[esfuerzo];
   const fondo = fondoModelo(pl, { atenuado: true });
   const P: Primitiva[] = [...fondo.primitivas];
-  const todas = [...pl.enPlanta(pl.f.vigas).map((v) => v.id), ...pl.enPlanta(pl.f.panos).flatMap((p) => c.mapeo.panos?.[p.id] ?? [])];
+  const suyas = barras ? (r.q.fisico.barras ?? []).filter((b) => plantaAltaBarra(r.q.fisico.plantas, [b.inicio.planta, b.fin.planta]) === planta) : [];
+  // Una vertical es un punto en planta: no tiene dónde dibujar su diagrama
+  const verticales = suyas.filter((b) => Math.hypot(b.fin.x - b.inicio.x, b.fin.y - b.inicio.y) < 1e-3);
+  const todas = barras ? suyas.filter((b) => !verticales.includes(b)).map((b) => b.id) : [...pl.enPlanta(pl.f.vigas).map((v) => v.id), ...pl.enPlanta(pl.f.panos).flatMap((p) => c.mapeo.panos?.[p.id] ?? [])];
   // N de una viga en el plano de un diafragma rígido: sin valor (C1-d), no se dibuja
   const sinAxil = esfuerzo === "N" ? todas.filter((id) => {
     const v = q.viga(id);
     return v.valido && v.valor.axilSinValor;
   }) : [];
   const piezas = sinAxil.length ? todas.filter((id) => !sinAxil.includes(id)) : todas;
-  const deVano = esfuerzo === "My" || esfuerzo === "Vz";
+  const deVano = !barras && (esfuerzo === "My" || esfuerzo === "Vz");
   type ExtremoVano = { v: number; s: number; comb: string };
   // Los extremos de cada vano en cada combinación (My y Vz), pieza a pieza detrás de su envolvente: los
   // diagramas combinados de sus barras están recién hechos (`Consultas.diagramaBarra` guarda los de las
@@ -1077,7 +1082,7 @@ export function vistaDiagramas(r: ResultadosRender, planta: string, esfuerzo: Es
   // worker del navegador se desborda («Maximum call stack size exceeded»)
   let maxReal = 0;
   for (const x of curvas) for (const e of x.curva) maxReal = Math.max(maxReal, Math.abs(e.max), Math.abs(e.min));
-  const nulo = esfuerzo !== "My" && esfuerzo !== "Vz" && maxReal < DIAGRAMA_NULO;
+  const nulo = !deVano && maxReal < DIAGRAMA_NULO;
   const maxAbs = nulo ? 0 : maxReal;
   const [x0, y0, x1, y1] = caja(pl);
   const k = maxAbs > 0 ? (ORDENADA * Math.hypot(x1 - x0, y1 - y0)) / maxAbs : 0;
@@ -1139,9 +1144,10 @@ export function vistaDiagramas(r: ResultadosRender, planta: string, esfuerzo: Es
   const extremos: ExtremoRotulado[] = [];
   const unidad = esfuerzo === "My" || esfuerzo === "Mz" || esfuerzo === "T" ? "kN·m" : "kN";
   for (const { pieza: id, curva, vanos: deVanos } of nulo ? [] : curvas) {
-    const v = q.viga(id);
-    if (!v.valido) continue;
-    v.valor.vanos.forEach((vano, i) => {
+    const v = barras ? null : q.viga(id);
+    if (v && !v.valido) continue;
+    // Una barra entre dos niveles no tiene vanos: de punta a punta
+    (v ? v.valor.vanos : [{ desde: -Infinity, hasta: Infinity }]).forEach((vano, i) => {
       let mx: { v: number; s: number; comb: string } | null = null;
       let mn: { v: number; s: number; comb: string } | null = null;
       if (deVano) [mx, mn] = deVanos[i] ?? [null, null];
@@ -1163,28 +1169,32 @@ export function vistaDiagramas(r: ResultadosRender, planta: string, esfuerzo: Es
         const p = ordenada(id, x.s, x.v);
         const arriba = p[1] >= g(id)(x.s).p[1];
         P.push({ tipo: "texto", p, texto: rotulo(x.v), tamano: 11, color, fondo: true, ancla: "medio", dy: arriba ? -3 : 12, prioridad: Math.abs(x.v) / (maxAbs || 1) * 50 + 10, objeto: id });
-        extremos.push({ que: `${esfuerzo} ${que} del vano ${i + 1}`, valor: x.v, unidad, objeto: id, punto: g(id)(x.s).p, ...(x.comb || deVano ? { comb: x.comb } : {}) });
+        extremos.push({ que: barras ? `${esfuerzo} ${que} de la barra` : `${esfuerzo} ${que} del vano ${i + 1}`, valor: x.v, unidad, objeto: id, punto: g(id)(x.s).p, ...(x.comb || deVano ? { comb: x.comb } : {}) });
       }
     });
   }
   const ordenados = [...extremos].sort((a, b) => Math.abs(b.valor) - Math.abs(a.valor));
   return {
     titulo: d.nombre ?? "Proyecto",
-    cabecera: cabecera(pl, `Vista: ${esfuerzo} de vigas y viguetas (${unidad}), envolvente de ${conjunto.descripcion}`, d),
+    cabecera: cabecera(pl, `Vista: ${esfuerzo} de ${barras ? "las barras" : "vigas y viguetas"} (${unidad}), envolvente de ${conjunto.descripcion}`, d),
     primitivas: P,
     leyenda: [
-      { estilo: "diagrama-positivo", texto: `Envolvente máxima de ${esfuerzo} donde es positiva: ${LEYENDA_PLANTA[esfuerzo][0]}` },
-      { estilo: "diagrama-negativo", texto: deVano ? `Envolvente mínima de ${esfuerzo} donde es negativa, al otro lado (como en el alzado); las dos curvas enteras, en el alzado y en la tabla de la pieza` : `Envolvente mínima de ${esfuerzo} donde es negativa: ${LEYENDA_PLANTA[esfuerzo][1]}; las dos curvas enteras, en el alzado y en la tabla de la pieza` },
+      { estilo: "diagrama-positivo", texto: esfuerzo === "N" ? `N > 0 es tracción: la envolvente máxima, ${LEYENDA_PLANTA.N[0]}` : `Envolvente máxima de ${esfuerzo} donde es positiva: ${LEYENDA_PLANTA[esfuerzo][0]}` },
+      { estilo: "diagrama-negativo", texto: esfuerzo === "N" ? `N < 0 es compresión: la envolvente mínima, ${LEYENDA_PLANTA.N[1]}` : deVano ? `Envolvente mínima de ${esfuerzo} donde es negativa, al otro lado (como en el alzado); las dos curvas enteras, en el alzado y en la tabla de la pieza` : `Envolvente mínima de ${esfuerzo} donde es negativa: ${LEYENDA_PLANTA[esfuerzo][1]}; las dos curvas enteras, en el alzado y en la tabla de la pieza` },
     ],
     notas: [
       NOTA_PLANTA[esfuerzo],
+      ...(barras ? ["Las barras que llegan a esta planta desde abajo y las que van en ella, en proyección."] : []),
+      ...(verticales.length ? [`${verticales.length === 1 ? "Una barra vertical no se dibuja" : `${verticales.length} barras verticales no se dibujan`} en planta: sus valores, en el cuadro, en el alzado y en el 3D.`] : []),
       ...(sinAxil.length ? [`${sinAxil.length} vigas y viguetas en el plano de un diafragma rígido, sin N: su axil no tiene valor (C1-d).`] : []),
       ...(nulo && piezas.length
         ? [`${esfuerzo} nulo en toda la planta (|${esfuerzo}| < ${DIAGRAMA_NULO.toExponential(0)} ${unidad}; el mayor, ${maxReal.toExponential(1)}): no se dibuja.`]
         : [
-            `Escala: ${rotulo(maxAbs)} ${unidad} = ${rotulo(k * maxAbs)} m. Rotulados, el máximo y el mínimo de cada vano (de «fem consultar pieza»).`,
+            `Escala: ${rotulo(maxAbs)} ${unidad} = ${rotulo(k * maxAbs)} m. Rotulados, el máximo y el mínimo de cada ${barras ? "barra" : "vano"} (de «fem consultar pieza»).`,
             ...(ordenados.length
               ? [`Mayor |${esfuerzo}| de la planta: ${rotulo(ordenados[0]!.valor)} ${unidad} en ${ordenados[0]!.objeto}.`]
+              : barras && !piezas.length
+              ? ["Ninguna barra llega a esta planta desde abajo."]
               : [deVano || (!piezas.length && !sinAxil.length) ? "La planta no tiene vigas ni viguetas." : piezas.length ? `${esfuerzo} nulo en toda la planta.` : "Ninguna viga ni vigueta de la planta tiene axil."]),
           ]),
     ],

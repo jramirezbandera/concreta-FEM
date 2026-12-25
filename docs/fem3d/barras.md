@@ -282,3 +282,16 @@ Las pruebas de dibujo de antes (`src/editor`, 386, y las de la app) pasan sin ca
 - **`dz` y las barras que apoyan en otras:** hechos en MD3 (`madera.md` §8). Quedan las mesetas.
 - **El objeto `cruz`.**
 - **Lo no lineal (§4 de `cimentacion-y-arriostramientos.md`):** las barras sólo a tracción de verdad.
+
+## 8. Las barras en Resultados (2026-12-25)
+
+De la prueba de uso con la casa de madera: las vigas y los pilares tenían su modo en Resultados y las barras no (sólo se leían en Diagramas), y parecía que una diagonal no trabajaba con el viento.
+
+**La diagonal sí trabaja.** Se estaba mirando `T`, que es el torsor, leída como «tracción». D0-O2, en ELU-PT, va de +30,2 kN (tracción, viento según −Y) a −42,5 kN (compresión, viento según +Y). En el caso W-Y2-e, las cuatro diagonales de esas dos fachadas recogen 63,1 kN en horizontal y la reacción de la base es de 63,0.
+
+- **Resultados · Barras** (`app/src/pantallas/CuadroBarras.tsx`), sólo en una obra que las tenga. Abre con el axil: diagramas de las barras en el 3D, el alzado y la planta, el cuadro (tracción, compresión, flectores y cortantes, cada uno con su combinación) y la ficha de la elegida. El cuadro lleva las barras que se ven: todas en el 3D y en el alzado, y las que llegan a la planta en planta.
+- **Pedido `barras`** (`datosBarras`): los extremos de `fem consultar pieza`, sin cuentas propias. Una barra es de la planta de su extremo de arriba (`plantaAltaBarra`), como el tramo de un pilar; también en el 3D de Diagramas con una planta elegida.
+- **El axil y el torsor, siempre con su palabra** («N axil», «T torsor»; `app/src/pantallas/esfuerzos.ts`), y la leyenda dice «N > 0 es tracción».
+- **En Vigas** ya no se dibujan las barras; con una elegida, un enlace lleva a su modo.
+- **Corregido:** una barra partida por otra que acaba en ella (un par con su nudillo) salía en Diagramas con la longitud de su primer trozo.
+- **Validación:** `src/visor/cuadroBarras.test.ts` (tres modelos y el equilibrio de las diagonales con el viento) y `app/src/test/extremos.test.tsx`; a mano en la app. Los bancos de Chrome no se han pasado.

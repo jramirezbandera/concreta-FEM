@@ -6,8 +6,8 @@
  * vanos de la viga elegida. Diagramas sigue para el alzado de una pieza con su envolvente y el cursor
  * por estaciones, y para viguetas, barras y pilares.
  *
- * Un 3D dibuja los diagramas de las vigas y las barras (los de todas las plantas o los de la de su
- * cabecera); un alzado, los de las barras de su plano. Se puede elegir una viga de cualquier planta.
+ * Un 3D dibuja los diagramas de las vigas (los de todas las plantas o los de la de su
+ * cabecera); un alzado, los de las barras de su plano. Las barras entre dos niveles tienen su modo. Se puede elegir una viga de cualquier planta.
  */
 import { useEffect, useRef, useState } from "react";
 import type { Esfuerzo } from "../../../src/visor/datos.ts";
@@ -30,7 +30,8 @@ import { conMalla, FuenteEscena, planoAlzado, ZonaVistas } from "../vistas/Zona.
 import { COLUMNAS_VANO, FILAS_VANO, NOTA_EXTREMOS, TablaExtremos, TablaVigas } from "./Extremos.tsx";
 import { Plegado } from "../componentes/Plegado.tsx";
 import { AlzadoViga, Cifras, ComoSeLee, type Cifra } from "./DibujosResultado.tsx";
-import { ESFUERZOS, PlantaDiagramas, sondaBarra, TresDDiagramas } from "./Vigas.tsx";
+import { ESFUERZOS, nombreEsfuerzo } from "./esfuerzos.ts";
+import { EnOtroModo, PlantaDiagramas, sondaBarra, TresDDiagramas } from "./Vigas.tsx";
 
 /** Los esfuerzos que se dibujan en planta: los de las comprobaciones de las vigas. */
 const DE_VIGAS: readonly Esfuerzo[] = ["My", "Vz", "T"];
@@ -39,7 +40,7 @@ const DE_VIGAS: readonly Esfuerzo[] = ["My", "Vz", "T"];
 const YA_ABIERTOS = new WeakSet<object>();
 
 export function ModoVigas() {
-  const { proyecto, planta, setPlanta, seleccion, setSeleccion } = useVisor();
+  const { proyecto, planta, setPlanta, seleccion, setSeleccion, irA } = useVisor();
   const pan = usePaneles("resultados:vigas", { nav: false, props: true, dock: true, pestana: "cuadro" });
   const vistas = useVistas();
   const sinPlanta = !vistas.vistas.slice(0, vistasDe(vistas.disposicion)).some((v) => v.tipo === "planta" || v.tipo === "3d");
@@ -72,6 +73,8 @@ export function ModoVigas() {
   const enPlanta = filas.find((f) => f.viga === seleccion) ?? null;
   const obj = usePedido(proyecto.cliente, seleccion && !enPlanta ? { tipo: "objeto", id: seleccion } : null);
   const id = enPlanta ? seleccion : obj.datos?.id === seleccion && obj.datos.tipo === "viga" ? seleccion : null;
+  // Elegida una diagonal en el 3D: no es de aquí, pero se dice dónde se lee
+  const otroModo = !id && obj.datos?.id === seleccion && obj.datos.tipo === "barra" ? seleccion : null;
   // Su envolvente, para el dibujo de Propiedades (la de Diagramas), y con ella sus vanos si es de otra planta
   const env = usePedido(proyecto.cliente, id ? { tipo: "viga", id, esfuerzo, combinaciones: eleccion } : null);
   const viga = env.datos?.id === id ? env.datos : null;
@@ -92,7 +95,7 @@ export function ModoVigas() {
       <Separador />
       <ComboCombinaciones estado={e} valor={eleccion} onCambio={setEleccion} proposito="esfuerzos" />
       <Separador />
-      <Segmentado etiqueta="Esfuerzo" opciones={ESFUERZOS.filter((x) => DE_VIGAS.includes(x.id)).map((x) => ({ id: x.id, nombre: x.id, title: x.title }))} valor={esfuerzo} onCambio={setEsfuerzo} />
+      <Segmentado etiqueta="Esfuerzo" opciones={ESFUERZOS.filter((x) => DE_VIGAS.includes(x.id)).map((x) => ({ id: x.id, nombre: x.boton, title: x.title }))} valor={esfuerzo} onCambio={setEsfuerzo} />
       <Separador />
       <BarraVistas />
     </>
@@ -102,17 +105,17 @@ export function ModoVigas() {
     <ZonaVistas
       fuentes={{
         dibuja: "Los diagramas de las vigas",
-        planta: (x) => (x.planta ? <PlantaDiagramas planta={x.planta} vista={conMalla(vista, x)} id={id} cargando={x.planta === planta && d.cargando} soloVigas /> : null),
+        planta: (x) => (x.planta ? <PlantaDiagramas planta={x.planta} vista={conMalla(vista, x)} id={id} cargando={x.planta === planta && d.cargando} solo="vigas" /> : null),
         malla: true,
         cabeceraPlanta: (x) => (
           <Chip acento title={x.planta === planta ? d.datos?.combinaciones.descripcion : undefined}>
-            Diagramas de {esfuerzo} de las vigas
+            {nombreEsfuerzo(esfuerzo)} de las vigas
           </Chip>
         ),
         tresD: (x) => <TresDDiagramas planta={x.planta} esfuerzo={esfuerzo} eleccion={eleccion} piezas="vigas" escala={1} />,
-        cabecera3D: () => <Chip acento>{esfuerzo} · {queCombinaciones(combinaciones, d.datos?.combinaciones.nombres[0])}</Chip>,
+        cabecera3D: () => <Chip acento>{nombreEsfuerzo(esfuerzo)} · {queCombinaciones(combinaciones, d.datos?.combinaciones.nombres[0])}</Chip>,
         alzado: (x) => <FuenteEscena fuente={x.eje ? { tipo: "alzado", plano: planoAlzado(x.eje, x), diagramas: { esfuerzo: ESFUERZOS.find((y) => y.id === esfuerzo)!.plano, combinaciones: eleccion, escala: 1 } } : null} elegibles={["viga"]} sonda={sondaBarra(proyecto.cliente, esfuerzo, eleccion)} />,
-        cabeceraAlzado: () => <Chip acento>{esfuerzo === "My" ? "M en el plano" : esfuerzo === "Vz" ? "V en el plano" : esfuerzo}</Chip>,
+        cabeceraAlzado: () => <Chip acento>{esfuerzo === "My" ? "M en el plano" : esfuerzo === "Vz" ? "V en el plano" : "Torsor T"}</Chip>,
       }}
     />
   );
@@ -127,7 +130,7 @@ export function ModoVigas() {
       ) : d.cargando ? (
         <p className="nota">Buscando los extremos de cada vano…</p>
       ) : (
-        <Vacio titulo={`Ninguna viga en ${planta ?? ""}`}>Las viguetas de los paños y las barras, en Diagramas.</Vacio>
+        <Vacio titulo={`Ninguna viga en ${planta ?? ""}`}>Las viguetas de los forjados, en Diagramas; las diagonales y demás barras, en Barras.</Vacio>
       )}
       {d.diagnosticos && <p className="msj fail">{d.diagnosticos.map((x) => x.mensaje).join(" ")}</p>}
     </Seccion>
@@ -164,6 +167,7 @@ export function ModoVigas() {
         mono={!!id}
         detalle={id ? (vanos ? `${enPlanta ? `${enPlanta.seccion} · ` : ""}${vanos.length === 1 ? `1 vano de ${fmt(luz, 2)} m · ${vanos[0]!.apoyos.map((a) => a ?? "libre").join(" – ")}` : `${vanos.length} vanos`}${enPlanta ? "" : ` · no es de ${planta}`}` : "…") : "Elija una viga en la vista o en la tabla."}
       />
+      {otroModo && <EnOtroModo id={otroModo} que="una barra" modo="Barras" ir={() => irA("resultados", "barras")} />}
       {suyas.length > 0 && <Cifras cifras={suyas} />}
       {id && viga && <AlzadoViga v={viga} unidad={def.unidad} abajo={def.abajo} />}
       {id && vanos && (

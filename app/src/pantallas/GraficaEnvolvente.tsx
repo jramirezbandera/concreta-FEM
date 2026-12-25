@@ -16,6 +16,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { DatosEstacion, DatosViga } from "../../../src/visor/datos.ts";
 import { fmt } from "../fmt.ts";
 import { queCombinaciones } from "../vistas/sonda.ts";
+import { nombreEsfuerzo } from "./esfuerzos.ts";
 
 /** Ancho aproximado de un carácter de Geist Mono por px de cuerpo. */
 const CAR = 0.62;
@@ -232,9 +233,10 @@ export function GraficaEnvolvente({ v, s, onS, estacion, unidad, abajo }: { v: D
   const xEst = estacion ? X(Math.min(L, estacion.s)) : xs;
 
   const esMomento = v.esfuerzo === "My" || v.esfuerzo === "Mz";
-  const signo = esMomento ? `${v.esfuerzo} > 0 hacia abajo (tracciones)` : `${v.esfuerzo} > 0 hacia arriba`;
+  const signo = esMomento ? `${v.esfuerzo} > 0 hacia abajo (tracciones)` : v.esfuerzo === "N" ? "N > 0, tracción, hacia arriba" : `${v.esfuerzo} > 0 hacia arriba`;
   const que = queCombinaciones({ descripcion: v.combinaciones.descripcion, n: v.combinaciones.nombres.length }, v.combinaciones.nombres[0]);
-  const caption = v.tipo === "pilar" ? "s desde la base (m)" : v.tipo === "barra" ? "s desde el inicio (m)" : "s (m)";
+  // En la cabecera: a la izquierda del eje sólo caben «s (m)»
+  const desde = v.tipo === "pilar" ? " · s, desde la base" : v.tipo === "barra" ? " · s, desde el inicio" : "";
   const rotuloApoyo = v.tipo === "pilar" ? "forjado (zona rígida)" : "zona rígida";
   const pRayado = `${uid}-ray`;
   const pMax = `${uid}-max`;
@@ -246,7 +248,7 @@ export function GraficaEnvolvente({ v, s, onS, estacion, unidad, abajo }: { v: D
       <div className="flex h-[32px] shrink-0 items-center gap-4 overflow-hidden whitespace-nowrap border-b border-border-sub px-3 text-[11px] text-text-secondary">
         <span className="flex items-baseline gap-2">
           <b className="font-mono text-[12px] font-semibold text-text-primary">{v.id}</b>
-          <span className="font-mono text-[12px] text-text-primary">{v.esfuerzo}</span>
+          <span className="text-[12px] text-text-primary">{nombreEsfuerzo(v.esfuerzo)}</span>
           <span>{que}</span>
         </span>
         <span className="flex items-center gap-1.5">
@@ -267,7 +269,7 @@ export function GraficaEnvolvente({ v, s, onS, estacion, unidad, abajo }: { v: D
           <i className="inline-block h-[10px] w-[18px] rounded-[2px] border border-border-main" style={{ background: "repeating-linear-gradient(135deg, var(--color-text-muted) 0 1px, transparent 1px 4px)", opacity: 0.7 }} />
           {rotuloApoyo}
         </span>
-        <span className="text-text-muted">{signo}</span>
+        <span className="text-text-muted">{signo}{desde}</span>
         <span className="ml-auto flex items-baseline gap-3 font-mono" title={deVanos ? "Los extremos de los vanos, de cara a cara de sus apoyos" : "Los extremos de la envolvente a lo largo de la pieza"}>
           {verMax && <span>
             máx. <b className="font-semibold" style={{ color: "var(--color-env-max)" }}>{fmt(maxG, 2)}</b>
@@ -343,8 +345,8 @@ export function GraficaEnvolvente({ v, s, onS, estacion, unidad, abajo }: { v: D
           <text x={ml - 7} y={mt - 10} fontSize={10} textAnchor="end" fill="var(--color-text-secondary)" fontFamily="var(--font-mono)">
             {unidad}
           </text>
-          <text x={ml - 7} y={mt + ph + 14} fontSize={10} textAnchor="end" fill="var(--color-text-secondary)" fontFamily="var(--font-mono)">
-            {caption}
+          <text x={ml - 18} y={mt + ph + 14} fontSize={10} textAnchor="end" fill="var(--color-text-secondary)" fontFamily="var(--font-mono)">
+            s (m)
           </text>
 
           {/* Los apoyos (su ancho a lo largo de la pieza) y las zonas rígidas */}

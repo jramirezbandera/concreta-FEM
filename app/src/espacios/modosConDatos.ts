@@ -5,8 +5,8 @@
 import type { EstadoSesion } from "../../../src/visor/sesion.ts";
 import type { ModoResultados } from "../contexto.ts";
 
-/** De más a menos: las losas primero (el mapa de siempre), y las reacciones, que hay siempre, al final. */
-export function modosConDatos(e: Pick<EstadoSesion, "resumen" | "cimentacion"> | null | undefined): ModoResultados[] {
+/** `conBarras`: la obra tiene barras entre dos niveles (el resumen no las cuenta). De más a menos: las losas primero (el mapa de siempre), y las reacciones, que hay siempre, al final. */
+export function modosConDatos(e: Pick<EstadoSesion, "resumen" | "cimentacion"> | null | undefined, conBarras = false): ModoResultados[] {
   const plantas = e?.resumen?.plantas ?? [];
   // Una zapata metida en el cálculo es una losa del modelo que se calcula, no un forjado
   const zapatas = new Set((e?.cimentacion ?? []).filter((c) => c.zapata).map((c) => c.losa));
@@ -14,6 +14,7 @@ export function modosConDatos(e: Pick<EstadoSesion, "resumen" | "cimentacion"> |
   if (plantas.some((p) => p.losas?.some((l) => !zapatas.has(l.id)))) r.push("losas");
   if (plantas.some((p) => p.vigas)) r.push("vigas");
   if (plantas.some((p) => p.pilares)) r.push("pilares");
+  if (conBarras) r.push("barras");
   if (plantas.some((p) => p.muros)) r.push("muros");
   r.push("reacciones");
   return r;

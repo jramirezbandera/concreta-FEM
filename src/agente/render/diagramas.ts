@@ -19,6 +19,7 @@
  * Puro: sin IO.
  */
 import type { TramoFlexible } from "../../compilador/resultados.ts";
+import { plantaAltaBarra } from "../../compilador/barras.ts";
 import { marcoBarra } from "../../elementos/barra.ts";
 import type { ConjuntoCombinaciones } from "../combinaciones.ts";
 import { esfuerzoProyectado } from "../../motor/diagramaCompuesto.ts";
@@ -33,7 +34,7 @@ export interface TramoEspacio {
   pieza: string;
   tipo: "viga" | "pilar" | "vigueta" | "barra";
   t: TramoFlexible;
-  /** Planta del tramo: la de la cabeza en un pilar, la de su nudo i en una viga o una vigueta. */
+  /** Planta del tramo: la de la cabeza en un pilar, la de su nudo i en una viga o una vigueta, y la de su extremo de arriba en una barra entre dos niveles. */
   planta: string;
   /** i' y j' (m, globales). */
   a: V3;
@@ -64,6 +65,7 @@ export function tramosEspacio(r: ResultadosRender, pieza: string, canonico: (d: 
   const mapeo = r.c.mapeo;
   const plantas = r.q.fisico.plantas.map((p) => p.id);
   const ts = r.ep.tramos(pieza);
+  const entreNiveles = ts.length && mapeo.barras[ts[0]!.barra]!.tipo === "barra" ? r.q.fisico.barras?.find((b) => b.id === pieza) : undefined;
   const r0 = ts.map((t) => {
     const barra = m.barras![t.barra]!;
     const mb = mapeo.barras[t.barra]!;
@@ -72,7 +74,7 @@ export function tramosEspacio(r: ResultadosRender, pieza: string, canonico: (d: 
     const a: V3 = [ni!.x + oi[0], ni!.y + oi[1], ni!.z + oi[2]];
     const b: V3 = [nj!.x + oj[0], nj!.y + oj[1], nj!.z + oj[2]];
     const { R } = marcoBarra(a, b, barra.vz);
-    const planta = mb.tipo === "pilar" ? (plantas[mb.tramo] ?? "") : mb.plantas ? mb.plantas[0] : mapeo.nudos[barra.nudos[0]]!.planta;
+    const planta = mb.tipo === "pilar" ? (plantas[mb.tramo] ?? "") : entreNiveles ? plantaAltaBarra(r.q.fisico.plantas, [entreNiveles.inicio.planta, entreNiveles.fin.planta]) : mapeo.nudos[barra.nudos[0]]!.planta;
     return { pieza, tipo: mb.tipo, t, planta, a, b, e1: [R[0]!, R[1]!, R[2]!] as V3, e2: [R[3]!, R[4]!, R[5]!] as V3, e3: [R[6]!, R[7]!, R[8]!] as V3 };
   });
   if (!r0.length) return [];

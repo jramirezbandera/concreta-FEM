@@ -40,6 +40,12 @@ export function ejesBarra(A: Vec3, B: Vec3, giro: number): { ex: Vec3; ey: Vec3;
   return { ex, ey: cruz(ez, ex), ez };
 }
 
+/** La planta de una barra entre dos niveles cuando hay que darle una: la de su extremo de arriba, como el tramo de un pilar que llega a ella. */
+export function plantaAltaBarra(plantas: readonly Pick<Planta, "id">[], extremos: readonly [string, string]): string {
+  const i = (id: string) => plantas.findIndex((p) => p.id === id);
+  return i(extremos[1]) < i(extremos[0]) ? extremos[1] : extremos[0];
+}
+
 /** Los puntos de inicio y fin de una barra en el espacio, o null si falta la cota de alguna de sus plantas. */
 export function puntosBarra(plantas: readonly Planta[], b: Pick<Barra, "inicio" | "fin">): [Vec3, Vec3] | null {
   const cotas = cotasPlantas(plantas);

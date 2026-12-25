@@ -1,6 +1,6 @@
 /** Los modos de Resultados en la barra (lo que eran las pantallas de resultados de V1). */
 import { Herramienta } from "../armazon/Disposicion.tsx";
-import { IcBanda, IcDeformada, IcDiagramas, IcEscalera, IcLosas, IcModal, IcMuro, IcPilares, IcReacciones, IcViga, type Icono } from "../armazon/iconos.tsx";
+import { IcBanda, IcBarra, IcDeformada, IcDiagramas, IcEscalera, IcLosas, IcModal, IcMuro, IcPilares, IcReacciones, IcViga, type Icono } from "../armazon/iconos.tsx";
 import { Chip } from "../armazon/Disposicion.tsx";
 import { modosConDatos } from "./modosConDatos.ts";
 import { useVisor, type ModoResultados } from "../contexto.ts";
@@ -9,6 +9,7 @@ const MODOS: { id: ModoResultados; nombre: string; icono: Icono; title: string }
   { id: "losas", nombre: "Losas", icono: IcLosas, title: "uz, M11, M22, M12, V13 y V23 por planta" },
   { id: "diagramas", nombre: "Diagramas", icono: IcDiagramas, title: "Diagramas de las vigas y su envolvente por vanos" },
   { id: "vigas", nombre: "Vigas", icono: IcViga, title: "Diagramas de las vigas de la planta y cuadro de vigas: los extremos de cada vano con sus concomitantes" },
+  { id: "barras", nombre: "Barras", icono: IcBarra, title: "Diagonales y demás barras entre dos niveles: su axil de tracción y de compresión, sus diagramas y el cuadro de barras" },
   { id: "pilares", nombre: "Pilares", icono: IcPilares, title: "Axil de los tramos y cuadro de pilares" },
   { id: "muros", nombre: "Muros", icono: IcMuro, title: "Los muros desarrollados con sus franjas de armado, machones, dinteles y la base por metro" },
   { id: "escaleras", nombre: "Escaleras", icono: IcEscalera, title: "Momentos, flecha y reacciones de las escaleras" },
@@ -24,7 +25,7 @@ export function OtrosModos({ falta }: { falta: string }) {
   return (
     <>
       <Chip>{falta}</Chip>
-      {modosConDatos(proyecto.estado)
+      {modosConDatos(proyecto.estado, !!proyecto.edicion?.proyecto.modelo.barras?.length)
         .filter((x) => x !== modo && x !== "losas")
         .map((x) => (
           <button key={x} type="button" className="chip" data-acento onClick={() => irA("resultados", x)}>
@@ -37,13 +38,14 @@ export function OtrosModos({ falta }: { falta: string }) {
 
 export function BarraModos() {
   const { modo, irA, proyecto } = useVisor();
-  // El de las escaleras, sólo en una obra que las tenga
-  const conEscaleras = modo === "escaleras" || !!proyecto.edicion?.proyecto.modelo.escaleras?.length;
+  // Los de las barras y las escaleras, sólo en una obra que las tenga
+  const m = proyecto.edicion?.proyecto.modelo;
+  const hay = (id: ModoResultados) => id === modo || (id === "escaleras" ? !!m?.escaleras?.length : id === "barras" ? !!m?.barras?.length : true);
   return (
     // Su tamaño sale del ancho de la ventana, no de lo que lleve detrás cada modo: así Reacciones está en
     // el mismo sitio en Losas y en Pilares (antes, Losas dejaba los modos sin nombre y los corría de sitio)
     <span className="herr-modos">
-      {MODOS.filter((m) => m.id !== "escaleras" || conEscaleras).map((m) => (
+      {MODOS.filter((m) => hay(m.id)).map((m) => (
         <Herramienta key={m.id} icono={m.icono} nombre={m.nombre} activa={modo === m.id} title={m.title} onClick={() => irA("resultados", m.id)} />
       ))}
     </span>

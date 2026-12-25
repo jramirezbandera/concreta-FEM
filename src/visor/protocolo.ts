@@ -14,7 +14,7 @@ import type { EscalaMapa } from "../agente/render/isovalores.ts";
 import type { Campo, Envolvente } from "../agente/render/resultados.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { DatosEscaleras } from "./escaleras.ts";
-import type { DatosDeformada, DatosDesplomes, DatosEstacion, DatosLosas, DatosObjeto, DatosPilares, DatosVigas, ArmadoRevision, DatosRevision, DatosViga, Esfuerzo, FilaPilar, Combinaciones, Geometria3D, PiezaListada, ReaccionesCasos, ValorPunto } from "./datos.ts";
+import type { DatosBarras, DatosDeformada, DatosDesplomes, DatosEstacion, DatosLosas, DatosObjeto, DatosPilares, DatosVigas, ArmadoRevision, DatosRevision, DatosViga, Esfuerzo, FilaPilar, Combinaciones, Geometria3D, PiezaListada, ReaccionesCasos, ValorPunto } from "./datos.ts";
 import type { Eleccion, EscenaPreparada, FiltroObjetos } from "./escena.ts";
 import type { Alambrico } from "./alambrico.ts";
 import type { Solido } from "./solido.ts";
@@ -83,6 +83,8 @@ export type Pedido =
   | { tipo: "estacion"; id: string; esfuerzo: Esfuerzo; combinaciones: EleccionCombinaciones; s: number }
   | { tipo: "pilares"; planta: string; combinaciones: EleccionCombinaciones; malla?: boolean }
   | { tipo: "vigas"; planta: string; combinaciones: EleccionCombinaciones }
+  /** `planta: null`, las de toda la obra. */
+  | { tipo: "barras"; planta: string | null; combinaciones: EleccionCombinaciones }
   | { tipo: "pilar"; id: string; combinaciones: EleccionCombinaciones }
   /** ES: los esfuerzos, la flecha y las reacciones de todas las escaleras. */
   | { tipo: "escaleras"; combinaciones: EleccionCombinaciones }
@@ -185,6 +187,7 @@ export interface Respuestas {
   objetivo: Objetivo2D | null;
   pilares: DatosPilares;
   vigas: DatosVigas;
+  barras: DatosBarras;
   escaleras: DatosEscaleras;
   pilar: { combinaciones: Combinaciones; filas: FilaPilar[] };
   armado: DatosArmado;

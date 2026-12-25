@@ -62,6 +62,7 @@ const MODOS: { id: ModoResultados; nombre: string; claves: string }[] = [
   { id: "losas", nombre: "Losas", claves: "flecha uz momentos M11 M22 cortantes mapa isovalores" },
   { id: "diagramas", nombre: "Diagramas de vigas", claves: "momento flector cortante My Vz vanos barras viguetas" },
   { id: "vigas", nombre: "Vigas", claves: "cuadro vanos momento cortante torsor My Vz T extremos" },
+  { id: "barras", nombre: "Barras", claves: "diagonales tornapuntas arriostramientos cerchas pares axil N traccion compresion" },
   { id: "pilares", nombre: "Pilares", claves: "axil N ternas cabeza pie cuadro" },
   { id: "muros", nombre: "Muros", claves: "franjas machones dinteles base muro sotano empuje desarrollado" },
   { id: "escaleras", nombre: "Escaleras", claves: "escalera rellano murete momento flecha reaccion" },
@@ -260,7 +261,7 @@ export function App() {
   const ed = proyecto.edicion;
   // Mientras no se elige un modo de Resultados, uno que enseñe algo: con un pilar solo, Losas abría vacía.
   // El que se ve al entrar se queda (no cambia al editar), y desde ahí manda lo que se elija
-  const modoConDatos = modosConDatos(e)[0]!;
+  const modoConDatos = modosConDatos(e, !!ed?.proyecto.modelo.barras?.length)[0]!;
   const modo = modoElegido ?? modoConDatos;
   const modoRef = useRef(modo);
   modoRef.current = modo;

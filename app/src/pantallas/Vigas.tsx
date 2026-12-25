@@ -18,7 +18,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GraficaEnvolvente } from "./GraficaEnvolvente.tsx";
 import type { Vec2 } from "../../../src/agente/render/escena.ts";
-import type { EsfuerzoPlano } from "../../../src/agente/render/index.ts";
 import type { DatosEstacion, Esfuerzo, FilaPilar } from "../../../src/visor/datos.ts";
 import type { PiezasDiagrama } from "../../../src/visor/diagramas3d.ts";
 import type { Eleccion } from "../../../src/visor/escena.ts";
@@ -37,13 +36,14 @@ import { queCombinaciones, useSonda } from "../vistas/sonda.ts";
 import { conMalla, Fuente2D, Fuente3DModelo, FuenteEscena, planoAlzado, useSondaObjetivo, ZonaVistas, type SondaObjetivo } from "../vistas/Zona.tsx";
 import { COLUMNAS_BARRA, COLUMNAS_VANO, FILAS_BARRA, FILAS_VANO, NOTA_EXTREMOS, TablaExtremos } from "./Extremos.tsx";
 import { NOTA_TERNAS, TablaTernas } from "./Ternas.tsx";
+import { ESFUERZOS, nombreEsfuerzo } from "./esfuerzos.ts";
 import { useEleccion } from "./useEleccion.ts";
 import { Plegado } from "../componentes/Plegado.tsx";
 import { Cifras, ComoSeLee } from "./DibujosResultado.tsx";
 import { Vacio } from "../componentes/Vacio.tsx";
 
 /** Los diagramas de las vigas de una planta, en una vista: un clic elige la viga o la vigueta. */
-export function PlantaDiagramas({ planta, vista, id, cargando, soloVigas }: { planta: string; vista: VistaPlanta; id: string | null; cargando: boolean; /** Resultados · Vigas: sólo se eligen las vigas. */ soloVigas?: boolean }) {
+export function PlantaDiagramas({ planta, vista, id, cargando, solo }: { planta: string; vista: VistaPlanta; id: string | null; cargando: boolean; /** Resultados · Vigas y Barras: sólo se eligen las suyas. */ solo?: "vigas" | "barras" }) {
   const { proyecto, setSeleccion } = useVisor();
   const fuente = { tipo: "planta" as const, planta, vista };
   const escena = usePedido(proyecto.cliente, { tipo: "escena", planta, vista });
@@ -53,12 +53,13 @@ export function PlantaDiagramas({ planta, vista, id, cargando, soloVigas }: { pl
     // C-12: con el cliente cerrado por una edición, el clic no hace nada (sin rechazo en la consola)
     const r = await sinObsoleto(proyecto.cliente.pedir({ tipo: "elegir", fuente, punto: p, radio }));
     if (!r) return;
-    const o = r.ok ? (r.valor as Eleccion | null)?.objeto : null;
+    const o = r.ok ? ((r.valor as Eleccion | null)?.objeto ?? null) : null;
     // Sólo las piezas con diagrama: vigas, viguetas y barras
     const m = proyecto.edicion?.proyecto.modelo;
     const esViga = !!o && (m?.vigas ?? []).some((v) => v.id === o);
-    if (soloVigas) setSeleccion(esViga ? o : null);
-    else if (o && (esViga || (m?.barras ?? []).some((b) => b.id === o) || o.includes(":v") || !proyecto.edicion)) setSeleccion(o);
+    const esBarra = !!o && (m?.barras ?? []).some((b) => b.id === o);
+    if (solo) setSeleccion((solo === "vigas" ? esViga : esBarra) ? o : null);
+    else if (o && (esViga || esBarra || o.includes(":v") || !proyecto.edicion)) setSeleccion(o);
   };
   const aviso = proyecto.desactualizado ? <AvisoDesactualizado /> : escena.diagnosticos ? <Aviso tono="fail">{escena.diagnosticos.map((x) => x.mensaje).join(" ")}</Aviso> : !escena.datos && escena.cargando ? <Aviso>Preparando los diagramas…</Aviso> : null;
   // VC5: la estación bajo el cursor, con las líneas de la sonda del 3D
@@ -77,18 +78,22 @@ export function sondaBarra(cliente: ReturnType<typeof useVisor>["proyecto"]["cli
   };
 }
 
-export const ESFUERZOS: { id: Esfuerzo; unidad: string; abajo: boolean; plano: EsfuerzoPlano; title: string }[] = [
-  { id: "My", unidad: "kN·m", abajo: true, plano: "M", title: "My: flexión en el plano x-z de la barra (la vertical de las vigas)" },
-  { id: "Mz", unidad: "kN·m", abajo: true, plano: "M", title: "Mz: flexión en el plano x-y de la barra (la otra de los pilares)" },
-  { id: "Vz", unidad: "kN", abajo: false, plano: "V", title: "Vz: cortante según z (el vertical de las vigas)" },
-  { id: "Vy", unidad: "kN", abajo: false, plano: "V", title: "Vy: cortante según y" },
-  { id: "T", unidad: "kN·m", abajo: false, plano: "T", title: "T: torsor" },
-  { id: "N", unidad: "kN", abajo: false, plano: "N", title: "N: axil; positivo, tracción" },
-];
+/** Lo elegido se lee en otro modo de Resultados: una diagonal en Vigas, una viga en Barras. */
+export function EnOtroModo({ id, que, modo, ir }: { id: string; que: string; modo: string; ir: () => void }) {
+  return (
+    <p className="msj neu" data-otro-modo="">
+      <span className="mono">{id}</span> es {que}.{" "}
+      <button type="button" className="font-medium text-accent-text hover:underline" onClick={ir}>
+        Ver en {modo}
+      </button>
+    </p>
+  );
+}
 
 const PIEZAS: { id: PiezasDiagrama; nombre: string }[] = [
   { id: "todas", nombre: "Vigas, barras y pilares" },
-  { id: "vigas", nombre: "Vigas y barras" },
+  { id: "vigas", nombre: "Vigas" },
+  { id: "barras", nombre: "Barras" },
   { id: "pilares", nombre: "Pilares" },
 ];
 const ESCALAS = ["0.25", "0.5", "1", "2", "4"] as const;
@@ -207,11 +212,11 @@ export function ModoDiagramas() {
   const vista = { vista: "vigas", esfuerzo, combinaciones: eleccion } satisfies VistaPlanta;
   const viga = usePedido(proyecto.cliente, id ? { tipo: "viga", id, esfuerzo, combinaciones: eleccion } : null);
   const v = viga.datos && viga.datos.id === id ? viga.datos : null;
-  // Otra pieza: el cursor, en el centro de su primer vano (no en un apoyo)
+  // Otra pieza: el cursor, en el centro de su primer vano (no en un apoyo) o de la barra
   const [sDe, setSDe] = useState<string | null>(null);
   if (v && sDe !== v.id) {
     setSDe(v.id);
-    setS(v.vanos[0] ? (v.vanos[0].desde + v.vanos[0].hasta) / 2 : 0);
+    setS(v.vanos[0] ? (v.vanos[0].desde + v.vanos[0].hasta) / 2 : v.tipo === "barra" ? v.longitud / 2 : 0);
   }
   const sValida = v ? Math.min(s, v.longitud) : 0;
   // El cursor pide la estación cuando se queda quieto
@@ -241,7 +246,7 @@ export function ModoDiagramas() {
       <Separador />
       <Segmentado
         etiqueta="Esfuerzo"
-        opciones={ESFUERZOS.map((x) => ({ id: x.id, nombre: x.id, title: x.id === "N" && v?.axilSinValor ? `${x.title}. En ${v.id}, sin valor: está en un diafragma rígido` : x.title }))}
+        opciones={ESFUERZOS.map((x) => ({ id: x.id, nombre: x.boton, title: x.id === "N" && v?.axilSinValor ? `${x.title}. En ${v.id}, sin valor: está en un diafragma rígido` : x.title }))}
         valor={esfuerzo}
         onCambio={setEsfuerzo}
       />
@@ -275,7 +280,7 @@ export function ModoDiagramas() {
         malla: true,
         cabeceraPlanta: () => (
           <Chip acento title={esfuerzo === "My" || esfuerzo === "Vz" || esfuerzo === "T" || esfuerzo === "N" ? "Abatido sobre la planta, como en el alzado" : "En el plano de la planta, donde está"}>
-            Diagramas de {esfuerzo}
+            {nombreEsfuerzo(esfuerzo)}
           </Chip>
         ),
         tresD: (x) => <TresDDiagramas planta={x.planta} esfuerzo={esfuerzo} eleccion={eleccion} piezas={piezas3D} escala={Number(escala)} />,
@@ -283,7 +288,7 @@ export function ModoDiagramas() {
         cabecera3D: () => (
           <>
             <Chip acento title={v ? coma(v.combinaciones.etiquetas.join("\n")) : undefined}>
-              {esfuerzo} · {queCombinaciones(v ? { descripcion: v.combinaciones.descripcion, n: v.combinaciones.nombres.length } : undefined, v?.combinaciones.nombres[0])}
+              {nombreEsfuerzo(esfuerzo)} · {queCombinaciones(v ? { descripcion: v.combinaciones.descripcion, n: v.combinaciones.nombres.length } : undefined, v?.combinaciones.nombres[0])}
             </Chip>
             <Desplegable etiqueta="Piezas con diagrama" valor={piezas3D} onCambio={setPiezas3D} opciones={PIEZAS} />
             <Desplegable etiqueta="Escala de los diagramas" prefijo={<span className="text-text-secondary">Escala</span>} valor={escala} onCambio={setEscala} opciones={ESCALAS.map((x) => ({ id: x, nombre: `×${x.replace(".", ",")}` }))} />
@@ -292,7 +297,7 @@ export function ModoDiagramas() {
         cabeceraAlzado: () => (
           <>
             <Chip acento title={plano === "M" ? "El momento de eje normal al plano: My en las vigas del plano; My o Mz en los pilares, según su giro" : plano === "V" ? "El cortante en el plano: Vz en las vigas del plano" : undefined}>
-              {plano === "M" || plano === "V" ? `${plano} en el plano` : plano}
+              {plano === "M" || plano === "V" ? `${plano} en el plano` : nombreEsfuerzo(esfuerzo)}
             </Chip>
             <Desplegable etiqueta="Escala de los diagramas" prefijo={<span className="text-text-secondary">Escala</span>} valor={escala} onCambio={setEscala} opciones={ESCALAS.map((x) => ({ id: x, nombre: `×${x.replace(".", ",")}` }))} />
           </>
@@ -334,7 +339,7 @@ export function ModoDiagramas() {
                 </>
               }
             />
-            <Seccion titulo={`${esfuerzo} en el cursor`} valor={est.datos ? `s = ${fmt(est.datos.s, 2)} m` : undefined}>{est.datos ? <Estacion d={est.datos} unidad={unidad} /> : <p className="nota">…</p>}</Seccion>
+            <Seccion titulo={`${nombreEsfuerzo(esfuerzo)} en el cursor`} valor={est.datos ? `s = ${fmt(est.datos.s, 2)} m` : undefined}>{est.datos ? <Estacion d={est.datos} unidad={unidad} /> : <p className="nota">…</p>}</Seccion>
             {v.tipo === "pilar" && <CuadroPilar filas={cuadro.datos?.filas ?? null} />}
             {v.tipo === "barra" && v.extremos && (
               <Seccion titulo="Extremos a lo largo de la barra">

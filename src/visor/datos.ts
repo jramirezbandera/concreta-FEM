@@ -24,6 +24,7 @@ import { areaSeccion, UMBRALES, type Comprobacion, type PesoCalculado } from "..
 import { cotasPlantas } from "../compilador/cotas.ts";
 import { proponerEjes } from "../compilador/ejes.ts";
 import { sha256 } from "../compilador/huella.ts";
+import { plantaAltaBarra } from "../compilador/barras.ts";
 import { inclinacionFisico, puntosBarraInclinada } from "../compilador/inclinacion.ts";
 import type { ApoyoPieza, Consultas } from "../compilador/consultas.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
@@ -341,7 +342,8 @@ export function datosViga(s: Sesion, id: string, esfuerzo: Esfuerzo, e: Eleccion
     // Fase BN: su envolvente desde el inicio, con las plantas de sus extremos
     const bs = s.compilado!.mapeo.piezas[id] ?? [];
     if (!bs.length) return no("visor/objeto", `${id} no tiene barras.`);
-    const L = s.compilado!.mapeo.barras[bs[0]!]!.s[3];
+    // La del último trozo: otra barra que acaba en ella la parte
+    const L = s.compilado!.mapeo.barras[bs[bs.length - 1]!]!.s[3];
     const p = pieza(q, conj.valor, id);
     if (!p.valido) return p;
     return {
@@ -494,6 +496,40 @@ export function datosVigas(s: Sesion, planta: string, e: EleccionCombinaciones):
     filas.push({ viga: v.id, seccion: v.seccion, longitud: bs.length ? c.mapeo.barras[bs[bs.length - 1]!]!.s[3] : 0, vanos: (p.valor as { vanos: VanoEnvolvente[] }).vanos });
   }
   filas.sort((a, b) => a.viga.localeCompare(b.viga, "es", { numeric: true }));
+  return { valido: true, valor: { combinaciones: resumenConjunto(conj.valor), filas } };
+}
+
+/** Una barra entre dos niveles en el cuadro de barras (Resultados · Barras), con sus extremos (`fem consultar pieza`). */
+export interface FilaBarra {
+  barra: string;
+  seccion: string;
+  longitud: number;
+  /** Las plantas de su inicio y de su fin. */
+  plantas: [string, string];
+  extremos: Record<string, Extremo>;
+}
+
+export interface DatosBarras {
+  combinaciones: Combinaciones;
+  /** Las barras que llegan a la planta desde abajo y las que van en ella (o las de toda la obra), por su id. */
+  filas: FilaBarra[];
+}
+
+/** El cuadro de las barras de una planta, o de todas (null): cada una, en la de su extremo de arriba, como los tramos de los pilares. */
+export function datosBarras(s: Sesion, planta: string | null, e: EleccionCombinaciones): Resultado<DatosBarras> {
+  const q = s.q;
+  if (!q) return no("visor/sin-resultados", "No hay resultados de esta huella.");
+  const conj = s.conjunto(e, "esfuerzos");
+  if (!conj.valido) return conj;
+  const filas: FilaBarra[] = [];
+  for (const b of q.fisico.barras ?? []) {
+    if (planta !== null && plantaAltaBarra(q.fisico.plantas, [b.inicio.planta, b.fin.planta]) !== planta) continue;
+    const p = pieza(q, conj.valor, b.id);
+    if (!p.valido) continue;
+    const { longitud, extremos } = p.valor as { longitud: number; extremos: Record<string, Extremo> };
+    filas.push({ barra: b.id, seccion: b.seccion, longitud, plantas: [b.inicio.planta, b.fin.planta], extremos });
+  }
+  filas.sort((a, b) => a.barra.localeCompare(b.barra, "es", { numeric: true }));
   return { valido: true, valor: { combinaciones: resumenConjunto(conj.valor), filas } };
 }
 

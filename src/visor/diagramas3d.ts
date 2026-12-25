@@ -24,8 +24,9 @@ import type { PuntoEnvolvente, ResultadosRender } from "../agente/render/resulta
 
 export const ESFUERZOS_3D = ["My", "Mz", "Vz", "Vy", "N", "T"] as const;
 export type Esfuerzo3D = (typeof ESFUERZOS_3D)[number];
-/** Qué piezas se dibujan. */
-export type PiezasDiagrama = "todas" | "vigas" | "pilares";
+/** Qué piezas se dibujan (`vigas`, con las viguetas; `barras`, las barras entre dos niveles). */
+export type PiezasDiagrama = "todas" | "vigas" | "barras" | "pilares";
+const EN_PIEZAS: Record<PiezasDiagrama, readonly TramoEspacio["tipo"][]> = { todas: ["viga", "vigueta", "barra", "pilar"], vigas: ["viga", "vigueta"], barras: ["barra"], pilares: ["pilar"] };
 
 const COMP: Record<Esfuerzo3D, number> = { N: 0, Vy: 1, Vz: 2, T: 3, My: 4, Mz: 5 };
 export const UNIDAD_ESFUERZO: Record<Esfuerzo3D, string> = { N: "kN", Vy: "kN", Vz: "kN", T: "kN·m", My: "kN·m", Mz: "kN·m" };
@@ -111,7 +112,7 @@ export interface Diagramas3D {
 }
 
 export interface OpcionesDiagramas3D {
-  /** Sólo los de una planta (sus vigas y viguetas, y los tramos de pilar que llegan a ella); null: todos. */
+  /** Sólo los de una planta (sus vigas y viguetas, y los tramos de pilar y las barras que llegan a ella desde abajo); null: todos. */
   planta: string | null;
   piezas: PiezasDiagrama;
   /** Por la que se multiplica la escala automática. Por defecto, 1. */
@@ -123,8 +124,8 @@ const LEYENDA: Record<Esfuerzo3D, [string, string]> = {
   Mz: ["Mz > 0 (tracciona la cara −y), del lado de las tracciones", "Mz < 0, del lado de las tracciones"],
   Vz: ["Vz > 0, hacia +z con la pieza leída en X, Y o Z crecientes", "Vz < 0, hacia −z"],
   Vy: ["Vy > 0, hacia +y con la pieza leída en X, Y o Z crecientes", "Vy < 0, hacia −y"],
-  N: ["N > 0 (tracción), hacia +z", "N < 0 (compresión), hacia −z"],
-  T: ["T > 0, hacia +z", "T < 0, hacia −z"],
+  N: ["N > 0 es tracción, hacia +z", "N < 0 es compresión, hacia −z"],
+  T: ["Torsor T > 0, hacia +z", "Torsor T < 0, hacia −z"],
 };
 
 export function diagramas3D(r: ResultadosRender, origen: [number, number, number], esfuerzo: Esfuerzo3D, conjunto: ConjuntoCombinaciones, op: OpcionesDiagramas3D): Diagramas3D {
@@ -136,8 +137,7 @@ export function diagramas3D(r: ResultadosRender, origen: [number, number, number
   const sinAxil = new Set<string>();
   for (const id of piezasConDiagrama(r)) {
     for (const tr of tramosEspacio(r, id, canonico3D)) {
-      if (op.piezas === "vigas" && tr.tipo === "pilar") continue;
-      if (op.piezas === "pilares" && tr.tipo !== "pilar") continue;
+      if (!EN_PIEZAS[op.piezas].includes(tr.tipo)) continue;
       if (op.planta !== null && tr.planta !== op.planta) continue;
       if (esfuerzo === "N" && axilSinValor(r, tr)) {
         sinAxil.add(id);
