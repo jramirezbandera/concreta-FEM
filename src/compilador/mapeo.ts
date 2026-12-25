@@ -5,6 +5,7 @@
  */
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { ModeloAnalitico } from "../motor/modelo.ts";
+import type { EscalerasSismo } from "./escaleraSismo.ts";
 
 export interface NudoMapeado {
   /** Objetos físicos que lo originan (pilares, vigas, losas, muros, apoyos); vacío en un maestro de diafragma. */
@@ -64,6 +65,8 @@ export interface Mapeo {
   losas?: Record<string, number[]>;
   /** C3: láminas de cada muro, por tramo, planta (de abajo arriba), columna y fila (sólo si hay muros). */
   muros?: Record<string, number[]>;
+  /** ES4: las escaleras unidas a los forjados que entran en el segundo cálculo de los modos (`modelo.modal.alternativa`), y las que no, con el motivo. */
+  escalerasSismo?: Omit<EscalerasSismo, "anadidos">;
   /** Barras de cada pieza física, en orden a lo largo de ella (también las de cada vigueta, C4). */
   piezas: Record<string, number[]>;
   /** C4: viguetas de cada paño unidireccional, por orden de (η, σ) (sólo si hay paños). */

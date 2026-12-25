@@ -193,7 +193,10 @@ export interface CabeceraResultados {
  * vectores de su caso (`CAMPOS`, con las `longitudes` de los casos), en este orden; detrás de los modos,
  * los complementos.
  */
-export type CabeceraModal = Omit<ResultadoModal, "modos" | "complementos" | "nudosMasa"> & {
+export type CabeceraModal = Omit<ResultadoModal, "modos" | "complementos" | "nudosMasa" | "alternativa"> & {
+  /** ES4: los modos con las escaleras dentro, detrás de los demás en el bloque, y lo que mide el anejo de cada uno. */
+  alternativa?: CabeceraModal;
+  anejo?: number;
   modos: ModoCabecera[];
   complementos?: ModoCabecera[];
   nudosMasa?: number[];
@@ -201,7 +204,7 @@ export type CabeceraModal = Omit<ResultadoModal, "modos" | "complementos" | "nud
   vectores: "caso";
 };
 
-type ModoCabecera = Omit<ModoVibracion, "forma" | "fuerzas" | "inercia" | "cargas" | (typeof CAMPOS)[number]> & { cargas: CargasCabecera };
+type ModoCabecera = Omit<ModoVibracion, "forma" | "fuerzas" | "inercia" | "anejo" | "cargas" | (typeof CAMPOS)[number]> & { cargas: CargasCabecera };
 
 /** SO: `CargasCaso` con su `pdelta` como lista, para la cabecera JSON. */
 export interface CargasCabecera {
@@ -223,6 +226,65 @@ function deCabecera(c: unknown): CargasCaso | null {
   return { F: [x.F[0]!, x.F[1]!, x.F[2]!], zF: [x.zF[0], x.zF[1]], Fapoyos: [x.Fapoyos[0], x.Fapoyos[1]], zFapoyos: [x.zFapoyos[0], x.zFapoyos[1]], pdelta: Float64Array.from(x.pdelta) };
 }
 
+type Longitudes = Record<(typeof CAMPOS)[number], number>;
+
+/** Lo que mide en el bloque cada modo de un análisis: sus vectores de diafragmas y nudos, los de un caso y su anejo. */
+const largoModo = (m: Pick<ResultadoModal, "diafragmas">, nudosMasa: number, anejo: number, longitudes: Longitudes): number => 6 * m.diafragmas.length + 2 * nudosMasa + CAMPOS.reduce((s, k) => s + longitudes[k], 0) + anejo;
+
+function empaquetarModal(modal: ResultadoModal, longitudes: Longitudes, datos: Float64Array, desde: number): CabeceraModal {
+  const nd3 = 3 * modal.diafragmas.length;
+  const ni = 2 * (modal.nudosMasa?.length ?? 0);
+  const anejo = modal.modos[0]?.anejo?.length ?? 0;
+  const porModo = largoModo(modal, ni / 2, anejo, longitudes);
+  respuestasModales(modal).forEach((m, i) => {
+    if (m.forma.length !== nd3 || m.fuerzas.length !== nd3 || (m.inercia?.length ?? 0) !== ni || (m.anejo?.length ?? 0) !== anejo || CAMPOS.some((campo) => m[campo].length !== longitudes[campo])) throw new Error(`El modo ${i + 1} no tiene los vectores del tamaño de los de los casos`);
+    let o = desde + i * porModo;
+    datos.set(m.forma, o);
+    datos.set(m.fuerzas, o + nd3);
+    o += 2 * nd3;
+    if (m.inercia) datos.set(m.inercia, o);
+    o += ni;
+    for (const campo of CAMPOS) {
+      datos.set(m[campo], o);
+      o += longitudes[campo];
+    }
+    if (m.anejo) datos.set(m.anejo, o);
+  });
+  const deModo = ({ forma: _f, fuerzas: _q, inercia: _i, anejo: _a, u: _u, reacciones: _r, esfuerzosBarras: _b, esfuerzosLaminas: _l, cargas, ...resto }: ModoVibracion): ModoCabecera => ({ ...resto, cargas: aCabecera(cargas) });
+  const { modos, complementos, nudosMasa, alternativa: _alt, ...resto } = modal;
+  return { ...resto, modos: modos.map(deModo), ...(complementos ? { complementos: complementos.map(deModo) } : {}), ...(nudosMasa ? { nudosMasa: Array.from(nudosMasa) } : {}), ...(anejo ? { anejo } : {}), vectores: "caso" };
+}
+
+function desempaquetarModal(cm: CabeceraModal, longitudes: Longitudes, datos: Float64Array, desde: number, cargas: readonly CargasCaso[]): ResultadoModal {
+  const { vectores: _v, modos, complementos, nudosMasa, anejo = 0, alternativa: _alt, ...resto } = cm;
+  const nd3 = 3 * cm.diafragmas.length;
+  const ni = 2 * (nudosMasa?.length ?? 0);
+  const porModo = largoModo(cm, ni / 2, anejo, longitudes);
+  const respuestas = [...modos, ...(complementos ?? [])].map((m, i): ModoVibracion => {
+    let o = desde + i * porModo;
+    const [forma, fuerzas] = [datos.slice(o, o + nd3), datos.slice(o + nd3, o + 2 * nd3)];
+    o += 2 * nd3;
+    const inercia = ni ? datos.slice(o, o + ni) : undefined;
+    o += ni;
+    const r = {} as Record<(typeof CAMPOS)[number], Float64Array>;
+    for (const campo of CAMPOS) {
+      r[campo] = datos.slice(o, o + longitudes[campo]);
+      o += longitudes[campo];
+    }
+    return { ...m, forma, fuerzas, ...(inercia ? { inercia } : {}), ...r, ...(anejo ? { anejo: datos.slice(o, o + anejo) } : {}), cargas: cargas[i]! };
+  });
+  return {
+    ...resto,
+    modos: respuestas.slice(0, modos.length),
+    ...(complementos ? { complementos: respuestas.slice(modos.length) } : {}),
+    ...(nudosMasa ? { nudosMasa: Uint32Array.from(nudosMasa) } : {}),
+  };
+}
+
+/** Los análisis modales de unos resultados o de su cabecera: el del modelo y, detrás, el de su alternativa. */
+const analisis = <T extends { alternativa?: T }>(m: T | undefined): T[] => (m ? [m, ...(m.alternativa ? [m.alternativa] : [])] : []);
+const largoBloque = (m: ResultadoModal, longitudes: Longitudes): number => respuestasModales(m).length * largoModo(m, m.nudosMasa?.length ?? 0, m.modos[0]?.anejo?.length ?? 0, longitudes);
+
 const LITTLE_ENDIAN = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
 
 /** Empaqueta los resultados de `modelo` (el modelo analítico que se calculó). */
@@ -238,11 +300,8 @@ export function empaquetarResultados(
   const c0 = casos[0];
   const longitudes = { u: c0?.u.length ?? 0, reacciones: c0?.reacciones.length ?? 0, esfuerzosBarras: c0?.esfuerzosBarras.length ?? 0, esfuerzosLaminas: c0?.esfuerzosLaminas.length ?? 0 };
   const porCaso = CAMPOS.reduce((s, k) => s + longitudes[k], 0);
-  const nd3 = 3 * (modal?.diafragmas.length ?? 0);
-  const ni = 2 * (modal?.nudosMasa?.length ?? 0);
-  const porModo = 2 * nd3 + ni + porCaso;
-  const respuestas = modal ? respuestasModales(modal) : [];
-  const datos = new Float64Array(porCaso * casos.length + porModo * respuestas.length);
+  const modales = analisis(modal);
+  const datos = new Float64Array(porCaso * casos.length + modales.reduce((s, m) => s + largoBloque(m, longitudes), 0));
   casos.forEach((c, k) => {
     let o = k * porCaso;
     for (const campo of CAMPOS) {
@@ -251,25 +310,13 @@ export function empaquetarResultados(
       o += longitudes[campo];
     }
   });
-  let cabeceraModal: CabeceraModal | undefined;
-  if (modal) {
-    respuestas.forEach((m, i) => {
-      if (m.forma.length !== nd3 || m.fuerzas.length !== nd3 || (m.inercia?.length ?? 0) !== ni || CAMPOS.some((campo) => m[campo].length !== longitudes[campo])) throw new Error(`El modo ${i + 1} no tiene los vectores del tamaño de los de los casos`);
-      let o = porCaso * casos.length + i * porModo;
-      datos.set(m.forma, o);
-      datos.set(m.fuerzas, o + nd3);
-      o += 2 * nd3;
-      if (m.inercia) datos.set(m.inercia, o);
-      o += ni;
-      for (const campo of CAMPOS) {
-        datos.set(m[campo], o);
-        o += longitudes[campo];
-      }
-    });
-    const deModo = ({ forma: _f, fuerzas: _q, inercia: _i, u: _u, reacciones: _r, esfuerzosBarras: _b, esfuerzosLaminas: _l, cargas, ...resto }: ModoVibracion): ModoCabecera => ({ ...resto, cargas: aCabecera(cargas) });
-    const { modos, complementos, nudosMasa, ...resto } = modal;
-    cabeceraModal = { ...resto, modos: modos.map(deModo), ...(complementos ? { complementos: complementos.map(deModo) } : {}), ...(nudosMasa ? { nudosMasa: Array.from(nudosMasa) } : {}), vectores: "caso" };
-  }
+  let desde = porCaso * casos.length;
+  const cabeceras = modales.map((m) => {
+    const c = empaquetarModal(m, longitudes, datos, desde);
+    desde += largoBloque(m, longitudes);
+    return c;
+  });
+  const cabeceraModal: CabeceraModal | undefined = cabeceras[1] ? { ...cabeceras[0]!, alternativa: cabeceras[1] } : cabeceras[0];
   return {
     cabecera: {
       formato: FORMATO_RESULTADOS,
@@ -303,39 +350,15 @@ export function desempaquetarResultados(cabecera: CabeceraResultados, bytes: Uin
   if (cm && !(Array.isArray(cm.modos) && Array.isArray(cm.diafragmas) && cm.vectores === "caso")) return { motivo: "su análisis modal no tiene el formato de esta versión (cada modo lleva ahora los vectores de un caso)" };
   // SO: la resultante de las cargas y el trabajo P·δ de cada caso y de cada modo
   const cargasCasos = cabecera.casos.map((c) => deCabecera(c.cargas));
-  const deModal = [...(cm?.modos ?? []), ...(cm?.complementos ?? [])];
-  const cargasModos = deModal.map((m) => deCabecera(m.cargas));
-  if (cargasCasos.some((c) => c === null) || cargasModos.some((c) => c === null)) return { motivo: "no llevan la resultante de las cargas y el trabajo P·δ de cada caso (los guardó una versión anterior al segundo orden, o a la R6, que separa lo que cae en los apoyos)" };
-  const nd3 = 3 * (cm?.diafragmas.length ?? 0);
-  const ni = 2 * (cm?.nudosMasa?.length ?? 0);
-  const porModo = cm ? 2 * nd3 + ni + porCaso : 0;
-  if (bytes.byteLength !== 8 * (porCaso * cabecera.casos.length + porModo * deModal.length)) return { motivo: "resultados.bin no casa con su cabecera" };
+  const modales = analisis(cm);
+  const cargasModos = modales.map((x) => [...x.modos, ...(x.complementos ?? [])].map((m) => deCabecera(m.cargas)));
+  if (cargasCasos.some((c) => c === null) || cargasModos.flat().some((c) => c === null)) return { motivo: "no llevan la resultante de las cargas y el trabajo P·δ de cada caso (los guardó una versión anterior al segundo orden, o a la R6, que separa lo que cae en los apoyos)" };
+  const largos = modales.map((x) => (x.modos.length + (x.complementos?.length ?? 0)) * largoModo(x, x.nudosMasa?.length ?? 0, x.anejo ?? 0, cabecera.longitudes));
+  if (bytes.byteLength !== 8 * largos.reduce((s, x) => s + x, porCaso * cabecera.casos.length)) return { motivo: "resultados.bin no casa con su cabecera" };
   // Copia alineada: los bytes de un fichero no tienen por qué empezar en múltiplo de 8
   const datos = new Float64Array(bytes.slice().buffer);
-  let modal: ResultadoModal | undefined;
-  if (cm) {
-    const { vectores: _v, modos, complementos, nudosMasa, ...resto } = cm;
-    void _v;
-    const respuestas = deModal.map((m, i): ModoVibracion => {
-      let o = porCaso * cabecera.casos.length + i * porModo;
-      const [forma, fuerzas] = [datos.slice(o, o + nd3), datos.slice(o + nd3, o + 2 * nd3)];
-      o += 2 * nd3;
-      const inercia = ni ? datos.slice(o, o + ni) : undefined;
-      o += ni;
-      const r = {} as Record<(typeof CAMPOS)[number], Float64Array>;
-      for (const campo of CAMPOS) {
-        r[campo] = datos.slice(o, o + cabecera.longitudes[campo]);
-        o += cabecera.longitudes[campo];
-      }
-      return { ...m, forma, fuerzas, ...(inercia ? { inercia } : {}), ...r, cargas: cargasModos[i]! };
-    });
-    modal = {
-      ...resto,
-      modos: respuestas.slice(0, modos.length),
-      ...(complementos ? { complementos: respuestas.slice(modos.length) } : {}),
-      ...(nudosMasa ? { nudosMasa: Uint32Array.from(nudosMasa) } : {}),
-    };
-  }
+  const [propio, alternativa] = modales.map((x, i) => desempaquetarModal(x, cabecera.longitudes, datos, porCaso * cabecera.casos.length + (i ? largos[0]! : 0), cargasModos[i] as CargasCaso[]));
+  const modal = propio && alternativa ? { ...propio, alternativa } : propio;
   return {
     ...(modal ? { modal } : {}),
     casos: cabecera.casos.map((c, k) => {

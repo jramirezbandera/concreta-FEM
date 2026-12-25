@@ -355,7 +355,7 @@ export interface CasoFisico {
 /**
  * La acción de un caso: los datos de `CasoCarga` con ψ por su nombre o por sus valores (A-2).
  */
-export type AccionCaso = Omit<CasoCarga, "id" | "psi" | "simultaneo" | "solo"> & {
+export type AccionCaso = Omit<CasoCarga, "id" | "psi" | "simultaneo" | "solo" | "variante"> & {
   /**
    * ψ de la tabla 4.2 del DB SE (Q, S, W y T). Mejor por su nombre, para no escribir los números de
    * la norma: "uso-A" … "uso-E", "uso-G1" o "uso-G2" (la categoría de uso de la tabla 3.1 del DB SE-AE;
@@ -1285,6 +1285,12 @@ export interface SismoEdificio {
    * "porticos-acero", "acero-triangulado" o "fabrica". No cambia el cálculo.
    */
   sistema?: "fabrica" | "porticos-ha" | "porticos-ha-pantallas" | "porticos-acero" | "acero-triangulado";
+  /**
+   * ES4. Tener en cuenta las escaleras unidas a los forjados (las que no son `deslizante`): el sismo se
+   * calcula también con ellas dentro, y cada pieza se comprueba con lo peor de los dos (art. 4.2.4). Por
+   * defecto, false: el edificio se calcula sin ellas, y se avisa.
+   */
+  escaleras?: boolean;
 }
 
 /** Tipo de terreno de la NCSE-02 (art. 2.4). */

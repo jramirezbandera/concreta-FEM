@@ -1784,7 +1784,7 @@
   - **No hace** el reparto de un tabique a lo largo de los nervios (va entero a una franja), el fuego, los conectores ni los planos.
   - **Por confirmar por el usuario:** UN4-a…UN4-h. Los bancos de Chrome no se han pasado.
 - **2026-12-24: la herramienta Viga corta en todo pilar que el eje de la viga pisa,** no sólo en los que lo atraviesa por su punto fijo (de la prueba de uso: en un perímetro de cuatro clics, unas vigas salían en tramos y otras no). El eje no se mueve.
-- **2026-12-25: plan de la fase ES, las escaleras en versión básica** (`docs/fem3d/escaleras.md`). **ES-a…ES-g, aprobadas por el usuario el mismo día;** ES4 (el sismo) va al final, tras probar ES3 en una obra.
+- **2026-12-25: plan de la fase ES, las escaleras en versión básica** (`docs/fem3d/escaleras.md`). **ES-a…ES-g, aprobadas por el usuario el mismo día;** ES4 (el sismo), hecho el mismo día (abajo).
   - **Medido** (`validacion/es/`): metida en la malla del edificio, la escalera le quita al murete del rellano tres cuartas partes de su carga; como viga quebrada que desliza, la cuenta de siempre es exacta.
   - **Cuenta en el sismo:** una recta se lleva el 57 % de la fuerza en un edificio de pórticos; una de ida y vuelta, del 1 al 23 %. La NCSE-02 (4.2.4) pide meterla en el modelo o que no participe.
 - **2026-12-25: la flexión lateral de las vigas, y las zapatas en el 3D** (de la prueba de uso; `comprobaciones.md` §8.64). El cálculo no cambia.
@@ -1811,7 +1811,13 @@
   - **El hueco y sus zunchos siguen a la escalera** al cambiarla (`conHuecos`, `src/editor/escaleras.ts`): quien cambie una escalera desde un sitio nuevo tiene que pasar por ahí. Entre pantallas apoya sola en ellas (§12.6).
   - **Cada subida tiene sus peldaños y sus cotas** (§13; `pisosEscalera`, `escaleraDelPiso`): quien dibuje o calcule una escalera las toma de ahí, no de `plantaEscalera(e)` ni de la cota de la planta. **Resultados · Escaleras** y sus cargas, a la vista.
   - **En C** (§14), de tres tramos con un rellano en cada esquina, en muretes o muros (no en vigas): lo que va a cada apoyo sale de un ajuste a la malla (`repartoC`). `PlantaEscalera.rellanos` y `CorteEscalera.tramos` son listas: ninguna cuenta puede suponer dos tramos.
-  - **Sigue** la puerta de uso en una obra; ES4 (el sismo), después. **ES3-a…ES3-c, confirmadas por el usuario el mismo día;** las esperas, según el canto del forjado. Los bancos de Chrome no se han pasado.
+  - **Sigue** la puerta de uso en una obra. **ES3-a…ES3-c, confirmadas por el usuario el mismo día;** las esperas, según el canto del forjado. Los bancos de Chrome no se han pasado.
+- **2026-12-25: ES4 hecho, el sismo con las escaleras dentro y sin ellas** (decidido por el usuario; `docs/fem3d/escaleras.md` §15). Es una opción, **quitada de serie** (`acciones.sismo.escaleras`, «Tener en cuenta las escaleras»): sin ella se calcula como antes y sólo se avisa. Con ella, cada pieza y la propia escalera se comprueban con lo peor de los dos cálculos.
+  - **La malla del edificio no cambia:** la escalera va en `modelo.modal.alternativa` y sus modos son casos base de más (`src/motor/alternativa.ts`, `src/compilador/escaleraSismo.ts`). Los casos del sismo pasan de cuatro a ocho (`EX+e-esc`…). **Quien cuente cuatro casos del sismo al final de la lista** se equivoca: `sismoCalculado.casos`.
+  - **La escalera** lleva sus filas `losa/sismo-…` (`src/comprobaciones/escalerasSismo.ts`) y se arma con ellas.
+  - **Contrastado** con la escalera mallada en el edificio: la fuerza que se lleva, a menos de 1,5 puntos.
+  - **Sigue «sin comprobar»,** si se pide, con el rellano en una viga entre pilares.
+  - **Por confirmar por el usuario:** ES4-a…ES4-c. Los bancos de Chrome no se han pasado.
 - **2026-12-25: CO2-p, las vigas estrechas con una sola barra por cara** (de la prueba de uso: una pérgola de 12 × 30; `comprobaciones.md` §8.69). Una arriba y otra abajo, con ganchos de una rama (`ramas: 1`) en vez de cercos. El cálculo no cambia.
   - **Se propone sólo donde no caben dos.** No vale en vigas de más de 15 cm ni para armar una torsión.
   - **Quien lea `cerco` de `seccionVigaArmada`** tiene que mirar `gancho`: entonces no es un rectángulo cerrado.

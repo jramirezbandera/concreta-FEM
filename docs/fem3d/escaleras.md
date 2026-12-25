@@ -1,6 +1,6 @@
 # Fase ES: las escaleras, en versión básica
 
-Plan del 2026-12-25. **Decisiones ES-a…ES-g aprobadas por el usuario el mismo día, como se recomendaban** (§6); ES4 se hará al final, tras probar ES3 en una obra. Lo medido, en `validacion/es/`.
+Plan del 2026-12-25. **Decisiones ES-a…ES-g aprobadas por el usuario el mismo día, como se recomendaban** (§6); ES4 (el sismo), hecho el mismo día (§15). Lo medido, en `validacion/es/`.
 
 ## 1. Qué se pide
 
@@ -67,7 +67,7 @@ Una escalera que va de una planta a otra y se repite en las intermedias, no una 
 ### 5.3 El sismo
 
 - **Con la llegada deslizante** (una junta en el apoyo, que el plano dice), la escalera no participa: es la solución que admite la norma.
-- **Sin ella,** en un edificio con sismo queda «sin comprobar», y el programa dice por qué. Calcular el edificio con la escalera dentro y sin ella, y quedarse con lo peor, es un tramo aparte (ES4): se ha visto que se puede.
+- **Sin ella,** en un edificio con sismo queda «sin comprobar», y el programa dice por qué. Calcular el edificio con la escalera dentro y sin ella, y quedarse con lo peor, es un tramo aparte (ES4), hecho en §15.
 
 ### 5.4 Lo que se comprueba y se arma
 
@@ -233,7 +233,7 @@ Los cuatro detalles constructivos de escalera salen ya solos si hay alguna (el d
 - **ES3-b:** la misma armadura en todas las plantas, también en los planos (es ES2-a).
 - **ES3-c:** el hueco, justo el de la escalera, con zunchos de 30 cm.
 
-Queda la puerta de uso en una obra (criterio 9) y, después, ES4. Los bancos de Chrome no se han pasado.
+Queda la puerta de uso en una obra (criterio 9). ES4, en §15. Los bancos de Chrome no se han pasado.
 
 ### 12.6 De la primera prueba de uso (2026-12-25)
 
@@ -287,3 +287,48 @@ Lo que va a cada apoyo sale de un ajuste (`repartoC`) a 176 escaleras calculadas
 - **Corregido, de antes y en todas las herramientas de dibujo:** sus avisos se borraban en cuanto la pieza nueva quedaba elegida (por ejemplo, que no se había abierto el hueco). Ahora se ven, y están en Propiedades.
 - **Una planta mucho más baja** (la cimentación a 1,50 m) deja cortos los primeros tramos en todas, en C y en L: se avisa y se propone arrancar una más arriba.
 - El hueco de una C deja abierto el ojo entero, que es donde va el ascensor, también donde el tercer tramo es más corto.
+
+## 15. ES4, la escalera frente al sismo (2026-12-25)
+
+**Es una opción del sismo, quitada de serie** (decisión del usuario): «Tener en cuenta las escaleras», en Cargas, Sismo (`acciones.sismo.escaleras`). Sin ella, el edificio se calcula sin las escaleras, se avisa (`escalera/sismo`, `comprobacion/escalera-sin-sismo`) y se dice en el informe, pero la escalera ya no queda «sin comprobar» por eso.
+
+**Con ella, decidido por el usuario:** el edificio se calcula con la escalera dentro y sin ella, y cada pieza se comprueba con lo peor de los dos. Es criterio propio: la NCSE-02 (4.2.4) pide meterla en el modelo o que no participe, y no dice cuál de los dos cálculos es el malo para cada pieza. Con ella el edificio es más rígido y se tuerce; sin ella, los pilares se llevan toda la fuerza.
+
+Sólo con el sismo del programa y una escalera que no desliza. Sin la opción, sin escaleras o si deslizan, los mismos bits. Las cargas y el viento se siguen calculando sin ella (§4: sujeta, el murete saldría con la cuarta parte de su carga).
+
+### 15.1 El cálculo
+
+- **La malla del edificio no cambia ni en un nudo** (`src/compilador/escaleraSismo.ts`). Sus láminas van aparte, detrás (`modelo.modal.alternativa`), y cada nudo de un borde se ata al nudo más cercano del edificio (a menos de 0,50 m más media malla). En la cimentación, el arranque es un apoyo articulado.
+- **El rellano,** en sus muros, o en el murete, que va como puntales verticales: sólo lo sujeta arriba y abajo.
+- **El motor hace un segundo cálculo de los modos** (`src/motor/alternativa.ts`), con la misma masa, y de cada modo devuelve lo del edificio. Como sus elementos son los mismos, valen tal cual en todo lo que ya había.
+- **Cuatro casos del sismo más,** los de siempre acabados en `-esc`. El generador no junta un sismo con escalera y otro sin ella (`variante`): el doble de combinaciones sísmicas. Lo peor de los dos sale solo en pilares, vigas, losas, muros, punzonamiento y zapatas.
+
+**Contrastado** con la misma escalera mallada con el edificio (`validacion/es/sismo.ts`, `out_sismo.txt`):
+
+| Escalera | Fuerza que se lleva, X / Y | Mallada con el edificio |
+|---|---|---|
+| Recta, en medio | 57,0 / 21,1 % | 57,1 / 22,2 % |
+| Recta, en la esquina | 56,3 / 19,2 % | 56,6 / 20,1 % |
+| Ida y vuelta con murete, en medio | 11,4 / 22,0 % | 11,7 / 23,4 % |
+| Ida y vuelta con murete, en la esquina | 11,3 / 20,0 % | 11,7 / 21,2 % |
+
+El desplazamiento de la cabeza, a menos del 2 % en la recta y del 9 % en la de ida y vuelta, que cosida sale algo más blanda.
+
+### 15.2 La propia escalera (`src/comprobaciones/escalerasSismo.ts`)
+
+- **Filas `losa/sismo-…`:** flexión de cada cara con el tiro o el apretón, a lo largo y a través en los rellanos, y cortante con el tiro. A lo del sismo, con los signos pésimos (VS-o), se suma lo de las cargas de esa situación.
+- **El momento en el plano de la losa** (el sismo de lado) es lo que más pide. Se reparte entre las barras de todo el ancho con la sección agotada (`axilDeCorte`).
+- **El murete,** con lo que el sismo le echa encima. Si el rellano se levantase de él, se avisa: la fábrica no tira.
+- **Al proponer** se arma con ello; si no basta, dice que hay que aumentar el canto o ponerle una junta.
+- **En el edificio de prueba** (ac = 0,12 g), la de ida y vuelta de 16 cm pasa a Ø16/200 abajo y Ø12/150 arriba.
+
+### 15.3 Lo que no hace
+
+- **El rellano en una viga entre dos pilares** sigue «sin comprobar»: la viga los sujeta a media altura y los acorta, y ese efecto no está en el cálculo. Con el sismo puesto a mano no se pueden tener en cuenta, y sólo se avisa.
+- La zapata del arranque, que con el sismo además recibe un tiro (se avisa), y el despiece de las esperas para ese tiro.
+- El pandeo de la losa: si el apretón pasa del 10 % de lo que resiste el hormigón, queda pendiente.
+- Los modos de Resultados · Modal son los de sin ella; de los de con ella se dan el periodo y el cortante en la base.
+- **Coste:** se calcula dos veces. En el edificio de 7 plantas con una escalera, 64 s por la terminal y los resultados pasan de unos 730 MB a 1 085.
+- Los bancos de Chrome no se han pasado. Mirado a mano en la app con un edificio de tres plantas.
+
+**Por confirmar por el usuario:** ES4-a, el murete sólo sujeta en vertical; ES4-b, el momento en el plano se reparte entre todas las barras; ES4-c, el límite del 10 % al apretón.

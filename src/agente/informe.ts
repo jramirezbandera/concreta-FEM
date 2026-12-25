@@ -295,6 +295,8 @@ export function documentoInforme(d: DatosInforme): Bloque[] {
         numericas: [1, 2, 4, 5, 6, 7, 8, 9],
         filas: s.direcciones.map((x) => [x.eje, num(x.mu), num(x.beta, 3), String(x.dominante.modo), num(x.dominante.T, 3), pct(x.dominante.masaEfectiva), kN(x.cortanteBasal), num(x.coeficienteSismico, 4), num(1000 * x.desplazamientoMaximo, 1), num(x.thetaMaxima, 3)]),
       });
+      const con = s.conEscaleras;
+      if (con) parrafo(`${con.escaleras.length === 1 ? `La escalera ${con.escaleras[0]} va unida` : `Las escaleras ${con.escaleras.join(", ")} van unidas`} a los forjados (NCSE-02, 4.2.4): el sismo se calcula también con ${con.escaleras.length === 1 ? "ella" : "ellas"} dentro, y cada pieza se comprueba con los dos cálculos. Así, ${con.direcciones.map((x) => `según ${x.eje}, T = ${num(x.T, 3)} s y ${kN(x.cortanteBasal)} kN en la base`).join("; ")}. Lo que sigue es sin ${con.escaleras.length === 1 ? "ella" : "ellas"}.`);
       for (const x of s.direcciones) {
         parrafo(`Según ${x.eje}, de arriba abajo (V: cortante combinado bajo la planta; F: su fuerza equivalente, la combinación de las de cada modo; par: el de la excentricidad; θ del art. 3.8${x.mesetaLarga ? "; α = 2,5 por encima de TB, art. 2.4" : ""}):`);
         b.push({

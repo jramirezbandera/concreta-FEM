@@ -6450,6 +6450,10 @@
             "porticos-ha-pantallas"
           ],
           "description": "Sistema estructural, para el periodo fundamental aproximado del art. 3.7.2.2 con el que se\ncontrasta el cortante en la base (método simplificado): \"porticos-ha\", \"porticos-ha-pantallas\",\n\"porticos-acero\", \"acero-triangulado\" o \"fabrica\". No cambia el cálculo."
+        },
+        "escaleras": {
+          "type": "boolean",
+          "description": "ES4. Tener en cuenta las escaleras unidas a los forjados (las que no son `deslizante`): el sismo se\ncalcula también con ellas dentro, y cada pieza se comprueba con lo peor de los dos (art. 4.2.4). Por\ndefecto, false: el edificio se calcula sin ellas, y se avisa."
         }
       },
       "additionalProperties": false,

@@ -97,6 +97,15 @@ describe("VS4: el emplazamiento común en la ficha «Viento y sismo»", () => {
     expect(escrito()).toEqual({ emplazamiento: { ine: "29008", municipio: "Alhaurín el Grande" }, sismo: { terreno: "II", mu: 2 } });
   });
 
+  it("las escaleras, sólo si se marcan", () => {
+    const { escrito } = montar({ emplazamiento: { ine: "29008", municipio: "Alhaurín el Grande" }, sismo: { terreno: "II", mu: 2 } }, "sismo");
+    const casilla = screen.getByLabelText<HTMLInputElement>(/Tener en cuenta las escaleras/);
+    expect(casilla.checked).toBe(false);
+    fireEvent.click(casilla);
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+    expect(escrito()!.sismo).toEqual({ terreno: "II", mu: 2, escaleras: true });
+  });
+
   it("UI2-38: el buscador con el teclado: ↓ y ↑ recorren la lista e Intro elige", () => {
     montar(undefined, "sismo");
     irA("Emplazamiento");
@@ -145,8 +154,8 @@ describe("VS4: el emplazamiento común en la ficha «Viento y sismo»", () => {
     irA("Emplazamiento");
     expect(ayudas()).toBe(3);
     fireEvent.click(screen.getByRole("tab", { name: "Sismo" }));
-    // Sismo (10, con la nieve)
-    expect(ayudas()).toBe(10);
+    // Sismo (11, con la nieve y las escaleras)
+    expect(ayudas()).toBe(11);
     fireEvent.click(screen.getByRole("tab", { name: "Nieve" }));
     // Nieve (3) y el caso de nieve
     expect(ayudas()).toBe(4);

@@ -64,6 +64,8 @@ export interface CasoCarga {
    * generador la pone en el sentido que toque, con el factor de su origen o con su opuesto.
    */
   direccion?: "X" | "Y";
+  /** E: de cuál de dos cálculos alternativos sale (con las escaleras o sin ellas, ES4). Un sismo según X y otro según Y sólo van juntos si son del mismo. */
+  variante?: string;
   signo?: 1 | -1;
   /** N: id del caso vertical del que deriva (Hi = φ·Ni). */
   derivadoDe?: string;
@@ -308,7 +310,7 @@ function planDe(casos: readonly CasoCarga[], p: Papeles, s: Situacion, opciones:
         for (const sm of signos) {
           const base = { i: im, f: sm * cm.desf * cm.psiP };
           if (p.sismos[o].length === 0 || cm.psiA === 0) partes.push([base]);
-          for (const io of p.sismos[o]) for (const so of signos) partes.push([base, { i: io, f: so * coef[io]!.desf * coef[io]!.psiA }]);
+          for (const io of p.sismos[o]) if (casos[io]!.variante === undefined || casos[im]!.variante === undefined || casos[io]!.variante === casos[im]!.variante) for (const so of signos) partes.push([base, { i: io, f: so * coef[io]!.desf * coef[io]!.psiA }]);
         }
       }
     }

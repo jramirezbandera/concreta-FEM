@@ -26,11 +26,12 @@ import { resolverBordes } from "./bordes.ts";
 import { hipotesisFabrica, MULTIPLICADORES_FABRICA, sinArriostrar } from "./fabrica.ts";
 import { AVISO_FABRICANTE } from "../secciones/chapas.ts";
 import { resolverViguetas } from "./vigueta.ts";
-import { hipotesisEscaleras, resolverEscaleras } from "./escaleras.ts";
+import { escalerasEnSismo, hipotesisEscalerasSismo, unidas } from "./escaleraSismo.ts";
+import { escalerasPedidas, hipotesisEscaleras, resolverEscaleras } from "./escaleras.ts";
 import { hipotesisFaldones, resolverFaldones } from "./faldones.ts";
 import { avisarEscalones, avisarPeraltadas } from "./desniveles.ts";
 import { esHipotesisHorizontal, hipotesisSegundoOrden } from "./segundoOrden.ts";
-import { calcularSismo, CASOS_SISMO, hipotesisEspectro, hipotesisSismo } from "./sismo.ts";
+import { calcularSismo, casosSismo, casosSismoDobles, hipotesisEspectro, hipotesisSismo } from "./sismo.ts";
 import { masaEnNudos } from "./masaEnNudos.ts";
 import { avisosNieve, hipotesisNieve } from "./nieve.ts";
 import { hipotesisViento, resolverViento } from "./viento.ts";
@@ -232,7 +233,7 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
   marca("validacion");
   if (!ctx || diag.hayErrores) return fallo();
   // F01, F02: antes de calcular, si las combinaciones pasan del máximo (las consultas las rechazan)
-  const exceso = excesoDelModelo(resuelto);
+  const exceso = excesoDelModelo(resuelto, escalerasPedidas(resuelto) && unidas(escaleras.calculadas).length > 0);
   if (exceso) diag.aviso("combinaciones/demasiadas", `Sin combinaciones no hay comprobaciones, sólo resultados por caso: ${exceso.mensaje}.`, ctx.casos.filter((c) => c.accion?.tipo === "Q").map((c) => c.id).slice(0, MAX_IDS));
   // VS2: las masas del sismo, de los casos (con los del viento); sus errores ya los ha dado `validar`
   const calculoSismo = calcularSismo(resuelto);
@@ -812,6 +813,14 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
   // VS6: con algún forjado sin diafragma rígido, la masa del sismo se queda en los nudos
   const enNudos = sismo ? masaEnNudos(ctx, modelo, mapeo, (i) => (i < orden.length ? topo.nudos[orden[i]!]! : undefined)) : null;
   if (enNudos) modelo = { ...modelo, modal: { ...modelo.modal, nudos: { ...enNudos.nudos, ...(espectro ? { periodoMinimo: espectro.emplazamiento.TA } : {}) } } };
+  // ES4: si se piden las escaleras unidas a los forjados en el sismo, otros modos con ellas dentro
+  const enSismo = espectro && escalerasPedidas(resuelto) ? escalerasEnSismo(resuelto, escaleras.calculadas, modelo, op.tamanoMalla, (id) => new Set((mapeo.muros?.[id] ?? []).flatMap((i) => [...modelo.laminas![i]!.nudos]))) : null;
+  if (enSismo) {
+    const { anadidos, ...de } = enSismo;
+    mapeo.escalerasSismo = de;
+    if (de.dentro.length) modelo = { ...modelo, modal: { ...modelo.modal, alternativa: anadidos } };
+    for (const f of de.fuera) diag.aviso("escalera/sismo", `La escalera ${f.escalera} va unida a los forjados y el cálculo del sismo no cuenta con ella: ${f.motivo}. Una escalera puede llevarse buena parte de la fuerza (NCSE-02, 4.2.4): queda sin comprobar frente al sismo. Si en la obra lleva una junta que la deje deslizar en su llegada, dígalo y no participa.`, [f.escalera]);
+  }
   return {
     valido: true,
     modelo,
@@ -824,14 +833,14 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
       ...[hipotesisCimentacion(ctx, cimentacion.porLosa), hipotesisTerrenoVigas(cimentacion.porViga), hipotesisTerrenoMuros(ctx, cimentacion.porMuro)].filter((h): h is string => h !== null),
       ...[hipotesisInclinacion(ctx, [...new Set(topo.tramos.filter((tv) => tv.rampa !== undefined).map((tv) => tv.viga.id))], [...new Set([...piezas.cambiosPilar.keys()].map((c) => c.slice(0, c.lastIndexOf("@"))))], [...piezas.cabezasRampa.keys()])].filter((h): h is string => h !== null),
       ...(deFabrica.length ? [hipotesisFabrica(deFabrica)] : []),
-      ...[hipotesisFaldones(fisico), hipotesisEscaleras(escaleras.calculadas)].filter((h): h is string => h !== null),
+      ...[hipotesisFaldones(fisico), hipotesisEscaleras(escaleras.calculadas), hipotesisEscalerasSismo(mapeo.escalerasSismo?.dentro ?? [], espectro && !escalerasPedidas(resuelto) ? unidas(escaleras.calculadas).map((x) => x.escalera.id) : [])].filter((h): h is string => h !== null),
       ...(viento.calculo?.viento ? [hipotesisViento(viento.calculo.viento, fisico)] : []),
       ...(sismo ? [hipotesisSismo(sismo, enNudos?.motivo)] : []),
       ...(espectro ? [hipotesisEspectro(espectro, enNudos !== null)] : []),
       ...[hipotesisNieve(resuelto)].filter((h): h is string => h !== null),
       ...(imperfeccion.calculo.imperfeccion ? [hipotesisImperfeccion(imperfeccion.calculo.imperfeccion)] : []),
       // SO: el segundo orden global, con las hipótesis horizontales (las del sismo del programa las añaden las consultas)
-      ...[hipotesisSegundoOrden(resuelto.acciones?.segundoOrden, [...resuelto.casos.filter(esHipotesisHorizontal).map((c) => c.id), ...(espectro ? CASOS_SISMO.map((c) => c.id) : [])])].filter((h): h is string => h !== null),
+      ...[hipotesisSegundoOrden(resuelto.acciones?.segundoOrden, [...resuelto.casos.filter(esHipotesisHorizontal).map((c) => c.id), ...(espectro ? (enSismo?.dentro.length ? casosSismoDobles() : casosSismo()).map((c) => c.id) : [])])].filter((h): h is string => h !== null),
     ],
     huella,
     estadisticas: {

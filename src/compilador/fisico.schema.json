@@ -2925,6 +2925,9 @@
             "porticos-ha",
             "porticos-ha-pantallas"
           ]
+        },
+        "escaleras": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false

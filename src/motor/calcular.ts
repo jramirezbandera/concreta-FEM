@@ -30,6 +30,7 @@ import { cargasDerivadas, origenesDerivados } from "./derivados.ts";
 import { desequilibrioCargas, equilibrio, sumaResultantes } from "./equilibrio.ts";
 import { desplazamientosFisicos, fuerzasIndependientes, numerar, TipoGdl, type Numeracion } from "./gdl.ts";
 import { cargasDeLaminasDelCaso, resultantesEnCentroides, type LaminaPreparada } from "./laminas.ts";
+import { conAlternativa } from "./alternativa.ts";
 import { definicionModal, modosCondensados, prepararModal, type PlanModal } from "./modal.ts";
 import { LADOS_POR_BLOQUE, modosNudos, prepararModalNudos, type FormaNudos, type PlanNudos } from "./modalNudos.ts";
 import { NOMBRES_GDL, type CargasCaso, type CasoCarga, type EstadisticasCalculo, type ModeloAnalitico, type ModoVibracion, type ResultadoCalculo, type ResultadoCaso, type ResultadoModal } from "./modelo.ts";
@@ -87,7 +88,7 @@ const MB = (b: number) => Math.ceil(b / 2 ** 20);
  */
 export function calcular(modelo: ModeloAnalitico, opciones: OpcionesCalculo = {}): ResultadoCalculo {
   try {
-    return calcularModelo(modelo, opciones);
+    return conAlternativa(modelo, calcularModelo(modelo, opciones), (m) => calcularModelo(m, opciones));
   } catch (e) {
     if (e instanceof WebAssembly.RuntimeError) throw e;
     const texto = e instanceof Error ? `${e.name}: ${e.message}` : String(e);

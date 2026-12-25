@@ -1679,7 +1679,7 @@ const escaleras: DefTabla = {
     { clave: "derecho", titulo: "borde der.", nombre: "Borde derecho", ayuda: "subiendo: «barandilla 0,5» (kN/m) o «cerramiento 2» (kN/m²); con su altura si no llega al tramo de encima, «cerramiento 2 x 1,2»" },
     { clave: "muertas", titulo: "caso CM", nombre: "Caso de las cargas muertas", opciones: casosDeTipo("G"), referencia: "casos" },
     { clave: "casoUso", titulo: "caso uso", nombre: "Caso del uso", opciones: casosDeTipo("Q"), referencia: "casos" },
-    { clave: "deslizante", titulo: "desliza", nombre: "Llegada con junta", ayuda: "sí: la llegada a cada forjado puede deslizar, y la escalera no participa en el sismo. Si no, con sismo queda sin comprobar", opciones: fijas(["sí", "no"], "no") },
+    { clave: "deslizante", titulo: "desliza", nombre: "Llegada con junta", ayuda: "sí: la llegada a cada forjado puede deslizar, y la escalera no participa en el sismo. Si no, se puede tener en cuenta en Cargas, Sismo", opciones: fijas(["sí", "no"], "no") },
     { clave: "restringida", titulo: "uso restringido", nombre: "Uso restringido", ayuda: "sí: dentro de una vivienda. Sus peldaños, con los límites del DB SUA 1, 4.1", opciones: fijas(["sí", "no"], "no") },
   ],
   fila(o) {

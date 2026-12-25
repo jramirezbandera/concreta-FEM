@@ -126,15 +126,33 @@ export function casosSismo(): CasoFisico[] {
   return CASOS_SISMO.map((c) => ({ id: c.id, nombre: `Sismo según ${c.eje === 0 ? "X" : "Y"}, excentricidad ${c.exc > 0 ? "+" : "−"}`, accion: accionSismo(c.eje) }));
 }
 
-/** ¿Lleva ya el modelo, al final de sus casos, los cuatro del sismo del programa (los añadió `Consultas`)? */
-function conCasosDelPrograma(m: ModeloFisico): boolean {
-  const n = m.casos.length - CASOS_SISMO.length;
-  if (n < 0) return false;
-  return CASOS_SISMO.every((c, i) => {
-    const x = m.casos[n + i]!;
-    const a = x.accion;
-    return x.id === c.id && !x.pesoPropio && a?.tipo === "E" && a.direccion === (c.eje === 0 ? "X" : "Y") && a.familia === (c.eje === 0 ? "EX" : "EY");
-  });
+/** ES4: detrás del id de un caso del sismo, el mismo con las escaleras dentro del cálculo. */
+export const CON_ESCALERAS = "-esc";
+
+/** ES4: los ocho casos de un modelo con escaleras unidas a los forjados: los de siempre, sin ellas, y los mismos con ellas. */
+export const casosSismoDobles = (): CasoFisico[] => [
+  ...casosSismo().map((c) => ({ ...c, nombre: `${c.nombre}, sin las escaleras` })),
+  ...casosSismo().map((c) => ({ ...c, id: c.id + CON_ESCALERAS, nombre: `${c.nombre}, con las escaleras` })),
+];
+
+const esDelPrograma = (x: CasoFisico | undefined, id: string, eje: 0 | 1): boolean =>
+  x !== undefined && x.id === id && !x.pesoPropio && x.accion?.tipo === "E" && x.accion.direccion === (eje === 0 ? "X" : "Y") && x.accion.familia === (eje === 0 ? "EX" : "EY");
+
+/** Los casos del sismo del programa que lleva ya el modelo al final de los suyos (los añadió `Consultas`): 0, 4 u, con las escaleras, 8. */
+function casosDelPrograma(m: ModeloFisico): number {
+  const cuatro = (desde: number, final: string) => desde >= 0 && CASOS_SISMO.every((c, i) => esDelPrograma(m.casos[desde + i], c.id + final, c.eje));
+  const n = m.casos.length;
+  if (cuatro(n - 8, "") && cuatro(n - 4, CON_ESCALERAS)) return 8;
+  return cuatro(n - 4, "") ? 4 : 0;
+}
+
+/** ES4: de cuál de los dos cálculos sale cada caso del sismo del programa, si hay dos. */
+export function varianteSismo(casos: readonly CasoFisico[]): Map<string, string> {
+  const r = new Map<string, string>();
+  const hay = (id: string, eje: 0 | 1) => esDelPrograma(casos.find((c) => c.id === id), id, eje);
+  if (!CASOS_SISMO.every((c) => hay(c.id, c.eje) && hay(c.id + CON_ESCALERAS, c.eje))) return r;
+  for (const c of CASOS_SISMO) r.set(c.id, "sin-escaleras").set(c.id + CON_ESCALERAS, "con-escaleras");
+  return r;
 }
 
 const esNumero = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
@@ -165,10 +183,11 @@ export function calcularSismo(m: ModeloFisico): CalculoSismo | null {
     err("sismo/no-valido", "El sismo de las acciones tiene que ser un objeto (vacío, para las masas y los modos con las fracciones de la norma).");
     return { masas: null, espectro: null, errores, avisos };
   }
+  if (s.escaleras !== undefined && typeof s.escaleras !== "boolean") err("sismo/no-valido", "«escaleras» del sismo tiene que ser true o false.");
   if (s.nievePermanente !== undefined && typeof s.nievePermanente !== "boolean") err("sismo/no-valido", "«nievePermanente» del sismo tiene que ser true o false.");
   // Los casos del sismo del programa, si ya están (los pone `Consultas` al final), no son del usuario
-  const resuelto = tieneEspectro(m) && conCasosDelPrograma(m);
-  const casosM: readonly CasoFisico[] = resuelto ? m.casos.slice(0, m.casos.length - CASOS_SISMO.length) : m.casos;
+  const delPrograma = tieneEspectro(m) ? casosDelPrograma(m) : 0;
+  const casosM: readonly CasoFisico[] = delPrograma ? m.casos.slice(0, m.casos.length - delPrograma) : m.casos;
   const escritas = new Map<string, number>();
   if (s.masas !== undefined) {
     if (!Array.isArray(s.masas) || !s.masas.every((x) => typeof x === "object" && x !== null && typeof x.caso === "string")) {
@@ -313,7 +332,7 @@ function espectroDe(s: SismoEdificio, casos: readonly CasoFisico[], m: ModeloFis
   if (!(esNumero(excentricidad) && excentricidad >= 0 && excentricidad <= 0.5)) mal(`La excentricidad accidental es una fracción de la dimensión de la planta, entre 0 y 0,5 (es ${String(s.excentricidad)}).`);
   if (s.sistema !== undefined && !SISTEMAS_ESTRUCTURALES.includes(s.sistema)) mal(`El sistema estructural es uno de ${SISTEMAS_ESTRUCTURALES.map((x) => `"${x}"`).join(", ")} (es ${JSON.stringify(s.sistema)}).`);
   // Los casos del programa no se escriben
-  const reservados = new Set(CASOS_SISMO.map((c) => c.id));
+  const reservados = new Set(CASOS_SISMO.flatMap((c) => [c.id, c.id + CON_ESCALERAS]));
   const repetidos = casos.filter((c) => reservados.has(c.id)).map((c) => c.id);
   if (repetidos.length) {
     err("sismo/caso-existente", `Los casos ${repetidos.join(", ")} son los del sismo del programa: hay que renombrarlos o quitar «ab» (y «ine») del sismo de las acciones.`, repetidos);
@@ -418,6 +437,8 @@ export interface SismoCalculado {
   /** Los cuatro casos del sismo: en el modelo físico (con su acción) y como casos lógicos sobre los modos. */
   casos: CasoFisico[];
   logicos: CasoLogico[];
+  /** ES4: con escaleras unidas a los forjados, lo mismo con ellas en el cálculo. Sus casos ya están también en los de arriba. */
+  conEscaleras?: SismoCalculado;
   diagnosticos: Diagnostico[];
 }
 
@@ -427,6 +448,25 @@ export interface SismoCalculado {
  * los modos van detrás). `plantaDe`: la planta de cada diafragma del modal. null sin espectro.
  */
 export function sismoDelCalculo(espectro: EspectroSismo | null, modal: ResultadoModal | null | undefined, nEstaticos: number, plantaDe: (diafragma: number) => string, dimensiones: DimensionesPlanta): SismoCalculado | null {
+  const sin = sismoDeModal(espectro, modal, nEstaticos, plantaDe, dimensiones);
+  if (!sin || !modal?.alternativa || !sin.logicos.length) return sin;
+  // ES4: los modos con las escaleras dentro son unos casos base más, detrás, y dan otros cuatro casos del sismo
+  const con = sismoDeModal(espectro, modal.alternativa, nEstaticos + sin.casosBase.length, plantaDe, dimensiones)!;
+  const diagnosticos = [...sin.diagnosticos, ...con.diagnosticos.filter((d) => !sin.diagnosticos.some((x) => x.codigo === d.codigo && x.mensaje === d.mensaje))];
+  if (!con.logicos.length) return { ...sin, casos: [], logicos: [], diagnosticos };
+  const id = (x: string) => x + CON_ESCALERAS;
+  return {
+    ...sin,
+    casosBase: [...sin.casosBase, ...con.casosBase.map((c) => ({ ...c, id: id(c.id) }))],
+    resultadosBase: [...sin.resultadosBase, ...con.resultadosBase.map((c) => ({ ...c, id: id(c.id) }))],
+    casos: casosSismoDobles(),
+    logicos: [...sin.logicos, ...con.logicos.map((c) => ({ ...c, id: id(c.id) }))],
+    conEscaleras: con,
+    diagnosticos,
+  };
+}
+
+function sismoDeModal(espectro: EspectroSismo | null, modal: ResultadoModal | null | undefined, nEstaticos: number, plantaDe: (diafragma: number) => string, dimensiones: DimensionesPlanta): SismoCalculado | null {
   if (!espectro || !modal) return null;
   const em = espectro.emplazamiento;
   const diagnosticos: Diagnostico[] = [];

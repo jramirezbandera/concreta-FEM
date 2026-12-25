@@ -1,0 +1,4 @@
+recta, medio: cabeza X / Y, mm: sin 13.236 / 13.513; en la malla 3.294 / 9.891; cosida 3.288 / 10.008; se lleva: en la malla 57.1 % / 22.2 %, cosida 57.0 % / 21.1 %; ecuaciones 4797 + 1635
+recta, esquina: cabeza X / Y, mm: sin 13.311 / 13.634; en la malla 4.306 / 8.390; cosida 4.225 / 8.536; se lleva: en la malla 56.6 % / 20.1 %, cosida 56.3 % / 19.2 %; ecuaciones 5076 + 1635
+murete, medio: cabeza X / Y, mm: sin 13.234 / 13.626; en la malla 9.947 / 9.642; cosida 10.578 / 10.427; se lleva: en la malla 11.7 % / 23.4 %, cosida 11.4 % / 22.0 %; ecuaciones 5175 + 2535
+murete, esquina: cabeza X / Y, mm: sin 13.239 / 13.640; en la malla 10.003 / 7.721; cosida 10.650 / 8.386; se lleva: en la malla 11.7 % / 21.2 %, cosida 11.3 % / 20.0 %; ecuaciones 5310 + 2535

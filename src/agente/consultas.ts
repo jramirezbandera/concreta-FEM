@@ -26,7 +26,7 @@ import { esGenerado } from "../comprobaciones/enCalculo.ts";
 import { DiagramaBarra } from "../elementos/cargasBarra.ts";
 import { resultanteAnalitica } from "../compilador/cargas.ts";
 import type { ResultadoCompilacion } from "../compilador/compilar.ts";
-import type { Consultas, ExtremoDiagrama, SegundoOrdenConsulta } from "../compilador/consultas.ts";
+import type { Consultas, ExtremoDiagrama, SegundoOrdenConsulta, SismoConEscaleras } from "../compilador/consultas.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import { inclinacionFisico } from "../compilador/inclinacion.ts";
 import { nombreChapa } from "../compilador/vigueta.ts";
@@ -1100,6 +1100,8 @@ export interface SismoAgente {
   excentricidad: number;
   /** Peso sísmico (la masa de las plantas por g), kN. */
   peso: number;
+  /** Con las escaleras unidas a los forjados dentro del cálculo: los casos acabados en -esc. Cada pieza se comprueba con los dos. */
+  conEscaleras?: SismoConEscaleras;
   direcciones: {
     eje: "X" | "Y";
     mu: number;
@@ -1130,7 +1132,7 @@ export interface SismoAgente {
 export function sismo(q: Consultas, o: Pick<OpcionesConsulta, "top" | "todos"> = {}): Respuesta<SismoAgente> {
   const r = q.sismo();
   if (!r.valido) return r;
-  const { espectro, direcciones, casos } = r.valor;
+  const { espectro, direcciones, casos, conEscaleras } = r.valor;
   const em = espectro.emplazamiento;
   return si(
     {
@@ -1143,6 +1145,7 @@ export function sismo(q: Consultas, o: Pick<OpcionesConsulta, "top" | "todos"> =
       regla: espectro.regla,
       excentricidad: espectro.excentricidad,
       peso: direcciones[0].peso,
+      ...(conEscaleras ? { conEscaleras } : {}),
       direcciones: direcciones.map((d) => {
         const orden = d.modos.map((m, i) => ({ modo: i + 1, T: m.periodo, alfa: m.alfa, masaEfectiva: m.masaEfectiva, cortanteBasal: m.basal })).sort((a, b) => Math.abs(b.cortanteBasal) - Math.abs(a.cortanteBasal));
         const n = o.todos ? orden.length : Math.min(orden.length, o.top ?? TOP_POR_DEFECTO);

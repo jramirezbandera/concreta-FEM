@@ -89,6 +89,8 @@ const AYUDA = {
     "Art. 3.5.1-3: la construcción protegida de la acción del viento (rodeada de edificios más altos o de arbolado) reduce la nieve un 20 %; el emplazamiento fuertemente expuesto (en un alto, en campo abierto) la aumenta un 20 %.",
   casoNieve:
     "La nieve va en un caso de acción S, con el ψ de la altitud de la obra (DB SE, tabla 4.2): hasta 1 000 m, ψ₀ 0,5, ψ₁ 0,2 y ψ₂ 0; por encima, 0,7, 0,5 y 0,2. Sus cargas las pone usted: el programa no sabe qué es cubierta ni dónde se acumula.",
+  escaleras:
+    "Art. 4.2.4. Una escalera unida a los forjados se lleva parte de la fuerza y tuerce el edificio; más si es recta. Marcada, el sismo se calcula con ellas y sin ellas, y cada pieza se comprueba con lo peor de los dos: tarda el doble en el sismo. Sin marcar, se calcula sin ellas y se avisa. Las que llevan una junta que las deja deslizar no cuentan nunca.",
   nieve: "Art. 3.2: la masa de la nieve cuenta la mitad si permanece más de 30 días al año; si no, no cuenta. Por defecto, sí por encima de 1 000 m.",
   amplificar:
     "Segundo orden global (P-Δ) por el coeficiente de estabilidad global: en cada combinación, el factor de cada hipótesis horizontal (viento y sismo, casos con acción W o E) va multiplicado por γz = 1 / (1 − Q), con Q = Σ γ_k·M_Pδ,k / M_H (M_H, el momento volcador de la hipótesis; M_Pδ,k, el de las cargas verticales del caso k en sus desplazamientos, los del sismo por μ). Es el método de la amplificación del CE Anejo 19 H.2. Con él, los pilares se comprueban como intraslacionales (β = 1). Desactivado, las combinaciones son de primer orden y una estructura traslacional pide β > 1.",
@@ -148,6 +150,7 @@ export function FichaAcciones({ onCerrar, pestana: inicial = "viento", activar =
   const [excentricidad, setExcentricidad] = useState(texto(a.sismo?.excentricidad));
   const [sistema, setSistema] = useState<SistemaEstructural | "">(a.sismo?.sistema ?? "");
   const [nieve, setNieve] = useState(a.sismo?.nievePermanente ?? false);
+  const [escaleras, setEscaleras] = useState(a.sismo?.escaleras ?? false);
 
   // Nieve: lo que se fuerza; sk sale del emplazamiento
   const [zonaInv, setZonaInv] = useState(a.nieve?.zonaInvernal !== undefined ? String(a.nieve.zonaInvernal) : "");
@@ -191,6 +194,7 @@ export function FichaAcciones({ onCerrar, pestana: inicial = "viento", activar =
       const s: SismoEdificio = {};
       if (a.sismo?.masas) s.masas = a.sismo.masas;
       if (nieve) s.nievePermanente = true;
+      if (escaleras) s.escaleras = true;
       const nAb = numeroOpcional(ab);
       if (typeof nAb === "string") return { error: `ab: ${nAb}.` };
       if (nAb !== undefined) s.ab = nAb;
@@ -258,7 +262,7 @@ export function FichaAcciones({ onCerrar, pestana: inicial = "viento", activar =
     }
     if (Object.keys(ig).length) r.imperfeccion = ig;
     return { valor: r.viento || r.sismo || r.emplazamiento || r.nieve || r.segundoOrden || r.imperfeccion ? r : null };
-  }, [conImperfeccion, denominador, emp.valor, municipio, conViento, zonaForzada, prov, aspereza, modoQb, qb, rasante, a, conSismo, nieve, ab, K, terreno, C, t0, muX, muY, importancia, omega, excentricidad, regla, sistema, zonaInv, origenSk, skEscrita, exposicion, amplificar, multiplicador]);
+  }, [conImperfeccion, denominador, emp.valor, municipio, conViento, zonaForzada, prov, aspereza, modoQb, qb, rasante, a, conSismo, nieve, escaleras, ab, K, terreno, C, t0, muX, muY, importancia, omega, excentricidad, regla, sistema, zonaInv, origenSk, skEscrita, exposicion, amplificar, multiplicador]);
 
   // Lo que sale en el modelo aplicado (la sesión del worker tiene el proyecto guardado): lo escrito se ve al aplicar
   const viento = usePedido(proyecto.cliente, { tipo: "viento" });
@@ -643,6 +647,12 @@ export function FichaAcciones({ onCerrar, pestana: inicial = "viento", activar =
                 <span className="flex items-center gap-2">
                   <label className="flex items-center gap-2">
                     <input type="checkbox" checked={nieve} onChange={(e) => setNieve(e.target.checked)} /> <Ayuda texto={AYUDA.nieve}>La nieve permanece más de 30 días al año</Ayuda>
+                  </label>
+                </span>
+                <span />
+                <span className="flex items-center gap-2">
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={escaleras} onChange={(e) => setEscaleras(e.target.checked)} /> <Ayuda texto={AYUDA.escaleras}>Tener en cuenta las escaleras</Ayuda>
                   </label>
                 </span>
               </div>

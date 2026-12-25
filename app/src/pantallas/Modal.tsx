@@ -359,6 +359,19 @@ export function ModoModal() {
               </span>
             </div>
           ))}
+          {s.conEscaleras?.direcciones.map((d) => (
+            <div className="fila" key={`esc-${d.eje}`}>
+              <span>
+                Según {d.eje}, con {s.conEscaleras!.escaleras.length === 1 ? "la escalera" : "las escaleras"} (T = {fmt(d.T, 3)} s)
+              </span>
+              <span className="v">{fmt(d.cortanteBasal, 1)} kN</span>
+            </div>
+          ))}
+          {s.conEscaleras && (
+            <p className="nota">
+              {s.conEscaleras.escaleras.length === 1 ? `La escalera ${s.conEscaleras.escaleras[0]} va unida` : `Las escaleras ${s.conEscaleras.escaleras.join(", ")} van unidas`} a los forjados: el sismo se calcula con {s.conEscaleras.escaleras.length === 1 ? "ella" : "ellas"} y sin {s.conEscaleras.escaleras.length === 1 ? "ella" : "ellas"}, y cada pieza se comprueba con lo peor de los dos. Los modos de esta pantalla son sin {s.conEscaleras.escaleras.length === 1 ? "ella" : "ellas"}.
+            </p>
+          )}
           <div className="fila">
             <span>Peso sísmico</span>
             <span className="v">{fmt(s.peso, 0)} kN</span>

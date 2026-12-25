@@ -158,7 +158,7 @@ export function PlantillaEscaleraForm({ modelo: m, planta, t, setPlantillas, edi
             Desliza en un apoyo
           </label>
           <Mas>
-            <p className="nota">Si uno de sus apoyos desliza (con una junta y una lámina), la escalera no se lleva el sismo del edificio. Sin él, en una obra con sismo se queda sin comprobar.</p>
+            <p className="nota">Si uno de sus apoyos desliza (con una junta y una lámina), la escalera no se lleva el sismo del edificio. Si no, en una obra con sismo se puede tener en cuenta (en Cargas, Sismo).</p>
           </Mas>
         </div>
       </Seccion>

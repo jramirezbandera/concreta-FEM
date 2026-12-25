@@ -319,6 +319,13 @@ export interface SismoConsulta {
   /** Los casos del sismo, al final de los casos del modelo. */
   casos: string[];
   direcciones: [DireccionSismo, DireccionSismo];
+  /** ES4: lo mismo con las escaleras unidas a los forjados dentro del cálculo: el periodo del modo dominante y el cortante en la base. */
+  conEscaleras?: SismoConEscaleras;
+}
+
+export interface SismoConEscaleras {
+  escaleras: string[];
+  direcciones: { eje: "X" | "Y"; T: number; cortanteBasal: number }[];
 }
 
 export interface Desplome {
@@ -2004,6 +2011,8 @@ export class Consultas {
         simplificado: simp,
       };
     }) as [DireccionSismo, DireccionSismo];
+    const alt = sc.conEscaleras;
+    const con: SismoConEscaleras | null = alt ? { escaleras: this.mapeo.escalerasSismo?.dentro ?? [], direcciones: alt.respuestas.map((r, eje) => ({ eje: eje === 0 ? "X" : "Y", T: md.alternativa!.modos[r.dominante]!.periodo, cortanteBasal: r.basal })) } : null;
     // Art. 3.8: los efectos de segundo orden
     for (const d of direcciones) {
       const H = d.niveles.length ? d.niveles[0]!.cota - z0 : 0;
@@ -2016,7 +2025,7 @@ export class Consultas {
           ids: altos.flatMap((n) => n.plantas),
         });
     }
-    return { valido: true, valor: { espectro, g: md.g, casos: sc.casos.map((c) => c.id), direcciones }, diagnosticos: diags };
+    return { valido: true, valor: { espectro, g: md.g, casos: sc.casos.map((c) => c.id), direcciones, ...(con ? { conEscaleras: con } : {}) }, diagnosticos: diags };
   }
 
   /**

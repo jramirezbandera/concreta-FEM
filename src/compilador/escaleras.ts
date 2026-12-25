@@ -23,6 +23,7 @@ import { distanciaABorde, distanciaASegmento, puntoEnRegion } from "./poligonos.
 import { materialElastico } from "./secciones.ts";
 import { inclinacionFisico } from "./inclinacion.ts";
 import { enEsquina, lineasPorRellano, pisosEscalera, plantaEscalera, TRAMOS } from "./plantaEscalera.ts";
+import { tieneEspectro } from "./sismo.ts";
 import { vigaQuebrada, type TrozoViga, type VigaQuebrada } from "./vigaQuebrada.ts";
 
 /** Los casos en que se reparten sus cargas, en este orden. */
@@ -591,11 +592,18 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
   }
   if (problemas.length) return { ok: false, problemas };
   avisos.push(...avisosSUA(e, pisos, mal));
-  // ES-d: frente al sismo, sólo se puede dejar fuera del modelo lo que se construye para no participar
-  if (m.acciones?.sismo !== undefined && !e.deslizante)
-    avisos.push(mal("escalera/sismo", "va unida a los forjados y el cálculo del sismo no cuenta con ella. Una escalera puede llevarse buena parte de la fuerza, sobre todo si es recta (NCSE-02, 4.2.4): queda sin comprobar frente al sismo. Si en la obra lleva una junta que la deja deslizar en su llegada, dígalo en sus datos"));
+  // ES4: si se pide, entra en el cálculo del sismo (`escaleraSismo.ts`, y si no puede, lo dice la compilación)
+  if (haySismo(m) && !e.deslizante && !(tieneEspectro(m) && escalerasPedidas(m)))
+    avisos.push(mal("escalera/sismo", AVISO_SIN_SISMO));
   return { ok: true, valor: { escalera: e, pisos, murete, casos, cargas, arranque: pieTerreno, avisos } };
 }
+
+/** Si se han pedido las escaleras en el cálculo del sismo (`acciones.sismo.escaleras`). */
+export const escalerasPedidas = (m: ModeloFisico): boolean => m.acciones?.sismo?.escaleras === true;
+/** Lo que se dice de una escalera unida a los forjados que el sismo no cuenta. */
+export const AVISO_SIN_SISMO = "va unida a los forjados y el sismo se calcula sin ella. Una escalera puede llevarse buena parte de la fuerza, sobre todo si es recta (NCSE-02, 4.2.4). Se puede tener en cuenta en Cargas, Sismo, o construirse con una junta que la deje deslizar en su llegada: entonces dígalo en su ficha y no participa";
+/** Si la obra lleva sismo, calculado o puesto a mano. */
+export const haySismo = (m: ModeloFisico): boolean => m.acciones?.sismo !== undefined || (Array.isArray(m.casos) && m.casos.some((c) => c?.accion?.tipo === "E"));
 
 const niveles0 = (m: ModeloFisico, planta: string): number => cotasPlantas(m.plantas)[m.plantas.findIndex((p) => p.id === planta)] ?? 0;
 
@@ -691,5 +699,5 @@ export function resolverEscaleras(m: ModeloFisico): { modelo: ModeloFisico; calc
 export function hipotesisEscaleras(calculadas: readonly EscaleraCalculada[]): string | null {
   if (!calculadas.length) return null;
   const una = calculadas.length === 1;
-  return `${una ? "La escalera" : "Las escaleras"} ${calculadas.map((x) => x.escalera.id).join(", ")} no ${una ? "está" : "están"} en la malla: ${una ? "se calcula" : "se calculan"} aparte, como franjas de 1 m que apoyan sin empuje en los forjados y en su rellano, y sus reacciones pasan al edificio como cargas en los casos ${[...new Set(calculadas.flatMap((x) => x.casos))].join(", ")}. No ${una ? "rigidiza" : "rigidizan"} el edificio.`;
+  return `${una ? "La escalera" : "Las escaleras"} ${calculadas.map((x) => x.escalera.id).join(", ")} no ${una ? "está" : "están"} en la malla: ${una ? "se calcula" : "se calculan"} aparte, como franjas de 1 m que apoyan sin empuje en los forjados y en su rellano, y sus reacciones pasan al edificio como cargas en los casos ${[...new Set(calculadas.flatMap((x) => x.casos))].join(", ")}. Frente a esas cargas no ${una ? "rigidiza" : "rigidizan"} el edificio.`;
 }

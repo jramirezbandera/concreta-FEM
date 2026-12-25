@@ -1636,7 +1636,7 @@ const DE_ESFUERZOS: Record<TipoComprobacion, readonly RegExp[]> = {
   losas: [AG_LOSAS],
   punzonamiento: [AG_PUNZONAMIENTO],
   muros: [AG_MUROS],
-  escaleras: [/\/(bending|shear|cracking)$/, /^losa\/(sujeta|flecha-)/, /^murete\/compresion\//],
+  escaleras: [/\/(bending|shear|cracking)$/, /^losa\/(sujeta|sismo-|flecha-)/, /^murete\/compresion\//],
   zapatas: [AG_ZAPATAS, AG_CORRIDAS, AG_VIGAS],
   encepados: [/^(micropilote-|horizontal$|momento-lado$|strut-|node-column$|tie-steel|anchorage|top-steel|stirrups-v|traccion-|largo-|arranque-muro$)/, AG_VIGAS],
 };

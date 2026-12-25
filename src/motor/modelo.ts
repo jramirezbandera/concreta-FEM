@@ -314,6 +314,17 @@ export interface DefinicionModal {
     /** Se dan todos los modos que mueven masa y tienen un periodo mayor que éste, s. Por defecto, los que hacen falta para mover el 95 %. */
     periodoMinimo?: number;
   };
+  /** Fase ES4 (`alternativa.ts`): elementos con los que se calculan aparte otros modos (una escalera unida a los forjados). */
+  alternativa?: ElementosAnadidos;
+}
+
+/** Elementos que no están en el modelo, con sus índices contados detrás de los suyos (el primer nudo añadido es `nudos.length`). */
+export interface ElementosAnadidos {
+  nudos: readonly NudoAnalitico[];
+  barras?: readonly BarraAnalitica[];
+  laminas?: readonly LaminaAnalitica[];
+  apoyos?: readonly Apoyo[];
+  restricciones?: readonly Restriccion[];
 }
 
 export interface ModeloAnalitico {
@@ -388,6 +399,8 @@ export interface ModoVibracion {
   reacciones: Float64Array;
   esfuerzosBarras: Float64Array;
   esfuerzosLaminas: Float64Array;
+  /** ES4: en los modos de una alternativa, lo de sus elementos añadidos (`partesAnejo`). */
+  anejo?: Float64Array;
   /** Regla de oro 2 en el modo: sus fuerzas de inercia contra las reacciones que dan. */
   equilibrio: { fuerzas: number; momentos: number };
   /** SO: la resultante de sus fuerzas de inercia y su trabajo P·δ con cada caso del modelo (`CargasCaso`). */
@@ -449,6 +462,8 @@ export interface ResultadoModal {
   /** GDL dinámicos (los de los maestros con masa) y el mayor error hacia atrás de sus soluciones unitarias. */
   gdl: number;
   residuo: number;
+  /** ES4: los modos con los elementos de `DefinicionModal.alternativa`, con los vectores del modelo (`alternativa.ts`). */
+  alternativa?: ResultadoModal;
 }
 
 export interface ResultadoCaso {

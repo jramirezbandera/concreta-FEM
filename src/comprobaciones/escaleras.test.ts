@@ -244,13 +244,14 @@ describe("la viga del rellano", () => {
 });
 
 describe("lo que no se sabe comprobar nunca cumple", () => {
-  it("con el sismo, una escalera que no desliza; si desliza, sí", () => {
-    const sismo = { acciones: { sismo: { ab: 0.08, K: 1, terreno: "II", mu: 2 } } } as unknown as Partial<ModeloFisico>;
+  it("con el sismo, una escalera que no desliza lleva sus comprobaciones si se piden (ES4); si desliza, no", () => {
+    const sismo = { acciones: { sismo: { ab: 0.08, K: 1, terreno: "II", mu: 2, escaleras: true } } } as unknown as Partial<ModeloFisico>;
     const fija = una(consultas(edificio([con({ deslizante: false })], HUECO_U, sismo)), undefined, { proponer: true });
-    expect(fija.cumple).toBe(false);
-    expect(fija.pendientes.map((p) => p.motivo).join()).toMatch(/4\.2\.4/);
+    expect(fija.pendientes).toEqual([]);
+    expect(fija.filas!.some((f) => f.id === "losa/sismo-inferior")).toBe(true);
     const suelta = una(consultas(edificio([LIGERA], HUECO_U, sismo)), undefined, { proponer: true });
     expect(suelta.pendientes).toEqual([]);
+    expect(suelta.filas!.some((f) => f.id.startsWith("losa/sismo"))).toBe(false);
     expect(suelta.filas!.some((f) => f.id === "murete/sismo/espesor")).toBe(true);
   });
   it("sin armado, sin combinaciones o con un id que no existe", () => {
