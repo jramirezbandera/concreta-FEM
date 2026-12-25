@@ -303,7 +303,7 @@ function mover(m: ModeloFisico, o: Extract<Operacion, { op: "mover" }>): Paso {
 function conArmado(s: Paso, antes: ModeloFisico, datos: DatosProyecto, renombres: ReadonlyMap<string, string> = new Map()): Paso {
   if (!s.ok) return s;
   let d = s.proyecto ?? datos;
-  if (d.armado?.losas || d.armado?.pilares || d.armado?.vigas || d.armado?.forjados || d.armado?.punzonamiento || d.armado?.placas || d.armado?.nudosResueltos || d.armado?.zapatas || d.armado?.vigasCimentacion || d.armado?.acero || d.armado?.madera || d.armado?.fabrica || d.armado?.incendio || d.armado?.viguetas || d.armado?.chapas) {
+  if (d.armado?.losas || d.armado?.pilares || d.armado?.vigas || d.armado?.forjados || d.armado?.punzonamiento || d.armado?.placas || d.armado?.nudosResueltos || d.armado?.zapatas || d.armado?.vigasCimentacion || d.armado?.acero || d.armado?.madera || d.armado?.fabrica || d.armado?.incendio || d.armado?.viguetas || d.armado?.chapas || d.armado?.escaleras) {
     const armado = seguirMuros(seguirAcero(seguirZapatas(seguirVigas(seguirPilares(seguirLosas(d.armado, renombres, antes, s.modelo), renombres, antes, s.modelo), renombres, antes, s.modelo), renombres, antes, s.modelo), renombres, antes, s.modelo), renombres, antes, s.modelo);
     if (armado !== d.armado) {
       const { armado: _a, ...resto } = d;

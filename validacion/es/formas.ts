@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { compilar } from "../../src/compilador/compilar.ts";
 import { Consultas } from "../../src/compilador/consultas.ts";
-import { calcularEscalera } from "../../src/compilador/escaleras.ts";
+import { calcularEscalera, tiroSujeta } from "../../src/compilador/escaleras.ts";
 import type { ApoyoLineal, CargaFisica, Escalera, Losa, ModeloFisico, Vec2 } from "../../src/compilador/fisico.ts";
 import { estacionesViga, momento } from "../../src/compilador/vigaQuebrada.ts";
 import { calcular } from "../../src/motor/calcular.ts";
@@ -41,8 +41,8 @@ export interface Comparacion {
   malla: number;
 }
 
-/** Con el núcleo ya iniciado. */
-export function compararFormas(): Comparacion[] {
+/** Con el núcleo ya iniciado. `sujeta`: los dos forjados, sin deslizar. `deArriba` recoge el momento de arriba junto al rellano. */
+export function compararFormas(sujeta = false, deArriba: Comparacion[] = []): Comparacion[] {
   const salida: Comparacion[] = [];
   for (const [nombre, e] of CASOS) {
     const suelo = (id: string, planta: string): Losa => ({ id, planta, material: "H", espesor: 0.2, contorno: [[-9, -9], [9, -9], [9, 9], [-9, 9]] });
@@ -77,7 +77,7 @@ export function compararFormas(): Comparacion[] {
     const apoyos: ApoyoLineal[] = [
       { id: "abajo", planta: "B", puntos: abajo.linea, coartados: fijo },
       // La llegada desliza a lo largo de su tramo
-      { id: "arriba", planta: "A", puntos: arriba.linea, coartados: (e.forma === "L" ? [true, false, true, false, false, false] : [false, true, true, false, false, false]) as unknown as ApoyoLineal["coartados"] },
+      { id: "arriba", planta: "A", puntos: arriba.linea, coartados: (sujeta ? fijo : e.forma === "L" ? [true, false, true, false, false, false] : [false, true, true, false, false, false]) as unknown as ApoyoLineal["coartados"] },
       ...todos.filter((a) => a.tipo === "rellano" || a.tipo === "lado").map((a, i): ApoyoLineal => ({ id: `r${i}`, planta: "R", puntos: a.linea, coartados: uz })),
     ];
     const malla: ModeloFisico = { ...m0, plantas: m0.plantas.map((y) => ({ ...y, tipo: "planta", diafragma: "ninguno" })), losas, apoyosLineales: apoyos, cargas: [sup("T1", "R", qt - 25 * T * kMalla, true), sup("M", "R", qm - 25 * T, false), sup("T2", "A", qt - 25 * T * kMalla, true)] };
@@ -105,6 +105,15 @@ export function compararFormas(): Comparacion[] {
     };
     const Mviga = (g: (typeof p.franjas)[number]) => Math.max(...estacionesViga(g.viga, 0.02).map((s) => suma([0, 1, 2].map((k) => momento(g.viga, k, s)))));
     const [g1, g2] = [p.franjas[0]!, p.franjas[1]];
+    if (sujeta) {
+      // Lo que tira la llegada, a lo largo de su tramo, frente a la celosía de los dos tramos (`tiroSujeta`)
+      const y = q.reacciones("arriba");
+      const H = y.valido ? Math.abs((y.valor as unknown as { resultante: ArrayLike<number> }).resultante[e.forma === "L" ? 1 : 0]!) : NaN;
+      salida.push({ caso: nombre, que: "tiro horizontal, kN", viga: suma(tiroSujeta(p, e)), malla: H });
+      salida.push({ caso: nombre, que: "momento, el mayor", viga: Mviga(g1), malla: Math.max(M("T1", 1, "inferior"), M("T2", 1, "inferior"), M("M", 1, "inferior")) });
+      salida.push({ caso: nombre, que: "momento de arriba, tramo", viga: suma(p.franjas[0]!.viga.trozos[0]!.q) * 2.24 ** 2 / 8, malla: Math.max(M("T1", 1, "superior"), M("T2", 1, "superior")) });
+      continue;
+    }
     const fila = (que: string, viga: number, malla: number) => salida.push({ caso: nombre, que, viga, malla });
     fila("arranque, kN", abajo.R, R("abajo"));
     fila("llegada, kN", arriba.R, R("arriba"));
@@ -113,6 +122,8 @@ export function compararFormas(): Comparacion[] {
       fila("momento del tramo 1", Mviga(g1), M("T1", 1, "inferior"));
       fila("momento del tramo 2", Mviga(g2), M("T2", 1, "inferior"));
     } else fila("momento, el mayor", Mviga(g1), Math.max(M("T1", 1, "inferior"), M("T2", 1, "inferior"), M("M", 1, "inferior")));
+    // En la L y entre lados, el rellano sujeta los tramos sin que la viga lo vea: q·R²/8 (`src/comprobaciones/escaleras.ts`)
+    if (e.forma === "L" || e.rellano?.en === "lados") deArriba.push({ caso: nombre, que: "momento de arriba en el rellano", viga: (suma(p.franjas[0]!.viga.trozos[0]!.q) * 2.24 ** 2) / 8, malla: Math.max(M("T1", 1, "superior"), M("T2", 1, "superior")) });
     const gr = p.franjas.find((g) => g.id === "rellano");
     if (gr) fila("momento del rellano, a través", Mviga(gr), M("M", 2, "inferior"));
   }
@@ -123,10 +134,18 @@ if (import.meta.main) {
   await iniciarNucleo(readFileSync(join(import.meta.dirname, "..", "..", "src", "nucleo", "pkg", "nucleo_bg.wasm")));
   console.log("Escaleras de 9 + 9 tabicas que suben 3,00 m, de 1,10 de ancho y losa de 16 cm. G + Q. kN y kN·m por metro de ancho.");
   console.log("Viga: lo que da el programa. Malla: láminas con h = 0,15; el momento, el mayor de cada tramo, medio en su ancho.");
-  let caso = "";
-  for (const x of compararFormas()) {
-    if (x.caso !== caso) console.log(`\n${(caso = x.caso)}`);
-    const f = (y: number) => y.toFixed(1).padStart(6);
-    console.log(`  ${x.que.padEnd(30)} viga ${f(x.viga)}   malla ${f(x.malla)}   ${f(100 * (x.viga / x.malla - 1))} %`);
-  }
+  const escribir = (xs: readonly Comparacion[]) => {
+    let caso = "";
+    for (const x of xs) {
+      if (x.caso !== caso) console.log(`\n${(caso = x.caso)}`);
+      const f = (y: number) => y.toFixed(1).padStart(6);
+      console.log(`  ${x.que.padEnd(32)} viga ${f(x.viga)}   malla ${f(x.malla)}   ${x.malla > 1 ? `${f(100 * (x.viga / x.malla - 1))} %` : ""}`);
+    }
+  };
+  const deArriba: Comparacion[] = [];
+  escribir(compararFormas(false, deArriba));
+  console.log("\n\nEl momento de arriba donde el tramo llega a un rellano que lo sujeta (kN·m por metro): lo que se le pide.");
+  escribir(deArriba);
+  console.log("\n\nSi los dos forjados la sujetasen: lo que se supone que tira la llegada y lo que tira en la malla, y el momento.");
+  escribir(compararFormas(true));
 }

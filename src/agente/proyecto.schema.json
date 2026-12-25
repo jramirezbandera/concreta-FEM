@@ -469,6 +469,45 @@
       "additionalProperties": false,
       "description": "El armado propio de un dintel (A3-15), como el de una viga."
     },
+    "ArmadoEscalera": {
+      "type": "object",
+      "properties": {
+        "inferior": {
+          "$ref": "#/$defs/BarrasCada",
+          "description": "Las barras de abajo, a lo largo de los tramos."
+        },
+        "superior": {
+          "$ref": "#/$defs/BarrasCada",
+          "description": "Las de arriba, a lo largo de los tramos: corridas."
+        },
+        "reparto": {
+          "$ref": "#/$defs/BarrasCada",
+          "description": "El reparto, a través, por dentro de las otras y en las dos caras."
+        },
+        "rellano": {
+          "$ref": "#/$defs/BarrasCada",
+          "description": "Las de abajo del rellano a través, si apoya en sus lados; sin ellas, el reparto."
+        },
+        "viga": {
+          "$ref": "#/$defs/ArmadoVanoViga",
+          "description": "La viga del rellano entre dos pilares."
+        },
+        "fijas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Lo que ha puesto el usuario («inferior», «superior», «reparto», «rellano»): «Proponer» lo conserva."
+        }
+      },
+      "required": [
+        "inferior",
+        "superior",
+        "reparto"
+      ],
+      "additionalProperties": false,
+      "description": "ES2: el armado de una escalera, el mismo en todas sus plantas y tramos."
+    },
     "ArmadoForjado": {
       "type": "object",
       "properties": {
@@ -679,6 +718,13 @@
             "$ref": "#/$defs/ArmadoChapa"
           },
           "description": "UN4: lo de cada forjado de chapa colaborante (su id) que no es la chapa: los puntales por vano al\nhormigonar, la malla de arriba y los negativos sobre los apoyos."
+        },
+        "escaleras": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ArmadoEscalera"
+          },
+          "description": "ES2: el armado de cada escalera (su id): las barras de abajo, las de arriba y el reparto, y la viga de su rellano si la lleva."
         },
         "punzonamiento": {
           "type": "object",

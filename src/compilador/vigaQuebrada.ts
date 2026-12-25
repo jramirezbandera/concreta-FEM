@@ -99,6 +99,29 @@ export function cortante(v: VigaQuebrada, caso: number, x: number, lado: "izquie
   return V;
 }
 
+/**
+ * La flecha elástica de un caso en cada x (m, hacia abajo, positiva), con una rigidez E·I de 1 kN·m² por metro: con
+ * dos apoyos, respecto a su cuerda. Doble integración del momento por ds = dx·k en `n` pasos.
+ */
+export function flechasUnidad(v: VigaQuebrada, caso: number, xs: readonly number[], n = 800): number[] {
+  const h = v.largo / n;
+  const [giro, y] = [new Float64Array(n + 1), new Float64Array(n + 1)];
+  for (let i = 0; i < n; i++) {
+    const x = (i + 0.5) * h;
+    const c = momento(v, caso, x) * (v.trozos.find((t) => x > t.x0 && x < t.x1)?.k ?? 1) * h;
+    giro[i + 1] = giro[i]! + c;
+    y[i + 1] = y[i]! + giro[i]! * h + (c * h) / 2;
+  }
+  const en = (x: number) => {
+    const i = Math.min(n - 1, Math.max(0, Math.floor(x / h)));
+    return y[i]! + ((x - i * h) / h) * (y[i + 1]! - y[i]!);
+  };
+  const [a, b] = [v.apoyos[0]!, v.apoyos[v.apoyos.length - 1]!];
+  const [ya, yb] = [en(a), en(b)];
+  // `y` crece hacia arriba con momentos positivos (tracción abajo)
+  return xs.map((x) => ya + ((yb - ya) * (x - a)) / (b - a) - en(x));
+}
+
 /** Las secciones en que se miran los esfuerzos: los extremos, los apoyos, los cambios de carga y cada `paso` m. */
 export function estacionesViga(v: VigaQuebrada, paso = 0.1): number[] {
   const n = Math.max(1, Math.ceil(v.largo / paso));

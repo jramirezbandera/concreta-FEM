@@ -119,7 +119,7 @@ Flexión, cortante, fisuración y flecha de la losa, con las comprobaciones de l
 
 ## 10. ES1, hecho (2026-12-25)
 
-La escalera es un dato del modelo (`escaleras`, `Escalera` en `src/compilador/fisico.ts`), se calcula aparte y sus reacciones van al edificio. **Falta todo lo demás:** no se comprueba, no se arma y no se dibuja; lo dice el aviso `escalera/sin-comprobar`. Sin escaleras, el modelo es el mismo objeto.
+La escalera es un dato del modelo (`escaleras`, `Escalera` en `src/compilador/fisico.ts`), se calcula aparte y sus reacciones van al edificio. Se comprueba y se arma desde ES2 (§11); no se dibuja todavía. Sin escaleras, el modelo es el mismo objeto.
 
 - **`src/compilador/escaleras.ts`:** la geometría, las cargas y a dónde va cada reacción; `resolverEscaleras` las pone como cargas lineales del modelo antes de compilar, como los faldones. Las que no se pueden calcular se quedan, y `validar` dice por qué.
 - **`src/compilador/vigaQuebrada.ts`:** la viga, de dos o tres apoyos, exacta.
@@ -140,14 +140,57 @@ La escalera es un dato del modelo (`escaleras`, `Escalera` en `src/compilador/fi
 - **Con el rellano apoyado en una línea a través** (el fondo, el quiebro o ninguna): reacciones a menos del 0,5 % y momentos a menos del 2 %.
 - **ES1-1, en la L y con el rellano entre lados, la viga no vale para las reacciones:** el rellano, sujeto junto al tramo, se lleva más de lo que ella dice. El murete recibía de un 17 a un 28 % de menos, del lado inseguro. Ahora el tramo reparte como si acabase en el rellano: el de la L queda a +0,5 % y el de los lados, a −6 % (en U) y −12 % (recta). El momento se sigue tomando de la viga larga: del 40 al 120 % de más.
 
-### 10.2 Lo que queda para ES2
-
-- Comprobar el murete entre lados con lo que le falta: como si el tramo estuviera empotrado en el rellano le llega 5/8 de su carga, por encima de lo medido.
-- La armadura de arriba en el quiebro de la L y del rellano entre lados: la viga no da ahí momento negativo, y la malla sí.
-- El criterio 4: contrastar los límites del SUA y las cargas del SE-AE con el texto oficial en una prueba.
-
-### 10.3 Por confirmar por el usuario
+### 10.2 Por confirmar por el usuario
 
 - **ES1-a:** la carga de uso se escribe entera, con el incremento de las escaleras ya sumado; el programa no la pone sola.
 - **ES1-b:** en un muro del modelo, la carga del rellano entra en la planta de encima.
 - **ES1-c:** en la L y entre lados, el momento de la viga larga y el reparto con el tramo acabado en el rellano.
+
+## 11. ES2, hecho (2026-12-25)
+
+`fem comprobar` y `fem armar` comprueban y arman las escaleras (`--tipo escaleras`), y salen en el informe de `fem revisar`. La aplicación todavía no lo enseña (aviso `escalera/aparte`): es ES3. El cálculo no cambia.
+
+- **El dato,** en `armado.escaleras.<id>`: `inferior`, `superior`, `reparto`, `rellano` (las de abajo a través, si apoya en sus lados) y `viga` (la del rellano, como un vano de `armado.vigas`). Un armado por escalera, el mismo en todas sus plantas. Con `fijas`, lo que ha puesto el usuario.
+- **`src/comprobaciones/escaleras.ts`:** todo lo de este tramo.
+
+### 11.1 La losa
+
+Con la comprobación de las losas macizas (flexión, cuantías, fisuración, cortante sin cercos y que quepan las capas), y además:
+
+- **arriba, en los forjados,** un cuarto del momento del vano: el cálculo la supone apoyada y en la obra se hormigona con ellos (CE Anejo 19 §9.3.1.2(2));
+- **arriba, donde el tramo llega a un rellano que lo sujeta** (la L y entre lados), q·R²/8: la viga no lo ve y la malla sí. Da de un 25 a un 105 % más que ella (`out_formas.txt`);
+- **el reparto,** al menos la quinta parte de la principal (§9.3.1.1(2));
+- **la flecha,** total (L/300) y activa (la de la obra, L/400), con la sección fisurada;
+- **si los forjados la sujetasen** (ES-c), el tiro con su momento, en las barras de abajo. El tiro se toma como si el apoyo del rellano no ayudase: en todas las formas, por encima de la malla.
+
+`fem armar` sube la armadura de lo que falla. Si no basta, no propone nada y dice que hace falta más canto.
+
+### 11.2 El murete y la viga del rellano
+
+- **El murete de fábrica,** de rellano a rellano, con las fórmulas de FA: la carga del rellano entra por un lado, y lo de encima, centrado. Con el sismo del programa, los límites de la NCSE-02 (4.4.1). Si no aguanta, dice con qué espesor o qué fk aguantaría.
+- **Entre lados,** con 5/8 de la carga de cada tramo, por encima de lo medido.
+- **La viga entre dos pilares,** biapoyada, con la comprobación de las vigas y un cuarto del momento arriba en sus extremos.
+
+### 11.3 Lo que no se comprueba
+
+- **No cumple y lo dice:** un murete de hormigón y, con sismo, una escalera que no desliza (ES-d).
+- **Sólo avisa:** la zapata del arranque y la del murete, con los kN/m que les llegan (`comprobacion/escalera-cimiento`), y el fuego.
+- **El uso, en todos los tramos a la vez:** como en el resto del programa, no se alterna. Sólo cuenta con el rellano apoyado en el quiebro, donde el vuelo alivia el tramo.
+- **En la obra:** en un quiebro cóncavo las barras de abajo no pueden doblar siguiendo la losa; tienen que cruzarse. Es del detalle, y va con los planos de ES3.
+
+### 11.4 Validación
+
+`src/comprobaciones/escaleras.test.ts`:
+
+- en ocho formas, lo propuesto cumple y un puesto menos en cualquier barra, no (criterio 5);
+- el murete, frente a un muro de fábrica del programa de tres plantas: del 95 al 99 % en sus nueve secciones (criterio 6; el muro se mira en su peor metro, y el murete, en la media);
+- sin deslizar y con sismo, nunca cumple (criterio 7); girada 90° o reflejada, lo mismo (criterio 8);
+- los límites del SUA, contra su texto (criterio 4). La carga de uso la escribe el usuario (ES1-a), así que del SE-AE no hay ninguna cifra en el programa que contrastar;
+- a mano: el momento, el tiro, la sección, la flecha elástica y la viga.
+
+### 11.5 Por confirmar por el usuario
+
+- **ES2-a:** un solo armado por escalera, con las barras de arriba corridas.
+- **ES2-b:** las barras de abajo, desde Ø10; las de arriba y el reparto, desde Ø8, cada 20, 15 o 10 cm.
+- **ES2-c:** la flecha activa, con el límite de la obra (L/400 si no se dice otro), también en una escalera sin tabiques encima.
+- **ES2-d:** el arranque y el pie del murete, con un aviso y sin zapata.

@@ -2,55 +2,110 @@ Escaleras de 9 + 9 tabicas que suben 3,00 m, de 1,10 de ancho y losa de 16 cm. G
 Viga: lo que da el programa. Malla: láminas con h = 0,15; el momento, el mayor de cada tramo, medio en su ancho.
 
 U, fondo
-  arranque, kN                   viga   18.4   malla   18.4      0.0 %
-  llegada, kN                    viga   18.4   malla   18.4     -0.0 %
-  rellano, kN                    viga   33.5   malla   33.5      0.0 %
-  momento del tramo 1            viga   13.7   malla   13.7     -0.5 %
-  momento del tramo 2            viga   13.7   malla   13.7     -0.6 %
+  arranque, kN                     viga   18.4   malla   18.4      0.0 %
+  llegada, kN                      viga   18.4   malla   18.4     -0.0 %
+  rellano, kN                      viga   33.5   malla   33.5      0.0 %
+  momento del tramo 1              viga   13.7   malla   13.7     -0.5 %
+  momento del tramo 2              viga   13.7   malla   13.7     -0.6 %
 
 U, arranque
-  arranque, kN                   viga   10.2   malla   10.2     -0.0 %
-  llegada, kN                    viga   10.2   malla   10.2      0.0 %
-  rellano, kN                    viga   49.9   malla   49.9     -0.0 %
-  momento del tramo 1            viga    4.2   malla    4.1      1.2 %
-  momento del tramo 2            viga    4.2   malla    4.1      1.2 %
+  arranque, kN                     viga   10.2   malla   10.2     -0.0 %
+  llegada, kN                      viga   10.2   malla   10.2      0.0 %
+  rellano, kN                      viga   49.9   malla   49.9     -0.0 %
+  momento del tramo 1              viga    4.2   malla    4.1      1.2 %
+  momento del tramo 2              viga    4.2   malla    4.1      1.2 %
 
 U, lados
-  arranque, kN                   viga   12.6   malla   11.1     13.8 %
-  llegada, kN                    viga   12.6   malla   11.1     13.8 %
-  rellano, kN                    viga   45.0   malla   48.1     -6.4 %
-  momento del tramo 1            viga    9.2   malla    6.6     39.8 %
-  momento del tramo 2            viga    9.2   malla    6.6     39.9 %
-  momento del rellano, a través  viga   11.7   malla    8.5     37.6 %
+  arranque, kN                     viga   12.6   malla   11.1     13.8 %
+  llegada, kN                      viga   12.6   malla   11.1     13.8 %
+  rellano, kN                      viga   45.0   malla   48.1     -6.4 %
+  momento del tramo 1              viga    9.2   malla    6.6     39.8 %
+  momento del tramo 2              viga    9.2   malla    6.6     39.9 %
+  momento del rellano, a través    viga   11.7   malla    8.5     37.6 %
 
 L, fondo
-  arranque, kN                   viga   12.6   malla   13.9     -9.0 %
-  llegada, kN                    viga   12.6   malla   11.5      9.5 %
-  rellano, kN                    viga   34.3   malla   34.1      0.5 %
-  momento del tramo 1            viga   12.4   malla    6.8     81.3 %
-  momento del tramo 2            viga   12.4   malla    7.0     76.6 %
+  arranque, kN                     viga   12.6   malla   13.9     -9.0 %
+  llegada, kN                      viga   12.6   malla   11.5      9.5 %
+  rellano, kN                      viga   34.3   malla   34.1      0.5 %
+  momento del tramo 1              viga   12.4   malla    6.8     81.3 %
+  momento del tramo 2              viga   12.4   malla    7.0     76.6 %
 
 recta con rellano, fondo
-  arranque, kN                   viga   14.8   malla   14.7      0.1 %
-  llegada, kN                    viga    7.4   malla    7.4      0.4 %
-  rellano, kN                    viga   37.4   malla   37.4     -0.1 %
-  momento, el mayor              viga    8.8   malla    8.7      0.7 %
+  arranque, kN                     viga   14.8   malla   14.7      0.1 %
+  llegada, kN                      viga    7.4   malla    7.4      0.4 %
+  rellano, kN                      viga   37.4   malla   37.4     -0.1 %
+  momento, el mayor                viga    8.8   malla    8.7      0.7 %
 
 recta con rellano, arranque
-  arranque, kN                   viga    7.4   malla    7.4      0.4 %
-  llegada, kN                    viga   14.8   malla   14.7      0.1 %
-  rellano, kN                    viga   37.4   malla   37.4     -0.1 %
-  momento, el mayor              viga    8.8   malla    8.7      0.7 %
+  arranque, kN                     viga    7.4   malla    7.4      0.4 %
+  llegada, kN                      viga   14.8   malla   14.7      0.1 %
+  rellano, kN                      viga   37.4   malla   37.4     -0.1 %
+  momento, el mayor                viga    8.8   malla    8.7      0.7 %
 
 recta con rellano, lados
-  arranque, kN                   viga   12.6   malla   10.2     23.4 %
-  llegada, kN                    viga   12.6   malla   10.2     23.3 %
-  rellano, kN                    viga   34.3   malla   39.1    -12.2 %
-  momento del tramo 1            viga    9.2   malla    4.2    118.8 %
-  momento del tramo 2            viga    9.2   malla    4.2    118.4 %
-  momento del rellano, a través  viga    4.3   malla    0.7    483.0 %
+  arranque, kN                     viga   12.6   malla   10.2     23.4 %
+  llegada, kN                      viga   12.6   malla   10.2     23.3 %
+  rellano, kN                      viga   34.3   malla   39.1    -12.2 %
+  momento del tramo 1              viga    9.2   malla    4.2    118.8 %
+  momento del tramo 2              viga    9.2   malla    4.2    118.4 %
+  momento del rellano, a través    viga    4.3   malla    0.7   
 
 recta con rellano al aire
-  arranque, kN                   viga   29.8   malla   29.8      0.0 %
-  llegada, kN                    viga   29.8   malla   29.8      0.0 %
-  momento, el mayor              viga   36.1   malla   36.3     -0.5 %
+  arranque, kN                     viga   29.8   malla   29.8      0.0 %
+  llegada, kN                      viga   29.8   malla   29.8      0.0 %
+  momento, el mayor                viga   36.1   malla   36.3     -0.5 %
+
+
+El momento de arriba donde el tramo llega a un rellano que lo sujeta (kN·m por metro): lo que se le pide.
+
+U, lados
+  momento de arriba en el rellano  viga    6.4   malla    3.9     63.1 %
+
+L, fondo
+  momento de arriba en el rellano  viga    6.4   malla    3.1    104.7 %
+
+recta con rellano, lados
+  momento de arriba en el rellano  viga    6.4   malla    5.1     25.4 %
+
+
+Si los dos forjados la sujetasen: lo que se supone que tira la llegada y lo que tira en la malla, y el momento.
+
+U, fondo
+  tiro horizontal, kN              viga   37.8   malla   29.1     29.8 %
+  momento, el mayor                viga   13.7   malla    7.1     92.3 %
+  momento de arriba, tramo         viga    6.4   malla    2.3    175.5 %
+
+U, arranque
+  tiro horizontal, kN              viga    0.0   malla    0.2   
+  momento, el mayor                viga    4.2   malla    4.1      1.2 %
+  momento de arriba, tramo         viga    6.4   malla    5.0     27.4 %
+
+U, lados
+  tiro horizontal, kN              viga   37.8   malla   15.9    138.0 %
+  momento, el mayor                viga    9.2   malla    4.4    111.1 %
+  momento de arriba, tramo         viga    6.4   malla    5.0     28.6 %
+
+L, fondo
+  tiro horizontal, kN              viga   28.8   malla    7.4    288.1 %
+  momento, el mayor                viga   12.4   malla    5.8    113.2 %
+  momento de arriba, tramo         viga    6.4   malla    3.5     86.0 %
+
+recta con rellano, fondo
+  tiro horizontal, kN              viga   28.8   malla   26.1     10.2 %
+  momento, el mayor                viga    8.8   malla    4.8     84.4 %
+  momento de arriba, tramo         viga    6.4   malla    4.9     30.5 %
+
+recta con rellano, arranque
+  tiro horizontal, kN              viga   28.8   malla   26.1     10.2 %
+  momento, el mayor                viga    8.8   malla    4.8     84.6 %
+  momento de arriba, tramo         viga    6.4   malla    4.9     30.8 %
+
+recta con rellano, lados
+  tiro horizontal, kN              viga   28.8   malla    0.1   
+  momento, el mayor                viga    9.2   malla    4.2    118.4 %
+  momento de arriba, tramo         viga    6.4   malla    5.1     25.4 %
+
+recta con rellano al aire
+  tiro horizontal, kN              viga    0.0   malla    0.0   
+  momento, el mayor                viga   36.1   malla   36.3     -0.5 %
+  momento de arriba, tramo         viga    6.4   malla    0.8   

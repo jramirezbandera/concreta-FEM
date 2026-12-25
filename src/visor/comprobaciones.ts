@@ -66,6 +66,7 @@ import { armadoPropuestoEncepados, avisosConjunto, pasosEncepados, type Encepado
 import { tirantesEncepado } from "../comprobaciones/dibujoEncepado.ts";
 import { textoMicropilote, type CapaTerreno, type Encepado, type MicropiloteProyecto } from "../comprobaciones/armadoEncepados.ts";
 import { capacidadMicropilote, faltaTerreno, obraMicropilotes } from "../comprobaciones/micropilotes.ts";
+import { comprobarEscaleras } from "../comprobaciones/escaleras.ts";
 import { idEncepado } from "../editor/encepados.ts";
 import { idEncepadoCorrido } from "../editor/encepadosCorridos.ts";
 import { idsEnEncepado, puertasDe, type EncepadoCorrido } from "../comprobaciones/armadoEncepadoCorrido.ts";
@@ -1328,7 +1329,7 @@ function* pasosAlDiaQ(q: Consultas, tipo: TipoComprobacion, armado: ArmadoProyec
 export function conArmadoComprobable(a: ArmadoProyecto | undefined, f?: ModeloFisico, oz?: ObraZapatas): boolean {
   if (f?.materiales.some((m) => m.tipo === "madera") || (f && murosDeFabrica(f).size) || hayIncendio({ ...(oz?.incendio ? { obra: oz.incendio } : {}), ...(a?.incendio ? { piezas: a.incendio } : {}) })) return true;
   const algo = (x: object | undefined) => !!x && Object.keys(x).length > 0;
-  return !!a && (algo(a.pilares) || algo(a.vigas) || algo(a.viguetas) || algo(a.chapas) || algo(a.forjados) || algo(a.punzonamiento) || algo(a.zapatas) || algo(a.vigasCimentacion) || algo(a.zapatasCombinadas) || algo(a.muros) || algo(a.zapatasCorridas) || algo(a.encepados) || algo(a.encepadosCorridos));
+  return !!a && (algo(a.pilares) || algo(a.vigas) || algo(a.viguetas) || algo(a.chapas) || algo(a.escaleras) || algo(a.forjados) || algo(a.punzonamiento) || algo(a.zapatas) || algo(a.vigasCimentacion) || algo(a.zapatasCombinadas) || algo(a.muros) || algo(a.zapatasCorridas) || algo(a.encepados) || algo(a.encepadosCorridos));
 }
 
 /**
@@ -1377,6 +1378,25 @@ export function* pasosInforme(q: Consultas, armado: ArmadoProyecto | undefined, 
     const vigas = r.valor.fichas.filter(deViga).map(parteDe);
     if (vigas.length && tipo !== "encepados") tipos.push({ tipo: "vigasCimentacion", partes: vigas });
     for (const d of r.valor.diagnosticos) if (d.severidad !== "info") avisos.push(d.mensaje);
+  }
+  // ES2: las escaleras, que la pestaña Comprobación todavía no lleva
+  if (q.escaleras.length) {
+    const r = comprobarEscaleras(q, armado?.escaleras, datos, { ...(oz.fabrica ? { fabrica: oz.fabrica } : {}), ...(oz.incendio ? { incendio: true } : {}) });
+    if (r.valido)
+      tipos.push({
+        tipo: "escaleras",
+        partes: r.valor.escaleras.map((x) => ({
+          parte: `${x.desde} → ${x.hasta}`,
+          pieza: x.escalera,
+          origen: x.origen,
+          ...(x.texto ? { texto: x.texto } : {}),
+          cumple: x.cumple,
+          aprovechamiento: x.aprovechamiento,
+          ...(x.manda ? { manda: { descripcion: x.manda.descripcion, articulo: x.manda.articulo, ...(x.manda.comb ? { comb: x.manda.comb } : {}), ...(x.manda.planta ? { lugar: `hasta ${x.manda.planta}` } : {}) } } : {}),
+          pendientes: x.pendientes.map((p) => p.motivo),
+        })),
+      });
+    for (const d of r.diagnosticos) if (d.severidad !== "info") avisos.push(d.mensaje);
   }
   return { tipos, avisos };
 }

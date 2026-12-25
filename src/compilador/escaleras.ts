@@ -59,6 +59,8 @@ export interface FranjaEscalera {
    * que ella. Se reparte como si el tramo acabase en el rellano (medido con la malla: `validacion/es/formas.ts`).
    */
   reacciones: number[][];
+  /** Sólo en la que va de lado a lado del rellano: lo mismo si los tramos llegasen a él empotrados, que es lo más que le dejan (5/8 de su carga). */
+  empotrados?: number[][];
 }
 
 /** Lo que sube de un forjado al siguiente. */
@@ -73,6 +75,8 @@ export interface PisoEscalera {
   /** Alto de cada tabica, m. */
   tabica: number;
   franjas: FranjaEscalera[];
+  /** La viga del rellano entre dos pilares, biapoyada en sus ejes; su carga, kN/m por caso, con su peso. */
+  vigaRellano?: { pilares: [string, string]; b: number; h: number; viga: VigaQuebrada };
   /** Lo que pesa y carga entera, kN por caso. */
   total: number[];
 }
@@ -83,6 +87,12 @@ export interface MureteEscalera {
   porMetro: number[];
   /** Sin el peso del murete: lo que cada rellano, de abajo arriba, le deja, kN/m por caso. */
   porRellano: number[][];
+  /** Lo más que cada rellano puede dejarle (`FranjaEscalera.empotrados`), para comprobarlo. */
+  mayorPorRellano: number[][];
+  /** Las cotas de cada rellano (su cara de arriba) y la del pie, m. */
+  cotas: number[];
+  zPie: number;
+  largo: number;
   altura: number;
   pie: string;
   /** Su pie va al terreno, y no a un forjado. */
@@ -321,7 +331,7 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
     porMetro.forEach((x, i) => q.set(casos[i]!, (q.get(casos[i]!) ?? 0) + x));
     for (const [caso, x] of q) if (Math.abs(x) > 1e-12) cargas.push({ tipo: "lineal", id: `${e.id}:${id}:${caso}`, caso, planta, puntos, q: [0, 0, -x] });
   };
-  const enMurete = new Map<string, { linea: [Vec2, Vec2]; porRellano: number[][] }>();
+  const enMurete = new Map<string, { linea: [Vec2, Vec2]; porRellano: number[][]; mayor: number[][] }>();
   let pieTerreno: EscaleraCalculada["arranque"] = null;
 
   for (let k = 1; k < niveles.length; k++) {
@@ -346,7 +356,7 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
     const franjas: FranjaEscalera[] = [];
     const franja = (id: FranjaEscalera["id"], ancho: number, largo: number, trozos: TrozoViga[], apoyos: ApoyoFranja[], reacciones?: number[][]) => {
       const viga = vigaQuebrada(largo, apoyos.map((x) => x.x), trozos);
-      const f = { id, ancho, viga, apoyos, reacciones: reacciones ?? viga.reacciones };
+      const f: FranjaEscalera = { id, ancho, viga, apoyos, reacciones: reacciones ?? viga.reacciones };
       franjas.push(f);
       return f;
     };
@@ -366,7 +376,10 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
       const mas = (...qs: number[][]) => qRellano.map((x, i) => x + qs.reduce((s, q) => s + q[i]!, 0));
       const lado = (v: number): [Vec2, Vec2] => [G(R1, v), G(R1 + mes, v)];
       const trozos = e.forma === "U" ? [trozo(0, b, mas(r1), 1), ...(ojo > 0 ? [trozo(b, b + ojo, qRellano, 1)] : []), trozo(b + ojo, largo, mas(r2), 1)] : [trozo(0, b, mas(r1, r2), 1)];
-      franja("rellano", mes, largo, trozos, [{ x: 0, tipo: "lado", linea: lado(vFuera) }, { x: largo, tipo: "lado", linea: lado(vFuera + largo) }]);
+      const alRellano = (r: number[]) => r.map((x) => (5 / 4) * x);
+      const masCargado = e.forma === "U" ? [trozo(0, b, mas(alRellano(r1)), 1), ...(ojo > 0 ? [trozo(b, b + ojo, qRellano, 1)] : []), trozo(b + ojo, largo, mas(alRellano(r2)), 1)] : [trozo(0, b, mas(alRellano(r1), alRellano(r2)), 1)];
+      const cruza = franja("rellano", mes, largo, trozos, [{ x: 0, tipo: "lado", linea: lado(vFuera) }, { x: largo, tipo: "lado", linea: lado(vFuera + largo) }]);
+      cruza.empotrados = vigaQuebrada(largo, [0, largo], masCargado).reacciones;
     } else if (e.forma === "recta") {
       const L = R1 + mes + R2;
       const x = en === "arranque" ? R1 : R1 + mes;
@@ -410,8 +423,9 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
         const rel = e.rellano!;
         if (rel.apoyo === "murete") {
           const clave = `${f.id}${i}`;
-          const x = enMurete.get(clave) ?? { linea: ap.linea, porRellano: [] };
+          const x = enMurete.get(clave) ?? { linea: ap.linea, porRellano: [], mayor: [] };
           x.porRellano.push(q);
+          x.mayor.push((f.empotrados ?? f.reacciones).map((r) => (r[i]! * f.ancho) / l));
           enMurete.set(clave, x);
         } else if (rel.apoyo === "muro") {
           for (const idm of rel.muros) {
@@ -440,10 +454,14 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
       const corto = ps.find((p) => !(iP(p.hasta) <= iP(arriba.id) && iP(p.desde) >= iP(abajo.id)));
       const R = [[0, 0, 0], [0, 0, 0]];
       let fuera = !(L2 > 0.01);
+      const luz = Math.sqrt(L2);
+      const trozosViga: TrozoViga[] = [{ x0: 0, x1: luz, k: 1, q: [gamma * rel.b * rel.h, 0, 0] }];
       for (const x of aViga) {
         const c: Vec2 = [(x.linea[0][0] + x.linea[1][0]) / 2, (x.linea[0][1] + x.linea[1][1]) / 2];
         const t = ((c[0] - P[0]) * (Q[0] - P[0]) + (c[1] - P[1]) * (Q[1] - P[1])) / L2;
         if (!(t > 0 && t < 1) || distanciaASegmento(c, P, Q) > rel.b / 2 + HOLGURA_MURO) fuera = true;
+        const [sa, sb] = x.linea.map((p) => Math.min(luz, Math.max(0, ((p[0] - P[0]) * (Q[0] - P[0]) + (p[1] - P[1]) * (Q[1] - P[1])) / luz))).sort((u, v) => u - v) as [number, number];
+        if (sb > sa) trozosViga.push({ x0: sa, x1: sb, k: 1, q: x.F.map((F) => F / (sb - sa)) });
         x.F.forEach((F, i) => {
           R[0]![i]! += F * (1 - t);
           R[1]![i]! += F * t;
@@ -454,7 +472,8 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
       R[1]![0]! += propio;
       if (corto) problemas.push(mal("escalera/pilar-corto", `el pilar ${corto.id} no va de ${abajo.id} a ${arriba.id}, y la viga del rellano que hay entre ellas apoya en él`, [corto.id]));
       else if (fuera) problemas.push(mal("escalera/sin-apoyo", `el rellano no da con la viga entre ${rel.pilares.join(" y ")}: tiene que pasar bajo el borde en que apoya`, [...rel.pilares]));
-      else
+      else {
+        pisos[pisos.length - 1]!.vigaRellano = { pilares: [ps[0]!.id, ps[1]!.id], b: rel.b, h: rel.h, viga: vigaQuebrada(luz, [0, luz], trozosViga) };
         ps.forEach((p, i) => {
           // Una carga puntual en el pilar, a la altura del rellano: repartida en 10 cm
           const s = zRellano! - e.canto / 2 - niveles0(m, p.desde);
@@ -462,6 +481,7 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
           R[i]!.forEach((x, j) => q.set(casos[j]!, (q.get(casos[j]!) ?? 0) + x));
           for (const [caso, x] of q) if (Math.abs(x) > 1e-12) cargas.push({ tipo: "pilar", id: `${e.id}:${arriba.id}:${p.id}:${caso}`, caso, pilar: p.id, ejes: "global", q: [0, 0, -x / 0.1], desde: s - 0.05, hasta: s + 0.05 });
         });
+      }
     }
   }
 
@@ -493,7 +513,7 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
             if (!apoya.cimentacion && !avisos.some((y) => y.codigo === "escalera/murete-apeado"))
               avisos.push(mal("escalera/murete-apeado", `el murete del rellano nace sobre el forjado de ${pie}, con ${cifra(porMetro.reduce((s, y) => s + y, 0), 1)} kN/m entre peso, cargas muertas y uso. Lo normal es llevarlo a la cimentación o ponerle una viga debajo`, [pie]));
           }
-          murete.push({ linea: x.linea, porMetro, porRellano: x.porRellano, altura: alto, pie, terreno: !apoya });
+          murete.push({ linea: x.linea, porMetro, porRellano: x.porRellano, mayorPorRellano: x.mayor, cotas: pisos.map((p) => p.zRellano!), zPie: zp, largo: Math.hypot(x.linea[1][0] - x.linea[0][0], x.linea[1][1] - x.linea[0][1]), altura: alto, pie, terreno: !apoya });
         }
       }
     }
@@ -507,6 +527,20 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
 }
 
 const niveles0 = (m: ModeloFisico, planta: string): number => cotasPlantas(m.plantas)[m.plantas.findIndex((p) => p.id === planta)] ?? 0;
+
+/**
+ * Lo que tiraría un tramo de su llegada, kN por caso y en horizontal, si los dos forjados sujetasen la
+ * escalera (ES-c): los dos tramos trabajan entonces como una celosía que cuelga el rellano y medio tramo a cada
+ * lado, el de arriba tirando y el de abajo apretando. Se supone que el apoyo del rellano no ayuda: es una cota,
+ * por encima de la malla en todas las formas (`validacion/es/formas.ts`). 0 sin rellano o si éste apoya en
+ * el quiebro, que ya sujeta los tramos.
+ */
+export function tiroSujeta(p: PisoEscalera, e: Escalera): number[] {
+  if (p.zRellano === null || !e.rellano || (e.rellano.en === "arranque" && e.forma === "U")) return p.total.map(() => 0);
+  const tramo = p.franjas[0]!.viga.trozos[0]!.q;
+  const medios = (e.ancho * e.huella * (e.tabicas[0]! - 1 + e.tabicas[1]! - 1)) / 2;
+  return p.total.map((x, k) => (x - tramo[k]! * medios) / 2 / (p.tabica / e.huella));
+}
 
 /** Los límites del DB SUA 1 (4.1 y 4.2; edición leída el 2026-12-25), en m. */
 export const LIMITES_SUA = {
@@ -542,8 +576,8 @@ function avisosSUA(e: Escalera, pisos: readonly PisoEscalera[], meseta: number, 
   return que.size ? [mal("escalera/sua", `no cumple el DB SUA 1 (${e.restringida ? "4.1, uso restringido" : "4.2, uso general"}): ${[...que].join("; ")}`)] : [];
 }
 
-/** Hasta ES2: lo que el programa no hace de una escalera. */
-export const MENSAJE_SIN_COMPROBAR = "Las escaleras están calculadas y su carga va en el edificio, pero ni su losa, ni el murete o la viga del rellano, ni su arranque en el terreno se comprueban: hay que armarlos aparte.";
+/** Hasta ES3: dónde se comprueban, que en la aplicación todavía no se ve. */
+export const MENSAJE_APARTE = "Las escaleras se calculan aparte, y su carga va en el edificio. Su losa, su murete y la viga de su rellano hay que armarlos y comprobarlos: por ahora se hace con el asistente, y la aplicación no lo enseña.";
 
 /** ¿Hay escaleras que resolver? */
 const hay = (m: ModeloFisico): boolean => typeof m === "object" && m !== null && Array.isArray(m.escaleras) && m.escaleras.length > 0;

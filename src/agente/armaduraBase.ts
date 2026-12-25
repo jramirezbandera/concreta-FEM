@@ -8,7 +8,7 @@
  *
  * Puro: sin IO.
  */
-import { deIdPunta, idPunta, erroresArmado, erroresArmadoForjado, erroresArmadoChapa, erroresArmadoViguetas, type ArmadoChapa, type ArmadoViguetas, erroresArmadoViga, erroresPlaca, erroresPunzonamiento, erroresVigaCimentacion, erroresZapata, erroresZapataCombinada, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraPunzonamiento, type PlacaPunzonamiento, type VigaCimentacion, type Zapata, type ZapataCombinada } from "../comprobaciones/armado.ts";
+import { deIdPunta, idPunta, erroresArmado, erroresArmadoForjado, erroresArmadoChapa, erroresArmadoEscalera, type ArmadoEscalera, erroresArmadoViguetas, type ArmadoChapa, type ArmadoViguetas, erroresArmadoViga, erroresPlaca, erroresPunzonamiento, erroresVigaCimentacion, erroresZapata, erroresZapataCombinada, type ArmadoForjado, type ArmadoTramoPilar, type ArmadoVanoViga, type ArmaduraPunzonamiento, type PlacaPunzonamiento, type VigaCimentacion, type Zapata, type ZapataCombinada } from "../comprobaciones/armado.ts";
 import { erroresEncepado, erroresMicropilote, type Encepado, type MicropiloteProyecto } from "../comprobaciones/armadoEncepados.ts";
 import { erroresEncepadoCorrido, type EncepadoCorrido } from "../comprobaciones/armadoEncepadoCorrido.ts";
 import { erroresDatosAcero, type DatosAcero } from "../comprobaciones/acero/datos.ts";
@@ -67,6 +67,8 @@ export interface ArmadoProyecto {
    * hormigonar, la malla de arriba y los negativos sobre los apoyos.
    */
   chapas?: Record<string, ArmadoChapa>;
+  /** ES2: el armado de cada escalera (su id): las barras de abajo, las de arriba y el reparto, y la viga de su rellano si la lleva. */
+  escaleras?: Record<string, ArmadoEscalera>;
   /**
    * CO4: la armadura de punzonamiento de la losa junto a cada pilar (su id), por la planta de la
    * losa. Sin ella, la losa se comprueba ahí sin armadura de punzonamiento.
@@ -373,6 +375,10 @@ export function comprobarArmado(a: ArmadoProyecto | undefined, m: ModeloFisico):
     if (!conChapa.has(id)) r.push({ codigo: "armado/chapa", severidad: "error", mensaje: `Hay puntales y armaduras de chapa colaborante de «${id}», que no es un forjado de chapa del modelo.`, ids: [id] });
     for (const e of erroresArmadoChapa(d)) r.push({ codigo: "armado/barras", severidad: "error", mensaje: `Lo del forjado de chapa ${id} no vale: ${e}.`, ids: [id] });
   }
+  for (const [id, d] of Object.entries(a.escaleras ?? {})) {
+    if (!(m.escaleras ?? []).some((x) => x.id === id)) r.push({ codigo: "armado/escalera", severidad: "error", mensaje: `Hay un armado de escalera de «${id}», que no es una escalera del modelo.`, ids: [id] });
+    for (const e of erroresArmadoEscalera(d)) r.push({ codigo: "armado/barras", severidad: "error", mensaje: `El armado de la escalera ${id} no vale: ${e}.`, ids: [id] });
+  }
   const deMuro = new Map((m.muros ?? []).map((w) => [w.id, w]));
   for (const [id, w] of Object.entries(a.muros ?? {})) {
     const muro = deMuro.get(id);
@@ -458,6 +464,8 @@ export function limpiarArmado(a: ArmadoProyecto | undefined): ArmadoProyecto | u
   for (const id of Object.keys(a.viguetas ?? {}).sort()) viguetas[id] = a.viguetas![id]!;
   const chapas: Record<string, ArmadoChapa> = {};
   for (const id of Object.keys(a.chapas ?? {}).sort()) chapas[id] = a.chapas![id]!;
+  const escaleras: Record<string, ArmadoEscalera> = {};
+  for (const id of Object.keys(a.escaleras ?? {}).sort()) escaleras[id] = a.escaleras![id]!;
   const placas: Record<string, Record<string, PlacaPunzonamiento>> = {};
   for (const id of Object.keys(a.placas ?? {}).sort()) if (Object.keys(a.placas![id] ?? {}).length) placas[id] = a.placas![id]!;
   const punzonamiento: Record<string, Record<string, ArmaduraPunzonamiento>> = {};
@@ -492,6 +500,7 @@ export function limpiarArmado(a: ArmadoProyecto | undefined): ArmadoProyecto | u
     ...(Object.keys(forjados).length ? { forjados } : {}),
     ...(Object.keys(viguetas).length ? { viguetas } : {}),
     ...(Object.keys(chapas).length ? { chapas } : {}),
+    ...(Object.keys(escaleras).length ? { escaleras } : {}),
     ...(Object.keys(punzonamiento).length ? { punzonamiento } : {}),
     ...(Object.keys(placas).length ? { placas } : {}),
     ...(Object.keys(nudosResueltos).length ? { nudosResueltos } : {}),
@@ -583,8 +592,8 @@ export function seguirPilares(a: ArmadoProyecto | undefined, renombres: Readonly
 
 /** Lo mismo con los datos de las piezas de acero, los de las de madera, los de los muros de fábrica, los de incendio y el armado de las viguetas (pilares, vigas, barras, forjados y muros): la renombrada, con su nuevo id; la borrada, fuera. */
 export function seguirAcero(a: ArmadoProyecto | undefined, renombres: ReadonlyMap<string, string>, antes: ModeloFisico, despues: ModeloFisico): ArmadoProyecto | undefined {
-  if (!a?.acero && !a?.madera && !a?.fabrica && !a?.incendio && !a?.viguetas && !a?.chapas) return a;
-  const ids = (m: ModeloFisico) => new Set([...(m.pilares ?? []), ...(m.vigas ?? []), ...(m.barras ?? []), ...(m.panos ?? []), ...(m.losas ?? []), ...(m.muros ?? [])].map((x) => x.id));
+  if (!a?.acero && !a?.madera && !a?.fabrica && !a?.incendio && !a?.viguetas && !a?.chapas && !a?.escaleras) return a;
+  const ids = (m: ModeloFisico) => new Set([...(m.pilares ?? []), ...(m.vigas ?? []), ...(m.barras ?? []), ...(m.panos ?? []), ...(m.losas ?? []), ...(m.muros ?? []), ...(m.escaleras ?? [])].map((x) => x.id));
   const [eran, son] = [ids(antes), ids(despues)];
   let cambia = false;
   const seguir = <T,>(de: Record<string, T> | undefined): Record<string, T> => {
@@ -609,8 +618,8 @@ export function seguirAcero(a: ArmadoProyecto | undefined, renombres: ReadonlyMa
     delete chapas[id];
     cambia = true;
   }
-  const [acero, madera, fabrica, incendio, viguetas] = [seguir(a.acero), seguir(a.madera), seguir(a.fabrica), seguir(a.incendio), seguir(a.viguetas)];
-  return cambia ? limpiarArmado({ ...a, acero, madera, fabrica, incendio, viguetas, chapas }) : a;
+  const [acero, madera, fabrica, incendio, viguetas, escaleras] = [seguir(a.acero), seguir(a.madera), seguir(a.fabrica), seguir(a.incendio), seguir(a.viguetas), seguir(a.escaleras)];
+  return cambia ? limpiarArmado({ ...a, acero, madera, fabrica, incendio, viguetas, chapas, escaleras }) : a;
 }
 
 /** MU3: lo mismo con el armado de los muros: el renombrado, con su nuevo id; el borrado, fuera. */

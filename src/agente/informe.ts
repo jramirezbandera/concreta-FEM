@@ -73,7 +73,7 @@ export interface ParteInforme {
  */
 export interface ComprobacionesInforme {
   /** `vigasCimentacion` (CO5-j): las centradoras y las de atado, que se comprueban con las zapatas. */
-  tipos: { tipo: "pilares" | "vigas" | "losas" | "punzonamiento" | "muros" | "zapatas" | "zapatasCorridas" | "vigasCimentacion" | "encepados"; partes: readonly ParteInforme[] }[];
+  tipos: { tipo: "pilares" | "vigas" | "losas" | "punzonamiento" | "muros" | "zapatas" | "zapatasCorridas" | "vigasCimentacion" | "encepados" | "escaleras"; partes: readonly ParteInforme[] }[];
   avisos: readonly string[];
 }
 
@@ -100,7 +100,7 @@ export interface DatosInforme {
   comprobaciones?: ComprobacionesInforme | "pendiente";
 }
 
-const NOMBRE_TIPO: Record<ComprobacionesInforme["tipos"][number]["tipo"], string> = { pilares: "Pilares (tramos)", encepados: "Encepados de micropilotes", vigas: "Vigas (vanos)", losas: "Losas", punzonamiento: "Punzonamiento (uniones)", muros: "Muros", zapatas: "Zapatas", zapatasCorridas: "Zapatas corridas", vigasCimentacion: "Vigas de cimentación" };
+const NOMBRE_TIPO: Record<ComprobacionesInforme["tipos"][number]["tipo"], string> = { pilares: "Pilares (tramos)", encepados: "Encepados de micropilotes", vigas: "Vigas (vanos)", losas: "Losas", punzonamiento: "Punzonamiento (uniones)", muros: "Muros", zapatas: "Zapatas", zapatasCorridas: "Zapatas corridas", vigasCimentacion: "Vigas de cimentación", escaleras: "Escaleras" };
 
 type EstadoParte = "sin comprobar" | "no se comprueba" | "sin armado" | "no cumple" | "cumple, con algo sin comprobar" | "cumple";
 

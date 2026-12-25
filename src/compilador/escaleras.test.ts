@@ -338,7 +338,7 @@ describe("en el agente", () => {
     const r = consultar(q, "escaleras", op);
     if (!r.valido) throw new Error(JSON.stringify(r.diagnosticos));
     const [x] = r.valor as EscaleraConsulta[];
-    expect(r.diagnosticos.map((d) => d.codigo)).toEqual(["escalera/sin-comprobar"]);
+    expect(r.diagnosticos.map((d) => d.codigo)).toEqual([]);
     const f = x!.pisos[0]!.franjas[0]!;
     const c = q.escaleras[0]!.pisos[0]!.franjas[0]!.viga;
     const R = c.reacciones.map((y) => y[0]!);

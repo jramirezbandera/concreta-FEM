@@ -8,10 +8,9 @@
  * de las combinaciones sólo cuentan los factores de sus tres casos.
  */
 import type { Consultas } from "../compilador/consultas.ts";
-import { MENSAJE_SIN_COMPROBAR, type EscaleraCalculada, type FranjaEscalera } from "../compilador/escaleras.ts";
+import type { EscaleraCalculada, FranjaEscalera } from "../compilador/escaleras.ts";
 import type { Vec2 } from "../compilador/fisico.ts";
 import { cortante, estacionesViga, momento } from "../compilador/vigaQuebrada.ts";
-import type { Diagnostico } from "../motor/diagnosticos.ts";
 import type { ConjuntoCombinaciones } from "./combinaciones.ts";
 import type { Respuesta } from "./consultas.ts";
 
@@ -54,15 +53,7 @@ export function escaleras(q: Consultas, conjunto: ConjuntoCombinaciones, o: { id
   if (!todas.length) return mal("consulta/sin-escaleras", "El modelo no tiene escaleras.");
   const xs = o.id ? todas.filter((x) => x.escalera.id === o.id) : todas;
   if (!xs.length) return mal("consulta/objeto", `No hay ninguna escalera «${o.id}». Las del modelo: ${todas.map((x) => x.escalera.id).join(", ")}.`);
-  const diagnosticos: Diagnostico[] = [
-    {
-      codigo: "escalera/sin-comprobar",
-      severidad: "aviso",
-      mensaje: MENSAJE_SIN_COMPROBAR,
-      ids: xs.map((x) => x.escalera.id),
-    },
-  ];
-  return { valido: true, valor: xs.map((x) => una(q, conjunto, x)), diagnosticos };
+  return { valido: true, valor: xs.map((x) => una(q, conjunto, x)), diagnosticos: [] };
 }
 
 function una(q: Consultas, conjunto: ConjuntoCombinaciones, x: EscaleraCalculada): EscaleraConsulta {

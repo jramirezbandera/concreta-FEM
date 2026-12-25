@@ -490,6 +490,49 @@ export function erroresArmadoChapa(a: ArmadoChapa): string[] {
   return r;
 }
 
+// ─── Escaleras (ES2) ────────────────────────────────────────────────────────────────────────────
+
+/** ES2: el armado de una escalera, el mismo en todas sus plantas y tramos. */
+export interface ArmadoEscalera {
+  /** Las barras de abajo, a lo largo de los tramos. */
+  inferior: BarrasCada;
+  /** Las de arriba, a lo largo de los tramos: corridas. */
+  superior: BarrasCada;
+  /** El reparto, a través, por dentro de las otras y en las dos caras. */
+  reparto: BarrasCada;
+  /** Las de abajo del rellano a través, si apoya en sus lados; sin ellas, el reparto. */
+  rellano?: BarrasCada;
+  /** La viga del rellano entre dos pilares. */
+  viga?: ArmadoVanoViga;
+  /** Lo que ha puesto el usuario («inferior», «superior», «reparto», «rellano»): «Proponer» lo conserva. */
+  fijas?: string[];
+}
+
+export const BARRAS_ESCALERA = ["inferior", "superior", "reparto", "rellano"] as const;
+
+/** «Ø12/150 abajo · Ø10/200 arriba · reparto Ø8/200». */
+export function textoArmadoEscalera(a: ArmadoEscalera): string {
+  const b = (x: BarrasCada) => `Ø${x.diametro}/${x.separacion}`;
+  return [`${b(a.inferior)} abajo`, `${b(a.superior)} arriba`, `reparto ${b(a.reparto)}`, a.rellano ? `rellano a través ${b(a.rellano)}` : null].filter(Boolean).join(" · ");
+}
+
+/** Lo que no vale del armado de una escalera, en palabras; vacío si es un dato admisible. */
+export function erroresArmadoEscalera(a: ArmadoEscalera): string[] {
+  if (!a || typeof a !== "object") return ["tiene que ser { inferior, superior, reparto, rellano?, viga? }"];
+  const r: string[] = erroresFijas(a);
+  for (const k of BARRAS_ESCALERA) {
+    const b = a[k];
+    if (b === undefined) {
+      if (k !== "rellano") r.push(`falta la armadura «${k}»`);
+      continue;
+    }
+    if (!DIAMETROS.includes(b?.diametro)) r.push(`${k}: Ø${String(b?.diametro)} no es un diámetro (${DIAMETROS.join(", ")})`);
+    if (!(Number.isFinite(b?.separacion) && b.separacion > 0)) r.push(`${k}: la separación ${String(b?.separacion)} no vale (mm, > 0)`);
+  }
+  if (a.viga !== undefined) for (const e of erroresArmadoViga(a.viga)) r.push(`la viga del rellano: ${e}`);
+  return r;
+}
+
 // ─── Forjados (CO3) ─────────────────────────────────────────────────────────────────────────────
 
 /** Las cuatro armaduras de una losa: X (su dirección 1) o Y (la 2), inferior o superior (las de `agente/armaduraBase.ts`). */
