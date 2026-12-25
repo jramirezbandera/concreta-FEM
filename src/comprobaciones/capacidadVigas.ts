@@ -206,7 +206,8 @@ export function capacidadPortico(p: Portico, d: DespiecePortico, datos: DatosDes
       const VRd = Math.max(0, Math.min(vrd(s.inf, s.oInf), vrd(s.sup, s.oSup)));
       V.push({ x, max: VRd, min: -VRd });
       const t = torsionRC({ b: g.b, h: g.h, fck: g.fck, fyk, cPrima: datos.recubrimiento + oc + Math.max(s.oInf, s.oSup, 12) / 2 });
-      const TRds = t && c && c.separacion > 0 ? (2 * t.Ak * (getBarArea(c.diametro) / c.separacion) * t.fyd * t.cotTheta) / 1e6 : 0;
+      // (un gancho de una rama no arma a torsión)
+      const TRds = t && c && ramasDe(c) >= 2 && c.separacion > 0 ? (2 * t.Ak * (getBarArea(c.diametro) / c.separacion) * t.fyd * t.cotTheta) / 1e6 : 0;
       const TRd = t ? Math.min(TRds, t.TRdMax) : 0;
       T.push({ x, max: TRd, min: -TRd });
     }

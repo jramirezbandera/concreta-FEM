@@ -1865,7 +1865,7 @@
         "separacion"
       ],
       "additionalProperties": false,
-      "description": "Los cercos de una viga: con sus ramas verticales (por defecto, 2)."
+      "description": "Los cercos de una viga: con sus ramas verticales (por defecto, 2; 1, un gancho, sólo con una barra por cara: CO2-p)."
     },
     "ChapaColaborante": {
       "type": "object",

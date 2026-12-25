@@ -20,6 +20,7 @@
  *  - la torsión (CO-h, `torsion.ts`): la de equilibrio se comprueba, y también la que pasa del torsor de
  *    fisuración sin que se sepa de qué es (F20); la de compatibilidad, por debajo de él, se da;
  *  - la tracción sola y la flexión con tracción, con el M–N del módulo (`beamMNCapacity`);
+ *  - con una sola barra por cara (CO2-p), que la viga sea estrecha; los ganchos de una rama no arman a torsión;
  *  - en una viga peraltada, los cercos de los que cuelga el forjado, además de los del cortante y la
  *    torsión (`suspension.ts`).
  *
@@ -36,7 +37,7 @@ import { getBarArea } from "../concreta/data/rebar.ts";
 import { wkMax } from "../concreta/data/factors.ts";
 import { dec } from "../concreta/lib/units/format.ts";
 import type { RCBeamInputs } from "../concreta/data/defaults.ts";
-import { gruposDe, inferiorDeZona, ramasDe, superiorDeZona, type ArmadoViga, type BarrasSeccion, type CercosViga } from "../armado.ts";
+import { ANCHO_UNA_BARRA, gruposDe, inferiorDeZona, ramasDe, superiorDeZona, unaBarra, type ArmadoViga, type BarrasSeccion, type CercosViga } from "../armado.ts";
 import type { DemandasVano, DemandasViga, DemandasZona, ExtremoViga, FlechaVano, ZonaViga } from "../demandas/vigas.ts";
 import { filasSismoViga, motivoVigaDuctil, MU_ALTA } from "../sismoArmado.ts";
 import { losQueMandan, TRACCION_MINIMA, type InteraccionZona } from "../demandas/interaccion.ts";
@@ -377,6 +378,12 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
     return acabar();
   }
   if (d.peraltada && v.zonas.some((z) => !z.suspension)) pendiente("la viga es peraltada y el forjado cuelga de ella: sin la carga que le llega, los cercos que la suben hasta la cara superior (CE Anejo 19 §6.2.1(9)) no se comprueban");
+  // CO2-p: una sola barra por cara, sólo en una viga estrecha
+  if (unaBarra(a)) {
+    const cabe = g.b <= ANCHO_UNA_BARRA + 1e-6;
+    const descripcion = "Una sola barra por cara, con ganchos de una rama: sólo en una viga estrecha";
+    anotar("una-barra", { id: "una-barra", description: descripcion, value: `b = ${dec(g.b, 0)} mm`, limit: `<= ${ANCHO_UNA_BARRA} mm`, utilization: cabe ? 0 : g.b / ANCHO_UNA_BARRA, status: cabe ? "neutral" : "fail", ...(cabe ? { neutral: true } : {}), article: "CE Anejo 19 §8.5(1) (el ancho, criterio propio)" }, "seccion", descripcion);
+  }
   const mat = getConcrete(g.fck);
   const sinEls = v.zonas.some((z) => !z.cpPositivo || !z.cpNegativo);
   if (sinEls) pendiente("sin combinaciones de ELS (casos sin su acción): la fisuración no se comprueba");
@@ -556,6 +563,9 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
       else if (!v.torsionEquilibrio && !v.torsionAplicada && !torsionAlta) {
         const sec = z.torsion.esfuerzos[4]! >= 0 ? r.vano : r.apoyo;
         anotar(`${z.zona}/torsion-compatibilidad`, filaTorsionCompatibilidad(t, z.torsion.valor, Math.abs(z.torsion.esfuerzos[2]!), sec.VRdc), grupoCercos, `${nombre}: Torsion de compatibilidad (no se comprueba)`, z.zona, z.torsion);
+      } else if (ramasDe(cercos) < 2) {
+        const descripcion = "Cercos a torsion: hacen falta cerrados, con dos barras por cara";
+        anotar(`${z.zona}/torsion-cercos`, { id: "torsion-cercos", description: descripcion, value: "ganchos de una rama", limit: "cerrados", utilization: Infinity, status: "fail", article: "CE Anejo 19 §9.2.3(1)" }, "seccion", `${nombre}: ${descripcion}`, z.zona, z.torsion);
       } else {
         // Las barras, a lo largo del perímetro: en cada cara y entre las dos (con las de piel)
         const libre = (b: BarrasSeccion) => (g.b - 2 * (a.recubrimiento + cercos.diametro) - b.diametro) / Math.max(1, barrasDe(b) - 1);

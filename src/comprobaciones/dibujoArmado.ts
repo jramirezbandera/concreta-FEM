@@ -36,7 +36,7 @@ export interface SeccionArmada {
   /** El nombre de cada dimensión: en un pilar, x es el canto h e y el ancho b (como en planta con giro 0); en una viga, x es b e y es h. */
   cotas: { x: string; y: string };
   /** El cerco: su Ø y lo que mide su eje, mm (a recubrimiento + Ø/2 de las caras). */
-  cerco: { diametro: number; ancho: number; alto: number } | null;
+  cerco: { diametro: number; ancho: number; alto: number; /** CO2-p: no es un cerco cerrado sino un gancho de una rama; su eje, mm. */ gancho?: [number, number][] } | null;
   /** Las ramas interiores de los cercos de una viga con más de dos: la x de cada una, mm. */
   ramas: number[];
   /** Los cercos interiores y las horquillas de un pilar: el eje de cada pieza, mm. */
@@ -169,9 +169,16 @@ export function seccionVigaArmada(g: { b: number; h: number }, a: Partial<Armado
     for (const sx of [-1, 1]) for (const y of entre(y0, y1, piel.n)) barras.push({ x: sx * (b / 2 - hasta(piel.diametro)), y, diametro: piel.diametro, grupo: "piel" });
   }
   const ejeX = b - 2 * recubrimiento - oc;
+  const ejeY = h - 2 * recubrimiento - oc;
+  // De una rama: por un lado de las barras, y doblado sobre la de arriba y la de abajo
+  const gancho = (): [number, number][] => {
+    const x = Math.max(0, ...barras.map((q) => q.diametro)) / 2 + oc / 2;
+    const vuelta = Math.min(Math.max(10 * oc, 70), ejeY / 3);
+    return [[x, ejeY / 2 - vuelta], [x, ejeY / 2], [-x, ejeY / 2], [-x, -ejeY / 2], [x, -ejeY / 2], [x, -ejeY / 2 + vuelta]];
+  };
   const ramas = z.cercos ? entre(-ejeX / 2, ejeX / 2, Math.max(0, ramasDe(z.cercos) - 2)) : [];
   if (demasiadoJuntas(barras)) avisos.push("Hay barras a menos de su separación mínima (la mayor de Ø y 20 mm): no caben en una capa.");
-  return { forma: "rectangular", ancho: b, alto: h, cotas: { x: "b", y: "h" }, cerco: oc ? { diametro: oc, ancho: ejeX, alto: h - 2 * recubrimiento - oc } : null, ramas, barras, avisos };
+  return { forma: "rectangular", ancho: b, alto: h, cotas: { x: "b", y: "h" }, cerco: oc ? { diametro: oc, ancho: ejeX, alto: ejeY, ...(ramasDe(z.cercos!) < 2 ? { gancho: gancho() } : {}) } : null, ramas, barras, avisos };
 }
 
 // ─── El tramo de un pilar, en alzado ────────────────────────────────────────────────────────────

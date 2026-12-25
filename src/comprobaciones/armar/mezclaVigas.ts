@@ -141,7 +141,7 @@ export function mezclarPortico(p: Portico, armados: Record<string, ArmadoVanoVig
       const campo = (v.invertida ? l === 0 : l === 1) ? ("superiorFin" as const) : ("superiorInicio" as const);
       const x = libres.get(v.clave);
       const g = x && geometriaViga(x.d);
-      if (!x || !g || "motivo" in g || esFija(x.armado, campo) || esFija(x.armado, REFUERZO_DE[campo])) {
+      if (!x || !g || "motivo" in g || x.armado.superior.n < 2 || esFija(x.armado, campo) || esFija(x.armado, REFUERZO_DE[campo])) {
         vecino = armados[v.clave]?.[REFUERZO_DE[campo]];
         return [];
       }
@@ -204,7 +204,7 @@ export function mezclarPortico(p: Portico, armados: Record<string, ArmadoVanoVig
   for (const v of p.vanos) {
     const x = libres.get(v.clave);
     const g = x && geometriaViga(x.d);
-    if (!x || !g || "motivo" in g || x.armado.refuerzoInferior || esFija(x.armado, "refuerzoInferior")) continue;
+    if (!x || !g || "motivo" in g || x.armado.inferior.n < 2 || x.armado.refuerzoInferior || esFija(x.armado, "refuerzoInferior")) continue;
     const a = armadoViga(x.armado, datos);
     const L = new Map(DIAMETROS_VIGA.map((o) => [o as number, largos(v, o)]));
     const kg = (b: BarrasCara, que: "corrida" | "refuerzo") => b.n * pesoBarra(b.diametro) * (L.get(b.diametro)?.[que] ?? 0);

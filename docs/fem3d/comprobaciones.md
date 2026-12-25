@@ -2204,3 +2204,26 @@ Visto al probar §8.66 con la cubierta de la vivienda a 35 cm: lo propuesto para
 **La causa:** los cercos se eligen antes que los refuerzos. Un refuerzo grueso en segunda capa baja el canto útil y, con él, el límite 0,75·d; la pasada de después sólo miraba la resistencia a cortante.
 
 **Ahora** (`repasarCercos`, `armar/losas.ts`), las zonas que dejan de cumplir alguna regla de sus cercos buscan otros en la tabla; si ninguno vale, se dice. Las demás no cambian. En ese caso, las cuatro zonas que pisa el Ø20 pasan de cØ6/200 a cØ6/150. Las referencias de CO3, CO4 y LI5, idénticas. Prueba: `armar/huecos.test.ts`.
+
+### 8.69 CO2-p: las vigas estrechas, con una sola barra por cara (2026-12-25)
+
+De la prueba de uso: una pérgola con vigas de 12 × 30. «Proponer» decía que no caben dos barras y el armado escrito, 1Ø16 arriba y abajo, no se admitía («una en cada esquina del cerco»).
+
+**La regla de las dos barras no es de la norma:** la norma no pide un número de barras por cara. Pide una barra dentro de cada doblez de los cercos (CE A19 §8.5(1)), y con un cerco cerrado son dos arriba y dos abajo. Con un gancho de una rama que abraza la de arriba y la de abajo basta una en cada cara.
+
+**Lo que se admite:** una barra arriba y otra abajo, a la vez, con `ramas: 1` en todos los cercos y sin refuerzos (en un apoyo, `superiorInicio` o `superiorFin` de una barra más gruesa). Al escribir una y una en la app, los cercos pasan solos a ganchos; al volver a dos, a cerrados (`cercosSegunBarras`).
+
+**Lo que se comprueba:**
+- **el cortante y la cuantía mínima,** con una rama;
+- **el ancho:** hasta 15 cm (`ANCHO_UNA_BARRA`, criterio propio). En una viga más ancha no cumple (fila `una-barra`);
+- **la torsión que hay que armar:** no cumple, porque pide cercos cerrados;
+- **de lado** (CO2-o), las dos barras a medio ancho y sin ramas horizontales;
+- **con el sismo desde 0,16 g,** una viga principal sigue pidiendo 2Ø16.
+
+**Al proponer,** sólo si en el ancho no caben dos barras (`tablaUnaBarra`) o si el usuario ha puesto una. Lo demás propone lo de siempre. De paso, dos barras puestas por el usuario donde la tabla no tiene ninguna ya no dejan el vano sin propuesta: con 30 mm de recubrimiento, 2Ø12 y cØ6 en 12 cm quedan a 24 mm, 1 mm menos que los 25 de la tabla (árido de 20 más 5), y la comprobación los admite desde 20.
+
+**El dibujo:** el gancho, en la sección, en los planos y en el 3D; el despiece lo mide y lo llama «ganchos».
+
+**Validación:** `unaBarra.test.ts` (el dato, la propuesta, MRd y la cuantía de una rama a mano, lo que no vale y el dibujo). Las referencias congeladas no cambian.
+
+**Por confirmar por el usuario:** los 15 cm.

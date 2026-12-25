@@ -212,7 +212,7 @@ export function erroresArmado(t: ArmadoTramoPilar): string[] {
 
 // ─── Vigas (CO2) ────────────────────────────────────────────────────────────────────────────────
 
-/** Los cercos de una viga: con sus ramas verticales (por defecto, 2). */
+/** Los cercos de una viga: con sus ramas verticales (por defecto, 2; 1, un gancho, sólo con una barra por cara: CO2-p). */
 export interface CercosViga extends Cercos {
   ramas?: number;
 }
@@ -275,6 +275,38 @@ export function armadoViga(t: ArmadoVanoViga, d?: DatosArmado): ArmadoViga {
 }
 
 export const ramasDe = (c: CercosViga): number => c.ramas ?? 2;
+
+// ─── Una sola barra por cara (CO2-p, §8.69) ────────────────────────────────────────────────────────
+
+/**
+ * El ancho hasta el que una viga puede llevar una sola barra por cara, mm: una viga estrecha (una pérgola,
+ * una celosía) en la que no caben dos. Criterio propio: la norma no pide un número de barras, pide una
+ * dentro de cada doblez de los cercos (CE A19 §8.5(1)).
+ */
+export const ANCHO_UNA_BARRA = 150;
+
+const CERCOS_VANO = ["cercos", "cercosInicio", "cercosFin"] as const;
+
+/** ¿Lleva una sola barra corrida arriba y otra abajo? */
+export const unaBarra = (a: Partial<ArmadoVanoViga> | null | undefined): boolean => a?.inferior?.n === 1 && a.superior?.n === 1;
+
+/**
+ * El armado de un vano con los cercos que pide su número de barras: con una sola por cara, ganchos de una
+ * rama (si no se han escrito otras); con dos o más, nunca de una. Lo demás, tal cual.
+ */
+export function cercosSegunBarras<T extends Partial<ArmadoVanoViga>>(a: T): T {
+  const una = unaBarra(a);
+  const r = { ...a };
+  let cambia = false;
+  for (const k of CERCOS_VANO) {
+    const c = a[k];
+    if (!c || !(una ? c.ramas === undefined : c.ramas === 1)) continue;
+    const { ramas: _r, ...resto } = c;
+    r[k] = una ? { ...resto, ramas: 1 } : resto;
+    cambia = true;
+  }
+  return cambia ? r : a;
+}
 
 // ─── Las barras de una cara con diámetros distintos (CO2-m, §8.57) ─────────────────────────────────
 
@@ -368,12 +400,14 @@ export function areaVano(t: ArmadoVanoViga): number {
 /** Lo que no vale del armado de un vano de viga, en palabras; vacío si es un dato admisible. */
 export function erroresArmadoViga(t: ArmadoVanoViga): string[] {
   const r: string[] = erroresFijas(t);
-  const barras = (c: BarrasCara | undefined, que: string, obligatoria: boolean, minimo = 2) => {
+  // CO2-p: una sola barra por cara, con ganchos de una rama
+  const una = unaBarra(t);
+  const barras = (c: BarrasCara | undefined, que: string, obligatoria: boolean, minimo = una ? 1 : 2) => {
     if (!c) {
       if (obligatoria) r.push(`falta ${que}`);
       return;
     }
-    if (!(Number.isInteger(c.n) && c.n >= minimo)) r.push(`${que}: ${String(c.n)} barras no vale (un entero ≥ ${minimo}${minimo > 1 ? ": una en cada esquina del cerco" : ""})`);
+    if (!(Number.isInteger(c.n) && c.n >= minimo)) r.push(c.n === 1 ? `${que}: con una sola barra, la otra cara también lleva una (y los cercos son ganchos de una rama); si no, al menos dos, una en cada esquina del cerco` : `${que}: ${String(c.n)} barras no vale (un entero ≥ ${minimo}${minimo > 1 ? ": una en cada esquina del cerco" : ""})`);
     if (!DIAMETROS.includes(c.diametro)) r.push(`${que}: Ø${String(c.diametro)} no es un diámetro de barra (${DIAMETROS.join(", ")})`);
   };
   const cercos = (c: CercosViga | undefined, que: string, obligatorios: boolean) => {
@@ -383,8 +417,13 @@ export function erroresArmadoViga(t: ArmadoVanoViga): string[] {
     }
     if (!DIAMETROS.includes(c.diametro)) r.push(`${que}: Ø${String(c.diametro)} no es un diámetro de barra (${DIAMETROS.join(", ")})`);
     if (!(Number.isFinite(c.separacion) && c.separacion > 0)) r.push(`${que}: la separación ${String(c.separacion)} no vale (mm, > 0)`);
-    if (c.ramas !== undefined && !(Number.isInteger(c.ramas) && c.ramas >= 2)) r.push(`${que}: ${String(c.ramas)} ramas no vale (un entero ≥ 2)`);
+    if (una) {
+      if (ramasDe(c) !== 1) r.push(`${que}: con una sola barra por cara son ganchos de una rama (ramas: 1), que un cerco cerrado pide una barra en cada esquina`);
+    } else if (c.ramas !== undefined && !(Number.isInteger(c.ramas) && c.ramas >= 2)) r.push(`${que}: ${String(c.ramas)} ramas no vale (un entero ≥ 2${c.ramas === 1 ? "; una, sólo con una sola barra por cara" : ""})`);
   };
+  if (una)
+    for (const [b, que] of [[t.superiorInicio, "la superior del inicio"], [t.superiorFin, "la superior del fin"], [t.refuerzoInicio, "el refuerzo superior del inicio"], [t.refuerzoFin, "el refuerzo superior del fin"], [t.refuerzoInferior, "el refuerzo inferior"]] as const)
+      if (b && (b.n > 1 || que.startsWith("el refuerzo"))) r.push(`${que}: con una sola barra por cara no caben más; suba su diámetro o ponga dos corridas`);
   barras(t.inferior, "la armadura inferior", true);
   barras(t.superior, "la armadura superior", true);
   barras(t.superiorInicio, "la armadura superior del inicio", false);

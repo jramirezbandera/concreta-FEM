@@ -19,6 +19,8 @@
  *    caben a 60 mm o más entre ejes). Primero los de 2 ramas, de menos a más acero, y luego los de
  *    más: sólo llevan más de dos las vigas que lo necesitan (una plana, por la separación
  *    transversal de 0,75·d del §9.2.2(8));
+ *  - una sola barra por cara (CO2-p), si en el ancho no caben dos (o si el usuario ha puesto una): del 12 al
+ *    25, con ganchos de una rama en lugar de cercos. Sólo en vigas de hasta `ANCHO_UNA_BARRA`;
  *  - piel: de 0 a 5 barras Ø12 por cara lateral (sólo las pide la torsión de equilibrio).
  * La armadura superior de un apoyo no baja de la corrida, ni sus cercos de los del centro.
  *
@@ -29,7 +31,7 @@
  * tabla, aunque no fueran de ella, y se propone lo demás. Si una se queda corta, lo demás se propone
  * igual y `aviso` dice cuál y por qué; lo que falla por ella no pasa a otra armadura.
  */
-import { armadoViga, ramasDe, REFUERZO_DE, textoBarras, type ArmadoVanoViga, type BarrasCara, type CercosViga, type DatosArmado } from "../armado.ts";
+import { ANCHO_UNA_BARRA, armadoViga, ramasDe, REFUERZO_DE, textoBarras, type ArmadoVanoViga, type BarrasCara, type CercosViga, type DatosArmado } from "../armado.ts";
 import { conMarcas, esFija, motivoConFijas } from "../fijas.ts";
 import { comprobarVano, geometriaViga, type ComprobacionVano, type FilaViga, type GrupoArmado } from "../comprobar/vigas.ts";
 import type { DemandasVano, DemandasViga } from "../demandas/vigas.ts";
@@ -64,13 +66,21 @@ export function tablaBarras(b: number, recubrimiento: number, ademas: readonly B
     .map((x) => x.t);
 }
 
+/** CO2-p: una sola barra por cara, para una viga estrecha en la que no caben dos. */
+export function tablaUnaBarra(b: number, recubrimiento: number, ademas: readonly BarrasCara[] = []): BarrasCara[] {
+  const hueco = b - 2 * recubrimiento - 2 * DIAMETROS_CERCO[0];
+  const tabla: BarrasCara[] = DIAMETROS_VIGA.filter((d) => d <= hueco + 1e-9).map((diametro) => ({ n: 1, diametro }));
+  for (const x of ademas) if (!tabla.some((y) => iguales(x, y))) tabla.push({ n: x.n, diametro: x.diametro });
+  return tabla.sort((p, q) => p.diametro - q.diametro);
+}
+
 export const RAMAS_CERCO = [2, 3, 4, 6] as const;
 /** Separación mínima entre los ejes de dos ramas de un cerco, mm. */
 export const SEPARACION_RAMAS = 60;
 
 /** Los cercos de una viga de ancho b (mm): de menos a más ramas y, con las mismas, de menos a más acero por metro (a igual acero, más separados), con los de Ø12 detrás de los de hasta Ø10 (`CERCO_HABITUAL`). */
-export function tablaCercos(b: number, recubrimiento: number, ademas: readonly CercosViga[] = []): CercosViga[] {
-  const ramas = RAMAS_CERCO.filter((r) => r === 2 || (b - 2 * recubrimiento - DIAMETROS_CERCO[0]) / (r - 1) >= SEPARACION_RAMAS);
+export function tablaCercos(b: number, recubrimiento: number, ademas: readonly CercosViga[] = [], ganchos = false): CercosViga[] {
+  const ramas = ganchos ? [1] : RAMAS_CERCO.filter((r) => r === 2 || (b - 2 * recubrimiento - DIAMETROS_CERCO[0]) / (r - 1) >= SEPARACION_RAMAS);
   const tabla: CercosViga[] = [];
   for (const r of ramas) for (const diametro of DIAMETROS_CERCO) for (const separacion of SEPARACIONES_CERCO) tabla.push({ diametro, separacion, ...(r !== 2 ? { ramas: r } : {}) });
   for (const x of ademas) if (!tabla.some((y) => mismosCercos(x, y))) tabla.push({ ...x });
@@ -148,12 +158,24 @@ export function proponerVano(d: DemandasViga, v: DemandasVano, datos?: DatosArma
   const rec = armadoViga({ inferior: { n: 2, diametro: 12 }, superior: { n: 2, diametro: 12 }, cercos: { diametro: 6, separacion: 300 } }, datos).recubrimiento;
   // Lo del usuario entra en su tabla: así tiene un puesto, y los de los apoyos se ordenan con él
   const u = op.usuario;
-  const suya = (k: Grupo) => (esFija(u, k) ? u![k] : undefined);
-  const deTabla = tablaBarras(g.b, rec);
-  const barras = tablaBarras(g.b, rec, (["inferior", "superior", "superiorInicio", "superiorFin"] as const).flatMap((k) => suya(k) as BarrasCara | undefined ?? []));
-  const cercosTabla = tablaCercos(g.b, rec);
-  const cercos = tablaCercos(g.b, rec, (["cercos", "cercosInicio", "cercosFin"] as const).flatMap((k) => suya(k) as CercosViga | undefined ?? []));
-  if (!deTabla.length) return { armado: null, comprobacion: null, probados: 0, motivo: `en el ancho de ${Math.round(g.b)} mm no caben dos barras con ese recubrimiento` };
+  const deUsuario = (["inferior", "superior", "superiorInicio", "superiorFin"] as const).flatMap((k) => (esFija(u, k) ? (u![k] ?? []) : []));
+  const dos = tablaBarras(g.b, rec);
+  // CO2-p: una sola barra por cara, si no caben dos o si el usuario ha puesto una
+  const una = deUsuario.some((x) => x.n === 1) || (!dos.length && !deUsuario.length && g.b <= ANCHO_UNA_BARRA + 1e-6);
+  if (una && (deUsuario.some((x) => x.n > 1) || (["refuerzoInicio", "refuerzoFin", "refuerzoInferior"] as const).some((k) => esFija(u, k) && u![k])))
+    return { armado: null, comprobacion: null, probados: 0, motivo: "con una sola barra en una cara, la otra también lleva una y no hay refuerzos: suelte o cambie lo que ha fijado usted" };
+  /** Los cercos del usuario, con las ramas que pide su número de barras. */
+  const conRamas = ({ ramas, ...c }: CercosViga): CercosViga => (una ? { ...c, ramas: 1 } : ramas === undefined || ramas === 1 ? c : { ...c, ramas });
+  const suya = (k: Grupo) => {
+    const x = esFija(u, k) ? u![k] : undefined;
+    return x && "separacion" in x ? conRamas(x) : x;
+  };
+  // Con dos del usuario donde la tabla no tiene ninguna, valen las suyas: lo dice la comprobación
+  const deTabla = una ? tablaUnaBarra(g.b, rec) : dos.length ? dos : deUsuario;
+  const barras = una ? tablaUnaBarra(g.b, rec, deUsuario) : tablaBarras(g.b, rec, deUsuario);
+  const cercosTabla = tablaCercos(g.b, rec, [], una);
+  const cercos = tablaCercos(g.b, rec, (["cercos", "cercosInicio", "cercosFin"] as const).flatMap((k) => suya(k) as CercosViga | undefined ?? []), una);
+  if (!deTabla.length) return { armado: null, comprobacion: null, probados: 0, motivo: `en el ancho de ${Math.round(g.b)} mm no ${una || g.b <= ANCHO_UNA_BARRA ? "cabe ni una barra" : "caben dos barras"} con ese recubrimiento` };
   const limite: Record<Grupo, number> = { inferior: barras.length, superior: barras.length, superiorInicio: barras.length, superiorFin: barras.length, cercos: cercos.length, cercosInicio: cercos.length, cercosFin: cercos.length, piel: PIEL_MAXIMO + 1 };
   const p: PosicionesVano = { inferior: 0, superior: 0, superiorInicio: 0, superiorFin: 0, cercos: 0, cercosInicio: 0, cercosFin: 0, piel: 0 };
   // Las zonas fijas: su posición en la tabla, que no se mueve
@@ -327,7 +349,7 @@ export function unificarApoyo(izq: LadoApoyo, der: LadoApoyo, datos?: DatosArmad
   if (iguales(zi, zd) || (!izq.libre && !der.libre)) return [null, null];
   const tabla = (x: LadoApoyo): BarrasCara[] => {
     const g = x.libre && geometriaViga(x.libre.d);
-    return g && !("motivo" in g) ? tablaBarras(g.b, armadoViga(x.armado, datos).recubrimiento) : [];
+    return g && !("motivo" in g) ? (x.armado.superior.n === 1 ? tablaUnaBarra : tablaBarras)(g.b, armadoViga(x.armado, datos).recubrimiento) : [];
   };
   /**
    * El armado de un lado con T en su zona y su comprobación; null si no se puede. Primero, sólo esa

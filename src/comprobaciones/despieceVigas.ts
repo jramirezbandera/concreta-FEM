@@ -164,11 +164,12 @@ function orientar(a: Partial<ArmadoVanoViga> | null | undefined, invertida: bool
   };
 }
 
-/** El desarrollo de un cerco de una viga b × h (mm) con sus ramas, m: el cerco de fuera, otro por cada par de ramas de más y una horquilla por la impar, cada uno con dos ganchos. */
+/** El desarrollo de un cerco de una viga b × h (mm) con sus ramas, m: el cerco de fuera, otro por cada par de ramas de más y una horquilla por la impar, cada uno con dos ganchos. De una sola rama, es la horquilla sola. */
 export function desarrolloCerco(g: { b: number; h: number }, c: CercosViga, recubrimiento: number): number {
   const o = c.diametro;
   const [bw, hw] = [Math.max(g.b - 2 * recubrimiento - o, 0), Math.max(g.h - 2 * recubrimiento - o, 0)];
   const ganchos = 2 * Math.max(10 * o, 70);
+  if (ramasDe(c) < 2) return (hw + ganchos) / 1000;
   const de = ramasDe(c) - 2;
   const dentro = Math.floor(de / 2) * (2 * (bw / 3 + hw) + ganchos) + (de % 2) * (hw + ganchos);
   return (2 * (bw + hw) + ganchos + dentro) / 1000;
@@ -442,7 +443,7 @@ export function despiecePortico(p: Portico, armados: Readonly<Record<string, Par
   const NOMBRE: Record<BarraDespiece["papel"], string> = { vano: "inferior", centro: "inferior de refuerzo", corrida: "superior corrida", apoyo: "superior de apoyo", piel: "de piel" };
   const medicion: FilaMedicion[] = [
     ...barras.map((b) => ({ marca: String(b.marca), que: NOMBRE[b.papel], n: b.n, diametro: b.diametro, largo: b.largo, total: cm(b.n * b.largo), kg: b.n * b.largo * pesoBarra(b.diametro) })),
-    ...cercos.map((c, i) => ({ marca: `c${i + 1}`, que: `cercos cada ${c.cercos.separacion} mm${ramasDe(c.cercos) !== 2 ? `, ${ramasDe(c.cercos)} ramas` : ""}`, n: c.n, diametro: c.cercos.diametro, largo: c.largo, total: cm(c.n * c.largo), kg: c.n * c.largo * pesoBarra(c.cercos.diametro) })),
+    ...cercos.map((c, i) => ({ marca: `c${i + 1}`, que: `${ramasDe(c.cercos) < 2 ? "ganchos" : "cercos"} cada ${c.cercos.separacion} mm${ramasDe(c.cercos) > 2 ? `, ${ramasDe(c.cercos)} ramas` : ""}`, n: c.n, diametro: c.cercos.diametro, largo: c.largo, total: cm(c.n * c.largo), kg: c.n * c.largo * pesoBarra(c.cercos.diametro) })),
   ];
   const por = new Map<number, number>();
   for (const f of medicion) por.set(f.diametro, (por.get(f.diametro) ?? 0) + f.kg);

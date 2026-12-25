@@ -1799,6 +1799,10 @@
   - **Con sismo, una que no desliza nunca cumple,** ni un murete de hormigón. La zapata del arranque y del murete, y el fuego, sólo se avisan.
   - **Sigue ES3:** la herramienta, los dibujos, el hueco y los planos. Lo de la aplicación (la pestaña Comprobación) no la enseña todavía (aviso `escalera/aparte`).
   - **Por confirmar por el usuario:** ES2-a…ES2-d. Los bancos de Chrome no se han pasado.
+- **2026-12-25: CO2-p, las vigas estrechas con una sola barra por cara** (de la prueba de uso: una pérgola de 12 × 30; `comprobaciones.md` §8.69). Una arriba y otra abajo, con ganchos de una rama (`ramas: 1`) en vez de cercos. El cálculo no cambia.
+  - **Se propone sólo donde no caben dos.** No vale en vigas de más de 15 cm ni para armar una torsión.
+  - **Quien lea `cerco` de `seccionVigaArmada`** tiene que mirar `gancho`: entonces no es un rectángulo cerrado.
+  - **Por confirmar por el usuario:** los 15 cm. Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
   - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);

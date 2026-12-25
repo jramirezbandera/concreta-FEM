@@ -200,7 +200,9 @@ function barrasPortico(x: PorticoNumerado, eje: readonly TrozoEje[], rec: number
         return [q[0] - (u[1] * a) / 1000 + u[0] * inclina * h, q[1] + (u[0] * a) / 1000 + u[1] * inclina * h, q[2] - h];
       };
       const viga = vano.get(o.clave)!.viga;
-      pone(viga, od, "cercos", [en(-w, alto), en(w, alto), en(w, abajo), en(-w, abajo)], true);
+      // Un gancho (CO2-p), por su eje: de la sección, con la v desde el medio del canto
+      if (s?.cerco?.gancho) pone(viga, od, "cercos", s.cerco.gancho.map(([a, v]) => en(a, alto + ((s.cerco!.alto / 2 - v) * (abajo - alto)) / s.cerco!.alto)));
+      else pone(viga, od, "cercos", [en(-w, alto), en(w, alto), en(w, abajo), en(-w, abajo)], true);
       for (const a of s?.ramas ?? []) pone(viga, od, "cercos", [en(a, alto), en(a, abajo)]);
     }
   }

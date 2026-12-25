@@ -9,7 +9,7 @@
  */
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { ArmadoParte, TipoComprobacion } from "../visor/comprobaciones.ts";
-import { ARMADURAS_FORJADO, cercosPorMetro, conRefuerzos, DIAMETROS_MALLA, type ArmadoVanoViga } from "../comprobaciones/armado.ts";
+import { ARMADURAS_FORJADO, cercosPorMetro, cercosSegunBarras, conRefuerzos, DIAMETROS_MALLA, unaBarra, type ArmadoVanoViga } from "../comprobaciones/armado.ts";
 import { escribirRuta, leerRuta } from "../comprobaciones/fijas.ts";
 
 export interface CampoArmado {
@@ -549,7 +549,8 @@ export function ponerArmado(previo: ArmadoProyecto | undefined, tipo: TipoCompro
     const b = (a.vigas ??= {}) as Record<string, (object | null)[]>;
     const lista = (b[p.pieza] ??= []);
     while (lista.length <= vano) lista.push(null);
-    lista[vano] = valor;
+    // CO2-p: con una sola barra por cara, los cercos pasan a ganchos de una rama; y al volver a dos, a cerrados
+    lista[vano] = valor && (unaBarra(valor as Partial<ArmadoVanoViga>) || unaBarra(lista[vano] as Partial<ArmadoVanoViga> | null)) ? cercosSegunBarras(valor as Partial<ArmadoVanoViga>) : valor;
     while (lista.length && lista[lista.length - 1] === null) lista.pop();
     if (!lista.length) delete b[p.pieza];
   }

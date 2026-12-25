@@ -251,7 +251,15 @@ export function FormVano({ grupos, armado, borrador, onCambio, onSalir, onFijar,
         {celda(de("refuerzoInferior"))}
         <span />
       </div>
-      <h5 data-cara="cercos">Cercos</h5>
+      <h5 data-cara="cercos">
+        {borrador["inferior.n"]?.trim() === "1" && borrador["superior.n"]?.trim() === "1" ? (
+          <>
+            Ganchos <small>de una rama: abrazan la barra de arriba y la de abajo</small>
+          </>
+        ) : (
+          "Cercos"
+        )}
+      </h5>
       <div className="form-vano-fila">
         {celda(de(`cercos${izq}`), "cercos")}
         {celda(de("cercos"))}

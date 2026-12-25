@@ -248,7 +248,8 @@ export function dibujoSecciones(ss: readonly SeccionPlano[], ancho: number, recu
     P.push({ tipo: "linea", capa: "vigas", puntos: rectangulo([...m(-s.g.b / 2, -s.g.h / 2), s.g.b / 1000, s.g.h / 1000]), cerrada: true });
     if (sec.cerco) {
       const { ancho: a, alto: l } = sec.cerco;
-      P.push({ tipo: "linea", capa: "cercos", puntos: rectangulo([...m(-a / 2, -l / 2), a / 1000, l / 1000]), cerrada: true });
+      if (sec.cerco.gancho) P.push({ tipo: "linea", capa: "cercos", puntos: sec.cerco.gancho.map(([u, v]) => m(u, v)) });
+      else P.push({ tipo: "linea", capa: "cercos", puntos: rectangulo([...m(-a / 2, -l / 2), a / 1000, l / 1000]), cerrada: true });
       for (const u of sec.ramas) P.push({ tipo: "linea", capa: "cercos", puntos: [m(u, -l / 2), m(u, l / 2)] });
     }
     for (const z of sec.barras) P.push({ tipo: "relleno", capa: "armadura", anillos: [Array.from({ length: 16 }, (_, j) => m(z.x + (z.diametro / 2) * Math.cos((j * Math.PI) / 8), z.y + (z.diametro / 2) * Math.sin((j * Math.PI) / 8)))] });

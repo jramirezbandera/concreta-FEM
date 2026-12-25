@@ -79,6 +79,8 @@ function Seccion({ s, w, h, x0 = 0, y0 = 0, activo, titulo, cotaY = true }: { s:
       {c &&
         (s.forma === "circular" ? (
           <circle cx={X(0)} cy={Y(0)} r={(c.ancho * k) / 2} className="ca-cerco" {...ru(activo, RUTAS_CERCOS)} style={{ strokeWidth: Math.max(c.diametro * k, 1.1) }} />
+        ) : c.gancho ? (
+          <path d={`M${c.gancho.map(([u, v]) => `${X(u).toFixed(2)} ${Y(v).toFixed(2)}`).join("L")}`} fill="none" strokeLinejoin="round" className="ca-cerco" {...ru(activo, RUTAS_CERCOS)} style={{ strokeWidth: Math.max(c.diametro * k, 1.1) }} />
         ) : (
           <rect x={X(-c.ancho / 2)} y={Y(c.alto / 2)} width={c.ancho * k} height={c.alto * k} rx={Math.min(2 * c.diametro * k, 6)} className="ca-cerco" {...ru(activo, RUTAS_CERCOS)} style={{ strokeWidth: Math.max(c.diametro * k, 1.1) }} />
         ))}

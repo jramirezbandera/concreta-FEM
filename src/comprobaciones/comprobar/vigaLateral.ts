@@ -8,7 +8,8 @@
  *    superficie se hace entera para los dos signos de My. La compresión no se cuenta a favor.
  *  - **Cortante en las dos direcciones,** como en los pilares (CO1-c): √((Vy/VRdy)² + (Vz/VRdz)²) ≤ 1. De lado,
  *    la sección girada: el canto es el ancho, la armadura de tracción, la barra de arriba y la de abajo de
- *    esa cara, y los cercos, sus dos ramas horizontales. La tracción baja lo que resiste el hormigón.
+ *    esa cara, y los cercos, sus dos ramas horizontales. Con una sola barra por cara (CO2-p), las dos van en el
+ *    medio del ancho y los ganchos no tienen ramas horizontales. La tracción baja lo que resiste el hormigón.
  *
  * Las barras: las corridas, de lado a lado del cerco; las de refuerzo, repartidas entre ellas (del lado
  * seguro). Las de piel no cuentan.
@@ -18,7 +19,7 @@
 import { getConcrete } from "../concreta/data/materials.ts";
 import { getBarArea } from "../concreta/data/rebar.ts";
 import { calcRcShear, type RcShearResult } from "../concreta/lib/calculations/rcBeams.ts";
-import { gruposDe, type ArmadoViga, type BarrasSeccion, type CercosViga } from "../armado.ts";
+import { gruposDe, ramasDe, type ArmadoViga, type BarrasSeccion, type CercosViga } from "../armado.ts";
 import { momentoConSigno, superficieDosSignos, type SuperficieEsviada } from "./flexionEsviada.ts";
 import { resistencias } from "./gammas.ts";
 
@@ -84,8 +85,9 @@ export const bajaTraccion = (g: Seccion, N: number, bw: number, d: number) => (0
 export function cortanteLateral(g: Seccion, a: Pick<ArmadoViga, "recubrimiento" | "fyk">, z: ArmaduraZona, N = 0): RcShearResult & { resiste: number } {
   const { fcd, fyd } = resistencias(g.fck, a.fyk);
   const [inf, sup] = [gruposDe(z.inferior)[0]!, gruposDe(z.superior)[0]!];
-  const d = g.b - a.recubrimiento - z.cercos.diametro - Math.max(inf.diametro, sup.diametro) / 2;
-  const Asw = z.cercos.separacion > 0 ? (2 * getBarArea(z.cercos.diametro)) / z.cercos.separacion : 0;
+  const gancho = ramasDe(z.cercos) < 2;
+  const d = gancho ? g.b / 2 : g.b - a.recubrimiento - z.cercos.diametro - Math.max(inf.diametro, sup.diametro) / 2;
+  const Asw = !gancho && z.cercos.separacion > 0 ? (2 * getBarArea(z.cercos.diametro)) / z.cercos.separacion : 0;
   const c = calcRcShear({ b: g.h, d, fck: g.fck, fcd, fyd, As: getBarArea(inf.diametro) + getBarArea(sup.diametro), Asw, hasStirrups: Asw > 0, sigmaCp: (-Math.max(0, N) * 1000) / (g.b * g.h) });
   return { ...c, resiste: Math.max(c.VRdc, Math.min(c.VRds, c.VRdmax)) };
 }
