@@ -18,6 +18,22 @@ export interface DatosCajetin {
   fecha?: string;
 }
 
+/** Una línea marcada en planta por la que se saca un alzado, m. */
+export interface LineaAlzado {
+  /** «S1». */
+  id: string;
+  desde: [number, number];
+  hasta: [number, number];
+}
+
+/** Los alzados que se apartan de los que tocan según el modelo. */
+export interface AlzadosProyecto {
+  /** Los ejes que salen solos y no se quieren, y los que se añaden, por su id. */
+  quitados?: string[];
+  anadidos?: string[];
+  lineas?: LineaAlzado[];
+}
+
 export interface PlanosProyecto extends DatosCajetin {
   /** El tamaño de la hoja de todas las láminas; sin él, el que elige el programa. */
   formato?: "A3" | "A2" | "A1" | "A0";
@@ -33,6 +49,8 @@ export interface PlanosProyecto extends DatosCajetin {
   movidos?: Record<string, [number, number]>;
   /** Los detalles constructivos que se apartan de lo que toca según el modelo: los que no se quieren y los que se añaden, por su id. */
   detalles?: { quitados?: string[]; anadidos?: string[] };
+  /** Los alzados por ejes: los que tocan (diagonales, pórticos de acero o de madera) salen solos. */
+  alzados?: AlzadosProyecto;
 }
 
 /** Los campos de texto, en su orden. */
@@ -44,7 +62,7 @@ export function limpiarPlanos(p: PlanosProyecto | null | undefined): PlanosProye
   const r: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(p)) {
     let x: unknown = typeof v === "string" ? v.trim() : v;
-    if (k === "detalles" && x && typeof x === "object") x = Object.fromEntries(Object.entries(x).filter(([, y]) => Array.isArray(y) && y.length));
+    if ((k === "detalles" || k === "alzados") && x && typeof x === "object") x = Object.fromEntries(Object.entries(x).filter(([, y]) => Array.isArray(y) && y.length));
     const vacio = Array.isArray(x) ? !x.length : typeof x === "object" && x !== null && !Object.keys(x).length;
     if (x !== undefined && x !== null && x !== "" && x !== false && !vacio) r[k] = x;
   }
@@ -52,6 +70,12 @@ export function limpiarPlanos(p: PlanosProyecto | null | undefined): PlanosProye
 }
 
 export function comprobarPlanos(p: PlanosProyecto | undefined): Diagnostico[] {
+  const vistas = new Set<string>();
+  for (const l of p?.alzados?.lineas ?? []) {
+    if (!(Math.hypot(l.hasta[0] - l.desde[0], l.hasta[1] - l.desde[1]) >= 0.1)) return [{ codigo: "planos/alzado", severidad: "error", mensaje: `La línea ${l.id} de los alzados necesita dos puntos separados al menos 10 cm.` }];
+    if (vistas.has(l.id)) return [{ codigo: "planos/alzado", severidad: "error", mensaje: `Hay dos líneas de alzado con el nombre ${l.id}.` }];
+    vistas.add(l.id);
+  }
   // El nombre de la tabla va al DXF, línea a línea: ni rutas ni saltos
   if (p?.plumas !== undefined && !/^[^\\/:*?"<>|\r\n]+\.ctb$/i.test(p.plumas)) return [{ codigo: "planos/plumas", severidad: "error", mensaje: `La tabla de plumas de los planos tiene que ser el nombre de un fichero .ctb, sin su carpeta, y es «${p.plumas}».` }];
   return [];

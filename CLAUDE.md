@@ -1852,6 +1852,11 @@
   - **La T sola se leía como «tracción»:** el torsor y el axil llevan siempre su palabra (`app/src/pantallas/esfuerzos.ts`).
   - **Una barra es de la planta de su extremo de arriba** (`plantaAltaBarra`), como el tramo de un pilar.
   - Los bancos de Chrome no se han pasado.
+- **2026-12-25: las diagonales, legibles en los planos de planta** (de la prueba de uso; `docs/fem3d/planos.md` §17). La que cae sobre una viga va a su lado, con su nombre en su línea y la flecha hacia donde sube: continua si sube desde la planta y a trazos si llega de abajo. Las barras verticales, que no salían, van con su sección. El cálculo no cambia.
+  - Los bancos de Chrome no se han pasado.
+- **2026-12-25: los alzados por ejes en los planos** (pedido por el usuario; `docs/fem3d/planos.md` §18). Salen solos los de los ejes con diagonales o con pórticos de acero o de madera, y en Documentos se quitan, se añaden o se sacan por una línea marcada en planta (`planos.alzados`). Sin las uniones, que no se calculan. El cálculo no cambia.
+  - **El dibujo sale de `vistaAlzado`,** la escena del alzado de la app: lo que cambie allí cambia también el plano.
+  - **De PL8 quedan** las plantas de cubierta y la tabla de perfiles. Los bancos de Chrome no se han pasado.
 - **2026-12-25: las comprobaciones de incendio, con las demás** (de la prueba de uso; `docs/fem3d/incendio.md` §11). Cada una es una fila más de la pieza, en la tabla y en la hoja en PDF, con su desarrollo. El cálculo y los resultados no cambian.
   - **En la madera pueden mandar:** quien enseñe el aprovechamiento o la que manda de una pieza los toma de `mandaDe` (`src/visor/incendioParte.ts`), no de `p.aprovechamiento` ni `p.manda`, que son los de la estructura.
   - **La que cumple y no llega a su R** sale como «Necesita protección», en ámbar, y no cuenta entre las que cumplen.

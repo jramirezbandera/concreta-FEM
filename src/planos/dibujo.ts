@@ -50,6 +50,7 @@ export const CAPAS = {
   murosFin: { nombre: "EST-MUROS-ACABAN", color: 3, pluma: 0.3 },
   vigas: { nombre: "EST-VIGAS", color: 2, pluma: 0.2 },
   barras: { nombre: "EST-BARRAS", color: 2, pluma: 0.2 },
+  barrasDebajo: { nombre: "EST-BARRAS-DEBAJO", color: 2, pluma: 0.2, linea: "trazos" },
   forjados: { nombre: "EST-FORJADOS", color: 3, pluma: 0.3 },
   casetones: { nombre: "EST-CASETONES", color: 8, pluma: 0.05, gris: 0.35 },
   huecos: { nombre: "EST-HUECOS", color: 7, pluma: 0.13 },
@@ -184,7 +185,7 @@ export interface PorticoLamina {
 export interface Lamina {
   id: string;
   /** El apartado del juego al que pertenece. */
-  tipo: "generales" | "replanteo" | "forjados" | "porticos" | "pilares" | "cimentacion" | "muros" | "escaleras" | "detalles" | "hoja";
+  tipo: "generales" | "replanteo" | "forjados" | "porticos" | "pilares" | "cimentacion" | "muros" | "escaleras" | "alzados" | "detalles" | "hoja";
   /** La planta que dibuja (la primera, si son varias) y todas las suyas. */
   planta?: string;
   plantas?: string[];

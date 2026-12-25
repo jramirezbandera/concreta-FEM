@@ -668,6 +668,11 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
           laminas: laminas.map((x) => ({ numero: x.numero, titulo: x.titulo, ...(x.borrador.length ? { borrador: x.borrador } : {}), ...(x.avisos.length ? { avisos: x.avisos } : {}) })),
           ...(j.avisos.length ? { avisos: j.avisos } : {}),
           ...(j.quitadas.length ? { quitadas: j.quitadas } : {}),
+          // Los ejes de los que hay alzado, con su motivo, y los demás, que se pueden añadir
+          alzados: {
+            puestos: j.alzados.filter((x) => x.puesto).map(({ id, nombre, motivo, lamina }) => ({ id, nombre, ...(motivo ? { motivo } : {}), ...(lamina ? { lamina: lamina.numero } : {}) })),
+            otros: j.alzados.filter((x) => !x.puesto).map(({ id }) => id),
+          },
           // Los que van, con las piezas por las que tocan, y los que se pueden añadir
           detalles: {
             puestos: j.detalles.filter((x) => x.puesto).map(({ id, nombre, motivo, lamina }) => ({ id, nombre, ...(motivo ? { motivo } : {}), ...(lamina ? { lamina: lamina.numero } : {}) })),

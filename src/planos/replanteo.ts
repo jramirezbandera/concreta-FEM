@@ -30,6 +30,8 @@ import { vigasCimentacionDibujo } from "../editor/vigasCimentacion.ts";
 import { conMedidas, contornoDibujo, geometriaZapata } from "../editor/zapatas.ts";
 import { contornoCorrida, cortesCorridas } from "../editor/zapatasCorridas.ts";
 import { anchoTexto, cajaDe, cajaPrimitivas, fueraDe, giroLegible, mPorMm, partesCota, type Capa, type Dibujo, type OrigenPlano, type Primitiva, type Vec2 } from "./dibujo.ts";
+import { barrasPlanta, type BarraPlanta, type EjeOcupado } from "./barrasPlanta.ts";
+import type { LineaAlzado } from "./datos.ts";
 import { bloque, Colocador, type Sitio } from "./rotulos.ts";
 
 /** Alturas de los textos, mm de papel. */
@@ -40,6 +42,9 @@ const PRIMERA_COTA = 9;
 const ENTRE_COTAS = 7;
 /** Hasta dónde se acota un pilar desde un eje, m. */
 const CERCA_EJE = 1;
+/** Las barras apartadas de su sitio, mm: lo que se separan de la viga (con su nombre dentro de ella o fuera) y entre sí; lo que les falta para llegar a sus extremos; y su flecha. */
+const APARTE = { dentro: 2.8, fuera: 5.6, entre: 3.8, extremo: 6.5 } as const;
+const FLECHA = { largo: 2.4, medio: 0.7 } as const;
 const MM1 = 1e-3;
 
 export interface Replanteo {
@@ -77,7 +82,7 @@ export interface FondoPlanta {
   /** Los ejes de replanteo, de burbuja a burbuja. */
   ejes: readonly Vec2[][];
 }
-export type Simbolo = "pilar" | "pilar-acaba" | "pilar-cambia" | "muro" | "muro-acaba" | "fabrica" | "fabrica-acaba" | "viga" | "portico" | "hueco" | "caseton" | "cm" | "aprox" | "zapata" | "zapata-acotada" | "encepado" | "barra" | "borde" | "propuestos" | "viguetas" | "maciza" | "pendiente";
+export type Simbolo = "pilar" | "pilar-acaba" | "pilar-cambia" | "muro" | "muro-acaba" | "fabrica" | "fabrica-acaba" | "viga" | "portico" | "hueco" | "caseton" | "cm" | "aprox" | "zapata" | "zapata-acotada" | "encepado" | "barra" | "barra-sube" | "barra-baja" | "barra-debajo" | "barra-aparte" | "barra-vertical" | "borde" | "propuestos" | "viguetas" | "maciza" | "pendiente" | "alzado";
 
 const coma = (x: number, d = 2) => {
   const t = x.toFixed(d);
@@ -166,7 +171,7 @@ function familias(f: ModeloFisico, puntos: readonly Vec2[]): { fs: Familia[]; pr
   return { fs: r, propuestos };
 }
 
-export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefined, planta: string, escala: number, porticos: readonly { numero: number; vigas: readonly string[] }[] = [], encima?: Encima, obra?: Pick<ObraProyecto, "micropilotes">): Replanteo {
+export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefined, planta: string, escala: number, porticos: readonly { numero: number; vigas: readonly string[] }[] = [], encima?: Encima, obra?: Pick<ObraProyecto, "micropilotes">, alzados: readonly LineaAlzado[] = []): Replanteo {
   const pl = new PlantaFisica(modelo, planta);
   const f = pl.f;
   const k = mPorMm(escala);
@@ -186,6 +191,14 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
   const linea = (capa: Capa, puntos: Vec2[], cerrada = false, peso = 1) => {
     P.push({ tipo: "linea", capa, puntos, ...(cerrada ? { cerrada } : {}) });
     if (peso) col.linea(puntos, cerrada, peso);
+  };
+  const puestos: Vec2[][] = [];
+  const poner = (sitios: Sitio[], que: string) => {
+    const { sitio, sinSitio } = col.poner(sitios);
+    if (sinSitio) avisos.push(`El rótulo ${que} pisa otro: muévalo en el DXF.`);
+    textos.push(...sitio.textos, ...(sitio.guia ? [{ tipo: "linea", capa: "simbolos", puntos: sitio.guia } as const] : []));
+    puestos.push(...sitio.textos.map((t) => col.caja(t)));
+    return sitio;
   };
 
   // ─── Qué hay en la planta ───
@@ -275,13 +288,54 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
     });
   }
 
-  // ─── Barras ───
-  for (const b of f.barras ?? []) {
-    marcar({ tipo: "pieza", id: b.id }, () => {
-      if (b.inicio.planta !== planta && b.fin.planta !== planta) return;
-      if (b.inicio.x === b.fin.x && b.inicio.y === b.fin.y) return;
-      simbolos.add("barra");
-      linea("barras", [[b.inicio.x, b.inicio.y], [b.fin.x, b.fin.y]]);
+  // ─── Barras: en su sitio o, si caen sobre otra pieza, apartadas a un lado con su nombre sobre su línea ───
+  const ocupados: EjeOcupado[] = [
+    ...vigas.flatMap((v) => v.puntos.slice(1).map((q, i): EjeOcupado => {
+      const a = v.puntos[i]!;
+      return { a: a as Vec2, b: q as Vec2, ancho: anchoViga(f.secciones.find((s) => s.id === v.seccion)), z: (pl.cota ?? 0) + inclinacion.subidaViga(v, (a[0] + q[0]) / 2, (a[1] + q[1]) / 2) };
+    })),
+    ...muros.flatMap(({ m }) => m.puntos.slice(1).map((q, i): EjeOcupado => ({ a: m.puntos[i] as Vec2, b: q as Vec2, ancho: m.espesor, z: pl.cota ?? 0 }))),
+  ];
+  const barras = barrasPlanta(modelo, planta, ocupados);
+  const nombreBarras = (x: BarraPlanta) => `${x.barras.map((b) => b.id).join(" y ")} ${textoSeccion(f.secciones.find((s) => s.id === x.barras[0]!.seccion))}`;
+  /** Lo que ocupan las apartadas: las cotas de la obra van por fuera. */
+  const apartadas: Vec2[] = [];
+  for (const x of barras.inclinadas) {
+    if (x.aparte && encima) continue;
+    marcar({ tipo: "pieza", id: x.barras[0]!.id }, () => {
+      const L = Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]);
+      const u: Vec2 = [(x.b[0] - x.a[0]) / L, (x.b[1] - x.a[1]) / L];
+      const extremo = Math.min(0.1 * L, APARTE.extremo * k);
+      const capa: Capa = x.debajo ? "barrasDebajo" : "barras";
+      simbolos.add(x.va === "abajo" ? "barra-baja" : x.va === "arriba" ? "barra-sube" : x.debajo ? "barra-debajo" : x.aparte && x.sube.length ? "barra-sube" : "barra");
+      // d: lo que se aparta a la izquierda de a → b
+      const flechas = (d: number) => {
+        for (const e of x.va === "planta" && !x.aparte ? [] : x.sube) {
+          const s = e === "b" ? 1 : -1;
+          const en = (w: number, v: number): Vec2 => [(e === "b" ? x.b : x.a)[0] - s * w * u[0] - (d + v) * u[1], (e === "b" ? x.b : x.a)[1] - s * w * u[1] + (d + v) * u[0]];
+          P.push({ tipo: "relleno", capa: "barras", anillos: [[en(extremo, 0), en(extremo + FLECHA.largo * k, FLECHA.medio * k), en(extremo + FLECHA.largo * k, -FLECHA.medio * k)]] });
+        }
+      };
+      if (!x.aparte) {
+        linea(capa, [x.a, x.b]);
+        flechas(0);
+        return;
+      }
+      simbolos.add("barra-aparte");
+      const { lado, fila, libra } = x.aparte;
+      const d = lado * (libra + ((2 * libra) / k > LETRA.pieza + 0.6 ? APARTE.dentro : APARTE.fuera) * k + fila * APARTE.entre * k);
+      const en = (s: number, v = 0): Vec2 => [x.a[0] + s * u[0] - (d + v) * u[1], x.a[1] + s * u[1] + (d + v) * u[0]];
+      const [h, texto] = [LETRA.pieza, nombreBarras(x)];
+      // Sobre su línea, si quedan a la vista sus dos puntas; si no cabe, por fuera de ella
+      const cabe = (L - 2 * extremo) / k > anchoTexto(texto, h) + 2 * (FLECHA.largo + 2.5);
+      const medio = (anchoTexto(texto, h) / 2 + FLECHA.largo + 2.5) * k + extremo;
+      const giro = giroLegible(u);
+      const sitios = (cabe ? [0.5, 0.4, 0.6, 0.3, 0.7] : [0.5]).filter((w) => !cabe || (w * L >= medio - 1e-9 && (1 - w) * L >= medio - 1e-9)).map((w): Sitio => ({ textos: [{ tipo: "texto", capa: "texto", p: en(w * L, cabe ? 0 : lado * (h / 2 + 0.9) * k), texto, h, giro, anclaH: "centro", anclaV: "medio" }], coste: Math.abs(w - 0.5) }));
+      const caja = col.caja(poner(sitios, `de la barra ${x.barras[0]!.id}`).textos[0]!);
+      const recta = [en(extremo), en(L - extremo)];
+      for (const t of cabe ? fueraDe(recta, false, [caja], (q) => puntoEnPoligono(q, caja)) : [recta]) linea(capa, t, false, 3);
+      flechas(d);
+      apartadas.push(...recta, ...caja);
     });
   }
 
@@ -352,6 +406,21 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
         for (const a of an) linea("pilaresFin", a, true, 3);
         P.push({ tipo: "rayado", capa: "rayado", anillos: an, ...RAYADO_ACABA });
       }
+    });
+  }
+
+  // ─── Las barras verticales: su sección, como la de un pilar ───
+  const anillosB = new Map(barras.verticales.map((x) => [x.barra.id, anillosPilar({ id: x.barra.id, desde: x.barra.inicio.planta, hasta: x.barra.fin.planta, x: x.p[0], y: x.p[1], seccion: x.barra.seccion, giro: x.giro }, f.secciones.find((s) => s.id === x.barra.seccion))]));
+  for (const { barra, sigue } of barras.verticales) {
+    marcar({ tipo: "pieza", id: barra.id }, () => {
+      const an = anillosB.get(barra.id);
+      if (!an) {
+        avisos.push(`La barra vertical ${barra.id} no se dibuja: su sección no tiene medidas en planta.`);
+        return;
+      }
+      simbolos.add("barra-vertical");
+      for (const a of an) linea("barras", a, true, 3);
+      P.push({ tipo: "rayado", capa: "rayado", anillos: an, ...(sigue ? { angulo: 45, paso: 1 } : RAYADO_ACABA) });
     });
   }
 
@@ -445,6 +514,20 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
   if (propuestos && fs.length) simbolos.add("propuestos");
   const solido: Vec2[] = [...bordes.flat(), ...[...anillosP.values()].flatMap((a) => a?.[0] ?? []), ...[...huellasM.values()].flat(2), ...[...huellasV.values()].flat(2), ...vigas.flatMap((v) => v.puntos as Vec2[])];
   if (!solido.length) solido.push(...puntosP, [0, 0]);
+  // Por dónde van los alzados por una línea: cortan la obra entera, así que su marca va en los dos bordes
+  for (const l of alzados) {
+    simbolos.add("alzado");
+    const L = Math.hypot(l.hasta[0] - l.desde[0], l.hasta[1] - l.desde[1]);
+    const d: Vec2 = [(l.hasta[0] - l.desde[0]) / L, (l.hasta[1] - l.desde[1]) / L];
+    const S = [...solido, ...apartadas].map((q) => (q[0] - l.desde[0]) * d[0] + (q[1] - l.desde[1]) * d[1]);
+    for (const [s0, s] of [[Math.min(...S), -1], [Math.max(...S), 1]] as const) {
+      const en = (lejos: number, lado = 0): Vec2 => [l.desde[0] + (s0 + s * lejos * k) * d[0] - lado * k * d[1], l.desde[1] + (s0 + s * lejos * k) * d[1] + lado * k * d[0]];
+      const t = [en(1.5), en(6)];
+      textos.push({ tipo: "linea", capa: "pendiente", puntos: t });
+      col.linea(t);
+      poner([[4, 3], [4, -3], [2, 3.5], [2, -3.5], [4, 5], [4, -5]].map(([a, b], i): Sitio => ({ textos: [{ tipo: "texto", capa: "texto", p: en(a!, b!), texto: l.id, h: LETRA.eje, negrita: true, anclaH: "centro", anclaV: "medio" }], coste: 0.3 * i })), `de la línea ${l.id}`);
+    }
+  }
   const cotas: Primitiva[] = [];
   const cota = (c: Parameters<Colocador["cota"]>[0], otras: Vec2[] = []) => {
     const r = col.cota(c, otras);
@@ -454,7 +537,8 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
   const enEje: Primitiva[] = [];
   const vistos = new Map(ejesVistos(modelo, ejesDe(modelo).ejes, propuestos).map((e) => [e.id, e]));
   for (const g of fs) {
-    const S = solido.map((q) => q[0] * g.d[0] + q[1] * g.d[1]);
+    // (a lo largo, también las barras apartadas: las cotas y las burbujas van por fuera de ellas)
+    const S = [...solido, ...apartadas].map((q) => q[0] * g.d[0] + q[1] * g.d[1]);
     const T = solido.map((q) => q[0] * g.n[0] + q[1] * g.n[1]);
     const [s0, s1, t0, t1] = [Math.min(...S), Math.max(...S), Math.min(...T), Math.max(...T)];
     const en = (s: number, t: number): Vec2 => [s * g.d[0] + t * g.n[0], s * g.d[1] + t * g.n[1]];
@@ -615,15 +699,18 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
   }
 
   // ─── Los rótulos: los pilares, los forjados, las vigas y los muros, y la cimentación ───
-  const puestos: Vec2[][] = [];
-  const poner = (sitios: Sitio[], que: string) => {
-    const { sitio, sinSitio } = col.poner(sitios);
-    if (sinSitio) avisos.push(`El rótulo ${que} pisa otro: muévalo en el DXF.`);
-    textos.push(...sitio.textos, ...(sitio.guia ? [{ tipo: "linea", capa: "simbolos", puntos: sitio.guia } as const] : []));
-    puestos.push(...sitio.textos.map((t) => col.caja(t)));
-    return sitio;
-  };
   const rotular = encima?.({ pl, k, col, linea, poner, marcar, textos, puestos, avisos, vigas: huellasV, muros: huellasM, pilares: anillosP, ejes: rectasEjes });
+  /** Un rótulo junto a una esquina de lo que ocupa una sección o, más lejos, con una guía. */
+  const enEsquina = (c: readonly [number, number, number, number], lineas: Parameters<typeof bloque>[1]): Sitio[] => {
+    const sitios: Sitio[] = [];
+    for (const lejos of [0.8, 3, 7, 12, 18])
+      for (const [ix, iy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
+        const e: Vec2 = [ix > 0 ? c[2] : c[0], iy > 0 ? c[3] : c[1]];
+        const q: Vec2 = [e[0] + ix * lejos * k, e[1] + iy * lejos * k];
+        sitios.push({ textos: bloque(q, lineas, k, { h: ix > 0 ? "izquierda" : "derecha", v: iy > 0 ? "abajo" : "arriba" }), coste: (lejos - 0.8) / 4, ...(lejos > 4 ? { guia: [e, q] } : {}) });
+      }
+    return sitios;
+  };
   for (const { p, debajo, encima: sube } of pilares) {
     marcar({ tipo: "pieza", id: p.id }, () => {
       const s = sube ?? debajo;
@@ -631,15 +718,12 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
       if (!an) return;
       const c = cajaDe(an);
       const lineas = [{ texto: p.id, h: LETRA.pilar, negrita: true }, ...(encima ? [] : [{ texto: debajo && sube && debajo.id !== sube.id ? `${textoSeccion(debajo)} → ${textoSeccion(sube)}` : textoSeccion(s), h: LETRA.seccion }])];
-      const sitios: Sitio[] = [];
-      for (const lejos of [0.8, 3, 7, 12, 18])
-        for (const [ix, iy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
-          const e: Vec2 = [ix > 0 ? c[2] : c[0], iy > 0 ? c[3] : c[1]];
-          const q: Vec2 = [e[0] + ix * lejos * k, e[1] + iy * lejos * k];
-          sitios.push({ textos: bloque(q, lineas, k, { h: ix > 0 ? "izquierda" : "derecha", v: iy > 0 ? "abajo" : "arriba" }), coste: (lejos - 0.8) / 4, ...(lejos > 4 ? { guia: [e, q] } : {}) });
-        }
-      poner(sitios, `del pilar ${p.id}`);
+      poner(enEsquina(c, lineas), `del pilar ${p.id}`);
     });
+  }
+  for (const { barra } of encima ? [] : barras.verticales) {
+    const an = anillosB.get(barra.id)?.[0];
+    if (an) marcar({ tipo: "pieza", id: barra.id }, () => poner(enEsquina(cajaDe(an), [{ texto: barra.id, h: LETRA.pieza, negrita: true }, { texto: textoSeccion(f.secciones.find((s) => s.id === barra.seccion)), h: LETRA.seccion }]), `de la barra ${barra.id}`));
   }
   rotular?.();
   for (const l of encima ? [] : [...losas, ...panos]) {
@@ -808,7 +892,7 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
     marcar({ tipo: "pieza", id: v.id }, () => aLoLargo(v.puntos as Vec2[], anchoViga(s), `${v.id} ${textoSeccion(s)}${v.posicion === "peraltada" ? " peraltada" : ""}`, `de la viga ${v.id}`, porticoDe.get(v.id)));
   }
   for (const { m } of encima ? [] : muros) marcar({ tipo: "pieza", id: m.id }, () => aLoLargo(m.puntos as Vec2[], m.espesor, `${m.id} e=${cm(m.espesor)}`, `del muro ${m.id}`));
-  for (const b of encima ? [] : (f.barras ?? [])) if ((b.inicio.planta === planta || b.fin.planta === planta) && (b.inicio.x !== b.fin.x || b.inicio.y !== b.fin.y)) marcar({ tipo: "pieza", id: b.id }, () => aLoLargo([[b.inicio.x, b.inicio.y], [b.fin.x, b.fin.y]], 0, `${b.id} ${textoSeccion(f.secciones.find((s) => s.id === b.seccion))}`, `de la barra ${b.id}`));
+  for (const x of encima ? [] : barras.inclinadas) if (!x.aparte) marcar({ tipo: "pieza", id: x.barras[0]!.id }, () => aLoLargo([x.a, x.b], 0, nombreBarras(x), `de la barra ${x.barras[0]!.id}`));
   for (const { c, texto } of rotulosZ) {
     const [x0, y0, x1, y1] = cajaDe(c);
     const sitios: Sitio[] = [];

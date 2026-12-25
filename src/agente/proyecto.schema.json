@@ -203,6 +203,32 @@
       "additionalProperties": false,
       "description": "Fase VS (`docs/fem3d/viento-sismo.md`): las acciones generadas. VS1, el viento; VS2, las masas y los modos del sismo; VS3, su espectro y sus casos."
     },
+    "AlzadosProyecto": {
+      "type": "object",
+      "properties": {
+        "quitados": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Los ejes que salen solos y no se quieren, y los que se añaden, por su id."
+        },
+        "anadidos": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "lineas": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LineaAlzado"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "Los alzados que se apartan de los que tocan según el modelo."
+    },
     "ApoyoFisico": {
       "type": "object",
       "properties": {
@@ -4257,6 +4283,50 @@
       ],
       "description": "El lado de una zapata combinada enrasado con la cara de fuera de su primer o de su último pilar."
     },
+    "LineaAlzado": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "«S1»."
+        },
+        "desde": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "hasta": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "id",
+        "desde",
+        "hasta"
+      ],
+      "additionalProperties": false,
+      "description": "Una línea marcada en planta por la que se saca un alzado, m."
+    },
     "Losa": {
       "type": "object",
       "properties": {
@@ -5650,6 +5720,10 @@
           },
           "additionalProperties": false,
           "description": "Los detalles constructivos que se apartan de lo que toca según el modelo: los que no se quieren y los que se añaden, por su id."
+        },
+        "alzados": {
+          "$ref": "#/$defs/AlzadosProyecto",
+          "description": "Los alzados por ejes: los que tocan (diagonales, pórticos de acero o de madera) salen solos."
         },
         "promotor": {
           "type": "string"

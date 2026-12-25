@@ -11,6 +11,7 @@ import type { ModeloFisico } from "../compilador/fisico.ts";
 /** Por planta (o de todas, con «*»), sus motivos. De cada pieza armada, además, cómo está (`claveViga`, `claveLosa`, `clavePilar`…): su lámina sólo depende de ellos. */
 export type MotivosBorrador = Record<string, string[]>;
 export const claveViga = (id: string) => `viga ${id}`;
+export const claveBarra = (id: string) => `barra ${id}`;
 export const claveLosa = (id: string) => `losa ${id}`;
 export const clavePunzonamiento = (pilar: string, planta: string) => `punzonamiento ${pilar}/${planta}`;
 /** De las demás piezas armadas, por el tipo de su comprobación. */
@@ -52,6 +53,7 @@ export function motivosBorrador(f: ModeloFisico, armado: ArmadoProyecto | undefi
     return x ? [x.planta] : [];
   };
   const vigas = new Set((f.vigas ?? []).map((v) => v.id));
+  const barras = new Set((f.barras ?? []).map((b) => b.id));
   const malas = new Map<string, string>();
   const mal = new Map<string, { fallan: Set<string>; pendientes: Set<string> }>();
   for (const { tipo, partes } of comprobaciones.tipos)
@@ -62,7 +64,7 @@ export function motivosBorrador(f: ModeloFisico, armado: ArmadoProyecto | undefi
       const nombradas = todas.filter((id) => x.parte.split(/ → | · /).includes(id));
       // Sin cumplir y sin nada pendiente, falla; si no, está sin armar o sin comprobar
       const falla = x.origen !== "sin-armado" && x.pendientes.length === 0;
-      const claves = tipo === "vigas" && vigas.has(x.pieza) ? [claveViga(x.pieza)] : tipo === "punzonamiento" ? nombradas.map((id) => clavePunzonamiento(x.pieza, id)) : CLAVES[tipo] ? [CLAVES[tipo](x.pieza)] : [];
+      const claves = tipo === "vigas" && vigas.has(x.pieza) ? [claveViga(x.pieza)] : tipo === "vigas" && barras.has(x.pieza) ? [claveBarra(x.pieza)] : tipo === "punzonamiento" ? nombradas.map((id) => clavePunzonamiento(x.pieza, id)) : CLAVES[tipo] ? [CLAVES[tipo](x.pieza)] : [];
       for (const c of claves) if (malas.get(c) !== FALLA) malas.set(c, falla ? FALLA : PENDIENTE);
       for (const id of nombradas.length ? nombradas : todas.length ? todas : ["*"]) {
         const m = mal.get(id) ?? { fallan: new Set<string>(), pendientes: new Set<string>() };
@@ -89,7 +91,7 @@ export const motivosVigas = (m: Readonly<MotivosBorrador> | undefined, vigas: re
 export function motivosPiezas(m: Readonly<MotivosBorrador> | undefined, claves: readonly string[]): string[] {
   if (m?.["*"]?.length) return m["*"];
   // De una viga o una losa, su nombre; de un punzonamiento, lo que es
-  const nombre = (c: string) => c.replace(/^(viga|losa|pilar|muro|escalera) /, "").replace(/^atado /, "viga de cimentación ").replace(/^(zapata|zapata corrida|encepado) /, "$1 de ").replace(/^punzonamiento (.*)\/[^/]*$/, "punzonamiento de $1");
+  const nombre = (c: string) => c.replace(/^(viga|barra|losa|pilar|muro|escalera) /, "").replace(/^atado /, "viga de cimentación ").replace(/^(zapata|zapata corrida|encepado) /, "$1 de ").replace(/^punzonamiento (.*)\/[^/]*$/, "punzonamiento de $1");
   const de = (t: string) => claves.filter((c) => m?.[c]?.[0] === t).map(nombre);
   return textos(de(FALLA), de(PENDIENTE));
 }

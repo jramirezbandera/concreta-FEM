@@ -341,6 +341,47 @@ describe("PL · la pestaña Documentos", () => {
     await waitFor(() => expect(ultimo.planos).toBeUndefined());
   });
 
+  it("un alzado se añade con su casilla y otro por una línea marcada en la planta", async () => {
+    Element.prototype.setPointerCapture ??= () => {};
+    Element.prototype.hasPointerCapture ??= () => false;
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(700);
+    try {
+      render(<Pantalla cl={cliente()} />);
+      const casilla = async () => (await waitFor(() => {
+        const c = document.querySelector(".lista-alzados .fila-detalle input");
+        expect(c).toBeTruthy();
+        return c;
+      })) as HTMLInputElement;
+      fireEvent.click(await casilla());
+      await waitFor(() => expect(ultimo.planos?.alzados?.anadidos).toHaveLength(1));
+      await waitFor(() => expect(document.querySelector(".lista-alzados .fila-detalle button")?.textContent).toMatch(/^E-\d+$/));
+      fireEvent.click(await casilla());
+      await waitFor(() => expect(ultimo.planos).toBeUndefined());
+      fireEvent.click(await screen.findByRole("button", { name: /^Por una línea en planta/ }));
+      await screen.findByText(/^Marque dos puntos en la planta/);
+      const hoja = document.querySelector(".hoja-plano")!;
+      const clic = (x: number, y: number) => {
+        fireEvent.pointerDown(hoja, { button: 0, clientX: x, clientY: y, pointerId: 1 });
+        fireEvent.pointerUp(hoja, { button: 0, clientX: x, clientY: y, pointerId: 1 });
+      };
+      clic(300, 200);
+      expect(ultimo.planos).toBeUndefined();
+      clic(300, 420);
+      await waitFor(() => expect(ultimo.planos?.alzados?.lineas).toHaveLength(1));
+      const l = ultimo.planos!.alzados!.lineas![0]!;
+      expect(l.id).toBe("S1");
+      // Recta en el papel, recta en el modelo, y hacia abajo
+      expect(l.hasta[0]).toBe(l.desde[0]);
+      expect(l.hasta[1]).toBeLessThan(l.desde[1]);
+      fireEvent.click(await screen.findByRole("button", { name: "Quitar la línea S1" }));
+      await waitFor(() => expect(ultimo.planos).toBeUndefined());
+    } finally {
+      vi.mocked(Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth")!.get!).mockRestore();
+      vi.mocked(Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientHeight")!.get!).mockRestore();
+    }
+  });
+
   it("un rótulo se arrastra, se queda movido y con doble clic vuelve a su sitio", async () => {
     Element.prototype.setPointerCapture ??= () => {};
     const captura = vi.spyOn(Element.prototype as { hasPointerCapture: (n: number) => boolean }, "hasPointerCapture");

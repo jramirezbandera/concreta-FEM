@@ -120,7 +120,7 @@ El orden va por lo que antes sirve en una obra. Cada tramo acaba en láminas que
 | **PL5** | Los cuadros generales (materiales, anclajes, acciones), el cajetín propio, las láminas de detalles y el ajuste a mano con memoria | medio |
 | **PL6** | **Mediciones:** el despiece de toda la obra por diámetro, hormigón y encofrado, en tabla, Excel y BC3 | medio |
 | **PL7** | **La memoria de cálculo:** normas, materiales, acciones, combinaciones, método, desplazamientos, sismo, comprobaciones por pieza y el listado completo como anexo. En Word y en PDF | grande; con su propio plan |
-| **PL8** | Acero y madera: plantas de cubierta, alzados por el eje que se elija (§11) y tabla de perfiles, sin uniones | medio |
+| **PL8** | Acero y madera: plantas de cubierta, alzados por el eje que se elija (**hechos**, §18) y tabla de perfiles, sin uniones | medio |
 
 **Encepados:** sus planos van en PL4 (§13).
 
@@ -312,7 +312,7 @@ Las ha planteado el usuario, con la de editar desde el plano (§12, hecha). Las 
   - Se guardan en `planos`, aparte del dibujo, así que siguen ahí al rehacer la lámina. Salen en el PDF y en el DXF, en su propia capa.
   - Por decidir: si van pegadas a un punto de la obra o a una pieza, para seguirla si se mueve (con §12, cada línea ya dice de qué pieza sale), y qué se hace con una nota cuya pieza se borra.
   - El sitio natural es PL5, con el ajuste a mano.
-- **Alzados por el eje que se elija.** Para el acero, la madera y las naves (PL8), donde los pórticos no se dibujan como los de hormigón: perfiles, sin despiece de barras.
+- **Alzados por el eje que se elija** (hechos el 2026-12-25, §18)**.** Para el acero, la madera y las naves (PL8), donde los pórticos no se dibujan como los de hormigón: perfiles, sin despiece de barras.
   - Se elige un eje de replanteo o se marca una línea en planta, también en diagonal, y sale el alzado de lo que hay en ese plano, con sus perfiles y sus cotas.
   - Los alzados elegidos se guardan en `planos`, y cada uno es una lámina. Se parte del alzado que ya dibuja la app.
 - **Un banco de detalles constructivos, precargado en el programa** (2026-12-24; la primera tanda, hecha el mismo día, §15). Detalles genéricos que vienen de serie, como en otros programas de estructuras: según lo que haya en la obra se ponen en los planos, o se eligen de la lista. Concreta los «detalles tipo» de §3.5 y las láminas de detalles de PL5.
@@ -527,3 +527,46 @@ El banco de armado de un muro enseña el mismo alzado, tramo a tramo (`app/src/e
 - `alzadoMuro.test.ts` y `sueltas.test.ts`, con el despiece y sin él; las pruebas de la app de Comprobación y Documentos.
 - Miradas las láminas del núcleo, el muestrario y las viviendas pareadas con su armado propuesto, y la app con el núcleo.
 - **No se han pasado los bancos de Chrome,** ni se ha abierto el DXF en un programa de CAD.
+
+## 17. Las diagonales, legibles en planta (2026-12-25)
+
+De la prueba de uso, con la casa de madera: las diagonales se dibujaban en su sitio, encima de su viga, y no se sabía qué rótulo era de cuál. El cálculo no cambia.
+
+- **`src/planos/barrasPlanta.ts`** (puro) dice dónde va cada barra. La que cae sobre una viga, un muro u otra barra se aparta a un lado, en paralelo y con su nombre sobre su propia línea.
+- **La que sube desde la planta,** continua y a un lado; **la que llega de abajo,** a trazos y al otro. La flecha, hacia su extremo alto.
+- **Las dos de una cruz de San Andrés** comparten línea, con una flecha en cada punta y los dos nombres.
+- **En una cubierta de pares,** el nudillo y el tirante van apartados y a trazos, porque quedan debajo de los pares.
+- **Las barras verticales** se dibujan con su sección, como un pilar. Antes no salían ni se avisaba: en el cine faltaban 45.
+- En el fondo de los planos de armado, las apartadas no se dibujan.
+
+**Comprobado:** `barrasPlanta.test.ts`, las demás pruebas de planos y, miradas, las láminas de la casa, el edificio de acero, la cubierta de par y nudillo y el cine. En el cine salen algunos avisos más de rótulos que se pisan, en los enlaces de 17 cm entre un pilar y su refuerzo. Los bancos de Chrome no se han pasado.
+
+## 18. Los alzados por ejes, hechos (2026-12-25)
+
+Pedidos por el usuario (§11) y decididos con él: salen solos, se quitan o se añaden, y van sin las uniones. El cálculo no cambia.
+
+### 18.1 Cuáles
+
+- **Salen solos** (`listaAlzados`, `src/planos/alzados.ts`) los ejes con diagonales y los que tienen un pórtico de acero o de madera: vigas y, al menos, dos pilares de esos materiales. Una viga metálica suelta en un eje no basta: en el cine salían 21 láminas, y así son 10.
+- **Dos ejes casi juntos** cogen las mismas piezas. Sale sólo el que más tiene.
+- **Se quitan y se añaden** en Documentos, con su casilla, y **por una línea** marcada en una planta con dos clics (engancha a los pilares y endereza lo casi recto). La línea corta la obra entera, y su marca, S1, S2…, va en los dos bordes de cada replanteo.
+- El proyecto guarda sólo lo que se aparta de lo que toca: `planos.alzados` = `{ quitados?, anadidos?, lineas? }`.
+
+### 18.2 El dibujo
+
+- **Sale de la escena del alzado de la app** (`vistaAlzado`): el plano y la pantalla ponen cada pieza en el mismo sitio.
+- **Cada pieza,** con su canto, su nombre y su sección; los perfiles cortados, con su forma. Un pilar que cambia de sección lleva un rótulo por cada una.
+- **Lo que asoma de la pieza en que acaba** una diagonal no se dibuja: su eje llega al nudo que se calcula, que está detrás de la viga.
+- **Las cotas** entre los ejes por los que pasa algo, las alturas de planta y, si hay cubierta por encima, el punto más alto.
+- **Lo que llega a un pilar desde fuera del plano** no sale. La lámina lo dice, y también que las uniones no están calculadas.
+- **La escala,** la mayor de 1:50, 1:100 y 1:200 en la que caben todos.
+- **«BORRADOR»,** si no cumple o no está comprobada alguna de sus piezas (también las barras, `claveBarra`).
+
+### 18.3 Lo comprobado
+
+- `alzados.test.ts` (los pilares a 1e-9 m, las cotas dicen lo que miden, nada asoma, ningún rótulo pisado en los ejemplos) y la prueba de Documentos.
+- Miradas las láminas de la casa de madera, el edificio de acero, la cubierta de par y nudillo, el pórtico arriostrado y el cine; y la app, con la línea marcada con el ratón.
+- El DXF, sin errores en ezdxf. No se ha abierto en un programa de CAD, y los bancos de Chrome no se han pasado.
+- **En el cine queda algún rótulo pisado** en los enlaces de 17 cm entre un pilar y su refuerzo; la lámina lo avisa.
+
+**De PL8 quedan** las plantas de cubierta (faldones) y la tabla de perfiles de toda la obra.
